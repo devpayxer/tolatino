@@ -37,9 +37,15 @@ async function preparar() {
   const almacen = new Map(), avisos = [];
   const M = {
     mediosListos: () => true,
-    guardarObjeto: async (k, cuerpo, tipo) => { almacen.set(k, { cuerpo: Buffer.from(cuerpo), tipo }); },
-    guardarArchivo: async (k, ruta, tipo) => { almacen.set(k, { cuerpo: fs.readFileSync(ruta), tipo }); },
+    guardarObjeto: async (k, cuerpo, tipo) => { almacen.set(k, { cuerpo: Buffer.from(cuerpo), tipo, fecha: new Date() }); },
+    guardarArchivo: async (k, ruta, tipo) => { almacen.set(k, { cuerpo: fs.readFileSync(ruta), tipo, fecha: new Date() }); },
     borrarObjeto: async (k) => { almacen.delete(k); },
+    // 5 dic (9w-12d) · Listar como S3 (ListObjectsV2: en orden, desde una llave, hasta max): el barrido de los huérfanos de privado/docs/.
+    listarObjetos: async ({ prefijo, despuesDe = null, max = 1000 }) => {
+      const k = [...almacen.keys()].filter((x) => x.startsWith(prefijo) && (!despuesDe || x > despuesDe)).sort();
+      const sale = k.slice(0, max);
+      return { objetos: sale.map((x) => ({ clave: x, bytes: almacen.get(x).cuerpo.length, fecha: almacen.get(x).fecha })), truncada: k.length > max, siguiente: null };
+    },
   };
   // auditar: el mismo insert que lib/admin.ts (en la transacción de quien llama).
   const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
@@ -79,7 +85,8 @@ async function preparar() {
   const fecha = (dias) => hoyCiudad('America/New_York', new Date(Date.now() + dias * 864e5));
   // Subir un documento (como la ruta, con el archivo ya en el disco) y revisarlo.
   const subir = async (u, tipo, vence = fecha(200), que = 'foto') => PAP.guardarDocumento(u, { tipo, vence, ...(await archivo(que)) });
-  const aprobar = (s, id) => PAP.revisarDocumento(s, id, { aprobar: true });
+  // 5 dic (9w-12d) · La nota de quien revisa es obligatoria en la función (va en la auditoría, en la misma transacción).
+  const aprobar = (s, id) => PAP.revisarDocumento(s, id, { aprobar: true, nota: 'Revisado en la prueba' });
   const estado = async (u) => (await v1(`select indep_status as s, indep_status_reason as r from driver_profiles where user_id = $1::uuid`, [u]));
   const banco = (u) => suelta(`insert into driver_stripe_accounts (user_id, city_id, stripe_account_id, status, payouts_enabled, simulated) values ($1, 'hzl', $2, 'enabled', true, true)`, [u, `acct_sim_${randomBytes(6).toString('hex')}`]);
   // Los tres documentos aprobados y el banco: lista para pedir los antecedentes.

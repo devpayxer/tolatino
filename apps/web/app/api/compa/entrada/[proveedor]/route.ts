@@ -1,6 +1,7 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { valor } from "@/lib/config";
 import { contarRechazo, procesar, recibir } from "@/lib/compa/canales";
+import { leerCuerpo } from "@/lib/cuerpo-con-tope";
 import { CUERPO_MAX, firmaTelnyx, firmaWhatsApp, leerEstadosTelnyx, leerEstadosWhatsApp, leerPlantillasWhatsApp, leerTelnyx, leerWhatsApp, retoWhatsApp, type Entrante } from "@/lib/compa/canales-proveedor";
 import { anotar } from "@/lib/canales/estados";
 
@@ -25,9 +26,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
 export async function POST(req: NextRequest, { params }: { params: Promise<{ proveedor: string }> }) {
   const p = (await params).proveedor;
   if (p !== "telnyx" && p !== "whatsapp") return no(404);
-  if (Number(req.headers.get("content-length") ?? 0) > CUERPO_MAX) { await contarRechazo(p, "tamano"); return no(413); }
-  const cuerpo = Buffer.from(await req.arrayBuffer());
-  if (cuerpo.length > CUERPO_MAX) { await contarRechazo(p, "tamano"); return no(413); }
+  const cuerpo = await leerCuerpo(req, CUERPO_MAX); // 5 dic (9w-12d) · con tope por partes (guardián cuerpoConTope)
+  if (cuerpo === null) { await contarRechazo(p, "tamano"); return no(413); }
   // ── La firma, antes de leer nada ──
   const f = p === "telnyx"
     ? firmaTelnyx(cuerpo, req.headers.get("telnyx-signature-ed25519"), req.headers.get("telnyx-timestamp"), Math.floor(Date.now() / 1000), await valor("compa_canal_firma_seg"))

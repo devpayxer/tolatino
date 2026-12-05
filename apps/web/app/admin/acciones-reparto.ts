@@ -5,12 +5,12 @@
    del rol y deja la auditoría. Lo suyo (su persona o un negocio suyo) lo decide otra persona del equipo. */
 import { revalidatePath } from "next/cache";
 import { staff } from "@/lib/admin";
-import { anotar, ciudadDe, partesDelTramo, PASOS_QUITABLES } from "@/lib/admin-reparto-9w";
+import { PASOS_QUITABLES } from "@/lib/admin-reparto-9w";
 import { asientoDelEquipo, devolverTramo } from "@/lib/repartidor-dinero";
 import { reasignarTramo } from "@/lib/repartidor-ofertas";
 import { decidirAntecedentes, enlaceDocumento, revisarDocumento, RECHAZOS, type Rechazo } from "@/lib/repartidor-papeles";
 import { db } from "@/lib/db";
-import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
+import { esSuPersona } from "@/lib/su-persona";
 import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -20,7 +20,7 @@ const ID = /^[0-9]{1,18}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const listo = () => { revalidatePath("/admin/repartidores"); revalidatePath("/admin/transacciones"); revalidatePath("/admin/colas"); revalidatePath("/admin/confianza"); };
 /* «12.50» o «-3» a centavos (la pantalla pide dólares; la función exige un entero). */
-/* La nota de quien revisa (papeles y antecedentes): obligatoria, de 3 a 300 letras, ANTES de hacer nada (anotar la recorta igual). */
+/* La nota de quien revisa (papeles y antecedentes): obligatoria, de 3 a 300 letras, ANTES de hacer nada (la función la vuelve a mirar y la audita en su misma transacción). */
 const notaValida = (m: unknown) => { const x = String(m ?? "").replace(/\s+/g, " ").trim(); return x.length >= 3 && x.length <= 300; };
 const centavos = (t: unknown) => { const x = String(t ?? "").replace(/[$,\s]/g, ""); return /^-?\d{1,4}(\.\d{1,2})?$/.test(x) ? Math.round(Number(x) * 100) : 0; };
 
@@ -30,12 +30,8 @@ export async function repDevolver(cobro: string, monto: string, motivo: string, 
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no devuelve dinero.", "Your role does not refund money."));
   if (!ID.test(String(cobro ?? ""))) return no(E2("Ese cobro ya no está.", "That charge is no longer there."));
-  const t = (await db().query<{ tramo: string; ciudad: string }>(`select leg_id::text as tramo, city_id as ciudad from leg_charges where id = $1::bigint`, [cobro])).rows[0];
-  if (!t || (s.cities.length && !s.cities.includes(t.ciudad))) return no(E2("Ese cobro ya no está.", "That charge is no longer there."));
-  const p = await partesDelTramo(t.tramo);
-  if (!p) return no(E2("Ese cobro ya no está.", "That charge is no longer there."));
-  if (await esSuPersona(db(), s.id, p.pide, p.usuario)) return no(E2("En ese viaje está tu cuenta (lo pidió o lo lleva): lo decide otra persona del equipo.", "Your account is part of that trip (it requested it or delivers it): another team member decides it."));
-  if (await esSuNegocio(db(), s.id, p.negocio)) return no(E2("Ese viaje es de un negocio tuyo: lo decide otra persona del equipo.", "That trip belongs to a business of yours: another team member decides it."));
+  // 5 dic (9w-12d; revisión de Opus a 9w-9b) · La ciudad del rol, «su persona» (lo pidió o lo lleva) y «su negocio» los mira devolverTramo por sí misma,
+  // con el cobro bloqueado: cualquier otra entrada que la llame queda igual de cubierta.
   const r = await devolverTramo(s, String(cobro), centavos(monto), String(motivo ?? ""), String(llave ?? ""));
   if (!r.ok) return no(es ? r.msg.es : r.msg.en);
   listo();
@@ -99,10 +95,9 @@ export async function papelRevisar(id: string, aprobar: boolean, rechazo: string
   const s = await staff();
   if (!s || !s.puede("dlv", "aprobar")) return no(E2("Tu rol no revisa documentos.", "Your role does not review documents."));
   if (!notaValida(motivo)) return no(E2("Escribe tu nota (de 3 a 300 letras): queda en la auditoría.", "Write your note (3 to 300 characters): it stays in the audit log."));
-  const x = await ciudadDe("documento", String(id ?? ""));
-  const r = await revisarDocumento(s, String(id ?? ""), aprobar === true ? { aprobar: true } : { aprobar: false, motivo: rechazo && rechazo in RECHAZOS ? (rechazo as Rechazo) : null });
+  // 5 dic (9w-12d) · La nota va DENTRO de la revisión (su `reason`, en la misma transacción): ya no se anota después en otra.
+  const r = await revisarDocumento(s, String(id ?? ""), aprobar === true ? { aprobar: true, nota: String(motivo ?? "") } : { aprobar: false, motivo: rechazo && rechazo in RECHAZOS ? (rechazo as Rechazo) : null, nota: String(motivo ?? "") });
   if (!r.ok) return no(es ? r.msg.es : r.msg.en);
-  if (x) await anotar(s, aprobar === true ? "repartidor.documento.nota_aprobar" : "repartidor.documento.nota_rechazar", x.usuario, x.ciudad, String(motivo ?? ""));
   listo();
   return { ok: true, mensaje: aprobar === true ? E2("Aprobado. Le avisamos al repartidor.", "Approved. We let the driver know.") : E2("Rechazado. Le avisamos con el motivo que elegiste.", "Rejected. We let them know with the reason you chose.") };
 }
@@ -113,10 +108,8 @@ export async function antDecidir(id: string, decision: string, motivo: string): 
   const s = await staff();
   if (!s || !s.puede("conf", "aprobar")) return no(E2("Tu rol no decide verificaciones.", "Your role does not decide checks."));
   if (!notaValida(motivo)) return no(E2("Escribe tu nota (de 3 a 300 letras): queda en la auditoría.", "Write your note (3 to 300 characters): it stays in the audit log."));
-  const x = await ciudadDe("verificacion", String(id ?? ""));
-  const r = await decidirAntecedentes(s, String(id ?? ""), String(decision ?? ""));
+  const r = await decidirAntecedentes(s, String(id ?? ""), String(decision ?? ""), String(motivo ?? ""));
   if (!r.ok) return no(es ? r.msg.es : r.msg.en);
-  if (x) await anotar(s, "repartidor.antecedentes.nota", x.usuario, x.ciudad, String(motivo ?? ""));
   listo();
   return { ok: true, mensaje: E2("Decidido. Quedó en la auditoría.", "Decided. It’s in the audit log.") };
 }

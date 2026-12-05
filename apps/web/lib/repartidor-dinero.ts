@@ -6,7 +6,7 @@ import { usd } from "./dinero-comun";
 import { SIN_RESPUESTA } from "./cobro-fuera";
 import { pasarela } from "./pagos/pasarela";
 import { pideVerificar } from "./pagos/verificacion";
-import { esSuPersona } from "./su-persona";
+import { esSuNegocio, esSuPersona } from "./su-persona";
 
 /* 9w-2 · El dinero del repartidor independiente (decisiones AZ y BA, 3 dic; plan repartidor-envios-mandao.md §2.5 y §3; migración 0269). Sin pantallas:
    las del repartidor (Ganancias, «Cobrar ahora») son 9w-8 y las del Super Admin (Pagos a repartidores) 9w-9; este archivo es lo que ellas llaman.
@@ -270,15 +270,26 @@ export async function cobrarAlRepartidor(x: { tramo: string | number; clase: "ca
 /* Devolver al cliente (todo o parte) de un cobro de tramo: desde la plataforma (es un cargo separado), con su intención y su llave antes de Stripe (la
    llave de la fila, dev-<llave>, es la que va a Stripe: sin «:», como los ids que arma el simulador). Al
    repartidor no se le quita nada (To'Latino absorbe; un reclamo al repartidor es reclamarAlRepartidor, aparte). Solo el equipo con «Transacciones ›
-   aprobar», con motivo y auditoría. */
+   aprobar», con motivo y auditoría.
+   5 dic (9w-12d; revisión de Opus a 9w-9b) · La ciudad del rol y «lo suyo» los mira la función POR SÍ MISMA (antes solo la acción repDevolver): con el
+   cobro bloqueado (for update), el cobro tiene que ser de una ciudad del rol, y quien devuelve no puede ser quien pidió el viaje o quien lo lleva
+   (esSuPersona) ni del negocio del viaje (esSuNegocio). Cualquier otra entrada que la llame queda igual de cubierta. Al revés: alreves9w12d. */
 export async function devolverTramo(s: Staff, cobro: string, centavos: number, motivo: string, llave: string): Promise<{ ok: true } | No> {
   if (!s.puede("tx", "aprobar")) return no("No tienes permiso para devolver dinero.", "You do not have permission to refund money.");
   const m = String(motivo ?? "").replace(/\s+/g, " ").trim();
   if (m.length < 3 || m.length > 200) return no("Escribe el motivo (de 3 a 200 letras).", "Write the reason (3 to 200 characters).");
   if (!ID.test(cobro) || !Number.isInteger(centavos) || centavos < 1 || !/^[A-Za-z0-9_-]{3,120}$/.test(llave)) return no("Revisa el monto.", "Check the amount.");
-  let d: { id: string; pi: string; estado: string; ciudad: string };
+  let d: { id: string; pi: string; estado: string; ciudad: string } | No;
   try {
     d = await tx(async (c) => {
+      const t = (await c.query<{ ciudad: string; pide: string | null; usuario: string | null; cobra: string | null; negocio: string | null }>(
+        `select c.city_id as ciudad, sh.requested_by::text as pide, dr.user_id::text as usuario, c.driver_user::text as cobra, sh.business_id as negocio
+           from leg_charges c left join delivery_legs l on l.id = c.leg_id left join shipments sh on sh.operation_id = l.operation_id
+           left join delivery_drivers dr on dr.id = l.driver_id and (dr.business_id is not null or dr.kind = 'independent')
+          where c.id = $1::bigint for update of c`, [cobro])).rows[0];
+      if (!t || (s.cities.length && !s.cities.includes(t.ciudad))) return no("Ese cobro ya no está.", "That charge is no longer there.");
+      if (await esSuPersona(c, s.id, t.pide, t.usuario, t.cobra)) return no("En ese viaje está tu cuenta (lo pidió o lo lleva): lo decide otra persona del equipo.", "Your account is part of that trip (it requested it or delivers it): another team member decides it.");
+      if (await esSuNegocio(c, s.id, t.negocio)) return no("Ese viaje es de un negocio tuyo: lo decide otra persona del equipo.", "That trip belongs to a business of yours: another team member decides it.");
       const ins = (await c.query<{ id: string; ciudad: string }>(
         `insert into leg_charge_refunds (charge_id, city_id, amount_cents, reason, idem_key, created_by) values ($1::bigint, null, $2, $3, $4, $5::uuid)
          on conflict (idem_key) do nothing returning id::text, city_id as ciudad`, [cobro, centavos, m, `dev-${llave}`, s.id])).rows[0];
@@ -291,6 +302,7 @@ export async function devolverTramo(s: Staff, cobro: string, centavos: number, m
     return { ok: false, msg: /más de lo cobrado/.test(t) ? { es: "No se puede devolver más de lo cobrado.", en: "You cannot refund more than was charged." }
       : /no está cobrado/.test(t) ? { es: "Ese cobro ya no tiene nada que devolver.", en: "That charge has nothing left to refund." } : enPalabras(e) };
   }
+  if ("ok" in d) return d;
   if (d.estado === "done") return { ok: true };
   const e = await ejecutarDevolucionTramo(d.id);
   if (e === "done") return { ok: true };

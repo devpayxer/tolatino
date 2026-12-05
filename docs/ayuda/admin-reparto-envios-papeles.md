@@ -3,7 +3,7 @@
 _Pantallas: Transacciones › Envíos y Mandao (lista y detalle), Colas › Repartidores (papeles), Confianza › Antecedentes, Repartidores › Pagos y costos,
 Repartidores › una persona (360°: Ajuste, Reclamo, Antecedentes) y Sistema › Configuración › Repartidor y Dinero. Permisos: ver con «Transacciones: ver»,
 «Repartidores: ver» y «Confianza: ver»; devolver, ajustar, reclamar y quitar y reasignar con «Transacciones: aprobar»; revisar un papel con «Repartidores:
-aprobar»; decidir una verificación con «Confianza: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: equipo._
+aprobar»; decidir una verificación con «Confianza: aprobar»; retirarla con «Confianza: retirar». Versión: 5 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - **El detalle de un envío** (Transacciones › Envíos y Mandao): cada tramo con su repartidor, lo que gana y lo que paga el cliente, **la búsqueda** (a quién se
@@ -18,15 +18,22 @@ aprobar»; decidir una verificación con «Confianza: aprobar». Versión: 5 dic
   que ganó en ese tramo menos lo ya reclamado). Nunca dejan el saldo bajo cero. Solo el equipo de la ciudad del repartidor.
 - **Colas › Repartidores:** licencia, seguro y registro por revisar, los más viejos primero. **Ver** abre el archivo con un enlace de 5 minutos que queda en la
   auditoría (el archivo nunca sale en un aviso); lo abre solo quien revisa («Repartidores: aprobar»): con «ver» se ve la cola, no el archivo. **Aprobar** o
-  **Rechazar** con un motivo de la lista (es lo que se le dice al repartidor) y tu nota interna, que es obligatoria.
+  **Rechazar** con un motivo de la lista (es lo que se le dice al repartidor) y tu nota interna, que es obligatoria y queda en la auditoría junto con la
+  decisión. Un PDF se **descarga** (no se abre dentro del navegador) y en modo aislado; un PDF con programas o archivos adjuntos ni siquiera se acepta al
+  subirlo.
 - **Confianza › Antecedentes:** las verificaciones «consider» y las adversas con disputa. Solo el estado y las fechas: el reporte nunca se ve aquí. La decisión adversa va
-  en dos pasos: el aviso previo, la espera en días hábiles y el aviso final.
+  en dos pasos: el aviso previo, la espera en días hábiles y el aviso final. Mientras la disputa sigue abierta con el proveedor no hay aviso final: la
+  disputa se cierra cuando el proveedor vuelve a completar el reporte, y Confianza decide con el reporte corregido.
+- **Retirar una verificación** (Confianza: retirar; no basta con decidir): lo que sigue abierto en el proveedor (la invitación o el reporte en curso) se
+  cancela allá primero; si el proveedor no puede, no cambia nada. Pide motivo, queda en la auditoría y a la persona le llega un aviso. Esta acción todavía
+  no tiene botón en Confianza › Antecedentes.
 - **Repartidores › Pagos y costos:** los pagos que el banco devolvió, con el motivo del banco en palabras (el dinero vuelve al saldo), y los costos del mes de Connect y
   de las llamadas. El costo de las llamadas ya incluye lo fijo del mes del número de To'Latino: por eso con 0 llamadas no es $0. Los costos son de toda la plataforma:
   los ve un rol de todas las ciudades.
 - **Configuración › Repartidor y Dinero:** cuánto vale el último punto de un independiente, cuántos minutos antes empieza a buscarse un programado, a cuántos a la vez
   sale una ronda, cuántas ofertas vencidas seguidas desconectan, cuánto se guarda un archivo que ya no vale, la espera de la decisión adversa, cada cuánto se renueva la
-  verificación y los costos de Connect. El interruptor **reparto.independientes** se prende por ciudad en Sistema › Interruptores.
+  verificación, cuántos días espera una persona para pedir otra verificación tras una que terminó mal (30) y cuántas con reporte puede pedir en un año (3), y
+  los costos de Connect. El interruptor **reparto.independientes** se prende por ciudad en Sistema › Interruptores.
 - **Cada acción de dinero o de papeles pide su motivo** en la misma página y queda en la auditoría. El equipo no actúa sobre lo suyo: un envío que pidió o lleva su propia
   persona, un negocio suyo o su propia cuenta lo decide otra persona del equipo.
 
@@ -40,6 +47,10 @@ aprobar»; decidir una verificación con «Confianza: aprobar». Versión: 5 dic
 - **Una verificación de tu propia cuenta:** sale sin acciones; la decide otra persona.
 - **Un archivo que ya no vale** se purga a los días de «cuánto se guarda» y queda su renglón en la auditoría.
 - **Interruptor apagado en una ciudad:** ahí no se ofrece a independientes y no se pueden subir sus documentos.
+- **Una cuenta borrada con papeles en curso:** sus documentos pendientes salen de la cola y se purgan, y su verificación viva se cancela con el proveedor;
+  todo queda en la auditoría.
+- **Un archivo de un documento sin su fila** (la subida se cortó a medias): pasada una hora se borra del almacén y queda su renglón en la auditoría.
+- **Una persona pide otra verificación** antes de la espera o pasado el tope del año: no se crea y se le dice que escriba a Ayuda.
 
 ## Preguntas frecuentes
 - **¿Puedo ver el teléfono de quien llamó?** No: ni de quien llamó ni de quien contestó.
@@ -54,7 +65,7 @@ aprobar»; decidir una verificación con «Confianza: aprobar». Versión: 5 dic
 _Screens: Transactions › Deliveries and errands (list and detail), Queues › Drivers (papers), Trust › Background checks, Drivers › Payouts and costs, Drivers › a
 person (360°: Adjustment, Clawback, Background checks) and System › Settings › Driver and Money. Permissions: view with «Transactions: view», «Drivers: view» and
 «Trust: view»; refund, adjust, claw back and remove and reassign with «Transactions: approve»; review a paper with «Drivers: approve»; decide a check with «Trust:
-approve». Version: Dec 5, 2026._
+approve»; withdraw it with «Trust: withdraw». Version: Dec 5, 2026._
 
 ### What it does
 - **A delivery's detail**: each leg with its driver, what they earn and what the customer pays, **the search** (who was offered it, in which round, what they answered and
@@ -69,14 +80,20 @@ approve». Version: Dec 5, 2026._
   than what they earned on it minus what was already clawed back). They never leave the balance below zero. Only the team of the driver's city.
 - **Queues › Drivers:** license, insurance and registration to review, oldest first. **View** opens the file with a 5-minute link that is logged (the file never goes out in a
   notice); only whoever reviews («Drivers: approve») opens it: with «view» you see the queue, not the file. **Approve** or **Reject** with a reason from the list (it is what the
-  driver is told) and your internal note, which is required.
+  driver is told) and your internal note, which is required and is logged together with the decision. A PDF is **downloaded** (it does not open inside the
+  browser) and isolated; a PDF with scripts or attached files is not even accepted on upload.
 - **Trust › Background checks:** «consider» checks and adverse ones with a dispute. Only the status and dates: the report is never shown here. An adverse decision takes two steps:
-  the pre-adverse notice, the wait in business days and the final notice.
+  the pre-adverse notice, the wait in business days and the final notice. While the dispute is still open with the provider there is no final notice: the
+  dispute closes when the provider completes the report again, and Trust decides with the corrected report.
+- **Withdraw a check** (Trust: withdraw; deciding is not enough): whatever is still open at the provider (the invitation or the report in progress) is canceled
+  there first; if the provider cannot, nothing changes. It asks for a reason, it is logged and the person gets a notice. This action does not have a button in
+  Trust › Background checks yet.
 - **Drivers › Payouts and costs:** payouts the bank returned, with the bank's reason in words (the money goes back to the balance), and this month's Connect and call costs.
   The call cost already includes the monthly fee of the To'Latino number: that is why 0 calls is not $0. Costs are for the whole platform: a role for all cities sees them.
 - **Settings › Driver and Money:** how fresh a driver's last point must be, how many minutes before its window a scheduled delivery starts searching, how many drivers a round
   goes to at once, how many expired offers in a row disconnect, how long a file that no longer counts is kept, the adverse-decision wait, how often a check is renewed and the
-  Connect costs. The **reparto.independientes** switch is turned on per city in System › Switches.
+  Connect costs, how many days a person waits to request another check after one that ended badly (30) and how many with a report they can request in a
+  year (3). The **reparto.independientes** switch is turned on per city in System › Switches.
 - **Every money or papers action asks for its reason** on the same page and is logged. The team does not act on its own: a delivery requested or carried by their own person, a
   business of theirs or their own account is decided by another team member.
 
@@ -90,6 +107,10 @@ approve». Version: Dec 5, 2026._
 - **A check on your own account:** it shows without actions; another person decides it.
 - **A file that no longer counts** is purged after the days set in «how long it is kept» and the audit log keeps its line.
 - **Switch off in a city:** drivers are not offered work there and their documents cannot be uploaded.
+- **A deleted account with papers in progress:** its pending documents leave the queue and are purged, and its live check is canceled with the provider; all
+  of it is logged.
+- **A document file without its row** (the upload was cut off halfway): after an hour it is deleted from storage and its line stays in the audit log.
+- **A person requests another check** before the wait or past the yearly limit: it is not created and they are told to write to Help.
 
 ### Frequently asked questions
 - **Can I see the caller's phone number?** No: neither the caller's nor the answerer's.

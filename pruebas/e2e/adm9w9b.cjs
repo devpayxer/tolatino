@@ -26,7 +26,7 @@ function cargarReparto(B, SES, o) {
   const stubs = {
     'next/cache': { revalidatePath() {} }, 'apps/web/lib/db.ts': B, 'apps/web/lib/admin.ts': { auditar, staff: async () => SES.staff },
     'apps/web/lib/idioma.ts': { idioma: async () => SES.lang ?? 'es' },
-    'apps/web/lib/llamada.ts': o.L ?? { llamadasDelTramo: async () => [], costoLlamadas: async () => ({ llamadas: 0, costo: 0, tope: 0 }) },
+    'apps/web/lib/llamada.ts': o.L ?? { llamadasDeTramos: async () => new Map(), costoLlamadas: async () => ({ llamadas: 0, costo: 0, tope: 0, numero: 100 }) },
     'apps/web/lib/repartidor-dinero.ts': o.RD ?? { costoConnect: async () => ({ cuentas: 0, pagos: 0, instante: 0, costo: 0, tope: 0 }) },
     'apps/web/lib/repartidor-ofertas.ts': o.D ?? {},
     'apps/web/lib/repartidor-papeles.ts': o.PAP ?? {},
@@ -70,11 +70,11 @@ async function parteA() {
     ok(!sinNota.ok && (await doc(lic.id)).status === 'pending', `sin la nota de quien revisa no se aprueba nada (${sinNota.ok ? 'aprobó' : sinNota.mensaje})`);
     const a1 = await ACC.papelRevisar(lic.id, true, null, 'Se lee bien y está vigente');
     ok(a1.ok && (await doc(lic.id)).status === 'approved' && (await doc(lic.id)).reviewed_by === rafa.id, 'aprobar: queda aprobado y con quién lo revisó');
-    ok((await nota('repartidor.documento.nota_aprobar', ana)) === 'Se lee bien y está vigente', 'la nota de quien aprueba queda en la auditoría');
+    ok((await nota('repartidor.documento.aprobar', ana)) === 'Se lee bien y está vigente', 'la nota de quien aprueba queda en la auditoría (el reason de la decisión, en su misma transacción: 9w-12d)');
     const a2 = await ACC.papelRevisar(seg.id, false, 'ilegible', 'Foto borrosa en el borde');
     const ds = await doc(seg.id);
     ok(a2.ok && ds.status === 'rejected' && ds.reject_code === 'ilegible', `rechazar: queda rechazado con su motivo de la lista (${ds.reject_code})`);
-    ok((await nota('repartidor.documento.nota_rechazar', ana)) === 'Foto borrosa en el borde', 'la nota de quien rechaza queda en la auditoría');
+    ok((await nota('repartidor.documento.rechazar', ana)) === 'Foto borrosa en el borde', 'la nota de quien rechaza queda en la auditoría (el reason de la decisión)');
     ok(avisos.some((a) => a.u === ana && a.tpl === 'drv_doc_revisado'), 'a la persona le llega el aviso con el motivo');
     const a3 = await ACC.papelRevisar(reg.id, false, 'inventado', 'x');
     ok((await doc(reg.id)).status !== 'approved', `un motivo que no está en la lista no aprueba nada (${a3.ok ? 'rechazado sin motivo' : a3.mensaje})`);
@@ -109,7 +109,7 @@ async function parteA() {
     const d1 = await ACC.antDecidir(pb.verificacion, 'adverse', 'Revisamos el reporte con la persona');
     const w = await verif(pb.verificacion);
     ok(d1.ok && w.status === 'adverse_pending' && w.decided_by === rafa.id, 'paso 1 de la decisión adversa: el aviso previo y la espera');
-    ok((await nota('repartidor.antecedentes.nota', bea)) === 'Revisamos el reporte con la persona', 'la nota de quien decide queda en la auditoría');
+    ok((await nota('repartidor.antecedentes.adversa_previo', bea)) === 'Revisamos el reporte con la persona', 'la nota de quien decide queda en la auditoría (el reason de la decisión)');
     ok(!(await LIB.antecedentesPorDecidir(rafa)).filas.some((x) => x.id === pb.verificacion && x.estado === 'consider'), 'ya no espera la primera decisión');
 
     console.log('\n4. Cada llave de Configuración tiene su efecto');
