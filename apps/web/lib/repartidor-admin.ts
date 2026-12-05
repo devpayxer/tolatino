@@ -83,11 +83,14 @@ async function marcarIncidencias(s: Staff, filas: Incidencia[]): Promise<Inciden
   const [mias, mios] = await Promise.all([db().query<{ c: string[] | null }>(`select sus_cuentas(cuenta_que_queda($1::uuid)) as c`, [s.id]).then((r) => new Set(r.rows[0]?.c ?? [])), susNegocios(db(), s.id)]);
   return filas.map((x) => ({ ...x, suya: mias.has(x.repId), suyoNeg: !!x.negocioId && mios.has(x.negocioId) }));
 }
+// 9w-12i1 · La foto de la incidencia: la de la entrega del pedido o, en un Envío o Mandao, la del tramo (la devolución de «Nadie en el origen» primero).
 const INC_SQL = `select /* pantalla */ i.id::text, i.kind, i.note as nota, i.status, o.number as numero, b.name as negocio, b.id as "negocioId",
             coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Repartidor') as rep, u.id::text as "repId",
             to_char(i.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, i.resolution as resolucion,
             nullif(trim(coalesce(r.first_name, '') || ' ' || left(coalesce(r.last_name, ''), 1)), '') as quien,
-            (select p.media_id::text from delivery_proofs p where p.operation_id = i.operation_id and p.kind = 'foto') as foto,
+            coalesce((select p.media_id::text from delivery_proofs p where p.operation_id = i.operation_id and p.kind = 'foto'),
+                     (select lp.media_id::text from delivery_leg_proofs lp join delivery_legs l on l.id = lp.leg_id where l.operation_id = i.operation_id and lp.media_id is not null
+                       order by lp.kind = 'devuelto' desc, lp.kind = 'puerta' desc, lp.id desc limit 1)) as foto,
             (select string_agg(p.kind, ',' order by p.kind) from delivery_proofs p where p.operation_id = i.operation_id) as prueba
        from delivery_incidents i join users u on u.id = i.driver_user left join operations o on o.id = i.operation_id left join businesses b on b.id = i.business_id
        left join users r on r.id = i.resolved_by`;

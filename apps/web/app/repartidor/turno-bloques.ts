@@ -90,7 +90,15 @@ export type ArgsViaje = {
   E2: Tr; v: Viaje; err: string; pend: boolean; enCola: boolean; check: boolean; setCheck: (b: boolean) => void; fotoId: string | null; subiendo: boolean; tomarFoto: Fn;
   codigo: string; setCodigo: (c: string) => void; soltando: boolean; motivo: string; setMotivo: (m: string) => void; pedirSoltar: Fn; cancelarSoltar: Fn; soltar: Fn;
   paso: (a: PasoViaje) => void; navegar: (dir: string) => void; problema: Fn; terminar: Fn; seguir: Fn;
+  // 9w-12i1 · Escribir (frase fija) o llamar desde el viaje, y «Nadie en el origen». La frase elegida y los toques; lo demás lo decide la base.
+  frase: string | null; setFrase: (k: string | null) => void; escribir: Fn; llamar: (a: string) => void; nadieOrigen: Fn;
 };
+/* 9w-12i1 · Las frases fijas del viaje (las mismas del servidor, lib/repartidor-tramo.ts › FRASES_TRAMO y FRASES_DEL_PASO) y a quién se llama. */
+const FRASES_VIAJE = (E2: Tr): Record<string, string> => ({ afuera: E2("Llegué, estoy afuera.", "I'm here, I'm outside."), puerta: E2("Estoy en la puerta, ¿me abres?", "I'm at the door, can you open?"),
+  direccion: E2("No encuentro la dirección.", "I can't find the address."), cinco: E2("Llego en unos 5 minutos.", "About 5 minutes out."), nadie: E2("Nadie abre. Espero unos minutos.", "No one is answering. I'll wait a few minutes.") });
+const FRASES_PASO: Partial<Record<string, string[]>> = { at_pickup: ["afuera", "puerta", "direccion"], picked_up: ["cinco", "direccion"], at_dropoff: ["afuera", "puerta", "nadie", "direccion"], returning: ["cinco", "afuera", "nadie"] };
+const LLAMAR_A = (E2: Tr): Record<string, string> => ({ requester: E2("Llamar a quien lo pidió", "Call the requester"), business: E2("Llamar al negocio", "Call the business"),
+  counterpart: E2("Llamar a la otra persona", "Call the other person"), origin: E2("Llamar a quien lo entrega", "Call the sender") });
 export function bloquesViaje(a: ArgsViaje): Bloque[] {
   const { E2, v } = a, B: Bloque[] = [];
   const rec = lugar(v.recogida, E2), ent = lugar(v.entrega, E2);
@@ -107,6 +115,18 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
   const queLleva = (): Fila => ({ icon: "bag", t: v.que, s: [TAMt[v.tamano] ?? v.tamano, ...v.marcas.map((m) => MAR[m] ?? m)].join(" · "), chev: false, compact: true });
   // 9w-12c · «Detalle para el repartidor» que escribió quien pidió el Mandao (solo llega con el tramo suyo y en curso: tramoDelRepartidor).
   const nota = (): Fila[] => (v.nota ? [{ icon: "info", t: E2("Detalle de quien lo pide", "Note from the requester"), s: `“${v.nota}”`, chev: false, compact: true }] : []);
+  // 9w-12i1 · Escribirle (una frase fija, le llega en la app a quien pidió o al negocio) o llamarle con número oculto. Cada uno queda como intento de contacto.
+  const contactar = () => {
+    const frases = FRASES_PASO[v.estado] ?? [], FR = FRASES_VIAJE(E2), LL = LLAMAR_A(E2);
+    if (!frases.length) return;
+    B.push({ type: "group", k: `${E2("ESCRÍBELE O LLÁMALE", "MESSAGE OR CALL")} · ${v.servicio === "mandao" ? E2("LE LLEGA A QUIEN LO PIDIÓ", "THE REQUESTER GETS IT") : E2("LE LLEGA AL NEGOCIO", "THE BUSINESS GETS IT")}` });
+    B.push({ type: "chips", items: frases.map((k) => ({ l: FR[k] ?? k, v: a.frase === k ? "selected" : "filter", onClick: () => a.setFrase(a.frase === k ? null : k) })) });
+    const acts: { l: string; v: string; icon: string; off?: boolean; onClick: Fn }[] = [];
+    if (a.frase) acts.push({ l: E2("Enviar", "Send"), v: "primary", icon: "chat", off: a.pend || v.contacto.quedan === 0, onClick: a.escribir });
+    for (const p of v.contacto.llamar) acts.push({ l: LL[p] ?? E2("Llamar", "Call"), v: "secondary", icon: "phone", off: a.pend, onClick: () => a.llamar(p) });
+    if (acts.length) B.push({ type: "acts", items: acts });
+    if (v.contacto.quedan === 0) B.push({ type: "note", tone: "warn", icon: "chat", t: E2("Ya mandaste los mensajes de este viaje. Llama o usa «Problema».", "You already sent this trip's messages. Call or use \"Problem\".") });
+  };
   if (v.estado === "accepted") {
     B.push({ type: "head", eye: `1 · ${E2("RECOGER", "PICK UP")} · ${eye}`, t: rec.nombre, s: rec.dir });
     B.push({ type: "rows", items: [{ icon: "pin", t: rec.dir, s: rec.notas ? `“${rec.notas}”` : undefined, chev: false, compact: true, acts: [{ l: E2("Navegar", "Navigate"), v: "secondary", icon: "pin", onClick: () => a.navegar(rec.nav) }] }, queLleva(), ...nota()] });
@@ -125,6 +145,7 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
     B.push({ type: "rows", k: E2("LO QUE LLEVAS", "WHAT YOU CARRY"), items: [{ ...queLleva(), sel: { on: a.check, onClick: () => a.setCheck(!a.check) } }, ...nota()] });
     // La foto de un paso es UNA (la que queda de evidencia): ya tomada, no se ofrece otra (A5, 9w-7b).
     B.push({ type: "rows", items: [fotoPaso(lista, E2("Foto de la recogida lista", "Pickup photo ready"), E2("Foto de lo que recoges", "Photo of what you pick up"))] });
+    contactar();
     err(); sinCola();
     pasoSigue(E2("Recogí", "Picked up"), "check", !a.check || !lista, () => a.paso("picked_up"));
     probl();
@@ -132,6 +153,7 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
     B.push({ type: "head", eye: `2 · ${E2("ENTREGAR", "DELIVER")} · ${eye}`, t: ent.nombre, s: ent.dir });
     B.push({ type: "rows", items: [{ icon: "pin", t: ent.dir, s: ent.notas ? `“${ent.notas}”` : undefined, chev: false, compact: true, acts: [{ l: E2("Navegar", "Navigate"), v: "secondary", icon: "pin", onClick: () => a.navegar(ent.nav) }] },
       { icon: v.modo === "hand" ? "users" : "home", t: v.modo === "hand" ? E2("En mano, con el código", "In hand, with the code") : E2("Déjalo en la puerta, con foto", "Leave it at the door, with a photo"), chev: false, compact: true }, ...nota()] });
+    contactar();
     err(); sinCola();
     pasoSigue(E2("Llegué", "I'm here"), "pin", false, () => a.paso("at_dropoff"));
     probl();
@@ -146,9 +168,13 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
     }
     err(); sinCola();
     pasoSigue(E2("Entregado", "Delivered"), "check", v.modo === "hand" ? a.codigo.length !== 4 : !lista, () => a.paso("delivered"));
-    // Nadie recibe: después de 5 minutos en la puerta (la base lo cuenta y lo exige), se lleva de vuelta al origen (A4, 9w-7b).
-    B.push({ type: "acts", items: [{ l: E2("Nadie recibe: llevarlo de vuelta", "No one is there: take it back"), v: "secondary", icon: "truck", off: a.pend || a.enCola, onClick: () => a.paso("returning") }] });
-    B.push({ type: "note", tone: "ink", icon: "clock", t: E2("Si nadie recibe, espera 5 minutos en la puerta antes de llevarlo de vuelta.", "If no one is there, wait 5 minutes at the door before taking it back.") });
+    contactar();
+    // Nadie recibe: después de 5 minutos en la puerta y con un intento de contacto (la base cuenta los dos y los exige, 9w-12i1), se lleva de vuelta al
+    // origen (A4, 9w-7b). Sin intento todavía, el botón no se toca y la nota dice qué falta.
+    const intento = v.contacto.intentos > 0;
+    B.push({ type: "acts", items: [{ l: E2("Nadie recibe: llevarlo de vuelta", "No one is there: take it back"), v: "secondary", icon: "truck", off: a.pend || a.enCola || !intento, onClick: () => a.paso("returning") }] });
+    B.push({ type: "note", tone: "ink", icon: "clock", t: intento ? E2("Si nadie recibe, espera 5 minutos en la puerta antes de llevarlo de vuelta.", "If no one is there, wait 5 minutes at the door before taking it back.")
+      : E2("Si nadie recibe: escríbele o llámale desde aquí y espera 5 minutos en la puerta. Después puedes llevarlo de vuelta.", "If no one is there: message or call them from here and wait 5 minutes at the door. Then you can take it back.") });
     probl();
   } else if (v.estado === "returning") {
     const lista = !!a.fotoId || v.pruebas.includes("devuelto");
@@ -157,6 +183,12 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
       fotoPaso(lista, E2("Foto de la devolución lista", "Return photo ready"), E2("Foto al devolverlo", "Photo when you return it"))] });
     err(); sinCola();
     pasoSigue(E2("Devuelto", "Returned"), "check", !lista, () => a.paso("returned"));
+    contactar();
+    // 9w-12i1 · Nadie en el origen (§3.6): con la foto y un intento desde que empezó la vuelta, se deja en la puerta del origen y el equipo lo revisa.
+    const intento = v.contacto.intentos > 0;
+    B.push({ type: "acts", items: [{ l: E2("Nadie en el origen: dejarlo en la puerta", "No one at the pickup: leave it at the door"), v: "secondary", icon: "home", off: a.pend || a.enCola || !lista || !intento, onClick: a.nadieOrigen }] });
+    B.push({ type: "note", tone: "ink", icon: "info", t: E2("Si tampoco hay nadie aquí: toma la foto, escríbele o llámale y déjalo en la puerta. Nuestro equipo lo revisa y le avisa a quien lo pidió.",
+      "If no one is here either: take the photo, message or call them and leave it at the door. Our team reviews it and lets the requester know.") });
     probl();
   } else if (v.estado === "delivered" || v.estado === "returned") {
     // Entregado o devuelto (2f): lo que gana este viaje, SOLO si el servidor tiene un monto confirmado (miViaje: al independiente, lo asentado en su libro;

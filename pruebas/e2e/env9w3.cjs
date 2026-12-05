@@ -126,6 +126,8 @@ const RUTA = 'accepted → at_pickup → picked_up → at_dropoff → delivered'
     await E.moverTramo({ userId: uFijo, papel: 'driver' }, n1.id, 'at_dropoff');
     ok(!(await E.moverTramo({ userId: uFijo, papel: 'driver' }, n1.id, 'returning')).ok, 'volver antes de 5 minutos en la puerta: no');
     await atrasar(`update delivery_legs set at_dropoff_at = now() - interval '6 minutes' where id = $1::bigint`, [n1.id]);
+    // 9w-12i1 · «Nadie recibe» exige también un intento de contacto desde «Llegué» (un mensaje fijo o «Llamar»): aquí, «Nadie abre».
+    await X.intento(uFijo, n1.id);
     ok((await E.moverTramo({ userId: uFijo, papel: 'driver' }, n1.id, 'returning', { nota: 'No abrió nadie' })).ok, 'a los 5 minutos: vuelve al origen');
     ok(!(await E.moverTramo({ userId: uFijo, papel: 'driver' }, n1.id, 'returned')).ok, '«Devuelto» sin foto: no');
     await E.pruebaTramo(uFijo, n1.id, 'devuelto', await foto(uFijo, { leg: n1.id }));

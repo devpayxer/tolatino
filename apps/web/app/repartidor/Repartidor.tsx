@@ -16,7 +16,7 @@ import type { MisPapeles } from "@/lib/repartidor-papeles";
 import type { Terminos } from "@/lib/repartidor-terminos";
 import { bloquesCobrar, bloquesCobros, bloquesCuenta, bloquesDocumentos, bloquesGanancias, bloquesMovimientos, bloquesTrabajo, textoTerminos } from "./cuenta-bloques";
 import { bloquesOferta, bloquesTurno, bloquesViaje, MOTIVOS_RECHAZO, ofertaDePedido, ofertaDeViaje, type OfertaVista, type PasoViaje } from "./turno-bloques";
-import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repOfertaAceptar, repOfertaRechazar, repPaso, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar } from "./acciones";
+import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repOfertaAceptar, repOfertaRechazar, repPaso, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar } from "./acciones";
 import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
 import { guardarTurno, leerCola, guardarCola, type Cola } from "./sin-conexion/local";
 import { alCambiarRed, sinRed } from "@/lib/nativo/senal";
@@ -103,7 +103,8 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   const [unir, setUnir] = useState(false);
   const [check, setCheck] = useState(false), [fotoV, setFotoV] = useState<string | null>(null), [codV, setCodV] = useState(""), [subV, setSubV] = useState(false);
   const [soltando, setSoltando] = useState(false), [motivoS, setMotivoS] = useState("");
-  useEffect(() => { setCheck(false); setFotoV(null); setCodV(""); setSoltando(false); setMotivoS(""); }, [viaje?.id, viaje?.estado]);
+  const [fraseV, setFraseV] = useState<string | null>(null);
+  useEffect(() => { setCheck(false); setFotoV(null); setCodV(""); setSoltando(false); setMotivoS(""); setFraseV(null); }, [viaje?.id, viaje?.estado]);
   // 8e · La ubicación durante la entrega. Empieza SOLO con el token que da el servidor en el paso que inicia la entrega («Voy por el pedido» o
   // «Recogí»), o al reanudarla si la app se cerró; para al marcar «Entregado» o cuando el servidor ya no tiene la entrega activa. La hoja previa
   // del permiso sale antes de que el sistema pregunte. Mientras hay entrega activa, la pantalla se queda encendida.
@@ -130,6 +131,18 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   useEffect(() => () => { void mantenerEncendida(false); }, []);
   useEffect(() => { if (!toast) return; const x = setTimeout(() => setToast(""), 2600); return () => clearTimeout(x); }, [toast]);
   useEffect(() => { setCobro(false); setProb(false); setErr(""); setCodRec(""); setCodCli(""); setFotoId(null); setEscr(null); setTexto(""); }, [p]);
+  // 9w-12i1 (B6) · Antes de un paso con distancia («Llegué al lugar», «Llegué», «Nadie recibe», «Devuelto», «Nadie en el origen»), el punto de AHORA: la
+  // base lo compara con el lugar (y exige que sea reciente). Sin permiso o sin GPS sigue igual: la base dice qué falta. Nunca tarda más de 9 s.
+  // Revisión (Fable) · Con un viaje en curso y DESCONECTADO (otra sesión lo desconectó, o se le vencieron ofertas), la base no guarda su punto y el paso
+  // diría «Conéctate» en una pantalla que no tiene ese botón (el inicio pinta el viaje): se conecta antes de mandar el punto. Al suspendido la base no lo
+  // conecta y recibe su propio texto.
+  const puntoAhora = () => new Promise<void>((listo) => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) { listo(); return; }
+    const conectado = viaje && !turno.enLinea ? repConectar(true).then(() => undefined, () => undefined) : Promise.resolve();
+    const t = setTimeout(listo, 9000);
+    navigator.geolocation.getCurrentPosition((x) => { void conectado.then(() => repPunto(x.coords.latitude, x.coords.longitude)).catch(() => undefined).finally(() => { clearTimeout(t); listo(); }); },
+      () => { clearTimeout(t); listo(); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 });
+  });
   // Sin señal: lo pendiente se envía al volver la señal (y cada 15 s mientras quede algo).
   const enviarCola = useCallback(async () => {
     const c = await leerCola();
@@ -139,7 +152,8 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       try {
         // 9w-7 · Un paso de un viaje (llegué): va con la hora del teléfono de cuando se tocó; si el viaje ya no es suyo, la base lo dice y se descarta.
         // 9w-7b (M6) · Sin sesión (venció mientras no había señal) NO se descarta: se queda en la cola y se pide entrar; solo un «no» de la base lo descarta.
-        if (x.paso === "tramo" && x.a) { const r = await repTramoPaso(x.numero, x.a as "at_pickup" | "at_dropoff", { hora: new Date(x.at).toISOString() }); if (!r.ok && r.sinSesion) { resto.push(x); setErr(es ? r.msg.es : r.msg.en); } continue; }
+        // 9w-12i1 · Antes, el punto de AHORA (la base mira la geocerca con él): si ya se fue del lugar, el «no» llega en palabras y el paso se toca otra vez allí.
+        if (x.paso === "tramo" && x.a) { await puntoAhora(); const r = await repTramoPaso(x.numero, x.a as "at_pickup" | "at_dropoff", { hora: new Date(x.at).toISOString() }); if (!r.ok) { if (r.sinSesion) resto.push(x); setErr(es ? r.msg.es : r.msg.en); } continue; }
         const r = await repPaso(x.numero, x.paso as PasoRep, x.efectivo); if (!r.ok && r.sinSesion) { resto.push(x); setErr(es ? r.msg.es : r.msg.en); continue; } if (r.ok && r.ruta) iniciar(r.ruta);
       } catch { resto.push(x); }
     }
@@ -215,6 +229,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   // 9w-7 · Un paso del viaje. «Llegué» se guarda sin señal y se envía solo (con la hora del teléfono); recoger, entregar y devolver necesitan señal: el
   // servidor revisa la foto y el código en el momento. «Aceptar» una oferta tampoco se encola.
   const sinSenalMsg = E2("Necesitas señal para este paso: el servidor revisa la foto o el código. Muévete a donde haya señal.", "You need signal for this step: the server checks the photo or code. Move to where there is signal.");
+  const CON_DISTANCIA: PasoViaje[] = ["at_pickup", "at_dropoff", "returning", "returned"];
   const pasoViaje = (a: PasoViaje) => {
     if (!viaje) return;
     const v = viaje, cola = a === "at_pickup" || a === "at_dropoff", hora = new Date().toISOString();
@@ -227,6 +242,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
         if (!c) { setErr(sinSenalMsg); return; }
         if (!c.ok) { setErr(es ? c.msg.es : c.msg.en); return; }
       }
+      if (CON_DISTANCIA.includes(a)) await puntoAhora();
       // La revisión de lo que lleva: un envío declara UNA cosa (shipments.what, la fila «Lo que llevas»); se manda lo que la persona marcó de esa lista.
       const piezas = [v.que];
       const r = await repTramoPaso(v.id, a, { bolsa: a === "picked_up" ? { revisados: check ? piezas.length : 0, total: piezas.length } : null, hora: cola ? hora : null }).catch(() => null);
@@ -252,6 +268,26 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       setFotoV(r.id); setToast(E2("Foto lista.", "Photo ready."));
     }, mal);
   };
+  // 9w-12i1 · Escribir (frase fija) y «Llamar» desde el viaje: cada uno queda como intento de contacto (la base lo exige para «Nadie recibe»).
+  const escribirViaje = () => viaje && fraseV && run(() => repTramoEscribir(viaje.id, fraseV), E2("Le llegó en la app.", "They got it in the app."), () => setFraseV(null));
+  const llamarViaje = (quien: string) => viaje && start(async () => {
+    setErr("");
+    const r = await repTramoLlamar(viaje.id, quien).catch(() => null);
+    if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
+    if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); return; }
+    router.refresh();
+    window.location.href = `tel:${r.numero}`;
+  });
+  const nadieOrigen = () => viaje && start(async () => {
+    setErr("");
+    if (sinRed()) { setErr(sinSenalMsg); return; }
+    const v = viaje;
+    await puntoAhora();
+    const r = await repTramoPaso(v.id, "returned", { nadieOrigen: true }).catch(() => null);
+    if (!r) { setErr(sinSenalMsg); return; }
+    if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); router.refresh(); return; }
+    vibrar("hecho"); setToast(E2("Lo dejaste en la puerta. Nuestro equipo lo revisa.", "You left it at the door. Our team reviews it.")); router.push(`/repartidor?v=${v.id}`); router.refresh();
+  });
   const soltarViaje = () => viaje && run(() => repTramoSoltar(viaje.id, motivoS, new Date().toISOString()), E2("Lo soltaste. Se lo ofrecemos a otra persona.", "You released it. We offer it to someone else."), () => { setSoltando(false); router.push("/repartidor"); });
   // 9w-7 · Las ofertas (de viajes y de pedidos del negocio) pasan por UN solo pintor, bloquesOferta: pago, millas y zona SIEMPRE a la vista.
   const vistas: OfertaVista[] = [...ofertasViaje.map((o) => ofertaDeViaje(o, E2)), ...ofertas.map((o) => ofertaDePedido(o, E2))];
@@ -323,7 +359,8 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     // 9w-7 · R-001 2a–2f: el viaje en curso, un paso a la vez.
     B.push(...bloquesViaje({ E2, v: viaje, err, pend, enCola: cola.some((c) => c.numero === viaje.id), check, setCheck, fotoId: fotoV, subiendo: subV, tomarFoto: () => fotoRef.current?.click(),
       codigo: codV, setCodigo: setCodV, soltando, motivo: motivoS, setMotivo: setMotivoS, pedirSoltar: () => setSoltando(true), cancelarSoltar: () => { setSoltando(false); setMotivoS(""); }, soltar: soltarViaje,
-      paso: pasoViaje, navegar: (dir) => abrirComoLlegar({ dir }), problema: () => router.push("/soporte/reportar"), terminar: () => run(() => repConectar(false), E2("Desconectado.", "Offline."), () => router.push("/repartidor")), seguir: () => router.push("/repartidor") }));
+      paso: pasoViaje, navegar: (dir) => abrirComoLlegar({ dir }), problema: () => router.push("/soporte/reportar"),
+      frase: fraseV, setFrase: setFraseV, escribir: () => { void escribirViaje(); }, llamar: llamarViaje, nadieOrigen: () => { void nadieOrigen(); }, terminar: () => run(() => repConectar(false), E2("Desconectado.", "Offline."), () => router.push("/repartidor")), seguir: () => router.push("/repartidor") }));
   } else if (!conApp && !det) {
     // DLV-ONB: entrar al equipo con el código del negocio.
     B.push({ type: "head", eye: "TO'LATINO REPARTIDOR", t: E2(`Hola, ${nombre}`, `Hi, ${nombre}`), s: E2("Para repartir, entra al equipo del negocio con el código que te dio. Usa este mismo teléfono.", "To deliver, join the business team with the code they gave you. Use this same phone.") });

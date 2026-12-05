@@ -533,12 +533,15 @@ export async function barrerDespacho(): Promise<number> {
     }
     return todo;
   };
-  const nadie = async (x: { leg: string; uid: string; num: string; biz: string | null }, d: { quedan: number; deja: boolean }) => {
+  // 9w-12i1 (plan §3.6, «la vuelta que nadie toma») · Si el tramo que se agotó es la vuelta de un pedido cuya ida YA se entregó (vuelta: seq > 1 con un
+  // tramo anterior entregado), el aviso habla SOLO de la vuelta: la ida se cobró y se queda cobrada (env_nadie diría «No te cobramos», que no es verdad).
+  const nadie = async (x: { leg: string; uid: string; num: string; biz: string | null; vuelta: boolean }, d: { quedan: number; deja: boolean }) => {
     if (d.quedan > 0 && !d.deja) return;     // sigue retenido y el barrido lo vuelve a soltar: el aviso, cuando se sepa
-    const ret = d.quedan > 0;
-    if (x.biz) await avisarNegocio(x.biz, ret ? "biz_env_nadie_retenido" : "biz_env_nadie", { num: x.num }, { href: `/panel/${x.biz}/hoy`, ref: ["leg", x.leg], unaVez: `env_nadie:${x.leg}` });
-    else await avisar(x.uid, ret ? "env_nadie_retenido" : "env_nadie", { num: x.num }, { href: "/avisos", ref: ["leg", x.leg], unaVez: `env_nadie:${x.leg}` });
+    const ret = d.quedan > 0, v = x.vuelta === true;
+    if (x.biz) await avisarNegocio(x.biz, v && ret ? "biz_env_nadie_vuelta_retenido" : v ? "biz_env_nadie_vuelta" : ret ? "biz_env_nadie_retenido" : "biz_env_nadie", { num: x.num }, { href: `/panel/${x.biz}/hoy`, ref: ["leg", x.leg], unaVez: `env_nadie:${x.leg}` });
+    else await avisar(x.uid, v && ret ? "env_nadie_vuelta_retenido" : v ? "env_nadie_vuelta" : ret ? "env_nadie_retenido" : "env_nadie", { num: x.num }, { href: "/avisos", ref: ["leg", x.leg], unaVez: `env_nadie:${x.leg}` });
   };
+  const ES_VUELTA = (id: string) => `(select l2.seq > 1 and exists (select 1 from delivery_legs p where p.operation_id = l2.operation_id and p.seq < l2.seq and p.status = 'delivered') from delivery_legs l2 where l2.id = ${id} limit 1) as vuelta`;
   const DE_QUIEN = `join shipments s on s.operation_id = x.operation_id join operations o on o.id = x.operation_id`;
   const P = await porLlamadas("programados", () => db().query<{ leg: string; uid: string; num: string }>(
     `select x.leg_id::text as leg, s.requested_by::text as uid, o.number as num from despacho_programados() x ${DE_QUIEN}`));
@@ -546,12 +549,12 @@ export async function barrerDespacho(): Promise<number> {
   const V = await porLlamadas("vencer", () => db().query<{ leg: string; u: string | null }>(`select leg_id::text as leg, desconectado::text as u from despacho_vencer()`));
   const n = await valor("despacho_vencidas_desconectan");
   await B.cada(V.filter((x) => x.u), (x) => `sigues ${x.u}`, async (x) => { await avisar(x.u!, "drv_sigues_ahi", { n: String(n) }, { href: "/repartidor" }); });
-  const A = await porLlamadas("agotar", () => db().query<{ leg: string; uid: string; num: string; biz: string | null }>(
-    `select x.leg_id::text as leg, s.requested_by::text as uid, o.number as num, s.business_id as biz from despacho_agotar() x ${DE_QUIEN}`));
+  const A = await porLlamadas("agotar", () => db().query<{ leg: string; uid: string; num: string; biz: string | null; vuelta: boolean }>(
+    `select x.leg_id::text as leg, s.requested_by::text as uid, o.number as num, s.business_id as biz, ${ES_VUELTA("x.leg_id")} from despacho_agotar() x ${DE_QUIEN}`));
   await B.cada(A, (x) => `nadie ${x.leg}`, async (x) => { await nadie(x, await RD.sinRepartidorDetalle(x.leg)); });
   // A1 (revisión de 9w-4) · Lo retenido que Stripe no soltó en la vuelta anterior se vuelve a intentar aquí (idempotente: failure_code cuenta las vueltas).
-  const R = (await B.uno("retenidos", async () => (await db().query<{ leg: string; uid: string; num: string; biz: string | null }>(
-    `select x.id::text as leg, s.requested_by::text as uid, o.number as num, s.business_id as biz from delivery_legs x ${DE_QUIEN} where x.id = any($1::bigint[]) order by x.id`,
+  const R = (await B.uno("retenidos", async () => (await db().query<{ leg: string; uid: string; num: string; biz: string | null; vuelta: boolean }>(
+    `select x.id::text as leg, s.requested_by::text as uid, o.number as num, s.business_id as biz, ${ES_VUELTA("x.id")} from delivery_legs x ${DE_QUIEN} where x.id = any($1::bigint[]) order by x.id`,
     [await RD.tramosPorSoltar()])).rows)) ?? [];
   await B.cada(R.filter((x) => !A.some((a) => a.leg === x.leg)), (x) => `retenido ${x.leg}`, async (x) => { await nadie(x, await RD.sinRepartidorDetalle(x.leg)); });
   const H = (await B.uno("sinDueno", async () => (await db().query<{ leg: string }>(`select leg_id::text as leg from despacho_sin_dueno()`)).rows)) ?? [];

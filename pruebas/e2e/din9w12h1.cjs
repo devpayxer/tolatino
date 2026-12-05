@@ -56,15 +56,20 @@ const t0 = Date.now();
       const a = await asignar(leg, drv); if (!a.ok) throw new Error(`asignar: ${a.msg.es}`);
       for (const [p, x] of [['at_pickup'], ['foto-recogida'], ['picked_up', { bolsa: { revisados: 1, total: 1 } }], ['at_dropoff']]) {
         if (p === 'foto-recogida') { const f = await E.pruebaTramo(u, leg, 'recogida', await foto(u, { leg })); if (!f.ok) throw new Error(`foto: ${f.msg.es}`); continue; }
+        // 9w-12i1 · La geocerca (0290): el punto fresco del repartidor en el lugar del paso, como lo manda su teléfono.
+        if (p === 'at_pickup' || p === 'at_dropoff') await X.enElLugar(u, leg, p === 'at_pickup' ? 'pickup' : 'dropoff');
         const r = await E.moverTramo(rep(u), leg, p, x); if (!r.ok) throw new Error(`${p}: ${r.msg.es}`);
       }
       await capturar(leg);
       await atrasar(`update delivery_legs set at_dropoff_at = now() - interval '6 minutes' where id = $1::bigint`, [leg]);
+      // 9w-12i1 · «Nadie recibe» exige un intento de contacto desde «Llegué» (un mensaje fijo) y seguir en la puerta.
+      await X.intento(u, leg); await X.enElLugar(u, leg, 'dropoff');
       const r = await E.moverTramo(rep(u), leg, 'returning'); if (!r.ok) throw new Error(`returning: ${r.msg.es}`);
       if (o.toque !== false) await MB.retenerVuelta(leg);
     };
     const devuelto = async (leg, u, o = {}) => {
       const f = await E.pruebaTramo(u, leg, 'devuelto', await foto(u, { leg })); if (!f.ok) throw new Error(`foto devuelto: ${f.msg.es}`);
+      await X.enElLugar(u, leg, 'pickup');
       const r = await E.moverTramo(rep(u), leg, 'returned'); if (!r.ok) throw new Error(`returned: ${r.msg.es}`);
       if (o.antes) await o.antes();
       if (o.toque !== false) { await MB.trasDevolver(leg); await RD.asentarEntrega(leg); }

@@ -26,7 +26,8 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     // De «aceptado» a «Entregado», como lo hace la app del repartidor (9w-7): llegué, foto, recogí, llegué, código, entregado.
     const llevar = async (leg, u) => {
       const p = [];
-      const paso = async (a, o) => { const r = await E.moverTramo(rep(u), leg, a, o); p.push(r.ok ? r.estado : `✗ ${r.msg.es}`); };
+      // 9w-12i1 · La geocerca (0290): el punto fresco del independiente en el lugar del paso, como lo manda su teléfono.
+      const paso = async (a, o) => { if (a === 'at_pickup' || a === 'at_dropoff') await X.enElLugar(u, leg, a === 'at_pickup' ? 'pickup' : 'dropoff'); const r = await E.moverTramo(rep(u), leg, a, o); p.push(r.ok ? r.estado : `✗ ${r.msg.es}`); };
       await paso('at_pickup');
       await E.pruebaTramo(u, leg, 'recogida', await foto(u, { leg: leg }));
       await paso('picked_up', { bolsa: { revisados: 1, total: 1 } });

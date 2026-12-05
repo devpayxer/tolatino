@@ -12,6 +12,9 @@ import { capturarAlRecoger, retenerVuelta, trasDevolver } from "@/lib/mandao-bar
 import { invitacionConTerminos, misMovimientos, type InvitacionVista } from "@/lib/repartidor-ganancias";
 import { responderTerminos } from "@/lib/repartidor-terminos";
 import type { Movimiento } from "@/lib/repartidor-dinero";
+import { enPalabrasTramo, escribirTramo, nadieEnOrigen } from "@/lib/repartidor-tramo";
+import { pedirLlamada } from "@/lib/llamada";
+import { dentroDelTope } from "@/lib/topes";
 
 /* App To'Latino Repartidor: cada acción la hace el repartidor con su cuenta, sobre lo que el negocio le asignó. */
 type Bi = { es: string; en: string };
@@ -117,15 +120,22 @@ export async function repFuente(id: string, on: boolean): Promise<R> {
   if (!u) return NO;
   return ponerFuente(u.id, String(id ?? ""), on === true);
 }
+/* 9w-12i1 (revisión de seguridad 9w-12, B1) · El punto y el latido escriben driver_profiles en cada llamada: con tope por persona (el mismo de
+   /api/ruta/posicion, compartido entre procesos: lib/topes.ts). La app manda uno cada 30 s y el latido cada minuto (y un punto antes de cada paso con
+   distancia): 20 al minuto sobra. Pasado el tope, no se escribe nada y se dice. Guardián puntoConTope. */
+const TOPE_PUNTO = 20;
+const MUCHOS: R = { ok: false, msg: { es: "Demasiadas ubicaciones seguidas. Espera un momento.", en: "Too many location updates in a row. Wait a moment." } };
 export async function repPunto(lat: number, lng: number): Promise<R> {
   const u = await quien();
   if (!u) return NO;
+  if (!(await dentroDelTope("ruta_pos", u.id, TOPE_PUNTO))) return MUCHOS;
   return guardarPunto(u.id, Number(lat), Number(lng));
 }
 /* 9w-12b · El latido de la app mientras está conectado (cada minuto): si se cierra sin decirlo, el barrido lo desconecta pasado el plazo. */
 export async function repLatido(): Promise<R & { enLinea?: boolean }> {
   const u = await quien();
   if (!u) return NO;
+  if (!(await dentroDelTope("ruta_pos", u.id, TOPE_PUNTO))) return MUCHOS;
   return darLatido(u.id);
 }
 /* Aceptar EXIGE conexión: el teléfono no lo encola (aceptarTramo lo rechaza con `encolado`; aquí se manda ya, en vivo). */
@@ -151,12 +161,22 @@ const PASOS_TRAMO: Estado[] = ["at_pickup", "picked_up", "at_dropoff", "delivere
 // Solo «Llegué» se encola sin señal: es el único paso que lleva la hora del teléfono (la de cuando se tocó; la base la acota y la guarda como device_at).
 const PASOS_CON_HORA: Estado[] = ["at_pickup", "at_dropoff"];
 /* Un paso del viaje; un paso repetido no daña (la base lo rechaza en palabras). «Nadie recibe» (returning) lo deja la base después de 5 minutos en la puerta. */
-export async function repTramoPaso(tramo: string, a: Estado, o: { bolsa?: { revisados: number; total: number } | null; hora?: string | null } = {}): Promise<R> {
+export async function repTramoPaso(tramo: string, a: Estado, o: { bolsa?: { revisados: number; total: number } | null; hora?: string | null; nadieOrigen?: boolean } = {}): Promise<R> {
   const u = await quien();
   if (!u) return NO;
   if (!PASOS_TRAMO.includes(a)) return { ok: false, msg: { es: "Ese paso no existe.", en: "That step does not exist." } };
   const hora = PASOS_CON_HORA.includes(a) && typeof o.hora === "string" ? o.hora : null;
-  const r = await moverTramo({ userId: u.id, papel: "driver" }, String(tramo ?? ""), a, { bolsa: o.bolsa ?? null, horaTelefono: hora });
+  // 9w-12i1 · La geocerca y el intento de contacto (0290, tramo_mover) los dice la base; aquí, en palabras (lo demás lo traduce moverTramo o se relanza).
+  // «Nadie en el origen» (§3.6) es un «Devuelto» con su incidencia: la base lo cierra (tramo_nadie_origen: foto, geocerca, intento) y lo que sigue es lo
+  // MISMO que cualquier «Devuelto» (abajo: la vuelta y el libro, una sola vez y solo desde aquí).
+  let r: Awaited<ReturnType<typeof moverTramo>> | Awaited<ReturnType<typeof nadieEnOrigen>>;
+  if (o.nadieOrigen === true) {
+    if (a !== "returned") return { ok: false, msg: { es: "Ese paso no existe.", en: "That step does not exist." } };
+    r = await nadieEnOrigen(u.id, String(tramo ?? ""));
+  } else {
+    try { r = await moverTramo({ userId: u.id, papel: "driver" }, String(tramo ?? ""), a, { bolsa: o.bolsa ?? null, horaTelefono: hora }); }
+    catch (e) { const m = enPalabrasTramo(e); if (m) return { ok: false, msg: m }; throw e; }
+  }
   // 9w-8 · Entregado o devuelto: el libro asienta lo CAPTURADO de ese tramo (asentarEntrega, 9w-2: una vez por cobro, la propina retenida se cobra al mismo
   // repartidor). Sin cobro capturado no asienta nada y el viaje sigue «por confirmar». Si falla, el viaje ya quedó: no se deshace y nunca se le dice «no» a
   // quien ya entregó. Lo que no llegó al libro lo asienta la red del barrido (capturasTramoAlLibro, «pagosRepartidor») y, si lanzó, queda la alerta
@@ -170,6 +190,20 @@ export async function repTramoPaso(tramo: string, a: Estado, o: { bolsa?: { revi
   if (r.ok && a === "returned") await trasDevolver(String(tramo)).catch(() => undefined);
   if (r.ok && (a === "delivered" || a === "returned")) await asentarEntrega(String(tramo)).catch((e) => alertarAsiento(String(tramo), `asiento-tramo:${tramo}`, String((e as Error)?.message ?? e), String((e as Error)?.message ?? e)));
   return r.ok ? { ok: true } : r;
+}
+/* 9w-12i1 · Escribir desde el viaje (una frase fija) y «Llamar» con número oculto: cada uno queda como intento de contacto (lo exige la base para «Nadie
+   recibe» y «Nadie en el origen»). Llamar devuelve SOLO el número de To'Latino que el teléfono marca. */
+export async function repTramoEscribir(tramo: string, frase: string): Promise<R> {
+  const u = await quien();
+  if (!u) return NO;
+  const r = await escribirTramo(u.id, String(tramo ?? ""), String(frase ?? ""));
+  return r.ok ? { ok: true } : r;
+}
+export async function repTramoLlamar(tramo: string, a: string): Promise<{ ok: true; numero: string } | { ok: false; msg: Bi; sinSesion?: true }> {
+  const u = await quien();
+  if (!u) return NO as Extract<R, { ok: false }>;
+  const r = await pedirLlamada({ userId: u.id }, String(tramo ?? ""), String(a ?? ""));
+  return r.ok ? { ok: true, numero: r.numero } : r;
 }
 export async function repTramoCodigo(tramo: string, codigo: string): Promise<R> {
   const u = await quien();

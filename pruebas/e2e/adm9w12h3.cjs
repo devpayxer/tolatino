@@ -118,6 +118,7 @@ async function parteB() {
     const x = await nuevo({ userId: pide }, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '300 S Church St') });
     const [l1] = await tramos(x.id);
     await abrir(x.id, l1.id); await asignar(l1.id, indep);
+    await X.enElLugar(uIndep, l1.id, 'pickup');   // 9w-12i1 · la geocerca (0290)
     await E.moverTramo({ userId: uIndep, papel: 'driver' }, l1.id, 'at_pickup');
     const f1 = await X.foto(uIndep, { leg: l1.id });
     const pf = await E.pruebaTramo(uIndep, l1.id, 'recogida', f1);

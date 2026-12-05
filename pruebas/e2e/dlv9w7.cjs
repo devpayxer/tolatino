@@ -50,16 +50,21 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     const jpg = await require(path.join(ENT.RAIZ, 'apps/web/node_modules/sharp'))({ create: { width: 320, height: 240, channels: 3, background: { r: 200, g: 120, b: 60 } } }).jpeg().toBuffer();
     const foto = (p) => p.locator('input[type=file]').first().setInputFiles({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer: jpg });
     const leg = (id) => sql(`select status from delivery_legs where id = ${id}`);
+    // 9w-12i1 · La geocerca (0290): la app manda su punto justo antes de «Llegué al lugar», «Llegué», «Nadie recibe» y «Devuelto»; el teléfono está en el
+    // lugar de ESE paso (la recogida o la entrega del tramo).
+    const alLugar = async (p, id, cual) => { const [la, ln] = sql(`select st_y(${cual}::geometry) || ',' || st_x(${cual}::geometry) from delivery_legs where id = ${id}`).split(',').map(Number); await p.context().setGeolocation({ latitude: la, longitude: ln }); };
     // Subir una foto por la ruta, como la pantalla (para ver qué contesta el servidor cuando la pantalla ya no ofrece el botón).
     const subirPorRuta = (p, id) => p.evaluate(async ([id, b64]) => { const fd = new FormData(); fd.append('foto', new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }), 'foto.jpg');
       return (await fetch('/api/repartidor/foto?viaje=' + id, { method: 'POST', body: fd })).status; }, [id, jpg.toString('base64')]);
     // Un viaje en la pantalla, de «Aceptar» a «Llegué» en la entrega (en mano: el código lo pide la entrega).
     const hastaLaEntrega = async (p, id) => {
       await boton(p, 'Aceptar').click(); ok(await visible(p, 'Llegué al lugar'), 'aceptado: «Ir a recoger»');
+      await alLugar(p, id, 'pickup');
       await boton(p, 'Llegué al lugar').click(); ok(await espera(() => leg(id), 'at_pickup') === 'at_pickup', 'llegó a recoger');
       await p.getByRole('checkbox').first().click(); await foto(p);
       ok(await espera(() => sql(`select count(*) from delivery_leg_proofs where leg_id = ${id} and kind = 'recogida'`), '1') === '1', 'la foto de la recogida queda');
       await boton(p, 'Recogí').click(); ok(await espera(() => leg(id), 'picked_up') === 'picked_up', 'recogido');
+      await alLugar(p, id, 'dropoff');
       await boton(p, 'Llegué').click(); ok(await espera(() => leg(id), 'at_dropoff') === 'at_dropoff', 'llegó a entregar');
     };
 
@@ -196,6 +201,7 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     ok(!t2a.includes('Rosa Gómez') && !/\(570\) 555|570-555|5705/.test(t2a), '2a · aceptado: de la otra persona, a lo sumo el nombre corto; nunca el nombre entero ni el teléfono');
     await shot(pI, '2a');
     // «Llegué» sin señal: se guarda y se envía solo.
+    await alLugar(pI, m1.id, 'pickup');
     await cI.setOffline(true); await boton(pI, 'Llegué al lugar').click();
     ok(await visible(pI, 'Sin señal: se guardó y se envía solo.'), 'sin conexión: «Llegué» se guarda en el teléfono');
     ok(await leg(m1.id) === 'accepted', 'la base todavía no lo sabe');
@@ -226,6 +232,7 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     const dest = (await suelta(`select p.street from delivery_legs l join shipment_parties p on p.id = l.dropoff_party_id where l.id = $1::bigint`, [m1.id])).rows[0].street;
     ok((await pI.locator('body').innerText()).includes(dest), '2c · ya con la dirección completa de la entrega'); await publicar();
     await shot(pI, '2c');
+    await alLugar(pI, m1.id, 'dropoff');
     await boton(pI, 'Llegué').click(); ok(await visible(pI, 'Entregar en mano'), '2d · «Entregar en mano»');
     const codigo = sql(`select code from delivery_leg_codes where leg_id = ${m1.id}`); const malo = codigo === '0000' ? '1111' : '0000';
     ok(!(await pI.locator('body').innerText()).includes(codigo), 'el repartidor nunca ve el código');
@@ -260,10 +267,17 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     ok((await E.modoTramo({ ...persona, papel: 'requester' }, d1.id, 'door')).ok, 'quien pide elige «en la puerta»');
     await D.buscarRepartidor(d1.id); await publicar();
     ok(await visible(pI, 'Quedan', 60), 'la oferta llega'); await boton(pI, 'Aceptar').click();
+    await alLugar(pI, d1.id, 'pickup');
     await boton(pI, 'Llegué al lugar').click(); ok(await espera(() => leg(d1.id), 'at_pickup') === 'at_pickup', 'llegó a recoger');
     await pI.getByRole('checkbox').first().click(); await foto(pI);
     await espera(() => sql(`select count(*) from delivery_leg_proofs where leg_id = ${d1.id} and kind = 'recogida'`), '1');
-    await boton(pI, 'Recogí').click(); await boton(pI, 'Llegué').click();
+    await boton(pI, 'Recogí').click();
+    // Revisión de 9w-12i1 · Con el viaje en curso la desconectan (otra sesión, o se le vencieron ofertas): la base borra su punto y solo guarda el de quien
+    // está en línea, y esta pantalla no tiene «Conectarme». Antes de «Llegué» la app se conecta sola y manda su punto: el paso pasa, no se queda atascada.
+    ok(await espera(() => leg(d1.id), 'picked_up') === 'picked_up', 'recogió');
+    sql(`update driver_profiles set online = false where user_id = '${uIndep}'`);
+    await pI.reload(); await alLugar(pI, d1.id, 'dropoff'); await boton(pI, 'Llegué').click();
+    ok(await espera(() => leg(d1.id), 'at_dropoff') === 'at_dropoff' && sql(`select online from driver_profiles where user_id = '${uIndep}'`) === 't', 'desconectada con el viaje en curso: «Llegué» la conecta, manda su punto y pasa');
     ok(await visible(pI, 'Dejar en la puerta'), '2e · «Dejar en la puerta»');
     ok(await boton(pI, 'Entregado').isDisabled(), '«Entregado» exige la foto de la puerta');
     // La foto de OTRO viaje no sirve: la base lo dice y no se acepta.
@@ -287,6 +301,12 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     ok(await visible(pI, 'Quedan', 60), 'la oferta llega');
     await hastaLaEntrega(pI, r1.id);
     ok(await visible(pI, 'Nadie recibe: llevarlo de vuelta'), 'en la entrega: «Nadie recibe: llevarlo de vuelta»');
+    // 9w-12i1 · Sin un intento de contacto no se ofrece: primero escribirle (una frase fija) o llamarle desde la pantalla.
+    ok(await boton(pI, 'Nadie recibe: llevarlo de vuelta').isDisabled() && await visible(pI, 'Si nadie recibe: escríbele o llámale desde aquí y espera 5 minutos en la puerta.'), 'sin escribir ni llamar, «Nadie recibe» no se toca y la nota dice qué falta');
+    await shot(pI, 'puerta-sin-intento');
+    await boton(pI, 'Nadie abre. Espero unos minutos.').click(); await boton(pI, 'Enviar').click();
+    ok(await espera(() => sql(`select count(*) from delivery_leg_contacts where leg_id = ${r1.id} and kind = 'nadie'`), '1') === '1', 'le escribe «Nadie abre. Espero unos minutos.»: queda el intento');
+    ok(await espera(async () => !(await boton(pI, 'Nadie recibe: llevarlo de vuelta').isDisabled()), true) === true, 'con el intento, «Nadie recibe» ya se toca');
     await boton(pI, 'Nadie recibe: llevarlo de vuelta').click();
     ok(await visible(pI, 'Espera 5 minutos antes de volver con lo que llevas.'), 'antes de 5 minutos en la puerta, la base no deja volver (y lo dice)');
     ok(await leg(r1.id) === 'at_dropoff', 'la base: sigue en la puerta');
@@ -297,6 +317,11 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     ok(await boton(pI, 'Devuelto').isDisabled(), '«Devuelto» exige la foto al devolver');
     await shot(pI, 'devolver');
     await foto(pI); ok(await espera(() => sql(`select count(*) from delivery_leg_proofs where leg_id = ${r1.id} and kind = 'devuelto'`), '1') === '1', 'la foto de la devolución queda en la base');
+    // 9w-12i1 · «Devuelto» desde la entrega (lejos del origen): la base no lo deja y lo dice en palabras; ya en el origen, sí.
+    await boton(pI, 'Devuelto').click();
+    ok(await visible(pI, 'Estás lejos del lugar. Acércate a menos de 200 m y tócalo otra vez.') && await leg(r1.id) === 'returning', '«Devuelto» lejos del origen: no, en palabras');
+    await shot(pI, 'devuelto-lejos');
+    await alLugar(pI, r1.id, 'pickup');
     await boton(pI, 'Devuelto').click();
     ok(await visible(pI, 'Lo dejaste donde lo recogiste.') && await espera(() => leg(r1.id), 'returned') === 'returned', '«Devuelto»: la base lo anota');
     const tdv = await pI.locator('body').innerText();

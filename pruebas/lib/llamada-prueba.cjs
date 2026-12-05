@@ -62,6 +62,7 @@ async function preparar() {
     for (const [a, o] of [['at_pickup'], ['recogida'], ['picked_up', { bolsa: { revisados: 1, total: 1 } }], ['at_dropoff'], ['codigo'], ['delivered']]) {
       if (a === 'recogida') { const f = await E.pruebaTramo(u, leg, 'recogida', await foto(u, { leg })); if (!f.ok) throw new Error(`foto: ${f.msg.es}`); continue; }
       if (a === 'codigo') { const k = await E.codigoTramo(u, leg, (await v1(`select code from delivery_leg_codes where leg_id = $1::bigint`, [leg])).code); if (!k.ok) throw new Error(`código: ${k.msg.es}`); continue; }
+      if (a === 'at_pickup' || a === 'at_dropoff') await X.enElLugar(u, leg, a === 'at_pickup' ? 'pickup' : 'dropoff');   // 9w-12i1 · la geocerca (0290)
       const r = await E.moverTramo(rep, leg, a, o); if (!r.ok) throw new Error(`${a}: ${r.msg.es}`);
     }
   };
