@@ -7,9 +7,9 @@ _5 dic 2026 (noche). La sesión que orquesta sigue viva y se compacta (BD); esto
 
 **Dónde está cada cosa**
 - `main` = `pruebas` = 1879c558, en verde y servido: 9w-4 a 9w-11 (el Mandao) y del cierre 9w-12 las partes a–h. Migraciones hasta 0289.
-- Subiendo (una tanda): 9w-12i, la última del cierre del reparto, migraciones 0290–0292. i1 el repartidor en la puerta (Opus; revisó Fable), i2 salidas
-  del Mandao y cancelar (Opus; Fable), i3 links, llamadas y saldos con tope (Opus; Fable), i4 el equipo con los envíos en vivo (Sonnet; revisó Opus).
-  REVISION: «Cierre del reparto», partes cuarta a sexta.
+- `main` también tiene 9w-12i (migraciones 0290–0292, ee6120a8). Subiendo (una tanda): 9w-12j, migraciones 0293–0296: j1 dinero del Mandao
+  (Opus; revisó Fable), j2 el dinero del repartidor contra Stripe (Opus; Fable), j3 tope por conexión en los links y ajustes que vencen (Opus; Fable),
+  j4 Ganancias con cursor, candados y avisos (Sonnet; revisó Opus). REVISION: «Cierre del reparto», partes cuarta a séptima.
 - Medido con BF: corrida de la rama ~17 min, `main` ~3 min (reusa la de la rama si el árbol es el mismo).
 - Antes de borrar un worktree, comprobar que nada de la copia principal enlaza dentro (el 4 dic se rompieron `tsc`/`turbo`).
 - Al juntar encargos, `guardianes/run.mjs` se une con `git merge-file --union` y se comprueba: cada función cierra (`node --check`), ninguna línea
@@ -18,7 +18,8 @@ _5 dic 2026 (noche). La sesión que orquesta sigue viva y se compacta (BD); esto
   las reglas del vecino (el 5 dic, la gracia de cancelar de i2 y la geocerca de i1 rompieron tres pruebas que nadie había corrido).
 
 **Lo que sigue, en orden**
-1. Cuando 9w-12i esté en `main`: limpiar sus worktrees, bases y ramas.
+1. Cuando 9w-12j esté en `main`: limpiar sus worktrees, bases y ramas. Luego lo que dejó parcial (los llamadores de soltarTramoConCandado, el
+   tope por link y día, la prioridad en cola) y el rebalanceo del reparto de la punta a punta (la parte más larga 10 % sobre la media).
 2. Resto de 9w-12: lo pendiente de LAUNCH con destino «9w-12 resto» (límite por IP, la cola global de ajustes, lo bajo de cada parte), el
    triángulo, la revisión de seguridad de todo, preguntas legales a docs/legal, declaraciones de las tiendas; luego la confirmación completa.
    Plan: `docs/diseno/plan/repartidor-envios-mandao.md`.
