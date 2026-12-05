@@ -37,6 +37,8 @@ export function DisputasTx({ d, f }: { d: DatosDisputas; f: FiltroDisp }) {
         : `${x.nombre ?? "Negocio"} · ${x.motivo}${x.due ? ` · plazo del banco ${fecha(x.due)}${x.estado === "needs_response" && x.horas != null ? (x.horas > 0 ? ` (faltan ${x.horas} h)` : " (venció)") : ""}` : ""} · ${x.enviados ? `evidencia enviada (${x.enviados} archivos)` : x.archivos ? `${x.archivos} archivos listos, sin enviar` : "evidencia sin armar"}${x.sim ? " · sandbox" : ""}`,
       tag: est[x.estado]?.[0] ?? x.estado, tone: x.estado === "needs_response" && x.horas != null && x.horas <= 72 ? "danger" : est[x.estado]?.[1] ?? "neutral", chev: !!x.caso,
       onClick: x.caso ? () => router.push(`/admin/colas?cola=disputa&caso=${x.caso}`) : undefined,
+      // 9w-12i4 · La disputa del cobro de un tramo trae su expediente (cotización, pasos con hora, fotos).
+      acts: x.tramo ? [{ l: E2("Ver el expediente del tramo", "See the leg file"), v: "secondary" as const, icon: "info", onClick: () => router.push(`/admin/transacciones/disputas/${x.id}`) }] : undefined,
     })) } : { type: "empty", icon: "check", t: f === "cerradas" ? E2("Sin disputas cerradas", "No closed disputes") : E2("Sin disputas aquí", "No disputes here"), s: E2("Llegan del banco por Stripe; en el sandbox se simulan desde Transacciones.", "They come from the bank through Stripe; in the sandbox they are simulated from Transactions.") },
     ...(d.sigue ? [{ type: "acts" as const, items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => ir({ f, antes: d.sigue! }) }] }] : []),
   ];

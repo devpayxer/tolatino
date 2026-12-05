@@ -18,3 +18,11 @@ export const numVisible = (n: string) => (esMercado(n) ? n : `#${n}`);
 /* A dónde lleva un aviso: el pedido del cliente y el detalle en el panel. */
 export const hrefCliente = (n: string) => (esMercado(n) ? `/mercado/${n}` : `/pedido/${n}`);
 export const detPanel = (n: string) => (esMercado(n) ? `merc:${n}` : `ped:${n}`);
+
+/* 9w-12i4 · Los pasos de un tramo de Envío o Mandao desde los que el EQUIPO cancela. Recogido en adelante (picked_up, at_dropoff, returning) ya no se
+   cancela: lo termina soporte. Revisión de Opus (9w-12i4) · Con un repartidor en camino (PASOS_EN_CAMINO: aceptado o en la recogida) tampoco: cancelar
+   gratis le quitaría lo de la cancelación (plan §3.6: «Cancelar · $3», entero al repartidor; el al revés de 9w-11 «cancelar gratis con repartidor en
+   camino»). Quien pidió cancela desde su Mandao y paga lo de siempre; si el problema es el repartidor, el equipo lo quita («Quitar y reasignar»). Lo
+   comparten la acción (servidor, bajo el candado de los tramos) y el botón de la pantalla. */
+export const PASOS_CANCELABLES = new Set(["scheduled", "waiting_counterpart", "searching", "offered", "no_driver"]);
+export const PASOS_EN_CAMINO = new Set(["accepted", "at_pickup"]);

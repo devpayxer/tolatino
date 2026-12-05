@@ -273,16 +273,16 @@ async function parteB() {
     const TE = cargar('apps/web/lib/repartidor-terminos.ts', { './db': B });
     const dFijo = X.fijo;
     const t1 = await TE.proponerTerminos(X.NEG, admin, dFijo, { turno: 'Cena de lunes a viernes', pagoCents: 300, periodo: 'weekly' });
-    const tp = await LIB.terminosDe(S, X.uFijo);
+    const tp = (await LIB.terminosDe(S, X.uFijo)).filas;
     ok(t1.ok && tp.length === 1 && tp[0].estado === 'propuesta' && tp[0].pagoCents === 300 && tp[0].periodo === 'weekly' && tp[0].turno === 'Cena de lunes a viernes' && tp[0].negocio.length > 0, 'los términos propuestos por el negocio salen como «propuesta», con turno, pago y cada cuánto');
     await TE.responderTerminos(X.uFijo, t1.id, true);
     const t2 = await TE.proponerTerminos(X.NEG, admin, dFijo, { turno: 'Fines de semana', pagoCents: 450, periodo: 'biweekly' });
     await TE.responderTerminos(X.uFijo, t2.id, true);
-    const tv = await LIB.terminosDe(S, X.uFijo);
+    const tv = (await LIB.terminosDe(S, X.uFijo)).filas;
     ok(tv.length === 2 && tv[0].estado === 'vigente' && tv[0].pagoCents === 450 && tv[1].estado === 'terminada' && tv[1].motivo === 'cambiaron' && tv[1].termino !== null, 'la vigente y la que terminó cuando el fijo aceptó otra (con su motivo)');
-    ok((await LIB.terminosDe({ ...S, puede: (a, b) => a === 'dlv' }, X.uFijo)) === null && (await LIB.terminosDe({ ...S, puede: (a, b) => a === 'tx' }, X.uFijo)) === null && (await LIB.terminosDe({ ...S, cities: ['alw'] }, X.uFijo)).length === 0 && (await LIB.terminosDe(S, 'no-es-uuid')) === null,
+    ok((await LIB.terminosDe({ ...S, puede: (a, b) => a === 'dlv' }, X.uFijo)) === null && (await LIB.terminosDe({ ...S, puede: (a, b) => a === 'tx' }, X.uFijo)) === null && (await LIB.terminosDe({ ...S, cities: ['alw'] }, X.uFijo)).filas.length === 0 && (await LIB.terminosDe(S, 'no-es-uuid')) === null,
       'solo con «Repartidores › ver» Y «Transacciones › ver»; de otra ciudad, nada; un id raro, nada');
-    ok((await LIB.terminosDe(S, uIndep)).length === 0, 'un independiente no tiene términos (no es de ningún negocio)');
+    ok((await LIB.terminosDe(S, uIndep)).filas.length === 0, 'un independiente no tiene términos (no es de ningún negocio)');
 
     console.log('\n5. El dinero: devolver al cliente, ajuste y reclamo');
     // Un tramo entregado y cobrado de verdad (retenido por el simulador, cobrado al entregar): la devolución sale por la pasarela del simulador.

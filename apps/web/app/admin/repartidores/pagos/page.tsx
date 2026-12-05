@@ -6,7 +6,7 @@ import { PagosYCostos } from "../../Reparto9w";
 export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requerir("tx", "ver");
-  const despues = (await searchParams).despues ?? null;
-  const [p, c, ciu, cc] = await Promise.all([pagosFallidos(s, despues), costosDelMes(s), nombresCiudades(), corridasYCobros(s)]);
-  return <PagosYCostos fallidos={p.filas} mas={p.mas} despues={despues} ciu={ciu} enCamino={p.enCamino} costos={c} puedeConfig={s.role === "admin"} corridas={cc?.corridas ?? []} cobros={cc?.cobros ?? []} />;
+  const sp = await searchParams, despues = sp.despues ?? null, semana = sp.corridas ?? null, dia = sp.cobros ?? null;
+  const [p, c, ciu, cc] = await Promise.all([pagosFallidos(s, despues), costosDelMes(s), nombresCiudades(), corridasYCobros(s, { semana, dia })]);
+  return <PagosYCostos fallidos={p.filas} mas={p.mas} despues={despues} ciu={ciu} enCamino={p.enCamino} costos={c} puedeConfig={s.role === "admin"} corridas={cc?.corridas ?? []} cobros={cc?.cobros ?? []} masCorridas={cc?.masCorridas ?? null} masCobros={cc?.masCobros ?? null} cursores={{ corridas: semana, cobros: dia }} />;
 }

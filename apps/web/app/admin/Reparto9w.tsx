@@ -6,9 +6,11 @@
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { ExpedienteTramo as ExpedienteT } from "@/lib/admin-disputas";
 import type { AntecedenteFila, CobroDia, CorridaSemana, Costos, Envio, FilaEnvio, PagoFallido, TramoAdmin } from "@/lib/admin-reparto-9w";
 import type { DocPorRevisar } from "@/lib/repartidor-papeles";
 import { antDecidir, lkRevocar, papelEnlace, papelRevisar, repDevolver, tramoQuitar } from "./acciones-reparto";
+import { envioCancelar, tramoRebuscar } from "./acciones-reparto-vivo";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { cuandoDlv } from "./Repartidores";
@@ -93,6 +95,13 @@ export function EnviosLista({ filas, mas, q, antes, ciu = {} }: { filas: FilaEnv
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={B} h1={desk ? 26 : 22} /></div>;
 }
 
+/* 9w-12i4 · Una prueba del tramo (foto al recoger, en la puerta, al devolver, o el código verificado): la usan el detalle del envío y el expediente de la disputa.
+   La foto es privada: «Ver foto» la abre por la ruta que revisa permiso y ciudad y deja el renglón de auditoría de quién la vio. */
+type PruebaFila = { id: string; tipo: string; foto: string | null; purgada: boolean; repartidor?: string | null; en: string };
+const filaPrueba = (E2: EF, cuando: (iso: string) => string, PR: Record<string, string>, x: PruebaFila, puedeFotos: boolean): Fila => ({ key: `p${x.id}`, icon: x.tipo === "codigo" ? "lock" : "image", t: PR[x.tipo] ?? x.tipo,
+  s: [x.repartidor, cuando(x.en), x.tipo === "codigo" ? E2("verificado", "verified") : null].filter(Boolean).join(" · "), tag: x.purgada ? E2("YA SE QUITÓ", "REMOVED") : x.tipo === "codigo" ? E2("VERIFICADO", "VERIFIED") : null, tone: "neutral", chev: false,
+  acts: x.foto && !x.purgada && puedeFotos ? [{ l: E2("Ver foto", "See photo"), v: "secondary", icon: "image", onClick: () => window.open(`/api/entrega/foto/${x.foto}`, "_blank", "noopener") }] : undefined });
+
 /* ════════════════════ Transacciones › Envíos y Mandao: el detalle ════════════════════ */
 export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
   const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", cuando = (iso: string) => cuandoDlv(iso, en);
@@ -111,10 +120,20 @@ export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
   const revocar = (l: Envio["links"][number]) => setConf({ titulo: E2(`Revocar el link · ${RL[l.rol] ?? l.rol}`, `Revoke the link · ${RL[l.rol] ?? l.rol}`), cta: E2("Revocar", "Revoke"), peligro: true,
     sub: E2("El link deja de abrir en el acto; la persona verá «Este link ya no abre». El envío sigue su camino y se le puede mandar otro link desde quien lo pidió. El motivo queda en la auditoría.", "The link stops opening right away; the person will see “This link no longer opens”. The delivery carries on and the requester can send another link. The reason stays in the audit log."),
     plantillas: [E2("El link llegó a quien no era", "The link reached the wrong person"), E2("Quien pidió me pidió revocarlo", "The requester asked me to revoke it"), E2("Se compartió por error", "It was shared by mistake")], nota: "interna", hacer: (m) => lkRevocar(l.id, m) });
+  // 9w-12i4 · «Cancelar» el envío entero y «Volver a buscar» un tramo que nadie tomó (plan §6.5): con motivo; cancelar no cobra nada (lo ya cobrado se devuelve por cobro).
+  const cancelar = () => setConf({ titulo: E2(`Cancelar ${titulo}`, `Cancel ${titulo}`), cta: E2("Cancelar el envío", "Cancel the delivery"), peligro: true,
+    sub: E2("Cancela todos los tramos que siguen en pie (sin repartidor en camino) y suelta lo retenido. No se le cobra nada a nadie. Lo que ya se cobró se devuelve con «Devolver al cliente» en cada cobro. Si es un Mandao, avisamos a quien lo pidió. El motivo queda en la auditoría.", "Cancels every leg still in progress (with no driver on the way) and releases what was held. Nobody is charged. What was already charged is refunded with “Refund the customer” on each charge. If it is an errand, we let the requester know. The reason stays in the audit log."),
+    plantillas: [E2("Quien lo pidió nos pidió cancelarlo", "The requester asked us to cancel it"), E2("No hay repartidor y no se va a conseguir", "There is no driver and none will be found"), E2("El negocio nos pidió cancelarlo", "The business asked us to cancel it")], nota: "interna", hacer: (m) => envioCancelar(e.numero, m) });
+  const rebuscar = (t: TramoAdmin) => setConf({ titulo: E2(`Volver a buscar · tramo ${t.seq}`, `Search again · leg ${t.seq}`), cta: E2("Volver a buscar", "Search again"), peligro: false,
+    sub: E2("Nadie tomó este tramo. Abre la búsqueda otra vez con la primera ronda de repartidores. El motivo queda en el tramo y en la auditoría.", "Nobody took this leg. It reopens the search with the first round of drivers. The reason stays on the leg and in the audit log."),
+    plantillas: [E2("El negocio pidió que se intente otra vez", "The business asked to try again"), E2("Ahora hay más repartidores en línea", "More drivers are online now"), E2("Quien lo pidió cambió la hora", "The requester changed the time")], nota: "interna", hacer: (m) => tramoRebuscar(t.id, m) });
   const B: Bloque[] = [
     { type: "head", eye: E2(`ENVÍOS Y MANDAO · ${ciudadDe(ciu, e.ciudad).toUpperCase()}`, `DELIVERIES AND ERRANDS · ${ciudadDe(ciu, e.ciudad).toUpperCase()}`), t: titulo, s: [e.negocio, cuando(e.creado)].filter(Boolean).join(" · "), onBack: () => router.push("/admin/transacciones/envios"), h1: desk ? 26 : 22 },
   ];
   if (e.suyo) B.push({ type: "note", tone: "warn", icon: "lock", t: E2("En este envío está tu cuenta o un negocio tuyo (lo pidió, lo lleva o es su negocio): lo decide otra persona del equipo, así que salen sin acciones.", "Your account or a business of yours is part of this delivery (it requested it, delivers it or is its business): another team member decides it, so it shows without actions.") });
+  if (e.puede.cancelar) B.push({ type: "acts", items: [{ l: E2("Cancelar el envío", "Cancel the delivery"), v: "danger", icon: "close", onClick: cancelar }] });
+  // Revisión de Opus (9w-12i4) · Con un repartidor en camino el equipo no cancela: cancelar gratis le quitaría lo de la cancelación.
+  else if (e.enCamino && !e.suyo) B.push({ type: "note", tone: "info", icon: "info", t: E2("Un repartidor va en camino: el equipo no cancela gratis (le quitaría lo de la cancelación). Quien lo pidió cancela desde su app; si el problema es el repartidor, «Quitar y reasignar».", "A driver is on the way: the team does not cancel for free (the driver would lose the cancellation fee). The requester cancels from their app; if the problem is the driver, “Remove and reassign”.") });
   for (const t of e.tramos) {
     B.push({ type: "group", k: E2(`TRAMO ${t.seq} · ${T[t.estado] ?? t.estado}`, `LEG ${t.seq} · ${T[t.estado] ?? t.estado}`), first: t.seq === 1 });
     B.push({ type: "kv", cols: desk ? 4 : 2, items: [
@@ -122,6 +141,8 @@ export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
       { k: E2("GANA EL REPARTIDOR", "DRIVER EARNS"), v: t.pagoRepartidor == null ? "—" : money(t.pagoRepartidor) }, { k: E2("CARGO AL CLIENTE", "CUSTOMER FEE"), v: t.cargoCliente == null ? "—" : money(t.cargoCliente) },
     ] });
     if (t.puedeQuitar && e.puede.quitar) B.push({ type: "acts", items: [{ l: E2("Quitar y reasignar", "Remove and reassign"), v: "danger", icon: "users", onClick: () => quitar(t) }] });
+    if (t.puedeRebuscar) B.push({ type: "acts", items: [{ l: E2("Volver a buscar", "Search again"), v: "secondary", icon: "search", onClick: () => rebuscar(t) }] });
+    if (t.conTarjeta) B.push({ type: "note", tone: "info", icon: "info", t: E2("Nadie lo tomó. Se paga con la tarjeta de quien lo pidió y ese dinero se suelta solo: no se vuelve a buscar sin él. Cancélalo, y quien lo pidió puede pedirlo otra vez.", "Nobody took it. It is paid with the requester’s card and that money is released on its own: it is not searched again without it. Cancel it, and the requester can order it again.") });
     // La búsqueda (solo lectura): a quién se le ofreció, en qué fase, qué dijo y cuánto tardaba en llegar.
     B.push(t.busquedas.length ? { type: "rows", k: E2("LA BÚSQUEDA", "THE SEARCH"), items: t.busquedas.flatMap((b): Fila[] => [
       { key: `b${b.id}`, icon: "search", t: E2(`Búsqueda · ${b.resultado ? BU[b.resultado] ?? b.resultado : "abierta"}`, `Search · ${b.resultado ? BU[b.resultado] ?? b.resultado : "open"}`), s: E2(`Empezó ${cuando(b.inicio)} · vence ${cuando(b.vence)}${b.fin ? ` · cerró ${cuando(b.fin)}` : ""}`, `Started ${cuando(b.inicio)} · expires ${cuando(b.vence)}${b.fin ? ` · closed ${cuando(b.fin)}` : ""}`), tag: b.fin ? null : E2("ABIERTA", "OPEN"), tone: "action", chev: false },
@@ -141,10 +162,7 @@ export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
       : [{ icon: "card", t: E2("Sin cobros", "No charges"), chev: false, compact: true }] });
     // 9w-12h3 · La evidencia del tramo (solo lectura): la foto al recoger, en la puerta y al devolver, y que el código se verificó (nunca su valor). La foto es privada:
     // «Ver foto» la abre por la ruta que revisa permiso y ciudad y deja el renglón de auditoría de quién la vio.
-    B.push({ type: "rows", k: E2("EVIDENCIA", "EVIDENCE"), items: t.pruebas.length ? t.pruebas.map((x): Fila => ({ key: `p${x.id}`, icon: x.tipo === "codigo" ? "lock" : "image", t: PR[x.tipo] ?? x.tipo,
-      s: [x.repartidor, cuando(x.en), x.tipo === "codigo" ? E2("verificado", "verified") : null].filter(Boolean).join(" · "), tag: x.purgada ? E2("YA SE QUITÓ", "REMOVED") : x.tipo === "codigo" ? E2("VERIFICADO", "VERIFIED") : null, tone: "neutral", chev: false,
-      acts: x.foto && !x.purgada && e.puede.fotos ? [{ l: E2("Ver foto", "See photo"), v: "secondary", icon: "image", onClick: () => window.open(`/api/entrega/foto/${x.foto}`, "_blank", "noopener") }] : undefined }))
-      : [{ icon: "image", t: E2("Todavía sin evidencia", "No evidence yet"), chev: false, compact: true }] });
+    B.push({ type: "rows", k: E2("EVIDENCIA", "EVIDENCE"), items: t.pruebas.length ? t.pruebas.map((x) => filaPrueba(E2, cuando, PR, x, e.puede.fotos)) : [{ icon: "image", t: E2("Todavía sin evidencia", "No evidence yet"), chev: false, compact: true }] });
     // Las llamadas: quién a quién (por papel), el estado, la duración y el costo. Nunca un número de teléfono.
     B.push({ type: "rows", k: E2("LLAMADAS", "CALLS"), items: t.llamadas.length ? t.llamadas.map((l, i): Fila => ({ key: `l${t.id}-${i}`, icon: "phone", t: E2(`${P[l.de] ?? l.de} a ${(P[l.a] ?? l.a).toLowerCase()}`, `${P[l.de] ?? l.de} to ${(P[l.a] ?? l.a).toLowerCase()}`),
       s: [cuando(l.creada), l.duracion != null ? E2(`duró ${mins(l.duracion)}`, `lasted ${mins(l.duracion)}`) : null, l.costoCents ? money(l.costoCents) : null, l.motivo && l.estado !== "completed" ? FL[l.motivo] ?? null : null].filter(Boolean).join(" · "),
@@ -162,10 +180,38 @@ export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
   return <Marco conf={conf} setConf={setConf} eyebrow={E2("ENVÍOS Y MANDAO", "DELIVERIES AND ERRANDS")} titulo={titulo} onDone={hecho} toast={toast} desk={desk}><PanelBloques bloques={B} h1={desk ? 26 : 22} /></Marco>;
 }
 
+/* ════════════════════ Transacciones › Disputas › el expediente de un tramo ════════════════════ */
+/* 9w-12i4 · Lo que el sistema ya junta de un envío cuando el banco disputa el cobro de un tramo (plan §3.7): la cotización aceptada, los pasos con su hora, las
+   fotos y que el código se verificó, y la aceptación de lo que no se manda. Solo lectura; responder sigue en el caso de Colas. */
+export function ExpedienteDisputa({ x }: { x: ExpedienteT }) {
+  const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", cuando = (iso: string) => cuandoDlv(iso, en);
+  const T = TRAMO(E2), P = PAPEL(E2), PR = PRUEBA(E2), CO = COBRO(E2);
+  const B: Bloque[] = [
+    { type: "head", eye: E2("DISPUTAS · EXPEDIENTE DEL TRAMO", "DISPUTES · LEG FILE"), t: E2(`Disputa ${money(x.monto)} · ${numVisible(x.numero)}`, `Dispute ${money(x.monto)} · ${numVisible(x.numero)}`),
+      s: E2(`Tramo ${x.tramo.seq} · ${T[x.tramo.estado] ?? x.tramo.estado} · cobro ${CO[x.cobro.clase] ?? x.cobro.clase} ${money(x.cobro.monto)}`, `Leg ${x.tramo.seq} · ${T[x.tramo.estado] ?? x.tramo.estado} · charge ${CO[x.cobro.clase] ?? x.cobro.clase} ${money(x.cobro.monto)}`), onBack: () => router.push("/admin/transacciones/disputas"), h1: desk ? 26 : 22 },
+    { type: "group", k: E2("COTIZACIÓN ACEPTADA", "ACCEPTED QUOTE"), first: true },
+    x.cotizacion ? { type: "kv", cols: desk ? 4 : 2, items: [
+      { k: E2("PRECIO AL CLIENTE", "CUSTOMER PRICE"), v: money(x.cotizacion.precioCents) }, { k: E2("RUTA", "ROUTE"), v: E2(`${x.cotizacion.millas.toFixed(1)} mi · ${x.cotizacion.minutos} min`, `${x.cotizacion.millas.toFixed(1)} mi · ${x.cotizacion.minutos} min`) },
+      { k: E2("HORA PICO", "PEAK HOUR"), v: x.cotizacion.pico ? E2("Sí", "Yes") : E2("No", "No") }, { k: E2("MAL TIEMPO", "BAD WEATHER"), v: x.cotizacion.lluvia ? E2("Sí", "Yes") : E2("No", "No") }] }
+      : { type: "note", tone: "info", icon: "info", t: E2("Este cobro no tiene su cotización guardada.", "This charge has no saved quote.") },
+    { type: "group", k: E2("LO QUE NO SE MANDA", "WHAT IS NOT SENT") },
+    { type: "rows", items: [{ icon: "check", t: E2(`Aceptó la lista de lo que no se manda (versión ${x.prohibidos.lista})`, `Accepted the list of what is not sent (version ${x.prohibidos.lista})`), s: cuando(x.prohibidos.aceptado), chev: false, compact: true }] },
+    { type: "group", k: E2("PASOS DEL TRAMO", "LEG STEPS") },
+    { type: "rows", items: x.pasos.length ? x.pasos.map((p): Fila => ({ key: `s${p.id}`, icon: "clock", t: `${p.de ? `${T[p.de] ?? p.de} → ` : ""}${T[p.a] ?? p.a}`, s: [P[p.papel] ?? p.papel, cuando(p.en), p.nota].filter(Boolean).join(" · "), chev: false }))
+      : [{ icon: "clock", t: E2("Sin pasos", "No steps"), chev: false, compact: true }] },
+    { type: "group", k: E2("EVIDENCIA", "EVIDENCE") },
+    { type: "rows", items: x.pruebas.length ? x.pruebas.map((p) => filaPrueba(E2, cuando, PR, p, x.puedeFotos)) : [{ icon: "image", t: E2("Todavía sin evidencia", "No evidence yet"), chev: false, compact: true }] },
+    { type: "note", tone: "ink", icon: "shield", t: E2("Las fotos son privadas: abrirlas queda en la auditoría con quién las vio. Aquí no sale ningún teléfono ni dirección.", "Photos are private: opening one is recorded in the audit log with who saw it. No phone or address shows here.") },
+  ];
+  return <PanelBloques bloques={B} h1={desk ? 26 : 22} />;
+}
+
 /* ════════════════════ Repartidores › Pagos y Costos ════════════════════ */
-export function PagosYCostos({ fallidos, mas = null, despues = null, enCamino, costos, puedeConfig, ciu = {}, corridas = [], cobros = [] }: { fallidos: PagoFallido[]; mas?: string | null; despues?: string | null; enCamino: number; costos: Costos | null; puedeConfig: boolean; ciu?: Ciu; corridas?: CorridaSemana[]; cobros?: CobroDia[] }) {
+export function PagosYCostos({ fallidos, mas = null, despues = null, enCamino, costos, puedeConfig, ciu = {}, corridas = [], cobros = [], masCorridas = null, masCobros = null, cursores = { corridas: null, cobros: null } }: { fallidos: PagoFallido[]; mas?: string | null; despues?: string | null; enCamino: number; costos: Costos | null; puedeConfig: boolean; ciu?: Ciu; corridas?: CorridaSemana[]; cobros?: CobroDia[]; masCorridas?: string | null; masCobros?: string | null; cursores?: { corridas: string | null; cobros: string | null } }) {
   const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
   const c = costos;
+  // 9w-12i4 · Cada lista tiene su cursor (corridas, cobros, pagos fallidos): al pasar una página, las otras se quedan donde estaban.
+  const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(); const v = { despues, corridas: cursores.corridas, cobros: cursores.cobros, ...p }; for (const [k, x] of Object.entries(v)) if (x) u.set(k, x); router.push(`/admin/repartidores/pagos${u.size ? `?${u}` : ""}`); };
   const B: Bloque[] = [
     { type: "head", eye: E2("OPERAR · ADM-DLV", "OPERATE · ADM-DLV"), t: E2("Pagos y costos", "Payouts and costs"), s: E2("Los pagos a los repartidores que fallaron y lo que cuestan al mes Connect y las llamadas. Cada ajuste, reclamo o devolución se hace con su motivo en el 360° del repartidor o en el detalle del envío.", "Payouts to drivers that failed and what Connect and calls cost per month. Every adjustment, clawback or refund is done with its reason in the driver’s 360° or the delivery detail."), onBack: () => router.push("/admin/repartidores"), h1: desk ? 26 : 22 },
     { type: "tabs", items: [{ l: E2("Pagos fallidos", "Failed payouts"), n: fallidos.length ? `${fallidos.length}${mas ? "+" : ""}` : undefined, on: true, onClick: () => undefined }, { l: E2("Envíos y Mandao", "Deliveries and errands"), on: false, onClick: () => router.push("/admin/transacciones/envios") }] },
@@ -192,18 +238,22 @@ export function PagosYCostos({ fallidos, mas = null, despues = null, enCamino, c
     s: [n1(c.pagos, "pago", "pagos"), E2(`${c.pagados} pagados`, `${c.pagados} paid`), c.enCamino ? E2(`${c.enCamino} en camino`, `${c.enCamino} on the way`) : null, c.fallidos ? E2(`${c.fallidos} fallidos`, `${c.fallidos} failed`) : null].filter(Boolean).join(" · "),
     tag: c.fallidos ? E2("CON FALLIDOS", "WITH FAILURES") : c.enCamino ? E2("EN CAMINO", "ON THE WAY") : E2("COMPLETA", "COMPLETE"), tone: c.fallidos ? "danger" : c.enCamino ? "action" : "signal", chev: false }))
     } : { type: "empty", icon: "dollar", t: E2("Todavía no hay corridas", "No runs yet"), s: E2("Cada lunes se paga lo ganado a quienes tienen su cuenta de pagos lista; aquí sale cuánto y en qué estado.", "Every Monday what was earned is paid to those with their payout account ready; here you see how much and in what state.") });
+  if (masCorridas) B.push({ type: "acts", items: [{ l: E2("Ver más semanas", "See more weeks"), v: "secondary", onClick: () => ir({ corridas: masCorridas }) }] });
+  if (cursores.corridas) B.push({ type: "acts", items: [{ l: E2("Volver a las más nuevas", "Back to the newest"), v: "secondary", onClick: () => ir({ corridas: null }) }] });
   B.push({ type: "group", k: E2("«COBRAR AHORA» POR DÍA", "“CASH OUT NOW” BY DAY") });
   B.push(cobros.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: cobros.map((c): Fila => ({ key: `i${c.dia}`, icon: "dollar", t: `${fechaCorta(c.dia, en)} · ${money(c.montoCents)}`,
     s: [n1(c.cobros, "cobro", "cobros"), E2(`cargo ${money(c.cargoCents)}`, `fee ${money(c.cargoCents)}`), c.fallidos ? E2(`${c.fallidos} fallidos`, `${c.fallidos} failed`) : null].filter(Boolean).join(" · "),
     tag: c.fallidos ? E2("CON FALLIDOS", "WITH FAILURES") : null, tone: "danger", chev: false }))
     } : { type: "empty", icon: "dollar", t: E2("Todavía no hay cobros al momento", "No instant cash-outs yet"), s: E2("Cuando un repartidor use «Cobrar ahora», sale aquí por día (hora del este).", "When a driver uses “Cash out now”, it shows here by day (Eastern time).") });
+  if (masCobros) B.push({ type: "acts", items: [{ l: E2("Ver más días", "See more days"), v: "secondary", onClick: () => ir({ cobros: masCobros }) }] });
+  if (cursores.cobros) B.push({ type: "acts", items: [{ l: E2("Volver a los más nuevos", "Back to the newest"), v: "secondary", onClick: () => ir({ cobros: null }) }] });
   B.push({ type: "group", k: E2(`PAGOS QUE FALLARON · ${enCamino} EN CAMINO`, `FAILED PAYOUTS · ${enCamino} ON THE WAY`) });
   B.push(fallidos.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: fallidos.map((p): Fila => ({ key: p.id, icon: "dollar", t: `${p.repartidor} · ${money(p.monto)}`,
     s: [p.clase === "instant" ? E2("pago al momento", "instant payout") : E2("pago del lunes", "Monday payout"), p.fallo ? cuandoDlv(p.fallo, en) : null, falloPago(E2, p.codigo), p.revertido ? E2("transferencia revertida", "transfer reversed") : E2("el dinero vuelve a su saldo", "the money goes back to their balance"), ciudadDe(ciu, p.ciudad)].filter(Boolean).join(" · "),
     tag: p.estado === "reversed" ? E2("REVERTIDO", "REVERSED") : E2("FALLÓ", "FAILED"), tone: "danger", chev: true, onClick: () => router.push(`/admin/repartidores/${p.repartidorId}`) })) }
     : { type: "empty", icon: "check", t: E2("Ningún pago fallido", "No failed payouts"), s: E2("Cuando el banco devuelve un pago, el dinero vuelve al saldo del repartidor y sale aquí.", "When the bank returns a payout, the money goes back to the driver’s balance and it shows here.") });
-  if (mas) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => router.push(`/admin/repartidores/pagos?despues=${encodeURIComponent(mas)}`) }] });
-  if (despues) B.push({ type: "acts", items: [{ l: E2("Volver al principio", "Back to the start"), v: "secondary", onClick: () => router.push("/admin/repartidores/pagos") }] });
+  if (mas) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => ir({ despues: mas }) }] });
+  if (despues) B.push({ type: "acts", items: [{ l: E2("Volver al principio", "Back to the start"), v: "secondary", onClick: () => ir({ despues: null }) }] });
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={B} h1={desk ? 26 : 22} /></div>;
 }
 

@@ -18,7 +18,7 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
 - **«Cobrar ahora».** Si no quieres esperar al lunes, puedes pedir lo disponible al momento a tu tarjeta de débito. Llega en minutos y tiene un cargo
   que ves **antes** de confirmar (un monto fijo en pagos chicos, un porcentaje en los grandes). Hay un mínimo y un número de veces por día.
 - **Qué ves en Ganancias.** Arriba, **Saldo** (lo que To'Latino te debe) y **Disponible** (lo que puedes cobrar; si hay algo retenido dice cuánto está
-  «en espera»). Luego **Hoy** y **Esta semana** (viajes, propinas y total), las barras de los **últimos 7 días**, **Por negocio**, tus **viajes** y tus
+  «en espera»). Luego **Hoy** y **Esta semana** (viajes, propinas y total), las barras de los **últimos 7 días**, **Por negocio**, tus **viajes** (el título dice **VIAJES · N** con el total de los últimos 90 días, aunque la lista muestre los 10 más nuevos) y tus
   **movimientos** (con **Ver más**). Todas las cifras las da el servidor desde tu libro; la app solo las muestra y nunca las calcula.
 - **«Cobrar ahora», paso a paso.** Toca **Cobrar ahora** en Ganancias. Ves **Recibes**, el **Cargo** y lo que **sale de tu saldo**, y a qué banco va. Si
   lo disponible no alcanza para el monto y su cargo, la app baja el monto al máximo que sí alcanza. Confirmas con **Cobrar $… ahora**. Si mientras tanto el cargo cambió (por ejemplo, To'Latino ajustó la tarifa), **no se cobra** y la app te dice «El cargo cambió. Míralo otra vez antes de cobrar»: vuelves a verlo y confirmas con el cargo nuevo. Si la base dice que
@@ -97,7 +97,7 @@ drivers (those who work on their own, not a business's team). Version: Dec 5, 20
 - **«Cash out now».** If you do not want to wait for Monday, you can cash out what is available to your debit card. It arrives in minutes and has a fee
   you see **before** confirming (a fixed amount for small payouts, a percentage for large ones). There is a minimum and a number of times per day.
 - **What you see in Earnings.** At the top, **Balance** (what To'Latino owes you) and **Available** (what you can cash out; if something is held it says how
-  much is «on hold»). Then **Today** and **This week** (trips, tips and total), the bars for the **last 7 days**, **By business**, your **trips** and your
+  much is «on hold»). Then **Today** and **This week** (trips, tips and total), the bars for the **last 7 days**, **By business**, your **trips** (the title reads **TRIPS · N** with the total for the last 90 days, even though the list shows the 10 newest) and your
   **activity** (with **See more**). Every figure comes from the server and your ledger; the app only shows it and never calculates it.
 - **«Cash out now», step by step.** Tap **Cash out now** in Earnings. You see **You get**, the **Fee**, what **comes out of your balance** and which bank
   it goes to. If what is available does not cover the amount plus its fee, the app lowers the amount to the most that fits. You confirm with **Cash out
