@@ -91,6 +91,23 @@ export async function pedirLlamadaDesdeLink(token: string, dispositivo: string, 
   const t = createHash("sha256").update(token).digest("hex"), d = huella(`link:${dispositivo}`);
   return intentar(() => db().query<{ id: string }>(`select llamada_intentar_link($1::bigint, $2, $3, $4)::text as id`, [legId, t, d, prov]), numero);
 }
+/* 9w-12f (revisión) · ¿Hay «Llamar» en el link? Los tramos donde la persona del link puede llamar al repartidor, con LA MISMA regla que llamada_intentar_link
+   vuelve a mirar al tocarlo: el link vivo en SU dispositivo y de quien recibe o entrega (el de «Compartir», 'follow', no llama: el servidor lo rechaza), su
+   parte en ESE tramo, el tramo activo, el interruptor de la ciudad, el tope del mes y la otra parte (llamada_par_valido). Sin proveedor de voz, ninguno.
+   Vacío = sin botón (guardián linkLlamaSoloDondeVale). Ni el token ni el dispositivo se guardan: solo sus huellas, como al llamar. */
+export async function tramosParaLlamarDesdeLink(token: string, dispositivo: string): Promise<string[]> {
+  if (!V.proveedorVoz() || !V.numeroVoz()) return [];
+  if (!TOKEN.test(String(token)) || String(dispositivo ?? "").length < 16) return [];
+  const t = createHash("sha256").update(token).digest("hex"), d = huella(`link:${dispositivo}`);
+  const r = (await db().query<{ ids: string[] | null }>(
+    `select array_agg(l.id::text order by l.seq) as ids
+       from shipment_links x join delivery_legs l on l.operation_id = x.operation_id
+      where x.token_hash = $1 and x.device_hash = $2 and x.revoked_at is null and x.expires_at > now() and x.role in ('counterpart', 'origin')
+        and x.party_id in (l.pickup_party_id, l.dropoff_party_id)
+        and llamada_tramo_activo(l.status) and flag_en_ciudad('reparto.llamada_oculta', l.city_id) and llamada_bajo_tope() and llamada_par_valido(l.id, x.role, 'driver')`,
+    [t, d])).rows[0];
+  return r?.ids ?? [];
+}
 /* El intento en la base (una consulta) y, en otra, hasta cuándo vale: una fila que inserta una función no se ve en la misma consulta que la llama. */
 async function intentar(pedir: () => Promise<{ rows: { id: string }[] }>, numero: string): Promise<Intento> {
   try {
@@ -244,11 +261,13 @@ export async function barrerLlamadas(): Promise<{ vencidos: number; cerradas: nu
   const c = await costoLlamadas();
   return { ...b, costo: c.costo, tope: c.tope };
 }
-export async function costoLlamadas(): Promise<{ llamadas: number; costo: number; tope: number }> {
-  const r = (await db().query<{ llamadas: number; costo: string; tope: number; mes: string }>(
-    `select c.llamadas, c.costo_cents::text as costo, coalesce(cfg_int('llamada_tope_mes_cents'), 5000) as tope,
+/* 5 dic (9w-12d; revisión de Opus a 9w-9b) · `numero`: lo fijo del mes del número de To'Latino (llamada_numero_mes_cents), que ya va dentro de `costo`;
+   en la misma consulta (Costos del mes lo muestra junto al costo). */
+export async function costoLlamadas(): Promise<{ llamadas: number; costo: number; tope: number; numero: number }> {
+  const r = (await db().query<{ llamadas: number; costo: string; tope: number; numero: number; mes: string }>(
+    `select c.llamadas, c.costo_cents::text as costo, coalesce(cfg_int('llamada_tope_mes_cents'), 5000) as tope, coalesce(cfg_int('llamada_numero_mes_cents'), 100)::int as numero,
             to_char(now() at time zone 'America/New_York', 'YYYY-MM') as mes from llamada_costo_mes() c`)).rows[0]!;
-  const x = { llamadas: r.llamadas, costo: Number(r.costo), tope: r.tope };
+  const x = { llamadas: r.llamadas, costo: Number(r.costo), tope: r.tope, numero: r.numero };
   if (x.tope > 0 && x.costo * 100 >= x.tope * 80) {
     await (await import("./dinero-alertas")).alertar("voz_cost", `voz:${r.mes}`, { monto: x.costo, detalle: {
       es: `El costo estimado de las llamadas con número oculto del mes (${usd(x.costo)}: ${x.llamadas} llamadas) llegó al 80 % del tope de ${usd(x.tope)}. Al llegar al tope, «Llamar» deja de aparecer hasta el mes siguiente.`,
@@ -260,11 +279,16 @@ export async function costoLlamadas(): Promise<{ llamadas: number; costo: number
 /* ── Super Admin › Envíos y Mandao (el detalle del envío) ── */
 /* Las llamadas de un tramo: quién llamó a quién (papeles), cuándo, el estado, la duración y el costo. Sin números ni huellas. Ciudad del equipo. */
 export type LlamadaVista = { de: Papel; a: Papel; estado: string; creada: string; duracion: number | null; costoCents: number; motivo: string | null };
-export async function llamadasDelTramo(s: Staff, legId: string): Promise<LlamadaVista[]> {
-  if (!s.puede("tx", "ver") || !ID.test(String(legId))) return [];
-  return (await db().query<LlamadaVista>(
-    `select m.caller_role as de, m.callee_role as a, m.status as estado, to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as creada,
-            m.duration_sec as duracion, m.cost_cents as "costoCents", m.end_reason as motivo
-       from masked_calls m where m.leg_id = $1::bigint and (cardinality($2::text[]) = 0 or m.city_id = any($2::text[])) order by m.id limit 100`,
-    [legId, s.cities])).rows;
+/* 5 dic (9w-12d; revisión de Opus a 9w-9b) · Por lote: las de TODOS los tramos de un envío en una consulta (leg_id = any), hasta 100 por tramo; sin N+1. */
+export async function llamadasDeTramos(s: Staff, legIds: string[]): Promise<Map<string, LlamadaVista[]>> {
+  const ids = legIds.filter((x) => ID.test(String(x))).slice(0, 50), out = new Map<string, LlamadaVista[]>();
+  if (!s.puede("tx", "ver") || !ids.length) return out;
+  const r = await db().query<LlamadaVista & { tramo: string }>(
+    `select x.tramo, x.de, x.a, x.estado, x.creada, x.duracion, x."costoCents", x.motivo from (
+       select m.leg_id::text as tramo, m.caller_role as de, m.callee_role as a, m.status as estado, to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as creada,
+              m.duration_sec as duracion, m.cost_cents as "costoCents", m.end_reason as motivo, m.id, row_number() over (partition by m.leg_id order by m.id) as n
+         from masked_calls m where m.leg_id = any($1::bigint[]) and (cardinality($2::text[]) = 0 or m.city_id = any($2::text[]))) x
+      where x.n <= 100 order by x.tramo, x.id`, [ids, s.cities]);
+  for (const { tramo, ...v } of r.rows) { const l = out.get(tramo) ?? []; l.push(v); out.set(tramo, l); }
+  return out;
 }

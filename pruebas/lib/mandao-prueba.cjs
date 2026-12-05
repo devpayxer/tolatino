@@ -3,7 +3,9 @@
 // (apps/web/lib/mandao-cliente.ts, mandao-gente.ts, mandao-avisos.ts) con reparto-envios.ts, reparto-tarifas.ts y repartidor-dinero.ts reales. Lo único de
 // mentira: Stripe (PAS: retiene y cobra en el simulador; una tarjeta «pm_sim_rechaza_…» la rechaza), la ruta (la mide un OSRM de mentira en línea recta
 // × 1.25, así «muy lejos» se puede probar), el geocodificador (puntoFinal: el pin, o el punto de la calle en LUGARES) y el proveedor de SMS (SMS anota lo
-// que saldría). El despacho es el real de X (X.D). La captura del cobro del tramo al «Recogí» es de 9w-12: la prueba la hace con cobrarTramo (capturar()).
+// que saldría). El despacho es el real de X (X.D). La captura del cobro del tramo al «Recogí» es la real (9w-12c: mandao-barrido.ts › capturarAlRecoger,
+// capturar()). 9w-12c: la tarjeta es una GUARDADA de quien pide (payment_methods; pmDe la hace suya: el id de Stripe es único), los avisos se anotan
+// (AVISOS) y el barrido del Mandao (MB) es el real.
 const { randomUUID } = require('crypto');
 const { cargar } = require('./ts-servidor.cjs');
 
@@ -19,10 +21,10 @@ const LEJOS = { lat: 41.06, lng: -75.82 };
 async function montarMandao(X) {
   // El dinero del repartidor (9w-2) encendido SOLO dentro de la transacción (se deshace al cerrar).
   await X.suelta(`update feature_flags set enabled = true, scope = 'all' where key = 'repartidor.dinero'`);
-  const PAGOS = [], SMS = [];
+  const PAGOS = [], SMS = [], AVISOS = [], BORRADAS = [];
   // H.alRetener(o): lo que pasa MIENTRAS Stripe retiene (el cobro ya nació en la base): un caso al revés mete ahí el toque de otra persona; si devuelve
-  // algo, esa es la respuesta de Stripe (p. ej. un rechazo).
-  const H = { alRetener: null };
+  // algo, esa es la respuesta de Stripe (p. ej. un rechazo). H.medios: el almacén de fotos «listo» (la purga de las fotos sin Mandao borra; BORRADAS anota).
+  const H = { alRetener: null, medios: false };
   const PAS = {
     modo: () => 'simulador',
     cliente: async () => null,
@@ -50,7 +52,10 @@ async function montarMandao(X) {
     './direcciones': { puntoFinal: async (_d, calle, _zip, pin) => { const p = pin ?? LUGARES[calle]; return p ? { lat: p.lat, lng: p.lng, error: null } : { lat: null, lng: null, error: 'no' }; } } });
   const AV = cargar('apps/web/lib/mandao-avisos.ts', { './db': X.B, './cifrado': X.CIF, './sms': { enviarSms: async (x) => { SMS.push(x); return { id: String(SMS.length), estado: 'pendiente' }; } } });
   M = cargar('apps/web/lib/mandao-cliente.ts', { './db': X.B, './mandao-gente': G, './repartidor-dinero': RD, './reparto-envios': E, './reparto-tarifas': T, './ruta-servidor': {},
-    './pagos/pasarela': { pasarela: PAS }, './repartidor-ofertas': X.D, './mandao-avisos': AV });
+    './pagos/pasarela': { pasarela: PAS }, './repartidor-ofertas': X.D, './mandao-avisos': AV,
+    './avisos': { avisar: async (...a) => { AVISOS.push(a); return true; } } });
+  const MB = cargar('apps/web/lib/mandao-barrido.ts', { './db': X.B, './fotos-privadas': { borrarConVariantes: async (url) => { BORRADAS.push(url); } }, './medios': { mediosListos: () => !!H.medios },
+    './barrido-uno': cargar('apps/web/lib/barrido-uno.ts', { './db': X.B }), './mandao-cliente': M, './repartidor-dinero': RD });
 
   // Una dirección guardada de la persona (user_addresses), en ese punto.
   const casa = async (u, p = X.P.centro, calle = '118 E Broad St') => (await X.v1(`insert into user_addresses (user_id, label, street, apt, zip, city_id, is_default, geo, geo_quality)
@@ -62,25 +67,28 @@ async function montarMandao(X) {
     if (!r.ok) throw new Error(`agregar contacto: ${r.msg.es}`);
     return r.id;
   };
+  // La tarjeta guardada de cada persona (el id de Stripe es único en payment_methods: el mismo «pm_sim_…» con lo de la persona detrás).
+  const pmDe = (u, pm) => `${pm}_${String(u).replace(/-/g, '').slice(0, 10)}`;
+  const guardarTarjeta = async (u, pm) => X.suelta(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, status, simulated)
+    values ($1::uuid, $2, 'visa', '4242', '12/30', false, 'active', true) on conflict (stripe_pm_id) do nothing`, [u, pm]);
+  for (const u of [X.pide, X.otroUsuario]) for (const pm of ['pm_sim_visa_4242', 'pm_sim_rechaza_0002']) await guardarTarjeta(u, pmDe(u, pm));
   // Pedir con lo que el servidor cotizó (el camino de la pantalla: cotizar, enseñar, pagar). `o` cambia lo que el caso necesite.
   const base = (u, para, dir, o = {}) => ({ ciudad: 'hzl', tipo: 'fetch', vuelta: false, miDireccion: dir, para, direccion: 'guardada', que: 'Llaves de la casa', categoria: 'llaves', tamano: 'envelope',
-    cuando: 'asap', ventana: null, acepto: true, lista: X.lista, propinaCents: 0, pm: 'pm_sim_visa_4242', repetir: false, clave: randomUUID(), ...o });
+    cuando: 'asap', ventana: null, acepto: true, lista: X.lista, propinaCents: 0, pm: 'pm_sim_visa_4242', repetir: false, clave: randomUUID(), ...o, pm: pmDe(u, o.pm ?? 'pm_sim_visa_4242') });
   const pedir = async (u, b) => {
+    await guardarTarjeta(u, b.pm);
     const c = await M.cotizarMandao(u, b);
     if (!c.ok) return { cot: c, r: c };
-    const r = await M.pedirMandao(u, { ...b, cotizaciones: c.cot.tramos.map((t) => t.cotizacion), totalVistoCents: c.cot.totalCents + (b.propinaCents ?? 0) });
+    const r = await M.pedirMandao(u, { ...b, cotizaciones: c.cot.tramos.map((t) => t.cotizacion), totalVistoCents: c.cot.totalConPropinaCents });
     return { cot: c, r };
   };
   const op = async (numero) => (await X.v1(`select id::text from operations where number = $1`, [numero])).id;
   const legs = async (numero) => (await X.suelta(`select l.id::text, l.seq, l.status, l.quote_id::text as q from delivery_legs l join operations o on o.id = l.operation_id where o.number = $1 order by l.seq`, [numero])).rows;
   const cobros = async (numero) => (await X.suelta(`select c.id::text, c.kind, c.status, c.amount_cents as monto, c.driver_user::text as drv, c.after_delivery as despues
     from leg_charges c join operations o on o.id = c.operation_id where o.number = $1 order by c.id`, [numero])).rows;
-  // La captura del tramo al «Recogí» (la cablea 9w-12): cobrarTramo real con el repartidor del tramo.
-  const capturar = async (leg, uRep) => {
-    const c = await X.v1(`select id::text from leg_charges where leg_id = $1::bigint and kind = 'leg' and status = 'held' order by leg_charges.id limit 1`, [leg]);
-    if (!c) throw new Error(`capturar: el tramo ${leg} no tiene cobro retenido`);
-    const r = await RD.cobrarTramo(c.id, uRep);
-    if (!r.ok) throw new Error(`capturar: ${r.msg.es}`);
+  // La captura del tramo al «Recogí» (9w-12c): la real, la que llama repTramoPaso (capturarAlRecoger; el tramo ya «picked_up»).
+  const capturar = async (leg) => {
+    if (!(await MB.capturarAlRecoger(leg))) throw new Error(`capturar: el tramo ${leg} no tiene cobro retenido para cobrar al recoger`);
   };
   // Cambiar la tarifa vigente de Hazleton (una fila nueva, como la pone el Super Admin: con quién y por qué), con el cargo del Mandao + 100.
   const cambiarTarifa = async () => {
@@ -91,7 +99,7 @@ async function montarMandao(X) {
   };
   // El token del link que salió por SMS (el texto lleva …/envio/<token>).
   const tokenDelSms = () => { const t = /\/envio\/([A-Za-z0-9_-]{22})/.exec(SMS[SMS.length - 1]?.texto ?? ''); return t ? t[1] : null; };
-  return { M, G, E, T, RD, AV, PAS, H, PAGOS, SMS, LEJOS, LUGARES, casa, contacto, base, pedir, op, legs, cobros, capturar, cambiarTarifa, tokenDelSms };
+  return { M, G, E, T, RD, AV, MB, PAS, H, PAGOS, SMS, AVISOS, BORRADAS, pmDe, guardarTarjeta, LEJOS, LUGARES, casa, contacto, base, pedir, op, legs, cobros, capturar, cambiarTarifa, tokenDelSms };
 }
 
 module.exports = { montarMandao, LEJOS };

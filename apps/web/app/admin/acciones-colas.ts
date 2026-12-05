@@ -767,7 +767,12 @@ export async function reponerSop(id: string, mensaje: string): Promise<ResAdm> {
     await c.query(`update queue_items set status = 'decided', decision = 'resuelta', reason = $2, decided_by = $3, decided_at = now() where id = $1::bigint`, [id, m, s.id]);
     await auditar(c, { actor: s.id, action: "soporte.reponer", targetKind: "business", targetId: q.business_id ?? "", city: q.city_id, before: { solicitud: (h.rows[0] as { number: string }).number, estado: "abierta" }, after: { estado: "resuelta", repuesto: `#${x.nuevo}` }, reason: m });
     return { ok: true as const, mensaje: E2(`Resuelta: pedido #${x.nuevo} de $0, ya aceptado por el negocio. El cliente lo sabe.`, `Resolved: order #${x.nuevo} for $0, already accepted by the business. The customer knows.`), num: q.num, nuevo: x.nuevo };
-  }).catch((e: unknown) => { if (e instanceof NoReponer) return no(e.message); throw e; });
+  }).catch((e: unknown) => {
+    if (e instanceof NoReponer) return no(e.message);
+    // 5 dic (9w-12d) · el «no» que reponerEn lanza después de escribir (NoReponerTarde): tx ya lo deshizo.
+    if (e instanceof Error && e.name === "NoReponerTarde" && "msg" in e) { const b = (e as Error & { msg: { es: string; en: string } }).msg; return no(E2(b.es, b.en)); }
+    throw e;
+  });
   if (!r.ok || !("nuevo" in r)) return r;
   const { avisarAyuda, avisarRepuesto } = await import("@/lib/ayuda");
   await avisarAyuda(r.num, "help_done").catch(() => undefined);

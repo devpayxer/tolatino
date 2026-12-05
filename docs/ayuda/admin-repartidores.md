@@ -6,9 +6,14 @@ equipo de To'Latino. Versión: 5 dic 2026. Audiencia: equipo. Tema: equipo._
 ## Qué hace
 - **La lista:** cada persona que reparte para un negocio (por persona: una puede repartir para varios), con sus equipos, ciudad, entregas y
   problemas de 30 días, incidencias abiertas y si tiene sanción. Busca por nombre o teléfono; filtros «En línea ahora», «Con incidencias» y
-  «Con sanción»; «Ver más» sigue la lista.
+  «Con sanción»; «Ver más» sigue la lista. El teléfono sale entero solo si tu rol tiene «Usuarios: ver»; si no, sale enmascarado (por ejemplo
+  (570) 5••-••44), en la lista y en el 360°.
 - **El 360°:** equipos (y por qué salió de uno), cifras de 30 días (entregas, en curso, con prueba, problemas, ofertas y aceptadas), las
   últimas entregas con su prueba (foto, código o el negocio) y «Ver foto», las incidencias y las sanciones.
+- **Independientes de To'Latino en el 360°:** su equipo sale como **To'Latino · independiente** (con su vehículo). Con permiso de Transacciones ves el
+  bloque de **dinero**: **Saldo**, **Disponible**, **Retenido**, **Pagos** y los **últimos movimientos del libro**, con **Ajuste al saldo**,
+  **Reclamo al repartidor** (de un tramo cobrado) y **Pausar los pagos** (cada uno con motivo y auditoría; mira `admin-pagos-a-repartidores.md`). Con
+  Confianza › ver ves el estado de su **verificación de antecedentes** (solo estado y fechas) y desde ahí decides en Confianza › Antecedentes.
 - **Incidencias:** un accidente que reporta el repartidor, el código del cliente que falla varias veces, o la que abre el equipo. Salen aquí y
   en Colas («Incidencias de entrega», con su plazo de Configuración › Colas). Se resuelven con motivo.
 - **Sanciones:** aviso, suspensión (de 1 a 90 días: no se pone en línea ni recibe ofertas) y baneo (sale de todos sus equipos; lo que tenía
@@ -35,13 +40,13 @@ equipo de To'Latino. Versión: 5 dic 2026. Audiencia: equipo. Tema: equipo._
 ## Preguntas frecuentes
 **¿Vemos el código del cliente?** No. Nadie del equipo lo necesita: la prueba dice si se usó.
 
-**¿Esto es para repartidores de To'Latino?** Hoy, solo los repartidores de cada negocio. Los de To'Latino llegan después de abrir.
+**¿Esto es para repartidores de To'Latino?** Esta lista es de las personas que reparten para un negocio (fijos). Los independientes de To'Latino se ven en Transacciones › Envíos y Mandao, en Colas › Repartidores (papeles) y en Confianza › Antecedentes. Mira `admin-reparto-envios-papeles.md`.
 
 ## La pausa de un independiente y su verificación
-- **Por qué está en pausa** (el 360° lo muestra cuando llegue su pantalla; el servidor ya lo decide así). Si su alta de independiente está en pausa, dice por qué. Que la pausa sea por su **verificación de antecedentes**
+- **Por qué está en pausa** (el 360° lo muestra). Si su alta de independiente está en pausa, dice por qué. Que la pausa sea por su **verificación de antecedentes**
   solo lo ve quien tiene **Confianza › ver**; para los demás, esa pausa y la de un documento salen igual: «En pausa por sus papeles» (no se deduce
   cuál fue). Quien tiene Confianza ve también qué documento falta.
-- **Retirar una verificación** (todavía sin botón: llega con su pantalla). Solo con **Confianza › aprobar**, de una persona de tu ciudad, nunca la
+- **Retirar una verificación** (todavía sin botón en el Super Admin: el servidor ya lo permite, pero hoy no se puede hacer desde una pantalla). Solo con **Confianza › aprobar**, de una persona de tu ciudad, nunca la
   tuya (ni la de una cuenta que se juntó con la tuya) y con motivo; queda «cancelada» y en la auditoría. Para volver a recibir viajes como
   independiente necesita otra verificación.
 
@@ -54,9 +59,14 @@ Las entregas de los **envíos del mercado** (M-…) salen igual en Repartidores 
 ### What it does
 - **The list:** each person who delivers for a business (by person: one can deliver for several), with their teams, city, 30-day deliveries and
   problems, open incidents and whether they have a sanction. Search by name or phone; filters «Online now», «With incidents» and «With
-  sanction»; «See more» continues the list.
+  sanction»; «See more» continues the list. The phone number shows in full only if your role has «Users: view»; otherwise it is masked (for example
+  (570) 5••-••44), in the list and in the 360°.
 - **The 360°:** teams (and why they left one), 30-day figures (deliveries, active, with proof, problems, offers and accepted), the latest
   deliveries with their proof (photo, code or the business) and «See photo», incidents and sanctions.
+- **To'Latino independents in the 360°:** their team shows as **To'Latino · independent** (with their vehicle). With the Transactions permission you see the
+  **money** block: **Balance**, **Available**, **Held**, **Payouts** and the **latest ledger entries**, with **Balance adjustment**, **Clawback from the
+  driver** (from a charged leg) and **Pause payouts** (each with a reason and audit; see `admin-pagos-a-repartidores.md`). With Trust › view you see the
+  status of their **background check** (status and dates only) and from there you decide in Trust › Background checks.
 - **Incidents:** an accident the driver reports, a customer code that fails several times, or one the team opens. They show here and in Queues
   («Delivery incidents», with its deadline from Configuration › Queues). They are resolved with a reason.
 - **Sanctions:** warning, suspension (1 to 90 days: cannot go online or get offers) and ban (leaves all teams; what was assigned goes back to the
@@ -83,13 +93,13 @@ Las entregas de los **envíos del mercado** (M-…) salen igual en Repartidores 
 ### FAQ
 **Do we see the customer's code?** No. Nobody on the team needs it: the proof says whether it was used.
 
-**Is this for To'Latino drivers?** Today, only each business's drivers. To'Latino drivers come after opening.
+**Is this for To'Latino drivers?** This list is of the people who deliver for a business (fixed). To'Latino independents are seen in Transactions › Deliveries and Mandao, in Queues › Drivers (papers) and in Trust › Background checks. See `admin-reparto-envios-papeles.md`.
 
 ### An independent's pause and their check
-- **Why they are paused** (the 360° shows it when its screen arrives; the server already decides it this way). If their independent sign-up is paused, it says why. That the pause is for their **background check**
+- **Why they are paused** (the 360° shows it). If their independent sign-up is paused, it says why. That the pause is for their **background check**
   is only seen by whoever has **Trust › view**; for everyone else, that pause and one for a document show the same: «Paused for their paperwork»
   (you cannot tell which one it was). Whoever has Trust also sees which document is missing.
-- **Withdrawing a check** (no button yet: it comes with its screen). Only with **Trust › approve**, for a person in your city, never your own (nor
+- **Withdrawing a check** (no button in the Super Admin yet: the server already allows it, but today it cannot be done from a screen). Only with **Trust › approve**, for a person in your city, never your own (nor
   one from an account merged with yours) and with a reason; it becomes «cancelled» and goes into the audit log. To get trips as an independent
   again they need a new check.
 

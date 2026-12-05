@@ -106,7 +106,7 @@ export type ClaveConfig =
   // 9n-4 · Repartidor (asignación automática y programados) y «Me lo devolvieron» sin respuesta (0148; Configuración › Repartidor y › Iglesias, Bienes Raíces y Autos)
   | "rep_auto_intentos" | "rep_programado_min" | "ayuda_devuelto_dias"
   // 9w-4 · El despacho por tramos: lo programado empieza a buscar antes, el punto que vale, las vencidas que desconectan y cuántos por ronda (0271; Configuración › Repartidor)
-  | "despacho_programado_min" | "despacho_punto_seg" | "despacho_vencidas_desconectan" | "despacho_ronda_n"
+  | "despacho_programado_min" | "despacho_punto_seg" | "despacho_vencidas_desconectan" | "despacho_ronda_n" | "despacho_latido_min"
   // 9n · Colas: el «tomado» que vence y el plazo de cada cola (0144; Configuración › Colas)
   | "cola_tomado_min" | "cola_sla_sello" | "cola_sla_nuevo" | "cola_sla_lic" | "cola_sla_medios" | "cola_sla_cambio" | "cola_sla_rep" | "cola_sla_chat" | "cola_sla_disputa"
   | "cola_sla_sop" | "cola_sla_renta" | "cola_sla_mesa" | "cola_sla_noid" | "cola_sla_cuidado" | "cola_sla_salir" | "cola_sla_grupo" | "cola_sla_plantones" | "cola_sla_estafa"
@@ -125,7 +125,7 @@ export type ClaveConfig =
   // AO 5b · Noticias de las voces (0216)
   | "anf_fuentes_por_pasada" | "anf_fuente_cada_min" | "anf_noticia_horas" | "anf_noticias_retener_dias"
   // 9w-5 · papeles del repartidor independiente: cuánto se guarda el archivo que ya no vale, la espera de la decisión adversa (días hábiles) y la renovación (0272)
-  | "docs_rep_retener_dias" | "antecedentes_espera_dias" | "antecedentes_renovar_dias"
+  | "docs_rep_retener_dias" | "antecedentes_espera_dias" | "antecedentes_renovar_dias" | "antecedentes_nueva_espera_dias" | "antecedentes_tope_anual"
   // 9w-6 · llamada con número oculto: el intento, los límites y los Costos (0273)
   | "llamada_intento_seg" | "llamada_max_tramo" | "llamada_rafaga_10min" | "llamada_max_min" | "llamada_sin_intento_dia" | "llamada_costo_min_mils" | "llamada_numero_mes_cents" | "llamada_tope_mes_cents";
 

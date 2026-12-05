@@ -162,24 +162,36 @@ async function armar(C, o) {
       if (SUELTA.cobrada.has(pi)) return { e: 'cobrada', cobrado: o.monto };
       if ((SUELTA.fallan[pi] ?? 0) > 0) { SUELTA.fallan[pi]--; return { e: 'retenida', alertada: !!o.ultimo }; }
       return { e: 'liberada' }; } } });
+  // OSRM de mentira (9w-12b): OSRM.caido = true hace que no conteste; OSRM.llamadas cuenta cada llamada (osrmUnaVezPorCorrida).
+  const OSRM = { caido: false, llamadas: 0 };
   const D = cargar('apps/web/lib/repartidor-ofertas.ts', { './db': B, './admin': { auditar: async () => {} }, './reparto-comun': {},
     './ruta': { puntosDeRepartidores: async (ids) => new Map((await suelta(`select user_id::text as u, st_y(last_geom::geometry) as lat, st_x(last_geom::geometry) as lng from driver_profiles where user_id = any($1::uuid[]) and online and last_geom is not null`, [ids])).rows.map((x) => [x.u, { lat: x.lat, lng: x.lng }])) },
     './config': { valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v) },
-    './ruta-servidor': { puntoValido: (p) => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180, llegadas: async (o) => o.map((_, i) => 300 + 60 * i) },
+    './ruta-servidor': { puntoValido: (p) => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180, llegadas: async (o) => { OSRM.llamadas++; return OSRM.caido ? null : o.map((_, i) => 300 + 60 * i); } },
     './avisos': { avisar: async (u, tpl, v) => { AVISOS.push({ u, tpl, v }); return true; }, avisarNegocio: async (n, tpl, v) => { AVISOS.push({ n, tpl, v }); return true; } },
     './repartidor-dinero': { tramosPorSoltar: RD.tramosPorSoltar, sinRepartidorDetalle: async (t) => { SUELTOS.push(String(t)); return RD.sinRepartidorDetalle(t); } } });
   const STAFF = { userId: admin, staff: { puede: () => true, cities: [] } };
-  // El dinero del tramo RETENIDO (9w-2), sin Stripe: lo que exige el despacho para ofrecer a un independiente. Otra vez (lo anterior ya suelto), con
-  // su propia llave y su propio pi. Los montos, los de SU cotización (como los pone leg_charges_antes: lo que paga quien pide y lo del repartidor).
-  const retener = async (leg) => {
+  // El dinero del tramo RETENIDO (9w-2): lo que exige el despacho para ofrecer a un independiente. Otra vez (lo anterior ya suelto), con su propia llave
+  // y su propio pi. Los montos, los de SU cotización (como los pone leg_charges_antes: lo que paga quien pide y lo del repartidor).
+  // 5 dic (9w-12c) · Retenido DE VERDAD en el simulador de la pasarela: su intento (sim_intents, como lo deja pasarela.retenerPlataforma en modo simulado:
+  // requires_capture, con su tarjeta y su tl_intencion). Antes el pi no existía en el simulador: el «Recogí» de un Mandao (capturarAlRecoger) lo cobra y la
+  // captura volvía «no_existe» (un «no» de verdad): la retención quedaba soltada y la prueba ya no seguía el camino real.
+  // o.tarjeta: los 4 últimos de la tarjeta del simulador ('4242' por defecto; '0408': la captura sale y Stripe no contesta, el cobro sigue retenido con
+  // «cobrar:red» para el barrido). o.pagoCents: lo retenido para el repartidor, distinto de la cotización (para ver que «Ganaste» es lo que asentó el libro).
+  const retener = async (leg, o = {}) => {
     if ((await v1(`select count(*)::int as n from leg_charges where leg_id = $1::bigint and kind = 'leg' and status = 'held'`, [leg])).n) return;
-    await atrasar(`insert into leg_charges (leg_id, kind, city_id, operation_id, payer_user, quote_id, amount_cents, driver_cents, platform_cents, transfer_group, status, idem_key, pi, held_at, simulated)
-      select l.id, 'leg', l.city_id, l.operation_id, s.requested_by, l.quote_id, q.customer_price_cents, q.driver_pay_cents, q.customer_price_cents - q.driver_pay_cents,
+    const l4 = o.tarjeta ?? '4242';
+    if (!/^\d{4}$/.test(l4) || (o.pagoCents != null && !(Number.isInteger(o.pagoCents) && o.pagoCents > 0))) throw new Error('retener: tarjeta o pagoCents no válidos');
+    const c = (await atrasar(`insert into leg_charges (leg_id, kind, city_id, operation_id, payer_user, quote_id, amount_cents, driver_cents, platform_cents, transfer_group, status, idem_key, pi, held_at, simulated)
+      select l.id, 'leg', l.city_id, l.operation_id, s.requested_by, l.quote_id, q.customer_price_cents, coalesce($2::int, q.driver_pay_cents), q.customer_price_cents - coalesce($2::int, q.driver_pay_cents),
              'leg-' || l.id, 'held', 'prueba-leg-' || l.id || x.suf, 'pi_sim_prueba_' || l.id || x.suf, now(), true
         from delivery_legs l join shipments s on s.operation_id = l.operation_id join delivery_quotes q on q.id = l.quote_id
         cross join lateral (select case when count(*) = 0 then '' else '_' || count(*) end as suf from leg_charges c where c.leg_id = l.id) x
-       where l.id = $1::bigint`, [leg]);
-    if (!(await v1(`select count(*)::int as n from leg_charges where leg_id = $1::bigint and kind = 'leg' and status = 'held'`, [leg])).n) throw new Error(`retener: el tramo ${leg} no tiene cotización`);
+       where l.id = $1::bigint returning id::text, pi, amount_cents as monto`, [leg, o.pagoCents ?? null])).rows[0];
+    if (!c) throw new Error(`retener: el tramo ${leg} no tiene cotización`);
+    if (o.pagoCents != null && o.pagoCents > c.monto) throw new Error(`retener: lo del repartidor (${o.pagoCents}) pasa de lo cobrado (${c.monto})`);
+    await suelta(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, card, metadata) values ($1, $2, 0, 'tolatino', 'requires_capture', $3, $4::jsonb)`,
+      [c.pi, c.monto, `pm_sim_visa_${l4}`, JSON.stringify({ leg_charge: c.id, leg: String(leg), kind: 'leg', tl_intencion: `leg_charges:${c.id}` })]);
   };
   // Asignar = el camino real: una oferta dirigida del equipo (con motivo) y quien la recibe la acepta. Devuelve lo que devolvería moverTramo.
   const asignar = async (leg, rep) => {
@@ -229,7 +241,7 @@ async function armar(C, o) {
     return pasos;
   };
   const cerrar = async () => { await C.query('rollback').catch(() => {}); await C.end().catch(() => {}); };
-  return { C, B, E, T, CIF, D, RD, AVISOS, SUELTOS, SUELTA, asignar, retener, punto, admin, STAFF, conPapeles, suelta, falla, v1, atrasar, cerrar, NEG, OTRO_NEG, pide, otroUsuario, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, lista, foto, nuevo, tramos, estado, abrir, recorrer, P, lugar, telOtra, randomUUID, usuario };
+  return { C, B, E, T, CIF, D, RD, OSRM, AVISOS, SUELTOS, SUELTA, asignar, retener, punto, admin, STAFF, conPapeles, suelta, falla, v1, atrasar, cerrar, NEG, OTRO_NEG, pide, otroUsuario, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, lista, foto, nuevo, tramos, estado, abrir, recorrer, P, lugar, telOtra, randomUUID, usuario };
 }
 
 module.exports = { preparar, prepararGuardado, montar, P, lugar, telOtra };

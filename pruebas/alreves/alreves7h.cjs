@@ -12,7 +12,7 @@ const casos = [
   ['canalConFirma', RT, 'if (p !== "telnyx" && p !== "whatsapp") return no(404);', 'if (p !== "telnyx" && p !== "whatsapp" && p !== "sim") return no(404);'],
   ['canalConFirma', RT, 'await valor("compa_canal_firma_seg"))', '86400 * 365)'],
   ['canalConFirma', RT, '(!m.hora || Math.abs(Date.now() - m.hora.getTime()) > DIA_MS)', '(!m.hora)'],
-  ['canalConFirma', RT, 'const cuerpo = Buffer.from(await req.arrayBuffer());', 'const cuerpo = Buffer.from(JSON.stringify(await req.json()));'],
+  ['canalConFirma', RT, 'const cuerpo = await leerCuerpo(req, CUERPO_MAX);', 'const cuerpo = Buffer.from(JSON.stringify(await req.json()));'],
   // canalConFirma · el proveedor: sin secreto nada entra, Ed25519 con la hora, tiempo constante
   ['canalConFirma', P, '  if (!llave) return { ok: false, motivo: "sin_secreto" };', '  if (!llave) return { ok: true };'],
   ['canalConFirma', P, '  if (!secreto) return { ok: false, motivo: "sin_secreto" };', '  if (!secreto) return { ok: true };'],

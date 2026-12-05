@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { firmaSns, recibirCorreo, urlCertificadoValida } from "@/lib/correo/entrante";
+import { leerTexto } from "@/lib/cuerpo-con-tope";
 
 /* 9l · POST /api/correo/entrada — el correo que entra a Soporte por Amazon SES → SNS (guardián correoEntranteFirmado). Orden fijo: tamaño → la FIRMA de
    SNS y el tema propio (sin firma buena: 401 y nada se guarda) → la confirmación de la suscripción (una vez, al conectar SES; solo a SNS) → el aviso de
@@ -11,9 +12,8 @@ const MAX = 400 * 1024;
 const no = (s: number) => new NextResponse(null, { status: s });
 
 export async function POST(req: NextRequest) {
-  if (Number(req.headers.get("content-length") ?? 0) > MAX) return no(413);
-  const crudo = await req.text();
-  if (crudo.length > MAX) return no(413);
+  const crudo = await leerTexto(req, MAX); // 5 dic (9w-12d) · con tope por partes (guardián cuerpoConTope)
+  if (crudo === null) return no(413);
   let m: Record<string, string | undefined>;
   try { m = JSON.parse(crudo) as Record<string, string | undefined>; } catch { return no(400); }
   if (!m || typeof m !== "object") return no(400);

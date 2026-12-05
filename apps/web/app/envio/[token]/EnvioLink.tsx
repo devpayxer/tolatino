@@ -10,7 +10,7 @@ import { DireccionCampo, type ValorDir } from "@/app/_dir/DireccionCampo";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { usd } from "@/lib/dinero-comun";
 import type { Estado, VistaLink } from "@/lib/reparto-envios";
-import { lkConfirmar, lkLlamar } from "./acciones";
+import { lkAbrir, lkConfirmar, lkLlamar } from "./acciones";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, Tag, OrderTracker } = UI as unknown as Record<"Icon" | "Button" | "Chip" | "Tag" | "OrderTracker", ComponentType<any>>;
@@ -25,7 +25,7 @@ const isoNY = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America
 const horaNY = () => Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "America/New_York" }).format(new Date())) % 24;
 const ini = (n: string) => n.split(/\s+/).map((x) => x[0] ?? "").join("").slice(0, 2).toUpperCase();
 
-export function EnvioLink({ es, token, v }: { es: boolean; token: string; v: VistaLink | null }) {
+export function EnvioLink({ es, token, v, porAbrir = false, llamarEn }: { es: boolean; token: string; v: VistaLink | null; porAbrir?: boolean; llamarEn: string[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), [pend, start] = useTransition();
   const [dir, setDir] = useState<ValorDir>({ calle: "", zip: "", lugar: null, estado: null, origen: null, pin: null, calidad: null });
@@ -37,9 +37,26 @@ export function EnvioLink({ es, token, v }: { es: boolean; token: string; v: Vis
     const i = setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, 3000);
     return () => clearInterval(i);
   }, [vivo, router]);
+  // 9w-12c · El link libre se ata desde AQUÍ (el navegador de la persona, con la página a la vista), nunca con el GET: una vista previa no lo gasta.
+  const [abriendo, setAbriendo] = useState(porAbrir && !v), [noAbre, setNoAbre] = useState(false);
+  useEffect(() => {
+    if (!abriendo) return;
+    let hecho = false;
+    const abrir = () => {
+      if (hecho || document.visibilityState !== "visible") return;
+      hecho = true;
+      void lkAbrir(token).then((r) => { if (r.ok) router.refresh(); else setNoAbre(true); }).catch(() => setNoAbre(true)).finally(() => setAbriendo(false));
+    };
+    abrir();
+    document.addEventListener("visibilitychange", abrir);
+    return () => document.removeEventListener("visibilitychange", abrir);
+  }, [abriendo, token, router]);
   const toast = (t: string) => { setAviso(t); window.setTimeout(() => setAviso(""), 3200); };
   const marco = (kids: React.ReactNode) => <main data-pantalla="envio-link" style={{ minHeight: "100dvh", background: "var(--tl-paper)", color: "var(--tl-ink)", fontFamily: "Manrope,sans-serif" }}><div style={{ maxWidth: 480, margin: "0 auto", padding: "20px 16px 40px", display: "flex", flexDirection: "column", gap: 12 }}>{kids}</div></main>;
 
+  if (!v && porAbrir && !noAbre) return marco(<div data-estado="abriendo" style={{ ...caja, padding: 24, textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+    <Icon name="clock" size={30} color="var(--tl-text-3)" /><h1 style={{ margin: 0, font: `800 20px ${SORA}` }}>{E2("Abriendo tu link…", "Opening your link…")}</h1>
+    <p style={{ margin: 0, font: "600 13.5px/1.5 Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("Este link queda guardado en este teléfono.", "This link stays saved on this phone.")}</p></div>);
   if (!v || !tramo) return marco(<div data-estado="no-abre" style={{ ...caja, padding: 24, textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
     <Icon name="lock" size={30} color="var(--tl-text-3)" /><h1 style={{ margin: 0, font: `800 20px ${SORA}` }}>{E2("Este link ya no abre", "This link no longer opens")}</h1>
     <p style={{ margin: 0, font: "600 13.5px/1.5 Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("Pídele a quien te lo mandó que te lo vuelva a enviar.", "Ask whoever sent it to you to send it again.")}</p></div>);
@@ -118,7 +135,7 @@ export function EnvioLink({ es, token, v }: { es: boolean; token: string; v: Vis
         {tramo.repartidor ? <div style={{ ...caja, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
           <span style={{ width: 42, height: 42, borderRadius: 14, background: "var(--tl-ds-f1efea)", display: "grid", placeItems: "center", font: `800 13px ${SORA}`, flex: "none" }}>{ini(tramo.repartidor.nombre)}</span>
           <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "800 15px Manrope,sans-serif" }}>{tramo.repartidor.nombre}</span>{tramo.repartidor.vehiculo ? <span style={{ display: "block", marginTop: 2, font: "600 12px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{tramo.repartidor.vehiculo}</span> : null}</span>
-          {v.puedoActuar !== undefined && v.tramos.length ? <button type="button" aria-label={E2("Llamar", "Call")} onClick={() => start(async () => { const r = await lkLlamar(token, tramo.id); if (r.ok) window.location.href = `tel:${r.numero}`; else toast(es ? r.msg.es : r.msg.en); })} style={{ width: 44, height: 44, borderRadius: 14, border: 0, background: "var(--tl-fill)", display: "grid", placeItems: "center", cursor: "pointer" }}><Icon name="phone" size={16} /></button> : null}</div> : null}</> : null}
+          {llamarEn.includes(tramo.id) ? <button type="button" aria-label={E2("Llamar", "Call")} onClick={() => start(async () => { const r = await lkLlamar(token, tramo.id); if (r.ok) window.location.href = `tel:${r.numero}`; else toast(es ? r.msg.es : r.msg.en); })} style={{ width: 44, height: 44, borderRadius: 14, border: 0, background: "var(--tl-fill)", display: "grid", placeItems: "center", cursor: "pointer" }}><Icon name="phone" size={16} /></button> : null}</div> : null}</> : null}
       {!esperando && e !== "cancelled" ? <OrderTracker steps={pasos} /> : null}
       {!esperando ? <div style={caja}>{filas.map(([ic, k, val], i) => <div key={k} style={{ display: "flex", gap: 12, padding: "12px 0", borderTop: i ? LINE : "none" }}><Icon name={ic!} size={16} color="var(--tl-text-3)" /><span style={{ minWidth: 0 }}><span style={{ display: "block", ...K, fontSize: 9 }}>{(k ?? "").toUpperCase()}</span><span style={{ display: "block", marginTop: 2, font: "700 14px Manrope,sans-serif", overflowWrap: "anywhere" }}>{val}</span></span></div>)}</div> : null}
       {mandao && (e === "delivered" || e === "returned") ? <div style={{ ...caja, padding: 16, display: "flex", flexDirection: "column", gap: 8 }} data-seccion="invitar"><div style={{ font: `800 16px ${SORA}` }}>{E2("¿Tú también quieres mandar algo?", "Want to send something too?")}</div><div style={{ font: "600 13px/1.45 Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("Comida, llaves, papeles, un regalo… Con Mandao lo llevamos por ti.", "Food, keys, papers, a gift… With Mandao we carry it for you.")}</div><a href="/" style={{ textDecoration: "none", display: "flex" }}><Button variant="secondary" size="md" block>{E2("Bajar To’Latino", "Get To’Latino")}</Button></a></div> : null}

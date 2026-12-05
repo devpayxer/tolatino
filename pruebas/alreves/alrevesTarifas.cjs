@@ -238,7 +238,7 @@ async function base() {
     // Revisión de 9w-1 (2 y 3): Super Admin › Repartidores abre, suspende y banea al independiente, y la sanción SÍ lo desconecta.
     const dc = await fijo(uc, 'Ciro Prueba');
     await suelta(`update delivery_drivers set online = true where id = $1::bigint`, [dc.id]);
-    const ADMIN = cargar('apps/web/lib/repartidor-admin.ts', { './db': B, './admin': SIN_AUDITAR, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './avisos': { avisar: async () => {}, avisarNegocio: async () => {} } });
+    const ADMIN = cargar('apps/web/lib/repartidor-admin.ts', { './db': B, './admin': SIN_AUDITAR, './reclamos': cargar('apps/web/lib/reclamos.ts', { './db': B }), './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './avisos': { avisar: async () => {}, avisarNegocio: async () => {} } });
     const S = { id: ua, role: 'admin', cities: [], puede: () => true };
     const r360 = await ADMIN.rep360(S, uc);
     ok(r360 && r360.equipos.some((e) => e.id === di.id && e.negocio === null && e.negocioId === null), 'Super Admin › Repartidores abre al independiente (su fila sale sin negocio)');

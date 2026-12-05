@@ -24,7 +24,13 @@ export const CADA_MIN = 15;
 /* 9t7 (0206) · Y las devoluciones de un cobro (refunds: las de lib/cobros y las de boletos) y las reversiones de una transferencia al organizador
    (event_settlement_reversals): entre las devoluciones de ESE cobro o las reversiones de ESA transferencia, como gateway_refunds. */
 /* 9t8 (0207) · Y la devolución de lo no usado de un patrocinio (sponsorship_refunds): entre las devoluciones de ESE cobro, como refunds. */
-export type Tabla = "subscription_charges" | "offsession_charges" | "event_settlements" | "hold_renewals" | "gateway_refunds" | "refunds" | "event_settlement_reversals" | "sponsorship_refunds";
+/* 9w-12 (0278) · Y el dinero del repartidor independiente (lib/repartidor-dinero.ts): la devolución de un tramo (leg_charge_refunds, entre las de ESE cobro),
+   la reversión de la transferencia de un pago fallido (driver_payout_reversals, entre las de ESA transferencia), el pago (driver_payouts: su transferencia
+   en el grupo drvpago-<pago> y su payout en la cuenta del repartidor) y la retención de un tramo que quedó sin respuesta (leg_charges, una retención). Sin
+   «Elegir cuál vale»: lo que no se cierra solo lo mira una persona en Stripe (delRepartidor). */
+export type Tabla = "subscription_charges" | "offsession_charges" | "event_settlements" | "hold_renewals" | "gateway_refunds" | "refunds" | "event_settlement_reversals" | "sponsorship_refunds"
+  | "leg_charge_refunds" | "driver_payout_reversals" | "driver_payouts" | "leg_charges";
+export const delRepartidor = (t: Tabla) => t === "leg_charge_refunds" || t === "driver_payout_reversals" || t === "driver_payouts" || t === "leg_charges";
 export type Resultado = "hecho" | "fallido" | "en_curso" | "no_hallado" | "varios" | "monto_distinto" | "sin_respuesta";
 export type Origen = { origen: "barrido" } | { origen: "equipo"; staff: string; alGuardar?: (c: PoolClient) => Promise<unknown> };
 /* 9t6 · revisado: una persona del equipo cerró la gateway_review de esta intención (gateway_reviews, una vez): «vale» (resultado hecho con el que eligió,
@@ -36,7 +42,7 @@ export const refDe = (t: Tabla, id: string) => `${t}:${id}`;
 
 /* Lo que se le pregunta a la pasarela de una intención: su dato buscable, el monto esperado y (transferencias) el grupo; (devolución de lo que sobró) el
    medio y el objeto de Stripe al que se devolvió. */
-export type Sujeto = { tabla: Tabla; id: string; monto: number; ciudad: string | null; negocio: string | null; grupo?: string; medio?: "refund" | "reversal"; objeto?: string };
+export type Sujeto = { tabla: Tabla; id: string; monto: number; ciudad: string | null; negocio: string | null; grupo?: string; medio?: "refund" | "reversal" | "transfer" | "payout"; objeto?: string };
 /* 9t6 · Lo que la consulta halló (para la decisión del equipo: el servidor la compara con lo que se eligió) y la fila que la anotó. */
 export type Detalle = { hallados: Hallado[]; check: string | null };
 
@@ -55,8 +61,10 @@ export async function tocaConsultar(t: Tabla, id: string): Promise<boolean> {
 export async function consultar(x: Sujeto, o: Origen, detalle?: Detalle): Promise<Resultado> {
   const ref = refDe(x.tabla, x.id);
   const r: Consulta = await (x.tabla === "event_settlements" ? pasarela.buscarTransferencia(ref, x.grupo ?? "", x.id)
-    : esDevolucion(x.tabla) ? pasarela.buscarDevolucion(ref, x.medio ?? (x.tabla === "event_settlement_reversals" ? "reversal" : "refund"), x.objeto ?? "")
-    : pasarela.buscarCobro(ref, { retencion: x.tabla === "hold_renewals" })).catch((): Consulta => ({ ok: false }));
+    : x.tabla === "driver_payouts" ? (x.medio === "payout" ? pasarela.buscarPayout(ref, x.objeto ?? "") : pasarela.buscarTransferencia(ref, x.grupo ?? "", x.id))
+    : esDevolucion(x.tabla) || x.tabla === "leg_charge_refunds" || x.tabla === "driver_payout_reversals"
+      ? pasarela.buscarDevolucion(ref, x.medio === "reversal" || x.tabla === "event_settlement_reversals" || x.tabla === "driver_payout_reversals" ? "reversal" : "refund", x.objeto ?? "")
+    : pasarela.buscarCobro(ref, { retencion: x.tabla === "hold_renewals" || x.tabla === "leg_charges" })).catch((): Consulta => ({ ok: false }));
   let resultado: Resultado, h: Hallado | null = null, n = 0;
   if (!r.ok) resultado = "sin_respuesta";
   else if ("varios" in r) { resultado = "varios"; n = r.varios.length; }
@@ -79,7 +87,14 @@ export async function consultar(x: Sujeto, o: Origen, detalle?: Detalle): Promis
   const sobra = x.tabla === "hold_renewals" ? { es: "suelta", en: "releases" } : x.tabla === "event_settlements" ? { es: "revierte", en: "reverses" } : { es: "devuelve", en: "refunds" };
   // 9t7 · Una devolución (o reversión) con varias en Stripe: se elige cuál vale; lo que salió de más NO se deshace con otra devolución (queda en la auditoría).
   // Con otro monto: no se elige; se mira en Stripe y se resuelve a mano en su alerta (el servidor vuelve a preguntar antes de dejarla marcar).
-  if ((resultado === "varios" || resultado === "monto_distinto") && esDevolucion(x.tabla)) await alertaRevisar(x, ref, resultado === "varios"
+  // 9w-12 · El dinero del repartidor: sin «Elegir cuál vale» ni «Ninguno vale»; una persona lo mira en Stripe (y, una devolución o una reversión, la resuelve
+  // a mano desde su alerta).
+  if ((resultado === "varios" || resultado === "monto_distinto") && delRepartidor(x.tabla)) await alertaRevisar(x, ref, resultado === "varios"
+    ? { es: `Stripe tiene ${n} objetos para una sola intención del dinero de un repartidor (${ref}, ${money(x.monto)}): no se cierra sola. Míralo en Stripe; lo que salió de más no se deshace desde aquí.`,
+        en: `Stripe has ${n} objects for a single intent of a driver's money (${ref}, ${money(x.monto)}): it does not close by itself. Check it in Stripe; what went out in excess is not undone from here.` }
+    : { es: `Stripe tiene ${h!.id} por ${money(h!.centavos)} para una intención de ${money(x.monto)} del dinero de un repartidor (${ref}): no se cierra sola. Míralo en Stripe.`,
+        en: `Stripe has ${h!.id} for ${money(h!.centavos)} for an intent of ${money(x.monto)} of a driver's money (${ref}): it does not close by itself. Check it in Stripe.` });
+  else if ((resultado === "varios" || resultado === "monto_distinto") && esDevolucion(x.tabla)) await alertaRevisar(x, ref, resultado === "varios"
     ? { es: `Stripe tiene ${n} para una sola ${x.tabla === "event_settlement_reversals" ? "reversión" : "devolución"} (${ref}, ${money(x.monto)}): no se cierra sola. Elige en la alerta cuál vale; la intención queda hecha con esa. Lo que salió de más no se deshace desde aquí: queda en la auditoría para verlo con la persona.`,
         en: `Stripe has ${n} for a single ${x.tabla === "event_settlement_reversals" ? "reversal" : "refund"} (${ref}, ${money(x.monto)}): it does not close by itself. Choose in the alert which one counts; the intent is done with it. What went out in excess is not undone from here: it stays in the audit log to sort out with the person.` }
     : { es: `Stripe tiene ${h!.id} por ${money(h!.centavos)} para una ${x.tabla === "event_settlement_reversals" ? "reversión" : "devolución"} de ${money(x.monto)} (${ref}): no se cierra sola. Míralo en Stripe y resuélvela a mano desde su alerta (el servidor vuelve a preguntar antes de dejarla marcar).`,
@@ -103,10 +118,16 @@ export async function veredicto(t: Tabla, id: string, c?: Pick<PoolClient, "quer
   // La tabla y el «desde» salen de una lista cerrada escrita aquí, nunca del parámetro tal cual (Semgrep, CI 44889132454: un nombre de tabla que
   // llega de afuera no entra al texto de una consulta, aunque hoy todos los que llaman pasen un valor fijo).
   const tabla = t === "subscription_charges" ? "subscription_charges" : t === "offsession_charges" ? "offsession_charges" : t === "event_settlements" ? "event_settlements" : t === "hold_renewals" ? "hold_renewals" : t === "gateway_refunds" ? "gateway_refunds"
-    : t === "refunds" ? "refunds" : t === "event_settlement_reversals" ? "event_settlement_reversals" : t === "sponsorship_refunds" ? "sponsorship_refunds" : null;
+    : t === "refunds" ? "refunds" : t === "event_settlement_reversals" ? "event_settlement_reversals" : t === "sponsorship_refunds" ? "sponsorship_refunds"
+    : t === "leg_charge_refunds" ? "leg_charge_refunds" : t === "driver_payout_reversals" ? "driver_payout_reversals" : t === "driver_payouts" ? "driver_payouts" : t === "leg_charges" ? "leg_charges" : null;
   if (!tabla) throw new Error("veredicto: tabla desconocida");
   // 9t7 · Una devolución o reversión cuya llave volvió a valer (nunca llegó): desde que volvió a valer (la de antes ya se dio por no llegada).
-  const desde = tabla === "event_settlements" ? "greatest(z.sent_at, coalesce(z.key_from, z.paying_at))" : tabla === "refunds" || tabla === "event_settlement_reversals" || tabla === "sponsorship_refunds" ? "greatest(z.sent_at, coalesce(z.key_from, z.sent_at))" : "z.sent_at";
+  const desde = tabla === "event_settlements" ? "greatest(z.sent_at, coalesce(z.key_from, z.paying_at))"
+    : tabla === "refunds" || tabla === "event_settlement_reversals" || tabla === "sponsorship_refunds" || tabla === "leg_charge_refunds" || tabla === "driver_payout_reversals" || tabla === "driver_payouts" ? "greatest(z.sent_at, coalesce(z.key_from, z.sent_at))" : "z.sent_at";
+  // 9w-12 · La retención de un tramo no guarda sent_at ni gateway_ref: su dato (tl_intencion) va desde que nace (0269) y su llave (tramo-<cobro>) no se manda
+  // pasadas HORAS_LLAVE desde que nació (repartidor-dinero › retenerTramo): su «no llegó» se mide desde created_at.
+  const noLlego = tabla === "leg_charges" ? "(g.result = 'no_hallado' and g.at >= z.created_at + make_interval(hours => $3::int))"
+    : `(g.result = 'no_hallado' and z.gateway_ref is not null and z.sent_at is not null and g.at >= ${desde} + make_interval(hours => $3::int))`;
   // 9t6 · La decisión del equipo (gateway_reviews, una vez) manda sobre la última consulta: ya se comprobó contra lo que la pasarela dijo al decidir.
   const rv = (await (c ?? db()).query<{ d: "vale" | "ninguno"; stripe: string | null; centavos: number; at: string }>(
     `select decision as d, stripe_id as stripe, amount_cents as centavos, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from gateway_reviews where subject_kind = $1 and subject_id = $2::bigint`, [tabla, id])).rows[0];
@@ -114,7 +135,7 @@ export async function veredicto(t: Tabla, id: string, c?: Pick<PoolClient, "quer
   if (rv) return { resultado: rv.d === "vale" ? "hecho" : "no_hallado", stripe: rv.stripe, centavos: rv.centavos, at: rv.at, noLlego: false, marca: null, l4: null, revisado: rv.d };
   const v = (await (c ?? db()).query<Veredicto>(
     `select g.result as resultado, g.stripe_id as stripe, g.amount_cents as centavos, to_char(g.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
-            (g.result = 'no_hallado' and z.gateway_ref is not null and z.sent_at is not null and g.at >= ${desde} + make_interval(hours => $3::int)) as "noLlego",
+            ${noLlego} as "noLlego",
             null::text as marca, null::text as l4, null::text as revisado
        from gateway_checks g join ${tabla} z on z.id = g.subject_id
       where g.subject_kind = $1 and g.subject_id = $2::bigint order by g.at desc, g.id desc limit 1`, [tabla, id, HORAS_LLAVE + MARGEN_NO_LLEGO_H])).rows[0];

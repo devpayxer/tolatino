@@ -82,7 +82,8 @@ const RUTA = 'accepted → at_pickup → picked_up → at_dropoff → delivered'
     const [s1] = await tramos(s.id);
     ok(s.ok && /^MD-\d+$/.test(s.numero) && s1.status === 'scheduled', `nace (${s.ok ? s.numero : s.msg.es})`);
     await abrir(s.id, s1.id);
-    ok((await E.tramoDelRepartidor(uIndep, s1.id))?.recogida?.completa === null, 'el independiente, antes de aceptar: sin la dirección completa');
+    // 9w-12b · tramoDelRepartidor solo da el tramo de esa persona: antes de aceptar, nada (lo de antes de aceptar es su oferta, sin la dirección).
+    ok((await E.tramoDelRepartidor(uIndep, s1.id)) === null, 'el independiente, antes de aceptar: no lee el tramo (ni la dirección completa)');
     ok((await recorrer(s1.id, indep, uIndep)).join(' → ') === RUTA && await hecha(s.id) === 'done', 'con un independiente: recorrido; hecha');
 
     console.log('\n5. Mandao «Que me traigan algo» con vuelta, programado');

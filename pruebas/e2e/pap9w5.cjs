@@ -128,7 +128,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     const pb = await pedir(bea);
     await PAP.simCompletarAntecedentes(bea, pb.inv, 'consider');
     ok((await verif(pb.verificacion)).status === 'consider' && (await estado(bea)).s === 'review', '«consider» del proveedor: queda a revisar, Bea no se activa');
-    const d1 = await PAP.decidirAntecedentes(rafa, pb.verificacion, 'adverse');
+    const d1 = await PAP.decidirAntecedentes(rafa, pb.verificacion, 'adverse', 'Nota de la prueba');
     const w = await verif(pb.verificacion);
     const dias = (new Date(w.adverse_wait_until) - new Date(w.pre_adverse_at)) / 864e5;
     ok(d1.ok && w.status === 'adverse_pending' && w.decided_by === rafa.id && dias >= 7, `paso 1: el aviso previo y la espera que pone la base (${dias.toFixed(1)} días corridos para 7 hábiles)`);

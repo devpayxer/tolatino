@@ -490,7 +490,7 @@ const casos = [
   ['llamadaSoloConTramoActivo', 'al entrar no vuelve a mirar el tramo', MIG, "when not llamada_tramo_activo(st) then 'viaje_terminado' when", 'when', true],
   ['llamadaSoloConTramoActivo', 'el intento vencido puentea', MIG, "  if k.expires_at < clock_timestamp() then\n    update masked_calls set status = 'expired' where masked_calls.id = k.id;\n    perform set_config('tl.llamada', '0', true);\n    return;\n  end if;\n", '', true],
   ['llamadaSoloConTramoActivo', 'la tabla sin la marca', MIG, "  if current_setting('tl.llamada', true) is distinct from '1' then raise exception 'masked_calls: la cambian sus funciones (llamada_intentar, llamada_tomar, llamada_evento)'; end if;\n", '', true],
-  ['llamadaSoloConTramoActivo', 'el botón sin el tope del mes', L, 'and flag_en_ciudad(\'reparto.llamada_oculta\', l.city_id) and llamada_bajo_tope()', 'and flag_en_ciudad(\'reparto.llamada_oculta\', l.city_id)', true],
+  ['llamadaSoloConTramoActivo', 'el botón sin el tope del mes', L, 'where l.id = $1::bigint and llamada_tramo_activo(l.status) and flag_en_ciudad(\'reparto.llamada_oculta\', l.city_id) and llamada_bajo_tope()', 'where l.id = $1::bigint and llamada_tramo_activo(l.status) and flag_en_ciudad(\'reparto.llamada_oculta\', l.city_id)', true],
   ['llamadaSoloConTramoActivo', 'otro archivo pide la llamada', TE, ANCLA_TE, extraTE('export const sembrado = () => `select llamada_intentar($1, $2, $3, $4, $5, $6)`;'), true],
   ['llamadaSoloConTramoActivo', 'el código escribe la tabla', TE, ANCLA_TE, extraTE("export const sembrado = () => `update masked_calls set status = 'expired' where id = $1`;"), true],
   ['llamadaSoloConTramoActivo', 'control: otro archivo lee las llamadas', TE, ANCLA_TE, extraTE('export const sembrado = () => `select status from masked_calls where leg_id = $1`;'), false],
@@ -544,7 +544,7 @@ const casos = [
   ['llamadaWebhookFirmado', 'Telnyx real sin su firma', V, '  if (m === "telnyx") return firmaTelnyx(cuerpo, firma, hora, ahora, VENTANA_SEG).ok;\n', '', true],
   ['llamadaWebhookFirmado', 'el evento repetido se vuelve a aplicar', L, '      if ((await c.query(`select 1 from masked_call_events where provider = $1 and event_id = $2`, [prov, e.id])).rowCount) throw new Error("repetido");\n', '', true],
   ['llamadaWebhookFirmado', 'sin el índice único', MIG, 'create unique index if not exists masked_call_events_una_vez', 'create index if not exists masked_call_events_una_vez', true],
-  ['llamadaWebhookFirmado', 'el webhook lee el JSON', W, 'const cuerpo = Buffer.from(await req.arrayBuffer());', 'const cuerpo = Buffer.from(JSON.stringify(await req.json()));', true],
+  ['llamadaWebhookFirmado', 'el webhook lee el JSON', W, 'const cuerpo = await leerCuerpo(req, MAX);', 'const cuerpo = Buffer.from(JSON.stringify(await req.json()));', true],
   ['llamadaWebhookFirmado', 'otro archivo anota eventos', TE, ANCLA_TE, extraTE("export const sembrado = () => `insert into masked_call_events (provider, event_id, kind, outcome) values ('telnyx', $1, $2, 'aplicado')`;"), true],
   ['llamadaWebhookFirmado', 'control: otro archivo lee los eventos', TE, ANCLA_TE, extraTE('export const sembrado = () => `select outcome from masked_call_events where call_id = $1`;'), false],
 ];

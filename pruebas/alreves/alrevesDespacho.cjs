@@ -505,27 +505,32 @@ async function aLaVez() {
 }
 
 // ── B. Cada guardián caza su defecto ──
+// 9w-12 · leg_charges_dueno la redefine 0278 (sin el atajo del tramo que no existe): sus casos la buscan donde está la última.
+const DU = require('../lib/ultima-fn.cjs').archivoUltimaFn('leg_charges_dueno');
 const MIG = 'packages/db/migrations/0271_despacho_tramos.sql', OF = 'apps/web/lib/repartidor-ofertas.ts', LE = 'apps/web/lib/reparto-envios.ts';
 const ANCLA = 'type AvisoRep = { uid: string; vars: Record<string, string> };';
 const extra = (q) => `${ANCLA}\nexport const sembrado = () => \`${q}\`;`;
+// 9w-12b · aceptar, rechazar, vencer y candidatos los define hoy 0280 (los candados en orden, los topes, los índices): sus casos siembran ahí.
+const M80 = 'packages/db/migrations/0280_despacho_escala.sql';
+const TRAMO_CAND = '  select * into l from delivery_legs where id = tramo for update;\n';
 const SEC6 = '-- ════════════════════ (6) La posición del conectado ════════════════════';
 const ACEPTA = "where id = p_offer for update;\n  if f.id is null or f.leg_id is null then raise exception 'despacho: esa oferta no existe'; end if;\n  -- La que esta";
 const RECH = "  update delivery_offer_targets set outcome = 'declined', reason";
 const PUNTO = '  update driver_profiles set last_geom = st_setsrid(st_makepoint(p_lng, p_lat), 4326)::geography, last_point_at = now() where user_id = u and online;\n';
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
-  ['tramoUnSoloDueno', 'sin el candado por persona', MIG, "  perform pg_advisory_xact_lock(hashtextextended('despacho:' || p_user::text, 0));\n", '', true],
-  ['tramoUnSoloDueno', 'la oferta sin FOR UPDATE (dos ganan a la vez)', MIG, ACEPTA, ACEPTA.replace(' for update;', ';'), true],
+  ['tramoUnSoloDueno', 'sin el candado por persona', M80, "  perform pg_advisory_xact_lock(hashtextextended('despacho:' || p_user::text, 0));\n", '', true],
+  ['tramoUnSoloDueno', 'la oferta sin FOR UPDATE (dos ganan a la vez)', M80, ACEPTA, ACEPTA.replace(' for update;', ';'), true],
   ['tramoUnSoloDueno', 'sin «una aceptada por búsqueda»', MIG, "create unique index if not exists delivery_offers_un_dueno on delivery_offers (search_id) where status = 'accepted' and search_id is not null;\n", '', true],
   ['tramoUnSoloDueno', 'el trigger que exige la oferta, fuera', MIG, 'create trigger delivery_legs_dueno before update of status on delivery_legs for each row execute function delivery_legs_dueno();', '', true],
   ['tramoUnSoloDueno', 'el sistema vuelve a aceptar por moverTramo', LE, 'system: ["searching", "no_driver", "scheduled", "cancelled"],', 'system: ["searching", "accepted", "no_driver", "scheduled", "cancelled"],', true],
   ['tramoUnSoloDueno', 'el código enciende la marca de aceptar', OF, ANCLA, extra("select set_config('tl.despacho_aceptar', '1', true)"), true],
   ['tramoUnSoloDueno', 'control: un comentario que nombra la marca', OF, ANCLA, `${ANCLA}\n// set_config('tl.despacho_aceptar', '1') solo en la base`, false],
   ['ofertaVenceEnServidor', 'el vencimiento lo manda quien llama', MIG, "p_role text default 'system', p_reason text default null) returns bigint", "p_role text default 'system', p_reason text default null, p_vence timestamptz default null) returns bigint", true],
-  ['ofertaVenceEnServidor', 'aceptar sin mirar la hora', MIG, "  if f.expires_at <= clock_timestamp() then raise exception 'despacho: la oferta venció'; end if;\n", '', true],
+  ['ofertaVenceEnServidor', 'aceptar sin mirar la hora', M80, "  if f.expires_at <= clock_timestamp() then raise exception 'despacho: la oferta venció'; end if;\n", '', true],
   // Revisión de 9w-4 · El reloj de la base (no el comienzo de la transacción) y después de los candados.
-  ['ofertaVenceEnServidor', 'aceptar con la hora del comienzo de la transacción', MIG, "  if f.expires_at <= clock_timestamp() then raise exception", "  if f.expires_at <= now() then raise exception", true],
-  ['ofertaVenceEnServidor', 'aceptar mira la hora antes de los candados', MIG, "  if f.expires_at <= clock_timestamp() then raise exception 'despacho: la oferta venció'; end if;\n", '', true, ACEPTA, ACEPTA.replace("\n  -- La que esta", "\n  if f.expires_at <= clock_timestamp() then raise exception 'despacho: la oferta venció'; end if;\n  -- La que esta")],
+  ['ofertaVenceEnServidor', 'aceptar con la hora del comienzo de la transacción', M80, "  if f.expires_at <= clock_timestamp() then raise exception", "  if f.expires_at <= now() then raise exception", true],
+  ['ofertaVenceEnServidor', 'aceptar mira la hora antes de los candados', M80, "  if f.expires_at <= clock_timestamp() then raise exception 'despacho: la oferta venció'; end if;\n", '', true, TRAMO_CAND, `  if f.expires_at <= clock_timestamp() then raise exception 'despacho: la oferta venció'; end if;\n${TRAMO_CAND}`],
   ['ofertaVenceEnServidor', 'la oferta nace con la hora del comienzo de la transacción', MIG, 'ahora timestamptz := clock_timestamp();', 'ahora timestamptz := now();', true],
   ['ofertaVenceEnServidor', 'el barrido sin despacho', 'apps/web/lib/barrido.ts', '["despacho", async () => (await import("./repartidor-ofertas")).barrerDespacho()],', '', true],
   ['ofertaVenceEnServidor', 'aceptar con la hora del teléfono', OF, 'o: { encolado?: boolean } = {}): Promise<Bien<{ tramo: string }>>', 'o: { encolado?: boolean; hora?: string } = {}): Promise<Bien<{ tramo: string }>>', true],
@@ -535,8 +540,10 @@ const casos = [
   ['independienteConPapeles', 'sin la cuenta de cobro', MIG, "     and exists (select 1 from driver_stripe_accounts a where a.user_id = u and a.status = 'enabled' and a.payouts_enabled and not a.payouts_paused)\n", '', true],
   ['independienteConPapeles', 'sin el hueco de 9w-5', MIG, '     and driver_indep_requisitos(u)            -- ← 9w-5: documentos vigentes y antecedentes\n', '', true],
   ['independienteConPapeles', 'un «or» que abre la puerta', MIG, '     and repartidor_sancionado(u) is null\n     and driver_indep_requisitos', '     and repartidor_sancionado(u) is null or true\n     and driver_indep_requisitos', true],
-  ['independienteConPapeles', 'candidatos sin papeles', MIG, '       and driver_puede_recibir_indep(d.user_id))', '       and true)', true],
-  ['independienteConPapeles', 'aceptar sin volver a mirar los papeles', MIG, "  if d.kind = 'independent' and not driver_puede_recibir_indep(p_user) then raise exception 'despacho: tus papeles no están al día'; end if;\n", '', true],
+  ['independienteConPapeles', 'candidatos sin papeles (la rama directa)', M80, '       and driver_puede_recibir_indep(p.user_id)),\n  todos as', '       and true),\n  todos as', true],
+  // 9w-12b · Cada rama de candidatos con su índice: la de los cercanos también.
+  ['independienteConPapeles', 'candidatos sin papeles (la rama de los cercanos)', M80, '           and driver_puede_recibir_indep(p.user_id)\n         order by p.last_geom <-> l.pickup', '         order by p.last_geom <-> l.pickup', true],
+  ['independienteConPapeles', 'aceptar sin volver a mirar los papeles', M80, "  if d.kind = 'independent' and not driver_puede_recibir_indep(p_user) then raise exception 'despacho: tus papeles no están al día'; end if;\n", '', true],
   ['independienteConPapeles', 'el servidor decide papeles por su cuenta', OF, ANCLA, extra("select 1 from driver_profiles where indep_status = 'active'"), true],
   ['independienteConPapeles', 'control: un comentario sobre los papeles', MIG, '-- ← 9w-5: documentos vigentes y antecedentes', '-- ← 9w-5: documentos vigentes y antecedentes (o el seguro)', false],
   ['sinFlotaExterna', 'el plan B a una flota de afuera', MIG, "check (fallback in ('independent', 'wait'));", "check (fallback in ('independent', 'wait', 'uber_direct'));", true],
@@ -549,16 +556,17 @@ const casos = [
   ['posicionSinHistorial', 'el punto se guarda sin estar en línea', MIG, PUNTO, PUNTO.replace(' and online;', ';'), true],
   ['posicionSinHistorial', 'miPunto escribe a mano', OF, '`select repartidor_punto($1::uuid, $2, $3) as ok`', '`update driver_profiles set last_point_at = now() where user_id = $1::uuid and $2::float8 is not null and $3::float8 is not null returning true as ok`', true],
   ['posicionSinHistorial', 'control: una tabla de repartidores sin puntos', MIG, SEC6, `create table if not exists driver_notas_prueba (\n  user_id uuid,\n  nota text\n);\n${SEC6}`, false],
-  ['rechazarNoSanciona', 'rechazar baja en la fila', MIG, RECH, `  update driver_profiles set last_offer_at = now() where user_id = p_user;\n${RECH}`, true],
-  ['rechazarNoSanciona', 'rechazar desconecta', MIG, RECH, `  update driver_profiles set online = false where user_id = p_user;\n${RECH}`, true],
-  ['rechazarNoSanciona', 'vencer cuenta los rechazos', MIG, "count(*) filter (where z.outcome = 'expired')", "count(*) filter (where z.outcome in ('expired', 'declined'))", true],
+  ['rechazarNoSanciona', 'rechazar baja en la fila', M80, RECH, `  update driver_profiles set last_offer_at = now() where user_id = p_user;\n${RECH}`, true],
+  ['rechazarNoSanciona', 'rechazar desconecta', M80, RECH, `  update driver_profiles set online = false where user_id = p_user;\n${RECH}`, true],
+  ['rechazarNoSanciona', 'vencer cuenta los rechazos', M80, "count(*) filter (where z.outcome = 'expired')", "count(*) filter (where z.outcome in ('expired', 'declined'))", true],
   ['rechazarNoSanciona', 'una sanción por rechazos', MIG, SEC6, `create or replace function sancion_por_rechazos(u uuid) returns integer language sql stable as $$ select count(*)::int from delivery_offer_targets t where t.user_id = u and t.outcome = 'declined' $$;\n${SEC6}`, true],
   ['rechazarNoSanciona', 'el servidor desconecta al rechazar', OF, '  if (r.vuelve) await siguiente(', '  await db().query(`update driver_profiles set online = false where user_id = $1::uuid`, [userId]);\n  if (r.vuelve) await siguiente(', true],
-  ['rechazarNoSanciona', 'la racha cuenta lo de antes de conectarse (revisión de 9w-4)', MIG, "\n                and t2.created_at >= coalesce((select p.online_at from driver_profiles p where p.user_id = u), '-infinity')", '', true],
+  ['rechazarNoSanciona', 'la racha cuenta lo de antes de conectarse (revisión de 9w-4)', M80, "\n                and t2.created_at >= coalesce((select p.online_at from driver_profiles p where p.user_id = u), '-infinity')", '', true],
   // Revisión de 9w-4 (A2) · El cobro es de quien lleva el tramo.
   ['cobroAtadoAlDueno', 'sin el trigger del dueño del cobro', MIG, 'create trigger leg_charges_dueno before update on leg_charges for each row execute function leg_charges_dueno();', '', true],
-  ['cobroAtadoAlDueno', 'el dueño se mira solo al cobrar (no al escribir el repartidor)', MIG, '(new.driver_user is not null and new.driver_user is distinct from old.driver_user) or (new.status', '(new.status', true],
+  ['cobroAtadoAlDueno', 'el dueño se mira solo al cobrar (no al escribir el repartidor)', DU, '(new.driver_user is not null and new.driver_user is distinct from old.driver_user) or (new.status', '(new.status', true],
   ['cobroAtadoAlDueno', 'soltar lo ya cobrado', MIG, "c.kind in ('leg', 'return', 'cancel') and c.status in ('captured', 'partially_refunded', 'refunded')) then", "c.kind in ('leg', 'return', 'cancel') and false) then", true],
+  ['cobroAtadoAlDueno', 'el atajo del tramo que no existe, otra vez (9w-12)', DU, "if l.id is null then raise exception 'leg_charges: el tramo % no existe', new.leg_id; end if;", 'if l.id is null then return new; end if;', true],
   ['cobroAtadoAlDueno', 'vaciar el repartidor de lo ya cobrado', MIG, "new.driver_user is null and old.status = 'held' and new.status = 'held' and current_setting", "new.driver_user is null and current_setting", true],
   ['cobroAtadoAlDueno', 'el código deja un cobro sin repartidor', OF, ANCLA, extra("select set_config('tl.cobro_sin_dueno', '1', true)"), true],
   ['cobroAtadoAlDueno', 'control: un comentario que nombra la marca', OF, ANCLA, `${ANCLA}\n// tl.cobro_sin_dueno la enciende solo la base al soltar`, false],
@@ -576,7 +584,7 @@ const casos = [
   ['repartidoresEnLineaDeLaPrueba', 'preparar sin apagar los perfiles conectados', 'pruebas/lib/envios-prueba.cjs', "  await suelta(`update driver_profiles set online = false where online and city_id = 'hzl'`);\n", '', true],
   ['repartidoresEnLineaDeLaPrueba', 'una prueba que deja elegir al despacho con su propia base', 'pruebas/e2e/dsp9w4.cjs', '    X = await preparar();', '    X = await require(\'../lib/otra-base.cjs\').base();', true],
   ['repartidoresEnLineaDeLaPrueba', 'control: el comentario de preparar, otro', 'pruebas/lib/envios-prueba.cjs', '  // Quién está en línea lo pone la prueba', '  // Quién está en línea lo decide la prueba', false],
-  ['rechazarNoSanciona', 'control: el motivo más corto', MIG, "nullif(left(btrim(coalesce(p_reason, '')), 120), '')", "nullif(left(btrim(coalesce(p_reason, '')), 100), '')", false],
+  ['rechazarNoSanciona', 'control: el motivo más corto', M80, "nullif(left(btrim(coalesce(p_reason, '')), 120), '')", "nullif(left(btrim(coalesce(p_reason, '')), 100), '')", false],
 ];
 const correr = (G) => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }

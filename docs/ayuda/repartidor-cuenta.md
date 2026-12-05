@@ -1,7 +1,7 @@
 # To'Latino Repartidor › Cuenta: dónde trabajo, documentos y cobros · Account: where I work, documents and payouts
 
 _Pantallas: `/repartidor` › Cuenta (**Dónde trabajo**, **Documentos**, **Cobros**) y, sin equipo, **Entrar con un código**. Hecha para el teléfono.
-Versión: 4 dic 2026. Audiencia: vecino. Tema: pedidos._
+Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - **Dónde trabajo.** Lista los lugares de donde recibes pedidos: **To'Latino** (si repartes como independiente; lo que ganas va a tu saldo) y cada
@@ -14,8 +14,8 @@ Versión: 4 dic 2026. Audiencia: vecino. Tema: pedidos._
   el negocio te propone (turno, pago por entrega y cada cuánto). El código solo sirve con el teléfono que invitó el negocio: con otro teléfono no se ve
   nada.
 - **Documentos.** El estado de cada papel (licencia, seguro, registro del vehículo): **En revisión**, **Aprobado**, **Rechazado**, **Vencido** o **Por
-  vencer**, con el motivo si se rechazó. También el estado de la **verificación de antecedentes**: solo vemos su estado; lo que dice el reporte no se
-  guarda aquí. Solo los pide To'Latino a quien reparte como independiente. Hoy los papeles se ven aquí pero se cambian o se suben escribiendo a soporte.
+  vencer**, con el motivo si se rechazó. También el estado de la **verificación de antecedentes** (por ejemplo **En revisión**, **Al día** o
+  **Cancelada**): solo vemos su estado; lo que dice el reporte no se guarda aquí. Solo los pide To'Latino a quien reparte como independiente. Hoy los papeles se ven aquí pero se cambian o se suben escribiendo a soporte. El detalle de cada papel, sus avisos y los antecedentes está en `repartidor-documentos.md`.
 - **Cobros.** El estado de tu cuenta de pagos (Stripe, a tu nombre): **Lista**, **Falta información** o **Sin terminar**, y tu banco con los últimos 4
   dígitos. Con **Conectar mi cuenta de pagos** la abres o la terminas, y al volver estás otra vez en Cobros. Los pagos y «Cobrar ahora» están en
   Ganancias.
@@ -27,6 +27,13 @@ Versión: 4 dic 2026. Audiencia: vecino. Tema: pedidos._
 - **Código vencido, de otro teléfono o equivocado:** no muestra términos y no entra; pídele al negocio un código nuevo.
 - **Tus pagos están en pausa:** Cobros lo dice; lo que ya va en camino sigue y lo nuevo espera. Escríbenos desde Ayuda.
 - **Un documento rechazado o por vencer:** Cuenta marca **Revisar** en Documentos; escribe a soporte para cambiarlo.
+- **Un documento por vencer:** te avisamos a los 30, a los 7 y a 1 día de que venza, una vez cada uno, y el día que vence.
+- **Un PDF con programas o archivos adjuntos:** no se acepta; sube una foto del documento. Un PDF simple sí se acepta.
+- **Tu verificación se canceló** (la retiró el equipo de To'Latino): Documentos la muestra **Cancelada** y te llega un aviso. Para repartir como
+  independiente necesitas una nueva; si tienes dudas, escríbenos desde Ayuda.
+- **Pedir otra verificación:** si la anterior terminó con una decisión adversa final, o se canceló cuando ya tenía su reporte, esperas 30 días para
+  pedir otra. Y hay un tope de 3 verificaciones con reporte en un año. Renovar una aprobada no espera.
+- **Borras tu cuenta:** los documentos que estaban en revisión salen de la cola y se borran, y la verificación en curso se cancela con el proveedor.
 
 ## Preguntas frecuentes
 - **¿Puedo estar en más de un negocio?** Sí. Cada uno aparece en Dónde trabajo con lo que acordaste con él.
@@ -36,7 +43,7 @@ Versión: 4 dic 2026. Audiencia: vecino. Tema: pedidos._
 ## English
 
 _Screens: `/repartidor` › Account (**Where I work**, **Documents**, **Payouts**) and, with no team, **Join with a code**. Made for the phone.
-Version: Dec 4, 2026._
+Version: Dec 5, 2026._
 
 ### What it does
 - **Where I work.** Lists the places you receive orders from: **To'Latino** (if you deliver as an independent; what you earn goes to your balance) and
@@ -47,8 +54,8 @@ Version: Dec 4, 2026._
 - **Join with a code.** If you have no team yet, enter the 6-letter-and-number code the business gave you. **Before joining** you see what the business
   proposes (shift, pay per delivery and how often). The code only works with the phone the business invited: with another phone nothing shows.
 - **Documents.** The status of each paper (license, insurance, vehicle registration): **In review**, **Approved**, **Rejected**, **Expired** or
-  **Expiring**, with the reason if it was rejected. Also the status of the **background check**: we only see its status; what the report says is not kept
-  here. To'Latino only asks independent drivers for them. Today papers are viewed here but changed or uploaded by writing to support.
+  **Expiring**, with the reason if it was rejected. Also the status of the **background check** (for example **In review**, **Up to date** or
+  **Canceled**): we only see its status; what the report says is not kept here. To'Latino only asks independent drivers for them. Today papers are viewed here but changed or uploaded by writing to support. The detail of each paper, its notices and the background check is in `repartidor-documentos.md`.
 - **Payouts.** The status of your payout account (Stripe, in your name): **Ready**, **Information needed** or **Not finished**, and your bank with the
   last 4 digits. **Connect my payout account** opens or finishes it, and when you come back you are in Payouts again. Payouts and «Cash out now» are in
   Earnings.
@@ -60,6 +67,13 @@ Version: Dec 4, 2026._
 - **Expired, other-phone or wrong code:** no terms show and you do not join; ask the business for a new code.
 - **Your payouts are paused:** Payouts says so; what is already on its way continues and new payouts wait. Write to us from Help.
 - **A rejected or expiring document:** Account marks **Check** under Documents; write to support to change it.
+- **A document about to expire:** we notify you 30 days, 7 days and 1 day before it expires, once each, and on the day it expires.
+- **A PDF with scripts or attached files:** it is not accepted; upload a photo of the document. A plain PDF is accepted.
+- **Your check was canceled** (the To'Latino team withdrew it): Documents shows it as **Canceled** and you get a notice. To deliver as an independent
+  you need a new one; if you have questions, write to us from Help.
+- **Requesting another check:** if the previous one ended with a final adverse decision, or was canceled once it had its report, you wait 30 days to
+  request another. And there is a limit of 3 checks with a report in a year. Renewing an approved one does not wait.
+- **You delete your account:** documents that were in review leave the queue and are deleted, and the check in progress is canceled with the provider.
 
 ### FAQ
 - **Can I be on more than one business?** Yes. Each one shows under Where I work with what you agreed with it.

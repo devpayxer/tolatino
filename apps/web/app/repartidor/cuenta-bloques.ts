@@ -29,7 +29,7 @@ const MOV = (E2: Tr): Record<string, string> => ({
 export const filaMov = (E2: Tr, es: boolean, m: Movimiento): Fila => ({ key: m.id, icon: m.monto > 0 ? "dollar" : "wallet", t: MOV(E2)[m.clase] ?? m.clase, s: fecha(m.at, es), r: sgn(m.monto), chev: false });
 
 const filaViaje = (E2: Tr, es: boolean, v: ViajeG): Fila => {
-  const prop = v.propinaCents > 0 ? ` · ${E2("propina", "tip")} ${money(v.propinaCents)}` : "";
+  const prop = `${v.propinaCents > 0 ? ` · ${E2("propina", "tip")} ${money(v.propinaCents)}` : ""}${v.reclamoCents > 0 ? ` · ${E2("reclamo", "claim")} -${money(v.reclamoCents)}` : ""}`;
   return { key: v.id, icon: v.estado === "returned" ? "truck" : "check", t: `#${v.numero}`,
     s: `${fecha(v.cuando, es)} · ${v.estado === "returned" ? E2("Devuelto", "Returned") : E2("Entregado", "Delivered")} · ${v.fuente === "negocio" ? (v.negocio ?? E2("Tu negocio", "Your business")) : "To'Latino"}${prop}`,
     r: v.fuente === "negocio" ? undefined : v.pagoCents != null ? money(v.pagoCents) : E2("Por confirmar", "To confirm"),
@@ -62,15 +62,23 @@ export function bloquesGanancias(a: { E2: Tr; es: boolean; g: Ganancias; cobro: 
     B.push({ type: "chart", k: E2("ÚLTIMOS 7 DÍAS", "LAST 7 DAYS"), v: money(g.totalDias), bars: g.dias.map((d) => ({ h: `${d.pct}%`, on: d.hoy, l: letra(d.dia, es) })), s: E2("Viajes y propinas por día. La semana va de lunes a domingo.", "Trips and tips by day. The week runs Monday to Sunday.") });
   } else {
     // Solo del negocio: no hay libro. Se cuentan sus entregas y propinas; el negocio le paga lo acordado, fuera de la app.
-    B.push({ type: "kpis", cols: "repeat(2,minmax(0,1fr))", items: [
-      { k: E2("ENTREGAS HOY", "DELIVERIES TODAY"), v: String(g.entregasFijo.hoy), bg: "var(--tl-ink)", fg: "var(--tl-white)", s: `${E2("propinas", "tips")} ${money(g.entregasFijo.propinasHoy)}` },
-      { k: E2("ESTA SEMANA", "THIS WEEK"), v: String(g.entregasFijo.semana), s: `${E2("propinas", "tips")} ${money(g.entregasFijo.propinasSemana)}` }] });
+    // 9w-12f · Con lo acordado vigente, lo que vale lo dice el SERVIDOR (lo acordado al momento de cada entrega, driver_terms): aquí solo se formatea. Sin acuerdo,
+    // solo se cuentan las entregas. En los dos casos es lo acordado, no un pago hecho: el negocio paga fuera de To'Latino.
+    const f = g.entregasFijo, ent = (n: number) => `${n} ${n === 1 ? E2("entrega", "delivery") : E2("entregas", "deliveries")}`;
+    const sin = (n: number) => (n > 0 ? ` · ${n} ${E2("sin acordado", "with no agreement")}` : "");
+    if (f.conAcuerdo) B.push({ type: "kpis", cols: "repeat(2,minmax(0,1fr))", items: [
+      { k: E2("ACORDADO HOY", "AGREED TODAY"), v: money(f.acordadoHoy), bg: "var(--tl-ink)", fg: "var(--tl-white)", s: `${ent(f.hoy)} · ${E2("propinas", "tips")} ${money(f.propinasHoy)}${sin(f.sinAcuerdoHoy)}` },
+      { k: E2("ACORDADO ESTA SEMANA", "AGREED THIS WEEK"), v: money(f.acordadoSemana), s: `${ent(f.semana)} · ${E2("propinas", "tips")} ${money(f.propinasSemana)}${sin(f.sinAcuerdoSemana)}` }] });
+    else B.push({ type: "kpis", cols: "repeat(2,minmax(0,1fr))", items: [
+      { k: E2("ENTREGAS HOY", "DELIVERIES TODAY"), v: String(f.hoy), bg: "var(--tl-ink)", fg: "var(--tl-white)", s: `${E2("propinas", "tips")} ${money(f.propinasHoy)}` },
+      { k: E2("ESTA SEMANA", "THIS WEEK"), v: String(f.semana), s: `${E2("propinas", "tips")} ${money(f.propinasSemana)}` }] });
+    if (f.conAcuerdo) B.push({ type: "note", tone: "ink", icon: "info", t: E2("Lo acordado lo paga tu negocio, fuera de To'Latino. Aquí ves lo que corresponde según lo que aceptaste, no un pago hecho.", "Your business pays what you agreed outside To'Latino. Here you see what corresponds to what you accepted, not a payment made.") });
   }
   // Por dónde llega: To'Latino (va a tu saldo) y cada negocio donde eres fijo (te paga directo).
   const por: Fila[] = [];
   if (g.conLibro) por.push({ key: "tl", icon: "wallet", t: "To'Latino", s: `${g.semana.viajes} ${g.semana.viajes === 1 ? E2("viaje", "trip") : E2("viajes", "trips")} ${E2("esta semana", "this week")} · ${E2("propinas", "tips")} ${money(g.semana.propinas)}`, r: money(g.semana.total), tag: E2("A TU SALDO", "TO YOUR BALANCE"), tone: "signal", chev: false });
   for (const n of g.negocios) por.push({ key: n.id, icon: "store", t: n.nombre,
-    s: `${n.entregas} ${n.entregas === 1 ? E2("entrega", "delivery") : E2("entregas", "deliveries")} ${E2("esta semana", "this week")} · ${E2("propinas", "tips")} ${money(n.propinas)} · ${n.acordadoCents != null ? `${E2("acordado", "agreed")} ${money(n.acordadoCents)} ${E2("por entrega", "per delivery")}${n.periodo ? ` · ${PERIODO(E2)[n.periodo]}` : ""}` : E2("lo acordado con tu negocio", "what you agreed with your business")}`,
+    s: `${n.entregas} ${n.entregas === 1 ? E2("entrega", "delivery") : E2("entregas", "deliveries")} ${E2("esta semana", "this week")} · ${E2("propinas", "tips")} ${money(n.propinas)} · ${n.acordadoCents != null ? `${E2("acordado", "agreed")} ${money(n.acordadoCents)} ${E2("por entrega", "per delivery")}${n.periodo ? ` · ${PERIODO(E2)[n.periodo]}` : ""} · ${E2("esta semana", "this week")} ${money(n.acordadoSemanaCents)}${n.sinAcuerdoSemana > 0 ? ` (${n.sinAcuerdoSemana} ${E2("sin acordado", "with no agreement")})` : ""}` : E2("lo acordado con tu negocio", "what you agreed with your business")}`,
     tag: E2("TE PAGA EL NEGOCIO", "YOUR BUSINESS PAYS"), tone: "neutral", chev: false });
   if (por.length) B.push({ type: "rows", k: E2("POR NEGOCIO", "BY BUSINESS"), items: por });
   B.push(g.viajes.length ? { type: "rows", k: `${E2("VIAJES", "TRIPS")} · ${g.viajes.length}`, items: g.viajes.map((v) => filaViaje(E2, es, v)) }
@@ -148,10 +156,11 @@ export function bloquesTrabajo(a: { E2: Tr; d: CuentaDatos; pend: boolean; volve
   return B;
 }
 
-/* Documentos: el estado de cada papel (solo se ve; el motivo de un rechazo y el vencimiento vienen del servidor). */
+/* Documentos: el estado de cada papel (solo se ve; el motivo de un rechazo y el vencimiento vienen del servidor). 5 dic (9w-12d) · La verificación
+   «cancelada» (la retiró el equipo, o la cuenta) dice que hace falta una nueva, con el tono de lo que no deja repartir (como «vencida»). */
 const ESTADO_DOC = (E2: Tr): Record<string, [string, string]> => ({ pending: [E2("EN REVISIÓN", "IN REVIEW"), "neutral"], approved: [E2("APROBADO", "APPROVED"), "signal"], rejected: [E2("RECHAZADO", "REJECTED"), "danger"], expired: [E2("VENCIDO", "EXPIRED"), "danger"] });
 const ESTADO_BGC = (E2: Tr): Record<string, [string, string]> => ({ invited: [E2("POR AUTORIZAR", "TO AUTHORIZE"), "action"], pending: [E2("EN REVISIÓN", "IN REVIEW"), "neutral"], consider: [E2("EN REVISIÓN", "IN REVIEW"), "neutral"],
-  adverse_pending: [E2("EN REVISIÓN", "IN REVIEW"), "neutral"], adverse_final: [E2("EN REVISIÓN", "IN REVIEW"), "neutral"], clear: [E2("AL DÍA", "UP TO DATE"), "signal"], expired: [E2("VENCIDA", "EXPIRED"), "danger"], cancelled: [E2("CANCELADA", "CANCELED"), "neutral"] });
+  adverse_pending: [E2("EN REVISIÓN", "IN REVIEW"), "neutral"], adverse_final: [E2("EN REVISIÓN", "IN REVIEW"), "neutral"], clear: [E2("AL DÍA", "UP TO DATE"), "signal"], expired: [E2("VENCIDA", "EXPIRED"), "danger"], cancelled: [E2("CANCELADA", "CANCELED"), "danger"] });
 export function bloquesDocumentos(a: { E2: Tr; es: boolean; papeles: MisPapeles | null; volver: Fn; soporte: Fn }): Bloque[] {
   const { E2, es, papeles: p } = a, B: Bloque[] = [];
   B.push({ type: "head", t: E2("Documentos", "Documents"), s: E2("Los papeles que pedimos para repartir como independiente.", "The papers we ask for to deliver as an independent."), onBack: a.volver });
@@ -164,7 +173,8 @@ export function bloquesDocumentos(a: { E2: Tr; es: boolean; papeles: MisPapeles 
     return { key: x.id, icon: "insurance", t: cap, s: x.rechazo ? E2(x.rechazo.es, x.rechazo.en) : vence, tag: x.estado === "approved" && x.dias >= 0 && x.dias <= 30 ? E2("POR VENCER", "EXPIRING") : tag, tone: x.estado === "approved" && x.dias >= 0 && x.dias <= 30 ? "action" : tone, chev: false }; }) }
     : { type: "empty", icon: "folder", t: E2("Sin documentos todavía", "No documents yet"), s: E2("Aquí verás el estado de cada papel.", "Here you will see the status of each paper.") });
   if (p.antecedentes) { const [tag, tone] = ESTADO_BGC(E2)[p.antecedentes.estado] ?? ["", "neutral"];
-    B.push({ type: "rows", k: E2("ANTECEDENTES", "BACKGROUND CHECK"), items: [{ key: "bgc", icon: "shield", t: E2("Verificación de antecedentes", "Background check"), s: p.antecedentes.renovar ? E2(`Se renueva antes del ${fechaDia(p.antecedentes.renovar, es)}`, `Renews before ${fechaDia(p.antecedentes.renovar, es)}`) : E2("Solo vemos su estado: lo que sale en el reporte no se guarda aquí.", "We only see its status: what is in the report is not kept here."), tag, tone, chev: false }] }); }
+    B.push({ type: "rows", k: E2("ANTECEDENTES", "BACKGROUND CHECK"), items: [{ key: "bgc", icon: "shield", t: E2("Verificación de antecedentes", "Background check"), s: p.antecedentes.estado === "cancelled" ? E2("Se canceló. Para repartir como independiente necesitas una nueva; si tienes dudas, escríbenos.", "It was canceled. To deliver as an independent you need a new one; if you have questions, write to us.")
+      : p.antecedentes.renovar ? E2(`Se renueva antes del ${fechaDia(p.antecedentes.renovar, es)}`, `Renews before ${fechaDia(p.antecedentes.renovar, es)}`) : E2("Solo vemos su estado: lo que sale en el reporte no se guarda aquí.", "We only see its status: what is in the report is not kept here."), tag, tone, chev: false }] }); }
   B.push({ type: "note", tone: "ink", icon: "info", t: E2("Para cambiar o subir un papel, escríbenos y lo revisa una persona del equipo de To'Latino.", "To change or upload a paper, write to us and a person on the To'Latino team reviews it.") });
   B.push({ type: "acts", items: [{ l: E2("Escribir a soporte", "Write to support"), v: "secondary", icon: "help", onClick: a.soporte }] });
   return B;

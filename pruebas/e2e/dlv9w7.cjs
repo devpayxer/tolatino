@@ -172,7 +172,8 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     // ───────────── 1d · Inés: un Mandao de ida y vuelta ─────────────
     console.log('\n3. Inés: un Mandao de ida y vuelta (hasta «Entregado»)');
     const m = await nuevo(persona, { ciudad: 'hzl', tipo: 'fetch', vuelta: true, miLugar: lugar(P.sur, '300 S Church St') });
-    const [m1, m2] = await tramos(m.id); await E.cotizarTramos(m.id); await retener(m1.id); await D.buscarRepartidor(m1.id); await publicar();
+    // Retenido en el simulador (como al pedir el Mandao), con lo del repartidor en $3.75: otro monto que la cotización, para ver que «Ganaste» es lo asentado.
+    const [m1, m2] = await tramos(m.id); await E.cotizarTramos(m.id); await retener(m1.id, { pagoCents: 375 }); await D.buscarRepartidor(m1.id); await publicar();
     if (!(await visible(pI, 'Quedan', 60))) { console.log('DEBUG', (await pI.locator('body').innerText()).slice(0, 900)); await pI.screenshot({ path: '/tmp/dbg1d.png' }); }
     ok(await visible(pI, 'Quedan', 2), '1d · la oferta llega sola');
     const oi = (await D.misOfertasTramo(uIndep))[0]; await publicar();
@@ -216,6 +217,12 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     await shot(pI, '2b');
     await boton(pI, 'Recogí').click(); ok(await visible(pI, 'Llegué'), '2c · recogido: «Ir a entregar»');
     ok(await leg(m1.id) === 'picked_up', 'la base: recogido');
+    // 9w-12c · Al «Recogí» se cobra lo retenido del Mandao (capturarAlRecoger), al repartidor que lo lleva; el libro todavía no tiene nada (cobrado no es asentado).
+    const cap = (await suelta(`select c.status, c.driver_user::text as drv, c.failure_code as fc, i.status as sim, i.captured_cents as cc, c.amount_cents as monto
+      from leg_charges c join sim_intents i on i.id = c.pi where c.leg_id = $1::bigint and c.kind = 'leg' order by c.id desc limit 1`, [m1.id])).rows[0];
+    ok(cap && cap.status === 'captured' && cap.drv === uIndep && cap.fc === null && cap.sim === 'succeeded' && cap.cc === cap.monto,
+      `al «Recogí» el viaje queda cobrado, a Inés, y el simulador lo capturó entero (${cap && `${cap.status} · ${cap.sim} ${cap.cc}/${cap.monto}`})`);
+    ok(sql(`select count(*) from driver_ledger where leg_id = ${m1.id}`) === '0', 'antes de entregar, el libro no tiene nada de este viaje');
     const dest = (await suelta(`select p.street from delivery_legs l join shipment_parties p on p.id = l.dropoff_party_id where l.id = $1::bigint`, [m1.id])).rows[0].street;
     ok((await pI.locator('body').innerText()).includes(dest), '2c · ya con la dirección completa de la entrega'); await publicar();
     await shot(pI, '2c');
@@ -227,16 +234,15 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     ok(await leg(m1.id) === 'at_dropoff', 'la base: sigue en la puerta');
     await shot(pI, '2d');
     await pI.locator('input:not([type=file])').last().fill(codigo); await boton(pI, 'Entregado').click();
-    // 9w-7b (revisión de Fable, 3) · «Ganaste» solo con un monto confirmado (su libro): recién entregado, lo retenido y la cotización NO son un pago.
-    ok(await visible(pI, 'Por confirmar'), '2f · «Entregado» sin cifra mientras su libro no tenga el pago');
+    // 9w-8 · «Entregado» asienta lo cobrado al «Recogí» (asentarEntrega): «Ganaste» al momento con ESE monto (lo asentado, $3.75), nunca la cotización.
+    // Sin el asiento, «Por confirmar» (lo comprueba la entrega en la puerta, abajo: Stripe no contestó la captura).
+    ok(await visible(pI, 'Ganaste $3.75'), '2f · «Entregado»: «Ganaste $3.75» al momento (lo asentado por el libro al entregar)');
     ok(await leg(m1.id) === 'delivered', 'la base: entregado'); await publicar();
+    ok(sql(`select count(*) || ':' || coalesce(sum(amount_cents), 0) from driver_ledger where leg_id = ${m1.id} and user_id = '${uIndep}' and kind = 'delivery_pay'`) === '1:375',
+      'la base: UN asiento delivery_pay de $3.75 (el que puso la base desde el cobro)');
     const t2f = await pI.locator('body').innerText();
-    ok(!t2f.includes('Ganaste') && !t2f.includes(usd(oi.pago.cents)) && t2f.includes('Tu pago del viaje aparece en Ganancias cuando se confirma.'), `2f · ni «Ganaste» ni la cotización (${usd(oi.pago.cents)}) sin el asiento del libro`);
+    ok(oi.pago.cents === 375 || !dice(t2f, oi.pago.cents), `2f · sin el monto de la cotización (${usd(oi.pago.cents)})`);
     await shot(pI, '2f');
-    // Con el cobro capturado y su asiento en el libro (driver_ledger, que pone la base desde el cobro), «Ganaste» con ESE monto (otro que la cotización).
-    await atrasar(`update leg_charges set status = 'captured', captured_at = now(), driver_user = $2::uuid, driver_cents = 375, platform_cents = amount_cents - 375
-      where leg_id = $1::bigint and kind = 'leg' and status = 'held'`, [m1.id, uIndep]);
-    await suelta(`insert into driver_ledger (kind, charge_id) select 'delivery_pay', id from leg_charges where leg_id = $1::bigint and kind = 'leg' and status = 'captured'`, [m1.id]); await publicar();
     await pI.goto(B + `/repartidor?v=${m1.id}`);
     ok(await visible(pI, 'Ganaste $3.75'), '2f · con el asiento del libro: «Ganaste $3.75» (lo asentado, no la cotización)');
     const t2l = await pI.locator('body').innerText();
@@ -249,7 +255,8 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     // ───────────── 2e · Dejar en la puerta, con foto ─────────────
     console.log('\n4. Inés: dejar en la puerta, con foto');
     const d = await nuevo(persona, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '55 W Diamond Ave') });
-    const [d1] = await tramos(d.id); await E.cotizarTramos(d.id); await retener(d1.id);
+    // La tarjeta 0408 del simulador: al «Recogí» la captura sale pero Stripe no contesta (el cobro sigue retenido, «cobrar:red», para el barrido).
+    const [d1] = await tramos(d.id); await E.cotizarTramos(d.id); await retener(d1.id, { tarjeta: '0408' });
     ok((await E.modoTramo({ ...persona, papel: 'requester' }, d1.id, 'door')).ok, 'quien pide elige «en la puerta»');
     await D.buscarRepartidor(d1.id); await publicar();
     ok(await visible(pI, 'Quedan', 60), 'la oferta llega'); await boton(pI, 'Aceptar').click();
@@ -265,12 +272,18 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     await foto(pI); ok(await espera(() => sql(`select count(*) from delivery_leg_proofs where leg_id = ${d1.id} and kind = 'puerta'`), '1') === '1', 'la foto de la puerta queda en la base');
     await shot(pI, '2e');
     await boton(pI, 'Entregado').click(); ok(await visible(pI, 'Por confirmar') && await leg(d1.id) === 'delivered', 'entregado en la puerta (sin cifra: su libro aún no tiene el pago)');
+    // 9w-7b (revisión de Fable, 3) · «Ganaste» solo con un monto confirmado (su libro): lo retenido y la cotización NO son un pago.
+    const t2e = await pI.locator('body').innerText(), qD = Number(sql(`select q.driver_pay_cents from delivery_legs l join delivery_quotes q on q.id = l.quote_id where l.id = ${d1.id}`));
+    ok(!t2e.includes('Ganaste') && !dice(t2e, qD) && t2e.includes('Tu pago del viaje aparece en Ganancias cuando se confirma.'), `2f · ni «Ganaste» ni la cotización (${usd(qD)}) sin el asiento del libro`);
+    ok(sql(`select c.status || ' ' || coalesce(c.failure_code, '') from leg_charges c where c.leg_id = ${d1.id} and c.kind = 'leg' order by c.id desc limit 1`) === 'held cobrar:red'
+      && sql(`select count(*) from driver_ledger where leg_id = ${d1.id}`) === '0', 'la base: Stripe no contestó la captura: sigue retenido («cobrar:red», nunca soltado a ciegas) y sin asiento');
     await boton(pI, 'Seguir conectado').click();
 
     // ───────────── 9w-7b (A4) · Nadie recibe: a los 5 minutos, de vuelta al origen (devuelto, con foto) ─────────────
     console.log('\n4b. Inés: nadie recibe → lo lleva de vuelta');
     const r = await nuevo(persona, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '12 W Broad St') });
-    const [r1] = await tramos(r.id); await E.cotizarTramos(r.id); await retener(r1.id); await D.buscarRepartidor(r1.id); await publicar();
+    // También 0408: la captura del «Recogí» sin respuesta; lo del viaje no está confirmado en su libro al devolver.
+    const [r1] = await tramos(r.id); await E.cotizarTramos(r.id); await retener(r1.id, { tarjeta: '0408' }); await D.buscarRepartidor(r1.id); await publicar();
     ok(await visible(pI, 'Quedan', 60), 'la oferta llega');
     await hastaLaEntrega(pI, r1.id);
     ok(await visible(pI, 'Nadie recibe: llevarlo de vuelta'), 'en la entrega: «Nadie recibe: llevarlo de vuelta»');

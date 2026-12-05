@@ -7,8 +7,10 @@ import { terminosDeInvitacion, type Periodo, type Terminos } from "./repartidor-
 /* 9w-8 · Lo que leen las pantallas de Ganancias y Cuenta de la app del Repartidor. Solo LEE: ni una cifra se calcula en la pantalla ni se escribe nada
    aquí (el dinero se escribe en lib/repartidor-dinero.ts, 9w-2). Cada consulta lleva el user_id de la sesión: nadie ve lo de otra persona.
    · El saldo, lo disponible y lo retenido salen del LIBRO (driver_ledger → driver_balances, por miSaldo): nunca de sumar movimientos aquí.
-   · Hoy y semana son lo que el libro asentó por día (en la hora de su ciudad); lo del repartidor FIJO (le paga su negocio, fuera de la app) solo se
-     cuenta (entregas y propinas del pedido) y se dice lo acordado: la pantalla nunca multiplica entregas por un pago.
+   · Hoy y semana son lo que el libro asentó por día (en la hora de su ciudad); lo del repartidor FIJO (le paga su negocio, fuera de la app) NO es un
+     asiento: se cuentan sus entregas y propinas y el SERVIDOR dice lo acordado de cada una (9w-12f): lo vigente en driver_terms EN EL MOMENTO de la entrega
+     (accepted_at <= entrega < ended_at; lo que se acuerda después no reescribe lo ya entregado) y las entregas sin acuerdo se cuentan aparte. La pantalla
+     nunca multiplica entregas por un pago, y esta cuenta no mueve ni asienta dinero: es lo acordado, no un pago hecho.
    · «Cobrar ahora»: el cargo, el mínimo y las veces por día los pone la base (driver_payouts_antes, 0269). La vista previa le pide a LA BASE el cargo de un
      pago de prueba que se deshace al terminar (rollback): no hay una segunda fórmula aquí. Nada de esta vista queda guardado. */
 type Bi = { es: string; en: string };
@@ -18,12 +20,13 @@ const ISO = (c: string) => `to_char((${c}) at time zone 'UTC', 'YYYY-MM-DD"T"HH2
 export type Resumen = { pago: number; propinas: number; total: number; viajes: number };
 export type PagoEnCamino = { id: string; monto: number; cargo: number; clase: "weekly" | "instant"; estado: "created" | "in_transit"; banco: string | null; desde: string };
 export type PagoFallido = { id: string; monto: number; cuando: string };
-export type FuenteNegocio = { id: string; nombre: string; entregas: number; propinas: number; acordadoCents: number | null; periodo: Periodo | null };
-export type ViajeG = { id: string; numero: string; cuando: string; estado: "delivered" | "returned"; fuente: "tolatino" | "negocio"; negocio: string | null; pagoCents: number | null; propinaCents: number };
+export type FuenteNegocio = { id: string; nombre: string; entregas: number; propinas: number; acordadoCents: number | null; periodo: Periodo | null; acordadoSemanaCents: number; sinAcuerdoSemana: number };
+export type ViajeG = { id: string; numero: string; cuando: string; estado: "delivered" | "returned"; fuente: "tolatino" | "negocio"; negocio: string | null; pagoCents: number | null; propinaCents: number; reclamoCents: number };
 export type Ganancias = {
   conLibro: boolean; saldo: Saldo | null;
   hoy: Resumen; semana: Resumen; dias: { dia: string; centavos: number; pct: number; hoy: boolean }[]; totalDias: number;
-  entregasFijo: { hoy: number; semana: number; propinasHoy: number; propinasSemana: number };
+  // `conAcuerdo`: tiene lo acordado vigente con algún negocio. `acordado*` lo suma el servidor (lo vigente al entregar); `sinAcuerdo*`, las entregas que no lo tenían.
+  entregasFijo: { hoy: number; semana: number; propinasHoy: number; propinasSemana: number; conAcuerdo: boolean; acordadoHoy: number; acordadoSemana: number; sinAcuerdoHoy: number; sinAcuerdoSemana: number };
   enCamino: PagoEnCamino[]; fallido: PagoFallido | null;
   negocios: FuenteNegocio[]; viajes: ViajeG[];
   movs: { filas: Movimiento[]; siguiente: string | null };
@@ -55,14 +58,20 @@ export async function misGananciasLibro(userId: string): Promise<Ganancias> {
           and not exists (select 1 from driver_payouts q where q.user_id = p.user_id and q.status = 'paid' and q.created_at > p.created_at)
         order by p.failed_at desc, p.id desc limit 1`, [userId]),
     // El repartidor FIJO: solo cuenta (le paga su negocio, fuera de la app). Pedidos del negocio entregados en los últimos 9 días, por negocio y día.
-    db().query<{ id: string; dia: string; entregas: number; propinas: number }>(
-      `select d.business_id as id, to_char((o.done_at at time zone c.timezone), 'YYYY-MM-DD') as dia, count(*)::int as entregas, coalesce(sum(o.tip_cents), 0)::int as propinas
+    db().query<{ id: string; dia: string; entregas: number; propinas: number; acordado: number; sin: number }>(
+      `select d.business_id as id, to_char((o.done_at at time zone c.timezone), 'YYYY-MM-DD') as dia, count(*)::int as entregas, coalesce(sum(o.tip_cents), 0)::int as propinas,
+              coalesce(sum(k.pay_per_delivery_cents), 0)::int as acordado, (count(*) filter (where k.pay_per_delivery_cents is null))::int as sin
          from operations o join delivery_drivers d on d.id = o.driver_id join cities c on c.id = o.city_id
+         left join lateral (select x.pay_per_delivery_cents from driver_terms x where x.driver_id = d.id and x.accepted_at is not null and x.accepted_at <= o.done_at
+                               and (x.ended_at is null or x.ended_at > o.done_at) order by x.accepted_at desc, x.id desc limit 1) k on true
         where d.user_id = $1::uuid and d.kind = 'fixed' and o.kind in ${KIND_REPARTO} and o.status = 'done' and o.done_at >= now() - interval '9 days' group by 1, 2`, [userId]),
     // …y los viajes (Envío, Mandao) que llevó por su negocio, sin contar dos veces el pedido que ya salió arriba.
-    db().query<{ id: string; dia: string; entregas: number }>(
-      `select d.business_id as id, to_char((coalesce(l.returned_at, l.delivered_at) at time zone c.timezone), 'YYYY-MM-DD') as dia, count(*)::int as entregas
+    db().query<{ id: string; dia: string; entregas: number; acordado: number; sin: number }>(
+      `select d.business_id as id, to_char((coalesce(l.returned_at, l.delivered_at) at time zone c.timezone), 'YYYY-MM-DD') as dia, count(*)::int as entregas,
+              coalesce(sum(k.pay_per_delivery_cents), 0)::int as acordado, (count(*) filter (where k.pay_per_delivery_cents is null))::int as sin
          from delivery_legs l join delivery_drivers d on d.id = l.driver_id join cities c on c.id = l.city_id
+         left join lateral (select x.pay_per_delivery_cents from driver_terms x where x.driver_id = d.id and x.accepted_at is not null and x.accepted_at <= coalesce(l.returned_at, l.delivered_at)
+                               and (x.ended_at is null or x.ended_at > coalesce(l.returned_at, l.delivered_at)) order by x.accepted_at desc, x.id desc limit 1) k on true
         where d.user_id = $1::uuid and d.kind = 'fixed' and l.status in ('delivered', 'returned') and coalesce(l.returned_at, l.delivered_at) >= now() - interval '9 days'
           and not exists (select 1 from operations o where o.id = l.operation_id and o.driver_id = l.driver_id and o.status = 'done' and o.kind in ${KIND_REPARTO}) group by 1, 2`, [userId]),
     // Los negocios donde es fijo (con lo acordado vigente, si hay).
@@ -82,15 +91,19 @@ export async function misGananciasLibro(userId: string): Promise<Ganancias> {
   const siete = Array.from({ length: 7 }, (_, i) => { const d = new Date(base.getTime() - (6 - i) * 86400000).toISOString().slice(0, 10); const r = dias.get(d); return { dia: d, centavos: r ? r.pago + r.propinas : 0, hoy: d === H.hoy }; });
   const tope = Math.max(...siete.map((x) => x.centavos), 0), totalDias = siete.reduce((a, x) => a + x.centavos, 0);
   const barras = siete.map((x) => ({ ...x, pct: x.centavos > 0 && tope > 0 ? Math.max(6, Math.round((x.centavos * 100) / tope)) : 0 }));
-  const cuenta = (desde: string) => ({ e: [...fijoOps.rows, ...fijoTramos.rows].filter((r) => r.dia >= desde && r.dia <= H.hoy).reduce((a, r) => a + r.entregas, 0),
-    p: fijoOps.rows.filter((r) => r.dia >= desde && r.dia <= H.hoy).reduce((a, r) => a + r.propinas, 0) });
+  const cuenta = (desde: string) => {
+    const en = [...fijoOps.rows, ...fijoTramos.rows].filter((r) => r.dia >= desde && r.dia <= H.hoy);
+    return { e: en.reduce((a, r) => a + r.entregas, 0), a: en.reduce((a, r) => a + r.acordado, 0), s: en.reduce((a, r) => a + r.sin, 0),
+      p: fijoOps.rows.filter((r) => r.dia >= desde && r.dia <= H.hoy).reduce((a, r) => a + r.propinas, 0) };
+  };
   const hoyF = cuenta(H.hoy), semF = cuenta(H.lunes);
   const negocios = fuentes.rows.map((f): FuenteNegocio => {
     const mios = [...fijoOps.rows, ...fijoTramos.rows].filter((r) => r.id === f.id && r.dia >= H.lunes && r.dia <= H.hoy);
     return { id: f.id, nombre: f.nombre, entregas: mios.reduce((a, r) => a + r.entregas, 0), propinas: fijoOps.rows.filter((r) => r.id === f.id && r.dia >= H.lunes && r.dia <= H.hoy).reduce((a, r) => a + r.propinas, 0),
-      acordadoCents: f.pago, periodo: f.periodo };
+      acordadoCents: f.pago, periodo: f.periodo, acordadoSemanaCents: mios.reduce((a, r) => a + r.acordado, 0), sinAcuerdoSemana: mios.reduce((a, r) => a + r.sin, 0) };
   });
-  return { conLibro: H.conperfil, saldo, hoy: suma(H.hoy), semana: suma(H.lunes), dias: barras, totalDias, entregasFijo: { hoy: hoyF.e, semana: semF.e, propinasHoy: hoyF.p, propinasSemana: semF.p },
+  return { conLibro: H.conperfil, saldo, hoy: suma(H.hoy), semana: suma(H.lunes), dias: barras, totalDias, entregasFijo: { hoy: hoyF.e, semana: semF.e, propinasHoy: hoyF.p, propinasSemana: semF.p, conAcuerdo: fuentes.rows.some((f) => f.pago != null),
+      acordadoHoy: hoyF.a, acordadoSemana: semF.a, sinAcuerdoHoy: hoyF.s, sinAcuerdoSemana: semF.s },
     enCamino: enCamino.rows, fallido: fallido.rows[0] ?? null, negocios, viajes, movs: movs ?? { filas: [], siguiente: null } };
 }
 
@@ -102,7 +115,8 @@ export async function viajesDe(userId: string, tope = 10): Promise<ViajeG[]> {
   return (await db().query<ViajeG>(
     `select l.id::text, o.number as numero, ${ISO("coalesce(l.returned_at, l.delivered_at)")} as cuando, l.status as estado, case when d.kind = 'independent' then 'tolatino' else 'negocio' end as fuente, b.name as negocio,
             case when d.kind = 'independent' then (select sum(g.amount_cents)::int from driver_ledger g where g.leg_id = l.id and g.user_id = d.user_id and g.kind in ('delivery_pay', 'return_pay', 'cancel_pay')) end as "pagoCents",
-            case when d.kind = 'independent' then coalesce((select sum(g.amount_cents)::int from driver_ledger g where g.leg_id = l.id and g.user_id = d.user_id and g.kind = 'tip'), 0) else 0 end as "propinaCents"
+            case when d.kind = 'independent' then coalesce((select sum(g.amount_cents)::int from driver_ledger g where g.leg_id = l.id and g.user_id = d.user_id and g.kind = 'tip'), 0) else 0 end as "propinaCents",
+            case when d.kind = 'independent' then coalesce((select sum(-g.amount_cents)::int from driver_ledger g where g.leg_id = l.id and g.user_id = d.user_id and g.kind = 'clawback'), 0) else 0 end as "reclamoCents"
        from delivery_legs l join delivery_drivers d on d.id = l.driver_id join operations o on o.id = l.operation_id left join businesses b on b.id = d.business_id
       where d.user_id = $1::uuid and l.status in ('delivered', 'returned') and coalesce(l.returned_at, l.delivered_at) >= now() - interval '90 days' order by coalesce(l.returned_at, l.delivered_at) desc, l.id desc limit $2`, [userId, n])).rows;
 }

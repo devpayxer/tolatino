@@ -18,8 +18,9 @@ function montar(B) {
   const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': B, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe: class extends Error {}, stripe: sinStripe, stripeArchivo: sinStripe },
     '../tiendas/revision': { pagoBloqueado: async () => null } });
   const K = {}, DC = {}, CF = {};
+  const RDX = {};
   const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': B, './avisos': avisos, './admin': { auditar }, './consulta-pasarela': K, './devolucion-consulta': DC, './revision-pasarela': {},
-    './patrocinio': {}, './evt-liquidacion': {}, './cobro-fuera': CF, './suscripcion': {}, './renovar-retencion': {} });
+    './patrocinio': {}, './evt-liquidacion': {}, './cobro-fuera': CF, './suscripcion': {}, './renovar-retencion': {}, './repartidor-dinero': RDX });
   const cobros = cargar('apps/web/lib/cobros.ts', { './db': B, './pagos/pasarela': P, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
     './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': K, './devolucion-consulta': DC });
   Object.assign(CF, { SIN_RESPUESTA: new Set(['red', 'api_error', 'error', 'rate_limit', 'rate_limit_error', 'lock_timeout', 'idempotency_key_in_use', 'idempotency_error', 'processing']) });
@@ -27,11 +28,19 @@ function montar(B) {
   const fuenteCF = require('fs').readFileSync(path.join(__dirname, '..', '..', 'apps/web/lib/cobro-fuera.ts'), 'utf8');
   const sr = /export const SIN_RESPUESTA = new Set\(\[([^\]]*)\]\)/.exec(fuenteCF);
   if (sr) CF.SIN_RESPUESTA = new Set([...sr[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+  // 9w-12 · Y el texto del cobro «viejo» (retenerTramo pasada la llave), el REAL.
+  const vj = /export const VIEJO: Bi = \{ es: "([^"]+)", en: "([^"]+)" \}/.exec(fuenteCF);
+  CF.VIEJO = vj ? { es: vj[1], en: vj[2] } : { es: 'VIEJO no encontrado en cobro-fuera.ts', en: 'VIEJO not found' };
   const verif = cargar('apps/web/lib/pagos/verificacion.ts', { '../db': B, './pasarela': P, '../cobros': cobros });
   const banco = cargar('apps/web/lib/pagos-banco.ts', { './db': B, './pagos/pasarela': P });
+  // 9w-12 · La consulta a la pasarela REAL (lib/consulta-pasarela.ts, contra el simulador) y «Resolver a mano» con la pasarela antes (devolucion-consulta).
+  Object.assign(K, cargar('apps/web/lib/consulta-pasarela.ts', { './db': B, './cobros': cobros, './pagos/pasarela': P, './dinero-alertas': alertas }));
   const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': B, './admin': { auditar }, './pagos/pasarela': P, './cobro-fuera': CF, './pagos/verificacion': verif,
-    './dinero-alertas': alertas, './cobros': cobros, './avisos': avisos, './pagos-banco': banco });
-  return { RD, P: P.pasarela, banco, alertas, cobros, avisados };
+    './dinero-alertas': alertas, './cobros': cobros, './avisos': avisos, './pagos-banco': banco, './consulta-pasarela': K });
+  Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': B, './cobros': cobros, './consulta-pasarela': K, './admin': { auditar }, './repartidor-dinero': RD }));
+  // dinero-alertas llama a repartidor-dinero por import() («Preguntar a Stripe ahora»): el mismo módulo.
+  Object.assign(RDX, RD);
+  return { RD, P: P.pasarela, banco, alertas, cobros, avisados, K, DC };
 }
 
 // Lo de la base que las dos pruebas necesitan: los interruptores encendidos (en la transacción de quien llama) y un repartidor de Hazleton con su perfil y
@@ -61,4 +70,44 @@ async function cotizacion(v1, metros) {
 }
 const PM = 'pm_sim_visa_4242';
 
-module.exports = { montar, encender, repartidor, cliente, cotizacion, PM };
+/* 9w-12 · Un tramo DE VERDAD para el dinero: desde 0278 leg_charges.leg_id y driver_ledger.leg_id tienen su llave foránea a delivery_legs y el cobro es de
+   quien LLEVA el tramo (leg_charges_dueno, sin el atajo del tramo que no existe). La operación (Mandao del cliente), su envío, la parte que pide y el tramo,
+   con el id que pide la prueba (`id`: así sus consultas por rango siguen valiendo). Se escriben con los triggers apagados (session_replication_role =
+   replica, solo en esa sentencia y solo en pruebas): lo que se prueba aquí es el dinero, no el despacho. Los checks de la tabla sí valen (con estado
+   aceptado o después, el tramo lleva repartidor; antes, no). `q(sql)`: corre texto SIN parámetros (los valores van validados aquí). */
+const UUIDRE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ESTADOS = ['searching', 'offered', 'accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'delivered', 'returning', 'returned', 'no_driver', 'cancelled'];
+const CON_REP = new Set(['accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'delivered', 'returning', 'returned']);
+async function sinTriggers(q, sql) {
+  return q(`set local session_replication_role = replica; ${sql}; set local session_replication_role = origin`);
+}
+async function tramo(q, v1, o) {
+  const id = String(o.id), estado = o.estado ?? 'accepted';
+  if (!/^[0-9]{1,15}$/.test(id) || !UUIDRE.test(o.cliente) || (o.drv && !UUIDRE.test(o.drv)) || !ESTADOS.includes(estado)) throw new Error('tramo: datos de prueba no válidos');
+  let dd = 'null';
+  if (CON_REP.has(estado)) {
+    if (!o.drv) throw new Error(`tramo ${id}: «${estado}» lleva repartidor`);
+    dd = (await v1(`select id::text from delivery_drivers where user_id = $1::uuid and kind = 'independent' limit 1`, [o.drv]))?.id
+      ?? (await v1(`insert into delivery_drivers (kind, user_id, display_name, status) values ('independent', $1::uuid, 'Prueba', 'active') returning id::text`, [o.drv])).id;
+  }
+  const lista = (await v1(`select l.id::text from shipment_prohibited_lists l order by l.id desc limit 1`)).id;
+  await sinTriggers(q, `with op as (insert into operations (number, kind, city_id, user_id, pay_mode, client_key, is_test, status)
+      values ('T-${id}', 'mandao', 'hzl', '${o.cliente}', 'app', gen_random_uuid(), true, 'confirmed') returning id),
+    sh as (insert into shipments (operation_id, city_id, service, requested_by, type, what, category, size, when_mode, payer, address_by, prohibited_list_id, prohibited_accepted_at)
+      select op.id, 'hzl', 'mandao', '${o.cliente}', 'between', 'Prueba del dinero', 'otro', 'bag', 'asap', 'requester', 'requester', ${lista}, now() from op returning operation_id),
+    pa as (insert into shipment_parties (operation_id, city_id, role, user_id, name) select op.id, 'hzl', 'requester', '${o.cliente}', 'Prueba' from op returning id, operation_id)
+    insert into delivery_legs (id, operation_id, seq, city_id, pickup_kind, pickup_party_id, dropoff_kind, dropoff_party_id, pickup, dropoff, status, driver_id)
+      overriding system value
+      select ${id}, pa.operation_id, 1, 'hzl', 'party', pa.id, 'party', pa.id, st_setsrid(st_makepoint(-75.979, 40.970), 4326)::geography,
+             st_setsrid(st_makepoint(-75.995, 40.953), 4326)::geography, '${estado}', ${dd === 'null' ? 'null' : `${Number(dd)}`} from pa`);
+  return id;
+}
+/* El tramo pasa a otro estado (con su repartidor, si el estado lo pide), sin el despacho. */
+async function estadoTramo(q, v1, id, estado, drv) {
+  if (!/^[0-9]{1,15}$/.test(String(id)) || !ESTADOS.includes(estado) || (drv && !UUIDRE.test(drv))) throw new Error('estadoTramo: datos no válidos');
+  const dd = CON_REP.has(estado) ? (await v1(`select id::text from delivery_drivers where user_id = $1::uuid and kind = 'independent' limit 1`, [drv]))?.id : null;
+  if (CON_REP.has(estado) && !dd) throw new Error(`estadoTramo ${id}: «${estado}» lleva repartidor`);
+  await sinTriggers(q, `update delivery_legs set status = '${estado}', status_at = now(), driver_id = ${dd ? Number(dd) : 'null'} where id = ${Number(id)}`);
+}
+
+module.exports = { montar, encender, repartidor, cliente, cotizacion, PM, tramo, estadoTramo };

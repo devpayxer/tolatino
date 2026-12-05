@@ -1,14 +1,14 @@
 import "server-only";
-import { auditar, type Staff } from "./admin";
-import { db, tx } from "./db";
-import { costoLlamadas, llamadasDelTramo, type LlamadaVista } from "./llamada";
+import type { Staff } from "./admin";
+import { db } from "./db";
+import { costoLlamadas, llamadasDeTramos, type LlamadaVista } from "./llamada";
 import { costoConnect } from "./repartidor-dinero";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 
 /* 9w-9b · Lo que leen las pantallas del Super Admin para las funciones del reparto que ya existían (9w-2, 9w-4, 9w-5, 9w-6): el detalle del envío con sus tramos
    (la línea de la búsqueda, las llamadas, lo soltado antes de recoger, los cobros), los pagos fallidos, los Costos del mes (Connect y llamadas), lo que espera
-   una persona del equipo en Papeles y Antecedentes, y los tramos de un repartidor (para un reclamo). TODO es lectura salvo `anotar` (la nota de quien revisa,
-   en la auditoría): cada cambio de dinero, de papeles o de despacho lo hace su función de siempre, con su permiso, su motivo y su auditoría. El servidor
+   una persona del equipo en Papeles y Antecedentes, y los tramos de un repartidor (para un reclamo). TODO es lectura (5 dic, 9w-12d: la nota de quien revisa
+   va en la misma transacción de su decisión, en repartidor-papeles.ts): cada cambio de dinero, de papeles o de despacho lo hace su función de siempre, con su permiso, su motivo y su auditoría. El servidor
    decide: ciudad del rol y permiso en cada lectura; la pantalla solo muestra. Nunca un teléfono, una dirección ni el archivo de un documento. */
 type Bi = { es: string; en: string };
 const ID = /^[0-9]{1,18}$/;
@@ -67,7 +67,7 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
   const suyo = marca.suya || marca.suyo;
   const aprobar = s.puede("tx", "aprobar") && !suyo;
   // 5 dic (revisión 9w-9b) · Sin N+1: la búsqueda, la línea, los cobros y las ofertas de TODOS los tramos en una consulta cada una (por tramo, con su tope);
-  // las llamadas, de su función (una por tramo: un envío tiene a lo más ida y vuelta).
+  // 5 dic (9w-12d; revisión de Opus a 9w-9b) · las llamadas también, de su función por lote (llamadasDeTramos: leg_id = any).
   const ids = L.map((l) => l.id);
   const [bus, ev, co, ll] = await Promise.all([
     db().query<{ tramo: string; id: string; inicio: string; vence: string; fin: string | null; resultado: string | null }>(
@@ -83,7 +83,7 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
     db().query<CobroTramo & { tramo: string }>(
       `select c.leg_id::text as tramo, c.id::text, c.kind as clase, c.amount_cents as monto, c.refunded_cents as devuelto, c.status as estado, d.display_name as repartidor, c.simulated as simulado
          from leg_charges c left join delivery_drivers d on d.user_id = c.driver_user and d.kind = 'independent' where c.leg_id = any($1::bigint[]) order by c.leg_id, c.id`, [ids]),
-    Promise.all(L.map((l) => llamadasDelTramo(s, l.id))),
+    llamadasDeTramos(s, ids),
   ]);
   const ofr = bus.rows.length
     ? (await db().query<{ busqueda: string; oferta: string; fase: string | null; ronda: number | null; repartidor: string; eta: number | null; resultado: string | null; motivo: string | null; decidido: string | null }>(
@@ -91,12 +91,12 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
          from delivery_offer_targets t join delivery_offers o on o.id = t.offer_id join delivery_drivers d on d.id = t.driver_id and (d.business_id is not null or d.kind = 'independent')
         where o.search_id = any($1::bigint[]) order by t.offer_id, t.driver_id`, [bus.rows.map((b) => b.id)])).rows
     : [];
-  const tramos: TramoAdmin[] = L.map((l, i) => ({
+  const tramos: TramoAdmin[] = L.map((l) => ({
     id: l.id, seq: l.seq, estado: l.estado, desde: l.desde, repartidor: l.repartidor, repartidorId: l.repartidorId, pagoRepartidor: l.pago, cargoCliente: l.cargo,
     busquedas: bus.rows.filter((b) => b.tramo === l.id).map(({ tramo: _t, ...b }) => ({ ...b, ofrecidos: ofr.filter((x) => x.busqueda === b.id).map(({ busqueda: _b, ...x }) => x) })),
     // «Soltó antes de recoger»: el repartidor la devolvió a «buscando» desde aceptado o en la recogida; es una línea con su motivo, NO una sanción.
     eventos: ev.rows.filter((x) => x.tramo === l.id).map(({ tramo: _t, ...x }) => ({ ...x, suelta: x.papel === "driver" && x.a === "searching" && (x.de === "accepted" || x.de === "at_pickup") })),
-    cobros: co.rows.filter((x) => x.tramo === l.id).map(({ tramo: _t, ...x }) => x), llamadas: ll[i] ?? [],
+    cobros: co.rows.filter((x) => x.tramo === l.id).map(({ tramo: _t, ...x }) => x), llamadas: ll.get(l.id) ?? [],
     // Solo un tramo con repartidor (aceptado o en la recogida) se quita: sin «a quién», buscando u ofrecido no hay nadie que quitar.
     puedeQuitar: aprobar && PASOS_QUITABLES.has(l.estado) && !!l.repartidorId,
   }));
@@ -128,12 +128,11 @@ export async function pagosFallidos(s: Staff, despues: string | null = null): Pr
 export type Costos = { connect: { cuentas: number; pagos: number; instante: number; costo: number; tope: number }; llamadas: { llamadas: number; costo: number; tope: number; numero: number } };
 /* Lo estimado del mes (Connect y la llamada oculta). Son costos de la plataforma entera, no de una ciudad: solo un rol de todas las ciudades (ciudadesRol vacío)
    con Transacciones › ver; un rol de una ciudad no ve lo de las demás. `numero`: lo fijo del mes del número de To'Latino (llamada_numero_mes_cents), que ya va
-   dentro del costo de las llamadas (por eso «0 llamadas» no es «$0»). */
+   dentro del costo de las llamadas (por eso «0 llamadas» no es «$0»); 5 dic (9w-12d) · lo devuelve costoLlamadas en la misma consulta. */
 export async function costosDelMes(s: Staff): Promise<Costos | null> {
   if (!s.puede("tx", "ver") || (s.ciudadesRol ?? s.cities ?? []).length) return null;
-  const [connect, llamadas, numero] = await Promise.all([costoConnect(), costoLlamadas(),
-    db().query<{ n: number }>(`select coalesce(cfg_int('llamada_numero_mes_cents'), 100)::int as n`)]);
-  return { connect, llamadas: { ...llamadas, numero: numero.rows[0]!.n } };
+  const [connect, llamadas] = await Promise.all([costoConnect(), costoLlamadas()]);
+  return { connect, llamadas };
 }
 
 /* Cuántos papeles esperan revisión (la pestaña de Colas): un conteo con tope sobre su índice (driver_documents_por_revisar), sin traer las filas. */
@@ -180,20 +179,6 @@ export async function antecedentesPorDecidir(s: Staff, despues: string | null = 
       order by c.created_at, c.id limit $5`, [ciudades(s), UUID.test(s.id) ? s.id : null, ct, ci, POR_PAGINA_ANT + 1]);
   const filas = r.rows.slice(0, POR_PAGINA_ANT);
   return { filas, mas: r.rows.length > POR_PAGINA_ANT ? filas[filas.length - 1]!.cursor : null };
-}
-
-/* La nota de quien revisa un papel o decide una verificación: el motivo va a la auditoría con la acción que ya hizo su función. */
-export async function anotar(s: Staff, accion: string, userId: string, ciudad: string | null, motivo: string): Promise<void> {
-  const m = String(motivo ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
-  if (m.length < 3 || !UUID.test(userId)) return;
-  await tx(async (c) => { await auditar(c, { actor: s.id, action: accion, targetKind: "user", targetId: userId, city: ciudad, reason: m }); });
-}
-/* La ciudad de un documento o de una verificación (para la nota). */
-export async function ciudadDe(clase: "documento" | "verificacion", id: string): Promise<{ usuario: string; ciudad: string } | null> {
-  if (!ID.test(String(id))) return null;
-  const t = clase === "documento" ? "driver_documents" : "driver_background_checks";
-  const r = (await db().query<{ usuario: string; ciudad: string }>(`select user_id::text as usuario, city_id as ciudad from ${t} where id = $1::bigint`, [id])).rows[0];
-  return r ?? null;
 }
 
 /* Las partes de un tramo (quien lo pidió, quien lo lleva y el negocio): el equipo no actúa sobre lo suyo, y cada acción lo pregunta con esSuPersona y esSuNegocio. */

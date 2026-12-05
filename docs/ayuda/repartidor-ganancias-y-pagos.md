@@ -1,7 +1,7 @@
 # To'Latino Repartidor › Ganancias y pagos del repartidor independiente · Independent driver earnings and payouts
 
 _Pantallas: `/repartidor` › Ganancias (tu saldo, lo disponible, tus movimientos y «Cobrar ahora») y › Cuenta › Cobros. Repartidores
-independientes (los que trabajan por su cuenta, no los del equipo de un negocio). Versión: 4 dic 2026. Audiencia: vecino. Tema: pedidos._
+independientes (los que trabajan por su cuenta, no los del equipo de un negocio). Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - **Todavía apagado:** se enciende por ciudad cuando abra el reparto independiente.
@@ -10,7 +10,7 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
 - **Lo que ganas por cada entrega** lo fija la tarifa de tu ciudad **antes** de que aceptes: el pago del viaje que ves en la oferta es el que entra a tu
   saldo cuando entregas. Lo calcula el servidor; nadie lo cambia después.
 - **Las propinas son 100 % tuyas.** To'Latino no se queda con nada de una propina. Solo la recibe quien llevó ese pedido.
-- **Si te cancelan con el pedido en camino**, o lo que no se pudo entregar tiene que regresar, se te paga lo de la tarifa por eso, entero.
+- **Si cancelan un Mandao con el repartidor ya en camino a recoger** (antes de «Recogí»; ya recogido no se puede cancelar), el cargo de cancelación de la tarifa va entero a ti y aparece en tu saldo. Si lo que no se pudo entregar tiene que regresar, el viaje dice **Por confirmar** hasta que el pago de esa vuelta se asienta en tu libro.
 - **Tu saldo es la suma de tus movimientos.** Cada entrega, propina, pago o ajuste es un movimiento que nunca se borra ni se cambia. Si hay un error se
   corrige con otro movimiento que dice por qué.
 - **El pago del lunes.** Cada lunes To'Latino te manda todo lo disponible de la semana anterior a tu banco. Llega en 1 a 2 días hábiles. Recibes un
@@ -26,9 +26,15 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
   cobraste las veces del día o no hay saldo disponible.
 - **Pago en camino y pago fallido.** Un pago que sale (**Por salir** o **En camino**) se ve arriba, con su monto y su banco. Si el banco lo devuelve,
   Ganancias dice «Tu pago de $… no llegó a tu banco. El dinero volvió a tu saldo» y el movimiento queda en tu lista.
-- **Si trabajas en el equipo de un negocio (fijo),** a ti te paga tu negocio fuera de la app: no hay saldo ni «Cobrar ahora». Ganancias solo cuenta tus
-  **entregas** de hoy y de la semana, tus **propinas** y, por negocio, lo **acordado por entrega** y cada cuánto se paga, sin multiplicar ni inventar un
-  total.
+- **Si trabajas en el equipo de un negocio (fijo),** a ti te paga tu negocio **fuera de la app**: no hay saldo ni «Cobrar ahora» y lo de tu negocio no
+  entra a un libro de To'Latino. Ganancias te enseña **Acordado hoy** y **Acordado esta semana**: lo que corresponde según lo que aceptaste con tu
+  negocio, con sus **entregas** y **propinas**. **No es un pago hecho:** es lo acordado, y te lo paga tu negocio. Cada cifra la suma el servidor y cada
+  entrega vale **lo que estaba acordado en el momento de entregarla**: si tu negocio cambia lo acordado, lo ya entregado no cambia. Un viaje que terminó **Devuelto** también cuenta como entrega. Una entrega que
+  hiciste cuando todavía no había nada acordado se cuenta aparte («1 sin acordado») y no suma. Por negocio ves lo acordado por entrega, cada cuánto se
+  paga y lo de la semana. Mientras no tengas nada acordado vigente, Ganancias solo cuenta tus **entregas** y **propinas**.
+- **Un reclamo en un viaje.** Si el equipo de To'Latino te reclama una parte de un viaje (por ejemplo, un pedido incompleto), el viaje en Ganancias
+  dice **reclamo -$…** y el movimiento **Reclamo** baja tu saldo. Lo que ganaste por el viaje no cambia en su fila: el reclamo es un movimiento aparte,
+  con su nota.
 - **«Por confirmar».** Al terminar un viaje, el pago del independiente aparece en tu saldo cuando el servidor lo asienta en tu libro; mientras tanto el
   viaje dice «Por confirmar». Nunca se muestra una cifra que nadie confirmó.
 
@@ -38,8 +44,11 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
 - **Tocas «Cobrar ahora» dos veces** (o se te va la señal y vuelves a tocar): es el mismo pago. Nunca se cobra ni se paga dos veces.
 - **Pides más de lo disponible:** no sale; la app te dice «Eso es más de lo que tienes disponible para cobrar».
 - **Ya cobraste las veces del día:** no sale; puedes otra vez mañana o esperar el lunes.
-- **Tu banco devuelve el pago** (cuenta cerrada, datos mal): el dinero **vuelve a tu saldo**, con el cargo si lo hubo, y te llega «Tu pago no llegó al
-  banco». Revisa tu cuenta de pagos en la app y se manda otra vez.
+- **Tu banco devuelve el pago** (cuenta cerrada, datos mal), aunque sea días después de llegar como pagado, o **Stripe no acepta mandarlo** a tu cuenta:
+  el dinero **vuelve a tu saldo** una sola vez, con el cargo si lo hubo, y te llega «Tu pago no llegó al banco». Revisa tu cuenta de pagos en la app y se
+  manda otra vez. Mientras la transferencia de ese pago regresa a To'Latino, ese dinero se ve «en espera».
+- **Un pago se tarda en salir** (Stripe no contestó): se vuelve a intentar solo, sin pagarte dos veces ni perder nada; el dinero sigue apartado de tu
+  saldo hasta que sale.
 - **Le devolvemos dinero al cliente** después de que entregaste: **a ti no se te quita nada**. To'Latino lo absorbe.
 - **Tus pagos están en pausa:** el equipo de To'Latino puede pausar los pagos de una cuenta (por ejemplo, si Stripe pide revisar algo). Lo que ya va en
   camino sigue; lo nuevo espera. Escríbenos desde Ayuda.
@@ -48,19 +57,28 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
   minutos y, cuando sale, entra a tu saldo. No tienes que hacer nada. Si el banco del cliente la **rechaza**, esa propina no se cobró y no entra; el equipo
   de To'Latino lo ve y lo revisa.
 - **Algo que ya se cobró no llegó a tu saldo** (un corte justo al entregar): se asienta solo en unos minutos, una sola vez.
+- **Cancelan un pedido que ya recogiste:** si es una cancelación con cargo, ese cargo es tuyo y entra a tu saldo. Si lo que se había cobrado era el
+  viaje, el equipo de To'Latino lo revisa y decide; no desaparece.
 - **Solo tú ves tu saldo y tus movimientos.** Nadie más del lado de los repartidores los ve. Del equipo de To'Latino, solo quien tiene el permiso de
   transacciones.
 
 ## Preguntas frecuentes
-- **¿Cuándo entra lo de una entrega a mi saldo?** Cuando el pedido queda entregado.
+- **¿Cuándo entra lo de una entrega a mi saldo?** Cuando el pago del viaje ya está cobrado y asentado en tu libro. Hasta entonces el viaje dice **Por confirmar** y no muestra cifra.
 - **¿Puedo deber dinero?** No. Tu saldo nunca baja de cero.
 - **¿Cuánto cuesta «Cobrar ahora»?** Lo ves antes de confirmar. El pago del lunes no tiene cargo.
 - **¿Qué día llega el pago del lunes?** Sale el lunes y llega en 1 a 2 días hábiles, según tu banco.
 
+## Notas para el equipo: lo que todavía no está conectado (5 dic)
+<!-- solo-equipo -->
+- **El pago del viaje no se cobra todavía al «Recogí»** ni se crea el cobro de la **vuelta** al devolver (LAUNCH 9w-12, «Ganaste del independiente»). Mientras
+  tanto, un viaje del independiente queda **Por confirmar** y no entra a su saldo, y su propina tampoco (se cobra solo cuando el pago del viaje ya está
+  cobrado). Lo que sí entra hoy: el cargo de cancelación de un Mandao con el repartidor en camino a recoger. Lo de arriba describe cómo funciona cuando
+  eso quede conectado; no se le dice a nadie una fecha.
+
 ## English
 
 _Screens: `/repartidor` › Earnings (your balance, what is available, your activity and «Cash out now») and › Account › Payouts. Independent
-drivers (those who work on their own, not a business's team). Version: Dec 4, 2026._
+drivers (those who work on their own, not a business's team). Version: Dec 5, 2026._
 
 ### What it does
 - **Still off:** it turns on by city when independent delivery opens.
@@ -69,7 +87,7 @@ drivers (those who work on their own, not a business's team). Version: Dec 4, 20
 - **What you earn per delivery** is set by your city's rate **before** you accept: the trip pay you see in the offer is what goes into your balance when
   you deliver. The server calculates it; nobody changes it afterwards.
 - **Tips are 100% yours.** To'Latino keeps nothing from a tip. Only the driver who carried that order gets it.
-- **If the order is canceled while you are on the way**, or what could not be delivered has to come back, you are paid the rate's amount for that, in full.
+- **If a Mandao is canceled with the driver already on the way to pick it up** (before «Picked up»; once picked up it cannot be canceled), the rate's cancellation fee goes to you in full and shows in your balance. If what could not be delivered has to come back, the trip says **To confirm** until the pay for that return is posted to your ledger.
 - **Your balance is the sum of your activity.** Every delivery, tip, payout or adjustment is an entry that is never deleted or changed. A mistake is
   fixed with another entry that says why.
 - **Monday payout.** Every Monday To'Latino sends everything available from the previous week to your bank. It arrives in 1 to 2 business days. You get
@@ -85,9 +103,15 @@ drivers (those who work on their own, not a business's team). Version: Dec 4, 20
   the minimum, you already cashed out the times allowed today, or nothing is available.
 - **Payout on its way and failed payout.** A payout that is leaving (**About to leave** or **On the way**) shows at the top with its amount and bank. If
   the bank returns it, Earnings says «Your payout of $… did not reach your bank. The money went back to your balance» and the entry stays in your list.
-- **If you work on a business's team (fixed),** your business pays you outside the app: there is no balance and no «Cash out now». Earnings only counts
-  your **deliveries** today and this week, your **tips** and, per business, what was **agreed per delivery** and how often it is paid, without multiplying
-  or making up a total.
+- **If you work on a business's team (fixed),** your business pays you **outside the app**: there is no balance and no «Cash out now», and your
+  business's pay does not go into a To'Latino ledger. Earnings shows **Agreed today** and **Agreed this week**: what corresponds to what you accepted
+  with your business, with your **deliveries** and **tips**. **It is not a payment made:** it is what was agreed, and your business pays it. The server
+  adds up each figure and each delivery is worth **what was agreed at the moment you delivered it**: if your business changes what was agreed,
+  what you already delivered does not change. A trip that ended **Returned** also counts as a delivery. A delivery you made when nothing was agreed yet is counted apart ("1 with no agreement") and adds
+  nothing. By business you see what was agreed per delivery, how often it is paid and this week's total. While you have nothing agreed in force,
+  Earnings only counts your **deliveries** and **tips**.
+- **A claim on a trip.** If the To'Latino team claims part of a trip from you (for example, an incomplete order), the trip in Earnings says **claim
+  -$…** and the **Claim** entry lowers your balance. What you earned for the trip does not change in its row: the claim is a separate entry, with its note.
 - **«To confirm».** When a trip ends, an independent driver's pay appears in the balance once the server posts it to your ledger; until then the trip says
   «To confirm». A figure nobody confirmed is never shown.
 
@@ -97,8 +121,11 @@ drivers (those who work on their own, not a business's team). Version: Dec 4, 20
 - **You tap «Cash out now» twice** (or lose signal and tap again): it is the same payout. Nothing is charged or paid twice.
 - **You ask for more than is available:** it does not go out; the app says «That is more than you have available to cash out».
 - **You already cashed out the times allowed today:** it does not go out; try tomorrow or wait for Monday.
-- **Your bank returns the payout** (closed account, wrong details): the money **goes back to your balance**, with the fee if there was one, and you get
-  «Your payout did not reach the bank». Check your payout account in the app and it is sent again.
+- **Your bank returns the payout** (closed account, wrong details), even days after it arrived as paid, or **Stripe does not accept sending it** to your
+  account: the money **goes back to your balance** once, with the fee if there was one, and you get «Your payout did not reach the bank». Check your
+  payout account in the app and it is sent again. While that payout's transfer comes back to To'Latino, that money shows as «on hold».
+- **A payout takes a while to go out** (Stripe did not answer): it is retried on its own, without paying you twice or losing anything; the money stays
+  set aside from your balance until it goes out.
 - **We refund the customer** after you delivered: **nothing is taken from you**. To'Latino absorbs it.
 - **Your payouts are paused:** the To'Latino team can pause an account's payouts (for example, if Stripe asks to review something). What is already on
   its way continues; new payouts wait. Write to us from Help.
@@ -107,10 +134,12 @@ drivers (those who work on their own, not a business's team). Version: Dec 4, 20
   within minutes and, when it goes through, it goes to your balance. You do not have to do anything. If the customer's bank **declines** it, that tip was not
   charged and does not come in; the To'Latino team sees it and reviews it.
 - **Something already charged did not reach your balance** (a cut right when delivering): it is posted on its own within minutes, only once.
+- **An order you already picked up is canceled:** if it is a cancellation with a fee, that fee is yours and goes into your balance. If what had been
+  charged was the trip, the To'Latino team reviews it and decides; it does not disappear.
 - **Only you see your balance and activity.** No other driver sees them. On the To'Latino team, only those with the transactions permission.
 
 ### FAQ
-- **When does a delivery go into my balance?** When the order is delivered.
+- **When does a delivery go into my balance?** When the trip's pay is already charged and posted to your ledger. Until then the trip says **To confirm** and shows no figure.
 - **Can I owe money?** No. Your balance never goes below zero.
 - **How much does «Cash out now» cost?** You see it before confirming. The Monday payout has no fee.
 - **What day does the Monday payout arrive?** It goes out on Monday and arrives in 1 to 2 business days, depending on your bank.

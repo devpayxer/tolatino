@@ -48,13 +48,17 @@ async function base() {
     const SA = { id: ADM, role: 'admin', cities: [], puede: () => true }, SIN = { id: ADM, role: 'soporte', cities: [], puede: () => false };
     const base = (Date.now() % 1_000_000_000) * 1000;
     let n = 0;
+    // 9w-12 · Los tramos son de verdad (llave foránea de 0278 y el cobro de quien LLEVA el tramo): pruebas/lib/repartidor-dinero.cjs › tramo / estadoTramo.
+    const tramoReal = (o) => M.tramo((t) => suelta(t), v1, o), aEstado = (id, e, d) => M.estadoTramo((t) => suelta(t), v1, id, e, d);
     // Un tramo cobrado y entregado para `drv` (devuelve su cobro), con la cotización de la base.
     const tramo = async (drv, cli, metros = 3000) => {
       const leg = base + ++n, q = await M.cotizacion(v1, metros);
+      await tramoReal({ id: leg, cliente: cli, estado: 'accepted', drv });
       const r = await RD.retenerTramo({ tramo: leg, clase: 'leg', quien: cli, pm: M.PM, llave: `ar-${leg}`, cotizacion: q.id });
       if (!r.ok || r.estado !== 'retenido') throw new Error(`no se retuvo el tramo ${leg}: ${JSON.stringify(r)}`);
       const c = await RD.cobrarTramo(r.cobro, drv);
       if (!c.ok) throw new Error(`no se cobró el tramo ${leg}: ${JSON.stringify(c)}`);
+      await aEstado(leg, 'delivered', drv);
       await RD.asentarEntrega(leg);
       return { leg, cobro: r.cobro, q };
     };
@@ -62,6 +66,7 @@ async function base() {
     console.log('\nA10. Apagado (de fábrica), nada');
     const cliOff = await M.cliente(v1, 'Apagado');
     const qOff = await M.cotizacion(v1, 2500);
+    await tramoReal({ id: base + 999, cliente: cliOff, estado: 'searching' });
     const off = await RD.retenerTramo({ tramo: base + 999, clase: 'leg', quien: cliOff, pm: M.PM, llave: `off-${base}`, cotizacion: qOff.id });
     ok(!off.ok && /no está disponible/.test(off.msg.es) && /not available/.test(off.msg.en), `con «repartidor.dinero» apagado no se retiene un tramo (ES/EN) («${off.ok ? 'pasó' : off.msg.es}»)`);
     ok((await v1(`select count(*)::int as n from sim_intents where id like $1`, [`pi_sim_tramo-%`])) && (await v1(`select count(*)::int as n from leg_charges where leg_id = $1`, [base + 999])).n === 0, 'y no queda ni la intención');
@@ -88,6 +93,7 @@ async function base() {
     ok(!rc.ok && /tramo/.test(rc.msg.es) && /leg/.test(rc.msg.en), 'ni desde el servidor (ES/EN)');
     ok(/escribe la base/.test((await falla(`insert into driver_ledger (user_id, city_id, kind, amount_cents, payout_id, idempotency_key) values ($1, 'hzl', 'payout_failed', 5000, 1, 'falso-${base}')`, [A])) ?? ''), 'un «pago fallido» puesto a mano no entra (lo escribe la base)');
     const qh = await M.cotizacion(v1, 2800);
+    await tramoReal({ id: base + 900, cliente: cli, estado: 'accepted', drv: A });
     const h = await RD.retenerTramo({ tramo: base + 900, clase: 'leg', quien: cli, pm: M.PM, llave: `held-${base}`, cotizacion: qh.id });
     ok(/no está capturado con repartidor/.test((await falla(`insert into driver_ledger (user_id, city_id, kind, amount_cents, charge_id, idempotency_key) values ($1, 'hzl', 'delivery_pay', 1, $2, 'x-${base}')`, [A, h.cobro])) ?? ''), 'acreditar un cobro solo retenido (sin recoger) no entra');
     ok((await v1(`select amount_cents from driver_ledger where charge_id = $1`, [t1.cobro])).amount_cents === t1.q.repartidor, `el asiento de un cobro es lo del repartidor de la cotización (${t1.q.repartidor})`);
@@ -97,6 +103,7 @@ async function base() {
     const fp = await v1(`select amount_cents, driver_cents, platform_cents from leg_charges where id = $1`, [tp.ok ? tp.cobro : 0]);
     ok(tp.ok && fp.driver_cents === 300 && fp.platform_cents === 0, `la propina retenida: entera al repartidor (${fp?.driver_cents} de ${fp?.amount_cents}, plataforma ${fp?.platform_cents})`);
     const qc = await M.cotizacion(v1, 2700);
+    await tramoReal({ id: base + 902, cliente: cli, estado: 'searching' });
     await RD.retenerTramo({ tramo: base + 902, clase: 'leg', quien: cli, pm: M.PM, llave: `tipc-leg-${base}`, cotizacion: qc.id });
     const pc = await v1(`insert into leg_charges (leg_id, kind, city_id, payer_user, amount_cents, driver_cents, platform_cents, idem_key) values ($1, 'tip', 'hzl', $2, 500, 400, 100, 'tipc-${base}') returning driver_cents, platform_cents`, [base + 902, cli]).catch((e) => ({ e: e.message }));
     ok(pc.driver_cents === 500 && pc.platform_cents === 0, `una propina con «comisión» escrita a mano: la base la deja entera (${JSON.stringify(pc)})`);
@@ -109,11 +116,13 @@ async function base() {
     const tB = await RD.cobrarTramo(tp.cobro, Bt);
     ok(!tB.ok && /repartidor que llevó/.test(tB.msg.es), `la propina no se cobra para otro repartidor (ES/EN) («${tB.ok ? 'pasó' : tB.msg.es}»)`);
     ok(/la propina es del repartidor/.test((await falla(`update leg_charges set driver_user = $2, status = 'captured', pi = coalesce(pi, 'pi_sim_x') where id = $1`, [tp.cobro, Bt])) ?? ''), 'ni por la base');
+    await aEstado(base + 900, 'delivered', A);
     await RD.asentarEntrega(base + 900);
     ok((await v1(`select kind, amount_cents, user_id::text as u from driver_ledger where charge_id = $1`, [tp.cobro]))?.amount_cents === 300, 'al entregar, la propina entra entera al libro de quien llevó el tramo');
 
     console.log('\nA4. Sin repartidor no se cobra');
     const qn = await M.cotizacion(v1, 2600);
+    await tramoReal({ id: base + 901, cliente: cli, estado: 'searching' });
     const hn = await RD.retenerTramo({ tramo: base + 901, clase: 'leg', quien: cli, pm: M.PM, llave: `nadie-${base}`, cotizacion: qn.id });
     ok(/sin repartidor no se cobra/.test((await falla(`update leg_charges set status = 'captured' where id = $1`, [hn.cobro])) ?? ''), 'pasar a cobrado sin repartidor no pasa');
     ok((await RD.sinRepartidor(base + 901)) === 1 && (await v1(`select status from leg_charges where id = $1`, [hn.cobro])).status === 'released', 'nadie lo tomó: se suelta');
@@ -214,6 +223,7 @@ async function base() {
     console.log('\nA12. La retención de un tramo que Stripe no contesta');
     const CALLA = 'pm_sim_visa_0404', COBRA_CALLA = 'pm_sim_visa_0408';
     const q12 = await M.cotizacion(v1, 2700), leg12 = base + 920;
+    for (const k of [920, 921, 922]) await tramoReal({ id: base + k, cliente: cli, estado: 'searching' });
     const r12 = await RD.retenerTramo({ tramo: leg12, clase: 'leg', quien: cli, pm: COBRA_CALLA, llave: `calla-${base}`, cotizacion: q12.id });
     const f12 = await v1(`select id::text, status, pi from leg_charges where idem_key = $1`, [`tramo:calla-${base}`]);
     ok(!r12.ok && f12?.status === 'pending' && f12.pi === null, `sin respuesta, el cobro sigue pendiente, no «fallido» (Stripe pudo retener) («${f12?.status}»)`);
@@ -234,6 +244,7 @@ async function base() {
     console.log('\nA13. La captura de un tramo que Stripe no contesta, y la rechazada');
     const D13 = await M.repartidor(v1, RD, 'Dani');
     const leg13 = base + 923, q13 = await M.cotizacion(v1, 2800);
+    await tramoReal({ id: leg13, cliente: cli, estado: 'accepted', drv: D13 });
     const h13 = await RD.retenerTramo({ tramo: leg13, clase: 'leg', quien: cli, pm: M.PM, llave: `cap-${base}`, cotizacion: q13.id });
     const pi13 = (await v1(`select pi from leg_charges where id = $1`, [h13.cobro])).pi;
     await v1(`update sim_intents set card = $2 where id = $1 returning id`, [pi13, CALLA]);
@@ -250,7 +261,9 @@ async function base() {
     const s13 = await v1(`select status, captured_cents from sim_intents where id = $1`, [pi13]);
     ok(c13c.ok && (await v1(`select status from leg_charges where id = $1`, [h13.cobro])).status === 'captured' && s13.captured_cents === (await v1(`select amount_cents from leg_charges where id = $1`, [h13.cobro])).amount_cents,
       `el reintento con la misma llave lo encuentra cobrado: cobrado una vez (${s13.captured_cents})`);
+    await aEstado(leg13, 'delivered', D13);   // un repartidor lleva un tramo a la vez (delivery_legs_uno_en_curso)
     const leg13r = base + 924, q13r = await M.cotizacion(v1, 2800);
+    await tramoReal({ id: leg13r, cliente: cli, estado: 'accepted', drv: D13 });
     const h13r = await RD.retenerTramo({ tramo: leg13r, clase: 'leg', quien: cli, pm: M.PM, llave: `cap-rechazo-${base}`, cotizacion: q13r.id });
     const pi13r = (await v1(`select pi from leg_charges where id = $1`, [h13r.cobro])).pi;
     await v1(`update sim_intents set status = 'canceled' where id = $1 returning id`, [pi13r]);
@@ -283,11 +296,15 @@ async function aLaVez() {
     await S.query(`update feature_flags set enabled = true, scope = 'all' where key in ('repartidor.dinero', 'repartidor.cobrar_ahora')`);
     const v1S = async (q, p = []) => (await S.query(q, p)).rows[0];
     const G = await M.repartidor(v1S, MS.RD, 'Gabi'), cliS = await M.cliente(v1S, 'Cliente a la vez');
-    for (let k = 0; k < 3; k++) {
-      const q = await M.cotizacion(v1S, 9000), leg = base + 700 + k;
+    // 9w-12 · Un tramo cobrado y entregado para G, de verdad (llave foránea de 0278), cada paso en su propia transacción (esta conexión no tiene una abierta).
+    const enTx = async (t) => { try { return await S.query(`begin; ${t}; commit`); } catch (e) { await S.query('rollback'); throw e; } };
+    const cobradoS = async (leg) => {
+      const q = await M.cotizacion(v1S, 9000);
+      await M.tramo(enTx, v1S, { id: leg, cliente: cliS, estado: 'accepted', drv: G });
       const r = await MS.RD.retenerTramo({ tramo: leg, clase: 'leg', quien: cliS, pm: M.PM, llave: `av-${leg}`, cotizacion: q.id });
-      await MS.RD.cobrarTramo(r.cobro, G); await MS.RD.asentarEntrega(leg);
-    }
+      await MS.RD.cobrarTramo(r.cobro, G); await M.estadoTramo(enTx, v1S, leg, 'delivered', G); await MS.RD.asentarEntrega(leg);
+    };
+    for (let k = 0; k < 3; k++) await cobradoS(base + 700 + k);
     const conexion = async () => { const c = new Client({ connectionString: ENT.DBURL }); await c.connect(); otros.push(c); await c.query('begin'); return c; };
     const libDe = (c) => M.montar({ db: () => c, tx: async (f) => f(c) }).RD;
     const espera = () => new Promise((r) => setTimeout(r, 800));
@@ -305,11 +322,7 @@ async function aLaVez() {
     ok(!q2.ok && /más de lo que tienes disponible/.test(q2.msg.es), `y cuando el primero paga, el segundo «no sobregira» («${q2.ok ? 'pasó' : q2.msg.es}»)`);
     await Y2.query('rollback');
     // Otro tramo cobrado (lo de arriba dejó el saldo en casi nada).
-    for (let k = 0; k < 2; k++) {
-      const q = await M.cotizacion(v1S, 9000), leg = base + 720 + k;
-      const r = await MS.RD.retenerTramo({ tramo: leg, clase: 'leg', quien: cliS, pm: M.PM, llave: `av-${leg}`, cotizacion: q.id });
-      await MS.RD.cobrarTramo(r.cobro, G); await MS.RD.asentarEntrega(leg);
-    }
+    for (let k = 0; k < 2; k++) await cobradoS(base + 720 + k);
     // Dos toques a la vez con la MISMA llave.
     const X = await conexion(), Y = await conexion();
     const px = await libDe(X).cobrarAhora(G, 600, `vez-${base}`);
@@ -322,11 +335,7 @@ async function aLaVez() {
     ok(ry.ok && px.ok && ry.pago === px.pago, `con la misma llave, el segundo lee el MISMO pago (${ry.ok ? ry.pago : JSON.stringify(ry)})`);
     await Y.query('commit');
     // Dos barridos del lunes a la vez (el saldo que quede, con otro tramo).
-    {
-      const q = await M.cotizacion(v1S, 9000), leg = base + 710;
-      const r = await MS.RD.retenerTramo({ tramo: leg, clase: 'leg', quien: cliS, pm: M.PM, llave: `av-${leg}`, cotizacion: q.id });
-      await MS.RD.cobrarTramo(r.cobro, G); await MS.RD.asentarEntrega(leg);
-    }
+    await cobradoS(base + 710);
     const semana2 = '2099-W01';
     const X3 = await conexion(), Y3 = await conexion();
     const m1 = await libDe(X3).pagarSemana({ semana: semana2, forzar: true });
@@ -356,7 +365,7 @@ async function aLaVez() {
 const M71 = 'packages/db/migrations/0271_despacho_tramos.sql';
 // 4 dic (segunda revisión de 9w-8) · driver_payouts_antes se volvió a definir en 0274 (el cargo con driver_cobro_cargo): los guardianes leen la ÚLTIMA definición
 // (ultimaFn), así que sus defectos se siembran ahí (sembrados en 0269 ya no los ve nadie: tres casos de aquí caían en ac3bb4a).
-const MP = 'packages/db/migrations/0274_cobrar_ahora_lectura.sql';
+const MP = 'packages/db/migrations/0278_dinero_repartidor_cierre.sql';   // 9w-12: la última driver_payouts_antes y driver_retenido
 const MIG = 'packages/db/migrations/0269_repartidor_dinero.sql', RD = 'apps/web/lib/repartidor-dinero.ts', CO = 'apps/web/lib/conciliacion.ts', BA = 'apps/web/lib/barrido.ts', RP = 'apps/web/lib/reporte-diario.ts';
 const ANCLA = 'const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });';
 const extra = (q) => `${ANCLA}\nexport const sembrado = () => \`${q}\`;`;
@@ -377,9 +386,9 @@ const casos = [
   ['propinaIntegra', 'la propina para cualquier repartidor', M71, "        raise exception 'leg_charges: la propina es del repartidor que llevó el tramo %', new.leg_id;", '        null;', true],
   ['propinaIntegra', 'una regla de comisión en el dinero de los tramos', RD, ANCLA, extra("select bp from fee_rules where kind = 'tip'"), true],
   ['pagoRepartidorUnaVez', 'dos pagos del lunes por persona y semana', MIG, "create unique index if not exists driver_payouts_una_semana on driver_payouts (user_id, week) where kind = 'weekly';", "create index if not exists driver_payouts_una_semana on driver_payouts (user_id, week) where kind = 'weekly';", true],
-  ['pagoRepartidorUnaVez', 'el lunes sin «on conflict do nothing»', RD, "where d > 0\n       on conflict do nothing`", "where d > 0`", true],
-  ['pagoRepartidorUnaVez', 'la transferencia con otra llave en cada vuelta', RD, 'idem: `drvpay-${id}`', 'idem: `drvpay-${id}-${Date.now()}`', true],
-  ['pagoRepartidorUnaVez', 'mandar pasada la llave', RD, " and (sent_at is null or sent_at > now() - make_interval(hours => $2::int))`, [id, HORAS_LLAVE_STRIPE]);", "`, [id]);", true],
+  ['pagoRepartidorUnaVez', 'el lunes sin «on conflict do nothing»', RD, "'weekly:' || $1 || ':' || $2) on conflict do nothing`", "'weekly:' || $1 || ':' || $2)`", true],
+  ['pagoRepartidorUnaVez', 'la transferencia con otra llave en cada vuelta', RD, 'idem: llaveDe(`drvpay-${id}`, p.kn)', 'idem: `drvpay-${id}-${Date.now()}`', true],
+  ['pagoRepartidorUnaVez', 'mandar pasada la llave', RD, " and (sent_at is null or coalesce(key_from, sent_at) > now() - make_interval(hours => $2::int))`, [id, HORAS_LLAVE_STRIPE]);", "`, [id]);", true],
   ['pagoRepartidorUnaVez', 'el pago fallido que vuelve dos veces al saldo', MIG, "'payout_failed', new.amount_cents + new.fee_cents, new.id, 'pago-fallido:' || new.id)", "'payout_failed', new.amount_cents + new.fee_cents, new.id, 'pago-fallido:' || new.id || ':' || clock_timestamp())", true],
   ['pagoRepartidorUnaVez', 'la misma devolución pedida otra vez, revisada como otra', MIG, "    if exists (select 1 from leg_charge_refunds x where x.idem_key = new.idem_key) then return null; end if;\n", '', true],
   ['pagoRepartidorUnaVez', 'el mismo pago pedido otra vez, revisado como otro', MP, "    if exists (select 1 from driver_payouts x where x.idempotency_key = new.idempotency_key\n", "    if exists (select 1 from driver_payouts x where false\n", true],
@@ -391,7 +400,7 @@ const casos = [
   ['pagoRepartidorUnaVez', 'control: leer el modo de la pasarela', RD, ANCLA, `${ANCLA}\nexport const modoDeLaPasarela = () => pasarela.modo();`, false],
   ['cobrarAhoraNoSobregira', 'sin tomar el saldo antes de mirar', MP, '    perform 1 from driver_balances b where b.user_id = new.user_id for update;\n', '', true],
   ['cobrarAhoraNoSobregira', 'sin el cargo en la cuenta de lo disponible', MP, '    if new.amount_cents::bigint + new.fee_cents > disp then', '    if new.amount_cents::bigint > disp + 100 then', true],
-  ['cobrarAhoraNoSobregira', 'la disputa abierta que sí se cobra', MIG, " and d.status in ('needs_response', 'under_review')", " and d.status in ('lost')", true],
+  ['cobrarAhoraNoSobregira', 'la disputa abierta que sí se cobra', MP, " and d.status in ('needs_response', 'under_review')", " and d.status in ('lost')", true],
   ['cobrarAhoraNoSobregira', 'el doble toque como dos pagos', RD, '`instant:${yo}:${token}`', '`instant:${yo}:${token}:${Date.now()}`', true],
   ['sinRepartidorSinCobro', 'el check «sin repartidor no hay cobro», quitado', MIG, "  constraint leg_charges_sin_repartidor_sin_cobro check (status not in ('captured', 'refunded', 'partially_refunded') or (driver_user is not null and captured_at is not null and pi is not null)),\n", '', true],
   ['sinRepartidorSinCobro', 'capturar antes de tener repartidor', RD, "  const t = await db().query(`update leg_charges set driver_user = $2::uuid where id = $1::bigint and status = 'held' and (driver_user is null or driver_user = $2::uuid)`, [cobro, repartidor]);\n  if (!t.rowCount) return no(\"Ese cobro es de otro repartidor.\", \"That charge belongs to another driver.\");\n  const r = await pasarela.capturarPlataforma(c.pi, c.monto);",

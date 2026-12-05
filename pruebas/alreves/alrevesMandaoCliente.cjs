@@ -264,7 +264,7 @@ async function base() {
 const MIG = archivoUltimaFn('tramo_atar_cotizacion'), M77 = 'packages/db/migrations/0277_mandao_cliente.sql', CT = archivoUltimaFn('cotizar_tramo'), LA = archivoUltimaFn('link_actuar');
 const MC = 'apps/web/lib/mandao-cliente.ts', LE = 'apps/web/lib/reparto-envios.ts', TA = 'apps/web/lib/reparto-tarifas.ts', RD = 'apps/web/lib/repartidor-dinero.ts';
 const PANT = 'apps/web/app/(app)/mandao/alreves-9w11s.tsx', LINK = 'apps/web/app/(publico)/envio/[token]/alreves-9w11s.tsx', LIBX = 'apps/web/lib/alreves-9w11s.ts';
-const PROPINA = '  if (!Number.isInteger(propina) || propina < 0 || propina > PROPINA_MAX) return no("La propina va de $0 a $200.", "The tip goes from $0 to $200.");\n  if (!Number.isInteger(p.totalVistoCents)';
+const PROPINA = '  if (nota === false) return no("El detalle para el repartidor va hasta 200 letras.", "The note for the driver goes up to 200 characters.");\n  if (!Number.isInteger(p.totalVistoCents)';
 // [guardián, forma, archivo, texto, cambio, debe caer]. Un archivo que no existe (texto '') se crea con el cambio y se quita al terminar.
 const casos = [
   ['mandaoPrecioDelServidor', 'la base ata una cotización de la tarifa anterior', MIG, "  if q.rate_id is distinct from (reparto_tarifa_vigente(l.city_id)).id then raise exception 'tramo: la tarifa cambió'; end if;\n", '', true],
@@ -292,7 +292,8 @@ const casos = [
   ['cobroConSuOperacion', 'la base no pone la operación del tramo', M77, '  if new.operation_id is null then new.operation_id := op;', '  if false then new.operation_id := op;', true],
   ['cobroConSuOperacion', 'la cancelación sin su operación', RD, 'cliente: x.cliente, operacion: x.operacion ?? null });', 'cliente: x.cliente });', true],
   ['cobroConSuOperacion', 'control: otro mensaje', M77, "raise exception 'leg_charges: la operación es la del tramo';", "raise exception 'leg_charges: la operación es la de su tramo';", false],
-  ['cancelacionNoSeCruza', 'el cobro de la cancelación nace sin el candado del tramo', M77, '  select l.status into st from delivery_legs l where l.id = new.leg_id for update;', '  select l.status into st from delivery_legs l where l.id = new.leg_id;', true],
+  ['cancelacionNoSeCruza', 'la cancelación de un tramo que no existe, otra vez (9w-12)', archivoUltimaFn('leg_charges_cancelar_tramo'), "  if st is null or st not in ('accepted', 'at_pickup') then", "  if st is not null and st not in ('accepted', 'at_pickup') then", true],
+  ['cancelacionNoSeCruza', 'el cobro de la cancelación nace sin el candado del tramo', archivoUltimaFn('leg_charges_cancelar_tramo'), '  select l.status into st from delivery_legs l where l.id = new.leg_id for update;', '  select l.status into st from delivery_legs l where l.id = new.leg_id;', true],
   ['cancelacionNoSeCruza', 'el tramo avanza con la cancelación ya cobrada', M77, "  if exists (select 1 from leg_charges c where c.leg_id = new.id and c.kind = 'cancel' and c.status in ('pending', 'held', 'captured', 'partially_refunded')) then", "  if exists (select 1 from leg_charges c where c.leg_id = new.id and c.kind = 'cancel' and c.status in ('captured', 'partially_refunded')) then", true],
   ['cancelacionNoSeCruza', 'cancelarMandao calla el estado de ahora', MC, '        return y && cargoCancelar(y.opEstado, y.tramos) === null ? yaNo(y.opEstado) : c;', '        return c;', true],
   ['cancelacionNoSeCruza', 'control: otro mensaje', M77, "    raise exception 'tramo: quien lo pidió lo está cancelando';", "    raise exception 'tramo: quien lo pidió ya lo está cancelando';", false],

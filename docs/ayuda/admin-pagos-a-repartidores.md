@@ -1,18 +1,21 @@
 # Super Admin › Pagos a repartidores · Driver payouts
 
-_Pantallas: Super Admin › Pagos a repartidores (todavía sin pantalla), Planes › Ingresos › Conciliación y alertas del dinero, Sistema › Configuración › Dinero y
+_Pantallas: Super Admin › Repartidores › **Pagos y costos** (pagos fallidos y costos del mes: Connect y llamadas), Transacciones › Envíos y Mandao (devolver, ajustar y reclamar, en el detalle del envío), Planes › Ingresos › Conciliación y alertas del dinero, Sistema › Configuración › Dinero y
 Sistema › Interruptores («repartidor.dinero», «repartidor.cobrar_ahora»). Permiso: ver con «Transacciones: ver»; devolver, ajustar, reclamar y pausar
-con «Transacciones: aprobar». Versión: 4 dic 2026. Audiencia: equipo. Tema: equipo._
+con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
-- **Cargos y transferencias separados.** Cada tramo de un repartidor independiente se cobra a To'Latino (no a un negocio): se **retiene** al pedir, se
-  **cobra** cuando el repartidor recoge («Recogí») y se **suelta** si nadie lo tomó. Sin repartidor, la base no deja cobrar. Lo que paga el cliente y lo
+- **Cargos y transferencias separados.** Cada tramo de un repartidor independiente se cobra a To'Latino (no a un negocio): se **retiene** al pedir y se **suelta** si nadie lo tomó. Sin repartidor, la base no deja cobrar. Hoy nada captura ese cobro al «Recogí»: lo que sí se
+  captura y se asienta son la propina (al «Entregado»; si el banco no contesta, el barrido la reintenta) y el cargo de cancelación de un Mandao con el repartidor en
+  camino. Un viaje sin cobro capturado le dice «Por confirmar» al repartidor, sin cifra, y la vuelta de un envío no entregado todavía no crea su cobro. Lo que paga el cliente y lo
   que gana el repartidor salen de la cotización que guardó la base (Tarifas); nadie los escribe.
 - **El libro del repartidor** (solo inserción): cada entrega, propina, vuelta, cancelación, pago, cargo de «Cobrar ahora», pago fallido, ajuste y reclamo
   es un asiento que nunca se edita ni se borra. **El saldo es la suma del libro** (lo calcula la base al escribir cada asiento); nunca baja de cero.
 - **Lo disponible** = el saldo menos lo **retenido**: lo de tramos con una disputa abierta y lo de un pago fallido cuya transferencia todavía no volvió.
 - **El pago del lunes** (Configuración › Dinero, fijo los lunes): a cada repartidor con cuenta lista, sin pausa y con algo disponible, lo disponible.
-  Uno por persona y semana, aunque el barrido corra dos veces o dos a la vez. Primero la transferencia a su cuenta Express y luego el payout a su banco.
+  Uno por persona y semana, aunque el barrido corra dos veces o dos a la vez. **El monto lo pone la base** en el momento de crearlo, con el saldo tomado:
+  un «Cobrar ahora» a la vez no lo hace fallar ni deja pagar de más. Primero la transferencia a su cuenta Express y luego el payout a su banco.
+- **Cada cobro y cada asiento es de un tramo que existe** (la base no deja uno de un tramo que no está).
 - **«Cobrar ahora»**: la base pone el cargo (la tarifa de la ciudad), cuenta las veces del día en la hora de la ciudad y no deja pedir más de lo
   disponible. El mismo toque repetido es el mismo pago.
 - **Devolver al cliente** (todo o parte) desde la plataforma, con motivo; queda en la auditoría. **Al repartidor no se le quita nada**: To'Latino lo
@@ -23,11 +26,26 @@ con «Transacciones: aprobar». Versión: 4 dic 2026. Audiencia: equipo. Tema: e
   Configuración › Dinero). Sale en el reporte diario y, si pasa el aviso del mes, llega la alerta **«Costo de Connect del mes sobre el aviso»**, una vez.
 
 ## Qué pasa en cada caso
-- **El banco devuelve un payout:** el pago queda fallido, el dinero (y el cargo, si hubo) **vuelve al saldo** una sola vez, la transferencia se revierte
-  sola y al repartidor le llega «Tu pago no llegó al banco». Llega la alerta **«Pago al banco que falló»**. El mismo webhook dos veces no hace nada nuevo.
-- **Stripe no contesta** una transferencia, un payout, una devolución o una reversión: se vuelve a intentar con la **misma llave** (no se paga ni se
-  devuelve dos veces). A los 5 intentos llega su alerta y se sigue intentando. Pasadas **23 horas** ya no se manda solo (Stripe olvida la llave a las
-  24 h): llega la alerta (transferencia sin respuesta, devolución atascada o transferencia sin saldo para revertir) para mirarlo en Stripe.
+- **El banco devuelve un payout** (también días después de darlo por pagado): el pago queda fallido, el dinero (y el cargo, si hubo) **vuelve al saldo**
+  una sola vez, la transferencia se revierte sola y al repartidor le llega «Tu pago no llegó al banco». Llega la alerta **«Pago al banco que falló»**. El
+  mismo webhook dos veces no hace nada nuevo; un «pagado» que llega tarde no lo cambia.
+- **Stripe rechaza el pago al mandarlo** (cuenta no válida, pagos no permitidos…): no se queda «creado». Queda fallido, el dinero vuelve a su saldo una
+  vez, le llega «Tu pago no llegó» y llega la alerta **«Pago al banco que falló»** para revisar su cuenta de pagos.
+- **La plataforma no tiene saldo** en Stripe para la transferencia: el pago sigue en camino y se intenta otra vez; Stripe guarda ese «no» con su llave,
+  así que pasada **una hora** se manda con una llave nueva (una vez por hora, lo cuida la base).
+- **Stripe no contesta** una transferencia, un payout, una devolución, una reversión o la retención de un tramo: se vuelve a intentar con la **misma
+  llave** (no se paga, retiene ni devuelve dos veces). A los 5 intentos llega su alerta. Pasadas **23 horas** ya no se manda con esa llave (Stripe la
+  olvida a las 24 h): **el servidor le pregunta a Stripe** por su dato (cada 15 minutos, o en el acto con «Preguntar a Stripe ahora» desde la alerta) y
+  lo cierra con lo que diga: si salió, queda hecho con lo de Stripe (una sola vez); si Stripe lo rechazó, fallido; si nunca llegó, se manda con una llave
+  nueva. Si Stripe tiene varios o un monto distinto, no se cierra solo: lo mira una persona en Stripe. La retención de un tramo que nunca llegó queda
+  fallida (no se retuvo nada); si Stripe sí la retuvo, queda retenida, o se suelta en el acto si el tramo ya no tiene repartidor.
+- **«Resolver a mano»** (la devolución de un tramo y la reversión de un pago fallido): primero se le pregunta a Stripe (si salió, se cierra con eso y no a
+  mano); no se deja en los **10 minutos** siguientes a un envío (Stripe puede no mostrarlo todavía); queda con quién y su nota y nunca se vuelve a mandar.
+  Nadie lo hace sobre su propio dinero.
+- **Un tramo se cancela con su viaje ya cobrado** (después de «Recogí»): ese dinero no va solo al libro del repartidor. Llega la alerta **«Lo que dijo
+  Stripe no se cierra solo»** (tramo cancelado), una vez por cobro: decide si se le paga (ajuste) o se le devuelve al cliente.
+- **Lo capturado que no llega al libro:** el barrido lo asienta solo; lo que falló vuelve a intentarse pasados 30 minutos, lo más viejo primero. Su alerta
+  se cierra sola cuando queda asentado y **se reabre sola** si vuelve a fallar; una que el equipo marcó resuelta no se reabre.
 - **El saldo guardado no es la suma del libro:** el barrido lo mira cada vuelta y avisa («Lo que dijo Stripe no se cierra solo»). No se corrige solo:
   el libro manda y una persona mira por qué.
 - **Stripe ya tenía capturado otro monto** de un tramo: el libro anota lo capturado y llega la alerta para revisarlo con la persona.
@@ -41,24 +59,28 @@ con «Transacciones: aprobar». Versión: 4 dic 2026. Audiencia: equipo. Tema: e
 - **¿Por qué un repartidor tiene saldo pero poco disponible?** Tiene una disputa abierta o un pago fallido cuya transferencia no ha vuelto.
 - **¿Qué pasa si devolvemos después de pagarle?** Nada para él: To'Latino absorbe. Un reclamo se hace aparte y nunca deja su saldo bajo cero.
 - **¿Se puede pagar otro día que no sea lunes?** No desde Configuración (fijo los lunes, decisión BA); el repartidor puede «Cobrar ahora».
+- **¿Un pago a un repartidor atascado se resuelve a mano?** Todavía no: el servidor le pregunta a Stripe y lo cierra con lo que diga; si Stripe tiene
+  algo raro (varios, otro monto), se mira en Stripe y se corrige con un ajuste.
 
 ## English
 
-_Screens: Super Admin › Driver payouts (no screen yet), Plans › Revenue › Reconciliation and money alerts, System › Settings › Money and System ›
+_Screens: Super Admin › Drivers › **Payouts and costs** (failed payouts and the month's costs: Connect and calls), Transactions › Deliveries and Mandao (refund, adjust and claw back, in the delivery detail), Plans › Revenue › Reconciliation and money alerts, System › Settings › Money and System ›
 Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view with «Transactions: view»; refund, adjust, claw back and pause with
-«Transactions: approve». Version: Dec 4, 2026._
+«Transactions: approve». Version: Dec 5, 2026._
 
 ### What it does
-- **Separate charges and transfers.** Each leg of an independent driver is charged to To'Latino (not to a business): it is **held** when ordered,
-  **charged** when the driver picks it up («Picked up») and **released** if nobody took it. Without a driver the database does not allow a charge. What
+- **Separate charges and transfers.** Each leg of an independent driver is charged to To'Latino (not to a business): it is **held** when ordered and **released** if nobody took it. Without a driver the database does not allow a charge. Today nothing captures that charge at «Picked up»: what is
+  captured and posted is the tip (at «Delivered»; if the bank does not answer, the sweep retries it) and the cancellation fee of a Mandao with the driver on the way. A trip with no captured charge shows the driver "To confirm", with no figure, and the return of an undelivered delivery does not create its charge yet. What
   the customer pays and what the driver earns come from the quote the database saved (Rates); nobody types them.
 - **The driver ledger** (insert-only): every delivery, tip, return, cancellation, payout, «Cash out now» fee, failed payout, adjustment and clawback is an
   entry that is never edited or deleted. **The balance is the sum of the ledger** (the database computes it as each entry is written); it never goes
   below zero.
 - **Available** = balance minus what is **held**: money from legs with an open dispute and from a failed payout whose transfer has not come back yet.
 - **Monday payout** (Settings › Money, fixed on Mondays): every driver with a ready account, not paused and with something available gets what is
-  available. One per person and week, even if the sweep runs twice or two run at once. First the transfer to their Express account, then the payout to
+  available. One per person and week, even if the sweep runs twice or two run at once. **The database sets the amount** when it is created, with the
+  balance locked: a «Cash out now» at the same time does not make it fail or overpay. First the transfer to their Express account, then the payout to
   their bank.
+- **Every charge and every entry belongs to a leg that exists** (the database does not allow one for a leg that is not there).
 - **«Cash out now»**: the database sets the fee (the city's rate), counts the times per day in the city's time and does not allow more than is available.
   The same tap repeated is the same payout.
 - **Refund the customer** (all or part) from the platform, with a reason; it goes into the audit log. **Nothing is taken from the driver**: To'Latino
@@ -69,11 +91,26 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
   Money). It shows in the daily report and, if it goes over the monthly alert, the **«Monthly Connect cost over the alert»** alert arrives, once.
 
 ### What happens in each case
-- **The bank returns a payout:** the payout is failed, the money (and the fee, if any) **goes back to the balance** once, the transfer is reversed on its
-  own and the driver gets «Your payout did not reach the bank». The **«Failed bank payout»** alert arrives. The same webhook twice does nothing new.
-- **Stripe does not answer** a transfer, payout, refund or reversal: it is retried with the **same key** (nothing is paid or refunded twice). After 5
-  attempts its alert arrives and retries continue. After **23 hours** it is no longer sent on its own (Stripe forgets the key at 24 h): the alert arrives
-  (transfer with no answer, stuck refund or transfer with no balance to reverse) to check it in Stripe.
+- **The bank returns a payout** (also days after it was marked paid): the payout is failed, the money (and the fee, if any) **goes back to the balance**
+  once, the transfer is reversed on its own and the driver gets «Your payout did not reach the bank». The **«Failed bank payout»** alert arrives. The same
+  webhook twice does nothing new; a late «paid» does not change it.
+- **Stripe rejects the payout when it is sent** (invalid account, payouts not allowed…): it does not stay «created». It is failed, the money goes back to
+  their balance once, they get «Your payout did not arrive» and the **«Failed bank payout»** alert arrives to check their payout account.
+- **The platform has no balance** in Stripe for the transfer: the payout stays on its way and is retried; Stripe keeps that «no» with its key, so after
+  **one hour** it is sent with a new key (once per hour, enforced by the database).
+- **Stripe does not answer** a transfer, payout, refund, reversal or a leg hold: it is retried with the **same key** (nothing is paid, held or refunded
+  twice). After 5 attempts its alert arrives. After **23 hours** it is no longer sent with that key (Stripe forgets it at 24 h): **the server asks
+  Stripe** for its reference (every 15 minutes, or right away with «Ask Stripe now» from the alert) and closes it with the answer: if it went out, it is
+  done with Stripe's object (once); if Stripe rejected it, failed; if it never arrived, it is sent with a new key. If Stripe has several or a different
+  amount, it does not close by itself: a person checks it in Stripe. A leg hold that never arrived is failed (nothing was held); if Stripe did hold it, it
+  stays held, or is released right away if the leg no longer has a driver.
+- **«Resolve manually»** (a leg refund and the reversal of a failed payout): Stripe is asked first (if it went out, it closes with that, not manually); it
+  is not allowed in the **10 minutes** after a send (Stripe may not show it yet); it keeps who and their note and is never sent again. Nobody does it on
+  their own money.
+- **A leg is canceled with its trip already charged** (after «Picked up»): that money does not go to the driver's ledger on its own. The **«What Stripe
+  said doesn't close by itself»** alert arrives (canceled leg), once per charge: decide whether to pay the driver (adjustment) or refund the customer.
+- **Captured money that does not reach the ledger:** the sweep posts it on its own; what failed is retried after 30 minutes, oldest first. Its alert
+  closes by itself once posted and **reopens by itself** if it fails again; one the team marked resolved does not reopen.
 - **The stored balance is not the sum of the ledger:** the sweep checks every round and alerts («What Stripe said doesn't close by itself»). It is not
   fixed on its own: the ledger rules and a person looks into why.
 - **Stripe had already captured a different amount** for a leg: the ledger records what was captured and an alert arrives to check it with the person.
@@ -87,3 +124,5 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
 - **Why does a driver have a balance but little available?** They have an open dispute or a failed payout whose transfer has not come back.
 - **What if we refund after paying the driver?** Nothing for them: To'Latino absorbs it. A clawback is separate and never takes their balance below zero.
 - **Can payouts be on a day other than Monday?** Not from Settings (fixed on Mondays, decision BA); the driver can «Cash out now».
+- **Can a stuck driver payout be resolved manually?** Not yet: the server asks Stripe and closes it with the answer; if Stripe has something odd
+  (several, another amount), it is checked in Stripe and fixed with an adjustment.

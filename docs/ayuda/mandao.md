@@ -11,17 +11,27 @@ Mandao lleva algo pequeño de un lugar a otro en tu ciudad con un repartidor ind
 Puedes pedirlo **con vuelta** (el repartidor regresa con algo al lugar de recogida), **ahora** o **programado** (una ventana de hasta 2 horas), o
 dejar que **la otra persona escoja la hora**. Un Mandao programado se puede **repetir cada semana**.
 
+Al decir qué es, puedes dejar un **detalle para el repartidor** (opcional, hasta 200 letras): por ejemplo «toca el timbre dos veces». Lo ve solo el
+repartidor que lleva tu Mandao, mientras lo lleva.
+
+**Cada semana:** la víspera (cuando faltan 24 horas o menos para la ventana), To'Latino pide solo el Mandao de esa semana: las mismas personas, los
+mismos lugares, lo mismo, el mismo detalle, la misma propina y la misma tarjeta, con el precio de ese día. Te avisamos si una semana no sale.
+
 ## Reglas
 - **Lo que no se manda:** dinero en efectivo, armas o municiones, drogas, medicinas controladas o con receta, alcohol o cigarrillos, animales, y
   nada de más de 25 lb o que no quepa en un carro. Para pedir tienes que aceptar la lista vigente; si la lista cambia, la vuelves a aceptar.
 - **Valor declarado:** hasta **$100**. Mandao no asegura lo que mandas: no mandes nada que valga más.
-- **La otra persona** recibe un link para seguir el envío y, si se lo dejas, para poner su dirección o escoger su hora. Ese link vence a los 7 días
+- **La otra persona** (`link-de-entrega.md`) recibe un link para seguir el envío y, si se lo dejas, para poner su dirección o escoger su hora. Ese link vence a los 7 días
   (o 24 horas después de terminar), se queda en el primer teléfono que lo abre y su dirección u hora se ponen **una sola vez**.
 - **El código para recibir:** quien recibe tiene un código de 4 números (en su app o en su link). Lo dice solo cuando tiene lo suyo en la mano. Si
   se escribe mal 5 veces, se bloquea y lo resuelve soporte.
 - **Tu privacidad:** nadie ve tu teléfono ni el de la otra persona; de la otra persona tú ves su nombre y los dos últimos números («••23»). El
   repartidor ve la calle y la distancia antes de aceptar, y la dirección completa solo mientras lleva tu Mandao.
 - **Las fotos** (lo que mandas, al recoger, en la puerta y al devolver) son privadas: las ven tú, la otra persona en su link y To'Latino.
+- **La foto de lo que mandas** queda con tu Mandao y se borra con sus fotos a los días que fija To'Latino. Si la subiste y no pediste el Mandao, se
+  borra a las 24 horas. Puedes subir hasta **20 fotos por hora**.
+- **El link y las vistas previas:** cuando el link se pega en un chat (iMessage, WhatsApp), la vista previa no lo abre: el link se queda en el primer
+  teléfono donde la persona lo abre de verdad.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -33,13 +43,21 @@ dejar que **la otra persona escoja la hora**. Un Mandao programado se puede **re
 | Pediste con vuelta y la ida no se entregó | La vuelta se cancela sola. |
 | El código se escribe mal 5 veces | Se bloquea y soporte confirma la entrega. |
 | Mandao no está en tu ciudad | No aparece en tu app: se enciende ciudad por ciudad. |
+| La otra persona tiene que poner su dirección y la hora, y pone solo una | No se guarda nada y le decimos qué falta; su link sigue sirviendo para ponerlas juntas. |
+| Tu cuenta está suspendida o la borraste | Mientras está suspendida, tu «cada semana» no sale (te avisamos). Si la borras, termina. |
+| Subiste 20 fotos en la última hora | La siguiente no sube: espera un rato y vuelve a intentarlo. |
+| El precio de una semana pasa de lo que pagaste | Esa semana no sale, no se cobra nada y te avisamos; las semanas siguientes siguen (sale cuando el precio vuelve). |
+| Quitaste a la persona de tu gente, quitaste la tarjeta, la foto ya no está o cambió la lista de lo que no se manda | El «cada semana» termina y te decimos por qué. Para seguir, pide el Mandao otra vez y marca «Repetir cada semana». |
+| Ya era muy tarde para preparar la semana | Esa semana no sale y te avisamos; la siguiente sigue. |
 
 ## Preguntas frecuentes
 **¿Puedo cambiar lo que pedí?** No: cancélalo y pide otro. Solo la ventana (si la escoge la otra persona) y su dirección se ponen después, una vez.
 
-**¿Por qué no puedo llamar al repartidor?** Por seguridad nadie da su número. Escríbele en la app o llama a soporte.
+**¿Puedo llamar al repartidor?** Sí, sin ver su número: con el viaje activo, toca el botón del teléfono junto a su nombre y marca el número de To'Latino que se abre. No se graba. Mira `llamar-sin-ver-el-numero.md`. Si no aparece el botón, escríbele en la app.
 
 **¿Cuánto cuesta?** El precio sale de la distancia que mide To'Latino entre la recogida y la entrega y lo ves antes de pedir.
+
+**¿Quién ve el detalle para el repartidor?** Solo el repartidor que lleva tu Mandao, mientras lo lleva. La otra persona no lo ve.
 
 ## English
 
@@ -52,17 +70,27 @@ Mandao takes something small from one place to another in your city with a To'La
 You can order it **with a return** (the driver comes back with something to the pickup place), **now** or **scheduled** (a window of up to
 2 hours), or let **the other person choose the time**. A scheduled Mandao can **repeat every week**.
 
+When you say what it is, you can leave a **note for the driver** (optional, up to 200 characters): for example «ring the bell twice». Only the driver
+carrying your Mandao sees it, while carrying it.
+
+**Every week:** the day before (when the window is 24 hours away or less), To'Latino orders that week's Mandao on its own: the same people, the same
+places, the same item, note, tip and card, at that day's price. We tell you if a week doesn't go out.
+
 ### Rules
 - **What can't be sent:** cash, weapons or ammunition, drugs, controlled or prescription medicine, alcohol or cigarettes, animals, and anything
   over 25 lb or that doesn't fit in a car. To order you accept the current list; if the list changes, you accept it again.
 - **Declared value:** up to **$100**. Mandao does not insure what you send: don't send anything worth more.
-- **The other person** gets a link to follow the delivery and, if you let them, to add their address or choose their time. The link expires after
+- **The other person** (`link-de-entrega.md`) gets a link to follow the delivery and, if you let them, to add their address or choose their time. The link expires after
   7 days (or 24 hours after it ends), stays on the first phone that opens it, and the address or time is added **only once**.
 - **The code to receive:** whoever receives has a 4-digit code (in their app or link). They say it only once they have their item in hand. If it is
   typed wrong 5 times, it locks and support resolves it.
 - **Your privacy:** nobody sees your phone or the other person's; you see their name and the last two digits («••23»). The driver sees the street
   and the distance before accepting, and the full address only while carrying your Mandao.
 - **Photos** (what you send, at pickup, at the door and on return) are private: you, the other person in their link and To'Latino see them.
+- **The photo of what you send** stays with your Mandao and is deleted with its photos after the days To'Latino sets. If you uploaded it and didn't
+  order the Mandao, it is deleted after 24 hours. You can upload up to **20 photos per hour**.
+- **The link and previews:** when the link is pasted in a chat (iMessage, WhatsApp), the preview doesn't open it: the link stays on the first phone
+  where the person really opens it.
 
 ### What happens in each case
 | Case | What happens |
@@ -74,11 +102,19 @@ You can order it **with a return** (the driver comes back with something to the 
 | You ordered a return and the first trip wasn't delivered | The return is canceled on its own. |
 | The code is typed wrong 5 times | It locks and support confirms the delivery. |
 | Mandao isn't in your city | It doesn't show in your app: it is turned on city by city. |
+| The other person has to add their address and the time, and adds only one | Nothing is saved and we tell them what's missing; their link still works to add both together. |
+| Your account is suspended or you deleted it | While it is suspended, your weekly Mandao doesn't go out (we tell you). If you delete it, it ends. |
+| You uploaded 20 photos in the last hour | The next one doesn't upload: wait a while and try again. |
+| A week's price is more than what you paid | That week doesn't go out, nothing is charged and we tell you; the next weeks go on (it goes out when the price comes back). |
+| You removed the person from your people, removed the card, the photo is gone or the list of items that can't be sent changed | The weekly Mandao ends and we tell you why. To keep it, order the Mandao again and check «Repeat every week». |
+| It was too late to set up the week | That week doesn't go out and we tell you; the next one goes on. |
 
 ### FAQ
 **Can I change what I ordered?** No: cancel it and order another. Only the window (if the other person chooses it) and their address are added
 later, once.
 
-**Why can't I call the driver?** For safety nobody shares their number. Write in the app or call support.
+**Can I call the driver?** Yes, without seeing their number: with the trip active, tap the phone button next to their name and dial the To'Latino number that opens. It is not recorded. See `llamar-sin-ver-el-numero.md`. If the button does not show, message them in the app.
 
 **How much does it cost?** The price comes from the distance To'Latino measures between pickup and drop-off, and you see it before ordering.
+
+**Who sees the note for the driver?** Only the driver carrying your Mandao, while carrying it. The other person doesn't see it.
