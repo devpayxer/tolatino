@@ -17,7 +17,7 @@ hasta 2 horas, o que tu cliente escoja la hora). Si tu cliente paga, en su link 
   nada de más de 25 lb o que no quepa en un carro. Aceptas la lista vigente en cada envío; si cambia, la vuelves a aceptar.
 - **Valor declarado:** hasta **$100**, sin seguro de la mercancía.
 - **Tu negocio necesita su dirección en el mapa** para mandar envíos.
-- **El link de tu cliente** vence a los 7 días (o 24 horas después de terminar), se queda en el primer teléfono que lo abre y su dirección u hora se
+- **El link de tu cliente** (`link-de-entrega.md`) vence a los 7 días (o 24 horas después de terminar), se queda en el primer teléfono que lo abre y su dirección u hora se
   ponen una sola vez. Puedes mandarlo de nuevo: el anterior deja de servir.
 - **El código para recibir:** quien recibe dice un código de 4 números al repartidor. Cuando el envío llega a tu negocio, el código lo ves tú.
 - **Privacidad:** el teléfono de tu cliente se guarda cifrado; en tu panel ves su nombre y «••23». La dirección que escribió tu cliente la ves solo
@@ -56,7 +56,7 @@ a window of up to 2 hours, or let your customer choose). If your customer pays, 
   over 25 lb or that doesn't fit in a car. You accept the current list on each delivery; if it changes, you accept it again.
 - **Declared value:** up to **$100**, with no insurance for the goods.
 - **Your business needs its address on the map** to send deliveries.
-- **Your customer's link** expires after 7 days (or 24 hours after it ends), stays on the first phone that opens it, and the address or time is
+- **Your customer's link** (`link-de-entrega.md`) expires after 7 days (or 24 hours after it ends), stays on the first phone that opens it, and the address or time is
   added only once. You can send it again: the old one stops working.
 - **The code to receive:** whoever receives tells the driver a 4-digit code. When the delivery comes to your business, you see the code.
 - **Privacy:** your customer's phone is stored encrypted; in your dashboard you see their name and «••23». The address your customer typed shows

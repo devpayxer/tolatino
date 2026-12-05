@@ -1,12 +1,13 @@
 # Super Admin › Pagos a repartidores · Driver payouts
 
-_Pantallas: Super Admin › Pagos a repartidores (todavía sin pantalla), Planes › Ingresos › Conciliación y alertas del dinero, Sistema › Configuración › Dinero y
+_Pantallas: Super Admin › Repartidores › **Pagos y costos** (pagos fallidos y costos del mes: Connect y llamadas), Transacciones › Envíos y Mandao (devolver, ajustar y reclamar, en el detalle del envío), Planes › Ingresos › Conciliación y alertas del dinero, Sistema › Configuración › Dinero y
 Sistema › Interruptores («repartidor.dinero», «repartidor.cobrar_ahora»). Permiso: ver con «Transacciones: ver»; devolver, ajustar, reclamar y pausar
-con «Transacciones: aprobar». Versión: 4 dic 2026. Audiencia: equipo. Tema: equipo._
+con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
-- **Cargos y transferencias separados.** Cada tramo de un repartidor independiente se cobra a To'Latino (no a un negocio): se **retiene** al pedir, se
-  **cobra** cuando el repartidor recoge («Recogí») y se **suelta** si nadie lo tomó. Sin repartidor, la base no deja cobrar. Lo que paga el cliente y lo
+- **Cargos y transferencias separados.** Cada tramo de un repartidor independiente se cobra a To'Latino (no a un negocio): se **retiene** al pedir y se **suelta** si nadie lo tomó. Sin repartidor, la base no deja cobrar. Hoy nada captura ese cobro al «Recogí»: lo que sí se
+  captura y se asienta son la propina (al «Entregado»; si el banco no contesta, el barrido la reintenta) y el cargo de cancelación de un Mandao con el repartidor en
+  camino. Un viaje sin cobro capturado le dice «Por confirmar» al repartidor, sin cifra, y la vuelta de un envío no entregado todavía no crea su cobro. Lo que paga el cliente y lo
   que gana el repartidor salen de la cotización que guardó la base (Tarifas); nadie los escribe.
 - **El libro del repartidor** (solo inserción): cada entrega, propina, vuelta, cancelación, pago, cargo de «Cobrar ahora», pago fallido, ajuste y reclamo
   es un asiento que nunca se edita ni se borra. **El saldo es la suma del libro** (lo calcula la base al escribir cada asiento); nunca baja de cero.
@@ -44,13 +45,13 @@ con «Transacciones: aprobar». Versión: 4 dic 2026. Audiencia: equipo. Tema: e
 
 ## English
 
-_Screens: Super Admin › Driver payouts (no screen yet), Plans › Revenue › Reconciliation and money alerts, System › Settings › Money and System ›
+_Screens: Super Admin › Drivers › **Payouts and costs** (failed payouts and the month's costs: Connect and calls), Transactions › Deliveries and Mandao (refund, adjust and claw back, in the delivery detail), Plans › Revenue › Reconciliation and money alerts, System › Settings › Money and System ›
 Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view with «Transactions: view»; refund, adjust, claw back and pause with
-«Transactions: approve». Version: Dec 4, 2026._
+«Transactions: approve». Version: Dec 5, 2026._
 
 ### What it does
-- **Separate charges and transfers.** Each leg of an independent driver is charged to To'Latino (not to a business): it is **held** when ordered,
-  **charged** when the driver picks it up («Picked up») and **released** if nobody took it. Without a driver the database does not allow a charge. What
+- **Separate charges and transfers.** Each leg of an independent driver is charged to To'Latino (not to a business): it is **held** when ordered and **released** if nobody took it. Without a driver the database does not allow a charge. Today nothing captures that charge at «Picked up»: what is
+  captured and posted is the tip (at «Delivered»; if the bank does not answer, the sweep retries it) and the cancellation fee of a Mandao with the driver on the way. A trip with no captured charge shows the driver "To confirm", with no figure, and the return of an undelivered delivery does not create its charge yet. What
   the customer pays and what the driver earns come from the quote the database saved (Rates); nobody types them.
 - **The driver ledger** (insert-only): every delivery, tip, return, cancellation, payout, «Cash out now» fee, failed payout, adjustment and clawback is an
   entry that is never edited or deleted. **The balance is the sum of the ledger** (the database computes it as each entry is written); it never goes

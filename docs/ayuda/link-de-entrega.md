@@ -1,0 +1,91 @@
+# El link de tu envío o Mandao · The link for your delivery or Mandao
+
+_Pantallas: el link que recibe la otra persona de un Mandao o el cliente de un Envío de un negocio (`/envio/…`), y de dónde sale: To'Latino › Mandao (**Reenviar link**, **Compartir**) y Panel › Envíos. Sin cuenta. Teléfono. Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
+
+## Qué hace
+Cuando alguien te manda algo con To'Latino, recibes un **link** (por mensaje de texto) para ver el envío **sin crear una cuenta ni bajar la app**.
+Lo ves igual en el teléfono y en la computadora.
+- **Qué ves:** quién te lo manda (su nombre corto, o el negocio), qué es, la hora o la ventana, y los pasos del envío con su estado (Buscando
+  repartidor · Recogido · En camino · Entregado). El nombre del repartidor y su vehículo salen **solo mientras lleva tu envío**.
+- **Tu código para recibir:** un código de 4 números que le dices al repartidor cuando tienes lo tuyo en la mano. Si lo manda otra persona, el repartidor
+  también te enseña el suyo: entrégale solo si coincide.
+- **Poner tu dirección y tu hora, si te lo dejaron:** quien lo pidió puede dejarte escoger **dónde** te lo llevan y **cuándo** (una ventana de hasta 2
+  horas). Lo haces desde el link y tocas **Confirmar**. Hasta entonces el envío espera.
+- **Llamar al repartidor:** el botón del teléfono llama sin que ninguno vea el número del otro (mira «Llamar al repartidor sin ver su número»).
+- **Precio:** solo lo ves si a ti te toca pagar.
+- **Nunca ves** el teléfono de quien lo pidió ni su dirección; ellos tampoco ven tu teléfono.
+
+## Cómo se usa
+1. Abre el link del mensaje. No te pide nada para entrar.
+2. Si falta tu dirección o tu hora, escríbelas y toca **Confirmar**. Te avisamos cuando el repartidor salga.
+3. Cuando llegue, dale tu código (o compáralo con el que te enseña).
+4. Al terminar ves **Entregado** (o **Devuelto** si nadie recibió). En un Mandao, el link te invita a bajar To'Latino si también quieres mandar algo.
+
+## Qué pasa en cada caso
+| Caso | Qué pasa |
+|---|---|
+| Abres el link en **otro teléfono** distinto al primero | No abre: «Este link ya no abre». El link se queda en el **primer teléfono** que lo abre. Pídele a quien te lo mandó que lo vuelva a enviar. |
+| El link venció | Dura **7 días**, o hasta **24 horas después** de terminar el envío. Después: «Este link ya no abre.» |
+| Quien lo pidió te lo manda otra vez | El link anterior **deja de servir** y el nuevo funciona en el primer teléfono que lo abra. Puede mandarlo hasta 5 veces al día. |
+| Ya pusiste tu dirección y tu hora | Se ponen **una sola vez**. Después el link solo sigue el envío. Si te equivocaste, avísale a quien lo pidió. |
+| Tu dirección queda muy lejos | Hay una distancia máxima por ciudad; si pasa de ahí, no se guarda y te lo dice. |
+| No pones tu dirección u hora | El envío **espera**: nadie lo recoge hasta que las pongas. |
+| Nadie recibe | El repartidor espera 5 minutos y lo devuelve al lugar de recogida, con una foto. Ves **Devuelto**. |
+| Quien lo pidió lo cancela | Ves **Cancelado**. |
+| Es un link de **Compartir** | Solo sirve para **seguir** el envío: no pone dirección ni hora, no tiene código y no llama. |
+
+## Preguntas frecuentes
+**¿Tengo que bajar la app?** No. El link funciona en el navegador. Solo si quieres mandar algo tú, la baja.
+
+**¿Por qué mi link «ya no abre»?** Porque venció, lo abriste primero en otro teléfono, o quien lo pidió mandó uno nuevo. Pídele que lo reenvíe.
+
+**¿Quién ve las fotos del envío?** Quien lo pidió, tú en tu link y To'Latino. Son privadas.
+
+**¿Puedo cambiar la dirección después?** No desde el link: se pone una vez. Avísale a quien lo pidió.
+
+**¿Dónde veo el estado de un Mandao que yo pedí?** En To'Latino › Mandao. Mira «Mandao: mandar algo de persona a persona».
+
+## English
+
+### What it does
+When someone sends you something with To'Latino, you get a **link** (by text message) to see the delivery **without creating an account or installing the
+app**. It looks the same on a phone and on a computer.
+- **What you see:** who is sending it (their short name, or the business), what it is, the time or window, and the delivery steps with their status
+  (Finding a driver · Picked up · On the way · Delivered). The driver's name and vehicle show **only while they are carrying your delivery**.
+- **Your code to receive:** a 4-digit code you tell the driver when you have your item in hand. If someone else is sending it, the driver also shows you
+  theirs: hand it over only if it matches.
+- **Setting your address and time, if you were allowed:** whoever ordered can let you choose **where** it is brought and **when** (a window of up to 2
+  hours). You do it from the link and tap **Confirm**. Until then the delivery waits.
+- **Calling the driver:** the phone button calls without either of you seeing the other's number (see "Call the driver without seeing their number").
+- **Price:** you only see it if you are the one who pays.
+- **You never see** the phone or address of whoever ordered; they do not see your phone either.
+
+### How to use it
+1. Open the link in the message. It asks nothing to get in.
+2. If your address or time is missing, enter them and tap **Confirm**. We let you know when the driver leaves.
+3. When they arrive, give them your code (or compare it with the one they show you).
+4. When it ends you see **Delivered** (or **Returned** if nobody received). For a Mandao, the link invites you to get To'Latino if you also want to send something.
+
+### What happens in each case
+| Case | What happens |
+|---|---|
+| You open the link on a **different phone** than the first one | It does not open: "This link no longer opens". The link stays on the **first phone** that opens it. Ask whoever sent it to send it again. |
+| The link expired | It lasts **7 days**, or until **24 hours after** the delivery ends. After that: "This link no longer opens." |
+| Whoever ordered sends it to you again | The previous link **stops working** and the new one works on the first phone that opens it. They can send it up to 5 times a day. |
+| You already set your address and time | They are set **only once**. After that the link only follows the delivery. If you made a mistake, tell whoever ordered. |
+| Your address is too far | There is a maximum distance per city; beyond it, it is not saved and you are told. |
+| You do not set your address or time | The delivery **waits**: nobody picks it up until you do. |
+| Nobody receives | The driver waits 5 minutes and takes it back to the pickup place, with a photo. You see **Returned**. |
+| Whoever ordered cancels it | You see **Cancelled**. |
+| It is a **Share** link | It only **follows** the delivery: it sets no address or time, has no code and does not call. |
+
+### FAQ
+**Do I have to install the app?** No. The link works in the browser. Only if you want to send something yourself, you install it.
+
+**Why does my link "no longer open"?** Because it expired, you opened it first on another phone, or whoever ordered sent a new one. Ask them to resend it.
+
+**Who sees the delivery photos?** Whoever ordered, you in your link and To'Latino. They are private.
+
+**Can I change the address later?** Not from the link: it is set once. Tell whoever ordered.
+
+**Where do I see the status of a Mandao I ordered?** In To'Latino › Mandao. See "Mandao: send something person to person".
