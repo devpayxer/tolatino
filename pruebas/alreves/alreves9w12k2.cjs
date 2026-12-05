@@ -16,7 +16,11 @@ const casos = [
   ['mandaoSoltandoDiceLaVerdad', W, 'join delivery_legs l on l.operation_id = o.id and l.seq > 1', 'join delivery_legs l on l.operation_id = o.id', 'cuenta la ida también'],
   ['mandaoSoltandoDiceLaVerdad', W, 'sh.requested_by = $2::uuid', 'sh.requested_by is not null', 'se mira el Mandao de cualquiera'],
   ['mandaoSoltandoDiceLaVerdad', V, 'soltando: !!o.soltando', 'soltando: false', 'la vista no lo pasa'],
-  ['mandaoSoltandoDiceLaVerdad', PG, 's?.estado === "sin_repartidor" && s.vuelta && !s.retenido ? await vueltaRetenida(u.id, n) : false', 'false', 'la página no le pregunta al servidor'],
+  ['mandaoSoltandoDiceLaVerdad', PG, 's?.estado === "sin_repartidor" && s.vuelta && !s.retenido ? await vueltaRetenida(u.id, n) : null', 'null', 'la página no le pregunta al servidor'],
+  // Revisión Opus de 9w-12k2: la vuelta que el barrido ya no suelta.
+  ['mandaoSoltandoDiceLaVerdad', W, "c.failure_code = 'soltar:dejada' or (c.status = 'pending' and c.pi is null)", "false", 'la vuelta trabada dice «en unos minutos»'],
+  ['mandaoSoltandoDiceLaVerdad', W, "and c.kind = 'leg' and not c.after_delivery", "", 'cuenta cobros que el barrido no suelta'],
+  ['mandaoSoltandoDiceLaVerdad', PG, 'vistaSeg(vu === "trabada" ? { ...s, retenido: true } : s, e', 'vistaSeg(s, e', 'con la vuelta trabada no dice que el equipo lo revisa'],
   ['mandaoSoltandoDiceLaVerdad', P, 'sin_repartidor: s.soltando && !s.retenido ? E2("No encontramos repartidor. Estamos soltando', 'sin_repartidor: false ? E2("No encontramos repartidor. Estamos soltando', 'con la vuelta retenida dice «se soltó»'],
   // «Resolver a mano» sobre lo propio; la corrida en inglés.
   ['adminAManoNoSobreLoPropio', D, 'x.mano = false; }', 'void x; }', 'se ofrece sobre el dinero propio'],

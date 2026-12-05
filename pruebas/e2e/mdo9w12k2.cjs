@@ -86,16 +86,22 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
     const a = await pedido('Ana Vuelta', { vuelta: true });
     ok(await nadie(a.leg) === 'no_driver' && (await vivos(a.dos)).length === 1, 'nadie tomó la ida; la vuelta sigue retenida');
     const sA = await seg(a.numero), vA = { mandao: [], llamar: false, soltando: await VU.vueltaRetenida(pide, a.numero) };
-    ok(sA.estado === 'sin_repartidor' && sA.vuelta && sA.retenido === false && vA.soltando === true, `el servidor dice «soltando» (retenido de la ida ${sA.retenido}, vuelta retenida ${vA.soltando})`);
-    ok(V.vistaSeg(sA, null, vA).soltando === true && V.vistaSeg(sA, null, { mandao: [], llamar: false }).soltando === false, 'la vista lo pasa a la pantalla (y sin dato, no)');
-    ok(await VU.vueltaRetenida(uIndep, a.numero) === false && await VU.vueltaRetenida(pide, 'MD-1; drop') === false, 'solo de quien pide, y con el número bien formado');
+    ok(sA.estado === 'sin_repartidor' && sA.vuelta && sA.retenido === false && vA.soltando === 'soltando', `el servidor dice «soltando» (retenido de la ida ${sA.retenido}, vuelta retenida ${vA.soltando})`);
+    ok(V.vistaSeg(sA, null, { ...vA, soltando: vA.soltando === 'soltando' }).soltando === true && V.vistaSeg(sA, null, { mandao: [], llamar: false }).soltando === false, 'la vista lo pasa a la pantalla (y sin dato, no)');
+    ok(await VU.vueltaRetenida(uIndep, a.numero) === null && await VU.vueltaRetenida(pide, 'MD-1; drop') === null, 'solo de quien pide, y con el número bien formado');
     await quieta(a.leg); await MB.barrerMandao();
-    ok((await vivos(a.dos)).length === 0 && await VU.vueltaRetenida(pide, a.numero) === false, 'pasados 2 minutos el barrido la suelta: ya no hay nada retenido (el texto de siempre)');
+    ok((await vivos(a.dos)).length === 0 && await VU.vueltaRetenida(pide, a.numero) === null, 'pasados 2 minutos el barrido la suelta: ya no hay nada retenido (el texto de siempre)');
     const sA2 = await seg(a.numero);
-    ok(V.vistaSeg(sA2, null, { mandao: [], llamar: false, soltando: await VU.vueltaRetenida(pide, a.numero) }).soltando === false, 'ya soltada: «soltando» es falso');
+    ok(V.vistaSeg(sA2, null, { mandao: [], llamar: false, soltando: (await VU.vueltaRetenida(pide, a.numero)) === 'soltando' }).soltando === false, 'ya soltada: «soltando» es falso');
     // Sin vuelta: la ida se soltó y no hay nada que esperar.
     const s0 = await pedido('Sara Sola'); await nadie(s0.leg);
-    ok(await VU.vueltaRetenida(pide, s0.numero) === false, 'sin vuelta: nada que soltar');
+    ok(await VU.vueltaRetenida(pide, s0.numero) === null, 'sin vuelta: nada que soltar');
+    // Revisión Opus: si soltar la vuelta falla (soltar:dejada), el barrido no la reintenta: «trabada», nunca «en unos minutos» para siempre.
+    const t = await pedido('Tito Trabado', { vuelta: true }); await nadie(t.leg);
+    await suelta(`update leg_charges set failure_code = 'soltar:dejada' where leg_id = $1::bigint and status in ('held', 'pending')`, [t.dos]);
+    ok(await VU.vueltaRetenida(pide, t.numero) === 'trabada', 'la vuelta que el barrido ya no suelta: «trabada» (el equipo lo revisa)');
+    await quieta(t.leg); await MB.barrerMandao();
+    ok(await VU.vueltaRetenida(pide, t.numero) === 'trabada', 'y el barrido no la cambia a «soltando»');
   } catch (e) {
     fallas++; console.log(`  ✗ la prueba se cayó: ${e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : e}`);
   } finally {

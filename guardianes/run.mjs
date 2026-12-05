@@ -30934,8 +30934,9 @@ const guardianes = {
   mandaoSoltandoDiceLaVerdad() {
     const G = "mandaoSoltandoDiceLaVerdad", W = "apps/web/lib/mandao-vuelta.ts", V = "apps/web/lib/mandao-vista.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx", PG = "apps/web/app/(app)/mandao/page.tsx";
     if (!/l\.seq > 1/.test(sinComent(W)) || !/c\.status in \('pending', 'held'\)/.test(sinComent(W)) || !/sh\.requested_by = \$2::uuid/.test(sinComent(W))) falla(G, W, 0, "vueltaRetenida: un cobro pendiente o retenido de un tramo posterior, solo de quien pide");
+    if (!/c\.kind = 'leg' and not c\.after_delivery/.test(sinComent(W)) || !/c\.failure_code = 'soltar:dejada' or \(c\.status = 'pending' and c\.pi is null\)/.test(sinComent(W)) || !/r\?\.trabada \? "trabada"/.test(sinComent(W))) falla(G, W, 0, "vueltaRetenida: lo que el barrido ya no suelta (soltar:dejada, pendiente sin pago) es «trabada», no «soltando»");
     if (!/soltando: !!o\.soltando/.test(sinComent(V))) falla(G, V, 0, "vistaSeg pasa «soltando» a la pantalla");
-    if (!/s\?\.estado === "sin_repartidor" && s\.vuelta && !s\.retenido \? await vueltaRetenida\(u\.id, n\) : false/.test(sinComent(PG)) || !/llamar, soltando \}/.test(sinComent(PG))) falla(G, PG, 0, "la página le pregunta al servidor y se lo pasa a vistaSeg");
+    if (!/s\?\.estado === "sin_repartidor" && s\.vuelta && !s\.retenido \? await vueltaRetenida\(u\.id, n\) : null, soltando = vu === "soltando"/.test(sinComent(PG)) || !/vistaSeg\(vu === "trabada" \? \{ \.\.\.s, retenido: true \} : s, e/.test(sinComent(PG)) || !/llamar, soltando \}/.test(sinComent(PG))) falla(G, PG, 0, "la página le pregunta al servidor y se lo pasa a vistaSeg");
     if (!/sin_repartidor: s\.soltando && !s\.retenido \? E2\("No encontramos repartidor\. Estamos soltando/.test(sinComent(P))) falla(G, P, 0, "el seguimiento dice «Estamos soltando» mientras la vuelta sigue retenida");
   },
 
