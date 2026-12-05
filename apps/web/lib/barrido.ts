@@ -146,6 +146,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // del mes contra su aviso. Con «repartidor.dinero» apagado no hay nada que hacer (la base no deja crear cobros ni pagos).
         ["pagosRepartidor", async () => (await import("./repartidor-dinero")).barrerPagos()],
         ["costoConnect", async () => (await import("./repartidor-dinero")).costoConnect()],
+        // 9w-12j3 · Los ajustes al saldo por aprobar que nadie decidió en reparto_ajuste_vence_dias quedan vencidos (no entran al libro; nada se borra).
+        ["ajustesVencer", async () => (await import("./repartidor-dinero")).vencerAjustes()],
         // 9w-5 · Los papeles del independiente: vence lo que pasó su fecha y PAUSA a quien se quedó sin papeles, avisa a 30, 7 y 1 día, manda el aviso
         // final de las decisiones adversas cuya espera terminó y purga los archivos que ya no valen (docs_rep_retener_dias).
         ["papeles", async () => (await import("./repartidor-papeles")).barrerPapeles()],
@@ -171,6 +173,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["reporteDiario", async () => (await import("./reporte-diario")).barrerReporteDiario()],
         ["buscarVocab", async () => (await import("./buscar")).vocabularioAlDia()],
         ["topes", async () => (await import("./topes")).purgarTopes()],
+        // 9w-12j3 · El tope por conexión de los links de Envíos y Mandao: las huellas de conexión de más de 2 horas se purgan (link_ip_counts, 0295).
+        ["linksConexion", async () => (await import("./link-ip")).purgarConexiones()],
         // 9d · Tus datos: la purga de las cuentas a los 30 días por el mapa (D5), armar los archivos pedidos (Descargar mis datos y el del negocio)
         // y sacar del almacén lo bajado o vencido, y las retenciones de Configuración › Retención (escaneos, documento del reclamo, sesiones,
         // búsquedas y códigos de entrada).

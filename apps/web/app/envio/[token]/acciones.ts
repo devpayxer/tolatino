@@ -3,6 +3,7 @@ import { dispositivo } from "@/lib/cuenta";
 import { pedirLlamadaDesdeLink } from "@/lib/llamada";
 import { ventanaISO } from "@/lib/mandao-vista";
 import { dentroDelTope } from "@/lib/topes";
+import { conexionFallo, conexionLink, conexionPasa, ESPERA_CONEXION } from "@/lib/link-ip";
 import { headers } from "next/headers";
 import { actuarLink, mirarLink, verLink, type Lugar } from "@/lib/reparto-envios";
 
@@ -17,12 +18,18 @@ const FIN = no("Este link ya no sirve.", "This link no longer works.");
 const ROBOT = /bot\b|bot\/|crawl|spider|slurp|facebookexternalhit|facebot|whatsapp|telegram|slack|discord|twitter|skype|linkedin|embedly|pinterest|vkshare|iframely|outbrain|redditbot|applebot|google-?(?:read|inspection)|yahoo|bingpreview|mastodon|signal|viber|line\/|kakaotalk|snapchat|preview/i;
 
 /* 9w-12c · Abrir el link (atarlo a ESTE dispositivo): solo lo pide el navegador de la persona con la página a la vista (EnvioLink), nunca el GET de la página
-   (una vista previa también hace GET: guardián linkVistaPreviaNoAta). Un robot conocido no lo abre. */
-export async function lkAbrir(token: string): Promise<{ ok: boolean }> {
+   (una vista previa también hace GET: guardián linkVistaPreviaNoAta). Un robot conocido no lo abre.
+   9w-12j3 · Cada acción de un link pasa ANTES por el tope de su conexión (lib/link-ip.ts: intentos fallidos en la hora y acciones por minuto) y un link
+   que no abre suma un intento fallido a esa conexión. Guardián linkTopePorConexion. */
+export async function lkAbrir(token: string): Promise<{ ok: boolean; espera?: Bi }> {
   const disp = await dispositivo(false);
   if (!disp || !TOKEN.test(String(token ?? ""))) return { ok: false };
   if (ROBOT.test((await headers()).get("user-agent") ?? "")) return { ok: false };
-  return { ok: (await verLink(String(token), disp)).ok };
+  const ip = await conexionLink(), paso = await conexionPasa(ip, true);
+  if (paso !== "ok") return { ok: false, espera: ESPERA_CONEXION[paso] };
+  const ok = (await verLink(String(token), disp)).ok;
+  if (!ok) await conexionFallo(ip);
+  return { ok };
 }
 
 /* 9w-12h2 (M6) · Confirmar cotiza en el servidor (la ruta de cada tramo): hasta CONFIRMAR_MIN intentos por link en un minuto (la clave es la huella del
@@ -34,7 +41,9 @@ const CONFIRMAR_MIN = 10;
 export async function lkConfirmar(token: string, d: { calle?: string; apto?: string; zip?: string; notas?: string; lat?: number; lng?: number; dia?: string; hora?: number }): Promise<{ ok: true } | { ok: false; msg: Bi }> {
   const disp = await dispositivo(false);
   if (!disp || !TOKEN.test(String(token ?? ""))) return FIN;
-  if ((await mirarLink(String(token), disp)) !== "suyo") return FIN;
+  const ip = await conexionLink(), paso = await conexionPasa(ip, true);
+  if (paso !== "ok") return { ok: false, msg: ESPERA_CONEXION[paso] };
+  if ((await mirarLink(String(token), disp)) !== "suyo") { await conexionFallo(ip); return FIN; }
   if (!(await dentroDelTope("link_confirmar", `link:${token}`, CONFIRMAR_MIN))) return no("Muchos intentos seguidos. Espera un minuto.", "Too many tries in a row. Wait a minute.");
   const lugar: Lugar | null = d.calle && Number.isFinite(d.lat) && Number.isFinite(d.lng)
     ? { calle: String(d.calle).slice(0, 120), apto: d.apto ? String(d.apto).slice(0, 20) : null, zip: String(d.zip ?? ""), notas: d.notas ? String(d.notas).slice(0, 160) : null, punto: { lat: Number(d.lat), lng: Number(d.lng) } } : null;
@@ -46,6 +55,9 @@ export async function lkConfirmar(token: string, d: { calle?: string; apto?: str
 export async function lkLlamar(token: string, tramo: string): Promise<{ ok: true; numero: string } | { ok: false; msg: Bi }> {
   const disp = await dispositivo(false);
   if (!disp || !TOKEN.test(String(token ?? "")) || !/^\d{1,18}$/.test(String(tramo ?? ""))) return FIN;
+  const ip = await conexionLink(), paso = await conexionPasa(ip, true);
+  if (paso !== "ok") return { ok: false, msg: ESPERA_CONEXION[paso] };
+  if ((await mirarLink(String(token), disp)) !== "suyo") { await conexionFallo(ip); return FIN; }
   const r = await pedirLlamadaDesdeLink(String(token), disp, String(tramo));
   return r.ok ? { ok: true, numero: r.numero } : r;
 }

@@ -5338,9 +5338,10 @@ const guardianes = {
     const ml = cuerpoFn(sinComent(L), "mirarLink");
     if (!ml || /\bupdate\b|\binsert\b|link_abrir|link_actuar/.test(ml)) falla(G, L, 0, "mirarLink solo mira el link (un select): no lo ata ni escribe nada");
     const pg = sinComent(PG);
-    if (!/const m = await mirarLink\(token, disp\);\s*const r = m === "suyo" && disp \? await verLink\(token, disp\) : null;/.test(pg) || (pg.match(/\bverLink\(/g) ?? []).length !== 1) falla(G, PG, 0, "el GET de la página no ata el link: verLink solo si mirarLink dice que ya es de este dispositivo");
+    // 9w-12j3 · Con el tope por conexión (lib/link-ip.ts) delante: la conexión bloqueada no mira el link, y uno que no abre suma un fallo; lo demás igual.
+    if (!/(?:const m = await mirarLink\(token, disp\);|const m = espera \? "no" : await mirarLink\(token, disp\);\s*if \(!espera && m === "no"\) await conexionFallo\(ip\);)\s*const r = m === "suyo" && disp \? await verLink\(token, disp\) : null;/.test(pg) || (pg.match(/\bverLink\(/g) ?? []).length !== 1) falla(G, PG, 0, "el GET de la página no ata el link: verLink solo si mirarLink dice que ya es de este dispositivo");
     const ab = cuerpoFn(sinComent(AC), "lkAbrir");
-    if (!/if \(ROBOT\.test\(\(await headers\(\)\)\.get\("user-agent"\) \?\? ""\)\) return \{ ok: false \};\s*return \{ ok: \(await verLink\(String\(token\), disp\)\)\.ok \};/.test(ab)) falla(G, AC, 0, "lkAbrir: un robot (user-agent) no abre el link; solo después se ata con verLink");
+    if (!/if \(ROBOT\.test\(\(await headers\(\)\)\.get\("user-agent"\) \?\? ""\)\) return \{ ok: false \};\s*(?:return \{ ok: \(await verLink\(String\(token\), disp\)\)\.ok \};|const ip = await conexionLink\(\), paso = await conexionPasa\(ip, true\);\s*if \(paso !== "ok"\) return \{ ok: false, espera: ESPERA_CONEXION\[paso\] \};\s*const ok = \(await verLink\(String\(token\), disp\)\)\.ok;)/.test(ab)) falla(G, AC, 0, "lkAbrir: un robot (user-agent) no abre el link; solo después se ata con verLink");
     if (!/facebookexternalhit/.test(sinComent(AC)) || !/whatsapp/.test(sinComent(AC)) || !/telegram/.test(sinComent(AC))) falla(G, AC, 0, "ROBOT reconoce al menos las vistas previas de Facebook, WhatsApp y Telegram");
     const el = sinComent(EL);
     if (!/if \(hecho \|\| document\.visibilityState !== "visible"\) return;/.test(el) || !/void lkAbrir\(token\)/.test(el)) falla(G, EL, 0, "EnvioLink abre el link libre desde el navegador de la persona, con la página a la vista");
@@ -30301,7 +30302,7 @@ const guardianes = {
     const G = "linkValidaAntesDeContar", K = "apps/web/app/envio/[token]/acciones.ts";
     if (!existsSync(K)) return falla(G, K, 0, "falta");
     const f = cuerpoFn(sinComent(K), "lkConfirmar");
-    const iFmt = f.indexOf('if (!disp || !TOKEN.test(String(token ?? ""))) return FIN;'), iVivo = f.indexOf('if ((await mirarLink(String(token), disp)) !== "suyo") return FIN;'), iTope = f.indexOf("dentroDelTope(");
+    const iFmt = f.indexOf('if (!disp || !TOKEN.test(String(token ?? ""))) return FIN;'), iVivo = f.search(/if \(\(await mirarLink\(String\(token\), disp\)\) !== "suyo"\) (?:return FIN;|\{ await conexionFallo\(ip\); return FIN; \})/), iTope = f.indexOf("dentroDelTope(");
     if (iFmt < 0 || iVivo < 0 || iTope < 0 || !(iFmt < iVivo && iVivo < iTope)) falla(G, K, 0, "lkConfirmar: el formato y el link vivo de este dispositivo ANTES de contar el tope");
   },
 
@@ -30375,6 +30376,81 @@ const guardianes = {
       || !/create trigger driver_adjust_requests_no_se_borra before delete on driver_adjust_requests/.test(todo)) falla(G, MIG, 0, "el trigger del libro, la otra persona en el pedido y nada se borra");
     const k = catalogoConfig().find((x) => x.k === "reparto_ajuste_dia_cents");
     if (!k || k.a < 0 || k.b > 1000000 || k.d > k.b) falla(G, MIG, 0, "config_keys: reparto_ajuste_dia_cents con sus límites");
+  },
+
+  /* 5 dic (9w-12j3; LAUNCH «Límite por IP para abrir y actuar sobre links de Envíos y Mandao») · linkTopePorConexion: los links /envio/<token> (sin cuenta)
+     tienen tope por CONEXIÓN además del de cada link: (1) la página y cada acción (lkAbrir, lkConfirmar, lkLlamar) preguntan a su conexión ANTES de mirar el
+     link (la página sin sumar; las acciones suman una) y un link que no abre suma un intento fallido a esa conexión; (2) la IP nunca se guarda: lib/link-ip.ts
+     la lee de ipCliente (X-Real-IP de nginx), de IPv6 solo la red /64, y a la base solo va su huella (huella(`link-ip:…`), HMAC con la llave del entorno);
+     (3) la base: link_ip_counts sin columna de IP (ip_hash de 64 hex), los dos topes de Configuración con límites, la ventana de una hora, y la purga a
+     las 2 horas en el barrido; (4) su fila en el mapa de datos (sinPersona). Al revés: alreves9w12j3. */
+  linkTopePorConexion() {
+    const G = "linkTopePorConexion", LI = "apps/web/lib/link-ip.ts", K = "apps/web/app/envio/[token]/acciones.ts", PG = "apps/web/app/envio/[token]/page.tsx", BA = "apps/web/lib/barrido.ts", MIG = "packages/db/migrations";
+    for (const f of [LI, K, PG, BA]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const li = sinComent(LI), cx = cuerpoFn(li, "conexionLink");
+    if (!/const ip = await ipCliente\(\), red = ip \? redDeIp\(ip\) : null;\s+if \(!red && process\.env\.TOLATINO_ENTORNO === "produccion"\) return huella\("link-ip:sin-ip"\);\s+return red \? huella\(`link-ip:\$\{red\}`\) : null;/.test(cx)) falla(G, LI, 0, "conexionLink: la IP de ipCliente, su red y a la base solo su huella (huella(`link-ip:…`)); en producción, sin IP no queda sin tope (la huella compartida «sin-ip»)");
+    if (!/return `v6:\$\{g\.slice\(0, 4\)/.test(cuerpoFn(li, "redDeIp"))) falla(G, LI, 0, "redDeIp: de IPv6 solo la red /64 (las cuatro primeras partes)");
+    const qs = [...li.matchAll(/\.query(?:<[^>]*>)?\(`([^`]*)`(?:, (\[[^\]]*\]))?\)/g)];
+    if (qs.length < 3 || qs.some((m) => !/^select link_ip_(pasa\(\$1, \$2\)|fallo\(\$1\)|purgar\(\)) /.test(m[1] + " ") || /\bip\b/.test(m[2] ?? ""))) falla(G, LI, 0, "a la base solo van link_ip_pasa, link_ip_fallo y link_ip_purgar, con la huella (h), nunca la IP");
+    if (!/if \(!h\) return "ok";/.test(cuerpoFn(li, "conexionPasa")) || !/catch \{\s+return "fallos";/.test(cuerpoFn(li, "conexionPasa"))) falla(G, LI, 0, "conexionPasa: sin IP no hay tope; si la base no responde, no pasa (cerrado)");
+    const k = sinComent(K);
+    for (const [fn, mira] of [["lkAbrir", "await verLink(String(token), disp)"], ["lkConfirmar", "await mirarLink(String(token), disp)"], ["lkLlamar", "await mirarLink(String(token), disp)"]]) {
+      const b = cuerpoFn(k, fn), iP = b.indexOf("const ip = await conexionLink(), paso = await conexionPasa(ip, true);"), iN = b.indexOf('if (paso !== "ok") return'), iM = b.indexOf(mira);
+      if (iP < 0 || iN < 0 || iM < 0 || !(iP < iN && iN < iM)) falla(G, K, 0, `${fn}: la conexión pasa (y suma una acción) ANTES de mirar el link`);
+      if (!/await conexionFallo\(ip\)/.test(b.slice(iM))) falla(G, K, 0, `${fn}: un link que no abre suma un intento fallido a su conexión`);
+    }
+    if (!/if \(\(await mirarLink\(String\(token\), disp\)\) !== "suyo"\) \{ await conexionFallo\(ip\); return FIN; \}\s+const r = await pedirLlamadaDesdeLink\(/.test(cuerpoFn(k, "lkLlamar"))) falla(G, K, 0, "lkLlamar: solo un link vivo de este teléfono llama (y el que no, suma un fallo)");
+    const pg = sinComent(PG);
+    if (!/const ip = await conexionLink\(\), espera = \(await conexionPasa\(ip, false\)\) === "fallos";\s+const m = espera \? "no" : await mirarLink\(token, disp\);\s+if \(!espera && m === "no"\) await conexionFallo\(ip\);/.test(pg)) falla(G, PG, 0, "la página: la conexión antes de mirar el link (sin sumar) y un link que no abre suma un fallo");
+    const ps = ultimaFn("link_ip_pasa"), pu = ultimaFn("link_ip_purgar");
+    if (!/where kind = 'fallo' and ip_hash = p_ip and window_start > clock_timestamp\(\) - interval '1 hour';\s+if f >= cfg_int\('link_ip_fallos_hora'\) then return 'fallos'; end if;/.test(ps) || !/if k > cfg_int\('link_ip_acciones_min'\) then return 'acciones'; end if;/.test(ps))
+      falla(G, MIG, 0, "link_ip_pasa: los fallos de la última hora y las acciones del minuto contra Configuración");
+    if (!/delete from link_ip_counts where window_start < clock_timestamp\(\) - interval '2 hours'/.test(pu)) falla(G, MIG, 0, "link_ip_purgar: lo de más de 2 horas se purga");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const tb = /create unlogged table if not exists link_ip_counts \(([\s\S]*?)\n\);/.exec(todo)?.[1] ?? "";
+    if (!tb || !/ip_hash\s+text not null check \(ip_hash ~ '\^\[0-9a-f\]\{64\}\$'\)/.test(tb) || /^\s*(ip|ip_addr|address|user_id|phone)\b/m.test(tb)) falla(G, MIG, 0, "link_ip_counts: solo la huella de la conexión (64 hex), sin IP, sin persona");
+    for (const [kk, mn, mx] of [["link_ip_fallos_hora", 1, 500], ["link_ip_acciones_min", 1, 300]]) {
+      const c = catalogoConfig().find((x) => x.k === kk);
+      if (!c || c.a < mn || c.b > mx || c.d < c.a || c.d > c.b) falla(G, MIG, 0, `config_keys: ${kk} con sus límites`);
+    }
+    if (!/\["linksConexion", async \(\) => \(await import\("\.\/link-ip"\)\)\.purgarConexiones\(\)\]/.test(sinComent(BA))) falla(G, BA, 0, "el barrido purga las huellas de conexión (linksConexion)");
+    if (!(leerMapa().sinPersona ?? {}).link_ip_counts) falla(G, "packages/db/mapa-de-datos.json", 0, "link_ip_counts en el mapa de datos (sinPersona: qué guarda y cuándo se borra)");
+  },
+
+  /* 5 dic (9w-12j3; LAUNCH «Los ajustes de saldo por aprobar no vencen», «No hay una cola global "Ajustes por aprobar"» y «Repetir la llave de un pedido
+     de ajuste ya cerrado») · ajusteVenceYCola: (1) un pedido de ajuste que nadie decide en reparto_ajuste_vence_dias queda «vencido» (estado, nada se borra)
+     y no se aprueba después: la base lo impide (driver_adjust_requests_antes) aunque el barrido no haya pasado (ajustes_vencer, en el barrido), y
+     decidirAjuste lo vence en ese momento; (2) repetir la llave de un pedido dice su estado real (asientoDelEquipo); (3) la cola global
+     (lib/admin-ajustes.ts) pide «Transacciones › ver», las ciudades del rol y el cursor, y la pantalla no ofrece decidir a quien lo pidió ni sobre su
+     propia cuenta. Al revés: alreves9w12j3. */
+  ajusteVenceYCola() {
+    const G = "ajusteVenceYCola", RD = "apps/web/lib/repartidor-dinero.ts", AA = "apps/web/lib/admin-ajustes.ts", AT = "apps/web/app/admin/AjustesTx.tsx", BA = "apps/web/lib/barrido.ts", MIG = "packages/db/migrations";
+    for (const f of [RD, AA, AT, BA]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const an = ultimaFn("driver_adjust_requests_antes"), av = ultimaFn("ajuste_vencido"), ve = ultimaFn("ajustes_vencer");
+    if (!/select p_creado <= now\(\) - make_interval\(days => cfg_int\('reparto_ajuste_vence_dias'\)\)/.test(av)) falla(G, MIG, 0, "ajuste_vencido: el plazo de Configuración (reparto_ajuste_vence_dias)");
+    const iE = an.indexOf("if new.status = 'expired' then"), iV = an.indexOf("if ajuste_vencido(old.created_at) then raise exception 'ajuste: el pedido venció'; end if;"), iD = an.indexOf("if new.decided_by is null or new.decided_by = old.requested_by then");
+    if (iE < 0 || iV < 0 || iD < 0 || !(iE < iV && iV < iD) || !/if not ajuste_vencido\(old\.created_at\) then raise exception 'ajuste: todavía no vence'; end if;/.test(an))
+      falla(G, MIG, 0, "driver_adjust_requests_antes: vence solo pasado su plazo y, pasado, no se aprueba ni se rechaza");
+    if (!/update driver_adjust_requests set status = 'expired' where status = 'pending' and ajuste_vencido\(created_at\)/.test(ve) || !/insert into audit_entries/.test(ve)) falla(G, MIG, 0, "ajustes_vencer: los pendientes vencidos quedan «expired» con su renglón de auditoría");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/add constraint driver_adjust_requests_status_check check \(status in \('pending', 'approved', 'rejected', 'expired'\)\)/.test(todo)) falla(G, MIG, 0, "el estado «expired» en driver_adjust_requests");
+    const c = catalogoConfig().find((x) => x.k === "reparto_ajuste_vence_dias");
+    if (!c || c.a < 1 || c.b > 90 || c.d < c.a || c.d > c.b) falla(G, MIG, 0, "config_keys: reparto_ajuste_vence_dias con sus límites");
+    if (!/\["ajustesVencer", async \(\) => \(await import\("\.\/repartidor-dinero"\)\)\.vencerAjustes\(\)\]/.test(sinComent(BA))) falla(G, BA, 0, "el barrido vence los ajustes (ajustesVencer)");
+    const rd = sinComent(RD), d = cuerpoFn(rd, "decidirAjuste"), a = cuerpoFn(rd, "asientoDelEquipo"), l = cuerpoFn(rd, "ajustesPorAprobar");
+    const iDec = d.indexOf('if (p.estado !== "pending") return "decidido" as const;'), iVen = d.indexOf("if (p.vencido) {"), iUp = d.indexOf("update driver_adjust_requests set status = $2");
+    if (iDec < 0 || iVen < 0 || iUp < 0 || !(iDec < iVen && iVen < iUp) || !/ajuste_vencido\(created_at\) as vencido/.test(d) || !/set status = 'expired' where id = \$1::bigint/.test(d)) falla(G, RD, 0, "decidirAjuste: pasado su plazo lo vence ahí mismo y no lo decide");
+    if (!/estado === "approved"\) return no\(/.test(d) || !/estado === "rejected"\) return no\(/.test(d)) falla(G, RD, 0, "decidirAjuste: uno ya cerrado dice si se aprobó, se rechazó o venció");
+    if (!/case when r\.status = 'pending' and ajuste_vencido\(r\.created_at\) then 'expired' else r\.status end from driver_adjust_requests r where r\.idempotency_key = \$2\) as pedido/.test(a) || /if \(t\.pedido\) return \{ porAprobar: true/.test(a))
+      falla(G, RD, 0, "asientoDelEquipo: repetir la llave de un pedido dice su estado real (nunca «quedó por aprobar» de uno cerrado)");
+    for (const e of ["pending", "approved", "rejected"]) if (!new RegExp(`if \\(r\\.pedido === "${e}"\\) return`).test(sinComent(RD))) falla(G, RD, 0, `asientoDelEquipo: la respuesta de un pedido repetido «${e}»`);
+    if (!/and not ajuste_vencido\(r\.created_at\)/.test(l)) falla(G, RD, 0, "ajustesPorAprobar (360°): un pendiente vencido ya no sale por aprobar");
+    const aa = sinComent(AA), ca = cuerpoFn(aa, "colaAjustes");
+    if (!/if \(!s\.puede\("tx", "ver"\)\) return null;/.test(ca) || !/const CIUD = "\(cardinality\(\$1::text\[\]\) = 0 or r\.city_id = any\(\$1::text\[\]\)\)";/.test(aa) || (ca.match(/where \$\{CIUD\}/g) ?? []).length < 2 || !/limit 31`/.test(ca) || !/r\.requested_by = \$3::uuid as mio, r\.user_id = \$3::uuid as suyo/.test(ca))
+      falla(G, AA, 0, "colaAjustes: «Transacciones › ver», las ciudades del rol en las dos consultas, cursor (31) y quién lo pidió / de quién es");
+    if (!/pendientes: "r\.status = 'pending' and not ajuste_vencido\(r\.created_at\)"/.test(aa)) falla(G, AA, 0, "colaAjustes: un pendiente vencido no sale por aprobar");
+    const at = sinComent(AT);
+    if (!/acts: a\.estado === "pending" && d\.puedeDecidir && !a\.mio && !a\.suyo \? \[/.test(at) || !/hacer: \(m\) => repAjusteDecidir\(a\.id, true, m\)/.test(at)) falla(G, AT, 0, "la cola: decidir solo con permiso, nunca quien lo pidió ni sobre su propia cuenta, con nota (repAjusteDecidir)");
   },
 
   /* 5 dic (9w-12i1; plan repartidor-envios-mandao.md §3.6; revisión de seguridad 9w-12, B6) · geocercaDelTramo: «Llegué al lugar», «Llegué», «Nadie recibe» y

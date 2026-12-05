@@ -33,6 +33,8 @@ Lo ves igual en el teléfono y en la computadora.
 | Con tu dirección el viaje cuesta más de lo que aceptaron pagar | En un Mandao donde tú pones la dirección, quien lo pidió aceptó pagar **hasta un monto**. Si con tu dirección el viaje pasa de ahí, no se guarda; pídele que te mande el Mandao otra vez. |
 | Escoges un día muy adelante | La hora de un Mandao empieza a más tardar **6 días** después de que se pidió (el link solo enseña esos días). Si ya pasó ese tiempo, pídele que te lo mande otra vez. |
 | Tocas Confirmar muchas veces seguidas | Después de 10 intentos en un minuto, espera un minuto. |
+| Desde tu conexión se intentaron muchos links que no abren | «Muchos intentos desde esta conexión. Espera una hora e intenta otra vez.» Pasa cuando desde la misma conexión (tu wifi o la de tu celular) se intentan muchos links que no existen, vencieron o son de otro teléfono: **30 en una hora** (lo ajusta To'Latino). Si estás en un wifi público, prueba con los datos de tu teléfono. |
+| Desde tu conexión se abre, confirma o llama muchas veces seguidas | Después de **30 en un minuto** (lo ajusta To'Latino): «Muchos intentos seguidos. Espera un minuto.» |
 | No pones tu dirección u hora | El envío **espera**: nadie lo recoge hasta que las pongas. Si falta una de las dos, Confirmar te dice cuál y el link no se gasta. |
 | Nadie toma el viaje | Ves **Nadie lo tomó**: no encontramos repartidor. |
 | Nadie recibe | El repartidor espera 5 minutos y lo devuelve al lugar de recogida, con una foto. Ves **Va de vuelta** y después **Devuelto**. |
@@ -60,6 +62,10 @@ Lo ves igual en el teléfono y en la computadora.
   tope por envío en 24 h (`envio_compartir_dia`, Configuración › Repartidor; la base lo impone: `shipment_links_seguir_cupo`, guardián `compartirConTope`).
   No se reusa el token (el link se ata al primer teléfono y la base guarda solo su huella). «Confirmar» cuenta su tope solo con un link vivo y del mismo
   teléfono (guardián `linkValidaAntesDeContar`).
+- 9w-12j3: **tope por conexión** (`lib/link-ip.ts`, 0295): intentos fallidos por hora (`link_ip_fallos_hora`, 30 de fábrica, 5–200) y acciones por minuto
+  (`link_ip_acciones_min`, 30, 5–120), en Configuración › Repartidor. La IP nunca se guarda: solo su huella HMAC con la llave del entorno (de IPv6, la red
+  /64) en `link_ip_counts`, que se purga a las 2 horas (barrido «linksConexion»). La IP es la de nginx (X-Real-IP = CF-Connecting-IP solo desde los rangos
+  de Cloudflare). Sin IP (sin nginx delante: desarrollo) no hay tope por conexión; en producción, una petición sin IP comparte una sola huella («sin-ip») y su tope. Guardián `linkTopePorConexion`.
 
 ## English
 
@@ -94,6 +100,8 @@ app**. It looks the same on a phone and on a computer.
 | With your address the trip costs more than they agreed to pay | In a Mandao where you add the address, whoever ordered agreed to pay **up to an amount**. If with your address the trip goes over it, it is not saved; ask them to send you the Mandao again. |
 | You pick a day far ahead | A Mandao's time starts at most **6 days** after it was ordered (the link only shows those days). If that time has passed, ask them to send it again. |
 | You tap Confirm many times in a row | After 10 tries in a minute, wait a minute. |
+| Many links that don't open were tried from your connection | "Too many tries from this connection. Wait an hour and try again." It happens when many links that don't exist, expired or belong to another phone are tried from the same connection (your wifi or your cell data): **30 in an hour** (To'Latino sets it). If you are on public wifi, try your phone's data. |
+| Links are opened, confirmed or called from your connection many times in a row | After **30 in a minute** (To'Latino sets it): "Too many tries in a row. Wait a minute." |
 | You do not set your address or time | The delivery **waits**: nobody picks it up until you do. If one of the two is missing, Confirm tells you which and the link is not used up. |
 | Nobody takes the trip | You see **No one took it**: we couldn't find a driver. |
 | Nobody receives | The driver waits 5 minutes and takes it back to the pickup place, with a photo. You see **On the way back** and then **Returned**. |

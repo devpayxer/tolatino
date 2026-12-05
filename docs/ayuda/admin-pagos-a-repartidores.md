@@ -1,6 +1,6 @@
 # Super Admin › Pagos a repartidores · Driver payouts
 
-_Pantallas: Super Admin › Repartidores › **Pagos y costos** (pagos fallidos y costos del mes: Connect y llamadas), Transacciones › Envíos y Mandao (devolver, ajustar y reclamar, en el detalle del envío), Planes › Ingresos › Conciliación y alertas del dinero, Sistema › Configuración › Dinero y
+_Pantallas: Super Admin › Repartidores › **Pagos y costos** (pagos fallidos y costos del mes: Connect y llamadas), Transacciones › Envíos y Mandao (devolver, ajustar y reclamar, en el detalle del envío), Transacciones › **Ajustes por aprobar** (la cola global), Planes › Ingresos › Conciliación y alertas del dinero, Sistema › Configuración › Dinero y
 Sistema › Interruptores («repartidor.dinero», «repartidor.cobrar_ahora»). Permiso: ver con «Transacciones: ver»; devolver, ajustar, reclamar y pausar
 con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: equipo._
 
@@ -27,6 +27,14 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
   pide aprobación). Lo que lo pasa **no entra al libro**: queda **por aprobar** en el 360° del repartidor («Ajustes por aprobar») y le llega un aviso al
   equipo de dinero de esa ciudad. Lo aprueba o rechaza **otra persona** del equipo con «Transacciones: aprobar», con nota; al aprobarlo entra al libro a
   su nombre. Los ajustes negativos y los reclamos no tienen este tope.
+- **Ajustes por aprobar (la cola):** Transacciones › **Ajustes por aprobar** junta los de todas las ciudades de tu rol, del más viejo al más nuevo, con
+  sus cifras (por aprobar, vencen hoy, aprobados y rechazados o vencidos de 30 días), filtros (Por aprobar · Aprobados · Rechazados · Vencidos) y
+  «Ver más». Cada uno dice el monto, el repartidor, la nota, quién lo pidió y cuándo vence; tocarlo abre el 360° del repartidor. Aprobar y Rechazar piden
+  nota y salen solo a quien puede decidirlo: a quien lo pidió le sale «LO PEDISTE TÚ» y, si el repartidor eres tú, «ES TU CUENTA», sin botones. El
+  aviso al equipo de dinero lleva aquí.
+- **Vencen:** un ajuste por aprobar que nadie decide en **7 días** (Sistema › Configuración › Repartidor › «Ajustes al saldo · días para aprobar un
+  ajuste», de 1 a 30) queda **vencido**: no entra al libro, ya no se aprueba ni se rechaza y no se borra (queda en la cola, filtro Vencidos, y en la
+  auditoría como «repartidor.ajuste_vencido»). Si hace falta, se pide otra vez con una nota nueva.
 - **Costos › Connect**: el barrido estima cada día lo del mes (cuentas activas, payouts y el porcentaje de los pagos al momento, con los costos de
   Configuración › Dinero). Sale en el reporte diario y, si pasa el aviso del mes, llega la alerta **«Costo de Connect del mes sobre el aviso»**, una vez.
 
@@ -34,6 +42,10 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
 - **Un ajuste pasa tu tope del día:** te dice «Pasa tu tope del día: quedó por aprobar». No lo puedes aprobar tú (ni nadie sobre su propia cuenta); el
   mismo toque repetido es el mismo pedido. Aprobado una vez, no se vuelve a decidir; rechazado, no entra al libro. Todo queda en la auditoría
   («repartidor.ajuste_pedido», «…_aprobado», «…_rechazado»). La base lo exige aunque alguien se salte la pantalla, y dos ajustes a la vez no pasan el tope.
+- **Repites un ajuste ya pedido (la misma llave: doble toque o la red):** dice lo que de verdad pasó con él: «Ese ajuste ya está por aprobar», «Ese
+  ajuste ya se aprobó: está en el libro», «…otra persona del equipo lo rechazó: no entró al libro» o «…venció sin que nadie lo decidiera». Nunca otro
+  pedido ni otro asiento.
+- **Intentas aprobar uno que ya pasó su plazo:** «Ese ajuste venció sin decidirse: no entró al libro.» Queda vencido en ese momento (no espera al barrido).
 - **El banco devuelve un payout** (también días después de darlo por pagado): el pago queda fallido, el dinero (y el cargo, si hubo) **vuelve al saldo**
   una sola vez, la transferencia se revierte sola y al repartidor le llega «Tu pago no llegó al banco». Llega la alerta **«Pago al banco que falló»**. El
   mismo webhook dos veces no hace nada nuevo; un «pagado» que llega tarde no lo cambia.
@@ -82,7 +94,7 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
 
 ## English
 
-_Screens: Super Admin › Drivers › **Payouts and costs** (failed payouts and the month's costs: Connect and calls), Transactions › Deliveries and Mandao (refund, adjust and claw back, in the delivery detail), Plans › Revenue › Reconciliation and money alerts, System › Settings › Money and System ›
+_Screens: Super Admin › Drivers › **Payouts and costs** (failed payouts and the month's costs: Connect and calls), Transactions › Deliveries and Mandao (refund, adjust and claw back, in the delivery detail), Transactions › **Adjustments to approve** (the global queue), Plans › Revenue › Reconciliation and money alerts, System › Settings › Money and System ›
 Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view with «Transactions: view»; refund, adjust, claw back and pause with
 «Transactions: approve». Version: Dec 5, 2026._
 
@@ -110,6 +122,14 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
   Anything above it **does not go into the ledger**: it waits **for approval** in the driver's 360° («Adjustments to approve») and the money team of
   that city gets a notice. **Another team member** with «Transactions: approve» approves or rejects it, with a note; once approved it goes into the
   ledger under their name. Negative adjustments and clawbacks have no such cap.
+- **Adjustments to approve (the queue):** Transactions › **Adjustments to approve** gathers them from every city in your role, oldest first, with their
+  numbers (to approve, expire today, approved and rejected or expired in 30 days), filters (To approve · Approved · Rejected · Expired) and «See more».
+  Each shows the amount, the driver, the note, who requested it and when it expires; tapping it opens the driver's 360°. Approve and Reject ask for a note
+  and only show to someone who can decide: whoever requested it sees «YOU REQUESTED IT» and, if you are the driver, «IT’S YOUR ACCOUNT», with no buttons.
+  The notice to the money team links here.
+- **They expire:** an adjustment to approve that nobody decides within **7 days** (System › Settings › Driver › «Balance adjustments · days to approve
+  an adjustment», 1 to 30) becomes **expired**: it doesn't go into the ledger, it can no longer be approved or rejected and it is not deleted (it stays
+  in the queue, Expired filter, and in the audit log as «repartidor.ajuste_vencido»). If needed, request it again with a new note.
 - **Costs › Connect**: the sweep estimates the month every day (active accounts, payouts and the instant payout percentage, with the costs in Settings ›
   Money). It shows in the daily report and, if it goes over the monthly alert, the **«Monthly Connect cost over the alert»** alert arrives, once.
 
@@ -117,6 +137,11 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
 - **An adjustment goes over your daily cap:** it says «It’s over your daily cap: it’s waiting for approval». You can't approve it yourself (nobody can
   on their own account); the same tap repeated is the same request. Once approved it is not decided again; rejected, it doesn't go into the ledger.
   Everything stays in the audit log. The database enforces it even if someone skips the screen, and two adjustments at once don't get past the cap.
+- **You repeat an adjustment already requested (the same key: a double tap or the network):** it says what really happened to it: «That adjustment is
+  already waiting for approval», «That adjustment was already approved: it’s in the ledger», «…another team member rejected it: it didn't go into the
+  ledger» or «…expired without a decision». Never another request or another entry.
+- **You try to approve one past its deadline:** «That adjustment expired without a decision: it didn't go into the ledger.» It becomes expired right
+  then (it doesn't wait for the sweep).
 - **The bank returns a payout** (also days after it was marked paid): the payout is failed, the money (and the fee, if any) **goes back to the balance**
   once, the transfer is reversed on its own and the driver gets «Your payout did not reach the bank». The **«Failed bank payout»** alert arrives. The same
   webhook twice does nothing new; a late «paid» does not change it.

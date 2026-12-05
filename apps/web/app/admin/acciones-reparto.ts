@@ -49,8 +49,11 @@ export async function repAjuste(uid: string, monto: string, nota: string, llave:
   const r = await asientoDelEquipo(s, { repartidor: String(uid), clase: "adjustment", centavos: centavos(monto), nota: String(nota ?? ""), llave: `adm-${String(llave ?? "")}` });
   if (!r.ok) return no(es ? r.msg.es : r.msg.en);
   listo();
-  // 9w-12i3 (B9) · Pasó el tope del día de esta persona: no entró al libro; queda por aprobar por otra persona del equipo (aquí mismo, en el 360°).
-  if (r.porAprobar) return { ok: true, mensaje: E2("Pasa tu tope del día: quedó por aprobar. Otra persona del equipo lo aprueba en este 360°.", "It’s over your daily cap: it’s waiting for approval. Another team member approves it in this 360°.") };
+  // 9w-12j3 · La misma llave de un pedido que ya existía: lo que de verdad pasó con él (rechazado o vencido llegan como «no» con sus palabras).
+  if (r.ya === "approved") return { ok: true, mensaje: E2("Ese ajuste ya se aprobó: está en el libro.", "That adjustment was already approved: it’s in the ledger.") };
+  if (r.ya === "pending") return { ok: true, mensaje: E2("Ese ajuste ya está por aprobar: otra persona del equipo lo aprueba en Transacciones › Ajustes por aprobar.", "That adjustment is already waiting for approval: another team member approves it in Transactions › Adjustments to approve.") };
+  // 9w-12i3 (B9) · Pasó el tope del día de esta persona: no entró al libro; queda por aprobar por otra persona del equipo (en el 360° y en la cola).
+  if (r.porAprobar) return { ok: true, mensaje: E2("Pasa tu tope del día: quedó por aprobar. Otra persona del equipo lo aprueba en este 360° o en Transacciones › Ajustes por aprobar.", "It’s over your daily cap: it’s waiting for approval. Another team member approves it in this 360° or in Transactions › Adjustments to approve.") };
   return { ok: true, mensaje: E2("Ajuste anotado en el libro. Quedó en la auditoría.", "Adjustment written to the ledger. It’s in the audit log.") };
 }
 

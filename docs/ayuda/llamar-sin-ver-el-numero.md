@@ -13,6 +13,9 @@ To'Latino y To'Latino conecta la llamada con la otra persona. Nadie recibe un n�
 - **Quién llama a quién:** quien pidió el Mandao y la otra persona de su link llaman **al repartidor**. En el panel de Envíos de un negocio y en la app
   del Repartidor no hay botón de llamar: ahí se escribe por la app, y el repartidor de un negocio puede usar **Llamar al negocio**, que marca el
   teléfono público del negocio.
+- **Del lado de un negocio, quién puede llamar:** solo su **dueño** o una persona de su equipo que tiene en su panel **«Hoy y pedidos»** o
+  **«Entrega»**. Quien en el equipo solo lleva otras partes (Mensajes, Página, Pagos…) no llama a nadie por el negocio, aunque sea del equipo. Si te quitan
+  esas partes, o te sacan del equipo, deja de valer al momento, también si tocaste **Llamar** hace unos segundos.
 
 ## Cómo se usa
 1. Con el viaje activo, toca el botón del teléfono junto al repartidor.
@@ -34,6 +37,7 @@ otro teléfono, la llamada no se reconoce.
 | Tu link está vencido, es de otro teléfono o lo quitaron | «Este link ya no sirve.» |
 | Tu link es de **Compartir** (solo para seguir el envío) | No tiene botón de llamar: solo llaman quien recibe y quien entrega, desde su propio link. |
 | Tu cuenta no tiene un teléfono verificado | «Tu cuenta no tiene un teléfono verificado.» Verifica tu teléfono en tu cuenta. |
+| Llamas por un negocio sin tener «Hoy y pedidos» ni «Entrega» en tu panel | No se puede: por un negocio llaman solo su dueño y quien lleva sus pedidos o su entrega. Pídele al dueño que te dé esa parte en Panel › Tu página › Equipo. |
 | El repartidor no contesta | La llamada termina sin conectar. Escríbele por la app. |
 | El botón no aparece | Llamar está apagado en tu ciudad, el viaje no está activo, o se llegó al **tope de gasto del mes** (hasta el mes siguiente). Siempre quedan los mensajes de la app. |
 | El teléfono del otro lado no es de EE. UU. continental | La llamada no se hace (nunca se marca a otro número). Usa los mensajes de la app. |
@@ -64,6 +68,10 @@ tanto, el repartidor fijo solo tiene «Llamar al negocio» (el teléfono públic
   mes de $50**. Al 80 % llega la alerta `voz_cost`; al 100 % el botón deja de aparecer.
 - El detalle de un envío en Transacciones › Envíos y Mandao lista las llamadas del tramo (papeles, estado, duración, costo), sin números ni huellas.
 - Destinos: solo los códigos de área de EE. UU. continental (lista blanca); Alaska, Hawái, el Caribe, Canadá y los de tarifa especial no se marcan.
+- **B3 (9w-12i3, 0292):** del negocio llama solo su dueño o quien tiene en su panel «Hoy y pedidos» (`ord`) o «Entrega» (`dlv`) (o «todo»), activo y con el panel
+  encendido. Lo pide `/api/llamada` (`accesoPanel` «ord» o «dlv» con la sesión de esa persona, GET y POST), lo vuelve a mirar `papelDe` en `lib/llamada.ts`
+  y la base en `llamada_quien_es`, al intentar y otra vez al tomar la llamada (un intento vivo de alguien a quien le quitan esas partes ya no se
+  conecta). Guardián `llamadaNegocioConPanel`.
 
 ## English
 
@@ -77,6 +85,9 @@ To'Latino number and To'Latino connects the call to the other person. Nobody get
   receives or hands over), also next to the driver. It is a round button with a phone.
 - **Who calls whom:** whoever ordered the Mandao and the other person in their link call **the driver**. The business Deliveries panel and the Driver
   app have no call button: there you message in the app, and a business's driver can use **Call the business**, which dials the business's public phone.
+- **On a business's side, who can call:** only its **owner** or a team member who has **«Today and orders»** or **«Delivery»** in their panel. A team
+  member who only handles other parts (Messages, Page, Payments…) does not call anyone for the business, even if they are on the team. If those parts
+  are taken away, or they are removed from the team, it stops working right away, even if they tapped **Call** a few seconds ago.
 
 ### How to use it
 1. With the trip active, tap the phone button next to the driver.
@@ -98,6 +109,7 @@ From another phone the call is not recognized.
 | Your link is expired, belongs to another phone or was removed | "This link no longer works." |
 | Your link is a **Share** link (only to follow the delivery) | It has no call button: only whoever receives and whoever hands over can call, from their own link. |
 | Your account has no verified phone | "Your account doesn't have a verified phone." Verify your phone in your account. |
+| You call for a business without «Today and orders» or «Delivery» in your panel | It isn't possible: only the owner and whoever handles its orders or delivery call for a business. Ask the owner to give you that part in Panel › Your page › Team. |
 | The driver does not answer | The call ends without connecting. Message them in the app. |
 | The button does not show | Calling is off in your city, the trip is not active, or the **monthly spending cap** was reached (until next month). The in-app messages are always there. |
 | The phone on the other side is not in the continental US | The call is not placed (it never dials another number). Use the in-app messages. |

@@ -43,6 +43,9 @@ hasta 2 horas, o que tu cliente escoja la hora). Si tu cliente paga, en su link 
 <!-- solo-equipo -->
 - **Panel › Envíos todavía no tiene pantalla** (LAUNCH 9w-10, espera diseño): el servidor de los Envíos y el despacho ya están, pero hoy un negocio no
   puede pedir un Envío, ni crear o reenviar el link de su cliente, ni ver sus fotos desde el panel. Hoy el link (`/envio/…`) solo lo crea Mandao.
+- **«Compartir» (el link que solo sigue el envío) del negocio** tampoco tiene botón (LAUNCH 9w-12, 5 dic): el servidor ya lo deja (`nuevoLink` con el negocio,
+  con el tope de `envio_compartir_dia`), pero no hay pantalla del negocio donde ponerlo: Entrega existe solo para comida y mercado, y los Envíos son de
+  cualquier negocio (lavandería, costura). Espera el diseño de Panel › Envíos.
 
 ## English
 

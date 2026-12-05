@@ -73,7 +73,9 @@ async function parteA() {
     let disp = null;
     const TOP = cargar('apps/web/lib/topes.ts', { './db': B, './cifrado': CIF });
     const LK = cargar('apps/web/app/envio/[token]/acciones.ts', { '@/lib/cuenta': { dispositivo: async () => disp }, '@/lib/llamada': {}, '@/lib/mandao-vista': { ventanaISO: () => null },
-      '@/lib/topes': TOP, 'next/headers': { headers: async () => new Map([['user-agent', 'Mozilla/5.0 (iPhone)']]) }, '@/lib/reparto-envios': E });
+      '@/lib/topes': TOP, 'next/headers': { headers: async () => new Map([['user-agent', 'Mozilla/5.0 (iPhone)']]) }, '@/lib/reparto-envios': E,
+      // 9w-12j3 · El tope por conexión (lib/link-ip.ts, el real): sin IP, como sin nginx delante (aquí se prueba el tope por link; el de la conexión, en seg9w12j3).
+      '@/lib/link-ip': cargar('apps/web/lib/link-ip.ts', { './db': B, './cifrado': CIF, './cuenta': { ipCliente: async () => null } }) });
     const contados = async () => (await v1(`select coalesce(sum(n), 0)::int as n from rate_counters where scope = 'link_confirmar'`)).n;
     const n0 = await contados();
     disp = 'dispositivo-de-tio-00000001';
