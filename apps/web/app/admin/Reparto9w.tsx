@@ -10,6 +10,9 @@ import type { ExpedienteTramo as ExpedienteT } from "@/lib/admin-disputas";
 import type { AntecedenteFila, CobroDia, CorridaSemana, Costos, Envio, FilaEnvio, PagoFallido, TramoAdmin } from "@/lib/admin-reparto-9w";
 import type { DocPorRevisar } from "@/lib/repartidor-papeles";
 import { antDecidir, lkRevocar, papelEnlace, papelRevisar, repDevolver, tramoQuitar } from "./acciones-reparto";
+import type { FilaAlerta } from "@/lib/dinero-alertas";
+import { alertaNota, alertaPreguntar } from "./acciones-conciliacion";
+import { CONSULTA } from "./Planes";
 import { envioCancelar, tramoRebuscar } from "./acciones-reparto-vivo";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
@@ -207,8 +210,14 @@ export function ExpedienteDisputa({ x }: { x: ExpedienteT }) {
 }
 
 /* ════════════════════ Repartidores › Pagos y Costos ════════════════════ */
-export function PagosYCostos({ fallidos, mas = null, despues = null, enCamino, costos, puedeConfig, ciu = {}, corridas = [], cobros = [], masCorridas = null, masCobros = null, cursores = { corridas: null, cobros: null } }: { fallidos: PagoFallido[]; mas?: string | null; despues?: string | null; enCamino: number; costos: Costos | null; puedeConfig: boolean; ciu?: Ciu; corridas?: CorridaSemana[]; cobros?: CobroDia[]; masCorridas?: string | null; masCobros?: string | null; cursores?: { corridas: string | null; cobros: string | null } }) {
-  const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
+/* 9w-12j2 · Lo del dinero del repartidor que espera a Stripe (sus alertas abiertas): qué es, en palabras. */
+const ATASCO = (E2: EF, a: FilaAlerta): string => /^leg_charge_refunds:/.test(a.sujeto) ? E2("Devolución de un tramo sin cerrar", "Leg refund not closed")
+  : /^driver_payout_reversals:/.test(a.sujeto) ? E2("Reversión de un pago fallido sin cerrar", "Failed payout reversal not closed")
+  : /^driver_payouts:/.test(a.sujeto) ? E2("Pago a un repartidor sin salir", "Driver payout not sent out") : E2("Cobro de un tramo sin respuesta de Stripe", "Leg charge with no answer from Stripe");
+export function PagosYCostos({ fallidos, mas = null, despues = null, enCamino, costos, puedeConfig, ciu = {}, corridas = [], cobros = [], masCorridas = null, masCobros = null, cursores = { corridas: null, cobros: null }, atascos = [], masAtascos = null, dinero = false }: { fallidos: PagoFallido[]; mas?: string | null; despues?: string | null; enCamino: number; costos: Costos | null; puedeConfig: boolean; ciu?: Ciu; corridas?: CorridaSemana[]; cobros?: CobroDia[]; masCorridas?: string | null; masCobros?: string | null; cursores?: { corridas: string | null; cobros: string | null }; atascos?: FilaAlerta[]; masAtascos?: string | null; dinero?: boolean }) {
+  const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", CO = CONSULTA(E2);
+  const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
   const c = costos;
   // 9w-12i4 · Cada lista tiene su cursor (corridas, cobros, pagos fallidos): al pasar una página, las otras se quedan donde estaban.
   const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(); const v = { despues, corridas: cursores.corridas, cobros: cursores.cobros, ...p }; for (const [k, x] of Object.entries(v)) if (x) u.set(k, x); router.push(`/admin/repartidores/pagos${u.size ? `?${u}` : ""}`); };
@@ -254,7 +263,27 @@ export function PagosYCostos({ fallidos, mas = null, despues = null, enCamino, c
     : { type: "empty", icon: "check", t: E2("Ningún pago fallido", "No failed payouts"), s: E2("Cuando el banco devuelve un pago, el dinero vuelve al saldo del repartidor y sale aquí.", "When the bank returns a payout, the money goes back to the driver’s balance and it shows here.") });
   if (mas) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => ir({ despues: mas }) }] });
   if (despues) B.push({ type: "acts", items: [{ l: E2("Volver al principio", "Back to the start"), v: "secondary", onClick: () => ir({ despues: null }) }] });
-  return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={B} h1={desk ? 26 : 22} /></div>;
+  // 9w-12j2 (LAUNCH «Consultar a Stripe pasadas 23 h y "a mano"») · Lo que espera a Stripe, con las MISMAS acciones que Planes › Ingresos › alertas: el
+  // servidor dice qué se ofrece (preguntar: sigue en camino; aMano: la regla de la base) y vuelve a decidir al guardar. El pago a un repartidor no tiene
+  // «Resolver a mano» (decisión del fundador abierta): se cierra preguntándole a Stripe.
+  B.push({ type: "group", k: E2("ESPERAN A STRIPE", "WAITING ON STRIPE"), link: E2("Todas las alertas", "All alerts"), onLink: () => router.push("/admin/planes?tab=ing") });
+  B.push(atascos.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: atascos.map((a): Fila => ({ key: `a${a.id}`, icon: "warning", t: `${ATASCO(E2, a)}${a.monto ? ` · ${money(a.monto)}` : ""}`,
+    s: [(en ? a.detalle.en : a.detalle.es) || a.detalle.es, a.consulta ? `${E2("Última consulta a Stripe", "Last Stripe query")} (${cuandoDlv(a.consulta.at, en)}): ${CO[a.consulta.resultado] ?? a.consulta.resultado}` : null, a.nota ? `${a.nota.quien}: ${a.nota.nota}` : null, ciudadDe(ciu, a.ciudad ?? "")].filter(Boolean).join(" · "),
+    tag: a.estado === "con_dueno" ? E2("CON DUEÑO", "OWNED") : E2("ABIERTA", "OPEN"), tone: "danger", chev: false,
+    acts: dinero && (a.preguntar || a.aMano) ? [
+      ...(a.preguntar ? [{ l: E2("Preguntar a Stripe ahora", "Ask Stripe now"), v: "secondary", onClick: () => setConf({ titulo: E2("Preguntar a Stripe qué pasó", "Ask Stripe what happened"), cta: E2("Preguntar a Stripe", "Ask Stripe"),
+        sub: E2("El servidor le pregunta a Stripe por su dato y lo cierra con lo que diga; nadie dice aquí que salió. Tu nota queda en la auditoría.", "The server asks Stripe for its reference and closes it with the answer; nobody says here that it went through. Your note stays in the audit log."),
+        plantillas: [E2("El repartidor pregunta por este dinero.", "The driver is asking about this money."), E2("Reviso la alerta de hoy.", "I’m reviewing today’s alert.")], nota: "interna", hacer: (m) => alertaPreguntar(a.id, m) }) }] : []),
+      ...(a.aMano ? [{ l: E2("Resolver a mano", "Resolve manually"), v: "secondary", onClick: () => setConf({ titulo: /^driver_payout_reversals:/.test(a.sujeto) ? E2("El dinero volvió fuera de Stripe", "The money came back outside Stripe") : E2("La devolución se hizo fuera de Stripe", "The refund was made outside Stripe"),
+        cta: E2("Resolver a mano", "Resolve manually"), peligro: true,
+        sub: E2("Antes de guardar, se le pregunta a Stripe: si dice que salió, se cierra como hecha y no se marca a mano; si no contesta, no cambia nada. Ya no se reintenta. La nota queda en la auditoría con tu nombre.", "Before saving, Stripe is asked: if it says it went out, it closes as done and isn’t marked manually; if it doesn’t answer, nothing changes. It is no longer retried. The note stays in the audit log with your name."),
+        plantillas: /^driver_payout_reversals:/.test(a.sujeto) ? [E2("El repartidor devolvió el dinero por transferencia; comprobante en el caso.", "The driver returned the money by transfer; receipt in the case.")] : [E2("Se le mandó un cheque al cliente.", "A check was sent to the customer."), E2("Se le devolvió por transferencia bancaria; comprobante en el caso.", "Refunded by bank transfer; receipt in the case.")],
+        nota: "interna", hacer: (m) => alertaNota(a.id, "resuelta_a_mano", m) }) }] : []),
+    ] : undefined })) }
+    : { type: "empty", icon: "check", t: E2("Nada espera a Stripe", "Nothing is waiting on Stripe"), s: E2("Una devolución, una reversión, un pago o un cobro de tramo que Stripe no cierra solo sale aquí con lo que el servidor ofrece hacer.", "A refund, reversal, payout or leg charge that Stripe doesn’t close by itself shows here with what the server offers to do.") });
+  if (masAtascos) B.push({ type: "acts", items: [{ l: E2("Ver todas en Ingresos", "See all in Revenue"), v: "secondary", onClick: () => router.push("/admin/planes?tab=ing") }] });
+  if (atascos.length && !dinero) B.push({ type: "note", tone: "info", icon: "lock", t: E2("Tu rol ve lo que espera a Stripe, pero no le pregunta ni lo resuelve: eso lo hace quien aprueba el dinero.", "Your role sees what is waiting on Stripe but doesn’t ask or resolve it: whoever approves money does.") });
+  return <Marco conf={conf} setConf={setConf} eyebrow={E2("OPERAR · ADM-DLV", "OPERATE · ADM-DLV")} titulo={E2("Pagos y costos", "Payouts and costs")} onDone={hecho} toast={toast} desk={desk}><PanelBloques bloques={B} h1={desk ? 26 : 22} /></Marco>;
 }
 
 /* ════════════════════ Colas › Repartidores: papeles por revisar ════════════════════ */
