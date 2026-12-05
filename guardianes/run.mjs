@@ -5217,6 +5217,55 @@ const guardianes = {
   },
 
   /* ── Fase 9w · 9w-11p Mandao del cliente ── */
+  /* 5 dic (9w-11p, revisión cruzada) · sinComponenteAnidado: un componente DEFINIDO dentro de otro (`const Asistente = () => …` dentro de Mandao) es un
+     tipo nuevo en cada render: React lo desmonta y lo vuelve a montar entero. En /mandao, al teclear la primera letra el campo perdía el foco (en un
+     teléfono de verdad, «Dile al Compa», «Qué es», el contacto nuevo y la dirección no se podían escribir: se quedaba «h»; la e2e usaba fill() y no lo vio),
+     y el aviso de calificarMandao («la propina no se cobró») se borraba con el toast de «¡Gracias!». Por clase, en toda pantalla «use client»: un componente
+     anidado que tiene estado (useState/useReducer/useRef) o un campo (<input>, <textarea>, <select>, DireccionCampo) y se usa como <Nombre …> falla; se
+     saca al nivel del módulo o se llama como función (vista(), sin hooks). Al revés: alreves9w11p. */
+  sinComponenteAnidado() {
+    const G = "sinComponenteAnidado";
+    for (const f of codigo) {
+      if (!/^apps\/web\/(app|lib)\/.*\.tsx$/.test(f)) continue;
+      const t = sinComent(f);
+      if (!/^\s*["']use client["']/m.test(t)) continue;
+      const L = t.split("\n");
+      L.forEach((l, i) => {
+        const m = /^(\s{2,})(?:const ([A-Z]\w*)\s*=\s*(?:\([^)]*\)|\w+)?\s*(?::[^=]*)?=>|function ([A-Z]\w*)\s*\()/.exec(l);
+        if (!m) return;
+        const ind = m[1], nombre = m[2] ?? m[3];
+        let j = i + 1;
+        while (j < L.length && !new RegExp(`^${ind}(\\}|\\)|const |let |function |return |/\\*)`).test(L[j])) j++;
+        const cuerpo = L.slice(i, j + 1).join("\n");
+        if (!/\buse(State|Reducer|Ref)\s*[<(]|<(input|textarea|select|DireccionCampo)\b/.test(cuerpo)) return;
+        if (new RegExp(`<${nombre}[\\s/>]`).test(t)) falla(G, f, i + 1, `«${nombre}» se define dentro de otro componente y tiene estado o un campo: React lo vuelve a montar en cada render (el campo pierde el foco al teclear, el estado se borra). Sácalo al módulo o llámalo como función sin hooks`);
+      });
+    }
+  },
+
+  /* 5 dic (9w-11p, revisión cruzada) · mandaoPantallaFiel: lo que /mandao enseña es lo que pasa. (1) Cada dato del asistente (type W) llega a lo que se
+     manda al servidor (entrada) o es solo de la pantalla (paso, nuevoOn, nuevo): la «nota para el repartidor» se escribía y no llegaba a ningún lado (el
+     servidor no la guarda; queda en LAUNCH). (2) El día programado nunca se pinta en crudo («2026-12-06»): diaLargo. (3) Los nombres y lugares del
+     seguimiento vienen en los dos idiomas (en inglés salía «Picked up at tu casa»). (4) El aviso que devuelve calificarMandao (la propina no se cobró) vive en
+     Mandao, no en la vista, y se pinta. Al revés: alreves9w11p. */
+  mandaoPantallaFiel() {
+    const G = "mandaoPantallaFiel", P = "apps/web/app/(app)/mandao/Mandao.tsx", T = "apps/web/app/(app)/mandao/tipos.ts", V = "apps/web/lib/mandao-vista.ts";
+    for (const x of [P, T, V]) if (!existsSync(x)) return falla(G, x, 0, "falta");
+    const p = sinComent(P), SOLO_PANTALLA = ["paso", "nuevoOn", "nuevo"];
+    const w = /\ntype W = \{([\s\S]*?)\n\};/.exec(p), e = /const entrada = useCallback\(\(x: W, c: Cot \| null\): Entrada => \(\{([\s\S]*?)\}\), \[/.exec(p);
+    if (!w || !e) return falla(G, P, 0, "no encuentro el asistente (type W) o lo que se manda al servidor (entrada)");
+    for (const [, k] of w[1].replace(/\{[^{}]*\}/g, "").matchAll(/(\w+)\s*:/g)) if (!SOLO_PANTALLA.includes(k) && !new RegExp(`\\bx\\.${k}\\b`).test(e[1])) falla(G, P, 0, `el asistente guarda «${k}» y no lo manda al servidor (entrada): la persona lo llena y no llega a ningún lado`);
+    if (/\$\{w\.dia\}/.test(p) || !/diaLargo\(w\.dia, es\)/.test(p)) falla(G, P, 0, "el día programado se pinta con diaLargo, nunca en crudo (2026-12-06)");
+    const ty = sinComent(T);
+    if (!/paraQuien: Bi; deQuien: Bi; deDonde: Bi; haciaDonde: Bi; paraTi: boolean;/.test(ty)) falla(G, T, 0, "los nombres y lugares del seguimiento van en los dos idiomas (Bi) y «es para ti» como dato, no comparando «Tú»");
+    const v = sinComent(V);
+    for (const m of v.matchAll(/"(?:Tú|tu casa|ti)"|`casa de [^`]*`/g)) if (!/\bes:\s*$/.test(v.slice(Math.max(0, m.index - 8), m.index))) falla(G, V, v.slice(0, m.index).split("\n").length, `«${m[0]}» solo en español en el seguimiento: va como { es, en }`);
+    if (/=== "Tú"/.test(p)) falla(G, P, 0, "la pantalla no compara con «Tú» (solo existe en español): usa s.paraTi");
+    const sv = p.indexOf("const seguirVista = ("), est = p.indexOf("[avisoProp, setAvisoProp] = useState<string | null>(null)");
+    if (sv < 0 || est < 0 || est > sv) falla(G, P, 0, "el aviso de calificarMandao vive en Mandao (antes de la vista del seguimiento), para que el toast y el refresco no lo borren");
+    if (!/if \(r\.ok && r\.aviso\) setAvisoProp\(es \? r\.aviso\.es : r\.aviso\.en\);/.test(p) || !/\{avisoProp \? <Nota tono="danger">\{avisoProp\}<\/Nota> : null\}/.test(p)) falla(G, P, 0, "el aviso que devuelve calificarMandao (la propina no se cobró) se guarda y se pinta");
+  },
+
   /* 9w-11p. El Compa en Mandao SOLO PREPARA el asistente: lib/mandao-compa.ts es puro (sin imports, sin red, sin base, sin sesión, sin pago) y la
      pantalla lo llama solo para llenar el borrador, nunca junto a las acciones de pedir o pagar. Al revés: alreves9w11p. */
   compaSoloPrellena() {

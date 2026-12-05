@@ -1,7 +1,7 @@
 // 5 dic (9w-11p; plan repartidor-envios-mandao.md §6.2 y «### 9w-11») · Mandao del cliente de punta a punta en TRES teléfonos (los de Mandao.dc.html): Marta (quien
 // pide), Rosa (la persona del link, sin sesión) e Inés (la repartidora), contra el servidor servido. Marta ve el inicio, agrega a Rosa a su gente, recorre
 // los 5 pasos (rosa pone su dirección por el link: «que la ponga ella») y paga con su tarjeta; Rosa abre el link y confirma dirección y hora; Inés recorre el
-// tramo con la app real; Marta y Rosa ven lo MISMO en el mismo momento (el código, el repartidor, «Entregado»), y Marta califica con propina. Casos: un link
+// tramo con la app real; Marta y Rosa ven lo MISMO en el mismo momento (el código, el repartidor, «Entregado»), y Marta califica (la propina de después la rechaza el banco: ve el aviso y no se le cobra). Se escribe con el teclado, no con fill(). Casos: un link
 // ajeno o vencido no abre y no dice por qué, la foto de recogida de otro Mandao da el mismo 404, el cliente nunca suma (el desglose es el del servidor).
 // Lo preparado (cuentas, perfiles) pasa por pruebas/lib/envios-prueba.cjs › prepararGuardado (cerrar() lo deshace). Capturas: CAP9W11 (por defecto <salida>/cap/9w11/).
 // Uso: PRUEBAS_URL=http://localhost:3180 … node pruebas/e2e/mdo9w11.cjs
@@ -47,6 +47,9 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     const m = await mk(); await entrar(m, await tel10(pide)); await m.goto(B + '/mandao');
     ok(await ve(m, 'Mandar algo') && await ve(m, 'Que me traigan algo') && await ve(m, 'De una persona a otra'), 'inicio: los tres tipos');
     await shot(m, 'inicio-telefono');
+    // Revisión cruzada (5 dic): se escribe con el TECLADO, letra por letra (fill() lo ponía de una vez y no veía que el campo perdía el foco a la primera).
+    { const c = m.getByRole('textbox', { name: 'Dile al Compa' }); await c.click(); await m.keyboard.type('Mándale las llaves', { delay: 25 });
+      ok(await c.inputValue() === 'Mándale las llaves', 'Dile al Compa: se escribe con el teclado sin perder el foco'); await c.fill(''); }
     await tap(m, 'Agregar'); await m.getByPlaceholder('Nombre completo').fill('Rosa Gómez'); await m.getByPlaceholder(/Cómo le dices/).fill('Abuela'); await m.getByPlaceholder(/WhatsApp|teléfono|Teléfono/i).fill('5705550142');
     await shot(m, 'agregar-gente'); await m.getByRole('dialog').getByRole('button', { name: 'Agregar' }).last().click(); await esp(1500);
     ok(sql(`select count(*) from mandao_contacts where user_id = '${pide}'`) === '1', 'Abuela queda en tu gente');
@@ -55,6 +58,8 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     await tap(m, 'Mandar algo'); ok(await ve(m, '¿Para quién?') || await ve(m, '¿PARA QUIÉN?'), 'paso 1: quién'); await shot(m, 'paso1-quien');
     await m.getByText('Abuela').first().click(); await tap(m, 'Seguir'); ok(await ve(m, '¿Qué es?') || await ve(m, 'Lo que no se puede mandar'), 'paso 2: qué'); await shot(m, 'paso2-que');
     await m.getByText('Comida casera').first().click();
+    { const q = m.getByRole('textbox', { name: 'Qué es' }); await q.click(); await q.press('End'); await m.keyboard.type(' y arroz', { delay: 25 });
+      ok(await q.inputValue() === 'Comida casera y arroz', '«Qué es»: se escribe con el teclado sin perder el foco'); }
     const jpg = await require(path.join(ENT.RAIZ, 'apps/web/node_modules/sharp'))({ create: { width: 320, height: 240, channels: 3, background: { r: 200, g: 120, b: 60 } } }).jpeg().toBuffer();
     await m.locator('input[type=file]').first().setInputFiles({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer: jpg });
     ok(await ve(m, 'Foto lista'), 'la foto de lo que mandas sube');
@@ -107,12 +112,16 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     ok(await espera(legSt, 'delivered') === 'delivered', 'entregado con el código de Rosa');
     await r.reload(); ok(await ve(r, 'Recibido'), 'Rosa: «Recibido»'); ok(await ve(r, 'Bajar To’Latino'), 'Rosa: invitación a bajar la app'); await shot(r, 'link-entregado');
 
-    console.log('\n5. Marta califica con propina');
+    console.log('\n5. Marta califica; la propina de después no pasa (el banco la rechaza)');
+    // La tarjeta del Mandao pasa a una que el banco rechaza (0002, simulador): la calificación queda, la propina no se cobra y calificarMandao devuelve el
+    // aviso. Marta lo tiene que VER, y seguir viéndolo después del «¡Gracias!» y del refresco (antes vivía en un componente anidado y se borraba).
+    await X.atrasar(`update mandao_orders set pm = 'pm_sim_visa_0002_9a11b002' where operation_id = (select id from operations where number = $1)`, [numero]); await publicar();
     await m.reload(); ok(await ve(m, 'ENTREGADO') || await ve(m, 'Entregado'), 'Marta: Entregado'); await shot(m, 'seguimiento-entregado');
     await m.getByRole('button', { name: '5 estrellas' }).click(); await m.getByRole('button', { name: '+$3' }).click();
     await shot(m, 'calificar');
     await m.getByRole('button', { name: /^Enviar/ }).first().click(); await esp(2500);
     ok(await espera(() => sql(`select count(*) from mandao_orders mo join operations o on o.id = mo.operation_id where o.number = '${numero}' and mo.stars = 5`), '1') === '1', 'la calificación (5 estrellas) queda en la base');
+    await esp(4000); ok(await ve(m, 'La propina no pasó y no se cobró'), 'Marta ve el aviso de la propina que no pasó, también después del «¡Gracias!»'); await shot(m, 'calificar-aviso-propina');
     await m.reload(); await shot(m, 'seguimiento-calificado');
     await m.goto(B + '/mandao'); ok(await ve(m, 'ANTERIORES') || await ve(m, 'Anteriores'), 'inicio: el Mandao pasa a Anteriores'); await shot(m, 'inicio-despues');
 
