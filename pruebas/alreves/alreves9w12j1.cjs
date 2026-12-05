@@ -50,8 +50,8 @@ const casos = [
   ['mandaoSmsDiceLaVerdad', P, 's.linkVivo ? (s.linkSms === "entregado" ? E2("Le llegó el link por mensaje", "The link reached them by text")', 's.linkVivo ? (true ? E2("Le llegó el link por mensaje", "The link reached them by text")', '«Le llegó» sin saberlo'],
   // «Sin cobro», no «$0».
   ['mandaoSinCobroNoCero', MC, '(select case when count(*) > 0 then sum(c.amount_cents - c.refunded_cents)::int end from delivery_legs l', '(select coalesce(sum(c.amount_cents - c.refunded_cents), 0)::int from delivery_legs l', 'nadie lo tomó sale «$0.00»'],
-  ['mandaoSinCobroNoCero', V, 'total: f.totalCents == null ? null : usd(f.totalCents)', 'total: usd(f.totalCents ?? 0)', 'la vista convierte «sin cobro» en «$0»'],
-  ['mandaoSinCobroNoCero', P, ': <span data-sin-cobro style={{ font: "700 12px Manrope,sans-serif", color: "var(--tl-text-3)", flex: "none" }}>{E2("Sin cobro", "No charge")}</span>}', ': null}', 'la fila sin cobro no dice nada'],
+  ['mandaoSinCobroNoCero', V, ': EN_CURSO(e) ? { k: "en_curso", es: "En curso", en: "In progress" } : { k: "sin_cobro", es: "Sin cobro", en: "No charge" };', ': { k: "monto", es: usd(0), en: usd(0) };', 'la vista convierte «sin cobro» en «$0»'],
+  ['mandaoSinCobroNoCero', P, 'data-sin-cobro={f.cobro.k} style={{ font: "700 12px Manrope,sans-serif", color: "var(--tl-text-3)", flex: "none" }}>{es ? f.cobro.es : f.cobro.en}</span>}', 'data-sin-cobro={f.cobro.k} style={{ font: "700 12px Manrope,sans-serif", color: "var(--tl-text-3)", flex: "none" }}>{null}</span>}', 'la fila sin cobro no dice nada'],
   // «Cancelar» dice lo cobrado.
   ['mandaoCancelarDiceLoCobrado', MC, '  return { ok: true, cargoCents: cobrado };', '  return { ok: true, cargoCents: cargo };', 'responde el cargo de la primera lectura'],
   ['mandaoCancelarDiceLoCobrado', MC, '      cobrado += c.monto;\n', '', 'nunca suma lo cobrado'],

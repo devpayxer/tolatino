@@ -178,7 +178,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
       <span style={{ width: 40, height: 40, borderRadius: 13, background: "var(--tl-ds-f1efea)", display: "grid", placeItems: "center", flex: "none", font: `800 12px ${SORA}` }}>{ini(f.para ?? f.que)}</span>
       <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "700 14px Manrope,sans-serif", overflowWrap: "anywhere" }}>{f.que}{f.para ? ` · ${f.para}` : ""}</span>
         <span style={{ display: "block", marginTop: 3, font: "600 11.5px Manrope,sans-serif", color: FASE[f.fase][1] === "signal" ? "var(--tl-open-text)" : FASE[f.fase][1] === "danger" ? "var(--tl-danger)" : "var(--tl-action)" }}>{FASE[f.fase][0]}</span></span>
-      {f.total ? <span style={{ font: `800 13px ${MONO}`, flex: "none" }}>{f.total}</span> : <span data-sin-cobro style={{ font: "700 12px Manrope,sans-serif", color: "var(--tl-text-3)", flex: "none" }}>{E2("Sin cobro", "No charge")}</span>}</button>
+      {f.cobro.k === "monto" ? <span style={{ font: `800 13px ${MONO}`, flex: "none" }}>{es ? f.cobro.es : f.cobro.en}</span> : <span data-sin-cobro={f.cobro.k} style={{ font: "700 12px Manrope,sans-serif", color: "var(--tl-text-3)", flex: "none" }}>{es ? f.cobro.es : f.cobro.en}</span>}</button>
   );
   const listas = () => (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }} data-seccion="tus-mandaos">
@@ -364,7 +364,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
       : s.linkSms === "sin_proveedor" ? E2("Su link está listo; el mensaje sale en cuanto se pueda", "Their link is ready; the text goes out as soon as it can") : E2("Le mandamos el link por mensaje", "We sent them the link by text")) : E2("Su link ya no abre. Toca «Reenviar link» para mandarle uno nuevo.", "Their link no longer opens. Tap «Resend link» to send a new one."), programado: s.cuando ? (es ? s.cuando.es : s.cuando.en) : "", buscando: E2("Se lo ofrecemos a los repartidores cercanos", "We're offering it to nearby drivers"),
       recogiendo: "", en_camino: "", volviendo: E2("Nadie lo recibió en la entrega.", "No one received it at the drop-off."), devuelto: E2("Nadie lo recibió en la entrega.", "No one received it at the drop-off."),
       // 9w-12h2 · Nadie lo tomó: no se sigue buscando. Lo que pasó con lo retenido, con las palabras del aviso (env_nadie / env_nadie_retenido).
-      sin_repartidor: s.retenido ? E2("No encontramos repartidor. Lo que se retuvo en tu tarjeta todavía no se soltó: nuestro equipo ya lo está revisando.", "We could not find a driver. The hold on your card has not been released yet: our team is already looking into it.")
+      sin_repartidor: s.soltando && !s.retenido ? E2("No encontramos repartidor. Estamos soltando lo que se retuvo en tu tarjeta: en unos minutos queda libre.", "We could not find a driver. We are releasing the hold on your card: it will be free in a few minutes.")
+        : s.retenido ? E2("No encontramos repartidor. Lo que se retuvo en tu tarjeta todavía no se soltó: nuestro equipo ya lo está revisando.", "We could not find a driver. The hold on your card has not been released yet: our team is already looking into it.")
         : E2("No encontramos repartidor. No te cobramos: lo que se retuvo se soltó.", "We could not find a driver. You were not charged: the hold was released."),
       entregado: "", cancelado: E2("Mira abajo lo que se cobró", "See below what was charged") };
     const cur = { esperando: 0, programado: 1, buscando: 1, sin_repartidor: 1, recogiendo: 2, en_camino: 3, volviendo: 3, entregado: 4, devuelto: 4, cancelado: -1 }[s.fase];

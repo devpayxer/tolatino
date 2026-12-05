@@ -21,7 +21,15 @@ export const cuandoVentana = (v: { desde: string; hasta: string }) => {
 export const vistaGente = (c: Contacto): Gente => ({ id: c.id, nombre: c.nombre, apodo: c.comoLeDices || c.primero, tel: c.tel, calle: c.direccion ? `${c.direccion.calle}${c.direccion.apto ? `, ${c.direccion.apto}` : ""}` : null, conDireccion: !!c.direccion, lejos: c.lejos });
 const FASE: Record<EstadoMandao, Fase> = { esperando: "esperando", programado: "programado", buscando: "buscando", va_a_recoger: "recogiendo", recogiendo: "recogiendo", en_camino: "en_camino", volviendo: "volviendo", entregado: "entregado", devuelto: "devuelto", sin_repartidor: "sin_repartidor", cancelado: "cancelado" };
 export const faseDe = (e: EstadoMandao): Fase => FASE[e];
-export const vistaFila = (f: FilaSrv): FilaMandao => ({ numero: f.numero, que: f.que, fase: FASE[f.estado], para: f.origen ? `${f.origen.primero} → ${f.persona.primero}` : f.persona.primero, iniciales: (f.origen ?? f.persona).iniciales, total: f.totalCents == null ? null : usd(f.totalCents) });
+/* 9w-12k2 · Lo que dice el lado derecho de la fila, decidido aquí (la pantalla solo lo muestra): la cifra si se cobró algo; si no, lo que de verdad pasó.
+   totalCents 0 = hubo cobro y todo se devolvió («Reembolsado», nunca «$0.00»); null = nada retenido ni cobrado: «Sin cobro» solo si el Mandao terminó, y si sigue
+   en curso (espera a la otra persona, programado…) se dice «En curso». */
+const EN_CURSO = (e: EstadoMandao) => e !== "entregado" && e !== "devuelto" && e !== "cancelado" && e !== "sin_repartidor";
+export const cobroFila = (e: EstadoMandao, cents: number | null): FilaMandao["cobro"] =>
+  cents != null && cents > 0 ? { k: "monto", es: usd(cents), en: usd(cents) }
+  : cents === 0 ? { k: "reembolsado", es: "Reembolsado", en: "Refunded" }
+  : EN_CURSO(e) ? { k: "en_curso", es: "En curso", en: "In progress" } : { k: "sin_cobro", es: "Sin cobro", en: "No charge" };
+export const vistaFila = (f: FilaSrv): FilaMandao => ({ numero: f.numero, que: f.que, fase: FASE[f.estado], para: f.origen ? `${f.origen.primero} → ${f.persona.primero}` : f.persona.primero, iniciales: (f.origen ?? f.persona).iniciales, cobro: cobroFila(f.estado, f.totalCents) });
 export const vistaSemana = (s: CadaSemana): Semana => ({ id: s.id, que: `${s.que} · ${s.persona.primero}`, pausa: s.estado === "paused",
   cuando: { es: `Cada ${DIAS[s.dia]![0]} · ${ventanaTxt(s.desde, s.hasta)}`, en: `Every ${DIAS[s.dia]![1]} · ${ventanaTxt(s.desde, s.hasta)}` } });
 
@@ -58,7 +66,7 @@ function propinasTxt(pedir: number, despues: number, nombre: string | null): Bi 
     : { es: `${q.es} recibe completa la propina de ${usd(despues)} que agregaste al calificar.`, en: `${q.en} gets the full ${usd(despues)} tip you added when rating.` };
 }
 
-export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao: Contacto[]; llamar: boolean }): Seguimiento {
+export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao: Contacto[]; llamar: boolean; soltando?: boolean }): Seguimiento {
   const t = e?.tramos[s.tramo.seq - 1] ?? null;
   // Cada nombre y lugar en los dos idiomas (la pantalla elige): «Tú / You», «tu casa / your place», «casa de Rosa / Rosa's place».
   const nom = (x: SeguimientoMandao["de"]): Bi => (x.quien === "tu" ? { es: "Tú", en: "You" } : { es: x.primero, en: x.primero });
@@ -74,7 +82,7 @@ export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao
     repartidor: s.repartidor, tramoId: t?.id ?? null, llamar: o.llamar, foto: s.fotoRecogida ? `/api/mandao/foto?numero=${encodeURIComponent(s.numero)}&tramo=${s.tramo.seq}` : null,
     calificado: s.calificar.hecho ? { estrellas: s.calificar.hecho.estrellas } : null, puedeCalificar: s.calificar.se,
     cancelar: s.cancelar.se ? { cargoCents: s.cancelar.cargoCents, cargo: s.cancelar.cargoCents ? usd(s.cancelar.cargoCents) : null } : null,
-    semana: s.cadaSemana && s.cadaSemana.estado === "active" ? { id: s.cadaSemana.id } : null, link: s.esperaLink, retenido: s.retenido, puedeSemana: s.estado === "programado" && !s.cadaSemana,
+    semana: s.cadaSemana && s.cadaSemana.estado === "active" ? { id: s.cadaSemana.id } : null, link: s.esperaLink, retenido: s.retenido, soltando: !!o.soltando, puedeSemana: s.estado === "programado" && !s.cadaSemana,
     cancelarPorQue: porQueGratis(s.cancelar), linkVivo: s.esperaLink && s.link === "vivo", linkNo: s.esperaLink ? s.linkNo : null, linkSms: s.esperaLink ? s.linkSms : null,
     otraVez: !s.sinRepartidor ? null : "no" in s.sinRepartidor ? { no: s.sinRepartidor.no }
       : { cents: s.sinRepartidor.precioCents, precio: usd(s.sinRepartidor.precioCents), programar: s.sinRepartidor.programar, ventanaMin: s.sinRepartidor.ventanaMin, hastaDia: new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(s.sinRepartidor.hastaDia)) } };

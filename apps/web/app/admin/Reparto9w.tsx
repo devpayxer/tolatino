@@ -244,14 +244,14 @@ export function PagosYCostos({ fallidos, mas = null, despues = null, enCamino, c
   // 9w-12h3 · La corrida de cada lunes y los «Cobrar ahora» de cada día: solo sumas (nunca una persona); lo de alguien está en su 360°.
   B.push({ type: "group", k: E2("CORRIDA DE CADA LUNES", "EVERY MONDAY'S RUN") });
   B.push(corridas.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: corridas.map((c): Fila => ({ key: `w${c.semana}`, icon: "dollar", t: `${c.semana} · ${money(c.montoCents)}`,
-    s: [n1(c.pagos, "pago", "pagos"), E2(`${c.pagados} pagados`, `${c.pagados} paid`), c.enCamino ? E2(`${c.enCamino} en camino`, `${c.enCamino} on the way`) : null, c.fallidos ? E2(`${c.fallidos} fallidos`, `${c.fallidos} failed`) : null].filter(Boolean).join(" · "),
+    s: [E2(n1(c.pagos, "pago", "pagos"), n1(c.pagos, "payout", "payouts")), E2(`${c.pagados} pagados`, `${c.pagados} paid`), c.enCamino ? E2(`${c.enCamino} en camino`, `${c.enCamino} on the way`) : null, c.fallidos ? E2(`${c.fallidos} fallidos`, `${c.fallidos} failed`) : null].filter(Boolean).join(" · "),
     tag: c.fallidos ? E2("CON FALLIDOS", "WITH FAILURES") : c.enCamino ? E2("EN CAMINO", "ON THE WAY") : E2("COMPLETA", "COMPLETE"), tone: c.fallidos ? "danger" : c.enCamino ? "action" : "signal", chev: false }))
     } : { type: "empty", icon: "dollar", t: E2("Todavía no hay corridas", "No runs yet"), s: E2("Cada lunes se paga lo ganado a quienes tienen su cuenta de pagos lista; aquí sale cuánto y en qué estado.", "Every Monday what was earned is paid to those with their payout account ready; here you see how much and in what state.") });
   if (masCorridas) B.push({ type: "acts", items: [{ l: E2("Ver más semanas", "See more weeks"), v: "secondary", onClick: () => ir({ corridas: masCorridas }) }] });
   if (cursores.corridas) B.push({ type: "acts", items: [{ l: E2("Volver a las más nuevas", "Back to the newest"), v: "secondary", onClick: () => ir({ corridas: null }) }] });
   B.push({ type: "group", k: E2("«COBRAR AHORA» POR DÍA", "“CASH OUT NOW” BY DAY") });
   B.push(cobros.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: cobros.map((c): Fila => ({ key: `i${c.dia}`, icon: "dollar", t: `${fechaCorta(c.dia, en)} · ${money(c.montoCents)}`,
-    s: [n1(c.cobros, "cobro", "cobros"), E2(`cargo ${money(c.cargoCents)}`, `fee ${money(c.cargoCents)}`), c.fallidos ? E2(`${c.fallidos} fallidos`, `${c.fallidos} failed`) : null].filter(Boolean).join(" · "),
+    s: [E2(n1(c.cobros, "cobro", "cobros"), n1(c.cobros, "charge", "charges")), E2(`cargo ${money(c.cargoCents)}`, `fee ${money(c.cargoCents)}`), c.fallidos ? E2(`${c.fallidos} fallidos`, `${c.fallidos} failed`) : null].filter(Boolean).join(" · "),
     tag: c.fallidos ? E2("CON FALLIDOS", "WITH FAILURES") : null, tone: "danger", chev: false }))
     } : { type: "empty", icon: "dollar", t: E2("Todavía no hay cobros al momento", "No instant cash-outs yet"), s: E2("Cuando un repartidor use «Cobrar ahora», sale aquí por día (hora del este).", "When a driver uses “Cash out now”, it shows here by day (Eastern time).") });
   if (masCobros) B.push({ type: "acts", items: [{ l: E2("Ver más días", "See more days"), v: "secondary", onClick: () => ir({ cobros: masCobros }) }] });

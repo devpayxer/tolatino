@@ -5,8 +5,8 @@ export type Tipo = "send" | "fetch" | "between";
 export type Gente = { id: string; nombre: string; apodo: string; tel: string; calle: string | null; conDireccion: boolean; lejos: boolean };
 export type Fase = "esperando" | "programado" | "buscando" | "recogiendo" | "en_camino" | "volviendo" | "entregado" | "devuelto" | "cancelado" | "sin_repartidor";
 /* Una fila de «Tus Mandaos»: lo que se dice en la tarjeta ya viene armado por el servidor (fase, total pagado, a quién). */
-// 9w-12j1 · total null = nada retenido ni cobrado («Sin cobro», nunca «$0»).
-export type FilaMandao = { numero: string; que: string; fase: Fase; para: string; iniciales: string; total: string | null };
+// 9w-12k2 · cobro: lo que dice el lado derecho de la fila, ya armado por el servidor (monto, «Reembolsado», «En curso» o «Sin cobro»; nunca «$0.00»).
+export type FilaMandao = { numero: string; que: string; fase: Fase; para: string; iniciales: string; cobro: { k: "monto" | "reembolsado" | "en_curso" | "sin_cobro"; es: string; en: string } };
 export type Semana = { id: string; que: string; cuando: Bi; pausa: boolean };
 export type Lista = { id: string; items: { k: string; es: string; en: string }[]; maxCents: number };
 export type Tarjeta = { pm: string; marca: string; ultimos4: string; vence: string; def?: boolean };
@@ -40,6 +40,7 @@ export type Seguimiento = {
   codigo: { texto: string; mio: boolean } | null; repartidor: { nombre: string; vehiculo: string | null } | null; tramoId: string | null; llamar: boolean;
   foto: string | null; calificado: { estrellas: number } | null; puedeCalificar: boolean; cancelar: { cargoCents: number; cargo: string | null } | null;
   semana: { id: string } | null; link: boolean; puedeSemana: boolean;
+  soltando: boolean;   // 9w-12k2 · nadie lo tomó y la vuelta (tramo 2) todavía está retenida: el barrido la suelta en minutos («Estamos soltando lo retenido»)
   retenido: boolean;   // 9w-12h2 · nadie lo tomó: ¿lo retenido en la tarjeta todavía no se soltó?
   // 9w-12i2 · Cancelar: por qué es gratis ahora (en palabras, con la hora) y lo que costará después; se enseña ANTES de confirmar.
   cancelarPorQue: Bi | null;
