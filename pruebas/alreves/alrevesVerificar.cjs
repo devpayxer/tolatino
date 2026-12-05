@@ -22,7 +22,9 @@ const casos = [
   [Y, '      - run: pnpm typecheck\n', "      - run: pnpm typecheck\n        if: ${{ github.event_name != 'push' }}\n"],
   [Y, '      - run: pnpm guardianes\n', '      - run: pnpm guardianes\n        continue-on-error: true\n'],
   [Y, "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    steps:\n      - uses: actions/checkout@v4\n      # Las imágenes primero", "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && github.event_name != 'schedule' }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    steps:\n      - uses: actions/checkout@v4\n      # Las imágenes primero"],
-  [Y, '      - run: pnpm --filter @tolatino/web build\n      # 22 nov (B4) · Sobre el build que se prueba', '      - run: pnpm --filter @tolatino/web build\n      - run: pnpm typecheck\n      # 22 nov (B4) · Sobre el build que se prueba'],
+  [Y, "      - run: pnpm --filter @tolatino/web build\n        if: ${{ steps.build.outputs.reusa == '' }}\n      # 22 nov (B4) · Sobre el build que se prueba", "      - run: pnpm --filter @tolatino/web build\n        if: ${{ steps.build.outputs.reusa == '' }}\n      - run: pnpm typecheck\n      # 22 nov (B4) · Sobre el build que se prueba"],
+  // 5 dic · Decisión BF (punto 5) · En «web», un paso del build apagado por otra cosa que el reuso del build.
+  [Y, "      - run: pnpm --filter @tolatino/web build\n        if: ${{ steps.build.outputs.reusa == '' }}\n", "      - run: pnpm --filter @tolatino/web build\n        if: ${{ github.event_name != 'push' }}\n"],
   // La compuerta que deja pasar.
   [Y, '    if: ${{ !cancelled() }}\n', '    if: always()\n'],
   [Y, '    needs: [cambios, rapida, contratos, imagenes, basedatos, web]\n', '    needs: [cambios, rapida, contratos, imagenes, web]\n'],

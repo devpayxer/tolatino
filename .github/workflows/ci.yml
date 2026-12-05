@@ -361,28 +361,62 @@ jobs:
     if: ${{ needs.cambios.outputs.alcance != 'documentos' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # 5 dic · Decisión BF (revisión del proceso 2, punto 5) · El build (3,5 min, el ~18 % de una corrida de 20, y nada de punta a punta arranca antes)
+    # se REUSA si otra corrida reciente ya construyó en verde la misma huella de todo lo que el build lee (scripts/ci/reuso-build.mjs: el árbol menos
+    # una lista cerrada de lo que el build no lee —pruebas, guardianes, scripts/ci, docs/ salvo la LAUNCH, .github—, este trabajo y la imagen de
+    # la máquina). Casos de verdad: un push de solo herramientas o de solo pruebas, y el push a main que sigue a una dirigida. Con reuso se baja el
+    # artefacto «web» de ESA corrida, se comprueba que trae esta huella y que no sirve mapas de fuente (lo mismo que tras construir) y se sube como el
+    # de esta corrida: los carriles bajan el mismo artefacto de siempre. Ante cualquier duda (sin huella, la API falla, programada, pull_request,
+    # confirmar=si) se construye. Lectura de la API con permiso de solo lectura. Guardián reusoDelBuild; al revés: alrevesReusoBuild.
+    permissions: { contents: read, actions: read }
     steps:
       - uses: actions/checkout@v4
+      - id: build
+        env: { CONFIRMAR: "${{ inputs.confirmar }}", GH_TOKEN: "${{ github.token }}" }
+        run: node scripts/ci/reuso-build.mjs --build || echo "reusa=" >> "$GITHUB_OUTPUT"
+      # El build va en el NOMBRE de un paso (la API enseña los nombres de los pasos): otra corrida solo reusa uno que dice «aquí» (un reuso no encadena otro).
+      - name: "build: ${{ steps.build.outputs.reusa != '' && format('reusa la corrida {0}', steps.build.outputs.reusa) || 'aquí' }} · huella ${{ steps.build.outputs.huella }}"
+        run: echo "si este trabajo construyó o reusó el build de otra corrida (y la huella), va en el nombre de este paso"
       - name: pnpm 10.28.0 (tope de 60 s y un segundo intento; 47202192768 se quedó 15 min en pnpm/action-setup)
+        if: ${{ steps.build.outputs.reusa == '' }}
         timeout-minutes: 3
         run: |
           p() { perl -e 'alarm shift; exec @ARGV' 60 npm install -g --prefix "$RUNNER_TEMP/pnpm" --no-audit --no-fund --loglevel=error pnpm@10.28.0; }
           p || { echo "::warning::pnpm no se instaló en 60 s (o falló): segundo intento" >&2; sleep 5; p; }
           echo "$RUNNER_TEMP/pnpm/bin" >> "$GITHUB_PATH" && "$RUNNER_TEMP/pnpm/bin/pnpm" --version
       - uses: actions/setup-node@v4
+        if: ${{ steps.build.outputs.reusa == '' }}
         with: { node-version: 22, cache: pnpm }
         timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
+        if: ${{ steps.build.outputs.reusa == '' }}
       - run: pnpm --filter @tolatino/web build
+        if: ${{ steps.build.outputs.reusa == '' }}
       # 22 nov (B4) · Sobre el build que se prueba (antes miraba otro, el de «tipos · build · guardianes»).
       - name: Ningún mapa de fuente en lo que se sirve (el build los saca a .next/mapas)
+        if: ${{ steps.build.outputs.reusa == '' }}
         run: test -z "$(find apps/web/.next/static -name '*.map' -print -quit)" && test -n "$(find apps/web/.next/standalone/apps/web/.next/mapas -name '*.map' -print -quit)"
-      - name: Empaquetar con tar (conserva los enlaces de pnpm; sin la caché del build)
+      - name: Empaquetar con tar (conserva los enlaces de pnpm; sin la caché del build) y la huella al lado
+        if: ${{ steps.build.outputs.reusa == '' }}
+        env: { HUELLA: "${{ steps.build.outputs.huella }}" }
         run: |
           cd apps/web && cp -r .next/static .next/standalone/apps/web/.next/ && cp -r public .next/standalone/apps/web/
-          cd ../.. && tar czf "$RUNNER_TEMP/web.tgz" --exclude='apps/web/.next/cache' apps/web/.next
+          cd ../.. && mkdir -p "$RUNNER_TEMP/web" && tar czf "$RUNNER_TEMP/web/web.tgz" --exclude='apps/web/.next/cache' apps/web/.next
+          printf '%s\n' "$HUELLA" > "$RUNNER_TEMP/web/huella.txt"
+      - uses: actions/download-artifact@v4
+        if: ${{ steps.build.outputs.reusa != '' }}
+        with: { name: web, path: "${{ runner.temp }}/web", run-id: "${{ steps.build.outputs.reusa }}", github-token: "${{ github.token }}" }
+        timeout-minutes: 3
+      - name: El build reusado trae ESTA huella y no sirve mapas de fuente (lo mismo que se mira tras construir)
+        if: ${{ steps.build.outputs.reusa != '' }}
+        env: { HUELLA: "${{ steps.build.outputs.huella }}" }
+        run: |
+          test -n "$HUELLA" && test "$(cat "$RUNNER_TEMP/web/huella.txt")" = "$HUELLA"
+          tar xzf "$RUNNER_TEMP/web/web.tgz" -C "$GITHUB_WORKSPACE"
+          test -z "$(find apps/web/.next/static -name '*.map' -print -quit)" && test -n "$(find apps/web/.next/standalone/apps/web/.next/mapas -name '*.map' -print -quit)"
+          echo "build reusado de la corrida ${{ steps.build.outputs.reusa }}: misma huella $HUELLA, sin mapas servidos"
       - uses: actions/upload-artifact@v4
-        with: { name: web, path: "${{ runner.temp }}/web.tgz", retention-days: 1, compression-level: 0 }
+        with: { name: web, path: "${{ runner.temp }}/web", retention-days: 1, compression-level: 0 }
         timeout-minutes: 5
 
   # Dos carriles: las pruebas al revés (tocan archivos del repo y corren los guardianes) y TODA la punta a punta en el orden de las fases, UNA a la

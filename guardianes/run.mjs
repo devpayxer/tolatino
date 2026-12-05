@@ -13,7 +13,7 @@ var _L = new Map(), _SC = new Map();
 const SIN_CACHE = process.env.GUARDIANES_SIN_CACHE === "1";
 const execSync = (...a) => { try { return ejecutar(...a); } finally { _L.clear(); _SC.clear(); } };
 var readFileSync = (f, o) => { if (SIN_CACHE || typeof f !== "string" || o !== "utf8") return leerDisco(f, o); let v = _L.get(f); if (v === undefined) { v = leerDisco(f, o); _L.set(f, v); } return v; };
-import { dirname, join, resolve as rutaAbs } from "node:path";
+import { dirname, join, relative, resolve as rutaAbs, sep } from "node:path";
 import { AUDIENCIAS, TEMAS, audienciaPorNombre, faseInterna, leerAyuda } from "../scripts/ayuda/forma.mjs";
 // 8i · Las fichas y la privacidad: el guardián usa el MISMO código que genera las salidas (y fija aquí lo que no se puede aflojar).
 import { LIMITES as LIMITES_FICHAS, SUPERLATIVOS as SUPERLATIVOS_FICHA, salida as salidaFichas } from "../apps/mobile/scripts/fichas.mjs";
@@ -41,6 +41,9 @@ if (!solo || solo === "subidaConHerramienta" || solo === "columnaDeNotaClasifica
 // 4 dic (decisión BE) · El reuso de una corrida completa del mismo árbol en un push a main, para reusoDeCorrida (si no carga, el guardián lo dice).
 let REUSO = null;
 if (!solo || solo === "reusoDeCorrida") { try { REUSO = await import("../scripts/ci/reuso.mjs"); } catch (e) { REUSO = { error: String(e?.message ?? e) }; } }
+// 5 dic (decisión BF, punto 5) · El reuso del build de la web con la misma huella, para reusoDelBuild (si no carga, el guardián lo dice).
+let REUSO_BUILD = null;
+if (!solo || solo === "reusoDelBuild") { try { REUSO_BUILD = await import("../scripts/ci/reuso-build.mjs"); } catch (e) { REUSO_BUILD = { error: String(e?.message ?? e) }; } }
 // 22 nov · La batería de El Compa (scripts/compa/bateria), para bateriaCompaFija (si no carga, el guardián lo dice; no tumba a los demás).
 import { spawnSync as lanzar } from "node:child_process";
 import { tmpdir as carpetaTemporal } from "node:os";
@@ -18631,6 +18634,130 @@ const guardianes = {
     try { execSync(`node ${S} --casos`, { stdio: "pipe", timeout: 60_000 }); } catch (e) { falla(G, S, 0, `los casos del reparto no pasan: ${String(e.stdout ?? "").split("\n").filter((l) => /✗/.test(l)).slice(0, 3).join(" · ").slice(0, 300)}`); }
   },
 
+  /* 5 dic · Decisión BF (revisión del proceso 2, punto 5) · reusoDelBuild: el trabajo «web» no vuelve a construir la web si otra corrida reciente ya
+     construyó en verde la MISMA huella de todo lo que el build lee (scripts/ci/reuso-build.mjs --build): baja su artefacto, mira que traiga esa huella y
+     que no sirva mapas de fuente, y lo sube como el suyo. Lo que se teme es que se vuelva un hueco: una huella que no vea algo que el build lee (un
+     archivo de la web, de packages, del lockfile, la LAUNCH que viaja con el build, el propio trabajo «web» o la imagen de la máquina), que la web
+     empiece a importar de una carpeta que la huella deja fuera, reusar el build de otra huella, de un fork, de pull_request o programado, de un
+     segundo intento, viejo, rojo, que a su vez reusó (un artefacto viviría para siempre), con el artefacto vencido; reusar en una programada, en
+     pull_request o en la confirmación de producción; reusar cuando la API falla; o que en ci.yml el reuso se salte la comprobación de la huella o
+     de los mapas, o deje de subir el artefacto. Las condiciones se prueban aquí con casos PROPIOS. Al revés: alrevesReusoBuild. */
+  reusoDelBuild() {
+    const G = "reusoDelBuild", Y = ".github/workflows/ci.yml", S = "scripts/ci/reuso-build.mjs";
+    if (!existsSync(Y) || !existsSync(S)) return falla(G, S, 0, "falta scripts/ci/reuso-build.mjs o ci.yml");
+    if (!REUSO_BUILD || REUSO_BUILD.error || typeof REUSO_BUILD.huellaBuild !== "function" || typeof REUSO_BUILD.buildReusable !== "function" || typeof REUSO_BUILD.buscarBuild !== "function" || typeof REUSO_BUILD.entraAlBuild !== "function")
+      return falla(G, S, 0, `reuso-build.mjs no carga o no exporta huellaBuild, entraAlBuild, buildReusable y buscarBuild (${REUSO_BUILD?.error ?? ""})`);
+    const y = readFileSync(Y, "utf8"), sc = sinComent(S);
+    // (1) Lo que entra en la huella: la lista de fuera es CERRADA (solo lo que el build no lee) y lo demás entra.
+    const FUERA = ["pruebas/", "guardianes/", "scripts/ci/", "docs/", ".github/", ".claude/", "semgrep/", "CLAUDE.md", "README.md"];
+    if (JSON.stringify(REUSO_BUILD.FUERA_DEL_BUILD) !== JSON.stringify(FUERA) || JSON.stringify(REUSO_BUILD.DENTRO_DEL_BUILD) !== JSON.stringify(["docs/LAUNCH-CHECKLIST.md"]))
+      falla(G, S, 0, `la lista de lo que el build no lee es cerrada: ${FUERA.join(" ")} (y docs/LAUNCH-CHECKLIST.md dentro); agrandarla es decisión del fundador`);
+    for (const r of ["apps/web/app/page.tsx", "apps/mobile/lib/x.ts", "packages/ui/x.tsx", "scripts/ayuda/forma.mjs", "scripts/mapas-privados.mjs", "pnpm-lock.yaml", "package.json", ".npmrc", "tsconfig.base.json", "docs/LAUNCH-CHECKLIST.md", "infra/pruebas/Dockerfile", "services/x/y.py", "zz-nueva/archivo.ts"])
+      if (!REUSO_BUILD.entraAlBuild(r)) falla(G, S, 0, `${r} no entra en la huella del build (todo lo que no está en la lista cerrada de fuera entra)`);
+    for (const r of ["pruebas/e2e/x.cjs", "guardianes/run.mjs", "scripts/ci/subir.mjs", "docs/PROGRESS.md", ".github/workflows/ci.yml", "CLAUDE.md"])
+      if (REUSO_BUILD.entraAlBuild(r)) falla(G, S, 0, `${r} entra en la huella del build: lo que el build no lee no tiene que impedir el reuso`);
+    const h = (c) => c.repeat(40), E = (ruta, blob = h("1"), modo = "100644") => ({ modo, blob, ruta });
+    const WEB = "\n  web:\n    name: web · x\n    steps:\n      - run: pnpm --filter @tolatino/web build\n", IMG = "ubuntu24/20261201.1";
+    const ARB = [E("apps/web/app/page.tsx"), E("packages/ui/x.tsx"), E("pnpm-lock.yaml"), E("docs/LAUNCH-CHECKLIST.md"), E("pruebas/e2e/x.cjs"), E("guardianes/run.mjs"), E("scripts/ci/subir.mjs"), E("docs/PROGRESS.md")];
+    const HU = (x = {}) => { try { return REUSO_BUILD.huellaBuild({ entradas: ARB, web: WEB, imagen: IMG, ...x }); } catch (e) { return `lanza: ${e.message}`; } };
+    const h0 = HU(), cambia = (ruta) => ARB.map((e) => (e.ruta === ruta ? E(ruta, h("2")) : e));
+    if (!/^[0-9a-f]{64}$/.test(h0) || HU() !== h0) falla(G, S, 0, `huellaBuild da un sha256 y siempre el mismo para la misma entrada (dio ${String(h0).slice(0, 80)})`);
+    for (const r of ["apps/web/app/page.tsx", "packages/ui/x.tsx", "pnpm-lock.yaml", "docs/LAUNCH-CHECKLIST.md"]) if (HU({ entradas: cambia(r) }) === h0) falla(G, S, 0, `cambiar ${r} no cambia la huella del build`);
+    for (const r of ["pruebas/e2e/x.cjs", "guardianes/run.mjs", "scripts/ci/subir.mjs", "docs/PROGRESS.md"]) if (HU({ entradas: cambia(r) }) !== h0) falla(G, S, 0, `cambiar ${r} (que el build no lee) cambia la huella: un push de herramientas o pruebas no reusaría`);
+    if (HU({ entradas: ARB.map((e) => (e.ruta === "apps/web/app/page.tsx" ? E(e.ruta, e.blob, "100755") : e)) }) === h0) falla(G, S, 0, "cambiar el modo de un archivo del build no cambia la huella");
+    if (HU({ entradas: [...ARB, E("apps/web/app/nueva.tsx")] }) === h0) falla(G, S, 0, "un archivo nuevo de la web no cambia la huella");
+    if (HU({ web: WEB + "      - run: echo otro paso\n" }) === h0) falla(G, S, 0, "cambiar el trabajo «web» de ci.yml no cambia la huella");
+    if (HU({ imagen: "ubuntu24/20261208.1" }) === h0) falla(G, S, 0, "otra imagen de la máquina (otro Node) no cambia la huella");
+    if (!/^lanza/.test(HU({ imagen: "/" })) || !/^lanza/.test(HU({ web: "" })) || !/^lanza/.test(HU({ entradas: [] }))) falla(G, S, 0, "sin la imagen de la máquina, sin el trabajo «web» o sin árbol, huellaBuild lanza (sin huella no hay reuso)");
+    // (2) Las condiciones de la otra corrida, con casos propios.
+    const RP = "dueno/repo", HB = "c".repeat(64), AHORA = Date.parse("2026-12-05T12:00:00Z");
+    const PASO = (x = `build: aquí · huella ${HB}`) => ({ name: x });
+    const web = ({ c = "success", pasos = [PASO(), { name: "Run pnpm --filter @tolatino/web build", conclusion: "success" }] } = {}) => [{ name: "alcance (x)", status: "completed", conclusion: "success", steps: [] }, { name: "web · build una vez para todos los grupos", status: "completed", conclusion: c, steps: pasos }];
+    const art = (x = {}) => [{ name: "web", expired: false, size_in_bytes: 1000, ...x }];
+    const run = (x = {}) => ({ id: 40, path: ".github/workflows/ci.yml", repository: { full_name: RP }, head_repository: { full_name: RP }, event: "workflow_dispatch", head_branch: "claude/x", run_attempt: 1, status: "in_progress", conclusion: null, run_started_at: "2026-12-05T11:00:00Z", ...x });
+    const C = (r, t = web(), a = art(), x = {}) => { try { return REUSO_BUILD.buildReusable(r, t, a, { huella: HB, repo: RP, corridaActual: 99, ahora: AHORA, ...x }); } catch (e) { return { ok: true, motivo: `revienta: ${e.message}` }; } };
+    const CASOS = [
+      ["una corrida (aún en curso) cuyo «web» construyó en verde la misma huella", run(), web(), art(), {}, true],
+      ["un push a main con la misma huella", run({ event: "push", head_branch: "main", status: "completed", conclusion: "success" }), web(), art(), {}, true],
+      ["otra huella", run(), web(), art(), { huella: "d".repeat(64) }, false],
+      ["su «web» rojo", run(), web({ c: "failure" }), art(), {}, false],
+      ["su «web» sin terminar", run(), [{ ...web()[1], status: "in_progress", conclusion: null }], art(), {}, false],
+      ["su build que a su vez reusó", run(), web({ pasos: [PASO(`build: reusa la corrida 7 · huella ${HB}`), { name: "Run pnpm --filter @tolatino/web build", conclusion: "skipped" }] }), art(), {}, false],
+      ["su paso del build saltado", run(), web({ pasos: [PASO(), { name: "Run pnpm --filter @tolatino/web build", conclusion: "skipped" }] }), art(), {}, false],
+      ["sin el paso de la huella", run(), web({ pasos: [{ name: "Run pnpm --filter @tolatino/web build", conclusion: "success" }] }), art(), {}, false],
+      ["dos pasos de huella", run(), web({ pasos: [PASO(), PASO(), { name: "Run pnpm --filter @tolatino/web build", conclusion: "success" }] }), art(), {}, false],
+      ["el artefacto vencido", run(), web(), art({ expired: true }), {}, false],
+      ["sin artefacto", run(), web(), [], {}, false],
+      ["dos artefactos «web»", run(), web(), [...art(), ...art()], {}, false],
+      ["el segundo intento", run({ run_attempt: 2 }), web(), art(), {}, false],
+      ["de pull_request", run({ event: "pull_request" }), web(), art(), {}, false],
+      ["programada", run({ event: "schedule" }), web(), art(), {}, false],
+      ["de un fork", run({ head_repository: { full_name: "otro/repo" } }), web(), art(), {}, false],
+      ["de otro repo", run({ repository: { full_name: "otro/repo" } }), web(), art(), {}, false],
+      ["de otro flujo", run({ path: ".github/workflows/carga.yml" }), web(), art(), {}, false],
+      ["esta misma corrida", run({ id: 99 }), web(), art(), {}, false],
+      ["de hace un día", run({ run_started_at: "2026-12-04T11:00:00Z" }), web(), art(), {}, false],
+    ];
+    for (const [que, r, t, a, x, debe] of CASOS) { const v = C(r, t, a, x); if (!!v?.ok !== debe) falla(G, S, 0, `${que}: ${debe ? "tiene que poder reusarse" : "NO puede reusarse"} (dijo ${JSON.stringify(v).slice(0, 140)})`); }
+    if (!(REUSO_BUILD.VENTANA_BUILD_H > 0 && REUSO_BUILD.VENTANA_BUILD_H <= 20)) falla(G, S, 0, `un build vale para reusar como mucho 20 h (su artefacto dura 1 día; VENTANA_BUILD_H = ${REUSO_BUILD.VENTANA_BUILD_H})`);
+    const api = (corridas, t = { 40: web() }, a = { 40: art() }) => ({ corridas: () => corridas, trabajos1: (id) => { if (!(id in t)) throw new Error("HTTP 502"); return t[id]; }, artefactos: (id) => { if (!(id in a)) throw new Error("HTTP 502"); return a[id]; } });
+    const B = (x = {}) => { try { return REUSO_BUILD.buscarBuild({ evento: "workflow_dispatch", confirmar: "no", huella: HB, repo: RP, corridaActual: 99, api: api([run()]), ahora: AHORA, ...x }); } catch (e) { return { ok: true, motivo: `revienta: ${e.message}` }; } };
+    const BUSCA = [
+      ["una dirigida con una corrida reciente de la misma huella", {}, true], ["un push", { evento: "push" }, true],
+      ["programada", { evento: "schedule" }, false], ["pull_request", { evento: "pull_request" }, false], ["la confirmación de producción (confirmar=si)", { confirmar: "si" }, false],
+      ["la API falla al listar", { api: { corridas: () => { throw new Error("HTTP 502"); }, trabajos1: () => web(), artefactos: () => art() } }, false],
+      ["la API no da una lista", { api: { corridas: () => ({ message: "Bad credentials" }), trabajos1: () => web(), artefactos: () => art() } }, false],
+      ["la API falla al leer los trabajos", { api: api([run()], {}) }, false], ["la API falla al leer los artefactos", { api: api([run()], { 40: web() }, {}) }, false],
+      ["sin API", { api: null }, false], ["sin huella", { huella: "" }, false],
+    ];
+    for (const [que, x, debe] of BUSCA) { const v = B(x); if (!!v?.ok !== debe || (debe && v.corrida !== "40")) falla(G, S, 0, `buscarBuild con ${que}: ${debe ? "reusa la corrida" : "NO reusa"} (dijo ${JSON.stringify(v).slice(0, 140)})`); }
+    // (3) El script: la API del primer intento (lista entera) y los artefactos «web» de esa corrida; la salida una vez, al final.
+    if (!sc.includes("artefactos: (id) =>") || !sc.includes("pide(`repos/${repo}/actions/runs/${id}/artifacts?name=web&per_page=10`)") || !sc.includes("pide(`repos/${repo}/actions/runs/${id}/attempts/1/jobs?per_page=100`)"))
+      falla(G, S, 0, "el reuso del build mira los trabajos del PRIMER intento y los artefactos «web» de la otra corrida (la API de verdad)");
+    if (!sc.includes('if (e.GITHUB_OUTPUT) appendFileSync(e.GITHUB_OUTPUT, `huella=${huella}\\nreusa=${reusa}\\n`);') || !sc.includes('const reusa = r.ok && /^\\d+$/.test(r.corrida) && /^[0-9a-f]{64}$/.test(huella) ? r.corrida : "";'))
+      falla(G, S, 0, "reuso-build.mjs --build escribe su salida UNA vez y al final: reusa=<corrida> solo si buscarBuild dijo que sí y hay huella, si no vacío");
+    // El evento, el repo y la corrida, de lo que pone el runner (GITHUB_*): ningún «env» de ci.yml puede hacer pasar otro evento por un push.
+    if (!sc.includes("buscarBuild({ evento: e.GITHUB_EVENT_NAME, confirmar: e.CONFIRMAR || \"no\", huella, repo: e.GITHUB_REPOSITORY, corridaActual: e.GITHUB_RUN_ID || null, api: e.GH_TOKEN ? apiBuild({ repo: e.GITHUB_REPOSITORY }) : null })"))
+      falla(G, S, 0, "reuso-build.mjs --build toma el evento, el repo y la corrida de lo que pone el runner (GITHUB_EVENT_NAME, GITHUB_REPOSITORY, GITHUB_RUN_ID)");
+    if (!sc.includes('git("ls-tree", "-r", "-z", "--full-tree", "HEAD")') || !sc.includes("imagen: `${e.ImageOS ?? \"\"}/${e.ImageVersion ?? \"\"}`") || !sc.includes("web: trabajoWeb(readFileSync(\".github/workflows/ci.yml\", \"utf8\"))"))
+      falla(G, S, 0, "la huella sale del árbol de git de HEAD entero (-z), del trabajo «web» de ci.yml y de la imagen de la máquina (ImageOS/ImageVersion)");
+    // (4) La web no lee nada de lo que la huella deja fuera: los import/require de apps/ y packages/ (y de los scripts que no son del CI, que la web
+    // importa), lo que viaja con el build (outputFileTracingIncludes) y las rutas que arma desde process.cwd().
+    const raiz = process.cwd(), relativa = (base, esp) => relative(raiz, rutaAbs(raiz, base, esp)).split(sep).join("/");
+    for (const f of archivos.filter((x) => /^(apps|packages|scripts)\/.+\.(m?[jt]sx?|cjs)$/.test(x) && !x.includes("node_modules") && !x.startsWith("scripts/ci/"))) {
+      const t = sinComent(f), dir = dirname(f);
+      for (const m of t.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)["'`](\.{1,2}\/[^"'`]+)["'`]/g)) {
+        const destino = relativa(dir, m[1]);
+        if (!REUSO_BUILD.entraAlBuild(destino) && /^(apps|packages)\//.test(f)) falla(G, f, 0, `importa ${m[1]} (${destino}), que la huella del build deja fuera: el build lo leería y un cambio ahí reusaría un build viejo`);
+      }
+      if (/^apps\/web\//.test(f)) for (const m of t.matchAll(/join\(\s*process\.cwd\(\)\s*,\s*((?:["'][^"']+["']\s*,?\s*)+)\)/g)) {
+        const partes = [...m[1].matchAll(/["']([^"']+)["']/g)].map((x) => x[1]);
+        const destino = relativa("apps/web", partes.join("/"));
+        if (!REUSO_BUILD.entraAlBuild(destino)) falla(G, f, 0, `lee ${partes.join("/")} desde la carpeta de la web (${destino}), que la huella del build deja fuera`);
+      }
+    }
+    const nc = existsSync("apps/web/next.config.ts") ? sinComent("apps/web/next.config.ts") : "";
+    const inc = /outputFileTracingIncludes:\s*\{([^}]*)\}/.exec(nc)?.[1] ?? "";
+    for (const m of inc.matchAll(/\[([^\]]*)\]/g)) for (const x of m[1].matchAll(/["']([^"']+)["']/g)) { const d = relativa("apps/web", x[1]); if (!REUSO_BUILD.entraAlBuild(d)) falla(G, "apps/web/next.config.ts", 0, `outputFileTracingIncludes lleva ${x[1]} (${d}) en el build y la huella lo deja fuera`); }
+    // (5) ci.yml: el trabajo «web» calcula el reuso, lo dice en el nombre de un paso, construye solo sin reuso, y con reuso baja el artefacto de ESA
+    // corrida, comprueba la huella y los mapas, y sube el artefacto igual (los carriles lo bajan de esta corrida).
+    const w = REUSO_BUILD.trabajoWeb(y);
+    const NEC = [
+      ["permissions: { contents: read, actions: read }", "lee la API con permiso de solo lectura (contents y actions)"],
+      ['      - id: build\n        env: { CONFIRMAR: "${{ inputs.confirmar }}", GH_TOKEN: "${{ github.token }}" }\n        run: node scripts/ci/reuso-build.mjs --build || echo "reusa=" >> "$GITHUB_OUTPUT"\n', "calcula la huella y el reuso con node scripts/ci/reuso-build.mjs --build (y si cae, construye)"],
+      ["      - name: \"build: ${{ steps.build.outputs.reusa != '' && format('reusa la corrida {0}', steps.build.outputs.reusa) || 'aquí' }} · huella ${{ steps.build.outputs.huella }}\"\n", "dice en el nombre de un paso si construyó o de qué corrida reusa, y la huella"],
+      ["      - run: pnpm --filter @tolatino/web build\n        if: ${{ steps.build.outputs.reusa == '' }}\n", "construye cuando no reusa"],
+      ["        with: { name: web, path: \"${{ runner.temp }}/web\", run-id: \"${{ steps.build.outputs.reusa }}\", github-token: \"${{ github.token }}\" }\n", "con reuso, baja el artefacto «web» de ESA corrida"],
+      ['test -n "$HUELLA" && test "$(cat "$RUNNER_TEMP/web/huella.txt")" = "$HUELLA"', "con reuso, comprueba que el artefacto trae ESTA huella"],
+      ["        with: { name: web, path: \"${{ runner.temp }}/web\", retention-days: 1, compression-level: 0 }\n", "sube el artefacto «web» (web.tgz y huella.txt) siempre, construido o reusado"],
+    ];
+    for (const [t, que] of NEC) if (!w.includes(t)) falla(G, Y, 0, `el trabajo «web» ${que}`);
+    const MAPAS = "test -z \"$(find apps/web/.next/static -name '*.map' -print -quit)\" && test -n \"$(find apps/web/.next/standalone/apps/web/.next/mapas -name '*.map' -print -quit)\"";
+    if (w.split(MAPAS).length - 1 !== 2) falla(G, Y, 0, "el trabajo «web» mira que no se sirva ningún mapa de fuente tanto tras construir como tras bajar un build reusado");
+    const SIN = "        if: ${{ steps.build.outputs.reusa == '' }}\n", CON = "        if: ${{ steps.build.outputs.reusa != '' }}\n";
+    if (w.split(SIN).length - 1 !== 6 || w.split(CON).length - 1 !== 2 || /(steps\.build|needs\.web)\.outputs\./.test(y.replace(w, ""))) falla(G, Y, 0, "los 6 pasos del build (pnpm, Node, instalar, construir, mirar los mapas, empaquetar) corren solo sin reuso y los 2 del reuso (bajar, comprobar) solo con él; ningún otro trabajo mira el reuso del build");
+  },
+
   /* 22 nov · Revisión del CI (B4) · verificarEntero: «tipos · build · guardianes» va en trabajos paralelos (señal rápida, contratos, imágenes y
      producción como código, base real) más el build único de «web», y «verificar» queda como compuerta. Hasta hoy ningún guardián fijaba el
      contenido de esa familia (solo que «tuberia» dependiera de un trabajo llamado «verificar»): al partirla, un paso podía perderse en verde. Aquí la
@@ -18676,7 +18803,10 @@ const guardianes = {
     for (const k of FAMILIA) {
       const b = job(k);
       if (!b) { falla(G, Y, 0, `falta el trabajo «${k}» de la verificación`); continue; }
-      if (/^        if:/m.test(b)) falla(G, Y, 0, `«${k}»: un paso con «if» (un paso de la verificación no se apaga)`);
+      // 5 dic · Decisión BF (punto 5) · La única excepción: en «web», los pasos del build corren sin reuso y los del reuso con él, y nada más
+      // (reusoDelBuild fija cuáles y cuántos).
+      const PASO_IF = k === "web" ? ["${{ steps.build.outputs.reusa == '' }}", "${{ steps.build.outputs.reusa != '' }}"] : [];
+      if ([...b.matchAll(/^        if: (.*)$/gm)].some((m) => !PASO_IF.includes(m[1]))) falla(G, Y, 0, `«${k}»: un paso con «if» (un paso de la verificación no se apaga; en «web», solo el reuso del build)`);
       if (/continue-on-error/.test(b)) falla(G, Y, 0, `«${k}»: continue-on-error (un paso que falla no puede dejar pasar)`);
       const ifs = [...b.matchAll(/^    if: (.*)$/gm)].map((m) => m[1]);
       if (ifs.length > (k === "rapida" ? 0 : 1) || (ifs.length && ifs[0] !== "${{ needs.cambios.outputs.alcance != 'documentos' }}")) falla(G, Y, 0, `«${k}»: el único «if» de la familia es el de solo documentos (y la señal rápida no lleva ninguno)`);
