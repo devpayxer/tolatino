@@ -129,6 +129,43 @@ const t0 = Date.now();
     await barrer();
     ok((await alertas(`propina-sin-viaje:${p2.id}`)).length === 1 && capturas(p2.pi) === 0, 'otra vuelta: la misma alerta, sin cobrar nada');
 
+    // Revisión de Fable (5 dic) · El viaje todavía esperando a Stripe (la captura al «Recogí» sin respuesta) NO es una propina sin viaje: sin alerta, y en
+    // cuanto Stripe contesta, el viaje y la propina quedan cobrados y asentados.
+    const e2d = await entregado({ propinaCents: 225 });
+    const c2d = await cobro(e2d.leg, 'leg'), p2d = await cobro(e2d.leg, 'tip');
+    STRIPE[c2d.pi] = 'red';
+    await MB.capturarAlRecoger(e2d.leg);
+    await atrasar(`update delivery_legs set status_at = now() - interval '6 minutes' where id = $1::bigint`, [e2d.leg]);
+    await barrer();
+    ok((await cobro(e2d.leg, 'leg')).status === 'held' && (await cobro(e2d.leg, 'tip')).status === 'held' && capturas(p2d.pi) === 0 && !(await alertas(`propina-sin-viaje:${p2d.id}`)).length,
+      'el viaje sigue esperando a Stripe: la propina espera con él, SIN alerta de «sin viaje» (antes: una falsa a los 5 minutos)');
+    STRIPE[c2d.pi] = null;
+    await atrasar(`update leg_charges set updated_at = now() - interval '2 minutes' where id = $1::bigint`, [c2d.id]);
+    const eD = await barrer();
+    const l2d = await libro(e2d.leg);
+    ok(!eD && (await cobro(e2d.leg, 'leg')).status === 'captured' && (await cobro(e2d.leg, 'tip')).status === 'captured' && l2d.n === 2 && l2d.tip === 225 && !(await alertas(`propina-sin-viaje:${p2d.id}`)).length,
+      `Stripe contesta: en la misma vuelta el viaje y su propina quedan cobrados y en el libro ($2.25), sin alerta${eD ? ' · ' + eD : ''}`);
+    // La carrera: otro intento cobra mientras este anota la alerta del tope → la alerta no se queda abierta.
+    const e2e = await entregado();
+    const c2e = await cobro(e2e.leg, 'leg');
+    STRIPE[c2e.pi] = 'red';
+    await MB.capturarAlRecoger(e2e.leg);
+    for (let k = 2; k < T; k++) { await atrasar(`update leg_charges set updated_at = now() - interval '2 minutes' where id = $1::bigint`, [c2e.id]); await barrer(); }
+    ok((await cobro(e2e.leg, 'leg')).n === T - 1 && !(await alertas(`captura-tramo:${c2e.id}`)).length, `un cobro a un intento del tope (${T - 1}), sin alerta`);
+    // El intento del tope se queda sin respuesta y, justo antes de que su alerta se anote, otro intento (el toque) lo cobra y cierra (nada: aún no hay
+    // alerta). La alerta se anota después: tiene que cerrarse sola, no quedar abierta sobre un cobro ya cobrado.
+    const realA = DA.alertarOReabrir;
+    let cruzo = false;
+    DA.alertarOReabrir = async (k, sj, x) => { if (sj !== `captura-tramo:${c2e.id}`) return realA(k, sj, x); DA.alertarOReabrir = realA; cruzo = true;
+      STRIPE[c2e.pi] = null; const otro = await RD.cobrarTramo(c2e.id, uIndep); if (!otro.ok) throw new Error(`el otro intento: ${otro.msg.es}`);
+      return realA(k, sj, x); };
+    await atrasar(`update leg_charges set updated_at = now() - interval '2 minutes' where id = $1::bigint`, [c2e.id]);
+    const rC = await RD.cobrarTramo(c2e.id, uIndep);
+    DA.alertarOReabrir = realA;
+    const aC = await alertas(`captura-tramo:${c2e.id}`);
+    ok(cruzo && !rC.ok && (await cobro(e2e.leg, 'leg')).status === 'captured' && aC.length === 1 && aC[0].ult === 'resuelta_sola',
+      `dos intentos a la vez (uno llega al tope sin respuesta, el otro cobra antes de que la alerta se anote): cobrado y la alerta no queda abierta (${aC[0]?.ult ?? 'abierta'})`);
+
     console.log('\n3. «Entregado» no espera a Stripe por la propina');
     const e3 = await entregado({ propinaCents: 250 });
     await MB.capturarAlRecoger(e3.leg);

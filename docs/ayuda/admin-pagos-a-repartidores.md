@@ -64,6 +64,7 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
 - **La propina de un tramo entregado cuyo viaje no se cobró** (el banco no dejó cobrar el viaje): la propina es de quien hizo el viaje cobrado, así que
   **no se le cobra a nadie**. Queda retenida y llega la alerta **«Lo que dijo Stripe no se cierra solo»** (propina-sin-viaje:<cobro>), una vez: decide
   con el cliente y el repartidor. Si nadie la cobra, Stripe la suelta sola a los 7 días.
+  Mientras el cobro del viaje siga esperando a Stripe (retenido, sin respuesta) no hay alerta: la propina se cobra en cuanto el viaje quede cobrado.
 - **El saldo guardado no es la suma del libro:** el barrido lo mira cada vuelta y avisa («Lo que dijo Stripe no se cierra solo»). No se corrige solo:
   el libro manda y una persona mira por qué.
 - **Stripe ya tenía capturado otro monto** de un tramo: el libro anota lo capturado y llega la alerta para revisarlo con la persona.
@@ -166,6 +167,7 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
 - **The tip of a delivered leg whose trip was not charged** (the bank did not allow charging the trip): the tip belongs to whoever made the charged trip,
   so **nobody is charged for it**. It stays on hold and the **«What Stripe said doesn't close by itself»** alert arrives (propina-sin-viaje:<charge>),
   once: decide with the customer and the driver. If nobody captures it, Stripe releases it by itself after 7 days.
+  While the trip charge is still waiting on Stripe (on hold, no answer) there is no alert: the tip is captured as soon as the trip is captured.
 - **The stored balance is not the sum of the ledger:** the sweep checks every round and alerts («What Stripe said doesn't close by itself»). It is not
   fixed on its own: the ledger rules and a person looks into why.
 - **Stripe had already captured a different amount** for a leg: the ledger records what was captured and an alert arrives to check it with the person.

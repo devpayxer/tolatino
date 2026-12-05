@@ -29554,7 +29554,11 @@ const guardianes = {
     if (!/alertarOReabrir\("gateway_review", `captura-tramo:\$\{x\.cobro\}`/.test(al) || !/\} catch \(e\) \{ console\.error\(/.test(al)) falla(G, RD, 0, "alertarCapturaAtascada: una alerta de dinero por cobro (captura-tramo:<cobro>, se reabre si vuelve a atascarse) y nunca lanza");
     if (!/c\.failure_code like 'cobrar:%' and c\.updated_at < now\(\) - interval '1 minute' and \(c\.capture_tries < \$1::int or c\.updated_at < now\(\) - make_interval\(mins => \$2::int\)\)/.test(bc) || !/\[CAPTURA_TOPE, CAPTURA_LENTA_MIN\]\)\)\.rows;/.test(bc))
       falla(G, RD, 0, "capturasTramoAlLibro: pasado CAPTURA_TOPE, la captura sin respuesta se reintenta solo cada CAPTURA_LENTA_MIN");
-    if ((ct.match(/await cerrarCapturaAtascada\(cobro, /g) ?? []).length !== 2 || !/if \(k\.rowCount && \/\^cobrar:\/\.test\(c\.fc \?\? ""\)\) await cerrarCapturaAtascada\(cobro, /.test(ct))
+    // Revisión de Fable (5 dic) · Tras anotar la alerta se vuelve a mirar el cobro: si otro intento ya lo cobró o lo soltó (y cerró la alerta antes de que
+    // existiera), se cierra aquí; si no, quedaba abierta para siempre.
+    if (!/await alertarCapturaAtascada\(\{[^}]*\}\);\s*if \(v && v\.n >= CAPTURA_TOPE && !\(await db\(\)\.query\(`select 1 from leg_charges where id = \$1::bigint and status = 'held' and failure_code like 'cobrar:%'`, \[cobro\]\)\)\.rowCount\)\s*await cerrarCapturaAtascada\(cobro, /.test(sr))
+      falla(G, RD, 0, "cobrarTramo: tras anotar la alerta de la captura sin respuesta se vuelve a mirar el cobro y, si ya no espera a Stripe (otro intento lo cobró o lo soltó), se cierra");
+    if ((ct.match(/await cerrarCapturaAtascada\(cobro, /g) ?? []).length !== 3 || !/if \(k\.rowCount && \/\^cobrar:\/\.test\(c\.fc \?\? ""\)\) await cerrarCapturaAtascada\(cobro, /.test(ct))
       falla(G, RD, 0, "cobrarTramo: la alerta captura-tramo:<cobro> se cierra sola cuando Stripe contesta (cobrado, o soltado)");
     if (!/cerrarAlertaSola\("gateway_review", `captura-tramo:\$\{cobro\}`, nota\)/.test(cuerpoFn(d, "cerrarCapturaAtascada"))) falla(G, RD, 0, "cerrarCapturaAtascada cierra la alerta captura-tramo:<cobro>");
     const m = existsSync(M) ? readFileSync(M, "utf8") : "";
@@ -29574,9 +29578,10 @@ const guardianes = {
     if (!/cross join lateral \(select b\.driver_user::text as drv from leg_charges b where b\.leg_id = c\.leg_id and b\.kind = 'leg' and b\.status in \('captured', 'partially_refunded', 'refunded'\)/.test(props))
       falla(G, RD, 0, "paso 1b: solo las propinas de un tramo con su viaje cobrado a un repartidor (las demás ya no tapan a las que sí se cobran)");
     if (!/and not exists \(select 1 from leg_charges b where b\.leg_id = c\.leg_id and b\.kind = 'leg' and b\.status in \('captured', 'partially_refunded', 'refunded'\)\)/.test(h)
+        || !/and not exists \(select 1 from leg_charges b where b\.leg_id = c\.leg_id and b\.kind = 'leg' and b\.status in \('pending', 'held'\)\)/.test(h)
         || !/and not exists \(select 1 from money_alerts a where a\.kind = 'gateway_review' and a\.subject_id = 'propina-sin-viaje:' \|\| c\.id\)/.test(h)
         || !/alertar\("gateway_review", `propina-sin-viaje:\$\{x\.id\}`/.test(h))
-      falla(G, RD, 0, "la propina retenida de un tramo sin viaje cobrado deja su alerta (propina-sin-viaje:<cobro>), una vez");
+      falla(G, RD, 0, "la propina retenida de un tramo sin viaje cobrado deja su alerta (propina-sin-viaje:<cobro>), una vez, y solo cuando el viaje ya no se puede cobrar (su cobro ni retenido ni pendiente: si Stripe no ha contestado la captura, no es huérfana)");
     if (/cobrarTramo\(|cobrarPropina\(|soltar/.test(h)) falla(G, RD, 0, "la propina sin viaje cobrado no se cobra ni se suelta sola: retenida y con su alerta (decisión del fundador)");
   },
 

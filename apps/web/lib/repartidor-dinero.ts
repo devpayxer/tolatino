@@ -176,6 +176,10 @@ export async function cobrarTramo(cobro: string, repartidor: string): Promise<{ 
       const v = (await db().query<{ n: number; ciudad: string }>(`update leg_charges set failure_code = $2, capture_tries = least(capture_tries + 1, 10000) where id = $1::bigint and status = 'held'
                                                                   returning capture_tries as n, city_id as ciudad`, [cobro, `cobrar:${r.codigo}`.slice(0, 60)])).rows[0];
       if (v && v.n >= CAPTURA_TOPE) await alertarCapturaAtascada({ cobro, tramo: c.tramo, monto: c.monto, ciudad: v.ciudad, n: v.n, pi: c.pi, codigo: r.codigo });
+      // Revisión de Fable (5 dic) · El toque y el barrido a la vez: el otro pudo cobrarlo (o soltarlo) y cerrar la alerta ANTES de que esta se anotara;
+      // quedaba abierta para siempre sobre un cobro que ya no espera a Stripe (el barrido ya no lo lee). Se vuelve a mirar y, si ya no espera, se cierra.
+      if (v && v.n >= CAPTURA_TOPE && !(await db().query(`select 1 from leg_charges where id = $1::bigint and status = 'held' and failure_code like 'cobrar:%'`, [cobro])).rowCount)
+        await cerrarCapturaAtascada(cobro, { es: "Cerrada sola: Stripe contestó a otro intento mientras se anotaba.", en: "Closed by itself: Stripe answered another attempt while this was being recorded." });
       return no("El banco no respondió. Lo intentamos otra vez en un momento.", "The bank did not respond. We will try again in a moment.");
     }
     // Un rechazo de verdad (cancelado, vencido): se suelta la retención por la regla de las sueltas (como anularPorCobro en boletos). Soltada = 'released';
@@ -1027,11 +1031,15 @@ export async function capturasTramoAlLibro(fuera?: import("./barrido-uno").Fallo
   // 9w-12j2 (a2; decisión del fundador abierta: a quién va) · La propina retenida de un tramo entregado o devuelto SIN un viaje cobrado a un repartidor: no se
   // cobra a nadie (la base tampoco deja: la propina es del repartidor del viaje cobrado). Queda retenida y con su alerta, una vez por propina, para que
   // una persona decida (Stripe suelta sola una retención que nadie cobra a los 7 días). Guardián propinaSinViajeConAlerta.
+  // Revisión de Fable (5 dic) · Solo cuando el viaje ya NO se puede cobrar: con su cobro todavía retenido o pendiente (Stripe no contestó la captura al
+  // «Recogí» y el barrido la reintenta) la propina no es huérfana: se cobra en cuanto el viaje quede cobrado (paso de arriba). Antes dejaba aquí, a los
+  // 5 minutos de «Entregado», una alerta falsa que nadie cerraba.
   const huerfanas = (await db().query<{ id: string; tramo: string; monto: number; ciudad: string }>(`select c.id::text, c.leg_id::text as tramo, c.amount_cents as monto, c.city_id as ciudad
       from leg_charges c join delivery_legs l on l.id = c.leg_id
      where c.kind = 'tip' and c.status = 'held' and c.failure_code is null and c.pi is not null and l.status_at < now() - interval '5 minutes'
        and l.status in ('delivered', 'returned')
        and not exists (select 1 from leg_charges b where b.leg_id = c.leg_id and b.kind = 'leg' and b.status in ('captured', 'partially_refunded', 'refunded'))
+       and not exists (select 1 from leg_charges b where b.leg_id = c.leg_id and b.kind = 'leg' and b.status in ('pending', 'held'))
        and not exists (select 1 from money_alerts a where a.kind = 'gateway_review' and a.subject_id = 'propina-sin-viaje:' || c.id) order by l.status_at, c.id limit 50`)).rows;
   await B.cada(huerfanas, (x) => `propina sin viaje ${x.id}`, async (x) => {
     await (await import("./dinero-alertas")).alertar("gateway_review", `propina-sin-viaje:${x.id}`, { monto: x.monto, ciudad: x.ciudad, detalle: {
