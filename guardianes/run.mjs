@@ -479,6 +479,16 @@ const guardianes = {
   /* 5 dic (9w-9b) · Ningún node_modules en git. Los worktrees de los encargos enlazan sus node_modules a los de la copia principal; con «node_modules/» (con
      barra) el .gitignore no cubre un ENLACE (es un archivo, no una carpeta), un commit del encargo se lo llevó y al unirlo git cambió la carpeta real de la
      copia principal por ese enlace (apuntando a sí mismo). El .gitignore dice «node_modules» sin barra y nada con ese nombre entra al índice. */
+  /* 5 dic (9w-11) · El servidor servido de las pruebas apunta las rutas (OSRM_URL) al puerto de la ruta de mentira, que se desplaza con el servidor como los
+     demás simuladores: sin eso, una punta a punta servida que cotiza (mdo9w11) pasa en un encargo que sirvió a mano y falla en el CI. */
+  servirConRutaDeMentira() {
+    const G = "servirConRutaDeMentira", PU = "pruebas/lib/puertos.cjs", SV = "pruebas/servir/servir.sh", OS = "pruebas/lib/osrm-mentira.cjs";
+    const nominal = (/const NOMINAL = \{([\s\S]*?)\n\};/.exec(readFileSync(PU, "utf8")) ?? [])[1] ?? "";
+    if (!/\bosrm: \d{4}\b/.test(nominal)) falla(G, PU, 0, "falta el puerto «osrm» en la tabla NOMINAL de puertos.cjs");
+    if (!/^VARS\+=\(OSRM_URL="\$\{OSRM_URL:-http:\/\/127\.0\.0\.1:\$P_OSRM\}"\)$/m.test(readFileSync(SV, "utf8"))) falla(G, SV, 0, "servir.sh pasa OSRM_URL al puerto de la ruta de mentira ($P_OSRM)");
+    const os = existsSync(OS) ? readFileSync(OS, "utf8") : "";
+    if (!/resolver\(\)\.p\.osrm/.test(os) || !/listen\([^\n]*'127\.0\.0\.1'\)/.test(os)) falla(G, OS, 0, "la ruta de mentira escucha por defecto en ENT.P.osrm y solo en 127.0.0.1");
+  },
   sinNodeModulesEnGit() {
     const G = "sinNodeModulesEnGit";
     for (const f of execSync("git ls-files -z --cached", { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }).split("\0")) {
