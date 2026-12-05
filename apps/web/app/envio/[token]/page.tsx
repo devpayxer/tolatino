@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { dispositivo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
+import { tramosParaLlamarDesdeLink } from "@/lib/llamada";
 import { mirarLink, verLink } from "@/lib/reparto-envios";
 import { EnvioLink } from "./EnvioLink";
 
@@ -17,5 +18,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
   const [{ token }, lang, disp] = await Promise.all([params, idioma(), dispositivo(false)]);
   const m = await mirarLink(token, disp);
   const r = m === "suyo" && disp ? await verLink(token, disp) : null;
-  return <EnvioLink es={lang === "es"} token={token} v={r?.ok ? r.envio : null} porAbrir={m === "libre"} />;
+  // «Llamar» solo donde el servidor lo deja (el link de «Compartir» no llama): lo decide tramosParaLlamarDesdeLink, después de abrir el link (link_abrir).
+  const llamarEn = r?.ok && disp ? await tramosParaLlamarDesdeLink(token, disp) : [];
+  return <EnvioLink es={lang === "es"} token={token} v={r?.ok ? r.envio : null} porAbrir={m === "libre"} llamarEn={llamarEn} />;
 }

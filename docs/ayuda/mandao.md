@@ -21,7 +21,7 @@ mismos lugares, lo mismo, el mismo detalle, la misma propina y la misma tarjeta,
 - **Lo que no se manda:** dinero en efectivo, armas o municiones, drogas, medicinas controladas o con receta, alcohol o cigarrillos, animales, y
   nada de más de 25 lb o que no quepa en un carro. Para pedir tienes que aceptar la lista vigente; si la lista cambia, la vuelves a aceptar.
 - **Valor declarado:** hasta **$100**. Mandao no asegura lo que mandas: no mandes nada que valga más.
-- **La otra persona** recibe un link para seguir el envío y, si se lo dejas, para poner su dirección o escoger su hora. Ese link vence a los 7 días
+- **La otra persona** (`link-de-entrega.md`) recibe un link para seguir el envío y, si se lo dejas, para poner su dirección o escoger su hora. Ese link vence a los 7 días
   (o 24 horas después de terminar), se queda en el primer teléfono que lo abre y su dirección u hora se ponen **una sola vez**.
 - **El código para recibir:** quien recibe tiene un código de 4 números (en su app o en su link). Lo dice solo cuando tiene lo suyo en la mano. Si
   se escribe mal 5 veces, se bloquea y lo resuelve soporte.
@@ -53,7 +53,7 @@ mismos lugares, lo mismo, el mismo detalle, la misma propina y la misma tarjeta,
 ## Preguntas frecuentes
 **¿Puedo cambiar lo que pedí?** No: cancélalo y pide otro. Solo la ventana (si la escoge la otra persona) y su dirección se ponen después, una vez.
 
-**¿Por qué no puedo llamar al repartidor?** Por seguridad nadie da su número. Escríbele en la app o llama a soporte.
+**¿Puedo llamar al repartidor?** Sí, sin ver su número: con el viaje activo, toca el botón del teléfono junto a su nombre y marca el número de To'Latino que se abre. No se graba. Mira `llamar-sin-ver-el-numero.md`. Si no aparece el botón, escríbele en la app.
 
 **¿Cuánto cuesta?** El precio sale de la distancia que mide To'Latino entre la recogida y la entrega y lo ves antes de pedir.
 
@@ -80,7 +80,7 @@ places, the same item, note, tip and card, at that day's price. We tell you if a
 - **What can't be sent:** cash, weapons or ammunition, drugs, controlled or prescription medicine, alcohol or cigarettes, animals, and anything
   over 25 lb or that doesn't fit in a car. To order you accept the current list; if the list changes, you accept it again.
 - **Declared value:** up to **$100**. Mandao does not insure what you send: don't send anything worth more.
-- **The other person** gets a link to follow the delivery and, if you let them, to add their address or choose their time. The link expires after
+- **The other person** (`link-de-entrega.md`) gets a link to follow the delivery and, if you let them, to add their address or choose their time. The link expires after
   7 days (or 24 hours after it ends), stays on the first phone that opens it, and the address or time is added **only once**.
 - **The code to receive:** whoever receives has a 4-digit code (in their app or link). They say it only once they have their item in hand. If it is
   typed wrong 5 times, it locks and support resolves it.
@@ -113,7 +113,7 @@ places, the same item, note, tip and card, at that day's price. We tell you if a
 **Can I change what I ordered?** No: cancel it and order another. Only the window (if the other person chooses it) and their address are added
 later, once.
 
-**Why can't I call the driver?** For safety nobody shares their number. Write in the app or call support.
+**Can I call the driver?** Yes, without seeing their number: with the trip active, tap the phone button next to their name and dial the To'Latino number that opens. It is not recorded. See `llamar-sin-ver-el-numero.md`. If the button does not show, message them in the app.
 
 **How much does it cost?** The price comes from the distance To'Latino measures between pickup and drop-off, and you see it before ordering.
 

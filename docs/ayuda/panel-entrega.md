@@ -1,7 +1,7 @@
 # Panel: Entrega · Dashboard: Delivery
 
 _Pantallas: `/panel/{negocio}/entrega` (Entrega; en el teléfono, desde **Más**). Teléfono y escritorio. Comida y Bebidas con Pedidos en línea.
-Versión: 17 nov 2026. Audiencia: negocio. Tema: panel._
+Versión: 5 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Cómo entregas:** Delivery (lo llevas a la casa) y Pickup (lo recogen en tu local). Al menos una encendida.
@@ -62,6 +62,13 @@ recogida** y **Ofrecer solo**. La zona, el costo y las franjas del envío se cam
 siempre obligatoria** (ahí se cobra lo real) y «Ofrecer solo» sale cuando marcas **Está listo** un envío, cerca de la franja que eligió el
 cliente. Con una app externa, el mercado marca «Va en camino» y «Entregado» como antes.
 
+## Lo que gana tu repartidor y los Envíos
+- **A tu repartidor (fijo) le pagas tú**, directo y fuera de la app: To'Latino no cobra ni paga nada por él. En su app, **Ganancias** cuenta sus
+  entregas y propinas y, si tiene lo acordado contigo (turno, pago por entrega y cada cuánto se paga), le enseña **lo acordado**: cada entrega vale lo que
+  estaba acordado cuando la entregó. No es un pago hecho. Mira `repartidor-ganancias-y-pagos.md`.
+- **Envíos** (llevar o recoger algo de un cliente aunque no sea un pedido de la app) es otra sección del panel: mira `panel-envios.md`. Los llevan tus
+  repartidores fijos y, si tu ciudad lo tiene abierto, los repartidores independientes de To'Latino.
+
 ## English
 
 ### What it does
@@ -121,3 +128,10 @@ Markets also have **Dashboard › Delivery**: **Your drivers** (invite with a co
 automatically**. Delivery area, fee and time slots are changed in Your tool. For markets **proof of delivery is always required** (that is when
 the real total is charged) and "Offer automatically" goes out when you mark a delivery **Ready**, close to the slot the client chose. With an
 external app, the market marks "On the way" and "Delivered" as before.
+
+### What your driver earns and Deliveries
+- **You pay your (fixed) driver**, directly and outside the app: To'Latino neither charges nor pays anything for them. In their app, **Earnings** counts
+  their deliveries and tips and, if they have what was agreed with you (shift, pay per delivery and how often it is paid), shows **what was agreed**: each
+  delivery is worth what was agreed when they delivered it. It is not a payment made. See `repartidor-ganancias-y-pagos.md`.
+- **Deliveries** (taking or picking up something from a customer even if it is not an app order) is another section of the panel: see `panel-envios.md`.
+  Your fixed drivers carry them and, if your city has it open, so do To'Latino's independent drivers.

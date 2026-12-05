@@ -1,7 +1,7 @@
 # To'Latino Repartidor · Driver app
 
 _Pantallas: `/repartidor` (Inicio · Pedidos · Ganancias · Perfil y el detalle de cada entrega), Panel › Entrega › Tus repartidores y el cuadre de
-efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartidores del propio negocio. Versión: 17 nov 2026. Audiencia: vecino. Tema: pedidos._
+efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartidores del propio negocio (fijos) y repartidores independientes de To'Latino. Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - **El negocio** (Entrega, con «Mi equipo») toca **Invitar repartidor**: nombre y teléfono → To'Latino crea un **código de
@@ -15,7 +15,11 @@ efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartid
   **Entregado** si ya está pagado. El cliente ve cada paso («Juan llegó con tu pedido») y recibe el aviso.
 - **Reportar un problema**: el cliente no responde, dirección mal, el negocio se tarda, incompleto, accidente u otro; le
   llega al negocio.
-- **Ganancias**: entregas, propinas y efectivo cobrado por día (14 días). El negocio le paga directo.
+- **Ganancias**: si eres **fijo** de un negocio, el negocio te paga directo, fuera de la app: Ganancias cuenta tus entregas y propinas y te enseña lo
+  **acordado** con tu negocio (no es un pago hecho). Si eres **independiente**, es tu saldo, tus movimientos y **Cobrar ahora**. Mira
+  `repartidor-ganancias-y-pagos.md`.
+- **Cuenta**: **Dónde trabajo** (tus negocios y las **invitaciones con términos**: turno, pago por entrega y cada cuánto, que aceptas o rechazas),
+  **Documentos** y **Cobros** (estos dos, solo si eres independiente). Mira `repartidor-cuenta.md`.
 - **Cuadre de efectivo**: en Entrega, «Efectivo de hoy» por repartidor.
 
 ## Qué pasa en cada caso
@@ -33,7 +37,15 @@ efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartid
 
 ## Preguntas frecuentes
 **¿Necesito otra cuenta?** No: la misma cuenta de To'Latino; una persona puede ser cliente, negocio y repartidor.
-**¿To'Latino me paga?** No en la v1: el negocio paga a su repartidor. To'Latino no cobra comisión por el efectivo.
+**¿To'Latino me paga?** Si repartes para un negocio (fijo), te paga el negocio, fuera de la app, y To'Latino no cobra comisión por el efectivo. Si repartes como independiente, te paga To'Latino: tu saldo está en Ganancias.
+
+## Repartir como independiente
+Además de repartir para un negocio, puedes repartir **por tu cuenta** para To'Latino: Mandaos (de una persona a otra) y Envíos de negocios, con ofertas que
+ves **antes** de aceptar. Se pide licencia, seguro, registro del vehículo, una verificación de antecedentes y una cuenta de pagos. Mira
+`repartidor-independiente.md`, `repartidor-documentos.md`, `repartidor-turno-y-ofertas.md` y `repartidor-ganancias-y-pagos.md`. Las llamadas con esas
+personas pasan por un número de To'Latino, sin que nadie vea el número del otro (`llamar-sin-ver-el-numero.md`).
+
+**¿Puedo ser fijo de un negocio e independiente a la vez?** Sí: cada lugar aparece en Cuenta › Dónde trabajo y en Inicio eliges de dónde recibir.
 
 ## Ofertas solas y pedidos programados
 Si el negocio tiene **Ofrecer solo**, los deliveries aceptados te llegan como **oferta** sin que nadie la mande (si estás en
@@ -65,7 +77,11 @@ También llevas los **envíos del mercado** (pedidos M-…) si repartes para un 
   The customer sees each step ("Juan arrived with your order") and gets the notice.
 - **Report a problem**: the customer does not answer, wrong address, the business is slow, incomplete order, accident or other; it goes to the
   business.
-- **Earnings**: deliveries, tips and cash collected per day (14 days). The business pays them directly.
+- **Earnings**: if you are **fixed** at a business, the business pays you directly, outside the app: Earnings counts your deliveries and tips and shows
+  what was **agreed** with your business (it is not a payment made). If you are **independent**, it is your balance, your activity and **Cash out now**.
+  See `repartidor-ganancias-y-pagos.md`.
+- **Account**: **Where I work** (your businesses and the **offers with terms**: shift, pay per delivery and how often, which you accept or reject),
+  **Documents** and **Payouts** (these two only if you are independent). See `repartidor-cuenta.md`.
 - **Cash reconciliation**: in Delivery, "Today's cash" per driver.
 
 ### What happens in each case
@@ -83,7 +99,15 @@ También llevas los **envíos del mercado** (pedidos M-…) si repartes para un 
 
 ### FAQ
 **Do I need another account?** No: the same To'Latino account; one person can be a customer, a business and a driver.
-**Does To'Latino pay me?** Not in version 1: the business pays its driver. To'Latino charges no commission on cash.
+**Does To'Latino pay me?** If you deliver for a business (fixed), the business pays you, outside the app, and To'Latino charges no commission on cash. If you deliver as an independent, To'Latino pays you: your balance is in Earnings.
+
+### Delivering as an independent
+Besides delivering for a business, you can deliver **on your own** for To'Latino: Mandaos (person to person) and business Deliveries, with offers you
+see **before** accepting. A license, insurance, vehicle registration, a background check and a payout account are asked for. See
+`repartidor-independiente.md`, `repartidor-documentos.md`, `repartidor-turno-y-ofertas.md` and `repartidor-ganancias-y-pagos.md`. Calls with those
+people go through a To'Latino number, without anyone seeing the other's number (`llamar-sin-ver-el-numero.md`).
+
+**Can I be a business's fixed driver and an independent at once?** Yes: each place shows in Account › Where I work and on Home you choose where to receive from.
 
 ### Automatic offers and scheduled orders
 If the business has **Offer automatically**, accepted deliveries reach you as an **offer** without anyone sending it (if you are online): you

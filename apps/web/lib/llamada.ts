@@ -91,6 +91,23 @@ export async function pedirLlamadaDesdeLink(token: string, dispositivo: string, 
   const t = createHash("sha256").update(token).digest("hex"), d = huella(`link:${dispositivo}`);
   return intentar(() => db().query<{ id: string }>(`select llamada_intentar_link($1::bigint, $2, $3, $4)::text as id`, [legId, t, d, prov]), numero);
 }
+/* 9w-12f (revisión) · ¿Hay «Llamar» en el link? Los tramos donde la persona del link puede llamar al repartidor, con LA MISMA regla que llamada_intentar_link
+   vuelve a mirar al tocarlo: el link vivo en SU dispositivo y de quien recibe o entrega (el de «Compartir», 'follow', no llama: el servidor lo rechaza), su
+   parte en ESE tramo, el tramo activo, el interruptor de la ciudad, el tope del mes y la otra parte (llamada_par_valido). Sin proveedor de voz, ninguno.
+   Vacío = sin botón (guardián linkLlamaSoloDondeVale). Ni el token ni el dispositivo se guardan: solo sus huellas, como al llamar. */
+export async function tramosParaLlamarDesdeLink(token: string, dispositivo: string): Promise<string[]> {
+  if (!V.proveedorVoz() || !V.numeroVoz()) return [];
+  if (!TOKEN.test(String(token)) || String(dispositivo ?? "").length < 16) return [];
+  const t = createHash("sha256").update(token).digest("hex"), d = huella(`link:${dispositivo}`);
+  const r = (await db().query<{ ids: string[] | null }>(
+    `select array_agg(l.id::text order by l.seq) as ids
+       from shipment_links x join delivery_legs l on l.operation_id = x.operation_id
+      where x.token_hash = $1 and x.device_hash = $2 and x.revoked_at is null and x.expires_at > now() and x.role in ('counterpart', 'origin')
+        and x.party_id in (l.pickup_party_id, l.dropoff_party_id)
+        and llamada_tramo_activo(l.status) and flag_en_ciudad('reparto.llamada_oculta', l.city_id) and llamada_bajo_tope() and llamada_par_valido(l.id, x.role, 'driver')`,
+    [t, d])).rows[0];
+  return r?.ids ?? [];
+}
 /* El intento en la base (una consulta) y, en otra, hasta cuándo vale: una fila que inserta una función no se ve en la misma consulta que la llama. */
 async function intentar(pedir: () => Promise<{ rows: { id: string }[] }>, numero: string): Promise<Intento> {
   try {

@@ -15,7 +15,7 @@ Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
   nada.
 - **Documentos.** El estado de cada papel (licencia, seguro, registro del vehículo): **En revisión**, **Aprobado**, **Rechazado**, **Vencido** o **Por
   vencer**, con el motivo si se rechazó. También el estado de la **verificación de antecedentes** (por ejemplo **En revisión**, **Al día** o
-  **Cancelada**): solo vemos su estado; lo que dice el reporte no se guarda aquí. Solo los pide To'Latino a quien reparte como independiente. Hoy los papeles se ven aquí pero se cambian o se suben escribiendo a soporte.
+  **Cancelada**): solo vemos su estado; lo que dice el reporte no se guarda aquí. Solo los pide To'Latino a quien reparte como independiente. Hoy los papeles se ven aquí pero se cambian o se suben escribiendo a soporte. El detalle de cada papel, sus avisos y los antecedentes está en `repartidor-documentos.md`.
 - **Cobros.** El estado de tu cuenta de pagos (Stripe, a tu nombre): **Lista**, **Falta información** o **Sin terminar**, y tu banco con los últimos 4
   dígitos. Con **Conectar mi cuenta de pagos** la abres o la terminas, y al volver estás otra vez en Cobros. Los pagos y «Cobrar ahora» están en
   Ganancias.
@@ -55,7 +55,7 @@ Version: Dec 5, 2026._
   proposes (shift, pay per delivery and how often). The code only works with the phone the business invited: with another phone nothing shows.
 - **Documents.** The status of each paper (license, insurance, vehicle registration): **In review**, **Approved**, **Rejected**, **Expired** or
   **Expiring**, with the reason if it was rejected. Also the status of the **background check** (for example **In review**, **Up to date** or
-  **Canceled**): we only see its status; what the report says is not kept here. To'Latino only asks independent drivers for them. Today papers are viewed here but changed or uploaded by writing to support.
+  **Canceled**): we only see its status; what the report says is not kept here. To'Latino only asks independent drivers for them. Today papers are viewed here but changed or uploaded by writing to support. The detail of each paper, its notices and the background check is in `repartidor-documentos.md`.
 - **Payouts.** The status of your payout account (Stripe, in your name): **Ready**, **Information needed** or **Not finished**, and your bank with the
   last 4 digits. **Connect my payout account** opens or finishes it, and when you come back you are in Payouts again. Payouts and «Cash out now» are in
   Earnings.

@@ -46,6 +46,13 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     console.log('\n2. La otra persona (desde su link) y quien pidió llaman a Inés');
     const lk = await E.nuevoLink({ userId: pide }, m.numero, 'counterpart');
     await E.verLink(lk.token, 'dispositivo-de-rosa-9w6-0001');
+    // 9w-12f (revisión de Opus) · El botón del link sale SOLO donde el servidor deja llamar (tramosParaLlamarDesdeLink, la regla de llamada_intentar_link).
+    ok(JSON.stringify(await L.tramosParaLlamarDesdeLink(lk.token, 'dispositivo-de-rosa-9w6-0001')) === JSON.stringify([String(m.leg)]), 'su link (quien entrega): «Llamar» en el tramo activo');
+    ok((await L.tramosParaLlamarDesdeLink(lk.token, 'otro-telefono-9w6-00002')).length === 0, 'el mismo link en otro dispositivo: sin «Llamar»');
+    const lf = await E.nuevoLink({ userId: pide }, m.numero, 'follow');
+    await E.verLink(lf.token, 'dispositivo-de-pepe-9w6-0003');
+    ok((await L.tramosParaLlamarDesdeLink(lf.token, 'dispositivo-de-pepe-9w6-0003')).length === 0, 'el link de «Compartir» no tiene «Llamar»');
+    ok(!(await L.pedirLlamadaDesdeLink(lf.token, 'dispositivo-de-pepe-9w6-0003', m.leg)).ok, '…y el servidor tampoco lo deja llamar (la pantalla y la base dicen lo mismo)');
     const i2 = await L.pedirLlamadaDesdeLink(lk.token, 'dispositivo-de-rosa-9w6-0001', m.leg);
     ok(i2.ok && i2.numero === NUM, 'desde su link: le sale el número de To\'Latino');
     antes = V.ordenesSimulador().length;
@@ -89,6 +96,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     ok(viva.ok, 'Inés toca «Llamar» justo antes de entregar');
     await entregar(m.leg);
     ok((await L.llamadaDisponible({ userId: uIndep }, m.leg)).length === 0, 'entregado: ya no aparece «Llamar»');
+    ok((await L.tramosParaLlamarDesdeLink(lk.token, 'dispositivo-de-rosa-9w6-0001')).length === 0, 'entregado: el link tampoco tiene «Llamar»');
     const tarde = await L.pedirLlamada({ userId: uIndep }, m.leg, 'requester');
     ok(!tarde.ok && /ya no está activo/.test(tarde.msg.es), `tocar después: «${tarde.ok ? '' : tarde.msg.es}»`);
     antes = V.ordenesSimulador().length;
