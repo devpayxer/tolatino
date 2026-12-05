@@ -1,6 +1,6 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs (no se edita a mano). Lo usa pruebas/correr.mjs --parte i/n cuando n coincide; guardián repartoAsignado.",
- "fuente": "medidas locales de 9w-12a y 9w-12f (5 dic)",
+ "fuente": "medido local 9w-12h",
  "dinamicos": [
   "compa7d"
  ],
@@ -242,6 +242,7 @@
    "fot9utexto",
    "neg9n8",
    "pan9n2",
+   "adm9w12h3",
    "altfin-evp",
    "rec",
    "sqlsq2-autos"
@@ -260,6 +261,7 @@
    "ayu9f5",
    "din9t10b",
    "din9t5",
+   "din9w12h1",
    "dir9m",
    "dlv9w7",
    "exp9t",
@@ -290,6 +292,7 @@
    "equipo9b2",
    "leg9e",
    "mdo9w11",
+   "mdo9w12h2",
    "neg9n23",
    "pap9w5",
    "rev9u",
@@ -517,6 +520,7 @@
   "din9v5": 14,
   "din9w": 15,
   "din9w12a": 3,
+  "din9w12h1": 5,
   "din9x": 70,
   "din9y": 18,
   "din9z": 16,
@@ -546,6 +550,7 @@
   "llave9t": 38,
   "mdo9w11": 51,
   "mdo9w11s": 2,
+  "mdo9w12h2": 4,
   "merc9n": 43,
   "msg9t": 27,
   "nav9t": 16,
@@ -591,6 +596,7 @@
   "vec9m": 57,
   "webhook9t": 3,
   "adm9n3": 99,
+  "adm9w12h3": 13,
   "adm9w9b": 14,
   "ana9g": 21,
   "altfin-evp": 1,
