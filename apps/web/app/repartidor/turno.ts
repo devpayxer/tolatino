@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { conectar, latido, miPunto, PAGO_SQL } from "@/lib/repartidor-ofertas";
 import { enLinea as enLineaFila, sancionVigente } from "@/lib/repartidor";
 import { tramoDelRepartidor, type TramoRepartidor } from "@/lib/reparto-envios";
+import { contactoDelViaje, type Contacto } from "@/lib/repartidor-tramo";
 
 /* 9w-7 · Lo que la app del repartidor lee y escribe de SU turno (quién es, de dónde recibe pedidos, si está conectado y el viaje que lleva).
    Todo es del repartidor con su sesión: cada consulta lleva su user_id; nada de aquí toca dinero ni el despacho (eso lo decide la base, 9w-4).
@@ -75,7 +76,9 @@ export async function guardarPunto(userId: string, lat: number, lng: number): Pr
    que su libro ya le asentó por este tramo (driver_ledger: entrega y vuelta); al fijo, lo acordado con su negocio (PAGO_SQL, el MISMO criterio que la
    oferta: driver_terms vigentes). Sin eso, null y la pantalla no pone cifra: ni lo retenido ni la cotización son un pago hecho (revisión de Fable,
    9w-7b). La pantalla solo lo formatea (guardián viajeSoloDelRepartidor). */
-export type Viaje = Omit<TramoRepartidor, "pagoCents"> & { modo: "hand" | "door"; pruebas: string[]; pago: { cents: number | null; de: "tolatino" | "negocio" } };
+// 9w-12i1 · `contacto`: los intentos (mensajes fijos y «Llamar») desde «Llegué» o desde que empezó la vuelta, los mensajes que le quedan y a quién puede
+// llamar (lib/repartidor-tramo.ts › contactoDelViaje). La base vuelve a exigir el intento: la pantalla solo lo muestra.
+export type Viaje = Omit<TramoRepartidor, "pagoCents"> & { modo: "hand" | "door"; pruebas: string[]; pago: { cents: number | null; de: "tolatino" | "negocio" }; contacto: Contacto };
 const EN_CURSO = `('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning')`;
 const EN_CURSO_O_TERMINADO = `('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning', 'delivered', 'returned')`;
 const PAGO_DEL_VIAJE = `case when d.kind = 'independent' then
@@ -98,5 +101,6 @@ export async function miViaje(userId: string, pedido: string | null): Promise<Vi
   const v = await tramoDelRepartidor(userId, f.id);
   if (!v) return null;
   const { pagoCents: _cotizacion, ...vista } = v;
-  return { ...vista, modo: f.modo, pruebas: f.pruebas, pago: { cents: f.cents, de: f.de } };
+  const contacto = await contactoDelViaje(userId, f.id);
+  return { ...vista, modo: f.modo, pruebas: f.pruebas, pago: { cents: f.cents, de: f.de }, contacto };
 }

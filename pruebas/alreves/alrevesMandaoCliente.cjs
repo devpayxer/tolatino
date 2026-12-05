@@ -203,6 +203,7 @@ async function base() {
     const m12 = (await pedir(pide, b0(pide, rosa, dir))).r;
     const [l12] = await legs(m12.numero);
     await asignar(l12.id, indep);
+    await X.enElLugar(uIndep, l12.id, 'pickup');   // 9w-12i1 · la geocerca (0290): su punto fresco en la recogida
     ok((await E.moverTramo({ userId: uIndep, papel: 'driver' }, l12.id, 'at_pickup')).ok, 'control: el repartidor llegó a recoger');
     await E.pruebaTramo(uIndep, l12.id, 'recogida', await X.foto(uIndep, { leg: l12.id }));
     let recoge = null;
@@ -214,6 +215,7 @@ async function base() {
     const m12b = (await pedir(pide, b0(pide, rosa, dir))).r;
     const [l12b] = await legs(m12b.numero);
     await asignar(l12b.id, indep);
+    await X.enElLugar(uIndep, l12b.id, 'pickup');
     await E.moverTramo({ userId: uIndep, papel: 'driver' }, l12b.id, 'at_pickup');
     await E.pruebaTramo(uIndep, l12b.id, 'recogida', await X.foto(uIndep, { leg: l12b.id }));
     ok((await E.moverTramo({ userId: uIndep, papel: 'driver' }, l12b.id, 'picked_up', { bolsa: { revisados: 3, total: 3 } })).ok, 'control: el «Recogí» llegó primero');
@@ -226,6 +228,7 @@ async function base() {
     ok(/la cancelación se cobra con el repartidor en camino/.test(r12d ?? ''), `ni en la base: «${corto(r12d)}»`);
     ok(await conCancel() === 0, 'ninguna cancelación cobrada queda viva en un tramo que no se canceló');
     // El repartidor termina lo que ya recogió (queda libre para el caso siguiente).
+    await X.enElLugar(uIndep, l12b.id, 'dropoff');
     await E.moverTramo({ userId: uIndep, papel: 'driver' }, l12b.id, 'at_dropoff');
     await E.codigoTramo(uIndep, l12b.id, (await v1(`select code from delivery_leg_codes where leg_id = $1::bigint`, [l12b.id])).code);
     ok((await E.moverTramo({ userId: uIndep, papel: 'driver' }, l12b.id, 'delivered')).ok, 'control: y lo entrega');

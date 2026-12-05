@@ -18491,7 +18491,8 @@ const guardianes = {
 
   /* 9n · sinTelefonoAlRepartidor (§6 #20, L368): el repartidor nunca recibe el número del cliente (ni para llamar: «Llamar» es al negocio; al cliente
      se le escribe dentro de la app). Lo que lee el Repartidor (lib/repartidor.ts, lib/repartidor-ofertas.ts, lib/chofer.ts y app/repartidor/**) no
-     selecciona el teléfono de la cuenta del cliente ni lo pasa; los mensajes libres no llevan teléfonos ni enlaces. */
+     selecciona el teléfono de la cuenta del cliente ni lo pasa; los mensajes libres no llevan teléfonos ni enlaces. 9w-12i1: el otro «Llamar» del viaje
+     marca el número de To'Latino (llamada con número oculto, repTramoLlamar → pedirLlamada), nunca el del otro. Al revés: alreves9w12i1. */
   sinTelefonoAlRepartidor() {
     const G = "sinTelefonoAlRepartidor";
     const F = codigo.filter((f) => /^apps\/web\/(lib\/(repartidor|repartidor-ofertas|chofer)\.ts|app\/repartidor\/.*\.tsx?)$/.test(f));
@@ -18500,8 +18501,12 @@ const guardianes = {
       const t = sinComent(f);
       if (/telCliente|phoneCliente|clienteTel/.test(t)) falla(G, f, 0, "el repartidor no recibe el teléfono del cliente (§6 #20): escríbele dentro de la app o llama al negocio");
       for (const q of t.match(/`[^`]*`/g) ?? []) if (/join users u\b/.test(q) && /\bphone\b/.test(q.replace(/\b[bd]\.phone\b/g, ""))) falla(G, f, 0, "una consulta del Repartidor con la cuenta del cliente trae un teléfono");
-      if (/href = `tel:\$\{(?!x\.negocio\.tel)/.test(t)) falla(G, f, 0, "el único «Llamar» del Repartidor es al negocio");
+      if (/href = `tel:\$\{(?!x\.negocio\.tel|r\.numero\})/.test(t)) falla(G, f, 0, "el único «Llamar» del Repartidor es al negocio (o al número de To'Latino de la llamada con número oculto)");
+      // 9w-12i1 · «Llamar» desde el viaje: el teléfono marca el número de To'Latino que devolvió repTramoLlamar (pedirLlamada: numeroVoz), nunca el del otro.
+      if (/href = `tel:\$\{r\.numero\}/.test(t) && !/const r = await repTramoLlamar\([^)]*\)\.catch\(\(\) => null\);[\s\S]{0,260}href = `tel:\$\{r\.numero\}`/.test(t)) falla(G, f, 0, "el «tel:» con r.numero solo sale de repTramoLlamar (el número de To'Latino)");
     }
+    const AC9 = "apps/web/app/repartidor/acciones.ts";
+    if (existsSync(AC9) && /repTramoLlamar/.test(readFileSync(AC9, "utf8")) && !/const r = await pedirLlamada\(\{ userId: u\.id \}, [^;]+;\s*return r\.ok \? \{ ok: true, numero: r\.numero \} : r;/.test(sinComent(AC9))) falla(G, AC9, 0, "repTramoLlamar devuelve solo el número de To'Latino de pedirLlamada (lib/llamada.ts), nada del otro");
     const o = "apps/web/lib/repartidor-ofertas.ts";
     if (existsSync(o) && !/\(s\.match\(\/\\d\/g\) \?\? \[\]\)\.length >= 7 \|\|/.test(readFileSync(o, "utf8"))) falla(G, o, 0, "el mensaje libre del repartidor no deja pasar un número de teléfono");
   },
@@ -26609,7 +26614,13 @@ const guardianes = {
       ["apps/web/lib/reparto-envios.ts", "exists (select 1 from delivery_drivers dd where dd.id = l.driver_id and dd.user_id = $2::uuid)", "tramoDelRepartidor: la dirección completa solo para quien lleva ESE tramo en curso (dd.id = l.driver_id), fijo o independiente"],
       ["fn:delivery_legs_antes", "select * into d from delivery_drivers where id = new.driver_id", "aceptar: un fijo solo los de su negocio (d.kind = 'fixed' y d.business_id), un independiente los de su ciudad (d.kind = 'independent' y d.city_id)"],
       ["fn:delivery_leg_proofs_antes", "select * into d from delivery_drivers where id = new.driver_id", "la prueba es de quien lleva ESE tramo (l.driver_id = new.driver_id y su persona), fijo o independiente"],
-      ["fn:tramo_mover", "select dd.user_id from delivery_drivers dd where dd.id = case when p_to = 'accepted' then p_driver else l.driver_id end", "el repartidor que mueve es la persona de la fila que lleva ESE tramo (o la que acepta), fijo o independiente; qué fila puede aceptar lo decide delivery_legs_antes"],
+      // fn:tramo_mover: desde la 0290 (9w-12i1) acota dd.kind = 'independent' (la geocerca); la persona que mueve sigue siendo la de la fila que lleva ESE tramo.
+      // 9w-12i1 · El contacto y «Nadie en el origen»: todo sale de la fila que lleva ESE tramo (l.driver_id), fija o independiente.
+      ["fn:tramo_hubo_intento", "select 1 from delivery_legs l join delivery_drivers d on d.id = l.driver_id where l.id = p_leg", "¿quien lleva ESE tramo intentó el contacto (su mensaje o su llamada)? Fijo o independiente: los dos esperan y avisan antes de volver"],
+      ["fn:tramo_escribir", "select * into d from delivery_drivers x where x.id = l.driver_id", "el mensaje lo manda quien lleva ESE tramo (d.user_id = p_user), fijo o independiente; a quién le llega sale del envío"],
+      ["fn:tramo_nadie_origen", "select * into d from delivery_drivers where id = l.driver_id", "«Nadie en el origen» lo marca quien lleva ESE tramo, fijo o independiente; la incidencia y la ciudad salen del tramo"],
+      ["apps/web/lib/repartidor-tramo.ts", "(select split_part(d.display_name, ' ', 1) from delivery_legs l join delivery_drivers d on d.id = l.driver_id where l.id = $1::bigint) as rep", "el nombre de pila de quien lleva ESE tramo para el aviso de su mensaje, fijo o independiente"],
+      ["apps/web/lib/repartidor-tramo.ts", "from delivery_legs l join delivery_drivers d on d.id = l.driver_id\n       cross join lateral", "los intentos y mensajes del tramo de ESA persona (d.user_id = $2), fija o independiente"],
       ["fn:tramo_codigo", "select * into d from delivery_drivers where id = l.driver_id", "el código lo escribe quien lleva ESE tramo (d.id = l.driver_id), fijo o independiente"],
       // 9w-4 · El despacho por tramos: a quién se le ofrece lo deciden despacho_candidatos (acota d.kind) y despacho_ofrecer; lo demás lee la fila que YA recibió la oferta.
       ["apps/web/lib/repartidor-ofertas.ts", "coalesce(q.trip_miles::text, '') as millas", "el aviso a cada persona de ESTA oferta (d.id = t.driver_id), fija o independiente; lo que le paga sale de d.kind (PAGO_SQL)"],
@@ -29938,6 +29949,125 @@ const guardianes = {
     if (!/return destinoEEUU\(t\) \? \{ a: t \} : \{ motivo: "destino" \};/.test(cuerpoFn(p, "numeroParaPuentear")) || (p.match(/\{ a: t \}/g) ?? []).length !== 1)
       falla(G, PU, 0, "numeroParaPuentear: solo un destino de EE. UU. continental sale; si no, el motivo «destino»");
     if (!/\} else motivo = d\.motivo;/.test(cuerpoFn(sinComent(L), "recibirEventoVoz"))) falla(G, L, 0, "recibirEventoVoz: el destino que no pasa queda como motivo de la llamada fallida");
+  },
+
+  /* 5 dic (9w-12i1; plan repartidor-envios-mandao.md §3.6; revisión de seguridad 9w-12, B6) · geocercaDelTramo: «Llegué al lugar», «Llegué», «Nadie recibe» y
+     «Devuelto» del independiente SOLO estando ahí. Lo decide la base (la última tramo_mover): el punto del repartidor EN LÍNEA (driver_profiles, nunca uno que
+     mande el teléfono en el paso), fresco (tramo_punto_fresco_seg) y a menos del radio (tramo_geocerca_m) del lugar del paso con st_dwithin sobre geography
+     (la recogida para at_pickup y returned; la entrega para at_dropoff y returning); los dos valores en Configuración con límites (50–1000 m, 30–600 s). La app
+     manda su punto justo antes de esos pasos (Repartidor.tsx › CON_DISTANCIA → puntoAhora) y el «no» llega en palabras (enPalabrasTramo en repTramoPaso). Al
+     revés: alreves9w12i1; de punta a punta: rep9w12i1. */
+  geocercaDelTramo() {
+    const G = "geocercaDelTramo", AC = "apps/web/app/repartidor/acciones.ts", RP = "apps/web/app/repartidor/Repartidor.tsx", TR = "apps/web/lib/repartidor-tramo.ts";
+    for (const f of [AC, RP, TR]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const mv = ultimaFn("tramo_mover").replace(/--.*$/gm, ""), M = "packages/db/migrations (tramo_mover)";
+    if (!/if p_role = 'driver' then select pr\.last_geom, pr\.last_point_at into punto, punto_at from driver_profiles pr where pr\.user_id = p_actor and pr\.online; end if;/.test(mv))
+      falla(G, M, 0, "el punto del paso es el último del repartidor EN LÍNEA que guarda la base (driver_profiles.last_geom y last_point_at), nunca uno que mande el teléfono");
+    const bloque = /if p_role = 'driver' and p_to in \('at_pickup', 'at_dropoff', 'returning', 'returned'\) and tramo_paso_valido\(l\.status, p_to\)\s+and exists \(select 1 from delivery_drivers dd where dd\.id = l\.driver_id and dd\.kind = 'independent' and dd\.status = 'active'\s+and repartidor_sancionado\(dd\.user_id\) is null\) then([\s\S]*?)\n  end if;/.exec(mv)?.[1] ?? "";
+    if (!bloque) falla(G, M, 0, "la geocerca cubre los cuatro pasos (at_pickup, at_dropoff, returning, returned) del repartidor independiente que todavía puede repartir (al suspendido o baneado le dice «ya no puedes mover este viaje» delivery_legs_dueno, no «acércate»)");
+    else {
+      if (!/if punto is null or punto_at is null or punto_at < now\(\) - make_interval\(secs => coalesce\(cfg_int\('tramo_punto_fresco_seg'\), 120\)\) then\s+raise exception 'tramo: sin tu ubicación';/.test(bloque)) falla(G, M, 0, "sin punto, o con un punto más viejo que tramo_punto_fresco_seg, el paso no pasa («sin tu ubicación»)");
+      if (!/lugar := case when p_to in \('at_pickup', 'returned'\) then l\.pickup else l\.dropoff end;/.test(bloque)) falla(G, M, 0, "el lugar del paso: la recogida para «Llegué al lugar» y «Devuelto», la entrega para «Llegué» y «Nadie recibe»");
+      if (!/radio := coalesce\(cfg_int\('tramo_geocerca_m'\), 200\);/.test(bloque) || !/if lugar is null or not st_dwithin\(punto, lugar, radio\) then raise exception 'tramo: lejos del lugar \(% m\)', radio;/.test(bloque)) falla(G, M, 0, "lejos del lugar (st_dwithin sobre geography, con el radio de Configuración) el paso no pasa; sin lugar, tampoco");
+    }
+    const cat = catalogoConfig();
+    for (const [k, mn, mx] of [["tramo_geocerca_m", 50, 1000], ["tramo_punto_fresco_seg", 30, 600], ["tramo_mensajes_max", 1, 20]]) {
+      const c = cat.find((x) => x.k === k);
+      if (!c) falla(G, "packages/db/migrations", 0, `falta ${k} en Configuración (config_keys)`);
+      else if (c.a < mn || c.b > mx || c.a <= 0 || c.d < c.a || c.d > c.b) falla(G, "packages/db/migrations", 0, `${k}: con límites (${mn} a ${mx}); un radio de 0 o enorme apaga la regla`);
+    }
+    const rp = sinComent(RP);
+    if (!/const CON_DISTANCIA: PasoViaje\[\] = \["at_pickup", "at_dropoff", "returning", "returned"\];/.test(rp) || !/if \(CON_DISTANCIA\.includes\(a\)\) await puntoAhora\(\);\n[\s\S]{0,400}await repTramoPaso\(v\.id, a,/.test(rp))
+      falla(G, RP, 0, "la app manda su punto (puntoAhora → repPunto) justo antes de los pasos con distancia, y después pide el paso");
+    if (!/navigator\.geolocation\.getCurrentPosition\([\s\S]{0,300}\{ enableHighAccuracy: true, maximumAge: 0, timeout: 8000 \}\)/.test(rp)) falla(G, RP, 0, "puntoAhora pide un punto NUEVO (maximumAge: 0): uno guardado de hace segundos puede ser de antes de llegar");
+    if (!/if \(x\.paso === "tramo" && x\.a\) \{ await puntoAhora\(\); const r = await repTramoPaso\(/.test(rp)) falla(G, RP, 0, "un «Llegué» guardado sin señal manda el punto de AHORA antes de enviarse (enviarCola)");
+    if (!/const r = await repTramoPaso\(v\.id, "returned", \{ nadieOrigen: true \}\)/.test(rp) || !/await puntoAhora\(\);\n\s+const r = await repTramoPaso\(v\.id, "returned", \{ nadieOrigen: true \}\)/.test(rp)) falla(G, RP, 0, "«Nadie en el origen» manda su punto antes (la base mira la geocerca de la recogida)");
+    if (!/catch \(e\) \{ const m = enPalabrasTramo\(e\); if \(m\) return \{ ok: false, msg: m \}; throw e; \}/.test(cuerpoFn(sinComent(AC), "repTramoPaso"))) falla(G, AC, 0, "repTramoPaso dice en palabras lo que la base rechazó (enPalabrasTramo)");
+    const tr = sinComent(TR);
+    for (const [re, que] of [[/\/\^tramo: lejos del lugar \\\(\(\\d\+\) m\\\)\//, "lejos del lugar"], [/\/\^tramo: sin tu ubicación\//, "sin tu ubicación"], [/\/\^tramo: falta un intento de contacto\//, "falta un intento"]])
+      if (!re.test(tr)) falla(G, TR, 0, `enPalabrasTramo dice «${que}» en palabras (ES/EN)`);
+  },
+
+  /* 5 dic (9w-12i1; plan §3.6) · intentoAntesDeVolver: «Nadie recibe» (returning desde la puerta) exige 5 minutos en la puerta Y al menos un intento de contacto
+     del repartidor del tramo desde «Llegué» (un mensaje fijo de delivery_leg_contacts o una llamada que pidió: masked_calls, caller_role 'driver'); «Nadie en el
+     origen» (tramo_nadie_origen) exige un intento desde que empezó la vuelta, bloquea el tramo, pasa por tramo_mover (la foto, la geocerca de la recogida) y
+     abre la incidencia del equipo (una abierta por operación), que va a la cola «entrega» con prioridad alta; el dinero es el de cualquier «Devuelto» (lo
+     hace repTramoPaso, una sola vez). La pantalla no ofrece «Nadie recibe» sin intento. Al revés: alreves9w12i1; de punta a punta: rep9w12i1. */
+  intentoAntesDeVolver() {
+    const G = "intentoAntesDeVolver", AC = "apps/web/app/repartidor/acciones.ts", TB = "apps/web/app/repartidor/turno-bloques.ts", TR = "apps/web/lib/repartidor-tramo.ts", M = "packages/db/migrations";
+    for (const f of [AC, TB, TR]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const mv = ultimaFn("tramo_mover").replace(/--.*$/gm, "");
+    const vuelta = /if p_role = 'driver' and p_to = 'returning' and l\.status = 'at_dropoff' then([\s\S]*?)\n  end if;/.exec(mv)?.[1] ?? "";
+    if (!/if l\.at_dropoff_at > now\(\) - interval '5 minutes' then raise exception/.test(vuelta)) falla(G, M, 0, "tramo_mover: «Nadie recibe» después de 5 minutos en la puerta");
+    if (!/if not tramo_hubo_intento\(l\.id, l\.at_dropoff_at\) then raise exception 'tramo: falta un intento de contacto';/.test(vuelta)) falla(G, M, 0, "tramo_mover: «Nadie recibe» con un intento de contacto desde «Llegué» (tramo_hubo_intento desde at_dropoff_at)");
+    const hi = ultimaFn("tramo_hubo_intento").replace(/--.*$/gm, "");
+    if (!/select p_desde is not null and exists/.test(hi) || !/c\.leg_id = l\.id and c\.driver_id = l\.driver_id and c\.at >= p_desde/.test(hi) || !/m\.leg_id = l\.id and m\.caller_role = 'driver' and m\.caller_user = d\.user_id and m\.created_at >= p_desde/.test(hi))
+      falla(G, M, 0, "tramo_hubo_intento: un mensaje del repartidor de ESE tramo, o una llamada que pidió él, desde esa hora (no uno de antes ni de otro)");
+    const no = ultimaFn("tramo_nadie_origen").replace(/--.*$/gm, "");
+    if (!/select \* into l from delivery_legs where id = p_leg for update;/.test(no)) falla(G, M, 0, "tramo_nadie_origen bloquea el tramo (dos toques o dos pestañas no pasan los dos)");
+    if (!/if p_user is null or d\.user_id is distinct from p_user then raise exception/.test(no)) falla(G, M, 0, "tramo_nadie_origen: solo el repartidor de ESE tramo");
+    if (!/if l\.status <> 'returning' then raise exception/.test(no) || !/if tramo_terminado\(l\.status\) then raise exception 'tramo: ya terminó/.test(no)) falla(G, M, 0, "tramo_nadie_origen: solo volviendo; terminado, «ya terminó»");
+    if (!/if not tramo_hubo_intento\(l\.id, l\.status_at\) then raise exception 'tramo: falta un intento de contacto';/.test(no)) falla(G, M, 0, "tramo_nadie_origen: un intento desde que empezó la vuelta");
+    if (!/perform tramo_mover\(p_leg, 'returned', p_user, 'driver',/.test(no)) falla(G, M, 0, "tramo_nadie_origen cierra el tramo por tramo_mover (la foto, la geocerca de la recogida y el evento), nunca con un update suelto");
+    if (/update delivery_legs/.test(no)) falla(G, M, 0, "tramo_nadie_origen no escribe delivery_legs por su cuenta");
+    if (!/insert into delivery_incidents \(operation_id, driver_user, driver_id, business_id, city_id, kind, note\)/.test(no) || !/on conflict \(operation_id, kind\) where operation_id is not null and status = 'open' do nothing/.test(no)) falla(G, M, 0, "tramo_nadie_origen abre la incidencia del equipo (una abierta por operación)");
+    if (/leg_charge_refunds|refund|leg_charges/.test(no)) falla(G, M, 0, "tramo_nadie_origen no toca el dinero: una persona decide en la incidencia");
+    const tr = sinComent(TR);
+    if (!/if \(inc\) await \(await import\("\.\/repartidor-admin"\)\)\.incidenciaACola\(inc, true\)/.test(cuerpoFn(tr, "nadieEnOrigen"))) falla(G, TR, 0, "la incidencia de «Nadie en el origen» va a la cola «entrega» con prioridad alta");
+    const tp = cuerpoFn(sinComent(AC), "repTramoPaso");
+    if (!/if \(o\.nadieOrigen === true\) \{\n\s+if \(a !== "returned"\) return/.test(tp) || !/r = await nadieEnOrigen\(u\.id, String\(tramo \?\? ""\)\);/.test(tp)) falla(G, AC, 0, "«Nadie en el origen» pasa por repTramoPaso como un «Devuelto» (solo con a = returned), para que lo que sigue (la vuelta, el libro) sea lo mismo");
+    if ((sinComent(AC).match(/\bnadieEnOrigen\(/g) ?? []).length !== 1) falla(G, AC, 0, "nadieEnOrigen se llama solo desde repTramoPaso");
+    const tb = sinComent(TB);
+    if (!/const intento = v\.contacto\.intentos > 0;/.test(tb) || !/E2\("Nadie recibe: llevarlo de vuelta", "No one is there: take it back"\), v: "secondary", icon: "truck", off: a\.pend \|\| a\.enCola \|\| !intento,/.test(tb)) falla(G, TB, 0, "la pantalla no ofrece «Nadie recibe» sin un intento de contacto");
+  },
+
+  /* 5 dic (9w-12i1) · mensajeDelViajeFijo: el repartidor escribe desde el viaje SOLO frases fijas (sin texto libre: nada de teléfonos ni enlaces), solo el del
+     tramo, en los pasos con sentido, con su tope (Configuración) contado con el tramo bloqueado (dos toques no se pasan del tope); queda en
+     delivery_leg_contacts, solo de inserción. Al revés: alreves9w12i1; de punta a punta: rep9w12i1. */
+  mensajeDelViajeFijo() {
+    const G = "mensajeDelViajeFijo", TR = "apps/web/lib/repartidor-tramo.ts", M = "packages/db/migrations";
+    if (!existsSync(TR)) return falla(G, TR, 0, "falta el archivo");
+    const es = ultimaFn("tramo_escribir").replace(/--.*$/gm, "");
+    if (!/if p_kind is null or p_kind not in \('afuera', 'puerta', 'direccion', 'cinco', 'nadie'\) then raise exception/.test(es)) falla(G, M, 0, "tramo_escribir: solo las frases de la lista");
+    if (!/select \* into l from delivery_legs x where x\.id = p_leg for update;/.test(es)) falla(G, M, 0, "tramo_escribir bloquea el tramo antes de contar (el tope no se pasa con dos toques)");
+    if (!/if p_user is null or d\.user_id is distinct from p_user then raise exception 'tramo: ese viaje no es tuyo';/.test(es)) falla(G, M, 0, "tramo_escribir: solo el repartidor de ESE tramo");
+    if (!/if l\.status not in \('at_pickup', 'picked_up', 'at_dropoff', 'returning'\) then raise exception/.test(es)) falla(G, M, 0, "tramo_escribir: solo llegando, en camino, en la puerta o de vuelta");
+    if (!/if n >= coalesce\(cfg_int\('tramo_mensajes_max'\), 6\) then raise exception 'tramo: tope de mensajes';/.test(es)) falla(G, M, 0, "tramo_escribir: con su tope por viaje (Configuración)");
+    const t = readdirSync(M).filter((x) => x.endsWith(".sql")).sort().map((x) => readFileSync(join(M, x), "utf8")).join("\n");
+    if (!/create trigger delivery_leg_contacts_inmutable before update or delete on delivery_leg_contacts for each row execute function envio_solo_insercion\(\);/.test(t) || !/create trigger delivery_leg_contacts_sin_truncate before truncate on delivery_leg_contacts/.test(t)) falla(G, M, 0, "delivery_leg_contacts es solo de inserción (ni update, ni delete, ni truncate)");
+    if (!/kind\s+text not null check \(kind in \('afuera', 'puerta', 'direccion', 'cinco', 'nadie'\)\)/.test(t) || /create table if not exists delivery_leg_contacts \([^;]*\b(?:body|texto|message|text_free)\b/.test(t)) falla(G, M, 0, "delivery_leg_contacts guarda la clave de la frase, nunca un texto libre");
+    const tr = sinComent(TR), ef = cuerpoFn(tr, "escribirTramo");
+    if (!/if \(!esFrase\(kind\)\) return no\(/.test(ef) || !/from tramo_escribir\(\$1::bigint, \$2::uuid, \$3\) e`, \[legId, userId, kind\]/.test(ef)) falla(G, TR, 0, "escribirTramo: una frase de la lista (esFrase) antes de la base, y solo su clave va a la base");
+    if (!/const f = FRASES_TRAMO\[kind\], vars = \{ repartidor: \{ es: /.test(ef)) falla(G, TR, 0, "el aviso lleva la frase de la lista (FRASES_TRAMO), en los dos idiomas");
+  },
+
+  /* 5 dic (9w-12i1; revisión de seguridad 9w-12, B1) · puntoConTope: el punto (repPunto) y el latido (repLatido) del repartidor tienen tope por persona
+     (dentroDelTope("ruta_pos", u.id, …)) ANTES de escribir: sin él, una cuenta escribe en la base sin límite. Al revés: alreves9w12i1. */
+  puntoConTope() {
+    const G = "puntoConTope", AC = "apps/web/app/repartidor/acciones.ts";
+    if (!existsSync(AC)) return falla(G, AC, 0, "falta el archivo");
+    const ac = sinComent(AC);
+    const n = Number(/const TOPE_PUNTO = (\d+)/.exec(ac)?.[1] ?? NaN);
+    if (!(n >= 4 && n <= 60)) falla(G, AC, 0, "TOPE_PUNTO: un tope por minuto con sentido (4 a 60)");
+    for (const [fn, escribe] of [["repPunto", "guardarPunto"], ["repLatido", "darLatido"]]) {
+      const c = cuerpoFn(ac, fn);
+      const i = c.search(/if \(!\(await dentroDelTope\("ruta_pos", u\.id, TOPE_PUNTO\)\)\) return MUCHOS;/), j = c.indexOf(`${escribe}(`);
+      if (i < 0 || j < 0 || i > j) falla(G, AC, 0, `${fn}: el tope por persona (dentroDelTope «ruta_pos») antes de escribir (${escribe})`);
+    }
+  },
+
+  /* 5 dic (9w-12i1; plan §3.6, «la vuelta que nadie toma») · vueltaQueNadieTomaSoloLaVuelta: si nadie toma la vuelta de un pedido cuya ida ya se entregó,
+     el aviso habla solo de la vuelta (env_nadie_vuelta, biz_env_nadie_vuelta y sus «_retenido»): «No te cobramos» sería falso (la ida se cobró). El barrido
+     del despacho lo sabe en las dos lecturas (agotar y retenidos). Que solo se suelte ese tramo lo afirma rep9w12i1. Al revés: alreves9w12i1. */
+  vueltaQueNadieTomaSoloLaVuelta() {
+    const G = "vueltaQueNadieTomaSoloLaVuelta", O = "apps/web/lib/repartidor-ofertas.ts";
+    if (!existsSync(O)) return falla(G, O, 0, "falta el archivo");
+    const b = cuerpoFn(sinComent(O), "barrerDespacho");
+    if (!/const ES_VUELTA = \(id: string\) => `\(select l2\.seq > 1 and exists \(select 1 from delivery_legs p where p\.operation_id = l2\.operation_id and p\.seq < l2\.seq and p\.status = 'delivered'\) from delivery_legs l2 where l2\.id = \$\{id\} limit 1\) as vuelta`;/.test(b))
+      falla(G, O, 0, "ES_VUELTA: la vuelta es un tramo 2+ con un tramo anterior entregado");
+    if (!/\$\{ES_VUELTA\("x\.leg_id"\)\} from despacho_agotar\(\) x/.test(b) || !/\$\{ES_VUELTA\("x\.id"\)\} from delivery_legs x/.test(b)) falla(G, O, 0, "las dos lecturas del barrido (agotar y retenidos) saben si es la vuelta");
+    if (!/v && ret \? "biz_env_nadie_vuelta_retenido" : v \? "biz_env_nadie_vuelta" : ret \? "biz_env_nadie_retenido" : "biz_env_nadie"/.test(b) || !/v && ret \? "env_nadie_vuelta_retenido" : v \? "env_nadie_vuelta" : ret \? "env_nadie_retenido" : "env_nadie"/.test(b))
+      falla(G, O, 0, "el aviso de la vuelta que nadie toma habla solo de la vuelta (a quien pidió y al negocio)");
   },
 
 };

@@ -105,6 +105,8 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     console.log('\n4. Inés (repartidora): acepta y recorre el tramo');
     const boton = (p, t) => p.getByRole('button', { name: t, exact: true }).first();
     const legSt = () => sql(`select status from delivery_legs where id = ${leg}`);
+    // 9w-12i1 · La geocerca (0290): la app manda su punto justo antes de «Llegué al lugar» y «Llegué»; el teléfono de Inés está en el lugar del paso.
+    const alLugar = async (p, cual) => { const [la, ln] = sql(`select st_y(${cual}::geometry) || ',' || st_x(${cual}::geometry) from delivery_legs where id = ${leg}`).split(',').map(Number); await p.context().setGeolocation({ latitude: la, longitude: ln }); };
     await X.D.conectar(uIndep, true); await publicar();
     const pI = await mk(); await entrar(pI, await tel10(uIndep)); await pI.goto(B + '/repartidor');
     await shot(pI, 'repartidora-oferta');
@@ -115,11 +117,13 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     await m.reload(); await r.reload();
     ok(await ve(m, 'Inés') && await ve(r, 'Inés'), 'Marta y Rosa ven a Inés'); await shot(m, 'seguimiento-recogiendo'); await shot(r, 'link-recogiendo');
     ok(!(await r.locator('body').innerText()).match(/570555\d{4}/), 'el link no enseña teléfonos');
+    await alLugar(pI, 'pickup');
     await boton(pI, 'Llegué al lugar').click(); ok(await espera(legSt, 'at_pickup') === 'at_pickup', 'llegó a recoger');
     await pI.getByRole('checkbox').first().click(); await pI.locator('input[type=file]').first().setInputFiles({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer: jpg });
     ok(await espera(() => sql(`select count(*) from delivery_leg_proofs where leg_id = ${leg} and kind = 'recogida'`), '1') === '1', 'la foto de la recogida queda');
     await boton(pI, 'Recogí').click(); ok(await espera(legSt, 'picked_up') === 'picked_up', 'recogido');
     ok(await espera(() => sql(`select status from leg_charges where leg_id = ${leg} and kind = 'leg'`), 'captured') === 'captured', 'al «Recogí» el viaje queda cobrado (9w-12c)');
+    await alLugar(pI, 'dropoff');
     await boton(pI, 'Llegué').click(); ok(await espera(legSt, 'at_dropoff') === 'at_dropoff', 'llegó a entregar');
     await m.reload(); await r.reload();
     const codigo = sql(`select code from delivery_leg_codes where leg_id = ${leg}`);

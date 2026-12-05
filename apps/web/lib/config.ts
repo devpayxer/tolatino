@@ -129,7 +129,9 @@ export type ClaveConfig =
   // 9w-6 · llamada con número oculto: el intento, los límites y los Costos (0273)
   | "llamada_intento_seg" | "llamada_max_tramo" | "llamada_rafaga_10min" | "llamada_max_min" | "llamada_sin_intento_dia" | "llamada_costo_min_mils" | "llamada_numero_mes_cents" | "llamada_tope_mes_cents"
   // 9w-12h2 · el tope de los SMS con el link de la otra persona de un Mandao, por persona y por número (0289; los cuenta la base: mandao_link_cupo)
-  | "mandao_sms_persona_dia" | "mandao_sms_destino_dia" | "mandao_sms_destino_semana";
+  | "mandao_sms_persona_dia" | "mandao_sms_destino_dia" | "mandao_sms_destino_semana"
+  // 9w-12i1 · la geocerca de los pasos del viaje, cuán fresco es el punto y los mensajes fijos del repartidor por viaje (0290: los pide la base)
+  | "tramo_geocerca_m" | "tramo_punto_fresco_seg" | "tramo_mensajes_max";
 
 type Bi = { es: string; en: string };
 const TTL_MS = 15_000;

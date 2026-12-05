@@ -153,6 +153,17 @@ async function armar(C, o) {
   await conPapeles(uIndep); await conPapeles(uOtroRep);
   const punto = (u, p) => suelta(`select repartidor_punto($1::uuid, $2, $3)`, [u, p.lat, p.lng]);
   await punto(uIndep, P.sur); await punto(uOtroRep, P.norte); await punto(uFijo, P.centro);
+  // 9w-12i1 · La geocerca (0290, tramo_mover): «Llegué al lugar», «Llegué», «Nadie recibe» y «Devuelto» exigen al independiente su punto fresco cerca del
+  // lugar del paso. enElLugar lo pone donde está el lugar del tramo (como lo manda su teléfono cada 30 s); al fijo no le aplica (no tiene de dónde salir
+  // el punto) y no se toca. Nunca se salta la regla: el punto es el de verdad, por repartidor_punto.
+  const enElLugar = async (u, leg, cual) => {
+    const x = await v1(`select st_y(${cual === 'pickup' ? 'l.pickup' : 'l.dropoff'}::geometry) as lat, st_x(${cual === 'pickup' ? 'l.pickup' : 'l.dropoff'}::geometry) as lng, d.kind
+      from delivery_legs l left join delivery_drivers d on d.id = l.driver_id where l.id = $1::bigint`, [leg]);
+    if (!x || x.lat == null || (x.kind && x.kind !== 'independent')) return false;
+    return (await v1(`select repartidor_punto($1::uuid, $2, $3) as ok`, [u, x.lat, x.lng])).ok;
+  };
+  // 9w-12i1 · El intento de contacto antes de «Nadie recibe» (y de «Nadie en el origen»): un mensaje de frase fija desde el viaje (tramo_escribir).
+  const intento = (u, leg, kind = 'nadie') => suelta(`select * from tramo_escribir($1::bigint, $2::uuid, $3)`, [leg, u, kind]);
   // El despacho real, con lo que sale (avisos) y el dinero (9w-2) anotados.
   const AVISOS = [], SUELTOS = [];
   // «Nadie lo tomó» suelta el dinero con el sinRepartidorDetalle REAL de 9w-2 (cuenta lo que quedó y anota cada vuelta en failure_code); lo único de
@@ -229,9 +240,11 @@ async function armar(C, o) {
       if (!m.ok) throw new Error(`forma de entrega: ${m.msg.es}`);
     }
     await paso(await asignar(leg, rep));
+    await enElLugar(uRep, leg, 'pickup');
     await paso(await E.moverTramo({ userId: uRep, papel: 'driver' }, leg, 'at_pickup'));
     const f1 = await E.pruebaTramo(uRep, leg, 'recogida', await foto(uRep, { leg })); if (!f1.ok) throw new Error(`foto al recoger: ${f1.msg.es}`);
     await paso(await E.moverTramo({ userId: uRep, papel: 'driver' }, leg, 'picked_up', { bolsa: { revisados: 3, total: 3 } }));
+    await enElLugar(uRep, leg, 'dropoff');
     await paso(await E.moverTramo({ userId: uRep, papel: 'driver' }, leg, 'at_dropoff'));
     if (modo === 'hand') {
       const k = (await v1(`select code from delivery_leg_codes where leg_id = $1::bigint`, [leg])).code;
@@ -243,7 +256,7 @@ async function armar(C, o) {
     return pasos;
   };
   const cerrar = async () => { await C.query('rollback').catch(() => {}); await C.end().catch(() => {}); };
-  return { C, B, E, T, CIF, D, RD, OSRM, AVISOS, SUELTOS, SUELTA, asignar, retener, punto, admin, STAFF, conPapeles, suelta, falla, v1, atrasar, cerrar, NEG, OTRO_NEG, pide, otroUsuario, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, lista, foto, nuevo, tramos, estado, abrir, recorrer, P, lugar, telOtra, randomUUID, usuario };
+  return { C, B, E, T, CIF, D, RD, OSRM, AVISOS, SUELTOS, SUELTA, asignar, retener, punto, enElLugar, intento, admin, STAFF, conPapeles, suelta, falla, v1, atrasar, cerrar, NEG, OTRO_NEG, pide, otroUsuario, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, lista, foto, nuevo, tramos, estado, abrir, recorrer, P, lugar, telOtra, randomUUID, usuario };
 }
 
 module.exports = { preparar, prepararGuardado, montar, P, lugar, telOtra };

@@ -1,0 +1,97 @@
+# En la puerta: llegar, escribir y si nadie recibe · At the door: arriving, messaging and if no one is there
+
+_Pantallas: To'Latino Repartidor (`/repartidor?v=…`, el viaje de un Envío o un Mandao: **Llegué al lugar**, **Llegué**, **ESCRÍBELE O LLÁMALE**,
+**Nadie recibe: llevarlo de vuelta**, **Devuelto** y **Nadie en el origen: dejarlo en la puerta**). Para quien lleva un viaje de To'Latino
+(independiente) o de su negocio (fijo). Hecha para el teléfono. Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
+
+## Qué hace
+- **Llegar es estar ahí.** Si repartes por tu cuenta, **Llegué al lugar**, **Llegué**, **Nadie recibe** y **Devuelto** solo se marcan cuando tu
+  teléfono está cerca del lugar de ese paso (200 metros; lo ajusta To'Latino). La app manda tu ubicación justo antes del paso: necesita la
+  ubicación del teléfono encendida y que estés conectado. **Recogí** y **Entregado** no miden la distancia: los prueban la foto y el código.
+- **Escríbele desde el viaje.** En **ESCRÍBELE O LLÁMALE** eliges una frase (**Llegué, estoy afuera.**, **Estoy en la puerta, ¿me abres?**,
+  **Nadie abre. Espero unos minutos.**, **No encuentro la dirección.**, **Llego en unos 5 minutos.**) y tocas **Enviar**. En un Mandao le llega a
+  quien lo pidió; en un Envío, al negocio. No se escribe texto libre: así nadie pasa teléfonos por aquí. Tienes 6 mensajes por viaje (lo ajusta
+  To'Latino).
+- **Llámale sin ver su número.** Donde está **Llamar a quien lo pidió** (o al negocio), tu teléfono marca el número de To'Latino y la llamada se
+  conecta sin que nadie vea el número del otro.
+- **Nadie recibe.** En la entrega, primero escríbele o llámale desde la pantalla (eso queda como intento) y espera 5 minutos desde que tocaste
+  **Llegué**. Entonces se puede tocar **Nadie recibe: llevarlo de vuelta**. Lo llevas al lugar de recogida, tomas la foto y tocas **Devuelto**.
+- **Nadie en el origen.** Si al volver tampoco hay nadie en el lugar de recogida: toma la foto, escríbele o llámale otra vez y toca **Nadie en el
+  origen: dejarlo en la puerta**. Lo dejas en la puerta, el viaje queda **Devuelto** y nuestro equipo lo revisa y le avisa a quien lo pidió. Tu
+  pago por la vuelta es el mismo que en cualquier **Devuelto**.
+
+## Cómo se usa
+1. Al llegar a recoger o a entregar, toca **Llegué al lugar** o **Llegué** desde ahí, con la ubicación encendida.
+2. Si nadie sale, elige **Nadie abre. Espero unos minutos.** y toca **Enviar** (o toca **Llamar a quien lo pidió**).
+3. Pasados 5 minutos, toca **Nadie recibe: llevarlo de vuelta** y lleva el paquete al lugar de recogida.
+4. Ahí, toma la foto y toca **Devuelto**. Si tampoco hay nadie, escríbele o llámale y toca **Nadie en el origen: dejarlo en la puerta**.
+
+## Qué pasa en cada caso
+| Caso | Qué pasa |
+|---|---|
+| Tocas **Llegué** lejos del lugar | **Estás lejos del lugar. Acércate a menos de 200 m y tócalo otra vez.** El viaje no cambia. |
+| La ubicación está apagada o no estás conectado | **Necesitamos tu ubicación para este paso. Conéctate, activa la ubicación del teléfono y tócalo otra vez.** |
+| **Llegué** se guardó sin señal y cuando se envía ya estás lejos | Se rechaza con el mismo texto; toca el paso otra vez desde el lugar. |
+| Quieres **Nadie recibe** sin haber escrito ni llamado | El botón no se toca y la nota dice qué falta. Si llega a la base, **Primero escríbele o llámale desde esta pantalla: así queda el intento.** |
+| Escribiste antes de tocar **Llegué** | Ese mensaje no cuenta para **Nadie recibe**: escribe o llama desde la puerta. |
+| Nadie recibe y no han pasado 5 minutos | **Espera 5 minutos antes de volver con lo que llevas.** |
+| Ya mandaste los mensajes del viaje | **Ya mandaste los mensajes de este viaje. Llama o usa «Problema».** |
+| Tocas **Devuelto** o **Nadie en el origen** sin la foto | **Toma la foto al devolverlo.** |
+| Tocas **Nadie en el origen** dos veces o en otra pestaña | La segunda dice **Ese viaje ya terminó.** No se abre otro caso ni sale otro aviso. |
+| Eres repartidor fijo de un negocio | Los pasos no miden la distancia (todavía); escribir, llamar y esperar 5 minutos sí aplican. |
+| Tu cuenta quedó en pausa, suspendida o fuera del equipo con el viaje en curso | No te pide acercarte: **Tu cuenta de repartidor ya no puede seguir con este viaje: soporte te llama para terminarlo.** |
+
+## Preguntas frecuentes
+- **¿Por qué me pide estar cerca?** Para que «Llegué» y «Devuelto» digan la verdad: quien pidió y el equipo confían en esa hora y ese lugar.
+- **¿La app me sigue todo el tiempo?** No. Manda tu punto justo antes de esos pasos (y lo de **Tu ubicación durante la entrega**); se guarda el
+  último, sin historial.
+- **¿Quién lee mis mensajes?** Quien pidió el Mandao o el negocio del Envío, en su app. Son frases fijas: no se puede escribir un número.
+- **¿Qué pasa con el dinero si nadie estaba en el origen?** Lo de la vuelta se cobra como en cualquier **Devuelto** y se te paga igual. Nada se
+  devuelve solo: una persona del equipo revisa el caso y decide.
+
+## English
+
+### What it does
+- **Arriving means being there.** If you deliver on your own, **I'm here**, **No one is there** and **Returned** can only be marked when your
+  phone is near the place of that step (200 meters; To'Latino sets it). The app sends your location right before the step: it needs the phone's
+  location on and you online. **Picked up** and **Delivered** do not measure distance: the photo and the code prove them.
+- **Message from the trip.** In **MESSAGE OR CALL** you choose a phrase (**I'm here, I'm outside.**, **I'm at the door, can you open?**,
+  **No one is answering. I'll wait a few minutes.**, **I can't find the address.**, **About 5 minutes out.**) and tap **Send**. In a Mandao the
+  requester gets it; in a Delivery, the business. There is no free text: that way nobody passes phone numbers here. You have 6 messages per trip
+  (To'Latino sets it).
+- **Call without seeing their number.** Where it says **Call the requester** (or the business), your phone dials To'Latino's number and the
+  call connects without anyone seeing the other person's number.
+- **No one is there.** At the drop-off, first message or call them from the screen (that counts as an attempt) and wait 5 minutes from when you
+  tapped **I'm here**. Then **No one is there: take it back** can be tapped. Take it to the pickup place, take the photo and tap **Returned**.
+- **No one at the pickup.** If no one is at the pickup place either when you return: take the photo, message or call them again and tap **No one
+  at the pickup: leave it at the door**. You leave it at the door, the trip is **Returned** and our team reviews it and lets the requester know.
+  Your pay for the return is the same as any **Returned**.
+
+### How to use it
+1. When you arrive to pick up or deliver, tap **I'm here** from there, with location on.
+2. If no one comes out, choose **No one is answering. I'll wait a few minutes.** and tap **Send** (or tap **Call the requester**).
+3. After 5 minutes, tap **No one is there: take it back** and take the package to the pickup place.
+4. There, take the photo and tap **Returned**. If no one is there either, message or call them and tap **No one at the pickup: leave it at the door**.
+
+### What happens in each case
+| Case | What happens |
+|---|---|
+| You tap **I'm here** far from the place | **You're too far from the place. Get within 200 m and tap it again.** The trip does not change. |
+| Location is off or you are offline | **We need your location for this step. Go online, turn on your phone's location and tap it again.** |
+| **I'm here** was saved without signal and when it is sent you are already far | It is rejected with the same text; tap the step again from the place. |
+| You want **No one is there** without having messaged or called | The button cannot be tapped and the note says what is missing. If it reaches the server, **First message or call them from this screen: that records the attempt.** |
+| You messaged before tapping **I'm here** | That message does not count for **No one is there**: message or call from the door. |
+| No one is there and 5 minutes have not passed | **Wait 5 minutes before taking it back.** |
+| You already sent the trip's messages | **You already sent this trip's messages. Call or use "Problem".** |
+| You tap **Returned** or **No one at the pickup** without the photo | **Take the photo when you return it.** |
+| You tap **No one at the pickup** twice or in another tab | The second says **That trip already ended.** No other case opens and no other notice goes out. |
+| You are a business's own driver | The steps do not measure distance (yet); messaging, calling and waiting 5 minutes do apply. |
+| Your account was paused, suspended or removed from the team mid-trip | It does not ask you to get closer: **Your driver account can no longer continue this trip: support will call you to finish it.** |
+
+### FAQ
+- **Why does it ask me to be close?** So that "I'm here" and "Returned" tell the truth: the requester and the team rely on that time and place.
+- **Does the app follow me all the time?** No. It sends your point right before those steps (plus **Your location during a delivery**); only the
+  last one is kept, with no history.
+- **Who reads my messages?** The Mandao requester or the Delivery's business, in their app. They are fixed phrases: you cannot write a number.
+- **What happens with the money if no one was at the pickup?** The return is charged as in any **Returned** and you are paid the same. Nothing is
+  refunded on its own: a person on the team reviews the case and decides.

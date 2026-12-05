@@ -147,6 +147,7 @@ const adminDe = (B) => cargar('apps/web/lib/repartidor-admin.ts', { './db': B, '
       ok(k2?.ofertas30 === k1.ofertas30 && k2.aceptadas30 === k1.aceptadas30 + 1, `aceptarla no la cuenta dos veces (ofertas30 ${k2?.ofertas30}, aceptadas30 ${k1?.aceptadas30} → ${k2?.aceptadas30})`);
       for (const [a, o] of [['at_pickup', {}], ['picked_up', { bolsa: { revisados: 1, total: 1 } }]]) {
         if (a === 'picked_up') await E.pruebaTramo(uIndep, m1.id, 'recogida', await Y.foto(uIndep, { leg: m1.id }));
+        if (a === 'at_pickup') await Y.enElLugar(uIndep, m1.id, 'pickup');   // 9w-12i1 · la geocerca (0290)
         await E.moverTramo({ userId: uIndep, papel: 'driver' }, m1.id, a, o);
       }
       // Quitar y reasignar (reasignarTramo): ya recogido, se niega y no cambia nada (antes contestaba «bien» sin moverlo).
@@ -191,6 +192,7 @@ const adminDe = (B) => cargar('apps/web/lib/repartidor-admin.ts', { './db': B, '
       ok(Number((await w1(`select posicion_indirecta_purgar(5000) as n`)).n) === 0, 'otra vez: nada que vaciar (una sola vez)');
       ok(!(await w1(`select 1 as x from delivery_leg_events where geom is not null and at < now() - make_interval(days => $1::int)`, [dias])), 'y no queda ningún punto vencido en la base');
       // Un paso de hoy (dentro del plazo): guarda su punto y la purga no lo toca.
+      await Y.enElLugar(uIndep, m1.id, 'dropoff');
       await E.moverTramo({ userId: uIndep, papel: 'driver' }, m1.id, 'at_dropoff');
       const nuevoPaso = await w1(`select id::text, geom is not null as punto from delivery_leg_events where leg_id = $1::bigint and to_status = 'at_dropoff'`, [m1.id]);
       ok(nuevoPaso?.punto && Number((await w1(`select posicion_indirecta_purgar(5000) as n`)).n) === 0

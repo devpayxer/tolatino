@@ -208,6 +208,9 @@ const HOY = `(now() at time zone 'America/New_York')::date`, LUNES = `date_trunc
     const [m1] = await tramos(m.id); await E.cotizarTramos(m.id); await retener(m1.id, { pagoCents: 425 }); await D.buscarRepartidor(m1.id); await publicar();
     await pI.goto(B + '/repartidor'); ok(await visible(pI, 'Quedan', 60), 'la oferta llega');
     await boton(pI, 'Aceptar').click(); ok(await visible(pI, 'Llegué al lugar'), 'aceptada');
+    // 9w-12i1 · La geocerca (0290): la app manda su punto justo antes de «Llegué al lugar» y «Llegué»; el teléfono está en el lugar de ESE paso.
+    const alLugar = async (cual) => { const [la, ln] = sql(`select st_y(${cual}::geometry) || ',' || st_x(${cual}::geometry) from delivery_legs where id = ${m1.id}`).split(',').map(Number); await pI.context().setGeolocation({ latitude: la, longitude: ln }); };
+    await alLugar('pickup');
     await boton(pI, 'Llegué al lugar').click(); await espera(() => sql(`select status from delivery_legs where id = ${m1.id}`), 'at_pickup');
     await pI.getByRole('checkbox').first().click(); await pI.locator('input[type=file]').first().setInputFiles({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer: jpg });
     await espera(() => sql(`select count(*) from delivery_leg_proofs where leg_id = ${m1.id} and kind = 'recogida'`), '1');
@@ -217,6 +220,7 @@ const HOY = `(now() at time zone 'America/New_York')::date`, LUNES = `date_trunc
     ok(await espera(() => sql(`select c.status || ' ' || c.driver_user || ' ' || i.status || ' ' || (i.captured_cents = c.amount_cents) from leg_charges c join sim_intents i on i.id = c.pi
       where c.leg_id = ${m1.id} and c.kind = 'leg' order by c.id desc limit 1`), `captured ${uIndep} succeeded true`) === `captured ${uIndep} succeeded true`,
       'al «Recogí» el viaje queda cobrado, a Inés, y el simulador lo capturó entero');
+    await alLugar('dropoff');
     await boton(pI, 'Llegué').click(); await espera(() => sql(`select status from delivery_legs where id = ${m1.id}`), 'at_dropoff');
     ok(libro(uIndep) === antes, 'antes de entregar el libro no tiene nada de este viaje (capturado no es asentado)');
     const k = sql(`select code from delivery_leg_codes where leg_id = ${m1.id}`);
@@ -306,7 +310,7 @@ const HOY = `(now() at time zone 'America/New_York')::date`, LUNES = `date_trunc
     const nD = await nuevo(persona, { ciudad: 'hzl', tipo: 'send', fotoId: fD, miLugar: lugar(P.sur, `${400 + (nTr++)} S Church St`), valorCents: 4000 });
     const [d1] = await tramos(nD.id); await abrir(nD.id, d1.id);
     const asg = await X.asignar(d1.id, X.indep); if (!asg.ok) throw new Error('asignar: ' + asg.msg.es);
-    await E.moverTramo({ userId: uIndep, papel: 'driver' }, d1.id, 'at_pickup');
+    await X.enElLugar(uIndep, d1.id, 'pickup'); await E.moverTramo({ userId: uIndep, papel: 'driver' }, d1.id, 'at_pickup');
     await E.pruebaTramo(uIndep, d1.id, 'recogida', await X.foto(uIndep, { leg: d1.id }));
     const rD = await E.moverTramo({ userId: uIndep, papel: 'driver' }, d1.id, 'picked_up', { bolsa: { revisados: 3, total: 3 } }); if (!rD.ok) throw new Error('recogí: ' + rD.msg.es);
     await atrasar(`update leg_charges set status = 'captured', captured_at = now(), driver_user = $2::uuid, driver_cents = 500, platform_cents = amount_cents - 500 where leg_id = $1::bigint and kind = 'leg' and status = 'held'`, [d1.id, uIndep]);

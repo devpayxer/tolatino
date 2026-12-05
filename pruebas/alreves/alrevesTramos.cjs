@@ -28,7 +28,7 @@ async function base() {
   let X = null;
   try {
     X = await require('../lib/envios-prueba.cjs').preparar();
-    const { E, asignar, v1, suelta, falla, atrasar, NEG, OTRO_NEG, pide, otroUsuario, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, lista, foto, nuevo, tramos, estado, abrir, recorrer, P, lugar } = X;
+    const { E, asignar, v1, suelta, falla, atrasar, NEG, OTRO_NEG, pide, otroUsuario, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, lista, foto, nuevo, tramos, estado, abrir, recorrer, P, lugar, intento, enElLugar } = X;
     const negocio = { userId: pide, negocio: NEG }, persona = { userId: pide };
     const sistema = { userId: null, papel: 'system' }, rep = (u) => ({ userId: u, papel: 'driver' });
 
@@ -60,6 +60,7 @@ async function base() {
     const puerta = (await E.modoTramo({ ...negocio, papel: 'business' }, d1.id, 'door')).ok ? null : 'no';
     ok(puerta === null && /«Entregado» exige la foto en la puerta/.test((await falla(`select tramo_mover($1::bigint, 'delivered', $2::uuid, 'driver')`, [d1.id, uFijo])) ?? ''), 'en la puerta, «Entregado» exige la foto');
     await atrasar(`update delivery_legs set at_dropoff_at = now() - interval '6 minutes' where id = $1::bigint`, [d1.id]);
+    await intento(uFijo, d1.id);   // 9w-12i1 · «Nadie recibe» exige un intento de contacto desde «Llegué» (rep9w12i1 lo prueba)
     await E.moverTramo(rep(uFijo), d1.id, 'returning', { nota: 'No abrió' });
     const dev = await falla(`select tramo_mover($1::bigint, 'returned', $2::uuid, 'driver')`, [d1.id, uFijo]);
     ok(/«Devuelto» exige la foto/.test(dev ?? ''), `«Devuelto» sin la foto: «${corto(dev)}»`);
@@ -195,7 +196,7 @@ async function base() {
     ok(!(await asignar(f1.id, indep)).ok, 'un Envío de un negocio con equipo no va a un independiente si el negocio no lo eligió');
     await suelta(`update delivery_settings set fallback = 'independent' where business_id = $1`, [NEG]);
     ok((await asignar(f1.id, indep)).ok, 'control: con «a independientes» elegido, un independiente de la ciudad acepta un Envío');
-    await E.moverTramo(rep(uIndep), f1.id, 'at_pickup');
+    await enElLugar(uIndep, f1.id, 'pickup'); await E.moverTramo(rep(uIndep), f1.id, 'at_pickup');
     for (const [forma, o] of [['pública', { privada: false }], ['fuera de privado/e/', { url: 'n/foto-publica.jpg' }], ['de otra cosa (no de una entrega)', { kind: 'post' }]]) {
       const id = await foto(uIndep, { ...o, leg: f1.id });
       const e = await falla(`insert into delivery_leg_proofs (leg_id, operation_id, city_id, kind, media_id, driver_id, actor_id) values ($1::bigint, $2::bigint, 'hzl', 'recogida', $3::uuid, $4::bigint, $5::uuid)`, [f1.id, f.id, id, indep, uIndep]);
@@ -210,7 +211,7 @@ async function base() {
     const buena = await foto(uIndep, { leg: f1.id });
     ok((await E.pruebaTramo(uIndep, f1.id, 'recogida', buena)).ok, 'control: la de este envío, tomada ahora, sí');
     await E.moverTramo(rep(uIndep), f1.id, 'picked_up', { bolsa: { revisados: 3, total: 3 } });
-    await E.moverTramo(rep(uIndep), f1.id, 'at_dropoff');
+    await enElLugar(uIndep, f1.id, 'dropoff'); await E.moverTramo(rep(uIndep), f1.id, 'at_dropoff');
     ok(noSirve(await E.pruebaTramo(uIndep, f1.id, 'puerta', buena)), 'una foto no prueba dos pasos');
     // Dos a la vez (sin el trigger, que no ve la otra aún): el índice único deja una.
     // (atrasar no sirve aquí: su «finally» corre en la transacción ya abortada y tapa el error; el savepoint va a mano)
@@ -359,7 +360,7 @@ async function base() {
     const cancelaBase = await falla(`select tramo_mover($1::bigint, 'cancelled', $2::uuid, 'driver', null, 'Ya no quiero')`, [s1.id, uNuevo]);
     ok(/solo se niega al recoger/.test(cancelaBase ?? ''), `en la base tampoco: «${corto(cancelaBase)}»`);
     ok(await estado(s1.id) === 'accepted', 'el tramo sigue aceptado');
-    await E.moverTramo(rep(uNuevo), s1.id, 'at_pickup');
+    await enElLugar(uNuevo, s1.id, 'pickup'); await E.moverTramo(rep(uNuevo), s1.id, 'at_pickup');
     ok((await E.moverTramo(rep(uNuevo), s1.id, 'cancelled', { nota: 'Es algo prohibido' })).ok, 'control: al recoger se niega (algo prohibido), con su motivo');
     // «Repetir cada semana» con la ventana que cruza la medianoche (23:00–00:30 en Hazleton): se guarda (antes, el check la rechazaba).
     const noche = (await v1(`select ((current_date + 2) + time '23:00') at time zone ci.timezone as d from cities ci where ci.id = 'hzl'`)).d;
@@ -383,6 +384,7 @@ async function base() {
 const MIG = 'packages/db/migrations/0270_envios_mandao_tramos.sql', ATAR = require('../lib/ultima-fn.cjs').archivoUltimaFn('tramo_atar_cotizacion'), M71 = 'packages/db/migrations/0271_despacho_tramos.sql', LE = 'apps/web/lib/reparto-envios.ts', TE = 'apps/web/lib/repartidor-terminos.ts';
 // 9w-12e · delivery_legs_antes la redefine 0286 (la retención del viaje): los casos que la rompen van a su ÚLTIMA definición.
 const LA = require('../lib/ultima-fn.cjs').archivoUltimaFn('delivery_legs_antes');
+const MV = require('../lib/ultima-fn.cjs').archivoUltimaFn('tramo_mover');   // 9w-12i1: tramo_mover se redefine en 0290 (geocerca e intento)
 const ANCLA = 'const ENTORNO = process.env.TOLATINO_ENTORNO ?? "pruebas";';
 const extra = (q) => `${ANCLA}\nexport const sembrado = () => \`${q}\`;`;
 const FIN = '  return n ? { ok: true } : no("Eso ya no está.", "That\'s no longer there.");\n}\n';
@@ -444,9 +446,9 @@ const casos = [
   ['tarifaSoloInsercion', 'atar una cotización que ya era de otro tramo', ATAR, '  if q.id is null or q.leg_id is not null or q.purged_at is not null then raise exception', '  if q.id is null or q.purged_at is not null then raise exception', true],
   ['tarifaSoloInsercion', 'control: tramo_atar_cotizacion tal cual (la excepción de 9w-3)', LE, ANCLA, extra('select tramo_atar_cotizacion($1, $2)'), false],
   // Revisión de 9w-3 (Fable): el modo de entrega, el repartidor de ESE tramo y que no cancele el envío.
-  ['tramoConEstadoValido', 'el repartidor elige «en la puerta» (se salta el código)', MIG, "p_role not in ('requester', 'counterpart', 'business', 'admin') then raise", "p_role not in ('requester', 'counterpart', 'business', 'admin', 'driver') then raise", true],
-  ['tramoConEstadoValido', 'la base no ata al repartidor con su tramo', MIG, "  if p_role = 'driver' and p_actor is distinct from", "  if false and p_role = 'driver' and p_actor is distinct from", true],
-  ['tramoConEstadoValido', 'el repartidor cancela el envío en camino', MIG, "  if p_role = 'driver' and p_to = 'cancelled' and l.status <> 'at_pickup' then", "  if p_role = 'driver' and p_to = 'cancelled' and l.status not in ('accepted', 'at_pickup') then", true],
+  ['tramoConEstadoValido', 'el repartidor elige «en la puerta» (se salta el código)', MV, "p_role not in ('requester', 'counterpart', 'business', 'admin') then raise", "p_role not in ('requester', 'counterpart', 'business', 'admin', 'driver') then raise", true],
+  ['tramoConEstadoValido', 'la base no ata al repartidor con su tramo', MV, "  if p_role = 'driver' and p_actor is distinct from", "  if false and p_role = 'driver' and p_actor is distinct from", true],
+  ['tramoConEstadoValido', 'el repartidor cancela el envío en camino', MV, "  if p_role = 'driver' and p_to = 'cancelled' and l.status <> 'at_pickup' then", "  if p_role = 'driver' and p_to = 'cancelled' and l.status not in ('accepted', 'at_pickup') then", true],
   ['tramoConEstadoValido', 'el modo se cambia a mano, sin la marca', LA, "  if new.delivery_mode is distinct from old.delivery_mode and current_setting('tl.tramo_modo', true) is distinct from '1' then", "  if false then", true],
   ['tramoConEstadoValido', 'el servidor deja que el repartidor elija el modo', LE, 'const ELIGE_MODO: Papel[] = ["requester", "business", "admin"];', 'const ELIGE_MODO: Papel[] = ["requester", "business", "admin", "driver"];', true],
   ['tramoConEstadoValido', 'el servidor ignora el modo en vez de rechazarlo', LE, '  if (o.modo != null && !ELIGE_MODO.includes(quien.papel)) return no(', '  if (false && o.modo != null && !ELIGE_MODO.includes(quien.papel)) return no(', true],

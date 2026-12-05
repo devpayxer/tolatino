@@ -15,8 +15,11 @@ fijos de un negocio. Hecha para el teléfono. Versión: 5 dic 2026. Audiencia: v
   **Entregado** (en mano con el código de 4 números que te da quien recibe, o en la puerta con una foto). Al final ves **Ganaste $…** cuando el pago
   ya está confirmado: si te paga To'Latino, cuando ya entró a tu saldo en **Ganancias** (antes dice **Por confirmar**); si el viaje es de tu
   negocio, lo acordado con él (**Tu negocio te paga lo acordado**).
-- **Nadie recibe.** En la entrega, si nadie sale, espera 5 minutos después de tocar **Llegué** y toca **Nadie recibe: llevarlo de vuelta**.
-  Llevas el paquete al lugar de recogida (la app te da **Navegar**), tomas la foto y tocas **Devuelto**.
+- **Nadie recibe.** En la entrega, si nadie sale, escríbele o llámale desde el viaje (**ESCRÍBELE O LLÁMALE**), espera 5 minutos después de tocar
+  **Llegué** y toca **Nadie recibe: llevarlo de vuelta**. Llevas el paquete al lugar de recogida (la app te da **Navegar**), tomas la foto y tocas
+  **Devuelto**. Si tampoco hay nadie ahí, **Nadie en el origen: dejarlo en la puerta** (ver **En la puerta: llegar, escribir y si nadie recibe**).
+- **Llegar es estar ahí.** Si repartes por tu cuenta, **Llegué al lugar**, **Llegué**, **Nadie recibe** y **Devuelto** solo se marcan cerca del
+  lugar (200 metros), con la ubicación del teléfono encendida.
 - **Una foto por paso.** La primera foto de cada paso (recoger, dejar en la puerta, devolver) es la que queda; cuando ya está, la app dice
   **lista** y no pide otra.
 - **Soltar este viaje.** Antes de recoger puedes soltarlo con un motivo; lo ve soporte y el viaje vuelve a ofrecerse a otra persona.
@@ -46,6 +49,8 @@ fijos de un negocio. Hecha para el teléfono. Versión: 5 dic 2026. Audiencia: v
 | La foto no es de este viaje | No se acepta; toma otra desde el viaje en curso. |
 | Ese paso ya tiene su foto | **Ya quedó la foto de este paso: esa es la que vale.** No se cambia. |
 | Nadie recibe y no han pasado 5 minutos | **Espera 5 minutos antes de volver con lo que llevas.** El viaje sigue en la entrega. |
+| Nadie recibe sin haber escrito ni llamado desde la puerta | El botón no se toca: **Primero escríbele o llámale desde esta pantalla: así queda el intento.** |
+| Tocas **Llegué** lejos del lugar | **Estás lejos del lugar. Acércate a menos de 200 m y tócalo otra vez.** |
 | Abres un viaje que ya no es tuyo | **Ese viaje ya no está**: no ves sus datos ni su pago. |
 | Cuenta suspendida | **Conectarme** no se puede tocar y no recibes ofertas; te mandamos el motivo y hasta cuándo. |
 | Se cierra la app | Al abrirla vuelves a tu viaje en curso. |
@@ -77,8 +82,12 @@ fijos de un negocio. Hecha para el teléfono. Versión: 5 dic 2026. Audiencia: v
   **Delivered** (by hand with the 4-digit code the receiver gives you, or at the door with a photo). At the end you see **You earned $…** once
   the pay is confirmed: if To'Latino pays you, once it is in your balance in **Earnings** (before that it says **To be confirmed**); if the trip
   is from your business, what you agreed with it (**Your business pays you what you agreed**).
-- **No one is there.** At the drop-off, if nobody comes out, wait 5 minutes after tapping **I'm here** and tap **No one is there: take it back**.
-  Take the package back to the pickup place (the app gives you **Navigate**), take the photo and tap **Returned**.
+- **No one is there.** At the drop-off, if nobody comes out, message or call them from the trip (**MESSAGE OR CALL**), wait 5 minutes after
+  tapping **I'm here** and tap **No one is there: take it back**. Take the package back to the pickup place (the app gives you **Navigate**), take
+  the photo and tap **Returned**. If no one is there either, **No one at the pickup: leave it at the door** (see **At the door: arriving,
+  messaging and if no one is there**).
+- **Arriving means being there.** If you deliver on your own, **I'm here**, **No one is there** and **Returned** can only be marked near the
+  place (200 meters), with the phone's location on.
 - **One photo per step.** The first photo of each step (pickup, leaving at the door, returning) is the one that counts; once it is in, the app
   says **ready** and does not ask for another.
 - **Release this trip.** Before pickup you can release it with a reason; support sees it and the trip is offered to someone else.
@@ -108,6 +117,8 @@ fijos de un negocio. Hecha para el teléfono. Versión: 5 dic 2026. Audiencia: v
 | The photo is not from this trip | It is not accepted; take another from the trip in progress. |
 | That step already has its photo | **The photo for this step is already in: that one counts.** It is not replaced. |
 | No one is there and 5 minutes have not passed | **Wait 5 minutes before taking it back.** The trip stays at the drop-off. |
+| No one is there without having messaged or called from the door | The button cannot be tapped: **First message or call them from this screen: that records the attempt.** |
+| You tap **I'm here** far from the place | **You're too far from the place. Get within 200 m and tap it again.** |
 | You open a trip that is no longer yours | **That trip is no longer there**: you see neither its details nor its pay. |
 | Suspended account | **Go online** cannot be tapped and you get no offers; we send you the reason and until when. |
 | The app closes | When you open it you return to your trip in progress. |

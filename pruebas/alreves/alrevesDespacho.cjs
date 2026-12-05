@@ -31,7 +31,7 @@ async function base() {
   let X = null;
   try {
     X = await require('../lib/envios-prueba.cjs').preparar();
-    const { E, D, AVISOS, SUELTOS, SUELTA, asignar, usuario, punto, conPapeles, retener, STAFF, v1, suelta, falla, atrasar, NEG, OTRO_NEG, pide, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, foto, nuevo, tramos, estado, abrir, recorrer, P, lugar } = X;
+    const { E, D, AVISOS, SUELTOS, SUELTA, asignar, usuario, punto, conPapeles, retener, STAFF, v1, suelta, falla, atrasar, NEG, OTRO_NEG, pide, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, foto, nuevo, tramos, estado, abrir, recorrer, P, lugar, enElLugar } = X;
     const negocio = { userId: pide, negocio: NEG }, persona = { userId: pide };
     const rep = (u) => ({ userId: u, papel: 'driver' });
     const abierta = async (leg) => (await v1(`select id::text, phase, audience from delivery_offers where leg_id = $1::bigint and status = 'open'`, [leg])) ?? null;
@@ -158,7 +158,7 @@ async function base() {
     const pasoViejo = await E.moverTramo(rep(uIndep), m1.id, 'at_pickup', { horaTelefono: new Date(Date.now() - 60_000).toISOString() });
     ok(!pasoViejo.ok && /ese viaje no es tuyo/.test((await falla(`select tramo_mover($1::bigint, 'at_pickup', $2::uuid, 'driver')`, [m1.id, uIndep])) ?? ''), 'su «llegué» encolado sin conexión, con el tramo ya de otro: la base lo rechaza');
     // Después de recoger no se suelta ni se reasigna.
-    await E.moverTramo(rep(uOtroRep), m1.id, 'at_pickup');
+    await enElLugar(uOtroRep, m1.id, 'pickup'); await E.moverTramo(rep(uOtroRep), m1.id, 'at_pickup');
     await E.pruebaTramo(uOtroRep, m1.id, 'recogida', await foto(uOtroRep, { leg: m1.id }));
     await E.moverTramo(rep(uOtroRep), m1.id, 'picked_up', { bolsa: { revisados: 1, total: 1 } });
     const tras = await D.soltarTramo(uOtroRep, m1.id, 'Ya no puedo');
@@ -198,13 +198,13 @@ async function base() {
 
     console.log('\nA6. La vuelta (tramo 2) después de la ida, y primero para quien llevó la ida');
     // Termina lo que llevaban (m1 y m2) para que estén libres.
-    await E.moverTramo(rep(uOtroRep), m1.id, 'at_dropoff');
+    await enElLugar(uOtroRep, m1.id, 'dropoff'); await E.moverTramo(rep(uOtroRep), m1.id, 'at_dropoff');
     await E.codigoTramo(uOtroRep, m1.id, (await v1(`select code from delivery_leg_codes where leg_id = $1::bigint`, [m1.id])).code);
     await E.moverTramo(rep(uOtroRep), m1.id, 'delivered');
-    await E.moverTramo(rep(uIndep), m21.id, 'at_pickup');
+    await enElLugar(uIndep, m21.id, 'pickup'); await E.moverTramo(rep(uIndep), m21.id, 'at_pickup');
     await E.pruebaTramo(uIndep, m21.id, 'recogida', await foto(uIndep, { leg: m21.id }));
     await E.moverTramo(rep(uIndep), m21.id, 'picked_up', { bolsa: { revisados: 1, total: 1 } });
-    await E.moverTramo(rep(uIndep), m21.id, 'at_dropoff');
+    await enElLugar(uIndep, m21.id, 'dropoff'); await E.moverTramo(rep(uIndep), m21.id, 'at_dropoff');
     await E.codigoTramo(uIndep, m21.id, (await v1(`select code from delivery_leg_codes where leg_id = $1::bigint`, [m21.id])).code);
     ok((await E.moverTramo(rep(uIndep), m21.id, 'delivered')).ok && await estado(m1.id) === 'delivered', 'control: los dos entregaron lo suyo');
     const mv = await mandao({ vuelta: true });
@@ -368,11 +368,11 @@ async function base() {
     const fq = await v1(`select l.status, l.driver_id::text as d, o.driver_id::text as od from delivery_legs l join operations o on o.id = l.operation_id where l.id = $1::bigint`, [eq1.id]);
     ok(fq.status === 'searching' && fq.d === null && fq.od === null, `el negocio lo quita del equipo: el Envío vuelve a buscar, sin él (${fq.status})`);
     const R3 = await nuevoRep('Sara', P.norte), s3 = await conMandao();
-    ok((await asignar(s3.leg, R3.d)).ok && (await E.moverTramo(rep(R3.u), s3.leg, 'at_pickup')).ok, 'control: Sara va a recoger un Mandao');
+    ok((await asignar(s3.leg, R3.d)).ok && await enElLugar(R3.u, s3.leg, 'pickup') && (await E.moverTramo(rep(R3.u), s3.leg, 'at_pickup')).ok, 'control: Sara va a recoger un Mandao');
     await suelta(`insert into driver_sanctions (user_id, city_id, kind, until, reason, by_user) values ($1, 'hzl', 'suspension', now() + interval '1 day', 'Prueba', $2)`, [R3.u, STAFF.userId]);
     ok(await estado(s3.leg) === 'searching', 'To\'Latino la suspende: el Mandao vuelve a buscar (sin ella)');
     const R4 = await nuevoRep('Tito', P.centro), b4 = await conMandao();
-    await asignar(b4.leg, R4.d); await E.moverTramo(rep(R4.u), b4.leg, 'at_pickup');
+    await asignar(b4.leg, R4.d); await enElLugar(R4.u, b4.leg, 'pickup'); await E.moverTramo(rep(R4.u), b4.leg, 'at_pickup');
     await E.pruebaTramo(R4.u, b4.leg, 'recogida', await foto(R4.u, { leg: b4.leg }));
     ok((await E.moverTramo(rep(R4.u), b4.leg, 'picked_up', { bolsa: { revisados: 1, total: 1 } })).ok, 'control: Tito ya recogió otro');
     await suelta(`insert into driver_sanctions (user_id, city_id, kind, reason, by_user) values ($1, 'hzl', 'baneo', 'Prueba', $2)`, [R4.u, STAFF.userId]);

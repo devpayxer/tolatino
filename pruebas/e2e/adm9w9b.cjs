@@ -240,6 +240,7 @@ async function parteB() {
     const r0 = nReasignar, n0 = await ev0(), q2 = await ACC.tramoQuitar(m3.leg, 'Otra vez sin repartidor');
     ok(e4.tramos[0].repartidor === null && e4.tramos[0].puedeQuitar === false && !q2.ok && nReasignar === r0 && r0 >= 1 && (await ev0()) === n0, `el detalle ya no muestra al repartidor y ya no hay nada que quitar (${q2.ok ? 'contestó bien' : q2.mensaje}; la función se llamó ${nReasignar - r0} veces más)`);
     const m4 = await mandaoCon(tomas.d);
+    await X.enElLugar(tomas.u, m4.leg, 'pickup');   // 9w-12i1 · la geocerca (0290)
     await E.moverTramo({ userId: tomas.u, papel: 'driver' }, m4.leg, 'at_pickup');
     const f1 = await E.pruebaTramo(tomas.u, m4.leg, 'recogida', await X.foto(tomas.u, { leg: m4.leg }));
     await E.moverTramo({ userId: tomas.u, papel: 'driver' }, m4.leg, 'picked_up', { bolsa: { revisados: 3, total: 3 } });
