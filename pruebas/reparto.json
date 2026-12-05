@@ -1,6 +1,6 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs (no se edita a mano). Lo usa pruebas/correr.mjs --parte i/n cuando n coincide; guardián repartoAsignado.",
- "fuente": "medido local 9w-12h",
+ "fuente": "9w-12i: medidas locales de los encargos (5 dic)",
  "dinamicos": [
   "compa7d"
  ],
@@ -19,6 +19,7 @@
    "fusion9b",
    "revcopia9b",
    "rsvp9a",
+   "seg9w12i3",
    "sens9w9c",
    "altfin-noche",
    "anfAO",
@@ -45,6 +46,7 @@
    "din9v5",
    "huerf9b",
    "llave9t",
+   "mdo9w12i2",
    "sqldin9b-cobros",
    "sqlpanel9b-menu",
    "vec9m",
@@ -79,6 +81,7 @@
    "din9t10",
    "disp9b",
    "mdo9w11s",
+   "rep9w12i1",
    "sqldin9b-evento-privado",
    "sqlpanel9b-panel",
    "altfin-visitas",
@@ -329,6 +332,7 @@
    "fot9u",
    "rep9w1",
    "rev9u2",
+   "adm9w12i4",
    "altfin-mesas",
    "sqlsq2-puerta"
   ]
@@ -551,6 +555,7 @@
   "mdo9w11": 51,
   "mdo9w11s": 2,
   "mdo9w12h2": 4,
+  "mdo9w12i2": 5,
   "merc9n": 43,
   "msg9t": 27,
   "nav9t": 16,
@@ -569,6 +574,7 @@
   "plat9t": 17,
   "prov9v": 128,
   "rep9w1": 1,
+  "rep9w12i1": 3,
   "rep9w2": 3,
   "ret9w12e": 2,
   "rev9u": 27,
@@ -576,6 +582,7 @@
   "revcopia9b": 8,
   "rsv9t": 14,
   "rsvp9a": 4,
+  "seg9w12i3": 18,
   "sens9w9c": 1,
   "sis9j": 66,
   "sql9u": 2,
@@ -597,6 +604,7 @@
   "webhook9t": 3,
   "adm9n3": 99,
   "adm9w12h3": 13,
+  "adm9w12i4": 22,
   "adm9w9b": 14,
   "ana9g": 21,
   "altfin-evp": 1,

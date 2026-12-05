@@ -6078,8 +6078,8 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
 - [ ] **→ 9w-10** · **Proponer términos al repartidor fijo desde el panel (9w-12f):** no hay pantalla en el panel para que el negocio proponga los
       términos (lo acordado por entrega) a su repartidor fijo; hoy solo existe el servidor. Espera la pieza de diseño.
 - [ ] **→ 9w-12** · **«VIAJES · N» de Ganancias cuenta solo los que se muestran (9w-12f, previo):** el número es de los 10 que caben (tope 10), no el total,
-      y los viajes no tienen «ver todos» (Movimientos sí tiene cursor). Contar el total y dar la lista completa por cursor.
-- [ ] **→ 9w-12** · **El link de «Compartir» dice «sale para tu casa» a quien solo sigue el envío (9w-12f):** el subtítulo «Después sale para tu casa» sale
+      y los viajes no tienen «ver todos» (Movimientos sí tiene cursor). Contar el total y dar la lista completa por cursor. (parcial 9w-12i4: falta el cursor de la lista)
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i3)** · **El link de «Compartir» dice «sale para tu casa» a quien solo sigue el envío (9w-12f):** el subtítulo «Después sale para tu casa» sale
       para cualquier vista, aunque la persona solo siga el envío y no reciba nada. Separar el texto de quien recibe y quien sigue (ES/EN).
 - [ ] **→ 9w-12** · **Límite por IP para abrir y actuar sobre links de Envíos y Mandao (9w-12c):** hace falta una tabla con IPs, que son datos personales: con
       retención, mapa de datos y purga. Mejor en un encargo propio. Adivinar un token no es viable (22 caracteres, unos 132 bits), así que no es urgente.
@@ -6089,18 +6089,18 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
       de To'Latino; en un Envío, a quien paga) y asentarlo al «Devuelto», con su al revés (doble toque, tarjeta rechazada, Stripe sin respuesta) y la
       línea en Ganancias. Va con la decisión pendiente de la propina en un «Devuelto» (REVISION 9w-8). Lo escribe Opus. — **✓ 9w-12h1 (5 dic):** del Mandao: se retiene la vuelta a quien pidió al «Nadie recibe», se cobra al «Devuelto» con su tarjeta (tarifa del repartidor, sin cargo de To'Latino) y se paga al repartidor (`return_pay`); rechazo, 3DS o cuenta en borrado dejan la alerta `vuelta:<tramo>` y el aviso `mandao_vuelta`; red en `barrerMandao`. Pruebas `din9w12h1` y `alreves9w12h1`; guardianes `vueltaSeCobra`, `soltarSegunEstado`.
 - [ ] **→ 9w-10** · **La vuelta al origen de un Envío se cobra a quien paga (resto de la línea anterior, 9w-12h1):** 9w-12h1 lo hizo solo en el Mandao; en un Envío de negocio la vuelta no se cobra hasta 9w-10 (REVISION 5 dic, tercera parte, decisión 2). Mismo camino (`return_pay` al «Nadie recibe», cobro al «Devuelto»), con su al revés.
-- [ ] **→ 9w-12** · **Intentos antes de volver al origen (§3.6):** la base deja `returning` con solo mirar el reloj (`0270:407`); el plan pide 5 minutos
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i1)** · **Intentos antes de volver al origen (§3.6):** la base deja `returning` con solo mirar el reloj (`0270:407`); el plan pide 5 minutos
       «con intentos registrados (mensaje y llamada)». En el tramo el repartidor no tiene ni «Escribir» (las frases de 9n son solo de pedidos,
       `Repartidor.tsx:346-360`) ni «Llamar» (línea → 9w-7). Dar las frases fijas al tramo (la pieza ya existe en 9n) y exigir en `tramo_mover` al menos
       un intento (mensaje del tramo o llamada pedida) antes de `returning`, con su caso al revés.
-- [ ] **→ 9w-12** · **Nadie en el origen: incidencia con la foto (§3.6):** si el repartidor vuelve al origen y tampoco hay quien reciba, hoy solo tiene
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i1)** · **Nadie en el origen: incidencia con la foto (§3.6):** si el repartidor vuelve al origen y tampoco hay quien reciba, hoy solo tiene
       «Problema» → `/soporte/reportar`. Abrir la incidencia en la cola «entrega» (como `tramos_soltar_de`, 0271:679) con la foto de la puerta y la de
       «devuelto», y decidir dónde queda el paquete; con su prueba.
 - [x] **→ 9w-12** · **«Devuelto» y «Volviendo» se ven como «Entregado» y «En camino» en la app de quien pide (auditoría 9w-12):** `lib/mandao-vista.ts:22`
       pasa `devuelto → entregado` («¡<persona> ya lo recibió!» y la tarjeta de calificar) y `lib/mandao-cliente.ts:362` pasa `returning → en_camino`.
       Darles su fase y su texto ES/EN (el admin y el link ya dicen «DEVUELTO»), sin calificar ni propina hasta que se decida, con e2e del caso. — **✓ 9w-12h2 (5 dic):** «volviendo» y «devuelto» son estados y fases propias (ES/EN) en la app y en el link, sin la tarjeta de calificar de «entregado». Prueba `mdo9w12h2`, al revés `alreves9w12h2`; guardián `mandaoEstadoReal`.
-- [ ] **→ 9w-12** · **e2e: un Mandao devuelto no ofrece calificar ni propina (resto de la línea anterior):** hoy lo decide el servidor (`calificar.se` exige un tramo `delivered` en `lib/mandao-cliente.ts`), pero `mdo9w12h2` solo comprueba la fase y «Tu código», no que falte la tarjeta de calificar con la operación cerrada en «Devuelto».
-- [ ] **→ 9w-12** · **«Nadie lo tomó» dice «Seguimos buscando» y no da salida (§3.6):** `Mandao.tsx:332` y `EnvioLink.tsx:75,84` dicen que se sigue
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i2: mdo9w12i2, caso 4, comprueba que falte la tarjeta y que la acción lo rechace)** · **e2e: un Mandao devuelto no ofrece calificar ni propina (resto de la línea anterior):** hoy lo decide el servidor (`calificar.se` exige un tramo `delivered` en `lib/mandao-cliente.ts`), pero `mdo9w12h2` solo comprueba la fase y «Tu código», no que falte la tarjeta de calificar con la operación cerrada en «Devuelto».
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i2)** · **«Nadie lo tomó» dice «Seguimos buscando» y no da salida (§3.6):** `Mandao.tsx:332` y `EnvioLink.tsx:75,84` dicen que se sigue
       buscando cuando la búsqueda ya terminó y el dinero se soltó. Texto verdadero en las dos puntas y, para quien pide, «Intentar de nuevo» (nueva
       retención + `buscarRepartidor`) y «Programarlo» (`no_driver → scheduled`); hoy `PUEDE.requester` solo deja `cancelled`
       (`lib/reparto-envios.ts:248`). Con su caso al revés (intentar de nuevo con la tarjeta rechazada, dos toques, cotización vencida).
@@ -6109,7 +6109,7 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
       nada llama `sinRepartidorDetalle` para él (solo el barrido de «nadie lo tomó» y `cancelarMandao`), y ningún barrido mira cobros `held` de tramos
       `cancelled`. Escribir primero la prueba (Mandao con vuelta, la ida «Devuelto»: el cobro del tramo 2 debe quedar `released`) y, si cae, soltarlo en
       el mismo camino; red del barrido para cualquier `held` de un tramo terminado. — **✓ 9w-12h1 (5 dic):** al «Devuelto» de la ida se suelta lo retenido de la vuelta que la base canceló (`trasDevolver`), y `barrerPagos` («cancelados») recoge cualquier `held` de un tramo terminado; lo pendiente ya no se marca `released` (queda `failed` «soltado»). Prueba `din9w12h1`, al revés `alreves9w12h1`; guardianes `vueltaCanceladaSeSuelta`, `soltarSegunEstado`.
-- [ ] **→ 9w-12** · **Prueba de «la vuelta que nadie toma» (§3.6):** el código suelta solo el tramo 2 (`sinRepartidorDetalle` es por tramo), pero
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i1)** · **Prueba de «la vuelta que nadie toma» (§3.6):** el código suelta solo el tramo 2 (`sinRepartidorDetalle` es por tramo), pero
       ninguna prueba lo afirma. Caso en `alrevesDespacho`: la ida entregada y cobrada, la vuelta se agota → el cobro de la ida sigue `captured` y su
       asiento intacto; el de la vuelta, `released`; el aviso dice solo la vuelta.
 - [x] **→ 9w-12** · **Tarifas que el Super Admin no puede cambiar (plan §6.4):** `cancel_cents`, `search_minutes`, `quote_ttl_minutes` y los de «Cobrar
@@ -6119,13 +6119,13 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
 - [x] **→ 9w-12** · **Prohibidos y valor declarado en el Super Admin (plan §6.5):** `shipment_prohibited_lists` (texto y versión, `declared_max_cents`)
       solo se lee; no hay pantalla para una versión nueva con motivo. Y el tope está duplicado en código (`VALOR_MAX_CENTS`, `lib/reparto-envios.ts:46,127`):
       una fila nueva no cambiaría nada. Leer el tope de la fila vigente, pantalla con motivo y auditoría, ES/EN; depende de A-57. — **✓ 9w-12h3 (5 dic):** pantalla de prohibidos (lista vigente, motivo, versión nueva que termina los «cada semana» en su próxima vuelta); el tope del valor declarado sale de la lista vigente (solo el techo legal queda fijo). Arreglo: la vigente se ordena por número, no por texto (`ordenSinTexto` también en subconsultas). Pruebas `adm9w12h3`, al revés `alrevesRepartoAdmin`; guardián `prohibidosYLinksDelEquipo`.
-- [ ] **→ 9w-12** · **Cancelar y volver a buscar desde el Super Admin (plan §6.5 «Operación en vivo»):** el detalle del envío tiene «Quitar y reasignar» y
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i4)** · **Cancelar y volver a buscar desde el Super Admin (plan §6.5 «Operación en vivo»):** el detalle del envío tiene «Quitar y reasignar» y
       «Devolver» por cobro, pero no «Cancelar con devolución» ni «Volver a buscar» un «nadie lo tomó» (`moverTramo` del admin ya lo permite,
       `reparto-envios.ts:252`, sin acción ni pantalla). Con motivo, auditoría, «nunca sobre su persona» y su caso al revés.
-- [ ] **→ 9w-12** · **Revocar el link (plan §5.3):** `revocarLink` (`lib/reparto-envios.ts:406`) no tiene llamador: ni quien pidió (Mandao: hay «Reenviar» y
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i2)** · **Revocar el link (plan §5.3):** `revocarLink` (`lib/reparto-envios.ts:406`) no tiene llamador: ni quien pidió (Mandao: hay «Reenviar» y
       «Compartir», no «Revocar») ni el Super Admin pueden revocarlo. Botón en el seguimiento y en el detalle del admin, con motivo para el equipo.
       _5 dic (9w-12h3): hecho el revocar del equipo en el detalle del envío, solo con motivo y auditoría (`revocarLinkEquipo`; `revocarLink` ya no tiene rama del equipo); falta el botón «Revocar» para quien pidió, en el seguimiento._
-- [ ] **→ 9w-12** · **La evidencia del tramo en el admin y en la disputa (plan §3.7):** el detalle del envío no enseña las fotos de recogida, puerta y
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i4)** · **La evidencia del tramo en el admin y en la disputa (plan §3.7):** el detalle del envío no enseña las fotos de recogida, puerta y
       devuelto (URL firmada para el equipo), y `lib/admin-disputas.ts` no junta para un cobro de tramo la cotización, la línea del tramo, las fotos ni la
       aceptación de prohibidos. Armar el expediente con lo que ya se guarda.
       _5 dic (9w-12h3): hecho en el detalle del envío: fotos de recogida, puerta y devuelto por ruta privada (con «Ya se quitó» si falta el medio); falta juntar el expediente de la disputa en `lib/admin-disputas.ts`._
@@ -6135,38 +6135,38 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
       Repartidor 360°; la app los muestra y el panel los va a proponer. Solo lectura, con «nunca lo que un fijo gana en otro negocio» para quien no es del
       equipo de To'Latino. — **✓ 9w-12h3 (5 dic):** el Repartidor 360° enseña los términos del fijo (vigente, propuesta, rechazados, terminados), solo lectura y con permiso de dinero. Prueba `adm9w12h3`; guardián `trianguloReparto`.
 - [ ] **→ 9w-12** · **Lo bajo que dejó la vuelta del Mandao (9w-12h1, sin arreglar):** (a) una retención de vuelta no capturada en 6 días vence sin alerta; (b) un cobro pendiente sin intento no se cierra a las 24 h.
-- [ ] **→ 9w-12** · **Si el tope de SMS se llena entre el chequeo y el trigger (9w-12h2):** el Mandao nace sin link y queda «Reenviar link»; decir en palabras qué pasó.
-- [ ] **→ 9w-12** · **`lkConfirmar` cuenta el tope por token antes de validarlo (9w-12h2):** quien inventa tokens llena filas de `rate_counters` (se purgan a los 10 min); validar el token antes de contar.
-- [ ] **→ 9w-12** · **Links de «Compartir» sin tope (9w-12h2; es B2 de la revisión de seguridad):** cada toque crea una fila en `shipment_links`; el tope de SMS no los cubre.
-- [ ] **→ 9w-12** · **Mandao viejo con `cap_cents` nulo sin tope (9w-12h2):** los de antes de la 0289 con «la pone la otra persona» no tienen tope de precio; decidir si se les pone o se dejan correr.
-- [ ] **→ 9w-12** · **Términos e historial del Super Admin con tope 20 y 8 filas sin cursor (9w-12h3):** si un fijo o una corrida pasa de ahí, no se ve el resto; paginar por cursor.
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i2)** · **Si el tope de SMS se llena entre el chequeo y el trigger (9w-12h2):** el Mandao nace sin link y queda «Reenviar link»; decir en palabras qué pasó.
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i3)** · **`lkConfirmar` cuenta el tope por token antes de validarlo (9w-12h2):** quien inventa tokens llena filas de `rate_counters` (se purgan a los 10 min); validar el token antes de contar.
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i3)** · **Links de «Compartir» sin tope (9w-12h2; es B2 de la revisión de seguridad):** cada toque crea una fila en `shipment_links`; el tope de SMS no los cubre.
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i2)** · **Mandao viejo con `cap_cents` nulo sin tope (9w-12h2):** los de antes de la 0289 con «la pone la otra persona» no tienen tope de precio; decidir si se les pone o se dejan correr.
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i4)** · **Términos e historial del Super Admin con tope 20 y 8 filas sin cursor (9w-12h3):** si un fijo o una corrida pasa de ahí, no se ve el resto; paginar por cursor.
 - [ ] **→ 9w-10** · **Envío de un negocio que nadie tomó, en el panel (§3.6):** hoy solo llega el aviso `biz_env_nadie` a `/panel/<negocio>/hoy`, sin
       pantalla. El plan pide tres salidas: «entrégalo tú» (el equipo del negocio lo lleva), «cámbialo a recoger» y «cancélalo» con devolución completa;
       no existe ni la función de cancelar un Envío con devolución. Espera el diseño del panel de Envíos.
 - [ ] **→ 9w-10** · **Panel › Cobros: lo que costaron los Envíos y los independientes (plan §6.3):** `app/panel/Cobros.tsx` no lo lee. Espera diseño.
 - [ ] **→ 9w-10** · **Entrada pública para repartir como independiente y su calificación a la vista (plan §6.1 y §5.2):** no hay entrada desde el sitio
       ni desde la app para empezar el alta, y quien recibe ve el nombre corto y el carro del repartidor pero no su calificación. Va con el diseño del alta.
-- [ ] **→ 9w-12** · **El punto y el latido del repartidor sin tope (revisión de seguridad 9w-12, B1):** VERIFICADO ·
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i1)** · **El punto y el latido del repartidor sin tope (revisión de seguridad 9w-12, B1):** VERIFICADO ·
       `app/repartidor/acciones.ts:120-130` (`repPunto`, `repLatido`): cada llamada es un `update` de `driver_profiles`, sin tope. `/api/ruta/posicion`
       sí tiene el suyo. Arreglo: `dentroDelTope("ruta_pos", uid, 20)`.
-- [ ] **→ 9w-12** · **«Compartir» crea links sin tope (revisión de seguridad 9w-12, B2):** VERIFICADO · `mandao/acciones.ts:103` → `nuevoLink(…,
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i3)** · **«Compartir» crea links sin tope (revisión de seguridad 9w-12, B2):** VERIFICADO · `mandao/acciones.ts:103` → `nuevoLink(…,
       "follow")` (`reparto-envios.ts:385-403`): una fila de `shipment_links` por toque. Arreglo: reusar el link «follow» vivo o poner un tope de 10 al
       día por Mandao.
-- [ ] **→ 9w-12** · **Del negocio llama cualquier miembro activo (revisión de seguridad 9w-12, B3):** VERIFICADO (hoy no hay pantalla) ·
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i3)** · **Del negocio llama cualquier miembro activo (revisión de seguridad 9w-12, B3):** VERIFICADO (hoy no hay pantalla) ·
       `lib/llamada.ts:65` y `llamada_quien_es` (0273:262): cualquier `business_members` activo puede llamar, sin mirar el permiso de su panel
       (ord/dlv), y `/api/llamada` acepta `?negocio=`. Arreglo: `accesoPanel(negocio, "ord"|"dlv")` antes de `papelDe`.
-- [ ] **→ 9w-12** · **`envioAdmin` muestra las direcciones completas sin auditoría (revisión de seguridad 9w-12, B4):** VERIFICADO (código muerto) ·
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i3)** · **`envioAdmin` muestra las direcciones completas sin auditoría (revisión de seguridad 9w-12, B4):** VERIFICADO (código muerto) ·
       `reparto-envios.ts:623-628`: `TRAMOS("true", …)` da la dirección completa de las dos partes a quien tiene `tx:ver`, sin renglón de auditoría.
       Hoy nadie lo llama (la pantalla usa `admin-reparto-9w.ts › envioDe`, sin direcciones). Arreglo: borrarlo o `completa = false`, más un guardián
       que lo impida.
-- [ ] **→ 9w-12** · **Cancelar cuesta desde el segundo en que alguien acepta (revisión de seguridad 9w-12, B5):** VERIFICADO ·
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i2)** · **Cancelar cuesta desde el segundo en que alguien acepta (revisión de seguridad 9w-12, B5):** VERIFICADO ·
       `mandao-cliente.ts:527-531` (`cargoCancelar`): no hay minutos de gracia. Un repartidor puede aceptar y no moverse, y quien pidió paga para
       cancelar (todo para él). Arreglo: gratis los primeros N minutos tras aceptar (en Configuración), o solo si el repartidor ya se acercó.
-- [ ] **→ 9w-12** · **«Llegué», «Nadie recibe» y «Devuelto» sin geocerca (revisión de seguridad 9w-12, B6):** PLAUSIBLE · `tramo_mover` (0270:754)
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i1)** · **«Llegué», «Nadie recibe» y «Devuelto» sin geocerca (revisión de seguridad 9w-12, B6):** PLAUSIBLE · `tramo_mover` (0270:754)
       toma el punto de `driver_profiles.last_geom`, que manda el teléfono, y `delivery_legs_antes` (0270, `returning`) solo espera 5 min tras
       `at_dropoff`. El repartidor puede marcar que llegó o que nadie abrió sin estar ahí. Arreglo: exigir `st_dwithin(last_geom, dropoff, 200)` con el
       punto fresco para `at_pickup`, `at_dropoff` y `returning`, y un intento de llamada antes de «nadie recibe».
-- [ ] **→ 9w-12** · **El link de «Compartir» enseña de más (revisión de seguridad 9w-12, B7):** VERIFICADO · `vistaLink` (`reparto-envios.ts:612-620`)
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i3)** · **El link de «Compartir» enseña de más (revisión de seguridad 9w-12, B7):** VERIFICADO · `vistaLink` (`reparto-envios.ts:612-620`)
       con `COMUN` (`:536-540`): a cualquiera que reciba el link de seguir le salen los nombres cortos y las calles (sin número) de las dos partes, y
       el `cobro` del trabajo (`charge_cents`). El plan §5.3 dice «no muestra la dirección del otro». Arreglo: con `k.role = 'follow'`, sin `calle` ni
       `cobro`, solo los pasos, el repartidor y la ventana.
@@ -6174,10 +6174,35 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
       (0273:329-354) busca el intento vivo por la huella del número entrante (60 s). Alguien que falsifica el número de la otra parte dentro de esa
       ventana se conecta con el repartidor. Es lo mismo que en Uber y Lyft. Arreglo, si se quiere: un PIN de 2 dígitos por intento (IVR) cuando el
       número viene sin verificación (STIR/SHAKEN «C»).
-- [ ] **→ 9w-12** · **Una sola persona sube saldos sin tope del día (revisión de seguridad 9w-12, B9):** VERIFICADO (es una decisión) ·
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i3)** · **Una sola persona sube saldos sin tope del día (revisión de seguridad 9w-12, B9):** VERIFICADO (es una decisión) ·
       `app/admin/acciones-reparto.ts:42-53` → `asientoDelEquipo` (`repartidor-dinero.ts`): con `tx:aprobar`, ajustes positivos de hasta $1,000 cada
       uno y sin tope de cuántos. Queda auditado, pero sin segunda firma. Arreglo: un tope por persona del equipo y por día, y por encima la aprobación
       de otra persona (como el reembolso grande).
+- [ ] **→ 9w-12** · **La geocerca confía en el GPS del teléfono (9w-12i1):** un cliente modificado puede mandar cualquier punto por `repPunto`; la geocerca frena el error y el fraude perezoso, no el GPS falso.
+- [ ] **→ 9w-12** · **Tocar «Llamar» cuenta como intento aunque no se marque (9w-12i1):** y no se exige que sea a quien recibe (vale el negocio o el origen); en un Envío el mensaje fijo va al negocio, no al destinatario.
+- [ ] **→ 9w-12** · **«Nadie en el origen» reusa la incidencia «otro» abierta (9w-12i1):** si ya hay una incidencia «otro» abierta de esa operación, la reusa y su nota no queda (sí en el evento del tramo); `incidenciaACola` falla en silencio.
+- [ ] **→ 9w-12** · **Un «Llegué» guardado sin señal y enviado lejos (9w-12i1):** si se envía ya lejos del lugar se descarta; hay que tocarlo otra vez allí.
+- [ ] **→ 9w-10** · **La geocerca no aplica al repartidor fijo de un negocio (9w-12i1):** el repartidor fijo no pasa por la geocerca de 200 m / 120 s; decidir si le toca con el panel de Envíos.
+- [ ] **→ 9w-12** · **Ida y vuelta con la ida en «nadie lo tomó» (9w-12i2):** la vuelta queda retenida hasta que Stripe la vence (~7 días).
+- [ ] **→ 9w-12** · **«Programarlo» con la verificación del banco (3DS) abandonada (9w-12i2):** queda programado sin retención.
+- [ ] **→ 9w-12** · **`mandao_programar` no acota el largo de la ventana (9w-12i2):** poner un tope a la ventana de programación.
+- [ ] **→ 9w-12** · **`mPedir` no pasa la verificación 3DS a la pantalla (9w-12i2):** la pantalla no recibe el paso de verificación del banco al pedir.
+- [ ] **→ 9w-12** · **Un SMS fallido con el link creado igual dice «Le llegó» (9w-12i2):** decir en palabras que el link existe pero el SMS no salió.
+- [ ] **→ 9w-12** · **`actuarLink` podría usar el tope del día (9w-12i2):** hoy no lo usa; valorar el mismo tope diario que los demás pasos del link.
+- [ ] **→ 9w-12** · **«Tus Mandaos» muestra $0 en los que nadie tomó (9w-12i2):** mostrar el estado en vez de la cifra cero.
+- [ ] **→ 9w-12** · **Los ajustes de saldo por aprobar no vencen (9w-12i3):** la segunda firma (0292) no tiene caducidad; decidir plazo y qué pasa al vencer.
+- [ ] **→ 9w-12** · **No hay una cola global «Ajustes por aprobar» (9w-12i3):** solo se ven en el 360° de cada repartidor; falta la lista global con permiso de dinero.
+- [ ] **→ 9w-12** · **Repetir la llave de un pedido de ajuste ya cerrado (9w-12i3):** responde «quedó por aprobar» aunque el ajuste ya se cerró; que diga el estado real.
+- [ ] **→ 9w-12** · **`alrevesLibro` deja una semana 2099-W01 (9w-12i3):** rompe `adm9w9b` sobre una base reusada (higiene de pruebas): que `alrevesLibro` la limpie.
+- [ ] **→ 9w-12** · **Los links «Compartir» de un envío de negocio no tienen pantalla (9w-12i3):** hoy solo existen en el Mandao; falta la pantalla para el negocio (espera el diseño del panel de Envíos).
+- [ ] **→ 9w-12** · **`docs/ayuda/llamar-sin-ver-el-numero.md` no menciona B3 (9w-12i3):** agregar en ES/EN que solo llama quien tiene el permiso de su panel (pedidos o reparto).
+- [ ] **→ 9w-12** · **El guardián `pruebaConfirmaSoloEnSuBase` no ve parámetros `({…})` (9w-12i3):** extenderlo para que mire también los parámetros desestructurados.
+- [ ] **→ 9w-12** · **Cancelar un Envío de negocio desde el equipo no avisa al negocio (9w-12i4):** agregar el aviso al negocio cuando el equipo cancela.
+- [ ] **→ 9w-12** · **«VIAJES · N» no tiene prueba en navegador (9w-12i4):** el total de 90 días se probó en el servidor, no en pantalla; agregar la prueba de navegador.
+- [ ] **→ 9w-12** · **«Cancelar» del equipo no devuelve lo ya capturado (9w-12i4):** remite a «Devolver al cliente» (el plan decía «cancelar con devolución»); decidir si se junta en una sola acción.
+- [ ] **→ 9w-12** · **`corridasYCobros` agrega una ventana de 400 días en cada página (9w-12i4):** el cursor es estable, pero el costo crece con los datos; acotar o pre-agregar.
+- [ ] **→ 9w-12** · **El barrido `sinRepartidorDetalle` corre sin candado (9w-12i4):** hoy no afecta a «Volver a buscar»; ponerle candado antes de que otro camino lo llame.
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12i4)** · **`adm9w12h3` fue INESTABLE una vez (9w-12h3):** tocar «+» antes de que React hidratara; arreglado en 9w-12i4 con `hidratado()` y el guardián `toqueTrasHidratar`.
 - [ ] **→ 9w-12** · **Lo que no corrió fuera del CI en el cierre del reparto (9w-12a):** la prueba de contrato de Stripe (`scripts/contrato-stripe/prueba.cjs`,
       con `buscarPayout` y `buscarDevolucion`) necesita stripe-mock y corre en el CI; `nota9u2` (navegador) tampoco corrió. Además, en la base de pruebas la FK de
       `leg_charges` y `driver_ledger` queda sin validar por huérfanos viejos; en producción se valida en la migración 0278.

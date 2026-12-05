@@ -3,22 +3,23 @@
 _Actualizado: 5 dic 2026 (ver «Ahora»). Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
-_5 dic 2026 (tarde). La sesión que orquesta sigue viva y se compacta (BD); esto es por si hay que retomar._
+_5 dic 2026 (noche). La sesión que orquesta sigue viva y se compacta (BD); esto es por si hay que retomar._
 
 **Dónde está cada cosa**
-- `main` = `pruebas` = 60d5509, en verde y servido: 9w-4 a 9w-11 (el Mandao) y del cierre 9w-12 las partes a (dinero del repartidor), b (despacho
-  a escala), c (lo que le faltaba al Mandao, con el cobro al «Recogí»), d (papeles y admin) y f (ganancias del fijo, «Llamar» solo en el link de
-  quien recibe). Migraciones hasta 0284. La revisión del proceso 2 (BF) también: «al revés» en 12 partes y el build reusado.
-- En `encargo-9w-12e` (worktree `wt-9w12e`, base `tl-9w12e-db`): retención del viaje al borrar la cuenta (0286), el Mandao de una cuenta en borrado
-  no se despacha ni se cobra (0287), filas de lista con su rol y `pruebas/lib/fila.cjs`. Escrito por Opus, revisado por Fable; el commit de
-  dinero (c9d8c64) lo revisa Opus. Falta: reparto (brr9w12e, ret9w12e, alreves9w12e), LAUNCH 5759/6079/6083 y REVISION (4 decisiones del borrado).
+- `main` = `pruebas` = 1879c558, en verde y servido: 9w-4 a 9w-11 (el Mandao) y del cierre 9w-12 las partes a–h. Migraciones hasta 0289.
+- Subiendo (una tanda): 9w-12i, la última del cierre del reparto, migraciones 0290–0292. i1 el repartidor en la puerta (Opus; revisó Fable), i2 salidas
+  del Mandao y cancelar (Opus; Fable), i3 links, llamadas y saldos con tope (Opus; Fable), i4 el equipo con los envíos en vivo (Sonnet; revisó Opus).
+  REVISION: «Cierre del reparto», partes cuarta a sexta.
 - Medido con BF: corrida de la rama ~17 min, `main` ~3 min (reusa la de la rama si el árbol es el mismo).
 - Antes de borrar un worktree, comprobar que nada de la copia principal enlaza dentro (el 4 dic se rompieron `tsc`/`turbo`).
+- Al juntar encargos, `guardianes/run.mjs` se une con `git merge-file --union` y se comprueba: cada función cierra (`node --check`), ninguna línea
+  nueva se pierde y ninguna línea vieja queda al lado de la nueva (el 5 dic quedó una llave repetida en el mapa de permisos y la vieja pisaba a la nueva).
 
 **Lo que sigue, en orden**
-1. Integrar 12e tras su revisión y subirlo (una tanda: `node scripts/ci/subir.mjs --dirigida` → `--subir` → `--vigilar <sha>`); limpiar su worktree.
-2. Resto de 9w-12: el triángulo, los casos límite (§3.6), la revisión de seguridad de todo, preguntas legales a docs/legal, declaraciones de las
-   tiendas; luego la confirmación completa. Plan: `docs/diseno/plan/repartidor-envios-mandao.md`.
+1. Cuando 9w-12i esté en `main`: limpiar sus worktrees, bases y ramas.
+2. Resto de 9w-12: lo pendiente de LAUNCH con destino «9w-12 resto» (límite por IP, la cola global de ajustes, lo bajo de cada parte), el
+   triángulo, la revisión de seguridad de todo, preguntas legales a docs/legal, declaraciones de las tiendas; luego la confirmación completa.
+   Plan: `docs/diseno/plan/repartidor-envios-mandao.md`.
 3. 9w-10 espera diseño. Después: 9p y lo que bloquea la apertura en LAUNCH.
 
 **Del fundador (no frena)**: `docs/REVISION.md` empieza con «Para revisar — lista corta» (propina en un viaje devuelto, la llamada oculta,
