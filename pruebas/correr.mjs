@@ -144,6 +144,9 @@ try { execSync("node -e \"require.resolve('playwright')\"", { cwd: RAIZ, stdio: 
    si está instalado y AL FINAL (el Playwright del repo o el global siguen ganando). Sin esto, tub9b salía rojo aquí y verde en el CI. Guardián corredorComoElCi. */
 const HERRAMIENTAS = join(RAIZ, "pruebas/herramientas/node_modules");
 if (existsSync(HERRAMIENTAS) && !NODE_PATH.split(":").includes(HERRAMIENTAS)) NODE_PATH = [NODE_PATH, HERRAMIENTAS].filter(Boolean).join(":");
+// NODE_PATH entra en la huella del árbol (pruebas/lib/arbol.cjs, VARIABLES): el corredor la toma con el MISMO valor que da a cada suite (en el CI ya
+// viene así desde entorno-pruebas); si no, toda suite al revés sale «el árbol NO es el del inicio» aunque no toque nada.
+process.env.NODE_PATH = NODE_PATH;
 const ENV = { ...process.env, NODE_PATH, PRUEBAS_SALIDA: SALIDA };
 if (opt("--dispositivo")) {
   ENV.PRUEBAS_DISPOSITIVO = opt("--dispositivo");

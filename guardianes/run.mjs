@@ -500,6 +500,9 @@ const guardianes = {
     const c = readFileSync(C, "utf8");
     if (enCi && (!/const HERRAMIENTAS = join\(RAIZ, "pruebas\/herramientas\/node_modules"\);/.test(c) || !/NODE_PATH = \[NODE_PATH, HERRAMIENTAS\]/.test(c)))
       falla(G, C, 0, "el corredor local no pone pruebas/herramientas/node_modules en NODE_PATH como el CI (entorno-pruebas): una prueba que lo usa sale roja aquí y verde allá");
+    // NODE_PATH entra en la huella del árbol: el corredor la toma con el mismo valor que da a las suites (si no, todas «el árbol NO es el del inicio»).
+    if (!/\nprocess\.env\.NODE_PATH = NODE_PATH;\n/.test(c))
+      falla(G, C, 0, "el corredor no toma para sí el NODE_PATH que da a las suites (process.env.NODE_PATH = NODE_PATH): NODE_PATH entra en la huella del árbol y toda suite al revés saldría «el árbol NO es el del inicio»");
   },
   sinNodeModulesEnGit() {
     const G = "sinNodeModulesEnGit";

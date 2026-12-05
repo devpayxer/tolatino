@@ -16,6 +16,7 @@ const casos = [
   ['servirConRutaDeMentira', 'puertos.cjs pierde el puerto osrm', 'pruebas/lib/puertos.cjs', '  osrm: 5611,', '  osrmx: 5611,', true],
   // 5 dic (BF) · corredorComoElCi: el corredor local sin pruebas/herramientas en NODE_PATH (tub9b rojo aquí, verde en el CI).
   ['corredorComoElCi', 'correr.mjs deja de sumar pruebas/herramientas a NODE_PATH', 'pruebas/correr.mjs', 'NODE_PATH = [NODE_PATH, HERRAMIENTAS]', 'NODE_PATH = [NODE_PATH]', true],
+  ['corredorComoElCi', 'el corredor no toma el NODE_PATH que da a las suites (huella del árbol distinta)', 'pruebas/correr.mjs', '\nprocess.env.NODE_PATH = NODE_PATH;\n', '\n', true],
   ['repartoAdminPantallas', 'una acción deja de pedir su permiso', A, 'if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no reasigna tramos.", "Your role does not reassign legs."));', 'if (!s) return no(E2("Tu rol no reasigna tramos.", "Your role does not reassign legs."));', true],
   ['repartoAdminPantallas', 'quitar deja de preguntar el estado del tramo', A, '!PASOS_QUITABLES.has(e.estado)', 'false', true],
   ['repartoAdminPantallas', 'una acción nueva sin su llamada en la prueba', A, '/* Papeles: el enlace de 5 minutos', 'export async function accionSinPrueba(): Promise<ResAdm> { const s = await staff(); if (!s || !s.puede("tx", "ver")) return no("x"); return no("y"); }\n/* Papeles: el enlace de 5 minutos', true],
