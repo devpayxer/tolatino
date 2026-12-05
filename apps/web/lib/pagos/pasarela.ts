@@ -248,6 +248,11 @@ export const pasarela = {
     // Una cuenta simulada solo recibe del simulador, y el simulador solo paga a cuentas simuladas.
     if ((modoPago() === "simulador") !== x.destino.startsWith("acct_sim_")) return { ok: false, codigo: "modo" };
     if (modoPago() === "simulador") {
+      // 9w-12 · El «no» de Stripe a la transferencia de un pago a un repartidor, en el sandbox: TOLATINO_SIM_PAGO_REPARTIDOR=rechazado (definitivo, cuenta no
+      // válida) o sin_saldo (la plataforma sin saldo: se reintenta con otra llave pasada una hora). Nada sale.
+      const sim = x.meta.driver_payout ? process.env.TOLATINO_SIM_PAGO_REPARTIDOR : undefined;
+      if (sim === "rechazado") return { ok: false, codigo: "account_invalid" };
+      if (sim === "sin_saldo") return { ok: false, codigo: "balance_insufficient" };
       const id = `tr_sim_${x.idem}`.slice(0, 200);
       await db().query(`insert into sim_transfers (id, destination, amount_cents, transfer_group, metadata) values ($1, $2, $3, $4, $5::jsonb) on conflict (id) do nothing`, [id, x.destino, x.centavos, x.grupo, JSON.stringify(x.meta)]);
       const t = (await db().query<{ amount_cents: number; destination: string }>(`select amount_cents, destination from sim_transfers where id = $1`, [id])).rows[0];
@@ -525,6 +530,8 @@ export const pasarela = {
   async pagarCuentaRepartidor(x: { cuenta: string; centavos: number; instante: boolean; idem: string; meta: Record<string, string> }): Promise<{ ok: true; id: string; estado: string; llega: string | null } | { ok: false; codigo: string }> {
     if ((modoPago() === "simulador") !== x.cuenta.startsWith("acct_sim_")) return { ok: false, codigo: "modo" };
     if (modoPago() === "simulador") {
+      // 9w-12 · El banco del repartidor que Stripe no acepta (cuenta cerrada) con la transferencia ya hecha: TOLATINO_SIM_PAGO_REPARTIDOR=payout_rechazado.
+      if (x.meta.driver_payout && process.env.TOLATINO_SIM_PAGO_REPARTIDOR === "payout_rechazado") return { ok: false, codigo: "account_closed" };
       const id = `po_sim_${x.idem}`.slice(0, 200);
       await db().query(`insert into sim_payouts (id, destination, amount_cents, status, arrival_date) values ($1, $2, $3, 'pending', (now() at time zone 'America/New_York')::date + $4::int) on conflict (id) do nothing`,
         [id, x.cuenta, x.centavos, x.instante ? 0 : 2]);
@@ -539,12 +546,13 @@ export const pasarela = {
       return { ok: true, id: p.id, estado: p.status, llega: p.arrival_date ? new Date(p.arrival_date * 1000).toISOString().slice(0, 10) : null };
     } catch (e) { return { ok: false, codigo: e instanceof ErrorStripe ? e.codigo ?? e.tipo : "error" }; }
   },
-  /* Simulador: el banco contesta el payout de un repartidor (llegó o lo devolvió). Solo sandbox; una vez (de «pending»). Devuelve el objeto como lo
+  /* Simulador: el banco contesta el payout de un repartidor (llegó o lo devolvió). Solo sandbox; una vez (de «pending»; 9w-12: y de «paid» a «failed», el
+     banco que lo devuelve días después). Devuelve el objeto como lo
      mandaría el webhook (payout.paid / payout.failed) para que el libro lo registre por el mismo camino. */
   async simPayoutResultado(id: string, estado: "paid" | "failed"): Promise<{ id: string; cuenta: string; objeto: Record<string, unknown> } | null> {
     if (modoPago() !== "simulador" || !id.startsWith("po_sim_")) return null;
     const p = (await db().query<{ destination: string; amount_cents: number; status: string; llega: string }>(
-      `update sim_payouts set status = $2 where id = $1 and status = 'pending' returning destination, amount_cents, status, extract(epoch from arrival_date::timestamp)::bigint::text as llega`, [id, estado])).rows[0]
+      `update sim_payouts set status = $2 where id = $1 and (status = 'pending' or (status = 'paid' and $2 = 'failed')) returning destination, amount_cents, status, extract(epoch from arrival_date::timestamp)::bigint::text as llega`, [id, estado])).rows[0]
       ?? (await db().query<{ destination: string; amount_cents: number; status: string; llega: string }>(
         `select destination, amount_cents, status, extract(epoch from arrival_date::timestamp)::bigint::text as llega from sim_payouts where id = $1`, [id])).rows[0];
     if (!p) return null;
@@ -725,6 +733,40 @@ export const pasarela = {
     } catch { return { ok: false }; }
   },
 
+  /* ── 9w-12 · El payout de un pago a un repartidor (driver_payouts:<id>), en SU cuenta (cabecera Stripe-Account): se listan sus payouts y se filtra por la
+     metadata (tl_intencion, que va desde 0269). Lista, no búsqueda eventual. estado: hecho (paid) · fallido (failed, canceled) · en_curso (pending,
+     in_transit). El simulador no guarda metadata de un payout: su id lleva la llave (po_sim_drvpo-<pago>, o -r<n> si la llave volvió a valer). ── */
+  async buscarPayout(ref: string, cuenta: string): Promise<Consulta> {
+    const m = /^driver_payouts:(\d{1,18})$/.exec(ref);
+    if (!m || !/^acct_[A-Za-z0-9_-]{3,200}$/.test(cuenta) || (modoPago() === "simulador") !== cuenta.startsWith("acct_sim_")) return { ok: false };
+    const est = (st: string): Hallado["estado"] => (st === "paid" ? "hecho" : st === "failed" || st === "canceled" ? "fallido" : "en_curso");
+    if (modoPago() === "simulador") {
+      if (process.env.TOLATINO_SIM_CONSULTA === "caida") return { ok: false };
+      try {
+        const base = `po_sim_drvpo-${m[1]}`;
+        const L = (await db().query<{ id: string; amount_cents: number; status: string; creado: string | null }>(
+          `select id, amount_cents, status, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as creado from sim_payouts
+            where destination = $1 and (id = $2 or (left(id, length($2) + 2) = $2 || '-r' and substr(id, length($2) + 3) ~ '^[0-9]{1,3}$')) order by created_at limit 11`, [cuenta, base])).rows;
+        const H = L.map((x): Hallado => ({ id: x.id, estado: est(x.status), centavos: x.amount_cents, creado: x.creado }));
+        return H.length > 1 ? { ok: true, varios: H } : { ok: true, hallado: H[0] ?? null };
+      } catch { return { ok: false }; }
+    }
+    if (modoPago() !== "stripe") return { ok: false };
+    try {
+      const H: Hallado[] = [];
+      let tras: string | undefined;
+      for (let i = 0; i < 20; i++) {
+        const p = await stripe<{ data: { id: string; amount: number; status: string; created?: number; metadata?: Record<string, string> }[]; has_more: boolean }>(
+          "GET", "/v1/payouts", { limit: 100, ...(tras ? { starting_after: tras } : {}) }, { cuenta });
+        for (const x of p.data) if (x.metadata?.tl_intencion === ref) H.push({ id: x.id, estado: est(x.status), centavos: x.amount, creado: creadoDe(x.created) });
+        if (!p.has_more || !p.data.length) break;
+        tras = p.data[p.data.length - 1]!.id;
+        if (i === 19) return { ok: false }; // más de 2000 payouts en la cuenta: no se decide con una lista a medias
+      }
+      return H.length > 1 ? { ok: true, varios: H } : { ok: true, hallado: H[0] ?? null };
+    } catch { return { ok: false }; }
+  },
+
   /* ── 9t6 · La devolución (o la reversión) de lo que sobró, decidida desde una gateway_review (lib/revision-pasarela.ts): pasada la llave se le pregunta a la
      pasarela por su dato propio (metadata tl_intencion = 'gateway_refunds:<id>'), entre las devoluciones de ESE cobro (/v1/refunds?payment_intent=) o las
      reversiones de ESA transferencia (/v1/transfers/<tr>/reversals). Listas, no búsqueda eventual. Solo lectura; tres respuestas, nunca un booleano.
@@ -817,8 +859,10 @@ export const pasarela = {
 export type Hallado = { id: string; estado: "hecho" | "fallido" | "en_curso"; centavos: number; marca?: string | null; ultimos4?: string | null; creado?: string | null };
 const creadoDe = (s?: number) => (typeof s === "number" && Number.isFinite(s) && s > 0 ? new Date(s * 1000).toISOString().slice(0, 19) + "Z" : null);
 export type Consulta = { ok: false } | { ok: true; hallado: Hallado | null } | { ok: true; varios: Hallado[] };
-const REF_OK = /^(subscription_charges|offsession_charges|event_settlements|hold_renewals):\d{1,18}$/;
-const REF_DEV = /^(gateway_refunds|refunds|event_settlement_reversals|sponsorship_refunds):\d{1,18}$/;
+// 9w-12 · Y el dinero del repartidor: la retención de un tramo y la transferencia de un pago (REF_OK); la devolución de un tramo y la reversión de un pago
+// fallido (REF_DEV). El payout de un pago, buscarPayout.
+const REF_OK = /^(subscription_charges|offsession_charges|event_settlements|hold_renewals|leg_charges|driver_payouts):\d{1,18}$/;
+const REF_DEV = /^(gateway_refunds|refunds|event_settlement_reversals|sponsorship_refunds|leg_charge_refunds|driver_payout_reversals):\d{1,18}$/;
 function estadoCobro(st: string): Hallado["estado"] {
   if (st === "succeeded") return "hecho";
   if (st === "canceled" || st === "failed" || st === "requires_payment_method") return "fallido";

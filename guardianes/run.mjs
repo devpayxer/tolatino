@@ -21102,11 +21102,14 @@ const guardianes = {
     for (const fn of ["cobrarDirecto", "cobrarFuera", "transferir"]) if (!/metadata\)? values \([^`]*\$\d+::jsonb\)/.test(metodo(fn))) falla(G, PS, 0, `el simulador guarda la metadata en ${fn} (la consulta la busca igual que en Stripe)`);
     // (2) «No llegó» solo con el veredicto de la consulta.
     const ve = cuerpoFn(k, "veredicto");
-    if (!/g\.result = 'no_hallado' and z\.gateway_ref is not null and z\.sent_at is not null and g\.at >= \$\{desde\} \+ make_interval\(hours => \$3::int\)/.test(ve) || !/\[tabla, id, HORAS_LLAVE \+ MARGEN_NO_LLEGO_H\]/.test(ve)
-      || !(Number(/export const MARGEN_NO_LLEGO_H = (\d+);/.exec(k)?.[1] ?? 0) >= 1) || !/const desde = tabla === "event_settlements" \? "greatest\(z\.sent_at, coalesce\(z\.key_from, z\.paying_at\)\)" : tabla === "refunds" \|\| tabla === "event_settlement_reversals" \|\| tabla === "sponsorship_refunds" \? "greatest\(z\.sent_at, coalesce\(z\.key_from, z\.sent_at\)\)" : "z\.sent_at";/.test(ve)
+    // 9w-12 · Las tablas del repartidor con su llave que vuelve a valer (desde key_from), y la retención de un tramo, que no guarda sent_at ni gateway_ref:
+    // desde que nació (su llave no rota y retenerTramo no la manda pasada la llave). Cualquier otra forma de «no llegó» es roja.
+    if (!/const noLlego = tabla === "leg_charges" \? "\(g\.result = 'no_hallado' and g\.at >= z\.created_at \+ make_interval\(hours => \$3::int\)\)"\s*: `\(g\.result = 'no_hallado' and z\.gateway_ref is not null and z\.sent_at is not null and g\.at >= \$\{desde\} \+ make_interval\(hours => \$3::int\)\)`;/.test(ve)
+      || !/\$\{noLlego\} as "noLlego"/.test(ve) || !/\[tabla, id, HORAS_LLAVE \+ MARGEN_NO_LLEGO_H\]/.test(ve)
+      || !(Number(/export const MARGEN_NO_LLEGO_H = (\d+);/.exec(k)?.[1] ?? 0) >= 1) || !/const desde = tabla === "event_settlements" \? "greatest\(z\.sent_at, coalesce\(z\.key_from, z\.paying_at\)\)"\s*: tabla === "refunds" \|\| tabla === "event_settlement_reversals" \|\| tabla === "sponsorship_refunds" \|\| tabla === "leg_charge_refunds" \|\| tabla === "driver_payout_reversals" \|\| tabla === "driver_payouts" \? "greatest\(z\.sent_at, coalesce\(z\.key_from, z\.sent_at\)\)" : "z\.sent_at";/.test(ve)
       // La tabla de la consulta sale de una lista cerrada escrita en el código, no del parámetro tal cual (Semgrep, CI 44889132454).
       // 9t6 · La lista crece (hold_renewals, gateway_refunds), pero cada opción se devuelve a sí misma, escrita aquí, y lo demás es null.
-      || !/const tabla = t === "subscription_charges" \? "subscription_charges" : t === "offsession_charges" \? "offsession_charges" : t === "event_settlements" \? "event_settlements" : t === "hold_renewals" \? "hold_renewals" : t === "gateway_refunds" \? "gateway_refunds"\s*: t === "refunds" \? "refunds" : t === "event_settlement_reversals" \? "event_settlement_reversals" : t === "sponsorship_refunds" \? "sponsorship_refunds" : null;\s*if \(!tabla\) throw/.test(ve) || /join \$\{t\} /.test(ve) || !/join \$\{tabla\} z/.test(ve))
+      || !/const tabla = t === "subscription_charges" \? "subscription_charges" : t === "offsession_charges" \? "offsession_charges" : t === "event_settlements" \? "event_settlements" : t === "hold_renewals" \? "hold_renewals" : t === "gateway_refunds" \? "gateway_refunds"\s*: t === "refunds" \? "refunds" : t === "event_settlement_reversals" \? "event_settlement_reversals" : t === "sponsorship_refunds" \? "sponsorship_refunds"\s*: t === "leg_charge_refunds" \? "leg_charge_refunds" : t === "driver_payout_reversals" \? "driver_payout_reversals" : t === "driver_payouts" \? "driver_payouts" : t === "leg_charges" \? "leg_charges" : null;\s*if \(!tabla\) throw/.test(ve) || /join \$\{t\} /.test(ve) || !/join \$\{tabla\} z/.test(ve))
       falla(G, K, 0, "veredicto: «no llegó» solo con el dato buscable (gateway_ref) y pasadas HORAS_LLAVE + MARGEN_NO_LLEGO_H (≥ 1 h) desde que se mandó");
     for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(x))) {
       const t = sinComent(f);
@@ -21297,6 +21300,12 @@ const guardianes = {
       || !/create unique index if not exists gateway_refunds_uno_por_objeto on gateway_refunds \(stripe_id\) where status in \('pending', 'done'\);/.test(mig) || !/raise exception 'una devolución de lo que sobró no se borra \(estados\)'/.test(mig))
       falla(G, "packages/db/migrations", 0, "la base: una decisión por intención (solo inserción) y una devolución viva por objeto de Stripe; nada se borra");
     if (!/add constraint gateway_checks_found_forma check \(gateway_checks_found_ok\(found\)\);/.test(mig)) falla(G, "packages/db/migrations", 0, "la base: el detalle de lo hallado (gateway_checks.found) con su forma y su tope");
+    // 5 dic (9w-12a, 0279) · Cada migración que quita el check lo vuelve a poner en la misma (0205, 0279): la forma nunca queda sin su check.
+    for (const y of readdirSync("packages/db/migrations").filter((z) => z.endsWith(".sql"))) {
+      const t = readFileSync(`packages/db/migrations/${y}`, "utf8");
+      if (/drop constraint if exists gateway_checks_found_forma;/.test(t) && !/add constraint gateway_checks_found_forma check \(gateway_checks_found_ok\(found\)\);/.test(t))
+        falla(G, `packages/db/migrations/${y}`, 0, "quita el check de la forma de lo hallado (gateway_checks_found_forma) sin volver a ponerlo");
+    }
   },
 
   /* 9t7 (21 nov, 0206) · devolucionPreguntaALaPasarela (LAUNCH «Preguntarle a la pasarela, lo que quedó de 9t6» (1)(2)), por clase: el dinero que SALE
@@ -21338,7 +21347,8 @@ const guardianes = {
         if (!/tl_intencion: m\.gref/.test(b)) falla(G, f, ln, `${fnN}: manda el dato buscable a la pasarela (metadata tl_intencion)`);
       }
     }
-    if (!/const REF_DEV = \/\^\(gateway_refunds\|refunds\|event_settlement_reversals\|sponsorship_refunds\):\\d\{1,18\}\$\/;/.test(sinComent(PS))) falla(G, PS, 0, "buscarDevolucion busca también refunds:<id>, event_settlement_reversals:<id> y sponsorship_refunds:<id>");
+    // 9w-12 · Y la devolución de un tramo y la reversión de un pago fallido de un repartidor.
+    if (!/const REF_DEV = \/\^\(gateway_refunds\|refunds\|event_settlement_reversals\|sponsorship_refunds\|leg_charge_refunds\|driver_payout_reversals\):\\d\{1,18\}\$\/;/.test(sinComent(PS))) falla(G, PS, 0, "buscarDevolucion busca también refunds:<id>, event_settlement_reversals:<id> y sponsorship_refunds:<id>");
     // (2) Pasada la llave: la consulta y el cierre con su veredicto; otra llave solo con «nunca llegó».
     const dc = sinComent(DC), rd = cuerpoFn(dc, "resolverDevolucion"), cv = cuerpoFn(dc, "cerrarConVeredicto"), pv = cuerpoFn(dc, "preguntarViejas"), lq = sinComent(LQ), rr = cuerpoFn(lq, "resolverReversion");
     if (!/K\.consultar\(\{ tabla: "refunds"/.test(rd) || /await tx\(/.test(rd.slice(0, rd.indexOf("K.consultar("))) || !/if \(!r \|\| r\.st !== "pending" \|\| r\.mano \|\| !r\.enviada \|\| !r\.vieja\) return/.test(rd))
@@ -21356,7 +21366,8 @@ const guardianes = {
     // (3) «Resolver a mano» pregunta antes.
     const na = cuerpoFn(sinComent(DA), "notaAlerta"), am = cuerpoFn(dc, "antesDeAMano");
     if (!antes(na, "antesDeAMano(s, id, a.kind, a.sujeto, n)", "await tx(") || !/if \(!pre\.sigue\) return/.test(na)) falla(G, DA, 0, "notaAlerta: «Resolver a mano» le pregunta a la pasarela ANTES de marcar (fuera de la transacción)");
-    if ((am.match(/await K\.consultar\(\{ tabla: /g) ?? []).length !== 4 || !/if \(resultado === "sin_respuesta"\) return \{ sigue: false, ok: false/.test(am) || !/if \(resultado === "hecho"\) \{/.test(am) || !/if \(resultado === "en_curso"\) return \{ sigue: false/.test(am)
+    // 9w-12 · Cinco: también la devolución de un tramo y la reversión de un pago fallido de un repartidor (una sola llamada para las dos, por su tabla).
+    if ((am.match(/await K\.consultar\(\{ tabla: /g) ?? []).length !== 5 || !/if \(resultado === "sin_respuesta"\) return \{ sigue: false, ok: false/.test(am) || !/if \(resultado === "hecho"\) \{/.test(am) || !/if \(resultado === "en_curso"\) return \{ sigue: false/.test(am)
       || !/if \(resultado === "varios"\) return \{ sigue: false/.test(am) || am.indexOf("return { sigue: true };") < am.indexOf('if (resultado === "hecho")')) falla(G, DC, 0, "antesDeAMano: la pasarela antes; sin respuesta, en curso o varias no deja marcar; si salió, se cierra como hecha y no se marca a mano");
     if (!/a\.kind !== "extra_refund_stuck"/.test(na) || !/when a\.kind = 'extra_refund_stuck' then exists \(select 1 from gateway_refunds g/.test(cuerpoFn(sinComent(DA), "alertasDinero"))) falla(G, DA, 0, "la devolución de lo que sobró también tiene «Resolver a mano» (con la misma regla)");
     if (!/union all select 'refunds', z\.id, z\.status = 'pending' and z\.manual_at is null from refunds z where a\.kind = 'refund_stuck'/.test(sinComent(DA)) || !/union all select 'event_settlement_reversals', z\.id/.test(sinComent(DA))) falla(G, DA, 0, "«Preguntar a Stripe ahora» también en las devoluciones y reversiones atascadas");
@@ -22749,12 +22760,16 @@ const guardianes = {
     for (const f of codigo) {
       if (!/^apps\/web\/(lib|app)\/.+\.tsx?$/.test(f)) continue;
       const s0 = sinComent(f);
-      for (const x of s0.matchAll(/update (refunds|event_settlement_reversals|gateway_refunds|sponsorship_refunds) set [^`]*?sent_at = coalesce\(sent_at, now\(\)\)[^`]*`/g))
+      for (const x of s0.matchAll(/update (refunds|event_settlement_reversals|gateway_refunds|sponsorship_refunds|leg_charge_refunds|driver_payout_reversals) set [^`]*?sent_at = coalesce\(sent_at, now\(\)\)[^`]*`/g))
         if (!/last_sent_at = now\(\)/.test(x[0])) falla(G, f, s0.slice(0, x.index).split("\n").length, `${x[1]}: anota que se manda pero no el último envío (last_sent_at = now()): «Resolver a mano» podría ganarle a Stripe`);
     }
     const ad = cuerpoFn(sinComent(DA), "alertasDinero");
     const pant = [...ad.matchAll(/z\.last_sent_at > now\(\) - interval '(\d+) minutes'/g)].map((x) => Number(x[1]));
-    if (pant.length !== 4 || pant.some((x) => x !== min) || !/aMano: mano && ult !== "resuelta_a_mano" && !reciente/.test(ad)) falla(G, DA, 0, "alertasDinero no ofrece «Resolver a mano» en los minutos siguientes a un envío (las cuatro intenciones, con los mismos minutos)");
+    // 9w-12 · Seis: también la devolución de un tramo y la reversión de un pago fallido de un repartidor (con su regla de la base: driver_dinero_a_mano, los
+    // mismos minutos).
+    const dm = ultimaFn("driver_dinero_a_mano") ?? "";
+    if (!new RegExp(`if old\\.last_sent_at > now\\(\\) - interval '${min} minutes' then\\s*raise exception 'dinero_a_mano_reciente`).test(dm)) falla(G, "packages/db/migrations", 0, `driver_dinero_a_mano: la base no deja resolver a mano lo del repartidor en los ${min} minutos (MINUTOS_ENVIO_MANO) siguientes a su último envío`);
+    if (pant.length !== 6 || pant.some((x) => x !== min) || !/aMano: mano && ult !== "resuelta_a_mano" && !reciente/.test(ad)) falla(G, DA, 0, "alertasDinero no ofrece «Resolver a mano» en los minutos siguientes a un envío (las seis intenciones, con los mismos minutos)");
     const na = cuerpoFn(sinComent(DA), "notaAlerta");
     if (!/dinero_a_mano_reciente/.test(na) || !/throw e;/.test(na)) falla(G, DA, 0, "notaAlerta dice que espere cuando la base no deja (dinero_a_mano_reciente) y no traga ningún otro error");
   },
@@ -27450,7 +27465,9 @@ const guardianes = {
     const sql = (t) => t.replace(/--.*$/gm, "");
     const du = sql(ultimaFn("leg_charges_dueno"));
     if (!/if new\.kind not in \('leg', 'return', 'cancel'\) then return new; end if;/.test(du) || !/new\.driver_user is not null and new\.driver_user is distinct from old\.driver_user\) or \(new\.status = 'captured' and old\.status <> 'captured'\)/.test(du)
-      || !/select d\.user_id into quien from delivery_drivers d where d\.id = l\.driver_id;\s+if quien is null or new\.driver_user is distinct from quien then raise exception/.test(du))
+      || !/select d\.user_id into quien from delivery_drivers d where d\.id = l\.driver_id;\s+if quien is null or new\.driver_user is distinct from quien then raise exception/.test(du)
+      // 9w-12 (0278) · Sin el atajo de «un tramo que no existe» (la llave foránea lo hace imposible): sin tramo, lanza.
+      || /if l\.id is null then return new;/.test(du) || !/if l\.id is null then raise exception 'leg_charges: el tramo % no existe', new\.leg_id; end if;/.test(du))
       falla(G, MIG, 0, "leg_charges_dueno: al escribir el repartidor de un cobro del tramo (o cobrarlo), es el del repartidor que lleva el tramo ahora");
     const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => sql(readFileSync(`${MIG}/${x}`, "utf8"))).join("\n");
     if (!/create trigger leg_charges_dueno before update on leg_charges for each row execute function leg_charges_dueno\(\);/.test(todo)) falla(G, MIG, 0, "leg_charges_dueno corre antes de cada cambio de un cobro");
@@ -27698,19 +27715,23 @@ const guardianes = {
     const tp = cuerpoFn(ac, "repTramoPaso");
     if (!tp || [...ac.matchAll(/\basentarEntrega\(/g)].length !== 1 || !/if \(r\.ok && \(a === "delivered" \|\| a === "returned"\)\) await asentarEntrega\(String\(tramo\)\)\.catch\(\(e\) => alertarAsiento\(String\(tramo\), `asiento-tramo:\$\{tramo\}`, /.test(tp)) falla(G, AC, 0, "asentarEntrega se llama una sola vez, desde repTramoPaso, solo tras «Entregado» o «Devuelto» que salió bien, y si lanza deja una alerta (alertarAsiento, asiento-tramo:<tramo>), no se calla");
     const al = cuerpoFn(di, "alertarAsiento");
-    if (!/await \(await import\("\.\/dinero-alertas"\)\)\.alertar\("gateway_review", sujeto, /.test(al) || !/\} catch \(x\) \{ console\.error\(/.test(al)) falla(G, DI, 0, "alertarAsiento deja una alerta de dinero (gateway_review, una vez por sujeto) y nunca lanza");
+    // 9w-12 (revisión 3 de 9w-8, m2) · alertarOReabrir: la que se cerró sola se reabre cuando el mismo sujeto vuelve a fallar (antes, el segundo fallo no
+    // dejaba alerta).
+    if (!/await \(await import\("\.\/dinero-alertas"\)\)\.alertarOReabrir\("gateway_review", sujeto, /.test(al) || !/\} catch \(x\) \{ console\.error\(/.test(al)) falla(G, DI, 0, "alertarAsiento deja una alerta de dinero (gateway_review, una por sujeto, que se reabre si vuelve a fallar) y nunca lanza");
     // (3b) Ningún resultado de cobrarTramo se tira (no lanza: dice ok o por qué no). Cada llamada se guarda en una variable.
     for (const m of di.matchAll(/\bcobrarTramo\(/g)) { const antes = di.slice(Math.max(0, m.index - 40), m.index); if (/function\s+$/.test(antes)) continue; if (!/(?:const|let)\s+\w+\s*=\s*await\s+$/.test(antes)) falla(G, DI, di.slice(0, m.index).split("\n").length, "el resultado de cobrarTramo se tira: dice ok o por qué no (no lanza); guárdalo y haz algo con el «no» (alertarAsiento, o reintentar)"); }
     const pr = cuerpoFn(di, "cobrarPropina"), ae = cuerpoFn(di, "asentarEntrega"), bc = cuerpoFn(di, "capturasTramoAlLibro"), bp = cuerpoFn(di, "barrerPagos");
-    if (!/await cobrarPropina\(p\.id, drv, t\)/.test(ae) || !/const r = await cobrarTramo\(cobro, drv\);\s*if \(r\.ok\) return true;/.test(pr) || !/if \(e\?\.st === "held" && \/\^cobrar:\/\.test\(e\.fc \?\? ""\)\) return false;\s*await alertarAsiento\(tramo, `cobro-tramo:\$\{cobro\}`/.test(pr))
+    if (!/await cobrarPropina\(p\.id, drv, t\)/.test(ae) || !/const r = await cobrarTramo\(cobro, drv\);\s*if \(r\.ok\) return true;/.test(pr) || !/if \(e\?\.st === "held" && \/\^cobrar:\/\.test\(e\.fc \?\? ""\)\) return false;\s*(?:\/\/[^\n]*\n\s*)?if \(e && \["captured", "partially_refunded", "refunded"\]\.includes\(e\.st\) && e\.drv === drv\) return true;\s*await alertarAsiento\(tramo, `cobro-tramo:\$\{cobro\}`/.test(pr))
       falla(G, DI, 0, "la propina de «Entregado» que no se cobró deja su alerta (cobro-tramo:<cobro>), salvo «sin respuesta», que reintenta el barrido");
     if (!/const r = await cobrarTramo\(x\.id, x\.drv\);\s*if \(r\.ok\) \{ await asentarYCerrar\(x\.tramo\); return; \}/.test(bc) || !/await alertarAsiento\(x\.tramo, `cobro-tramo:\$\{x\.id\}`/.test(bc)
-        || !/not exists \(select 1 from driver_ledger g where g\.idempotency_key = 'cargo:' \|\| c\.id\)/.test(bc) || !/await capturasTramoAlLibro\(B\);/.test(bp))
+        // 9w-12 · La red (la consulta con ledger_tried_at), no otra: la de los tramos cancelados también mira el libro.
+        || !/c\.ledger_tried_at < now\(\) - make_interval\(mins => \$1::int\)\)\s*and not exists \(select 1 from driver_ledger g where g\.idempotency_key = 'cargo:' \|\| c\.id\)/.test(bc) || !/await capturasTramoAlLibro\(B\);/.test(bp))
       falla(G, DI, 0, "el barrido asienta la captura que reintentó y salió, alerta el «no» que no es «sin respuesta», y su red asienta todo cobro capturado sin su asiento (cargo:<cobro>)");
     // 4 dic (revisión 3 de 9w-8, M1) · (1b) la propina retenida de un tramo entregado sin intento se cobra y se asienta; y la alerta asiento-tramo:<tramo> solo se
     // cierra sola si el barrido asentó algo y al tramo no le queda una propina retenida (antes la red la cerraba con la propina todavía sin cobrar).
     const ayc = cuerpoFn(di, "asentarYCerrar");
-    if (!/where c\.kind = 'tip' and c\.status = 'held' and c\.failure_code is null and c\.pi is not null and c\.updated_at < now\(\) - interval '5 minutes'\s+and l\.status in \('delivered', 'returned'\)/.test(bc)
+    // 9w-12 (revisión 4 de 9w-8) · Los 5 minutos se miden sobre el TRAMO (l.status_at: el toque de «Entregado»), no sobre la propina, que «Entregado» no toca.
+    if (!/where c\.kind = 'tip' and c\.status = 'held' and c\.failure_code is null and c\.pi is not null and l\.status_at < now\(\) - interval '5 minutes'\s+and l\.status in \('delivered', 'returned'\)/.test(bc)
         || !/if \(x\.drv && await cobrarPropina\(x\.id, x\.drv, x\.tramo\)\) await asentarYCerrar\(x\.tramo\);/.test(bc) || !/try \{ await asentarYCerrar\(x\.tramo\); \} catch/.test(bc))
       falla(G, DI, 0, "el barrido cobra y asienta la propina retenida de un tramo entregado que nadie intentó cobrar (sin failure_code, quieta 5 minutos), y la red asienta con asentarYCerrar");
     if (!/const n = await asentarSiToca\(tramo\);\s*if \(n && !\(await db\(\)\.query\(`select 1 from leg_charges where leg_id = \$1::bigint and kind = 'tip' and status = 'held' limit 1`, \[tramo\]\)\)\.rowCount\)\s*await \(await import\("\.\/dinero-alertas"\)\)\.cerrarAlertaSola\("gateway_review", `asiento-tramo:\$\{tramo\}`/.test(ayc)
@@ -27936,7 +27957,7 @@ const guardianes = {
   cancelacionNoSeCruza() {
     const G = "cancelacionNoSeCruza", MIG = "packages/db/migrations", MC = "apps/web/lib/mandao-cliente.ts";
     const f = ultimaFn("leg_charges_cancelar_tramo").replace(/--.*$/gm, ""), g = ultimaFn("delivery_legs_cancelando").replace(/--.*$/gm, "");
-    if (!/select l\.status into st from delivery_legs l where l\.id = new\.leg_id for update;/.test(f) || !/if st is not null and st not in \('accepted', 'at_pickup'\) then raise exception/.test(f))
+    if (!/select l\.status into st from delivery_legs l where l\.id = new\.leg_id for update;/.test(f) || !/if st is null or st not in \('accepted', 'at_pickup'\) then raise exception/.test(f))
       falla(G, MIG, 0, "leg_charges_cancelar_tramo: el cobro de la cancelación nace con el tramo bajo candado y solo aceptado o en «llegué a recoger»");
     if (!/new\.status not in \('at_pickup', 'picked_up'\) then return new;/.test(g) || !/perform 1 from delivery_legs l where l\.id = new\.id for update;/.test(g)
         || !/c\.kind = 'cancel' and c\.status in \('pending', 'held', 'captured', 'partially_refunded'\)\) then\s+raise exception/.test(g))
@@ -28156,6 +28177,13 @@ const guardianes = {
       if (!new RegExp(`if tg_op = 'DELETE' then raise exception '${tb}: nada se borra \\(estados\\)'`).test(ultimaFn(`${tb}_antes`))) falla(G, MIG, 0, `${tb}_antes: nada se borra (estados)`);
     }
     TRG.push(["driver_stripe_accounts_antes", "before insert or update or delete on driver_stripe_accounts for each row execute function driver_stripe_accounts_antes\\(\\)"]);
+    // 9w-12 (0278) · El tramo de cada cobro y de cada asiento existe: la llave foránea a delivery_legs (not valid + validate cuando no hay huérfanos; nada se
+    // borra) y nadie la quita.
+    for (const [tb, fk] of [["leg_charges", "leg_charges_tramo_fk"], ["driver_ledger", "driver_ledger_tramo_fk"]]) {
+      if (!new RegExp(`alter table ${tb} add constraint ${fk} foreign key \\(leg_id\\) references delivery_legs \\(id\\) not valid;`).test(todo) || !new RegExp(`alter table ${tb} validate constraint ${fk};`).test(todo))
+        falla(G, MIG, 0, `${tb}.leg_id: sin su llave foránea a delivery_legs (${fk}, not valid + validate)`);
+      for (const [f, t] of migs) if (new RegExp(`drop constraint (?:if exists )?${fk}\\b`).test(t)) falla(G, f, 0, `quita la llave foránea ${fk}`);
+    }
     for (const [trg, cuerpo] of TRG) {
       if (!new RegExp(`create trigger ${trg} ${cuerpo};`).test(todo)) falla(G, MIG, 0, `falta el trigger ${trg}`);
       const tb = /on (\w+) for each/.exec(cuerpo.replace(/\\/g, ""))[1];
@@ -28223,8 +28251,9 @@ const guardianes = {
       falla(G, MIG, 0, "driver_ledger_antes: el asiento de un cobro (la propina incluida) es lo del repartidor de ese cobro, al repartidor de ese cobro");
     const rd = sinComent(RD);
     if (/fee_rules|comision|commission|application_fee/i.test(rd)) falla(G, RD, 0, "el dinero de los tramos no pasa por reglas de comisión: lo de To'Latino lo pone la cotización y la propina va entera");
-    if (!/when 'tip' then 'tip'/.test(cuerpoFn(rd, "asentarCobros")) || !/c\.driver_cents, c\.leg_id, c\.id, 'cargo:' \|\| c\.id/.test(cuerpoFn(rd, "asentarCobros")))
-      falla(G, RD, 0, "asentarCobros: la propina entra al libro como 'tip' con lo del repartidor del cobro");
+    // 9w-12 · asentarSiToca es la única regla del asiento (asientoUnaRegla).
+    if (!/when 'tip' then 'tip'/.test(cuerpoFn(rd, "asentarSiToca")) || !/c\.driver_cents, c\.leg_id, c\.id, 'cargo:' \|\| c\.id/.test(cuerpoFn(rd, "asentarSiToca")))
+      falla(G, RD, 0, "asentarSiToca: la propina entra al libro como 'tip' con lo del repartidor del cobro");
     if (!/kind = 'tip' and l\.status = 'held'[\s\S]*await cobrarPropina\(p\.id, drv, t\)/.test(cuerpoFn(rd, "asentarEntrega")) || !/const r = await cobrarTramo\(cobro, drv\);/.test(cuerpoFn(rd, "cobrarPropina")))
       falla(G, RD, 0, "asentarEntrega: la propina retenida se cobra para el repartidor que llevó el tramo");
   },
@@ -28253,11 +28282,15 @@ const guardianes = {
     for (const f of archivos.filter((x) => /^(apps|scripts|infra|services)\//.test(x) && /\.(tsx?|mjs|cjs|js|sh)$/.test(x)))
       if (/set_config\('tl\.pago_repartidor'/.test(sinComent(f))) falla(G, f, 0, "pone la marca tl.pago_repartidor fuera de la base");
     const rd = sinComent(RD), ps = cuerpoFn(rd, "pagarSemana"), ep = cuerpoFn(rd, "ejecutarPago");
-    if (!/'weekly:' \|\| \$1 \|\| ':' \|\| \$2 from \(select driver_disponible\(\$1::uuid\)::int as d\) z where d > 0\s+on conflict do nothing/.test(ps)) falla(G, RD, 0, "pagarSemana: el semanal con su llave, lo disponible de la base y on conflict do nothing");
-    if (!/idem: `drvpay-\$\{id\}`/.test(ep) || !/idem: `drvpo-\$\{id\}`/.test(ep)) falla(G, RD, 0, "ejecutarPago: la transferencia y el payout con la llave del pago (drvpay-, drvpo-)");
-    const iM = ep.search(/update driver_payouts set sent_at = coalesce\(sent_at, now\(\)\) where id = \$1::bigint and status = 'created' and \(sent_at is null or sent_at > now\(\) - make_interval\(hours => \$2::int\)\)/), iT = ep.indexOf("pasarela.transferir(");
-    if (iM < 0 || iT < 0 || iM > iT || !/if \(!marca\.rowCount\) \{[\s\S]*?alertar\("transfer_stuck"[\s\S]*?return;/.test(ep)) falla(G, RD, 0, "ejecutarPago: anota la primera vez que se manda (sent_at) y, pasada la llave, alerta y no vuelve a mandar");
-    if (!/update driver_payouts d set payout_id = \$2, status = 'in_transit' where d\.id = \$1::bigint and d\.status = 'created'/.test(ep)) falla(G, RD, 0, "ejecutarPago: «en camino» una vez (where status = 'created')");
+    // 9w-12 (0278) · El MONTO del semanal lo pone la base (driver_payouts_antes, con el saldo ya tomado): el servidor manda 0. Antes lo calculaba aquí, antes
+    // del candado, y un «Cobrar ahora» en medio lo hacía chocar con «no sobregira».
+    if (!/values \(\$1::uuid, null, 'weekly', \$2, 0, null, 'weekly:' \|\| \$1 \|\| ':' \|\| \$2\) on conflict do nothing/.test(ps) || /driver_disponible/.test(ps)) falla(G, RD, 0, "pagarSemana: el semanal con su llave, el monto de la base (0 aquí) y on conflict do nothing");
+    const pa0 = ultimaFn("driver_payouts_antes").replace(/--.*$/gm, ""), iCand = pa0.search(/perform 1 from driver_balances b where b\.user_id = new\.user_id for update;/), iSem = pa0.search(/new\.amount_cents := least\(driver_disponible\(new\.user_id\), 1000000\)::integer;\s+if new\.amount_cents <= 0 then return null; end if;/);
+    if (iCand < 0 || iSem < iCand) falla(G, MIG, 0, "driver_payouts_antes: el monto del semanal es lo disponible, puesto DESPUÉS de tomar el saldo (sin nada disponible, no se escribe)");
+    if (!/idem: llaveDe\(`drvpay-\$\{id\}`, p\.kn\)/.test(ep) || !/idem: llaveDe\(`drvpo-\$\{id\}`, p\.kn\)/.test(ep)) falla(G, RD, 0, "ejecutarPago: la transferencia y el payout con la llave del pago (drvpay-, drvpo-; otra, llaveDe, solo si volvió a valer)");
+    const iM = ep.search(/update driver_payouts set sent_at = coalesce\(sent_at, now\(\)\), gateway_ref = coalesce\(gateway_ref, 'driver_payouts:' \|\| id\)\s+where id = \$1::bigint and status = 'created' and \(sent_at is null or coalesce\(key_from, sent_at\) > now\(\) - make_interval\(hours => \$2::int\)\)/), iT = ep.indexOf("pasarela.transferir(");
+    if (iM < 0 || iT < 0 || iM > iT || !/if \(!marca\.rowCount\) \{[\s\S]*?alertarOReabrir\("transfer_stuck"[\s\S]*?await resolverPago\(id, \{ origen: "barrido" \}\);\s*return;/.test(ep)) falla(G, RD, 0, "ejecutarPago: anota la primera vez que se manda (sent_at) y su dato (gateway_ref) y, pasada la llave, alerta, pregunta a Stripe y no vuelve a mandar");
+    if (!/update driver_payouts d set payout_id = \$2, status = 'in_transit' where d\.id = \$1::bigint and d\.status = 'created'/.test(cuerpoFn(rd, "adoptarPayout"))) falla(G, RD, 0, "adoptarPayout: «en camino» una vez (where status = 'created')");
     /* 4 dic (revisión de 9w-2) · Los guardianes del dinero de boletos y organizadores (nadaSeCobraSinBoleto, pagoDespuesDelEvento, martesMiraFallidas)
        eximen lib/repartidor-dinero.ts entero: aquí se cuenta lo que ese archivo manda a Stripe. Cada llamada, UNA vez y en su función (la que lleva su
        llave, su marca y su regla): otra llamada en cualquier otro lado del archivo saltaría todo eso. */
@@ -28267,6 +28300,89 @@ const guardianes = {
     }
     // Y sin otro nombre para la pasarela (un alias o pasarela["…"] se saltarían la cuenta).
     if (/\bpasarela\s*\[|=\s*pasarela\b|\bpasarela\s+as\b/.test(rd)) falla(G, RD, 0, "la pasarela va por su nombre (sin alias ni pasarela[…]): si no, la cuenta de lo que se manda a Stripe no la ve");
+  },
+
+  /* 5 dic (9w-12) · pagoRechazadoNoQuedaCreado: un pago a un repartidor que Stripe rechaza no se queda «creado» para siempre (LAUNCH, revisión de 9w-2).
+     ejecutarPago clasifica el «no»: sin respuesta (SIN_RESPUESTA) o la pasarela en otro modo → la misma llave; sin saldo → otra llave pasada una hora (la base
+     lo comprueba: key_n + 1 una vez por hora, solo con ese código); cualquier otro → fallido, una vez (de «creado»), y pagoFallido (aviso, alerta y la
+     reversión de lo transferido). */
+  pagoRechazadoNoQuedaCreado() {
+    const G = "pagoRechazadoNoQuedaCreado", RD = "apps/web/lib/repartidor-dinero.ts", MIG = "packages/db/migrations";
+    if (!existsSync(RD)) return falla(G, RD, 0, "falta lib/repartidor-dinero.ts");
+    const ep = cuerpoFn(sinComent(RD), "ejecutarPago");
+    if (!/if \(!SIN_RESPUESTA\.has\(c\) && c !== "modo" && c !== "apagado" && !SIN_SALDO\.has\(c\)\) \{\s*const f = await db\(\)\.query\(`update driver_payouts set status = 'failed', attempts = least\(attempts \+ 1, 50\), failure_code = \$2 where id = \$1::bigint and status = 'created'`, \[id, c\]\);\s*if \(f\.rowCount\) await pagoFallido\(id\);\s*return;/.test(ep))
+      falla(G, RD, 0, "ejecutarPago: un «no» definitivo de Stripe deja el pago fallido (una vez, de «creado») y sigue por pagoFallido; sin respuesta o sin saldo, no");
+    if (!/key_n = case when \$3 and coalesce\(failure_code, ''\) = \$2 and coalesce\(key_from, sent_at\) <= now\(\) - interval '1 hour' then key_n \+ 1 else key_n end/.test(ep) || !/\[id, c, SIN_SALDO\.has\(c\)\]/.test(ep)
+      || !/const SIN_SALDO = new Set\(\["balance_insufficient", "insufficient_funds"\]\);/.test(sinComent(RD)))
+      falla(G, RD, 0, "ejecutarPago: sin saldo, la llave vuelve a valer una vez por hora (y solo con ese código); lo demás, con la misma llave");
+    const pa = ultimaFn("driver_payouts_antes").replace(/--.*$/gm, "");
+    if (!/or \(coalesce\(old\.failure_code, ''\) in \('balance_insufficient', 'insufficient_funds'\) and new\.key_from >= coalesce\(old\.key_from, old\.sent_at\) \+ interval '1 hour'\)/.test(pa)
+      || !/new\.key_from >= coalesce\(old\.key_from, old\.sent_at\) \+ interval '23 hours'/.test(pa) || !/new\.key_n <> old\.key_n \+ 1/.test(pa) || !/old\.status <> 'created' or old\.sent_at is null/.test(pa))
+      falla(G, MIG, 0, "driver_payouts_antes: la llave vuelve a valer de una en una, en camino de salir y ya mandado: una hora después de «sin saldo» o 23 h después (la consulta)");
+  },
+
+  /* 5 dic (9w-12) · pagadoLuegoFallido: Stripe manda payout.failed días después de payout.paid (el banco lo devolvió tarde). El libro de pagos al banco (0141:
+     payouts_antes y registrarPayout) y el pago del repartidor (driver_payouts_antes, driver_payout_desde_stripe) aceptan pagado → fallido, y nada más vuelve
+     de un estado terminal: el dinero vuelve a su saldo y la transferencia se revierte por los triggers de siempre. */
+  pagadoLuegoFallido() {
+    const G = "pagadoLuegoFallido", PB = "apps/web/lib/pagos-banco.ts", MIG = "packages/db/migrations";
+    if (!existsSync(PB)) return falla(G, PB, 0, "falta lib/pagos-banco.ts");
+    const pb = ultimaFn("payouts_antes").replace(/--.*$/gm, ""), da = ultimaFn("driver_payouts_antes").replace(/--.*$/gm, ""), ds = ultimaFn("driver_payout_desde_stripe").replace(/--.*$/gm, "");
+    if (!/if old\.status = 'paid' and new\.status not in \('paid', 'failed'\) then raise exception/.test(pb)) falla(G, MIG, 0, "payouts_antes: pagado solo pasa a fallido");
+    if (!/or \(old\.status = 'paid' and new\.status = 'failed'\)/.test(da)) falla(G, MIG, 0, "driver_payouts_antes: pagado → fallido (payout.failed después de paid)");
+    if (!/or \(d\.status = 'paid' and s\.status in \('failed', 'canceled'\)\)/.test(ds)) falla(G, MIG, 0, "driver_payout_desde_stripe: el fallido que llega después de pagado pasa al pago del repartidor");
+    if (!/status = case when payouts\.status in \('failed', 'canceled'\) then payouts\.status\s+when payouts\.status = 'paid' and excluded\.status <> 'failed' then payouts\.status else excluded\.status end/.test(cuerpoFn(sinComent(PB), "registrarPayout")))
+      falla(G, PB, 0, "registrarPayout: fallido y cancelado no vuelven; pagado solo pasa a fallido");
+  },
+
+  /* 5 dic (9w-12) · asientoUnaRegla: lo capturado de un tramo entra al libro del repartidor por UNA regla (asentarSiToca: lo de un tramo entregado o devuelto, y
+     el cobro de una cancelación o de una vuelta). Antes cobrarAlRepartidor asentaba con otra (asentarCobros) que no miraba el tramo: al cobrar una cancelación
+     asentaba también el viaje ya cobrado. Un solo insert de lo cobrado (llave cargo:<cobro>) en el archivo, dentro de asentarSiToca, y quien asienta la llama. */
+  asientoUnaRegla() {
+    const G = "asientoUnaRegla", RD = "apps/web/lib/repartidor-dinero.ts";
+    if (!existsSync(RD)) return falla(G, RD, 0, "falta lib/repartidor-dinero.ts");
+    const rd = sinComent(RD), si = cuerpoFn(rd, "asentarSiToca");
+    if ((rd.match(/'cargo:' \|\| c\.id\s/g) ?? []).length !== 1 || !/'cargo:' \|\| c\.id\s/.test(si)) falla(G, RD, 0, "lo cobrado de un tramo entra al libro en UN lugar: asentarSiToca");
+    if (!/and \(c\.kind in \('cancel', 'return'\) or l\.status in \('delivered', 'returned'\)\)/.test(si)) falla(G, RD, 0, "asentarSiToca: solo lo de un tramo entregado o devuelto, y el cobro de una cancelación o de una vuelta");
+    if (/function asentarCobros\b/.test(rd)) falla(G, RD, 0, "asentarCobros volvió: el asiento tiene una sola regla (asentarSiToca)");
+    for (const fn of ["asentarEntrega", "cobrarAlRepartidor", "asentarYCerrar"]) if (!/asentarSiToca\(/.test(cuerpoFn(rd, fn))) falla(G, RD, 0, `${fn} asienta con asentarSiToca`);
+    const cl = cuerpoFn(rd, "capturasTramoAlLibro");
+    if (!/l\.status = 'cancelled'/.test(cl) || !/alertar\("gateway_review", `tramo-cancelado:\$\{x\.id\}`/.test(cl)) falla(G, RD, 0, "lo cobrado del viaje de un tramo cancelado lo decide una persona: el barrido deja su alerta (tramo-cancelado:<cobro>)");
+    // m3 · La red no se atasca con lo que falla: salta lo intentado hace poco (ledger_tried_at) y ordena por el último intento.
+    if (!/\(c\.ledger_tried_at is null or c\.ledger_tried_at < now\(\) - make_interval\(mins => \$1::int\)\)/.test(cl) || !/order by min\(coalesce\(c\.ledger_tried_at, c\.captured_at\)\)/.test(cl) || !/update leg_charges set ledger_tried_at = now\(\)/.test(cl))
+      falla(G, RD, 0, "la red del asiento salta lo que falló hace poco (ledger_tried_at) y ordena por el último intento: lo atascado no tapa a los demás");
+  },
+
+  /* 5 dic (9w-12) · consultaDineroRepartidor: el dinero del repartidor que pasa la llave (HORAS_LLAVE_STRIPE) no se vuelve a mandar con ella: se le pregunta a
+     Stripe por su dato (tl_intencion) y se cierra con lo que diga (la devolución de un tramo, la reversión de un pago fallido, el pago y la retención de un
+     tramo sin respuesta). «No llegó» → otra llave (key_n + 1), nunca la misma. La retención de un tramo pendiente de hace más de la llave no se manda. */
+  consultaDineroRepartidor() {
+    const G = "consultaDineroRepartidor", RD = "apps/web/lib/repartidor-dinero.ts", K = "apps/web/lib/consulta-pasarela.ts", PS = "apps/web/lib/pagos/pasarela.ts", DA = "apps/web/lib/dinero-alertas.ts";
+    for (const f of [RD, K, PS, DA]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const rd = sinComent(RD);
+    for (const [fn, t] of [["resolverPago", "driver_payouts"], ["resolverDevolucionTramo", "leg_charge_refunds"], ["resolverReversionRepartidor", "driver_payout_reversals"], ["resolverCobroTramo", "leg_charges"]]) {
+      const b = cuerpoFn(rd, fn);
+      if (!new RegExp(`await K\\.consultar\\(\\{ tabla: "${t}"`).test(b) || !new RegExp(`const v = await K\\.veredicto\\("${t}", id\\);`).test(b) || !/if \(o\.origen === "barrido" && !\(await K\.tocaConsultar\(/.test(b) || /await tx\(async[\s\S]*K\.consultar/.test(b))
+        falla(G, RD, 0, `${fn}: la consulta (fuera de transacción, una vez cada CADA_MIN en el barrido) y el cierre con su veredicto`);
+      if (fn !== "resolverCobroTramo" && !/resultado === "no_hallado" && v\?\.noLlego\) \{\s*const u = await db\(\)\.query\(`update \w+ set key_n = key_n \+ 1, key_from = now\(\)/.test(b)) falla(G, RD, 0, `${fn}: «no llegó» → la llave vuelve a valer (key_n + 1), una vez`);
+    }
+    if (!/if \(r\.vieja\) \{[\s\S]*?return \(await resolverDevolucionTramo\(r\.id, \{ origen: "barrido" \}\)\)\.st;/.test(cuerpoFn(rd, "ejecutarDevolucionTramo"))) falla(G, RD, 0, "ejecutarDevolucionTramo: pasada la llave, alerta y consulta; nunca la misma llave");
+    if (!/if \(r\.vieja\) \{[\s\S]*?return \(await resolverReversionRepartidor\(r\.id, \{ origen: "barrido" \}\)\)\.st === "done";/.test(cuerpoFn(rd, "ejecutarReversionRepartidor"))) falla(G, RD, 0, "ejecutarReversionRepartidor: pasada la llave, alerta y consulta; nunca la misma llave");
+    const rt = cuerpoFn(rd, "retenerTramo");
+    if (!/created_at <= now\(\) - make_interval\(hours => \$2::int\) as vieja from leg_charges where idem_key = \$1`, \[`tramo:\$\{x\.llave\}`, HORAS_LLAVE_TRAMO\]/.test(rt) || !/if \(ya\.estado === "pending" && ya\.vieja\) throw new Error\("vieja"\);/.test(rt)
+        || !/const HORAS_LLAVE_TRAMO = \(await import\("\.\/cobros"\)\)\.HORAS_LLAVE_STRIPE;/.test(rt))
+      falla(G, RD, 0, "retenerTramo: lo pendiente de hace más de la llave no se vuelve a mandar (lo cierra la consulta)");
+    if (!/resolverCobroTramo\(x\.id, \{ origen: "barrido" \}\)/.test(cuerpoFn(rd, "barrerPagos"))) falla(G, RD, 0, "barrerPagos pregunta por las retenciones de tramo que quedaron sin respuesta");
+    if (!/const REF_OK = \/\^\(subscription_charges\|offsession_charges\|event_settlements\|hold_renewals\|leg_charges\|driver_payouts\):\\d\{1,18\}\$\/;/.test(sinComent(PS)) || !/async buscarPayout\(ref: string, cuenta: string\): Promise<Consulta>/.test(sinComent(PS)))
+      falla(G, PS, 0, "la pasarela busca también la retención de un tramo, la transferencia y el payout de un pago (driver_payouts:<id>)");
+    const da = sinComent(DA);
+    for (const t of ["leg_charge_refunds", "driver_payout_reversals", "driver_payouts"]) if (!new RegExp(`union all select '${t}', z\\.id`).test(da)) falla(G, DA, 0, `«Preguntar a Stripe ahora» también en ${t}`);
+    for (const t of ["resolverDevolucionTramo", "resolverReversionRepartidor", "resolverPago"]) if (!new RegExp(`\\)\\.${t}\\(a\\.sid, o\\)`).test(cuerpoFn(da, "preguntarPorAlerta"))) falla(G, DA, 0, `preguntarPorAlerta llama ${t} (la misma función del barrido)`);
+    if (!/\$\{x\.detalle\.es\} · \$\{x\.detalle\.en\}/.test(cuerpoFn(da, "alertarOReabrir")) || !/if \(ult !== "resuelta_sola"\) return false;/.test(cuerpoFn(da, "alertarOReabrir")) || !/for update/.test(cuerpoFn(da, "alertarOReabrir")))
+      falla(G, DA, 0, "alertarOReabrir: reabre bajo el candado de la alerta, solo la que se cerró sola");
+    // 0279 · La consulta anota lo que halló también en el sandbox: el id de lo hallado admite «-» (los del simulador llevan su llave: tr_sim_drvpay-<pago>).
+    if (!/\(e->>'id'\) !~ '\^\[a-z\]\{2,4\}_\[A-Za-z0-9_-\]\{3,200\}\$'/.test(ultimaFn("gateway_checks_found_ok")))
+      falla(G, "packages/db/migrations", 0, "gateway_checks_found_ok (la última): el id de lo hallado admite los del simulador, con «-» (si no, la consulta del dinero del repartidor se corta en el sandbox)");
   },
 
   /* 3 dic (9w-2) · cobrarAhoraNoSobregira: «Cobrar ahora» nunca paga más de lo disponible. (1) La base, al crear el pago: toma el saldo (for update) ANTES

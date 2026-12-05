@@ -236,7 +236,9 @@ const HOY = `(now() at time zone 'America/New_York')::date`, LUNES = `date_trunc
     const RDp = cargar('apps/web/lib/repartidor-dinero.ts', { './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set() }, './pagos/verificacion': {},
       './pagos/pasarela': { pasarela: { modo: () => 'simulador', capturarPlataforma: async (pi) => (STRIPE[pi] ?? []).shift() ?? { ok: true }, simPayoutsRepartidorQueLlegan: async () => [] } },
       './cobros': { capturaSinRespuesta: (r) => !!r && !r.ok && r.codigo === 'red', soltarSuelta: async () => ({ e: 'liberada' }) },
-      './dinero-alertas': { alertar: async (k, sj, x) => { ALERTAS.push({ k, sj, x }); return true; }, alertarOtroMonto: async () => {}, cerrarAlertaSola: async (k, sj) => { CERRADAS.push(sj); return true; } } });
+      // 9w-12 · alertarAsiento usa alertarOReabrir (la que se cerró sola se reabre si vuelve a fallar): aquí, la misma anotación.
+      './dinero-alertas': { alertar: async (k, sj, x) => { ALERTAS.push({ k, sj, x }); return true; }, alertarOReabrir: async (k, sj, x) => { ALERTAS.push({ k, sj, x }); return true; },
+        alertarOtroMonto: async () => {}, cerrarAlertaSola: async (k, sj) => { CERRADAS.push(sj); return true; } } });
     const entregado = async (pago) => {
       const f = await X.foto(pide);
       const e = await nuevo(persona, { ciudad: 'hzl', tipo: 'send', fotoId: f, miLugar: lugar(P.sur, `${400 + (nTr++)} S Church St`), valorCents: 4000 });
@@ -288,7 +290,8 @@ const HOY = `(now() at time zone 'America/New_York')::date`, LUNES = `date_trunc
     const eE = await barrer(), aE = await asientos(legE), qE = await cobroDe(tipE.id);
     ok(!eE && aE.n === 1 && aE.s === 250 && qE.st === 'held' && !CERRADAS.includes(`asiento-tramo:${legE}`),
       `E · la red asienta el viaje ($2.50) y NO cierra la alerta del tramo: la propina sigue retenida${eE ? ' · ' + eE : ''}`);
-    await atrasar(`update leg_charges set updated_at = now() - interval '6 minutes' where id = $1::bigint`, [tipE.id]);
+    // 9w-12 (LAUNCH 5907) · Los 5 minutos se miden sobre el tramo (l.status_at: cuándo se marcó «Entregado»), no sobre la propina.
+    await atrasar(`update delivery_legs set status_at = now() - interval '6 minutes' where id = $1::bigint`, [legE]);
     const eE2 = await barrer(), aE2 = await asientos(legE), qE2 = await cobroDe(tipE.id);
     ok(!eE2 && qE2.st === 'captured' && aE2.n === 2 && aE2.tip === 120 && aE2.s === 370 && CERRADAS.includes(`asiento-tramo:${legE}`),
       `E · quieta 5 minutos, el barrido cobra la propina sin intento, la asienta ($1.20) y entonces cierra la alerta${eE2 ? ' · ' + eE2 : ''}`);

@@ -112,13 +112,22 @@ export type AMano = { sigue: true } | { sigue: false; ok: boolean; msg: string }
    rechazada por Stripe; con la misma regla. */
 export async function antesDeAMano(s: Staff, alerta: string, kind: string, sujeto: string, nota: string): Promise<AMano> {
   const pat = kind === "refund_stuck" ? /^sponsorship_refunds:(\d{1,18})$/.exec(sujeto) : null;
-  if (!pat && !/^\d{1,18}$/.test(sujeto)) return { sigue: false, ok: false, msg: "Esta alerta no tiene camino manual." };
+  // 9w-12 · La devolución de un tramo y la reversión de un pago fallido de un repartidor (lib/repartidor-dinero.ts), con la misma regla.
+  const drv = kind === "refund_stuck" ? /^leg_charge_refunds:(\d{1,18})$/.exec(sujeto) : kind === "transfer_reversal_stuck" ? /^driver_payout_reversals:(\d{1,18})$/.exec(sujeto) : null;
+  if (!pat && !drv && !/^\d{1,18}$/.test(sujeto)) return { sigue: false, ok: false, msg: "Esta alerta no tiene camino manual." };
   const K = await import("./consulta-pasarela");
   const { auditar } = await import("./admin");
   const o: import("./consulta-pasarela").Origen = { origen: "equipo", staff: s.id, alGuardar: (c) => auditar(c, { actor: s.id, action: "dinero.alerta.preguntar", targetKind: "money_alert", targetId: alerta,
     after: { antes_de: "resolver a mano", intencion: `${kind}:${sujeto}` }, reason: nota.trim().slice(0, 500) }) };
   let resultado: import("./consulta-pasarela").Resultado, cerrar: (stripe: string) => Promise<boolean>;
-  if (pat) {
+  const tablaDrv = kind === "refund_stuck" ? "leg_charge_refunds" as const : "driver_payout_reversals" as const;
+  if (drv) {
+    const RD = await import("./repartidor-dinero");
+    const r = await RD.dineroParaConsulta(tablaDrv, drv[1]!);
+    if (!r) return { sigue: false, ok: false, msg: "Ya no está pendiente: Stripe la hizo o ya se resolvió a mano." };
+    resultado = await K.consultar({ tabla: tablaDrv, id: drv[1]!, monto: r.amt, ciudad: r.city, negocio: null, medio: tablaDrv === "leg_charge_refunds" ? "refund" : "reversal", objeto: r.obj }, o);
+    cerrar = (x) => RD.cerrarDineroPorConsulta(tablaDrv, drv[1]!, x);
+  } else if (pat) {
     const PD = await import("./patrocinio");
     const r = await PD.patParaConsulta(pat[1]!);
     if (!r) return { sigue: false, ok: false, msg: "Ya está hecha o ya se resolvió a mano." };
@@ -146,7 +155,7 @@ export async function antesDeAMano(s: Staff, alerta: string, kind: string, sujet
   if (resultado === "en_curso") return { sigue: false, ok: false, msg: "Stripe la tiene en curso: espera a que termine (se cierra sola) y vuelve a intentarlo." };
   if (resultado === "varios") return { sigue: false, ok: false, msg: "Stripe tiene más de una para esta intención: decide en su alerta «Lo que dijo Stripe no se cierra solo» (Elegir cuál vale)." };
   if (resultado === "hecho") {
-    const v = pat ? await K.veredicto("sponsorship_refunds", pat[1]!) : await K.veredicto(kind === "refund_stuck" ? "refunds" : kind === "transfer_reversal_stuck" ? "event_settlement_reversals" : "gateway_refunds", sujeto);
+    const v = drv ? await K.veredicto(tablaDrv, drv[1]!) : pat ? await K.veredicto("sponsorship_refunds", pat[1]!) : await K.veredicto(kind === "refund_stuck" ? "refunds" : kind === "transfer_reversal_stuck" ? "event_settlement_reversals" : "gateway_refunds", sujeto);
     const hecha = !!v?.stripe && (await cerrar(v.stripe));
     // La alerta se cierra en el acto, como con «Preguntar a Stripe ahora» (antes seguía abierta hasta el siguiente barrido: quien acababa de leer «se
     // cerró como hecha» la seguía viendo como atascada, con sus botones).

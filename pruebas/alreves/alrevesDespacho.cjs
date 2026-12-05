@@ -505,6 +505,8 @@ async function aLaVez() {
 }
 
 // ── B. Cada guardián caza su defecto ──
+// 9w-12 · leg_charges_dueno la redefine 0278 (sin el atajo del tramo que no existe): sus casos la buscan donde está la última.
+const DU = require('../lib/ultima-fn.cjs').archivoUltimaFn('leg_charges_dueno');
 const MIG = 'packages/db/migrations/0271_despacho_tramos.sql', OF = 'apps/web/lib/repartidor-ofertas.ts', LE = 'apps/web/lib/reparto-envios.ts';
 const ANCLA = 'type AvisoRep = { uid: string; vars: Record<string, string> };';
 const extra = (q) => `${ANCLA}\nexport const sembrado = () => \`${q}\`;`;
@@ -562,8 +564,9 @@ const casos = [
   ['rechazarNoSanciona', 'la racha cuenta lo de antes de conectarse (revisión de 9w-4)', M80, "\n                and t2.created_at >= coalesce((select p.online_at from driver_profiles p where p.user_id = u), '-infinity')", '', true],
   // Revisión de 9w-4 (A2) · El cobro es de quien lleva el tramo.
   ['cobroAtadoAlDueno', 'sin el trigger del dueño del cobro', MIG, 'create trigger leg_charges_dueno before update on leg_charges for each row execute function leg_charges_dueno();', '', true],
-  ['cobroAtadoAlDueno', 'el dueño se mira solo al cobrar (no al escribir el repartidor)', MIG, '(new.driver_user is not null and new.driver_user is distinct from old.driver_user) or (new.status', '(new.status', true],
+  ['cobroAtadoAlDueno', 'el dueño se mira solo al cobrar (no al escribir el repartidor)', DU, '(new.driver_user is not null and new.driver_user is distinct from old.driver_user) or (new.status', '(new.status', true],
   ['cobroAtadoAlDueno', 'soltar lo ya cobrado', MIG, "c.kind in ('leg', 'return', 'cancel') and c.status in ('captured', 'partially_refunded', 'refunded')) then", "c.kind in ('leg', 'return', 'cancel') and false) then", true],
+  ['cobroAtadoAlDueno', 'el atajo del tramo que no existe, otra vez (9w-12)', DU, "if l.id is null then raise exception 'leg_charges: el tramo % no existe', new.leg_id; end if;", 'if l.id is null then return new; end if;', true],
   ['cobroAtadoAlDueno', 'vaciar el repartidor de lo ya cobrado', MIG, "new.driver_user is null and old.status = 'held' and new.status = 'held' and current_setting", "new.driver_user is null and current_setting", true],
   ['cobroAtadoAlDueno', 'el código deja un cobro sin repartidor', OF, ANCLA, extra("select set_config('tl.cobro_sin_dueno', '1', true)"), true],
   ['cobroAtadoAlDueno', 'control: un comentario que nombra la marca', OF, ANCLA, `${ANCLA}\n// tl.cobro_sin_dueno la enciende solo la base al soltar`, false],

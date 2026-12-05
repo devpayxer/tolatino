@@ -1,7 +1,7 @@
 # To'Latino Repartidor › Ganancias y pagos del repartidor independiente · Independent driver earnings and payouts
 
 _Pantallas: `/repartidor` › Ganancias (tu saldo, lo disponible, tus movimientos y «Cobrar ahora») y › Cuenta › Cobros. Repartidores
-independientes (los que trabajan por su cuenta, no los del equipo de un negocio). Versión: 4 dic 2026. Audiencia: vecino. Tema: pedidos._
+independientes (los que trabajan por su cuenta, no los del equipo de un negocio). Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - **Todavía apagado:** se enciende por ciudad cuando abra el reparto independiente.
@@ -38,8 +38,11 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
 - **Tocas «Cobrar ahora» dos veces** (o se te va la señal y vuelves a tocar): es el mismo pago. Nunca se cobra ni se paga dos veces.
 - **Pides más de lo disponible:** no sale; la app te dice «Eso es más de lo que tienes disponible para cobrar».
 - **Ya cobraste las veces del día:** no sale; puedes otra vez mañana o esperar el lunes.
-- **Tu banco devuelve el pago** (cuenta cerrada, datos mal): el dinero **vuelve a tu saldo**, con el cargo si lo hubo, y te llega «Tu pago no llegó al
-  banco». Revisa tu cuenta de pagos en la app y se manda otra vez.
+- **Tu banco devuelve el pago** (cuenta cerrada, datos mal), aunque sea días después de llegar como pagado, o **Stripe no acepta mandarlo** a tu cuenta:
+  el dinero **vuelve a tu saldo** una sola vez, con el cargo si lo hubo, y te llega «Tu pago no llegó al banco». Revisa tu cuenta de pagos en la app y se
+  manda otra vez. Mientras la transferencia de ese pago regresa a To'Latino, ese dinero se ve «en espera».
+- **Un pago se tarda en salir** (Stripe no contestó): se vuelve a intentar solo, sin pagarte dos veces ni perder nada; el dinero sigue apartado de tu
+  saldo hasta que sale.
 - **Le devolvemos dinero al cliente** después de que entregaste: **a ti no se te quita nada**. To'Latino lo absorbe.
 - **Tus pagos están en pausa:** el equipo de To'Latino puede pausar los pagos de una cuenta (por ejemplo, si Stripe pide revisar algo). Lo que ya va en
   camino sigue; lo nuevo espera. Escríbenos desde Ayuda.
@@ -48,6 +51,8 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
   minutos y, cuando sale, entra a tu saldo. No tienes que hacer nada. Si el banco del cliente la **rechaza**, esa propina no se cobró y no entra; el equipo
   de To'Latino lo ve y lo revisa.
 - **Algo que ya se cobró no llegó a tu saldo** (un corte justo al entregar): se asienta solo en unos minutos, una sola vez.
+- **Cancelan un pedido que ya recogiste:** si es una cancelación con cargo, ese cargo es tuyo y entra a tu saldo. Si lo que se había cobrado era el
+  viaje, el equipo de To'Latino lo revisa y decide; no desaparece.
 - **Solo tú ves tu saldo y tus movimientos.** Nadie más del lado de los repartidores los ve. Del equipo de To'Latino, solo quien tiene el permiso de
   transacciones.
 
@@ -60,7 +65,7 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
 ## English
 
 _Screens: `/repartidor` › Earnings (your balance, what is available, your activity and «Cash out now») and › Account › Payouts. Independent
-drivers (those who work on their own, not a business's team). Version: Dec 4, 2026._
+drivers (those who work on their own, not a business's team). Version: Dec 5, 2026._
 
 ### What it does
 - **Still off:** it turns on by city when independent delivery opens.
@@ -97,8 +102,11 @@ drivers (those who work on their own, not a business's team). Version: Dec 4, 20
 - **You tap «Cash out now» twice** (or lose signal and tap again): it is the same payout. Nothing is charged or paid twice.
 - **You ask for more than is available:** it does not go out; the app says «That is more than you have available to cash out».
 - **You already cashed out the times allowed today:** it does not go out; try tomorrow or wait for Monday.
-- **Your bank returns the payout** (closed account, wrong details): the money **goes back to your balance**, with the fee if there was one, and you get
-  «Your payout did not reach the bank». Check your payout account in the app and it is sent again.
+- **Your bank returns the payout** (closed account, wrong details), even days after it arrived as paid, or **Stripe does not accept sending it** to your
+  account: the money **goes back to your balance** once, with the fee if there was one, and you get «Your payout did not reach the bank». Check your
+  payout account in the app and it is sent again. While that payout's transfer comes back to To'Latino, that money shows as «on hold».
+- **A payout takes a while to go out** (Stripe did not answer): it is retried on its own, without paying you twice or losing anything; the money stays
+  set aside from your balance until it goes out.
 - **We refund the customer** after you delivered: **nothing is taken from you**. To'Latino absorbs it.
 - **Your payouts are paused:** the To'Latino team can pause an account's payouts (for example, if Stripe asks to review something). What is already on
   its way continues; new payouts wait. Write to us from Help.
@@ -107,6 +115,8 @@ drivers (those who work on their own, not a business's team). Version: Dec 4, 20
   within minutes and, when it goes through, it goes to your balance. You do not have to do anything. If the customer's bank **declines** it, that tip was not
   charged and does not come in; the To'Latino team sees it and reviews it.
 - **Something already charged did not reach your balance** (a cut right when delivering): it is posted on its own within minutes, only once.
+- **An order you already picked up is canceled:** if it is a cancellation with a fee, that fee is yours and goes into your balance. If what had been
+  charged was the trip, the To'Latino team reviews it and decides; it does not disappear.
 - **Only you see your balance and activity.** No other driver sees them. On the To'Latino team, only those with the transactions permission.
 
 ### FAQ
