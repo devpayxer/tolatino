@@ -37,7 +37,8 @@ cobra de To'Latino. Esta ayuda cuenta de dónde sale cada cosa; el detalle está
 | Tu estado es **Suspendido** | **Conectarme** no se puede tocar. Te mandamos el motivo y, si es temporal, hasta cuándo. |
 | Rechazas una oferta | No pasa nada: no pierdes puntos ni se te desconecta. |
 | Cancelan un Mandao con el repartidor ya en camino a recoger | Quien lo pidió paga el cargo de cancelación de la tarifa y va **entero** a ti: aparece en tu saldo. Ya recogido, un Mandao no se puede cancelar. |
-| Nadie recibe | Esperas 5 minutos en la puerta y lo llevas de vuelta al lugar de recogida, con una foto. El viaje queda **Por confirmar** hasta que el pago se asienta en tu saldo; nunca ves una cifra que nadie confirmó. |
+| Nadie recibe | Esperas 5 minutos en la puerta y lo llevas de vuelta al lugar de recogida, con una foto. Esa vuelta se paga aparte (lo mismo que el viaje, entera para ti) y sale en tu libro como «Vuelta de un envío». El viaje queda **Por confirmar** hasta que el pago se asienta en tu saldo; nunca ves una cifra que nadie confirmó. |
+| El envío es tuyo | No te sale como oferta ni lo puedes aceptar: lo que tú pides, un envío donde eres la otra persona con cuenta, o el Envío de un negocio donde tienes algo del panel. Si lo intentas, la app dice «Ese envío es tuyo: no lo puedes llevar tú.» |
 | Tus pagos están en pausa | Lo que ya va en camino sigue; lo nuevo espera. Escríbenos desde Ayuda. |
 | En tu ciudad no está abierto | El reparto independiente se enciende ciudad por ciudad: hasta entonces **To'Latino** no sale en Dónde trabajo. |
 | Ya eres fijo de un negocio | Sigues siéndolo: el pago de ese negocio no entra a tu saldo. |
@@ -52,14 +53,16 @@ manda en minutos, con un cargo que ves antes de confirmar.
 
 **¿Puedo repartir para un negocio y para To'Latino?** Sí. Elige de dónde recibir pedidos en Inicio.
 
-**¿Por qué no me sale una oferta?** Porque no estás conectado, tu estado no es **Activo**, la oferta ya la tomó otra persona o no hay pedidos cerca.
+**¿Por qué no me sale una oferta?** Porque no estás conectado, tu estado no es **Activo**, la oferta ya la tomó otra persona, no hay pedidos cerca o el envío es tuyo.
 
 ## Notas para el equipo: lo que todavía no está conectado (5 dic)
 <!-- solo-equipo -->
-- **El pago del viaje no se cobra todavía al «Recogí»** ni se crea el cobro de la **vuelta** al devolver (LAUNCH 9w-12, «Ganaste del independiente»). Mientras
-  tanto, un viaje del independiente queda **Por confirmar** y no entra a su saldo, y su propina tampoco (se cobra solo cuando el pago del viaje ya está
-  cobrado). Lo que sí entra hoy: el cargo de cancelación de un Mandao con el repartidor en camino a recoger. Lo de arriba describe cómo funciona cuando
-  eso quede conectado; no se le dice a nadie una fecha.
+- **Mandao:** el pago del viaje se cobra al «Recogí»; la **vuelta** al origen (nadie recibió) se aparta en la tarjeta de quien lo pidió al «Nadie recibe»
+  y se cobra al «Devuelto» (9w-12h1), entera para el repartidor, y entra a su saldo como «Vuelta de un envío». Si esa tarjeta no pasa (rechazo, el banco
+  pide verificar sin la persona en la app, o la cuenta se está borrando), no se cobra solo: queda la alerta de dinero «vuelta:<tramo>» y una persona
+  decide un ajuste al repartidor. La vuelta del pedido que se cancela sola (la ida no se entregó) suelta lo que tenía apartado.
+- **Envíos de negocios:** el cobro al negocio todavía no existe (9w-10): esos viajes del independiente, su vuelta incluida, quedan **Por confirmar** y no
+  entran a su saldo, y su propina tampoco. Lo de arriba describe cómo funciona cuando eso quede conectado; no se le dice a nadie una fecha.
 
 ## English
 
@@ -99,7 +102,8 @@ To'Latino and are paid by To'Latino. This help says where each thing comes from;
 | Your status is **Suspended** | **Connect** cannot be tapped. We send you the reason and, if temporary, until when. |
 | You reject an offer | Nothing happens: you lose no points and are not disconnected. |
 | A Mandao is cancelled with the driver already on the way to pick it up | Whoever ordered pays the rate's cancellation fee and it goes **in full** to you: it shows in your balance. Once picked up, a Mandao cannot be cancelled. |
-| Nobody receives | You wait 5 minutes at the door and take it back to the pickup place, with a photo. The trip stays **To be confirmed** until the pay is posted to your balance; you never see a figure nobody confirmed. |
+| Nobody receives | You wait 5 minutes at the door and take it back to the pickup place, with a photo. That return trip is paid separately (the same as the trip, all for you) and shows in your ledger as «Return trip». The trip stays **To be confirmed** until the pay is posted to your balance; you never see a figure nobody confirmed. |
+| The delivery is yours | It doesn't show up as an offer and you can't accept it: what you order, a delivery where you are the other person with an account, or a business Delivery where you have something in its panel. If you try, the app says «That delivery is yours: you can't deliver it yourself.» |
 | Your payouts are paused | What is already on its way continues; new ones wait. Write to us from Help. |
 | It is not open in your city | Independent delivery is turned on city by city: until then **To'Latino** does not show in Where I work. |
 | You are already a business's fixed driver | You still are: that business's pay does not go to your balance. |
@@ -113,4 +117,4 @@ To'Latino and are paid by To'Latino. This help says where each thing comes from;
 
 **Can I deliver for a business and for To'Latino?** Yes. Choose where to receive orders from on Home.
 
-**Why is no offer showing?** Because you are not connected, your status is not **Active**, someone else took the offer or there are no orders nearby.
+**Why is no offer showing?** Because you are not connected, your status is not **Active**, someone else took the offer, there are no orders nearby or the delivery is yours.

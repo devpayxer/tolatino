@@ -107,7 +107,8 @@ class Resp { constructor(b, i) { this.body = b; this.status = i?.status ?? 200; 
 const WH = cargar('apps/web/app/api/stripe/webhook/route.ts', { 'next/server': { NextResponse: Resp }, '@/lib/pagos/stripe': stripe, '@/lib/stripe-eventos': EV });
 const webhook = async (ev) => {
   const cuerpo = JSON.stringify(ev), t = Math.floor(Date.now() / 1000), sig = crypto.createHmac('sha256', process.env.STRIPE_WEBHOOK_SECRET).update(`${t}.${cuerpo}`).digest('hex');
-  const r = await WH.POST({ text: async () => cuerpo, headers: { get: () => `t=${t},v1=${sig}` } });
+  // 9w-12h1 · Una petición de verdad: la ruta lee el cuerpo con tope, por partes (leerTexto).
+  const r = await WH.POST(new Request('http://localhost/api/stripe/webhook', { method: 'POST', body: cuerpo, headers: { 'stripe-signature': `t=${t},v1=${sig}` } }));
   return { st: r.status, j: r.j ?? {} };
 };
 

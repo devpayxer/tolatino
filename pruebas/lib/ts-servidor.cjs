@@ -50,6 +50,8 @@ function cargar(rel, stubs = {}) {
     // 23 nov · El lector de las llaves de proveedores (lib/llaves-proveedores.ts: el entorno y, si no, el llavero de la base). Sin base, su doble lee
     // SOLO el entorno, que es lo que manda también en el servidor; quien quiera otra cosa lo pasa en stubs.
     if (/(^|\/)llaves-proveedores$/.test(m)) return DOBLE_LLAVES;
+    // 9w-12h1 · Leer el cuerpo con tope (lib/cuerpo-con-tope.ts) no tiene importaciones: se carga la real (el webhook de Stripe la usa).
+    if (/(^|\/)cuerpo-con-tope$/.test(m)) return cargar('apps/web/lib/cuerpo-con-tope.ts');
     if (m.startsWith('.')) throw new Error(`${rel} importa ${m}: pásalo en stubs`);
     return require(require.resolve(m, { paths: [WEB] }));
   };

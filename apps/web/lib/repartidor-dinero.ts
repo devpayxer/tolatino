@@ -199,6 +199,35 @@ export async function tramosPorSoltar(): Promise<string[]> {
       where x.status = 'no_driver' and x.id in (select c.leg_id from leg_charges c where c.status in ('held', 'pending') and c.pi is not null and ${SOLTAR_OTRA_VEZ_SQL})
       order by x.id limit 200`)).rows.map((x) => x.leg);
 }
+/* 9w-12h1 · Soltado en Stripe: lo retenido queda «released»; lo pendiente con intento (verificar), «failed» con failure_code «soltado» (la base no deja
+   pendiente → released). Una sola forma para todo el que suelta (guardián soltarSegunEstado). */
+const SUELTO_SQL = `status = case when status = 'held' then 'released' else 'failed' end, failure_code = case when status = 'held' then failure_code else 'soltado' end`;
+/* 9w-12h1 (auditoría 9w-12, D2) · La vuelta (tramo 2) que se canceló sola porque la ida no se entregó (0270, delivery_legs_despues: «La ida no se
+   entregó») dejaba su cobro RETENIDO hasta que Stripe lo venciera (~7 días): nadie llamaba sinRepartidorDetalle para ella. Lo suelta quien devuelve la ida
+   (mandao-barrido.ts › trasDevolver) y, de red, el barrido de pagos: todo tramo «cancelled» con algo retenido (viaje, propina o vuelta) quieto más de 2
+   minutos, sin un cobro de cancelación vivo (la cancelación a medias es de terminarCancelacion), con las mismas vueltas que «nadie lo tomó». Guardián
+   vueltaCanceladaSeSuelta (al revés: alreves9w12h1). */
+export async function canceladosPorSoltar(): Promise<string[]> {
+  return (await db().query<{ leg: string }>(
+    `select x.id::text as leg from delivery_legs x
+      where x.status = 'cancelled' and x.status_at < now() - interval '2 minutes'
+        and x.id in (select c.leg_id from leg_charges c where c.status in ('held', 'pending') and c.pi is not null and c.kind in ('leg', 'tip', 'return') and ${SOLTAR_OTRA_VEZ_SQL})
+        and not exists (select 1 from leg_charges k where k.leg_id = x.id and k.kind = 'cancel' and k.status in ('pending', 'held'))
+      order by x.id limit 200`)).rows.map((x) => x.leg);
+}
+/* 9w-12h1 · Soltar UN cobro retenido de un tramo (la vuelta que el banco pidió verificar sin la persona en la app), por la regla de las sueltas
+   (soltarSuelta: dice lo que pasó y alerta si Stripe no la suelta). Nunca captura. Devuelve si quedó suelto. */
+export async function soltarCobro(cobro: string): Promise<boolean> {
+  if (!ID.test(cobro)) return false;
+  const c = (await db().query<{ pi: string | null; monto: number; quien: string; ciudad: string; tramo: string }>(
+    `select pi, amount_cents as monto, payer_user::text as quien, city_id as ciudad, leg_id::text as tramo from leg_charges where id = $1::bigint and status in ('held', 'pending')`, [cobro])).rows[0];
+  if (!c) return false;
+  if (!c.pi) return (await db().query(`update leg_charges set status = 'failed', failure_code = coalesce(failure_code, 'soltado') where id = $1::bigint and status = 'pending' and pi is null`, [cobro])).rowCount === 1;
+  const { soltarSuelta } = await import("./cobros");
+  const r = await soltarSuelta(c.pi, { que: { es: `El tramo ${c.tramo} (cobro ${cobro})`, en: `Leg ${c.tramo} (charge ${cobro})` }, monto: c.monto, persona: c.quien, ciudad: c.ciudad, luego: "deja", ultimo: true });
+  if (r.e !== "liberada") return false;
+  return (await db().query(`update leg_charges set ${SUELTO_SQL} where id = $1::bigint and status in ('held', 'pending')`, [cobro])).rowCount === 1;
+}
 export async function sinRepartidorDetalle(tramo: string | number): Promise<{ soltados: number; quedan: number; deja: boolean }> {
   const t = String(tramo);
   if (!ID.test(t)) return { soltados: 0, quedan: 0, deja: false };
@@ -214,7 +243,9 @@ export async function sinRepartidorDetalle(tramo: string | number): Promise<{ so
     const vuelta = Number(/^soltar:(\d+)$/.exec(c.fc ?? "")?.[1] ?? 0) + 1, ultimo = vuelta >= SUELTA_VUELTAS;
     const r = await soltarSuelta(c.pi, { que: { es: `El tramo ${t} sin repartidor (cobro ${c.id})`, en: `Leg ${t} with no driver (charge ${c.id})` }, monto: c.monto, persona: c.quien, ciudad: c.ciudad,
       luego: ultimo ? "deja" : "sigue", ultimo });
-    if (r.e === "liberada") { const u = await db().query(`update leg_charges set status = 'released' where id = $1::bigint and status in ('held', 'pending')`, [c.id]); n += u.rowCount ?? 0; continue; }
+    // 9w-12h1 · Lo pendiente CON intento (el banco pidió verificar y nadie lo confirmó) no pasa a «released» (la base solo deja pendiente → retenido o
+    // fallido: lanzaba y quien llamaba lo callaba, y la fila quedaba pendiente con Stripe ya soltado): queda «failed» (soltado). Guardián soltarSegunEstado.
+    if (r.e === "liberada") { const u = await db().query(`update leg_charges set ${SUELTO_SQL} where id = $1::bigint and status in ('held', 'pending')`, [c.id]); n += u.rowCount ?? 0; continue; }
     // «cobrada» o «retenida»: no se marca suelto (el libro no afirma lo que no pasó); la vuelta queda anotada para el barrido.
     await db().query(`update leg_charges set failure_code = $2 where id = $1::bigint and status in ('held', 'pending')`, [c.id, r.e === "cobrada" ? "soltar:cobrada" : `soltar:${vuelta}`]);
     if (r.e === "cobrada" || ultimo) deja = true;
@@ -258,10 +289,11 @@ export async function alertarAsiento(tramo: string, sujeto: string, es: string, 
   } catch (x) { console.error(`[asiento] tramo ${tramo} (${sujeto}): la alerta no se anotó: ${String((x as Error)?.message ?? x).slice(0, 200)}`); }
 }
 
-/* Cancelación con el repartidor en camino (o la vuelta de lo que no se pudo entregar): su propio cargo, retenido y cobrado al momento, entero al
-   repartidor (la base pone el monto de la tarifa de la cotización), y su asiento. */
+/* Cancelación con el repartidor en camino: su propio cargo, retenido y cobrado al momento, entero al repartidor (la base pone el monto de la tarifa de
+   la cotización), y su asiento. 9w-12h1 · Solo «cancel»: la vuelta al origen va como la ida, retenida al «Nadie recibe» y cobrada al «Devuelto»
+   (mandao-barrido.ts › retenerVuelta, cobrarVuelta; guardián vueltaSeCobra). */
 /* 9w-11s · `operacion`: la del tramo (el cargo queda en la operación, como el del viaje; sin ella, «Tus Mandaos» y los reportes por operación no lo ven). */
-export async function cobrarAlRepartidor(x: { tramo: string | number; clase: "cancel" | "return"; quien: string; pm: string; llave: string; cotizacion: string | number; repartidor: string; cliente?: string | null; operacion?: string | number | null }): Promise<{ ok: true; cobro: string; monto: number } | No> {
+export async function cobrarAlRepartidor(x: { tramo: string | number; clase: "cancel"; quien: string; pm: string; llave: string; cotizacion: string | number; repartidor: string; cliente?: string | null; operacion?: string | number | null }): Promise<{ ok: true; cobro: string; monto: number } | No> {
   const r = await retenerTramo({ tramo: x.tramo, clase: x.clase, quien: x.quien, pm: x.pm, llave: x.llave, cotizacion: x.cotizacion, cliente: x.cliente, operacion: x.operacion ?? null });
   if (!r.ok) return r;
   if (r.estado !== "retenido") return no("El banco pide verificar este cobro.", "The bank asks to verify this charge.");
@@ -905,7 +937,10 @@ export async function barrerPagos(): Promise<void> {
   const revs = (await db().query<{ id: string }>(`select v.id::text from driver_payout_reversals v where v.status = 'pending' and v.manual_at is null order by coalesce(v.key_from, v.created_at), v.id limit 500`)).rows;
   await B.cada(revs, (x) => `reversión ${x.id}`, (x) => ejecutarReversionRepartidor(x.id));
   await capturasTramoAlLibro(B);
-  const devs = (await db().query<{ id: string }>(`select r.id::text from leg_charge_refunds r where r.status = 'pending' and r.manual_at is null order by coalesce(r.key_from, r.created_at), r.id limit 500`)).rows;
+  // 9w-12h1 · Lo retenido de un tramo cancelado (la vuelta que se canceló sola al devolver la ida): se suelta (vueltaCanceladaSeSuelta).
+  const canc = (await B.uno("cancelados", () => canceladosPorSoltar())) ?? [];
+  await B.cada(canc, (x) => `cancelado ${x}`, (x) => sinRepartidorDetalle(x));
+  const devs =(await db().query<{ id: string }>(`select r.id::text from leg_charge_refunds r where r.status = 'pending' and r.manual_at is null order by coalesce(r.key_from, r.created_at), r.id limit 500`)).rows;
   await B.cada(devs, (x) => `devolución ${x.id}`, (x) => ejecutarDevolucionTramo(x.id));
   // 9w-12 · Las retenciones de tramo que se quedaron pendientes sin respuesta de Stripe y ya no se mandan con su llave: se le pregunta a Stripe.
   const sinResp = (await db().query<{ id: string }>(`select c.id::text from leg_charges c where c.status = 'pending' and c.pi is null and c.failure_code is not null
