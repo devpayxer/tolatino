@@ -1084,7 +1084,7 @@ const guardianes = {
     for (const f of readdirSync("packages/db/migrations").filter((x) => x.endsWith(".sql")).map((x) => `packages/db/migrations/${x}`)) {
       readFileSync(f, "utf8").split("\n").forEach((l, i) => { if (/\('(sal_|biz_sal_)[a-z_]+'/.test(l) && /\{(negocio|servicio|svc|cliente)\}/.test(l)) falla("privacidadSalud", f, i + 1, "un aviso de Salud no lleva {negocio}, {servicio} ni {cliente}: tiene que ser neutro"); });
     }
-    const PERMITIDOS = new Set(["apps/web/lib/citas-salud.ts", "apps/web/lib/citas-panel.ts", "apps/web/lib/citas-flujo.ts", "apps/web/lib/citas-pro.ts", "apps/web/lib/cifrado.ts", "apps/web/lib/viajes.ts", "apps/web/lib/envios.ts", "apps/web/lib/ninos-privado.ts", "apps/web/lib/visitas-inm.ts", "apps/web/lib/compa/canales.ts", "apps/web/lib/push/cola.ts", "apps/web/lib/beta.ts", "apps/web/lib/pases/pases.ts", "apps/web/lib/equipo/dos-pasos.ts", "apps/web/lib/sms/index.ts", "apps/web/lib/llamada-puente.ts"]); // 9w-6: el teléfono cifrado de la otra persona de un Envío/Mandao se abre solo para la orden de puentear la llamada con número oculto (no se devuelve ni se anota) // 9l: el teléfono y el texto cifrados de un SMS se abren solo para mandarlo (el único camino de los SMS) // 9j: el secreto del TOTP del equipo se abre solo para comprobar un código // 8f: el correo de Apple del tester se abre solo para invitarlo por la API y mostrarlo tapado // 8c: el token de push y el contenido cifrado se abren solo para mandarlos · 7h: el teléfono cifrado de una entrada de WhatsApp/SMS (para contestar a ese teléfono) · 4ie: la dirección cifrada de la prueba en casa (crear y ver confirmada) · crear · ver en el panel · borrar a los 30 d · 4y-2: el destinatario de la caja (crear en viajes, ver en envios) // 8g: el token de push del teléfono de Wallet (pass_devices.push_token_enc), solo para mandarle el aviso de cambio
+    const PERMITIDOS = new Set(["apps/web/lib/citas-salud.ts", "apps/web/lib/citas-panel.ts", "apps/web/lib/citas-flujo.ts", "apps/web/lib/citas-pro.ts", "apps/web/lib/cifrado.ts", "apps/web/lib/viajes.ts", "apps/web/lib/envios.ts", "apps/web/lib/ninos-privado.ts", "apps/web/lib/visitas-inm.ts", "apps/web/lib/compa/canales.ts", "apps/web/lib/push/cola.ts", "apps/web/lib/beta.ts", "apps/web/lib/pases/pases.ts", "apps/web/lib/equipo/dos-pasos.ts", "apps/web/lib/sms/index.ts", "apps/web/lib/llamada-puente.ts", "apps/web/lib/mandao-gente.ts", "apps/web/lib/mandao-avisos.ts"]); // 9w-11s: el teléfono cifrado de «Tu gente» se abre solo para crear el Mandao en el servidor (mandao-gente, personaDeContacto) y el de la otra persona solo para mandarle el SMS con su link (mandao-avisos); ninguno vuelve a una pantalla // 9w-6: el teléfono cifrado de la otra persona de un Envío/Mandao se abre solo para la orden de puentear la llamada con número oculto (no se devuelve ni se anota) // 9l: el teléfono y el texto cifrados de un SMS se abren solo para mandarlo (el único camino de los SMS) // 9j: el secreto del TOTP del equipo se abre solo para comprobar un código // 8f: el correo de Apple del tester se abre solo para invitarlo por la API y mostrarlo tapado // 8c: el token de push y el contenido cifrado se abren solo para mandarlos · 7h: el teléfono cifrado de una entrada de WhatsApp/SMS (para contestar a ese teléfono) · 4ie: la dirección cifrada de la prueba en casa (crear y ver confirmada) · crear · ver en el panel · borrar a los 30 d · 4y-2: el destinatario de la caja (crear en viajes, ver en envios) // 8g: el token de push del teléfono de Wallet (pass_devices.push_token_enc), solo para mandarle el aviso de cambio
     for (const f of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(f) || PERMITIDOS.has(f)) continue;
       readFileSync(f, "utf8").split("\n").forEach((l, i) => { if (/note_enc|descifrar\(/.test(l)) falla("privacidadSalud", f, i + 1, "la nota cifrada de una cita (op_private) solo se toca en lib/citas-salud o lib/citas-pro (crear), lib/citas-panel (ver) o lib/citas-flujo (borrar a los 30 d)"); });
@@ -5226,6 +5226,71 @@ const guardianes = {
     }
   },
 
+  /* ── Fase 9w · 9w-11p Mandao del cliente ── */
+  /* 5 dic (9w-11p, revisión cruzada) · sinComponenteAnidado: un componente DEFINIDO dentro de otro (`const Asistente = () => …` dentro de Mandao) es un
+     tipo nuevo en cada render: React lo desmonta y lo vuelve a montar entero. En /mandao, al teclear la primera letra el campo perdía el foco (en un
+     teléfono de verdad, «Dile al Compa», «Qué es», el contacto nuevo y la dirección no se podían escribir: se quedaba «h»; la e2e usaba fill() y no lo vio),
+     y el aviso de calificarMandao («la propina no se cobró») se borraba con el toast de «¡Gracias!». Por clase, en toda pantalla «use client»: un componente
+     anidado que tiene estado (useState/useReducer/useRef) o un campo (<input>, <textarea>, <select>, DireccionCampo) y se usa como <Nombre …> falla; se
+     saca al nivel del módulo o se llama como función (vista(), sin hooks). Al revés: alreves9w11p. */
+  sinComponenteAnidado() {
+    const G = "sinComponenteAnidado";
+    for (const f of codigo) {
+      if (!/^apps\/web\/(app|lib)\/.*\.tsx$/.test(f)) continue;
+      const t = sinComent(f);
+      if (!/^\s*["']use client["']/m.test(t)) continue;
+      const L = t.split("\n");
+      L.forEach((l, i) => {
+        const m = /^(\s{2,})(?:const ([A-Z]\w*)\s*=\s*(?:\([^)]*\)|\w+)?\s*(?::[^=]*)?=>|function ([A-Z]\w*)\s*\()/.exec(l);
+        if (!m) return;
+        const ind = m[1], nombre = m[2] ?? m[3];
+        let j = i + 1;
+        while (j < L.length && !new RegExp(`^${ind}(\\}|\\)|const |let |function |return |/\\*)`).test(L[j])) j++;
+        const cuerpo = L.slice(i, j + 1).join("\n");
+        if (!/\buse(State|Reducer|Ref)\s*[<(]|<(input|textarea|select|DireccionCampo)\b/.test(cuerpo)) return;
+        if (new RegExp(`<${nombre}[\\s/>]`).test(t)) falla(G, f, i + 1, `«${nombre}» se define dentro de otro componente y tiene estado o un campo: React lo vuelve a montar en cada render (el campo pierde el foco al teclear, el estado se borra). Sácalo al módulo o llámalo como función sin hooks`);
+      });
+    }
+  },
+
+  /* 5 dic (9w-11p, revisión cruzada) · mandaoPantallaFiel: lo que /mandao enseña es lo que pasa. (1) Cada dato del asistente (type W) llega a lo que se
+     manda al servidor (entrada) o es solo de la pantalla (paso, nuevoOn, nuevo): la «nota para el repartidor» se escribía y no llegaba a ningún lado (el
+     servidor no la guarda; queda en LAUNCH). (2) El día programado nunca se pinta en crudo («2026-12-06»): diaLargo. (3) Los nombres y lugares del
+     seguimiento vienen en los dos idiomas (en inglés salía «Picked up at tu casa»). (4) El aviso que devuelve calificarMandao (la propina no se cobró) vive en
+     Mandao, no en la vista, y se pinta. Al revés: alreves9w11p. */
+  mandaoPantallaFiel() {
+    const G = "mandaoPantallaFiel", P = "apps/web/app/(app)/mandao/Mandao.tsx", T = "apps/web/app/(app)/mandao/tipos.ts", V = "apps/web/lib/mandao-vista.ts";
+    for (const x of [P, T, V]) if (!existsSync(x)) return falla(G, x, 0, "falta");
+    const p = sinComent(P), SOLO_PANTALLA = ["paso", "nuevoOn", "nuevo"];
+    const w = /\ntype W = \{([\s\S]*?)\n\};/.exec(p), e = /const entrada = useCallback\(\(x: W, c: Cot \| null\): Entrada => \(\{([\s\S]*?)\}\), \[/.exec(p);
+    if (!w || !e) return falla(G, P, 0, "no encuentro el asistente (type W) o lo que se manda al servidor (entrada)");
+    for (const [, k] of w[1].replace(/\{[^{}]*\}/g, "").matchAll(/(\w+)\s*:/g)) if (!SOLO_PANTALLA.includes(k) && !new RegExp(`\\bx\\.${k}\\b`).test(e[1])) falla(G, P, 0, `el asistente guarda «${k}» y no lo manda al servidor (entrada): la persona lo llena y no llega a ningún lado`);
+    if (/\$\{w\.dia\}/.test(p) || !/diaLargo\(w\.dia, es\)/.test(p)) falla(G, P, 0, "el día programado se pinta con diaLargo, nunca en crudo (2026-12-06)");
+    const ty = sinComent(T);
+    if (!/paraQuien: Bi; deQuien: Bi; deDonde: Bi; haciaDonde: Bi; paraTi: boolean;/.test(ty)) falla(G, T, 0, "los nombres y lugares del seguimiento van en los dos idiomas (Bi) y «es para ti» como dato, no comparando «Tú»");
+    const v = sinComent(V);
+    for (const m of v.matchAll(/"(?:Tú|tu casa|ti)"|`casa de [^`]*`/g)) if (!/\bes:\s*$/.test(v.slice(Math.max(0, m.index - 8), m.index))) falla(G, V, v.slice(0, m.index).split("\n").length, `«${m[0]}» solo en español en el seguimiento: va como { es, en }`);
+    if (/=== "Tú"/.test(p)) falla(G, P, 0, "la pantalla no compara con «Tú» (solo existe en español): usa s.paraTi");
+    const sv = p.indexOf("const seguirVista = ("), est = p.indexOf("[avisoProp, setAvisoProp] = useState<string | null>(null)");
+    if (sv < 0 || est < 0 || est > sv) falla(G, P, 0, "el aviso de calificarMandao vive en Mandao (antes de la vista del seguimiento), para que el toast y el refresco no lo borren");
+    if (!/if \(r\.ok && r\.aviso\) setAvisoProp\(es \? r\.aviso\.es : r\.aviso\.en\);/.test(p) || !/\{avisoProp \? <Nota tono="danger">\{avisoProp\}<\/Nota> : null\}/.test(p)) falla(G, P, 0, "el aviso que devuelve calificarMandao (la propina no se cobró) se guarda y se pinta");
+  },
+
+  /* 9w-11p. El Compa en Mandao SOLO PREPARA el asistente: lib/mandao-compa.ts es puro (sin imports, sin red, sin base, sin sesión, sin pago) y la
+     pantalla lo llama solo para llenar el borrador, nunca junto a las acciones de pedir o pagar. Al revés: alreves9w11p. */
+  compaSoloPrellena() {
+    const G = "compaSoloPrellena", C = "apps/web/lib/mandao-compa.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx";
+    if (!existsSync(C)) return falla(G, C, 0, "falta el prellenado de Mandao");
+    const c = sinComent(C);
+    if (/^\s*import\s/m.test(c) || /\b(fetch|query|mPedir|mCotizar|pedirMandao|pasarela|stripe|cookies)\s*\(|server-only|\bawait\b/i.test(c)) falla(G, C, 0, "el prellenado de El Compa es puro: sin imports, red, base, sesión ni pago");
+    if (!existsSync(P)) return;
+    const t = sinComent(P), i = t.indexOf("prellenarMandao(");
+    if (i < 0) return falla(G, P, 0, "la pantalla de Mandao debe usar el prellenado de El Compa");
+    const antes = t.lastIndexOf("const preguntarCompa", i), despues = t.indexOf("\n  };", i), fn = antes < 0 ? "" : t.slice(antes, despues < 0 ? i + 900 : despues);
+    if (!fn) return falla(G, P, 0, "El Compa entra por preguntarCompa, que solo prellena");
+    if (/\b(mPedir|mCancelar|mCalificar|mCotizar)\(/.test(fn)) falla(G, P, 0, "El Compa solo prellena: nunca pide, cobra ni confirma");
+  },
+
   /* ── Fase 7 · 7c El motor de El Compa ── */
   /* 7c. El Compa es SOLO del servidor: todo lib/compa/* empieza con import "server-only"; una pantalla del cliente solo importa TIPOS de ahí;
      nadie llama al modelo desde el navegador (window.claude del prototipo); la llave ANTHROPIC_API_KEY solo la lee lib/compa/modelo-claude.ts
@@ -5781,7 +5846,7 @@ const guardianes = {
     const RUTAS = {
       "apps/web/app/api/mensajes/foto/[id]/route.ts": "foto", "apps/web/app/api/ayuda/foto/[id]/route.ts": "foto", "apps/web/app/api/entrega/foto/[id]/route.ts": "foto",
       "apps/web/app/api/admin/reclamo/[id]/route.ts": "foto", "apps/web/app/api/medios/privada/[id]/route.ts": "foto", "apps/web/app/api/medios/revision/[id]/route.ts": "revision",
-      "apps/web/app/api/datos/archivo/[id]/route.ts": "exportacion", "apps/web/app/api/repartidor/documento/[id]/route.ts": "foto",
+      "apps/web/app/api/datos/archivo/[id]/route.ts": "exportacion", "apps/web/app/api/repartidor/documento/[id]/route.ts": "foto", "apps/web/app/api/mandao/foto/route.ts": "foto",
     };
     const LEE = /\bentregarPrivado\(|\babrirObjeto\(|\bleerObjeto\(|\bbajarExportacion\(/;
     for (const x of archivos) {
@@ -21493,6 +21558,7 @@ const guardianes = {
     const PERMITIDO = [
       ["apps/web/app/(app)/mapa/Mapa.tsx", /t\.src/],                 // teselas del mapa: imágenes de mosaico, no fotos
       ["apps/web/app/admin/Colas.tsx", /\/api\/admin\/reclamo\//],    // documento privado de un reclamo: va por la API, sin variantes
+      ["apps/web/app/(app)/mandao/Mandao.tsx", /s\.foto/],         // la foto al recoger de TU Mandao: privada, por /api/mandao/foto, sin variantes
       ["packages/ui/src/ds/compa/CompaFrame.js", /logo/],                     // el logo estático de El Compa (assets/)
     ];
     const permitido = (f, l) => PERMITIDO.some(([a, re]) => a === f && re.test(l));
@@ -21896,7 +21962,7 @@ const guardianes = {
     // Cada pantalla que sube con subirFoto está clasificada: lo que solo ve un negocio o el equipo, «privado» (ante la duda, privado).
     const PRIV_FOTO = ["apps/web/app/(app)/cita/[num]/ayuda/AyudaCita.tsx", "apps/web/app/(app)/emergencia/Emergencia.tsx", "apps/web/app/(app)/n/[id]/cita/Booking.tsx",
       "apps/web/app/(app)/n/[id]/viaje/ViajeBooking.tsx", "apps/web/app/(app)/n/[id]/presupuestos/Presupuestos.tsx", "apps/web/app/(app)/n/[id]/preestimado/PreEstimado.tsx",
-      "apps/web/app/(app)/n/[id]/visita/Visita.tsx", "apps/web/app/panel/MercadoPanel.tsx", "apps/web/app/panel/Rentas.tsx", "apps/web/app/panel/Estimado.tsx"];
+      "apps/web/app/(app)/n/[id]/visita/Visita.tsx", "apps/web/app/panel/MercadoPanel.tsx", "apps/web/app/panel/Rentas.tsx", "apps/web/app/panel/Estimado.tsx", "apps/web/app/(app)/mandao/Mandao.tsx"];
     const PUB_FOTO = ["apps/web/app/e/[code]/AceptarEquipo.tsx", "apps/web/app/(app)/cuenta/perfil/Perfil.tsx", "apps/web/app/(app)/eventos/publicar/Publicar.tsx",
       "apps/web/app/(app)/comunidad/nuevo/Nuevo.tsx", "apps/web/app/(app)/n/[id]/resena/Escribir.tsx", "apps/web/app/panel/Equipo.tsx", "apps/web/app/panel/EventosPanel.tsx",
       "apps/web/app/panel/Autos.tsx", "apps/web/app/panel/Servicios.tsx", "apps/web/app/panel/Oficios.tsx", "apps/web/app/panel/Menu.tsx", "apps/web/app/panel/NovedadesPanel.tsx",
@@ -26020,6 +26086,9 @@ const guardianes = {
       ["apps/web/app/repartidor/turno.ts", "select kind from delivery_drivers where id = $1::bigint and user_id = $2 and status = 'active'", "la fila que la persona prende o apaga es SUYA (id y user_id) y se lee su kind para decidir qué interruptor mover (receiving o indep_receiving)"],
       ["apps/web/app/repartidor/turno.ts", "update delivery_drivers set receiving = $3, online = online and $3 where id = $1::bigint and user_id = $2", "solo una fila FIJA de la persona (la independiente se decide arriba por kind y su interruptor vive en el perfil); «online» no sube: el trigger delivery_drivers_fuente lo baja sin «receiving»"],
       ["apps/web/app/api/repartidor/foto/route.ts", "select l.operation_id::text as id, exists (select 1 from delivery_leg_proofs p where p.leg_id = l.id", "la foto de un viaje la sube quien lo lleva ESE tramo (d.id = l.driver_id y d.user_id = la sesión), fijo o independiente"],
+      // 9w-11s · La app de quien pide un Mandao: el repartidor es el de la fila que lleva ESE tramo (d.id = l.driver_id), fija o independiente.
+      ["apps/web/lib/mandao-cliente.ts", "select l.id::text, l.quote_id::text as q, d.user_id::text as drv, r.cancel_cents as c from delivery_legs l", "el cargo de cancelar va entero a la persona que lleva ESE tramo (d.id = l.driver_id), fija o independiente; no lee el negocio del repartidor"],
+      ["fn:mandao_orders_antes", "new.rated_driver := (select d.user_id from delivery_drivers d where d.id = l.driver_id)", "la calificación es de la persona que llevó ESE tramo entregado (d.id = l.driver_id), fija o independiente"],
     ];
     const usados = new Set();
     let vistos = 0;
@@ -27317,6 +27386,163 @@ const guardianes = {
     if (iV < 0) falla(G, L, 0, "no encuentro las vistas (const CALLE = …)");
     for (const m of l.slice(Math.max(iV, 0)).matchAll(/\b(?:\w+\.)?(?:phone|telefono|tel_enc|to_phone\w*)\b(?!_)/g)) falla(G, L, l.slice(0, iV + m.index).split("\n").length, `«${m[0]}»: las vistas de un envío no llevan un teléfono`);
     if (!/p\.tel \? cifrar\(p\.tel\) : null, p\.tel \? huella\(p\.tel\) : null, p\.tel \? p\.tel\.slice\(-2\) : null/.test(cuerpoFn(l, "crearEnvio"))) falla(G, L, 0, "crearEnvio guarda el teléfono cifrado, su huella y sus dos últimos dígitos");
+  },
+
+  /* 5 dic (9w-11s) · mandaoPrecioDelServidor: lo que paga quien pide un Mandao lo decide el SERVIDOR, nunca la pantalla. (1) La base no ata una cotización
+     vencida ni de una tarifa que ya no es la vigente (tramo_atar_cotizacion: «tramo: la cotización venció», «tramo: la tarifa cambió»). (2) pedirMandao
+     (lib/mandao-cliente.ts) solo acepta las cotizaciones del servidor para ESOS puntos, de esa persona, vivas, sin atar y de la tarifa vigente; el total
+     visto tiene que ser el suyo (tramos + propina) o se vuelve a cotizar; las ata en la MISMA transacción que crea el Mandao (crearEnvio › cotizaciones)
+     y guarda el total que la persona vio. Con «que la ponga ella» no hay precio todavía (sin cotizaciones y el total es solo la propina). Cancelar cobra
+     el cargo del servidor y solo si es el que la persona vio. (3) «Ya no vale» se dice como PRECIO_CAMBIO (reparto-envios.ts › motivo) y se recotiza.
+     (4) Ninguna pantalla que use mandao-cliente lee tarifas o cotizaciones ni calcula con millas, y nadie más crea un Mandao (crearEnvio sin negocio).
+     Al revés: alrevesMandaoCliente. */
+  mandaoPrecioDelServidor() {
+    const G = "mandaoPrecioDelServidor", MIG = "packages/db/migrations", M = "apps/web/lib/mandao-cliente.ts", L = "apps/web/lib/reparto-envios.ts";
+    const atar = ultimaFn("tramo_atar_cotizacion").replace(/--.*$/gm, "");
+    if (!/if q\.expires_at <= now\(\) then raise exception 'tramo: la cotización venció'/.test(atar)) falla(G, MIG, 0, "tramo_atar_cotizacion: una cotización vencida no se ata («tramo: la cotización venció»)");
+    if (!/if q\.rate_id is distinct from \(reparto_tarifa_vigente\(l\.city_id\)\)\.id then raise exception 'tramo: la tarifa cambió'/.test(atar)) falla(G, MIG, 0, "tramo_atar_cotizacion: una cotización de una tarifa que ya no es la vigente no se ata («tramo: la tarifa cambió»)");
+    if (!existsSync(M) || !existsSync(L)) return falla(G, existsSync(M) ? L : M, 0, "falta");
+    const m = sinComent(M), p = cuerpoFn(m, "pedirMandao");
+    const exige = [
+      [/q\.created_by = \$2::uuid and q\.kind = 'mandao' and q\.city_id = \$3 and q\.leg_id is null and q\.purged_at is null and q\.expires_at > now\(\)/, "las cotizaciones vistas son de esa persona, de un Mandao, de su ciudad, sin atar y vivas"],
+      [/and q\.rate_id = \(reparto_tarifa_vigente\(\$3\)\)\.id/, "las cotizaciones vistas son de la tarifa vigente"],
+      [/and st_dwithin\(q\.pickup, [^\n]*, 100\)\s+and st_dwithin\(q\.dropoff, [^\n]*, 100\)\) as vale/, "las cotizaciones vistas son de ESTOS puntos (los que ubicó el servidor)"],
+      [/if \(Q\.length !== r\.tramos\.length \|\| Q\.some\(\(q\) => !q\.vale\)\) return recotizar\(\);/, "una cotización que no vale se vuelve a cotizar"],
+      [/if \(total !== p\.totalVistoCents\) return recotizar\(\);/, "el total visto tiene que ser el del servidor (tramos + propina)"],
+      [/if \(r\.laPone\) \{\s*if \(p\.cotizaciones\.length \|\| p\.totalVistoCents !== propina\) return recotizar\(\);/, "con «que la ponga ella» no hay precio: sin cotizaciones y el total es solo la propina"],
+      [/cotizaciones: r\.laPone \? null : p\.cotizaciones\.map\(String\)/, "las cotizaciones se atan al crear el Mandao (misma transacción)"],
+      [/values \(\$1::bigint, \$2, \$3::uuid, \$4, \$5, \$6, \$7\)`,\s*\[x\.id, r\.ciudad, userId, p\.pm, cliente, propina, total\]/, "mandao_orders guarda el total del servidor y la propina"],
+    ];
+    for (const [re, que] of exige) if (!re.test(p)) falla(G, M, 0, `pedirMandao: ${que}`);
+    if (!/if \(cargo !== cargoVistoCents\) return cambio\(cargo\);/.test(cuerpoFn(m, "cancelarMandao"))) falla(G, M, 0, "cancelarMandao: el cargo es el del servidor y solo se cobra si es el que la persona vio");
+    const l = sinComent(L);
+    if (!/\[\/\^tramo: \(\?:la tarifa cambió\|la cotización venció\|[^\n]*PRECIO_CAMBIO\.es, PRECIO_CAMBIO\.en\]/.test(cuerpoFn(l, "motivo"))) falla(G, L, 0, "motivo: «la tarifa cambió» y «la cotización venció» se dicen como PRECIO_CAMBIO (se recotiza)");
+    if (!/for \(const \[i, t\] of tramos\.entries\(\)\) await c\.query\(`select \(tramo_atar_cotizacion\(\$1::bigint, \$2::bigint\)\)\.id`, \[t, o\.cotizaciones\[i\]\]\);/.test(cuerpoFn(l, "crearEnvio"))) falla(G, L, 0, "crearEnvio: las cotizaciones vistas se atan por tramo_atar_cotizacion dentro de la transacción");
+    for (const f of codigo.filter((x) => /^apps\/web\/.+\.tsx?$/.test(x) && x !== M && x !== L)) {
+      const t = sinComent(f);
+      if (/\bcrearEnvio\s*\(\s*\{\s*userId\s*\}/.test(t)) falla(G, f, 0, "un Mandao solo se crea por lib/mandao-cliente.ts (pedirMandao): el precio lo decide el servidor");
+      if (!/^apps\/web\/app\//.test(f) || !/mandao-cliente"/.test(t)) continue;
+      t.split("\n").forEach((x, i) => {
+        if (/reparto-tarifas"|\bdelivery_(?:quotes|rates)\b|\b(?:customer_price_cents|cancel_cents|mandao_fee_cents|per_mile_cents)\b/.test(x)) falla(G, f, i + 1, "la pantalla del Mandao no lee tarifas ni cotizaciones: el precio sale de cotizarMandao");
+        if (/\bmillas\s*\*|\*\s*[\w.]*millas\b/.test(x)) falla(G, f, i + 1, "la pantalla del Mandao no calcula el precio con las millas: lo calcula el servidor");
+      });
+    }
+  },
+
+  /* 5 dic (9w-11s) · mandaoLejosNoSePide: un Mandao que pasa de la distancia máxima de la ciudad (delivery_rates.max_miles) no se pide por ningún camino.
+     (1) cotizar_tramo lo rechaza con la ruta que mide el servidor («reparto: muy lejos»), y reparto-tarifas.ts › cotizar lo dice como «Muy lejos: X mi
+     (hasta Y mi)», que mandao-cliente.ts lee con el MISMO texto (lejosDe). (2) Pedir exige una cotización por tramo (no hay cotización de un viaje muy
+     lejos) y nadie más crea un Mandao. (3) Cuando la otra persona pone su dirección por el link, actuarLink cotiza cada tramo que la toca ANTES de
+     guardarla (link_actuar) y, muy lejos, no la guarda. Al revés: alrevesMandaoCliente. */
+  mandaoLejosNoSePide() {
+    const G = "mandaoLejosNoSePide", MIG = "packages/db/migrations", T = "apps/web/lib/reparto-tarifas.ts", M = "apps/web/lib/mandao-cliente.ts", L = "apps/web/lib/reparto-envios.ts";
+    if (!/if viaje > r\.max_miles then raise exception 'reparto: muy lejos/.test(ultimaFn("cotizar_tramo").replace(/--.*$/gm, ""))) falla(G, MIG, 0, "cotizar_tramo: un viaje de más de max_miles se rechaza («reparto: muy lejos»)");
+    for (const f of [T, M, L]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const t = sinComent(T), m = sinComent(M), l = sinComent(L);
+    if (!/if \(t\.startsWith\("reparto: muy lejos"\)\) return no\(`Muy lejos: \$\{mi \?\? "\?"\} mi \(hasta \$\{max \?\? "\?"\} mi\)\.`/.test(cuerpoFn(t, "cotizar"))) falla(G, T, 0, "cotizar: «reparto: muy lejos» se dice como «Muy lejos: X mi (hasta Y mi).»");
+    if (!/const x = \/\^Muy lejos: \(\[\\d\.\]\+\) mi \\\(hasta \(\[\\d\.\]\+\) mi\\\)\/\.exec\(m\.es\);/.test(cuerpoFn(m, "lejosDe"))) falla(G, M, 0, "lejosDe lee el mismo «Muy lejos: X mi (hasta Y mi)» que dice cotizar");
+    if (!/if \(!q\.ok\) \{ const l = lejosDe\(q\.msg\); return l \? \{ ok: false, msg: q\.msg, lejos: l \} : \{ ok: false, msg: q\.msg \}; \}/.test(cuerpoFn(m, "cotizarResuelto"))) falla(G, M, 0, "cotizarResuelto: muy lejos = no, con { lejos }");
+    const p = cuerpoFn(m, "pedirMandao");
+    if (!/if \(p\.cotizaciones\.length !== r\.tramos\.length\) return recotizar\(\);/.test(p) || !/cotizaciones: r\.laPone \? null : p\.cotizaciones\.map\(String\)/.test(p)) falla(G, M, 0, "pedirMandao: una cotización por tramo, atada al crear (un viaje muy lejos no tiene cotización)");
+    const a = cuerpoFn(l, "actuarLink"), iQ = a.search(/const q = await cotizar\(\{ ciudad: l\.ciudad, tipo: l\.servicio, recogida: l\.soyRecogida \? d\.lugar\.punto : otro, entrega: l\.soyRecogida \? otro : d\.lugar\.punto \}\);\s+if \(!q\.ok\) return \{ ok: false as const, msg: q\.msg \};/), iA = a.indexOf("link_actuar(");
+    if (iQ < 0 || iA < 0 || iQ > iA) falla(G, L, 0, "actuarLink: la dirección que pone la otra persona se cotiza ANTES de guardarla (muy lejos = no se guarda)");
+  },
+
+  /* 5 dic (9w-11s) · linkSinSesion: el link de la otra persona de un Mandao o un Envío (/envio/<token>) funciona SIN cuenta y no toca ninguna: no lee la
+     sesión de quien lo abre (ni yo(), ni sesionActual(), ni lo que es de una cuenta: mandao-cliente) y no deja nada en una cuenta (ni la persona en
+     shipment_parties.user_id, ni en «tu gente», ni una dirección guardada). (1) verLink y actuarLink reciben el token y el dispositivo, nunca un usuario,
+     y no leen la sesión. (2) link_abrir y link_actuar no escriben user_id, mandao_contacts ni user_addresses, y ninguna función de la base pone el
+     user_id de una parte después de crearla. (3) La pantalla del link (una ruta …/envio/[token] o lo que llama a verLink/actuarLink) no lee la sesión ni
+     llama a mandao-cliente. Al revés: alrevesMandaoCliente. */
+  linkSinSesion() {
+    const G = "linkSinSesion", MIG = "packages/db/migrations", L = "apps/web/lib/reparto-envios.ts";
+    if (!existsSync(L)) return falla(G, L, 0, "falta");
+    const l = sinComent(L), SES = /\b(?:yo|sesionActual|usuarioActual)\s*\(|\bcookies\s*\(|\buserId\b|\bfrom users\b|\bjoin users\b/;
+    for (const fn of ["verLink", "actuarLink", "vistaLink"]) {
+      const c = cuerpoFn(l, fn);
+      if (!c) { falla(G, L, 0, `no encuentro ${fn}`); continue; }
+      if (fn !== "vistaLink" && !new RegExp(`function ${fn}\\(token: string, dispositivo: string[,)]`).test(c)) falla(G, L, 0, `${fn} recibe el token y el dispositivo, nunca un usuario`);
+      // vistaLink dice el nombre corto de QUIEN PIDIÓ («de»: from users u where u.id = s.requested_by); eso no es la cuenta de quien abre el link.
+      const s = SES.exec(fn === "vistaLink" ? c.replace(/from users u where u\.id = s\.requested_by/g, "") : c);
+      if (s) falla(G, L, 0, `${fn} lee la sesión o una cuenta («${s[0]}»): el link funciona sin cuenta`);
+    }
+    for (const fn of ["link_abrir", "link_actuar"]) {
+      const c = ultimaFn(fn).replace(/--.*$/gm, "");
+      if (!c) { falla(G, MIG, 0, `no encuentro ${fn}`); continue; }
+      const s = /\buser_id\b|\bmandao_contacts\b|\buser_addresses\b/.exec(c);
+      if (s) falla(G, MIG, 0, `${fn} toca «${s[0]}»: el link no deja nada en una cuenta`);
+    }
+    for (const x of readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort()) {
+      const t = readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "");
+      if (/update shipment_parties\s+set\b[^;]*\buser_id\s*=/.test(t)) falla(G, `${MIG}/${x}`, 0, "pone el user_id de una parte después de crearla: la otra persona de un envío no queda ligada a una cuenta por el link");
+    }
+    for (const f of codigo.filter((y) => /^apps\/web\/app\/.+\.tsx?$/.test(y))) {
+      const t = sinComent(f);
+      if (!/\/envio\/\[/.test(f) && !/\b(?:verLink|actuarLink)\b/.test(t)) continue;
+      t.split("\n").forEach((x, i) => {
+        const s = /\b(?:yo|sesionActual|usuarioActual)\s*\(|mandao-cliente"/.exec(x);
+        if (s) falla(G, f, i + 1, `la pantalla del link lee una cuenta («${s[0]}»): funciona sin sesión y no deja nada en una cuenta`);
+      });
+    }
+    {
+    const D = "apps/web/app/envio/[token]", PG = `${D}/page.tsx`, AC = `${D}/acciones.ts`, EL = `${D}/EnvioLink.tsx`;
+    for (const x of [PG, AC, EL]) if (!existsSync(x)) return falla(G, x, 0, "falta una pieza del link");
+    for (const x of [PG, AC]) { const t = sinComent(x); if (/\b(yo|mismoOrigen|sesion|getSession|requireUser)\b\s*\(/.test(t) || /from "@\/lib\/(sesion|session|auth)[^"]*"/.test(t)) falla(G, x, 0, "el link no usa la sesión de nadie: solo el token y el dispositivo"); if (!/dispositivo\(/.test(t)) falla(G, x, 0, "el link se ata al dispositivo (dispositivo(false))"); }
+    const pg = readFileSync(PG, "utf8");
+    if (!/robots:\s*\{[^}]*index:\s*false/.test(pg) || !/referrer:\s*"no-referrer"/.test(pg)) falla(G, PG, 0, "el link no se indexa ni manda referrer");
+    const e = sinComent(EL);
+    for (const m of e.matchAll(/usd\(/g)) { const ant = e.slice(Math.max(0, m.index - 260), m.index); if (!/soyQuienPaga/.test(ant)) falla(G, EL, 0, "el precio del link solo se pinta si soyQuienPaga"); }
+    }
+  },
+
+  /* 5 dic (9w-11s) · cobroConSuOperacion: cada cobro de un tramo (leg_charges) queda en SU operación. La cancelación con el repartidor en camino llegaba
+     sin operación (cobrarAlRepartidor no la mandaba) y «Tus Mandaos», el seguimiento y los reportes por operación no la veían: la base la pone desde el
+     tramo cuando no viene y rechaza otra (0277, leg_charges_operacion), y cobrarAlRepartidor la pasa a retenerTramo. Al revés: alrevesMandaoCliente. */
+  cobroConSuOperacion() {
+    const G = "cobroConSuOperacion", MIG = "packages/db/migrations", RD = "apps/web/lib/repartidor-dinero.ts";
+    const f = ultimaFn("leg_charges_operacion").replace(/--.*$/gm, "");
+    if (!/select l\.operation_id into op from delivery_legs l where l\.id = new\.leg_id;/.test(f) || !/if new\.operation_id is null then new\.operation_id := op;/.test(f) || !/elsif new\.operation_id <> op then raise exception/.test(f))
+      falla(G, MIG, 0, "leg_charges_operacion: la operación del cobro es la de su tramo (la pone si falta, rechaza otra)");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const ult = [...todo.matchAll(/(drop|create) trigger (?:if exists )?leg_charges_operacion\b[^;]*;/g)].pop();
+    if (!ult || ult[1] !== "create" || !/before insert on leg_charges for each row execute function leg_charges_operacion\(\)/.test(ult[0])) falla(G, MIG, 0, "falta el trigger leg_charges_operacion (antes de insertar)");
+    if (!existsSync(RD)) return falla(G, RD, 0, "falta");
+    if (!/operacion: x\.operacion \?\? null \}\);/.test(cuerpoFn(sinComent(RD), "cobrarAlRepartidor"))) falla(G, RD, 0, "cobrarAlRepartidor pasa la operación a retenerTramo");
+  },
+
+  /* 5 dic (revisión de 9w-11s) · cancelacionNoSeCruza: el cobro de la cancelación (con el repartidor en camino) y el «Recogí» no se cruzan. Antes se
+     cobraba y LUEGO se cancelaba: si el repartidor recogía en medio, la persona pagaba la cancelación y el Mandao seguía. Ahora los dos toman el candado
+     del tramo (0277 §4b): el cobro solo nace con el tramo aceptado o en «llegué a recoger» (leg_charges_cancelar_tramo) y, con uno vivo, el tramo no
+     avanza (delivery_legs_cancelando); cancelarMandao, si el cobro no nace, dice el estado de ahora. Al revés: alrevesMandaoCliente. */
+  cancelacionNoSeCruza() {
+    const G = "cancelacionNoSeCruza", MIG = "packages/db/migrations", MC = "apps/web/lib/mandao-cliente.ts";
+    const f = ultimaFn("leg_charges_cancelar_tramo").replace(/--.*$/gm, ""), g = ultimaFn("delivery_legs_cancelando").replace(/--.*$/gm, "");
+    if (!/select l\.status into st from delivery_legs l where l\.id = new\.leg_id for update;/.test(f) || !/if st is not null and st not in \('accepted', 'at_pickup'\) then raise exception/.test(f))
+      falla(G, MIG, 0, "leg_charges_cancelar_tramo: el cobro de la cancelación nace con el tramo bajo candado y solo aceptado o en «llegué a recoger»");
+    if (!/new\.status not in \('at_pickup', 'picked_up'\) then return new;/.test(g) || !/perform 1 from delivery_legs l where l\.id = new\.id for update;/.test(g)
+        || !/c\.kind = 'cancel' and c\.status in \('pending', 'held', 'captured', 'partially_refunded'\)\) then\s+raise exception/.test(g))
+      falla(G, MIG, 0, "delivery_legs_cancelando: con un cobro de cancelación vivo, el tramo (bajo candado) no avanza a «llegué» ni a «recogí»");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    for (const [t, en] of [["leg_charges_cancelar_tramo", "before insert on leg_charges"], ["delivery_legs_cancelando", "before update of status on delivery_legs"]]) {
+      const ult = [...todo.matchAll(new RegExp(`(drop|create) trigger (?:if exists )?${t}\\b[^;]*;`, "g"))].pop();
+      if (!ult || ult[1] !== "create" || !ult[0].includes(`${en} for each row execute function ${t}()`)) falla(G, MIG, 0, `falta el trigger ${t} (${en})`);
+    }
+    if (!existsSync(MC)) return falla(G, MC, 0, "falta");
+    const c = cuerpoFn(sinComent(MC), "cancelarMandao");
+    if (!/if \(!c\.ok\) \{\s*const y = await extraDe\(userId, numero\);\s*return y && cargoCancelar\(y\.opEstado, y\.tramos\) === null \? yaNo\(y\.opEstado\) : c;/.test(c))
+      falla(G, MC, 0, "cancelarMandao: si el cobro de la cancelación no nace, se dice el estado de ahora (ya lo recogieron)");
+  },
+
+  /* 5 dic (revisión de 9w-11s) · propinaTrasCalificar: la propina de después se cobra SOLO tras tomar la calificación (update … where stars is null; una
+     sola gana). Antes se cobraba primero: dos toques cobraban y el que perdía decía «Ya calificaste» con la propina cobrada. Si la propina no pasa, la
+     calificación queda y se dice (aviso), nunca «no» con la calificación guardada. Al revés: alrevesMandaoCliente. */
+  propinaTrasCalificar() {
+    const G = "propinaTrasCalificar", MC = "apps/web/lib/mandao-cliente.ts";
+    if (!existsSync(MC)) return falla(G, MC, 0, "falta");
+    const c = cuerpoFn(sinComent(MC), "calificarMandao");
+    const u = c.search(/update mandao_orders set stars = \$2, note = \$3 where operation_id = \$1::bigint and stars is null/), k = c.search(/if \(!n\) return no\("Ya calificaste/), r = c.indexOf("retenerTramo(");
+    if (u < 0 || k < u || r < 0 || r < k) falla(G, MC, 0, "calificarMandao: primero se toma la calificación (stars is null) y solo quien la tomó cobra la propina");
+    if (/if \(!r\.ok\) return r;/.test(c) || !/if \(!r\.ok\) return sinPropina\(r\.msg\);/.test(c)) falla(G, MC, 0, "calificarMandao: si la propina no pasa, la calificación queda y se dice con un aviso");
   },
 
   /* 3 dic (9w-3) · linkSoloHash: el link de la otra persona lleva un token de 128 bits al azar y la base guarda SOLO su hash (shipment_links.token_hash,

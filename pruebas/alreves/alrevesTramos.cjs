@@ -93,6 +93,12 @@ async function base() {
     ok(/uno_en_curso|duplicate/.test(dos ?? ''), `un repartidor, un tramo a la vez: «${corto(dos)}»`);
     ok(!(await E.moverTramo(rep(uOtroRep), m1.id, 'at_pickup')).ok, 'otro repartidor no mueve un tramo que no es suyo');
     ok(!(await E.moverTramo({ userId: otroUsuario, papel: 'requester' }, m1.id, 'cancelled', { nota: 'x' })).ok, 'otra persona no cancela un Mandao ajeno');
+    // 9w-11s (0277) · Con el repartidor en camino, quien pide un Mandao cancela solo con el cargo de la cancelación ya cobrado (mandao-cliente.ts ›
+    // cancelarMandao lo cobra antes; aquí se siembra cobrado, con los triggers apagados, como lo dejaría cobrarAlRepartidor).
+    ok(!(await E.moverTramo({ userId: pide, papel: 'requester' }, m1.id, 'cancelled', { nota: 'Ya lo recogí yo' })).ok, 'cancelar con el repartidor en camino sin cobrar la cancelación, no (9w-11s)');
+    await atrasar(`insert into leg_charges (leg_id, kind, city_id, operation_id, payer_user, quote_id, amount_cents, driver_cents, platform_cents, transfer_group, idem_key, status, pi, driver_user, held_at, captured_at, simulated)
+      select l.id, 'cancel', l.city_id, l.operation_id, $2::uuid, l.quote_id, 300, 300, 0, 'leg-' || l.id, 'prueba-cancel-' || l.id, 'captured', 'pi_sim_prueba_cancel_' || l.id, $3::uuid, now(), now(), true
+        from delivery_legs l where l.id = $1::bigint`, [m1.id, pide, uIndep]);
     ok(!(await E.moverTramo({ userId: pide, papel: 'requester' }, m1.id, 'cancelled')).ok && (await E.moverTramo({ userId: pide, papel: 'requester' }, m1.id, 'cancelled', { nota: 'Ya lo recogí yo' })).ok,
       'cancelar con el repartidor en camino lleva su motivo');
 
@@ -358,7 +364,7 @@ async function base() {
 }
 
 // ── B. Los guardianes ──
-const MIG = 'packages/db/migrations/0270_envios_mandao_tramos.sql', M71 = 'packages/db/migrations/0271_despacho_tramos.sql', LE = 'apps/web/lib/reparto-envios.ts', TE = 'apps/web/lib/repartidor-terminos.ts';
+const MIG = 'packages/db/migrations/0270_envios_mandao_tramos.sql', ATAR = require('../lib/ultima-fn.cjs').archivoUltimaFn('tramo_atar_cotizacion'), M71 = 'packages/db/migrations/0271_despacho_tramos.sql', LE = 'apps/web/lib/reparto-envios.ts', TE = 'apps/web/lib/repartidor-terminos.ts';
 const ANCLA = 'const ENTORNO = process.env.TOLATINO_ENTORNO ?? "pruebas";';
 const extra = (q) => `${ANCLA}\nexport const sembrado = () => \`${q}\`;`;
 const FIN = '  return n ? { ok: true } : no("Eso ya no está.", "That\'s no longer there.");\n}\n';
@@ -416,8 +422,8 @@ const casos = [
   ['fotoDeEnvioPrivada', 'una foto vieja de la galería como prueba (9w-4)', M71, "    if m.created_at < coalesce((select max(e.at) from delivery_leg_events e where e.leg_id = l.id and e.to_status = 'accepted'), now()) then", '    if false then', true],
   ['fotoDeEnvioPrivada', 'una foto que prueba dos pasos (9w-4)', M71, 'create unique index if not exists delivery_leg_proofs_una_foto on delivery_leg_proofs (media_id) where media_id is not null;', '', true],
   ['fotoDeEnvioPrivada', 'control: el código lee si una foto es privada', TE, ANCLA_TE, extraTE('select private from media where id = $1'), false],
-  ['tarifaSoloInsercion', 'atar el tramo y cambiar el vencimiento de la cotización', MIG, '  update delivery_quotes set leg_id = l.id where id = q.id;', "  update delivery_quotes set leg_id = l.id, expires_at = now() + interval '1 day' where id = q.id;", true],
-  ['tarifaSoloInsercion', 'atar una cotización que ya era de otro tramo', MIG, '  if q.id is null or q.leg_id is not null or q.purged_at is not null then raise exception', '  if q.id is null or q.purged_at is not null then raise exception', true],
+  ['tarifaSoloInsercion', 'atar el tramo y cambiar el vencimiento de la cotización', ATAR, '  update delivery_quotes set leg_id = l.id where id = q.id;', "  update delivery_quotes set leg_id = l.id, expires_at = now() + interval '1 day' where id = q.id;", true],
+  ['tarifaSoloInsercion', 'atar una cotización que ya era de otro tramo', ATAR, '  if q.id is null or q.leg_id is not null or q.purged_at is not null then raise exception', '  if q.id is null or q.purged_at is not null then raise exception', true],
   ['tarifaSoloInsercion', 'control: tramo_atar_cotizacion tal cual (la excepción de 9w-3)', LE, ANCLA, extra('select tramo_atar_cotizacion($1, $2)'), false],
   // Revisión de 9w-3 (Fable): el modo de entrega, el repartidor de ESE tramo y que no cancele el envío.
   ['tramoConEstadoValido', 'el repartidor elige «en la puerta» (se salta el código)', MIG, "p_role not in ('requester', 'counterpart', 'business', 'admin') then raise", "p_role not in ('requester', 'counterpart', 'business', 'admin', 'driver') then raise", true],
