@@ -45,7 +45,7 @@ equipo de To'Latino. Versión: 5 dic 2026. Audiencia: equipo. Tema: equipo._
 - **Por qué está en pausa** (el 360° lo muestra). Si su alta de independiente está en pausa, dice por qué. Que la pausa sea por su **verificación de antecedentes**
   solo lo ve quien tiene **Confianza › ver**; para los demás, esa pausa y la de un documento salen igual: «En pausa por sus papeles» (no se deduce
   cuál fue). Quien tiene Confianza ve también qué documento falta.
-- **Retirar una verificación** (hoy se hace sin botón: no está en el 360°). Solo con **Confianza › aprobar**, de una persona de tu ciudad, nunca la
+- **Retirar una verificación** (todavía sin botón en el Super Admin: el servidor ya lo permite, pero hoy no se puede hacer desde una pantalla). Solo con **Confianza › aprobar**, de una persona de tu ciudad, nunca la
   tuya (ni la de una cuenta que se juntó con la tuya) y con motivo; queda «cancelada» y en la auditoría. Para volver a recibir viajes como
   independiente necesita otra verificación.
 
@@ -97,7 +97,7 @@ Las entregas de los **envíos del mercado** (M-…) salen igual en Repartidores 
 - **Why they are paused** (the 360° shows it). If their independent sign-up is paused, it says why. That the pause is for their **background check**
   is only seen by whoever has **Trust › view**; for everyone else, that pause and one for a document show the same: «Paused for their paperwork»
   (you cannot tell which one it was). Whoever has Trust also sees which document is missing.
-- **Withdrawing a check** (today it has no button: it is not in the 360°). Only with **Trust › approve**, for a person in your city, never your own (nor
+- **Withdrawing a check** (no button in the Super Admin yet: the server already allows it, but today it cannot be done from a screen). Only with **Trust › approve**, for a person in your city, never your own (nor
   one from an account merged with yours) and with a reason; it becomes «cancelled» and goes into the audit log. To get trips as an independent
   again they need a new check.
 

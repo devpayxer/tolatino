@@ -10,7 +10,7 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
 - **Lo que ganas por cada entrega** lo fija la tarifa de tu ciudad **antes** de que aceptes: el pago del viaje que ves en la oferta es el que entra a tu
   saldo cuando entregas. Lo calcula el servidor; nadie lo cambia después.
 - **Las propinas son 100 % tuyas.** To'Latino no se queda con nada de una propina. Solo la recibe quien llevó ese pedido.
-- **Si cancelan un Mandao con el pedido en camino**, el cargo de cancelación de la tarifa va entero a ti y aparece en tu saldo. Si lo que no se pudo entregar tiene que regresar, el viaje dice **Por confirmar** hasta que el pago de esa vuelta se asienta en tu libro.
+- **Si cancelan un Mandao con el repartidor ya en camino a recoger** (antes de «Recogí»; ya recogido no se puede cancelar), el cargo de cancelación de la tarifa va entero a ti y aparece en tu saldo. Si lo que no se pudo entregar tiene que regresar, el viaje dice **Por confirmar** hasta que el pago de esa vuelta se asienta en tu libro.
 - **Tu saldo es la suma de tus movimientos.** Cada entrega, propina, pago o ajuste es un movimiento que nunca se borra ni se cambia. Si hay un error se
   corrige con otro movimiento que dice por qué.
 - **El pago del lunes.** Cada lunes To'Latino te manda todo lo disponible de la semana anterior a tu banco. Llega en 1 a 2 días hábiles. Recibes un
@@ -29,7 +29,7 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
 - **Si trabajas en el equipo de un negocio (fijo),** a ti te paga tu negocio **fuera de la app**: no hay saldo ni «Cobrar ahora» y lo de tu negocio no
   entra a un libro de To'Latino. Ganancias te enseña **Acordado hoy** y **Acordado esta semana**: lo que corresponde según lo que aceptaste con tu
   negocio, con sus **entregas** y **propinas**. **No es un pago hecho:** es lo acordado, y te lo paga tu negocio. Cada cifra la suma el servidor y cada
-  entrega vale **lo que estaba acordado en el momento de entregarla**: si tu negocio cambia lo acordado, lo ya entregado no cambia. Una entrega que
+  entrega vale **lo que estaba acordado en el momento de entregarla**: si tu negocio cambia lo acordado, lo ya entregado no cambia. Un viaje que terminó **Devuelto** también cuenta como entrega. Una entrega que
   hiciste cuando todavía no había nada acordado se cuenta aparte («1 sin acordado») y no suma. Por negocio ves lo acordado por entrega, cada cuánto se
   paga y lo de la semana. Mientras no tengas nada acordado vigente, Ganancias solo cuenta tus **entregas** y **propinas**.
 - **Un reclamo en un viaje.** Si el equipo de To'Latino te reclama una parte de un viaje (por ejemplo, un pedido incompleto), el viaje en Ganancias
@@ -63,10 +63,17 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
 - **¿Cuánto cuesta «Cobrar ahora»?** Lo ves antes de confirmar. El pago del lunes no tiene cargo.
 - **¿Qué día llega el pago del lunes?** Sale el lunes y llega en 1 a 2 días hábiles, según tu banco.
 
+## Notas para el equipo: lo que todavía no está conectado (5 dic)
+<!-- solo-equipo -->
+- **El pago del viaje no se cobra todavía al «Recogí»** ni se crea el cobro de la **vuelta** al devolver (LAUNCH 9w-12, «Ganaste del independiente»). Mientras
+  tanto, un viaje del independiente queda **Por confirmar** y no entra a su saldo, y su propina tampoco (se cobra solo cuando el pago del viaje ya está
+  cobrado). Lo que sí entra hoy: el cargo de cancelación de un Mandao con el repartidor en camino a recoger. Lo de arriba describe cómo funciona cuando
+  eso quede conectado; no se le dice a nadie una fecha.
+
 ## English
 
 _Screens: `/repartidor` › Earnings (your balance, what is available, your activity and «Cash out now») and › Account › Payouts. Independent
-drivers (those who work on their own, not a business's team). Version: Dec 4, 2026._
+drivers (those who work on their own, not a business's team). Version: Dec 5, 2026._
 
 ### What it does
 - **Still off:** it turns on by city when independent delivery opens.
@@ -75,7 +82,7 @@ drivers (those who work on their own, not a business's team). Version: Dec 4, 20
 - **What you earn per delivery** is set by your city's rate **before** you accept: the trip pay you see in the offer is what goes into your balance when
   you deliver. The server calculates it; nobody changes it afterwards.
 - **Tips are 100% yours.** To'Latino keeps nothing from a tip. Only the driver who carried that order gets it.
-- **If a Mandao is canceled with the order on the way**, the rate's cancellation fee goes to you in full and shows in your balance. If what could not be delivered has to come back, the trip says **To confirm** until the pay for that return is posted to your ledger.
+- **If a Mandao is canceled with the driver already on the way to pick it up** (before «Picked up»; once picked up it cannot be canceled), the rate's cancellation fee goes to you in full and shows in your balance. If what could not be delivered has to come back, the trip says **To confirm** until the pay for that return is posted to your ledger.
 - **Your balance is the sum of your activity.** Every delivery, tip, payout or adjustment is an entry that is never deleted or changed. A mistake is
   fixed with another entry that says why.
 - **Monday payout.** Every Monday To'Latino sends everything available from the previous week to your bank. It arrives in 1 to 2 business days. You get
@@ -95,7 +102,7 @@ drivers (those who work on their own, not a business's team). Version: Dec 4, 20
   business's pay does not go into a To'Latino ledger. Earnings shows **Agreed today** and **Agreed this week**: what corresponds to what you accepted
   with your business, with your **deliveries** and **tips**. **It is not a payment made:** it is what was agreed, and your business pays it. The server
   adds up each figure and each delivery is worth **what was agreed at the moment you delivered it**: if your business changes what was agreed,
-  what you already delivered does not change. A delivery you made when nothing was agreed yet is counted apart ("1 with no agreement") and adds
+  what you already delivered does not change. A trip that ended **Returned** also counts as a delivery. A delivery you made when nothing was agreed yet is counted apart ("1 with no agreement") and adds
   nothing. By business you see what was agreed per delivery, how often it is paid and this week's total. While you have nothing agreed in force,
   Earnings only counts your **deliveries** and **tips**.
 - **A claim on a trip.** If the To'Latino team claims part of a trip from you (for example, an incomplete order), the trip in Earnings says **claim

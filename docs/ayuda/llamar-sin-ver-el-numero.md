@@ -32,6 +32,7 @@ otro teléfono, la llamada no se reconoce.
 | Ya llamaste todo lo que se puede en este viaje | Hasta **6 llamadas por persona** en cada viaje. Después: «Ya hiciste las llamadas de este viaje. Escríbele por la app.» |
 | El viaje ya se entregó o se canceló | El botón desaparece y, si tocas uno viejo: «Este viaje ya no está activo.» |
 | Tu link está vencido, es de otro teléfono o lo quitaron | «Este link ya no sirve.» |
+| Tu link es de **Compartir** (solo para seguir el envío) | No tiene botón de llamar: solo llaman quien recibe y quien entrega, desde su propio link. |
 | Tu cuenta no tiene un teléfono verificado | «Tu cuenta no tiene un teléfono verificado.» Verifica tu teléfono en tu cuenta. |
 | El repartidor no contesta | La llamada termina sin conectar. Escríbele por la app. |
 | El botón no aparece | Llamar está apagado en tu ciudad, el viaje no está activo, o se llegó al **tope de gasto del mes** (hasta el mes siguiente). Siempre quedan los mensajes de la app. |
@@ -95,6 +96,7 @@ From another phone the call is not recognized.
 | You already made all the calls allowed on this trip | Up to **6 calls per person** on each trip. After that: "You already made this trip's calls. Message them in the app." |
 | The trip was already delivered or cancelled | The button disappears and, if you tap an old one: "This trip is no longer active." |
 | Your link is expired, belongs to another phone or was removed | "This link no longer works." |
+| Your link is a **Share** link (only to follow the delivery) | It has no call button: only whoever receives and whoever hands over can call, from their own link. |
 | Your account has no verified phone | "Your account doesn't have a verified phone." Verify your phone in your account. |
 | The driver does not answer | The call ends without connecting. Message them in the app. |
 | The button does not show | Calling is off in your city, the trip is not active, or the **monthly spending cap** was reached (until next month). The in-app messages are always there. |

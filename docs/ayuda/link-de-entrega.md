@@ -3,12 +3,12 @@
 _Pantallas: el link que recibe la otra persona de un Mandao o el cliente de un Envío de un negocio (`/envio/…`), y de dónde sale: To'Latino › Mandao (**Reenviar link**, **Compartir**) y Panel › Envíos. Sin cuenta. Teléfono. Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
-Cuando alguien te manda algo con To'Latino, recibes un **link** (por mensaje de texto) para ver el envío **sin crear una cuenta ni bajar la app**.
+Cuando alguien te manda algo con To'Latino, recibes un **link** (en un Mandao te llega por mensaje de texto; en un Envío, te lo manda el negocio) para ver el envío **sin crear una cuenta ni bajar la app**.
 Lo ves igual en el teléfono y en la computadora.
 - **Qué ves:** quién te lo manda (su nombre corto, o el negocio), qué es, la hora o la ventana, y los pasos del envío con su estado (Buscando
   repartidor · Recogido · En camino · Entregado). El nombre del repartidor y su vehículo salen **solo mientras lleva tu envío**.
-- **Tu código para recibir:** un código de 4 números que le dices al repartidor cuando tienes lo tuyo en la mano. Si lo manda otra persona, el repartidor
-  también te enseña el suyo: entrégale solo si coincide.
+- **Tu código para recibir:** un código de 4 números que le das al repartidor cuando llega con lo tuyo. Si eres tú quien
+  entrega (el repartidor pasa por tu casa), él te enseña el número del Mandao: entrégale solo si coincide con el de tu link.
 - **Poner tu dirección y tu hora, si te lo dejaron:** quien lo pidió puede dejarte escoger **dónde** te lo llevan y **cuándo** (una ventana de hasta 2
   horas). Lo haces desde el link y tocas **Confirmar**. Hasta entonces el envío espera.
 - **Llamar al repartidor:** el botón del teléfono llama sin que ninguno vea el número del otro (mira «Llamar al repartidor sin ver su número»).
@@ -17,7 +17,7 @@ Lo ves igual en el teléfono y en la computadora.
 
 ## Cómo se usa
 1. Abre el link del mensaje. No te pide nada para entrar.
-2. Si falta tu dirección o tu hora, escríbelas y toca **Confirmar**. Te avisamos cuando el repartidor salga.
+2. Si falta tu dirección o tu hora, escríbelas y toca **Confirmar**. El link se pone al día solo: ahí ves cuando sale el repartidor.
 3. Cuando llegue, dale tu código (o compáralo con el que te enseña).
 4. Al terminar ves **Entregado** (o **Devuelto** si nadie recibió). En un Mandao, el link te invita a bajar To'Latino si también quieres mandar algo.
 
@@ -39,21 +39,27 @@ Lo ves igual en el teléfono y en la computadora.
 
 **¿Por qué mi link «ya no abre»?** Porque venció, lo abriste primero en otro teléfono, o quien lo pidió mandó uno nuevo. Pídele que lo reenvíe.
 
-**¿Quién ve las fotos del envío?** Quien lo pidió, tú en tu link y To'Latino. Son privadas.
+**¿Quién ve las fotos del envío?** Son privadas: las ve quien lo pidió y To'Latino. En tu link no salen fotos.
 
 **¿Puedo cambiar la dirección después?** No desde el link: se pone una vez. Avísale a quien lo pidió.
 
 **¿Dónde veo el estado de un Mandao que yo pedí?** En To'Latino › Mandao. Mira «Mandao: mandar algo de persona a persona».
 
+## Notas para el equipo (5 dic)
+<!-- solo-equipo -->
+- Hoy el link solo lo crea **Mandao** (Reenviar link, Compartir). El de un Envío de negocio sale de Panel › Envíos, que todavía no tiene pantalla
+  (LAUNCH 9w-10). El botón «Llamar» del link sale solo donde el servidor deja llamar (`tramosParaLlamarDesdeLink`, la regla de
+  `llamada_intentar_link`): en el de **Compartir** nunca (guardián `linkLlamaSoloDondeVale`).
+
 ## English
 
 ### What it does
-When someone sends you something with To'Latino, you get a **link** (by text message) to see the delivery **without creating an account or installing the
+When someone sends you something with To'Latino, you get a **link** (for a Mandao it comes by text message; for a Delivery, the business sends it to you) to see the delivery **without creating an account or installing the
 app**. It looks the same on a phone and on a computer.
 - **What you see:** who is sending it (their short name, or the business), what it is, the time or window, and the delivery steps with their status
   (Finding a driver · Picked up · On the way · Delivered). The driver's name and vehicle show **only while they are carrying your delivery**.
-- **Your code to receive:** a 4-digit code you tell the driver when you have your item in hand. If someone else is sending it, the driver also shows you
-  theirs: hand it over only if it matches.
+- **Your code to receive:** a 4-digit code you give the driver when they arrive with your item. If you are the one handing
+  it over (the driver comes to your place), they show you the Mandao number: hand it over only if it matches the one on your link.
 - **Setting your address and time, if you were allowed:** whoever ordered can let you choose **where** it is brought and **when** (a window of up to 2
   hours). You do it from the link and tap **Confirm**. Until then the delivery waits.
 - **Calling the driver:** the phone button calls without either of you seeing the other's number (see "Call the driver without seeing their number").
@@ -62,7 +68,7 @@ app**. It looks the same on a phone and on a computer.
 
 ### How to use it
 1. Open the link in the message. It asks nothing to get in.
-2. If your address or time is missing, enter them and tap **Confirm**. We let you know when the driver leaves.
+2. If your address or time is missing, enter them and tap **Confirm**. The link updates by itself: you see there when the driver leaves.
 3. When they arrive, give them your code (or compare it with the one they show you).
 4. When it ends you see **Delivered** (or **Returned** if nobody received). For a Mandao, the link invites you to get To'Latino if you also want to send something.
 
@@ -84,7 +90,7 @@ app**. It looks the same on a phone and on a computer.
 
 **Why does my link "no longer open"?** Because it expired, you opened it first on another phone, or whoever ordered sent a new one. Ask them to resend it.
 
-**Who sees the delivery photos?** Whoever ordered, you in your link and To'Latino. They are private.
+**Who sees the delivery photos?** They are private: whoever ordered and To'Latino see them. Your link shows no photos.
 
 **Can I change the address later?** Not from the link: it is set once. Tell whoever ordered.
 

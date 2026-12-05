@@ -36,7 +36,7 @@ cobra de To'Latino. Esta ayuda cuenta de dónde sale cada cosa; el detalle está
 | Se te vence un papel | Recibes avisos a los 30, 7 y 1 día. Si vence, pasas a **En pausa** y no recibes ofertas hasta subir el vigente. |
 | Tu estado es **Suspendido** | **Conectarme** no se puede tocar. Te mandamos el motivo y, si es temporal, hasta cuándo. |
 | Rechazas una oferta | No pasa nada: no pierdes puntos ni se te desconecta. |
-| Cancelan un Mandao con el pedido en camino | Quien lo pidió paga el cargo de cancelación y va **entero** a ti: aparece en tu saldo. |
+| Cancelan un Mandao con el repartidor ya en camino a recoger | Quien lo pidió paga el cargo de cancelación de la tarifa y va **entero** a ti: aparece en tu saldo. Ya recogido, un Mandao no se puede cancelar. |
 | Nadie recibe | Esperas 5 minutos en la puerta y lo llevas de vuelta al lugar de recogida, con una foto. El viaje queda **Por confirmar** hasta que el pago se asienta en tu saldo; nunca ves una cifra que nadie confirmó. |
 | Tus pagos están en pausa | Lo que ya va en camino sigue; lo nuevo espera. Escríbenos desde Ayuda. |
 | En tu ciudad no está abierto | El reparto independiente se enciende ciudad por ciudad: hasta entonces **To'Latino** no sale en Dónde trabajo. |
@@ -53,6 +53,13 @@ manda en minutos, con un cargo que ves antes de confirmar.
 **¿Puedo repartir para un negocio y para To'Latino?** Sí. Elige de dónde recibir pedidos en Inicio.
 
 **¿Por qué no me sale una oferta?** Porque no estás conectado, tu estado no es **Activo**, la oferta ya la tomó otra persona o no hay pedidos cerca.
+
+## Notas para el equipo: lo que todavía no está conectado (5 dic)
+<!-- solo-equipo -->
+- **El pago del viaje no se cobra todavía al «Recogí»** ni se crea el cobro de la **vuelta** al devolver (LAUNCH 9w-12, «Ganaste del independiente»). Mientras
+  tanto, un viaje del independiente queda **Por confirmar** y no entra a su saldo, y su propina tampoco (se cobra solo cuando el pago del viaje ya está
+  cobrado). Lo que sí entra hoy: el cargo de cancelación de un Mandao con el repartidor en camino a recoger. Lo de arriba describe cómo funciona cuando
+  eso quede conectado; no se le dice a nadie una fecha.
 
 ## English
 
@@ -91,7 +98,7 @@ To'Latino and are paid by To'Latino. This help says where each thing comes from;
 | A paper is about to expire | You get notices at 30, 7 and 1 day. If it expires, you become **Paused** and receive no offers until you upload the current one. |
 | Your status is **Suspended** | **Connect** cannot be tapped. We send you the reason and, if temporary, until when. |
 | You reject an offer | Nothing happens: you lose no points and are not disconnected. |
-| A Mandao is cancelled with the order on the way | Whoever ordered pays the cancellation fee and it goes **in full** to you: it shows in your balance. |
+| A Mandao is cancelled with the driver already on the way to pick it up | Whoever ordered pays the rate's cancellation fee and it goes **in full** to you: it shows in your balance. Once picked up, a Mandao cannot be cancelled. |
 | Nobody receives | You wait 5 minutes at the door and take it back to the pickup place, with a photo. The trip stays **To be confirmed** until the pay is posted to your balance; you never see a figure nobody confirmed. |
 | Your payouts are paused | What is already on its way continues; new ones wait. Write to us from Help. |
 | It is not open in your city | Independent delivery is turned on city by city: until then **To'Latino** does not show in Where I work. |

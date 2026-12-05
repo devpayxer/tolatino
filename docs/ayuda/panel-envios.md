@@ -1,6 +1,6 @@
 # Envíos del negocio · Business deliveries
 
-_Pantallas: Panel › Envíos (pedir un envío, seguirlo, «Ya está listo»), el link que recibe tu cliente (`/envio/…`) y To'Latino Repartidor. Teléfono y escritorio. Versión: 3 dic 2026. Audiencia: negocio. Tema: panel._
+_Pantallas: Panel › Envíos (pedir un envío, seguirlo, «Ya está listo»), el link que recibe tu cliente (`/envio/…`) y To'Latino Repartidor. Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 Con Envíos tu negocio manda a un repartidor a llevar o recoger algo de un cliente, aunque no sea un pedido de la app:
@@ -37,7 +37,12 @@ hasta 2 horas, o que tu cliente escoja la hora). Si tu cliente paga, en su link 
 ## Preguntas frecuentes
 **¿Uso mis propios repartidores?** Sí: tus repartidores fijos llevan los envíos de tu negocio; los independientes de To'Latino también pueden.
 
-**¿Quién ve las fotos?** Tu negocio, tu cliente en su link y To'Latino. Son privadas.
+**¿Quién ve las fotos?** Tu negocio y To'Latino. Son privadas: en el link de tu cliente no salen.
+
+## Notas para el equipo: lo que todavía no está (5 dic)
+<!-- solo-equipo -->
+- **Panel › Envíos todavía no tiene pantalla** (LAUNCH 9w-10, espera diseño): el servidor de los Envíos y el despacho ya están, pero hoy un negocio no
+  puede pedir un Envío, ni crear o reenviar el link de su cliente, ni ver sus fotos desde el panel. Hoy el link (`/envio/…`) solo lo crea Mandao.
 
 ## English
 
@@ -76,4 +81,4 @@ a window of up to 2 hours, or let your customer choose). If your customer pays, 
 ### FAQ
 **Can I use my own drivers?** Yes: your fixed drivers carry your business's deliveries; To'Latino independent drivers can too.
 
-**Who sees the photos?** Your business, your customer in their link and To'Latino. They are private.
+**Who sees the photos?** Your business and To'Latino. They are private: they do not show in your customer's link.

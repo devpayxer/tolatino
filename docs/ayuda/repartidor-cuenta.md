@@ -36,7 +36,7 @@ Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
 ## English
 
 _Screens: `/repartidor` › Account (**Where I work**, **Documents**, **Payouts**) and, with no team, **Join with a code**. Made for the phone.
-Version: Dec 4, 2026._
+Version: Dec 5, 2026._
 
 ### What it does
 - **Where I work.** Lists the places you receive orders from: **To'Latino** (if you deliver as an independent; what you earn goes to your balance) and
