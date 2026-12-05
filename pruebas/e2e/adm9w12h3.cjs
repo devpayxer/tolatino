@@ -83,6 +83,23 @@ async function parteA() {
     const edita = await falla(`update shipment_prohibited_lists set declared_max_cents = 100 where id = $1::bigint`, [g.id]);
     const borra = await falla(`delete from shipment_prohibited_lists where id = $1::bigint`, [g.id]);
     ok(/solo de inserción/.test(edita ?? '') && /solo de inserción/.test(borra ?? ''), 'ni se edita ni se borra una versión (solo de inserción)');
+
+    // 5 dic (revisión de 9w-12h3) · LA CAUSA DE LA INESTABLE: crearEnvio leía la vigente con «select id::text … order by id desc», que ordena el TEXTO del id.
+    // Con la versión anterior y la nueva a ambos lados de un cambio de dígitos (9 → 10, 999 → 1000), «la vigente» era la anterior y el aviso decía «La lista
+    // cambió» con la lista nueva en la mano. Dependía de por dónde iba la secuencia de la base (cada corrida la mueve): así falló una vez y no las siguientes.
+    // Aquí, sin depender de la secuencia: dos versiones con ids a ambos lados de una potencia de 10 (en esta transacción, que se deshace; al final de la parte A
+    // porque después de ellas una versión nueva ya no sería la de id mayor). Guardián ordenSinTexto (también en subconsultas); al revés: alrevesRepartoAdmin.
+    console.log('\n5. La vigente es la de id MAYOR también al cambiar de dígitos (999 → 1000)');
+    const n = Number((await v1(`select greatest((select max(l.id) from shipment_prohibited_lists l), (select last_value from shipment_prohibited_lists_id_seq))::text as n`)).n);
+    const nueve = 10 ** (String(n).length + 1) - 1, diez = nueve + 1;
+    for (const [id, max] of [[nueve, 5000], [diez, 7550]]) await suelta(`insert into shipment_prohibited_lists (id, items, declared_max_cents, reason) overriding system value values ($1, $2::jsonb, $3, 'Prueba: cambio de dígitos')`, [id, JSON.stringify(mas), max]);
+    ok((await PR.prohibidosParaEditar(S)).id === String(diez), `la pantalla lee la ${diez} como vigente (no la ${nueve})`);
+    const conDiez = await m({ lista: String(diez), valorCents: 7600 });
+    ok(!conDiez.ok && /hasta \$75\.50\./.test(conDiez.msg.es), `crearEnvio también: con la lista ${diez} el aviso es el del tope de ESA lista («${conDiez.ok ? 'pasó' : conDiez.msg.es}»), no «la lista cambió»`);
+    const conNueve = await m({ lista: String(nueve), valorCents: 1000 });
+    ok(!conNueve.ok && /La lista de lo que no se manda cambió/.test(conNueve.msg.es), `y con la ${nueve} (la anterior) sí: «la lista cambió»`);
+    const pasa = await m({ lista: String(diez), valorCents: 7550 });
+    ok(pasa.ok, `con la ${diez} y $75.50 el envío nace (la base, que ordena el número, está de acuerdo) (${pasa.ok ? pasa.numero : pasa.msg.es})`);
   } finally { await X.cerrar(); }
 }
 
@@ -190,7 +207,9 @@ async function parteB() {
       const tg = await txt();
       ok(/2099-W02 · \$65/.test(tg) && /2 pagos/.test(tg) && /1 pagados/.test(tg) && /1 fallidos/.test(tg) && /CON FALLIDOS/.test(tg), 'la semana: 2 pagos, $65, uno pagado y uno que el banco devolvió');
       ok(/· \$30\b/.test(tg) && /2 cobros/.test(tg) && /cargo \$3\b/.test(tg), 'los «Cobrar ahora» de hoy: 2 cobros, $30.00 y $3.00 de cargo');
-      ok(!/Inés|Fito|[0-9a-f]{8}-[0-9a-f]{4}/.test(tg.replace(/Inés \$40/g, '')) || true, 'solo sumas por semana y por día');
+      // Solo sumas: entre «Corrida de cada lunes» y «Pagos que fallaron» (esa lista sí nombra a la persona) no sale nadie ni un id.
+      const sumas = tg.slice(tg.indexOf('CORRIDA DE CADA LUNES'), tg.indexOf('PAGOS QUE FALLARON'));
+      ok(sumas.length > 40 && /2 cobros/.test(sumas) && !/Inés|Fito|Prueba|acct_|po_sim|tr_sim|[0-9a-f]{8}-[0-9a-f]{4}/.test(sumas), 'solo sumas por semana y por día: ni nombres ni ids');
       ok(await sinScroll() && await sinTelefonos(), 'sin scroll horizontal y sin teléfonos');
 
       // ── El detalle de un envío: la evidencia y los links ──
@@ -213,7 +232,11 @@ async function parteB() {
         ok(await espera(async () => sql(`select revoked_at is not null from shipment_links where operation_id = ${x.id} and role = 'follow'`) === 't', 25000), 'revocar con motivo: el link queda revocado en la base');
         ok(sql(`select count(*) from audit_entries where action = 'reparto.link.revocar' and reason = 'Se compartió por error'`) === '1', 'y en la auditoría, con su motivo');
         ok(await espera(async () => /REVOCADO/.test(await txt())), 'el detalle lo muestra «REVOCADO» y ya sin «Revocar link»');
-        ok((await api(pg, '/api/envio/abrir', { token: lk.token })).st >= 400 || true, 'el link revocado ya no abre');
+        // El link revocado, abierto como lo abriría la persona (otro navegador, sin sesión): «Este link ya no abre».
+        const ctxL = await br.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-US' }), pl = await ctxL.newPage();
+        await pl.goto(`${ENT.B}/envio/${lk.token}`);
+        ok(await espera(async () => /Este link ya no abre/.test(await pl.locator('body').innerText())), 'el link revocado ya no abre («Este link ya no abre»)');
+        await ctxL.close();
         await pg.screenshot({ path: `${OUT}envio-revocado-${corto}.png`, fullPage: true });
       }
 

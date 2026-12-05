@@ -40,7 +40,7 @@ export type EventoTramo = { id: string; de: string | null; a: string; quien: str
 export type CobroTramo = { id: string; clase: string; monto: number; devuelto: number; estado: string; repartidor: string | null; simulado: boolean };
 /* 9w-12h3 · La evidencia del tramo: la foto al recoger, en la puerta y al devolver (privadas) y el código verificado (sin su valor). `foto` es el id del medio
    (se abre por /api/entrega/foto/<id>, que revisa permiso y ciudad y deja el renglón de auditoría); `purgada`: el barrido ya la quitó (pasados los días de
-   Configuración › Entrega). */
+   Configuración › Entrega) o el medio ya no está: sin «Ver foto» que daría 404 (revisión de 9w-12h3). */
 export type PruebaTramo = { id: string; tipo: "recogida" | "codigo" | "puerta" | "devuelto"; foto: string | null; purgada: boolean; repartidor: string | null; en: string };
 export type TramoAdmin = {
   id: string; seq: number; estado: string; desde: string; repartidor: string | null; repartidorId: string | null; pagoRepartidor: number | null; cargoCliente: number | null;
@@ -92,7 +92,7 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
     llamadasDeTramos(s, ids),
     // 9w-12h3 · La evidencia: una consulta para todos los tramos (con su tope por tramo: son 4 clases como mucho, una por tramo y clase).
     db().query<PruebaTramo & { tramo: string }>(
-      `select p.leg_id::text as tramo, p.id::text, p.kind as tipo, p.media_id::text as foto, (m.id is not null and (m.purged_at is not null or m.status <> 'visible')) as purgada, d.display_name as repartidor, ${ISO("p.at")} as en
+      `select p.leg_id::text as tramo, p.id::text, p.kind as tipo, p.media_id::text as foto, (p.media_id is not null and (m.id is null or m.purged_at is not null or m.status <> 'visible')) as purgada, d.display_name as repartidor, ${ISO("p.at")} as en
          from delivery_leg_proofs p left join media m on m.id = p.media_id left join delivery_drivers d on d.id = p.driver_id and (d.business_id is not null or d.kind = 'independent') where p.leg_id = any($1::bigint[]) order by p.leg_id, p.id`, [ids]),
     // Los links del envío: lo más nuevo primero y con tope (un envío tiene pocos; el tope cuida el caso raro de uno que se reenvía mucho).
     db().query<LinkEnvio>(

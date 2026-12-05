@@ -6516,7 +6516,7 @@ const guardianes = {
      verde en una base nueva y rojo en la principal porque su ayudante ordenaba por «id» siendo «id::text» (el ayudante de las llamadas de un tramo,
      pruebas/lib/llamada-prueba.cjs): con los ids de la principal (más dígitos que los de una base recién hecha, p. ej. 999 → 1000) la «última» llamada era
      otra. Una prueba que depende de cuántos dígitos tiene un id depende del estado de la base. Las 42 consultas de pruebas/ y scripts/ con la misma
-     forma, calificadas («order by tabla.id»). Al revés: alrevesLlamada. */
+     forma, calificadas («order by tabla.id»). 5 dic (revisión de 9w-12h3): también dentro de una subconsulta. Al revés: alrevesLlamada y alrevesRepartoAdmin. */
   ordenSinTexto() {
     const G = "ordenSinTexto";
     for (const x of archivos.filter((f) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(f) || /^(pruebas|scripts)\/.*\.[cm]?js$/.test(f))) {
@@ -6529,6 +6529,15 @@ const guardianes = {
         for (const m of sel[1].matchAll(/(?:^|,)\s*(?:\w+\.)?(\w+)::text(?:\s+as\s+"?(\w+)"?)?\s*(?=,|$)/g)) {
           const nom = m[2] ?? m[1];   // la columna de salida se llama como el alias (o como la columna, sin alias)
           if (new RegExp(`(^|,)\\s*${nom}\\b(?!\\.)`).test(ob)) falla(G, x, 0, `«order by ${nom}» ordena el TEXTO de ${m[1]}::text (100 antes que 98): califica la columna`);
+        }
+      }
+      // 5 dic (revisión de 9w-12h3) · También la SUBCONSULTA «(select id::text from … order by id desc limit 1)»: la de arriba solo miraba el primer select y el
+      // último «order by» de la consulta. crearEnvio y la plantilla del «cada semana» leían así la lista de prohibidos VIGENTE: con las versiones 999 y 1000,
+      // «la vigente» era la 999 (el trigger, que ordena el número, decía 1000) y nadie podía pedir un Envío ni un Mandao. Es lo que hizo INESTABLE a adm9w12h3.
+      for (const sq of (sinComent(x).match(/`[^`]*`/g) ?? []).join("\n").matchAll(/\(\s*select\s+([^()]*?)\s+from\s+[^()]*?\border by\s+([^()]*?)(?:\blimit\b|\bfor update\b|\))/gi)) {
+        for (const m of sq[1].matchAll(/(?:^|,)\s*(?:\w+\.)?(\w+)::text(?:\s+as\s+"?(\w+)"?)?\s*(?=,|$)/g)) {
+          const nom = m[2] ?? m[1];
+          if (new RegExp(`(^|,)\\s*${nom}\\b(?!\\.)`).test(sq[2])) falla(G, x, 0, `subconsulta «(select ${m[0].replace(/^,?\s*/, "")} … order by ${nom})» ordena el TEXTO (999 antes que 1000): califica la columna`);
         }
       }
     }
@@ -26638,7 +26647,8 @@ const guardianes = {
      cambia, guarda quién y el motivo en la fila (solo inserción) y lo pasa a auditar (reason: m); ningún otro archivo de apps/ inserta en
      shipment_prohibited_lists. (2) crearEnvio no trae un tope fijo: solo el techo legal (VALOR_TECHO_CENTS) y el tope de la lista vigente (enc.max).
      (3) lib/reparto-links-admin.ts: revocarLinkEquipo pide «Transacciones › aprobar», el motivo (3 a 200), acota a las ciudades del rol, bloquea la fila y
-     audita con el motivo; la única otra escritura de revoked_at del equipo no existe (solo lib/reparto-envios.ts, por quien pide). Al revés: alrevesRepartoAdmin. */
+     audita con el motivo; la única otra escritura de revoked_at del equipo no existe (solo lib/reparto-envios.ts, por quien pide: revocarLink no tiene rama
+     del equipo, revisión de 9w-12h3). Al revés: alrevesRepartoAdmin. */
   prohibidosYLinksDelEquipo() {
     const G = "prohibidosYLinksDelEquipo", LP = "apps/web/lib/reparto-prohibidos.ts", LK = "apps/web/lib/reparto-links-admin.ts", RE = "apps/web/lib/reparto-envios.ts";
     for (const f of archivos.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== LP)) {
@@ -26672,6 +26682,9 @@ const guardianes = {
     }
     for (const f of archivos.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== LK && x !== RE)) if (/update shipment_links set revoked_at/.test(sinComent(f))) falla(G, f, 0, `solo ${RE} (quien pide) y ${LK} (el equipo, con motivo) revocan un link`);
     const t = existsSync(RE) ? sinComent(RE) : "";
+    // 5 dic (revisión de 9w-12h3) · revocarLink es de quien pide o su negocio: el equipo no tiene una segunda puerta sin motivo, sin auditoría y sin «lo suyo».
+    const rl = parte(t, "revocarLink");
+    if (!rl || /\bstaff\b|puede\(/.test(rl)) falla(G, RE, 0, "revocarLink: solo quien pide o su negocio; el equipo revoca por revocarLinkEquipo (motivo, auditoría y nunca sobre lo suyo)");
     if (/\bVALOR_MAX_CENTS\b/.test(t) || !/\bVALOR_TECHO_CENTS\b/.test(t) || !/if \(valor > enc\.max\)/.test(t)) falla(G, RE, 0, "crearEnvio: el tope del valor declarado sale de la lista vigente (enc.max); solo el techo legal va fijo (VALOR_TECHO_CENTS)");
   },
 

@@ -61,6 +61,10 @@ const casos = [
   ['prohibidosYLinksDelEquipo', 'revocar sin «Transacciones › aprobar»', LKA, 'if (!s.puede("tx", "aprobar")) return no("Tu rol no revoca links."', 'if (!s.puede("tx", "ver")) return no("Tu rol no revoca links."', true],
   ['prohibidosYLinksDelEquipo', 'revocar sin acotar a las ciudades del rol', LKA, 'or k.city_id = any($2::text[])) for update of k', 'or k.city_id is not null) for update of k', true],
   ['prohibidosYLinksDelEquipo', 'revocar sin auditar el motivo', LKA, 'after: { revocado: true }, reason: m });', 'after: { revocado: true } });', true],
+  ['prohibidosYLinksDelEquipo', 'el equipo vuelve a revocar por revocarLink (sin motivo ni auditoría)', RE, 'revocarLink(quien: { userId: string; negocio?: string | null }', 'revocarLink(quien: { userId: string; negocio?: string | null; staff?: Staff | null }', true],
+  // 5 dic (revisión de 9w-12h3) · ordenSinTexto también en una subconsulta: «la vigente» de la lista de prohibidos por el texto (999 antes que 1000).
+  ['ordenSinTexto', 'la lista vigente por el texto de su id (subconsulta)', RE, '(select l.id::text from shipment_prohibited_lists l order by l.id desc limit 1) as lista', '(select id::text from shipment_prohibited_lists order by id desc limit 1) as lista', true],
+  ['ordenSinTexto', 'control: la subconsulta con otro nombre de salida ordena el número', RE, '(select l.id::text from shipment_prohibited_lists l order by l.id desc limit 1) as lista', '(select id::text as vigente from shipment_prohibited_lists order by id desc limit 1) as lista', false],
   ['prohibidosYLinksDelEquipo', 'control: un comentario nombra el tope fijo', RE, 'export const VALOR_TECHO_CENTS', '// antes: VALOR_MAX_CENTS fijo\nexport const VALOR_TECHO_CENTS', false],
 ];
 const correr = (G) => {

@@ -36,7 +36,7 @@ export function Prohibidos({ vista }: { vista: VistaProhibidos }) {
   const cm = <PanelBloques bloques={[{ type: "head", eye: E2("LO QUE NO SE MANDA", "WHAT CAN'T BE SENT"), t: E2("Nueva versión", "New version"), onBack: () => { setConf(null); setRevisar(false); }, h1: desk ? 26 : 22 }]} />;
   const hecho = (m: string) => { setToast(m); setConf(null); setRevisar(false); router.refresh(); };
   const guardar = (): Confirmar => ({ titulo: E2("Guardar la lista nueva", "Save the new list"), cta: E2("Guardar", "Save"),
-    sub: E2("Es una versión nueva: la anterior se queda en el historial. Quien pida desde ahora lee la lista y la acepta otra vez; lo que ya se pidió se queda como se aceptó.", "It is a new version: the previous one stays in the history. Whoever requests from now on reads the list and accepts it again; what was already requested stays as it was accepted."),
+    sub: E2("Es una versión nueva: la anterior se queda en el historial. Quien pida desde ahora lee la lista y la acepta otra vez; lo que ya se pidió se queda como se aceptó. Los Mandaos de «cada semana» terminan en su próxima vuelta: la persona lo pide otra vez con la lista nueva.", "It is a new version: the previous one stays in the history. Whoever requests from now on reads the list and accepts it again; what was already requested stays as it was accepted. “Every week” errands end at their next run: the person requests it again with the new list."),
     plantillas: [E2("El abogado pidió agregar una cosa", "The lawyer asked to add an item"), E2("Se bajó el tope del valor declarado", "The declared value limit was lowered"), E2("Aclarar el texto de una cosa", "Clarify the wording of an item")], nota: "interna",
     hacer: (m) => prohGuardar(items, maxCents ?? -1, m, vista.id) });
 

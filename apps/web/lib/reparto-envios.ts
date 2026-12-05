@@ -172,9 +172,11 @@ export async function crearEnvio(quien: { userId: string; negocio?: string | nul
       ciudad = String(a.ciudad ?? "");
       if (!(await c.query(`select 1 from cities where id = $1`, [ciudad])).rowCount) return no("Elige tu ciudad.", "Choose your city.");
     }
+    // 5 dic (revisión de 9w-12h3) · La vigente por el NÚMERO (l.id): «select id::text … order by id» ordenaba el texto y con las versiones 999 y 1000 la
+    // «vigente» era la 999 (el trigger decía 1000): nadie podía pedir. Guardián ordenSinTexto (también en subconsultas).
     const enc = (await c.query<{ on: boolean; lista: string; max: number }>(
-      `select flag_en_ciudad($1, $2) as on, (select id::text from shipment_prohibited_lists order by id desc limit 1) as lista,
-              (select declared_max_cents from shipment_prohibited_lists order by id desc limit 1) as max`, [servicio === "envio" ? "reparto.envios" : "reparto.mandao", ciudad])).rows[0]!;
+      `select flag_en_ciudad($1, $2) as on, (select l.id::text from shipment_prohibited_lists l order by l.id desc limit 1) as lista,
+              (select l.declared_max_cents from shipment_prohibited_lists l order by l.id desc limit 1) as max`, [servicio === "envio" ? "reparto.envios" : "reparto.mandao", ciudad])).rows[0]!;
     if (!enc.on) return no("Esto todavía no está disponible en tu ciudad.", "This isn't available in your city yet.");
     if (enc.lista !== String(a.lista)) return no("La lista de lo que no se manda cambió. Léela y acéptala otra vez.", "The list of items that can't be sent changed. Read it and accept it again.");
     if (valor > enc.max) { const tope = (enc.max / 100).toFixed(enc.max % 100 ? 2 : 0); return no(`El valor declarado va hasta $${tope}.`, `The declared value goes up to $${tope}.`); }
@@ -405,15 +407,15 @@ export async function nuevoLink(quien: { userId: string; negocio?: string | null
   });
 }
 
-/* Revocar un link (quien pide, su negocio o el Super Admin). */
-export async function revocarLink(quien: { userId: string; negocio?: string | null; staff?: Staff | null }, numero: string, papel: "counterpart" | "origin" | "follow"): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+/* Revocar un link: quien pide o su negocio. 5 dic (revisión de 9w-12h3) · El equipo YA NO revoca por aquí: esta ruta no pedía motivo, no auditaba y no
+   miraba «lo suyo»; el equipo revoca solo por revocarLinkEquipo (lib/reparto-links-admin.ts). Guardián prohibidosYLinksDelEquipo. */
+export async function revocarLink(quien: { userId: string; negocio?: string | null }, numero: string, papel: "counterpart" | "origin" | "follow"): Promise<{ ok: true } | { ok: false; msg: Bi }> {
   if (!NUM_ENVIO.test(String(numero))) return no("Ese envío no existe.", "That delivery doesn't exist.");
-  const admin = !!quien.staff?.puede("tx", "aprobar");
   const n = (await db().query(
     `update shipment_links k set revoked_at = now(), revoked_by = $2::uuid from shipments s join operations o on o.id = s.operation_id
       where k.operation_id = s.operation_id and o.number = $1 and k.role = $3 and k.revoked_at is null
-        and ($5::boolean and (cardinality($6::text[]) = 0 or s.city_id = any ($6::text[])) or (case when $4::text is null then s.business_id is null and s.requested_by = $2::uuid else s.business_id = $4 end))`,
-    [numero, quien.userId, papel, quien.negocio ?? null, admin, quien.staff?.cities ?? []])).rowCount;
+        and (case when $4::text is null then s.business_id is null and s.requested_by = $2::uuid else s.business_id = $4 end)`,
+    [numero, quien.userId, papel, quien.negocio ?? null])).rowCount;
   return n ? { ok: true } : no("Ese link ya no está.", "That link is no longer there.");
 }
 

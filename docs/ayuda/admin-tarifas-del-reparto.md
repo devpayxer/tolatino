@@ -26,6 +26,7 @@ _Pantallas: Super Admin › Repartidores › Tarifas (y el 360° de un repartido
 - **Dos personas cambian la lista a la vez:** la segunda ve «Alguien cambió esta lista» y la abre de nuevo; nada se pisa.
 - **Subes el valor declarado de $100:** no se guarda; la base lo impone igual.
 - **Bajas el valor a $50 y alguien declara $60:** no pasa; el aviso le dice «hasta $50».
+- **Hay Mandaos de «cada semana»:** con la lista nueva terminan en su próxima vuelta (la persona recibe el aviso y lo pide otra vez aceptando la lista nueva). Lo que ya se pidió no cambia.
 
 ## Preguntas frecuentes
 - **¿Por qué no cambió una oferta que ya estaba en camino?** Porque se paga como se ofreció.
@@ -57,6 +58,7 @@ _Pantallas: Super Admin › Repartidores › Tarifas (y el 360° de un repartido
 - **Two people change the list at once:** the second sees “Someone changed this list” and opens it again; nothing is overwritten.
 - **You raise the declared value above $100:** it is not saved; the database enforces it too.
 - **You lower the value to $50 and someone declares $60:** it does not go through; the message says “up to $50”.
+- **There are “every week” errands:** with the new list they end at their next run (the person gets a notice and requests it again, accepting the new list). What was already requested does not change.
 
 ### FAQ
 - **Why did an offer already on its way not change?** It is paid as it was offered.
