@@ -29,10 +29,7 @@ function montar(B) {
   const T = cargar('apps/web/lib/reparto-tarifas.ts', { './db': B, './admin': { auditar: async () => {} },
     './ruta-servidor': { rutaServidor: async () => ({ metros: 3219, viajeMetros: 3219, viajeSegundos: 300 }), puntoValido: () => true }, './ruta': { puntoDelRepartidor: async () => null } });
   const CIF = cargar('apps/web/lib/cifrado.ts');
-  const E = cargar('apps/web/lib/reparto-envios.ts', { './db': B, './cifrado': CIF, './cuenta': { normalizarTelefono: normalizar }, './reparto-tarifas': T, './admin': {}, './ruta-servidor': {},
-    // 9w-11s · Tras la dirección por el link, un Mandao se retiene con su tarjeta (mandao-cliente.ts › trasLaDireccion): aquí no hay pago del Mandao (lo
-    // prueban mdo9w11s y alrevesMandaoCliente con pruebas/lib/mandao-prueba.cjs).
-    './mandao-cliente': { __esModule: true, trasLaDireccion: async () => {} } });
+  const E = cargar('apps/web/lib/reparto-envios.ts', { './db': B, './cifrado': CIF, './cuenta': { normalizarTelefono: normalizar }, './reparto-tarifas': T, './admin': {}, './ruta-servidor': {} });
   return { T, CIF, E };
 }
 

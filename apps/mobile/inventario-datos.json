@@ -23,7 +23,7 @@
       "propositos": ["cuenta", "funcionamiento", "seguridad", "avisos"],
       "ligado": true, "opcional": false,
       "apps": ["cliente", "negocio", "delivery", "checkin"],
-      "tablas": ["users.phone", "users.phone_verified_at", "otp_codes.phone", "business_members.phone", "delivery_drivers.phone", "job_applications.phone", "chat_threads.phone_shared_at", "phone_messages.phone_enc", "phone_messages.phone_hash", "door_staff.phone_enc", "door_staff.phone_hash", "door_staff.phone_last4", "compa_canal_consent.phone_hash", "sms_outbox.to_enc", "sms_outbox.to_hash", "sms_outbox.to_last4", "shipment_parties.phone_enc", "shipment_parties.phone_hash", "shipment_parties.phone_last2", "mandao_contacts.phone_enc", "mandao_contacts.phone_hash", "mandao_contacts.phone_last2"],
+      "tablas": ["users.phone", "users.phone_verified_at", "otp_codes.phone", "business_members.phone", "delivery_drivers.phone", "job_applications.phone", "chat_threads.phone_shared_at", "phone_messages.phone_enc", "phone_messages.phone_hash", "door_staff.phone_enc", "door_staff.phone_hash", "door_staff.phone_last4", "compa_canal_consent.phone_hash", "sms_outbox.to_enc", "sms_outbox.to_hash", "sms_outbox.to_last4", "shipment_parties.phone_enc", "shipment_parties.phone_hash", "shipment_parties.phone_last2"],
       "guarda": { "es": "Mientras tengas la cuenta. Los códigos de entrada vencen a los 10 minutos.", "en": "While you have the account. Sign-in codes expire after 10 minutes." }
     },
     {
@@ -59,7 +59,7 @@
       "propositos": ["funcionamiento"],
       "ligado": true, "opcional": true,
       "apps": ["cliente", "delivery"],
-      "tablas": ["user_addresses.street", "user_homes.address_id", "shipment_parties.street", "mandao_contacts.street"],
+      "tablas": ["user_addresses.street", "user_homes.address_id", "shipment_parties.street"],
       "guarda": { "es": "Mientras las tengas guardadas; las borras en Mi cuenta › Direcciones.", "en": "While you keep them saved; delete them in My account › Addresses." }
     },
     {

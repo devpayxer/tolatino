@@ -178,9 +178,6 @@ const ADM = '5705550199';
     // «replaced» y no «pending»: solo puede haber un pendiente por persona y tipo, y la prueba corre más de una vez sobre la misma cuenta.
     R(`insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on, status, replaced_at)
       values ('${UA}', 'hzl', 'license', 'privado/docs/${require('crypto').randomUUID()}.jpg', 'image/jpeg', 1000, current_date + 365, 'replaced', now())`);
-    // 5 dic (9w-11s) · El pago de un Mandao de la persona con sus dos ids internos de Stripe (pm, customer): mandaos_pagados.json trae su fila y «internas»
-    // tiene dónde buscar (con los triggers apagados, la llave al envío no se mira: la operación es la marca de tiempo, como el tramo de arriba).
-    R(`insert into mandao_orders (operation_id, city_id, user_id, pm, customer, tip_cents, seen_cents) values (${LEG}, 'hzl', '${UA}', 'pm_sim_n9u2_${RUN}', 'cus_n9u2${RUN}', 0, 100)`);
     // Las de código fijo (la base solo acepta su lista): la nota única no cabe; se comprueba que la COLUMNA no salga.
     R(`insert into business_members (business_id, kind, display_name, user_id, status, removed_reason, removed_at) values ('agua-hielo-cristal', '${kind}', 'Nota Interna', '${UA}', 'removed', 'declined', now())`);
     R(`insert into business_referrals (promoter_user_id, code, business_id, city_id, status, reason) values ('${UA}', '${COD}', '${NEG.id}', 'hzl', 'rechazado', 'auto_referido')`);

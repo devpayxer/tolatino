@@ -56,8 +56,6 @@ function lugarOk(l: Lugar | null | undefined): string | null {
   return null;
 }
 
-/* 9w-11s · El precio que la persona vio ya no vale (la tarifa cambió entre la cotización y el pago, o venció): mandao-cliente.ts lo reconoce y recotiza. */
-export const PRECIO_CAMBIO: Bi = { es: "El precio cambió. Revisa el nuevo antes de pagar.", en: "The price changed. Check the new one before paying." };
 /* Lo que la base dice, en palabras (ES/EN). Lo desconocido se relanza. */
 function motivo(e: unknown): Bi | null {
   const t = String((e as { message?: string })?.message ?? "");
@@ -91,10 +89,6 @@ function motivo(e: unknown): Bi | null {
     [/^tramo: el modo de entrega ya no cambia/, "La forma de entrega ya no cambia.", "The delivery method can't change anymore."],
     [/delivery_legs_uno_en_curso/, "Ese repartidor ya lleva otro viaje.", "That driver is already on another trip."],
     [/^link: /, "Este link ya no sirve.", "This link no longer works."],
-    // 9w-11s (0277): un precio que ya no vale (la tarifa cambió, venció o es de otro viaje) se vuelve a cotizar; cancelar con el repartidor en camino cobra.
-    [/^tramo: (?:la tarifa cambió|la cotización venció|esa cotización no se puede atar|la cotización es de otro)/, PRECIO_CAMBIO.es, PRECIO_CAMBIO.en],
-    [/^mandao: cancelar con el repartidor en camino/, "Un repartidor ya va en camino: cancelar tiene un cargo.", "A driver is already on the way: canceling has a fee."],
-    [/^tramo: quien lo pidió lo está cancelando/, "Quien lo pidió lo está cancelando: no lo recojas.", "The requester is canceling it: don't pick it up."],
   ];
   for (const [re, es, en] of M) if (re.test(t)) return { es, en };
   return null;
@@ -105,12 +99,8 @@ async function atrapa<T>(f: () => Promise<T>): Promise<T | { ok: false; msg: Bi 
 
 /* ── Crear ── */
 /* Un Envío (un negocio: quien.negocio, ya validado por la ruta) o un Mandao (una persona). La misma «clave» dos veces = un solo envío (doble toque). */
-/* 9w-11s · `o.cotizaciones`: las cotizaciones que la persona vio, una por tramo y en orden, se atan EN LA MISMA transacción (si una ya no vale —la tarifa
-   cambió, venció, es de otro viaje—, no nace nada: PRECIO_CAMBIO). `o.despues`: lo que el que llama guarda junto, en la misma transacción (el pago del
-   Mandao). Con la misma clave (ya existía) no se vuelve a atar ni a guardar. */
-export async function crearEnvio(quien: { userId: string; negocio?: string | null }, a: NuevoEnvio,
-  o: { cotizaciones?: string[] | null; despues?: ((c: Q, x: { id: string; tramos: string[] }) => Promise<void>) | null } = {}):
-  Promise<{ ok: true; numero: string; id: string; tramos: string[]; ya?: true } | { ok: false; msg: Bi }> {
+export async function crearEnvio(quien: { userId: string; negocio?: string | null }, a: NuevoEnvio):
+  Promise<{ ok: true; numero: string; id: string; tramos: string[] } | { ok: false; msg: Bi }> {
   const servicio: Servicio = quien.negocio ? "envio" : "mandao";
   if (!UUIDRE.test(String(quien.userId ?? ""))) return no("Entra a tu cuenta.", "Sign in to your account.");
   if (!TIPOS[servicio].includes(a?.tipo)) return no("Elige qué quieres hacer.", "Choose what you want to do.");
@@ -156,7 +146,7 @@ export async function crearEnvio(quien: { userId: string; negocio?: string | nul
   const r = await atrapa(() => tx(async (c) => {
     // La misma clave: el mismo envío (doble toque o red).
     const ya = (await c.query<{ id: string; number: string }>(`select id::text, number from operations where user_id = $1 and client_key = $2::uuid and kind in ('shipment', 'mandao')`, [quien.userId, a.clave])).rows[0];
-    if (ya) return { ok: true as const, ya: true as const, numero: ya.number, id: ya.id, tramos: (await c.query<{ id: string }>(`select id::text from delivery_legs where operation_id = $1::bigint order by seq`, [ya.id])).rows.map((x) => x.id) };
+    if (ya) return { ok: true as const, numero: ya.number, id: ya.id, tramos: (await c.query<{ id: string }>(`select id::text from delivery_legs where operation_id = $1::bigint order by seq`, [ya.id])).rows.map((x) => x.id) };
     let ciudad: string;
     if (servicio === "envio") {
       const b = (await c.query<{ city: string; geo: boolean }>(`select city_id as city, geo is not null as geo from businesses where id = $1`, [quien.negocio])).rows[0];
@@ -210,11 +200,6 @@ export async function crearEnvio(quien: { userId: string; negocio?: string | nul
                                       values ($1::bigint, $2, $3, $4, $5::bigint, $6, $7::bigint, $8) returning id::text`, [op.id, seq, ciudad, t[0], t[1], t[2], t[3], estado])).rows[0]!.id;
     const tramos = [await tramo(1, ida, espera ? "waiting_counterpart" : "scheduled")];
     if (vuelta) tramos.push(await tramo(2, [ida[2], ida[3], ida[0], ida[1]], "scheduled"));
-    if (o.cotizaciones) {
-      if (o.cotizaciones.length !== tramos.length || o.cotizaciones.some((q) => !ID.test(String(q)))) throw new Error("tramo: esa cotización no se puede atar");
-      for (const [i, t] of tramos.entries()) await c.query(`select (tramo_atar_cotizacion($1::bigint, $2::bigint)).id`, [t, o.cotizaciones[i]]);
-    }
-    if (o.despues) await o.despues(c, { id: op.id, tramos });
     return { ok: true as const, numero, id: op.id, tramos };
   }));
   return r;
@@ -432,25 +417,6 @@ export async function actuarLink(token: string, dispositivo: string, d: { lugar?
     if (Number.isNaN(desde.getTime()) || Number.isNaN(hasta.getTime()) || hasta <= desde || hasta.getTime() - desde.getTime() > 2 * 3_600_000) return no("La ventana es de hasta 2 horas.", "The window is up to 2 hours.");
   }
   const accion = d.lugar && d.ventana ? "address_time" : d.lugar ? "address" : d.ventana ? "time" : "confirm";
-  // 9w-11s · mandaoLejosNoSePide: la dirección que pone la otra persona tampoco pasa de la distancia máxima de la ciudad. Antes de guardarla, el servidor
-  // cotiza cada tramo que la toca con su otro punto (la ruta la mide él): muy lejos = no se guarda y se dice. (Una cotización de prueba que no se ata la
-  // purga el barrido.)
-  if (d.lugar) {
-    const L = (await db().query<{ ciudad: string; servicio: Servicio; soyRecogida: boolean; olat: number | null; olng: number | null }>(
-      `select l.city_id as ciudad, s.service as servicio, l.pickup_party_id = k.party_id as "soyRecogida",
-              st_y((case when l.pickup_party_id = k.party_id then l.dropoff else l.pickup end)::geometry) as olat,
-              st_x((case when l.pickup_party_id = k.party_id then l.dropoff else l.pickup end)::geometry) as olng
-         from shipment_links k join delivery_legs l on l.operation_id = k.operation_id and (l.pickup_party_id = k.party_id or l.dropoff_party_id = k.party_id)
-         join shipments s on s.operation_id = k.operation_id
-        where k.token_hash = $1 and k.device_hash = $2 and k.role = 'counterpart' and k.revoked_at is null and k.expires_at > now() and k.acted_at is null and l.quote_id is null
-        order by l.seq`, [sha(token), huella(`link:${dispositivo}`)])).rows;
-    for (const l of L) {
-      if (l.olat == null || l.olng == null) continue;
-      const otro = { lat: l.olat, lng: l.olng };
-      const q = await cotizar({ ciudad: l.ciudad, tipo: l.servicio, recogida: l.soyRecogida ? d.lugar.punto : otro, entrega: l.soyRecogida ? otro : d.lugar.punto });
-      if (!q.ok) return { ok: false as const, msg: q.msg };
-    }
-  }
   const r = await atrapa(() => tx(async (c) => {
     const k = (await c.query<{ op: string; parte: string }>(`select (x).operation_id::text as op, (x).party_id::text as parte from (select link_actuar($1, $2, $3) as x) y`,
       [sha(token), huella(`link:${dispositivo}`), accion])).rows[0]!;
@@ -477,9 +443,6 @@ export async function actuarLink(token: string, dispositivo: string, d: { lugar?
   if (!r.ok) return r;
   // El precio de los tramos que ya tienen sus dos puntos (después de la transacción: la ruta la mide el servidor).
   await cotizarTramos(r.op).catch(() => null);
-  // 9w-11s · Un Mandao cuya dirección puso la otra persona: ahora que tiene precio, se retiene con la tarjeta con la que se pagó y, si es «ahora», se busca
-  // repartidor (mandao-cliente.ts › trasLaDireccion; nunca lanza: lo que no salga queda dicho a quien lo pidió).
-  await (await import("./mandao-cliente")).trasLaDireccion(r.op).catch(() => null);
   return { ok: true };
 }
 
