@@ -2,6 +2,7 @@ import "server-only";
 import { cfgSql } from "./config";
 import { db } from "./db";
 import { llamadaDisponible, type Papel } from "./llamada";
+import { moverTramo } from "./reparto-envios";
 
 /* 9w-12i1 · El viaje del repartidor en la puerta (plan repartidor-envios-mandao.md §3.6; revisión de seguridad 9w-12, B6; migración 0290). Lo decide la
    base: aquí solo se llama y se dice en palabras lo que respondió.
@@ -43,6 +44,7 @@ export function enPalabrasTramo(e: unknown): Bi | null {
     [/^tramo: ahora no se escribe/, "En este paso ya no se manda mensaje.", "Messages can't be sent at this step."],
     [/^tramo: se espera 5 minutos/, "Espera 5 minutos antes de volver con lo que llevas.", "Wait 5 minutes before taking it back."],
     [/^tramo: «Devuelto» exige la foto/, "Toma la foto al devolverlo.", "Take the photo when you return it."],
+    [/^tramo: el repartidor solo se niega al recoger/, "Solo puedes negarte a recoger cuando ya llegaste a la recogida y antes de tocar «Recogí».", "You can only refuse to pick up once you are at the pickup and before tapping \"Picked up\"."],
     [/^tramo: ya terminó/, "Ese viaje ya terminó.", "That trip already ended."],
     [/^tramo: paso inválido/, "Ese paso ya no se puede dar.", "That step can't be taken anymore."],
     [/^tramo: (?:ese viaje no es tuyo|no existe)/, "Ese viaje no existe.", "That trip doesn't exist."],
@@ -103,6 +105,55 @@ export async function nadieEnOrigen(userId: string, legId: string): Promise<Res>
     const A = await import("./avisos");
     if (x.servicio === "mandao") await A.avisar(x.uid, "mandao_nadie_origen", { numero: x.numero }, { href: `/mandao?n=${x.numero}`, ref: ["leg", String(legId)], unaVez: `nadie-origen:${legId}` }).catch(() => undefined);
     else if (x.negocio) await A.avisarNegocio(x.negocio, "biz_env_nadie_origen", { numero: x.numero }, { href: `/panel/${x.negocio}/hoy`, ref: ["leg", String(legId)], unaVez: `nadie-origen:${legId}` }).catch(() => undefined);
+  }
+  return { ok: true };
+}
+
+/* 9w-12k3 (auditoría de 9w, B-2; plan §3.8) · «No puedo recogerlo»: ya en la recogida («Llegué al lugar») el repartidor se niega a llevar algo prohibido o abierto, con
+   su motivo (de 3 a 120 letras). La base solo lo deja desde «at_pickup» y de su propio tramo (tramo_mover: «cancelled» del papel «driver»); el envío queda cancelado
+   (la ida no se entregó: la vuelta programada se cancela sola), se SUELTA lo retenido de todos sus tramos (sinRepartidorDetalle, con el candado del tramo; la red del
+   barrido, canceladosPorSoltar, lo reintenta) y se abre la incidencia del equipo (cola «entrega», prioridad alta) para que una persona decida lo que sigue. A
+   quien lo pidió (o al negocio) se le dice, sin cobrarle nada. El pago al repartidor «de una cancelación» (§3.8) NO se hace solo: lo decide el equipo desde la
+   incidencia (queda en LAUNCH). El paso ya hecho no se deshace si lo de después falla: se dice en el registro del servidor. */
+export async function negarseARecoger(userId: string, legId: string, motivo: string): Promise<Res> {
+  if (!UUIDRE.test(String(userId)) || !ID.test(String(legId))) return no("Ese viaje no existe.", "That trip doesn't exist.");
+  const nota = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+  if (nota.length < 3) return no("Escribe por qué no puedes recogerlo.", "Write why you can't pick it up.");
+  const x = (await db().query<{ op: string; uid: string; negocio: string | null; numero: string; servicio: string; ciudad: string; drv: string; nombre: string | null; estado: string; legs: string[] }>(
+    `select l.operation_id::text as op, s.requested_by::text as uid, s.business_id as negocio, o.number as numero, s.service as servicio, l.city_id as ciudad,
+            l.driver_id::text as drv, d.display_name as nombre, l.status as estado,
+            array(select x.id::text from delivery_legs x where x.operation_id = l.operation_id order by x.seq) as legs
+       from delivery_legs l join delivery_drivers d on d.id = l.driver_id join shipments s on s.operation_id = l.operation_id join operations o on o.id = l.operation_id
+      where l.id = $1::bigint and d.user_id = $2::uuid`, [legId, userId])).rows[0];
+  if (!x) return no("Ese viaje no existe.", "That trip doesn't exist.");
+  // Solo en la recogida: antes (aceptado) se suelta el viaje; después de «Recogí» ya no se niega (la base lo exige igual: tramo_mover; esto solo lo dice en palabras).
+  if (x.estado !== "at_pickup") return ["accepted", "searching", "offered"].includes(x.estado)
+    ? no("Solo puedes negarte cuando ya llegaste a la recogida. Si no vas a ir, suelta el viaje.", "You can only refuse once you are at the pickup. If you are not going, release the trip.")
+    : no("Ya lo recogiste o el viaje ya terminó: ya no puedes negarte. Si hay un problema, usa «Problema».", "You already picked it up or the trip ended: you can no longer refuse. If there is a problem, use \"Problem\".");
+  let r: Awaited<ReturnType<typeof moverTramo>>;
+  try { r = await moverTramo({ userId, papel: "driver" }, legId, "cancelled", { nota: `No pudo recogerlo: ${nota}` }); }
+  catch (e) { const m = enPalabrasTramo(e); if (m) return { ok: false, msg: m }; throw e; }
+  if (!r.ok) return r;
+  // De aquí en adelante el tramo YA quedó cancelado: nada de esto se deshace ni se lanza.
+  const falla = (que: string) => (e: unknown) => { console.error(`[reparto] negarse ${legId}: ${que}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return undefined; };
+  const { soltarTramoConCandado, SOLTAR_ESPERA_WEB_MS } = await import("./repartidor-ofertas");
+  for (const t of x.legs) await soltarTramoConCandado(t, { esperaMs: SOLTAR_ESPERA_WEB_MS }).catch(falla(`soltar ${t}`));
+  const quien = x.nombre?.trim() || "El repartidor";
+  const inc = await db().query<{ id: string }>(
+    `insert into delivery_incidents (operation_id, driver_user, driver_id, business_id, city_id, kind, note)
+     values ($1::bigint, $2::uuid, $3::bigint, $4, $5, 'otro', $6::jsonb)
+     on conflict (operation_id, kind) where operation_id is not null and status = 'open' do nothing returning id::text`,
+    [x.op, userId, x.drv, x.negocio, x.ciudad, JSON.stringify({
+      es: `${quien} no recogió el envío ${x.numero}: ${nota}. El envío quedó cancelado y lo retenido se soltó (no se cobró). Habla con quien lo pidió y decide si el repartidor recibe el pago de una cancelación.`,
+      en: `${quien} did not pick up delivery ${x.numero}: ${nota}. The delivery was canceled and the hold released (no charge). Talk to whoever requested it and decide whether the driver gets a cancellation payment.` })]).catch(falla("incidencia"));
+  const incId = inc?.rows[0]?.id ?? (await db().query<{ id: string }>(`select id::text from delivery_incidents where operation_id = $1::bigint and kind = 'otro' and status = 'open'`, [x.op]).catch(falla("incidencia abierta")))?.rows[0]?.id;
+  if (incId) await (await import("./repartidor-admin")).incidenciaACola(incId, true).catch(falla("cola"));
+  const A = await import("./avisos");
+  if (x.servicio === "mandao") {
+    const cargo = { es: "No se te cobró nada: el repartidor no pudo recoger lo que mandabas. Pídelo otra vez cuando quieras.", en: "You were not charged: the driver could not pick up what you were sending. Order it again whenever you like." };
+    await A.avisar(x.uid, "mandao_cancelado", { numero: x.numero, cargo }, { href: `/mandao?n=${x.numero}`, ref: ["leg", String(legId)], unaVez: `negarse:${legId}` }).catch(falla("aviso"));
+  } else if (x.negocio) {
+    await A.avisarNegocio(x.negocio, "biz_env_no_recogido", { numero: x.numero }, { href: `/panel/${x.negocio}/hoy`, ref: ["leg", String(legId)], unaVez: `negarse:${legId}` }).catch(falla("aviso"));
   }
   return { ok: true };
 }

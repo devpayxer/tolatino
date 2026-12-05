@@ -92,6 +92,8 @@ export type ArgsViaje = {
   paso: (a: PasoViaje) => void; navegar: (dir: string) => void; problema: Fn; terminar: Fn; seguir: Fn;
   // 9w-12i1 · Escribir (frase fija) o llamar desde el viaje, y «Nadie en el origen». La frase elegida y los toques; lo demás lo decide la base.
   frase: string | null; setFrase: (k: string | null) => void; escribir: Fn; llamar: (a: string) => void; nadieOrigen: Fn;
+  // 9w-12k3 (B-2) · «No puedo recogerlo»: el motivo (el mismo campo que «Soltar»), pedirlo, volver y mandarlo.
+  negando: boolean; pedirNegar: Fn; cancelarNegar: Fn; negar: Fn;
 };
 /* 9w-12i1 · Las frases fijas del viaje (las mismas del servidor, lib/repartidor-tramo.ts › FRASES_TRAMO y FRASES_DEL_PASO) y a quién se llama. */
 const FRASES_VIAJE = (E2: Tr): Record<string, string> => ({ afuera: E2("Llegué, estoy afuera.", "I'm here, I'm outside."), puerta: E2("Estoy en la puerta, ¿me abres?", "I'm at the door, can you open?"),
@@ -156,6 +158,14 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
     contactar();
     err(); sinCola();
     pasoSigue(E2("Recogí", "Picked up"), "check", !a.check || !lista, () => a.paso("picked_up"));
+    // 9w-12k3 (B-2, plan §3.8) · Algo prohibido o abierto: se niega a recogerlo, con su motivo. El envío se cancela, no se cobra y soporte lo revisa.
+    if (!a.negando) B.push({ type: "acts", items: [{ l: E2("No puedo recogerlo", "I can't pick it up"), v: "secondary", icon: "warning", off: a.pend, onClick: a.pedirNegar }] });
+    else {
+      B.push({ type: "group", k: E2("¿POR QUÉ NO LO RECOGES? · LO VE SOPORTE", "WHY CAN'T YOU PICK IT UP? · SUPPORT SEES IT") });
+      B.push({ type: "field", k: E2("TU MOTIVO", "YOUR REASON"), val: a.motivo, area: true, rows: 2, max: 120, count: `${a.motivo.length}/120`, onChange: (m: string) => a.setMotivo(m.slice(0, 120)) });
+      B.push({ type: "acts", items: [{ l: E2("No lo recojo", "I won't pick it up"), v: "primary", off: a.pend || a.motivo.trim().length < 3, onClick: a.negar }, { l: E2("Volver", "Back"), v: "secondary", onClick: a.cancelarNegar }] });
+      B.push({ type: "note", tone: "warn", icon: "info", t: E2("Se cancela el envío y a quien lo pidió no se le cobra. Úsalo con algo prohibido, abierto o que no es lo que dice. Soporte lo revisa contigo.", "The delivery is canceled and the requester is not charged. Use it for something prohibited, opened or not what it says. Support reviews it with you.") });
+    }
     probl();
   } else if (v.estado === "picked_up") {
     B.push({ type: "head", eye: `2 · ${E2("ENTREGAR", "DELIVER")} · ${eye}`, t: ent.nombre, s: ent.dir });

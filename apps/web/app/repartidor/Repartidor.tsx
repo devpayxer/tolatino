@@ -17,7 +17,7 @@ import type { MisPapeles } from "@/lib/repartidor-papeles";
 import type { Terminos } from "@/lib/repartidor-terminos";
 import { bloquesCobrar, bloquesCobros, bloquesCuenta, bloquesDocumentos, bloquesGanancias, bloquesMovimientos, bloquesTrabajo, bloquesViajes, textoTerminos } from "./cuenta-bloques";
 import { bloquesOferta, bloquesTurno, bloquesViaje, MOTIVOS_RECHAZO, ofertaDePedido, ofertaDeViaje, type OfertaVista, type PasoViaje } from "./turno-bloques";
-import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaso, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar } from "./acciones";
+import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaso, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar, repTramoNegarse } from "./acciones";
 import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
 import { guardarTurno, leerCola, guardarCola, type Cola } from "./sin-conexion/local";
 import { alCambiarRed, sinRed } from "@/lib/nativo/senal";
@@ -105,9 +105,9 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   const [rechazando, setRechazando] = useState<string | null>(null), [motivoR, setMotivoR] = useState("");
   const [unir, setUnir] = useState(false);
   const [check, setCheck] = useState(false), [fotoV, setFotoV] = useState<string | null>(null), [codV, setCodV] = useState(""), [subV, setSubV] = useState(false);
-  const [soltando, setSoltando] = useState(false), [motivoS, setMotivoS] = useState("");
+  const [soltando, setSoltando] = useState(false), [negando, setNegando] = useState(false), [motivoS, setMotivoS] = useState("");
   const [fraseV, setFraseV] = useState<string | null>(null);
-  useEffect(() => { setCheck(false); setFotoV(null); setCodV(""); setSoltando(false); setMotivoS(""); setFraseV(null); }, [viaje?.id, viaje?.estado]);
+  useEffect(() => { setCheck(false); setFotoV(null); setCodV(""); setSoltando(false); setNegando(false); setMotivoS(""); setFraseV(null); }, [viaje?.id, viaje?.estado]);
   // 8e · La ubicación durante la entrega. Empieza SOLO con el token que da el servidor en el paso que inicia la entrega («Voy por el pedido» o
   // «Recogí»), o al reanudarla si la app se cerró; para al marcar «Entregado» o cuando el servidor ya no tiene la entrega activa. La hoja previa
   // del permiso sale antes de que el sistema pregunte. Mientras hay entrega activa, la pantalla se queda encendida.
@@ -325,6 +325,8 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     vibrar("hecho"); setToast(E2("Lo dejaste en la puerta. Nuestro equipo lo revisa.", "You left it at the door. Our team reviews it.")); router.push(`/repartidor?v=${v.id}`); router.refresh();
   });
   const soltarViaje = () => viaje && run(() => repTramoSoltar(viaje.id, motivoS, new Date().toISOString()), E2("Lo soltaste. Se lo ofrecemos a otra persona.", "You released it. We offer it to someone else."), () => { setSoltando(false); router.push("/repartidor"); });
+  // 9w-12k3 (B-2) · «No puedo recogerlo»: en vivo (no se encola: cancela el envío y lo ve soporte); a la lista de viajes al terminar.
+  const negarViaje = () => viaje && run(() => repTramoNegarse(viaje.id, motivoS), E2("Listo. Cancelamos el envío y soporte lo revisa contigo.", "Done. We canceled the delivery and support reviews it with you."), () => { setNegando(false); router.push("/repartidor"); });
   // 9w-7 · Las ofertas (de viajes y de pedidos del negocio) pasan por UN solo pintor, bloquesOferta: pago, millas y zona SIEMPRE a la vista.
   const vistas: OfertaVista[] = [...ofertasViaje.map((o) => ofertaDeViaje(o, E2)), ...ofertas.map((o) => ofertaDePedido(o, E2))];
   const aceptarOferta = (o: OfertaVista) => start(async () => {
@@ -397,7 +399,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   } else if (viaje && !det && t === "inicio") {
     // 9w-7 · R-001 2a–2f: el viaje en curso, un paso a la vez.
     B.push(...bloquesViaje({ E2, v: viaje, err, pend, enCola: cola.some((c) => c.numero === viaje.id), rechazado: colaNo ? (es ? colaNo.es : colaNo.en) : null, reintentar: reintentarViaje, check, setCheck, fotoId: fotoV, subiendo: subV, tomarFoto: () => fotoRef.current?.click(),
-      codigo: codV, setCodigo: setCodV, soltando, motivo: motivoS, setMotivo: setMotivoS, pedirSoltar: () => setSoltando(true), cancelarSoltar: () => { setSoltando(false); setMotivoS(""); }, soltar: soltarViaje,
+      codigo: codV, setCodigo: setCodV, soltando, motivo: motivoS, setMotivo: setMotivoS, pedirSoltar: () => setSoltando(true), cancelarSoltar: () => { setSoltando(false); setMotivoS(""); }, soltar: soltarViaje, negando, pedirNegar: () => setNegando(true), cancelarNegar: () => { setNegando(false); setMotivoS(""); }, negar: negarViaje,
       paso: pasoViaje, navegar: (dir) => abrirComoLlegar({ dir }), problema: () => router.push("/soporte/reportar"),
       frase: fraseV, setFrase: setFraseV, escribir: () => { void escribirViaje(); }, llamar: llamarViaje, nadieOrigen: () => { void nadieOrigen(); }, terminar: () => run(() => repConectar(false), E2("Desconectado.", "Offline."), () => router.push("/repartidor")), seguir: () => router.push("/repartidor") }));
   } else if (!conApp && !det) {

@@ -7,6 +7,7 @@ import { guardarVariantesEn } from "@/lib/fotos-privadas";
 import { guardarObjeto, mediosListos } from "@/lib/medios";
 import { conFotoSubida } from "@/lib/subida";
 import { NUM_REPARTO, repartoSql } from "@/lib/reparto-comun";
+import { conTopeDeFotos, fotosEnLaHora, TOPE_FOTOS } from "@/lib/tope-fotos";
 
 /* 9n · La foto de la entrega (prueba de entrega; fase9 §6 #21). PRIVADA: se guarda bajo «privado/e/» (nginx nunca la sirve), dueña la entrega
    (media.owner_kind 'delivery', owner_id = la operación). Solo la sube el repartidor ASIGNADO a un delivery ACTIVO (?numero=…); se endereza, se
@@ -46,8 +47,10 @@ export async function POST(req: NextRequest) {
     if (!o) return err(404, "Este pedido ya no es tuyo.", "This order is no longer yours.");
   }
   if (Number(req.headers.get("content-length") ?? 0) > MAX + 4096) return err(413, "La foto pesa demasiado (máximo 12 MB).", "The photo is too large (12 MB max).");
-  const n = (await db().query<{ n: number }>(`select count(*)::int as n from media where uploaded_by = $1 and owner_kind = 'delivery' and created_at > now() - interval '1 hour'`, [me.id])).rows[0]?.n ?? 0;
-  if (n >= 30) return err(429, "Subiste muchas fotos seguidas. Prueba en un rato.", "Too many photos in a row. Try again later.");
+  // 9w-12k3 (C-11) · El tope de 30 por hora se cuenta en la base con candado (lib/tope-fotos.ts): esta cuenta solo rechaza ANTES de abrir la foto (barato);
+  // la que decide es la de conTopeDeFotos, al anotar la fila (antes, contar y anotar eran dos pasos: dos subidas a la vez pasaban las dos).
+  const MUCHAS = () => err(429, "Subiste muchas fotos seguidas. Prueba en un rato.", "Too many photos in a row. Try again later.");
+  if ((await fotosEnLaHora(me.id, "entrega")) >= TOPE_FOTOS.entrega) return MUCHAS();
   // 22 nov · La foto llega al disco y se abre con turno (lib/subida.ts conFotoSubida: lugar antes de leer, turno para sharp; 503 si está lleno).
   return conFotoSubida(req, {
     tope: MAX,
@@ -61,8 +64,13 @@ export async function POST(req: NextRequest) {
       return err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.");
     }
     const id = randomUUID(), clave = `privado/e/${id}.jpg`;
-    await guardarObjeto(clave, img, "image/jpeg");
-    await db().query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private) values ($1, 'delivery', $2, $3, $4, 'visible', true)`, [id, o.id, clave, me.id]);
+    const anotada = await conTopeDeFotos(me.id, "entrega", (c) => c.query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private) values ($1, 'delivery', $2, $3, $4, 'visible', true)`, [id, o!.id, clave, me.id]));
+    if (!anotada) return MUCHAS();
+    // Si el almacén falla después de anotar, la fila queda quitada (nada se borra), como en la foto del Mandao.
+    try { await guardarObjeto(clave, img, "image/jpeg"); } catch (e) {
+      await db().query(`update media set status = 'removed', removed_reason = 'subida_fallida', purged_at = now() where id = $1::uuid and status = 'visible'`, [id]).catch(() => undefined);
+      throw e;
+    }
     // F3b · Sus variantes, al lado de la maestra y con el mismo permiso; un fallo no tumba la subida.
     await guardarVariantesEn(clave, img);
     return NextResponse.json({ ok: true, id });
