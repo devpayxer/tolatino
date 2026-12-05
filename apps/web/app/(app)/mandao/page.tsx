@@ -8,6 +8,7 @@ import { misTarjetas } from "@/lib/cobros";
 import { llamadaDisponible } from "@/lib/llamada";
 import { llave } from "@/lib/llaves-proveedores";
 import { mandaosAnteriores, seguimientoMandao, tuGente, tusMandaos } from "@/lib/mandao-cliente";
+import { vueltaRetenida } from "@/lib/mandao-vuelta";
 import { vistaFila, vistaGente, vistaSeg, vistaSemana } from "@/lib/mandao-vista";
 import { pasarela } from "@/lib/pagos/pasarela";
 import { envioDeQuienPide } from "@/lib/reparto-envios";
@@ -29,8 +30,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
     const [s, e] = await Promise.all([seguimientoMandao(u.id, n), envioDeQuienPide(u.id, n)]);
     const tramoId = s && e ? e.tramos[s.tramo.seq - 1]?.id ?? null : null;
     const llamar = tramoId && s?.repartidor ? (await llamadaDisponible({ userId: u.id }, tramoId)).includes("driver") : false;
+    // 9w-12k2 · Nadie lo tomó con ida y vuelta: la vuelta (tramo 2) sigue retenida hasta que el barrido la suelta (~2 min). El servidor lo mira; la pantalla solo lo dice.
+    // Si el barrido ya no la suelta («trabada»), dice lo de lo retenido: el equipo lo revisa (hay alerta), no «en unos minutos».
+    const vu = s?.estado === "sin_repartidor" && s.vuelta && !s.retenido ? await vueltaRetenida(u.id, n) : null, soltando = vu === "soltando";
     const vacio = await inicio(u.id, loc.c.id, loc.c.name);
-    return <Mandao es={lang === "es"} nombre={u.first_name} inicio={vacio} seguir={s ? vistaSeg(s, e, { mandao: [], llamar }) : null} noExiste={!s} />;
+    return <Mandao es={lang === "es"} nombre={u.first_name} inicio={vacio} seguir={s ? vistaSeg(vu === "trabada" ? { ...s, retenido: true } : s, e, { mandao: [], llamar, soltando }) : null} noExiste={!s} />;
   }
   const antes = typeof sp.antes === "string" ? sp.antes.slice(0, 200) : null;
   return <Mandao es={lang === "es"} nombre={u.first_name} inicio={await inicio(u.id, loc.c.id, loc.c.name, antes)} seguir={null} noExiste={false} />;

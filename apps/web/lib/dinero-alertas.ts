@@ -297,6 +297,18 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
   const deQuien = pares.length ? await personasDeIntenciones(pares) : new Map<string, string[]>();
   const mias = pares.length ? new Set((await db().query<{ c: string[] }>(`select sus_cuentas(cuenta_que_queda($1::uuid)) as c`, [s.id])).rows[0]?.c ?? []) : new Set<string>();
   const suyas = new Set(pares.filter((p) => (deQuien.get(`${p.t}:${p.id}`) ?? []).some((u) => mias.has(u))).map((p) => p.a));
+  // 9w-12k2 · El dinero de un repartidor (la devolución de un tramo y la reversión de un pago fallido) también puede ser de la persona de quien mira: notaAlerta lo rechaza
+  // (esSuPersona), así que la lista no ofrece «Resolver a mano» sobre eso. Una consulta para todas; los dos lados del tramo (quien pagó y el repartidor).
+  const drvLeg = r.rows.slice(0, n).filter((x) => x.kind === "refund_stuck" && /^leg_charge_refunds:\d{1,18}$/.test(x.sujeto)), drvRev = r.rows.slice(0, n).filter((x) => x.kind === "transfer_reversal_stuck" && /^driver_payout_reversals:\d{1,18}$/.test(x.sujeto));
+  const suyoDrv = new Set<string>();
+  if (!pares.length && (drvLeg.length || drvRev.length)) for (const c of (await db().query<{ c: string[] }>(`select sus_cuentas(cuenta_que_queda($1::uuid)) as c`, [s.id])).rows[0]?.c ?? []) mias.add(c);
+  if (drvLeg.length) for (const f of (await db().query<{ id: string; p: string | null; d: string | null }>(
+    `select a.id::text as id, c.payer_user::text as p, c.driver_user::text as d from unnest($1::text[], $2::bigint[]) a(id, rid) join leg_charge_refunds r on r.id = a.rid join leg_charges c on c.id = r.charge_id`,
+    [drvLeg.map((x) => x.id), drvLeg.map((x) => x.sujeto.split(":")[1])])).rows) if ([f.p, f.d].some((u) => !!u && mias.has(u))) suyoDrv.add(f.id);
+  if (drvRev.length) for (const f of (await db().query<{ id: string; p: string | null }>(
+    `select a.id::text as id, d.user_id::text as p from unnest($1::text[], $2::bigint[]) a(id, rid) join driver_payout_reversals v on v.id = a.rid join driver_payouts d on d.id = v.payout_id`,
+    [drvRev.map((x) => x.id), drvRev.map((x) => x.sujeto.split(":")[1])])).rows) if (f.p && mias.has(f.p)) suyoDrv.add(f.id);
+  for (const x of r.rows) if (suyoDrv.has(x.id)) { suyas.add(x.id); x.mano = false; }   // lo propio: sin «Resolver a mano» y con su candado
   // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · «suyoNeg»: la alerta es de un negocio suyo (una consulta para todas): sin «Elegir cuál
   // vale» ni «Devolver otra vez» (revisar y otraVez en null) y lo dice (decidirRevision y devolverOtraVez lo exigen). Guardián equipoNoActuaSobreSuNegocio.
   const negs = [...new Set(r.rows.slice(0, n).flatMap((x) => [x.negocio, x.negocio_dinero]).filter((x): x is string => !!x))];

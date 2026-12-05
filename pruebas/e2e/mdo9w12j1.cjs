@@ -292,12 +292,12 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
     const T = await M.tusMandaos(pide);
     const todas = [...T.enCurso, ...T.anteriores];
     const fE = todas.find((x) => x.numero === e.numero), fC = todas.find((x) => x.numero === c.numero), fG = todas.find((x) => x.numero === g.numero);
-    ok(fC && fC.totalCents === null && V.vistaFila(fC).total === null, `cancelado sin cargo: «Sin cobro» (totalCents ${fC?.totalCents})`);
-    ok(fG && fG.totalCents > 0 && /^\$\d/.test(V.vistaFila(fG).total), `con algo retenido: la cifra (${fG && V.vistaFila(fG).total})`);
+    ok(fC && fC.totalCents === null && V.vistaFila(fC).cobro.k === 'sin_cobro', `cancelado sin cargo: «Sin cobro» (totalCents ${fC?.totalCents})`);
+    ok(fG && fG.totalCents > 0 && /^\$\d/.test(V.vistaFila(fG).cobro.es), `con algo retenido: la cifra (${fG && V.vistaFila(fG).cobro.es})`);
     const z = await pedido('Zoe Nadie');
     await nadie(z.leg);
     const fZ = (await M.tusMandaos(pide)).enCurso.find((x) => x.numero === z.numero);
-    ok(fZ && fZ.estado === 'sin_repartidor' && fZ.totalCents === null && V.vistaFila(fZ).total === null, 'nadie lo tomó y lo retenido se soltó: «Sin cobro» (antes «$0.00»)');
+    ok(fZ && fZ.estado === 'sin_repartidor' && fZ.totalCents === null && V.vistaFila(fZ).cobro.k === 'sin_cobro', 'nadie lo tomó y lo retenido se soltó: «Sin cobro» (antes «$0.00»)');
     void fE;
 
     console.log('\n6. «Cancelar» dice lo cobrado de verdad');

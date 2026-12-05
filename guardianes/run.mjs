@@ -31007,8 +31007,49 @@ const guardianes = {
     const G = "mandaoSinCobroNoCero", M = "apps/web/lib/mandao-cliente.ts", V = "apps/web/lib/mandao-vista.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx";
     if (!/\(select case when count\(\*\) > 0 then sum\(c\.amount_cents - c\.refunded_cents\)::int end from delivery_legs l join leg_charges c on c\.leg_id = l\.id/.test(readFileSync(M, "utf8")))
       falla(G, M, 0, "FILA: sin nada retenido ni cobrado, el total es null (no 0)");
-    if (!/total: f\.totalCents == null \? null : usd\(f\.totalCents\)/.test(readFileSync(V, "utf8"))) falla(G, V, 0, "vistaFila: null sigue null (no «$0»)");
-    if (!/: <span data-sin-cobro [^>]*>\{E2\("Sin cobro", "No charge"\)\}<\/span>\}/.test(readFileSync(P, "utf8"))) falla(G, P, 0, "la fila dice «Sin cobro» / «No charge»");
+    // 9w-12k2 · La fila la arma cobroFila (mandaoCobroDiceLoQuePaso): aquí, que null nunca se vuelva «$0» y que la pantalla siga diciendo «Sin cobro» / «No charge».
+    if (!/: EN_CURSO\(e\) \? \{ k: "en_curso", es: "En curso", en: "In progress" \} : \{ k: "sin_cobro", es: "Sin cobro", en: "No charge" \}/.test(readFileSync(V, "utf8"))) falla(G, V, 0, "cobroFila: null sigue sin cobro (no «$0»)");
+    if (!/data-sin-cobro=\{f\.cobro\.k\}[^>]*>\{es \? f\.cobro\.es : f\.cobro\.en\}<\/span>\}/.test(readFileSync(P, "utf8"))) falla(G, P, 0, "la fila dice lo que dice el servidor (ES/EN)");
+  },
+
+  /* 5 dic (9w-12k2) · mandaoCobroDiceLoQuePaso: el lado derecho de la fila de «Tus Mandaos» lo arma el servidor (cobroFila) y dice lo que pasó: la cifra si
+     se cobró algo; «Reembolsado» (nunca «$0.00») si todo se devolvió; «Sin cobro» solo si no se cobró nada Y el Mandao terminó; en curso, «En curso». La
+     pantalla solo lo muestra, en el idioma que toca. Al revés: alreves9w12k2. */
+  mandaoCobroDiceLoQuePaso() {
+    const G = "mandaoCobroDiceLoQuePaso", V = "apps/web/lib/mandao-vista.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx";
+    const v = sinComent(V);
+    if (!/const EN_CURSO = \(e: EstadoMandao\) => e !== "entregado" && e !== "devuelto" && e !== "cancelado" && e !== "sin_repartidor";/.test(v)) falla(G, V, 0, "EN_CURSO: lo terminado es entregado, devuelto, cancelado y sin_repartidor");
+    if (!/cents != null && cents > 0 \? \{ k: "monto", es: usd\(cents\), en: usd\(cents\) \}\s*: cents === 0 \? \{ k: "reembolsado", es: "Reembolsado", en: "Refunded" \}/.test(v)) falla(G, V, 0, "cobroFila: cifra si hay cobro, «Reembolsado» si todo se devolvió (no «$0.00»)");
+    if (!/cobro: cobroFila\(f\.estado, f\.totalCents\)/.test(v)) falla(G, V, 0, "vistaFila arma el cobro con el estado y el total del servidor");
+    const p = sinComent(P);
+    if (!/\{f\.cobro\.k === "monto" \? <span [^>]*>\{es \? f\.cobro\.es : f\.cobro\.en\}<\/span> : <span data-sin-cobro=\{f\.cobro\.k\}/.test(p)) falla(G, P, 0, "la fila solo muestra lo que dijo el servidor, ES/EN");
+  },
+
+  /* 5 dic (9w-12k2) · mandaoSoltandoDiceLaVerdad: «Nadie lo tomó» con ida y vuelta: mientras la vuelta sigue retenida (el barrido la suelta a los 2 minutos) el
+     seguimiento NO dice «lo que se retuvo se soltó»: dice que se está soltando. Lo decide el servidor (mandao-vuelta.ts › vistaSeg); la pantalla solo lo muestra.
+     Al revés: alreves9w12k2. */
+  mandaoSoltandoDiceLaVerdad() {
+    const G = "mandaoSoltandoDiceLaVerdad", W = "apps/web/lib/mandao-vuelta.ts", V = "apps/web/lib/mandao-vista.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx", PG = "apps/web/app/(app)/mandao/page.tsx";
+    if (!/l\.seq > 1/.test(sinComent(W)) || !/c\.status in \('pending', 'held'\)/.test(sinComent(W)) || !/sh\.requested_by = \$2::uuid/.test(sinComent(W))) falla(G, W, 0, "vueltaRetenida: un cobro pendiente o retenido de un tramo posterior, solo de quien pide");
+    if (!/c\.kind = 'leg' and not c\.after_delivery/.test(sinComent(W)) || !/c\.failure_code = 'soltar:dejada' or \(c\.status = 'pending' and c\.pi is null\)/.test(sinComent(W)) || !/r\?\.trabada \? "trabada"/.test(sinComent(W))) falla(G, W, 0, "vueltaRetenida: lo que el barrido ya no suelta (soltar:dejada, pendiente sin pago) es «trabada», no «soltando»");
+    if (!/soltando: !!o\.soltando/.test(sinComent(V))) falla(G, V, 0, "vistaSeg pasa «soltando» a la pantalla");
+    if (!/s\?\.estado === "sin_repartidor" && s\.vuelta && !s\.retenido \? await vueltaRetenida\(u\.id, n\) : null, soltando = vu === "soltando"/.test(sinComent(PG)) || !/vistaSeg\(vu === "trabada" \? \{ \.\.\.s, retenido: true \} : s, e/.test(sinComent(PG)) || !/llamar, soltando \}/.test(sinComent(PG))) falla(G, PG, 0, "la página le pregunta al servidor y se lo pasa a vistaSeg");
+    if (!/sin_repartidor: s\.soltando && !s\.retenido \? E2\("No encontramos repartidor\. Estamos soltando/.test(sinComent(P))) falla(G, P, 0, "el seguimiento dice «Estamos soltando» mientras la vuelta sigue retenida");
+  },
+
+  /* 5 dic (9w-12k2) · adminAManoNoSobreLoPropio: la lista (Planes › alertas y Pagos y costos) no ofrece «Resolver a mano» sobre el dinero de la propia persona de
+     quien mira (la devolución de un tramo y la reversión de un pago de un repartidor): notaAlerta ya lo rechaza; la lista deja de ofrecerlo. Y en inglés, los
+     conteos de la corrida («1 payout», «2 charges») salen traducidos, con su plural. Al revés: alreves9w12k2. */
+  adminAManoNoSobreLoPropio() {
+    const G = "adminAManoNoSobreLoPropio", D = "apps/web/lib/dinero-alertas.ts", R = "apps/web/app/admin/Reparto9w.tsx";
+    const d = sinComent(D);
+    if (!/for \(const x of r\.rows\) if \(suyoDrv\.has\(x\.id\)\) \{ suyas\.add\(x\.id\); x\.mano = false; \}/.test(d)) falla(G, D, 0, "aMano no se ofrece sobre el dinero propio (suyoDrv)");
+    if (!/leg_charge_refunds r on r\.id = a\.rid join leg_charges c on c\.id = r\.charge_id/.test(d) || !/join driver_payout_reversals v on v\.id = a\.rid join driver_payouts d on d\.id = v\.payout_id/.test(d)
+      || !/if \(\[f\.p, f\.d\]\.some\(\(u\) => !!u && mias\.has\(u\)\)\) suyoDrv\.add\(f\.id\)/.test(d) || !/if \(f\.p && mias\.has\(f\.p\)\) suyoDrv\.add\(f\.id\)/.test(d))
+      falla(G, D, 0, "la lista mira de quién es el dinero de la devolución del tramo y de la reversión del pago (como notaAlerta)");
+    const r = sinComent(R);
+    if (!/E2\(n1\(c\.pagos, "pago", "pagos"\), n1\(c\.pagos, "payout", "payouts"\)\)/.test(r)) falla(G, R, 0, "corrida: «1 payout» / «2 payouts» en inglés");
+    if (!/E2\(n1\(c\.cobros, "cobro", "cobros"\), n1\(c\.cobros, "charge", "charges"\)\)/.test(r)) falla(G, R, 0, "«Cobrar ahora»: «1 charge» / «2 charges» en inglés");
   },
 
   /* 5 dic (9w-12j1) · mandaoCancelarDiceLoCobrado: «Cancelar» responde con lo COBRADO de verdad (la suma de cada cobro que salió), no con el cargo de la
