@@ -5277,6 +5277,141 @@ const guardianes = {
     const sv = p.indexOf("const seguirVista = ("), est = p.indexOf("[avisoProp, setAvisoProp] = useState<string | null>(null)");
     if (sv < 0 || est < 0 || est > sv) falla(G, P, 0, "el aviso de calificarMandao vive en Mandao (antes de la vista del seguimiento), para que el toast y el refresco no lo borren");
     if (!/if \(r\.ok && r\.aviso\) setAvisoProp\(es \? r\.aviso\.es : r\.aviso\.en\);/.test(p) || !/\{avisoProp \? <Nota tono="danger">\{avisoProp\}<\/Nota> : null\}/.test(p)) falla(G, P, 0, "el aviso que devuelve calificarMandao (la propina no se cobró) se guarda y se pinta");
+    // 9w-12c · (5) La nota para el repartidor llega a él: pedirMandao la guarda (mandao_orders.driver_note), tramoDelRepartidor la da SOLO con el tramo suyo y en
+    // curso y la app del repartidor la pinta. (6) Tras calificar, cada propina por su nombre (la de al pedir y la de después): «la que agregaste no pasó»
+    // nunca queda encima de «recibe $3 de propina completa» sin decir cuál.
+    const MC = "apps/web/lib/mandao-cliente.ts", RE = "apps/web/lib/reparto-envios.ts", TB = "apps/web/app/repartidor/turno-bloques.ts";
+    for (const x of [MC, RE, TB]) if (!existsSync(x)) return falla(G, x, 0, "falta");
+    if (!/placeholder=\{E2\("Detalle para el repartidor \(opcional\)", "Note for the driver \(optional\)"\)\} value=\{w\.nota\}/.test(p)) falla(G, P, 0, "el paso «Qué es» pide el «Detalle para el repartidor (opcional)» (R-002)");
+    if (!/const nota = limpioNota\(p\.nota\);/.test(cuerpoFn(sinComent(MC), "pedirMandao"))) falla(G, MC, 0, "pedirMandao guarda la nota para el repartidor (limpioNota → mandao_orders.driver_note)");
+    if (!/case when \$\{COMPLETA\} then \(select m\.driver_note from mandao_orders m where m\.operation_id = s\.operation_id\) end as nota/.test(cuerpoFn(sinComent(RE), "tramoDelRepartidor"))) falla(G, RE, 0, "tramoDelRepartidor da la nota SOLO al repartidor del tramo en curso (COMPLETA)");
+    const tb = sinComent(TB);
+    if (!/const nota = \(\): Fila\[\] => \(v\.nota \?/.test(tb) || (tb.match(/\.\.\.nota\(\)/g) ?? []).length < 3) falla(G, TB, 0, "la app del repartidor pinta la nota de quien pide (al ir a recoger, al recoger y al ir a entregar)");
+    if (!/propinas: propinasTxt\(s\.pagado\.propinaPedirCents, s\.pagado\.propinaDespuesCents,/.test(v) || !/\{s\.propinas \? ` \$\{es \? s\.propinas\.es : s\.propinas\.en\}` : ""\}/.test(p) || /recibe \$\{s\.propina\} de propina completa/.test(p))
+      falla(G, P, 0, "tras calificar, cada propina por su nombre (propinasTxt: la de al pedir y la de después), nunca «recibe la propina completa» sin decir cuál");
+    if (!/La propina de \$\{usd\(propina\)\} que agregaste ahora no pasó/.test(cuerpoFn(sinComent(MC), "calificarMandao"))) falla(G, MC, 0, "calificarMandao: el aviso dice CUÁL propina no pasó (la que agregó al calificar)");
+  },
+
+  /* 5 dic (9w-12c) · topeFotosAtomico: el tope de 20 fotos por hora de las rutas privadas que lo tienen (la foto de lo que mandas en un Mandao y la de una
+     ayuda) se cuenta EN LA BASE con candado. Antes cada ruta contaba y después anotaba: dos subidas a la vez veían 19 y pasaban las dos. (1) lib/tope-fotos.ts:
+     candado por persona y clase (pg_advisory_xact_lock), contar y anotar en la MISMA transacción, y no anota si llegó al tope. (2) Cada ruta anota su fila
+     de media DENTRO de conTopeDeFotos (ningún «insert into media» fuera) y la cuenta sin candado es solo un rechazo temprano. Al revés: alreves9w12c. */
+  topeFotosAtomico() {
+    const G = "topeFotosAtomico", T = "apps/web/lib/tope-fotos.ts", RUTAS = { "apps/web/app/api/mandao/foto/route.ts": "mandao", "apps/web/app/api/ayuda/foto/route.ts": "ayuda" };
+    if (!existsSync(T)) return falla(G, T, 0, "falta el tope de fotos contado en la base");
+    const c = cuerpoFn(sinComent(T), "conTopeDeFotos");
+    if (!/return tx\(async \(c\) => \{\s*await c\.query\(`select pg_advisory_xact_lock\(hashtextextended\(\$1, 0\)\)`, \[`fotos:\$\{clase\}:\$\{userId\}`\]\);\s*const n = \(await c\.query<\{ n: number \}>\(CUENTA\[clase\], \[userId\]\)\)\.rows\[0\]\?\.n \?\? 0;\s*if \(n >= TOPE_FOTOS_HORA\) return false;\s*await anotar\(c\);/.test(c))
+      falla(G, T, 0, "conTopeDeFotos: candado por persona y clase, contar y anotar en la MISMA transacción; con el tope lleno no anota");
+    for (const [f, clase] of Object.entries(RUTAS)) {
+      if (!existsSync(f)) { falla(G, f, 0, "falta"); continue; }
+      const t = sinComent(f);
+      if (!new RegExp(`await conTopeDeFotos\\(me\\.id, "${clase}", \\(c\\) => c\\.query\\(\`insert into media `).test(t)) falla(G, f, 0, `la fila de la foto se anota dentro de conTopeDeFotos(…, "${clase}", …): el tope se cuenta con candado`);
+      if ((t.match(/insert into media\b/g) ?? []).length !== 1) falla(G, f, 0, "una sola escritura de la fila de la foto, la de dentro de conTopeDeFotos");
+      if (/select count\(\*\)[^`]*from media/.test(t)) falla(G, f, 0, "la ruta no cuenta sus fotos por su cuenta: fotosEnLaHora / conTopeDeFotos (lib/tope-fotos.ts)");
+    }
+  },
+
+  /* 5 dic (9w-12c) · linkVistaPreviaNoAta: el link de la otra persona (/envio/<token>) se ata al primer dispositivo que lo ABRE, y una vista previa de WhatsApp o
+     iMessage también hace GET: si el GET atara, la persona lo encontraría «ya no abre». (1) La página solo MIRA (mirarLink: un select, nada se escribe) y
+     enseña con verLink solo si ya es de ESTE dispositivo. (2) El link libre lo ata lkAbrir, que pide el navegador de la persona con la página a la vista
+     (EnvioLink), y un robot conocido (por su user-agent) no lo abre. Al revés: alreves9w12c. */
+  linkVistaPreviaNoAta() {
+    const G = "linkVistaPreviaNoAta", D = "apps/web/app/envio/[token]", PG = `${D}/page.tsx`, AC = `${D}/acciones.ts`, EL = `${D}/EnvioLink.tsx`, L = "apps/web/lib/reparto-envios.ts";
+    for (const x of [PG, AC, EL, L]) if (!existsSync(x)) return falla(G, x, 0, "falta");
+    const ml = cuerpoFn(sinComent(L), "mirarLink");
+    if (!ml || /\bupdate\b|\binsert\b|link_abrir|link_actuar/.test(ml)) falla(G, L, 0, "mirarLink solo mira el link (un select): no lo ata ni escribe nada");
+    const pg = sinComent(PG);
+    if (!/const m = await mirarLink\(token, disp\);\s*const r = m === "suyo" && disp \? await verLink\(token, disp\) : null;/.test(pg) || (pg.match(/\bverLink\(/g) ?? []).length !== 1) falla(G, PG, 0, "el GET de la página no ata el link: verLink solo si mirarLink dice que ya es de este dispositivo");
+    const ab = cuerpoFn(sinComent(AC), "lkAbrir");
+    if (!/if \(ROBOT\.test\(\(await headers\(\)\)\.get\("user-agent"\) \?\? ""\)\) return \{ ok: false \};\s*return \{ ok: \(await verLink\(String\(token\), disp\)\)\.ok \};/.test(ab)) falla(G, AC, 0, "lkAbrir: un robot (user-agent) no abre el link; solo después se ata con verLink");
+    if (!/facebookexternalhit/.test(sinComent(AC)) || !/whatsapp/.test(sinComent(AC)) || !/telegram/.test(sinComent(AC))) falla(G, AC, 0, "ROBOT reconoce al menos las vistas previas de Facebook, WhatsApp y Telegram");
+    const el = sinComent(EL);
+    if (!/if \(hecho \|\| document\.visibilityState !== "visible"\) return;/.test(el) || !/void lkAbrir\(token\)/.test(el)) falla(G, EL, 0, "EnvioLink abre el link libre desde el navegador de la persona, con la página a la vista");
+  },
+
+  /* 5 dic (9w-12c) · linkAccionCompleta: la acción única del link de la otra persona no se gasta a medias (LAUNCH, revisión de 9w-3). Antes la persona
+     podía poner la hora sin la dirección (o al revés): link_actuar gastaba la acción y el envío quedaba esperando sin link útil. actuarLink calcula lo
+     que falta (la dirección de SU parte, la hora) y lo que no lo completa lanza DENTRO de la transacción, antes de escribir: el throw deshace link_actuar.
+     Al revés: alreves9w12c. */
+  linkAccionCompleta() {
+    const G = "linkAccionCompleta", L = "apps/web/lib/reparto-envios.ts";
+    if (!existsSync(L)) return falla(G, L, 0, "falta");
+    const al = cuerpoFn(sinComent(L), "actuarLink");
+    const i = al.indexOf("link_actuar("), f1 = al.indexOf('if (s.pone === "counterpart" && !s.geo && !d.lugar) throw new Error("envio: falta la dirección del link");'),
+      f2 = al.indexOf('if (s.cuando === "counterpart" && !s.ventana && !(desde && hasta)) throw new Error("envio: falta la hora del link");'), w = al.indexOf("update shipment_parties set");
+    if (i < 0 || f1 < i || f2 < i || w < 0 || f1 > w || f2 > w) falla(G, L, 0, "actuarLink rechaza (dentro de la transacción y antes de escribir) lo que no completa lo que falta: la dirección y la hora");
+    if (!/\[\/\^envio: falta la dirección del link\/, "[^"]+", "[^"]+"\]/.test(sinComent(L)) || !/\[\/\^envio: falta la hora del link\/, "[^"]+", "[^"]+"\]/.test(sinComent(L))) falla(G, L, 0, "lo que falta se dice en palabras (ES/EN), no «Este link ya no sirve»");
+  },
+
+  /* 5 dic (9w-12c) · mandaoTarjetaGuardada: lo que se cobra de un Mandao sin la persona en la app (la cancelación con cargo, la propina de después, el «cada
+     semana», la dirección que pone la otra persona) va con la tarjeta GUARDADA en su cliente de Stripe. (1) pedirMandao solo acepta una tarjeta guardada de
+     la persona (payment_methods activa), y la pantalla la guarda siempre (MetodoPago guardarSiempre). (2) Con la persona en la app la retención la deja lista
+     para después (guardar → setup_future_usage «off_session»); sin ella (trasLaDireccion, el «cada semana») va fuera de sesión (fuera → off_session). Al revés:
+     alreves9w12c. */
+  mandaoTarjetaGuardada() {
+    const G = "mandaoTarjetaGuardada", M = "apps/web/lib/mandao-cliente.ts", PA = "apps/web/lib/pagos/pasarela.ts", RD = "apps/web/lib/repartidor-dinero.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx";
+    for (const x of [M, PA, RD, P]) if (!existsSync(x)) return falla(G, x, 0, "falta");
+    const m = sinComent(M), pm = cuerpoFn(m, "pedirMandao");
+    const iG = pm.search(/select 1 from payment_methods where user_id = \$1::uuid and stripe_pm_id = \$2 and status = 'active'/), iC = pm.indexOf("crearEnvio(");
+    if (iG < 0 || iC < 0 || iG > iC) falla(G, M, 0, "pedirMandao: solo con una tarjeta guardada de la persona (payment_methods activa), antes de crear nada");
+    const cy = cuerpoFn(m, "cobrarYAbrir");
+    if (!/const modo = o\.fuera \? \{ fuera: true \} : \{ guardar: true \};/.test(cy) || (cy.match(/\.\.\.modo \}\);/g) ?? []).length < 2) falla(G, M, 0, "cobrarYAbrir: cada retención con su modo (con la persona: guardar; sin ella: fuera)");
+    if (!/await cobrarYAbrir\(String\(opId\), \{ fuera: true \}\);/.test(cuerpoFn(m, "trasLaDireccion"))) falla(G, M, 0, "trasLaDireccion cobra fuera de sesión (quien pidió no está en la app)");
+    if (!/const r = await cobrarYAbrir\(op, \{ fuera: true \}\);/.test(cuerpoFn(m, "cobrarSemana"))) falla(G, M, 0, "el «cada semana» cobra fuera de sesión");
+    const pa = sinComent(PA);
+    if (!/setup_future_usage: x\.guardar && x\.cliente && !x\.fuera \? "off_session" : undefined, off_session: x\.fuera \? true : undefined/.test(pa)) falla(G, PA, 0, "retenerPlataforma: guardar = setup_future_usage «off_session»; fuera = off_session");
+    if (!/\.\.\.\(x\.guardar \? \{ guardar: true \} : \{\}\), \.\.\.\(x\.fuera \? \{ fuera: true \} : \{\}\)/.test(cuerpoFn(sinComent(RD), "retenerTramo"))) falla(G, RD, 0, "retenerTramo pasa guardar y fuera a la pasarela");
+    if (!/<MetodoPago [^\n]*guardarSiempre onClose/.test(sinComent(P))) falla(G, P, 0, "la tarjeta del Mandao queda guardada siempre (MetodoPago guardarSiempre)");
+  },
+
+  /* 5 dic (9w-12c) · mandaoBarridos: lo que el Mandao deja para después lo termina el barrido (lib/mandao-barrido.ts, tarea «mandao» de lib/barrido.ts).
+     (1) «Cada semana»: la clave del Mandao sale del «cada semana» y su fecha (dos barridos a la vez son UNO) y la semana avanza en la MISMA transacción que
+     lo crea (si ya avanzó, no nace). (2) La cancelación a medias: se reintenta con la MISMA llave (no cobra dos veces) solo con el mismo repartidor en
+     camino y antes de 15 minutos; si no, termina sin cargo. (3) La captura al «Recogí»: repTramoPaso la pide al recoger y el barrido la reintenta; solo lo
+     retenido del tramo (kind 'leg'). (4) La foto que ningún Mandao tomó sale del almacén a las 24 horas. (5) Lo de arriba CORRE contra
+     la base de verdad: la prueba del servidor del Mandao (pruebas/e2e/mdo9w11s.cjs) carga el barrido real y corre barrerMandao entero (cada paso con su SQL)
+     y cada camino; un paso leía una columna que no existe (operations.created_at) y nada lo corría. Al revés: alreves9w12c. */
+  mandaoBarridos() {
+    const G = "mandaoBarridos", B = "apps/web/lib/barrido.ts", MB = "apps/web/lib/mandao-barrido.ts", M = "apps/web/lib/mandao-cliente.ts", A = "apps/web/app/repartidor/acciones.ts";
+    for (const x of [B, MB, M, A]) if (!existsSync(x)) return falla(G, x, 0, "falta");
+    if (!/\["mandao", async \(\) => \(await import\("\.\/mandao-barrido"\)\)\.barrerMandao\(\)\]/.test(sinComent(B))) falla(G, B, 0, "el barrido central corre la tarea «mandao» (barrerMandao)");
+    const mb = sinComent(MB), br = cuerpoFn(mb, "barrerMandao");
+    for (const [re, que] of [[/M\.pedirCadaSemana\(x\.id\)/, "el «cada semana»"], [/M\.reintentarCadaSemana\(x\.op\)/, "el «cada semana» que no quedó retenido"], [/M\.terminarCancelacion\(x\.id\)/, "la cancelación a medias"],
+      [/capturarAlRecoger\(x\.leg\)/, "la captura al «Recogí» que no salió"], [/purgarFotosSinMandao\(\)/, "la foto que ningún Mandao tomó"]]) if (!re.test(br)) falla(G, MB, 0, `barrerMandao no corre ${que}`);
+    const m = sinComent(M), sem = cuerpoFn(m, "pedirCadaSemana");
+    if (!/if \(\["deleted", "deleted_pending", "merged", "banned"\]\.includes\(t\.cuenta\)\)/.test(sem) || !/if \(t\.cuenta === "suspended"\) return saltar\(/.test(sem))
+      falla(G, M, 0, "pedirCadaSemana: una cuenta borrada, fusionada o expulsada no pide (termina) y una suspendida no pide esa semana");
+    if (!/clave: claveSemana\(t\.id, t\.dia\)/.test(sem) || !/update mandao_recurrences set next_on = next_on \+ 7 where id = \$1::bigint and next_on = \$2::date and status = 'active'`, \[t\.id, t\.dia\]\)\)\.rowCount;\s*if \(!n\) throw new Error/.test(sem))
+      falla(G, M, 0, "pedirCadaSemana: la clave sale del «cada semana» y su fecha, y la semana avanza en la misma transacción que crea el Mandao (si ya avanzó, no nace)");
+    if (!/createHash\("md5"\)\.update\(`mdo-semana:\$\{rec\}:\$\{dia\}`\)/.test(cuerpoFn(m, "claveSemana"))) falla(G, M, 0, "claveSemana: la misma para el mismo «cada semana» y la misma fecha");
+    const tc = cuerpoFn(m, "terminarCancelacion");
+    if (!/const llave = c\.idem\.replace\(\/\^tramo:\/, ""\);/.test(tc) || !/c\.mismo && c\.drv && c\.q && c\.joven\) \{\s*const r = await cobrarAlRepartidor\(\{ tramo: c\.leg, clase: "cancel", quien: c\.uid, pm: c\.pm, llave,/.test(tc))
+      falla(G, M, 0, "terminarCancelacion: se reintenta con la MISMA llave y solo con el mismo repartidor en camino, antes de 15 minutos");
+    if (!/c\.created_at > now\(\) - interval '15 minutes' as joven/.test(m)) falla(G, M, 0, "terminarCancelacion: la cancelación a medias se deja de intentar con cargo a los 15 minutos");
+    if (!/if \(r\.ok && a === "picked_up"\) await capturarAlRecoger\(String\(tramo\)\)/.test(cuerpoFn(sinComent(A), "repTramoPaso"))) falla(G, A, 0, "repTramoPaso cobra lo retenido del Mandao al «Recogí» (capturarAlRecoger)");
+    const cr = cuerpoFn(mb, "capturarAlRecoger");
+    if (!/c\.kind = 'leg' and c\.status = 'held' and c\.pi is not null and s\.service = 'mandao'/.test(cr) || !/l\.status in \('picked_up', 'at_dropoff', 'returning', 'delivered', 'returned'\)/.test(cr)) falla(G, MB, 0, "capturarAlRecoger: solo lo retenido del tramo (kind 'leg') de un Mandao ya recogido");
+    const PR = "pruebas/lib/mandao-prueba.cjs", E2 = "pruebas/e2e/mdo9w11s.cjs";
+    for (const x of [PR, E2]) if (!existsSync(x)) return falla(G, x, 0, "falta");
+    if (!/const MB = cargar\('apps\/web\/lib\/mandao-barrido\.ts'/.test(sinComent(PR))) falla(G, PR, 0, "la prueba del Mandao carga el barrido REAL (lib/mandao-barrido.ts)");
+    const e2 = sinComent(E2);
+    for (const [re, que] of [[/await MB\.barrerMandao\(\);/, "barrerMandao entero"], [/M\.pedirCadaSemana\(rec\)/, "el «cada semana»"], [/M\.terminarCancelacion\(/, "la cancelación a medias"],
+      [/MB\.purgarFotosSinMandao\(\)/, "la foto que ningún Mandao tomó"], [/K\.MB\.capturarAlRecoger\(/, "la captura al «Recogí»"]]) if (!re.test(e2)) falla(G, E2, 0, `la prueba del servidor del Mandao no corre ${que} contra la base`);
+  },
+
+  /* 5 dic (9w-12c) · mandaoFotoDeSuOperacion: la foto de lo que mandas no queda huérfana. (1) Al pedir se ata a SU operación en la misma transacción (solo la
+     de quien pide y que todavía espera su Mandao). (2) La que ningún Mandao tomó sale del almacén a las 24 horas (purgarFotosSinMandao), y la que sí, con
+     las fotos de entrega (purgarFotosEntrega), salvo la de un «cada semana» vivo (cada semana sale con ella). Al revés: alreves9w12c. */
+  mandaoFotoDeSuOperacion() {
+    const G = "mandaoFotoDeSuOperacion", M = "apps/web/lib/mandao-cliente.ts", MB = "apps/web/lib/mandao-barrido.ts", RB = "apps/web/lib/repartidor-barrido.ts";
+    for (const x of [M, MB, RB]) if (!existsSync(x)) return falla(G, x, 0, "falta");
+    const m = sinComent(M);
+    if (!/if \(a\.fotoId\) await atarFoto\(cx, x\.id, a\.fotoId, userId\);/.test(cuerpoFn(m, "pedirMandao"))) falla(G, M, 0, "pedirMandao ata la foto a su operación en la misma transacción");
+    if (!/update media set owner_id = \$1 where id = \$2::uuid and owner_kind = 'delivery' and owner_id = 'mandao' and uploaded_by = \$3::uuid/.test(cuerpoFn(m, "atarFoto"))) falla(G, M, 0, "atarFoto: solo la foto de quien pide que todavía espera su Mandao");
+    const pf = cuerpoFn(sinComent(MB), "purgarFotosSinMandao");
+    if (!/m\.owner_id = 'mandao' and m\.private and m\.purged_at is null and m\.created_at < now\(\) - interval '24 hours'\s*and not exists \(select 1 from shipments s where s\.photo_media_id = m\.id\)/.test(pf)) falla(G, MB, 0, "purgarFotosSinMandao: solo la que ningún envío tomó, a las 24 horas");
+    if (!/and not exists \(select 1 from shipments s join mandao_recurrences r on r\.source_operation_id = s\.operation_id where s\.photo_media_id = m\.id and r\.status in \('active', 'paused'\)\)/.test(cuerpoFn(sinComent(RB), "purgarFotosEntrega")))
+      falla(G, RB, 0, "purgarFotosEntrega no purga la foto de un «cada semana» vivo");
   },
 
   /* 9w-11p. El Compa en Mandao SOLO PREPARA el asistente: lib/mandao-compa.ts es puro (sin imports, sin red, sin base, sin sesión, sin pago) y la
@@ -17247,6 +17382,7 @@ const guardianes = {
       "apps/web/lib/repartidor-barrido.ts": "privadas (privado/e/): sin copias", "apps/web/lib/compa/purga.ts": "privadas (privado/a/): sin copias",
       "apps/web/lib/mensajes-purga.ts": "privadas (privado/m/): sin copias", "apps/web/lib/ayuda-cita.ts": "privadas de una ayuda: sin copias",
       "apps/web/lib/datos/retener.ts": "privadas (privado/r/): sin copias",
+      "apps/web/lib/mandao-barrido.ts": "privadas (privado/e/) de lo que se manda en un Mandao, que ningún envío tomó: sin copias",
     };
     for (const x of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(x)) continue;
@@ -26285,7 +26421,10 @@ const guardianes = {
       ["apps/web/app/repartidor/turno.ts", "update delivery_drivers set receiving = $3, online = online and $3 where id = $1::bigint and user_id = $2", "solo una fila FIJA de la persona (la independiente se decide arriba por kind y su interruptor vive en el perfil); «online» no sube: el trigger delivery_drivers_fuente lo baja sin «receiving»"],
       ["apps/web/app/api/repartidor/foto/route.ts", "select l.operation_id::text as id, exists (select 1 from delivery_leg_proofs p where p.leg_id = l.id", "la foto de un viaje la sube quien lo lleva ESE tramo (d.id = l.driver_id y d.user_id = la sesión), fijo o independiente"],
       // 9w-11s · La app de quien pide un Mandao: el repartidor es el de la fila que lleva ESE tramo (d.id = l.driver_id), fija o independiente.
-      ["apps/web/lib/mandao-cliente.ts", "select l.id::text, l.quote_id::text as q, d.user_id::text as drv, r.cancel_cents as c from delivery_legs l", "el cargo de cancelar va entero a la persona que lleva ESE tramo (d.id = l.driver_id), fija o independiente; no lee el negocio del repartidor"],
+      ["apps/web/lib/mandao-cliente.ts", "select l.id::text, l.quote_id::text as q, d.user_id::text as drv, r.cancel_cents as c,", "el cargo de cancelar va entero a la persona que lleva ESE tramo (d.id = l.driver_id), fija o independiente; no lee el negocio del repartidor"],
+      // 9w-12c · El barrido del Mandao: la cancelación a medias y la captura al «Recogí» son de la persona que lleva ESE tramo (d.id = l.driver_id).
+      ["apps/web/lib/mandao-cliente.ts", "l.quote_id::text as q, d.user_id::text as drv, coalesce(l.accepted_at <= c.created_at, false) as mismo", "terminarCancelacion: el cargo de cancelar es de la persona que lleva ESE tramo (d.id = l.driver_id) y aceptó antes del cobro, fija o independiente"],
+      ["apps/web/lib/mandao-barrido.ts", "select c.id::text, d.user_id::text as drv from leg_charges c join delivery_legs l on l.id = c.leg_id", "capturarAlRecoger: lo retenido del tramo se cobra a la persona que lo lleva (d.id = l.driver_id), fija o independiente; la base vuelve a exigir el repartidor del tramo (leg_charges_dueno)"],
       ["fn:mandao_orders_antes", "new.rated_driver := (select d.user_id from delivery_drivers d where d.id = l.driver_id)", "la calificación es de la persona que llevó ESE tramo entregado (d.id = l.driver_id), fija o independiente"],
     ];
     const usados = new Set();
@@ -27609,9 +27748,16 @@ const guardianes = {
       [/if \(total !== p\.totalVistoCents\) return recotizar\(\);/, "el total visto tiene que ser el del servidor (tramos + propina)"],
       [/if \(r\.laPone\) \{\s*if \(p\.cotizaciones\.length \|\| p\.totalVistoCents !== propina\) return recotizar\(\);/, "con «que la ponga ella» no hay precio: sin cotizaciones y el total es solo la propina"],
       [/cotizaciones: r\.laPone \? null : p\.cotizaciones\.map\(String\)/, "las cotizaciones se atan al crear el Mandao (misma transacción)"],
-      [/values \(\$1::bigint, \$2, \$3::uuid, \$4, \$5, \$6, \$7\)`,\s*\[x\.id, r\.ciudad, userId, p\.pm, cliente, propina, total\]/, "mandao_orders guarda el total del servidor y la propina"],
+      [/values \(\$1::bigint, \$2, \$3::uuid, \$4, \$5, \$6, \$7, \$8\)`,\s*\[x\.id, r\.ciudad, userId, p\.pm, cliente, propina, total, nota\]/, "mandao_orders guarda el total del servidor y la propina"],
     ];
     for (const [re, que] of exige) if (!re.test(p)) falla(G, M, 0, `pedirMandao: ${que}`);
+    // 9w-12c · El total con propina también lo dice el servidor (la cotización): la vista no suma; y el «cada semana» nunca cobra más de lo que se vio.
+    if (!/totalConPropinaCents: total \+ propina,/.test(cuerpoFn(m, "cotizarResuelto"))) falla(G, M, 0, "cotizarResuelto: la cotización dice el total con propina (totalConPropinaCents)");
+    const V = "apps/web/lib/mandao-vista.ts", v = existsSync(V) ? sinComent(V) : "", vc = cuerpoFn(v, "vistaCot");
+    if (!/const visto = c\.totalConPropinaCents;/.test(vc) || /\bvistoConPropina\b/.test(v) || /\bc\.totalCents\s*\+|\+\s*(?:o|c)\.propinaCents\b/.test(vc)) falla(G, V, 0, "vistaCot: el total con propina es el de la cotización (totalConPropinaCents); la vista no suma");
+    const sem = cuerpoFn(m, "pedirCadaSemana");
+    if (!/const total = q\.cot\.totalConPropinaCents;\s*if \(total > t\.ref\) return saltar\(/.test(sem) || !/\[x\.id, t\.ciudad, t\.uid, t\.pm, t\.cliente, t\.propina, total, t\.nota\]/.test(sem))
+      falla(G, M, 0, "pedirCadaSemana: el Mandao de la semana es al precio de hoy del servidor y nunca más de lo que la persona pagó en la plantilla (si sube, esa semana no sale)");
     if (!/if \(cargo !== cargoVistoCents\) return cambio\(cargo\);/.test(cuerpoFn(m, "cancelarMandao"))) falla(G, M, 0, "cancelarMandao: el cargo es el del servidor y solo se cobra si es el que la persona vio");
     const l = sinComent(L);
     if (!/\[\/\^tramo: \(\?:la tarifa cambió\|la cotización venció\|[^\n]*PRECIO_CAMBIO\.es, PRECIO_CAMBIO\.en\]/.test(cuerpoFn(l, "motivo"))) falla(G, L, 0, "motivo: «la tarifa cambió» y «la cotización venció» se dicen como PRECIO_CAMBIO (se recotiza)");

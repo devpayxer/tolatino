@@ -5,8 +5,10 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 ## Qué hace
 - **Tu gente** guarda a las personas a quienes mandas o de quienes recibes un Mandao: su nombre, cómo le dices (opcional), su teléfono y, si quieres,
   su dirección. Solo tú ves tu lista. Del teléfono se ven los dos últimos números («••23»); nunca se enseña completo.
-- **Pagar:** antes de pedir ves el precio de cada viaje (la distancia la mide To'Latino) y el cargo de To'Latino. Al pedir, ese monto y la propina
-  quedan **retenidos** en tu tarjeta; se cobran cuando el repartidor recoge.
+- **Pagar:** antes de pedir ves el precio de cada viaje (la distancia la mide To'Latino), el cargo de To'Latino y el **total con la propina** (lo
+  calcula To'Latino; es lo que se retiene). Se paga con una de tus **tarjetas guardadas**: la cancelación con cargo, la propina de después y el
+  «cada semana» se cobran después con esa misma tarjeta. Al pedir, el viaje y la propina quedan **retenidos**; el viaje se cobra cuando el
+  repartidor toca «Recogí» y la propina cuando lo entrega.
 - **Tus Mandaos** muestra los que van en curso, los que se repiten **cada semana** y los **anteriores**.
 - **Calificar:** cuando te lo entregan, le pones de 1 a 5 estrellas al repartidor, una nota si quieres y, si quieres, más propina.
 
@@ -38,9 +40,13 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 | Tu banco rechaza la tarjeta | El Mandao se cancela solo y no queda nada retenido. Pídelo otra vez con otra tarjeta. |
 | Tu banco pide confirmar | Confírmalo en la hoja que se abre; tu Mandao sigue donde quedó y no se cobra dos veces. |
 | Tocaste Pagar dos veces | Es el mismo Mandao: se cobra una vez. |
-| La propina de después no pasa | Tu calificación queda guardada; la propina no se cobra y te lo decimos. |
+| La propina de después no pasa | Tu calificación queda guardada; esa propina no se cobra y te lo decimos. La propina que diste al pedir sí le llega completa al repartidor: después de calificar ves qué propina recibe. |
 | La dirección la pone la otra persona | Le llega su link por SMS. Cuando la pone, se calcula el precio, se retiene en tu tarjeta y se busca repartidor. Si su dirección pasa de la distancia máxima, no se guarda. |
 | La dirección es la misma en las dos puntas | No se pide: no es un viaje. |
+| Eliges una tarjeta que no está guardada | No se pide: elige una de tus tarjetas guardadas (o guarda una nueva). |
+| Cancelas con el repartidor en camino y el banco tarda en contestar | El Mandao queda en pausa (el repartidor no lo puede recoger) mientras To'Latino termina la cancelación: si el banco cobra, se cancela y te avisamos lo que se cobró. Si el banco no contesta en 15 minutos, o el repartidor soltó el viaje, se cancela **sin cobrarte nada** y te avisamos. |
+| El banco rechaza el cargo de cancelar | El Mandao sigue en camino y te avisamos. Si todavía lo quieres cancelar, ábrelo y vuelve a intentarlo. |
+| La semana de un «cada semana» y el banco rechaza o pide confirmar | Ese Mandao no sale y no se cobra nada (no estás para confirmar); te avisamos. Las semanas siguientes siguen. |
 
 ## Preguntas frecuentes
 **¿La otra persona necesita cuenta?** No. Su link funciona sin cuenta y no la agrega a ninguna.
@@ -49,13 +55,20 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 
 **¿Por qué cambió el precio?** Porque la tarifa de tu ciudad cambió o el precio venció (vale unos minutos). Nunca se cobra un precio que no viste.
 
+**¿Por qué solo con tarjeta guardada?** Porque algunas cosas se cobran después de pedir, sin que estés en la app (la cancelación con cargo, la propina
+de después, cada semana). Para eso tu banco tiene que tener la tarjeta guardada con To'Latino.
+
+**¿Un «cada semana» me puede cobrar más?** No. Si el precio de esa semana pasa de lo que pagaste la primera vez, esa semana no sale y te avisamos.
+
 ## English
 
 ### What it does
 - **Your people** saves the people you send to or receive a Mandao from: their name, what you call them (optional), their phone and, if you want,
   their address. Only you see your list. Only the last two digits of the phone show («••23»); it is never shown in full.
-- **Paying:** before ordering you see the price of each trip (To'Latino measures the distance) and To'Latino's fee. When you order, that amount and
-  the tip are **held** on your card; they are charged when the driver picks it up.
+- **Paying:** before ordering you see the price of each trip (To'Latino measures the distance), To'Latino's fee and the **total with the tip** (To'Latino
+  calculates it; it is what is held). You pay with one of your **saved cards**: a cancellation fee, the after-delivery tip and «every week» are
+  charged later to that same card. When you order, the trip and the tip are **held**; the trip is charged when the driver taps «Picked up» and the
+  tip when it is delivered.
 - **Your Mandaos** shows the ones in progress, the ones that repeat **every week** and the **past** ones.
 - **Rating:** once delivered, you give the driver 1 to 5 stars, a note if you want and, if you want, more tip.
 
@@ -86,9 +99,13 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 | Your bank declines the card | The Mandao is canceled on its own and nothing stays on hold. Order again with another card. |
 | Your bank asks to confirm | Confirm it in the sheet that opens; your Mandao continues where it was and isn't charged twice. |
 | You tapped Pay twice | It's the same Mandao: it's charged once. |
-| The after-delivery tip doesn't go through | Your rating is saved; the tip isn't charged and we tell you. |
+| The after-delivery tip doesn't go through | Your rating is saved; that tip isn't charged and we tell you. The tip you gave when ordering does reach the driver in full: after rating you see which tip they get. |
 | The other person adds the address | Their link arrives by SMS. When they add it, the price is calculated, held on your card and a driver is searched. If their address is beyond the maximum distance, it isn't saved. |
 | Both ends are the same address | It can't be ordered: it isn't a trip. |
+| You choose a card that isn't saved | It can't be ordered: choose one of your saved cards (or save a new one). |
+| You cancel with the driver on the way and the bank is slow to answer | The Mandao is paused (the driver can't pick it up) while To'Latino finishes the cancellation: if the bank charges, it is canceled and we tell you what was charged. If the bank doesn't answer within 15 minutes, or the driver released the trip, it is canceled **without charging you** and we tell you. |
+| The bank declines the cancellation fee | The Mandao stays on its way and we tell you. If you still want to cancel it, open it and try again. |
+| A weekly Mandao's week and the bank declines or asks to confirm | That Mandao doesn't go out and nothing is charged (you aren't there to confirm); we tell you. The next weeks go on. |
 
 ### FAQ
 **Does the other person need an account?** No. Their link works without an account and doesn't add them to any.
@@ -96,3 +113,8 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 **Can I see someone else's Mandao?** No. Each person sees only their own.
 
 **Why did the price change?** Because your city's rate changed or the price expired (it lasts a few minutes). A price you didn't see is never charged.
+
+**Why only with a saved card?** Because some things are charged after ordering, without you in the app (a cancellation fee, the after-delivery tip,
+every week). For that your bank needs the card saved with To'Latino.
+
+**Can a weekly Mandao charge me more?** No. If that week's price is more than what you paid the first time, that week doesn't go out and we tell you.

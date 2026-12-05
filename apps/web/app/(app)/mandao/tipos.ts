@@ -25,11 +25,13 @@ export type Entrada = {
   categoria: string; que: string; tamano: "envelope" | "bag" | "box" | "large"; fotoId: string | null; acepto: boolean; lista: string;
   cuando: "asap" | "later" | "counterpart"; dia: string; hora: number; vuelta: boolean; semana: boolean; propinaCents: number; clave: string;
   pm: string; cotizaciones: string[]; totalVistoCents: number;
+  nota: string;   // 9w-12c · «Detalle para el repartidor (opcional)», hasta 200 letras (lo valida el servidor)
 };
 export type Pedido = { ok: true; numero: string } | { ok: false; msg: Bi; precioCambio?: Cot };
 export type Seguimiento = {
   numero: string; que: string; tipo: Tipo; fase: Fase; vuelta: boolean; tramo: number; creado: string; nota: string | null;
   paraQuien: Bi; deQuien: Bi; deDonde: Bi; haciaDonde: Bi; paraTi: boolean; cuando: Bi | null; pagado: string | null; propina: string | null;
+  propinas: Bi | null;   // 9w-12c · tras calificar: la propina de al pedir y la de después, cada una por su nombre (la que no pasó no sale aquí)
   codigo: { texto: string; mio: boolean } | null; repartidor: { nombre: string; vehiculo: string | null } | null; tramoId: string | null; llamar: boolean;
   foto: string | null; calificado: { estrellas: number } | null; puedeCalificar: boolean; cancelar: { cargoCents: number; cargo: string | null } | null;
   semana: { id: string } | null; link: boolean; puedeSemana: boolean;

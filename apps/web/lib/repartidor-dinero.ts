@@ -83,8 +83,10 @@ export type Retenido = { ok: true; cobro: string; monto: number; estado: "reteni
    repartidor). Lo llaman el pedido de comida con independiente (9w-4), Envíos y Mandao (9w-10, 9w-11). */
 /* 9w-11s · `despues`: la propina de DESPUÉS de entregar (calificar con «más propina»; leg_charges.after_delivery, 0277): solo propina, solo de un tramo
    entregado (la base lo impone) y convive con la de al pedir (un cobro vivo por tramo, tipo y momento). */
+/* 9w-12c · `guardar`: con la persona en la app, que Stripe deje la tarjeta lista para cobrar después sin ella (setup_future_usage); `fuera`: el cobro va
+   sin la persona (off_session: el barrido del «cada semana» del Mandao, la dirección que pone la otra persona). Solo pasan a la pasarela. */
 export async function retenerTramo(x: { tramo: string | number; clase: ClaseCobro; quien: string; pm: string; llave: string; cotizacion?: string | number | null;
-  operacion?: string | number | null; propinaCents?: number; cliente?: string | null; despues?: boolean }): Promise<Retenido> {
+  operacion?: string | number | null; propinaCents?: number; cliente?: string | null; despues?: boolean; guardar?: boolean; fuera?: boolean }): Promise<Retenido> {
   const tramo = String(x.tramo);
   if (!ID.test(tramo) || !UUID.test(x.quien) || !/^[A-Za-z0-9:_-]{3,120}$/.test(x.llave)) return no("Faltan datos del envío.", "Delivery details are missing.");
   if (x.clase === "tip" && !(Number.isInteger(x.propinaCents) && x.propinaCents! >= 1 && x.propinaCents! <= 20000)) return no(`La propina va de ${usd(1)} a ${usd(20000)}.`, `The tip goes from ${usd(1)} to ${usd(20000)}.`);
@@ -109,7 +111,8 @@ export async function retenerTramo(x: { tramo: string | number; clase: ClaseCobr
   if (fila.estado === "held") return { ok: true, cobro: fila.id, monto: fila.monto, estado: "retenido" };
   if (fila.estado !== "pending") return no("Ese cobro ya terminó. Vuelve a intentarlo.", "That charge already ended. Try again.");
   const r = await pasarela.retenerPlataforma({ centavos: fila.monto, pm: x.pm, cliente: x.cliente ?? null, idem: `tramo-${fila.id}`, grupo: `leg-${tramo}`,
-    meta: { leg_charge: fila.id, leg: tramo, kind: x.clase, tl_intencion: `leg_charges:${fila.id}` }, usuario: { id: x.quien, ciudad: fila.ciudad } });
+    meta: { leg_charge: fila.id, leg: tramo, kind: x.clase, tl_intencion: `leg_charges:${fila.id}` }, usuario: { id: x.quien, ciudad: fila.ciudad },
+    ...(x.guardar ? { guardar: true } : {}), ...(x.fuera ? { fuera: true } : {}) });
   if (!r.ok) {
     // 4 dic (revisión de 9w-2) · Sin respuesta, no se sabe si Stripe retuvo: el cobro sigue pendiente (la base no deja otro del mismo tramo) y el reintento
     // va con la MISMA llave (tramo-<cobro>), que en Stripe es la misma retención. «failed» solo con un rechazo de verdad.

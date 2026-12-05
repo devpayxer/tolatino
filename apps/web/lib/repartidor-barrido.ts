@@ -6,7 +6,8 @@ import { mediosListos } from "./medios";
 
 /* 9n · Lo que corre en el barrido para la entrega y las colas.
    - purgarFotosEntrega: la foto privada de una entrega se borra del almacenamiento a los `entrega_foto_dias` (Configuración › Repartidor), salvo
-     si su pedido tiene una disputa abierta (es la evidencia). La fila de media queda con purged_at (nada se borra de la base).
+     si su pedido tiene una disputa abierta (es la evidencia), o si es la foto de lo que se manda de un Mandao «cada semana» vivo (9w-12c: cada semana
+     sale con esa foto; cuando el «cada semana» termina, se purga como las demás). La fila de media queda con purged_at (nada se borra de la base).
    - soltarTomados: un caso de Colas tomado hace más de `cola_tomado_min` sin decidirse vuelve a «sin asignar» (queda en la auditoría). */
 export async function purgarFotosEntrega(): Promise<number> {
   if (!mediosListos()) return 0;
@@ -19,6 +20,7 @@ export async function purgarFotosEntrega(): Promise<number> {
     `select m.id::text, m.url, m.w, m.var_widths from media m join operations o on o.id = entero_o_nulo(m.owner_id)
       where m.owner_kind = 'delivery' and m.private and m.purged_at is null and m.created_at < now() - make_interval(days => ${cfgSql("entrega_foto_dias")})
         and not exists (select 1 from disputes d where d.operation_id = o.id and d.status not in ('won', 'lost', 'closed', 'accepted'))
+        and not exists (select 1 from shipments s join mandao_recurrences r on r.source_operation_id = s.operation_id where s.photo_media_id = m.id and r.status in ('active', 'paused'))
         and not (m.id = any($1::uuid[]))
       order by m.created_at, m.id limit 200`, [vistos])).rows, (m) => m.id, async (m) => {
     // F3b · Con la maestra salen sus variantes (privado/e/<id>.w<ancho>.webp).

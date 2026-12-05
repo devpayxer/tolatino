@@ -32,11 +32,11 @@ const REGLA_ICON: Record<string, string> = { efectivo: "dollar", armas: "warning
 
 type W = {
   paso: 0 | 1 | 2 | 3 | 4; tipo: Tipo; para: string | null; nuevoOn: boolean; nuevo: { nombre: string; telefono: string } | null; de: string | null; direccion: Entrada["direccion"]; dirVal: ValorDir;
-  categoria: string; que: string; tamano: Entrada["tamano"]; fotoId: string | null; acepto: boolean; cuando: Entrada["cuando"]; dia: string; hora: number; vuelta: boolean; semana: boolean; propinaCents: number; pm: string | null;
+  categoria: string; que: string; tamano: Entrada["tamano"]; fotoId: string | null; acepto: boolean; cuando: Entrada["cuando"]; dia: string; hora: number; vuelta: boolean; semana: boolean; propinaCents: number; pm: string | null; nota: string;
 };
 const dirVacia: ValorDir = { calle: "", zip: "", lugar: null, estado: null, origen: null, pin: null, calidad: null };
 const w0 = (tipo: Tipo | null, para: string | null): W => ({ paso: tipo ? 1 : 0, tipo: tipo ?? "send", para, nuevoOn: false, nuevo: null, de: null, direccion: "guardada", dirVal: dirVacia, categoria: "", que: "", tamano: "bag",
-  fotoId: null, acepto: false, cuando: "asap", dia: "", hora: 12, vuelta: false, semana: false, propinaCents: 300, pm: null });
+  fotoId: null, acepto: false, cuando: "asap", dia: "", hora: 12, vuelta: false, semana: false, propinaCents: 300, pm: null, nota: "" });
 const fmtDia = (d: Date, es: boolean, i: number) => i === 0 ? (es ? "Hoy" : "Today") : i === 1 ? (es ? "Mañana" : "Tomorrow") : new Intl.DateTimeFormat(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", timeZone: "America/New_York" }).format(d);
 const diaLargo = (iso: string, es: boolean) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`)) : "");
 const isoNY = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(d);
@@ -119,7 +119,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   const entrada = useCallback((x: W, c: Cot | null): Entrada => ({ tipo: x.tipo, para: x.para ?? "", de: x.de, direccion: x.direccion,
     otra: x.dirVal.calle && (x.dirVal.pin ?? x.dirVal.origen) ? { calle: x.dirVal.calle, apto: "", zip: x.dirVal.zip, notas: "", lat: (x.dirVal.pin ?? x.dirVal.origen)![0], lng: (x.dirVal.pin ?? x.dirVal.origen)![1] } : null,
     categoria: x.categoria, que: x.que, tamano: x.tamano, fotoId: x.fotoId, acepto: x.acepto, lista: lista?.id ?? "", cuando: x.cuando, dia: x.dia, hora: x.hora, vuelta: x.vuelta, semana: x.semana, propinaCents: x.propinaCents, clave: clave.current,
-    pm: x.pm ?? "", cotizaciones: c && c.ok ? c.cotizaciones : [], totalVistoCents: c && c.ok ? c.totalVistoCents : 0 }), [lista]);
+    pm: x.pm ?? "", cotizaciones: c && c.ok ? c.cotizaciones : [], totalVistoCents: c && c.ok ? c.totalVistoCents : 0, nota: x.nota }), [lista]);
   const clavesCot = w ? JSON.stringify([w.tipo, w.para, w.de, w.direccion, w.dirVal.calle, w.dirVal.pin, w.dirVal.origen, w.vuelta, w.propinaCents, w.paso >= 1]) : "";
   useEffect(() => {
     if (!w || w.paso < 1 || !w.para || (w.tipo === "between" && !w.de)) { setCot(null); return; }
@@ -273,6 +273,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
               <button key={k} type="button" aria-pressed={w.categoria === k} onClick={() => al({ categoria: k, que: k === "otro" ? "" : a })} style={{ ...card(w.categoria === k), padding: "12px 6px", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, borderRadius: 16 }}>
                 <Icon name={ic} size={20} /><span style={{ font: "700 12px Manrope,sans-serif", textAlign: "center" }}>{a}</span></button>))}</div>
             <input style={input} aria-label={E2("Qué es", "What is it")} placeholder={E2("Qué es", "What is it")} value={w.que} maxLength={80} onChange={(e) => al({ que: e.target.value })} />
+            <input style={input} aria-label={E2("Detalle para el repartidor", "Note for the driver")} placeholder={E2("Detalle para el repartidor (opcional)", "Note for the driver (optional)")} value={w.nota} maxLength={200} onChange={(e) => al({ nota: e.target.value })} />
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{([["envelope", "Sobre", "Envelope"], ["bag", "Bolsa", "Bag"], ["box", "Caja", "Box"], ["large", "Grande", "Large"]] as const).map(([k, a, b]) => <Chip key={k} variant={w.tamano === k ? "selected" : "filter"} onClick={() => al({ tamano: k })}>{es ? a : b}</Chip>)}</div>
             {necesitaFoto ? <>
               <input ref={fotoRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void elegirFoto(e.target.files?.[0])} aria-label={E2("Foto de lo que mandas", "Photo of what you're sending")} />
@@ -337,7 +338,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
     if (s.cancelar) acciones.push({ l: s.cancelar.cargo ? E2(`Cancelar · ${s.cancelar.cargo}`, `Cancel · ${s.cancelar.cargo}`) : E2("Cancelar", "Cancel"), ic: "close", v: "ghost", on: () => setConf(true) });
     if (["entregado", "cancelado"].includes(s.fase)) acciones.push({ l: E2("Repetir este Mandao", "Repeat this Mandao"), ic: "plus", v: "primary", on: () => start(async () => {
       const r = await mRepetir(s.numero); if (!r.ok) { toast(es ? r.msg.es : r.msg.en); return; }
-      const b = r.borrador, x = w0(b.tipo as Tipo, b.para); x.paso = 2; x.de = b.de; x.categoria = b.categoria; x.que = b.que; x.tamano = b.tamano as W["tamano"]; x.vuelta = b.vuelta;
+      const b = r.borrador, x = w0(b.tipo as Tipo, b.para); x.paso = 2; x.de = b.de; x.categoria = b.categoria; x.que = b.que; x.tamano = b.tamano as W["tamano"]; x.vuelta = b.vuelta; x.nota = b.nota;
       x.direccion = gente.find((g) => g.id === b.para)?.conDireccion ? "guardada" : "laPone"; clave.current = uuid(); setCot(null); setW(x); }) });
     if (s.puedeSemana) acciones.push({ l: E2("Repetir cada semana", "Repeat every week"), ic: "calendar", v: "secondary", on: () => start(async () => { const r = await mRepetirSemana(s.numero); toast(r.ok ? E2("Quedó cada semana", "Set for every week") : es ? r.msg.es : r.msg.en); router.refresh(); }) });
     return (
@@ -358,7 +359,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
           <div style={K}>{E2("MÁS PROPINA · 100% SUYA", "MORE TIP · 100% THEIRS")}</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 8 }}>{TIPS.map((v) => <button key={v} type="button" aria-pressed={prop === v} onClick={() => setProp(v)} style={{ minHeight: 44, borderRadius: 14, cursor: "pointer", font: "800 14px Manrope,sans-serif", border: prop === v ? "1.5px solid var(--tl-ink)" : "1px solid var(--tl-line-strong)", background: prop === v ? "var(--tl-ink)" : "var(--tl-white)", color: prop === v ? "var(--tl-white)" : "var(--tl-ink)" }}>{v ? `+${usd(v)}` : "No"}</button>)}</div>
           <div style={{ display: "flex" }}><Button variant="primary" size="lg" block disabled={!est || pend} onClick={() => start(async () => { const r = await mCalificar(s.numero, est, prop); if (r.ok && r.aviso) setAvisoProp(es ? r.aviso.es : r.aviso.en); toast(r.ok ? E2("¡Gracias!", "Thank you!") : es ? r.msg.es : r.msg.en); router.refresh(); })}>{prop ? E2(`Enviar · +${usd(prop)}`, `Send · +${usd(prop)}`) : E2("Enviar", "Send")}</Button></div></div> : null}
-        {s.calificado ? <div style={{ ...card(), cursor: "default", padding: "14px 16px", font: "700 13.5px/1.45 Manrope,sans-serif" }}>{E2(`Calificaste con ${s.calificado.estrellas} estrellas.`, `You rated it ${s.calificado.estrellas} stars.`)}{s.propina ? E2(` ${s.repartidor?.nombre ?? "El repartidor"} recibe ${s.propina} de propina completa.`, ` ${s.repartidor?.nombre ?? "The driver"} gets the full ${s.propina} tip.`) : ""}</div> : null}
+        {s.calificado ? <div style={{ ...card(), cursor: "default", padding: "14px 16px", font: "700 13.5px/1.45 Manrope,sans-serif" }}>{E2(`Calificaste con ${s.calificado.estrellas} estrellas.`, `You rated it ${s.calificado.estrellas} stars.`)}{s.propinas ? ` ${es ? s.propinas.es : s.propinas.en}` : ""}</div> : null}
         {s.fase !== "cancelado" ? <OrderTracker steps={pasos} /> : null}
         {s.foto ? <div style={{ ...card(), cursor: "default", padding: "10px 14px", display: "flex", gap: 12, alignItems: "center" }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={s.foto} alt={E2("Foto al recoger", "Photo at pickup")} width={54} height={54} style={{ width: 54, height: 54, borderRadius: 11, objectFit: "cover", flex: "none", background: "var(--tl-mint-soft)" }} /><span><span style={{ display: "block", font: "800 14px Manrope,sans-serif" }}>{E2("Foto al recoger", "Photo at pickup")}</span><span style={{ display: "block", marginTop: 2, font: "600 12px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("El repartidor la tomó al recoger", "The driver took it at pickup")}</span></span></div> : null}
         <div style={{ ...card(), cursor: "default", padding: "4px 14px" }}>{([["pin", E2("De", "From"), dq], ["home", E2("Para", "To"), pq], ["bag", E2("Qué es", "What it is"), s.que + (s.nota ? ` · ${s.nota}` : "")], ...(s.pagado ? [["card", E2("Pagaste", "You paid"), s.pagado + (s.propina ? E2(` · incluye ${s.propina} de propina`, ` · includes ${s.propina} tip`) : "")]] : [])] as string[][]).map(([ic, k, v], i) => (
@@ -393,7 +394,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
         </div>
         {desk && modo !== "asistente" ? <div style={{ padding: "24px 24px 24px 0" }}>{listas()}</div> : null}
       </div>
-      {hojaPago && inicio.pago ? <MetodoPago es={es} tarjetas={tarjetas} sel={w?.pm ?? null} declinada={null} modo={inicio.pago.modo} pk={inicio.pago.pk} nota={E2("PARA TU MANDAO · SE COBRA AL PEDIR", "FOR YOUR MANDAO · CHARGED WHEN YOU ORDER")} onClose={() => setHojaPago(false)}
+      {hojaPago && inicio.pago ? <MetodoPago es={es} tarjetas={tarjetas} sel={w?.pm ?? null} declinada={null} modo={inicio.pago.modo} pk={inicio.pago.pk} nota={E2("PARA TU MANDAO · SE COBRA AL PEDIR", "FOR YOUR MANDAO · CHARGED WHEN YOU ORDER")} guardarSiempre onClose={() => setHojaPago(false)}
         onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); al({ pm: t.pm }); setHojaPago(false); }} /> : null}
       {agregando ? <div role="dialog" aria-modal="true" aria-label={E2("Agregar a tu gente", "Add to your people")} style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(11,14,18,.5)", display: "grid", placeItems: desk ? "center" : "end center" }} onClick={() => setAgregando(false)}>
         <div onClick={(e) => e.stopPropagation()} style={{ width: "min(440px,100%)", background: "var(--tl-white)", borderRadius: desk ? 22 : "22px 22px 0 0", padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>

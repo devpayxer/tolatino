@@ -8,6 +8,7 @@ import { guardarObjeto, mediosListos } from "@/lib/medios";
 import { conFotoSubida } from "@/lib/subida";
 import { entregarPrivado } from "@/lib/entrega-privada";
 import { fotoRecogidaClave } from "@/lib/mandao-cliente";
+import { conTopeDeFotos, fotosEnLaHora, TOPE_FOTOS_HORA } from "@/lib/tope-fotos";
 
 /* 9w-11 · La foto al recoger de un tramo de TU Mandao (seguimiento). El servidor (mandao-cliente › fotoRecogidaClave) dice la llave y solo si el Mandao es de
    quien la pide; a cualquier otra persona, o si no existe: el MISMO 404 (no se dice si existe). Nunca se guarda (private, no-store). */
@@ -27,7 +28,10 @@ export async function GET(req: NextRequest) {
 }
 
 /* La foto de lo que MANDAS (paso «qué» de «Mandar algo», sale de tu casa): privada (privado/e/, la base lo exige: shipments_antes), de quien pide. Se endereza,
-   se reduce y se recodifica sin metadatos (sin GPS). Va ANTES de que exista el Mandao: queda como dueña «mandao» hasta que el envío la toma. */
+   se reduce y se recodifica sin metadatos (sin GPS). Va ANTES de que exista el Mandao: queda como dueña «mandao» hasta que el envío la toma; al pedir,
+   lib/mandao-cliente.ts la ata a la operación (owner_id) y se purga como las fotos de entrega (repartidor-barrido.ts › purgarFotosEntrega); la que nunca
+   llegó a un Mandao la purga el barrido del Mandao (lib/mandao-barrido.ts › purgarFotosSinMandao). 9w-12c · El tope de 20 por hora se cuenta en la base
+   con candado (lib/tope-fotos.ts): la fila se anota dentro de conTopeDeFotos y, si el almacén falla después, queda quitada (nada se borra). */
 const MAX = 12 * 1024 * 1024;
 const err = (status: number, es: string, en: string) => NextResponse.json({ ok: false, mensaje: { es, en } }, { status });
 export async function POST(req: NextRequest) {
@@ -36,8 +40,8 @@ export async function POST(req: NextRequest) {
   if (!me) return err(401, "Entra para subir la foto.", "Sign in to upload the photo.");
   if (!mediosListos()) return err(503, "Las fotos no están disponibles en este momento.", "Photos are not available right now.");
   if (Number(req.headers.get("content-length") ?? 0) > MAX + 4096) return err(413, "La foto pesa demasiado (máximo 12 MB).", "The photo is too large (12 MB max).");
-  const n = (await db().query<{ n: number }>(`select count(*)::int as n from media where uploaded_by = $1 and owner_kind = 'delivery' and owner_id = 'mandao' and created_at > now() - interval '1 hour'`, [me.id])).rows[0]?.n ?? 0;
-  if (n >= 20) return err(429, "Subiste muchas fotos seguidas. Prueba en un rato.", "Too many photos in a row. Try again later.");
+  const MUCHAS = () => err(429, "Subiste muchas fotos seguidas. Prueba en un rato.", "Too many photos in a row. Try again later.");
+  if ((await fotosEnLaHora(me.id, "mandao")) >= TOPE_FOTOS_HORA) return MUCHAS();
   return conFotoSubida(req, {
     tope: MAX,
     grande: () => err(413, "La foto pesa demasiado (máximo 12 MB).", "The photo is too large (12 MB max)."),
@@ -52,8 +56,12 @@ export async function POST(req: NextRequest) {
       return err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.");
     }
     const id = randomUUID(), clave = `privado/e/${id}.jpg`;
-    await guardarObjeto(clave, img, "image/jpeg");
-    await db().query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private) values ($1, 'delivery', 'mandao', $2, $3, 'visible', true)`, [id, clave, me.id]);
+    const anotada = await conTopeDeFotos(me.id, "mandao", (c) => c.query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private) values ($1, 'delivery', 'mandao', $2, $3, 'visible', true)`, [id, clave, me.id]));
+    if (!anotada) return MUCHAS();
+    try { await guardarObjeto(clave, img, "image/jpeg"); } catch (e) {
+      await db().query(`update media set status = 'removed', removed_reason = 'subida_fallida', purged_at = now() where id = $1::uuid and status = 'visible'`, [id]).catch(() => undefined);
+      throw e;
+    }
     await guardarVariantesEn(clave, img);
     return NextResponse.json({ ok: true, id });
   });

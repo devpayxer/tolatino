@@ -14,7 +14,7 @@ const casos = [
   // Revisión cruzada (5 dic): el seguimiento con estado como componente anidado (el aviso de la propina se borraba) y un campo anidado (perdía el foco).
   ['sinComponenteAnidado', P, '  const seguirVista = (s: Seguimiento) => {', '  const Seguir = ({ s }: { s: Seguimiento }) => { const [n] = useState(0); return <div>{n}{seguirVista(s)}</div>; };\n  void (<Seguir s={seguir!} />);\n  const seguirVista = (s: Seguimiento) => {', 'el seguimiento con estado, anidado'],
   ['sinComponenteAnidado', P, '  const listas = () => (', '  const Campo = () => <input aria-label="x" />;\n  void (<Campo />);\n  const listas = () => (', 'un campo en un componente anidado'],
-  ['mandaoPantallaFiel', P, 'categoria: string; que: string; tamano:', 'categoria: string; que: string; nota: string; tamano:', 'un dato del asistente que no llega al servidor'],
+  ['mandaoPantallaFiel', P, 'categoria: string; que: string; tamano:', 'categoria: string; que: string; detalle: string; tamano:', 'un dato del asistente que no llega al servidor'],
   ['mandaoPantallaFiel', P, '${diaLargo(w.dia, es)}', '${w.dia}', 'el día programado en crudo'],
   ['mandaoPantallaFiel', 'apps/web/lib/mandao-vista.ts', '{ es: "tu casa", en: "your place" }', '"tu casa"', 'un lugar del seguimiento solo en español'],
   ['mandaoPantallaFiel', 'apps/web/app/(app)/mandao/tipos.ts', 'deDonde: Bi;', 'deDonde: string;', 'el tipo del seguimiento sin los dos idiomas'],

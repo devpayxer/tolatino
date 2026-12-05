@@ -66,6 +66,9 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     const jpg = await require(path.join(ENT.RAIZ, 'apps/web/node_modules/sharp'))({ create: { width: 320, height: 240, channels: 3, background: { r: 200, g: 120, b: 60 } } }).jpeg().toBuffer();
     await m.locator('input[type=file]').first().setInputFiles({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer: jpg });
     ok(await ve(m, 'Foto lista'), 'la foto de lo que mandas sube');
+    // 9w-12c · El detalle para el repartidor (R-002, paso 2): se escribe con el teclado; lo ve SOLO el repartidor del tramo en curso.
+    { const n = m.getByRole('textbox', { name: 'Detalle para el repartidor' }); await n.click(); await m.keyboard.type('Toca el timbre dos veces', { delay: 15 });
+      ok(await n.inputValue() === 'Toca el timbre dos veces', 'el detalle para el repartidor se escribe'); }
     await m.getByRole('checkbox').first().click(); await shot(m, 'paso3-que-lleno');
     await tap(m, 'Seguir'); ok(await ve(m, '¿Cuándo?') || await ve(m, 'Ahora'), 'paso 4: cuándo'); await shot(m, 'paso4-cuando');
     await tap(m, 'Seguir'); ok(await ve(m, 'Revisa y paga') || await ve(m, 'Pedir Mandao'), 'paso 5: revisa y paga'); await shot(m, 'paso5-revisa');
@@ -78,6 +81,13 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
 
     console.log('\n3. Rosa abre el link (sin sesión)');
     const k = await X.E.nuevoLink({ userId: pide }, numero, 'counterpart'); ok(k.ok, 'el link se crea'); await publicar();
+    // 9w-12c · La vista previa del link (iMessage, WhatsApp: sin JavaScript) no lo ata: ve «Abriendo tu link…» y el link sigue libre para Rosa.
+    { const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false, userAgent: 'WhatsApp/2.24.1 A' }); const pv = await ctx.newPage();
+      await pv.goto(B + k.ruta); ok(await ve(pv, 'Abriendo tu link…'), 'la vista previa (sin JavaScript) ve «Abriendo tu link…»'); await shot(pv, 'link-abriendo');
+      ok(sql(`select count(*) from shipment_links where token_hash = encode(sha256(convert_to('${k.ruta.split('/').pop()}', 'UTF8')), 'hex') and device_hash is null`) === '1', 'y el link no quedó atado a ese aparato');
+      await ctx.close();
+      const cd = await br.newContext({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false }); const pd = await cd.newPage();
+      await pd.goto(B + k.ruta); ok(await ve(pd, 'Abriendo tu link…'), 'escritorio: la vista previa también ve «Abriendo tu link…»'); await shot(pd, 'link-abriendo-escritorio'); await cd.close(); }
     const r = await mk(); await r.goto(B + k.ruta);
     ok(await ve(r, 'Confirma') || await ve(r, 'CONFIRMA'), 'Rosa: confirma dónde y cuándo'); await shot(r, 'link-confirmar');
     const malo = await mk(); await malo.goto(B + '/envio/' + 'x'.repeat(30)); ok(await ve(malo, 'Este link ya no abre'), 'un link que no existe no abre y no dice por qué'); await shot(malo, 'link-no-abre');
@@ -97,6 +107,7 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     await shot(pI, 'repartidora-oferta');
     ok(await ve(pI, 'Aceptar', 60), 'Inés ve la oferta'); await boton(pI, 'Aceptar').click();
     ok(await espera(legSt, 'accepted') === 'accepted', 'aceptado');
+    ok(await ve(pI, '“Toca el timbre dos veces”'), 'Inés ve el detalle de quien lo pide (9w-12c)'); await shot(pI, 'repartidora-detalle');
     // Marta y Rosa ven lo mismo, al mismo tiempo: el repartidor asignado (nombre corto) y el estado.
     await m.reload(); await r.reload();
     ok(await ve(m, 'Inés') && await ve(r, 'Inés'), 'Marta y Rosa ven a Inés'); await shot(m, 'seguimiento-recogiendo'); await shot(r, 'link-recogiendo');
@@ -105,6 +116,7 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     await pI.getByRole('checkbox').first().click(); await pI.locator('input[type=file]').first().setInputFiles({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer: jpg });
     ok(await espera(() => sql(`select count(*) from delivery_leg_proofs where leg_id = ${leg} and kind = 'recogida'`), '1') === '1', 'la foto de la recogida queda');
     await boton(pI, 'Recogí').click(); ok(await espera(legSt, 'picked_up') === 'picked_up', 'recogido');
+    ok(await espera(() => sql(`select status from leg_charges where leg_id = ${leg} and kind = 'leg'`), 'captured') === 'captured', 'al «Recogí» el viaje queda cobrado (9w-12c)');
     await boton(pI, 'Llegué').click(); ok(await espera(legSt, 'at_dropoff') === 'at_dropoff', 'llegó a entregar');
     await m.reload(); await r.reload();
     const codigo = sql(`select code from delivery_leg_codes where leg_id = ${leg}`);
@@ -124,7 +136,7 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     await shot(m, 'calificar');
     await m.getByRole('button', { name: /^Enviar/ }).first().click(); await esp(2500);
     ok(await espera(() => sql(`select count(*) from mandao_orders mo join operations o on o.id = mo.operation_id where o.number = '${numero}' and mo.stars = 5`), '1') === '1', 'la calificación (5 estrellas) queda en la base');
-    await esp(4000); ok(await ve(m, 'La propina no pasó y no se cobró'), 'Marta ve el aviso de la propina que no pasó, también después del «¡Gracias!»'); await shot(m, 'calificar-aviso-propina');
+    await esp(4000); ok(await ve(m, /La propina de \$3 que agregaste ahora no pasó y no se cobró/), 'Marta ve el aviso de la propina que no pasó (9w-12c: cuál propina), también después del «¡Gracias!»'); await shot(m, 'calificar-aviso-propina');
     await m.reload(); await shot(m, 'seguimiento-calificado');
     await m.goto(B + '/mandao'); ok(await ve(m, 'ANTERIORES') || await ve(m, 'Anteriores'), 'inicio: el Mandao pasa a Anteriores'); await shot(m, 'inicio-despues');
 

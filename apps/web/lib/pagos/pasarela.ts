@@ -178,7 +178,10 @@ export const pasarela = {
   /* 6c · Boletos: el cobro queda en la plataforma (sin destino ni comisión en el cargo) con `transfer_group` = el evento; al
      organizador se le transfiere después de la fecha, neto de comisión (6e). Así cancelar siempre devuelve el 100 % (fase6 §3, §6 #2).
      Retener (captura manual) y luego capturar, como el resto de la app; idempotente por `idem` (el apartado y la tarjeta). */
-  async retenerPlataforma(x: { centavos: number; pm: string; cliente?: string | null; idem: string; grupo: string; meta: Record<string, string>; usuario?: Quien }): Promise<Retencion> {
+  /* 9w-12c · `guardar` (con la persona en la app): la tarjeta queda lista en su cliente para cobrar después sin ella (setup_future_usage «off_session»;
+     solo con cliente). `fuera`: el cobro va sin la persona (off_session), con una tarjeta ya guardada. En el simulador quedan en la metadata del intento
+     (tl_guardar, tl_fuera) para que las pruebas lo vean. */
+  async retenerPlataforma(x: { centavos: number; pm: string; cliente?: string | null; idem: string; grupo: string; meta: Record<string, string>; usuario?: Quien; guardar?: boolean; fuera?: boolean }): Promise<Retencion> {
     { const rv = await pagoRevision(); if (rv) return { ok: false, codigo: "revision", mensaje: rv }; }
     const v = await this.verificacionPrevia(x.idem, !!x.usuario);
     if (v && "r" in v) return v.r;
@@ -195,7 +198,7 @@ export const pasarela = {
       const r = simRechazo(m[2]!), pide = m[2] === SIM_3DS;
       // 9w-2 · Con su metadata (como Stripe): el cobro de un tramo se busca por su tl_intencion igual que los demás.
       if (!ya) await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, card, metadata) values ($1, $2, 0, 'tolatino', $3, $4, $5::jsonb) on conflict (id) do nothing`,
-        [id, x.centavos, r ? "failed" : pide ? "requires_action" : "requires_capture", x.pm, JSON.stringify(x.meta)]);
+        [id, x.centavos, r ? "failed" : pide ? "requires_action" : "requires_capture", x.pm, JSON.stringify({ ...x.meta, ...(x.guardar ? { tl_guardar: "1" } : {}), ...(x.fuera ? { tl_fuera: "1" } : {}) })]);
       if (!ya && m[2] === SIM_COBRA_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       if (r) return { ok: false, codigo: r, mensaje: traducir(r) };
       if (pide) return { ok: true, pi: id, estado: "accion", secreto: secretoSim(id), marca: m[1]!, ultimos4: m[2]!, huella: h,
@@ -206,6 +209,7 @@ export const pasarela = {
     try {
       const pi = await stripe<{ id: string; status: string; client_secret: string; payment_method?: { card?: { brand?: string; last4?: string; fingerprint?: string } } }>("POST", "/v1/payment_intents", {
         amount: x.centavos, currency: "usd", capture_method: "manual", confirm: true, payment_method: x.pm, customer: x.cliente ?? undefined,
+        setup_future_usage: x.guardar && x.cliente && !x.fuera ? "off_session" : undefined, off_session: x.fuera ? true : undefined,
         automatic_payment_methods: { enabled: true, allow_redirects: "never" }, transfer_group: x.grupo, metadata: x.meta, expand: ["payment_method"],
       }, { idem: `bol-${idem}` });
       const card = pi.payment_method?.card;

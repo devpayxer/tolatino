@@ -65,6 +65,8 @@ function motivo(e: unknown): Bi | null {
     [/^envio: apagado/, "Esto todavía no está disponible en tu ciudad.", "This isn't available in your city yet."],
     [/^envio: sin aceptar la lista de prohibidos/, "Acepta la lista de lo que no se manda (la más nueva) para seguir.", "Accept the list of items that can't be sent (the latest one) to continue."],
     [/^envio: valor declarado de más/, "El valor declarado va hasta $100.", "The declared value goes up to $100."],
+    [/^envio: falta la dirección del link/, "Pon tu dirección para confirmar.", "Add your address to confirm."],
+    [/^envio: falta la hora del link/, "Escoge el día y la hora para confirmar.", "Choose the day and time to confirm."],
     [/^envio: la foto/, "La foto de lo que mandas no es válida. Tómala otra vez.", "The photo of what you're sending isn't valid. Take it again."],
     [/^envio: el origen y el destino son el mismo lugar/, "El origen y el destino son el mismo lugar.", "The pickup and the drop-off are the same place."],
     [/^envio: el origen es de/, "Para «De una persona a otra», la persona que lo entrega necesita su dirección guardada.", "For \"From one person to another\", the person handing it over needs a saved address."],
@@ -414,6 +416,18 @@ export async function revocarLink(quien: { userId: string; negocio?: string | nu
 
 /* Abrir el link: vivo y en el PRIMER dispositivo que lo abrió (dispositivo = la cookie que la ruta le pone; aquí solo su huella). Otro dispositivo, un
    link vencido o revocado: no abre (y no dice por qué: «Este link ya no abre»). */
+/* 9w-12c · Mirar el link SIN atarlo (LAUNCH «El link del Mandao y las vistas previas»): la vista previa de WhatsApp o iMessage pide la página con un GET y,
+   si ese GET atara el link (verLink → link_abrir), la persona lo encontraría «ya no abre». La página solo mira (esta consulta no escribe nada): «suyo» = ya
+   atado a ESTE dispositivo (se enseña con verLink); «libre» = sin atar todavía (lo abre el navegador de la persona: envio/[token]/acciones.ts › lkAbrir);
+   «no» = vencido, revocado o de otro dispositivo (el mismo «ya no abre»). Guardián linkVistaPreviaNoAta. */
+export async function mirarLink(token: string, dispositivo: string | null): Promise<"suyo" | "libre" | "no"> {
+  if (!TOKEN.test(String(token))) return "no";
+  const dev = dispositivo && String(dispositivo).length >= 16 ? huella(`link:${dispositivo}`) : null;
+  const k = (await db().query<{ suyo: boolean; libre: boolean }>(
+    `select coalesce(device_hash = $2, false) as suyo, device_hash is null as libre from shipment_links where token_hash = $1 and revoked_at is null and expires_at > now()`,
+    [sha(token), dev])).rows[0];
+  return k?.suyo ? "suyo" : k?.libre ? "libre" : "no";
+}
 export async function verLink(token: string, dispositivo: string): Promise<{ ok: true; envio: VistaLink } | { ok: false; msg: Bi }> {
   if (!TOKEN.test(String(token)) || String(dispositivo ?? "").length < 16) return no("Este link ya no abre.", "This link no longer opens.");
   const k = (await db().query<{ id: string | null }>(`select (link_abrir($1, $2)).id::text as id`, [sha(token), huella(`link:${dispositivo}`)])).rows[0];
@@ -457,6 +471,10 @@ export async function actuarLink(token: string, dispositivo: string, d: { lugar?
     const s = (await c.query<{ pone: string; cuando: string; ventana: boolean; geo: boolean }>(
       `select s.address_by as pone, s.when_mode as cuando, s.window_start is not null as ventana, p.geo is not null as geo
          from shipments s join shipment_parties p on p.id = $2::bigint where s.operation_id = $1::bigint`, [k.op, k.parte])).rows[0]!;
+    // 9w-12c · La acción única no se gasta a medias (LAUNCH, revisión de 9w-3): el servidor sabe lo que falta (la dirección, la hora o las dos) y lo que
+    // no lo completa se rechaza ANTES de escribir; el throw deshace link_actuar y la acción sigue sin gastar. Guardián linkAccionCompleta.
+    if (s.pone === "counterpart" && !s.geo && !d.lugar) throw new Error("envio: falta la dirección del link");
+    if (s.cuando === "counterpart" && !s.ventana && !(desde && hasta)) throw new Error("envio: falta la hora del link");
     if (d.lugar) {
       if (s.pone !== "counterpart" || s.geo) throw new Error("link: la dirección ya está");
       await c.query(`update shipment_parties set street = $2, apt = $3, zip = $4, instructions = $5, geo = st_setsrid(st_makepoint($6, $7), 4326)::geography, address_by = 'counterpart' where id = $1::bigint`,
@@ -568,14 +586,16 @@ export async function listaEnvios(de: { userId: string } | { negocio: string }, 
 /* El repartidor, de un tramo: antes de aceptarlo (ofrecido o buscando) solo la calle de cada punto y las millas; con el tramo SUYO en curso, la
    dirección completa y el nombre corto; terminado, otra vez solo la calle. Nunca un teléfono, nunca el código de quien recibe. */
 export type TramoRepartidor = { id: string; numero: string; servicio: Servicio; que: string; tamano: string; marcas: string[]; estado: Estado; millas: number | null; pagoCents: number | null;
-  recogida: LugarVisto; entrega: LugarVisto; vuelta: { seq: number; de: number } };
+  recogida: LugarVisto; entrega: LugarVisto; vuelta: { seq: number; de: number };
+  nota: string | null };   // 9w-12c · «Detalle para el repartidor» del Mandao (mandao_orders.driver_note): solo con el tramo SUYO y en curso
 export async function tramoDelRepartidor(userId: string, legId: string): Promise<TramoRepartidor | null> {
   if (!UUIDRE.test(String(userId)) || !ID.test(String(legId))) return null;
   const COMPLETA = `l.driver_id is not null and l.status in ${ACTIVO} and exists (select 1 from delivery_drivers dd where dd.id = l.driver_id and dd.user_id = $2::uuid)`;
   return (await db().query<TramoRepartidor>(
     `select l.id::text, o.number as numero, s.service as servicio, s.what as que, s.size as tamano, s.marks as marcas, l.status as estado, q.trip_miles::float8 as millas, q.driver_pay_cents as "pagoCents",
             ${LUGAR("l.pickup_kind", "l.pickup_party_id", COMPLETA)} as recogida, ${LUGAR("l.dropoff_kind", "l.dropoff_party_id", COMPLETA)} as entrega,
-            jsonb_build_object('seq', l.seq, 'de', case when s.back then 2 else 1 end) as vuelta
+            jsonb_build_object('seq', l.seq, 'de', case when s.back then 2 else 1 end) as vuelta,
+            case when ${COMPLETA} then (select m.driver_note from mandao_orders m where m.operation_id = s.operation_id) end as nota
        from delivery_legs l join shipments s on s.operation_id = l.operation_id join operations o on o.id = s.operation_id
        left join businesses b on b.id = s.business_id left join delivery_quotes q on q.id = l.quote_id
       where l.id = $1::bigint
