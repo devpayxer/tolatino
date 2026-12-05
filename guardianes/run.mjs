@@ -23614,7 +23614,9 @@ const guardianes = {
     /* Los simuladores y servicios de las pruebas (push 4401–4403, App Store Connect 4404, Wallet 4405/4406, GitHub 4407, Play 4408, «SNS» 4409, moderación 8790, video 8791,
        traductor de mentira 5098/5099, lecturas de «Probar» 4410–4414, fuentes de noticias 4415, dominio del sandbox 4416) se desplazan con el servidor (puertos.cjs: nominal + puerto − 3100): ninguna prueba, librería ni servir.sh los escribe a mano. */
     const nom = [...(/const NOMINAL = \{([\s\S]*?)\n\};/.exec(pu)?.[1] ?? "").matchAll(/\b([A-Za-z]+): (\d{4})\b/g)].filter((m) => m[1] !== "servidor").map((m) => m[2]);
-    if (nom.length < 20) falla(G, "pruebas/lib/puertos.cjs", 0, `la tabla NOMINAL de puertos de simuladores perdió entradas (${nom.length} de 20): sin ella el guardián no puede vigilar los puertos escritos a mano`);
+    // 5 dic (9w-11): la cuenta es EXACTA. Con «< 20», un puerto nuevo (osrm) dejaba que perder otro pasara sin que nadie lo viera (alreves9vc lo cazó en el CI).
+    // Quien añade un puerto a la tabla sube este número en el mismo commit.
+    if (nom.length !== 21) falla(G, "pruebas/lib/puertos.cjs", 0, `la tabla NOMINAL de puertos de simuladores tiene ${nom.length} entradas y este guardián espera 21: si perdió entradas, sin ellas no puede vigilar los puertos escritos a mano; si sumaste un puerto, sube aquí la cuenta en el mismo commit`);
     else {
       const N = nom.join("|"), PS = [`(127\\.0\\.0\\.1|localhost|0\\.0\\.0\\.0):(${N})\\b`, `(puerto|Puerto|PUERTO|PORT)\\s*[:=,(]\\s*['"]?(${N})\\b`, `listen\\(\\s*(${N})\\b`, `['"](${N})['"]`, `\\|\\|\\s*(${N})\\b`].map((x) => new RegExp(x));
       for (const f of archivos) {
