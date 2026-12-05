@@ -42,6 +42,8 @@ export async function POST(req: NextRequest) {
     tope: MAX,
     grande: () => err(413, "La foto pesa demasiado (máximo 12 MB).", "The photo is too large (12 MB max)."),
     sinArchivo: () => err(400, "No llegó la foto.", "The photo did not arrive."),
+    // El tipo que declara el navegador, antes de abrirla (como Mensajes); sharp después es la prueba real (lo que no decodifica como imagen no pasa).
+    antes: async (f) => (f.tipo && !/^image\//.test(f.tipo) ? err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.") : null),
   }, async (f) => {
     let img: Buffer;
     try {

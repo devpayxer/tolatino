@@ -2,7 +2,7 @@ import "server-only";
 import { usd } from "./dinero-comun";
 import type { CadaSemana, Contacto, CotizacionMandao, EstadoMandao, FilaMandao as FilaSrv, SeguimientoMandao } from "./mandao-cliente";
 import type { EnvioVisto } from "./reparto-envios";
-import type { Cot, Fase, FilaMandao, Gente, Linea, Semana, Seguimiento } from "@/app/(app)/mandao/tipos";
+import type { Bi, Cot, Fase, FilaMandao, Gente, Linea, Semana, Seguimiento } from "@/app/(app)/mandao/tipos";
 
 /* 9w-11 · De lo que dice el servidor (lib/mandao-cliente.ts) a lo que enseña la pantalla: solo ARMA palabras y da formato; no decide ningún precio ni ningún
    estado (eso ya viene del servidor). La ÚNICA suma es `vistoConPropina` (el total que la persona ve = el de los tramos + la propina que escogió), y vive
@@ -46,11 +46,14 @@ export function vistaCot(c: CotizacionMandao, o: { propinaCents: number; vuelta:
 
 export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao: Contacto[]; llamar: boolean }): Seguimiento {
   const t = e?.tramos[s.tramo.seq - 1] ?? null;
-  const nom = (x: SeguimientoMandao["de"]) => (x.quien === "tu" ? "Tú" : x.primero);
+  // Cada nombre y lugar en los dos idiomas (la pantalla elige): «Tú / You», «tu casa / your place», «casa de Rosa / Rosa's place».
+  const nom = (x: SeguimientoMandao["de"]): Bi => (x.quien === "tu" ? { es: "Tú", en: "You" } : { es: x.primero, en: x.primero });
   const cuando = s.ventana ? cuandoVentana(s.ventana) : s.cuando === "asap" ? { es: "Lo antes posible", en: "As soon as possible" } : s.cuando === "counterpart" ? { es: "La otra persona escoge la hora", en: "The other person picks the time" } : null;
   void o.mandao;
   return { numero: s.numero, que: s.que, tipo: s.tipo, fase: FASE[s.estado], vuelta: s.vuelta, tramo: s.tramo.seq, creado: s.creado, nota: null,
-    paraQuien: s.para.quien === "tu" ? "Tú" : s.para.primero, deQuien: nom(s.de), deDonde: s.de.quien === "tu" ? "tu casa" : `casa de ${s.de.primero}`, haciaDonde: s.para.quien === "tu" ? "ti" : s.para.primero,
+    paraQuien: nom(s.para), deQuien: nom(s.de), paraTi: s.para.quien === "tu",
+    deDonde: s.de.quien === "tu" ? { es: "tu casa", en: "your place" } : { es: `casa de ${s.de.primero}`, en: `${s.de.primero}’s place` },
+    haciaDonde: s.para.quien === "tu" ? { es: "ti", en: "you" } : { es: s.para.primero, en: s.para.primero },
     cuando, pagado: s.pagado.totalCents ? usd(s.pagado.totalCents) : null, propina: s.pagado.propinaCents ? usd(s.pagado.propinaCents) : null,
     codigo: s.codigo ? ("tuyo" in s.codigo ? { texto: s.codigo.tuyo, mio: true } : { texto: s.codigo.teEnsena, mio: false }) : null,
     repartidor: s.repartidor, tramoId: t?.id ?? null, llamar: o.llamar, foto: s.fotoRecogida ? `/api/mandao/foto?numero=${encodeURIComponent(s.numero)}&tramo=${s.tramo.seq}` : null,

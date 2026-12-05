@@ -29,7 +29,7 @@ export type Entrada = {
 export type Pedido = { ok: true; numero: string } | { ok: false; msg: Bi; precioCambio?: Cot };
 export type Seguimiento = {
   numero: string; que: string; tipo: Tipo; fase: Fase; vuelta: boolean; tramo: number; creado: string; nota: string | null;
-  paraQuien: string; deQuien: string; deDonde: string; haciaDonde: string; cuando: Bi | null; pagado: string | null; propina: string | null;
+  paraQuien: Bi; deQuien: Bi; deDonde: Bi; haciaDonde: Bi; paraTi: boolean; cuando: Bi | null; pagado: string | null; propina: string | null;
   codigo: { texto: string; mio: boolean } | null; repartidor: { nombre: string; vehiculo: string | null } | null; tramoId: string | null; llamar: boolean;
   foto: string | null; calificado: { estrellas: number } | null; puedeCalificar: boolean; cancelar: { cargoCents: number; cargo: string | null } | null;
   semana: { id: string } | null; link: boolean; puedeSemana: boolean;

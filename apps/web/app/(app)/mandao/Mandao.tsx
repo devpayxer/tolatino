@@ -14,7 +14,7 @@ import { uuid } from "@/lib/uuid";
 import { usd } from "@/lib/dinero-comun";
 import { MetodoPago, tarjetaL, type Tarjeta } from "../pago/MetodoPago";
 import { mAgregarGente, mCalificar, mCancelar, mCompartir, mCotizar, mLlamar, mPedir, mQuitarSemana, mReenviar, mRepetir, mRepetirSemana } from "./acciones";
-import type { Cot, Entrada, FilaMandao, Fase, Gente, Inicio, Seguimiento, Tipo } from "./tipos";
+import type { Bi, Cot, Entrada, FilaMandao, Fase, Gente, Inicio, Seguimiento, Tipo } from "./tipos";
 
 type N = "Icon" | "Button" | "Chip" | "Tag" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -32,12 +32,13 @@ const REGLA_ICON: Record<string, string> = { efectivo: "dollar", armas: "warning
 
 type W = {
   paso: 0 | 1 | 2 | 3 | 4; tipo: Tipo; para: string | null; nuevoOn: boolean; nuevo: { nombre: string; telefono: string } | null; de: string | null; direccion: Entrada["direccion"]; dirVal: ValorDir;
-  categoria: string; que: string; nota: string; tamano: Entrada["tamano"]; fotoId: string | null; acepto: boolean; cuando: Entrada["cuando"]; dia: string; hora: number; vuelta: boolean; semana: boolean; propinaCents: number; pm: string | null;
+  categoria: string; que: string; tamano: Entrada["tamano"]; fotoId: string | null; acepto: boolean; cuando: Entrada["cuando"]; dia: string; hora: number; vuelta: boolean; semana: boolean; propinaCents: number; pm: string | null;
 };
 const dirVacia: ValorDir = { calle: "", zip: "", lugar: null, estado: null, origen: null, pin: null, calidad: null };
-const w0 = (tipo: Tipo | null, para: string | null): W => ({ paso: tipo ? 1 : 0, tipo: tipo ?? "send", para, nuevoOn: false, nuevo: null, de: null, direccion: "guardada", dirVal: dirVacia, categoria: "", que: "", nota: "", tamano: "bag",
+const w0 = (tipo: Tipo | null, para: string | null): W => ({ paso: tipo ? 1 : 0, tipo: tipo ?? "send", para, nuevoOn: false, nuevo: null, de: null, direccion: "guardada", dirVal: dirVacia, categoria: "", que: "", tamano: "bag",
   fotoId: null, acepto: false, cuando: "asap", dia: "", hora: 12, vuelta: false, semana: false, propinaCents: 300, pm: null });
 const fmtDia = (d: Date, es: boolean, i: number) => i === 0 ? (es ? "Hoy" : "Today") : i === 1 ? (es ? "Mañana" : "Tomorrow") : new Intl.DateTimeFormat(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", timeZone: "America/New_York" }).format(d);
+const diaLargo = (iso: string, es: boolean) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`)) : "");
 const isoNY = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(d);
 const horaNY = () => Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "America/New_York" }).format(new Date())) % 24;
 const ventana = (h: number) => `${h % 12 || 12}${h < 12 ? " AM" : ""}–${(h + 2) % 12 || 12} ${h + 2 < 12 ? "AM" : "PM"}`;
@@ -53,6 +54,29 @@ function Titulo({ t, s, atras, es }: { t: string; s: string; atras?: () => void;
   );
 }
 
+/* ───────── Piezas (fuera de Mandao: definidas dentro, React las vuelve a montar en cada render y se pierde el foco; guardián sinComponenteAnidado) ───────── */
+const Nota = ({ children, tono = "info" }: { children: ReactNode; tono?: "info" | "danger" | "ok" }) => (
+  <div role={tono === "danger" ? "alert" : "status"} style={{ display: "flex", gap: 8, alignItems: "flex-start", padding: "12px 14px", borderRadius: 14, background: tono === "danger" ? "var(--tl-danger-tint)" : tono === "ok" ? "var(--tl-signal-tint)" : "var(--tl-fill)", color: tono === "danger" ? "var(--tl-danger)" : "var(--tl-ink)", font: "600 12.5px/1.45 Manrope,sans-serif" }}>
+    <Icon name={tono === "danger" ? "warning" : "shield"} size={16} /><span>{children}</span></div>
+);
+const Opcion = ({ on, icon, t, s, click }: { on: boolean; icon: string; t: string; s?: string; click: () => void }) => (
+  <button type="button" aria-pressed={on} onClick={click} style={{ ...card(on), padding: "13px 14px", display: "flex", gap: 12, alignItems: "center" }}>
+    <Icon name={icon} size={18} /><span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "700 14px Manrope,sans-serif" }}>{t}</span>{s ? <span style={{ display: "block", marginTop: 2, font: "600 12px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{s}</span> : null}</span>
+    <span aria-hidden style={{ width: 20, height: 20, borderRadius: 99, flex: "none", border: on ? "6px solid var(--tl-ink)" : "1.5px solid var(--tl-line-strong)" }} /></button>
+);
+const Interruptor = ({ t, s, on, click }: { t: string; s: string; on: boolean; click: () => void }) => (
+  <div style={{ ...card(), cursor: "default", padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
+    <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "700 14px Manrope,sans-serif" }}>{t}</span><span style={{ display: "block", marginTop: 2, font: "600 12px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{s}</span></span>
+    <button type="button" role="switch" aria-checked={on} aria-label={t} onClick={click} style={{ width: 52, height: 44, border: 0, background: "transparent", padding: 0, cursor: "pointer", flex: "none", display: "grid", placeItems: "center" }}>
+      <span style={{ width: 42, height: 24, borderRadius: 99, background: on ? "var(--tl-open)" : "var(--tl-line-strong)", position: "relative", display: "block" }}><span style={{ position: "absolute", top: 3, left: on ? 21 : 3, width: 18, height: 18, borderRadius: 99, background: "var(--tl-white)", transition: "left .2s" }} /></span></button></div>
+);
+const PersonaFila = ({ g, on, click, off, sub }: { g: Gente; on: boolean; click: () => void; off?: boolean; sub: string }) => (
+  <button type="button" aria-pressed={on} disabled={off} onClick={click} style={{ ...card(on), padding: "12px 14px", display: "flex", gap: 12, alignItems: "center", opacity: off ? 0.5 : 1, cursor: off ? "default" : "pointer" }}>
+    <span style={{ width: 40, height: 40, borderRadius: 13, background: "var(--tl-ds-f1efea)", display: "grid", placeItems: "center", flex: "none", font: `800 12px ${SORA}` }}>{ini(g.apodo || g.nombre)}</span>
+    <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "700 14px Manrope,sans-serif" }}>{g.apodo || g.nombre}{g.apodo && g.apodo !== g.nombre.split(" ")[0] ? ` · ${g.nombre}` : ""}</span><span style={{ display: "block", marginTop: 2, font: "600 12px Manrope,sans-serif", color: off ? "var(--tl-danger)" : "var(--tl-text-3)" }}>{sub}</span></span>
+    <span aria-hidden style={{ width: 20, height: 20, borderRadius: 99, flex: "none", border: on ? "6px solid var(--tl-ink)" : "1.5px solid var(--tl-line-strong)" }} /></button>
+);
+
 export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: string; inicio: Inicio; seguir: Seguimiento | null; noExiste: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ancho = useAncho(), desk = ancho >= 900, [pend, start] = useTransition();
@@ -64,6 +88,11 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   const dire = inicio.miDireccion;
   const toast = (t: string) => { setAviso(t); window.setTimeout(() => setAviso(""), 3200); };
   const al = useCallback((a: Partial<W>) => setW((x) => (x ? { ...x, ...a } : x)), []);
+  // Calificar (seguimiento): aquí y no en la vista, para que el aviso que devuelve calificarMandao (la propina no se cobró) sobreviva al toast y al
+  // router.refresh(); se limpia al cambiar de Mandao.
+  const [est, setEst] = useState(0), [prop, setProp] = useState(0), [conf, setConf] = useState(false), [avisoProp, setAvisoProp] = useState<string | null>(null);
+  const numSeg = seguir?.numero ?? null;
+  useEffect(() => { setEst(0); setProp(0); setConf(false); setAvisoProp(null); }, [numSeg]);
 
   // El seguimiento se pone al día solo (el servidor es quien sabe): una vez cada 3 s mientras la persona lo mira y el viaje sigue.
   const vivo = !!seguir && !["entregado", "cancelado"].includes(seguir.fase);
@@ -131,57 +160,35 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
     if (r?.ok && r.id) al({ fotoId: r.id }); else toast(es ? (r?.mensaje?.es ?? "La foto no se pudo subir. Tómala otra vez.") : (r?.mensaje?.en ?? "The photo couldn't be uploaded. Take it again."));
   };
 
-  /* ───────── Piezas ───────── */
-  const Nota = ({ children, tono = "info" }: { children: ReactNode; tono?: "info" | "danger" | "ok" }) => (
-    <div role={tono === "danger" ? "alert" : "status"} style={{ display: "flex", gap: 8, alignItems: "flex-start", padding: "12px 14px", borderRadius: 14, background: tono === "danger" ? "var(--tl-danger-tint)" : tono === "ok" ? "var(--tl-signal-tint)" : "var(--tl-fill)", color: tono === "danger" ? "var(--tl-danger)" : "var(--tl-ink)", font: "600 12.5px/1.45 Manrope,sans-serif" }}>
-      <Icon name={tono === "danger" ? "warning" : "shield"} size={16} /><span>{children}</span></div>
-  );
-  const Opcion = ({ on, icon, t, s, click }: { on: boolean; icon: string; t: string; s?: string; click: () => void }) => (
-    <button type="button" aria-pressed={on} onClick={click} style={{ ...card(on), padding: "13px 14px", display: "flex", gap: 12, alignItems: "center" }}>
-      <Icon name={icon} size={18} /><span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "700 14px Manrope,sans-serif" }}>{t}</span>{s ? <span style={{ display: "block", marginTop: 2, font: "600 12px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{s}</span> : null}</span>
-      <span aria-hidden style={{ width: 20, height: 20, borderRadius: 99, flex: "none", border: on ? "6px solid var(--tl-ink)" : "1.5px solid var(--tl-line-strong)" }} /></button>
-  );
-  const Interruptor = ({ t, s, on, click }: { t: string; s: string; on: boolean; click: () => void }) => (
-    <div style={{ ...card(), cursor: "default", padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
-      <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "700 14px Manrope,sans-serif" }}>{t}</span><span style={{ display: "block", marginTop: 2, font: "600 12px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{s}</span></span>
-      <button type="button" role="switch" aria-checked={on} aria-label={t} onClick={click} style={{ width: 52, height: 44, border: 0, background: "transparent", padding: 0, cursor: "pointer", flex: "none", display: "grid", placeItems: "center" }}>
-        <span style={{ width: 42, height: 24, borderRadius: 99, background: on ? "var(--tl-open)" : "var(--tl-line-strong)", position: "relative", display: "block" }}><span style={{ position: "absolute", top: 3, left: on ? 21 : 3, width: 18, height: 18, borderRadius: 99, background: "var(--tl-white)", transition: "left .2s" }} /></span></button></div>
-  );
-  const PersonaFila = ({ g, on, click, off, sub }: { g: Gente; on: boolean; click: () => void; off?: boolean; sub: string }) => (
-    <button type="button" aria-pressed={on} disabled={off} onClick={click} style={{ ...card(on), padding: "12px 14px", display: "flex", gap: 12, alignItems: "center", opacity: off ? 0.5 : 1, cursor: off ? "default" : "pointer" }}>
-      <span style={{ width: 40, height: 40, borderRadius: 13, background: "var(--tl-ds-f1efea)", display: "grid", placeItems: "center", flex: "none", font: `800 12px ${SORA}` }}>{ini(g.apodo || g.nombre)}</span>
-      <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "700 14px Manrope,sans-serif" }}>{g.apodo || g.nombre}{g.apodo && g.apodo !== g.nombre.split(" ")[0] ? ` · ${g.nombre}` : ""}</span><span style={{ display: "block", marginTop: 2, font: "600 12px Manrope,sans-serif", color: off ? "var(--tl-danger)" : "var(--tl-text-3)" }}>{sub}</span></span>
-      <span aria-hidden style={{ width: 20, height: 20, borderRadius: 99, flex: "none", border: on ? "6px solid var(--tl-ink)" : "1.5px solid var(--tl-line-strong)" }} /></button>
-  );
   const subG = (g: Gente) => (g.conDireccion ? (g.calle ?? "") : E2("Pone su dirección en el link", "Adds their address in the link")) + (g.lejos ? E2(" · muy lejos", " · too far") : "");
 
   /* ───────── La lista «Tus Mandaos» ───────── */
   const FASE: Record<Fase, [string, string]> = { esperando: [E2("Esperando que confirme", "Waiting for them to confirm"), "action"], programado: [E2("Programado", "Scheduled"), "action"], buscando: [E2("Buscando repartidor", "Finding a driver"), "action"], recogiendo: [E2("Recogiendo", "Picking up"), "action"],
     en_camino: [E2("En camino", "On the way"), "action"], sin_repartidor: [E2("Nadie lo tomó todavía", "No driver yet"), "danger"], entregado: [E2("Entregado", "Delivered"), "signal"], cancelado: [E2("Cancelado", "Cancelled"), "danger"] };
-  const Fila = ({ f }: { f: FilaMandao }) => (
-    <button type="button" onClick={() => router.push(`/mandao?n=${encodeURIComponent(f.numero)}`)} style={{ ...card(), padding: "13px 14px", display: "flex", gap: 12, alignItems: "center" }}>
+  const fila = (f: FilaMandao) => (
+    <button key={f.numero} type="button" onClick={() => router.push(`/mandao?n=${encodeURIComponent(f.numero)}`)} style={{ ...card(), padding: "13px 14px", display: "flex", gap: 12, alignItems: "center" }}>
       <span style={{ width: 40, height: 40, borderRadius: 13, background: "var(--tl-ds-f1efea)", display: "grid", placeItems: "center", flex: "none", font: `800 12px ${SORA}` }}>{ini(f.para ?? f.que)}</span>
       <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "700 14px Manrope,sans-serif", overflowWrap: "anywhere" }}>{f.que}{f.para ? ` · ${f.para}` : ""}</span>
         <span style={{ display: "block", marginTop: 3, font: "600 11.5px Manrope,sans-serif", color: FASE[f.fase][1] === "signal" ? "var(--tl-open-text)" : FASE[f.fase][1] === "danger" ? "var(--tl-danger)" : "var(--tl-action)" }}>{FASE[f.fase][0]}</span></span>
       {f.total ? <span style={{ font: `800 13px ${MONO}`, flex: "none" }}>{f.total}</span> : null}</button>
   );
-  const Listas = () => (
+  const listas = () => (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }} data-seccion="tus-mandaos">
       <div style={K}>{E2("TUS MANDAOS", "YOUR MANDAOS")}</div>
-      {inicio.enCurso.length ? <><div style={{ ...K, color: "var(--tl-ink)" }}>{E2("EN CURSO", "IN PROGRESS")}</div>{inicio.enCurso.map((f) => <Fila key={f.numero} f={f} />)}</> : <div style={{ font: "600 13px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("Nada en curso. Lo que pidas aparece aquí.", "Nothing in progress. What you order shows up here.")}</div>}
+      {inicio.enCurso.length ? <><div style={{ ...K, color: "var(--tl-ink)" }}>{E2("EN CURSO", "IN PROGRESS")}</div>{inicio.enCurso.map(fila)}</> : <div style={{ font: "600 13px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("Nada en curso. Lo que pidas aparece aquí.", "Nothing in progress. What you order shows up here.")}</div>}
       {inicio.semanas.length ? <><div style={K}>{E2("CADA SEMANA", "EVERY WEEK")}</div>{inicio.semanas.map((s) => (
         <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderRadius: 16, background: "var(--tl-white)", border: LINE, minHeight: 44 }}>
           <span aria-hidden style={{ width: 34, height: 34, borderRadius: 11, background: "var(--tl-open)", display: "grid", placeItems: "center", flex: "none", color: "var(--tl-white)", font: `800 13px ${SORA}` }}>↻</span>
           <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "700 13.5px Manrope,sans-serif", overflowWrap: "anywhere" }}>{s.que}</span><span style={{ display: "block", marginTop: 2, font: "600 11.5px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{es ? s.cuando.es : s.cuando.en}</span></span>
           <button type="button" onClick={() => start(async () => { const r = await mQuitarSemana(s.id); toast(r.ok ? E2("Ya no se repite", "It no longer repeats") : es ? r.msg.es : r.msg.en); router.refresh(); })} style={{ minWidth: 44, minHeight: 44, border: 0, background: "transparent", font: "700 12px Manrope,sans-serif", color: "var(--tl-danger)", cursor: "pointer" }}>{E2("Quitar", "Remove")}</button></div>))}</> : null}
-      {inicio.anteriores.length ? <><div style={K}>{E2("ANTERIORES", "PREVIOUS")}</div>{inicio.anteriores.map((f) => <Fila key={f.numero} f={f} />)}</> : null}
+      {inicio.anteriores.length ? <><div style={K}>{E2("ANTERIORES", "PREVIOUS")}</div>{inicio.anteriores.map(fila)}</> : null}
       {inicio.siguiente ? <button type="button" onClick={() => router.push(`/mandao?antes=${encodeURIComponent(inicio.siguiente!)}`)} style={{ ...card(), padding: 12, textAlign: "center", font: "700 13px Manrope,sans-serif" }}>{E2("Ver más", "See more")}</button> : null}
     </div>
   );
 
   /* ───────── Inicio ───────── */
   const iniciar = (t: Tipo | null, g: string | null) => { clave.current = uuid(); setCot(null); setErrPedido(""); setW(w0(t, g)); };
-  const Home = () => (
+  const home = () => (
     <>
       <div style={{ padding: 16, borderRadius: 22, background: "var(--tl-ink)", color: "var(--tl-white)", display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}><span aria-hidden style={{ width: 30, height: 30, borderRadius: 10, background: "var(--tl-brand)", display: "grid", placeItems: "center", font: `800 11px ${SORA}` }}>C</span><span style={{ font: `800 15px ${SORA}`, letterSpacing: "-.02em" }}>{E2("Dile al Compa", "Tell El Compa")}</span></div>
@@ -204,7 +211,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
           <span style={{ width: 52, height: 52, borderRadius: 18, background: "var(--tl-ds-f1efea)", display: "grid", placeItems: "center", font: `800 14px ${SORA}` }}>{ini(g.apodo || g.nombre)}</span>
           <span style={{ font: "700 12px Manrope,sans-serif", maxWidth: 76, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.apodo || g.nombre.split(" ")[0]}</span></button>))}</div>
         : <div style={{ font: "600 13px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("Agrega a tu mamá, a tu abuela, a quien más mandas cosas.", "Add your mom, your grandma, whoever you send things to most.")}</div>}
-      {!desk ? <Listas /> : null}
+      {!desk ? listas() : null}
     </>
   );
 
@@ -218,8 +225,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   const quienOk = !!w && (w.tipo === "between" ? !!(w.de && w.para && w.de !== w.para && gente.find((g) => g.id === w.de)?.conDireccion) : nuevoOk || (!!w.para && dirOk));
   const quienCompleto = quienOk && !lejos && (w?.tipo === "between" || !!dire) && (nuevoOk || !cot || cot.ok);
   const listo = w ? [true, quienCompleto, w.que.trim().length >= 2 && !!w.categoria && w.acepto && (!necesitaFoto || !!w.fotoId), w.cuando !== "later" || (!!w.dia && !!w.hora), !!cot && cot.ok && !cotizando && !!w.pm] : [];
-  const cuandoTxt = !w ? "" : w.cuando === "asap" ? E2("Ahora", "Now") : w.cuando === "counterpart" ? E2(`${f} escoge la hora`, `${f} picks the time`) : `${w.dia} · ${ventana(w.hora)}`;
-  const Asistente = () => {
+  const cuandoTxt = !w ? "" : w.cuando === "asap" ? E2("Ahora", "Now") : w.cuando === "counterpart" ? E2(`${f} escoge la hora`, `${f} picks the time`) : `${diaLargo(w.dia, es)} · ${ventana(w.hora)}`;
+  const asistente = () => {
     if (!w) return null;
     const dias = Array.from({ length: DIAS }, (_, i) => { const d = new Date(Date.now() + i * 86400000); return { i, iso: isoNY(d), l: fmtDia(d, es, i) }; });
     const hoyIso = dias[0]!.iso, ahora = horaNY();
@@ -266,7 +273,6 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
               <button key={k} type="button" aria-pressed={w.categoria === k} onClick={() => al({ categoria: k, que: k === "otro" ? "" : a })} style={{ ...card(w.categoria === k), padding: "12px 6px", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, borderRadius: 16 }}>
                 <Icon name={ic} size={20} /><span style={{ font: "700 12px Manrope,sans-serif", textAlign: "center" }}>{a}</span></button>))}</div>
             <input style={input} aria-label={E2("Qué es", "What is it")} placeholder={E2("Qué es", "What is it")} value={w.que} maxLength={80} onChange={(e) => al({ que: e.target.value })} />
-            <input style={input} aria-label={E2("Detalle para el repartidor", "Note for the driver")} placeholder={E2("Detalle para el repartidor (opcional)", "Note for the driver (optional)")} value={w.nota} maxLength={160} onChange={(e) => al({ nota: e.target.value })} />
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{([["envelope", "Sobre", "Envelope"], ["bag", "Bolsa", "Bag"], ["box", "Caja", "Box"], ["large", "Grande", "Large"]] as const).map(([k, a, b]) => <Chip key={k} variant={w.tamano === k ? "selected" : "filter"} onClick={() => al({ tamano: k })}>{es ? a : b}</Chip>)}</div>
             {necesitaFoto ? <>
               <input ref={fotoRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void elegirFoto(e.target.files?.[0])} aria-label={E2("Foto de lo que mandas", "Photo of what you're sending")} />
@@ -292,7 +298,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
           <>
             <div style={{ ...card(), cursor: "default", padding: "4px 14px" }}>{([[E2("Qué haces", "What you're doing"), { send: E2("Mandar algo", "Send something"), fetch: E2("Que me traigan algo", "Have something brought to me"), between: E2("De una persona a otra", "From one person to another") }[w.tipo], 0, "share"],
               [w.tipo === "fetch" ? E2("De", "From") : E2("Para", "For"), w.tipo === "between" ? `${gente.find((g) => g.id === w.de)?.apodo ?? ""} → ${otro?.apodo ?? ""}` : f + (w.direccion === "laPone" ? E2(" · pone su dirección", " · adds their address") : ""), 1, "users"],
-              [E2("Qué es", "What it is"), w.que + (w.nota ? ` · ${w.nota}` : ""), 2, "bag"], [E2("Cuándo", "When"), cuandoTxt + (w.vuelta ? E2(" · con vuelta", " · with return") : "") + (w.semana ? E2(" · cada semana", " · every week") : ""), 3, "clock"]] as [string, string, 0 | 1 | 2 | 3, string][]).map(([k, v, p, ic], i) => (
+              [E2("Qué es", "What it is"), w.que, 2, "bag"], [E2("Cuándo", "When"), cuandoTxt + (w.vuelta ? E2(" · con vuelta", " · with return") : "") + (w.semana ? E2(" · cada semana", " · every week") : ""), 3, "clock"]] as [string, string, 0 | 1 | 2 | 3, string][]).map(([k, v, p, ic], i) => (
               <div key={k} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 0", borderTop: i ? LINE : "none" }}><Icon name={ic} size={16} color="var(--tl-text-3)" />
                 <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", ...K, fontSize: 9 }}>{k.toUpperCase()}</span><span style={{ display: "block", marginTop: 2, font: "700 14px Manrope,sans-serif", overflowWrap: "anywhere" }}>{v}</span></span>
                 <button type="button" onClick={() => al({ paso: p })} style={{ minHeight: 44, minWidth: 44, border: 0, background: "transparent", font: "700 12px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}>{E2("Cambiar", "Change")}</button></div>))}</div>
@@ -314,19 +320,19 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   const siguienteL = !w ? "" : w.paso < 4 ? E2("Seguir", "Continue") : !cot || !cot.ok ? E2("Pedir Mandao", "Order Mandao") : w.direccion === "laPone" || w.cuando === "counterpart" ? E2(`Pagar ${usd(cot.totalVistoCents)} y mandar link`, `Pay ${usd(cot.totalVistoCents)} and send link`) : w.cuando === "later" ? E2(`Programar · ${usd(cot.totalVistoCents)}`, `Schedule · ${usd(cot.totalVistoCents)}`) : E2(`Pedir Mandao · ${usd(cot.totalVistoCents)}`, `Order Mandao · ${usd(cot.totalVistoCents)}`);
 
   /* ───────── Seguimiento ───────── */
-  const Seguir = ({ s }: { s: Seguimiento }) => {
-    const [est, setEst] = useState(0), [prop, setProp] = useState(0), [conf, setConf] = useState(false), [avisoProp, setAvisoProp] = useState<string | null>(null);
+  const seguirVista = (s: Seguimiento) => {
+    const L = (x: Bi) => (es ? x.es : x.en), pq = L(s.paraQuien), dq = L(s.deQuien), dd = L(s.deDonde), hd = L(s.haciaDonde);
     const tag: Record<Fase, string> = { esperando: E2("ESPERANDO", "WAITING"), programado: E2("PROGRAMADO", "SCHEDULED"), buscando: E2("BUSCANDO", "FINDING"), recogiendo: E2("RECOGIENDO", "PICKING UP"), en_camino: E2("EN CAMINO", "ON THE WAY"), sin_repartidor: E2("SIN REPARTIDOR", "NO DRIVER"), entregado: E2("ENTREGADO", "DELIVERED"), cancelado: E2("CANCELADO", "CANCELLED") };
     const tono = FASE[s.fase][1] === "danger" ? "danger" : FASE[s.fase][1] === "signal" ? "signal" : s.fase === "programado" ? "ink" : "action";
-    const titulo: Record<Fase, string> = { esperando: E2(`Esperando que ${s.paraQuien} confirme`, `Waiting for ${s.paraQuien} to confirm`), programado: E2("Programado", "Scheduled"), buscando: E2("Buscando repartidor", "Finding a driver"),
+    const titulo: Record<Fase, string> = { esperando: E2(`Esperando que ${pq} confirme`, `Waiting for ${pq} to confirm`), programado: E2("Programado", "Scheduled"), buscando: E2("Buscando repartidor", "Finding a driver"),
       recogiendo: s.repartidor ? E2(`${s.repartidor.nombre} va a recoger`, `${s.repartidor.nombre} is going to pick up`) : E2("Van a recoger", "Pickup on the way"), en_camino: E2("En camino", "On the way"),
-      sin_repartidor: E2("Nadie lo ha tomado", "No driver has taken it"), entregado: s.tipo === "fetch" || s.paraQuien === "Tú" ? E2("¡Ya lo tienes!", "You've got it!") : E2(`¡${s.paraQuien} ya lo recibió!`, `${s.paraQuien} got it!`), cancelado: E2("Mandao cancelado", "Mandao cancelled") };
+      sin_repartidor: E2("Nadie lo ha tomado", "No driver has taken it"), entregado: s.tipo === "fetch" || s.paraTi ? E2("¡Ya lo tienes!", "You've got it!") : E2(`¡${pq} ya lo recibió!`, `${pq} got it!`), cancelado: E2("Mandao cancelado", "Mandao cancelled") };
     const sub: Record<Fase, string> = { esperando: E2("Le llegó el link por WhatsApp", "The link reached them on WhatsApp"), programado: s.cuando ? (es ? s.cuando.es : s.cuando.en) : "", buscando: E2("Se lo ofrecemos a los repartidores cercanos", "We're offering it to nearby drivers"),
       recogiendo: "", en_camino: "", sin_repartidor: E2("Seguimos buscando. Si no, te devolvemos el pago.", "We keep looking. If not, we refund you."), entregado: "", cancelado: E2("Mira abajo lo que se cobró", "See below what was charged") };
     const cur = { esperando: 0, programado: 1, buscando: 1, sin_repartidor: 1, recogiendo: 2, en_camino: 3, entregado: 4, cancelado: -1 }[s.fase];
-    const pasos = [s.link ? E2(`${s.paraQuien} confirma`, `${s.paraQuien} confirms`) : E2("Pagado", "Paid"), s.fase === "buscando" ? E2("Buscando repartidor", "Finding a driver") : E2("Repartidor", "Driver"), E2(`Recogido en ${s.deDonde}`, `Picked up at ${s.deDonde}`), E2(`Entregado a ${s.haciaDonde}`, `Delivered to ${s.haciaDonde}`)].map((label, j) => ({ label, time: "", state: j < cur ? "done" : j === cur ? "current" : "todo" }));
+    const pasos = [s.link ? E2(`${pq} confirma`, `${pq} confirms`) : E2("Pagado", "Paid"), s.fase === "buscando" ? E2("Buscando repartidor", "Finding a driver") : E2("Repartidor", "Driver"), E2(`Recogido en ${dd}`, `Picked up at ${dd}`), E2(`Entregado a ${hd}`, `Delivered to ${hd}`)].map((label, j) => ({ label, time: "", state: j < cur ? "done" : j === cur ? "current" : "todo" }));
     const acciones: { l: string; ic: string; v: string; on: () => void }[] = [];
-    if (s.fase === "esperando" && s.link) acciones.push({ l: E2("Reenviar link", "Resend link"), ic: "share", v: "secondary", on: () => start(async () => { const r = await mReenviar(s.numero); toast(r.ok ? E2(`Link reenviado a ${s.paraQuien}`, `Link resent to ${s.paraQuien}`) : es ? r.msg.es : r.msg.en); }) });
+    if (s.fase === "esperando" && s.link) acciones.push({ l: E2("Reenviar link", "Resend link"), ic: "share", v: "secondary", on: () => start(async () => { const r = await mReenviar(s.numero); toast(r.ok ? E2(`Link reenviado a ${pq}`, `Link resent to ${pq}`) : es ? r.msg.es : r.msg.en); }) });
     if (!["entregado", "cancelado"].includes(s.fase)) acciones.push({ l: E2("Compartir", "Share"), ic: "share", v: "secondary", on: () => start(async () => { const r = await mCompartir(s.numero); if (r.ok) { try { await navigator.clipboard.writeText(`${window.location.origin}${r.ruta}`); } catch { /* el aviso lo dice igual */ } toast(E2("Link de seguimiento copiado", "Tracking link copied")); } else toast(es ? r.msg.es : r.msg.en); }) });
     if (s.cancelar) acciones.push({ l: s.cancelar.cargo ? E2(`Cancelar · ${s.cancelar.cargo}`, `Cancel · ${s.cancelar.cargo}`) : E2("Cancelar", "Cancel"), ic: "close", v: "ghost", on: () => setConf(true) });
     if (["entregado", "cancelado"].includes(s.fase)) acciones.push({ l: E2("Repetir este Mandao", "Repeat this Mandao"), ic: "plus", v: "primary", on: () => start(async () => {
@@ -355,7 +361,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
         {s.calificado ? <div style={{ ...card(), cursor: "default", padding: "14px 16px", font: "700 13.5px/1.45 Manrope,sans-serif" }}>{E2(`Calificaste con ${s.calificado.estrellas} estrellas.`, `You rated it ${s.calificado.estrellas} stars.`)}{s.propina ? E2(` ${s.repartidor?.nombre ?? "El repartidor"} recibe ${s.propina} de propina completa.`, ` ${s.repartidor?.nombre ?? "The driver"} gets the full ${s.propina} tip.`) : ""}</div> : null}
         {s.fase !== "cancelado" ? <OrderTracker steps={pasos} /> : null}
         {s.foto ? <div style={{ ...card(), cursor: "default", padding: "10px 14px", display: "flex", gap: 12, alignItems: "center" }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={s.foto} alt={E2("Foto al recoger", "Photo at pickup")} width={54} height={54} style={{ width: 54, height: 54, borderRadius: 11, objectFit: "cover", flex: "none", background: "var(--tl-mint-soft)" }} /><span><span style={{ display: "block", font: "800 14px Manrope,sans-serif" }}>{E2("Foto al recoger", "Photo at pickup")}</span><span style={{ display: "block", marginTop: 2, font: "600 12px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("El repartidor la tomó al recoger", "The driver took it at pickup")}</span></span></div> : null}
-        <div style={{ ...card(), cursor: "default", padding: "4px 14px" }}>{([["pin", E2("De", "From"), s.deQuien], ["home", E2("Para", "To"), s.paraQuien], ["bag", E2("Qué es", "What it is"), s.que + (s.nota ? ` · ${s.nota}` : "")], ...(s.pagado ? [["card", E2("Pagaste", "You paid"), s.pagado + (s.propina ? E2(` · incluye ${s.propina} de propina`, ` · includes ${s.propina} tip`) : "")]] : [])] as string[][]).map(([ic, k, v], i) => (
+        <div style={{ ...card(), cursor: "default", padding: "4px 14px" }}>{([["pin", E2("De", "From"), dq], ["home", E2("Para", "To"), pq], ["bag", E2("Qué es", "What it is"), s.que + (s.nota ? ` · ${s.nota}` : "")], ...(s.pagado ? [["card", E2("Pagaste", "You paid"), s.pagado + (s.propina ? E2(` · incluye ${s.propina} de propina`, ` · includes ${s.propina} tip`) : "")]] : [])] as string[][]).map(([ic, k, v], i) => (
           <div key={k} style={{ display: "flex", gap: 12, alignItems: "flex-start", padding: "12px 0", borderTop: i ? LINE : "none" }}><Icon name={ic} size={16} color="var(--tl-text-3)" /><span style={{ minWidth: 0 }}><span style={{ display: "block", ...K, fontSize: 9 }}>{(k ?? "").toUpperCase()}</span><span style={{ display: "block", marginTop: 2, font: "700 14px Manrope,sans-serif", overflowWrap: "anywhere" }}>{v}</span></span></div>))}</div>
         {acciones.length ? <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>{acciones.map((a) => <Button key={a.l} variant={a.v} size="md" icon={a.ic} block disabled={pend} onClick={a.on}>{a.l}</Button>)}</div> : null}
         {conf ? <div role="dialog" aria-modal="true" aria-label={E2("Cancelar el Mandao", "Cancel the Mandao")} style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(11,14,18,.5)", display: "grid", placeItems: "end center" }} onClick={() => setConf(false)}>
@@ -380,12 +386,12 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
       </div>
       <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: desk && modo !== "asistente" ? "minmax(0,1fr) 360px" : "minmax(0,1fr)", justifyContent: "center", maxWidth: desk ? 1120 : undefined, width: "100%", margin: "0 auto" }}>
         <div style={{ padding: desk ? "24px" : "16px", display: "flex", flexDirection: "column", gap: 12, maxWidth: desk ? 640 : undefined, width: "100%", boxSizing: "border-box", margin: desk && modo === "asistente" ? "0 auto" : undefined }}>
-          {modo === "inicio" ? <Home /> : modo === "asistente" ? <Asistente /> : seguir ? <Seguir s={seguir} /> : null}
+          {modo === "inicio" ? home() : modo === "asistente" ? asistente() : seguir ? seguirVista(seguir) : null}
           {w ? <div style={{ display: "flex", gap: 10, position: "sticky", bottom: 0, padding: "10px 0 6px", background: "var(--tl-paper)" }}>
             {w.paso > 0 ? <div style={{ flex: 1 }}><Button variant="secondary" size="lg" block onClick={atras}>{E2("Atrás", "Back")}</Button></div> : null}
             <div style={{ flex: 2 }}><Button variant="primary" size="lg" block disabled={!listo[w.paso] || pend} onClick={sig}>{siguienteL}</Button></div></div> : null}
         </div>
-        {desk && modo !== "asistente" ? <div style={{ padding: "24px 24px 24px 0" }}><Listas /></div> : null}
+        {desk && modo !== "asistente" ? <div style={{ padding: "24px 24px 24px 0" }}>{listas()}</div> : null}
       </div>
       {hojaPago && inicio.pago ? <MetodoPago es={es} tarjetas={tarjetas} sel={w?.pm ?? null} declinada={null} modo={inicio.pago.modo} pk={inicio.pago.pk} nota={E2("PARA TU MANDAO · SE COBRA AL PEDIR", "FOR YOUR MANDAO · CHARGED WHEN YOU ORDER")} onClose={() => setHojaPago(false)}
         onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); al({ pm: t.pm }); setHojaPago(false); }} /> : null}
