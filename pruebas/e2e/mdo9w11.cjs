@@ -18,6 +18,7 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
 const esp = (ms) => new Promise((r) => setTimeout(r, ms));
 const espera = async (f, v, n = 80) => { for (let i = 0; i < n; i++) { const x = await f(); if (x === v) return x; await esp(250); } return f(); };
 const t0 = Date.now();
+const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' and source = 'mdo9w11'`); sql(`delete from geo_points where source = 'prueba' and hash like 'mdo9w11-%'`); };
 (async () => {
   let X = null, br = null; const err = [];
   try {
@@ -26,8 +27,15 @@ const t0 = Date.now();
     const { pide, uIndep, publicar, suelta, P, D } = X;
     const tel10 = (u) => sql(`select right(phone, 10) from users where id = '${u}'`);
     await suelta(`update delivery_drivers set online = false where kind = 'independent' and user_id <> $1`, [uIndep]);
+    await suelta(`update feature_flags set enabled = true, scope = 'all' where key = 'repartidor.dinero'`);
     await suelta(`insert into user_addresses (user_id, label, street, apt, zip, city_id, is_default, geo, geo_quality) values ($1, 'casa', '118 E Broad St', '', '18201', 'hzl', true, st_geogfromtext('POINT(-75.9746 40.9584)'), 'numero')`, [pide]);
-    await suelta(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, status, simulated) values ($1, 'pm_sim_visa_4242_9w11p001', 'visa', '4242', '12/30', true, 'active', true)`, [pide]);
+    await suelta(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, status, simulated) values ($1, 'pm_sim_visa_4242_9a11b001', 'visa', '4242', '12/30', true, 'active', true)`, [pide]);
+    // En este contenedor no hay datos del Censo: N Wyoming St sembrada como en dir9m (calles, nombre, código postal y la casa 113); se quita al terminar.
+    limpiarGeo();
+    for (let i = 0; i < 4; i++) { const b = i * 100, la = 40.9585 + 0.0012 * i, e = la + 0.0012;
+      sql(`insert into geo_streets (name, norm, l_from, l_to, r_from, r_to, zip_l, zip_r, county, geom, state, place, source) values ('N Wyoming St', dir_abrev('N Wyoming St'), ${b + 1}, ${b + 99}, ${b || 2}, ${b + 98}, '18201', '18201', 'prueba', st_geomfromtext('LINESTRING(-75.9747 ${la}, -75.9747 ${e})', 4326), 'PA', 'Hazleton', 'mdo9w11')`); }
+    sql(`insert into geo_names (norm, name, zip, place, state, n, source, geom) values (dir_abrev('N Wyoming St'), 'N Wyoming St', '18201', 'Hazleton', 'PA', 4, 'prueba', st_setsrid(st_point(-75.9747, 40.9585), 4326)) on conflict (norm, zip) do nothing`);
+    sql(`insert into geo_points (num, num_i, street, norm, state, zip, place, source, hash, geom) values ('113', 113, 'N Wyoming St', dir_abrev('N Wyoming St'), 'PA', '18201', 'Hazleton', 'prueba', 'mdo9w11-113', st_setsrid(st_point(-75.97485, 40.959844), 4326))`);
     await publicar();
     br = await chromium.launch();
     const mk = async (o) => { const c = await br.newContext({ ...devices['iPhone 13'], viewport: o?.d ? { width: 1440, height: 900 } : { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: !o?.d, geolocation: { latitude: P.sur.lat, longitude: P.sur.lng }, permissions: ['geolocation'], locale: 'es-US' }); const p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message)); return p; };
@@ -66,14 +74,61 @@ const t0 = Date.now();
     ok(await ve(r, 'Confirma') || await ve(r, 'CONFIRMA'), 'Rosa: confirma dónde y cuándo'); await shot(r, 'link-confirmar');
     const malo = await mk(); await malo.goto(B + '/envio/' + 'x'.repeat(30)); ok(await ve(malo, 'Este link ya no abre'), 'un link que no existe no abre y no dice por qué'); await shot(malo, 'link-no-abre');
     { const tx = await r.locator('body').innerText(); ok(!/570555|118 E Broad/.test(tx), 'sin teléfonos ni dirección de Marta en el link'); }
-    await r.getByPlaceholder(/Wyoming/i).first().fill('120 N Wyoming'); await esp(1500);
-    await r.getByRole('option').first().click().catch(() => {});
-    const dia = await r.getByRole('button', { name: /Mañana/ }).first(); await dia.click(); await r.getByRole('button', { name: /AM|PM/ }).first().click();
+    await r.getByPlaceholder(/Wyoming/i).first().fill('113 N Wyo'); await esp(2500); await shot(r, 'link-sugerencias'); await r.getByRole('option').first().click(); await esp(800);
     await shot(r, 'link-lleno'); await tap(r, 'Confirmar'); await esp(2500);
     const leg = sql(`select l.id from delivery_legs l join operations o on o.id = l.operation_id where o.number = '${numero}' and l.seq = 1`);
+    await shot(r, 'link-tras-confirmar');
     const st = sql(`select status from delivery_legs where id = ${leg}`);
     ok(['scheduled', 'searching', 'offered'].includes(st), 'Rosa confirmó: el tramo sigue (' + st + ')'); await shot(r, 'link-confirmado');
-        console.log(`\n✓ mdo9w11 · ${Math.round((Date.now() - t0) / 1000)} s · errores de página: ${err.length}`);
+    
+    console.log('\n4. Inés (repartidora): acepta y recorre el tramo');
+    const boton = (p, t) => p.getByRole('button', { name: t, exact: true }).first();
+    const legSt = () => sql(`select status from delivery_legs where id = ${leg}`);
+    await X.D.conectar(uIndep, true); await publicar();
+    const pI = await mk(); await entrar(pI, await tel10(uIndep)); await pI.goto(B + '/repartidor');
+    await shot(pI, 'repartidora-oferta');
+    ok(await ve(pI, 'Aceptar', 60), 'Inés ve la oferta'); await boton(pI, 'Aceptar').click();
+    ok(await espera(legSt, 'accepted') === 'accepted', 'aceptado');
+    // Marta y Rosa ven lo mismo, al mismo tiempo: el repartidor asignado (nombre corto) y el estado.
+    await m.reload(); await r.reload();
+    ok(await ve(m, 'Inés') && await ve(r, 'Inés'), 'Marta y Rosa ven a Inés'); await shot(m, 'seguimiento-recogiendo'); await shot(r, 'link-recogiendo');
+    ok(!(await r.locator('body').innerText()).match(/570555\d{4}/), 'el link no enseña teléfonos');
+    await boton(pI, 'Llegué al lugar').click(); ok(await espera(legSt, 'at_pickup') === 'at_pickup', 'llegó a recoger');
+    await pI.getByRole('checkbox').first().click(); await pI.locator('input[type=file]').first().setInputFiles({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer: jpg });
+    ok(await espera(() => sql(`select count(*) from delivery_leg_proofs where leg_id = ${leg} and kind = 'recogida'`), '1') === '1', 'la foto de la recogida queda');
+    await boton(pI, 'Recogí').click(); ok(await espera(legSt, 'picked_up') === 'picked_up', 'recogido');
+    await boton(pI, 'Llegué').click(); ok(await espera(legSt, 'at_dropoff') === 'at_dropoff', 'llegó a entregar');
+    await m.reload(); await r.reload();
+    const codigo = sql(`select code from delivery_leg_codes where leg_id = ${leg}`);
+    ok(await ve(r, codigo), 'Rosa ve su código en el link (el mismo que la base)'); await shot(r, 'link-codigo');
+    ok(!(await pI.locator('body').innerText()).includes(codigo), 'la repartidora nunca ve el código');
+    await shot(m, 'seguimiento-en-camino');
+    await pI.locator('input:not([type=file])').last().fill(codigo); await boton(pI, 'Entregado').click();
+    ok(await espera(legSt, 'delivered') === 'delivered', 'entregado con el código de Rosa');
+    await r.reload(); ok(await ve(r, 'Recibido'), 'Rosa: «Recibido»'); ok(await ve(r, 'Bajar To’Latino'), 'Rosa: invitación a bajar la app'); await shot(r, 'link-entregado');
+
+    console.log('\n5. Marta califica con propina');
+    await m.reload(); ok(await ve(m, 'ENTREGADO') || await ve(m, 'Entregado'), 'Marta: Entregado'); await shot(m, 'seguimiento-entregado');
+    await m.getByRole('button', { name: '5 estrellas' }).click(); await m.getByRole('button', { name: '+$3' }).click();
+    await shot(m, 'calificar');
+    await m.getByRole('button', { name: /^Enviar/ }).first().click(); await esp(2500);
+    ok(await espera(() => sql(`select count(*) from mandao_orders mo join operations o on o.id = mo.operation_id where o.number = '${numero}' and mo.stars = 5`), '1') === '1', 'la calificación (5 estrellas) queda en la base');
+    await m.reload(); await shot(m, 'seguimiento-calificado');
+    await m.goto(B + '/mandao'); ok(await ve(m, 'ANTERIORES') || await ve(m, 'Anteriores'), 'inicio: el Mandao pasa a Anteriores'); await shot(m, 'inicio-despues');
+
+    console.log('\n6. Computadora (1440 × 900): las mismas pantallas');
+    const d = await mk({ d: true }); await entrar(d, await tel10(pide)); await d.goto(B + '/mandao');
+    ok(await ve(d, 'Mandar algo'), 'escritorio: inicio'); await shot(d, 'inicio-escritorio');
+    await tap(d, 'Mandar algo'); await d.getByText('Abuela').first().click(); await shot(d, 'paso1-quien-escritorio');
+    await tap(d, 'Seguir'); await d.getByText('Comida casera').first().click();
+    await d.locator('input[type=file]').first().setInputFiles({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer: jpg }); await ve(d, 'Foto lista');
+    await d.getByRole('checkbox').first().click(); await shot(d, 'paso3-que-escritorio');
+    await tap(d, 'Seguir'); await shot(d, 'paso4-cuando-escritorio'); await tap(d, 'Seguir'); await esp(1500); await shot(d, 'paso5-revisa-escritorio');
+    await d.goto(B + '/mandao?n=' + numero); ok(await ve(d, numero), 'escritorio: seguimiento'); await shot(d, 'seguimiento-escritorio');
+    // El link se ata al primer aparato: otro aparato no lo abre (por diseño); el MISMO se ve ancho.
+    const rd = await mk({ d: true }); await rd.goto(B + k.ruta); ok(await ve(rd, 'Este link ya no abre'), 'otro aparato: el link ya no abre (y no dice por qué)');
+    await r.setViewportSize({ width: 1440, height: 900 }); await r.reload(); ok(await ve(r, 'Recibido'), 'escritorio: el link'); await shot(r, 'link-escritorio');
+    console.log(`\n✓ mdo9w11 · ${Math.round((Date.now() - t0) / 1000)} s · errores de página: ${err.length}`);
     if (err.length) throw new Error(err.join(' | '));
-  } finally { if (br) await br.close().catch(() => {}); if (X) await X.cerrar(); }
+  } finally { if (br) await br.close().catch(() => {}); try { limpiarGeo(); } catch {} if (X) await X.cerrar(); }
 })().catch((e) => { console.error('✗', e.message); process.exit(1); });

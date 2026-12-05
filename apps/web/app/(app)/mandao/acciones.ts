@@ -74,12 +74,12 @@ export async function mCancelar(numero: string, cargoVistoCents: number): Promis
   if (!r.ok) return { ok: false, msg: r.cargoCents != null ? { es: "El cargo cambió: míralo y vuelve a tocar.", en: "The charge changed: take a look and tap again." } : r.msg };
   return { ok: true, msg: r.cargoCents ? { es: "Cancelado. Parte del pago se queda para el repartidor.", en: "Cancelled. Part of the payment goes to the driver." } : { es: "Cancelado. Te devolvemos todo.", en: "Cancelled. We refund everything." } };
 }
-export async function mCalificar(numero: string, estrellas: number, propinaCents: number): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+export async function mCalificar(numero: string, estrellas: number, propinaCents: number): Promise<{ ok: true; aviso?: Bi } | { ok: false; msg: Bi }> {
   const u = await quien();
   if (!u) return SIN;
   if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
   const r = await calificarMandao(u.id, numero, { estrellas: Math.trunc(Number(estrellas)), propinaCents: PROP(propinaCents), llave: uuid() });
-  return r.ok ? { ok: true } : r;
+  return r.ok ? { ok: true, ...(r.aviso ? { aviso: r.aviso } : {}) } : r;
 }
 export async function mQuitarSemana(id: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
   const u = await quien();
