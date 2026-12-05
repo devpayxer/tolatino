@@ -6,9 +6,9 @@
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { AntecedenteFila, Costos, Envio, FilaEnvio, PagoFallido, TramoAdmin } from "@/lib/admin-reparto-9w";
+import type { AntecedenteFila, CobroDia, CorridaSemana, Costos, Envio, FilaEnvio, PagoFallido, TramoAdmin } from "@/lib/admin-reparto-9w";
 import type { DocPorRevisar } from "@/lib/repartidor-papeles";
-import { antDecidir, papelEnlace, papelRevisar, repDevolver, tramoQuitar } from "./acciones-reparto";
+import { antDecidir, lkRevocar, papelEnlace, papelRevisar, repDevolver, tramoQuitar } from "./acciones-reparto";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { cuandoDlv } from "./Repartidores";
@@ -59,6 +59,8 @@ const OFERTA = (E2: EF): Record<string, string> => ({ accepted: E2("ACEPTÓ", "A
 const FASE = (E2: EF): Record<string, string> => ({ fijo: E2("equipo del negocio", "business team"), uno: E2("de uno en uno", "one by one"), tres: E2("a los más cercanos", "to the nearest"), directa: E2("directa del equipo", "direct from the team") });
 const BUSQ = (E2: EF): Record<string, string> => ({ accepted: E2("aceptado", "accepted"), no_driver: E2("nadie lo tomó", "no one took it"), cancelled: E2("cancelado", "cancelled") });
 const COBRO = (E2: EF): Record<string, string> => ({ leg: E2("Tramo", "Leg"), tip: E2("Propina", "Tip"), return: E2("Vuelta", "Return"), cancel: E2("Cancelación", "Cancellation") });
+const PRUEBA = (E2: EF): Record<string, string> => ({ recogida: E2("Foto al recoger", "Pickup photo"), puerta: E2("Foto en la puerta", "Doorstep photo"), devuelto: E2("Foto al devolver", "Return photo"), codigo: E2("Código de quien recibe", "Recipient's code") });
+const ROL_LINK = (E2: EF): Record<string, string> => ({ counterpart: E2("La otra persona", "The other person"), origin: E2("Quien envía", "The sender"), follow: E2("Seguimiento compartido", "Shared tracking") });
 const PAGO = (E2: EF): Record<string, string> => ({ pending: E2("PENDIENTE", "PENDING"), held: E2("RETENIDO", "HELD"), captured: E2("COBRADO", "CHARGED"), released: E2("SOLTADO", "RELEASED"), refunded: E2("DEVUELTO", "REFUNDED"), partially_refunded: E2("DEVUELTO EN PARTE", "PARTLY REFUNDED"), failed: E2("FALLÓ", "FAILED") });
 
 function Marco({ conf, setConf, eyebrow, titulo, onDone, children, toast, desk }: { conf: Confirmar | null; setConf: (c: Confirmar | null) => void; eyebrow: string; titulo: string; onDone: (r: ResAdm) => void; children: React.ReactNode; toast: string | null; desk: boolean }) {
@@ -105,6 +107,10 @@ export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
     sub: E2(`Cobrado ${money(c.monto)}, devuelto ${money(c.devuelto)}. Al repartidor no se le quita nada: To’Latino lo absorbe. Un reclamo al repartidor es aparte (en su 360°). Queda en la auditoría.`, `Charged ${money(c.monto)}, refunded ${money(c.devuelto)}. Nothing is taken from the driver: To’Latino absorbs it. A clawback from the driver is separate (in their 360°). It’s in the audit log.`),
     valor: { k: E2("MONTO EN DÓLARES", "AMOUNT IN DOLLARS"), ini: (resto / 100).toFixed(2), max: 8 },
     plantillas: [E2("El repartidor no llegó a la recogida", "The driver never reached the pickup"), E2("El envío llegó dañado", "The delivery arrived damaged"), E2("Cobro duplicado", "Duplicate charge")], nota: "interna", hacer: (m, _x, v) => repDevolver(c.id, v, m, llave) }); };
+  const PR = PRUEBA(E2), RL = ROL_LINK(E2);
+  const revocar = (l: Envio["links"][number]) => setConf({ titulo: E2(`Revocar el link · ${RL[l.rol] ?? l.rol}`, `Revoke the link · ${RL[l.rol] ?? l.rol}`), cta: E2("Revocar", "Revoke"), peligro: true,
+    sub: E2("El link deja de abrir en el acto; la persona verá «Este link ya no abre». El envío sigue su camino y se le puede mandar otro link desde quien lo pidió. El motivo queda en la auditoría.", "The link stops opening right away; the person will see “This link no longer opens”. The delivery carries on and the requester can send another link. The reason stays in the audit log."),
+    plantillas: [E2("El link llegó a quien no era", "The link reached the wrong person"), E2("Quien pidió me pidió revocarlo", "The requester asked me to revoke it"), E2("Se compartió por error", "It was shared by mistake")], nota: "interna", hacer: (m) => lkRevocar(l.id, m) });
   const B: Bloque[] = [
     { type: "head", eye: E2(`ENVÍOS Y MANDAO · ${ciudadDe(ciu, e.ciudad).toUpperCase()}`, `DELIVERIES AND ERRANDS · ${ciudadDe(ciu, e.ciudad).toUpperCase()}`), t: titulo, s: [e.negocio, cuando(e.creado)].filter(Boolean).join(" · "), onBack: () => router.push("/admin/transacciones/envios"), h1: desk ? 26 : 22 },
   ];
@@ -133,18 +139,31 @@ export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
       s: [c.repartidor, c.devuelto ? E2(`devuelto ${money(c.devuelto)}`, `refunded ${money(c.devuelto)}`) : null, c.simulado ? E2("simulado", "simulated") : null].filter(Boolean).join(" · "), tag: PG[c.estado] ?? c.estado, tone: c.estado === "failed" ? "danger" : "neutral", chev: false,
       acts: e.puede.devolver && (c.estado === "captured" || c.estado === "partially_refunded") && c.devuelto < c.monto ? [{ l: E2("Devolver al cliente", "Refund the customer"), v: "secondary", icon: "card", onClick: () => devolver(c) }] : undefined }))
       : [{ icon: "card", t: E2("Sin cobros", "No charges"), chev: false, compact: true }] });
+    // 9w-12h3 · La evidencia del tramo (solo lectura): la foto al recoger, en la puerta y al devolver, y que el código se verificó (nunca su valor). La foto es privada:
+    // «Ver foto» la abre por la ruta que revisa permiso y ciudad y deja el renglón de auditoría de quién la vio.
+    B.push({ type: "rows", k: E2("EVIDENCIA", "EVIDENCE"), items: t.pruebas.length ? t.pruebas.map((x): Fila => ({ key: `p${x.id}`, icon: x.tipo === "codigo" ? "lock" : "image", t: PR[x.tipo] ?? x.tipo,
+      s: [x.repartidor, cuando(x.en), x.tipo === "codigo" ? E2("verificado", "verified") : null].filter(Boolean).join(" · "), tag: x.purgada ? E2("YA SE QUITÓ", "REMOVED") : x.tipo === "codigo" ? E2("VERIFICADO", "VERIFIED") : null, tone: "neutral", chev: false,
+      acts: x.foto && !x.purgada && e.puede.fotos ? [{ l: E2("Ver foto", "See photo"), v: "secondary", icon: "image", onClick: () => window.open(`/api/entrega/foto/${x.foto}`, "_blank", "noopener") }] : undefined }))
+      : [{ icon: "image", t: E2("Todavía sin evidencia", "No evidence yet"), chev: false, compact: true }] });
     // Las llamadas: quién a quién (por papel), el estado, la duración y el costo. Nunca un número de teléfono.
     B.push({ type: "rows", k: E2("LLAMADAS", "CALLS"), items: t.llamadas.length ? t.llamadas.map((l, i): Fila => ({ key: `l${t.id}-${i}`, icon: "phone", t: E2(`${P[l.de] ?? l.de} a ${(P[l.a] ?? l.a).toLowerCase()}`, `${P[l.de] ?? l.de} to ${(P[l.a] ?? l.a).toLowerCase()}`),
       s: [cuando(l.creada), l.duracion != null ? E2(`duró ${mins(l.duracion)}`, `lasted ${mins(l.duracion)}`) : null, l.costoCents ? money(l.costoCents) : null, l.motivo && l.estado !== "completed" ? FL[l.motivo] ?? null : null].filter(Boolean).join(" · "),
       tag: LL[l.estado] ?? l.estado, tone: l.estado === "failed" || l.estado === "blocked" ? "danger" : "neutral", chev: false }))
       : [{ icon: "phone", t: E2("Sin llamadas en este tramo", "No calls on this leg"), chev: false, compact: true }] });
   }
+  // 9w-12h3 · Los links del envío: quién, cuándo vence, si lo abrieron y si ya hicieron su parte. Nunca el link ni su huella. Revocar pide su motivo.
+  B.push({ type: "group", k: E2("LINKS DEL ENVÍO", "DELIVERY LINKS") });
+  B.push({ type: "rows", items: e.links.length ? e.links.map((l): Fila => ({ key: `k${l.id}`, icon: "share", t: RL[l.rol] ?? l.rol,
+    s: [E2(`creado ${cuando(l.creado)}`, `created ${cuando(l.creado)}`), E2(`vence ${cuando(l.vence)}`, `expires ${cuando(l.vence)}`), l.abierto ? E2(`abierto ${n1(l.aperturas, "vez", "veces")}`, `opened ${n1(l.aperturas, "time", "times")}`) : E2("sin abrir", "not opened"), l.actuo ? E2("ya puso su parte", "already did their part") : null].filter(Boolean).join(" · "),
+    tag: l.revocado ? E2("REVOCADO", "REVOKED") : l.vivo ? E2("VIVO", "LIVE") : E2("VENCIDO", "EXPIRED"), tone: l.vivo ? "signal" : "neutral", chev: false,
+    acts: l.vivo && e.puede.revocar ? [{ l: E2("Revocar link", "Revoke link"), v: "danger", icon: "lock", onClick: () => revocar(l) }] : undefined }))
+    : [{ icon: "share", t: E2("Este envío no tiene links", "This delivery has no links"), chev: false, compact: true }] });
   B.push({ type: "note", tone: "ink", icon: "shield", t: E2("Las llamadas pasan por un número de To’Latino: aquí solo se ve quién llamó a quién, cuánto duró y cuánto costó, nunca un teléfono.", "Calls go through a To’Latino number: here you only see who called whom, how long it lasted and what it cost, never a phone number.") });
   return <Marco conf={conf} setConf={setConf} eyebrow={E2("ENVÍOS Y MANDAO", "DELIVERIES AND ERRANDS")} titulo={titulo} onDone={hecho} toast={toast} desk={desk}><PanelBloques bloques={B} h1={desk ? 26 : 22} /></Marco>;
 }
 
 /* ════════════════════ Repartidores › Pagos y Costos ════════════════════ */
-export function PagosYCostos({ fallidos, mas = null, despues = null, enCamino, costos, puedeConfig, ciu = {} }: { fallidos: PagoFallido[]; mas?: string | null; despues?: string | null; enCamino: number; costos: Costos | null; puedeConfig: boolean; ciu?: Ciu }) {
+export function PagosYCostos({ fallidos, mas = null, despues = null, enCamino, costos, puedeConfig, ciu = {}, corridas = [], cobros = [] }: { fallidos: PagoFallido[]; mas?: string | null; despues?: string | null; enCamino: number; costos: Costos | null; puedeConfig: boolean; ciu?: Ciu; corridas?: CorridaSemana[]; cobros?: CobroDia[] }) {
   const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
   const c = costos;
   const B: Bloque[] = [
@@ -167,6 +186,17 @@ export function PagosYCostos({ fallidos, mas = null, despues = null, enCamino, c
       : E2("Son estimados con los costos de Configuración › Dinero, que cambia un Admin.", "They are estimates using the costs in Settings › Money, which an Admin changes.") });
     if (puedeConfig) B.push({ type: "acts", items: [{ l: E2("Ver los costos en Configuración", "See the costs in Settings"), v: "secondary", icon: "edit", onClick: () => router.push("/admin/sistema/configuracion") }] });
   } else B.push({ type: "note", tone: "info", icon: "lock", t: E2("Los costos del mes son de toda la plataforma: los ve un rol de todas las ciudades.", "The month’s costs are for the whole platform: a role for all cities sees them.") });
+  // 9w-12h3 · La corrida de cada lunes y los «Cobrar ahora» de cada día: solo sumas (nunca una persona); lo de alguien está en su 360°.
+  B.push({ type: "group", k: E2("CORRIDA DE CADA LUNES", "EVERY MONDAY'S RUN") });
+  B.push(corridas.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: corridas.map((c): Fila => ({ key: `w${c.semana}`, icon: "dollar", t: `${c.semana} · ${money(c.montoCents)}`,
+    s: [n1(c.pagos, "pago", "pagos"), E2(`${c.pagados} pagados`, `${c.pagados} paid`), c.enCamino ? E2(`${c.enCamino} en camino`, `${c.enCamino} on the way`) : null, c.fallidos ? E2(`${c.fallidos} fallidos`, `${c.fallidos} failed`) : null].filter(Boolean).join(" · "),
+    tag: c.fallidos ? E2("CON FALLIDOS", "WITH FAILURES") : c.enCamino ? E2("EN CAMINO", "ON THE WAY") : E2("COMPLETA", "COMPLETE"), tone: c.fallidos ? "danger" : c.enCamino ? "action" : "signal", chev: false }))
+    } : { type: "empty", icon: "dollar", t: E2("Todavía no hay corridas", "No runs yet"), s: E2("Cada lunes se paga lo ganado a quienes tienen su cuenta de pagos lista; aquí sale cuánto y en qué estado.", "Every Monday what was earned is paid to those with their payout account ready; here you see how much and in what state.") });
+  B.push({ type: "group", k: E2("«COBRAR AHORA» POR DÍA", "“CASH OUT NOW” BY DAY") });
+  B.push(cobros.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: cobros.map((c): Fila => ({ key: `i${c.dia}`, icon: "dollar", t: `${fechaCorta(c.dia, en)} · ${money(c.montoCents)}`,
+    s: [n1(c.cobros, "cobro", "cobros"), E2(`cargo ${money(c.cargoCents)}`, `fee ${money(c.cargoCents)}`), c.fallidos ? E2(`${c.fallidos} fallidos`, `${c.fallidos} failed`) : null].filter(Boolean).join(" · "),
+    tag: c.fallidos ? E2("CON FALLIDOS", "WITH FAILURES") : null, tone: "danger", chev: false }))
+    } : { type: "empty", icon: "dollar", t: E2("Todavía no hay cobros al momento", "No instant cash-outs yet"), s: E2("Cuando un repartidor use «Cobrar ahora», sale aquí por día (hora del este).", "When a driver uses “Cash out now”, it shows here by day (Eastern time).") });
   B.push({ type: "group", k: E2(`PAGOS QUE FALLARON · ${enCamino} EN CAMINO`, `FAILED PAYOUTS · ${enCamino} ON THE WAY`) });
   B.push(fallidos.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: fallidos.map((p): Fila => ({ key: p.id, icon: "dollar", t: `${p.repartidor} · ${money(p.monto)}`,
     s: [p.clase === "instant" ? E2("pago al momento", "instant payout") : E2("pago del lunes", "Monday payout"), p.fallo ? cuandoDlv(p.fallo, en) : null, falloPago(E2, p.codigo), p.revertido ? E2("transferencia revertida", "transfer reversed") : E2("el dinero vuelve a su saldo", "the money goes back to their balance"), ciudadDe(ciu, p.ciudad)].filter(Boolean).join(" · "),

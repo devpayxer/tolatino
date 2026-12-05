@@ -6,6 +6,7 @@
 import { revalidatePath } from "next/cache";
 import { staff } from "@/lib/admin";
 import { anularTarifa, horasValidas, malTiempo, nuevaTarifa, simularViaje, type Simulado, type ValoresTarifa } from "@/lib/reparto-tarifas";
+import { nuevaListaProhibidos, type ItemProhibido } from "@/lib/reparto-prohibidos";
 import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -42,6 +43,17 @@ export async function tarifaMalTiempo(ciudad: string, prender: boolean, horas: s
   if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
   listo();
   return { ok: true, mensaje: prender ? E2("Mal tiempo prendido", "Bad weather on") : E2("Mal tiempo apagado", "Bad weather off") };
+}
+/* 9w-12h3 · Lo que no se manda: una versión nueva de la lista de prohibidos y del tope del valor declarado (con motivo y auditoría; lo exige nuevaListaProhibidos). */
+export async function prohGuardar(items: ItemProhibido[], maxCents: number, motivo: string, vista: string | null): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s) return sinSesion(E2);
+  const lista = Array.isArray(items) ? items.slice(0, 40).map((i) => ({ k: String(i?.k ?? ""), es: String(i?.es ?? ""), en: String(i?.en ?? "") })) : [];
+  const r = await nuevaListaProhibidos(s, lista, Number(maxCents), String(motivo ?? ""), vista ? String(vista) : null);
+  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+  revalidatePath("/admin/repartidores/prohibidos");
+  return { ok: true, mensaje: E2("Lista guardada · quien pida desde ahora la acepta otra vez", "List saved · whoever requests from now on accepts it again") };
 }
 export async function tarifaSimular(ciudad: string, valores: ValoresTarifa, a: { millas: number; subtotalCents: number; pico: boolean; zona: boolean; zonaExtraCents: number | null; lluvia: boolean; base: string | null }):
   Promise<{ ok: true; nueva: Simulado; actual: Simulado | null } | { ok: false; mensaje: string }> {

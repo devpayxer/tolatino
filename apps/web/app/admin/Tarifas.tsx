@@ -18,9 +18,9 @@ type N = "QtyStepper" | "Tag" | "Button";
 const { QtyStepper, Tag, Button } = UI as unknown as Record<N, ComponentType<any>>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type EF = (es: string, en: string) => string;
 type Lim = Record<string, { tipo: "int" | "dec" | "bool"; min: number; max: number }>;
-type Campo = { k: string; es: string; en: string; sEs: string; sEn: string; paso: number; f: "$" | "%" | "mi" | "s"; sw?: string };
+type Campo = { k: string; es: string; en: string; sEs: string; sEn: string; paso: number; f: "$" | "%" | "mi" | "s" | "min" | "n"; sw?: string };
 // Los campos del diseño, por tarjeta (la clave es la columna de la tarifa; el paso, lo que mueve un toque).
-const TARJETAS: { es: string; en: string; filas: Campo[] }[] = [
+const TARJETAS: { es: string; en: string; nota?: "cobrar"; filas: Campo[] }[] = [
   { es: "Lo que gana el independiente", en: "What the independent earns", filas: [
     { k: "base_cents", es: "Por entrega", en: "Per delivery", sEs: "Por cada viaje que hace", sEn: "For every trip", paso: 25, f: "$" },
     { k: "per_mile_cents", es: "Por milla", en: "Per mile", sEs: "Todo el viaje: al negocio y a la casa del cliente", sEn: "The whole trip: to the business and to the customer's home", paso: 5, f: "$" },
@@ -39,6 +39,16 @@ const TARJETAS: { es: string; en: string; filas: Campo[] }[] = [
   { es: "Envíos y Mandaos", en: "Shipments and Mandaos", filas: [
     { k: "envio_fee_cents", es: "Cargo por envío de negocio", en: "Fee per business shipment", sEs: "Por viaje · se suma a lo que gana el repartidor", sEn: "Per trip · added to what the driver earns", paso: 25, f: "$" },
     { k: "mandao_fee_cents", es: "Cargo por Mandao", en: "Fee per Mandao", sEs: "Por viaje · entre personas", sEn: "Per trip · between people", paso: 25, f: "$" } ] },
+  { es: "Cancelar, buscar y el precio que se muestra", en: "Canceling, searching and the price shown", filas: [
+    { k: "cancel_cents", es: "Cancelar con repartidor en camino", en: "Cancel with a driver on the way", sEs: "Lo paga quien cancela y va entero al repartidor", sEn: "Paid by whoever cancels and goes entirely to the driver", paso: 25, f: "$" },
+    { k: "search_minutes", es: "Minutos de búsqueda", en: "Search minutes", sEs: "Pasados, «nadie lo tomó» y se suelta el cobro", sEn: "After that, “no one took it” and the hold is released", paso: 1, f: "min" },
+    { k: "quote_ttl_minutes", es: "Vigencia del precio", en: "Price validity", sEs: "Cuánto vale el precio que ve quien pide antes de pagar", sEn: "How long the price shown to the requester holds before paying", paso: 5, f: "min" } ] },
+  { es: "Cobrar ahora", en: "Cash out now", nota: "cobrar", filas: [
+    { k: "cashout_fixed_cents", es: "Cargo fijo", en: "Flat fee", sEs: "Hasta el umbral", sEn: "Up to the threshold", paso: 25, f: "$" },
+    { k: "cashout_threshold_cents", es: "Umbral", en: "Threshold", sEs: "Hasta aquí el cargo es fijo; después es un porcentaje", sEn: "Up to here the fee is flat; after it, a percentage", paso: 500, f: "$" },
+    { k: "cashout_bp", es: "Cargo después del umbral", en: "Fee past the threshold", sEs: "Porcentaje de lo que cobra", sEn: "A percentage of what is cashed out", paso: 25, f: "%" },
+    { k: "cashout_min_cents", es: "Mínimo para cobrar", en: "Minimum to cash out", sEs: "Menos que esto no se puede cobrar al momento", sEn: "Less than this can't be cashed out instantly", paso: 100, f: "$" },
+    { k: "cashout_per_day", es: "Veces al día", en: "Times per day", sEs: "Cuántos cobros al momento puede pedir cada repartidor", sEn: "How many instant cash-outs each driver can request", paso: 1, f: "n" } ] },
   { es: "Límites", en: "Limits", filas: [
     { k: "max_miles", es: "Distancia máxima", en: "Maximum distance", sEs: "Más lejos no se ofrece a independientes", sEn: "Farther than this isn't offered to independents", paso: 1, f: "mi" },
     { k: "accept_seconds", es: "Tiempo para aceptar", en: "Time to accept", sEs: "Después pasa al siguiente", sEn: "Then it goes to the next one", paso: 5, f: "s" } ] },
@@ -76,7 +86,7 @@ export function Tarifas({ ciudades, vista, limites }: { ciudades: CiudadTarifa[]
   const cab: Bloque[] = [
     { type: "head", eye: E2("SUPER ADMIN · REPARTIDORES", "SUPER ADMIN · DRIVERS"), t: E2("Tarifas de repartidores", "Driver rates"), h1: desk ? 26 : 22,
       s: E2("Lo que gana el repartidor independiente, lo que paga el cliente y lo que queda para To’Latino, por ciudad. Cada cambio pide su motivo y queda en el historial.", "What the independent driver earns, what the customer pays and what is left for To’Latino, by city. Every change asks for a reason and goes in the history.") },
-    { type: "tabs", items: [tab(E2("Repartidores", "Drivers"), "/admin/repartidores"), tab(E2("Incidencias", "Incidents"), "/admin/repartidores?tab=incid"), tab(E2("Tarifas", "Rates"), "/admin/repartidores/tarifas", true)] },
+    { type: "tabs", items: [tab(E2("Repartidores", "Drivers"), "/admin/repartidores"), tab(E2("Incidencias", "Incidents"), "/admin/repartidores?tab=incid"), tab(E2("Tarifas", "Rates"), "/admin/repartidores/tarifas", true), tab(E2("Lo que no se manda", "What can't be sent"), "/admin/repartidores/prohibidos")] },
     { type: "chips", items: ciudades.map((c) => ({ l: c.abierta ? c.nombre : E2(`${c.nombre} · pronto`, `${c.nombre} · soon`), v: c.id === vista.ciudad.id ? "selected" : "filter",
       onClick: () => (c.abierta ? router.push(`/admin/repartidores/tarifas?ciudad=${c.id}`) : setToast(E2(`${c.nombre} todavía no está abierta`, `${c.nombre} isn't open yet`))) })) },
   ];
@@ -90,7 +100,7 @@ export function Tarifas({ ciudades, vista, limites }: { ciudades: CiudadTarifa[]
     if (typeof v === "boolean") return v ? E2("prendido", "on") : E2("apagado", "off");
     if (v === null) return "—";
     const c = TARJETAS.flatMap((t) => t.filas).find((x) => x.k === k || x.sw === k);
-    return !c ? String(v) : c.f === "$" ? dinero(v) : c.f === "%" ? `${v / 100}%` : c.f === "mi" ? `${v} mi` : `${v} s`;
+    return !c ? String(v) : c.f === "$" ? dinero(v) : c.f === "%" ? `${v / 100}%` : c.f === "mi" ? `${v} mi` : c.f === "min" ? `${v} min` : c.f === "n" ? `${v}` : `${v} s`;
   };
   const nombre = (k: string) => NOMBRE[k]?.(E2) ?? k;
   const cambios: { k: string; t: string }[] = [];
@@ -154,6 +164,7 @@ export function Tarifas({ ciudades, vista, limites }: { ciudades: CiudadTarifa[]
     <div key={t.es} style={{ background: "var(--tl-white)", borderRadius: 20, border: "1px solid rgba(11,14,18,.08)", padding: "6px 16px 8px" }}>
       <div style={{ padding: "12px 0 6px", font: "800 17px Sora,sans-serif", letterSpacing: "-.02em" }}>{E2(t.es, t.en)}</div>
       {t.filas.map(fila)}
+      {t.nota ? <div style={{ padding: "8px 0 6px", borderTop: "1px solid rgba(11,14,18,.07)", font: "600 12px/1.4 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2("Estos montos también piden «Transacciones › aprobar». Se aplican a los cobros que se pidan desde ahora.", "These amounts also need “Transactions › approve”. They apply to cash-outs requested from now on.")}</div> : null}
       {t.es === "Lo que gana el independiente" ? <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 0", borderTop: "1px solid rgba(11,14,18,.07)" }}><span style={{ width: 6, height: 6, flex: "none" }} />
         <div style={{ flex: 1 }}><div style={{ font: "700 14px/1.3 Manrope,sans-serif" }}>{E2("Propina", "Tip")}</div><div style={{ marginTop: 2, font: "600 12px/1.4 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2("100% del repartidor", "100% to the driver")}</div></div><Tag tone="signal">{E2("SIEMPRE", "ALWAYS")}</Tag></div> : null}
     </div>);

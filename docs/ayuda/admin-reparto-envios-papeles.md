@@ -9,6 +9,12 @@ aprobar»; decidir una verificación con «Confianza: aprobar»; retirarla con �
 - **El detalle de un envío** (Transacciones › Envíos y Mandao): cada tramo con su repartidor, lo que gana y lo que paga el cliente, **la búsqueda** (a quién se
   le ofreció, en qué ronda, qué contestó y cuánto tardaba en llegar), **la línea del tramo**, los **cobros** (con lo ya devuelto) y las **llamadas**.
 - **Las llamadas** pasan por un número de To'Latino: aquí solo se ve quién llamó a quién (por papel), cuándo, cuánto duró y cuánto costó. Nunca un teléfono.
+- **Evidencia** (cada tramo): la foto al recoger, en la puerta y al devolver, y si el código de quien recibe se verificó (nunca el código). La foto es
+  privada: **Ver foto** la abre por la ruta privada (con «Transacciones: ver», de tu ciudad), nunca se guarda en el navegador y cada vez queda en la
+  auditoría. Pasados los días de Configuración › Entrega la foto se quita y la fila dice «Ya se quitó».
+- **Links del envío:** el de la otra persona, el de quien envía y el de «Compartir»: cuándo se creó, cuándo vence, si se abrió y si ya puso su parte. Nunca
+  el link. **Revocar link** (con «Transacciones: aprobar» y motivo) hace que deje de abrir en el acto («Este link ya no abre»); el envío sigue y quien lo
+  pidió puede mandar otro. Queda en la auditoría. Un envío tuyo o de un negocio tuyo lo revoca otra persona del equipo.
 - **«Soltó antes de recoger»** es una línea del tramo con el motivo que escribió el repartidor. **No es una sanción** y no cambia su puesto.
 - **Quitar y reasignar:** quita al repartidor de un tramo que aún no se recoge (aceptado o en la recogida) y el tramo vuelve a buscar. Pide motivo, queda en la
   línea del tramo y en la auditoría. A quien se lo quitas no se le sanciona. Un tramo que busca o está ofrecido no tiene a quién quitar, así que el botón no sale.
@@ -71,6 +77,12 @@ approve»; withdraw it with «Trust: withdraw». Version: Dec 5, 2026._
 - **A delivery's detail**: each leg with its driver, what they earn and what the customer pays, **the search** (who was offered it, in which round, what they answered and
   how long they needed to arrive), **the leg timeline**, the **charges** (with what was already refunded) and the **calls**.
 - **Calls** go through a To'Latino number: here you only see who called whom (by role), when, how long it lasted and what it cost. Never a phone number.
+- **Evidence** (each leg): the pickup, doorstep and return photos, and whether the recipient's code was verified (never the code). The photo is private:
+  **See photo** opens it through the private route (with «Transactions: view», in your city), it is never stored by the browser and every view is logged.
+  After the days set in Settings › Delivery the photo is removed and the row says «Removed».
+- **Delivery links:** the other person's, the sender's and the «Share» one: when it was created, when it expires, whether it was opened and whether they already
+  did their part. Never the link itself. **Revoke link** (with «Transactions: approve» and a reason) stops it from opening right away («This link no longer
+  opens»); the delivery carries on and the requester can send another one. It is logged. A delivery of yours or of a business of yours is revoked by another team member.
 - **«Released before pickup»** is a line on the leg with the reason the driver wrote. **It is not a sanction** and does not change their standing.
 - **Remove and reassign:** takes the driver off a leg that has not been picked up (accepted or at the pickup) and the leg looks for a driver again. It asks for a reason; it
   stays on the leg timeline and in the audit log. The driver is not sanctioned. A leg that is searching or offered has no one to remove, so the button does not show.

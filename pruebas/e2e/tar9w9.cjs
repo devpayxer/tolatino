@@ -20,9 +20,12 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
 
 // EFECTOS: cada campo de la pantalla y qué cambia en la cotización (el guardián trianguloReparto exige una línea por campo de la pantalla).
 const EFECTOS = ['base_cents', 'per_mile_cents', 'per_minute_cents', 'per_minute_on', 'floor_cents', 'peak_cents', 'peak_on', 'zone_on', 'zone_extra', 'rain_cents', 'fee_cents', 'fee_miles', 'fee_extra_cents',
-  'service_bp', 'service_min_cents', 'envio_fee_cents', 'mandao_fee_cents', 'max_miles', 'accept_seconds'];
+  'service_bp', 'service_min_cents', 'envio_fee_cents', 'mandao_fee_cents', 'max_miles', 'accept_seconds',
+  // 5 dic (9w-12h3) · Lo que faltaba en la pantalla: cancelar, minutos de búsqueda, vigencia del precio y «Cobrar ahora».
+  'cancel_cents', 'search_minutes', 'quote_ttl_minutes', 'cashout_fixed_cents', 'cashout_threshold_cents', 'cashout_bp', 'cashout_min_cents', 'cashout_per_day'];
 // PRESERVADOS: lo que la pantalla no edita y una tarifa nueva copia igual.
-const PRESERVADOS = ['search_minutes', 'quote_ttl_minutes', 'cancel_cents', 'cashout_fixed_cents', 'cashout_threshold_cents', 'cashout_bp', 'cashout_min_cents', 'cashout_per_day'];
+// (5 dic · 9w-12h3: ya nada queda fuera de la pantalla; la lista queda por si una columna nueva todavía no tiene su tarjeta.)
+const PRESERVADOS = [];
 // INTERRUPTORES: por ciudad, apagados de fábrica; el Super Admin los controla en Sistema › Flags (scopable) y su efecto lo prueba la suite que se nombra.
 const INTERRUPTORES = ['reparto.independientes', 'reparto.envios', 'reparto.mandao', 'reparto.llamada_oculta', 'repartidor.dinero', 'repartidor.cobrar_ahora'];
 
@@ -103,7 +106,7 @@ async function parteA() {
     ok(g1 && g1.pagoRepartidorCents === q1.cot.pagoRepartidorCents && g1.tarifa === q1.cot.tarifa, 'la cotización de antes no se movió (sigue con su tarifa y su monto)');
     const V2 = await T.tarifaParaEditar(S1, 'hzl');
     ok(V2.ultima === g.id && V2.historial[0].motivo === 'Subió la gasolina otra vez' && V2.historial[0].cambios.length === 1 && V2.historial[0].cambios[0].k === 'per_mile_cents' && V2.zonas.length === 1 && V2.picos.length === 2, 'el historial lo muestra con su motivo; la zona y las horas pico se copiaron');
-    ok(PRESERVADOS.every((k) => V2.valores[k] === V.valores[k]), 'lo que la pantalla no edita (búsqueda, vigencia, cancelar, «Cobrar ahora») queda igual');
+    ok(PRESERVADOS.every((k) => V2.valores[k] === V.valores[k]), 'lo que la pantalla no edita queda igual (hoy la pantalla edita todas las columnas)');
     const pisa = await T.nuevaTarifa(S1, 'hzl', nueva, 'Otra persona a la vez', V.ultima);
     ok(!pisa.ok && /Alguien cambió/.test(pisa.msg.es) && /Someone changed/.test(pisa.msg.en), 'si otra persona cambió la tarifa mientras se editaba (la «última» ya no es la que se vio), no se pisa');
 
@@ -174,6 +177,37 @@ async function parteA() {
     const fn = (await C.query(`select count(*)::int as n from pg_proc where proname = 'despacho_ofrecer' and prosrc like '%r.accept_seconds%'`)).rows[0].n;
     const dsp = require('fs').readFileSync(path.join(RAIZ, 'pruebas/alreves/alrevesDespacho.cjs'), 'utf8');
     ok(vals.accept_seconds === 90 && (await T.tarifaVigente('hzl')).accept_seconds === 90 && fn === 1 && dsp.includes('ok(dura === acc'), 'accept_seconds: la tarifa vigente trae 90 s, despacho_ofrecer (0271) los lee de ella y alrevesDespacho prueba que la oferta vence a esos segundos');
+
+    // 4b. (5 dic · 9w-12h3) Cancelar, búsqueda, vigencia del precio y «Cobrar ahora»: cada uno llega a donde se lee.
+    console.log('\n4b. Cancelar, búsqueda, vigencia del precio y «Cobrar ahora»');
+    await guardarCon({ cancel_cents: 350 });
+    const qCan = await cot('pedido');
+    const rCan = (await C.query(`select r.cancel_cents from delivery_quotes q join delivery_rates r on r.id = q.rate_id where q.id = $1::bigint`, [qCan.id])).rows[0];
+    ok(rCan.cancel_cents === 350 && vals.cancel_cents === 350, 'cancel_cents: la cotización siguiente lleva la tarifa con $3.50 de cancelación (de ahí la lee cancelarMandao)');
+    await guardarCon({ search_minutes: 25 });
+    const rBus = (await C.query(`select search_minutes from reparto_tarifa_vigente('hzl')`)).rows[0];
+    const fnBus = (await C.query(`select count(*)::int as n from pg_proc where prosrc like '%r.search_minutes%'`)).rows[0].n;
+    ok(rBus.search_minutes === 25 && vals.search_minutes === 25 && fnBus >= 1, 'search_minutes: la tarifa vigente trae 25 minutos y la búsqueda del despacho (0280) los lee de ella');
+    await guardarCon({ quote_ttl_minutes: 40 });
+    const qTtl = await cot('pedido');
+    const rTtl = (await C.query(`select extract(epoch from (expires_at - created_at))::int / 60 as min from delivery_quotes where id = $1::bigint`, [qTtl.id])).rows[0];
+    ok(rTtl.min === 40 && vals.quote_ttl_minutes === 40, 'quote_ttl_minutes: la cotización siguiente vale 40 minutos (expires_at − created_at)');
+    const cargo = async (monto) => (await C.query(`select driver_cobro_cargo(reparto_tarifa_vigente('hzl'), $1::integer) as c`, [monto])).rows[0].c;
+    await guardarCon({ cashout_threshold_cents: 1000, cashout_fixed_cents: 123, cashout_bp: 200 });
+    ok((await cargo(500)) === 123 && vals.cashout_fixed_cents === 123, 'cashout_fixed_cents: hasta el umbral el cargo de «Cobrar ahora» es el fijo ($1.23)');
+    ok((await cargo(10000)) === 200 && vals.cashout_bp === 200, 'cashout_bp: pasado el umbral el cargo es el 2% de lo que se cobra ($2.00 de $100.00)');
+    await guardarCon({ cashout_threshold_cents: 300 });
+    ok((await cargo(500)) === 10 && vals.cashout_threshold_cents === 300, 'cashout_threshold_cents: con el umbral en $3.00, un cobro de $5.00 ya paga el porcentaje (2% = $0.10), no el fijo');
+    await guardarCon({ cashout_min_cents: 700, cashout_per_day: 2 });
+    const rCo = (await C.query(`select cashout_min_cents, cashout_per_day from reparto_tarifa_vigente('hzl')`)).rows[0];
+    const fnCo = (await C.query(`select count(*)::int as n from pg_proc where proname = 'driver_cobro_ahora' and prosrc like '%r.cashout_min_cents%' and prosrc like '%r.cashout_per_day%'`)).rows[0].n;
+    ok(rCo.cashout_min_cents === 700 && vals.cashout_min_cents === 700 && fnCo === 1, 'cashout_min_cents: la tarifa vigente trae $7.00 y driver_cobro_ahora (0274) lo lee de ella');
+    ok(rCo.cashout_per_day === 2 && vals.cashout_per_day === 2 && fnCo === 1, 'cashout_per_day: la tarifa vigente trae 2 veces al día y driver_cobro_ahora (0274) lo lee de ella');
+    const sinTxB = await T.nuevaTarifa({ ...S1, puede: (a, b) => !(a === 'tx' && b === 'aprobar') }, 'hzl', { ...vals, cashout_fixed_cents: 99 }, 'Prueba sin Transacciones', vista);
+    ok(!sinTxB.ok && /Transacciones/.test(sinTxB.msg.es) && /Transactions/.test(sinTxB.msg.en), 'los montos de «Cobrar ahora» también piden «Transacciones › aprobar» (ES/EN)');
+    const fuera = [['cancel_cents', 2001], ['search_minutes', 0], ['quote_ttl_minutes', 1441], ['cashout_bp', 1001], ['cashout_per_day', 11]];
+    let rechazo = 0; for (const [k, x] of fuera) { const r = await T.nuevaTarifa(S1, 'hzl', { ...vals, [k]: x }, 'Prueba fuera de límite', vista); if (!r.ok) rechazo++; }
+    ok(rechazo === fuera.length, `fuera de sus límites no se guarda (${rechazo}/${fuera.length}): lo mismo que exige la base`);
 
     // 5. Hora pico que cruza la medianoche: se parte en dos ventanas, sin migración
     console.log('\n5. Una hora pico de 10 PM a 2 AM');

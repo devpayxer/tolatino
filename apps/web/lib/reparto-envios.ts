@@ -44,7 +44,10 @@ export type NuevoEnvio = {
 
 const TIPOS: Record<Servicio, TipoEnvio[]> = { envio: ["deliver", "collect", "round"], mandao: ["send", "fetch", "between"] };
 const CATEGORIAS = ["comida", "llaves", "documentos", "ropa", "regalo", "otro"], TAMANOS = ["envelope", "bag", "box", "large"], MARCAS = ["hanger", "fragile", "no_fold", "signature"];
-export const VALOR_MAX_CENTS = 10_000;   // REVISION 0b (c): hasta $100, sin seguro de la mercancía (lo confirma el abogado, A-57)
+/* 5 dic (9w-12h3) · El tope del valor declarado ya NO está fijo en el código: sale de la lista de prohibidos vigente (shipment_prohibited_lists.declared_max_cents),
+   que el Super Admin cambia con motivo (lib/reparto-prohibidos.ts). Esto es solo el techo que el abogado pide (A-57: hasta $100, sin seguro de la mercancía):
+   una versión nueva puede bajarlo, nunca subirlo (la base lo exige igual). */
+export const VALOR_TECHO_CENTS = 10_000;
 const limpio = (x: unknown, n: number) => String(x ?? "").replace(/[\u0000-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 const puntoOk = (p: unknown): p is Punto => { const q = p as Punto; return !!q && Number.isFinite(q.lat) && Number.isFinite(q.lng) && Math.abs(q.lat) <= 90 && Math.abs(q.lng) <= 180; };
 function lugarOk(l: Lugar | null | undefined): string | null {
@@ -68,7 +71,7 @@ function motivo(e: unknown): Bi | null {
   const M: [RegExp, string, string][] = [
     [/^envio: apagado/, "Esto todavía no está disponible en tu ciudad.", "This isn't available in your city yet."],
     [/^envio: sin aceptar la lista de prohibidos/, "Acepta la lista de lo que no se manda (la más nueva) para seguir.", "Accept the list of items that can't be sent (the latest one) to continue."],
-    [/^envio: valor declarado de más/, "El valor declarado va hasta $100.", "The declared value goes up to $100."],
+    [/^envio: valor declarado de más/, "El valor declarado pasa del tope vigente.", "The declared value is over the current limit."],
     [/^envio: falta la dirección del link/, "Pon tu dirección para confirmar.", "Add your address to confirm."],
     [/^envio: falta la hora del link/, "Escoge el día y la hora para confirmar.", "Choose the day and time to confirm."],
     [/^envio: la foto/, "La foto de lo que mandas no es válida. Tómala otra vez.", "The photo of what you're sending isn't valid. Take it again."],
@@ -133,7 +136,7 @@ export async function crearEnvio(quien: { userId: string; negocio?: string | nul
   const marcas = [...new Set(a.marcas ?? [])];
   if (marcas.some((m) => !MARCAS.includes(m))) return no("Hay una marca que no existe.", "One of the marks doesn't exist.");
   const valor = a.valorCents ?? 0;
-  if (!Number.isInteger(valor) || valor < 0 || valor > VALOR_MAX_CENTS) return no("El valor declarado va hasta $100.", "The declared value goes up to $100.");
+  if (!Number.isInteger(valor) || valor < 0 || valor > VALOR_TECHO_CENTS) return no("El valor declarado no es válido.", "The declared value is not valid.");
   if (a.acepto !== true || !ID.test(String(a.lista ?? ""))) return no("Acepta la lista de lo que no se manda para seguir.", "Accept the list of items that can't be sent to continue.");
   if (!["asap", "later", "counterpart"].includes(a.cuando)) return no("Elige cuándo.", "Choose when.");
   let desde: Date | null = null, hasta: Date | null = null;
@@ -178,12 +181,14 @@ export async function crearEnvio(quien: { userId: string; negocio?: string | nul
       ciudad = String(a.ciudad ?? "");
       if (!(await c.query(`select 1 from cities where id = $1`, [ciudad])).rowCount) return no("Elige tu ciudad.", "Choose your city.");
     }
+    // 5 dic (revisión de 9w-12h3) · La vigente por el NÚMERO (l.id): «select id::text … order by id» ordenaba el texto y con las versiones 999 y 1000 la
+    // «vigente» era la 999 (el trigger decía 1000): nadie podía pedir. Guardián ordenSinTexto (también en subconsultas).
     const enc = (await c.query<{ on: boolean; lista: string; max: number }>(
-      `select flag_en_ciudad($1, $2) as on, (select id::text from shipment_prohibited_lists order by id desc limit 1) as lista,
-              (select declared_max_cents from shipment_prohibited_lists order by id desc limit 1) as max`, [servicio === "envio" ? "reparto.envios" : "reparto.mandao", ciudad])).rows[0]!;
+      `select flag_en_ciudad($1, $2) as on, (select l.id::text from shipment_prohibited_lists l order by l.id desc limit 1) as lista,
+              (select l.declared_max_cents from shipment_prohibited_lists l order by l.id desc limit 1) as max`, [servicio === "envio" ? "reparto.envios" : "reparto.mandao", ciudad])).rows[0]!;
     if (!enc.on) return no("Esto todavía no está disponible en tu ciudad.", "This isn't available in your city yet.");
     if (enc.lista !== String(a.lista)) return no("La lista de lo que no se manda cambió. Léela y acéptala otra vez.", "The list of items that can't be sent changed. Read it and accept it again.");
-    if (valor > enc.max) return no(`El valor declarado va hasta $${(enc.max / 100).toFixed(0)}.`, `The declared value goes up to $${(enc.max / 100).toFixed(0)}.`);
+    if (valor > enc.max) { const tope = (enc.max / 100).toFixed(enc.max % 100 ? 2 : 0); return no(`El valor declarado va hasta $${tope}.`, `The declared value goes up to $${tope}.`); }
     const numero = `${servicio === "envio" ? "E" : "MD"}-${(await c.query<{ n: string }>(`select nextval('shipment_seq')::text as n`)).rows[0]!.n}`;
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, pay_mode, confirmed_at, client_key, is_test)
@@ -412,15 +417,15 @@ export async function nuevoLink(quien: { userId: string; negocio?: string | null
   }));
 }
 
-/* Revocar un link (quien pide, su negocio o el Super Admin). */
-export async function revocarLink(quien: { userId: string; negocio?: string | null; staff?: Staff | null }, numero: string, papel: "counterpart" | "origin" | "follow"): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+/* Revocar un link: quien pide o su negocio. 5 dic (revisión de 9w-12h3) · El equipo YA NO revoca por aquí: esta ruta no pedía motivo, no auditaba y no
+   miraba «lo suyo»; el equipo revoca solo por revocarLinkEquipo (lib/reparto-links-admin.ts). Guardián prohibidosYLinksDelEquipo. */
+export async function revocarLink(quien: { userId: string; negocio?: string | null }, numero: string, papel: "counterpart" | "origin" | "follow"): Promise<{ ok: true } | { ok: false; msg: Bi }> {
   if (!NUM_ENVIO.test(String(numero))) return no("Ese envío no existe.", "That delivery doesn't exist.");
-  const admin = !!quien.staff?.puede("tx", "aprobar");
   const n = (await db().query(
     `update shipment_links k set revoked_at = now(), revoked_by = $2::uuid from shipments s join operations o on o.id = s.operation_id
       where k.operation_id = s.operation_id and o.number = $1 and k.role = $3 and k.revoked_at is null
-        and ($5::boolean and (cardinality($6::text[]) = 0 or s.city_id = any ($6::text[])) or (case when $4::text is null then s.business_id is null and s.requested_by = $2::uuid else s.business_id = $4 end))`,
-    [numero, quien.userId, papel, quien.negocio ?? null, admin, quien.staff?.cities ?? []])).rowCount;
+        and (case when $4::text is null then s.business_id is null and s.requested_by = $2::uuid else s.business_id = $4 end)`,
+    [numero, quien.userId, papel, quien.negocio ?? null])).rowCount;
   return n ? { ok: true } : no("Ese link ya no está.", "That link is no longer there.");
 }
 

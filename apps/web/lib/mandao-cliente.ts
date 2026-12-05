@@ -763,7 +763,7 @@ async function plantilla(recId: string): Promise<Plantilla | null> {
     `select r.id::text, r.user_id::text as uid, r.city_id as ciudad, r.source_operation_id::text as src, r.next_on::text as dia, r.status as viva,
             ${ISO("x.desde")} as desde, ${ISO("x.hasta")} as hasta, x.desde < now() + interval '15 minutes' as tarde, x.desde <= now() + interval '24 hours' as toca,
             s.type as tipo, s.back as vuelta, s.what as que, s.category as categoria, s.size as tamano, s.marks as marcas, s.declared_cents as valor,
-            s.prohibited_list_id::text as lista, (select id::text from shipment_prohibited_lists order by id desc limit 1) as vigente,
+            s.prohibited_list_id::text as lista, (select pl.id::text from shipment_prohibited_lists pl order by pl.id desc limit 1) as vigente,
             s.photo_media_id::text as foto, exists (select 1 from media f where f.id = s.photo_media_id and f.status = 'visible' and f.purged_at is null) as "fotoViva",
             m.pm, m.customer as cliente, m.tip_cents as propina, m.driver_note as nota,
             greatest(m.seen_cents, m.tip_cents + coalesce((select sum(c.amount_cents) from leg_charges c join delivery_legs l on l.id = c.leg_id

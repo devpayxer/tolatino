@@ -5,6 +5,7 @@
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { TerminoFijo } from "@/lib/admin-reparto-9w";
 import type { Rep360 } from "@/lib/repartidor-admin";
 import type { Movimiento, Saldo } from "@/lib/repartidor-dinero";
 import { dlvAbrir, dlvLevantar, dlvPausarPagos, dlvResolver, dlvSancionar } from "./acciones-repartidores";
@@ -30,7 +31,10 @@ const tel = (p: string) => p.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3")
 type Ant = { estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null; disputa: string | null; disputaCerrada: string | null; revisado: string | null };
 const ANT_E = (E2: EF): Record<string, string> => ({ pending: E2("PENDIENTE", "PENDING"), clear: E2("APROBADA", "CLEAR"), consider: E2("POR DECIDIR", "TO DECIDE"), adverse_pending: E2("DECISIÓN ADVERSA EN ESPERA", "ADVERSE DECISION WAITING"), adverse: E2("DECISIÓN ADVERSA", "ADVERSE DECISION"), expired: E2("VENCIDA", "EXPIRED"), canceled: E2("CANCELADA", "CANCELED") });
 
-export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos = [], puede }: { r: Rep360; saldo?: Saldo | null; libro?: Movimiento[]; ant?: Ant | null; tramos?: { id: string; numero: string; en: string; monto: number }[]; puede: { editar: boolean; sancionar: boolean; banear: boolean; usuarios: boolean; pausar?: boolean } }) {
+const TERM_E = (E2: EF): Record<string, string> => ({ vigente: E2("VIGENTE", "CURRENT"), propuesta: E2("PROPUESTA", "PROPOSED"), rechazada: E2("RECHAZADA", "REJECTED"), terminada: E2("TERMINADA", "ENDED") });
+const PERIODO = (E2: EF): Record<string, string> => ({ weekly: E2("cada semana", "weekly"), biweekly: E2("cada 2 semanas", "every 2 weeks"), monthly: E2("cada mes", "monthly") });
+
+export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos = [], terminos = null, puede }: { r: Rep360; saldo?: Saldo | null; libro?: Movimiento[]; ant?: Ant | null; tramos?: { id: string; numero: string; en: string; monto: number }[]; terminos?: TerminoFijo[] | null; puede: { editar: boolean; sancionar: boolean; banear: boolean; usuarios: boolean; pausar?: boolean } }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", veh = VEH(E2), sk = SK(E2), pr = PR(E2), est = EST(E2);
   const cuandoDlv = (iso: string) => cuandoEs(iso, en);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
@@ -106,6 +110,15 @@ export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos 
   B.push({ type: "rows", k: E2("EQUIPOS", "TEAMS"), cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: r.equipos.map((e): Fila => ({ key: e.id, icon: "store", t: e.negocio ?? E2("To’Latino · independiente", "To’Latino · independent"),
     s: [e.vehiculo ? veh[e.vehiculo] ?? e.vehiculo : null, e.desde ? E2(`desde ${e.desde}`, `since ${e.desde}`) : null, e.estado === "removed" ? E2(`salió${e.motivo ? `: ${e.motivo}` : ""}`, `left${e.motivo ? `: ${e.motivo}` : ""}`) : null].filter(Boolean).join(" · "),
     tag: e.estado === "removed" ? E2("FUERA", "REMOVED") : e.enLinea ? E2("EN LÍNEA", "ONLINE") : null, tone: e.estado === "removed" ? "neutral" : "signal", chev: !!e.negocioId, onClick: e.negocioId ? () => router.push(`/admin/negocios/${e.negocioId}`) : undefined })) });
+  // 9w-12h3 · Los términos del fijo con cada negocio (solo lectura; con Repartidores › ver y Transacciones › ver): lo acordado entre el negocio y la persona, que se paga fuera de la app.
+  if (terminos) {
+    const TE = TERM_E(E2), PE = PERIODO(E2);
+    B.push({ type: "rows", k: E2("TÉRMINOS CON SU NEGOCIO", "TERMS WITH THEIR BUSINESS"), cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: terminos.length ? terminos.map((t): Fila => ({ key: `t${t.id}`, icon: "store", t: `${t.negocio} · ${money(t.pagoCents)} ${E2("por entrega", "per delivery")}`,
+      s: [t.turno, PE[t.periodo] ?? t.periodo, E2(`propuesta ${cuandoDlv(t.creado)}`, `proposed ${cuandoDlv(t.creado)}`), t.termino ? E2(`terminó ${cuandoDlv(t.termino)}${t.motivo ? `: ${t.motivo}` : ""}`, `ended ${cuandoDlv(t.termino)}${t.motivo ? `: ${t.motivo}` : ""}`) : null].filter(Boolean).join(" · "),
+      tag: TE[t.estado] ?? t.estado, tone: t.estado === "vigente" ? "signal" : t.estado === "propuesta" ? "action" : "neutral", chev: true, onClick: () => router.push(`/admin/negocios/${t.negocioId}`) }))
+      : [{ icon: "store", t: E2("Sin términos con un negocio", "No terms with a business"), chev: false, compact: true }] });
+    B.push({ type: "note", tone: "info", icon: "info", t: E2("Lo acordado entre el negocio y su repartidor fijo se paga fuera de la app: To’Latino no lo cobra ni lo paga. Aquí solo se ve.", "What the business agreed with its dedicated driver is paid outside the app: To’Latino neither charges nor pays it. Here you only see it.") });
+  }
   B.push({ type: "rows", k: E2(`INCIDENCIAS · ${abiertas.length} ${abiertas.length === 1 ? "ABIERTA" : "ABIERTAS"}`, `INCIDENTS · ${abiertas.length} OPEN`), items: r.incid.length ? r.incid.map((i): Fila => ({ key: i.id, icon: i.kind === "accidente" ? "warning" : "truck",
     t: `${KIND_INC(E2)[i.kind] ?? E2("INCIDENCIA", "INCIDENT")}${i.numero ? ` · ${numVisible(i.numero)}` : ""}${i.negocio ? ` · ${i.negocio}` : ""}`, s: [en ? i.nota.en || i.nota.es : i.nota.es, cuandoDlv(i.at), i.status === "resolved" ? E2(`Resuelta${i.quien ? ` por ${i.quien}` : ""}: ${i.resolucion ?? ""}`, `Resolved${i.quien ? ` by ${i.quien}` : ""}: ${i.resolucion ?? ""}`) : null].filter(Boolean).join(" · "),
     tag: i.status === "open" ? E2("ABIERTA", "OPEN") : E2("RESUELTA", "RESOLVED"), tone: i.status === "open" ? "action" : "neutral", chev: false,

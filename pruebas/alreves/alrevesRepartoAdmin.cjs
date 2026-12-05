@@ -8,6 +8,7 @@ let bien = 0, total = 0;
 const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } else console.log(`  ✗ ${m}`); };
 
 const A = 'apps/web/app/admin/acciones-reparto.ts', L = 'apps/web/lib/admin-reparto-9w.ts', V = 'apps/web/app/admin/Reparto9w.tsx', PG = 'apps/web/app/admin/transacciones/envios/page.tsx', RD = 'apps/web/lib/repartidor-dinero.ts';
+const LPH = 'apps/web/lib/reparto-prohibidos.ts', LKA = 'apps/web/lib/reparto-links-admin.ts', RE = 'apps/web/lib/reparto-envios.ts';
 const casos = [
   // 5 dic · sinNodeModulesEnGit: el .gitignore con «node_modules/» (con barra) deja entrar el enlace de un worktree.
   ['sinNodeModulesEnGit', 'el .gitignore vuelve a «node_modules/» con barra', '.gitignore', 'node_modules\n', 'node_modules/\n', true],
@@ -48,6 +49,23 @@ const casos = [
   ['repartoAdminPantallas', 'control: un comentario nombra el código con «_» cambiado', V, 'const n1 = (n: number', '// antes: p.codigo.replace(/_/g, " ") y f.ciudad a secas\nconst n1 = (n: number', false],
   ['repartoAdminPantallas', 'control: un comentario nombra phone y operations.created_at', L, 'export const POR_PAGINA_ENVIOS = 25;', 'export const POR_PAGINA_ENVIOS = 25;\n// nunca phone ni o.created_at ni c.operation_id', false],
   ['repartoAdminPantallas', 'control: una acción de la pantalla con su motivo', V, 'hacer: (m, _x, v) => repDevolver(c.id, v, m, llave)', 'hacer: (m, _x, v) => repDevolver(c.id, v, m.trim(), llave)', false],
+  // 5 dic (9w-12h3) · prohibidosYLinksDelEquipo: la lista de prohibidos y el revocar del equipo, con motivo, auditoría, candado y sin tope fijo en el código.
+  ['prohibidosYLinksDelEquipo', 'la lista nueva sin pedir motivo', LPH, 'if (m.length < 3 || m.length > 200) return no("Escribe por qué cambia la lista', 'if (m.length < 0) return no("Escribe por qué cambia la lista', true],
+  ['prohibidosYLinksDelEquipo', 'la lista nueva sin «Planes › aprobar»', LPH, 'if (!s.puede("plan", "aprobar")) return no("No tienes permiso para cambiar esta lista."', 'if (!s.puede("plan", "ver")) return no("No tienes permiso para cambiar esta lista."', true],
+  ['prohibidosYLinksDelEquipo', 'la lista nueva sin candado', LPH, "await c.query(`select pg_advisory_xact_lock(hashtext('prohibidos'))`);", '', true],
+  ['prohibidosYLinksDelEquipo', 'la lista nueva sin auditar el motivo', LPH, 'after: { lista: id, cosas: limpios.map((i) => i.k), maxCents }, reason: m });', 'after: { lista: id, cosas: limpios.map((i) => i.k), maxCents } });', true],
+  ['prohibidosYLinksDelEquipo', 'el valor declarado sin techo', LPH, 'maxCents > VALOR_TECHO_CENTS', 'maxCents > 999999', true],
+  ['prohibidosYLinksDelEquipo', 'otro archivo inserta una versión de la lista', LPH.replace('lib/reparto-prohibidos.ts', 'lib/reparto-tarifas.ts'), '\nexport ', '\nconst _x = `insert into shipment_prohibited_lists (items) values (1)`;\nexport ', true],
+  ['prohibidosYLinksDelEquipo', 'crearEnvio vuelve al tope fijo', RE, 'if (valor > enc.max) {', 'if (valor > 10000) {', true],
+  ['prohibidosYLinksDelEquipo', 'revocar sin motivo', LKA, 'if (m.length < 3 || m.length > 200) return no("Escribe por qué se revoca el link', 'if (m.length < 0) return no("Escribe por qué se revoca el link', true],
+  ['prohibidosYLinksDelEquipo', 'revocar sin «Transacciones › aprobar»', LKA, 'if (!s.puede("tx", "aprobar")) return no("Tu rol no revoca links."', 'if (!s.puede("tx", "ver")) return no("Tu rol no revoca links."', true],
+  ['prohibidosYLinksDelEquipo', 'revocar sin acotar a las ciudades del rol', LKA, 'or k.city_id = any($2::text[])) for update of k', 'or k.city_id is not null) for update of k', true],
+  ['prohibidosYLinksDelEquipo', 'revocar sin auditar el motivo', LKA, 'after: { revocado: true }, reason: m });', 'after: { revocado: true } });', true],
+  ['prohibidosYLinksDelEquipo', 'el equipo vuelve a revocar por revocarLink (sin motivo ni auditoría)', RE, 'revocarLink(quien: { userId: string; negocio?: string | null }', 'revocarLink(quien: { userId: string; negocio?: string | null; staff?: Staff | null }', true],
+  // 5 dic (revisión de 9w-12h3) · ordenSinTexto también en una subconsulta: «la vigente» de la lista de prohibidos por el texto (999 antes que 1000).
+  ['ordenSinTexto', 'la lista vigente por el texto de su id (subconsulta)', RE, '(select l.id::text from shipment_prohibited_lists l order by l.id desc limit 1) as lista', '(select id::text from shipment_prohibited_lists order by id desc limit 1) as lista', true],
+  ['ordenSinTexto', 'control: la subconsulta con otro nombre de salida ordena el número', RE, '(select l.id::text from shipment_prohibited_lists l order by l.id desc limit 1) as lista', '(select id::text as vigente from shipment_prohibited_lists order by id desc limit 1) as lista', false],
+  ['prohibidosYLinksDelEquipo', 'control: un comentario nombra el tope fijo', RE, 'export const VALOR_TECHO_CENTS', '// antes: VALOR_MAX_CENTS fijo\nexport const VALOR_TECHO_CENTS', false],
 ];
 const correr = (G) => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }

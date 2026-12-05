@@ -37,6 +37,10 @@ equipo de To'Latino. Versión: 5 dic 2026. Audiencia: equipo. Tema: equipo._
 | Ver la foto de una entrega | Se abre en su ruta privada y queda en la auditoría. |
 | Una persona de otra ciudad | Si tu rol tiene ciudades, no la ves. |
 
+## Términos con su negocio (fijos)
+- En el 360° de un repartidor fijo, **Términos con su negocio** lista lo que su negocio acordó con él (vigente, propuesta, rechazada o terminada: el turno, lo que paga por entrega y cada cuánto). Es solo lectura, con «Repartidores: ver» y «Transacciones: ver». Lo acordado se paga fuera de la app: To'Latino no lo cobra ni lo paga.
+- Quien lo decide es el negocio y la persona; el equipo no lo cambia desde aquí.
+
 ## Preguntas frecuentes
 **¿Vemos el código del cliente?** No. Nadie del equipo lo necesita: la prueba dice si se usó.
 
@@ -89,6 +93,10 @@ Las entregas de los **envíos del mercado** (M-…) salen igual en Repartidores 
 | Suspending someone mid-delivery | They can finish it; they get no new ones. |
 | Seeing a delivery photo | It opens on its private route and is audited. |
 | A person in another city | If your role has cities, you do not see them. |
+
+### Terms with their business (dedicated drivers)
+- In a dedicated driver's 360°, **Terms with their business** lists what their business agreed with them (current, proposed, declined or ended: the shift, what is paid per delivery and how often). It is read-only, with “Drivers: view” and “Transactions: view”. What was agreed is paid outside the app: To'Latino neither charges nor pays it.
+- The business and the person decide it; the team does not change it from here.
 
 ### FAQ
 **Do we see the customer's code?** No. Nobody on the team needs it: the proof says whether it was used.
