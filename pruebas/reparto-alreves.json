@@ -1,6 +1,6 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs --alreves (no se edita a mano). Duraciones del carril «al revés» (s): pruebas/correr.mjs --grupo alreves --parte i/n reparte por tiempo con ellas; guardián dirigidaEnPartes.",
- "fuente": "5 dic · decisión BF (punto 4) · las 8 partes de la corrida 47491467098; alreves9bfusion (541 s) partida en alreves9bfusion, alreves9bfusioncodigo y alreves9bfusionbase: 116, 294 y 240 s en local, a escala del CI (541/650)",
+ "fuente": "medidas locales de 9w-12a, 9w-12c y 9w-12f (5 dic)",
  "seg": {
   "alreves19caben": 2,
   "alreves5a": 3,
@@ -126,8 +126,11 @@
   "alreves9vc": 6,
   "alreves9vd": 48,
   "alreves9w11p": 2,
+  "alreves9w12a": 11,
   "alreves9w12b": 126,
+  "alreves9w12c": 128,
   "alreves9w12d": 148,
+  "alreves9w12f": 113,
   "alreves9w7": 189,
   "alreves9w8": 148,
   "alreves9w9c": 140,
