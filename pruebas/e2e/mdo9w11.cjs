@@ -6,7 +6,7 @@
 // Lo preparado (cuentas, perfiles) pasa por pruebas/lib/envios-prueba.cjs › prepararGuardado (cerrar() lo deshace). Capturas: CAP9W11 (por defecto <salida>/cap/9w11/).
 // Uso: PRUEBAS_URL=http://localhost:3180 … node pruebas/e2e/mdo9w11.cjs
 const ENT = require('../lib/entorno.cjs');
-const path = require('path'), fs = require('fs'), { execSync } = require('child_process');
+const path = require('path'), fs = require('fs'), net = require('net'), { execSync, spawn } = require('child_process');
 const { chromium, devices } = require('playwright');
 const { prepararGuardado } = require('../lib/envios-prueba.cjs');
 const OUT = process.env.CAP9W11 || path.join(ENT.S, 'cap', '9w11'); fs.mkdirSync(OUT, { recursive: true });
@@ -20,7 +20,7 @@ const espera = async (f, v, n = 80) => { for (let i = 0; i < n; i++) { const x =
 const t0 = Date.now();
 const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' and source = 'mdo9w11'`); sql(`delete from geo_points where source = 'prueba' and hash like 'mdo9w11-%'`); };
 (async () => {
-  let X = null, br = null; const err = [];
+  let X = null, br = null, osrm = null; const err = [];
   try {
     ENT.DB; ENT.DBURL;
     X = await prepararGuardado();
@@ -37,6 +37,9 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     sql(`insert into geo_names (norm, name, zip, place, state, n, source, geom) values (dir_abrev('N Wyoming St'), 'N Wyoming St', '18201', 'Hazleton', 'PA', 4, 'prueba', st_setsrid(st_point(-75.9747, 40.9585), 4326)) on conflict (norm, zip) do nothing`);
     sql(`insert into geo_points (num, num_i, street, norm, state, zip, place, source, hash, geom) values ('113', 113, 'N Wyoming St', dir_abrev('N Wyoming St'), 'PA', '18201', 'Hazleton', 'prueba', 'mdo9w11-113', st_setsrid(st_point(-75.97485, 40.959844), 4326))`);
     await publicar();
+    // La ruta la mide el SERVIDOR: la de mentira en el puerto de ENT.P.osrm, al que servir.sh apunta OSRM_URL (guardián servirConRutaDeMentira).
+    osrm = spawn(process.execPath, [path.join(ENT.RAIZ, 'pruebas/lib/osrm-mentira.cjs'), String(ENT.P.osrm)], { stdio: 'ignore' });
+    for (let i = 0; i < 40 && !(await new Promise((r) => { const c = net.connect(ENT.P.osrm, '127.0.0.1', () => { c.end(); r(true); }); c.on('error', () => r(false)); })); i++) await esp(100);
     br = await chromium.launch();
     const mk = async (o) => { const c = await br.newContext({ ...devices['iPhone 13'], viewport: o?.d ? { width: 1440, height: 900 } : { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: !o?.d, geolocation: { latitude: P.sur.lat, longitude: P.sur.lng }, permissions: ['geolocation'], locale: 'es-US' }); const p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message)); return p; };
     const shot = async (p, n) => { await p.waitForTimeout(600); await p.screenshot({ path: path.join(OUT, `${n}.png`) }); };
@@ -139,5 +142,5 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     await r.setViewportSize({ width: 1440, height: 900 }); await r.reload(); ok(await ve(r, 'Recibido'), 'escritorio: el link'); await shot(r, 'link-escritorio');
     console.log(`\n✓ mdo9w11 · ${Math.round((Date.now() - t0) / 1000)} s · errores de página: ${err.length}`);
     if (err.length) throw new Error(err.join(' | '));
-  } finally { if (br) await br.close().catch(() => {}); try { limpiarGeo(); } catch {} if (X) await X.cerrar(); }
+  } finally { if (br) await br.close().catch(() => {}); if (osrm) osrm.kill(); try { limpiarGeo(); } catch {} if (X) await X.cerrar(); }
 })().catch((e) => { console.error('✗', e.message); process.exit(1); });
