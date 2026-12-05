@@ -127,6 +127,39 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
     ok(r4b.ok && v4b.length === 2 && v4b.every((c) => c.status === 'held') && (await suelta(`select 1 from leg_charges where leg_id = $1::bigint and idem_key like '%:1:3'`, [a.leg])).rowCount === 1,
       'el siguiente toque usa la misma llave (un solo cobro de ese intento) y retiene');
     ok(await nadie(a.leg) === 'no_driver', 'otra vez nadie');
+    // Revisión de 9w-12i2 · El banco pide verificar SOLO la propina (el viaje ya quedó retenido y el tramo busca): el siguiente toque la termina con la
+    // misma llave (antes decía «buscando» y la propina se quedaba pendiente para siempre: el repartidor sin su propina).
+    let piT = null;
+    H.alRetener = async (o) => (o.meta.kind === 'tip' ? (piT = `pi_3ds_${o.idem}`, { ok: true, estado: 'accion', pi: piT }) : null);
+    const r5 = await M.reintentarMandao(pide, a.numero, precioA);
+    H.alRetener = null;
+    const v5 = await vivos(a.leg), v5l = v5.find((c) => c.kind === 'leg'), v5t = v5.find((c) => c.kind === 'tip');
+    ok(r5.ok && v5.length === 2 && v5l?.status === 'held' && v5t?.status === 'pending' && v5t.pi === piT && await estadoDe(a.leg) === 'searching',
+      'el banco pide verificar la propina: el viaje queda retenido y la propina pendiente con su intento');
+    H.alRetener = async (o) => (o.meta.kind === 'tip' ? { ok: true, estado: 'retenido', pi: piT } : null);
+    const nPag5 = PAGOS.filter((p) => p.que === 'retener').length;
+    const r5b = await M.reintentarMandao(pide, a.numero, precioA);
+    H.alRetener = null;
+    const v5b = await vivos(a.leg);
+    ok(r5b.ok && v5b.length === 2 && v5b.every((c) => c.status === 'held') && v5b.find((c) => c.kind === 'tip').pi === piT && PAGOS.filter((p) => p.que === 'retener').length === nPag5 + 1
+      && ['searching', 'offered'].includes(await estadoDe(a.leg)), 'confirmada en la hoja: el siguiente toque retiene la propina con la misma llave (y el viaje no se retiene otra vez)');
+    // Con el viaje ya ofrecido a un repartidor, otro toque no le quita la oferta (buscarRepartidor solo si sigue buscando).
+    const of5 = (await v1(`select coalesce(max(id), 0)::text as id, count(*) filter (where status = 'open')::int as n from delivery_offers where leg_id = $1::bigint`, [a.leg]));
+    const r5c = await M.reintentarMandao(pide, a.numero, precioA);
+    const of5b = (await v1(`select coalesce(max(id), 0)::text as id, count(*) filter (where status = 'open')::int as n from delivery_offers where leg_id = $1::bigint`, [a.leg]));
+    ok(r5c.ok && of5b.id === of5.id && of5b.n === of5.n, 'otro toque con el viaje ya buscando u ofrecido no mueve nada');
+    ok(await nadie(a.leg) === 'no_driver' && (await vivos(a.leg)).length === 0, 'otra vez nadie (todo suelto)');
+    // Revisión de 9w-12i2 · La retención huérfana: mientras Stripe retiene, el cobro deja de estar pendiente (lo marca fallido quien cancela o el barrido,
+    // sinRepartidorDetalle). Lo recién retenido se suelta en el acto y se dice que no (antes: «retenido» con la fila fallida y Stripe reteniendo).
+    let piH = null;
+    H.alRetener = async (o) => {
+      if (o.meta.kind === 'leg') { piH = `pi_sim_${o.idem}`; await suelta(`update leg_charges set status = 'failed', failure_code = 'sin_repartidor' where id = $1::bigint and status = 'pending'`, [o.meta.leg_charge]); }
+      return null;
+    };
+    const r6 = await M.reintentarMandao(pide, a.numero, precioA);
+    H.alRetener = null;
+    ok(!r6.ok && /ya terminó/.test(msg(r6)) && /No se te cobró nada/.test(msg(r6)) && !!piH && PAGOS.some((p) => p.que === 'soltar' && p.pi === piH) && await estadoDe(a.leg) === 'no_driver' && (await vivos(a.leg)).length === 0,
+      `el cobro dejó de estar pendiente mientras Stripe retenía: lo retenido se suelta y no se cobra nada: «${msg(r6)}»`);
 
     console.log('\n   Lo que todavía no se soltó, el tope, la tarifa y la cuenta en borrado');
     const b = await pedido('Beto Suelta');
@@ -137,6 +170,20 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
     const rB = await M.reintentarMandao(pide, b.numero, await precioQ(b.leg));
     ok(sB.sinRepartidor && 'no' in sB.sinRepartidor && /soltando/.test(sB.sinRepartidor.no.es) && !rB.ok && /soltando/.test(msg(rB)) && await estadoDe(b.leg) === 'no_driver',
       `con lo de antes sin soltar no se retiene otra vez (nunca dos retenciones): «${msg(rB)}»`);
+    // Revisión de 9w-12i2 · Tampoco lo retenido de un «otra vez» anterior que el barrido todavía está soltando (con SU llave pasaba: el barrido lo soltaba
+    // con el tramo ya buscando u ofrecido, un viaje sin dinero).
+    const b2 = await pedido('Bea Otra');
+    await nadie(b2.leg);
+    const rB2 = await M.reintentarMandao(pide, b2.numero, await precioQ(b2.leg));
+    const piB2 = (await v1(`select pi from leg_charges where leg_id = $1::bigint and kind = 'leg' and status = 'held'`, [b2.leg])).pi;
+    SUELTA.fallan[piB2] = 1;
+    ok(rB2.ok && await nadie(b2.leg) === 'no_driver' && (await vivos(b2.leg)).length === 1, 'otra vez nadie y Stripe todavía no soltó lo de ESE intento');
+    const rB3 = await M.reintentarMandao(pide, b2.numero, await precioQ(b2.leg));
+    ok(!rB3.ok && /soltando/.test(msg(rB3)) && await estadoDe(b2.leg) === 'no_driver' && (await vivos(b2.leg)).length === 1 && /:1:0$/.test((await vivos(b2.leg))[0].k),
+      `lo retenido del intento anterior, sin soltar, no se reusa: «${msg(rB3)}»`);
+    ok(await (async () => { await D.barrerDespacho(); return (await vivos(b2.leg)).length === 0; })(), 'el barrido lo suelta en la vuelta siguiente');
+    const rB4 = await M.reintentarMandao(pide, b2.numero, await precioQ(b2.leg));
+    ok(rB4.ok && /:1:1$/.test((await vivos(b2.leg)).find((c) => c.kind === 'leg')?.k ?? ''), 'ya suelto, el siguiente intento retiene con su llave nueva');
     const c = await pedido('Cata Tope');
     await nadie(c.leg);
     await atrasar(`update mandao_orders set cap_cents = 1 where operation_id = $1::bigint`, [c.op]);
@@ -262,6 +309,13 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
     await punto(uIndep, P.norte);
     const sJ3 = await seg(j.numero);
     ok(sJ3.cancelar.se && sJ3.cancelar.cargoCents === tarifa && V.vistaSeg(sJ3, null, { mandao: [], llamar: false }).cancelarPorQue === null, `ya va hacia la recogida: cancelar cuesta ${tarifa} ¢`);
+    // Revisión de 9w-12i2 · El punto vale por ser de este viaje (posterior a aceptar), no por ser de ahora: sin señal 4 minutos, el repartidor que ya se
+    // acercó no pierde su cargo; un punto de ANTES de aceptar no dice nada de este viaje (gratis).
+    await atrasar(`update driver_profiles set last_point_at = now() - interval '4 minutes' where user_id = $1::uuid`, [uIndep]);
+    ok((await seg(j.numero)).cancelar.cargoCents === tarifa, 'sin señal 4 minutos después de acercarse: el cargo sigue (no se pierde por un punto viejo)');
+    await atrasar(`update driver_profiles set last_point_at = now() - interval '10 minutes' where user_id = $1::uuid`, [uIndep]);
+    ok((await seg(j.numero)).cancelar.cargoCents === 0, 'un punto de antes de aceptar no cuenta: gratis');
+    await punto(uIndep, P.norte);
     const cj0 = await M.cancelarMandao(pide, j.numero, 0, X.randomUUID());
     ok(!cj0.ok && cj0.cargoCents === tarifa && await estadoDe(j.leg) === 'accepted', 'con «gratis» a la vista ya no se cancela gratis (se dice el cargo de ahora)');
     const freno = await falla(`select (tramo_mover($1::bigint, 'cancelled', $2::uuid, 'requester', null, 'prueba', null, null, null)).id`, [j.leg, pide]);

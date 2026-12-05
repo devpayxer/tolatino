@@ -1,9 +1,9 @@
-// Prueba al revés de mandaoSinRepartidorSalidas, mandaoRevocarLink, mandaoCancelarConGracia, mandaoLinkNoSalio, mandaoViejoConTope y mandaoLinkConSuNombre (9w-12i2: el Mandao del
+// Prueba al revés de retencionSinFilaSeSuelta (revisión), mandaoSinRepartidorSalidas, mandaoRevocarLink, mandaoCancelarConGracia, mandaoLinkNoSalio, mandaoViejoConTope y mandaoLinkConSuNombre (9w-12i2: el Mandao del
 // lado de quien lo pide). Se inyecta cada defecto, el guardián debe fallar con SU mensaje; se restaura.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
-const MC = 'apps/web/lib/mandao-cliente.ts', V = 'apps/web/lib/mandao-vista.ts', P = 'apps/web/app/(app)/mandao/Mandao.tsx', AC = 'apps/web/app/(app)/mandao/acciones.ts';
+const RD = 'apps/web/lib/repartidor-dinero.ts', MC = 'apps/web/lib/mandao-cliente.ts', V = 'apps/web/lib/mandao-vista.ts', P = 'apps/web/app/(app)/mandao/Mandao.tsx', AC = 'apps/web/app/(app)/mandao/acciones.ts';
 const MIG = 'packages/db/migrations/0291_mandao_sin_repartidor_y_cancelar.sql';
 const casos = [
   // «Nadie lo tomó»: Intentar de nuevo y Programarlo, con dinero.
@@ -23,6 +23,14 @@ const casos = [
   ['mandaoSinRepartidorSalidas', MC, '    await moverTramo({ userId: null, papel: "system" }, l.id, "no_driver", { nota: r.sinRespuesta ? "El banco no respondió" : "El pago no pasó" }).catch(() => null);\n', '', 'el rechazo deja el tramo buscando sin dinero'],
   ['mandaoSinRepartidorSalidas', MC, '  if (x.borrando) return NO_PROGRAMAR_BORRADO();\n', '', 'la app programa con la cuenta en borrado'],
   ['mandaoSinRepartidorSalidas', P, 'const r = await mReintentar(s.numero, ov?.cents ?? 0); if (V.pide(r, reintentar)) return;', 'const r = await mReintentar(s.numero, ov?.cents ?? 0);', 'la pantalla ignora que el banco pide verificar'],
+  // Revisión de 9w-12i2 · lo que el barrido está soltando no se reusa; el intento a medias se termina; buscar solo si sigue buscando; la retención huérfana.
+  ['mandaoSinRepartidorSalidas', MC, '  if (l.estado === "no_driver" && l.soltando) return no(', '  if (false) return no(', 'se reusa lo retenido que el barrido está soltando'],
+  ['mandaoSinRepartidorSalidas', MC, 'const sigue = (l.estado === "searching" || l.estado === "offered") && l.pendOtra;', 'const sigue = l.estado === "searching" && !l.soltando && l.pendOtra;', 'la propina por verificar se queda pendiente con el viaje retenido'],
+  ['mandaoSinRepartidorSalidas', MC, '.rows[0]?.s === "searching")\n    await (await import("./repartidor-ofertas"))', '.rows[0]?.s !== "nunca")\n    await (await import("./repartidor-ofertas"))', 'otro toque le quita la oferta al repartidor'],
+  ['retencionSinFilaSeSuelta', RD, '  if (!u.rowCount) {', '  if (false) {', '«retenido» con la fila ya fallida'],
+  ['retencionSinFilaSeSuelta', RD, '    if (ya?.pi !== r.pi) await (await import("./cobros")).soltarSuelta(r.pi, ', '    if (false) await (await import("./cobros")).soltarSuelta(r.pi, ', 'la retención huérfana no se suelta'],
+  ['mandaoCancelarConGracia', MIG, "       and l.accepted_at is not null and p.last_point_at > l.accepted_at), false)", "       ), false)", 'un punto de antes de aceptar cobra la cancelación'],
+  ['mandaoCancelarConGracia', MIG, "and p.last_geom is not null\n       and l.accepted_at is not null and p.last_point_at > l.accepted_at", "and p.last_geom is not null and p.online\n       and l.accepted_at is not null and p.last_point_at > l.accepted_at and p.last_point_at > now() - make_interval(secs => cfg_int('despacho_punto_seg'))", 'sin señal dos minutos, el repartidor pierde su cargo'],
   // «Quitar el link».
   ['mandaoRevocarLink', MC, '  if (s.estado !== "confirmed") return no("Ese Mandao ya terminó.", "That Mandao already ended.");\n  if (!s.vivo)', '  if (!s.vivo)', 'se quita el link de un Mandao que ya terminó'],
   ['mandaoRevocarLink', MC, "where o.number = $1 and s.requested_by = $2::uuid and s.service = 'mandao' and s.business_id is null`, [numero, userId])).rows[0];\n  if (!s) return NO_EXISTE();\n  if (s.estado", "where o.number = $1 and s.service = 'mandao' and s.business_id is null`, [numero])).rows[0];\n  if (!s) return NO_EXISTE();\n  if (s.estado", 'cualquiera quita el link de otro'],

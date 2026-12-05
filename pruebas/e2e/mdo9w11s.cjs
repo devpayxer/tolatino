@@ -157,7 +157,7 @@ const t0 = Date.now();
     ok(t6?.nota === NOTA && !t6otro?.nota, 'el detalle lo ve el repartidor del tramo (y nadie más)');
     // 9w-12i2 (B5) · Recién aceptado, cancelar es gratis los primeros minutos: con el cargo que dice el servidor ahora.
     const cargo6 = (await M.seguimientoMandao(pide, m6.numero)).cancelar.cargoCents;
-    ok((await M.cancelarMandao(pide, m6.numero, cargo6, X.randomUUID())).ok && !(await E.tramoDelRepartidor(uOtroRep, l6.id))?.nota, 'cancelado, el repartidor ya no ve el detalle');
+    ok(cargo6 === 0 && (await M.cancelarMandao(pide, m6.numero, cargo6, X.randomUUID())).ok && !(await E.tramoDelRepartidor(uOtroRep, l6.id))?.nota, 'cancelado (gratis: recién aceptado), el repartidor ya no ve el detalle');
 
     // La foto de lo que mandas: atada a su operación al pedir; la que ningún Mandao tomó sale del almacén a las 24 horas.
     const f1 = await X.foto(pide, { op: 'mandao' }), f2 = await X.foto(pide, { op: 'mandao', antes: '25 hours' }), f3 = await X.foto(pide, { op: 'mandao', antes: '2 hours' });

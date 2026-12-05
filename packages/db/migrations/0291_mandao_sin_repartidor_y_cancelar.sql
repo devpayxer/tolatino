@@ -6,7 +6,7 @@
 --     retención nueva, y sin dinero retenido el despacho no ofrece el viaje a nadie (despacho_indep_permitido). shipments_antes: lo de 0270 igual, más la
 --     rama de «Programarlo» (solo el modo y la ventana, con su marca).
 -- (2) B5 · Cancelar cuesta solo cuando toca (revisión de seguridad 9w-12): gratis los primeros mandao_cancelar_gratis_min minutos tras aceptar y, después,
---     gratis mientras el repartidor no se acerca a la recogida (su último punto, vivo, contra el de cuando aceptó: mandao_cancelar_acerco_m); en «llegué a
+--     gratis mientras el repartidor no se acerca a la recogida (su último punto desde que aceptó, contra el de cuando aceptó: mandao_cancelar_acerco_m); en «llegué a
 --     recoger», el cargo de la tarifa. mandao_cancel_cobra lo decide para la app (cargoCancelar) y para la base: delivery_legs_cancelar_con_cargo (lo de
 --     0277 con esa regla) y leg_charges_cancelar_tramo (lo de 0278 igual, más: dentro de los minutos gratis no nace un cobro de cancelación).
 -- compatible: las funciones y las claves de configuración son nuevas (la app anterior no las llama); leg_charges_antes solo acepta además las llaves mdo-otra
@@ -23,20 +23,24 @@ insert into config_keys (key, min, max, def, unit, section, label, help, editabl
     '{"es":"Cuántos minutos después de que un repartidor acepta se puede cancelar un Mandao sin cargo. Después, el cargo de cancelar solo aplica si el repartidor ya va hacia la recogida.","en":"How many minutes after a driver accepts a Mandao can be canceled at no charge. After that, the cancellation fee only applies if the driver is already heading to the pickup."}',
     true, null, null, 1063),
   ('mandao_cancelar_acerco_m', 50, 2000, 150, '{"es":"metros","en":"meters"}', 'repartidor', '{"es":"Mandao · cuánto se acerca el repartidor para cobrar cancelar","en":"Mandao · how close the driver gets before canceling has a fee"}',
-    '{"es":"Pasados los minutos gratis, cancelar cuesta solo si el repartidor está al menos esto más cerca de la recogida que cuando aceptó (o ya a esta distancia). Si no se mueve, o su ubicación no está al día, cancelar sigue gratis.","en":"After the free minutes, canceling has a fee only if the driver is at least this much closer to the pickup than when they accepted (or already within this distance). If they do not move, or their location is not current, canceling stays free."}',
+    '{"es":"Pasados los minutos gratis, cancelar cuesta solo si el repartidor está al menos esto más cerca de la recogida que cuando aceptó (o ya a esta distancia). Cuenta su última ubicación desde que aceptó; si no se movió o no hay ninguna, cancelar sigue gratis.","en":"After the free minutes, canceling has a fee only if the driver is at least this much closer to the pickup than when they accepted (or already within this distance). Their last location since accepting counts; if they have not moved or there is none, canceling stays free."}',
     true, null, null, 1064)
 on conflict (key) do nothing;
 
--- ¿El repartidor del tramo va hacia la recogida? Su último punto (vivo: en línea y de hace menos de despacho_punto_seg) contra el de cuando aceptó (el
--- evento «accepted», que la base escribe con su punto y quién aceptó: tramo_mover, 0270). La persona sale de ese evento (fijo o independiente, la misma). Sin alguno de los dos, no se sabe: false (cancelar sigue gratis).
+-- ¿El repartidor del tramo fue hacia la recogida? Su último punto, reportado DESPUÉS de aceptar este tramo, contra el de cuando aceptó (el evento
+-- «accepted», que la base escribe con su punto y quién aceptó: tramo_mover, 0270). La persona sale de ese evento (fijo o independiente, la misma). Sin
+-- alguno de los dos, no se sabe: false (cancelar sigue gratis).
+-- Revisión de 9w-12i2 · El punto vale por ser de este viaje (posterior a aceptar), no por ser de ahora mismo: exigirlo «vivo» (despacho_punto_seg) dejaba
+-- a quien pidió cancelar gratis en cuanto el teléfono del repartidor perdía señal dos minutos, aunque ya hubiera llegado casi a la recogida. Un punto de
+-- antes de aceptar no cuenta (no dice nada de este viaje); desconectado no hay punto (driver_profiles lo vacía).
 create or replace function mandao_repartidor_se_acerco(p_leg bigint) returns boolean language sql stable as $$
   select coalesce((
     select st_distance(p.last_geom, l.pickup) <= greatest(st_distance(e.geom, l.pickup) - cfg_int('mandao_cancelar_acerco_m'), cfg_int('mandao_cancelar_acerco_m'))
       from delivery_legs l
       cross join lateral (select v.geom, v.actor_id from delivery_leg_events v where v.leg_id = l.id and v.to_status = 'accepted' order by v.id desc limit 1) e
       join driver_profiles p on p.user_id = e.actor_id
-     where l.id = p_leg and l.pickup is not null and e.geom is not null and p.online and p.last_geom is not null
-       and p.last_point_at > now() - make_interval(secs => cfg_int('despacho_punto_seg'))), false)
+     where l.id = p_leg and l.pickup is not null and e.geom is not null and p.last_geom is not null
+       and l.accepted_at is not null and p.last_point_at > l.accepted_at), false)
 $$;
 
 -- Lo que cuesta cancelar ESTE tramo ahora (0 = gratis): el cargo de su tarifa (cancel_cents) solo con el repartidor en camino, pasados los minutos gratis

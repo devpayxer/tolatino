@@ -721,7 +721,7 @@ export async function repetirMandao(userId: string, numero: string): Promise<{ o
    Guardián mandaoSinRepartidorSalidas; al revés: alreves9w12i2. */
 type SinRep = { op: string; uid: string; numero: string; clave: string; pm: string; cliente: string | null; propina: number; ciudad: string; on: boolean; borrando: boolean;
   opEstado: string; tope: number | null; creado: string; suma: number;
-  leg: { id: string; seq: number; estado: Estado; q: string | null; precio: number | null; tarifaOk: boolean; n: number; vivos: string[]; retenido: boolean } | null };
+  leg: { id: string; seq: number; estado: Estado; q: string | null; precio: number | null; tarifaOk: boolean; n: number; vivos: string[]; soltando: boolean; pendOtra: boolean } | null };
 async function sinRepDe(userId: string, numero: string): Promise<SinRep | null> {
   const r = (await db().query<SinRep>(
     `select s.operation_id::text as op, s.requested_by::text as uid, o.number as numero, o.client_key::text as clave, m.pm, m.customer as cliente, m.tip_cents as propina,
@@ -734,7 +734,9 @@ async function sinRepDe(userId: string, numero: string): Promise<SinRep | null> 
                     'n', (select count(*)::int from leg_charges c where c.leg_id = l.id and c.kind = 'leg' and c.idem_key like 'tramo:mdo-otra:%' and c.status in ('failed', 'released')),
                     'vivos', coalesce((select jsonb_agg(c.idem_key order by c.id) from leg_charges c where c.leg_id = l.id and c.kind in ('leg', 'tip') and not c.after_delivery
                                         and c.status in ('pending', 'held')), '[]'::jsonb),
-                    'retenido', exists (select 1 from leg_charges c where c.leg_id = l.id and c.kind = 'leg' and c.status = 'held'))
+                    'soltando', exists (select 1 from leg_charges c where c.leg_id = l.id and c.kind in ('leg', 'tip') and not c.after_delivery
+                                         and (c.status = 'held' or (c.status = 'pending' and c.pi is not null))),
+                    'pendOtra', exists (select 1 from leg_charges c where c.leg_id = l.id and c.kind in ('leg', 'tip') and c.idem_key like 'tramo:mdo-otra:%' and c.status = 'pending'))
                from delivery_legs l left join delivery_quotes q on q.id = l.quote_id
               where l.operation_id = s.operation_id and l.status not in ('delivered', 'returned', 'cancelled')
               order by (l.status = 'no_driver') desc, l.seq limit 1) as leg
@@ -755,6 +757,11 @@ function precioOtraVez(x: SinRep): { ok: true; cents: number } | No {
     "The price goes over the most you agreed to pay. Cancel it at no charge and order it again.");
   const otras = new Set(Object.values(llavesOtra(x)).map((k) => `tramo:${k}`));
   if (l.vivos.some((k) => !otras.has(k))) return no("Todavía estamos soltando lo que se retuvo antes en tu tarjeta. Intenta en unos minutos.",
+    "We're still releasing the earlier hold on your card. Try again in a few minutes.");
+  // Revisión de 9w-12i2 · En «nadie lo tomó», lo que ya llegó a Stripe (retenido, o pendiente con su intento) lo está soltando el barrido (tramosPorSoltar),
+  // sea de la llave que sea: tampoco lo de un «otra vez» anterior se reusa (el barrido lo soltaría con el tramo ya buscando: un viaje ofrecido sin dinero).
+  // Solo se reusa lo que no llegó a Stripe (pendiente sin intento: Stripe no respondió), que el barrido no toca.
+  if (l.estado === "no_driver" && l.soltando) return no("Todavía estamos soltando lo que se retuvo antes en tu tarjeta. Intenta en unos minutos.",
     "We're still releasing the earlier hold on your card. Try again in a few minutes.");
   return { ok: true, cents: l.precio + propinaDe(x) };
 }
@@ -803,8 +810,10 @@ export async function reintentarMandao(userId: string, numero: string, precioVis
   if (!x || !x.leg) return NO_EXISTE();
   if (x.opEstado !== "confirmed") return no("Ese Mandao ya terminó.", "That Mandao already ended.");
   const l = x.leg;
-  // La vuelta de la verificación del banco o un doble toque: el tramo ya busca y todavía no tiene su retención: se sigue con la misma llave.
-  const sigue = l.estado === "searching" && !l.retenido && l.vivos.some((k) => k.startsWith(`tramo:mdo-otra:${x.clave}:`));
+  // La vuelta de la verificación del banco o un doble toque: el tramo ya busca y algo de este intento sigue pendiente (el viaje, o su propina con el
+  // viaje ya retenido y hasta ofrecido): se sigue con la misma llave. Revisión de 9w-12i2: antes, con el viaje retenido, la propina que el banco pidió
+  // verificar se quedaba pendiente para siempre (el repartidor sin su propina).
+  const sigue = (l.estado === "searching" || l.estado === "offered") && l.pendOtra;
   if (l.estado !== "no_driver" && !sigue)
     return l.estado === "searching" || l.estado === "offered" ? { ok: true, estado: "buscando" } : no("Ese Mandao ya no está en «Nadie lo tomó».", "That Mandao is no longer in «No driver took it».");
   const p = precioOtraVez(x);
@@ -825,7 +834,9 @@ export async function reintentarMandao(userId: string, numero: string, precioVis
   }
   // El banco pide verificar: el tramo busca SIN ofrecer (no hay dinero retenido) hasta que la persona confirma y vuelve a tocar (la misma llave).
   if (r.espera) return { ok: true, estado: "buscando", ...(r.verificar ? { verificar: r.verificar } : {}) };
-  await (await import("./repartidor-ofertas")).buscarRepartidor(l.id);
+  // Solo si sigue buscando: buscarRepartidor devuelve a «buscando» lo que no lo está (le quitaría la oferta al repartidor que ya la tiene abierta).
+  if ((await db().query<{ s: Estado }>(`select status as s from delivery_legs where id = $1::bigint`, [l.id])).rows[0]?.s === "searching")
+    await (await import("./repartidor-ofertas")).buscarRepartidor(l.id);
   return { ok: true, estado: "buscando" };
 }
 
@@ -838,7 +849,7 @@ export async function programarMandao(userId: string, numero: string, ventana: {
   if (!x || !x.leg) return NO_EXISTE();
   if (x.opEstado !== "confirmed") return no("Ese Mandao ya terminó.", "That Mandao already ended.");
   const l = x.leg;
-  const sigue = l.estado === "scheduled" && l.seq === 1 && !l.retenido && l.vivos.some((k) => k.startsWith(`tramo:mdo-otra:${x.clave}:`));
+  const sigue = l.estado === "scheduled" && l.seq === 1 && l.pendOtra;
   if (l.estado !== "no_driver" && !sigue) return no("Ese Mandao ya no está en «Nadie lo tomó».", "That Mandao is no longer in «No driver took it».");
   if (l.seq !== 1) return no("Solo se programa otra vez la ida.", "Only the first trip can be scheduled again.");
   if (x.borrando) return NO_PROGRAMAR_BORRADO();

@@ -29977,6 +29977,17 @@ const guardianes = {
       falla(G, M, 0, "programarMandao: no con la cuenta en borrado → el precio → mover el tramo → retener → si no pasa, se cancela sin cargo");
     if (!/if \(!l\.tarifaOk\) return no\(/.test(po) || !/if \(x\.tope != null && x\.suma > x\.tope\) return no\(/.test(po) || !/if \(l\.vivos\.some\(\(k\) => !otras\.has\(k\)\)\) return no\(/.test(po) || !/cents: l\.precio \+ propinaDe\(x\)/.test(po))
       falla(G, M, 0, "precioOtraVez: el precio que pagó solo con su tarifa vigente, dentro del tope y sin lo retenido de antes sin soltar");
+    // Revisión de 9w-12i2 · (a) en «nadie lo tomó», lo que ya llegó a Stripe lo suelta el barrido: no se reusa (ni lo de un «otra vez» anterior);
+    // (b) el intento a medias se termina mientras algo suyo siga pendiente (también la propina con el viaje ya retenido u ofrecido);
+    // (c) al terminar solo se llama a buscar si el tramo sigue buscando (buscarRepartidor le quitaría la oferta a quien ya la tiene).
+    if (!/if \(l\.estado === "no_driver" && l\.soltando\) return no\(/.test(po)
+      || !/'soltando', exists \(select 1 from leg_charges c where c\.leg_id = l\.id and c\.kind in \('leg', 'tip'\) and not c\.after_delivery\s+and \(c\.status = 'held' or \(c\.status = 'pending' and c\.pi is not null\)\)\)/.test(cuerpoFn(m, "sinRepDe")))
+      falla(G, M, 0, "precioOtraVez: en «nadie lo tomó» no se reusa lo que el barrido está soltando (retenido o pendiente con intento), sea de la llave que sea");
+    if (!/const sigue = \(l\.estado === "searching" \|\| l\.estado === "offered"\) && l\.pendOtra;/.test(ri) || !/const sigue = l\.estado === "scheduled" && l\.seq === 1 && l\.pendOtra;/.test(pg)
+      || !/'pendOtra', exists \(select 1 from leg_charges c where c\.leg_id = l\.id and c\.kind in \('leg', 'tip'\) and c\.idem_key like 'tramo:mdo-otra:%' and c\.status = 'pending'\)/.test(cuerpoFn(m, "sinRepDe")))
+      falla(G, M, 0, "el intento a medias se termina mientras algo suyo siga pendiente (la propina que el banco pidió verificar con el viaje ya retenido)");
+    if (!/rows\[0\]\?\.s === "searching"\)\s+await \(await import\("\.\/repartidor-ofertas"\)\)\.buscarRepartidor\(l\.id\);/.test(ri))
+      falla(G, M, 0, "reintentarMandao: buscarRepartidor solo si el tramo sigue buscando (no le quita la oferta a quien ya la tiene)");
     if (!/leg: `mdo-otra:\$\{x\.clave\}:\$\{x\.leg!\.seq\}:\$\{x\.leg!\.n\}`, tip: `mdo-otra:\$\{x\.clave\}:tip:\$\{x\.leg!\.n\}`/.test(m) || !/c\.idem_key like 'tramo:mdo-otra:%' and c\.status in \('failed', 'released'\)/.test(cuerpoFn(m, "sinRepDe")))
       falla(G, M, 0, "la llave de «otra vez»: la del Mandao, el tramo y cuántos intentos ya terminaron (el mismo intento = el mismo cobro)");
     if (!/retenerTramo\(\{ tramo: l\.id, clase: "leg",[^\n]*llave: k\.leg,[^\n]*guardar: true \}\)/.test(ro) || !/sinRespuesta: await pendienteSinRespuesta\(k\.leg\)/.test(ro))
@@ -29987,6 +29998,19 @@ const guardianes = {
     const p = sinComent(P);
     if (!/mReintentar\(s\.numero, ov\?\.cents \?\? 0\); if \(V\.pide\(r, reintentar\)\) return;/.test(p) || !/mProgramar\(s\.numero, prog\.dia, prog\.hora, ov\.cents\); if \(V\.pide\(r, enviar\)\) return;/.test(p) || !/\{V\.hoja\}/.test(p))
       falla(G, P, 0, "la pantalla manda el precio que enseñó y, si el banco pide verificar, abre la hoja y vuelve a enviar lo mismo");
+  },
+
+  /* 5 dic (revisión de 9w-12i2) · retencionSinFilaSeSuelta: si mientras Stripe retenía lo de un tramo su cobro dejó de estar pendiente (el tramo se
+     canceló o volvió a «nadie lo tomó» y sinRepartidorDetalle lo marcó fallido), retenerTramo no dice «retenido»: suelta lo recién retenido por la regla de
+     las sueltas y dice que no. Antes quedaba una retención huérfana en la tarjeta (la fila fallida, Stripe reteniendo hasta vencer). Al revés: alreves9w12i2. */
+  retencionSinFilaSeSuelta() {
+    const G = "retencionSinFilaSeSuelta", RD = "apps/web/lib/repartidor-dinero.ts";
+    if (!existsSync(RD)) return falla(G, RD, 0, "falta");
+    const rt = cuerpoFn(sinComent(RD), "retenerTramo");
+    const iU = rt.search(/const u = await db\(\)\.query\(`update leg_charges set pi = \$2, status = 'held', failure_code = null where id = \$1::bigint and status = 'pending'`/), iN = rt.indexOf("if (!u.rowCount) {", iU);
+    const iS = rt.search(/if \(ya\?\.pi !== r\.pi\) await \(await import\("\.\/cobros"\)\)\.soltarSuelta\(r\.pi, /);
+    if (iU < 0 || iN < iU || iS < iN || !/soltarSuelta\(r\.pi, [\s\S]*?\);\s+return no\(/.test(rt.slice(iN)))
+      falla(G, RD, 0, "retenerTramo: si el cobro ya no estaba pendiente al volver de Stripe, se suelta lo recién retenido y se dice que no (nunca «retenido» sin su fila)");
   },
 
   /* 5 dic (9w-12i2) · mandaoRevocarLink: «Quitar el link» de la otra persona, con confirmación, solo de SU Mandao en pie y con un link vivo (revocarLink de
@@ -30016,6 +30040,12 @@ const guardianes = {
     const cc = ultimaFn("mandao_cancel_cobra").replace(/--.*$/gm, "");
     if (!/l\.accepted_at > now\(\) - make_interval\(mins => cfg_int\('mandao_cancelar_gratis_min'\)\) then 0/.test(cc) || !/when l\.status = 'at_pickup' then r\.cancel_cents/.test(cc) || !/when mandao_repartidor_se_acerco\(l\.id\) then r\.cancel_cents\s+else 0 end/.test(cc))
       falla(G, MIG, 0, "mandao_cancel_cobra: gratis en los minutos, cargo en «llegué a recoger» o acercándose; si no, gratis");
+    // Revisión de 9w-12i2 · «Se acercó» lo dice su último punto DESDE que aceptó (no uno de antes, y no hace falta que sea de ahora mismo: sin señal dos
+    // minutos el repartidor que ya iba llegando no pierde su cargo).
+    const sa = ultimaFn("mandao_repartidor_se_acerco").replace(/--.*$/gm, "");
+    if (!/l\.accepted_at is not null and p\.last_point_at > l\.accepted_at/.test(sa) || /despacho_punto_seg/.test(sa)
+      || !/st_distance\(p\.last_geom, l\.pickup\) <= greatest\(st_distance\(e\.geom, l\.pickup\) - cfg_int\('mandao_cancelar_acerco_m'\), cfg_int\('mandao_cancelar_acerco_m'\)\)/.test(sa))
+      falla(G, MIG, 0, "mandao_repartidor_se_acerco: su último punto desde que aceptó (posterior a accepted_at) contra el de cuando aceptó");
     if (!/if mandao_cancel_cobra\(new\.id\) > 0 and not exists/.test(ultimaFn("delivery_legs_cancelar_con_cargo"))) falla(G, MIG, 0, "delivery_legs_cancelar_con_cargo: exige el cobro solo cuando mandao_cancel_cobra dice que toca");
     if (!/if acc is not null and acc > now\(\) - make_interval\(mins => cfg_int\('mandao_cancelar_gratis_min'\)\) then raise exception/.test(ultimaFn("leg_charges_cancelar_tramo"))) falla(G, MIG, 0, "leg_charges_cancelar_tramo: dentro de los minutos gratis no nace un cobro de cancelación");
     const m = sinComent(M);
