@@ -2015,6 +2015,13 @@ export function ioPruebas() {
     anotar: (medidas, cortada) => anotarDuracionesLocales(medidas, { cortada }),
     base: () => asegurarBase(),
     migrar: () => migrarBaseLocal(),
+    historia: () => {
+      try {
+        if (git("rev-parse", "--is-shallow-repository").trim() !== "true") return { ok: true, bajada: false };
+        execFileSync("git", ["fetch", "-q", "--unshallow", "origin"], { cwd: RAIZ, encoding: "utf8", timeout: 600_000, stdio: ["ignore", "pipe", "pipe"] });
+        return git("rev-parse", "--is-shallow-repository").trim() === "true" ? { ok: false, motivo: "sigue superficial después del fetch" } : { ok: true, bajada: true };
+      } catch (e) { return { ok: false, motivo: motivoDe(e) }; }
+    },
     eco: (l) => console.log(l),
     ahora: () => Date.now(),
   };
@@ -2161,6 +2168,10 @@ export async function pruebasAqui({ pruebas, cabeza = "HEAD", archivos = [], dec
   try { mg = await io.migrar(); } catch (e) { mg = no(motivoDe(e)); }
   const lm = lineaDeMigrar(mg);
   if (!di(lm.ok, lm.linea)) return false;
+  // 5 dic · Las pruebas «al revés» que leen commits viejos (alreves8a-puente, alreves9vd) necesitan la historia entera, como el CI (fetch-depth 0). Con un
+  // clon superficial salían rojas por una razón equivocada: se baja la historia sola (git fetch --unshallow); si no se puede, ninguna prueba corre.
+  const hi = await io.historia();
+  if (!di(hi.ok, hi.ok ? (hi.bajada ? "CORRIÓ: el repo era un clon superficial y bajé la historia entera (git fetch --unshallow), como el CI" : "CORRIÓ: el repo tiene la historia entera") : `FALTA: el repo es un clon superficial y no pude bajar la historia entera (git fetch --unshallow): ${hi.motivo ?? "sin motivo"}; no corrí ninguna prueba (las que leen commits viejos saldrían rojas por una razón equivocada)`)) return false;
   // 3 dic · Los teléfonos de prueba 570-555 (10 000): al pasar del 90 % ocupados, las pruebas que piden un número nuevo fallan por una razón equivocada. Se recrea la base
   // sola con la orden de telefono-libre.cjs (ordenRecrear) y se sigue; si no se puede contar, se dice y se sigue; si recrearla falla, ninguna prueba corre.
   if (io.telefonos) {
@@ -3915,7 +3926,7 @@ async function casos() {
       const reg = { correr: [], migr: [], migrar: 0 };
       return { reg, io: { url: () => "http://127.0.0.1:3199", puertos: () => true, raiz: () => raiz, servidor: () => ({ ok: true, pid: 1, cwd: "/r/t/apps/web", nodeEnv: "development", cadena: DEV }),
         migraciones: (ref) => { reg.migr.push(ref); return ref === s(3) ? 217 : 216; }, salud: async () => SAL(), paginas: () => [], texto: () => "", calentar: async () => ({ hechas: 1, lentas: [], s: 1 }),
-        correr: async (o) => { reg.correr.push(o); return { codigo: 0, salida: RLV(), pasado: false }; }, base: async () => ({ ok: true, hizo: [] }), migrar: async () => { reg.migrar++; return { ok: true, migraciones: [], semillas: [] }; }, eco: () => {}, ahora: () => 0, ...y } };
+        correr: async (o) => { reg.correr.push(o); return { codigo: 0, salida: RLV(), pasado: false }; }, base: async () => ({ ok: true, hizo: [] }), migrar: async () => { reg.migrar++; return { ok: true, migraciones: [], semillas: [] }; }, historia: async () => ({ ok: true, bajada: false }), eco: () => {}, ahora: () => 0, ...y } };
     };
     const PA = async (y = {}, pruebas = [{ nombre: "evt6c", carril: "e2e", archivo: PRU }]) => { const q = ioQ(y), dichas = []; const bien = await pruebasAqui({ pruebas, cabeza: s(3), archivos: [APP], decir: (z) => dichas.push(z), io: q.io }); return { bien, dichas, reg: q.reg }; };
     const falto = (q, re) => !q.bien && q.dichas.some((z) => z.ok === false && /^FALTA/.test(z.linea) && re.test(z.linea)) && !q.dichas.some((z) => z.ok && /pruebas de lo tocado aquí \(/.test(z.linea));
@@ -3959,6 +3970,13 @@ async function casos() {
       ok(falto(q, /^FALTA: no sé qué migraciones aplicó/) && !q.reg.correr.length, "BF 1: sin saber qué aplicó → FALTA (nunca CORRIÓ de algo que no se sabe)");
       q = await PA({ base: async () => ({ ok: false, motivo: "x" }) });
       ok(!q.bien && q.reg.migrar === 0, "BF 1: con la base sin contestar no se intenta migrar");
+      // 5 dic · Un clon superficial: se baja la historia antes de correr; si no se puede, ninguna prueba corre.
+      q = await PA({ historia: async () => ({ ok: true, bajada: true }) });
+      ok(q.bien && q.dichas.some((z) => z.ok && /^CORRIÓ: el repo era un clon superficial y bajé la historia entera/.test(z.linea)) && q.reg.correr.length === 1, "historia: clon superficial → se baja la historia, se dice y las pruebas corren");
+      q = await PA({ historia: async () => ({ ok: false, motivo: "sin red" }) });
+      ok(falto(q, /^FALTA: el repo es un clon superficial y no pude bajar la historia entera.*sin red/) && !q.reg.correr.length, "historia: no se puede bajar → FALTA y ninguna prueba corre");
+      q = await PA();
+      ok(q.dichas.some((z) => z.ok && z.linea === "CORRIÓ: el repo tiene la historia entera"), "historia: con la historia entera, se dice que la tiene");
       // BF 2 · El cableado de antesDeLanzar: con guardianes/run.mjs en lo tocado y una base, pregunta qué guardianes cambiaron (io.guardianes(base, head)) y sus suites corren aquí.
       {
         const catG = catalogoDe(["pruebas/alreves/alreves9vc.cjs", "pruebas/alreves/alrevesOtra.cjs"]), busG = (x) => (x === "'pruebasSinPuertoFijo'" || x === "pruebas/lib/puertos.cjs" ? ["pruebas/alreves/alreves9vc.cjs"] : x === RUTA_GUARDIANES ? ["pruebas/alreves/alreves9vc.cjs", "pruebas/alreves/alrevesOtra.cjs"] : []);
