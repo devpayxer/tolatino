@@ -516,6 +516,48 @@ export async function purgarPosicionIndirecta(): Promise<number> {
   return total;
 }
 
+/* 9w-12j4 (LAUNCH «El barrido sinRepartidorDetalle corre sin candado», 9w-12i4) · Soltar lo retenido de UN tramo (sinRepartidorDetalle, que habla con Stripe y
+   cuenta las vueltas en failure_code) con el candado de ESE tramo: el barrido (cada minuto) y quien cancela o vuelve a buscar (el equipo) ya no lo sueltan a la vez
+   (dos a la vez contaban dos vueltas por una y se pisaban las marcas «soltar:n»). Candado de SESIÓN de Postgres tomado y soltado en la MISMA conexión (patrón de
+   suscripcion.ts › conCandado: si el desbloqueo fuera por otra conexión del pool, el candado quedaría tomado en la primera). Si otro lo tiene, se espera hasta
+   SOLTAR_ESPERA_MS (lo que el otro suelta, este lo encuentra ya soltado y no hace nada); si pasa el plazo NO se pisa: se dice lo que queda retenido (quedan, sin
+   «deja») y el barrido del minuto siguiente lo vuelve a intentar. Una conexión cuyo desbloqueo falló se destruye (nunca vuelve al pool con el candado puesto).
+   Revisión de Opus (9w-12j4) · (a) CUALQUIER consulta por c que falla (el try del candado incluido: un candado de sesión NO se suelta con un error ni con un rollback)
+   deja la conexión «rota»: no se sabe si el candado quedó tomado, así que se destruye en vez de volver al pool; también si el desbloqueo dice que no lo tenía.
+   (b) De sesión y no de transacción (pg_try_advisory_xact_lock): lo protegido NO es una transacción (habla con Stripe y escribe por el pool en varias consultas
+   sueltas); uno de transacción obligaría a tener c «idle in transaction» mientras Stripe contesta. (c) `esperaMs`: quien atiende a una persona (una petición web)
+   puede esperar menos; el barrido, SOLTAR_ESPERA_MS. Mientras espera tiene UNA conexión del pool (la de su candado). Guardián soltarConCandadoDeTramo. */
+export const SOLTAR_ESPERA_MS = 15_000, SOLTAR_ESPERA_WEB_MS = 5_000;
+export async function soltarTramoConCandado(tramo: string | number, o: { esperaMs?: number } = {}): Promise<{ soltados: number; quedan: number; deja: boolean }> {
+  const RD = await import("./repartidor-dinero");
+  const t = String(tramo);
+  if (!ID.test(t)) return RD.sinRepartidorDetalle(t);
+  const llave = `soltar-tramo:${t}`, espera = Math.min(Math.max(0, Math.floor(Number(o.esperaMs ?? SOLTAR_ESPERA_MS) || 0)), SOLTAR_ESPERA_MS);
+  const c = await db().connect();
+  let tomado = false, roto = false;
+  const rota = (e: unknown): never => { roto = true; throw e; };
+  try {
+    const fin = Date.now() + espera;
+    for (;;) {
+      tomado = !!(await c.query<{ ok: boolean }>(`select pg_try_advisory_lock(hashtextextended($1, 0)) as ok`, [llave]).catch(rota)).rows[0]?.ok;
+      if (tomado || Date.now() >= fin) break;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    if (!tomado) {
+      const quedan = (await c.query<{ n: number }>(`select count(*)::int as n from leg_charges k where k.leg_id = $1::bigint and k.status in ('held', 'pending') and k.pi is not null`, [t]).catch(rota)).rows[0]?.n ?? 0;
+      console.error(`[despacho] soltar ${t}: otro lo está soltando hace más de ${espera / 1000} s; se deja para la próxima vuelta (quedan ${quedan})`);
+      return { soltados: 0, quedan, deja: false };
+    }
+    return await RD.sinRepartidorDetalle(t);
+  } finally {
+    if (tomado && !roto) {
+      const suelto = await c.query<{ ok: boolean }>(`select pg_advisory_unlock(hashtextextended($1, 0)) as ok`, [llave]).then((r) => r.rows[0]?.ok === true, () => false);
+      if (!suelto) roto = true;
+    }
+    c.release(roto || undefined);
+  }
+}
+
 export const BARRIDO_TANDA = 200, BARRIDO_TANDAS = 5, BARRIDO_RONDAS = 10, BARRIDO_SEG = 40;
 export async function barrerDespacho(): Promise<number> {
   const U = await import("./barrido-uno"), B = new U.Fallos("despacho");
@@ -551,12 +593,12 @@ export async function barrerDespacho(): Promise<number> {
   await B.cada(V.filter((x) => x.u), (x) => `sigues ${x.u}`, async (x) => { await avisar(x.u!, "drv_sigues_ahi", { n: String(n) }, { href: "/repartidor" }); });
   const A = await porLlamadas("agotar", () => db().query<{ leg: string; uid: string; num: string; biz: string | null; vuelta: boolean }>(
     `select x.leg_id::text as leg, s.requested_by::text as uid, o.number as num, s.business_id as biz, ${ES_VUELTA("x.leg_id")} from despacho_agotar() x ${DE_QUIEN}`));
-  await B.cada(A, (x) => `nadie ${x.leg}`, async (x) => { await nadie(x, await RD.sinRepartidorDetalle(x.leg)); });
+  await B.cada(A, (x) => `nadie ${x.leg}`, async (x) => { await nadie(x, await soltarTramoConCandado(x.leg)); });
   // A1 (revisión de 9w-4) · Lo retenido que Stripe no soltó en la vuelta anterior se vuelve a intentar aquí (idempotente: failure_code cuenta las vueltas).
   const R = (await B.uno("retenidos", async () => (await db().query<{ leg: string; uid: string; num: string; biz: string | null; vuelta: boolean }>(
     `select x.id::text as leg, s.requested_by::text as uid, o.number as num, s.business_id as biz, ${ES_VUELTA("x.id")} from delivery_legs x ${DE_QUIEN} where x.id = any($1::bigint[]) order by x.id`,
     [await RD.tramosPorSoltar()])).rows)) ?? [];
-  await B.cada(R.filter((x) => !A.some((a) => a.leg === x.leg)), (x) => `retenido ${x.leg}`, async (x) => { await nadie(x, await RD.sinRepartidorDetalle(x.leg)); });
+  await B.cada(R.filter((x) => !A.some((a) => a.leg === x.leg)), (x) => `retenido ${x.leg}`, async (x) => { await nadie(x, await soltarTramoConCandado(x.leg)); });
   const H = (await B.uno("sinDueno", async () => (await db().query<{ leg: string }>(`select leg_id::text as leg from despacho_sin_dueno()`)).rows)) ?? [];
   const SB = await porLlamadas("sinBusqueda", () => db().query<{ leg: string }>(`select leg_id::text as leg from despacho_sin_busqueda()`));
   const SL = await porLlamadas("sinLatido", () => db().query<{ u: string }>(`select persona::text as u from despacho_sin_latido()`));

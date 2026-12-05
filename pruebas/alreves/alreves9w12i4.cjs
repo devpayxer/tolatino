@@ -45,7 +45,7 @@ const casos = [
   ['listasDelRepartoConCursor', LA, 'and ($2::text is null or p.week < $2::text)', 'and ($2::text is null or p.week <= $2::text)', 'las corridas repiten la última semana de la página anterior'],
   ['listasDelRepartoConCursor', LA, 'group by p.week order by p.week desc limit 9`', 'group by p.week order by p.week desc limit 8`', 'las corridas sin su fila de más: nunca saben si hay otra página'],
   ['listasDelRepartoConCursor', LA, 'and ($3::bigint is null or t.id < $3::bigint)', 'and ($3::bigint is null or t.id <= $3::bigint)', 'los términos repiten el último de la página anterior'],
-  ['listasDelRepartoConCursor', LA, 'group by 1 order by 1 desc limit 15`', 'group by 1 order by 1 desc limit 14`', 'los cobros por día sin su fila de más'],
+  ['listasDelRepartoConCursor', LA, 'group by 1 order by 1 desc limit 15', 'group by 1 order by 1 desc limit 14', 'los cobros por día sin su fila de más'],
   ['listasDelRepartoConCursor', V, 'E2("Ver más semanas", "See more weeks")', 'E2("Ver más", "See more")', 'las corridas sin su «Ver más semanas»'],
   ['listasDelRepartoConCursor', R3, 'E2("Ver más términos", "See more terms")', 'E2("Ver más", "See more")', 'los términos sin su «Ver más términos»'],
   ['listasDelRepartoConCursor', GA, '    viajesContados(userId),\n', '    Promise.resolve(0),\n', 'Ganancias no cuenta los viajes aparte'],

@@ -35,7 +35,7 @@ const t0 = Date.now();
       './llamada': { llamadaDisponible: async () => ['requester', 'driver'] },
       './avisos': { avisar: async (u, tpl, v, o) => { if (o?.unaVez && AV.some((a) => a.o?.unaVez === o.unaVez)) return false; AV.push({ u, tpl, v, o }); return true; },
         avisarNegocio: async (n, tpl, v, o) => { if (o?.unaVez && AV.some((a) => a.o?.unaVez === o.unaVez)) return false; AV.push({ n, tpl, v, o }); return true; } },
-      './repartidor-admin': { incidenciaACola: async (id, alta) => { COLA.push({ id: String(id), alta }); } } });
+      './repartidor-admin': { incidenciaACola: async (id, alta) => { COLA.push({ id: String(id), alta }); if (COLA.falla) throw new Error('cola caída'); } } });
     const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set(['sin_respuesta']), VIEJO: { es: 'viejo', en: 'old' } },
       './pagos/pasarela': { pasarela: K.PAS }, './pagos/verificacion': { pideVerificar: () => null },
       './cobros': { soltarSuelta: async () => ({ e: 'liberada' }), capturaSinRespuesta: () => false, HORAS_LLAVE_STRIPE: 24, llaveDe: (a) => a },
@@ -127,9 +127,22 @@ const t0 = Date.now();
     await intento(uIndep, l1.id, 'afuera');
     await atrasar(`update delivery_leg_contacts set at = now() - interval '8 minutes' where leg_id = $1::bigint`, [l1.id]);
     ok(!(await paso(uIndep, l1.id, 'returning')).ok, 'un mensaje de ANTES de llegar a la puerta no cuenta');
-    // Una llamada pedida con «Llamar» (como la deja llamada_intentar: el intento queda aunque nadie conteste).
-    await atrasar(`insert into masked_calls (city_id, leg_id, operation_id, caller_role, caller_user, callee_role, caller_hash, provider, expires_at)
-      select city_id, id, operation_id, 'driver', $2::uuid, 'requester', repeat('a', 64), 'simulador', now() from delivery_legs where id = $1::bigint`, [l1.id, uIndep]);
+    // 9w-12j4 · Tocar «Llamar» solo deja el intento «intent» (llamada_intentar): si nadie marcó, NO cuenta. Cuenta la llamada que de verdad se marcó (claimed_at)
+    // y a quien recibe en ese lugar (en la puerta, la persona de la entrega; no quien pidió).
+    const llamada = (leg, u, a, h, marcada) => atrasar(marcada
+      ? `insert into masked_calls (city_id, leg_id, operation_id, caller_role, caller_user, callee_role, caller_hash, provider, expires_at, status, claimed_at, call_ref, ended_at)
+           select city_id, id, operation_id, 'driver', $2::uuid, $3, repeat($4, 64), 'simulador', now(), 'missed', now(), 'ref-' || $4 || '-' || id, now() from delivery_legs where id = $1::bigint`
+      : `insert into masked_calls (city_id, leg_id, operation_id, caller_role, caller_user, callee_role, caller_hash, provider, expires_at)
+           select city_id, id, operation_id, 'driver', $2::uuid, $3, repeat($4, 64), 'simulador', now() from delivery_legs where id = $1::bigint`, [leg, u, a, h]);
+    await llamada(l1.id, uIndep, 'requester', 'c', false);   // en este Mandao la entrega es a quien lo pidió (requester); en el origen recibe Rosa (counterpart)
+    const soloToque = await paso(uIndep, l1.id, 'returning');
+    ok(!soloToque.ok && /Primero escríbele o llámale/.test(soloToque.msg.es), `solo tocó «Llamar» y nadie marcó (llamada «intent»): no cuenta: «${msg(soloToque)}»`);
+    ok((await TR.contactoDelViaje(uIndep, l1.id)).intentos === 0, 'la pantalla tampoco la cuenta como intento');
+    await llamada(l1.id, uIndep, 'counterpart', 'd', true);
+    const aOtro = await paso(uIndep, l1.id, 'returning');
+    ok(!aOtro.ok && /Primero escríbele o llámale/.test(aOtro.msg.es), `una llamada marcada, pero a la persona del origen (no a quien recibe en la puerta): no cuenta: «${msg(aOtro)}»`);
+    await llamada(l1.id, uIndep, 'requester', 'a', true);   // la que de verdad se marcó, a quien recibe
+    ok((await TR.contactoDelViaje(uIndep, l1.id)).intentos === 1, 'la llamada marcada a quien recibe cuenta (uno), no los toques ni la llamada a otro');
     // (dentro de UNA transacción la hora no corre: lo de antes de volver se pone un minuto antes, como pasaría)
     await atrasar(`update masked_calls set created_at = now() - interval '1 minute' where leg_id = $1::bigint`, [l1.id]);
     await punto(uIndep, P.sur);
@@ -197,8 +210,13 @@ const t0 = Date.now();
     const sinInt2 = await TR.nadieEnOrigen(uIndep, l1.id);
     ok(!sinInt2.ok && /Primero escríbele o llámale/.test(sinInt2.msg.es), 'control: un mensaje de antes de la vuelta sigue sin contar');
     // El intento de la vuelta, ahora con una llamada.
-    await atrasar(`insert into masked_calls (city_id, leg_id, operation_id, caller_role, caller_user, callee_role, caller_hash, provider, expires_at)
-      select city_id, id, operation_id, 'driver', $2::uuid, 'requester', repeat('b', 64), 'simulador', now() from delivery_legs where id = $1::bigint`, [l1.id, uIndep]);
+    await llamada(l1.id, uIndep, 'counterpart', 'e', false);
+    const toqueO = await TR.nadieEnOrigen(uIndep, l1.id);
+    ok(!toqueO.ok && /Primero escríbele o llámale/.test(toqueO.msg.es), `en la vuelta, tocar «Llamar» sin marcar tampoco es el intento: «${toqueO.ok ? 'pasó' : toqueO.msg.es}»`);
+    await llamada(l1.id, uIndep, 'requester', 'f', true);   // marcada, pero a quien pidió: en el origen recibe Rosa
+    const aOtroO = await TR.nadieEnOrigen(uIndep, l1.id);
+    ok(!aOtroO.ok && /Primero escríbele o llámale/.test(aOtroO.msg.es), 'una llamada marcada a quien pidió (en el origen recibe la otra persona): tampoco cuenta');
+    await llamada(l1.id, uIndep, 'counterpart', 'b', true);   // marcada, a quien recibe en el origen
     await enElLugar(uIndep, l1.id, 'dropoff');
     const lejosO = await TR.nadieEnOrigen(uIndep, l1.id);
     ok(!lejosO.ok && /lejos del lugar/.test(lejosO.msg.es), `todavía en la entrega (lejos del origen): «${lejosO.ok ? 'pasó' : lejosO.msg.es}»`);
@@ -206,12 +224,22 @@ const t0 = Date.now();
     await enElLugar(uIndep, l1.id, 'pickup');
     AV.length = 0; COLA.length = 0;
     const cap0 = PAGOS.filter((p) => p.que === 'capturar').length;
-    const no1 = await TR.nadieEnOrigen(uIndep, l1.id);
+    // 9w-12j4 · Ya hay una incidencia «otro» abierta de esta operación (otro problema del mismo envío): la nota de «Nadie en el origen» se AGREGA a la suya (antes se
+    // perdía: on conflict do nothing), y si la cola falla, se dice en el registro del servidor (antes se callaba) sin deshacer el «Devuelto».
+    const previa = (await v1(`insert into delivery_incidents (operation_id, driver_user, driver_id, business_id, city_id, kind, note)
+      select l.operation_id, $2::uuid, l.driver_id, null, l.city_id, 'otro', '{"es":"El repartidor reportó otro problema con este envío.","en":"The driver reported another problem with this delivery."}'::jsonb
+        from delivery_legs l where l.id = $1::bigint returning id::text as id`, [l1.id, uIndep])).id;
+    COLA.falla = true;
+    const logsCola = []; const consolaError = console.error; console.error = (...a) => { logsCola.push(a.join(' ')); };
+    let no1; try { no1 = await TR.nadieEnOrigen(uIndep, l1.id); } finally { console.error = consolaError; COLA.falla = false; }
     ok(no1.ok, `en el origen, con la foto y la llamada: ${no1.ok ? 'listo' : no1.msg.es}`);
+    ok(logsCola.some((l) => /nadie en el origen, tramo \d+: la incidencia \d+ no llegó a la cola: cola caída/.test(l)), 'la incidencia que no llega a la cola se dice en el registro del servidor (no se calla), y el tramo igual queda «Devuelto»');
     const ev = await evento(l1.id, 'returned');
     ok((await X.estado(l1.id)) === 'returned' && ev?.detail?.nadie_origen === true && /Nadie en el origen/.test(ev.note ?? '') && ev.punto, 'el tramo queda «Devuelto» con su nota, su detalle {nadie_origen} y su punto');
     const inc = await v1(`select i.id::text, i.kind, i.status, i.driver_user::text as u, i.note from delivery_incidents i join delivery_legs l on l.operation_id = i.operation_id where l.id = $1::bigint and i.status = 'open'`, [l1.id]);
     ok(inc?.kind === 'otro' && inc.u === uIndep && /lo cobrado de la vuelta no se tocó/.test(inc.note.es) && /return charge was not touched/.test(inc.note.en), 'se abre la incidencia del equipo (ES/EN: qué pasó y que una persona decide)');
+    ok(inc?.id === previa && inc.note.es.startsWith('El repartidor reportó otro problema con este envío.\n') && inc.note.es.includes('Nadie recibió en la entrega ni en el origen')
+      && inc.note.en.startsWith('The driver reported another problem with this delivery.\n') && inc.note.en.includes('No one received delivery'), 'con una incidencia «otro» ya abierta, es la MISMA (una sola) y su nota conserva lo anterior y agrega esta (ES y EN)');
     ok(COLA.length === 1 && COLA[0].id === inc?.id && COLA[0].alta === true, 'a la cola «entrega», con prioridad alta');
     ok(AV.length === 1 && AV[0].u === pide && AV[0].tpl === 'mandao_nadie_origen' && AV[0].v.numero === m1.numero, 'quien pidió recibe su aviso (mandao_nadie_origen), una vez');
     // Lo que sigue en repTramoPaso, igual que cualquier «Devuelto»: cobrar la vuelta retenida y asentar.

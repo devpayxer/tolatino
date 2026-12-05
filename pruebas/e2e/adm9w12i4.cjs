@@ -24,7 +24,7 @@ function montar(X, SES, AV) {
   const { B, E, D, RD } = X;
   const stubs = { 'next/cache': { revalidatePath() {} }, 'apps/web/lib/db.ts': B, 'apps/web/lib/admin.ts': { auditar, staff: async () => SES.staff }, 'apps/web/lib/idioma.ts': { idioma: async () => SES.lang ?? 'es' },
     'apps/web/lib/reparto-envios.ts': E, 'apps/web/lib/repartidor-ofertas.ts': D, 'apps/web/lib/repartidor-dinero.ts': { ...RD, costoConnect: async () => ({ cuentas: 0, pagos: 0, instante: 0, costo: 0, tope: 0 }) },
-    'apps/web/lib/avisos.ts': { avisar: async (u, tpl, v, o) => { AV.push({ u, tpl, v, o }); return true; } },
+    'apps/web/lib/avisos.ts': { avisar: async (u, tpl, v, o) => { AV.push({ u, tpl, v, o }); return true; }, avisarNegocio: async (n, tpl, v, o) => { AV.push({ n, tpl, v, o }); return true; } },
     'apps/web/lib/llamada.ts': { llamadasDeTramos: async () => new Map(), costoLlamadas: async () => ({ llamadas: 0, costo: 0, tope: 0, numero: 100 }) } };
   return { VIVO: cargarApp('apps/web/lib/reparto-admin-vivo.ts', stubs), ACC: cargarApp('apps/web/app/admin/acciones-reparto-vivo.ts', stubs), LIB: cargarApp('apps/web/lib/admin-reparto-9w.ts', stubs),
     DIS: cargarApp('apps/web/lib/admin-disputas.ts', { ...stubs, 'apps/web/lib/disputas.ts': { MOTIVO: { general: { es: 'General', en: 'General' } } } }) };

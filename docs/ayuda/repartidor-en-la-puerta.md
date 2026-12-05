@@ -14,7 +14,10 @@ _Pantallas: To'Latino Repartidor (`/repartidor?v=…`, el viaje de un Envío o u
   To'Latino). Si ya los usaste y en la puerta (o de vuelta en el origen) todavía no le has escrito ni llamado, te queda uno más: el intento que hace
   falta para «Nadie recibe» nunca se queda sin mensaje.
 - **Llámale sin ver su número.** Donde está **Llamar a quien lo pidió** (o al negocio), tu teléfono marca el número de To'Latino y la llamada se
-  conecta sin que nadie vea el número del otro.
+  conecta sin que nadie vea el número del otro. **Para «Nadie recibe» y «Nadie en el origen», tocar Llamar no basta: la llamada cuenta como intento cuando
+  de verdad marcas el número que te damos, y solo si es a quien recibe en ese lugar** (en la entrega, a quien recibe; al volver, a quien está en el
+  origen o al negocio si ahí se recogió). Un mensaje fijo sí cuenta, pero en un Envío le llega al negocio (quien tiene la app), no a quien recibe: la
+  persona que recibe no ve estos mensajes.
 - **Nadie recibe.** En la entrega, primero escríbele o llámale desde la pantalla (eso queda como intento) y espera 5 minutos desde que tocaste
   **Llegué**. Entonces se puede tocar **Nadie recibe: llevarlo de vuelta**. Lo llevas al lugar de recogida, tomas la foto y tocas **Devuelto**.
 - **Nadie en el origen.** Si al volver tampoco hay nadie en el lugar de recogida: toma la foto, escríbele o llámale otra vez y toca **Nadie en el
@@ -32,13 +35,16 @@ _Pantallas: To'Latino Repartidor (`/repartidor?v=…`, el viaje de un Envío o u
 |---|---|
 | Tocas **Llegué** lejos del lugar | **Estás lejos del lugar. Acércate a menos de 200 m y tócalo otra vez.** El viaje no cambia. |
 | La ubicación está apagada o no estás conectado | **Necesitamos tu ubicación para este paso. Conéctate, activa la ubicación del teléfono y tócalo otra vez.** |
-| **Llegué** se guardó sin señal y cuando se envía ya estás lejos | Se rechaza con el mismo texto; toca el paso otra vez desde el lugar. |
+| **Llegué** se guardó sin señal y cuando se envía ya estás lejos | No se pierde: queda guardado con el mismo texto en la pantalla del viaje (y en Inicio), con **Reintentar «Llegué» desde aquí**. Ve al lugar y tócalo: se envía en ese momento. |
+| Ese **Llegué** rechazado es de un viaje que ya no tienes en pantalla (lo canceló el equipo, lo soltaste) | En Inicio sale con **Ver el viaje y reintentar**: se envía otra vez desde donde estás. Si el viaje ya no es tuyo, te lo decimos y el aviso se quita; si sigue lejos, queda con su motivo. |
+| Tocas **Llamar** pero no marcas el número | No cuenta como intento: marca el número que te damos, o escríbele. |
 | Quieres **Nadie recibe** sin haber escrito ni llamado | El botón no se toca y la nota dice qué falta. Si llega a la base, **Primero escríbele o llámale desde esta pantalla: así queda el intento.** |
 | Escribiste antes de tocar **Llegué** | Ese mensaje no cuenta para **Nadie recibe**: escribe o llama desde la puerta. |
 | Nadie recibe y no han pasado 5 minutos | **Espera 5 minutos antes de volver con lo que llevas.** |
 | Ya mandaste los mensajes del viaje | **Ya mandaste los mensajes de este viaje. Llama o usa «Problema».** |
 | Tocas **Devuelto** o **Nadie en el origen** sin la foto | **Toma la foto al devolverlo.** |
 | Tocas **Nadie en el origen** dos veces o en otra pestaña | La segunda dice **Ese viaje ya terminó.** No se abre otro caso ni sale otro aviso. |
+| Ya había otro caso abierto de ese envío (otro problema que reportaste) cuando tocas **Nadie en el origen** | No se abre un segundo caso: lo que pasó se agrega a la nota del que ya está, y el equipo lo ve completo. |
 | Eres repartidor fijo de un negocio | Los pasos no miden la distancia (todavía); escribir, llamar y esperar 5 minutos sí aplican. |
 | Tu cuenta quedó en pausa, suspendida o fuera del equipo con el viaje en curso | No te pide acercarte: **Tu cuenta de repartidor ya no puede seguir con este viaje: soporte te llama para terminarlo.** |
 
@@ -62,7 +68,10 @@ _Pantallas: To'Latino Repartidor (`/repartidor?v=…`, el viaje de un Envío o u
   (To'Latino sets it). If you used them up and at the door (or back at the origin) you have not messaged or called yet, you get one more: the attempt
   needed for "No one is there" never runs out of messages.
 - **Call without seeing their number.** Where it says **Call the requester** (or the business), your phone dials To'Latino's number and the
-  call connects without anyone seeing the other person's number.
+  call connects without anyone seeing the other person's number. **For "No one is there" and "No one at the pickup", tapping Call is not enough: the
+  call counts as an attempt when you actually dial the number we give you, and only if it is to whoever receives at that place** (at the drop-off,
+  the person receiving; when back, whoever is at the origin, or the business if the pickup was there). A fixed message does count, but in a Delivery it
+  reaches the business (who has the app), not the person receiving: they do not see these messages.
 - **No one is there.** At the drop-off, first message or call them from the screen (that counts as an attempt) and wait 5 minutes from when you
   tapped **I'm here**. Then **No one is there: take it back** can be tapped. Take it to the pickup place, take the photo and tap **Returned**.
 - **No one at the pickup.** If no one is at the pickup place either when you return: take the photo, message or call them again and tap **No one
@@ -80,13 +89,16 @@ _Pantallas: To'Latino Repartidor (`/repartidor?v=…`, el viaje de un Envío o u
 |---|---|
 | You tap **I'm here** far from the place | **You're too far from the place. Get within 200 m and tap it again.** The trip does not change. |
 | Location is off or you are offline | **We need your location for this step. Go online, turn on your phone's location and tap it again.** |
-| **I'm here** was saved without signal and when it is sent you are already far | It is rejected with the same text; tap the step again from the place. |
+| **I'm here** was saved without signal and when it is sent you are already far | It is not lost: it stays saved with the same text on the trip screen (and in Home), with **Retry «I'm here» from here**. Go to the place and tap it: it is sent at that moment. |
+| That rejected **I'm here** is for a trip you no longer have on screen (the team canceled it, you released it) | Home shows it with **See the trip and retry**: it is sent again from where you are. If the trip is no longer yours, we tell you and the notice goes away; if you are still far, it stays with its reason. |
+| You tap **Call** but do not dial the number | It does not count as an attempt: dial the number we give you, or message them. |
 | You want **No one is there** without having messaged or called | The button cannot be tapped and the note says what is missing. If it reaches the server, **First message or call them from this screen: that records the attempt.** |
 | You messaged before tapping **I'm here** | That message does not count for **No one is there**: message or call from the door. |
 | No one is there and 5 minutes have not passed | **Wait 5 minutes before taking it back.** |
 | You already sent the trip's messages | **You already sent this trip's messages. Call or use "Problem".** |
 | You tap **Returned** or **No one at the pickup** without the photo | **Take the photo when you return it.** |
 | You tap **No one at the pickup** twice or in another tab | The second says **That trip already ended.** No other case opens and no other notice goes out. |
+| There was already another open case for that delivery (another problem you reported) when you tap **No one at the pickup** | A second case is not opened: what happened is added to the note of the existing one, and the team sees it whole. |
 | You are a business's own driver | The steps do not measure distance (yet); messaging, calling and waiting 5 minutes do apply. |
 | Your account was paused, suspended or removed from the team mid-trip | It does not ask you to get closer: **Your driver account can no longer continue this trip: support will call you to finish it.** |
 

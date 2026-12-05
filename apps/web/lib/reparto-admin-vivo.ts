@@ -2,15 +2,14 @@ import "server-only";
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
 import { PASOS_CANCELABLES, PASOS_EN_CAMINO } from "./reparto-comun";
-import { buscarRepartidor } from "./repartidor-ofertas";
-import { sinRepartidorDetalle } from "./repartidor-dinero";
+import { buscarRepartidor, SOLTAR_ESPERA_WEB_MS, soltarTramoConCandado } from "./repartidor-ofertas";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 
 /* 9w-12i4 · Super Admin › el detalle de un envío › «Cancelar» y «Volver a buscar» (plan repartidor-envios-mandao.md §6.5, «Operación en vivo»). Las dos con
    «Transacciones › aprobar», en las ciudades del rol, con su motivo (3 a 200 letras) y su auditoría; lo suyo (su persona o un negocio suyo) lo decide otra
    persona del equipo (esSuPersona / esSuNegocio, antes de escribir).
    · Cancelar: los tramos en pie pasan a «cancelled» con el papel del equipo y el motivo (tramo_mover: la base decide si el paso existe; cancelar la ida
-     cancela sola la vuelta programada) y se suelta lo retenido con sinRepartidorDetalle, la MISMA función que usa quien cancela un Mandao (cancelarMandao) y el
+     cancela sola la vuelta programada) y se suelta lo retenido con sinRepartidorDetalle (con el candado del tramo: soltarTramoConCandado, 9w-12j4), la MISMA función que usa quien cancela un Mandao (cancelarMandao) y el
      barrido. Aquí NUNCA se cobra nada: lo hace el equipo, no la persona. Revisión de Opus (9w-12i4) · (1) Con un repartidor en camino (PASOS_EN_CAMINO) el
      equipo NO cancela: cancelar gratis le quitaría lo de la cancelación (es de quien pide, desde su Mandao; si el problema es el repartidor, «Quitar y
      reasignar»). Un tramo ya recogido tampoco (lo termina soporte). (2) Todo bajo el candado de los tramos del envío y en UNA transacción, con la auditoría
@@ -87,10 +86,11 @@ export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: stri
   }
   if (!r.ok) return r;
   // Lo retenido de cada tramo que ESTA acción canceló se suelta (nunca el de otro); la red del barrido, canceladosPorSoltar, lo vuelve a intentar si Stripe no
-  // contestó.
+  // contestó. 9w-12j4 (revisión de Opus) · Es una petición web: si el barrido está soltando ESE tramo, se espera a lo sumo SOLTAR_ESPERA_WEB_MS (no los 15 s del barrido)
+  // y lo que quede lo dice `quedan` (la red lo vuelve a intentar).
   let quedan = 0;
   for (const id of r.ids) {
-    const x = await sinRepartidorDetalle(id).catch(() => null);
+    const x = await soltarTramoConCandado(id, { esperaMs: SOLTAR_ESPERA_WEB_MS }).catch(() => null);
     quedan += x?.quedan ?? 0;
   }
   // Lo ya cobrado de ESOS tramos (se devuelve con «Devolver al cliente»), y si el envío tiene algo cobrado de un tramo que sí se hizo (la ida entregada).
@@ -98,13 +98,20 @@ export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: stri
     `select count(*) filter (where c.leg_id = any($1::bigint[]))::int as n, count(*) filter (where not (c.leg_id = any($1::bigint[])))::int as otros
        from leg_charges c where c.leg_id in (select l.id from delivery_legs l where l.operation_id = $2::bigint) and c.status in ('captured', 'partially_refunded') and c.refunded_cents < c.amount_cents`, [r.ids, e.op])).rows[0];
   const capturados = k?.n ?? 0, yaCobrado = (k?.n ?? 0) + (k?.otros ?? 0) > 0;
-  // Un Mandao: quien lo pidió lo sabe, con el mismo aviso de siempre («mandao_cancelado»). Un Envío de negocio: lo ve el negocio en su panel.
+  // Un Mandao: quien lo pidió lo sabe, con el mismo aviso de siempre («mandao_cancelado»). Un Envío de negocio: el negocio lo ve en su panel y, desde 9w-12j4, se le avisa (biz_env_cancelado_equipo).
   if (!e.negocio) {
     const { avisar } = await import("./avisos");
     const cargo = yaCobrado
       ? { es: "Lo que faltaba lo canceló el equipo de To’Latino, sin costo: no se te cobra nada más.", en: "The To’Latino team canceled what was left, at no cost: you won’t be charged anything else." }
       : { es: "No se te cobró nada: lo canceló el equipo de To’Latino.", en: "You were not charged: the To’Latino team canceled it." };
     await avisar(e.pide, "mandao_cancelado", { numero: String(numero), cargo }, { href: `/mandao?n=${String(numero)}`, unaVez: `mdo-cancel-equipo:${e.op}` }).catch(() => undefined);
+  } else {
+    // 9w-12j4 · Un Envío de negocio: el negocio lo sabe (antes solo lo veía si abría su panel). Plantilla ES/EN biz_env_cancelado_equipo (0296), a sus dueños, una vez por
+    // envío (unaVez) y respetando lo que el negocio apagó en «Lo que te avisamos». El aviso nunca deshace la cancelación: si falla, queda en el registro del servidor.
+    try {
+      const { avisarNegocio } = await import("./avisos");
+      await avisarNegocio(e.negocio, "biz_env_cancelado_equipo", { numero: String(numero) }, { href: `/panel/${e.negocio}/hoy`, ref: ["leg", r.ids[0]!], unaVez: `env-cancel-equipo:${e.op}` });
+    } catch (x) { console.error(`[reparto] cancelar ${e.op}: el aviso al negocio no salió: ${String((x as Error)?.message ?? x).slice(0, 200)}`); }
   }
   return { ok: true, cancelados: r.ids.length, capturados, quedan };
 }

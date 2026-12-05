@@ -13,7 +13,9 @@ import { esApp } from "@/lib/nativo/puente";
 
 /* 9w-7 · «tramo»: un paso de un viaje (Envío o Mandao; numero = el id del tramo, a = «at_pickup» o «at_dropoff»). Solo «llegué» se encola; aceptar, recoger y
    entregar necesitan señal. */
-export type Cola = { numero: string; paso: PasoRep | "tramo"; a?: string; efectivo?: number; at: number }[];
+/* 9w-12j4 · `no`: un «Llegué» guardado sin señal que, al enviarse, la base rechazó por DISTANCIA (ya estaba lejos del lugar, o sin ubicación). No se descarta ni se
+   reenvía solo: queda con lo que dijo la base, en palabras, para que la persona lo reintente DESDE el lugar (viaje › «Reintentar»), y sobrevive a cerrar la app. */
+export type Cola = { numero: string; paso: PasoRep | "tramo"; a?: string; efectivo?: number; at: number; no?: { es: string; en: string } }[];
 type FilaCola = Cola[number] & { id: string };
 export type EntregaIsla = {
   numero: string; negocio: string; dirNegocio: string | null; cliente: string; calle: string | null; apto: string | null; zip: string | null;
@@ -26,7 +28,7 @@ export async function leerCola(): Promise<Cola> {
   try {
     const vieja = (() => { try { return JSON.parse(localStorage.getItem(VIEJA) ?? "[]") as Cola; } catch { return []; } })();
     if (vieja.length) { for (const x of vieja) await ALM.poner("cola", { ...x, id: `${x.numero}:${x.paso}:${x.at}` }); localStorage.removeItem(VIEJA); }
-    return (await ALM.todos<FilaCola>("cola")).sort((a, b) => a.at - b.at).map(({ numero, paso, a, efectivo, at }) => ({ numero, paso, ...(a ? { a } : {}), efectivo, at }));
+    return (await ALM.todos<FilaCola>("cola")).sort((a, b) => a.at - b.at).map(({ numero, paso, a, efectivo, at, no }) => ({ numero, paso, ...(a ? { a } : {}), efectivo, at, ...(no ? { no } : {}) }));
   } catch { return []; }
 }
 export async function guardarCola(c: Cola) {

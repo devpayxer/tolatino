@@ -6,7 +6,7 @@ import { misSalidas } from "@/lib/chofer";
 import { NUM_REPARTO } from "@/lib/reparto-comun";
 import { misEntregas, misEquipos, misGanancias, sancionVigente } from "@/lib/repartidor";
 import { miSaldo } from "@/lib/repartidor-dinero";
-import { miPerfilRep, misGananciasLibro, misMovimientos, vistaCobrarAhora } from "@/lib/repartidor-ganancias";
+import { miPerfilRep, misGananciasLibro, misMovimientos, viajesPagina, vistaCobrarAhora } from "@/lib/repartidor-ganancias";
 import { misPapeles } from "@/lib/repartidor-papeles";
 import { misTerminos } from "@/lib/repartidor-terminos";
 import { misOfertas, misOfertasTramo } from "@/lib/repartidor-ofertas";
@@ -24,8 +24,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent("/repartidor")}`);
   // 9w-8 · «pagos» y «cuenta» son las direcciones que ya usan la cuenta de pagos (al volver de Stripe) y los avisos de los papeles: abren Cuenta.
   const t = ["inicio", "pedidos", "ganancias", "perfil"].includes(sp.t ?? "") ? (sp.t as "inicio" | "pedidos" | "ganancias" | "perfil") : sp.t === "pagos" || sp.t === "cuenta" ? "perfil" : "inicio";
-  const c = (sp.t === "pagos" && !sp.c ? "cobros" : typeof sp.c === "string" && /^(cobrar|movs|trabajo|docs|cobros)$/.test(sp.c) ? sp.c : null) as "cobrar" | "movs" | "trabajo" | "docs" | "cobros" | null;
-  const dentro = c != null && ((t === "ganancias" && (c === "cobrar" || c === "movs")) || (t === "perfil" && (c === "trabajo" || c === "docs" || c === "cobros")));
+  const c = (sp.t === "pagos" && !sp.c ? "cobros" : typeof sp.c === "string" && /^(cobrar|movs|viajes|trabajo|docs|cobros)$/.test(sp.c) ? sp.c : null) as "cobrar" | "movs" | "viajes" | "trabajo" | "docs" | "cobros" | null;
+  const dentro = c != null && ((t === "ganancias" && (c === "cobrar" || c === "movs" || c === "viajes")) || (t === "perfil" && (c === "trabajo" || c === "docs" || c === "cobros")));
   const p = typeof sp.p === "string" && NUM_REPARTO.test(sp.p) ? sp.p : null; // 9n · también el envío del mercado (M-6101)
   // 8e · Las entregas con la ruta abierta (la banda «Compartiendo tu ubicación» y el teléfono que vuelve a compartir si la app se cerró).
   // 9n · Las ofertas abiertas (con los segundos que quedan, del servidor) y si tiene una sanción vigente.
@@ -38,9 +38,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const gan = t === "ganancias" ? await misGananciasLibro(u.id) : null;
   const cobroAhora = gan?.conLibro && gan.saldo && (c === "cobrar" || gan.saldo.disponible >= 1 || !gan.saldo.cuenta) ? await vistaCobrarAhora(u.id) : null;
   const movs = t === "ganancias" && c === "movs" ? await misMovimientos(u.id, null) : null;
+  const viajesL = t === "ganancias" && c === "viajes" ? await viajesPagina(u.id, null, 30) : null;
   const terminos = t === "perfil" || t === "inicio" ? await misTerminos(u.id) : [];
   const [perfil, papeles] = t === "perfil" ? await Promise.all([miPerfilRep(u.id), misPapeles(u.id)]) : [null, null];
   const pagos = t === "perfil" && perfil ? await miSaldo(u.id) : null;
-  return <Repartidor es={lang === "es"} t={t} c={dentro ? c : null} vuelta={sp.vuelta === "1"} gan={gan} cobroAhora={cobroAhora} movs={movs} terminos={terminos} perfil={perfil} papeles={papeles} pagos={pagos} p={p} nombre={u.first_name} tel={u.phone} equipos={equipos} entregas={entregas} ganancias={ganancias} salidas={salidas} s={s} rutas={rutas} ofertas={ofertas} sancion={sancion} turno={turno} viaje={viaje} ofertasViaje={ofertasViaje} />;
+  return <Repartidor es={lang === "es"} t={t} c={dentro ? c : null} vuelta={sp.vuelta === "1"} gan={gan} cobroAhora={cobroAhora} movs={movs} viajesL={viajesL} terminos={terminos} perfil={perfil} papeles={papeles} pagos={pagos} p={p} nombre={u.first_name} tel={u.phone} equipos={equipos} entregas={entregas} ganancias={ganancias} salidas={salidas} s={s} rutas={rutas} ofertas={ofertas} sancion={sancion} turno={turno} viaje={viaje} ofertasViaje={ofertasViaje} />;
 
 }

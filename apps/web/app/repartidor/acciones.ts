@@ -10,17 +10,17 @@ import { codigoTramo, moverTramo, pruebaTramo, type Estado } from "@/lib/reparto
 import { darLatido, guardarPunto, ponerEnLinea, ponerFuente } from "./turno";
 import { abrirCuentaRepartidor, alertarAsiento, asentarEntrega, cobrarAhora } from "@/lib/repartidor-dinero";
 import { capturarAlRecoger, retenerVuelta, trasDevolver } from "@/lib/mandao-barrido";
-import { invitacionConTerminos, misMovimientos, type InvitacionVista } from "@/lib/repartidor-ganancias";
+import { invitacionConTerminos, misMovimientos, viajesPagina, type InvitacionVista, type ViajeG } from "@/lib/repartidor-ganancias";
 import { responderTerminos } from "@/lib/repartidor-terminos";
 import type { Movimiento } from "@/lib/repartidor-dinero";
-import { enPalabrasTramo, escribirTramo, nadieEnOrigen } from "@/lib/repartidor-tramo";
+import { enPalabrasTramo, escribirTramo, esPorDistancia, nadieEnOrigen } from "@/lib/repartidor-tramo";
 import { pedirLlamada } from "@/lib/llamada";
 import { dentroDelTope } from "@/lib/topes";
 
 /* App To'Latino Repartidor: cada acción la hace el repartidor con su cuenta, sobre lo que el negocio le asignó. */
 type Bi = { es: string; en: string };
 // sinSesion: la respuesta es «entra para seguir» (no un «no» de la base): la cola sin señal del teléfono no descarta ese paso (9w-7b, M6).
-type R = { ok: true; negocio?: string; ruta?: RutaToken | null; tramo?: string } | { ok: false; msg: Bi; sinSesion?: true };
+type R = { ok: true; negocio?: string; ruta?: RutaToken | null; tramo?: string } | { ok: false; msg: Bi; sinSesion?: true; reintentar?: true };
 const NO: R = { ok: false, sinSesion: true, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
 async function quien() { if (!(await mismoOrigen())) return null; return yo(); }
 
@@ -176,7 +176,7 @@ export async function repTramoPaso(tramo: string, a: Estado, o: { bolsa?: { revi
     r = await nadieEnOrigen(u.id, String(tramo ?? ""));
   } else {
     try { r = await moverTramo({ userId: u.id, papel: "driver" }, String(tramo ?? ""), a, { bolsa: o.bolsa ?? null, horaTelefono: hora }); }
-    catch (e) { const m = enPalabrasTramo(e); if (m) return { ok: false, msg: m }; throw e; }
+    catch (e) { const m = enPalabrasTramo(e); if (m) return esPorDistancia(e) ? { ok: false, msg: m, reintentar: true } : { ok: false, msg: m }; throw e; }
   }
   // 9w-8 · Entregado o devuelto: el libro asienta lo CAPTURADO de ese tramo (asentarEntrega, 9w-2: una vez por cobro, la propina retenida se cobra al mismo
   // repartidor). Sin cobro capturado no asienta nada y el viaje sigue «por confirmar». Si falla, el viaje ya quedó: no se deshace y nunca se le dice «no» a
@@ -235,6 +235,11 @@ export async function repCobrarAhora(centavos: number, token: string, cargoVisto
 export async function repMovimientos(cursor: string | null): Promise<{ filas: Movimiento[]; siguiente: string | null } | null> {
   const u = await quien();
   return u ? misMovimientos(u.id, typeof cursor === "string" ? cursor : null) : null;
+}
+/* 9w-12j4 · Más viajes (la pantalla «Viajes»), por cursor, solo los de la sesión. */
+export async function repViajes(cursor: string | null): Promise<{ filas: ViajeG[]; siguiente: string | null } | null> {
+  const u = await quien();
+  return u ? viajesPagina(u.id, typeof cursor === "string" ? cursor : null, 30) : null;
 }
 /* El enlace para conectar (o seguir conectando) su cuenta de pagos. */
 export async function repCuentaPagos(): Promise<{ ok: true; enlace: string } | { ok: false; msg: Bi; sinSesion?: true }> {
