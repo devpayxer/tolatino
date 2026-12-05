@@ -17,6 +17,9 @@ _5 dic 2026 (noche). La sesión que orquesta sigue viva y se compacta (BD); esto
   encargos con migraciones, correr la familia entera de lo tocado (p. ej. todo el reparto), no solo las pruebas de cada encargo: cada encargo no conoce
   las reglas del vecino (el 5 dic, la gracia de cancelar de i2 y la geocerca de i1 rompieron tres pruebas que nadie había corrido).
 
+- 9w-12k hecho en la rama integra-9w12k (k1 candado de tramo, tope diario del link, IP solo X-Real-IP; k2 textos del Mandao; k3 «No puedo recogerlo»; migraciones 0297–0298), pendiente de subir.
+- 5 dic · fundador: hasta el reinicio del miércoles, sin Fable (límite semanal); revisiones con Sonnet/Opus cruzados, máx. 2 encargos a la vez, Haiku lo mecánico.
+- Siguiente: E1+E2 de la auditoría (B-1 código al destinatario, B-3, C-3/C-9, C-6, C-7, más la IP de aceptación).
 **Lo que sigue, en orden**
 1. Cuando 9w-12j esté en `main`: limpiar sus worktrees, bases y ramas. Luego lo que dejó parcial (los llamadores de soltarTramoConCandado, el
    tope por link y día, la prioridad en cola) y el rebalanceo del reparto de la punta a punta (la parte más larga 10 % sobre la media).
