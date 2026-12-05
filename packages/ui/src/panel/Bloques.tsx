@@ -54,7 +54,7 @@ export type Accion = { l: string; v?: string; icon?: string | null; off?: boolea
 export type Fila = {
   t: string; s?: string; m?: string; mFg?: string; tFg?: string; img?: string; imgIni?: string; imgW?: string; icon?: string; ibg?: string; ifg?: string;
   tag?: string | null; tone?: string; r?: string; chev?: boolean; onClick?: Fn; compact?: boolean; bg?: string; bd?: string; dim?: boolean;
-  acts?: Accion[]; lock?: boolean; tgOn?: boolean; onTg?: Fn; sel?: { on: boolean; onClick: Fn }; key?: string;
+  acts?: Accion[]; lock?: boolean; tgOn?: boolean; tgBusy?: boolean; onTg?: Fn; sel?: { on: boolean; onClick: Fn }; key?: string;
   qv?: number; onQm?: Fn; onQp?: Fn;
 };
 export type Dia = { d: string; today?: boolean; h: string; hFg?: string; on: boolean; open?: boolean; onOpen?: Fn; onTg?: Fn; aL?: string; bL?: string; aM?: Fn; aP?: Fn; bM?: Fn; bP?: Fn; a2L?: string; b2L?: string; a2M?: Fn; a2P?: Fn; b2M?: Fn; b2P?: Fn; twoL?: string; onTwo?: Fn; onCopy?: Fn };
@@ -324,7 +324,7 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
                 {x.tag ? <Tag tone={x.tone ?? "neutral"}>{x.tag}</Tag> : null}
                 {x.r ? <span style={{ font: "800 15px/1 Sora,sans-serif", flex: "none", textAlign: "right" }}>{x.r}</span> : null}
                 {x.qv !== undefined ? <span onClick={para} style={{ flex: "none" }}><QtyStepper value={x.qv} size="sm" onDec={x.onQm} onInc={x.onQp} /></span> : null}
-                {tg ? <span role="switch" aria-checked={!!x.tgOn} aria-label={x.t} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); x.onTg?.(); } }} onClick={(e) => { para(e); x.onTg?.(); }} style={toque(!!x.tgOn)}><span style={bolita(!!x.tgOn)} /></span> : null}
+                {tg ? <span role="switch" aria-checked={!!x.tgOn} aria-label={x.t} aria-busy={x.tgBusy || undefined} aria-disabled={x.tgBusy || undefined} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!x.tgBusy) x.onTg?.(); } }} onClick={(e) => { para(e); if (!x.tgBusy) x.onTg?.(); }} style={x.tgBusy ? { ...toque(!!x.tgOn), opacity: .5, cursor: "progress" } : toque(!!x.tgOn)}><span style={bolita(!!x.tgOn)} /></span> : null}
                 {chev ? <Icon name="chevronRight" size={15} color="rgba(11,14,18,.35)" /> : null}
                 {x.lock ? <Chip variant="pro">PRO</Chip> : null}
               </div>

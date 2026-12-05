@@ -1,6 +1,6 @@
 # To'Latino Repartidor › Ganancias y pagos del repartidor independiente · Independent driver earnings and payouts
 
-_Pantallas: `/repartidor` › Ganancias (tu saldo, lo disponible, tus movimientos y «Cobrar ahora») y › Perfil › Cuenta de pagos. Repartidores
+_Pantallas: `/repartidor` › Ganancias (tu saldo, lo disponible, tus movimientos y «Cobrar ahora») y › Cuenta › Cobros. Repartidores
 independientes (los que trabajan por su cuenta, no los del equipo de un negocio). Versión: 4 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
@@ -17,6 +17,20 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
   aviso «Te mandamos …» con el monto y el banco.
 - **«Cobrar ahora».** Si no quieres esperar al lunes, puedes pedir lo disponible al momento a tu tarjeta de débito. Llega en minutos y tiene un cargo
   que ves **antes** de confirmar (un monto fijo en pagos chicos, un porcentaje en los grandes). Hay un mínimo y un número de veces por día.
+- **Qué ves en Ganancias.** Arriba, **Saldo** (lo que To'Latino te debe) y **Disponible** (lo que puedes cobrar; si hay algo retenido dice cuánto está
+  «en espera»). Luego **Hoy** y **Esta semana** (viajes, propinas y total), las barras de los **últimos 7 días**, **Por negocio**, tus **viajes** y tus
+  **movimientos** (con **Ver más**). Todas las cifras las da el servidor desde tu libro; la app solo las muestra y nunca las calcula.
+- **«Cobrar ahora», paso a paso.** Toca **Cobrar ahora** en Ganancias. Ves **Recibes**, el **Cargo** y lo que **sale de tu saldo**, y a qué banco va. Si
+  lo disponible no alcanza para el monto y su cargo, la app baja el monto al máximo que sí alcanza. Confirmas con **Cobrar $… ahora**. Si mientras tanto el cargo cambió (por ejemplo, To'Latino ajustó la tarifa), **no se cobra** y la app te dice «El cargo cambió. Míralo otra vez antes de cobrar»: vuelves a verlo y confirmas con el cargo nuevo. Si la base dice que
+  no se puede, la app lo explica con su razón: pagos en pausa, sin cuenta conectada, sin tarjeta para cobro al momento, por debajo del mínimo, ya
+  cobraste las veces del día o no hay saldo disponible.
+- **Pago en camino y pago fallido.** Un pago que sale (**Por salir** o **En camino**) se ve arriba, con su monto y su banco. Si el banco lo devuelve,
+  Ganancias dice «Tu pago de $… no llegó a tu banco. El dinero volvió a tu saldo» y el movimiento queda en tu lista.
+- **Si trabajas en el equipo de un negocio (fijo),** a ti te paga tu negocio fuera de la app: no hay saldo ni «Cobrar ahora». Ganancias solo cuenta tus
+  **entregas** de hoy y de la semana, tus **propinas** y, por negocio, lo **acordado por entrega** y cada cuánto se paga, sin multiplicar ni inventar un
+  total.
+- **«Por confirmar».** Al terminar un viaje, el pago del independiente aparece en tu saldo cuando el servidor lo asienta en tu libro; mientras tanto el
+  viaje dice «Por confirmar». Nunca se muestra una cifra que nadie confirmó.
 
 ## Qué pasa en cada caso
 - **Saldo y disponible no son lo mismo.** Lo de un pedido con un **reclamo del banco abierto** (el cliente desconoce el cobro) queda **retenido**: no lo
@@ -30,6 +44,10 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
 - **Tus pagos están en pausa:** el equipo de To'Latino puede pausar los pagos de una cuenta (por ejemplo, si Stripe pide revisar algo). Lo que ya va en
   camino sigue; lo nuevo espera. Escríbenos desde Ayuda.
 - **Nadie tomó el pedido:** al cliente se le suelta lo retenido y no se cobra nada.
+- **El banco no contestó al cobrar la propina** cuando marcaste «Entregado»: tu viaje sí queda en tu saldo; la propina se vuelve a cobrar sola en unos
+  minutos y, cuando sale, entra a tu saldo. No tienes que hacer nada. Si el banco del cliente la **rechaza**, esa propina no se cobró y no entra; el equipo
+  de To'Latino lo ve y lo revisa.
+- **Algo que ya se cobró no llegó a tu saldo** (un corte justo al entregar): se asienta solo en unos minutos, una sola vez.
 - **Solo tú ves tu saldo y tus movimientos.** Nadie más del lado de los repartidores los ve. Del equipo de To'Latino, solo quien tiene el permiso de
   transacciones.
 
@@ -41,7 +59,7 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
 
 ## English
 
-_Screens: `/repartidor` › Earnings (your balance, what is available, your activity and «Cash out now») and › Profile › Payout account. Independent
+_Screens: `/repartidor` › Earnings (your balance, what is available, your activity and «Cash out now») and › Account › Payouts. Independent
 drivers (those who work on their own, not a business's team). Version: Dec 4, 2026._
 
 ### What it does
@@ -58,6 +76,20 @@ drivers (those who work on their own, not a business's team). Version: Dec 4, 20
   a «We sent you …» notice with the amount and the bank.
 - **«Cash out now».** If you do not want to wait for Monday, you can cash out what is available to your debit card. It arrives in minutes and has a fee
   you see **before** confirming (a fixed amount for small payouts, a percentage for large ones). There is a minimum and a number of times per day.
+- **What you see in Earnings.** At the top, **Balance** (what To'Latino owes you) and **Available** (what you can cash out; if something is held it says how
+  much is «on hold»). Then **Today** and **This week** (trips, tips and total), the bars for the **last 7 days**, **By business**, your **trips** and your
+  **activity** (with **See more**). Every figure comes from the server and your ledger; the app only shows it and never calculates it.
+- **«Cash out now», step by step.** Tap **Cash out now** in Earnings. You see **You get**, the **Fee**, what **comes out of your balance** and which bank
+  it goes to. If what is available does not cover the amount plus its fee, the app lowers the amount to the most that fits. You confirm with **Cash out
+  $… now**. If the fee changed in the meantime (for example, To'Latino adjusted the rate), **nothing is charged** and the app says «The fee changed. Look at it again before cashing out»: you see it again and confirm with the new fee. If the database says it cannot be done, the app explains why: payouts paused, no connected account, no debit card for instant payouts, below
+  the minimum, you already cashed out the times allowed today, or nothing is available.
+- **Payout on its way and failed payout.** A payout that is leaving (**About to leave** or **On the way**) shows at the top with its amount and bank. If
+  the bank returns it, Earnings says «Your payout of $… did not reach your bank. The money went back to your balance» and the entry stays in your list.
+- **If you work on a business's team (fixed),** your business pays you outside the app: there is no balance and no «Cash out now». Earnings only counts
+  your **deliveries** today and this week, your **tips** and, per business, what was **agreed per delivery** and how often it is paid, without multiplying
+  or making up a total.
+- **«To confirm».** When a trip ends, an independent driver's pay appears in the balance once the server posts it to your ledger; until then the trip says
+  «To confirm». A figure nobody confirmed is never shown.
 
 ### What happens in each case
 - **Balance and available are not the same.** Money from an order with an **open bank dispute** (the customer does not recognize the charge) is **held**:
@@ -71,6 +103,10 @@ drivers (those who work on their own, not a business's team). Version: Dec 4, 20
 - **Your payouts are paused:** the To'Latino team can pause an account's payouts (for example, if Stripe asks to review something). What is already on
   its way continues; new payouts wait. Write to us from Help.
 - **Nobody took the order:** the customer's hold is released and nothing is charged.
+- **The bank did not answer when charging the tip** as you marked «Delivered»: your trip does go to your balance; the tip is charged again on its own
+  within minutes and, when it goes through, it goes to your balance. You do not have to do anything. If the customer's bank **declines** it, that tip was not
+  charged and does not come in; the To'Latino team sees it and reviews it.
+- **Something already charged did not reach your balance** (a cut right when delivering): it is posted on its own within minutes, only once.
 - **Only you see your balance and activity.** No other driver sees them. On the To'Latino team, only those with the transactions permission.
 
 ### FAQ

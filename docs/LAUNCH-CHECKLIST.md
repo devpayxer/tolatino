@@ -5681,15 +5681,16 @@ hecha o apagada por su interruptor con la decisión del fundador._
       del reporte y el resumen de derechos), la llave en el llavero de proveedores, el secreto del webhook (`X-Checkr-Signature`), la regla de
       Cloudflare que no desafía `/api/repartidor/antecedentes/webhook` y el modo «checkr» con su candado. Hoy en producción la verificación queda
       apagada (nadie la puede pedir) y el simulador no existe.
-- [ ] **→ 9w-8** · **Pantallas del alta del independiente (9w-5 sin pantallas, espera diseño 9w-10):** Cuenta › Documentos (subir con tipo y fecha
-      de vencimiento, estado, motivo del rechazo, «Ver» por su enlace firmado), el aviso de antecedentes en su pantalla propia con «Acepto», abrir la
-      página del proveedor y, en el sandbox, el botón del simulador (`POST /api/repartidor/antecedentes/simulador`). El servidor (`misPapeles`,
-      `guardarDocumento`, `enlaceDocumento`, `avisoAntecedentes`, `consentirAntecedentes`, `pedirAntecedentes`) ya está; falta la ayuda
-      `docs/ayuda/repartidor-documentos-y-antecedentes.md` (ES/EN) y la prueba de navegador de la subida (`POST /api/repartidor/documento`, hoy probada
-      por su lib con el archivo en el disco) con capturas a 390 y 1360.
-- [ ] **→ 9w-8** · **Aviso de renovación de antecedentes (9w-5):** hoy, al pasar `renew_due` la verificación vence y la persona queda en pausa
+- [ ] **→ 9w-10** · **Pantallas del alta del independiente (9w-5 sin pantallas, sin diseño; 9w-8 solo dejó el estado):** Cuenta › Documentos de 9w-8 **muestra**
+      el estado de cada papel y de los antecedentes (`misPapeles`), sin subir ni cambiar nada (dice «escribe a soporte»). Falta, cuando exista el diseño
+      (§6.1): subir con tipo y fecha de vencimiento (`guardarDocumento`, `POST /api/repartidor/documento`, probado hoy solo por su lib), «Ver» por su
+      enlace firmado (`enlaceDocumento`), el aviso de antecedentes en su pantalla propia con «Acepto» (`avisoAntecedentes`, `consentirAntecedentes`,
+      `pedirAntecedentes`), abrir la página del proveedor y, en el sandbox, el botón del simulador (`POST /api/repartidor/antecedentes/simulador`),
+      el alta misma del independiente (primera vez) y la ayuda `docs/ayuda/repartidor-documentos-y-antecedentes.md` (ES/EN), con prueba de
+      navegador de la subida y capturas a 390 y 1360.
+- [ ] **→ 9w-10** · **Aviso de renovación de antecedentes (9w-5):** hoy, al pasar `renew_due` la verificación vence y la persona queda en pausa
       («antecedentes») sin aviso previo. Falta el aviso a 30 y 7 días (como los documentos) y pedir la nueva con un consentimiento nuevo desde la
-      pantalla.
+      pantalla (sin diseño; 9w-8 no la inventó).
 - [ ] **→ 9w-9** · **Super Admin de los papeles (9w-5 sin pantallas):** Colas › Repartidores (documentos por revisar con `documentosPorRevisar`,
       «Ver» con `enlaceDocumento` del equipo, aprobar o rechazar con su motivo), Confianza (decidir «consider» y la decisión adversa con
       `decidirAntecedentes`; Repartidor 360° con `antecedentesDe`) y Configuración › Repartidor (`docs_rep_retener_dias`, `antecedentes_espera_dias`,
@@ -5781,9 +5782,11 @@ hecha o apagada por su interruptor con la decisión del fundador._
       24 h): llega la alerta (devolución atascada, sin saldo para revertir, transferencia sin respuesta) y hoy se mira en Stripe. Falta lo de 9t7:
       la consulta por `tl_intencion` (buscar la devolución, la reversión y la transferencia en Stripe y cerrarlas solas) y el «a mano» con nota en
       el Super Admin. Las devoluciones de tramo usan la llave `dev-…`: `buscarDevolucion` (REF_DEV) tiene que reconocerla.
-- [ ] **→ 9w-8** · **Pantallas del dinero del repartidor (9w-2 sin pantallas):** Ganancias (saldo, disponible, movimientos con cursor, «Cobrar
-      ahora» con el cargo antes de confirmar) y Perfil › Cuenta de pagos (alta y estado de la cuenta Express) en la app del Repartidor. El servidor
-      (`apps/web/lib/repartidor-dinero.ts`) y su ayuda (`docs/ayuda/repartidor-ganancias-y-pagos.md`) ya están.
+- [x] **→ 9w-8** · **Pantallas del dinero del repartidor (9w-2 sin pantallas):** hechas en 9w-8 sobre `lib/repartidor-dinero.ts` sin lógica nueva de
+      dinero: Ganancias (saldo, disponible y en espera del libro, hoy, semana, 7 días, por negocio, viajes, movimientos con cursor, pago en camino y
+      pago fallido), «Cobrar ahora» con el cargo de la base antes de confirmar (vista previa que siempre se revierte) y Cuenta › Cobros (conectar y
+      estado). Guardián `gananciasSoloDelLibro`, al revés `alreves9w8`, de punta a punta `dlv9w8` (saldo sin viajes, con pago en tránsito y con pago
+      fallido). Ayuda `repartidor-ganancias-y-pagos.md` y `repartidor-cuenta.md`. Ver abajo lo que quedó pendiente.
 - [ ] **→ 9w-9** · **Super Admin › Pagos a repartidores (9w-2 sin pantallas):** libro y saldo por persona, devolver al cliente, ajuste, reclamo,
       pausar pagos con motivo, pagos fallidos y Costos › Connect. Las funciones (con su permiso y auditoría) y la ayuda
       (`docs/ayuda/admin-pagos-a-repartidores.md`) ya están; Configuración › Dinero gana las claves de 0269 (tope, mínimo y cargo de «Cobrar ahora»,
@@ -5932,27 +5935,83 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
       `turno-bloques.ts` sin tocar el servidor. Además: la oferta no trae los minutos estimados (`OfertaTramo` no los da; no se mostró ninguno).
 - [ ] **→ 9w-12** · **Desconectarse no borra el último punto (hallado en 9w-7):** la base conserva `driver_profiles.last_geom` al desconectar (el
       guardián `rutaSoloDeLosTres` solo deja tocarlo a `lib/ruta.ts`). Que `conectar(false)` o el barrido lo deje en nulo y su caso al revés.
-- [ ] **→ 9w-8** · **Ayuda de ubicación para independientes (9w-7):** `docs/ayuda/repartidor-ubicacion.md` dice «solo durante una entrega»; con el
-      despacho, el último punto se manda también mientras está en línea y sin viaje (uno solo, sin historial). Alinear ese artículo.
-- [ ] **→ 9w-8** · **Ganancias, Cuenta y Unirme (momentos 3a a 3c) siguen siendo las pestañas de siempre:** 9w-8 las rehace; 9w-7 solo comprobó
-      que se abren y que el turno no se rompe.
-- [ ] **→ 9w-8** · **El fijo sin lo acordado ve una oferta sin monto (revisión de 9w-7, M2b; decisión de producto):** si el negocio no fijó
+- [x] **→ 9w-8** · **Ayuda de ubicación para independientes (9w-7):** alineada en 9w-8 (`docs/ayuda/repartidor-ubicacion.md`, ES/EN).
+- [x] **→ 9w-8** · **Ganancias, Cuenta y Unirme (momentos 3a a 3c):** rehechas en 9w-8 (`cuenta-bloques.ts`, `lib/repartidor-ganancias.ts`) con capturas en teléfono. No hay versión de escritorio: la app del Repartidor es solo de teléfono.
+- [ ] **→ 9w-10** · **El fijo sin lo acordado ve una oferta sin monto (revisión de 9w-7, M2b; decisión de producto):** si el negocio no fijó
       `driver_terms.pay_per_delivery_cents`, la oferta dice «Lo acordado con tu negocio» en vez de una cifra, y «Entregado» igual. Lo más seguro
       (no inventar un monto) es lo de hoy; falta decidir si el panel del negocio exige el pago por entrega al invitar a un fijo, y su caso al revés.
+      (9w-8 lo dejó así: Ganancias del fijo muestra «acordado $X por entrega» solo si el negocio lo fijó; si no, no inventa un monto.)
 - [ ] **→ 9w-12** · **`tramoDelRepartidor` (lib/reparto-envios.ts) sigue dando el nombre corto de la recogida en un tramo buscando u ofrecido
       (hallado en 9w-7b):** desde la app ya no se llega (miViaje exige que el tramo sea SUYO y esté en curso, entregado o devuelto; guardián
       `viajeSoloDelRepartidor`), pero la función por sí sola no lo acota. Que lo acote ella y su caso al revés en `alrevesTramos`.
-- [ ] **→ 9w-8** · **«Ganaste» del independiente espera su asiento en el libro (revisión de Fable a 9w-7b):** la pantalla final solo pone cifra con un
-      monto confirmado (`driver_ledger` de ese tramo; al fijo, lo acordado); sin él dice «Por confirmar». Hoy nadie llama `asentarEntrega` /
-      `asentarCobros` (lib/repartidor-dinero.ts) al entregar ni crea el cobro `return` al devolver, así que el independiente siempre ve «Por
-      confirmar» hasta 9w-8. Al conectarlo: caso de punta a punta en Ganancias que cuadre a $0.00 (entrega, vuelta, propina), y decidir si
-      `partially_refunded` y un `clawback` cambian lo que se muestra.
-- [ ] **→ 9w-8** · **El pago del fijo se lee con los términos VIGENTES (revisión de Fable a 9w-7b, 4):** un viaje viejo abierto con `?v=` cambia de
+- [ ] **→ 9w-12** · **«Ganaste» del independiente: lo que 9w-8 conectó y lo que falta (revisión de Fable a 9w-7b):** 9w-8 llama `asentarEntrega` desde
+      `repTramoPaso` tras «Entregado» o «Devuelto»: el viaje con un cobro CAPTURADO ya asienta en el libro y la pantalla dice «Ganaste $…» (`dlv9w8`,
+      paso 4). Lo que NO se conectó porque es lógica nueva de dinero (decisión de dueño, no se escribió): (a) **capturar el cobro del tramo al
+      «Recogí»** (`asentarCobros`): hoy nadie lo crea al recoger, así que un viaje sin cobro capturado sigue «Por confirmar»; (b) **crear el cobro
+      `return` al devolver**; (c) ~~un barrido que asiente los tramos entregados cuyo asiento falló o se perdió~~ (hecho en la segunda revisión de
+      9w-8: `capturasTramoAlLibro`; lo que no cubre, abajo); (d) decidir si `partially_refunded` y un `clawback` cambian lo que se muestra; y un caso
+      de punta a punta que cuadre a $0.00 (entrega, vuelta, propina) cuando existan (a) y (b).
+- [x] **→ 9w-8** · **El barrido de tramos entregados sin asiento (revisión de Opus a 9w-8, A3 y B1):** hecho en la segunda revisión (Opus). El hueco
+      venía de 9w-2 y ya está en `main`, latente hasta que 9w-8 conectó «Entregado»: `asentarEntrega` tiraba el `{ok:false}` de `cobrarTramo` (no lanza) y la
+      captura que el barrido reintentaba y salía quedaba cobrada al cliente y fuera del libro del repartidor, sin alerta. Ahora: la propina que no se cobró y
+      no es «sin respuesta» deja su alerta (`cobro-tramo:<cobro>`); el barrido asienta lo que capturó; y su red (`capturasTramoAlLibro`, en
+      «pagosRepartidor») asienta todo cobro capturado de los últimos 14 días sin su asiento `cargo:<cobro>`, solo de tramos entregados o devueltos (o de
+      cancelación y vuelta), y cierra sola la alerta `asiento-tramo:<tramo>`. Índice `leg_charges_por_asentar` (0274). Guardián `gananciasSoloDelLibro` (3b),
+      al revés `alreves9w8`, punta a punta `dlv9w8` (7b).
+- [ ] **→ 9w-12** · **Lo que la red del barrido de 9w-8 no cubre (segunda y tercera revisión):** ~~(a) la propina RETENIDA de un tramo entregado que nunca se
+      intentó cobrar~~ (hecho, revisión 3, M1: el barrido la cobra y la asienta a los 5 minutos, paso 1b de `capturasTramoAlLibro`, y la alerta
+      `asiento-tramo:` ya no se cierra mientras quede una propina retenida; `asentarYCerrar`, al revés en `alreves9w8`, caso E de dlv9w8 7b). (a2) Si al tramo
+      no le queda un cobro `leg` capturado (sin repartidor que cobrar), la propina sigue retenida y la alerta abierta: falta decidir a quién va. (b) Una
+      captura «sin respuesta» que nunca sale se reintenta para siempre sin alerta propia (es de 9w-2). (c) Lo capturado hace más de 14 días sin asiento (la
+      ventana de la red) solo lo ve `driver_libro_cuadra`, que no compara cobros con el libro. (d) `asentarEntrega` cobra la propina en Stripe dentro de la
+      respuesta del toque; pasarlo al barrido o a segundo plano.
+- [ ] **→ 9w-12** · **Las alertas del asiento del repartidor (revisión 3 de 9w-8, m2 y m3):** (m2) `alertar` es una vez por sujeto: si la red falla, la
+      alerta `asiento-tramo:` se cierra sola y el tramo vuelve a fallar, no hay alerta nueva (queda solo como fallida en Sistema › Tareas); reabrir la alerta
+      cerrada sola cuando el mismo sujeto vuelve a fallar. (m3) Un tramo que no se puede asentar vuelve a los primeros 200 de la red en cada vuelta durante
+      14 días: con más de 200 atascados taparía a los demás; saltar los que fallaron hace poco (una marca de reintento) u ordenar por el último intento.
+- [ ] **→ 9w-12** · **Cancelación: `asentarCobros` frente a `asentarSiToca` (revisión 3 de 9w-8, m4; es de 9w-2):** `cobrarAlRepartidor` asienta con
+      `asentarCobros`, que no mira el estado del tramo: al cobrar una cancelación asienta también el cobro `leg` capturado de ese tramo, cosa que la red
+      (`asentarSiToca`, solo lo que ya toca) no haría. Decidir cuál de las dos reglas vale (¿se le paga el viaje al repartidor si se cancela tras
+      «Recogí»?) y dejar una sola, con su guardián.
+- [ ] **→ 9w-10** · **El interruptor de las fuentes y su prueba (revisión 3 de 9w-8, m5 y m6):** (m5) un refresco ajeno que llegue con datos de antes de la
+      escritura, justo al terminar la acción, puede mostrar un instante el valor viejo (el siguiente lo corrige): llevar una versión del turno y no aplicar
+      uno más viejo que lo escrito. (m6) dlv9w7 cuenta como petición del interruptor cualquier acción `(texto, booleano)` de `/repartidor` (p. ej.
+      `repTerminos`); en ese paso no se dispara otra, pero filtrar por el id de la acción (`next-action`) la haría exacta.
+- [ ] **→ 9w-10** · **Pruebas al revés que siembran en una definición vieja: lo que `alrevesSinDefinicionVieja` aún no ve (segunda revisión de 9w-8):**
+      tres casos de `alrevesLibro` sembraban en la 0269 lo que hoy define la 0274 (`driver_payouts_antes`), salían «no cazado» y nadie lo vio porque el
+      guardián no leía la forma `[guardián, 'qué', ARCHIVO, …]`; y `pagoRepartidorUnaVez` leía la 0269 a mano (no la última). Hecho: los casos apuntan a la
+      0274, el guardián lee esa forma (caso en `alrevesAlrevesDefinicionVieja`, 6/6) y `pagoRepartidorUnaVez` lee `ultimaFn`. **Falta:** `leeUltima` solo
+      reconoce el nombre de la función escrito literal en el guardián; los que lo arman (`ultimaFn(\`${tb}_antes\`)`, p. ej. `libroRepartidorSoloInsercion`)
+      quedan fuera, y otros guardianes pueden seguir leyendo una migración a mano con `readFileSync(MIG + "/NNNN…")` donde la función ya se redefinió. Dar al
+      guardián los nombres armados con plantilla (expandir las listas de `for`) y un guardián para `readFileSync` de una migración con una función redefinida.
+- [ ] **→ 9w-10** · **Interruptores con el mismo patrón en el panel y el admin (9w-8, A4 y B2):** el de las fuentes de la app del Repartidor tiene su
+      pendiente por interruptor y se ve ocupado mientras su acción corre (`tgBusy` del bloque `rows` de `packages/ui`: `aria-busy`, media opacidad y no
+      llama a `onTg`; guardián `interruptorEsperaSuAccion`, solo `apps/web/app/repartidor`). Decenas de `onTg: () => run(… !x.on …)` del panel del negocio y
+      del Super Admin mandan lo contrario de las props sin esperar: dos toques rápidos pueden dejarlos al revés. No se revisaron (fuera de este encargo); si
+      el patrón es real allí, darles su pendiente y `tgBusy` y extender el guardián a esas carpetas.
+- [x] **→ 9w-8** · **INESTABLE `dlv9w7` «prenderla otra vez la deja recibir» (arreglada en 9w-8):** era un fallo real de la pantalla (dos toques mandaban el
+      mismo valor sobre props viejas). Arreglo en la pantalla (`fuenteOpt` + un pendiente por interruptor que se ve ocupado; segunda revisión, B2: el
+      pendiente de toda la pantalla podía ignorar en silencio un toque con el interruptor libre a la vista) y en la prueba (cuenta las peticiones de la acción
+      y retrasa la primera: solo acepta los dos finales legítimos, y con la primera en camino exige UNA sola petición).
+- [ ] **→ 9w-10** · **Llave del intento tras un pago fallido y «Entregado» del fijo (menores de la revisión de Opus):** la llave del intento de «Cobrar
+      ahora» ya se renueva tras un pago `failed` (M4); falta: sin cuenta y con saldo $0 Ganancias no enseña «Conectar» (M6) y la prueba de punta a punta de
+      «Devuelto» con asiento y de dos pestañas con tokens distintos (M8).
+- [ ] **→ 9w-10** · **El pago del fijo se lee con los términos VIGENTES (revisión de Fable a 9w-7b, 4):** un viaje viejo abierto con `?v=` cambia de
       monto si el negocio cambia lo acordado, o pasa a «Lo acordado con tu negocio» si los termina (la oferta usa el mismo criterio). Guardar el monto
       acordado en el tramo al aceptar, o leer los términos vigentes a la hora de la entrega.
-- [ ] **→ 9w-8** · **El fijo en «Devuelto» ve «Ganaste $<lo acordado>» (segunda revisión de Fable a 9w-7b):** `PAGO_DEL_VIAJE` le da `PAGO_SQL`
+- [ ] **→ 9w-10** · **El fijo en «Devuelto» ve «Ganaste $<lo acordado>» (segunda revisión de Fable a 9w-7b):** `PAGO_DEL_VIAJE` le da `PAGO_SQL`
       (lo acordado POR ENTREGA) en cualquier estado, también `returned`. Nadie decidió qué paga el negocio por una vuelta: decidirlo y, mientras
       tanto, que el fijo devuelto vea «Lo acordado con tu negocio» sin cifra. dlv9w7 solo prueba la vuelta con la independiente.
+- [ ] **→ 9w-10** · **Piezas que 9w-8 no tiene en el sistema de diseño y no inventó:** subir un documento y su fecha de vencimiento, el aviso de
+      antecedentes con «Acepto», el alta del independiente (§6.1: no hay diseño), elegir el monto de «Cobrar ahora» (hoy cobra el máximo que alcanza;
+      el servidor ya acepta cualquier monto válido) y los impuestos (1099) del independiente.
+- [x] **→ 9w-12** · **La vista previa de «Cobrar ahora» ya no escribe (revisión de Opus a 9w-8, A2):** la primera versión (`probar()`, un pago de prueba
+      dentro de una transacción revertida) se QUITÓ. Ahora la pantalla lee `driver_cobro_ahora(persona)` (migración 0274, `stable`, un solo select) y el
+      disparador de `driver_payouts` y la pantalla comparten `driver_cobro_cargo(tarifa, monto)`: una sola fórmula y una sola lectura de la tarifa por
+      cobro. Revisada por Opus (segunda revisión): `driver_payouts_antes` cambia solo en esa línea; se escribió como 0275 y se renumeró a 0274 (el orden de
+      aplicación es el del nombre; 9w-9 no trae migración).
+- [ ] **→ 9w-12** · **Ganancias del fijo cuenta entregas, no dinero (9w-8):** el fijo ve entregas y propinas; lo que le paga el negocio no entra a la
+      app (se paga fuera). Si el producto decide llevar su pago a un libro, es lógica nueva de dinero.
 - [ ] **→ 9b** · **El deshacer de una prueba que se guarda (`pruebas/lib/deshacer-base.cjs`, dlv9w7) necesita la base para ella sola (segunda
       revisión de Fable a 9w-7b):** borra o devuelve TODO lo escrito desde su foto, sea de quien sea. En el CI lo es (una base por parte, una prueba a
       la vez). Hoy se niega antes de empezar si otra prueba que se deshace ya tiene la base (candado) o si otra conexión tiene una transacción que

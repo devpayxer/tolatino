@@ -10,8 +10,13 @@ import { useCallback, useEffect, useRef, useState, useTransition, type Component
 import type { EntregaRep, MiRep, PasoRep } from "@/lib/repartidor";
 import type { OfertaRep, OfertaTramo } from "@/lib/repartidor-ofertas";
 import type { Turno, Viaje } from "./turno";
+import type { Movimiento, Saldo } from "@/lib/repartidor-dinero";
+import type { Ganancias, InvitacionVista, PerfilRep, VistaCobro } from "@/lib/repartidor-ganancias";
+import type { MisPapeles } from "@/lib/repartidor-papeles";
+import type { Terminos } from "@/lib/repartidor-terminos";
+import { bloquesCobrar, bloquesCobros, bloquesCuenta, bloquesDocumentos, bloquesGanancias, bloquesMovimientos, bloquesTrabajo, textoTerminos } from "./cuenta-bloques";
 import { bloquesOferta, bloquesTurno, bloquesViaje, MOTIVOS_RECHAZO, ofertaDePedido, ofertaDeViaje, type OfertaVista, type PasoViaje } from "./turno-bloques";
-import { choferAbordoAccion, choferPasoAccion, repAceptar, repConectar, repEscribir, repFuente, repOfertaAceptar, repOfertaRechazar, repPaso, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoPaso, repTramoPrueba, repTramoRechazar, repTramoSoltar } from "./acciones";
+import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repOfertaAceptar, repOfertaRechazar, repPaso, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar } from "./acciones";
 import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
 import { guardarTurno, leerCola, guardarCola, type Cola } from "./sin-conexion/local";
 import { alCambiarRed, sinRed } from "@/lib/nativo/senal";
@@ -23,6 +28,7 @@ import { horaCorta } from "@/lib/mapa-ruta";
 import { numVisible } from "@/lib/reparto-comun";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { uuid } from "@/lib/uuid";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { BottomNav } = UI as unknown as Record<"BottomNav", ComponentType<any>>;
@@ -38,11 +44,14 @@ const AT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: 
 // 9n · Lo que el repartidor le puede escribir al cliente (las mismas frases del servidor, lib/repartidor-ofertas.ts FRASES).
 const FRASE = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["afuera", E2("Llegué, estoy afuera.", "I'm here, I'm outside.")], ["puerta", E2("Estoy en la puerta, ¿me abres?", "I'm at the door, can you open?")], ["direccion", E2("No encuentro la dirección.", "I can't find the address.")], ["cinco", E2("Llego en unos 5 minutos.", "About 5 minutes out.")], ["texto", E2("Otro mensaje", "Another message")]]; };
 type RutaAbierta = { numero: string; negocio: string; desde: string; ultima: string | null };
-export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [] }: {
+export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, terminos = [], perfil = null, papeles = null, pagos = null, p, nombre, tel, equipos, entregas, ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [] }: {
   es: boolean; t: Tab; p: string | null; nombre: string; tel: string; equipos: MiRep[]; entregas: EntregaRep[]; ganancias: Gan[]; salidas: SalidaC[]; s: string | null; rutas?: RutaAbierta[];
   ofertas?: OfertaRep[]; sancion?: "suspension" | "baneo" | null;
   // 9w-7 · El turno (fuentes y conexión), el viaje en curso, las ofertas de viajes y lo acordado con cada negocio (todo del servidor).
   turno: Turno; viaje?: Viaje | null; ofertasViaje?: OfertaTramo[];
+  // 9w-8 · Ganancias y Cuenta: el libro y lo de la persona, todo del servidor; `c` es la pantalla de dentro (cobrar, movimientos, dónde trabajo, documentos, cobros).
+  c?: "cobrar" | "movs" | "trabajo" | "docs" | "cobros" | null; vuelta?: boolean; gan?: Ganancias | null; cobroAhora?: VistaCobro | null; movs?: { filas: Movimiento[]; siguiente: string | null } | null;
+  terminos?: Terminos[]; perfil?: PerfilRep | null; papeles?: MisPapeles | null; pagos?: Saldo | null;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), [pend, start] = useTransition();
@@ -70,6 +79,26 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
   useEffect(() => { if (vencida) router.refresh(); }, [vencida]); // eslint-disable-line react-hooks/exhaustive-deps
   const ir = (q: string) => router.push("/repartidor" + q);
   // 9w-7 · El turno y el viaje: lo que la persona escribe o marca (el servidor decide todo lo demás).
+  // 9w-8 · «Cobrar ahora»: la llave del intento (dos toques con la misma son el MISMO pago; se renueva al abrir la pantalla y al terminar) y los movimientos de más páginas.
+  const nuevaLlave = () => uuid().replace(/-/g, "");
+  const llaveCobro = useRef(nuevaLlave());
+  useEffect(() => { llaveCobro.current = nuevaLlave(); }, [c]);
+  const [movMas, setMovMas] = useState<Movimiento[]>([]), [movSig, setMovSig] = useState<string | null>(null);
+  useEffect(() => { setMovMas([]); setMovSig(movs?.siguiente ?? null); }, [movs]);
+  // Los interruptores de «Recibir pedidos de» (revisión de Opus a 9w-8, B2): lo que la persona acaba de tocar (fuenteOpt) se ve hasta que llega el turno del
+  // servidor; cada interruptor tiene SU pendiente (fuenteEnCurso, síncrono: dos toques en el mismo cuadro no pasan los dos; fuentePend, lo que se pinta:
+  // el interruptor se ve ocupado y no se puede tocar hasta que su acción termina). Un turno nuevo borra lo tocado de los que ya terminaron, no de los que
+  // siguen en camino (el refresco de una acción anterior no lo devuelve al valor viejo). Guardián interruptorEsperaSuAccion.
+  const [fuenteOpt, setFuenteOpt] = useState<Record<string, boolean>>({});
+  const fuenteEnCurso = useRef(new Set<string>()), [fuentePend, setFuentePend] = useState<Record<string, true>>({});
+  useEffect(() => { setFuenteOpt((o) => Object.fromEntries(Object.entries(o).filter(([id]) => fuenteEnCurso.current.has(id)))); }, [turno]);
+  const [invit, setInvit] = useState<InvitacionVista | null>(null);
+  useEffect(() => {
+    if (cod.length !== 6) { setInvit(null); return; }
+    let vivo = true;
+    void repInvitacion(cod).then((x) => { if (vivo) setInvit(x); }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, [cod]);
   const [rechazando, setRechazando] = useState<string | null>(null), [motivoR, setMotivoR] = useState("");
   const [unir, setUnir] = useState(false);
   const [check, setCheck] = useState(false), [fotoV, setFotoV] = useState<string | null>(null), [codV, setCodV] = useState(""), [subV, setSubV] = useState(false);
@@ -167,11 +196,13 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
   };
 
   const B: Bloque[] = [];
+  const cuenta = { nombre, tel, equipos, terminos, perfil, papeles, pagos };
   // 9w-7 · Quien reparte solo como independiente de To'Latino no tiene equipo de negocio, pero sí turno: con un equipo O con una fuente hay app (la barra de
   // abajo y el inicio). Con «Unirme a un negocio con un código» abierto, no: sale el formulario del código. (9w-7b, M8: ya no se arma un equipo falso con
   // id «»; nada manda el id de una fila que no existe.)
   const hayFuentes = turno.fuentes.length > 0;
-  const conApp = !unir && (equipos.length > 0 || hayFuentes);
+  // 9w-8 · También con un perfil de repartidor aunque todavía no tenga de dónde recibir (en trámite como independiente): necesita Cuenta (documentos, cobros).
+  const conApp = !unir && (equipos.length > 0 || hayFuentes || turno.perfil);
   // 9w-7 · Conectarse (la hoja previa del permiso de ubicación, una vez; sin ubicación igual se conecta, y lo dice) y las fuentes.
   const conectar = () => void conPermiso("ubicacion", () => run(() => repConectar(true), E2("Conectado. Buscando pedidos.", "Online. Looking for orders."), () => { void avisos.ofrecer(); }),
     () => { setSinUbic("no"); run(() => repConectar(true), E2("Conectado. Buscando pedidos.", "Online. Looking for orders.")); });
@@ -292,6 +323,8 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
     // DLV-ONB: entrar al equipo con el código del negocio.
     B.push({ type: "head", eye: "TO'LATINO REPARTIDOR", t: E2(`Hola, ${nombre}`, `Hi, ${nombre}`), s: E2("Para repartir, entra al equipo del negocio con el código que te dio. Usa este mismo teléfono.", "To deliver, join the business team with the code they gave you. Use this same phone.") });
     B.push({ type: "field", k: E2("CÓDIGO DEL NEGOCIO · 6 LETRAS Y NÚMEROS", "BUSINESS CODE · 6 LETTERS AND NUMBERS"), val: cod, onChange: (v: string) => setCod(v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)) });
+    // 9w-8 · Lo que el negocio propone con ese código (solo con el teléfono de esta sesión), antes de entrar al equipo.
+    if (invit) B.push({ type: "rows", k: E2(`${invit.negocio.toUpperCase()} TE PROPONE`, `${invit.negocio.toUpperCase()} OFFERS`), items: [{ key: "invit", icon: "sign", t: E2("Lo acordado para repartir", "What is agreed for delivering"), s: textoTerminos(E2, invit.terminos), chev: false, bd: "1.5px solid var(--tl-ink)" }] });
     B.push({ type: "chips", k: E2("¿CÓMO REPARTES?", "HOW DO YOU DELIVER?"), items: VEH(es).map(([k, a]) => ({ l: a, v: veh === k ? "selected" : "filter", onClick: () => setVeh(k) })) });
     B.push({ type: "acts", items: [{ l: pend ? E2("Entrando…", "Joining…") : E2("Entrar al equipo", "Join the team"), v: "primary", icon: "check", off: pend || cod.length !== 6, onClick: () => run(() => repAceptar(cod, veh), E2("Listo: ya eres parte del equipo.", "Done: you are on the team."), () => setUnir(false)) }, ...(unir ? [{ l: E2("Volver", "Back"), v: "secondary", onClick: () => setUnir(false) }] : [])] });
     B.push({ type: "note", tone: "ink", icon: "shield", t: E2(`Entraste con ${tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3")}. El código solo sirve con el teléfono que te invitó el negocio.`, `Signed in as ${tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3")}. The code only works with the phone the business invited.`) });
@@ -381,8 +414,19 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
       if (vistas.length > 1) B.push({ type: "note", tone: "ink", icon: "info", t: E2(`Tienes ${vistas.length - 1} oferta${vistas.length > 2 ? "s" : ""} más esperando. Primero decide esta.`, `You have ${vistas.length - 1} more offer${vistas.length > 2 ? "s" : ""} waiting. Decide this one first.`) });
     }
     if (!vistas.length) {
-    B.push(...bloquesTurno({ E2, t: turno, nombre, pend, hoy, sinUbic, conectar, desconectar, unirme: () => setUnir(true),
-      fuente: (id, on) => run(() => repFuente(id, on), on ? E2("Listo: recibirás pedidos de ahí.", "Done: you will receive orders from there.") : E2("Listo: ya no recibirás pedidos de ahí.", "Done: you will no longer receive orders from there.")) }));
+    // Un interruptor manda lo contrario de lo que MUESTRA (lo tocado, fuenteOpt, o el turno del servidor) y, mientras SU acción corre, se ve ocupado y un toque
+    // más se ignora: dos toques rápidos no mandan dos veces el mismo valor. Guardián interruptorEsperaSuAccion.
+    B.push(...bloquesTurno({ E2, t: { ...turno, fuentes: turno.fuentes.map((f) => (f.id in fuenteOpt ? { ...f, receiving: fuenteOpt[f.id]! } : f)) }, nombre, pend, hoy, sinUbic, conectar, desconectar, unirme: () => setUnir(true),
+      ocupadas: fuentePend,
+      fuente: async (id, on) => {
+        if (fuenteEnCurso.current.has(id)) return;
+        fuenteEnCurso.current.add(id); setFuentePend((o) => ({ ...o, [id]: true })); setFuenteOpt((o) => ({ ...o, [id]: on })); setErr("");
+        const r = await repFuente(id, on).catch(() => null);
+        fuenteEnCurso.current.delete(id); setFuentePend((o) => { const n = { ...o }; delete n[id]; return n; });
+        if (!r || !r.ok) { setFuenteOpt((o) => { const n = { ...o }; delete n[id]; return n; }); setErr(!r ? E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.") : es ? r.msg.es : r.msg.en); return; }
+        setToast(on ? E2("Listo: recibirás pedidos de ahí.", "Done: you will receive orders from there.") : E2("Listo: ya no recibirás pedidos de ahí.", "Done: you will no longer receive orders from there.")); router.refresh();
+      } }));
+    if (terminos.some((x) => x.estado === "propuesta")) B.push({ type: "note", tone: "info", icon: "sign", t: E2("Tu negocio te propuso lo acordado para repartir. Revísalo y acepta o rechaza.", "Your business sent you what is agreed for delivering. Review it and accept or decline."), cta: E2("Revisar", "Review"), onCta: () => ir("?t=perfil&c=trabajo") });
     if (sancion && !turno.suspendido) B.push({ type: "note", tone: "danger", icon: "lock", t: sancion === "baneo" ? E2("Tu cuenta ya no puede repartir en To’Latino.", "Your account can no longer deliver on To’Latino.") : E2("Tu cuenta de repartidor está suspendida.", "Your driver account is suspended.") });
     B.push({ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [
       { k: E2("ENTREGAS HOY", "DELIVERIES TODAY"), v: String(hoy.entregas), bg: "var(--tl-ink)", fg: "var(--tl-white)" },
@@ -399,16 +443,43 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
     B.push(activas.length ? { type: "rows", k: E2("ACTIVOS", "ACTIVE"), items: activas.map(fila) } : { type: "empty", icon: "truck", t: E2("Sin entregas activas", "No active deliveries"), s: E2("Ponte en línea en Inicio.", "Go online in Home.") });
     if (hechas.length) B.push({ type: "rows", k: E2(`ENTREGADOS HOY · ${hechas.length}`, `DELIVERED TODAY · ${hechas.length}`), items: hechas.map(fila) });
   } else if (t === "ganancias") {
-    const tot = ganancias.reduce((a, g) => ({ e: a.e + g.entregas, p: a.p + g.propinas, c: a.c + g.efectivo }), { e: 0, p: 0, c: 0 });
-    B.push({ type: "head", t: E2("Ganancias", "Earnings"), s: E2("Tus entregas de los últimos 14 días. El negocio te paga directo; aquí queda el registro.", "Your deliveries in the last 14 days. The business pays you directly; this is the record.") });
-    B.push({ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [{ k: E2("ENTREGAS", "DELIVERIES"), v: String(tot.e), bg: "var(--tl-ink)", fg: "var(--tl-white)" }, { k: E2("PROPINAS", "TIPS"), v: money(tot.p) }, { k: E2("EFECTIVO COBRADO", "CASH COLLECTED"), v: money(tot.c) }] });
-    B.push(ganancias.length ? { type: "rows", items: ganancias.map((g): Fila => ({ key: g.dia, icon: "calendar", t: new Date(`${g.dia}T12:00:00Z`).toLocaleDateString(es ? "es-US" : "en-US", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" }).replace(/\./g, ""),
-      s: `${g.entregas} ${g.entregas === 1 ? E2("entrega", "delivery") : E2("entregas", "deliveries")} · ${E2("propinas", "tips")} ${money(g.propinas)}`, r: money(g.efectivo), chev: false })) }
-      : { type: "empty", icon: "wallet", t: E2("Todavía no hay entregas", "No deliveries yet"), s: E2("Aquí ves cada día tus entregas, propinas y el efectivo cobrado.", "Here you see your deliveries, tips and cash collected each day.") });
+    // 9w-8 · Ganancias (hoy, semana, por negocio, saldo, «Cobrar ahora» y viajes): todo del libro (lib/repartidor-ganancias.ts); aquí solo se arma la pantalla.
+    const irGan = () => ir("?t=ganancias");
+    if (c === "cobrar" && cobroAhora) B.push(...bloquesCobrar({ E2, cobro: cobroAhora, pend, volver: irGan, irCobros: () => ir("?t=perfil&c=cobros"), confirmar: () => {
+      if (!cobroAhora.ok) return;
+      start(async () => {
+        setErr("");
+        const r = await repCobrarAhora(cobroAhora.monto, llaveCobro.current, cobroAhora.cargo).catch(() => null);
+        if (!r) { setErr(E2("No se pudo. Revisa tu señal y toca otra vez: no se cobra dos veces.", "Could not. Check your signal and tap again: it is not charged twice.")); return; }
+        if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); router.refresh(); return; }
+        if (r.estado === "failed" || r.estado === "reversed") { llaveCobro.current = nuevaLlave(); setErr(E2("No salió. Tu dinero sigue en tu saldo.", "It did not go out. Your money is still in your balance.")); router.refresh(); return; }
+        llaveCobro.current = nuevaLlave(); setToast(E2(`Listo: ${money(r.monto)} va en camino a tu cuenta.`, `Done: ${money(r.monto)} is on its way to your account.`)); irGan(); router.refresh();
+      });
+    } }));
+    else if (c === "movs" && movs) B.push(...bloquesMovimientos({ E2, es, filas: [...movs.filas, ...movMas], hayMas: movSig != null, pend, volver: irGan, verMas: () => {
+      if (!movSig) return;
+      start(async () => { const r = await repMovimientos(movSig).catch(() => null); if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; } setMovMas((x) => [...x, ...r.filas]); setMovSig(r.siguiente); });
+    } }));
+    else if (gan) B.push(...bloquesGanancias({ E2, es, g: gan, cobro: cobroAhora, pend, cobrar: () => ir("?t=ganancias&c=cobrar"), verMovs: () => ir("?t=ganancias&c=movs"), irCobros: () => ir("?t=perfil&c=cobros") }));
+  } else if (t === "perfil" && c === "trabajo") {
+    // 9w-8 · Cuenta › Dónde trabajo (con la invitación con términos), Documentos y Cobros: pantallas de dentro.
+    B.push(...bloquesTrabajo({ E2, d: cuenta, pend, volver: () => ir("?t=perfil"), unirme: () => setUnir(true),
+      responder: (id, acepta) => run(() => repTerminos(id, acepta), acepta ? E2("Aceptaste lo propuesto.", "You accepted the offer.") : E2("Rechazaste lo propuesto.", "You declined the offer.")),
+      salir: (e) => { if (window.confirm(E2(`¿Salir del equipo de ${e.negocio.nombre}?`, `Leave ${e.negocio.nombre}'s team?`))) run(() => repSalir(e.id), E2("Saliste del equipo.", "You left the team.")); } }));
+  } else if (t === "perfil" && c === "docs") {
+    B.push(...bloquesDocumentos({ E2, es, papeles, volver: () => ir("?t=perfil"), soporte: () => router.push("/soporte") }));
+  } else if (t === "perfil" && c === "cobros") {
+    B.push(...bloquesCobros({ E2, pagos, pend, vuelta, volver: () => ir("?t=perfil"), conectar: () => start(async () => {
+      setErr("");
+      const r = await repCuentaPagos().catch(() => null);
+      if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
+      if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); return; }
+      window.location.assign(r.enlace);
+    }) }));
   } else {
+    // 9w-8 · Cuenta: dónde trabajo, documentos y cobros arriba; los ajustes de siempre (idioma y cuenta, reportar, ir a To’Latino) al final.
     B.push({ type: "head", t: nombre, s: tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3") });
-    B.push({ type: "rows", k: E2("TUS EQUIPOS", "YOUR TEAMS"), items: equipos.map((e): Fila => ({ key: e.id, icon: "store", t: e.negocio.nombre, s: `${(VEH(es).find((v) => v[0] === e.vehiculo) ?? VEH(es)[2]!)[1]}${e.enLinea ? E2(" · en línea", " · online") : ""}`, chev: false,
-      acts: [{ l: E2("Salir del equipo", "Leave team"), v: "secondary", onClick: () => { if (window.confirm(E2(`¿Salir del equipo de ${e.negocio.nombre}?`, `Leave ${e.negocio.nombre}'s team?`))) run(() => repSalir(e.id), E2("Saliste del equipo.", "You left the team.")); } }] })) });
+    B.push(...bloquesCuenta({ E2, d: cuenta, verTrabajo: () => ir("?t=perfil&c=trabajo"), verDocs: () => ir("?t=perfil&c=docs"), verCobros: () => ir("?t=perfil&c=cobros") }));
     B.push({ type: "rows", items: filasCuenta });
   }
   // El error de la última acción, debajo del encabezado (en el detalle va junto a los botones).
