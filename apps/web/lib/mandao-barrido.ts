@@ -14,6 +14,14 @@ import { mediosListos } from "./medios";
       se suelta lo retenido (cancelarDeCuentasEnBorrado). Guardián mandaoDeCuentaEnBorrado (al revés: alreves9w12e).
    3b. (9w-12h1) La vuelta al origen que el toque no alcanzó a retener o a cobrar (cobrarVuelta; guardián vueltaSeCobra, al revés: alreves9w12h1).
    3c. (revisión de 9w-12h1) La vuelta que quedó sin cobrar y sin alerta (la consulta la cerró fallida): su alerta vuelta:<tramo>. Mismo guardián.
+   6. (9w-12j1) El dinero que se quedaba quieto (LAUNCH 9w-12h1 y 9w-12i2; guardián mandaoDineroNoSeQueda, al revés: alreves9w12j1):
+      a. «vueltas sin ida»: la vuelta (tramo 2) de una ida que lleva 2 minutos en «nadie lo tomó» suelta lo retenido (mandao-cliente.ts › soltarVueltaSinIda).
+      b. «verificaciones vencidas»: el cobro que esperaba la verificación del banco y venció hace 2 minutos (mandao-cliente.ts › verificacionVencida: nada
+         queda programado ni buscando sin retención).
+      c. «retenciones por vencer»: lo retenido de un Mandao que lleva 6 días sin cobrarse (Stripe lo suelta a los 7): una alerta de dinero hold_stuck
+         mdo-vence:<cobro> por cobro (una persona decide antes de que venza), que se cierra sola cuando deja de estar retenido.
+      d. «pendientes sin intento»: el cobro que nació y nunca llegó a Stripe (el proceso se cortó antes; sin failure_code nadie lo cerraba) se marca a las
+         24 horas (corte:sin_respuesta) para que la consulta por su dato (barrerPagos › resolverCobroTramo) lo cierre con lo que diga Stripe.
    Guardián mandaoBarridos (al revés: alreves9w12c). */
 
 /* 9w-12c · La captura del cobro del Mandao al «Recogí» (LAUNCH «Captura del cobro del Mandao al Recogí»; plan §2.4: se retiene al pedir y se cobra al
@@ -173,6 +181,36 @@ export async function cancelarDeCuentasEnBorrado(): Promise<number> {
   return n;
 }
 
+/* 9w-12j1 · (LAUNCH 9w-12h1 (a)) Lo retenido de un Mandao (el viaje, la propina o la vuelta al origen) que lleva 6 días sin cobrarse: Stripe lo suelta
+   solo a los 7 y nadie se enteraba (la vuelta al origen que el repartidor no marcó «Devuelto», un programado que no salió…). Una alerta de dinero por
+   cobro (hold_stuck mdo-vence:<cobro>) con el tramo y su estado, para que una persona lo cobre o lo suelte a tiempo; se cierra sola cuando el cobro
+   deja de estar retenido. Devuelve cuántas alertas nuevas dejó. */
+export async function retencionesPorVencer(): Promise<number> {
+  const DA = await import("./dinero-alertas"), { usd } = await import("./dinero-comun");
+  const L = (await db().query<{ id: string; monto: number; ciudad: string | null; leg: string; estado: string; kind: string; numero: string }>(
+    `select c.id::text, c.amount_cents as monto, c.city_id as ciudad, c.leg_id::text as leg, l.status as estado, c.kind, o.number as numero
+       from leg_charges c join delivery_legs l on l.id = c.leg_id join shipments s on s.operation_id = l.operation_id join operations o on o.id = s.operation_id
+      where c.status = 'held' and c.held_at < now() - interval '6 days' and s.service = 'mandao'
+        and not exists (select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'mdo-vence:' || c.id)
+      order by c.held_at, c.id limit 200`)).rows;
+  const QUE: Record<string, [string, string]> = { leg: ["el viaje", "the trip"], tip: ["la propina", "the tip"], return: ["la vuelta al origen", "the return trip"], cancel: ["la cancelación", "the cancellation"] };
+  let n = 0;
+  for (const c of L) {
+    const q = QUE[c.kind] ?? [c.kind, c.kind];
+    if (await DA.alertar("hold_stuck", `mdo-vence:${c.id}`, { monto: c.monto, ciudad: c.ciudad, detalle: {
+      es: `Lo retenido de ${q[0]} del Mandao ${c.numero} (cobro ${c.id}, ${usd(c.monto)}) lleva 6 días sin cobrarse y Stripe lo suelta a los 7. El tramo ${c.leg} está en «${c.estado}»: cóbralo o suéltalo antes de que venza.`,
+      en: `The hold for ${q[1]} of Mandao ${c.numero} (charge ${c.id}, ${usd(c.monto)}) has gone 6 days without being captured and Stripe releases it at 7. Leg ${c.leg} is «${c.estado}»: capture or release it before it expires.` } }).catch(() => false)) n++;
+  }
+  // Las que ya no hacen falta (el cobro ya no está retenido: se cobró, se soltó o venció): se cierran solas, con lo que pasó.
+  const F = (await db().query<{ sujeto: string; st: string }>(
+    `select a.subject_id as sujeto, c.status as st from money_alerts a join leg_charges c on c.id = substr(a.subject_id, 11)::bigint
+      where a.kind = 'hold_stuck' and a.subject_id ~ '^mdo-vence:[0-9]{1,18}$' and c.status <> 'held'
+        and not exists (select 1 from money_alert_notes x where x.alert_id = a.id and x.action in ('resuelta_sola', 'resuelta', 'resuelta_a_mano'))
+      order by a.id limit 200`)).rows;
+  for (const a of F) await DA.cerrarAlertaSola("hold_stuck", a.sujeto, { es: `El cobro ya no está retenido (${a.st}).`, en: `The charge is no longer held (${a.st}).` }).catch(() => false);
+  return n;
+}
+
 export async function barrerMandao(): Promise<void> {
   const U = await import("./barrido-uno"), B = new U.Fallos("mandao");
   const M = await import("./mandao-cliente");
@@ -221,6 +259,32 @@ export async function barrerMandao(): Promise<void> {
         and not exists (select 1 from money_alerts a where a.kind = 'gateway_review' and a.subject_id in ('vuelta:' || l.id, 'cobro-tramo:' || c.id))
       group by l.id, l.city_id, l.status_at order by l.status_at, l.id limit 200`)).rows)) ?? [];
   await B.cada(VS, (x) => `vuelta sin alerta ${x.leg}`, (x) => alertaVuelta(x.leg, x.monto, x.ciudad, { es: "el cobro quedó sin hacerse (el banco no lo dejó pasar o no respondió)", en: "the charge was never made (the bank did not let it through or did not respond)" }));
+  // 6a. (9w-12j1) La vuelta retenida de una ida que nadie tomó (2 minutos quieta: tiempo para «Intentar de nuevo» sin perder la retención). Lo marcado
+  // y no soltado por un corte (soltar:0, quieto 2 minutos) se vuelve a soltar.
+  const VI = (await B.uno("vueltas sin ida", async () => (await db().query<{ op: string }>(
+    `select u.operation_id::text as op from delivery_legs u join delivery_legs d on d.operation_id = u.operation_id and d.seq = 2 join shipments s on s.operation_id = u.operation_id
+      where u.seq = 1 and u.status = 'no_driver' and u.status_at < now() - interval '2 minutes' and d.status = 'scheduled' and s.service = 'mandao'
+        and exists (select 1 from leg_charges c where c.leg_id = d.id and c.kind = 'leg' and not c.after_delivery and (c.status = 'held' or (c.status = 'pending' and c.pi is not null))
+                      and (c.failure_code is null or (c.failure_code = 'soltar:0' and c.updated_at < now() - interval '2 minutes')))
+      order by u.status_at, u.operation_id limit 200`)).rows)) ?? [];
+  await B.cada(VI, (x) => `vuelta sin ida ${x.op}`, (x) => M.soltarVueltaSinIda(x.op));
+  // 6b. (9w-12j1) La verificación del banco que nadie terminó (todas las de ese cobro vencieron hace 2 minutos o más).
+  const VV = (await B.uno("verificaciones vencidas", async () => (await db().query<{ id: string }>(
+    `select c.id::text from leg_charges c join delivery_legs l on l.id = c.leg_id join shipments s on s.operation_id = l.operation_id
+      where c.status = 'pending' and c.pi is not null and c.kind in ('leg', 'tip') and not c.after_delivery and s.service = 'mandao'
+        and exists (select 1 from payment_actions a where a.base_idem = 'tramo-' || c.id)
+        and not exists (select 1 from payment_actions a where a.base_idem = 'tramo-' || c.id and a.expires_at > now() - interval '2 minutes')
+      order by c.id limit 200`)).rows)) ?? [];
+  await B.cada(VV, (x) => `verificación ${x.id}`, (x) => M.verificacionVencida(x.id));
+  // 6c. (9w-12j1) Lo retenido de un Mandao que lleva 6 días sin cobrarse: alerta antes de que Stripe lo venza (a los 7). Y la que ya no hace falta se cierra.
+  await B.uno("retenciones por vencer", () => retencionesPorVencer());
+  // 6d. (9w-12j1) El cobro que nunca llegó a Stripe (pendiente sin intento ni failure_code): a las 24 horas, a la consulta por su dato.
+  await B.uno("pendientes sin intento", async () => (await db().query(
+    `update leg_charges set failure_code = 'corte:sin_respuesta'
+      where id in (select c.id from leg_charges c join delivery_legs l on l.id = c.leg_id join shipments s on s.operation_id = l.operation_id
+                    where c.status = 'pending' and c.pi is null and c.failure_code is null and c.created_at < now() - interval '24 hours' and s.service = 'mandao'
+                    order by c.id limit 500)
+        and status = 'pending' and pi is null and failure_code is null`)).rowCount ?? 0);
   // 4. Las fotos que ningún Mandao tomó.
   await B.uno("fotos", () => purgarFotosSinMandao());
   // 5. Lo programado de una cuenta que se está borrando: no sale ni se cobra.

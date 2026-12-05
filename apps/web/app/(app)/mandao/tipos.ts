@@ -5,7 +5,8 @@ export type Tipo = "send" | "fetch" | "between";
 export type Gente = { id: string; nombre: string; apodo: string; tel: string; calle: string | null; conDireccion: boolean; lejos: boolean };
 export type Fase = "esperando" | "programado" | "buscando" | "recogiendo" | "en_camino" | "volviendo" | "entregado" | "devuelto" | "cancelado" | "sin_repartidor";
 /* Una fila de «Tus Mandaos»: lo que se dice en la tarjeta ya viene armado por el servidor (fase, total pagado, a quién). */
-export type FilaMandao = { numero: string; que: string; fase: Fase; para: string; iniciales: string; total: string };
+// 9w-12j1 · total null = nada retenido ni cobrado («Sin cobro», nunca «$0»).
+export type FilaMandao = { numero: string; que: string; fase: Fase; para: string; iniciales: string; total: string | null };
 export type Semana = { id: string; que: string; cuando: Bi; pausa: boolean };
 export type Lista = { id: string; items: { k: string; es: string; en: string }[]; maxCents: number };
 export type Tarjeta = { pm: string; marca: string; ultimos4: string; vence: string; def?: boolean };
@@ -30,7 +31,8 @@ export type Entrada = {
   topeVistoCents: number | null;   // 9w-12h2 · el tope que vio con «la pone la otra persona» (el servidor lo vuelve a calcular)
   nota: string;   // 9w-12c · «Detalle para el repartidor (opcional)», hasta 200 letras (lo valida el servidor)
 };
-export type Pedido = { ok: true; numero: string; linkNo?: Bi } | { ok: false; msg: Bi; precioCambio?: Cot };   // linkNo (9w-12i2): pedido, pero su link no salió
+// linkNo (9w-12i2): pedido, pero su link no salió. verificar (9w-12j1): el banco pide confirmar (la hoja del banco; se vuelve a pedir con la misma clave).
+export type Pedido = { ok: true; numero: string; linkNo?: Bi; verificar?: unknown } | { ok: false; msg: Bi; precioCambio?: Cot };
 export type Seguimiento = {
   numero: string; que: string; tipo: Tipo; fase: Fase; vuelta: boolean; tramo: number; creado: string; nota: string | null;
   paraQuien: Bi; deQuien: Bi; deDonde: Bi; haciaDonde: Bi; paraTi: boolean; cuando: Bi | null; pagado: string | null; propina: string | null;
@@ -43,6 +45,7 @@ export type Seguimiento = {
   cancelarPorQue: Bi | null;
   linkVivo: boolean;   // 9w-12i2 · el link de la otra persona abre («Quitar el link»)
   linkNo: Bi | null;   // 9w-12i2 · su link no salió: por qué («Reenviar link»)
+  linkSms: "entregado" | "en_camino" | "sin_proveedor" | "fallo" | null;   // 9w-12j1 · lo que de verdad pasó con el SMS del link (nunca «Le llegó» sin saberlo)
   // 9w-12i2 · «Nadie lo tomó»: el precio de «Intentar de nuevo» (el mismo que pagó) y si se puede programar (hasta el día hastaDia, YYYY-MM-DD en Nueva York).
   otraVez: { cents: number; precio: string; programar: boolean; hastaDia: string } | { no: Bi } | null;
 };

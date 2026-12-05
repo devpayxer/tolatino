@@ -142,6 +142,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
     setErrPedido("");
     start(async () => {
       const r = await mPedir(entrada(w, cot));
+      // 9w-12j1 · El banco pide verificar: la hoja del banco y, confirmada, se vuelve a pedir con la MISMA clave (el mismo Mandao; nunca dos cobros).
+      if (V.pide(r, pedir)) return;
       if (r.ok) { clave.current = uuid(); setW(null); setCot(null); if (r.linkNo) toast(es ? r.linkNo.es : r.linkNo.en); router.push(`/mandao?n=${encodeURIComponent(r.numero)}`); return; }
       setErrPedido(es ? r.msg.es : r.msg.en);
       if (r.precioCambio) setCot(r.precioCambio);
@@ -175,7 +177,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
       <span style={{ width: 40, height: 40, borderRadius: 13, background: "var(--tl-ds-f1efea)", display: "grid", placeItems: "center", flex: "none", font: `800 12px ${SORA}` }}>{ini(f.para ?? f.que)}</span>
       <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "700 14px Manrope,sans-serif", overflowWrap: "anywhere" }}>{f.que}{f.para ? ` · ${f.para}` : ""}</span>
         <span style={{ display: "block", marginTop: 3, font: "600 11.5px Manrope,sans-serif", color: FASE[f.fase][1] === "signal" ? "var(--tl-open-text)" : FASE[f.fase][1] === "danger" ? "var(--tl-danger)" : "var(--tl-action)" }}>{FASE[f.fase][0]}</span></span>
-      {f.total ? <span style={{ font: `800 13px ${MONO}`, flex: "none" }}>{f.total}</span> : null}</button>
+      {f.total ? <span style={{ font: `800 13px ${MONO}`, flex: "none" }}>{f.total}</span> : <span data-sin-cobro style={{ font: "700 12px Manrope,sans-serif", color: "var(--tl-text-3)", flex: "none" }}>{E2("Sin cobro", "No charge")}</span>}</button>
   );
   const listas = () => (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }} data-seccion="tus-mandaos">
@@ -356,7 +358,9 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
       recogiendo: s.repartidor ? E2(`${s.repartidor.nombre} va a recoger`, `${s.repartidor.nombre} is going to pick up`) : E2("Van a recoger", "Pickup on the way"), en_camino: E2("En camino", "On the way"), volviendo: E2(`Va de vuelta a ${dd}`, `On the way back to ${dd}`), devuelto: E2(`Volvió a ${dd}`, `Back at ${dd}`),
       sin_repartidor: E2("Nadie lo tomó", "No driver took it"), entregado: s.tipo === "fetch" || s.paraTi ? E2("¡Ya lo tienes!", "You've got it!") : E2(`¡${pq} ya lo recibió!`, `${pq} got it!`), cancelado: E2("Mandao cancelado", "Mandao cancelled") };
     // 9w-12i2 · El link que no salió (o que ya no abre) se dice con sus palabras, y «Reenviar link» queda.
-    const sub: Record<Fase, string> = { esperando: s.linkNo ? L(s.linkNo) : s.linkVivo ? E2("Le llegó el link por WhatsApp", "The link reached them on WhatsApp") : E2("Su link ya no abre. Toca «Reenviar link» para mandarle uno nuevo.", "Their link no longer opens. Tap «Resend link» to send a new one."), programado: s.cuando ? (es ? s.cuando.es : s.cuando.en) : "", buscando: E2("Se lo ofrecemos a los repartidores cercanos", "We're offering it to nearby drivers"),
+    // 9w-12j1 · Lo que de verdad pasó con el SMS del link: «Le llegó» solo si el proveedor lo confirmó; si falló, linkNo lo dice («Reenviar link»).
+    const sub: Record<Fase, string> = { esperando: s.linkNo ? L(s.linkNo) : s.linkVivo ? (s.linkSms === "entregado" ? E2("Le llegó el link por mensaje", "The link reached them by text")
+      : s.linkSms === "sin_proveedor" ? E2("Su link está listo; el mensaje sale en cuanto se pueda", "Their link is ready; the text goes out as soon as it can") : E2("Le mandamos el link por mensaje", "We sent them the link by text")) : E2("Su link ya no abre. Toca «Reenviar link» para mandarle uno nuevo.", "Their link no longer opens. Tap «Resend link» to send a new one."), programado: s.cuando ? (es ? s.cuando.es : s.cuando.en) : "", buscando: E2("Se lo ofrecemos a los repartidores cercanos", "We're offering it to nearby drivers"),
       recogiendo: "", en_camino: "", volviendo: E2("Nadie lo recibió en la entrega.", "No one received it at the drop-off."), devuelto: E2("Nadie lo recibió en la entrega.", "No one received it at the drop-off."),
       // 9w-12h2 · Nadie lo tomó: no se sigue buscando. Lo que pasó con lo retenido, con las palabras del aviso (env_nadie / env_nadie_retenido).
       sin_repartidor: s.retenido ? E2("No encontramos repartidor. Lo que se retuvo en tu tarjeta todavía no se soltó: nuestro equipo ya lo está revisando.", "We could not find a driver. The hold on your card has not been released yet: our team is already looking into it.")
@@ -419,7 +423,6 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
             <div style={{ display: "flex" }}><Button variant="primary" size="lg" block disabled={pend} onClick={() => start(async () => { const r = await mRevocarLink(s.numero); setQuitar(false); toast(r.ok ? E2("Link quitado", "Link removed") : L(r.msg)); router.refresh(); })}>{E2("Sí, quitar el link", "Yes, remove the link")}</Button></div>
             <div style={{ display: "flex" }}><Button variant="secondary" size="lg" block onClick={() => setQuitar(false)}>{E2("No, dejarlo", "No, keep it")}</Button></div></div></div> : null}
         {prog && ov ? programarHoja(s, ov) : null}
-        {V.hoja}
       </>
     );
   };
@@ -458,6 +461,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}><div style={{ font: `800 18px ${SORA}` }}>{E2("Lo que no se puede mandar", "What can't be sent")}</div>
             <button type="button" aria-label={E2("Cerrar", "Close")} onClick={() => setReglas(false)} style={{ width: 44, height: 44, borderRadius: 12, border: 0, background: "var(--tl-fill)", cursor: "pointer", display: "grid", placeItems: "center" }}><Icon name="close" size={15} stroke-width={2.2} /></button></div>
           {lista.items.map((r) => <div key={r.k} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderTop: LINE, font: "700 14px Manrope,sans-serif" }}><Icon name={REGLA_ICON[r.k] ?? "ban"} size={17} color="var(--tl-danger)" />{es ? r.es : r.en}</div>)}</div></div> : null}
+      {V.hoja}
       {aviso ? <div role="status" aria-live="polite" style={{ position: "fixed", left: "50%", bottom: 96, transform: "translateX(-50%)", zIndex: 90, padding: "11px 16px", borderRadius: 999, background: "var(--tl-ink)", color: "var(--tl-white)", font: "700 12.5px Manrope,sans-serif", maxWidth: "92vw", textAlign: "center" }}>{aviso}</div> : null}
     </div>
   );

@@ -24,7 +24,8 @@ async function montarMandao(X) {
   const PAGOS = [], SMS = [], AVISOS = [], BORRADAS = [];
   // H.alRetener(o): lo que pasa MIENTRAS Stripe retiene (el cobro ya nació en la base): un caso al revés mete ahí el toque de otra persona; si devuelve
   // algo, esa es la respuesta de Stripe (p. ej. un rechazo). H.medios: el almacén de fotos «listo» (la purga de las fotos sin Mandao borra; BORRADAS anota).
-  const H = { alRetener: null, medios: false, antesDeTras: null };
+  // H.smsEstado (9w-12j1): lo que contesta el proveedor de SMS de mentira (por defecto «pendiente»; «fallo» = no le llegó).
+  const H = { alRetener: null, medios: false, antesDeTras: null, smsEstado: null };
   const PAS = {
     modo: () => 'simulador',
     cliente: async () => null,
@@ -59,12 +60,33 @@ async function montarMandao(X) {
     './dinero-alertas': { alertarOtroMonto: async () => {} }, './avisos': { avisar: async () => true } });
   const G = cargar('apps/web/lib/mandao-gente.ts', { './db': X.B, './cifrado': X.CIF, './cuenta': { normalizarTelefono: normalizar }, './ruta-servidor': {}, './llamada-puente': PU,
     './direcciones': { puntoFinal: async (_d, calle, _zip, pin) => { const p = pin ?? LUGARES[calle]; return p ? { lat: p.lat, lng: p.lng, error: null } : { lat: null, lng: null, error: 'no' }; } } });
-  const AV = cargar('apps/web/lib/mandao-avisos.ts', { './db': X.B, './cifrado': X.CIF, './llamada-puente': PU, './sms': { enviarSms: async (x) => { SMS.push(x); return { id: String(SMS.length), estado: 'pendiente' }; } } });
+  const AV = cargar('apps/web/lib/mandao-avisos.ts', { './db': X.B, './cifrado': X.CIF, './llamada-puente': PU, // 9w-12j1 · El SMS del link de un Mandao (origen mandao:<operación>) también queda en sms_outbox con el estado que contestó el proveedor de mentira: el
+    // seguimiento dice lo que de verdad pasó con él (linkSms).
+    './sms': { enviarSms: async (x) => {
+      SMS.push(x);
+      const estado = H.smsEstado ?? 'pendiente';
+      if (/^mandao:\d+$/.test(String(x.origen?.id ?? ''))) {
+        // Nace «pendiente» (o «sin_proveedor») y avanza por los pasos que deja sms_outbox_antes (0142), como el real.
+        const id = (await X.suelta(`insert into sms_outbox (city_id, to_hash, to_last4, tpl, origin_kind, origin_id, chars, provider, status, max_attempts, is_test)
+          values ($1, encode(sha256(convert_to($2, 'UTF8')), 'hex'), right($2, 4), $3, $4, $5, 10, 'sim', $6, 1, true) returning id::text`,
+          [x.ciudad ?? null, x.tel, x.tpl ?? null, x.origen.kind, x.origen.id, estado === 'sin_proveedor' ? 'sin_proveedor' : 'pendiente'])).rows[0].id;
+        const pasos = { enviado: ['enviado'], entregado: ['enviado', 'entregado'], fallo: ['fallo'], vencido: ['vencido'], reintento: ['reintento'] }[estado] ?? [];
+        for (const e of pasos) await X.suelta(`update sms_outbox set status = $2, next_at = case when $2 = 'reintento' then now() + interval '5 minutes' end where id = $1::bigint`, [id, e]);
+      }
+      return { id: String(SMS.length), estado };
+    } } });
   M = cargar('apps/web/lib/mandao-cliente.ts', { './db': X.B, './mandao-gente': G, './repartidor-dinero': RD, './reparto-envios': E, './reparto-tarifas': T, './ruta-servidor': {},
     './pagos/pasarela': { pasarela: PAS }, './repartidor-ofertas': X.D, './mandao-avisos': AV,
     './avisos': { avisar: async (...a) => { AVISOS.push(a); return true; } } });
+  // 9w-12j1 · Las alertas de dinero del barrido del Mandao (retenciones por vencer) se anotan en ALERTAS (una por sujeto, como money_alerts); CERRADAS, las
+  // que se cierran solas.
+  const ALERTAS = [], CERRADAS = [];
+  const DA = { alertar: async (kind, sujeto, x) => { if (ALERTAS.some((a) => a.kind === kind && a.sujeto === sujeto)) return false; ALERTAS.push({ kind, sujeto, x }); return true; },
+    alertarOReabrir: async (kind, sujeto, x) => { ALERTAS.push({ kind, sujeto, x }); return true; }, alertarOtroMonto: async () => {},
+    cerrarAlertaSola: async (kind, sujeto, nota) => { CERRADAS.push({ kind, sujeto, nota }); return true; } };
   const MB = cargar('apps/web/lib/mandao-barrido.ts', { './db': X.B, './fotos-privadas': { borrarConVariantes: async (url) => { BORRADAS.push(url); } }, './medios': { mediosListos: () => !!H.medios },
-    './barrido-uno': cargar('apps/web/lib/barrido-uno.ts', { './db': X.B }), './mandao-cliente': M, './repartidor-dinero': RD });
+    './barrido-uno': cargar('apps/web/lib/barrido-uno.ts', { './db': X.B }), './mandao-cliente': M, './repartidor-dinero': RD, './dinero-alertas': DA,
+    './avisos': { avisar: async (...a) => { AVISOS.push(a); return true; } } });
 
   // Una dirección guardada de la persona (user_addresses), en ese punto.
   const casa = async (u, p = X.P.centro, calle = '118 E Broad St') => (await X.v1(`insert into user_addresses (user_id, label, street, apt, zip, city_id, is_default, geo, geo_quality)
@@ -108,7 +130,7 @@ async function montarMandao(X) {
   };
   // El token del link que salió por SMS (el texto lleva …/envio/<token>).
   const tokenDelSms = () => { const t = /\/envio\/([A-Za-z0-9_-]{22})/.exec(SMS[SMS.length - 1]?.texto ?? ''); return t ? t[1] : null; };
-  return { M, G, E, T, RD, AV, MB, PU, PAS, H, PAGOS, SMS, AVISOS, BORRADAS, pmDe, guardarTarjeta, LEJOS, LUGARES, casa, contacto, base, pedir, op, legs, cobros, capturar, cambiarTarifa, tokenDelSms };
+  return { M, G, E, T, RD, AV, MB, PU, PAS, H, PAGOS, SMS, AVISOS, BORRADAS, ALERTAS, CERRADAS, pmDe, guardarTarjeta, LEJOS, LUGARES, casa, contacto, base, pedir, op, legs, cobros, capturar, cambiarTarifa, tokenDelSms };
 }
 
 module.exports = { montarMandao, LEJOS };

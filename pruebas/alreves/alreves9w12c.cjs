@@ -19,7 +19,7 @@ const casos = [
   ['linkVistaPreviaNoAta', `${D}/EnvioLink.tsx`, '      if (hecho || document.visibilityState !== "visible") return;', '      if (hecho) return;', 'el link se abre aunque la página no esté a la vista'],
   // La tarjeta guardada.
   ['mandaoTarjetaGuardada', MC, "  if (!(await db().query(`select 1 from payment_methods where user_id = $1::uuid and stripe_pm_id = $2 and status = 'active'`, [userId, p.pm])).rowCount)\n    return no(\"Elige una de tus tarjetas guardadas.\", \"Choose one of your saved cards.\");\n", '', 'pedir con una tarjeta que no está guardada'],
-  ['mandaoTarjetaGuardada', MC, '  await cobrarYAbrir(String(opId), { fuera: true });', '  await cobrarYAbrir(String(opId));', 'la dirección de la otra persona cobra como si quien pidió estuviera'],
+  ['mandaoTarjetaGuardada', MC, ' = await cobrarYAbrir(String(opId), { fuera: true });', ' = await cobrarYAbrir(String(opId));', 'la dirección de la otra persona cobra como si quien pidió estuviera'],
   ['mandaoTarjetaGuardada', MC, '  const modo = o.fuera ? { fuera: true } : { guardar: true };', '  const modo = o.fuera ? { fuera: true } : {};', 'la retención en la app no deja la tarjeta lista para después'],
   ['mandaoTarjetaGuardada', P, 'guardarSiempre onClose', 'onClose', 'la pantalla deja pagar sin guardar la tarjeta'],
   // Los barridos del Mandao.

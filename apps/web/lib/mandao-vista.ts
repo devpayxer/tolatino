@@ -21,7 +21,7 @@ export const cuandoVentana = (v: { desde: string; hasta: string }) => {
 export const vistaGente = (c: Contacto): Gente => ({ id: c.id, nombre: c.nombre, apodo: c.comoLeDices || c.primero, tel: c.tel, calle: c.direccion ? `${c.direccion.calle}${c.direccion.apto ? `, ${c.direccion.apto}` : ""}` : null, conDireccion: !!c.direccion, lejos: c.lejos });
 const FASE: Record<EstadoMandao, Fase> = { esperando: "esperando", programado: "programado", buscando: "buscando", va_a_recoger: "recogiendo", recogiendo: "recogiendo", en_camino: "en_camino", volviendo: "volviendo", entregado: "entregado", devuelto: "devuelto", sin_repartidor: "sin_repartidor", cancelado: "cancelado" };
 export const faseDe = (e: EstadoMandao): Fase => FASE[e];
-export const vistaFila = (f: FilaSrv): FilaMandao => ({ numero: f.numero, que: f.que, fase: FASE[f.estado], para: f.origen ? `${f.origen.primero} → ${f.persona.primero}` : f.persona.primero, iniciales: (f.origen ?? f.persona).iniciales, total: usd(f.totalCents) });
+export const vistaFila = (f: FilaSrv): FilaMandao => ({ numero: f.numero, que: f.que, fase: FASE[f.estado], para: f.origen ? `${f.origen.primero} → ${f.persona.primero}` : f.persona.primero, iniciales: (f.origen ?? f.persona).iniciales, total: f.totalCents == null ? null : usd(f.totalCents) });
 export const vistaSemana = (s: CadaSemana): Semana => ({ id: s.id, que: `${s.que} · ${s.persona.primero}`, pausa: s.estado === "paused",
   cuando: { es: `Cada ${DIAS[s.dia]![0]} · ${ventanaTxt(s.desde, s.hasta)}`, en: `Every ${DIAS[s.dia]![1]} · ${ventanaTxt(s.desde, s.hasta)}` } });
 
@@ -75,7 +75,7 @@ export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao
     calificado: s.calificar.hecho ? { estrellas: s.calificar.hecho.estrellas } : null, puedeCalificar: s.calificar.se,
     cancelar: s.cancelar.se ? { cargoCents: s.cancelar.cargoCents, cargo: s.cancelar.cargoCents ? usd(s.cancelar.cargoCents) : null } : null,
     semana: s.cadaSemana && s.cadaSemana.estado === "active" ? { id: s.cadaSemana.id } : null, link: s.esperaLink, retenido: s.retenido, puedeSemana: s.estado === "programado" && !s.cadaSemana,
-    cancelarPorQue: porQueGratis(s.cancelar), linkVivo: s.esperaLink && s.link === "vivo", linkNo: s.esperaLink ? s.linkNo : null,
+    cancelarPorQue: porQueGratis(s.cancelar), linkVivo: s.esperaLink && s.link === "vivo", linkNo: s.esperaLink ? s.linkNo : null, linkSms: s.esperaLink ? s.linkSms : null,
     otraVez: !s.sinRepartidor ? null : "no" in s.sinRepartidor ? { no: s.sinRepartidor.no }
       : { cents: s.sinRepartidor.precioCents, precio: usd(s.sinRepartidor.precioCents), programar: s.sinRepartidor.programar, hastaDia: new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(s.sinRepartidor.hastaDia)) } };
 }

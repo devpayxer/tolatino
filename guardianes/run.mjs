@@ -30501,6 +30501,114 @@ const guardianes = {
       falla(G, O, 0, "el aviso de la vuelta que nadie toma habla solo de la vuelta (a quien pidió y al negocio)");
   },
 
+  /* 5 dic (9w-12j1) · mandaoVueltaSinIda: ida y vuelta con la ida en «nadie lo tomó»: la vuelta (tramo 2, programado) suelta lo retenido (antes quedaba hasta
+     que Stripe lo vencía, ~7 días). El barrido lo hace a los 2 minutos (soltarVueltaSinIda, bajo el candado de los tramos, marca soltar:0 antes de soltar
+     fuera de la transacción); «Intentar de nuevo»/«Programarlo» de la ida vuelven a retener la vuelta ANTES que la ida (su precio en el botón, su tarifa
+     vigente, nunca lo que se está soltando) y, si el intento no pasa, la sueltan ya. Al revés: alreves9w12j1. */
+  mandaoVueltaSinIda() {
+    const G = "mandaoVueltaSinIda", M = "apps/web/lib/mandao-cliente.ts", B = "apps/web/lib/mandao-barrido.ts";
+    for (const f of [M, B]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const m = sinComent(M), sv = cuerpoFn(m, "soltarVueltaSinIda"), ro = cuerpoFn(m, "retenerOtraVez"), po = cuerpoFn(m, "precioOtraVez"), ri = cuerpoFn(m, "reintentarMandao");
+    if (!/from delivery_legs where operation_id = \$1::bigint order by seq for update/.test(sv) || !/uno\.s !== "no_driver" \|\| dos\.s !== "scheduled" \|\| \(!ya && !uno\.quieta\)/.test(sv)
+      || !/update leg_charges set failure_code = 'soltar:0' where leg_id = \$1::bigint and kind = 'leg'/.test(sv) || !/if \(await soltarCobro\(id\)\)/.test(sv))
+      falla(G, M, 0, "soltarVueltaSinIda: bajo el candado (ida en «nadie lo tomó», vuelta programada), marca y después suelta por la regla de las sueltas");
+    const iV = ro.indexOf("llave: kv,"), iL = ro.indexOf("llave: k.leg,");
+    if (iV < 0 || iL < 0 || iV > iL || !/if \(x\.vta && !x\.vta\.guardada\)/.test(ro)) falla(G, M, 0, "retenerOtraVez: la vuelta soltada se retiene otra vez, ANTES que la ida");
+    if (!/cents: l\.precio \+ propinaDe\(x\) \+ vueltaDe\(x\)/.test(po) || !/if \(v\?\.soltando\) return no\(/.test(po) || !/if \(!v\.tarifaOk\) return no\(/.test(po))
+      falla(G, M, 0, "precioOtraVez: la vuelta va en el precio, con su tarifa vigente y nunca con lo que se está soltando");
+    if (!/if \(x\.vta\) await soltarVueltaSinIda\(x\.op, true\)/.test(ri)) falla(G, M, 0, "reintentarMandao: si el intento no pasa, la vuelta que alcanzó a retener se suelta ya");
+    if (!/'guardada', exists \(select 1 from leg_charges c where c\.leg_id = v\.id and c\.kind = 'leg' and not c\.after_delivery and c\.status = 'held' and c\.failure_code is null\s+and c\.idem_key not like 'tramo:mdo-otra:%'\)/.test(cuerpoFn(m, "sinRepDe")))
+      falla(G, M, 0, "sinRepDe: solo la retención de al pedir de la vuelta se queda (la de un «otra vez» no cambia el precio a medias)");
+    const b = cuerpoFn(sinComent(B), "barrerMandao");
+    if (!/u\.seq = 1 and u\.status = 'no_driver' and u\.status_at < now\(\) - interval '2 minutes' and d\.status = 'scheduled'/.test(b) || !/M\.soltarVueltaSinIda\(x\.op\)/.test(b))
+      falla(G, B, 0, "barrerMandao: la vuelta de una ida que nadie tomó (2 minutos) suelta lo retenido");
+  },
+
+  /* 5 dic (9w-12j1) · mandaoVerificacionVencida: la verificación del banco (3DS) que nadie terminó no deja un Mandao en pie sin retención. Al pedir, la
+     pantalla recibe la verificación (mPedir la pasa; V.pide vuelve a pedir con la misma clave; la hoja va en el marco, también en el asistente). La que
+     vence: el barrido (verificacionVencida) cancela sin cargo lo que no salió (programado: «Programarlo» o al pedir), devuelve a «nadie lo tomó» el intento
+     a medias, o suelta ese cobro. Fuera de sesión (la dirección que pone la otra persona) se cancela en el acto. Al revés: alreves9w12j1. */
+  mandaoVerificacionVencida() {
+    const G = "mandaoVerificacionVencida", M = "apps/web/lib/mandao-cliente.ts", B = "apps/web/lib/mandao-barrido.ts", A = "apps/web/app/(app)/mandao/acciones.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx";
+    for (const f of [M, B, A, P]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const m = sinComent(M), vv = cuerpoFn(m, "verificacionVencida"), td = cuerpoFn(m, "trasLaDireccion");
+    if (!/not exists \(select 1 from payment_actions a where a\.base_idem = 'tramo-' \|\| c\.id and a\.expires_at > now\(\) - interval '2 minutes'\)/.test(vv)
+      || !/order by seq for update/.test(vv) || !/tramo_mover\(\$1::bigint, 'cancelled', null, 'system'/.test(vv) || !/tramo_mover\(\$1::bigint, 'no_driver', null, 'system'/.test(vv)
+      || !/await soltarCobro\(id\)/.test(vv) || !/"mandao_cancelado"/.test(vv))
+      falla(G, M, 0, "verificacionVencida: bajo candado, solo con todas sus verificaciones vencidas; cancela sin cargo lo que no salió, devuelve el intento a «nadie lo tomó» y suelta");
+    if (!/if \(r\.ok && r\.verificando\) \{/.test(td) || (cuerpoFn(sinComent(M), "cobrarYAbrir").match(/verificar: r\.verificar, verificando: true \}/g) ?? []).length !== 2 || !/await cancelarPorSistema\(y\.tramos, /.test(td)) falla(G, M, 0, "trasLaDireccion: fuera de sesión, «verificar» cancela sin cargo en el acto");
+    const b = cuerpoFn(sinComent(B), "barrerMandao");
+    if (!/c\.status = 'pending' and c\.pi is not null and c\.kind in \('leg', 'tip'\) and not c\.after_delivery and s\.service = 'mandao'/.test(b) || !/M\.verificacionVencida\(x\.id\)/.test(b))
+      falla(G, B, 0, "barrerMandao: la verificación vencida de un cobro del Mandao se resuelve");
+    if (!/\.\.\.\(r\.verificar \? \{ verificar: r\.verificar \} : \{\}\)/.test(cuerpoFn(sinComent(A), "mPedir"))) falla(G, A, 0, "mPedir pasa la verificación del banco a la pantalla");
+    const p = sinComent(P), iPide = p.indexOf("if (V.pide(r, pedir)) return;"), iOk = p.indexOf("if (r.ok) { clave.current = uuid();");
+    if (iPide < 0 || iOk < 0 || iPide > iOk) falla(G, P, 0, "pedir: si el banco pide verificar, la hoja y otra vez con la MISMA clave (antes de cambiarla)");
+    if (!/\{V\.hoja\}\s+\{aviso \?/.test(p)) falla(G, P, 0, "la hoja del banco va en el marco (también en el asistente, al pedir)");
+  },
+
+  /* 5 dic (9w-12j1) · mandaoProgramarVentanaTope: «Programarlo» acota el largo de la ventana (Configuración › Repartidor, mandao_programar_ventana_max_min,
+     con límites 30–120, de fábrica 120); la base lo exige (mandao_programar) y la app lo dice en palabras antes. Al revés: alreves9w12j1. */
+  mandaoProgramarVentanaTope() {
+    const G = "mandaoProgramarVentanaTope", MIG = "packages/db/migrations", M = "apps/web/lib/mandao-cliente.ts", C = "apps/web/lib/config.ts";
+    const todo = readdirSync(MIG).filter((f) => f.endsWith(".sql")).map((f) => readFileSync(join(MIG, f), "utf8")).join("\n");
+    if (!/\('mandao_programar_ventana_max_min', 30, 120, 120, /.test(todo)) falla(G, MIG, 0, "la clave mandao_programar_ventana_max_min (30–120, de fábrica 120)");
+    const pr = ultimaFn("mandao_programar").replace(/--.*$/gm, "");
+    if (!/if p_hasta - p_desde > make_interval\(mins => cfg_int\('mandao_programar_ventana_max_min'\)\) then\s+raise exception 'mandao: la ventana es de hasta/.test(pr))
+      falla(G, MIG, 0, "mandao_programar: la ventana no pasa de su tope de Configuración");
+    if (!/cfg_int\('mandao_programar_ventana_max_min'\)/.test(cuerpoFn(sinComent(M), "programarMandao")) || !/if \(h\.getTime\(\) - d\.getTime\(\) > max \* 60_000\) return no\(/.test(cuerpoFn(sinComent(M), "programarMandao")))
+      falla(G, M, 0, "programarMandao: la ventana más larga que el tope se dice en palabras");
+    if (!/"mandao_programar_ventana_max_min"/.test(readFileSync(C, "utf8"))) falla(G, C, 0, "la clave en ClaveConfig");
+  },
+
+  /* 5 dic (9w-12j1) · mandaoSmsDiceLaVerdad: el SMS del link dice lo que de verdad pasó. mandarLinkSms devuelve su estado (atado a su Mandao: origen
+     mandao:<operación>); «Reenviar link» con el SMS fallido dice que no le llegó; el seguimiento, con el link vivo y su SMS fallido, lo dice (linkNo) y la
+     pantalla solo dice «Le llegó» si el proveedor lo confirmó (antes: «Le llegó el link por WhatsApp» siempre). Al revés: alreves9w12j1. */
+  mandaoSmsDiceLaVerdad() {
+    const G = "mandaoSmsDiceLaVerdad", AV = "apps/web/lib/mandao-avisos.ts", M = "apps/web/lib/mandao-cliente.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx";
+    for (const f of [AV, M, P]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const ms = cuerpoFn(sinComent(AV), "mandarLinkSms");
+    if (!/origen: \{ kind: "telefono", id: `mandao:\$\{opId\}` \}/.test(ms) || !/return r\?\.estado \?\? false;/.test(ms)) falla(G, AV, 0, "mandarLinkSms: atado a su Mandao y devuelve lo que pasó con el SMS");
+    const m = sinComent(M);
+    if (!/if \(sms === "fallo" \|\| sms === "vencido"\) return \{ ok: false, msg: LINK_SMS_FALLO \};/.test(cuerpoFn(m, "mandarLink"))) falla(G, M, 0, "mandarLink: el SMS fallido no es «listo»");
+    const sg = cuerpoFn(m, "seguimientoMandao");
+    if (!/x\.linkEstado === "vivo" \? \(linkSms === "fallo" \? LINK_SMS_FALLO : null\)/.test(sg)) falla(G, M, 0, "seguimientoMandao: con el link vivo y su SMS fallido, se dice");
+    if (!/x\.origin_kind = 'telefono' and x\.origin_id = 'mandao:' \|\| s\.operation_id and x\.tpl = 'mandao_link' order by x\.id desc limit 1/.test(cuerpoFn(m, "extraDe"))) falla(G, M, 0, "extraDe: el estado del último SMS del link de ESE Mandao");
+    const p = sinComent(P);
+    if (/Le llegó el link por WhatsApp/.test(p) || !/s\.linkVivo \? \(s\.linkSms === "entregado" \? E2\("Le llegó el link por mensaje"/.test(p)) falla(G, P, 0, "«Le llegó» solo si el proveedor lo confirmó");
+  },
+
+  /* 5 dic (9w-12j1) · mandaoSinCobroNoCero: «Tus Mandaos» dice «Sin cobro» (ES/EN) en el que no tiene nada retenido ni cobrado (nadie lo tomó y se soltó, o
+     se canceló sin cargo), nunca «$0». Al revés: alreves9w12j1. */
+  mandaoSinCobroNoCero() {
+    const G = "mandaoSinCobroNoCero", M = "apps/web/lib/mandao-cliente.ts", V = "apps/web/lib/mandao-vista.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx";
+    if (!/\(select case when count\(\*\) > 0 then sum\(c\.amount_cents - c\.refunded_cents\)::int end from delivery_legs l join leg_charges c on c\.leg_id = l\.id/.test(readFileSync(M, "utf8")))
+      falla(G, M, 0, "FILA: sin nada retenido ni cobrado, el total es null (no 0)");
+    if (!/total: f\.totalCents == null \? null : usd\(f\.totalCents\)/.test(readFileSync(V, "utf8"))) falla(G, V, 0, "vistaFila: null sigue null (no «$0»)");
+    if (!/: <span data-sin-cobro [^>]*>\{E2\("Sin cobro", "No charge"\)\}<\/span>\}/.test(readFileSync(P, "utf8"))) falla(G, P, 0, "la fila dice «Sin cobro» / «No charge»");
+  },
+
+  /* 5 dic (9w-12j1) · mandaoCancelarDiceLoCobrado: «Cancelar» responde con lo COBRADO de verdad (la suma de cada cobro que salió), no con el cargo de la
+     primera lectura (sin candado: el repartidor pudo alejarse y la cancelación salir gratis). Al revés: alreves9w12j1. */
+  mandaoCancelarDiceLoCobrado() {
+    const G = "mandaoCancelarDiceLoCobrado", M = "apps/web/lib/mandao-cliente.ts";
+    const c = cuerpoFn(sinComent(M), "cancelarMandao");
+    if (!/let cobrado = 0;/.test(c) || !/cobrado \+= c\.monto;/.test(c) || !/return \{ ok: true, cargoCents: cobrado \};/.test(c) || /return \{ ok: true, cargoCents: cargo \}/.test(c))
+      falla(G, M, 0, "cancelarMandao: la respuesta dice lo cobrado de verdad");
+  },
+
+  /* 5 dic (9w-12j1) · mandaoDineroNoSeQueda: lo que el barrido del Mandao no deja quieto (LAUNCH 9w-12h1): (a) lo retenido 6 días sin cobrarse alerta
+     (hold_stuck mdo-vence:<cobro>, una por cobro) antes de que Stripe lo venza a los 7, y se cierra sola cuando deja de estar retenido; (b) el cobro que
+     nunca llegó a Stripe (pendiente, sin intento ni failure_code) va a las 24 horas a la consulta por su dato (corte:sin_respuesta). Al revés: alreves9w12j1. */
+  mandaoDineroNoSeQueda() {
+    const G = "mandaoDineroNoSeQueda", B = "apps/web/lib/mandao-barrido.ts";
+    const t = sinComent(B), rv = cuerpoFn(t, "retencionesPorVencer"), b = cuerpoFn(t, "barrerMandao");
+    if (!/where c\.status = 'held' and c\.held_at < now\(\) - interval '6 days' and s\.service = 'mandao'/.test(rv) || !/DA\.alertar\("hold_stuck", `mdo-vence:\$\{c\.id\}`/.test(rv)
+      || !/DA\.cerrarAlertaSola\("hold_stuck", a\.sujeto/.test(rv)) falla(G, B, 0, "retencionesPorVencer: lo retenido 6 días alerta (una por cobro) y se cierra sola");
+    if (!/B\.uno\("retenciones por vencer", \(\) => retencionesPorVencer\(\)\)/.test(b)) falla(G, B, 0, "barrerMandao corre las retenciones por vencer");
+    if (!/update leg_charges set failure_code = 'corte:sin_respuesta'/.test(b) || !/c\.status = 'pending' and c\.pi is null and c\.failure_code is null and c\.created_at < now\(\) - interval '24 hours' and s\.service = 'mandao'/.test(b))
+      falla(G, B, 0, "barrerMandao: el cobro pendiente sin intento va a la consulta a las 24 horas");
+  },
+
 };
 
 /* 4 dic · `node --check` de cada archivo de la lista, de 4 en 4 en un solo proceso auxiliar (la pasada pide el resultado ya hecho, no una promesa). Devuelve

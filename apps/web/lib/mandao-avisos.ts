@@ -2,6 +2,7 @@ import "server-only";
 import { descifrar, huella } from "./cifrado";
 import { db } from "./db";
 import { destinoEEUU } from "./llamada-puente";
+import type { EstadoSms } from "./sms";
 
 /* 9w-11s · El SMS con el link de la otra persona de un Mandao (plan §5.3: «Llega por WhatsApp o SMS»; mensaje pagado, PLAN §8). El ÚNICO archivo que
    descifra el teléfono de la otra persona de un envío para mandarle algo (guardianes telefonoNuncaSale y privacidadSalud): lo lee por
@@ -43,8 +44,11 @@ export function nombreParaSms(de: string | null | undefined): string {
   return w.length >= 2 ? w.charAt(0).toLocaleUpperCase("es") + w.slice(1).toLocaleLowerCase("es") : "Alguien";
 }
 
-export async function mandarLinkSms(userId: string, opId: string, ruta: string, de: string, ciudad: string): Promise<boolean> {
-  if (!/^\/envio\/[A-Za-z0-9_-]{22}$/.test(ruta)) return false;
+/* 9w-12j1 · Devuelve lo que de verdad pasó con el SMS (el estado de sms_outbox: «fallo» o «vencido» = no le llegó), o false si no salió (sin teléfono de
+   EE. UU., o no se pudo dejar en la cola). El SMS queda atado a su Mandao (origen «telefono», mandao:<operación>): el seguimiento dice su estado (si le
+   llegó, si sigue en camino o si falló), nunca «Le llegó» sin saberlo. false = no salió. Guardián mandaoSmsDiceLaVerdad. */
+export async function mandarLinkSms(userId: string, opId: string, ruta: string, de: string, ciudad: string): Promise<EstadoSms | false> {
+  if (!/^\/envio\/[A-Za-z0-9_-]{22}$/.test(ruta) || !/^\d{1,18}$/.test(String(opId))) return false;
   const enc = (await db().query<{ t: Buffer | null }>(`select mandao_telefono_para_link($1::uuid, $2::bigint) as t`, [userId, opId])).rows[0]?.t ?? null;
   const tel = descifrar(enc);
   if (!tel || !destinoEEUU(tel)) return false;
@@ -55,6 +59,6 @@ export async function mandarLinkSms(userId: string, opId: string, ruta: string, 
   const llenar = (x: string | undefined, f: string) => ((x && x.includes("{enlace}") ? x : f).replace(/\{quien\}/g, quien).replace(/\{enlace\}/g, enlace));
   const es = llenar(t?.es, FABRICA.es), en = llenar(t?.en, FABRICA.en).replace(` ${enlace}`, "").replace(/:\s*$/, ".");
   const { enviarSms } = await import("./sms");
-  const r = await enviarSms({ tel, ciudad, tpl: "mandao_link", origen: { kind: "telefono", id: null }, texto: `${es}\n\n${en}\n\nSTOP para salir / to opt out` });
-  return !!r;
+  const r = await enviarSms({ tel, ciudad, tpl: "mandao_link", origen: { kind: "telefono", id: `mandao:${opId}` }, texto: `${es}\n\n${en}\n\nSTOP para salir / to opt out` });
+  return r?.estado ?? false;
 }

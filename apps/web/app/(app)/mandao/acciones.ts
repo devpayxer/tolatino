@@ -71,7 +71,8 @@ export async function mPedir(e: Entrada): Promise<Pedido> {
     repetir: !!e.semana && e.cuando === "later", clave: UU.test(String(e.clave ?? "")) ? e.clave : uuid() };
   const r = await pedirMandao(u.id, p);
   // 9w-12i2 · El Mandao quedó pedido pero su link no salió (el tope de SMS se llenó entre el chequeo y el link): se dice por qué (guardián mandaoLinkNoSalio).
-  if (r.ok) return { ok: true, numero: r.numero, ...(r.linkNo ? { linkNo: r.linkNo } : {}) };
+  // 9w-12j1 · Y si el banco pide verificar, la pantalla lo recibe (abre la hoja del banco y vuelve a pedir con la MISMA clave: el mismo Mandao).
+  if (r.ok) return { ok: true, numero: r.numero, ...(r.linkNo ? { linkNo: r.linkNo } : {}), ...(r.verificar ? { verificar: r.verificar } : {}) };
   return { ok: false, msg: r.msg, ...("recotizar" in r && r.recotizar ? { precioCambio: vistaCot(r.recotizar) } : {}) };
 }
 export async function mCancelar(numero: string, cargoVistoCents: number): Promise<{ ok: true; msg: Bi } | { ok: false; msg: Bi }> {
