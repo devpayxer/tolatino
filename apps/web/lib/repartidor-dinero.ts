@@ -80,20 +80,23 @@ export type Retenido = { ok: true; cobro: string; monto: number; estado: "reteni
 /* Retener lo de un tramo (o su propina, su vuelta o su cancelación). Primero la intención en el libro (leg_charges 'pending', con su llave: la misma llave
    es el mismo cobro), luego Stripe (retenerPlataforma, idem tramo-<cobro>). Montos: los pone la base desde la cotización; la propina, su monto (entero al
    repartidor). Lo llaman el pedido de comida con independiente (9w-4), Envíos y Mandao (9w-10, 9w-11). */
+/* 9w-11s · `despues`: la propina de DESPUÉS de entregar (calificar con «más propina»; leg_charges.after_delivery, 0277): solo propina, solo de un tramo
+   entregado (la base lo impone) y convive con la de al pedir (un cobro vivo por tramo, tipo y momento). */
 export async function retenerTramo(x: { tramo: string | number; clase: ClaseCobro; quien: string; pm: string; llave: string; cotizacion?: string | number | null;
-  operacion?: string | number | null; propinaCents?: number; cliente?: string | null }): Promise<Retenido> {
+  operacion?: string | number | null; propinaCents?: number; cliente?: string | null; despues?: boolean }): Promise<Retenido> {
   const tramo = String(x.tramo);
   if (!ID.test(tramo) || !UUID.test(x.quien) || !/^[A-Za-z0-9:_-]{3,120}$/.test(x.llave)) return no("Faltan datos del envío.", "Delivery details are missing.");
   if (x.clase === "tip" && !(Number.isInteger(x.propinaCents) && x.propinaCents! >= 1 && x.propinaCents! <= 20000)) return no(`La propina va de ${usd(1)} a ${usd(20000)}.`, `The tip goes from ${usd(1)} to ${usd(20000)}.`);
   if (x.clase !== "tip" && (x.cotizacion == null || !ID.test(String(x.cotizacion)))) return no("Falta el precio del envío.", "The delivery price is missing.");
+  if (x.despues && x.clase !== "tip") return no("Después de entregar solo va propina.", "After delivery only a tip can be added.");
   let fila: { id: string; monto: number; estado: string; pi: string | null; ciudad: string };
   try {
     fila = await tx(async (c) => {
       const ins = await c.query<{ id: string; monto: number; estado: string; pi: string | null; ciudad: string }>(
-        `insert into leg_charges (leg_id, kind, city_id, operation_id, payer_user, quote_id, amount_cents, driver_cents, platform_cents, transfer_group, idem_key, simulated)
-         values ($1::bigint, $2, null, $3::bigint, $4::uuid, $5::bigint, $6::int, $6::int, 0, null, $7, $8)
+        `insert into leg_charges (leg_id, kind, city_id, operation_id, payer_user, quote_id, amount_cents, driver_cents, platform_cents, transfer_group, idem_key, simulated, after_delivery)
+         values ($1::bigint, $2, null, $3::bigint, $4::uuid, $5::bigint, $6::int, $6::int, 0, null, $7, $8, $9)
          on conflict (idem_key) do nothing returning id::text, amount_cents as monto, status as estado, pi, city_id as ciudad`,
-        [tramo, x.clase, x.operacion == null ? null : String(x.operacion), x.quien, x.clase === "tip" ? null : String(x.cotizacion), x.clase === "tip" ? x.propinaCents! : 1, `tramo:${x.llave}`, pasarela.modo() === "simulador"]);
+        [tramo, x.clase, x.operacion == null ? null : String(x.operacion), x.quien, x.clase === "tip" ? null : String(x.cotizacion), x.clase === "tip" ? x.propinaCents! : 1, `tramo:${x.llave}`, pasarela.modo() === "simulador", !!x.despues]);
       if (ins.rows[0]) return ins.rows[0];
       const ya = (await c.query<{ id: string; monto: number; estado: string; pi: string | null; ciudad: string; tramo: string; clase: string; quien: string }>(
         `select id::text, amount_cents as monto, status as estado, pi, city_id as ciudad, leg_id::text as tramo, kind as clase, payer_user::text as quien from leg_charges where idem_key = $1`, [`tramo:${x.llave}`])).rows[0]!;
@@ -252,8 +255,9 @@ async function asentarCobros(tramo: string): Promise<number> {
 
 /* Cancelación con el repartidor en camino (o la vuelta de lo que no se pudo entregar): su propio cargo, retenido y cobrado al momento, entero al
    repartidor (la base pone el monto de la tarifa de la cotización), y su asiento. */
-export async function cobrarAlRepartidor(x: { tramo: string | number; clase: "cancel" | "return"; quien: string; pm: string; llave: string; cotizacion: string | number; repartidor: string; cliente?: string | null }): Promise<{ ok: true; cobro: string; monto: number } | No> {
-  const r = await retenerTramo({ tramo: x.tramo, clase: x.clase, quien: x.quien, pm: x.pm, llave: x.llave, cotizacion: x.cotizacion, cliente: x.cliente });
+/* 9w-11s · `operacion`: la del tramo (el cargo queda en la operación, como el del viaje; sin ella, «Tus Mandaos» y los reportes por operación no lo ven). */
+export async function cobrarAlRepartidor(x: { tramo: string | number; clase: "cancel" | "return"; quien: string; pm: string; llave: string; cotizacion: string | number; repartidor: string; cliente?: string | null; operacion?: string | number | null }): Promise<{ ok: true; cobro: string; monto: number } | No> {
+  const r = await retenerTramo({ tramo: x.tramo, clase: x.clase, quien: x.quien, pm: x.pm, llave: x.llave, cotizacion: x.cotizacion, cliente: x.cliente, operacion: x.operacion ?? null });
   if (!r.ok) return r;
   if (r.estado !== "retenido") return no("El banco pide verificar este cobro.", "The bank asks to verify this charge.");
   const c = await cobrarTramo(r.cobro, x.repartidor);
