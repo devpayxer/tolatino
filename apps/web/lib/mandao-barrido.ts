@@ -10,6 +10,8 @@ import { mediosListos } from "./medios";
       (repartidor-dinero.ts › capturasTramoAlLibro, «pagosRepartidor»).
    4. La foto de lo que mandas que ningún Mandao tomó (se subió y no se pidió) sale del almacén a las 24 horas (purgarFotosSinMandao); la que sí, queda
       de su operación y la purga purgarFotosEntrega (repartidor-barrido.ts) a los días de Configuración.
+   5. El Mandao programado de una cuenta que se está borrando (revisión de 9w-12e): al llegar su ventana, o vencidos los 30 días, se cancela sin cargo y
+      se suelta lo retenido (cancelarDeCuentasEnBorrado). Guardián mandaoDeCuentaEnBorrado (al revés: alreves9w12e).
    Guardián mandaoBarridos (al revés: alreves9w12c). */
 
 /* 9w-12c · La captura del cobro del Mandao al «Recogí» (LAUNCH «Captura del cobro del Mandao al Recogí»; plan §2.4: se retiene al pedir y se cobra al
@@ -65,6 +67,25 @@ export async function purgarFotosSinMandao(): Promise<number> {
   return n;
 }
 
+/* Revisión de 9w-12e · Lo programado de una cuenta que pidió borrarse (users.delete_at) no sale: despacho_programados se lo salta (0287) y aquí se cancela
+   sin cargo, soltando lo retenido, cuando llega su ventana (la misma antelación del despacho) o cuando vencen los 30 días (la purga espera a que ese
+   viaje ya no necesite la dirección: 0286). Antes de la ventana, dentro de los 30 días, no se toca: si la persona cancela el borrado, su Mandao sigue.
+   Solo el Mandao: el Envío de un negocio es del negocio. Devuelve cuántos canceló. */
+export async function cancelarDeCuentasEnBorrado(): Promise<number> {
+  const U = await import("./barrido-uno"), B = new U.Fallos("mandaoDeBorrado");
+  const M = await import("./mandao-cliente");
+  let n = 0;
+  await U.porTandas(B, 200, async (vistos) => (await db().query<{ id: string }>(
+    `select s.operation_id::text as id from delivery_legs l join shipments s on s.operation_id = l.operation_id join operations o on o.id = s.operation_id
+       join users u on u.id = s.requested_by
+      where l.status = 'scheduled' and l.seq = 1 and s.service = 'mandao' and o.status = 'confirmed' and u.delete_at is not null
+        and (u.delete_at <= now() or (l.quote_id is not null and s.window_start is not null and s.window_start <= now() + make_interval(mins => cfg_int('despacho_programado_min'))))
+        and not (s.operation_id = any($1::bigint[]))
+      order by s.operation_id limit 200`, [vistos])).rows, (x) => x.id, async (x) => { if (await M.cancelarPorBorrado(x.id)) n++; });
+  B.fin();
+  return n;
+}
+
 export async function barrerMandao(): Promise<void> {
   const U = await import("./barrido-uno"), B = new U.Fallos("mandao");
   const M = await import("./mandao-cliente");
@@ -94,5 +115,7 @@ export async function barrerMandao(): Promise<void> {
   await B.cada(R, (x) => `recogido ${x.leg}`, (x) => capturarAlRecoger(x.leg));
   // 4. Las fotos que ningún Mandao tomó.
   await B.uno("fotos", () => purgarFotosSinMandao());
+  // 5. Lo programado de una cuenta que se está borrando: no sale ni se cobra.
+  await B.uno("deBorrado", () => cancelarDeCuentasEnBorrado());
   B.fin();
 }

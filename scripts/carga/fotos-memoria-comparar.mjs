@@ -36,7 +36,10 @@ const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(`--
 const REF = opt("ref", null), SEMILLA = Number(opt("semilla", "1")), CAMBIO = opt("cambio", null);
 if (CAMBIO !== null && CAMBIO !== "persona") { console.error("--cambio: el único cambio de resultado que esta herramienta conoce es «persona» (0263)"); process.exit(2); }
 if (!REF) { console.error("falta --ref <commit> (el código anterior contra el que se compara)"); process.exit(2); }
-const URL = process.env.DATABASE_URL ?? "";
+// 5 dic (9w-12e) · La URL, por la regla de las pruebas (base-explicita.cjs › urlDeLaBase): en un worktree, solo la de SU base.
+const BASE = require("../../pruebas/lib/base-explicita.cjs");
+let URL = "";
+try { URL = BASE.urlDeLaBase(process.env, BASE.esWorktree(RAIZ)); } catch (e) { console.error(e.message); process.exit(2); }
 if (!/@(127\.0\.0\.1|localhost)(:\d+)?\//.test(URL)) { console.error("DATABASE_URL tiene que ser una base local y desechable"); process.exit(2); }
 
 // Lo que memoria no usa va de mentira; fotos-decision.ts (memoriaDe) es el real, del árbol o del commit.

@@ -381,6 +381,8 @@ async function base() {
 
 // ── B. Los guardianes ──
 const MIG = 'packages/db/migrations/0270_envios_mandao_tramos.sql', ATAR = require('../lib/ultima-fn.cjs').archivoUltimaFn('tramo_atar_cotizacion'), M71 = 'packages/db/migrations/0271_despacho_tramos.sql', LE = 'apps/web/lib/reparto-envios.ts', TE = 'apps/web/lib/repartidor-terminos.ts';
+// 9w-12e · delivery_legs_antes la redefine 0286 (la retención del viaje): los casos que la rompen van a su ÚLTIMA definición.
+const LA = require('../lib/ultima-fn.cjs').archivoUltimaFn('delivery_legs_antes');
 const ANCLA = 'const ENTORNO = process.env.TOLATINO_ENTORNO ?? "pruebas";';
 const extra = (q) => `${ANCLA}\nexport const sembrado = () => \`${q}\`;`;
 const FIN = '  return n ? { ok: true } : no("Eso ya no está.", "That\'s no longer there.");\n}\n';
@@ -390,9 +392,9 @@ const extraTE = (q) => `${ANCLA_TE}\nexport const sembrado = () => \`${q}\`;`;
 // [guardián, forma, archivo, texto a cambiar, defecto, debe caer]
 const casos = [
   ['tramoConEstadoValido', 'un paso que no existe (de recogido a entregado sin llegar)', MIG, "    ('picked_up', 'at_dropoff'),", "    ('picked_up', 'at_dropoff'), ('picked_up', 'delivered'),", true],
-  ['tramoConEstadoValido', 'el estado sin la marca de tramo_mover', MIG, "  if current_setting('tl.tramo_mover', true) is distinct from '1' then raise exception 'tramo: el estado lo cambia tramo_mover'; end if;\n", '', true],
-  ['tramoConEstadoValido', '«Recogí» sin la foto', MIG, "  if new.status = 'picked_up' and not exists", "  if false and new.status = 'picked_up' and not exists", true],
-  ['tramoConEstadoValido', 'volver sin esperar 5 minutos', MIG, "old.at_dropoff_at > now() - interval '5 minutes'", "old.at_dropoff_at > now()", true],
+  ['tramoConEstadoValido', 'el estado sin la marca de tramo_mover', LA, "  if current_setting('tl.tramo_mover', true) is distinct from '1' then raise exception 'tramo: el estado lo cambia tramo_mover'; end if;\n", '', true],
+  ['tramoConEstadoValido', '«Recogí» sin la foto', LA, "  if new.status = 'picked_up' and not exists", "  if false and new.status = 'picked_up' and not exists", true],
+  ['tramoConEstadoValido', 'volver sin esperar 5 minutos', LA, "old.at_dropoff_at > now() - interval '5 minutes'", "old.at_dropoff_at > now()", true],
   ['tramoConEstadoValido', 'el código mueve el tramo a mano', LE, ANCLA, extra("update delivery_legs set status = 'delivered' where id = $1"), true],
   ['tramoConEstadoValido', 'otro archivo enciende la marca', TE, ANCLA_TE, extraTE("select set_config('tl.tramo_mover', '1', true)"), true],
   ['tramoConEstadoValido', 'un paso sin su evento', MIG, '  if new.status is not distinct from old.status then return null; end if;\n  pto :=', '  return null;\n  pto :=', true],
@@ -445,7 +447,7 @@ const casos = [
   ['tramoConEstadoValido', 'el repartidor elige «en la puerta» (se salta el código)', MIG, "p_role not in ('requester', 'counterpart', 'business', 'admin') then raise", "p_role not in ('requester', 'counterpart', 'business', 'admin', 'driver') then raise", true],
   ['tramoConEstadoValido', 'la base no ata al repartidor con su tramo', MIG, "  if p_role = 'driver' and p_actor is distinct from", "  if false and p_role = 'driver' and p_actor is distinct from", true],
   ['tramoConEstadoValido', 'el repartidor cancela el envío en camino', MIG, "  if p_role = 'driver' and p_to = 'cancelled' and l.status <> 'at_pickup' then", "  if p_role = 'driver' and p_to = 'cancelled' and l.status not in ('accepted', 'at_pickup') then", true],
-  ['tramoConEstadoValido', 'el modo se cambia a mano, sin la marca', MIG, "  if new.delivery_mode is distinct from old.delivery_mode and current_setting('tl.tramo_modo', true) is distinct from '1' then", "  if false then", true],
+  ['tramoConEstadoValido', 'el modo se cambia a mano, sin la marca', LA, "  if new.delivery_mode is distinct from old.delivery_mode and current_setting('tl.tramo_modo', true) is distinct from '1' then", "  if false then", true],
   ['tramoConEstadoValido', 'el servidor deja que el repartidor elija el modo', LE, 'const ELIGE_MODO: Papel[] = ["requester", "business", "admin"];', 'const ELIGE_MODO: Papel[] = ["requester", "business", "admin", "driver"];', true],
   ['tramoConEstadoValido', 'el servidor ignora el modo en vez de rechazarlo', LE, '  if (o.modo != null && !ELIGE_MODO.includes(quien.papel)) return no(', '  if (false && o.modo != null && !ELIGE_MODO.includes(quien.papel)) return no(', true],
   ['tramoConEstadoValido', 'la prueba pone el modo como sistema (lo que tapó el hallazgo)', 'pruebas/lib/envios-prueba.cjs', "papel: 'system' }, leg, 'searching');", "papel: 'system' }, leg, 'searching', { modo: 'door' });", true],

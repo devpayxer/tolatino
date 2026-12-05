@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { db } from "./db";
+import { db, tx } from "./db";
 import { usd } from "./dinero-comun";
 import * as GENTE from "./mandao-gente";
 import { asentarEntrega, cobrarAlRepartidor, retenerTramo, sinRepartidorDetalle } from "./repartidor-dinero";
@@ -201,6 +201,10 @@ export async function pedirMandao(userId: string, p: PedidoMandao): Promise<Pedi
   // La misma clave: el mismo Mandao (doble toque, red o la vuelta de la verificación del banco): se sigue donde quedó, sin volver a validar el precio.
   const ya = (await db().query<{ id: string; numero: string }>(`select id::text, number as numero from operations where user_id = $1::uuid and client_key = $2::uuid and kind = 'mandao'`, [userId, p.clave])).rows[0];
   if (ya) return seguir(userId, ya.id, ya.numero, !!p.repetir);
+  // Revisión de 9w-12e · Con el borrado de la cuenta pedido solo sale lo de «ahora»: lo que saldría después (programado, cada semana, o cuando la otra
+  // persona ponga su dirección) no se despacha ni se cobra (guardián mandaoDeCuentaEnBorrado), así que no se acepta.
+  if ((p.cuando !== "asap" || p.direccion === "laPone") && (await cuentaEnBorrado(userId)))
+    return NO_PROGRAMAR_BORRADO();
   // 9w-12c · Solo con una tarjeta GUARDADA de la persona (payment_methods: en Stripe, adjunta a su cliente al guardarla): la cancelación con cargo, la propina
   // de después, el «cada semana» y la dirección que pone la otra persona se cobran después con esa misma tarjeta (guardián mandaoTarjetaGuardada).
   if (!(await db().query(`select 1 from payment_methods where user_id = $1::uuid and stripe_pm_id = $2 and status = 'active'`, [userId, p.pm])).rowCount)
@@ -271,14 +275,24 @@ async function clienteStripe(userId: string): Promise<string | null> {
   try { return await (await import("./pagos/pasarela")).pasarela.cliente(userId); } catch { return null; }
 }
 
+/* Revisión de 9w-12e · ¿La persona pidió borrar su cuenta (users.delete_at; su status sigue 'active' los 30 días)? Su Mandao programado o de cada semana
+   no se despacha ni se cobra (guardián mandaoDeCuentaEnBorrado; al revés: alreves9w12e). */
+async function cuentaEnBorrado(userId: string): Promise<boolean> {
+  return !!(await db().query(`select 1 from users where id = $1::uuid and delete_at is not null`, [userId])).rowCount;
+}
+const NO_PROGRAMAR_BORRADO = (): No => no("Tu cuenta se está borrando. Cancela el borrado en Mi cuenta para programar un Mandao.", "Your account is being deleted. Cancel the deletion in My account to schedule a Mandao.");
+const NOTA_BORRADO = "La cuenta de quien lo pidió se está borrando";
+const NO_BORRADO = (): No & { borrado: true } => ({ ...no("Ese Mandao se canceló sin cargo: la cuenta de quien lo pidió se está borrando.", "That Mandao was canceled at no charge: the account that ordered it is being deleted."), borrado: true });
+const NO_COBRA_BORRADO = (): No & { borrado: true } => ({ ...no("No se cobró nada más: la cuenta de quien lo pidió se está borrando.", "Nothing more was charged: the account that ordered it is being deleted."), borrado: true });
+
 type Estado = "scheduled" | "waiting_counterpart" | "searching" | "offered" | "accepted" | "at_pickup" | "picked_up" | "at_dropoff" | "delivered" | "returning" | "returned" | "no_driver" | "cancelled";
 type TramoPago = { id: string; seq: number; estado: Estado; q: string | null; leg: boolean; tip: boolean };
 /* Lo del pago de un Mandao y sus tramos (una consulta). */
 async function pagoDe(opId: string) {
   return (await db().query<{ uid: string; op: string; numero: string; pm: string; cliente: string | null; propina: number; clave: string; cuando: string; estado: string; total: number;
-    tramos: TramoPago[] }>(
+    borrando: boolean; tramos: TramoPago[] }>(
     `select s.requested_by::text as uid, o.id::text as op, o.number as numero, m.pm, m.customer as cliente, m.tip_cents as propina, o.client_key::text as clave, s.when_mode as cuando,
-            o.status as estado, m.seen_cents as total,
+            o.status as estado, m.seen_cents as total, exists (select 1 from users u where u.id = s.requested_by and u.delete_at is not null) as borrando,
             (select jsonb_agg(jsonb_build_object('id', l.id::text, 'seq', l.seq, 'estado', l.status, 'q', l.quote_id::text,
                     'leg', exists (select 1 from leg_charges c where c.leg_id = l.id and c.kind = 'leg' and c.status in ('held', 'captured', 'partially_refunded', 'refunded')),
                     'tip', exists (select 1 from leg_charges c where c.leg_id = l.id and c.kind = 'tip' and not c.after_delivery and c.status in ('held', 'captured', 'partially_refunded', 'refunded')))
@@ -294,13 +308,21 @@ const ESTADO_PEDIDO = (e: Estado): Pedido["estado"] => (e === "waiting_counterpa
    de Stripe para lo de después (guardar → setup_future_usage «off_session»: una tarjeta nueva queda adjunta, y una ya guardada sigue igual); sin ella
    (`fuera`: el «cada semana» del barrido, la dirección que pone la otra persona por el link) va como cobro fuera de sesión (off_session), con esa
    tarjeta ya guardada. Una llave es siempre del mismo modo (Stripe exige lo mismo con la misma llave). */
-async function cobrarYAbrir(opId: string, o: { fuera?: boolean } = {}): Promise<{ ok: true; estado: Pedido["estado"]; totalCents: number; verificar?: unknown } | No> {
+async function cobrarYAbrir(opId: string, o: { fuera?: boolean } = {}): Promise<{ ok: true; estado: Pedido["estado"]; totalCents: number; verificar?: unknown } | (No & { borrado?: true })> {
   const modo = o.fuera ? { fuera: true } : { guardar: true };
   const m = await pagoDe(opId);
   if (!m) return NO_EXISTE();
   if (m.estado !== "confirmed") return m.estado === "cancelled" ? no("Ese Mandao se canceló. Pídelo otra vez.", "That Mandao was canceled. Order it again.") : NO_EXISTE();
   const uno = m.tramos[0]!;
   const falla = async (msg: Bi): Promise<No> => { await cancelarPorSistema(m.tramos, "El pago no pasó"); return { ok: false, msg }; };
+  // Revisión de 9w-12e · Fuera de sesión (el «cada semana», la dirección que pone la otra persona) nunca se retiene de una cuenta que se está borrando:
+  // el Mandao se cancela sin cargo y se suelta lo que hubiera retenido. Con el candado de cada tramo (cancelarSiBorra): si la persona canceló el borrado
+  // mientras tanto, se sigue y se retiene; si algún tramo ya salió, no se cancela ni se retiene nada más.
+  if (o.fuera && m.borrando) {
+    const b = await cancelarSiBorra(m.op);
+    if (b === "cancelado") return NO_BORRADO();
+    if (b === "salio") return NO_COBRA_BORRADO();
+  }
   for (const t of m.tramos) {
     if (!t.q || t.leg || t.estado !== "scheduled" && t.estado !== "waiting_counterpart") continue;
     const r = await retenerTramo({ tramo: t.id, clase: "leg", quien: m.uid, pm: m.pm, llave: `mdo:${m.clave}:${t.seq}`, cotizacion: t.q, operacion: m.op, cliente: m.cliente, ...modo });
@@ -333,6 +355,39 @@ async function cancelarPorSistema(tramos: { id: string; estado: Estado }[], nota
     if (!r.ok) break;
   }
   for (const t of tramos) await sinRepartidorDetalle(t.id).catch(() => null);
+}
+
+/* Revisión de 9w-12e · El Mandao programado (sin salir todavía) de una cuenta que se está borrando: se cancela sin cargo y se suelta lo retenido. Lo llama
+   el barrido (mandao-barrido.ts › cancelarDeCuentasEnBorrado) al llegar su ventana o al vencer los 30 días. true = quedó cancelado. */
+export async function cancelarPorBorrado(opId: string): Promise<boolean> {
+  return (await cancelarSiBorra(String(opId))) === "cancelado";
+}
+/* Revisión de 9w-12e (regla 14, segunda revisión) · Mirar y cancelar en UNA transacción, con el candado de cada tramo tomado ANTES de mirar (el orden del
+   repo: tramo y después oferta; aquí no hay oferta: lo programado no tiene). Antes se miraba sin candado y se cancelaba después: si en medio la persona
+   cancelaba el borrado, el despacho abría el tramo y un repartidor lo aceptaba, el sistema cancelaba un viaje con el repartidor en camino (la base lo
+   deja al sistema) y soltaba lo retenido de un viaje que seguía. Con el candado, nada mueve el tramo hasta que esto termina, y lo que se mira (cada
+   sentencia ve lo ya confirmado) es lo de ahora: la cuenta sigue en borrado, la operación sigue en pie y ningún tramo salió. Lo retenido se suelta
+   DESPUÉS de confirmar (Stripe fuera de la transacción) y solo de lo que esta llamada canceló. «sigue» = no toca (canceló el borrado, ya no está en pie
+   o no es un Mandao); «salio» = algún tramo ya salió (no se cancela). */
+async function cancelarSiBorra(op: string): Promise<"cancelado" | "sigue" | "salio"> {
+  if (!ID.test(op)) return "sigue";
+  const r = await tx(async (c): Promise<string[] | "sigue" | "salio"> => {
+    const L = (await c.query<{ id: string; s: Estado }>(`select id::text, status as s from delivery_legs where operation_id = $1::bigint order by seq for update`, [op])).rows;
+    const vivo = (await c.query(
+      `select 1 from shipments s join operations o on o.id = s.operation_id join users u on u.id = s.requested_by
+        where s.operation_id = $1::bigint and s.service = 'mandao' and o.status = 'confirmed' and u.delete_at is not null`, [op])).rowCount;
+    if (!vivo || !L.length) return "sigue";
+    if (L.some((t) => t.s !== "scheduled" && t.s !== "waiting_counterpart" && t.s !== "cancelled")) return "salio";
+    for (const t of L) {
+      // Cancelar la ida cancela sola la vuelta programada (el trigger de 0270): se vuelve a mirar cada una.
+      const s = (await c.query<{ s: Estado }>(`select status as s from delivery_legs where id = $1::bigint`, [t.id])).rows[0]?.s;
+      if (s && s !== "cancelled") await c.query(`select (tramo_mover($1::bigint, 'cancelled', null, 'system', null, $2)).id`, [t.id, NOTA_BORRADO]);
+    }
+    return L.map((t) => t.id);
+  });
+  if (!Array.isArray(r)) return r;
+  for (const t of r) await sinRepartidorDetalle(t).catch(() => null);
+  return "cancelado";
 }
 
 /* Después de que la otra persona puso su dirección por el link (reparto-envios.ts › actuarLink): el Mandao ya tiene precio y se retiene con la tarjeta
@@ -416,6 +471,8 @@ export async function mandaosAnteriores(userId: string, cursor: string | null): 
 /* «Repetir cada semana» de un Mandao programado tuyo (uno «ahora» no se repite: la base lo impone). */
 export async function repetirCadaSemana(userId: string, numero: string): Promise<{ ok: true; id: string } | No> {
   if (!NUM.test(String(numero))) return NO_EXISTE();
+  // Revisión de 9w-12e · Con el borrado pedido no nace un «cada semana» (no saldría: pedirCadaSemana lo salta), como en pedirMandao.
+  if (UUIDRE.test(String(userId)) && (await cuentaEnBorrado(userId))) return NO_PROGRAMAR_BORRADO();
   return repetirBase(userId, numero);
 }
 /* «Quitar» un cada semana (termina; nada se borra). */
@@ -656,7 +713,7 @@ type Plantilla = {
   id: string; uid: string; ciudad: string; src: string; dia: string; viva: string; desde: string; hasta: string; tarde: boolean; toca: boolean;
   tipo: TipoMandao; vuelta: boolean; que: string; categoria: PedidoMandao["categoria"]; tamano: PedidoMandao["tamano"]; marcas: string[]; valor: number;
   lista: string; vigente: string | null; foto: string | null; fotoViva: boolean; pm: string; cliente: string | null; propina: number; nota: string | null; ref: number;
-  tarjeta: boolean; para: string | null; de: string | null; partes: Parte[]; cuenta: string;
+  tarjeta: boolean; para: string | null; de: string | null; partes: Parte[]; cuenta: string; borrando: boolean;
 };
 async function plantilla(recId: string): Promise<Plantilla | null> {
   return (await db().query<Plantilla>(
@@ -670,6 +727,7 @@ async function plantilla(recId: string): Promise<Plantilla | null> {
                       where l.operation_id = s.operation_id and c.kind = 'leg' and c.status in ('held', 'captured', 'partially_refunded', 'refunded')), 0))::int as ref,
             exists (select 1 from payment_methods p where p.user_id = r.user_id and p.stripe_pm_id = m.pm and p.status = 'active') as tarjeta,
             (select case when u.status = 'suspended' and u.status_until is not null and u.status_until <= now() then 'active' else u.status end from users u where u.id = r.user_id) as cuenta,
+            exists (select 1 from users u where u.id = r.user_id and u.delete_at is not null) as borrando,
             mandao_contacto_de(r.user_id, s.operation_id, 'counterpart')::text as para,
             case when s.type = 'between' then mandao_contacto_de(r.user_id, s.operation_id, 'origin')::text end as de,
             coalesce((select jsonb_agg(jsonb_build_object('rol', p.role, 'calle', p.street, 'apto', p.apt, 'zip', p.zip, 'notas', p.instructions,
@@ -716,6 +774,13 @@ export async function pedirCadaSemana(recId: string): Promise<Semana> {
   if (["deleted", "deleted_pending", "merged", "banned"].includes(t.cuenta)) {
     await db().query(`update mandao_recurrences set status = 'ended', ended_reason = 'La cuenta ya no está activa' where id = $1::bigint and status = 'active'`, [t.id]);
     return "terminado";
+  }
+  // Revisión de 9w-12e · Con el borrado pedido (delete_at; el status sigue 'active' los 30 días) esa semana no sale ni se cobra, y sin aviso (la persona
+  // pidió irse). Si cancela el borrado, la semana siguiente sale; si no, la purga termina su «cada semana» (mapa de datos).
+  if (t.borrando) {
+    await db().query(`update mandao_recurrences set next_on = next_on + 7 * (1 + greatest(0, ((now() at time zone (select c.timezone from cities c where c.id = city_id))::date - next_on) / 7)) where id = $1::bigint and next_on = $2::date and status = 'active'`,
+      [t.id, t.dia]);
+    return "saltado";
   }
   if (t.cuenta === "suspended") return saltar({ es: "tu cuenta está suspendida", en: "your account is suspended" }, `cuenta:${t.dia}`);
   if (t.tarde) return saltar({ es: "ya era muy tarde para prepararlo", en: "it was too late to set it up" }, `tarde:${t.dia}`);
@@ -774,6 +839,8 @@ async function cobrarSemana(op: string, uid: string, que: string): Promise<boole
     await semanaNoSale(uid, que, { es: "tu banco pidió confirmar el cobro y no estabas para hacerlo", en: "your bank asked to confirm the charge and you weren't there to do it" }, `mdo-semana-cobro:${op}`);
     return false;
   }
+  // La cuenta pidió borrarse mientras se preparaba: sin aviso (como en pedirCadaSemana).
+  if (r.borrado) return false;
   // cobrarYAbrir ya canceló el Mandao y soltó lo retenido (falla).
   await semanaNoSale(uid, que, { es: minus(r.msg.es), en: minus(r.msg.en) }, `mdo-semana-cobro:${op}`);
   return false;

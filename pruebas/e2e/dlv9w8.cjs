@@ -14,6 +14,7 @@ const ENT = require('../lib/entorno.cjs');
 const path = require('path'), fs = require('fs'), { execSync } = require('child_process');
 const { chromium, devices } = require('playwright');
 const { prepararGuardado } = require('../lib/envios-prueba.cjs');
+const { quitarFotosDe } = require('../lib/almacen-quitar.cjs'); // 9w-12e · las fotos que la prueba sube a Garage salen al cerrar
 const { cargar } = require('../lib/ts-servidor.cjs');
 const { encender } = require('../lib/repartidor-dinero.cjs');
 const OUT = process.env.CAP9W8 || path.join(ENT.S, 'cap', '9w8'); fs.mkdirSync(OUT, { recursive: true });
@@ -385,6 +386,12 @@ const HOY = `(now() at time zone 'America/New_York')::date`, LUNES = `date_trunc
   finally {
     if (br) await br.close().catch(() => {});
     if (X) {
+      // 5 dic (9w-12e; LAUNCH, revisión de Fable a 9w-7b) · Las fotos que la pantalla subió a Garage salen del almacén ANTES de cerrar() (que quita sus filas
+      // de media, no el archivo: quedaba en el cubo sin fila).
+      try {
+        const q = await quitarFotosDe(sql, [X.pide, X.uIndep, X.uFijo, X.uOtroRep]);
+        console.log(`  ✓ las fotos de la prueba salieron del almacén: ${q.fotos} foto(s), ${q.archivos} archivo(s) con sus variantes`);
+      } catch (e) { console.error('✗ sacar del almacén las fotos de la prueba:', e.message); process.exitCode = 1; }
       const r = await X.cerrar().catch((e) => { console.error('✗', e.message); process.exitCode = 1; return null; });
       if (r) console.log(`  ✓ la base quedó como estaba: ${r.borradas} filas de la prueba borradas, ${r.devueltas} devueltas a su valor, ${r.repuestas} repuestas; todas las tablas iguales a la foto`);
     }

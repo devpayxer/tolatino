@@ -14,7 +14,11 @@ export const n = (x) => Math.max(1, Math.round(x * ESCALA));
 const SALIDA = process.env.CARGA_SALIDA ?? join(RAIZ, ".carga");
 mkdirSync(SALIDA, { recursive: true });
 
-const URL = process.env.DATABASE_URL ?? "";
+// 5 dic (9w-12e; revisión de Fable a 9w-7b) · La URL pasa por la regla de las pruebas (pruebas/lib/base-explicita.cjs › urlDeLaBase): en un worktree,
+// solo la de SU base (PRUEBAS_DB_CONT y PRUEBAS_DB_PUERTO), nunca la de otro. En el CI (carga.yml: carga-db, no es un worktree) pasa igual que antes.
+const BASE = createRequire(import.meta.url)("../../../pruebas/lib/base-explicita.cjs");
+let URL = "";
+try { URL = BASE.urlDeLaBase(process.env, BASE.esWorktree(RAIZ)); } catch (e) { console.error(`[carga] ${e.message}`); process.exit(2); }
 if (!/@(127\.0\.0\.1|localhost)(:\d+)?\//.test(URL)) { console.error("[carga] DATABASE_URL tiene que ser una base local y desechable"); process.exit(2); }
 export const pool = new pg.Pool({ connectionString: URL, max: 4 });
 export const q = async (sql, p = []) => (await pool.query(sql, p)).rows;

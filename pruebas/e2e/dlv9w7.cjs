@@ -15,6 +15,7 @@ const ENT = require('../lib/entorno.cjs');
 const path = require('path'), fs = require('fs'), { execSync } = require('child_process');
 const { chromium, devices } = require('playwright');
 const { prepararGuardado } = require('../lib/envios-prueba.cjs');
+const { quitarFotosDe } = require('../lib/almacen-quitar.cjs'); // 9w-12e · las fotos que la prueba sube a Garage salen al cerrar
 const OUT = process.env.CAP9W7 || path.join(ENT.S, 'cap', '9w7'); fs.mkdirSync(OUT, { recursive: true });
 const B = ENT.B;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
@@ -342,6 +343,12 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     // Siempre, bien o mal: revierte lo abierto (nunca confirma) y deshace lo confirmado con la foto de antes; la base queda como estaba (cada tabla se
     // compara con la foto: mismas filas, misma huella). Sin sus filas y sin sus interruptores.
     if (X) {
+      // 5 dic (9w-12e; LAUNCH, revisión de Fable a 9w-7b) · Las fotos que la pantalla subió a Garage salen del almacén ANTES de cerrar() (que quita sus filas
+      // de media, no el archivo: quedaba en el cubo sin fila).
+      try {
+        const q = await quitarFotosDe(sql, [X.pide, X.uIndep, X.uFijo, X.uOtroRep]);
+        console.log(`  ✓ las fotos de la prueba salieron del almacén: ${q.fotos} foto(s), ${q.archivos} archivo(s) con sus variantes`);
+      } catch (e) { console.error('✗ sacar del almacén las fotos de la prueba:', e.message); process.exitCode = 1; }
       const r = await X.cerrar().catch((e) => { console.error('✗', e.message); process.exitCode = 1; return null; });
       if (r) console.log(`  ✓ la base quedó como estaba: ${r.borradas} filas de la prueba borradas, ${r.devueltas} devueltas a su valor, ${r.repuestas} repuestas; todas las tablas iguales a la foto`);
     }

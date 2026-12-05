@@ -9,6 +9,7 @@ const ENT = require('../lib/entorno.cjs');
 const path = require('path'), fs = require('fs'), net = require('net'), { execSync, spawn } = require('child_process');
 const { chromium, devices } = require('playwright');
 const { prepararGuardado } = require('../lib/envios-prueba.cjs');
+const { quitarFotosDe } = require('../lib/almacen-quitar.cjs'); // 9w-12e · las fotos que la prueba sube a Garage salen al cerrar
 const OUT = process.env.CAP9W11 || path.join(ENT.S, 'cap', '9w11'); fs.mkdirSync(OUT, { recursive: true });
 const B = ENT.B;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
@@ -154,5 +155,9 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     await r.setViewportSize({ width: 1440, height: 900 }); await r.reload(); ok(await ve(r, 'Recibido'), 'escritorio: el link'); await shot(r, 'link-escritorio');
     console.log(`\n✓ mdo9w11 · ${Math.round((Date.now() - t0) / 1000)} s · errores de página: ${err.length}`);
     if (err.length) throw new Error(err.join(' | '));
-  } finally { if (br) await br.close().catch(() => {}); if (osrm) osrm.kill(); try { limpiarGeo(); } catch {} if (X) await X.cerrar(); }
+  } finally { if (br) await br.close().catch(() => {}); if (osrm) osrm.kill(); try { limpiarGeo(); } catch {} if (X) {
+    // 5 dic (9w-12e) · Las fotos que la pantalla subió a Garage salen del almacén ANTES de cerrar() (que quita sus filas de media, no el archivo).
+    try { const q = await quitarFotosDe(sql, [X.pide, X.uIndep, X.uFijo, X.uOtroRep]); console.log(`  ✓ las fotos de la prueba salieron del almacén: ${q.fotos} foto(s), ${q.archivos} archivo(s)`); }
+    catch (e) { console.error('✗ sacar del almacén las fotos de la prueba:', e.message); process.exitCode = 1; }
+    await X.cerrar(); } }
 })().catch((e) => { console.error('✗', e.message); process.exit(1); });

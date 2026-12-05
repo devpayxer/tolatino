@@ -60,7 +60,7 @@
       "ligado": true, "opcional": true,
       "apps": ["cliente", "delivery"],
       "tablas": ["user_addresses.street", "user_homes.address_id", "shipment_parties.street", "mandao_contacts.street"],
-      "guarda": { "es": "Mientras las tengas guardadas; las borras en Mi cuenta › Direcciones.", "en": "While you keep them saved; delete them in My account › Addresses." }
+      "guarda": { "es": "Mientras las tengas guardadas; las borras en Mi cuenta › Direcciones. La de un Envío o un Mandao queda con ese viaje (recibos y reclamos) y se vacía, con los puntos del viaje, al borrar tu cuenta.", "en": "While you keep them saved; delete them in My account › Addresses. The one on a Delivery or a Mandao stays with that trip (receipts and claims) and is erased, along with the trip's points, when you delete your account." }
     },
     {
       "key": "ubicacion_vecino",

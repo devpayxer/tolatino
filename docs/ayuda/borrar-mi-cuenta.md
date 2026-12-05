@@ -1,7 +1,7 @@
 # Borrar mi cuenta · Delete my account
 
 _Pantallas: **Mi cuenta › Ajustes › Borrar mi cuenta** (`/cuenta/ajustes/borrar`), en la web y en las cuatro apps (To'Latino, Negocios,
-Repartidor y Puerta). Teléfono y escritorio. Versión: 29 nov 2026. Audiencia: vecino. Tema: cuenta._
+Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: vecino. Tema: cuenta._
 
 ## Qué hace
 - **Si borras tu cuenta tienes 30 días para arrepentirte; después se borra todo. Los cobros quedan en Stripe como pide la ley.**
@@ -35,6 +35,12 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 29 nov 2026. Audiencia: 
 | Pasaron los 30 días | Ya no entras: la cuenta se borra en esos minutos. |
 | Tienes un negocio y eres el único dueño | El negocio queda sin dueño y su plan Pro termina; alguien puede reclamarlo después. |
 | Tenías un archivo de tus datos sin bajar | Se va con la cuenta. |
+| Pediste un Envío o un Mandao | El viaje queda como «Cuenta borrada» (lo que costó, las horas y las fotos de entrega, para recibos y reclamos), sin tu dirección ni los puntos del viaje. La dirección de la otra persona no es tuya y no se toca. |
+| Tienes un Mandao en camino (buscando repartidor o ya con uno) | Sigue hasta entregarse y se cobra como siempre. Tu dirección se guarda mientras ese viaje la necesite; cuando termina o se cancela, se vacía sola. |
+| Tienes un Mandao programado para después | Mientras tu cuenta se está borrando no sale ni se cobra: cuando llega su hora (o al cumplirse los 30 días) se cancela sin cargo y se suelta lo que estaba retenido en tu tarjeta. Si cancelas el borrado antes de su hora, sale como lo pediste. |
+| Quieres programar un Mandao, o repetir uno cada semana, con el borrado pedido | No se puede: «Tu cuenta se está borrando. Cancela el borrado en Mi cuenta para programar un Mandao.» Uno para «ahora» sí. |
+| Alguien iba a poner su dirección por el link de tu Mandao | Si la pone mientras tu cuenta se está borrando, ese Mandao se cancela sin cargo. |
+| Tenías un Mandao «cada semana» | Mientras tu cuenta se está borrando no se pide ni se cobra; si cancelas el borrado, la semana siguiente sale. Al cumplirse los 30 días se termina. |
 | Vuelves con tu número | Empiezas una cuenta nueva. |
 | Tenías otra cuenta que To'Latino juntó con esta | Lo que quedó en esa otra cuenta también se borra, a los mismos 30 días. Mientras tanto, si borras tu cuenta, ninguna de las dos se puede juntar con otra. |
 | Esa otra cuenta tenía otro número | Al juntarlas, To'Latino no guarda ese número (pudo pasar a otra persona). Los códigos de entrada que se mandaron a ese número se borran solos a los 7 días (nunca más de 30), así que cuando tu cuenta se borra ya no queda ninguno de antes. |
@@ -83,6 +89,12 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 29 nov 2026. Audiencia: 
 | 30 days passed | You can no longer sign in: the account is deleted within minutes. |
 | You have a business and are the only owner | The business is left without an owner and its Pro plan ends; someone can claim it later. |
 | You had a data file not yet downloaded | It goes with the account. |
+| You requested a Delivery or a Mandao | The trip stays as "Cuenta borrada" (Deleted account) (what it cost, the times and the delivery photos, for receipts and claims), without your address or the trip's points. The other person's address is not yours and is not touched. |
+| You have a Mandao on its way (looking for a driver or already with one) | It continues until delivered and is charged as usual. Your address is kept while that trip needs it; when it ends or is cancelled, it is erased on its own. |
+| You have a Mandao scheduled for later | While your account is being deleted it is not dispatched or charged: when its time comes (or when the 30 days are up) it is cancelled at no charge and the hold on your card is released. If you cancel the deletion before its time, it goes out as you ordered it. |
+| You want to schedule a Mandao, or repeat one every week, with the deletion requested | You can't: "Your account is being deleted. Cancel the deletion in My account to schedule a Mandao." One for "now" works. |
+| Someone was going to add their address through your Mandao link | If they add it while your account is being deleted, that Mandao is cancelled at no charge. |
+| You had a weekly Mandao | While your account is being deleted it is not requested or charged; if you cancel the deletion, the following week goes out. When the 30 days are up it ends. |
 | You come back with your number | You start a new account. |
 | You had another account that To'Latino merged into this one | What stayed on that other account is deleted too, after the same 30 days. Meanwhile, if you delete your account, neither can be merged with another. |
 | That other account had another number | When merging, To'Latino does not keep that number (it may now belong to someone else). The sign-in codes sent to that number delete themselves after 7 days (never more than 30), so by the time your account is deleted none from before is left. |
