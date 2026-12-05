@@ -1,6 +1,6 @@
 # Para el abogado · For the lawyer
 
-_Documento para el abogado de Pennsylvania. Versión: 23 nov 2026; preguntas A-52 a A-60 sumadas el 3 dic 2026 (decisión AZ) y A-61 el 4 dic 2026. Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
+_Documento para el abogado de Pennsylvania. Versión: 23 nov 2026; preguntas A-52 a A-60 sumadas el 3 dic 2026 (decisión AZ), A-61 el 4 dic 2026 y A-62 y A-63 el 5 dic 2026. Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
 
 ## Qué es To'Latino
 
@@ -38,8 +38,8 @@ Bloquea abrir: «sí» = sin su respuesta no abrimos con esa parte encendida y a
 | Mensajes de texto y WhatsApp | 2 (A-43 – A-44) | 2 |
 | Inteligencia artificial | 3 (A-45 – A-47) | 1 |
 | Licencias de software y propiedad intelectual | 4 (A-48 – A-51) | 2 |
-| Repartidores independientes, Envíos y Mandao (decisión AZ) | 10 (A-52 – A-61) | 0 |
-| **Total** | **61** | **34** |
+| Repartidores independientes, Envíos y Mandao (decisión AZ) | 12 (A-52 – A-63) | 0 |
+| **Total** | **63** | **34** |
 
 ## Las preguntas
 
@@ -923,6 +923,34 @@ _Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Si nadie lo toma 
 
 _Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Papeles del independiente (§0 #5)»._
 
+#### A-62 · Datos de la otra persona de un envío cuando quien pidió borra su cuenta
+
+**La pregunta.** En un Mandao (y en un Envío) guardamos el nombre, el teléfono y la dirección de la otra persona, que puede no tener cuenta. Si quien pidió borra su cuenta, ¿cuánto tiempo podemos o debemos seguir guardando esos tres datos de la otra persona y de qué modo (completos, sin nombre, solo el resultado de la entrega)? ¿Tiene ella algún derecho a pedir que se borren? ¿Qué debe decir el texto de privacidad?
+
+**Qué hace hoy To'Latino.** Todavía no está construido: es el plan del bloque 9w (decisión AZ, 3 dic), que se construye primero en el entorno de pruebas con su interruptor apagado. «Tu gente» es privada de quien la guarda; el teléfono se guarda cifrado y no se le muestra a nadie más. Cuando se borra una cuenta, lo que la ley o el dinero piden guardar de un pedido queda sin el nombre ni el teléfono de quien pidió; el plazo para el nombre, el teléfono y la dirección de la otra persona de un envío no está escrito todavía.
+
+**Qué asumimos.** Que basta con guardar el pedido y su cobro sin esos tres datos, tras el plazo que usamos para una cuenta borrada (30 días de espera y la limpieza que sigue), y que resolver una queja o un reclamo del envío no necesita el teléfono ni la dirección.
+
+**Qué cambiaría según la respuesta.** El plazo y lo que queda del envío (qué se quita y cuándo), y el texto de privacidad.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: pregunta nueva de este documento, sin línea en LAUNCH todavía._
+
+#### A-63 · Mandao de una cuenta con borrado pendiente
+
+**La pregunta.** Si alguien pide borrar su cuenta y tiene un Mandao programado, uno que se repite cada semana o uno ya pagado que todavía no sale, ¿está bien cancelarlo sin cargo (y liberar lo retenido) en vez de cumplirlo? Si ya hay un repartidor en camino, ¿qué se le debe a ese repartidor y a la otra persona, y debe recibir algún aviso cada uno?
+
+**Qué hace hoy To'Latino.** Todavía no está construido: es el plan del bloque 9w (decisión AZ, 3 dic), que se construye primero en el entorno de pruebas con su interruptor apagado. Una cuenta con borrado pendiente sigue como está durante 30 días y se puede recuperar. La propuesta es que sus Mandao que todavía no salieron se cancelen sin cargo y se libere lo retenido, y que a la otra persona se le avise de que ya no va; lo que ya salió se termina y se cobra como siempre.
+
+**Qué asumimos.** Que cancelar sin cargo antes de que salga el repartidor es válido, y que lo que ya salió se cumple.
+
+**Qué cambiaría según la respuesta.** Cuándo se cancela, qué se cobra si ya hay repartidor y qué aviso recibe la otra persona.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: pregunta nueva de este documento, sin línea en LAUNCH todavía._
+
 ## Lo que ya decidió el fundador y no se pregunta
 
 Lo siguiente ya está decidido; no hace falta que lo cuestione, salvo que su respuesta a alguna pregunta lo contradiga (entonces dígalo).
@@ -936,7 +964,7 @@ Lo siguiente ya está decidido; no hace falta que lo cuestione, salvo que su res
 - **Decisión R2.** Si alguien reclama un negocio que ya tiene dueño, el dueño actual ve el aviso en su panel y tiene 7 días para responder; después solo un administrador puede aprobar el cambio.
 - **Decisión O.** Se construye lo propio y se paga solo lo que no se puede replicar (por eso el traductor y la revisión de fotos corren en servidores propios y la analítica es propia).
 - **Decisión AJ.** Las fotos públicas se revisan solas, en cuatro capas; al fundador solo llegan las apelaciones. Las fotos privadas (mensajes, ayuda, entrega, reclamo) nunca salen de casa. Lo que se pregunta en A-11 es si es legal, no si se hace.
-- **Decisión AZ.** Antes de abrir entran el repartidor independiente de To'Latino (además del repartidor de cada negocio), los Envíos de los negocios, Mandao (de persona a persona) y la llamada con número oculto; lo que se pregunta en A-52 a A-61 es cómo se hace legalmente, no si se hace. No se usa una flota externa (Uber Direct).
+- **Decisión AZ.** Antes de abrir entran el repartidor independiente de To'Latino (además del repartidor de cada negocio), los Envíos de los negocios, Mandao (de persona a persona) y la llamada con número oculto; lo que se pregunta en A-52 a A-63 es cómo se hace legalmente, no si se hace. No se usa una flota externa (Uber Direct).
 - **Decisión C2.** Los servidores de producción estarán en EE. UU. con el proveedor más barato el día que se encienda; el entorno de pruebas (solo datos de ejemplo) está en Alemania.
 - **Otras decisiones (sin letra: están en el plan y en la lista de pendientes).** Hogar: el fundador decidió no mostrar la ley HIC; el servidor topa el depósito (ver A-15). Iglesias: diezmo y donativo en línea no se construyen. Eventos: no hay venta en la puerta ni promotores que vendan cortesías. Salud y Profesionales: nada se cobra en la app.
 
@@ -1007,6 +1035,8 @@ Para nosotros: cuando lleguen las respuestas, cada línea de la lista de pendien
 | A-59 · Cargos y transferencias separadas: ¿transmisor de dinero? | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
 | A-60 · Ubicación del repartidor conectado sin pedido | «Abogado y contador del bloque 9w»; «Si nadie lo toma (§0 #6)» |
 | A-61 · Copias de la licencia, el seguro y el registro del repartidor | «Abogado y contador del bloque 9w»; «Papeles del independiente (§0 #5)» |
+| A-62 · Datos de la otra persona de un envío cuando quien pidió borra su cuenta | (sin línea: pregunta nueva) |
+| A-63 · Mandao de una cuenta con borrado pendiente | (sin línea: pregunta nueva) |
 
 
 ## English
@@ -1047,8 +1077,8 @@ Blocks opening: "yes" = without your answer we do not open with that part turned
 | Text messages and WhatsApp | 2 (A-43 – A-44) | 2 |
 | Artificial intelligence | 3 (A-45 – A-47) | 1 |
 | Software licenses and intellectual property | 4 (A-48 – A-51) | 2 |
-| Independent drivers, Shipments and Mandao (decision AZ) | 10 (A-52 – A-61) | 0 |
-| **Total** | **61** | **34** |
+| Independent drivers, Shipments and Mandao (decision AZ) | 12 (A-52 – A-63) | 0 |
+| **Total** | **63** | **34** |
 
 ### The questions
 
@@ -1932,6 +1962,34 @@ _For us: LAUNCH «Abogado y contador del bloque 9w»; «Si nadie lo toma (§0 #6
 
 _For us: LAUNCH «Abogado y contador del bloque 9w»; «Papeles del independiente (§0 #5)»._
 
+##### A-62 · Data of the other person in a shipment when the requester deletes their account
+
+**The question.** In a Mandao (and in a Shipment) we keep the name, phone and address of the other person, who may not have an account. If the requester deletes their account, how long may or must we keep those three data points about the other person and in what form (complete, without the name, only the delivery result)? Does she have any right to ask for them to be deleted? What must the privacy text say?
+
+**What To'Latino does today.** Not built yet: it is the plan of block 9w (decision AZ, Dec 3), built first in the test environment with its switch off. "Your people" is private to whoever saves it; the phone is stored encrypted and shown to no one else. When an account is deleted, what the law or the money requires keeping from an order stays without the requester's name and phone; the period for the name, phone and address of the other person in a shipment is not written down yet.
+
+**What we assume.** That it is enough to keep the order and its charge without those three data points, after the period we use for a deleted account (30 days of waiting and the cleanup that follows), and that resolving a complaint or claim about the shipment does not need the phone or the address.
+
+**What would change depending on the answer.** The period and what remains of the shipment (what is removed and when), and the privacy text.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: new question in this document, no LAUNCH line yet._
+
+##### A-63 · Mandao from an account with a pending deletion
+
+**The question.** If someone asks to delete their account and has a scheduled Mandao, one that repeats every week or one already paid that has not left yet, is it fine to cancel it without charge (and release what was held) instead of carrying it out? If a driver is already on the way, what is owed to that driver and to the other person, and must either receive a notice?
+
+**What To'Latino does today.** Not built yet: it is the plan of block 9w (decision AZ, Dec 3), built first in the test environment with its switch off. An account with a pending deletion stays as it is for 30 days and can be recovered. The proposal is that its Mandao that have not left yet are cancelled without charge and what was held is released, and the other person is told it is no longer coming; what has already left is finished and charged as usual.
+
+**What we assume.** That cancelling without charge before the driver sets out is valid, and that what has already left is carried out.
+
+**What would change depending on the answer.** When it is cancelled, what is charged if a driver is already assigned, and what notice the other person receives.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: new question in this document, no LAUNCH line yet._
+
 ### What the founder has already decided and is not asked
 
 The following is already decided; you need not question it, unless your answer to a question contradicts it (then please say so).
@@ -1945,7 +2003,7 @@ The following is already decided; you need not question it, unless your answer t
 - **Decision R2.** If someone claims a business that already has an owner, the current owner sees the notice in their panel and has 7 days to respond; after that only an administrator can approve the change.
 - **Decision O.** We build our own and pay only for what cannot be replicated (hence the translator and photo review run on our own servers and analytics are our own).
 - **Decision AJ.** Public photos are reviewed automatically in four layers; only appeals reach the founder. Private photos (messages, help, delivery, claims) never leave our servers. What A-11 asks is whether it is lawful, not whether to do it.
-- **Decision AZ.** Before opening, To'Latino's independent delivery driver (in addition to each business's own driver), businesses' Shipments, Mandao (person to person) and masked calling are added; A-52 to A-61 ask how to do it lawfully, not whether to do it. No external fleet (Uber Direct) is used.
+- **Decision AZ.** Before opening, To'Latino's independent delivery driver (in addition to each business's own driver), businesses' Shipments, Mandao (person to person) and masked calling are added; A-52 to A-63 ask how to do it lawfully, not whether to do it. No external fleet (Uber Direct) is used.
 - **Decision C2.** Production servers will be in the U.S. with the cheapest provider on the day they are turned on; the test environment (sample data only) is in Germany.
 - **Other decisions (no letter: they are in the plan and the checklist).** Home: the founder decided not to display the HIC law; the server caps the deposit (see A-15). Churches: online tithes and donations are not built. Events: no door sales and no promoters selling comps. Health and Professionals: nothing is charged in the app.
 
@@ -2016,3 +2074,5 @@ For us: when the answers arrive, each line of our pending list (LAUNCH) is close
 | A-59 · Separate charges and transfers: money transmitter? | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
 | A-60 · Location of a signed-in driver without an order | «Abogado y contador del bloque 9w»; «Si nadie lo toma (§0 #6)» |
 | A-61 · Copies of the driver's license, insurance and registration | «Abogado y contador del bloque 9w»; «Papeles del independiente (§0 #5)» |
+| A-62 · Data of the other person in a shipment when the requester deletes their account | (no line: new question) |
+| A-63 · Mandao from an account with a pending deletion | (no line: new question) |

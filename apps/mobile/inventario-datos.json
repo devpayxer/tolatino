@@ -17,14 +17,14 @@
     {
       "key": "telefono",
       "label": { "es": "Tu teléfono", "en": "Your phone number" },
-      "uso": { "es": "Es tu cuenta: entras con un código que llega a tu teléfono. El negocio lo ve solo en lo que haces con él (un pedido, una cita).", "en": "It is your account: you sign in with a code sent to your phone. A business sees it only on what you do with it (an order, a booking)." },
+      "uso": { "es": "Es tu cuenta: entras con un código que llega a tu teléfono. El negocio lo ve solo en lo que haces con él (un pedido, una cita). En un Mandao o un Envío, el teléfono de la otra persona (aunque no tenga cuenta) sirve para mandarle el link y para la llamada con número oculto: el repartidor y ella nunca ven el número del otro y la llamada no se graba.", "en": "It is your account: you sign in with a code sent to your phone. A business sees it only on what you do with it (an order, a booking). In a Mandao or a Shipment, the other person's phone (even if she has no account) is used to send her the link and for the masked call: the driver and she never see each other's number and the call is not recorded." },
       "apple": { "categoria": "Contact Info", "tipo": "NSPrivacyCollectedDataTypePhoneNumber" },
       "google": { "categoria": "Personal info", "tipo": "PSL_PHONE" },
       "propositos": ["cuenta", "funcionamiento", "seguridad", "avisos"],
       "ligado": true, "opcional": false,
       "apps": ["cliente", "negocio", "delivery", "checkin"],
-      "tablas": ["users.phone", "users.phone_verified_at", "otp_codes.phone", "business_members.phone", "delivery_drivers.phone", "job_applications.phone", "chat_threads.phone_shared_at", "phone_messages.phone_enc", "phone_messages.phone_hash", "door_staff.phone_enc", "door_staff.phone_hash", "door_staff.phone_last4", "compa_canal_consent.phone_hash", "sms_outbox.to_enc", "sms_outbox.to_hash", "sms_outbox.to_last4", "shipment_parties.phone_enc", "shipment_parties.phone_hash", "shipment_parties.phone_last2", "mandao_contacts.phone_enc", "mandao_contacts.phone_hash", "mandao_contacts.phone_last2"],
-      "guarda": { "es": "Mientras tengas la cuenta. Los códigos de entrada vencen a los 10 minutos.", "en": "While you have the account. Sign-in codes expire after 10 minutes." }
+      "tablas": ["users.phone", "users.phone_verified_at", "otp_codes.phone", "business_members.phone", "delivery_drivers.phone", "job_applications.phone", "chat_threads.phone_shared_at", "phone_messages.phone_enc", "phone_messages.phone_hash", "door_staff.phone_enc", "door_staff.phone_hash", "door_staff.phone_last4", "compa_canal_consent.phone_hash", "sms_outbox.to_enc", "sms_outbox.to_hash", "sms_outbox.to_last4", "shipment_parties.phone_enc", "shipment_parties.phone_hash", "shipment_parties.phone_last2", "mandao_contacts.phone_enc", "mandao_contacts.phone_hash", "mandao_contacts.phone_last2", "masked_calls.caller_hash", "masked_call_unknowns.caller_hash"],
+      "guarda": { "es": "Mientras tengas la cuenta. Los códigos de entrada vencen a los 10 minutos. De una llamada con número oculto solo queda su duración y su costo; la huella de quien llama que no tenía una entrega se vacía al día.", "en": "While you have the account. Sign-in codes expire after 10 minutes. Of a masked call only its duration and cost remain; the fingerprint of a caller who had no delivery is emptied within a day." }
     },
     {
       "key": "nombre",
@@ -76,37 +76,37 @@
     },
     {
       "key": "ubicacion_entrega",
-      "label": { "es": "La ubicación del repartidor durante una entrega", "en": "The driver's location during a delivery" },
-      "uso": { "es": "Solo mientras el repartidor tiene una entrega activa (también con la pantalla apagada), para que el cliente y el negocio vean por dónde va. Al marcar «Entregado» se deja de compartir.", "en": "Only while the driver has an active delivery (also with the screen off), so the customer and the business can see where it is. It stops when \"Delivered\" is marked." },
+      "label": { "es": "La ubicación del repartidor en viaje y conectado", "en": "The driver's location on a trip and while connected" },
+      "uso": { "es": "Solo mientras el repartidor tiene una entrega activa (también con la pantalla apagada), para que el cliente y el negocio vean por dónde va. Al marcar «Entregado» se deja de compartir. El repartidor independiente conectado y sin viaje manda también su último punto (uno solo, sin historial, con la app en uso) para que el despacho le ofrezca viajes cercanos; solo lo ve el servidor, y al desconectarse se borra.", "en": "Only while the driver has an active delivery (also with the screen off), so the customer and the business can see where it is. It stops when \"Delivered\" is marked. A connected independent driver without a trip also sends the last point (a single one, no history, with the app in use) so dispatch can offer nearby trips; only the server sees it, and it is erased on disconnecting." },
       "apple": { "categoria": "Location", "tipo": "NSPrivacyCollectedDataTypePreciseLocation" },
       "google": { "categoria": "Location", "tipo": "PSL_PRECISE_LOCATION" },
       "propositos": ["funcionamiento", "seguridad"],
       "ligado": true, "opcional": false,
       "apps": ["delivery"],
       "tablas": ["delivery_positions.geom", "delivery_tracks.last_geom", "driver_profiles.last_geom", "delivery_leg_events.geom"],
-      "guarda": { "es": "14 días (por si hay una disputa de la entrega); después solo la distancia y el tiempo.", "en": "14 days (in case of a delivery dispute); after that only distance and time." }
+      "guarda": { "es": "14 días (por si hay una disputa de la entrega); después solo la distancia y el tiempo. El punto de cada paso de un Envío o un Mandao vence igual.", "en": "14 days (in case of a delivery dispute); after that only distance and time. The point of each step of a Shipment or a Mandao expires the same way." }
     },
     {
       "key": "fotos",
       "label": { "es": "Fotos que tú subes", "en": "Photos you upload" },
-      "uso": { "es": "Tu foto de perfil, las fotos de tus reseñas y publicaciones, las de tu negocio y la captura de un caso de Soporte. La app usa el selector del sistema: nunca ve toda tu galería.", "en": "Your profile photo, photos in your reviews and posts, your business photos and the screenshot in a Support case. The app uses the system picker: it never sees your whole gallery." },
+      "uso": { "es": "Tu foto de perfil, las fotos de tus reseñas y publicaciones, las de tu negocio y la captura de un caso de Soporte y, para el repartidor, la foto que prueba una entrega (privada: la ven la persona que recibe, el negocio o quien pidió, y el equipo con permiso). La app usa el selector del sistema: nunca ve toda tu galería.", "en": "Your profile photo, photos in your reviews and posts, your business photos, the screenshot in a Support case and, for the driver, the photo that proves a delivery (private: seen by the person receiving, the business or whoever asked, and the team with permission). The app uses the system picker: it never sees your whole gallery." },
       "apple": { "categoria": "User Content", "tipo": "NSPrivacyCollectedDataTypePhotosorVideos" },
       "google": { "categoria": "Photos and videos", "tipo": "PSL_PHOTOS" },
       "propositos": ["funcionamiento"],
       "ligado": true, "opcional": true,
-      "apps": ["cliente", "negocio"],
-      "tablas": ["media.url", "users.photo_url", "users.photo_removed_reason", "business_members.photo_url", "support_messages.photo_media_id", "shipments.photo_media_id"],
+      "apps": ["cliente", "negocio", "delivery"],
+      "tablas": ["media.url", "users.photo_url", "users.photo_removed_reason", "business_members.photo_url", "support_messages.photo_media_id", "shipments.photo_media_id", "delivery_leg_proofs.media_id", "delivery_proofs.media_id"],
       "guarda": { "es": "Mientras las tengas publicadas; al quitarlas o borrar la cuenta, se borran.", "en": "While they are published; when you remove them or delete your account, they are deleted." }
     },
     {
       "key": "mensajes",
       "label": { "es": "Tus mensajes", "en": "Your messages" },
-      "uso": { "es": "Los mensajes con un negocio, con otros vecinos y con El Compa por WhatsApp o SMS. Solo los ven quienes están en la conversación (y el equipo si hay un reporte).", "en": "Messages with a business, with other neighbors and with El Compa by WhatsApp or SMS. Only the people in the conversation see them (and the team if there is a report)." },
+      "uso": { "es": "Los mensajes con un negocio, con quien te lleva un pedido, con otros vecinos y con El Compa por WhatsApp o SMS. Solo los ven quienes están en la conversación (y el equipo si hay un reporte).", "en": "Messages with a business, with whoever brings your order, with other neighbors and with El Compa by WhatsApp or SMS. Only the people in the conversation see them (and the team if there is a report)." },
       "apple": { "categoria": "User Content", "tipo": "NSPrivacyCollectedDataTypeEmailsOrTextMessages" },
       "google": { "categoria": "Messages", "tipo": "PSL_OTHER_MESSAGES" },
       "propositos": ["funcionamiento", "seguridad"],
       "ligado": true, "opcional": true,
-      "apps": ["cliente", "negocio"],
+      "apps": ["cliente", "negocio", "delivery"],
       "tablas": ["chat_messages.body", "admin_messages.body", "delivery_messages.body", "dm_messages.body", "compa_inbound.body", "compa_outbound.body", "sms_outbox.body_enc"],
       "guarda": { "es": "Mientras exista la conversación; al borrar tu cuenta, tus mensajes se quitan.", "en": "While the conversation exists; when you delete your account, your messages are removed." }
     },
@@ -157,6 +157,42 @@
       "apps": ["cliente", "negocio"],
       "tablas": ["payment_methods.last4"],
       "guarda": { "es": "Mientras la tengas guardada; la quitas en Mi cuenta.", "en": "While you keep it saved; remove it in My account." }
+    },
+    {
+      "key": "documentos_repartidor",
+      "label": { "es": "Los papeles del repartidor independiente", "en": "The independent driver's documents" },
+      "uso": { "es": "La licencia de conducir, el seguro y el registro del vehículo (foto o PDF, con su vencimiento), para que una persona del equipo los revise antes de dejarle recibir viajes. Van a un almacén privado, sin la ubicación de la cámara; solo los ve la persona y el equipo con permiso, y cada vez que el equipo abre uno queda anotado.", "en": "The driver's license, insurance and vehicle registration (photo or PDF, with their expiration date), so a team member reviews them before the driver can receive trips. They go to private storage, without the camera's location; only the person and the team with permission see them, and each time the team opens one it is logged." },
+      "apple": { "categoria": "User Content", "tipo": "NSPrivacyCollectedDataTypeOtherUserContent" },
+      "google": { "categoria": "Personal info", "tipo": "PSL_OTHER_PERSONAL_INFO" },
+      "propositos": ["funcionamiento", "seguridad"],
+      "ligado": true, "opcional": false,
+      "apps": ["delivery"],
+      "tablas": ["driver_documents.kind", "driver_documents.object_key", "driver_documents.expires_on", "driver_documents.status"],
+      "guarda": { "es": "La copia que ya no vale (vencida, reemplazada o rechazada) se borra del almacén a los 90 días, y la de una cuenta borrada, 90 días después de borrarse; de cada papel queda solo el tipo, el estado y las fechas.", "en": "A copy that no longer counts (expired, replaced or rejected) is deleted from storage after 90 days, and the copies of a deleted account 90 days after it was deleted; of each document only the type, status and dates remain." }
+    },
+    {
+      "key": "antecedentes_repartidor",
+      "label": { "es": "La verificación de antecedentes del repartidor independiente", "en": "The independent driver's background check" },
+      "uso": { "es": "Antes de empezar, la persona autoriza por separado la revisión de sus antecedentes; la hace un proveedor externo y To'Latino guarda la prueba del consentimiento, el estado y la decisión. El reporte no pasa por To'Latino: lo tiene el proveedor.", "en": "Before starting, the person separately authorizes a background check; an outside provider runs it and To'Latino keeps the proof of consent, the status and the decision. The report does not go through To'Latino: the provider holds it." },
+      "apple": { "categoria": "Other Data", "tipo": "NSPrivacyCollectedDataTypeOtherDataTypes" },
+      "google": { "categoria": "Personal info", "tipo": "PSL_OTHER_PERSONAL_INFO" },
+      "propositos": ["funcionamiento", "seguridad"],
+      "ligado": true, "opcional": false,
+      "apps": ["delivery"],
+      "tablas": ["driver_background_checks.status", "driver_background_checks.result", "driver_background_checks.decision"],
+      "guarda": { "es": "El consentimiento y el estado de la verificación se guardan por ley (FCRA); el reporte lo guarda el proveedor.", "en": "The consent and the status of the check are kept by law (FCRA); the report is kept by the provider." }
+    },
+    {
+      "key": "ganancias_repartidor",
+      "label": { "es": "Lo que gana y cobra el repartidor", "en": "What the driver earns and is paid" },
+      "uso": { "es": "Lo que se le debe por cada entrega, la propina, los pagos semanales y los cobros al momento, y los últimos 4 números de su banco. Su banco y su número fiscal los recibe Stripe, que paga por nosotros; To'Latino no los guarda.", "en": "What is owed for each delivery, the tip, the weekly payouts and the instant cash-outs, and the last 4 digits of the bank account. Stripe, which pays on our behalf, receives the bank account and the tax number; To'Latino does not keep them." },
+      "apple": { "categoria": "Financial Info", "tipo": "NSPrivacyCollectedDataTypeOtherFinancialInfo" },
+      "google": { "categoria": "Financial info", "tipo": "PSL_OTHER_FINANCIAL_INFO" },
+      "propositos": ["funcionamiento", "seguridad"],
+      "ligado": true, "opcional": false,
+      "apps": ["delivery"],
+      "tablas": ["driver_ledger.amount_cents", "driver_payouts.amount_cents", "driver_stripe_accounts.bank_last4"],
+      "guarda": { "es": "Lo que la ley pide para pagos, impuestos y disputas; no se borra con la cuenta. Stripe guarda lo suyo.", "en": "What the law requires for payments, taxes and disputes; it is not deleted with the account. Stripe keeps its own records." }
     },
     {
       "key": "id_cuenta",
