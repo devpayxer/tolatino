@@ -487,6 +487,7 @@ export async function actuarLink(token: string, dispositivo: string, d: { lugar?
 const CALLE = (x: string) => `calle_sin_numero(${x})`;   // la calle sin el número (la base quita todo pedazo con un dígito; si no queda calle, nada)
 const CORTO = (x: string) => `(split_part(btrim(${x}), ' ', 1) || coalesce(' ' || left(nullif(split_part(btrim(${x}), ' ', 2), ''), 1) || '.', ''))`;   // «María G.»
 const ACTIVO = `('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning')`;
+const SUYO_EN_CURSO_O_TERMINADO = `('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning', 'delivered', 'returned')`;
 export type LugarVisto = { quien: "negocio" | "tu" | "otra" | "origen"; nombre: string | null; calle: string | null; completa: { calle: string; apto: string | null; zip: string; notas: string | null } | null };
 export type TramoVisto = {
   id: string; seq: number; estado: Estado; desde: string; recogida: LugarVisto; entrega: LugarVisto; codigo: string | null; precioCents: number | null; millas: number | null;
@@ -565,8 +566,12 @@ export async function listaEnvios(de: { userId: string } | { negocio: string }, 
   return { filas: filas.slice(0, lim).map(({ k: _k, ...f }) => f), siguiente: mas ? filas[lim - 1]!.k : null };
 }
 
-/* El repartidor, de un tramo: antes de aceptarlo (ofrecido o buscando) solo la calle de cada punto y las millas; con el tramo SUYO en curso, la
-   dirección completa y el nombre corto; terminado, otra vez solo la calle. Nunca un teléfono, nunca el código de quien recibe. */
+/* El repartidor, de un tramo SUYO: en curso, la dirección completa y el nombre corto; entregado o devuelto, otra vez solo la calle. Nunca un teléfono, nunca
+   el código de quien recibe.
+   5 dic (9w-12b; hallado en 9w-7b) · La función lo acota ella sola: solo el tramo que lleva o llevó ESA persona (su fila es l.driver_id) en curso, entregado
+   o devuelto. Antes daba también un tramo buscando u ofrecido a cualquier repartidor que lo podría tomar (con el nombre corto de la recogida); desde la app
+   no se llegaba (miViaje ya lo exigía), pero la función por sí sola no lo acotaba. Lo de antes de aceptar sale de misOfertasTramo (lista blanca, sin
+   nombres). Guardián tramoSoloAQuienPuede; al revés: alrevesTramos. */
 export type TramoRepartidor = { id: string; numero: string; servicio: Servicio; que: string; tamano: string; marcas: string[]; estado: Estado; millas: number | null; pagoCents: number | null;
   recogida: LugarVisto; entrega: LugarVisto; vuelta: { seq: number; de: number } };
 export async function tramoDelRepartidor(userId: string, legId: string): Promise<TramoRepartidor | null> {
@@ -578,12 +583,8 @@ export async function tramoDelRepartidor(userId: string, legId: string): Promise
             jsonb_build_object('seq', l.seq, 'de', case when s.back then 2 else 1 end) as vuelta
        from delivery_legs l join shipments s on s.operation_id = l.operation_id join operations o on o.id = s.operation_id
        left join businesses b on b.id = s.business_id left join delivery_quotes q on q.id = l.quote_id
-      where l.id = $1::bigint
-        and (exists (select 1 from delivery_drivers dd where dd.id = l.driver_id and dd.user_id = $2::uuid)
-             -- Buscando u ofrecido: solo un repartidor activo que lo podría tomar (independiente de la ciudad del tramo, o fijo del negocio).
-             or (l.status in ('searching', 'offered')
-                 and exists (select 1 from delivery_drivers dd where dd.user_id = $2::uuid and dd.status = 'active'
-                               and ((dd.kind = 'independent' and dd.city_id = l.city_id) or (dd.kind = 'fixed' and dd.business_id = s.business_id)))))`, [legId, userId])).rows[0] ?? null;
+      where l.id = $1::bigint and l.status in ${SUYO_EN_CURSO_O_TERMINADO}
+        and exists (select 1 from delivery_drivers dd where dd.id = l.driver_id and dd.user_id = $2::uuid)`, [legId, userId])).rows[0] ?? null;
 }
 
 /* Lo que enseña el link (Envio-Link.dc.html): quién lo manda (nombre corto o el negocio), qué es, la ventana, los pasos, SU código si recibe, el repartidor

@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { conectar, miPunto, PAGO_SQL } from "@/lib/repartidor-ofertas";
+import { conectar, latido, miPunto, PAGO_SQL } from "@/lib/repartidor-ofertas";
 import { enLinea as enLineaFila, sancionVigente } from "@/lib/repartidor";
 import { tramoDelRepartidor, type TramoRepartidor } from "@/lib/reparto-envios";
 
@@ -54,6 +54,13 @@ export async function ponerFuente(userId: string, id: string, on: boolean): Prom
   }
   await db().query(`update delivery_drivers set receiving = $3, online = online and $3 where id = $1::bigint and user_id = $2`, [id, userId, !!on]);
   return { ok: true };
+}
+
+/* 5 dic (9w-12b) · El latido mientras está conectado (solo la hora, nunca un punto): si la app se cierra sin decirlo, el barrido lo desconecta pasado
+   despacho_latido_min. Devuelve si sigue en línea (si el barrido ya lo desconectó, la pantalla se vuelve a pintar). */
+export async function darLatido(userId: string): Promise<Res & { enLinea?: boolean }> {
+  const r = await latido(userId);
+  return r.ok ? { ok: true, enLinea: r.enLinea } : r;
 }
 
 /* El último punto (la base guarda SOLO el último; sin historial). */
