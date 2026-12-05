@@ -25,7 +25,7 @@ const isoNY = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America
 const horaNY = (d: Date = new Date()) => Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "America/New_York" }).format(d)) % 24;
 const ini = (n: string) => n.split(/\s+/).map((x) => x[0] ?? "").join("").slice(0, 2).toUpperCase();
 
-export function EnvioLink({ es, token, v, porAbrir = false, llamarEn }: { es: boolean; token: string; v: VistaLink | null; porAbrir?: boolean; llamarEn: string[] }) {
+export function EnvioLink({ es, token, v, porAbrir = false, llamarEn, espera = null }: { es: boolean; token: string; v: VistaLink | null; porAbrir?: boolean; llamarEn: string[]; espera?: { es: string; en: string } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), [pend, start] = useTransition();
   const [dir, setDir] = useState<ValorDir>({ calle: "", zip: "", lugar: null, estado: null, origen: null, pin: null, calidad: null });
@@ -38,14 +38,14 @@ export function EnvioLink({ es, token, v, porAbrir = false, llamarEn }: { es: bo
     return () => clearInterval(i);
   }, [vivo, router]);
   // 9w-12c · El link libre se ata desde AQUÍ (el navegador de la persona, con la página a la vista), nunca con el GET: una vista previa no lo gasta.
-  const [abriendo, setAbriendo] = useState(porAbrir && !v), [noAbre, setNoAbre] = useState(false);
+  const [abriendo, setAbriendo] = useState(porAbrir && !v), [noAbre, setNoAbre] = useState(false), [esperar, setEsperar] = useState(espera);
   useEffect(() => {
     if (!abriendo) return;
     let hecho = false;
     const abrir = () => {
       if (hecho || document.visibilityState !== "visible") return;
       hecho = true;
-      void lkAbrir(token).then((r) => { if (r.ok) router.refresh(); else setNoAbre(true); }).catch(() => setNoAbre(true)).finally(() => setAbriendo(false));
+      void lkAbrir(token).then((r) => { if (r.ok) router.refresh(); else { setNoAbre(true); if (r.espera) setEsperar(r.espera); } }).catch(() => setNoAbre(true)).finally(() => setAbriendo(false));
     };
     abrir();
     document.addEventListener("visibilitychange", abrir);
@@ -57,6 +57,10 @@ export function EnvioLink({ es, token, v, porAbrir = false, llamarEn }: { es: bo
   if (!v && porAbrir && !noAbre) return marco(<div data-estado="abriendo" style={{ ...caja, padding: 24, textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
     <Icon name="clock" size={30} color="var(--tl-text-3)" /><h1 style={{ margin: 0, font: `800 20px ${SORA}` }}>{E2("Abriendo tu link…", "Opening your link…")}</h1>
     <p style={{ margin: 0, font: "600 13.5px/1.5 Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("Este link queda guardado en este teléfono.", "This link stays saved on this phone.")}</p></div>);
+  // 9w-12j3 · El tope por conexión (lib/link-ip.ts) lo dice tal cual: no es que el link no sirva, es que esta conexión intentó demasiado.
+  if (!v && esperar) return marco(<div data-estado="espera" style={{ ...caja, padding: 24, textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+    <Icon name="clock" size={30} color="var(--tl-text-3)" /><h1 style={{ margin: 0, font: `800 20px ${SORA}` }}>{E2("Espera antes de intentar otra vez", "Wait before trying again")}</h1>
+    <p style={{ margin: 0, font: "600 13.5px/1.5 Manrope,sans-serif", color: "var(--tl-text-3)" }}>{es ? esperar.es : esperar.en}</p></div>);
   if (!v || !tramo) return marco(<div data-estado="no-abre" style={{ ...caja, padding: 24, textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
     <Icon name="lock" size={30} color="var(--tl-text-3)" /><h1 style={{ margin: 0, font: `800 20px ${SORA}` }}>{E2("Este link ya no abre", "This link no longer opens")}</h1>
     <p style={{ margin: 0, font: "600 13.5px/1.5 Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("Pídele a quien te lo mandó que te lo vuelva a enviar.", "Ask whoever sent it to you to send it again.")}</p></div>);

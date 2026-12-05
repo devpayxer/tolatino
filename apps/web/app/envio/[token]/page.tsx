@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { dispositivo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { tramosParaLlamarDesdeLink } from "@/lib/llamada";
+import { conexionFallo, conexionLink, conexionPasa, ESPERA_CONEXION } from "@/lib/link-ip";
 import { mirarLink, verLink } from "@/lib/reparto-envios";
 import { EnvioLink } from "./EnvioLink";
 
@@ -13,12 +14,16 @@ export const metadata: Metadata = { title: "To'Latino", robots: { index: false, 
    revocado dan el MISMO «Este link ya no abre» (no dice por qué). Sirve para un Mandao y para el cliente de un Envío de negocio.
    9w-12c · El GET de la página NO ata el link (una vista previa de WhatsApp, iMessage o Telegram también hace GET y lo gastaría): solo se enseña si ya es de
    este dispositivo (mirarLink «suyo»); si está libre, lo abre el navegador de la persona al verse la página (EnvioLink › lkAbrir). Guardián
-   linkVistaPreviaNoAta. */
+   linkVistaPreviaNoAta.
+   9w-12j3 · Una conexión con los intentos fallidos de la hora llenos no mira el link (y lo dice: «espera»); un link que no abre suma un intento fallido a
+   su conexión (lib/link-ip.ts; guardián linkTopePorConexion). Mirar no suma una acción: abrir, confirmar y llamar sí. */
 export default async function Page({ params }: { params: Promise<{ token: string }> }) {
   const [{ token }, lang, disp] = await Promise.all([params, idioma(), dispositivo(false)]);
-  const m = await mirarLink(token, disp);
+  const ip = await conexionLink(), espera = (await conexionPasa(ip, false)) === "fallos";
+  const m = espera ? "no" : await mirarLink(token, disp);
+  if (!espera && m === "no") await conexionFallo(ip);
   const r = m === "suyo" && disp ? await verLink(token, disp) : null;
   // «Llamar» solo donde el servidor lo deja (el link de «Compartir» no llama): lo decide tramosParaLlamarDesdeLink, después de abrir el link (link_abrir).
   const llamarEn = r?.ok && disp ? await tramosParaLlamarDesdeLink(token, disp) : [];
-  return <EnvioLink es={lang === "es"} token={token} v={r?.ok ? r.envio : null} porAbrir={m === "libre"} llamarEn={llamarEn} />;
+  return <EnvioLink es={lang === "es"} token={token} v={r?.ok ? r.envio : null} porAbrir={m === "libre"} llamarEn={llamarEn} espera={espera ? ESPERA_CONEXION.fallos : null} />;
 }

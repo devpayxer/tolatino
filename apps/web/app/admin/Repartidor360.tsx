@@ -97,7 +97,7 @@ export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos 
     ] });
     // 9w-12i3 (B9) · Los ajustes que pasaron el tope del día de quien los pidió: los aprueba o rechaza OTRA persona del equipo (con su nota; queda en la auditoría).
     if (porAprobar.length) B.push({ type: "rows", k: E2(`AJUSTES POR APROBAR · ${porAprobar.length}`, `ADJUSTMENTS TO APPROVE · ${porAprobar.length}`), cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: porAprobar.map((a): Fila => ({ key: `aj${a.id}`, icon: "dollar",
-      t: `+${money(a.monto)} · ${E2("ajuste", "adjustment")}`, s: [a.nota, `${a.quien ?? E2("Equipo", "Team")} · ${cuandoDlv(a.at)}`].join(" · "),
+      t: `+${money(a.monto)} · ${E2("ajuste", "adjustment")}`, s: [a.nota, `${a.quien ?? E2("Equipo", "Team")} · ${cuandoDlv(a.at)}`, `${E2("vence", "expires")} ${cuandoDlv(a.vence)}`].join(" · "),
       tag: a.mio ? E2("LO PEDISTE TÚ", "YOU REQUESTED IT") : E2("POR APROBAR", "TO APPROVE"), tone: "action", chev: false,
       acts: puede.pausar && !a.mio ? [
         { l: E2("Aprobar", "Approve"), v: "secondary", icon: "check", onClick: () => setConf({ titulo: E2("Aprobar el ajuste", "Approve the adjustment"), cta: E2("Aprobar", "Approve"), peligro: true,

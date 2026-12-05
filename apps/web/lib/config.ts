@@ -135,7 +135,9 @@ export type ClaveConfig =
   // 9w-12i2 · cancelar un Mandao: los minutos gratis tras aceptar y cuánto se acerca el repartidor para que cueste (0291; los usa la base: mandao_cancel_cobra)
   | "mandao_cancelar_gratis_min" | "mandao_cancelar_acerco_m"
   // 9w-12i3 · el tope de «Compartir» por envío al día y el de los ajustes positivos al saldo por persona del equipo al día (0292; los impone la base)
-  | "envio_compartir_dia" | "reparto_ajuste_dia_cents";
+  | "envio_compartir_dia" | "reparto_ajuste_dia_cents"
+  // 9w-12j3 · el tope por conexión de los links de Envíos y Mandao y los días para aprobar un ajuste al saldo (0295; los impone la base)
+  | "link_ip_fallos_hora" | "link_ip_acciones_min" | "reparto_ajuste_vence_dias";
 
 type Bi = { es: string; en: string };
 const TTL_MS = 15_000;

@@ -478,7 +478,7 @@ export async function movimientos(quien: { yo: string } | { staff: Staff }, user
    pasa NO entra al libro: queda como pedido (driver_adjust_requests) que aprueba OTRA persona del equipo (aprobarAjuste), con su aviso al equipo de dinero.
    La base lo impone igual (0292 › driver_ledger_ajuste_tope). Guardián ajusteConSegundaFirma. */
 export const LLAVE_AJUSTE_EQUIPO = (persona: string) => `ajuste-equipo:${persona}`;
-export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase: "adjustment" | "clawback"; centavos: number; nota: string; llave: string; tramo?: string | number | null }): Promise<{ ok: true; porAprobar?: boolean } | No> {
+export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase: "adjustment" | "clawback"; centavos: number; nota: string; llave: string; tramo?: string | number | null }): Promise<{ ok: true; porAprobar?: boolean; ya?: "pending" | "approved" } | No> {
   if (!s.puede("tx", "aprobar")) return no("No tienes permiso para mover el saldo de un repartidor.", "You do not have permission to change a driver's balance.");
   const m = String(x.nota ?? "").replace(/\s+/g, " ").trim();
   if (m.length < 3 || m.length > 300) return no("Escribe la nota (de 3 a 300 letras).", "Write the note (3 to 300 characters).");
@@ -503,12 +503,15 @@ export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase:
       }
       if (x.clase === "adjustment" && x.centavos > 0) {
         await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [LLAVE_AJUSTE_EQUIPO(s.id)]);
-        const t = (await c.query<{ usado: number; tope: number; repetido: boolean; pedido: boolean }>(
+        // 9w-12j3 (LAUNCH «Repetir la llave de un pedido de ajuste ya cerrado») · Repetir la llave de un pedido dice lo que de verdad pasó con él: por
+        // aprobar, aprobado (ya está en el libro), rechazado o vencido (un pendiente que pasó su plazo cuenta como vencido aunque el barrido no haya pasado).
+        const t = (await c.query<{ usado: number; tope: number; repetido: boolean; pedido: "pending" | "approved" | "rejected" | "expired" | null }>(
           `select ajuste_equipo_usado($1::uuid)::int as usado,
                   cfg_int('reparto_ajuste_dia_cents') as tope,
                   exists (select 1 from driver_ledger l where l.idempotency_key = $2) as repetido,
-                  exists (select 1 from driver_adjust_requests r where r.idempotency_key = $2) as pedido`, [s.id, `equipo:${x.llave}`])).rows[0]!;
-        if (t.pedido) return { porAprobar: true as const, nuevo: null };
+                  (select case when r.status = 'pending' and ajuste_vencido(r.created_at) then 'expired' else r.status end from driver_adjust_requests r where r.idempotency_key = $2) as pedido`,
+          [s.id, `equipo:${x.llave}`])).rows[0]!;
+        if (t.pedido) return { pedido: t.pedido };
         if (!t.repetido && t.usado + x.centavos > t.tope) {
           const p = (await c.query<{ id: string; ciudad: string }>(
             `insert into driver_adjust_requests (user_id, city_id, amount_cents, note, idempotency_key, requested_by)
@@ -534,6 +537,12 @@ export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase:
       if (r.nuevo) await avisarAjustePorAprobar(s.id, x.repartidor, r.nuevo.ciudad, x.centavos);
       return { ok: true, porAprobar: true };
     }
+    if (typeof r === "object" && "pedido" in r) {
+      if (r.pedido === "pending") return { ok: true, porAprobar: true, ya: "pending" };
+      if (r.pedido === "approved") return { ok: true, ya: "approved" };
+      if (r.pedido === "rejected") return no("Ese ajuste ya se pidió y otra persona del equipo lo rechazó: no entró al libro.", "That adjustment was already requested and another team member rejected it: it didn't go into the ledger.");
+      return no("Ese ajuste ya se pidió y venció sin que nadie lo decidiera: no entró al libro. Si hace falta, pídelo otra vez con una nota nueva.", "That adjustment was already requested and expired without a decision: it didn't go into the ledger. If needed, request it again with a new note.");
+    }
     if (typeof r === "object") return no(`De ese tramo se puede reclamar hasta ${usd(r.tope)} (lo que ganó menos lo ya reclamado).`, `Up to ${usd(r.tope)} can be clawed back from that leg (what they earned minus what was already clawed back).`);
   } catch (e) {
     if (/ajuste: pasa el tope del día/.test(String((e as Error)?.message))) return no("Ese ajuste pasa tu tope del día. Inténtalo otra vez: quedará para que lo apruebe otra persona del equipo.", "That adjustment is over your daily cap. Try again: it will wait for another team member to approve it.");
@@ -551,20 +560,20 @@ async function avisarAjustePorAprobar(pidio: string, repartidor: string, ciudad:
     if (ids.length) await (await import("./avisos")).avisarMuchos(ids, "din_alerta",
       { es: { que: "un ajuste al saldo por aprobar", detalle: `Un ajuste de ${usd(centavos)} pasa el tope del día de quien lo pidió: lo aprueba otra persona del equipo.` },
         en: { que: "a balance adjustment to approve", detalle: `A ${usd(centavos)} adjustment is over the daily cap of whoever requested it: another team member approves it.` } },
-      { href: `/admin/repartidores/${repartidor}` });
+      { href: `/admin/transacciones/ajustes?r=${repartidor}` });
   } catch (e) { console.error(`[ajuste] el aviso del pedido no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
 }
 
 /* 9w-12i3 (B9) · Los ajustes por aprobar de un repartidor (Repartidor 360°): con «Transacciones › ver» y de una ciudad suya. «mio» = lo pidió quien mira
    (no lo puede aprobar). Los más nuevos primero; tope de 20 (pendientes: pocos; el resto queda en la auditoría). */
-export type AjustePorAprobar = { id: string; monto: number; nota: string; quien: string | null; at: string; mio: boolean };
+export type AjustePorAprobar = { id: string; monto: number; nota: string; quien: string | null; at: string; vence: string; mio: boolean };
 export async function ajustesPorAprobar(s: Staff, userId: string): Promise<AjustePorAprobar[]> {
   if (!s.puede("tx", "ver") || !UUID.test(userId) || !(await esDeSuCiudad(s, userId))) return [];
   return (await db().query<AjustePorAprobar>(
     `select r.id::text, r.amount_cents as monto, r.note as nota, nullif(btrim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), '') as quien,
-            ${ISO("r.created_at")} as at, r.requested_by = $2::uuid as mio
+            ${ISO("r.created_at")} as at, ${ISO("r.created_at + make_interval(days => cfg_int('reparto_ajuste_vence_dias'))")} as vence, r.requested_by = $2::uuid as mio
        from driver_adjust_requests r join users u on u.id = r.requested_by
-      where r.user_id = $1::uuid and r.status = 'pending' order by r.created_at desc, r.id desc limit 20`, [userId, s.id])).rows;
+      where r.user_id = $1::uuid and r.status = 'pending' and not ajuste_vencido(r.created_at) order by r.created_at desc, r.id desc limit 20`, [userId, s.id])).rows;
 }
 
 /* 9w-12i3 (B9) · Aprobar o rechazar un ajuste por aprobar: «Transacciones › aprobar», OTRA persona del equipo (nunca quien lo pidió, ni sobre su propia
@@ -577,13 +586,23 @@ export async function decidirAjuste(s: Staff, pedido: string, aprobar: boolean, 
   if (!ID.test(String(pedido))) return no("Ese ajuste ya no está.", "That adjustment is no longer there.");
   const p0 = (await db().query<{ u: string }>(`select user_id::text as u from driver_adjust_requests where id = $1::bigint`, [pedido])).rows[0];
   if (!p0 || !(await esDeSuCiudad(s, p0.u))) return no("Ese ajuste ya no está.", "That adjustment is no longer there.");
+  let estado = "";
   try {
     const r = await tx(async (c) => {
-      const p = (await c.query<{ u: string; ciudad: string; monto: number; nota: string; pidio: string; estado: string }>(
-        `select user_id::text as u, city_id as ciudad, amount_cents as monto, note as nota, requested_by::text as pidio, status as estado from driver_adjust_requests where id = $1::bigint for update`, [pedido])).rows[0]!;
+      const p = (await c.query<{ u: string; ciudad: string; monto: number; nota: string; pidio: string; estado: string; vencido: boolean }>(
+        `select user_id::text as u, city_id as ciudad, amount_cents as monto, note as nota, requested_by::text as pidio, status as estado, ajuste_vencido(created_at) as vencido
+           from driver_adjust_requests where id = $1::bigint for update`, [pedido])).rows[0]!;
+      estado = p.estado;
       if (p.estado !== "pending") return "decidido" as const;
       if (await esSuPersona(c, s.id, p.pidio)) return "propio" as const;
       if (await esSuPersona(c, s.id, p.u)) return "suyo" as const;
+      // 9w-12j3 (LAUNCH «Los ajustes de saldo por aprobar no vencen») · Pasado su plazo (reparto_ajuste_vence_dias) ya no se aprueba ni se rechaza: queda
+      // vencido aquí mismo (la base no deja decidirlo: 0295 › driver_adjust_requests_antes) y no entra al libro.
+      if (p.vencido) {
+        await c.query(`update driver_adjust_requests set status = 'expired' where id = $1::bigint`, [pedido]);
+        await auditar(c, { actor: s.id, action: "repartidor.ajuste_vencido", targetKind: "user", targetId: p.u, city: p.ciudad, after: { monto: usd(p.monto), pedido, pidio: p.pidio }, reason: "venció sin decidirse" });
+        return "vencido" as const;
+      }
       await c.query(`update driver_adjust_requests set status = $2, decided_by = $3::uuid, decision_note = $4 where id = $1::bigint`, [pedido, aprobar ? "approved" : "rejected", s.id, m]);
       if (aprobar) {
         const l = (await c.query<{ id: string }>(
@@ -595,13 +614,24 @@ export async function decidirAjuste(s: Staff, pedido: string, aprobar: boolean, 
         after: { monto: usd(p.monto), pedido, pidio: p.pidio }, reason: m });
       return "ok" as const;
     });
+    // 9w-12j3 · Ya cerrado: lo que de verdad pasó con él.
+    if (r === "decidido" && estado === "approved") return no("Ese ajuste ya se aprobó: está en el libro.", "That adjustment was already approved: it's in the ledger.");
+    if (r === "decidido" && estado === "rejected") return no("Ese ajuste ya se rechazó: no entró al libro.", "That adjustment was already rejected: it didn't go into the ledger.");
+    if ((r === "decidido" && estado === "expired") || r === "vencido") return no("Ese ajuste venció sin decidirse: no entró al libro. Si hace falta, se pide otra vez.", "That adjustment expired without a decision: it didn't go into the ledger. If needed, request it again.");
     if (r === "decidido") return no("Ese ajuste ya se decidió.", "That adjustment was already decided.");
     if (r === "propio") return no("Ese ajuste lo pediste tú: lo aprueba otra persona del equipo.", "You requested that adjustment: another team member approves it.");
     if (r === "suyo") return no("Esa cuenta es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That account is yours, or was merged with yours: another team member decides it.");
   } catch (e) {
+    if (/ajuste: el pedido venció/.test(String((e as Error)?.message))) return no("Ese ajuste venció sin decidirse: no entró al libro. Si hace falta, se pide otra vez.", "That adjustment expired without a decision: it didn't go into the ledger. If needed, request it again.");
     return { ok: false, msg: enPalabras(e) };
   }
   return { ok: true };
+}
+
+/* 9w-12j3 (LAUNCH «Los ajustes de saldo por aprobar no vencen») · El barrido: los pendientes que pasaron reparto_ajuste_vence_dias quedan vencidos (0295 ›
+   ajustes_vencer, con su renglón de auditoría del sistema). Nada se borra y nada entra al libro. */
+export async function vencerAjustes(): Promise<number> {
+  return (await db().query<{ n: number }>(`select ajustes_vencer() as n`)).rows[0]?.n ?? 0;
 }
 
 /* Pausar (o reanudar) los pagos de un repartidor: «Transacciones › aprobar», con motivo y auditoría. Lo que ya va en camino sigue; no sale nada nuevo. */
