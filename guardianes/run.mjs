@@ -27519,6 +27519,33 @@ const guardianes = {
     if (!vd || !/Math\.min\(Math\.max\(1, Math\.floor\(tope\)\), 50\)/.test(vd) || !/interval '90 days'/.test(vd) || !/limit \$2/.test(vd)) falla(G, GA, 0, "viajesDe tiene tope: hasta 50 viajes y solo los últimos 90 días");
   },
 
+  /* 5 dic (9w-12f) · fijoAcordadoAlMomento: lo acordado que Ganancias le enseña al repartidor FIJO (el negocio le paga fuera de la app) lo suma el SERVIDOR con
+     lo vigente EN EL MOMENTO de cada entrega (driver_terms: accepted_at <= entrega y ended_at nulo o posterior), no con lo vigente hoy: si el negocio cambia lo
+     acordado, lo ya entregado no se reescribe (clase: una cifra del pasado leída con una regla del presente). (1) En lib/repartidor-ganancias.ts las dos
+     consultas del fijo (pedidos y tramos) unen driver_terms con esas dos condiciones sobre la fecha de ESA entrega y cuentan aparte las que no tenían
+     acuerdo (sin); el viaje de un independiente lleva su reclamo (clawback) del libro. (2) La pantalla (cuenta-bloques.ts) no multiplica entregas por un pago ni
+     suma: pone money() a lo que llega, y dice que no es un pago hecho. (3) Sin lo acordado vigente (conAcuerdo) no inventa dinero: cuenta entregas. Al revés:
+     alreves9w12f; de punta a punta: dlv9w12f. */
+  fijoAcordadoAlMomento() {
+    const G = "fijoAcordadoAlMomento", GA = "apps/web/lib/repartidor-ganancias.ts", CB = "apps/web/app/repartidor/cuenta-bloques.ts";
+    for (const f of [GA, CB]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const ga = sinComent(GA), cb = sinComent(CB);
+    const lat = [...ga.matchAll(/left join lateral \(select x\.pay_per_delivery_cents from driver_terms x where ([\s\S]*?)\) k on true/g)].map((m) => m[1].replace(/\s+/g, " "));
+    if (lat.length !== 2) falla(G, GA, 0, `lo acordado del fijo se lee en DOS consultas (pedidos y tramos), cada una con su driver_terms; hay ${lat.length}`);
+    for (const l of lat) {
+      if (!/x\.accepted_at is not null and x\.accepted_at <= (?:o\.done_at|coalesce\(l\.returned_at, l\.delivered_at\))/.test(l)) falla(G, GA, 0, "lo acordado es lo ACEPTADO hasta el momento de la entrega (accepted_at <= la fecha de ESA entrega), no lo de hoy");
+      if (!/\(x\.ended_at is null or x\.ended_at > (?:o\.done_at|coalesce\(l\.returned_at, l\.delivered_at\))\)/.test(l)) falla(G, GA, 0, "lo acordado no cuenta lo terminado antes de la entrega (ended_at nulo o posterior a ESA entrega)");
+      if (!/x\.driver_id = d\.id/.test(l)) falla(G, GA, 0, "lo acordado es el de ESE repartidor (x.driver_id = d.id)");
+    }
+    if ([...ga.matchAll(/count\(\*\) filter \(where k\.pay_per_delivery_cents is null\)/g)].length !== 2) falla(G, GA, 0, "las entregas sin lo acordado se cuentan aparte en las dos consultas (sin): no valen cero en silencio");
+    if (!/conAcuerdo: fuentes\.rows\.some\(\(f\) => f\.pago != null\)/.test(ga)) falla(G, GA, 0, "conAcuerdo sale de lo acordado vigente en el servidor");
+    if (!/g\.kind = 'clawback'/.test(cuerpoFn(ga, "viajesDe") ?? "")) falla(G, GA, 0, "el viaje del independiente trae su reclamo (clawback) del libro");
+    if (/\b(?:entregas|semana|hoy|e)\s*\*\s*\w*(?:acordad|pago)|(?:acordad|pago)\w*\s*\*\s*\w*(?:entregas|semana|hoy)\b/i.test(cb + ga.replace(/\$\{[^}]*\}/g, ""))) falla(G, CB, 0, "la pantalla no multiplica entregas por lo acordado: lo suma el servidor");
+    if (/\bf\.(?:hoy|semana)\s*\*|\bentregasFijo\.\w+\s*[*+]/.test(cb)) falla(G, CB, 0, "la pantalla no hace cuentas con lo del fijo");
+    if (!/f\.conAcuerdo\) B\.push\(\{ type: "kpis"/.test(cb) || !/money\(f\.acordadoHoy\)/.test(cb) || !/money\(f\.acordadoSemana\)/.test(cb)) falla(G, CB, 0, "con lo acordado vigente, la pantalla del fijo enseña lo acordado que dice el servidor (acordadoHoy, acordadoSemana)");
+    if (!/no un pago hecho/.test(cb) || !/not a payment made/.test(cb)) falla(G, CB, 0, "lo acordado se dice como lo que corresponde, no como un pago hecho (lo paga el negocio, fuera de la app)");
+  },
+
   /* 4 dic (9w-8, revisión de Opus, A4 y B2) · interruptorEsperaSuAccion: un interruptor de la app del Repartidor manda lo CONTRARIO de lo que muestra. Si lo
      que muestra son las props del servidor, dos toques rápidos mandan el mismo valor dos veces (la pantalla aún no se refrescó) y lo dejan apagado (así falló
      dlv9w7: «prenderla otra vez la deja recibir»); y si el toque se ignora sin que se vea, la persona toca y no pasa nada. Cada onTg de apps/web/app/repartidor
