@@ -27287,6 +27287,45 @@ const guardianes = {
     }
   },
 
+  /* 5 dic (revisión de 9w-12e por otro modelo, regla 14) · mandaoDeCuentaEnBorrado: el Mandao de una cuenta que pidió borrarse (users.delete_at; su
+     status sigue 'active' los 30 días) no sale ni se cobra. Antes, su programado se abría al llegar la ventana (un repartidor iba a su casa y al
+     «Recogí» se cobraba lo retenido), el «cada semana» pedía y retenía fuera de sesión, y, vencidos los 30 días, la purga esperaba a ese viaje con la
+     dirección guardada (tramo_necesita_direccion, 0286). Lo que se teme: (1) despacho_programados sin saltarse el Mandao de una cuenta con delete_at
+     (o saltándose también el Envío de un negocio); (2) pedirCadaSemana pidiendo esa semana (la mira antes de cotizar y de crear); (3) cobrarYAbrir
+     reteniendo fuera de sesión; (4) nadie cancela lo que quedó programado (barrerMandao → cancelarDeCuentasEnBorrado → cancelarPorBorrado, que vuelve
+     a mirar el borrado y que nada salió), o lo cancela antes de su ventana dentro de los 30 días (la persona puede arrepentirse); (5) pedirMandao
+     aceptando uno programado con el borrado pedido; (6) la prueba (pruebas/e2e/brr9w12e.cjs) sin correr lo real. Al revés: alreves9w12e. */
+  mandaoDeCuentaEnBorrado() {
+    const G = "mandaoDeCuentaEnBorrado", MIG = "packages/db/migrations", M = "apps/web/lib/mandao-cliente.ts", MB = "apps/web/lib/mandao-barrido.ts", E2 = "pruebas/e2e/brr9w12e.cjs";
+    for (const x of [M, MB, E2]) if (!existsSync(x)) return falla(G, x, 0, "falta");
+    const dp = ultimaFn("despacho_programados").replace(/--.*$/gm, "");
+    if (!/and not \(s\.service = 'mandao' and exists \(select 1 from users u where u\.id = s\.requested_by and u\.delete_at is not null\)\)\s+order by s\.window_start, l\.id limit 200 for update of l skip locked/.test(dp))
+      falla(G, MIG, 0, "despacho_programados (su última definición) se salta el Mandao (solo el Mandao) de una cuenta con delete_at: no busca repartidor");
+    const m = sinComent(M), sem = cuerpoFn(m, "pedirCadaSemana"), ca = cuerpoFn(m, "cobrarYAbrir"), pb = cuerpoFn(m, "cancelarPorBorrado"), pm = cuerpoFn(m, "pedirMandao");
+    const EN = /exists \(select 1 from users u where u\.id = (?:r\.user_id|s\.requested_by) and u\.delete_at is not null\) as borrando/g;
+    if ((m.match(EN) ?? []).length !== 2 || !EN.test(cuerpoFn(m, "plantilla")) || !/s\.requested_by and u\.delete_at is not null\) as borrando/.test(cuerpoFn(m, "pagoDe")))
+      falla(G, M, 0, "plantilla y pagoDe leen de la base si la cuenta pidió borrarse (delete_at is not null as borrando)");
+    const ib = sem.indexOf("if (t.borrando) {");
+    if (ib < 0 || ib > sem.indexOf("cotizarResuelto(") || ib > sem.indexOf("crearEnvio(") || !/if \(t\.borrando\) \{\s*await db\(\)\.query\(`update mandao_recurrences set next_on = next_on \+ 7 \*[^`]*where id = \$1::bigint and next_on = \$2::date and status = 'active'`,\s*\[t\.id, t\.dia\]\);\s*return "saltado";\s*\}/.test(sem))
+      falla(G, M, 0, "pedirCadaSemana: con el borrado pedido esa semana no sale (antes de cotizar y de crear el Mandao): la fecha avanza y devuelve «saltado», sin aviso");
+    const ic = ca.indexOf("if (o.fuera && m.borrando) { await cancelarPorSistema(m.tramos, NOTA_BORRADO); return NO_BORRADO(); }");
+    if (ic < 0 || ic > ca.indexOf("retenerTramo(")) falla(G, M, 0, "cobrarYAbrir: fuera de sesión no retiene de una cuenta que se está borrando (cancela sin cargo antes de la primera retención)");
+    if (!/if \(!m \|\| m\.estado !== "confirmed" \|\| !m\.borrando\) return false;/.test(pb) || !/if \(m\.tramos\.some\(\(t\) => t\.estado !== "scheduled" && t\.estado !== "waiting_counterpart" && t\.estado !== "cancelled"\)\) return false;/.test(pb)
+        || !/await cancelarPorSistema\(m\.tramos, NOTA_BORRADO\);/.test(pb))
+      falla(G, M, 0, "cancelarPorBorrado: vuelve a mirar que la cuenta sigue en borrado y que ningún tramo salió; cancela por el sistema (sin cargo, suelta lo retenido)");
+    if (!/if \(\(p\.cuando !== "asap" \|\| p\.direccion === "laPone"\) && \(await cuentaEnBorrado\(userId\)\)\)\s*return no\(/.test(pm) || !/select 1 from users where id = \$1::uuid and delete_at is not null/.test(cuerpoFn(m, "cuentaEnBorrado")))
+      falla(G, M, 0, "pedirMandao: con el borrado pedido no se acepta un Mandao que saldría después (programado, cada semana o esperando la dirección)");
+    const mb = sinComent(MB), cd = cuerpoFn(mb, "cancelarDeCuentasEnBorrado");
+    if (!/await B\.uno\("deBorrado", \(\) => cancelarDeCuentasEnBorrado\(\)\);/.test(cuerpoFn(mb, "barrerMandao"))) falla(G, MB, 0, "barrerMandao corre cancelarDeCuentasEnBorrado");
+    if (!/where l\.status = 'scheduled' and l\.seq = 1 and s\.service = 'mandao' and o\.status = 'confirmed' and u\.delete_at is not null\s+and \(u\.delete_at <= now\(\) or \(l\.quote_id is not null and s\.window_start is not null and s\.window_start <= now\(\) \+ make_interval\(mins => cfg_int\('despacho_programado_min'\)\)\)\)/.test(cd)
+        || !/if \(await M\.cancelarPorBorrado\(x\.id\)\) n\+\+;/.test(cd) || !/limit 200/.test(cd))
+      falla(G, MB, 0, "cancelarDeCuentasEnBorrado: solo el Mandao programado de una cuenta con delete_at, al llegar su ventana (la antelación del despacho) o vencidos los 30 días; por tandas de 200");
+    const e2 = sinComent(E2);
+    for (const [re, que] of [[/require\('\.\.\/lib\/mandao-prueba\.cjs'\)/, "los archivos reales (mandao-prueba.cjs)"], [/select leg_id::text as l from despacho_programados\(\)/, "despacho_programados de la base"],
+      [/const nB = await MB\.cancelarDeCuentasEnBorrado\(\);/, "el barrido que cancela"], [/M\.pedirCadaSemana\(rec\)/, "el «cada semana»"], [/K\.E\.actuarLink\(/, "la dirección por el link (fuera de sesión)"], [/await MB\.barrerMandao\(\);/, "barrerMandao entero"]])
+      if (!re.test(e2)) falla(G, E2, 0, `la prueba no corre ${que}`);
+  },
+
   /* 4 dic (9w-4; plan repartidor-envios-mandao.md §4) · tramoUnSoloDueno: un tramo tiene UN dueño y solo lo gana quien acepta SU oferta. (1) La base: una
      oferta abierta por tramo (delivery_offers_abierta_tramo), una aceptada por búsqueda (delivery_offers_un_dueno), un tramo en curso por repartidor
      (delivery_legs_uno_en_curso) y «accepted» SOLO con la marca de despacho_aceptar (delivery_legs_dueno). (2) despacho_aceptar: candado por persona, la

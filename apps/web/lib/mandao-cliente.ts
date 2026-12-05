@@ -201,6 +201,10 @@ export async function pedirMandao(userId: string, p: PedidoMandao): Promise<Pedi
   // La misma clave: el mismo Mandao (doble toque, red o la vuelta de la verificación del banco): se sigue donde quedó, sin volver a validar el precio.
   const ya = (await db().query<{ id: string; numero: string }>(`select id::text, number as numero from operations where user_id = $1::uuid and client_key = $2::uuid and kind = 'mandao'`, [userId, p.clave])).rows[0];
   if (ya) return seguir(userId, ya.id, ya.numero, !!p.repetir);
+  // Revisión de 9w-12e · Con el borrado de la cuenta pedido solo sale lo de «ahora»: lo que saldría después (programado, cada semana, o cuando la otra
+  // persona ponga su dirección) no se despacha ni se cobra (guardián mandaoDeCuentaEnBorrado), así que no se acepta.
+  if ((p.cuando !== "asap" || p.direccion === "laPone") && (await cuentaEnBorrado(userId)))
+    return no("Tu cuenta se está borrando. Cancela el borrado en Mi cuenta para programar un Mandao.", "Your account is being deleted. Cancel the deletion in My account to schedule a Mandao.");
   // 9w-12c · Solo con una tarjeta GUARDADA de la persona (payment_methods: en Stripe, adjunta a su cliente al guardarla): la cancelación con cargo, la propina
   // de después, el «cada semana» y la dirección que pone la otra persona se cobran después con esa misma tarjeta (guardián mandaoTarjetaGuardada).
   if (!(await db().query(`select 1 from payment_methods where user_id = $1::uuid and stripe_pm_id = $2 and status = 'active'`, [userId, p.pm])).rowCount)
@@ -271,14 +275,22 @@ async function clienteStripe(userId: string): Promise<string | null> {
   try { return await (await import("./pagos/pasarela")).pasarela.cliente(userId); } catch { return null; }
 }
 
+/* Revisión de 9w-12e · ¿La persona pidió borrar su cuenta (users.delete_at; su status sigue 'active' los 30 días)? Su Mandao programado o de cada semana
+   no se despacha ni se cobra (guardián mandaoDeCuentaEnBorrado; al revés: alreves9w12e). */
+async function cuentaEnBorrado(userId: string): Promise<boolean> {
+  return !!(await db().query(`select 1 from users where id = $1::uuid and delete_at is not null`, [userId])).rowCount;
+}
+const NOTA_BORRADO = "La cuenta de quien lo pidió se está borrando";
+const NO_BORRADO = (): No => no("Ese Mandao se canceló sin cargo: la cuenta de quien lo pidió se está borrando.", "That Mandao was canceled at no charge: the account that ordered it is being deleted.");
+
 type Estado = "scheduled" | "waiting_counterpart" | "searching" | "offered" | "accepted" | "at_pickup" | "picked_up" | "at_dropoff" | "delivered" | "returning" | "returned" | "no_driver" | "cancelled";
 type TramoPago = { id: string; seq: number; estado: Estado; q: string | null; leg: boolean; tip: boolean };
 /* Lo del pago de un Mandao y sus tramos (una consulta). */
 async function pagoDe(opId: string) {
   return (await db().query<{ uid: string; op: string; numero: string; pm: string; cliente: string | null; propina: number; clave: string; cuando: string; estado: string; total: number;
-    tramos: TramoPago[] }>(
+    borrando: boolean; tramos: TramoPago[] }>(
     `select s.requested_by::text as uid, o.id::text as op, o.number as numero, m.pm, m.customer as cliente, m.tip_cents as propina, o.client_key::text as clave, s.when_mode as cuando,
-            o.status as estado, m.seen_cents as total,
+            o.status as estado, m.seen_cents as total, exists (select 1 from users u where u.id = s.requested_by and u.delete_at is not null) as borrando,
             (select jsonb_agg(jsonb_build_object('id', l.id::text, 'seq', l.seq, 'estado', l.status, 'q', l.quote_id::text,
                     'leg', exists (select 1 from leg_charges c where c.leg_id = l.id and c.kind = 'leg' and c.status in ('held', 'captured', 'partially_refunded', 'refunded')),
                     'tip', exists (select 1 from leg_charges c where c.leg_id = l.id and c.kind = 'tip' and not c.after_delivery and c.status in ('held', 'captured', 'partially_refunded', 'refunded')))
@@ -301,6 +313,9 @@ async function cobrarYAbrir(opId: string, o: { fuera?: boolean } = {}): Promise<
   if (m.estado !== "confirmed") return m.estado === "cancelled" ? no("Ese Mandao se canceló. Pídelo otra vez.", "That Mandao was canceled. Order it again.") : NO_EXISTE();
   const uno = m.tramos[0]!;
   const falla = async (msg: Bi): Promise<No> => { await cancelarPorSistema(m.tramos, "El pago no pasó"); return { ok: false, msg }; };
+  // Revisión de 9w-12e · Fuera de sesión (el «cada semana», la dirección que pone la otra persona) nunca se retiene de una cuenta que se está borrando:
+  // el Mandao se cancela sin cargo y se suelta lo que hubiera retenido.
+  if (o.fuera && m.borrando) { await cancelarPorSistema(m.tramos, NOTA_BORRADO); return NO_BORRADO(); }
   for (const t of m.tramos) {
     if (!t.q || t.leg || t.estado !== "scheduled" && t.estado !== "waiting_counterpart") continue;
     const r = await retenerTramo({ tramo: t.id, clase: "leg", quien: m.uid, pm: m.pm, llave: `mdo:${m.clave}:${t.seq}`, cotizacion: t.q, operacion: m.op, cliente: m.cliente, ...modo });
@@ -333,6 +348,18 @@ async function cancelarPorSistema(tramos: { id: string; estado: Estado }[], nota
     if (!r.ok) break;
   }
   for (const t of tramos) await sinRepartidorDetalle(t.id).catch(() => null);
+}
+
+/* Revisión de 9w-12e · El Mandao programado (sin salir todavía) de una cuenta que se está borrando: se cancela sin cargo y se suelta lo retenido. Lo llama
+   el barrido (mandao-barrido.ts › cancelarDeCuentasEnBorrado) al llegar su ventana o al vencer los 30 días. Vuelve a mirar todo aquí: si la persona
+   canceló el borrado, o el viaje ya salió, no toca nada. true = quedó cancelado. */
+export async function cancelarPorBorrado(opId: string): Promise<boolean> {
+  if (!ID.test(String(opId))) return false;
+  const m = await pagoDe(String(opId));
+  if (!m || m.estado !== "confirmed" || !m.borrando) return false;
+  if (m.tramos.some((t) => t.estado !== "scheduled" && t.estado !== "waiting_counterpart" && t.estado !== "cancelled")) return false;
+  await cancelarPorSistema(m.tramos, NOTA_BORRADO);
+  return !!(await db().query(`select 1 from delivery_legs where operation_id = $1::bigint and seq = 1 and status = 'cancelled'`, [m.op])).rowCount;
 }
 
 /* Después de que la otra persona puso su dirección por el link (reparto-envios.ts › actuarLink): el Mandao ya tiene precio y se retiene con la tarjeta
@@ -656,7 +683,7 @@ type Plantilla = {
   id: string; uid: string; ciudad: string; src: string; dia: string; viva: string; desde: string; hasta: string; tarde: boolean; toca: boolean;
   tipo: TipoMandao; vuelta: boolean; que: string; categoria: PedidoMandao["categoria"]; tamano: PedidoMandao["tamano"]; marcas: string[]; valor: number;
   lista: string; vigente: string | null; foto: string | null; fotoViva: boolean; pm: string; cliente: string | null; propina: number; nota: string | null; ref: number;
-  tarjeta: boolean; para: string | null; de: string | null; partes: Parte[]; cuenta: string;
+  tarjeta: boolean; para: string | null; de: string | null; partes: Parte[]; cuenta: string; borrando: boolean;
 };
 async function plantilla(recId: string): Promise<Plantilla | null> {
   return (await db().query<Plantilla>(
@@ -670,6 +697,7 @@ async function plantilla(recId: string): Promise<Plantilla | null> {
                       where l.operation_id = s.operation_id and c.kind = 'leg' and c.status in ('held', 'captured', 'partially_refunded', 'refunded')), 0))::int as ref,
             exists (select 1 from payment_methods p where p.user_id = r.user_id and p.stripe_pm_id = m.pm and p.status = 'active') as tarjeta,
             (select case when u.status = 'suspended' and u.status_until is not null and u.status_until <= now() then 'active' else u.status end from users u where u.id = r.user_id) as cuenta,
+            exists (select 1 from users u where u.id = r.user_id and u.delete_at is not null) as borrando,
             mandao_contacto_de(r.user_id, s.operation_id, 'counterpart')::text as para,
             case when s.type = 'between' then mandao_contacto_de(r.user_id, s.operation_id, 'origin')::text end as de,
             coalesce((select jsonb_agg(jsonb_build_object('rol', p.role, 'calle', p.street, 'apto', p.apt, 'zip', p.zip, 'notas', p.instructions,
@@ -716,6 +744,13 @@ export async function pedirCadaSemana(recId: string): Promise<Semana> {
   if (["deleted", "deleted_pending", "merged", "banned"].includes(t.cuenta)) {
     await db().query(`update mandao_recurrences set status = 'ended', ended_reason = 'La cuenta ya no está activa' where id = $1::bigint and status = 'active'`, [t.id]);
     return "terminado";
+  }
+  // Revisión de 9w-12e · Con el borrado pedido (delete_at; el status sigue 'active' los 30 días) esa semana no sale ni se cobra, y sin aviso (la persona
+  // pidió irse). Si cancela el borrado, la semana siguiente sale; si no, la purga termina su «cada semana» (mapa de datos).
+  if (t.borrando) {
+    await db().query(`update mandao_recurrences set next_on = next_on + 7 * (1 + greatest(0, ((now() at time zone (select c.timezone from cities c where c.id = city_id))::date - next_on) / 7)) where id = $1::bigint and next_on = $2::date and status = 'active'`,
+      [t.id, t.dia]);
+    return "saltado";
   }
   if (t.cuenta === "suspended") return saltar({ es: "tu cuenta está suspendida", en: "your account is suspended" }, `cuenta:${t.dia}`);
   if (t.tarde) return saltar({ es: "ya era muy tarde para prepararlo", en: "it was too late to set it up" }, `tarde:${t.dia}`);

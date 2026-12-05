@@ -8,6 +8,8 @@
 //   · tramoConEstadoValido y tarifaSoloInsercion: un update de delivery_legs o de delivery_quotes en otra función de la migración nueva sigue cayendo.
 //   · pruebaConfirmaSoloEnSuBase (LAUNCH, revisión de Fable a 9w-7b): la batería de El Compa o la carga que vuelven a leer process.env.DATABASE_URL; la
 //     prueba que se guarda y sube fotos sin sacarlas del almacén antes de cerrar().
+//   · mandaoDeCuentaEnBorrado (revisión por otro modelo, regla 14): el despacho que abre lo programado de una cuenta en borrado, el «cada semana» que
+//     pide, lo de fuera de sesión que retiene, el barrido que no cancela (o cancela de más) y pedir programado con el borrado pedido.
 //   · filaDeLista (LAUNCH «beta8f INESTABLE en 47431801342»): PanelBloques sin role=list/listitem, fila() por <div>, beta8f u otra prueba con la fila
 //     por `locator('div', { has }).filter({ has })` (el div más hondo puede ser la lista entera), el trinquete que no baja.
 // Lo que pasa en la base (la purga real, lo que espera, lo que niega) está de punta a punta en pruebas/e2e/ret9w12e.cjs.
@@ -69,6 +71,28 @@ casos.push(
   ['filaDeLista', 'una prueba nueva busca la fila por <div>', 'pruebas/e2e/cat9n.cjs', "const ENT = require('../lib/entorno.cjs');", "const ENT = require('../lib/entorno.cjs');\nconst _f = (a) => a.locator('div', { has: a.getByText('X') }).filter({ has: a.getByText('Y') }).last();", true],
   ['filaDeLista', 'una prueba de la lista pasa a fila() y el trinquete no baja', 'pruebas/e2e/rsvadmin.cjs', "a.locator('div', { has: a.getByText('Reservaciones', { exact: true }) }).filter({ has: a.getByText('Pausar', { exact: true }) }).last()", "require('../lib/fila.cjs').fila(a, 'Reservaciones')", true],
   ['filaDeLista', 'control: beta8f busca a Marisol con otra expresión', B8, "botonDeFila(pa, /^Marisol/, 'Ya está en la lista')", "botonDeFila(pa, /^Marisol P/, 'Ya está en la lista')", false],
+);
+
+// ── mandaoDeCuentaEnBorrado (revisión de 9w-12e por otro modelo: el Mandao de una cuenta que se está borrando no sale ni se cobra) ──
+const M87 = 'packages/db/migrations/0287_mandao_cuenta_en_borrado.sql', MC = 'apps/web/lib/mandao-cliente.ts', MBR = 'apps/web/lib/mandao-barrido.ts', BRR = 'pruebas/e2e/brr9w12e.cjs';
+const G87 = 'mandaoDeCuentaEnBorrado';
+casos.push(
+  [G87, 'el despacho abre lo programado de una cuenta en borrado', M87, "              and not (s.service = 'mandao' and exists (select 1 from users u where u.id = s.requested_by and u.delete_at is not null))\n", '', true],
+  [G87, 'el despacho se salta también el Envío de un negocio', M87, "and not (s.service = 'mandao' and exists (", 'and not (exists (', true],
+  [G87, 'el despacho solo mira la cuenta ya vencida', M87, 'u.id = s.requested_by and u.delete_at is not null))', 'u.id = s.requested_by and u.delete_at <= now()))', true],
+  [G87, 'el «cada semana» pide con el borrado pedido', MC, '  if (t.borrando) {', '  if (false) {', true],
+  [G87, 'la plantilla ya no lee el borrado de la base', MC, 'exists (select 1 from users u where u.id = r.user_id and u.delete_at is not null) as borrando,', 'false as borrando,', true],
+  [G87, 'fuera de sesión se retiene de una cuenta en borrado', MC, '  if (o.fuera && m.borrando) { await cancelarPorSistema(m.tramos, NOTA_BORRADO); return NO_BORRADO(); }\n', '', true],
+  [G87, 'el pago ya no lee el borrado de la base', MC, 'exists (select 1 from users u where u.id = s.requested_by and u.delete_at is not null) as borrando,', 'false as borrando,', true],
+  [G87, 'cancelarPorBorrado cancela aunque la persona canceló el borrado', MC, 'if (!m || m.estado !== "confirmed" || !m.borrando) return false;', 'if (!m || m.estado !== "confirmed") return false;', true],
+  [G87, 'cancelarPorBorrado cancela un viaje que ya salió', MC, '  if (m.tramos.some((t) => t.estado !== "scheduled" && t.estado !== "waiting_counterpart" && t.estado !== "cancelled")) return false;\n', '', true],
+  [G87, 'se acepta programar con el borrado pedido', MC, '  if ((p.cuando !== "asap" || p.direccion === "laPone") && (await cuentaEnBorrado(userId)))\n', '  if (false)\n', true],
+  [G87, 'el barrido del Mandao no cancela lo de cuentas en borrado', MBR, '  await B.uno("deBorrado", () => cancelarDeCuentasEnBorrado());\n', '', true],
+  [G87, 'el barrido cancela lo programado antes de su ventana (dentro de los 30 días)', MBR, "        and (u.delete_at <= now() or (l.quote_id is not null and s.window_start is not null and s.window_start <= now() + make_interval(mins => cfg_int('despacho_programado_min'))))\n", '', true],
+  [G87, 'el barrido cancela también el Envío de un negocio', MBR, "where l.status = 'scheduled' and l.seq = 1 and s.service = 'mandao' and o.status = 'confirmed' and u.delete_at is not null", "where l.status = 'scheduled' and l.seq = 1 and o.status = 'confirmed' and u.delete_at is not null", true],
+  [G87, 'la prueba ya no corre el barrido real', BRR, 'const nB = await MB.cancelarDeCuentasEnBorrado();', 'const nB = 1;', true],
+  [G87, 'la prueba no corre el despacho de la base', BRR, 'select leg_id::text as l from despacho_programados()', "select null::text as l where false", true],
+  [G87, 'control: un comentario en la migración', M87, 'commit;', '-- despacho_programados: la de 0280 con una condición más\ncommit;', false],
 );
 
 const correr = (G) => {
