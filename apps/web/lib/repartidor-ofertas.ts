@@ -403,25 +403,39 @@ export async function soltarTramo(userId: string, legId: string, motivo: string,
    4 dic (revisión de 9w-4, A5) · El equipo no actúa sobre lo suyo: ni se da un tramo a sí mismo, ni se lo quita, ni toca un envío que pidió su persona o
    un negocio suyo (esSuPersona / esSuNegocio, antes de escribir; guardián equipoNoActuaSobreSuNegocio). */
 const PASO_ES: Record<string, string> = { searching: "Buscando repartidor", offered: "Ofrecido", accepted: "Aceptado", at_pickup: "En la recogida" };
+/* 5 dic (9w-9c; lo cazó el encargo de pantallas) · Solo se quita un tramo en esos pasos (los que la máquina de estados deja volver a «buscando»:
+   tramo_paso_valido, 0270). Antes, un tramo ya recogido (o terminado) contestaba «bien» sin moverse. El estado se lee CON candado dentro de la
+   transacción (otro paso no se cuela entre la lectura y la escritura) y, si no es uno de estos, se dice por qué. Guardián reasignarSoloQuitable. */
+const QUITABLE = new Set(Object.keys(PASO_ES));
+const NO_QUITABLE: Record<string, { es: string; en: string }> = {
+  picked_up: { es: "Ese viaje ya se recogió: ya no se le puede quitar al repartidor.", en: "That trip was already picked up: it can no longer be taken from the driver." },
+  at_dropoff: { es: "Ese viaje ya se recogió: ya no se le puede quitar al repartidor.", en: "That trip was already picked up: it can no longer be taken from the driver." },
+  returning: { es: "Ese viaje ya se recogió: ya no se le puede quitar al repartidor.", en: "That trip was already picked up: it can no longer be taken from the driver." },
+};
 export async function reasignarTramo(quien: { userId: string; negocio?: string | null; staff?: Staff | null }, legId: string, motivo: string, a: string | null = null): Promise<Bien<{ oferta: string | null }>> {
   if (!UUIDT.test(String(quien.userId)) || !ID.test(String(legId)) || (a !== null && !ID.test(a))) return nd("Ese viaje no existe.", "That trip doesn't exist.");
   const nota = String(motivo ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
   if (nota.length < 3) return nd("Escribe el motivo.", "Write the reason.");
-  const l = (await db().query<{ ciudad: string; negocio: string | null; estado: string; drv: string | null; numero: string; pide: string; repartidor: string | null; destino: string | null }>(
-    `select l.city_id as ciudad, s.business_id as negocio, l.status as estado, l.driver_id::text as drv, o.number as numero, s.requested_by::text as pide,
+  const l = (await db().query<{ ciudad: string; negocio: string | null; drv: string | null; numero: string; pide: string; repartidor: string | null; destino: string | null }>(
+    `select l.city_id as ciudad, s.business_id as negocio, l.driver_id::text as drv, o.number as numero, s.requested_by::text as pide,
             (select d.user_id::text from delivery_drivers d where d.id = l.driver_id) as repartidor, (select d.user_id::text from delivery_drivers d where d.id = $2::bigint) as destino
        from delivery_legs l join shipments s on s.operation_id = l.operation_id join operations o on o.id = l.operation_id where l.id = $1::bigint`, [legId, a])).rows[0];
   const papel = quien.staff ? "admin" : "business";
   const puede = !!l && (quien.staff ? quien.staff.puede("tx", "aprobar") && (!quien.staff.cities.length || quien.staff.cities.includes(l.ciudad)) : !!quien.negocio && l.negocio === quien.negocio);
   if (!l || !puede) return nd("Ese viaje no existe.", "That trip doesn't exist.");
   const r = await atrapa(async () => tx(async (c): Promise<Bien<{ oferta: string | null }>> => {
+    const estado = (await c.query<{ status: string }>(`select status from delivery_legs where id = $1::bigint for update`, [legId])).rows[0]?.status ?? "";
+    if (!QUITABLE.has(estado)) {
+      const m = NO_QUITABLE[estado] ?? { es: "Ese viaje ya terminó o todavía no busca repartidor: no hay nada que quitar.", en: "That trip already ended or is not looking for a driver yet: there is nothing to take away." };
+      return nd(m.es, m.en);
+    }
     if (quien.staff) {
       if (await esSuPersona(c, quien.userId, l.pide, l.repartidor, l.destino)) return nd("En ese viaje está tu cuenta (lo pidió, lo lleva o se lo darías): lo decide otra persona del equipo.", "Your account is part of that trip (it requested it, delivers it or would get it): another team member decides it.");
       if (await esSuNegocio(c, quien.userId, l.negocio)) return nd("Ese viaje es de un negocio tuyo: lo decide otra persona del equipo.", "That trip belongs to a business of yours: another team member decides it.");
     }
-    if (["accepted", "at_pickup"].includes(l.estado)) await c.query(`select (tramo_mover($1::bigint, 'searching', $2::uuid, $3, null, $4)).id`, [legId, quien.userId, papel, nota]);
+    if (["accepted", "at_pickup"].includes(estado)) await c.query(`select (tramo_mover($1::bigint, 'searching', $2::uuid, $3, null, $4)).id`, [legId, quien.userId, papel, nota]);
     const oferta = a ? (await c.query<{ id: string }>(`select despacho_ofrecer($1::bigint, 'directa', array[$2::bigint], null, $3::uuid, $4, $5)::text as id`, [legId, a, quien.userId, papel, nota])).rows[0]!.id : null;
-    if (quien.staff) await auditar(c, { actor: quien.userId, action: "reparto.reasignar", targetKind: "delivery_leg", targetId: legId, city: l.ciudad, before: { repartidor: l.drv, paso: PASO_ES[l.estado] ?? "—" }, after: { a }, reason: nota });
+    if (quien.staff) await auditar(c, { actor: quien.userId, action: "reparto.reasignar", targetKind: "delivery_leg", targetId: legId, city: l.ciudad, before: { repartidor: l.drv, paso: PASO_ES[estado] ?? "—" }, after: { a }, reason: nota });
     return { ok: true as const, oferta };
   }));
   if (!r.ok) return r;
@@ -440,6 +454,15 @@ export async function reasignarTramo(quien: { userId: string; negocio?: string |
    5. La red: un tramo en curso cuyo repartidor ya no puede (quitado, suspendido, baneado) vuelve a buscar (despacho_sin_dueno).
    6. Cada tramo buscando sin oferta abierta: su siguiente ronda.
    Cada paso y cada tramo por su cuenta (lib/barrido-uno.ts): uno que lanza no corta a los demás. */
+/* 5 dic (9w-9c; revisión de 9w-4) · El historial de posición INDIRECTO vence con la ruta: el punto de cada paso de un tramo (delivery_leg_events.geom) y la
+   llegada estimada de cada oferta (delivery_offer_targets.eta_s) se vacían a los ubic_retener_dias (posicion_indirecta_purgar, 0276; las filas quedan). Por
+   tandas, como la purga de las cotizaciones. La llama el barrido («posicionIndirecta»). Guardián posicionSinHistorial. */
+export async function purgarPosicionIndirecta(): Promise<number> {
+  let total = 0;
+  for (let i = 0; i < 20; i++) { const n = (await db().query<{ n: number }>(`select posicion_indirecta_purgar(5000) as n`)).rows[0]?.n ?? 0; total += n; if (n < 5000) break; }
+  return total;
+}
+
 export async function barrerDespacho(): Promise<number> {
   const U = await import("./barrido-uno"), B = new U.Fallos("despacho");
   const { avisar, avisarNegocio } = await import("./avisos");

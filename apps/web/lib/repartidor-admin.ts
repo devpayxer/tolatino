@@ -96,6 +96,30 @@ export async function incidencia(s: Staff, id: string): Promise<Incidencia | nul
   return (await db().query<Incidencia>(`${INC_SQL} where i.id = $1::bigint and ($2::text[] is null or i.city_id = any($2::text[]))`, [id, ciudades(s)])).rows[0] ?? null;
 }
 
+/* ── 5 dic (9w-9c) · El motivo de la pausa del independiente (plan §5.5.5; revisión de 9w-5) ──
+   driver_profiles.indep_status_reason dice POR QUÉ está en pausa: «papeles:<tipo>», «antecedentes», «baneo»… «antecedentes» es un dato de su verificación
+   (FCRA): solo lo ve quien tiene Confianza › ver. A los demás, la pausa por la verificación y la de un documento salen IGUAL («en pausa por sus papeles»),
+   para que no se deduzca cuál fue. El servidor decide: toda lectura del motivo para el equipo pasa por INDEP_SQL y motivoIndep (guardián
+   motivoAntecedentesSoloConfianza). La persona ve lo suyo en Cuenta › Documentos (misPapeles), con su propio texto. */
+export const INDEP_SQL = `select p.indep_status as estado, p.indep_status_reason as crudo from driver_profiles p where p.user_id = $1::uuid`;
+export type MotivoIndep = { codigo: "antecedentes" | "papeles" | "pagos" | "baneo" | "baneo_levantado" | "otro"; texto: Bi };
+const PAPELES: Bi = { es: "En pausa por sus papeles", en: "Paused for their paperwork" };
+const DOC: Record<string, Bi> = { license: { es: "licencia de conducir", en: "driver's license" }, insurance: { es: "seguro del vehículo", en: "vehicle insurance" }, registration: { es: "registro del vehículo", en: "vehicle registration" } };
+export function motivoIndep(s: Pick<Staff, "puede">, crudo: string | null): MotivoIndep | null {
+  if (!crudo) return null;
+  const conf = s.puede("conf", "ver");
+  if (crudo === "antecedentes" || crudo.startsWith("papeles:")) {
+    if (!conf) return { codigo: "papeles", texto: PAPELES };
+    if (crudo === "antecedentes") return { codigo: "antecedentes", texto: { es: "En pausa por su verificación de antecedentes", en: "Paused for their background check" } };
+    const d = DOC[crudo.slice(8)];
+    return { codigo: "papeles", texto: d ? { es: `En pausa por sus papeles: ${d.es}`, en: `Paused for their paperwork: ${d.en}` } : PAPELES };
+  }
+  if (crudo === "pagos") return { codigo: "pagos", texto: { es: "En pausa: su cuenta de pagos no está lista", en: "Paused: their payout account is not ready" } };
+  if (crudo === "baneo") return { codigo: "baneo", texto: { es: "Suspendido por un baneo", en: "Suspended by a ban" } };
+  if (crudo === "baneo levantado") return { codigo: "baneo_levantado", texto: { es: "En pausa: se levantó su baneo y vuelve a encenderlo él", en: "Paused: their ban was lifted and they turn it back on" } };
+  return { codigo: "otro", texto: { es: "En pausa", en: "Paused" } };
+}
+
 /* ── 360° ── */
 export type Rep360 = {
   id: string; nombre: string; tel: string; foto: string | null; creado: string; sancion: string | null;
@@ -107,6 +131,9 @@ export type Rep360 = {
   sanciones: { id: string; kind: string; until: string | null; reason: string; at: string; por: string | null; lifted: string | null; liftReason: string | null; vigente: boolean }[];
   /* 30 nov (0258 · revisión de Fable, I2) · Es su propia persona (su cuenta, una fusionada o la cuenta en que terminó): ni sancionar ni levantar desde aquí. */
   suya: boolean;
+  /* 5 dic (9w-9c) · Su alta de independiente (null si nunca la pidió): el estado y el motivo YA pasado por motivoIndep (sin Confianza › ver, «antecedentes»
+     sale como «en pausa por sus papeles»). */
+  indep: { estado: string; motivo: MotivoIndep | null } | null;
 };
 export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
   if (!UUIDRE.test(uid)) return null;
@@ -116,7 +143,7 @@ export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
             to_char(u.created_at at time zone 'UTC', 'YYYY-MM-DD') as creado, repartidor_sancionado(u.id) as sancion
        from users u where u.id = $1 and exists (select 1 from delivery_drivers d left join businesses b on b.id = d.business_id where d.user_id = u.id and ($2::text[] is null or coalesce(b.city_id, d.city_id) = any($2::text[])))`, [uid, C])).rows[0];
   if (!u) return null;
-  const [eq, k, en, inc, sa] = await Promise.all([
+  const [eq, k, en, inc, sa, ip] = await Promise.all([
     db().query<Rep360["equipos"][number]>(`select d.id::text, b.name as negocio, b.id as "negocioId", d.status as estado, d.vehicle as vehiculo, d.online and d.status = 'active' as "enLinea",
         to_char(coalesce(d.accepted_at, d.created_at) at time zone 'UTC', 'YYYY-MM-DD') as desde, d.removed_reason as motivo
         from delivery_drivers d left join businesses b on b.id = d.business_id where d.user_id = $1 order by d.status = 'active' desc, coalesce(d.accepted_at, d.created_at) desc`, [uid]),
@@ -125,7 +152,8 @@ export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
         (select count(*)::int from operations o join delivery_drivers d on d.id = o.driver_id where d.user_id = $1 and o.kind in ${KIND_REPARTO} and o.status = 'confirmed') as "enCurso",
         (select count(*)::int from operation_events e where e.kind = 'driver_issue' and e.actor_id = $1::text and e.at > now() - interval '30 days') as "problemas30",
         (select count(distinct p.operation_id)::int from delivery_proofs p join delivery_drivers d on d.id = p.driver_id where d.user_id = $1 and p.at > now() - interval '30 days') as "conPrueba30",
-        (select count(*)::int from delivery_offers f join delivery_drivers d on d.business_id = f.business_id and d.user_id = $1 where f.created_at > now() - interval '30 days' and f.created_at >= coalesce(d.accepted_at, d.created_at) and (f.driver_id is null or f.driver_id = d.id)) as "ofertas30",
+        (select count(*)::int from delivery_offers f join delivery_drivers d on d.business_id = f.business_id and d.user_id = $1 where f.leg_id is null and f.created_at > now() - interval '30 days' and f.created_at >= coalesce(d.accepted_at, d.created_at) and (f.driver_id is null or f.driver_id = d.id))
+          + (select count(*)::int from delivery_offer_targets t where t.user_id = $1 and t.created_at > now() - interval '30 days') as "ofertas30",
         (select count(*)::int from delivery_offers f join delivery_drivers d on d.id = f.accepted_driver where d.user_id = $1 and f.created_at > now() - interval '30 days') as "aceptadas30"`, [uid]),
     db().query<Rep360["entregas"][number]>(`select o.number as numero, b.name as negocio, case when o.status = 'done' then 'Entregado' when o.status = 'confirmed' then 'En curso' else 'Cancelado' end as estado,
         to_char(coalesce(o.done_at, o.confirmed_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
@@ -137,8 +165,11 @@ export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
         nullif(trim(coalesce(p.first_name, '') || ' ' || left(coalesce(p.last_name, ''), 1)), '') as por, to_char(s.lifted_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as lifted, s.lift_reason as "liftReason",
         s.lifted_at is null and s.kind <> 'aviso' and (s.until is null or s.until > now()) as vigente
         from driver_sanctions s left join users p on p.id = s.by_user where s.user_id = $1 order by s.at desc`, [uid]),
+    db().query<{ estado: string; crudo: string | null }>(INDEP_SQL, [uid]),
   ]);
-  return { ...u, equipos: eq.rows, kpi: k.rows[0]!, entregas: en.rows, incid: await marcarIncidencias(s, inc.rows), sanciones: sa.rows, suya: await esSuPersona(db(), s.id, u.id) };
+  const p = ip.rows[0];
+  return { ...u, equipos: eq.rows, kpi: k.rows[0]!, entregas: en.rows, incid: await marcarIncidencias(s, inc.rows), sanciones: sa.rows, suya: await esSuPersona(db(), s.id, u.id),
+    indep: p && p.estado !== "none" ? { estado: p.estado, motivo: motivoIndep(s, p.crudo) } : null };
 }
 
 /* ── Acciones (las llama app/admin/acciones-repartidores.ts después de revisar el permiso) ── */

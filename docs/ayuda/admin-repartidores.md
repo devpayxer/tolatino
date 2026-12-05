@@ -1,7 +1,7 @@
 # Super Admin: Repartidores · Super Admin: Drivers
 
 _Pantallas: ADM-DLV (`/admin/repartidores`, `/admin/repartidores/{persona}`), Colas › «Incidencias de entrega». Teléfono y escritorio. Para el
-equipo de To'Latino. Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
+equipo de To'Latino. Versión: 5 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - **La lista:** cada persona que reparte para un negocio (por persona: una puede repartir para varios), con sus equipos, ciudad, entregas y
@@ -36,6 +36,14 @@ equipo de To'Latino. Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 **¿Vemos el código del cliente?** No. Nadie del equipo lo necesita: la prueba dice si se usó.
 
 **¿Esto es para repartidores de To'Latino?** Hoy, solo los repartidores de cada negocio. Los de To'Latino llegan después de abrir.
+
+## La pausa de un independiente y su verificación
+- **Por qué está en pausa** (el 360° lo muestra cuando llegue su pantalla; el servidor ya lo decide así). Si su alta de independiente está en pausa, dice por qué. Que la pausa sea por su **verificación de antecedentes**
+  solo lo ve quien tiene **Confianza › ver**; para los demás, esa pausa y la de un documento salen igual: «En pausa por sus papeles» (no se deduce
+  cuál fue). Quien tiene Confianza ve también qué documento falta.
+- **Retirar una verificación** (todavía sin botón: llega con su pantalla). Solo con **Confianza › aprobar**, de una persona de tu ciudad, nunca la
+  tuya (ni la de una cuenta que se juntó con la tuya) y con motivo; queda «cancelada» y en la auditoría. Para volver a recibir viajes como
+  independiente necesita otra verificación.
 
 ## Pedidos del mercado
 Las entregas de los **envíos del mercado** (M-…) salen igual en Repartidores (lista, 360° «Últimas entregas», incidencias) y en
@@ -76,6 +84,14 @@ Las entregas de los **envíos del mercado** (M-…) salen igual en Repartidores 
 **Do we see the customer's code?** No. Nobody on the team needs it: the proof says whether it was used.
 
 **Is this for To'Latino drivers?** Today, only each business's drivers. To'Latino drivers come after opening.
+
+### An independent's pause and their check
+- **Why they are paused** (the 360° shows it when its screen arrives; the server already decides it this way). If their independent sign-up is paused, it says why. That the pause is for their **background check**
+  is only seen by whoever has **Trust › view**; for everyone else, that pause and one for a document show the same: «Paused for their paperwork»
+  (you cannot tell which one it was). Whoever has Trust also sees which document is missing.
+- **Withdrawing a check** (no button yet: it comes with its screen). Only with **Trust › approve**, for a person in your city, never your own (nor
+  one from an account merged with yours) and with a reason; it becomes «cancelled» and goes into the audit log. To get trips as an independent
+  again they need a new check.
 
 ### Market orders
 Deliveries of **market orders** (M-…) show the same way in Drivers (list, 360° "Latest deliveries", incidents) and in **Transactions** (Market

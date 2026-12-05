@@ -2,7 +2,7 @@
 
 _Pantallas: To'Latino Repartidor (`/repartidor`, el detalle de cada entrega con **Voy por el pedido**, **Recogí, voy en camino**, **Llegué** y
 **Entregado**, y la banda **Compartiendo tu ubicación** arriba); el aviso fijo del teléfono en Android y el indicador azul en iPhone. Para los
-repartidores del propio negocio. Hecha para el teléfono. Versión: 11 nov 2026. Audiencia: vecino. Tema: pedidos._
+repartidores del propio negocio. Hecha para el teléfono. Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - **Solo durante una entrega.** Tu ubicación se comparte desde que tocas **Voy por el pedido** (o **Recogí, voy en camino**, si no tocaste el
@@ -21,6 +21,9 @@ repartidores del propio negocio. Hecha para el teléfono. Versión: 11 nov 2026.
 - **En el navegador** (sin la app) se comparte solo con la página abierta y la pantalla encendida; con la pantalla apagada el navegador no
   deja. Por eso conviene la app.
 - **Se guarda 14 días** (para aclarar un reclamo de entrega) y después se borra; queda solo la distancia y el tiempo de la entrega.
+- **Lo demás que dice dónde estabas vence igual.** En un envío o un mandao, cada paso (**Llegué**, **Recogí**, **Entregado**) guarda tu punto de ese
+  momento, y cada oferta que te llega guarda cuánto tardarías en llegar. Pasados los mismos 14 días (lo ajusta To'Latino), el punto y ese tiempo se
+  vacían; el paso, su hora y lo que pasó con la oferta quedan (sirven para aclarar un reclamo), sin decir dónde estabas.
 
 ## Cómo se usa
 1. Cuando el negocio te asigna un pedido, ábrelo y toca **Voy por el pedido**. La primera vez el teléfono pregunta por tu ubicación: la app te
@@ -65,6 +68,10 @@ repartidores del propio negocio. Hecha para el teléfono. Versión: 11 nov 2026.
 - **In the browser** (without the app) it is shared only with the page open and the screen on; with the screen off the browser does not allow
   it. That is why the app is better.
 - **It is kept for 14 days** (to settle a delivery claim) and then deleted; only the distance and the time of the delivery remain.
+- **Everything else that says where you were expires the same way.** In a shipment or an errand, each step (**I arrived**, **Picked up**,
+  **Delivered**) saves your point at that moment, and each offer you get saves how long you would take to get there. After the same 14 days
+  (To'Latino adjusts it), the point and that time are emptied; the step, its time and what happened with the offer stay (they help settle a
+  claim), without saying where you were.
 
 ### How to use it
 1. When the business assigns you an order, open it and tap **I'm going for the order**. The first time the phone asks about your location: the

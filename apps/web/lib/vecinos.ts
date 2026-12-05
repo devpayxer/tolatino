@@ -247,17 +247,22 @@ export async function bienvenida(userId: string, p: PasoBienvenida): Promise<Res
     return tx(async (c) => {
       const u = (await c.query<{ home: string | null }>(`select home_city_id as home from users where id = $1 for update`, [userId])).rows[0];
       if (!u) return no("Entra otra vez.", "Sign in again.");
+      // 5 dic (9w-9c) · Todo se comprueba ANTES de escribir: antes la ciudad quedaba guardada (con su renglón en account_changes) aunque la zona
+      // no fuera de ella y la persona viera el error (tx solo deshace con una excepción). Guardián sinRetornoTrasEscribir; prueba sens9w9c.
       let home = u.home;
-      if (!home && p.ciudad) {
+      const nueva = !home && !!p.ciudad;
+      if (nueva) {
         const ok = (await c.query(`select 1 from cities where id = $1 and ciudad_abierta_para(id, $2::uuid)`, [String(p.ciudad), userId])).rowCount;
         if (!ok) return no("Esa ciudad todavía no está abierta.", "That city is not open yet.");
         home = String(p.ciudad);
-        await c.query(`update users set home_city_id = $2 where id = $1`, [userId, home]);
-        await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'city', null, $2, 'user')`, [userId, home]);
       }
       if (p.zona) {
         const z = (await c.query(`select 1 from zones where id = $1 and city_id = $2`, [String(p.zona), home])).rowCount;
         if (!z) return no("Esa zona no es de tu ciudad.", "That area is not in your city.");
+      }
+      if (nueva) {
+        await c.query(`update users set home_city_id = $2 where id = $1`, [userId, home]);
+        await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'city', null, $2, 'user')`, [userId, home]);
       }
       await c.query(`update users set zone_id = $2, interests = case when $3::text = '' then interests - 'fuera' else interests || jsonb_build_object('fuera', $3::text) end where id = $1`, [userId, p.zona || null, fuera]);
       return { ok: true as const };

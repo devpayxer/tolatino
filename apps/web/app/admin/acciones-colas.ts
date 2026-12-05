@@ -737,6 +737,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
 
 /* 9n-4 · «Resolver y reponer» (ayuda con un pedido de comida que pide reposición): un pedido nuevo de $0 con esos platos que entra aceptado a la
    cocina del negocio (y al Repartidor si es delivery), y el caso queda resuelto con la respuesta. En la misma transacción; queda en la auditoría. */
+class NoReponer extends Error {} // un «no» después de escribir: tx lo deshace y fuera vuelve a ser no(…)
 export async function reponerSop(id: string, mensaje: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
@@ -756,15 +757,17 @@ export async function reponerSop(id: string, mensaje: string): Promise<ResAdm> {
     const k = await partesDelCaso(c, id);
     if (await esSuNegocio(c, s.id, ...k.negocios)) return no(E2("Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This case is about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it."));
     const { reponerEn } = await import("@/lib/ayuda");
+    // 5 dic (9w-9c) · reponerEn ya escribió el pedido de $0 (y sus renglones y eventos): un «no» desde aquí se LANZA para que tx lo deshaga
+    // (con return se confirmaba la reposición con el caso sin resolver). Guardián sinRetornoTrasEscribir.
     const x = await reponerEn(c, { numero: q.num, negocio: null, texto: m, actorId: s.id, por: "admin" });
-    if (!x.ok) return no(x.msg.es);
+    if (!x.ok) throw new NoReponer(x.msg.es);
     const h = await c.query(`update help_requests set status = 'resolved', resolution = $2, resolved_at = now(), resolved_by = $3, closed_by = 'admin', updated_at = now()
                               where id = $1::bigint and status in ('open', 'answered', 'escalated') returning number`, [q.subject_id, m, s.id]);
-    if (!h.rowCount) return no(E2("Esta solicitud ya se resolvió.", "This request has already been resolved."));
+    if (!h.rowCount) throw new NoReponer(E2("Esta solicitud ya se resolvió.", "This request has already been resolved."));
     await c.query(`update queue_items set status = 'decided', decision = 'resuelta', reason = $2, decided_by = $3, decided_at = now() where id = $1::bigint`, [id, m, s.id]);
     await auditar(c, { actor: s.id, action: "soporte.reponer", targetKind: "business", targetId: q.business_id ?? "", city: q.city_id, before: { solicitud: (h.rows[0] as { number: string }).number, estado: "abierta" }, after: { estado: "resuelta", repuesto: `#${x.nuevo}` }, reason: m });
     return { ok: true as const, mensaje: E2(`Resuelta: pedido #${x.nuevo} de $0, ya aceptado por el negocio. El cliente lo sabe.`, `Resolved: order #${x.nuevo} for $0, already accepted by the business. The customer knows.`), num: q.num, nuevo: x.nuevo };
-  });
+  }).catch((e: unknown) => { if (e instanceof NoReponer) return no(e.message); throw e; });
   if (!r.ok || !("nuevo" in r)) return r;
   const { avisarAyuda, avisarRepuesto } = await import("@/lib/ayuda");
   await avisarAyuda(r.num, "help_done").catch(() => undefined);

@@ -225,6 +225,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // 9w-4 · El despacho por tramos: lo programado empieza a buscar, las ofertas vencen en la base, «nadie lo tomó» suelta el dinero y avisa, y cada
         // tramo buscando recibe su siguiente ronda.
         ["despacho", async () => (await import("./repartidor-ofertas")).barrerDespacho()],
+        // 9w-9c · El punto de cada paso de un tramo y la llegada estimada de cada oferta vencen con la ruta (ubic_retener_dias): se vacían, las filas quedan.
+        ["posicionIndirecta", async () => (await import("./repartidor-ofertas")).purgarPosicionIndirecta()],
         // 9t · Mensajes: la foto que se subió y no se mandó en 24 h sale del almacén privado (la fila queda con purged_at).
         ["fotosSinEnviar", async () => (await import("./mensajes-purga")).purgarFotosSinEnviar()],
         // Fotos a la medida (decisión AI): las fotos públicas de antes (o a las que les faltó alguna variante) reciben sus variantes WebP, de a una

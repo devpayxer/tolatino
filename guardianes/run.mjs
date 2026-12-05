@@ -26381,9 +26381,37 @@ const guardianes = {
      Al revés: alrevesTarifasAdmin. */
   sinRetornoTrasEscribir() {
     const G = "sinRetornoTrasEscribir";
-    // Pendientes de auditar (4 dic, 9w-9): cada uno escribe y luego sale con «return no(…)»; muchos serán un update que no tocó nada (inocuo) y otros
-    // confirman media operación. Están en LAUNCH («→ 9w-9» · 9w-9b). La lista solo baja: uno nuevo cae, y uno que ya no está sin quitarlo de aquí, también.
-    const ACEPTADOS = new Map(["apps/web/app/admin/acciones-colas.ts|decidirSop", "apps/web/app/admin/acciones-colas.ts|reponerSop", "apps/web/lib/ayuda.ts|pedirAyuda", "apps/web/lib/ayuda.ts|pedirRevisionAyuda", "apps/web/lib/comunidad-hilo.ts|votarEncuesta", "apps/web/lib/jobs.ts|aplicar", "apps/web/lib/mensajes.ts|enviarCliente", "apps/web/lib/pases/pases.ts|disponible", "apps/web/lib/platos-guardados.ts|guardarPlato", "apps/web/lib/puerta-equipo.ts|aceptarPortero", "apps/web/lib/repartidor-ofertas.ts|aceptarOferta", "apps/web/lib/repartidor.ts|aceptarInvitacion", "apps/web/lib/repartidor.ts|pasoRepartidor", "apps/web/lib/resenas.ts|guardarResena", "apps/web/lib/resenas.ts|quitarResena", "apps/web/lib/reservas.ts|rsvCliente", "apps/web/lib/reservas.ts|rsvEnviar", "apps/web/lib/reservas.ts|rsvRetener", "apps/web/lib/soporte-equipo.ts|estadoMacro", "apps/web/lib/soporte-equipo.ts|ocultarMensaje", "apps/web/lib/suscripcion.ts|extenderPrueba", "apps/web/lib/suscripcion.ts|quitarCortesia", "apps/web/lib/vecinos.ts|bienvenida"].map((k) => [k, "pendiente de auditar (LAUNCH, 9w-9b)"]));
+    // 5 dic (9w-9c) · Auditadas una por una (LAUNCH «→ 9w-9», 9w-9b). Tres confirmaban media operación y se arreglaron (ya no están aquí): rsvRetener
+    // (soltaba la retención que tenía y, si la hora nueva no cabía, se quedaba sin ninguna: ahora lanza y tx deshace), bienvenida (guardaba la ciudad
+    // aunque la zona no fuera de ella: ahora comprueba antes de escribir) y reponerSop (lanza tras el pedido de $0 de reponerEn). Las demás son
+    // inocuas o a propósito, cada una con su porqué y con CUÁNTOS «return no(» tiene después de la primera escritura: uno nuevo en una aceptada
+    // (o uno menos) también cae, para volver a mirarla. La lista solo baja: una nueva cae, y una que ya no está sin quitarla de aquí, también.
+    const SIN_FILAS = "la escritura que va antes no tocó ninguna fila (el «no» sale justo de su rowCount 0 o de su returning vacío, o de un insert … on conflict do nothing que no insertó): no hay nada que confirmar";
+    const OTRA_RAMA = "las escrituras que van antes están en otra rama que ya devolvió (el orden es del texto, no del camino): por el camino del «no» no se escribió nada";
+    const INTENTO = "a propósito: el intento fallido con el código tiene que quedar (cuenta para el tope por hora); deshacerlo abriría la fuerza bruta";
+    const ACEPTADOS = new Map([
+      ["apps/web/app/admin/acciones-colas.ts|decidirSop", [1, `${SIN_FILAS} (el update de help_requests en el cierre; antes de él, en esa tx, no se escribe nada)`]],
+      ["apps/web/lib/ayuda.ts|pedirAyuda", [1, SIN_FILAS]],
+      ["apps/web/lib/ayuda.ts|pedirRevisionAyuda", [1, SIN_FILAS]],
+      ["apps/web/lib/comunidad-hilo.ts|votarEncuesta", [1, SIN_FILAS]],
+      ["apps/web/lib/jobs.ts|aplicar", [1, SIN_FILAS]],
+      ["apps/web/lib/mensajes.ts|enviarCliente", [1, "la conversación recién creada nunca está bloqueada; si otra la creó a la vez, el «on conflict do update set last_at = last_at» no cambia nada: el «no» del bloqueo no deja escrito nada"]],
+      ["apps/web/lib/pases/pases.ts|disponible", [1, `${OTRA_RAMA} (obtenerPase: el pass_log del pase que ya tenía)`]],
+      ["apps/web/lib/platos-guardados.ts|guardarPlato", [1, SIN_FILAS]],
+      ["apps/web/lib/puerta-equipo.ts|aceptarPortero", [4, `${INTENTO} (puerta.codigo_malo); los otros «no» van en ramas sin escritura`]],
+      ["apps/web/lib/repartidor-ofertas.ts|aceptarOferta", [2, "a propósito (los dos): la oferta de un pedido que ya no está activo o que ya tomó otro se cierra (cancelled) y ese cierre tiene que quedar"]],
+      ["apps/web/lib/repartidor.ts|aceptarInvitacion", [3, `${INTENTO} (repartidor.codigo_malo); los otros «no» van en ramas sin escritura`]],
+      ["apps/web/lib/repartidor.ts|pasoRepartidor", [8, `${INTENTO} (recogida_intentos); los demás: ${OTRA_RAMA}`]],
+      ["apps/web/lib/resenas.ts|guardarResena", [2, `${OTRA_RAMA}; el insert de la reseña es on conflict do nothing (${SIN_FILAS})`]],
+      ["apps/web/lib/resenas.ts|quitarResena", [1, SIN_FILAS]],
+      ["apps/web/lib/reservas.ts|rsvCliente", [4, OTRA_RAMA]],
+      ["apps/web/lib/reservas.ts|rsvEnviar", [2, `${OTRA_RAMA}; el update de la reservación pendiente: ${SIN_FILAS}`]],
+      ["apps/web/lib/soporte-equipo.ts|estadoMacro", [1, SIN_FILAS]],
+      ["apps/web/lib/soporte-equipo.ts|ocultarMensaje", [1, SIN_FILAS]],
+      ["apps/web/lib/suscripcion.ts|extenderPrueba", [1, SIN_FILAS]],
+      ["apps/web/lib/suscripcion.ts|quitarCortesia", [1, SIN_FILAS]],
+    ]);
+    const cuenta = new Map();
     const vistos = new Set();
     const saltaTexto = (s, i) => { // devuelve el índice después del texto que empieza en i (comilla, apóstrofo o plantilla con ${…})
       const q = s[i];
@@ -26414,15 +26442,21 @@ const guardianes = {
         const esc = new RegExp(ESCRIBE.source.replace("auditar\\(c\\b", `auditar\\(${c}\\b`).replace("\\.query", `\\b${c}\\.query`), "i").exec(b);
         if (!esc) continue;
         const despues = b.slice(esc.index + esc[0].length);
-        const r = /\breturn no\(/.exec(despues);
-        if (!r) continue;
-        const lin = s.slice(0, ini + esc.index + esc[0].length + r.index).split("\n").length;
+        const rs = [...despues.matchAll(/\breturn no\(/g)];
+        if (!rs.length) continue;
+        const lin = s.slice(0, ini + esc.index + esc[0].length + rs[0].index).split("\n").length;
         const fn = [...s.slice(0, ini).matchAll(/export async function (\w+)/g)].pop()?.[1] ?? "?";
-        if (ACEPTADOS.has(`${f}|${fn}`)) { vistos.add(`${f}|${fn}`); continue; }
+        const k = `${f}|${fn}`;
+        if (ACEPTADOS.has(k)) { vistos.add(k); cuenta.set(k, [(cuenta.get(k)?.[0] ?? 0) + rs.length, cuenta.get(k)?.[1] ?? lin]); continue; }
         falla(G, f, lin, `${fn}: un «return no(…)» DESPUÉS de escribir dentro de tx(): el return confirma lo escrito (tx solo deshace con una excepción). Comprueba antes del primer insert/update, o lanza un error`);
       }
     }
-    for (const k of ACEPTADOS.keys()) if (!vistos.has(k)) falla(G, k.split("|")[0], 0, `${k.split("|")[1]} ya no escribe y luego devuelve no(…): quítala de ACEPTADOS (la lista solo baja)`);
+    for (const [k, [n, por]] of ACEPTADOS) {
+      if (!vistos.has(k)) { falla(G, k.split("|")[0], 0, `${k.split("|")[1]} ya no escribe y luego devuelve no(…): quítala de ACEPTADOS (la lista solo baja)`); continue; }
+      if (!por || por.length < 40) falla(G, k.split("|")[0], 0, `${k.split("|")[1]}: aceptada sin su porqué`);
+      const [vis, lin] = cuenta.get(k);
+      if (vis !== n) falla(G, k.split("|")[0], lin, `${k.split("|")[1]}: tiene ${vis} «return no(» después de escribir y la lista aceptó ${n}: mira el nuevo (¿confirma media operación?) y ajusta el número con su porqué`);
+    }
     if (bloques < 20) falla(G, "apps/web", 0, `el recorrido solo encontró ${bloques} bloques tx(async …): el extractor está roto (un extractor que no ve nada no puede dar verde)`);
   },
 
@@ -26530,7 +26564,9 @@ const guardianes = {
     const ev = ultimaFn("delivery_legs_despues");
     if (!/if new\.status is not distinct from old\.status then return null; end if;[\s\S]*insert into delivery_leg_events \(leg_id, operation_id, city_id, from_status, to_status, actor_id, actor_role, device_at, geom, note, detail\)/.test(ev)
         || !/create trigger delivery_legs_despues after insert or update on delivery_legs for each row execute function delivery_legs_despues\(\);/.test(todo)
-        || !/create trigger delivery_leg_events_inmutable before update or delete on delivery_leg_events for each row execute function envio_solo_insercion\(\);/.test(todo))
+        // 5 dic (9w-9c) · La ÚLTIMA definición del trigger (no una vieja que sigue en el historial): solo inserción (envio_solo_insercion) o
+        // delivery_leg_events_antes, que solo deja la purga del punto (posicionSinHistorial mira su cuerpo entero).
+        || !/^before update or delete on delivery_leg_events for each row execute function (?:envio_solo_insercion|delivery_leg_events_antes)\(\)$/.test([...todo.matchAll(/create trigger delivery_leg_events_inmutable ([^;]*);/g)].pop()?.[1] ?? ""))
       falla(G, MIG, 0, "cada paso deja su evento (delivery_legs_despues → delivery_leg_events, solo inserción)");
     const PERMITIDAS = /create or replace function (?:tramo_mover|tramo_atar_cotizacion|shipment_parties_despues)\([\s\S]*?\$\$[\s\S]*?\$\$/g;
     for (const f of archivos.filter((x) => /^(apps|scripts|infra|services|packages\/db)\//.test(x) && /\.(tsx?|mjs|cjs|js|sql|sh)$/.test(x))) {
@@ -26719,6 +26755,62 @@ const guardianes = {
     if (!existsSync(O) || !/select repartidor_punto\(\$1::uuid, \$2, \$3\)/.test(cuerpoFn(sinComent(O), "miPunto"))) falla(G, O, 0, "miPunto pasa por repartidor_punto (un update, nunca un historial)");
     try { if (JSON.parse(readFileSync("packages/db/mapa-de-datos.json", "utf8")).archivo?.driver_profiles?.no?.last_geom !== "nunca") falla(G, "packages/db/mapa-de-datos.json", 0, "el punto del repartidor nunca sale en el archivo de datos"); }
     catch { falla(G, "packages/db/mapa-de-datos.json", 0, "no se pudo leer el mapa de datos"); }
+    // 5 dic (9w-9c; revisión de 9w-4) · (6) El historial INDIRECTO también vence con la ruta (ubic_retener_dias): el punto de cada paso de un tramo
+    // (delivery_leg_events.geom) y la llegada estimada de cada oferta (delivery_offer_targets.eta_s) se vacían en posicion_indirecta_purgar (0276), que llama
+    // el barrido. Las dos tablas siguen siendo de inserción salvo ESA purga (con su marca, una vez, de lo vencido, sin tocar nada más). (7) La clase: toda
+    // columna de punto (geography/geometry) o de llegada estimada (eta) de una tabla del reparto está clasificada aquí (posición del repartidor con su plazo,
+    // o dirección/zona que no lo es): una nueva cae hasta decir cuál es y, si es posición, su plazo.
+    const sq = (x) => x.replace(/--.*$/gm, "");
+    const una = (x) => x.replace(/\s+/g, " ").trim();
+    const PURGA_SI = (col, cuando) => `if tg_op = 'UPDATE' and current_setting('tl.posicion_purga', true) = '1' and old.${col} is not null and new.${col} is null and old.${cuando} < now() - make_interval(days => coalesce(cfg_int('ubic_retener_dias'), 14)) and (to_jsonb(new) - '${col}') = (to_jsonb(old) - '${col}') then return new; end if;`;
+    const ev = una(sq(ultimaFn("delivery_leg_events_antes")));
+    const todoMig = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => sq(readFileSync(`${MIG}/${x}`, "utf8"))).join("\n");
+    const trEv = una([...todoMig.matchAll(/create trigger delivery_leg_events_inmutable ([^;]*);/g)].pop()?.[1] ?? "");
+    if (trEv !== "before update or delete on delivery_leg_events for each row execute function delivery_leg_events_antes()" || ev !== `begin ${PURGA_SI("geom", "at")} raise exception '% es solo de inserción', tg_table_name; end`)
+      falla(G, MIG, 0, "delivery_leg_events: solo inserción salvo la purga del punto (geom → null) con la marca tl.posicion_purga, una vez, de lo de hace más de ubic_retener_dias, sin tocar nada más (delivery_leg_events_antes en delivery_leg_events_inmutable)");
+    const ot = una(sq(ultimaFn("delivery_offer_targets_antes")));
+    if (!ot.includes(PURGA_SI("eta_s", "created_at")) || (ot.match(/return new;/g) ?? []).length !== 3 || !ot.includes("if current_setting('tl.despacho', true) is distinct from '1' then raise exception"))
+      falla(G, MIG, 0, "delivery_offer_targets_antes: además del despacho, solo la purga de eta_s con la marca tl.posicion_purga, una vez, de lo de hace más de ubic_retener_dias");
+    const pp = sq(ultimaFn("posicion_indirecta_purgar"));
+    if (!/delivery_leg_events where geom is not null and at < now\(\) - make_interval\(days => coalesce\(cfg_int\('ubic_retener_dias'\), 14\)\)[\s\S]*update delivery_leg_events e set geom = null from v where e\.id = v\.id/.test(pp)
+        || !/delivery_offer_targets where eta_s is not null and created_at < now\(\) - make_interval\(days => coalesce\(cfg_int\('ubic_retener_dias'\), 14\)\)[\s\S]*update delivery_offer_targets t set eta_s = null from v/.test(pp))
+      falla(G, MIG, 0, "posicion_indirecta_purgar: vacía el punto de los pasos y la llegada estimada de las ofertas de hace más de ubic_retener_dias");
+    const BR = "apps/web/lib/barrido.ts";
+    if (!/\["posicionIndirecta", async \(\) => \(await import\("\.\/repartidor-ofertas"\)\)\.purgarPosicionIndirecta\(\)\]/.test(sinComent(BR)) || !/select posicion_indirecta_purgar\(5000\)/.test(cuerpoFn(sinComent(O), "purgarPosicionIndirecta")))
+      falla(G, BR, 0, "el barrido purga el historial indirecto («posicionIndirecta» → purgarPosicionIndirecta → posicion_indirecta_purgar)");
+    for (const f of archivos.filter((x) => /^(apps|scripts|infra|services|packages\/db)\//.test(x) && /\.(tsx?|mjs|cjs|js|sql|sh)$/.test(x))) {
+      const t = (/\.sql$/.test(f) ? sq(readFileSync(f, "utf8")) : sinComent(f)).replace(/create or replace function posicion_indirecta_purgar\([\s\S]*?\$\$[\s\S]*?\$\$/g, "");
+      const m = /set_config\(\s*'tl\.posicion_purga'\s*,\s*'1'|set (?:local )?tl\.posicion_purga/.exec(t);
+      if (m) falla(G, f, t.slice(0, m.index).split("\n").length, "pone la marca de la purga del historial indirecto: solo posicion_indirecta_purgar");
+    }
+    const PUNTOS = {
+      "delivery_positions.geom": "posición: la ruta de un pedido, vence a los ubic_retener_dias (0128)",
+      "delivery_tracks.last_geom": "posición: el resumen de la ruta, vence con ella (0128)",
+      "driver_profiles.last_geom": "posición: el último punto, solo en línea (se borra al desconectarse)",
+      "delivery_leg_events.geom": "posición: el punto de cada paso, vence a los ubic_retener_dias (0276)",
+      "delivery_offer_targets.eta_s": "posición indirecta: la llegada estimada, vence a los ubic_retener_dias (0276)",
+      "delivery_rate_zones.area": "no es posición: el polígono de una zona de la tarifa",
+      "delivery_quotes.pickup": "no es posición del repartidor: la dirección de recogida (cotizacion_purgar)", "delivery_quotes.dropoff": "no es posición del repartidor: la dirección de entrega (cotizacion_purgar)",
+      "delivery_legs.pickup": "no es posición del repartidor: la dirección de recogida del tramo", "delivery_legs.dropoff": "no es posición del repartidor: la dirección de entrega del tramo",
+      "shipment_parties.geo": "no es posición del repartidor: la dirección de quien envía o recibe",
+    };
+    const vistos = new Set();
+    for (const m of todoMig.matchAll(/create table if not exists (\w+) \(([\s\S]*?)\n\);/g)) {
+      if (!/deliver|driver|shipment|offer|courier|rider|repartidor|leg_/i.test(m[1])) continue;
+      for (const l of m[2].split("\n")) {
+        const c = /^\s*(\w+)\s+(.*)$/.exec(l);
+        if (!c || /^(constraint|primary|unique|check|foreign)$/i.test(c[1])) continue;
+        if (!/\b(geography|geometry)\b/i.test(c[2]) && !/^(eta|eta_\w+|\w+_eta)$/i.test(c[1])) continue;
+        const k = `${m[1]}.${c[1]}`; vistos.add(k);
+        if (!PUNTOS[k]) falla(G, MIG, 0, `${k}: una columna de punto o de llegada estimada del reparto sin clasificar: ¿dice dónde estaba el repartidor? Entonces lleva su plazo (ubic_retener_dias) y su purga; si es una dirección o una zona, dilo aquí`);
+      }
+    }
+    for (const m of todoMig.matchAll(/alter table (?:if exists )?(\w+)\s+add column (?:if not exists )?(\w+)\s+([^,;\n]*)/gi)) {
+      if (!/deliver|driver|shipment|offer|courier|rider|repartidor|leg_/i.test(m[1]) || (!/\b(geography|geometry)\b/i.test(m[3]) && !/^(eta|eta_\w+|\w+_eta)$/i.test(m[2]))) continue;
+      const k = `${m[1]}.${m[2]}`; vistos.add(k);
+      if (!PUNTOS[k]) falla(G, MIG, 0, `${k}: una columna de punto o de llegada estimada del reparto sin clasificar (¿lleva plazo?)`);
+    }
+    for (const k of Object.keys(PUNTOS)) if (!vistos.has(k)) falla(G, MIG, 0, `${k} ya no está en las migraciones: quítala de la lista (el lector se rompió o la columna cambió)`);
   },
 
   /* 4 dic (9w-4; plan §4) · rechazarNoSanciona: rechazar una oferta es un derecho: no sanciona, no baja en la fila y no desconecta. (1) despacho_rechazar
@@ -27654,6 +27746,110 @@ const guardianes = {
     const ed = cuerpoFn(sinComent(PR), "estadoDe");
     if (!/e\.resultado === "clear" \? \{ estado: "clear", resultado: "clear" \} : e\.resultado === "consider" \? \{ estado: "consider", resultado: "consider" \} : null/.test(ed) || /estado: "adverse/.test(ed))
       falla(G, PR, 0, "estadoDe: el reporte del proveedor dice «clear» o «consider»; la decisión adversa nunca viene de un evento");
+  },
+
+  /* 5 dic (9w-9c; lo cazó el encargo de pantallas) · reasignarSoloQuitable: «Quitar y reasignar» un tramo (lib/repartidor-ofertas.ts › reasignarTramo)
+     contestaba «bien» con un tramo ya recogido o terminado, sin moverlo. (1) Los pasos en que se quita (PASO_ES, de donde sale QUITABLE) son «buscando»
+     o pasos que la máquina de estados REAL deja volver a «buscando» (la última tramo_paso_valido de las migraciones): nunca «recogido» ni después.
+     (2) reasignarTramo lee el estado CON candado (for update) dentro de su transacción y, si no es quitable, devuelve su «no» ANTES de escribir nada.
+     Al revés: alreves9w9c. */
+  reasignarSoloQuitable() {
+    const G = "reasignarSoloQuitable", L = "apps/web/lib/repartidor-ofertas.ts";
+    if (!existsSync(L)) return falla(G, L, 0, "falta lib/repartidor-ofertas.ts");
+    const t = sinComent(L);
+    const pe = t.match(/\nconst PASO_ES: Record<string, string> = \{([^}]*)\};/);
+    if (!pe) return falla(G, L, 0, "falta PASO_ES (los pasos en que se quita un tramo)");
+    const pasos = [...pe[1].matchAll(/(\w+):\s*"/g)].map((m) => m[1]);
+    const maq = ultimaFn("tramo_paso_valido");
+    if (!maq) return falla(G, "packages/db/migrations", 0, "falta tramo_paso_valido (la máquina de estados del tramo)");
+    for (const x of pasos) if (x !== "searching" && !maq.includes(`('${x}', 'searching')`)) falla(G, L, 0, `PASO_ES: «${x}» no puede volver a «buscando» en tramo_paso_valido: ese tramo no se quita`);
+    if (!pasos.length) falla(G, L, 0, "PASO_ES vacío");
+    if (!/\nconst QUITABLE = new Set\(Object\.keys\(PASO_ES\)\);/.test(t)) falla(G, L, 0, "QUITABLE sale de PASO_ES (los mismos pasos)");
+    const r = cuerpoFn(t, "reasignarTramo");
+    if (!r) return falla(G, L, 0, "falta reasignarTramo");
+    const iT = r.indexOf("tx(async (c)");
+    const iL = r.search(/const estado = \(await c\.query<\{ status: string \}>\(`select status from delivery_legs where id = \$1::bigint for update`, \[legId\]\)\)/);
+    const iQ = r.search(/if \(!QUITABLE\.has\(estado\)\) \{\n[^\n]*\n\s*return nd\(m\.es, m\.en\);\n\s*\}/);
+    const escr = [r.indexOf("tramo_mover("), r.indexOf("despacho_ofrecer("), r.indexOf("auditar(c")].filter((i) => i >= 0);
+    if (iT < 0 || iL < iT || iQ < iL || !escr.length || escr.some((i) => i < iQ)) falla(G, L, 0, "reasignarTramo: el estado del tramo se lee con candado dentro de la transacción y, si no se puede quitar, «no» antes de escribir");
+    if (/\bl\.estado\b/.test(r)) falla(G, L, 0, "reasignarTramo: decide con el estado leído con candado (estado), no con el de antes de la transacción");
+  },
+
+  /* 5 dic (9w-9c; revisión de 9w-5) · retirarAntecedentesConfianza: retirar (cancelar) una verificación de antecedentes la hace una PERSONA de Confianza,
+     nunca el sistema por su cuenta. (1) antecedentes_cancelar (sin persona, la usa pedirAntecedentes) solo cancela la invitación que el proveedor no creó
+     (invitada y sin invitation_ref). (2) antecedentes_retirar exige Confianza › aprobar (equipo_puede), la ciudad de la persona del equipo y que no sea su
+     persona (cuenta_que_queda). (3) retirarAntecedentes (lib/repartidor-papeles.ts): Confianza › aprobar, su ciudad (s.cities), nunca su persona
+     (esSuPersona), motivo, y antecedentes_retirar con su auditoría (con el motivo) en la MISMA transacción. (4) Nadie más las llama. Al revés: alreves9w9c. */
+  retirarAntecedentesConfianza() {
+    const G = "retirarAntecedentesConfianza", MIG = "packages/db/migrations", L = "apps/web/lib/repartidor-papeles.ts";
+    const una = (x) => x.replace(/--.*$/gm, "").replace(/\s+/g, " ").trim();
+    const ca = una(ultimaFn("antecedentes_cancelar")), iC = ca.indexOf("if k.status <> 'invited' or k.invitation_ref is not null then raise exception"), iU = ca.indexOf("update driver_background_checks set status = 'cancelled'");
+    if (iC < 0 || iU < 0 || iC > iU) falla(G, MIG, 0, "antecedentes_cancelar (sin persona): solo la invitación que el proveedor no creó (invitada y sin invitation_ref), comprobado ANTES de cancelar");
+    const re = una(ultimaFn("antecedentes_retirar")), iR = re.indexOf("update driver_background_checks set status = 'cancelled'");
+    for (const [x, que] of [["if p_staff is null or not equipo_puede(p_staff, 'conf', 'aprobar') then raise exception", "Confianza › aprobar"],
+      ["(cardinality(m.cities) = 0 or k.city_id = any(m.cities))", "la ciudad de la persona del equipo"], ["if cuenta_que_queda(p_staff) = cuenta_que_queda(k.user_id) then raise exception", "nunca su persona"]]) {
+      const i = re.indexOf(x);
+      if (i < 0 || iR < 0 || i > iR) falla(G, MIG, 0, `antecedentes_retirar: ${que}, comprobado ANTES de cancelar`);
+    }
+    if (!existsSync(L)) return falla(G, L, 0, "falta lib/repartidor-papeles.ts");
+    const l = sinComent(L), r = cuerpoFn(l, "retirarAntecedentes");
+    const pide = [
+      [/if \(!s\.puede\("conf", "aprobar"\)\) return no\(/, "Confianza › aprobar"],
+      [/if \(!k \|\| \(s\.cities\.length && !s\.cities\.includes\(k\.city_id\)\)\) return no\(/, "su ciudad"],
+      [/if \(await esSuPersona\(db\(\), s\.id, k\.user_id\)\) return no\(/, "nunca su persona"],
+      [/if \(m\.length < 3 \|\| m\.length > 300\) return no\(/, "el motivo"],
+      [/await tx\(async \(c\) => \{[\s\S]*?c\.query<\{ x: string \}>\(`select antecedentes_retirar\(\$1::bigint, \$2::uuid\) as x`, \[checkId, s\.id\]\)[\s\S]*?if \(x !== "cancelled"\) throw [\s\S]*?await auditar\(c, \{ actor: s\.id, action: "repartidor\.antecedentes\.retirar"[\s\S]*?reason: m \}\);/, "antecedentes_retirar y su auditoría (con el motivo) en la MISMA transacción"],
+    ];
+    if (!r) falla(G, L, 0, "falta retirarAntecedentes");
+    else for (const [x, que] of pide) if (!x.test(r)) falla(G, L, 0, `retirarAntecedentes: ${que}`);
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      for (const m of t.matchAll(/\bantecedentes_(cancelar|retirar)\(/g)) {
+        const dentro = f === L && (m[1] === "cancelar" ? cuerpoFn(t, "pedirAntecedentes") : r);
+        const ok = dentro && t.indexOf(dentro) <= m.index && m.index < t.indexOf(dentro) + dentro.length;
+        if (!ok) falla(G, f, t.slice(0, m.index).split("\n").length, `llama antecedentes_${m[1]} fuera de ${m[1] === "cancelar" ? "pedirAntecedentes" : "retirarAntecedentes"} (con su permiso, su ciudad, «nunca su persona» y su auditoría)`);
+      }
+    }
+  },
+
+  /* 5 dic (9w-9c; revisión de 9w-5, plan §5.5.5) · motivoAntecedentesSoloConfianza: el motivo «antecedentes» de la pausa de un independiente
+     (driver_profiles.indep_status_reason) solo lo ve quien tiene Confianza › ver; a los demás, la pausa por la verificación y la de un documento salen igual
+     («en pausa por sus papeles»). El servidor decide: (1) en apps/web, la ÚNICA lectura de la columna es INDEP_SQL (lib/repartidor-admin.ts); el resto solo
+     la escribe (update … set). (2) Toda función que usa INDEP_SQL pasa lo leído por motivoIndep(s, …). (3) motivoIndep mira Confianza › ver y, sin él,
+     devuelve lo mismo para «antecedentes» y «papeles:…». (4) Nada lee la fila entera de driver_profiles (select *, p.*, to_jsonb, row_to_json) en la app, y
+     ninguna vista de la base la expone. Al revés: alreves9w9c. */
+  motivoAntecedentesSoloConfianza() {
+    const G = "motivoAntecedentesSoloConfianza", RA = "apps/web/lib/repartidor-admin.ts";
+    if (!existsSync(RA)) return falla(G, RA, 0, "falta lib/repartidor-admin.ts");
+    const ra = sinComent(RA);
+    const def = /export const INDEP_SQL = `([^`]*)`;/.exec(ra);
+    if (!def || !/^select p\.indep_status as estado, p\.indep_status_reason as crudo from driver_profiles p where p\.user_id = \$1::uuid$/.test(def[1])) falla(G, RA, 0, "INDEP_SQL: la única lectura del motivo (estado y motivo crudo de UNA persona)");
+    const mi = cuerpoFn(ra, "motivoIndep");
+    if (!/const conf = s\.puede\("conf", "ver"\);/.test(mi) || !/if \(crudo === "antecedentes" \|\| crudo\.startsWith\("papeles:"\)\) \{\s*if \(!conf\) return \{ codigo: "papeles", texto: PAPELES \};/.test(mi))
+      falla(G, RA, 0, "motivoIndep: sin Confianza › ver, «antecedentes» y «papeles:…» salen iguales («en pausa por sus papeles»)");
+    let lecturas = 0;
+    for (const f of codigo.filter((x) => /^apps\/web\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      if (t.includes("indep_status_reason")) {
+        // Lo que no es una lectura: un update (set y su where). Lo demás que nombre la columna, solo la definición de INDEP_SQL.
+        const sinUpd = t.replace(/`\s*(?:\/\*[\s\S]*?\*\/\s*)?update\b[^`]*`/gi, "``").replace(/export const INDEP_SQL = `[^`]*`;/, (x) => { if (f === RA) { lecturas++; return ""; } return x; });
+        const m = /indep_status_reason/.exec(sinUpd);
+        if (m) falla(G, f, sinUpd.slice(0, m.index).split("\n").length, "lee el motivo de la pausa del independiente (indep_status_reason) sin pasar por INDEP_SQL y motivoIndep: «antecedentes» solo lo ve Confianza");
+      }
+      if (t.includes("INDEP_SQL")) {
+        for (const fn of t.matchAll(/(?:export )?(?:async )?function (\w+)\(/g)) {
+          const b = cuerpoFn(t, fn[1]);
+          if (b.includes("INDEP_SQL") && !/motivoIndep\(s, /.test(b)) falla(G, f, t.slice(0, fn.index).split("\n").length, `${fn[1]} lee INDEP_SQL y no pasa el motivo por motivoIndep(s, …)`);
+        }
+        if (/\bINDEP_SQL\b/.test(t.replace(/(?:export )?(?:async )?function \w+\([\s\S]*?\n\}/g, "").replace(/export const INDEP_SQL = `[^`]*`;/, ""))) falla(G, f, 0, "usa INDEP_SQL fuera de una función (sin motivoIndep)");
+      }
+      for (const m of t.matchAll(/`[^`]*\bdriver_profiles\b[^`]*`/g)) if (/select\s+\*|\b\w+\.\*|to_jsonb\(\s*\w+\s*\)|row_to_json\(/i.test(m[0])) falla(G, f, t.slice(0, m.index).split("\n").length, "lee la fila entera de driver_profiles (el motivo de la pausa iría con ella): nombra las columnas");
+    }
+    if (lecturas !== 1) falla(G, RA, 0, "INDEP_SQL no se encontró (el lector se rompió: un extractor que no ve nada no da verde)");
+    for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql"))) {
+      const t = readFileSync(`packages/db/migrations/${x}`, "utf8").replace(/--.*$/gm, "");
+      for (const m of t.matchAll(/create (?:or replace )?(?:materialized )?view (\w+)[\s\S]*?;/gi)) if (/\bdriver_profiles\b/.test(m[0]) && /indep_status_reason|\bselect\s+\*|\b\w+\.\*/i.test(m[0])) falla(G, `packages/db/migrations/${x}`, 0, `la vista ${m[1]} expone el motivo de la pausa del independiente`);
+    }
   },
 
   /* 4 dic (9w-5) · documentoNuncaPublico: los documentos del repartidor (licencia, seguro, registro) viven SOLO en privado/docs/ (nginx no sirve
