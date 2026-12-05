@@ -2,7 +2,9 @@
 // teléfono de verdad (Chromium, 390 × 844) y en computadora (1440 × 900), contra el servidor servido:
 //  (1) Ganancias del FIJO enseña lo ACORDADO que suma el servidor con lo vigente EN EL MOMENTO de cada entrega: una entrega antes de cualquier acuerdo (sin acordado),
 //      otra con $6.50 y otra con $8.00 (el acuerdo cambió: lo ya entregado no se reescribe). La cuenta se compara con la base por otro camino. No es un pago hecho.
-//  (2) El viaje del independiente en Ganancias trae su reclamo (clawback) del libro, y «Entregado» sigue diciendo «Ganaste» solo con lo asentado.
+//  (2) El viaje del independiente en Ganancias trae su reclamo (clawback) del libro; lo que ganó por el viaje no cambia en su fila. («Ganaste» al entregar
+//      con lo asentado lo prueba dlv9w8, paso 2f: aquí no se vuelve a probar.)
+//  (3) El link de la otra persona: «Llamar» solo donde el servidor deja llamar (el de quien recibe sí; el de «Compartir», no). Revisión de Opus.
 // ES y EN. Lo que se prepara pasa por los archivos REALES (pruebas/lib/envios-prueba.cjs › prepararGuardado); al terminar, pase lo que pase, cerrar() deja la base como estaba.
 // Uso: PRUEBAS_URL=http://localhost:3340 … node pruebas/e2e/dlv9w12f.cjs   (CAP9W12F=carpeta para las capturas; por defecto <salida>/cap/9w12f/)
 const ENT = require('../lib/entorno.cjs');
@@ -122,11 +124,33 @@ const HOY = `(now() at time zone 'America/New_York')::date`, LUNES = `date_trunc
     await pI.reload(); ok(await visible(pI, 'reclamo -$2'), 'el viaje dice «reclamo -$2» (lo trae el servidor del libro)');
     const t2b = await cuerpo(pI); ok(dice(t2b, 500) && dice(t2b, 100) && /Reclamo/.test(t2b), 'sigue diciendo lo que ganó ($5) y su propina; en Movimientos está el «Reclamo»');
     ok(/SALDO\s*\n\s*\$4\b/.test(t2b) && guardado(uIndep) === 400, 'el saldo es el del libro: 5 + 1 − 2 = $4');
-    await shot(pI, '3a-viaje-con-reclamo');
-    // «Entregado» sigue diciendo «Ganaste» con lo asentado (el reclamo no cambia lo que ganó por el viaje).
-    await pI.goto(B + `/repartidor?t=pedidos`); await cI.close();
+    // La captura del teléfono enseña el viaje con su reclamo (la fila queda abajo de la tarjeta del saldo y la gráfica).
+    await pI.getByText('reclamo -$2').first().scrollIntoViewIfNeeded(); await shot(pI, '3a-viaje-con-reclamo');
+    await cI.close();
     const cId = await br.newContext({ viewport: { width: 1440, height: 900 }, locale: 'es-US' }); const pId = await cId.newPage(); pId.on('pageerror', (e) => err.push(e.message));
     await entrar(pId, await tel10(uIndep)); await pId.goto(B + '/repartidor?t=ganancias'); ok(await visible(pId, 'reclamo -$2'), 'en computadora: el reclamo del viaje'); await shot(pId, '3a-viaje-con-reclamo-escritorio'); await cId.close();
+
+    // ───────────── 3 · El link de la otra persona: «Llamar» solo donde el servidor lo deja (revisión de Opus) ─────────────
+    // El de «Compartir» (role 'follow') no llama: el servidor lo rechaza (llamada_intentar_link), así que la pantalla tampoco dibuja el botón.
+    console.log('\n3. El link: «Llamar» en el de quien recibe, no en el de «Compartir»');
+    await suelta(`insert into feature_flags (key, enabled) values ('reparto.llamada_oculta', false) on conflict (key) do nothing`);
+    await suelta(`update feature_flags set enabled = true, scope = 'all' where key = 'reparto.llamada_oculta'`);
+    const fM = await X.foto(pide);
+    const sM = await nuevo(persona, { ciudad: 'hzl', tipo: 'send', fotoId: fM, miLugar: lugar(P.sur, '520 S Church St'), valorCents: 4000 });
+    if (!sM.ok) throw new Error('el Mandao: ' + JSON.stringify(sM));
+    const [tM] = await tramos(sM.id); await abrir(sM.id, tM.id);
+    const ac = await X.asignar(tM.id, X.indep); if (!ac.ok) throw new Error('aceptar: ' + JSON.stringify(ac));
+    const lkC = await X.E.nuevoLink({ userId: pide }, sM.numero, 'counterpart'), lkF = await X.E.nuevoLink({ userId: pide }, sM.numero, 'follow');
+    if (!lkC.ok || !lkF.ok) throw new Error('los links: ' + JSON.stringify([lkC, lkF]));
+    await publicar();
+    ok(sql(`select status from delivery_legs where id = ${tM.id}`) === 'accepted', 'la base: el tramo está aceptado (activo: se puede llamar)');
+    const [cC, pC] = await ctx(); await pC.goto(B + lkC.ruta); ok(await visible(pC, 'va a recogerlo'), 'el link de quien recibe: el repartidor va a recogerlo');
+    ok(await espera(() => boton(pC, 'Llamar').count(), 1) === 1, 'el link de quien recibe tiene «Llamar»');
+    const bx = await boton(pC, 'Llamar').boundingBox(); ok(!!bx && bx.width >= 44 && bx.height >= 44, `«Llamar» mide 44 × 44 o más (${bx ? `${Math.round(bx.width)} × ${Math.round(bx.height)}` : 'sin caja'})`);
+    await shot(pC, '3c-link-con-llamar'); await cC.close();
+    const [cS, pS] = await ctx(); await pS.goto(B + lkF.ruta); ok(await visible(pS, 'va a recogerlo'), 'el link de «Compartir» sigue el mismo envío');
+    ok(await boton(pS, 'Llamar').count() === 0, 'el link de «Compartir» NO tiene «Llamar» (el servidor no lo deja llamar)');
+    await shot(pS, '3c-link-compartir-sin-llamar'); await cS.close();
 
     ok(err.length === 0, 'sin errores de la página' + (err.length ? ': ' + err.slice(0, 3).join(' | ') : ''));
     console.log('\n✓ dlv9w12f: lo acordado del fijo al momento de cada entrega y el reclamo del viaje del independiente');

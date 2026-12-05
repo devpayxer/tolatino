@@ -27546,6 +27546,36 @@ const guardianes = {
     if (!/no un pago hecho/.test(cb) || !/not a payment made/.test(cb)) falla(G, CB, 0, "lo acordado se dice como lo que corresponde, no como un pago hecho (lo paga el negocio, fuera de la app)");
   },
 
+  /* 5 dic (9w-12f, revisión de Opus) · linkLlamaSoloDondeVale: el botón «Llamar» del link de la otra persona (/envio/<token>) salía en CUALQUIER link con
+     repartidor, también en el de «Compartir» (role 'follow'), donde el servidor lo rechaza (llamada_intentar_link: solo 'counterpart' y 'origin'). Clase: un
+     botón que la pantalla decide sola y el servidor después niega. (1) La pantalla dibuja «Llamar» SOLO con el tramo en la lista que da el servidor
+     (llamarEn.includes(tramo.id)) y es el único lugar que llama a lkLlamar. (2) La página la pide a lib/llamada.ts (tramosParaLlamarDesdeLink) después de
+     abrir el link y solo con el link abierto. (3) tramosParaLlamarDesdeLink usa la MISMA regla que llamada_intentar_link: los mismos papeles del link, el
+     link vivo en su dispositivo, su parte en ese tramo, y lo de llamada_intentar (tramo activo, interruptor, tope del mes, la otra parte); sin proveedor de
+     voz, nada. Al revés: alreves9w12f. */
+  linkLlamaSoloDondeVale() {
+    const G = "linkLlamaSoloDondeVale", EL = "apps/web/app/envio/[token]/EnvioLink.tsx", PG = "apps/web/app/envio/[token]/page.tsx", L = "apps/web/lib/llamada.ts";
+    for (const f of [EL, PG, L]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const el = sinComent(EL), pg = sinComent(PG), l = sinComent(L);
+    // (Sin el texto del botón en la regla: así «Llamar», que comparten 29 pantallas, sigue editable en el Super Admin; lo único que llama es lkLlamar.)
+    if ((el.match(/\blkLlamar\(/g) ?? []).length !== 1) falla(G, EL, 0, "el link tiene UN botón «Llamar»: un solo lugar llama a lkLlamar");
+    if (!/\{llamarEn\.includes\(tramo\.id\) \? <button type="button" aria-label=\{E2\([^)]*\)\} onClick=\{\(\) => start\(async \(\) => \{ const r = await lkLlamar\(token, tramo\.id\);/.test(el))
+      falla(G, EL, 0, "«Llamar» sale SOLO con el tramo en la lista del servidor (llamarEn.includes(tramo.id)): el link de «Compartir» no llama");
+    if (!/llamarEn: string\[\]/.test(el)) falla(G, EL, 0, "la pantalla recibe llamarEn del servidor");
+    if (!/const llamarEn = r\?\.ok && disp \? await tramosParaLlamarDesdeLink\(token, disp\) : \[\];/.test(pg) || !/llamarEn=\{llamarEn\}/.test(pg))
+      falla(G, PG, 0, "la página pide llamarEn a tramosParaLlamarDesdeLink, después de abrir el link y solo con el link abierto");
+    const f = cuerpoFn(l, "tramosParaLlamarDesdeLink") ?? "";
+    if (!f) return falla(G, L, 0, "no encuentro tramosParaLlamarDesdeLink");
+    if (!/if \(!V\.proveedorVoz\(\) \|\| !V\.numeroVoz\(\)\) return \[\];/.test(f)) falla(G, L, 0, "sin proveedor de voz, ningún tramo (el botón no sale)");
+    const papeles = (t) => /x\.role in \(([^)]*)\)/.exec(t)?.[1]?.replace(/\s+/g, "") ?? null;
+    const pl = papeles(ultimaFn("llamada_intentar_link")), pf = papeles(f);
+    if (!pl || pf !== pl) falla(G, L, 0, `los papeles del link que llaman son los MISMOS que deja llamada_intentar_link (${pl}); aquí: ${pf}`);
+    for (const [re, m] of [[/x\.token_hash = \$1 and x\.device_hash = \$2 and x\.revoked_at is null and x\.expires_at > now\(\)/, "el link vivo, en SU dispositivo"],
+      [/and x\.party_id in \(l\.pickup_party_id, l\.dropoff_party_id\)/, "su parte en ESE tramo"],
+      [/and llamada_tramo_activo\(l\.status\) and flag_en_ciudad\('reparto\.llamada_oculta', l\.city_id\) and llamada_bajo_tope\(\) and llamada_par_valido\(l\.id, x\.role, 'driver'\)/, "el tramo activo, el interruptor, el tope del mes y la otra parte"]])
+      if (!re.test(f)) falla(G, L, 0, `tramosParaLlamarDesdeLink: falta ${m} (la misma regla que al tocar «Llamar»)`);
+  },
+
   /* 4 dic (9w-8, revisión de Opus, A4 y B2) · interruptorEsperaSuAccion: un interruptor de la app del Repartidor manda lo CONTRARIO de lo que muestra. Si lo
      que muestra son las props del servidor, dos toques rápidos mandan el mismo valor dos veces (la pantalla aún no se refrescó) y lo dejan apagado (así falló
      dlv9w7: «prenderla otra vez la deja recibir»); y si el toque se ignora sin que se vea, la persona toca y no pasa nada. Cada onTg de apps/web/app/repartidor
