@@ -120,6 +120,9 @@ begin
   end if;
   if new.created_by is null then return new; end if;   -- driver_ledger_de_persona ya lo rechaza
   perform pg_advisory_xact_lock(hashtextextended('ajuste-equipo:' || new.created_by::text, 0));
+  -- Revisión (5 dic) · Un reintento con la MISMA llave no es otro ajuste (el insert no hará nada: on conflict; o lo para la llave única): no cuenta
+  -- otra vez. Antes, repetir un ajuste ya anotado con el tope casi lleno salía como «pasa el tope» y la persona lo volvía a pedir (un pedido duplicado).
+  if exists (select 1 from driver_ledger where idempotency_key = new.idempotency_key) then return new; end if;
   usado := ajuste_equipo_usado(new.created_by);
   if usado + new.amount_cents > cfg_int('reparto_ajuste_dia_cents') then raise exception 'ajuste: pasa el tope del día'; end if;
   return new;

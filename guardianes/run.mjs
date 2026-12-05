@@ -30064,6 +30064,9 @@ const guardianes = {
     if (!/pg_advisory_xact_lock\(hashtextextended\('ajuste-equipo:' \|\| new\.created_by::text, 0\)\)/.test(f) || !/if usado \+ new\.amount_cents > cfg_int\('reparto_ajuste_dia_cents'\) then raise exception/.test(f)
       || !/r\.status <> 'approved'/.test(f) || !/r\.decided_by is distinct from new\.created_by or r\.decided_by = r\.requested_by/.test(f) || !/r\.amount_cents <> new\.amount_cents/.test(f))
       falla(G, MIG, 0, "driver_ledger_ajuste_tope: candado y tope por persona; el aprobado solo con su pedido aprobado por otra persona, del mismo monto");
+    // Revisión (5 dic) · Un reintento con la misma llave no cuenta otra vez (ni sale como «pasa el tope»): la base lo mira con el candado ya tomado y antes de sumar.
+    const iC = f.indexOf("pg_advisory_xact_lock(hashtextextended('ajuste-equipo:'"), iR = f.indexOf("if exists (select 1 from driver_ledger where idempotency_key = new.idempotency_key) then return new; end if;"), iU = f.indexOf("usado := ajuste_equipo_usado(new.created_by);");
+    if (iR < 0 || !(iC < iR && iR < iU)) falla(G, MIG, 0, "driver_ledger_ajuste_tope: un reintento con la misma llave (ya en el libro) no vuelve a contar en el tope — con el candado tomado y antes de sumar");
     const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
     if (!/create trigger driver_ledger_ajuste_tope before insert on driver_ledger/.test(todo) || !/constraint driver_adjust_requests_otra_persona check \(decided_by is null or decided_by <> requested_by\)/.test(todo)
       || !/create trigger driver_adjust_requests_no_se_borra before delete on driver_adjust_requests/.test(todo)) falla(G, MIG, 0, "el trigger del libro, la otra persona en el pedido y nada se borra");

@@ -119,6 +119,10 @@ async function parteA() {
     ok(a2.ok && a2.porAprobar && (await libro()) === L0 + 600 && ped?.status === 'pending' && ped.pidio === admin && ped.monto === 500, 'pasa el tope ($6 + $5 > $10): queda por aprobar y el libro no se mueve');
     const a2b = await M.RD.asientoDelEquipo(S, { repartidor: uOtroRep, clase: 'adjustment', centavos: 500, nota: 'Bono por la nieve', llave: 'seg-a2' });
     ok(a2b.ok && a2b.porAprobar && (await v1(`select count(*)::int as n from driver_adjust_requests where idempotency_key = 'equipo:seg-a2'`)).n === 1, 'el mismo toque otra vez: el mismo pedido, no otro');
+    // Revisión (5 dic) · El mismo toque de un ajuste que YA entró, con el tope casi lleno ($6 + $6 > $10): es el mismo asiento; ni error, ni otro pedido, ni otro renglón.
+    const a1b = await M.RD.asientoDelEquipo(S, { repartidor: uOtroRep, clase: 'adjustment', centavos: 600, nota: 'Bono por la lluvia', llave: 'seg-a1' });
+    ok(a1b.ok && !a1b.porAprobar && (await libro()) === L0 + 600 && (await v1(`select count(*)::int as n from driver_adjust_requests where idempotency_key = 'equipo:seg-a1'`)).n === 0
+      && (await v1(`select count(*)::int as n from driver_ledger where idempotency_key = 'equipo:seg-a1'`)).n === 1, `repetir un ajuste que ya entró no sale como «pasa el tope» ni deja un pedido («${a1b.ok ? 'ok' : a1b.msg.es}»)`);
     const neg = await M.RD.asientoDelEquipo(S, { repartidor: uOtroRep, clase: 'adjustment', centavos: -100, nota: 'Corrige un bono doble', llave: 'seg-a3' });
     ok(neg.ok && (await libro()) === L0 + 500, 'un ajuste negativo no pide tope (resta)');
     ok((await v1(`select ajuste_equipo_usado($1::uuid)::int as n`, [admin])).n === 600, 'lo usado del día: solo lo positivo de esa persona ($6)');

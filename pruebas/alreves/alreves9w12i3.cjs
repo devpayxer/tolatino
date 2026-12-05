@@ -59,6 +59,7 @@ const casos = [
   ['ajusteConSegundaFirma', MIG, '       or r.decided_by is distinct from new.created_by or r.decided_by = r.requested_by then', '       then', 'la base acepta un aprobado sin otra persona', true],
   ['ajusteConSegundaFirma', MIG, '  constraint driver_adjust_requests_otra_persona check (decided_by is null or decided_by <> requested_by),\n', '', 'el pedido sin «otra persona»', true],
   ['ajusteConSegundaFirma', MIG, "('reparto_ajuste_dia_cents', 0, 500000, 20000,", "('reparto_ajuste_dia_cents', 0, 99999999, 20000,", 'el tope de Configuración sin límite', true],
+  ['ajusteConSegundaFirma', MIG, '  if exists (select 1 from driver_ledger where idempotency_key = new.idempotency_key) then return new; end if;\n', '', 'un reintento con la misma llave sale como «pasa el tope»', true],
   ['ajusteConSegundaFirma', RD, '    if (r === "decidido") return no("Ese ajuste ya se decidió.", "That adjustment was already decided.");', '    if (r === "decidido") return no("Ese ajuste ya se decidió (otra vez).", "That adjustment was already decided.");', 'control: otras palabras', false],
 ];
 let bien = 0, total = 0;
