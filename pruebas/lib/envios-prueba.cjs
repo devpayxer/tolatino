@@ -102,7 +102,8 @@ async function armar(C, o) {
   const suelta = (...a) => enFila(() => conSp(() => C.query(...a)));
   // tx(): como lib/db.ts, pero dentro de un savepoint. Los triggers diferidos (shipments_completo) corren al soltar el savepoint? No: corren al final de la
   // transacción de afuera. Por eso «tx» los fuerza con «set constraints all immediate» antes de soltar, como haría el commit de verdad.
-  const B = { db: () => ({ query: suelta }), tx: (f) => enFila(() => conSp(async () => { const r = await f(C); await C.query('set constraints all immediate'); await C.query('set constraints all deferred'); return r; })) };
+  // 9w-12j4 · connect(): la conexión de la prueba es UNA; el candado de sesión de soltarTramoConCandado (repartidor-ofertas.ts) se toma y se suelta en ella (re-entrante).
+  const B = { db: () => ({ query: suelta, connect: async () => ({ query: suelta, release() {} }) }), tx: (f) => enFila(() => conSp(async () => { const r = await f(C); await C.query('set constraints all immediate'); await C.query('set constraints all deferred'); return r; })) };
   const falla = async (q, p = []) => { try { await suelta(q, p); return null; } catch (e) { return String(e.message); } };
   const v1 = async (q, p = []) => (await suelta(q, p)).rows[0];
   // El tiempo dentro de UNA transacción no corre (now() es fijo): para «5 minutos en la puerta» o «un link vencido» se mueven las horas guardadas con

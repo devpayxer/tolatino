@@ -38,7 +38,7 @@ export function enPalabrasTramo(e: unknown): Bi | null {
   if (lejos) return { es: `Estás lejos del lugar. Acércate a menos de ${lejos[1]} m y tócalo otra vez.`, en: `You're too far from the place. Get within ${lejos[1]} m and tap it again.` };
   const M: [RegExp, string, string][] = [
     [/^tramo: sin tu ubicación/, "Necesitamos tu ubicación para este paso. Conéctate, activa la ubicación del teléfono y tócalo otra vez.", "We need your location for this step. Go online, turn on your phone's location and tap it again."],
-    [/^tramo: falta un intento de contacto/, "Primero escríbele o llámale desde esta pantalla: así queda el intento.", "First message or call them from this screen: that records the attempt."],
+    [/^tramo: falta un intento de contacto/, "Primero escríbele o llámale desde esta pantalla (la llamada cuenta cuando marcas el número que te damos, a quien recibe): así queda el intento.", "First message or call them from this screen (a call counts once you dial the number we give you, to whoever receives): that records the attempt."],
     [/^tramo: tope de mensajes/, "Ya mandaste los mensajes de este viaje. Llama o usa «Problema».", "You already sent this trip's messages. Call or use \"Problem\"."],
     [/^tramo: ahora no se escribe/, "En este paso ya no se manda mensaje.", "Messages can't be sent at this step."],
     [/^tramo: se espera 5 minutos/, "Espera 5 minutos antes de volver con lo que llevas.", "Wait 5 minutes before taking it back."],
@@ -50,6 +50,12 @@ export function enPalabrasTramo(e: unknown): Bi | null {
   ];
   for (const [re, es, en] of M) if (re.test(t)) return { es, en };
   return null;
+}
+
+/* 9w-12j4 · Los «no» de DISTANCIA (lejos del lugar, sin su ubicación): se arreglan yendo al lugar y tocando otra vez. La app guarda así un «Llegué» que se envió ya
+   lejos (en vez de descartarlo) y ofrece reintentar allí. Lo decide el servidor sobre el texto de la base, no la pantalla sobre el texto en palabras. */
+export function esPorDistancia(e: unknown): boolean {
+  return /^tramo: (?:lejos del lugar|sin tu ubicación)/.test(String((e as { message?: string })?.message ?? e));
 }
 
 /* Escribir desde el viaje (una frase fija). Le llega a quien tiene la app del otro lado; el aviso nunca deshace el mensaje (ya es el intento). */
@@ -87,7 +93,8 @@ export async function nadieEnOrigen(userId: string, legId: string): Promise<Res>
     if (m) return { ok: false, msg: m };
     throw e;
   }
-  if (inc) await (await import("./repartidor-admin")).incidenciaACola(inc, true).catch(() => undefined);
+  // 9w-12j4 · Si la incidencia no llega a la cola, se dice en el registro del servidor (como los demás pasos del reparto): el tramo ya quedó «Devuelto» y no se deshace.
+  if (inc) await (await import("./repartidor-admin")).incidenciaACola(inc, true).catch((x) => console.error(`[reparto] nadie en el origen, tramo ${legId}: la incidencia ${inc} no llegó a la cola: ${String((x as Error)?.message ?? x).slice(0, 200)}`));
   // El tramo YA quedó «Devuelto»: si esta lectura falla, el aviso se pierde pero no se lanza (quien llama sigue con lo de cualquier «Devuelto»: la vuelta y el libro).
   const x = (await db().query<{ uid: string; negocio: string | null; numero: string; servicio: string }>(
     `select s.requested_by::text as uid, s.business_id as negocio, o.number as numero, s.service as servicio
@@ -100,16 +107,16 @@ export async function nadieEnOrigen(userId: string, legId: string): Promise<Res>
   return { ok: true };
 }
 
-/* Lo que la pantalla del viaje necesita para el contacto: los intentos desde que llegó a la puerta («Llegué») o desde que empezó la vuelta (lo mismo que
-   mira la base), cuántos mensajes le quedan y a quién puede llamar con número oculto (vacío = sin «Llamar»). Solo del tramo SUYO. */
+/* Lo que la pantalla del viaje necesita para el contacto: los intentos desde que llegó a la puerta («Llegué») o desde que empezó la vuelta (los cuenta la
+   MISMA función de la base que los exige, tramo_intentos, 0296: los mensajes fijos y las llamadas que de verdad se marcaron a quien recibe en ese lugar; tocar
+   «Llamar» sin marcar no cuenta), cuántos mensajes le quedan y a quién puede llamar con número oculto (vacío = sin «Llamar»). Solo del tramo SUYO. */
 export type Contacto = { intentos: number; quedan: number; llamar: Papel[] };
 export async function contactoDelViaje(userId: string, legId: string): Promise<Contacto> {
   const vacio: Contacto = { intentos: 0, quedan: 0, llamar: [] };
   if (!UUIDRE.test(String(userId)) || !ID.test(String(legId))) return vacio;
   const r = (await db().query<{ intentos: number; quedan: number; estado: string }>(
     `select l.status as estado,
-            (select count(*)::int from delivery_leg_contacts c where c.leg_id = l.id and c.driver_id = l.driver_id and c.at >= x.desde)
-              + (select count(*)::int from masked_calls m where m.leg_id = l.id and m.caller_role = 'driver' and m.caller_user = d.user_id and m.created_at >= x.desde) as intentos,
+            tramo_intentos(l.id, x.desde) as intentos,
             greatest(0, ${cfgSql("tramo_mensajes_max")} - (select count(*)::int from delivery_leg_contacts c where c.leg_id = l.id)) as quedan
        from delivery_legs l join delivery_drivers d on d.id = l.driver_id
        cross join lateral (select case l.status when 'at_dropoff' then l.at_dropoff_at else l.status_at end as desde) x

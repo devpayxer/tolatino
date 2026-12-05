@@ -287,6 +287,13 @@ async function aLaVez() {
   const otros = [];
   let flagsAntes = null;
   const base = (Date.now() % 1_000_000_000) * 1000 + 500;
+  // 9w-12j4 (LAUNCH «alrevesLibro deja una semana 2099-W01») · Esta parte CONFIRMA de verdad (dos conexiones): su pago de la semana 2099-W01, el libro y el saldo de Gabi
+  // quedaban en la base y rompían adm9w9b sobre una base reusada. Con la foto de ANTES (pruebas/lib/deshacer-base.cjs, la misma de prepararGuardado) se deshace todo al
+  // terminar, bien o mal, y se comprueba tabla por tabla que la base quedó igual. Sin foto no se confirma nada.
+  const DES = require('../lib/deshacer-base.cjs');
+  let F = null, antes2099 = 0;
+  try { const q0 = new Client({ connectionString: ENT.DBURL }); await q0.connect(); try { antes2099 = (await q0.query(`select count(*)::int as n from driver_payouts where week = '2099-W01'`)).rows[0].n; } finally { await q0.end(); } } catch (e) { ok(false, `A11: no se pudo mirar la base antes de empezar (${String(e.message).slice(0, 120)})`); return; }
+  try { F = await DES.foto(ENT.DBURL); } catch (e) { ok(false, `A11: no se pudo tomar la foto de la base para dejarla como estaba (${String(e.message).slice(0, 160)}): no se confirma nada`); return; }
   try {
     console.log('\nA11. A la vez, de verdad (dos conexiones)');
     const S = new Client({ connectionString: ENT.DBURL }); await S.connect(); otros.push(S);
@@ -357,6 +364,16 @@ async function aLaVez() {
     if (flagsAntes) for (const f of flagsAntes) await otros[0].query(`update feature_flags set enabled = $2, scope = $3 where key = $1`, [f.key, f.enabled, f.scope]).catch((e) => ok(false, `los interruptores no volvieron: ${e.message}`));
     if (flagsAntes) ok((await otros[0].query(`select count(*)::int as n from feature_flags where key in ('repartidor.dinero', 'repartidor.cobrar_ahora') and enabled`)).rows[0].n === flagsAntes.filter((f) => f.enabled).length, 'los interruptores quedan como estaban');
     if (otros[0]) await otros[0].end().catch(() => {});
+    // La base como estaba: lo que esta parte confirmó se deshace con la foto, y se compara.
+    const Cd = new Client({ connectionString: ENT.DBURL });
+    try {
+      await Cd.connect();
+      const r = await DES.deshacer(Cd, F);
+      ok(!r.distintas.length && !r.ajenas.length, `A11: la base quedó como estaba (semana 2099-W01, libro y saldo de Gabi deshechos)${r.distintas.length ? ': ' + r.distintas.slice(0, 5).join(', ') : ''}${r.ajenas.length ? ' · ajenas: ' + r.ajenas.slice(0, 3).join(' · ') : ''}`);
+      const queda = (await Cd.query(`select count(*)::int as n from driver_payouts where week = '2099-W01'`)).rows[0].n;
+      ok(queda === antes2099, `A11: no queda un pago de 2099-W01 de esta parte (antes ${antes2099}, después ${queda})`);
+    } catch (e) { ok(false, `A11: no se pudo dejar la base como estaba: ${String(e.message).slice(0, 200)}`); }
+    finally { await DES.soltar(F).catch(() => {}); await Cd.end().catch(() => {}); }
   }
 }
 

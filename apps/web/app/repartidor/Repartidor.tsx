@@ -11,12 +11,13 @@ import type { EntregaRep, MiRep, PasoRep } from "@/lib/repartidor";
 import type { OfertaRep, OfertaTramo } from "@/lib/repartidor-ofertas";
 import type { Turno, Viaje } from "./turno";
 import type { Movimiento, Saldo } from "@/lib/repartidor-dinero";
+import type { ViajeG } from "@/lib/repartidor-ganancias";
 import type { Ganancias, InvitacionVista, PerfilRep, VistaCobro } from "@/lib/repartidor-ganancias";
 import type { MisPapeles } from "@/lib/repartidor-papeles";
 import type { Terminos } from "@/lib/repartidor-terminos";
-import { bloquesCobrar, bloquesCobros, bloquesCuenta, bloquesDocumentos, bloquesGanancias, bloquesMovimientos, bloquesTrabajo, textoTerminos } from "./cuenta-bloques";
+import { bloquesCobrar, bloquesCobros, bloquesCuenta, bloquesDocumentos, bloquesGanancias, bloquesMovimientos, bloquesTrabajo, bloquesViajes, textoTerminos } from "./cuenta-bloques";
 import { bloquesOferta, bloquesTurno, bloquesViaje, MOTIVOS_RECHAZO, ofertaDePedido, ofertaDeViaje, type OfertaVista, type PasoViaje } from "./turno-bloques";
-import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repOfertaAceptar, repOfertaRechazar, repPaso, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar } from "./acciones";
+import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaso, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar } from "./acciones";
 import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
 import { guardarTurno, leerCola, guardarCola, type Cola } from "./sin-conexion/local";
 import { alCambiarRed, sinRed } from "@/lib/nativo/senal";
@@ -44,13 +45,13 @@ const AT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: 
 // 9n · Lo que el repartidor le puede escribir al cliente (las mismas frases del servidor, lib/repartidor-ofertas.ts FRASES).
 const FRASE = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["afuera", E2("Llegué, estoy afuera.", "I'm here, I'm outside.")], ["puerta", E2("Estoy en la puerta, ¿me abres?", "I'm at the door, can you open?")], ["direccion", E2("No encuentro la dirección.", "I can't find the address.")], ["cinco", E2("Llego en unos 5 minutos.", "About 5 minutes out.")], ["texto", E2("Otro mensaje", "Another message")]]; };
 type RutaAbierta = { numero: string; negocio: string; desde: string; ultima: string | null };
-export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, terminos = [], perfil = null, papeles = null, pagos = null, p, nombre, tel, equipos, entregas, ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [] }: {
+export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, viajesL = null, terminos = [], perfil = null, papeles = null, pagos = null, p, nombre, tel, equipos, entregas, ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [] }: {
   es: boolean; t: Tab; p: string | null; nombre: string; tel: string; equipos: MiRep[]; entregas: EntregaRep[]; ganancias: Gan[]; salidas: SalidaC[]; s: string | null; rutas?: RutaAbierta[];
   ofertas?: OfertaRep[]; sancion?: "suspension" | "baneo" | null;
   // 9w-7 · El turno (fuentes y conexión), el viaje en curso, las ofertas de viajes y lo acordado con cada negocio (todo del servidor).
   turno: Turno; viaje?: Viaje | null; ofertasViaje?: OfertaTramo[];
   // 9w-8 · Ganancias y Cuenta: el libro y lo de la persona, todo del servidor; `c` es la pantalla de dentro (cobrar, movimientos, dónde trabajo, documentos, cobros).
-  c?: "cobrar" | "movs" | "trabajo" | "docs" | "cobros" | null; vuelta?: boolean; gan?: Ganancias | null; cobroAhora?: VistaCobro | null; movs?: { filas: Movimiento[]; siguiente: string | null } | null;
+  c?: "cobrar" | "movs" | "viajes" | "trabajo" | "docs" | "cobros" | null; vuelta?: boolean; gan?: Ganancias | null; cobroAhora?: VistaCobro | null; movs?: { filas: Movimiento[]; siguiente: string | null } | null; viajesL?: { filas: ViajeG[]; siguiente: string | null } | null;
   terminos?: Terminos[]; perfil?: PerfilRep | null; papeles?: MisPapeles | null; pagos?: Saldo | null;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -85,6 +86,8 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   useEffect(() => { llaveCobro.current = nuevaLlave(); }, [c]);
   const [movMas, setMovMas] = useState<Movimiento[]>([]), [movSig, setMovSig] = useState<string | null>(null);
   useEffect(() => { setMovMas([]); setMovSig(movs?.siguiente ?? null); }, [movs]);
+  const [viaMas, setViaMas] = useState<ViajeG[]>([]), [viaSig, setViaSig] = useState<string | null>(null);
+  useEffect(() => { setViaMas([]); setViaSig(viajesL?.siguiente ?? null); }, [viajesL]);
   // Los interruptores de «Recibir pedidos de» (revisión de Opus a 9w-8, B2): lo que la persona acaba de tocar (fuenteOpt) se ve hasta que llega el turno del
   // servidor; cada interruptor tiene SU pendiente (fuenteEnCurso, síncrono: dos toques en el mismo cuadro no pasan los dos; fuentePend, lo que se pinta:
   // el interruptor se ve ocupado y no se puede tocar hasta que su acción termina). Un turno nuevo borra lo tocado de los que ya terminaron, no de los que
@@ -153,7 +156,14 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
         // 9w-7 · Un paso de un viaje (llegué): va con la hora del teléfono de cuando se tocó; si el viaje ya no es suyo, la base lo dice y se descarta.
         // 9w-7b (M6) · Sin sesión (venció mientras no había señal) NO se descarta: se queda en la cola y se pide entrar; solo un «no» de la base lo descarta.
         // 9w-12i1 · Antes, el punto de AHORA (la base mira la geocerca con él): si ya se fue del lugar, el «no» llega en palabras y el paso se toca otra vez allí.
-        if (x.paso === "tramo" && x.a) { await puntoAhora(); const r = await repTramoPaso(x.numero, x.a as "at_pickup" | "at_dropoff", { hora: new Date(x.at).toISOString() }); if (!r.ok) { if (r.sinSesion) resto.push(x); setErr(es ? r.msg.es : r.msg.en); } continue; }
+        // 9w-12j4 · Un «no» de DISTANCIA (ya estaba lejos del lugar al enviarse) NO se descarta: queda en la cola con lo que dijo la base, en palabras, y no se reenvía solo
+        // (seguiría lejos): la persona lo reintenta desde el lugar (el viaje › «Reintentar»). Cualquier otro «no» (el viaje ya no es suyo, ya terminó) sí se descarta, diciéndolo.
+        if (x.paso === "tramo" && x.a) {
+          if (x.no) { resto.push(x); continue; }
+          await puntoAhora(); const r = await repTramoPaso(x.numero, x.a as "at_pickup" | "at_dropoff", { hora: new Date(x.at).toISOString() });
+          if (!r.ok) { if (r.sinSesion) resto.push(x); else if (r.reintentar) resto.push({ ...x, no: r.msg }); if (!r.reintentar) setErr(es ? r.msg.es : r.msg.en); }
+          continue;
+        }
         const r = await repPaso(x.numero, x.paso as PasoRep, x.efectivo); if (!r.ok && r.sinSesion) { resto.push(x); setErr(es ? r.msg.es : r.msg.en); continue; } if (r.ok && r.ruta) iniciar(r.ruta);
       } catch { resto.push(x); }
     }
@@ -254,6 +264,20 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       router.refresh();
     });
   };
+  // 9w-12j4 · Un «Llegué» que se envió ya lejos del lugar se quedó en la cola con lo que dijo la base (x.no): «Reintentar» lo saca de la cola y lo toca otra vez desde donde
+  // está la persona (punto fresco de ahora, hora de ahora): si sigue lejos, el «no» vuelve a salir en palabras y el paso queda abierto para tocarlo allí.
+  const colaNo = viaje ? cola.find((x) => x.numero === viaje.id && x.paso === "tramo" && x.no)?.no ?? null : null;
+  const reintentarViaje = () => {
+    if (!viaje) return;
+    const id = viaje.id;
+    void (async () => {
+      const c = await leerCola(), x = c.find((y) => y.numero === id && y.paso === "tramo" && y.no);
+      if (!x?.a) return;
+      const resto = c.filter((y) => y !== x);
+      await guardarCola(resto); setCola(resto);
+      pasoViaje(x.a as PasoViaje);
+    })();
+  };
   const tomarFotoViaje = (f: File | null | undefined) => {
     if (!f || !viaje) return;
     const tipo = viaje.estado === "at_pickup" ? "recogida" : viaje.estado === "at_dropoff" ? "puerta" : "devuelto";
@@ -316,7 +340,10 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       () => { setSubiendo(false); setErr(E2("No se pudo subir la foto. Revisa tu señal.", "Could not upload the photo. Check your signal.")); });
   };
   const activas = entregas.filter((x) => x.status === "confirmed"), hechas = entregas.filter((x) => x.status === "done");
-  if (cola.length) B.push({ type: "note", tone: "warn", icon: "wifi", t: E2(`Sin señal: ${cola.length} ${cola.length === 1 ? "paso espera" : "pasos esperan"} enviarse. Se envían solos al volver la señal.`, `No signal: ${cola.length} ${cola.length === 1 ? "step is" : "steps are"} waiting. They send on their own when signal returns.`) });
+  const colaEsperan = cola.filter((x) => !x.no), colaRechazados = cola.filter((x) => x.no);
+  if (colaEsperan.length) B.push({ type: "note", tone: "warn", icon: "wifi", t: E2(`Sin señal: ${colaEsperan.length} ${colaEsperan.length === 1 ? "paso espera" : "pasos esperan"} enviarse. Se envían solos al volver la señal.`, `No signal: ${colaEsperan.length} ${colaEsperan.length === 1 ? "step is" : "steps are"} waiting. They send on their own when signal returns.`) });
+  // 9w-12j4 · Un «Llegué» guardado sin señal que se envió ya lejos del lugar: no se perdió; se dice por qué (lo que dijo la base) y se abre su viaje para reintentarlo allí.
+  for (const x of colaRechazados.filter((y) => !(viaje && viaje.id === y.numero))) { B.push({ type: "note", tone: "warn", icon: "warning", t: x.no ? (es ? x.no.es : x.no.en) : "" }); B.push({ type: "acts", items: [{ l: E2("Ver el viaje y reintentar", "See the trip and retry"), v: "secondary", icon: "pin", onClick: () => ir(`?v=${x.numero}`) }] }); }
   const TAG: Record<string, [string, string]> = { accepted: [E2("POR RECOGER", "TO PICK UP"), "neutral"], preparing: [E2("EN COCINA", "COOKING"), "neutral"], ready: [E2("LISTO PARA RECOGER", "READY"), "action"], on_the_way: [E2("EN CAMINO", "ON THE WAY"), "action"], delivered: [E2("ENTREGADO", "DELIVERED"), "signal"] };
   const fila = (x: EntregaRep): Fila => ({ key: x.numero, icon: x.status === "done" ? "check" : "truck", t: `${numVisible(x.numero)} · ${x.calle ?? E2("Sin dirección", "No address")}`,
     s: `${x.negocio.nombre} · ${x.cliente}${x.efectivo != null ? ` · ${E2("cobrar", "collect")} ${money(x.efectivo)}` : x.pagado ? E2(" · pagado", " · paid") : ""}`,
@@ -357,7 +384,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     if (x.st === "departed") B.push({ type: "acts", items: [{ l: E2("Llegó", "Arrived"), v: "primary", icon: "check", off: pend, onClick: () => run(() => choferPasoAccion(x.run, "llego"), E2("Listo: viaje terminado.", "Done: trip finished."), () => ir("")) }] });
   } else if (viaje && !det && t === "inicio") {
     // 9w-7 · R-001 2a–2f: el viaje en curso, un paso a la vez.
-    B.push(...bloquesViaje({ E2, v: viaje, err, pend, enCola: cola.some((c) => c.numero === viaje.id), check, setCheck, fotoId: fotoV, subiendo: subV, tomarFoto: () => fotoRef.current?.click(),
+    B.push(...bloquesViaje({ E2, v: viaje, err, pend, enCola: cola.some((c) => c.numero === viaje.id), rechazado: colaNo ? (es ? colaNo.es : colaNo.en) : null, reintentar: reintentarViaje, check, setCheck, fotoId: fotoV, subiendo: subV, tomarFoto: () => fotoRef.current?.click(),
       codigo: codV, setCodigo: setCodV, soltando, motivo: motivoS, setMotivo: setMotivoS, pedirSoltar: () => setSoltando(true), cancelarSoltar: () => { setSoltando(false); setMotivoS(""); }, soltar: soltarViaje,
       paso: pasoViaje, navegar: (dir) => abrirComoLlegar({ dir }), problema: () => router.push("/soporte/reportar"),
       frase: fraseV, setFrase: setFraseV, escribir: () => { void escribirViaje(); }, llamar: llamarViaje, nadieOrigen: () => { void nadieOrigen(); }, terminar: () => run(() => repConectar(false), E2("Desconectado.", "Offline."), () => router.push("/repartidor")), seguir: () => router.push("/repartidor") }));
@@ -502,7 +529,11 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       if (!movSig) return;
       start(async () => { const r = await repMovimientos(movSig).catch(() => null); if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; } setMovMas((x) => [...x, ...r.filas]); setMovSig(r.siguiente); });
     } }));
-    else if (gan) B.push(...bloquesGanancias({ E2, es, g: gan, cobro: cobroAhora, pend, cobrar: () => ir("?t=ganancias&c=cobrar"), verMovs: () => ir("?t=ganancias&c=movs"), irCobros: () => ir("?t=perfil&c=cobros") }));
+    else if (c === "viajes" && viajesL) B.push(...bloquesViajes({ E2, es, filas: [...viajesL.filas, ...viaMas], total: gan?.viajesTotal ?? null, hayMas: viaSig != null, pend, volver: irGan, verMas: () => {
+      if (!viaSig) return;
+      start(async () => { const r = await repViajes(viaSig).catch(() => null); if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; } setViaMas((x) => [...x, ...r.filas]); setViaSig(r.siguiente); });
+    } }));
+    else if (gan) B.push(...bloquesGanancias({ E2, es, g: gan, cobro: cobroAhora, pend, cobrar: () => ir("?t=ganancias&c=cobrar"), verMovs: () => ir("?t=ganancias&c=movs"), verViajes: () => ir("?t=ganancias&c=viajes"), irCobros: () => ir("?t=perfil&c=cobros") }));
   } else if (t === "perfil" && c === "trabajo") {
     // 9w-8 · Cuenta › Dónde trabajo (con la invitación con términos), Documentos y Cobros: pantallas de dentro.
     B.push(...bloquesTrabajo({ E2, d: cuenta, pend, volver: () => ir("?t=perfil"), unirme: () => setUnir(true),

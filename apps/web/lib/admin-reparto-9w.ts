@@ -131,30 +131,34 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
 
 /* ════════════════════ Dinero de los repartidores ════════════════════ */
 /* 9w-12h3 · Pagos a repartidores: la corrida de cada lunes (pagos «weekly» por semana: cuántos, cuánto y en qué estado) y los «Cobrar ahora» de cada día
-   (pagos «instant»: cuántos, cuánto y cuánto cargo). Solo sumas por semana y por día, nunca una persona: lo de alguien está en su 360°. Lo escrito en
-   los últimos 60 días, por el índice de la fecha (driver_payouts_dia), con las ciudades del rol; las 8 semanas y los 14 días más nuevos. */
+   (pagos «instant»: cuántos, cuánto y cuánto cargo). Solo sumas por semana y por día, nunca una persona: lo de alguien está en su 360°. Con las ciudades
+   del rol; las 8 semanas y los 14 días más nuevos, y el resto con su cursor (por índice ordenado, 0296: el costo es el de la página). */
 export type CorridaSemana = { semana: string; pagos: number; montoCents: number; pagados: number; enCamino: number; fallidos: number };
 export type CobroDia = { dia: string; cobros: number; montoCents: number; cargoCents: number; fallidos: number };
 /* 9w-12i4 · Con cursor («Ver más», como las demás listas del admin): las corridas de 8 en 8 semanas (cursor = la semana más vieja que ya se vio: «2099-W02») y
-   los «Cobrar ahora» de 14 en 14 días (cursor = el día más viejo que ya se vio: «2026-12-04»). Una fila de más dice si hay otra página. La ventana ya no es de
-   60 días sino de 400 (un tope solo para acotar la lectura por el índice de la fecha); lo de antes de la última página que se ve no se pierde: se pide con el cursor. */
+   los «Cobrar ahora» de 14 en 14 días (cursor = el día más viejo que ya se vio: «2026-12-04»). Una fila de más dice si hay otra página. Sin ventana de
+   días (9w-12j4: el índice ordenado acota la lectura); lo de antes de la última página que se ve no se pierde: se pide con el cursor. */
 export const POR_PAGINA_CORRIDAS = 8, POR_PAGINA_COBROS = 14, POR_PAGINA_TERMINOS = 20;   // y el SQL pide una fila de más: 9, 15 y 21
 const SEMANA = /^\d{4}-W\d{2}$/, DIA = /^\d{4}-\d{2}-\d{2}$/;
 export async function corridasYCobros(s: Staff, o: { semana?: string | null; dia?: string | null } = {}): Promise<{ corridas: CorridaSemana[]; cobros: CobroDia[]; masCorridas: string | null; masCobros: string | null } | null> {
   if (!s.puede("tx", "ver")) return null;
   const semana = o.semana && SEMANA.test(o.semana) ? o.semana : null, dia = o.dia && DIA.test(o.dia) ? o.dia : null;
+  // 9w-12j4 · El costo es el de la PÁGINA, no el de la tabla: sin la ventana de 400 días (que agregaba toda la tabla en cada página), cada consulta recorre un índice
+  // parcial ordenado como ella (0296: driver_payouts_corrida_semana y driver_payouts_instante_dia), el agrupado sale en orden y se detiene en la fila de más; el cursor
+  // (semana < o día <) entra al índice y salta lo ya visto. Lo viejo no se pierde: se pide con el cursor. Guardián listasDelRepartoConCursor.
   const [c, i] = await Promise.all([
     db().query<CorridaSemana>(
       `select p.week as semana, count(*)::int as pagos, coalesce(sum(p.amount_cents), 0)::int as "montoCents", count(*) filter (where p.status = 'paid')::int as pagados,
               count(*) filter (where p.status in ('created', 'in_transit'))::int as "enCamino", count(*) filter (where p.status in ('failed', 'reversed'))::int as fallidos
-         from driver_payouts p where p.kind = 'weekly' and p.created_at > now() - interval '400 days' and ($1::text[] is null or p.city_id = any($1::text[])) and ($2::text is null or p.week < $2::text)
+         from driver_payouts p where p.kind = 'weekly' and ($1::text[] is null or p.city_id = any($1::text[])) and ($2::text is null or p.week < $2::text)
         group by p.week order by p.week desc limit 9`, [ciudades(s), semana]),
     db().query<CobroDia>(
-      `select to_char((p.created_at at time zone 'America/New_York')::date, 'YYYY-MM-DD') as dia, count(*)::int as cobros, coalesce(sum(p.amount_cents), 0)::int as "montoCents",
-              coalesce(sum(p.fee_cents), 0)::int as "cargoCents", count(*) filter (where p.status in ('failed', 'reversed'))::int as fallidos
-         from driver_payouts p where p.kind = 'instant' and p.created_at > now() - interval '400 days' and ($1::text[] is null or p.city_id = any($1::text[]))
-          and ($2::date is null or p.created_at < ($2::date)::timestamp at time zone 'America/New_York')
-        group by 1 order by 1 desc limit 15`, [ciudades(s), dia]),
+      `select to_char(x.d, 'YYYY-MM-DD') as dia, x.cobros, x."montoCents", x."cargoCents", x.fallidos from (
+         select (p.created_at at time zone 'America/New_York')::date as d, count(*)::int as cobros, coalesce(sum(p.amount_cents), 0)::int as "montoCents",
+                coalesce(sum(p.fee_cents), 0)::int as "cargoCents", count(*) filter (where p.status in ('failed', 'reversed'))::int as fallidos
+           from driver_payouts p where p.kind = 'instant' and ($1::text[] is null or p.city_id = any($1::text[]))
+            and ($2::date is null or (p.created_at at time zone 'America/New_York')::date < $2::date)
+          group by 1 order by 1 desc limit 15) x order by x.d desc`, [ciudades(s), dia]),
   ]);
   const corridas = c.rows.slice(0, POR_PAGINA_CORRIDAS), cobros = i.rows.slice(0, POR_PAGINA_COBROS);
   return { corridas, cobros, masCorridas: c.rows.length > POR_PAGINA_CORRIDAS ? corridas[corridas.length - 1]!.semana : null, masCobros: i.rows.length > POR_PAGINA_COBROS ? cobros[cobros.length - 1]!.dia : null };

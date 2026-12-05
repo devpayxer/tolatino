@@ -11553,8 +11553,16 @@ const guardianes = {
     for (const f of pr) {
       const crudo = readFileSync(f, "utf8"), t = sinCasos(crudo), m = mascara(t);
       const unidades = [];   // [inicio, fin, nombre] de cada función de primer nivel (o la del archivo entero)
-      for (const k of m.matchAll(/^(?:async )?function (\w+)\s*\(|^(?:const|let) (\w+) = (?:async )?(?:\([^)]*\)|\w+) =>/gm)) {
-        const a = m.indexOf("{", k.index); if (a < 0) continue; unidades.push([k.index, cierre(m, a), k[1] ?? k[2]]);
+      // 9w-12j4 (LAUNCH «no ve parámetros ({…})») · El cuerpo de la función empieza DESPUÉS de sus parámetros: antes se tomaba la primera «{» desde el nombre, y con
+      // parámetros desestructurados (`async ({ C, x }) => {` o `function f({ a } = {}) {`) esa «{» era la de los parámetros: la «unidad» terminaba ahí y un commit o un
+      // «create or replace function» del cuerpo caía en «(el archivo)». Se saltan los paréntesis de los parámetros (con sus valores por omisión) y, en una flecha, se
+      // exige el «=>» después de ellos.
+      const cierraParen = (a) => { let p = 0; for (let k = a; k < m.length; k++) { if (m[k] === "(") p++; else if (m[k] === ")" && --p === 0) return k; } return m.length; };
+      for (const k of m.matchAll(/^(?:async )?function (\w+)\s*\(|^(?:const|let) (\w+) = (?:async )?(?=\(|\w+\s*=>)/gm)) {
+        let desde = k.index + k[0].length;
+        if (k[1]) desde = cierraParen(desde - 1) + 1;
+        else if (m[desde] === "(") { desde = cierraParen(desde) + 1; if (!/^\s*=>/.test(m.slice(desde, desde + 8))) continue; }
+        const a = m.indexOf("{", desde); if (a < 0) continue; unidades.push([k.index, cierre(m, a), k[1] ?? k[2]]);
       }
       const unidadDe = (i) => unidades.find(([a, b]) => i >= a && i <= b) ?? [0, t.length, "(el archivo)"];
       // Una orden que se EJECUTA: el texto está DENTRO del texto de una llamada a la base (en cualquier parte: «begin; create or replace function …», o
@@ -26625,7 +26633,7 @@ const guardianes = {
       ["fn:delivery_leg_proofs_antes", "select * into d from delivery_drivers where id = new.driver_id", "la prueba es de quien lleva ESE tramo (l.driver_id = new.driver_id y su persona), fijo o independiente"],
       // fn:tramo_mover: desde la 0290 (9w-12i1) acota dd.kind = 'independent' (la geocerca); la persona que mueve sigue siendo la de la fila que lleva ESE tramo.
       // 9w-12i1 · El contacto y «Nadie en el origen»: todo sale de la fila que lleva ESE tramo (l.driver_id), fija o independiente.
-      ["fn:tramo_hubo_intento", "select 1 from delivery_legs l join delivery_drivers d on d.id = l.driver_id where l.id = p_leg", "¿quien lleva ESE tramo intentó el contacto (su mensaje o su llamada)? Fijo o independiente: los dos esperan y avisan antes de volver"],
+      ["fn:tramo_intentos", "from delivery_legs l join delivery_drivers d on d.id = l.driver_id where l.id = p_leg", "¿cuántos intentos de contacto hizo quien lleva ESE tramo (sus mensajes y las llamadas que de verdad marcó, a quien recibe)? Fijo o independiente: los dos esperan y avisan antes de volver (9w-12j4)"],
       ["fn:tramo_escribir", "select * into d from delivery_drivers x where x.id = l.driver_id", "el mensaje lo manda quien lleva ESE tramo (d.user_id = p_user), fijo o independiente; a quién le llega sale del envío"],
       ["fn:tramo_nadie_origen", "select * into d from delivery_drivers where id = l.driver_id", "«Nadie en el origen» lo marca quien lleva ESE tramo, fijo o independiente; la incidencia y la ciudad salen del tramo"],
       ["apps/web/lib/repartidor-tramo.ts", "(select split_part(d.display_name, ' ', 1) from delivery_legs l join delivery_drivers d on d.id = l.driver_id where l.id = $1::bigint) as rep", "el nombre de pila de quien lleva ESE tramo para el aviso de su mensaje, fijo o independiente"],
@@ -26896,7 +26904,7 @@ const guardianes = {
       if (!/if \(vivos\.some\(\(t\) => PASOS_EN_CAMINO\.has\(t\.estado\)\)\) return EN_CAMINO;/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: con un repartidor en camino no se cancela (antes de tomar el candado, con su texto)");
       if (!/tramo_mover\(\$1::bigint, 'cancelled', \$2::uuid, 'admin', null, \$3\)\)\.status`, \[t\.id, s\.id, m\]\)/.test(tc)) falla(G, L, 0, "cancelarEnvioEquipo: cada tramo se cancela con tramo_mover en el papel del equipo, con quién y el motivo, en la transacción del candado");
       if (!/await auditar\(c, \{[^\n]*action: "reparto\.cancelar"[^\n]*reason: m \}\);/.test(tc)) falla(G, L, 0, "cancelarEnvioEquipo: la auditoría (con el motivo, reason: m) va en la misma transacción que cancela");
-      if (!/for \(const id of r\.ids\) \{\s*const x = await sinRepartidorDetalle\(id\)/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: solo se suelta lo retenido de los tramos que ESA transacción canceló (r.ids → sinRepartidorDetalle)");
+      if (!/for \(const id of r\.ids\) \{\s*const x = await soltarTramoConCandado\(id\)/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: solo se suelta lo retenido de los tramos que ESA transacción canceló (r.ids → soltarTramoConCandado, el candado del tramo: 9w-12j4)");
       if (!/count\(\*\) filter \(where c\.leg_id = any\(\$1::bigint\[\]\)\)::int as n/.test(c) || !/c\.status in \('captured', 'partially_refunded'\)/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: cuenta lo ya capturado SOLO de los tramos que canceló (la ida entregada no se manda a devolver)");
       if (/moverTramo\(/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: no mueve con moverTramo fuera del candado (el candado y el cambio van en la misma transacción)");
     }
@@ -26982,7 +26990,7 @@ const guardianes = {
     for (const f of [L, V, R, GA, CB]) if (!existsSync(f)) { falla(G, f, 0, "no existe"); return; }
     const lib = sinComent(L);
     if (!/p\.week < \$2::text/.test(lib) || !/limit 9`/.test(lib) || !/masCorridas: c\.rows\.length > POR_PAGINA_CORRIDAS/.test(lib)) falla(G, L, 0, "las corridas de cada lunes van por cursor (semana) con una fila de más");
-    if (!/\(\$2::date\)::timestamp at time zone 'America\/New_York'/.test(lib) || !/group by 1 order by 1 desc limit 15`/.test(lib) || !/masCobros: i\.rows\.length > POR_PAGINA_COBROS/.test(lib)) falla(G, L, 0, "los «Cobrar ahora» por día van por cursor (día) con una fila de más");
+    if (!/\(p\.created_at at time zone 'America\/New_York'\)::date < \$2::date/.test(lib) || !/group by 1 order by 1 desc limit 15\b/.test(lib) || !/masCobros: i\.rows\.length > POR_PAGINA_COBROS/.test(lib)) falla(G, L, 0, "los «Cobrar ahora» por día van por cursor (día) con una fila de más");
     if (!/t\.id < \$3::bigint/.test(lib) || !/limit 21`/.test(lib) || !/mas: r\.length > POR_PAGINA_TERMINOS/.test(lib)) falla(G, L, 0, "los términos del fijo van por cursor (id) con una fila de más");
     if (!/POR_PAGINA_CORRIDAS = 8, POR_PAGINA_COBROS = 14, POR_PAGINA_TERMINOS = 20/.test(lib)) falla(G, L, 0, "las páginas de corridas (8), cobros (14) y términos (20) no cambian sin decidirlo");
     const v = sinComent(V), r = sinComent(R);
@@ -27359,7 +27367,9 @@ const guardianes = {
       }
       return s.slice(i);
     };
-    const ESCRIBE = /\.query(?:<[^(]*?>)?\(\s*[`"']\s*(?:insert|update|delete)\b|\bauditar\(c\b/i;
+    // 9w-12j4 · «select nextval(…)» también cuenta como escribir: consume un número que ningún deshacer devuelve (un «return no(…)» después deja un hueco en la numeración
+    // de los pedidos y queda a la vista de la gente). reponerEn lo toma después de todas sus comprobaciones.
+    const ESCRIBE = /\.query(?:<[^(]*?>)?\(\s*[`"']\s*(?:insert|update|delete|select\s+nextval\()|\bauditar\(c\b/i;
     let bloques = 0;
     for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x))) {
       const s = sinComent(f);
@@ -29597,6 +29607,131 @@ const guardianes = {
     if (!/\[\/ese envío es tuyo\/, "Ese envío es tuyo: no lo puedes llevar tú\.", "That delivery is yours: you can't deliver it yourself\."\]/.test(sinComent(O))) falla(G, O, 0, "enPalabras: «Ese envío es tuyo» en ES/EN");
   },
 
+  /* 5 dic (9w-12j4; LAUNCH «VIAJES · N de Ganancias cuenta solo lo que se ve») · viajesPaginaPorCursor: la lista completa de viajes sale por cursor («Ver más», como
+     Movimientos), nunca de golpe. (1) viajesPagina: la misma ventana y el mismo filtro que viajesDe/viajesContados, orden (cuándo, id) con su cursor y n + 1 filas.
+     (2) repViajes lee SOLO los de la sesión (quien()), con tope. (3) La pantalla pide la siguiente página con el cursor y ofrece «Ver más»; «VIAJES · N» enlaza
+     a la lista cuando hay más de los que caben. Al revés: alreves9w12j4. */
+  viajesPaginaPorCursor() {
+    const G = "viajesPaginaPorCursor", GA = "apps/web/lib/repartidor-ganancias.ts", AC = "apps/web/app/repartidor/acciones.ts", RP = "apps/web/app/repartidor/Repartidor.tsx", CB = "apps/web/app/repartidor/cuenta-bloques.ts";
+    const g = cuerpoFn(sinComent(GA), "viajesPagina");
+    if (!g) return falla(G, GA, 0, "falta viajesPagina");
+    if (!/where d\.user_id = \$1::uuid and l\.status in \('delivered', 'returned'\) and coalesce\(l\.returned_at, l\.delivered_at\) >= now\(\) - interval '90 days'/.test(g)) falla(G, GA, 0, "viajesPagina: la misma ventana (90 días) y el mismo filtro que la lista corta y el conteo");
+    if (!/\(coalesce\(l\.returned_at, l\.delivered_at\), l\.id\) < \(\$2::timestamptz, \$3::bigint\)/.test(g) || !/order by coalesce\(l\.returned_at, l\.delivered_at\) desc, l\.id desc limit \$4/.test(g)) falla(G, GA, 0, "viajesPagina: cursor (cuándo, id) con su orden estable");
+    if (!/\[userId, c\?\.\[0\] \?\? null, c\?\.\[1\] \?\? null, n \+ 1\]/.test(g) || !/siguiente: r\.length > n \? r\[n - 1\]!\.k : null/.test(g)) falla(G, GA, 0, "viajesPagina: pide n + 1 y el cursor sale de la última fila que se muestra");
+    if (!/Math\.min\(Math\.max\(1, Math\.floor\(tope\)\), 100\)/.test(g)) falla(G, GA, 0, "viajesPagina: tope de la página");
+    const a = (sinComent(AC).match(/export async function repViajes[\s\S]*?\n}/) ?? [""])[0];
+    if (!/const u = await quien\(\);\s*return u \? viajesPagina\(u\.id, typeof cursor === "string" \? cursor : null, 30\) : null;/.test(a)) falla(G, AC, 0, "repViajes: solo los viajes de la sesión (quien()), con su cursor y tope");
+    const r = sinComent(RP);
+    if (!/repViajes\(viaSig\)/.test(r) || !/hayMas: viaSig != null/.test(r)) falla(G, RP, 0, "la pantalla de Viajes pide la siguiente página con el cursor y sabe si hay más");
+    const c = sinComent(CB), bv = cuerpoFn(c, "bloquesViajes");
+    if (!bv || !/if \(a\.hayMas\) B\.push\(\{ type: "acts", items: \[\{ l: a\.pend \? E2\("Cargando…", "Loading…"\) : E2\("Ver más", "See more"\)[^\n]*onClick: a\.verMas/.test(bv)) falla(G, CB, 0, "bloquesViajes: lista con «Ver más» (solo si hay otra página)");
+    if (!/g\.viajesTotal > g\.viajes\.length \? \{ link: E2\("Ver todos", "See all"\), onLink: a\.verViajes \}/.test(c)) falla(G, CB, 0, "«VIAJES · N» enlaza a la lista completa cuando hay más de los que caben");
+  },
+
+  /* 5 dic (9w-12j4; LAUNCH «El barrido sinRepartidorDetalle corre sin candado») · soltarConCandadoDeTramo: soltar lo retenido de UN tramo (habla con Stripe y cuenta
+     las vueltas) va con el candado de ESE tramo, igual en el barrido y en quien cancela (el equipo). (1) soltarTramoConCandado: candado de sesión tomado y soltado
+     en la MISMA conexión, con espera acotada; si no lo consigue NO suelta; la conexión cuyo desbloqueo falló se destruye. (2) El barrido (agotar y retenidos) y
+     la cancelación del equipo sueltan por ahí, no por sinRepartidorDetalle a secas. Al revés: alreves9w12j4. */
+  soltarConCandadoDeTramo() {
+    const G = "soltarConCandadoDeTramo", O = "apps/web/lib/repartidor-ofertas.ts", V = "apps/web/lib/reparto-admin-vivo.ts";
+    const o = sinComent(O), f = cuerpoFn(o, "soltarTramoConCandado");
+    if (!f) return falla(G, O, 0, "falta soltarTramoConCandado");
+    if (!/const c = await db\(\)\.connect\(\);/.test(f)) falla(G, O, 0, "soltarTramoConCandado: una conexión propia (el candado de sesión se toma y se suelta en la misma)");
+    if (!/c\.query<\{ ok: boolean \}>\(`select pg_try_advisory_lock\(hashtextextended\(\$1, 0\)\) as ok`, \[llave\]\)/.test(f)) falla(G, O, 0, "soltarTramoConCandado: pg_try_advisory_lock por la conexión c (no por el pool)");
+    if (!/const llave = `soltar-tramo:\$\{t\}`/.test(f)) falla(G, O, 0, "soltarTramoConCandado: una llave por tramo");
+    if (!/Date\.now\(\) >= fin/.test(f) || !/SOLTAR_ESPERA_MS/.test(f)) falla(G, O, 0, "soltarTramoConCandado: espera acotada (SOLTAR_ESPERA_MS), nunca para siempre");
+    if (!/if \(!tomado\) \{[\s\S]*?return \{ soltados: 0, quedan, deja: false \};\s*\}\s*return await RD\.sinRepartidorDetalle\(t\);/.test(f)) falla(G, O, 0, "soltarTramoConCandado: sin el candado NO suelta (dice lo que queda)");
+    if (!/if \(tomado\) await c\.query\(`select pg_advisory_unlock\(hashtextextended\(\$1, 0\)\)`, \[llave\]\)\.catch\(\(\) => \{ roto = true; \}\);\s*c\.release\(roto \|\| undefined\);/.test(f)) falla(G, O, 0, "soltarTramoConCandado: lo suelta en finally por la misma conexión y destruye la que no pudo soltarlo");
+    const b = cuerpoFn(o, "barrerDespacho");
+    if (/RD\.sinRepartidorDetalle\(/.test(b) || (b.match(/soltarTramoConCandado\(x\.leg\)/g) ?? []).length < 2) falla(G, O, 0, "barrerDespacho: «agotar» y «retenidos» sueltan con el candado del tramo");
+    const v = sinComent(V);
+    if (/\bsinRepartidorDetalle\(/.test(v)) falla(G, V, 0, "cancelarEnvioEquipo: no llama a sinRepartidorDetalle a secas (va con el candado)");
+    if (!/const x = await soltarTramoConCandado\(id\)/.test(v)) falla(G, V, 0, "cancelarEnvioEquipo: suelta cada tramo con soltarTramoConCandado");
+  },
+
+  /* 5 dic (9w-12j4; LAUNCH «Cancelar un Envío de negocio desde el equipo no avisa al negocio») · cancelarAvisaAlNegocio: el equipo cancela un Envío de negocio y sus
+     dueños lo saben, con el mismo aviso de siempre (avisarNegocio) y su plantilla ES/EN. (1) La plantilla biz_env_cancelado_equipo existe en una migración con
+     ES y EN y su {numero}. (2) cancelarEnvioEquipo la manda una sola vez por envío (unaVez) y su fallo nunca deshace la cancelación (se dice en el registro). Al
+     revés: alreves9w12j4. */
+  cancelarAvisaAlNegocio() {
+    const G = "cancelarAvisaAlNegocio", MIG = "packages/db/migrations", V = "apps/web/lib/reparto-admin-vivo.ts";
+    const sql = readdirSync(MIG).filter((x) => x.endsWith(".sql")).map((x) => readFileSync(join(MIG, x), "utf8").replace(/^\s*--.*$/gm, "")).filter((t) => t.includes("'biz_env_cancelado_equipo'")).join("\n");
+    if (!sql) return falla(G, MIG, 0, "falta la plantilla biz_env_cancelado_equipo");
+    if (!/'biz_env_cancelado_equipo', 'biz', null, false, 'nunca', true, false, 'negocio', 'pedidos'/.test(sql)) falla(G, MIG, 0, "biz_env_cancelado_equipo: aviso al negocio (grp biz, app negocio, preferencia «pedidos»), solo push, sin SMS");
+    if (!/"es":"[^"]+","en":"[^"]+"\}'[\s\S]*?\{numero\}[\s\S]*?"en":"[^"]*\{numero\}/.test(sql)) falla(G, MIG, 0, "biz_env_cancelado_equipo: título y cuerpo en ES y EN, con {numero}");
+    const v = sinComent(V);
+    if (!/avisarNegocio\(e\.negocio, "biz_env_cancelado_equipo", \{ numero: String\(numero\) \}, \{ href: `\/panel\/\$\{e\.negocio\}\/hoy`, ref: \["leg", r\.ids\[0\]!\], unaVez: `env-cancel-equipo:\$\{e\.op\}` \}\)/.test(v)) falla(G, V, 0, "cancelarEnvioEquipo: avisa al negocio (avisarNegocio, con su enlace al panel y una sola vez por envío)");
+    if (!/try \{\s*const \{ avisarNegocio \} = await import\("\.\/avisos"\);[^}]*?biz_env_cancelado_equipo[\s\S]*?\} catch \(x\) \{ console\.error\(`\[reparto\] cancelar/.test(v)) falla(G, V, 0, "cancelarEnvioEquipo: el aviso nunca deshace la cancelación y su fallo queda en el registro");
+  },
+
+  /* 5 dic (9w-12j4; LAUNCH «Tocar Llamar cuenta como intento aunque no se marque») · intentoSoloSiSeMarco: el intento de contacto (§3.6) cuenta la llamada que de verdad
+     se marcó (masked_calls con claimed_at) y a quien recibe en ese lugar; tocar «Llamar» (fila «intent») o llamar a otra persona no vale. UNA sola función de la
+     base lo cuenta (tramo_intentos) y la usan quien lo exige (tramo_hubo_intento: tramo_mover y tramo_nadie_origen) y quien lo muestra (contactoDelViaje). Al
+     revés: alreves9w12j4. */
+  intentoSoloSiSeMarco() {
+    const G = "intentoSoloSiSeMarco", MIG = "packages/db/migrations", T = "apps/web/lib/repartidor-tramo.ts";
+    const i = ultimaFn("tramo_intentos").replace(/--.*$/gm, ""), h = ultimaFn("tramo_hubo_intento").replace(/--.*$/gm, "");
+    if (!i) return falla(G, MIG, 0, "falta tramo_intentos");
+    if (!/m\.claimed_at is not null/.test(i)) falla(G, MIG, 0, "tramo_intentos: la llamada cuenta SOLO si se marcó (claimed_at)");
+    if (!/m\.caller_role = 'driver' and m\.caller_user = d\.user_id and m\.created_at >= p_desde/.test(i)) falla(G, MIG, 0, "tramo_intentos: llamadas del repartidor del tramo desde el paso");
+    if (!/m\.callee_role = case when l\.status = 'at_dropoff'/.test(i) || !/l\.dropoff_kind when 'business' then 'business'/.test(i) || !/l\.pickup_kind when 'business' then 'business'/.test(i)) falla(G, MIG, 0, "tramo_intentos: a quien recibe en ese lugar (la entrega en la puerta, el origen al volver)");
+    if (!/delivery_leg_contacts c where c\.leg_id = l\.id and c\.driver_id = l\.driver_id and c\.at >= p_desde/.test(i)) falla(G, MIG, 0, "tramo_intentos: cuenta también los mensajes fijos");
+    if (!/tramo_intentos\(p_leg, p_desde\) > 0/.test(h)) falla(G, MIG, 0, "tramo_hubo_intento: es «hay alguno» de tramo_intentos (una sola regla)");
+    const t = cuerpoFn(sinComent(T), "contactoDelViaje");
+    if (!/tramo_intentos\(l\.id, x\.desde\) as intentos/.test(t)) falla(G, T, 0, "contactoDelViaje: los intentos que muestra son los de tramo_intentos (los mismos que exige la base)");
+    if (/count\(\*\)::int from masked_calls m where m\.leg_id = l\.id and m\.caller_role = 'driver'/.test(t)) falla(G, T, 0, "contactoDelViaje: no recuenta las llamadas por su cuenta (contaría el «intent»)");
+  },
+
+  /* 5 dic (9w-12j4; LAUNCH «Un «Llegué» guardado sin señal y enviado lejos del lugar») · llegueRechazadoNoSePierde: el paso del viaje guardado sin señal que el servidor
+     rechaza POR DISTANCIA no se descarta: se queda en la cola marcado con lo que dijo el servidor, la pantalla del viaje lo dice con palabras y ofrece reintentar
+     allí sin perder lo escrito. (1) El servidor decide cuáles (esPorDistancia sobre el texto de la base) y lo marca (reintentar). (2) La cola lo guarda (no) y no
+     lo reenvía solo. (3) La pantalla lo dice y ofrece «Reintentar». Al revés: alreves9w12j4. */
+  llegueRechazadoNoSePierde() {
+    const G = "llegueRechazadoNoSePierde", T = "apps/web/lib/repartidor-tramo.ts", AC = "apps/web/app/repartidor/acciones.ts", RP = "apps/web/app/repartidor/Repartidor.tsx", TB = "apps/web/app/repartidor/turno-bloques.ts", LO = "apps/web/app/repartidor/sin-conexion/local.ts";
+    const e = cuerpoFn(sinComent(T), "esPorDistancia");
+    if (!/\^tramo: \(\?:lejos del lugar\|sin tu ubicación\)/.test(e)) falla(G, T, 0, "esPorDistancia: lejos del lugar y sin ubicación (lo decide el servidor sobre el texto de la base)");
+    const a = sinComent(AC);
+    if (!/return esPorDistancia\(e\) \? \{ ok: false, msg: m, reintentar: true \} : \{ ok: false, msg: m \};/.test(a)) falla(G, AC, 0, "repTramoPaso: el «no» por distancia lleva reintentar");
+    const r = sinComent(RP);
+    if (!/else if \(r\.reintentar\) resto\.push\(\{ \.\.\.x, no: r\.msg \}\)/.test(r)) falla(G, RP, 0, "enviarCola: un paso rechazado por distancia se queda en la cola con su motivo (no se descarta)");
+    if (!/if \(x\.no\) \{ resto\.push\(x\); continue; \}/.test(r)) falla(G, RP, 0, "enviarCola: lo rechazado por distancia no se reenvía solo (seguiría lejos): se queda esperando el «Reintentar»");
+    if (!/reintentar: reintentarViaje/.test(r) || !/rechazado: colaNo/.test(r)) falla(G, RP, 0, "la pantalla del viaje recibe lo rechazado y reintentar");
+    const b = sinComent(TB);
+    if (!/rechazado/.test(b) || !/Reintentar «Llegué» desde aquí/.test(b) || !/Retry «I'm here» from here/.test(b)) falla(G, TB, 0, "sinCola: el aviso con palabras y «Reintentar «Llegué» desde aquí» (ES/EN)");
+    if (!/no\?: \{ es: string; en: string \}/.test(sinComent(LO))) falla(G, LO, 0, "la cola local guarda el motivo (no)");
+  },
+
+  /* 5 dic (9w-12j4; LAUNCH «Nadie en el origen reutiliza la incidencia «otro» abierta») · nadieOrigenGuardaSuNota: la nota de «Nadie en el origen» no se pierde cuando ya
+     hay una incidencia «otro» abierta del envío: se AGREGA a la suya (una abierta solo puede crecer en su nota; una resuelta no cambia), y que la incidencia no
+     llegue a la cola se dice en el registro (no se calla). Al revés: alreves9w12j4. */
+  nadieOrigenGuardaSuNota() {
+    const G = "nadieOrigenGuardaSuNota", MIG = "packages/db/migrations", T = "apps/web/lib/repartidor-tramo.ts";
+    const n = ultimaFn("tramo_nadie_origen").replace(/--.*$/gm, "");
+    if (!n) return falla(G, MIG, 0, "falta tramo_nadie_origen");
+    if (!/on conflict \(operation_id, kind\) where operation_id is not null and status = 'open' do update\s+set note = jsonb_build_object\('es', delivery_incidents\.note->>'es' \|\| E'\\n' \|\| \(excluded\.note->>'es'\), 'en', delivery_incidents\.note->>'en' \|\| E'\\n' \|\| \(excluded\.note->>'en'\)\)\s+returning id into inc/.test(n)) falla(G, MIG, 0, "tramo_nadie_origen: con la incidencia abierta, su nota se agrega a la que está (do update), no se pierde (do nothing)");
+    if (/do nothing/.test(n)) falla(G, MIG, 0, "tramo_nadie_origen: sin «do nothing» (la nota se perdería)");
+    const d = ultimaFn("delivery_incidents_antes").replace(/--.*$/gm, "");
+    if (!d) return falla(G, MIG, 0, "falta delivery_incidents_antes");
+    if (!/if old\.status = 'resolved' then raise exception/.test(d) || !/old\.status = 'open' and new\.status = 'open' and starts_with\(new\.note->>'es', old\.note->>'es'\) and starts_with\(new\.note->>'en', old\.note->>'en'\)/.test(d)) falla(G, MIG, 0, "delivery_incidents_antes: una abierta solo crece en su nota (lo escrito no se cambia) y una resuelta no cambia");
+    const t = cuerpoFn(sinComent(T), "nadieEnOrigen");
+    if (!/incidenciaACola\(inc, true\)\.catch\(\(x\) => console\.error\(/.test(t)) falla(G, T, 0, "nadieEnOrigen: si la incidencia no llega a la cola se dice en el registro (no `catch(() => undefined)`)");
+  },
+
+  /* 5 dic (9w-12j4; LAUNCH «corridasYCobros agrega 400 días en cada página») · corridasPorIndice: Pagos y costos cuesta lo de la página, no lo de la tabla. (1) Dos índices
+     parciales ordenados como la consulta (la semana de la corrida; el día de «Cobrar ahora» en la hora de las ciudades). (2) corridasYCobros no tiene ventana de
+     400 días (leía driver_payouts entera en cada página): pagina por cursor con límite y orden del índice. Al revés: alreves9w12j4. */
+  corridasPorIndice() {
+    const G = "corridasPorIndice", MIG = "packages/db/migrations", AR = "apps/web/lib/admin-reparto-9w.ts";
+    const sql = readdirSync(MIG).filter((x) => x.endsWith(".sql")).map((x) => readFileSync(join(MIG, x), "utf8").replace(/^\s*--.*$/gm, "")).join("\n");
+    if (!/create index (?:if not exists )?driver_payouts_corrida_semana on driver_payouts \(week desc\) where kind = 'weekly'/.test(sql)) falla(G, MIG, 0, "índice de las corridas: driver_payouts (week desc) where kind = 'weekly'");
+    if (!/create index (?:if not exists )?driver_payouts_instante_dia on driver_payouts \(\(\(created_at at time zone 'America\/New_York'\)::date\) desc\) where kind = 'instant'/.test(sql)) falla(G, MIG, 0, "índice de «Cobrar ahora»: el día en la hora de las ciudades (where kind = 'instant')");
+    const f = cuerpoFn(sinComent(AR), "corridasYCobros");
+    if (!f) return falla(G, AR, 0, "falta corridasYCobros");
+    if (/400 days/.test(f)) falla(G, AR, 0, "corridasYCobros: sin ventana de 400 días (cada página leía la tabla entera): el costo es el de la página (índice + cursor + límite)");
+    if (!/p\.week < \$2::text/.test(f) || !/limit 9\b/.test(f)) falla(G, AR, 0, "corridasYCobros: las corridas por cursor de semana y con límite");
+    if (!/\(p\.created_at at time zone 'America\/New_York'\)::date/.test(f) || !/group by 1 order by 1 desc limit 15\b/.test(f)) falla(G, AR, 0, "corridasYCobros: los cobros por el día del índice, en orden y con límite");
+  },
+
   /* 5 dic (9w-12d; revisión de 9w-5) · documentoSinHuerfanos: un archivo de privado/docs/ sin su fila (el proceso murió entre guardarObjeto y el insert)
      no se queda para siempre. (1) guardarDocumento: si la fila no entra, el archivo sale. (2) huerfanosDeDocumentos (desde el barrido) recorre el almacén
      por páginas con su cursor, y borra SOLO lo que tiene el nombre de un documento, es más viejo que el margen (1 h: una subida en curso no) y no tiene
@@ -30408,9 +30543,9 @@ const guardianes = {
     if (!/navigator\.geolocation\.getCurrentPosition\([\s\S]{0,300}\{ enableHighAccuracy: true, maximumAge: 0, timeout: 8000 \}\)/.test(rp)) falla(G, RP, 0, "puntoAhora pide un punto NUEVO (maximumAge: 0): uno guardado de hace segundos puede ser de antes de llegar");
     if (!/const conectado = viaje && !turno\.enLinea \? repConectar\(true\)\.then\(\(\) => undefined, \(\) => undefined\) : Promise\.resolve\(\);/.test(rp) || !/void conectado\.then\(\(\) => repPunto\(x\.coords\.latitude, x\.coords\.longitude\)\)/.test(rp))
       falla(G, RP, 0, "con un viaje en curso y desconectado, puntoAhora se conecta antes de mandar el punto (la base solo guarda el punto de quien está en línea, y la pantalla del viaje no tiene «Conectarme»: sin esto el repartidor se queda sin poder marcar el paso)");
-    if (!/if \(x\.paso === "tramo" && x\.a\) \{ await puntoAhora\(\); const r = await repTramoPaso\(/.test(rp)) falla(G, RP, 0, "un «Llegué» guardado sin señal manda el punto de AHORA antes de enviarse (enviarCola)");
+    if (!/if \(x\.paso === "tramo" && x\.a\) \{\s*if \(x\.no\) \{ resto\.push\(x\); continue; \}\s*await puntoAhora\(\); const r = await repTramoPaso\(/.test(rp)) falla(G, RP, 0, "un «Llegué» guardado sin señal manda el punto de AHORA antes de enviarse (enviarCola)");
     if (!/const r = await repTramoPaso\(v\.id, "returned", \{ nadieOrigen: true \}\)/.test(rp) || !/await puntoAhora\(\);\n\s+const r = await repTramoPaso\(v\.id, "returned", \{ nadieOrigen: true \}\)/.test(rp)) falla(G, RP, 0, "«Nadie en el origen» manda su punto antes (la base mira la geocerca de la recogida)");
-    if (!/catch \(e\) \{ const m = enPalabrasTramo\(e\); if \(m\) return \{ ok: false, msg: m \}; throw e; \}/.test(cuerpoFn(sinComent(AC), "repTramoPaso"))) falla(G, AC, 0, "repTramoPaso dice en palabras lo que la base rechazó (enPalabrasTramo)");
+    if (!/catch \(e\) \{ const m = enPalabrasTramo\(e\); if \(m\) return esPorDistancia\(e\) \? \{ ok: false, msg: m, reintentar: true \} : \{ ok: false, msg: m \}; throw e; \}/.test(cuerpoFn(sinComent(AC), "repTramoPaso"))) falla(G, AC, 0, "repTramoPaso dice en palabras lo que la base rechazó (enPalabrasTramo)");
     const tr = sinComent(TR);
     for (const [re, que] of [[/\/\^tramo: lejos del lugar \\\(\(\\d\+\) m\\\)\//, "lejos del lugar"], [/\/\^tramo: sin tu ubicación\//, "sin tu ubicación"], [/\/\^tramo: falta un intento de contacto\//, "falta un intento"]])
       if (!re.test(tr)) falla(G, TR, 0, `enPalabrasTramo dice «${que}» en palabras (ES/EN)`);
@@ -30428,8 +30563,9 @@ const guardianes = {
     const vuelta = /if p_role = 'driver' and p_to = 'returning' and l\.status = 'at_dropoff' then([\s\S]*?)\n  end if;/.exec(mv)?.[1] ?? "";
     if (!/if l\.at_dropoff_at > now\(\) - interval '5 minutes' then raise exception/.test(vuelta)) falla(G, M, 0, "tramo_mover: «Nadie recibe» después de 5 minutos en la puerta");
     if (!/if not tramo_hubo_intento\(l\.id, l\.at_dropoff_at\) then raise exception 'tramo: falta un intento de contacto';/.test(vuelta)) falla(G, M, 0, "tramo_mover: «Nadie recibe» con un intento de contacto desde «Llegué» (tramo_hubo_intento desde at_dropoff_at)");
-    const hi = ultimaFn("tramo_hubo_intento").replace(/--.*$/gm, "");
-    if (!/select p_desde is not null and exists/.test(hi) || !/c\.leg_id = l\.id and c\.driver_id = l\.driver_id and c\.at >= p_desde/.test(hi) || !/m\.leg_id = l\.id and m\.caller_role = 'driver' and m\.caller_user = d\.user_id and m\.created_at >= p_desde/.test(hi))
+    // 9w-12j4: el conteo vive en tramo_intentos (tramo_hubo_intento es «hay alguno»); el detalle de qué llamada vale lo guarda intentoSoloSiSeMarco.
+    const hi = ultimaFn("tramo_intentos").replace(/--.*$/gm, "");
+    if (!/tramo_intentos\(p_leg, p_desde\) > 0/.test(ultimaFn("tramo_hubo_intento")) || !/c\.leg_id = l\.id and c\.driver_id = l\.driver_id and c\.at >= p_desde/.test(hi) || !/m\.leg_id = l\.id and m\.caller_role = 'driver' and m\.caller_user = d\.user_id and m\.created_at >= p_desde/.test(hi))
       falla(G, M, 0, "tramo_hubo_intento: un mensaje del repartidor de ESE tramo, o una llamada que pidió él, desde esa hora (no uno de antes ni de otro)");
     const no = ultimaFn("tramo_nadie_origen").replace(/--.*$/gm, "");
     if (!/select \* into l from delivery_legs where id = p_leg for update;/.test(no)) falla(G, M, 0, "tramo_nadie_origen bloquea el tramo (dos toques o dos pestañas no pasan los dos)");
@@ -30438,7 +30574,7 @@ const guardianes = {
     if (!/if not tramo_hubo_intento\(l\.id, l\.status_at\) then raise exception 'tramo: falta un intento de contacto';/.test(no)) falla(G, M, 0, "tramo_nadie_origen: un intento desde que empezó la vuelta");
     if (!/perform tramo_mover\(p_leg, 'returned', p_user, 'driver',/.test(no)) falla(G, M, 0, "tramo_nadie_origen cierra el tramo por tramo_mover (la foto, la geocerca de la recogida y el evento), nunca con un update suelto");
     if (/update delivery_legs/.test(no)) falla(G, M, 0, "tramo_nadie_origen no escribe delivery_legs por su cuenta");
-    if (!/insert into delivery_incidents \(operation_id, driver_user, driver_id, business_id, city_id, kind, note\)/.test(no) || !/on conflict \(operation_id, kind\) where operation_id is not null and status = 'open' do nothing/.test(no)) falla(G, M, 0, "tramo_nadie_origen abre la incidencia del equipo (una abierta por operación)");
+    if (!/insert into delivery_incidents \(operation_id, driver_user, driver_id, business_id, city_id, kind, note\)/.test(no) || !/on conflict \(operation_id, kind\) where operation_id is not null and status = 'open' do update/.test(no)) falla(G, M, 0, "tramo_nadie_origen abre la incidencia del equipo (una abierta por operación; si ya hay una, su nota crece: nadieOrigenGuardaSuNota)");
     if (/leg_charge_refunds|refund|leg_charges/.test(no)) falla(G, M, 0, "tramo_nadie_origen no toca el dinero: una persona decide en la incidencia");
     const tr = sinComent(TR);
     if (!/if \(inc\) await \(await import\("\.\/repartidor-admin"\)\)\.incidenciaACola\(inc, true\)/.test(cuerpoFn(tr, "nadieEnOrigen"))) falla(G, TR, 0, "la incidencia de «Nadie en el origen» va a la cola «entrega» con prioridad alta");

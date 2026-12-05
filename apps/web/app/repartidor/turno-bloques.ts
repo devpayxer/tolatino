@@ -87,7 +87,7 @@ const lugar = (l: LugarVisto, E2: Tr) => {
 };
 export type PasoViaje = "at_pickup" | "picked_up" | "at_dropoff" | "delivered" | "returning" | "returned";
 export type ArgsViaje = {
-  E2: Tr; v: Viaje; err: string; pend: boolean; enCola: boolean; check: boolean; setCheck: (b: boolean) => void; fotoId: string | null; subiendo: boolean; tomarFoto: Fn;
+  E2: Tr; v: Viaje; err: string; pend: boolean; enCola: boolean; rechazado: string | null; reintentar: Fn; check: boolean; setCheck: (b: boolean) => void; fotoId: string | null; subiendo: boolean; tomarFoto: Fn;
   codigo: string; setCodigo: (c: string) => void; soltando: boolean; motivo: string; setMotivo: (m: string) => void; pedirSoltar: Fn; cancelarSoltar: Fn; soltar: Fn;
   paso: (a: PasoViaje) => void; navegar: (dir: string) => void; problema: Fn; terminar: Fn; seguir: Fn;
   // 9w-12i1 · Escribir (frase fija) o llamar desde el viaje, y «Nadie en el origen». La frase elegida y los toques; lo demás lo decide la base.
@@ -105,7 +105,15 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
   const ida = v.vuelta.de === 2 ? ` · ${E2("IDA Y VUELTA", "ROUND TRIP")} ${v.vuelta.seq} ${E2("DE", "OF")} 2` : "";
   const eye = `${v.servicio === "mandao" ? "MANDAO" : E2("ENVÍO", "DELIVERY")} ${v.numero}${ida}`;
   const pasoSigue = (l: string, icon: string, off: boolean, f: Fn) => B.push({ type: "acts", items: [{ l, v: "primary", icon, off: a.pend || a.enCola || off, onClick: f }] });
-  const sinCola = () => { if (a.enCola) B.push({ type: "note", tone: "warn", icon: "wifi", t: E2("Tu último paso espera señal para enviarse. Se envía solo.", "Your last step is waiting for signal. It sends on its own.") }); };
+  // 9w-12j4 · Un «Llegué» guardado sin señal que se envió ya lejos del lugar: la base lo rechazó y NO se descartó; aquí está lo que dijo, en palabras, y «Reintentar» lo
+  // manda otra vez desde donde estás (la base vuelve a mirar la distancia). Los pasos siguen cerrados hasta que se reintente.
+  const sinCola = () => {
+    if (a.rechazado) {
+      B.push({ type: "note", tone: "warn", icon: "warning", t: a.rechazado });
+      B.push({ type: "acts", items: [{ l: E2("Reintentar «Llegué» desde aquí", "Retry «I'm here» from here"), v: "primary", icon: "pin", off: a.pend, onClick: a.reintentar }] });
+      return;
+    }
+    if (a.enCola) B.push({ type: "note", tone: "warn", icon: "wifi", t: E2("Tu último paso espera señal para enviarse. Se envía solo.", "Your last step is waiting for signal. It sends on its own.") }); };
   const probl = () => B.push({ type: "acts", items: [{ l: E2("Problema", "Problem"), v: "secondary", icon: "warning", onClick: a.problema }] });
   const err = () => { if (a.err) B.push({ type: "note", tone: "danger", icon: "warning", t: a.err }); };
   const TAMt = TAM(E2), MAR = MARCA(E2);

@@ -122,6 +122,26 @@ export async function viajesDe(userId: string, tope = 10): Promise<ViajeG[]> {
       where d.user_id = $1::uuid and l.status in ('delivered', 'returned') and coalesce(l.returned_at, l.delivered_at) >= now() - interval '90 days' order by coalesce(l.returned_at, l.delivered_at) desc, l.id desc limit $2`, [userId, n])).rows;
 }
 
+/* 9w-12j4 · La lista completa de viajes por cursor (la pantalla «Viajes», con «Ver más» como Movimientos): la MISMA ventana de 90 días y el MISMO filtro que
+   viajesDe y viajesContados, orden (cuándo, id) descendente y cursor «cuándo con microsegundos|id». Nada se escribe; solo los del user_id de la sesión.
+   Guardián viajesPaginaPorCursor. */
+const SELECT_VIAJE = `l.id::text, o.number as numero, ${ISO("coalesce(l.returned_at, l.delivered_at)")} as cuando, l.status as estado, case when d.kind = 'independent' then 'tolatino' else 'negocio' end as fuente, b.name as negocio,
+            case when d.kind = 'independent' then (select sum(g.amount_cents)::int from driver_ledger g where g.leg_id = l.id and g.user_id = d.user_id and g.kind in ('delivery_pay', 'return_pay', 'cancel_pay')) end as "pagoCents",
+            case when d.kind = 'independent' then coalesce((select sum(g.amount_cents)::int from driver_ledger g where g.leg_id = l.id and g.user_id = d.user_id and g.kind = 'tip'), 0) else 0 end as "propinaCents",
+            case when d.kind = 'independent' then coalesce((select sum(-g.amount_cents)::int from driver_ledger g where g.leg_id = l.id and g.user_id = d.user_id and g.kind = 'clawback'), 0) else 0 end as "reclamoCents"`;
+export async function viajesPagina(userId: string, cursor: string | null, tope = 30): Promise<{ filas: ViajeG[]; siguiente: string | null }> {
+  if (!UUID.test(String(userId))) return { filas: [], siguiente: null };
+  const n = Math.min(Math.max(1, Math.floor(tope)), 100);
+  const c = cursor && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z\|[0-9]{1,18}$/.test(cursor) ? cursor.split("|") : null;
+  const r = (await db().query<ViajeG & { k: string }>(
+    `select ${SELECT_VIAJE}, to_char(coalesce(l.returned_at, l.delivered_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' || l.id as k
+       from delivery_legs l join delivery_drivers d on d.id = l.driver_id and (d.business_id is not null or d.kind = 'independent') join operations o on o.id = l.operation_id left join businesses b on b.id = d.business_id
+      where d.user_id = $1::uuid and l.status in ('delivered', 'returned') and coalesce(l.returned_at, l.delivered_at) >= now() - interval '90 days'
+        and ($2::timestamptz is null or (coalesce(l.returned_at, l.delivered_at), l.id) < ($2::timestamptz, $3::bigint))
+      order by coalesce(l.returned_at, l.delivered_at) desc, l.id desc limit $4`, [userId, c?.[0] ?? null, c?.[1] ?? null, n + 1])).rows;
+  return { filas: r.slice(0, n).map(({ k: _k, ...x }) => x), siguiente: r.length > n ? r[n - 1]!.k : null };
+}
+
 /* 9w-12i4 · «VIAJES · N» es el TOTAL de la ventana (90 días, la misma de viajesDe), no los 10 que caben en pantalla: una consulta de conteo aparte (una sola,
    con el mismo filtro que la lista; nunca se cuenta la lista ya cortada). Guardián viajesContadosSonElTotal. */
 export async function viajesContados(userId: string): Promise<number> {
