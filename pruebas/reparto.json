@@ -1,6 +1,6 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs (no se edita a mano). Lo usa pruebas/correr.mjs --parte i/n cuando n coincide; guardián repartoAsignado.",
- "fuente": "5 dic · decisión BF (punto 4) · rebalanceado (LPT) con las 12 partes de la corrida 47491467098 (sumas por parte 504–630 s)",
+ "fuente": "5 dic · asigna pap9w12d (2 s), de 9w-12d",
  "dinamicos": [
   "compa7d"
  ],
@@ -101,6 +101,7 @@
    "neg9n",
    "neg9n20",
    "nota9u2",
+   "pap9w12d",
    "pat9tmes",
    "sql9u",
    "sqldin9b-mercado",
@@ -549,6 +550,7 @@
   "nota9u2": 28,
   "ofe9n": 15,
   "pan9n2": 30,
+  "pap9w12d": 2,
   "pap9w5": 1,
   "pat9q3ds": 11,
   "pat9tmes": 17,

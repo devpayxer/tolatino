@@ -57,6 +57,14 @@ Resumen para el teléfono: solo lo que sigue abierto, con la opción que se tom�
   el Mandao, no cada tramo; (5) el cargo por cancelar solo en Mandao, no en Envíos de negocio; (6) «Tu gente» es lista propia, aparte de tus direcciones;
   (7) la propina que sale marcada es $3: ¿marcada o que la persona elija siempre?
 
+- **5 dic · Cierre del reparto, primera parte (9w-12b despacho y 9w-12d papeles y admin).** Nada nuevo que mirar en pantalla salvo Cuenta ›
+  Documentos con una verificación «Cancelada». **Te toca decidir (mientras, lo más seguro):** (1) el repartidor sin señal se desconecta a los 30 min
+  (`despacho_latido_min`) y ve «Te desconectamos»; (2) el barrido hace hasta 40 s y 60 llegadas por vuelta; (3) la propina retenida de un tramo que
+  nunca se cobró: ¿a quién va? (hoy se queda retenida); (4) entre dos verificaciones de antecedentes, 30 días de espera y hasta 3 con reporte al año;
+  (5) retirar una verificación pide el permiso «retirar», no basta «aprobar»; (6) un PDF con contenido activo se rechaza y el resto se descarga
+  aislado (otra opción: convertirlo en imagen); (7) el teléfono del repartidor sale enmascarado para quien no tiene Usuarios › ver; (8) el mapa de
+  eventos de Checkr (suspendido y reanudado se ignoran) se confirma con su documentación al encender el servicio real.
+
 ## Lo que te toca, en orden (actualizado 15 nov)
 El código está construido y probado contra simuladores. Lo que falta para abrir depende de cuentas tuyas o de terceros. Las llaves van siempre por el
 **formulario seguro de secretos del entorno** (nunca por el chat); cada paquete trae su lista de toques para el teléfono (`docs/diseno/plan/fase9-apertura.md`,
