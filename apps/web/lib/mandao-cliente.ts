@@ -4,7 +4,7 @@ import { db, tx } from "./db";
 import { usd } from "./dinero-comun";
 import * as GENTE from "./mandao-gente";
 import { asentarEntrega, cobrarAlRepartidor, retenerTramo, sinRepartidorDetalle } from "./repartidor-dinero";
-import { cambiarRepeticion, crearEnvio, envioDeQuienPide, moverTramo, nuevoLink, PRECIO_CAMBIO, repetirCadaSemana as repetirBase, type Lugar, type NuevoEnvio } from "./reparto-envios";
+import { cambiarRepeticion, crearEnvio, envioDeQuienPide, moverTramo, nuevoLink, PRECIO_CAMBIO, repetirCadaSemana as repetirBase, revocarLink, type Lugar, type NuevoEnvio } from "./reparto-envios";
 import { cotizar, type Cotizacion } from "./reparto-tarifas";
 import type { Punto } from "./ruta-servidor";
 
@@ -195,7 +195,9 @@ export type PedidoMandao = BorradorMandao & {
   repetir: boolean;                        // «Repetir cada semana» (solo programado)
   clave: string;                           // uuid del toque: la misma clave = el mismo Mandao (doble toque). Tras un rechazo del banco, otra clave.
 };
-export type Pedido = { ok: true; numero: string; estado: "buscando" | "programado" | "esperando"; totalCents: number; verificar?: unknown; cadaSemana?: string | null };
+// 9w-12i2 · `linkNo`: el Mandao nació y su link para la otra persona NO salió (el tope de SMS se llenó entre el chequeo y el link, o el SMS no salió):
+// por qué, en palabras. El seguimiento lo vuelve a decir y deja «Reenviar link» (seguimientoMandao › linkNo).
+export type Pedido = { ok: true; numero: string; estado: "buscando" | "programado" | "esperando"; totalCents: number; verificar?: unknown; cadaSemana?: string | null; linkNo?: Bi };
 
 /* Pedir y pagar. Precio viejo (la tarifa cambió, venció o el total no es el que el servidor tiene) = { ok:false, recotizar } con el precio nuevo. */
 export async function pedirMandao(userId: string, p: PedidoMandao): Promise<Pedido | (No & { recotizar?: CotizacionMandao; lejos?: Lejos })> {
@@ -279,10 +281,17 @@ export async function pedirMandao(userId: string, p: PedidoMandao): Promise<Pedi
   if (!c.ok) return c.msg.es === PRECIO_CAMBIO.es ? recotizar() : c;
   await GENTE.usarContactos(userId, [r.otra.id, ...(r.origen ? [r.origen.id] : [])]).catch(() => undefined);
   const s = await seguir(userId, c.id, c.numero, !!p.repetir);
-  // La otra persona pone su dirección o su hora: su link por SMS (si no sale, «Reenviar link» lo vuelve a intentar).
-  if (s.ok && (r.laPone || p.cuando === "counterpart")) await mandarLink(userId, c.numero).catch(() => null);
+  // La otra persona pone su dirección o su hora: su link por SMS. 9w-12i2 · Si no sale (el tope de SMS se llenó entre el chequeo de arriba y el link, que
+  // la base vuelve a exigir al nacer: shipment_links_cupo; o el SMS no salió), el Mandao queda pedido y se dice por qué; «Reenviar link» lo vuelve a
+  // intentar (el seguimiento lo dice también: linkNo). Guardián mandaoLinkNoSalio.
+  if (s.ok && (r.laPone || p.cuando === "counterpart")) {
+    const l = await mandarLink(userId, c.numero).catch(() => null);
+    if (!l?.ok) return { ...s, linkNo: l?.msg ?? LINK_NO_SALIO };
+  }
   return s;
 }
+
+const LINK_NO_SALIO: Bi = { es: "No pudimos mandar el mensaje. Intenta otra vez.", en: "We couldn't send the message. Try again." };
 
 /* «Detalle para el repartidor»: sin controles ni espacios de más; vacío = null; más de 200 = false. */
 function limpioNota(x: unknown): string | null | false {
@@ -312,18 +321,25 @@ const NO_COBRA_BORRADO = (): No & { borrado: true } => ({ ...no("No se cobró na
 type Estado = "scheduled" | "waiting_counterpart" | "searching" | "offered" | "accepted" | "at_pickup" | "picked_up" | "at_dropoff" | "delivered" | "returning" | "returned" | "no_driver" | "cancelled";
 type TramoPago = { id: string; seq: number; estado: Estado; q: string | null; precio: number | null; leg: boolean; tip: boolean };
 /* Lo del pago de un Mandao y sus tramos (una consulta). */
+/* 9w-12i2 · El Mandao de antes de la 0289 con «la dirección la pone la otra persona» no tiene tope guardado (cap_cents nulo): se le pone, al cobrar, el
+   tope de la tarifa vigente (el de hoy al pedir: mandao_tope_tramo por cada tramo), y si ni eso se puede calcular, no se retiene nada (se cancela sin
+   cargo). Nunca se cobra sin tope. Decisión de la casa (lo más seguro y reversible; REVISION). Guardián mandaoViejoConTope. */
 async function pagoDe(opId: string) {
-  return (await db().query<{ uid: string; op: string; numero: string; pm: string; cliente: string | null; propina: number; clave: string; cuando: string; estado: string; total: number;
-    borrando: boolean; tope: number | null; tramos: TramoPago[] }>(
+  const r = (await db().query<{ uid: string; op: string; numero: string; pm: string; cliente: string | null; propina: number; clave: string; cuando: string; estado: string; total: number;
+    borrando: boolean; tope: number | null; topeHoy: number | null; laPone: boolean; tramos: TramoPago[] }>(
     `select s.requested_by::text as uid, o.id::text as op, o.number as numero, m.pm, m.customer as cliente, m.tip_cents as propina, o.client_key::text as clave, s.when_mode as cuando,
             o.status as estado, m.seen_cents as total, m.cap_cents as tope, exists (select 1 from users u where u.id = s.requested_by and u.delete_at is not null) as borrando,
+            s.address_by = 'counterpart' as "laPone",
+            case when m.cap_cents is null and s.address_by = 'counterpart'
+                 then mandao_tope_tramo(s.city_id) * (select count(*)::int from delivery_legs l where l.operation_id = s.operation_id) end as "topeHoy",
             (select jsonb_agg(jsonb_build_object('id', l.id::text, 'seq', l.seq, 'estado', l.status, 'q', l.quote_id::text,
                     'precio', (select q.customer_price_cents from delivery_quotes q where q.id = l.quote_id),
                     'leg', exists (select 1 from leg_charges c where c.leg_id = l.id and c.kind = 'leg' and c.status in ('held', 'captured', 'partially_refunded', 'refunded')),
                     'tip', exists (select 1 from leg_charges c where c.leg_id = l.id and c.kind = 'tip' and not c.after_delivery and c.status in ('held', 'captured', 'partially_refunded', 'refunded')))
                     order by l.seq) from delivery_legs l where l.operation_id = s.operation_id) as tramos
        from shipments s join operations o on o.id = s.operation_id join mandao_orders m on m.operation_id = s.operation_id
-      where s.operation_id = $1::bigint and s.service = 'mandao'`, [opId])).rows[0] ?? null;
+      where s.operation_id = $1::bigint and s.service = 'mandao'`, [opId])).rows[0];
+  return r ? { ...r, tope: r.tope ?? r.topeHoy } : null;
 }
 const ESTADO_PEDIDO = (e: Estado): Pedido["estado"] => (e === "waiting_counterpart" ? "esperando" : e === "scheduled" ? "programado" : "buscando");
 
@@ -351,6 +367,14 @@ async function cobrarYAbrir(opId: string, o: { fuera?: boolean } = {}): Promise<
   // 9w-12h2 (M4) · «La dirección la pone la otra persona»: lo que se retiene nunca pasa del tope que vio quien pidió (mandao_orders.cap_cents). El link ya
   // no acepta una dirección que lo pase (reparto-envios.ts › actuarLink); si aun así el precio de los tramos lo pasa (la tarifa cambió entre medio), no se
   // retiene nada: el Mandao se cancela sin cargo y se le dice. Solo antes de retener el primer tramo. Guardián laPoneConTope.
+  // 9w-12i2 · «La pone la otra persona» sin ningún tope (ni guardado ni el de hoy: sin tarifa vigente) no se retiene: se cancela sin cargo.
+  if (m.laPone && m.tope == null && !m.tramos.some((t) => t.leg)) {
+    await cancelarPorSistema(m.tramos, "Sin tope de precio");
+    const { avisar } = await import("./avisos");
+    await avisar(m.uid, "mandao_cancelado", { numero: m.numero, cargo: { es: "No se te cobró nada: no pudimos calcular lo más que costaría el viaje.", en: "You were not charged: we couldn't work out the most the trip would cost." } },
+      { href: `/mandao?n=${m.numero}`, unaVez: `mdo-tope:${m.op}` }).catch(() => undefined);
+    return no("No pudimos calcular lo más que costaría el viaje. No se cobró nada.", "We couldn't work out the most the trip would cost. Nothing was charged.");
+  }
   if (m.tope != null && !m.tramos.some((t) => t.leg) && m.tramos.reduce((a, t) => a + (t.precio ?? 0), 0) > m.tope) {
     await cancelarPorSistema(m.tramos, "El precio pasó del tope");
     const { avisar } = await import("./avisos");
@@ -532,15 +556,24 @@ export type SeguimientoMandao = {
   retenido: boolean;         // 9w-12h2 · el tramo activo todavía tiene algo retenido en la tarjeta (nadie lo tomó: lo que se retuvo ¿ya se soltó?)
   pagado: { tramosCents: number; propinaCents: number; totalCents: number; cancelacionCents: number; propinaPedirCents: number; propinaDespuesCents: number };
   nota: string | null;       // 9w-12c · «Detalle para el repartidor» (lo que escribió al pedir)
-  cancelar: { se: false } | { se: true; cargoCents: number };   // 0 = gratis
+  // 0 = gratis. 9w-12i2 (B5) · Se enseña ANTES de confirmar: gratis = «minutos» (hasta gratisHasta, ISO) o «quieto» (el repartidor todavía no va hacia la
+  // recogida); cargoLuegoCents = lo que costará cuando eso deje de ser cierto (el cargo de su tarifa).
+  cancelar: { se: false } | { se: true; cargoCents: number; gratis: "minutos" | "quieto" | null; gratisHasta: string | null; cargoLuegoCents: number };
+  link: "vivo" | "cerrado" | "sin_link";   // 9w-12i2 · el link de la otra persona («Quitar el link» con uno vivo)
+  linkNo: Bi | null;                        // 9w-12i2 · esperando a la otra persona y su link no salió: por qué (y «Reenviar link»)
+  // 9w-12i2 · «Nadie lo tomó»: el precio de «Intentar de nuevo» (el mismo que pagó) y si se puede programar (la ida, hasta hastaDia); o por qué no se puede.
+  sinRepartidor: { precioCents: number; seq: number; programar: boolean; hastaDia: string } | { no: Bi } | null;
   calificar: { se: boolean; hecho: { estrellas: number; propinaCents: number } | null };
   cadaSemana: { id: string; estado: "active" | "paused" } | null;
 };
 type Extra = {
   op: string; creado: string; opEstado: string;
-  tramos: { id: string; seq: number; estado: Estado; foto: boolean; cancelCents: number; retenido: boolean }[];
+  // 9w-12i2 (B5) · cancelCents: lo que cuesta cancelar ESE tramo ahora (mandao_cancel_cobra: 0 en los minutos gratis o si el repartidor no se acerca);
+  // tarifaCancel: el cargo de su tarifa (lo que costará si se acerca); gracia: hasta cuándo es gratis (ISO), solo dentro de los minutos gratis.
+  tramos: { id: string; seq: number; estado: Estado; foto: boolean; cancelCents: number; tarifaCancel: number; gracia: string | null; retenido: boolean }[];
   tramosCents: number; propinaCents: number; cancelacionCents: number; propinaDespues: number;
   estrellas: number | null; cada: { id: string; estado: "active" | "paused" } | null; nota: string | null;
+  linkEstado: "vivo" | "cerrado" | "sin_link";   // 9w-12i2 · el link de la otra persona: vivo, ya no abre (revocado o vencido) o nunca salió
 };
 async function extraDe(userId: string, numero: string): Promise<Extra | null> {
   return (await db().query<Extra>(
@@ -548,11 +581,16 @@ async function extraDe(userId: string, numero: string): Promise<Extra | null> {
             (select jsonb_agg(jsonb_build_object('id', l.id::text, 'seq', l.seq, 'estado', l.status,
                     'foto', exists (select 1 from delivery_leg_proofs f where f.leg_id = l.id and f.kind = 'recogida'),
                     'retenido', exists (select 1 from leg_charges c where c.leg_id = l.id and c.status in ('pending', 'held')),
-                    'cancelCents', coalesce((select r.cancel_cents from delivery_quotes q join delivery_rates r on r.id = q.rate_id where q.id = l.quote_id), 0)) order by l.seq)
+                    'cancelCents', mandao_cancel_cobra(l.id),
+                    'tarifaCancel', coalesce((select r.cancel_cents from delivery_quotes q join delivery_rates r on r.id = q.rate_id where q.id = l.quote_id), 0),
+                    'gracia', case when l.status in ('accepted', 'at_pickup') and l.accepted_at > now() - make_interval(mins => cfg_int('mandao_cancelar_gratis_min'))
+                                   then ${ISO("l.accepted_at + make_interval(mins => cfg_int('mandao_cancelar_gratis_min'))")} end) order by l.seq)
                from delivery_legs l where l.operation_id = s.operation_id) as tramos,
             coalesce(p.tramos, 0)::int as "tramosCents", coalesce(p.propina, 0)::int as "propinaCents", coalesce(p.cancela, 0)::int as "cancelacionCents", coalesce(p.despues, 0)::int as "propinaDespues",
             m.stars as estrellas, m.driver_note as nota,
-            (select jsonb_build_object('id', r.id::text, 'estado', r.status) from mandao_recurrences r where r.source_operation_id = s.operation_id and r.status in ('active', 'paused')) as cada
+            (select jsonb_build_object('id', r.id::text, 'estado', r.status) from mandao_recurrences r where r.source_operation_id = s.operation_id and r.status in ('active', 'paused')) as cada,
+            case when exists (select 1 from shipment_links k where k.operation_id = s.operation_id and k.role = 'counterpart' and k.revoked_at is null and k.expires_at > now()) then 'vivo'
+                 when exists (select 1 from shipment_links k where k.operation_id = s.operation_id and k.role = 'counterpart') then 'cerrado' else 'sin_link' end as "linkEstado"
        from shipments s join operations o on o.id = s.operation_id left join mandao_orders m on m.operation_id = s.operation_id
        left join lateral (select sum(c.amount_cents - c.refunded_cents) filter (where c.kind in ('leg', 'return')) as tramos,
                                  sum(c.amount_cents - c.refunded_cents) filter (where c.kind = 'tip') as propina,
@@ -562,7 +600,10 @@ async function extraDe(userId: string, numero: string): Promise<Extra | null> {
                            where l.operation_id = s.operation_id and c.status in ('held', 'captured', 'partially_refunded', 'refunded')) p on true
       where o.number = $1 and s.requested_by = $2::uuid and s.service = 'mandao'`, [numero, userId])).rows[0] ?? null;
 }
-/* Lo que cuesta cancelar ahora: null = ya no se cancela (recogido, o terminó); 0 = gratis; si no, el cargo de la tarifa de cada tramo en camino. */
+/* Lo que cuesta cancelar ahora: null = ya no se cancela (recogido, o terminó); 0 = gratis; si no, el cargo de la tarifa de cada tramo en camino.
+   9w-12i2 (B5, revisión de seguridad 9w-12) · El cargo de cada tramo lo dice la base (mandao_cancel_cobra, 0291): gratis los primeros minutos tras aceptar
+   (Configuración › Repartidor: mandao_cancelar_gratis_min) y, después, mientras el repartidor no se acerca a la recogida (mandao_cancelar_acerco_m); en
+   «llegué a recoger», el cargo. La misma regla la exige la base al cancelar (delivery_legs_cancelar_con_cargo). Guardián mandaoCancelarConGracia. */
 function cargoCancelar(opEstado: string, tramos: Extra["tramos"]): number | null {
   if (opEstado !== "confirmed") return null;
   const vivos = tramos.filter((t) => !TERMINADO(t.estado));
@@ -579,16 +620,33 @@ export async function seguimientoMandao(userId: string, numero: string): Promise
   const lugar = (l: typeof t.recogida) => ({ quien: (l.quien === "negocio" ? "otra" : l.quien) as "tu" | "otra" | "origen", primero: String(l.nombre ?? "").split(" ")[0] ?? "", calle: l.calle });
   const cargo = cargoCancelar(x.opEstado, x.tramos);
   const entregado = x.opEstado === "done" && x.tramos.some((y) => y.estado === "delivered");
+  const enCamino = x.tramos.filter((y) => y.estado === "accepted" || y.estado === "at_pickup");
+  const gratisAhora = enCamino.filter((y) => y.cancelCents === 0 && y.tarifaCancel > 0);
+  const gratisHasta = gratisAhora.map((y) => y.gracia).filter((g): g is string => !!g).sort()[0] ?? null;
+  const gratis = !gratisAhora.length ? null : gratisHasta ? "minutos" as const : "quieto" as const;
+  const esperaLink = v.tramos[0]?.estado === "waiting_counterpart";
+  // El link no salió (el tope de SMS se llenó entre el chequeo y el link, o el SMS falló): se dice por qué con las palabras del tope, si es eso.
+  const linkNo = !esperaLink || x.linkEstado === "vivo" || x.opEstado !== "confirmed" ? null
+    : (await (await import("./mandao-avisos")).cupoDelMandao(userId, x.op).catch(() => null)) ?? (x.linkEstado === "sin_link" ? LINK_NO_SALIO : null);
+  let sinRepartidor: SeguimientoMandao["sinRepartidor"] = null;
+  if (t.estado === "no_driver" && x.opEstado === "confirmed") {
+    const r = await sinRepDe(userId, numero);
+    const p = r?.leg ? precioOtraVez(r) : NO_EXISTE();
+    sinRepartidor = !p.ok ? { no: p.msg } : { precioCents: p.cents, seq: r!.leg!.seq, programar: r!.leg!.seq === 1 && !r!.borrando,
+      hastaDia: new Date(new Date(r!.creado).getTime() + PROGRAMA_DIAS * 86_400_000).toISOString() };
+  }
   return {
     numero: v.numero, tipo: v.tipo as TipoMandao, vuelta: v.vuelta, que: v.que, categoria: v.categoria, tamano: v.tamano, creado: x.creado,
     estado: MAPA[t.estado], tramo: { seq: t.seq, de: v.tramos.length }, cuando: v.cuando, ventana: v.ventana,
     de: lugar(t.recogida), para: lugar(t.entrega),
     codigo: t.codigo ? { tuyo: t.codigo } : t.recogida.quien === "tu" && (t.estado === "accepted" || t.estado === "at_pickup") ? { teEnsena: v.numero } : null,
-    repartidor: t.repartidor, pasos: t.pasos, fotoRecogida: !!xt?.foto, esperaLink: v.tramos[0]?.estado === "waiting_counterpart", retenido: !!xt?.retenido,
+    repartidor: t.repartidor, pasos: t.pasos, fotoRecogida: !!xt?.foto, esperaLink, retenido: !!xt?.retenido,
     pagado: { tramosCents: x.tramosCents, propinaCents: x.propinaCents, cancelacionCents: x.cancelacionCents, totalCents: x.tramosCents + x.propinaCents + x.cancelacionCents,
       propinaPedirCents: x.propinaCents - x.propinaDespues, propinaDespuesCents: x.propinaDespues },
     nota: x.nota,
-    cancelar: cargo === null ? { se: false } : { se: true, cargoCents: cargo },
+    cancelar: cargo === null ? { se: false } : { se: true, cargoCents: cargo, gratis, gratisHasta: gratis === "minutos" ? gratisHasta : null,
+      cargoLuegoCents: gratisAhora.reduce((a, y) => a + y.tarifaCancel, 0) },
+    link: x.linkEstado, linkNo, sinRepartidor,
     calificar: { se: entregado && x.estrellas == null, hecho: x.estrellas != null ? { estrellas: x.estrellas, propinaCents: x.propinaDespues } : null },
     cadaSemana: x.cada,
   };
@@ -646,6 +704,180 @@ export async function repetirMandao(userId: string, numero: string): Promise<{ o
     ...(s.para ? { para: s.para, direccion: s.conLugar ? "guardada" as const : "laPone" as const } : {}), ...(s.de ? { de: s.de } : {}) } };
 }
 
+/* ════════════════════ Nadie lo tomó: intentar de nuevo o programarlo (9w-12i2) ════════════════════ */
+/* «Nadie lo tomó» (el tramo en no_driver: lo retenido ya se soltó) tiene salida para quien lo pidió (LAUNCH → 9w-12; el líder: DoorDash/Uber dejan
+   volver a pedir sin rehacer el pedido):
+   - «Intentar de nuevo · $X»: el tramo vuelve a buscar (mandao_reintentar, 0291: no_driver → searching, solo quien lo pidió) y DESPUÉS se retiene otra
+     vez (sin dinero retenido el despacho no ofrece nada: despacho_indep_permitido). Al revés no: retener con el tramo todavía en «nadie lo tomó»
+     dejaría que el barrido suelte lo recién retenido (tramosPorSoltar), con más razón mientras el banco pide verificar.
+   - «Programarlo»: el tramo 1 pasa a programado con su nueva hora (mandao_programar: no_driver → scheduled y la ventana, la única edición que la base
+     deja de lo pedido) y se retiene igual.
+   El precio es el MISMO que pagó (la cotización atada al tramo), solo si su tarifa sigue vigente y si no pasa del tope que vio («como máximo»); si no,
+   se dice (la tarifa cambió: se cancela sin cargo y se pide otra vez). `precioVistoCents` es el que la pantalla enseñó: otro = se rechaza con el de ahora.
+   Las llaves: mdo-otra:<clave>:<tramo>:<n> y su propina (n = cuántos «otra vez» de ese tramo ya terminaron: rechazados o soltados). Doble toque, red o la
+   vuelta de la verificación del banco = la misma llave = el mismo cobro; sin respuesta de Stripe, el cobro sigue pendiente y el siguiente toque lo manda
+   con la misma llave. Banco que rechaza: el tramo vuelve a «nadie lo tomó» sin cobrar nada (al programar: el Mandao se cancela sin cargo; programado →
+   «nadie lo tomó» no existe). Con la cuenta en borrado solo «Intentar de nuevo» (sale ahora); programar no (guardián mandaoDeCuentaEnBorrado).
+   Guardián mandaoSinRepartidorSalidas; al revés: alreves9w12i2. */
+type SinRep = { op: string; uid: string; numero: string; clave: string; pm: string; cliente: string | null; propina: number; ciudad: string; on: boolean; borrando: boolean;
+  opEstado: string; tope: number | null; creado: string; suma: number;
+  leg: { id: string; seq: number; estado: Estado; q: string | null; precio: number | null; tarifaOk: boolean; n: number; vivos: string[]; retenido: boolean } | null };
+async function sinRepDe(userId: string, numero: string): Promise<SinRep | null> {
+  const r = (await db().query<SinRep>(
+    `select s.operation_id::text as op, s.requested_by::text as uid, o.number as numero, o.client_key::text as clave, m.pm, m.customer as cliente, m.tip_cents as propina,
+            s.city_id as ciudad, flag_en_ciudad('reparto.mandao', s.city_id) as on, o.status as "opEstado", ${ISO("s.created_at")} as creado,
+            coalesce((select u.delete_at is not null from users u where u.id = s.requested_by), false) as borrando,
+            coalesce(m.cap_cents, case when s.address_by = 'counterpart' then mandao_tope_tramo(s.city_id) * (select count(*)::int from delivery_legs x where x.operation_id = s.operation_id) end) as tope,
+            coalesce((select sum(q.customer_price_cents) from delivery_legs x join delivery_quotes q on q.id = x.quote_id where x.operation_id = s.operation_id), 0)::int as suma,
+            (select jsonb_build_object('id', l.id::text, 'seq', l.seq, 'estado', l.status, 'q', l.quote_id::text, 'precio', q.customer_price_cents,
+                    'tarifaOk', coalesce(q.rate_id = (reparto_tarifa_vigente(s.city_id)).id, false),
+                    'n', (select count(*)::int from leg_charges c where c.leg_id = l.id and c.kind = 'leg' and c.idem_key like 'tramo:mdo-otra:%' and c.status in ('failed', 'released')),
+                    'vivos', coalesce((select jsonb_agg(c.idem_key order by c.id) from leg_charges c where c.leg_id = l.id and c.kind in ('leg', 'tip') and not c.after_delivery
+                                        and c.status in ('pending', 'held')), '[]'::jsonb),
+                    'retenido', exists (select 1 from leg_charges c where c.leg_id = l.id and c.kind = 'leg' and c.status = 'held'))
+               from delivery_legs l left join delivery_quotes q on q.id = l.quote_id
+              where l.operation_id = s.operation_id and l.status not in ('delivered', 'returned', 'cancelled')
+              order by (l.status = 'no_driver') desc, l.seq limit 1) as leg
+       from shipments s join operations o on o.id = s.operation_id join mandao_orders m on m.operation_id = s.operation_id
+      where o.number = $1 and s.requested_by = $2::uuid and s.service = 'mandao' and s.business_id is null`, [numero, userId])).rows[0];
+  return r ?? null;
+}
+const llavesOtra = (x: SinRep) => ({ leg: `mdo-otra:${x.clave}:${x.leg!.seq}:${x.leg!.n}`, tip: `mdo-otra:${x.clave}:tip:${x.leg!.n}` });
+const propinaDe = (x: SinRep) => (x.leg?.seq === 1 ? x.propina : 0);
+/* El precio de «otra vez» (lo que la pantalla enseña en el botón): el del tramo y, en la ida, la propina; null = no se puede (y por qué). */
+function precioOtraVez(x: SinRep): { ok: true; cents: number } | No {
+  const l = x.leg;
+  if (!l || !l.q || l.precio == null) return NO_EXISTE();
+  if (!x.on) return no("El Mandao está apagado en tu ciudad por ahora.", "Mandao is off in your city for now.");
+  if (!l.tarifaOk) return no("La tarifa cambió desde que lo pediste. Cancélalo sin cargo y pídelo otra vez para ver el precio de hoy.",
+    "The rate changed since you ordered it. Cancel it at no charge and order it again to see today's price.");
+  if (x.tope != null && x.suma > x.tope) return no("El precio pasa de lo más que aceptaste pagar. Cancélalo sin cargo y pídelo otra vez.",
+    "The price goes over the most you agreed to pay. Cancel it at no charge and order it again.");
+  const otras = new Set(Object.values(llavesOtra(x)).map((k) => `tramo:${k}`));
+  if (l.vivos.some((k) => !otras.has(k))) return no("Todavía estamos soltando lo que se retuvo antes en tu tarjeta. Intenta en unos minutos.",
+    "We're still releasing the earlier hold on your card. Try again in a few minutes.");
+  return { ok: true, cents: l.precio + propinaDe(x) };
+}
+export type OtraVez = { ok: true; estado: "buscando" | "programado"; verificar?: unknown } | (No & { precioCents?: number });
+const ERR_SINREP: [RegExp, string, string][] = [
+  [/^mandao: ese Mandao no existe/, "Ese Mandao no existe.", "That Mandao doesn't exist."],
+  [/^mandao: ese Mandao ya terminó/, "Ese Mandao ya terminó.", "That Mandao already ended."],
+  [/^mandao: solo la ida se programa/, "Solo se programa otra vez la ida.", "Only the first trip can be scheduled again."],
+  [/^mandao: la cuenta se está borrando/, NO_PROGRAMAR_BORRADO().msg.es, NO_PROGRAMAR_BORRADO().msg.en],
+  [/^(?:mandao: esa hora ya no sirve|envio: la ventana ya pasó)/, "Esa hora ya no sirve. Elige otra (por lo menos 15 minutos desde ahora).", "That time no longer works. Choose another (at least 15 minutes from now)."],
+];
+async function enSql<T>(f: () => Promise<T>): Promise<T | No> {
+  try { return await f(); } catch (e) {
+    const t = String((e as Error)?.message);
+    for (const [re, es, en] of ERR_SINREP) if (re.test(t)) return no(es, en);
+    throw e;
+  }
+}
+const esNo = (x: unknown): x is No => !!x && typeof x === "object" && (x as No).ok === false;
+/* Retener lo de «otra vez» (tramo y, en la ida, la propina) con el tramo ya movido. Devuelve el resultado o el rechazo del banco. */
+async function retenerOtraVez(x: SinRep): Promise<{ ok: true; espera: boolean; verificar?: unknown } | (No & { sinRespuesta?: boolean })> {
+  const l = x.leg!, k = llavesOtra(x);
+  const r = await retenerTramo({ tramo: l.id, clase: "leg", quien: x.uid, pm: x.pm, llave: k.leg, cotizacion: l.q, operacion: x.op, cliente: x.cliente, guardar: true });
+  if (!r.ok) return { ...r, sinRespuesta: await pendienteSinRespuesta(k.leg) };
+  if (r.estado === "verificar") return { ok: true, espera: true, verificar: r.verificar };
+  const p = propinaDe(x);
+  if (p > 0) {
+    const t = await retenerTramo({ tramo: l.id, clase: "tip", quien: x.uid, pm: x.pm, llave: k.tip, propinaCents: p, operacion: x.op, cliente: x.cliente, guardar: true });
+    if (!t.ok) return { ...t, sinRespuesta: await pendienteSinRespuesta(k.tip) };
+    if (t.estado === "verificar") return { ok: true, espera: true, verificar: t.verificar };
+  }
+  return { ok: true, espera: false };
+}
+/* ¿Stripe no respondió (el cobro sigue pendiente, sin intento)? Entonces no se sabe si retuvo: el siguiente toque va con la MISMA llave. */
+async function pendienteSinRespuesta(llave: string): Promise<boolean> {
+  return !!(await db().query(`select 1 from leg_charges where idem_key = $1 and status = 'pending'`, [`tramo:${llave}`])).rowCount;
+}
+const SIN_RESPUESTA_MSG: Bi = { es: "Tu banco no respondió. Si llegó a retener algo, se suelta solo. Intenta otra vez en un momento.",
+  en: "Your bank didn't answer. If anything was held, it's released on its own. Try again in a moment." };
+const NADA_COBRADO = (m: Bi): Bi => ({ es: `${m.es} No se te cobró nada.`, en: `${m.en} You were not charged.` });
+
+export async function reintentarMandao(userId: string, numero: string, precioVistoCents: number): Promise<OtraVez> {
+  if (!UUIDRE.test(String(userId)) || !NUM.test(String(numero))) return NO_EXISTE();
+  if (!Number.isInteger(precioVistoCents) || precioVistoCents < 0) return no("Vuelve a revisar el precio.", "Check the price again.");
+  const x = await sinRepDe(userId, numero);
+  if (!x || !x.leg) return NO_EXISTE();
+  if (x.opEstado !== "confirmed") return no("Ese Mandao ya terminó.", "That Mandao already ended.");
+  const l = x.leg;
+  // La vuelta de la verificación del banco o un doble toque: el tramo ya busca y todavía no tiene su retención: se sigue con la misma llave.
+  const sigue = l.estado === "searching" && !l.retenido && l.vivos.some((k) => k.startsWith(`tramo:mdo-otra:${x.clave}:`));
+  if (l.estado !== "no_driver" && !sigue)
+    return l.estado === "searching" || l.estado === "offered" ? { ok: true, estado: "buscando" } : no("Ese Mandao ya no está en «Nadie lo tomó».", "That Mandao is no longer in «No driver took it».");
+  const p = precioOtraVez(x);
+  if (!p.ok) return p;
+  if (p.cents !== precioVistoCents) return { ok: false, msg: { es: `El precio es ${usd(p.cents)}. Revísalo antes de intentar de nuevo.`, en: `The price is ${usd(p.cents)}. Check it before trying again.` }, precioCents: p.cents };
+  if (!sigue) {
+    const m = await enSql(async () => (await db().query<{ s: string }>(`select mandao_reintentar($1::bigint, $2::uuid) as s`, [l.id, userId])).rows[0]?.s);
+    if (esNo(m)) return m;
+    if (m !== "searching") return no("Ese Mandao ya no está en «Nadie lo tomó».", "That Mandao is no longer in «No driver took it».");
+  }
+  const r = await retenerOtraVez(x);
+  if (!r.ok) {
+    // Sin retención el tramo no busca: vuelve a «nadie lo tomó» (el sistema) y se suelta lo que haya quedado. Sin respuesta, el cobro sigue pendiente y el
+    // siguiente toque lo manda con la misma llave (n no cambia: no terminó).
+    await moverTramo({ userId: null, papel: "system" }, l.id, "no_driver", { nota: r.sinRespuesta ? "El banco no respondió" : "El pago no pasó" }).catch(() => null);
+    await sinRepartidorDetalle(l.id).catch(() => null);
+    return { ok: false, msg: r.sinRespuesta ? SIN_RESPUESTA_MSG : NADA_COBRADO(r.msg) };
+  }
+  // El banco pide verificar: el tramo busca SIN ofrecer (no hay dinero retenido) hasta que la persona confirma y vuelve a tocar (la misma llave).
+  if (r.espera) return { ok: true, estado: "buscando", ...(r.verificar ? { verificar: r.verificar } : {}) };
+  await (await import("./repartidor-ofertas")).buscarRepartidor(l.id);
+  return { ok: true, estado: "buscando" };
+}
+
+export async function programarMandao(userId: string, numero: string, ventana: { desde: string; hasta: string }, precioVistoCents: number): Promise<OtraVez> {
+  if (!UUIDRE.test(String(userId)) || !NUM.test(String(numero))) return NO_EXISTE();
+  if (!Number.isInteger(precioVistoCents) || precioVistoCents < 0) return no("Vuelve a revisar el precio.", "Check the price again.");
+  const d = new Date(String(ventana?.desde ?? "")), h = new Date(String(ventana?.hasta ?? ""));
+  if (!Number.isFinite(d.getTime()) || !Number.isFinite(h.getTime()) || h <= d) return no("Elige el día y la hora.", "Choose the day and time.");
+  const x = await sinRepDe(userId, numero);
+  if (!x || !x.leg) return NO_EXISTE();
+  if (x.opEstado !== "confirmed") return no("Ese Mandao ya terminó.", "That Mandao already ended.");
+  const l = x.leg;
+  const sigue = l.estado === "scheduled" && l.seq === 1 && !l.retenido && l.vivos.some((k) => k.startsWith(`tramo:mdo-otra:${x.clave}:`));
+  if (l.estado !== "no_driver" && !sigue) return no("Ese Mandao ya no está en «Nadie lo tomó».", "That Mandao is no longer in «No driver took it».");
+  if (l.seq !== 1) return no("Solo se programa otra vez la ida.", "Only the first trip can be scheduled again.");
+  if (x.borrando) return NO_PROGRAMAR_BORRADO();
+  // La retención dura ~7 días: la ventana, hasta PROGRAMA_DIAS desde que se pidió (la base lo exige: shipments_ventana_tope).
+  if (d.getTime() > new Date(x.creado).getTime() + PROGRAMA_DIAS * 86_400_000) return no(`Se programa hasta ${PROGRAMA_DIAS} días desde que lo pediste.`, `It can be scheduled up to ${PROGRAMA_DIAS} days from when you ordered it.`);
+  if (!sigue && d.getTime() < Date.now() + 15 * 60_000) return ERR_HORA();
+  const p = precioOtraVez(x);
+  if (!p.ok) return p;
+  if (p.cents !== precioVistoCents) return { ok: false, msg: { es: `El precio es ${usd(p.cents)}. Revísalo antes de programarlo.`, en: `The price is ${usd(p.cents)}. Check it before scheduling it.` }, precioCents: p.cents };
+  if (!sigue) {
+    const m = await enSql(async () => (await db().query<{ s: string }>(`select mandao_programar($1::bigint, $2::uuid, $3::timestamptz, $4::timestamptz) as s`, [l.id, userId, d.toISOString(), h.toISOString()])).rows[0]?.s);
+    if (esNo(m)) return m;
+    if (m !== "scheduled") return no("Ese Mandao ya no está en «Nadie lo tomó».", "That Mandao is no longer in «No driver took it».");
+  }
+  const r = await retenerOtraVez(x);
+  if (!r.ok) {
+    // Programado no vuelve a «nadie lo tomó» (la base no lo deja): sin retención, el Mandao se cancela sin cargo (como al pedir) y se suelta lo que haya.
+    const T = (await db().query<{ id: string; estado: Estado }>(`select id::text, status as estado from delivery_legs where operation_id = $1::bigint order by seq`, [x.op])).rows;
+    await cancelarPorSistema(T, r.sinRespuesta ? "El banco no respondió" : "El pago no pasó");
+    return { ok: false, msg: r.sinRespuesta ? { es: "Tu banco no respondió: el Mandao se canceló sin cargo. Si llegó a retener algo, se suelta solo.", en: "Your bank didn't answer: the Mandao was canceled at no charge. If anything was held, it's released on its own." }
+      : { es: `${r.msg.es} El Mandao se canceló sin cargo.`, en: `${r.msg.en} The Mandao was canceled at no charge.` } };
+  }
+  return { ok: true, estado: "programado", ...(r.espera && r.verificar ? { verificar: r.verificar } : {}) };
+}
+const ERR_HORA = (): No => no(ERR_SINREP[4]![1], ERR_SINREP[4]![2]);
+
+/* «Quitar el link» (9w-12i2): quien pidió revoca el link de la otra persona (deja de abrir al momento; «Reenviar link» manda uno nuevo). Solo de SU
+   Mandao en pie y con un link vivo; lo hace revocarLink (reparto-envios.ts), el mismo de Envíos. Guardián mandaoRevocarLink. */
+export async function revocarLinkMandao(userId: string, numero: string): Promise<{ ok: true } | No> {
+  if (!UUIDRE.test(String(userId)) || !NUM.test(String(numero))) return NO_EXISTE();
+  const s = (await db().query<{ estado: string; vivo: boolean }>(
+    `select o.status as estado, exists (select 1 from shipment_links k where k.operation_id = s.operation_id and k.role = 'counterpart' and k.revoked_at is null and k.expires_at > now()) as vivo
+       from shipments s join operations o on o.id = s.operation_id where o.number = $1 and s.requested_by = $2::uuid and s.service = 'mandao' and s.business_id is null`, [numero, userId])).rows[0];
+  if (!s) return NO_EXISTE();
+  if (s.estado !== "confirmed") return no("Ese Mandao ya terminó.", "That Mandao already ended.");
+  if (!s.vivo) return no("Ese link ya no abre.", "That link no longer opens.");
+  return revocarLink({ userId }, numero, "counterpart");
+}
+
 /* ════════════════════ Cancelar y calificar ════════════════════ */
 /* Cancelar: `cargoVistoCents` es el que la pantalla enseñó (0 = «Cancelar», gratis; 300 = «Cancelar · $3»). Si el servidor tiene otro (un repartidor
    aceptó mientras tanto), se rechaza con el cargo de ahora para que la persona lo vea. El cargo se cobra al momento con la tarjeta del Mandao, entero al
@@ -675,7 +907,7 @@ export async function cancelarMandao(userId: string, numero: string, cargoVistoC
               (select count(*)::int from leg_charges k where k.leg_id = l.id and k.kind = 'cancel' and k.status in ('failed', 'released')) as n
          from delivery_legs l join delivery_quotes q on q.id = l.quote_id
          join delivery_rates r on r.id = q.rate_id left join delivery_drivers d on d.id = l.driver_id
-        where l.operation_id = $1::bigint and l.status in ('accepted', 'at_pickup') and r.cancel_cents > 0 order by l.seq`, [x.op])).rows;
+        where l.operation_id = $1::bigint and l.status in ('accepted', 'at_pickup') and mandao_cancel_cobra(l.id) > 0 order by l.seq`, [x.op])).rows;
     for (const l of L) {
       if (!l.drv) return cambio((await extraDe(userId, numero).then((y) => (y ? cargoCancelar(y.opEstado, y.tramos) : null))) ?? 0);
       const c = await cobrarAlRepartidor({ tramo: l.id, clase: "cancel", quien: userId, pm: m.pm, llave: `mdo-cancel:${l.id}${l.n ? `:${l.n}` : ""}`, cotizacion: l.q, repartidor: l.drv, cliente: m.cliente, operacion: x.op });

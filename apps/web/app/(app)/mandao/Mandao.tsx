@@ -13,7 +13,8 @@ import { prellenarMandao } from "@/lib/mandao-compa";
 import { uuid } from "@/lib/uuid";
 import { usd } from "@/lib/dinero-comun";
 import { MetodoPago, tarjetaL, type Tarjeta } from "../pago/MetodoPago";
-import { mAgregarGente, mCalificar, mCancelar, mCompartir, mCotizar, mLlamar, mPedir, mQuitarSemana, mReenviar, mRepetir, mRepetirSemana } from "./acciones";
+import { useVerificacion } from "../pago/Verificacion";
+import { mAgregarGente, mCalificar, mCancelar, mCompartir, mCotizar, mLlamar, mPedir, mProgramar, mQuitarSemana, mReenviar, mReintentar, mRepetir, mRepetirSemana, mRevocarLink } from "./acciones";
 import type { Bi, Cot, Entrada, FilaMandao, Fase, Gente, Inicio, Seguimiento, Tipo } from "./tipos";
 
 type N = "Icon" | "Button" | "Chip" | "Tag" | "OrderTracker";
@@ -91,8 +92,11 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   // Calificar (seguimiento): aquí y no en la vista, para que el aviso que devuelve calificarMandao (la propina no se cobró) sobreviva al toast y al
   // router.refresh(); se limpia al cambiar de Mandao.
   const [est, setEst] = useState(0), [prop, setProp] = useState(0), [conf, setConf] = useState(false), [avisoProp, setAvisoProp] = useState<string | null>(null);
+  // 9w-12i2 · «Nadie lo tomó» (la hoja de «Programarlo»: día y hora, como en el paso 4), «Quitar el link» (su confirmación) y el último «no» del dinero.
+  const [prog, setProg] = useState<{ dia: string; hora: number } | null>(null), [quitar, setQuitar] = useState(false), [errOtra, setErrOtra] = useState<string | null>(null);
+  const V = useVerificacion(es, inicio.pago?.modo, inicio.pago?.pk);
   const numSeg = seguir?.numero ?? null;
-  useEffect(() => { setEst(0); setProp(0); setConf(false); setAvisoProp(null); }, [numSeg]);
+  useEffect(() => { setEst(0); setProp(0); setConf(false); setAvisoProp(null); setProg(null); setQuitar(false); setErrOtra(null); }, [numSeg]);
 
   // El seguimiento se pone al día solo (el servidor es quien sabe): una vez cada 3 s mientras la persona lo mira y el viaje sigue.
   const vivo = !!seguir && !["entregado", "devuelto", "cancelado"].includes(seguir.fase);
@@ -138,7 +142,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
     setErrPedido("");
     start(async () => {
       const r = await mPedir(entrada(w, cot));
-      if (r.ok) { clave.current = uuid(); setW(null); setCot(null); router.push(`/mandao?n=${encodeURIComponent(r.numero)}`); return; }
+      if (r.ok) { clave.current = uuid(); setW(null); setCot(null); if (r.linkNo) toast(es ? r.linkNo.es : r.linkNo.en); router.push(`/mandao?n=${encodeURIComponent(r.numero)}`); return; }
       setErrPedido(es ? r.msg.es : r.msg.en);
       if (r.precioCambio) setCot(r.precioCambio);
     });
@@ -311,7 +315,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
             <div style={K}>{E2("PROPINA PARA EL REPARTIDOR · 100% SUYA", "TIP FOR THE DRIVER · 100% THEIRS")}</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 8 }}>{TIPS.map((v) => <button key={v} type="button" aria-pressed={w.propinaCents === v} onClick={() => al({ propinaCents: v })} style={{ minHeight: 44, borderRadius: 14, cursor: "pointer", font: "800 14px Manrope,sans-serif", border: w.propinaCents === v ? "1.5px solid var(--tl-ink)" : "1px solid var(--tl-line-strong)", background: w.propinaCents === v ? "var(--tl-ink)" : "var(--tl-white)", color: w.propinaCents === v ? "var(--tl-white)" : "var(--tl-ink)" }}>{v ? usd(v) : "No"}</button>)}</div>
             <button type="button" onClick={() => setHojaPago(true)} aria-label={E2("Cambiar la tarjeta", "Change the card")} style={{ ...card(true), padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", font: "700 13px Manrope,sans-serif" }}><Icon name="card" size={15} /><span style={{ flex: 1 }}>{pm ? tarjetaL(pm) : E2("Agregar una tarjeta", "Add a card")}</span><span style={{ color: "var(--tl-action)" }}>{E2("Cambiar", "Change")}</span></button>
-            <Nota>{E2("Cubrimos hasta $100 si algo se pierde o se daña. Cancelar es gratis hasta que un repartidor acepta.", "We cover up to $100 if something is lost or damaged. Cancelling is free until a driver accepts.")}</Nota>
+            <Nota>{inicio.cancelGratisMin > 0 ? E2(`Cubrimos hasta $100 si algo se pierde o se daña. Cancelar es gratis hasta ${inicio.cancelGratisMin} min después de que un repartidor acepta, y mientras no vaya hacia la recogida.`, `We cover up to $100 if something is lost or damaged. Cancelling is free until ${inicio.cancelGratisMin} min after a driver accepts, and while they aren't heading to the pickup.`)
+              : E2("Cubrimos hasta $100 si algo se pierde o se daña. Cancelar es gratis hasta que un repartidor acepta y mientras no vaya hacia la recogida.", "We cover up to $100 if something is lost or damaged. Cancelling is free until a driver accepts and while they aren't heading to the pickup.")}</Nota>
             {errPedido ? <Nota tono="danger">{errPedido}</Nota> : null}
           </>) : null}
       </>
@@ -321,15 +326,37 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   useEffect(() => { if (w && !w.pm && tarjetas.length) al({ pm: (tarjetas.find((t) => t.def) ?? tarjetas[0])?.pm ?? "" }); }, [w?.paso, tarjetas.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const siguienteL = !w ? "" : w.paso < 4 ? E2("Seguir", "Continue") : !cot || !cot.ok ? E2("Pedir Mandao", "Order Mandao") : cot.tope ? E2(`Mandar link · hasta ${usd(cot.tope.conPropinaCents)}`, `Send link · up to ${usd(cot.tope.conPropinaCents)}`) : w.direccion === "laPone" || w.cuando === "counterpart" ? E2(`Pagar ${usd(cot.totalVistoCents)} y mandar link`, `Pay ${usd(cot.totalVistoCents)} and send link`) : w.cuando === "later" ? E2(`Programar · ${usd(cot.totalVistoCents)}`, `Schedule · ${usd(cot.totalVistoCents)}`) : E2(`Pedir Mandao · ${usd(cot.totalVistoCents)}`, `Order Mandao · ${usd(cot.totalVistoCents)}`);
 
+  /* 9w-12i2 · «Programarlo» (nadie lo tomó): el día y la hora con las mismas piezas del paso 4 (Chip), hasta el día que deja el servidor; el precio, el suyo. */
+  const programarHoja = (s: Seguimiento, ov: { cents: number; precio: string; hastaDia: string }) => {
+    if (!prog) return null;
+    const dias = Array.from({ length: DIAS }, (_, i) => { const d = new Date(Date.now() + i * 86400000); return { i, iso: isoNY(d), l: fmtDia(d, es, i) }; }).filter((d) => d.iso <= ov.hastaDia);
+    const hoyIso = isoNY(new Date()), ahora = horaNY();
+    const vale = (dia: string, h: number) => dia !== hoyIso || h > ahora;
+    const enviar = () => start(async () => { setErrOtra(null); const r = await mProgramar(s.numero, prog.dia, prog.hora, ov.cents); if (V.pide(r, enviar)) return; if (r.ok) { setProg(null); toast(E2("Quedó programado", "It's scheduled")); } else { setProg(null); setErrOtra(es ? r.msg.es : r.msg.en); } router.refresh(); });
+    return (
+      <div role="dialog" aria-modal="true" aria-label={E2("Programarlo", "Schedule it")} style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(11,14,18,.5)", display: "grid", placeItems: desk ? "center" : "end center" }} onClick={() => setProg(null)}>
+        <div onClick={(e) => e.stopPropagation()} style={{ width: "min(440px,100%)", background: "var(--tl-white)", borderRadius: desk ? 22 : "22px 22px 0 0", padding: 20, display: "flex", flexDirection: "column", gap: 12, boxSizing: "border-box" }}>
+          <div style={{ font: `800 18px ${SORA}` }}>{E2("¿Cuándo lo buscamos otra vez?", "When should we look again?")}</div>
+          <div style={K}>{E2("DÍA", "DAY")}</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{dias.map((d) => <Chip key={d.iso} variant={prog.dia === d.iso ? "selected" : "filter"} onClick={() => setProg({ dia: d.iso, hora: vale(d.iso, prog.hora) ? prog.hora : 0 })}>{d.l}</Chip>)}</div>
+          <div style={K}>{E2("HORA", "TIME")}</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{VENTANAS.filter((h) => !prog.dia || vale(prog.dia, h)).map((h) => <Chip key={h} variant={prog.hora === h ? "selected" : "filter"} onClick={() => setProg({ ...prog, hora: h })}>{ventana(h)}</Chip>)}</div>
+          <Nota>{E2(`Se retiene ${ov.precio} en tu tarjeta, lo mismo que pagaste. Si nadie lo toma, se suelta.`, `${ov.precio} is held on your card, the same you paid. If no one takes it, it's released.`)}</Nota>
+          <div style={{ display: "flex" }}><Button variant="primary" size="lg" block disabled={pend || !prog.dia || !prog.hora} onClick={enviar}>{E2(`Programar · ${ov.precio}`, `Schedule · ${ov.precio}`)}</Button></div>
+          <div style={{ display: "flex" }}><Button variant="secondary" size="lg" block onClick={() => setProg(null)}>{E2("Ahora no", "Not now")}</Button></div></div></div>
+    );
+  };
+
   /* ───────── Seguimiento ───────── */
   const seguirVista = (s: Seguimiento) => {
-    const L = (x: Bi) => (es ? x.es : x.en), pq = L(s.paraQuien), dq = L(s.deQuien), dd = L(s.deDonde), hd = L(s.haciaDonde);
+    const L = (x: Bi) => (es ? x.es : x.en), pq = L(s.paraQuien), dq = L(s.deQuien), ql = s.paraTi ? dq : pq, dd = L(s.deDonde), hd = L(s.haciaDonde);
     const tag: Record<Fase, string> = { esperando: E2("ESPERANDO", "WAITING"), programado: E2("PROGRAMADO", "SCHEDULED"), buscando: E2("BUSCANDO", "FINDING"), recogiendo: E2("RECOGIENDO", "PICKING UP"), en_camino: E2("EN CAMINO", "ON THE WAY"), volviendo: E2("VOLVIENDO", "RETURNING"), sin_repartidor: E2("SIN REPARTIDOR", "NO DRIVER"), entregado: E2("ENTREGADO", "DELIVERED"), devuelto: E2("DEVUELTO", "RETURNED"), cancelado: E2("CANCELADO", "CANCELLED") };
     const tono = FASE[s.fase][1] === "danger" ? "danger" : FASE[s.fase][1] === "signal" ? "signal" : s.fase === "programado" ? "ink" : "action";
-    const titulo: Record<Fase, string> = { esperando: E2(`Esperando que ${pq} confirme`, `Waiting for ${pq} to confirm`), programado: E2("Programado", "Scheduled"), buscando: E2("Buscando repartidor", "Finding a driver"),
+    const titulo: Record<Fase, string> = { esperando: E2(`Esperando que ${ql} confirme`, `Waiting for ${ql} to confirm`), programado: E2("Programado", "Scheduled"), buscando: E2("Buscando repartidor", "Finding a driver"),
       recogiendo: s.repartidor ? E2(`${s.repartidor.nombre} va a recoger`, `${s.repartidor.nombre} is going to pick up`) : E2("Van a recoger", "Pickup on the way"), en_camino: E2("En camino", "On the way"), volviendo: E2(`Va de vuelta a ${dd}`, `On the way back to ${dd}`), devuelto: E2(`Volvió a ${dd}`, `Back at ${dd}`),
       sin_repartidor: E2("Nadie lo tomó", "No driver took it"), entregado: s.tipo === "fetch" || s.paraTi ? E2("¡Ya lo tienes!", "You've got it!") : E2(`¡${pq} ya lo recibió!`, `${pq} got it!`), cancelado: E2("Mandao cancelado", "Mandao cancelled") };
-    const sub: Record<Fase, string> = { esperando: E2("Le llegó el link por WhatsApp", "The link reached them on WhatsApp"), programado: s.cuando ? (es ? s.cuando.es : s.cuando.en) : "", buscando: E2("Se lo ofrecemos a los repartidores cercanos", "We're offering it to nearby drivers"),
+    // 9w-12i2 · El link que no salió (o que ya no abre) se dice con sus palabras, y «Reenviar link» queda.
+    const sub: Record<Fase, string> = { esperando: s.linkNo ? L(s.linkNo) : s.linkVivo ? E2("Le llegó el link por WhatsApp", "The link reached them on WhatsApp") : E2("Su link ya no abre. Toca «Reenviar link» para mandarle uno nuevo.", "Their link no longer opens. Tap «Resend link» to send a new one."), programado: s.cuando ? (es ? s.cuando.es : s.cuando.en) : "", buscando: E2("Se lo ofrecemos a los repartidores cercanos", "We're offering it to nearby drivers"),
       recogiendo: "", en_camino: "", volviendo: E2("Nadie lo recibió en la entrega.", "No one received it at the drop-off."), devuelto: E2("Nadie lo recibió en la entrega.", "No one received it at the drop-off."),
       // 9w-12h2 · Nadie lo tomó: no se sigue buscando. Lo que pasó con lo retenido, con las palabras del aviso (env_nadie / env_nadie_retenido).
       sin_repartidor: s.retenido ? E2("No encontramos repartidor. Lo que se retuvo en tu tarjeta todavía no se soltó: nuestro equipo ya lo está revisando.", "We could not find a driver. The hold on your card has not been released yet: our team is already looking into it.")
@@ -337,9 +364,15 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
       entregado: "", cancelado: E2("Mira abajo lo que se cobró", "See below what was charged") };
     const cur = { esperando: 0, programado: 1, buscando: 1, sin_repartidor: 1, recogiendo: 2, en_camino: 3, volviendo: 3, entregado: 4, devuelto: 4, cancelado: -1 }[s.fase];
     const volvio = s.fase === "volviendo" || s.fase === "devuelto";
-    const pasos = [s.link ? E2(`${pq} confirma`, `${pq} confirms`) : E2("Pagado", "Paid"), s.fase === "buscando" ? E2("Buscando repartidor", "Finding a driver") : E2("Repartidor", "Driver"), E2(`Recogido en ${dd}`, `Picked up at ${dd}`), volvio ? E2(`Devuelto a ${dd}`, `Returned to ${dd}`) : E2(`Entregado a ${hd}`, `Delivered to ${hd}`)].map((label, j) => ({ label, time: "", state: j < cur ? "done" : j === cur ? "current" : "todo" }));
-    const acciones: { l: string; ic: string; v: string; on: () => void }[] = [];
-    if (s.fase === "esperando" && s.link) acciones.push({ l: E2("Reenviar link", "Resend link"), ic: "share", v: "secondary", on: () => start(async () => { const r = await mReenviar(s.numero); toast(r.ok ? E2(`Link reenviado a ${pq}`, `Link resent to ${pq}`) : es ? r.msg.es : r.msg.en); }) });
+    const pasos = [s.link ? E2(`${ql} confirma`, `${ql} confirms`) : E2("Pagado", "Paid"), s.fase === "buscando" ? E2("Buscando repartidor", "Finding a driver") : E2("Repartidor", "Driver"), E2(`Recogido en ${dd}`, `Picked up at ${dd}`), volvio ? E2(`Devuelto a ${dd}`, `Returned to ${dd}`) : E2(`Entregado a ${hd}`, `Delivered to ${hd}`)].map((label, j) => ({ label, time: "", state: j < cur ? "done" : j === cur ? "current" : "todo" }));
+    const acciones: { l: string; ic: string; v: string; on: () => void; ancho?: boolean }[] = [];
+    if (s.fase === "esperando" && s.link) acciones.push({ l: E2("Reenviar link", "Resend link"), ic: "share", v: "secondary", on: () => start(async () => { const r = await mReenviar(s.numero); toast(r.ok ? E2(`Link reenviado a ${ql}`, `Link resent to ${ql}`) : es ? r.msg.es : r.msg.en); }) });
+    if (s.fase === "esperando" && s.linkVivo) acciones.push({ l: E2("Quitar el link", "Remove the link"), ic: "close", v: "ghost", on: () => setQuitar(true) });
+    // 9w-12i2 · Nadie lo tomó: «Intentar de nuevo» (el mismo precio que pagó, del servidor) y «Programarlo» (la ida).
+    const ov = s.otraVez && "cents" in s.otraVez ? s.otraVez : null;
+    const reintentar = () => start(async () => { setErrOtra(null); const r = await mReintentar(s.numero, ov?.cents ?? 0); if (V.pide(r, reintentar)) return; if (r.ok) { toast(E2("Buscamos repartidor otra vez", "We're looking for a driver again")); router.refresh(); } else { setErrOtra(L(r.msg)); router.refresh(); } });
+    if (s.fase === "sin_repartidor" && ov) acciones.push({ l: E2(`Intentar de nuevo · ${ov.precio}`, `Try again · ${ov.precio}`), ic: "bolt", v: "primary", on: reintentar, ancho: true });
+    if (s.fase === "sin_repartidor" && ov?.programar) acciones.push({ l: E2("Programarlo", "Schedule it"), ic: "calendar", v: "secondary", on: () => { setErrOtra(null); setProg({ dia: "", hora: 0 }); } });
     if (!["entregado", "devuelto", "cancelado"].includes(s.fase)) acciones.push({ l: E2("Compartir", "Share"), ic: "share", v: "secondary", on: () => start(async () => { const r = await mCompartir(s.numero); if (r.ok) { try { await navigator.clipboard.writeText(`${window.location.origin}${r.ruta}`); } catch { /* el aviso lo dice igual */ } toast(E2("Link de seguimiento copiado", "Tracking link copied")); } else toast(es ? r.msg.es : r.msg.en); }) });
     if (s.cancelar) acciones.push({ l: s.cancelar.cargo ? E2(`Cancelar · ${s.cancelar.cargo}`, `Cancel · ${s.cancelar.cargo}`) : E2("Cancelar", "Cancel"), ic: "close", v: "ghost", on: () => setConf(true) });
     if (["entregado", "devuelto", "cancelado"].includes(s.fase)) acciones.push({ l: E2("Repetir este Mandao", "Repeat this Mandao"), ic: "plus", v: "primary", on: () => start(async () => {
@@ -359,6 +392,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
           <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "800 15px Manrope,sans-serif" }}>{s.repartidor.nombre}</span>{s.repartidor.vehiculo ? <span style={{ display: "block", marginTop: 2, font: "600 12px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{s.repartidor.vehiculo}</span> : null}</span>
           {s.llamar && s.tramoId ? <button type="button" aria-label={E2("Llamar", "Call")} onClick={() => start(async () => { const r = await mLlamar(s.tramoId!); if (r.ok) window.location.href = `tel:${r.numero}`; else toast(es ? r.msg.es : r.msg.en); })} style={{ width: 44, height: 44, borderRadius: 14, border: 0, background: "var(--tl-fill)", display: "grid", placeItems: "center", cursor: "pointer" }}><Icon name="phone" size={16} /></button> : null}</div> : null}
         {avisoProp ? <Nota tono="danger">{avisoProp}</Nota> : null}
+        {errOtra && (s.fase === "sin_repartidor" || s.fase === "cancelado") ? <Nota tono="danger">{errOtra}</Nota> : null}
+        {s.fase === "sin_repartidor" && s.otraVez && "no" in s.otraVez ? <Nota tono="danger">{L(s.otraVez.no)}</Nota> : null}
         {s.puedeCalificar ? <div style={{ ...card(), cursor: "default", padding: 16, display: "flex", flexDirection: "column", gap: 12 }} data-seccion="calificar">
           <div style={{ font: `800 16px ${SORA}` }}>{E2(`¿Cómo te fue con ${s.repartidor?.nombre ?? "el repartidor"}?`, `How was it with ${s.repartidor?.nombre ?? "the driver"}?`)}</div>
           <div style={{ display: "flex", gap: 6, justifyContent: "center" }}>{[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" aria-label={E2(`${n} estrellas`, `${n} stars`)} aria-pressed={est === n} onClick={() => setEst(n)} style={{ width: 48, height: 48, border: 0, background: "transparent", cursor: "pointer" }}><Icon name="star" size={34} color={n <= est ? "var(--tl-pro)" : "var(--tl-line-strong)"} fill={n <= est ? "var(--tl-pro)" : "none"} /></button>)}</div>
@@ -370,13 +405,21 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
         {s.foto ? <div style={{ ...card(), cursor: "default", padding: "10px 14px", display: "flex", gap: 12, alignItems: "center" }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={s.foto} alt={E2("Foto al recoger", "Photo at pickup")} width={54} height={54} style={{ width: 54, height: 54, borderRadius: 11, objectFit: "cover", flex: "none", background: "var(--tl-mint-soft)" }} /><span><span style={{ display: "block", font: "800 14px Manrope,sans-serif" }}>{E2("Foto al recoger", "Photo at pickup")}</span><span style={{ display: "block", marginTop: 2, font: "600 12px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("El repartidor la tomó al recoger", "The driver took it at pickup")}</span></span></div> : null}
         <div style={{ ...card(), cursor: "default", padding: "4px 14px" }}>{([["pin", E2("De", "From"), dq], ["home", E2("Para", "To"), pq], ["bag", E2("Qué es", "What it is"), s.que + (s.nota ? ` · ${s.nota}` : "")], ...(s.pagado ? [["card", E2("Pagaste", "You paid"), s.pagado + (s.propina ? E2(` · incluye ${s.propina} de propina`, ` · includes ${s.propina} tip`) : "")]] : [])] as string[][]).map(([ic, k, v], i) => (
           <div key={k} style={{ display: "flex", gap: 12, alignItems: "flex-start", padding: "12px 0", borderTop: i ? LINE : "none" }}><Icon name={ic} size={16} color="var(--tl-text-3)" /><span style={{ minWidth: 0 }}><span style={{ display: "block", ...K, fontSize: 9 }}>{(k ?? "").toUpperCase()}</span><span style={{ display: "block", marginTop: 2, font: "700 14px Manrope,sans-serif", overflowWrap: "anywhere" }}>{v}</span></span></div>))}</div>
-        {acciones.length ? <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>{acciones.map((a) => <Button key={a.l} variant={a.v} size="md" icon={a.ic} block disabled={pend} onClick={a.on}>{a.l}</Button>)}</div> : null}
+        {acciones.length ? <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>{acciones.map((a) => <div key={a.l} style={a.ancho ? { gridColumn: "1 / -1" } : undefined}><Button variant={a.v} size="md" icon={a.ic} block disabled={pend} onClick={a.on}>{a.l}</Button></div>)}</div> : null}
         {conf ? <div role="dialog" aria-modal="true" aria-label={E2("Cancelar el Mandao", "Cancel the Mandao")} style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(11,14,18,.5)", display: "grid", placeItems: "end center" }} onClick={() => setConf(false)}>
           <div onClick={(e) => e.stopPropagation()} style={{ width: "min(440px,100%)", background: "var(--tl-white)", borderRadius: "22px 22px 0 0", padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
             <div style={{ font: `800 18px ${SORA}` }}>{E2("¿Cancelar este Mandao?", "Cancel this Mandao?")}</div>
-            <div style={{ font: "600 13px/1.45 Manrope,sans-serif", color: "var(--tl-text-3)" }}>{s.cancelar?.cargo ? E2(`Un repartidor ya lo aceptó: ${s.cancelar.cargo} son para él y el resto se te devuelve.`, `A driver already accepted: ${s.cancelar.cargo} goes to them and the rest is refunded.`) : E2("Es gratis: se te devuelve todo.", "It's free: you get everything back.")}</div>
+            <div style={{ font: "600 13px/1.45 Manrope,sans-serif", color: "var(--tl-text-3)" }}>{s.cancelar?.cargo ? E2(`Un repartidor ya lo aceptó: ${s.cancelar.cargo} son para él y el resto se te devuelve.`, `A driver already accepted: ${s.cancelar.cargo} goes to them and the rest is refunded.`) : s.cancelarPorQue ? `${L(s.cancelarPorQue)} ${E2("Ahora se te devuelve todo.", "Right now you get everything back.")}` : E2("Es gratis: se te devuelve todo.", "It's free: you get everything back.")}</div>
             <div style={{ display: "flex" }}><Button variant="primary" size="lg" block disabled={pend} onClick={() => start(async () => { const r = await mCancelar(s.numero, s.cancelar?.cargoCents ?? 0); setConf(false); toast(es ? r.msg.es : r.msg.en); router.refresh(); })}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
             <div style={{ display: "flex" }}><Button variant="secondary" size="lg" block onClick={() => setConf(false)}>{E2("No, seguir", "No, keep it")}</Button></div></div></div> : null}
+        {quitar ? <div role="dialog" aria-modal="true" aria-label={E2("Quitar el link", "Remove the link")} style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(11,14,18,.5)", display: "grid", placeItems: desk ? "center" : "end center" }} onClick={() => setQuitar(false)}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: "min(440px,100%)", background: "var(--tl-white)", borderRadius: desk ? 22 : "22px 22px 0 0", padding: 20, display: "flex", flexDirection: "column", gap: 12, boxSizing: "border-box" }}>
+            <div style={{ font: `800 18px ${SORA}` }}>{E2(`¿Quitar el link de ${ql}?`, `Remove ${ql}'s link?`)}</div>
+            <div style={{ font: "600 13px/1.45 Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("Deja de abrir al momento. El Mandao sigue esperando: con «Reenviar link» le mandas uno nuevo.", "It stops opening right away. The Mandao keeps waiting: «Resend link» sends them a new one.")}</div>
+            <div style={{ display: "flex" }}><Button variant="primary" size="lg" block disabled={pend} onClick={() => start(async () => { const r = await mRevocarLink(s.numero); setQuitar(false); toast(r.ok ? E2("Link quitado", "Link removed") : L(r.msg)); router.refresh(); })}>{E2("Sí, quitar el link", "Yes, remove the link")}</Button></div>
+            <div style={{ display: "flex" }}><Button variant="secondary" size="lg" block onClick={() => setQuitar(false)}>{E2("No, dejarlo", "No, keep it")}</Button></div></div></div> : null}
+        {prog && ov ? programarHoja(s, ov) : null}
+        {V.hoja}
       </>
     );
   };

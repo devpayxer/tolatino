@@ -29940,6 +29940,131 @@ const guardianes = {
     if (!/\} else motivo = d\.motivo;/.test(cuerpoFn(sinComent(L), "recibirEventoVoz"))) falla(G, L, 0, "recibirEventoVoz: el destino que no pasa queda como motivo de la llamada fallida");
   },
 
+  /* 5 dic (9w-12i2) · mandaoSinRepartidorSalidas: «Nadie lo tomó» tiene salida para quien lo pidió («Intentar de nuevo», «Programarlo»), con dinero:
+     (1) en la base, solo quien lo pidió, bajo candado y solo desde «nadie lo tomó» (mandao_reintentar, mandao_programar; programar no con la cuenta en
+     borrado, y shipments_antes solo deja cambiar el modo y la ventana con su marca); (2) en la app, el tramo se mueve ANTES de retener (si no, el barrido
+     suelta lo recién retenido), con la llave de ese intento (doble toque, la verificación del banco y Stripe sin respuesta = el mismo cobro), el mismo
+     precio que pagó solo con su tarifa vigente y dentro del tope, el precio que vio la persona, y un rechazo del banco vuelve a «nadie lo tomó» y suelta
+     lo retenido. Al revés: alreves9w12i2. */
+  mandaoSinRepartidorSalidas() {
+    const G = "mandaoSinRepartidorSalidas", MIG = "packages/db/migrations", M = "apps/web/lib/mandao-cliente.ts", A = "apps/web/app/(app)/mandao/acciones.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx";
+    for (const f of [M, A, P]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const de = ultimaFn("mandao_tramo_de").replace(/--.*$/gm, "");
+    if (!/from delivery_legs where id = p_leg for update/.test(de) || !/s\.requested_by is distinct from p_user then raise exception/.test(de) || !/if st is distinct from 'confirmed' then raise exception/.test(de))
+      falla(G, MIG, 0, "mandao_tramo_de: el tramo bajo candado, solo de quien lo pidió y con el Mandao en pie");
+    const re = ultimaFn("mandao_reintentar").replace(/--.*$/gm, "");
+    if (!/l := mandao_tramo_de\(p_leg, p_user\);\s+if l\.status <> 'no_driver' then return l\.status; end if;\s+perform tramo_mover\(l\.id, 'searching', p_user, 'requester'/.test(re))
+      falla(G, MIG, 0, "mandao_reintentar: solo desde «nadie lo tomó» (si no, dice dónde está) y por tramo_mover");
+    const pr = ultimaFn("mandao_programar").replace(/--.*$/gm, "");
+    if (!/l := mandao_tramo_de\(p_leg, p_user\);\s+if l\.status <> 'no_driver' then return l\.status; end if;/.test(pr) || !/if l\.seq <> 1 then raise exception/.test(pr)
+      || !/u\.delete_at is not null\) then raise exception 'mandao: la cuenta se está borrando'/.test(pr) || !/p_desde < now\(\) \+ interval '15 minutes' then raise exception/.test(pr)
+      || !/perform tramo_mover\(l\.id, 'scheduled', p_user, 'requester'/.test(pr))
+      falla(G, MIG, 0, "mandao_programar: solo la ida, desde «nadie lo tomó», no con la cuenta en borrado, con una hora que sirve y por tramo_mover");
+    const sa = ultimaFn("shipments_antes").replace(/--.*$/gm, ""), iMarca = sa.indexOf("if current_setting('tl.mandao_programar', true) = '1' then"), iNo = sa.lastIndexOf("raise exception 'shipments: lo pedido no se edita'");
+    if (iMarca < 0 || !/- 'when_mode' - 'window_start' - 'window_end' - 'updated_at'\) <> \(to_jsonb\(old\) - 'when_mode' - 'window_start' - 'window_end' - 'updated_at'\)/.test(sa)
+      || !/l\.seq = 1 and l\.status = 'no_driver'\) then\s+raise exception 'shipments: se programa otra vez solo lo que nadie tomó'/.test(sa) || iMarca > iNo)
+      falla(G, MIG, 0, "shipments_antes: «Programarlo» (con su marca) solo cambia el modo y la ventana, con la ida en «nadie lo tomó»");
+    const lc = ultimaFn("leg_charges_antes").replace(/--.*$/gm, "");
+    if (!/if q\.expires_at < now\(\) and not \(new\.idem_key like 'tramo:mdo-otra:%' and q\.leg_id = new\.leg_id and q\.rate_id = \(reparto_tarifa_vigente\(q\.city_id\)\)\.id/.test(lc)
+      || !/s\.service = 'mandao' and s\.business_id is null and s\.requested_by = new\.payer_user and l\.status in \('searching', 'scheduled'\)/.test(lc)
+      || !/order by e\.id desc limit 1\) = 'requester'\)\) then\s+raise exception 'leg_charges: la cotización % venció'/.test(lc))
+      falla(G, MIG, 0, "leg_charges_antes: la cotización vencida solo vale para «otra vez» (su llave, su tramo, su tarifa vigente, quien lo pidió y su último paso)");
+    const m = sinComent(M), ri = cuerpoFn(m, "reintentarMandao"), pg = cuerpoFn(m, "programarMandao"), po = cuerpoFn(m, "precioOtraVez"), ro = cuerpoFn(m, "retenerOtraVez");
+    const orden = (t, xs) => { let k = -1; for (const x of xs) { const j = t.indexOf(x, k + 1); if (j < 0) return false; k = j; } return true; };
+    if (!orden(ri, ["precioOtraVez(x)", "if (p.cents !== precioVistoCents) return", "select mandao_reintentar(", "await retenerOtraVez(x)", 'moverTramo({ userId: null, papel: "system" }, l.id, "no_driver"', "await sinRepartidorDetalle(l.id)", "buscarRepartidor(l.id)"]))
+      falla(G, M, 0, "reintentarMandao: el precio (vigente, el que vio) → mover el tramo → retener → si no pasa, vuelve a «nadie lo tomó» y suelta → buscar");
+    if (!orden(pg, ["if (x.borrando) return NO_PROGRAMAR_BORRADO();", "precioOtraVez(x)", "if (p.cents !== precioVistoCents) return", "select mandao_programar(", "await retenerOtraVez(x)", "await cancelarPorSistema("]))
+      falla(G, M, 0, "programarMandao: no con la cuenta en borrado → el precio → mover el tramo → retener → si no pasa, se cancela sin cargo");
+    if (!/if \(!l\.tarifaOk\) return no\(/.test(po) || !/if \(x\.tope != null && x\.suma > x\.tope\) return no\(/.test(po) || !/if \(l\.vivos\.some\(\(k\) => !otras\.has\(k\)\)\) return no\(/.test(po) || !/cents: l\.precio \+ propinaDe\(x\)/.test(po))
+      falla(G, M, 0, "precioOtraVez: el precio que pagó solo con su tarifa vigente, dentro del tope y sin lo retenido de antes sin soltar");
+    if (!/leg: `mdo-otra:\$\{x\.clave\}:\$\{x\.leg!\.seq\}:\$\{x\.leg!\.n\}`, tip: `mdo-otra:\$\{x\.clave\}:tip:\$\{x\.leg!\.n\}`/.test(m) || !/c\.idem_key like 'tramo:mdo-otra:%' and c\.status in \('failed', 'released'\)/.test(cuerpoFn(m, "sinRepDe")))
+      falla(G, M, 0, "la llave de «otra vez»: la del Mandao, el tramo y cuántos intentos ya terminaron (el mismo intento = el mismo cobro)");
+    if (!/retenerTramo\(\{ tramo: l\.id, clase: "leg",[^\n]*llave: k\.leg,[^\n]*guardar: true \}\)/.test(ro) || !/sinRespuesta: await pendienteSinRespuesta\(k\.leg\)/.test(ro))
+      falla(G, M, 0, "retenerOtraVez: con la llave del intento, guardando la tarjeta, y dice si Stripe no respondió (el cobro sigue pendiente)");
+    const a = sinComent(A);
+    if (!/return otra\(await reintentarMandao\(u\.id, numero, Math\.trunc\(Number\(precioVistoCents\)\)\)\);/.test(cuerpoFn(a, "mReintentar")) || !/programarMandao\(u\.id, numero, v, Math\.trunc\(Number\(precioVistoCents\)\)\)/.test(cuerpoFn(a, "mProgramar")))
+      falla(G, A, 0, "mReintentar / mProgramar: la sesión del servidor y el precio que vio la persona");
+    const p = sinComent(P);
+    if (!/mReintentar\(s\.numero, ov\?\.cents \?\? 0\); if \(V\.pide\(r, reintentar\)\) return;/.test(p) || !/mProgramar\(s\.numero, prog\.dia, prog\.hora, ov\.cents\); if \(V\.pide\(r, enviar\)\) return;/.test(p) || !/\{V\.hoja\}/.test(p))
+      falla(G, P, 0, "la pantalla manda el precio que enseñó y, si el banco pide verificar, abre la hoja y vuelve a enviar lo mismo");
+  },
+
+  /* 5 dic (9w-12i2) · mandaoRevocarLink: «Quitar el link» de la otra persona, con confirmación, solo de SU Mandao en pie y con un link vivo (revocarLink de
+     reparto-envios.ts, el mismo de Envíos). Al revés: alreves9w12i2. */
+  mandaoRevocarLink() {
+    const G = "mandaoRevocarLink", M = "apps/web/lib/mandao-cliente.ts", A = "apps/web/app/(app)/mandao/acciones.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx";
+    for (const f of [M, A, P]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const r = cuerpoFn(sinComent(M), "revocarLinkMandao");
+    if (!/where o\.number = \$1 and s\.requested_by = \$2::uuid and s\.service = 'mandao' and s\.business_id is null/.test(r) || !/if \(s\.estado !== "confirmed"\) return no\(/.test(r)
+      || !/if \(!s\.vivo\) return no\(/.test(r) || !/return revocarLink\(\{ userId \}, numero, "counterpart"\);/.test(r))
+      falla(G, M, 0, "revocarLinkMandao: solo de SU Mandao en pie, con un link vivo, y lo revoca revocarLink (counterpart)");
+    if (!/const u = await quien\(\);\s+if \(!u\) return SIN;[\s\S]*return revocarLinkMandao\(u\.id, numero\);/.test(cuerpoFn(sinComent(A), "mRevocarLink"))) falla(G, A, 0, "mRevocarLink: con la sesión del servidor");
+    const p = sinComent(P), iD = p.indexOf('aria-label={E2("Quitar el link", "Remove the link")}'), iR = p.indexOf("await mRevocarLink(s.numero)");
+    if (iD < 0 || iR < iD || !/if \(s\.fase === "esperando" && s\.linkVivo\) acciones\.push\(\{ l: E2\("Quitar el link", "Remove the link"\), ic: "close", v: "ghost", on: \(\) => setQuitar\(true\) \}\);/.test(p))
+      falla(G, P, 0, "«Quitar el link» abre su confirmación y solo ella lo revoca");
+  },
+
+  /* 5 dic (9w-12i2, B5 de la revisión de seguridad 9w-12) · mandaoCancelarConGracia: cancelar un Mandao es gratis los primeros minutos tras aceptar
+     (Configuración › Repartidor: mandao_cancelar_gratis_min, con límites, de fábrica 2) y, después, mientras el repartidor no va hacia la recogida. Lo
+     decide la base (mandao_cancel_cobra) para la app (extraDe → cargoCancelar, cancelarMandao) y para sus candados (delivery_legs_cancelar_con_cargo,
+     leg_charges_cancelar_tramo); la pantalla lo dice ANTES de confirmar. Al revés: alreves9w12i2. */
+  mandaoCancelarConGracia() {
+    const G = "mandaoCancelarConGracia", MIG = "packages/db/migrations", M = "apps/web/lib/mandao-cliente.ts", V = "apps/web/lib/mandao-vista.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx";
+    for (const f of [M, V, P]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/\('mandao_cancelar_gratis_min', 0, 15, 2, /.test(todo) || !/\('mandao_cancelar_acerco_m', 50, 2000, 150, /.test(todo)) falla(G, MIG, 0, "las claves mandao_cancelar_gratis_min (0–15, de fábrica 2) y mandao_cancelar_acerco_m, con límites");
+    const cc = ultimaFn("mandao_cancel_cobra").replace(/--.*$/gm, "");
+    if (!/l\.accepted_at > now\(\) - make_interval\(mins => cfg_int\('mandao_cancelar_gratis_min'\)\) then 0/.test(cc) || !/when l\.status = 'at_pickup' then r\.cancel_cents/.test(cc) || !/when mandao_repartidor_se_acerco\(l\.id\) then r\.cancel_cents\s+else 0 end/.test(cc))
+      falla(G, MIG, 0, "mandao_cancel_cobra: gratis en los minutos, cargo en «llegué a recoger» o acercándose; si no, gratis");
+    if (!/if mandao_cancel_cobra\(new\.id\) > 0 and not exists/.test(ultimaFn("delivery_legs_cancelar_con_cargo"))) falla(G, MIG, 0, "delivery_legs_cancelar_con_cargo: exige el cobro solo cuando mandao_cancel_cobra dice que toca");
+    if (!/if acc is not null and acc > now\(\) - make_interval\(mins => cfg_int\('mandao_cancelar_gratis_min'\)\) then raise exception/.test(ultimaFn("leg_charges_cancelar_tramo"))) falla(G, MIG, 0, "leg_charges_cancelar_tramo: dentro de los minutos gratis no nace un cobro de cancelación");
+    const m = sinComent(M);
+    if (!/'cancelCents', mandao_cancel_cobra\(l\.id\)/.test(cuerpoFn(m, "extraDe")) || !/\+ t\.cancelCents, 0\)/.test(cuerpoFn(m, "cargoCancelar")) || !/and mandao_cancel_cobra\(l\.id\) > 0 order by l\.seq/.test(cuerpoFn(m, "cancelarMandao")))
+      falla(G, M, 0, "el cargo de cancelar (pantalla y cobro) lo dice mandao_cancel_cobra");
+    if (!/function porQueGratis\(/.test(sinComent(V))) falla(G, V, 0, "porQueGratis: por qué es gratis ahora y lo que costará después");
+    if (!/: s\.cancelarPorQue \? `\$\{L\(s\.cancelarPorQue\)\}/.test(sinComent(P))) falla(G, P, 0, "la confirmación de cancelar dice por qué es gratis y lo que costará después");
+  },
+
+  /* 5 dic (9w-12i2) · mandaoLinkNoSalio: si el tope de SMS se llena entre el chequeo y el link (o el SMS falla), el Mandao queda pedido y se dice por qué,
+     con «Reenviar link» (al pedir y en el seguimiento). Al revés: alreves9w12i2. */
+  mandaoLinkNoSalio() {
+    const G = "mandaoLinkNoSalio", M = "apps/web/lib/mandao-cliente.ts", A = "apps/web/app/(app)/mandao/acciones.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx";
+    for (const f of [M, A, P]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const m = sinComent(M);
+    if (!/const l = await mandarLink\(userId, c\.numero\)\.catch\(\(\) => null\);\s+if \(!l\?\.ok\) return \{ \.\.\.s, linkNo: l\?\.msg \?\? LINK_NO_SALIO \};/.test(cuerpoFn(m, "pedirMandao"))) falla(G, M, 0, "pedirMandao: el link que no salió se dice (linkNo)");
+    if (!/cupoDelMandao\(userId, x\.op\)/.test(cuerpoFn(m, "seguimientoMandao"))) falla(G, M, 0, "seguimientoMandao: el link que no salió dice por qué (el tope)");
+    if (!/\.\.\.\(r\.linkNo \? \{ linkNo: r\.linkNo \} : \{\}\)/.test(cuerpoFn(sinComent(A), "mPedir"))) falla(G, A, 0, "mPedir pasa linkNo");
+    const p = sinComent(P);
+    if (!/if \(r\.linkNo\) toast\(es \? r\.linkNo\.es : r\.linkNo\.en\);/.test(p) || !/esperando: s\.linkNo \? L\(s\.linkNo\) : s\.linkVivo \?/.test(p)) falla(G, P, 0, "la pantalla dice por qué no salió el link (al pedir y en el seguimiento)");
+  },
+
+  /* 5 dic (9w-12i2) · mandaoViejoConTope: un Mandao de «la pone la otra persona» de antes del tope (cap_cents nulo) nunca se cobra sin tope: se le pone el
+     de la tarifa de hoy y, si ni eso se puede, se cancela sin cargo antes de retener. Al revés: alreves9w12i2. */
+  mandaoViejoConTope() {
+    const G = "mandaoViejoConTope", M = "apps/web/lib/mandao-cliente.ts";
+    if (!existsSync(M)) return falla(G, M, 0, "falta");
+    const m = sinComent(M), pd = cuerpoFn(m, "pagoDe"), cy = cuerpoFn(m, "cobrarYAbrir");
+    if (!/then mandao_tope_tramo\(s\.city_id\) \* \(select count\(\*\)::int from delivery_legs l where l\.operation_id = s\.operation_id\) end as "topeHoy"/.test(pd) || !/return r \? \{ \.\.\.r, tope: r\.tope \?\? r\.topeHoy \} : null;/.test(pd))
+      falla(G, M, 0, "pagoDe: sin tope guardado, el de la tarifa de hoy");
+    const iS = cy.search(/if \(m\.laPone && m\.tope == null && !m\.tramos\.some\(\(t\) => t\.leg\)\) \{\s+await cancelarPorSistema\(m\.tramos, "Sin tope de precio"\);/), iR = cy.indexOf("retenerTramo(");
+    if (iS < 0 || iR < 0 || iS > iR) falla(G, M, 0, "cobrarYAbrir: «la pone la otra persona» sin ningún tope se cancela sin cargo, antes de retener");
+  },
+
+  /* 5 dic (9w-12i2, captura) · mandaoLinkConSuNombre: el link lo recibe el contacto del Mandao, que en «Que me traigan algo» es quien ENTREGA (deQuien),
+     no a quien va (paraQuien = «Tú»): la pantalla decía «Esperando que Tú confirme» y «¿Quitar el link de Tú?». Todo texto del link (esperar, confirmar,
+     reenviar, quitar) usa `ql` = la persona del link. Al revés: alreves9w12i2. */
+  mandaoLinkConSuNombre() {
+    const G = "mandaoLinkConSuNombre", M = "apps/web/app/(app)/mandao/Mandao.tsx";
+    if (!existsSync(M)) return falla(G, M, 0, "falta");
+    const m = sinComent(M);
+    if (!/\bql = s\.paraTi \? dq : pq\b/.test(m)) falla(G, M, 0, "falta ql = s.paraTi ? dq : pq (la persona del link)");
+    const lin = m.split("\n");
+    lin.forEach((l, i) => {
+      for (const t of l.match(/E2\(`[^`]*`, `[^`]*`\)/g) ?? [])
+        if (/\$\{pq\}/.test(t) && /confirm|[Ll]ink/.test(t)) falla(G, M, i + 1, `el texto del link nombra a paraQuien en vez de la persona del link: ${t.slice(0, 80)}`);
+    });
+  },
+
 };
 
 /* 4 dic · `node --check` de cada archivo de la lista, de 4 en 4 en un solo proceso auxiliar (la pasada pide el resultado ya hecho, no una promesa). Devuelve

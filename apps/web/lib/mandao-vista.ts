@@ -74,7 +74,22 @@ export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao
     repartidor: s.repartidor, tramoId: t?.id ?? null, llamar: o.llamar, foto: s.fotoRecogida ? `/api/mandao/foto?numero=${encodeURIComponent(s.numero)}&tramo=${s.tramo.seq}` : null,
     calificado: s.calificar.hecho ? { estrellas: s.calificar.hecho.estrellas } : null, puedeCalificar: s.calificar.se,
     cancelar: s.cancelar.se ? { cargoCents: s.cancelar.cargoCents, cargo: s.cancelar.cargoCents ? usd(s.cancelar.cargoCents) : null } : null,
-    semana: s.cadaSemana && s.cadaSemana.estado === "active" ? { id: s.cadaSemana.id } : null, link: s.esperaLink, retenido: s.retenido, puedeSemana: s.estado === "programado" && !s.cadaSemana };
+    semana: s.cadaSemana && s.cadaSemana.estado === "active" ? { id: s.cadaSemana.id } : null, link: s.esperaLink, retenido: s.retenido, puedeSemana: s.estado === "programado" && !s.cadaSemana,
+    cancelarPorQue: porQueGratis(s.cancelar), linkVivo: s.esperaLink && s.link === "vivo", linkNo: s.esperaLink ? s.linkNo : null,
+    otraVez: !s.sinRepartidor ? null : "no" in s.sinRepartidor ? { no: s.sinRepartidor.no }
+      : { cents: s.sinRepartidor.precioCents, precio: usd(s.sinRepartidor.precioCents), programar: s.sinRepartidor.programar, hastaDia: new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(s.sinRepartidor.hastaDia)) } };
+}
+/* 9w-12i2 (B5) · Por qué cancelar es gratis ahora y lo que costará después (las cifras y la hora, del servidor). */
+function porQueGratis(c: SeguimientoMandao["cancelar"]): Bi | null {
+  if (!c.se || c.cargoCents || !c.gratis || !c.cargoLuegoCents) return null;
+  const luego = usd(c.cargoLuegoCents);
+  if (c.gratis === "minutos" && c.gratisHasta) {
+    const h = (loc: string) => NY(c.gratisHasta!, { hour: "numeric", minute: "2-digit", hour12: true }, loc);
+    return { es: `Un repartidor ya lo aceptó. Cancelar es gratis hasta las ${h("es-US")}; después cuesta ${luego}, entero para el repartidor.`,
+      en: `A driver already accepted. Canceling is free until ${h("en-US")}; after that it costs ${luego}, all for the driver.` };
+  }
+  return { es: `Un repartidor ya lo aceptó, pero todavía no va hacia la recogida: cancelar es gratis. Cuando vaya en camino, cuesta ${luego}, entero para el repartidor.`,
+    en: `A driver already accepted, but isn't heading to the pickup yet: canceling is free. Once they're on the way, it costs ${luego}, all for the driver.` };
 }
 
 /* La hora de Nueva York (las cinco ciudades están en el Este): «2026-12-06» y 12 → de 12:00 a 14:00 de ese día, en UTC. Sirve a la app y al link. */

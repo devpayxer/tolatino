@@ -39,7 +39,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
 async function inicio(userId: string, ciudadId: string, ciudad: string, antes: string | null = null): Promise<Inicio> {
   const [g, t, ant, dirs, flag, lista, modo] = await Promise.all([
     tuGente(userId), tusMandaos(userId), antes ? mandaosAnteriores(userId, antes) : Promise.resolve(null), misDirecciones(userId),
-    db().query<{ on: boolean }>(`select flag_en_ciudad('reparto.mandao', $1) as on`, [ciudadId]),
+    db().query<{ on: boolean; gratis: number }>(`select flag_en_ciudad('reparto.mandao', $1) as on, cfg_int('mandao_cancelar_gratis_min') as gratis`, [ciudadId]),
     db().query<{ id: string; items: Lista["items"]; max: number }>(`select id::text, items, declared_max_cents as max from shipment_prohibited_lists order by shipment_prohibited_lists.id desc limit 1`),
     Promise.resolve(pasarela.modo()),
   ]);
@@ -48,6 +48,6 @@ async function inicio(userId: string, ciudadId: string, ciudad: string, antes: s
   const L = lista.rows[0];
   return {
     gente: g.map(vistaGente), enCurso: t.enCurso.map(vistaFila), anteriores: (ant ? ant.filas : t.anteriores).map(vistaFila), siguiente: ant ? ant.siguiente : t.siguiente, semanas: t.cadaSemana.map(vistaSemana),
-    lista: L ? { id: L.id, items: L.items, maxCents: L.max } : null, miDireccion: d ? { id: d.id, calle: d.street } : null, ciudad, ciudadId, encendido: !!flag.rows[0]?.on, pago,
+    lista: L ? { id: L.id, items: L.items, maxCents: L.max } : null, miDireccion: d ? { id: d.id, calle: d.street } : null, ciudad, ciudadId, encendido: !!flag.rows[0]?.on, pago, cancelGratisMin: Number(flag.rows[0]?.gratis ?? 0),
   };
 }

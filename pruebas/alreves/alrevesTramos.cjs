@@ -95,6 +95,10 @@ async function base() {
     ok(!(await E.moverTramo({ userId: otroUsuario, papel: 'requester' }, m1.id, 'cancelled', { nota: 'x' })).ok, 'otra persona no cancela un Mandao ajeno');
     // 9w-11s (0277) · Con el repartidor en camino, quien pide un Mandao cancela solo con el cargo de la cancelación ya cobrado (mandao-cliente.ts ›
     // cancelarMandao lo cobra antes; aquí se siembra cobrado, con los triggers apagados, como lo dejaría cobrarAlRepartidor).
+    // 9w-12i2 (B5) · Pasados los minutos gratis desde que aceptó, y con el repartidor en la recogida (se acercó): ahí sí cuesta.
+    await atrasar(`update delivery_legs set accepted_at = now() - interval '5 minutes' where id = $1::bigint`, [m1.id]);
+    await atrasar(`update driver_profiles p set last_geom = l.pickup, last_point_at = now(), online = true from delivery_legs l where l.id = $1::bigint and p.user_id = $2::uuid`, [m1.id, uIndep]);
+    ok((await v1(`select mandao_cancel_cobra($1::bigint) as c`, [m1.id])).c > 0, 'pasados los minutos gratis y acercándose, cancelar cuesta (9w-12i2)');
     ok(!(await E.moverTramo({ userId: pide, papel: 'requester' }, m1.id, 'cancelled', { nota: 'Ya lo recogí yo' })).ok, 'cancelar con el repartidor en camino sin cobrar la cancelación, no (9w-11s)');
     await atrasar(`insert into leg_charges (leg_id, kind, city_id, operation_id, payer_user, quote_id, amount_cents, driver_cents, platform_cents, transfer_group, idem_key, status, pi, driver_user, held_at, captured_at, simulated)
       select l.id, 'cancel', l.city_id, l.operation_id, $2::uuid, l.quote_id, 300, 300, 0, 'leg-' || l.id, 'prueba-cancel-' || l.id, 'captured', 'pi_sim_prueba_cancel_' || l.id, $3::uuid, now(), now(), true
@@ -380,7 +384,7 @@ async function base() {
 }
 
 // ── B. Los guardianes ──
-const MIG = 'packages/db/migrations/0270_envios_mandao_tramos.sql', ATAR = require('../lib/ultima-fn.cjs').archivoUltimaFn('tramo_atar_cotizacion'), M71 = 'packages/db/migrations/0271_despacho_tramos.sql', LE = 'apps/web/lib/reparto-envios.ts', TE = 'apps/web/lib/repartidor-terminos.ts';
+const MIG = 'packages/db/migrations/0270_envios_mandao_tramos.sql', ATAR = require('../lib/ultima-fn.cjs').archivoUltimaFn('tramo_atar_cotizacion'), SA = require('../lib/ultima-fn.cjs').archivoUltimaFn('shipments_antes'), M71 = 'packages/db/migrations/0271_despacho_tramos.sql', LE = 'apps/web/lib/reparto-envios.ts', TE = 'apps/web/lib/repartidor-terminos.ts';
 // 9w-12e · delivery_legs_antes la redefine 0286 (la retención del viaje): los casos que la rompen van a su ÚLTIMA definición.
 const LA = require('../lib/ultima-fn.cjs').archivoUltimaFn('delivery_legs_antes');
 const ANCLA = 'const ENTORNO = process.env.TOLATINO_ENTORNO ?? "pruebas";';
@@ -424,14 +428,14 @@ const casos = [
   ['linkUnaAccion', 'el código marca la acción a mano', LE, ANCLA, extra("update shipment_links set acted_at = now(), action = 'address' where id = $1"), true],
   ['linkUnaAccion', 'el link de seguimiento actúa', MIG, "  if k.role <> 'counterpart' then raise exception 'link: este link solo sigue el envío'; end if;\n", '', true],
   ['linkUnaAccion', 'control: el código revoca', LE, ANCLA, extra('update shipment_links set revoked_at = now() where id = $1'), false],
-  ['envioConProhibidosAceptados', 'la base sin exigir la lista vigente', MIG, "    if lista.id is null or new.prohibited_list_id is distinct from lista.id then raise exception 'envio: sin aceptar la lista de prohibidos vigente'; end if;\n", '', true],
+  ['envioConProhibidosAceptados', 'la base sin exigir la lista vigente', SA, "    if lista.id is null or new.prohibited_list_id is distinct from lista.id then raise exception 'envio: sin aceptar la lista de prohibidos vigente'; end if;\n", '', true],
   ['envioConProhibidosAceptados', 'el valor declarado hasta $500', MIG, '  declared_cents       integer not null default 0 check (declared_cents between 0 and 10000),', '  declared_cents       integer not null default 0 check (declared_cents between 0 and 50000),', true],
   ['envioConProhibidosAceptados', 'el servidor sin «Acepto»', LE, 'if (a.acepto !== true || !ID.test(String(a.lista ?? ""))) return no(', 'if (!ID.test(String(a.lista ?? ""))) return no(', true],
   ['envioConProhibidosAceptados', 'el interruptor encendido de fábrica', MIG, "  ('reparto.mandao', false, true,", "  ('reparto.mandao', true, true,", true],
-  ['envioConProhibidosAceptados', 'la hora de la aceptación que manda el cliente', MIG, '    new.prohibited_accepted_at := now();\n', '', true],
-  ['envioConProhibidosAceptados', 'la base sin el interruptor', MIG, "    if not flag_en_ciudad(case new.service when 'envio' then 'reparto.envios' else 'reparto.mandao' end, new.city_id) then", '    if false then', true],
+  ['envioConProhibidosAceptados', 'la hora de la aceptación que manda el cliente', SA, '    new.prohibited_accepted_at := now();\n', '', true],
+  ['envioConProhibidosAceptados', 'la base sin el interruptor', SA, "    if not flag_en_ciudad(case new.service when 'envio' then 'reparto.envios' else 'reparto.mandao' end, new.city_id) then", '    if false then', true],
   ['envioConProhibidosAceptados', 'control: el servidor lee la lista', LE, ANCLA, extra('select items from shipment_prohibited_lists order by id desc limit 1'), false],
-  ['fotoDeEnvioPrivada', 'la foto de lo que se manda, pública', MIG, "      if m.id is null or not m.private or m.url not like 'privado/e/%' or m.owner_kind <> 'delivery' or m.status <> 'visible' or m.uploaded_by is distinct from new.requested_by then", '      if m.id is null or m.uploaded_by is distinct from new.requested_by then', true],
+  ['fotoDeEnvioPrivada', 'la foto de lo que se manda, pública', SA, "      if m.id is null or not m.private or m.url not like 'privado/e/%' or m.owner_kind <> 'delivery' or m.status <> 'visible' or m.uploaded_by is distinct from new.requested_by then", '      if m.id is null or m.uploaded_by is distinct from new.requested_by then', true],
   ['fotoDeEnvioPrivada', 'la foto de la prueba fuera de privado/e/', M71, "    if m.id is null or not m.private or m.url not like 'privado/e/%' or m.owner_kind <> 'delivery' or m.status <> 'visible' or m.uploaded_by is distinct from new.actor_id then", "    if m.id is null or not m.private or m.owner_kind <> 'delivery' or m.status <> 'visible' or m.uploaded_by is distinct from new.actor_id then", true],
   ['fotoDeEnvioPrivada', 'las pruebas que se editan', MIG, 'create trigger delivery_leg_proofs_inmutable before update or delete on delivery_leg_proofs for each row execute function envio_solo_insercion();', '', true],
   ['fotoDeEnvioPrivada', 'el código vuelve pública una foto', TE, ANCLA_TE, extraTE('update media set private = false where id = $1'), true],

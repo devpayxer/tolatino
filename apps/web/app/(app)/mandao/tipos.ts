@@ -13,6 +13,7 @@ export type Inicio = {
   gente: Gente[]; enCurso: FilaMandao[]; anteriores: FilaMandao[]; siguiente: string | null; semanas: Semana[]; lista: Lista | null;
   miDireccion: { id: string; calle: string } | null; ciudad: string; ciudadId: string; encendido: boolean;
   pago: { modo: "stripe" | "simulador"; pk: string | null; tarjetas: Tarjeta[] } | null;
+  cancelGratisMin: number;   // 9w-12i2 · Configuración › Repartidor (mandao_cancelar_gratis_min): los minutos gratis para cancelar tras aceptar
 };
 /* Lo que la pantalla enseña de una cotización: las líneas ya redondas y en palabras, y el total que dijo el servidor (con la propina que se eligió). */
 export type Linea = { k: string; es: string; en: string; cents: number; sub?: Bi | null };
@@ -29,7 +30,7 @@ export type Entrada = {
   topeVistoCents: number | null;   // 9w-12h2 · el tope que vio con «la pone la otra persona» (el servidor lo vuelve a calcular)
   nota: string;   // 9w-12c · «Detalle para el repartidor (opcional)», hasta 200 letras (lo valida el servidor)
 };
-export type Pedido = { ok: true; numero: string } | { ok: false; msg: Bi; precioCambio?: Cot };
+export type Pedido = { ok: true; numero: string; linkNo?: Bi } | { ok: false; msg: Bi; precioCambio?: Cot };   // linkNo (9w-12i2): pedido, pero su link no salió
 export type Seguimiento = {
   numero: string; que: string; tipo: Tipo; fase: Fase; vuelta: boolean; tramo: number; creado: string; nota: string | null;
   paraQuien: Bi; deQuien: Bi; deDonde: Bi; haciaDonde: Bi; paraTi: boolean; cuando: Bi | null; pagado: string | null; propina: string | null;
@@ -38,4 +39,10 @@ export type Seguimiento = {
   foto: string | null; calificado: { estrellas: number } | null; puedeCalificar: boolean; cancelar: { cargoCents: number; cargo: string | null } | null;
   semana: { id: string } | null; link: boolean; puedeSemana: boolean;
   retenido: boolean;   // 9w-12h2 · nadie lo tomó: ¿lo retenido en la tarjeta todavía no se soltó?
+  // 9w-12i2 · Cancelar: por qué es gratis ahora (en palabras, con la hora) y lo que costará después; se enseña ANTES de confirmar.
+  cancelarPorQue: Bi | null;
+  linkVivo: boolean;   // 9w-12i2 · el link de la otra persona abre («Quitar el link»)
+  linkNo: Bi | null;   // 9w-12i2 · su link no salió: por qué («Reenviar link»)
+  // 9w-12i2 · «Nadie lo tomó»: el precio de «Intentar de nuevo» (el mismo que pagó) y si se puede programar (hasta el día hastaDia, YYYY-MM-DD en Nueva York).
+  otraVez: { cents: number; precio: string; programar: boolean; hastaDia: string } | { no: Bi } | null;
 };

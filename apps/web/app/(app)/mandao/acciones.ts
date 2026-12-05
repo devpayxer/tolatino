@@ -2,7 +2,7 @@
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { misDirecciones } from "@/lib/direcciones";
 import { llamadaDisponible, pedirLlamada } from "@/lib/llamada";
-import { agregarContacto, cancelarMandao, calificarMandao, cotizarMandao, linkParaCompartir, mandarLink, pedirMandao, quitarCadaSemana, repetirCadaSemana, repetirMandao, type BorradorMandao, type PedidoMandao } from "@/lib/mandao-cliente";
+import { agregarContacto, cancelarMandao, calificarMandao, cotizarMandao, linkParaCompartir, mandarLink, pedirMandao, programarMandao, quitarCadaSemana, reintentarMandao, repetirCadaSemana, repetirMandao, revocarLinkMandao, type BorradorMandao, type OtraVez, type PedidoMandao } from "@/lib/mandao-cliente";
 import { vistaCot, ventanaISO } from "@/lib/mandao-vista";
 import { dentroDelTope } from "@/lib/topes";
 import { ubicacion } from "@/lib/ubicacion";
@@ -70,7 +70,8 @@ export async function mPedir(e: Entrada): Promise<Pedido> {
     topeVistoCents: Number.isInteger(e.topeVistoCents) ? Number(e.topeVistoCents) : null, nota: typeof e.nota === "string" ? e.nota.slice(0, 400) : null,
     repetir: !!e.semana && e.cuando === "later", clave: UU.test(String(e.clave ?? "")) ? e.clave : uuid() };
   const r = await pedirMandao(u.id, p);
-  if (r.ok) return { ok: true, numero: r.numero };
+  // 9w-12i2 · El Mandao quedó pedido pero su link no salió (el tope de SMS se llenó entre el chequeo y el link): se dice por qué (guardián mandaoLinkNoSalio).
+  if (r.ok) return { ok: true, numero: r.numero, ...(r.linkNo ? { linkNo: r.linkNo } : {}) };
   return { ok: false, msg: r.msg, ...("recotizar" in r && r.recotizar ? { precioCambio: vistaCot(r.recotizar) } : {}) };
 }
 export async function mCancelar(numero: string, cargoVistoCents: number): Promise<{ ok: true; msg: Bi } | { ok: false; msg: Bi }> {
@@ -106,6 +107,31 @@ export async function mReenviar(numero: string): Promise<{ ok: true } | { ok: fa
   if (!u) return SIN;
   if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
   return mandarLink(u.id, numero);
+}
+/* 9w-12i2 · «Nadie lo tomó»: «Intentar de nuevo» y «Programarlo» con el precio que la pantalla enseñó (el servidor lo vuelve a decir; otro = se rechaza con
+   el de ahora). Si el banco pide verificar, `verificar` abre la hoja y la pantalla vuelve a llamar igual (la misma llave: no cobra dos veces). */
+type Otra = { ok: true; verificar?: unknown } | { ok: false; msg: Bi; precioCents?: number };
+const otra = (r: OtraVez): Otra => (r.ok ? { ok: true, ...(r.verificar ? { verificar: r.verificar } : {}) } : { ok: false, msg: r.msg, ...(r.precioCents != null ? { precioCents: r.precioCents } : {}) });
+export async function mReintentar(numero: string, precioVistoCents: number): Promise<Otra> {
+  const u = await quien();
+  if (!u) return SIN;
+  if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
+  return otra(await reintentarMandao(u.id, numero, Math.trunc(Number(precioVistoCents))));
+}
+export async function mProgramar(numero: string, dia: string, hora: number, precioVistoCents: number): Promise<Otra> {
+  const u = await quien();
+  if (!u) return SIN;
+  if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
+  const v = ventanaISO(String(dia ?? ""), Math.trunc(Number(hora)));
+  if (!v) return no("Escoge el día y la hora.", "Pick the day and time.");
+  return otra(await programarMandao(u.id, numero, v, Math.trunc(Number(precioVistoCents))));
+}
+/* 9w-12i2 · «Quitar el link»: el link de la otra persona deja de abrir (con confirmación en la pantalla). */
+export async function mRevocarLink(numero: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  const u = await quien();
+  if (!u) return SIN;
+  if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
+  return revocarLinkMandao(u.id, numero);
 }
 export async function mCompartir(numero: string): Promise<{ ok: true; ruta: string } | { ok: false; msg: Bi }> {
   const u = await quien();

@@ -93,6 +93,9 @@ const t0 = Date.now();
     const [l3] = await legs(m3.numero);
     const as3 = await asignar(l3.id, otroRep);
     ok(as3.ok, 'un repartidor aceptó (va en camino)');
+    // 9w-12i2 (B5) · Los primeros minutos tras aceptar cancelar es gratis (mdo9w12i2 lo prueba): pasados, con el repartidor en la recogida, cuesta.
+    await X.atrasar(`update delivery_legs set accepted_at = now() - interval '5 minutes' where id = $1::bigint`, [l3.id]);
+    await X.punto(uOtroRep, P.norte);
     const gratis = await M.cancelarMandao(pide, m3.numero, 0, X.randomUUID());
     ok(!gratis.ok && gratis.cargoCents === 300 && /\$3,/.test(gratis.msg.es), `con el repartidor en camino no es gratis: «${gratis.ok ? '' : gratis.msg.es}»`);
     const x3 = await M.cancelarMandao(pide, m3.numero, 300, X.randomUUID());
@@ -152,7 +155,9 @@ const t0 = Date.now();
     ok((await asignar(l6.id, otroRep)).ok, 'un repartidor aceptó el Mandao con detalle');
     const t6 = await E.tramoDelRepartidor(uOtroRep, l6.id), t6otro = await E.tramoDelRepartidor(uIndep, l6.id);
     ok(t6?.nota === NOTA && !t6otro?.nota, 'el detalle lo ve el repartidor del tramo (y nadie más)');
-    ok((await M.cancelarMandao(pide, m6.numero, 300, X.randomUUID())).ok && !(await E.tramoDelRepartidor(uOtroRep, l6.id))?.nota, 'cancelado, el repartidor ya no ve el detalle');
+    // 9w-12i2 (B5) · Recién aceptado, cancelar es gratis los primeros minutos: con el cargo que dice el servidor ahora.
+    const cargo6 = (await M.seguimientoMandao(pide, m6.numero)).cancelar.cargoCents;
+    ok((await M.cancelarMandao(pide, m6.numero, cargo6, X.randomUUID())).ok && !(await E.tramoDelRepartidor(uOtroRep, l6.id))?.nota, 'cancelado, el repartidor ya no ve el detalle');
 
     // La foto de lo que mandas: atada a su operación al pedir; la que ningún Mandao tomó sale del almacén a las 24 horas.
     const f1 = await X.foto(pide, { op: 'mandao' }), f2 = await X.foto(pide, { op: 'mandao', antes: '25 hours' }), f3 = await X.foto(pide, { op: 'mandao', antes: '2 hours' });
@@ -224,6 +229,8 @@ const t0 = Date.now();
       const [l] = await legs(r.numero);
       const as = await asignar(l.id, otroRep);
       if (!as.ok) throw new Error(`asignar: ${as.msg?.es}`);
+      // 9w-12i2 (B5) · Pasados los minutos gratis tras aceptar (el repartidor ya está en la recogida): cancelar cuesta.
+      await X.atrasar(`update delivery_legs set accepted_at = now() - interval '5 minutes' where id = $1::bigint`, [l.id]);
       H.alRetener = sinRespuesta;
       const x = await M.cancelarMandao(pide, r.numero, 300, X.randomUUID());
       H.alRetener = null;
