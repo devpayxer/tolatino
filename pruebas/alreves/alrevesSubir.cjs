@@ -22,11 +22,15 @@
 //      sola antes de la parte local; y el motivo de una excepción del al revés (alreves9bfusion, alreves9u2) sale entero (guardián alrevesDiceLaExcepcion); (4) una
 //      migración que añade una columna de nota arrastra nota9u2 y alreves9u2, y toda columna de nota de una tabla que sale en «Descargar mis datos» está en «notas»
 //      del mapa de datos (guardián columnaDeNotaClasificada). Los casos con un 5.º elemento corren ESE guardián en vez de subidaConHerramienta.
+// 5 dic (decisión BF, «revisión del proceso 2») · Tres clases de tiempo perdido, cada una con su parte de subidaConHerramienta (5c): las migraciones pendientes a la base
+//      local antes de correr pruebas aquí, las suites al revés que nombran lo tocado en la parte local, y --repaso tras una parte de «al revés» roja con su RESULTADOS.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync, spawnSync } = require('child_process');
 const R = ENT.RAIZ, G = 'subidaConHerramienta', S = 'scripts/ci/subir.mjs', Y = '.github/workflows/ci.yml', D = 'infra/pruebas/deploy.sh';
 // 24 nov (decisión AU) · El repaso: la línea RESULTADOS del corredor y la puerta de producción, que no acepta cadenas.
 const CO = 'pruebas/correr.mjs', RL = 'pruebas/lib/resultados.cjs', CR = 'scripts/ci/corrida.mjs', PR = 'scripts/produccion/promover.sh';
+// 5 dic (decisión BF) · La base local de las pruebas (la referencia de las migraciones) y el archivo de los guardianes (la forma que lee subir.mjs).
+const BS = 'pruebas/servir/base.sh', GR = 'guardianes/run.mjs';
 const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;
 // Los nombres de la lista de documentos de trabajo, sacados de alcance.mjs (escritos aquí, ciSoloDocumentos diría que esta prueba los lee).
 const DOCS = [...(/export const DOCUMENTOS = Object\.freeze\(\[([\s\S]*?)\]\);/.exec(fs.readFileSync(path.join(R, 'scripts/ci/alcance.mjs'), 'utf8'))?.[1] ?? '').matchAll(/"([^"]+)"/g)].map((m) => m[1]);
@@ -130,7 +134,7 @@ const casos = [
   [S, 'if (j.conclusion === "success" && x.r.rojas.length) return no(', 'if (false) return no(', 'una parte VERDE de R1 cuyo RESULTADOS trae rojas'],
   [S, 'if (run.status !== "completed" || run.conclusion !== "failure") return no(`terminó', 'if (run.status !== "completed") return no(`terminó', 'R1 en verde'],
   [S, '    if (!rama || run.head_branch !== rama) return no(`de la rama ${run.head_branch}, no de ${rama}`);\n    if (run.event !== "workflow_dispatch")', '    if (run.event !== "workflow_dispatch")', 'R1 de otra rama'],
-  [S, '    if (ajeno) return no(', '    if (false) return no(', '«al revés» rojo en R1 → no hay repaso'],
+  [S, '    if (ajeno) return no(', '    if (false) return no(', 'una parte de «al revés» CANCELADA (aunque traiga RESULTADOS) → no hay repaso'],
   [S, 'const v = evaluarCorrida({ run: r2?.run, trabajos: r2?.trabajos, registro: r2?.registro, rama, repo, arbolHead, arbolDeRun,', 'const v = evaluarCorrida({ run: r2?.run, trabajos: r2?.trabajos, registro: r2?.registro, rama, repo, arbolHead: arbolDeRun, arbolDeRun,', 'R2 de otro árbol'],
   [S, '    if (!regOk) return no("R2: la punta a punta no corrió entera");', '    if (false) return no("R2: la punta a punta no corrió entera");', 'a R2 le falta una parte de «todas las fases»'],
   [S, '      q.rojas.forEach((t) => extra.add(t));\n    }\n    const rojas', '    }\n    const rojas', 'una roja del repaso rojo intermedio'],
@@ -334,9 +338,9 @@ const casos = [
   [S, '    pruebas: ioPruebas(),\n    limpio: () => !git("status", "--porcelain").trim(),', '    pruebas: ioPruebas(),\n    limpio: () => true,', 'antes de lanzar, las de punta a punta solo con el servidor de desarrollo de este árbol'],
   [S, '    salud: (url) => saludDe(url),', '    salud: async () => ({ ok: true, base: { ok: true, migraciones: 1 } }),', 'las pruebas de lo tocado: el servidor de este árbol y su base al día'],
   // --dirigida y --repaso.
-  [S, 'return conLocalYCI({ repo, rama, head, o, local: (ci) => antesDeLanzar({ archivos: p.archivos, head, sinLocal, ci }) });', 'return lanzarYEsperar({ repo, rama, head, o });', '--dirigida corre aquí las pruebas de lo tocado a la vez que el CI'],
-  [S, 'return conLocalYCI({ repo, rama, head, o, local: (ci) => antesDeLanzar({ archivos: r.difAHead, head, primero: a.rojas, sinLocal, ci }) });', 'return lanzarYEsperar({ repo, rama, head, o });', '--repaso corre aquí las pruebas de lo tocado a la vez que el CI'],
-  [S, '    if (!(await antesDeLanzar({ archivos: r.difAHead, head, primero: a.rojas, sinLocal }))) return 1;\n    console.log(`ensayo', '    console.log(`ensayo', '--repaso --ensayo corre las locales sin lanzar nada'],
+  [S, 'return conLocalYCI({ repo, rama, head, o, local: (ci) => antesDeLanzar({ archivos: p.archivos, base: "origin/main", head, sinLocal, ci }) });', 'return lanzarYEsperar({ repo, rama, head, o });', '--dirigida corre aquí las pruebas de lo tocado a la vez que el CI'],
+  [S, 'return conLocalYCI({ repo, rama, head, o, local: (ci) => antesDeLanzar({ archivos: r.difAHead, base: A, head, primero: a.rojas, sinLocal, ci }) });', 'return lanzarYEsperar({ repo, rama, head, o });', '--repaso corre aquí las pruebas de lo tocado a la vez que el CI'],
+  [S, '    if (!(await antesDeLanzar({ archivos: r.difAHead, base: A, head, primero: a.rojas, sinLocal }))) return 1;\n    console.log(`ensayo', '    console.log(`ensayo', '--repaso --ensayo corre las locales sin lanzar nada'],
   [S, 'if (sinLocal) { io.decir("SALTADO: pruebas locales (--sin-local)"); return true; }', 'if (sinLocal) return true;', '--sin-local se dice'],
   [S, '  if (!ok) {\n    const cancelada = ci ?', '  if (false) {\n    const cancelada = ci ?', 'AY: el CI sale a la vez que las pruebas locales'],
   [S, '  if (!ok) {\n    const cancelada = ci ?', '  if (!ok && false) {\n    const cancelada = ci ?', 'antes de lanzar: con el servidor de este árbol y la e2e en rojo → no se lanza nada'],
@@ -483,6 +487,34 @@ const casos = [
   // 3 dic · el motivo de una excepción del al revés no se corta (el 3 dic «no queda un teléfono…» salió como «no qu…»).
   [A9U, 'return /^✗ excepción/.test(l) ? l : l.slice(0, 200);', 'return l.slice(0, 200);', 'corta a 200 caracteres salvo una línea', 'alrevesDiceLaExcepcion'],
   [A9F, 'motivoDeOtraCosa(r.txt)', '(r.txt.match(/✗ .*/) || [r.txt.slice(-200)])[0].slice(0, 200)', 'corta a mano la línea ✗', 'alrevesDiceLaExcepcion'],
+  // 5 dic (decisión BF, «revisión del proceso 2») · (1) las migraciones pendientes a la base local antes de correr pruebas aquí (relation "mandao_contacts" does not
+  //      exist: la 0277 sin aplicar); (2) las suites al revés que nombran lo tocado (su ruta entera, o el guardián cambiado de guardianes/run.mjs) entran a la parte
+  //      local (alreves9vc, que muta pruebas/lib/puertos.cjs, salió roja en el CI 20 min después); (3) --repaso acepta una parte de «al revés» roja con su RESULTADOS.
+  [S, '  try { mg = await io.migrar(); } catch (e) { mg = no(motivoDe(e)); }\n', '  mg = { ok: true, migraciones: [] };\n', 'migracionesAntesDeProbar: pruebasAqui aplica las migraciones pendientes'],
+  [S, '    migrar: () => migrarBaseLocal(),\n', '    migrar: async () => ({ ok: true, migraciones: [], semillas: [] }),\n', 'migracionesAntesDeProbar: pruebasAqui aplica las migraciones pendientes'],
+  [S, '  if (!di(lm.ok, lm.linea)) return false;', '  di(lm.ok, lm.linea);', 'migracionesAntesDeProbar: pruebasAqui aplica las migraciones pendientes'],
+  [S, 'export const ORDEN_MIGRAR = Object.freeze(["packages/db/migrar.sh", "pruebas/fakecompose.sh", "x"]);', 'export const ORDEN_MIGRAR = Object.freeze(["packages/db/migrar.sh", "infra/produccion/compose.sh", "x"]);', 'el MISMO camino que pruebas/servir/base.sh'],
+  [S, 'export const ORDEN_MIGRAR = Object.freeze(["packages/db/migrar.sh", "pruebas/fakecompose.sh", "x"]);', 'export const ORDEN_MIGRAR = Object.freeze(["packages/db/migrar.sh", "--semilla-pruebas", "pruebas/fakecompose.sh", "x"]);', 'la semilla de pruebas se llama desde fuera del sandbox', 'semilla'],
+  [S, '  const args = [...ORDEN_MIGRAR], p = correr(args, env)', '  const args = ["packages/db/migrar.sh", "--verificar", "pruebas/fakecompose.sh", "x"], p = correr(args, env)', 'migrarBaseLocal lanza migrar.sh con bash desde la raíz y el entorno de este proceso'],
+  [BS, 'bash "$RAIZ/packages/db/migrar.sh" "$RAIZ/pruebas/fakecompose.sh" x\n', 'bash "$RAIZ/packages/db/migrar.sh" "$RAIZ/pruebas/otra.sh" x\n', 'el MISMO camino que pruebas/servir/base.sh'],
+  [S, 'spawnSync("bash", args, { cwd: RAIZ, env, encoding', 'spawnSync("bash", args, { cwd: RAIZ, env: { ...env, PRUEBAS_DB_CONT: "tlprueba-db-1" }, encoding', 'migrarBaseLocal lanza migrar.sh con bash desde la raíz y el entorno de este proceso'],
+  [S, '`CORRIÓ: la base local tiene todas las migraciones${sem}`', '`CORRIÓ: base local lista${sem}`', 'migracionesAntesDeProbar: dice «CORRIÓ: apliqué N migración(es)'],
+  [S, 'const m = Array.isArray(r.migraciones) ? r.migraciones : null,', 'const m = Array.isArray(r.migraciones) ? r.migraciones : [],', 'migracionesAntesDeProbar: dice «CORRIÓ: apliqué N migración(es)'],
+  [S, '  for (const { prueba, por } of alRevesQueNombran({ archivos, catalogo, buscar, guardianes })) pon(prueba, por);\n', '', 'alRevesQueNombranLoTocado: la parte local (seleccionDirecta) suma'],
+  [S, 'x !== RUTA_GUARDIANES && !DOC.has(x))', '!DOC.has(x))', 'alRevesQueNombranLoTocado: entra la suite al revés que trae la ruta ENTERA'],
+  [S, '    for (const r of hallar(f)) { const t = porArchivo.get(r); if (t && t.archivo !== f) out.push({ prueba: t, por: `nombra ${f}` }); }', '    for (const r of hallar(f.split("/").pop())) { const t = porArchivo.get(r); if (t && t.archivo !== f) out.push({ prueba: t, por: `nombra ${f}` }); }', 'alRevesQueNombranLoTocado: entra la suite al revés que trae la ruta ENTERA'],
+  [S, 'export const agujasDeGuardian = (g) => (', 'export const agujasDeGuardian = (g) => [g] || (', 'alRevesQueNombranLoTocado: entra la suite al revés que trae la ruta ENTERA'],
+  [S, '      const g = await io.guardianes(base, head);\n', '      const g = { nombres: [], fuera: 0 };\n', 'alRevesQueNombranLoTocado: la parte local (seleccionDirecta) suma'],
+  [S, 'lineasDelDiff(git("diff", "-U0", "--no-renames", base, head, "--", RUTA_GUARDIANES))', 'lineasDelDiff(git("diff", "-U0", "--no-renames", "origin/main", head, "--", RUTA_GUARDIANES))', 'alRevesQueNombranLoTocado: la parte local (seleccionDirecta) suma'],
+  [S, 'local: (ci) => antesDeLanzar({ archivos: r.difAHead, base: A, head,', 'local: (ci) => antesDeLanzar({ archivos: r.difAHead, base: "origin/main", head,', 'alRevesQueNombranLoTocado: la parte local (seleccionDirecta) suma'],
+  [S, '      if (actual) { dueno[i] = actual; if (L[i] === "  },") actual = null; continue; }', '      if (actual) { dueno[i] = actual; continue; }', 'BF 2: cada línea cambiada de guardianes/run.mjs'],
+  [GR, '  sinNodeModulesEnGit() {', '  async sinNodeModulesEnGit() {', 'cada guardián es «  nombre() {» … «  },»'],
+  [S, ' && !verde(j) && !parteAlRevesRoja(j));', ' && !verde(j) && !esParteAlReves(j));', 'repasoTrasAlReves: el repaso acepta una parte de «al revés» ROJA solo con'],
+  [S, '      if (!x.r.completa) return no(`«${n}»: RESULTADOS dice completa:false (no todas sus suites', '      if (false) return no(`«${n}»: RESULTADOS dice completa:false (no todas sus suites', 'repasoTrasAlReves: el repaso acepta una parte de «al revés» ROJA solo con'],
+  [S, '      if (alreves === null) return no(`«${n}» rojo: sin el catálogo', '      if (false) return no(`«${n}» rojo: sin el catálogo', 'repasoTrasAlReves: el repaso acepta una parte de «al revés» ROJA solo con'],
+  [S, ' || parteAlRevesRoja(x))', ')', 'repasoTrasAlReves: el repaso acepta una parte de «al revés» ROJA solo con'],
+  [S, '      if (ajenas.length) return no(', '      if (false) return no(', 'BF 3: una roja de «al revés» que no es suite al revés'],
+  [S, 'export const TRABAJO_ALREVES = "punta a punta · al revés";', 'export const TRABAJO_ALREVES = "punta a punta · alreves";', 'repasoTrasAlReves: TRABAJO_ALREVES es el nombre de las partes'],
 ];
 const correr = (g = G) => {
   try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); return []; }

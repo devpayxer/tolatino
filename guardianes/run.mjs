@@ -23228,6 +23228,51 @@ const guardianes = {
       if (SUBIR.PRUEBAS_DE_NOTA?.join() !== "pruebas/e2e/nota9u2.cjs,pruebas/alreves/alreves9u2.cjs") falla(G, S, 0, "una migración con una columna de nota arrastra nota9u2 y alreves9u2 (PRUEBAS_DE_NOTA)");
       else for (const f of SUBIR.PRUEBAS_DE_NOTA) if (!existsSync(f)) falla(G, S, 0, `PRUEBAS_DE_NOTA nombra ${f}, que no existe`);
     }
+    {
+      // 5c. 5 dic (decisión BF, «revisión del proceso 2») · Tres clases de tiempo perdido con la herramienta de subida; los casos prueban la lógica, esto vigila
+      // el CABLEADO (lo que lee y lanza de verdad). Al revés: alrevesSubir.
+      for (const f of ["lineaDeMigrar", "migrarBaseLocal", "aplicadasDeMigrar", "alRevesQueNombran", "guardianesDeLineas", "lineasDelDiff", "esParteAlReves"]) if (typeof SUBIR[f] !== "function") falla(G, S, 0, `exporta ${f} (BF: sus casos y este guardián la usan)`);
+      const pa = /export async function pruebasAqui\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "", ip = /export function ioPruebas\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "";
+      // (1) migracionesAntesDeProbar: una dirigida salió roja aquí con «relation "mandao_contacts" does not exist» (la 0277 sin aplicar en la base local).
+      const ib1 = pa.indexOf("await io.base()"), im1 = pa.indexOf("try { mg = await io.migrar(); } catch (e) { mg = no(motivoDe(e)); }"), it1 = pa.indexOf("await cuidarTelefonos("), is1 = pa.indexOf("await servidorListo("), ic1 = pa.indexOf("await io.correr(");
+      if (!(ib1 >= 0 && im1 > ib1 && it1 > im1 && is1 > im1 && ic1 > im1) || !pa.includes("if (!di(lm.ok, lm.linea)) return false;") || !ip.includes("    migrar: () => migrarBaseLocal(),\n"))
+        falla(G, S, 0, "migracionesAntesDeProbar: pruebasAqui aplica las migraciones pendientes (io.migrar → migrarBaseLocal) tras contestar la base y ANTES de los teléfonos, el servidor y las pruebas; si falla, no corre ninguna");
+      const mb = /export function migrarBaseLocal\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "", om = SUBIR.ORDEN_MIGRAR, bs = readFileSync("pruebas/servir/base.sh", "utf8");
+      if (!Array.isArray(om) || om.join(" ") !== "packages/db/migrar.sh pruebas/fakecompose.sh x" || !bs.includes('\nbash "$RAIZ/packages/db/migrar.sh" "$RAIZ/pruebas/fakecompose.sh" x\n'))
+        falla(G, S, 0, "migracionesAntesDeProbar: las migraciones van por el MISMO camino que pruebas/servir/base.sh (packages/db/migrar.sh con pruebas/fakecompose.sh, el contenedor de PRUEBAS_DB_CONT)");
+      if (!/spawnSync\("bash", args, \{ cwd: RAIZ, env,/.test(mb) || !mb.includes("const args = [...ORDEN_MIGRAR], p = correr(args, env)") || /produccion|docker compose|DATABASE_URL|--verificar|semilla-pruebas|SEMILLA_DIR/.test(mb))
+        falla(G, S, 0, "migracionesAntesDeProbar: migrarBaseLocal lanza migrar.sh con bash desde la raíz y el entorno de este proceso (el contenedor de PRUEBAS_DB_CONT vía fakecompose.sh); nunca otra base");
+      const L0 = SUBIR.lineaDeMigrar?.({ ok: true, migraciones: [], semillas: [] }), L1 = SUBIR.lineaDeMigrar?.({ ok: true, migraciones: ["0277_x.sql"], semillas: [] }), LF = SUBIR.lineaDeMigrar?.({ ok: false, motivo: "m" }), LN = SUBIR.lineaDeMigrar?.({ ok: true });
+      if (L0?.linea !== "CORRIÓ: la base local tiene todas las migraciones" || L1?.linea !== "CORRIÓ: apliqué 1 migración(es) pendiente(s) a la base local (0277_x.sql)" || LF?.ok !== false || !/^FALTA: /.test(LF?.linea ?? "") || LN?.ok !== false)
+        falla(G, S, 0, "migracionesAntesDeProbar: dice «CORRIÓ: apliqué N migración(es) pendiente(s) a la base local (nombres)» o «CORRIÓ: la base local tiene todas las migraciones»; si falla o no sabe qué aplicó, FALTA");
+      // (2) alRevesQueNombranLoTocado: un commit cambió pruebas/lib/puertos.cjs, aquí corrió solo alrevesRepartoAdmin y alreves9vc (que muta puertos.cjs) salió roja en el CI.
+      const sd = /export function seleccionDirecta\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "", adl2 = /export async function antesDeLanzar\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "", iol2 = /export function ioLanzar\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "";
+      if (!sd.includes("for (const { prueba, por } of alRevesQueNombran({ archivos, catalogo, buscar, guardianes })) pon(prueba, por);") || !adl2.includes("const g = await io.guardianes(base, head);") || !adl2.includes("buscar: io.buscar(head), guardianes, primero, migr: io.migr?.(head) ?? null });")
+        || !iol2.includes('guardianes: (base, head) => guardianesDeLineas(git("show", `${head}:${RUTA_GUARDIANES}`), lineasDelDiff(git("diff", "-U0", "--no-renames", base, head, "--", RUTA_GUARDIANES))),')
+        || !s.includes('antesDeLanzar({ archivos: p.archivos, base: "origin/main", head, sinLocal, ci })') || (s.match(/antesDeLanzar\(\{ archivos: r\.difAHead, base: A, head, primero: a\.rojas, sinLocal/g) ?? []).length !== 2)
+        falla(G, S, 0, "alRevesQueNombranLoTocado: la parte local (seleccionDirecta) suma las suites al revés que nombran lo tocado (alRevesQueNombran) con los guardianes que cambiaron entre la base (origin/main en --dirigida, A en --repaso) y HEAD");
+      const TXG = { "pruebas/alreves/a1.cjs": "const G = 'g1'; const PU = 'pruebas/lib/p.cjs'; node guardianes/run.mjs --solo g1", "pruebas/alreves/a2.cjs": "require('../lib/p.cjs'); guardianes/run.mjs; // guardián g1", "pruebas/e2e/e1.cjs": "'pruebas/lib/p.cjs'" };
+      const catG = Object.keys(TXG).map((f) => ({ nombre: f.split("/").pop().replace(".cjs", ""), archivo: f, carril: f.split("/")[1] })), busG = (a) => Object.keys(TXG).filter((f) => TXG[f].includes(a));
+      const qn = (archivos, guardianes = []) => (SUBIR.alRevesQueNombran?.({ archivos, catalogo: catG, buscar: busG, guardianes }) ?? []).map((x) => x.prueba.nombre).join();
+      if (qn(["pruebas/lib/p.cjs"]) !== "a1" || qn(["guardianes/run.mjs"]) !== "" || qn(["guardianes/run.mjs"], ["g1"]) !== "a1" || qn(["pruebas/lib/q.cjs"], ["g1"]) !== "")
+        falla(G, S, 0, "alRevesQueNombranLoTocado: entra la suite al revés que trae la ruta ENTERA del archivo cambiado o el guardián cambiado entre comillas / tras «--solo »; guardianes/run.mjs a secas, una ruta relativa o un comentario, no");
+      // La regla de los guardianes lee la forma de guardianes/run.mjs: cada línea con dos espacios dentro de «const guardianes = {» es «  nombre() {» o «  },». Otra forma
+      // (un «async», una flecha) dejaría líneas sin dueño o con el dueño equivocado: se avisa aquí, no en silencio.
+      {
+        const RL = readFileSync("guardianes/run.mjs", "utf8").split("\n"), i0 = RL.indexOf("const guardianes = {"), i1 = i0 < 0 ? -1 : RL.indexOf("};", i0);
+        const raras = i0 < 0 || i1 < 0 ? ["(no encuentro «const guardianes = {» … «};»)"] : RL.slice(i0 + 1, i1).map((l, k) => [l, i0 + 2 + k]).filter(([l]) => /^ {2}\S/.test(l) && !/^ {2}([A-Za-z_][A-Za-z0-9_]*\(\) \{|\},|\/\/|\/\*|\*)/.test(l) && !/^ {2}[^/]*\*\/\s*$/.test(l)).map(([l, n]) => `${n}: ${l.trim().slice(0, 40)}`);
+        if (raras.length) falla(G, "guardianes/run.mjs", 0, `alRevesQueNombranLoTocado: dentro de «const guardianes = {» cada guardián es «  nombre() {» … «  },» (si no, subir.mjs no sabe de qué guardián es una línea cambiada): ${raras.slice(0, 3).join(" · ")}`);
+      }
+      // (3) repasoTrasAlReves: --repaso 47489198925 se negó con «punta a punta · al revés · 4/8» rojo y su RESULTADOS (alreves9vc) en el registro.
+      const ad = /export function analizarDirigida\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "", rd = /async function registrosDe\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "";
+      const nAR = /\n    name: (punta a punta · al revés) · \$\{\{ matrix\.parte \}\}\/8\n/.exec(readFileSync(Y, "utf8"))?.[1];
+      if (SUBIR.TRABAJO_ALREVES !== nAR || !SUBIR.esParteAlReves?.({ name: `${nAR} · 4/8` }) || SUBIR.esParteAlReves?.({ name: `${nAR}` }) || SUBIR.esTrabajoDePruebas?.({ name: `${nAR} · 4/8` }))
+        falla(G, S, 0, `repasoTrasAlReves: TRABAJO_ALREVES es el nombre de las partes de «al revés» en ci.yml (${nAR ?? "no lo encuentro"} · n/8)`);
+      if (!/&& !verde\(j\) && !parteAlRevesRoja\(j\)\);/.test(ad) || !ad.includes("for (const j of trabajos.filter(parteAlRevesRoja)) {") || !ad.includes("const n = nombreJ(j).slice(0, 80), x = resultadosDelRegistro(registros?.[j.id]);")
+        || !/if \(!x\.ok\) return no\(`«\$\{n\}» \(rojo\): \$\{x\.motivo\}`\);/.test(ad) || !ad.includes("if (!x.r.completa) return no(`«${n}»: RESULTADOS dice completa:false (no todas sus suites") || !ad.includes("if (!x.r.rojas.length) return no(") || !ad.includes("if (alreves === null) return no(")
+        || !/const parteAlRevesRoja = \(j\) => esParteAlReves\(j\) && j\?\.status === "completed" && j\?\.conclusion === "failure";/.test(s) || !rd.includes("|| parteAlRevesRoja(x)"))
+        falla(G, S, 0, "repasoTrasAlReves: el repaso acepta una parte de «al revés» ROJA solo con su RESULTADOS completa, con rojas con nombre y suites al revés del commit de R1 (registrosDe lee su registro); cancelada, sin RESULTADOS o con otro trabajo rojo, no");
+    }
     // 6. ci.yml: cada corrida dice de qué es, y la evidencia solo sale con todo en verde, en una línea que el guion no imita.
     if (!/^run-name: "CI · \$\{\{ github\.event_name \}\}[^\n]*inputs\.alcance[^\n]*inputs\.partes[^\n]*inputs\.solo[^\n]*"$/m.test(y)) falla(G, Y, 0, "run-name: cada corrida dice evento, alcance, partes y «solo»");
     const tu = /\n  tuberia:\n[\s\S]*$/.exec(y)?.[0] ?? "";
@@ -23536,7 +23581,7 @@ const guardianes = {
     // esperar al CI; solo --ensayo del repaso corre las locales sin CI. Sin esto, un rojo local dejaba una corrida del CI de 30+ min corriendo para nada.
     const cly = /async function conLocalYCI\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
     for (const [n, c] of [["--dirigida", dg], ["--repaso", rp]]) if (!c.includes("return conLocalYCI({ repo, rama, head, o, local: (ci) => antesDeLanzar({") || !/antesDeLanzar\(\{[^\n]*, ci \}\) \}\);/.test(c) || /\blanzarYEsperar\(/.test(c)) falla(G, S, 0, `${n} corre aquí las pruebas de lo tocado a la vez que el CI (conLocalYCI con antesDeLanzar y ci), nunca lanzando el CI por otro camino (AY)`);
-    if (!rp.includes("if (!(await antesDeLanzar({ archivos: r.difAHead, head, primero: a.rojas, sinLocal }))) return 1;\n    console.log(`ensayo: lanzaría") || !/ensayo\) \{/.test(rp)) falla(G, S, 0, "--repaso --ensayo corre las locales sin lanzar nada (sin ci)");
+    if (!rp.includes("if (!(await antesDeLanzar({ archivos: r.difAHead, base: A, head, primero: a.rojas, sinLocal }))) return 1;\n    console.log(`ensayo: lanzaría") || !/ensayo\) \{/.test(rp)) falla(G, S, 0, "--repaso --ensayo corre las locales sin lanzar nada (sin ci)");
     const iLoc2 = cly.indexOf("ok = await local(ci)"), iEsp = cly.indexOf("return lanzarYEsperar({ repo, rama, head, o, ci });");
     if (iLoc2 < 0 || iEsp < iLoc2 || !cly.includes("ciParalelo({ io: ioCI({ repo, rama, head, o }) })") || !cly.includes("cancelarSiAbortan(ci)") || !cly.includes("if (!ok) return 1;") || !/finally \{ quita\(\); \}/.test(cly))
       falla(G, S, 0, "AY: conLocalYCI espera a las pruebas locales ANTES de dar por buena la corrida del CI (aunque el CI termine antes), cancela con Ctrl-C (cancelarSiAbortan) y un rojo local no sigue");

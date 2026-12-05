@@ -96,6 +96,16 @@
                                    en verde se espera al CI, y el éxito solo se declara con las dos terminadas. Ctrl-C/SIGTERM mientras corren las dos
                                    la cancela también. Antes de correr nada local, la base de pruebas contesta (pg_isready) o se levanta (dockerd,
                                    docker start); si no, «la base local de pruebas no contesta: …» y no corre ninguna.
+                                   5 dic (decisión BF, punto 1) · Con la base contestando y antes de correr nada (también en --local y en la vía
+                                   rápida): las migraciones pendientes de packages/db/migrations a la base local, por el camino de base.sh
+                                   (packages/db/migrar.sh con pruebas/fakecompose.sh, el contenedor de PRUEBAS_DB_CONT; sin la semilla de pruebas, que
+                                   el guardián «semilla» reserva al sandbox y al CI). Dice «CORRIÓ: apliqué N migración(es) pendiente(s) a la base local
+                                   (nombres)» o «CORRIÓ: la base local tiene todas las migraciones»; si falla, «FALTA: …» y no corre ninguna prueba.
+                                   5 dic (BF, punto 2) · La parte DIRECTA suma las suites al revés que nombran lo tocado: fuera de apps/ y packages/ (y
+                                   de los documentos de trabajo), la que trae la RUTA ENTERA de un archivo cambiado («pruebas/lib/puertos.cjs»); de
+                                   guardianes/run.mjs, la que nombra (entre comillas o tras «--solo ») un guardián cuyas líneas cambiaron entre la base
+                                   (origin/main en --dirigida, A en --repaso) y HEAD. Un cambio de run.mjs fuera de todo guardián no elige ninguna (lo
+                                   dice; lo cubre «al revés» entero en el CI). Con el mismo tope: lo que no cabe, «SOLO EN EL CI».
      --repaso <id> [--mas "a b"] [--ensayo]
                                    24 nov (decisión AU, «repaso corto tras una roja»): tras una dirigida roja R1 (commit A) y con el arreglo en HEAD,
                                    lanza SOLO rojas(R1) ∪ inestables(R1) ∪ rojas e inestables de las corridas no verdes posteriores a R1 en la rama
@@ -112,6 +122,10 @@
                                    con rojas, su árbol no puede ser ya el de HEAD (sin arreglo después de ella tampoco hay repaso). Una parte cancelada
                                    antes de arrancar cuenta como «corrió sin RESULTADOS». Si no, dice que toca la dirigida entera. Con --ensayo no
                                    lanza.
+                                   5 dic (decisión BF, punto 3) · R1 también vale si, además de «todas las fases», lo rojo son partes de «al revés»
+                                   («punta a punta · al revés · n/8», en failure) con su línea RESULTADOS completa y coherente, rojas con nombre y todas
+                                   suites al revés del commit de R1: sus rojas entran al repaso (y corren aquí primero). Una parte de «al revés» cancelada,
+                                   sin RESULTADOS o con uno que no se entiende, y cualquier otro trabajo rojo (build, guardianes…), siguen sin repaso.
        evidencia encadenada        --subir acepta, además de una corrida verde que cubra la propuesta, la cadena de UN eslabón R1 (dirigida roja de la
                                    rama, las condiciones de --repaso) + R2 (corrida verde de este árbol con todo lo que se le exige a una corrida:
                                    primer intento, árbol, EVIDENCIA, trabajos fijos, «al revés» entero, tubería y trabajos en verde) tal que R2.solo ⊇
@@ -672,9 +686,66 @@ export function porMigracion({ archivos = [], catalogo = [], buscar = () => [], 
   }
   return out;
 }
+/* 5 dic (decisión BF, punto 2) · «Lo tocado» que corre aquí incluye las suites al revés que nombran un archivo cambiado. Un commit cambió
+   pruebas/lib/puertos.cjs: aquí solo corrió alrevesRepartoAdmin (la que nombraba otro archivo) y alreves9vc (que MUTA puertos.cjs) salió roja en el CI 20 min
+   después. La regla (la fiable): fuera de apps/ y packages/ (esos ya entran por su aguja, agujaDe), una suite al revés entra si su texto trae la RUTA
+   ENTERA del archivo cambiado («pruebas/lib/puertos.cjs», como la escribe en sus casos para mutarlo); el nombre suelto o una ruta relativa
+   («../lib/entorno.cjs», que casi todas cargan) no cuenta. guardianes/run.mjs es la excepción: 210 de 220 suites lo nombran (lo corren), así que de él
+   cuentan los GUARDIANES que cambiaron (las líneas del diff dentro de un método de «const guardianes = {», o en el comentario que lo precede) y entra la
+   suite que nombra ese guardián entre comillas o tras «--solo » (agujasDeGuardian: «'idioma'», no la palabra suelta). Un cambio en run.mjs fuera de
+   todo guardián (el corredor, los ayudantes) no elige ninguna: lo cubre «al revés» entero en el CI (AL_REVES_ENTERO). Los documentos de trabajo
+   (DOCUMENTOS: LAUNCH, PROGRESS, REVISION…) tampoco: cambian en casi cada commit, una decena de suites los nombran y un push de solo documentos no corre
+   «al revés» ni en el CI. Lo que no cabe en el tope queda solo para el CI, como siempre (recortarLocal). Guardián subidaConHerramienta (alRevesQueNombranLoTocado); al revés: alrevesSubir. */
+export const RUTA_GUARDIANES = "guardianes/run.mjs";
+const CABEZA_GUARDIAN = /^ {2}([A-Za-z_][A-Za-z0-9_]*)\(\) \{$/;
+/** Las líneas de la CABEZA que toca un diff -U0: las añadidas o cambiadas y, de un borrado puro, la anterior y la siguiente. */
+export function lineasDelDiff(texto) {
+  const out = new Set();
+  for (const m of String(texto ?? "").matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
+    const c = Number(m[1]), n = m[2] === undefined ? 1 : Number(m[2]);
+    if (n > 0) for (let i = c; i < c + n; i++) out.add(i);
+    else { if (c > 0) out.add(c); out.add(c + 1); }
+  }
+  return [...out].sort((a, b) => a - b);
+}
+/** Los guardianes de guardianes/run.mjs (texto de la cabeza) a los que pertenecen esas líneas (1 = la primera): la del método «  nombre() {» hasta su
+    «  },» y el comentario que lo precede. → { nombres, fuera } (fuera: cuántas líneas cayeron fuera de todo guardián: el corredor, los ayudantes). */
+export function guardianesDeLineas(texto, lineas) {
+  const L = String(texto ?? "").split("\n"), dueno = new Array(L.length).fill(null);
+  const ini = L.indexOf("const guardianes = {"), fin = ini < 0 ? -1 : L.indexOf("};", ini);
+  if (ini >= 0 && fin > ini) {
+    let actual = null, pendientes = [];
+    for (let i = ini + 1; i < fin; i++) {
+      if (actual) { dueno[i] = actual; if (L[i] === "  },") actual = null; continue; }
+      const m = CABEZA_GUARDIAN.exec(L[i]);
+      if (m) { actual = m[1]; dueno[i] = actual; for (const k of pendientes) dueno[k] = actual; pendientes = []; }
+      else pendientes.push(i);
+    }
+  }
+  const nombres = new Set();
+  let fuera = 0;
+  for (const n of lineas ?? []) { const d = dueno[n - 1]; if (d) nombres.add(d); else if (n >= 1 && n <= L.length) fuera++; }
+  return { nombres: [...nombres], fuera };
+}
+/** Cómo una suite al revés nombra el guardián que ejercita: entre comillas (G = 'x', el 5.º elemento de un caso) o tras «--solo ». */
+export const agujasDeGuardian = (g) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(String(g ?? "")) ? [`'${g}'`, `"${g}"`, `\`${g}\``, `--solo ${g}`] : []);
+/** Las suites al revés que nombran lo tocado (la regla de arriba): [{ prueba, por }]. guardianes = los nombres que cambiaron en guardianes/run.mjs. */
+export function alRevesQueNombran({ archivos = [], catalogo = [], buscar = () => [], guardianes = [] }) {
+  const porArchivo = new Map(catalogo.filter((t) => t.carril === "alreves").map((t) => [t.archivo, t])), out = [];
+  const hallar = (aguja) => { try { return buscar(aguja) ?? []; } catch { return []; } };
+  for (const f of archivos.filter((x) => !/^(apps|packages)\//.test(x) && x !== RUTA_GUARDIANES && !DOC.has(x))) {
+    for (const r of hallar(f)) { const t = porArchivo.get(r); if (t && t.archivo !== f) out.push({ prueba: t, por: `nombra ${f}` }); }
+  }
+  if (archivos.includes(RUTA_GUARDIANES)) for (const g of guardianes ?? []) {
+    const vistas = new Set();
+    for (const a of agujasDeGuardian(g)) for (const r of hallar(a)) { const t = porArchivo.get(r); if (t && !vistas.has(r)) { vistas.add(r); out.push({ prueba: t, por: `ejercita el guardián ${g}, que cambió en ${RUTA_GUARDIANES}` }); } }
+  }
+  return out;
+}
 /** La parte DIRECTA de la selección (antes de --dirigida y --repaso): las de «primero» (las rojas de R1, en el repaso), las pruebas cambiadas y las
-    que nombran un archivo cambiado de apps/ o packages/. No el abanico que traen pruebas/lib, el corredor o los guardianes. */
-export function seleccionDirecta({ archivos = [], catalogo = [], buscar = () => [], primero = [], migr = null }) {
+    que nombran un archivo cambiado de apps/ o packages/. No el abanico que traen pruebas/lib, el corredor o los guardianes: de ellos, solo las al revés
+    que nombran su ruta entera o el guardián que cambió (5 dic, BF punto 2: alRevesQueNombran). */
+export function seleccionDirecta({ archivos = [], catalogo = [], buscar = () => [], primero = [], migr = null, guardianes = [] }) {
   const porNombre = new Map(catalogo.map((t) => [t.nombre, t])), porArchivo = new Map(catalogo.map((t) => [t.archivo, t])), sel = new Map();
   const pon = (t, por) => { if (!sel.has(t.nombre)) sel.set(t.nombre, { ...t, por: [] }); if (!sel.get(t.nombre).por.includes(por)) sel.get(t.nombre).por.push(por); };
   for (const n of primero) { const t = porNombre.get(n); if (t) pon(t, "roja en R1"); }
@@ -686,6 +757,7 @@ export function seleccionDirecta({ archivos = [], catalogo = [], buscar = () => 
   }
   // arreglo-t7 · Las que entran a la ruta de una pantalla cambiada (la misma regla que la dirigida).
   for (const { ruta, rutas } of quienesEntran(archivos, buscar)) for (const r of rutas) { const t = porArchivo.get(r); if (t) pon(t, `entra a ${ruta}`); }
+  for (const { prueba, por } of alRevesQueNombran({ archivos, catalogo, buscar, guardianes })) pon(prueba, por);
   for (const { prueba, por } of porMigracion({ archivos, catalogo, buscar, migr })) pon(prueba, por);
   return [...sel.values()];
 }
@@ -1082,6 +1154,15 @@ export const TRABAJO_REGRESION = "punta a punta · todas las fases";
 const OTROS_DE_PRUEBAS = /^(punta a punta · ancho|confirmación|dispositivo) /;
 const esDeRegresion = (j) => nombreJ(j) === TRABAJO_REGRESION || nombreJ(j).startsWith(`${TRABAJO_REGRESION} · `);
 export const esTrabajoDePruebas = (j) => esDeRegresion(j) || OTROS_DE_PRUEBAS.test(nombreJ(j));
+/* 5 dic (decisión BF, punto 3) · Una parte de «al revés» (pruebas/correr.mjs --grupo alreves, en partes) también imprime su línea RESULTADOS. El repaso de
+   47489198925 se negó («no falló solo por pruebas con nombre: "punta a punta · al revés · 4/8" terminó completed/failure») con alreves9vc en las rojas de
+   esa línea: tocó la dirigida entera. Una parte de «al revés» ROJA vale en R1 como una de «todas las fases»: su RESULTADOS completa y coherente, con sus
+   rojas con nombre y todas suites al revés del commit de R1; sus rojas (e inestables) entran al repaso y corren aquí primero. Cancelada, sin RESULTADOS o
+   con RESULTADOS que no se entiende, sigue sin repaso (dirigida entera); el build, los guardianes y todo lo demás, también. Guardián
+   subidaConHerramienta (repasoTrasAlReves); al revés: alrevesSubir. */
+export const TRABAJO_ALREVES = "punta a punta · al revés";
+export const esParteAlReves = (j) => new RegExp(`^${TRABAJO_ALREVES} · \\d+/\\d+$`).test(nombreJ(j));
+const parteAlRevesRoja = (j) => esParteAlReves(j) && j?.status === "completed" && j?.conclusion === "failure";
 const saltado = (j) => j?.status === "completed" && j?.conclusion === "skipped";
 const lineasDe = (texto) => String(texto ?? "").replace(/^\uFEFF/, "").split(/\r?\n/).map((l) => l.replace(/^\uFEFF?\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z /, ""));
 
@@ -1145,7 +1226,7 @@ export function analizarDirigida({ run, trabajos, registros = {}, rama, repo = R
       const malD = DISPOSITIVOS.find((d) => { const k = trabajos.filter((j) => nombreJ(j) === `dispositivo · ${d}`); return k.length !== 1 || !verde(k[0]); });
       if (malD) return no(`no falló solo por pruebas con nombre: «dispositivo · ${malD}» no está una vez y en verde (en la dirigida completa corren los 9)`);
     }
-    const ajeno = trabajos.find((j) => !esDeRegresion(j) && !/^la tubería /.test(nombreJ(j)) && !OTROS_DE_PRUEBAS.test(nombreJ(j)) && !verde(j));
+    const ajeno = trabajos.find((j) => !esDeRegresion(j) && !/^la tubería /.test(nombreJ(j)) && !OTROS_DE_PRUEBAS.test(nombreJ(j)) && !verde(j) && !parteAlRevesRoja(j));
     if (ajeno) return no(`no falló solo por pruebas con nombre: «${nombreJ(ajeno).slice(0, 60)}» terminó ${ajeno?.status}/${ajeno?.conclusion} (todo lo que no es «${TRABAJO_REGRESION}» ni «la tubería» tiene que estar en verde; AU)`);
     const fijo = faltaFijo(trabajos);
     if (fijo) return no(`no falló solo por pruebas con nombre: ${fijo}`);
@@ -1166,6 +1247,20 @@ export function analizarDirigida({ run, trabajos, registros = {}, rama, repo = R
     for (const t of rojas) { verdes.delete(t); inestables.delete(t); }
     if (!pedidas.size) return no("las partes no pidieron ninguna prueba");
     const alr = new Set(Array.isArray(alreves) ? alreves : []);
+    // 5 dic (BF, punto 3) · Las partes ROJAS de «al revés»: como las de «todas las fases», con su RESULTADOS completa y sus rojas con nombre (suites al revés).
+    const rojasAR = new Set(), inestAR = new Set();
+    for (const j of trabajos.filter(parteAlRevesRoja)) {
+      const n = nombreJ(j).slice(0, 80), x = resultadosDelRegistro(registros?.[j.id]);
+      if (!x.ok) return no(`«${n}» (rojo): ${x.motivo}`);
+      if (!x.r.completa) return no(`«${n}»: RESULTADOS dice completa:false (no todas sus suites corrieron hasta su resultado)`);
+      if (!x.r.rojas.length) return no(`«${n}» rojo sin ninguna suite roja con nombre en RESULTADOS: no se sabe qué falló`);
+      if (alreves === null) return no(`«${n}» rojo: sin el catálogo del commit de R1 no sé si sus rojas son suites al revés`);
+      const ajenas = [...x.r.rojas, ...x.r.inestables].filter((t) => !alr.has(t));
+      if (ajenas.length) return no(`«${n}»: ${ajenas.slice(0, 4).join(" ")} no es una suite al revés del commit de R1`);
+      x.r.rojas.forEach((t) => rojasAR.add(t)); x.r.inestables.forEach((t) => inestAR.add(t));
+    }
+    for (const t of rojasAR) { rojas.add(t); inestAR.delete(t); }
+    inestAR.forEach((t) => inestables.add(t));
     const repetidas = [...pedidas].filter((t) => alr.has(t));
     if (repetidas.length) return no(`«${TRABAJO_REGRESION}» corrió pruebas al revés (${repetidas.slice(0, 4).join(" ")}): las corre su carril entero (--sin-alreves)`);
     const fuera = en.solo.filter((t) => !pedidas.has(t) && !alr.has(t));
@@ -1318,7 +1413,7 @@ export function evaluarCadena({ r1, r2, intermedias = [], rama, repo = REPO, arb
        al revés del catálogo de ese commit). */
 async function registrosDe(io, trabajos) {
   const registros = {};
-  for (const j of trabajos.filter((x) => esTrabajoDePruebas(x) && !saltado(x))) { try { registros[j.id] = await io.registro(j.id); } catch { /* sin registro: RESULTADOS dirá que falta */ } }
+  for (const j of trabajos.filter((x) => (esTrabajoDePruebas(x) && !saltado(x)) || parteAlRevesRoja(x))) { try { registros[j.id] = await io.registro(j.id); } catch { /* sin registro: RESULTADOS dirá que falta */ } }
   return registros;
 }
 export async function cargarCorrida(io, run) {
@@ -1844,6 +1939,49 @@ export function correrCorredor({ nombres, url, topeMs = topeCorredorMs(), lanzar
 export const leerDatabaseUrl = (texto) => /^DATABASE_URL=(.+)$/m.exec(String(texto ?? ""))?.[1]?.trim() || null;
 export const secretosDe = (env = process.env) => env.PRUEBAS_SECRETOS || join(resolve(env.PRUEBAS_SALIDA || join(tmpdir(), "tolatino-pruebas")), "secretos.env");
 
+/* 5 dic (decisión BF, punto 1) · La base local al día ANTES de correr pruebas aquí. Una dirigida salió roja aquí con «relation "mandao_contacts" does not
+   exist»: la 0277 no estaba aplicada en la base local (una suite al revés, sin servidor de por medio) y era roja por una razón equivocada. Tras contestar la
+   base (asegurarBase) se aplican las migraciones pendientes de packages/db/migrations por el MISMO camino que pruebas/servir/base.sh: packages/db/migrar.sh
+   con pruebas/fakecompose.sh (el contenedor de PRUEBAS_DB_CONT, con la regla de base-explicita.cjs). migrar.sh aplica cada migración una sola vez (por su
+   huella) y, como en cada despliegue, las semillas de CONFIGURACIÓN de packages/db/seeds que cambiaron (configuración real, no datos de ejemplo). La semilla
+   de PRUEBAS (la otra orden de base.sh) no: el guardián «semilla» (regla 13) solo deja llamarla al despliegue del sandbox y a las bases desechables del CI;
+   abrirle una excepción para esta herramienta es una decisión del fundador (queda dicho en el informe de BF). Si algo falla, FALTA y no corre ninguna
+   prueba. Guardián subidaConHerramienta (migracionesAntesDeProbar); al revés: alrevesSubir. */
+export const ORDEN_MIGRAR = Object.freeze(["packages/db/migrar.sh", "pruebas/fakecompose.sh", "x"]);
+export const TOPE_MIGRAR_MS = 15 * 60_000;
+/** Lo que migrar.sh dice que aplicó: «[migrar] aplicando <archivo>» (migraciones) y «[migrar] semilla <archivo>» (semillas de configuración). */
+export function aplicadasDeMigrar(salida) {
+  const l = String(salida ?? "").split(/\r?\n/).map((x) => x.trim()), migraciones = [], semillas = [];
+  let ultima = null; // migrar.sh dice «aplicando X» ANTES de aplicarlo: si falla, la última que nombró es la que falló
+  for (const x of l) {
+    const m = /^\[migrar\] aplicando (\S+)$/.exec(x), se = /^\[migrar\] semilla (?!de pruebas )(\S+)$/.exec(x);
+    if (m) { migraciones.push(m[1]); ultima = m[1]; } else if (se) { semillas.push(se[1]); ultima = se[1]; }
+  }
+  return { migraciones, semillas, ultima };
+}
+/** El motivo de un migrar.sh que falló: su línea «[migrar] ✗ …» o la primera «ERROR», si no, todo el texto (motivoDe). */
+export function motivoDeMigrar(texto) {
+  const l = String(texto ?? "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+  return l.find((x) => /^\[migrar\] ✗/.test(x)) ?? l.find((x) => /\bERROR\b/.test(x)) ?? motivoDe(texto);
+}
+/** → { ok, linea } con el resultado de io.migrar() ({ ok, migraciones, semillas, motivo }). Nunca CORRIÓ de algo que no corrió. */
+export function lineaDeMigrar(r) {
+  if (!r?.ok) return { ok: false, linea: `FALTA: no pude aplicar las migraciones pendientes a la base local de pruebas (packages/db/migrar.sh con pruebas/fakecompose.sh): ${r?.motivo ?? "sin motivo"}; no corrí ninguna prueba (saldrían rojas por una razón equivocada)` };
+  const m = Array.isArray(r.migraciones) ? r.migraciones : null, se = Array.isArray(r.semillas) ? r.semillas : [];
+  if (!m) return { ok: false, linea: "FALTA: no sé qué migraciones aplicó migrar.sh a la base local de pruebas; no corrí ninguna prueba" };
+  const sem = se.length ? ` · y ${se.length} semilla(s) de configuración que cambiaron (${se.join(", ")})` : "";
+  return { ok: true, linea: m.length ? `CORRIÓ: apliqué ${m.length} migración(es) pendiente(s) a la base local (${m.join(", ")})${sem}` : `CORRIÓ: la base local tiene todas las migraciones${sem}` };
+}
+/** Lo de verdad: migrar.sh con el entorno de este proceso (PRUEBAS_DB_CONT, que lee fakecompose.sh). correr inyectable (los casos). */
+export function migrarBaseLocal({ correr = (args, env) => spawnSync("bash", args, { cwd: RAIZ, env, encoding: "utf8", timeout: TOPE_MIGRAR_MS, maxBuffer: 64 * 1024 * 1024 }), env = process.env } = {}) {
+  const args = [...ORDEN_MIGRAR], p = correr(args, env), a = aplicadasDeMigrar(p?.stdout);
+  if (p?.error || p?.status !== 0) {
+    const hechas = [...a.migraciones, ...a.semillas].filter((x) => x !== a.ultima), ya = hechas.length ? ` (antes de fallar apliqué: ${hechas.join(", ")})` : "";
+    return no(`${args.join(" ")} ${p?.error ? `no arrancó o pasó de ${TOPE_MIGRAR_MS / 60_000} min (${motivoDe(p.error)})` : `salió con ${p?.status}`}: ${motivoDeMigrar(`${p?.stderr ?? ""}\n${p?.stdout ?? ""}`)}${ya}`);
+  }
+  return { ok: true, migraciones: a.migraciones, semillas: a.semillas };
+}
+
 /** Lo que pruebasAqui lee y lanza de verdad (inyectable: los casos le dan uno de mentira, como buscarEvidencia con ioReal). */
 export function ioPruebas() {
   return {
@@ -1876,6 +2014,7 @@ export function ioPruebas() {
     correr: (o) => correrCorredor(o),
     anotar: (medidas, cortada) => anotarDuracionesLocales(medidas, { cortada }),
     base: () => asegurarBase(),
+    migrar: () => migrarBaseLocal(),
     eco: (l) => console.log(l),
     ahora: () => Date.now(),
   };
@@ -2017,6 +2156,11 @@ export async function pruebasAqui({ pruebas, cabeza = "HEAD", archivos = [], dec
   const base = await io.base();
   if (!base?.ok) return di(false, `FALTA: la base local de pruebas no contesta: ${base?.motivo ?? "sin motivo"}; no corrí ninguna prueba (saldrían rojas por una razón equivocada)`);
   di(true, base.hizo?.length ? `CORRIÓ: la base local de pruebas estaba caída y la levanté (${base.hizo.join(", ")}): contesta` : "CORRIÓ: la base local de pruebas contesta (pg_isready)");
+  // 5 dic (BF, punto 1) · Las migraciones pendientes a la base local (migrar.sh, como base.sh), antes de correr nada; si falla, ninguna prueba corre.
+  let mg;
+  try { mg = await io.migrar(); } catch (e) { mg = no(motivoDe(e)); }
+  const lm = lineaDeMigrar(mg);
+  if (!di(lm.ok, lm.linea)) return false;
   // 3 dic · Los teléfonos de prueba 570-555 (10 000): al pasar del 90 % ocupados, las pruebas que piden un número nuevo fallan por una razón equivocada. Se recrea la base
   // sola con la orden de telefono-libre.cjs (ordenRecrear) y se sigue; si no se puede contar, se dice y se sigue; si recrearla falla, ninguna prueba corre.
   if (io.telefonos) {
@@ -2070,6 +2214,7 @@ export function ioLanzar() {
     catalogo: (head) => catalogoEn(head),
     buscar: (head) => buscarEn(head),
     migr: (head) => migrEn(head),
+    guardianes: (base, head) => guardianesDeLineas(git("show", `${head}:${RUTA_GUARDIANES}`), lineasDelDiff(git("diff", "-U0", "--no-renames", base, head, "--", RUTA_GUARDIANES))),
     duraciones: (head) => duracionesParaLocal(head),
     pruebas: ioPruebas(),
     limpio: () => !git("status", "--porcelain").trim(),
@@ -2088,9 +2233,18 @@ export function decirSoloCI(decir, soloCI) { for (const t of soloCI ?? []) decir
     desarrollo de ESTE árbol con su base al día; si no, se dice («SALTADO: … (sin servidor de desarrollo de este árbol)») y no bloquea: se lanza y lo
     dice el CI. Las al revés corren igual (no usan el servidor). Con una roja aquí (o sin poder correr lo que sí se puede) no se lanza nada.
     --sin-local lo salta, y lo dice. → true si se puede lanzar. */
-export async function antesDeLanzar({ archivos, head, primero = [], sinLocal = false, io = ioLanzar(), ci = null }) {
+export async function antesDeLanzar({ archivos, base = null, head, primero = [], sinLocal = false, io = ioLanzar(), ci = null }) {
   if (sinLocal) { io.decir("SALTADO: pruebas locales (--sin-local)"); return true; }
-  const sel = seleccionDirecta({ archivos, catalogo: io.catalogo(head), buscar: io.buscar(head), primero, migr: io.migr?.(head) ?? null });
+  // 5 dic (BF, punto 2) · Con guardianes/run.mjs en lo tocado, qué guardianes cambiaron entre «base» y la cabeza (sus suites al revés entran a la parte local).
+  let guardianes = [];
+  if (base && (archivos ?? []).includes(RUTA_GUARDIANES) && io.guardianes) {
+    try {
+      const g = await io.guardianes(base, head);
+      guardianes = g?.nombres ?? [];
+      if (g?.fuera > 0) io.decir(`${RUTA_GUARDIANES} cambió también fuera de todo guardián (${g.fuera} línea(s): el corredor o sus ayudantes): las suites al revés que dependen de eso las cubre «al revés» entero en el CI`);
+    } catch (e) { io.decir(`SALTADO: no pude leer qué guardianes cambiaron en ${RUTA_GUARDIANES} (${motivoDe(e)}): sus suites al revés quedan para el CI («al revés» entero)`); }
+  }
+  const sel = seleccionDirecta({ archivos, catalogo: io.catalogo(head), buscar: io.buscar(head), guardianes, primero, migr: io.migr?.(head) ?? null });
   const r = recortarLocal(sel, io.duraciones(head), { primero });
   decirSoloCI(io.decir, r.soloCI);
   if (!r.correr.length && r.soloCI.length) { io.decir(`NO HAY: pruebas locales · ninguna cabe en el tope local (${TOPE_LOCAL.pruebas} pruebas y ${TOPE_LOCAL.seg / 60} min): todo queda para el CI (la corrida del CI sale igual)`); return true; }
@@ -2446,7 +2600,7 @@ async function cmdDirigida({ mas, sinLocal = false }) {
   if (!o) { console.log("FALTA: sin rama de trabajo no hay corrida"); return 1; }
   console.log(`dirigida COMPLETA (decisión BE): toda la punta a punta en ${PARTES_DIRIGIDA} partes, «al revés» entero y los 9 dispositivos · lo tocado: ${p.d.pruebas.map((t) => t.nombre).join(" ") || "(nada del diff nombra una prueba)"}`);
   // AV · Antes de lanzar nada en GitHub, la parte directa de la selección corre aquí (salvo --sin-local, dicho).
-  return conLocalYCI({ repo, rama, head, o, local: (ci) => antesDeLanzar({ archivos: p.archivos, head, sinLocal, ci }) });
+  return conLocalYCI({ repo, rama, head, o, local: (ci) => antesDeLanzar({ archivos: p.archivos, base: "origin/main", head, sinLocal, ci }) });
 }
 
 /* AY · Las pruebas locales y el CI a la vez: local(ci) corre las locales (y lanza el CI con ci.lanzar() cuando de verdad va a correr algo); en rojo (false)
@@ -2564,10 +2718,10 @@ async function cmdRepaso({ id, mas, ensayo, sinLocal = false }) {
   // AV · Antes de lanzar (también en el ensayo): las rojas de R1 y la parte directa de lo cambiado desde A corren aquí (salvo --sin-local, dicho).
   // Con --ensayo no se lanza nada: solo las pruebas locales (sin «ci»).
   if (ensayo) {
-    if (!(await antesDeLanzar({ archivos: r.difAHead, head, primero: a.rojas, sinLocal }))) return 1;
+    if (!(await antesDeLanzar({ archivos: r.difAHead, base: A, head, primero: a.rojas, sinLocal }))) return 1;
     console.log(`ensayo: lanzaría ${comoTexto(o)}`); return 0;
   }
-  return conLocalYCI({ repo, rama, head, o, local: (ci) => antesDeLanzar({ archivos: r.difAHead, head, primero: a.rojas, sinLocal, ci }) });
+  return conLocalYCI({ repo, rama, head, o, local: (ci) => antesDeLanzar({ archivos: r.difAHead, base: A, head, primero: a.rojas, sinLocal, ci }) });
 }
 
 /** Lo que la vía rápida de diseño imprime al final de un --subir que empujó: dónde corren las pruebas que no se esperaron. No espera esa corrida. */
@@ -3267,16 +3421,17 @@ async function casos() {
     const BASE1 = { 1: { pedidas: ["evt6c"], verdes: ["evt6c"], rojas: [] }, 2: { pedidas: ["adm7i"], verdes: [], rojas: ["adm7i"] }, 3: { pedidas: ["com5g"], verdes: ["com5g"], rojas: [] }, 4: { pedidas: ["rec1j"], verdes: ["rec1j"], rojas: [] } };
     // Una dirigida de 4 partes (alcance=regresion): los trabajos fijos y «al revés» en verde, dispositivos, confirmación y anchos saltados; por defecto
     // la parte 2 (adm7i) roja y la tubería roja.
-    const dirig = ({ id = 70, sha = SHA_A, solo = "evt6c adm7i com5g rec1j", partes = BASE1, run: rx = {}, entradas, alrevesRojo = false, cambiar = (js) => js, sinRegistro = [], registro = {}, difHead = ["apps/web/lib/eventos.ts"], intento1 } = {}) => {
+    const dirig = ({ id = 70, sha = SHA_A, solo = "evt6c adm7i com5g rec1j", partes = BASE1, run: rx = {}, entradas, alrevesRojo = false, alrevesRes = null, cambiar = (js) => js, sinRegistro = [], registro = {}, difHead = ["apps/web/lib/eventos.ts"], intento1 } = {}) => {
       const regs = {};
       const js = [JJ("alcance (todo o solo documentos)", "success", { steps: [{ name: "Las pruebas de «solo» existen (antes de arrancar los carriles)" }, { name: entradas ?? ENT(solo) }] }),
         JJ("verificación · señal rápida (tipos · guardianes · textos)"), JJ("verificación · contratos (Stripe)"), JJ("verificación · imágenes y producción como código"), JJ("verificación · base real (migraciones)"),
         JJ("tipos · build · guardianes"), JJ("seguridad · Semgrep"), JJ("web · build una vez para todos los grupos"),
-        ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => JJ(`punta a punta · al revés · ${i}/8`, alrevesRojo && i === 1 ? "failure" : "success")),
+        ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => { const j = JJ(`punta a punta · al revés · ${i}/8`, alrevesRojo && i === 1 ? (typeof alrevesRojo === "string" ? alrevesRojo : "failure") : "success"); if (i === 1 && alrevesRes !== null) regs[j.id] = alrevesRes; return j; }),
         ...[1, 2, 3, 4].map((i) => { const p = partes[i] ?? { pedidas: [], verdes: [], rojas: [] }; const j = JJ(`punta a punta · todas las fases · ${i}/4`, p.conclusion ?? (p.rojas?.length ? "failure" : "success")); if (!sinRegistro.includes(i)) regs[j.id] = registro[i] ?? RES({ pedidas: p.pedidas, verdes: p.verdes, rojas: p.rojas, ...(p.r ?? {}) }); return j; }),
         JJ("dispositivo · ${{ matrix.id }}", "skipped"), JJ("confirmación · ${{ matrix.nombre }}", "skipped"), JJ("punta a punta · ancho ${{ matrix.id }}", "skipped"), JJ("la tubería (verde si todo lo que esta corrida pide salió en verde; el resumen dice qué no corr...", "failure")];
       return { run: { id, head_sha: sha, event: "workflow_dispatch", head_branch: rama, path: ".github/workflows/ci.yml", repository: { full_name: REP }, head_repository: { full_name: REP }, status: "completed", conclusion: "failure", run_attempt: 1, ...rx }, trabajos: cambiar(js), registros: regs, difHead, ...(intento1 ? { intento1 } : {}) };
     };
+    const GUARDIANES_ROJO = (js) => js.map((j) => (j.name === "tipos · build · guardianes" ? { ...j, conclusion: "failure" } : j));
     const R2 = (solo = ["adm7i", "evt6c"], x = {}) => ({ run: run(x.run ?? {}), trabajos: x.trabajos ?? trabajos(), registro: reg(ev({ solo, entradas: { alcance: "regresion", partes: "4", solo: solo.join(" ") }, ...(x.ev ?? {}) })), arbolDeRun: ARBOL, difRunHead: [] });
     const TOT = [{ nombre: "evt6c", carril: "e2e" }, { nombre: "adm7i", carril: "e2e" }, { nombre: "com5g", carril: "e2e" }, { nombre: "rec1j", carril: "e2e" }, { nombre: "alreves9vd", carril: "alreves" }];
     const DA = [{ nombre: "evt6c", carril: "e2e", por: ["nombra lib/eventos.ts"] }];
@@ -3291,7 +3446,7 @@ async function casos() {
     ok(NO(analizarDirigida({ ...conAl, rama, repo: REP }), /no es «solo».*alreves9vd.*sin el catálogo/) && NO(C({ r1: conAl }), /no es «solo».*alreves9vd/), "R1: sin el catálogo del commit de R1, un nombre de «solo» que no pidió ninguna parte → FALTA");
     ok(NO(analizarDirigida({ ...conAl, rama, repo: REP, alreves: ["otra9x"] }), /no es «solo».*alreves9vd/), "R1: un nombre de «solo» que no es al revés en el catálogo de R1 y no lo pidió ninguna parte → FALTA");
     ok(NO(analizarDirigida({ ...dirig({ solo: "evt6c adm7i com5g rec1j alreves9vd", partes: { ...BASE1, 1: { pedidas: ["evt6c", "alreves9vd"], verdes: ["evt6c", "alreves9vd"], rojas: [] } } }), rama, repo: REP, alreves: ["alreves9vd"] }), /corrió pruebas al revés.*alreves9vd/), "R1: una suite al revés corrida en «todas las fases» (sin --sin-alreves) → FALTA");
-    ok(NO(C({ r1: { ...conAl, alreves: ["alreves9vd"], trabajos: conAl.trabajos.map((j) => (/al revés · 2\/8/.test(j.name) ? { ...j, conclusion: "failure" } : j)) } }), /no falló solo por pruebas con nombre: «punta a punta · al revés · 2\/8»/), "R1 con una al revés en «solo» y su carril rojo → no hay repaso");
+    ok(NO(C({ r1: { ...conAl, alreves: ["alreves9vd"], trabajos: conAl.trabajos.map((j) => (/al revés · 2\/8/.test(j.name) ? { ...j, conclusion: "failure" } : j)) } }), /«punta a punta · al revés · 2\/8» \(rojo\): sin la línea RESULTADOS/), "R1 con una al revés en «solo» y su carril rojo SIN su línea RESULTADOS → no hay repaso");
     ok(NO(C({ r1: dirig({ run: { conclusion: "success" } }) }), /ROJA/), "cadena: R1 en verde → no hay repaso (R1 es una dirigida ROJA)");
     ok(NO(C({ r1: dirig({ run: { head_branch: "otra" } }) }), /de la rama otra/) && NO(C({ r1: dirig({ run: { repository: { full_name: "x/y" } } }) }), /otro repositorio/) && NO(C({ r1: dirig({ run: { path: ".github/workflows/otro.yml" } }) }), /flujo/), "cadena: R1 de otra rama, otro repo u otro flujo → FALTA");
     ok(NO(C({ r1: dirig({ run: { event: "push" } }) }), /evento push/) && NO(C({ r1: dirig({ run: { run_attempt: 2 } }) }), /intento 2/), "cadena: R1 que no es a mano, o de otro intento → FALTA");
@@ -3308,7 +3463,7 @@ async function casos() {
     ok(NO(C({ r1: dirig({ cambiar: (js) => js.map((j) => (/^dispositivo/.test(j.name) ? { ...j, name: "dispositivo · pixel", conclusion: "failure" } : j)) }) }), /corrió «dispositivo/), "cadena: en R1 corrió un dispositivo (no es una dirigida de esta herramienta) → FALTA");
     ok(C({ r1: dirig({ entradas: ENT("evt6c adm7i com5g re", "") }) }).ok && NO(C({ r1: dirig({ entradas: ENT("evt6c adm7i com5g zz9otra") }) }), /no es «solo»/), "cadena: «solo» de las entradas cortado vale (sin el último nombre); uno que no coincide con lo pedido → FALTA");
     // 24 nov (revisión de bc9a893) · R1 falló SOLO por pruebas con nombre: lo demás, en verde (la letra de AU).
-    ok(NO(C({ r1: dirig({ alrevesRojo: true }) }), /no falló solo por pruebas con nombre: «punta a punta · al revés · 1\/8»/), "cadena: «al revés» rojo en R1 → no hay repaso (R1 tiene que haber fallado solo por pruebas con nombre)");
+    ok(NO(C({ r1: dirig({ alrevesRojo: true }) }), /«punta a punta · al revés · 1\/8» \(rojo\): sin la línea RESULTADOS/), "cadena: «al revés» rojo en R1 sin su línea RESULTADOS → no hay repaso (no se sabe qué falló)");
     ok(NO(C({ r1: dirig({ cambiar: (js) => js.map((j) => (/^verificación · contratos/.test(j.name) ? { ...j, conclusion: "failure" } : j)) }) }), /no falló solo por pruebas con nombre/)
       && NO(C({ r1: dirig({ cambiar: (js) => js.filter((j) => !/^seguridad /.test(j.name)) }) }), /no falló solo por pruebas con nombre: «seguridad»: 0 trabajo/), "cadena: en R1 un trabajo que no es de pruebas rojo, o un trabajo fijo que falta → FALTA");
     ok(NO(C({ r2: R2(["evt6c"]) }), /no repite las rojas de R1.*adm7i/), "cadena: R2 que no incluye una roja de R1 → FALTA");
@@ -3464,8 +3619,10 @@ async function casos() {
     ok(!b.cadena && /no repite las rojas.*com5g/.test(b.motivosCadena.join()), "cableado: una cancelada de otro evento entre R1 y R2 también cuenta");
     b = await B({ cargas: [dirig({ run: { run_attempt: 2 } }), R2()] });
     ok(!b.cadena && /intento 2/.test(b.motivosCadena.join()), "cableado: R1 llega tal cual de la API (un segundo intento no se maquilla)");
+    b = await B({ cargas: [dirig({ cambiar: GUARDIANES_ROJO }), R2()] });
+    ok(!b.cadena && /no falló solo por pruebas con nombre: «tipos · build · guardianes»/.test(b.motivosCadena.join()), "cableado: R1 llega con todos sus trabajos (uno rojo que no es de pruebas no se esconde)");
     b = await B({ cargas: [dirig({ alrevesRojo: true }), R2()] });
-    ok(!b.cadena && /no falló solo por pruebas con nombre/.test(b.motivosCadena.join()), "cableado: R1 llega con todos sus trabajos (uno rojo que no es de pruebas no se esconde)");
+    ok(!b.cadena && /«punta a punta · al revés · 1\/8» \(rojo\): sin la línea RESULTADOS/.test(b.motivosCadena.join()), "cableado: R1 llega con todos sus trabajos («al revés» rojo sin su RESULTADOS no se esconde)");
     b = await B({ cargas: [dirig({ run: { conclusion: "cancelled" } }), R2()] });
     ok(!b.cadena && !b.motivosCadena.length, "cableado: una cancelada no es candidata a R1 (solo las dirigidas rojas)");
     b = await B({ difA: [".github/workflows/ci.yml", "apps/web/lib/eventos.ts"] });
@@ -3494,8 +3651,31 @@ async function casos() {
     ok(q.ok && q.lista.map((t) => t.nombre).join() === "adm7i,com5g,evt6c" && q.extra.join() === "com5g", "repaso: las rojas de una corrida no verde posterior a R1 entran en la lista");
     q = await PR({ cargas: [dirig(), una(73, { pedidas: ["com5g"], verdes: ["com5g"], rojas: [] }, { run: { status: "in_progress", conclusion: null } })] });
     ok(NO(q, /todavía no terminó/), "repaso: una corrida de la rama posterior a R1 que no terminó → espera (no hay repaso)");
-    q = await PR({ cargas: [dirig({ alrevesRojo: true })] });
-    ok(NO(q, /no falló solo por pruebas con nombre/), "repaso: R1 que no falló solo por pruebas con nombre → no hay repaso");
+    q = await PR({ cargas: [dirig({ cambiar: GUARDIANES_ROJO })] });
+    ok(NO(q, /no falló solo por pruebas con nombre: «tipos · build · guardianes»/), "repaso: R1 que no falló solo por pruebas con nombre → no hay repaso");
+    {
+      // 5 dic (decisión BF, punto 3) · Una parte de «al revés» roja con su línea RESULTADOS vale en R1: sus rojas entran al repaso. El caso de 47489198925
+      // (la parte 4/8, alreves9vc roja, con el RESULTADOS tal como lo imprimió el registro del trabajo 145578711305).
+      const RA = (x) => RES({ pedidas: ["alreves9vd", "alreves5x"], verdes: ["alreves5x"], rojas: ["alreves9vd"], ...x });
+      const ARD = (x = {}, y = {}) => dirig({ alrevesRojo: true, alrevesRes: RA(x), ...y });
+      let a = analizarDirigida({ ...ARD(), rama, repo: REP, alreves: ["alreves9vd", "alreves5x"] });
+      ok(a.ok && a.rojas.sort().join() === "adm7i,alreves9vd" && a.verdes.sort().join() === "com5g,evt6c,rec1j", `BF 3: R1 con una parte de «al revés» roja y su RESULTADOS → vale; sus rojas se suman a las de «todas las fases» (${a.ok ? a.rojas.join(" ") : a.motivo})`);
+      const REAL = '2026-12-05T06:49:21.1987143Z RESULTADOS {"pedidas":["alreves5g","alreves9vc","alrevesllaves","medios9tflujo"],"verdes":["alreves5g","alrevesllaves","medios9tflujo"],"rojas":["alreves9vc"],"inestables":[],"completa":true}';
+      a = analizarDirigida({ ...dirig({ alrevesRojo: true, alrevesRes: `2026-12-05T06:49:21.1977105Z 28/29 defectos cazados · guardianes limpios después: sí\n${REAL}\n2026-12-05T06:49:21.2054268Z ##[error]Process completed with exit code 1.` }), rama, repo: REP, alreves: ["alreves5g", "alreves9vc", "alrevesllaves", "medios9tflujo"] });
+      ok(a.ok && a.rojas.includes("alreves9vc"), `BF 3: el registro de verdad de «punta a punta · al revés · 4/8» (47489198925) da alreves9vc como roja (${a.ok ? a.rojas.join(" ") : a.motivo})`);
+      q = await PR({ cargas: [ARD(), R2()] });
+      ok(q.ok && q.a.rojas.includes("alreves9vd") && q.lista.some((t) => t.nombre === "alreves9vd" && t.por.includes("roja en R1")), `BF 3: --repaso tras una parte de «al revés» roja: corre sus rojas (y lo tocado desde A) (${q.ok ? q.lista.map((t) => t.nombre).join(" ") : q.motivo})`);
+      ok(NO(analizarDirigida({ ...ARD({}, { alrevesRojo: "cancelled" }), rama, repo: REP, alreves: ["alreves9vd"] }), /no falló solo por pruebas con nombre: «punta a punta · al revés · 1\/8» terminó completed\/cancelled/), "BF 3: una parte de «al revés» CANCELADA (aunque traiga RESULTADOS) → no hay repaso");
+      ok(NO(analizarDirigida({ ...dirig({ alrevesRojo: true, alrevesRes: "RESULTADOS {" }), rama, repo: REP, alreves: ["alreves9vd"] }), /al revés · 1\/8» \(rojo\): la línea RESULTADOS no es JSON/) && NO(analizarDirigida({ ...dirig({ alrevesRojo: true, alrevesRes: `${RA()}\n${RA()}` }), rama, repo: REP, alreves: ["alreves9vd"] }), /2 líneas RESULTADOS/),
+        "BF 3: una parte de «al revés» roja con RESULTADOS que no se entiende (o dos) → no hay repaso");
+      ok(NO(analizarDirigida({ ...ARD({ completa: false }), rama, repo: REP, alreves: ["alreves9vd"] }), /completa:false/) && NO(analizarDirigida({ ...ARD({ verdes: ["alreves5x", "alreves9vd"], rojas: [] }), rama, repo: REP, alreves: ["alreves9vd"] }), /rojo sin ninguna suite roja con nombre/)
+        && NO(analizarDirigida({ ...ARD({ delCarril: ["guardianes limpios después: NO"] }), rama, repo: REP, alreves: ["alreves9vd"] }), /completa y una pedida no tiene resultado \(o falló el carril\)/), "BF 3: completa:false, roja sin nombre o el carril caído → no hay repaso");
+      ok(NO(analizarDirigida({ ...ARD({ pedidas: ["evt6c", "alreves5x"], rojas: ["evt6c"] }), rama, repo: REP, alreves: ["alreves9vd"] }), /evt6c no es una suite al revés del commit de R1/) && NO(analizarDirigida({ ...ARD(), rama, repo: REP }), /sin el catálogo del commit de R1/), "BF 3: una roja de «al revés» que no es suite al revés del commit de R1 (o sin el catálogo) → no hay repaso");
+      ok(NO(analizarDirigida({ ...ARD({}, { cambiar: GUARDIANES_ROJO }), rama, repo: REP, alreves: ["alreves9vd"] }), /no falló solo por pruebas con nombre: «tipos · build · guardianes»/) && NO(analizarDirigida({ ...ARD({}, { cambiar: (js) => js.map((j) => (/^web · /.test(j.name) ? { ...j, conclusion: "failure" } : j)) }), rama, repo: REP, alreves: ["alreves9vd"] }), /«web · build/),
+        "BF 3: «al revés» rojo con RESULTADOS + el build o los guardianes en rojo → no hay repaso");
+      ok(C({ r1: { ...ARD(), alreves: ["alreves9vd"] }, r2: R2(["adm7i", "evt6c", "alreves9vd"]) }).ok && NO(C({ r1: { ...ARD(), alreves: ["alreves9vd"] } }), /no repite las rojas de R1.*alreves9vd/), "BF 3: la cadena con una al revés roja en R1 exige que R2 la repita (en «solo»), como cualquier roja");
+      ok(esParteAlReves({ name: "punta a punta · al revés · 4/8" }) && !esParteAlReves({ name: "punta a punta · al revés" }) && !esParteAlReves({ name: "punta a punta · todas las fases · 4/12" }) && !esTrabajoDePruebas({ name: "punta a punta · al revés · 4/8" }), "BF 3: una parte de «al revés» es «punta a punta · al revés · n/m» (y no cambia qué es un trabajo de pruebas)");
+    }
     q = await PR({}, "x1");
     ok(NO(q, /--repaso <id/), "repaso: un id que no es un número → no hay repaso");
     q = await PR({}, 70, ["zz2x"]);
@@ -3657,6 +3837,35 @@ async function casos() {
     const dirD = dirigida({ archivos: arch, catalogo: catD, buscar: busD }).pruebas.map((t) => t.nombre).sort(), dirL = seleccionDirecta({ archivos: arch, catalogo: catD, buscar: busD }).map((t) => t.nombre).sort();
     ok(dirL.join() === "evt6c,rec1j" && dirD.includes("adm7i") && dirD.includes("com5g"), `la parte directa: las cambiadas y las que nombran un archivo cambiado de apps/ o packages/, no el abanico de pruebas/lib y guardianes (directa ${dirL.join(" ")}; dirigida ${dirD.join(" ")})`);
     ok(seleccionDirecta({ archivos: arch, catalogo: catD, buscar: busD, primero: ["adm7i"] })[0]?.nombre === "adm7i", "en el repaso, la parte directa empieza por las rojas de R1");
+    {
+      // 5 dic (decisión BF, punto 2) · Las al revés que nombran lo tocado entran a la parte local: por la ruta ENTERA del archivo (fuera de apps/ y packages/)
+      // y, de guardianes/run.mjs (que casi todas nombran), por el guardián que cambió.
+      const TX = {
+        "pruebas/alreves/alreves9vc.cjs": "const G = 'pruebasSinPuertoFijo';\nconst casos = [['pruebas/lib/puertos.cjs', 'a', 'b', 'msg']];\nexecSync('node guardianes/run.mjs --solo ' + G);",
+        "pruebas/alreves/alrevesRepartoAdmin.cjs": "const G = 'repartoAdmin'; require('../lib/puertos.cjs'); execSync('node guardianes/run.mjs');",
+        "pruebas/alreves/alrevesOtra.cjs": "// el guardián pruebasSinPuertoFijo, en un comentario sin comillas\nrequire('../lib/puertos.cjs'); execSync('node guardianes/run.mjs --solo idioma');",
+        "pruebas/e2e/srv9x.cjs": "const PU = 'pruebas/lib/puertos.cjs'; // una de punta a punta: no entra por esta regla",
+      };
+      const catQ = catalogoDe(Object.keys(TX)), busQ = (a) => Object.keys(TX).filter((f) => TX[f].includes(a));
+      const SQ = (archivos, guardianes = []) => seleccionDirecta({ archivos, catalogo: catQ, buscar: busQ, guardianes });
+      let x = SQ(["pruebas/lib/puertos.cjs"]);
+      ok(x.map((t) => t.nombre).join() === "alreves9vc" && x[0].por.join() === "nombra pruebas/lib/puertos.cjs", `BF 2: un archivo cambiado fuera de apps/ y packages/ trae las suites al revés que lo nombran por su ruta entera (alreves9vc muta pruebas/lib/puertos.cjs); no la que lo carga por una ruta relativa ni la de punta a punta (${x.map((t) => t.nombre).join(" ") || "ninguna"})`);
+      ok(alRevesQueNombran({ archivos: [D0], catalogo: catQ, buscar: () => ["pruebas/alreves/alreves9vc.cjs"] }).length === 0, `BF 2: un documento de trabajo (${D0}) no trae suites al revés (cambia en casi cada commit; un push de solo documentos no corre «al revés» ni en el CI)`);
+      ok(!SQ(["guardianes/run.mjs"]).length && !SQ(["guardianes/run.mjs", "pruebas/lib/otro.cjs"]).length, "BF 2: guardianes/run.mjs a secas (todas lo nombran) no trae ninguna suite: solo el guardián que cambió");
+      x = SQ(["guardianes/run.mjs"], ["pruebasSinPuertoFijo"]);
+      ok(x.map((t) => t.nombre).join() === "alreves9vc" && /ejercita el guardián pruebasSinPuertoFijo/.test(x[0].por.join()), `BF 2: un guardián cambiado trae las suites que lo nombran entre comillas o tras «--solo », no la que lo menciona en un comentario (${x.map((t) => t.nombre).join(" ") || "ninguna"})`);
+      ok(SQ(["guardianes/run.mjs"], ["idioma"]).map((t) => t.nombre).join() === "alrevesOtra" && !SQ(["pruebas/lib/otro.cjs"], ["pruebasSinPuertoFijo"]).length, "BF 2: «--solo idioma» cuenta; y sin guardianes/run.mjs en lo tocado, los nombres de guardianes no traen nada");
+      ok(alRevesQueNombran({ archivos: ["apps/web/lib/puertos.cjs"], catalogo: catQ, buscar: busQ }).length === 0 && alRevesQueNombran({ archivos: ["pruebas/alreves/alreves9vc.cjs"], catalogo: catQ, buscar: (a) => (a === "pruebas/alreves/alreves9vc.cjs" ? ["pruebas/alreves/alreves9vc.cjs"] : []) }).length === 0,
+        "BF 2: apps/ y packages/ siguen por su aguja (sin duplicar) y una suite no se elige a sí misma por nombrarse");
+      ok(JSON.stringify(lineasDelDiff("@@ -10,0 +11,2 @@\n+a\n+b\n@@ -20,3 +22 @@\n-x\n@@ -30,2 +29,0 @@\n-y")) === "[11,12,22,29,30]" && !lineasDelDiff("").length, "BF 2: las líneas de la cabeza de un diff -U0 (añadidas, cambiadas y, de un borrado, la anterior y la siguiente)");
+      const RUN = ["// el corredor", "const guardianes = {", "  /* de uno */", "  uno() {", "    x();", "  },", "  /* de dos */", "  dos() {", "    y();", "  },", "};", "pasada();"].join("\n");
+      const GL = (l) => { const r = guardianesDeLineas(RUN, l); return `${r.nombres.join(",")}|${r.fuera}`; };
+      ok(GL([5]) === "uno|0" && GL([3]) === "uno|0" && GL([6]) === "uno|0" && GL([7]) === "dos|0" && GL([9, 5]) === "dos,uno|0" && GL([1, 12]) === "|2" && GL([11]) === "|1",
+        `BF 2: cada línea cambiada de guardianes/run.mjs es del guardián en cuyo método (o en cuyo comentario previo) cae; fuera de «const guardianes = {», de ninguno (${[GL([5]), GL([3]), GL([7]), GL([1, 12])].join(" ")})`);
+      ok(agujasDeGuardian("idioma").join() === "'idioma',\"idioma\",`idioma`,--solo idioma" && !agujasDeGuardian("a b").length, "BF 2: un guardián se busca entre comillas o tras «--solo » (nunca la palabra suelta: «idioma» está en medio repo)");
+      const real = guardianesDeLineas(readFileSync(join(RAIZ, RUTA_GUARDIANES), "utf8"), [readFileSync(join(RAIZ, RUTA_GUARDIANES), "utf8").split("\n").findIndex((l) => l === "  subidaConHerramienta() {") + 2]);
+      ok(real.nombres.join() === "subidaConHerramienta" && real.fuera === 0, `BF 2: con el guardianes/run.mjs de verdad, una línea dentro de subidaConHerramienta es de subidaConHerramienta (${real.nombres.join() || "ninguno"})`);
+    }
     const sel = [{ nombre: "a1x", carril: "e2e", por: ["nombra x"] }, { nombre: "b1x", carril: "e2e", por: ["cambiada"] }, { nombre: "c1x", carril: "e2e", por: ["nombra y"] }, { nombre: "d1x", carril: "e2e", por: ["nombra z"] }];
     let R = recortarLocal(sel, { a1x: 200, b1x: 200, c1x: 50, d1x: 100 });
     ok(R.correr.map((t) => t.nombre).join() === "b1x,c1x,d1x" && R.soloCI.map((t) => t.nombre).join() === "a1x", `recortar: primero la cambiada, luego las más cortas; lo que no cabe queda solo para el CI (${R.correr.map((t) => t.nombre).join(" ")} | ${R.soloCI.map((t) => t.nombre).join(" ")})`);
@@ -3703,10 +3912,10 @@ async function casos() {
     // El cableado, con un io de mentira (revisión de 31e2974): pruebasAqui, correrCorredor, deMain, planear, decidirSubida y vigilar.
     const RLV = (y) => `RESULTADOS ${JSON.stringify({ pedidas: ["evt6c"], verdes: ["evt6c"], rojas: [], inestables: [], completa: true, ...y })}`;
     const ioQ = (y = {}) => {
-      const reg = { correr: [], migr: [] };
+      const reg = { correr: [], migr: [], migrar: 0 };
       return { reg, io: { url: () => "http://127.0.0.1:3199", puertos: () => true, raiz: () => raiz, servidor: () => ({ ok: true, pid: 1, cwd: "/r/t/apps/web", nodeEnv: "development", cadena: DEV }),
         migraciones: (ref) => { reg.migr.push(ref); return ref === s(3) ? 217 : 216; }, salud: async () => SAL(), paginas: () => [], texto: () => "", calentar: async () => ({ hechas: 1, lentas: [], s: 1 }),
-        correr: async (o) => { reg.correr.push(o); return { codigo: 0, salida: RLV(), pasado: false }; }, base: async () => ({ ok: true, hizo: [] }), eco: () => {}, ahora: () => 0, ...y } };
+        correr: async (o) => { reg.correr.push(o); return { codigo: 0, salida: RLV(), pasado: false }; }, base: async () => ({ ok: true, hizo: [] }), migrar: async () => { reg.migrar++; return { ok: true, migraciones: [], semillas: [] }; }, eco: () => {}, ahora: () => 0, ...y } };
     };
     const PA = async (y = {}, pruebas = [{ nombre: "evt6c", carril: "e2e", archivo: PRU }]) => { const q = ioQ(y), dichas = []; const bien = await pruebasAqui({ pruebas, cabeza: s(3), archivos: [APP], decir: (z) => dichas.push(z), io: q.io }); return { bien, dichas, reg: q.reg }; };
     const falto = (q, re) => !q.bien && q.dichas.some((z) => z.ok === false && /^FALTA/.test(z.linea) && re.test(z.linea)) && !q.dichas.some((z) => z.ok && /pruebas de lo tocado aquí \(/.test(z.linea));
@@ -3730,6 +3939,59 @@ async function casos() {
       ok(q.bien && vistos === 0 && q.dichas.every((z) => z.ok), "pruebasAqui: solo al revés → ni servidor ni salud (no lo usan): corren y CORRIÓ");
       q = await PA({ servidor: () => ({ ok: true, pid: 9, cwd: "/otra/copia/apps/web", nodeEnv: "development", cadena: DEV }) }, [{ nombre: "evt6c", carril: "e2e", archivo: PRU }, { nombre: "alrevesX", carril: "alreves", archivo: "pruebas/alreves/alrevesX.cjs" }]);
       ok(falto(q, /no este árbol/), "pruebasAqui: con alguna de punta a punta, el servidor de este árbol y su base se miran (si no, FALTA)");
+    }
+    {
+      // 5 dic (decisión BF, punto 1) · Las migraciones pendientes a la base local, tras contestar la base y antes de correr nada.
+      const orden = [];
+      q = await PA({ base: async () => { orden.push("base"); return { ok: true, hizo: [] }; }, migrar: async () => { orden.push("migrar"); return { ok: true, migraciones: [], semillas: [] }; }, servidor: () => { orden.push("servidor"); return { ok: true, pid: 1, cwd: "/r/t/apps/web", nodeEnv: "development", cadena: DEV }; },
+        correr: async (o) => { orden.push("correr"); return { codigo: 0, salida: RLV(), pasado: false, o }; } });
+      ok(q.bien && orden.join() === "base,migrar,servidor,correr" && q.dichas.some((z) => z.ok && z.linea === "CORRIÓ: la base local tiene todas las migraciones"), `BF 1: pruebasAqui aplica las migraciones pendientes tras contestar la base y ANTES del servidor y de correr; sin pendientes lo dice (${orden.join(" ")})`);
+      q = await PA({ migrar: async () => ({ ok: true, migraciones: ["0277_mandao_cliente.sql"], semillas: [] }) }, [{ nombre: "alrevesMandaoCliente", carril: "alreves", archivo: "pruebas/alreves/alrevesMandaoCliente.cjs" }]);
+      q.reg.correr.length || ok(false, "BF 1: con la migración aplicada, la prueba corre");
+      ok(q.dichas.some((z) => z.ok && z.linea === "CORRIÓ: apliqué 1 migración(es) pendiente(s) a la base local (0277_mandao_cliente.sql)") && q.reg.correr.length === 1, "BF 1: la 0277 sin aplicar se aplica y se dice «CORRIÓ: apliqué 1 migración(es) pendiente(s) a la base local (0277_mandao_cliente.sql)»; después corre (el caso de alrevesMandaoCliente, relation \"mandao_contacts\" does not exist)");
+      q = await PA({ migrar: async () => ({ ok: true, migraciones: ["0277_a.sql", "0278_b.sql"], semillas: ["zonas.sql"] }) });
+      ok(q.dichas.some((z) => z.ok && /^CORRIÓ: apliqué 2 migración\(es\) pendiente\(s\) a la base local \(0277_a\.sql, 0278_b\.sql\) · y 1 semilla\(s\) de configuración que cambiaron \(zonas\.sql\)$/.test(z.linea)), "BF 1: varias migraciones y la semilla de configuración que migrar.sh volvió a aplicar se dicen por su nombre");
+      q = await PA({ migrar: async () => ({ ok: false, motivo: "[migrar] ✗ 0277_mandao_cliente.sql: falló (ERROR: x)" }) });
+      ok(falto(q, /^FALTA: no pude aplicar las migraciones pendientes a la base local de pruebas.*0277_mandao_cliente\.sql: falló.*no corrí ninguna prueba/) && !q.reg.correr.length, "BF 1: una migración que falla → FALTA con su motivo y ninguna prueba corre");
+      q = await PA({ migrar: async () => { throw new Error("bash: no existe"); } });
+      ok(falto(q, /^FALTA: no pude aplicar las migraciones pendientes.*bash: no existe/) && !q.reg.correr.length, "BF 1: migrar.sh que no arranca → FALTA y ninguna prueba corre");
+      q = await PA({ migrar: async () => ({ ok: true }) });
+      ok(falto(q, /^FALTA: no sé qué migraciones aplicó/) && !q.reg.correr.length, "BF 1: sin saber qué aplicó → FALTA (nunca CORRIÓ de algo que no se sabe)");
+      q = await PA({ base: async () => ({ ok: false, motivo: "x" }) });
+      ok(!q.bien && q.reg.migrar === 0, "BF 1: con la base sin contestar no se intenta migrar");
+      // BF 2 · El cableado de antesDeLanzar: con guardianes/run.mjs en lo tocado y una base, pregunta qué guardianes cambiaron (io.guardianes(base, head)) y sus suites corren aquí.
+      {
+        const catG = catalogoDe(["pruebas/alreves/alreves9vc.cjs", "pruebas/alreves/alrevesOtra.cjs"]), busG = (x) => (x === "'pruebasSinPuertoFijo'" || x === "pruebas/lib/puertos.cjs" ? ["pruebas/alreves/alreves9vc.cjs"] : x === RUTA_GUARDIANES ? ["pruebas/alreves/alreves9vc.cjs", "pruebas/alreves/alrevesOtra.cjs"] : []);
+        const AG = async (archivos, base, g) => {
+          const dichas = [], vistas = [], q3 = ioQ({ correr: async (o) => { q3.reg.correr.push(o); return { codigo: 0, salida: `RESULTADOS ${JSON.stringify({ pedidas: o.nombres, verdes: o.nombres, rojas: [], inestables: [], completa: true })}`, pasado: false }; } });
+          const io = { catalogo: () => catG, buscar: () => busG, duraciones: () => ({}), pruebas: q3.io, limpio: () => true, decir: (l) => dichas.push(String(l)), guardianes: async (b, h) => { vistas.push(`${b}..${h}`); if (g instanceof Error) throw g; return g; } };
+          return { ok: await antesDeLanzar({ archivos, base, head: s(3), io }), dichas, vistas, corrio: q3.reg.correr.map((o) => o.nombres.join(" ")) };
+        };
+        let g = await AG([RUTA_GUARDIANES], s(1), { nombres: ["pruebasSinPuertoFijo"], fuera: 0 });
+        ok(g.ok && g.vistas.join() === `${s(1)}..${s(3)}` && g.corrio.join() === "alreves9vc", `BF 2: antesDeLanzar pregunta qué guardianes cambiaron entre la base y HEAD y corre aquí sus suites (${g.corrio.join() || g.dichas.join(" | ").slice(0, 200)})`);
+        g = await AG([RUTA_GUARDIANES], s(1), { nombres: [], fuera: 3 });
+        ok(g.ok && !g.corrio.length && g.dichas.some((l) => /^guardianes\/run\.mjs cambió también fuera de todo guardián \(3 línea\(s\)/.test(l)) && g.dichas.some((l) => /^NO HAY: pruebas locales/.test(l)), "BF 2: un cambio de guardianes/run.mjs fuera de todo guardián se dice (lo cubre «al revés» entero en el CI) y no elige nada");
+        g = await AG([RUTA_GUARDIANES], s(1), new Error("git diff falló"));
+        ok(g.ok && g.dichas.some((l) => /^SALTADO: no pude leer qué guardianes cambiaron en guardianes\/run\.mjs \(git diff falló\)/.test(l)), "BF 2: sin poder leer qué guardianes cambiaron, se dice SALTADO (nunca en silencio)");
+        g = await AG(["pruebas/lib/puertos.cjs"], s(1), { nombres: ["x"], fuera: 0 });
+        ok(g.ok && !g.vistas.length && g.corrio.join() === "alreves9vc", "BF 2: sin guardianes/run.mjs en lo tocado no se pregunta por guardianes; la ruta entera de pruebas/lib/puertos.cjs trae alreves9vc");
+        g = await AG([RUTA_GUARDIANES], null, { nombres: ["pruebasSinPuertoFijo"], fuera: 0 });
+        ok(!g.vistas.length && !g.corrio.length, "BF 2: sin base no hay diff que leer (no se inventa)");
+      }
+      // El cableado de verdad (migrarBaseLocal) con bash de mentira: migrar.sh con pruebas/fakecompose.sh, por el entorno de este proceso; nunca la semilla de pruebas.
+      const llamadas = [], BASH = (salidas) => (args, env) => { llamadas.push({ args, env }); return salidas.shift(); };
+      let m = migrarBaseLocal({ env: { PRUEBAS_DB_CONT: "tl-x-db" }, correr: BASH([{ status: 0, stdout: "[migrar] aplicando 0277_mandao_cliente.sql\n[migrar] semilla amenidades.sql\n[migrar] al día: 277 migraciones (1 nuevas, 1 semillas) · 3 s", stderr: "NOTICE: x" }]) });
+      ok(m.ok && m.migraciones.join() === "0277_mandao_cliente.sql" && m.semillas.join() === "amenidades.sql" && llamadas.length === 1 && llamadas[0].args.join(" ") === "packages/db/migrar.sh pruebas/fakecompose.sh x"
+        && llamadas[0].env.PRUEBAS_DB_CONT === "tl-x-db" && !llamadas.some((l) => l.args.some((x) => /semilla/.test(x)) || Object.keys(l.env).some((k) => /SEMILLA/.test(k))),
+        "BF 1: migrarBaseLocal corre packages/db/migrar.sh con pruebas/fakecompose.sh (el contenedor de PRUEBAS_DB_CONT), como base.sh, una vez, sin la semilla de pruebas, y lee lo que aplicó");
+      llamadas.length = 0;
+      m = migrarBaseLocal({ env: {}, correr: BASH([{ status: 1, stdout: "[migrar] aplicando 0277_mandao_cliente.sql", stderr: "NOTICE: y\npsql: ERROR:  relation \"x\" does not exist\n[migrar] ✗ 0277_mandao_cliente.sql: falló (ERROR: relation x). Se detiene aquí: la app sigue con lo de antes." }]) });
+      ok(!m.ok && /salió con 1: \[migrar\] ✗ 0277_mandao_cliente\.sql: falló/.test(m.motivo) && !/antes de fallar/.test(m.motivo), `BF 1: si migrar.sh falla, su línea «[migrar] ✗ …» es el motivo (${m.motivo})`);
+      m = migrarBaseLocal({ env: {}, correr: BASH([{ status: 1, stdout: "[migrar] aplicando 0276_a.sql\n[migrar] aplicando 0277_b.sql", stderr: "[migrar] ✗ 0277_b.sql: falló" }]) });
+      ok(!m.ok && /✗ 0277_b\.sql: falló \(antes de fallar apliqué: 0276_a\.sql\)$/.test(m.motivo), `BF 1: lo que sí quedó aplicado antes de la que falló se dice; la que falló, no (${m.motivo})`);
+      m = migrarBaseLocal({ env: {}, correr: BASH([{ status: null, error: new Error("spawnSync bash ETIMEDOUT"), stdout: "", stderr: "" }]) });
+      ok(!m.ok && /migrar\.sh pruebas\/fakecompose\.sh x no arrancó o pasó de 15 min.*ETIMEDOUT/.test(m.motivo), "BF 1: migrar.sh que no termina a tiempo → no (con el motivo)");
+      ok(JSON.stringify(aplicadasDeMigrar("[migrar] aplicando a.sql\n[migrar] semilla de pruebas al día: 0 aplicadas · 1 s\n[migrar] al día: 3 migraciones (1 nuevas, 0 semillas) · 1 s")) === '{"migraciones":["a.sql"],"semillas":[],"ultima":"a.sql"}', "BF 1: los resúmenes «al día» de migrar.sh no se cuentan como aplicadas");
     }
     {
       const hijo = () => { const h = new EventEmitter(); h.stdout = new EventEmitter(); h.stderr = new EventEmitter(); h.kill = (sig) => { h.matado = sig; setImmediate(() => h.emit("close", null)); }; return h; };
