@@ -43,6 +43,12 @@ Resumen para el teléfono: solo lo que sigue abierto, con la opción que se tom�
 - Dominio y Cloudflare (Paquete 8-0: el sandbox ya va cifrado; falta cerrarlo a tu correo) · Telnyx con registro 10DLC (semanas) y Meta/WhatsApp · Apple Developer, Google Play, Firebase y D-U-N-S (tarda; 53 líneas de LAUNCH) · abogado (50 preguntas, 34 bloquean) y contador (12, 9 bloquean) y agente DMCA · Stripe (verificación y Connect) · Amazon SES y Anthropic (llave para medir El Compa) · proveedor y proyecto de producción · token de GitHub (opcional: bloquear empujes forzados).
 - Cuatro cosas que solo tú sabes: dónde está `tolatino.com`, si To'Latino ya es LLC con D-U-N-S, quién es el abogado y el contador, y los precios y plazos.
 
+- **5 dic · Super Admin del reparto (9w-9b y 9w-9c).** Mirar en el teléfono y en la computadora, con la sesión del admin de pruebas: Envíos y Mandao ›
+  detalle (un envío aceptado, uno soltado antes de recoger y uno cobrado), Colas › Repartidores, Confianza › Antecedentes, Repartidores › Pagos y costos y
+  Configuración (las llaves del despacho). Y dos arreglos que se notan en la app: reservar una mesa y pedir otra hora que no cabe deja la primera
+  retenida; la bienvenida con una zona de otra ciudad ya no guarda la ciudad. **Te toca decidir:** si «soltar antes de recoger» seguido cuenta para
+  sanciones, y cuántas veces (hoy no cuenta y la pantalla dice que no es una sanción).
+
 ## Lo que te toca, en orden (actualizado 15 nov)
 El código está construido y probado contra simuladores. Lo que falta para abrir depende de cuentas tuyas o de terceros. Las llaves van siempre por el
 **formulario seguro de secretos del entorno** (nunca por el chat); cada paquete trae su lista de toques para el teléfono (`docs/diseno/plan/fase9-apertura.md`,

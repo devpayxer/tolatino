@@ -476,6 +476,17 @@ const textosSueltosEnAdmin = (t) => {
   return out;
 };
 const guardianes = {
+  /* 5 dic (9w-9b) · Ningún node_modules en git. Los worktrees de los encargos enlazan sus node_modules a los de la copia principal; con «node_modules/» (con
+     barra) el .gitignore no cubre un ENLACE (es un archivo, no una carpeta), un commit del encargo se lo llevó y al unirlo git cambió la carpeta real de la
+     copia principal por ese enlace (apuntando a sí mismo). El .gitignore dice «node_modules» sin barra y nada con ese nombre entra al índice. */
+  sinNodeModulesEnGit() {
+    const G = "sinNodeModulesEnGit";
+    for (const f of execSync("git ls-files -z --cached", { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }).split("\0")) {
+      if (/(^|\/)node_modules(\/|$)/.test(f)) falla(G, f, 0, "node_modules en git (un enlace de un worktree, o la carpeta): sácalo del índice con git rm --cached");
+    }
+    const gi = existsSync(".gitignore") ? readFileSync(".gitignore", "utf8").split("\n").map((x) => x.trim()) : [];
+    if (!gi.includes("node_modules")) falla(G, ".gitignore", 0, "el .gitignore ignora «node_modules» sin barra (con barra no cubre el enlace que deja un worktree)");
+  },
   /* 1. Ningún secreto en el repo (regla Q y U). */
   secretos() {
     const patrones = [

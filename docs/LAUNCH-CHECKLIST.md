@@ -5635,9 +5635,9 @@ hecha o apagada por su interruptor con la decisión del fundador._
       botón en el link y en la app de quien pide (con `POST /api/llamada`).
 - [ ] **→ 9w-10** · **«Llamar» al repartidor desde el panel del negocio (Envíos) (9w-6):** `POST /api/llamada` con `negocio`; el servidor y la base
       exigen que la persona sea del negocio, activa y con el panel encendido. Falta el botón en el panel (espera el diseño del panel de Envíos).
-- [ ] **→ 9w-9** · **Super Admin: las llamadas de un tramo y su costo (9w-6):** `llamadasDelTramo(staff, tramo)` (quién a quién, estado, duración y
+- [x] **→ 9w-9** · **Super Admin: las llamadas de un tramo y su costo (9w-6):** `llamadasDelTramo(staff, tramo)` (quién a quién, estado, duración y
       costo; sin números) en el detalle del envío, y el costo del mes (`costoLlamadas`) en Costos. La alerta `voz_cost` y el renglón del reporte
-      diario ya salen. (9w-9b: piezas del admin que ya existen)
+      diario ya salen. (hecho el 5 dic en 9w-9b, pantallas, y 9w-9c, servidor; lo que quedó, en «9w-9b y 9w-9c» abajo)
 - [ ] **→ 9w-10** · **Tarifas del Super Admin: piezas que el diseño `Tarifas-Admin.dc.html` no trae (9w-9):** (1) editor de las ventanas de hora pico (hoy se muestran y se copian de la
       versión vigente; un pico que cruza la medianoche ya se guarda partido en dos ventanas con `24:00`, sin migración, y se lee unido: falta la pantalla para crearlas);
       (2) editor del polígono de una zona y varias zonas con precio propio (hoy solo se cambia el extra de una); (3) selector de fecha y hora para programar una tarifa (hoy
@@ -5646,10 +5646,10 @@ hecha o apagada por su interruptor con la decisión del fundador._
       se afina antes de abrir) y no la de `soon` ni `off`. Si prefiere que solo se edite al abrir, es una línea en `nuevaTarifa` y en `tarifaParaEditar`.
 - [ ] **→ 9w-10** · **Reparto de CI de `tar9w9` y `alrevesTarifasAdmin` (9w-9):** las dos suites nuevas quedan «sin asignar» en `pruebas/reparto*.json` (el guardián solo avisa);
       se asignan al regenerar con `scripts/ci/repartir.mjs` desde una corrida medida (no se regeneró a mano).
-- [ ] **→ 9w-9** · **Auditar los 23 «return no(…) tras escribir» (revisión de Opus, 9w-9):** el guardián `sinRetornoTrasEscribir` (dentro de `tx()` ningún `return no(` después del primer insert/update;
+- [x] **→ 9w-9** · **Auditar los 23 «return no(…) tras escribir» (revisión de Opus, 9w-9):** el guardián `sinRetornoTrasEscribir` (dentro de `tx()` ningún `return no(` después del primer insert/update;
       `tx` solo deshace con una excepción) encontró 23 funciones con ese patrón (lista en `ACEPTADOS` del guardián: `acciones-colas` decidirSop y reponerSop, `ayuda`, `comunidad-hilo`, `jobs`,
       `mensajes`, `pases`, `platos-guardados`, `puerta-equipo`, `repartidor-ofertas` aceptarOferta, `repartidor` ×2, `resenas` ×2, `reservas` ×3, `soporte-equipo` ×2, `suscripcion` ×2, `vecinos`).
-      Muchas serán un update que no tocó nada (inocuo); las que sí confirman media operación se arreglan (comprobar antes, o lanzar). La lista solo baja. (9w-9b: piezas del admin que ya existen)
+      Muchas serán un update que no tocó nada (inocuo); las que sí confirman media operación se arreglan (comprobar antes, o lanzar). La lista solo baja. (hecho el 5 dic en 9w-9b, pantallas, y 9w-9c, servidor; lo que quedó, en «9w-9b y 9w-9c» abajo)
 - [ ] **→ 9w-10** · **Decisión del fundador: montos en cero y margen negativo en Tarifas (revisión de Opus M6, 9w-9):** hoy se aceptan `floor_cents` = 0 (el repartidor puede ganar $0) y una tarifa con la que
       To'Latino pierde en cada viaje. Propuesta: piso mayor que cero en `floor_cents` y una confirmación extra al guardar cuando el simulador diga «PIERDE». Espera la decisión (REVISION).
 - [ ] **→ 9w-12** · **Telnyx Voice real (Paquete AZ #1, 9w-6):** en la cuenta de Telnyx, una aplicación de Call Control con el webhook
@@ -5691,10 +5691,10 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-10** · **Aviso de renovación de antecedentes (9w-5):** hoy, al pasar `renew_due` la verificación vence y la persona queda en pausa
       («antecedentes») sin aviso previo. Falta el aviso a 30 y 7 días (como los documentos) y pedir la nueva con un consentimiento nuevo desde la
       pantalla (sin diseño; 9w-8 no la inventó).
-- [ ] **→ 9w-9** · **Super Admin de los papeles (9w-5 sin pantallas):** Colas › Repartidores (documentos por revisar con `documentosPorRevisar`,
+- [x] **→ 9w-9** · **Super Admin de los papeles (9w-5 sin pantallas):** Colas › Repartidores (documentos por revisar con `documentosPorRevisar`,
       «Ver» con `enlaceDocumento` del equipo, aprobar o rechazar con su motivo), Confianza (decidir «consider» y la decisión adversa con
       `decidirAntecedentes`; Repartidor 360° con `antecedentesDe`) y Configuración › Repartidor (`docs_rep_retener_dias`, `antecedentes_espera_dias`,
-      `antecedentes_renovar_dias`). Funciones con permiso, ciudad, «nunca sobre su persona» y auditoría ya están; falta su ayuda de admin. (9w-9b: piezas del admin que ya existen)
+      `antecedentes_renovar_dias`). Funciones con permiso, ciudad, «nunca sobre su persona» y auditoría ya están; falta su ayuda de admin. (hecho el 5 dic en 9w-9b, pantallas, y 9w-9c, servidor; lo que quedó, en «9w-9b y 9w-9c» abajo)
 - [ ] **→ 9w-12** · **Antecedentes: avisar al proveedor con la fila bloqueada (revisión 9w-5):** `decidirAntecedentes` y el aviso final del barrido
       (`lib/repartidor-papeles.ts`) llaman al proveedor y DESPUÉS bloquean la verificación. Con el proveedor real: `for update` de la fila, volver a
       mirar su estado y recién entonces llamar al proveedor (con su llave de idempotencia), para que dos decisiones a la vez no manden dos cartas.
@@ -5724,10 +5724,10 @@ hecha o apagada por su interruptor con la decisión del fundador._
       del reporte hacia la auditoría o un log.
 - [ ] **→ 9w-12** · **Archivo huérfano de un documento (revisión 9w-5):** si el proceso muere entre `guardarObjeto` y el insert de `driver_documents`,
       el archivo queda en `privado/docs/` sin fila. Barrido de huérfanos de ese prefijo (como `almacenSinHuerfanas`).
-- [ ] **→ 9w-9** · **`antecedentes_cancelar` sin permiso ni auditoría (revisión 9w-5):** hoy solo la usa el servidor cuando el proveedor no pudo crear
-      la invitación. Cuando el Super Admin la exponga («retirar la verificación»), con Confianza › aprobar, su ciudad, «nunca sobre su persona» y auditoría. (9w-9b: piezas del admin que ya existen)
-- [ ] **→ 9w-9** · **El motivo «antecedentes» de la pausa solo lo ve Confianza (revisión 9w-5, plan §5.5.5):** `indep_status_reason` = «antecedentes»
-      no debe salir en Colas, el 360° ni ninguna vista de quien no tiene Confianza › ver; a los demás, «en pausa por sus papeles». (9w-9b: piezas del admin que ya existen)
+- [x] **→ 9w-9** · **`antecedentes_cancelar` sin permiso ni auditoría (revisión 9w-5):** hoy solo la usa el servidor cuando el proveedor no pudo crear
+      la invitación. Cuando el Super Admin la exponga («retirar la verificación»), con Confianza › aprobar, su ciudad, «nunca sobre su persona» y auditoría. (hecho el 5 dic en 9w-9b, pantallas, y 9w-9c, servidor; lo que quedó, en «9w-9b y 9w-9c» abajo)
+- [x] **→ 9w-9** · **El motivo «antecedentes» de la pausa solo lo ve Confianza (revisión 9w-5, plan §5.5.5):** `indep_status_reason` = «antecedentes»
+      no debe salir en Colas, el 360° ni ninguna vista de quien no tiene Confianza › ver; a los demás, «en pausa por sus papeles». (hecho el 5 dic en 9w-9b, pantallas, y 9w-9c, servidor; lo que quedó, en «9w-9b y 9w-9c» abajo)
 - [ ] **→ 9w-12** · **Un PDF del repartidor se guarda tal cual (9w-5):** la foto se vuelve a codificar sin metadatos; el PDF no (solo se mira que
       empiece con `%PDF-`). Se entrega privado, con `nosniff` y solo a su dueño o al equipo, pero puede traer JavaScript o metadatos. Decidir si se
       convierte a imagen o se limpia antes de guardar, o si se entrega como descarga (`attachment`) con `Content-Security-Policy: sandbox`.
@@ -5787,10 +5787,10 @@ hecha o apagada por su interruptor con la decisión del fundador._
       pago fallido), «Cobrar ahora» con el cargo de la base antes de confirmar (vista previa que siempre se revierte) y Cuenta › Cobros (conectar y
       estado). Guardián `gananciasSoloDelLibro`, al revés `alreves9w8`, de punta a punta `dlv9w8` (saldo sin viajes, con pago en tránsito y con pago
       fallido). Ayuda `repartidor-ganancias-y-pagos.md` y `repartidor-cuenta.md`. Ver abajo lo que quedó pendiente.
-- [ ] **→ 9w-9** · **Super Admin › Pagos a repartidores (9w-2 sin pantallas):** libro y saldo por persona, devolver al cliente, ajuste, reclamo,
+- [x] **→ 9w-9** · **Super Admin › Pagos a repartidores (9w-2 sin pantallas):** libro y saldo por persona, devolver al cliente, ajuste, reclamo,
       pausar pagos con motivo, pagos fallidos y Costos › Connect. Las funciones (con su permiso y auditoría) y la ayuda
       (`docs/ayuda/admin-pagos-a-repartidores.md`) ya están; Configuración › Dinero gana las claves de 0269 (tope, mínimo y cargo de «Cobrar ahora»,
-      costos de Connect). **9w-9 hizo:** en el Repartidor 360° (con Transacciones › ver) el saldo, lo disponible, lo retenido, la cuenta de pagos y los últimos movimientos del libro, y «Pausar / Reanudar pagos» con motivo obligatorio y auditoría (`dlvPausarPagos`; `pausarPagos` ahora también pregunta «nunca sobre su persona» y acota por la ciudad del rol, con su prueba en `tar9w9`). **Falta (9w-9b: piezas del admin que ya existen):** devolver al cliente, ajuste, reclamo, pagos fallidos, Costos › Connect y Configuración › Dinero.
+      costos de Connect). **9w-9 hizo:** en el Repartidor 360° (con Transacciones › ver) el saldo, lo disponible, lo retenido, la cuenta de pagos y los últimos movimientos del libro, y «Pausar / Reanudar pagos» con motivo obligatorio y auditoría (`dlvPausarPagos`; `pausarPagos` ahora también pregunta «nunca sobre su persona» y acota por la ciudad del rol, con su prueba en `tar9w9`). **Falta (hecho el 5 dic en 9w-9b, pantallas, y 9w-9c, servidor; lo que quedó, en «9w-9b y 9w-9c» abajo):** devolver al cliente, ajuste, reclamo, pagos fallidos, Costos › Connect y Configuración › Dinero.
 - [ ] **→ 9w-12** · **Pedido de un negocio con repartidor independiente (9w-2; 9w-4 no lo toma):** 9w-2 cobra los tramos de To'Latino (Envíos y
       Mandao) y no tocó el cobro de los pedidos de un negocio. 9w-4 (0271) despacha por TRAMOS (Envíos y Mandao, a fijos o independientes) y deja la
       oferta de 0144 (comida y mercado, `delivery_offers.leg_id` nulo) solo para el equipo del negocio: un pedido de comida o del mercado todavía NO va
@@ -5828,11 +5828,11 @@ hecha o apagada por su interruptor con la decisión del fundador._
       (`delivery_settings.fallback`: «a independientes de To'Latino» o «esperar a mi equipo»; hoy «esperar» de fábrica), ver la búsqueda en vivo
       (fase, a quién se le ofreció, cuánto falta) y reasignar a alguien de su equipo con motivo (`reasignarTramo`). Turnos y «solo los cercanos» del
       equipo (hoy la ronda del equipo va a todos los fijos en línea a la vez, como 0144) se deciden con el panel.
-- [ ] **→ 9w-9** · **El Super Admin y el despacho (9w-4 sin pantallas):** Configuración › Repartidor gana las claves de 0271 (`despacho_programado_min`,
+- [x] **→ 9w-9** · **El Super Admin y el despacho (9w-4 sin pantallas):** Configuración › Repartidor gana las claves de 0271 (`despacho_programado_min`,
       `despacho_punto_seg`, `despacho_vencidas_desconectan`, `despacho_ronda_n`) y el interruptor `reparto.independientes` por ciudad (apagado de
       fábrica); Transacciones gana «Quitar y reasignar» con motivo (`reasignarTramo`, ya auditado) y la línea de la búsqueda (`delivery_searches`,
       `delivery_offer_targets`). Soltar antes de recoger queda en la línea del tramo con su motivo y NO cuenta para sanciones: decidir (fundador) si
-      soltar seguido cuenta, y cuántas veces, antes de enseñarlo como regla. (9w-9b: piezas del admin que ya existen)
+      soltar seguido cuenta, y cuántas veces, antes de enseñarlo como regla. (hecho el 5 dic en 9w-9b, pantallas, y 9w-9c, servidor; lo que quedó, en «9w-9b y 9w-9c» abajo)
 - [ ] **→ 9w-11** · **Lo programado avisa también a la otra persona (9w-4):** cuando un Mandao o Envío programado empieza a buscar (`despacho_programados`,
       `despacho_programado_min` antes de su ventana) y cuando «nadie lo tomó», hoy se avisa a quien pidió (`env_buscando`, `env_nadie`) y al negocio
       (`biz_env_nadie`); a la otra persona (por su link y, si hace falta, SMS) no. Va con su flujo (9w-11). El enlace de esos avisos es `/avisos` hasta
@@ -5865,13 +5865,13 @@ hecha o apagada por su interruptor con la decisión del fundador._
       Que los dos caminos pregunten lo mismo (`repartidor_ocupado`) y su caso al revés.
 - [ ] **→ 9w-12** · **Aceptar no vuelve a mirar el interruptor (revisión de 9w-4):** `despacho_aceptar` vuelve a exigir los papeles del independiente
       pero no `despacho_indep_permitido` (el interruptor `reparto.independientes` de su ciudad): si se apaga con una oferta abierta, se puede aceptar.
-- [ ] **→ 9w-9** · **Historial de posición indirecto (revisión de 9w-4):** `delivery_leg_events.geom` (el punto de cada paso) y
+- [x] **→ 9w-9** · **Historial de posición indirecto (revisión de 9w-4):** `delivery_leg_events.geom` (el punto de cada paso) y
       `delivery_offer_targets.eta_s` (la llegada estimada al ofrecer) dicen dónde estaba el repartidor. Darles su plazo y purga (`ubic_retener_dias`)
-      y ampliar el guardián `posicionSinHistorial` a esas columnas. (9w-9b: piezas del admin que ya existen)
-- [ ] **→ 9w-9** · **«Descargar mis datos» y los destinatarios de las ofertas (revisión de 9w-4):** decidir si `delivery_offer_targets` sale en la
-      descarga del repartidor (las ofertas que recibió, su resultado y su motivo al rechazar: el `reason` es suyo) y agregarlo al mapa de datos. (9w-9b: piezas del admin que ya existen)
-- [ ] **→ 9w-9** · **El 360° y las ofertas recibidas (revisión de 9w-4):** el 360° del repartidor cuenta «ofertas recibidas» por `business_id`; las de
-      tramos a un independiente no tienen negocio y no salen. Contarlas por `delivery_offer_targets`. (9w-9b: piezas del admin que ya existen)
+      y ampliar el guardián `posicionSinHistorial` a esas columnas. (hecho el 5 dic en 9w-9b, pantallas, y 9w-9c, servidor; lo que quedó, en «9w-9b y 9w-9c» abajo)
+- [x] **→ 9w-9** · **«Descargar mis datos» y los destinatarios de las ofertas (revisión de 9w-4):** decidir si `delivery_offer_targets` sale en la
+      descarga del repartidor (las ofertas que recibió, su resultado y su motivo al rechazar: el `reason` es suyo) y agregarlo al mapa de datos. (hecho el 5 dic en 9w-9b, pantallas, y 9w-9c, servidor; lo que quedó, en «9w-9b y 9w-9c» abajo)
+- [x] **→ 9w-9** · **El 360° y las ofertas recibidas (revisión de 9w-4):** el 360° del repartidor cuenta «ofertas recibidas» por `business_id`; las de
+      tramos a un independiente no tienen negocio y no salen. Contarlas por `delivery_offer_targets`. (hecho el 5 dic en 9w-9b, pantallas, y 9w-9c, servidor; lo que quedó, en «9w-9b y 9w-9c» abajo)
 - [ ] **→ 9w-10** · **Reasignar sin destino (revisión de 9w-4):** `reasignarTramo` sin destino sobre un tramo `offered` o `searching` no hace nada y
       devuelve «hecho». Que diga «ya está buscando» (o cierre la oferta y vuelva a ofrecer) con su caso al revés.
 - [ ] **→ 9w-10** · **El quitado por el negocio vuelve a recibirlo (revisión de 9w-4):** un repartidor al que el negocio le quitó el tramo
@@ -5910,6 +5910,27 @@ hecha o apagada por su interruptor con la decisión del fundador._
       del tramo» (lo paran `cobrarTramo` y la base).
 - [ ] **→ 9w-10** · **Guardián `interruptorEsperaSuAccion` (m7):** marca como malas dos formas legítimas (un argumento con `{}` y un texto con `;`);
       arreglarlo antes de extenderlo a los interruptores del panel y del admin.
+- [ ] **→ 9w-12** · **Revisar un papel y decidir antecedentes: la nota en la misma transacción (revisión de Opus a 9w-9b):** `revisarDocumento` y
+      `decidirAntecedentes` (lib/repartidor-papeles.ts) deben recibir la nota de quien decide (3 a 300) y escribirla como `reason` en su propio `auditar`,
+      dentro de su transacción; hoy la pantalla la anota en otra transacción después y, si se cae en medio, la decisión queda sin su porqué.
+- [ ] **→ 9w-12** · **Lecturas por lote del detalle del envío (revisión de Opus a 9w-9b):** `llamadasDeTramos(s, ids[])` con `leg_id = any($1)` en vez de
+      `llamadasDelTramo` por tramo, y que `costoLlamadas` devuelva lo fijo del mes (`llamada_numero_mes_cents`) junto al costo.
+- [ ] **→ 9w-12** · **`devolverTramo` mira la ciudad y la persona por sí misma (revisión de Opus a 9w-9b):** hoy lo hace la acción `repDevolver`; si otra
+      entrada la llama, no lo mira. Moverlo dentro de la función (lib/repartidor-dinero.ts), con su prueba al revés.
+- [ ] **→ 9w-12** · **El teléfono del repartidor en el encabezado del 360° (visto en la revisión de 9w-9b, ya era así):** sale con solo «Repartidores ›
+      ver». Decidir quién lo ve (como el resto de datos personales del equipo) y acotarlo en el servidor.
+- [ ] **→ 9w-12** · **`reponerEn` (lib/ayuda.ts) y los ayudantes que reciben `c` (revisión 9w-9c):** devuelve «no» después de escribir dentro de un ayudante;
+      hoy no se alcanza bajo el candado, pero `sinRetornoTrasEscribir` no mira los ayudantes. Ampliar el guardián a funciones que reciben `c` y arreglarlo.
+- [ ] **→ 9w-12** · **Retirar una verificación con el proveedor real (9w-9c):** `retirarAntecedentes` cambia el estado en la base; con el servicio real,
+      cancelar la invitación o el reporte en el adaptador. Avisar a la persona (plantilla ES/EN) y decidir qué dice su Cuenta › Documentos de una «cancelada».
+- [ ] **→ 9w-10** · **Pantallas que faltan del admin del reparto (9w-9b; sin pieza de diseño, no se inventaron):** el 360° con `indep` (estado y motivo ya
+      enmascarado) y el botón «Retirar la verificación» (Confianza › aprobar, con motivo); elegir el repartidor destino al reasignar; la lista de
+      documentos por persona; un buscador de envíos por negocio o estado; reintentar un pago fallido.
+- [ ] **→ 9w-12** · **Permiso de «retirar la verificación» (9w-9c):** hoy usa `conf:aprobar` (lo pidió el encargo); en los roles ya existe `conf:retirar`.
+      Decidir cuál y dejar uno.
+- [ ] **→ 9w-12** · **El reparto de la punta a punta (5 dic):** con adm9w9b la parte más larga queda 14 % sobre la media (688 s contra 602 s); pasado el
+      10 %, `repartir.mjs --rebalancear` en un commit propio con su confirmación.
+
 ## Confirmación programada del 3 dic (47199074230) — encargo «noche» (4 dic), lo que quedó anotado
 La causa común de casi todas sus rojas en iPhone SE y iPad: la ruta de `pruebas/lib/sin-internet-precarga.cjs` en WebKit (interceptaba todo,
 apagaba la caché y cortaba ~1 de cada 10 cuerpos multipart: «[subida] sin archivo»). Ya no hay ruta en WebKit (proxy local por navegador,

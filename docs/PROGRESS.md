@@ -8,12 +8,12 @@ _5 dic 2026, madrugada. La sesión que orquesta sigue viva y se compacta (BD); e
 **Dónde está cada cosa**
 - `main` = `pruebas` = f349698, en verde y servido: 9w-4 a 9w-9 (migraciones hasta 0274) y el paquete del CI (punta a punta en 12
   partes + **BE**). Medido: tanda 9w-8 = corrida completa en la rama 21 min + `main` 9 min; 9w-9 29 min en total; antes ~50.
-- Encargos abiertos (worktrees en el scratchpad, `node_modules` enlazado a la copia principal: **nadie corre `pnpm install` ahí**):
-  `encargo-9w-9b` pantallas del admin (papeles, pagos que faltan, despacho, llamadas; base tl-9w9b 5494/4020/4022, :3160) y
-  `encargo-9w-9c` lo sensible del servidor (los 23 «return no» tras escribir, `antecedentes_cancelar`, el motivo «antecedentes» solo
-  para Confianza, purga de posición indirecta, descarga de datos, ofertas del 360°; base tl-9w9c 5495/4030/4032, :3170; migraciones ≥0275).
-  Origen: las líneas de LAUNCH marcadas «(9w-9b: piezas del admin que ya existen)». El 5 dic el contenedor se reinició y el primer
-  9w-9b se perdió (no había subido nada); se relanzó partido en esos dos.
+- En la rama de trabajo, subiendo: 9w-9b (pantallas del Super Admin del reparto; Sonnet, revisado y arreglado por Opus: el dinero de otra ciudad
+  y el reclamo por un tramo ajeno) y 9w-9c (lo sensible del servidor, migraciones 0275 y 0276; Opus, revisado por Fable). Lo que quedó está en LAUNCH
+  (→ 9w-10 y → 9w-12). El 5 dic el contenedor se reinició y el primer 9w-9b se perdió (no había subido nada): se relanzó partido en esos dos.
+- 5 dic · Un commit de 9w-9b se llevó el enlace `apps/web/node_modules` del worktree (`.gitignore` decía `node_modules/` con barra, que no cubre
+  un enlace) y al unirlo borró la carpeta real de la copia principal. Arreglado (`.gitignore` sin barra, `pnpm install --offline` en la copia
+  principal) y con guardián `sinNodeModulesEnGit`.
 - Antes de borrar un worktree, comprobar que nada de la copia principal enlaza dentro (el 4 dic se rompieron `tsc`/`turbo`).
 
 **Lo que sigue, en orden**

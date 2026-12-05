@@ -9,6 +9,8 @@ const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } el
 
 const A = 'apps/web/app/admin/acciones-reparto.ts', L = 'apps/web/lib/admin-reparto-9w.ts', V = 'apps/web/app/admin/Reparto9w.tsx', PG = 'apps/web/app/admin/transacciones/envios/page.tsx', RD = 'apps/web/lib/repartidor-dinero.ts';
 const casos = [
+  // 5 dic · sinNodeModulesEnGit: el .gitignore con «node_modules/» (con barra) deja entrar el enlace de un worktree.
+  ['sinNodeModulesEnGit', 'el .gitignore vuelve a «node_modules/» con barra', '.gitignore', 'node_modules\n', 'node_modules/\n', true],
   ['repartoAdminPantallas', 'una acción deja de pedir su permiso', A, 'if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no reasigna tramos.", "Your role does not reassign legs."));', 'if (!s) return no(E2("Tu rol no reasigna tramos.", "Your role does not reassign legs."));', true],
   ['repartoAdminPantallas', 'quitar deja de preguntar el estado del tramo', A, '!PASOS_QUITABLES.has(e.estado)', 'false', true],
   ['repartoAdminPantallas', 'una acción nueva sin su llamada en la prueba', A, '/* Papeles: el enlace de 5 minutos', 'export async function accionSinPrueba(): Promise<ResAdm> { const s = await staff(); if (!s || !s.puede("tx", "ver")) return no("x"); return no("y"); }\n/* Papeles: el enlace de 5 minutos', true],
