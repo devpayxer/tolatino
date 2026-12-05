@@ -24,6 +24,7 @@ const NOMINAL = {
   dominio: 4416,                          // 3 dic · el «dominio del sandbox» de «Lo que te toca» (TIENDAS_DOMINIO_URL): nadie escucha ahí; fich8i lo ve «sin HTTPS»
   moderacion: 8790, video: 8791,          // 5d / C-001 · servicios propios (moderación de imágenes y video)
   traductorDm: 5098, traductor: 5099,     // 5h / 9t · el traductor de mentira (dm9t · com5h y msg9t)
+  osrm: 5611,                             // 9w-11 · la ruta de mentira del Mandao servido (pruebas/lib/osrm-mentira.cjs; la levanta mdo9w11)
 };
 
 function leerPuerto(txt, de) {

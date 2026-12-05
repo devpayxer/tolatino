@@ -104,6 +104,9 @@ fi
 VARS+=(MODERACION_IMG_URL="${MODERACION_IMG_URL:-http://127.0.0.1:$P_MODERACION}")
 # C-001: el servicio de video propio (services/video, ffmpeg; lo levanta vid001 en el puerto de ENT.P.video (8791 por defecto); sin él, subir un video dice «no disponible»).
 VARS+=(VIDEO_URL="${VIDEO_URL:-http://127.0.0.1:$P_VIDEO}")
+# 9w-11: las rutas (la cotización del reparto la mide el servidor). La de mentira la levanta la prueba que la necesita (mdo9w11) en el puerto de ENT.P.osrm;
+# sin ella nadie contesta ahí y no hay ruta ni cotización, igual que sin OSRM_URL.
+VARS+=(OSRM_URL="${OSRM_URL:-http://127.0.0.1:$P_OSRM}")
 
 fuser -k "$PUERTO/tcp" >/dev/null 2>&1 || true; sleep 1
 (set -a; . "$SEC"; set +a; unset TRADUCTOR_URL; env "${VARS[@]}" nohup node .next/standalone/apps/web/server.js > "$SALIDA/server.log" 2>&1 &)

@@ -11,6 +11,9 @@ const A = 'apps/web/app/admin/acciones-reparto.ts', L = 'apps/web/lib/admin-repa
 const casos = [
   // 5 dic · sinNodeModulesEnGit: el .gitignore con «node_modules/» (con barra) deja entrar el enlace de un worktree.
   ['sinNodeModulesEnGit', 'el .gitignore vuelve a «node_modules/» con barra', '.gitignore', 'node_modules\n', 'node_modules/\n', true],
+  // 5 dic (9w-11) · servirConRutaDeMentira: el servidor de pruebas sin OSRM_URL (o la ruta de mentira sin su puerto) deja la punta a punta que cotiza roja en el CI.
+  ['servirConRutaDeMentira', 'servir.sh deja de pasar OSRM_URL', 'pruebas/servir/servir.sh', 'VARS+=(OSRM_URL="${OSRM_URL:-http://127.0.0.1:$P_OSRM}")', 'VARS+=(OSRM_URLX="${OSRM_URL:-http://127.0.0.1:$P_OSRM}")', true],
+  ['servirConRutaDeMentira', 'puertos.cjs pierde el puerto osrm', 'pruebas/lib/puertos.cjs', '  osrm: 5611,', '  osrmx: 5611,', true],
   ['repartoAdminPantallas', 'una acción deja de pedir su permiso', A, 'if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no reasigna tramos.", "Your role does not reassign legs."));', 'if (!s) return no(E2("Tu rol no reasigna tramos.", "Your role does not reassign legs."));', true],
   ['repartoAdminPantallas', 'quitar deja de preguntar el estado del tramo', A, '!PASOS_QUITABLES.has(e.estado)', 'false', true],
   ['repartoAdminPantallas', 'una acción nueva sin su llamada en la prueba', A, '/* Papeles: el enlace de 5 minutos', 'export async function accionSinPrueba(): Promise<ResAdm> { const s = await staff(); if (!s || !s.puede("tx", "ver")) return no("x"); return no("y"); }\n/* Papeles: el enlace de 5 minutos', true],
