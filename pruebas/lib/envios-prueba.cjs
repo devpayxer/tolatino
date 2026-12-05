@@ -162,10 +162,12 @@ async function armar(C, o) {
       if (SUELTA.cobrada.has(pi)) return { e: 'cobrada', cobrado: o.monto };
       if ((SUELTA.fallan[pi] ?? 0) > 0) { SUELTA.fallan[pi]--; return { e: 'retenida', alertada: !!o.ultimo }; }
       return { e: 'liberada' }; } } });
+  // OSRM de mentira (9w-12b): OSRM.caido = true hace que no conteste; OSRM.llamadas cuenta cada llamada (osrmUnaVezPorCorrida).
+  const OSRM = { caido: false, llamadas: 0 };
   const D = cargar('apps/web/lib/repartidor-ofertas.ts', { './db': B, './admin': { auditar: async () => {} }, './reparto-comun': {},
     './ruta': { puntosDeRepartidores: async (ids) => new Map((await suelta(`select user_id::text as u, st_y(last_geom::geometry) as lat, st_x(last_geom::geometry) as lng from driver_profiles where user_id = any($1::uuid[]) and online and last_geom is not null`, [ids])).rows.map((x) => [x.u, { lat: x.lat, lng: x.lng }])) },
     './config': { valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v) },
-    './ruta-servidor': { puntoValido: (p) => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180, llegadas: async (o) => o.map((_, i) => 300 + 60 * i) },
+    './ruta-servidor': { puntoValido: (p) => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180, llegadas: async (o) => { OSRM.llamadas++; return OSRM.caido ? null : o.map((_, i) => 300 + 60 * i); } },
     './avisos': { avisar: async (u, tpl, v) => { AVISOS.push({ u, tpl, v }); return true; }, avisarNegocio: async (n, tpl, v) => { AVISOS.push({ n, tpl, v }); return true; } },
     './repartidor-dinero': { tramosPorSoltar: RD.tramosPorSoltar, sinRepartidorDetalle: async (t) => { SUELTOS.push(String(t)); return RD.sinRepartidorDetalle(t); } } });
   const STAFF = { userId: admin, staff: { puede: () => true, cities: [] } };
@@ -229,7 +231,7 @@ async function armar(C, o) {
     return pasos;
   };
   const cerrar = async () => { await C.query('rollback').catch(() => {}); await C.end().catch(() => {}); };
-  return { C, B, E, T, CIF, D, RD, AVISOS, SUELTOS, SUELTA, asignar, retener, punto, admin, STAFF, conPapeles, suelta, falla, v1, atrasar, cerrar, NEG, OTRO_NEG, pide, otroUsuario, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, lista, foto, nuevo, tramos, estado, abrir, recorrer, P, lugar, telOtra, randomUUID, usuario };
+  return { C, B, E, T, CIF, D, RD, OSRM, AVISOS, SUELTOS, SUELTA, asignar, retener, punto, admin, STAFF, conPapeles, suelta, falla, v1, atrasar, cerrar, NEG, OTRO_NEG, pide, otroUsuario, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, lista, foto, nuevo, tramos, estado, abrir, recorrer, P, lugar, telOtra, randomUUID, usuario };
 }
 
 module.exports = { preparar, prepararGuardado, montar, P, lugar, telOtra };

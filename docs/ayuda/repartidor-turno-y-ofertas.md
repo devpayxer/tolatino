@@ -2,7 +2,7 @@
 
 _Pantallas: To'Latino Repartidor (`/repartidor`: **Desconectado**, **Buscando pedidos**, **Nuevo pedido** con su cuenta regresiva, y el viaje con
 **Llegué al lugar**, **Recogí**, **Llegué**, **Entregado** y, si nadie recibe, **Devuelto**). Para quien reparte en To'Latino por su cuenta (independiente) y para los repartidores
-fijos de un negocio. Hecha para el teléfono. Versión: 4 dic 2026. Audiencia: vecino. Tema: pedidos._
+fijos de un negocio. Hecha para el teléfono. Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - **Conectarte.** En **Inicio** eliges de dónde recibir pedidos (**To'Latino** si estás aprobado como independiente, y cada negocio donde eres
@@ -24,6 +24,11 @@ fijos de un negocio. Hecha para el teléfono. Versión: 4 dic 2026. Audiencia: v
   **Aceptar**, **Recogí** y **Entregado** necesitan señal.
 - **Tu ubicación.** Mientras estás conectado y sin viaje, la app manda tu último punto cada tanto para ofrecerte pedidos cerca (se guarda uno
   solo, sin historial). Con un viaje en curso sigue lo de **Tu ubicación durante la entrega**.
+- **Tu señal.** Mientras estás conectado, la app avisa cada minuto que sigues ahí. Si se cierra o se queda sin conexión y pasa un rato sin ninguna
+  señal (30 minutos; lo ajusta To'Latino) y no llevas un viaje, te desconectamos, se borra tu ubicación y te llega **Te desconectamos**. Conéctate
+  otra vez cuando quieras recibir pedidos. Con un viaje en curso no te desconectamos.
+- **Un viaje a la vez.** Mientras llevas un viaje (de To'Latino o de un negocio) no puedes aceptar otro, y el negocio tampoco te puede asignar
+  otro: termínalo primero.
 
 ## Cómo se usa
 1. Abre **Inicio**, revisa **Recibir pedidos de** y toca **Conectarme**.
@@ -44,6 +49,9 @@ fijos de un negocio. Hecha para el teléfono. Versión: 4 dic 2026. Audiencia: v
 | Abres un viaje que ya no es tuyo | **Ese viaje ya no está**: no ves sus datos ni su pago. |
 | Cuenta suspendida | **Conectarme** no se puede tocar y no recibes ofertas; te mandamos el motivo y hasta cuándo. |
 | Se cierra la app | Al abrirla vuelves a tu viaje en curso. |
+| La app deja de responder y no llevas un viaje | Pasado el tiempo sin señal te desconectamos, se borra tu ubicación y te llega **Te desconectamos**. Al abrir la app ves **Desconectado**. |
+| Ya llevas un viaje y tocas **Aceptar** en otro | **Ya llevas un viaje. Termínalo primero.** La otra oferta sigue para los demás. |
+| To'Latino cierra los viajes independientes de tu ciudad con tu oferta abierta | Al tocar **Aceptar**: **Ese pedido ya no está.** |
 
 ## Preguntas frecuentes
 - **¿Qué veo de las personas?** Antes de aceptar, solo la zona (calles sin número). Al aceptar, el nombre corto de quien entrega el paquete (por
@@ -51,6 +59,8 @@ fijos de un negocio. Hecha para el teléfono. Versión: 4 dic 2026. Audiencia: v
 - **¿Cuánto gano?** Lo dice la oferta (**GANAS**) antes de aceptar. Si es de tu negocio, dice lo acordado con él; si no hay un monto acordado,
   **Lo acordado con tu negocio**.
 - **¿Rechazar baja mi puntuación?** No.
+- **¿Por qué me desconectaron si no toqué nada?** Tu app dejó de dar señal un rato sin un viaje (se cerró, el teléfono la apagó o te quedaste sin
+  conexión). Así nadie te ofrece pedidos que no vas a ver. Conéctate otra vez y sigues.
 
 ## English
 
@@ -76,6 +86,11 @@ fijos de un negocio. Hecha para el teléfono. Versión: 4 dic 2026. Audiencia: v
   **Picked up** and **Delivered** need signal.
 - **Your location.** While you are online and without a trip, the app sends your last point now and then to offer you nearby orders (only one
   is kept, no history). With a trip in progress it follows **Your location during a delivery**.
+- **Your signal.** While you are online, the app checks in every minute to say you are still there. If it closes or loses its connection and a
+  while passes without any signal (30 minutes; To'Latino sets it) and you are not on a trip, we take you offline, your location is erased and you
+  get **We took you offline**. Go online again whenever you want orders. With a trip in progress we do not take you offline.
+- **One trip at a time.** While you are on a trip (from To'Latino or from a business) you cannot accept another one, and the business cannot
+  assign you another one either: finish it first.
 
 ### How to use it
 1. Open **Home**, check **Receive orders from** and tap **Go online**.
@@ -96,6 +111,9 @@ fijos de un negocio. Hecha para el teléfono. Versión: 4 dic 2026. Audiencia: v
 | You open a trip that is no longer yours | **That trip is no longer there**: you see neither its details nor its pay. |
 | Suspended account | **Go online** cannot be tapped and you get no offers; we send you the reason and until when. |
 | The app closes | When you open it you return to your trip in progress. |
+| The app stops responding and you are not on a trip | After the time without signal we take you offline, your location is erased and you get **We took you offline**. When you open the app you see **Offline**. |
+| You are already on a trip and tap **Accept** on another | **You already have a trip. Finish it first.** The other offer stays for the others. |
+| To'Latino closes independent trips in your city while your offer is open | When you tap **Accept**: **That order is no longer available.** |
 
 ### FAQ
 - **What do I see about people?** Before accepting, only the area (streets without numbers). Once you accept, the short name of whoever hands
@@ -103,3 +121,5 @@ fijos de un negocio. Hecha para el teléfono. Versión: 4 dic 2026. Audiencia: v
 - **How much do I earn?** The offer says so (**YOU EARN**) before you accept. If it is from your business, it shows what you agreed with it; if
   there is no agreed amount, **What you agreed with your business**.
 - **Does declining lower my score?** No.
+- **Why was I taken offline if I did not touch anything?** Your app stopped giving a signal for a while without a trip (it closed, the phone shut
+  it down or you lost connection). That way nobody offers you orders you will not see. Go online again and you continue.

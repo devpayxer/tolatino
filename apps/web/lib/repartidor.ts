@@ -80,9 +80,13 @@ export async function quitarRepartidor(negocio: string, id: string, motivo: stri
 export async function asignarRepartidor(negocio: string, numero: string, driverId: string | null, actorId: string, alGuardar?: AlGuardar): Promise<ResR & { aviso?: { uid: string; vars: Record<string, string> } }> {
   if (!NUM_REPARTO.test(numero) || (driverId !== null && !/^\d{1,18}$/.test(driverId))) return no("Ese pedido no existe.", "That order does not exist.");
   return txAuditada(alGuardar, async (c) => {
-    const o = (await c.query<{ id: string; status: string; mode: string; who: string; stage: string | null; calle: string | null; negocio: string; kind: string; detail: string | null }>(
+    // 5 dic (9w-12b) · Un viaje a la vez en los dos sentidos: el candado por persona del despacho (despacho:<persona>) ANTES que el del pedido, como
+    // despacho_aceptar y aceptarOferta (si no, «Asignar» y el toque de «Aceptar» de esa persona se podrían trabar). Guardián unViajeALaVez.
+    const quien = driverId === null ? null : (await c.query<{ uid: string | null }>(`select user_id::text as uid from delivery_drivers where id = $1::bigint and business_id = $2`, [driverId, negocio])).rows[0]?.uid ?? null;
+    if (quien) await c.query(`select pg_advisory_xact_lock(hashtextextended('despacho:' || $1::uuid::text, 0))`, [quien]);
+    const o = (await c.query<{ id: string; status: string; mode: string; who: string; stage: string | null; calle: string | null; negocio: string; kind: string; detail: string | null; drv: string | null }>(
       `select o.id::text, o.status, coalesce(o.mode, 'pickup') as mode, coalesce(d.who, 'team') as who, o.stage, o.details->'to'->>'street' as calle, b.name as negocio,
-              o.kind, o.status_detail as detail
+              o.kind, o.status_detail as detail, o.driver_id::text as drv
          from operations o join businesses b on b.id = o.business_id left join delivery_settings d on d.business_id = o.business_id
         where o.business_id = $1 and o.number = $2 and o.kind in ${KIND_REPARTO} for update of o`, [negocio, numero])).rows[0];
     if (!o) return no("Ese pedido no existe.", "That order does not exist.");
@@ -97,6 +101,9 @@ export async function asignarRepartidor(negocio: string, numero: string, driverI
     const d = (await c.query<{ nombre: string; uid: string | null; sancion: string | null }>(`select display_name as nombre, user_id::text as uid, repartidor_sancionado(user_id) as sancion from delivery_drivers where id = $1::bigint and business_id = $2 and status = 'active'`, [driverId, negocio])).rows[0];
     if (!d) return no("Ese repartidor no está activo.", "That driver is not active.");
     if (d.sancion) return no("To'Latino suspendió a ese repartidor: asígnalo a otro.", "To'Latino suspended that driver: assign someone else.");
+    // La misma pregunta que el despacho de los tramos (repartidor_ocupado: un tramo en curso o un pedido sin entregar). Sin lotes (plan §1.2).
+    if (d.uid && o.drv !== driverId && (await c.query<{ x: boolean }>(`select repartidor_ocupado($1::uuid) as x`, [d.uid])).rows[0]?.x)
+      return no("Ese repartidor ya lleva un viaje: asígnalo a otro o espera a que termine.", "That driver is already on a trip: assign someone else or wait until they finish.");
     // 9n · Asignar a mano cierra la oferta abierta del pedido (nadie más la puede aceptar).
     await c.query(`update delivery_offers set status = 'cancelled' where operation_id = $1::bigint and status = 'open'`, [o.id]);
     await c.query(`update operations set driver_id = $2::bigint, updated_at = now() where id = $1::bigint`, [o.id, driverId]);

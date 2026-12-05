@@ -16,7 +16,7 @@ import type { MisPapeles } from "@/lib/repartidor-papeles";
 import type { Terminos } from "@/lib/repartidor-terminos";
 import { bloquesCobrar, bloquesCobros, bloquesCuenta, bloquesDocumentos, bloquesGanancias, bloquesMovimientos, bloquesTrabajo, textoTerminos } from "./cuenta-bloques";
 import { bloquesOferta, bloquesTurno, bloquesViaje, MOTIVOS_RECHAZO, ofertaDePedido, ofertaDeViaje, type OfertaVista, type PasoViaje } from "./turno-bloques";
-import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repOfertaAceptar, repOfertaRechazar, repPaso, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar } from "./acciones";
+import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repOfertaAceptar, repOfertaRechazar, repPaso, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar } from "./acciones";
 import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
 import { guardarTurno, leerCola, guardarCola, type Cola } from "./sin-conexion/local";
 import { alCambiarRed, sinRed } from "@/lib/nativo/senal";
@@ -160,8 +160,13 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     };
     mandar();
     const i = setInterval(mandar, 30000);
-    return () => { vivo = false; clearInterval(i); };
-  }, [turno.enLinea, turno.perfil]);
+    // 9w-12b · El latido (aunque no haya permiso de ubicación): si la app se cierra sin decirlo, el barrido la desconecta pasado el plazo. Si ya la
+    // desconectó, la pantalla se vuelve a pintar («Conectarme»).
+    const latir = () => { if (!sinRed()) void repLatido().then((r) => { if (vivo && r.ok && r.enLinea === false) router.refresh(); }).catch(() => undefined); };
+    latir();
+    const j = setInterval(latir, 60000);
+    return () => { vivo = false; clearInterval(i); clearInterval(j); };
+  }, [turno.enLinea, turno.perfil]); // eslint-disable-line react-hooks/exhaustive-deps
   const buscando = turno.enLinea && !viaje && !p && t === "inicio";
   useEffect(() => {
     if (!buscando) return;

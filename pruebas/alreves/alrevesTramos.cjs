@@ -271,9 +271,25 @@ async function base() {
     const mio = await E.envioDeQuienPide(pide, s.numero);
     ok(mio && mio.otra.tel === '••23' && mio.otra.nombre === 'Rosa M.' && !JSON.stringify(mio).includes('0123'), `quien pide ve «${mio?.otra.nombre}» y «${mio?.otra.tel}», nunca el número`);
     await abrir(s.id, s1.id);
-    const antes = await E.tramoDelRepartidor(uIndep, s1.id);
-    ok(antes && antes.recogida.completa === null && antes.entrega.completa === null && antes.recogida.calle === 'S Church St' && antes.entrega.calle === 'N Laurel St',
-      `antes de aceptar, el repartidor ve la calle sin el número (${antes?.recogida.calle}, ${antes?.entrega.calle}) y las millas, no la dirección`);
+    // 9w-12b · Lo de antes de aceptar sale de SU oferta (misOfertasTramo, lista blanca): la calle sin número. tramoDelRepartidor no da un tramo que no es suyo.
+    // Quien mira: un independiente libre (uIndep lleva el Envío f1), en línea, con papeles y su punto.
+    const uVe = await X.usuario('Vera');
+    await suelta(`insert into driver_profiles (user_id, city_id, display_name, vehicle_make, vehicle_model, vehicle_color, online, last_geom)
+      values ($1, 'hzl', 'Vera Prueba', 'Toyota', 'Corolla', 'Gris', true, st_setsrid(st_makepoint($2, $3), 4326)::geography)`, [uVe, P.sur.lng, P.sur.lat]);
+    const ve = (await v1(`insert into delivery_drivers (kind, user_id, display_name, status) values ('independent', $1, 'Vera Prueba', 'active') returning id::text`, [uVe])).id;
+    await X.conPapeles(uVe); await X.punto(uVe, P.sur);
+    const verOferta = async (leg) => {
+      await X.retener(leg);
+      const of = await X.D.reasignarTramo(X.STAFF, leg, 'Prueba: ver la oferta', ve);
+      const v = of.ok ? (await X.D.misOfertasTramo(uVe)).find((o) => o.tramo === String(leg)) ?? null : null;
+      const sola = await E.tramoDelRepartidor(uVe, leg);
+      if (of.ok) await X.D.rechazarTramo(uVe, of.oferta, 'Prueba: solo mirar');
+      return { v, sola, of };
+    };
+    const { v: antes, sola: antesSola, of: ofS } = await verOferta(s1.id);
+    ok(antes && antes.recogida === 'S Church St' && antes.entrega === 'N Laurel St' && antes.millas !== undefined,
+      `antes de aceptar, el repartidor ve en su oferta la calle sin el número (${antes?.recogida ?? (ofS.ok ? '—' : ofS.msg.es)}, ${antes?.entrega}) y las millas, no la dirección`);
+    ok(antesSola === null, 'con la oferta abierta, tramoDelRepartidor no le da el tramo (todavía no es suyo)');
     await asignar(s1.id, otroRep);
     ok((await E.tramoDelRepartidor(uIndep, s1.id)) === null, 'aceptado por otro: los demás ya no lo ven');
     const suyo = await E.tramoDelRepartidor(uOtroRep, s1.id);
@@ -312,11 +328,11 @@ async function base() {
       otra: { nombre: 'Rosa Gómez', telefono: '570 555 0131', lugar: lugar(P.norte, 'Apt 2, 123 Main') } });
     const [mc1] = await tramos(mc.id);
     await abrir(mc.id, mc1.id);
-    const vm = await E.tramoDelRepartidor(uIndep, mc1.id);
-    ok(vm && vm.recogida.calle === 'Main St' && vm.entrega.calle === 'Main' && !/123/.test(JSON.stringify([vm.recogida, vm.entrega])), `el repartidor antes de aceptar: «${vm?.recogida.calle}», «${vm?.entrega.calle}» (sin 123)`);
+    const { v: vm } = await verOferta(mc1.id);
+    ok(vm && vm.recogida === 'Main St' && vm.entrega === 'Main' && !/123/.test(JSON.stringify([vm.recogida, vm.entrega])), `el repartidor antes de aceptar (su oferta): «${vm?.recogida}», «${vm?.entrega}» (sin 123)`);
     const vml = await E.verLink((await E.nuevoLink(persona, mc.numero, 'counterpart')).token, 'dispositivo-de-rosa-0008');
     ok(vml.ok && vml.envio.tramos[0].recogida.calle === 'Main St' && !/123/.test(JSON.stringify(vml.envio.tramos[0].recogida)), 'el link de la otra persona: la calle de quien manda, sin 123');
-    // 3. tramoDelRepartidor: solo un repartidor activo que lo podría tomar.
+    // 3. tramoDelRepartidor (9w-12b): solo el tramo de esa persona; uno buscando no lo lee nadie (lo de antes de aceptar es su oferta).
     ok((await E.tramoDelRepartidor(otroUsuario, mc1.id)) === null, 'alguien que no es repartidor no lee un tramo buscando (null)');
     ok((await E.tramoDelRepartidor(uFijo, mc1.id)) === null, 'un fijo de un negocio no lee un Mandao buscando');
     const perfil = (u, n) => suelta(`insert into driver_profiles (user_id, city_id, display_name, vehicle_make, vehicle_model, vehicle_color, online, last_geom)
@@ -325,7 +341,7 @@ async function base() {
     await perfil(uPausa, 'Paco Prueba');
     await suelta(`insert into delivery_drivers (kind, user_id, display_name, status) values ('independent', $1, 'Paco Prueba', 'removed')`, [uPausa]);
     ok((await E.tramoDelRepartidor(uPausa, mc1.id)) === null, 'un independiente dado de baja tampoco');
-    ok(!!(await E.tramoDelRepartidor(uIndep, mc1.id)), 'control: un independiente activo de la ciudad sí');
+    ok((await E.tramoDelRepartidor(uIndep, mc1.id)) === null, 'ni un independiente activo de la ciudad (antes lo leía: 9w-12b)');
     // 4. La base ata al repartidor con su tramo: el que lo soltó no lo mueve si otro lo tomó en medio.
     const uNuevo = await X.usuario('Tito');
     await perfil(uNuevo, 'Tito Prueba');
@@ -438,7 +454,9 @@ const casos = [
   ['tramoSoloAQuienPuede', 'la calle solo pierde un número que va al principio', MIG, "tok ~ '[0-9#]'", "tok ~ '^[0-9]+$'", true],
   ['tramoSoloAQuienPuede', 'sin calle limpia, la dirección entera', MIG, "    if limpia ~ '[A-Za-zÀ-ÿ]{2}' then return left(limpia, 80); end if;", "    if limpia ~ '[A-Za-zÀ-ÿ]{2}' then return left(limpia, 80); end if;\n    return p;", true],
   ['tramoSoloAQuienPuede', 'el servidor recorta la calle con su propia expresión', LE, "const CALLE = (x: string) => `calle_sin_numero(${x})`;", "const CALLE = (x: string) => `nullif(regexp_replace(${x}, '^[0-9]+ ', ''), '')`;", true],
-  ['tramoSoloAQuienPuede', 'cualquier cuenta lee un tramo buscando', LE, "where dd.user_id = $2::uuid and dd.status = 'active'", "where dd.user_id = $2::uuid", true],
+  // 9w-12b · tramoDelRepartidor lo acota sola: el tramo de esa persona, en curso o terminado.
+  ['tramoSoloAQuienPuede', 'cualquier repartidor lee un tramo buscando', LE, "const SUYO_EN_CURSO_O_TERMINADO = `('accepted',", "const SUYO_EN_CURSO_O_TERMINADO = `('searching', 'offered', 'accepted',", true],
+  ['tramoSoloAQuienPuede', 'cualquier cuenta lee el tramo de otro', LE, "and exists (select 1 from delivery_drivers dd where dd.id = l.driver_id and dd.user_id = $2::uuid)`, [legId, userId])", "and exists (select 1 from delivery_drivers dd where dd.user_id = $2::uuid)`, [legId, userId])", true],
   ['tramoSoloAQuienPuede', 'control: otra consulta que usa la calle de la base', LE, ANCLA, extra('select calle_sin_numero(p.street) from shipment_parties p'), false],
   ['cadaSemanaCruzaMedianoche', 'la ventana semanal se corta en la medianoche', MIG, "  constraint mandao_recurrences_ventana check (window_end <> window_start", "  check (window_end > window_start and window_end - window_start <= interval '2 hours'),\n  constraint mandao_recurrences_ventana check (window_end <> window_start", true],
   ['cadaSemanaCruzaMedianoche', 'control: un comentario con el check viejo', MIG, "  constraint mandao_recurrences_ventana check (window_end <> window_start", "  -- antes: check (window_end > window_start and window_end - window_start <= interval '2 hours')\n  constraint mandao_recurrences_ventana check (window_end <> window_start", false],

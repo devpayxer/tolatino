@@ -27012,7 +27012,9 @@ const guardianes = {
       [/perform pg_advisory_xact_lock\(hashtextextended\('despacho:' \|\| p_user::text, 0\)\);/, "el candado por persona (no toma dos a la vez con dos filas)"],
       [/select \* into f from delivery_offers where id = p_offer for update;/, "la oferta FOR UPDATE (de cincuenta a la vez gana una)"],
       [/if f\.status = 'accepted' then raise exception 'despacho: ya la tomó otro repartidor'/, "«ya la tomó otro repartidor»"],
-      [/select \* into l from delivery_legs where id = f\.leg_id for update;\s+if l\.status <> 'offered' then raise exception/, "el tramo FOR UPDATE y todavía ofrecido"],
+      // (9w-12b) Los candados en el orden de todos (tramo_mover, vencer, agotar): el tramo y después la oferta; al revés, un 40P01 (candadosDelDespachoEnOrden).
+      [/select o\.leg_id into tramo from delivery_offers o where o\.id = p_offer;[\s\S]*?select \* into l from delivery_legs where id = tramo for update;\s+select \* into f from delivery_offers where id = p_offer for update;/, "el tramo FOR UPDATE antes que la oferta"],
+      [/\n\s*if l\.status <> 'offered' then raise exception/, "el tramo todavía ofrecido"],
       [/if repartidor_ocupado\(p_user\) then raise exception/, "uno a la vez por persona (repartidor_ocupado)"],
       [/perform set_config\('tl\.despacho_aceptar', '1', true\);\s+perform tramo_mover\(l\.id, 'accepted', p_user, 'driver', null, null, null, d\.id, null\);\s+perform set_config\('tl\.despacho_aceptar', '', true\);/, "la marca solo alrededor de tramo_mover"],
     ];
@@ -27042,8 +27044,9 @@ const guardianes = {
     const firma = /create or replace function despacho_ofrecer\(([^)]*)\)/.exec(readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8")).join("\n").replace(/\n\s+/g, " "))?.[1] ?? "";
     if (/timestamptz|interval|expires|vence/i.test(firma)) falla(G, MIG, 0, `despacho_ofrecer recibe una hora o un plazo (${firma.slice(0, 80)}): la pone la base`);
     // (revisión de 9w-4) Con el reloj (clock_timestamp, no el comienzo de la transacción) y DESPUÉS de tomar los candados: esperar uno no alarga la oferta.
-    const acp = ultimaFn("despacho_aceptar"), vence = acp.search(/\n\s*if f\.expires_at <= clock_timestamp\(\) then raise exception 'despacho: la oferta venció'; end if;/), cand = acp.search(/select \* into l from delivery_legs where id = f\.leg_id for update;/);
-    if (vence < 0 || cand < 0 || vence < cand) falla(G, MIG, 0, "despacho_aceptar: la vencida no se acepta, con el reloj de la base (clock_timestamp) y después de tomar los candados");
+    const acp = ultimaFn("despacho_aceptar"), vence = acp.search(/\n\s*if f\.expires_at <= clock_timestamp\(\) then raise exception 'despacho: la oferta venció'; end if;/);
+    const cands = [/select \* into l from delivery_legs where id = \w+(?:\.leg_id)? for update;/, /select \* into f from delivery_offers where id = p_offer for update;/].map((re) => acp.search(re));
+    if (vence < 0 || cands.some((c) => c < 0 || vence < c)) falla(G, MIG, 0, "despacho_aceptar: la vencida no se acepta, con el reloj de la base (clock_timestamp) y después de tomar los candados");
     if (!/where o\.status = 'open' and o\.leg_id is not null and o\.expires_at <= now\(\)/.test(ultimaFn("despacho_vencer"))) falla(G, MIG, 0, "despacho_vencer: cierra las ofertas de tramos que pasaron su hora");
     const ta = ultimaFn("delivery_offers_tramo_antes");
     if (!/current_setting\('tl\.despacho', true\) is distinct from '1'/.test(ta)) falla(G, MIG, 0, "delivery_offers_tramo_antes: una oferta de tramo nace o cambia solo con la marca del despacho");
@@ -27080,7 +27083,12 @@ const guardianes = {
     if (!p) return falla(G, MIG, 0, "falta driver_puede_recibir_indep");
     for (const [re, que] of pide) if (!re.test(p)) falla(G, MIG, 0, `driver_puede_recibir_indep: ${que}`);
     if (/\bor\b/i.test(p.replace(/--.*$/gm, ""))) falla(G, MIG, 0, "driver_puede_recibir_indep: todo es «y» (un «or» abre la puerta)");
-    if (!/where p_fase in \('uno', 'tres', 'directa'\) and d\.online[\s\S]*and driver_puede_recibir_indep\(d\.user_id\)\)/.test(ultimaFn("despacho_candidatos"))) falla(G, MIG, 0, "despacho_candidatos: un independiente es candidato solo con driver_puede_recibir_indep");
+    // (9w-12b) despacho_candidatos va por ramas (una por índice): CADA rama que da independientes llama driver_puede_recibir_indep, y están las tres.
+    const cand = ultimaFn("despacho_candidatos").replace(/--.*$/gm, "");
+    const ramas = [...cand.matchAll(/\n {2}(\w+) as \(\n([\s\S]*?)(?=\n {2}\w+ as \(\n|\n {2}select )/g)].map((m) => [m[1], m[2]]);
+    if (!["cerca", "ida", "directa"].every((r) => ramas.some(([n]) => n === r))) falla(G, MIG, 0, "despacho_candidatos: faltan las ramas de independientes (cerca, ida, directa)");
+    for (const [n, c] of ramas) if (/'independent'/.test(c) && !/driver_puede_recibir_indep\(p\.user_id\)/.test(c)) falla(G, MIG, 0, `despacho_candidatos (rama ${n}): un independiente es candidato solo con driver_puede_recibir_indep`);
+    if (!ramas.length) falla(G, MIG, 0, "despacho_candidatos: un independiente es candidato solo con driver_puede_recibir_indep (no encuentro sus ramas)");
     if (!/if d\.kind = 'independent' and not driver_puede_recibir_indep\(p_user\) then raise exception/.test(ultimaFn("despacho_aceptar"))) falla(G, MIG, 0, "despacho_aceptar: vuelve a mirar los papeles al aceptar (pueden vencer entre la oferta y el toque)");
     const req = ultimaFn("driver_indep_requisitos").replace(/--.*$/gm, "").trim();
     if (!req || /^select\s+(?:true|u is not null)\s*;?$/i.test(req)) falla(G, MIG, 0, "driver_indep_requisitos dice que sí a todos");
@@ -27088,6 +27096,174 @@ const guardianes = {
     for (const x of readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort()) for (const m of readFileSync(`${MIG}/${x}`, "utf8").matchAll(/create or replace function (despacho_\w+)\s*\([\s\S]*?\$\$([\s\S]*?)\$\$/g)) vivas.set(m[1], m[2].replace(/--.*$/gm, ""));
     for (const [fn, c] of vivas) if (/indep_status|driver_stripe_accounts|driver_documents|background|antecedentes/.test(c)) falla(G, `${MIG} (${fn})`, 0, "el despacho decide papeles por su cuenta: solo llama driver_puede_recibir_indep");
     if (existsSync(O) && /indep_status|driver_stripe_accounts|driver_documents|background_checks/.test(sinComent(O))) falla(G, O, 0, "el despacho del servidor decide papeles por su cuenta: solo la base (driver_puede_recibir_indep)");
+  },
+
+  /* ══════════ 5 dic (9w-12b; LAUNCH «→ 9w-12» del despacho: revisión de 9w-4 y hallazgos de 9w-7) · El despacho a escala y sus candados (migración 0280,
+     lib/repartidor-ofertas.ts). Ocho guardianes por clase. Al revés: alreves9w12b (con la base: los candados cruzados de verdad, los topes, el interruptor,
+     la búsqueda que faltaba, el latido, un viaje a la vez y OSRM caído). ══════════ */
+
+  /* candadosDelDespachoEnOrden: dos caminos del despacho a la vez nunca se traban (40P01). (1) Toda función despacho_* (su última definición) que toma el
+     tramo y la oferta o la búsqueda, toma PRIMERO el tramo (como tramo_mover y su trigger, que cierra ofertas y búsqueda). (2) aceptarOferta (los pedidos
+     de 0144): el candado por persona, la operación y después la oferta (el orden de asignarRepartidor). (3) Si aun así la base corta una por trabarse,
+     aceptarTramo, soltarTramo y reasignarTramo lo intentan UNA vez más (y solo ante 40P01). */
+  candadosDelDespachoEnOrden() {
+    const G = "candadosDelDespachoEnOrden", MIG = "packages/db/migrations", O = "apps/web/lib/repartidor-ofertas.ts";
+    const nombres = new Set();
+    for (const x of readdirSync(MIG).filter((y) => y.endsWith(".sql"))) for (const m of readFileSync(`${MIG}/${x}`, "utf8").matchAll(/create or replace function (despacho_\w+)\s*\(/g)) nombres.add(m[1]);
+    for (const fn of nombres) {
+      const c = ultimaFn(fn).replace(/--.*$/gm, "");
+      const tramo = c.search(/from delivery_legs(?:\s+\w+)?\s+where (?:(?!\bloop\b)[^;])*for update/), otra = c.search(/from delivery_(?:offers|searches)(?:\s+\w+)?\s+where (?:(?!\bloop\b)[^;])*for update/);
+      if (otra >= 0 && (tramo < 0 || tramo > otra)) falla(G, `${MIG} (${fn})`, 0, `${fn}: toma la oferta o la búsqueda antes que el tramo (el orden de todos es primero el tramo; al revés, 40P01)`);
+    }
+    if (!nombres.has("despacho_aceptar")) falla(G, MIG, 0, "falta despacho_aceptar");
+    if (!existsSync(O)) return falla(G, O, 0, "falta lib/repartidor-ofertas.ts");
+    const o = sinComent(O), ac = cuerpoFn(o, "aceptarOferta");
+    const pa = ac.search(/pg_advisory_xact_lock\(hashtextextended\('despacho:'/), po = ac.search(/from operations where id = \$1::bigint for update/), pf = ac.search(/from delivery_offers where id = \$1::bigint and leg_id is null for update/);
+    if (pa < 0 || po < 0 || pf < 0 || !(pa < po && po < pf)) falla(G, O, 0, "aceptarOferta: el candado por persona, la operación y después la oferta (el orden de asignarRepartidor)");
+    if (!/async function unaVezMasSiSeTraba<T>\(f: \(\) => Promise<T>\): Promise<T> \{\s*try \{ return await f\(\); \} catch \(e\) \{ if \(\(e as \{ code\?: string \}\)\?\.code === "40P01"\) return f\(\); throw e; \}/.test(o))
+      falla(G, O, 0, "unaVezMasSiSeTraba: una vez más SOLO ante 40P01, y una sola");
+    for (const f of ["aceptarTramo", "soltarTramo", "reasignarTramo"]) if (!/unaVezMasSiSeTraba\(/.test(cuerpoFn(o, f))) falla(G, O, 0, `${f}: si la base la corta por trabarse (40P01), una vez más (unaVezMasSiSeTraba)`);
+  },
+
+  /* barridoDelDespachoConTope: nada del barrido del despacho recorre todo de una vez. (1) despacho_vencer, despacho_agotar, despacho_programados,
+     despacho_sin_busqueda y despacho_sin_latido recorren a lo sumo 200 por llamada, lo más viejo primero, saltando lo que otro tiene tomado (skip locked).
+     (2) barrerDespacho las llama otra vez mientras salgan llenas, hasta BARRIDO_TANDAS (porLlamadas). (3) Las rondas van por tandas con cursor
+     (searching_at, id; índice delivery_legs_buscando_cola), hasta BARRIDO_RONDAS y con su tope de tiempo (BARRIDO_SEG, menos que el minuto del barrido). */
+  barridoDelDespachoConTope() {
+    const G = "barridoDelDespachoConTope", MIG = "packages/db/migrations", O = "apps/web/lib/repartidor-ofertas.ts";
+    const FN = ["despacho_vencer", "despacho_agotar", "despacho_programados", "despacho_sin_busqueda", "despacho_sin_latido"];
+    for (const fn of FN) {
+      const c = ultimaFn(fn).replace(/--.*$/gm, "");
+      if (!c) { falla(G, MIG, 0, `falta ${fn}`); continue; }
+      const lazo = /for x in select ([\s\S]*?) loop\b/.exec(c)?.[1] ?? "";
+      if (!/\border by\b[^;]*\blimit 200\b/.test(lazo)) falla(G, MIG, 0, `${fn}: a lo sumo 200 por llamada, lo más viejo primero (order by … limit 200 en su recorrido)`);
+      if (!/skip locked/.test(c)) falla(G, MIG, 0, `${fn}: salta lo que otro tiene tomado (skip locked)`);
+    }
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/create index if not exists delivery_legs_buscando_cola on delivery_legs \(searching_at, id\) where status = 'searching';/.test(todo) || /drop index (?:if exists )?delivery_legs_buscando_cola\b/.test(todo))
+      falla(G, MIG, 0, "falta el índice de la cola de los que buscan (delivery_legs_buscando_cola)");
+    if (!existsSync(O)) return falla(G, O, 0, "falta lib/repartidor-ofertas.ts");
+    const o = sinComent(O), b = cuerpoFn(o, "barrerDespacho");
+    const k = /export const BARRIDO_TANDA = 200, BARRIDO_TANDAS = (\d+), BARRIDO_RONDAS = (\d+), BARRIDO_SEG = (\d+);/.exec(o);
+    if (!k) falla(G, O, 0, "los topes del barrido (BARRIDO_TANDA = 200, BARRIDO_TANDAS, BARRIDO_RONDAS, BARRIDO_SEG)");
+    else if (Number(k[3]) >= 60 || Number(k[1]) > 20 || Number(k[2]) > 50) falla(G, O, 0, `los topes del barrido, de más (BARRIDO_SEG ${k[3]} s: menos que el minuto del barrido)`);
+    if (!/for \(let i = 0; i < BARRIDO_TANDAS; i\+\+\) \{[\s\S]*?if \(r\.length < BARRIDO_TANDA\) break;/.test(b)) falla(G, O, 0, "barrerDespacho (porLlamadas): otra llamada solo mientras salga llena, hasta BARRIDO_TANDAS");
+    for (const fn of FN) if (!new RegExp(`porLlamadas\\("\\w+", \\(\\) => db\\(\\)\\.query<[^>]*>\\(\\s*\`select [^\`]*from ${fn}\\(\\)`).test(b)) falla(G, O, 0, `barrerDespacho: ${fn} por porLlamadas (con su tope)`);
+    if (!/\(l\.searching_at, l\.id\) > \(\$1::timestamptz, \$2::bigint\)\)\s+order by l\.searching_at, l\.id limit \$3`, \[cursor\?\.at \?\? null, cursor\?\.id \?\? null, BARRIDO_TANDA\]/.test(b))
+      falla(G, O, 0, "barrerDespacho: los que buscan, por tandas con cursor (searching_at, id) y BARRIDO_TANDA");
+    if (!/for \(let t = 0; t < BARRIDO_RONDAS && Date\.now\(\) < tiempoFin; t\+\+\)/.test(b) || !/if \(Date\.now\(\) >= tiempoFin\) break;/.test(b)) falla(G, O, 0, "barrerDespacho: las rondas hasta BARRIDO_RONDAS tandas y su tope de tiempo (tiempoFin)");
+    for (const m of b.matchAll(/`[^`]*\bfrom delivery_(?:legs|offers|searches)\b[^`]*`/g)) if (!/\blimit\b|= any\(\$\d::bigint\[\]\)/.test(m[0])) falla(G, O, 0, `barrerDespacho recorre una tabla del despacho sin tope: ${m[0].slice(0, 70)}`);
+  },
+
+  /* candidatosConIndice: despacho_candidatos nunca recorre la ciudad entera. La rama de los cercanos (uno, tres) recorre driver_profiles_punto (GIST, solo
+     en línea) en orden de cercanía (<->) y mira lo caro (papeles, sanción, ocupado) solo hasta juntar 25; quien llevó la ida, por su persona; la
+     reasignación directa, aparte (sin «or p_fase = 'directa'» en el filtro de distancia, que impedía el índice). Medido en el informe de 9w-12b. */
+  candidatosConIndice() {
+    const G = "candidatosConIndice", MIG = "packages/db/migrations";
+    const c = ultimaFn("despacho_candidatos").replace(/--.*$/gm, "");
+    if (!c) return falla(G, MIG, 0, "falta despacho_candidatos");
+    const ramas = new Map([...c.matchAll(/\n {2}(\w+) as \(\n([\s\S]*?)(?=\n {2}\w+ as \(\n|\n {2}select )/g)].map((m) => [m[1], m[2]]));
+    if (!/cross join lateral \(\s*select [^()]*from driver_profiles p\s+where p_fase in \('uno', 'tres'\) and p\.online [\s\S]*?\border by p\.last_geom <-> l\.pickup\s+limit 25\) p/.test(ramas.get("cerca") ?? ""))
+      falla(G, MIG, 0, "despacho_candidatos (cerca): los en línea en orden de cercanía (<-> sobre driver_profiles_punto) y solo hasta 25");
+    if (!/join driver_profiles p on p\.user_id = l\.ida/.test(ramas.get("ida") ?? "")) falla(G, MIG, 0, "despacho_candidatos (ida): quien llevó la ida, por su persona");
+    if (!/where p_fase = 'directa'/.test(ramas.get("directa") ?? "")) falla(G, MIG, 0, "despacho_candidatos (directa): la reasignación directa, aparte");
+    if (/or p_fase = 'directa'/.test(c)) falla(G, MIG, 0, "despacho_candidatos: «or p_fase = 'directa'» en un filtro (impide el índice): la directa va en su rama");
+    for (const [n, t] of ramas) if (/\bfrom driver_profiles p\b|join driver_profiles p on p\.city_id = l\.city_id/.test(t) && n !== "directa" && !/<->[\s\S]*\blimit \d+/.test(t) && !/p\.user_id = (?:l\.ida|d\.user_id)/.test(t))
+      falla(G, MIG, 0, `despacho_candidatos (rama ${n}): recorre los conectados de la ciudad sin el índice de puntos y sin límite`);
+    if (!/limit case when p_fase in \('uno', 'tres'\) then 10 else 100 end\s*$/.test(c.trim())) falla(G, MIG, 0, "despacho_candidatos: su límite final (10 en uno y tres)");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/create index if not exists driver_profiles_punto on driver_profiles using gist \(last_geom\) where online;/.test(todo) || /drop index (?:if exists )?driver_profiles_punto\b/.test(todo))
+      falla(G, MIG, 0, "falta el índice de puntos de los conectados (driver_profiles_punto)");
+  },
+
+  /* osrmUnaVezPorCorrida: la llegada (OSRM) se pide con tope en cada corrida del barrido. llegadasDeCorrida es la única que la pide: con su caché, su tope
+     de llamadas y, tras el primer fallo, nada más en la corrida (distancia en línea recta). barrerDespacho crea UNA y la pasa a cada ronda. */
+  osrmUnaVezPorCorrida() {
+    const G = "osrmUnaVezPorCorrida", O = "apps/web/lib/repartidor-ofertas.ts";
+    if (!existsSync(O)) return falla(G, O, 0, "falta lib/repartidor-ofertas.ts");
+    const o = sinComent(O), lc = cuerpoFn(o, "llegadasDeCorrida");
+    if (!/if \(ll\.caido \|\| ll\.llamadas >= ll\.tope\) return null;\s+ll\.llamadas\+\+;/.test(lc) || !/if \(!r\) \{ ll\.caido = true; return null; \}/.test(lc) || !/!ll\.cache\.has\(x\)/.test(lc))
+      falla(G, O, 0, "llegadasDeCorrida: con su caché y su tope, y tras el primer fallo de OSRM nada más en la corrida");
+    if (!/export const LLEGADAS_TOPE = \d+;/.test(o)) falla(G, O, 0, "falta LLEGADAS_TOPE (las llamadas a OSRM por corrida)");
+    if (/ruta-servidor["']\)\)\.llegadas\b|import \{[^}]*\bllegadas\b[^}]*\} from "\.\/ruta-servidor"/.test(o.replace(lc, ""))) falla(G, O, 0, "pide la llegada a OSRM fuera de llegadasDeCorrida");
+    if (!/await llegadasDeCorrida\(ll, /.test(cuerpoFn(o, "ronda"))) falla(G, O, 0, "ronda: la llegada de la corrida (llegadasDeCorrida)");
+    const b = cuerpoFn(o, "barrerDespacho");
+    if ((b.match(/nuevasLlegadas\(/g) ?? []).length !== 1 || !/await ronda\(x\.leg, ll\)/.test(b) || /await ronda\(x\.leg\)/.test(b)) falla(G, O, 0, "barrerDespacho: UNA llegada por corrida (nuevasLlegadas), compartida por todas sus rondas");
+  },
+
+  /* aceptarMiraElInterruptor: un independiente acepta solo si despacho_indep_permitido sigue diciendo que sí (el interruptor reparto.independientes de su
+     ciudad, que el tramo pueda ir a independientes y su dinero retenido): apagado con una oferta abierta, ya no se acepta. Antes de mover el tramo. */
+  aceptarMiraElInterruptor() {
+    const G = "aceptarMiraElInterruptor", MIG = "packages/db/migrations";
+    const ac = ultimaFn("despacho_aceptar").replace(/--.*$/gm, "");
+    const i = ac.search(/\n\s*if d\.kind = 'independent' and not coalesce\(despacho_indep_permitido\(l\.id\), false\) then raise exception/), m = ac.search(/perform tramo_mover\(l\.id, 'accepted'/);
+    if (i < 0 || m < 0 || i > m) falla(G, MIG, 0, "despacho_aceptar: un independiente acepta solo si despacho_indep_permitido sigue diciendo que sí, antes de mover el tramo");
+    const p = ultimaFn("despacho_indep_permitido");
+    if (!/flag_en_ciudad\('reparto\.independientes', l\.city_id\)\s+and /.test(p) || !/c\.status = 'held'/.test(p)) falla(G, MIG, 0, "despacho_indep_permitido: el interruptor de la ciudad Y el dinero retenido");
+  },
+
+  /* buscandoConBusqueda: todo tramo «buscando» tiene su búsqueda abierta (su plazo; sin ella nunca se agota). despacho_sin_busqueda la abre a quien no la
+     tiene (el plazo de la tarifa, como al entrar a buscar); la migración la corrió una vez y el barrido la corre cada minuto (la red). */
+  buscandoConBusqueda() {
+    const G = "buscandoConBusqueda", MIG = "packages/db/migrations", O = "apps/web/lib/repartidor-ofertas.ts";
+    const f = ultimaFn("despacho_sin_busqueda").replace(/--.*$/gm, "");
+    if (!/where y\.status = 'searching' and not exists \(select 1 from delivery_searches q where q\.leg_id = y\.id and q\.ended_at is null\)/.test(f)) falla(G, MIG, 0, "despacho_sin_busqueda: los que buscan sin una búsqueda abierta");
+    if (!/insert into delivery_searches \(leg_id, operation_id, city_id, rate_id, deadline_at\)\s+values \(x\.tramo, x\.op, x\.ciudad, r\.id, now\(\) \+ make_interval\(mins => coalesce\(r\.search_minutes, 15\)\)\);/.test(f))
+      falla(G, MIG, 0, "despacho_sin_busqueda: les abre la suya con el plazo de la tarifa (como al entrar a buscar)");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/loop exit when \(select count\(\*\) from despacho_sin_busqueda\(\)\) = 0; end loop;/.test(todo)) falla(G, MIG, 0, "la migración abre la búsqueda de los que hoy busquen sin ella");
+    if (existsSync(O) && !/from despacho_sin_busqueda\(\)/.test(cuerpoFn(sinComent(O), "barrerDespacho"))) falla(G, O, 0, "barrerDespacho: corre despacho_sin_busqueda (la red)");
+  },
+
+  /* latidoDesconecta: si la app se cierra sin decirlo, el repartidor no queda «en línea» para siempre. (1) La app manda su latido cada minuto mientras está
+     conectada (Repartidor.tsx → repLatido → darLatido → latido → repartidor_latido: solo la hora, nunca un punto). (2) despacho_sin_latido desconecta a
+     quien pasó despacho_latido_min sin latido, sin punto y desde que se conectó, y no lleva un viaje; el barrido la corre y avisa (drv_sin_latido).
+     (3) Desconectarse, por donde sea, borra el último punto (driver_profiles_antes; check driver_profiles_punto_en_linea). */
+  latidoDesconecta() {
+    const G = "latidoDesconecta", MIG = "packages/db/migrations", O = "apps/web/lib/repartidor-ofertas.ts", APP = "apps/web/app/repartidor";
+    const la = ultimaFn("repartidor_latido").replace(/--.*$/gm, "");
+    if (!/update driver_profiles set last_seen_at = now\(\) where user_id = u and online/.test(la) || /last_geom|last_point_at|online\s*=\s*true/.test(la)) falla(G, MIG, 0, "repartidor_latido: solo la hora del latido, solo en línea (nunca un punto ni conecta)");
+    const sl = ultimaFn("despacho_sin_latido").replace(/--.*$/gm, "");
+    if (!/corte timestamptz := now\(\) - make_interval\(mins => cfg_int\('despacho_latido_min'\)\)/.test(sl) || !/greatest\(coalesce\(p\.last_seen_at, '-infinity'::timestamptz\), coalesce\(p\.last_point_at, '-infinity'::timestamptz\), coalesce\(p\.online_at, '-infinity'::timestamptz\)\) < corte/.test(sl))
+      falla(G, MIG, 0, "despacho_sin_latido: quien pasó despacho_latido_min sin latido, sin punto y desde que se conectó");
+    if (!/and not repartidor_ocupado\(p\.user_id\)/.test(sl)) falla(G, MIG, 0, "despacho_sin_latido: nunca a quien lleva un viaje (su ruta es su señal)");
+    if (!/update driver_profiles p set online = false where p\.user_id = x\.u and p\.online;/.test(sl)) falla(G, MIG, 0, "despacho_sin_latido: lo desconecta (online = false, y la base borra su punto)");
+    if (!/if not new\.online then new\.last_geom := null; new\.last_point_at := null; end if;/.test(ultimaFn("driver_profiles_antes"))) falla(G, MIG, 0, "driver_profiles_antes: desconectado, sin punto (last_geom y last_point_at nulos)");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/constraint driver_profiles_punto_en_linea check \(online or last_geom is null\)/.test(todo) || /drop constraint (?:if exists )?driver_profiles_punto_en_linea\b/.test(todo)) falla(G, MIG, 0, "el check driver_profiles_punto_en_linea (desconectado = sin punto)");
+    if (!/\('drv_sin_latido', 'tx'/.test(todo)) falla(G, MIG, 0, "falta el aviso drv_sin_latido");
+    if (!existsSync(O)) return falla(G, O, 0, "falta lib/repartidor-ofertas.ts");
+    const o = sinComent(O), b = cuerpoFn(o, "barrerDespacho");
+    if (!/from despacho_sin_latido\(\)/.test(b) || !/avisar\(x\.u, "drv_sin_latido", \{ min: String\(min\) \}/.test(b)) falla(G, O, 0, "barrerDespacho: corre despacho_sin_latido y avisa a cada uno (drv_sin_latido)");
+    if (!/select repartidor_latido\(\$1::uuid\) as on/.test(cuerpoFn(o, "latido"))) falla(G, O, 0, "latido: por repartidor_latido");
+    const T = `${APP}/turno.ts`, A = `${APP}/acciones.ts`, R = `${APP}/Repartidor.tsx`;
+    if (!existsSync(T) || !/return latido\(userId\)|await latido\(userId\)/.test(cuerpoFn(sinComent(T), "darLatido"))) falla(G, T, 0, "darLatido: por latido (lib/repartidor-ofertas.ts)");
+    if (!existsSync(A) || !/darLatido\(/.test(cuerpoFn(sinComent(A), "repLatido"))) falla(G, A, 0, "repLatido: la acción del latido (darLatido)");
+    if (!existsSync(R) || !/setInterval\(latir, 60000\)/.test(sinComent(R)) || !/\brepLatido\(\)/.test(sinComent(R))) falla(G, R, 0, "la app manda su latido cada minuto mientras está conectada (repLatido)");
+  },
+
+  /* unViajeALaVez: un repartidor lleva un viaje a la vez, venga de donde venga. La misma pregunta (repartidor_ocupado: un tramo en curso o un pedido sin
+     entregar) en despacho_aceptar (tramos), aceptarOferta (pedidos de 0144, antes de escribir) y asignarRepartidor (el negocio asigna, antes de escribir),
+     con el candado por persona (despacho:<persona>) antes que el del pedido. */
+  unViajeALaVez() {
+    const G = "unViajeALaVez", MIG = "packages/db/migrations", O = "apps/web/lib/repartidor-ofertas.ts", RP = "apps/web/lib/repartidor.ts";
+    const oc = ultimaFn("repartidor_ocupado");
+    if (!/from delivery_drivers d join delivery_legs l on l\.driver_id = d\.id/.test(oc) || !/from delivery_drivers d join operations o on o\.driver_id = d\.id/.test(oc)) falla(G, MIG, 0, "repartidor_ocupado: los tramos en curso Y los pedidos sin entregar");
+    if (!/if repartidor_ocupado\(p_user\) then raise exception/.test(ultimaFn("despacho_aceptar"))) falla(G, MIG, 0, "despacho_aceptar: repartidor_ocupado");
+    const antesDeEscribir = (f, cuerpo, re, que) => {
+      const i = cuerpo.search(re), w = cuerpo.search(/\b(?:update \w+(?: \w+)? set|insert into \w+)\b/);
+      if (i < 0 || (w >= 0 && w < i)) falla(G, f, 0, que);
+    };
+    if (existsSync(O)) {
+      const ac = cuerpoFn(sinComent(O), "aceptarOferta");
+      antesDeEscribir(O, ac, /select repartidor_ocupado\(\$1::uuid\) as x`, \[userId\]\)\)\.rows\[0\]\?\.x\) return no\(/, "aceptarOferta: «ya llevas un viaje» (repartidor_ocupado) antes de escribir nada");
+    } else falla(G, O, 0, "falta lib/repartidor-ofertas.ts");
+    if (existsSync(RP)) {
+      const as = cuerpoFn(sinComent(RP), "asignarRepartidor").replace(/if \(driverId === null\) \{[\s\S]*?return \{ ok: true \} as const;\s*\}/, "");
+      antesDeEscribir(RP, as, /select repartidor_ocupado\(\$1::uuid\) as x`, \[d\.uid\]\)\)\.rows\[0\]\?\.x\)\s+return no\(/, "asignarRepartidor: «ese repartidor ya lleva un viaje» (repartidor_ocupado) antes de escribir nada");
+      const pa = as.search(/pg_advisory_xact_lock\(hashtextextended\('despacho:'/), po = as.search(/for update of o`/);
+      if (pa < 0 || po < 0 || pa > po) falla(G, RP, 0, "asignarRepartidor: el candado por persona (despacho:<persona>) antes que el del pedido");
+    } else falla(G, RP, 0, "falta lib/repartidor.ts");
   },
 
   /* 4 dic (9w-4; plan §4: «sin flota externa») · sinFlotaExterna: el despacho nunca pasa un tramo a una flota de afuera (Uber Direct, DoorDash Drive,
@@ -27907,9 +28083,11 @@ const guardianes = {
     const t = sinComent(L);
     if (!/const CALLE = \(x: string\) => `calle_sin_numero\(\$\{x\}\)`;/.test(t)) falla(G, L, 0, "CALLE pasa por calle_sin_numero (la base), no por una expresión propia");
     for (const m of t.matchAll(/regexp_replace\([^)]*\b(?:street|address)\b/g)) falla(G, L, t.slice(0, m.index).split("\n").length, "recorta la dirección con una expresión propia: usa CALLE (calle_sin_numero)");
-    const tr = cuerpoFn(t, "tramoDelRepartidor");
-    if (!/l\.status in \('searching', 'offered'\)\s+and exists \(select 1 from delivery_drivers dd where dd\.user_id = \$2::uuid and dd\.status = 'active'\s+and \(\(dd\.kind = 'independent' and dd\.city_id = l\.city_id\) or \(dd\.kind = 'fixed' and dd\.business_id = s\.business_id\)\)\)/.test(tr))
-      falla(G, L, 0, "tramoDelRepartidor: buscando u ofrecido, solo un repartidor activo que lo podría tomar (independiente de la ciudad o fijo del negocio)");
+    // (9w-12b) tramoDelRepartidor lo acota sola: solo el tramo de ESA persona (l.driver_id), en curso o terminado; nunca uno buscando u ofrecido.
+    const tr = cuerpoFn(t, "tramoDelRepartidor"), suyo = /const SUYO_EN_CURSO_O_TERMINADO = `\(([^)]*)\)`;/.exec(t)?.[1] ?? "";
+    if (!suyo || /searching|offered|scheduled|quoted/.test(suyo)) falla(G, L, 0, "SUYO_EN_CURSO_O_TERMINADO: solo estados en curso o terminados (nada buscando u ofrecido)");
+    if (!/where l\.id = \$1::bigint and l\.status in \$\{SUYO_EN_CURSO_O_TERMINADO\}\s+and exists \(select 1 from delivery_drivers dd where dd\.id = l\.driver_id and dd\.user_id = \$2::uuid\)`/.test(tr) || /'searching'|'offered'|\bor\b/.test(tr.replace(/\$\{LUGAR[^}]*\}/g, "")))
+      falla(G, L, 0, "tramoDelRepartidor: solo el tramo que lleva o llevó esa persona (l.driver_id), en curso o terminado; nunca uno buscando u ofrecido");
   },
   /* 4 dic (9w-3) · cadaSemanaCruzaMedianoche: «Repetir cada semana» guarda la ventana del Mandao como horas de la ciudad (time); una ventana de hasta 2
      horas puede cruzar la medianoche (23:00–00:30) y el check «window_end > window_start» la rechazaba (env9w3 cayó a las 8 PM de Hazleton, con la

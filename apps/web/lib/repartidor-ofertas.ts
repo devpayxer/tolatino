@@ -103,10 +103,19 @@ async function cerrarSiNadie(c: PoolClient, ofertaId: string): Promise<{ negocio
   return { negocio: f.negocio, numero: f.numero };
 }
 
-/* «Aceptar»: el paso que inicia la entrega (devuelve el token de la ruta para el teléfono). */
+/* «Aceptar»: el paso que inicia la entrega (devuelve el token de la ruta para el teléfono).
+   5 dic (9w-12b; revisión de 9w-4) · Un viaje a la vez EN LOS DOS SENTIDOS: quien lleva un Envío o un Mandao (un tramo) no toma un pedido, y al revés. La
+   misma pregunta que despacho_aceptar (repartidor_ocupado: tramos y pedidos) con el mismo candado por persona (despacho:<persona>, primero que nada: dos
+   toques a la vez, uno a un tramo y otro a un pedido, no se cuelan). Y los candados en el orden de todos (asignarRepartidor, ofrecer): primero el pedido,
+   después la oferta; antes era al revés y un «Asignar» del panel a la vez se podía trabar con este toque. Guardián unViajeALaVez. */
 export async function aceptarOferta(userId: string, ofertaId: string): Promise<ResO & { aviso?: { negocio: string; vars: Record<string, string> } }> {
-  if (!ID.test(ofertaId)) return no("Esa oferta no existe.", "That offer does not exist.");
+  if (!ID.test(ofertaId) || !UUIDT.test(String(userId))) return no("Esa oferta no existe.", "That offer does not exist.");
   return tx(async (c) => {
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('despacho:' || $1::uuid::text, 0))`, [userId]);
+    const op = (await c.query<{ op: string }>(`select operation_id::text as op from delivery_offers where id = $1::bigint and leg_id is null`, [ofertaId])).rows[0]?.op;
+    if (!op) return no("Esa oferta no existe.", "That offer does not exist.");
+    const o = (await c.query<{ numero: string; driver: string | null; status: string; stage: string | null; listo: boolean }>(
+      `select number as numero, driver_id::text as driver, status, stage, ${listoParaRepartoSql("operations")} as listo from operations where id = $1::bigint for update`, [op])).rows[0];
     const f = (await c.query<{ id: string; op: string; negocio: string; driver: string | null; vivo: boolean; status: string }>(
       `select id::text, operation_id::text as op, business_id as negocio, driver_id::text as driver, expires_at > now() as vivo, status from delivery_offers where id = $1::bigint and leg_id is null for update`, [ofertaId])).rows[0];
     if (!f) return no("Esa oferta no existe.", "That offer does not exist.");
@@ -118,8 +127,7 @@ export async function aceptarOferta(userId: string, ofertaId: string): Promise<R
     if (d.sancion) return no("Tu cuenta de repartidor está suspendida.", "Your driver account is suspended.");
     if (f.driver ? f.driver !== d.id : !d.online) return no("Esa oferta no es para ti.", "That offer is not for you.");
     if ((await c.query(`select 1 from delivery_offer_replies where offer_id = $1::bigint and driver_id = $2::bigint`, [f.id, d.id])).rowCount) return no("Ya la rechazaste.", "You already declined it.");
-    const o = (await c.query<{ numero: string; driver: string | null; status: string; stage: string | null; listo: boolean }>(
-      `select number as numero, driver_id::text as driver, status, stage, ${listoParaRepartoSql("operations")} as listo from operations where id = $1::bigint for update`, [f.op])).rows[0];
+    if ((await c.query<{ x: boolean }>(`select repartidor_ocupado($1::uuid) as x`, [userId])).rows[0]?.x) return no("Ya llevas un viaje. Termínalo primero.", "You already have a trip. Finish it first.");
     if (!o || o.status !== "confirmed" || o.stage === "delivered" || !o.listo) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return no("Ese pedido ya no está activo.", "That order is no longer active."); }
     if (o.driver) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return no("Ya la tomó otro repartidor.", "Another driver already took it."); }
     await c.query(`update delivery_offers set status = 'accepted', accepted_driver = $2::bigint where id = $1::bigint`, [f.id, d.id]);
@@ -239,6 +247,12 @@ function enPalabras(e: unknown): Bi {
 async function atrapa<T extends { ok: boolean }>(f: () => Promise<T>): Promise<T | { ok: false; msg: Bi }> {
   try { return await f(); } catch (e) { return { ok: false, msg: enPalabras(e) }; }
 }
+/* 5 dic (9w-12b; revisión de 9w-4) · Los candados del despacho van en UN orden (primero el tramo, después la oferta o la búsqueda: 0280), así que dos a la
+   vez no se traban. Si aun así la base corta una por trabarse (40P01: otro camino que no conocemos), se intenta UNA vez más (la transacción cortada ya se
+   deshizo entera) y, si vuelve a pasar, se dice en palabras. Guardián candadosDelDespachoEnOrden. */
+async function unaVezMasSiSeTraba<T>(f: () => Promise<T>): Promise<T> {
+  try { return await f(); } catch (e) { if ((e as { code?: string })?.code === "40P01") return f(); throw e; }
+}
 
 /* ── El repartidor: conectado y su último punto ── */
 /* Conectarse o desconectarse (la app del repartidor, 9w-7). Desconectado, la base borra su punto (driver_profiles_antes). Con una suspensión no se queda
@@ -249,6 +263,16 @@ export async function conectar(userId: string, on: boolean): Promise<Bien<{ enLi
   if (!r) return nd("Primero completa tu perfil de repartidor.", "First complete your driver profile.");
   if (on && !r.on) return nd("Tu cuenta de repartidor está suspendida.", "Your driver account is suspended.");
   return { ok: true, enLinea: r.on };
+}
+/* 5 dic (9w-12b) · El latido: mientras está conectado, el teléfono lo manda cada minuto (además de su punto, que también cuenta). Si la app se cierra sin
+   decirlo, el barrido lo desconecta pasado despacho_latido_min sin ninguna señal y sin un viaje en curso (despacho_sin_latido; al desconectarse la base
+   borra su último punto). Solo la hora, nunca un punto (repartidor_latido). Devuelve si sigue en línea: si el barrido ya lo desconectó, la app lo enseña.
+   Guardián latidoDesconecta. */
+export async function latido(userId: string): Promise<Bien<{ enLinea: boolean }>> {
+  if (!UUIDT.test(String(userId))) return nd("Entra a tu cuenta.", "Sign in to your account.");
+  const r = await db().query<{ on: boolean }>(`select repartidor_latido($1::uuid) as on`, [userId]).then((x) => x.rows[0]?.on ?? false, () => null);
+  if (r === null) return nd("No pudimos avisar que sigues conectado.", "We could not confirm you are still online.");
+  return { ok: true, enLinea: r };
 }
 /* El punto que manda el teléfono cada tanto (conectado y sin pedido). Se guarda SOLO el último (repartidor_punto: un update, nunca un historial); con un
    tramo en curso sigue lo de lib/ruta.ts. Desconectado no se guarda nada. */
@@ -279,9 +303,30 @@ export function ordenarCandidatos(c: Candidato[]): Candidato[] {
   return [...grupo(c.filter((x) => x.primero)), ...grupo(c.filter((x) => !x.primero))];
 }
 
+/* 5 dic (9w-12b; revisión de 9w-4) · La llegada (OSRM) en UNA corrida del barrido (o en una ronda suelta): con su tope de llamadas, su caché por punto (el
+   mismo repartidor y la misma recogida, a ~11 m, no se vuelven a pedir en la corrida) y, si OSRM falla UNA vez (o no está), el resto de la corrida sigue
+   con la distancia en línea recta que mide la base, sin volver a esperar su tiempo en cada ronda. Si a una ronda le falta la llegada de alguno y ya no se
+   puede pedir, ordena a TODOS por distancia (nunca unos por llegada y otros por distancia). Guardián osrmUnaVezPorCorrida. */
+export const LLEGADAS_TOPE = 60;
+export type Llegadas = { caido: boolean; llamadas: number; tope: number; cache: Map<string, number | null> };
+export const nuevasLlegadas = (tope = LLEGADAS_TOPE): Llegadas => ({ caido: false, llamadas: 0, tope, cache: new Map() });
+const clavePunto = (p: { lat: number; lng: number }) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
+export async function llegadasDeCorrida(ll: Llegadas, origenes: { lat: number; lng: number }[], destino: { lat: number; lng: number }): Promise<(number | null)[] | null> {
+  const k = origenes.map((o) => `${clavePunto(o)}>${clavePunto(destino)}`);
+  const faltan = [...new Map(k.map((x, i) => [x, i] as const).filter(([x]) => !ll.cache.has(x))).values()];
+  if (faltan.length) {
+    if (ll.caido || ll.llamadas >= ll.tope) return null;
+    ll.llamadas++;
+    const r = await (await import("./ruta-servidor")).llegadas(faltan.map((i) => origenes[i]!), destino);
+    if (!r) { ll.caido = true; return null; }
+    faltan.forEach((i, j) => ll.cache.set(k[i]!, r[j] ?? null));
+  }
+  return k.map((x) => ll.cache.get(x) ?? null);
+}
+
 /* Una ronda: la fase que toca, sus candidatos (la base), el orden (aquí) y la oferta (la base la crea si cada uno sigue siendo candidato). Devuelve la
-   oferta y a quién avisar, o la fase si no hay a quién ofrecer ('espera', 'agotada'). */
-export async function ronda(legId: string): Promise<{ oferta: string; avisos: AvisoRep[] } | { fase: string | null }> {
+   oferta y a quién avisar, o la fase si no hay a quién ofrecer ('espera', 'agotada'). `ll`: la llegada de la corrida (el barrido la comparte entre rondas). */
+export async function ronda(legId: string, ll: Llegadas = nuevasLlegadas()): Promise<{ oferta: string; avisos: AvisoRep[] } | { fase: string | null }> {
   if (!ID.test(String(legId))) return { fase: null };
   const fase = (await db().query<{ f: string | null }>(`select despacho_fase($1::bigint) as f`, [legId])).rows[0]?.f ?? null;
   if (!fase || fase === "espera" || fase === "agotada") return { fase };
@@ -296,8 +341,7 @@ export async function ronda(legId: string): Promise<{ oferta: string; avisos: Av
     // La llegada real (OSRM) desde el último punto de cada uno (lib/ruta.ts lo lee; nunca sale). Sin OSRM o sin punto: la distancia de la base.
     const pts = await (await import("./ruta")).puntosDeRepartidores(C.map((x) => x.uid));
     const conPunto = C.filter((x) => pts.has(x.uid));
-    const { llegadas } = await import("./ruta-servidor");
-    const etas = conPunto.length ? await llegadas(conPunto.map((x) => pts.get(x.uid)!), { lat: C[0]!.plat, lng: C[0]!.plng }) : null;
+    const etas = conPunto.length ? await llegadasDeCorrida(ll, conPunto.map((x) => pts.get(x.uid)!), { lat: C[0]!.plat, lng: C[0]!.plng }) : null;
     if (etas) conPunto.forEach((x, i) => { x.eta = etas[i] ?? null; });
     const orden = ordenarCandidatos(C);
     elegidos = fase === "uno" ? orden.slice(0, 1) : orden.slice(0, await valor("despacho_ronda_n"));
@@ -369,7 +413,7 @@ export async function misOfertasTramo(userId: string): Promise<OfertaTramo[]> {
 export async function aceptarTramo(userId: string, ofertaId: string, o: { encolado?: boolean } = {}): Promise<Bien<{ tramo: string }>> {
   if (o.encolado) return nd("Para aceptar un pedido necesitas conexión.", "You need a connection to accept an order.");
   if (!UUIDT.test(String(userId)) || !ID.test(String(ofertaId))) return nd("Esa oferta no existe.", "That offer does not exist.");
-  return atrapa(async () => ({ ok: true as const, tramo: (await db().query<{ t: string }>(`select despacho_aceptar($1::bigint, $2::uuid)::text as t`, [ofertaId, userId])).rows[0]!.t }));
+  return atrapa(() => unaVezMasSiSeTraba(async () => ({ ok: true as const, tramo: (await db().query<{ t: string }>(`select despacho_aceptar($1::bigint, $2::uuid)::text as t`, [ofertaId, userId])).rows[0]!.t })));
 }
 /* «Rechazar»: anotado con su motivo; ese tramo no se le vuelve a ofrecer. NO sanciona ni baja en la fila. Si todos la rechazaron, sigue la ronda. */
 export async function rechazarTramo(userId: string, ofertaId: string, motivo: string): Promise<Bien> {
@@ -393,7 +437,7 @@ export async function soltarTramo(userId: string, legId: string, motivo: string,
   const nota = String(motivo ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
   if (nota.length < 3) return nd("Escribe por qué lo sueltas.", "Write why you are releasing it.");
   const hora = horaTelefono && !Number.isNaN(new Date(horaTelefono).getTime()) ? new Date(horaTelefono).toISOString() : null;
-  const r = await atrapa(async () => { await db().query(`select (tramo_mover($1::bigint, 'searching', $2::uuid, 'driver', $3::timestamptz, $4)).id`, [legId, userId, hora, nota]); return { ok: true as const }; });
+  const r = await atrapa(() => unaVezMasSiSeTraba(async () => { await db().query(`select (tramo_mover($1::bigint, 'searching', $2::uuid, 'driver', $3::timestamptz, $4)).id`, [legId, userId, hora, nota]); return { ok: true as const }; }));
   if (r.ok) await siguiente(legId);
   return r;
 }
@@ -423,7 +467,7 @@ export async function reasignarTramo(quien: { userId: string; negocio?: string |
   const papel = quien.staff ? "admin" : "business";
   const puede = !!l && (quien.staff ? quien.staff.puede("tx", "aprobar") && (!quien.staff.cities.length || quien.staff.cities.includes(l.ciudad)) : !!quien.negocio && l.negocio === quien.negocio);
   if (!l || !puede) return nd("Ese viaje no existe.", "That trip doesn't exist.");
-  const r = await atrapa(async () => tx(async (c): Promise<Bien<{ oferta: string | null }>> => {
+  const r = await atrapa(() => unaVezMasSiSeTraba(() => tx(async (c): Promise<Bien<{ oferta: string | null }>> => {
     const estado = (await c.query<{ status: string }>(`select status from delivery_legs where id = $1::bigint for update`, [legId])).rows[0]?.status ?? "";
     if (!QUITABLE.has(estado)) {
       const m = NO_QUITABLE[estado] ?? { es: "Ese viaje ya terminó o todavía no busca repartidor: no hay nada que quitar.", en: "That trip already ended or is not looking for a driver yet: there is nothing to take away." };
@@ -437,7 +481,7 @@ export async function reasignarTramo(quien: { userId: string; negocio?: string |
     const oferta = a ? (await c.query<{ id: string }>(`select despacho_ofrecer($1::bigint, 'directa', array[$2::bigint], null, $3::uuid, $4, $5)::text as id`, [legId, a, quien.userId, papel, nota])).rows[0]!.id : null;
     if (quien.staff) await auditar(c, { actor: quien.userId, action: "reparto.reasignar", targetKind: "delivery_leg", targetId: legId, city: l.ciudad, before: { repartidor: l.drv, paso: PASO_ES[estado] ?? "—" }, after: { a }, reason: nota });
     return { ok: true as const, oferta };
-  }));
+  })));
   if (!r.ok) return r;
   if (r.oferta) await avisarOferta(await avisosDeOferta(r.oferta), legId);
   else await siguiente(legId);
@@ -452,8 +496,15 @@ export async function reasignarTramo(quien: { userId: string; negocio?: string |
       sus vueltas (sinRepartidorDetalle). El aviso «se soltó» sale SOLO cuando de verdad se soltó (o no había nada retenido); si se deja de intentar sin
       soltarse, el aviso dice que el equipo lo revisa (y el equipo tiene su alerta hold_stuck).
    5. La red: un tramo en curso cuyo repartidor ya no puede (quitado, suspendido, baneado) vuelve a buscar (despacho_sin_dueno).
-   6. Cada tramo buscando sin oferta abierta: su siguiente ronda.
-   Cada paso y cada tramo por su cuenta (lib/barrido-uno.ts): uno que lanza no corta a los demás. */
+   6. (9w-12b) La red de la búsqueda: un tramo «buscando» sin su búsqueda abierta (de antes de 0271) recibe la suya, con su plazo (despacho_sin_busqueda).
+   7. (9w-12b) El latido: quien pasó despacho_latido_min sin señal de su app y sin un viaje queda desconectado, con su aviso (despacho_sin_latido).
+   8. Cada tramo buscando sin oferta abierta: su siguiente ronda.
+   Cada paso y cada tramo por su cuenta (lib/barrido-uno.ts): uno que lanza no corta a los demás.
+   5 dic (9w-12b; LAUNCH 9w-12, el barrido a escala) · Nada recorre todo de una vez: las funciones de la base hacen a lo sumo BARRIDO_TANDA por llamada (lo
+   más viejo primero) y aquí se llaman otra vez mientras salgan llenas, hasta BARRIDO_TANDAS; las rondas van por tandas con CURSOR (searching_at, id;
+   índice delivery_legs_buscando_cola), con un tope de tiempo por corrida (BARRIDO_SEG, para no pisar la del minuto siguiente) y UNA llegada por corrida
+   (llegadasDeCorrida: tope de llamadas a OSRM, caché por punto y, si OSRM falla, distancia en línea recta el resto de la corrida). Lo que no cupo, la
+   próxima corrida (otra vez lo más viejo primero). Guardianes barridoDelDespachoConTope y osrmUnaVezPorCorrida. */
 /* 5 dic (9w-9c; revisión de 9w-4) · El historial de posición INDIRECTO vence con la ruta: el punto de cada paso de un tramo (delivery_leg_events.geom) y la
    llegada estimada de cada oferta (delivery_offer_targets.eta_s) se vacían a los ubic_retener_dias (posicion_indirecta_purgar, 0276; las filas quedan). Por
    tandas, como la purga de las cotizaciones. La llama el barrido («posicionIndirecta»). Guardián posicionSinHistorial. */
@@ -463,10 +514,23 @@ export async function purgarPosicionIndirecta(): Promise<number> {
   return total;
 }
 
+export const BARRIDO_TANDA = 200, BARRIDO_TANDAS = 5, BARRIDO_RONDAS = 10, BARRIDO_SEG = 40;
 export async function barrerDespacho(): Promise<number> {
   const U = await import("./barrido-uno"), B = new U.Fallos("despacho");
   const { avisar, avisarNegocio } = await import("./avisos");
   const RD = await import("./repartidor-dinero");
+  const tiempoFin = Date.now() + BARRIDO_SEG * 1000;   // el tope de tiempo de ESTA corrida (no un corta-circuito)
+  // Una función de la base con su tope (BARRIDO_TANDA por llamada): otra llamada mientras salga llena, hasta BARRIDO_TANDAS; lo demás, la próxima corrida.
+  const porLlamadas = async <T extends object>(paso: string, q: () => Promise<{ rows: T[] }>): Promise<T[]> => {
+    const todo: T[] = [];
+    for (let i = 0; i < BARRIDO_TANDAS; i++) {
+      const r = await B.uno(i ? `${paso} ${i + 1}` : paso, async () => (await q()).rows);
+      if (!r) break;
+      todo.push(...r);
+      if (r.length < BARRIDO_TANDA) break;
+    }
+    return todo;
+  };
   const nadie = async (x: { leg: string; uid: string; num: string; biz: string | null }, d: { quedan: number; deja: boolean }) => {
     if (d.quedan > 0 && !d.deja) return;     // sigue retenido y el barrido lo vuelve a soltar: el aviso, cuando se sepa
     const ret = d.quedan > 0;
@@ -474,14 +538,14 @@ export async function barrerDespacho(): Promise<number> {
     else await avisar(x.uid, ret ? "env_nadie_retenido" : "env_nadie", { num: x.num }, { href: "/avisos", ref: ["leg", x.leg], unaVez: `env_nadie:${x.leg}` });
   };
   const DE_QUIEN = `join shipments s on s.operation_id = x.operation_id join operations o on o.id = x.operation_id`;
-  const P = (await B.uno("programados", async () => (await db().query<{ leg: string; uid: string; num: string }>(
-    `select x.leg_id::text as leg, s.requested_by::text as uid, o.number as num from despacho_programados() x ${DE_QUIEN}`)).rows)) ?? [];
+  const P = await porLlamadas("programados", () => db().query<{ leg: string; uid: string; num: string }>(
+    `select x.leg_id::text as leg, s.requested_by::text as uid, o.number as num from despacho_programados() x ${DE_QUIEN}`));
   await B.cada(P, (x) => `programado ${x.leg}`, async (x) => { await avisar(x.uid, "env_buscando", { num: x.num }, { href: "/avisos", ref: ["leg", x.leg], unaVez: `env_buscando:${x.leg}` }); });
-  const V = (await B.uno("vencer", async () => (await db().query<{ leg: string; u: string | null }>(`select leg_id::text as leg, desconectado::text as u from despacho_vencer()`)).rows)) ?? [];
+  const V = await porLlamadas("vencer", () => db().query<{ leg: string; u: string | null }>(`select leg_id::text as leg, desconectado::text as u from despacho_vencer()`));
   const n = await valor("despacho_vencidas_desconectan");
   await B.cada(V.filter((x) => x.u), (x) => `sigues ${x.u}`, async (x) => { await avisar(x.u!, "drv_sigues_ahi", { n: String(n) }, { href: "/repartidor" }); });
-  const A = (await B.uno("agotar", async () => (await db().query<{ leg: string; uid: string; num: string; biz: string | null }>(
-    `select x.leg_id::text as leg, s.requested_by::text as uid, o.number as num, s.business_id as biz from despacho_agotar() x ${DE_QUIEN}`)).rows)) ?? [];
+  const A = await porLlamadas("agotar", () => db().query<{ leg: string; uid: string; num: string; biz: string | null }>(
+    `select x.leg_id::text as leg, s.requested_by::text as uid, o.number as num, s.business_id as biz from despacho_agotar() x ${DE_QUIEN}`));
   await B.cada(A, (x) => `nadie ${x.leg}`, async (x) => { await nadie(x, await RD.sinRepartidorDetalle(x.leg)); });
   // A1 (revisión de 9w-4) · Lo retenido que Stripe no soltó en la vuelta anterior se vuelve a intentar aquí (idempotente: failure_code cuenta las vueltas).
   const R = (await B.uno("retenidos", async () => (await db().query<{ leg: string; uid: string; num: string; biz: string | null }>(
@@ -489,10 +553,31 @@ export async function barrerDespacho(): Promise<number> {
     [await RD.tramosPorSoltar()])).rows)) ?? [];
   await B.cada(R.filter((x) => !A.some((a) => a.leg === x.leg)), (x) => `retenido ${x.leg}`, async (x) => { await nadie(x, await RD.sinRepartidorDetalle(x.leg)); });
   const H = (await B.uno("sinDueno", async () => (await db().query<{ leg: string }>(`select leg_id::text as leg from despacho_sin_dueno()`)).rows)) ?? [];
-  const L = (await B.uno("buscando", async () => (await db().query<{ leg: string }>(
-    `select l.id::text as leg from delivery_legs l where l.status = 'searching' order by l.searching_at, l.id limit 200`)).rows)) ?? [];
-  let ofertas = 0;
-  await B.cada(L, (x) => `ronda ${x.leg}`, async (x) => { const r = await ronda(x.leg); if ("oferta" in r) { ofertas++; await avisarOferta(r.avisos, x.leg); } });
+  const SB = await porLlamadas("sinBusqueda", () => db().query<{ leg: string }>(`select leg_id::text as leg from despacho_sin_busqueda()`));
+  const SL = await porLlamadas("sinLatido", () => db().query<{ u: string }>(`select persona::text as u from despacho_sin_latido()`));
+  if (SL.length) {
+    const min = await valor("despacho_latido_min");
+    await B.cada(SL, (x) => `latido ${x.u}`, async (x) => { await avisar(x.u, "drv_sin_latido", { min: String(min) }, { href: "/repartidor" }); });
+  }
+  // Las rondas, por tandas con cursor (lo que lleva más rato buscando primero) y UNA llegada para toda la corrida.
+  const ll = nuevasLlegadas();
+  let ofertas = 0, rondas = 0, cursor: { at: string; id: string } | null = null;
+  for (let t = 0; t < BARRIDO_RONDAS && Date.now() < tiempoFin; t++) {
+    const L = await B.uno(t ? `buscando ${t + 1}` : "buscando", async () => (await db().query<{ leg: string; at: string }>(
+      `select l.id::text as leg, l.searching_at::text as at from delivery_legs l
+        where l.status = 'searching' and ($1::timestamptz is null or (l.searching_at, l.id) > ($1::timestamptz, $2::bigint))
+        order by l.searching_at, l.id limit $3`, [cursor?.at ?? null, cursor?.id ?? null, BARRIDO_TANDA])).rows);
+    if (!L?.length) break;
+    for (const x of L) {
+      if (Date.now() >= tiempoFin) break;
+      rondas++;
+      await B.uno(`ronda ${x.leg}`, async () => { const r = await ronda(x.leg, ll); if ("oferta" in r) { ofertas++; await avisarOferta(r.avisos, x.leg); } });
+    }
+    if (L.length < BARRIDO_TANDA) break;
+    const u = L[L.length - 1]!;
+    cursor = { at: u.at, id: u.leg };
+  }
+  if (ll.caido) console.error(`[barrido] despacho · OSRM no contestó: ${rondas} rondas ordenadas por distancia en línea recta`);
   B.fin();
-  return P.length + V.length + A.length + R.length + H.length + ofertas;
+  return P.length + V.length + A.length + R.length + H.length + SB.length + SL.length + ofertas;
 }
