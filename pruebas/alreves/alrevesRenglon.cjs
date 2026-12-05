@@ -15,6 +15,8 @@ const casos = [
   ["pruebas/alreves/textos.cjs","const rotos = out.split('\\n').filter(","const rotos = [].filter("],
   // 5 dic · textos.cjs deja de reconocer «el texto a cambiar está N veces» (lo que dejó pasar el rojo de 9w-12h)
   ["pruebas/alreves/textos.cjs","|el texto a cambiar está \\d+ veces|","|"],
+  // 5 dic · textos.cjs deja de reconocer «no encontré el texto en» (lo que dejó pasar el rojo de 9w-12j)
+  ["pruebas/alreves/textos.cjs","no encontré el texto (a cambiar|en )","no encontré el texto a cambiar"],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {
