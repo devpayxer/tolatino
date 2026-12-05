@@ -98,6 +98,18 @@ const t0 = Date.now();
     ok((await X.estado(a2.id)) === 'cancelled' && (await X.estado(b2.id)) === 'cancelled', 'la ida y la vuelta quedaron canceladas');
     const cb = await cobros(b2.id), ca = await cobros(a2.id);
     ok(ca.held === 0 && cb.held === 0 && ca.cap === 0 && cb.cap === 0, `nada retenido ni cobrado en ninguno de los dos (${ca.held}/${cb.held} retenidos, ${ca.cap}/${cb.cap} cobrados)`);
+    // Revisión Opus · en la vuelta (tramo 2) no se niega desde aquí: la ida ya se entregó y se cobró (y lo suyo no se suelta).
+    const { r: m3 } = await pedir(pide, base(pide, rosa, dir, { vuelta: true }));
+    const [a3, b3] = await legs(m3.numero);
+    // La vuelta en la recogida sin recorrer la ida entera: solo el estado del tramo, sin los disparadores (dentro de la transacción de la prueba, que se deshace).
+    await suelta(`set local session_replication_role = replica`);
+    await suelta(`update delivery_legs set status = 'at_pickup', driver_id = $2::bigint, status_at = now() where id = $1::bigint`, [b3.id, indep]);
+    await suelta(`set local session_replication_role = origin`);
+    const nV = await TR.negarseARecoger(uIndep, b3.id, 'No quiero la vuelta');
+    ok(!nV.ok && /vuelta/i.test(nV.msg.es) && (await X.estado(a3.id)) !== 'cancelled', `la vuelta: no se niega desde aquí (${nV.ok ? 'pasó' : nV.msg.es})`);
+    await suelta(`set local session_replication_role = replica`);
+    await suelta(`update delivery_legs set status = 'scheduled', driver_id = null where id = $1::bigint`, [b3.id]);
+    await suelta(`set local session_replication_role = origin`);
 
     console.log('\n3. El Envío de un negocio: el aviso va al negocio');
     const e1 = await nuevo({ userId: pide, negocio: NEG }, { tipo: 'deliver', paga: 'business' });

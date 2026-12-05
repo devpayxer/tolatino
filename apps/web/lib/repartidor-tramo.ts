@@ -119,9 +119,9 @@ export async function negarseARecoger(userId: string, legId: string, motivo: str
   if (!UUIDRE.test(String(userId)) || !ID.test(String(legId))) return no("Ese viaje no existe.", "That trip doesn't exist.");
   const nota = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
   if (nota.length < 3) return no("Escribe por qué no puedes recogerlo.", "Write why you can't pick it up.");
-  const x = (await db().query<{ op: string; uid: string; negocio: string | null; numero: string; servicio: string; ciudad: string; drv: string; nombre: string | null; estado: string; legs: string[] }>(
+  const x = (await db().query<{ op: string; uid: string; negocio: string | null; numero: string; servicio: string; ciudad: string; drv: string; nombre: string | null; estado: string; seq: number; legs: string[] }>(
     `select l.operation_id::text as op, s.requested_by::text as uid, s.business_id as negocio, o.number as numero, s.service as servicio, l.city_id as ciudad,
-            l.driver_id::text as drv, d.display_name as nombre, l.status as estado,
+            l.driver_id::text as drv, d.display_name as nombre, l.status as estado, l.seq as seq,
             array(select x.id::text from delivery_legs x where x.operation_id = l.operation_id order by x.seq) as legs
        from delivery_legs l join delivery_drivers d on d.id = l.driver_id join shipments s on s.operation_id = l.operation_id join operations o on o.id = l.operation_id
       where l.id = $1::bigint and d.user_id = $2::uuid`, [legId, userId])).rows[0];
@@ -130,6 +130,9 @@ export async function negarseARecoger(userId: string, legId: string, motivo: str
   if (x.estado !== "at_pickup") return ["accepted", "searching", "offered"].includes(x.estado)
     ? no("Solo puedes negarte cuando ya llegaste a la recogida. Si no vas a ir, suelta el viaje.", "You can only refuse once you are at the pickup. If you are not going, release the trip.")
     : no("Ya lo recogiste o el viaje ya terminó: ya no puedes negarte. Si hay un problema, usa «Problema».", "You already picked it up or the trip ended: you can no longer refuse. If there is a problem, use \"Problem\".");
+  // Revisión Opus de 9w-12k3 · Solo en la ida (tramo 1): en la vuelta la ida ya se entregó y se cobró; cancelarla aquí diría «no se cobró nada» y soltaría lo
+  // del primer repartidor. La vuelta usa «Problema» (lo decide el equipo); textos propios de la vuelta quedan en LAUNCH.
+  if (Number(x.seq) !== 1) return no("En la vuelta no puedes negarte desde aquí: usa «Problema» y soporte lo revisa contigo.", "On the return leg you can't refuse from here: use \"Problem\" and support reviews it with you.");
   let r: Awaited<ReturnType<typeof moverTramo>>;
   try { r = await moverTramo({ userId, papel: "driver" }, legId, "cancelled", { nota: `No pudo recogerlo: ${nota}` }); }
   catch (e) { const m = enPalabrasTramo(e); if (m) return { ok: false, msg: m }; throw e; }
@@ -137,7 +140,9 @@ export async function negarseARecoger(userId: string, legId: string, motivo: str
   // De aquí en adelante el tramo YA quedó cancelado: nada de esto se deshace ni se lanza.
   const falla = (que: string) => (e: unknown) => { console.error(`[reparto] negarse ${legId}: ${que}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return undefined; };
   const { soltarTramoConCandado, SOLTAR_ESPERA_WEB_MS } = await import("./repartidor-ofertas");
-  for (const t of x.legs) await soltarTramoConCandado(t, { esperaMs: SOLTAR_ESPERA_WEB_MS }).catch(falla(`soltar ${t}`));
+  // Solo lo de los tramos que la base dejó cancelados (este y la vuelta en cascada): nunca lo de un tramo entregado (revisión Opus de 9w-12k3).
+  const cancelados = (await db().query<{ id: string }>(`select id::text from delivery_legs where operation_id = $1::bigint and status = 'cancelled' order by seq`, [x.op]).catch(falla("tramos cancelados")))?.rows.map((t) => t.id) ?? [String(legId)];
+  for (const t of cancelados) await soltarTramoConCandado(t, { esperaMs: SOLTAR_ESPERA_WEB_MS }).catch(falla(`soltar ${t}`));
   const quien = x.nombre?.trim() || "El repartidor";
   const inc = await db().query<{ id: string }>(
     `insert into delivery_incidents (operation_id, driver_user, driver_id, business_id, city_id, kind, note)

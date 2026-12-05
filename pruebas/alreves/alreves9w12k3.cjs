@@ -9,12 +9,16 @@ const casos = [
   // B-2 · «No puedo recogerlo».
   ['repartidorSeNiegaARecoger', AC, '  const r = await negarseARecoger(u.id, String(tramo ?? ""), String(motivo ?? ""));', '  const r = await negarseARecoger(String(tramo ?? ""), String(tramo ?? ""), String(motivo ?? ""));', 'la acción no manda la sesión del repartidor'],
   ['repartidorSeNiegaARecoger', TR, '  if (nota.length < 3) return no("Escribe por qué no puedes recogerlo."', '  if (false) return no("Escribe por qué no puedes recogerlo."', 'se niega sin decir por qué'],
+  // Revisión Opus de 9w-12k3 · nunca lo de un tramo entregado; solo en la ida.
+  ['repartidorSeNiegaARecoger', TR, "where operation_id = $1::bigint and status = 'cancelled' order by seq", "where operation_id = $1::bigint order by seq", 'suelta también lo del tramo entregado'],
+  ['repartidorSeNiegaARecoger', TR, '  if (Number(x.seq) !== 1) return no(', '  if (false) return no(', 'se niega en la vuelta (la ida ya se cobró)'],
+  ['repartidorSeNiegaARecoger', UI, 'if (v.vuelta.seq !== 1) { /* la vuelta: «Problema» (revisión Opus de 9w-12k3) */ }\n    else if (!a.negando)', 'if (!a.negando)', 'el botón sale en la vuelta'],
   ['repartidorSeNiegaARecoger', TR, 'await moverTramo({ userId, papel: "driver" }, legId, "cancelled", { nota:', 'await moverTramo({ userId, papel: "system" }, legId, "cancelled", { nota:', 'lo cancela como sistema (se salta que sea el repartidor del tramo)'],
-  ['repartidorSeNiegaARecoger', TR, '  for (const t of x.legs) await soltarTramoConCandado(t, { esperaMs: SOLTAR_ESPERA_WEB_MS }).catch(falla(`soltar ${t}`));\n', '', 'lo retenido no se suelta'],
+  ['repartidorSeNiegaARecoger', TR, '  for (const t of cancelados) await soltarTramoConCandado(t, { esperaMs: SOLTAR_ESPERA_WEB_MS }).catch(falla(`soltar ${t}`));\n', '', 'lo retenido no se suelta'],
   ['repartidorSeNiegaARecoger', TR, 'incidenciaACola(incId, true)', 'incidenciaACola(incId, false)', 'la incidencia no va en alta'],
   ['repartidorSeNiegaARecoger', TR, '"biz_env_no_recogido"', '"biz_env_nadie_origen"', 'al negocio le llega otro aviso'],
   ['repartidorSeNiegaARecoger', TR, '  return { ok: true };\n}\n\n/* Lo que la pantalla del viaje necesita', '  await (await import("./repartidor-dinero")).cobrarAlRepartidor({ tramo: legId } as never);\n  return { ok: true };\n}\n\n/* Lo que la pantalla del viaje necesita', 'se niega y además se cobra'],
-  ['repartidorSeNiegaARecoger', UI, '    if (!a.negando) B.push({ type: "acts", items: [{ l: E2("No puedo recogerlo"', '    if (true) B.push({ type: "acts", items: [{ l: E2("No puedo recogerlo"', 'la pantalla nunca ofrece el motivo'],
+  ['repartidorSeNiegaARecoger', UI, '    else if (!a.negando) B.push({ type: "acts", items: [{ l: E2("No puedo recogerlo"', '    else if (true) B.push({ type: "acts", items: [{ l: E2("No puedo recogerlo"', 'la pantalla nunca ofrece el motivo'],
   ['repartidorSeNiegaARecoger', RV, 'run(() => repTramoNegarse(viaje.id, motivoS)', 'run(() => repTramoNegarse(viaje.id, "")', 'la pantalla no manda el motivo'],
   // C-10 · El enlace de la cuenta de pagos con tope.
   ['cuentaPagosConTope', AC, '  if (!(await dentroDelTope("ruta_pos", `cuenta-pagos:${u.id}`, TOPE_CUENTA_PAGOS))) return { ok: false', '  if (false) return { ok: false', 'cada toque crea un enlace de Stripe sin tope'],

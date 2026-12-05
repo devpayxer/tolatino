@@ -159,7 +159,8 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
     err(); sinCola();
     pasoSigue(E2("Recogí", "Picked up"), "check", !a.check || !lista, () => a.paso("picked_up"));
     // 9w-12k3 (B-2, plan §3.8) · Algo prohibido o abierto: se niega a recogerlo, con su motivo. El envío se cancela, no se cobra y soporte lo revisa.
-    if (!a.negando) B.push({ type: "acts", items: [{ l: E2("No puedo recogerlo", "I can't pick it up"), v: "secondary", icon: "warning", off: a.pend, onClick: a.pedirNegar }] });
+    if (v.vuelta.seq !== 1) { /* la vuelta: «Problema» (revisión Opus de 9w-12k3) */ }
+    else if (!a.negando) B.push({ type: "acts", items: [{ l: E2("No puedo recogerlo", "I can't pick it up"), v: "secondary", icon: "warning", off: a.pend, onClick: a.pedirNegar }] });
     else {
       B.push({ type: "group", k: E2("¿POR QUÉ NO LO RECOGES? · LO VE SOPORTE", "WHY CAN'T YOU PICK IT UP? · SUPPORT SEES IT") });
       B.push({ type: "field", k: E2("TU MOTIVO", "YOUR REASON"), val: a.motivo, area: true, rows: 2, max: 120, count: `${a.motivo.length}/120`, onChange: (m: string) => a.setMotivo(m.slice(0, 120)) });

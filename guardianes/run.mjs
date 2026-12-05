@@ -30812,12 +30812,14 @@ const guardianes = {
     const t = cuerpoFn(sinComent(TR), "negarseARecoger");
     if (!/nota\.length < 3\) return no\(/.test(t)) falla(G, TR, 0, "negarseARecoger: el motivo es obligatorio (3 letras o más)");
     if (!/await moverTramo\(\{ userId, papel: "driver" \}, legId, "cancelled", \{ nota: /.test(t)) falla(G, TR, 0, "negarseARecoger: el paso lo da moverTramo como «driver» → «cancelled» (la base exige at_pickup y que el tramo sea suyo)");
-    if (!/for \(const t of x\.legs\) await soltarTramoConCandado\(t, /.test(t)) falla(G, TR, 0, "negarseARecoger: suelta lo retenido de TODOS los tramos del envío (soltarTramoConCandado)");
+    if (!/where operation_id = \$1::bigint and status = 'cancelled' order by seq/.test(t) || !/for \(const t of cancelados\) await soltarTramoConCandado\(t, /.test(t) || /for \(const t of x\.legs\)/.test(t)) falla(G, TR, 0, "negarseARecoger: suelta lo retenido SOLO de los tramos que la base dejó cancelados (nunca lo de un tramo entregado), con soltarTramoConCandado");
+    if (!/if \(Number\(x\.seq\) !== 1\) return no\(/.test(t) || t.indexOf("Number(x.seq) !== 1") > t.indexOf("await moverTramo(")) falla(G, TR, 0, "negarseARecoger: solo en la ida (tramo 1), antes de mover el tramo: en la vuelta la ida ya se entregó y se cobró");
     if (!/insert into delivery_incidents/.test(t) || !/incidenciaACola\(incId, true\)/.test(t)) falla(G, TR, 0, "negarseARecoger: abre la incidencia del equipo y la manda a la cola en alta");
     if (!/"mandao_cancelado"/.test(t) || !/"biz_env_no_recogido"/.test(t)) falla(G, TR, 0, "negarseARecoger: avisa a quien pidió el Mandao o al negocio del Envío");
     if (/cobrarAlRepartidor|capturar|asentar|pagarRepartidor|repartidor-dinero/.test(t)) falla(G, TR, 0, "negarseARecoger no cobra ni paga: el pago de una cancelación lo decide una persona desde la incidencia");
     const ui = sinComent(UI), blq = ui.slice(ui.indexOf('v.estado === "at_pickup"'));
     if (!/if \(!a\.negando\) B\.push\(\{ type: "acts", items: \[\{ l: E2\("No puedo recogerlo", "I can't pick it up"\), v: "secondary", icon: "warning", off: a\.pend, onClick: a\.pedirNegar \}\] \}\);/.test(blq) || !/onClick: a\.negar \}/.test(blq)) falla(G, UI, 0, "la pantalla de «Recogí» ofrece «No puedo recogerlo» (pedirNegar y negar)");
+    if (!/if \(v\.vuelta\.seq !== 1\) \{[^}]*\}\s*else if \(!a\.negando\)/.test(blq)) falla(G, UI, 0, "«No puedo recogerlo» solo en la ida (tramo 1); la vuelta usa «Problema»");
     if (!/repTramoNegarse\(viaje\.id, motivoS\)/.test(sinComent(RV))) falla(G, RV, 0, "Repartidor.tsx manda el motivo a repTramoNegarse");
   },
 
