@@ -133,7 +133,18 @@ export async function retenerTramo(x: { tramo: string | number; clase: ClaseCobr
     await db().query(`update leg_charges set pi = $2 where id = $1::bigint and pi is null`, [fila.id, r.pi]);
     return { ok: true, cobro: fila.id, monto: fila.monto, estado: "verificar", verificar: v?.verificar };
   }
-  await db().query(`update leg_charges set pi = $2, status = 'held', failure_code = null where id = $1::bigint and status = 'pending'`, [fila.id, r.pi]);
+  const u = await db().query(`update leg_charges set pi = $2, status = 'held', failure_code = null where id = $1::bigint and status = 'pending'`, [fila.id, r.pi]);
+  if (!u.rowCount) {
+    // Revisión de 9w-12i2 · Mientras Stripe retenía, el cobro dejó de estar pendiente. Otro toque con la misma llave ya lo dejó retenido con ESTE intento:
+    // es el mismo cobro. Si no (el tramo se canceló o volvió a «nadie lo tomó» en medio y sinRepartidorDetalle lo marcó fallido antes de tener intento),
+    // lo recién retenido en Stripe no es de nadie: se suelta aquí por la regla de las sueltas (alerta si Stripe no la suelta) y se dice que no se cobró.
+    // Antes devolvía «retenido» con la fila fallida y la retención huérfana en la tarjeta hasta que Stripe la venciera. Guardián retencionSinFilaSeSuelta.
+    const ya = (await db().query<{ st: string; pi: string | null }>(`select status as st, pi from leg_charges where id = $1::bigint`, [fila.id])).rows[0];
+    if (ya?.pi === r.pi && ["held", "captured", "partially_refunded", "refunded"].includes(ya.st)) return { ok: true, cobro: fila.id, monto: fila.monto, estado: "retenido" };
+    if (ya?.pi !== r.pi) await (await import("./cobros")).soltarSuelta(r.pi, { que: { es: `El tramo ${tramo} (cobro ${fila.id}: dejó de estar pendiente mientras se retenía)`, en: `Leg ${tramo} (charge ${fila.id}: it stopped being pending while the hold was placed)` },
+      monto: fila.monto, persona: x.quien, ciudad: fila.ciudad, luego: "nadie" });
+    return no("Ese cobro ya terminó. Vuelve a intentarlo.", "That charge already ended. Try again.");
+  }
   return { ok: true, cobro: fila.id, monto: fila.monto, estado: "retenido" };
 }
 

@@ -39,6 +39,7 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 | Caso | Qué pasa |
 |---|---|
 | Cancelas antes de que un repartidor acepte | Es gratis y se suelta lo retenido. |
+| Cancelas en los primeros minutos después de que un repartidor acepta | Es gratis: los primeros minutos (de fábrica 2; los cambia To'Latino) y, después, mientras el repartidor todavía no va hacia la recogida. Antes de confirmar ves hasta qué hora es gratis y cuánto costará después. |
 | Cancelas con el repartidor en camino | Cuesta el cargo de cancelación de tu ciudad (de fábrica $3), entero para el repartidor. Lo ves antes de confirmar; si cambió mientras tanto, te lo decimos y no se cobra nada. |
 | El repartidor ya lo recogió | Ya no se cancela. Si hay un problema, escríbenos desde Ayuda. |
 | Cancelas justo cuando el repartidor lo recoge | Cuenta lo que llegó primero: si fue tu cancelación, el repartidor ya no lo recoge; si fue «Recogí», no se cobra la cancelación y te decimos que ya lo recogieron. Nunca pagas la cancelación con el Mandao siguiendo. |
@@ -49,6 +50,8 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 | La dirección la pone la otra persona | Le llega su link por SMS. Cuando la pone, se calcula el precio, se retiene en tu tarjeta y se busca repartidor. Si su dirección pasa de la distancia máxima, no se guarda. |
 | Con su dirección el viaje pasaría de «como máximo» | Su dirección no se guarda y se le pide que te pida otro Mandao. Si el precio sube después (la tarifa cambió), no se retiene nada: el Mandao se cancela **sin cobrarte** y te avisamos. |
 | Llegaste al tope de links | No se pide ni se cobra nada: te decimos si es tu tope del día o el de ese teléfono, y cuándo intentar otra vez. |
+| El tope de links se llenó justo mientras pedías | Tu Mandao queda pedido, pero su link no salió: te decimos por qué (en la pantalla del Mandao también) y queda **Reenviar link** para intentarlo cuando se pueda. |
+| Nadie lo tomó y tocas **Intentar de nuevo** o **Programarlo** | Se retiene otra vez lo mismo que pagaste (viaje y propina). Dos toques son un solo cobro. Si tu banco rechaza, no se cobra nada: con **Intentar de nuevo** sigue en «Nadie lo tomó»; al programarlo, el Mandao se cancela sin cargo. Si tu banco pide confirmar, confírmalo en la hoja y sigue donde quedó. Si el banco no contesta, inténtalo en un momento (si llegó a retener algo, se suelta solo). Con tu cuenta en borrado solo se puede **Intentar de nuevo** (sale ahora). |
 | Un contacto tiene un teléfono de fuera de EE. UU. | Un Mandao que le manda link no se pide: «Solo mandamos el link a teléfonos de EE. UU.». |
 | La dirección es la misma en las dos puntas | No se pide: no es un viaje. |
 | Eliges una tarjeta que no está guardada | No se pide: elige una de tus tarjetas guardadas (o guarda una nueva). |
@@ -107,6 +110,7 @@ de después, cada semana). Para eso tu banco tiene que tener la tarjeta guardada
 | Case | What happens |
 |---|---|
 | You cancel before a driver accepts | It's free and the hold is released. |
+| You cancel in the first minutes after a driver accepts | It's free: the first minutes (by default 2; To'Latino can change them) and, after that, while the driver isn't heading to the pickup yet. Before confirming you see until what time it's free and how much it will cost after. |
 | You cancel with the driver on the way | It costs your city's cancellation fee (by default $3), all for the driver. You see it before confirming; if it changed meanwhile, we tell you and nothing is charged. |
 | The driver already picked it up | It can't be canceled anymore. If there is a problem, write to us from Help. |
 | You cancel right as the driver picks it up | Whatever came first counts: if it was your cancellation, the driver can't pick it up; if it was «Picked up», the cancellation isn't charged and we tell you it was already picked up. You never pay the cancellation while the Mandao goes on. |
@@ -117,6 +121,8 @@ de después, cada semana). Para eso tu banco tiene que tener la tarjeta guardada
 | The other person adds the address | Their link arrives by SMS. When they add it, the price is calculated, held on your card and a driver is searched. If their address is beyond the maximum distance, it isn't saved. |
 | With their address the trip would go over «at most» | Their address isn't saved and they are asked to have you order another Mandao. If the price rises later (the rate changed), nothing is held: the Mandao is canceled **without charging you** and we tell you. |
 | You reached the link limit | Nothing is ordered or charged: we tell you whether it's your daily limit or that phone's, and when to try again. |
+| The link limit filled up right while you were ordering | Your Mandao is ordered, but its link didn't go out: we tell you why (on the Mandao screen too) and **Resend link** stays there to try when it can. |
+| No driver took it and you tap **Try again** or **Schedule it** | The same amount you paid (trip and tip) is held again. Two taps are one charge. If your bank declines, nothing is charged: with **Try again** it stays in «No driver took it»; when scheduling, the Mandao is canceled at no charge. If your bank asks to confirm, confirm it in the sheet and it continues where it was. If the bank doesn't answer, try again in a moment (if anything was held, it's released on its own). With your account being deleted only **Try again** works (it goes out now). |
 | A contact has a phone outside the U.S. | A Mandao that sends them a link can't be ordered: «We only send the link to U.S. phone numbers.» |
 | Both ends are the same address | It can't be ordered: it isn't a trip. |
 | You choose a card that isn't saved | It can't be ordered: choose one of your saved cards (or save a new one). |
