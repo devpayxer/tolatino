@@ -186,7 +186,17 @@ const t0 = Date.now();
     await atrasar(`update delivery_legs set status_at = now() - interval '30 seconds' where id = $1::bigint`, [l1.id]);
     const sinInt = await TR.nadieEnOrigen(uIndep, l1.id);
     ok(!sinInt.ok && /Primero escríbele o llámale/.test(sinInt.msg.es), `con foto, pero sin intento desde que empezó la vuelta: «${sinInt.ok ? 'pasó' : sinInt.msg.es}»`);
-    // El tope de mensajes ya está lleno: el intento de la vuelta es una llamada.
+    // Revisión (Fable) · El tope de mensajes ya está lleno y todavía no hay intento en la vuelta: el mensaje que la base exige pasa (uno), para que sin
+    // «Llamar» (sin proveedor de voz) el repartidor no se quede con el paquete; con el intento hecho, el tope vuelve a mandar.
+    const c2 = await TR.contactoDelViaje(uIndep, l1.id);
+    const lleno = (await v1(`select count(*)::int as n from delivery_leg_contacts where leg_id = $1::bigint`, [l1.id])).n;
+    const debido = await TR.escribirTramo(uIndep, l1.id, 'nadie'), demas = await TR.escribirTramo(uIndep, l1.id, 'nadie');
+    ok(lleno >= 6 && c2.intentos === 0 && c2.quedan === 1 && debido.ok && !demas.ok && /Ya mandaste los mensajes/.test(demas.msg.es) && (await TR.contactoDelViaje(uIndep, l1.id)).quedan === 0,
+      `con el tope lleno (${lleno}) y sin intento en la vuelta: el mensaje que la regla exige pasa (${debido.ok ? 'sí' : debido.msg.es}), el siguiente no`);
+    await atrasar(`update delivery_leg_contacts set at = now() - interval '1 minute' where leg_id = $1::bigint`, [l1.id]);
+    const sinInt2 = await TR.nadieEnOrigen(uIndep, l1.id);
+    ok(!sinInt2.ok && /Primero escríbele o llámale/.test(sinInt2.msg.es), 'control: un mensaje de antes de la vuelta sigue sin contar');
+    // El intento de la vuelta, ahora con una llamada.
     await atrasar(`insert into masked_calls (city_id, leg_id, operation_id, caller_role, caller_user, callee_role, caller_hash, provider, expires_at)
       select city_id, id, operation_id, 'driver', $2::uuid, 'requester', repeat('b', 64), 'simulador', now() from delivery_legs where id = $1::bigint`, [l1.id, uIndep]);
     await enElLugar(uIndep, l1.id, 'dropoff');

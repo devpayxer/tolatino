@@ -11,7 +11,8 @@ _Pantallas: To'Latino Repartidor (`/repartidor?v=…`, el viaje de un Envío o u
 - **Escríbele desde el viaje.** En **ESCRÍBELE O LLÁMALE** eliges una frase (**Llegué, estoy afuera.**, **Estoy en la puerta, ¿me abres?**,
   **Nadie abre. Espero unos minutos.**, **No encuentro la dirección.**, **Llego en unos 5 minutos.**) y tocas **Enviar**. En un Mandao le llega a
   quien lo pidió; en un Envío, al negocio. No se escribe texto libre: así nadie pasa teléfonos por aquí. Tienes 6 mensajes por viaje (lo ajusta
-  To'Latino).
+  To'Latino). Si ya los usaste y en la puerta (o de vuelta en el origen) todavía no le has escrito ni llamado, te queda uno más: el intento que hace
+  falta para «Nadie recibe» nunca se queda sin mensaje.
 - **Llámale sin ver su número.** Donde está **Llamar a quien lo pidió** (o al negocio), tu teléfono marca el número de To'Latino y la llamada se
   conecta sin que nadie vea el número del otro.
 - **Nadie recibe.** En la entrega, primero escríbele o llámale desde la pantalla (eso queda como intento) y espera 5 minutos desde que tocaste
@@ -58,7 +59,8 @@ _Pantallas: To'Latino Repartidor (`/repartidor?v=…`, el viaje de un Envío o u
 - **Message from the trip.** In **MESSAGE OR CALL** you choose a phrase (**I'm here, I'm outside.**, **I'm at the door, can you open?**,
   **No one is answering. I'll wait a few minutes.**, **I can't find the address.**, **About 5 minutes out.**) and tap **Send**. In a Mandao the
   requester gets it; in a Delivery, the business. There is no free text: that way nobody passes phone numbers here. You have 6 messages per trip
-  (To'Latino sets it).
+  (To'Latino sets it). If you used them up and at the door (or back at the origin) you have not messaged or called yet, you get one more: the attempt
+  needed for "No one is there" never runs out of messages.
 - **Call without seeing their number.** Where it says **Call the requester** (or the business), your phone dials To'Latino's number and the
   call connects without anyone seeing the other person's number.
 - **No one is there.** At the drop-off, first message or call them from the screen (that counts as an attempt) and wait 5 minutes from when you

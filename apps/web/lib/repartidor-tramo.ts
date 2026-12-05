@@ -88,9 +88,10 @@ export async function nadieEnOrigen(userId: string, legId: string): Promise<Res>
     throw e;
   }
   if (inc) await (await import("./repartidor-admin")).incidenciaACola(inc, true).catch(() => undefined);
+  // El tramo YA quedó «Devuelto»: si esta lectura falla, el aviso se pierde pero no se lanza (quien llama sigue con lo de cualquier «Devuelto»: la vuelta y el libro).
   const x = (await db().query<{ uid: string; negocio: string | null; numero: string; servicio: string }>(
     `select s.requested_by::text as uid, s.business_id as negocio, o.number as numero, s.service as servicio
-       from delivery_legs l join shipments s on s.operation_id = l.operation_id join operations o on o.id = l.operation_id where l.id = $1::bigint`, [legId])).rows[0];
+       from delivery_legs l join shipments s on s.operation_id = l.operation_id join operations o on o.id = l.operation_id where l.id = $1::bigint`, [legId]).catch(() => null))?.rows[0];
   if (x) {
     const A = await import("./avisos");
     if (x.servicio === "mandao") await A.avisar(x.uid, "mandao_nadie_origen", { numero: x.numero }, { href: `/mandao?n=${x.numero}`, ref: ["leg", String(legId)], unaVez: `nadie-origen:${legId}` }).catch(() => undefined);
@@ -115,5 +116,7 @@ export async function contactoDelViaje(userId: string, legId: string): Promise<C
       where l.id = $1::bigint and d.user_id = $2::uuid`, [legId, userId])).rows[0];
   if (!r) return vacio;
   const llamar = ["accepted", "at_pickup", "picked_up", "at_dropoff", "returning"].includes(r.estado) ? await llamadaDisponible({ userId }, legId).catch(() => [] as Papel[]) : [];
-  return { intentos: r.intentos, quedan: r.quedan, llamar: llamar.filter((p) => p !== "driver") };
+  // El intento que la base exige nunca se queda sin mensaje (tramo_escribir): en la puerta o de vuelta, sin intento todavía, queda uno aunque el tope esté lleno.
+  const quedan = r.quedan === 0 && r.intentos === 0 && (r.estado === "at_dropoff" || r.estado === "returning") ? 1 : r.quedan;
+  return { intentos: r.intentos, quedan, llamar: llamar.filter((p) => p !== "driver") };
 }

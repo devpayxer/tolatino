@@ -67,7 +67,7 @@ create or replace function tramo_hubo_intento(p_leg bigint, p_desde timestamptz)
 $$;
 
 -- Escribir desde el viaje: SOLO frases fijas, SOLO el repartidor de ESE tramo, en un paso con sentido (llegando, en el camino, en la puerta, de vuelta) y
--- con su tope por viaje (con el tramo bloqueado: dos toques a la vez no se pasan del tope). Devuelve a quién le llega (quien pidió el Mandao o el
+-- con su tope por viaje (con el tramo bloqueado: dos toques a la vez no se pasan del tope; el intento que la base exige pasa siempre). Devuelve a quién le llega (quien pidió el Mandao o el
 -- negocio del Envío) para que la app le avise.
 create or replace function tramo_escribir(p_leg bigint, p_user uuid, p_kind text)
 returns table (to_role text, uid uuid, negocio text, numero text) language plpgsql as $$
@@ -80,7 +80,13 @@ begin
   if p_user is null or d.user_id is distinct from p_user then raise exception 'tramo: ese viaje no es tuyo'; end if;
   if l.status not in ('at_pickup', 'picked_up', 'at_dropoff', 'returning') then raise exception 'tramo: ahora no se escribe'; end if;
   select count(*) into n from delivery_leg_contacts c where c.leg_id = l.id;
-  if n >= coalesce(cfg_int('tramo_mensajes_max'), 6) then raise exception 'tramo: tope de mensajes'; end if;
+  -- El tope nunca deja al repartidor sin poder cumplir la regla: en la puerta o de vuelta, si todavía no hay intento de contacto desde que llegó (o desde
+  -- que empezó la vuelta), ESE mensaje pasa aunque el tope esté lleno (sin «Llamar» —sin proveedor de voz, apagada o con su tope— es su único intento
+  -- posible; sin esto no podría marcar «Nadie recibe» ni «Nadie en el origen» y se quedaría con el paquete). A lo sumo dos de más por viaje.
+  if n >= coalesce(cfg_int('tramo_mensajes_max'), 6)
+     and not (l.status in ('at_dropoff', 'returning') and not tramo_hubo_intento(l.id, case l.status when 'at_dropoff' then l.at_dropoff_at else l.status_at end)) then
+    raise exception 'tramo: tope de mensajes';
+  end if;
   select * into s from shipments x where x.operation_id = l.operation_id;
   rol := case when s.service = 'mandao' then 'requester' else 'business' end;
   insert into delivery_leg_contacts (leg_id, operation_id, city_id, driver_id, actor_id, leg_status, kind, to_role)

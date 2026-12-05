@@ -133,10 +133,14 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   useEffect(() => { setCobro(false); setProb(false); setErr(""); setCodRec(""); setCodCli(""); setFotoId(null); setEscr(null); setTexto(""); }, [p]);
   // 9w-12i1 (B6) · Antes de un paso con distancia («Llegué al lugar», «Llegué», «Nadie recibe», «Devuelto», «Nadie en el origen»), el punto de AHORA: la
   // base lo compara con el lugar (y exige que sea reciente). Sin permiso o sin GPS sigue igual: la base dice qué falta. Nunca tarda más de 9 s.
+  // Revisión (Fable) · Con un viaje en curso y DESCONECTADO (otra sesión lo desconectó, o se le vencieron ofertas), la base no guarda su punto y el paso
+  // diría «Conéctate» en una pantalla que no tiene ese botón (el inicio pinta el viaje): se conecta antes de mandar el punto. Al suspendido la base no lo
+  // conecta y recibe su propio texto.
   const puntoAhora = () => new Promise<void>((listo) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) { listo(); return; }
+    const conectado = viaje && !turno.enLinea ? repConectar(true).then(() => undefined, () => undefined) : Promise.resolve();
     const t = setTimeout(listo, 9000);
-    navigator.geolocation.getCurrentPosition((x) => { void repPunto(x.coords.latitude, x.coords.longitude).catch(() => undefined).finally(() => { clearTimeout(t); listo(); }); },
+    navigator.geolocation.getCurrentPosition((x) => { void conectado.then(() => repPunto(x.coords.latitude, x.coords.longitude)).catch(() => undefined).finally(() => { clearTimeout(t); listo(); }); },
       () => { clearTimeout(t); listo(); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 });
   });
   // Sin señal: lo pendiente se envía al volver la señal (y cada 15 s mientras quede algo).

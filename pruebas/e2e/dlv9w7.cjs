@@ -271,7 +271,13 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     await boton(pI, 'Llegué al lugar').click(); ok(await espera(() => leg(d1.id), 'at_pickup') === 'at_pickup', 'llegó a recoger');
     await pI.getByRole('checkbox').first().click(); await foto(pI);
     await espera(() => sql(`select count(*) from delivery_leg_proofs where leg_id = ${d1.id} and kind = 'recogida'`), '1');
-    await boton(pI, 'Recogí').click(); await alLugar(pI, d1.id, 'dropoff'); await boton(pI, 'Llegué').click();
+    await boton(pI, 'Recogí').click();
+    // Revisión de 9w-12i1 · Con el viaje en curso la desconectan (otra sesión, o se le vencieron ofertas): la base borra su punto y solo guarda el de quien
+    // está en línea, y esta pantalla no tiene «Conectarme». Antes de «Llegué» la app se conecta sola y manda su punto: el paso pasa, no se queda atascada.
+    ok(await espera(() => leg(d1.id), 'picked_up') === 'picked_up', 'recogió');
+    sql(`update driver_profiles set online = false where user_id = '${uIndep}'`);
+    await pI.reload(); await alLugar(pI, d1.id, 'dropoff'); await boton(pI, 'Llegué').click();
+    ok(await espera(() => leg(d1.id), 'at_dropoff') === 'at_dropoff' && sql(`select online from driver_profiles where user_id = '${uIndep}'`) === 't', 'desconectada con el viaje en curso: «Llegué» la conecta, manda su punto y pasa');
     ok(await visible(pI, 'Dejar en la puerta'), '2e · «Dejar en la puerta»');
     ok(await boton(pI, 'Entregado').isDisabled(), '«Entregado» exige la foto de la puerta');
     // La foto de OTRO viaje no sirve: la base lo dice y no se acepta.
