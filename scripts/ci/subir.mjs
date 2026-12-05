@@ -1894,6 +1894,10 @@ export function idDeEstadoHuerfano(texto) {
   const m = /mkdir \/var\/run\/docker\/containerd\/daemon\/io\.containerd\.runtime\.v2\.task\/moby\/([0-9a-f]{64}): file exists/.exec(String(texto ?? ""));
   return m ? m[1] : null;
 }
+/* 5 dic · La pista para crear la base local la primera vez (p. ej. en un contenedor nuevo): base.sh a secas crea los contenedores, aplica las migraciones y
+   la semilla de pruebas. Antes decía «--sin-datos», que solo crea los contenedores: la base quedaba sin tablas y la corrida siguiente caía en los guardianes
+   («relation "users" does not exist»). Vive fuera de asegurarBase, que nunca crea ni recrea nada (AY): solo dice cómo. */
+export const PISTA_BASE_NUEVA = "(se crea una vez, con sus migraciones y la semilla de pruebas: bash pruebas/servir/base.sh)";
 export async function asegurarBase({ io } = {}) {
   // 2 dic · En un worktree sin PRUEBAS_DB_CONT, ioBase se niega (tlprueba-db-1 es la base de otro): se dice y no corre nada.
   if (!io) { try { io = ioBase(); } catch (e) { return no(String(e?.message ?? e)); } }
@@ -1911,7 +1915,7 @@ export async function asegurarBase({ io } = {}) {
   let lista = [];
   try { lista = await io.contenedores(); } catch (e) { return no(`Docker corre pero no pude listar los contenedores (${motivoDe(e)})`); }
   const db = lista.find((c) => c.nombre === io.dbCont);
-  if (!db) return no(`el contenedor ${io.dbCont} no existe (se crea una vez con: bash pruebas/servir/base.sh --sin-datos)`);
+  if (!db) return no(`el contenedor ${io.dbCont} no existe ${PISTA_BASE_NUEVA}`);
   for (const c of [db, lista.find((x) => x.nombre === io.mediosCont)].filter(Boolean)) {
     if (c.corriendo) continue;
     let r = await io.iniciar(c.nombre);

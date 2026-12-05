@@ -366,6 +366,8 @@ const casos = [
   [S, '    let r = await io.iniciar(c.nombre);', '    let r = { ok: true };', 'AY: antes de correr pruebas aquí la base local contesta'],
   [S, '    if (c.corriendo) continue;\n', '    if (!c.corriendo) continue;\n', 'asegurarBase: Docker vivo y la base parada'],
   [S, '  if (!db) return no(`el contenedor ${io.dbCont} no existe', '  if (false) return no(`el contenedor ${io.dbCont} no existe', 'asegurarBase: el contenedor de la base no existe'],
+  // 5 dic · La pista vuelve a «--sin-datos» (la base quedaba sin tablas en un contenedor nuevo).
+  [S, 'la semilla de pruebas: bash pruebas/servir/base.sh)";', 'la semilla de pruebas: bash pruebas/servir/base.sh --sin-datos)";', 'la pista para crear la base local la primera vez es base.sh sin --sin-datos'],
   [S, '  if (!(await io.esperarHasta(contesta, ESPERA_BASE_MS))) return no(', '  if (false) return no(', 'asegurarBase: arrancado pero sin contestar'],
   [S, '  if (await contesta()) return { ok: true, hizo };\n  let vivo', '  let vivo', 'AY: antes de correr pruebas aquí la base local contesta'],
   // La vía rápida de código, APAGADA (AV, 24 nov): encenderla necesita una decisión nueva del fundador.
