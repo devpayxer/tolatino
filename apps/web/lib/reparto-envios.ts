@@ -465,13 +465,14 @@ export async function actuarLink(token: string, dispositivo: string, d: { lugar?
        from shipment_links k join shipments s on s.operation_id = k.operation_id join shipment_parties p on p.id = k.party_id
       where k.token_hash = $1 and k.device_hash = $2 and k.role = 'counterpart' and k.revoked_at is null and k.expires_at > now() and k.acted_at is null`,
     [sha(token), huella(`link:${dispositivo}`)])).rows[0];
-  if (h) {
-    if (h.pone === "counterpart" && !h.geo && !d.lugar) return { ok: false, msg: motivo(new Error("envio: falta la dirección del link"))! };
-    if (h.cuando === "counterpart" && !h.ventana && !(desde && hasta)) return { ok: false, msg: motivo(new Error("envio: falta la hora del link"))! };
-    // 9w-12h2 (M3) · La hora que escoge la otra persona no pasa de VENTANA_MAX_DIAS desde que se pidió (la retención de la tarjeta dura unos 7 días: el
-    // «Recogí» tiene que llegar antes de que venza). La base lo vuelve a exigir (0289 › shipments_ventana_tope). Guardián ventanaConTope.
-    if (desde && h.servicio === "mandao" && desde.getTime() > new Date(h.creado).getTime() + VENTANA_MAX_DIAS * 86_400_000) return { ok: false, msg: motivo(new Error("envio: la ventana va hasta 6 días"))! };
-  }
+  // Revisión de 9w-12h2 · Un link que no es de este dispositivo, ya usado, revocado o vencido (lo mismo que exige link_actuar) se rechaza AQUÍ: sin link
+  // vivo no se ubica la dirección ni se cotiza nada (un token inventado no pone al servidor a trabajar).
+  if (!h) return no("Este link ya no sirve.", "This link no longer works.");
+  if (h.pone === "counterpart" && !h.geo && !d.lugar) return { ok: false, msg: motivo(new Error("envio: falta la dirección del link"))! };
+  if (h.cuando === "counterpart" && !h.ventana && !(desde && hasta)) return { ok: false, msg: motivo(new Error("envio: falta la hora del link"))! };
+  // 9w-12h2 (M3) · La hora que escoge la otra persona no pasa de VENTANA_MAX_DIAS desde que se pidió (la retención de la tarjeta dura unos 7 días: el
+  // «Recogí» tiene que llegar antes de que venza). La base lo vuelve a exigir (0289 › shipments_ventana_tope). Guardián ventanaConTope.
+  if (desde && h.servicio === "mandao" && desde.getTime() > new Date(h.creado).getTime() + VENTANA_MAX_DIAS * 86_400_000) return { ok: false, msg: motivo(new Error("envio: la ventana va hasta 6 días"))! };
   // 9w-12h2 (M2) · La dirección que pone la otra persona pasa por el MISMO ubicador que las demás (direcciones.ts › puntoFinal): el punto que se cotiza y se
   // guarda es el que ubicó el servidor para esa calle, o el pin si está cerca de ella; un pin lejos de la calle escrita (o una calle que no existe) no se
   // guarda. Antes se guardaba el punto que mandaba el navegador, sin mirar la calle. Guardián linkDireccionUbicada.
@@ -502,7 +503,7 @@ export async function actuarLink(token: string, dispositivo: string, d: { lugar?
     }
     // 9w-12h2 (M4) · El Mandao «la dirección la pone la otra persona» se pagó con un tope a la vista («hasta $X», mandao_orders.cap_cents): una dirección
     // con la que el viaje cuesta más no se guarda (se le dice a quien la pone; quien pidió no paga más de lo que aceptó). Guardián laPoneConTope.
-    if (h?.tope != null && suma > h.tope) return no("Con esa dirección el viaje cuesta más de lo que se aceptó pagar. Pide que te manden el Mandao otra vez.",
+    if (h.tope != null && suma > h.tope) return no("Con esa dirección el viaje cuesta más de lo que se aceptó pagar. Pide que te manden el Mandao otra vez.",
       "With that address the trip costs more than what was agreed. Ask them to send you the Mandao again.");
   }
   const r = await atrapa(() => tx(async (c) => {
@@ -565,10 +566,12 @@ const LUGAR = (k: string, pid: string, completa: string) => `case when ${k} = 'b
                'completa', case when p.street is not null and (${completa}) then jsonb_build_object('calle', p.street, 'apto', p.apt, 'zip', p.zip, 'notas', p.instructions) end)
           from shipment_parties p where p.id = ${pid}) end`;
 // Los tramos de una operación (una sola consulta, sin N+1). verCompleta(p): SQL sobre la persona p; codigo: quién recibe en este punto de vista.
+// Revisión de 9w-12h2 · El código es de la entrega (tramo_codigo: solo en at_dropoff): con «Nadie lo tomó» (no_driver) o de vuelta (returning) no hay a quién
+// dárselo y no se enseña, ni en la app de quien pide ni en el link. Si el tramo vuelve a buscarse, vuelve a salir.
 const TRAMOS = (completa: string, codigo: string, precio: string) => `coalesce((select jsonb_agg(jsonb_build_object(
     'id', l.id::text, 'seq', l.seq, 'estado', l.status, 'desde', ${ISO("l.status_at")},
     'recogida', ${LUGAR("l.pickup_kind", "l.pickup_party_id", completa)}, 'entrega', ${LUGAR("l.dropoff_kind", "l.dropoff_party_id", completa)},
-    'codigo', case when not tramo_terminado(l.status) and (${codigo}) then (select k.code from delivery_leg_codes k where k.leg_id = l.id and k.locked_at is null) end,
+    'codigo', case when not tramo_terminado(l.status) and l.status not in ('no_driver', 'returning') and (${codigo}) then (select k.code from delivery_leg_codes k where k.leg_id = l.id and k.locked_at is null) end,
     'precioCents', case when ${precio} then q.customer_price_cents end, 'millas', q.trip_miles,
     'repartidor', case when l.status in ${ACTIVO} then (select jsonb_build_object('nombre', ${CORTO("coalesce(dp.display_name, d.display_name)")},
         'vehiculo', nullif(concat_ws(' ', dp.vehicle_color, dp.vehicle_make, dp.vehicle_model), ''))

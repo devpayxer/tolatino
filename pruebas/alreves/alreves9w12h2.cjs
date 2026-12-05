@@ -24,14 +24,14 @@ const casos = [
   ['linkDireccionUbicada', RE, '    const u = await puntoFinal(db(), limpio(d.lugar.calle, 120), d.lugar.zip, d.lugar.punto);', '    const u = { error: false, lat: d.lugar.punto.lat, lng: d.lugar.punto.lng };', 'la dirección del link no pasa por el ubicador'],
   // M3 · La hora del link, con tope hacia adelante.
   ['ventanaConTope', RE, 'export const VENTANA_MAX_DIAS = 6;', 'export const VENTANA_MAX_DIAS = 9;', 'la hora va más allá de lo que dura la retención'],
-  ['ventanaConTope', RE, '    if (desde && h.servicio === "mandao" && desde.getTime() > new Date(h.creado).getTime() + VENTANA_MAX_DIAS * 86_400_000)', '    if (false)', 'el link acepta una hora a dos semanas'],
+  ['ventanaConTope', RE, '  if (desde && h.servicio === "mandao" && desde.getTime() > new Date(h.creado).getTime() + VENTANA_MAX_DIAS * 86_400_000)', '  if (false)', 'el link acepta una hora a dos semanas'],
   ['ventanaConTope', MIG, "  if new.window_start > (case when tg_op = 'INSERT' then now() else old.created_at end) + interval '6 days' then", "  if new.window_start > (case when tg_op = 'INSERT' then now() else old.created_at end) + interval '30 days' then", 'la base deja una hora a 30 días'],
   ['ventanaConTope', RE, '    [/^envio: la ventana va hasta 6 días/, "Ese día ya queda muy lejos. Escoge uno más cercano.", "That day is too far out. Pick a closer one."],\n', '', 'el tope de la base sale como «la ventana es de hasta 2 horas»'],
   ['ventanaConTope', EL, '    .filter((d) => !topeDia || d.iso <= topeDia);', ';', 'el link enseña días que el servidor no acepta'],
   // M4 · «La pone la otra persona», con tope a la vista.
   ['laPoneConTope', MC, '    if (tope == null || p.topeVistoCents !== tope) return recotizar();\n', '', 'se pide sin ver el tope del servidor'],
   ['laPoneConTope', MC, '  if (m.tope != null && !m.tramos.some((t) => t.leg) && m.tramos.reduce((a, t) => a + (t.precio ?? 0), 0) > m.tope) {', '  if (false) {', 'se retiene más de lo que aceptó'],
-  ['laPoneConTope', RE, '    if (h?.tope != null && suma > h.tope) return no(', '    if (false) return no(', 'el link guarda una dirección que pasa del tope'],
+  ['laPoneConTope', RE, '    if (h.tope != null && suma > h.tope) return no(', '    if (false) return no(', 'el link guarda una dirección que pasa del tope'],
   ['laPoneConTope', MIG, ', new.tip_cents, new.seen_cents, new.cap_cents, new.driver_note, new.created_at)', ', new.tip_cents, new.seen_cents, new.driver_note, new.created_at)', 'el tope se puede editar después'],
   ['laPoneConTope', MIG, "    if new.cap_cents is not null and s.address_by <> 'counterpart' then raise exception 'mandao: el tope es de la dirección que pone la otra persona'; end if;\n", '', 'un tope en un Mandao con precio cerrado'],
   ['laPoneConTope', V, 'cents: c.topeConPropinaCents });', 'cents: (c.topeCents ?? 0) + c.propinaCents });', 'la vista suma el tope con la propina'],
@@ -40,12 +40,16 @@ const casos = [
   // M6 · Cotizar con tope.
   ['cotizarConTope', AC, '  if (!(await dentroDelTope("mandao_cotizar", u.id, COTIZAR_MIN))) return no(', '  if (false) return no(', 'cotizar un Mandao sin tope por minuto'],
   ['cotizarConTope', LK, '  if (!(await dentroDelTope("link_confirmar", `link:${token}`, CONFIRMAR_MIN))) return no(', '  if (false) return no(', 'confirmar el link sin tope por minuto'],
-  ['cotizarConTope', RE, '    if (h.cuando === "counterpart" && !h.ventana && !(desde && hasta)) return', '    if (false) return', 'el link cotiza cada tramo aunque falte la hora'],
+  ['cotizarConTope', RE, '  if (h.cuando === "counterpart" && !h.ventana && !(desde && hasta)) return', '  if (false) return', 'el link cotiza cada tramo aunque falte la hora'],
+  ['cotizarConTope', RE, '  if (!h) return no("Este link ya no sirve.", "This link no longer works.");\n', '  if (!h) throw new Error("link: vencido o revocado");\n', 'un token inventado pone al servidor a ubicar y cotizar'],
+  ['cotizarConTope', AC, '  if (!(await dentroDelTope("mandao_cotizar", u.id, COTIZAR_MIN))) return no("Muchos intentos seguidos.', '  if (false) return no("Muchos intentos seguidos.', 'pedir con un precio viejo cotiza sin tope'],
   // Cada punta dice el estado real.
   ['mandaoEstadoReal', MC, 'returning: "volviendo"', 'returning: "en_camino"', 'lo que va de vuelta se dice «En camino»'],
   ['mandaoEstadoReal', V, 'devuelto: "devuelto"', 'devuelto: "entregado"', 'lo devuelto se dice «Entregado»'],
   ['mandaoEstadoReal', P, 'sin_repartidor: [E2("Nadie lo tomó", "No driver took it"), "danger"]', 'sin_repartidor: [E2("Nadie lo tomó todavía", "No driver yet"), "danger"]', '«todavía» con nadie que lo tomó'],
   ['mandaoEstadoReal', EL, 'no_driver: [E2("Nadie lo tomó", "No one took it"), E2("No encontramos repartidor para este Mandao.", "We couldn\'t find a driver for this Mandao.")]', 'no_driver: [E2("Buscando repartidor", "Finding a driver"), E2("Seguimos buscando.", "We\'re still looking.")]', 'el link dice «Seguimos buscando» con nadie que lo tomó'],
+  ['mandaoEstadoReal', RE, " and l.status not in ('no_driver', 'returning') and (${codigo})", ' and (${codigo})', '«Tu código» con nadie que lo tomó'],
+  ['mandaoSmsConTope', MIG, 'join shipment_links k on k.operation_id = p.operation_id and k.party_id = p.id', 'join shipment_links k on k.party_id = p.id', 'la cuenta del número recorre todos los links'],
   ['mandaoEstadoReal', EL, 'returning: 3, returned: 4', 'returning: 4, returned: 4', 'el link marca entregado lo que va de vuelta'],
 ];
 let bien = 0, total = 0;

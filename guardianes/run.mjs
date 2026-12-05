@@ -5377,6 +5377,8 @@ const guardianes = {
     }
     if ((cu.match(/pg_advisory_xact_lock\(/g) ?? []).length < 2) falla(G, MIG, 0, "mandao_link_cupo: con candado de la persona y del número (dos links a la vez no ven la misma cuenta)");
     if (!/interval '24 hours'/.test(cu) || !/interval '7 days'/.test(cu)) falla(G, MIG, 0, "mandao_link_cupo: cuenta 24 horas y 7 días");
+    // Revisión de 9w-12h2 · La cuenta del número va por índice (de sus partes a los links de SU operación); solo con party_id recorrería todos los links.
+    if (!/join shipment_links k on k\.operation_id = p\.operation_id and k\.party_id = p\.id/.test(cu)) falla(G, MIG, 0, "mandao_link_cupo: la cuenta del número une los links por operation_id (índice shipment_links_operacion)");
     if (!/t := mandao_link_cupo\(new\.created_by, h, true\);\s+if t is not null then raise exception 'mandao: tope de links \(%\)', t;/.test(tr)) falla(G, MIG, 0, "shipment_links_cupo: el link no nace con un tope lleno (con los candados)");
     const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
     if (!/create trigger shipment_links_cupo before insert on shipment_links for each row execute function shipment_links_cupo\(\);/.test(todo)) falla(G, MIG, 0, "falta el trigger shipment_links_cupo");
@@ -5455,7 +5457,7 @@ const guardianes = {
     const iT = cy.search(/if \(m\.tope != null && !m\.tramos\.some\(\(t\) => t\.leg\) && m\.tramos\.reduce\(\(a, t\) => a \+ \(t\.precio \?\? 0\), 0\) > m\.tope\) \{\s+await cancelarPorSistema\(m\.tramos, "El precio pasó del tope"\);/), iR = cy.indexOf("retenerTramo(");
     if (iT < 0 || iR < 0 || iT > iR) falla(G, M, 0, "cobrarYAbrir: lo que pasa del tope no se retiene (se cancela sin cargo), antes de retener");
     if (!/m\.cap_cents as tope/.test(cuerpoFn(m, "pagoDe"))) falla(G, M, 0, "pagoDe lee el tope");
-    const a = cuerpoFn(sinComent(L), "actuarLink"), iS = a.indexOf("if (h?.tope != null && suma > h.tope) return no("), iA = a.indexOf("link_actuar(");
+    const a = cuerpoFn(sinComent(L), "actuarLink"), iS = a.indexOf("if (h.tope != null && suma > h.tope) return no("), iA = a.indexOf("link_actuar(");
     if (iS < 0 || iA < 0 || iS > iA || !/suma \+= q\.cot\.precioClienteCents;/.test(a)) falla(G, L, 0, "actuarLink: una dirección con la que el viaje pasa del tope no se guarda");
     const vc = cuerpoFn(sinComent(V), "vistaCot");
     if (!/cents: c\.topeCents/.test(vc) || !/cents: c\.topeConPropinaCents/.test(vc)) falla(G, V, 0, "vistaCot enseña el tope del servidor (sin sumar)");
@@ -5478,6 +5480,11 @@ const guardianes = {
     if (j1 < 0 || j2 < 0 || j1 > j2) falla(G, K, 0, "lkConfirmar: el tope por link antes de actuar");
     const ac = cuerpoFn(sinComent(L), "actuarLink"), iF = ac.indexOf('if (h.cuando === "counterpart" && !h.ventana && !(desde && hasta)) return'), iD = ac.indexOf('if (h.pone === "counterpart" && !h.geo && !d.lugar) return'), iQ = ac.indexOf("cotizar(");
     if (iF < 0 || iD < 0 || iQ < 0 || iF > iQ || iD > iQ) falla(G, L, 0, "actuarLink: lo que falta (la hora, la dirección) se dice antes de cotizar nada");
+    // Revisión de 9w-12h2 · Sin link vivo de este dispositivo no se ubica ni se cotiza nada; y pedir (que vuelve a cotizar con un precio viejo) cuenta en el mismo tope.
+    const iH = ac.indexOf('if (!h) return no("Este link ya no sirve."'), iU = ac.indexOf("puntoFinal(");
+    if (iH < 0 || iU < 0 || iH > iU || iH > iQ) falla(G, L, 0, "actuarLink: un link que no está vivo se rechaza antes de ubicar la dirección y de cotizar");
+    const pe = cuerpoFn(a, "mPedir"), p1 = pe.indexOf('dentroDelTope("mandao_cotizar", u.id, COTIZAR_MIN)'), p2 = pe.indexOf("pedirMandao(");
+    if (p1 < 0 || p2 < 0 || p1 > p2) falla(G, A, 0, "mPedir: el mismo tope por persona antes de pedir (pedir con un precio viejo vuelve a cotizar)");
   },
 
   /* 5 dic (9w-12h2) · mandaoEstadoReal: cada punta dice el estado real del Mandao. «Va de vuelta» (returning) y «Devuelto» (returned) no son «En camino» ni
@@ -5497,6 +5504,10 @@ const guardianes = {
     if (/no_driver: \[E2\("Buscando repartidor"/.test(el) || /Seguimos buscando/.test(el)) falla(G, EL, 0, "el link dice «Buscando repartidor» con nadie que lo tomó");
     if (/no_driver: E2\("EN CURSO"/.test(el)) falla(G, EL, 0, "el link etiqueta «EN CURSO» un Mandao que nadie tomó");
     if (/returning: 4/.test(el)) falla(G, EL, 0, "el link marca «Entregado» un Mandao que va de vuelta");
+    // Revisión de 9w-12h2 · El código de la entrega no se enseña cuando no hay entrega por delante (nadie lo tomó, va de vuelta, o terminó): lo decide el servidor.
+    const RE = "apps/web/lib/reparto-envios.ts";
+    if (!existsSync(RE) || !/'codigo', case when not tramo_terminado\(l\.status\) and l\.status not in \('no_driver', 'returning'\) and \(\$\{codigo\}\)/.test(sinComent(RE)))
+      falla(G, RE, 0, "TRAMOS: el código no sale con nadie que lo tomó, de vuelta ni terminado");
   },
 
   /* 5 dic (9w-12c) · mandaoTarjetaGuardada: lo que se cobra de un Mandao sin la persona en la app (la cancelación con cargo, la propina de después, el «cada

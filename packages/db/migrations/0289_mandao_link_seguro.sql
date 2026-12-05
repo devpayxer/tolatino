@@ -38,6 +38,8 @@ create index if not exists shipment_parties_telefono on shipment_parties (phone_
 -- ¿Cabe un link más de esta persona a este número? null = sí; si no, cuál tope se llenó ('persona', 'destino_dia' o 'destino_semana'). Con p_candado,
 -- primero toma los candados (la persona y después el número: siempre en ese orden) hasta el fin de la transacción: dos links a la vez nunca ven la misma
 -- cuenta. Cuenta los links de la otra persona de un Mandao (cada uno salió con su SMS).
+-- Por índice: los de la persona por shipment_links_quien; los del número, de sus partes (shipment_parties_telefono) a los links de SU operación
+-- (shipment_links_operacion, 0270: por eso el join lleva operation_id; solo con party_id recorrería todos los links).
 create or replace function mandao_link_cupo(p_user uuid, p_hash text, p_candado boolean default false) returns text language plpgsql as $$
 declare n_persona integer; n_dia integer; n_semana integer;
 begin
@@ -50,7 +52,7 @@ begin
   if n_persona >= cfg_int('mandao_sms_persona_dia') then return 'persona'; end if;
   if p_hash is null then return null; end if;
   select count(*) filter (where k.created_at > now() - interval '24 hours'), count(*) into n_dia, n_semana
-    from shipment_parties p join shipment_links k on k.party_id = p.id join shipments s on s.operation_id = k.operation_id
+    from shipment_parties p join shipment_links k on k.operation_id = p.operation_id and k.party_id = p.id join shipments s on s.operation_id = k.operation_id
    where p.phone_hash = p_hash and k.role = 'counterpart' and k.created_at > now() - interval '7 days' and s.service = 'mandao';
   if n_dia >= cfg_int('mandao_sms_destino_dia') then return 'destino_dia'; end if;
   if n_semana >= cfg_int('mandao_sms_destino_semana') then return 'destino_semana'; end if;

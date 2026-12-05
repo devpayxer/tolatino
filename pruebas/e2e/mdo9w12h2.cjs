@@ -187,17 +187,23 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
     const [lh] = await legs(h1.numero);
     const estado = async () => (await M.seguimientoMandao(pide, h1.numero));
     const fila = async () => (await M.tusMandaos(pide)).enCurso.concat((await M.tusMandaos(pide)).anteriores).find((f) => f.numero === h1.numero);
+    // Revisión de 9w-12h2 · «Tu código» (quien pide es quien recibe) se enseña mientras hay entrega por delante; de vuelta, devuelto o sin repartidor, no.
+    const s0 = await estado();
+    ok(/^\d{4,}$/.test(s0.codigo?.tuyo ?? '') && V.vistaSeg(s0, null, { mandao: [], llamar: false }).codigo?.mio === true, `control: con la entrega por delante (${s0.estado}), «Tu código» se enseña`);
     await atrasar(`update delivery_legs set status = 'returning', driver_id = $2::bigint where id = $1::bigint`, [lh.id, X.indep]);
     const s1 = await estado();
+    ok(s1.codigo === null, 'va de vuelta: ya no se enseña «Tu código»');
     ok(s1.estado === 'volviendo' && (await fila()).estado === 'volviendo' && V.faseDe(s1.estado) === 'volviendo', `va de vuelta: «${s1.estado}» (antes «en_camino»)`);
     await atrasar(`update delivery_legs set status = 'returned' where id = $1::bigint`, [lh.id]);
     const s2 = await estado();
+    ok(s2.codigo === null, 'devuelto: sin «Tu código»');
     ok(s2.estado === 'devuelto' && V.faseDe(s2.estado) === 'devuelto', `devuelto: fase «${V.faseDe(s2.estado)}» (antes «entregado»)`);
     await atrasar(`update delivery_legs set status = 'no_driver', driver_id = null where id = $1::bigint`, [lh.id]);
     const s3 = await estado();
     ok(s3.estado === 'sin_repartidor' && s3.retenido === true && V.faseDe(s3.estado) === 'sin_repartidor', 'nadie lo tomó, con lo retenido todavía sin soltar: retenido');
     await atrasar(`update leg_charges set status = 'released' where leg_id = $1::bigint and status in ('held', 'pending')`, [lh.id]);
     ok((await estado()).retenido === false, 'ya soltado: no retenido');
+    ok(s3.codigo === null && V.vistaSeg(s3, null, { mandao: [], llamar: false }).codigo === null, 'nadie lo tomó: no se enseña «Tu código» (no hay repartidor a quien dárselo)');
     const vs = V.vistaSeg(await estado(), null, { mandao: [], llamar: false });
     ok(vs.fase === 'sin_repartidor' && vs.retenido === false, 'la vista lleva la fase y si queda algo retenido');
   } catch (e) {

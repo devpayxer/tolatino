@@ -58,6 +58,8 @@ export async function mCotizar(e: Entrada): Promise<Cot> {
 export async function mPedir(e: Entrada): Promise<Pedido> {
   const u = await quien();
   if (!u) return SIN;
+  // Revisión de 9w-12h2 · Pedir con un precio viejo vuelve a cotizar (mide la ruta y deja su fila): cuenta en el mismo tope que cotizar.
+  if (!(await dentroDelTope("mandao_cotizar", u.id, COTIZAR_MIN))) return no("Muchos intentos seguidos. Espera un minuto.", "Too many tries in a row. Wait a minute.");
   const b = await borrador(u.id, e);
   if (!b.ok) return b;
   if (!/^\d{1,18}$/.test(String(e.lista ?? ""))) return no("Acepta la lista de lo que no se manda.", "Accept the list of items that can't be sent.");
