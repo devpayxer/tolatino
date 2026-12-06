@@ -91,7 +91,7 @@ export async function tramoQuitar(tramo: string, motivo: string): Promise<ResAdm
   if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no reasigna tramos.", "Your role does not reassign legs."));
   if (!ID.test(String(tramo ?? ""))) return no(E2("Ese viaje no existe.", "That trip does not exist."));
   // Solo con repartidor y antes de recoger: la función de siempre no mueve otro estado pero contesta «bien» (y audita), así que se pregunta aquí.
-  const e = (await db().query<{ estado: string }>(`select status as estado from delivery_legs where id = $1::bigint`, [tramo])).rows[0];
+  const e = (await db().query<{ estado: string }>(`select l.status as estado from delivery_legs l join shipments sh on sh.operation_id = l.operation_id where l.id = $1::bigint and ($2::text[] is null or sh.city_id = any($2::text[]))`, [tramo, s.cities.length ? s.cities : null])).rows[0];
   if (!e || !PASOS_QUITABLES.has(e.estado)) return no(E2("Ese tramo no tiene repartidor que quitar: solo se quita aceptado o en la recogida (después de recoger lo termina soporte).", "That leg has no driver to remove: only accepted or at pickup (once picked up, support finishes it)."));
   const r = await reasignarTramo({ userId: s.id, staff: s }, String(tramo), String(motivo ?? ""));
   if (!r.ok) return no(es ? r.msg.es : r.msg.en);

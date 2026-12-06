@@ -43,9 +43,17 @@ export type CobroTramo = { id: string; clase: string; monto: number; devuelto: n
    (se abre por /api/entrega/foto/<id>, que revisa permiso y ciudad y deja el renglón de auditoría); `purgada`: el barrido ya la quitó (pasados los días de
    Configuración › Entrega) o el medio ya no está: sin «Ver foto» que daría 404 (revisión de 9w-12h3). */
 export type PruebaTramo = { id: string; tipo: "recogida" | "codigo" | "puerta" | "devuelto"; foto: string | null; purgada: boolean; repartidor: string | null; en: string };
+/* 9w-12l2 · Los mensajes fijos del viaje (delivery_leg_contacts, 0290): son los «intentos de contacto» que «Nadie recibe» exige (plan §3.6). Solo la clase del mensaje, a quién
+   fue, en qué paso del tramo estaba el repartidor y cuándo; nunca un teléfono ni texto libre (no lo hay). */
+export type ContactoTramo = { id: string; frase: "afuera" | "puerta" | "direccion" | "cinco" | "nadie"; para: "requester" | "business"; paso: string; repartidor: string | null; en: string };
+/* 9w-12l2 · La calificación de un Mandao: solo las estrellas, cuándo y a qué repartidor (su nombre de pila e inicial); la nota escrita no sale (puede traer datos de
+   la persona): solo se dice que la hay. */
+export type CalificacionMandao = { estrellas: number; conNota: boolean; en: string; repartidor: string | null };
+/* 9w-12l2 · «Cada semana» de un Mandao: la que nace de este (plantilla) o de la que este nació. */
+export type CadaSemana = { id: string; estado: "active" | "paused" | "ended"; dia: number; desde: string; hasta: string; proxima: string | null; creado: string; termino: string | null; motivo: string | null; plantilla: boolean; numero: string };
 export type TramoAdmin = {
   id: string; seq: number; estado: string; desde: string; repartidor: string | null; repartidorId: string | null; pagoRepartidor: number | null; cargoCliente: number | null;
-  busquedas: Busqueda[]; eventos: EventoTramo[]; cobros: CobroTramo[]; llamadas: LlamadaVista[]; pruebas: PruebaTramo[]; puedeQuitar: boolean;
+  busquedas: Busqueda[]; eventos: EventoTramo[]; cobros: CobroTramo[]; llamadas: LlamadaVista[]; pruebas: PruebaTramo[]; contactos: ContactoTramo[]; puedeQuitar: boolean;
   // 9w-12i4 · «Volver a buscar» (nadie lo tomó y el tramo no tiene cobros de tarjeta: un Envío de negocio) y «se paga con tarjeta» (un Mandao: su dinero se
   // suelta solo al quedar «nadie lo tomó»; se dice por qué no se vuelve a buscar). Revisión de Opus: antes se ofrecía con lo «retenido» de la base.
   puedeRebuscar: boolean; conTarjeta: boolean;
@@ -54,7 +62,8 @@ export type TramoAdmin = {
 export type LinkEnvio = { id: string; rol: "counterpart" | "origin" | "follow"; creado: string; vence: string; abierto: string | null; aperturas: number; actuo: boolean; revocado: string | null; vivo: boolean };
 export type Envio = {
   numero: string; servicio: "envio" | "mandao"; tipo: string; ciudad: string; negocio: string | null; creado: string; tramos: TramoAdmin[]; links: LinkEnvio[];
-  suyo: boolean; puede: { devolver: boolean; quitar: boolean; llamadas: boolean; revocar: boolean; fotos: boolean; cancelar: boolean }; enCamino: boolean;
+  calificacion: CalificacionMandao | null; cadaSemana: CadaSemana | null;
+  suyo: boolean; puede: { devolver: boolean; quitar: boolean; llamadas: boolean; revocar: boolean; fotos: boolean; cancelar: boolean; cadaSemana: boolean }; enCamino: boolean;
 };
 /* 5 dic (revisión 9w-9b) · «Quitar y reasignar» sin elegir a quién (falta la pieza del diseño) solo tiene sentido con un repartidor puesto: aceptado o en la
    recogida. Buscando u ofrecido no hay a quién quitar (la función de siempre no movía nada, contestaba «bien» y dejaba una auditoría de algo que no pasó). */
@@ -80,7 +89,7 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
   // 5 dic (revisión 9w-9b) · Sin N+1: la búsqueda, la línea, los cobros y las ofertas de TODOS los tramos en una consulta cada una (por tramo, con su tope);
   // 5 dic (9w-12d; revisión de Opus a 9w-9b) · las llamadas también, de su función por lote (llamadasDeTramos: leg_id = any).
   const ids = L.map((l) => l.id);
-  const [bus, ev, co, ll, pr, lk] = await Promise.all([
+  const [bus, ev, co, ll, pr, lk, ct, cal, cs] = await Promise.all([
     db().query<{ tramo: string; id: string; inicio: string; vence: string; fin: string | null; resultado: string | null }>(
       `select x.tramo, x.id, x.inicio, x.vence, x.fin, x.resultado from (
          select b.leg_id::text as tramo, b.id::text, ${ISO("b.started_at")} as inicio, ${ISO("b.deadline_at")} as vence, ${ISO("b.ended_at")} as fin, b.outcome as resultado,
@@ -104,7 +113,27 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
       `select k.id::text, k.role as rol, ${ISO("k.created_at")} as creado, ${ISO("k.expires_at")} as vence, ${ISO("k.first_opened_at")} as abierto, k.opens as aperturas, k.acted_at is not null as actuo,
               ${ISO("k.revoked_at")} as revocado, (k.revoked_at is null and k.expires_at > now()) as vivo
          from shipment_links k where k.operation_id = $1::bigint order by k.id desc limit 20`, [e.op]),
+    // 9w-12l2 · Los mensajes fijos del viaje (hasta 20 por tramo; el tope de mensajes por viaje es de Configuración, 20 como máximo).
+    db().query<ContactoTramo & { tramo: string }>(
+      `select x.tramo, x.id, x.frase, x.para, x.paso, x.repartidor, x.en from (
+         select c.leg_id::text as tramo, c.id::text, c.kind as frase, c.to_role as para, c.leg_status as paso, d.display_name as repartidor, ${ISO("c.at")} as en,
+                row_number() over (partition by c.leg_id order by c.id desc) as n
+           from delivery_leg_contacts c left join delivery_drivers d on d.id = c.driver_id and (d.business_id is not null or d.kind = 'independent') where c.leg_id = any($1::bigint[])) x
+       where x.n <= 20 order by x.tramo, x.id::bigint`, [ids]),
+    // La calificación (solo un Mandao): estrellas, cuándo y el repartidor por nombre e inicial; la nota no sale.
+    e.servicio === "mandao"
+      ? db().query<CalificacionMandao>(
+        `select m.stars::int as estrellas, m.note is not null as "conNota", ${ISO("m.rated_at")} as en, ${nombre("u.first_name", "u.last_name")} as repartidor
+           from mandao_orders m left join users u on u.id = m.rated_driver where m.operation_id = $1::bigint and m.stars is not null`, [e.op])
+      : Promise.resolve({ rows: [] as CalificacionMandao[] }),
+    // «Cada semana»: la que nace de este Mandao (su plantilla) o de la que este nació (shipments.recurrence_id).
+    db().query<Omit<CadaSemana, "plantilla" | "numero"> & { fuente: string }>(
+      `select r.id::text, r.status as estado, r.weekday::int as dia, to_char(r.window_start, 'HH24:MI') as desde, to_char(r.window_end, 'HH24:MI') as hasta, to_char(r.next_on, 'YYYY-MM-DD') as proxima,
+              ${ISO("r.created_at")} as creado, ${ISO("r.ended_at")} as termino, r.ended_reason as motivo, r.source_operation_id::text as fuente
+         from mandao_recurrences r where r.source_operation_id = $1::bigint or r.id = (select recurrence_id from shipments where operation_id = $1::bigint) order by (r.source_operation_id = $1::bigint) desc limit 1`, [e.op]),
   ]);
+  const csf = cs.rows[0];
+  const cadaSemana: CadaSemana | null = csf ? { id: csf.id, estado: csf.estado, dia: csf.dia, desde: csf.desde, hasta: csf.hasta, proxima: csf.proxima, creado: csf.creado, termino: csf.termino, motivo: csf.motivo, plantilla: csf.fuente === e.op, numero: csf.fuente === e.op ? numero : ((await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [csf.fuente])).rows[0]?.n ?? numero) } : null;
   const ofr = bus.rows.length
     ? (await db().query<{ busqueda: string; oferta: string; fase: string | null; ronda: number | null; repartidor: string; eta: number | null; resultado: string | null; motivo: string | null; decidido: string | null }>(
       `select o.search_id::text as busqueda, t.offer_id::text as oferta, o.phase as fase, o.round as ronda, coalesce(d.display_name, '—') as repartidor, t.eta_s as eta, t.outcome as resultado, t.reason as motivo, ${ISO("t.decided_at")} as decidido
@@ -118,15 +147,35 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
     eventos: ev.rows.filter((x) => x.tramo === l.id).map(({ tramo: _t, ...x }) => ({ ...x, suelta: x.papel === "driver" && x.a === "searching" && (x.de === "accepted" || x.de === "at_pickup") })),
     cobros: co.rows.filter((x) => x.tramo === l.id).map(({ tramo: _t, ...x }) => x), llamadas: ll.get(l.id) ?? [],
     pruebas: pr.rows.filter((x) => x.tramo === l.id).map(({ tramo: _t, ...x }) => x),
+    contactos: ct.rows.filter((x) => x.tramo === l.id).map(({ tramo: _t, ...x }) => x),
     // Solo un tramo con repartidor (aceptado o en la recogida) se quita: sin «a quién», buscando u ofrecido no hay nadie que quitar.
     puedeQuitar: aprobar && PASOS_QUITABLES.has(l.estado) && !!l.repartidorId,
     // 9w-12i4 · «Volver a buscar» solo para «nadie lo tomó» sin cobros de tarjeta (volverABuscarEquipo lo vuelve a preguntar bajo el candado).
     puedeRebuscar: aprobar && l.estado === "no_driver" && !l.tarjeta, conTarjeta: l.estado === "no_driver" && l.tarjeta,
   }));
-  return { numero, servicio: e.servicio, tipo: e.tipo, ciudad: e.ciudad, negocio: e.negocio, creado: e.creado, tramos, links: lk.rows, suyo,
-    puede: { devolver: aprobar, quitar: aprobar, llamadas: s.puede("tx", "ver"), revocar: aprobar, fotos: s.puede("tx", "ver"), cancelar: aprobar && L.some((l) => PASOS_CANCELABLES.has(l.estado)) && !L.some((l) => !["delivered", "returned", "cancelled"].includes(l.estado) && !PASOS_CANCELABLES.has(l.estado)) },
+  return { numero, servicio: e.servicio, tipo: e.tipo, ciudad: e.ciudad, negocio: e.negocio, creado: e.creado, tramos, links: lk.rows, calificacion: cal.rows[0] ?? null, cadaSemana, suyo,
+    puede: { devolver: aprobar, quitar: aprobar, llamadas: s.puede("tx", "ver"), revocar: aprobar, fotos: s.puede("tx", "ver"), cadaSemana: aprobar && !!cadaSemana && cadaSemana.estado !== "ended", cancelar: aprobar && L.some((l) => PASOS_CANCELABLES.has(l.estado)) && !L.some((l) => !["delivered", "returned", "cancelled"].includes(l.estado) && !PASOS_CANCELABLES.has(l.estado)) },
     // Revisión de Opus (9w-12i4) · Con un repartidor en camino el equipo no cancela (le quitaría lo de la cancelación): la pantalla dice por qué.
     enCamino: aprobar && L.some((l) => PASOS_EN_CAMINO.has(l.estado)) };
+}
+
+/* ════════════════════ «Cada semana» (Mandaos repetidos) ════════════════════ */
+/* 9w-12l2 · Todos los «Cada semana» de las ciudades del rol, para verlos y pausarlos o terminarlos (regla 8: lo que existe se gestiona en el Super Admin). Más nuevos
+   primero, con cursor por id; filtro opcional por estado. De quien lo pidió solo su nombre de pila y la inicial; nunca un teléfono ni una dirección. */
+export type FilaCadaSemana = { id: string; estado: "active" | "paused" | "ended"; ciudad: string; persona: string; dia: number; desde: string; hasta: string; proxima: string | null; creado: string; termino: string | null; motivo: string | null; numero: string; suya: boolean };
+export const POR_PAGINA_CADA_SEMANA = 25;
+export async function listaCadaSemana(s: Staff, estado: string | null, antes: string | null): Promise<{ filas: FilaCadaSemana[]; mas: string | null }> {
+  if (!s.puede("tx", "ver")) return { filas: [], mas: null };
+  const est = estado === "active" || estado === "paused" || estado === "ended" ? estado : null;
+  const cur = antes && ID.test(antes) ? antes : null;
+  const r = await db().query<FilaCadaSemana>(
+    `select r.id::text, r.status as estado, r.city_id as ciudad, ${nombre("u.first_name", "u.last_name")} as persona, r.weekday::int as dia, to_char(r.window_start, 'HH24:MI') as desde, to_char(r.window_end, 'HH24:MI') as hasta,
+            to_char(r.next_on, 'YYYY-MM-DD') as proxima, ${ISO("r.created_at")} as creado, ${ISO("r.ended_at")} as termino, r.ended_reason as motivo, o.number as numero, (cuenta_que_queda(r.user_id) = cuenta_que_queda($5::uuid)) as suya
+       from mandao_recurrences r join users u on u.id = r.user_id join operations o on o.id = r.source_operation_id
+      where ($1::text[] is null or r.city_id = any($1::text[])) and ($2::text is null or r.status = $2) and ($3::bigint is null or r.id < $3::bigint)
+      order by r.id desc limit $4`, [ciudades(s), est, cur, POR_PAGINA_CADA_SEMANA + 1, s.id]);
+  const filas = r.rows.slice(0, POR_PAGINA_CADA_SEMANA);
+  return { filas, mas: r.rows.length > POR_PAGINA_CADA_SEMANA ? filas[filas.length - 1]!.id : null };
 }
 
 /* ════════════════════ Dinero de los repartidores ════════════════════ */

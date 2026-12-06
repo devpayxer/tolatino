@@ -5,6 +5,7 @@
    «Devolver al cliente» de cada cobro (repDevolver). */
 import { revalidatePath } from "next/cache";
 import { staff } from "@/lib/admin";
+import { cambiarCadaSemanaEquipo } from "@/lib/cada-semana-admin";
 import { cancelarEnvioEquipo, volverABuscarEquipo } from "@/lib/reparto-admin-vivo";
 import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
@@ -35,4 +36,16 @@ export async function tramoRebuscar(tramo: string, motivo: string): Promise<ResA
   if (!r.ok) return no(es ? r.msg.es : r.msg.en);
   listo();
   return { ok: true, mensaje: E2("Buscando otra vez. Quedó en la auditoría.", "Searching again. It’s in the audit log.") };
+}
+
+/* 9w-12l2 · «Cada semana» (Mandao repetido): pausarlo o terminarlo desde el Super Admin, con motivo y auditoría. Nada se borra. */
+export async function cadaSemanaCambiar(id: string, a: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (x: string, y: string) => dosIdiomas(es, x, y);
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no cambia los «Cada semana».", "Your role does not change the weekly errands."));
+  if (a !== "paused" && a !== "ended") return no(E2("Esa acción no existe.", "That action does not exist."));
+  const r = await cambiarCadaSemanaEquipo(s, String(id ?? ""), a, String(motivo ?? ""));
+  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  revalidatePath("/admin/transacciones");
+  return { ok: true, mensaje: a === "paused" ? E2("Pausado. Quedó en la auditoría.", "Paused. It’s in the audit log.") : E2("Terminado. Quedó en la auditoría.", "Ended. It’s in the audit log.") };
 }

@@ -7,13 +7,13 @@ import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } fro
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ExpedienteTramo as ExpedienteT } from "@/lib/admin-disputas";
-import type { AntecedenteFila, CobroDia, CorridaSemana, Costos, Envio, FilaEnvio, PagoFallido, TramoAdmin } from "@/lib/admin-reparto-9w";
+import type { AntecedenteFila, CadaSemana, CobroDia, CorridaSemana, Costos, Envio, FilaCadaSemana, FilaEnvio, PagoFallido, TramoAdmin } from "@/lib/admin-reparto-9w";
 import type { DocPorRevisar } from "@/lib/repartidor-papeles";
 import { antDecidir, lkRevocar, papelEnlace, papelRevisar, repDevolver, tramoQuitar } from "./acciones-reparto";
 import type { FilaAlerta } from "@/lib/dinero-alertas";
 import { alertaNota, alertaPreguntar } from "./acciones-conciliacion";
 import { CONSULTA } from "./Planes";
-import { envioCancelar, tramoRebuscar } from "./acciones-reparto-vivo";
+import { cadaSemanaCambiar, envioCancelar, tramoRebuscar } from "./acciones-reparto-vivo";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { cuandoDlv } from "./Repartidores";
@@ -65,6 +65,11 @@ const FASE = (E2: EF): Record<string, string> => ({ fijo: E2("equipo del negocio
 const BUSQ = (E2: EF): Record<string, string> => ({ accepted: E2("aceptado", "accepted"), no_driver: E2("nadie lo tomó", "no one took it"), cancelled: E2("cancelado", "cancelled") });
 const COBRO = (E2: EF): Record<string, string> => ({ leg: E2("Tramo", "Leg"), tip: E2("Propina", "Tip"), return: E2("Vuelta", "Return"), cancel: E2("Cancelación", "Cancellation") });
 const PRUEBA = (E2: EF): Record<string, string> => ({ recogida: E2("Foto al recoger", "Pickup photo"), puerta: E2("Foto en la puerta", "Doorstep photo"), devuelto: E2("Foto al devolver", "Return photo"), codigo: E2("Código de quien recibe", "Recipient's code") });
+/* 9w-12l2 · Los mensajes fijos del viaje (los que el repartidor manda desde su app: las mismas frases, sin texto libre) y «Cada semana». */
+const FRASE = (E2: EF): Record<string, string> => ({ afuera: E2("Llegué, estoy afuera", "I’m here, I’m outside"), puerta: E2("Estoy en la puerta, ¿me abres?", "I’m at the door, can you open?"), direccion: E2("No encuentro la dirección", "I can’t find the address"), cinco: E2("Llego en unos 5 minutos", "About 5 minutes out"), nadie: E2("Nadie abre, espero unos minutos", "No one is answering, I’ll wait a few minutes") });
+const A_QUIEN = (E2: EF): Record<string, string> => ({ requester: E2("a quien lo pidió", "to the requester"), business: E2("al negocio", "to the business") });
+const DIA = (E2: EF): string[] => [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")];
+const CADA = (E2: EF): Record<string, string> => ({ active: E2("ACTIVO", "ACTIVE"), paused: E2("PAUSADO", "PAUSED"), ended: E2("TERMINADO", "ENDED") });
 const ROL_LINK = (E2: EF): Record<string, string> => ({ counterpart: E2("La otra persona", "The other person"), origin: E2("Quien envía", "The sender"), follow: E2("Seguimiento compartido", "Shared tracking") });
 const PAGO = (E2: EF): Record<string, string> => ({ pending: E2("PENDIENTE", "PENDING"), held: E2("RETENIDO", "HELD"), captured: E2("COBRADO", "CHARGED"), released: E2("SOLTADO", "RELEASED"), refunded: E2("DEVUELTO", "REFUNDED"), partially_refunded: E2("DEVUELTO EN PARTE", "PARTLY REFUNDED"), failed: E2("FALLÓ", "FAILED") });
 
@@ -93,6 +98,7 @@ export function EnviosLista({ filas, mas, q, antes, ciu = {} }: { filas: FilaEnv
     s: [ciudadDe(ciu, f.ciudad), cuandoDlv(f.creado, en), f.estados.map((e) => T[e] ?? e).join(" → ")].filter(Boolean).join(" · "), tag: f.estados.some((e) => e === "no_driver") ? E2("NADIE LO TOMÓ", "NO ONE TOOK IT") : null, tone: "danger", chev: true,
     onClick: () => router.push(`/admin/transacciones/envio/${encodeURIComponent(f.numero)}`) })) }
     : { type: "empty", icon: "truck", t: E2("Ningún envío con eso", "No delivery matches"), s: q ? E2("Revisa el número o quita la búsqueda.", "Check the number or clear the search.") : E2("Cuando un negocio pida un Envío o alguien un Mandao, sale aquí.", "When a business requests a delivery or someone an errand, it shows here.") });
+  B.push({ type: "acts", items: [{ l: E2("Mandaos «Cada semana»", "Weekly errands"), v: "secondary", icon: "calendar", onClick: () => router.push("/admin/transacciones/cada-semana") }] });
   if (mas) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => ir({ antes: mas }) }] });
   if (antes) B.push({ type: "acts", items: [{ l: E2("Volver al principio", "Back to the start"), v: "secondary", onClick: () => ir({ antes: null }) }] });
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={B} h1={desk ? 26 : 22} /></div>;
@@ -130,6 +136,8 @@ export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
   const rebuscar = (t: TramoAdmin) => setConf({ titulo: E2(`Volver a buscar · tramo ${t.seq}`, `Search again · leg ${t.seq}`), cta: E2("Volver a buscar", "Search again"), peligro: false,
     sub: E2("Nadie tomó este tramo. Abre la búsqueda otra vez con la primera ronda de repartidores. El motivo queda en el tramo y en la auditoría.", "Nobody took this leg. It reopens the search with the first round of drivers. The reason stays on the leg and in the audit log."),
     plantillas: [E2("El negocio pidió que se intente otra vez", "The business asked to try again"), E2("Ahora hay más repartidores en línea", "More drivers are online now"), E2("Quien lo pidió cambió la hora", "The requester changed the time")], nota: "interna", hacer: (m) => tramoRebuscar(t.id, m) });
+  const cs = e.cadaSemana, CA = CADA(E2), DI = DIA(E2), FR = FRASE(E2), AQ = A_QUIEN(E2);
+  const cambiarCada = (a: "paused" | "ended") => setConf(cadaConf(E2, cs!.id, a, cs!.plantilla ? e.numero : cs!.numero));
   const B: Bloque[] = [
     { type: "head", eye: E2(`ENVÍOS Y MANDAO · ${ciudadDe(ciu, e.ciudad).toUpperCase()}`, `DELIVERIES AND ERRANDS · ${ciudadDe(ciu, e.ciudad).toUpperCase()}`), t: titulo, s: [e.negocio, cuando(e.creado)].filter(Boolean).join(" · "), onBack: () => router.push("/admin/transacciones/envios"), h1: desk ? 26 : 22 },
   ];
@@ -137,6 +145,13 @@ export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
   if (e.puede.cancelar) B.push({ type: "acts", items: [{ l: E2("Cancelar el envío", "Cancel the delivery"), v: "danger", icon: "close", onClick: cancelar }] });
   // Revisión de Opus (9w-12i4) · Con un repartidor en camino el equipo no cancela: cancelar gratis le quitaría lo de la cancelación.
   else if (e.enCamino && !e.suyo) B.push({ type: "note", tone: "info", icon: "info", t: E2("Un repartidor va en camino: el equipo no cancela gratis (le quitaría lo de la cancelación). Quien lo pidió cancela desde su app; si el problema es el repartidor, «Quitar y reasignar».", "A driver is on the way: the team does not cancel for free (the driver would lose the cancellation fee). The requester cancels from their app; if the problem is the driver, “Remove and reassign”.") });
+  if (e.calificacion) B.push({ type: "rows", k: E2("CALIFICACIÓN DEL MANDAO", "ERRAND RATING"), items: [{ key: "cal", icon: "star", t: E2(`${e.calificacion.estrellas} de 5`, `${e.calificacion.estrellas} of 5`),
+    s: [e.calificacion.repartidor && e.calificacion.repartidor !== "—" ? E2(`repartidor ${e.calificacion.repartidor}`, `driver ${e.calificacion.repartidor}`) : null, cuando(e.calificacion.en), e.calificacion.conNota ? E2("con comentario (no se muestra aquí)", "with a comment (not shown here)") : null].filter(Boolean).join(" · "),
+    tag: e.calificacion.estrellas <= 2 ? E2("BAJA", "LOW") : null, tone: e.calificacion.estrellas <= 2 ? "danger" : "neutral", chev: false }] });
+  if (cs) B.push({ type: "rows", k: E2("CADA SEMANA", "WEEKLY"), items: [{ key: `cs${cs.id}`, icon: "calendar", t: E2(`Cada ${DI[cs.dia]} · ${cs.desde} a ${cs.hasta}`, `Every ${DI[cs.dia]} · ${cs.desde} to ${cs.hasta}`),
+    s: [cs.plantilla ? E2("este Mandao es la plantilla", "this errand is the template") : E2(`nació del Mandao ${numVisible(cs.numero)}`, `born from errand ${numVisible(cs.numero)}`), cs.estado === "active" && cs.proxima ? E2(`próximo ${fechaCorta(cs.proxima)}`, `next ${fechaCorta(cs.proxima, true)}`) : null, cs.termino ? E2(`terminó ${cuando(cs.termino)}`, `ended ${cuando(cs.termino)}`) : null, cs.motivo].filter(Boolean).join(" · "),
+    tag: CA[cs.estado], tone: cs.estado === "active" ? "signal" : "neutral", chev: false,
+    acts: e.puede.cadaSemana && cs.estado !== "ended" ? [...(cs.estado === "active" ? [{ l: E2("Pausar", "Pause"), v: "secondary" as const, icon: "clock", onClick: () => cambiarCada("paused") }] : []), { l: E2("Terminar", "End"), v: "danger" as const, icon: "close", onClick: () => cambiarCada("ended") }] : undefined }] });
   for (const t of e.tramos) {
     B.push({ type: "group", k: E2(`TRAMO ${t.seq} · ${T[t.estado] ?? t.estado}`, `LEG ${t.seq} · ${T[t.estado] ?? t.estado}`), first: t.seq === 1 });
     B.push({ type: "kv", cols: desk ? 4 : 2, items: [
@@ -166,6 +181,10 @@ export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
     // 9w-12h3 · La evidencia del tramo (solo lectura): la foto al recoger, en la puerta y al devolver, y que el código se verificó (nunca su valor). La foto es privada:
     // «Ver foto» la abre por la ruta que revisa permiso y ciudad y deja el renglón de auditoría de quién la vio.
     B.push({ type: "rows", k: E2("EVIDENCIA", "EVIDENCE"), items: t.pruebas.length ? t.pruebas.map((x) => filaPrueba(E2, cuando, PR, x, e.puede.fotos)) : [{ icon: "image", t: E2("Todavía sin evidencia", "No evidence yet"), chev: false, compact: true }] });
+    // 9w-12l2 · Los mensajes fijos del viaje (los intentos de contacto que «Nadie recibe» exige): qué frase, a quién, en qué paso y cuándo. Nunca un teléfono.
+    B.push({ type: "rows", k: E2("MENSAJES DEL VIAJE", "TRIP MESSAGES"), items: t.contactos.length ? t.contactos.map((c): Fila => ({ key: `m${c.id}`, icon: "chat", t: FR[c.frase] ?? c.frase,
+      s: [AQ[c.para] ?? c.para, T[c.paso] ?? c.paso, c.repartidor && c.repartidor !== "—" ? c.repartidor : null, cuando(c.en)].filter(Boolean).join(" · "), tag: c.frase === "nadie" ? E2("NADIE RECIBE", "NO ONE RECEIVES") : null, tone: "neutral", chev: false }))
+      : [{ icon: "chat", t: E2("Sin mensajes del repartidor en este tramo", "No driver messages on this leg"), chev: false, compact: true }] });
     // Las llamadas: quién a quién (por papel), el estado, la duración y el costo. Nunca un número de teléfono.
     B.push({ type: "rows", k: E2("LLAMADAS", "CALLS"), items: t.llamadas.length ? t.llamadas.map((l, i): Fila => ({ key: `l${t.id}-${i}`, icon: "phone", t: E2(`${P[l.de] ?? l.de} a ${(P[l.a] ?? l.a).toLowerCase()}`, `${P[l.de] ?? l.de} to ${(P[l.a] ?? l.a).toLowerCase()}`),
       s: [cuando(l.creada), l.duracion != null ? E2(`duró ${mins(l.duracion)}`, `lasted ${mins(l.duracion)}`) : null, l.costoCents ? money(l.costoCents) : null, l.motivo && l.estado !== "completed" ? FL[l.motivo] ?? null : null].filter(Boolean).join(" · "),
@@ -181,6 +200,35 @@ export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
     : [{ icon: "share", t: E2("Este envío no tiene links", "This delivery has no links"), chev: false, compact: true }] });
   B.push({ type: "note", tone: "ink", icon: "shield", t: E2("Las llamadas pasan por un número de To’Latino: aquí solo se ve quién llamó a quién, cuánto duró y cuánto costó, nunca un teléfono.", "Calls go through a To’Latino number: here you only see who called whom, how long it lasted and what it cost, never a phone number.") });
   return <Marco conf={conf} setConf={setConf} eyebrow={E2("ENVÍOS Y MANDAO", "DELIVERIES AND ERRANDS")} titulo={titulo} onDone={hecho} toast={toast} desk={desk}><PanelBloques bloques={B} h1={desk ? 26 : 22} /></Marco>;
+}
+
+/* 9w-12l2 · Pausar o terminar un «Cada semana»: con motivo (queda en la auditoría; quien lo pidió ve solo «Pausado/Terminado por el equipo»). */
+const cadaConf = (E2: EF, id: string, a: "paused" | "ended", numero: string): Confirmar => ({ titulo: a === "paused" ? E2(`Pausar «Cada semana» · ${numVisible(numero)}`, `Pause weekly · ${numVisible(numero)}`) : E2(`Terminar «Cada semana» · ${numVisible(numero)}`, `End weekly · ${numVisible(numero)}`),
+  cta: a === "paused" ? E2("Pausar", "Pause") : E2("Terminar", "End"), peligro: a === "ended",
+  sub: a === "paused" ? E2("Deja de pedirse cada semana hasta que se reanude. Lo ya pedido sigue su camino. Quien lo pidió ve «Pausado por el equipo» y puede seguirlo desde su pantalla. El motivo queda en la auditoría.", "It stops being ordered every week until resumed. What was already ordered carries on. The requester sees “Paused by the team” and can resume it from their screen. The reason stays in the audit log.")
+    : E2("Deja de pedirse para siempre (nada se borra; si lo quieren otra vez, lo piden de nuevo). Lo ya pedido sigue su camino. Quien lo pidió ve «Terminado por el equipo». El motivo queda en la auditoría.", "It stops being ordered for good (nothing is deleted; if they want it again they order it again). What was already ordered carries on. The requester sees “Ended by the team”. The reason stays in the audit log."),
+  plantillas: a === "paused" ? [E2("Quien lo pidió nos pidió pausarlo", "The requester asked us to pause it"), E2("Hubo un problema con el pago de quien lo pidió", "There was a problem with the requester’s payment")]
+    : [E2("Quien lo pidió nos pidió quitarlo", "The requester asked us to remove it"), E2("Se usaba mal el servicio", "The service was being misused"), E2("Se pidió por error", "It was ordered by mistake")], nota: "interna", hacer: (m) => cadaSemanaCambiar(id, a, m) });
+
+/* ════════════════════ Transacciones › Envíos y Mandao › «Cada semana» ════════════════════ */
+export function CadaSemanaLista({ filas, mas, estado, antes, puede, ciu = {} }: { filas: FilaCadaSemana[]; mas: string | null; estado: string | null; antes: string | null; puede: boolean; ciu?: Ciu }) {
+  const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", DI = DIA(E2), CA = CADA(E2);
+  const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(); const v = { estado, antes, ...p }; for (const [k, x] of Object.entries(v)) if (x) u.set(k, x); router.push(u.size ? `/admin/transacciones/cada-semana?${u}` : "/admin/transacciones/cada-semana"); };
+  const B: Bloque[] = [
+    { type: "head", eye: E2("TRANSACCIONES", "TRANSACTIONS"), t: E2("Mandaos «Cada semana»", "Weekly errands"), s: E2("Los Mandaos que la gente repite cada semana: quién, qué día, cuándo toca el próximo y su estado. Se pueden pausar o terminar con motivo.", "The errands people repeat every week: who, which day, when the next one is due and its state. They can be paused or ended with a reason."), onBack: () => router.push("/admin/transacciones/envios"), h1: desk ? 26 : 22 },
+    { type: "chips", items: [{ l: E2("Todos", "All"), v: !estado ? "selected" : "filter", onClick: () => ir({ estado: null, antes: null }) }, { l: E2("Activos", "Active"), v: estado === "active" ? "selected" : "filter", onClick: () => ir({ estado: "active", antes: null }) },
+      { l: E2("Pausados", "Paused"), v: estado === "paused" ? "selected" : "filter", onClick: () => ir({ estado: "paused", antes: null }) }, { l: E2("Terminados", "Ended"), v: estado === "ended" ? "selected" : "filter", onClick: () => ir({ estado: "ended", antes: null }) }] } as Bloque,
+  ];
+  B.push(filas.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: filas.map((f): Fila => ({ key: f.id, icon: "calendar", t: `${f.persona} · ${E2(`cada ${DI[f.dia]}`, `every ${DI[f.dia]}`)} ${f.desde}–${f.hasta}`,
+    s: [ciudadDe(ciu, f.ciudad), E2(`plantilla ${numVisible(f.numero)}`, `template ${numVisible(f.numero)}`), f.estado === "active" && f.proxima ? E2(`próximo ${fechaCorta(f.proxima)}`, `next ${fechaCorta(f.proxima, true)}`) : null, f.termino ? E2(`terminó ${cuandoDlv(f.termino, en)}`, `ended ${cuandoDlv(f.termino, en)}`) : null, f.motivo].filter(Boolean).join(" · "),
+    tag: CA[f.estado], tone: f.estado === "active" ? "signal" : "neutral", chev: true, onClick: () => router.push(`/admin/transacciones/envio/${encodeURIComponent(f.numero)}`),
+    acts: puede && !f.suya && f.estado !== "ended" ? [...(f.estado === "active" ? [{ l: E2("Pausar", "Pause"), v: "secondary" as const, icon: "clock", onClick: () => setConf(cadaConf(E2, f.id, "paused", f.numero)) }] : []), { l: E2("Terminar", "End"), v: "danger" as const, icon: "close", onClick: () => setConf(cadaConf(E2, f.id, "ended", f.numero)) }] : undefined })) }
+    : { type: "empty", icon: "calendar", t: E2("Ningún «Cada semana»", "No weekly errands"), s: E2("Cuando alguien pida un Mandao «Cada semana», sale aquí.", "When someone orders a weekly errand, it shows here.") });
+  if (mas) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => ir({ antes: mas }) }] });
+  if (antes) B.push({ type: "acts", items: [{ l: E2("Volver al principio", "Back to the start"), v: "secondary", onClick: () => ir({ antes: null }) }] });
+  return <Marco conf={conf} setConf={setConf} eyebrow={E2("MANDAOS «CADA SEMANA»", "WEEKLY ERRANDS")} titulo={E2("Pausar o terminar", "Pause or end")} onDone={hecho} toast={toast} desk={desk}><PanelBloques bloques={B} h1={desk ? 26 : 22} /></Marco>;
 }
 
 /* ════════════════════ Transacciones › Disputas › el expediente de un tramo ════════════════════ */
