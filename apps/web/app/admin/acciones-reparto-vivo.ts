@@ -35,6 +35,8 @@ export async function envioCancelar(numero: string, motivo: string, devolver: st
   const cobros = r.capturados ? E2(` Hay ${r.capturados === 1 ? "1 cobro ya capturado" : `${r.capturados} cobros ya capturados`}: se devuelven con «Devolver al cliente».`, ` ${r.capturados === 1 ? "1 charge was already captured" : `${r.capturados} charges were already captured`}: refund ${r.capturados === 1 ? "it" : "them"} with “Refund the customer”.`) : "";
   const suelto = r.quedan ? E2(" Lo retenido todavía no se soltó del todo: el sistema lo vuelve a intentar solo.", " The held money is not fully released yet: the system retries on its own.") : "";
   const base = d && d.centavos > 0 ? E2("Cancelado y devuelto. Quedó en la auditoría.", "Canceled and refunded. It’s in the audit log.")
+    // 9w-12p2 · Pidió devolver y no quedaba nada: otra persona ya lo devolvió (o va en camino) mientras tanto.
+    : d && !r.capturados ? E2("Cancelado. Lo cobrado ya estaba devuelto o va en camino: no se devolvió nada más. Quedó en la auditoría.", "Canceled. What was charged was already refunded or is on its way: nothing more was refunded. It’s in the audit log.")
     : r.capturados ? E2("Cancelado. Lo retenido se suelta. Quedó en la auditoría.", "Canceled. Held money is released. It’s in the audit log.")
     : E2("Cancelado. No se cobró nada y lo retenido se suelta. Quedó en la auditoría.", "Canceled. Nothing was charged and held money is released. It’s in the audit log.");
   return { ok: true, mensaje: base + devuelto + cobros + suelto };

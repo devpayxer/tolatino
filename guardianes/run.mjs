@@ -21714,7 +21714,7 @@ const guardianes = {
     if (!antes(na, "antesDeAMano(s, id, a.kind, a.sujeto, n)", "await tx(") || !/if \(!pre\.sigue\) return/.test(na)) falla(G, DA, 0, "notaAlerta: «Resolver a mano» le pregunta a la pasarela ANTES de marcar (fuera de la transacción)");
     // 9w-12 · Cinco: también la devolución de un tramo y la reversión de un pago fallido de un repartidor (una sola llamada para las dos, por su tabla).
     if ((am.match(/await K\.consultar\(\{ tabla: /g) ?? []).length !== 5 || !/if \(resultado === "sin_respuesta"\) return \{ sigue: false, ok: false/.test(am) || !/if \(resultado === "hecho"\) \{/.test(am) || !/if \(resultado === "en_curso"\) return \{ sigue: false/.test(am)
-      || !/if \(resultado === "varios"\) return \{ sigue: false/.test(am) || am.indexOf("return { sigue: true };") < am.indexOf('if (resultado === "hecho")')) falla(G, DC, 0, "antesDeAMano: la pasarela antes; sin respuesta, en curso o varias no deja marcar; si salió, se cierra como hecha y no se marca a mano");
+      || !/if \(resultado === "varios"(?: && !drv)?\) return \{ sigue: false/.test(am) || am.indexOf("return { sigue: true };") < am.indexOf('if (resultado === "hecho")')) falla(G, DC, 0, "antesDeAMano: la pasarela antes; sin respuesta, en curso o varias no deja marcar; si salió, se cierra como hecha y no se marca a mano");
     if (!/a\.kind !== "extra_refund_stuck"/.test(na) || !/when a\.kind = 'extra_refund_stuck' then exists \(select 1 from gateway_refunds g/.test(cuerpoFn(sinComent(DA), "alertasDinero"))) falla(G, DA, 0, "la devolución de lo que sobró también tiene «Resolver a mano» (con la misma regla)");
     if (!/union all select 'refunds', z\.id, z\.status = 'pending' and z\.manual_at is null from refunds z where a\.kind = 'refund_stuck'/.test(sinComent(DA)) || !/union all select 'event_settlement_reversals', z\.id/.test(sinComent(DA))) falla(G, DA, 0, "«Preguntar a Stripe ahora» también en las devoluciones y reversiones atascadas");
     if (!/Antes de guardar, se le pregunta a Stripe/.test(readFileSync(PT, "utf8"))) falla(G, PT, 0, "la hoja de «Resolver a mano» dice que antes se le pregunta a Stripe");
@@ -31753,6 +31753,8 @@ const guardianes = {
     if (!/if \(x && "ok" in x\) throw new NoDevuelve\(x\);/.test(ce) || !/if \(x instanceof NoDevuelve\) return x\.x;/.test(ce)) falla(G, VI, 0, "cancelarEnvioEquipo: si una devolución no se puede, no se cancela nada (se deshace la transacción)");
     if (!/k\.leg_id = any\(\$1::bigint\[\]\) and k\.status in \('captured', 'partially_refunded'\)/.test(ce)) falla(G, VI, 0, "cancelarEnvioEquipo: solo lo cobrado de los tramos que ESTA acción cancela (nunca el de un tramo que sí se hizo)");
     if (!/and a\.after->>'llave' = \$2 order by a\.id desc limit 1`/.test(ce) || !/llave: String\(devolver\)/.test(ce) || !/LLAVE\.test\(String\(devolver\)\)/.test(ce)) falla(G, VI, 0, "cancelarEnvioEquipo: la misma llave otra vez contesta lo que ya pasó (ni cancela ni devuelve dos veces)");
+    // (Revisión de Sonnet de a35a8c14) Dos con la misma llave a la vez: la segunda espera el candado y contesta lo mismo (yaConLlave también tras la transacción).
+    if (!/if \(!r\.ok\) return \(await yaConLlave\(\)\) \?\? r;/.test(ce)) falla(G, VI, 0, "cancelarEnvioEquipo: la misma llave a la vez contesta lo que pasó (yaConLlave también después de la transacción)");
     if (!/const devuelto = devolver \? await mandarDevoluciones\(r\.devs\) : null;/.test(ce) || !/RD\.ejecutarDevolucionTramo\(id\)/.test(cuerpoFn(vi, "mandarDevoluciones"))) falla(G, VI, 0, "cancelarEnvioEquipo: cada devolución va a Stripe por ejecutarDevolucionTramo, la misma de «Devolver al cliente», después del commit");
     const ec = cuerpoFn(sinComent(AC), "envioCancelar");
     if (!/const llave = String\(devolver \?\? ""\) \|\| null;/.test(ec) || !/cancelarEnvioEquipo\(s, String\(numero \?\? ""\), String\(motivo \?\? ""\), llave\)/.test(ec)) falla(G, AC, 0, "envioCancelar: pasa la llave de la hoja (nunca un monto)");
@@ -31783,6 +31785,18 @@ const guardianes = {
     if (!/dinero_alerta_retiene\(a\.kind, a\.subject_id\)\s+or coalesce\(a\.kind = 'refund_failed'[^\n]*, false\) as "sinResolver"/.test(cuerpoFn(da, "alertasDinero"))) falla(G, DA, 0, "alertasDinero: sinResolver también cuando la alerta retiene (la pantalla no ofrece «Resuelta»)");
     if (!/from driver_payout_reversals z where a\.kind = 'gateway_review' and a\.subject_id ~ '\^driver_payout_reversals:\[0-9\]\{1,18\}\$'/.test(cuerpoFn(da, "cerrarAlertasResueltas"))) falla(G, DA, 0, "cerrarAlertasResueltas: la gateway_review de una reversión de repartidor se cierra sola cuando deja de retener");
     if (!/\.\.\.\(a\.revisar \|\| a\.suyoNeg \|\| a\.sinResolver \|\| a\.estado === "resuelta" \? \[\] : \[\{ l: E2\("Resuelta", "Resolved"\)/.test(sinComent(PL))) falla(G, PL, 0, "Planes: «Resuelta» no se ofrece sobre una alerta sin resolver (sinResolver)");
+    // (Revisión de Sonnet de a35a8c14) Lo que retiene siempre tiene salida: con «varias» en Stripe el dinero del repartidor no tiene «Elegir cuál vale», así que
+    // (a) «Resolver a mano» también desde su gateway_review (notaAlerta y la lista, con las mismas reglas), (b) antesDeAMano deja seguir con «varios» solo para
+    // el dinero del repartidor, y (c) lo resuelto a mano desde una cierra también la otra.
+    if (!/a\.kind === "transfer_reversal_stuck" \|\| a\.kind === "gateway_review" \? \/\^driver_payout_reversals:\(\\d\{1,18\}\)\$\//.test(na) || !/!\(a\.kind === "gateway_review" && drv\)/.test(na))
+      falla(G, DA, 0, "notaAlerta: «Resolver a mano» también desde la gateway_review de una reversión de repartidor (drv, con su persona y la base)");
+    if (!/when a\.kind in \('transfer_reversal_stuck', 'gateway_review'\) and a\.subject_id ~ '\^driver_payout_reversals:\[0-9\]\{1,18\}\$' then exists \(select 1 from driver_payout_reversals z where z\.id = split_part\(a\.subject_id, ':', 2\)::bigint and z\.manual_at is null\s+and \(z\.status = 'failed'/.test(cuerpoFn(da, "alertasDinero")))
+      falla(G, DA, 0, "alertasDinero: la gateway_review de una reversión de repartidor ofrece «Resolver a mano» con la misma regla que su transfer_reversal_stuck");
+    const dc = cuerpoFn(sinComent("apps/web/lib/devolucion-consulta.ts"), "antesDeAMano");
+    if (!/kind === "transfer_reversal_stuck" \|\| kind === "gateway_review" \? \/\^driver_payout_reversals:/.test(dc) || !/if \(resultado === "varios" && !drv\) return \{ sigue: false/.test(dc) || !/if \(resultado === "varios"\) return \{ sigue: true as const \};/.test(dc))
+      falla(G, "apps/web/lib/devolucion-consulta.ts", 0, "antesDeAMano: con «varios», el dinero del repartidor (sin «Elegir cuál vale») sigue a mano; lo demás va a «Elegir cuál vale»");
+    if (!/union all select case when z\.manual_at is not null then 'manual' when z\.status = 'done' then 'reversal_done' else 'pending' end from driver_payout_reversals z where a\.kind = 'transfer_reversal_stuck'/.test(cuerpoFn(da, "cerrarAlertasResueltas")))
+      falla(G, DA, 0, "cerrarAlertasResueltas: la transfer_reversal_stuck se cierra sola cuando su reversión se resolvió a mano desde la gateway_review");
   },
 
   /* 6 dic (9w-12p2; LAUNCH «din9w12n1 atrasa el pago 26 h sin atrasar su created_at», 9w-12o2) · pruebaAtrasaConSuPago: una prueba que atrasa la transferencia

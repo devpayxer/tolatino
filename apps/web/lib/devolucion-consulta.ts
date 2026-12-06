@@ -113,7 +113,8 @@ export type AMano = { sigue: true } | { sigue: false; ok: boolean; msg: string }
 export async function antesDeAMano(s: Staff, alerta: string, kind: string, sujeto: string, nota: string): Promise<AMano> {
   const pat = kind === "refund_stuck" ? /^sponsorship_refunds:(\d{1,18})$/.exec(sujeto) : null;
   // 9w-12 · La devolución de un tramo y la reversión de un pago fallido de un repartidor (lib/repartidor-dinero.ts), con la misma regla.
-  const drv = kind === "refund_stuck" ? /^leg_charge_refunds:(\d{1,18})$/.exec(sujeto) : kind === "transfer_reversal_stuck" ? /^driver_payout_reversals:(\d{1,18})$/.exec(sujeto) : null;
+  // 9w-12p2 · También desde la gateway_review de esa reversión (Stripe con varias para ella): la misma regla.
+  const drv = kind === "refund_stuck" ? /^leg_charge_refunds:(\d{1,18})$/.exec(sujeto) : kind === "transfer_reversal_stuck" || kind === "gateway_review" ? /^driver_payout_reversals:(\d{1,18})$/.exec(sujeto) : null;
   if (!pat && !drv && !/^\d{1,18}$/.test(sujeto)) return { sigue: false, ok: false, msg: "Esta alerta no tiene camino manual." };
   const K = await import("./consulta-pasarela");
   const { auditar } = await import("./admin");
@@ -153,7 +154,10 @@ export async function antesDeAMano(s: Staff, alerta: string, kind: string, sujet
   } else return { sigue: false, ok: false, msg: "Esta alerta no tiene camino manual." };
   if (resultado === "sin_respuesta") return { sigue: false, ok: false, msg: "Stripe no contestó la consulta: no se cambió nada. Prueba en un momento." };
   if (resultado === "en_curso") return { sigue: false, ok: false, msg: "Stripe la tiene en curso: espera a que termine (se cierra sola) y vuelve a intentarlo." };
-  if (resultado === "varios") return { sigue: false, ok: false, msg: "Stripe tiene más de una para esta intención: decide en su alerta «Lo que dijo Stripe no se cierra solo» (Elegir cuál vale)." };
+  // 9w-12p2 · El dinero del repartidor no tiene «Elegir cuál vale» (su gateway_review solo dice «míralo en Stripe»): con varias, quien lo miró en Stripe lo
+  // resuelve a mano con su nota (la base vuelve a imponer su regla, driver_dinero_a_mano); si no, la reversión quedaría retenida sin salida.
+  if (resultado === "varios" && !drv) return { sigue: false, ok: false, msg: "Stripe tiene más de una para esta intención: decide en su alerta «Lo que dijo Stripe no se cierra solo» (Elegir cuál vale)." };
+  if (resultado === "varios") return { sigue: true as const };
   if (resultado === "hecho") {
     const v = drv ? await K.veredicto(tablaDrv, drv[1]!) : pat ? await K.veredicto("sponsorship_refunds", pat[1]!) : await K.veredicto(kind === "refund_stuck" ? "refunds" : kind === "transfer_reversal_stuck" ? "event_settlement_reversals" : "gateway_refunds", sujeto);
     const hecha = !!v?.stripe && (await cerrar(v.stripe));

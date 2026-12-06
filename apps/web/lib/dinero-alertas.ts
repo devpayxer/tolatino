@@ -254,7 +254,8 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
               when a.kind = 'refund_stuck' and a.subject_id ~ '^leg_charge_refunds:[0-9]{1,18}$' then exists (select 1 from leg_charge_refunds z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.manual_at is null
                                                           and z.status = 'pending' and (z.attempts >= 1 or coalesce(z.sent_at, z.created_at) <= now() - interval '23 hours'))
               -- 9w-12o2 · La reversión de un pago de repartidor que Stripe rechazó (fallida) también: lo retenido espera esa decisión (0305).
-              when a.kind = 'transfer_reversal_stuck' and a.subject_id ~ '^driver_payout_reversals:[0-9]{1,18}$' then exists (select 1 from driver_payout_reversals z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.manual_at is null
+              -- 9w-12p2 · Y su gateway_review (Stripe con varias para esa reversión): misma regla; sin «Elegir cuál vale» para el dinero del repartidor, es su salida.
+              when a.kind in ('transfer_reversal_stuck', 'gateway_review') and a.subject_id ~ '^driver_payout_reversals:[0-9]{1,18}$' then exists (select 1 from driver_payout_reversals z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.manual_at is null
                                                           and (z.status = 'failed' or (z.status = 'pending' and (z.attempts >= 1 or coalesce(z.sent_at, z.created_at) <= now() - interval '23 hours'))))
               when a.kind = 'refund_stuck' then exists (select 1 from refunds r where r.id = case when a.subject_id ~ '^[0-9]{1,18}$' then a.subject_id::bigint end
                                                           and r.status = 'pending' and r.manual_at is null and (r.attempts >= 1 or r.created_at <= now() - interval '23 hours'))
@@ -267,7 +268,7 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
             -- 0209 · Mandada a Stripe hace menos de MINUTOS_ENVIO_MANO y todavía en camino: la base no deja resolverla a mano (puede no verse aún en Stripe).
             case when a.kind = 'refund_stuck' and a.subject_id ~ '^sponsorship_refunds:[0-9]{1,18}$' then exists (select 1 from sponsorship_refunds z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.status = 'pending' and z.last_sent_at > now() - interval '10 minutes')
                  when a.kind = 'refund_stuck' and a.subject_id ~ '^leg_charge_refunds:[0-9]{1,18}$' then exists (select 1 from leg_charge_refunds z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.status = 'pending' and z.last_sent_at > now() - interval '10 minutes')
-                 when a.kind = 'transfer_reversal_stuck' and a.subject_id ~ '^driver_payout_reversals:[0-9]{1,18}$' then exists (select 1 from driver_payout_reversals z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.status in ('pending', 'failed') and z.last_sent_at > now() - interval '10 minutes')
+                 when a.kind in ('transfer_reversal_stuck', 'gateway_review') and a.subject_id ~ '^driver_payout_reversals:[0-9]{1,18}$' then exists (select 1 from driver_payout_reversals z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.status in ('pending', 'failed') and z.last_sent_at > now() - interval '10 minutes')
                  when a.subject_id !~ '^[0-9]{1,18}$' then false
                  when a.kind = 'refund_stuck' then exists (select 1 from refunds z where z.id = a.subject_id::bigint and z.status = 'pending' and z.last_sent_at > now() - interval '10 minutes')
                  when a.kind = 'transfer_reversal_stuck' then exists (select 1 from event_settlement_reversals z where z.id = a.subject_id::bigint and z.status = 'pending' and z.last_sent_at > now() - interval '10 minutes')
@@ -412,7 +413,9 @@ export async function notaAlerta(s: Staff, id: string, accion: "me_hago_cargo" |
   const pat = a.kind === "refund_stuck" ? /^sponsorship_refunds:(\d{1,18})$/.exec(a.sujeto) : null;
   // 9w-12 · La devolución de un tramo (refund_stuck 'leg_charge_refunds:<id>') y la reversión de un pago fallido de un repartidor (transfer_reversal_stuck
   // 'driver_payout_reversals:<id>'): con su regla de la base (driver_dinero_a_mano, 0278). Ninguna sobre el dinero de su propia persona (esSuPersona).
-  const drv = (a.kind === "refund_stuck" ? /^leg_charge_refunds:(\d{1,18})$/ : a.kind === "transfer_reversal_stuck" ? /^driver_payout_reversals:(\d{1,18})$/ : null)?.exec(a.sujeto) ?? null;
+  // 9w-12p2 · También la gateway_review de esa reversión (Stripe con varias para ella): el dinero del repartidor no tiene «Elegir cuál vale», así que se
+  // resuelve a mano desde cualquiera de las dos, con las mismas reglas (su persona, la base: driver_dinero_a_mano). Guardián resueltaNoSueltaLoRetenido.
+  const drv = (a.kind === "refund_stuck" ? /^leg_charge_refunds:(\d{1,18})$/ : a.kind === "transfer_reversal_stuck" || a.kind === "gateway_review" ? /^driver_payout_reversals:(\d{1,18})$/ : null)?.exec(a.sujeto) ?? null;
   const sid = pat ? pat[1]! : drv ? drv[1]! : a.sujeto;
   if (drv) {
     const q = a.kind === "refund_stuck" ? `select c.payer_user::text as p, c.driver_user::text as d from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.id = $1::bigint`
@@ -421,7 +424,7 @@ export async function notaAlerta(s: Staff, id: string, accion: "me_hago_cargo" |
     if (!u) return { ok: false, msg: "Esa alerta ya no tiene su dinero." };
     if (await esSuPersona(db(), s.id, u.p, u.d)) return { ok: false, msg: E2("Ese dinero es tuyo (o de una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money is yours (or belongs to an account merged with yours): another team member decides it.") };
   }
-  if (accion === "resuelta_a_mano" && ((a.kind !== "refund_stuck" && a.kind !== "transfer_reversal_stuck" && a.kind !== "extra_refund_stuck") || !/^\d{1,18}$/.test(sid))) return { ok: false, msg: "Esta alerta no tiene camino manual." };
+  if (accion === "resuelta_a_mano" && ((a.kind !== "refund_stuck" && a.kind !== "transfer_reversal_stuck" && !(a.kind === "gateway_review" && drv) && a.kind !== "extra_refund_stuck") || !/^\d{1,18}$/.test(sid))) return { ok: false, msg: "Esta alerta no tiene camino manual." };
   // 9t7 · «Resolver a mano» le pregunta ANTES a la pasarela (fuera de la transacción, anotada con quien la pidió): si Stripe dice que salió, se cierra como
   // hecha y no se marca a mano; si no contesta (o la tiene en curso, o tiene varias), no cambia nada. Lo decide el servidor, nunca la pantalla.
   if (accion === "resuelta_a_mano") {
@@ -523,10 +526,10 @@ export async function cerrarAlertasResueltas(): Promise<number> {
                      union all select case when z.manual_at is not null then 'manual' else z.status end from refunds z where a.kind = 'gateway_review' and a.subject_id ~ '^refunds:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
                      union all select case when z.manual_at is not null then 'manual' else z.status end from event_settlement_reversals z where a.kind = 'gateway_review' and a.subject_id ~ '^event_settlement_reversals:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
                      union all select case when z.manual_at is not null then 'manual' else z.status end from gateway_refunds z where a.kind = 'gateway_review' and a.subject_id ~ '^gateway_refunds:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
-                     -- 9w-12 · El dinero del repartidor: la devolución de un tramo y la reversión de un pago fallido, solo hechas (una resuelta a mano ya tiene su nota);
+                     -- 9w-12 · El dinero del repartidor: la devolución de un tramo y la reversión de un pago fallido, solo hechas (una resuelta a mano ya tiene su nota; 9w-12p2: la reversión resuelta a mano desde su gateway_review cierra también su transfer_reversal_stuck, «manual»);
                      -- el pago que no salía, cuando dejó de estar «creado» (salió, o quedó fallido y volvió al saldo).
                      union all select case when z.status = 'done' then 'refund_done' else 'pending' end from leg_charge_refunds z where a.kind = 'refund_stuck' and a.subject_id ~ '^leg_charge_refunds:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
-                     union all select case when z.status = 'done' then 'reversal_done' else 'pending' end from driver_payout_reversals z where a.kind = 'transfer_reversal_stuck' and a.subject_id ~ '^driver_payout_reversals:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
+                     union all select case when z.manual_at is not null then 'manual' when z.status = 'done' then 'reversal_done' else 'pending' end from driver_payout_reversals z where a.kind = 'transfer_reversal_stuck' and a.subject_id ~ '^driver_payout_reversals:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
                      -- 9w-12p2 (0307) · La gateway_review de esa reversión, cuando deja de retener: hecha (la consulta) o resuelta a mano desde su alerta. Fallida sigue abierta.
                      union all select case when z.manual_at is not null then 'manual' when z.status = 'done' then 'reversal_done' else 'pending' end from driver_payout_reversals z where a.kind = 'gateway_review' and a.subject_id ~ '^driver_payout_reversals:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
                      union all select case when z.status = 'created' then 'pending' when z.status in ('in_transit', 'paid') then 'drv_salio' else 'drv_fallido' end from driver_payouts z where a.kind = 'transfer_stuck' and a.subject_id ~ '^driver_payouts:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint

@@ -232,6 +232,30 @@ async function parteB() {
       'se reabre una vez (sin persona) y la nota de antes se queda (nada se borra)');
     ok((await alertas.alertasDinero(SA, true, null, 100, 14, 'repartidor')).filas.some((x) => x.id === alE.id), 'y vuelve a la lista de lo que espera a Stripe');
     ok((await RD.miSaldo(D.Eva)).retenido === pago.Eva.m, 'lo de Eva sigue retenido hasta la consulta o «Resolver a mano»');
+
+    // Revisión de Sonnet de a35a8c14 · La gateway_review de una reversión solo nace en la consulta (resolverReversionRepartidor), y la consulta solo corre
+    // desde el barrido DESPUÉS de abrir su transfer_reversal_stuck o desde esa misma alerta: la hermana existe siempre. Pero con «varias» en Stripe no había
+    // salida (el dinero del repartidor no tiene «Elegir cuál vale» y «Resolver a mano» lo mandaba ahí): ahora se resuelve a mano desde cualquiera de las dos.
+    console.log('\n5. Stripe con varias para la reversión: su gateway_review nace con su hermana y se resuelve a mano desde ella');
+    const rvE = await v1(`select gateway_ref as g, transfer_id as tr from driver_payout_reversals where id = $1`, [revE]);
+    ok(!(await alerta('gateway_review', `driver_payout_reversals:${revE}`)) && !!rvE.g, 'Eva: todavía sin gateway_review; su reversión ya tiene su dato buscable');
+    for (const k of [1, 2]) await suelta(`insert into sim_transfer_reversals (id, transfer_id, amount_cents, metadata) values ($1, $2, $3, jsonb_build_object('tl_intencion', $4::text))`, [`trr_sim_p2v${k}_${revE}`, rvE.tr, pago.Eva.m, rvE.g]);
+    await atrasar(`update driver_payout_reversals set key_from = now() - interval '30 hours', last_sent_at = now() - interval '15 minutes' where id = $1`, [revE]);
+    await RD.ejecutarReversionRepartidor(revE);
+    const gE = await alerta('gateway_review', `driver_payout_reversals:${revE}`), hE = await alerta('transfer_reversal_stuck', `driver_payout_reversals:${revE}`);
+    ok(!!gE && !!hE && hE.ult === 'reabierta_sola', `el barrido (llave vieja) consulta, Stripe tiene dos: nace la gateway_review y su transfer_reversal_stuck sigue abierta (${hE?.ult})`);
+    const fE = (await alertas.alertasDinero(SA, true, null, 100, 14, 'repartidor')).filas.find((x) => x.id === gE?.id);
+    ok(fE?.sinResolver === true && fE?.aMano === true, 'la lista: sin «Resuelta», con «Resolver a mano»');
+    ok(!(await alertas.notaAlerta(SA, gE.id, 'resuelta', 'Prueba P2: gateway de Eva')).ok, '«Resuelta» a secas sobre ella, no');
+    const suya = await alertas.notaAlerta({ ...SA, id: D.Eva }, gE.id, 'resuelta_a_mano', 'Prueba P2: la de mi pago');
+    ok(!suya.ok && /tuyo/.test(suya.msg) && (await v1(`select manual_at from driver_payout_reversals where id = $1`, [revE])).manual_at === null, 'Eva misma no la resuelve a mano (su persona), como desde la hermana');
+    const mE = await alertas.notaAlerta(SA, gE.id, 'resuelta_a_mano', 'Prueba P2: en Stripe salió dos veces; lo de más se arregla con el repartidor');
+    ok(mE.ok && (await v1(`select manual_at is not null as m from driver_payout_reversals where id = $1`, [revE])).m && (await RD.miSaldo(D.Eva)).retenido === 0, `«Resolver a mano» desde la gateway_review: resuelta y lo retenido se suelta (${JSON.stringify(mE)})`);
+    await alertas.cerrarAlertasResueltas();
+    ok((await alerta('transfer_reversal_stuck', `driver_payout_reversals:${revE}`)).ult === 'resuelta_sola' && (await alerta('gateway_review', `driver_payout_reversals:${revE}`)).ult === 'resuelta_a_mano', 'y su hermana se cierra sola («se resolvió a mano desde su alerta»)');
+    const sinHermana = await v1(`select count(*)::int as n from money_alerts g where g.kind = 'gateway_review' and g.subject_id ~ '^driver_payout_reversals:[0-9]+$'
+       and not exists (select 1 from money_alerts h where h.kind = 'transfer_reversal_stuck' and h.subject_id = g.subject_id)`);
+    ok(sinHermana.n === 0, 'ninguna gateway_review de una reversión de repartidor sin su transfer_reversal_stuck en la base');
   } catch (e) {
     ok(false, `la parte B se cortó: ${e.stack || e.message}`);
   } finally {
@@ -239,6 +263,61 @@ async function parteB() {
     await C.query('rollback').catch(() => {});
     await C.end().catch(() => {});
   }
+}
+
+// Revisión de Sonnet de a35a8c14 · Concurrencia DE VERDAD: conexiones separadas (un pool) sobre lo guardado (prepararGuardado, que deja la base como estaba).
+// Dos «Cancelar y devolver» con la MISMA llave a la vez; «Devolver al cliente» contra «Cancelar y devolver» a la vez; dos «Cancelar y devolver» con llaves
+// distintas a la vez. Siempre: una sola devolución viva por cobro, nunca más de lo cobrado.
+// La transacción de un cliente propio de la prueba (el pool de parteD; no la del helper), como lib/db.ts › tx.
+const txDePool = (pool) => async (f) => { const c = await pool.connect(); try { await c.query('begin'); const r = await f(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback').catch(() => {}); throw e; } finally { c.release(); } };
+async function parteD() {
+  console.log('\nD. A la vez (conexiones separadas)');
+  const X = await ENV.prepararGuardado();
+  const { Pool } = require(path.join(RAIZ, 'apps/web/node_modules/pg'));
+  const pool = new Pool({ connectionString: ENT.DBURL, max: 8 });
+  try {
+    const { v1, nuevo, tramos, abrir, retener, uIndep, pide, P, lugar, admin } = X;
+    const cobrado = async () => {
+      const x = await nuevo({ userId: pide }, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '300 S Church St') }); const [l] = await tramos(x.id); await abrir(x.id, l.id); await retener(l.id);
+      const k = await v1(`select id::text, amount_cents as monto from leg_charges k where k.leg_id = $1::bigint and k.kind = 'leg' order by k.id desc limit 1`, [l.id]);
+      await capturarCon(X, k.id, uIndep);
+      return { ...x, leg: l.id, cobro: k.id, monto: k.monto };
+    };
+    const casos = [await cobrado(), await cobrado(), await cobrado()];
+    await X.publicar();
+    const RB = { db: () => pool, tx: txDePool(pool) };
+    const RDM = require('../lib/repartidor-dinero.cjs').montar(RB).RD;
+    const SES = { staff: { id: admin, role: 'admin', cities: [], ciudadesRol: [], puede: () => true } };
+    const AV = [];
+    const stubs = { 'next/cache': { revalidatePath() {} }, 'apps/web/lib/db.ts': RB, 'apps/web/lib/admin.ts': { auditar, staff: async () => SES.staff }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' },
+      'apps/web/lib/repartidor-ofertas.ts': { buscarRepartidor: async () => null, SOLTAR_ESPERA_WEB_MS: 1, soltarTramoConCandado: async () => ({ quedan: 0 }) },
+      'apps/web/lib/repartidor-dinero.ts': { ...RDM, costoConnect: async () => ({ cuentas: 0, pagos: 0, instante: 0, costo: 0, tope: 0 }) },
+      'apps/web/lib/avisos.ts': { avisar: async (u, tpl, v, o) => { AV.push({ u, tpl, v, o }); return true; }, avisarNegocio: async () => true } };
+    const ACC = cargarApp('apps/web/app/admin/acciones-reparto-vivo.ts', stubs);
+    const S = SES.staff;
+    const vivo = async (cobro) => (await pool.query(`select count(*)::int as n, coalesce(sum(amount_cents), 0)::int as suma from leg_charge_refunds where charge_id = $1::bigint and status <> 'failed'`, [cobro])).rows[0];
+    const cobro = async (id) => (await pool.query(`select status, amount_cents as monto, refunded_cents as dev from leg_charges where id = $1::bigint`, [id])).rows[0];
+    const paso = async (leg) => (await pool.query(`select status from delivery_legs where id = $1::bigint`, [leg])).rows[0].status;
+    const unaVez = async (que, m) => { const v = await vivo(m.cobro), c = await cobro(m.cobro);
+      ok(v.n === 1 && v.suma === m.monto && c.dev <= c.monto && c.dev === m.monto && c.status === 'refunded' && await paso(m.leg) === 'cancelled', `${que}: cancelado y UNA devolución por lo cobrado (${v.n} viva, ${v.suma} de ${m.monto} ¢; el cobro, ${c.status})`); };
+
+    const [a, b, c] = casos, k = require('crypto').randomUUID();
+    const r1 = await Promise.all([ACC.envioCancelar(a.numero, 'Prueba a la vez: doble toque', k), ACC.envioCancelar(a.numero, 'Prueba a la vez: doble toque', k)]);
+    ok(r1.every((x) => x.ok && /Cancelado y devuelto/.test(x.mensaje)), `la misma llave dos veces a la vez: las dos contestan lo mismo («${r1.map((x) => (x.mensaje ?? '').slice(0, 40)).join('» / «')}»)`);
+    await unaVez('la misma llave dos veces a la vez', a);
+    ok((await pool.query(`select count(*)::int as n from audit_entries where action = 'reparto.cancelar' and target_id = $1`, [a.id])).rows[0].n === 1 && AV.filter((x) => x.v?.numero === a.numero).length <= 1, 'una sola auditoría de cancelar; un solo aviso');
+
+    const r2 = await Promise.all([RDM.devolverTramo(S, b.cobro, b.monto, 'Prueba a la vez: devolver al cliente', `p2d-${Date.now()}`), ACC.envioCancelar(b.numero, 'Prueba a la vez: cancelar y devolver', require('crypto').randomUUID())]);
+    ok(r2[1].ok, `«Devolver al cliente» y «Cancelar y devolver» a la vez: se cancela («${(r2[1].mensaje ?? '').slice(0, 90)}»; devolver: ${r2[0].ok ? 'ok' : r2[0].msg?.es ?? r2[0].mensaje})`);
+    ok(r2[0].ok !== /Cancelado y devuelto/.test(r2[1].mensaje), 'exactamente uno de los dos devolvió; el otro lo dice');
+    await unaVez('«Devolver al cliente» contra «Cancelar y devolver»', b);
+
+    const r3 = await Promise.all([ACC.envioCancelar(c.numero, 'Prueba a la vez: dos personas', require('crypto').randomUUID()), ACC.envioCancelar(c.numero, 'Prueba a la vez: dos personas', require('crypto').randomUUID())]);
+    ok(r3.filter((x) => x.ok).length === 1 && r3.some((x) => !x.ok && /terminó|cambió/.test(x.mensaje)), `dos personas a la vez con llaves distintas: una cancela, la otra «ya terminó» («${r3.map((x) => (x.mensaje ?? '').slice(0, 40)).join('» / «')}»)`);
+    await unaVez('dos personas a la vez', c);
+  } catch (e) {
+    ok(false, `la parte D se cortó: ${e.stack || e.message}`);
+  } finally { await pool.end().catch(() => {}); await X.cerrar(); }
 }
 
 async function parteC() {
@@ -313,7 +392,7 @@ async function parteC() {
   if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
   if (process.env.STRIPE_SECRET_KEY) { console.error('✗ esta prueba corre contra el simulador: quita STRIPE_SECRET_KEY'); process.exit(1); }
   const t0 = Date.now();
-  try { await parteA(); await parteB(); if (!process.env.DIN9W12P2_SIN_PANTALLAS) await parteC(); }
+  try { await parteA(); await parteB(); await parteD(); if (!process.env.DIN9W12P2_SIN_PANTALLAS) await parteC(); }
   catch (e) { fallas++; console.log(`  ✗ la prueba se cayó: ${e?.stack ?? e}`); }
   console.log(`\n${checks - fallas}/${checks} comprobaciones · ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   process.exit(fallas ? 1 : 0);

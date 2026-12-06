@@ -88,16 +88,19 @@ export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: stri
   if (await esSuPersona(db(), s.id, e.pide, ...e.tramos.map((t) => t.usuario))) return no("Ese envío es tuyo (lo pediste o lo llevas): lo decide otra persona del equipo.", "That delivery is yours (you requested it or deliver it): another team member decides it.");
   if (await esSuNegocio(db(), s.id, e.negocio)) return no("Ese envío es de un negocio tuyo: lo decide otra persona del equipo.", "That delivery belongs to a business of yours: another team member decides it.");
   // La misma llave otra vez (doble toque, la red que corta la respuesta): ya se canceló con ella; se contesta lo que pasó, sin cancelar ni devolver otra vez.
-  if (devolver) {
+  // 9w-12p2 · Las dos a la vez: la segunda espera el candado, ve el envío terminado y contesta igual (yaConLlave, otra vez después de la transacción).
+  const yaConLlave = async (): Promise<{ ok: true; cancelados: number; capturados: number; quedan: number; devuelto: Devuelto } | null> => {
+    if (!devolver) return null;
     const ya = (await db().query<{ ids: string[] | null }>(
       `select array(select x from jsonb_array_elements_text(a.after->'tramos') x) as ids from audit_entries a
         where a.action = 'reparto.cancelar' and a.target_kind = 'operation' and a.target_id = $1 and a.after->>'llave' = $2 order by a.id desc limit 1`, [e.op, String(devolver)])).rows[0];
-    if (ya) {
-      const ids = ya.ids ?? [];
-      const dv = (await db().query<{ id: string }>(`select r.id::text from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where c.leg_id = any($1::bigint[]) and r.idem_key like $2`, [ids, `dev-${devolver}-c%`])).rows.map((x) => x.id);
-      return { ok: true, cancelados: ids.length, capturados: await porDevolver(ids), quedan: 0, devuelto: await mandarDevoluciones(dv) };
-    }
-  }
+    if (!ya) return null;
+    const ids = ya.ids ?? [];
+    const dv = (await db().query<{ id: string }>(`select r.id::text from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where c.leg_id = any($1::bigint[]) and r.idem_key like $2`, [ids, `dev-${devolver}-c%`])).rows.map((x) => x.id);
+    return { ok: true, cancelados: ids.length, capturados: await porDevolver(ids), quedan: 0, devuelto: await mandarDevoluciones(dv) };
+  };
+  const ya = await yaConLlave();
+  if (ya) return ya;
   const vivos = e.tramos.filter((t) => !TERMINADO.has(t.estado));
   if (!vivos.length) return no("Ese envío ya terminó: no hay nada que cancelar.", "That delivery already ended: there is nothing to cancel.");
   if (vivos.some((t) => PASOS_EN_CAMINO.has(t.estado))) return EN_CAMINO;
@@ -141,7 +144,7 @@ export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: stri
     console.error(`[reparto] cancelar ${e.op}: ${t.slice(0, 200)}`);
     return no("No se pudo cancelar: el envío cambió mientras tanto. Míralo otra vez.", "It could not be canceled: the delivery changed in the meantime. Look at it again.");
   }
-  if (!r.ok) return r;
+  if (!r.ok) return (await yaConLlave()) ?? r;
   // Lo retenido de cada tramo que ESTA acción canceló se suelta (nunca el de otro); la red del barrido, canceladosPorSoltar, lo vuelve a intentar si Stripe no
   // contestó. 9w-12j4 (revisión de Opus) · Es una petición web: si el barrido está soltando ESE tramo, se espera a lo sumo SOLTAR_ESPERA_WEB_MS (no los 15 s del barrido)
   // y lo que quede lo dice `quedan` (la red lo vuelve a intentar).
@@ -176,7 +179,10 @@ export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: stri
       await avisarNegocio(e.negocio, "biz_env_cancelado_equipo", { numero: String(numero) }, { href: `/panel/${e.negocio}/hoy`, ref: ["leg", r.ids[0]!], unaVez: `env-cancel-equipo:${e.op}` });
     } catch (x) { console.error(`[reparto] cancelar ${e.op}: el aviso al negocio no salió: ${String((x as Error)?.message ?? x).slice(0, 200)}`); }
   }
-  return { ok: true, cancelados: r.ids.length, capturados, quedan, devuelto };
+  // 9w-12p2 · Pidió devolver y no quedó nada que devolver: `devuelto` en 0 solo si esos tramos sí tuvieron algo cobrado (otra persona ya lo devolvió o va en
+  // camino); sin nada cobrado nunca, null (la respuesta dice «No se cobró nada»).
+  const huboCobro = !!devuelto && !devuelto.centavos && ((await db().query(`select 1 from leg_charges c where c.leg_id = any($1::bigint[]) and c.status in ('captured', 'partially_refunded', 'refunded') limit 1`, [r.ids])).rowCount ?? 0) > 0;
+  return { ok: true, cancelados: r.ids.length, capturados, quedan, devuelto: devuelto && (devuelto.centavos > 0 || huboCobro) ? devuelto : null };
 }
 
 /* «Volver a buscar»: un tramo sin repartidor porque nadie lo tomó. */
