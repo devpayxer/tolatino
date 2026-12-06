@@ -27333,6 +27333,65 @@ const guardianes = {
       falla(G, AR, 0, "tramoQuitar lee el tramo sin las ciudades del rol (deja saber que un tramo de otra ciudad existe)");
   },
 
+  /* 6 dic (9w-12m2) · repartoCierre12m2: (1) «No puedo recogerlo» SUMA su motivo a la incidencia «otro» ya abierta (do update con la nota anterior, no do nothing) y la vuelta
+     sigue rechazada con un texto que dice la verdad (la ida ya se entregó y se cobró); (2) un paso rechazado por la geocerca (lejos o sin ubicación) se anota
+     (delivery_geo_fallos, 0301: solo inserción, SIN posición ni distancia) desde repTramoPaso y «Nadie en el origen», y el detalle del Super Admin lo muestra; (3) pausar o
+     terminar un «Cada semana» avisa a la persona con una plantilla de texto fijo y SIN el motivo del equipo; (4) el repartidor ve sus estrellas (promedio y últimas) sin la
+     nota escrita ni quién calificó; (5) «Soltar este viaje» también en la recogida (at_pickup) y la línea buena del link de quien entrega solo con el SMS confirmado.
+     Al revés: alreves9w12m2. */
+  repartoCierre12m2() {
+    const G = "repartoCierre12m2";
+    const TR = "apps/web/lib/repartidor-tramo.ts", AC = "apps/web/app/repartidor/acciones.ts", CS = "apps/web/lib/cada-semana-admin.ts", AD = "apps/web/lib/admin-reparto-9w.ts", RP = "apps/web/app/admin/Reparto9w.tsx",
+      TB = "apps/web/app/repartidor/turno-bloques.ts", CB = "apps/web/app/repartidor/cuenta-bloques.ts", PG = "apps/web/app/repartidor/page.tsx", MV = "apps/web/lib/mandao-vista.ts", MA = "apps/web/app/(app)/mandao/Mandao.tsx",
+      MG = "packages/db/migrations/0301_fuera_de_geocerca_y_semana_equipo.sql";
+    for (const f of [TR, AC, CS, AD, RP, TB, CB, PG, MV, MA, MG]) if (!existsSync(f)) { falla(G, f, 0, "no existe"); return; }
+    const tr = sinComent(TR), ac = sinComent(AC), cs = sinComent(CS), ad = sinComent(AD), rp = sinComent(RP), tb = sinComent(TB), cb = sinComent(CB), pg = sinComent(PG), mv = sinComent(MV), ma = sinComent(MA);
+    const mg = readFileSync(MG, "utf8").split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+    // (1) la incidencia «otro» ya abierta recibe el motivo; la vuelta sigue rechazada y lo dice
+    const neg = tr.slice(tr.indexOf("export async function negarseARecoger"), tr.indexOf("export async function contactoDelViaje"));
+    if (!/on conflict \(operation_id, kind\) where operation_id is not null and status = 'open' do update\s+set note = jsonb_build_object\('es', coalesce\(delivery_incidents\.note->>'es'/.test(neg)) falla(G, TR, 0, "negarseARecoger: el motivo no se suma a la incidencia «otro» ya abierta (do update con la nota anterior)");
+    if (/on conflict \(operation_id, kind\)[^`]*do nothing/.test(neg)) falla(G, TR, 0, "negarseARecoger: la incidencia «otro» ya abierta se deja con «do nothing» (el motivo se pierde)");
+    if (!/Number\(x\.seq\) !== 1\) return no\("[^"]*la ida ya se entregó y se cobró/.test(neg)) falla(G, TR, 0, "negarseARecoger: la vuelta no se rechaza con el texto que dice que la ida ya se entregó y se cobró");
+    // (2) los intentos fuera de la geocerca
+    if (!/create table if not exists delivery_geo_fallos/.test(mg) || !/delivery_geo_fallos_inmutable before update or delete on delivery_geo_fallos[\s\S]{0,120}envio_solo_insercion/.test(mg) || !/delivery_geo_fallos_sin_truncate before truncate/.test(mg)) falla(G, MG, 0, "delivery_geo_fallos: falta la tabla o su «solo inserción»");
+    const tabla = mg.slice(mg.indexOf("create table if not exists delivery_geo_fallos"), mg.indexOf(");", mg.indexOf("create table if not exists delivery_geo_fallos")));
+    if (/\b(geom|geo|geography|lat|lng|latitude|longitude|dist\w*|point)\b/i.test(tabla.replace(/delivery_geo_fallos|radius_m/g, ""))) falla(G, MG, 0, "delivery_geo_fallos guarda una posición o una distancia (solo la clase, el paso y el radio)");
+    if (!/from delivery_geo_fallos f where f\.leg_id = l\.id and f\.step = p_step and f\.reason = p_reason and f\.at > now\(\) - interval '1 minute'/.test(mg)) falla(G, MG, 0, "tramo_anotar_fuera: sin el tope de una por minuto por tramo, paso y clase");
+    if (!/d\.user_id is distinct from p_user then return 0/.test(mg)) falla(G, MG, 0, "tramo_anotar_fuera: no exige que el tramo sea del repartidor");
+    if (!/tramo_anotar_fuera\(\$1::bigint, \$2::uuid, \$3, \$4, \$5::integer\)/.test(tr)) falla(G, TR, 0, "anotarFueraDeZona no llama a tramo_anotar_fuera");
+    if (!/await moverTramo\([^;]*\.catch\(async \(e: unknown\) => \{ if \(esPorDistancia\(e\)\) await anotarFueraDeZona\(u\.id, String\(tramo \?\? ""\), a, e\); throw e; \}\)/.test(ac)) falla(G, AC, 0, "repTramoPaso no anota el intento rechazado por la geocerca");
+    if (!/if \(m\) \{ await anotarFueraDeZona\(userId, legId, "returned", e\)/.test(tr)) falla(G, TR, 0, "nadieEnOrigen no anota el intento rechazado por la geocerca");
+    if (!/from delivery_geo_fallos f/.test(ad) || !/fueraDeZona: fz\.rows\.filter/.test(ad)) falla(G, AD, 0, "el detalle del envío no lee los intentos fuera de la geocerca");
+    if (!/t\.fueraDeZona\.map/.test(rp)) falla(G, RP, 0, "el detalle del Super Admin no muestra los intentos fuera de la geocerca");
+    // (3) el aviso del «Cada semana»: texto fijo, sin el motivo
+    const av = cs.slice(cs.indexOf(".then(async (x)"));
+    if (!/"mandao_semana_pausa"/.test(av) || !/"mandao_semana_fin"/.test(av)) falla(G, CS, 0, "cambiarCadaSemanaEquipo no avisa a la persona (mandao_semana_pausa / mandao_semana_fin)");
+    if (/\bm\b|motivo/.test(av.slice(av.indexOf("avisar("), av.indexOf("unaVez")))) falla(G, CS, 0, "el aviso del «Cada semana» lleva el motivo del equipo (nunca sale: solo texto fijo)");
+    if (cs.indexOf("avisar(") < cs.indexOf("auditar(")) falla(G, CS, 0, "el aviso del «Cada semana» sale ANTES de guardar y auditar");
+    for (const k of ["mandao_semana_pausa", "mandao_semana_fin"]) {
+      const fila = mg.slice(mg.indexOf(`('${k}'`), mg.indexOf("\n", mg.indexOf(`('${k}'`) + 200));
+      if (!fila || /\{motivo\}/.test(fila) || !/"es":.*"en":/.test(fila)) falla(G, MG, 0, `la plantilla ${k}: falta o lleva {motivo}, o no está en ES y EN`);
+    }
+    // (4) la calificación en la app del repartidor: solo cuántas de cada estrella y el promedio desde 5; nunca número, fecha, nota ni quién
+    const mc = tr.slice(tr.indexOf("export async function miCalificacion"));
+    if (!/m\.rated_driver = \$1::uuid and m\.stars is not null group by m\.stars/.test(mc)) falla(G, TR, 0, "miCalificacion no cuenta solo las del repartidor (rated_driver = él) por estrella");
+    if (/\bm\.note\b|\bm\.customer\b|\bm\.rated_by\b|requested_by|rated_at|o\.number|operation_id/.test(mc)) falla(G, TR, 0, "miCalificacion lee la nota, quién calificó, la fecha o el número del Mandao (dirían quién calificó)");
+    if (!/n >= MIN_CALIFICACIONES \? /.test(mc) || !/MIN_CALIFICACIONES = 5/.test(tr)) falla(G, TR, 0, "miCalificacion da el promedio con menos de 5 calificaciones");
+    if (!/miCalificacion\(u\.id\)/.test(pg) || !/calif=\{calif\}/.test(pg)) falla(G, PG, 0, "la página del repartidor no le pasa su calificación");
+    const cc = cb.slice(cb.indexOf("const c = d.calif"), cb.indexOf("return B;", cb.indexOf("const c = d.calif")));
+    if (!/d\.calif/.test(cb) || /\.nota\b|conNota|\.note\b|\.numero|\.en\b|fecha\(/.test(cc)) falla(G, CB, 0, "la Cuenta del repartidor no muestra su calificación, o muestra un número, una fecha o una nota");
+    if (!/Todavía no hay suficientes calificaciones/.test(cb)) falla(G, CB, 0, "la Cuenta no dice «Todavía no hay suficientes calificaciones» con pocas");
+    // (6) la llave del aviso del «Cada semana» es única por cambio; tramo_anotar_fuera bloquea el tramo y tiene su tope total
+    if (!/semana-equipo:\$\{id\}:\$\{a\}:\$\{x\.aviso\.n\}/.test(cs) || !/audit_entries where target_kind = 'mandao_recurrence'/.test(cs)) falla(G, CS, 0, "la llave del aviso del «Cada semana» no es única por cambio (pausar, reanudar y pausar otra vez no avisaría)");
+    if (!/select \* into l from delivery_legs where id = p_leg for update/.test(mg)) falla(G, MG, 0, "tramo_anotar_fuera no bloquea el tramo antes de contar");
+    if (!/from delivery_geo_fallos f where f\.leg_id = l\.id\) >= 50 then return 0/.test(mg)) falla(G, MG, 0, "tramo_anotar_fuera sin tope total por tramo (50)");
+    // (5) soltar en la recogida y la línea buena del Mandao
+    const ap = tb.slice(tb.indexOf('v.estado === "at_pickup"'), tb.indexOf('v.estado === "picked_up"'));
+    if (!/if \(!a\.soltando && !a\.negando\) B\.push\(\{ type: "acts", items: \[\{ l: E2\("Soltar este viaje", "Release this trip"\), v: "secondary", onClick: a\.pedirSoltar/.test(ap) || !/formSoltar\(\)/.test(ap)) falla(G, TB, 0, "«Soltar este viaje» no está en la recogida (at_pickup)");
+    if (!/s\.linkOrigen\.link === "vivo" && s\.linkOrigen\.linkSms === "entregado"/.test(mv)) falla(G, MV, 0, "origenLlego: la línea buena sale sin el SMS confirmado y el link vivo");
+    if (!/s\.origenLlego && !\["entregado", "devuelto", "cancelado"\]\.includes\(s\.fase\)/.test(ma)) falla(G, MA, 0, "el seguimiento del Mandao no dice que le llegó el link a quien entrega");
+  },
+
   /* 4 dic (9w-9, revisión de Opus) · pruebaSinDesempate: una prueba que elige «la primera cuenta» con `order by created_at limit 1` a secas es inestable: la semilla
      crea muchas filas en la misma transacción con el mismo created_at, y cuál sale primero cambia con el plan o el orden físico (tar9w9 dio 67/68 una vez). Toda
      elección «la primera» en pruebas/ desempata por id (`order by created_at, id`). Al revés: alrevesTarifasAdmin. */

@@ -13,7 +13,7 @@ import { capturarAlRecoger, retenerVuelta, trasDevolver } from "@/lib/mandao-bar
 import { invitacionConTerminos, misMovimientos, viajesPagina, type InvitacionVista, type ViajeG } from "@/lib/repartidor-ganancias";
 import { responderTerminos } from "@/lib/repartidor-terminos";
 import type { Movimiento } from "@/lib/repartidor-dinero";
-import { enPalabrasTramo, escribirTramo, esPorDistancia, nadieEnOrigen, negarseARecoger } from "@/lib/repartidor-tramo";
+import { anotarFueraDeZona, enPalabrasTramo, escribirTramo, esPorDistancia, nadieEnOrigen, negarseARecoger } from "@/lib/repartidor-tramo";
 import { pedirLlamada } from "@/lib/llamada";
 import { dentroDelTope } from "@/lib/topes";
 
@@ -182,7 +182,8 @@ export async function repTramoPaso(tramo: string, a: Estado, o: { bolsa?: { revi
     if (a !== "returned") return { ok: false, msg: { es: "Ese paso no existe.", en: "That step does not exist." } };
     r = await nadieEnOrigen(u.id, String(tramo ?? ""));
   } else {
-    try { r = await moverTramo({ userId: u.id, papel: "driver" }, String(tramo ?? ""), a, { bolsa: o.bolsa ?? null, horaTelefono: hora }); }
+    // 9w-12m2 · Un «lejos» o «sin ubicación» queda anotado para el equipo (delivery_geo_fallos, sin posición) y se relanza: lo que se le dice no cambia.
+    try { r = await moverTramo({ userId: u.id, papel: "driver" }, String(tramo ?? ""), a, { bolsa: o.bolsa ?? null, horaTelefono: hora }).catch(async (e: unknown) => { if (esPorDistancia(e)) await anotarFueraDeZona(u.id, String(tramo ?? ""), a, e); throw e; }); }
     catch (e) { const m = enPalabrasTramo(e); if (m) return esPorDistancia(e) ? { ok: false, msg: m, reintentar: true } : { ok: false, msg: m }; throw e; }
   }
   // 9w-8 · Entregado o devuelto: el libro asienta lo CAPTURADO de ese tramo (asentarEntrega, 9w-2: una vez por cobro, la propina retenida se cobra al mismo

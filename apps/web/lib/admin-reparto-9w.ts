@@ -45,6 +45,9 @@ export type CobroTramo = { id: string; clase: string; monto: number; devuelto: n
 export type PruebaTramo = { id: string; tipo: "recogida" | "codigo" | "puerta" | "devuelto"; foto: string | null; purgada: boolean; repartidor: string | null; en: string };
 /* 9w-12l2 · Los mensajes fijos del viaje (delivery_leg_contacts, 0290): son los «intentos de contacto» que «Nadie recibe» exige (plan §3.6). Solo la clase del mensaje, a quién
    fue, en qué paso del tramo estaba el repartidor y cuándo; nunca un teléfono ni texto libre (no lo hay). */
+/* 9w-12m2 · Los intentos de «Llegué» / «Nadie recibe» / «Devuelto» que la geocerca rechazó (delivery_geo_fallos, 0301): el paso, si fue «lejos» o «sin ubicación», el radio
+   que regía y cuándo. Nunca una posición ni una distancia (no se guardan). */
+export type FueraDeZona = { id: string; paso: "at_pickup" | "at_dropoff" | "returning" | "returned"; razon: "lejos" | "sin_ubicacion"; radio: number | null; repartidor: string | null; en: string };
 export type ContactoTramo = { id: string; frase: "afuera" | "puerta" | "direccion" | "cinco" | "nadie"; para: "requester" | "business"; paso: string; repartidor: string | null; en: string };
 /* 9w-12l2 · La calificación de un Mandao: solo las estrellas, cuándo y a qué repartidor (su nombre de pila e inicial); la nota escrita no sale (puede traer datos de
    la persona): solo se dice que la hay. */
@@ -53,7 +56,7 @@ export type CalificacionMandao = { estrellas: number; conNota: boolean; en: stri
 export type CadaSemana = { id: string; estado: "active" | "paused" | "ended"; dia: number; desde: string; hasta: string; proxima: string | null; creado: string; termino: string | null; motivo: string | null; plantilla: boolean; numero: string };
 export type TramoAdmin = {
   id: string; seq: number; estado: string; desde: string; repartidor: string | null; repartidorId: string | null; pagoRepartidor: number | null; cargoCliente: number | null;
-  busquedas: Busqueda[]; eventos: EventoTramo[]; cobros: CobroTramo[]; llamadas: LlamadaVista[]; pruebas: PruebaTramo[]; contactos: ContactoTramo[]; puedeQuitar: boolean;
+  busquedas: Busqueda[]; eventos: EventoTramo[]; cobros: CobroTramo[]; llamadas: LlamadaVista[]; pruebas: PruebaTramo[]; contactos: ContactoTramo[]; fueraDeZona: FueraDeZona[]; puedeQuitar: boolean;
   // 9w-12i4 · «Volver a buscar» (nadie lo tomó y el tramo no tiene cobros de tarjeta: un Envío de negocio) y «se paga con tarjeta» (un Mandao: su dinero se
   // suelta solo al quedar «nadie lo tomó»; se dice por qué no se vuelve a buscar). Revisión de Opus: antes se ofrecía con lo «retenido» de la base.
   puedeRebuscar: boolean; conTarjeta: boolean;
@@ -89,7 +92,7 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
   // 5 dic (revisión 9w-9b) · Sin N+1: la búsqueda, la línea, los cobros y las ofertas de TODOS los tramos en una consulta cada una (por tramo, con su tope);
   // 5 dic (9w-12d; revisión de Opus a 9w-9b) · las llamadas también, de su función por lote (llamadasDeTramos: leg_id = any).
   const ids = L.map((l) => l.id);
-  const [bus, ev, co, ll, pr, lk, ct, cal, cs] = await Promise.all([
+  const [bus, ev, co, ll, pr, lk, ct, fz, cal, cs] = await Promise.all([
     db().query<{ tramo: string; id: string; inicio: string; vence: string; fin: string | null; resultado: string | null }>(
       `select x.tramo, x.id, x.inicio, x.vence, x.fin, x.resultado from (
          select b.leg_id::text as tramo, b.id::text, ${ISO("b.started_at")} as inicio, ${ISO("b.deadline_at")} as vence, ${ISO("b.ended_at")} as fin, b.outcome as resultado,
@@ -120,6 +123,13 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
                 row_number() over (partition by c.leg_id order by c.id desc) as n
            from delivery_leg_contacts c left join delivery_drivers d on d.id = c.driver_id and (d.business_id is not null or d.kind = 'independent') where c.leg_id = any($1::bigint[])) x
        where x.n <= 20 order by x.tramo, x.id::bigint`, [ids]),
+    // 9w-12m2 · Los intentos rechazados por la geocerca (hasta 20 por tramo, los más nuevos).
+    db().query<FueraDeZona & { tramo: string }>(
+      `select x.tramo, x.id, x.paso, x.razon, x.radio, x.repartidor, x.en from (
+         select f.leg_id::text as tramo, f.id::text, f.step as paso, f.reason as razon, f.radius_m as radio, d.display_name as repartidor, ${ISO("f.at")} as en,
+                row_number() over (partition by f.leg_id order by f.id desc) as n
+           from delivery_geo_fallos f left join delivery_drivers d on d.id = f.driver_id and (d.business_id is not null or d.kind = 'independent') where f.leg_id = any($1::bigint[])) x
+       where x.n <= 20 order by x.tramo, x.id::bigint desc`, [ids]),
     // La calificación (solo un Mandao): estrellas, cuándo y el repartidor por nombre e inicial; la nota no sale.
     e.servicio === "mandao"
       ? db().query<CalificacionMandao>(
@@ -148,6 +158,7 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
     cobros: co.rows.filter((x) => x.tramo === l.id).map(({ tramo: _t, ...x }) => x), llamadas: ll.get(l.id) ?? [],
     pruebas: pr.rows.filter((x) => x.tramo === l.id).map(({ tramo: _t, ...x }) => x),
     contactos: ct.rows.filter((x) => x.tramo === l.id).map(({ tramo: _t, ...x }) => x),
+    fueraDeZona: fz.rows.filter((x) => x.tramo === l.id).map(({ tramo: _t, ...x }) => x),
     // Solo un tramo con repartidor (aceptado o en la recogida) se quita: sin «a quién», buscando u ofrecido no hay nadie que quitar.
     puedeQuitar: aprobar && PASOS_QUITABLES.has(l.estado) && !!l.repartidorId,
     // 9w-12i4 · «Volver a buscar» solo para «nadie lo tomó» sin cobros de tarjeta (volverABuscarEquipo lo vuelve a preguntar bajo el candado).

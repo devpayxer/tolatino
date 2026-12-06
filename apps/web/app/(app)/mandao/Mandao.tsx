@@ -400,6 +400,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
           {s.llamar && s.tramoId ? <button type="button" aria-label={E2("Llamar", "Call")} onClick={() => start(async () => { const r = await mLlamar(s.tramoId!); if (r.ok) window.location.href = `tel:${r.numero}`; else toast(es ? r.msg.es : r.msg.en); })} style={{ width: 44, height: 44, borderRadius: 14, border: 0, background: "var(--tl-fill)", display: "grid", placeItems: "center", cursor: "pointer" }}><Icon name="phone" size={16} /></button> : null}</div> : null}
         {avisoProp ? <Nota tono="danger">{avisoProp}</Nota> : null}
         {s.linkNo && s.fase !== "esperando" ? <Nota tono="danger">{L(s.linkNo)}</Nota> : null}
+        {s.origenLlego && !["entregado", "devuelto", "cancelado"].includes(s.fase) ? <Nota tono="ok">{E2("Le llegó el link a quien entrega: ya puede seguir el envío.", "The link reached the person handing it over: they can follow the delivery now.")}</Nota> : null}
         {errOtra && (s.fase === "sin_repartidor" || s.fase === "cancelado") ? <Nota tono="danger">{errOtra}</Nota> : null}
         {s.fase === "sin_repartidor" && s.otraVez && "no" in s.otraVez ? <Nota tono="danger">{L(s.otraVez.no)}</Nota> : null}
         {s.puedeCalificar ? <div style={{ ...card(), cursor: "default", padding: 16, display: "flex", flexDirection: "column", gap: 12 }} data-seccion="calificar">

@@ -35,6 +35,8 @@ Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
   pedir otra. Y hay un tope de 3 verificaciones con reporte en un año. Renovar una aprobada no espera.
 - **Borras tu cuenta:** los documentos que estaban en revisión salen de la cola y se borran, y la verificación en curso se cancela con el proveedor.
 
+- **Tu calificación (9w-12m2):** en Cuenta ves el promedio de tus Mandaos y las últimas 10 (número, estrellas y día). Nunca ves el comentario que escribió quien calificó ni quién fue.
+
 ## Preguntas frecuentes
 - **¿Puedo estar en más de un negocio?** Sí. Cada uno aparece en Dónde trabajo con lo que acordaste con él.
 - **¿Dónde subo mi licencia?** Hoy, escribiendo a soporte desde Documentos: una persona del equipo la revisa.
@@ -74,6 +76,8 @@ Version: Dec 5, 2026._
 - **Requesting another check:** if the previous one ended with a final adverse decision, or was canceled once it had its report, you wait 30 days to
   request another. And there is a limit of 3 checks with a report in a year. Renewing an approved one does not wait.
 - **You delete your account:** documents that were in review leave the queue and are deleted, and the check in progress is canceled with the provider.
+
+- **Your rating (9w-12m2):** Account shows the average of your Mandaos and the latest 10 (number, stars and day). You never see the comment the rater wrote or who they were.
 
 ### FAQ
 - **Can I be on more than one business?** Yes. Each one shows under Where I work with what you agreed with it.

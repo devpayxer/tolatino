@@ -61,6 +61,9 @@ mismos lugares, lo mismo, el mismo detalle, la misma propina y la misma tarjeta,
 | Quitaste a la persona de tu gente, quitaste la tarjeta, la foto ya no está o cambió la lista de lo que no se manda | El «cada semana» termina y te decimos por qué. Para seguir, pide el Mandao otra vez y marca «Repetir cada semana». |
 | Ya era muy tarde para preparar la semana | Esa semana no sale y te avisamos; la siguiente sigue. |
 
+- **Le llegó el link a quien entrega (9w-12m2):** en el seguimiento, cuando el proveedor confirma que el mensaje con el link de quien entrega le llegó, ves «Le llegó el link a quien entrega». Si no se confirma, no se dice.
+- **Tu «Cada semana» pausado o terminado por el equipo:** te llega un aviso con un texto fijo; no se te cobra por él mientras esté en pausa o después de terminado.
+
 ## Preguntas frecuentes
 **¿Puedo cambiar lo que pedí?** No: cancélalo y pide otro. Solo la ventana (si la escoge la otra persona) y su dirección se ponen después, una vez.
 
@@ -134,6 +137,9 @@ places, the same item, note, tip and card, at that day's price. We tell you if a
 | A week's price is more than what you paid | That week doesn't go out, nothing is charged and we tell you; the next weeks go on (it goes out when the price comes back). |
 | You removed the person from your people, removed the card, the photo is gone or the list of items that can't be sent changed | The weekly Mandao ends and we tell you why. To keep it, order the Mandao again and check «Repeat every week». |
 | It was too late to set up the week | That week doesn't go out and we tell you; the next one goes on. |
+
+- **The link reached the person handing it over (9w-12m2):** in tracking, when the provider confirms the text with their link arrived, you see «The link reached the person handing it over». If it isn't confirmed, it isn't said.
+- **Your «Weekly» errand paused or ended by the team:** you get a notice with fixed text; you are not charged for it while paused or after it ended.
 
 ### FAQ
 **Can I change what I ordered?** No: cancel it and order another. Only the window (if the other person chooses it) and their address are added

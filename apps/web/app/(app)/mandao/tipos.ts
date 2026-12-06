@@ -47,6 +47,7 @@ export type Seguimiento = {
   linkVivo: boolean;   // 9w-12i2 · el link de la otra persona abre («Quitar el link»)
   linkNo: Bi | null;   // 9w-12i2 · su link no salió: por qué («Reenviar link»)
   linkSms: "entregado" | "en_camino" | "sin_proveedor" | "fallo" | null;   // 9w-12j1 · lo que de verdad pasó con el SMS del link (nunca «Le llegó» sin saberlo)
+  origenLlego: boolean;   // 9w-12m2 · el link de quien entrega sí le llegó (SMS confirmado y link vivo)
   // 9w-12i2 · «Nadie lo tomó»: el precio de «Intentar de nuevo» (el mismo que pagó) y si se puede programar (hasta el día hastaDia, YYYY-MM-DD en Nueva York).
   otraVez: { cents: number; precio: string; programar: boolean; hastaDia: string; ventanaMin: number } | { no: Bi } | null;
 };

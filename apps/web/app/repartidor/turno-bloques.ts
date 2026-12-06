@@ -137,18 +137,20 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
     if (acts.length) B.push({ type: "acts", items: acts });
     if (v.contacto.quedan === 0) B.push({ type: "note", tone: "warn", icon: "chat", t: E2("Ya mandaste los mensajes de este viaje. Llama o usa «Problema».", "You already sent this trip's messages. Call or use \"Problem\".") });
   };
+  // «Soltar este viaje» (antes de recoger: aceptado o ya en el lugar, 9w-12m2): el mismo formulario con su motivo y el mismo servidor (soltarTramo).
+  const formSoltar = () => {
+    B.push({ type: "group", k: E2("¿POR QUÉ LO SUELTAS? · LO VE SOPORTE", "WHY ARE YOU RELEASING IT? · SUPPORT SEES IT") });
+    B.push({ type: "field", k: E2("TU MOTIVO", "YOUR REASON"), val: a.motivo, area: true, rows: 2, max: 120, count: `${a.motivo.length}/120`, onChange: (m: string) => a.setMotivo(m.slice(0, 120)) });
+    B.push({ type: "acts", items: [{ l: E2("Soltar el viaje", "Release the trip"), v: "primary", off: a.pend || a.motivo.trim().length < 3, onClick: a.soltar }, { l: E2("Volver", "Back"), v: "secondary", onClick: a.cancelarSoltar }] });
+    B.push({ type: "note", tone: "ink", icon: "info", t: E2("Solo se suelta antes de recoger. Se lo ofrecemos a otra persona y no se te vuelve a ofrecer.", "You can only release it before picking up. We offer it to someone else and it is not offered to you again.") });
+  };
   if (v.estado === "accepted") {
     B.push({ type: "head", eye: `1 · ${E2("RECOGER", "PICK UP")} · ${eye}`, t: rec.nombre, s: rec.dir });
     B.push({ type: "rows", items: [{ icon: "pin", t: rec.dir, s: rec.notas ? `“${rec.notas}”` : undefined, chev: false, compact: true, acts: [{ l: E2("Navegar", "Navigate"), v: "secondary", icon: "pin", onClick: () => a.navegar(rec.nav) }] }, queLleva(), ...nota()] });
     err(); sinCola();
     pasoSigue(E2("Llegué al lugar", "I'm here"), "pin", false, () => a.paso("at_pickup"));
     if (!a.soltando) B.push({ type: "acts", items: [{ l: E2("Soltar este viaje", "Release this trip"), v: "secondary", onClick: a.pedirSoltar }] });
-    else {
-      B.push({ type: "group", k: E2("¿POR QUÉ LO SUELTAS? · LO VE SOPORTE", "WHY ARE YOU RELEASING IT? · SUPPORT SEES IT") });
-      B.push({ type: "field", k: E2("TU MOTIVO", "YOUR REASON"), val: a.motivo, area: true, rows: 2, max: 120, count: `${a.motivo.length}/120`, onChange: (m: string) => a.setMotivo(m.slice(0, 120)) });
-      B.push({ type: "acts", items: [{ l: E2("Soltar el viaje", "Release the trip"), v: "primary", off: a.pend || a.motivo.trim().length < 3, onClick: a.soltar }, { l: E2("Volver", "Back"), v: "secondary", onClick: a.cancelarSoltar }] });
-      B.push({ type: "note", tone: "ink", icon: "info", t: E2("Solo se suelta antes de recoger. Se lo ofrecemos a otra persona y no se te vuelve a ofrecer.", "You can only release it before picking up. We offer it to someone else and it is not offered to you again.") });
-    }
+    else formSoltar();
   } else if (v.estado === "at_pickup") {
     const lista = !!a.fotoId || v.pruebas.includes("recogida");
     B.push({ type: "head", eye: `1 · ${E2("RECOGER", "PICK UP")} · ${eye}`, t: E2("Revisa lo que llevas", "Check what you carry"), s: rec.nombre });
@@ -159,7 +161,10 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
     err(); sinCola();
     pasoSigue(E2("Recogí", "Picked up"), "check", !a.check || !lista, () => a.paso("picked_up"));
     // 9w-12k3 (B-2, plan §3.8) · Algo prohibido o abierto: se niega a recogerlo, con su motivo. El envío se cancela, no se cobra y soporte lo revisa.
-    if (v.vuelta.seq !== 1) { /* la vuelta: «Problema» (revisión Opus de 9w-12k3) */ }
+    // 9w-12m2 · En la vuelta no hay «No puedo recogerlo» (la ida ya se entregó y se cobró): «Problema» lo decide soporte, y lo dice esta nota.
+    if (v.vuelta.seq !== 1 && !a.soltando) B.push({ type: "note", tone: "ink", icon: "info", t: E2("Esto es la vuelta: la ida ya se entregó y se cobró. Si no puedes recogerlo, toca «Problema» y soporte decide contigo.", "This is the return trip: the first leg was already delivered and charged. If you can't pick it up, tap \"Problem\" and support decides with you.") });
+    if (a.soltando) formSoltar();
+    else if (v.vuelta.seq !== 1) { /* la vuelta: «Problema» (revisión Opus de 9w-12k3) */ }
     else if (!a.negando) B.push({ type: "acts", items: [{ l: E2("No puedo recogerlo", "I can't pick it up"), v: "secondary", icon: "warning", off: a.pend, onClick: a.pedirNegar }] });
     else {
       B.push({ type: "group", k: E2("¿POR QUÉ NO LO RECOGES? · LO VE SOPORTE", "WHY CAN'T YOU PICK IT UP? · SUPPORT SEES IT") });
@@ -167,6 +172,7 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
       B.push({ type: "acts", items: [{ l: E2("No lo recojo", "I won't pick it up"), v: "primary", off: a.pend || a.motivo.trim().length < 3, onClick: a.negar }, { l: E2("Volver", "Back"), v: "secondary", onClick: a.cancelarNegar }] });
       B.push({ type: "note", tone: "warn", icon: "info", t: E2("Se cancela el envío y a quien lo pidió no se le cobra. Úsalo con algo prohibido, abierto o que no es lo que dice. Soporte lo revisa contigo.", "The delivery is canceled and the requester is not charged. Use it for something prohibited, opened or not what it says. Support reviews it with you.") });
     }
+    if (!a.soltando && !a.negando) B.push({ type: "acts", items: [{ l: E2("Soltar este viaje", "Release this trip"), v: "secondary", onClick: a.pedirSoltar }] });
     probl();
   } else if (v.estado === "picked_up") {
     B.push({ type: "head", eye: `2 · ${E2("ENTREGAR", "DELIVER")} · ${eye}`, t: ent.nombre, s: ent.dir });

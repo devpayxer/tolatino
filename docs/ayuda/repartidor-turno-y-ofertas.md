@@ -58,6 +58,11 @@ fijos de un negocio. Hecha para el teléfono. Versión: 5 dic 2026. Audiencia: v
 | Ya llevas un viaje y tocas **Aceptar** en otro | **Ya llevas un viaje. Termínalo primero.** La otra oferta sigue para los demás. |
 | To'Latino cierra los viajes independientes de tu ciudad con tu oferta abierta | Al tocar **Aceptar**: **Ese pedido ya no está.** |
 
+- **Soltar este viaje también en la recogida (9w-12m2):** si ya tocaste «Llegué al lugar» y todavía no «Recogí», puedes soltarlo con un motivo; vuelve a buscar a otra persona y no se te ofrece otra vez.
+- **«No puedo recogerlo» y una incidencia ya abierta:** tu motivo se suma a la nota de la incidencia que ya tenía ese envío; soporte ve las dos.
+- **En la vuelta no hay «No puedo recogerlo»:** la ida ya se entregó y se cobró, y desde aquí no se cancela. Toca «Problema»: soporte decide contigo qué pasa con la vuelta.
+- **Tocar un paso lejos del lugar o sin ubicación:** no pasa, y el equipo ve el intento (el paso, «lejos» o «sin ubicación» y el radio; nunca tu posición).
+
 ## Preguntas frecuentes
 - **¿Qué veo de las personas?** Antes de aceptar, solo la zona (calles sin número). Al aceptar, el nombre corto de quien entrega el paquete (por
   ejemplo «Rosa G.») y la dirección completa de la entrega. El teléfono y el nombre completo de la otra persona no salen nunca: así se protege.
@@ -125,6 +130,11 @@ fijos de un negocio. Hecha para el teléfono. Versión: 5 dic 2026. Audiencia: v
 | The app stops responding and you are not on a trip | After the time without signal we take you offline, your location is erased and you get **We took you offline**. When you open the app you see **Offline**. |
 | You are already on a trip and tap **Accept** on another | **You already have a trip. Finish it first.** The other offer stays for the others. |
 | To'Latino closes independent trips in your city while your offer is open | When you tap **Accept**: **That order is no longer available.** |
+
+- **Release this trip also at the pickup (9w-12m2):** if you tapped «I'm here» but not «Picked up», you can release it with a reason; it goes back to searching and is not offered to you again.
+- **«I can't pick it up» with an incident already open:** your reason is added to the note of the incident that delivery already had; support sees both.
+- **On the return trip there is no «I can't pick it up»:** the first leg was already delivered and charged, and it can't be canceled from here. Tap «Problem»: support decides with you what happens with the return.
+- **Tapping a step far from the place or without location:** it does not go through, and the team sees the attempt (the step, «far» or «no location» and the radius; never your position).
 
 ### FAQ
 - **What do I see about people?** Before accepting, only the area (streets without numbers). Once you accept, the short name of whoever hands

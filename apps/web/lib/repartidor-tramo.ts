@@ -92,7 +92,7 @@ export async function nadieEnOrigen(userId: string, legId: string): Promise<Res>
     inc = (await db().query<{ i: string | null }>(`select tramo_nadie_origen($1::bigint, $2::uuid)::text as i`, [legId, userId])).rows[0]?.i ?? null;
   } catch (e) {
     const m = enPalabrasTramo(e);
-    if (m) return { ok: false, msg: m };
+    if (m) { await anotarFueraDeZona(userId, legId, "returned", e); return { ok: false, msg: m }; }   // 9w-12m2 · un «lejos» o «sin ubicación» queda anotado para el equipo
     throw e;
   }
   // 9w-12j4 · Si la incidencia no llega a la cola, se dice en el registro del servidor (como los demás pasos del reparto): el tramo ya quedó «Devuelto» y no se deshace.
@@ -131,8 +131,10 @@ export async function negarseARecoger(userId: string, legId: string, motivo: str
     ? no("Solo puedes negarte cuando ya llegaste a la recogida. Si no vas a ir, suelta el viaje.", "You can only refuse once you are at the pickup. If you are not going, release the trip.")
     : no("Ya lo recogiste o el viaje ya terminó: ya no puedes negarte. Si hay un problema, usa «Problema».", "You already picked it up or the trip ended: you can no longer refuse. If there is a problem, use \"Problem\".");
   // Revisión Opus de 9w-12k3 · Solo en la ida (tramo 1): en la vuelta la ida ya se entregó y se cobró; cancelarla aquí diría «no se cobró nada» y soltaría lo
-  // del primer repartidor. La vuelta usa «Problema» (lo decide el equipo); textos propios de la vuelta quedan en LAUNCH.
-  if (Number(x.seq) !== 1) return no("En la vuelta no puedes negarte desde aquí: usa «Problema» y soporte lo revisa contigo.", "On the return leg you can't refuse from here: use \"Problem\" and support reviews it with you.");
+  // del primer repartidor. 9w-12m2 · Se deja el rechazo (no es seguro cancelar una vuelta con la ida ya cobrada) y se dice la verdad: qué pasó con la ida, qué pasa
+  // con la vuelta y qué hacer. La vuelta usa «Problema» (lo decide el equipo).
+  if (Number(x.seq) !== 1) return no("Esto es la vuelta: la ida ya se entregó y se cobró, y desde aquí no se cancela. Toca «Problema» y cuéntale a soporte por qué no puedes recogerlo: ellos deciden qué pasa con la vuelta.",
+    "This is the return trip: the first leg was already delivered and charged, and it can't be canceled from here. Tap \"Problem\" and tell support why you can't pick it up: they decide what happens with the return.");
   let r: Awaited<ReturnType<typeof moverTramo>>;
   try { r = await moverTramo({ userId, papel: "driver" }, legId, "cancelled", { nota: `No pudo recogerlo: ${nota}` }); }
   catch (e) { const m = enPalabrasTramo(e); if (m) return { ok: false, msg: m }; throw e; }
@@ -147,10 +149,13 @@ export async function negarseARecoger(userId: string, legId: string, motivo: str
   const inc = await db().query<{ id: string }>(
     `insert into delivery_incidents (operation_id, driver_user, driver_id, business_id, city_id, kind, note)
      values ($1::bigint, $2::uuid, $3::bigint, $4, $5, 'otro', $6::jsonb)
-     on conflict (operation_id, kind) where operation_id is not null and status = 'open' do nothing returning id::text`,
+     on conflict (operation_id, kind) where operation_id is not null and status = 'open' do update
+       set note = jsonb_build_object('es', coalesce(delivery_incidents.note->>'es' || E'\\n', '') || (excluded.note->>'es'), 'en', coalesce(delivery_incidents.note->>'en' || E'\\n', '') || (excluded.note->>'en'))
+     returning id::text`,
     [x.op, userId, x.drv, x.negocio, x.ciudad, JSON.stringify({
       es: `${quien} no recogió el envío ${x.numero}: ${nota}. El envío quedó cancelado y lo retenido se soltó (no se cobró). Habla con quien lo pidió y decide si el repartidor recibe el pago de una cancelación.`,
       en: `${quien} did not pick up delivery ${x.numero}: ${nota}. The delivery was canceled and the hold released (no charge). Talk to whoever requested it and decide whether the driver gets a cancellation payment.` })]).catch(falla("incidencia"));
+  // 9w-12m2 · Si la operación ya tenía una incidencia «otro» abierta, el motivo se SUMA a su nota (como 0296 en «Nadie en el origen»); la anterior no se pierde.
   const incId = inc?.rows[0]?.id ?? (await db().query<{ id: string }>(`select id::text from delivery_incidents where operation_id = $1::bigint and kind = 'otro' and status = 'open'`, [x.op]).catch(falla("incidencia abierta")))?.rows[0]?.id;
   if (incId) await (await import("./repartidor-admin")).incidenciaACola(incId, true).catch(falla("cola"));
   const A = await import("./avisos");
@@ -182,4 +187,33 @@ export async function contactoDelViaje(userId: string, legId: string): Promise<C
   // El intento que la base exige nunca se queda sin mensaje (tramo_escribir): en la puerta o de vuelta, sin intento todavía, queda uno aunque el tope esté lleno.
   const quedan = r.quedan === 0 && r.intentos === 0 && (r.estado === "at_dropoff" || r.estado === "returning") ? 1 : r.quedan;
   return { intentos: r.intentos, quedan, llamar: llamar.filter((p) => p !== "driver") };
+}
+
+/* 9w-12m2 · Un intento de «Llegué» / «Nadie recibe» / «Devuelto» que la geocerca rechazó (lejos del lugar o sin su ubicación) se anota para el Super Admin
+   (delivery_geo_fallos, 0301: solo inserción; SIN posición ni distancia, solo la clase, el paso y el radio que regía). La base rechaza con una excepción que
+   deshace lo que ella escribiera, por eso lo anota la app, aparte, después. Nunca lanza ni cambia lo que se le dice al repartidor. Solo su tramo (la base lo exige). */
+const PASO_GEO: Record<string, string> = { at_pickup: "at_pickup", at_dropoff: "at_dropoff", returning: "returning", returned: "returned" };
+export async function anotarFueraDeZona(userId: string, legId: string, paso: string, e: unknown): Promise<void> {
+  try {
+    if (!UUIDRE.test(String(userId)) || !ID.test(String(legId)) || !PASO_GEO[paso]) return;
+    const t = String((e as { message?: string })?.message ?? e);
+    const lejos = /^tramo: lejos del lugar \((\d+) m\)/.exec(t);
+    const razon = lejos ? "lejos" : /^tramo: sin tu ubicación/.test(t) ? "sin_ubicacion" : null;
+    if (!razon) return;
+    await db().query(`select tramo_anotar_fuera($1::bigint, $2::uuid, $3, $4, $5::integer)`, [legId, userId, PASO_GEO[paso], razon, lejos ? Number(lejos[1]) : null]);
+  } catch (err) { console.error(`[reparto] anotar fuera de zona ${legId}: ${String((err as Error)?.message ?? err).slice(0, 200)}`); }
+}
+
+/* 9w-12m2 (A-2) · Lo que el repartidor ve de su calificación en el Mandao. Revisión de Opus (privacidad): NUNCA un número de Mandao ni una fecha (están en su historial y
+   dirían quién calificó), ni la nota escrita: solo cuántas calificaciones hay de cada estrella (5 a 1) y el promedio, y este solo desde 5 calificaciones. */
+export const MIN_CALIFICACIONES = 5;
+export type MiCalificacion = { promedio: number | null; n: number; porEstrella: { estrellas: number; n: number }[] };
+export async function miCalificacion(userId: string): Promise<MiCalificacion> {
+  const vacio: MiCalificacion = { promedio: null, n: 0, porEstrella: [5, 4, 3, 2, 1].map((e) => ({ estrellas: e, n: 0 })) };
+  if (!UUIDRE.test(String(userId))) return vacio;
+  const r = await db().query<{ e: number; n: number }>(`select m.stars::int as e, count(*)::int as n from mandao_orders m where m.rated_driver = $1::uuid and m.stars is not null group by m.stars`, [userId]);
+  const por = [5, 4, 3, 2, 1].map((e) => ({ estrellas: e, n: r.rows.find((x) => x.e === e)?.n ?? 0 }));
+  const n = por.reduce((a, x) => a + x.n, 0);
+  if (!n) return vacio;
+  return { promedio: n >= MIN_CALIFICACIONES ? Math.round((por.reduce((a, x) => a + x.estrellas * x.n, 0) / n) * 10) / 10 : null, n, porEstrella: por };
 }
