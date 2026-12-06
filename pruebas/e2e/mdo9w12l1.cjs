@@ -30,7 +30,7 @@ const tokenDe = (s) => /\/envio\/([A-Za-z0-9_-]{22})/.exec(s?.texto ?? '')?.[1] 
     X = await preparar();
     const { v1, suelta, falla, atrasar, pide, P, D, asignar, indep, uIndep, foto } = X;
     const K = await montarMandao(X);
-    const { M, E, SMS, casa, contacto, base, pedir, legs, op, capturar } = K;
+    const { M, E, H, SMS, casa, contacto, base, pedir, legs, op, capturar } = K;
     const dir = await casa(pide);
     const cfg = (k, v) => suelta(`insert into platform_config (key, value) values ($1, $2::jsonb) on conflict (key) do update set value = excluded.value`, [k, JSON.stringify(v)]);
     const estadoDe = async (leg) => (await v1(`select status from delivery_legs where id = $1::bigint`, [leg])).status;
@@ -144,6 +144,44 @@ const tokenDe = (s) => /\/envio\/([A-Za-z0-9_-]{22})/.exec(s?.texto ?? '')?.[1] 
       `con lugar para un SMS y no para dos, «entre dos» no se pide (ni se cobra): «${msg(rT)}»`);
     await cfg('mandao_sms_persona_dia', 50);
 
+    console.log('\n2b. (revisión) El link de quien entrega tiene camino de vuelta');
+    const linksDe = async (o) => Object.fromEntries((await suelta(`select role, count(*)::int as n, count(*) filter (where revoked_at is null)::int as v from shipment_links where operation_id = $1::bigint group by role`, [o])).rows.map((x) => [x.role, x]));
+    const entreDos = async (n1, n2) => { const pa = await contacto(pide, n1), de = await contacto(pide, n2, '300 S Church St'); const { r } = await pedir(pide, base(pide, pa, null, { tipo: 'between', de })); if (!r.ok) throw new Error(`entre dos: ${r.msg.es}`); return { r, op: await op(r.numero) }; };
+    // (a) Falla el SMS de quien recibe: el de quien entrega se crea igual (antes el bucle se cortaba y quien entrega se quedaba sin link).
+    H.smsEstado = (x) => (/^mandao:\d+$/.test(x.origen?.id ?? '') ? 'fallo' : null);
+    const fa = await entreDos('Hilda Falla', 'Ivo Entrega');
+    H.smsEstado = null;
+    const kA = await linksDe(fa.op), sA2 = await M.seguimientoMandao(pide, fa.r.numero);
+    ok(kA.counterpart?.n === 1 && kA.origin?.n === 1 && /no le llegó/.test(fa.r.linkNo?.es ?? '') && !/quien entrega/.test(fa.r.linkNo?.es ?? ''),
+      `falla el SMS de quien recibe: los dos links existen y se dice el de quien recibe («${fa.r.linkNo?.es}»)`);
+    ok(sA2.reenviar === 'counterpart' && sA2.linkOrigen?.link === 'vivo' && sA2.linkOrigen.linkSms === 'en_camino', 'el seguimiento: «Reenviar link» a quien recibe; el de quien entrega, vivo y en camino');
+    // (b) Falla el SMS de quien entrega: se dice que es el suyo y «Reenviar link» va a esa parte, sin revocar el de quien recibe.
+    H.smsEstado = (x) => (/^mandao-origen:\d+$/.test(x.origen?.id ?? '') ? 'fallo' : null);
+    const fb = await entreDos('Juana Recibe', 'Kiko Falla');
+    H.smsEstado = null;
+    const sB = await M.seguimientoMandao(pide, fb.r.numero);
+    ok(/^Link de quien entrega: .*no le llegó/.test(fb.r.linkNo?.es ?? '') && /^Link for the person handing it over: /.test(fb.r.linkNo?.en ?? '') && sB.reenviar === 'origin' && sB.linkOrigen?.linkSms === 'fallo' && /^Link de quien entrega/.test(sB.linkNo?.es ?? ''),
+      `falla el SMS de quien entrega: al pedir y en el seguimiento dice de quién es («${sB.linkNo?.es}»)`);
+    const nB = SMS.length, reB = await M.reenviarLink(pide, fb.r.numero), kB2 = await linksDe(fb.op);
+    ok(reB.ok && reB.papel === 'origin' && SMS.length === nB + 1 && SMS.at(-1).origen?.id === `mandao-origen:${fb.op}` && kB2.origin?.n === 2 && kB2.origin.v === 1 && kB2.counterpart?.n === 1 && kB2.counterpart.v === 1,
+      'Reenviar link: un SMS solo a quien entrega; el link de quien recibe sigue vivo (no se revoca ni se gasta un SMS)');
+    const sB2 = await M.seguimientoMandao(pide, fb.r.numero);
+    ok(sB2.linkNo === null && sB2.reenviar === null && sB2.linkOrigen?.link === 'vivo', 'ya reenviado: nada que reclamar');
+    // (c) Falta el link de quien entrega (el tope se llenó entre el chequeo y su link): se dice y se reenvía cuando hay lugar.
+    const hoyC = (await v1(`select count(*)::int as n from shipment_links where created_by = $1::uuid and role in ('counterpart', 'origin') and created_at > now() - interval '24 hours'`, [pide])).n;
+    H.alRetener = async () => { await cfg('mandao_sms_persona_dia', hoyC + 1); };
+    const fc = await entreDos('Lola Recibe', 'Memo Sin Link');
+    H.alRetener = null;
+    const kC = await linksDe(fc.op), sC2 = await M.seguimientoMandao(pide, fc.r.numero);
+    ok(kC.counterpart?.n === 1 && !kC.origin && /^Link de quien entrega: Ya mandaste muchos links hoy/.test(fc.r.linkNo?.es ?? '') && sC2.reenviar === 'origin' && sC2.linkOrigen?.link === 'sin_link',
+      `falta el de quien entrega: se dice («${fc.r.linkNo?.es}») y el seguimiento lo sabe (sin_link)`);
+    await cfg('mandao_sms_persona_dia', 50);
+    const reC = await M.reenviarLink(pide, fc.r.numero), kC2 = await linksDe(fc.op);
+    ok(reC.ok && reC.papel === 'origin' && kC2.origin?.n === 1 && kC2.counterpart?.v === 1, 'con lugar otra vez, «Reenviar link» crea el de quien entrega (y no toca el de quien recibe)');
+    // Control: sin nada que reclamar, «Reenviar link» sigue yendo a la otra persona (como antes).
+    const reD = await M.reenviarLink(pide, fb.r.numero), kD = await linksDe(fb.op);
+    ok(reD.ok && reD.papel === 'counterpart' && kD.counterpart?.n === 2 && kD.origin?.n === 2, `control: sin nada que reclamar, a quien recibe (${reD.ok ? reD.papel : msg(reD)})`);
+
     console.log('\n3. (B-3) Nadie lo tomó: la otra persona se entera');
     const c3 = await pedido('Gil Nadie', { tipo: 'send' });
     const n3 = SMS.length;
@@ -204,6 +242,8 @@ const tokenDe = (s) => /\/envio\/([A-Za-z0-9_-]{22})/.exec(s?.texto ?? '')?.[1] 
     const bF = base(pide, f1, dir, { tipo: 'send', fotoId: await foto(pide), direccion: { otra: { calle: '45 W Broad St', zip: '19104' } } });
     const pF = await M.pedirMandao(pide, { ...bF, cotizaciones: [], totalVistoCents: 0 });
     ok(!pF.ok && /fuera de tu ciudad/.test(msg(pF)) && (await v1(`select count(*)::int as n from operations where client_key = $1::uuid`, [bF.clave])).n === 0, `ni se pide: «${msg(pF)}»`);
+    ok(await M.fueraDeLaCiudad('hzl', ['18201', null]) === true && await M.fueraDeLaCiudad('hzl', ['18201', '']) === true && await M.fueraDeLaCiudad('hzl', ['18201']) === false,
+      'una dirección sin código postal cuenta como fuera (falla cerrado); control: la de Hazleton, dentro');
     const dentro = await M.cotizarMandao(pide, base(pide, f1, dir, { tipo: 'send', direccion: { otra: { calle: '45 W Broad St', zip: '18201' } } }));
     ok(dentro.ok, `control: con el de Hazleton, sí (${msg(dentro)})`);
     const g = await pedido('Gabi Link', { tipo: 'send', direccion: 'laPone' }, null);

@@ -2,7 +2,7 @@
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { misDirecciones } from "@/lib/direcciones";
 import { llamadaDisponible, pedirLlamada } from "@/lib/llamada";
-import { agregarContacto, cancelarMandao, calificarMandao, cotizarMandao, linkParaCompartir, mandarLink, pedirMandao, programarMandao, quitarCadaSemana, reintentarMandao, repetirCadaSemana, repetirMandao, revocarLinkMandao, ventanaProgramarMin, type BorradorMandao, type OtraVez, type PedidoMandao } from "@/lib/mandao-cliente";
+import { agregarContacto, cancelarMandao, calificarMandao, cotizarMandao, linkParaCompartir, pedirMandao, programarMandao, quitarCadaSemana, reenviarLink, reintentarMandao, repetirCadaSemana, repetirMandao, revocarLinkMandao, ventanaProgramarMin, type BorradorMandao, type OtraVez, type PedidoMandao } from "@/lib/mandao-cliente";
 import { vistaCot, ventanaISO } from "@/lib/mandao-vista";
 import { dentroDelTope } from "@/lib/topes";
 import { ubicacion } from "@/lib/ubicacion";
@@ -111,12 +111,13 @@ export async function mRepetirSemana(numero: string): Promise<{ ok: true } | { o
   const r = await repetirCadaSemana(u.id, numero);
   return r.ok ? { ok: true } : r;
 }
-export async function mReenviar(numero: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+export async function mReenviar(numero: string): Promise<{ ok: true; papel: "counterpart" | "origin" } | { ok: false; msg: Bi }> {
   const u = await quien();
   if (!u) return SIN;
   if (!(await cabe(u.id))) return MUCHAS;
   if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
-  return mandarLink(u.id, numero);
+  // Revisión de 9w-12l1 · A la parte cuyo link no salió o cuyo SMS falló (la otra persona o quien entrega), no siempre a la otra persona.
+  return reenviarLink(u.id, numero);
 }
 /* 9w-12i2 · «Nadie lo tomó»: «Intentar de nuevo» y «Programarlo» con el precio que la pantalla enseñó (el servidor lo vuelve a decir; otro = se rechaza con
    el de ahora). Si el banco pide verificar, `verificar` abre la hoja y la pantalla vuelve a llamar igual (la misma llave: no cobra dos veces). */

@@ -123,7 +123,7 @@ async function resolver(userId: string, b: BorradorMandao): Promise<{ ok: true; 
   // 9w-12l1 (C-2) · Cada dirección del Mandao cae en la ciudad del pedido (su código postal es de esa ciudad: cities.zips, lo mismo con que se guarda una
   // dirección, direcciones.ts › guardarDireccion): con una dirección de otra ciudad se saltaría el interruptor y la tarifa de la suya. La que pone la otra
   // persona por el link se mira igual al guardarla (reparto-envios.ts › actuarLink). Guardián mandaoDireccionesEnLaCiudad.
-  if (await fueraDeLaCiudad(ciudad, [miLugar?.zip, lugar?.zip, origen?.lugar?.zip]))
+  if (await fueraDeLaCiudad(ciudad, [...(miLugar ? [miLugar.zip] : []), ...(lugar ? [lugar.zip] : []), ...(origen?.lugar ? [origen.lugar.zip] : [])]))
     return no("Esa dirección queda fuera de tu ciudad. El Mandao va dentro de tu ciudad.", "That address is outside your city. Mandao works within your city.");
   const yo = miLugar?.punto, ella = lugar?.punto, de = origen?.lugar?.punto;
   const ida = laPone ? null : b.tipo === "send" ? { recogida: yo!, entrega: ella! } : b.tipo === "fetch" ? { recogida: ella!, entrega: yo! } : { recogida: de!, entrega: ella! };
@@ -135,7 +135,9 @@ async function resolver(userId: string, b: BorradorMandao): Promise<{ ok: true; 
 
 /* ¿Alguna de estas direcciones queda fuera de la ciudad? (su código postal no es de la ciudad; una ciudad sin códigos postales no tiene Mandao). */
 export async function fueraDeLaCiudad(ciudad: string, zips: (string | null | undefined)[]): Promise<boolean> {
-  const z = zips.filter((x): x is string => typeof x === "string");
+  // Revisión de 9w-12l1 · Falla cerrado: una dirección sin código postal (o con uno que no es de 5 números) cuenta como fuera.
+  if (zips.some((x) => typeof x !== "string" || !/^\d{5}$/.test(x))) return true;
+  const z = zips as string[];
   if (!z.length) return false;
   return !(await db().query<{ ok: boolean }>(`select coalesce((select $2::text[] <@ c.zips from cities c where c.id = $1), false) as ok`, [ciudad, z])).rows[0]?.ok;
 }
@@ -311,12 +313,17 @@ async function conLinks(userId: string, numero: string, s: Pedido | No): Promise
       where o.number = $1 and s.requested_by = $2::uuid and s.service = 'mandao' and o.status = 'confirmed' and p.role in ('counterpart', 'origin')
         and not exists (select 1 from shipment_links k where k.operation_id = s.operation_id and k.role = p.role)
       order by p.role`, [numero, userId])).rows;
+  // Revisión de 9w-12l1 · A CADA parte, aunque la de antes no salga (si no, quien entrega se quedaba sin link cuando fallaba el de quien recibe); se dice
+  // el primero que no salió, con de quién es (el seguimiento lo vuelve a decir y «Reenviar link» va a esa parte: reenviarLink).
+  let falla: Bi | null = null;
   for (const f of faltan) {
     const l = await mandarLink(userId, numero, f.papel).catch(() => null);
-    if (!l?.ok) return { ...s, linkNo: l?.msg ?? LINK_NO_SALIO };
+    if (!l?.ok) falla ??= f.papel === "origin" ? DE_QUIEN_ENTREGA(l?.msg ?? LINK_NO_SALIO) : (l?.msg ?? LINK_NO_SALIO);
   }
-  return s;
+  return falla ? { ...s, linkNo: falla } : s;
 }
+/* Revisión de 9w-12l1 · Lo que no salió del link de quien entrega («De una persona a otra») se dice con de quién es. */
+const DE_QUIEN_ENTREGA = (m: Bi): Bi => ({ es: `Link de quien entrega: ${m.es}`, en: `Link for the person handing it over: ${m.en}` });
 
 const LINK_NO_SALIO: Bi = { es: "No pudimos mandar el mensaje. Intenta otra vez.", en: "We couldn't send the message. Try again." };
 /* 9w-12j1 · El link existe pero su SMS no le llegó (el proveedor lo rechazó o se acabaron los intentos): se dice en palabras, con «Reenviar link». */
@@ -611,6 +618,10 @@ export type SeguimientoMandao = {
   cancelar: { se: false } | { se: true; cargoCents: number; gratis: "minutos" | "quieto" | null; gratisHasta: string | null; cargoLuegoCents: number };
   link: "vivo" | "cerrado" | "sin_link";   // 9w-12i2 · el link de la otra persona («Quitar el link» con uno vivo)
   linkNo: Bi | null;                        // 9w-12i2 · esperando a la otra persona y su link no salió: por qué (y «Reenviar link»)
+  // Revisión de 9w-12l1 · La parte a la que va «Reenviar link» (la de linkNo: la otra persona primero; si no, quien entrega) y el link de quien entrega
+  // («De una persona a otra»; null si no hay): si está vivo, ya no abre o nunca salió, y lo que pasó con su SMS.
+  reenviar: "counterpart" | "origin" | null;
+  linkOrigen: { link: "vivo" | "cerrado" | "sin_link"; linkSms: "entregado" | "en_camino" | "sin_proveedor" | "fallo" | null } | null;
   // 9w-12j1 · el SMS del link de ahora: «entregado» (le llegó), «en_camino» (salió o sale; el proveedor no ha confirmado), «sin_proveedor» (todavía no
   // sale), «fallo» (no le llegó: va en linkNo) o null (no hay SMS atado a este Mandao: de antes de 9w-12j1)
   linkSms: "entregado" | "en_camino" | "sin_proveedor" | "fallo" | null;
@@ -629,6 +640,8 @@ type Extra = {
   estrellas: number | null; cada: { id: string; estado: "active" | "paused" } | null; nota: string | null;
   linkEstado: "vivo" | "cerrado" | "sin_link";   // 9w-12i2 · el link de la otra persona: vivo, ya no abre (revocado o vencido) o nunca salió
   smsEstado: string | null;   // 9w-12j1 · el estado del último SMS con el link de este Mandao (sms_outbox, origen mandao:<operación>)
+  linkOrigen: "vivo" | "cerrado" | "sin_link" | null;   // revisión de 9w-12l1 · el de quien entrega (null: el Mandao no tiene quien entrega)
+  smsOrigen: string | null;   // y su último SMS (origen mandao-origen:<operación>)
 };
 async function extraDe(userId: string, numero: string): Promise<Extra | null> {
   return (await db().query<Extra>(
@@ -646,7 +659,11 @@ async function extraDe(userId: string, numero: string): Promise<Extra | null> {
             (select jsonb_build_object('id', r.id::text, 'estado', r.status) from mandao_recurrences r where r.source_operation_id = s.operation_id and r.status in ('active', 'paused')) as cada,
             case when exists (select 1 from shipment_links k where k.operation_id = s.operation_id and k.role = 'counterpart' and k.revoked_at is null and k.expires_at > now()) then 'vivo'
                  when exists (select 1 from shipment_links k where k.operation_id = s.operation_id and k.role = 'counterpart') then 'cerrado' else 'sin_link' end as "linkEstado",
-            (select x.status from sms_outbox x where x.origin_kind = 'telefono' and x.origin_id = 'mandao:' || s.operation_id and x.tpl = 'mandao_link' order by x.id desc limit 1) as "smsEstado"
+            (select x.status from sms_outbox x where x.origin_kind = 'telefono' and x.origin_id = 'mandao:' || s.operation_id and x.tpl = 'mandao_link' order by x.id desc limit 1) as "smsEstado",
+            case when not exists (select 1 from shipment_parties p where p.operation_id = s.operation_id and p.role = 'origin') then null
+                 when exists (select 1 from shipment_links k where k.operation_id = s.operation_id and k.role = 'origin' and k.revoked_at is null and k.expires_at > now()) then 'vivo'
+                 when exists (select 1 from shipment_links k where k.operation_id = s.operation_id and k.role = 'origin') then 'cerrado' else 'sin_link' end as "linkOrigen",
+            (select x.status from sms_outbox x where x.origin_kind = 'telefono' and x.origin_id = 'mandao-origen:' || s.operation_id and x.tpl = 'mandao_link' order by x.id desc limit 1) as "smsOrigen"
        from shipments s join operations o on o.id = s.operation_id left join mandao_orders m on m.operation_id = s.operation_id
        left join lateral (select sum(c.amount_cents - c.refunded_cents) filter (where c.kind in ('leg', 'return')) as tramos,
                                  sum(c.amount_cents - c.refunded_cents) filter (where c.kind = 'tip') as propina,
@@ -691,6 +708,13 @@ export async function seguimientoMandao(userId: string, numero: string): Promise
   const linkNo = !sigue ? null : x.linkEstado === "vivo" ? (linkSms === "fallo" ? LINK_SMS_FALLO : null)
     : !esperaLink && x.linkEstado !== "sin_link" ? null
     : (await (await import("./mandao-avisos")).cupoDelMandao(userId, x.op).catch(() => null)) ?? (x.linkEstado === "sin_link" ? LINK_NO_SALIO : null);
+  // Revisión de 9w-12l1 · El link de quien entrega («De una persona a otra»): si nunca salió o su SMS falló, también se dice (con de quién es) y «Reenviar
+  // link» va a esa parte. Uno que ya no abre (quitado o vencido) no se reclama: quien entrega no tiene nada que poner.
+  const smsOrigen = !x.smsOrigen ? null : x.smsOrigen === "entregado" ? "entregado" as const : x.smsOrigen === "fallo" || x.smsOrigen === "vencido" ? "fallo" as const
+    : x.smsOrigen === "sin_proveedor" ? "sin_proveedor" as const : "en_camino" as const;
+  const noOrigen = !sigue || x.linkOrigen == null ? null : x.linkOrigen === "vivo" ? (smsOrigen === "fallo" ? LINK_SMS_FALLO : null)
+    : x.linkOrigen === "sin_link" ? ((await (await import("./mandao-avisos")).cupoDelMandao(userId, x.op, "origin").catch(() => null)) ?? LINK_NO_SALIO) : null;
+  const reenviar = linkNo ? "counterpart" as const : noOrigen ? "origin" as const : null;
   let sinRepartidor: SeguimientoMandao["sinRepartidor"] = null;
   if (t.estado === "no_driver" && x.opEstado === "confirmed") {
     const r = await sinRepDe(userId, numero);
@@ -709,7 +733,8 @@ export async function seguimientoMandao(userId: string, numero: string): Promise
     nota: x.nota,
     cancelar: cargo === null ? { se: false } : { se: true, cargoCents: cargo, gratis, gratisHasta: gratis === "minutos" ? gratisHasta : null,
       cargoLuegoCents: gratisAhora.reduce((a, y) => a + y.tarifaCancel, 0) },
-    link: x.linkEstado, linkNo, linkSms, sinRepartidor,
+    link: x.linkEstado, linkNo: linkNo ?? (noOrigen ? DE_QUIEN_ENTREGA(noOrigen) : null), linkSms, sinRepartidor, reenviar,
+    linkOrigen: x.linkOrigen == null ? null : { link: x.linkOrigen, linkSms: smsOrigen },
     calificar: { se: entregado && x.estrellas == null, hecho: x.estrellas != null ? { estrellas: x.estrellas, propinaCents: x.propinaDespues } : null },
     cadaSemana: x.cada,
   };
@@ -750,6 +775,16 @@ export async function mandarLink(userId: string, numero: string, papel: "counter
   if (!sms) return no("No pudimos mandar el mensaje. Intenta otra vez.", "We couldn't send the message. Try again.");
   if (sms === "fallo" || sms === "vencido") return { ok: false, msg: LINK_SMS_FALLO };
   return { ok: true };
+}
+/* Revisión de 9w-12l1 · «Reenviar link»: a la parte cuyo link no salió o cuyo SMS falló (seguimientoMandao › reenviar: la otra persona primero; si no,
+   quien entrega); si las dos están bien, a la otra persona (como antes: con «esperando», un link nuevo). Nunca revoca el link de la parte que sí lo
+   tiene por el fallo de la otra. Con los topes de mandarLink. Guardián mandaoLinkSiempre. */
+export async function reenviarLink(userId: string, numero: string): Promise<{ ok: true; papel: "counterpart" | "origin" } | No> {
+  const s = await seguimientoMandao(userId, numero);
+  if (!s) return NO_EXISTE();
+  const papel = s.reenviar ?? "counterpart";
+  const r = await mandarLink(userId, numero, papel);
+  return r.ok ? { ok: true, papel } : r;
 }
 /* 9w-12l1 (B-3; plan §3.6) · «Nadie lo tomó», también a la otra persona y a quien entrega: a cada parte que ya recibió su link de este Mandao (sin link no
    sabe de él: no se le escribe de la nada), una vez por cada vez que el tramo se queda sin repartidor (si ya salió uno después de la última búsqueda, no

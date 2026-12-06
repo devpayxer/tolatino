@@ -47,7 +47,7 @@ const casos = [
   ['mandaoCancelarConGracia', MC, "'cancelCents', mandao_cancel_cobra(l.id),", "'cancelCents', coalesce((select r.cancel_cents from delivery_quotes q join delivery_rates r on r.id = q.rate_id where q.id = l.quote_id), 0),", 'la pantalla dice el cargo de la tarifa siempre'],
   ['mandaoCancelarConGracia', P, ': s.cancelarPorQue ? `${L(s.cancelarPorQue)} ${E2("Ahora se te devuelve todo.", "Right now you get everything back.")}`', '', 'la confirmación no dice hasta cuándo es gratis'],
   // El link que no salió.
-  ['mandaoLinkNoSalio', MC, '    if (!l?.ok) return { ...s, linkNo: l?.msg ?? LINK_NO_SALIO };\n', '', 'el link que no salió no se dice'],
+  ['mandaoLinkNoSalio', MC, '  return falla ? { ...s, linkNo: falla } : s;', '  return s;', 'el link que no salió no se dice'],
   ['mandaoLinkNoSalio', AC, '...(r.linkNo ? { linkNo: r.linkNo } : {})', '', 'la acción no pasa por qué no salió'],
   ['mandaoLinkNoSalio', P, 'esperando: s.linkNo ? L(s.linkNo) : s.linkVivo ?', 'esperando: s.linkVivo ?', 'el seguimiento dice «Le llegó el link» sin link'],
   // El Mandao viejo sin tope.

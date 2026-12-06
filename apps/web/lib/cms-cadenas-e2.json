@@ -11152,6 +11152,7 @@
   {"id":"APP-MANDAO.e2-b902c37bcb25","es":"Agregar mi dirección","en":"Add my address","max_len":40,"locked":false,"n":1,"donde":["app/(app)/mandao/Mandao.tsx"]},
   {"id":"APP-MANDAO.e2-ba39755bb1f1","es":"Buscamos repartidor otra vez","en":"We're looking for a driver again","max_len":50,"locked":false,"n":1,"donde":["app/(app)/mandao/Mandao.tsx"]},
   {"id":"APP-MANDAO.e2-ba500ae3259e","es":"Nada en curso. Lo que pidas aparece aquí.","en":"Nothing in progress. What you order shows up here.","max_len":80,"locked":false,"n":1,"donde":["app/(app)/mandao/Mandao.tsx"]},
+  {"id":"APP-MANDAO.e2-bc17c3d27db6","es":"Link reenviado a quien entrega","en":"Link resent to the person handing it over","max_len":70,"locked":false,"n":1,"donde":["app/(app)/mandao/Mandao.tsx"]},
   {"id":"APP-MANDAO.e2-c27dbe0cbe37","es":"Un repartidor llega en unos 15 min","en":"A driver arrives in about 15 min","max_len":60,"locked":false,"n":1,"donde":["app/(app)/mandao/Mandao.tsx"]},
   {"id":"APP-MANDAO.e2-c3ccaf701dae","es":"Ya no se repite","en":"It no longer repeats","max_len":40,"locked":false,"n":1,"donde":["app/(app)/mandao/Mandao.tsx"]},
   {"id":"APP-MANDAO.e2-c5a6808e4167","es":"Llaves","en":"Keys","max_len":40,"locked":false,"n":1,"donde":["app/(app)/mandao/Mandao.tsx"]},

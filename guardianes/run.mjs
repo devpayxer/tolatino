@@ -30546,8 +30546,16 @@ const guardianes = {
     const m = sinComent(M);
     // 9w-12l1 · El link sale al pedir por conLinks (a cada parte que no lo tiene): ahí el que no salió se dice.
     if (!/return conLinks\(userId, c\.numero, await seguir\(/.test(cuerpoFn(m, "pedirMandao"))
-      || !/const l = await mandarLink\(userId, numero, f\.papel\)\.catch\(\(\) => null\);\s+if \(!l\?\.ok\) return \{ \.\.\.s, linkNo: l\?\.msg \?\? LINK_NO_SALIO \};/.test(cuerpoFn(m, "conLinks"))) falla(G, M, 0, "pedirMandao: el link que no salió se dice (linkNo)");
+      || !/const l = await mandarLink\(userId, numero, f\.papel\)\.catch\(\(\) => null\);\s+if \(!l\?\.ok\) falla \?\?= f\.papel === "origin" \? DE_QUIEN_ENTREGA\(l\?\.msg \?\? LINK_NO_SALIO\) : \(l\?\.msg \?\? LINK_NO_SALIO\);\s+\}\s+return falla \? \{ \.\.\.s, linkNo: falla \} : s;/.test(cuerpoFn(m, "conLinks"))) falla(G, M, 0, "pedirMandao: el link que no salió se dice (linkNo)");
     if (!/cupoDelMandao\(userId, x\.op\)/.test(cuerpoFn(m, "seguimientoMandao"))) falla(G, M, 0, "seguimientoMandao: el link que no salió dice por qué (el tope)");
+    // Revisión de 9w-12l1 · El link de quien entrega tampoco se queda sin camino: en conLinks un fallo no corta las demás partes (arriba), el seguimiento mira
+    // también su link y su SMS (mandao-origen:<op>) y «Reenviar link» va a la parte que falló (reenviarLink), no siempre a la otra persona.
+    const ex = cuerpoFn(m, "extraDe"), sgO = cuerpoFn(m, "seguimientoMandao");
+    if (!/x\.origin_id = 'mandao-origen:' \|\| s\.operation_id and x\.tpl = 'mandao_link' order by x\.id desc limit 1\) as "smsOrigen"/.test(ex) || !/k\.role = 'origin' and k\.revoked_at is null and k\.expires_at > now\(\)\) then 'vivo'/.test(ex)
+      || !/cupoDelMandao\(userId, x\.op, "origin"\)/.test(sgO) || !/const reenviar = linkNo \? "counterpart" as const : noOrigen \? "origin" as const : null;/.test(sgO) || !/linkNo: linkNo \?\? \(noOrigen \? DE_QUIEN_ENTREGA\(noOrigen\) : null\)/.test(sgO))
+      falla(G, M, 0, "seguimientoMandao: el link de quien entrega (su estado y su SMS) también se dice y se reenvía");
+    if (!/const papel = s\.reenviar \?\? "counterpart";\s+const r = await mandarLink\(userId, numero, papel\);/.test(cuerpoFn(m, "reenviarLink")) || !/return reenviarLink\(u\.id, numero\);/.test(cuerpoFn(sinComent(A), "mReenviar")))
+      falla(G, A, 0, "«Reenviar link» va a la parte cuyo link falta o cuyo SMS falló (reenviarLink), no siempre a la otra persona");
     if (!/\.\.\.\(r\.linkNo \? \{ linkNo: r\.linkNo \} : \{\}\)/.test(cuerpoFn(sinComent(A), "mPedir"))) falla(G, A, 0, "mPedir pasa linkNo");
     const p = sinComent(P);
     if (!/if \(r\.linkNo\) toast\(es \? r\.linkNo\.es : r\.linkNo\.en\);/.test(p) || !/esperando: s\.linkNo \? L\(s\.linkNo\) : s\.linkVivo \?/.test(p)) falla(G, P, 0, "la pantalla dice por qué no salió el link (al pedir y en el seguimiento)");
@@ -31129,9 +31137,10 @@ const guardianes = {
     const G = "mandaoDireccionesEnLaCiudad", M = "apps/web/lib/mandao-cliente.ts", L = "apps/web/lib/reparto-envios.ts";
     for (const f of [M, L]) if (!existsSync(f)) return falla(G, f, 0, "falta");
     const m = sinComent(M), r = cuerpoFn(m, "resolver"), f = cuerpoFn(m, "fueraDeLaCiudad");
-    const iF = r.indexOf("if (await fueraDeLaCiudad(ciudad, [miLugar?.zip, lugar?.zip, origen?.lugar?.zip]))"), iT = r.indexOf("const tramos =");
+    const iF = r.indexOf("if (await fueraDeLaCiudad(ciudad, [...(miLugar ? [miLugar.zip] : []), ...(lugar ? [lugar.zip] : []), ...(origen?.lugar ? [origen.lugar.zip] : [])]))"), iT = r.indexOf("const tramos =");
     if (iF < 0 || iT < 0 || iF > iT) falla(G, M, 0, "resolver: las direcciones (la tuya, la de la otra persona y la de quien entrega) caen en la ciudad antes de armar los tramos");
     if (!/select coalesce\(\(select \$2::text\[\] <@ c\.zips from cities c where c\.id = \$1\), false\) as ok/.test(f)) falla(G, M, 0, "fueraDeLaCiudad: los códigos postales de la ciudad (cities.zips); sin ciudad, fuera");
+    if (!/if \(zips\.some\(\(x\) => typeof x !== "string" \|\| !\/\^\\d\{5\}\$\/\.test\(x\)\)\) return true;/.test(f)) falla(G, M, 0, "fueraDeLaCiudad: una dirección sin código postal cuenta como fuera (falla cerrado)");
     const a = cuerpoFn(sinComent(L), "actuarLink"), iZ = a.indexOf("select $3 = any(c.zips) from shipment_links k join shipments s on s.operation_id = k.operation_id join cities c on c.id = s.city_id"), iA = a.indexOf("link_actuar(");
     if (iZ < 0 || iA < 0 || iZ > iA || !/if \(h\.servicio === "mandao" && !\(await db\(\)/.test(a)) falla(G, L, 0, "actuarLink: la dirección que pone la otra persona de un Mandao cae en su ciudad antes de guardarla");
   },

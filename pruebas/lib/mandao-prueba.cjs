@@ -70,7 +70,8 @@ async function montarMandao(X) {
     // seguimiento dice lo que de verdad pasó con él (linkSms).
     './sms': { enviarSms: async (x) => {
       SMS.push(x);
-      const estado = H.smsEstado ?? 'pendiente';
+      // Revisión de 9w-12l1 · H.smsEstado también puede ser una función del SMS (p. ej. que falle solo el de quien entrega).
+      const estado = (typeof H.smsEstado === 'function' ? H.smsEstado(x) : H.smsEstado) ?? 'pendiente';
       // 9w-12l1 · También el de quien entrega (mandao-origen:<operación>), como el real.
       if (/^mandao(?:-origen)?:\d+$/.test(String(x.origen?.id ?? ''))) {
         // Nace «pendiente» (o «sin_proveedor») y avanza por los pasos que deja sms_outbox_antes (0142), como el real.
