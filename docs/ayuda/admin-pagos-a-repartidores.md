@@ -105,6 +105,12 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
 - Con «Transacciones: aprobar», cada fila trae **Preguntar a Stripe ahora** y **Resolver a mano** solo cuando el servidor los ofrece (los mismos de
   Planes › Ingresos, con nota obligatoria). Sin ese permiso se ve la lista con un candado.
 - Sin nada pendiente dice «Nada espera a Stripe».
+- **Pagos con varias transferencias:** si al preguntarle a Stripe por un pago aparecen **varias** transferencias suyas (la llave volvió a valer y la
+  primera ya había salido), el pago queda con la etiqueta **VARIAS** y no se cierra solo. Con «Transacciones: aprobar», **Revertir lo que sobra** (con
+  nota obligatoria, nunca sobre tu propia cuenta) le pregunta a Stripe en ese momento: el pago sigue con la primera transferencia del monto del pago
+  hacia su payout y cada una de las demás se revierte entera, una vez (con su propia llave: no se revierte dos veces). Si Stripe no contesta, la
+  reversión queda **EN CAMINO** y el barrido la reintenta (pasada la llave, le pregunta a Stripe); si Stripe dice que no, queda **NO SALIÓ** con su
+  alerta. Si Stripe ya no tiene varias, o ninguna es del monto del pago, no cambia nada y te dice por qué.
 
 ## Preguntas frecuentes
 - **¿Puedo cambiar un asiento mal puesto?** No: se corrige con un ajuste que dice por qué.
@@ -225,6 +231,12 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
 - With «Transactions: approve», each row has **Ask Stripe now** and **Resolve manually** only when the server offers them (the same as in Plans ›
   Revenue, with a required note). Without that permission the list shows with a lock.
 - With nothing pending it says «Nothing is waiting on Stripe».
+- **Payouts with several transfers:** if asking Stripe about a payout finds **several** of its transfers (the key became valid again and the first had
+  already gone out), the payout shows the **SEVERAL** tag and does not close by itself. With «Transactions: approve», **Reverse the extra** (with a
+  required note, never on your own account) asks Stripe at that moment: the payout keeps the first transfer for the payout's amount on its way to the
+  payout and each of the others is reversed in full, once (with its own key: nothing is reversed twice). If Stripe doesn't answer, the reversal stays
+  **ON THE WAY** and the sweep retries it (past the key, it asks Stripe); if Stripe says no, it stays **NOT DONE** with its alert. If Stripe no
+  longer has several, or none matches the payout's amount, nothing changes and it tells you why.
 
 ### FAQ
 - **Can I change a wrong entry?** No: it is fixed with an adjustment that says why.

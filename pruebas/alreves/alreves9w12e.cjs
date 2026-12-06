@@ -74,7 +74,7 @@ casos.push(
 );
 
 // ── mandaoDeCuentaEnBorrado (revisión de 9w-12e por otro modelo: el Mandao de una cuenta que se está borrando no sale ni se cobra) ──
-const M87 = 'packages/db/migrations/0287_mandao_cuenta_en_borrado.sql', MC = 'apps/web/lib/mandao-cliente.ts', MBR = 'apps/web/lib/mandao-barrido.ts', BRR = 'pruebas/e2e/brr9w12e.cjs';
+const M87 = require('../lib/ultima-fn.cjs').archivoUltimaFn('despacho_programados'), MC = 'apps/web/lib/mandao-cliente.ts', MBR = 'apps/web/lib/mandao-barrido.ts', BRR = 'pruebas/e2e/brr9w12e.cjs';
 const G87 = 'mandaoDeCuentaEnBorrado';
 casos.push(
   [G87, 'el despacho abre lo programado de una cuenta en borrado', M87, "              and not (s.service = 'mandao' and exists (select 1 from users u where u.id = s.requested_by and u.delete_at is not null))\n", '', true],

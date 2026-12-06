@@ -213,6 +213,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // el barrido de su flujo) y las devoluciones de lo que Stripe hizo de más (decididas en una gateway_review): con su llave y, después, preguntando.
         ["renovaciones", async () => (await import("./renovar-retencion")).barrerRenovaciones()],
         ["devolucionesSobra", async () => (await import("./revision-pasarela")).barrerDevolucionesSobra()],
+        // 9w-12n1 · Y las reversiones de lo que sobró de un pago a un repartidor con varias transferencias en Stripe («Revertir lo que sobra»).
+        ["reversionesVarios", async () => (await import("./revision-pasarela")).barrerReversionesVarios()],
         // 9l · Avisos y canales: los reintentos del SMS (el único camino) y su retención, la retención del correo a Soporte, pedido tarde, «ya publicó», «Avísame
         // cuando haya», la prueba de Pro (día 20 y último, 10 AM) y el resumen de la semana (lunes, 9 AM). Cada aviso una vez (notif_once).
         ["canales9l", async () => (await import("./canales/barrido")).barrerCanales9l()],

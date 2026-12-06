@@ -1173,6 +1173,17 @@ export async function verificacionVencida(cobro: string): Promise<"cancelado" | 
       && !!(await c.query(`select 1 from delivery_leg_events e where e.leg_id = $1::bigint and e.to_status = 'cancelled' and e.note = $2 limit 1`, [t.id, nota])).rowCount;
     if (x.kind === "leg" && suyo?.seq === 2 && suyo.s === "cancelled" && await porEsto(suyo, NOTA_VUELTA)) return { que: "vuelta_cancelada", tramo: suyo.id, op: k.op, uid: x.uid, numero: x.numero };
     if (uno?.s === "cancelled" && L.every((l) => l.s === "cancelled") && await porEsto(uno, NOTA)) return { que: "cancelado", tramos: L.map((t) => t.id), op: k.op, uid: x.uid, numero: x.numero };
+    // 9w-12n1 (LAUNCH «El despacho puede arrancar una ida programada con la verificación de su vuelta pendiente», 9w-12m1) · La ida programada (o esperando
+    // a la otra persona) CON su dinero retenido esperó a la verificación de su vuelta (despacho_programados, 0302, no la abre mientras vive): vencida, se
+    // cancela solo la vuelta, sin cargo, y la ida sigue sola (el plan no lo dice; decisión 9w-12n1, la misma regla que con la ida ya en marcha). La ida
+    // SIN su retención (al «Programarlo» se retiene primero la vuelta) no tiene dinero: el Mandao entero se cancela (abajo). Guardián idaEsperaVerificacionVuelta.
+    if (x.opEstado === "confirmed" && x.kind === "leg" && suyo?.seq === 2 && suyo.s === "scheduled" && uno && (uno.s === "scheduled" || uno.s === "waiting_counterpart")
+        && (await c.query(`select 1 from leg_charges where leg_id = $1::bigint and kind = 'leg' and status = 'held'`, [uno.id])).rowCount
+        && (await c.query(`select 1 from leg_charges where leg_id = $1::bigint and kind = 'leg' and status = 'held'`, [suyo.id])).rowCount === 0) {
+      const vuelta = suyo.id;
+      await c.query(`select (tramo_mover($1::bigint, 'cancelled', null, 'system', null, $2)).id`, [vuelta, NOTA_VUELTA]);
+      return { que: "vuelta_cancelada", tramo: vuelta, op: k.op, uid: x.uid, numero: x.numero };
+    }
     if (x.opEstado === "confirmed" && uno && (uno.s === "scheduled" || uno.s === "waiting_counterpart") && L.every((l) => l.s === "scheduled" || l.s === "waiting_counterpart" || l.s === "cancelled")) {
       for (const t of L) {
         // Cancelar la ida cancela sola la vuelta programada (el trigger de 0270): se vuelve a mirar cada una.
