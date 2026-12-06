@@ -866,7 +866,8 @@ export type Consulta = { ok: false } | { ok: true; hallado: Hallado | null } | {
 // 9w-12 · Y el dinero del repartidor: la retención de un tramo y la transferencia de un pago (REF_OK); la devolución de un tramo y la reversión de un pago
 // fallido (REF_DEV). El payout de un pago, buscarPayout.
 const REF_OK = /^(subscription_charges|offsession_charges|event_settlements|hold_renewals|leg_charges|driver_payouts):\d{1,18}$/;
-const REF_DEV = /^(gateway_refunds|refunds|event_settlement_reversals|sponsorship_refunds|leg_charge_refunds|driver_payout_reversals):\d{1,18}$/;
+// 9w-12n1 · Y la reversión de una transferencia que sobró de un pago a un repartidor con varias en Stripe (driver_payout_extra_reversals).
+const REF_DEV = /^(gateway_refunds|refunds|event_settlement_reversals|sponsorship_refunds|leg_charge_refunds|driver_payout_reversals|driver_payout_extra_reversals):\d{1,18}$/;
 function estadoCobro(st: string): Hallado["estado"] {
   if (st === "succeeded") return "hecho";
   if (st === "canceled" || st === "failed" || st === "requires_payment_method") return "fallido";

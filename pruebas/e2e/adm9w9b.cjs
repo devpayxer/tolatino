@@ -226,6 +226,11 @@ async function parteB() {
     const m3 = await mandaoCon(indep);
     como(SOLO_VER);
     ok(!(await ACC.tramoQuitar(m3.leg, 'Sin permiso')).ok && await estado(m3.leg) === 'accepted', 'sin «Transacciones › aprobar» no se quita');
+    // 9w-12n1 · «Revertir lo que sobra» (el pago con varias transferencias en Stripe): el permiso y la entrada, antes de tocar nada (lo demás, din9w12n1).
+    ok(!(await ACC.repRevertirVarios('1', 'Sin permiso de dinero')).ok, 'sin «Transacciones › aprobar» no se revierte lo que sobra de un pago');
+    como(S);
+    ok(/ya no está/.test((await ACC.repRevertirVarios('1 or 1=1', 'Entrada rara')).mensaje ?? ''), '«Revertir lo que sobra» con un id raro no llega al servidor de dinero');
+    como(SOLO_VER);
     como({ ...S, cities: ['alw'] });
     ok(!(await ACC.tramoQuitar(m3.leg, 'Otra ciudad')).ok && await estado(m3.leg) === 'accepted', 'otra ciudad no lo quita');
     como({ ...S, id: pide });

@@ -144,3 +144,17 @@ export async function antDecidir(id: string, decision: string, motivo: string): 
   listo();
   return { ok: true, mensaje: E2("Decidido. Quedó en la auditoría.", "Decided. It’s in the audit log.") };
 }
+
+/* 9w-12n1 · «Revertir lo que sobra» de un pago a un repartidor con varias transferencias en Stripe (Repartidores › Pagos y costos). Mismo permiso que el
+   resto del dinero (Transacciones › aprobar), con su nota. Aquí no entra ningún id de Stripe ni monto: el servidor vuelve a preguntar a Stripe y decide
+   cuál vale y qué se revierte (lib/revision-pasarela.ts › revertirVarios); su persona lo decide otra persona del equipo. */
+export async function repRevertirVarios(pago: string, nota: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no decide sobre dinero.", "Your role doesn't decide on money."));
+  if (!ID.test(String(pago ?? ""))) return no(E2("Ese pago ya no está.", "That payout is no longer there."));
+  const r = await (await import("@/lib/revision-pasarela")).revertirVarios(s, String(pago), String(nota ?? ""), E2);
+  if (!r.ok) return no(r.msg);
+  listo();
+  return { ok: true, mensaje: r.msg };
+}

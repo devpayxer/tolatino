@@ -9,7 +9,8 @@ import { useState } from "react";
 import type { ExpedienteTramo as ExpedienteT } from "@/lib/admin-disputas";
 import type { AntecedenteFila, CadaSemana, CobroDia, CorridaSemana, Costos, Envio, FilaCadaSemana, FilaEnvio, PagoFallido, TramoAdmin } from "@/lib/admin-reparto-9w";
 import type { DocPorRevisar } from "@/lib/repartidor-papeles";
-import { antDecidir, lkRevocar, papelEnlace, papelRevisar, repDevolver, tramoQuitar } from "./acciones-reparto";
+import { antDecidir, lkRevocar, papelEnlace, papelRevisar, repDevolver, repRevertirVarios, tramoQuitar } from "./acciones-reparto";
+import type { PagoVarios, RevVarios } from "@/lib/revision-pasarela";
 import type { FilaAlerta } from "@/lib/dinero-alertas";
 import { alertaNota, alertaPreguntar } from "./acciones-conciliacion";
 import { CONSULTA } from "./Planes";
@@ -267,7 +268,7 @@ export function ExpedienteDisputa({ x }: { x: ExpedienteT }) {
 const ATASCO = (E2: EF, a: FilaAlerta): string => /^leg_charge_refunds:/.test(a.sujeto) ? E2("Devolución de un tramo sin cerrar", "Leg refund not closed")
   : /^driver_payout_reversals:/.test(a.sujeto) ? E2("Reversión de un pago fallido sin cerrar", "Failed payout reversal not closed")
   : /^driver_payouts:/.test(a.sujeto) ? E2("Pago a un repartidor sin salir", "Driver payout not sent out") : E2("Cobro de un tramo sin respuesta de Stripe", "Leg charge with no answer from Stripe");
-export function PagosYCostos({ fallidos, mas = null, despues = null, enCamino, costos, puedeConfig, ciu = {}, corridas = [], cobros = [], masCorridas = null, masCobros = null, cursores = { corridas: null, cobros: null }, atascos = [], masAtascos = null, dinero = false }: { fallidos: PagoFallido[]; mas?: string | null; despues?: string | null; enCamino: number; costos: Costos | null; puedeConfig: boolean; ciu?: Ciu; corridas?: CorridaSemana[]; cobros?: CobroDia[]; masCorridas?: string | null; masCobros?: string | null; cursores?: { corridas: string | null; cobros: string | null }; atascos?: FilaAlerta[]; masAtascos?: string | null; dinero?: boolean }) {
+export function PagosYCostos({ fallidos, mas = null, despues = null, enCamino, costos, puedeConfig, ciu = {}, corridas = [], cobros = [], masCorridas = null, masCobros = null, cursores = { corridas: null, cobros: null }, atascos = [], masAtascos = null, dinero = false, varios = { pagos: [], reversiones: [] } }: { fallidos: PagoFallido[]; mas?: string | null; despues?: string | null; enCamino: number; costos: Costos | null; puedeConfig: boolean; ciu?: Ciu; corridas?: CorridaSemana[]; cobros?: CobroDia[]; masCorridas?: string | null; masCobros?: string | null; cursores?: { corridas: string | null; cobros: string | null }; atascos?: FilaAlerta[]; masAtascos?: string | null; dinero?: boolean; varios?: { pagos: PagoVarios[]; reversiones: RevVarios[] } }) {
   const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", CO = CONSULTA(E2);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
@@ -335,6 +336,23 @@ export function PagosYCostos({ fallidos, mas = null, despues = null, enCamino, c
     ] : undefined })) }
     : { type: "empty", icon: "check", t: E2("Nada espera a Stripe", "Nothing is waiting on Stripe"), s: E2("Una devolución, una reversión, un pago o un cobro de tramo que Stripe no cierra solo sale aquí con lo que el servidor ofrece hacer.", "A refund, reversal, payout or leg charge that Stripe doesn’t close by itself shows here with what the server offers to do.") });
   if (masAtascos) B.push({ type: "acts", items: [{ l: E2("Ver todas en Ingresos", "See all in Revenue"), v: "secondary", onClick: () => router.push("/admin/planes?tab=ing") }] });
+  // 9w-12n1 · El pago con varias transferencias en Stripe: «Revertir lo que sobra» (solo si quien mira aprueba dinero y no es su persona). La pantalla no
+  // manda ningún id de Stripe ni monto: el servidor vuelve a preguntar y decide cuál vale (revision-pasarela › revertirVarios). Y lo que sobró que no cerró.
+  if (varios.pagos.length || varios.reversiones.length) {
+    B.push({ type: "group", k: E2("PAGOS CON VARIAS TRANSFERENCIAS", "PAYOUTS WITH SEVERAL TRANSFERS") });
+    B.push({ type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: [
+      ...varios.pagos.map((p): Fila => ({ key: `v${p.pago}`, icon: "warning", t: `${E2("Pago a un repartidor", "Driver payout")} ${p.pago} · ${money(p.monto)}`,
+        s: [E2(`Stripe tiene ${p.n} transferencias para este pago`, `Stripe has ${p.n} transfers for this payout`), p.hallados.map((h) => `${h.id} ${money(h.centavos)}`).join(", "),
+          `${E2("Última consulta a Stripe", "Last Stripe query")} (${cuandoDlv(p.consulta, en)})`, p.suya ? E2("Es de tu cuenta: lo decide otra persona del equipo", "It’s your account: another team member decides") : null, ciudadDe(ciu, p.ciudad)].filter(Boolean).join(" · "),
+        tag: E2("VARIAS", "SEVERAL"), tone: "danger", chev: false,
+        acts: dinero && !p.suya ? [{ l: E2("Revertir lo que sobra", "Reverse the extra"), v: "secondary", onClick: () => setConf({ titulo: E2("Revertir lo que sobra", "Reverse the extra"), cta: E2("Revertir lo que sobra", "Reverse the extra"), peligro: true,
+          sub: E2("El servidor vuelve a preguntar a Stripe: el pago sigue con la primera transferencia del monto del pago y cada una de las demás se revierte entera. Si Stripe ya no dice lo mismo, no cambia nada. Tu nota queda en la auditoría.", "The server asks Stripe again: the payout goes on with the first transfer for the payout amount and each of the others is fully reversed. If Stripe no longer says the same, nothing changes. Your note stays in the audit log."),
+          plantillas: [E2("La transferencia salió dos veces; reviso la alerta de hoy.", "The transfer went out twice; I’m reviewing today’s alert.")], nota: "interna", hacer: (m) => repRevertirVarios(p.pago, m) }) }] : undefined })),
+      ...varios.reversiones.map((r): Fila => ({ key: `x${r.id}`, icon: "dollar", t: `${E2("Reversión de lo que sobró", "Reversal of the extra")} · ${money(r.monto)}`,
+        s: [`${r.tr} · ${E2("pago", "payout")} ${r.pago}`, r.st === "failed" ? E2(`Stripe dijo que no (${r.err ?? "sin código"}): míralo en Stripe`, `Stripe said no (${r.err ?? "no code"}): check it in Stripe`) : E2("Stripe no ha contestado: el barrido la termina con la misma llave", "Stripe hasn’t answered: the sweep finishes it with the same key"), cuandoDlv(r.at, en), ciudadDe(ciu, r.ciudad)].filter(Boolean).join(" · "),
+        tag: r.st === "failed" ? E2("NO SALIÓ", "NOT DONE") : E2("EN CAMINO", "ON THE WAY"), tone: r.st === "failed" ? "danger" : "action", chev: false })),
+    ] });
+  }
   if (atascos.length && !dinero) B.push({ type: "note", tone: "info", icon: "lock", t: E2("Tu rol ve lo que espera a Stripe, pero no le pregunta ni lo resuelve: eso lo hace quien aprueba el dinero.", "Your role sees what is waiting on Stripe but doesn’t ask or resolve it: whoever approves money does.") });
   return <Marco conf={conf} setConf={setConf} eyebrow={E2("OPERAR · ADM-DLV", "OPERATE · ADM-DLV")} titulo={E2("Pagos y costos", "Payouts and costs")} onDone={hecho} toast={toast} desk={desk}><PanelBloques bloques={B} h1={desk ? 26 : 22} /></Marco>;
 }
