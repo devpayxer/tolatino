@@ -213,7 +213,10 @@ const t0 = Date.now();
 
     console.log('\n5. «Ganaste» cuadra a $0.00: entrega con propina y vuelta');
     // (a) La entrega del punto 3 (viaje cobrado al «Recogí» + propina después de contestar). (b) Un Mandao con vuelta que nadie recibió (9w-12h1).
-    const { r: m5 } = await pedir(pide, base(pide, rosa, dir, { vuelta: true, propinaCents: 200 }));
+    // Otro contacto: a Rosa ya le llegaron los links de las entregas de arriba y el tope por número (como mucho 10 al día) no se sube más.
+    const lola = await contacto(pide, 'Lola Vuelta');
+    const { r: m5 } = await pedir(pide, base(pide, lola, dir, { vuelta: true, propinaCents: 200 }));
+    if (!m5.ok) throw new Error(`pedir: ${m5.msg.es}`);
     const [a5] = await legs(m5.numero);
     const rep = (u) => ({ userId: u, papel: 'driver' });
     const a = await X.asignar(a5.id, otroRep); if (!a.ok) throw new Error(`asignar: ${a.msg.es}`);

@@ -56,7 +56,7 @@ async function mandar(d, num, fee, gov, extra) {
   await clic(m.getByRole('checkbox', { name: 'Traducción certificada' }));
   await verV(m.getByText('$800').first());
   await clic(m.getByRole('button', { name: 'Aceptar y contratar' }));
-  ok(await espera(() => sql(`select t.status || '|' || (t.accepted_ip = '203.0.113.7'::inet)::text || '|' || array_to_string(t.accepted_extras, ',') || '|' || o.status_detail || '|' || o.total_cents from written_totals t join operations o on o.id = t.operation_id where t.operation_id = ${O1}`), 'accepted|true|0|hired|33500') === 'accepted|true|0|hired|33500', 'aceptado con el extra: acuerdo con IP; lo que se paga a la oficina $335 (honorario − crédito + extra; el gobierno aparte)');
+  ok(await espera(() => sql(`select t.status || '|' || (t.accepted_ip = '203.0.113.7')::text || '|' || array_to_string(t.accepted_extras, ',') || '|' || o.status_detail || '|' || o.total_cents from written_totals t join operations o on o.id = t.operation_id where t.operation_id = ${O1}`), 'accepted|true|0|hired|33500') === 'accepted|true|0|hired|33500', 'aceptado con el extra: acuerdo con IP; lo que se paga a la oficina $335 (honorario − crédito + extra; el gobierno aparte)');
   let inmutable = false; try { sql(`update written_totals set total_cents = 1 where operation_id = ${O1}`); } catch { inmutable = true; }
   ok(inmutable, 'el total aceptado no se puede cambiar (la base lo impide)');
   ok((await espera(() => sql(`select count(*) from notifications where ref_id = '${N1}' and tpl = 'biz_pro_ok'`), '1')) === '1', 'la oficina sabe que contrataron');
