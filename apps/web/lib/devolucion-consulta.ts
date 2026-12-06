@@ -110,12 +110,12 @@ export async function preguntarViejas(boletos: boolean): Promise<number> {
 export type AMano = { sigue: true } | { sigue: false; ok: boolean; msg: string };
 /* 9t8 · También la devolución de lo no usado de un patrocinio (refund_stuck con sujeto 'sponsorship_refunds:<id>'; lib/patrocinio.ts), en camino o
    rechazada por Stripe; con la misma regla. */
-export async function antesDeAMano(s: Staff, alerta: string, kind: string, sujeto: string, nota: string): Promise<AMano> {
+export async function antesDeAMano(s: Staff, alerta: string, kind: string, sujeto: string, nota: string, E2: (a: string, b: string) => string = (a) => a): Promise<AMano> {
   const pat = kind === "refund_stuck" ? /^sponsorship_refunds:(\d{1,18})$/.exec(sujeto) : null;
   // 9w-12 · La devolución de un tramo y la reversión de un pago fallido de un repartidor (lib/repartidor-dinero.ts), con la misma regla.
   // 9w-12p2 · También desde la gateway_review de esa reversión (Stripe con varias para ella): la misma regla.
   const drv = kind === "refund_stuck" ? /^leg_charge_refunds:(\d{1,18})$/.exec(sujeto) : kind === "transfer_reversal_stuck" || kind === "gateway_review" ? /^driver_payout_reversals:(\d{1,18})$/.exec(sujeto) : null;
-  if (!pat && !drv && !/^\d{1,18}$/.test(sujeto)) return { sigue: false, ok: false, msg: "Esta alerta no tiene camino manual." };
+  if (!pat && !drv && !/^\d{1,18}$/.test(sujeto)) return { sigue: false, ok: false, msg: E2("Esta alerta no tiene camino manual.", "This alert has no manual path.") };
   const K = await import("./consulta-pasarela");
   const { auditar } = await import("./admin");
   const o: import("./consulta-pasarela").Origen = { origen: "equipo", staff: s.id, alGuardar: (c) => auditar(c, { actor: s.id, action: "dinero.alerta.preguntar", targetKind: "money_alert", targetId: alerta,
@@ -127,43 +127,43 @@ export async function antesDeAMano(s: Staff, alerta: string, kind: string, sujet
   if (drv) {
     const RD = await import("./repartidor-dinero");
     const r = await RD.dineroParaConsulta(tablaDrv, drv[1]!);
-    if (!r) return { sigue: false, ok: false, msg: "Ya no está pendiente: Stripe la hizo o ya se resolvió a mano." };
+    if (!r) return { sigue: false, ok: false, msg: E2("Ya no está pendiente: Stripe la hizo o ya se resolvió a mano.", "It’s no longer pending: Stripe did it or it was already resolved by hand.") };
     resultado = await K.consultar({ tabla: tablaDrv, id: drv[1]!, monto: r.amt, ciudad: r.city, negocio: null, medio: tablaDrv === "leg_charge_refunds" ? "refund" : "reversal", objeto: r.obj }, o, det);
     cerrar = (x) => RD.cerrarDineroPorConsulta(tablaDrv, drv[1]!, x);
   } else if (pat) {
     const PD = await import("./patrocinio");
     const r = await PD.patParaConsulta(pat[1]!);
-    if (!r) return { sigue: false, ok: false, msg: "Ya está hecha o ya se resolvió a mano." };
+    if (!r) return { sigue: false, ok: false, msg: E2("Ya está hecha o ya se resolvió a mano.", "It’s already done or was already resolved by hand.") };
     resultado = await K.consultar({ tabla: "sponsorship_refunds", id: r.id, monto: r.amt, ciudad: r.city, negocio: r.biz, medio: "refund", objeto: r.pi }, o);
     cerrar = async (x) => r.st === "pending" && (await PD.cerrarPatPorConsulta(r.id, x));
   } else if (kind === "refund_stuck") {
     const r = await leer(sujeto);
-    if (!r || r.st !== "pending" || r.mano) return { sigue: false, ok: false, msg: "Ya no está pendiente: Stripe la hizo o ya se resolvió a mano." };
+    if (!r || r.st !== "pending" || r.mano) return { sigue: false, ok: false, msg: E2("Ya no está pendiente: Stripe la hizo o ya se resolvió a mano.", "It’s no longer pending: Stripe did it or it was already resolved by hand.") };
     resultado = await K.consultar({ tabla: "refunds", id: r.id, monto: r.amt, ciudad: r.city, negocio: r.biz, medio: "refund", objeto: r.pi }, o);
     cerrar = async (x) => (r.boletos ? (await import("./boletos-despues")).cerrarDevolucionBoletos(r.id, x, true) : (await import("./cobros")).cerrarDevolucionPago(r.id, x, undefined, true).then((y) => y.ok));
   } else if (kind === "transfer_reversal_stuck") {
     const L = await import("./evt-liquidacion");
     const r = await L.reversionParaConsulta(sujeto);
-    if (!r) return { sigue: false, ok: false, msg: "Ya no está pendiente: Stripe la hizo o ya se resolvió a mano." };
+    if (!r) return { sigue: false, ok: false, msg: E2("Ya no está pendiente: Stripe la hizo o ya se resolvió a mano.", "It’s no longer pending: Stripe did it or it was already resolved by hand.") };
     resultado = await K.consultar({ tabla: "event_settlement_reversals", id: sujeto, monto: r.amt, ciudad: r.city, negocio: r.biz, medio: "reversal", objeto: r.tr }, o);
     cerrar = (x) => L.cerrarReversionPorConsulta(sujeto, x);
   } else if (kind === "extra_refund_stuck") {
     const RV = await import("./revision-pasarela");
     const g = await RV.sobraParaConsulta(sujeto);
-    if (!g) return { sigue: false, ok: false, msg: "Ya está hecha o ya se resolvió a mano." };
+    if (!g) return { sigue: false, ok: false, msg: E2("Ya está hecha o ya se resolvió a mano.", "It’s already done or was already resolved by hand.") };
     resultado = await K.consultar({ tabla: "gateway_refunds", id: sujeto, monto: g.monto, ciudad: g.ciudad, negocio: g.biz, medio: g.medio, objeto: g.stripe }, o);
     cerrar = async (x) => g.st === "pending" && (await RV.cerrarSobraPorConsulta(sujeto, x));
-  } else return { sigue: false, ok: false, msg: "Esta alerta no tiene camino manual." };
-  if (resultado === "sin_respuesta") return { sigue: false, ok: false, msg: "Stripe no contestó la consulta: no se cambió nada. Prueba en un momento." };
-  if (resultado === "en_curso") return { sigue: false, ok: false, msg: "Stripe la tiene en curso: espera a que termine (se cierra sola) y vuelve a intentarlo." };
+  } else return { sigue: false, ok: false, msg: E2("Esta alerta no tiene camino manual.", "This alert has no manual path.") };
+  if (resultado === "sin_respuesta") return { sigue: false, ok: false, msg: E2("Stripe no contestó la consulta: no se cambió nada. Prueba en un momento.", "Stripe didn’t answer the query: nothing was changed. Try again in a moment.") };
+  if (resultado === "en_curso") return { sigue: false, ok: false, msg: E2("Stripe la tiene en curso: espera a que termine (se cierra sola) y vuelve a intentarlo.", "Stripe has it in progress: wait for it to finish (it closes by itself) and try again.") };
   // 9w-12p2 · El dinero del repartidor no tiene «Elegir cuál vale» (su gateway_review solo dice «míralo en Stripe»). Con varias: si alguna va en curso, se
   // espera; si alguna salió, NO se resuelve a mano (el dinero se contaría dos veces): se mira en Stripe; solo si TODAS fallaron sigue a mano con su nota.
   // La base lo vuelve a imponer con la última consulta anotada (dinero_a_mano_mira_stripe, 0307). Guardián resueltaNoSueltaLoRetenido.
-  if (resultado === "varios" && !drv) return { sigue: false, ok: false, msg: "Stripe tiene más de una para esta intención: decide en su alerta «Lo que dijo Stripe no se cierra solo» (Elegir cuál vale)." };
+  if (resultado === "varios" && !drv) return { sigue: false, ok: false, msg: E2("Stripe tiene más de una para esta intención: decide en su alerta «Lo que dijo Stripe no se cierra solo» (Elegir cuál vale).", "Stripe has more than one for this intent: decide in its alert “What Stripe said doesn’t close by itself” (Choose which one counts).") };
   if (resultado === "varios") {
     const curso = det.hallados.find((h) => h.estado === "en_curso"), hecha = det.hallados.find((h) => h.estado === "hecho");
-    if (curso) return { sigue: false, ok: false, msg: `Stripe tiene varias y una va en curso (${curso.id}): espera a que termine y vuelve a intentarlo. No se cambió nada.` };
-    if (hecha || !det.hallados.length || det.hallados.some((h) => h.estado !== "fallido")) return { sigue: false, ok: false, msg: `Stripe ya hizo una${hecha ? ` (${hecha.id})` : ""}: míralo en Stripe. No se marca a mano (el dinero se contaría dos veces).` };
+    if (curso) return { sigue: false, ok: false, msg: E2(`Stripe tiene varias y una va en curso (${curso.id}): espera a que termine y vuelve a intentarlo. No se cambió nada.`, `Stripe has several and one is in progress (${curso.id}): wait for it to finish and try again. Nothing was changed.`) };
+    if (hecha || !det.hallados.length || det.hallados.some((h) => h.estado !== "fallido")) return { sigue: false, ok: false, msg: E2(`Stripe ya hizo una${hecha ? ` (${hecha.id})` : ""}: míralo en Stripe. No se marca a mano (el dinero se contaría dos veces).`, `Stripe already made one${hecha ? ` (${hecha.id})` : ""}: check it in Stripe. It is not marked by hand (the money would be counted twice).`) };
     return { sigue: true as const };
   }
   if (resultado === "hecho") {
@@ -172,8 +172,8 @@ export async function antesDeAMano(s: Staff, alerta: string, kind: string, sujet
     // La alerta se cierra en el acto, como con «Preguntar a Stripe ahora» (antes seguía abierta hasta el siguiente barrido: quien acababa de leer «se
     // cerró como hecha» la seguía viendo como atascada, con sus botones).
     if (hecha) await K.cerrarAlertaSola(kind as "refund_stuck" | "transfer_reversal_stuck" | "extra_refund_stuck", sujeto, { es: `Cerrada sola: al ir a resolverla a mano, Stripe dijo que sí salió (${v!.stripe}).`, en: `Closed by itself: when resolving it by hand, Stripe said it did go through (${v!.stripe}).` }).catch(() => false);
-    return { sigue: false, ok: hecha, msg: hecha ? `Stripe dice que sí salió (${v!.stripe}): se cerró como hecha, una vez, y la alerta se cierra sola. No se marca a mano.`
-      : `Stripe dice que sí salió${v?.stripe ? ` (${v.stripe})` : ""}: no se marca a mano. Míralo en Stripe.` };
+    return { sigue: false, ok: hecha, msg: hecha ? E2(`Stripe dice que sí salió (${v!.stripe}): se cerró como hecha, una vez, y la alerta se cierra sola. No se marca a mano.`, `Stripe says it did go through (${v!.stripe}): it was closed as done, once, and the alert closes by itself. It is not marked by hand.`)
+      : E2(`Stripe dice que sí salió${v?.stripe ? ` (${v.stripe})` : ""}: no se marca a mano. Míralo en Stripe.`, `Stripe says it did go through${v?.stripe ? ` (${v.stripe})` : ""}: it is not marked by hand. Check it in Stripe.`) };
   }
   return { sigue: true };
 }

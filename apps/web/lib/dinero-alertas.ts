@@ -395,15 +395,15 @@ export async function preguntarPorAlerta(s: Staff, id: string, nota: string): Pr
    deja de reintentarla). Solo inserción + la auditoría; lo llama la acción con permiso (tx:aprobar). Ninguna sobre el dinero de un negocio suyo (0260, N3). */
 export async function notaAlerta(s: Staff, id: string, accion: "me_hago_cargo" | "resuelta" | "reabierta" | "resuelta_a_mano", nota: string, E2: (a: string, b: string) => string = (a) => a): Promise<{ ok: true; msg?: string } | { ok: false; msg: string }> {
   const n = nota.trim().slice(0, 500);
-  if (n.length < 4) return { ok: false, msg: "Escribe la nota (mínimo 4 letras)." };
-  if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: "Esa alerta no existe." };
+  if (n.length < 4) return { ok: false, msg: E2("Escribe la nota (mínimo 4 letras).", "Write the note (at least 4 letters).") };
+  if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: E2("Esa alerta no existe.", "That alert doesn’t exist.") };
   // 30 nov (0260 · revisión de Fable, M3) · El negocio de la alerta y el del dinero detrás (el pago de una devolución, la liquidación de una reversión, lo
   // que sobró, el patrocinio): lo de su propio negocio lo decide otra persona del equipo. (N3, 30 nov) Con TODA acción: también «Me hago cargo» (la dejaría
   // «con dueño» a su nombre y el resto del equipo dejaría de mirarla, como no se «toma» un caso suyo en Colas) y «Reabrir». Guardián equipoNoActuaSobreSuNegocio.
   const a = (await db().query<{ kind: TipoAlerta; sujeto: string; city: string | null; negocio: string | null; negocio_dinero: string | null }>(
     `select a.kind, a.subject_id as sujeto, a.city_id as city, a.business_id as negocio, ${NEGOCIO_DEL_DINERO} as negocio_dinero
        from money_alerts a where a.id = $2::bigint and ${CIUD}`, [s.cities, id])).rows[0];
-  if (!a) return { ok: false, msg: "Esa alerta no existe (o no es de tus ciudades)." };
+  if (!a) return { ok: false, msg: E2("Esa alerta no existe (o no es de tus ciudades).", "That alert doesn’t exist (or isn’t in your cities).") };
   // (Revisión de Fable de 33cd4d9, P1) La única salida sobre lo suyo: si la tiene «con dueño» a su nombre (la última nota es su «Me hago cargo»), la suelta
   // con «Reabrir» (como «Soltar» en Colas); nada más. Guardián equipoNoActuaSobreSuNegocio.
   if (accion !== "reabierta" || !(await aSuNombre(db(), "alerta", id, s.id))) {
@@ -421,19 +421,19 @@ export async function notaAlerta(s: Staff, id: string, accion: "me_hago_cargo" |
     const q = a.kind === "refund_stuck" ? `select c.payer_user::text as p, c.driver_user::text as d from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.id = $1::bigint`
       : `select d.user_id::text as p, null::text as d from driver_payout_reversals v join driver_payouts d on d.id = v.payout_id where v.id = $1::bigint`;
     const u = (await db().query<{ p: string | null; d: string | null }>(q, [sid])).rows[0];
-    if (!u) return { ok: false, msg: "Esa alerta ya no tiene su dinero." };
+    if (!u) return { ok: false, msg: E2("Esa alerta ya no tiene su dinero.", "That alert no longer has its money.") };
     if (await esSuPersona(db(), s.id, u.p, u.d)) return { ok: false, msg: E2("Ese dinero es tuyo (o de una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money is yours (or belongs to an account merged with yours): another team member decides it.") };
   }
-  if (accion === "resuelta_a_mano" && ((a.kind !== "refund_stuck" && a.kind !== "transfer_reversal_stuck" && !(a.kind === "gateway_review" && drv) && a.kind !== "extra_refund_stuck") || !/^\d{1,18}$/.test(sid))) return { ok: false, msg: "Esta alerta no tiene camino manual." };
+  if (accion === "resuelta_a_mano" && ((a.kind !== "refund_stuck" && a.kind !== "transfer_reversal_stuck" && !(a.kind === "gateway_review" && drv) && a.kind !== "extra_refund_stuck") || !/^\d{1,18}$/.test(sid))) return { ok: false, msg: E2("Esta alerta no tiene camino manual.", "This alert has no manual path.") };
   // 9t7 · «Resolver a mano» le pregunta ANTES a la pasarela (fuera de la transacción, anotada con quien la pidió): si Stripe dice que salió, se cierra como
   // hecha y no se marca a mano; si no contesta (o la tiene en curso, o tiene varias), no cambia nada. Lo decide el servidor, nunca la pantalla.
   if (accion === "resuelta_a_mano") {
-    const pre = await (await import("./devolucion-consulta")).antesDeAMano(s, id, a.kind, a.sujeto, n);
+    const pre = await (await import("./devolucion-consulta")).antesDeAMano(s, id, a.kind, a.sujeto, n, E2);
     if (!pre.sigue) return pre.ok ? { ok: true, msg: pre.msg } : { ok: false, msg: pre.msg };
   }
   // 9t6 · Una gateway_review que todavía se puede decidir no se marca «resuelta» sin decidir: la intención seguiría en camino y bloqueando al objeto.
   if (accion === "resuelta" && a.kind === "gateway_review" && (await opcionesDeAlertas([{ id, sujeto: a.sujeto }])).has(id))
-    return { ok: false, msg: "Esta alerta se cierra con «Elegir cuál vale»: si solo se marca resuelta, la intención sigue en camino." };
+    return { ok: false, msg: E2("Esta alerta se cierra con «Elegir cuál vale»: si solo se marca resuelta, la intención sigue en camino.", "This alert closes with “Choose which one counts”: if it’s only marked resolved, the intent stays in flight.") };
   // (Revisión de Fable de 4481db6, 1) Como gateway_review: una refund_failed de boletos sin resolver no se marca «resuelta» a secas (el martes del
   // organizador seguiría retenido para siempre y sin botones): se cierra con «Devolver otra vez» o «Devuelta por fuera». Guardián martesMiraFallidas.
   if (accion === "resuelta" && a.kind === "refund_failed" && /^\d{1,18}$/.test(a.sujeto)
@@ -454,7 +454,7 @@ export async function notaAlerta(s: Staff, id: string, accion: "me_hago_cargo" |
       // 9w-12o2 · Y la reversión de un pago de repartidor que Stripe rechazó (0305: la base lo deja).
       const est = t === "gateway_refunds" || t === "sponsorship_refunds" ? "status in ('pending', 'failed')" : t === "driver_payout_reversals" ? "status in ('pending', 'failed')" : "status = 'pending'";
       const u = await c.query(`update ${t} set manual_at = now(), manual_by = $2::uuid, manual_note = $3::text where id = $1::bigint and ${est} and manual_at is null`, [sid, s.id, n]);
-      if (!u.rowCount) return "Ya no está pendiente: Stripe la hizo o ya se resolvió a mano.";
+      if (!u.rowCount) return E2("Ya no está pendiente: Stripe la hizo o ya se resolvió a mano.", "It’s no longer pending: Stripe did it or it was already resolved by hand.");
     }
     await c.query(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, $2::text, $3::uuid, $4::text)`, [id, accion, s.id, n]);
     await auditar(c, { actor: s.id, action: `dinero.alerta.${accion}`, targetKind: "money_alert", targetId: id, city: a.city,
@@ -462,12 +462,12 @@ export async function notaAlerta(s: Staff, id: string, accion: "me_hago_cargo" |
     return "ok";
   }).catch((e: unknown) => {
     // 0209 · Ya se devolvió otra vez (o ya no está pendiente): la base no deja marcarla a mano; se dice, sin cambiar nada.
-    if (/otra_vez_a_mano|dinero_a_mano: solo lo que sigue pendiente/.test(String((e as Error)?.message ?? ""))) return "Ya no está pendiente: se devolvió otra vez desde su alerta o Stripe la cerró. No se cambió nada.";
-    if (/dinero_a_mano_reciente/.test(String((e as Error)?.message ?? ""))) return `Se mandó a Stripe hace menos de ${MINUTOS_ENVIO_MANO} minutos y puede no verse todavía: espera y vuelve a intentarlo. No se cambió nada.`;
+    if (/otra_vez_a_mano|dinero_a_mano: solo lo que sigue pendiente/.test(String((e as Error)?.message ?? ""))) return E2("Ya no está pendiente: se devolvió otra vez desde su alerta o Stripe la cerró. No se cambió nada.", "It’s no longer pending: it was refunded again from its alert or Stripe closed it. Nothing was changed.");
+    if (/dinero_a_mano_reciente/.test(String((e as Error)?.message ?? ""))) return E2(`Se mandó a Stripe hace menos de ${MINUTOS_ENVIO_MANO} minutos y puede no verse todavía: espera y vuelve a intentarlo. No se cambió nada.`, `It was sent to Stripe less than ${MINUTOS_ENVIO_MANO} minutes ago and may not show yet: wait and try again. Nothing was changed.`);
     // 9w-12p2 (0307) · Entre la pregunta de arriba y la nota, la reversión volvió a quedar pendiente o fallida: la base no deja la nota.
     if (/dinero_alerta_retiene/.test(String((e as Error)?.message ?? ""))) return RETIENE(E2);
     // 9w-12p2 (0307, revisión de Sonnet de 81856180) · Stripe tiene varias y alguna salió o va en curso: no se resuelve a mano.
-    if (/dinero_a_mano_stripe/.test(String((e as Error)?.message ?? ""))) return "Stripe tiene varias para esta intención y una salió o va en curso: míralo en Stripe. No se marca a mano (el dinero se contaría dos veces).";
+    if (/dinero_a_mano_stripe/.test(String((e as Error)?.message ?? ""))) return E2("Stripe tiene varias para esta intención y una salió o va en curso: míralo en Stripe. No se marca a mano (el dinero se contaría dos veces).", "Stripe has several for this intent and one went through or is in progress: check it in Stripe. It is not marked by hand (the money would be counted twice).");
     throw e;
   });
   return r === "ok" ? { ok: true } : { ok: false, msg: r };
