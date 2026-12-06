@@ -21,12 +21,18 @@ const casos = [
   [G, CS, '"mandao_semana_pausa" : "mandao_semana_fin"', '"mandao_semana_no" : "mandao_semana_no"', 'el aviso del «Cada semana» usa la plantilla que dice «no se te cobró» y lleva motivo'],
   [G, CS, '{ que: { es: String(x.aviso.que ?? "").slice(0, 80) || "tu Mandao"', '{ motivo: m, que: { es: String(x.aviso.que ?? "").slice(0, 80) || "tu Mandao"', 'el aviso lleva el motivo interno del equipo'],
   [G, MG, 'Si tienes dudas, escríbenos desde Soporte.","en":"Our team paused', '{motivo}","en":"Our team paused', 'la plantilla de pausa lleva {motivo}'],
-  [G, TR, 'm.rated_driver = $1::uuid and m.stars is not null order by', 'm.rated_driver = $1::uuid and m.stars is not null and m.note is not null order by', 'la calificación del repartidor lee la nota escrita'],
-  [G, TR, "from mandao_orders m where m.rated_driver = $1::uuid and m.stars is not null`, [userId])", "from mandao_orders m where m.stars is not null`, [userId])", 'el promedio del repartidor es el de todos'],
   [G, PG, 'calif={calif}', '', 'la página no pasa la calificación'],
   [G, TB, 'if (!a.soltando && !a.negando) B.push({ type: "acts", items: [{ l: E2("Soltar este viaje"', 'if (false) B.push({ type: "acts", items: [{ l: E2("Soltar este viaje"', 'sin «Soltar este viaje» en la recogida'],
   [G, MV, 's.linkOrigen.linkSms === "entregado"', 's.linkOrigen.linkSms !== "fallo"', 'la línea buena sale sin que el SMS esté confirmado'],
   [G, MA, '{s.origenLlego && !', '{false && !', 'el seguimiento no dice que le llegó el link'],
+  [G, TR, 'select m.stars::int as e, count(*)::int as n from mandao_orders m where m.rated_driver', 'select m.stars::int as e, count(*)::int as n, max(m.rated_at) as rated_at from mandao_orders m where m.rated_driver', 'la calificación del repartidor trae la fecha'],
+  [G, TR, 'group by m.stars`, [userId])', 'group by m.stars, m.operation_id`, [userId])', 'la calificación del repartidor se agrupa por Mandao (dice cuál)'],
+  [G, TR, 'n >= MIN_CALIFICACIONES ? ', 'n >= 1 ? ', 'el promedio sale con una sola calificación'],
+  [G, CB, 'Todavía no hay suficientes calificaciones', 'Todavía nada', 'sin el texto de «no hay suficientes»'],
+  [G, CB, 'B.push({ type: "rows", k: E2("CUÁNTAS DE CADA UNA"', 'c.porEstrella.forEach((x) => fecha(String(x.n), true)); B.push({ type: "rows", k: E2("CUÁNTAS DE CADA UNA"', 'la Cuenta muestra una fecha de calificación'],
+  [G, CS, ':${x.aviso.n}`', '`', 'la llave del aviso del «Cada semana» es la misma siempre'],
+  [G, MG, 'select * into l from delivery_legs where id = p_leg for update', 'select * into l from delivery_legs where id = p_leg', 'tramo_anotar_fuera sin bloquear el tramo'],
+  [G, MG, 'f.leg_id = l.id) >= 50 then return 0', 'f.leg_id = l.id) >= 5000000 then return 0', 'tramo_anotar_fuera sin tope total por tramo'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => { try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); return [false, '']; } catch (e) { const l = String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${g}]`)) ?? ''; return [!!l, l]; } };

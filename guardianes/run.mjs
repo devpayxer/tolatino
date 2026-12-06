@@ -27372,12 +27372,19 @@ const guardianes = {
       const fila = mg.slice(mg.indexOf(`('${k}'`), mg.indexOf("\n", mg.indexOf(`('${k}'`) + 200));
       if (!fila || /\{motivo\}/.test(fila) || !/"es":.*"en":/.test(fila)) falla(G, MG, 0, `la plantilla ${k}: falta o lleva {motivo}, o no está en ES y EN`);
     }
-    // (4) la calificación en la app del repartidor
+    // (4) la calificación en la app del repartidor: solo cuántas de cada estrella y el promedio desde 5; nunca número, fecha, nota ni quién
     const mc = tr.slice(tr.indexOf("export async function miCalificacion"));
-    if ((mc.match(/m\.rated_driver = \$1::uuid and m\.stars is not null/g) ?? []).length < 2) falla(G, TR, 0, "miCalificacion no lee solo las del repartidor (rated_driver = él) en el promedio y en las últimas");
-    if (/\bm\.note\b|\bm\.customer\b|\bm\.rated_by\b|requested_by/.test(mc)) falla(G, TR, 0, "miCalificacion lee la nota escrita o quién calificó (el repartidor solo ve estrellas)");
+    if (!/m\.rated_driver = \$1::uuid and m\.stars is not null group by m\.stars/.test(mc)) falla(G, TR, 0, "miCalificacion no cuenta solo las del repartidor (rated_driver = él) por estrella");
+    if (/\bm\.note\b|\bm\.customer\b|\bm\.rated_by\b|requested_by|rated_at|o\.number|operation_id/.test(mc)) falla(G, TR, 0, "miCalificacion lee la nota, quién calificó, la fecha o el número del Mandao (dirían quién calificó)");
+    if (!/n >= MIN_CALIFICACIONES \? /.test(mc) || !/MIN_CALIFICACIONES = 5/.test(tr)) falla(G, TR, 0, "miCalificacion da el promedio con menos de 5 calificaciones");
     if (!/miCalificacion\(u\.id\)/.test(pg) || !/calif=\{calif\}/.test(pg)) falla(G, PG, 0, "la página del repartidor no le pasa su calificación");
-    if (!/d\.calif/.test(cb) || /\.nota\b|conNota|\.note\b/.test(cb.slice(cb.indexOf("const c = d.calif")))) falla(G, CB, 0, "la Cuenta del repartidor no muestra su calificación, o muestra una nota");
+    const cc = cb.slice(cb.indexOf("const c = d.calif"), cb.indexOf("return B;", cb.indexOf("const c = d.calif")));
+    if (!/d\.calif/.test(cb) || /\.nota\b|conNota|\.note\b|\.numero|\.en\b|fecha\(/.test(cc)) falla(G, CB, 0, "la Cuenta del repartidor no muestra su calificación, o muestra un número, una fecha o una nota");
+    if (!/Todavía no hay suficientes calificaciones/.test(cb)) falla(G, CB, 0, "la Cuenta no dice «Todavía no hay suficientes calificaciones» con pocas");
+    // (6) la llave del aviso del «Cada semana» es única por cambio; tramo_anotar_fuera bloquea el tramo y tiene su tope total
+    if (!/semana-equipo:\$\{id\}:\$\{a\}:\$\{x\.aviso\.n\}/.test(cs) || !/audit_entries where target_kind = 'mandao_recurrence'/.test(cs)) falla(G, CS, 0, "la llave del aviso del «Cada semana» no es única por cambio (pausar, reanudar y pausar otra vez no avisaría)");
+    if (!/select \* into l from delivery_legs where id = p_leg for update/.test(mg)) falla(G, MG, 0, "tramo_anotar_fuera no bloquea el tramo antes de contar");
+    if (!/from delivery_geo_fallos f where f\.leg_id = l\.id\) >= 50 then return 0/.test(mg)) falla(G, MG, 0, "tramo_anotar_fuera sin tope total por tramo (50)");
     // (5) soltar en la recogida y la línea buena del Mandao
     const ap = tb.slice(tb.indexOf('v.estado === "at_pickup"'), tb.indexOf('v.estado === "picked_up"'));
     if (!/if \(!a\.soltando && !a\.negando\) B\.push\(\{ type: "acts", items: \[\{ l: E2\("Soltar este viaje", "Release this trip"\), v: "secondary", onClick: a\.pedirSoltar/.test(ap) || !/formSoltar\(\)/.test(ap)) falla(G, TB, 0, "«Soltar este viaje» no está en la recogida (at_pickup)");

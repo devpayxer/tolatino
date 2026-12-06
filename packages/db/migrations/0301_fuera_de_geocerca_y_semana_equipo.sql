@@ -33,10 +33,13 @@ create or replace function tramo_anotar_fuera(p_leg bigint, p_user uuid, p_step 
 declare l delivery_legs; d delivery_drivers; n integer := 0;
 begin
   if p_step not in ('at_pickup', 'at_dropoff', 'returning', 'returned') or p_reason not in ('lejos', 'sin_ubicacion') then return 0; end if;
-  select * into l from delivery_legs where id = p_leg;
+  -- Con el tramo bloqueado (dos toques a la vez no se pasan del tope ni del «uno por minuto»).
+  select * into l from delivery_legs where id = p_leg for update;
   if not found or l.driver_id is null then return 0; end if;
   select * into d from delivery_drivers dd where dd.id = l.driver_id and (dd.business_id is not null or dd.kind = 'independent');   -- fijo o independiente: el tramo manda
   if d.user_id is distinct from p_user then return 0; end if;
+  -- Tope total por tramo (como delivery_leg_contacts, 0290): pasado, no se anota más.
+  if (select count(*) from delivery_geo_fallos f where f.leg_id = l.id) >= 50 then return 0; end if;
   with ins as (
     insert into delivery_geo_fallos (leg_id, operation_id, city_id, driver_id, actor_id, step, reason, radius_m)
     select l.id, l.operation_id, l.city_id, d.id, p_user, p_step, p_reason, case when p_radius between 1 and 100000 then p_radius end

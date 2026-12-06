@@ -143,12 +143,13 @@ export function bloquesCuenta(a: { E2: Tr; es: boolean; d: CuentaDatos; verTraba
   if (indep) filas.push({ key: "cobros", icon: "wallet", t: E2("Cobros", "Payouts"), s: d.pagos?.cuenta?.estado === "enabled" ? E2(`Cuenta conectada${d.pagos.cuenta.banco ? ` · banco ${d.pagos.cuenta.banco}` : ""}`, `Account connected${d.pagos.cuenta.banco ? ` · bank ${d.pagos.cuenta.banco}` : ""}`) : E2("Conecta tu cuenta de pagos para cobrar", "Connect your payout account to get paid"),
     tag: d.pagos?.cuenta?.pausada ? E2("EN PAUSA", "PAUSED") : d.pagos?.cuenta?.estado === "enabled" ? E2("LISTA", "READY") : E2("FALTA", "MISSING"), tone: d.pagos?.cuenta?.estado === "enabled" && !d.pagos.cuenta.pausada ? "signal" : "action", chev: true, onClick: a.verCobros });
   B.push({ type: "rows", k: E2("TU CUENTA", "YOUR ACCOUNT"), items: filas });
-  // 9w-12m2 (A-2) · Su calificación del Mandao: el promedio y las últimas (el número, las estrellas y el día). Del servidor; NUNCA la nota escrita ni quién calificó.
+  // 9w-12m2 (A-2) · Su calificación del Mandao, del servidor: cuántas hay de cada estrella y el promedio (solo desde 5). NUNCA un número de Mandao, una fecha, la nota ni quién calificó.
   const c = d.calif;
   if (c) {
     B.push({ type: "kpis", cols: "minmax(0,1fr)", items: [
-      { k: E2("TU CALIFICACIÓN", "YOUR RATING"), v: c.promedio != null ? `${c.promedio.toFixed(1)} / 5` : "—", s: c.n ? E2(`${c.n} ${c.n === 1 ? "calificación" : "calificaciones"} de Mandao`, `${c.n} Mandao ${c.n === 1 ? "rating" : "ratings"}`) : E2("Todavía nadie te califica", "Nobody has rated you yet") }] });
-    if (c.ultimas.length) B.push({ type: "rows", k: E2("ÚLTIMAS CALIFICACIONES", "LATEST RATINGS"), items: c.ultimas.map((x): Fila => ({ key: `c${x.numero}`, icon: "star", t: `Mandao #${x.numero}`, s: fecha(x.en, a.es), r: `${x.estrellas} / 5`, chev: false })) });
+      { k: E2("TU CALIFICACIÓN", "YOUR RATING"), v: c.promedio != null ? `${c.promedio.toFixed(1)} / 5` : "—",
+        s: c.promedio != null ? E2(`${c.n} calificaciones de Mandao`, `${c.n} Mandao ratings`) : E2("Todavía no hay suficientes calificaciones", "There are not enough ratings yet") }] });
+    if (c.n > 0) B.push({ type: "rows", k: E2("CUÁNTAS DE CADA UNA", "HOW MANY OF EACH"), items: c.porEstrella.map((x): Fila => ({ key: `e${x.estrellas}`, icon: "star", t: E2(`${x.estrellas} ${x.estrellas === 1 ? "estrella" : "estrellas"}`, `${x.estrellas} ${x.estrellas === 1 ? "star" : "stars"}`), r: String(x.n), chev: false, compact: true })) });
   }
   return B;
 }

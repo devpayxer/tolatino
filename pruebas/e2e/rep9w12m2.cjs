@@ -132,6 +132,13 @@ async function parteA() {
     ok((await LIB.envioDe({ ...S, cities: ['alw'], ciudadesRol: ['alw'] }, m3.numero)) === null, 'un rol de otra ciudad no ve ese envío (ni sus intentos)');
     ok(((await LIB.envioDe(S, m1.numero))?.tramos[0]?.fueraDeZona ?? [1]).length === 0, 'un tramo sin intentos fuera del lugar: lista vacía');
 
+    // Revisión de Opus · tope total por tramo (50) y el tramo se bloquea antes de contar.
+    await atrasar(`insert into delivery_geo_fallos (leg_id, operation_id, city_id, driver_id, actor_id, step, reason, radius_m, at)
+      select $1::bigint, operation_id, city_id, $2::bigint, $3::uuid, 'returning', 'lejos', 200, now() - interval '10 minutes' - (g || ' minutes')::interval from delivery_legs, generate_series(1, 48) g where id = $1::bigint`, [l3.id, indep, uIndep]);
+    ok((await nFz(l3.id)) === 50, 'con 50 anotados en el tramo (2 + 48 sembrados)');
+    await TR.anotarFueraDeZona(uIndep, l3.id, 'returned', new Error('tramo: lejos del lugar (200 m)'));
+    ok((await nFz(l3.id)) === 50, 'el 51 no se anota: tope total de 50 por tramo');
+
     console.log('\n4. Pausar o terminar un «Cada semana»: aviso de texto fijo');
     const y = await nuevo({ userId: pide }, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '300 S Church St') });
     const que = (await v1(`select what from shipments where operation_id = $1::bigint`, [y.id])).what;
@@ -142,14 +149,18 @@ async function parteA() {
     ok(!sinPermiso.ok && AV.length === 0, 'sin permiso: no se pausa y no se avisa');
     SES.staff = S;
     const p1 = await VIVO.cadaSemanaCambiar(rec, 'paused', 'Motivo INTERNO secreto uno');
-    ok(p1.ok && AV.length === 1 && AV[0].u === pide && AV[0].tpl === 'mandao_semana_pausa' && AV[0].o.href === '/mandao' && AV[0].o.unaVez === `semana-equipo:${rec}:paused`, 'pausar: un aviso a quien lo pidió (mandao_semana_pausa), a /mandao, una vez por cambio');
+    ok(p1.ok && AV.length === 1 && AV[0].u === pide && AV[0].tpl === 'mandao_semana_pausa' && AV[0].o.href === '/mandao' && AV[0].o.unaVez === `semana-equipo:${rec}:paused:1`, 'pausar: un aviso a quien lo pidió (mandao_semana_pausa), a /mandao, una vez por cambio');
     ok(JSON.stringify(AV[0].v).includes(que) && !/secreto|INTERNO/i.test(JSON.stringify(AV[0])), 'lleva solo qué era (el nombre del Mandao); el motivo del equipo nunca');
     const p2 = await VIVO.cadaSemanaCambiar(rec, 'paused', 'Otra vez pausarlo');
     ok(!p2.ok && AV.length === 1, 'pausar uno ya pausado: no se hace y no se avisa otra vez');
+    // Revisión de Opus · pausar, la persona reanuda, y el equipo pausa otra vez: los dos avisos salen (la llave es por cambio).
+    await atrasar(`update mandao_recurrences set status = 'active' where id = $1::bigint`, [rec]);
+    const p2b = await VIVO.cadaSemanaCambiar(rec, 'paused', 'Motivo INTERNO secreto uno bis');
+    ok(p2b.ok && AV.length === 2 && AV[1].tpl === 'mandao_semana_pausa' && AV[1].o.unaVez !== AV[0].o.unaVez, 'pausa → reanuda → pausa: salen los 2 avisos (llaves distintas)');
     const t1 = await VIVO.cadaSemanaCambiar(rec, 'ended', 'Motivo INTERNO secreto dos');
-    ok(t1.ok && AV.length === 2 && AV[1].tpl === 'mandao_semana_fin' && !/secreto|INTERNO/i.test(JSON.stringify(AV[1])), 'terminar: otro aviso (mandao_semana_fin), también sin el motivo');
+    ok(t1.ok && AV.length === 3 && AV[2].tpl === 'mandao_semana_fin' && !/secreto|INTERNO/i.test(JSON.stringify(AV[2])) && !/secreto|INTERNO/i.test(JSON.stringify(AV[1])), 'terminar: otro aviso (mandao_semana_fin), también sin el motivo');
     const t2 = await VIVO.cadaSemanaCambiar(rec, 'ended', 'Otra vez terminarlo');
-    ok(!t2.ok && AV.length === 2, 'uno terminado: no se vuelve a terminar ni se avisa');
+    ok(!t2.ok && AV.length === 3, 'uno terminado: no se vuelve a terminar ni se avisa');
     const pl = (await suelta(`select key, title, body, sms, push from notif_templates where key in ('mandao_semana_pausa', 'mandao_semana_fin') order by key`)).rows;
     ok(pl.length === 2 && pl.every((r) => r.title.es && r.title.en && r.body.es && r.body.en && /\{que\}/.test(r.body.es) && /\{que\}/.test(r.body.en) && !/\{motivo\}/.test(JSON.stringify(r.body)) && r.sms === false && r.push === true), 'las dos plantillas: ES y EN, con {que}, sin {motivo}, sin SMS');
     ok(!/no sale esta vez/i.test(JSON.stringify(pl)) && /No se te cobra nada más/.test(pl.find((r) => r.key === 'mandao_semana_fin').body.es) && /not be charged/.test(pl.find((r) => r.key === 'mandao_semana_fin').body.en), 'el texto no dice «no sale esta vez» (eso es de mandao_semana_no) y dice que no se cobra más');
@@ -162,22 +173,26 @@ async function parteA() {
     F.avisoFalla = false;
     ok(p3.ok && (await v1(`select status from mandao_recurrences where id = $1::bigint`, [rec2])).status === 'paused', 'si el aviso falla, el «Cada semana» queda pausado igual');
 
-    console.log('\n5. La calificación del repartidor (A-2)');
-    ok((await TR.miCalificacion(uIndep)).n === 0 && (await TR.miCalificacion(uIndep)).promedio === null, 'sin calificaciones: n = 0 y sin promedio');
-    const q1 = await nuevo({ userId: pide }, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '310 S Church St') });
-    const q2 = await nuevo({ userId: pide }, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '311 S Church St') });
-    await calificar(X, q1.id, l1.id, uIndep, 4, 'Llegó tarde, vivo en Calle Falsa 123 con Rosa');
-    await calificar(X, q2.id, l1.id, uIndep, 5, 'Excelente, mi teléfono es 5705550123');
+    console.log('\n5. La calificación del repartidor (A-2, con la privacidad de la revisión)');
+    const c0 = await TR.miCalificacion(uIndep);
+    ok(c0.n === 0 && c0.promedio === null && c0.porEstrella.length === 5 && c0.porEstrella.every((x) => x.n === 0), 'sin calificaciones: n = 0, sin promedio y 5 estrellas en cero');
+    const nuevoMandao = async (i) => nuevo({ userId: pide }, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, `${310 + i} S Church St`) });
+    const q = [];
+    for (let i = 0; i < 4; i++) q.push(await nuevoMandao(i));
+    await calificar(X, q[0].id, l1.id, uIndep, 5, 'Llegó tarde, vivo en Calle Falsa 123 con Rosa');
+    await calificar(X, q[1].id, l1.id, uIndep, 5, 'Excelente, mi teléfono es 5705550123');
+    await calificar(X, q[2].id, l1.id, uIndep, 4, null);
+    await calificar(X, q[3].id, l1.id, uIndep, 1, null);
     const c1 = await TR.miCalificacion(uIndep);
-    ok(c1.n === 2 && c1.promedio === 4.5 && c1.ultimas.length === 2 && c1.ultimas.every((u) => u.estrellas >= 4 && /^\d{4}-\d\d-\d\dT/.test(u.en) && !!u.numero), 'promedio 4.5 de 2 y las últimas (número, estrellas, día)');
-    ok(!/Calle Falsa|Rosa|5705550123|Llegó tarde|Excelente/.test(JSON.stringify(c1)) && Object.keys(c1.ultimas[0]).sort().join() === 'en,estrellas,numero', 'nunca la nota escrita ni quién calificó (solo número, estrellas y día)');
-    const c2 = await TR.miCalificacion(uOtroRep);
-    ok(c2.n === 0 && c2.ultimas.length === 0, 'otro repartidor no ve las de Inés');
-    const c3 = await TR.miCalificacion('no-es-uuid');
-    ok(c3.n === 0 && c3.promedio === null, 'un id raro: vacío');
-    for (let i = 0; i < 11; i++) { const q = await nuevo({ userId: pide }, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, `${320 + i} S Church St`) }); await calificar(X, q.id, l1.id, uIndep, 3, null); }
-    const c4 = await TR.miCalificacion(uIndep);
-    ok(c4.n === 13 && c4.ultimas.length === 10, 'con 13 calificaciones: cuenta las 13 y muestra solo las últimas 10');
+    ok(c1.n === 4 && c1.promedio === null, 'con 4 calificaciones: cuenta 4 y todavía sin promedio (mínimo 5)');
+    const q5 = await nuevoMandao(4); await calificar(X, q5.id, l1.id, uIndep, 3, null);
+    const c2 = await TR.miCalificacion(uIndep);
+    ok(c2.n === 5 && c2.promedio === 3.6 && c2.porEstrella.map((x) => `${x.estrellas}:${x.n}`).join() === '5:2,4:1,3:1,2:0,1:1', `con 5: promedio 3.6 y cuántas de cada estrella (${c2.porEstrella.map((x) => `${x.estrellas}:${x.n}`).join(' ')})`);
+    ok(Object.keys(c2).sort().join() === 'n,porEstrella,promedio' && c2.porEstrella.every((x) => Object.keys(x).sort().join() === 'estrellas,n'), 'solo n, promedio y el conteo por estrella: ni número de Mandao ni fecha');
+    ok(!/Calle Falsa|Rosa|5705550123|Llegó tarde|Excelente|MD-\d|\d{4}-\d\d-\d\d/.test(JSON.stringify(c2)), 'nunca la nota escrita, un número de Mandao, una fecha ni quién calificó');
+    const c3 = await TR.miCalificacion(uOtroRep);
+    ok(c3.n === 0 && c3.promedio === null, 'otro repartidor no ve las de Inés');
+    ok((await TR.miCalificacion('no-es-uuid')).n === 0, 'un id raro: vacío');
 
     console.log('\n6. «Soltar este viaje» desde la recogida');
     const { r: m6 } = await pedir(pide, base(pide, rosa, dir));
@@ -239,9 +254,9 @@ async function parteB() {
           const t = await txt();
           ok(/sin su ubicación/.test(t) && /rige 200 m/.test(t) && /LEJOS/.test(t) && /SIN UBICACIÓN/.test(t) && await sinScroll() && !/lat|lng/i.test(t.replace(/Calle|plataforma|latino/gi, '')), 'trae los dos intentos, el radio, sin posición y sin scroll horizontal');
         } else {
-          ok(await ver('/repartidor?t=perfil', (t) => /TU CALIFICACIÓN/.test(t) && /4\.5 \/ 5/.test(t), 'repartidor-calificacion'), 'la Cuenta del repartidor: «Tu calificación» 4.5 / 5');
+          ok(await ver('/repartidor?t=perfil', (t) => /TU CALIFICACIÓN/.test(t) && /Todavía no hay suficientes calificaciones/.test(t), 'repartidor-calificacion'), 'la Cuenta del repartidor: «Tu calificación», con 2 calificaciones, sin promedio');
           const t = await txt();
-          ok(/2 calificaciones de Mandao/.test(t) && /ÚLTIMAS CALIFICACIONES/.test(t) && /Mandao #/.test(t) && /5 \/ 5/.test(t) && /4 \/ 5/.test(t), 'con el conteo y las últimas con sus estrellas');
+          ok(/CUÁNTAS DE CADA UNA/.test(t) && /5 estrellas/.test(t) && /1 estrella\b/.test(t) && !/Mandao #MD|ÚLTIMAS/.test(t) && !/\b\d{1,2} dic\b/.test(t.slice(t.indexOf('TU CALIFICACIÓN'))), 'con cuántas de cada estrella, sin número de Mandao ni fecha');
           ok(!/Excelente repartidor|Calle Falsa/.test(t) && await sinScroll(), 'la nota escrita no sale; sin scroll horizontal');
         }
         await ctx.close();

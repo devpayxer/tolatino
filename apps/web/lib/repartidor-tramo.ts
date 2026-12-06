@@ -204,17 +204,16 @@ export async function anotarFueraDeZona(userId: string, legId: string, paso: str
   } catch (err) { console.error(`[reparto] anotar fuera de zona ${legId}: ${String((err as Error)?.message ?? err).slice(0, 200)}`); }
 }
 
-/* 9w-12m2 (A-2) · Lo que el repartidor ve de su calificación en el Mandao: el promedio, cuántas y las últimas 10 (el número del Mandao, las estrellas y el día).
-   NUNCA la nota escrita ni quién calificó (puede traer datos de esa persona). Solo lo suyo: mandao_orders.rated_driver es él. */
-export type MiCalificacion = { promedio: number | null; n: number; ultimas: { numero: string; estrellas: number; en: string }[] };
+/* 9w-12m2 (A-2) · Lo que el repartidor ve de su calificación en el Mandao. Revisión de Opus (privacidad): NUNCA un número de Mandao ni una fecha (están en su historial y
+   dirían quién calificó), ni la nota escrita: solo cuántas calificaciones hay de cada estrella (5 a 1) y el promedio, y este solo desde 5 calificaciones. */
+export const MIN_CALIFICACIONES = 5;
+export type MiCalificacion = { promedio: number | null; n: number; porEstrella: { estrellas: number; n: number }[] };
 export async function miCalificacion(userId: string): Promise<MiCalificacion> {
-  const vacio: MiCalificacion = { promedio: null, n: 0, ultimas: [] };
+  const vacio: MiCalificacion = { promedio: null, n: 0, porEstrella: [5, 4, 3, 2, 1].map((e) => ({ estrellas: e, n: 0 })) };
   if (!UUIDRE.test(String(userId))) return vacio;
-  const [r, u] = await Promise.all([
-    db().query<{ promedio: string | null; n: number }>(`select round(avg(m.stars)::numeric, 1)::text as promedio, count(*)::int as n from mandao_orders m where m.rated_driver = $1::uuid and m.stars is not null`, [userId]),
-    db().query<{ numero: string; estrellas: number; en: string }>(
-      `select o.number as numero, m.stars::int as estrellas, to_char(m.rated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as en
-         from mandao_orders m join operations o on o.id = m.operation_id where m.rated_driver = $1::uuid and m.stars is not null order by m.rated_at desc, m.operation_id desc limit 10`, [userId])]);
-  const f = r.rows[0];
-  return f && f.n > 0 ? { promedio: f.promedio == null ? null : Number(f.promedio), n: f.n, ultimas: u.rows } : vacio;
+  const r = await db().query<{ e: number; n: number }>(`select m.stars::int as e, count(*)::int as n from mandao_orders m where m.rated_driver = $1::uuid and m.stars is not null group by m.stars`, [userId]);
+  const por = [5, 4, 3, 2, 1].map((e) => ({ estrellas: e, n: r.rows.find((x) => x.e === e)?.n ?? 0 }));
+  const n = por.reduce((a, x) => a + x.n, 0);
+  if (!n) return vacio;
+  return { promedio: n >= MIN_CALIFICACIONES ? Math.round((por.reduce((a, x) => a + x.estrellas * x.n, 0) / n) * 10) / 10 : null, n, porEstrella: por };
 }
