@@ -16929,6 +16929,8 @@ const guardianes = {
       // (5 dic · 9w-12h3) Revocar el link de un envío desde el Super Admin: lo pidió o lo lleva su persona, o es de un negocio suyo.
       [L + "reparto-links-admin.ts", "revocarLinkEquipo", P, String.raw`c, s\.id, k\.pide, \.\.\.\(k\.usuarios \?\? \[\]\)`, /update shipment_links/],
       [L + "reparto-links-admin.ts", "revocarLinkEquipo", N, String.raw`c, s\.id, k\.negocio`, /update shipment_links/],
+      // (6 dic · 9w-12l2) Pausar o terminar un «Cada semana» desde el Super Admin: nunca el de su propia persona, con la fila bloqueada, antes de escribir.
+      [L + "cada-semana-admin.ts", "cambiarCadaSemanaEquipo", P, String.raw`c, s\.id, r\.usuario`, /update mandao_recurrences/],
       // (5 dic · 9w-12i4) Cancelar un envío y volver a buscar un tramo desde el Super Admin: su persona (lo pidió o lo lleva) y un negocio suyo, antes de mover nada.
       [L + "reparto-admin-vivo.ts", "cancelarEnvioEquipo", P, String.raw`db\(\), s\.id, e\.pide, \.\.\.e\.tramos\.map\(\(t\) => t\.usuario\)`, /tramo_mover\(/],
       [L + "reparto-admin-vivo.ts", "cancelarEnvioEquipo", N, String.raw`db\(\), s\.id, e\.negocio`, /tramo_mover\(/],
@@ -17042,7 +17044,7 @@ const guardianes = {
         patrocinioEventoTerminar: ["terminarPorAdminEvento"] },
       [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"], alertaNota: ["notaAlerta"], conciliacionNota: ["notaDiferencia"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"] },
       [A + "acciones-reparto.ts"]: { repDevolver: ["devolverTramo"], repAjuste: [], repAjusteDecidir: ["decidirAjuste"], repReclamo: [], tramoQuitar: ["reasignarTramo"], lkRevocar: ["revocarLinkEquipo"] },
-      [A + "acciones-reparto-vivo.ts"]: { envioCancelar: ["cancelarEnvioEquipo"], tramoRebuscar: ["volverABuscarEquipo"] },
+      [A + "acciones-reparto-vivo.ts"]: { envioCancelar: ["cancelarEnvioEquipo"], tramoRebuscar: ["volverABuscarEquipo"], cadaSemanaCambiar: ["cambiarCadaSemanaEquipo"] },
       [ACO]: { tomarCaso: ["abrir"], asignarCaso: ["repartir"], tomarLote: ["repartir"], equipoDeCola: [], tomarSiguiente: [],
         ...Object.fromEntries(["decidirSello", "decidirNuevo", "decidirLicencia", "decidirReclamo", "decidirCambio", "decidirDisputa", "decidirNoche", "decidirRenta", "decidirEstafa", "pausaEstafa", "decidirVivienda",
           "decidirMedios", "decidirVideo", "decidirRec", "decidirRep", "chatOcultarMensaje", "decidirChat", "crearSemilla"].map((x) => [x, ["abrir"]])),
@@ -27302,6 +27304,33 @@ const guardianes = {
       if (!existsSync(f)) { falla(G, f, 0, "no existe"); continue; }
       if (!new RegExp(`requerir\\("${sec}", "ver"\\)`).test(sinComent(f))) falla(G, f, 0, `la página no exige «${sec} › ver» (requerir)`);
     }
+  },
+
+  /* 6 dic (9w-12l2, auditoría A-1, A-2, A-3, C-1) · adminReparto12l2: lo que existe en el reparto se gestiona en el Super Admin (regla 8) y el servidor decide.
+     (1) «Cada semana» (mandao_recurrences) tiene su lista con cursor y su página exige «tx › ver»; pausar o terminar (cambiarCadaSemanaEquipo) pide «tx › aprobar», motivo,
+     ciudad del rol, nunca su propia persona, lo escribe bajo el candado de la fila y deja su auditoría en la misma transacción, y la acción del admin la llama.
+     (2) La calificación del Mandao se lee en el detalle del envío y en el 360° del repartidor, solo las estrellas: la nota escrita (puede traer datos de la persona) nunca se
+     selecciona. (3) Los mensajes fijos del viaje (delivery_leg_contacts) salen en el detalle, sin un teléfono. (4) tramoQuitar lee el tramo con las ciudades del rol (antes de
+     delegar: no deja saber que un tramo de otra ciudad existe). Al revés: alreves9w12l2. */
+  adminReparto12l2() {
+    const G = "adminReparto12l2";
+    const AD = "apps/web/lib/admin-reparto-9w.ts", CS = "apps/web/lib/cada-semana-admin.ts", AV = "apps/web/app/admin/acciones-reparto-vivo.ts", AR = "apps/web/app/admin/acciones-reparto.ts", RA = "apps/web/lib/repartidor-admin.ts", PG = "apps/web/app/admin/transacciones/cada-semana/page.tsx";
+    for (const f of [AD, CS, AV, AR, RA, PG]) if (!existsSync(f)) { falla(G, f, 0, "no existe"); return; }
+    const ad = sinComent(AD), cs = sinComent(CS), av = sinComent(AV), ar = sinComent(AR), ra = sinComent(RA), pg = sinComent(PG);
+    if (!/requerir\("tx", "ver"\)/.test(pg)) falla(G, PG, 0, "la página de «Cada semana» no exige «tx › ver»");
+    if (!/from mandao_recurrences r[\s\S]{0,400}r\.id < \$3::bigint[\s\S]{0,200}limit \$4/.test(ad) || !/r\.city_id = any\(\$1::text\[\]\)/.test(ad)) falla(G, AD, 0, "listaCadaSemana: falta la ciudad del rol o el cursor");
+    for (const [re, que] of [[/s\.puede\("tx", "aprobar"\)/, "«tx › aprobar»"], [/m\.length < 3 \|\| m\.length > 200/, "el motivo de 3 a 200 letras"], [/r\.city_id = any\(\$2::text\[\]\)/, "la ciudad del rol"],
+      [/for update/, "el candado de la fila"], [/esSuPersona\(c, s\.id, r\.usuario\)/, "nunca su propia persona (esSuPersona)"], [/auditar\(c, \{[\s\S]*?reason: m \}\)/, "la auditoría con su motivo, dentro de la transacción"]])
+      if (!re.test(cs)) falla(G, CS, 0, `cambiarCadaSemanaEquipo: falta ${que}`);
+    if (cs.indexOf("esSuPersona(") > cs.indexOf("update mandao_recurrences")) falla(G, CS, 0, "cambiarCadaSemanaEquipo: «su propia persona» se mira DESPUÉS de escribir");
+    if (!/cadaSemanaCambiar[\s\S]{0,400}s\.puede\("tx", "aprobar"\)[\s\S]{0,500}cambiarCadaSemanaEquipo\(/.test(av)) falla(G, AV, 0, "cadaSemanaCambiar: falta el permiso antes de llamar a la función");
+    if (!/delivery_leg_contacts/.test(ad)) falla(G, AD, 0, "el detalle del envío no lee los mensajes fijos del viaje (delivery_leg_contacts)");
+    if (!/mandao_orders m[\s\S]{0,200}m\.stars is not null/.test(ad)) falla(G, AD, 0, "el detalle del envío no lee la calificación del Mandao");
+    if (!/mandao_orders m[\s\S]{0,300}m\.rated_driver = \$1::uuid/.test(ra)) falla(G, RA, 0, "el 360° del repartidor no lee su calificación de Mandao");
+    if ((ra.match(/m\.rated_driver = \$1::uuid and m\.stars is not null and \(\$2::text\[\] is null or m\.city_id = any\(\$2::text\[\]\)\)/g) ?? []).length < 2) falla(G, RA, 0, "el 360° del repartidor lee la calificación sin las ciudades del rol");
+    for (const [f, t] of [[AD, ad], [RA, ra]]) for (const m of t.matchAll(/\bm\.note\b(?! is not null)/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "se lee la nota escrita de la calificación (puede traer datos de la persona): solo «is not null»");
+    if (!/from delivery_legs l join shipments sh on sh\.operation_id = l\.operation_id where l\.id = \$1::bigint and \(\$2::text\[\] is null or sh\.city_id = any\(\$2::text\[\]\)\)/.test(ar.slice(ar.indexOf("export async function tramoQuitar("), ar.indexOf("export async function lkRevocar("))))
+      falla(G, AR, 0, "tramoQuitar lee el tramo sin las ciudades del rol (deja saber que un tramo de otra ciudad existe)");
   },
 
   /* 4 dic (9w-9, revisión de Opus) · pruebaSinDesempate: una prueba que elige «la primera cuenta» con `order by created_at limit 1` a secas es inestable: la semilla

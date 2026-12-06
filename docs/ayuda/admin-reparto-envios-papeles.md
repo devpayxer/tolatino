@@ -83,6 +83,21 @@ aprobar»; decidir una verificación con «Confianza: aprobar»; retirarla con �
 - **¿Dónde cambio los costos de Connect?** En Configuración › Dinero (lo cambia un Admin).
 - **¿Por qué la tarjeta de llamadas dice $1 con 0 llamadas?** Es lo fijo del mes del número de To'Latino (Configuración › llamada_numero_mes_cents); la tarjeta lo dice.
 
+## Mandaos «Cada semana», calificación y mensajes del viaje (9w-12l2) · «Cada semana», rating and trip messages
+
+**Qué hace.** En Envíos y Mandao, el botón **Mandaos «Cada semana»** abre la lista de los Mandaos que la gente repite (quién, qué día y ventana, cuándo toca el
+próximo, estado), con filtro Todos / Activos / Pausados / Terminados y «Ver más». **Pausar** o **Terminar** piden «Transacciones: aprobar» y un motivo (3 a 200
+letras); el motivo queda en la auditoría. A quien lo pidió no le llega aviso: lo ve pausado o terminado en su pantalla (lo pausado lo puede reanudar). Nada se borra. En el detalle de un Mandao,
+**Calificación del Mandao** dice las estrellas, el repartidor (nombre e inicial) y si hubo comentario (el texto no se muestra). **Mensajes del viaje**, en cada
+tramo, lista las frases fijas que el repartidor mandó (a quién, en qué paso, cuándo): son los intentos que «Nadie recibe» exige. En el 360° del repartidor,
+**Calificación de Mandaos** trae el promedio y las 10 últimas.
+
+**Qué pasa en cada caso.** Un «Cada semana» tuyo (o de tu ciudad fuera de tu rol) no se toca: lo decide otra persona. Uno ya terminado no se pausa ni se reabre.
+Pausado, quien lo pidió puede seguirlo desde su pantalla; si no debe seguir, termínalo. Lo ya pedido sigue su camino.
+
+**Preguntas.** *¿Por qué no veo el comentario de la calificación?* Puede traer datos de la persona; solo se dice que existe. *¿Se ven los intentos de geocerca
+rechazados?* No: solo los mensajes y las llamadas que el repartidor sí mandó.
+
 ## English
 
 _Screens: Transactions › Deliveries and errands (list and detail), Queues › Drivers (papers), Trust › Background checks, Drivers › Payouts and costs, Drivers › a
@@ -165,3 +180,17 @@ approve»; withdraw it with «Trust: withdraw». Version: Dec 5, 2026._
 - **Can I fix a wrong ledger entry?** It is not edited: it is fixed with an adjustment that says why.
 - **Where do I change the Connect costs?** In Settings › Money (an Admin changes them).
 - **Why does the calls card say $1 with 0 calls?** It is the monthly fee of the To'Latino number (Settings › llamada_numero_mes_cents); the card says so.
+
+### «Weekly» errands, rating and trip messages (9w-12l2)
+
+**What it does.** In Deliveries and errands, **Weekly errands** opens the list of errands people repeat (who, which day and window, when the next one is due, state),
+filtered All / Active / Paused / Ended with «See more». **Pause** or **End** need «Transactions: approve» and a reason (3 to 200 characters); the reason stays in
+the audit log. The requester gets no notice: they see it paused or ended on their screen (a paused one they can resume). Nothing is deleted. In an errand's detail, **Errand rating** shows the
+stars, the driver (name and initial) and whether there was a comment (the text is not shown). **Trip messages**, on each leg, lists the fixed phrases the driver
+sent (to whom, at which step, when): they are the attempts «No one is there» requires. In the driver's 360°, **Errand ratings** has the average and the latest 10.
+
+**What happens in each case.** Your own weekly errand cannot be touched: another team member decides it. An ended one cannot be paused or reopened. When paused,
+the requester can resume it from their screen; if it must not continue, end it. What was already ordered carries on.
+
+**FAQ.** *Why can't I see the rating comment?* It may carry personal data; only its existence is shown. *Are rejected geofence attempts shown?* No: only the
+messages and calls the driver did send.

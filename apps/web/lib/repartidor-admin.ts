@@ -144,6 +144,9 @@ export type Rep360 = {
   /* 5 dic (9w-9c) · Su alta de independiente (null si nunca la pidió): el estado y el motivo YA pasado por motivoIndep (sin Confianza › ver, «antecedentes»
      sale como «en pausa por sus papeles»). */
   indep: { estado: string; motivo: MotivoIndep | null } | null;
+  /* 9w-12l2 · La calificación de los Mandaos que llevó (mandao_orders.stars): el promedio y la cuenta de los de las ciudades del rol, y las 10 últimas (número, estrellas,
+     cuándo y si trae nota; la nota escrita no sale: puede traer datos de quien lo pidió). Sin calificaciones: n = 0. */
+  calif: { promedio: number | null; n: number; ultimas: { numero: string; estrellas: number; conNota: boolean; en: string }[] };
 };
 export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
   if (!UUIDRE.test(uid)) return null;
@@ -153,7 +156,7 @@ export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
             to_char(u.created_at at time zone 'UTC', 'YYYY-MM-DD') as creado, repartidor_sancionado(u.id) as sancion
        from users u where u.id = $1 and exists (select 1 from delivery_drivers d left join businesses b on b.id = d.business_id where d.user_id = u.id and ($2::text[] is null or coalesce(b.city_id, d.city_id) = any($2::text[])))`, [uid, C])).rows[0];
   if (!u) return null;
-  const [eq, k, en, inc, sa, ip] = await Promise.all([
+  const [eq, k, en, inc, sa, ip, cr, cu] = await Promise.all([
     db().query<Rep360["equipos"][number]>(`select d.id::text, b.name as negocio, b.id as "negocioId", d.status as estado, d.vehicle as vehiculo, d.online and d.status = 'active' as "enLinea",
         to_char(coalesce(d.accepted_at, d.created_at) at time zone 'UTC', 'YYYY-MM-DD') as desde, d.removed_reason as motivo
         from delivery_drivers d left join businesses b on b.id = d.business_id where d.user_id = $1 order by d.status = 'active' desc, coalesce(d.accepted_at, d.created_at) desc`, [uid]),
@@ -176,10 +179,16 @@ export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
         s.lifted_at is null and s.kind <> 'aviso' and (s.until is null or s.until > now()) as vigente
         from driver_sanctions s left join users p on p.id = s.by_user where s.user_id = $1 order by s.at desc`, [uid]),
     db().query<{ estado: string; crudo: string | null }>(INDEP_SQL, [uid]),
+    db().query<{ promedio: string | null; n: number }>(`select round(avg(m.stars)::numeric, 1)::text as promedio, count(*)::int as n from mandao_orders m
+        where m.rated_driver = $1::uuid and m.stars is not null and ($2::text[] is null or m.city_id = any($2::text[]))`, [uid, C]),
+    db().query<Rep360["calif"]["ultimas"][number]>(`select o.number as numero, m.stars::int as estrellas, m.note is not null as "conNota", to_char(m.rated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as en
+        from mandao_orders m join operations o on o.id = m.operation_id where m.rated_driver = $1::uuid and m.stars is not null and ($2::text[] is null or m.city_id = any($2::text[]))
+        order by m.rated_at desc, m.operation_id desc limit 10`, [uid, C]),
   ]);
   const p = ip.rows[0];
   return { ...u, tel: telDe(s, u.tel), equipos: eq.rows, kpi: k.rows[0]!, entregas: en.rows, incid: await marcarIncidencias(s, inc.rows), sanciones: sa.rows, suya: await esSuPersona(db(), s.id, u.id),
-    indep: p && p.estado !== "none" ? { estado: p.estado, motivo: motivoIndep(s, p.crudo) } : null };
+    indep: p && p.estado !== "none" ? { estado: p.estado, motivo: motivoIndep(s, p.crudo) } : null,
+    calif: { promedio: cr.rows[0]?.promedio == null ? null : Number(cr.rows[0].promedio), n: cr.rows[0]?.n ?? 0, ultimas: cu.rows } };
 }
 
 /* ── Acciones (las llama app/admin/acciones-repartidores.ts después de revisar el permiso) ── */
