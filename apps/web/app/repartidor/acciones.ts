@@ -209,11 +209,11 @@ export async function repTramoEscribir(tramo: string, frase: string): Promise<R>
   const r = await escribirTramo(u.id, String(tramo ?? ""), String(frase ?? ""));
   return r.ok ? { ok: true } : r;
 }
-export async function repTramoLlamar(tramo: string, a: string): Promise<{ ok: true; numero: string } | { ok: false; msg: Bi; sinSesion?: true }> {
+export async function repTramoLlamar(tramo: string, a: string): Promise<{ ok: true; numero: string; pin: string } | { ok: false; msg: Bi; sinSesion?: true }> {
   const u = await quien();
   if (!u) return NO as Extract<R, { ok: false }>;
   const r = await pedirLlamada({ userId: u.id }, String(tramo ?? ""), String(a ?? ""));
-  return r.ok ? { ok: true, numero: r.numero } : r;
+  return r.ok ? { ok: true, numero: r.numero, pin: r.pin } : r;
 }
 export async function repTramoCodigo(tramo: string, codigo: string): Promise<R> {
   const u = await quien();

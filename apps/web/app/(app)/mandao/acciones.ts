@@ -163,12 +163,12 @@ export async function mRepetir(numero: string): Promise<{ ok: true; borrador: { 
   return { ok: true, borrador: { tipo: String(b.tipo ?? "send"), para: b.para ?? null, de: b.de ?? null, que: String(b.que ?? ""), categoria: String(b.categoria ?? "otro"), tamano: String(b.tamano ?? "bag"), vuelta: !!b.vuelta, nota: String(b.nota ?? "") } };
 }
 /* «Llamar» con el número oculto (lib/llamada.ts): el teléfono marca el número de To'Latino, nunca el del repartidor. */
-export async function mLlamar(tramo: string): Promise<{ ok: true; numero: string } | { ok: false; msg: Bi }> {
+export async function mLlamar(tramo: string): Promise<{ ok: true; numero: string; pin: string } | { ok: false; msg: Bi }> {
   const u = await quien();
   if (!u) return SIN;
   if (!ID.test(String(tramo))) return no("No se puede llamar ahora.", "Calling isn't possible right now.");
   const a = await llamadaDisponible({ userId: u.id }, tramo);
   if (!a.includes("driver")) return no("No se puede llamar ahora.", "Calling isn't possible right now.");
   const r = await pedirLlamada({ userId: u.id }, tramo, "driver");
-  return r.ok ? { ok: true, numero: r.numero } : r;
+  return r.ok ? { ok: true, numero: r.numero, pin: r.pin } : r;
 }

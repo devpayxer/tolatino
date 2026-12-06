@@ -13,6 +13,7 @@ const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } el
 const RV = 'apps/web/lib/revision-pasarela.ts', RD = 'apps/web/lib/repartidor-dinero.ts', K = 'apps/web/lib/consulta-pasarela.ts', PA = 'apps/web/lib/pagos/pasarela.ts';
 const CO = 'apps/web/lib/conciliacion.ts', AC = 'apps/web/app/admin/acciones-reparto.ts', V = 'apps/web/app/admin/Reparto9w.tsx', M = 'apps/web/lib/mandao-cliente.ts';
 const MIG = 'packages/db/migrations/0302_reversiones_por_transferencia_y_vuelta_verificada.sql';
+const { archivoUltimaFn } = require('../lib/ultima-fn.cjs');   // 9w-12o1 · despacho_programados la redefine 0304
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
   // (1) Se decide con lo que Stripe contesta al pulsar.
@@ -47,8 +48,8 @@ const casos = [
   ['pagoVariosSeRevierte', 'el botón también sobre su propia persona', V, 'acts: dinero && !p.suya ? [{ l: E2("Revertir lo que sobra"', 'acts: dinero ? [{ l: E2("Revertir lo que sobra"', true],
   ['pagoVariosSeRevierte', 'control: otro texto en el mensaje de «listo»', RV, 'hacia su banco. Se revierten', 'hacia su banco; se revierten', false],
   // La ida programada espera a la verificación de su vuelta.
-  ['idaEsperaVerificacionVuelta', 'el despacho abre la ida con la verificación de la vuelta viva', MIG, "              and not exists (select 1 from delivery_legs v join leg_charges c on c.leg_id = v.id\n", "              and not exists (select 1 from delivery_legs v join leg_charges c on c.leg_id = v.id and false\n", true],
-  ['idaEsperaVerificacionVuelta', 'sin el margen de 2 minutos (la ida sale antes de que el barrido cancele la vuelta)', MIG, "a.expires_at > now() - interval '2 minutes'))\n              and not (s.service", "a.expires_at > now()))\n              and not (s.service", true],
+  ['idaEsperaVerificacionVuelta', 'el despacho abre la ida con la verificación de la vuelta viva', archivoUltimaFn('despacho_programados'), "              and not exists (select 1 from delivery_legs v join leg_charges c on c.leg_id = v.id\n", "              and not exists (select 1 from delivery_legs v join leg_charges c on c.leg_id = v.id and false\n", true],
+  ['idaEsperaVerificacionVuelta', 'sin el margen de 2 minutos (la ida sale antes de que el barrido cancele la vuelta)', archivoUltimaFn('despacho_programados'), "a.expires_at > now() - interval '2 minutes'))\n              and not (s.service", "a.expires_at > now()))\n              and not (s.service", true],
   ['idaEsperaVerificacionVuelta', 'vencida, se cancela el Mandao entero (la ida con su dinero también)', M, '(uno.s === "scheduled" || uno.s === "waiting_counterpart")\n        && (await c.query(', '(uno.s === "no_driver")\n        && (await c.query(', true],
   ['idaEsperaVerificacionVuelta', 'cancela la ida en vez de la vuelta', M, "      const vuelta = suyo.id;\n", "      const vuelta = uno.id;\n", true],
   ['idaEsperaVerificacionVuelta', 'cancela la vuelta aunque tenga su retención', M, "[suyo.id])).rowCount === 0) {\n      const vuelta = suyo.id;", "[suyo.id])).rowCount >= 0) {\n      const vuelta = suyo.id;", true],

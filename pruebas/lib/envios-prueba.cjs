@@ -183,9 +183,10 @@ async function armar(C, o) {
   const OSRM = { caido: false, llamadas: 0 };
   // 9w-12l1 · «Nadie lo tomó» de un Mandao avisa también a la otra persona (mandao-cliente.ts › avisarNadieALaOtra): el despacho la importa al vuelo;
   // NADIE.f la pone pruebas/lib/mandao-prueba.cjs con SU mandao-cliente (sin ella, el despacho de estas pruebas no avisa a nadie más).
-  const NADIE = { f: null };
+  // 9w-12o1 · NADIE.idas: el aviso de las idas corridas (mandao-cliente.ts › avisarIdasCorridas), también con SU mandao-cliente.
+  const NADIE = { f: null, idas: null };
   const D = cargar('apps/web/lib/repartidor-ofertas.ts', { './db': B, './admin': { auditar: async () => {} }, './reparto-comun': {},
-    './mandao-cliente': { avisarNadieALaOtra: async (leg) => (NADIE.f ? NADIE.f(leg) : 0) },
+    './mandao-cliente': { avisarNadieALaOtra: async (leg) => (NADIE.f ? NADIE.f(leg) : 0), avisarIdasCorridas: async () => (NADIE.idas ? NADIE.idas() : 0) },
     './ruta': { puntosDeRepartidores: async (ids) => new Map((await suelta(`select user_id::text as u, st_y(last_geom::geometry) as lat, st_x(last_geom::geometry) as lng from driver_profiles where user_id = any($1::uuid[]) and online and last_geom is not null`, [ids])).rows.map((x) => [x.u, { lat: x.lat, lng: x.lng }])) },
     './config': { valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v) },
     './ruta-servidor': { puntoValido: (p) => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180, llegadas: async (o) => { OSRM.llamadas++; return OSRM.caido ? null : o.map((_, i) => 300 + 60 * i); } },

@@ -51,6 +51,10 @@ const FIN_LLAMADA = (E2: EF): Record<string, string> => ({
   sin_aviso: E2("el proveedor no avisó cómo terminó", "the provider never said how it ended"), sin_puente: E2("no se pudo conectar", "it could not connect"), error: E2("falla del proveedor", "provider error"),
   timeout: E2("no contestaron", "no answer"), no_answer: E2("no contestaron", "no answer"), user_busy: E2("ocupado", "busy"), call_rejected: E2("la rechazaron", "they declined it"),
   originator_cancel: E2("quien llamó colgó antes", "the caller hung up first"),
+  // 9w-12o1 (B8) · El PIN que se pide cuando el número de quien llama no viene verificado.
+  pin_malo: E2("marcó mal el PIN las veces que se permiten", "entered the wrong PIN too many times"), pin_tarde: E2("tardó en marcar el PIN", "took too long to enter the PIN"),
+  pin_sin_marcar: E2("no marcó el PIN", "never entered the PIN"), colgo_pin: E2("colgó antes de marcar el PIN", "hung up before entering the PIN"),
+  sin_pin: E2("el número no venía verificado y el intento no tenía PIN", "the number was not verified and the attempt had no PIN"),
 });
 const RESULTADO_ANT = (E2: EF): Record<string, string> => ({ clear: E2("sin nada que revisar", "clear"), consider: E2("con algo que revisar", "something to review") });
 
@@ -60,7 +64,7 @@ const TRAMO = (E2: EF): Record<string, string> => ({
   delivered: E2("ENTREGADO", "DELIVERED"), returning: E2("VOLVIENDO", "RETURNING"), returned: E2("DEVUELTO", "RETURNED"), no_driver: E2("NADIE LO TOMÓ", "NO ONE TOOK IT"), cancelled: E2("CANCELADO", "CANCELLED"),
 });
 const PAPEL = (E2: EF): Record<string, string> => ({ driver: E2("Repartidor", "Driver"), requester: E2("Quien pidió", "Requester"), business: E2("Negocio", "Business"), counterpart: E2("La otra persona", "The other person"), origin: E2("Quien envía", "Sender"), admin: E2("Equipo", "Team"), system: E2("Sistema", "System") });
-const LLAMADA = (E2: EF): Record<string, string> => ({ intent: E2("PEDIDA", "REQUESTED"), expired: E2("VENCIÓ", "EXPIRED"), blocked: E2("BLOQUEADA", "BLOCKED"), bridging: E2("CONECTANDO", "CONNECTING"), connected: E2("EN LLAMADA", "ON CALL"), completed: E2("TERMINÓ", "COMPLETED"), missed: E2("NO CONTESTÓ", "MISSED"), failed: E2("FALLÓ", "FAILED") });
+const LLAMADA = (E2: EF): Record<string, string> => ({ intent: E2("PEDIDA", "REQUESTED"), expired: E2("VENCIÓ", "EXPIRED"), blocked: E2("BLOQUEADA", "BLOCKED"), pin: E2("ESPERA EL PIN", "WAITING FOR PIN"), bridging: E2("CONECTANDO", "CONNECTING"), connected: E2("EN LLAMADA", "ON CALL"), completed: E2("TERMINÓ", "COMPLETED"), missed: E2("NO CONTESTÓ", "MISSED"), failed: E2("FALLÓ", "FAILED") });
 const OFERTA = (E2: EF): Record<string, string> => ({ accepted: E2("ACEPTÓ", "ACCEPTED"), declined: E2("RECHAZÓ", "DECLINED"), expired: E2("DEJÓ VENCER", "LET IT EXPIRE"), lost: E2("LA TOMÓ OTRO", "TAKEN BY ANOTHER"), cancelled: E2("SE CANCELÓ", "CANCELLED") });
 const FASE = (E2: EF): Record<string, string> => ({ fijo: E2("equipo del negocio", "business team"), uno: E2("de uno en uno", "one by one"), tres: E2("a los más cercanos", "to the nearest"), directa: E2("directa del equipo", "direct from the team") });
 const BUSQ = (E2: EF): Record<string, string> => ({ accepted: E2("aceptado", "accepted"), no_driver: E2("nadie lo tomó", "no one took it"), cancelled: E2("cancelado", "cancelled") });

@@ -55,22 +55,26 @@ export function firmaVozValida(cuerpo: Buffer, firma: string | null, hora: strin
 }
 
 /* ── El evento (lista blanca) ── */
-export type EstadoCliente = { k: string } | { e: "aviso" | "es" | "en" } | null;
+/* 9w-12o1 · { p: id }: la llamada que espera el PIN (contestada por To'Latino, todavía sin puentear). */
+export type EstadoCliente = { k: string } | { p: string } | { e: "aviso" | "es" | "en" } | null;
+/* 9w-12o1 (B8) · `verificado`: la red dice que el número que entra es de quien llama (STIR/SHAKEN «A», validado); si no, o sin dato, se pide el PIN.
+   `digitos`: lo marcado al pedir el PIN (solo en call.gather.ended; 1 a 4 dígitos), que lib/llamada.ts vuelve huella en el acto (no se guarda). */
 export type EventoVoz = {
   id: string; tipo: string; llamada: string; direccion: "incoming" | "outgoing" | null; estado: EstadoCliente;
-  deHuella: string | null; segundos: number | null; motivo: string | null;
+  deHuella: string | null; segundos: number | null; motivo: string | null; verificado: boolean; digitos: string | null;
 };
 const txt = (x: unknown, n: number) => (typeof x === "string" ? x : "").slice(0, n);
 export function leerEstadoCliente(b64: unknown): EstadoCliente {
   if (typeof b64 !== "string" || b64.length > 200) return null;
   try {
-    const j = JSON.parse(Buffer.from(b64, "base64").toString("utf8")) as { k?: unknown; e?: unknown };
+    const j = JSON.parse(Buffer.from(b64, "base64").toString("utf8")) as { k?: unknown; p?: unknown; e?: unknown };
     if (typeof j.k === "string" && /^\d{1,18}$/.test(j.k)) return { k: j.k };
+    if (typeof j.p === "string" && /^\d{1,18}$/.test(j.p)) return { p: j.p };
     if (j.e === "aviso" || j.e === "es" || j.e === "en") return { e: j.e };
   } catch { /* nada */ }
   return null;
 }
-export const estadoCliente = (x: { k: string } | { e: "aviso" | "es" | "en" }) => Buffer.from(JSON.stringify(x), "utf8").toString("base64");
+export const estadoCliente = (x: { k: string } | { p: string } | { e: "aviso" | "es" | "en" }) => Buffer.from(JSON.stringify(x), "utf8").toString("base64");
 export function leerEventoVoz(crudo: unknown): EventoVoz | null {
   const d = (crudo as { data?: { id?: unknown; event_type?: unknown; payload?: Record<string, unknown> } })?.data;
   if (!d || typeof d.id !== "string" || !/^[A-Za-z0-9_-]{3,100}$/.test(d.id) || typeof d.event_type !== "string" || !/^[a-z_.]{3,60}$/.test(d.event_type)) return null;
@@ -86,6 +90,8 @@ export function leerEventoVoz(crudo: unknown): EventoVoz | null {
     deHuella: /^\+1\d{10}$/.test(de) ? huella(de) : null,
     segundos: Number.isFinite(ini) && Number.isFinite(fin) && fin >= ini ? Math.min(Math.round((fin - ini) / 1000), 3600) : null,
     motivo: /^[a-z_]{2,40}$/.test(txt(p.hangup_cause, 40)) ? txt(p.hangup_cause, 40) : null,
+    verificado: direccion === "incoming" && p.shaken_stir_attestation === "A" && p.shaken_stir_validated === true,
+    digitos: d.event_type === "call.gather.ended" && /^\d{1,4}$/.test(txt(p.digits, 8)) ? txt(p.digits, 8) : null,
   };
 }
 
@@ -105,7 +111,7 @@ export async function comando(llamada: string, o: Orden, clave: string): Promise
   if (o.accion === "transfer" && !/^\+1\d{10}$/.test(o.a)) return false;
   if (m === "simulador") {
     ordenesSimulador().push({ accion: o.accion, llamada, aHuella: o.accion === "transfer" ? huella(o.a) : null, muestra: o.accion === "transfer" ? de : null,
-      estado: "estado" in o ? o.estado : null, texto: o.accion === "speak" ? o.texto : null });
+      estado: "estado" in o ? o.estado : null, texto: o.accion === "speak" || o.accion === "gather_using_speak" ? o.texto : null });
     if (ordenesSimulador().length > 500) ordenesSimulador().splice(0, 250);
     return true;
   }

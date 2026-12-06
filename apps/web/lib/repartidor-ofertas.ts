@@ -631,6 +631,8 @@ export async function barrerDespacho(): Promise<number> {
   const P = await porLlamadas("programados", () => db().query<{ leg: string; uid: string; num: string }>(
     `select x.leg_id::text as leg, s.requested_by::text as uid, o.number as num from despacho_programados() x ${DE_QUIEN}`));
   await B.cada(P, (x) => `programado ${x.leg}`, async (x) => { await avisar(x.uid, "env_buscando", { num: x.num }, { href: "/avisos", ref: ["leg", x.leg], unaVez: `env_buscando:${x.leg}` }); });
+  // 9w-12o1 · La ida que esperó la verificación de su vuelta salió con la ventana corrida: el aviso con la hora nueva (una vez; la base anota avisado).
+  await B.uno("idasCorridas", async () => (await import("./mandao-cliente")).avisarIdasCorridas());
   const V = await porLlamadas("vencer", () => db().query<{ leg: string; u: string | null }>(`select leg_id::text as leg, desconectado::text as u from despacho_vencer()`));
   const n = await valor("despacho_vencidas_desconectan");
   await B.cada(V.filter((x) => x.u), (x) => `sigues ${x.u}`, async (x) => { await avisar(x.u!, "drv_sigues_ahi", { n: String(n) }, { href: "/repartidor" }); });

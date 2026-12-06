@@ -67,7 +67,7 @@ const casos = [
   ['vueltaQueNadieTomaSoloLaVuelta', '«vuelta» sin mirar que la ida se entregó', O, "p.seq < l2.seq and p.status = 'delivered'", 'p.seq < l2.seq', true],
   // (6) «Llamar» desde el viaje: el número de To'Latino.
   ['sinTelefonoAlRepartidor', '«Llamar» marca otro número', RP, 'window.location.href = `tel:${r.numero}`;', 'window.location.href = `tel:${r.otro}`;', true],
-  ['sinTelefonoAlRepartidor', 'repTramoLlamar devuelve algo más que el número de To\'Latino', AC, 'return r.ok ? { ok: true, numero: r.numero } : r;', 'return r.ok ? { ok: true, numero: r.numero, otro: r.vence } : r;', true],
+  ['sinTelefonoAlRepartidor', 'repTramoLlamar devuelve algo más que el número de To\'Latino', AC, 'return r.ok ? { ok: true, numero: r.numero, pin: r.pin } : r;', 'return r.ok ? { ok: true, numero: r.numero, pin: r.pin, otro: r.vence } : r;', true],
   // Controles: no deben caer.
   ['geocercaDelTramo', 'control: otra ayuda del radio en Configuración', MIG, 'Más chico es más estricto;', 'Más chico es más exigente;', false],
   ['intentoAntesDeVolver', 'control: otra nota de la incidencia', NO, 'Llama a quien lo pidió y decide qué sigue', 'Llama a quien lo pidió y decide lo que sigue', false],

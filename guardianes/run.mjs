@@ -18529,7 +18529,7 @@ const guardianes = {
       if (/href = `tel:\$\{r\.numero\}/.test(t) && !/const r = await repTramoLlamar\([^)]*\)\.catch\(\(\) => null\);[\s\S]{0,260}href = `tel:\$\{r\.numero\}`/.test(t)) falla(G, f, 0, "el «tel:» con r.numero solo sale de repTramoLlamar (el número de To'Latino)");
     }
     const AC9 = "apps/web/app/repartidor/acciones.ts";
-    if (existsSync(AC9) && /repTramoLlamar/.test(readFileSync(AC9, "utf8")) && !/const r = await pedirLlamada\(\{ userId: u\.id \}, [^;]+;\s*return r\.ok \? \{ ok: true, numero: r\.numero \} : r;/.test(sinComent(AC9))) falla(G, AC9, 0, "repTramoLlamar devuelve solo el número de To'Latino de pedirLlamada (lib/llamada.ts), nada del otro");
+    if (existsSync(AC9) && /repTramoLlamar/.test(readFileSync(AC9, "utf8")) && !/const r = await pedirLlamada\(\{ userId: u\.id \}, [^;]+;\s*return r\.ok \? \{ ok: true, numero: r\.numero, pin: r\.pin \} : r;/.test(sinComent(AC9))) falla(G, AC9, 0, "repTramoLlamar devuelve solo el número de To'Latino de pedirLlamada (lib/llamada.ts) y el PIN de ese intento (9w-12o1), nada del otro");
     const o = "apps/web/lib/repartidor-ofertas.ts";
     if (existsSync(o) && !/\(s\.match\(\/\\d\/g\) \?\? \[\]\)\.length >= 7 \|\|/.test(readFileSync(o, "utf8"))) falla(G, o, 0, "el mensaje libre del repartidor no deja pasar un número de teléfono");
   },
@@ -29896,6 +29896,101 @@ const guardianes = {
       falla(G, MIG, 0, "driver_payout_extra_reversals: una por transferencia, con su ciudad, nada se borra y hecha solo con el trr_ de Stripe");
   },
 
+  /* 6 dic (9w-12o1; LAUNCH «La llamada se toma solo por el número de quien llama», revisión de seguridad 9w-12, B8) · llamadaPinSinVerificar: el número
+     que entra puede venir falsificado. Cada intento nace con un PIN de 2 dígitos del SERVIDOR (crypto; en la base solo su huella con sal, nunca en
+     claro) que se le enseña a quien llama junto a «Llamar» (las tres pantallas); si la red no verifica el número (STIR/SHAKEN «A» validado), la llamada
+     NO se puentea: la base la deja «pin» (llamada_tomar_pin, con TODAS las reglas de llamada_tomar), To'Latino pide el PIN y solo con el correcto
+     (llamada_pin: vuelve a mirar el tramo, el interruptor, las partes, quién llama y el tope bajo su candado) se puentea; mal, hasta llamada_pin_intentos
+     y cuelga. Al revés: alreves9w12o1; de punta a punta: lla9w12o1. */
+  llamadaPinSinVerificar() {
+    const G = "llamadaPinSinVerificar", MIG = "packages/db/migrations", L = "apps/web/lib/llamada.ts", V = "apps/web/lib/voz-proveedor.ts", CP = "apps/web/lib/compa/canales-proveedor.ts";
+    const PANT = { "apps/web/app/(app)/mandao/Mandao.tsx": /setPinLl\(\{ tramo: s\.tramoId!, pin: r\.pin \}\)/, "apps/web/app/envio/[token]/EnvioLink.tsx": /setPinLl\(\{ tramo: tramo\.id, pin: r\.pin \}\)/,
+      "apps/web/app/repartidor/Repartidor.tsx": /setPinV\(\{ tramo: viaje\.id, pin: r\.pin \}\)/, "apps/web/app/repartidor/turno-bloques.ts": /if \(a\.pinLlamada && v\.contacto\.llamar\.length\) B\.push\(\{ type: "note"/ };
+    for (const f of [L, V, CP, ...Object.keys(PANT)]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const tm = ultimaFn("llamada_tomar_pin");
+    if (!/if k\.expires_at < clock_timestamp\(\) then\s+update masked_calls set status = 'expired'/.test(tm)
+        || !/when not llamada_tramo_activo\(st\) then 'viaje_terminado' when not flag_en_ciudad\('reparto\.llamada_oculta', ciudad\) then 'apagada'/.test(tm)
+        || !/when not llamada_par_valido\(k\.leg_id, k\.caller_role, k\.callee_role\) then 'sin_parte'\s+when not llamada_quien_es\(k\.leg_id, k\.caller_role, k\.caller_user, k\.caller_hash\) then 'sin_parte' when not llamada_bajo_tope\(\) then 'tope_mes' end;/.test(tm)
+        || !/perform pg_advisory_xact_lock\(hashtext\('llamada:tope'\)\);\n\s+motivo := case/.test(tm))
+      falla(G, MIG, 0, "llamada_tomar_pin: las mismas reglas que llamada_tomar (vencido, tramo, interruptor, partes, quién llama y tope bajo su candado)");
+    if (!/if motivo is null and p_verificado is not true and k\.pin_hash is null then motivo := 'sin_pin'; end if;/.test(tm)
+        || !/if p_verificado is not true then\n(?:\s*--[^\n]*\n)*\s+update masked_calls set status = 'pin', call_ref = p_ref where masked_calls\.id = k\.id;/.test(tm)
+        || (tm.match(/set status = 'bridging'/g) ?? []).length !== 1 || tm.indexOf("set status = 'bridging'") < tm.indexOf("if p_verificado is not true then"))
+      falla(G, MIG, 0, "llamada_tomar_pin: sin verificar, la llamada NO se puentea (queda «pin»; sin PIN en el intento, «bloqueada»)");
+    // Revisión de Sonnet (6 dic) · La base, no solo lib/llamada.ts: la ÚLTIMA definición de llamada_tomar (la de la app anterior) solo toma intentos SIN
+    // PIN, y ninguna otra función deja una llamada «bridging» (solo llamada_tomar_pin, con la red verificada, y llamada_pin, con el PIN bien).
+    if (!/from masked_calls m where m\.caller_hash = p_hash and m\.status = 'intent' and m\.provider = p_provider and m\.pin_hash is null /.test(ultimaFn("llamada_tomar")))
+      falla(G, MIG, 0, "llamada_tomar (la de la app anterior): solo toma intentos sin PIN (m.pin_hash is null); si no, salta el PIN con SQL directo o una app vieja");
+    {
+      const fns = new Set(); for (const x of readdirSync(MIG).filter((y) => y.endsWith(".sql"))) for (const m of readFileSync(`${MIG}/${x}`, "utf8").matchAll(/create or replace function (\w+)\(/g)) fns.add(m[1]);
+      for (const f of fns) if (!["llamada_tomar", "llamada_tomar_pin", "llamada_pin"].includes(f) && /\bset\b[^;]*?\bstatus\s*=\s*'bridging'/.test(ultimaFn(f).replace(/--.*$/gm, "")))
+        falla(G, MIG, 0, `${f}: deja una llamada «bridging» sin pasar por llamada_tomar_pin ni llamada_pin (el PIN)`);
+    }
+    // Los intentos del PIN no bajan ni saltan: solo +1 y solo esperando el PIN (masked_calls_antes, su última definición).
+    if (!/if new\.pin_tries is distinct from old\.pin_tries and \(old\.status <> 'pin' or new\.pin_tries <> old\.pin_tries \+ 1\) then\n\s+raise exception/.test(ultimaFn("masked_calls_antes")))
+      falla(G, MIG, 0, "masked_calls_antes: los intentos del PIN suben de uno en uno y solo esperando el PIN (nunca bajan: si no, el tope no vale)");
+    const it = ultimaFn("llamada_intentar_pin");
+    for (const re of [/if not flag_en_ciudad\('reparto\.llamada_oculta', l\.city_id\) then raise exception 'llamada: apagada'/, /if not llamada_tramo_activo\(l\.status\) then raise exception 'llamada: el viaje no está activo'/,
+      /if not llamada_par_valido\(p_leg, p_de, p_a\) then raise exception/, /if not llamada_quien_es\(p_leg, p_de, p_user, p_hash\) then raise exception 'llamada: no es parte de este viaje'/,
+      /if n >= coalesce\(cfg_int\('llamada_max_tramo'\), 6\) then raise exception 'llamada: tope del viaje'/, /if n >= coalesce\(cfg_int\('llamada_rafaga_10min'\), 4\) then raise exception 'llamada: espera'/,
+      /if not llamada_bajo_tope\(\) then raise exception 'llamada: tope del mes'/, /p_provider, now\(\), p_pin_salt, p_pin_hash\)/])
+      if (!re.test(it)) { falla(G, MIG, 0, `llamada_intentar_pin: falta ${re.source.slice(0, 60)} (las reglas de llamada_intentar y el PIN)`); break; }
+    if (!/return llamada_intentar_pin\(p_leg, k\.papel, 'driver', null, k\.h, p_provider, p_pin_salt, p_pin_hash\);/.test(ultimaFn("llamada_intentar_link_pin")) || !/x\.expires_at > now\(\) and x\.role in \('counterpart', 'origin'\)/.test(ultimaFn("llamada_intentar_link_pin")))
+      falla(G, MIG, 0, "llamada_intentar_link_pin: el link vivo de quien recibe o entrega, y llamada_intentar_pin (todas sus reglas)");
+    const pn = ultimaFn("llamada_pin");
+    if (!/if k\.id is null or k\.status <> 'pin' or k\.call_ref is distinct from p_ref then r := 'ignorado'/.test(pn) || !/p_hash <> k\.pin_hash then\n\s+if k\.pin_tries \+ 1 >= coalesce\(cfg_int\('llamada_pin_intentos'\), 3\) then\n\s+update masked_calls set status = 'blocked', pin_tries = k\.pin_tries \+ 1, end_reason = 'pin_malo'/.test(pn)
+        || !/perform pg_advisory_xact_lock\(hashtext\('llamada:tope'\)\);/.test(pn) || !/when not llamada_tramo_activo\(st\) then 'viaje_terminado'/.test(pn) || !/when not flag_en_ciudad\('reparto\.llamada_oculta', ciudad\) then 'apagada'/.test(pn)
+        || !/not llamada_par_valido\(k\.leg_id, k\.caller_role, k\.callee_role\) or not llamada_quien_es\(k\.leg_id, k\.caller_role, k\.caller_user, k\.caller_hash\) then 'sin_parte'/.test(pn) || !/when not llamada_bajo_tope\(\) then 'tope_mes'/.test(pn)
+        || (pn.match(/set status = 'bridging'/g) ?? []).length !== 1 || pn.indexOf("set status = 'bridging'") < pn.indexOf("if por is not null then"))
+      falla(G, MIG, 0, "llamada_pin: solo con el PIN correcto (de ESA llamada que espera el PIN) se vuelve a mirar todo y se puentea; mal, con tope (llamada_pin_intentos) y «bloqueada: pin_malo»");
+    const sql = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const cols = [...sql.matchAll(/alter table (?:if exists )?masked_calls add column (?:if not exists )?(\w+)/g)].map((m) => m[1]);
+    if (!cols.includes("pin_hash") || cols.some((c) => /^pin$|pin_(?:code|clear|plain|text|digits?)$/.test(c)) || !/pin_hash text check \(pin_hash ~ '\^\[a-f0-9\]\{64\}\$'\)/.test(sql)) falla(G, MIG, 0, "masked_calls: del PIN solo su huella (64 hex) y su sal, nunca el PIN");
+    if (!/\('llamada_pin_intentos', 1, 5, \d,/.test(sql)) falla(G, MIG, 0, "falta el tope de intentos del PIN en Configuración (llamada_pin_intentos)");
+    const l = sinComent(L);
+    if (!/const pin = String\(randomInt\(0, 100\)\)\.padStart\(2, "0"\), sal = randomBytes\(16\)\.toString\("hex"\);\n\s+return \{ pin, sal, h: huellaPin\(sal, pin\) \};/.test(cuerpoFn(l, "nuevoPin")) || !/const huellaPin = \(sal: string, pin: string\) => huella\(`llamada-pin:\$\{sal\}:\$\{pin\}`\);/.test(l))
+      falla(G, L, 0, "el PIN lo genera el servidor al azar (crypto) y a la base va solo su huella con sal");
+    if (!/select llamada_intentar_pin\(\$1::bigint, \$2, \$3, \$4::uuid, \$5, \$6, \$7, \$8\)::text as id`, \[legId, de, a, quien\.userId, h, prov, P\.sal, P\.h\]\), numero, P\.pin\)/.test(cuerpoFn(l, "pedirLlamada"))
+        || !/select llamada_intentar_link_pin\(\$1::bigint, \$2, \$3, \$4, \$5, \$6\)::text as id`, \[legId, t, d, prov, P\.sal, P\.h\]\), numero, P\.pin\)/.test(cuerpoFn(l, "pedirLlamadaDesdeLink")))
+      falla(G, L, 0, "«Llamar» (con cuenta y desde el link) deja el intento CON su PIN (llamada_intentar_pin / llamada_intentar_link_pin)");
+    const re = cuerpoFn(l, "recibirEventoVoz");
+    if (!/from llamada_tomar_pin\(\$1, \$2, \$3, \$4\)`,\s+\[e\.deHuella, e\.llamada, prov, e\.verificado\]\)/.test(re) || /\bllamada_tomar\(/.test(l)) falla(G, L, 0, "recibirEventoVoz: la llamada que entra se toma con llamada_tomar_pin y lo que la red dice del número (e.verificado)");
+    if (!/const hp = sal && e\.digitos && \/\^\\d\{2\}\$\/\.test\(e\.digitos\) \? huellaPin\(sal, e\.digitos\) : null;/.test(re) || !/select r, max_seg as seg from llamada_pin\(\$1::bigint, \$2, \$3\)`, \[p, e\.llamada, hp\]/.test(re) || !/if \(r\?\.r === "ok"\) \{ outcome = "aplicado"; h\.puentear = \{ id: p,/.test(re))
+      falla(G, L, 0, "recibirEventoVoz: lo marcado se vuelve huella en el acto y la base decide (llamada_pin); solo «ok» puentea");
+    if (/\b(?:pin|digitos)\b[^;\n]*console\.|console\.[^;\n]*\b(?:pin|digitos)\b/.test(l)) falla(G, L, 0, "el PIN no va a un registro del servidor");
+    if (!/verificado: direccion === "incoming" && p\.shaken_stir_attestation === "A" && p\.shaken_stir_validated === true,/.test(cuerpoFn(sinComent(V), "leerEventoVoz"))) falla(G, V, 0, "leerEventoVoz: «verificado» solo con STIR/SHAKEN «A» validado (si no, o sin dato, se pide el PIN)");
+    if (!/if \(o\.accion === "gather_using_speak"\) Object\.assign\(c, \{[^}]*minimum_digits: 2, maximum_digits: 2, maximum_tries: 1,/.test(cuerpoFn(sinComent(CP), "cuerpoVoz"))) falla(G, CP, 0, "cuerpoVoz: pedir el PIN es 2 dígitos y un intento por orden (el servidor cuenta los intentos)");
+    for (const [f, rx] of Object.entries(PANT)) if (!rx.test(sinComent(f))) falla(G, f, 0, "la pantalla enseña el PIN del servidor junto a «Llamar»");
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
+      if (f !== L && /\bllamada_(?:intentar_pin|intentar_link_pin|tomar_pin|pin|pin_sal|pin_colgo)\(/.test(sinComent(f))) falla(G, f, 0, "solo lib/llamada.ts pide, toma y cierra una llamada con PIN");
+    }
+  },
+
+  /* 6 dic (9w-12o1; LAUNCH «Una ida que espera la verificación puede salir pasada su ventana», 9w-12n1) · idaCorridaSeAvisa: la ida programada que esperó
+     a que el banco verificara el pago de su vuelta no sale pasada su ventana: despacho_programados anota desde cuándo espera (delivery_leg_waits) y, al
+     salir, corre la ventana lo que esperó (hasta despacho_espera_corre_max_min, en minutos enteros y sin pasar los 6 días), con su marca (shipments_antes
+     solo lo deja así); quien pidió recibe mandao_ida_corrida una vez (el barrido del despacho → avisarIdasCorridas). Al revés: alreves9w12o1. */
+  idaCorridaSeAvisa() {
+    const G = "idaCorridaSeAvisa", MIG = "packages/db/migrations", M = "apps/web/lib/mandao-cliente.ts", O = "apps/web/lib/repartidor-ofertas.ts";
+    for (const f of [M, O]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const dp = ultimaFn("despacho_programados").replace(/--.*$/gm, "");
+    if (!/insert into delivery_leg_waits \(leg_id, operation_id, city_id\)[\s\S]*?and exists \(select 1 from delivery_legs v join leg_charges c on c\.leg_id = v\.id[\s\S]*?on conflict on constraint delivery_leg_waits_pkey do nothing;/.test(dp))
+      falla(G, MIG, 0, "despacho_programados: la ida que espera la verificación de su vuelta queda anotada (desde cuándo)");
+    if (!/corre := date_trunc\('minute', least\(now\(\) - w\.held_at, make_interval\(mins => coalesce\(cfg_int\('despacho_espera_corre_max_min'\), 30\)\), x\.creada \+ interval '6 days' - x\.ws\)\);/.test(dp)
+        || !/perform set_config\('tl\.ventana_corrida', '1', true\);\n\s+update shipments s2 set window_start = s2\.window_start \+ corre, window_end = s2\.window_end \+ corre where s2\.operation_id = x\.operation_id;/.test(dp)
+        || !/update delivery_leg_waits e set released_at = now\(\), shift_min =/.test(dp))
+      falla(G, MIG, 0, "despacho_programados: al salir, la ventana se corre lo que esperó (con su tope de Configuración y sin pasar los 6 días) y queda anotado");
+    const sa = ultimaFn("shipments_antes");
+    if (!/if current_setting\('tl\.ventana_corrida', true\) = '1' then[\s\S]*?new\.window_start <= old\.window_start\s+or new\.window_start > old\.window_start \+ interval '1 hour' or new\.window_end - new\.window_start <> old\.window_end - old\.window_start then[\s\S]*?from delivery_leg_waits e where e\.operation_id = old\.operation_id and e\.released_at is null/.test(sa))
+      falla(G, MIG, 0, "shipments_antes: la ventana solo se corre con la marca del despacho, hacia adelante, entera, hasta una hora y con la espera anotada");
+    const m = sinComent(M), av = cuerpoFn(m, "avisarIdasCorridas");
+    if (!/from despacho_idas_corridas\(200\)/.test(av) || !/await avisar\(x\.quien, "mandao_ida_corrida",[\s\S]*?unaVez: `mdo-ida-corrida:\$\{x\.tramo\}`/.test(av) || !/select despacho_ida_corrida_avisada\(\$1::bigint\) as ok/.test(av))
+      falla(G, M, 0, "avisarIdasCorridas: el aviso mandao_ida_corrida a quien pidió, una vez por tramo, y la base lo anota avisado");
+    const o = cuerpoFn(sinComent(O), "barrerDespacho");
+    const iP = o.indexOf("from despacho_programados()"), iA = o.indexOf(".avisarIdasCorridas()");
+    if (iP < 0 || iA < iP) falla(G, O, 0, "barrerDespacho: después de despacho_programados, el aviso de las idas corridas");
+  },
+
   /* 6 dic (9w-12n1; LAUNCH «El despacho puede arrancar una ida programada con la verificación de su vuelta pendiente», 9w-12m1) · idaEsperaVerificacionVuelta:
      despacho_programados no abre la ida de un Mandao mientras el banco verifica el pago de su vuelta (o hasta 2 minutos después de vencer); vencida, el
      barrido cancela solo la vuelta y la ida (con su dinero retenido) sigue sola. Al revés: alreves9w12n1; de punta a punta: din9w12n1 (B). */
@@ -30543,10 +30638,11 @@ const guardianes = {
     if (!/const de = direccion === "incoming" \? txt\(\(p as \{ from\?: unknown \}\)\.from, 20\) : "";/.test(le) || !/deHuella: \/\^\\\+1\\d\{10\}\$\/\.test\(de\) \? huella\(de\) : null,/.test(le)) falla(G, V, 0, "leerEventoVoz: del teléfono de quien llama sale SOLO su huella");
     const ret = /return \{([\s\S]*?)\n  \};/.exec(le)?.[1] ?? "";
     const claves = [...ret.matchAll(/(?:^|,)\s*([a-zA-Z]+)\s*(?=[:,]|$)/gm)].map((m) => m[1]).sort().join(",");
-    if (claves !== "deHuella,direccion,estado,id,llamada,motivo,segundos,tipo") falla(G, V, 0, `leerEventoVoz devuelve una LISTA BLANCA (id, tipo, llamada, dirección, estado, huella, segundos, motivo): ${claves}`);
+    // 9w-12o1 · más «verificado» (STIR/SHAKEN «A» validado, un sí o no) y «digitos» (lo marcado al pedir el PIN): ninguno es un teléfono.
+    if (claves !== "deHuella,digitos,direccion,estado,id,llamada,motivo,segundos,tipo,verificado") falla(G, V, 0, `leerEventoVoz devuelve una LISTA BLANCA (id, tipo, llamada, dirección, estado, huella, segundos, motivo, verificado, dígitos del PIN): ${claves}`);
     if (!/aHuella: o\.accion === "transfer" \? huella\(o\.a\) : null, muestra: o\.accion === "transfer" \? de : null,/.test(cuerpoFn(v, "comando"))) falla(G, V, 0, "el simulador anota la HUELLA del número al que puentea (nunca el número)");
     const l = sinComent(L);
-    if ((l.match(/return \{ ok: true, numero, vence: r\.vence \};/g) ?? []).length !== 1 || /return \{ ok: true[^}]*\b(?:tel|telefono|phone|a|destino)\b/.test(l)) falla(G, L, 0, "«Llamar» devuelve SOLO el número de To'Latino y hasta cuándo vale");
+    if ((l.match(/return \{ ok: true, numero, vence: r\.vence, pin \};/g) ?? []).length !== 1 || /return \{ ok: true[^}]*\b(?:tel|telefono|phone|a|destino)\b/.test(l)) falla(G, L, 0, "«Llamar» devuelve SOLO el número de To'Latino, hasta cuándo vale y el PIN de ese intento");
     if (!/const prov = V\.proveedorVoz\(\), numero = V\.numeroVoz\(\);/.test(cuerpoFn(l, "pedirLlamada")) || !/const prov = V\.proveedorVoz\(\), numero = V\.numeroVoz\(\);/.test(cuerpoFn(l, "pedirLlamadaDesdeLink"))) falla(G, L, 0, "el número que se devuelve es el de To'Latino (numeroVoz)");
     if (/\bshipment_parties\b|\bphone_(?:enc|hash)\b|\bdescifrar\b/.test(l)) falla(G, L, 0, "lib/llamada.ts no lee ni abre el teléfono de la otra persona (lo compara la base; lo abre solo llamada-puente.ts para puentear)");
     if ((l.match(/\bnumeroParaPuentear\(/g) ?? []).length !== 1 || !/const d = await numeroParaPuentear\(id\);\n\s+if \("a" in d\) \{\n\s+const st = V\.estadoCliente\(\{ k: id \}\);\n\s+ok = await V\.comando\(e\.llamada, \{ accion: "transfer", a: d\.a, /.test(l) || (l.match(/\bd\.a\b/g) ?? []).length !== 1)
@@ -30556,7 +30652,7 @@ const guardianes = {
     if (!/select tel, enc from llamada_destino\(\$1::bigint\)/.test(sinComent(PU))) falla(G, PU, 0, "llamada-puente.ts: el número sale de llamada_destino (solo de una llamada ya tomada)");
     if (!/where m\.id = p_id and m\.status = 'bridging'/.test(ultimaFn("llamada_destino"))) falla(G, MIG, 0, "llamada_destino: solo de una llamada YA tomada (bridging)");
     const r = sinComent(R);
-    if (!/NextResponse\.json\(\{ ok: true, numero: r\.numero, vence: r\.vence \}\)/.test(r)) falla(G, R, 0, "la ruta de «Llamar» contesta solo el número de To'Latino y hasta cuándo vale");
+    if (!/NextResponse\.json\(\{ ok: true, numero: r\.numero, vence: r\.vence, pin: r\.pin \}\)/.test(r)) falla(G, R, 0, "la ruta de «Llamar» contesta solo el número de To'Latino, hasta cuándo vale y el PIN de ese intento");
     for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
       const t = sinComent(f);
       if (f !== L && f !== PU && /\bnumeroParaPuentear\b/.test(t)) falla(G, f, 0, "solo lib/llamada.ts pide el número para puentear");
@@ -30573,8 +30669,8 @@ const guardianes = {
     const GRABA = /\brecord(?!_type\b)|[Tt]ranscri|[Gg]rabaci|[Gg]rabar|[Rr]ecording|audio_url|media_url|stream_url|\bfork/; // sin /i: «Record<…>» es el tipo de TypeScript
     const v = sinComent(V), cp = sinComent(CP);
     const tipo = /\nexport type OrdenVoz =\n((?:\s+\|[^\n]*\n)+)/.exec(cp)?.[1] ?? "";
-    if (!/^\s+\| \{ accion: "answer"; estado: string \}\n\s+\| \{ accion: "reject" \}\n\s+\| \{ accion: "transfer"; a: string; limiteSeg: number; estado: string \}\n\s+\| \{ accion: "speak"; texto: string; idioma: "es-US" \| "en-US"; estado: string \}\n\s+\| \{ accion: "hangup" \};\n$/.test(tipo))
-      falla(G, CP, 0, "las órdenes de la voz (OrdenVoz) son solo contestar, rechazar, puentear, hablar y colgar");
+    if (!/^\s+\| \{ accion: "answer"; estado: string \}\n\s+\| \{ accion: "reject" \}\n\s+\| \{ accion: "transfer"; a: string; limiteSeg: number; estado: string \}\n\s+\| \{ accion: "speak"; texto: string; idioma: "es-US" \| "en-US"; estado: string \}\n\s+\| \{ accion: "gather_using_speak"; texto: string; estado: string \}\n\s+\| \{ accion: "hangup" \};\n$/.test(tipo))
+      falla(G, CP, 0, "las órdenes de la voz (OrdenVoz) son solo contestar, rechazar, puentear, hablar, pedir el PIN (9w-12o1) y colgar");
     if (!/^export type Orden = OrdenVoz;$/m.test(v)) falla(G, V, 0, "voz-proveedor.ts usa las órdenes de canales-proveedor.ts (OrdenVoz), sin otras");
     const ov = cuerpoFn(cp, "ordenVozTelnyx") + cuerpoFn(cp, "cuerpoVoz") + tipo;
     if (!/export async function ordenVozTelnyx\(llamada: string, o: OrdenVoz, clave: string\)/.test(ov) || !/actions\/\$\{o\.accion\}`/.test(ov)) falla(G, CP, 0, "ordenVozTelnyx: solo las órdenes de OrdenVoz");
@@ -30672,8 +30768,10 @@ const guardianes = {
     const re = cuerpoFn(sinComent(L), "recibirEventoVoz");
     if (!/const r = \(await c\.query<\{ r: string \}>\(`select llamada_sin_intento\(\$1\) as r`, \[e\.deHuella\]\)\)\.rows\[0\]\?\.r;\n\s+if \(r === "contestada"\) \{ outcome = "sin_intento"; h\.aviso = true; \} else \{ outcome = "rechazada"; h\.rechazar = true; \}/.test(re))
       falla(G, L, 0, "recibirEventoVoz: sin intento, la base decide; solo «contestada» se contesta, lo demás se rechaza");
-    if ((re.match(/accion: "answer"/g) ?? []).length !== 1 || !/\} else if \(hacer\.rechazar\) await V\.comando\(e\.llamada, \{ accion: "reject" \}, `tl-\$\{e\.id\}-reject`\);\n\s+else if \(hacer\.aviso\) await V\.comando\(e\.llamada, \{ accion: "answer",/.test(re))
-      falla(G, L, 0, "recibirEventoVoz: una sola orden de contestar (la del mensaje corto, con «contestada»); rechazar antes que contestar");
+    // 9w-12o1 · La otra orden de contestar es la del PIN: solo con un intento vivo tomado por llamada_tomar_pin (todas sus reglas, el tope incluido).
+    if ((re.match(/accion: "answer"/g) ?? []).length !== 2 || !/\} else if \(hacer\.rechazar\) await V\.comando\(e\.llamada, \{ accion: "reject" \}, `tl-\$\{e\.id\}-reject`\);\n\s+else if \(hacer\.aviso\) await V\.comando\(e\.llamada, \{ accion: "answer",/.test(re)
+        || !/\n\s+else if \(hacer\.pin\) await V\.comando\(e\.llamada, \{ accion: "answer", estado: V\.estadoCliente\(\{ p: hacer\.pin \}\) \}/.test(re) || (re.match(/h\.pin = /g) ?? []).length !== 1 || !/if \(t\?\.pin\) \{ outcome = "aplicado"; callId = t\.id; h\.pin = t\.id; \}/.test(re))
+      falla(G, L, 0, "recibirEventoVoz: se contesta solo con el mensaje corto («contestada») o para pedir el PIN de un intento que la base tomó; rechazar antes que contestar");
     if (!/if \(o\.accion === "reject"\) c\.cause = "CALL_REJECTED";/.test(cuerpoFn(sinComent(CP), "cuerpoVoz"))) falla(G, CP, 0, "cuerpoVoz: rechazar sin contestar (cause CALL_REJECTED)");
   },
 
