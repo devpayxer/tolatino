@@ -25,6 +25,9 @@ create table if not exists driver_payout_extra_reversals (
   kept_transfer_id   text not null check (kept_transfer_id ~ '^tr_[A-Za-z0-9_-]{3,250}$'),
   transfer_id        text not null unique check (transfer_id ~ '^tr_[A-Za-z0-9_-]{3,250}$'),
   amount_cents       integer not null check (amount_cents > 0),
+  -- Cuándo la creó Stripe (lo que dijo la consulta: «creado»): la conciliación la cuenta ese día, no el de la decisión (un cruce de medianoche no
+  -- deja una diferencia). Sin ese dato, created_at.
+  stripe_created_at  timestamptz,
   idem_key           text not null unique check (idem_key ~ '^drvrevx-[0-9]{1,18}$'),
   status             text not null default 'pending' check (status in ('pending', 'done', 'failed')),
   stripe_reversal_id text unique check (stripe_reversal_id ~ '^trr_[A-Za-z0-9_-]{3,250}$'),
@@ -46,6 +49,7 @@ create table if not exists driver_payout_extra_reversals (
 create index if not exists driver_payout_extra_reversals_vivas on driver_payout_extra_reversals ((coalesce(key_from, created_at)), id) where status = 'pending';
 create index if not exists driver_payout_extra_reversals_dia on driver_payout_extra_reversals (done_at) where status = 'done';
 create index if not exists driver_payout_extra_reversals_creadas on driver_payout_extra_reversals (created_at);
+create index if not exists driver_payout_extra_reversals_dia_stripe on driver_payout_extra_reversals ((coalesce(stripe_created_at, created_at)));
 create index if not exists driver_payout_extra_reversals_pago on driver_payout_extra_reversals (payout_id);
 create index if not exists driver_payout_extra_reversals_ciudad on driver_payout_extra_reversals (city_id, created_at desc);
 
@@ -64,8 +68,8 @@ begin
     new.gateway_ref := null; new.key_from := null; new.key_n := 0; new.created_at := now(); new.done_at := null;
     return new;
   end if;
-  if (new.payout_id, new.city_id, new.kept_transfer_id, new.transfer_id, new.amount_cents, new.idem_key, new.check_id, new.staff_id, new.note, new.created_at) is distinct from
-     (old.payout_id, old.city_id, old.kept_transfer_id, old.transfer_id, old.amount_cents, old.idem_key, old.check_id, old.staff_id, old.note, old.created_at) then
+  if (new.payout_id, new.city_id, new.kept_transfer_id, new.transfer_id, new.amount_cents, new.stripe_created_at, new.idem_key, new.check_id, new.staff_id, new.note, new.created_at) is distinct from
+     (old.payout_id, old.city_id, old.kept_transfer_id, old.transfer_id, old.amount_cents, old.stripe_created_at, old.idem_key, old.check_id, old.staff_id, old.note, old.created_at) then
     raise exception 'driver_payout_extra_reversals: de una reversión solo cambian su estado, su id de Stripe, su envío y sus intentos';
   end if;
   if old.stripe_reversal_id is not null and new.stripe_reversal_id is distinct from old.stripe_reversal_id then raise exception 'driver_payout_extra_reversals: el id de Stripe se escribe una vez'; end if;

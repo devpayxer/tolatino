@@ -29859,6 +29859,11 @@ const guardianes = {
     if (!/t === "driver_payout_extra_reversals" \? "driver_payout_extra_reversals"/.test(k) || !/x\.tabla === "driver_payout_extra_reversals" \? "reversal"/.test(k)) falla(G, K, 0, "consulta-pasarela: la reversión de lo que sobró se busca entre las reversiones de su transferencia");
     if (!/const REF_DEV = \/\^\([^)]*\|driver_payout_extra_reversals\)/.test(sinComent(PA))) falla(G, PA, 0, "pasarela: REF_DEV admite driver_payout_extra_reversals");
     if ((sinComent(CO).match(/from driver_payout_extra_reversals/g) ?? []).length !== 2) falla(G, CO, 0, "conciliación: la transferencia de más y su reversión están en el libro");
+    // Revisión de Sonnet (6 dic): la transferencia de más existe en Stripe sea cual sea su reversión (sin filtro de estado) y cuenta el día en que Stripe la creó.
+    if (!/to_char\(coalesce\(stripe_created_at, created_at\) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'\) from driver_payout_extra_reversals\s+where \(coalesce\(stripe_created_at, created_at\) >= \$1::timestamptz and coalesce\(stripe_created_at, created_at\) < \$2::timestamptz\) or transfer_id = any\(\$3::text\[\]\)`/.test(sinComent(CO)))
+      falla(G, CO, 0, "conciliación: la transferencia de más va al libro en cualquier estado de su reversión y del día en que Stripe la creó (stripe_created_at)");
+    if (!/stripe_created_at, idem_key, check_id, staff_id, note\)\s+values \(\$1::bigint, \$2, \$3, \$4, \$5, \$9::timestamptz,[^`]*`,\s+\[pago, p\.ciudad, vale\.id, h\.id, h\.centavos, det\.check, s\.id, n, h\.creado \?\? null\]/.test(sinComent(RV)))
+      falla(G, RV, 0, "revertirVarios: guarda cuándo creó Stripe la transferencia de más (lo que dijo la consulta) para la conciliación");
     const ac = cuerpoFn(sinComent(AC), "repRevertirVarios");
     if (!/!s\.puede\("tx", "aprobar"\)/.test(ac) || !/revertirVarios\(s, String\(pago\), String\(nota \?\? ""\), E2\)/.test(ac)) falla(G, AC, 0, "repRevertirVarios: Transacciones › aprobar, y solo el pago y la nota (ni ids de Stripe ni montos)");
     if (!/acts: dinero && !p\.suya \? \[\{ l: E2\("Revertir lo que sobra"/.test(sinComent(V)) || !/hacer: \(m\) => repRevertirVarios\(p\.pago, m\)/.test(sinComent(V))) falla(G, V, 0, "Pagos y costos: «Revertir lo que sobra» solo con el permiso del dinero y nunca sobre su persona");

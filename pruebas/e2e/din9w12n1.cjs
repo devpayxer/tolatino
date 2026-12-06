@@ -120,6 +120,10 @@ const SIMS = ['TOLATINO_SIM_PAGO_REPARTIDOR', 'TOLATINO_SIM_DEVOLVER', 'TOLATINO
       && v1s[0].idem === `drvrevx-${v1s[0].id}` && v1s[0].gref === `driver_payout_extra_reversals:${v1s[0].id}` && v1s[0].staff === ADM && v1s[0].ciudad === 'hzl',
       `una reversión por la que sobra, hecha con el trr_ de Stripe, su llave y su dato (${v1s[0]?.tr} → ${v1s[0]?.trr})`);
     ok((await revertido(g2)) === pago.Gil.m && (await revertido(g1)) === 0 && (await simRevs(g2)) === 1, 'en Stripe: la que sobra revertida entera y la que vale intacta');
+    // Revisión de Sonnet (6 dic): la conciliación la cuenta el día en que Stripe la creó (no el de la decisión).
+    const cre = await suelta(`select (v.stripe_created_at = date_trunc('second', t.created_at)) as igual, v.stripe_created_at is not null as hay from driver_payout_extra_reversals v
+      join sim_transfers t on t.id = v.transfer_id where v.transfer_id = $1`, [g2]).then((r) => r.rows[0]);
+    ok(cre?.hay && cre.igual, 'guarda cuándo creó Stripe la transferencia de más (lo que dijo la consulta)');
     const au = await v1(`select reason, after from audit_entries where action = 'repartidor.pago.revertir_varios' and target_id = $1`, [pago.Gil.id]);
     ok(!!au && /dos veces/.test(au.reason) && au.after.vale.startsWith(g1) && au.after.revertir.length === 1, 'en la auditoría: quién, su nota, cuál vale y qué se revierte');
     ok(!!(await v1(`select 1 as x from audit_entries where action = 'repartidor.pago.sobra_revertida' and target_id = $1`, [pago.Gil.id])), 'y el cierre de la reversión');

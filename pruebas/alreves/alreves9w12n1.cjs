@@ -38,6 +38,10 @@ const casos = [
   ['pagoVariosSeRevierte', 'la pasarela no las deja buscar', PA, '|driver_payout_reversals|driver_payout_extra_reversals):\\d{1,18}$/;', '|driver_payout_reversals):\\d{1,18}$/;', true],
   ['pagoVariosSeRevierte', 'la conciliación no ve su reversión', CO, "       -- 9w-12n1 · Y su reversión hecha (driver_payout_extra_reversals).\n       union all select stripe_reversal_id, amount_cents, null::text, city_id, to_char(done_at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') from driver_payout_extra_reversals",
     "       -- 9w-12n1 · Y su reversión hecha (driver_payout_extra_reversals).\n       union all select stripe_reversal_id, amount_cents, null::text, city_id, to_char(done_at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') from driver_payout_reversals", true],
+  // Revisión de Sonnet (6 dic): la transferencia de más en el libro sin filtro de estado y del día en que Stripe la creó.
+  ['pagoVariosSeRevierte', 'la conciliación deja fuera la transferencia de más si su reversión falló', CO, "        where (coalesce(stripe_created_at, created_at) >= $1::timestamptz", "        where status <> 'failed' and (coalesce(stripe_created_at, created_at) >= $1::timestamptz", true],
+  ['pagoVariosSeRevierte', 'la conciliación la cuenta el día de la decisión, no el de Stripe', CO, "to_char(coalesce(stripe_created_at, created_at) at time zone 'UTC'", "to_char(created_at at time zone 'UTC'", true],
+  ['pagoVariosSeRevierte', 'no se guarda cuándo la creó Stripe', RV, 'det.check, s.id, n, h.creado ?? null])', 'det.check, s.id, n, null])', true],
   // (6) El botón.
   ['pagoVariosSeRevierte', 'la acción sin el permiso del dinero', AC, '  if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no decide sobre dinero."', '  if (!s) return no(E2("Tu rol no decide sobre dinero."', true],
   ['pagoVariosSeRevierte', 'el botón también sobre su propia persona', V, 'acts: dinero && !p.suya ? [{ l: E2("Revertir lo que sobra"', 'acts: dinero ? [{ l: E2("Revertir lo que sobra"', true],

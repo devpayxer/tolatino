@@ -366,9 +366,9 @@ export async function revertirVarios(s: Staff, pago: string, nota: string, E2: (
     const revs: string[] = [];
     for (const h of sobra) {
       const g = (await c.query<{ id: string }>(
-        `insert into driver_payout_extra_reversals (payout_id, city_id, kept_transfer_id, transfer_id, amount_cents, idem_key, check_id, staff_id, note)
-         values ($1::bigint, $2, $3, $4, $5, 'drvrevx-0', $6::bigint, $7::uuid, $8) on conflict (transfer_id) do nothing returning id::text`,
-        [pago, p.ciudad, vale.id, h.id, h.centavos, det.check, s.id, n])).rows[0];
+        `insert into driver_payout_extra_reversals (payout_id, city_id, kept_transfer_id, transfer_id, amount_cents, stripe_created_at, idem_key, check_id, staff_id, note)
+         values ($1::bigint, $2, $3, $4, $5, $9::timestamptz, 'drvrevx-0', $6::bigint, $7::uuid, $8) on conflict (transfer_id) do nothing returning id::text`,
+        [pago, p.ciudad, vale.id, h.id, h.centavos, det.check, s.id, n, h.creado ?? null])).rows[0];
       if (g) revs.push(g.id);
     }
     await auditar(c, { actor: s.id, action: "repartidor.pago.revertir_varios", targetKind: "driver_payout", targetId: pago, city: p.ciudad, reason: n,

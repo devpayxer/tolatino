@@ -85,9 +85,10 @@ async function libro(desde: Date, hasta: Date, ids: { pi: string[]; re: string[]
        -- 9w-2 · Lo transferido a la cuenta de un repartidor para su pago (driver_payouts).
        union all select transfer_id, amount_cents, null::text, city_id, to_char(transferred_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from driver_payouts
         where transfer_id is not null and ((transferred_at >= $1::timestamptz and transferred_at < $2::timestamptz) or transfer_id = any($3::text[]))
-       -- 9w-12n1 · La transferencia que salió de más para un pago a un repartidor («Revertir lo que sobra») también está en el libro: con su reversión.
-       union all select transfer_id, amount_cents, null::text, city_id, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from driver_payout_extra_reversals
-        where status <> 'failed' and ((created_at >= $1::timestamptz and created_at < $2::timestamptz) or transfer_id = any($3::text[]))`, [a, b, ids.tr]),
+       -- 9w-12n1 · La transferencia que salió de más para un pago a un repartidor («Revertir lo que sobra») también está en el libro, en cualquier estado
+       -- de su reversión (existe en Stripe aunque la reversión fallara: esa queda con su alerta transfer_reversal_stuck), y del día en que Stripe la creó.
+       union all select transfer_id, amount_cents, null::text, city_id, to_char(coalesce(stripe_created_at, created_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from driver_payout_extra_reversals
+        where (coalesce(stripe_created_at, created_at) >= $1::timestamptz and coalesce(stripe_created_at, created_at) < $2::timestamptz) or transfer_id = any($3::text[])`, [a, b, ids.tr]),
     db().query<{ id: string; amount: number; biz: string | null; city: string | null; at: string }>(
       `select stripe_reversal_id as id, amount_cents as amount, business_id as biz, city_id as city, to_char(done_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from event_settlement_reversals
         where status = 'done' and stripe_reversal_id is not null and ((done_at >= $1::timestamptz and done_at < $2::timestamptz) or stripe_reversal_id = any($3::text[]))
