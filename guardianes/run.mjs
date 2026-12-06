@@ -26666,6 +26666,12 @@ const guardianes = {
       ["apps/web/lib/llamada.ts", "select exists (select 1 from delivery_drivers d where d.id = l.driver_id and d.user_id = $2::uuid) as rep", "¿la persona lleva ESE tramo? (para dibujar «Llamar»), fija o independiente; la base lo vuelve a exigir en llamada_intentar"],
       ["fn:llamada_quien_es", "left join delivery_drivers d on d.id = l.driver_id", "quien llama como repartidor es la persona de la fila que lleva ESE tramo (d.user_id), fija o independiente; el negocio sale del envío (lo miran llamada_intentar y llamada_tomar)"],
       ["fn:llamada_destino", "from delivery_drivers d join users u on u.id = d.user_id where d.id = l.driver_id", "el teléfono de quien lleva ESE tramo, fijo o independiente, solo para puentear la llamada"],
+      // 9w-12p1 · La llamada con número oculto en un pedido de comida o del mercado: quien llama o contesta como repartidor es la persona de la fila que lleva ESE pedido (d.id = o.driver_id).
+      ["apps/web/lib/llamada.ts", "select o.id::text, exists (select 1 from delivery_drivers d where d.id = o.driver_id and d.user_id = $2::uuid) as rep", "¿la persona lleva ESE pedido? (para dibujar «Llamar»), fija o independiente; la base lo vuelve a exigir en llamada_pedido_intentar_pin"],
+      ["apps/web/lib/llamada.ts", "select o.number as n from operations o join delivery_drivers d on d.id = o.driver_id", "en cuáles de SUS pedidos activos (d.user_id = la sesión, d.id = o.driver_id) hay «Llamar», fija o independiente; la base lo vuelve a exigir al llamar"],
+      ["fn:llamada_pedido_activo", "join delivery_drivers d on d.id = o.driver_id", "la entrega está activa si el pedido «confirmed» tiene a su repartidor activo (d.id = o.driver_id), fijo o independiente"],
+      ["fn:llamada_pedido_par_valido", "join delivery_drivers d on d.id = o.driver_id join users ud on ud.id = d.user_id", "las dos partes del pedido: quien lo lleva (d.id = o.driver_id) y quien lo pidió, cada uno con su teléfono verificado, fijo o independiente"],
+      ["fn:llamada_pedido_quien_es", "left join delivery_drivers d on d.id = o.driver_id", "quien llama como repartidor es la persona activa de la fila que lleva ESE pedido (d.user_id), fija o independiente; como cliente, quien lo pidió"],
       // 9w-7 · La app del repartidor (app/repartidor/turno.ts): todo es de la persona que entra (d.user_id = $1), en todas sus fuentes.
       ["apps/web/app/repartidor/turno.ts", "select d.id::text, d.kind, b.name as nombre, d.receiving, d.online from delivery_drivers d left join businesses b on b.id = d.business_id", "«Recibir pedidos de»: TODAS las filas de la persona (left join: la independiente no tiene negocio) y cada una dice su kind"],
       ["apps/web/app/repartidor/turno.ts", "select kind from delivery_drivers where id = $1::bigint and user_id = $2 and status = 'active'", "la fila que la persona prende o apaga es SUYA (id y user_id) y se lee su kind para decidir qué interruptor mover (receiving o indep_receiving)"],
@@ -29962,8 +29968,30 @@ const guardianes = {
     if (!/if \(o\.accion === "gather_using_speak"\) Object\.assign\(c, \{[^}]*minimum_digits: 2, maximum_digits: 2, maximum_tries: 1,/.test(cuerpoFn(sinComent(CP), "cuerpoVoz"))) falla(G, CP, 0, "cuerpoVoz: pedir el PIN es 2 dígitos y un intento por orden (el servidor cuenta los intentos)");
     for (const [f, rx] of Object.entries(PANT)) if (!rx.test(sinComent(f))) falla(G, f, 0, "la pantalla enseña el PIN del servidor junto a «Llamar»");
     for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
-      if (f !== L && /\bllamada_(?:intentar_pin|intentar_link_pin|tomar_pin|pin|pin_sal|pin_colgo)\(/.test(sinComent(f))) falla(G, f, 0, "solo lib/llamada.ts pide, toma y cierra una llamada con PIN");
+      if (f !== L && /\bllamada_(?:intentar_pin|intentar_link_pin|pedido_intentar_pin|tomar_pin|pin|pin_sal|pin_colgo)\(/.test(sinComent(f))) falla(G, f, 0, "solo lib/llamada.ts pide, toma y cierra una llamada con PIN");
     }
+    // 7 dic (9w-12p1) · Lo mismo en los pedidos de comida y del mercado (migración 0306): el intento nace con su PIN, la pantalla lo enseña y solo llamada_tomar_pin / llamada_pin puentean.
+    const PP = { "apps/web/app/_llamada/LlamarRepartidor.tsx": /setPin\(r\.pin\)/, "apps/web/app/repartidor/Repartidor.tsx": /setPinP\(\{ pedido: numero, pin: r\.pin \}\)/ };
+    for (const [f, rx] of Object.entries(PP)) { if (!existsSync(f)) falla(G, f, 0, "falta el archivo"); else if (!rx.test(sinComent(f))) falla(G, f, 0, "pedido de comida o del mercado: la pantalla enseña el PIN del servidor junto a «Llamar»"); }
+    if (!/select llamada_pedido_intentar_pin\(\$1::bigint, \$2, \$3, \$4::uuid, \$5, \$6, \$7, \$8\)::text as id`, \[p\.id, p\.de, p\.a, userId, h, prov, P\.sal, P\.h\]\), numeroVoz, P\.pin\)/.test(cuerpoFn(l, "pedirLlamadaPedido")))
+      falla(G, L, 0, "«Llamar» en un pedido deja el intento CON su PIN (llamada_pedido_intentar_pin)");
+    const ip = ultimaFn("llamada_pedido_intentar_pin");
+    for (const re of [/if not flag_en_ciudad\('reparto\.llamada_oculta', o\.city_id\) then raise exception 'llamada: apagada'/, /if not llamada_pedido_activo\(p_order\) then raise exception 'llamada: el viaje no está activo'/,
+      /if not llamada_pedido_par_valido\(p_order, p_de, p_a\) then raise exception/, /if not llamada_pedido_quien_es\(p_order, p_de, p_user, p_hash\) then raise exception 'llamada: no es parte de este viaje'/,
+      /if n >= coalesce\(cfg_int\('llamada_max_tramo'\), 6\) then raise exception 'llamada: tope del viaje'/, /if n >= coalesce\(cfg_int\('llamada_rafaga_10min'\), 4\) then raise exception 'llamada: espera'/,
+      /if not llamada_bajo_tope\(\) then raise exception 'llamada: tope del mes'/, /p_provider, now\(\), p_pin_salt, p_pin_hash\)/, /p_pin_salt is null or/])
+      if (!re.test(ip)) { falla(G, MIG, 0, `llamada_pedido_intentar_pin: falta ${re.source.slice(0, 60)} (las reglas de llamada_intentar_pin y el PIN, en un pedido)`); break; }
+    const mo = ultimaFn("llamada_pedido_motivo");
+    if (!/when not llamada_pedido_activo\(p_order\) then 'viaje_terminado'/.test(mo) || !/when not flag_en_ciudad\('reparto\.llamada_oculta'/.test(mo) || !/not llamada_pedido_par_valido\(p_order, p_de, p_a\) or not llamada_pedido_quien_es\(p_order, p_de, p_user, p_hash\) then 'sin_parte'/.test(mo) || !/when not llamada_bajo_tope\(\) then 'tope_mes'/.test(mo))
+      falla(G, MIG, 0, "llamada_pedido_motivo: la entrega activa, el interruptor, las partes, quién llama y el tope (lo que llamada_tomar_pin y llamada_pin vuelven a mirar en un pedido)");
+    if (!/if k\.order_id is not null then[\s\S]*?perform pg_advisory_xact_lock\(hashtext\('llamada:tope'\)\);\n\s+motivo := llamada_pedido_motivo\(k\.order_id, k\.caller_role, k\.callee_role, k\.caller_user, k\.caller_hash\);/.test(tm)
+        || !/if k\.order_id is not null then[\s\S]*?perform pg_advisory_xact_lock\(hashtext\('llamada:tope'\)\);\n\s+por := llamada_pedido_motivo\(k\.order_id, k\.caller_role, k\.callee_role, k\.caller_user, k\.caller_hash\);/.test(pn))
+      falla(G, MIG, 0, "llamada_tomar_pin y llamada_pin: un intento de un pedido se vuelve a mirar con llamada_pedido_motivo, bajo el candado del tope, antes de puentear");
+    if (!/if \(b\?\.pedido != null\) \{ const q = await pedirLlamadaPedido\(me\.id, String\(b\.pedido\)\); return q\.ok \? NextResponse\.json\(\{ ok: true, numero: q\.numero, vence: q\.vence, pin: q\.pin \}\)/.test(sinComent("apps/web/app/api/llamada/route.ts")))
+      falla(G, "apps/web/app/api/llamada/route.ts", 0, "la ruta de «Llamar» en un pedido contesta solo el número de To'Latino, hasta cuándo vale y el PIN de ese intento");
+    if (!/masked_calls_pedido_pin check \(order_id is null or pin_hash is not null\)/.test(sql) || !/masked_calls_destino check \(\(order_id is null and leg_id is not null and operation_id is not null\) or \(order_id is not null and leg_id is null and operation_id is null\)\)/.test(sql))
+      falla(G, MIG, 0, "masked_calls: todo intento de un pedido nace con PIN (así llamada_tomar, la de la app anterior, no lo toma) y es de un tramo o de un pedido, nunca de los dos");
+    if (!/new\.order_id, new\.caller_role/.test(ultimaFn("masked_calls_antes"))) falla(G, MIG, 0, "masked_calls_antes: a qué pedido pertenece una llamada no cambia");
   },
 
   /* 6 dic (9w-12o1; LAUNCH «Una ida que espera la verificación puede salir pasada su ventana», 9w-12n1) · idaCorridaSeAvisa: la ida programada que esperó

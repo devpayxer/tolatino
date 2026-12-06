@@ -5,6 +5,7 @@ import { idioma } from "@/lib/idioma";
 import { vistaMercado } from "@/lib/mercado";
 import { pasarela } from "@/lib/pagos/pasarela";
 import { clienteVeRuta } from "@/lib/ruta";
+import { llamadaDisponiblePedido } from "@/lib/llamada";
 import { MercadoEstado } from "./MercadoEstado";
 import { llave } from "@/lib/llaves-proveedores";
 
@@ -21,5 +22,7 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   const modo = pasarela.modo();
   // 9n · El mapa en vivo del repartidor del mercado: solo el cliente de ESTE pedido, desde «Recogí» (el SSE lo vuelve a revisar en cada cambio).
   const ruta = v.modo === "delivery" && v.st === "confirmed" && !!v.reparto?.rep ? await clienteVeRuta(u.id, num) : false;
-  return <MercadoEstado v={v} es={lang === "es"} ruta={ruta} pago={!v.local && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY") } : null} />;
+  // 9w-12p1 · «Llamar al repartidor» (número oculto): solo si el servidor deja llamar en este pedido (entrega activa, interruptor, tope).
+  const llamarRep = v.modo === "delivery" && v.st === "confirmed" && !!v.reparto?.rep ? (await llamadaDisponiblePedido(u.id, num)).includes("driver") : false;
+  return <MercadoEstado v={v} es={lang === "es"} ruta={ruta} llamarRep={llamarRep} pago={!v.local && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY") } : null} />;
 }

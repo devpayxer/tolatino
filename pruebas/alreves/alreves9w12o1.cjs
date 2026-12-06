@@ -76,15 +76,15 @@ async function base() {
   }
 }
 
-const MIG = 'packages/db/migrations/0304_llamada_pin_y_ida_corrida.sql', L = 'apps/web/lib/llamada.ts', V = 'apps/web/lib/voz-proveedor.ts';
+const MIG = 'packages/db/migrations/0304_llamada_pin_y_ida_corrida.sql', MIG6 = 'packages/db/migrations/0306_llamar_en_pedidos_de_comida_y_mercado.sql', L = 'apps/web/lib/llamada.ts', V = 'apps/web/lib/voz-proveedor.ts';
 const CP = 'apps/web/lib/compa/canales-proveedor.ts', MD = 'apps/web/app/(app)/mandao/Mandao.tsx', M = 'apps/web/lib/mandao-cliente.ts', O = 'apps/web/lib/repartidor-ofertas.ts';
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
   // La llamada sin verificar.
-  ['llamadaPinSinVerificar', 'sin verificar se puentea igual', MIG, 'if p_verificado is not true then', 'if false then', true],
-  ['llamadaPinSinVerificar', 'el intento sin PIN (app anterior) se puentea sin verificar', MIG, "if motivo is null and p_verificado is not true and k.pin_hash is null then motivo := 'sin_pin'; end if;", '', true],
-  ['llamadaPinSinVerificar', 'el PIN mal, sin tope', MIG, "coalesce(cfg_int('llamada_pin_intentos'), 3)", '999', true],
-  ['llamadaPinSinVerificar', 'el PIN vale para cualquier llamada (no solo la que lo espera)', MIG, "if k.id is null or k.status <> 'pin' or k.call_ref is distinct from p_ref then r := 'ignorado'", "if k.id is null then r := 'ignorado'", true],
+  ['llamadaPinSinVerificar', 'sin verificar se puentea igual', MIG6, 'if p_verificado is not true then', 'if false then', true],
+  ['llamadaPinSinVerificar', 'el intento sin PIN (app anterior) se puentea sin verificar', MIG6, "if motivo is null and p_verificado is not true and k.pin_hash is null then motivo := 'sin_pin'; end if;", '', true],
+  ['llamadaPinSinVerificar', 'el PIN mal, sin tope', MIG6, "coalesce(cfg_int('llamada_pin_intentos'), 3)", '999', true],
+  ['llamadaPinSinVerificar', 'el PIN vale para cualquier llamada (no solo la que lo espera)', MIG6, "if k.id is null or k.status <> 'pin' or k.call_ref is distinct from p_ref then r := 'ignorado'", "if k.id is null then r := 'ignorado'", true],
   ['llamadaPinSinVerificar', 'el PIN en claro en la base', MIG, "pin_hash text check (pin_hash ~ '^[a-f0-9]{64}$')", 'pin_hash text', true],
   ['llamadaPinSinVerificar', 'el PIN con Math.random', L, 'String(randomInt(0, 100))', 'String(Math.floor(Math.random() * 100))', true],
   ['llamadaPinSinVerificar', 'la llamada que entra se da por verificada', L, '[e.deHuella, e.llamada, prov, e.verificado]', '[e.deHuella, e.llamada, prov, true]', true],
@@ -95,7 +95,7 @@ const casos = [
   // Revisión de Sonnet: la base entera, no solo lib/llamada.ts.
   ['llamadaPinSinVerificar', 'la llamada_tomar vieja toma intentos con PIN', MIG, 'and m.provider = p_provider and m.pin_hash is null order by', 'and m.provider = p_provider order by', true],
   ['llamadaPinSinVerificar', 'otra función de la base puentea sin el PIN', MIG, "with u as (update masked_calls set status = 'blocked', end_reason = 'colgo_pin' where", "with u as (update masked_calls set status = 'bridging', end_reason = 'colgo_pin' where", true],
-  ['llamadaPinSinVerificar', 'los intentos del PIN pueden bajar', MIG, 'new.pin_tries <> old.pin_tries + 1', 'new.pin_tries > old.pin_tries + 1', true],
+  ['llamadaPinSinVerificar', 'los intentos del PIN pueden bajar', MIG6, 'new.pin_tries <> old.pin_tries + 1', 'new.pin_tries > old.pin_tries + 1', true],
   ['llamadaPinSinVerificar', 'control: otro comentario en la migración', MIG, 'Con «A» validado sigue como hoy.', 'Con «A» validado, como hoy.', false],
   // La ida corrida.
   ['idaCorridaSeAvisa', 'la espera no queda anotada', MIG, 'on conflict on constraint delivery_leg_waits_pkey do nothing;', 'on conflict do nothing;', true],

@@ -17,6 +17,7 @@ import { MapaVivo } from "@/app/_ruta/MapaVivo";
 import type { ModoTarjeta } from "../../pago/MetodoPago";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { LlamarRepartidor } from "@/app/_llamada/LlamarRepartidor";
 import { usd as money } from "@/lib/dinero-comun";
 
 type N = "Icon" | "Button" | "OrderTracker";
@@ -25,7 +26,7 @@ const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-4";
 
-export function MercadoEstado({ v, es, pago = null, ruta = false }: { v: MercadoVista; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null } | null; ruta?: boolean }) {
+export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = false }: { v: MercadoVista; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null } | null; ruta?: boolean; llamarRep?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [foto, setFoto] = useState<string | null>(null);
@@ -140,6 +141,8 @@ export function MercadoEstado({ v, es, pago = null, ruta = false }: { v: Mercado
     <div className="flex flex-col gap-2">
       {v.st === "confirmed" && D !== "preparando" && !v.aprobado && !v.local && !v.props.length && v.okMas == null && t.mas === 0 && <Button block icon="check" disabled={ocupado} onClick={() => void aprobar()}>{`${E2("Está bien, cobrar ", "Looks good, charge ")}${money(Math.min(t.real, t.ret))}`}</Button>}
       {v.st === "pending" && <Button block variant="secondary" icon="close" disabled={ocupado} onClick={() => void hacer(() => mercCancelar(v.numero), E2("Cancelado. No se cobró nada.", "Cancelled. Nothing was charged."))}>{E2("Cancelar pedido", "Cancel order")}</Button>}
+      {/* 9w-12p1 · Al repartidor con número oculto, solo mientras la entrega está activa (lo decide el servidor). */}
+      {llamarRep && <LlamarRepartidor numero={v.numero} es={es} />}
       {v.negocio.tel && <Button block variant="secondary" icon="phone" onClick={() => { location.href = `tel:${v.negocio.tel}`; }}>{E2("Llamar al mercado", "Call the market")}</Button>}
       {v.st === "done" && <Button block icon="star" onClick={() => router.push(`/n/${v.negocio.id}/resena?pedido=${v.numero}`)}>{E2("¿Cómo te fue? · Reseña verificada", "How was it? · Verified review")}</Button>}
       {v.st === "done" && <Button block variant="secondary" icon="help" onClick={() => router.push(`/mercado/${v.numero}/ayuda`)}>{E2("Ayuda con el pedido", "Order help")}</Button>}
