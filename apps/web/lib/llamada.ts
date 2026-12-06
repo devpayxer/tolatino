@@ -17,9 +17,11 @@ import * as V from "./voz-proveedor";
    · Límites: llamadas por persona en un viaje, «Llamar» seguidos (ráfaga) y el tope del mes (Costos; alerta voz_cost al 80 %). */
 type Bi = { es: string; en: string };
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
+/* El número de un pedido que lleva el Repartidor («1051» o «M-6101») (como lib/reparto-comun.ts, sin importarlo). Los pedidos a domicilio: kind order o market_order con mode delivery, escrito en cada consulta. */
+const NUM_PEDIDO = /^(?:\d{1,12}|M-\d{1,10})$/;
 const ID = /^\d{1,18}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, TOKEN = /^[A-Za-z0-9_-]{22}$/;
-export type Papel = "driver" | "requester" | "business" | "counterpart" | "origin";
-const PAPELES: Papel[] = ["driver", "requester", "business", "counterpart", "origin"];
+export type Papel = "driver" | "requester" | "business" | "counterpart" | "origin" | "customer";
+const PAPELES: Papel[] = ["driver", "requester", "business", "counterpart", "origin", "customer"];
 const esPapel = (x: unknown): x is Papel => typeof x === "string" && (PAPELES as string[]).includes(x);
 
 /* Lo que la base dice, en palabras (ES/EN). Lo desconocido se relanza. */
@@ -93,6 +95,44 @@ export async function pedirLlamada(quien: Quien, legId: string, a: string): Prom
   if (!tel || !/^\+1\d{10}$/.test(tel)) return no("Tu cuenta no tiene un teléfono verificado.", "Your account doesn't have a verified phone.");
   const h = huella(tel), P = nuevoPin();
   return intentar(() => db().query<{ id: string }>(`select llamada_intentar_pin($1::bigint, $2, $3, $4::uuid, $5, $6, $7, $8)::text as id`, [legId, de, a, quien.userId, h, prov, P.sal, P.h]), numero, P.pin);
+}
+/* 9w-12p1 · «Llamar» en un pedido de comida o del mercado a domicilio (no usan tramos: 0271). Entre el repartidor del pedido y el cliente que lo pidió, con LAS
+   MISMAS reglas que un tramo (migración 0306): solo con la entrega activa («confirmed», hasta «Entregado»), el mismo interruptor, los mismos topes, el PIN de
+   2 dígitos y nadie ve el número del otro. La base lo decide (llamada_pedido_*); aquí solo se dice quién es la persona en ESE pedido (su repartidor o su cliente).
+   Cada quien llama desde SU teléfono verificado; el del otro lo busca el servidor al puentear (llamada_destino) y va solo a la orden de Telnyx. */
+async function papelEnPedido(userId: string, numero: string): Promise<{ id: string; de: Papel; a: Papel } | null> {
+  if (!UUID.test(String(userId)) || !NUM_PEDIDO.test(String(numero))) return null;
+  const r = (await db().query<{ id: string; rep: boolean; cli: boolean }>(
+    `select o.id::text, exists (select 1 from delivery_drivers d where d.id = o.driver_id and d.user_id = $2::uuid) as rep, o.user_id = $2::uuid as cli
+       from operations o where o.number = $1 and o.kind in ('order', 'market_order') and coalesce(o.mode, 'pickup') = 'delivery'`, [numero, userId])).rows[0];
+  return !r ? null : r.rep ? { id: r.id, de: "driver", a: "customer" } : r.cli ? { id: r.id, de: "customer", a: "driver" } : null;
+}
+/* ¿Hay «Llamar» en este pedido para esta persona? Vacío = sin botón (sin proveedor, interruptor apagado, entrega no activa, tope del mes, o no es parte). */
+export async function llamadaDisponiblePedido(userId: string, numero: string): Promise<Papel[]> {
+  if (!V.proveedorVoz() || !V.numeroVoz()) return [];
+  const p = await papelEnPedido(userId, numero);
+  if (!p) return [];
+  const ok = (await db().query<{ ok: boolean }>(`select llamada_pedido_disponible($1::bigint, $2) as ok`, [p.id, p.de])).rows[0]?.ok;
+  return ok ? [p.a] : [];
+}
+/* De estos pedidos activos de la persona como repartidor, en cuáles hay «Llamar» (una consulta; lo mismo que vuelve a mirar llamada_pedido_intentar_pin). */
+export async function pedidosParaLlamar(userId: string, numeros: string[]): Promise<string[]> {
+  if (!V.proveedorVoz() || !V.numeroVoz() || !UUID.test(String(userId))) return [];
+  const ns = numeros.filter((n) => NUM_PEDIDO.test(String(n))).slice(0, 50);
+  if (!ns.length) return [];
+  return (await db().query<{ n: string }>(
+    `select o.number as n from operations o join delivery_drivers d on d.id = o.driver_id
+      where d.user_id = $2::uuid and o.number = any($1::text[]) and o.kind in ('order', 'market_order') and coalesce(o.mode, 'pickup') = 'delivery' and llamada_pedido_disponible(o.id, 'driver')`, [ns, userId])).rows.map((x) => x.n);
+}
+export async function pedirLlamadaPedido(userId: string, numero: string): Promise<Intento> {
+  const prov = V.proveedorVoz(), numeroVoz = V.numeroVoz();
+  if (!prov || !numeroVoz) return no("Llamar no está disponible ahora. Escríbele por la app.", "Calling isn't available right now. Message them in the app.");
+  const p = await papelEnPedido(userId, numero);
+  if (!p) return no("No puedes llamar en este viaje.", "You can't call on this trip.");
+  const tel = (await db().query<{ t: string | null }>(`select phone as t from users where id = $1::uuid and phone_verified_at is not null`, [userId])).rows[0]?.t ?? null;
+  if (!tel || !/^\+1\d{10}$/.test(tel)) return no("Tu cuenta no tiene un teléfono verificado.", "Your account doesn't have a verified phone.");
+  const h = huella(tel), P = nuevoPin();
+  return intentar(() => db().query<{ id: string }>(`select llamada_pedido_intentar_pin($1::bigint, $2, $3, $4::uuid, $5, $6, $7, $8)::text as id`, [p.id, p.de, p.a, userId, h, prov, P.sal, P.h]), numeroVoz, P.pin);
 }
 /* La otra persona, desde SU link (vivo, atado a su dispositivo, el de quien recibe o entrega; el de «Compartir» no llama). Su teléfono es el que quien
    pidió escribió: la base (llamada_intentar_link) compara la huella guardada con la del teléfono que marca; aquí no se lee ni se abre. */

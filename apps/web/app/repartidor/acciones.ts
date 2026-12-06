@@ -14,7 +14,7 @@ import { invitacionConTerminos, misMovimientos, viajesPagina, type InvitacionVis
 import { responderTerminos } from "@/lib/repartidor-terminos";
 import type { Movimiento } from "@/lib/repartidor-dinero";
 import { anotarFueraDeZona, enPalabrasTramo, escribirTramo, esPorDistancia, nadieEnOrigen, negarseARecoger } from "@/lib/repartidor-tramo";
-import { pedirLlamada } from "@/lib/llamada";
+import { pedirLlamada, pedirLlamadaPedido } from "@/lib/llamada";
 import { dentroDelTope } from "@/lib/topes";
 
 /* App To'Latino Repartidor: cada acción la hace el repartidor con su cuenta, sobre lo que el negocio le asignó. */
@@ -213,6 +213,14 @@ export async function repTramoLlamar(tramo: string, a: string): Promise<{ ok: tr
   const u = await quien();
   if (!u) return NO as Extract<R, { ok: false }>;
   const r = await pedirLlamada({ userId: u.id }, String(tramo ?? ""), String(a ?? ""));
+  return r.ok ? { ok: true, numero: r.numero, pin: r.pin } : r;
+}
+/* 9w-12p1 · «Llamar al cliente» en un pedido de comida o del mercado: con número oculto, las mismas reglas que un tramo (lib/llamada.ts › pedirLlamadaPedido).
+   Devuelve SOLO el número de To'Latino que el teléfono marca y el PIN de ese intento: nunca el teléfono del cliente. */
+export async function repPedidoLlamar(numero: string): Promise<{ ok: true; numero: string; pin: string } | { ok: false; msg: Bi; sinSesion?: true }> {
+  const u = await quien();
+  if (!u) return NO as Extract<R, { ok: false }>;
+  const r = await pedirLlamadaPedido(u.id, String(numero ?? ""));
   return r.ok ? { ok: true, numero: r.numero, pin: r.pin } : r;
 }
 export async function repTramoCodigo(tramo: string, codigo: string): Promise<R> {

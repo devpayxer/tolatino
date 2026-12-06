@@ -1,6 +1,6 @@
 # Llamar al repartidor sin ver su número · Call the driver without seeing their number
 
-_Pantallas: To'Latino › Mandao (el seguimiento, botón del teléfono junto al repartidor) y el link que recibe la otra persona (`/envio/…`, el mismo botón). Teléfono. Versión: 6 dic 2026. Audiencia: vecino. Tema: pedidos._
+_Pantallas: To'Latino › Mandao (el seguimiento, botón del teléfono junto al repartidor), el link que recibe la otra persona (`/envio/…`, el mismo botón), el seguimiento de tu pedido de comida o del mercado a domicilio («Llamar al repartidor») y, en la app del Repartidor, el viaje de ese pedido («Llamar al cliente»). Teléfono. Versión: 7 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 **Llamar** te comunica con el repartidor de tu Mandao o de tu envío **sin que ninguno vea el número del otro**. Tu teléfono marca un número de
@@ -10,9 +10,10 @@ To'Latino y To'Latino conecta la llamada con la otra persona. Nadie recibe un n�
 - **Solo mientras el viaje está activo:** desde que un repartidor lo acepta hasta que se entrega. Antes o después, el botón no aparece.
 - **Dónde está el botón:** en **Mandao**, junto al nombre del repartidor, en el seguimiento de tu Mandao; y en el **link** que recibe la otra persona
   (quien recibe o quien entrega), también junto al repartidor. Son un botón redondo con un teléfono.
-- **Quién llama a quién:** quien pidió el Mandao y la otra persona de su link llaman **al repartidor**. En el panel de Envíos de un negocio y en la app
-  del Repartidor no hay botón de llamar: ahí se escribe por la app, y el repartidor de un negocio puede usar **Llamar al negocio**, que marca el
-  teléfono público del negocio.
+- **En un pedido de comida o del mercado a domicilio** (los que no son Mandao ni Envíos) la llamada es igual, entre el repartidor y **quien hizo el
+  pedido**: en tu pedido, el botón **Llamar al repartidor**; en la app del Repartidor, dentro del pedido, **Llamar al cliente**. Mismas reglas, abajo.
+- **Quién llama a quién:** quien pidió el Mandao y la otra persona de su link llaman **al repartidor**. En el panel de Envíos de un negocio no hay botón
+  de llamar: ahí se escribe por la app, y el repartidor de un negocio puede usar **Llamar al negocio**, que marca el teléfono público del negocio.
 - **Del lado de un negocio, quién puede llamar:** solo su **dueño** o una persona de su equipo que tiene en su panel **«Hoy y pedidos»** o
   **«Entrega»**. Quien en el equipo solo lleva otras partes (Mensajes, Página, Pagos…) no llama a nadie por el negocio, aunque sea del equipo. Si te quitan
   esas partes, o te sacan del equipo, deja de valer al momento, también si tocaste **Llamar** hace unos segundos.
@@ -39,6 +40,8 @@ otro teléfono, la llamada no se reconoce.
 | Tu link está vencido, es de otro teléfono o lo quitaron | «Este link ya no sirve.» |
 | Tu link es de **Compartir** (solo para seguir el envío) | No tiene botón de llamar: solo llaman quien recibe y quien entrega, desde su propio link. |
 | Tu cuenta no tiene un teléfono verificado | «Tu cuenta no tiene un teléfono verificado.» Verifica tu teléfono en tu cuenta. |
+| **Pedido de comida o del mercado:** ya lo entregaron, lo cancelaron, o te lo cambiaron de repartidor | El botón desaparece. Si tocas uno viejo o llamas con el PIN tarde: «Este viaje ya no está activo.» o la llamada no se conecta. La entrega está activa desde que el negocio la acepta y tiene su repartidor, hasta «Entregado». |
+| **Pedido para recoger** (sin entrega a domicilio) | No hay botón: no hay repartidor. Para hablar, **Llamar al negocio**. |
 | Llamas por un negocio sin tener «Hoy y pedidos» ni «Entrega» en tu panel | No se puede: por un negocio llaman solo su dueño y quien lleva sus pedidos o su entrega. Pídele al dueño que te dé esa parte en Panel › Tu página › Equipo. |
 | To'Latino contesta y te pide el PIN | Tu compañía no confirmó que el número es tuyo (pasa con algunas compañías y con llamadas por internet). Marca los 2 dígitos que ves junto a «Llamar» y se te conecta. |
 | Marcas un PIN equivocado | «Ese PIN no es. Márcalo otra vez.» Hasta **3 intentos**; después To'Latino cuelga sin conectar. Toca **Llamar** otra vez: trae un PIN nuevo. |
@@ -60,15 +63,30 @@ terminado. Abre el viaje, toca **Llamar** y marca otra vez.
 
 **¿Cuesta algo llamar?** A ti no. To'Latino paga la llamada y tiene un tope de gasto al mes.
 
+**¿Y en mi pedido de comida?** Igual que en Mandao: **Llamar al repartidor** marca un número de To'Latino, no el del repartidor, y el repartidor ve que le llama
+«un número de To'Latino», no el tuyo. Solo mientras tu pedido va en camino con su repartidor. El botón **Llamar al negocio** sigue marcando el teléfono público
+del negocio, como siempre.
+
+**¿El repartidor ve mi teléfono en un pedido?** No: en su app solo ve tu nombre y la dirección; para hablar usa **Llamar al cliente**, que marca el mismo número de To'Latino.
+
 **¿Para qué es el PIN?** Para que nadie se haga pasar por ti. Alguien puede hacer que su llamada parezca venir de tu número; sin el PIN que solo ves
 tú en la app, no se conecta. No se lo des a nadie: dura solo esa llamada.
 
 ## Notas para el equipo: dónde está cada botón hoy
 <!-- solo-equipo -->
-El servidor ya permite llamar en los dos sentidos (driver, requester, business, counterpart, origin: `lib/llamada.ts`, `/api/llamada`), pero **hoy
-solo hay botón en dos pantallas**: Mandao (`mLlamar`, de quien pidió al repartidor) y el link (`lkLlamar`, de quien recibe o entrega al repartidor).
-**Sin botón todavía:** la app del Repartidor (llamar a quien recibe o a quien pidió) y el panel de Envíos (el negocio llama al repartidor). Mientras
-tanto, el repartidor fijo solo tiene «Llamar al negocio» (el teléfono público del negocio, no una llamada puenteada).
+El servidor ya permite llamar en los dos sentidos (driver, requester, business, counterpart, origin, customer: `lib/llamada.ts`, `/api/llamada`).
+**Botón hoy:** Mandao (`mLlamar`), el link (`lkLlamar`), el viaje del Repartidor (Envío y Mandao) y, desde 9w-12p1, el pedido de comida y del mercado (abajo).
+**Sin botón todavía:** el panel de Envíos (el negocio llama al repartidor). El repartidor fijo también tiene «Llamar al negocio» (el teléfono público del
+negocio, no una llamada puenteada).
+- **9w-12p1 (0306) · Pedidos de comida y del mercado:** no usan tramos (0271), así que el intento cuelga del pedido (`masked_calls.order_id`; `leg_id` y
+  `operation_id` nulos; papel `customer` = quien lo pidió). **Mismas reglas** que un tramo, decididas por la base (`llamada_pedido_*`): entrega activa =
+  `operations` kind `order`/`market_order`, modo `delivery`, estado `confirmed` y repartidor activo; el mismo interruptor `reparto.llamada_oculta` por ciudad; los
+  mismos topes (por viaje, ráfaga y del mes, de Configuración); el PIN de 2 dígitos si no viene STIR/SHAKEN «A»; el mismo registro y costo (`masked_calls`,
+  `llamada_costo_mes`). `llamada_tomar_pin` y `llamada_pin` vuelven a mirar el pedido con `llamada_pedido_motivo` (terminó, apagada, ya no es parte, tope);
+  la `llamada_tomar` vieja sigue tomando solo intentos sin PIN (todo intento de un pedido lleva PIN: `masked_calls_pedido_pin`). Botones: «Llamar al
+  repartidor» (`/pedido/[num]` y `/mercado/[num]`, `app/_llamada/LlamarRepartidor.tsx`, la acción `llamarAlRepartidor`) y «Llamar al cliente» (app del Repartidor,
+  `repPedidoLlamar`, lista `pedidosParaLlamar`). El Super Admin ve cada llamada en `masked_calls` (por `order_id`) y en Costos del mes; en Transacciones
+  › Envíos y Mandao aún no hay lista por pedido (anotado en LAUNCH). Guardián `llamadaPinSinVerificar` (al revés: `alreves9w12p1`; de punta a punta: `lla9w12p1`).
 - Interruptor: `reparto.llamada_oculta` por ciudad; sin proveedor de voz (Telnyx) o con el interruptor apagado el botón no aparece y no hay otro
   camino: nunca se cae al número real.
 - Valores de fábrica, todos en Super Admin › Configuración › Repartidor y Dinero: 60 s de intento, 6 llamadas por persona y viaje, 4 «Llamar» en 10
@@ -96,8 +114,10 @@ To'Latino number and To'Latino connects the call to the other person. Nobody get
 - **Only while the trip is active:** from the moment a driver accepts it until it is delivered. Before or after, the button does not show.
 - **Where the button is:** in **Mandao**, next to the driver's name in your Mandao tracking, and in the **link** the other person receives (whoever
   receives or hands over), also next to the driver. It is a round button with a phone.
-- **Who calls whom:** whoever ordered the Mandao and the other person in their link call **the driver**. The business Deliveries panel and the Driver
-  app have no call button: there you message in the app, and a business's driver can use **Call the business**, which dials the business's public phone.
+- **On a food or market home-delivery order** (the ones that are not Mandao or Deliveries) the call works the same, between the driver and **whoever
+  placed the order**: in your order, the **Call the driver** button; in the Driver app, inside the order, **Call the customer**. Same rules, below.
+- **Who calls whom:** whoever ordered the Mandao and the other person in their link call **the driver**. The business Deliveries panel has no call
+  button: there you message in the app, and a business's driver can use **Call the business**, which dials the business's public phone.
 - **On a business's side, who can call:** only its **owner** or a team member who has **«Today and orders»** or **«Delivery»** in their panel. A team
   member who only handles other parts (Messages, Page, Payments…) does not call anyone for the business, even if they are on the team. If those parts
   are taken away, or they are removed from the team, it stops working right away, even if they tapped **Call** a few seconds ago.
@@ -124,6 +144,8 @@ From another phone the call is not recognized.
 | Your link is expired, belongs to another phone or was removed | "This link no longer works." |
 | Your link is a **Share** link (only to follow the delivery) | It has no call button: only whoever receives and whoever hands over can call, from their own link. |
 | Your account has no verified phone | "Your account doesn't have a verified phone." Verify your phone in your account. |
+| **Food or market order:** already delivered, cancelled, or moved to another driver | The button disappears. If you tap an old one, or dial the PIN late: "This trip is no longer active." or the call does not connect. Delivery is active from when the business accepts it and it has its driver, until «Delivered». |
+| **Pickup order** (no home delivery) | No button: there is no driver. To talk, **Call the business**. |
 | You call for a business without «Today and orders» or «Delivery» in your panel | It isn't possible: only the owner and whoever handles its orders or delivery call for a business. Ask the owner to give you that part in Panel › Your page › Team. |
 | To'Latino answers and asks for the PIN | Your phone company did not confirm the number is yours (it happens with some carriers and internet calls). Dial the 2 digits you see next to «Call» and you are connected. |
 | You dial a wrong PIN | "That PIN is not right. Enter it again." Up to **3 tries**; then To'Latino hangs up without connecting. Tap **Call** again: it brings a new PIN. |
@@ -143,6 +165,11 @@ already finished. Open the trip, tap **Call** and dial again.
 **Can I save the To'Latino number and dial it later?** It does not work: it only connects if you tapped **Call** in the last 60 seconds.
 
 **Does calling cost me anything?** Not you. To'Latino pays for the call and has a monthly spending cap.
+
+**And on my food order?** The same as in Mandao: **Call the driver** dials a To'Latino number, not the driver's, and the driver sees "a To'Latino number" calling,
+not yours. Only while your order is on its way with its driver. **Call the business** still dials the business's public phone, as always.
+
+**Does the driver see my phone on an order?** No: in their app they only see your name and the address; to talk they use **Call the customer**, which dials the same To'Latino number.
 
 **What is the PIN for?** So nobody can pretend to be you. Someone can make a call look like it comes from your number; without the PIN only you see
 in the app, it does not connect. Do not give it to anyone: it lasts only that call.

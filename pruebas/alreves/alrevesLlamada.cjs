@@ -478,7 +478,7 @@ const MCA = require('../lib/ultima-fn.cjs').archivoUltimaFn('masked_calls_antes'
 // «m.pin_hash is null»), porque el resto de su texto se repite en llamada_tomar_pin y llamada_pin.
 const TOM = require('../lib/ultima-fn.cjs').archivoUltimaFn('llamada_tomar');
 const enTomar = (a, b) => { const t = fs.readFileSync(path.join(R, TOM), 'utf8'), i = t.indexOf('and m.pin_hash is null order by'); const pre = i < 0 ? '' : t.slice(i, t.indexOf(a, i)); return [pre + a, pre + b]; };
-const MIG = 'packages/db/migrations/0273_llamada_oculta.sql', L = 'apps/web/lib/llamada.ts', V = 'apps/web/lib/voz-proveedor.ts', PU = 'apps/web/lib/llamada-puente.ts',
+const MIG = 'packages/db/migrations/0273_llamada_oculta.sql', MIG6 = 'packages/db/migrations/0306_llamar_en_pedidos_de_comida_y_mercado.sql', L = 'apps/web/lib/llamada.ts', V = 'apps/web/lib/voz-proveedor.ts', PU = 'apps/web/lib/llamada-puente.ts',
   CP = 'apps/web/lib/compa/canales-proveedor.ts', RT = 'apps/web/app/api/llamada/route.ts', W = 'apps/web/app/api/llamada/telnyx/route.ts', S = 'apps/web/app/api/llamada/simulador/route.ts',
   TE = 'apps/web/lib/repartidor-terminos.ts', PRL = 'pruebas/lib/llamada-prueba.cjs';
 const ANCLA_TE = 'const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });';
@@ -521,7 +521,7 @@ const casos = [
   ['llamadaSinNumeros', 'llamada.ts lee el teléfono de la otra persona', L, ANCLA_TE, 'const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });\nexport const sembrado = () => `select phone_hash from shipment_parties where id = $1`;', true],
   ['llamadaSinNumeros', 'el número del puente a un registro', PU, '  const t = r?.tel ?? descifrar(r?.enc);\n', '  const t = r?.tel ?? descifrar(r?.enc);\n  console.log("puente", t);\n', true],
   ['llamadaSinNumeros', 'el Super Admin ve la huella', L, 'm.duration_sec as duracion, m.cost_cents as "costoCents", m.end_reason as motivo', 'm.duration_sec as duracion, m.cost_cents as "costoCents", m.end_reason as motivo, m.caller_hash as huella', true],
-  ['llamadaSinNumeros', 'a quién puentear de una llamada sin tomar', MIG, "   where m.id = p_id and m.status = 'bridging'\n$$;", '   where m.id = p_id\n$$;', true],
+  ['llamadaSinNumeros', 'a quién puentear de una llamada sin tomar', MIG6, "   where m.id = p_id and m.status = 'bridging'\n$$;", '   where m.id = p_id\n$$;', true],
   ['llamadaSinNumeros', 'la ruta devuelve todo', RT, 'NextResponse.json({ ok: true, numero: r.numero, vence: r.vence, pin: r.pin })', 'NextResponse.json(r)', true],
   ['llamadaSinNumeros', 'otro archivo pide el número para puentear', TE, ANCLA_TE, extraTE('export const sembrado = () => `select tel, enc from llamada_destino($1)`;'), true],
   ['llamadaSinNumeros', 'control: otro archivo lee la duración', TE, ANCLA_TE, extraTE('export const sembrado = () => `select duration_sec from masked_calls where id = $1`;'), false],

@@ -6,6 +6,7 @@ import { idioma } from "@/lib/idioma";
 import { ayudaDePedido } from "@/lib/ayuda";
 import { pedidoDe } from "@/lib/pedir";
 import { clienteVeRuta } from "@/lib/ruta";
+import { llamadaDisponiblePedido } from "@/lib/llamada";
 import { Pedido } from "./Pedido";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,8 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   if (!p) notFound();
   // 8e · El mapa en vivo del repartidor: solo el cliente de ESTE pedido, desde «Recogí» (el SSE lo vuelve a revisar en cada cambio).
   const ruta = p.delivery && p.status === "confirmed" ? await clienteVeRuta(u.id, num) : false;
+  // 9w-12p1 · «Llamar al repartidor» (número oculto): solo si el servidor deja llamar en este pedido (entrega activa, interruptor, tope).
+  const llamarRep = p.delivery && p.status === "confirmed" && !!p.repartidor ? (await llamadaDisponiblePedido(u.id, num)).includes("driver") : false;
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
-  return <><Pedido p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede } : null} ruta={ruta} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Pedido p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede } : null} ruta={ruta} llamarRep={llamarRep} /><MomentoAvisos es={lang === "es"} /></>;
 }

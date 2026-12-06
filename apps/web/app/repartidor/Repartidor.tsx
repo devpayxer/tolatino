@@ -18,7 +18,7 @@ import type { Terminos } from "@/lib/repartidor-terminos";
 import type { MiCalificacion } from "@/lib/repartidor-tramo";
 import { bloquesCobrar, bloquesCobros, bloquesCuenta, bloquesDocumentos, bloquesGanancias, bloquesMovimientos, bloquesTrabajo, bloquesViajes, textoTerminos } from "./cuenta-bloques";
 import { bloquesOferta, bloquesTurno, bloquesViaje, MOTIVOS_RECHAZO, ofertaDePedido, ofertaDeViaje, type OfertaVista, type PasoViaje } from "./turno-bloques";
-import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaso, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar, repTramoNegarse } from "./acciones";
+import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaso, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repPedidoLlamar, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar, repTramoNegarse } from "./acciones";
 import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
 import { guardarTurno, leerCola, guardarCola, type Cola } from "./sin-conexion/local";
 import { alCambiarRed, sinRed } from "@/lib/nativo/senal";
@@ -46,8 +46,8 @@ const AT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: 
 // 9n · Lo que el repartidor le puede escribir al cliente (las mismas frases del servidor, lib/repartidor-ofertas.ts FRASES).
 const FRASE = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["afuera", E2("Llegué, estoy afuera.", "I'm here, I'm outside.")], ["puerta", E2("Estoy en la puerta, ¿me abres?", "I'm at the door, can you open?")], ["direccion", E2("No encuentro la dirección.", "I can't find the address.")], ["cinco", E2("Llego en unos 5 minutos.", "About 5 minutes out.")], ["texto", E2("Otro mensaje", "Another message")]]; };
 type RutaAbierta = { numero: string; negocio: string; desde: string; ultima: string | null };
-export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, viajesL = null, terminos = [], perfil = null, papeles = null, pagos = null, calif = null, p, nombre, tel, equipos, entregas, ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [] }: {
-  es: boolean; t: Tab; p: string | null; nombre: string; tel: string; equipos: MiRep[]; entregas: EntregaRep[]; ganancias: Gan[]; salidas: SalidaC[]; s: string | null; rutas?: RutaAbierta[];
+export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, viajesL = null, terminos = [], perfil = null, papeles = null, pagos = null, calif = null, p, nombre, tel, equipos, entregas, llamarPedidos = [], ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [] }: {
+  es: boolean; t: Tab; p: string | null; nombre: string; tel: string; equipos: MiRep[]; entregas: EntregaRep[]; llamarPedidos?: string[]; ganancias: Gan[]; salidas: SalidaC[]; s: string | null; rutas?: RutaAbierta[];
   ofertas?: OfertaRep[]; sancion?: "suspension" | "baneo" | null;
   // 9w-7 · El turno (fuentes y conexión), el viaje en curso, las ofertas de viajes y lo acordado con cada negocio (todo del servidor).
   turno: Turno; viaje?: Viaje | null; ofertasViaje?: OfertaTramo[];
@@ -110,6 +110,8 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   const [fraseV, setFraseV] = useState<string | null>(null);
   // 9w-12o1 (B8) · El PIN del último «Llamar» del viaje (lo da el servidor): se enseña junto a los botones, por si To'Latino lo pide al marcar.
   const [pinV, setPinV] = useState<{ tramo: string; pin: string } | null>(null);
+  // 9w-12p1 · Lo mismo en un pedido de comida o del mercado («Llamar al cliente»): el PIN del último intento de ese pedido.
+  const [pinP, setPinP] = useState<{ pedido: string; pin: string } | null>(null);
   useEffect(() => { setCheck(false); setFotoV(null); setCodV(""); setSoltando(false); setNegando(false); setMotivoS(""); setFraseV(null); }, [viaje?.id, viaje?.estado]);
   // 8e · La ubicación durante la entrega. Empieza SOLO con el token que da el servidor en el paso que inicia la entrega («Voy por el pedido» o
   // «Recogí»), o al reanudarla si la app se cerró; para al marcar «Entregado» o cuando el servidor ya no tiene la entrega activa. La hoja previa
@@ -318,6 +320,15 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     router.refresh();
     window.location.href = `tel:${r.numero}`;
   });
+  const llamarPedido = (numero: string) => start(async () => {
+    setErr("");
+    const r = await repPedidoLlamar(numero).catch(() => null);
+    if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
+    if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); return; }
+    setPinP({ pedido: numero, pin: r.pin });
+    router.refresh();
+    window.location.href = `tel:${r.numero}`;
+  });
   const nadieOrigen = () => viaje && start(async () => {
     setErr("");
     if (sinRed()) { setErr(sinSenalMsg); return; }
@@ -425,7 +436,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       { k: E2("PROPINA", "TIP"), v: x.propina ? money(x.propina) : "—" }] });
     // 9n · El envío del mercado: ya está pesado y pagado con tarjeta (no se cobra nada al entregar) y siempre lleva prueba.
     if (x.mercado && vivo) B.push({ type: "note", tone: "info", icon: "bag", t: E2("Pedido del mercado: ya está pesado y pagado con tarjeta, no cobras nada. Al entregar, toma la foto o escribe el código que te dice el cliente: es obligatorio.", "Market order: it is already weighed and paid by card, you collect nothing. On delivery, take the photo or type the code the customer tells you: it is required.") });
-    // 9n · Sin el teléfono del cliente (§6 #20): «Escribir» le manda un mensaje dentro de la app; para hablar, se llama al negocio.
+    // 9n · Sin el teléfono del cliente (§6 #20): «Escribir» le manda un mensaje dentro de la app; para hablar, «Llamar al cliente» (9w-12p1: número oculto) o al negocio.
     if (vivo) B.push({ type: "rows", items: [
       { icon: "pin", t: x.calle ?? "—", s: [x.apto, x.zip].filter(Boolean).join(" · ") || undefined, chev: false, compact: true,
         acts: [{ l: E2("Abrir mapa", "Open map"), v: "secondary", icon: "pin", onClick: () => abrirComoLlegar({ dir: `${x.calle ?? ""}, ${x.zip ?? ""}` }) },
@@ -435,13 +446,16 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       { icon: "store", t: E2(`Recoges en ${x.negocio.nombre}`, `Pick up at ${x.negocio.nombre}`), s: x.negocio.direccion ?? undefined, chev: false, compact: true,
         acts: x.negocio.tel ? [{ l: E2("Llamar al negocio", "Call the business"), v: "secondary", icon: "phone", onClick: () => { location.href = `tel:${x.negocio.tel}`; } }] : undefined },
     ] });
+    // 9w-12p1 · «Llamar al cliente» con número oculto: el teléfono marca el de To'Latino (nunca el del cliente) y solo donde la base deja llamar.
+    if (vivo && llamarPedidos.includes(x.numero)) B.push({ type: "acts", items: [{ l: E2("Llamar al cliente", "Call the customer"), v: "secondary", icon: "phone", off: pend, onClick: () => llamarPedido(x.numero) }] });
+    if (vivo && pinP?.pedido === x.numero && llamarPedidos.includes(x.numero)) B.push({ type: "note", tone: "ink", icon: "phone", t: E2(`PIN de esta llamada: ${pinP.pin}. Márcalo si te lo piden al llamar.`, `PIN for this call: ${pinP.pin}. Enter it if asked when you call.`) });
     if (vivo && escr) {
       B.push({ type: "group", k: E2(`ESCRIBIRLE AL CLIENTE · LE LLEGA EN LA APP · ${x.mensajes} ${x.mensajes === 1 ? "ENVIADO" : "ENVIADOS"}`, `MESSAGE THE CUSTOMER · THEY GET IT IN THE APP · ${x.mensajes} SENT`) });
       B.push({ type: "chips", items: FRASE(es).map(([k, a]) => ({ l: a, v: escr === k ? "selected" : "filter", onClick: () => setEscr(k) })) });
       if (escr === "texto") B.push({ type: "field", k: E2("TU MENSAJE · SIN NÚMEROS DE TELÉFONO", "YOUR MESSAGE · NO PHONE NUMBERS"), val: texto, max: 140, count: `${texto.length}/140`, onChange: (v: string) => setTexto(v.slice(0, 140)) });
       B.push({ type: "acts", items: [{ l: E2("Enviar", "Send"), v: "primary", icon: "chat", off: pend || (escr === "texto" && texto.trim().length < 2), onClick: () => run(() => repEscribir(x.numero, escr, texto), E2("Le llegó en la app.", "They got it in the app."), () => { setEscr(null); setTexto(""); }) },
         { l: E2("Cancelar", "Cancel"), v: "secondary", onClick: () => setEscr(null) }] });
-      B.push({ type: "note", tone: "ink", icon: "shield", t: E2("Por seguridad no ves el teléfono del cliente. Si no contesta, llama al negocio o repórtalo.", "For safety you do not see the customer’s phone. If they do not answer, call the business or report it.") });
+      B.push({ type: "note", tone: "ink", icon: "shield", t: E2("Por seguridad no ves el teléfono del cliente: «Llamar al cliente» marca un número de To’Latino. Si no contesta, llama al negocio o repórtalo.", "For safety you do not see the customer’s phone: “Call the customer” dials a To’Latino number. If they do not answer, call the business or report it.") });
     }
     B.push({ type: "rows", k: E2("LO QUE LLEVAS", "WHAT YOU CARRY"), items: x.lineas.map((l, i): Fila => ({ key: String(i), icon: "bag", ibg: "var(--tl-paper)", ifg: "rgba(11,14,18,.6)", t: `${x.mercado && l.lb != null ? `${l.lb} lb` : `${l.q} ×`} ${es ? l.name.es : l.name.en || l.name.es}`, compact: true, chev: false })) });
     const st = x.stage, en = st === "on_the_way", empezo = x.empezo || rutas.some((r) => r.numero === x.numero);

@@ -4,6 +4,7 @@ import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { misSalidas } from "@/lib/chofer";
 import { NUM_REPARTO } from "@/lib/reparto-comun";
+import { pedidosParaLlamar } from "@/lib/llamada";
 import { misEntregas, misEquipos, misGanancias, sancionVigente } from "@/lib/repartidor";
 import { miSaldo } from "@/lib/repartidor-dinero";
 import { miPerfilRep, misGananciasLibro, misMovimientos, viajesPagina, vistaCobrarAhora } from "@/lib/repartidor-ganancias";
@@ -33,6 +34,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   // 9w-7 · Y el turno (de dónde recibe y si está conectado), las ofertas de viajes (Envío y Mandao; lo acordado con cada negocio ya viene en la oferta) y el viaje en curso (o el de ?v=, suyo).
   const [equipos, entregas, salidas, rutas, ofertas, sancion, turno, ofertasViaje, viaje] = await Promise.all([misEquipos(u.id), misEntregas(u.id), misSalidas(u.id), misRutas(u.id), misOfertas(u.id), sancionVigente(u.id),
     miTurno(u.id), misOfertasTramo(u.id), miViaje(u.id, typeof sp.v === "string" ? sp.v : null)]);
+  // 9w-12p1 · En qué pedidos activos hay «Llamar al cliente» (con número oculto; la base decide).
+  const llamarPedidos = await pedidosParaLlamar(u.id, entregas.filter((x) => x.status === "confirmed").map((x) => x.numero));
   const s = typeof sp.s === "string" && /^\d{1,18}$/.test(sp.s) ? sp.s : null;
   const ganancias = t === "inicio" ? await misGanancias(u.id) : [];
   // 9w-8 · Ganancias y Cuenta: todo del servidor (el libro). Cobrar ahora lo dice la base; solo se pregunta con saldo o sin cuenta.
@@ -45,6 +48,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const pagos = t === "perfil" && perfil ? await miSaldo(u.id) : null;
   // 9w-12m2 (A-2) · Su calificación del Mandao (estrellas; nunca la nota escrita ni quién), en la cuenta.
   const calif = t === "perfil" && !dentro ? await miCalificacion(u.id) : null;
-  return <Repartidor es={lang === "es"} t={t} c={dentro ? c : null} vuelta={sp.vuelta === "1"} gan={gan} cobroAhora={cobroAhora} movs={movs} viajesL={viajesL} terminos={terminos} perfil={perfil} papeles={papeles} pagos={pagos} calif={calif} p={p} nombre={u.first_name} tel={u.phone} equipos={equipos} entregas={entregas} ganancias={ganancias} salidas={salidas} s={s} rutas={rutas} ofertas={ofertas} sancion={sancion} turno={turno} viaje={viaje} ofertasViaje={ofertasViaje} />;
+  return <Repartidor es={lang === "es"} t={t} c={dentro ? c : null} vuelta={sp.vuelta === "1"} gan={gan} cobroAhora={cobroAhora} movs={movs} viajesL={viajesL} terminos={terminos} perfil={perfil} papeles={papeles} pagos={pagos} calif={calif} p={p} nombre={u.first_name} tel={u.phone} equipos={equipos} entregas={entregas} llamarPedidos={llamarPedidos} ganancias={ganancias} salidas={salidas} s={s} rutas={rutas} ofertas={ofertas} sancion={sancion} turno={turno} viaje={viaje} ofertasViaje={ofertasViaje} />;
 
 }
