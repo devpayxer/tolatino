@@ -11,7 +11,7 @@ let bien = 0, total = 0;
 const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } else console.log(`  ✗ ${m}`); };
 
 const RD = 'apps/web/lib/repartidor-dinero.ts', VI = 'apps/web/lib/reparto-admin-vivo.ts', AC = 'apps/web/app/admin/acciones-reparto-vivo.ts', UI = 'apps/web/app/admin/Reparto9w.tsx';
-const AR = 'apps/web/lib/admin-reparto-9w.ts', DA = 'apps/web/lib/dinero-alertas.ts', PL = 'apps/web/app/admin/Planes.tsx', MIG = 'packages/db/migrations/0307_alerta_resuelta_no_suelta_lo_retenido_12p2.sql';
+const DC = 'apps/web/lib/devolucion-consulta.ts', AR = 'apps/web/lib/admin-reparto-9w.ts', DA = 'apps/web/lib/dinero-alertas.ts', PL = 'apps/web/app/admin/Planes.tsx', MIG = 'packages/db/migrations/0307_alerta_resuelta_no_suelta_lo_retenido_12p2.sql';
 const N1 = 'pruebas/e2e/din9w12n1.cjs', SE = 'apps/web/lib/reparto-envios.ts';
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
@@ -48,7 +48,14 @@ const casos = [
   // (Revisión de Sonnet de a35a8c14) Lo que retiene siempre tiene salida; la misma llave a la vez.
   ['resueltaNoSueltaLoRetenido', 'sin «Resolver a mano» desde la gateway_review', DA, ' && !(a.kind === "gateway_review" && drv)', '', true],
   ['resueltaNoSueltaLoRetenido', 'la lista no ofrece «Resolver a mano» en la gateway_review', DA, "when a.kind in ('transfer_reversal_stuck', 'gateway_review') and a.subject_id ~ '^driver_payout_reversals:[0-9]{1,18}$' then exists (select 1 from driver_payout_reversals z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.manual_at is null\n", "when a.kind = 'transfer_reversal_stuck' and a.subject_id ~ '^driver_payout_reversals:[0-9]{1,18}$' then exists (select 1 from driver_payout_reversals z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.manual_at is null\n", true],
-  ['resueltaNoSueltaLoRetenido', '«varios» manda al dinero del repartidor a «Elegir cuál vale» (que no tiene)', 'apps/web/lib/devolucion-consulta.ts', '  if (resultado === "varios") return { sigue: true as const };\n', '', true],
+  ['resueltaNoSueltaLoRetenido', '«varios» manda al dinero del repartidor a «Elegir cuál vale» (que no tiene)', DC, 'if (resultado === "varios" && !drv) return', 'if (resultado === "varios") return', true],
+  // (Revisión de Sonnet de 81856180) Entre «varias», a mano solo si TODAS fallaron.
+  ['resueltaNoSueltaLoRetenido', 'varias y una hecha: se marca a mano (el dinero dos veces)', DC, 'if (hecha || !det.hallados.length || det.hallados.some((h) => h.estado !== "fallido")) return', 'if (false) return', true],
+  ['resueltaNoSueltaLoRetenido', 'varias y una en curso: se marca a mano', DC, '    if (curso) return { sigue: false', '    if (false) return { sigue: false', true],
+  ['resueltaNoSueltaLoRetenido', 'varias: sigue a mano sin mirar lo hallado', DC, '    if (curso) return { sigue: false', '    return { sigue: true as const };\n    if (curso) return { sigue: false', true],
+  ['resueltaNoSueltaLoRetenido', 'la consulta sin su detalle (no ve lo hallado)', DC, 'objeto: r.obj }, o, det);', 'objeto: r.obj }, o);', true],
+  ['resueltaNoSueltaLoRetenido', 'la base deja a mano con una en curso', MIG, "f->>'estado' in ('hecho', 'en_curso')) then", "f->>'estado' in ('hecho')) then", true],
+  ['resueltaNoSueltaLoRetenido', 'la base no mira la devolución de un tramo', MIG, 'create trigger leg_charge_refunds_a_mano_stripe before update of manual_at on leg_charge_refunds', 'create trigger leg_charge_refunds_a_mano_stripe before update of status on leg_charge_refunds', true],
   ['resueltaNoSueltaLoRetenido', 'la hermana no se cierra con lo resuelto a mano desde la otra', DA, "union all select case when z.manual_at is not null then 'manual' when z.status = 'done' then 'reversal_done' else 'pending' end from driver_payout_reversals z where a.kind = 'transfer_reversal_stuck'", "union all select case when z.status = 'done' then 'reversal_done' else 'pending' end from driver_payout_reversals z where a.kind = 'transfer_reversal_stuck'", true],
   ['cancelarDevuelveMismoCamino', 'la misma llave a la vez: la segunda dice «ya terminó»', VI, '  if (!r.ok) return (await yaConLlave()) ?? r;', '  if (!r.ok) return r;', true],
   ['resueltaNoSueltaLoRetenido', 'control: otro comentario en la migración', MIG, 'Nada se borra: la nota «resuelta» de antes se queda.', 'Nada se borra: la nota «resuelta» anterior se queda.', false],

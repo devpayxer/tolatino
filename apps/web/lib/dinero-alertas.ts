@@ -466,6 +466,8 @@ export async function notaAlerta(s: Staff, id: string, accion: "me_hago_cargo" |
     if (/dinero_a_mano_reciente/.test(String((e as Error)?.message ?? ""))) return `Se mandó a Stripe hace menos de ${MINUTOS_ENVIO_MANO} minutos y puede no verse todavía: espera y vuelve a intentarlo. No se cambió nada.`;
     // 9w-12p2 (0307) · Entre la pregunta de arriba y la nota, la reversión volvió a quedar pendiente o fallida: la base no deja la nota.
     if (/dinero_alerta_retiene/.test(String((e as Error)?.message ?? ""))) return RETIENE(E2);
+    // 9w-12p2 (0307, revisión de Sonnet de 81856180) · Stripe tiene varias y alguna salió o va en curso: no se resuelve a mano.
+    if (/dinero_a_mano_stripe/.test(String((e as Error)?.message ?? ""))) return "Stripe tiene varias para esta intención y una salió o va en curso: míralo en Stripe. No se marca a mano (el dinero se contaría dos veces).";
     throw e;
   });
   return r === "ok" ? { ok: true } : { ok: false, msg: r };

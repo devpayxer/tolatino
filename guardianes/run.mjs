@@ -31793,8 +31793,19 @@ const guardianes = {
     if (!/when a\.kind in \('transfer_reversal_stuck', 'gateway_review'\) and a\.subject_id ~ '\^driver_payout_reversals:\[0-9\]\{1,18\}\$' then exists \(select 1 from driver_payout_reversals z where z\.id = split_part\(a\.subject_id, ':', 2\)::bigint and z\.manual_at is null\s+and \(z\.status = 'failed'/.test(cuerpoFn(da, "alertasDinero")))
       falla(G, DA, 0, "alertasDinero: la gateway_review de una reversión de repartidor ofrece «Resolver a mano» con la misma regla que su transfer_reversal_stuck");
     const dc = cuerpoFn(sinComent("apps/web/lib/devolucion-consulta.ts"), "antesDeAMano");
-    if (!/kind === "transfer_reversal_stuck" \|\| kind === "gateway_review" \? \/\^driver_payout_reversals:/.test(dc) || !/if \(resultado === "varios" && !drv\) return \{ sigue: false/.test(dc) || !/if \(resultado === "varios"\) return \{ sigue: true as const \};/.test(dc))
-      falla(G, "apps/web/lib/devolucion-consulta.ts", 0, "antesDeAMano: con «varios», el dinero del repartidor (sin «Elegir cuál vale») sigue a mano; lo demás va a «Elegir cuál vale»");
+    if (!/kind === "transfer_reversal_stuck" \|\| kind === "gateway_review" \? \/\^driver_payout_reversals:/.test(dc) || !/if \(resultado === "varios" && !drv\) return \{ sigue: false/.test(dc))
+      falla(G, "apps/web/lib/devolucion-consulta.ts", 0, "antesDeAMano: con «varios», el dinero del repartidor (sin «Elegir cuál vale») tiene su camino a mano; lo demás va a «Elegir cuál vale»");
+    // (Revisión de Sonnet de 81856180) …pero solo si TODAS fallaron: una en curso, se espera; una hecha, no (el dinero se contaría dos veces). Lo hallado sale de
+    // la consulta (det), y la base lo vuelve a imponer con la última consulta anotada (dinero_a_mano_mira_stripe, en las dos tablas).
+    const vb = /if \(resultado === "varios"\) \{([\s\S]*?)\n  \}/.exec(dc)?.[1] ?? "";
+    if (!/tabla: tablaDrv,[^\n]*\}, o, det\);/.test(dc) || !/const curso = det\.hallados\.find\(\(h\) => h\.estado === "en_curso"\), hecha = det\.hallados\.find\(\(h\) => h\.estado === "hecho"\);/.test(vb)
+        || !/if \(curso\) return \{ sigue: false/.test(vb) || !/if \(hecha \|\| !det\.hallados\.length \|\| det\.hallados\.some\(\(h\) => h\.estado !== "fallido"\)\) return \{ sigue: false/.test(vb)
+        || vb.indexOf("return { sigue: true as const };") < vb.indexOf("if (hecha ||"))
+      falla(G, "apps/web/lib/devolucion-consulta.ts", 0, "antesDeAMano: entre «varias», a mano solo si TODAS fallaron (una en curso espera; una hecha no se marca: el dinero se contaría dos veces)");
+    const ms = ultimaFn("dinero_a_mano_mira_stripe").replace(/--.*$/gm, "");
+    if (!/where x\.subject_kind = tg_table_name and x\.subject_id = old\.id and x\.result <> 'sin_respuesta' order by x\.at desc, x\.id desc limit 1;/.test(ms) || !/g\.result = 'varios'/.test(ms) || !/f->>'estado' in \('hecho', 'en_curso'\)\) then\s+raise exception 'dinero_a_mano_stripe:/.test(ms)
+        || !["driver_payout_reversals", "leg_charge_refunds"].every((t) => new RegExp(`create trigger ${t}_a_mano_stripe before update of manual_at on ${t} for each row execute function dinero_a_mano_mira_stripe\\(\\);`).test(sql)))
+      falla(G, "packages/db/migrations", 0, "dinero_a_mano_mira_stripe: la base no deja resolver a mano el dinero del repartidor si Stripe tiene varias y una salió o va en curso (en las dos tablas)");
     if (!/union all select case when z\.manual_at is not null then 'manual' when z\.status = 'done' then 'reversal_done' else 'pending' end from driver_payout_reversals z where a\.kind = 'transfer_reversal_stuck'/.test(cuerpoFn(da, "cerrarAlertasResueltas")))
       falla(G, DA, 0, "cerrarAlertasResueltas: la transfer_reversal_stuck se cierra sola cuando su reversión se resolvió a mano desde la gateway_review");
   },

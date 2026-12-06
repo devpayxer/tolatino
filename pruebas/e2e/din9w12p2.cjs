@@ -79,6 +79,12 @@ async function parteA() {
     const parte = await RDM.devolverTramo(S, m1.cobro, 200, 'Prueba: una parte ya devuelta', `p2b-${Date.now()}`);
     const pend2 = (await devs(m1.cobro)).find((d) => d.monto === 150);
     ok(parte.ok && pend2?.status === 'pending', `una parte devuelta (${parte.ok ? 'hecha' : parte.msg.es}) y otra en camino (${pend2?.status}; ${pend.ok ? 'ok' : pend.msg.es})`);
+    // (Revisión de Sonnet de 81856180) La base: la devolución de un tramo con «varias» en Stripe y una hecha (la última consulta anotada) no se marca a mano.
+    await X.atrasar(`update leg_charge_refunds set attempts = greatest(attempts, 1), last_sent_at = now() - interval '15 minutes' where id = $1::bigint`, [pend2.id]);
+    await suelta(`insert into gateway_checks (subject_kind, subject_id, lookup, origin, result, found_n, found) values ('leg_charge_refunds', $1::bigint, $2, 'barrido', 'varios', 2, $3::jsonb)`,
+      [pend2.id, `leg_charge_refunds:${pend2.id}`, JSON.stringify([{ id: 're_p2_a', estado: 'fallido', centavos: 150 }, { id: 're_p2_b', estado: 'hecho', centavos: 150 }])]);
+    const legMano = await X.falla(`update leg_charge_refunds set manual_at = now(), manual_by = $2::uuid, manual_note = 'Prueba P2 directa' where id = $1::bigint`, [pend2.id, admin]);
+    ok(/dinero_a_mano_stripe/.test(legMano ?? ''), `la devolución en camino con «varias» y una hecha en Stripe: la base no la deja resolver a mano («${(legMano ?? '').slice(0, 60)}…»)`);
     const resto = m1.monto - 350;
     ok((await LIB.envioDe(S, m1.numero)).tramos[0].cobros.find((c) => c.id === m1.cobro)?.porDevolver === resto, `ahora solo ofrece lo que falta (${resto} ¢): lo devuelto y lo que va en camino no`);
 
@@ -149,7 +155,7 @@ async function parteB() {
   const notas = async (id, accion) => (await v1(`select count(*)::int as n from money_alert_notes where alert_id = $1::bigint and action = $2`, [id, accion])).n;
   try {
     delete process.env.TOLATINO_SIM_DEVOLVER;
-    const { RD, alertas } = M.montar(B);
+    const { RD, alertas, P } = M.montar(B);
     await M.encender(v1);
     const ADM = (await v1(`select user_id::text as id from staff_members where role = 'admin' and status = 'active' order by user_id limit 1`)).id;
     const SA = { id: ADM, role: 'admin', cities: [], puede: () => true };
@@ -249,8 +255,22 @@ async function parteB() {
     ok(!(await alertas.notaAlerta(SA, gE.id, 'resuelta', 'Prueba P2: gateway de Eva')).ok, '«Resuelta» a secas sobre ella, no');
     const suya = await alertas.notaAlerta({ ...SA, id: D.Eva }, gE.id, 'resuelta_a_mano', 'Prueba P2: la de mi pago');
     ok(!suya.ok && /tuyo/.test(suya.msg) && (await v1(`select manual_at from driver_payout_reversals where id = $1`, [revE])).manual_at === null, 'Eva misma no la resuelve a mano (su persona), como desde la hermana');
-    const mE = await alertas.notaAlerta(SA, gE.id, 'resuelta_a_mano', 'Prueba P2: en Stripe salió dos veces; lo de más se arregla con el repartidor');
-    ok(mE.ok && (await v1(`select manual_at is not null as m from driver_payout_reversals where id = $1`, [revE])).m && (await RD.miSaldo(D.Eva)).retenido === 0, `«Resolver a mano» desde la gateway_review: resuelta y lo retenido se suelta (${JSON.stringify(mE)})`);
+    // (Revisión de Sonnet de 81856180) Entre «varias», una hecha o en curso: NO se resuelve a mano (el dinero se contaría dos veces); solo si todas fallaron.
+    const sinMano = async () => (await v1(`select manual_at is null as n from driver_payout_reversals where id = $1`, [revE])).n && (await RD.miSaldo(D.Eva)).retenido === pago.Eva.m;
+    const aManoDirecto = () => falla(`update driver_payout_reversals set manual_at = now(), manual_by = $2::uuid, manual_note = 'Prueba P2 directa' where id = $1`, [revE, ADM]);
+    const h1 = await alertas.notaAlerta(SA, gE.id, 'resuelta_a_mano', 'Prueba P2: lo vi en Stripe');
+    ok(!h1.ok && /Stripe ya hizo una \(trr_sim_p2v1_/.test(h1.msg) && await sinMano(), `varias y una hecha: no se marca a mano y lo retenido sigue («${(h1.msg ?? '').slice(0, 70)}…»)`);
+    ok(/dinero_a_mano_stripe/.test(await aManoDirecto() ?? ''), 'y la base tampoco lo deja (la última consulta anotada dice que una salió)');
+    const buscar = P.buscarDevolucion;
+    try {
+      P.buscarDevolucion = async () => ({ ok: true, varios: [{ id: 'trr_p2_falla', estado: 'fallido', centavos: pago.Eva.m }, { id: 'trr_p2_curso', estado: 'en_curso', centavos: pago.Eva.m }] });
+      const c1 = await alertas.notaAlerta(SA, gE.id, 'resuelta_a_mano', 'Prueba P2: lo vi en Stripe');
+      ok(!c1.ok && /va en curso \(trr_p2_curso\)/.test(c1.msg) && await sinMano(), `varias y una en curso: espera, no se marca a mano («${(c1.msg ?? '').slice(0, 60)}…»)`);
+      ok(/dinero_a_mano_stripe/.test(await aManoDirecto() ?? ''), 'y la base tampoco (una en curso)');
+      P.buscarDevolucion = async () => ({ ok: true, varios: [{ id: 'trr_p2_f1', estado: 'fallido', centavos: pago.Eva.m }, { id: 'trr_p2_f2', estado: 'fallido', centavos: pago.Eva.m }] });
+      const mE = await alertas.notaAlerta(SA, gE.id, 'resuelta_a_mano', 'Prueba P2: las dos fallaron; el repartidor devolvió el dinero por transferencia');
+      ok(mE.ok && !(await sinMano()) && (await RD.miSaldo(D.Eva)).retenido === 0, `varias y TODAS fallidas: «Resolver a mano» desde la gateway_review, y lo retenido se suelta (${JSON.stringify(mE)})`);
+    } finally { P.buscarDevolucion = buscar; }
     await alertas.cerrarAlertasResueltas();
     ok((await alerta('transfer_reversal_stuck', `driver_payout_reversals:${revE}`)).ult === 'resuelta_sola' && (await alerta('gateway_review', `driver_payout_reversals:${revE}`)).ult === 'resuelta_a_mano', 'y su hermana se cierra sola («se resolvió a mano desde su alerta»)');
     const sinHermana = await v1(`select count(*)::int as n from money_alerts g where g.kind = 'gateway_review' and g.subject_id ~ '^driver_payout_reversals:[0-9]+$'
