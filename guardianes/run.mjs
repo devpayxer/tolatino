@@ -21716,7 +21716,7 @@ const guardianes = {
     if (!/export const llaveDe = \(idem: string, n: number\) => \(n > 0 \? `\$\{idem\}-r\$\{n\}` : idem\);/.test(sinComent(CB))) falla(G, CB, 0, "llaveDe: la de la fila la primera vez; después, -r<n>");
     // (3) «Resolver a mano» pregunta antes.
     const na = cuerpoFn(sinComent(DA), "notaAlerta"), am = cuerpoFn(dc, "antesDeAMano");
-    if (!antes(na, "antesDeAMano(s, id, a.kind, a.sujeto, n)", "await tx(") || !/if \(!pre\.sigue\) return/.test(na)) falla(G, DA, 0, "notaAlerta: «Resolver a mano» le pregunta a la pasarela ANTES de marcar (fuera de la transacción)");
+    if (!antes(na, "antesDeAMano(s, id, a.kind, a.sujeto, n, E2)", "await tx(") || !/if \(!pre\.sigue\) return/.test(na)) falla(G, DA, 0, "notaAlerta: «Resolver a mano» le pregunta a la pasarela ANTES de marcar (fuera de la transacción)");
     // 9w-12 · Cinco: también la devolución de un tramo y la reversión de un pago fallido de un repartidor (una sola llamada para las dos, por su tabla).
     if ((am.match(/await K\.consultar\(\{ tabla: /g) ?? []).length !== 5 || !/if \(resultado === "sin_respuesta"\) return \{ sigue: false, ok: false/.test(am) || !/if \(resultado === "hecho"\) \{/.test(am) || !/if \(resultado === "en_curso"\) return \{ sigue: false/.test(am)
       || !/if \(resultado === "varios"(?: && !drv)?\) return \{ sigue: false/.test(am) || am.indexOf("return { sigue: true };") < am.indexOf('if (resultado === "hecho")')) falla(G, DC, 0, "antesDeAMano: la pasarela antes; sin respuesta, en curso o varias no deja marcar; si salió, se cierra como hecha y no se marca a mano");

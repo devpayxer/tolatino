@@ -27,7 +27,7 @@ const casos = [
   [M, DA, 'export const MINUTOS_ENVIO_MANO = 10;', 'export const MINUTOS_ENVIO_MANO = 5;', 'siguientes a su último envío'],
   [M, DA, 'aMano: mano && ult !== "resuelta_a_mano" && !reciente', 'aMano: mano && ult !== "resuelta_a_mano"', 'alertasDinero no ofrece «Resolver a mano»'],
   [M, DA, "when a.kind = 'extra_refund_stuck' then exists (select 1 from gateway_refunds z where z.id = a.subject_id::bigint and z.status = 'pending' and z.last_sent_at > now() - interval '10 minutes')", "when a.kind = 'extra_refund_stuck' then false", 'alertasDinero no ofrece «Resolver a mano»'],
-  [M, DA, "    if (/dinero_a_mano_reciente/.test(String((e as Error)?.message ?? \"\"))) return `Se mandó", "    if (/x/.test(String((e as Error)?.message ?? \"\"))) return `Se mandó", 'notaAlerta dice que espere'],
+  [M, DA, "    if (/dinero_a_mano_reciente/.test(String((e as Error)?.message ?? \"\"))) return E2(`Se mandó", "    if (/x/.test(String((e as Error)?.message ?? \"\"))) return E2(`Se mandó", 'notaAlerta dice que espere'],
   [M, DA, '    throw e;\n  });\n  return r === "ok"', '    return "error";\n  });\n  return r === "ok"', 'notaAlerta dice que espere'],
   // (a) La base
   [O, MG, 'create unique index if not exists refunds_otra_vez_uq on refunds (retry_of) where retry_of is not null;', 'create index if not exists refunds_otra_vez_uq on refunds (retry_of) where retry_of is not null;', 'una sola devolución de otra vez por fallida'],

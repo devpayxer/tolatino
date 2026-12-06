@@ -28,8 +28,8 @@ const casos = [
   [LQ, '  else if (v?.noLlego && r.viva) {', '  else if (r.viva) {', 'resolverReversion: pasada la llave'],
   [CB, 'pasarela.devolver(r.pi, r.amt, llaveDe(r.idem, r.kn),', 'pasarela.devolver(r.pi, r.amt, r.idem,', 'la llave que va a Stripe es la de la fila'],
   // (3)
-  [DA, '    const pre = await (await import("./devolucion-consulta")).antesDeAMano(s, id, a.kind, a.sujeto, n);\n    if (!pre.sigue) return pre.ok ? { ok: true, msg: pre.msg } : { ok: false, msg: pre.msg };\n', '', 'notaAlerta: «Resolver a mano» le pregunta a la pasarela ANTES'],
-  [DC, '  if (resultado === "sin_respuesta") return { sigue: false, ok: false, msg: "Stripe no contestó la consulta: no se cambió nada. Prueba en un momento." };\n', '', 'antesDeAMano: la pasarela antes'],
+  [DA, '    const pre = await (await import("./devolucion-consulta")).antesDeAMano(s, id, a.kind, a.sujeto, n, E2);\n    if (!pre.sigue) return pre.ok ? { ok: true, msg: pre.msg } : { ok: false, msg: pre.msg };\n', '', 'notaAlerta: «Resolver a mano» le pregunta a la pasarela ANTES'],
+  [DC, '  if (resultado === "sin_respuesta") return { sigue: false, ok: false, msg: E2("Stripe no contestó la consulta: no se cambió nada. Prueba en un momento.", "Stripe didn’t answer the query: nothing was changed. Try again in a moment.") };\n', '', 'antesDeAMano: la pasarela antes'],
   [DC, '  if (resultado === "hecho") {', '  if (false) {', 'antesDeAMano: la pasarela antes'],
   [DA, ' && a.kind !== "extra_refund_stuck") || !/', ') || !/', 'la devolución de lo que sobró también tiene «Resolver a mano»'],
   [DA, "union all select 'refunds', z.id, z.status = 'pending' and z.manual_at is null from refunds z where a.kind = 'refund_stuck'", "union all select 'refunds', z.id, false from refunds z where a.kind = 'refund_stuck'", '«Preguntar a Stripe ahora» también en las devoluciones'],
