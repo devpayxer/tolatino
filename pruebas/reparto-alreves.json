@@ -1,6 +1,6 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs --alreves (no se edita a mano). Duraciones del carril «al revés» (s): pruebas/correr.mjs --grupo alreves --parte i/n reparte por tiempo con ellas; guardián dirigidaEnPartes.",
- "fuente": "medidas locales de 9w-12a, 9w-12c y 9w-12f (5 dic)",
+ "fuente": "medidas locales de 9w-12a, 9w-12c, 9w-12f (5 dic) y 9w-12n (6 dic)",
  "seg": {
   "alreves19caben": 2,
   "alreves5a": 3,
@@ -147,8 +147,10 @@
   "alreves9w12k3": 15,
   "alreves9w12l1": 10,
   "alreves9w12l2": 15,
-  "alreves9w12m1": 15,
+  "alreves9w12m1": 7,
   "alreves9w12m2": 15,
+  "alreves9w12n1": 5,
+  "alreves9w12n2": 3,
   "alreves9w7": 189,
   "alreves9w8": 148,
   "alreves9w9c": 140,
