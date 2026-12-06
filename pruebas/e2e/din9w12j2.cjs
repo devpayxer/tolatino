@@ -200,6 +200,8 @@ const t0 = Date.now();
     const c4 = await cobro(e4.leg, 'leg'), c4b = await cobro(e4b.leg, 'leg');
     await atrasar(`update leg_charges set captured_at = now() - interval '15 days' where id = $1::bigint`, [c4.id]);
     await atrasar(`update leg_charges set captured_at = now() - interval '17 days' where id = $1::bigint`, [c4b.id]);
+    // 9w-12m1 · La franja va desde la marca de la última vuelta (reparto_barrido_marca): aquí, el barrido al día (con el barrido parado, din9w12m1 §2).
+    await suelta(`update reparto_barrido_marca set hasta = now() - interval '14 days' where k = 'asiento_viejo'`);
     await barrer();
     const a4 = await alertas(`asiento-viejo:${c4.id}`);
     ok((await libro(e4.leg)).n === 0 && a4.length === 1 && a4[0].d.es.includes(`tramo ${e4.leg}`) && /ajuste/.test(a4[0].d.es) && /adjustment/.test(a4[0].d.en),

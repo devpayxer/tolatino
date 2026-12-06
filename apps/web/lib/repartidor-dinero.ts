@@ -321,13 +321,15 @@ export async function asentarEntrega(tramo: string | number, o: { luego?: (f: ()
     const drv = (await db().query<{ d: string }>(`select l.driver_user::text as d from leg_charges l where l.leg_id = $1::bigint and l.kind = 'leg' and l.status in ('captured', 'partially_refunded', 'refunded') order by l.id desc limit 1`, [t])).rows[0]?.d;
     if (drv) for (const p of (await db().query<{ id: string }>(`select l.id::text from leg_charges l where l.leg_id = $1::bigint and l.kind = 'tip' and l.status = 'held' order by l.id`, [t])).rows) await cobrarPropina(p.id, drv, t);
   };
+  // 9w-12m1 (LAUNCH «Si el asiento del viaje lanza en el toque», 9w-12j2) · Lo de después se registra ANTES de asentar: si el asiento del viaje lanza aquí,
+  // la propina igual se cobra al contestar (y lo de después vuelve a asentar el viaje, idempotente por cargo:<cobro>). Antes el after() no se registraba y la
+  // propina esperaba al barrido (5 minutos). Guardián propinaEnSegundoPlano.
   if (o.luego) {
-    const n = await asentarSiToca(t);
     o.luego(async () => {
       try { await propinas(); await asentarSiToca(t); }
       catch (e) { await alertarAsiento(t, `asiento-tramo:${t}`, String((e as Error)?.message ?? e), String((e as Error)?.message ?? e)); }
     });
-    return n;
+    return asentarSiToca(t);
   }
   await propinas();
   return asentarSiToca(t);
@@ -1113,19 +1115,30 @@ export async function capturasTramoAlLibro(fuera?: import("./barrido-uno").Fallo
     }
   });
   // 9w-12j2 (c) · Lo que SALE de la ventana de la red (capturado hace más de 14 días) sin su asiento: antes solo lo veía driver_libro_cuadra, que no compara
-  // cobros con el libro. Una alerta por cobro mientras cruza la franja de 14 a 16 días (sobre el índice leg_charges_por_asentar: la consulta no crece con
-  // el historial). Guardián redDelLibroSinHuecos.
-  const viejos = (await db().query<{ id: string; tramo: string; monto: number; ciudad: string }>(`select c.id::text, c.leg_id::text as tramo, c.driver_cents as monto, c.city_id as ciudad
+  // cobros con el libro. Una alerta por cobro. Guardián redDelLibroSinHuecos.
+  // 9w-12m1 (LAUNCH «La alerta asiento-viejo solo mira 14–16 días») · La franja ya no es fija: va desde la marca de la última vuelta que terminó
+  // (reparto_barrido_marca 'asiento_viejo', 0300) o, si es más reciente, desde hace 16 días, hasta hace 14. Con el barrido parado más de 2 días, la vuelta
+  // siguiente recorre todo lo que cruzó mientras tanto (antes eso cruzaba sin alerta). La consulta no crece con el historial: va por el índice
+  // leg_charges_por_asentar (captured_at) entre la marca y hace 14 días; la marca avanza hasta donde llegó (o hasta el primer cobro que falló).
+  // Las fechas van y vuelven en UTC con microsegundos (ISO: se comparan como texto sin perder nada).
+  const mv = (await db().query<{ desde: string; hasta: string }>(`select to_char(least(coalesce((select m.hasta from reparto_barrido_marca m where m.k = 'asiento_viejo'), now() - interval '16 days'),
+      now() - interval '16 days') at time zone 'UTC', ${ISO_US}) as desde, to_char((now() - interval '14 days') at time zone 'UTC', ${ISO_US}) as hasta`)).rows[0]!;
+  const viejos = (await db().query<{ id: string; tramo: string; monto: number; ciudad: string; en: string }>(`select c.id::text, c.leg_id::text as tramo, c.driver_cents as monto, c.city_id as ciudad,
+            to_char(c.captured_at at time zone 'UTC', ${ISO_US}) as en
       from leg_charges c join delivery_legs l on l.id = c.leg_id
-     where c.driver_cents > 0 and c.status in ('captured', 'partially_refunded', 'refunded') and c.captured_at < now() - interval '14 days' and c.captured_at >= now() - interval '16 days'
+     where c.driver_cents > 0 and c.status in ('captured', 'partially_refunded', 'refunded') and c.captured_at < $2::timestamptz and c.captured_at >= $1::timestamptz
        and (c.kind in ('cancel', 'return') or l.status in ('delivered', 'returned'))
        and not exists (select 1 from driver_ledger g where g.idempotency_key = 'cargo:' || c.id)
-       and not exists (select 1 from money_alerts a where a.kind = 'gateway_review' and a.subject_id = 'asiento-viejo:' || c.id) order by c.captured_at, c.id limit 50`)).rows;
+       and not exists (select 1 from money_alerts a where a.kind = 'gateway_review' and a.subject_id = 'asiento-viejo:' || c.id) order by c.captured_at, c.id limit 50`, [mv.desde, mv.hasta])).rows;
+  let marcaHasta = viejos.length < 50 ? mv.hasta : viejos[viejos.length - 1]!.en;
   await B.cada(viejos, (x) => `asiento viejo ${x.id}`, async (x) => {
-    await (await import("./dinero-alertas")).alertar("gateway_review", `asiento-viejo:${x.id}`, { monto: x.monto, ciudad: x.ciudad, detalle: {
-      es: `El cobro ${x.id} del tramo ${x.tramo} se cobró hace más de 14 días y lo del repartidor (${usd(x.monto)}) nunca llegó a su libro: el barrido ya no lo intenta. Revisa por qué y, si toca, ponlo con un ajuste desde su 360°.`,
-      en: `Charge ${x.id} for leg ${x.tramo} was captured more than 14 days ago and the driver's share (${usd(x.monto)}) never reached their ledger: the sweep no longer tries. Check why and, if it applies, add it with an adjustment from their 360°.` } });
+    try {
+      await (await import("./dinero-alertas")).alertar("gateway_review", `asiento-viejo:${x.id}`, { monto: x.monto, ciudad: x.ciudad, detalle: {
+        es: `El cobro ${x.id} del tramo ${x.tramo} se cobró hace más de 14 días y lo del repartidor (${usd(x.monto)}) nunca llegó a su libro: el barrido ya no lo intenta. Revisa por qué y, si toca, ponlo con un ajuste desde su 360°.`,
+        en: `Charge ${x.id} for leg ${x.tramo} was captured more than 14 days ago and the driver's share (${usd(x.monto)}) never reached their ledger: the sweep no longer tries. Check why and, if it applies, add it with an adjustment from their 360°.` } });
+    } catch (e) { if (x.en < marcaHasta) marcaHasta = x.en; throw e; }
   });
+  await B.uno("marca asiento viejo", async () => { await db().query(`update reparto_barrido_marca set hasta = $1::timestamptz where k = 'asiento_viejo'`, [marcaHasta]); });
   // 9w-12 (revisión 3 de 9w-8, m4) · Lo capturado del VIAJE (o la propina) de un tramo que se canceló no llega solo al libro (asentarSiToca: solo lo de un
   // tramo entregado o devuelto). ¿Se le paga al repartidor que ya recogió, o se le devuelve al cliente? Lo decide una persona: alerta, una vez por cobro.
   const cancelados = (await db().query<{ id: string; tramo: string; monto: number; ciudad: string }>(`select c.id::text, c.leg_id::text as tramo, c.amount_cents as monto, c.city_id as ciudad
@@ -1138,8 +1151,28 @@ export async function capturasTramoAlLibro(fuera?: import("./barrido-uno").Fallo
       es: `El tramo ${x.tramo} se canceló con su viaje ya cobrado (cobro ${x.id}, ${usd(x.monto)}). No va solo al libro del repartidor: decide si se le paga (ajuste) o se le devuelve al cliente.`,
       en: `Leg ${x.tramo} was canceled with its trip already charged (charge ${x.id}, ${usd(x.monto)}). It does not go to the driver's ledger on its own: decide whether to pay the driver (adjustment) or refund the customer.` } });
   });
+  // 9w-12m1 (LAUNCH «La propina sin viaje queda `held` en la base», 9w-12j2) · La propina sin viaje cobrado (su alerta propina-sin-viaje:) que nadie decidió:
+  // a los 7 días Stripe suelta sola la retención, pero la base la seguía diciendo «retenida». Pasados esos 7 días (desde held_at) se suelta por la regla de las
+  // sueltas (soltarCobro: si Stripe ya la soltó, contesta que está cancelada) y queda «released»; su alerta se cierra sola diciendo que no se cobró a nadie.
+  // Antes de los 7 días no se toca (a quién va es decisión del fundador: a2). Si Stripe no la suelta, queda «soltar:dejada» con su alerta hold_stuck (no
+  // se reintenta en cada vuelta). Pocas filas (índice leg_charges_propinas_retenidas). Guardián propinaSinViajeSeSuelta.
+  const vencidas = (await db().query<{ id: string }>(`select c.id::text from leg_charges c
+     where c.kind = 'tip' and c.status = 'held' and c.failure_code is null and c.pi is not null and c.held_at < now() - make_interval(days => $1::int)
+       and exists (select 1 from money_alerts a where a.kind = 'gateway_review' and a.subject_id = 'propina-sin-viaje:' || c.id) order by c.held_at, c.id limit 50`, [PROPINA_RETENIDA_DIAS])).rows;
+  await B.cada(vencidas, (x) => `propina vencida ${x.id}`, async (x) => {
+    if (await soltarCobro(x.id)) {
+      await (await import("./dinero-alertas")).cerrarAlertaSola("gateway_review", `propina-sin-viaje:${x.id}`, {
+        es: `Cerrada sola: pasaron ${PROPINA_RETENIDA_DIAS} días y la retención se soltó; la propina no se cobró a nadie. Si toca pagarle al repartidor, va con un ajuste desde su 360°.`,
+        en: `Closed by itself: ${PROPINA_RETENIDA_DIAS} days went by and the hold was released; the tip was not charged to anyone. If the driver should be paid, add an adjustment from their 360°.` });
+      return;
+    }
+    await db().query(`update leg_charges set failure_code = 'soltar:dejada' where id = $1::bigint and status = 'held' and failure_code is null`, [x.id]);
+  });
   if (!fuera) B.fin();
 }
+/* 9w-12m1 · Lo que dura una retención de tarjeta en Stripe (la suelta sola a los 7 días). */
+export const PROPINA_RETENIDA_DIAS = 7;
+const ISO_US = `'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`;
 /* Asienta lo que ya toca del tramo y, si asentó algo y al tramo no le queda una propina retenida, cierra sola la alerta asiento-tramo:<tramo> que dejó el
    toque de «Entregado». Con la propina todavía retenida NO se cierra: lo del repartidor aún no está completo (revisión 3 de 9w-8, M1). */
 async function asentarYCerrar(tramo: string): Promise<number> {

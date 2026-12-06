@@ -531,34 +531,71 @@ export async function purgarPosicionIndirecta(): Promise<number> {
    «cancelados», con la espera del barrido), mandao-barrido.ts › trasDevolver y mandao-cliente.ts (cada cancelación y «nadie lo tomó»), estos dos con
    SOLTAR_ESPERA_WEB_MS. Nadie lo llama dentro de una transacción. */
 export const SOLTAR_ESPERA_MS = 15_000, SOLTAR_ESPERA_WEB_MS = 5_000;
+/* 9w-12m1 (LAUNCH «Cada llamada con candado de tramo ocupa 2 conexiones del pool», 9w-12j4) · Mientras tiene el candado, cada llamada ocupa la conexión del
+   candado y, para lo que hace adentro (sinRepartidorDetalle: sus consultas van por el pool, una a la vez), otra más. Con 10 a la vez el pool (10, lib/db.ts)
+   se quedaba sin conexiones: todas esperaban la segunda y fallaban a los 3 s. Ahora a lo sumo CANDADO_TRAMO_MAX llamadas a la vez en este proceso (el pool
+   es por proceso): las demás esperan su turno SIN tomar conexión, dentro de la misma espera acotada; si no les toca a tiempo, no sueltan nada y dicen lo que
+   queda (como cuando otro tiene el candado) y el barrido lo vuelve a intentar. 2 × CANDADO_TRAMO_MAX deja siempre conexiones al resto de la app. Guardián
+   candadoDeTramoConCupo. */
+export const CANDADO_TRAMO_MAX = 3;
+let candadosEnUso = 0;
+const enEspera: (() => void)[] = [];
+async function cupoDeCandado(fin: number): Promise<boolean> {
+  while (candadosEnUso >= CANDADO_TRAMO_MAX) {
+    const ms = fin - Date.now();
+    if (ms <= 0) return false;
+    await new Promise<void>((listo) => {
+      const turno = () => { clearTimeout(t); listo(); };
+      const t = setTimeout(() => { const i = enEspera.indexOf(turno); if (i >= 0) enEspera.splice(i, 1); listo(); }, ms);
+      enEspera.push(turno);
+    });
+  }
+  candadosEnUso++;
+  return true;
+}
+function soltarCupo(): void {
+  candadosEnUso = Math.max(0, candadosEnUso - 1);
+  enEspera.shift()?.();
+}
+/* Lo que queda retenido de un tramo (sin candado ni conexión propia): lo que dice quien no alcanzó su turno. */
+async function retenidoDelTramo(t: string): Promise<number> {
+  return (await db().query<{ n: number }>(`select count(*)::int as n from leg_charges k where k.leg_id = $1::bigint and k.status in ('held', 'pending') and k.pi is not null`, [t])).rows[0]?.n ?? 0;
+}
 export async function soltarTramoConCandado(tramo: string | number, o: { esperaMs?: number } = {}): Promise<{ soltados: number; quedan: number; deja: boolean }> {
   const RD = await import("./repartidor-dinero");
   const t = String(tramo);
   if (!ID.test(t)) return RD.sinRepartidorDetalle(t);
   const llave = `soltar-tramo:${t}`, espera = Math.min(Math.max(0, Math.floor(Number(o.esperaMs ?? SOLTAR_ESPERA_MS) || 0)), SOLTAR_ESPERA_MS);
-  const c = await db().connect();
-  let tomado = false, roto = false;
-  const rota = (e: unknown): never => { roto = true; throw e; };
-  try {
-    const fin = Date.now() + espera;
-    for (;;) {
-      tomado = !!(await c.query<{ ok: boolean }>(`select pg_try_advisory_lock(hashtextextended($1, 0)) as ok`, [llave]).catch(rota)).rows[0]?.ok;
-      if (tomado || Date.now() >= fin) break;
-      await new Promise((r) => setTimeout(r, 250));
-    }
-    if (!tomado) {
-      const quedan = (await c.query<{ n: number }>(`select count(*)::int as n from leg_charges k where k.leg_id = $1::bigint and k.status in ('held', 'pending') and k.pi is not null`, [t]).catch(rota)).rows[0]?.n ?? 0;
-      console.error(`[despacho] soltar ${t}: otro lo está soltando hace más de ${espera / 1000} s; se deja para la próxima vuelta (quedan ${quedan})`);
-      return { soltados: 0, quedan, deja: false };
-    }
-    return await RD.sinRepartidorDetalle(t);
-  } finally {
-    if (tomado && !roto) {
-      const suelto = await c.query<{ ok: boolean }>(`select pg_advisory_unlock(hashtextextended($1, 0)) as ok`, [llave]).then((r) => r.rows[0]?.ok === true, () => false);
-      if (!suelto) roto = true;
-    }
-    c.release(roto || undefined);
+  const fin = Date.now() + espera;
+  if (!(await cupoDeCandado(fin))) {
+    const sinTurno = await retenidoDelTramo(t);
+    console.error(`[despacho] soltar ${t}: ${CANDADO_TRAMO_MAX} tramos ya se están soltando hace más de ${espera / 1000} s; se deja para la próxima vuelta (quedan ${sinTurno})`);
+    return { soltados: 0, quedan: sinTurno, deja: false };
   }
+  try {
+    const c = await db().connect();
+    let tomado = false, roto = false;
+    const rota = (e: unknown): never => { roto = true; throw e; };
+    try {
+      for (;;) {
+        tomado = !!(await c.query<{ ok: boolean }>(`select pg_try_advisory_lock(hashtextextended($1, 0)) as ok`, [llave]).catch(rota)).rows[0]?.ok;
+        if (tomado || Date.now() >= fin) break;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      if (!tomado) {
+        const quedan = (await c.query<{ n: number }>(`select count(*)::int as n from leg_charges k where k.leg_id = $1::bigint and k.status in ('held', 'pending') and k.pi is not null`, [t]).catch(rota)).rows[0]?.n ?? 0;
+        console.error(`[despacho] soltar ${t}: otro lo está soltando hace más de ${espera / 1000} s; se deja para la próxima vuelta (quedan ${quedan})`);
+        return { soltados: 0, quedan, deja: false };
+      }
+      return await RD.sinRepartidorDetalle(t);
+    } finally {
+      if (tomado && !roto) {
+        const suelto = await c.query<{ ok: boolean }>(`select pg_advisory_unlock(hashtextextended($1, 0)) as ok`, [llave]).then((r) => r.rows[0]?.ok === true, () => false);
+        if (!suelto) roto = true;
+      }
+      c.release(roto || undefined);
+    }
+  } finally { soltarCupo(); }
 }
 
 export const BARRIDO_TANDA = 200, BARRIDO_TANDAS = 5, BARRIDO_RONDAS = 10, BARRIDO_SEG = 40;

@@ -1134,13 +1134,21 @@ export async function soltarVueltaSinIda(opId: string, ya = false): Promise<numb
      avisa («No se te cobró nada: tu banco pidió confirmar el pago y no se confirmó»). Nunca queda programado sin retención.
    - El tramo buscando sin dinero («Intentar de nuevo» a medias; sin retención nunca se ofrece ni vence su búsqueda): vuelve a «nadie lo tomó» (el
      sistema) y se suelta lo de ese intento; la persona puede intentar otra vez. Lo mismo si lo pendiente era la vuelta de ese intento (la ida buscando).
-   - Si no (la propina con el viaje ya retenido, o la vuelta con la ida ya en camino): solo se suelta ese cobro; lo demás sigue.
-   Devuelve qué hizo. Guardián mandaoVerificacionVencida; al revés: alreves9w12j1. */
-export async function verificacionVencida(cobro: string): Promise<"cancelado" | "sin_repartidor" | "soltado" | "nada"> {
+   - 9w-12m1 (LAUNCH «Abandonar la verificación de la vuelta con la ida ya aceptada», 9w-12j1) · La vuelta (tramo 2, todavía programada) cuyo pago nadie
+     verificó, con la ida ya en marcha con su dinero (buscando u ofrecida con su retención, aceptada, en camino o entregada): sin retención la vuelta no puede
+     salir. Antes solo se soltaba el cobro y la vuelta quedaba programada sin dinero hasta terminar en «nadie lo tomó» (y el repartidor de la ida podía
+     esperarla). Ahora se cancela sola, sin cargo, se suelta su cobro y se avisa a quien pidió (mandao_vuelta_sin_pago); la ida sigue con lo suyo.
+   - Si no (la propina con el viaje ya retenido): solo se suelta ese cobro; lo demás sigue.
+   Devuelve qué hizo. Guardián mandaoVerificacionVencida; al revés: alreves9w12j1 y alreves9w12m1. */
+/* La ida ya salió con su dinero: buscando u ofrecida (con su retención: el intento a medias, sin ella, va arriba), aceptada, en camino o entregada. */
+const IDA_EN_MARCHA = new Set<string>(["searching", "offered", "accepted", "at_pickup", "picked_up", "at_dropoff", "delivered"]);
+const NOTA_VUELTA = "El banco pidió verificar el pago de la vuelta y no se confirmó";
+export async function verificacionVencida(cobro: string): Promise<"cancelado" | "sin_repartidor" | "vuelta_cancelada" | "soltado" | "nada"> {
   const id = String(cobro);
   if (!ID.test(id)) return "nada";
   const NOTA = "El banco pidió verificar y no se confirmó";
-  const r = await tx(async (c): Promise<{ que: "cancelado"; tramos: string[]; op: string; uid: string; numero: string } | { que: "sin_repartidor"; tramo: string } | { que: "soltado" | "nada" }> => {
+  const r = await tx(async (c): Promise<{ que: "cancelado"; tramos: string[]; op: string; uid: string; numero: string } | { que: "sin_repartidor"; tramo: string }
+      | { que: "vuelta_cancelada"; tramo: string; op: string; uid: string; numero: string } | { que: "soltado" | "nada" }> => {
     const k = (await c.query<{ leg: string; op: string }>(
       `select c.leg_id::text as leg, l.operation_id::text as op from leg_charges c join delivery_legs l on l.id = c.leg_id join shipments s on s.operation_id = l.operation_id
         where c.id = $1::bigint and s.service = 'mandao' and c.kind in ('leg', 'tip') and not c.after_delivery`, [id])).rows[0];
@@ -1168,6 +1176,12 @@ export async function verificacionVencida(cobro: string): Promise<"cancelado" | 
       await c.query(`select (tramo_mover($1::bigint, 'no_driver', null, 'system', null, $2)).id`, [busca.id, NOTA]);
       return { que: "sin_repartidor", tramo: busca.id };
     }
+    // 9w-12m1 · La vuelta sin su pago con la ida ya en marcha (con su dinero): se cancela sola, sin cargo; la ida sigue.
+    if (x.opEstado === "confirmed" && x.kind === "leg" && suyo?.seq === 2 && suyo.s === "scheduled" && uno && IDA_EN_MARCHA.has(uno.s)
+        && !(await c.query(`select 1 from leg_charges where leg_id = $1::bigint and kind = 'leg' and status = 'held'`, [suyo.id])).rowCount) {
+      await c.query(`select (tramo_mover($1::bigint, 'cancelled', null, 'system', null, $2)).id`, [suyo.id, NOTA_VUELTA]);
+      return { que: "vuelta_cancelada", tramo: suyo.id, op: k.op, uid: x.uid, numero: x.numero };
+    }
     return { que: "soltado" };
   });
   if (r.que === "nada") return "nada";
@@ -1183,6 +1197,13 @@ export async function verificacionVencida(cobro: string): Promise<"cancelado" | 
     await soltar(r.tramo).catch(() => null);
     await soltarCobro(id).catch(() => false);
     return "sin_repartidor";
+  }
+  if (r.que === "vuelta_cancelada") {
+    await soltar(r.tramo).catch(() => null);
+    await soltarCobro(id).catch(() => false);
+    const { avisar } = await import("./avisos");
+    await avisar(r.uid, "mandao_vuelta_sin_pago", { numero: r.numero }, { href: `/mandao?n=${r.numero}`, unaVez: `mdo-vuelta-verif:${r.op}` }).catch(() => undefined);
+    return "vuelta_cancelada";
   }
   await soltarCobro(id).catch(() => false);
   return "soltado";

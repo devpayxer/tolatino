@@ -69,14 +69,16 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
 - **Lo capturado que no llega al libro:** el barrido lo asienta solo; lo que falló vuelve a intentarse pasados 30 minutos, lo más viejo primero. Su alerta
   se cierra sola cuando queda asentado y **se reabre sola** si vuelve a fallar; una que el equipo marcó resuelta no se reabre. Lo capturado hace **más de
   14 días** que sigue sin asiento ya no lo intenta el barrido: deja una alerta por cobro («Lo que dijo Stripe no se cierra solo», asiento-viejo:<cobro>)
-  para asentarlo a mano con un ajuste.
+  para asentarlo a mano con un ajuste. Si el barrido estuvo parado varios días, la vuelta siguiente revisa todo lo que cruzó mientras tanto: ninguno se
+  queda sin su alerta.
 - **Stripe no contesta al cobrar un tramo** (al «Recogí», la vuelta o la propina): el cobro sigue retenido y el barrido lo reintenta con la **misma
   llave** (no se cobra dos veces). A los **5 intentos** llega la alerta **«Lo que dijo Stripe no se cierra solo»** (captura-tramo:<cobro>), una vez, y
   desde ahí se reintenta cada **30 minutos**. Sale en Pagos y costos › **Esperan a Stripe** y se cierra sola cuando Stripe contesta (cobrado o soltado).
   Si Stripe no lo captura en 7 días, suelta la retención sola.
 - **La propina de un tramo entregado cuyo viaje no se cobró** (el banco no dejó cobrar el viaje): la propina es de quien hizo el viaje cobrado, así que
   **no se le cobra a nadie**. Queda retenida y llega la alerta **«Lo que dijo Stripe no se cierra solo»** (propina-sin-viaje:<cobro>), una vez: decide
-  con el cliente y el repartidor. Si nadie la cobra, Stripe la suelta sola a los 7 días.
+  con el cliente y el repartidor. Si nadie la cobra, Stripe la suelta sola a los 7 días: entonces el barrido la marca **soltada** (ya no se ve como
+  retenida) y la alerta se cierra sola diciendo que no se cobró a nadie; si toca pagarle al repartidor, va con un ajuste desde su 360°.
   Mientras el cobro del viaje siga esperando a Stripe (retenido, sin respuesta) no hay alerta: la propina se cobra en cuanto el viaje quede cobrado.
 - **El saldo guardado no es la suma del libro:** el barrido lo mira cada vuelta y avisa («Lo que dijo Stripe no se cierra solo»). No se corrige solo:
   el libro manda y una persona mira por qué.
@@ -187,14 +189,16 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
 - **Captured money that does not reach the ledger:** the sweep posts it on its own; what failed is retried after 30 minutes, oldest first. Its alert
   closes by itself once posted and **reopens by itself** if it fails again; one the team marked resolved does not reopen. Money captured **more than 14
   days** ago that still has no entry is no longer tried by the sweep: it leaves one alert per charge («What Stripe said doesn't close by itself»,
-  asiento-viejo:<charge>) to post it manually with an adjustment.
+  asiento-viejo:<charge>) to post it manually with an adjustment. If the sweep was stopped for several days, the next round checks everything that
+  crossed in the meantime: none is left without its alert.
 - **Stripe does not answer when charging a leg** (at «Picked up», the trip back or the tip): the charge stays on hold and the sweep retries it with the
   **same key** (nothing is charged twice). After **5 attempts** the **«What Stripe said doesn't close by itself»** alert arrives (captura-tramo:<charge>),
   once, and from then on it is retried every **30 minutes**. It shows in Payouts and costs › **Waiting on Stripe** and closes by itself when Stripe
   answers (charged or released). If Stripe does not capture it within 7 days, it releases the hold by itself.
 - **The tip of a delivered leg whose trip was not charged** (the bank did not allow charging the trip): the tip belongs to whoever made the charged trip,
   so **nobody is charged for it**. It stays on hold and the **«What Stripe said doesn't close by itself»** alert arrives (propina-sin-viaje:<charge>),
-  once: decide with the customer and the driver. If nobody captures it, Stripe releases it by itself after 7 days.
+  once: decide with the customer and the driver. If nobody captures it, Stripe releases it by itself after 7 days: the sweep then marks it **released**
+  (it no longer shows as on hold) and the alert closes by itself saying nobody was charged; if the driver should be paid, add an adjustment from their 360°.
   While the trip charge is still waiting on Stripe (on hold, no answer) there is no alert: the tip is captured as soon as the trip is captured.
 - **The stored balance is not the sum of the ledger:** the sweep checks every round and alerts («What Stripe said doesn't close by itself»). It is not
   fixed on its own: the ledger rules and a person looks into why.

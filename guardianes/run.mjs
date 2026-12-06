@@ -29639,10 +29639,21 @@ const guardianes = {
     const bc = cuerpoFn(sinComent(RD), "capturasTramoAlLibro"), iV = bc.indexOf("const viejos = ");
     const v = iV < 0 ? "" : bc.slice(iV, bc.indexOf("const cancelados = "));
     if (!v) return falla(G, RD, 0, "capturasTramoAlLibro: falta lo que sale de la ventana de la red (viejos)");
-    if (!/c\.captured_at < now\(\) - interval '14 days' and c\.captured_at >= now\(\) - interval '16 days'/.test(v) || !/\(c\.kind in \('cancel', 'return'\) or l\.status in \('delivered', 'returned'\)\)/.test(v)
+    // 9w-12m1 (LAUNCH «La alerta asiento-viejo solo mira 14–16 días») · La franja va desde la marca de la última vuelta (o hace 16 días, si es más reciente)
+    // hasta hace 14 días: con el barrido parado más de 2 días nada cruza sin alerta; la marca avanza hasta donde llegó o hasta el primero que falló.
+    const iM = bc.indexOf("const mv = ");
+    const mv = iM < 0 ? "" : bc.slice(iM, iV);
+    if (!/least\(coalesce\(\(select m\.hasta from reparto_barrido_marca m where m\.k = 'asiento_viejo'\), now\(\) - interval '16 days'\),\s*now\(\) - interval '16 days'\)/.test(mv) || !/to_char\(\(now\(\) - interval '14 days'\) at time zone 'UTC', \$\{ISO_US\}\) as hasta/.test(mv))
+      falla(G, RD, 0, "asiento-viejo: la franja empieza en la marca de la última vuelta (reparto_barrido_marca) o hace 16 días, lo más viejo, y acaba hace 14 días");
+    if (!/let marcaHasta = viejos\.length < 50 \? mv\.hasta : viejos\[viejos\.length - 1\]!\.en;/.test(v) || !/catch \(e\) \{ if \(x\.en < marcaHasta\) marcaHasta = x\.en; throw e; \}/.test(v)
+        || !/update reparto_barrido_marca set hasta = \$1::timestamptz where k = 'asiento_viejo'`, \[marcaHasta\]/.test(v))
+      falla(G, RD, 0, "asiento-viejo: la marca avanza hasta donde llegó la vuelta (o hasta el primer cobro cuya alerta falló), nunca más allá");
+    if (!/create table if not exists reparto_barrido_marca \(/.test(readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).map((x) => readFileSync(`packages/db/migrations/${x}`, "utf8")).join("\n")))
+      falla(G, "packages/db/migrations", 0, "falta la tabla reparto_barrido_marca");
+    if (!/c\.captured_at < \$2::timestamptz and c\.captured_at >= \$1::timestamptz/.test(v) || !/\[mv\.desde, mv\.hasta\]/.test(v) || !/\(c\.kind in \('cancel', 'return'\) or l\.status in \('delivered', 'returned'\)\)/.test(v)
         || !/and not exists \(select 1 from driver_ledger g where g\.idempotency_key = 'cargo:' \|\| c\.id\)/.test(v) || !/alertar\("gateway_review", `asiento-viejo:\$\{x\.id\}`/.test(v)
         || !/c\.driver_cents > 0 and c\.status in \('captured', 'partially_refunded', 'refunded'\)/.test(v))
-      falla(G, RD, 0, "lo capturado que sale de la ventana de 14 días sin su asiento (cargo:<cobro>) deja la alerta asiento-viejo:<cobro> en la franja de 14 a 16 días");
+      falla(G, RD, 0, "lo capturado que sale de la ventana de 14 días sin su asiento (cargo:<cobro>) deja la alerta asiento-viejo:<cobro> en su franja (desde la marca hasta hace 14 días)");
     if (!/interval '14 days'/.test(bc.slice(bc.indexOf("const red = "), bc.indexOf("await B.cada(red,")))) falla(G, RD, 0, "la ventana de la red y la de la alerta son la misma (14 días)");
   },
 
@@ -29651,11 +29662,92 @@ const guardianes = {
   propinaEnSegundoPlano() {
     const G = "propinaEnSegundoPlano", RD = "apps/web/lib/repartidor-dinero.ts", A = "apps/web/app/repartidor/acciones.ts";
     const ae = cuerpoFn(sinComent(RD), "asentarEntrega"), tp = cuerpoFn(sinComent(A), "repTramoPaso");
-    const l = ae.slice(ae.indexOf("if (o.luego) {"), ae.indexOf("return n;\n  }"));
-    if (!/if \(o\.luego\) \{\s*const n = await asentarSiToca\(t\);\s*o\.luego\(async \(\) => \{\s*try \{ await propinas\(\); await asentarSiToca\(t\); \}\s*catch \(e\) \{ await alertarAsiento\(t, `asiento-tramo:\$\{t\}`/.test(l))
-      falla(G, RD, 0, "asentarEntrega con `luego`: asienta ya lo capturado y cobra la propina DESPUÉS (y la asienta, o deja la alerta asiento-tramo:<tramo>)");
+    // 9w-12m1 (LAUNCH «Si el asiento del viaje lanza en el toque») · Lo de después se registra ANTES de asentar el viaje: si ese asiento lanza, la propina
+    // igual se cobra al contestar (antes esperaba al barrido).
+    const l = ae.slice(ae.indexOf("if (o.luego) {"), ae.indexOf("return asentarSiToca(t);\n  }") + "return asentarSiToca(t);".length);
+    if (!/if \(o\.luego\) \{\s*o\.luego\(async \(\) => \{\s*try \{ await propinas\(\); await asentarSiToca\(t\); \}\s*catch \(e\) \{ await alertarAsiento\(t, `asiento-tramo:\$\{t\}`[^\n]*\n\s*\}\);\s*return asentarSiToca\(t\);$/.test(l))
+      falla(G, RD, 0, "asentarEntrega con `luego`: registra lo de después (cobrar la propina y asentarla, o la alerta asiento-tramo:<tramo>) ANTES de asentar lo capturado, y asienta ya (si el asiento lanza, la propina no espera al barrido)");
     if (!/if \(r\.ok && \(a === "delivered" \|\| a === "returned"\)\) await asentarEntrega\(String\(tramo\), \{ luego: after \}\)/.test(tp) || !/^import \{ after \} from "next\/server";$/m.test(sinComent(A)))
       falla(G, A, 0, "repTramoPaso: el toque de «Entregado» / «Devuelto» deja la propina para después de contestar (asentarEntrega con { luego: after })");
+  },
+
+  /* 6 dic (9w-12m1; LAUNCH «La propina sin viaje queda `held` en la base», 9w-12j2) · propinaSinViajeSeSuelta: la propina sin viaje cobrado (con su alerta
+     propina-sin-viaje:) que nadie decidió se suelta pasados PROPINA_RETENIDA_DIAS desde held_at (Stripe ya la soltó: la base deja de decir «retenida»), por
+     la regla de las sueltas (soltarCobro), y su alerta se cierra sola; si Stripe no la suelta, «soltar:dejada» (sale de la consulta, con su hold_stuck).
+     Nunca antes de los 7 días (a quién va es decisión del fundador). Al revés: alreves9w12m1. */
+  propinaSinViajeSeSuelta() {
+    const G = "propinaSinViajeSeSuelta", RD = "apps/web/lib/repartidor-dinero.ts";
+    const rd = sinComent(RD), bc = cuerpoFn(rd, "capturasTramoAlLibro"), i = bc.indexOf("const vencidas = ");
+    if (i < 0) return falla(G, RD, 0, "capturasTramoAlLibro: falta soltar la propina sin viaje que Stripe ya soltó (vencidas)");
+    const v = bc.slice(i, bc.indexOf("if (!fuera) B.fin();"));
+    if (!/c\.kind = 'tip' and c\.status = 'held' and c\.failure_code is null and c\.pi is not null and c\.held_at < now\(\) - make_interval\(days => \$1::int\)/.test(v)
+        || !/and exists \(select 1 from money_alerts a where a\.kind = 'gateway_review' and a\.subject_id = 'propina-sin-viaje:' \|\| c\.id\)/.test(v) || !/\[PROPINA_RETENIDA_DIAS\]/.test(v))
+      falla(G, RD, 0, "solo la propina sin viaje (con su alerta propina-sin-viaje:) retenida desde hace PROPINA_RETENIDA_DIAS días");
+    if (!/if \(await soltarCobro\(x\.id\)\) \{\s*await \(await import\("\.\/dinero-alertas"\)\)\.cerrarAlertaSola\("gateway_review", `propina-sin-viaje:\$\{x\.id\}`/.test(v))
+      falla(G, RD, 0, "se suelta por soltarCobro (la regla de las sueltas) y la alerta propina-sin-viaje: se cierra sola");
+    if (!/update leg_charges set failure_code = 'soltar:dejada' where id = \$1::bigint and status = 'held' and failure_code is null/.test(v)) falla(G, RD, 0, "la que Stripe no suelta queda «soltar:dejada» (no se reintenta en cada vuelta)");
+    if (/cobrarTramo\(|cobrarPropina\(|capturar/.test(v)) falla(G, RD, 0, "la propina sin viaje nunca se cobra sola");
+    const d = /export const PROPINA_RETENIDA_DIAS = (\d+);/.exec(rd);
+    if (!d || Number(d[1]) < 7) falla(G, RD, 0, "PROPINA_RETENIDA_DIAS: nunca antes de que Stripe la suelte (7 días)");
+  },
+
+  /* 6 dic (9w-12m1; LAUNCH «Cada llamada con candado de tramo ocupa 2 conexiones del pool», 9w-12j4) · candadoDeTramoConCupo: soltarTramoConCandado ocupa
+     la conexión del candado y otra para lo de adentro; a lo sumo CANDADO_TRAMO_MAX a la vez por proceso (y 2 × eso deja conexiones al resto del pool), las
+     demás esperan su turno SIN conexión dentro de la misma espera acotada; sin turno a tiempo no sueltan; el turno se devuelve siempre (finally). Al revés:
+     alreves9w12m1; de punta a punta, din9w12m1 §4. */
+  candadoDeTramoConCupo() {
+    const G = "candadoDeTramoConCupo", O = "apps/web/lib/repartidor-ofertas.ts", DB = "apps/web/lib/db.ts";
+    const o = sinComent(O), f = cuerpoFn(o, "soltarTramoConCandado");
+    const max = /export const CANDADO_TRAMO_MAX = (\d+);/.exec(o), pool = /new Pool\(\{[^}]*max: (\d+)/.exec(sinComent(DB));
+    if (!max || !pool || 2 * Number(max[1]) >= Number(pool[1]) || Number(max[1]) < 1) falla(G, O, 0, "CANDADO_TRAMO_MAX: al menos 1 y 2 × CANDADO_TRAMO_MAX por debajo del pool (lib/db.ts)");
+    const iF = f.indexOf("const fin = Date.now() + espera;"), iC = f.indexOf("if (!(await cupoDeCandado(fin))) {"), iK = f.indexOf("const c = await db().connect();");
+    if (iF < 0 || iC < iF || iK < iC) falla(G, O, 0, "soltarTramoConCandado: el turno (cupoDeCandado, con la misma espera) ANTES de tomar conexión");
+    if (!/if \(!\(await cupoDeCandado\(fin\)\)\) \{\s*const sinTurno = await retenidoDelTramo\(t\);[\s\S]*?return \{ soltados: 0, quedan: sinTurno, deja: false \};\s*\}\s*try \{\s*const c = await db\(\)\.connect\(\);/.test(f))
+      falla(G, O, 0, "soltarTramoConCandado: sin turno a tiempo NO suelta (dice lo que queda) y la conexión se toma dentro del try del turno");
+    if (!/\} finally \{ soltarCupo\(\); \}\s*\}\s*$/.test(f)) falla(G, O, 0, "soltarTramoConCandado: el turno se devuelve siempre (finally { soltarCupo(); } al final)");
+    const cu = cuerpoFn(o, "cupoDeCandado");
+    if (!/while \(candadosEnUso >= CANDADO_TRAMO_MAX\) \{/.test(cu) || !/if \(ms <= 0\) return false;/.test(cu) || !/candadosEnUso\+\+;/.test(cu)) falla(G, O, 0, "cupoDeCandado: espera mientras haya CANDADO_TRAMO_MAX en uso, acotada por el mismo fin");
+    if (!/candadosEnUso = Math\.max\(0, candadosEnUso - 1\);\s*enEspera\.shift\(\)\?\.\(\);/.test(cuerpoFn(o, "soltarCupo"))) falla(G, O, 0, "soltarCupo: devuelve el turno y despierta al siguiente");
+  },
+
+  /* 6 dic (9w-12m1; LAUNCH «Restos de "Resolver a mano"…», 9w-12j2) · alertasDelRepartidorPorIndice: el filtro «repartidor» de alertasDinero no recorre todas las
+     alertas con la regex: la expresión SOLO_REPARTIDOR va tal cual en la consulta y la base tiene el índice parcial con la MISMA expresión (sin el alias «a.»),
+     en el orden de la lista (id desc). Al revés: alreves9w12m1; el plan, en din9w12m1 §5. */
+  alertasDelRepartidorPorIndice() {
+    const G = "alertasDelRepartidorPorIndice", DA = "apps/web/lib/dinero-alertas.ts", MIG = "packages/db/migrations";
+    const da = sinComent(DA), m = /export const SOLO_REPARTIDOR = `([^`]+)`;/.exec(da);
+    if (!m) return falla(G, DA, 0, "falta SOLO_REPARTIDOR");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const ix = /create index if not exists money_alerts_del_repartidor on money_alerts \(id desc\)\s*where ([^;]+);/.exec(todo);
+    if (!ix || ix[1].replace(/\s+/g, " ").trim() !== m[1].replace(/\ba\./g, "").replace(/\s+/g, " ").trim())
+      falla(G, MIG, 0, "money_alerts_del_repartidor: el índice parcial (id desc) con la MISMA expresión que SOLO_REPARTIDOR");
+    const ad = cuerpoFn(da, "alertasDinero");
+    if (/\$6::boolean/.test(ad) || !/\$\{solo === "repartidor" \? `and \$\{SOLO_REPARTIDOR\}` : ""\}/.test(ad) || !/order by a\.id desc limit \$4::int/.test(ad))
+      falla(G, DA, 0, "alertasDinero: con «repartidor» la expresión va tal cual (no tras un parámetro «is false or», que no deja usar el índice) y en orden de id");
+  },
+
+  /* 6 dic (9w-12m1; LAUNCH «Abandonar la verificación de la vuelta con la ida ya aceptada», 9w-12j1) · mandaoVueltaSinPagoSeCancela: la vuelta todavía
+     programada cuyo pago nadie verificó, con la ida en marcha con su dinero, se cancela sola sin cargo (bajo el candado de los tramos), se suelta su cobro y
+     se avisa (mandao_vuelta_sin_pago); antes quedaba programada sin dinero hasta «nadie lo tomó». Al revés: alreves9w12m1; de punta a punta, din9w12m1 §6. */
+  mandaoVueltaSinPagoSeCancela() {
+    const G = "mandaoVueltaSinPagoSeCancela", M = "apps/web/lib/mandao-cliente.ts", MIG = "packages/db/migrations";
+    const m = sinComent(M), vv = cuerpoFn(m, "verificacionVencida");
+    const iB = vv.indexOf('return { que: "sin_repartidor", tramo: busca.id };'), iV = vv.indexOf("IDA_EN_MARCHA.has(uno.s)"), iS = vv.indexOf('return { que: "soltado" };');
+    if (iB < 0 || iV < iB || iS < iV) return falla(G, M, 0, "verificacionVencida: la vuelta sin pago con la ida en marcha se decide después del intento a medias y antes de solo soltar");
+    const b = vv.slice(iV - 200, iS);
+    if (!/x\.kind === "leg" && suyo\?\.seq === 2 && suyo\.s === "scheduled" && uno && IDA_EN_MARCHA\.has\(uno\.s\)/.test(b) || !/tramo_mover\(\$1::bigint, 'cancelled', null, 'system', null, \$2\)\)\.id`, \[suyo\.id, NOTA_VUELTA\]/.test(b)
+        || !/select 1 from leg_charges where leg_id = \$1::bigint and kind = 'leg' and status = 'held'`, \[suyo\.id\]/.test(b))
+      falla(G, M, 0, "verificacionVencida: la vuelta programada sin retención, con la ida en marcha, se cancela sola (el sistema), nunca la ida");
+    const ie = /const IDA_EN_MARCHA = new Set<string>\(\[([^\]]+)\]\);/.exec(m);
+    const est = ie ? ie[1].split(",").map((x) => x.trim().replace(/"/g, "")) : [];
+    if (!ie || ["scheduled", "waiting_counterpart", "no_driver", "cancelled", "returning", "returned"].some((x) => est.includes(x)) || !["accepted", "picked_up", "offered"].every((x) => est.includes(x)))
+      falla(G, M, 0, "IDA_EN_MARCHA: la ida que ya salió con su dinero (nunca programada, sin repartidor, cancelada ni de vuelta)");
+    const tras = vv.slice(vv.indexOf('if (r.que === "vuelta_cancelada") {'));
+    if (!/await soltar\(r\.tramo\)\.catch\(\(\) => null\);\s*await soltarCobro\(id\)\.catch\(\(\) => false\);/.test(tras) || !/avisar\(r\.uid, "mandao_vuelta_sin_pago", \{ numero: r\.numero \}, \{ href: `\/mandao\?n=\$\{r\.numero\}`, unaVez: `mdo-vuelta-verif:\$\{r\.op\}` \}\)/.test(tras))
+      falla(G, M, 0, "la vuelta cancelada: se suelta lo suyo y se avisa una vez (mandao_vuelta_sin_pago)");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).map((x) => readFileSync(`${MIG}/${x}`, "utf8")).join("\n");
+    if (!/\('mandao_vuelta_sin_pago', 'tx', null, false, 'nunca', true, '\{"es":"[^"]+","en":"[^"]+"\}',\s*'\{"es":"[^"]*\{numero\}[^"]*","en":"[^"]*\{numero\}[^"]*"\}'\)/.test(todo))
+      falla(G, MIG, 0, "falta la plantilla mandao_vuelta_sin_pago (ES/EN, con {numero})");
   },
 
   /* 5 dic (9w-12j2; LAUNCH «Consultar a Stripe pasadas 23 h y "a mano"») · pagosEsperanAStripe: Repartidores › Pagos y costos enseña lo del dinero del
@@ -29667,7 +29759,7 @@ const guardianes = {
     if (!/A\.alertasDinero\(s, true, null, 20, 14, "repartidor"\)/.test(p) || !/dinero=\{s\.puede\("tx", "aprobar"\)\}/.test(p)) falla(G, P, 0, "Pagos y costos: lo que espera a Stripe sale de alertasDinero (abiertas, solo del repartidor) y las acciones solo con Transacciones › aprobar");
     if (!/acts: dinero && \(a\.preguntar \|\| a\.aMano\)/.test(pc) || !/\.\.\.\(a\.preguntar \? \[/.test(pc) || !/\.\.\.\(a\.aMano \? \[/.test(pc) || !/hacer: \(m\) => alertaPreguntar\(a\.id, m\)/.test(pc) || !/hacer: \(m\) => alertaNota\(a\.id, "resuelta_a_mano", m\)/.test(pc))
       falla(G, V, 0, "Pagos y costos: «Preguntar a Stripe ahora» y «Resolver a mano» solo si el servidor los ofrece, y van por alertaPreguntar / alertaNota (el servidor decide)");
-    if (!/and \(\$6::boolean is false or \$\{SOLO_REPARTIDOR\}\)/.test(cuerpoFn(da, "alertasDinero")) || !/export const SOLO_REPARTIDOR = `\(a\.subject_id ~ '\^\(leg_charge_refunds\|driver_payout_reversals\|captura-tramo\):\[0-9\]\{1,18\}\$' or \(a\.kind = 'transfer_stuck' and a\.subject_id ~ '\^driver_payouts:\[0-9\]\{1,18\}\$'\)\)`;/.test(da))
+    if (!/\$\{solo === "repartidor" \? `and \$\{SOLO_REPARTIDOR\}` : ""\}/.test(cuerpoFn(da, "alertasDinero")) || !/export const SOLO_REPARTIDOR = `\(a\.subject_id ~ '\^\(leg_charge_refunds\|driver_payout_reversals\|captura-tramo\):\[0-9\]\{1,18\}\$' or \(a\.kind = 'transfer_stuck' and a\.subject_id ~ '\^driver_payouts:\[0-9\]\{1,18\}\$'\)\)`;/.test(da))
       falla(G, DA, 0, "alertasDinero(…, \"repartidor\"): solo la devolución de un tramo, la reversión de un pago fallido, el pago que no sale y la captura sin respuesta");
   },
 
@@ -31030,12 +31122,14 @@ const guardianes = {
      pantalla recibe la verificación (mPedir la pasa; V.pide vuelve a pedir con la misma clave; la hoja va en el marco, también en el asistente). La que
      vence: el barrido (verificacionVencida) cancela sin cargo lo que no salió (programado: «Programarlo» o al pedir), devuelve a «nadie lo tomó» el intento
      a medias, o suelta ese cobro. Fuera de sesión (la dirección que pone la otra persona) se cancela en el acto. Al revés: alreves9w12j1. */
+  // 6 dic (9w-12m1) · La cancelación «lo que no salió» se busca con su fila ([t.id, NOTA]): la vuelta sin pago (mandaoVueltaSinPagoSeCancela) trae otra
+  // llamada a tramo_mover 'cancelled' en la misma función y, sin eso, el al revés «queda programado sin retención» pasaba por bueno.
   mandaoVerificacionVencida() {
     const G = "mandaoVerificacionVencida", M = "apps/web/lib/mandao-cliente.ts", B = "apps/web/lib/mandao-barrido.ts", A = "apps/web/app/(app)/mandao/acciones.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx";
     for (const f of [M, B, A, P]) if (!existsSync(f)) return falla(G, f, 0, "falta");
     const m = sinComent(M), vv = cuerpoFn(m, "verificacionVencida"), td = cuerpoFn(m, "trasLaDireccion");
     if (!/not exists \(select 1 from payment_actions a where a\.base_idem = 'tramo-' \|\| c\.id and a\.expires_at > now\(\) - interval '2 minutes'\)/.test(vv)
-      || !/order by seq for update/.test(vv) || !/tramo_mover\(\$1::bigint, 'cancelled', null, 'system'/.test(vv) || !/tramo_mover\(\$1::bigint, 'no_driver', null, 'system'/.test(vv)
+      || !/order by seq for update/.test(vv) || !/tramo_mover\(\$1::bigint, 'cancelled', null, 'system', null, \$2\)\)\.id`, \[t\.id, NOTA\]\)/.test(vv) || !/tramo_mover\(\$1::bigint, 'no_driver', null, 'system'/.test(vv)
       || !/await soltarCobro\(id\)/.test(vv) || !/"mandao_cancelado"/.test(vv))
       falla(G, M, 0, "verificacionVencida: bajo candado, solo con todas sus verificaciones vencidas; cancela sin cargo lo que no salió, devuelve el intento a «nadie lo tomó» y suelta");
     if (!/if \(r\.ok && r\.verificando\) \{/.test(td) || (cuerpoFn(sinComent(M), "cobrarYAbrir").match(/verificar: r\.verificar, verificando: true \}/g) ?? []).length !== 2 || !/await cancelarPorSistema\(y\.tramos, /.test(td)) falla(G, M, 0, "trasLaDireccion: fuera de sesión, «verificar» cancela sin cargo en el acto");

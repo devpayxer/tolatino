@@ -37,7 +37,7 @@ const casos = [
   ['viajesPaginaPorCursor', '«VIAJES · N» no enlaza a la lista completa', CB, '...(g.viajesTotal > g.viajes.length ? { link: E2("Ver todos", "See all"), onLink: a.verViajes } : {}), ', '', true],
   ['viajesPaginaPorCursor', 'control: otro tope por omisión de la página', GA, 'cursor: string | null, tope = 30): Promise<{ filas: ViajeG[]; siguiente', 'cursor: string | null, tope = 25): Promise<{ filas: ViajeG[]; siguiente', false],
   // (2) Soltar lo retenido con el candado del tramo.
-  ['soltarConCandadoDeTramo', 'el candado por el pool (otra conexión: no se suelta el que se tomó)', O, '  const c = await db().connect();\n  let tomado', '  const c = db();\n  let tomado', true],
+  ['soltarConCandadoDeTramo', 'el candado por el pool (otra conexión: no se suelta el que se tomó)', O, '    const c = await db().connect();\n    let tomado', '    const c = db();\n    let tomado', true],
   ['soltarConCandadoDeTramo', 'espera el candado para siempre (pg_advisory_lock)', O, 'select pg_try_advisory_lock(hashtextextended($1, 0)) as ok', 'select pg_advisory_lock(hashtextextended($1, 0))::text is not null as ok', true],
   ['soltarConCandadoDeTramo', 'sin el candado, suelta igual', O, 'return { soltados: 0, quedan, deja: false };', 'void quedan;', true],
   ['soltarConCandadoDeTramo', 'nunca suelta el candado', O, "      const suelto = await c.query<{ ok: boolean }>(`select pg_advisory_unlock(hashtextextended($1, 0)) as ok`, [llave]).then((r) => r.rows[0]?.ok === true, () => false);\n", '      const suelto = true;\n', true],
