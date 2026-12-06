@@ -72,6 +72,9 @@ const SIMS = ['TOLATINO_SIM_PAGO_REPARTIDOR', 'TOLATINO_SIM_DEVOLVER', 'TOLATINO
       const t = await P.transferir({ centavos, destino: pago[n].acct, grupo: `drvpago-${pago[n].id}`, idem, meta: meta(n) });
       if (!t.ok) throw new Error(`transferir ${n}: ${JSON.stringify(t)}`);
       if (horas) await atrasar(`update sim_transfers set created_at = now() - make_interval(hours => $2::int) where id = $1`, [t.id, horas]);
+      // 9w-12p2 (LAUNCH «din9w12n1 atrasa el pago 26 h sin atrasar su created_at») · El pago nació ANTES que su transferencia: si no, la base (0305) toma la
+      // hora de Stripe por imposible (anterior al pago) y la deja en null, y la prueba no comprobaba nada de ella.
+      if (horas) await atrasar(`update driver_payouts set created_at = least(created_at, now() - make_interval(hours => $2::int + 1)) where id = $1::bigint`, [pago[n].id, horas]);
       return t.id;
     };
     const atascar = (n) => atrasar(`update driver_payouts set sent_at = now() - interval '25 hours', gateway_ref = 'driver_payouts:' || id, attempts = 1, failure_code = 'red' where id = $1`, [pago[n].id]);
@@ -124,6 +127,10 @@ const SIMS = ['TOLATINO_SIM_PAGO_REPARTIDOR', 'TOLATINO_SIM_DEVOLVER', 'TOLATINO
     const cre = await suelta(`select (v.stripe_created_at = date_trunc('second', t.created_at)) as igual, v.stripe_created_at is not null as hay from driver_payout_extra_reversals v
       join sim_transfers t on t.id = v.transfer_id where v.transfer_id = $1`, [g2]).then((r) => r.rows[0]);
     ok(cre?.hay && cre.igual, 'guarda cuándo creó Stripe la transferencia de más (lo que dijo la consulta)');
+    // 9w-12p2 · Y el pago, la hora en que Stripe creó la que vale (la de hace 26 h), no la del servidor: comprobada, nunca null.
+    const hv = await v1(`select p.stripe_transferred_at is not null as hay, p.stripe_transferred_at = date_trunc('second', t.created_at) as igual,
+        p.stripe_transferred_at < now() - interval '25 hours' as vieja from driver_payouts p join sim_transfers t on t.id = p.transfer_id where p.id = $1`, [pago.Gil.id]);
+    ok(hv?.hay === true && hv.igual === true && hv.vieja === true, `el pago guarda la hora de Stripe de la transferencia que vale (${JSON.stringify(hv)})`);
     const au = await v1(`select reason, after from audit_entries where action = 'repartidor.pago.revertir_varios' and target_id = $1`, [pago.Gil.id]);
     ok(!!au && /dos veces/.test(au.reason) && au.after.vale.startsWith(g1) && au.after.revertir.length === 1, 'en la auditoría: quién, su nota, cuál vale y qué se revierte');
     ok(!!(await v1(`select 1 as x from audit_entries where action = 'repartidor.pago.sobra_revertida' and target_id = $1`, [pago.Gil.id])), 'y el cierre de la reversión');

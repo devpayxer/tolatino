@@ -16916,8 +16916,10 @@ const guardianes = {
       // repartidor (ajuste y reclamo: su propia cuenta).
       // (5 dic · 9w-12d; revisión de Opus a 9w-9b) devolverTramo lo pregunta ÉL MISMO, con el cobro bajo candado y en su transacción (la ciudad, su persona
       // —quien lo pidió, quien lo lleva y quien lo cobró— y su negocio), antes de anotar la devolución: quien la llame desde otro lado no se lo salta.
-      [L + "repartidor-dinero.ts", "devolverTramo", P, String.raw`c, s\.id, t\.pide, t\.usuario, t\.cobra`, /insert into leg_charge_refunds/],
-      [L + "repartidor-dinero.ts", "devolverTramo", N, String.raw`c, s\.id, t\.negocio`, /insert into leg_charge_refunds/],
+      // (6 dic · 9w-12p2) Las reglas viven en intencionDevolucionTramo, la MISMA para «Devolver al cliente» (devolverTramo) y «Cancelar y devolver»
+      // (cancelarEnvioEquipo); que devolverTramo pase por ella lo piden devolverTramoPorSiMismo y cancelarDevuelveMismoCamino.
+      [L + "repartidor-dinero.ts", "intencionDevolucionTramo", P, String.raw`c, s\.id, t\.pide, t\.usuario, t\.cobra`, /insert into leg_charge_refunds/],
+      [L + "repartidor-dinero.ts", "intencionDevolucionTramo", N, String.raw`c, s\.id, t\.negocio`, /insert into leg_charge_refunds/],
       [A + "acciones-reparto.ts", "repAjuste", P, String.raw`db\(\), s\.id, uid`, /asientoDelEquipo\(/], [A + "acciones-reparto.ts", "repReclamo", P, String.raw`db\(\), s\.id, uid`, /asientoDelEquipo\(/],
       // (5 dic · 9w-12i3, B9) Aprobar o rechazar un ajuste por aprobar: nunca quien lo pidió (su persona) ni sobre su propia persona, con el pedido bloqueado.
       [L + "repartidor-dinero.ts", "decidirAjuste", P, String.raw`c, s\.id, p\.pidio`, /update driver_adjust_requests/],
@@ -26935,12 +26937,13 @@ const guardianes = {
     for (const [n, par] of [["envioCancelar", "cancelarEnvioEquipo"], ["tramoRebuscar", "volverABuscarEquipo"]]) {
       const b = parte(acc, n);
       if (!b || !/const s = await staff\(\);/.test(b) || !/if \(!s \|\| !s\.puede\("tx", "aprobar"\)\) return no\(/.test(b)) falla(G, A, 0, `${n}: comprueba la sesión (staff()) y «Transacciones › aprobar»`);
-      if (!new RegExp(`${par}\\(s, String\\(\\w+ \\?\\? ""\\), String\\(motivo \\?\\? ""\\)\\)`).test(b)) falla(G, A, 0, `${n}: le pasa a ${par} el motivo que recibió (String(motivo ?? "")), no uno fijo ni vacío`);
+      // (6 dic · 9w-12p2) envioCancelar pasa además la llave de «Cancelar y devolver» (llave), nunca otra cosa.
+      if (!new RegExp(`${par}\\(s, String\\(\\w+ \\?\\? ""\\), String\\(motivo \\?\\? ""\\)(?:, llave)?\\)`).test(b)) falla(G, A, 0, `${n}: le pasa a ${par} el motivo que recibió (String(motivo ?? "")), no uno fijo ni vacío`);
       if (!new RegExp(`ACC\\.${n}\\(`).test(prueba)) falla(G, T, 0, `la acción ${n} no tiene su llamada ACC.${n}( en la prueba`);
     }
     for (const m of vista.matchAll(/\b(envioCancelar|tramoRebuscar)\(([^)]*)\)/g)) {
       const linea = vista.slice(vista.lastIndexOf("\n", m.index) + 1, vista.indexOf("\n", m.index));
-      if (!/hacer: \(m\)/.test(linea) || !/\bm\b/.test(m[2])) falla(G, V, vista.slice(0, m.index).split("\n").length, `${m[1]}( fuera de la confirmación en la página o sin el motivo (m) que escribió la persona`);
+      if (!/hacer: \(m(?:, x)?\)/.test(linea) || !/\bm\b/.test(m[2])) falla(G, V, vista.slice(0, m.index).split("\n").length, `${m[1]}( fuera de la confirmación en la página o sin el motivo (m) que escribió la persona`);
     }
     if (!/PASOS_CANCELABLES\.has\(l\.estado\)/.test(sinComent("apps/web/lib/admin-reparto-9w.ts"))) falla(G, "apps/web/lib/admin-reparto-9w.ts", 0, "el detalle del envío decide «Cancelar» con los mismos pasos que el servidor (PASOS_CANCELABLES)");
     if (!/Volver a buscar/.test(vista) || !/Cancelar el envío/.test(vista) || !/Cancel the delivery/.test(vista) || !/Search again/.test(vista)) falla(G, V, 0, "la pantalla del envío trae «Cancelar el envío» y «Volver a buscar» en español y en inglés");
@@ -27160,7 +27163,9 @@ const guardianes = {
       if (!c) { falla(G, f, 0, `falta ${fn}`); continue; }
       if (!/s\.puede\("(?:plan|tx)", "aprobar"\)/.test(c)) falla(G, f, 0, `${fn}: pide permiso de aprobar`);
       if (!new RegExp(`(?:motivo|x\\.nota) \\?\\? ""\\)\\.replace\\(\\/\\\\s\\+\\/g, " "\\)\\.trim\\(\\)`).test(c) || !/\b(?:m|n)\.length < 3/.test(c)) falla(G, f, 0, `${fn}: pide el ${p} (3 letras como mínimo) antes de nada`);
-      if (!/await auditar\(c, \{[\s\S]*?reason: m/.test(c)) falla(G, f, 0, `${fn}: la auditoría lleva el ${p} (reason: m)`);
+      // (6 dic · 9w-12p2) devolverTramo audita por intencionDevolucionTramo (la misma de «Cancelar y devolver»), con el motivo que limpió (m).
+      const aud = (x) => /await auditar\(c, \{[\s\S]*?reason: m/.test(x);
+      if (!aud(c) && !(fn === "devolverTramo" && /intencionDevolucionTramo\(c, s, cobro, centavos, m, /.test(c) && aud(cuerpoFn(t, "intencionDevolucionTramo")))) falla(G, f, 0, `${fn}: la auditoría lleva el ${p} (reason: m)`);
     }
     const nombres = DINERO.map(([n]) => n), RE = new RegExp(`\\b(${nombres.join("|")})\\(`, "g");
     for (const f of archivos.filter((x) => /^apps\/web\/(app|lib)\/.+\.tsx?$/.test(x) && !/^apps\/web\/lib\/(reparto-tarifas|repartidor-dinero)\.ts$/.test(x))) {
@@ -30456,11 +30461,14 @@ const guardianes = {
      no se lo salta (antes lo miraba solo repDevolver, fuera de la transacción). Las filas de SITIOS de equipoNoActuaSobreSuNegocio piden la forma exacta. */
   devolverTramoPorSiMismo() {
     const G = "devolverTramoPorSiMismo", D = "apps/web/lib/repartidor-dinero.ts";
-    const b = cuerpoFn(sinComent(D), "devolverTramo");
+    // (6 dic · 9w-12p2) Lo mira intencionDevolucionTramo (la misma para «Cancelar y devolver»), dentro de la transacción de devolverTramo.
+    const dt = cuerpoFn(sinComent(D), "devolverTramo"), b = cuerpoFn(sinComent(D), "intencionDevolucionTramo");
+    if (!/d = await tx\(async \(c\) => \{\s*const x = await intencionDevolucionTramo\(c, s, cobro, centavos, m, `dev-\$\{llave\}`\);/.test(dt)) falla(G, D, 0, "devolverTramo: anota la devolución por intencionDevolucionTramo, en su transacción");
+    if (!/if \(!s\.puede\("tx", "aprobar"\)\) return no\(/.test(b)) falla(G, D, 0, "intencionDevolucionTramo: pide «Transacciones › aprobar» ella misma");
     const iL = b.indexOf("where c.id = $1::bigint for update of c`"), iC = b.indexOf("if (!t || (s.cities.length && !s.cities.includes(t.ciudad))) return no("),
       iP = b.indexOf("if (await esSuPersona(c, s.id, t.pide, t.usuario, t.cobra)) return no("), iN = b.indexOf("if (await esSuNegocio(c, s.id, t.negocio)) return no("), iI = b.indexOf("insert into leg_charge_refunds");
     if ([iL, iC, iP, iN, iI].some((i) => i < 0) || !(iL < iC && iC < iP && iP < iN && iN < iI)) falla(G, D, 0, "devolverTramo: el cobro con candado, la ciudad, su persona y su negocio, en ese orden y ANTES de anotar la devolución");
-    if (!/if \("ok" in d\) return d;/.test(b)) falla(G, D, 0, "devolverTramo: el «no» de adentro de la transacción vuelve tal cual");
+    if (!/if \("ok" in d\) return d;/.test(dt)) falla(G, D, 0, "devolverTramo: el «no» de adentro de la transacción vuelve tal cual");
   },
 
   /* 5 dic (9w-9c; lo cazó el encargo de pantallas) · reasignarSoloQuitable: «Quitar y reasignar» un tramo (lib/repartidor-ofertas.ts › reasignarTramo)
@@ -31712,6 +31720,82 @@ const guardianes = {
     if (!/B\.uno\("retenciones por vencer", \(\) => retencionesPorVencer\(\)\)/.test(b)) falla(G, B, 0, "barrerMandao corre las retenciones por vencer");
     if (!/update leg_charges set failure_code = 'corte:sin_respuesta'/.test(b) || !/c\.status = 'pending' and c\.pi is null and c\.failure_code is null and c\.created_at < now\(\) - interval '24 hours' and s\.service = 'mandao'/.test(b))
       falla(G, B, 0, "barrerMandao: el cobro pendiente sin intento va a la consulta a las 24 horas");
+  },
+
+  /* 6 dic (9w-12p2; LAUNCH «"Cancelar" del equipo no devuelve lo ya capturado», 9w-12i4) · cancelarDevuelveMismoCamino: «Cancelar» del equipo ofrece, en la misma
+     hoja, devolver lo ya cobrado de los tramos que cancela («cancelar con devolución», plan §6.5). Lo que se teme: (1) un segundo camino de devolución (otra
+     sentencia que escriba leg_charge_refunds fuera de intencionDevolucionTramo, sin el candado del cobro, la ciudad, «lo suyo» o la auditoría); (2) que la
+     devolución vaya fuera de la transacción que cancela (cancelado sin devolver o devuelto sin cancelar); (3) que el monto lo diga la pantalla o que se vuelva a
+     devolver lo que otra persona ya devolvió o tiene en camino; (4) que la misma llave cancele o devuelva dos veces; (5) que la hoja no lo ofrezca.
+     Al revés: alreves9w12p2; de punta a punta: din9w12p2 (A). */
+  cancelarDevuelveMismoCamino() {
+    const G = "cancelarDevuelveMismoCamino", RD = "apps/web/lib/repartidor-dinero.ts", VI = "apps/web/lib/reparto-admin-vivo.ts", AC = "apps/web/app/admin/acciones-reparto-vivo.ts", UI = "apps/web/app/admin/Reparto9w.tsx", AR = "apps/web/lib/admin-reparto-9w.ts";
+    for (const f of codigo) {
+      if (!/^apps\/web\/(lib|app)\/.+\.tsx?$/.test(f)) continue;
+      const t = sinComent(f);
+      for (const m of t.matchAll(/insert into leg_charge_refunds\b/g)) {
+        const linea = t.slice(0, m.index).split("\n").length;
+        if (f !== RD || !cuerpoFn(t, "intencionDevolucionTramo").includes("insert into leg_charge_refunds")) falla(G, f, linea, "una devolución de un cobro de tramo nace solo en intencionDevolucionTramo (el mismo candado, las mismas reglas y la misma auditoría)");
+      }
+    }
+    const rd = sinComent(RD), it = cuerpoFn(rd, "intencionDevolucionTramo");
+    if ((it.match(/insert into leg_charge_refunds/g) ?? []).length !== 1) falla(G, RD, 0, "intencionDevolucionTramo: una sola sentencia que escribe la devolución");
+    if (!/if \(!s\.puede\("tx", "aprobar"\)\) return no\(/.test(it) || !/where c\.id = \$1::bigint for update of c`/.test(it) || !/s\.cities\.length && !s\.cities\.includes\(t\.ciudad\)/.test(it)
+        || !/esSuPersona\(c, s\.id, t\.pide, t\.usuario, t\.cobra\)/.test(it) || !/esSuNegocio\(c, s\.id, t\.negocio\)/.test(it)
+        || !/\n\s*if \(ins\) await auditar\(c, \{ actor: s\.id, action: "repartidor\.devolver_tramo"[^\n]*reason: m \}\);/.test(it) || /\bdb\(\)/.test(it))
+      falla(G, RD, 0, "intencionDevolucionTramo: el permiso, el cobro bloqueado, la ciudad del rol, «su persona» (también a quien se le cobró), «su negocio» y la auditoría, en la transacción de quien llama (nunca db())");
+    if (!/c\.amount_cents - coalesce\(\(select sum\(r\.amount_cents\) from leg_charge_refunds r where r\.charge_id = c\.id and r\.status <> 'failed'\), 0\)::int as resto/.test(it) || !/const monto = centavos === "resto" \? Number\(t\.resto\) : centavos;/.test(it))
+      falla(G, RD, 0, "intencionDevolucionTramo: «lo que falta» lo decide el servidor con el cobro bloqueado (lo cobrado menos lo devuelto o en camino)");
+    if (!/d = await tx\(async \(c\) => \{\s*const x = await intencionDevolucionTramo\(c, s, cobro, centavos, m, `dev-\$\{llave\}`\);/.test(cuerpoFn(rd, "devolverTramo"))) falla(G, RD, 0, "devolverTramo: «Devolver al cliente» por intencionDevolucionTramo, en su transacción");
+    const vi = sinComent(VI), ce = cuerpoFn(vi, "cancelarEnvioEquipo");
+    const iTx = ce.indexOf("r = await tx(async (c) => {"), iMov = ce.indexOf("tramo_mover("), iDev = ce.indexOf('RD.intencionDevolucionTramo(c, s, k.id, "resto", m, `dev-${devolver}-c${k.id}`)'), iAud = ce.indexOf('action: "reparto.cancelar"'), iFin = ce.indexOf("} catch (x) {");
+    if (iTx < 0 || !(iTx < iMov && iMov < iDev && iDev < iAud && iAud < iFin)) falla(G, VI, 0, "cancelarEnvioEquipo: la devolución de lo cobrado («resto», con su llave por cobro) en la MISMA transacción que cancela, antes de su auditoría");
+    if (!/if \(x && "ok" in x\) throw new NoDevuelve\(x\);/.test(ce) || !/if \(x instanceof NoDevuelve\) return x\.x;/.test(ce)) falla(G, VI, 0, "cancelarEnvioEquipo: si una devolución no se puede, no se cancela nada (se deshace la transacción)");
+    if (!/k\.leg_id = any\(\$1::bigint\[\]\) and k\.status in \('captured', 'partially_refunded'\)/.test(ce)) falla(G, VI, 0, "cancelarEnvioEquipo: solo lo cobrado de los tramos que ESTA acción cancela (nunca el de un tramo que sí se hizo)");
+    if (!/and a\.after->>'llave' = \$2 order by a\.id desc limit 1`/.test(ce) || !/llave: String\(devolver\)/.test(ce) || !/LLAVE\.test\(String\(devolver\)\)/.test(ce)) falla(G, VI, 0, "cancelarEnvioEquipo: la misma llave otra vez contesta lo que ya pasó (ni cancela ni devuelve dos veces)");
+    if (!/const devuelto = devolver \? await mandarDevoluciones\(r\.devs\) : null;/.test(ce) || !/RD\.ejecutarDevolucionTramo\(id\)/.test(cuerpoFn(vi, "mandarDevoluciones"))) falla(G, VI, 0, "cancelarEnvioEquipo: cada devolución va a Stripe por ejecutarDevolucionTramo, la misma de «Devolver al cliente», después del commit");
+    const ec = cuerpoFn(sinComent(AC), "envioCancelar");
+    if (!/const llave = String\(devolver \?\? ""\) \|\| null;/.test(ec) || !/cancelarEnvioEquipo\(s, String\(numero \?\? ""\), String\(motivo \?\? ""\), llave\)/.test(ec)) falla(G, AC, 0, "envioCancelar: pasa la llave de la hoja (nunca un monto)");
+    const ui = sinComent(UI);
+    if (!/flatMap\(\(t\) => t\.cobros\)\.reduce\(\(n, c\) => n \+ \(c\.porDevolver \?\? 0\), 0\)/.test(ui) || !/items: \[\{ k: "devolver"[^\]]*\{ k: "no"[^\]]*\], ini: "devolver" \}/.test(ui) || !/envioCancelar\(e\.numero, m, aDevolver > 0 && x === "devolver" \? llave : ""\)/.test(ui))
+      falla(G, UI, 0, "la hoja de «Cancelar» ofrece «Cancelar y devolver» (encendido de entrada) con lo que falta según el servidor, y manda solo la llave");
+    if (/resto = c\.monto - c\.devuelto/.test(ui) || /c\.devuelto < c\.monto \? \[/.test(ui)) falla(G, UI, 0, "«Devolver al cliente» ofrece lo que falta según el servidor (porDevolver), no lo cobrado menos lo hecho");
+    if (!/r\.status <> 'failed'\), 0\)\)::int else 0 end as "porDevolver"/.test(sinComent(AR))) falla(G, AR, 0, "envioDe: porDevolver (lo devuelto o en camino no se vuelve a ofrecer)");
+  },
+
+  /* 6 dic (9w-12p2; LAUNCH «Alerta "resuelta" a secas sobre una reversión pendiente o fallida», 9w-12o2) · resueltaNoSueltaLoRetenido: una alerta de dinero
+     que todavía retiene algo que solo una persona puede soltar (la reversión de un pago de repartidor pendiente o fallida: driver_retenido) no se marca
+     «resuelta» a secas: se cierra sola por la consulta o con «Resolver a mano». Lo que se teme: (1) la base que deja la nota; (2) la acción o la pantalla que la
+     ofrecen; (3) la gateway_review de esa reversión que nunca se cierra sola (solo quedaría «resuelta» a secas). Al revés: alreves9w12p2; de punta a punta: din9w12p2 (B). */
+  resueltaNoSueltaLoRetenido() {
+    const G = "resueltaNoSueltaLoRetenido", DA = "apps/web/lib/dinero-alertas.ts", PL = "apps/web/app/admin/Planes.tsx";
+    const re = ultimaFn("dinero_alerta_retiene").replace(/--.*$/gm, "");
+    if (!/when k in \('transfer_reversal_stuck', 'gateway_review'\) and sujeto ~ '\^driver_payout_reversals:\[0-9\]\{1,18\}\$'\s+then exists \(select 1 from driver_payout_reversals z where z\.id = split_part\(sujeto, ':', 2\)::bigint and z\.manual_at is null and z\.status in \('pending', 'failed'\)\)/.test(re))
+      falla(G, "packages/db/migrations", 0, "dinero_alerta_retiene: la reversión de un pago de repartidor pendiente o fallida y sin «a mano» retiene (por su transfer_reversal_stuck y su gateway_review)");
+    const tg = ultimaFn("money_alert_notes_resuelta_retiene").replace(/--.*$/gm, "");
+    if (!/if new\.action <> 'resuelta' then return new; end if;/.test(tg) || !/if a\.id is not null and dinero_alerta_retiene\(a\.kind, a\.subject_id\) then\s+raise exception 'dinero_alerta_retiene:/.test(tg))
+      falla(G, "packages/db/migrations", 0, "money_alert_notes_resuelta_retiene: la base no deja anotar «resuelta» sobre lo que retiene");
+    const sql = readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).map((x) => readFileSync(`packages/db/migrations/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/create trigger money_alert_notes_resuelta_retiene before insert on money_alert_notes for each row execute function money_alert_notes_resuelta_retiene\(\);/.test(sql)) falla(G, "packages/db/migrations", 0, "money_alert_notes: sin el trigger money_alert_notes_resuelta_retiene");
+    const da = sinComent(DA), na = cuerpoFn(da, "notaAlerta");
+    if (!/if \(accion === "resuelta" && \(await db\(\)\.query<\{ x: boolean \}>\(`select dinero_alerta_retiene\(\$1, \$2\) as x`, \[a\.kind, a\.sujeto\]\)\)\.rows\[0\]\?\.x\)\s*return \{ ok: false, msg: RETIENE\(E2\) \};/.test(na) || !/\/dinero_alerta_retiene\/\.test\(/.test(na))
+      falla(G, DA, 0, "notaAlerta: «Resuelta» a secas sobre lo que retiene, no (y lo dice si la base la frena)");
+    if (!/dinero_alerta_retiene\(a\.kind, a\.subject_id\)\s+or coalesce\(a\.kind = 'refund_failed'[^\n]*, false\) as "sinResolver"/.test(cuerpoFn(da, "alertasDinero"))) falla(G, DA, 0, "alertasDinero: sinResolver también cuando la alerta retiene (la pantalla no ofrece «Resuelta»)");
+    if (!/from driver_payout_reversals z where a\.kind = 'gateway_review' and a\.subject_id ~ '\^driver_payout_reversals:\[0-9\]\{1,18\}\$'/.test(cuerpoFn(da, "cerrarAlertasResueltas"))) falla(G, DA, 0, "cerrarAlertasResueltas: la gateway_review de una reversión de repartidor se cierra sola cuando deja de retener");
+    if (!/\.\.\.\(a\.revisar \|\| a\.suyoNeg \|\| a\.sinResolver \|\| a\.estado === "resuelta" \? \[\] : \[\{ l: E2\("Resuelta", "Resolved"\)/.test(sinComent(PL))) falla(G, PL, 0, "Planes: «Resuelta» no se ofrece sobre una alerta sin resolver (sinResolver)");
+  },
+
+  /* 6 dic (9w-12p2; LAUNCH «din9w12n1 atrasa el pago 26 h sin atrasar su created_at», 9w-12o2) · pruebaAtrasaConSuPago: una prueba que atrasa la transferencia
+     en el simulador de Stripe (sim_transfers.created_at) atrasa también el pago (driver_payouts.created_at): si no, la base (0305) toma la hora de Stripe por
+     imposible, la deja en null y la prueba no comprueba nada de ella. Y comprueba esa hora (stripe_transferred_at). Al revés: alreves9w12p2. */
+  pruebaAtrasaConSuPago() {
+    const G = "pruebaAtrasaConSuPago";
+    for (const f of readdirSync("pruebas/e2e").filter((x) => x.endsWith(".cjs")).map((x) => `pruebas/e2e/${x}`)) {
+      const t = readFileSync(f, "utf8");
+      if (!/update sim_transfers set created_at/.test(t)) continue;
+      if (!/update driver_payouts set created_at/.test(t)) falla(G, f, t.slice(0, t.search(/update sim_transfers set created_at/)).split("\n").length, "atrasa la transferencia en el simulador sin atrasar su pago (la hora de Stripe queda null)");
+      if (!/stripe_transferred_at/.test(t)) falla(G, f, 0, "atrasa la transferencia y no comprueba la hora de Stripe del pago (stripe_transferred_at)");
+    }
   },
 
 };
