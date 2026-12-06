@@ -20,6 +20,7 @@ _5 dic 2026 (noche). La sesión que orquesta sigue viva y se compacta (BD); esto
 - 9w-12k hecho en la rama integra-9w12k (k1 candado de tramo, tope diario del link, IP solo X-Real-IP; k2 textos del Mandao; k3 «No puedo recogerlo»; migraciones 0297–0298), pendiente de subir.
 - 5 dic · fundador: hasta el reinicio del miércoles, sin Fable (límite semanal); revisiones con Sonnet/Opus cruzados, máx. 2 encargos a la vez, Haiku lo mecánico.
 - 9w-12l hecho (6 dic, rama integra-9w12l, migración 0299, pendiente de subir): auditoría de 9w cerrada en B-1, B-3, C-2/3/6/7/9, IP de aceptación, A-1/A-2/A-3 y C-1 (A-2 sin el lado del repartidor). Lo que quedó abierto está en LAUNCH con destino 9w-12.
+- 9w-12m hecho (6 dic, rama integra-9w12m, migraciones 0300–0301, pendiente de subir): m1 cierre del dinero del repartidor y del Mandao (Opus), m2 geocerca, calificación del repartidor, avisos de «Cada semana» y «Soltar» en la recogida (Sonnet); juntado y comprobado.
 - Siguiente: el resto de 9w-12 (lo pendiente de LAUNCH con destino 9w-12: límite por IP, cola global de ajustes, lo bajo de cada parte), el triángulo de las tres puntas, la revisión de seguridad de todo 9w, las preguntas legales y las declaraciones de las tiendas; luego la confirmación completa. 9w-10 espera diseño; después 9p.
 **Lo que sigue, en orden**
 1. Cuando 9w-12j esté en `main`: limpiar sus worktrees, bases y ramas. Luego lo que dejó parcial (los llamadores de soltarTramoConCandado, el
