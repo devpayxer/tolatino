@@ -113,7 +113,8 @@ export type AMano = { sigue: true } | { sigue: false; ok: boolean; msg: string }
 export async function antesDeAMano(s: Staff, alerta: string, kind: string, sujeto: string, nota: string): Promise<AMano> {
   const pat = kind === "refund_stuck" ? /^sponsorship_refunds:(\d{1,18})$/.exec(sujeto) : null;
   // 9w-12 · La devolución de un tramo y la reversión de un pago fallido de un repartidor (lib/repartidor-dinero.ts), con la misma regla.
-  const drv = kind === "refund_stuck" ? /^leg_charge_refunds:(\d{1,18})$/.exec(sujeto) : kind === "transfer_reversal_stuck" ? /^driver_payout_reversals:(\d{1,18})$/.exec(sujeto) : null;
+  // 9w-12p2 · También desde la gateway_review de esa reversión (Stripe con varias para ella): la misma regla.
+  const drv = kind === "refund_stuck" ? /^leg_charge_refunds:(\d{1,18})$/.exec(sujeto) : kind === "transfer_reversal_stuck" || kind === "gateway_review" ? /^driver_payout_reversals:(\d{1,18})$/.exec(sujeto) : null;
   if (!pat && !drv && !/^\d{1,18}$/.test(sujeto)) return { sigue: false, ok: false, msg: "Esta alerta no tiene camino manual." };
   const K = await import("./consulta-pasarela");
   const { auditar } = await import("./admin");
@@ -121,11 +122,13 @@ export async function antesDeAMano(s: Staff, alerta: string, kind: string, sujet
     after: { antes_de: "resolver a mano", intencion: `${kind}:${sujeto}` }, reason: nota.trim().slice(0, 500) }) };
   let resultado: import("./consulta-pasarela").Resultado, cerrar: (stripe: string) => Promise<boolean>;
   const tablaDrv = kind === "refund_stuck" ? "leg_charge_refunds" as const : "driver_payout_reversals" as const;
+  // 9w-12p2 (revisión de Sonnet de 81856180) · Lo hallado, para no resolver a mano lo que Stripe ya hizo (o tiene en curso) entre «varias».
+  const det: import("./consulta-pasarela").Detalle = { hallados: [], check: null };
   if (drv) {
     const RD = await import("./repartidor-dinero");
     const r = await RD.dineroParaConsulta(tablaDrv, drv[1]!);
     if (!r) return { sigue: false, ok: false, msg: "Ya no está pendiente: Stripe la hizo o ya se resolvió a mano." };
-    resultado = await K.consultar({ tabla: tablaDrv, id: drv[1]!, monto: r.amt, ciudad: r.city, negocio: null, medio: tablaDrv === "leg_charge_refunds" ? "refund" : "reversal", objeto: r.obj }, o);
+    resultado = await K.consultar({ tabla: tablaDrv, id: drv[1]!, monto: r.amt, ciudad: r.city, negocio: null, medio: tablaDrv === "leg_charge_refunds" ? "refund" : "reversal", objeto: r.obj }, o, det);
     cerrar = (x) => RD.cerrarDineroPorConsulta(tablaDrv, drv[1]!, x);
   } else if (pat) {
     const PD = await import("./patrocinio");
@@ -153,7 +156,16 @@ export async function antesDeAMano(s: Staff, alerta: string, kind: string, sujet
   } else return { sigue: false, ok: false, msg: "Esta alerta no tiene camino manual." };
   if (resultado === "sin_respuesta") return { sigue: false, ok: false, msg: "Stripe no contestó la consulta: no se cambió nada. Prueba en un momento." };
   if (resultado === "en_curso") return { sigue: false, ok: false, msg: "Stripe la tiene en curso: espera a que termine (se cierra sola) y vuelve a intentarlo." };
-  if (resultado === "varios") return { sigue: false, ok: false, msg: "Stripe tiene más de una para esta intención: decide en su alerta «Lo que dijo Stripe no se cierra solo» (Elegir cuál vale)." };
+  // 9w-12p2 · El dinero del repartidor no tiene «Elegir cuál vale» (su gateway_review solo dice «míralo en Stripe»). Con varias: si alguna va en curso, se
+  // espera; si alguna salió, NO se resuelve a mano (el dinero se contaría dos veces): se mira en Stripe; solo si TODAS fallaron sigue a mano con su nota.
+  // La base lo vuelve a imponer con la última consulta anotada (dinero_a_mano_mira_stripe, 0307). Guardián resueltaNoSueltaLoRetenido.
+  if (resultado === "varios" && !drv) return { sigue: false, ok: false, msg: "Stripe tiene más de una para esta intención: decide en su alerta «Lo que dijo Stripe no se cierra solo» (Elegir cuál vale)." };
+  if (resultado === "varios") {
+    const curso = det.hallados.find((h) => h.estado === "en_curso"), hecha = det.hallados.find((h) => h.estado === "hecho");
+    if (curso) return { sigue: false, ok: false, msg: `Stripe tiene varias y una va en curso (${curso.id}): espera a que termine y vuelve a intentarlo. No se cambió nada.` };
+    if (hecha || !det.hallados.length || det.hallados.some((h) => h.estado !== "fallido")) return { sigue: false, ok: false, msg: `Stripe ya hizo una${hecha ? ` (${hecha.id})` : ""}: míralo en Stripe. No se marca a mano (el dinero se contaría dos veces).` };
+    return { sigue: true as const };
+  }
   if (resultado === "hecho") {
     const v = drv ? await K.veredicto(tablaDrv, drv[1]!) : pat ? await K.veredicto("sponsorship_refunds", pat[1]!) : await K.veredicto(kind === "refund_stuck" ? "refunds" : kind === "transfer_reversal_stuck" ? "event_settlement_reversals" : "gateway_refunds", sujeto);
     const hecha = !!v?.stripe && (await cerrar(v.stripe));

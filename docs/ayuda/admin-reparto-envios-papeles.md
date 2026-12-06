@@ -22,7 +22,13 @@ aprobar»; decidir una verificación con «Confianza: aprobar»; retirarla con �
 - **Cancelar el envío** (con «Transacciones: aprobar» y motivo de 3 a 200 letras): cancela todos los tramos que siguen en pie sin repartidor en camino (programado,
   esperando a la otra persona, buscando, ofrecido o nadie lo tomó), todos a la vez o ninguno. **No se cobra nada**: lo retenido se suelta por el camino de siempre y
   a quien lo pidió le llega el aviso de cancelación (en un Envío de negocio, el aviso va a los dueños del negocio: «El equipo canceló un envío», una vez por envío y respetando lo que el negocio apagó en «Lo que te avisamos»; si una parte ya se hizo y se cobró, como la ida de un Mandao de ida y vuelta, el aviso dice que no se le cobra
-  nada más). Queda en la auditoría con el motivo y el paso en palabras. Lo cobrado de un tramo que se hizo no se toca. **Con un repartidor en camino (aceptado o en la
+  nada más). Queda en la auditoría con el motivo y el paso en palabras. Lo cobrado de un tramo que se hizo no se toca.
+  **Cancelar con devolución:** si los tramos que se cancelan ya tienen algo cobrado, la misma hoja dice cuánto y trae **«Cancelar y devolver $X»** (marcado de
+  entrada) o **«Cancelar sin devolver»**. Con «Cancelar y devolver», lo cobrado de esos tramos se le devuelve al cliente en la misma acción, por el mismo camino
+  que «Devolver al cliente» (mismo permiso, mismas reglas, su auditoría por cobro; al repartidor no se le quita nada). El monto lo decide el servidor: si otra
+  persona ya devolvió una parte o tiene una devolución en camino, solo se devuelve lo que falta. Se cancela y se devuelve todo, o nada (si una devolución no se
+  puede —por ejemplo, el dinero es de tu persona—, no se cancela nada). Tocar dos veces no cancela ni devuelve dos veces. Si Stripe no contesta, la devolución
+  queda en camino y el sistema la termina solo; si Stripe dice que no, llega su alerta. A quien pidió un Mandao el aviso le dice cuánto se le devuelve. **Con un repartidor en camino (aceptado o en la
   recogida) el equipo no cancela**: cancelar gratis le quitaría lo de la cancelación. Quien lo pidió cancela desde su app (la cancelación va entera al repartidor);
   si el problema es el repartidor, «Quitar y reasignar». Un envío ya recogido no se cancela (lo termina Soporte). Un envío tuyo o de un negocio tuyo lo cancela otra
   persona del equipo.
@@ -125,7 +131,13 @@ approve»; withdraw it with «Trust: withdraw». Version: Dec 5, 2026._
 - **Cancel the delivery** (with «Transactions: approve» and a reason of 3 to 200 letters): cancels every leg still in progress with no driver on the way
   (scheduled, waiting for the other person, searching, offered or nobody took it), all at once or none. **Nothing is charged**: held money is released the usual
   way and the requester gets the cancellation notice (for a business delivery the notice goes to the business owners: «The team canceled a delivery», once per delivery and respecting what the business turned off in «What we notify you about»; if a part was already done and charged, like the first leg of a round-trip errand, the notice says nothing
-  else will be charged). It goes in the audit with the reason and the step in words. What was charged for a leg that was done is not touched. **With a driver on
+  else will be charged). It goes in the audit with the reason and the step in words. What was charged for a leg that was done is not touched.
+  **Cancel with a refund:** if the legs being canceled already have something charged, the same sheet says how much and offers **«Cancel and refund $X»**
+  (selected by default) or **«Cancel without refunding»**. With «Cancel and refund», what was charged on those legs is refunded to the customer in the same
+  action, the same way as «Refund the customer» (same permission, same rules, its audit entry per charge; nothing is taken from the driver). The server decides
+  the amount: if someone already refunded part or has a refund on its way, only what is left is refunded. It cancels and refunds everything, or nothing (if a
+  refund isn't allowed —for example, the money is your own—, nothing is canceled). Tapping twice does not cancel or refund twice. If Stripe doesn't answer, the
+  refund stays on its way and the system finishes it; if Stripe says no, its alert arrives. For an errand, the notice tells the requester how much is refunded. **With a driver on
   the way (accepted or at pickup) the team does not cancel**: cancelling for free would take the cancellation fee from the driver. The requester cancels from their
   app (the fee goes entirely to the driver); if the problem is the driver, «Remove and reassign». A delivery already picked up cannot be cancelled (Support finishes
   it). Your own delivery, or one from your own business, is cancelled by someone else on the team.

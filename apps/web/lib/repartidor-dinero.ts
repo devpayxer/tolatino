@@ -376,6 +376,36 @@ export async function cobrarAlRepartidor(x: { tramo: string | number; clase: "ca
   return { ok: true, cobro: r.cobro, monto: r.monto };
 }
 
+/* 9w-12p2 · La intención de devolver (todo o parte) un cobro de tramo, DENTRO de la transacción de quien llama: «Devolver al cliente» (devolverTramo) y
+   «Cancelar y devolver» del equipo (reparto-admin-vivo › cancelarEnvioEquipo, en la misma transacción que cancela). Las MISMAS reglas para las dos: el cobro
+   bloqueado (for update), de una ciudad del rol, ni de su persona (quien pidió, quien lo lleva o a quien se le cobró) ni de su negocio; la fila con su llave
+   (la misma llave = la misma devolución) y su auditoría (repartidor.devolver_tramo, solo inserción). `centavos: "resto"`: lo que falta por devolver lo
+   decide aquí el servidor, con el cobro bloqueado (lo cobrado menos lo devuelto o en camino; una fallida no cuenta); nada que devolver = null. La base
+   vuelve a imponer que nunca pase de lo cobrado (leg_charge_refunds_antes). */
+export async function intencionDevolucionTramo(c: PoolClient, s: Staff, cobro: string, centavos: number | "resto", m: string, idem: string): Promise<{ id: string; pi: string; estado: string; ciudad: string; monto: number } | No | null> {
+  if (!s.puede("tx", "aprobar")) return no("No tienes permiso para devolver dinero.", "You do not have permission to refund money.");
+  const t = (await c.query<{ ciudad: string; pide: string | null; usuario: string | null; cobra: string | null; negocio: string | null; estado: string; resto: number }>(
+    `select c.city_id as ciudad, sh.requested_by::text as pide, dr.user_id::text as usuario, c.driver_user::text as cobra, sh.business_id as negocio, c.status as estado,
+            c.amount_cents - coalesce((select sum(r.amount_cents) from leg_charge_refunds r where r.charge_id = c.id and r.status <> 'failed'), 0)::int as resto
+       from leg_charges c left join delivery_legs l on l.id = c.leg_id left join shipments sh on sh.operation_id = l.operation_id
+       left join delivery_drivers dr on dr.id = l.driver_id and (dr.business_id is not null or dr.kind = 'independent')
+      where c.id = $1::bigint for update of c`, [cobro])).rows[0];
+  if (!t || (s.cities.length && !s.cities.includes(t.ciudad))) return no("Ese cobro ya no está.", "That charge is no longer there.");
+  if (await esSuPersona(c, s.id, t.pide, t.usuario, t.cobra)) return no("En ese viaje está tu cuenta (lo pidió o lo lleva): lo decide otra persona del equipo.", "Your account is part of that trip (it requested it or delivers it): another team member decides it.");
+  if (await esSuNegocio(c, s.id, t.negocio)) return no("Ese viaje es de un negocio tuyo: lo decide otra persona del equipo.", "That trip belongs to a business of yours: another team member decides it.");
+  const ya = (await c.query<{ id: string; pi: string; estado: string; ciudad: string; monto: number }>(
+    `select r.id::text, c.pi, r.status as estado, r.city_id as ciudad, r.amount_cents as monto from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.idem_key = $1 and r.charge_id = $2::bigint`, [idem, cobro])).rows[0];
+  if (ya) return ya;
+  const monto = centavos === "resto" ? Number(t.resto) : centavos;
+  if (centavos === "resto" && (monto < 1 || !["captured", "partially_refunded"].includes(t.estado))) return null;
+  const ins = (await c.query<{ id: string; ciudad: string }>(
+    `insert into leg_charge_refunds (charge_id, city_id, amount_cents, reason, idem_key, created_by) values ($1::bigint, null, $2, $3, $4, $5::uuid)
+     on conflict (idem_key) do nothing returning id::text, city_id as ciudad`, [cobro, monto, m, idem, s.id])).rows[0];
+  if (ins) await auditar(c, { actor: s.id, action: "repartidor.devolver_tramo", targetKind: "leg_charge", targetId: cobro, city: ins.ciudad, after: { monto: usd(monto) }, reason: m });
+  return (await c.query<{ id: string; pi: string; estado: string; ciudad: string; monto: number }>(
+    `select r.id::text, c.pi, r.status as estado, r.city_id as ciudad, r.amount_cents as monto from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.idem_key = $1 and r.charge_id = $2::bigint`, [idem, cobro])).rows[0] ?? null;
+}
+
 /* Devolver al cliente (todo o parte) de un cobro de tramo: desde la plataforma (es un cargo separado), con su intención y su llave antes de Stripe (la
    llave de la fila, dev-<llave>, es la que va a Stripe: sin «:», como los ids que arma el simulador). Al
    repartidor no se le quita nada (To'Latino absorbe; un reclamo al repartidor es reclamarAlRepartidor, aparte). Solo el equipo con «Transacciones ›
@@ -391,20 +421,8 @@ export async function devolverTramo(s: Staff, cobro: string, centavos: number, m
   let d: { id: string; pi: string; estado: string; ciudad: string } | No;
   try {
     d = await tx(async (c) => {
-      const t = (await c.query<{ ciudad: string; pide: string | null; usuario: string | null; cobra: string | null; negocio: string | null }>(
-        `select c.city_id as ciudad, sh.requested_by::text as pide, dr.user_id::text as usuario, c.driver_user::text as cobra, sh.business_id as negocio
-           from leg_charges c left join delivery_legs l on l.id = c.leg_id left join shipments sh on sh.operation_id = l.operation_id
-           left join delivery_drivers dr on dr.id = l.driver_id and (dr.business_id is not null or dr.kind = 'independent')
-          where c.id = $1::bigint for update of c`, [cobro])).rows[0];
-      if (!t || (s.cities.length && !s.cities.includes(t.ciudad))) return no("Ese cobro ya no está.", "That charge is no longer there.");
-      if (await esSuPersona(c, s.id, t.pide, t.usuario, t.cobra)) return no("En ese viaje está tu cuenta (lo pidió o lo lleva): lo decide otra persona del equipo.", "Your account is part of that trip (it requested it or delivers it): another team member decides it.");
-      if (await esSuNegocio(c, s.id, t.negocio)) return no("Ese viaje es de un negocio tuyo: lo decide otra persona del equipo.", "That trip belongs to a business of yours: another team member decides it.");
-      const ins = (await c.query<{ id: string; ciudad: string }>(
-        `insert into leg_charge_refunds (charge_id, city_id, amount_cents, reason, idem_key, created_by) values ($1::bigint, null, $2, $3, $4, $5::uuid)
-         on conflict (idem_key) do nothing returning id::text, city_id as ciudad`, [cobro, centavos, m, `dev-${llave}`, s.id])).rows[0];
-      if (ins) await auditar(c, { actor: s.id, action: "repartidor.devolver_tramo", targetKind: "leg_charge", targetId: cobro, city: ins.ciudad, after: { monto: usd(centavos) }, reason: m });
-      return (await c.query<{ id: string; pi: string; estado: string; ciudad: string }>(
-        `select r.id::text, c.pi, r.status as estado, r.city_id as ciudad from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.idem_key = $1 and r.charge_id = $2::bigint`, [`dev-${llave}`, cobro])).rows[0]!;
+      const x = await intencionDevolucionTramo(c, s, cobro, centavos, m, `dev-${llave}`);
+      return x ?? no("Ese cobro ya no tiene nada que devolver.", "That charge has nothing left to refund.");
     });
   } catch (e) {
     const t = String((e as Error)?.message);

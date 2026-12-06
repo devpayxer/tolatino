@@ -38,7 +38,7 @@ export async function listaEnvios(s: Staff, q: string | null, antes: string | nu
 export type Busqueda = { id: string; inicio: string; vence: string; fin: string | null; resultado: string | null;
   ofrecidos: { oferta: string; fase: string | null; ronda: number | null; repartidor: string; eta: number | null; resultado: string | null; motivo: string | null; decidido: string | null }[] };
 export type EventoTramo = { id: string; de: string | null; a: string; quien: string; papel: string; en: string; nota: string | null; suelta: boolean };
-export type CobroTramo = { id: string; clase: string; monto: number; devuelto: number; estado: string; repartidor: string | null; simulado: boolean };
+export type CobroTramo = { id: string; clase: string; monto: number; devuelto: number; estado: string; repartidor: string | null; simulado: boolean; porDevolver: number };
 /* 9w-12h3 · La evidencia del tramo: la foto al recoger, en la puerta y al devolver (privadas) y el código verificado (sin su valor). `foto` es el id del medio
    (se abre por /api/entrega/foto/<id>, que revisa permiso y ciudad y deja el renglón de auditoría); `purgada`: el barrido ya la quitó (pasados los días de
    Configuración › Entrega) o el medio ya no está: sin «Ver foto» que daría 404 (revisión de 9w-12h3). */
@@ -104,7 +104,9 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
                 row_number() over (partition by e.leg_id order by e.id desc) as n
            from delivery_leg_events e left join users u on u.id = e.actor_id where e.leg_id = any($1::bigint[])) x where x.n <= 12 order by x.tramo, x.id::bigint desc`, [ids]),
     db().query<CobroTramo & { tramo: string }>(
-      `select c.leg_id::text as tramo, c.id::text, c.kind as clase, c.amount_cents as monto, c.refunded_cents as devuelto, c.status as estado, d.display_name as repartidor, c.simulated as simulado
+      `select c.leg_id::text as tramo, c.id::text, c.kind as clase, c.amount_cents as monto, c.refunded_cents as devuelto, c.status as estado, d.display_name as repartidor, c.simulated as simulado,
+              -- 9w-12p2 · Lo que falta por devolver (lo devuelto o en camino no cuenta; una fallida sí falta): lo que ofrecen «Devolver al cliente» y «Cancelar y devolver».
+              case when c.status in ('captured', 'partially_refunded') then greatest(0, c.amount_cents - coalesce((select sum(r.amount_cents) from leg_charge_refunds r where r.charge_id = c.id and r.status <> 'failed'), 0))::int else 0 end as "porDevolver"
          from leg_charges c left join delivery_drivers d on d.user_id = c.driver_user and d.kind = 'independent' where c.leg_id = any($1::bigint[]) order by c.leg_id, c.id`, [ids]),
     llamadasDeTramos(s, ids),
     // 9w-12h3 · La evidencia: una consulta para todos los tramos (con su tope por tramo: son 4 clases como mucho, una por tramo y clase).
