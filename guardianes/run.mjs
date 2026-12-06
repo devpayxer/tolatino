@@ -13597,7 +13597,9 @@ const guardianes = {
     const a = sinComent(A);
     for (const k of ["refund_stuck", "transfer_reversal_stuck", "dispute_due", "payout_failed"]) if (!new RegExp(`alertar\\("${k}"`).test(a)) falla(G, A, 0, `falta la alerta «${k}»`);
     if (!/\["alertasDinero", async \(\) => \(await import\("\.\/dinero-alertas"\)\)\.barrerAlertasDinero\(\)\]/.test(sinComent("apps/web/lib/barrido.ts"))) falla(G, "apps/web/lib/barrido.ts", 0, "las alertas del dinero corren en el barrido central");
-    if (!/on conflict \(kind, subject_id\) do nothing returning id::text/.test(a)) falla(G, A, 0, "una alerta por tipo y objeto (dos barridos no avisan dos veces)");
+    // 6 dic (rojo de 9w-12o, corrida 47630880667): mirar el cuerpo de alertar, no el archivo entero: alertarEnTx (9w-12o2) repite la frase y tapaba
+    // que alertar la perdiera (alertarEnTx lo vigila reversionRepartidorDefinitiva).
+    if (!/on conflict \(kind, subject_id\) do nothing returning id::text/.test(cuerpoFn(a, "alertar"))) falla(G, A, 0, "una alerta por tipo y objeto (dos barridos no avisan dos veces)");
     if (existsSync(M)) {
       const m = readFileSync(M, "utf8");
       for (const t of ["refunds", "event_settlement_reversals"]) if (!new RegExp(`create trigger ${t}_a_mano before update on ${t} for each row execute function dinero_a_mano\\(\\)`).test(m)) falla(G, M, 0, `lo resuelto a mano de ${t} se anota una vez y no vuelve (trigger)`);
