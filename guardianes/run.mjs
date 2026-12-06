@@ -29917,6 +29917,18 @@ const guardianes = {
         || !/if p_verificado is not true then\n(?:\s*--[^\n]*\n)*\s+update masked_calls set status = 'pin', call_ref = p_ref where masked_calls\.id = k\.id;/.test(tm)
         || (tm.match(/set status = 'bridging'/g) ?? []).length !== 1 || tm.indexOf("set status = 'bridging'") < tm.indexOf("if p_verificado is not true then"))
       falla(G, MIG, 0, "llamada_tomar_pin: sin verificar, la llamada NO se puentea (queda «pin»; sin PIN en el intento, «bloqueada»)");
+    // Revisión de Sonnet (6 dic) · La base, no solo lib/llamada.ts: la ÚLTIMA definición de llamada_tomar (la de la app anterior) solo toma intentos SIN
+    // PIN, y ninguna otra función deja una llamada «bridging» (solo llamada_tomar_pin, con la red verificada, y llamada_pin, con el PIN bien).
+    if (!/from masked_calls m where m\.caller_hash = p_hash and m\.status = 'intent' and m\.provider = p_provider and m\.pin_hash is null /.test(ultimaFn("llamada_tomar")))
+      falla(G, MIG, 0, "llamada_tomar (la de la app anterior): solo toma intentos sin PIN (m.pin_hash is null); si no, salta el PIN con SQL directo o una app vieja");
+    {
+      const fns = new Set(); for (const x of readdirSync(MIG).filter((y) => y.endsWith(".sql"))) for (const m of readFileSync(`${MIG}/${x}`, "utf8").matchAll(/create or replace function (\w+)\(/g)) fns.add(m[1]);
+      for (const f of fns) if (!["llamada_tomar", "llamada_tomar_pin", "llamada_pin"].includes(f) && /\bset\b[^;]*?\bstatus\s*=\s*'bridging'/.test(ultimaFn(f).replace(/--.*$/gm, "")))
+        falla(G, MIG, 0, `${f}: deja una llamada «bridging» sin pasar por llamada_tomar_pin ni llamada_pin (el PIN)`);
+    }
+    // Los intentos del PIN no bajan ni saltan: solo +1 y solo esperando el PIN (masked_calls_antes, su última definición).
+    if (!/if new\.pin_tries is distinct from old\.pin_tries and \(old\.status <> 'pin' or new\.pin_tries <> old\.pin_tries \+ 1\) then\n\s+raise exception/.test(ultimaFn("masked_calls_antes")))
+      falla(G, MIG, 0, "masked_calls_antes: los intentos del PIN suben de uno en uno y solo esperando el PIN (nunca bajan: si no, el tope no vale)");
     const it = ultimaFn("llamada_intentar_pin");
     for (const re of [/if not flag_en_ciudad\('reparto\.llamada_oculta', l\.city_id\) then raise exception 'llamada: apagada'/, /if not llamada_tramo_activo\(l\.status\) then raise exception 'llamada: el viaje no está activo'/,
       /if not llamada_par_valido\(p_leg, p_de, p_a\) then raise exception/, /if not llamada_quien_es\(p_leg, p_de, p_user, p_hash\) then raise exception 'llamada: no es parte de este viaje'/,

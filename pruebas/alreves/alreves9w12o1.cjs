@@ -56,6 +56,17 @@ async function base() {
     const r = await v1(`select r from llamada_pin($1::bigint, 'v3:sim-alreves-9w12o1', $2)`, [k.id, CIF.huella(`llamada-pin:${k.sal}:${i.pin}`)]);
     const k2 = await v1(`select status from masked_calls where id = $1::bigint`, [k.id]);
     ok(r.r === 'ignorado' && k2.status === 'intent', `con el PIN bien, una llamada que no espera el PIN no se puentea (${r.r}, ${k2.status})`);
+    // Revisión de Sonnet · La llamada_tomar de la app anterior (o SQL directo) no toma un intento con PIN.
+    const hInes = CIF.huella(await telDe(uIndep));
+    const tv = await suelta(`select id from llamada_tomar($1, 'v3:sim-alreves-9w12o1-vieja', 'simulador')`, [hInes]);
+    const k3 = await v1(`select status from masked_calls where id = $1::bigint`, [k.id]);
+    ok(tv.rows.length === 0 && k3.status === 'intent', `llamada_tomar (la vieja) no toma un intento con PIN (${tv.rows.length} filas, ${k3.status})`);
+    // Los intentos del PIN nunca bajan (esperando el PIN, con 1 mal).
+    await atrasar(`update masked_calls set status = 'pin', call_ref = 'v3:sim-alreves-9w12o1-baja', pin_tries = 1, claimed_at = now() where id = $1::bigint`, [k.id]);
+    await marca('tl.llamada', '1');
+    f = await falla(`update masked_calls set pin_tries = 0 where id = $1::bigint`, [k.id]);
+    ok(/de uno en uno/.test(f ?? ''), `esperando el PIN, sus intentos no bajan (${(f ?? 'pasó').slice(0, 70)})`);
+    await marca('tl.llamada', '0');
     f = await falla(`select llamada_intentar_pin($1::bigint, 'driver', 'counterpart', $2::uuid, $3, 'simulador', $4, null)`, [m.leg, uIndep, CIF.huella(await telDe(uIndep)), 'a'.repeat(32)]);
     ok(/el PIN no es válido/.test(f ?? ''), `un intento con sal y sin huella no entra (${(f ?? 'pasó').slice(0, 70)})`);
   } catch (e) {
@@ -81,6 +92,10 @@ const casos = [
   ['llamadaPinSinVerificar', 'verificado con cualquier atestación', V, 'p.shaken_stir_attestation === "A" && ', '', true],
   ['llamadaPinSinVerificar', 'Telnyx cuenta los intentos (no el servidor)', CP, 'maximum_tries: 1,', 'maximum_tries: 3,', true],
   ['llamadaPinSinVerificar', 'la pantalla no enseña el PIN', MD, 'setPinLl({ tramo: s.tramoId!, pin: r.pin })', 'setPinLl(null)', true],
+  // Revisión de Sonnet: la base entera, no solo lib/llamada.ts.
+  ['llamadaPinSinVerificar', 'la llamada_tomar vieja toma intentos con PIN', MIG, 'and m.provider = p_provider and m.pin_hash is null order by', 'and m.provider = p_provider order by', true],
+  ['llamadaPinSinVerificar', 'otra función de la base puentea sin el PIN', MIG, "with u as (update masked_calls set status = 'blocked', end_reason = 'colgo_pin' where", "with u as (update masked_calls set status = 'bridging', end_reason = 'colgo_pin' where", true],
+  ['llamadaPinSinVerificar', 'los intentos del PIN pueden bajar', MIG, 'new.pin_tries <> old.pin_tries + 1', 'new.pin_tries > old.pin_tries + 1', true],
   ['llamadaPinSinVerificar', 'control: otro comentario en la migración', MIG, 'Con «A» validado sigue como hoy.', 'Con «A» validado, como hoy.', false],
   // La ida corrida.
   ['idaCorridaSeAvisa', 'la espera no queda anotada', MIG, 'on conflict on constraint delivery_leg_waits_pkey do nothing;', 'on conflict do nothing;', true],

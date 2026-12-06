@@ -242,6 +242,38 @@ begin
   return case when n > 0 then 'aplicado' else 'ignorado' end;
 end $$;
 
+-- Revisión de Sonnet (6 dic) · llamada_tomar (0273, la de la app anterior) no mira la red ni el PIN: con SQL directo o una app vieja puenteaba
+-- cualquier intento vivo, también uno con PIN. Ahora solo toma intentos SIN PIN (los de la app anterior); los que traen PIN solo los toma
+-- llamada_tomar_pin. Misma firma; el resto, igual que en 0273. Guardián llamadaPinSinVerificar (ninguna otra función puentea).
+create or replace function llamada_tomar(p_hash text, p_ref text, p_provider text) returns table (id bigint, leg_id bigint, caller_role text, callee_role text, max_seg integer)
+language plpgsql as $$
+declare k masked_calls; st text; ciudad text; motivo text;
+begin
+  if p_hash is null or p_hash !~ '^[a-f0-9]{64}$' or p_ref is null then return; end if;
+  perform pg_advisory_xact_lock(hashtext('llamada:' || p_hash));
+  select * into k from masked_calls m where m.caller_hash = p_hash and m.status = 'intent' and m.provider = p_provider and m.pin_hash is null order by m.id desc limit 1 for update;
+  if k.id is null then return; end if;
+  perform set_config('tl.llamada', '1', true);
+  if k.expires_at < clock_timestamp() then
+    update masked_calls set status = 'expired' where masked_calls.id = k.id;
+    perform set_config('tl.llamada', '0', true);
+    return;
+  end if;
+  select l.status, l.city_id into st, ciudad from delivery_legs l where l.id = k.leg_id for share;
+  perform pg_advisory_xact_lock(hashtext('llamada:tope'));
+  motivo := case when not llamada_tramo_activo(st) then 'viaje_terminado' when not flag_en_ciudad('reparto.llamada_oculta', ciudad) then 'apagada'
+                 when not llamada_par_valido(k.leg_id, k.caller_role, k.callee_role) then 'sin_parte'
+                 when not llamada_quien_es(k.leg_id, k.caller_role, k.caller_user, k.caller_hash) then 'sin_parte' when not llamada_bajo_tope() then 'tope_mes' end;
+  if motivo is not null then
+    update masked_calls set status = 'blocked', call_ref = p_ref, end_reason = motivo where masked_calls.id = k.id;
+    perform set_config('tl.llamada', '0', true);
+    return;
+  end if;
+  update masked_calls set status = 'bridging', call_ref = p_ref where masked_calls.id = k.id;
+  perform set_config('tl.llamada', '0', true);
+  return query select k.id, k.leg_id, k.caller_role, k.callee_role, coalesce(cfg_int('llamada_max_min'), 10) * 60;
+end $$;
+
 -- El barrido: el de 0273 igual, más: la llamada que espera el PIN hace más de 3 minutos queda «bloqueada» (pin_sin_marcar).
 create or replace function llamada_barrido(lim integer default 500) returns jsonb language plpgsql as $$
 declare v integer; c integer; h integer;

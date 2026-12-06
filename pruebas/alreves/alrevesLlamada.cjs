@@ -474,6 +474,10 @@ async function base() {
 const QES = require('../lib/ultima-fn.cjs').archivoUltimaFn('llamada_quien_es');
 // 9w-12o1 · 0304 redefine masked_calls_antes y llamada_barrido (el estado «pin»): sus casos siguen a la última definición.
 const MCA = require('../lib/ultima-fn.cjs').archivoUltimaFn('masked_calls_antes'), BRR = require('../lib/ultima-fn.cjs').archivoUltimaFn('llamada_barrido');
+// 9w-12o1 (revisión de Sonnet) · 0304 redefine llamada_tomar (solo intentos sin PIN): sus casos van a su ÚLTIMA definición, desde su línea única (la del
+// «m.pin_hash is null»), porque el resto de su texto se repite en llamada_tomar_pin y llamada_pin.
+const TOM = require('../lib/ultima-fn.cjs').archivoUltimaFn('llamada_tomar');
+const enTomar = (a, b) => { const t = fs.readFileSync(path.join(R, TOM), 'utf8'), i = t.indexOf('and m.pin_hash is null order by'); const pre = i < 0 ? '' : t.slice(i, t.indexOf(a, i)); return [pre + a, pre + b]; };
 const MIG = 'packages/db/migrations/0273_llamada_oculta.sql', L = 'apps/web/lib/llamada.ts', V = 'apps/web/lib/voz-proveedor.ts', PU = 'apps/web/lib/llamada-puente.ts',
   CP = 'apps/web/lib/compa/canales-proveedor.ts', RT = 'apps/web/app/api/llamada/route.ts', W = 'apps/web/app/api/llamada/telnyx/route.ts', S = 'apps/web/app/api/llamada/simulador/route.ts',
   TE = 'apps/web/lib/repartidor-terminos.ts', PRL = 'pruebas/lib/llamada-prueba.cjs';
@@ -492,12 +496,12 @@ const casos = [
   ['llamadaSoloConTramoActivo', 'cualquier repartidor llama', QES, "      when 'driver' then p_user is not null and d.user_id is not distinct from p_user\n", '', true],
   ['llamadaSoloConTramoActivo', 'el negocio sin mirar su panel', QES, "and m.status = 'active' and m.panel_off_at is null\n", "and m.status = 'active'\n", true],
   ['llamadaSoloConTramoActivo', 'el intento sin mirar quién llama', MIG, "  if not llamada_quien_es(p_leg, p_de, p_user, p_hash) then raise exception 'llamada: no es parte de este viaje'; end if;\n", '', true],
-  ['llamadaSoloConTramoActivo', 'al entrar no vuelve a mirar quién llama', MIG, "\n                 when not llamada_quien_es(k.leg_id, k.caller_role, k.caller_user, k.caller_hash) then 'sin_parte'", '', true],
+  ['llamadaSoloConTramoActivo', 'al entrar no vuelve a mirar quién llama', TOM, ...enTomar("\n                 when not llamada_quien_es(k.leg_id, k.caller_role, k.caller_user, k.caller_hash) then 'sin_parte'", ''), true],
   ['llamadaSoloConTramoActivo', 'el tope sin lo reservado', MIG, "         + (select count(*) from masked_calls m where m.status in ('bridging', 'connected')) * llamada_costo(coalesce(cfg_int('llamada_max_min'), 10) * 60)\n", '', true],
-  ['llamadaSoloConTramoActivo', 'al tomar, el tope sin su candado', MIG, "  perform pg_advisory_xact_lock(hashtext('llamada:tope'));\n  motivo := case", '  motivo := case', true],
+  ['llamadaSoloConTramoActivo', 'al tomar, el tope sin su candado', TOM, ...enTomar("  perform pg_advisory_xact_lock(hashtext('llamada:tope'));\n  motivo := case", '  motivo := case'), true],
   ['llamadaSoloConTramoActivo', 'sin la ráfaga', MIG, "  if n >= coalesce(cfg_int('llamada_rafaga_10min'), 4) then raise exception 'llamada: espera'; end if;\n", '', true],
-  ['llamadaSoloConTramoActivo', 'al entrar no vuelve a mirar el tramo', MIG, "when not llamada_tramo_activo(st) then 'viaje_terminado' when", 'when', true],
-  ['llamadaSoloConTramoActivo', 'el intento vencido puentea', MIG, "  if k.expires_at < clock_timestamp() then\n    update masked_calls set status = 'expired' where masked_calls.id = k.id;\n    perform set_config('tl.llamada', '0', true);\n    return;\n  end if;\n", '', true],
+  ['llamadaSoloConTramoActivo', 'al entrar no vuelve a mirar el tramo', TOM, ...enTomar("when not llamada_tramo_activo(st) then 'viaje_terminado' when", 'when'), true],
+  ['llamadaSoloConTramoActivo', 'el intento vencido puentea', TOM, ...enTomar("  if k.expires_at < clock_timestamp() then\n    update masked_calls set status = 'expired' where masked_calls.id = k.id;\n    perform set_config('tl.llamada', '0', true);\n    return;\n  end if;\n", ''), true],
   ['llamadaSoloConTramoActivo', 'la tabla sin la marca', MCA, "  if current_setting('tl.llamada', true) is distinct from '1' then raise exception 'masked_calls: la cambian sus funciones (llamada_intentar, llamada_tomar, llamada_evento)'; end if;\n", '', true],
   ['llamadaSoloConTramoActivo', 'el botón sin el tope del mes', L, 'where l.id = $1::bigint and llamada_tramo_activo(l.status) and flag_en_ciudad(\'reparto.llamada_oculta\', l.city_id) and llamada_bajo_tope()', 'where l.id = $1::bigint and llamada_tramo_activo(l.status) and flag_en_ciudad(\'reparto.llamada_oculta\', l.city_id)', true],
   ['llamadaSoloConTramoActivo', 'otro archivo pide la llamada', TE, ANCLA_TE, extraTE('export const sembrado = () => `select llamada_intentar($1, $2, $3, $4, $5, $6)`;'), true],
