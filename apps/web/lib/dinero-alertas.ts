@@ -80,6 +80,26 @@ async function avisarEquipo(kind: TipoAlerta, x: { detalle: Bi; ciudad?: string 
   if (equipo.length) await (await import("./avisos")).avisarMuchos(equipo.map((u) => u.id), "din_alerta",
     { es: { que: QUE[kind].es, detalle: x.detalle.es }, en: { que: QUE[kind].en, detalle: x.detalle.en } }, { href: `/admin/planes?tab=ing` }).catch(() => undefined);
 }
+/* 9w-12o2 · Como alertar, DENTRO de la transacción de quien cambia el dinero (la intención queda fallida y su alerta, juntas o ninguna). Si la alerta de ese
+   sujeto ya existe (p. ej. la de «no sale» a los 5 intentos), se le deja la nota 'reabierta_sola' (sin persona) con el motivo nuevo bajo su candado: vuelve
+   a estar abierta con lo que pasó ahora. Una resuelta a mano no se toca. true = nueva o con su nota: quien llama avisa al equipo DESPUÉS del commit
+   (avisarAlEquipo). */
+export async function alertarEnTx(c: Pick<import("pg").PoolClient, "query">, kind: TipoAlerta, sujeto: string, x: { monto: number; detalle: Bi; negocio?: string | null; ciudad?: string | null }): Promise<boolean> {
+  const n = (await c.query<{ id: string }>(
+    `insert into money_alerts (kind, subject_id, business_id, city_id, amount_cents, detail)
+     values ($1::text, $2::text, (select id from businesses where id = $3::text), (select id from cities where id = $4::text), $5::bigint, $6::jsonb)
+     on conflict (kind, subject_id) do nothing returning id::text`, [kind, sujeto.slice(0, 200), x.negocio ?? null, x.ciudad ?? null, Math.round(x.monto), JSON.stringify(x.detalle)])).rows[0];
+  if (n) return true;
+  const a = (await c.query<{ id: string }>(`select a.id::text from money_alerts a where a.kind = $1 and a.subject_id = $2 for update`, [kind, sujeto.slice(0, 200)])).rows[0];
+  if (!a) return false;
+  const ult = (await c.query<{ ult: string | null }>(`select (select n.action from money_alert_notes n where n.alert_id = $1::bigint order by n.at desc, n.id desc limit 1) as ult`, [a.id])).rows[0]?.ult;
+  if (ult === "resuelta_a_mano") return false;
+  await c.query(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'reabierta_sola', null, $2)`, [a.id, `${x.detalle.es} · ${x.detalle.en}`.slice(0, 500)]);
+  return true;
+}
+/* El aviso al equipo de dinero de una alerta anotada con alertarEnTx (después del commit). */
+export async function avisarAlEquipo(kind: TipoAlerta, x: { detalle: Bi; ciudad?: string | null }): Promise<void> { await avisarEquipo(kind, x); }
+
 /* 9w-12 (revisión 3 de 9w-8, m2) · Como alertar, y si la alerta de ese sujeto ya existe y se cerró SOLA (su última nota es 'resuelta_sola'), se REABRE: una
    nota 'reabierta_sola' (sin persona, 0278) bajo el candado de la alerta y el aviso al equipo otra vez. Lo que el equipo resolvió (resuelta, a mano) no se
    reabre desde aquí. Para lo que puede volver a fallar después de cerrarse solo (el asiento de un tramo, un pago que vuelve a atascarse). */
@@ -233,8 +253,9 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
               -- 9w-12 · La devolución de un tramo y la reversión de un pago fallido de un repartidor: en camino, con la regla de la base (driver_dinero_a_mano).
               when a.kind = 'refund_stuck' and a.subject_id ~ '^leg_charge_refunds:[0-9]{1,18}$' then exists (select 1 from leg_charge_refunds z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.manual_at is null
                                                           and z.status = 'pending' and (z.attempts >= 1 or coalesce(z.sent_at, z.created_at) <= now() - interval '23 hours'))
+              -- 9w-12o2 · La reversión de un pago de repartidor que Stripe rechazó (fallida) también: lo retenido espera esa decisión (0305).
               when a.kind = 'transfer_reversal_stuck' and a.subject_id ~ '^driver_payout_reversals:[0-9]{1,18}$' then exists (select 1 from driver_payout_reversals z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.manual_at is null
-                                                          and z.status = 'pending' and (z.attempts >= 1 or coalesce(z.sent_at, z.created_at) <= now() - interval '23 hours'))
+                                                          and (z.status = 'failed' or (z.status = 'pending' and (z.attempts >= 1 or coalesce(z.sent_at, z.created_at) <= now() - interval '23 hours'))))
               when a.kind = 'refund_stuck' then exists (select 1 from refunds r where r.id = case when a.subject_id ~ '^[0-9]{1,18}$' then a.subject_id::bigint end
                                                           and r.status = 'pending' and r.manual_at is null and (r.attempts >= 1 or r.created_at <= now() - interval '23 hours'))
               when a.kind = 'transfer_reversal_stuck' then exists (select 1 from event_settlement_reversals r where r.id = case when a.subject_id ~ '^[0-9]{1,18}$' then a.subject_id::bigint end
@@ -246,7 +267,7 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
             -- 0209 · Mandada a Stripe hace menos de MINUTOS_ENVIO_MANO y todavía en camino: la base no deja resolverla a mano (puede no verse aún en Stripe).
             case when a.kind = 'refund_stuck' and a.subject_id ~ '^sponsorship_refunds:[0-9]{1,18}$' then exists (select 1 from sponsorship_refunds z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.status = 'pending' and z.last_sent_at > now() - interval '10 minutes')
                  when a.kind = 'refund_stuck' and a.subject_id ~ '^leg_charge_refunds:[0-9]{1,18}$' then exists (select 1 from leg_charge_refunds z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.status = 'pending' and z.last_sent_at > now() - interval '10 minutes')
-                 when a.kind = 'transfer_reversal_stuck' and a.subject_id ~ '^driver_payout_reversals:[0-9]{1,18}$' then exists (select 1 from driver_payout_reversals z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.status = 'pending' and z.last_sent_at > now() - interval '10 minutes')
+                 when a.kind = 'transfer_reversal_stuck' and a.subject_id ~ '^driver_payout_reversals:[0-9]{1,18}$' then exists (select 1 from driver_payout_reversals z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.status in ('pending', 'failed') and z.last_sent_at > now() - interval '10 minutes')
                  when a.subject_id !~ '^[0-9]{1,18}$' then false
                  when a.kind = 'refund_stuck' then exists (select 1 from refunds z where z.id = a.subject_id::bigint and z.status = 'pending' and z.last_sent_at > now() - interval '10 minutes')
                  when a.kind = 'transfer_reversal_stuck' then exists (select 1 from event_settlement_reversals z where z.id = a.subject_id::bigint and z.status = 'pending' and z.last_sent_at > now() - interval '10 minutes')
@@ -419,7 +440,8 @@ export async function notaAlerta(s: Staff, id: string, accion: "me_hago_cargo" |
       // La tabla sale de una lista cerrada escrita aquí (Semgrep). La devolución de lo que sobró también se resuelve a mano rechazada por Stripe (9t7).
       // 9t8 · La de un patrocinio también rechazada por Stripe (como la de lo que sobró).
       const t = pat ? "sponsorship_refunds" : drv ? (a.kind === "refund_stuck" ? "leg_charge_refunds" : "driver_payout_reversals") : a.kind === "refund_stuck" ? "refunds" : a.kind === "transfer_reversal_stuck" ? "event_settlement_reversals" : "gateway_refunds";
-      const est = t === "gateway_refunds" || t === "sponsorship_refunds" ? "status in ('pending', 'failed')" : "status = 'pending'";
+      // 9w-12o2 · Y la reversión de un pago de repartidor que Stripe rechazó (0305: la base lo deja).
+      const est = t === "gateway_refunds" || t === "sponsorship_refunds" ? "status in ('pending', 'failed')" : t === "driver_payout_reversals" ? "status in ('pending', 'failed')" : "status = 'pending'";
       const u = await c.query(`update ${t} set manual_at = now(), manual_by = $2::uuid, manual_note = $3::text where id = $1::bigint and ${est} and manual_at is null`, [sid, s.id, n]);
       if (!u.rowCount) return "Ya no está pendiente: Stripe la hizo o ya se resolvió a mano.";
     }

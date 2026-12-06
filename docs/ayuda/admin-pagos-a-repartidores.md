@@ -64,6 +64,10 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
 - **«Resolver a mano»** (la devolución de un tramo y la reversión de un pago fallido): primero se le pregunta a Stripe (si salió, se cierra con eso y no a
   mano); no se deja en los **10 minutos** siguientes a un envío (Stripe puede no mostrarlo todavía); queda con quién y su nota y nunca se vuelve a mandar.
   Nadie lo hace sobre su propio dinero.
+- **Stripe dice que no a la reversión de un pago fallido** (por ejemplo, la transferencia ya se revirtió desde el panel de Stripe): no es «no contestó».
+  La reversión queda **fallida** y no se vuelve a mandar; llega (o se reabre) su alerta con el motivo. Lo del pago **sigue retenido** del saldo del
+  repartidor hasta que el equipo decide desde la alerta: si el dinero volvió por fuera, **«Resolver a mano»** (también sobre una fallida, con las mismas
+  reglas) y entonces vuelve a estar disponible. El libro del repartidor no cambia por esto.
 - **Un tramo se cancela con su viaje ya cobrado** (después de «Recogí»): ese dinero no va solo al libro del repartidor. Llega la alerta **«Lo que dijo
   Stripe no se cierra solo»** (tramo cancelado), una vez por cobro: decide si se le paga (ajuste) o se le devuelve al cliente.
 - **Lo capturado que no llega al libro:** el barrido lo asienta solo; lo que falló vuelve a intentarse pasados 30 minutos, lo más viejo primero. Su alerta
@@ -191,6 +195,10 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
 - **«Resolve manually»** (a leg refund and the reversal of a failed payout): Stripe is asked first (if it went out, it closes with that, not manually); it
   is not allowed in the **10 minutes** after a send (Stripe may not show it yet); it keeps who and their note and is never sent again. Nobody does it on
   their own money.
+- **Stripe says no to the reversal of a failed payout** (for example, the transfer was already reversed from the Stripe dashboard): it is not «no answer».
+  The reversal is **failed** and is not sent again; its alert arrives (or reopens) with the reason. The payout money **stays held** from the driver's
+  balance until the team decides from the alert: if the money came back another way, **«Resolve manually»** (also on a failed one, with the same rules)
+  and then it is available again. The driver's ledger does not change because of this.
 - **A leg is canceled with its trip already charged** (after «Picked up»): that money does not go to the driver's ledger on its own. The **«What Stripe
   said doesn't close by itself»** alert arrives (canceled leg), once per charge: decide whether to pay the driver (adjustment) or refund the customer.
 - **Captured money that does not reach the ledger:** the sweep posts it on its own; what failed is retried after 30 minutes, oldest first. Its alert
