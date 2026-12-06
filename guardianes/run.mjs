@@ -29786,12 +29786,35 @@ const guardianes = {
     const da = sinComent(DA), m = /export const SOLO_REPARTIDOR = `([^`]+)`;/.exec(da);
     if (!m) return falla(G, DA, 0, "falta SOLO_REPARTIDOR");
     const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
-    const ix = /create index if not exists money_alerts_del_repartidor on money_alerts \(id desc\)\s*where ([^;]+);/.exec(todo);
+    const ixs = [...todo.matchAll(/create index if not exists money_alerts_del_repartidor\w* on money_alerts \(id desc\)\s*where ([^;]+);/g)], ix = ixs[ixs.length - 1];   // el último: el vigente (0303 reemplaza al de 0300)
     if (!ix || ix[1].replace(/\s+/g, " ").trim() !== m[1].replace(/\ba\./g, "").replace(/\s+/g, " ").trim())
       falla(G, MIG, 0, "money_alerts_del_repartidor: el índice parcial (id desc) con la MISMA expresión que SOLO_REPARTIDOR");
     const ad = cuerpoFn(da, "alertasDinero");
     if (/\$6::boolean/.test(ad) || !/\$\{solo === "repartidor" \? `and \$\{SOLO_REPARTIDOR\}` : ""\}/.test(ad) || !/order by a\.id desc limit \$4::int/.test(ad))
       falla(G, DA, 0, "alertasDinero: con «repartidor» la expresión va tal cual (no tras un parámetro «is false or», que no deja usar el índice) y en orden de id");
+  },
+
+  /* 6 dic (9w-12n2; LAUNCH «Un rol de una ciudad con pocos pagos recorre el índice», 9w-12j4, y «Resto de "Resolver a mano" y de la corrida», 9w-12j2) ·
+     pagosDelRolPorCiudadConIndice: la corrida del lunes y los «Cobrar ahora» filtran por ciudad del rol; sus índices (0303) empiezan por la ciudad y siguen el orden
+     de la lista (semana desc / día desc), parciales por clase; y las filas de la corrida dicen «pago/cobro» con singular y plural en los dos idiomas (n1), no
+     un texto fijo en español. Al revés: alreves9w12n2; de punta a punta, adm9w12n2 (EXPLAIN y pantalla en ES y EN). */
+  pagosDelRolPorCiudadConIndice() {
+    const G = "pagosDelRolPorCiudadConIndice", MIG = "packages/db/migrations", L = "apps/web/lib/admin-reparto-9w.ts", T = "apps/web/app/admin/Reparto9w.tsx";
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n").replace(/\s+/g, " ");
+    if (!/create index if not exists driver_payouts_corrida_ciudad_semana on driver_payouts \(city_id, week desc\) where kind = 'weekly';/.test(todo))
+      falla(G, MIG, 0, "driver_payouts_corrida_ciudad_semana: (city_id, week desc) donde kind = 'weekly'");
+    if (!/create index if not exists driver_payouts_instante_ciudad_dia on driver_payouts \(city_id, \(\(created_at at time zone 'America\/New_York'\)::date\) desc\) where kind = 'instant';/.test(todo))
+      falla(G, MIG, 0, "driver_payouts_instante_ciudad_dia: (city_id, día de Nueva York desc) donde kind = 'instant'");
+    const cy = cuerpoFn(sinComent(L), "corridasYCobros");
+    if (!/p\.kind = 'weekly' and \(\$1::text\[\] is null or p\.city_id = any\(\$1::text\[\]\)\)/.test(cy) || !/p\.kind = 'instant' and \(\$1::text\[\] is null or p\.city_id = any\(\$1::text\[\]\)\)/.test(cy))
+      falla(G, L, 0, "corridasYCobros: filtra por kind y por city_id = any(...) (la forma que usan los índices por ciudad)");
+    const t = sinComent(T);
+    if (!/E2\(n1\(c\.pagos, "pago", "pagos"\), n1\(c\.pagos, "payout", "payouts"\)\)/.test(t) || !/E2\(n1\(c\.cobros, "cobro", "cobros"\), n1\(c\.cobros, "charge", "charges"\)\)/.test(t))
+      falla(G, T, 0, "las filas de la corrida: «pago(s)» y «cobro(s)» con n1 en español Y en inglés");
+    // La prueba de pantalla busca la sección por el título REAL (un título distinto da indexOf -1 y su comprobación en inglés pasaba sola).
+    const tt = /type: "group", k: E2\("(CORRIDA DE CADA LUNES)", "([^"]+)"\)/.exec(t), E2E = "pruebas/e2e/adm9w12n2.cjs";
+    if (!tt) falla(G, T, 0, "no encuentro el título de la corrida («CORRIDA DE CADA LUNES»)");
+    else if (!sinComent(E2E).includes(`t.indexOf(en ? "${tt[2]}" : '${tt[1]}')`)) falla(G, E2E, 0, `adm9w12n2 busca la sección de la corrida con otro título que el real («${tt[2]}» / «${tt[1]}»)`);
   },
 
   /* 6 dic (9w-12m1; LAUNCH «Abandonar la verificación de la vuelta con la ida ya aceptada», 9w-12j1) · mandaoVueltaSinPagoSeCancela: la vuelta todavía
@@ -29898,8 +29921,8 @@ const guardianes = {
     if (!/A\.alertasDinero\(s, true, null, 20, 14, "repartidor"\)/.test(p) || !/dinero=\{s\.puede\("tx", "aprobar"\)\}/.test(p)) falla(G, P, 0, "Pagos y costos: lo que espera a Stripe sale de alertasDinero (abiertas, solo del repartidor) y las acciones solo con Transacciones › aprobar");
     if (!/acts: dinero && \(a\.preguntar \|\| a\.aMano\)/.test(pc) || !/\.\.\.\(a\.preguntar \? \[/.test(pc) || !/\.\.\.\(a\.aMano \? \[/.test(pc) || !/hacer: \(m\) => alertaPreguntar\(a\.id, m\)/.test(pc) || !/hacer: \(m\) => alertaNota\(a\.id, "resuelta_a_mano", m\)/.test(pc))
       falla(G, V, 0, "Pagos y costos: «Preguntar a Stripe ahora» y «Resolver a mano» solo si el servidor los ofrece, y van por alertaPreguntar / alertaNota (el servidor decide)");
-    if (!/\$\{solo === "repartidor" \? `and \$\{SOLO_REPARTIDOR\}` : ""\}/.test(cuerpoFn(da, "alertasDinero")) || !/export const SOLO_REPARTIDOR = `\(a\.subject_id ~ '\^\(leg_charge_refunds\|driver_payout_reversals\|captura-tramo\):\[0-9\]\{1,18\}\$' or \(a\.kind = 'transfer_stuck' and a\.subject_id ~ '\^driver_payouts:\[0-9\]\{1,18\}\$'\)\)`;/.test(da))
-      falla(G, DA, 0, "alertasDinero(…, \"repartidor\"): solo la devolución de un tramo, la reversión de un pago fallido, el pago que no sale y la captura sin respuesta");
+    if (!/\$\{solo === "repartidor" \? `and \$\{SOLO_REPARTIDOR\}` : ""\}/.test(cuerpoFn(da, "alertasDinero")) || !/export const SOLO_REPARTIDOR = `\(a\.subject_id ~ '\^\(leg_charge_refunds\|driver_payout_reversals\|captura-tramo\):\[0-9\]\{1,18\}\$' or \(a\.kind in \('transfer_stuck', 'gateway_review'\) and a\.subject_id ~ '\^driver_payouts:\[0-9\]\{1,18\}\$'\)\)`;/.test(da))
+      falla(G, DA, 0, "alertasDinero(…, \"repartidor\"): solo la devolución de un tramo, la reversión de un pago fallido, el pago que no sale (y su gateway_review) y la captura sin respuesta");
   },
 
   /* 5 dic (9w-12h1; auditoría del triángulo 9w-12, D2) · vueltaCanceladaSeSuelta: cuando la ida de un Mandao vuelve al origen, la base cancela la vuelta

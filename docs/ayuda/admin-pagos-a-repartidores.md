@@ -111,6 +111,7 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
   hacia su payout y cada una de las demás se revierte entera, una vez (con su propia llave: no se revierte dos veces). Si Stripe no contesta, la
   reversión queda **EN CAMINO** y el barrido la reintenta (pasada la llave, le pregunta a Stripe); si Stripe dice que no, queda **NO SALIÓ** con su
   alerta. Si Stripe ya no tiene varias, o ninguna es del monto del pago, no cambia nada y te dice por qué.
+- Lo que Stripe dejó con **varias** transferencias o un monto distinto de un pago al repartidor también sale aquí (filtro «repartidor»), no solo en la lista de todas las alertas. «Resolver a mano» no se ofrece sobre dinero tuyo (o de una cuenta que se juntó con la tuya): lo decide otra persona del equipo. En la corrida, «1 pago» / «2 pagos» y «1 cobro» / «2 cobros» salen en singular y plural en español e inglés.
 
 ## Preguntas frecuentes
 - **¿Puedo cambiar un asiento mal puesto?** No: se corrige con un ajuste que dice por qué.
@@ -237,6 +238,7 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
   payout and each of the others is reversed in full, once (with its own key: nothing is reversed twice). If Stripe doesn't answer, the reversal stays
   **ON THE WAY** and the sweep retries it (past the key, it asks Stripe); if Stripe says no, it stays **NOT DONE** with its alert. If Stripe no
   longer has several, or none matches the payout's amount, nothing changes and it tells you why.
+- What Stripe left with **several** transfers or a different amount on a driver payout also shows here (“driver” filter), not only in the all-alerts list. “Resolve manually” is not offered on your own money (or an account merged with yours): another team member decides it. In the run, “1 payout” / “2 payouts” and “1 charge” / “2 charges” show in singular and plural in Spanish and English.
 
 ### FAQ
 - **Can I change a wrong entry?** No: it is fixed with an adjustment that says why.
