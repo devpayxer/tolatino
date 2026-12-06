@@ -39,7 +39,8 @@ async function mandar(d, num, fee, gov, extra) {
 }
 (async () => {
   const b = await chromium.launch(); const err = [];
-  const mk = async (vp) => { const p = await (await b.newContext({ viewport: vp })).newPage(); p.on('pageerror', (e) => err.push(e.message)); p.on('console', (x) => { if (x.type() === 'error' && !/Failed to load|404|pexels|ERR_|maplibre|tiles/i.test(x.text())) err.push('console ' + x.text()); }); return p; };
+  // 6 dic (9w-12l1: la IP solo sale de X-Real-IP, la que pone nginx; aquí no hay nginx): la prueba la pone como nginx, y la IP de aceptación es ESA.
+  const mk = async (vp) => { const p = await (await b.newContext({ viewport: vp, extraHTTPHeaders: { 'X-Real-IP': '203.0.113.7' } })).newPage(); p.on('pageerror', (e) => err.push(e.message)); p.on('console', (x) => { if (x.type() === 'error' && !/Failed to load|404|pexels|ERR_|maplibre|tiles/i.test(x.text())) err.push('console ' + x.text()); }); return p; };
   const m = await mk({ width: 390, height: 844 }), d = await mk({ width: 1360, height: 900 });
   const MU = sql(`select id from users where phone = '+15705550122'`);
   sql(`update operations set status = 'cancelled', cancelled_by = 'admin' where user_id = '${MU}' and kind = 'appointment' and status in ('pending','confirmed','change_proposed')`);
@@ -55,7 +56,7 @@ async function mandar(d, num, fee, gov, extra) {
   await clic(m.getByRole('checkbox', { name: 'Traducción certificada' }));
   await verV(m.getByText('$800').first());
   await clic(m.getByRole('button', { name: 'Aceptar y contratar' }));
-  ok(await espera(() => sql(`select t.status || '|' || (t.accepted_ip is not null)::text || '|' || array_to_string(t.accepted_extras, ',') || '|' || o.status_detail || '|' || o.total_cents from written_totals t join operations o on o.id = t.operation_id where t.operation_id = ${O1}`), 'accepted|true|0|hired|33500') === 'accepted|true|0|hired|33500', 'aceptado con el extra: acuerdo con IP; lo que se paga a la oficina $335 (honorario − crédito + extra; el gobierno aparte)');
+  ok(await espera(() => sql(`select t.status || '|' || (t.accepted_ip = '203.0.113.7'::inet)::text || '|' || array_to_string(t.accepted_extras, ',') || '|' || o.status_detail || '|' || o.total_cents from written_totals t join operations o on o.id = t.operation_id where t.operation_id = ${O1}`), 'accepted|true|0|hired|33500') === 'accepted|true|0|hired|33500', 'aceptado con el extra: acuerdo con IP; lo que se paga a la oficina $335 (honorario − crédito + extra; el gobierno aparte)');
   let inmutable = false; try { sql(`update written_totals set total_cents = 1 where operation_id = ${O1}`); } catch { inmutable = true; }
   ok(inmutable, 'el total aceptado no se puede cambiar (la base lo impide)');
   ok((await espera(() => sql(`select count(*) from notifications where ref_id = '${N1}' and tpl = 'biz_pro_ok'`), '1')) === '1', 'la oficina sabe que contrataron');

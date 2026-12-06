@@ -24,6 +24,9 @@ const t0 = Date.now();
     X = await preparar();
     const { v1, suelta, atrasar, pide, NEG, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, asignar, foto, E, nuevo, tramos, abrir, enElLugar } = X;
     const K = await montarMandao(X);
+    // 6 dic (9w-12l1: cada Mandao manda su link por SMS a quien recibe): esta prueba no es de topes de SMS y pide varios al mismo contacto en el día.
+    await X.suelta(`insert into platform_config (key, value) values ('mandao_sms_persona_dia', '50'::jsonb), ('mandao_sms_destino_dia', '10'::jsonb), ('mandao_sms_destino_semana', '30'::jsonb)
+      on conflict (key) do update set value = excluded.value`);
     const { pedir, legs, base, contacto, capturar } = K;
     const AV = [], COLA = [];
     const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set(['sin_respuesta']), VIEJO: { es: 'viejo', en: 'old' } },

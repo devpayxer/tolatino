@@ -32,6 +32,9 @@ const t0 = Date.now();
     X = await preparar();
     const { v1, suelta, atrasar, falla, pide, indep, uIndep, otroRep, uOtroRep, foto, E, recorrer } = X;
     const K = await montarMandao(X);
+    // 6 dic (9w-12l1: cada Mandao manda su link por SMS a quien recibe): esta prueba no es de topes de SMS y pide varios al mismo contacto en el día.
+    await X.suelta(`insert into platform_config (key, value) values ('mandao_sms_persona_dia', '50'::jsonb), ('mandao_sms_destino_dia', '10'::jsonb), ('mandao_sms_destino_semana', '30'::jsonb)
+      on conflict (key) do update set value = excluded.value`);
     const { M, PAGOS, contacto, base, pedir, legs } = K;
     // Stripe de mentira: lo que contesta cada captura, por intento (la cola de STRIPE[pi]; sin cola, cobra lo pedido).
     const STRIPE = {};
