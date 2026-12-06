@@ -78,22 +78,29 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
       select $1::uuid, 'rdg', 'instant', null, 1000, 150, 'acct_sim_12n2', 'paid', 'n2-rdgi-' || $2::text || '-' || g, true, now() - (g || ' hours')::interval from generate_series(1, 6000) g`, [uFijo, String(suf)]);
     await suelta(`analyze driver_payouts`);
     const exp = async (q, p) => (await suelta(`explain (analyze, buffers off, timing off) ${q}`, p)).rows.map((x) => x['QUERY PLAN']).join('\n');
-    const QC = `select p.week as semana, count(*)::int as pagos from driver_payouts p where p.kind = 'weekly' and ($1::text[] is null or p.city_id = any($1::text[])) and ($2::text is null or p.week < $2::text) group by p.week order by p.week desc limit 9`;
-    const QD = `select x.d from (select (p.created_at at time zone 'America/New_York')::date as d, count(*)::int as cobros from driver_payouts p where p.kind = 'instant' and ($1::text[] is null or p.city_id = any($1::text[]))
-      and ($2::date is null or (p.created_at at time zone 'America/New_York')::date < $2::date) group by 1 order by 1 desc limit 15) x order by x.d desc`;
-    const pc = await exp(QC.replace('$1::text[] is null or p.city_id = any($1::text[])', `p.city_id = any(array['hzl'])`).replace('and ($2::text is null or p.week < $2::text)', ''), []);
-    const pd = await exp(QD.replace('($1::text[] is null or p.city_id = any($1::text[]))', `p.city_id = any(array['hzl'])`).replace(`and ($2::date is null or (p.created_at at time zone 'America/New_York')::date < $2::date)`, ''), []);
+    // Las consultas son las REALES: se sacan tal cual de corridasYCobros (admin-reparto-9w.ts) y corren con sus parámetros reales (ciudades del rol, sin cursor).
+    const fuente = require('fs').readFileSync(require('path').join(ENT.RAIZ, 'apps/web/lib/admin-reparto-9w.ts'), 'utf8');
+    const cuerpo = fuente.slice(fuente.indexOf('export async function corridasYCobros'));
+    const sqls = [...cuerpo.slice(0, cuerpo.indexOf('\n}\n')).matchAll(/db\(\)\.query<\w+>\(\s*`([^`]+)`/g)].map((m) => m[1]);
+    ok(sqls.length === 2 && /p\.kind = 'weekly'/.test(sqls[0]) && /p\.kind = 'instant'/.test(sqls[1]), 'saqué del archivo de la app las dos consultas reales de corridasYCobros');
+    const pc = await exp(sqls[0], [['hzl'], null]);
+    const pd = await exp(sqls[1], [['hzl'], null]);
     console.log(`    EXPLAIN corrida (hzl):\n      ${pc.split('\n').slice(0, 6).join('\n      ')}`);
     console.log(`    EXPLAIN cobros (hzl):\n      ${pd.split('\n').slice(0, 6).join('\n      ')}`);
     ok(/driver_payouts_corrida_ciudad_semana/.test(pc), 'la corrida de una ciudad usa driver_payouts_corrida_ciudad_semana');
     ok(/driver_payouts_instante_ciudad_dia/.test(pd), 'los «Cobrar ahora» de una ciudad usan driver_payouts_instante_ciudad_dia');
     const filas = (s) => Math.max(...[...s.matchAll(/rows=(\d+)/g)].map((m) => Number(m[1])), 0);
-    ok(filas(pc.split('\n').filter((l) => /Index/.test(l)).join('\n')) < 100, 'y recorre solo las filas de su ciudad (no las 6000 de las otras)');
-    ok(filas(pd.split('\n').filter((l) => /Index/.test(l)).join('\n')) < 100, 'lo mismo con los «Cobrar ahora»');
+    const lc = pc.split('\n').filter((l) => /Index/.test(l)), ld = pd.split('\n').filter((l) => /Index/.test(l));
+    ok(lc.length >= 1 && filas(lc.join('\n')) < 100, 'y recorre solo las filas de su ciudad (no las 6000 de las otras)');
+    ok(ld.length >= 1 && filas(ld.join('\n')) < 100, 'lo mismo con los «Cobrar ahora»');
 
     console.log('\nD. Las filas de la corrida, en la pantalla');
     // Una semana con UN pago y un día con UN cobro; otra semana con DOS pagos y un día con DOS cobros.
     await pago(uIndep, 'hzl', 'weekly', '2099-W08', 4000, 'w1');
+    // «Cobrar ahora»: un día con UN cobro y otro con DOS en hzl, en el futuro lejano para que salgan en la primera página (las otras 6000 son de rdg y de ayer hacia atrás).
+    for (const [n, dias] of [['c1', 400], ['c2', 401], ['c3', 401]])
+      await atrasar(`insert into driver_payouts (user_id, city_id, kind, week, amount_cents, fee_cents, stripe_account_id, status, idempotency_key, simulated, created_at)
+        values ($1, 'hzl', 'instant', null, 1000, 150, $2, 'paid', $3, true, now() + ($4 || ' days')::interval)`, [uIndep, `acct_sim_12n2-${suf}`, `n2-${suf}-${n}`, String(dias)]);
     await pago(uIndep, 'hzl', 'weekly', '2099-W09', 4000, 'w2'); await pago(uFijo, 'hzl', 'weekly', '2099-W09', 2500, 'w3');
     await X.publicar();
     const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At -v ON_ERROR_STOP=1`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
@@ -120,8 +127,11 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
       const t = await txt();
       const w8 = t.slice(t.indexOf('2099-W08'), t.indexOf('2099-W08') + 90), w9 = t.slice(t.indexOf('2099-W09'), t.indexOf('2099-W09') + 90);
       ok(visto && (en ? /1 payout\b/ : /1 pago\b/).test(w8) && (en ? /2 payouts\b/ : /2 pagos\b/).test(w9), `la corrida: ${en ? '«1 payout» y «2 payouts»' : '«1 pago» y «2 pagos»'} (${w8.slice(0, 40)} | ${w9.slice(0, 40)})`);
-      const seccion = t.slice(t.indexOf(en ? 'RUN OF EVERY MONDAY' : 'CORRIDA DE CADA LUNES'));
-      if (en) ok(!/\b\d+ (pagos?|cobros?|fallidos?|pagados)\b/.test(seccion.slice(0, 600)), 'en inglés, las filas de la corrida no traen palabras en español');
+      const ini = t.indexOf(en ? "EVERY MONDAY'S RUN" : 'CORRIDA DE CADA LUNES');
+      ok(ini >= 0, `encontré el título de la corrida (${en ? "EVERY MONDAY'S RUN" : 'CORRIDA DE CADA LUNES'})`);
+      const seccion = ini >= 0 ? t.slice(ini) : '';
+      ok(en ? /\b1 charge\b/.test(seccion) && /\b2 charges\b/.test(seccion) : /\b1 cobro\b/.test(seccion) && /\b2 cobros\b/.test(seccion), en ? 'los «Cobrar ahora»: «1 charge» y «2 charges»' : 'los «Cobrar ahora»: «1 cobro» y «2 cobros»');
+      if (en) ok(seccion.length > 300 && !/\b\d+ (pagos?|cobros?|fallidos?|pagados)\b/.test(seccion.slice(0, 900)), 'en inglés, las filas de la corrida no traen palabras en español');
       ok(await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sin scroll horizontal');
       await ctx.close();
     }

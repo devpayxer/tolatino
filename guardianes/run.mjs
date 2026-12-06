@@ -29807,6 +29807,10 @@ const guardianes = {
     const t = sinComent(T);
     if (!/E2\(n1\(c\.pagos, "pago", "pagos"\), n1\(c\.pagos, "payout", "payouts"\)\)/.test(t) || !/E2\(n1\(c\.cobros, "cobro", "cobros"\), n1\(c\.cobros, "charge", "charges"\)\)/.test(t))
       falla(G, T, 0, "las filas de la corrida: «pago(s)» y «cobro(s)» con n1 en español Y en inglés");
+    // La prueba de pantalla busca la sección por el título REAL (un título distinto da indexOf -1 y su comprobación en inglés pasaba sola).
+    const tt = /type: "group", k: E2\("(CORRIDA DE CADA LUNES)", "([^"]+)"\)/.exec(t), E2E = "pruebas/e2e/adm9w12n2.cjs";
+    if (!tt) falla(G, T, 0, "no encuentro el título de la corrida («CORRIDA DE CADA LUNES»)");
+    else if (!sinComent(E2E).includes(`t.indexOf(en ? "${tt[2]}" : '${tt[1]}')`)) falla(G, E2E, 0, `adm9w12n2 busca la sección de la corrida con otro título que el real («${tt[2]}» / «${tt[1]}»)`);
   },
 
   /* 6 dic (9w-12m1; LAUNCH «Abandonar la verificación de la vuelta con la ida ya aceptada», 9w-12j1) · mandaoVueltaSinPagoSeCancela: la vuelta todavía

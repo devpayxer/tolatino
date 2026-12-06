@@ -10,7 +10,7 @@ const R = ENT.RAIZ;
 let bien = 0, total = 0;
 const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } else console.log(`  ✗ ${m}`); };
 
-const DA = 'apps/web/lib/dinero-alertas.ts', MIG = 'packages/db/migrations/0303_indices_cierre_12n2.sql', L = 'apps/web/lib/admin-reparto-9w.ts', T = 'apps/web/app/admin/Reparto9w.tsx';
+const E2E = 'pruebas/e2e/adm9w12n2.cjs', DA = 'apps/web/lib/dinero-alertas.ts', MIG = 'packages/db/migrations/0303_indices_cierre_12n2.sql', L = 'apps/web/lib/admin-reparto-9w.ts', T = 'apps/web/app/admin/Reparto9w.tsx';
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
   ['alertasDelRepartidorPorIndice', 'el filtro reconoce la gateway_review del pago pero el índice no', MIG, "(kind in ('transfer_stuck', 'gateway_review') and subject_id", "(kind = 'transfer_stuck' and subject_id", true],
@@ -20,6 +20,7 @@ const casos = [
   ['pagosDelRolPorCiudadConIndice', 'la corrida deja de filtrar por ciudad del rol', L, "p.kind = 'weekly' and ($1::text[] is null or p.city_id = any($1::text[]))", "p.kind = 'weekly' and ($1::text[] is null or true)", true],
   ['pagosDelRolPorCiudadConIndice', 'la fila de la corrida sin plural en inglés', T, 'n1(c.pagos, "payout", "payouts")', '`${c.pagos} pagos`', true],
   ['pagosDelRolPorCiudadConIndice', 'la fila de los cobros sin traducir', T, 'n1(c.cobros, "charge", "charges")', '"cobros"', true],
+  ['pagosDelRolPorCiudadConIndice', 'la prueba busca la corrida con un título que no existe (indexOf -1: pasaba sola)', E2E, `t.indexOf(en ? "EVERY MONDAY'S RUN"`, `t.indexOf(en ? "RUN OF EVERY MONDAY"`, true],
   ['pagosDelRolPorCiudadConIndice', 'control: otro comentario en la migración', MIG, 'Solo expande; nada se borra', 'Solo expande; no se borra nada', false],
 ];
 const correr = (G) => {
