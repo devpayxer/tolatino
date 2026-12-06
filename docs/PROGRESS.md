@@ -1,6 +1,6 @@
 # To'Latino v2 — Dónde estamos / cómo retomar
 
-_Actualizado: 5 dic 2026 (ver «Ahora»). Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
+_Actualizado: 6 dic 2026 (ver «Ahora»). Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
 _5 dic 2026 (noche). La sesión que orquesta sigue viva y se compacta (BD); esto es por si hay que retomar._
@@ -19,7 +19,8 @@ _5 dic 2026 (noche). La sesión que orquesta sigue viva y se compacta (BD); esto
 
 - 9w-12k hecho en la rama integra-9w12k (k1 candado de tramo, tope diario del link, IP solo X-Real-IP; k2 textos del Mandao; k3 «No puedo recogerlo»; migraciones 0297–0298), pendiente de subir.
 - 5 dic · fundador: hasta el reinicio del miércoles, sin Fable (límite semanal); revisiones con Sonnet/Opus cruzados, máx. 2 encargos a la vez, Haiku lo mecánico.
-- Siguiente: E1+E2 de la auditoría (B-1 código al destinatario, B-3, C-3/C-9, C-6, C-7, más la IP de aceptación).
+- 9w-12l hecho (6 dic, rama integra-9w12l, migración 0299, pendiente de subir): auditoría de 9w cerrada en B-1, B-3, C-2/3/6/7/9, IP de aceptación, A-1/A-2/A-3 y C-1 (A-2 sin el lado del repartidor). Lo que quedó abierto está en LAUNCH con destino 9w-12.
+- Siguiente: el resto de 9w-12 (lo pendiente de LAUNCH con destino 9w-12: límite por IP, cola global de ajustes, lo bajo de cada parte), el triángulo de las tres puntas, la revisión de seguridad de todo 9w, las preguntas legales y las declaraciones de las tiendas; luego la confirmación completa. 9w-10 espera diseño; después 9p.
 **Lo que sigue, en orden**
 1. Cuando 9w-12j esté en `main`: limpiar sus worktrees, bases y ramas. Luego lo que dejó parcial (los llamadores de soltarTramoConCandado, el
    tope por link y día, la prioridad en cola) y el rebalanceo del reparto de la punta a punta (la parte más larga 10 % sobre la media).

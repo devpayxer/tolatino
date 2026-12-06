@@ -7234,3 +7234,20 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **9w-8 · Decisión (antes de producción): la propina con el viaje devuelto, reembolsado o en disputa.** Hoy el barrido la cobra igual que con
   «Entregado» (si quien pidió la dejó y nadie la cobró en 5 min). Lo seguro y reversible en el sandbox es dejarlo así; si prefieres que en esos
   casos no se cobre, es un cambio corto en `cobrarPropina`. Revisión de Fable, 5 dic.
+
+## 9w-12l (6 dic) · El link con código a quien recibe, tope de SMS, «Cada semana» y calificación en el Super Admin — en la rama integra-9w12l, sin subir
+
+- **Qué cambió.** A quien recibe un Mandao (y a quien entrega en «De una persona a otra») le llega siempre su link por SMS: sigue el pedido y enseña su
+  código; sin nada que poner no hay «Confirmar». «Nadie lo tomó» también avisa a la otra persona. En el Super Admin hay una lista «Cada semana» (pausar o
+  terminar con motivo y auditoría), la calificación del Mandao (sin la nota) en el detalle y el 360°, y los mensajes fijos del viaje.
+  **Qué mirar (teléfono y computadora):** las capturas en `/tmp/claude-0/s/238065959215/scratchpad/capturas/9w12l1/` (link-codigo-foto, nadie-tope, seguimiento-recogido, en 390 y escritorio, ES/EN) y
+  en `/tmp/claude-0/s/238065959215/scratchpad/capturas/9w12l2/` (cada-semana, cada-semana-motivo, cada-semana-pausado, envio-detalle, repartidor-calificacion).
+- **Decisión 1 · el tope de SMS.** Cada persona recibe como mucho 10 SMS de Mandao al día y cada número 3 al día; hoy eso frena el 4.º Mandao del día al
+  mismo número. Lo seguro es dejarlo así en el sandbox. **¿Lo subes?** Está en Configuración › Repartidor (mandao_sms_persona_dia, mandao_sms_destino_dia,
+  mandao_sms_destino_semana) y se cambia sin tocar código.
+- **Para saber.** El intento de «Intentar de nuevo» cuenta contra el tope aunque el banco rechace la tarjeta (es lo que frena el abuso; se puede contar solo
+  los que pasan, a costa de dejar probar tarjetas sin freno).
+- **Decisión 2 · pausa del equipo.** Si el equipo pausa un «Cada semana» por abuso, hoy la persona puede quitar la pausa al momento desde su pantalla.
+  **¿Hace falta una marca «pausado por el equipo» que la persona no pueda quitar?** Mientras decides queda como está. El equipo solo pausa o termina; no reanuda
+  (para reanudar, lo hace la persona). La persona no recibe aviso de la pausa del equipo: lo ve en su pantalla (queda en LAUNCH).
+
