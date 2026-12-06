@@ -439,7 +439,8 @@ insert into data_map (tabla, columna, rol, accion, set_sql, pendiente_sql, donde
   ('subcategory_merges', 'created_by', 'equipo', 'guardar', null, null, null, '{"es":"Lo hizo una persona del equipo de To''Latino.","en":"Done by a person on the To''Latino team."}'::jsonb, null, 'no', null, false, 4350),
   ('subcategory_merges', 'undone_by', 'equipo', 'guardar', null, null, null, '{"es":"Lo hizo una persona del equipo de To''Latino.","en":"Done by a person on the To''Latino team."}'::jsonb, null, 'no', null, false, 4360),
   ('store_secret_checks', 'by', 'equipo', 'guardar', null, null, null, '{"es":"Lo hizo una persona del equipo de To''Latino.","en":"Done by a person on the To''Latino team."}'::jsonb, null, 'no', null, false, 4370),
-  ('delivery_leg_contacts', 'actor_id', 'persona', 'guardar', null, null, null, '{"es":"Auditoría: el id queda, el nombre y el teléfono no.","en":"Audit trail: the ID stays, the name and phone do not."}'::jsonb, null, 'no', null, false, 4380)
+  ('delivery_leg_contacts', 'actor_id', 'persona', 'guardar', null, null, null, '{"es":"Auditoría: el id queda, el nombre y el teléfono no.","en":"Audit trail: the ID stays, the name and phone do not."}'::jsonb, null, 'no', null, false, 4380),
+  ('delivery_geo_fallos', 'actor_id', 'persona', 'guardar', null, null, null, '{"es":"Auditoría: el id queda, el nombre y el teléfono no.","en":"Audit trail: the ID stays, the name and phone do not."}'::jsonb, null, 'no', null, false, 4390)
 on conflict (tabla, columna) do update set rol = excluded.rol, accion = excluded.accion, set_sql = excluded.set_sql, pendiente_sql = excluded.pendiente_sql, donde_sql = excluded.donde_sql,
   porque = excluded.porque, exporta = excluded.exporta, fusion = excluded.fusion, fn = excluded.fn, derivados = excluded.derivados, orden = excluded.orden;
 -- Lo que salió del mapa sale de la tabla (es configuración: el mapa es la fuente).
@@ -881,6 +882,7 @@ delete from data_map d where not exists (select 1 from (values
   ('subcategory_merges', 'created_by'),
   ('subcategory_merges', 'undone_by'),
   ('store_secret_checks', 'by'),
-  ('delivery_leg_contacts', 'actor_id')
+  ('delivery_leg_contacts', 'actor_id'),
+  ('delivery_geo_fallos', 'actor_id')
 ) v (tabla, columna) where v.tabla = d.tabla and v.columna = d.columna);
 commit;

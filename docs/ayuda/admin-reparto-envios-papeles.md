@@ -98,6 +98,9 @@ Pausado, quien lo pidió puede seguirlo desde su pantalla; si no debe seguir, te
 **Preguntas.** *¿Por qué no veo el comentario de la calificación?* Puede traer datos de la persona; solo se dice que existe. *¿Se ven los intentos de geocerca
 rechazados?* No: solo los mensajes y las llamadas que el repartidor sí mandó.
 
+- **Intentos fuera del lugar (9w-12m2):** en el detalle de cada tramo, quien tocó «Llegué», «Nadie recibe» o «Devuelto» lejos del lugar o sin ubicación queda anotado (paso, clase, radio, repartidor, hora; solo inserción, sin posición). Uno por minuto por tramo, paso y clase.
+- **Aviso al pausar o terminar un «Cada semana»:** la persona recibe un aviso de texto fijo («el equipo lo puso en pausa» / «lo terminó»); el motivo que escribes queda solo en la auditoría.
+
 ## English
 
 _Screens: Transactions › Deliveries and errands (list and detail), Queues › Drivers (papers), Trust › Background checks, Drivers › Payouts and costs, Drivers › a
@@ -167,6 +170,9 @@ approve»; withdraw it with «Trust: withdraw». Version: Dec 5, 2026._
   of it is logged.
 - **A document file without its row** (the upload was cut off halfway): after an hour it is deleted from storage and its line stays in the audit log.
 - **A person requests another check** before the wait or past the yearly limit: it is not created and they are told to write to Help.
+
+- **Attempts outside the place (9w-12m2):** in each leg's detail, a driver who tapped «I'm here», «No one receives» or «Returned» far from the place or without location is logged (step, kind, radius, driver, time; insert-only, no position). One per minute per leg, step and kind.
+- **Notice when you pause or end a «Weekly» errand:** the person gets a fixed-text notice («the team paused it» / «ended it»); the reason you write stays only in the audit trail.
 
 ### Frequently asked questions
 - **Why can't I cancel a delivery already picked up?** The package is with the driver: Support finishes it. The same goes for removing a leg.

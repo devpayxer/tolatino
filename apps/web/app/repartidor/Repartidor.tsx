@@ -15,6 +15,7 @@ import type { ViajeG } from "@/lib/repartidor-ganancias";
 import type { Ganancias, InvitacionVista, PerfilRep, VistaCobro } from "@/lib/repartidor-ganancias";
 import type { MisPapeles } from "@/lib/repartidor-papeles";
 import type { Terminos } from "@/lib/repartidor-terminos";
+import type { MiCalificacion } from "@/lib/repartidor-tramo";
 import { bloquesCobrar, bloquesCobros, bloquesCuenta, bloquesDocumentos, bloquesGanancias, bloquesMovimientos, bloquesTrabajo, bloquesViajes, textoTerminos } from "./cuenta-bloques";
 import { bloquesOferta, bloquesTurno, bloquesViaje, MOTIVOS_RECHAZO, ofertaDePedido, ofertaDeViaje, type OfertaVista, type PasoViaje } from "./turno-bloques";
 import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaso, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar, repTramoNegarse } from "./acciones";
@@ -45,14 +46,14 @@ const AT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: 
 // 9n · Lo que el repartidor le puede escribir al cliente (las mismas frases del servidor, lib/repartidor-ofertas.ts FRASES).
 const FRASE = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["afuera", E2("Llegué, estoy afuera.", "I'm here, I'm outside.")], ["puerta", E2("Estoy en la puerta, ¿me abres?", "I'm at the door, can you open?")], ["direccion", E2("No encuentro la dirección.", "I can't find the address.")], ["cinco", E2("Llego en unos 5 minutos.", "About 5 minutes out.")], ["texto", E2("Otro mensaje", "Another message")]]; };
 type RutaAbierta = { numero: string; negocio: string; desde: string; ultima: string | null };
-export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, viajesL = null, terminos = [], perfil = null, papeles = null, pagos = null, p, nombre, tel, equipos, entregas, ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [] }: {
+export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, viajesL = null, terminos = [], perfil = null, papeles = null, pagos = null, calif = null, p, nombre, tel, equipos, entregas, ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [] }: {
   es: boolean; t: Tab; p: string | null; nombre: string; tel: string; equipos: MiRep[]; entregas: EntregaRep[]; ganancias: Gan[]; salidas: SalidaC[]; s: string | null; rutas?: RutaAbierta[];
   ofertas?: OfertaRep[]; sancion?: "suspension" | "baneo" | null;
   // 9w-7 · El turno (fuentes y conexión), el viaje en curso, las ofertas de viajes y lo acordado con cada negocio (todo del servidor).
   turno: Turno; viaje?: Viaje | null; ofertasViaje?: OfertaTramo[];
   // 9w-8 · Ganancias y Cuenta: el libro y lo de la persona, todo del servidor; `c` es la pantalla de dentro (cobrar, movimientos, dónde trabajo, documentos, cobros).
   c?: "cobrar" | "movs" | "viajes" | "trabajo" | "docs" | "cobros" | null; vuelta?: boolean; gan?: Ganancias | null; cobroAhora?: VistaCobro | null; movs?: { filas: Movimiento[]; siguiente: string | null } | null; viajesL?: { filas: ViajeG[]; siguiente: string | null } | null;
-  terminos?: Terminos[]; perfil?: PerfilRep | null; papeles?: MisPapeles | null; pagos?: Saldo | null;
+  terminos?: Terminos[]; perfil?: PerfilRep | null; papeles?: MisPapeles | null; pagos?: Saldo | null; calif?: MiCalificacion | null;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), [pend, start] = useTransition();
@@ -225,7 +226,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   };
 
   const B: Bloque[] = [];
-  const cuenta = { nombre, tel, equipos, terminos, perfil, papeles, pagos };
+  const cuenta = { nombre, tel, equipos, terminos, perfil, papeles, pagos, calif };
   // 9w-7 · Quien reparte solo como independiente de To'Latino no tiene equipo de negocio, pero sí turno: con un equipo O con una fuente hay app (la barra de
   // abajo y el inicio). Con «Unirme a un negocio con un código» abierto, no: sale el formulario del código. (9w-7b, M8: ya no se arma un equipo falso con
   // id «»; nada manda el id de una fila que no existe.)
@@ -566,7 +567,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   } else {
     // 9w-8 · Cuenta: dónde trabajo, documentos y cobros arriba; los ajustes de siempre (idioma y cuenta, reportar, ir a To’Latino) al final.
     B.push({ type: "head", t: nombre, s: tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3") });
-    B.push(...bloquesCuenta({ E2, d: cuenta, verTrabajo: () => ir("?t=perfil&c=trabajo"), verDocs: () => ir("?t=perfil&c=docs"), verCobros: () => ir("?t=perfil&c=cobros") }));
+    B.push(...bloquesCuenta({ E2, es, d: cuenta, verTrabajo: () => ir("?t=perfil&c=trabajo"), verDocs: () => ir("?t=perfil&c=docs"), verCobros: () => ir("?t=perfil&c=cobros") }));
     B.push({ type: "rows", items: filasCuenta });
   }
   // El error de la última acción, debajo del encabezado (en el detalle va junto a los botones).

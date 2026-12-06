@@ -3,6 +3,7 @@ import type { Movimiento, Saldo } from "@/lib/repartidor-dinero";
 import type { Ganancias, PerfilRep, VistaCobro, ViajeG } from "@/lib/repartidor-ganancias";
 import type { MisPapeles } from "@/lib/repartidor-papeles";
 import type { Terminos } from "@/lib/repartidor-terminos";
+import type { MiCalificacion } from "@/lib/repartidor-tramo";
 import type { MiRep } from "@/lib/repartidor";
 import { usd as money } from "@/lib/dinero-comun";
 
@@ -123,12 +124,12 @@ export function bloquesMovimientos(a: { E2: Tr; es: boolean; filas: Movimiento[]
 }
 
 /* ════════ Cuenta (3b) ════════ */
-export type CuentaDatos = { nombre: string; tel: string; equipos: MiRep[]; terminos: Terminos[]; perfil: PerfilRep | null; papeles: MisPapeles | null; pagos: Saldo | null };
+export type CuentaDatos = { nombre: string; tel: string; equipos: MiRep[]; terminos: Terminos[]; perfil: PerfilRep | null; papeles: MisPapeles | null; pagos: Saldo | null; calif?: MiCalificacion | null };
 const ESTADO_INDEP = (E2: Tr): Record<string, [string, string]> => ({ applying: [E2("EN TRÁMITE", "IN PROGRESS"), "neutral"], review: [E2("EN REVISIÓN", "IN REVIEW"), "neutral"], active: [E2("ACTIVO", "ACTIVE"), "signal"], paused: [E2("EN PAUSA", "PAUSED"), "action"], suspended: [E2("SUSPENDIDO", "SUSPENDED"), "danger"], ended: [E2("TERMINADO", "ENDED"), "neutral"] });
 const propuestas = (t: Terminos[]) => t.filter((x) => x.estado === "propuesta");
 const nombreNegocio = (eq: MiRep[], id: string, E2: Tr) => eq.find((e) => e.negocio.id === id)?.negocio.nombre ?? E2("Tu negocio", "Your business");
 
-export function bloquesCuenta(a: { E2: Tr; d: CuentaDatos; verTrabajo: Fn; verDocs: Fn; verCobros: Fn }): Bloque[] {
+export function bloquesCuenta(a: { E2: Tr; es: boolean; d: CuentaDatos; verTrabajo: Fn; verDocs: Fn; verCobros: Fn }): Bloque[] {
   const { E2, d } = a, B: Bloque[] = [];
   const np = propuestas(d.terminos).length, lugares = d.equipos.length + (d.perfil && d.perfil.estado !== "none" ? 1 : 0);
   const filas: Fila[] = [{ key: "trabajo", icon: "store", t: E2("Dónde trabajo", "Where I work"), s: lugares ? E2(`${lugares} ${lugares === 1 ? "lugar" : "lugares"}`, `${lugares} ${lugares === 1 ? "place" : "places"}`) : E2("Todavía no trabajas en ningún lugar", "You don't work anywhere yet"),
@@ -142,6 +143,13 @@ export function bloquesCuenta(a: { E2: Tr; d: CuentaDatos; verTrabajo: Fn; verDo
   if (indep) filas.push({ key: "cobros", icon: "wallet", t: E2("Cobros", "Payouts"), s: d.pagos?.cuenta?.estado === "enabled" ? E2(`Cuenta conectada${d.pagos.cuenta.banco ? ` · banco ${d.pagos.cuenta.banco}` : ""}`, `Account connected${d.pagos.cuenta.banco ? ` · bank ${d.pagos.cuenta.banco}` : ""}`) : E2("Conecta tu cuenta de pagos para cobrar", "Connect your payout account to get paid"),
     tag: d.pagos?.cuenta?.pausada ? E2("EN PAUSA", "PAUSED") : d.pagos?.cuenta?.estado === "enabled" ? E2("LISTA", "READY") : E2("FALTA", "MISSING"), tone: d.pagos?.cuenta?.estado === "enabled" && !d.pagos.cuenta.pausada ? "signal" : "action", chev: true, onClick: a.verCobros });
   B.push({ type: "rows", k: E2("TU CUENTA", "YOUR ACCOUNT"), items: filas });
+  // 9w-12m2 (A-2) · Su calificación del Mandao: el promedio y las últimas (el número, las estrellas y el día). Del servidor; NUNCA la nota escrita ni quién calificó.
+  const c = d.calif;
+  if (c) {
+    B.push({ type: "kpis", cols: "minmax(0,1fr)", items: [
+      { k: E2("TU CALIFICACIÓN", "YOUR RATING"), v: c.promedio != null ? `${c.promedio.toFixed(1)} / 5` : "—", s: c.n ? E2(`${c.n} ${c.n === 1 ? "calificación" : "calificaciones"} de Mandao`, `${c.n} Mandao ${c.n === 1 ? "rating" : "ratings"}`) : E2("Todavía nadie te califica", "Nobody has rated you yet") }] });
+    if (c.ultimas.length) B.push({ type: "rows", k: E2("ÚLTIMAS CALIFICACIONES", "LATEST RATINGS"), items: c.ultimas.map((x): Fila => ({ key: `c${x.numero}`, icon: "star", t: `Mandao #${x.numero}`, s: fecha(x.en, a.es), r: `${x.estrellas} / 5`, chev: false })) });
+  }
   return B;
 }
 
