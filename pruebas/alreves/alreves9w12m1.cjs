@@ -42,7 +42,7 @@ const casos = [
   ['candadoDeTramoConCupo', 'control: otro texto en el registro', O, 'tramos ya se están soltando hace más de', 'tramos se están soltando hace más de', false],
   // (5) El filtro «repartidor» de las alertas, por índice.
   ['alertasDelRepartidorPorIndice', 'el filtro vuelve tras un parámetro «is false or» (no usa el índice)', DA, '${solo === "repartidor" ? `and ${SOLO_REPARTIDOR}` : ""}', 'and ($6::boolean is false or ${SOLO_REPARTIDOR})', true],
-  ['alertasDelRepartidorPorIndice', 'el índice con otra expresión', MIG, "captura-tramo):[0-9]{1,18}$' or (kind", "captura-tramo|otra):[0-9]{1,18}$' or (kind", true],
+  ['alertasDelRepartidorPorIndice', 'el índice con otra expresión', 'packages/db/migrations/0303_indices_cierre_12n2.sql', "captura-tramo):[0-9]{1,18}$' or (kind", "captura-tramo|otra):[0-9]{1,18}$' or (kind", true],
   ['alertasDelRepartidorPorIndice', 'la expresión cambia y el índice no', DA, "export const SOLO_REPARTIDOR = `(a.subject_id ~ '^(leg_charge_refunds|driver_payout_reversals|captura-tramo):", "export const SOLO_REPARTIDOR = `(a.subject_id ~ '^(leg_charge_refunds|driver_payout_reversals|captura-tramo|otra):", true],
   ['alertasDelRepartidorPorIndice', 'la lista ya no va en el orden del índice', DA, 'order by a.id desc limit $4::int', 'order by a.at desc limit $4::int', true],
   ['alertasDelRepartidorPorIndice', 'control: otro comentario en la migración', MIG, 'recorría TODAS las alertas con una expresión regular', 'recorría todas las alertas con una expresión regular', false],

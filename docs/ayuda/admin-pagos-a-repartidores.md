@@ -105,6 +105,7 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
 - Con «Transacciones: aprobar», cada fila trae **Preguntar a Stripe ahora** y **Resolver a mano** solo cuando el servidor los ofrece (los mismos de
   Planes › Ingresos, con nota obligatoria). Sin ese permiso se ve la lista con un candado.
 - Sin nada pendiente dice «Nada espera a Stripe».
+- Lo que Stripe dejó con **varias** transferencias o un monto distinto de un pago al repartidor también sale aquí (filtro «repartidor»), no solo en la lista de todas las alertas. «Resolver a mano» no se ofrece sobre dinero tuyo (o de una cuenta que se juntó con la tuya): lo decide otra persona del equipo. En la corrida, «1 pago» / «2 pagos» y «1 cobro» / «2 cobros» salen en singular y plural en español e inglés.
 
 ## Preguntas frecuentes
 - **¿Puedo cambiar un asiento mal puesto?** No: se corrige con un ajuste que dice por qué.
@@ -225,6 +226,7 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
 - With «Transactions: approve», each row has **Ask Stripe now** and **Resolve manually** only when the server offers them (the same as in Plans ›
   Revenue, with a required note). Without that permission the list shows with a lock.
 - With nothing pending it says «Nothing is waiting on Stripe».
+- What Stripe left with **several** transfers or a different amount on a driver payout also shows here (“driver” filter), not only in the all-alerts list. “Resolve manually” is not offered on your own money (or an account merged with yours): another team member decides it. In the run, “1 payout” / “2 payouts” and “1 charge” / “2 charges” show in singular and plural in Spanish and English.
 
 ### FAQ
 - **Can I change a wrong entry?** No: it is fixed with an adjustment that says why.

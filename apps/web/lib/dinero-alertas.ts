@@ -218,8 +218,8 @@ const NEGOCIO_DEL_DINERO = `case when a.subject_id ~ '^sponsorship_refunds:[0-9]
 /* 9w-12j2 · `solo: "repartidor"`: solo lo del dinero del repartidor que espera a Stripe (Repartidores › Pagos y costos, con sus mismas acciones): la devolución
    de un tramo, la reversión de un pago fallido, el pago que no sale y la captura de un tramo sin respuesta. Lo decide la misma consulta (SOLO_REPARTIDOR). */
 /* 9w-12m1 (LAUNCH «Restos de "Resolver a mano"…») · La expresión va TAL CUAL en la consulta (no tras un «$6 is false or»): así el plan sale del índice parcial
-   money_alerts_del_repartidor (0300), que tiene esta misma expresión, en vez de recorrer todas las alertas con la regex. Guardián alertasDelRepartidorPorIndice. */
-export const SOLO_REPARTIDOR = `(a.subject_id ~ '^(leg_charge_refunds|driver_payout_reversals|captura-tramo):[0-9]{1,18}$' or (a.kind = 'transfer_stuck' and a.subject_id ~ '^driver_payouts:[0-9]{1,18}$'))`;
+   money_alerts_del_repartidor_12n2 (0303), que tiene esta misma expresión (incluye la gateway_review de un pago al repartidor), en vez de recorrer todas las alertas con la regex. Guardián alertasDelRepartidorPorIndice. */
+export const SOLO_REPARTIDOR = `(a.subject_id ~ '^(leg_charge_refunds|driver_payout_reversals|captura-tramo):[0-9]{1,18}$' or (a.kind in ('transfer_stuck', 'gateway_review') and a.subject_id ~ '^driver_payouts:[0-9]{1,18}$'))`;
 export async function alertasDinero(s: Staff, abiertas: boolean, antes: string | null = null, n = 30, diasVieja = 14, solo: "todo" | "repartidor" = "todo"): Promise<{ filas: FilaAlerta[]; sigue: string | null }> {
   // 9t2 · «Resolver a mano» solo cuando la devolución (o la reversión) SIGUE pendiente y la base lo deja (Stripe ya la intentó): una que quedó
   // fallida o hecha muestra la alerta como informativa (antes ofrecía el botón y contestaba «Ya no está pendiente»). Lo decide el servidor.
