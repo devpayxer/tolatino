@@ -120,11 +120,21 @@ const SIMS = ['TOLATINO_SIM_PAGO_REPARTIDOR', 'TOLATINO_SIM_DEVOLVER', 'TOLATINO
     ok(!!al0 && /sigue intentando con la misma llave/.test(al0.d.es) && al0.ult === null, 'a los 5 intentos, su alerta «el barrido la sigue intentando»');
     const libro0 = await libro(D.Dora), s0 = await RD.miSaldo(D.Dora);
     ok(s0.retenido === pago.Dora.m && s0.disponible === 0, `lo del pago fallido está retenido mientras su transferencia no vuelve (${s0.retenido} ¢ retenidos, ${s0.disponible} disponibles)`);
+    // Revisión de Sonnet (6 dic): lo que no es un rechazo de Stripe (falta o se rota la llave, 401/403, la red, un 5xx, un 4xx con un código que no es de la
+    // lista) NO la da por fallida: sigue en camino con la misma llave.
+    const real = P.revertirTransferencia;
+    const pasajeros = [['config', 0], ['authentication_error', 401], ['permission_error', 403], ['api_connection_error', 0], ['api_error', 500], ['amount_too_large', 500], ['invalid_request_error', 400], ['rate_limit', 429]];
+    try {
+      for (const [codigo, http] of pasajeros) { P.revertirTransferencia = async () => ({ ok: false, codigo, http }); await RD.ejecutarReversionRepartidor(rev.id); }
+    } finally { P.revertirTransferencia = real; }
+    const rvP = await v1(`select status, attempts, last_error from driver_payout_reversals where id = $1`, [rev.id]);
+    ok(rvP.status === 'pending' && rvP.attempts === 5 + pasajeros.length && rvP.last_error === 'rate_limit',
+      `la llave que falta o se rota, 401/403, la red, un 5xx y un código desconocido no son un «no» de Stripe: sigue en camino (${rvP.status}, ${rvP.attempts} intentos)`);
     await suelta(`update sim_transfers set reversed_cents = amount_cents where id = $1`, [trD]);
     const e2 = await RD.ejecutarReversionRepartidor(rev.id);
     const rv1 = await v1(`select status, attempts, last_error, manual_at from driver_payout_reversals where id = $1`, [rev.id]);
     const al1 = await alerta('transfer_reversal_stuck', `driver_payout_reversals:${rev.id}`);
-    ok(e2 === false && rv1.status === 'failed' && rv1.attempts === 6 && rv1.last_error === 'amount_too_large' && rv1.manual_at === null, `un «no» definitivo de Stripe: fallida (${rv1.status}, ${rv1.last_error}), sin tocar «a mano»`);
+    ok(e2 === false && rv1.status === 'failed' && rv1.attempts === 6 + pasajeros.length && rv1.last_error === 'amount_too_large' && rv1.manual_at === null, `un «no» definitivo de Stripe: fallida (${rv1.status}, ${rv1.last_error}), sin tocar «a mano»`);
     ok(al1?.id === al0.id && al1.ult === 'reabierta_sola' && /Stripe dijo que no \(amount_too_large\)/.test(al1.nota) && /Stripe said no/.test(al1.nota), `la alerta que ya había lleva el motivo nuevo, ES/EN («${(al1?.nota ?? '').slice(0, 70)}…»)`);
     ok(!!(await v1(`select 1 as x from audit_entries where action = 'repartidor.pago_reversion_fallida' and target_id = $1`, [pago.Dora.id])), 'y queda en la auditoría');
     const libro1 = await libro(D.Dora), s1 = await RD.miSaldo(D.Dora);
@@ -133,7 +143,7 @@ const SIMS = ['TOLATINO_SIM_PAGO_REPARTIDOR', 'TOLATINO_SIM_DEVOLVER', 'TOLATINO
     ok((await dp('Dora')).status === 'failed', 'el pago sigue fallido (sin su reversión)');
     for (let i = 0; i < 2; i++) await RD.ejecutarReversionRepartidor(rev.id);
     await RD.pagoFallido(pago.Dora.id);
-    ok((await v1(`select attempts from driver_payout_reversals where id = $1`, [rev.id])).attempts === 6 && !(await v1(`select count(*)::int as n from sim_transfer_reversals where transfer_id = $1`, [trD])).n,
+    ok((await v1(`select attempts from driver_payout_reversals where id = $1`, [rev.id])).attempts === 6 + pasajeros.length && !(await v1(`select count(*)::int as n from sim_transfer_reversals where transfer_id = $1`, [trD])).n,
       'no se vuelve a mandar (ni el barrido ni otro aviso del pago fallido)');
     // Ana: el primer «no» ya es definitivo: la alerta nace con él, en la misma transacción.
     const poA = (await dp('Ana')).po, trA = (await dp('Ana')).tr;
@@ -144,6 +154,17 @@ const SIMS = ['TOLATINO_SIM_PAGO_REPARTIDOR', 'TOLATINO_SIM_DEVOLVER', 'TOLATINO
     const alA = await alerta('transfer_reversal_stuck', `driver_payout_reversals:${revA.id}`);
     ok(revA.status === 'failed' && revA.attempts === 1 && !!alA && alA.ult === null && /Stripe dijo que no/.test(alA.d.es) && /Stripe said no/.test(alA.d.en),
       `al primer intento: fallida y su alerta nueva con el motivo (${revA.status}; «${(alA?.d.es ?? '').slice(0, 60)}…»)`);
+    // Revisión de Sonnet (6 dic): Stripe dijo que no, pero la había hecho (la vio el equipo al ir a resolverla): «Resolver a mano» pregunta antes, la encuentra
+    // hecha y la cierra hecha (no a mano); el pago queda «devuelto» y lo retenido se suelta. Antes quedaba retenido para siempre.
+    ok((await RD.miSaldo(D.Ana)).retenido === pago.Ana.m, 'lo de Ana sigue retenido mientras nadie decide');
+    await suelta(`insert into sim_transfer_reversals (id, transfer_id, amount_cents, metadata) values ($1, $2, $3, $4::jsonb)`, [`trr_sim_o2-hecha-${base}`, trA, pago.Ana.m, JSON.stringify({ tl_intencion: `driver_payout_reversals:${revA.id}` })]);
+    await atrasar(`update driver_payout_reversals set last_sent_at = now() - interval '15 minutes' where id = $1`, [revA.id]);
+    const mA = await alertas.notaAlerta(SA, alA.id, 'resuelta_a_mano', 'Prueba O2: la vi en Stripe');
+    const rA = await v1(`select v.status, v.stripe_reversal_id as s, v.manual_at is not null as mano, d.status as pago from driver_payout_reversals v join driver_payouts d on d.id = v.payout_id where v.id = $1`, [revA.id]);
+    ok(mA.ok && rA.status === 'done' && rA.s === `trr_sim_o2-hecha-${base}` && !rA.mano && rA.pago === 'reversed', `la fallida que Stripe sí hizo se cierra hecha con la suya, no a mano; el pago queda «devuelto» (${rA.status}, ${rA.pago}; «${(mA.msg ?? '').slice(0, 50)}»)`);
+    const sA = await RD.miSaldo(D.Ana);
+    ok(sA.retenido === 0 && sA.disponible === pago.Ana.m && (await alerta('transfer_reversal_stuck', `driver_payout_reversals:${revA.id}`)).ult === 'resuelta_sola', `lo retenido se suelta (${sA.disponible} ¢ disponibles) y la alerta se cierra sola`);
+    ok(/de done no se pasa a failed/.test(await falla(`update driver_payout_reversals set status = 'failed' where id = $1`, [revA.id]) ?? ''), 'y de hecha ya no vuelve a fallida');
     // El equipo decide desde la alerta.
     const filas = (await alertas.alertasDinero(SA, true, null, 100, 14, 'repartidor')).filas;
     const fD = filas.find((x) => x.id === al0.id);

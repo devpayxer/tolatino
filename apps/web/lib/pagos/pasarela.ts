@@ -272,7 +272,9 @@ export const pasarela = {
     } catch (e) { return { ok: false, codigo: e instanceof ErrorStripe ? e.codigo ?? e.tipo : "error" }; }
   },
   /* 6e · Revertir (parte de) una transferencia: un ajuste después de pagar que no tiene liquidación siguiente donde descontarse. */
-  async revertirTransferencia(transfer: string, centavos: number, idem: string, meta?: Record<string, string>): Promise<{ ok: boolean; id?: string; codigo?: string }> {
+  /* 9w-12o2 · Con `http`: el estado HTTP de la respuesta de Stripe a un «no» (4xx = Stripe contestó que no; 0 = no hubo respuesta o falta la llave). Quien
+     decide si un «no» es definitivo lo mira junto con el código (repartidor-dinero › REVERSION_DEFINITIVA). El simulador contesta 400 a sus rechazos. */
+  async revertirTransferencia(transfer: string, centavos: number, idem: string, meta?: Record<string, string>): Promise<{ ok: boolean; id?: string; codigo?: string; http?: number }> {
     if (transfer.startsWith("tr_sim_")) {
       const id = `trr_sim_${idem}`.slice(0, 200);
       if (meta?.tl_intencion && process.env.TOLATINO_SIM_DEVOLVER === "caida") return { ok: false, codigo: "red" };
@@ -283,12 +285,12 @@ export const pasarela = {
         if (!u.rowCount) throw new SinSaldoSim();
         return "ok";
       }).catch((e) => { if (e instanceof SinSaldoSim) return "sin_saldo" as const; throw e; });
-      return simRespuesta(r, id);
+      return { ...simRespuesta(r, id), ...(r === "ok" ? {} : { http: 400 }) };
     }
     try {
       const r = await stripe<{ id: string }>("POST", `/v1/transfers/${encodeURIComponent(transfer)}/reversals`, { amount: centavos, ...(meta ? { metadata: meta } : {}) }, { idem });
       return { ok: true, id: r.id };
-    } catch (e) { return { ok: false, codigo: e instanceof ErrorStripe ? e.codigo ?? e.tipo : "error" }; }
+    } catch (e) { return { ok: false, codigo: e instanceof ErrorStripe ? e.codigo ?? e.tipo : "error", http: e instanceof ErrorStripe ? e.estado : 0 }; }
   },
 
   /* Cobro directo a To'Latino (suscripción Pro): sin negocio de destino, con la tarjeta guardada del que paga, fuera de

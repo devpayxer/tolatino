@@ -29935,9 +29935,22 @@ const guardianes = {
   reversionRepartidorDefinitiva() {
     const G = "reversionRepartidorDefinitiva", RD = "apps/web/lib/repartidor-dinero.ts", DA = "apps/web/lib/dinero-alertas.ts";
     const rd = sinComent(RD), er = cuerpoFn(rd, "ejecutarReversionRepartidor"), fr = cuerpoFn(rd, "fallarReversionRepartidor");
-    const iS = er.indexOf('if (SIN_RESPUESTA.has(codigo) || codigo === "modo" || codigo === "apagado") {'), iF = er.indexOf("await fallarReversionRepartidor(r, codigo);");
-    if (iS < 0 || iF < iS || !/if \(SIN_RESPUESTA\.has\(codigo\) \|\| codigo === "modo" \|\| codigo === "apagado"\) \{[\s\S]*?status = 'pending' and manual_at is null`, \[r\.id, codigo\]\);[\s\S]*?return false;\s*\}\s*await fallarReversionRepartidor\(r, codigo\);/.test(er))
-      falla(G, RD, 0, "ejecutarReversionRepartidor: sin respuesta (o la pasarela en otro modo) sigue con la misma llave; cualquier otro «no» de Stripe, fallida");
+    // Revisión de Sonnet (6 dic): definitivo SOLO con un 4xx de Stripe y un rechazo conocido; todo lo demás (falta o se rota la llave, 401/403, red, 5xx,
+    // un código desconocido) sigue con la misma llave.
+    if (!/const definitivo = typeof x\.http === "number" && x\.http >= 400 && x\.http < 500 && REVERSION_DEFINITIVA\.has\(codigo\);\s*if \(!definitivo\) \{[\s\S]*?status = 'pending' and manual_at is null`, \[r\.id, codigo\]\);[\s\S]*?return false;\s*\}\s*await fallarReversionRepartidor\(r, codigo\);/.test(er))
+      falla(G, RD, 0, "ejecutarReversionRepartidor: fallida SOLO con un 4xx de Stripe y un rechazo conocido (REVERSION_DEFINITIVA); todo lo demás sigue con la misma llave");
+    const lista = /const REVERSION_DEFINITIVA = new Set\(\[([^\]]*)\]\);/.exec(rd)?.[1] ?? "";
+    const cods = [...lista.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    if (!cods.length || cods.some((c) => !["amount_too_large", "balance_insufficient", "insufficient_funds"].includes(c))) falla(G, RD, 0, `REVERSION_DEFINITIVA: solo rechazos conocidos de la reversión (${cods.join(", ") || "vacía"}); un código de error nuestro, de la llave o de la red no es definitivo`);
+    const pa = sinComent("apps/web/lib/pagos/pasarela.ts");
+    if (!/`\/v1\/transfers\/\$\{encodeURIComponent\(transfer\)\}\/reversals`[\s\S]{0,300}?\} catch \(e\) \{ return \{ ok: false, codigo: e instanceof ErrorStripe \? e\.codigo \?\? e\.tipo : "error", http: e instanceof ErrorStripe \? e\.estado : 0 \}; \}/.test(pa))
+      falla(G, "apps/web/lib/pagos/pasarela.ts", 0, "revertirTransferencia: devuelve el estado HTTP del «no» de Stripe (0 sin respuesta o sin llave)");
+    // Y una fallida que Stripe sí hizo (lo confirma la consulta) se cierra hecha: si no, lo retenido queda sin salida.
+    if (!/\(r\.st === "pending" \|\| r\.st === "failed"\) && !r\.mano && \(await cerrarReversionRepartidor\(r, stripe\)\)/.test(cuerpoFn(rd, "cerrarDineroPorConsulta"))
+        || !/where id = \$1::bigint and status in \('pending', 'failed'\) and manual_at is null`/.test(cuerpoFn(rd, "cerrarReversionRepartidor")))
+      falla(G, RD, 0, "la reversión fallida que la consulta encuentra hecha se cierra hecha (cerrarDineroPorConsulta y cerrarReversionRepartidor, nunca la resuelta a mano)");
+    const ra = ultimaFn("driver_payout_reversals_antes").replace(/--.*$/gm, "");
+    if (!/or \(old\.status = 'failed' and new\.status = 'done' and old\.manual_at is null and new\.manual_at is null\)\)/.test(ra)) falla(G, "packages/db/migrations", 0, "driver_payout_reversals_antes: la base deja pasar de fallida a hecha (nunca la resuelta a mano)");
     if (!/await tx\(async \(c\) => \{[\s\S]*?update driver_payout_reversals set status = 'failed'[^`]*where id = \$1::bigint and status = 'pending' and manual_at is null`[\s\S]*?if \(!u\.rowCount\) return null;[\s\S]*?return A\.alertarEnTx\(c, "transfer_reversal_stuck", `driver_payout_reversals:\$\{r\.id\}`/.test(fr))
       falla(G, RD, 0, "fallarReversionRepartidor: fallida (una vez, de pendiente y no a mano) y su alerta en la MISMA transacción");
     if (/driver_ledger|update driver_payouts|manual_at = |pasarela\./.test(fr)) falla(G, RD, 0, "fallarReversionRepartidor: no toca lo retenido (ni el libro ni el pago ni «a mano») ni vuelve a la pasarela: lo decide el equipo desde la alerta");

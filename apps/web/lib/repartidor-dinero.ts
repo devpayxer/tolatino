@@ -955,7 +955,8 @@ export async function cerrarDineroPorConsulta(t: "leg_charge_refunds" | "driver_
   if (!ID.test(id)) return false;
   if (t === "leg_charge_refunds") { const r = await leerDv(id); return !!r && r.st === "pending" && !r.mano && (await cerrarDevolucionTramo(r, stripe)); }
   const r = await leerRv(id);
-  return !!r && r.st === "pending" && !r.mano && (await cerrarReversionRepartidor(r, stripe));
+  // 9w-12o2 · También la fallida («no» definitivo) si la consulta confirma que Stripe sí la hizo: queda hecha (la base lo deja: 0305), no retenida para siempre.
+  return !!r && (r.st === "pending" || r.st === "failed") && !r.mano && (await cerrarReversionRepartidor(r, stripe));
 }
 
 /* La retención de un tramo que se quedó pendiente sin respuesta de Stripe (failure_code puesto, sin intento) y que ya no se vuelve a mandar con su llave
@@ -1026,12 +1027,15 @@ export async function ejecutarReversionRepartidor(id: string): Promise<boolean> 
   const m = (await db().query<{ gref: string | null }>(`update driver_payout_reversals set gateway_ref = case when sent_at is null then 'driver_payout_reversals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
   if (!m) return false;
   const { llaveDe } = await import("./cobros");
-  const x = await pasarela.revertirTransferencia(r.tr, r.amt, llaveDe(r.idem, r.kn), m.gref ? { tl_intencion: m.gref } : undefined).catch(() => ({ ok: false as const, id: undefined, codigo: "error" }));
+  const x: { ok: boolean; id?: string; codigo?: string; http?: number } = await pasarela.revertirTransferencia(r.tr, r.amt, llaveDe(r.idem, r.kn), m.gref ? { tl_intencion: m.gref } : undefined)
+    .catch(() => ({ ok: false, id: undefined, codigo: "error", http: 0 }));
   if (!x.ok || !x.id) {
     const codigo = String(x.codigo ?? "error").slice(0, 60);
-    // 9w-12o2 · Como revision-pasarela › ejecutarReversionVarios: sin respuesta (o la pasarela en otro modo) sigue en camino con la MISMA llave (a los 5
-    // intentos, la alerta); cualquier otro «no» de Stripe es definitivo: fallida (no se vuelve a mandar).
-    if (SIN_RESPUESTA.has(codigo) || codigo === "modo" || codigo === "apagado") {
+    // 9w-12o2 · Definitivo SOLO si Stripe contestó (4xx) con un rechazo conocido de la reversión (REVERSION_DEFINITIVA): fallida, no se vuelve a mandar.
+    // Todo lo demás (sin respuesta, la pasarela en otro modo, falta o se rota la llave, 401/403, 5xx, un código desconocido) sigue en camino con la MISMA
+    // llave (a los 5 intentos, la alerta): darla por fallida por un error nuestro o pasajero dejaría el dinero esperando a una persona sin motivo.
+    const definitivo = typeof x.http === "number" && x.http >= 400 && x.http < 500 && REVERSION_DEFINITIVA.has(codigo);
+    if (!definitivo) {
       await db().query(`update driver_payout_reversals set attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending' and manual_at is null`, [r.id, codigo]);
       if (r.n + 1 >= 5) await A.alertar("transfer_reversal_stuck", `driver_payout_reversals:${r.id}`, { monto: r.amt, ciudad: r.city, detalle: {
         es: `La reversión de la transferencia del pago ${r.pago} a un repartidor no sale (${codigo}). El barrido la sigue intentando con la misma llave.`,
@@ -1043,6 +1047,10 @@ export async function ejecutarReversionRepartidor(id: string): Promise<boolean> 
   }
   return cerrarReversionRepartidor(r, x.id);
 }
+/* 9w-12o2 · Los rechazos de Stripe a revertir una transferencia que no cambian con la misma llave (Stripe guarda la respuesta con ella): la transferencia ya
+   revertida del todo o lo pedido pasa de lo que queda (amount_too_large), la cuenta conectada sin saldo para devolverla (balance_insufficient /
+   insufficient_funds). Un código fuera de esta lista (también resource_missing: una llave de otro modo la daría) no es definitivo. */
+const REVERSION_DEFINITIVA = new Set(["amount_too_large", "balance_insufficient", "insufficient_funds"]);
 /* 9w-12o2 · El «no» definitivo de Stripe a la reversión: UNA vez, en una transacción, la reversión fallida (con el intento y el código) y su alerta
    transfer_reversal_stuck (nueva, o la que ya había con este motivo). Lo retenido NO se toca: el pago sigue fallido sin su reversión y la base lo sigue
    reteniendo (driver_retenido) hasta que el equipo decida desde la alerta («Resolver a mano» si el dinero volvió por fuera: la base lo deja sobre una fallida,
@@ -1065,7 +1073,8 @@ async function fallarReversionRepartidor(r: Rv, codigo: string): Promise<boolean
 /* El «sí» de la pasarela: UNA vez, en una transacción, la reversión hecha (la base deja el pago «devuelto») y su auditoría. */
 async function cerrarReversionRepartidor(r: Rv, trr: string): Promise<boolean> {
   const ok = await tx(async (c) => {
-    const u = await c.query(`update driver_payout_reversals set status = 'done', stripe_reversal_id = $2, last_error = null where id = $1::bigint and status = 'pending' and manual_at is null`, [r.id, trr]);
+    // 9w-12o2 · De pendiente, o de fallida cuando la consulta confirma que Stripe la hizo (cerrarDineroPorConsulta): una vez, nunca la resuelta a mano.
+    const u = await c.query(`update driver_payout_reversals set status = 'done', stripe_reversal_id = $2, last_error = null where id = $1::bigint and status in ('pending', 'failed') and manual_at is null`, [r.id, trr]);
     if (!u.rowCount) return false;
     await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('system', null, 'repartidor.pago_revertido', 'driver_payout', $1, $2, $3::jsonb)`,
       [r.pago, r.city, JSON.stringify({ monto: usd(r.amt), reversion: trr, intencion: `driver_payout_reversals:${r.id}` })]);
