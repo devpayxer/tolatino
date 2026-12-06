@@ -29869,7 +29869,7 @@ const guardianes = {
     if (!/if \(resultado !== "varios"\) return \{ ok: false/.test(rvv) || !/const H = K\.enOrden\(det\.hallados\);/.test(rvv) || !/const vale = H\.find\(\(h\) => h\.centavos === p\.monto\);/.test(rvv) || !/h\.estado !== "hecho"/.test(rvv))
       falla(G, RV, 0, "revertirVarios: se decide solo si Stripe SIGUE diciendo «varios», todas hechas, y vale la primera (en orden de creación) con el monto del pago");
     const t = iT < 0 ? "" : rvv.slice(iT);
-    if (!/from driver_payouts where id = \$1::bigint and status = 'created' and transfer_id is null for update/.test(t) || !/update driver_payouts set transfer_id = \$2 where id = \$1::bigint and status = 'created' and transfer_id is null/.test(t)
+    if (!/from driver_payouts where id = \$1::bigint and status = 'created' and transfer_id is null for update/.test(t) || !/update driver_payouts set transfer_id = \$2, stripe_transferred_at = \$3::timestamptz where id = \$1::bigint and status = 'created' and transfer_id is null`, \[pago, vale\.id, vale\.creado \?\? null\]/.test(t)
         || !/insert into driver_payout_extra_reversals[\s\S]*?on conflict \(transfer_id\) do nothing/.test(t) || !/auditar\(c, \{ actor: s\.id, action: "repartidor\.pago\.revertir_varios"/.test(t))
       falla(G, RV, 0, "revertirVarios: en UNA transacción con el pago tomado (creado, sin transferencia): la que vale, una reversión por transferencia (nunca dos) y la auditoría");
     const iM = ej.indexOf("update driver_payout_extra_reversals set gateway_ref = case when sent_at is null then 'driver_payout_extra_reversals:' || id"), iS = ej.indexOf("pasarela.revertirTransferencia(");
@@ -29894,6 +29894,62 @@ const guardianes = {
     if (!/transfer_id\s+text not null unique check \(transfer_id ~ '\^tr_/.test(sql) || !/driver_payout_extra_reversals: nada se borra \(estados\)/.test(sql) || !/before truncate on driver_payout_extra_reversals/.test(sql)
         || !/create table if not exists driver_payout_extra_reversals \([\s\S]*?city_id\s+text not null references cities \(id\)/.test(sql) || !/constraint driver_payout_extra_reversals_hecha check \(\(status = 'done'\) = \(done_at is not null and stripe_reversal_id is not null\)\)/.test(sql))
       falla(G, MIG, 0, "driver_payout_extra_reversals: una por transferencia, con su ciudad, nada se borra y hecha solo con el trr_ de Stripe");
+  },
+
+  /* 6 dic (9w-12o2; LAUNCH «driver_payouts.transferred_at con la hora del servidor», 9w-12n1) · transferenciaConFechaStripe: la transferencia de un pago a un
+     repartidor se fecha con la hora de STRIPE (su «created»), no con la del servidor, también cuando la anota la consulta días después. Lo que se teme: (1) una
+     sentencia que anota transfer_id sin su fecha de Stripe (la del envío, la de la consulta, la de «Revertir lo que sobra»); (2) la pasarela que no la devuelve;
+     (3) la conciliación que cuenta el día del servidor; (4) la base que deja escribirla después, dos veces o sin transferencia (reescribir el pasado).
+     Al revés: alreves9w12o2; de punta a punta: din9w12o2 (1). */
+  transferenciaConFechaStripe() {
+    const G = "transferenciaConFechaStripe", RD = "apps/web/lib/repartidor-dinero.ts", RV = "apps/web/lib/revision-pasarela.ts", PA = "apps/web/lib/pagos/pasarela.ts", CO = "apps/web/lib/conciliacion.ts";
+    for (const f of codigo) {
+      if (!/^apps\/web\/(lib|app)\/.+\.tsx?$/.test(f)) continue;
+      const t = sinComent(f);
+      for (const m of t.matchAll(/update driver_payouts (?:\w+ )?set ([^`]*?)\bwhere\b/g))
+        if (/\btransfer_id = \$/.test(m[1]) && !/\bstripe_transferred_at = \$\d+::timestamptz/.test(m[1])) falla(G, f, t.slice(0, m.index).split("\n").length, "anota la transferencia de un pago a un repartidor sin la hora de Stripe (stripe_transferred_at, en la misma sentencia)");
+    }
+    const rd = sinComent(RD);
+    if (!/update driver_payouts set transfer_id = \$2, stripe_transferred_at = \$3::timestamptz where id = \$1::bigint and transfer_id is null`, \[id, t\.id, t\.creado \?\? null\]/.test(cuerpoFn(rd, "ejecutarPago"))) falla(G, RD, 0, "ejecutarPago: la transferencia con la hora que devolvió Stripe (t.creado)");
+    const rp = cuerpoFn(rd, "resolverPago");
+    if (!/objeto: p\.acct \}, o, det\)/.test(rp) || !/const creado = det\.hallados\.find\(\(h\) => h\.id === v\.stripe\)\?\.creado \?\? null;/.test(rp) || !/\[id, v\.stripe, creado\]/.test(rp)) falla(G, RD, 0, "resolverPago: la transferencia hallada con la hora en que Stripe la creó (lo que dijo esa consulta de ESA transferencia)");
+    if (!/\[pago, vale\.id, vale\.creado \?\? null\]/.test(cuerpoFn(sinComent(RV), "revertirVarios"))) falla(G, RV, 0, "revertirVarios: la que vale con la hora en que Stripe la creó");
+    const pa = sinComent(PA);
+    if (!/return t && t\.amount_cents === x\.centavos && t\.destination === x\.destino \? \{ ok: true, id, creado: t\.creado \}/.test(pa) || !/return \{ ok: true, id: t\.id, creado: creadoDe\(t\.created\) \};/.test(pa)) falla(G, PA, 0, "pasarela.transferir: devuelve cuándo la creó Stripe (y el simulador, su fila)");
+    if (!/to_char\(coalesce\(stripe_transferred_at, transferred_at\) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'\) from driver_payouts\s+where transfer_id is not null and \(\(coalesce\(stripe_transferred_at, transferred_at\) >= \$1::timestamptz and coalesce\(stripe_transferred_at, transferred_at\) < \$2::timestamptz\) or transfer_id = any\(\$3::text\[\]\)\)/.test(sinComent(CO)))
+      falla(G, CO, 0, "conciliación: lo transferido a un repartidor cuenta el día en que Stripe lo creó (stripe_transferred_at; sin ella, el del servidor)");
+    const fs0 = ultimaFn("driver_payouts_fecha_stripe").replace(/--.*$/gm, "");
+    if (!/if old\.stripe_transferred_at is not null and new\.stripe_transferred_at is distinct from old\.stripe_transferred_at then\s+raise exception/.test(fs0)
+        || !/if not \(old\.transfer_id is null and new\.transfer_id is not null\) then\s+raise exception/.test(fs0) || !/if new\.stripe_transferred_at is not null then raise exception 'driver_payouts: un pago nace sin fecha de Stripe'/.test(fs0))
+      falla(G, "packages/db/migrations", 0, "driver_payouts_fecha_stripe: la fecha de Stripe se escribe una vez, solo junto con su transferencia y nunca al nacer");
+    const sql = readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).map((x) => readFileSync(`packages/db/migrations/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/create trigger driver_payouts_fecha_stripe before insert or update on driver_payouts for each row execute function driver_payouts_fecha_stripe\(\);/.test(sql)) falla(G, "packages/db/migrations", 0, "driver_payouts: sin el trigger driver_payouts_fecha_stripe");
+  },
+
+  /* 6 dic (9w-12o2; LAUNCH «ejecutarReversionRepartidor reintenta con la misma llave aunque el error sea definitivo», 9w-12n1) · reversionRepartidorDefinitiva:
+     la reversión de la transferencia de un pago fallido distingue el «no» de Stripe que no cambia (definitivo) del que no contestó, como ejecutarReversionVarios.
+     Lo que se teme: (1) que un definitivo se reintente para siempre con la misma llave, o que un «sin respuesta» la dé por fallida; (2) fallida sin su alerta
+     o fuera de una transacción (la una sin la otra); (3) que al fallar se toque lo retenido a mano (el libro, el pago) en vez de dejarlo a la decisión del
+     equipo; (4) que esa decisión no tenga camino: «Resolver a mano» sobre una fallida (la base, la pantalla, la acción y la consulta antes).
+     Al revés: alreves9w12o2; de punta a punta: din9w12o2 (2). */
+  reversionRepartidorDefinitiva() {
+    const G = "reversionRepartidorDefinitiva", RD = "apps/web/lib/repartidor-dinero.ts", DA = "apps/web/lib/dinero-alertas.ts";
+    const rd = sinComent(RD), er = cuerpoFn(rd, "ejecutarReversionRepartidor"), fr = cuerpoFn(rd, "fallarReversionRepartidor");
+    const iS = er.indexOf('if (SIN_RESPUESTA.has(codigo) || codigo === "modo" || codigo === "apagado") {'), iF = er.indexOf("await fallarReversionRepartidor(r, codigo);");
+    if (iS < 0 || iF < iS || !/if \(SIN_RESPUESTA\.has\(codigo\) \|\| codigo === "modo" \|\| codigo === "apagado"\) \{[\s\S]*?status = 'pending' and manual_at is null`, \[r\.id, codigo\]\);[\s\S]*?return false;\s*\}\s*await fallarReversionRepartidor\(r, codigo\);/.test(er))
+      falla(G, RD, 0, "ejecutarReversionRepartidor: sin respuesta (o la pasarela en otro modo) sigue con la misma llave; cualquier otro «no» de Stripe, fallida");
+    if (!/await tx\(async \(c\) => \{[\s\S]*?update driver_payout_reversals set status = 'failed'[^`]*where id = \$1::bigint and status = 'pending' and manual_at is null`[\s\S]*?if \(!u\.rowCount\) return null;[\s\S]*?return A\.alertarEnTx\(c, "transfer_reversal_stuck", `driver_payout_reversals:\$\{r\.id\}`/.test(fr))
+      falla(G, RD, 0, "fallarReversionRepartidor: fallida (una vez, de pendiente y no a mano) y su alerta en la MISMA transacción");
+    if (/driver_ledger|update driver_payouts|manual_at = |pasarela\./.test(fr)) falla(G, RD, 0, "fallarReversionRepartidor: no toca lo retenido (ni el libro ni el pago ni «a mano») ni vuelve a la pasarela: lo decide el equipo desde la alerta");
+    if (!/if \(!r \|\| r\.mano \|\| !\(r\.st === "pending" \|\| \(t === "driver_payout_reversals" && r\.st === "failed"\)\)\) return null;/.test(cuerpoFn(rd, "dineroParaConsulta"))) falla(G, RD, 0, "dineroParaConsulta: la reversión fallida también se pregunta antes de «Resolver a mano»");
+    const da = sinComent(DA), ae = cuerpoFn(da, "alertarEnTx");
+    if (!/on conflict \(kind, subject_id\) do nothing returning id::text/.test(ae) || !/for update/.test(ae) || !/if \(ult === "resuelta_a_mano"\) return false;/.test(ae) || /\bdb\(\)/.test(ae)) falla(G, DA, 0, "alertarEnTx: en la transacción de quien llama (nunca db()), una por sujeto, y la que existe con su nota bajo su candado");
+    if (!/t === "driver_payout_reversals" \? "status in \('pending', 'failed'\)"/.test(cuerpoFn(da, "notaAlerta"))) falla(G, DA, 0, "notaAlerta: «Resolver a mano» también la reversión fallida de un pago de repartidor");
+    if (!/driver_payout_reversals z where z\.id = split_part\(a\.subject_id, ':', 2\)::bigint and z\.manual_at is null\s+and \(z\.status = 'failed' or \(z\.status = 'pending'/.test(cuerpoFn(da, "alertasDinero"))) falla(G, DA, 0, "alertasDinero: ofrece «Resolver a mano» sobre la reversión fallida de un pago de repartidor");
+    const dm = ultimaFn("driver_dinero_a_mano").replace(/--.*$/gm, "");
+    if (!/if old\.status <> 'pending' and not \(tg_table_name = 'driver_payout_reversals' and old\.status = 'failed'\) then\s+raise exception 'dinero_a_mano: solo lo que sigue pendiente se resuelve a mano';/.test(dm)) falla(G, "packages/db/migrations", 0, "driver_dinero_a_mano: la base deja resolver a mano la reversión fallida de un pago de repartidor (y nada más que no siga pendiente)");
+    const rt = ultimaFn("driver_retenido").replace(/--.*$/gm, "");
+    if (!/p\.status = 'failed' and p\.transfer_id is not null and p\.reversal_id is null\s+and not exists \(select 1 from driver_payout_reversals v where v\.payout_id = p\.id and v\.manual_at is not null\)/.test(rt) || /v\.status/.test(rt)) falla(G, "packages/db/migrations", 0, "driver_retenido: lo de un pago fallido sigue retenido mientras su reversión no esté hecha ni resuelta a mano (fallida, también)");
   },
 
   /* 6 dic (9w-12n1; LAUNCH «El despacho puede arrancar una ida programada con la verificación de su vuelta pendiente», 9w-12m1) · idaEsperaVerificacionVuelta:

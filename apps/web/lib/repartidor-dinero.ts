@@ -843,7 +843,8 @@ export async function ejecutarPago(id: string): Promise<void> {
   if (!tr) {
     const t = await pasarela.transferir({ centavos: p.monto, destino: p.acct, grupo: `drvpago-${id}`, idem: llaveDe(`drvpay-${id}`, p.kn), meta });
     if (!t.ok || !t.id) return falla(t.codigo ?? "transferencia");
-    await db().query(`update driver_payouts set transfer_id = $2 where id = $1::bigint and transfer_id is null`, [id, t.id]);
+    // 9w-12o2 · Con la hora de Stripe (su «created»), en la misma sentencia: la conciliación cuenta ese día (la base no la deja escribir después).
+    await db().query(`update driver_payouts set transfer_id = $2, stripe_transferred_at = $3::timestamptz where id = $1::bigint and transfer_id is null`, [id, t.id, t.creado ?? null]);
     tr = t.id;
   }
   const po = await pasarela.pagarCuentaRepartidor({ cuenta: p.acct, centavos: p.monto, instante: p.kind === "instant", idem: llaveDe(`drvpo-${id}`, p.kn), meta });
@@ -886,11 +887,14 @@ export async function resolverPago(id: string, o: import("./consulta-pasarela").
     [id, (await import("./cobros")).HORAS_LLAVE_STRIPE])).rows[0];
   if (!p) return { resultado: null, quedo: "ya_no_estaba" };
   if (o.origen === "barrido" && !(await K.tocaConsultar("driver_payouts", id))) return { resultado: null, quedo: "sigue" };
-  const resultado = await K.consultar({ tabla: "driver_payouts", id, monto: p.monto, ciudad: p.ciudad, negocio: null, grupo: `drvpago-${id}`, medio: p.tr ? "payout" : "transfer", objeto: p.acct }, o);
+  const det: import("./consulta-pasarela").Detalle = { hallados: [], check: null };
+  const resultado = await K.consultar({ tabla: "driver_payouts", id, monto: p.monto, ciudad: p.ciudad, negocio: null, grupo: `drvpago-${id}`, medio: p.tr ? "payout" : "transfer", objeto: p.acct }, o, det);
   const v = await K.veredicto("driver_payouts", id);
   let quedo = "sigue";
   if (!p.tr && resultado === "hecho" && v?.stripe) {
-    const t = await db().query(`update driver_payouts set transfer_id = $2 where id = $1::bigint and status = 'created' and transfer_id is null`, [id, v.stripe]);
+    // 9w-12o2 · Con la hora en que Stripe la creó (lo que dijo esta consulta de ESA transferencia), no la de hoy.
+    const creado = det.hallados.find((h) => h.id === v.stripe)?.creado ?? null;
+    const t = await db().query(`update driver_payouts set transfer_id = $2, stripe_transferred_at = $3::timestamptz where id = $1::bigint and status = 'created' and transfer_id is null`, [id, v.stripe, creado]);
     quedo = t.rowCount ? "transferencia_hallada" : "sigue";
   } else if (p.tr && (resultado === "hecho" || resultado === "en_curso" || resultado === "fallido") && v?.stripe) {
     // El payout existe (pagado, en camino o devuelto por el banco): el pago queda con él y su estado entra por el camino del webhook.
@@ -943,7 +947,8 @@ export async function resolverReversionRepartidor(id: string, o: import("./consu
    (una vez, por el cierre de su flujo). Solo lo que sigue en camino y sin resolver a mano. */
 export async function dineroParaConsulta(t: "leg_charge_refunds" | "driver_payout_reversals", id: string): Promise<{ amt: number; city: string; obj: string } | null> {
   const r = !ID.test(id) ? undefined : t === "leg_charge_refunds" ? await leerDv(id) : await leerRv(id);
-  if (!r || r.st !== "pending" || r.mano) return null;
+  // 9w-12o2 · La reversión de un pago que Stripe rechazó (fallida) también: el equipo la resuelve a mano desde su alerta (la base lo deja: 0305).
+  if (!r || r.mano || !(r.st === "pending" || (t === "driver_payout_reversals" && r.st === "failed"))) return null;
   return { amt: r.amt, city: r.city, obj: "pi" in r ? r.pi : r.tr };
 }
 export async function cerrarDineroPorConsulta(t: "leg_charge_refunds" | "driver_payout_reversals", id: string, stripe: string): Promise<boolean> {
@@ -1023,13 +1028,39 @@ export async function ejecutarReversionRepartidor(id: string): Promise<boolean> 
   const { llaveDe } = await import("./cobros");
   const x = await pasarela.revertirTransferencia(r.tr, r.amt, llaveDe(r.idem, r.kn), m.gref ? { tl_intencion: m.gref } : undefined).catch(() => ({ ok: false as const, id: undefined, codigo: "error" }));
   if (!x.ok || !x.id) {
-    await db().query(`update driver_payout_reversals set attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending' and manual_at is null`, [r.id, x.codigo ?? "error"]);
-    if (r.n + 1 >= 5) await A.alertar("transfer_reversal_stuck", `driver_payout_reversals:${r.id}`, { monto: r.amt, ciudad: r.city, detalle: {
-      es: `La reversión de la transferencia del pago ${r.pago} a un repartidor no sale (${x.codigo ?? "error"}). El barrido la sigue intentando con la misma llave.`,
-      en: `The reversal of the transfer of driver payout ${r.pago} is not going through (${x.codigo ?? "error"}). The sweep keeps trying with the same key.` } }).catch(() => undefined);
+    const codigo = String(x.codigo ?? "error").slice(0, 60);
+    // 9w-12o2 · Como revision-pasarela › ejecutarReversionVarios: sin respuesta (o la pasarela en otro modo) sigue en camino con la MISMA llave (a los 5
+    // intentos, la alerta); cualquier otro «no» de Stripe es definitivo: fallida (no se vuelve a mandar).
+    if (SIN_RESPUESTA.has(codigo) || codigo === "modo" || codigo === "apagado") {
+      await db().query(`update driver_payout_reversals set attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending' and manual_at is null`, [r.id, codigo]);
+      if (r.n + 1 >= 5) await A.alertar("transfer_reversal_stuck", `driver_payout_reversals:${r.id}`, { monto: r.amt, ciudad: r.city, detalle: {
+        es: `La reversión de la transferencia del pago ${r.pago} a un repartidor no sale (${codigo}). El barrido la sigue intentando con la misma llave.`,
+        en: `The reversal of the transfer of driver payout ${r.pago} is not going through (${codigo}). The sweep keeps trying with the same key.` } }).catch(() => undefined);
+      return false;
+    }
+    await fallarReversionRepartidor(r, codigo);
     return false;
   }
   return cerrarReversionRepartidor(r, x.id);
+}
+/* 9w-12o2 · El «no» definitivo de Stripe a la reversión: UNA vez, en una transacción, la reversión fallida (con el intento y el código) y su alerta
+   transfer_reversal_stuck (nueva, o la que ya había con este motivo). Lo retenido NO se toca: el pago sigue fallido sin su reversión y la base lo sigue
+   reteniendo (driver_retenido) hasta que el equipo decida desde la alerta («Resolver a mano» si el dinero volvió por fuera: la base lo deja sobre una fallida,
+   0305). Nunca se vuelve a mandar (el barrido y pagoFallido solo toman las pendientes). */
+async function fallarReversionRepartidor(r: Rv, codigo: string): Promise<boolean> {
+  const A = await import("./dinero-alertas");
+  const detalle = {
+    es: `Stripe dijo que no (${codigo}) a revertir la transferencia ${r.tr} del pago ${r.pago} a un repartidor (${usd(r.amt)}): la reversión queda fallida y no se vuelve a mandar. Ese dinero sigue retenido de su saldo. Míralo en Stripe con la persona; si el dinero volvió por fuera, «Resolver a mano».`,
+    en: `Stripe said no (${codigo}) to reversing transfer ${r.tr} of driver payout ${r.pago} (${usd(r.amt)}): the reversal is failed and will not be sent again. That money stays held from their balance. Check it in Stripe with the person; if the money came back another way, «Resolve manually».` };
+  const al = await tx(async (c) => {
+    const u = await c.query(`update driver_payout_reversals set status = 'failed', attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending' and manual_at is null`, [r.id, codigo]);
+    if (!u.rowCount) return null;
+    await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('system', null, 'repartidor.pago_reversion_fallida', 'driver_payout', $1, $2, $3::jsonb)`,
+      [r.pago, r.city, JSON.stringify({ monto: usd(r.amt), transferencia: r.tr, codigo, intencion: `driver_payout_reversals:${r.id}` })]);
+    return A.alertarEnTx(c, "transfer_reversal_stuck", `driver_payout_reversals:${r.id}`, { monto: r.amt, ciudad: r.city, detalle });
+  });
+  if (al) await A.avisarAlEquipo("transfer_reversal_stuck", { ciudad: r.city, detalle }).catch(() => undefined);
+  return al !== null;
 }
 /* El «sí» de la pasarela: UNA vez, en una transacción, la reversión hecha (la base deja el pago «devuelto») y su auditoría. */
 async function cerrarReversionRepartidor(r: Rv, trr: string): Promise<boolean> {

@@ -43,7 +43,7 @@ const casos = [
   ['consultaDineroRepartidor', 'la reversión vieja sin consulta', RD, '    return (await resolverReversionRepartidor(r.id, { origen: "barrido" })).st === "done";', '    return false;', true],
   ['consultaDineroRepartidor', '«no llegó» con la misma llave', RD, "const u = await db().query(`update leg_charge_refunds set key_n = key_n + 1, key_from = now()", "const u = await db().query(`update leg_charge_refunds set last_error = 'no_llego'", true],
   ['consultaDineroRepartidor', 'la consulta dentro de una transacción', RD, '  const resultado = await K.consultar({ tabla: "driver_payouts"', '  const resultado = await tx(async () => K.consultar({ tabla: "driver_payouts"', true,
-    'objeto: p.acct }, o);\n  const v = await K.veredicto("driver_payouts", id);', 'objeto: p.acct }, o));\n  const v = await K.veredicto("driver_payouts", id);'],
+    'objeto: p.acct }, o, det);\n  const v = await K.veredicto("driver_payouts", id);', 'objeto: p.acct }, o, det));\n  const v = await K.veredicto("driver_payouts", id);'],
   ['consultaDineroRepartidor', 'el barrido pregunta en cada vuelta', RD, '  if (o.origen === "barrido" && !(await K.tocaConsultar("leg_charges", id))) return { resultado: null, quedo: "sigue" };\n', '', true],
   ['consultaDineroRepartidor', 'la retención pendiente de hace días se vuelve a mandar', RD, '      if (ya.estado === "pending" && ya.vieja) throw new Error("vieja");\n', '', true],
   ['consultaDineroRepartidor', 'nadie pregunta por las retenciones sin respuesta', RD, '(x) => resolverCobroTramo(x.id, { origen: "barrido" })', '(x) => Promise.resolve(x.id)', true],

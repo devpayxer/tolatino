@@ -9,6 +9,8 @@ preguntar a Stripe ahora, elegir cuál vale, devolver otra vez, devuelta por fue
   día anterior **objeto por objeto** entre Stripe y nuestro libro: cobros (PaymentIntents) contra los cobros del libro, los de Pro y las verificaciones
   del banco; devoluciones; transferencias a organizadores y sus reversiones; pagos al banco; disputas; y las **retenciones sueltas** (una retención que
   Stripe tiene y el libro no, porque la base falló justo después de retener).
+- Lo transferido a la cuenta de un **repartidor** para su pago cuenta el **día en que Stripe creó la transferencia**, también cuando el servidor la
+  anotó días después (al preguntarle a Stripe por un pago que no contestaba). Los pagos de antes del 6 dic cuentan el día en que el servidor la anotó.
 - Cada día sale con su estado: **CUADRA**, **DIFERENCIAS** (cuántas y cuántas **sin dueño**), **FALLÓ** (Stripe no respondió) o **SIN CORRER**.
   Toca un día para ver sus diferencias: qué es, de qué negocio, el id, lo que dice Stripe y lo que dice el libro.
 - **Una diferencia sin dueño avisa al instante** al equipo de dinero (Admin y Finanzas) y el Inicio dice **«EL DINERO NO CUADRA»** hasta que alguien la
@@ -285,6 +287,8 @@ Míralo en Stripe por el negocio y la fecha y anótalo con «Me hago cargo».
   previous day **object by object** between Stripe and our ledger: charges (PaymentIntents) against the ledger's charges, the Pro ones and the bank
   verifications; refunds; transfers to organizers and their reversals; payouts to the bank; disputes; and **orphan holds** (a hold that Stripe has and the
   ledger does not, because the database failed right after the hold).
+- What is transferred to a **driver**'s account for their payout counts on the **day Stripe created the transfer**, also when the server recorded it days
+  later (when asking Stripe about a payout that did not answer). Payouts from before Dec 6 count on the day the server recorded it.
 - Each day comes out with its status: **BALANCED**, **DIFFERENCES** (how many, and how many **have no owner**), **FAILED** (Stripe did not answer) or **NOT RUN**.
   Tap a day to see its differences: what it is, which business, the id, what Stripe says and what the ledger says.
 - **A difference with no owner alerts the money team at once** (Admin and Finance) and the home screen says **«The money doesn’t balance»** until someone takes

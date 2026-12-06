@@ -82,9 +82,10 @@ async function libro(desde: Date, hasta: Date, ids: { pi: string[]; re: string[]
        -- 9t6 · La transferencia que Stripe hizo de más (decidida en una gateway_review) también está en el libro: con su reversión.
        union all select stripe_id, amount_cents, business_id, city_id, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from gateway_refunds
         where medio = 'reversal' and status <> 'failed' and ((created_at >= $1::timestamptz and created_at < $2::timestamptz) or stripe_id = any($3::text[]))
-       -- 9w-2 · Lo transferido a la cuenta de un repartidor para su pago (driver_payouts).
-       union all select transfer_id, amount_cents, null::text, city_id, to_char(transferred_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from driver_payouts
-        where transfer_id is not null and ((transferred_at >= $1::timestamptz and transferred_at < $2::timestamptz) or transfer_id = any($3::text[]))
+       -- 9w-2 · Lo transferido a la cuenta de un repartidor para su pago (driver_payouts). 9w-12o2 · Del día en que Stripe la creó (stripe_transferred_at,
+       -- 0305); sin ella (las de antes), del día en que el servidor la anotó.
+       union all select transfer_id, amount_cents, null::text, city_id, to_char(coalesce(stripe_transferred_at, transferred_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from driver_payouts
+        where transfer_id is not null and ((coalesce(stripe_transferred_at, transferred_at) >= $1::timestamptz and coalesce(stripe_transferred_at, transferred_at) < $2::timestamptz) or transfer_id = any($3::text[]))
        -- 9w-12n1 · La transferencia que salió de más para un pago a un repartidor («Revertir lo que sobra») también está en el libro, en cualquier estado
        -- de su reversión (existe en Stripe aunque la reversión fallara: esa queda con su alerta transfer_reversal_stuck), y del día en que Stripe la creó.
        union all select transfer_id, amount_cents, null::text, city_id, to_char(coalesce(stripe_created_at, created_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from driver_payout_extra_reversals

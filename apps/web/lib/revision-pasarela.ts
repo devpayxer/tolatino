@@ -362,7 +362,8 @@ export async function revertirVarios(s: Staff, pago: string, nota: string, E2: (
   const d = await tx(async (c): Promise<{ msg: Bi } | { revs: string[] }> => {
     const u = await c.query(`select 1 from driver_payouts where id = $1::bigint and status = 'created' and transfer_id is null for update`, [pago]);
     if (!u.rowCount) return { msg: { es: "Ya lo decidió otra persona del equipo (o el pago ya siguió su camino).", en: "Another team member already decided it (or the payout already went on its way)." } };
-    await c.query(`update driver_payouts set transfer_id = $2 where id = $1::bigint and status = 'created' and transfer_id is null`, [pago, vale.id]);
+    // 9w-12o2 · Con la hora en que Stripe creó la que vale (lo que dijo ESTA consulta): la conciliación la cuenta ese día.
+    await c.query(`update driver_payouts set transfer_id = $2, stripe_transferred_at = $3::timestamptz where id = $1::bigint and status = 'created' and transfer_id is null`, [pago, vale.id, vale.creado ?? null]);
     const revs: string[] = [];
     for (const h of sobra) {
       const g = (await c.query<{ id: string }>(

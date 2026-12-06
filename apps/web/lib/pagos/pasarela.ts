@@ -248,7 +248,8 @@ export const pasarela = {
   /* 6e · La liquidación del martes: transferir lo del organizador desde el saldo de la plataforma a su cuenta conectada (Stripe Transfers),
      con el `transfer_group` del evento. Idempotente por `idem` (la llave de la liquidación de esa fecha: una sola transferencia por fecha,
      también en el simulador). El monto lo decide la base (event_settlements); aquí solo se manda. */
-  async transferir(x: { centavos: number; destino: string; grupo: string; idem: string; meta: Record<string, string> }): Promise<{ ok: boolean; id?: string; codigo?: string }> {
+  /* 9w-12o2 · Con `creado`: cuándo la creó Stripe (su «created»; en el simulador, la fila de sim_transfers), para fechar lo transferido con la hora de Stripe. */
+  async transferir(x: { centavos: number; destino: string; grupo: string; idem: string; meta: Record<string, string> }): Promise<{ ok: boolean; id?: string; codigo?: string; creado?: string | null }> {
     // Una cuenta simulada solo recibe del simulador, y el simulador solo paga a cuentas simuladas.
     if ((modoPago() === "simulador") !== x.destino.startsWith("acct_sim_")) return { ok: false, codigo: "modo" };
     if (modoPago() === "simulador") {
@@ -259,14 +260,15 @@ export const pasarela = {
       if (sim === "sin_saldo") return { ok: false, codigo: "balance_insufficient" };
       const id = `tr_sim_${x.idem}`.slice(0, 200);
       await db().query(`insert into sim_transfers (id, destination, amount_cents, transfer_group, metadata) values ($1, $2, $3, $4, $5::jsonb) on conflict (id) do nothing`, [id, x.destino, x.centavos, x.grupo, JSON.stringify(x.meta)]);
-      const t = (await db().query<{ amount_cents: number; destination: string }>(`select amount_cents, destination from sim_transfers where id = $1`, [id])).rows[0];
+      const t = (await db().query<{ amount_cents: number; destination: string; creado: string | null }>(
+        `select amount_cents, destination, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as creado from sim_transfers where id = $1`, [id])).rows[0];
       // La misma llave con otro monto o destino es un error (como Stripe con Idempotency-Key).
-      return t && t.amount_cents === x.centavos && t.destination === x.destino ? { ok: true, id } : { ok: false, codigo: "idempotency_error" };
+      return t && t.amount_cents === x.centavos && t.destination === x.destino ? { ok: true, id, creado: t.creado } : { ok: false, codigo: "idempotency_error" };
     }
     if (modoPago() === "apagado") return { ok: false, codigo: "apagado" };
     try {
-      const t = await stripe<{ id: string }>("POST", "/v1/transfers", { amount: x.centavos, currency: "usd", destination: x.destino, transfer_group: x.grupo, metadata: x.meta }, { idem: x.idem });
-      return { ok: true, id: t.id };
+      const t = await stripe<{ id: string; created?: number }>("POST", "/v1/transfers", { amount: x.centavos, currency: "usd", destination: x.destino, transfer_group: x.grupo, metadata: x.meta }, { idem: x.idem });
+      return { ok: true, id: t.id, creado: creadoDe(t.created) };
     } catch (e) { return { ok: false, codigo: e instanceof ErrorStripe ? e.codigo ?? e.tipo : "error" }; }
   },
   /* 6e · Revertir (parte de) una transferencia: un ajuste después de pagar que no tiene liquidación siguiente donde descontarse. */
