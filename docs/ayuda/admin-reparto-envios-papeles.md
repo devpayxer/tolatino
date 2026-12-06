@@ -87,7 +87,7 @@ aprobar»; decidir una verificación con «Confianza: aprobar»; retirarla con �
 
 **Qué hace.** En Envíos y Mandao, el botón **Mandaos «Cada semana»** abre la lista de los Mandaos que la gente repite (quién, qué día y ventana, cuándo toca el
 próximo, estado), con filtro Todos / Activos / Pausados / Terminados y «Ver más». **Pausar** o **Terminar** piden «Transacciones: aprobar» y un motivo (3 a 200
-letras); el motivo queda en la auditoría y quien lo pidió ve solo «Pausado por el equipo» o «Terminado por el equipo». Nada se borra. En el detalle de un Mandao,
+letras); el motivo queda en la auditoría. A quien lo pidió no le llega aviso: lo ve pausado o terminado en su pantalla (lo pausado lo puede reanudar). Nada se borra. En el detalle de un Mandao,
 **Calificación del Mandao** dice las estrellas, el repartidor (nombre e inicial) y si hubo comentario (el texto no se muestra). **Mensajes del viaje**, en cada
 tramo, lista las frases fijas que el repartidor mandó (a quién, en qué paso, cuándo): son los intentos que «Nadie recibe» exige. En el 360° del repartidor,
 **Calificación de Mandaos** trae el promedio y las 10 últimas.
@@ -185,7 +185,7 @@ approve»; withdraw it with «Trust: withdraw». Version: Dec 5, 2026._
 
 **What it does.** In Deliveries and errands, **Weekly errands** opens the list of errands people repeat (who, which day and window, when the next one is due, state),
 filtered All / Active / Paused / Ended with «See more». **Pause** or **End** need «Transactions: approve» and a reason (3 to 200 characters); the reason stays in
-the audit log and the requester only sees «Paused by the team» or «Ended by the team». Nothing is deleted. In an errand's detail, **Errand rating** shows the
+the audit log. The requester gets no notice: they see it paused or ended on their screen (a paused one they can resume). Nothing is deleted. In an errand's detail, **Errand rating** shows the
 stars, the driver (name and initial) and whether there was a comment (the text is not shown). **Trip messages**, on each leg, lists the fixed phrases the driver
 sent (to whom, at which step, when): they are the attempts «No one is there» requires. In the driver's 360°, **Errand ratings** has the average and the latest 10.
 
