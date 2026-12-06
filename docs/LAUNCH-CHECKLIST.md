@@ -5663,7 +5663,7 @@ hecha o apagada por su interruptor con la decisión del fundador._
       aplicación de Call Control con destinos SOLO de EE. UU. (sin el Caribe, Canadá, internacional ni números de tarifa especial) y un tope de gasto
       diario. El servidor ya solo puentea a EE. UU. continental (lista blanca de `lib/llamada-puente.ts`, guardián `llamadaSoloEEUU`); el perfil es la
       segunda llave, del lado de Telnyx. Comprobarlo con una llamada real a un número del Caribe (tiene que rechazarse).
-- [ ] **→ 9w-12** · **Llamar en los pedidos de comida y del mercado (9w-6):** esos pedidos no usan tramos (decisión de 0271), así que la llamada con
+- [x] **→ 9w-12 (hecho 6 dic, 9w-12p1)** · **Llamar en los pedidos de comida y del mercado (9w-6):** esos pedidos no usan tramos (decisión de 0271), así que la llamada con
       número oculto hoy cubre solo Envíos y Mandao. Decidir si se extiende (repartidor ↔ cliente del pedido) con las mismas reglas.
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12f)** · **La ayuda de El Compa «Llamar sin ver el número» (9w-6):** `docs/ayuda/` en ES/EN (qué hace, cómo se usa, el mensaje corto si
       se marca sin tocar «Llamar», el tope del viaje y del mes, que no se graba) cuando estén los botones de 9w-7, 9w-10 y 9w-11.
@@ -6200,7 +6200,7 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12j4)** · **El guardián `pruebaConfirmaSoloEnSuBase` no ve parámetros `({…})` (9w-12i3):** extenderlo para que mire también los parámetros desestructurados.
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12j4)** · **Cancelar un Envío de negocio desde el equipo no avisa al negocio (9w-12i4):** agregar el aviso al negocio cuando el equipo cancela.
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12j4)** · **«VIAJES · N» no tiene prueba en navegador (9w-12i4):** el total de 90 días se probó en el servidor, no en pantalla; agregar la prueba de navegador.
-- [ ] **→ 9w-12** · **«Cancelar» del equipo no devuelve lo ya capturado (9w-12i4):** remite a «Devolver al cliente» (el plan decía «cancelar con devolución»); decidir si se junta en una sola acción.
+- [x] **→ 9w-12 (hecho 6 dic, 9w-12p2)** · **«Cancelar» del equipo no devuelve lo ya capturado (9w-12i4):** remite a «Devolver al cliente» (el plan decía «cancelar con devolución»); decidir si se junta en una sola acción.
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12j4)** · **`corridasYCobros` agrega una ventana de 400 días en cada página (9w-12i4):** el cursor es estable, pero el costo crece con los datos; acotar o pre-agregar.
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12k1)** · **El barrido `sinRepartidorDetalle` corre sin candado (9w-12i4):** hoy no afecta a «Volver a buscar»; ponerle candado antes de que otro camino lo llame. — parcial 9w-12j4 (5 dic): candado de sesión en el barrido y en la cancelación del equipo (soltarTramoConCandado); falta: pasar a soltarTramoConCandado los llamadores repartidor-dinero.ts:874 y :1045, mandao-barrido.ts:131 (espera por omisión) y mandao-cliente.ts 416, 448, 832, 942, 1174 y 1221 (con { esperaMs: SOLTAR_ESPERA_WEB_MS }). — hecho en 9w-12k1: todos los llamadores suelta por soltarTramoConCandado.
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12k2)** · **Una vuelta que Stripe no suelta queda `soltar:dejada` (9w-12j1):** «Intentar de nuevo» dice «todavía estamos soltando» hasta que el equipo la resuelva (se puede cancelar gratis); queda con alerta. — hecho en 9w-12k2: el seguimiento distingue «soltando» de «trabada» (el equipo lo revisa).
@@ -6265,7 +6265,13 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
 - [x] **→ 9w-12 (hecho 6 dic, 9w-12o1)** · **Una ida que espera la verificación puede salir pasada su ventana (9w-12n1):** la espera llega a ~30 min; decidir si la ventana se corre o la ida se cancela. — Hecho: la ida retenida corre su ventana (máx. 30 min) y avisa con mandao_ida_corrida; idaCorridaSeAvisa.
 - [ ] **→ 9w-12** · **Retirar las funciones viejas de la llamada (9w-12o1):** retirar llamada_intentar, llamada_intentar_link y llamada_tomar viejas (0273) en un despliegue posterior. Hoy llamada_tomar solo toma intentos sin PIN.
 - [ ] **→ 9w-12** · **Telnyx real contra gather/SSML y STIR/SHAKEN (9w-12o1):** probar gather/SSML y los campos STIR/SHAKEN contra Telnyx real (solo simulador) y la voz Polly Lupe en inglés con `<lang>`.
-- [ ] **→ 9w-12** · **Alerta «resuelta» a secas sobre una reversión pendiente o fallida (9w-12o2):** deja el dinero retenido para siempre; ya pasaba con las pendientes.
-- [ ] **→ 9w-12** · **din9w12n1 atrasa el pago 26 h sin atrasar su created_at (9w-12o2):** y la hora de Stripe queda null en esa prueba.
+- [x] **→ 9w-12 (hecho 6 dic, 9w-12p2)** · **Alerta «resuelta» a secas sobre una reversión pendiente o fallida (9w-12o2):** deja el dinero retenido para siempre; ya pasaba con las pendientes.
+- [x] **→ 9w-12 (hecho 6 dic, 9w-12p2)** · **din9w12n1 atrasa el pago 26 h sin atrasar su created_at (9w-12o2):** y la hora de Stripe queda null en esa prueba.
 - [ ] **→ 9w-12** · **Índice `money_alerts_del_repartidor` de 0300 sin uso (9w-12n2):** borrarlo en una migración posterior.
 - [ ] **→ 9w-12** · **`payout_failed` sobre `driver_payouts:<id>` no entra en el filtro «repartidor» (9w-12n2):** lo decide el producto.
+- [ ] **→ 9w-12** · **Las llamadas de pedidos de comida o mercado no salen en el Super Admin (9w-12p1):** no hay ficha de pedido; hoy solo están en `masked_calls` por `order_id` y en el costo del mes (regla 8: falta el espejo).
+- [ ] **→ 9w-12** · **Devolución de tramo grande sin tope con segunda firma (9w-12p2):** «Cancelar y devolver $X» no tiene un monto a partir del cual pida una segunda persona del equipo.
+- [ ] **→ 9w-12** · **Con «varias» en Stripe y una ya hecha, la reversión o devolución del dinero del repartidor queda retenida sin salida (9w-12p2):** falta «Elegir cuál vale» para ese dinero.
+- [ ] **→ 9w-12** · **`rep9w12j4` «cobros con cursor: lee driver_payouts_instante_dia» cayó una vez (9w-12p2):** el plan eligió otro camino; sola pasa. Posible inestable (en la integración pasó 80 ✓).
+- [ ] **→ 9w-12** · **El e2e del mercado usa un pedido mínimo (9w-12p1):** falta un flujo real completo de mercado con llamada.
+- [ ] **→ 9w-12** · **ES/EN a medias (9w-12p):** la hoja «Confirmar» del equipo (componente compartido) deja «CONFIRMAR», «PLANTILLAS» y «MOTIVO» en español en EN; no es una cadena simple de la pantalla. Los mensajes de `notaAlerta` y `antesDeAMano` ya van en ES/EN (E2); quedan en español los de otras funciones vecinas de `dinero-alertas.ts` y `devolucion-consulta.ts` fuera de esas dos.
