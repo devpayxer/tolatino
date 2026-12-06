@@ -92,6 +92,8 @@ export type ArgsViaje = {
   paso: (a: PasoViaje) => void; navegar: (dir: string) => void; problema: Fn; terminar: Fn; seguir: Fn;
   // 9w-12i1 · Escribir (frase fija) o llamar desde el viaje, y «Nadie en el origen». La frase elegida y los toques; lo demás lo decide la base.
   frase: string | null; setFrase: (k: string | null) => void; escribir: Fn; llamar: (a: string) => void; nadieOrigen: Fn;
+  // 9w-12o1 (B8) · El PIN del último «Llamar» (del servidor): To'Latino lo pide si el número con el que marcas no viene verificado.
+  pinLlamada: string | null;
   // 9w-12k3 (B-2) · «No puedo recogerlo»: el motivo (el mismo campo que «Soltar»), pedirlo, volver y mandarlo.
   negando: boolean; pedirNegar: Fn; cancelarNegar: Fn; negar: Fn;
 };
@@ -135,6 +137,7 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
     if (a.frase) acts.push({ l: E2("Enviar", "Send"), v: "primary", icon: "chat", off: a.pend || v.contacto.quedan === 0, onClick: a.escribir });
     for (const p of v.contacto.llamar) acts.push({ l: LL[p] ?? E2("Llamar", "Call"), v: "secondary", icon: "phone", off: a.pend, onClick: () => a.llamar(p) });
     if (acts.length) B.push({ type: "acts", items: acts });
+    if (a.pinLlamada && v.contacto.llamar.length) B.push({ type: "note", tone: "ink", icon: "phone", t: E2(`PIN de esta llamada: ${a.pinLlamada}. Márcalo si te lo piden al llamar.`, `PIN for this call: ${a.pinLlamada}. Enter it if you're asked when calling.`) });
     if (v.contacto.quedan === 0) B.push({ type: "note", tone: "warn", icon: "chat", t: E2("Ya mandaste los mensajes de este viaje. Llama o usa «Problema».", "You already sent this trip's messages. Call or use \"Problem\".") });
   };
   // «Soltar este viaje» (antes de recoger: aceptado o ya en el lugar, 9w-12m2): el mismo formulario con su motivo y el mismo servidor (soltarTramo).

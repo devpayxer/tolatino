@@ -93,6 +93,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   // Calificar (seguimiento): aquí y no en la vista, para que el aviso que devuelve calificarMandao (la propina no se cobró) sobreviva al toast y al
   // router.refresh(); se limpia al cambiar de Mandao.
   const [est, setEst] = useState(0), [prop, setProp] = useState(0), [conf, setConf] = useState(false), [avisoProp, setAvisoProp] = useState<string | null>(null);
+  // 9w-12o1 (B8) · El PIN del último «Llamar» (lo da el servidor): junto al botón, por si To'Latino lo pide al marcar.
+  const [pinLl, setPinLl] = useState<{ tramo: string; pin: string } | null>(null);
   // 9w-12i2 · «Nadie lo tomó» (la hoja de «Programarlo»: día y hora, como en el paso 4), «Quitar el link» (su confirmación) y el último «no» del dinero.
   const [prog, setProg] = useState<{ dia: string; hora: number } | null>(null), [quitar, setQuitar] = useState(false), [errOtra, setErrOtra] = useState<string | null>(null);
   const V = useVerificacion(es, inicio.pago?.modo, inicio.pago?.pk);
@@ -397,7 +399,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
         {s.repartidor ? <div style={{ ...card(), cursor: "default", padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
           <span style={{ width: 42, height: 42, borderRadius: 14, background: "var(--tl-ds-f1efea)", display: "grid", placeItems: "center", font: `800 13px ${SORA}`, flex: "none" }}>{ini(s.repartidor.nombre)}</span>
           <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "800 15px Manrope,sans-serif" }}>{s.repartidor.nombre}</span>{s.repartidor.vehiculo ? <span style={{ display: "block", marginTop: 2, font: "600 12px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{s.repartidor.vehiculo}</span> : null}</span>
-          {s.llamar && s.tramoId ? <button type="button" aria-label={E2("Llamar", "Call")} onClick={() => start(async () => { const r = await mLlamar(s.tramoId!); if (r.ok) window.location.href = `tel:${r.numero}`; else toast(es ? r.msg.es : r.msg.en); })} style={{ width: 44, height: 44, borderRadius: 14, border: 0, background: "var(--tl-fill)", display: "grid", placeItems: "center", cursor: "pointer" }}><Icon name="phone" size={16} /></button> : null}</div> : null}
+          {s.llamar && s.tramoId && pinLl?.tramo === s.tramoId ? <span data-pin-llamada title={E2(`PIN de esta llamada: ${pinLl.pin}. Márcalo si te lo piden.`, `PIN for this call: ${pinLl.pin}. Enter it if asked.`)}><Tag tone="neutral">{`PIN ${pinLl.pin}`}</Tag></span> : null}
+          {s.llamar && s.tramoId ? <button type="button" aria-label={E2("Llamar", "Call")} onClick={() => start(async () => { const r = await mLlamar(s.tramoId!); if (r.ok) { setPinLl({ tramo: s.tramoId!, pin: r.pin }); toast(E2(`PIN de esta llamada: ${r.pin}. Márcalo si te lo piden.`, `PIN for this call: ${r.pin}. Enter it if asked.`)); window.location.href = `tel:${r.numero}`; } else toast(es ? r.msg.es : r.msg.en); })} style={{ width: 44, height: 44, borderRadius: 14, border: 0, background: "var(--tl-fill)", display: "grid", placeItems: "center", cursor: "pointer" }}><Icon name="phone" size={16} /></button> : null}</div> : null}
         {avisoProp ? <Nota tono="danger">{avisoProp}</Nota> : null}
         {s.linkNo && s.fase !== "esperando" ? <Nota tono="danger">{L(s.linkNo)}</Nota> : null}
         {s.origenLlego && !["entregado", "devuelto", "cancelado"].includes(s.fase) ? <Nota tono="ok">{E2("Le llegó el link a quien entrega: ya puede seguir el envío.", "The link reached the person handing it over: they can follow the delivery now.")}</Nota> : null}

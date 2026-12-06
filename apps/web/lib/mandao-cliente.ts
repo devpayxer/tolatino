@@ -789,6 +789,28 @@ export async function reenviarLink(userId: string, numero: string): Promise<{ ok
 /* 9w-12l1 (B-3; plan §3.6) · «Nadie lo tomó», también a la otra persona y a quien entrega: a cada parte que ya recibió su link de este Mandao (sin link no
    sabe de él: no se le escribe de la nada), una vez por cada vez que el tramo se queda sin repartidor (si ya salió uno después de la última búsqueda, no
    otro). El SMS lo manda mandao-avisos.ts › mandarNadieSms. Nunca lanza. Lo llama el despacho (repartidor-ofertas.ts › nadie). Guardián mandaoNadieALaOtra. */
+/* 9w-12o1 (LAUNCH «Una ida que espera la verificación puede salir pasada su ventana», 9w-12n1) · La ida programada que esperó a que el banco verificara
+   el pago de su vuelta sale con su ventana corrida lo que esperó (despacho_programados, 0304: hasta despacho_espera_corre_max_min, la base lo decide).
+   Aquí solo se avisa a quien lo pidió con la hora nueva (mandao_ida_corrida, una vez por tramo: unaVez y la marca de la base) y se anota avisado. Lo
+   llama el barrido del despacho después de despacho_programados. Nunca lanza; devuelve cuántos avisó. Guardián idaCorridaSeAvisa. */
+export async function avisarIdasCorridas(): Promise<number> {
+  const { avisar } = await import("./avisos");
+  const r = (await db().query<{ tramo: string; quien: string; numero: string; minutos: number; desde: Date; hasta: Date; zona: string }>(
+    `select tramo::text, quien::text, numero, minutos, desde, hasta, zona from despacho_idas_corridas(200)`)).rows;
+  let n = 0;
+  for (const x of r) {
+    const hora = (d: Date, l: "es-US" | "en-US") => new Intl.DateTimeFormat(l, { hour: "numeric", minute: "2-digit", timeZone: x.zona }).format(d);
+    try {
+      await avisar(x.quien, "mandao_ida_corrida", { numero: x.numero, min: x.minutos, desde: { es: hora(x.desde, "es-US"), en: hora(x.desde, "en-US") }, hasta: { es: hora(x.hasta, "es-US"), en: hora(x.hasta, "en-US") } },
+        { href: `/mandao?n=${x.numero}`, ref: ["leg", x.tramo], unaVez: `mdo-ida-corrida:${x.tramo}` });
+      if ((await db().query<{ ok: boolean }>(`select despacho_ida_corrida_avisada($1::bigint) as ok`, [x.tramo])).rows[0]?.ok) n++;
+    } catch (e) {
+      console.error(`[despacho] aviso de la ida corrida ${x.numero}:`, (e as Error)?.message);
+    }
+  }
+  return n;
+}
+
 export async function avisarNadieALaOtra(legId: string): Promise<number> {
   try {
     if (!ID.test(String(legId))) return 0;

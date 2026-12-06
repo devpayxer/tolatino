@@ -57,12 +57,12 @@ export async function lkConfirmar(token: string, d: { calle?: string; apto?: str
   return actuarLink(String(token), disp, { lugar, ventana });
 }
 /* «Llamar» con el número oculto: el teléfono marca el de To'Latino, nunca el del repartidor ni el de quien pidió. */
-export async function lkLlamar(token: string, tramo: string): Promise<{ ok: true; numero: string } | { ok: false; msg: Bi }> {
+export async function lkLlamar(token: string, tramo: string): Promise<{ ok: true; numero: string; pin: string } | { ok: false; msg: Bi }> {
   const disp = await dispositivo(false);
   if (!disp || !TOKEN.test(String(token ?? "")) || !/^\d{1,18}$/.test(String(tramo ?? ""))) return FIN;
   const ip = await conexionLink(), paso = await conexionPasa(ip, true);
   if (paso !== "ok") return { ok: false, msg: ESPERA_CONEXION[paso] };
   if ((await mirarLink(String(token), disp)) !== "suyo") { await conexionFallo(ip); return FIN; }
   const r = await pedirLlamadaDesdeLink(String(token), disp, String(tramo));
-  return r.ok ? { ok: true, numero: r.numero } : r;
+  return r.ok ? { ok: true, numero: r.numero, pin: r.pin } : r;
 }

@@ -88,6 +88,7 @@ async function montarMandao(X) {
     './avisos': { avisar: async (...a) => { AVISOS.push(a); return true; } } });
   // 9w-12l1 · El despacho de verdad (X.D) avisa «nadie lo tomó» a la otra persona con ESTE mandao-cliente (sus SMS caen en SMS).
   if (X.NADIE) X.NADIE.f = (leg) => M.avisarNadieALaOtra(leg);
+  if (X.NADIE) X.NADIE.idas = () => M.avisarIdasCorridas();
   // 9w-12j1 · Las alertas de dinero del barrido del Mandao (retenciones por vencer) se anotan en ALERTAS (una por sujeto, como money_alerts); CERRADAS, las
   // que se cierran solas.
   const ALERTAS = [], CERRADAS = [];

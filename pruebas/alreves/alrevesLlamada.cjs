@@ -151,7 +151,7 @@ async function base() {
     await sinRafaga();
     await L.pedirLlamada({ userId: uIndep }, m3.leg, 'counterpart');
     const ref = `v3:prueba-${randomUUID()}`;
-    let ev = V.eventoSimulado('call.initiated', { call_control_id: ref, direction: 'incoming', from: telInes, to: V.numeroVoz() });
+    let ev = V.eventoSimulado('call.initiated', { call_control_id: ref, direction: 'incoming', from: telInes, to: V.numeroVoz(), shaken_stir_attestation: 'A', shaken_stir_validated: true });
     ok(await L.recibirEventoVoz(ev.cuerpo, ev.firma, ev.hora) === 'ok' && (await llamadas(m3.leg)).at(-1)?.status === 'bridging', 'entra la llamada: tomada y puenteando');
     const id3 = (await llamadas(m3.leg)).at(-1).id;
     ev = V.eventoSimulado('call.answered', { call_control_id: ref, direction: 'incoming', client_state: V.estadoCliente({ k: id3 }) });
@@ -167,7 +167,7 @@ async function base() {
     await sinRafaga();
     await L.pedirLlamada({ userId: uIndep }, m3.leg, 'counterpart');
     const ref3b = `v3:prueba-${randomUUID()}`;
-    ev = V.eventoSimulado('call.initiated', { call_control_id: ref3b, direction: 'incoming', from: telInes, to: V.numeroVoz() });
+    ev = V.eventoSimulado('call.initiated', { call_control_id: ref3b, direction: 'incoming', from: telInes, to: V.numeroVoz(), shaken_stir_attestation: 'A', shaken_stir_validated: true });
     await L.recibirEventoVoz(ev.cuerpo, ev.firma, ev.hora);
     const id3b = (await llamadas(m3.leg)).at(-1).id;
     const reserva = (await v1(`select llamada_costo(coalesce(cfg_int('llamada_max_min'), 10) * 60) as n`)).n;
@@ -185,7 +185,7 @@ async function base() {
     ok(f3.status === 'completed' && f3.d === 40 && f3.c === 1 && (await costoMes()).costo === c3.costo + 1 && (await costoMes()).llamadas === c3.llamadas + 1, `la otra pata colgó normal con 40 s sin su «contestó»: hecha, 40 s, 1 ¢ en el mes (${f3.status}, ${f3.d} s, ${f3.c} ¢)`);
     await L.pedirLlamada({ userId: uIndep }, m3.leg, 'counterpart');
     const ref3c = `v3:prueba-${randomUUID()}`;
-    ev = V.eventoSimulado('call.initiated', { call_control_id: ref3c, direction: 'incoming', from: telInes, to: V.numeroVoz() });
+    ev = V.eventoSimulado('call.initiated', { call_control_id: ref3c, direction: 'incoming', from: telInes, to: V.numeroVoz(), shaken_stir_attestation: 'A', shaken_stir_validated: true });
     await L.recibirEventoVoz(ev.cuerpo, ev.firma, ev.hora);
     const id3c = (await llamadas(m3.leg)).at(-1).id;
     ev = V.eventoSimulado('call.hangup', { call_control_id: `${ref3c}-b`, direction: 'outgoing', client_state: V.estadoCliente({ k: id3c }), hangup_cause: 'timeout',
@@ -472,6 +472,8 @@ async function base() {
 
 // ── B. Los guardianes ──
 const QES = require('../lib/ultima-fn.cjs').archivoUltimaFn('llamada_quien_es');
+// 9w-12o1 · 0304 redefine masked_calls_antes y llamada_barrido (el estado «pin»): sus casos siguen a la última definición.
+const MCA = require('../lib/ultima-fn.cjs').archivoUltimaFn('masked_calls_antes'), BRR = require('../lib/ultima-fn.cjs').archivoUltimaFn('llamada_barrido');
 const MIG = 'packages/db/migrations/0273_llamada_oculta.sql', L = 'apps/web/lib/llamada.ts', V = 'apps/web/lib/voz-proveedor.ts', PU = 'apps/web/lib/llamada-puente.ts',
   CP = 'apps/web/lib/compa/canales-proveedor.ts', RT = 'apps/web/app/api/llamada/route.ts', W = 'apps/web/app/api/llamada/telnyx/route.ts', S = 'apps/web/app/api/llamada/simulador/route.ts',
   TE = 'apps/web/lib/repartidor-terminos.ts', PRL = 'pruebas/lib/llamada-prueba.cjs';
@@ -496,7 +498,7 @@ const casos = [
   ['llamadaSoloConTramoActivo', 'sin la ráfaga', MIG, "  if n >= coalesce(cfg_int('llamada_rafaga_10min'), 4) then raise exception 'llamada: espera'; end if;\n", '', true],
   ['llamadaSoloConTramoActivo', 'al entrar no vuelve a mirar el tramo', MIG, "when not llamada_tramo_activo(st) then 'viaje_terminado' when", 'when', true],
   ['llamadaSoloConTramoActivo', 'el intento vencido puentea', MIG, "  if k.expires_at < clock_timestamp() then\n    update masked_calls set status = 'expired' where masked_calls.id = k.id;\n    perform set_config('tl.llamada', '0', true);\n    return;\n  end if;\n", '', true],
-  ['llamadaSoloConTramoActivo', 'la tabla sin la marca', MIG, "  if current_setting('tl.llamada', true) is distinct from '1' then raise exception 'masked_calls: la cambian sus funciones (llamada_intentar, llamada_tomar, llamada_evento)'; end if;\n", '', true],
+  ['llamadaSoloConTramoActivo', 'la tabla sin la marca', MCA, "  if current_setting('tl.llamada', true) is distinct from '1' then raise exception 'masked_calls: la cambian sus funciones (llamada_intentar, llamada_tomar, llamada_evento)'; end if;\n", '', true],
   ['llamadaSoloConTramoActivo', 'el botón sin el tope del mes', L, 'where l.id = $1::bigint and llamada_tramo_activo(l.status) and flag_en_ciudad(\'reparto.llamada_oculta\', l.city_id) and llamada_bajo_tope()', 'where l.id = $1::bigint and llamada_tramo_activo(l.status) and flag_en_ciudad(\'reparto.llamada_oculta\', l.city_id)', true],
   ['llamadaSoloConTramoActivo', 'otro archivo pide la llamada', TE, ANCLA_TE, extraTE('export const sembrado = () => `select llamada_intentar($1, $2, $3, $4, $5, $6)`;'), true],
   ['llamadaSoloConTramoActivo', 'el código escribe la tabla', TE, ANCLA_TE, extraTE("export const sembrado = () => `update masked_calls set status = 'expired' where id = $1`;"), true],
@@ -504,19 +506,19 @@ const casos = [
   ['llamadaSinNumeros', 'una columna con el teléfono', MIG, '  caller_hash   text check', '  caller_phone  text,\n  caller_hash   text check', true],
   ['llamadaSinNumeros', 'el evento guarda su cuerpo', MIG, "  outcome     text not null check (outcome in ('aplicado', 'ignorado', 'sin_intento', 'rechazada')),", "  payload     jsonb,\n  outcome     text not null check (outcome in ('aplicado', 'ignorado', 'sin_intento', 'rechazada')),", true],
   ['llamadaSinNumeros', 'la llamada sin intento guarda el número', MIG, '  caller_hash  text check', '  caller_phone text,\n  caller_hash  text check', true],
-  ['llamadaSinNumeros', 'la huella de las sin intento no se vacía', MIG, '       u as (update masked_call_unknowns m set caller_hash = null from x where m.id = x.id returning 1)', '       u as (select 1 from x)', true],
+  ['llamadaSinNumeros', 'la huella de las sin intento no se vacía', BRR, '       u as (update masked_call_unknowns m set caller_hash = null from x where m.id = x.id returning 1)', '       u as (select 1 from x)', true],
   ['llamadaSinNumeros', 'una columna añadida con el número', MIG, FIN_MIG, alFinalMig('alter table masked_calls add column if not exists to_number text;'), true],
-  ['llamadaSinNumeros', 'la huella no se vacía', MIG, '       u as (update masked_calls m set caller_hash = null from x where m.id = x.id returning 1)', '       u as (select 1 from x)', true],
+  ['llamadaSinNumeros', 'la huella no se vacía', BRR, '       u as (update masked_calls m set caller_hash = null from x where m.id = x.id returning 1)', '       u as (select 1 from x)', true],
   ['llamadaSinNumeros', 'el evento lleva el número', V, '    id: d.id, tipo: d.event_type, llamada,', '    id: d.id, tipo: d.event_type, de, llamada,', true],
   ['llamadaSinNumeros', 'la huella de cualquier dirección', V, 'const de = direccion === "incoming" ? txt((p as { from?: unknown }).from, 20) : "";', 'const de = txt((p as { from?: unknown }).from, 20);', true],
   ['llamadaSinNumeros', 'el simulador anota el número', V, 'aHuella: o.accion === "transfer" ? huella(o.a) : null,', 'aHuella: o.accion === "transfer" ? o.a : null,', true],
-  ['llamadaSinNumeros', '«Llamar» devuelve el número del otro', L, '    return { ok: true, numero, vence: r.vence };', '    return { ok: true, numero, vence: r.vence, a: params[1] as string };', true],
+  ['llamadaSinNumeros', '«Llamar» devuelve el número del otro', L, '    return { ok: true, numero, vence: r.vence, pin };', '    return { ok: true, numero, vence: r.vence, pin, a: params[1] as string };', true],
   ['llamadaSinNumeros', 'el puente con otro número que el de la base', L, 'ok = await V.comando(e.llamada, { accion: "transfer", a: d.a, ', 'ok = await V.comando(e.llamada, { accion: "transfer", a: d.a ?? e.llamada, ', true],
   ['llamadaSinNumeros', 'llamada.ts lee el teléfono de la otra persona', L, ANCLA_TE, 'const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });\nexport const sembrado = () => `select phone_hash from shipment_parties where id = $1`;', true],
   ['llamadaSinNumeros', 'el número del puente a un registro', PU, '  const t = r?.tel ?? descifrar(r?.enc);\n', '  const t = r?.tel ?? descifrar(r?.enc);\n  console.log("puente", t);\n', true],
   ['llamadaSinNumeros', 'el Super Admin ve la huella', L, 'm.duration_sec as duracion, m.cost_cents as "costoCents", m.end_reason as motivo', 'm.duration_sec as duracion, m.cost_cents as "costoCents", m.end_reason as motivo, m.caller_hash as huella', true],
   ['llamadaSinNumeros', 'a quién puentear de una llamada sin tomar', MIG, "   where m.id = p_id and m.status = 'bridging'\n$$;", '   where m.id = p_id\n$$;', true],
-  ['llamadaSinNumeros', 'la ruta devuelve todo', RT, 'NextResponse.json({ ok: true, numero: r.numero, vence: r.vence })', 'NextResponse.json(r)', true],
+  ['llamadaSinNumeros', 'la ruta devuelve todo', RT, 'NextResponse.json({ ok: true, numero: r.numero, vence: r.vence, pin: r.pin })', 'NextResponse.json(r)', true],
   ['llamadaSinNumeros', 'otro archivo pide el número para puentear', TE, ANCLA_TE, extraTE('export const sembrado = () => `select tel, enc from llamada_destino($1)`;'), true],
   ['llamadaSinNumeros', 'control: otro archivo lee la duración', TE, ANCLA_TE, extraTE('export const sembrado = () => `select duration_sec from masked_calls where id = $1`;'), false],
   ['llamadaSinGrabar', 'una orden de grabar', CP, '  | { accion: "hangup" };', '  | { accion: "hangup" }\n  | { accion: "record_start"; estado: string };', true],

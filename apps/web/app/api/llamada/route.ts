@@ -5,7 +5,8 @@ import { accesoPanel } from "@/lib/panel";
 
 /* 9w-6 · «Llamar» con número oculto (lib/llamada.ts; plan repartidor-envios-mandao.md §5.1). Con la sesión de la persona: el repartidor del tramo, quien
    pidió el Mandao, o alguien activo del negocio del Envío (?negocio=…). GET: a quién puede llamar en ese tramo (vacío = sin botón). POST: deja el intento
-   de 60 s y devuelve SOLO el número de To'Latino que su teléfono marca. Nunca el número de nadie. */
+   de 60 s y devuelve SOLO el número de To'Latino que su teléfono marca y el PIN de ese intento (9w-12o1: se enseña junto a «Llamar»; To'Latino lo pide si
+   el número con el que marca no viene verificado). Nunca el número de nadie. */
 export const dynamic = "force-dynamic";
 const err = (status: number, es: string, en: string) => NextResponse.json({ ok: false, mensaje: { es, en } }, { status });
 /* 9w-12i3 (B3) · Con ?negocio= (o «negocio» en el cuerpo): solo quien tiene en el panel de ESE negocio «Hoy» (ord) o «Entrega» (dlv),
@@ -33,5 +34,5 @@ export async function POST(req: NextRequest) {
   const negocio = await delNegocio(b?.negocio, me.id);
   if (negocio === false) return err(403, "No puedes llamar en este viaje.", "You can't call on this trip.");
   const r = await pedirLlamada({ userId: me.id, negocio }, String(b?.tramo ?? ""), String(b?.a ?? ""));
-  return r.ok ? NextResponse.json({ ok: true, numero: r.numero, vence: r.vence }) : NextResponse.json({ ok: false, mensaje: r.msg }, { status: 400 });
+  return r.ok ? NextResponse.json({ ok: true, numero: r.numero, vence: r.vence, pin: r.pin }) : NextResponse.json({ ok: false, mensaje: r.msg }, { status: 400 });
 }

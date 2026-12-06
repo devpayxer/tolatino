@@ -1,6 +1,6 @@
 # Llamar al repartidor sin ver su número · Call the driver without seeing their number
 
-_Pantallas: To'Latino › Mandao (el seguimiento, botón del teléfono junto al repartidor) y el link que recibe la otra persona (`/envio/…`, el mismo botón). Teléfono. Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
+_Pantallas: To'Latino › Mandao (el seguimiento, botón del teléfono junto al repartidor) y el link que recibe la otra persona (`/envio/…`, el mismo botón). Teléfono. Versión: 6 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 **Llamar** te comunica con el repartidor de tu Mandao o de tu envío **sin que ninguno vea el número del otro**. Tu teléfono marca un número de
@@ -20,8 +20,10 @@ To'Latino y To'Latino conecta la llamada con la otra persona. Nadie recibe un n�
 ## Cómo se usa
 1. Con el viaje activo, toca el botón del teléfono junto al repartidor.
 2. Tu teléfono abre el marcador con el **número de To'Latino** ya escrito. Marca (tienes **60 segundos**; si pasan, toca otra vez el botón).
-3. Se te conecta con el repartidor. La llamada **se corta sola a los 10 minutos**.
-4. Si no contesta, escríbele por la app.
+3. Junto al botón ves un **PIN de 2 dígitos** («PIN 47»), distinto en cada «Llamar». Si al llamar To'Latino te contesta y te pide el PIN, márcalo
+   en el teclado. Si tu compañía telefónica confirma que el número es tuyo, no te lo pide.
+4. Se te conecta con el repartidor. La llamada **se corta sola a los 10 minutos**.
+5. Si no contesta, escríbele por la app.
 
 Tienes que llamar **desde tu propio teléfono**: el de tu cuenta de To'Latino (en Mandao), o el que quien pidió escribió para ti (en el link). Desde
 otro teléfono, la llamada no se reconoce.
@@ -38,6 +40,9 @@ otro teléfono, la llamada no se reconoce.
 | Tu link es de **Compartir** (solo para seguir el envío) | No tiene botón de llamar: solo llaman quien recibe y quien entrega, desde su propio link. |
 | Tu cuenta no tiene un teléfono verificado | «Tu cuenta no tiene un teléfono verificado.» Verifica tu teléfono en tu cuenta. |
 | Llamas por un negocio sin tener «Hoy y pedidos» ni «Entrega» en tu panel | No se puede: por un negocio llaman solo su dueño y quien lleva sus pedidos o su entrega. Pídele al dueño que te dé esa parte en Panel › Tu página › Equipo. |
+| To'Latino contesta y te pide el PIN | Tu compañía no confirmó que el número es tuyo (pasa con algunas compañías y con llamadas por internet). Marca los 2 dígitos que ves junto a «Llamar» y se te conecta. |
+| Marcas un PIN equivocado | «Ese PIN no es. Márcalo otra vez.» Hasta **3 intentos**; después To'Latino cuelga sin conectar. Toca **Llamar** otra vez: trae un PIN nuevo. |
+| No marcas el PIN o cuelgas | La llamada no se conecta. Toca **Llamar** otra vez. |
 | El repartidor no contesta | La llamada termina sin conectar. Escríbele por la app. |
 | El botón no aparece | Llamar está apagado en tu ciudad, el viaje no está activo, o se llegó al **tope de gasto del mes** (hasta el mes siguiente). Siempre quedan los mensajes de la app. |
 | El teléfono del otro lado no es de EE. UU. continental | La llamada no se hace (nunca se marca a otro número). Usa los mensajes de la app. |
@@ -54,6 +59,9 @@ terminado. Abre el viaje, toca **Llamar** y marca otra vez.
 **¿Puedo guardar el número de To'Latino y marcarlo después?** No sirve: solo conecta si tocaste **Llamar** en los últimos 60 segundos.
 
 **¿Cuesta algo llamar?** A ti no. To'Latino paga la llamada y tiene un tope de gasto al mes.
+
+**¿Para qué es el PIN?** Para que nadie se haga pasar por ti. Alguien puede hacer que su llamada parezca venir de tu número; sin el PIN que solo ves
+tú en la app, no se conecta. No se lo des a nadie: dura solo esa llamada.
 
 ## Notas para el equipo: dónde está cada botón hoy
 <!-- solo-equipo -->
@@ -72,6 +80,11 @@ tanto, el repartidor fijo solo tiene «Llamar al negocio» (el teléfono públic
   encendido. Lo pide `/api/llamada` (`accesoPanel` «ord» o «dlv» con la sesión de esa persona, GET y POST), lo vuelve a mirar `papelDe` en `lib/llamada.ts`
   y la base en `llamada_quien_es`, al intentar y otra vez al tomar la llamada (un intento vivo de alguien a quien le quitan esas partes ya no se
   conecta). Guardián `llamadaNegocioConPanel`.
+- **B8 (9w-12o1, 0304):** cada intento nace con un PIN de 2 dígitos del servidor (`nuevoPin`, crypto; en `masked_calls` solo `pin_salt` y `pin_hash`,
+  HMAC con la llave de los datos). Si Telnyx no trae STIR/SHAKEN «A» validado, `llamada_tomar_pin` deja la llamada en «pin» (Transacciones la muestra
+  «ESPERA EL PIN»): se contesta, se pide el PIN (`gather_using_speak`, un intento por orden) y `llamada_pin` decide; mal hasta
+  `llamada_pin_intentos` (Configuración › Repartidor, 3) → «bloqueada: pin_malo». Otros cierres: `colgo_pin`, `pin_tarde`, `pin_sin_marcar` (barrido, 3 min)
+  y `sin_pin` (intento de la app anterior, sin PIN, que entra sin verificar). Guardián `llamadaPinSinVerificar`.
 
 ## English
 
@@ -92,8 +105,10 @@ To'Latino number and To'Latino connects the call to the other person. Nobody get
 ### How to use it
 1. With the trip active, tap the phone button next to the driver.
 2. Your phone opens the dialer with the **To'Latino number** already typed. Dial it (you have **60 seconds**; if they pass, tap the button again).
-3. You are connected to the driver. The call **ends by itself after 10 minutes**.
-4. If they do not answer, message them in the app.
+3. Next to the button you see a **2-digit PIN** («PIN 47»), different on every «Call». If To'Latino answers and asks for the PIN, dial it on the
+   keypad. If your phone company confirms the number is yours, it does not ask.
+4. You are connected to the driver. The call **ends by itself after 10 minutes**.
+5. If they do not answer, message them in the app.
 
 You have to call **from your own phone**: the one on your To'Latino account (in Mandao), or the one the person who ordered typed for you (in the link).
 From another phone the call is not recognized.
@@ -110,6 +125,9 @@ From another phone the call is not recognized.
 | Your link is a **Share** link (only to follow the delivery) | It has no call button: only whoever receives and whoever hands over can call, from their own link. |
 | Your account has no verified phone | "Your account doesn't have a verified phone." Verify your phone in your account. |
 | You call for a business without «Today and orders» or «Delivery» in your panel | It isn't possible: only the owner and whoever handles its orders or delivery call for a business. Ask the owner to give you that part in Panel › Your page › Team. |
+| To'Latino answers and asks for the PIN | Your phone company did not confirm the number is yours (it happens with some carriers and internet calls). Dial the 2 digits you see next to «Call» and you are connected. |
+| You dial a wrong PIN | "That PIN is not right. Enter it again." Up to **3 tries**; then To'Latino hangs up without connecting. Tap **Call** again: it brings a new PIN. |
+| You do not dial the PIN or you hang up | The call does not connect. Tap **Call** again. |
 | The driver does not answer | The call ends without connecting. Message them in the app. |
 | The button does not show | Calling is off in your city, the trip is not active, or the **monthly spending cap** was reached (until next month). The in-app messages are always there. |
 | The phone on the other side is not in the continental US | The call is not placed (it never dials another number). Use the in-app messages. |
@@ -125,3 +143,6 @@ already finished. Open the trip, tap **Call** and dial again.
 **Can I save the To'Latino number and dial it later?** It does not work: it only connects if you tapped **Call** in the last 60 seconds.
 
 **Does calling cost me anything?** Not you. To'Latino pays for the call and has a monthly spending cap.
+
+**What is the PIN for?** So nobody can pretend to be you. Someone can make a call look like it comes from your number; without the PIN only you see
+in the app, it does not connect. Do not give it to anyone: it lasts only that call.

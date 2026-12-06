@@ -29,7 +29,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     ok(JSON.stringify(disp) === JSON.stringify(['requester', 'counterpart']), `Inés ve «Llamar» a quien pidió y a quien entrega (${disp.join(', ')})`);
     ok(JSON.stringify(await L.llamadaDisponible({ userId: pide }, m.leg)) === JSON.stringify(['driver']), 'quien pidió ve «Llamar» al repartidor');
     const i1 = await L.pedirLlamada({ userId: uIndep }, m.leg, 'counterpart');
-    ok(i1.ok && i1.numero === NUM && Object.keys(i1).sort().join() === 'numero,ok,vence', `le sale SOLO el número de To'Latino (${i1.ok ? i1.numero : i1.msg.es}) y hasta cuándo vale`);
+    ok(i1.ok && i1.numero === NUM && Object.keys(i1).sort().join() === 'numero,ok,pin,vence' && /^\d{2}$/.test(i1.pin), `le sale SOLO el número de To'Latino (${i1.ok ? i1.numero : i1.msg.es}), hasta cuándo vale y el PIN de ese intento (9w-12o1)`);
     let antes = V.ordenesSimulador().length;
     const s1 = await L.simularLlamada(telInes, { contesta: true, segundos: 75 });
     const t1 = ordenes(antes).find((x) => x.accion === 'transfer');

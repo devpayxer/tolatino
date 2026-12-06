@@ -108,6 +108,8 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   const [check, setCheck] = useState(false), [fotoV, setFotoV] = useState<string | null>(null), [codV, setCodV] = useState(""), [subV, setSubV] = useState(false);
   const [soltando, setSoltando] = useState(false), [negando, setNegando] = useState(false), [motivoS, setMotivoS] = useState("");
   const [fraseV, setFraseV] = useState<string | null>(null);
+  // 9w-12o1 (B8) · El PIN del último «Llamar» del viaje (lo da el servidor): se enseña junto a los botones, por si To'Latino lo pide al marcar.
+  const [pinV, setPinV] = useState<{ tramo: string; pin: string } | null>(null);
   useEffect(() => { setCheck(false); setFotoV(null); setCodV(""); setSoltando(false); setNegando(false); setMotivoS(""); setFraseV(null); }, [viaje?.id, viaje?.estado]);
   // 8e · La ubicación durante la entrega. Empieza SOLO con el token que da el servidor en el paso que inicia la entrega («Voy por el pedido» o
   // «Recogí»), o al reanudarla si la app se cerró; para al marcar «Entregado» o cuando el servidor ya no tiene la entrega activa. La hoja previa
@@ -312,6 +314,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     const r = await repTramoLlamar(viaje.id, quien).catch(() => null);
     if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
     if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); return; }
+    setPinV({ tramo: viaje.id, pin: r.pin });
     router.refresh();
     window.location.href = `tel:${r.numero}`;
   });
@@ -402,7 +405,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     B.push(...bloquesViaje({ E2, v: viaje, err, pend, enCola: cola.some((c) => c.numero === viaje.id), rechazado: colaNo ? (es ? colaNo.es : colaNo.en) : null, reintentar: reintentarViaje, check, setCheck, fotoId: fotoV, subiendo: subV, tomarFoto: () => fotoRef.current?.click(),
       codigo: codV, setCodigo: setCodV, soltando, motivo: motivoS, setMotivo: setMotivoS, pedirSoltar: () => setSoltando(true), cancelarSoltar: () => { setSoltando(false); setMotivoS(""); }, soltar: soltarViaje, negando, pedirNegar: () => setNegando(true), cancelarNegar: () => { setNegando(false); setMotivoS(""); }, negar: negarViaje,
       paso: pasoViaje, navegar: (dir) => abrirComoLlegar({ dir }), problema: () => router.push("/soporte/reportar"),
-      frase: fraseV, setFrase: setFraseV, escribir: () => { void escribirViaje(); }, llamar: llamarViaje, nadieOrigen: () => { void nadieOrigen(); }, terminar: () => run(() => repConectar(false), E2("Desconectado.", "Offline."), () => router.push("/repartidor")), seguir: () => router.push("/repartidor") }));
+      frase: fraseV, setFrase: setFraseV, escribir: () => { void escribirViaje(); }, llamar: llamarViaje, pinLlamada: pinV?.tramo === viaje.id ? pinV.pin : null, nadieOrigen: () => { void nadieOrigen(); }, terminar: () => run(() => repConectar(false), E2("Desconectado.", "Offline."), () => router.push("/repartidor")), seguir: () => router.push("/repartidor") }));
   } else if (!conApp && !det) {
     // DLV-ONB: entrar al equipo con el código del negocio.
     B.push({ type: "head", eye: "TO'LATINO REPARTIDOR", t: E2(`Hola, ${nombre}`, `Hi, ${nombre}`), s: E2("Para repartir, entra al equipo del negocio con el código que te dio. Usa este mismo teléfono.", "To deliver, join the business team with the code they gave you. Use this same phone.") });

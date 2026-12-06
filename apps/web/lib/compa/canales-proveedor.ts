@@ -192,6 +192,7 @@ export type OrdenVoz =
   | { accion: "reject" }
   | { accion: "transfer"; a: string; limiteSeg: number; estado: string }
   | { accion: "speak"; texto: string; idioma: "es-US" | "en-US"; estado: string }
+  | { accion: "gather_using_speak"; texto: string; estado: string }
   | { accion: "hangup" };
 export function vozTelnyxLista(): boolean {
   return !!(llaveYa("TELNYX_API_KEY") && llaveYa("TELNYX_PUBLIC_KEY") && numeroSms() && /^\d{6,30}$/.test(llaveYa("TELNYX_VOZ_APP") ?? ""));
@@ -203,6 +204,10 @@ function cuerpoVoz(o: OrdenVoz, clave: string): Record<string, unknown> | null {
   if (o.accion === "answer") c.client_state = o.estado;
   if (o.accion === "reject") c.cause = "CALL_REJECTED";
   if (o.accion === "speak") Object.assign(c, { payload: o.texto, voice: o.idioma === "es-US" ? "AWS.Polly.Lupe-Neural" : "AWS.Polly.Joanna-Neural", language: o.idioma, client_state: o.estado });
+  // 9w-12o1 · Pedir el PIN (2 números) cuando el número de quien llama no viene verificado: el mensaje en SSML (español y, dentro, inglés), un solo
+  // intento por orden (el servidor cuenta los intentos: llamada_pin) y solo dígitos. Lo marcado llega en call.gather.ended.
+  if (o.accion === "gather_using_speak") Object.assign(c, { payload: o.texto, payload_type: "ssml", voice: "AWS.Polly.Lupe-Neural", language: "es-US",
+    minimum_digits: 2, maximum_digits: 2, maximum_tries: 1, valid_digits: "0123456789", timeout_millis: 20000, inter_digit_timeout_millis: 5000, client_state: o.estado });
   if (o.accion === "transfer") {
     const de = numeroSms();
     if (!de || !/^\+1\d{10}$/.test(o.a)) return null;
