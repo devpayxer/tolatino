@@ -93,6 +93,13 @@ const casos = [
   ['llamadaPinSinVerificar', 'la pantalla del cliente no enseña el PIN', LR, 'setPin(r.pin);', 'setPin(null);', true],
   ['llamadaPinSinVerificar', 'la pantalla del repartidor no enseña el PIN del pedido', RP, 'setPinP({ pedido: numero, pin: r.pin });', 'setPinP(null);', true],
   ['llamadaPinSinVerificar', 'la ruta de un pedido devuelve todo', RT, 'NextResponse.json({ ok: true, numero: q.numero, vence: q.vence, pin: q.pin })', 'NextResponse.json(q)', true],
+  ['migracionConTope', 'la migración 0306 sin tope de candado aunque su «references operations» bloquea esa tabla', MIG, "set local lock_timeout = '5s';\nset local statement_timeout = '1min';\n", '', true],
+  ['llamadaPinSinVerificar', 'quien llama como repartidor no es el que lleva el pedido', MIG, "d.status = 'active' and d.user_id is not distinct from p_user", "d.status = 'active'", true],
+  ['llamadaPinSinVerificar', 'el cliente puede ser cualquiera', MIG, "when 'customer' then p_user is not null and o.user_id is not distinct from p_user", "when 'customer' then p_user is not null", true],
+  ['llamadaPinSinVerificar', 'un pedido sin confirmar (o ya entregado) cuenta como activo', MIG, "and o.status = 'confirmed' and d.status = 'active')", "and d.status = 'active')", true],
+  ['llamadaPinSinVerificar', 'un repartidor que ya no está activo cuenta como activo', MIG, "and o.status = 'confirmed' and d.status = 'active')", "and o.status = 'confirmed')", true],
+  ['llamadaPinSinVerificar', 'la base da el teléfono de un cliente sin verificar', MIG, "when 'customer' then (select u.phone from operations o join users u on u.id = o.user_id where o.id = m.order_id and u.phone_verified_at is not null)", "when 'customer' then (select u.phone from operations o join users u on u.id = o.user_id where o.id = m.order_id)", true],
+  ['llamadaPinSinVerificar', 'la base da el teléfono de un repartidor sin verificar', MIG, "where o.id = m.order_id and u.phone_verified_at is not null)\n                              when 'customer'", "where o.id = m.order_id)\n                              when 'customer'", true],
   ['llamadaPinSinVerificar', 'control: otro comentario en la migración', MIG, 'la llamada con número oculto se extiende a repartidor ↔ cliente', 'la llamada con número oculto se extiende al repartidor ↔ cliente', false],
 ];
 const correr = (G) => {

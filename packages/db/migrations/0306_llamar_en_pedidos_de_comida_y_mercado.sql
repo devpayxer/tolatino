@@ -10,6 +10,8 @@
 
 -- compatible: la app anterior solo crea intentos de tramo (leg_id y operation_id llenos, sin order_id, sin papel «customer») y esos cumplen todo; las funciones con la misma firma solo agregan la rama de order_id y dejan igual la de tramos.
 begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '1min';
 
 alter table masked_calls add column if not exists order_id bigint references operations (id);
 alter table masked_calls alter column leg_id drop not null;

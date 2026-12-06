@@ -150,17 +150,18 @@ async function parteA() {
 
     console.log('\nA11. La base cuida la forma');
     const mal = async (q, p) => (await X.falla(q, p)) ?? 'pasó';
+    await suelta(`select set_config('tl.llamada', '1', true)`);
     const m1 = await mal(`insert into masked_calls (city_id, order_id, leg_id, operation_id, caller_role, caller_user, callee_role, caller_hash, provider, expires_at, pin_salt, pin_hash)
-      select 'hzl', $1::bigint, (select id from delivery_legs limit 1), (select operation_id from delivery_legs limit 1), 'driver', $2::uuid, 'customer', repeat('a', 64), 'simulador', now(), repeat('a', 32), repeat('b', 64)`, [ped.id, uFijo]);
-    ok(/masked_calls_destino|violates check|tl\.llamada|funciones/.test(m1), `de un pedido Y de un tramo a la vez: no (${m1.slice(0, 70)})`);
+      select 'hzl', $1::bigint, 1::bigint, $1::bigint, 'driver', $2::uuid, 'customer', repeat('a', 64), 'simulador', now(), repeat('a', 32), repeat('b', 64)`, [ped.id, uFijo]);
+    ok(/masked_calls_destino/.test(m1), `de un pedido Y de un tramo a la vez: no (${m1.slice(0, 70)})`);
     await suelta(`select set_config('tl.llamada', '1', true)`);
     const m2 = await mal(`insert into masked_calls (city_id, order_id, caller_role, caller_user, callee_role, caller_hash, provider, expires_at) values ('hzl', $1::bigint, 'driver', $2::uuid, 'customer', repeat('c', 64), 'simulador', now())`, [ped.id, uFijo]);
     ok(/masked_calls_pedido_pin|violates check/.test(m2), `un intento de un pedido sin PIN: no (${m2.slice(0, 70)})`);
     const m3 = await mal(`insert into masked_calls (city_id, order_id, caller_role, caller_user, callee_role, caller_hash, provider, expires_at, pin_salt, pin_hash) values ('hzl', $1::bigint, 'driver', $2::uuid, 'requester', repeat('d', 64), 'simulador', now(), repeat('a', 32), repeat('b', 64))`, [ped.id, uFijo]);
     ok(/masked_calls_pedido_papeles|violates check/.test(m3), `un pedido con el papel de un tramo: no (${m3.slice(0, 70)})`);
-    await suelta(`select set_config('tl.llamada', '0', true)`);
+    await suelta(`select set_config('tl.llamada', '1', true)`);
     const m4b = await mal(`update masked_calls set order_id = $2::bigint where order_id = $1::bigint`, [ped.id, mer.id]);
-    ok(/funciones|no cambian|tl\.llamada/.test(m4b), `a qué pedido pertenece una llamada no se cambia a mano (${m4b.slice(0, 70)})`);
+    ok(/no cambian/.test(m4b), `a qué pedido pertenece una llamada no se cambia a mano (${m4b.slice(0, 70)})`);
     ok((await llamadas('0')).length === 0, 'las llamadas de pedidos no aparecen como llamadas de un tramo');
   } catch (e) {
     ok(false, `se cortó (A): ${e.stack || e.message}`);

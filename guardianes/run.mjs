@@ -14756,6 +14756,9 @@ const guardianes = {
       const f = `${DM}/${x}`, t = sqlSinCuerpos(readFileSync(f, "utf8").replace(/--.*$/gm, ""));
       let primera = null;
       for (const re of PAT) for (const m of t.matchAll(re)) if (grande(m[1].toLowerCase()) && (!primera || m.index < primera.i)) primera = { i: m.index, tabla: m[1].toLowerCase(), orden: m[0].replace(/\s+/g, " ").slice(0, 60) };
+      /* 6 dic (9w-12p1, revisión de Opus): «references <grande>» en un alter table / add column / add constraint también toma candado sobre la tabla referida
+         (SHARE ROW EXCLUSIVE): cuenta como tocarla aunque el alter table sea de otra tabla. */
+      for (const m of t.matchAll(/\breferences\s+(?:public\.)?([a-z_][a-z0-9_]*)/gi)) if (grande(m[1].toLowerCase()) && (!primera || m.index < primera.i)) primera = { i: m.index, tabla: m[1].toLowerCase(), orden: m[0].replace(/\s+/g, " ").slice(0, 60) };
       if (!primera) continue;
       const donde = `toca la tabla grande «${primera.tabla}» («${primera.orden}…»)`;
       const lt = /\bset\s+local\s+lock_timeout\s*(?:=|\bto\b)\s*'?\s*(\d+)\s*([a-z]*)\s*'?/i.exec(t), st = /\bset\s+local\s+statement_timeout\s*(?:=|\bto\b)\s*'?\s*(\d+)\s*([a-z]*)\s*'?/i.exec(t);
@@ -29987,6 +29990,19 @@ const guardianes = {
     if (!/if k\.order_id is not null then[\s\S]*?perform pg_advisory_xact_lock\(hashtext\('llamada:tope'\)\);\n\s+motivo := llamada_pedido_motivo\(k\.order_id, k\.caller_role, k\.callee_role, k\.caller_user, k\.caller_hash\);/.test(tm)
         || !/if k\.order_id is not null then[\s\S]*?perform pg_advisory_xact_lock\(hashtext\('llamada:tope'\)\);\n\s+por := llamada_pedido_motivo\(k\.order_id, k\.caller_role, k\.callee_role, k\.caller_user, k\.caller_hash\);/.test(pn))
       falla(G, MIG, 0, "llamada_tomar_pin y llamada_pin: un intento de un pedido se vuelve a mirar con llamada_pedido_motivo, bajo el candado del tope, antes de puentear");
+    /* 6 dic (revisión de Opus a 9w-12p1) · el cuerpo de las tres funciones donde vive la regla del pedido: leído de la ÚLTIMA definición, igual que llamada_quien_es
+       y llamada_tramo_activo en los tramos. */
+    const qp = ultimaFn("llamada_pedido_quien_es");
+    for (const [re, m] of [[/when 'driver' then p_user is not null and d\.status = 'active' and d\.user_id is not distinct from p_user/, "el repartidor ACTIVO que lleva ese pedido (d.user_id is not distinct from p_user)"],
+      [/when 'customer' then p_user is not null and o\.user_id is not distinct from p_user/, "el cliente es quien lo pidió (o.user_id is not distinct from p_user)"],
+      [/else false end/, "cualquier otro papel, no"]]) if (!re.test(qp)) falla(G, MIG, 0, `llamada_pedido_quien_es: falta ${m}`);
+    const ap = ultimaFn("llamada_pedido_activo");
+    for (const [re, m] of [[/o\.kind in \('order', 'market_order'\)/, "solo pedidos de comida y del mercado"], [/coalesce\(o\.mode, 'pickup'\) = 'delivery'/, "solo con entrega"],
+      [/o\.status = 'confirmed'/, "el pedido «confirmed» (ni pendiente ni entregado)"], [/d\.status = 'active'/, "el repartidor activo"]]) if (!re.test(ap)) falla(G, MIG, 0, `llamada_pedido_activo: falta ${m}`);
+    const dp = ultimaFn("llamada_destino");
+    if (!/when 'driver' then \(select u\.phone from operations o join delivery_drivers d on d\.id = o\.driver_id join users u on u\.id = d\.user_id where o\.id = m\.order_id and u\.phone_verified_at is not null\)/.test(dp)
+        || !/when 'customer' then \(select u\.phone from operations o join users u on u\.id = o\.user_id where o\.id = m\.order_id and u\.phone_verified_at is not null\)/.test(dp))
+      falla(G, MIG, 0, "llamada_destino (rama del pedido): el teléfono del repartidor y del cliente de ESE pedido, solo si está verificado (phone_verified_at)");
     if (!/if \(b\?\.pedido != null\) \{ const q = await pedirLlamadaPedido\(me\.id, String\(b\.pedido\)\); return q\.ok \? NextResponse\.json\(\{ ok: true, numero: q\.numero, vence: q\.vence, pin: q\.pin \}\)/.test(sinComent("apps/web/app/api/llamada/route.ts")))
       falla(G, "apps/web/app/api/llamada/route.ts", 0, "la ruta de «Llamar» en un pedido contesta solo el número de To'Latino, hasta cuándo vale y el PIN de ese intento");
     if (!/masked_calls_pedido_pin check \(order_id is null or pin_hash is not null\)/.test(sql) || !/masked_calls_destino check \(\(order_id is null and leg_id is not null and operation_id is not null\) or \(order_id is not null and leg_id is null and operation_id is null\)\)/.test(sql))
