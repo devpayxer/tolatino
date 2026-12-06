@@ -12,13 +12,28 @@
 //   5. El filtro «repartidor» de las alertas de dinero sale del índice parcial money_alerts_del_repartidor (0300) y trae solo lo suyo.
 //   6. La vuelta cuyo pago el banco pidió verificar y nadie confirmó, con la ida ya aceptada: se cancela sola sin cargo, se avisa una vez y la ida sigue.
 //      Y la verificación confirmada justo al vencer: antes del barrido, nada se cancela; en medio (el barrido ya canceló), lo retenido se suelta igual.
+//      Revisión de 9w-12m1 · Si el proceso muere entre el commit y el aviso, la vuelta siguiente del barrido avisa (la misma llave) y suelta. En (2), dos
+//      barridos a la vez no se pisan la marca.
+//   7. (con datos GUARDADOS y dos conexiones de verdad; lo confirmado se deshace al final) La carrera con quien confirma el pago: si confirmó y tiene la
+//      fila, el barrido espera y no cancela nada; si el barrido tiene la fila, quien confirma espera y lo que retuvo se suelta.
 // Uso: DATABASE_URL=… node pruebas/e2e/din9w12m1.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
 const { Pool } = require(require('path').join(ENT.RAIZ, 'apps/web/node_modules/pg'));
-const { preparar } = require('../lib/envios-prueba.cjs');
+const { preparar, prepararGuardado } = require('../lib/envios-prueba.cjs');
 const { montarMandao } = require('../lib/mandao-prueba.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
 const { candadoCon } = require('../lib/candado-tramo.cjs');
+
+// 7 · Quien confirma el pago, en SU propia conexión (no la del helper, que se deshace): toma la fila del cobro, deja correr «mientras» (el barrido, que
+// tiene que esperarla) y confirma: pending → held, como retenerTramo al volver de la hoja.
+async function confirmaConLaFila(C2, cobroId, confirma, mientras) {
+  await C2.query('begin');
+  await C2.query(`select 1 from leg_charges where id = $1::bigint for update`, [cobroId]);
+  const r = await mientras();
+  await C2.query(confirma, [cobroId]);
+  await C2.query('commit');
+  return r;
+}
 
 let fallas = 0, checks = 0;
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
@@ -109,6 +124,19 @@ const t0 = Date.now();
       `la alerta de uno falla («${(eF ?? '').slice(0, 60)}…»): los demás siguen y la marca se queda en el que falló`);
     await barrer();
     ok((await alertas(`asiento-viejo:${v18.c.id}`)).length === 1 && (await leerMarca()).al_dia === true, 'la vuelta siguiente lo alerta y la marca vuelve a hace 14 días');
+    // Revisión de 9w-12m1 · Dos barridos a la vez: mientras este corría, otro movió la marca (aquí, a hace 15 días). Este no se la pisa.
+    await marca(`now() - interval '20 days'`);
+    const dbB = X.B.db;
+    let otro = 0;
+    X.B.db = () => { const d = dbB(); return { ...d, query: async (q, p) => {
+      if (!otro && /update reparto_barrido_marca set hasta = \$1/.test(q)) { otro = 1; await d.query(`update reparto_barrido_marca set hasta = now() - interval '15 days' where k = 'asiento_viejo'`); }
+      return d.query(q, p); } }; };
+    let eO;
+    try { eO = await barrer(); } finally { X.B.db = dbB; }
+    const m3 = await v1(`select hasta = now() - interval '15 days' as del_otro from reparto_barrido_marca where k = 'asiento_viejo'`);
+    ok(otro === 1 && !eO && m3.del_otro === true, 'dos barridos a la vez: el otro movió la marca mientras este corría y este no se la pisa (solo la mueve si sigue siendo la que leyó)');
+    await barrer();
+    ok((await leerMarca()).al_dia === true, 'y la vuelta siguiente, sola, la lleva a hace 14 días');
 
     console.log('\n3. La propina sin viaje cobrado, a los 7 días');
     const huerfana = async (cents) => {
@@ -262,11 +290,107 @@ const t0 = Date.now();
     try { rc = await M.verificacionVencida(cd.id); } finally { X.B.db = dbM; }
     ok(cruzo === 1 && rc === 'cancelado' && await estado(d1.id) === 'cancelled' && (await cobro(d1.id, 'leg')).status === 'released',
       `«verificar» vencido al pedir con la confirmación en medio: cancelado sin cargo y lo retenido, soltado (${rc}, ${(await cobro(d1.id, 'leg')).status})`);
+    // Revisión de 9w-12m1 · El proceso muere justo después del commit (ni aviso ni suelta): la vuelta queda cancelada con su cobro pendiente. La vuelta
+    // siguiente del barrido lo ve por la nota del cambio de estado, avisa (con la MISMA llave unaVez: nunca dos) y suelta.
+    const rr = await conVuelta('Rita Reentra');
+    await X.D.buscarRepartidor(rr.ida);
+    await X.asignar(rr.ida, otroRep);
+    await verificacion(rr.cv.id, true);
+    const idaR = await estado(rr.ida);   // en marcha (ofrecida o aceptada: otroRep puede llevar ya otra)
+    const nR = AVISOS.length, murio = () => { throw new Error('el proceso murió'); };
+    AVISOS.push = murio;
+    X.B.db = () => ({ query: async () => murio(), connect: async () => murio() });
+    let rR;
+    try { rR = await M.verificacionVencida(rr.cv.id); } finally { X.B.db = dbM; delete AVISOS.push; }
+    const qR1 = await cobro(rr.dos, 'leg');
+    ok(rR === 'vuelta_cancelada' && await estado(rr.dos) === 'cancelled' && qR1.status === 'pending' && AVISOS.length === nR,
+      `el proceso muere tras el commit: la vuelta cancelada, su cobro todavía pendiente y sin aviso (${rR}, ${qR1.status})`);
+    const nPR = PAGOS.length;
+    await K.MB.barrerMandao();
+    const avR = AVISOS.slice(nR).filter((x) => x[1] === 'mandao_vuelta_sin_pago'), qR2 = await cobro(rr.dos, 'leg');
+    ok(avR.length === 1 && avR[0][3]?.unaVez === `mdo-vuelta-verif:${await K.op(rr.numero)}` && qR2.status === 'failed' && PAGOS.slice(nPR).some((p) => p.que === 'soltar' && p.pi === rr.cv.pi)
+      && ['offered', 'accepted'].includes(idaR) && await estado(rr.ida) === idaR, `la vuelta siguiente del barrido avisa (la misma llave) y suelta (${qR2.status}/${qR2.fc}); la ida sigue como estaba (${idaR})`);
+    await K.MB.barrerMandao();
+    ok(AVISOS.slice(nR).filter((x) => x[1] === 'mandao_vuelta_sin_pago').length === 1, 'y después ya no la vuelve a mirar');
   } catch (e) {
     fallas++; console.log(`  ✗ error: ${e?.stack ?? e}`);
   } finally {
     if (pool) await pool.end().catch(() => null);
     if (X) await X.cerrar();
+  }
+  // 7. La carrera con quien confirma el pago (revisión de 9w-12m1): datos GUARDADOS (prepararGuardado; cerrar() deshace lo confirmado) y dos conexiones de
+  // verdad. Quien confirma (retenerTramo › pending → held) no toma el candado del tramo: solo la fila del cobro (for update of c) ordena los dos.
+  let XG = null, C2 = null, C3 = null;
+  try {
+    console.log('\n7. La carrera con quien confirma el pago (dos conexiones, datos guardados)');
+    XG = await prepararGuardado();
+    const { Client } = require(require('path').join(ENT.RAIZ, 'apps/web/node_modules/pg'));
+    C2 = new Client({ connectionString: ENT.DBURL }); await C2.connect();
+    C3 = new Client({ connectionString: ENT.DBURL }); await C3.connect();
+    const KG = await montarMandao(XG);
+    await XG.suelta(`insert into platform_config (key, value) values ('mandao_sms_persona_dia', '50'::jsonb), ('mandao_sms_destino_dia', '10'::jsonb), ('mandao_sms_destino_semana', '30'::jsonb)
+      on conflict (key) do update set value = excluded.value`);
+    const dirG = await KG.casa(XG.pide);
+    const cobroG = async (leg) => XG.v1(`select c.id::text, c.status, c.pi, c.failure_code as fc from leg_charges c where c.leg_id = $1::bigint and c.kind = 'leg' order by c.id desc limit 1`, [leg]);
+    const estadoG = async (leg) => (await XG.v1(`select status from delivery_legs where id = $1::bigint`, [leg])).status;
+    let nG = 0;
+    const vueltaG = async (nombre, drv) => {
+      const c = await KG.contacto(XG.pide, nombre);
+      let n = 0;
+      KG.H.alRetener = async (o) => (o.meta.kind === 'leg' && ++n === 2 ? { ok: true, estado: 'accion', pi: `pi_3ds_${o.idem}` } : null);
+      let r;
+      try { ({ r } = await KG.pedir(XG.pide, KG.base(XG.pide, c, dirG, { vuelta: true }))); } finally { KG.H.alRetener = null; }
+      if (!r.ok) throw new Error(`pedir: ${r.msg.es}`);
+      const [ida, dos] = await KG.legs(r.numero);
+      await XG.D.buscarRepartidor(ida.id);
+      const a = await XG.asignar(ida.id, drv);
+      if (!a.ok) throw new Error(`asignar: ${a.msg?.es}`);
+      const cv = await cobroG(dos.id);
+      await XG.suelta(`insert into payment_actions (pi, base_idem, idem, user_id, city_id, kind, amount_cents, expires_at)
+        select c.pi, 'tramo-' || c.id, 'tramo-' || c.id || '-g' || $2, $3::uuid, 'hzl', 'en_sesion', c.amount_cents, now() - interval '5 minutes' from leg_charges c where c.id = $1::bigint`, [cv.id, String(++nG), XG.pide]);
+      await XG.publicar();
+      return { numero: r.numero, ida: ida.id, dos: dos.id, cv };
+    };
+    const espera = async (pid) => { for (let i = 0; i < 50; i++) {
+      if ((await C3.query(`select 1 from pg_stat_activity where pid = $1 and wait_event_type = 'Lock'`, [pid])).rowCount) return true;
+      await new Promise((r) => setTimeout(r, 100)); } return false; };
+    const CONFIRMA = `update leg_charges set status = 'held', failure_code = null where id = $1::bigint and status = 'pending'`;   // lo que hace retenerTramo al volver de la hoja
+
+    // (a) Quien confirma tiene la fila (Stripe ya dijo que sí): el barrido espera; al confirmar, la vuelta ya no está pendiente y no se cancela nada.
+    const a = await vueltaG('Ana Carrera', XG.otroRep);
+    const { pa, esperoA } = await confirmaConLaFila(C2, a.cv.id, CONFIRMA, async () => {
+      const pa = KG.M.verificacionVencida(a.cv.id);
+      return { pa, esperoA: await espera(XG.C.processID) };
+    });
+    const ra = await pa;
+    const qa = await cobroG(a.dos);
+    ok(esperoA && ra === 'nada' && await estadoG(a.dos) === 'scheduled' && qa.status === 'held' && await estadoG(a.ida) === 'accepted',
+      `confirmada con la fila tomada: el barrido esperó (${esperoA}) y, al soltarla, no canceló nada (${ra}; la vuelta ${await estadoG(a.dos)} con su retención ${qa.status}) — antes la cancelaba con el pago retenido y avisaba «sin cargo»`);
+
+    // (b) El barrido tiene la fila: quien confirma espera hasta su commit; su retención cae sobre la vuelta ya cancelada y se suelta en el acto.
+    const b = await vueltaG('Bea Espera', XG.indep);   // otro repartidor: uno lleva un viaje a la vez
+    const qOrig = XG.C.query, txM = XG.B.tx;
+    let confP = null, confR = null, esperoB = false, una = 0;
+    XG.C.query = function (q, ...r) {
+      const res = qOrig.call(this, q, ...r);
+      if (!confP && typeof q === 'string' && /for update of c/.test(q)) confP = res.then(() => C2.query(CONFIRMA, [b.cv.id]));
+      return res;
+    };
+    // El commit de la transacción de verdad: aquí, publicar() justo al salir de la del barrido (y entonces la confirmación que esperaba sigue).
+    XG.B.tx = async (f) => { const r = await txM(f); if (!una++) { esperoB = await espera(C2.processID); await XG.publicar(); if (confP) confR = await confP; } return r; };
+    let rb;
+    try { rb = await KG.M.verificacionVencida(b.cv.id); } finally { XG.C.query = qOrig; XG.B.tx = txM; }
+    const qb = await cobroG(b.dos);
+    ok(esperoB && confR?.rowCount === 1 && rb === 'vuelta_cancelada' && await estadoG(b.dos) === 'cancelled' && qb.status === 'released' && KG.PAGOS.some((p) => p.que === 'soltar' && p.pi === b.cv.pi),
+      `el barrido con la fila: quien confirma esperó a su commit (${esperoB}) y lo que retuvo sobre la vuelta cancelada se soltó (${rb}, ${qb.status})`);
+    ok(!(await XG.v1(`select count(*)::int as n from leg_charges where leg_id = $1::bigint and status in ('held', 'pending')`, [b.dos])).n && await estadoG(b.ida) === 'accepted',
+      'nada queda retenido de la vuelta cancelada y la ida sigue');
+  } catch (e) {
+    fallas++; console.log(`  ✗ error (7): ${e?.stack ?? e}`);
+  } finally {
+    if (C2) { await C2.query('rollback').catch(() => null); await C2.end().catch(() => null); }
+    if (C3) await C3.end().catch(() => null);
+    if (XG) { try { const r = await XG.cerrar(); ok(true, 'la base quedó como estaba (lo confirmado, deshecho y comparado con la foto)'); } catch (e) { fallas++; console.log(`  ✗ ${e.message}`); } }
   }
   console.log(`\n${checks - fallas}/${checks} comprobaciones · ${fallas} fallas · ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   process.exit(fallas ? 1 : 0);

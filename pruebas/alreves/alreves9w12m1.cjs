@@ -54,6 +54,17 @@ const casos = [
   ['mandaoVueltaSinPagoSeCancela', 'no se avisa a quien pidió', M, 'avisar(r.uid, "mandao_vuelta_sin_pago"', 'void (r.uid, "mandao_vuelta_sin_pago"', true],
   ['mandaoVueltaSinPagoSeCancela', 'falta la plantilla del aviso', MIG, "('mandao_vuelta_sin_pago', 'tx'", "('mandao_vuelta_sin_pag0', 'tx'", true],
   ['mandaoVueltaSinPagoSeCancela', 'control: otra nota del tramo', M, 'El banco pidió verificar el pago de la vuelta y no se confirmó', 'El banco pidió confirmar el pago de la vuelta y no se confirmó', false],
+  // Revisión de 9w-12m1 (Sonnet): la carrera con quien confirma, la marca entre dos barridos y el aviso que se pierde si el proceso muere.
+  ['mandaoVueltaSinPagoSeCancela', 'el cobro pendiente se lee sin tomar su fila (la confirmación en medio deja retenido lo cancelado)', M, "\n        for update of c`, [id, k.op])).rows[0];", "`, [id, k.op])).rows[0];", true],
+  ['mandaoVueltaSinPagoSeCancela', 'tras morir el proceso, la vuelta ya cancelada no vuelve a avisar', M, 'suyo.s === "cancelled" && await porEsto(suyo, NOTA_VUELTA)', 'suyo.s === "cancelled" && false', true],
+  ['mandaoVueltaSinPagoSeCancela', 'tras morir el proceso, el Mandao ya cancelado no vuelve a avisar', M, 'L.every((l) => l.s === "cancelled") && await porEsto(uno, NOTA)', 'L.every((l) => l.s === "cancelled") && false', true],
+  ['mandaoVueltaSinPagoSeCancela', 'la reentrada toma cualquier cancelación por esta (no la de su nota)', M, "e.to_status = 'cancelled' and e.note = $2", "e.to_status = 'cancelled' and $2::text is not null", true],
+  ['mandaoVueltaSinPagoSeCancela', 'el aviso de la vuelta va después de soltar (si muere en medio, se pierde)', M,
+    '    await avisar(r.uid, "mandao_vuelta_sin_pago", { numero: r.numero }, { href: `/mandao?n=${r.numero}`, unaVez: `mdo-vuelta-verif:${r.op}` }).catch(() => undefined);\n    await soltar(r.tramo).catch(() => null);\n    await soltarCobro(id).catch(() => false);',
+    '    await soltar(r.tramo).catch(() => null);\n    await soltarCobro(id).catch(() => false);\n    await avisar(r.uid, "mandao_vuelta_sin_pago", { numero: r.numero }, { href: `/mandao?n=${r.numero}`, unaVez: `mdo-vuelta-verif:${r.op}` }).catch(() => undefined);', true],
+  ['mandaoVueltaSinPagoSeCancela', 'control: la reentrada mira con otro tope', M, "e.note = $2 limit 1`", "e.note = $2 limit 2`", false],
+  ['redDelLibroSinHuecos', 'la marca se guarda sin compararla con la leída (dos barridos a la vez se la pisan)', RD, " and hasta is not distinct from $2::timestamptz`, [marcaHasta, mv.leida]", "`, [marcaHasta]", true],
+  ['redDelLibroSinHuecos', 'la marca leída no se guarda para compararla', RD, "from reparto_barrido_marca m where m.k = 'asiento_viejo') as leida", "from reparto_barrido_marca m where m.k = 'asiento_viejo' limit 0) as leida", true],
 ];
 const correr = (G) => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }

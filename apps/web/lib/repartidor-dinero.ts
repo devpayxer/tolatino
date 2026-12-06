@@ -1121,8 +1121,11 @@ export async function capturasTramoAlLibro(fuera?: import("./barrido-uno").Fallo
   // siguiente recorre todo lo que cruzó mientras tanto (antes eso cruzaba sin alerta). La consulta no crece con el historial: va por el índice
   // leg_charges_por_asentar (captured_at) entre la marca y hace 14 días; la marca avanza hasta donde llegó (o hasta el primer cobro que falló).
   // Las fechas van y vuelven en UTC con microsegundos (ISO: se comparan como texto sin perder nada).
-  const mv = (await db().query<{ desde: string; hasta: string }>(`select to_char(least(coalesce((select m.hasta from reparto_barrido_marca m where m.k = 'asiento_viejo'), now() - interval '16 days'),
-      now() - interval '16 days') at time zone 'UTC', ${ISO_US}) as desde, to_char((now() - interval '14 days') at time zone 'UTC', ${ISO_US}) as hasta`)).rows[0]!;
+  // Revisión de 9w-12m1 · «leida» es la marca tal como se leyó: al final solo se mueve si sigue igual (dos barridos a la vez no se la pisan; el que llega
+  // segundo no salta el cobro que el otro dejó para reintentar). Guardián redDelLibroSinHuecos.
+  const mv = (await db().query<{ desde: string; hasta: string; leida: string | null }>(`select to_char(least(coalesce((select m.hasta from reparto_barrido_marca m where m.k = 'asiento_viejo'), now() - interval '16 days'),
+      now() - interval '16 days') at time zone 'UTC', ${ISO_US}) as desde, to_char((now() - interval '14 days') at time zone 'UTC', ${ISO_US}) as hasta,
+      (select to_char(m.hasta at time zone 'UTC', ${ISO_US}) from reparto_barrido_marca m where m.k = 'asiento_viejo') as leida`)).rows[0]!;
   const viejos = (await db().query<{ id: string; tramo: string; monto: number; ciudad: string; en: string }>(`select c.id::text, c.leg_id::text as tramo, c.driver_cents as monto, c.city_id as ciudad,
             to_char(c.captured_at at time zone 'UTC', ${ISO_US}) as en
       from leg_charges c join delivery_legs l on l.id = c.leg_id
@@ -1138,7 +1141,7 @@ export async function capturasTramoAlLibro(fuera?: import("./barrido-uno").Fallo
         en: `Charge ${x.id} for leg ${x.tramo} was captured more than 14 days ago and the driver's share (${usd(x.monto)}) never reached their ledger: the sweep no longer tries. Check why and, if it applies, add it with an adjustment from their 360°.` } });
     } catch (e) { if (x.en < marcaHasta) marcaHasta = x.en; throw e; }
   });
-  await B.uno("marca asiento viejo", async () => { await db().query(`update reparto_barrido_marca set hasta = $1::timestamptz where k = 'asiento_viejo'`, [marcaHasta]); });
+  await B.uno("marca asiento viejo", async () => { await db().query(`update reparto_barrido_marca set hasta = $1::timestamptz where k = 'asiento_viejo' and hasta is not distinct from $2::timestamptz`, [marcaHasta, mv.leida]); });
   // 9w-12 (revisión 3 de 9w-8, m4) · Lo capturado del VIAJE (o la propina) de un tramo que se canceló no llega solo al libro (asentarSiToca: solo lo de un
   // tramo entregado o devuelto). ¿Se le paga al repartidor que ya recogió, o se le devuelve al cliente? Lo decide una persona: alerta, una vez por cobro.
   const cancelados = (await db().query<{ id: string; tramo: string; monto: number; ciudad: string }>(`select c.id::text, c.leg_id::text as tramo, c.amount_cents as monto, c.city_id as ciudad

@@ -29646,8 +29646,13 @@ const guardianes = {
     if (!/least\(coalesce\(\(select m\.hasta from reparto_barrido_marca m where m\.k = 'asiento_viejo'\), now\(\) - interval '16 days'\),\s*now\(\) - interval '16 days'\)/.test(mv) || !/to_char\(\(now\(\) - interval '14 days'\) at time zone 'UTC', \$\{ISO_US\}\) as hasta/.test(mv))
       falla(G, RD, 0, "asiento-viejo: la franja empieza en la marca de la última vuelta (reparto_barrido_marca) o hace 16 días, lo más viejo, y acaba hace 14 días");
     if (!/let marcaHasta = viejos\.length < 50 \? mv\.hasta : viejos\[viejos\.length - 1\]!\.en;/.test(v) || !/catch \(e\) \{ if \(x\.en < marcaHasta\) marcaHasta = x\.en; throw e; \}/.test(v)
-        || !/update reparto_barrido_marca set hasta = \$1::timestamptz where k = 'asiento_viejo'`, \[marcaHasta\]/.test(v))
+        || !/update reparto_barrido_marca set hasta = \$1::timestamptz where k = 'asiento_viejo'/.test(v))
       falla(G, RD, 0, "asiento-viejo: la marca avanza hasta donde llegó la vuelta (o hasta el primer cobro cuya alerta falló), nunca más allá");
+    // Revisión de 9w-12m1 · Dos barridos a la vez: la marca solo se mueve si sigue siendo la que se leyó (el segundo no pisa al primero ni salta lo que este
+    // dejó para reintentar).
+    if (!/\(select to_char\(m\.hasta at time zone 'UTC', \$\{ISO_US\}\) from reparto_barrido_marca m where m\.k = 'asiento_viejo'\) as leida/.test(mv)
+        || !/where k = 'asiento_viejo' and hasta is not distinct from \$2::timestamptz`, \[marcaHasta, mv\.leida\]/.test(v))
+      falla(G, RD, 0, "asiento-viejo: la marca se mueve solo si sigue siendo la que se leyó (dos barridos a la vez no se la pisan)");
     if (!/create table if not exists reparto_barrido_marca \(/.test(readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).map((x) => readFileSync(`packages/db/migrations/${x}`, "utf8")).join("\n")))
       falla(G, "packages/db/migrations", 0, "falta la tabla reparto_barrido_marca");
     if (!/c\.captured_at < \$2::timestamptz and c\.captured_at >= \$1::timestamptz/.test(v) || !/\[mv\.desde, mv\.hasta\]/.test(v) || !/\(c\.kind in \('cancel', 'return'\) or l\.status in \('delivered', 'returned'\)\)/.test(v)
@@ -29742,6 +29747,19 @@ const guardianes = {
     const est = ie ? ie[1].split(",").map((x) => x.trim().replace(/"/g, "")) : [];
     if (!ie || ["scheduled", "waiting_counterpart", "no_driver", "cancelled", "returning", "returned"].some((x) => est.includes(x)) || !["accepted", "picked_up", "offered"].every((x) => est.includes(x)))
       falla(G, M, 0, "IDA_EN_MARCHA: la ida que ya salió con su dinero (nunca programada, sin repartidor, cancelada ni de vuelta)");
+    // Revisión de 9w-12m1 · La fila del cobro, tomada (quien confirma el pago no toma el candado del tramo); lo ya cancelado por esta causa con el cobro
+    // aún pendiente vuelve a avisar y soltar; y el aviso va antes de soltar (después de soltar, la reentrada ya no lo ve).
+    if (!/and not exists \(select 1 from payment_actions a where a\.base_idem = 'tramo-' \|\| c\.id and a\.expires_at > now\(\) - interval '2 minutes'\)\s+for update of c`, \[id, k\.op\]\)\)\.rows\[0\];/.test(vv))
+      falla(G, M, 0, "verificacionVencida: el cobro pendiente se lee con su fila tomada (for update of c): la confirmación que llega en medio no deja retenido lo cancelado");
+    const iR = vv.indexOf("const porEsto = "), iC = vv.indexOf('if (x.opEstado === "confirmed" && uno && (uno.s === "scheduled"');
+    const re = iR < 0 || iC < iR ? "" : vv.slice(iR, iC);
+    if (!/e\.to_status = 'cancelled' and e\.note = \$2/.test(re) || !/suyo\.s === "cancelled" && await porEsto\(suyo, NOTA_VUELTA\)\) return \{ que: "vuelta_cancelada"/.test(re)
+        || !/L\.every\(\(l\) => l\.s === "cancelled"\) && await porEsto\(uno, NOTA\)\) return \{ que: "cancelado"/.test(re))
+      falla(G, M, 0, "verificacionVencida: lo ya cancelado por la verificación vencida, con el cobro aún pendiente (el proceso murió antes de avisar o soltar), vuelve a avisar y soltar");
+    for (const [k, tpl] of [["vuelta_cancelada", "mandao_vuelta_sin_pago"], ["cancelado", "mandao_cancelado"]]) {
+      const t = vv.slice(vv.indexOf(`if (r.que === "${k}") {`)), iA = t.indexOf(`avisar(r.uid, "${tpl}"`), iSo = t.indexOf("await soltarCobro(id)");
+      if (iA < 0 || iSo < 0 || iA > iSo) falla(G, M, 0, `verificacionVencida (${k}): el aviso va antes de soltar`);
+    }
     const tras = vv.slice(vv.indexOf('if (r.que === "vuelta_cancelada") {'));
     if (!/await soltar\(r\.tramo\)\.catch\(\(\) => null\);\s*await soltarCobro\(id\)\.catch\(\(\) => false\);/.test(tras) || !/avisar\(r\.uid, "mandao_vuelta_sin_pago", \{ numero: r\.numero \}, \{ href: `\/mandao\?n=\$\{r\.numero\}`, unaVez: `mdo-vuelta-verif:\$\{r\.op\}` \}\)/.test(tras))
       falla(G, M, 0, "la vuelta cancelada: se suelta lo suyo y se avisa una vez (mandao_vuelta_sin_pago)");

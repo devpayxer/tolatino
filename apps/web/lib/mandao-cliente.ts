@@ -1155,13 +1155,24 @@ export async function verificacionVencida(cobro: string): Promise<"cancelado" | 
     if (!k) return { que: "nada" };
     const L = (await c.query<{ id: string; seq: number; s: Estado }>(`select id::text, seq, status as s from delivery_legs where operation_id = $1::bigint order by seq for update`, [k.op])).rows;
     // Ya con el candado: el cobro sigue pendiente con su intento y TODAS sus verificaciones vencieron (una viva = la persona todavía puede confirmar).
+    // Revisión de 9w-12m1 · «for update of c»: la fila del cobro queda tomada hasta el commit. Quien confirma el pago (retenerTramo › pending → held) no
+    // toma el candado del tramo: sin esto, la confirmación que llega entre esta lectura y el commit dejaba la vuelta (o el Mandao) cancelada con su pago
+    // retenido y el aviso «sin cargo». Con el candado, la que llegó antes se ve aquí (deja de estar pendiente: no se cancela nada) y la que llega después
+    // espera y la suelta soltarCobro, después del commit. Guardián mandaoVueltaSinPagoSeCancela.
     const x = (await c.query<{ kind: string; uid: string; numero: string; opEstado: string }>(
       `select c.kind, c.payer_user::text as uid, o.number as numero, o.status as "opEstado" from leg_charges c join operations o on o.id = $2::bigint
         where c.id = $1::bigint and c.status = 'pending' and c.pi is not null
           and exists (select 1 from payment_actions a where a.base_idem = 'tramo-' || c.id)
-          and not exists (select 1 from payment_actions a where a.base_idem = 'tramo-' || c.id and a.expires_at > now() - interval '2 minutes')`, [id, k.op])).rows[0];
+          and not exists (select 1 from payment_actions a where a.base_idem = 'tramo-' || c.id and a.expires_at > now() - interval '2 minutes')
+        for update of c`, [id, k.op])).rows[0];
     if (!x) return { que: "nada" };
     const uno = L.find((l) => l.seq === 1), suyo = L.find((l) => l.id === k.leg);
+    // Revisión de 9w-12m1 · Ya cancelado por ESTA causa (la nota del cambio de estado) y el cobro todavía pendiente: el proceso murió entre el commit y el
+    // aviso o la suelta. Se vuelve a avisar (unaVez: nunca dos veces) y a soltar.
+    const porEsto = async (t: { id: string } | undefined, nota: string) => !!t
+      && !!(await c.query(`select 1 from delivery_leg_events e where e.leg_id = $1::bigint and e.to_status = 'cancelled' and e.note = $2 limit 1`, [t.id, nota])).rowCount;
+    if (x.kind === "leg" && suyo?.seq === 2 && suyo.s === "cancelled" && await porEsto(suyo, NOTA_VUELTA)) return { que: "vuelta_cancelada", tramo: suyo.id, op: k.op, uid: x.uid, numero: x.numero };
+    if (uno?.s === "cancelled" && L.every((l) => l.s === "cancelled") && await porEsto(uno, NOTA)) return { que: "cancelado", tramos: L.map((t) => t.id), op: k.op, uid: x.uid, numero: x.numero };
     if (x.opEstado === "confirmed" && uno && (uno.s === "scheduled" || uno.s === "waiting_counterpart") && L.every((l) => l.s === "scheduled" || l.s === "waiting_counterpart" || l.s === "cancelled")) {
       for (const t of L) {
         // Cancelar la ida cancela sola la vuelta programada (el trigger de 0270): se vuelve a mirar cada una.
@@ -1185,12 +1196,13 @@ export async function verificacionVencida(cobro: string): Promise<"cancelado" | 
     return { que: "soltado" };
   });
   if (r.que === "nada") return "nada";
+  // Revisión de 9w-12m1 · El aviso va ANTES de soltar: mientras el cobro siga pendiente, la reentrada (arriba) lo repite; después de soltar ya no se ve.
   if (r.que === "cancelado") {
-    for (const t of r.tramos) await soltar(t).catch(() => null);
-    await soltarCobro(id).catch(() => false);
     const { avisar } = await import("./avisos");
     await avisar(r.uid, "mandao_cancelado", { numero: r.numero, cargo: { es: "No se te cobró nada: tu banco pidió confirmar el pago y no se confirmó a tiempo. Pídelo otra vez.",
       en: "You were not charged: your bank asked to confirm the payment and it wasn't confirmed in time. Order it again." } }, { href: `/mandao?n=${r.numero}`, unaVez: `mdo-verif:${r.op}` }).catch(() => undefined);
+    for (const t of r.tramos) await soltar(t).catch(() => null);
+    await soltarCobro(id).catch(() => false);
     return "cancelado";
   }
   if (r.que === "sin_repartidor") {
@@ -1199,10 +1211,10 @@ export async function verificacionVencida(cobro: string): Promise<"cancelado" | 
     return "sin_repartidor";
   }
   if (r.que === "vuelta_cancelada") {
-    await soltar(r.tramo).catch(() => null);
-    await soltarCobro(id).catch(() => false);
     const { avisar } = await import("./avisos");
     await avisar(r.uid, "mandao_vuelta_sin_pago", { numero: r.numero }, { href: `/mandao?n=${r.numero}`, unaVez: `mdo-vuelta-verif:${r.op}` }).catch(() => undefined);
+    await soltar(r.tramo).catch(() => null);
+    await soltarCobro(id).catch(() => false);
     return "vuelta_cancelada";
   }
   await soltarCobro(id).catch(() => false);
