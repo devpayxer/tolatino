@@ -80,6 +80,12 @@ Capturas: `/tmp/claude-0/s/238065959215/scratchpad/capturas/9w12n1/` (Super Admi
 3. Decisión: el índice viejo (`money_alerts_del_repartidor`, 0300) no se borra aún; queda en LAUNCH.
 Lo escribieron Opus (n1) y Sonnet (n2); juntado por Sonnet.
 
+## 9w-12o (6 dic) — Llamada con PIN, ida retenida y reversión definitiva: decisiones tomadas por ti
+Capturas: `/tmp/claude-0/s/238065959215/scratchpad/capturas/9w12o1/`.
+1. El PIN se pide solo si la llamada no trae STIR/SHAKEN «A»; 2 dígitos y 3 intentos, con un 3 % de acierto por intento vivo. Si se quiere más margen, 3-4 dígitos o 2 intentos.
+2. La ida retenida corre su ventana (máx. 30 min) en vez de cancelarse, con el aviso nuevo `mandao_ida_corrida`.
+3. Un «no» definitivo de Stripe al revertir es solo un 4xx con amount_too_large, balance_insufficient o insufficient_funds. Queda fallida con su alerta; lo retenido se queda hasta que el equipo use «Resolver a mano», que ahora vale sobre una reversión fallida. Si la consulta la encuentra hecha, se cierra sola.
+
 ## 9w-12m (6 dic) — Dinero del reparto y Mandao: lo que mirar en pantalla
 Capturas: `/tmp/claude-0/s/238065959215/scratchpad/capturas/9w12m2/`.
 1. Aviso nuevo «vuelta cancelada sin cargo» (plantilla `mandao_vuelta_sin_pago`): le llega a quien pidió el Mandao cuando la vuelta se cancela y no se le cobra nada.

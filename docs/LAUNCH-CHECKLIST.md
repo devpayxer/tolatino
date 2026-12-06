@@ -6170,10 +6170,10 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
       con `COMUN` (`:536-540`): a cualquiera que reciba el link de seguir le salen los nombres cortos y las calles (sin número) de las dos partes, y
       el `cobro` del trabajo (`charge_cents`). El plan §5.3 dice «no muestra la dirección del otro». Arreglo: con `k.role = 'follow'`, sin `calle` ni
       `cobro`, solo los pasos, el repartidor y la ventana.
-- [ ] **→ 9w-12** · **La llamada se toma solo por el número de quien llama (revisión de seguridad 9w-12, B8):** PLAUSIBLE · `llamada_tomar`
+- [x] **→ 9w-12 (hecho 6 dic, 9w-12o1)** · **La llamada se toma solo por el número de quien llama (revisión de seguridad 9w-12, B8):** PLAUSIBLE · `llamada_tomar`
       (0273:329-354) busca el intento vivo por la huella del número entrante (60 s). Alguien que falsifica el número de la otra parte dentro de esa
       ventana se conecta con el repartidor. Es lo mismo que en Uber y Lyft. Arreglo, si se quiere: un PIN de 2 dígitos por intento (IVR) cuando el
-      número viene sin verificación (STIR/SHAKEN «C»).
+      número viene sin verificación (STIR/SHAKEN «C»). — Hecho: la llamada sin STIR/SHAKEN «A» se puentea solo con un PIN de 2 dígitos (3 intentos) que da el servidor; llamadaPinSinVerificar + al revés 9w12o1 + lla9w12o1.
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12i3)** · **Una sola persona sube saldos sin tope del día (revisión de seguridad 9w-12, B9):** VERIFICADO (es una decisión) ·
       `app/admin/acciones-reparto.ts:42-53` → `asientoDelEquipo` (`repartidor-dinero.ts`): con `tx:aprobar`, ajustes positivos de hasta $1,000 cada
       uno y sin tope de cuántos. Queda auditado, pero sin segunda firma. Arreglo: un tope por persona del equipo y por día, y por encima la aprobación
@@ -6260,8 +6260,12 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
 - [x] **→ 9w-12 (hecho 6 dic, 9w-12n1)** · **El despacho puede arrancar una ida programada con la verificación de su vuelta pendiente (9w-12m1):** la vuelta no está verificada todavía y la ida ya sale a buscar; decidir si espera. Cerrado en 9w-12n1: si la verificación de la vuelta vence, se cancela solo la vuelta y la ida sale sola.
 - [x] **→ 9w-12 (hecho 6 dic, 9w-12n2)** · **Las alertas `gateway_review` «driver_payouts:» no salen en el filtro «repartidor» (9w-12m1):** el filtro no las reconoce; solo se ven sin filtro. Cerrado en 9w-12n2: «repartidor» las incluye (alerta ligada al pago; migración 0303, guardián y prueba al revés).
 
-- [ ] **→ 9w-12** · **`driver_payouts.transferred_at` con la hora del servidor (9w-12n1):** `transferred_at = now()` fecha la transferencia que vale con la hora del servidor y no con la de Stripe; también al cerrar por consulta.
-- [ ] **→ 9w-12** · **`ejecutarReversionRepartidor` reintenta con la misma llave aunque el error sea definitivo (9w-12n1):** no paga dos veces y la alerta sale a los 5 intentos, pero darla por fallida cambia lo retenido.
-- [ ] **→ 9w-12** · **Una ida que espera la verificación puede salir pasada su ventana (9w-12n1):** la espera llega a ~30 min; decidir si la ventana se corre o la ida se cancela.
+- [x] **→ 9w-12 (hecho 6 dic, 9w-12o2)** · **`driver_payouts.transferred_at` con la hora del servidor (9w-12n1):** `transferred_at = now()` fecha la transferencia que vale con la hora del servidor y no con la de Stripe; también al cerrar por consulta. — Hecho: se fecha con el «created» de Stripe, también al cerrar por consulta (0305); transferenciaConFechaStripe + din9w12o2.
+- [x] **→ 9w-12 (hecho 6 dic, 9w-12o2)** · **`ejecutarReversionRepartidor` reintenta con la misma llave aunque el error sea definitivo (9w-12n1):** no paga dos veces y la alerta sale a los 5 intentos, pero darla por fallida cambia lo retenido. — Hecho: un 4xx definitivo (amount_too_large, balance_insufficient, insufficient_funds) deja la reversión fallida con su alerta; reversionRepartidorDefinitiva.
+- [x] **→ 9w-12 (hecho 6 dic, 9w-12o1)** · **Una ida que espera la verificación puede salir pasada su ventana (9w-12n1):** la espera llega a ~30 min; decidir si la ventana se corre o la ida se cancela. — Hecho: la ida retenida corre su ventana (máx. 30 min) y avisa con mandao_ida_corrida; idaCorridaSeAvisa.
+- [ ] **→ 9w-12** · **Retirar las funciones viejas de la llamada (9w-12o1):** retirar llamada_intentar, llamada_intentar_link y llamada_tomar viejas (0273) en un despliegue posterior. Hoy llamada_tomar solo toma intentos sin PIN.
+- [ ] **→ 9w-12** · **Telnyx real contra gather/SSML y STIR/SHAKEN (9w-12o1):** probar gather/SSML y los campos STIR/SHAKEN contra Telnyx real (solo simulador) y la voz Polly Lupe en inglés con `<lang>`.
+- [ ] **→ 9w-12** · **Alerta «resuelta» a secas sobre una reversión pendiente o fallida (9w-12o2):** deja el dinero retenido para siempre; ya pasaba con las pendientes.
+- [ ] **→ 9w-12** · **din9w12n1 atrasa el pago 26 h sin atrasar su created_at (9w-12o2):** y la hora de Stripe queda null en esa prueba.
 - [ ] **→ 9w-12** · **Índice `money_alerts_del_repartidor` de 0300 sin uso (9w-12n2):** borrarlo en una migración posterior.
 - [ ] **→ 9w-12** · **`payout_failed` sobre `driver_payouts:<id>` no entra en el filtro «repartidor» (9w-12n2):** lo decide el producto.
