@@ -18,6 +18,12 @@ async function quien() {
   return yo();
 }
 const SIN = no("Entra para seguir.", "Sign in to continue.");
+/* 9w-12l1 (C-9) · Las acciones que tocan la tarjeta, el SMS o el Mandao («Intentar de nuevo», «Programarlo», «Cancelar», «Calificar», «Reenviar link»):
+   hasta ACCION_MIN por persona en un minuto, compartido entre procesos (topes.ts; la clave es la huella, nunca el dato). El tope de fondo de «otra vez» lo
+   cuenta la base (0299 › mandao_otra_vez_anotar). Guardián mandaoOtraVezConTope. */
+const ACCION_MIN = 10;
+const MUCHAS = no("Muchos intentos seguidos. Espera un minuto.", "Too many tries in a row. Wait a minute.");
+const cabe = (userId: string) => dentroDelTope("mandao_cotizar", `accion:${userId}`, ACCION_MIN);
 const PROP = (c: unknown) => { const n = Number(c); return Number.isInteger(n) && n >= 0 && n <= 20000 ? n : 0; };
 
 async function borrador(userId: string, e: Entrada): Promise<{ ok: true; b: BorradorMandao } | { ok: false; msg: Bi }> {
@@ -78,6 +84,7 @@ export async function mPedir(e: Entrada): Promise<Pedido> {
 export async function mCancelar(numero: string, cargoVistoCents: number): Promise<{ ok: true; msg: Bi } | { ok: false; msg: Bi }> {
   const u = await quien();
   if (!u) return SIN;
+  if (!(await cabe(u.id))) return MUCHAS;
   if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
   const r = await cancelarMandao(u.id, numero, Number(cargoVistoCents) || 0, uuid());
   if (!r.ok) return { ok: false, msg: r.cargoCents != null ? { es: "El cargo cambió: míralo y vuelve a tocar.", en: "The charge changed: take a look and tap again." } : r.msg };
@@ -86,6 +93,7 @@ export async function mCancelar(numero: string, cargoVistoCents: number): Promis
 export async function mCalificar(numero: string, estrellas: number, propinaCents: number): Promise<{ ok: true; aviso?: Bi } | { ok: false; msg: Bi }> {
   const u = await quien();
   if (!u) return SIN;
+  if (!(await cabe(u.id))) return MUCHAS;
   if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
   const r = await calificarMandao(u.id, numero, { estrellas: Math.trunc(Number(estrellas)), propinaCents: PROP(propinaCents), llave: uuid() });
   return r.ok ? { ok: true, ...(r.aviso ? { aviso: r.aviso } : {}) } : r;
@@ -106,6 +114,7 @@ export async function mRepetirSemana(numero: string): Promise<{ ok: true } | { o
 export async function mReenviar(numero: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
   const u = await quien();
   if (!u) return SIN;
+  if (!(await cabe(u.id))) return MUCHAS;
   if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
   return mandarLink(u.id, numero);
 }
@@ -116,12 +125,14 @@ const otra = (r: OtraVez): Otra => (r.ok ? { ok: true, ...(r.verificar ? { verif
 export async function mReintentar(numero: string, precioVistoCents: number): Promise<Otra> {
   const u = await quien();
   if (!u) return SIN;
+  if (!(await cabe(u.id))) return MUCHAS;
   if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
   return otra(await reintentarMandao(u.id, numero, Math.trunc(Number(precioVistoCents))));
 }
 export async function mProgramar(numero: string, dia: string, hora: number, precioVistoCents: number): Promise<Otra> {
   const u = await quien();
   if (!u) return SIN;
+  if (!(await cabe(u.id))) return MUCHAS;
   if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
   // Revisión de 9w-12j1 · El largo de la ventana lo pone el servidor con su tope de Configuración (el mismo que la hoja enseña).
   const v = ventanaISO(String(dia ?? ""), Math.trunc(Number(hora)), await ventanaProgramarMin());

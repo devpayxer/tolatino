@@ -13,7 +13,7 @@ import { esHttps } from "@/lib/cookie-segura";
    20 por minuto) no suma escaneos: el tope compartido mira una huella de la dirección que nunca se guarda. Un código que no existe o se retiró lleva al Inicio. */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ code: string }> }) {
   const { code } = await params, c = decodeURIComponent(code ?? "").toUpperCase();
-  const ip = (req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "").slice(0, 64);
+  const ip = (req.headers.get("x-real-ip") || "").slice(0, 64);
   const contar = CODIGO.test(c) ? await dentroDelTope("qr", huella(`${ip}|${c}`), 20) : false;
   const r = await escanear(c, req.headers.get("user-agent"), contar);
   const res = irA(r.destino, 302);

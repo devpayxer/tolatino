@@ -8,7 +8,7 @@ import { dentroDelTope } from "@/lib/topes";
    cuándo (texto: null). Nunca quién editó ni su motivo. Tope por conexión (lib/topes.ts). */
 export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
-  const ip = req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "?";
+  const ip = req.headers.get("x-real-ip") || "?";
   if (!(await dentroDelTope("ayuda_ediciones", /^[0-9a-fA-F:.]{2,45}$/.test(ip) ? ip : "?", 30))) return new NextResponse(null, { status: 429, headers: { "cache-control": "no-store" } });
   return NextResponse.json({ ediciones: await edicionesVivas() }, { headers: { "cache-control": "no-store" } });
 }

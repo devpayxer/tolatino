@@ -1,7 +1,6 @@
 "use server";
 /* El viaje del cliente: cancelar (con la regla de 24 h), aceptar la otra salida o «No me sirve». El servidor decide. */
-import { mismoOrigen, yo } from "@/lib/cuenta";
-import { headers } from "next/headers";
+import { ipCliente, mismoOrigen, yo } from "@/lib/cuenta";
 import { aceptarPrecio, rechazarPrecio } from "@/lib/envios";
 import { viajeCliente } from "@/lib/viajes";
 
@@ -20,6 +19,8 @@ export async function precioAccion(numero: string, que: "aceptar" | "no", versio
   if (!u) return { ok: false as const, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
   if (que === "no") return rechazarPrecio(u.id, String(numero ?? ""));
   if (que !== "aceptar") return { ok: false as const, msg: { es: "No se pudo.", en: "Could not do it." } };
-  const h = await headers(), ip = (h.get("x-forwarded-for") ?? "").split(",")[0]!.trim() || h.get("x-real-ip");
+  // 9w-12l1 (LAUNCH «IP de aceptación falsificable») · La IP que queda con la aceptación es la que puso nginx (X-Real-IP, por ipCliente), nunca la que
+  // manda quien pide en X-Forwarded-For. Guardián ipSoloDeNginx.
+  const ip = await ipCliente();
   return aceptarPrecio(u.id, String(numero ?? ""), Number(version), pm == null ? null : String(pm), ip, String(clave ?? ""));
 }

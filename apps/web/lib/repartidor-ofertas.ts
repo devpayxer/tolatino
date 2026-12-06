@@ -585,6 +585,9 @@ export async function barrerDespacho(): Promise<number> {
     const ret = d.quedan > 0, v = x.vuelta === true;
     if (x.biz) await avisarNegocio(x.biz, v && ret ? "biz_env_nadie_vuelta_retenido" : v ? "biz_env_nadie_vuelta" : ret ? "biz_env_nadie_retenido" : "biz_env_nadie", { num: x.num }, { href: `/panel/${x.biz}/hoy`, ref: ["leg", x.leg], unaVez: `env_nadie:${x.leg}` });
     else await avisar(x.uid, v && ret ? "env_nadie_vuelta_retenido" : v ? "env_nadie_vuelta" : ret ? "env_nadie_retenido" : "env_nadie", { num: x.num }, { href: "/avisos", ref: ["leg", x.leg], unaVez: `env_nadie:${x.leg}` });
+    // 9w-12l1 (B-3; plan §3.6 «se avisa a quien pidió y a la otra persona») · De un Mandao, también a la otra persona y a quien entrega (por SMS, una vez por
+    // cada «nadie lo tomó»; nunca lanza). Guardián mandaoNadieALaOtra.
+    if (!x.biz && /^MD-/.test(x.num)) await import("./mandao-cliente").then((m) => m.avisarNadieALaOtra(x.leg)).catch((e) => console.error(`[despacho] nadie, aviso del Mandao ${x.num}:`, (e as Error)?.message));
   };
   const ES_VUELTA = (id: string) => `(select l2.seq > 1 and exists (select 1 from delivery_legs p where p.operation_id = l2.operation_id and p.seq < l2.seq and p.status = 'delivered') from delivery_legs l2 where l2.id = ${id} limit 1) as vuelta`;
   const DE_QUIEN = `join shipments s on s.operation_id = x.operation_id join operations o on o.id = x.operation_id`;

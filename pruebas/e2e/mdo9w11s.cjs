@@ -29,6 +29,10 @@ const t0 = Date.now();
     const K = await montarMandao(X);
     const { M, E, PAGOS, SMS, casa, contacto, base, pedir, legs, cobros, capturar } = K;
     const dir = await casa(pide);
+    // 9w-12l1 (B-1) · Cada Mandao manda SU link por SMS (antes solo con «la pone la otra persona»): esta prueba pide varios Mandaos a las mismas personas
+    // en el día y no prueba los topes de SMS (son de mdo9w12h2 y mdo9w12l1): se suben a su máximo de Configuración.
+    await X.suelta(`insert into platform_config (key, value) values ('mandao_sms_persona_dia', '50'::jsonb), ('mandao_sms_destino_dia', '10'::jsonb), ('mandao_sms_destino_semana', '30'::jsonb)
+      on conflict (key) do update set value = excluded.value`);
 
     console.log('\n1. Tu gente');
     const rosa = await contacto(pide, 'Rosa Gómez');
@@ -113,9 +117,10 @@ const t0 = Date.now();
     ok(cs.some((c) => c.id === m4.cadaSemana && c.estado === 'active'), '«Tus Mandaos»: cada semana');
     ok((await M.quitarCadaSemana(pide, m4.cadaSemana)).ok && !(await M.tusMandaos(pide)).cadaSemana.some((c) => c.id === m4.cadaSemana), 'quitar «cada semana»');
     const nora = await contacto(pide, 'Nora Ruiz', null);
+    const sms5 = SMS.length;   // 9w-12l1 · los Mandaos de arriba ya mandaron su link (cada Mandao manda el suyo)
     const { cot: c5, r: m5 } = await pedir(pide, base(pide, nora, dir, { direccion: 'laPone' }));
     ok(c5.ok && c5.cot.sinPrecio && m5.ok && m5.estado === 'esperando' && m5.totalCents === 0, 'sin dirección todavía: sin precio, esperando a Nora');
-    ok(SMS.length === 1 && SMS[0].tpl === 'mandao_link' && /^\+1570555\d{4}$/.test(SMS[0].tel) && /Míralo aquí: https?:\/\/[^ ]+\/envio\/[A-Za-z0-9_-]{22}/.test(SMS[0].texto), 'salió su SMS con el link (plantilla mandao_link, al teléfono de Nora)');
+    ok(SMS.length === sms5 + 1 && SMS[sms5].tpl === 'mandao_link' && /^\+1570555\d{4}$/.test(SMS[sms5].tel) && /Míralo aquí: https?:\/\/[^ ]+\/envio\/[A-Za-z0-9_-]{22}/.test(SMS[sms5].texto), 'salió su SMS con el link (plantilla mandao_link, al teléfono de Nora)');
     ok((await cobros(m5.numero)).length === 0, 'nada retenido hasta que ponga su dirección');
     const tok = K.tokenDelSms(), dev = 'dispositivo-de-nora-9w11s';
     const v5 = await K.E.verLink(tok, dev);
@@ -224,8 +229,10 @@ const t0 = Date.now();
 
     // La cancelación a medias: el banco no contestó al cobrar la cancelación.
     const sinRespuesta = async (o) => (o.meta?.kind === 'cancel' ? { ok: false, codigo: 'sin_respuesta', mensaje: { es: 'Stripe no contestó.', en: 'Stripe did not answer.' } } : null);
+    let nMedias = 0;
     const aMedias = async () => {
-      const { r } = await pedir(pide, base(pide, rosa, dir));
+      // 9w-12l1 · Cada Mandao manda su link por SMS: cada uno a otra persona (al mismo número, el tope de Configuración es de 10 links al día).
+      const { r } = await pedir(pide, base(pide, await contacto(pide, `Rosa Medias ${++nMedias}`), dir));
       const [l] = await legs(r.numero);
       const as = await asignar(l.id, otroRep);
       if (!as.ok) throw new Error(`asignar: ${as.msg?.es}`);

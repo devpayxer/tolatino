@@ -29,6 +29,10 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
     const { M, MB, E, H, PAGOS, AVISOS, ALERTAS, CERRADAS, casa, contacto, base, pedir, legs, op } = K;
     const V = cargar('apps/web/lib/mandao-vista.ts', { './dinero-comun': cargar('apps/web/lib/dinero-comun.ts') });
     const dir = await casa(pide);
+    // 9w-12l1 (B-1) · Cada Mandao manda SU link por SMS (antes solo con «la pone la otra persona»): esta prueba pide varios Mandaos a las mismas personas
+    // en el día y no prueba los topes de SMS (son de mdo9w12h2 y mdo9w12l1): se suben a su máximo de Configuración.
+    await X.suelta(`insert into platform_config (key, value) values ('mandao_sms_persona_dia', '50'::jsonb), ('mandao_sms_destino_dia', '10'::jsonb), ('mandao_sms_destino_semana', '30'::jsonb)
+      on conflict (key) do update set value = excluded.value`);
     const cfg = (k, v) => suelta(`insert into platform_config (key, value) values ($1, $2::jsonb) on conflict (key) do update set value = excluded.value`, [k, JSON.stringify(v)]);
     const estadoDe = async (leg) => (await v1(`select status from delivery_legs where id = $1::bigint`, [leg])).status;
     const vivos = async (leg) => (await suelta(`select id::text, idem_key as k, kind, status, failure_code as fc, pi from leg_charges where leg_id = $1::bigint and status in ('pending', 'held') order by leg_charges.id`, [leg])).rows;

@@ -83,7 +83,7 @@ export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao
     calificado: s.calificar.hecho ? { estrellas: s.calificar.hecho.estrellas } : null, puedeCalificar: s.calificar.se,
     cancelar: s.cancelar.se ? { cargoCents: s.cancelar.cargoCents, cargo: s.cancelar.cargoCents ? usd(s.cancelar.cargoCents) : null } : null,
     semana: s.cadaSemana && s.cadaSemana.estado === "active" ? { id: s.cadaSemana.id } : null, link: s.esperaLink, retenido: s.retenido, soltando: !!o.soltando, puedeSemana: s.estado === "programado" && !s.cadaSemana,
-    cancelarPorQue: porQueGratis(s.cancelar), linkVivo: s.esperaLink && s.link === "vivo", linkNo: s.esperaLink ? s.linkNo : null, linkSms: s.esperaLink ? s.linkSms : null,
+    cancelarPorQue: porQueGratis(s.cancelar), linkVivo: s.esperaLink && s.link === "vivo", linkNo: s.linkNo, linkSms: s.esperaLink ? s.linkSms : null,
     otraVez: !s.sinRepartidor ? null : "no" in s.sinRepartidor ? { no: s.sinRepartidor.no }
       : { cents: s.sinRepartidor.precioCents, precio: usd(s.sinRepartidor.precioCents), programar: s.sinRepartidor.programar, ventanaMin: s.sinRepartidor.ventanaMin, hastaDia: new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(s.sinRepartidor.hastaDia)) } };
 }

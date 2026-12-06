@@ -30,6 +30,10 @@ const t0 = Date.now();
     X = await preparar();
     const { v1, suelta, atrasar, pide, otroUsuario, indep, uIndep, otroRep, uOtroRep, asignar, foto, E, D, NEG, P, lugar, usuario, conPapeles } = X;
     const K = await montarMandao(X);
+    // 9w-12l1 (B-1) · Cada Mandao manda SU link por SMS (antes solo con «la pone la otra persona»): esta prueba pide varios Mandaos a las mismas personas
+    // en el día y no prueba los topes de SMS (son de mdo9w12h2 y mdo9w12l1): se suben a su máximo de Configuración.
+    await X.suelta(`insert into platform_config (key, value) values ('mandao_sms_persona_dia', '50'::jsonb), ('mandao_sms_destino_dia', '10'::jsonb), ('mandao_sms_destino_semana', '30'::jsonb)
+      on conflict (key) do update set value = excluded.value`);
     const { M, PAS, H, PAGOS, contacto, base, pedir, legs, cobros, capturar } = K;
     // El dinero y el barrido del Mandao REALES, con las alertas de dinero y los avisos anotados (una alerta por sujeto, como money_alerts).
     const ALERTAS = [], AVISOS = [], vistas = new Set();

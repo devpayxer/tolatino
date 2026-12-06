@@ -31,6 +31,14 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
     const { M, E, H, SMS, PAGOS, casa, contacto, base, pedir, legs, op, cambiarTarifa } = K;
     const V = cargar('apps/web/lib/mandao-vista.ts', { './dinero-comun': cargar('apps/web/lib/dinero-comun.ts') });
     const dir = await casa(pide);
+    // 9w-12l1 (B-1) · Cada Mandao manda SU link por SMS (antes solo con «la pone la otra persona»): esta prueba pide varios Mandaos a las mismas personas
+    // en el día y no prueba los topes de SMS (son de mdo9w12h2 y mdo9w12l1): se suben a su máximo de Configuración.
+    await X.suelta(`insert into platform_config (key, value) values ('mandao_sms_persona_dia', '50'::jsonb), ('mandao_sms_destino_dia', '10'::jsonb), ('mandao_sms_destino_semana', '30'::jsonb)
+      on conflict (key) do update set value = excluded.value`);
+    // 9w-12l1 (C-3/C-9) · «Intentar de nuevo» tiene tope (5 por Mandao de fábrica): esta prueba lo intenta más veces sobre el mismo Mandao para probar
+    // el dinero de cada intento; el tope lo prueba mdo9w12l1.
+    await X.suelta(`insert into platform_config (key, value) values ('mandao_otra_vez_pedido', '20'::jsonb), ('mandao_otra_vez_persona_dia', '50'::jsonb)
+      on conflict (key) do update set value = excluded.value`);
     const cfg = (k, v) => suelta(`insert into platform_config (key, value) values ($1, $2::jsonb) on conflict (key) do update set value = excluded.value`, [k, JSON.stringify(v)]);
     const estadoDe = async (leg) => (await v1(`select status from delivery_legs where id = $1::bigint`, [leg])).status;
     const vivos = async (leg) => (await suelta(`select idem_key as k, kind, status, failure_code as fc, pi from leg_charges where leg_id = $1::bigint and status in ('pending', 'held') order by id`, [leg])).rows;
@@ -288,7 +296,7 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
     const sI = iR.ok ? await seg(iR.numero) : null;
     ok(iR.ok && iR.linkNo && /muchos links hoy/.test(iR.linkNo.es) && SMS.length === smsI, `el Mandao queda pedido y dice por qué no salió el link: «${iR.linkNo?.es}»`);
     ok(sI && sI.esperaLink && sI.link === 'sin_link' && sI.linkNo && /muchos links hoy/.test(sI.linkNo.es), 'el seguimiento también lo dice (y deja «Reenviar link»)');
-    await cfg('mandao_sms_persona_dia', 10);
+    await cfg('mandao_sms_persona_dia', 50);   // 9w-12l1 · el de esta prueba (arriba): cada Mandao de antes ya mandó su link
     const iL = await M.mandarLink(pide, iR.numero);
     const sI2 = await seg(iR.numero);
     ok(iL.ok && sI2.link === 'vivo' && sI2.linkNo === null && SMS.length === smsI + 1, 'con cupo otra vez, «Reenviar link» lo manda');

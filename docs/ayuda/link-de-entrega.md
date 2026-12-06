@@ -13,7 +13,7 @@ Lo ves igual en el teléfono y en la computadora.
   horas). Lo haces desde el link y tocas **Confirmar**. Hasta entonces el envío espera.
 - **Llamar al repartidor:** el botón del teléfono llama sin que ninguno vea el número del otro (mira «Llamar al repartidor sin ver su número»).
 - **Precio:** solo lo ves si a ti te toca pagar.
-- **Nunca ves** el teléfono de quien lo pidió ni su dirección; ellos tampoco ven tu teléfono.
+- **Nunca ves** el teléfono de quien lo pidió ni su dirección (ni la calle de las otras personas del Mandao, solo su nombre corto); ellos tampoco ven tu teléfono.
 
 ## Cómo se usa
 1. Abre el link del mensaje. No te pide nada para entrar.
@@ -37,7 +37,9 @@ Lo ves igual en el teléfono y en la computadora.
 | Desde tu conexión se intentaron muchos links que no abren | «Muchos intentos desde esta conexión. Espera una hora e intenta otra vez.» Pasa cuando desde la misma conexión (tu wifi o la de tu celular) se intentan muchos links que no existen, vencieron o son de otro teléfono: **30 en una hora** (lo ajusta To'Latino). Si estás en un wifi público, prueba con los datos de tu teléfono. |
 | Desde tu conexión se abre, confirma o llama muchas veces seguidas | Después de **30 en un minuto** (lo ajusta To'Latino): «Muchos intentos seguidos. Espera un minuto.» |
 | No pones tu dirección u hora | El envío **espera**: nadie lo recoge hasta que las pongas. Si falta una de las dos, Confirmar te dice cuál y el link no se gasta. |
-| Nadie toma el viaje | Ves **Nadie lo tomó**: no encontramos repartidor. |
+| Nadie toma el viaje | Ves **Nadie lo tomó**: no encontramos repartidor. En un Mandao también te llega un **mensaje de texto** que te lo dice (una vez cada vez que pasa); quien lo pidió decide si lo intenta otra vez. |
+| Quien lo pidió escribió tu dirección y tu hora | Igual te llega tu link por mensaje de texto: no hay nada que confirmar, solo **sigues** el envío y ves **tu código** para recibir. Si eres quien entrega (el repartidor pasa por tu casa), también te llega el tuyo. |
+| El repartidor recogió | Ves la **foto** que tomó al recoger, solo en tu link y en el teléfono donde lo abriste. |
 | Nadie recibe | El repartidor espera 5 minutos y lo devuelve al lugar de recogida, con una foto. Ves **Va de vuelta** y después **Devuelto**. |
 | Quien lo pidió lo cancela | Ves **Cancelado**. |
 | Es un link de **Compartir** | Solo sirve para **seguir** el envío: ves los pasos, el nombre corto del repartidor mientras lo lleva y la hora o la ventana. **No ves** direcciones (ni la calle), qué va, el número del envío, el precio, el código ni el carro del repartidor. No pone dirección ni hora y no llama. |
@@ -85,7 +87,7 @@ app**. It looks the same on a phone and on a computer.
   hours). You do it from the link and tap **Confirm**. Until then the delivery waits.
 - **Calling the driver:** the phone button calls without either of you seeing the other's number (see "Call the driver without seeing their number").
 - **Price:** you only see it if you are the one who pays.
-- **You never see** the phone or address of whoever ordered; they do not see your phone either.
+- **You never see** the phone or address of whoever ordered (nor the street of the other people in the Mandao, only their short name); they do not see your phone either.
 
 ### How to use it
 1. Open the link in the message. It asks nothing to get in.
@@ -109,7 +111,9 @@ app**. It looks the same on a phone and on a computer.
 | Many links that don't open were tried from your connection | "Too many tries from this connection. Wait an hour and try again." It happens when many links that don't exist, expired or belong to another phone are tried from the same connection (your wifi or your cell data): **30 in an hour** (To'Latino sets it). If you are on public wifi, try your phone's data. |
 | Links are opened, confirmed or called from your connection many times in a row | After **30 in a minute** (To'Latino sets it): "Too many tries in a row. Wait a minute." |
 | You do not set your address or time | The delivery **waits**: nobody picks it up until you do. If one of the two is missing, Confirm tells you which and the link is not used up. |
-| Nobody takes the trip | You see **No one took it**: we couldn't find a driver. |
+| Nobody takes the trip | You see **No one took it**: we couldn't find a driver. In a Mandao you also get a **text message** saying so (once each time it happens); whoever ordered decides whether to try again. |
+| Whoever ordered wrote your address and time | You still get your link by text message: there is nothing to confirm, you only **follow** the delivery and see **your code** to receive it. If you are the one handing it over (the driver stops at your place), you get yours too. |
+| The driver picked it up | You see the **photo** they took at pickup, only on your link and on the phone where you opened it. |
 | Nobody receives | The driver waits 5 minutes and takes it back to the pickup place, with a photo. You see **On the way back** and then **Returned**. |
 | Whoever ordered cancels it | You see **Cancelled**. |
 | It is a **Share** link | It only **follows** the delivery: you see the steps, the driver's short name while they carry it and the time or window. You **don't see** addresses (not even the street), what's inside, the delivery number, the price, the code or the driver's car. It sets no address or time and does not call. |

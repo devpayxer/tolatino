@@ -1,8 +1,7 @@
 "use server";
 /* El evento privado del cliente: aceptar la propuesta (versión exacta, con la tarjeta: se retiene y se cobra el depósito que calculó la base),
    pedir un cambio, «No, gracias», aceptar un cambio y cancelar (con la regla que aplica). Nunca se manda un monto: lo decide el servidor. */
-import { headers } from "next/headers";
-import { mismoOrigen, yo } from "@/lib/cuenta";
+import { ipCliente, mismoOrigen, yo } from "@/lib/cuenta";
 import { aceptarCambioEvp, aceptarEvp, cancelarEvp, noGraciasEvp, pedirCambioEvp, rechazarCambioEvp, type CambioIn } from "@/lib/evento-privado";
 
 const NO = { ok: false as const, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
@@ -12,7 +11,9 @@ async function quien() {
 }
 export async function aceptarEvpAccion(numero: string, version: number, pm: string | null, clave: string) {
   const u = await quien(); if (!u) return NO;
-  const h = await headers(), ip = (h.get("x-forwarded-for") ?? "").split(",")[0]!.trim() || h.get("x-real-ip");
+  // 9w-12l1 (LAUNCH «IP de aceptación falsificable») · La IP que queda con la aceptación es la que puso nginx (X-Real-IP, por ipCliente), nunca la que
+  // manda quien pide en X-Forwarded-For. Guardián ipSoloDeNginx.
+  const ip = await ipCliente();
   return aceptarEvp(u.id, String(numero ?? ""), Number(version), pm == null ? null : String(pm), ip, String(clave ?? ""));
 }
 export async function cambioEvpAccion(numero: string, f: CambioIn) {

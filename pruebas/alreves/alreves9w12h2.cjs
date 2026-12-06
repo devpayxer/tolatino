@@ -1,6 +1,7 @@
 // Prueba al revés de mandaoSmsConTope, linkDireccionUbicada, ventanaConTope, laPoneConTope, cotizarConTope y mandaoEstadoReal (9w-12h2: el Mandao y su
 // link, seguridad y estados) y de lo que 9w-12h2 sumó a mandaoPrecioDelServidor. Se inyecta cada defecto, el guardián debe fallar con SU mensaje; se restaura.
 const ENT = require('../lib/entorno.cjs');
+const { archivoUltimaFn } = require('../lib/ultima-fn.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const MC = 'apps/web/lib/mandao-cliente.ts', AV = 'apps/web/lib/mandao-avisos.ts', GE = 'apps/web/lib/mandao-gente.ts', RE = 'apps/web/lib/reparto-envios.ts', V = 'apps/web/lib/mandao-vista.ts';
@@ -11,12 +12,12 @@ const casos = [
   ['mandaoSmsConTope', AV, '  if (!tel || !destinoEEUU(tel)) return false;\n', '  if (!tel) return false;\n', 'el SMS sale a un número de fuera de EE. UU.'],
   ['mandaoSmsConTope', AV, '  const quien = nombreParaSms(de);', '  const quien = String(de ?? "").replace(/[^\\p{L} .\'-]/gu, "").trim().slice(0, 30) || "Alguien";', 'el nombre del SMS vuelve a ser texto libre'],
   ['mandaoSmsConTope', AV, '.split(/\\s+/)[0]', '.split(/\\n/)[0]', 'el nombre del SMS lleva espacios (frases)'],
-  ['mandaoSmsConTope', MC, '    const m = await (await import("./mandao-avisos")).cupoDelLink(userId, r.otra.telefono);\n    if (m) return { ok: false, msg: m };\n', '    const m = null;\n', 'pedir no mira el tope de links'],
-  ['mandaoSmsConTope', MC, '  const tope = await AV.cupoDelMandao(userId, s.op);\n  if (tope) return { ok: false, msg: tope };\n', '  const tope = null;\n', '«Reenviar link» no mira el tope'],
+  ['mandaoSmsConTope', MC, '    const m = await (await import("./mandao-avisos")).cupoDelLink(userId, tel);\n    if (m) return { ok: false, msg: m };\n', '    const m = null;\n', 'pedir no mira el tope de links'],
+  ['mandaoSmsConTope', MC, '  const tope = await AV.cupoDelMandao(userId, s.op, papel);\n  if (tope) return { ok: false, msg: tope };\n', '  const tope = null;\n', '«Reenviar link» no mira el tope'],
   ['mandaoSmsConTope', GE, '  if (!tel || !destinoEEUU(tel)) return no(', '  if (!tel) return no(', 'tu gente acepta un teléfono de fuera de EE. UU.'],
-  ['mandaoSmsConTope', MIG, "  t := mandao_link_cupo(new.created_by, h, true);\n  if t is not null then raise exception 'mandao: tope de links (%)', t; end if;\n", "  t := null;\n", 'la base deja nacer el link con el tope lleno'],
-  ['mandaoSmsConTope', MIG, "  if n_dia >= cfg_int('mandao_sms_destino_dia') then return 'destino_dia'; end if;\n", '', 'el tope por número al día no cuenta'],
-  ['mandaoSmsConTope', MIG, "    perform pg_advisory_xact_lock(hashtextextended('mdo-link-u:' || p_user::text, 0));\n", '', 'dos links a la vez ven la misma cuenta'],
+  ['mandaoSmsConTope', archivoUltimaFn('shipment_links_cupo'), "  t := mandao_link_cupo(new.created_by, h, true);\n  if t is not null then raise exception 'mandao: tope de links (%)', t; end if;\n", "  t := null;\n", 'la base deja nacer el link con el tope lleno'],
+  ['mandaoSmsConTope', archivoUltimaFn('mandao_link_cupo'), "  if n_dia >= cfg_int('mandao_sms_destino_dia') then return 'destino_dia'; end if;\n", '', 'el tope por número al día no cuenta'],
+  ['mandaoSmsConTope', archivoUltimaFn('mandao_link_cupo'), "    perform pg_advisory_xact_lock(hashtextextended('mdo-link-u:' || p_user::text, 0));\n", '', 'dos links a la vez ven la misma cuenta'],
   ['mandaoSmsConTope', RE, '  return atrapa(() => tx(async (c) => {\n    const s = (await c.query<{ op: string; parte: string | null; vivo: boolean }>(', '  return (() => tx(async (c) => {\n    const s = (await c.query<{ op: string; parte: string | null; vivo: boolean }>(', 'el tope de la base sale como un error sin palabras'],
   // M2 · La dirección del link, ubicada por el servidor.
   ['linkDireccionUbicada', RE, '    d = { ...d, lugar: { ...d.lugar, punto: { lat: u.lat, lng: u.lng } } };\n', '', 'se guarda el punto del navegador, no el ubicado'],
@@ -49,7 +50,7 @@ const casos = [
   ['mandaoEstadoReal', P, 'sin_repartidor: [E2("Nadie lo tomó", "No driver took it"), "danger"]', 'sin_repartidor: [E2("Nadie lo tomó todavía", "No driver yet"), "danger"]', '«todavía» con nadie que lo tomó'],
   ['mandaoEstadoReal', EL, 'no_driver: [E2("Nadie lo tomó", "No one took it"), E2("No encontramos repartidor para este Mandao.", "We couldn\'t find a driver for this Mandao.")]', 'no_driver: [E2("Buscando repartidor", "Finding a driver"), E2("Seguimos buscando.", "We\'re still looking.")]', 'el link dice «Seguimos buscando» con nadie que lo tomó'],
   ['mandaoEstadoReal', RE, " and l.status not in ('no_driver', 'returning') and (${codigo})", ' and (${codigo})', '«Tu código» con nadie que lo tomó'],
-  ['mandaoSmsConTope', MIG, 'join shipment_links k on k.operation_id = p.operation_id and k.party_id = p.id', 'join shipment_links k on k.party_id = p.id', 'la cuenta del número recorre todos los links'],
+  ['mandaoSmsConTope', archivoUltimaFn('mandao_link_cupo'), 'join shipment_links k on k.operation_id = p.operation_id and k.party_id = p.id', 'join shipment_links k on k.party_id = p.id', 'la cuenta del número recorre todos los links'],
   ['mandaoEstadoReal', EL, 'returning: 3, returned: 4', 'returning: 4, returned: 4', 'el link marca entregado lo que va de vuelta'],
 ];
 let bien = 0, total = 0;

@@ -302,8 +302,9 @@ async function base() {
     ok(!/0123|555/.test(JSON.stringify(suyo)) && !('codigo' in suyo), 'sin teléfono ni código');
     const Ls = await E.nuevoLink(persona, s.numero, 'counterpart');
     const vs = await E.verLink(Ls.token, 'dispositivo-de-rosa-0006');
-    ok(vs.ok && vs.envio.tramos[0].recogida.completa === null && vs.envio.tramos[0].recogida.calle === 'S Church St' && !vs.envio.soyQuienPaga && vs.envio.tramos[0].precioCents === null,
-      'en el link de la otra persona: la calle de quien manda (sin número), y sin precio (paga quien pide)');
+    // 9w-12l1 (C-6; plan §5.2-5.3) · El link de la otra persona ya no enseña la dirección de quien manda, ni la calle sin número: solo quién es y su nombre corto.
+    ok(vs.ok && vs.envio.tramos[0].recogida.completa === null && vs.envio.tramos[0].recogida.calle === null && !!vs.envio.tramos[0].recogida.nombre && !vs.envio.soyQuienPaga && vs.envio.tramos[0].precioCents === null,
+      'en el link de la otra persona: de quien manda, solo su nombre corto (ni la calle), y sin precio (paga quien pide)');
     ok(vs.ok && vs.envio.tramos[0].repartidor?.nombre === 'Omar P.' && vs.envio.tramos[0].entrega.completa?.calle === '77 N Laurel St', 've al repartidor (nombre corto, tramo en curso) y SU dirección');
     const todo = JSON.stringify([mio, antes, suyo, vs.ok ? vs.envio : null, await E.envioAdmin({ puede: () => true, cities: [] }, s.numero)]);
     ok(!/5705550123|570\D?555\D?0123|\+1570/.test(todo), 'ninguna vista (quien pide, repartidor, link, Super Admin) lleva el teléfono');
@@ -336,7 +337,7 @@ async function base() {
     const { v: vm } = await verOferta(mc1.id);
     ok(vm && vm.recogida === 'Main St' && vm.entrega === 'Main' && !/123/.test(JSON.stringify([vm.recogida, vm.entrega])), `el repartidor antes de aceptar (su oferta): «${vm?.recogida}», «${vm?.entrega}» (sin 123)`);
     const vml = await E.verLink((await E.nuevoLink(persona, mc.numero, 'counterpart')).token, 'dispositivo-de-rosa-0008');
-    ok(vml.ok && vml.envio.tramos[0].recogida.calle === 'Main St' && !/123/.test(JSON.stringify(vml.envio.tramos[0].recogida)), 'el link de la otra persona: la calle de quien manda, sin 123');
+    ok(vml.ok && vml.envio.tramos[0].recogida.calle === null && !/123|Main/.test(JSON.stringify(vml.envio.tramos[0].recogida)), 'el link de la otra persona: de quien manda, ni la calle (9w-12l1, C-6) ni el 123');
     // 3. tramoDelRepartidor (9w-12b): solo el tramo de esa persona; uno buscando no lo lee nadie (lo de antes de aceptar es su oferta).
     ok((await E.tramoDelRepartidor(otroUsuario, mc1.id)) === null, 'alguien que no es repartidor no lee un tramo buscando (null)');
     ok((await E.tramoDelRepartidor(uFijo, mc1.id)) === null, 'un fijo de un negocio no lee un Mandao buscando');

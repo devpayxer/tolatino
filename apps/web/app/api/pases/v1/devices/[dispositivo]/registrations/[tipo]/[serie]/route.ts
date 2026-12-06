@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 type P = { params: Promise<{ dispositivo: string; tipo: string; serie: string }> };
 const vacio = (status: number) => new NextResponse(null, { status, headers: { "cache-control": "no-store" } });
-const ip = (req: Request) => req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+const ip = (req: Request) => req.headers.get("x-real-ip") || null;
 
 export async function POST(req: Request, { params }: P) {
   if (!(await permitido(ip(req)))) return vacio(429);

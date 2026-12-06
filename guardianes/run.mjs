@@ -5391,9 +5391,10 @@ const guardianes = {
     if (!/\.split\(\/\\s\+\/\)\[0\]/.test(nom) || !/\[\^\\p\{L\}\]/.test(nom) || !/\.slice\(0, (?:1[0-5]|[2-9])\)/.test(nom)) falla(G, AV, 0, "nombreParaSms: solo el primer nombre, solo letras, hasta 15");
     if (!/if \(!tel \|\| !destinoEEUU\(tel\)\) return SOLO_EEUU;/.test(cl) || !/mandao_link_cupo\(\$1::uuid, \$2\)/.test(cl)) falla(G, AV, 0, "cupoDelLink: EE. UU. y el tope de la base");
     const m = sinComent(M), p = cuerpoFn(m, "pedirMandao"), ml = cuerpoFn(m, "mandarLink");
-    const iC = p.search(/if \(r\.laPone \|\| p\.cuando === "counterpart"\) \{\s+const m = await \(await import\("\.\/mandao-avisos"\)\)\.cupoDelLink\(userId, r\.otra\.telefono\);\s+if \(m\) return \{ ok: false, msg: m \};/), iE = p.indexOf("crearEnvio(");
+    // 9w-12l1 (B-1) · El link sale siempre: el tope se mira para la otra persona y, si hay, para quien entrega (origin).
+    const iC = p.search(/for \(const tel of \[r\.otra\.telefono, \.\.\.\(r\.origen \? \[r\.origen\.telefono\] : \[\]\)\]\) \{\s+const m = await \(await import\("\.\/mandao-avisos"\)\)\.cupoDelLink\(userId, tel\);\s+if \(m\) return \{ ok: false, msg: m \};/), iE = p.indexOf("crearEnvio(");
     if (iC < 0 || iE < 0 || iC > iE) falla(G, M, 0, "pedirMandao: con link por SMS, el destino y el tope se miran ANTES de crear y cobrar");
-    const iT = ml.indexOf("await AV.cupoDelMandao(userId, s.op);"), iN = ml.indexOf("nuevoLink(");
+    const iT = ml.indexOf("await AV.cupoDelMandao(userId, s.op, papel);"), iN = ml.indexOf("nuevoLink(");
     if (iT < 0 || iN < 0 || iT > iN || !/if \(tope\) return \{ ok: false, msg: tope \};/.test(ml)) falla(G, M, 0, "mandarLink: el destino y el tope se miran antes de crear el link nuevo");
     if (!/if \(!tel \|\| !destinoEEUU\(tel\)\) return no\(/.test(cuerpoFn(sinComent(GE), "agregarContacto"))) falla(G, GE, 0, "agregarContacto: solo un teléfono de EE. UU. (destinoEEUU)");
     const l = sinComent(L);
@@ -6153,6 +6154,7 @@ const guardianes = {
       "apps/web/app/api/mensajes/foto/[id]/route.ts": "foto", "apps/web/app/api/ayuda/foto/[id]/route.ts": "foto", "apps/web/app/api/entrega/foto/[id]/route.ts": "foto",
       "apps/web/app/api/admin/reclamo/[id]/route.ts": "foto", "apps/web/app/api/medios/privada/[id]/route.ts": "foto", "apps/web/app/api/medios/revision/[id]/route.ts": "revision",
       "apps/web/app/api/datos/archivo/[id]/route.ts": "exportacion", "apps/web/app/api/repartidor/documento/[id]/route.ts": "foto", "apps/web/app/api/mandao/foto/route.ts": "foto",
+      "apps/web/app/envio/[token]/foto/route.ts": "foto",   // 9w-12l1 · la foto al recoger en el link (prueba: mdo9w12l1 §4)
     };
     const LEE = /\bentregarPrivado\(|\babrirObjeto\(|\bleerObjeto\(|\bbajarExportacion\(/;
     for (const x of archivos) {
@@ -22073,6 +22075,7 @@ const guardianes = {
       ["apps/web/app/(app)/mapa/Mapa.tsx", /t\.src/],                 // teselas del mapa: imágenes de mosaico, no fotos
       ["apps/web/app/admin/Colas.tsx", /\/api\/admin\/reclamo\//],    // documento privado de un reclamo: va por la API, sin variantes
       ["apps/web/app/(app)/mandao/Mandao.tsx", /s\.foto/],         // la foto al recoger de TU Mandao: privada, por /api/mandao/foto, sin variantes
+      ["apps/web/app/envio/[token]/EnvioLink.tsx", /\/envio\/\$\{token\}\/foto/],   // 9w-12l1 · la foto al recoger en el link de la otra persona: privada, por /envio/<token>/foto, sin variantes
       ["packages/ui/src/ds/compa/CompaFrame.js", /logo/],                     // el logo estático de El Compa (assets/)
     ];
     const permitido = (f, l) => PERMITIDO.some(([a, re]) => a === f && re.test(l));
@@ -30451,9 +30454,9 @@ const guardianes = {
       falla(G, MIG, 0, "leg_charges_antes: la cotización vencida solo vale para «otra vez» (su llave, su tramo, su tarifa vigente, quien lo pidió y su último paso)");
     const m = sinComent(M), ri = cuerpoFn(m, "reintentarMandao"), pg = cuerpoFn(m, "programarMandao"), po = cuerpoFn(m, "precioOtraVez"), ro = cuerpoFn(m, "retenerOtraVez");
     const orden = (t, xs) => { let k = -1; for (const x of xs) { const j = t.indexOf(x, k + 1); if (j < 0) return false; k = j; } return true; };
-    if (!orden(ri, ["precioOtraVez(x)", "if (p.cents !== precioVistoCents) return", "moverConVuelta(x, userId, null)", "await retenerOtraVez(x)", 'moverTramo({ userId: null, papel: "system" }, l.id, "no_driver"', "await soltar(l.id)", "buscarRepartidor(l.id)"]))
+    if (!orden(ri, ["precioOtraVez(x, !sigue)", "if (p.cents !== precioVistoCents) return", "moverConVuelta(x, userId, null)", "await retenerOtraVez(x)", 'moverTramo({ userId: null, papel: "system" }, l.id, "no_driver"', "await soltar(l.id)", "buscarRepartidor(l.id)"]))
       falla(G, M, 0, "reintentarMandao: el precio (vigente, el que vio) → mover el tramo → retener → si no pasa, vuelve a «nadie lo tomó» y suelta → buscar");
-    if (!orden(pg, ["if (x.borrando) return NO_PROGRAMAR_BORRADO();", "precioOtraVez(x)", "if (p.cents !== precioVistoCents) return", "moverConVuelta(x, userId, {", "await retenerOtraVez(x)", "await cancelarPorSistema("]))
+    if (!orden(pg, ["if (x.borrando) return NO_PROGRAMAR_BORRADO();", "precioOtraVez(x, !sigue)", "if (p.cents !== precioVistoCents) return", "moverConVuelta(x, userId, {", "await retenerOtraVez(x)", "await cancelarPorSistema("]))
       falla(G, M, 0, "programarMandao: no con la cuenta en borrado → el precio → mover el tramo → retener → si no pasa, se cancela sin cargo");
     if (!/if \(!l\.tarifaOk\) return no\(/.test(po) || !/if \(x\.tope != null && x\.suma > x\.tope\) return no\(/.test(po) || !/if \(l\.vivos\.some\(\(k\) => !otras\.has\(k\)\)\) return no\(/.test(po) || !/cents: l\.precio \+ propinaDe\(x\)/.test(po))
       falla(G, M, 0, "precioOtraVez: el precio que pagó solo con su tarifa vigente, dentro del tope y sin lo retenido de antes sin soltar");
@@ -30541,7 +30544,9 @@ const guardianes = {
     const G = "mandaoLinkNoSalio", M = "apps/web/lib/mandao-cliente.ts", A = "apps/web/app/(app)/mandao/acciones.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx";
     for (const f of [M, A, P]) if (!existsSync(f)) return falla(G, f, 0, "falta");
     const m = sinComent(M);
-    if (!/const l = await mandarLink\(userId, c\.numero\)\.catch\(\(\) => null\);\s+if \(!l\?\.ok\) return \{ \.\.\.s, linkNo: l\?\.msg \?\? LINK_NO_SALIO \};/.test(cuerpoFn(m, "pedirMandao"))) falla(G, M, 0, "pedirMandao: el link que no salió se dice (linkNo)");
+    // 9w-12l1 · El link sale al pedir por conLinks (a cada parte que no lo tiene): ahí el que no salió se dice.
+    if (!/return conLinks\(userId, c\.numero, await seguir\(/.test(cuerpoFn(m, "pedirMandao"))
+      || !/const l = await mandarLink\(userId, numero, f\.papel\)\.catch\(\(\) => null\);\s+if \(!l\?\.ok\) return \{ \.\.\.s, linkNo: l\?\.msg \?\? LINK_NO_SALIO \};/.test(cuerpoFn(m, "conLinks"))) falla(G, M, 0, "pedirMandao: el link que no salió se dice (linkNo)");
     if (!/cupoDelMandao\(userId, x\.op\)/.test(cuerpoFn(m, "seguimientoMandao"))) falla(G, M, 0, "seguimientoMandao: el link que no salió dice por qué (el tope)");
     if (!/\.\.\.\(r\.linkNo \? \{ linkNo: r\.linkNo \} : \{\}\)/.test(cuerpoFn(sinComent(A), "mPedir"))) falla(G, A, 0, "mPedir pasa linkNo");
     const p = sinComent(P);
@@ -31044,6 +31049,135 @@ const guardianes = {
     if (!/x\.origin_kind = 'telefono' and x\.origin_id = 'mandao:' \|\| s\.operation_id and x\.tpl = 'mandao_link' order by x\.id desc limit 1/.test(cuerpoFn(m, "extraDe"))) falla(G, M, 0, "extraDe: el estado del último SMS del link de ESE Mandao");
     const p = sinComent(P);
     if (/Le llegó el link por WhatsApp/.test(p) || !/s\.linkVivo \? \(s\.linkSms === "entregado" \? E2\("Le llegó el link por mensaje"/.test(p)) falla(G, P, 0, "«Le llegó» solo si el proveedor lo confirmó");
+  },
+
+  /* 6 dic (9w-12l1, B-1 de la auditoría de cierre 9w) · mandaoLinkSiempre: a quien recibe (y a quien entrega en «De una persona a otra») le llega SIEMPRE su
+     link por SMS, aunque la dirección y la hora las ponga quien pide (antes solo con «la pone ella»: nadie tenía el código de entrega y el Mandao no se
+     podía entregar). (1) pedirMandao, también al volver con la misma clave, pasa por conLinks, que manda el link a cada parte 'counterpart'/'origin' sin
+     link. (2) «Reenviar link» sirve mientras el Mandao sigue (no solo «esperando») y para las dos partes. (3) El link sin nada que poner no tiene acción:
+     vistaLink solo da «puedoActuar» con la dirección o la hora por poner, y actuarLink lo rechaza antes de cotizar. (4) La base cuenta los dos papeles
+     contra los topes de SMS (mandao_link_cupo, shipment_links_cupo). Al revés: alreves9w12l1. */
+  mandaoLinkSiempre() {
+    const G = "mandaoLinkSiempre", M = "apps/web/lib/mandao-cliente.ts", L = "apps/web/lib/reparto-envios.ts", MIG = "packages/db/migrations";
+    for (const f of [M, L]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const m = sinComent(M), p = cuerpoFn(m, "pedirMandao"), cl = cuerpoFn(m, "conLinks"), ml = cuerpoFn(m, "mandarLink");
+    if (!/if \(ya\) return conLinks\(userId, ya\.numero, await seguir\(/.test(p) || !/return conLinks\(userId, c\.numero, await seguir\(/.test(p)) falla(G, M, 0, "pedirMandao: el link sale siempre (conLinks), también al volver con la misma clave");
+    if (/r\.laPone \|\| p\.cuando === "counterpart"/.test(p)) falla(G, M, 0, "pedirMandao: el link ya no depende de quién pone la dirección o la hora");
+    if (!/if \(r\.origen\) \{ const m = await \(await import\("\.\/mandao-avisos"\)\)\.cupoParaDos\(userId\); if \(m\) return \{ ok: false, msg: m \}; \}/.test(p)
+      || !/r\.n \+ 2 > r\.tope \? TOPE\.persona! : null/.test(cuerpoFn(sinComent("apps/web/lib/mandao-avisos.ts"), "cupoParaDos")))
+      falla(G, M, 0, "pedirMandao: «De una persona a otra» manda dos SMS: el tope por persona con lugar para los dos antes de pedir (cupoParaDos)");
+    if (!/p\.role in \('counterpart', 'origin'\)\s+and not exists \(select 1 from shipment_links k where k\.operation_id = s\.operation_id and k\.role = p\.role\)/.test(cl) || !/await mandarLink\(userId, numero, f\.papel\)/.test(cl))
+      falla(G, M, 0, "conLinks: a cada parte (la otra persona y quien entrega) que todavía no tiene link");
+    if (/\.espera\b|waiting_counterpart/.test(ml) || !/l\.status not in \('delivered', 'returned', 'cancelled'\)\) as vivo/.test(ml) || !/nuevoLink\(\{ userId \}, numero, papel\)/.test(ml))
+      falla(G, M, 0, "mandarLink: mientras el Mandao sigue (no solo esperando) y para las dos partes");
+    const l = sinComent(L), vl = cuerpoFn(l, "vistaLink"), al = cuerpoFn(l, "actuarLink");
+    if (!/k\.role = 'counterpart' and k\.acted_at is null and o\.status = 'confirmed'\s+and \(\(s\.address_by = 'counterpart' and \(select kp\.geo is null from shipment_parties kp where kp\.id = k\.party_id\)\) or \(s\.when_mode = 'counterpart' and s\.window_start is null\)\) as "puedoActuar"/.test(vl))
+      falla(G, L, 0, "vistaLink: «puedoActuar» solo con la dirección o la hora por poner");
+    const iN = al.indexOf('if (!(h.pone === "counterpart" && !h.geo) && !(h.cuando === "counterpart" && !h.ventana)) return no('), iQ = al.indexOf("cotizar(");
+    if (iN < 0 || iQ < 0 || iN > iQ) falla(G, L, 0, "actuarLink: sin nada que poner no hay acción (antes de cotizar)");
+    const cu = ultimaFn("mandao_link_cupo").replace(/--.*$/gm, ""), tr = ultimaFn("shipment_links_cupo").replace(/--.*$/gm, "");
+    if ((cu.match(/k\.role in \('counterpart', 'origin'\)/g) ?? []).length !== 2) falla(G, MIG, 0, "mandao_link_cupo: cuenta los links de la otra persona Y de quien entrega");
+    if (!/if new\.role not in \('counterpart', 'origin'\) then return new; end if;/.test(tr)) falla(G, MIG, 0, "shipment_links_cupo: el link de quien entrega también pasa por el tope");
+  },
+
+  /* 6 dic (9w-12l1, B-3) · mandaoNadieALaOtra: «nadie lo tomó» también se le dice a la otra persona y a quien entrega (plan §3.6), por SMS: solo a quien
+     ya recibió su link, una vez por cada «nadie lo tomó», solo a EE. UU., con el nombre por nombreParaSms y la plantilla mandao_nadie. Lo llama el
+     despacho. Al revés: alreves9w12l1. */
+  mandaoNadieALaOtra() {
+    const G = "mandaoNadieALaOtra", M = "apps/web/lib/mandao-cliente.ts", AV = "apps/web/lib/mandao-avisos.ts", O = "apps/web/lib/repartidor-ofertas.ts", MIG = "packages/db/migrations";
+    for (const f of [M, AV, O]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    if (!/if \(!x\.biz && \/\^MD-\/\.test\(x\.num\)\) await import\("\.\/mandao-cliente"\)\.then\(\(m\) => m\.avisarNadieALaOtra\(x\.leg\)\)\.catch\(/.test(cuerpoFn(sinComent(O), "barrerDespacho")))
+      falla(G, O, 0, "nadie(): de un Mandao, avisa también a la otra persona (avisarNadieALaOtra)");
+    const a = cuerpoFn(sinComent(M), "avisarNadieALaOtra");
+    if (!/and exists \(select 1 from shipment_links k where k\.operation_id = s\.operation_id and k\.party_id = p\.id and k\.role = p\.role\)/.test(a)) falla(G, M, 0, "avisarNadieALaOtra: solo a quien ya recibió su link");
+    if (!/x\.tpl = 'mandao_nadie'[\s\S]*x\.created_at >= coalesce\(\(select max\(e\.at\) from delivery_leg_events e where e\.leg_id = l\.id and e\.to_status = 'searching'\), l\.created_at\)/.test(a)) falla(G, M, 0, "avisarNadieALaOtra: una vez por cada «nadie lo tomó»");
+    const n = cuerpoFn(sinComent(AV), "mandarNadieSms"), iD = n.indexOf("if (!tel || !destinoEEUU(tel)) return false;"), iS = n.indexOf("enviarSms(");
+    if (iD < 0 || iS < 0 || iD > iS || !/const quien = nombreParaSms\(de\);/.test(n) || !/tpl: "mandao_nadie"/.test(n)) falla(G, AV, 0, "mandarNadieSms: solo a EE. UU., con el nombre por nombreParaSms y la plantilla mandao_nadie");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8")).join("\n");
+    if (!/\('mandao_nadie', 'tx', null, true, 'siempre', false,/.test(todo)) falla(G, MIG, 0, "falta la plantilla mandao_nadie (Super Admin › Notificaciones)");
+  },
+
+  /* 6 dic (9w-12l1, C-3/C-9) · mandaoOtraVezConTope: «Intentar de nuevo» y «Programarlo» retienen otra vez en la tarjeta: sin tope servían para probar
+     tarjetas. (1) La base anota cada intento (mandao_otra_vez, solo inserción) y lo cuenta con candado de la persona contra Configuración (por Mandao y por
+     persona al día) dentro de mandao_reintentar y mandao_programar. (2) La app lo dice antes (precioOtraVez, solo en un intento nuevo) y en palabras
+     (ERR_SINREP). (3) Las acciones que tocan la tarjeta, el SMS o el Mandao tienen tope por minuto. Al revés: alreves9w12l1. */
+  mandaoOtraVezConTope() {
+    const G = "mandaoOtraVezConTope", M = "apps/web/lib/mandao-cliente.ts", A = "apps/web/app/(app)/mandao/acciones.ts", C = "apps/web/lib/config.ts", MIG = "packages/db/migrations";
+    for (const f of [M, A, C]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const an = ultimaFn("mandao_otra_vez_anotar").replace(/--.*$/gm, "");
+    if (!/perform pg_advisory_xact_lock\(hashtextextended\('mdo-otra-u:' \|\| p_user::text, 0\)\);/.test(an) || !/>= cfg_int\('mandao_otra_vez_pedido'\) then raise exception 'mandao: tope de intentos \(pedido\)'/.test(an)
+      || !/>= cfg_int\('mandao_otra_vez_persona_dia'\) then raise exception 'mandao: tope de intentos \(persona\)'/.test(an) || !/insert into mandao_otra_vez /.test(an))
+      falla(G, MIG, 0, "mandao_otra_vez_anotar: con candado, cuenta por Mandao y por persona al día (Configuración) y anota el intento");
+    for (const [fn, k] of [["mandao_reintentar", "retry"], ["mandao_programar", "schedule"]])
+      if (!ultimaFn(fn).replace(/--.*$/gm, "").includes(`perform mandao_otra_vez_anotar(l, p_user, '${k}');`)) falla(G, MIG, 0, `${fn}: cuenta el intento (mandao_otra_vez_anotar)`);
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/create trigger mandao_otra_vez_inmutable before update or delete on mandao_otra_vez/.test(todo)) falla(G, MIG, 0, "mandao_otra_vez: solo inserción");
+    for (const k of ["mandao_otra_vez_pedido", "mandao_otra_vez_persona_dia"]) if (!new RegExp(`\\| "${k}"`).test(readFileSync(C, "utf8"))) falla(G, C, 0, `ClaveConfig: falta ${k}`);
+    const m = sinComent(M), po = cuerpoFn(m, "precioOtraVez");
+    if (!/if \(nuevo && x\.topePedido\) return TOPE_OTRA_PEDIDO\(\);\s+if \(nuevo && x\.topePersona\) return TOPE_OTRA_PERSONA\(\);/.test(po)) falla(G, M, 0, "precioOtraVez: con el tope lleno, un intento nuevo no se ofrece");
+    if (!/\[\/\^mandao: tope de intentos \\\(pedido\\\)\/, TOPE_OTRA_PEDIDO\(\)\.msg\.es/.test(m) || !/\[\/\^mandao: tope de intentos \\\(persona\\\)\/, TOPE_OTRA_PERSONA\(\)\.msg\.es/.test(m)) falla(G, M, 0, "ERR_SINREP: el tope de la base se dice en palabras");
+    const a = sinComent(A);
+    if (!/const cabe = \(userId: string\) => dentroDelTope\("mandao_cotizar", `accion:\$\{userId\}`, ACCION_MIN\);/.test(a)) falla(G, A, 0, "las acciones del Mandao: tope por minuto (cabe)");
+    for (const fn of ["mCancelar", "mCalificar", "mReenviar", "mReintentar", "mProgramar"])
+      if (!/\n  if \(!u\) return SIN;\n  if \(!\(await cabe\(u\.id\)\)\) return MUCHAS;\n/.test(cuerpoFn(a, fn))) falla(G, A, 0, `${fn}: con tope por minuto`);
+  },
+
+  /* 6 dic (9w-12l1, C-2) · mandaoDireccionesEnLaCiudad: cada dirección de un Mandao cae en la ciudad del pedido (su código postal es de la ciudad): al
+     cotizar y pedir (resolver › fueraDeLaCiudad) y la que pone la otra persona por el link (actuarLink). Si no, se saltaría el interruptor por ciudad.
+     Al revés: alreves9w12l1. */
+  mandaoDireccionesEnLaCiudad() {
+    const G = "mandaoDireccionesEnLaCiudad", M = "apps/web/lib/mandao-cliente.ts", L = "apps/web/lib/reparto-envios.ts";
+    for (const f of [M, L]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const m = sinComent(M), r = cuerpoFn(m, "resolver"), f = cuerpoFn(m, "fueraDeLaCiudad");
+    const iF = r.indexOf("if (await fueraDeLaCiudad(ciudad, [miLugar?.zip, lugar?.zip, origen?.lugar?.zip]))"), iT = r.indexOf("const tramos =");
+    if (iF < 0 || iT < 0 || iF > iT) falla(G, M, 0, "resolver: las direcciones (la tuya, la de la otra persona y la de quien entrega) caen en la ciudad antes de armar los tramos");
+    if (!/select coalesce\(\(select \$2::text\[\] <@ c\.zips from cities c where c\.id = \$1\), false\) as ok/.test(f)) falla(G, M, 0, "fueraDeLaCiudad: los códigos postales de la ciudad (cities.zips); sin ciudad, fuera");
+    const a = cuerpoFn(sinComent(L), "actuarLink"), iZ = a.indexOf("select $3 = any(c.zips) from shipment_links k join shipments s on s.operation_id = k.operation_id join cities c on c.id = s.city_id"), iA = a.indexOf("link_actuar(");
+    if (iZ < 0 || iA < 0 || iZ > iA || !/if \(h\.servicio === "mandao" && !\(await db\(\)/.test(a)) falla(G, L, 0, "actuarLink: la dirección que pone la otra persona de un Mandao cae en su ciudad antes de guardarla");
+  },
+
+  /* 6 dic (9w-12l1, C-6 y C-7; plan §5.2-5.4) · linkSinDireccionDelOtro y linkFotoRecogida: el link de la otra persona (o de quien entrega) no lleva la
+     dirección del otro, ni la calle sin número (solo la suya; de los demás, quién es y su nombre corto), y enseña la foto de la recogida por su propia ruta:
+     el link vivo, atado a ese dispositivo y de papel 'counterpart'/'origin' (el de «Compartir» no la ve), con el tope de su conexión. Al revés: alreves9w12l1. */
+  linkSinDireccionDelOtro() {
+    const G = "linkSinDireccionDelOtro", L = "apps/web/lib/reparto-envios.ts";
+    if (!existsSync(L)) return falla(G, L, 0, "falta");
+    const l = sinComent(L), ll = /const LUGAR_LINK = [\s\S]*?\n\s+from shipment_parties p where p\.id = \$\{pid\}\) end`;/.exec(l)?.[0] ?? "";
+    if (!/'calle', case when p\.id = k\.party_id then \$\{CALLE\("p\.street"\)\} end,/.test(ll) || !/'completa', case when p\.id = k\.party_id and p\.street is not null then/.test(ll) || /p\.phone/.test(ll))
+      falla(G, L, 0, "LUGAR_LINK: la calle y la dirección completa solo de la parte del link");
+    if (!/\$\{TRAMOS_LINK\("l\.dropoff_party_id = k\.party_id", "k\.role = 'counterpart' and s\.payer = 'counterpart'"\)\} as tramos/.test(cuerpoFn(l, "vistaLink"))
+      || !/const TRAMOS_LINK = \(codigo: string, precio: string\) => TRAMOS_DE\(LUGAR_LINK\("l\.pickup_kind", "l\.pickup_party_id"\), LUGAR_LINK\("l\.dropoff_kind", "l\.dropoff_party_id"\), codigo, precio\);/.test(l))
+      falla(G, L, 0, "vistaLink: los lugares con LUGAR_LINK (sin la dirección del otro)");
+  },
+  linkFotoRecogida() {
+    const G = "linkFotoRecogida", L = "apps/web/lib/reparto-envios.ts", R = "apps/web/app/envio/[token]/foto/route.ts", E = "apps/web/app/envio/[token]/EnvioLink.tsx";
+    for (const f of [L, R, E]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const l = sinComent(L), f = cuerpoFn(l, "fotoRecogidaDelLink");
+    if (!/where k\.token_hash = \$1 and k\.device_hash = \$2 and k\.role in \('counterpart', 'origin'\) and k\.revoked_at is null and k\.expires_at > now\(\)/.test(f) || !/\^privado\\\/e\\\//.test(f))
+      falla(G, L, 0, "fotoRecogidaDelLink: link vivo, de este dispositivo, de la otra persona o de quien entrega; solo una llave privada");
+    if (!/'\[\]'::jsonb as fotos/.test(cuerpoFn(l, "vistaSeguir"))) falla(G, L, 0, "vistaSeguir: el link de «Compartir» no enseña la foto");
+    const r = sinComent(R), iC = r.indexOf("await conexionPasa(ip, false)"), iF = r.indexOf("fotoRecogidaDelLink(");
+    if (iC < 0 || iF < 0 || iC > iF || /\b(?:yo|sesionActual)\s*\(/.test(r) || !/dispositivo\(false\)/.test(r)) falla(G, R, 0, "la ruta de la foto: sin sesión, con el dispositivo y el tope de la conexión antes de buscarla");
+    if (!/!sigo && !esperando && \(v\.fotos \?\? \[\]\)\.includes\(tramo\.seq\)/.test(sinComent(E))) falla(G, E, 0, "EnvioLink: la foto solo a la parte del link (no a «Compartir»)");
+  },
+
+  /* 6 dic (9w-12l1; LAUNCH «IP de aceptación falsificable» y «ipCliente y otros topes caen a X-Forwarded-For») · ipSoloDeNginx: la IP de una petición sale
+     SOLO de X-Real-IP (la pone nginx; CF-Connecting-IP solo desde Cloudflare). X-Forwarded-For lo escribe quien pide: con él un tope por IP se salta y una
+     IP de aceptación (con la que se cobra) se inventa. Nadie en apps/web lo lee; ipCliente, sin X-Real-IP en producción, da la dirección fija SIN_IP (un
+     solo tope compartido, como link-ip). Al revés: alreves9w12l1. */
+  ipSoloDeNginx() {
+    const G = "ipSoloDeNginx", C = "apps/web/lib/cuenta.ts";
+    for (const x of codigo) {
+      if (!/^apps\/web\//.test(x) || !/\.(?:ts|tsx|mjs|js)$/.test(x)) continue;
+      const t = sinComent(x);
+      if (/x-forwarded-for|forwarded-for|["'`]forwarded["'`]/i.test(t)) falla(G, x, 0, "lee X-Forwarded-For (lo escribe quien pide): la IP sale solo de X-Real-IP (ipCliente o link-ip › ipReal)");
+    }
+    if (!existsSync(C)) return falla(G, C, 0, "falta");
+    const ic = cuerpoFn(sinComent(C), "ipCliente");
+    if (!/const ip = \(\(await headers\(\)\)\.get\("x-real-ip"\) \?\? ""\)\.trim\(\);\s+if \(isIP\(ip\)\) return ip;\s+return process\.env\.TOLATINO_ENTORNO === "produccion" \? SIN_IP : null;/.test(ic))
+      falla(G, C, 0, "ipCliente: solo X-Real-IP (una IP válida); sin ella en producción, SIN_IP");
+    for (const f of ["apps/web/app/(app)/viaje/[num]/acciones.ts", "apps/web/app/(app)/privado/[num]/acciones.ts"])
+      if (existsSync(f) && !/const ip = await ipCliente\(\);/.test(sinComent(f))) falla(G, f, 0, "la IP de aceptación sale de ipCliente (X-Real-IP)");
   },
 
   /* 5 dic (9w-12j1) · mandaoSinCobroNoCero: «Tus Mandaos» dice «Sin cobro» (ES/EN) en el que no tiene nada retenido ni cobrado (nadie lo tomó y se soltó, o

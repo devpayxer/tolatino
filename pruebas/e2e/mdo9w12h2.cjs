@@ -34,7 +34,7 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
     const libre = async (numero) => (await v1(`select acted_at is null as l from shipment_links k join operations o on o.id = k.operation_id where o.number = $1 and k.role = 'counterpart' and k.revoked_at is null`, [numero]))?.l;
     const cotizaciones = async () => (await v1(`select count(*)::int as n from delivery_quotes`)).n;
     let nDev = 0;
-    const abrirLink = async () => { const tok = K.tokenDelSms(), dev = `dispositivo-9w12h2-${String(++nDev).padStart(4, '0')}`; const v = await E.verLink(tok, dev); return { tok, dev, v }; };
+    const abrirLink = async (tok = K.tokenDelSms()) => { const dev = `dispositivo-9w12h2-${String(++nDev).padStart(4, '0')}`; const v = await E.verLink(tok, dev); return { tok, dev, v }; };
 
     console.log('\n1. (M1) El SMS del link: solo EE. UU., con tope y sin texto libre');
     const pr = await M.agregarContacto(pide, { nombre: 'Primo Boricua', telefono: '(787) 555-1234', ciudad: 'hzl' });
@@ -138,6 +138,7 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
     const sinVer = await M.pedirMandao(pide, { ...bE, cotizaciones: [], totalVistoCents: 300 });
     ok(!sinVer.ok && sinVer.recotizar && await nacio(bE.clave) === 0, 'sin el tope que vio, tampoco');
     const e1 = await M.pedirMandao(pide, { ...bE, cotizaciones: [], totalVistoCents: 300, topeVistoCents: tope1 });
+    const tokE1 = K.tokenDelSms();   // 9w-12l1 · el link de Eva (el Mandao con precio de abajo también manda el suyo)
     const mo = await v1(`select cap_cents, seen_cents from mandao_orders where operation_id = $1::bigint`, [e1.ok ? await op(e1.numero) : 0]);
     ok(e1.ok && mo?.cap_cents === tope1 && mo.seen_cents === 300, `pedido: el tope que vio queda en mandao_orders.cap_cents (${mo?.cap_cents})`);
     const ed = await falla(`update mandao_orders set cap_cents = cap_cents + 100 where operation_id = $1::bigint`, [await op(e1.numero)]);
@@ -148,7 +149,7 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
       select o.id, 'hzl', $2::uuid, 'pm_x', null, 0, 0, 500 from operations o where o.number = $1`, [n1.numero, pide]);
     ok(/tope es de la dirección que pone la otra persona|nada se borra|duplicate|ya/.test(capMal ?? ''), `la base no pone un tope en un Mandao con precio: «${String(capMal).slice(0, 80)}»`);
     // Una dirección con la que el viaje pasa del tope no se guarda (el tope, bajado aquí sin el trigger, como si la tarifa hubiera subido mucho).
-    const L4 = await abrirLink();
+    const L4 = await abrirLink(tokE1);
     await atrasar(`update mandao_orders set cap_cents = 100 where operation_id = $1::bigint`, [await op(e1.numero)]);
     const sobre = await E.actuarLink(L4.tok, L4.dev, { lugar: X.lugar(P.oeste, '45 W Broad St') });
     ok(!sobre.ok && /cuesta más/.test(msg(sobre)) && await libre(e1.numero) && (await cobros(e1.numero)).length === 0, `por el link, una dirección que pasa del tope no se guarda ni se cobra: «${msg(sobre)}»`);

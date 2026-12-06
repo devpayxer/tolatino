@@ -372,7 +372,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
     const volvio = s.fase === "volviendo" || s.fase === "devuelto";
     const pasos = [s.link ? E2(`${ql} confirma`, `${ql} confirms`) : E2("Pagado", "Paid"), s.fase === "buscando" ? E2("Buscando repartidor", "Finding a driver") : E2("Repartidor", "Driver"), E2(`Recogido en ${dd}`, `Picked up at ${dd}`), volvio ? E2(`Devuelto a ${dd}`, `Returned to ${dd}`) : E2(`Entregado a ${hd}`, `Delivered to ${hd}`)].map((label, j) => ({ label, time: "", state: j < cur ? "done" : j === cur ? "current" : "todo" }));
     const acciones: { l: string; ic: string; v: string; on: () => void; ancho?: boolean }[] = [];
-    if (s.fase === "esperando" && s.link) acciones.push({ l: E2("Reenviar link", "Resend link"), ic: "share", v: "secondary", on: () => start(async () => { const r = await mReenviar(s.numero); toast(r.ok ? E2(`Link reenviado a ${ql}`, `Link resent to ${ql}`) : es ? r.msg.es : r.msg.en); }) });
+    // 9w-12l1 (B-1) · El link lleva el código de quien recibe: si no salió o su SMS falló, «Reenviar link» también fuera de «esperando».
+    if ((s.fase === "esperando" && s.link) || (s.fase !== "esperando" && s.linkNo)) acciones.push({ l: E2("Reenviar link", "Resend link"), ic: "share", v: "secondary", on: () => start(async () => { const r = await mReenviar(s.numero); toast(r.ok ? E2(`Link reenviado a ${ql}`, `Link resent to ${ql}`) : es ? r.msg.es : r.msg.en); }) });
     if (s.fase === "esperando" && s.linkVivo) acciones.push({ l: E2("Quitar el link", "Remove the link"), ic: "close", v: "ghost", on: () => setQuitar(true) });
     // 9w-12i2 · Nadie lo tomó: «Intentar de nuevo» (el mismo precio que pagó, del servidor) y «Programarlo» (la ida).
     const ov = s.otraVez && "cents" in s.otraVez ? s.otraVez : null;
@@ -398,6 +399,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
           <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "800 15px Manrope,sans-serif" }}>{s.repartidor.nombre}</span>{s.repartidor.vehiculo ? <span style={{ display: "block", marginTop: 2, font: "600 12px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{s.repartidor.vehiculo}</span> : null}</span>
           {s.llamar && s.tramoId ? <button type="button" aria-label={E2("Llamar", "Call")} onClick={() => start(async () => { const r = await mLlamar(s.tramoId!); if (r.ok) window.location.href = `tel:${r.numero}`; else toast(es ? r.msg.es : r.msg.en); })} style={{ width: 44, height: 44, borderRadius: 14, border: 0, background: "var(--tl-fill)", display: "grid", placeItems: "center", cursor: "pointer" }}><Icon name="phone" size={16} /></button> : null}</div> : null}
         {avisoProp ? <Nota tono="danger">{avisoProp}</Nota> : null}
+        {s.linkNo && s.fase !== "esperando" ? <Nota tono="danger">{L(s.linkNo)}</Nota> : null}
         {errOtra && (s.fase === "sin_repartidor" || s.fase === "cancelado") ? <Nota tono="danger">{errOtra}</Nota> : null}
         {s.fase === "sin_repartidor" && s.otraVez && "no" in s.otraVez ? <Nota tono="danger">{L(s.otraVez.no)}</Nota> : null}
         {s.puedeCalificar ? <div style={{ ...card(), cursor: "default", padding: 16, display: "flex", flexDirection: "column", gap: 12 }} data-seccion="calificar">

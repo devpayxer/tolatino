@@ -71,7 +71,8 @@ async function montarMandao(X) {
     './sms': { enviarSms: async (x) => {
       SMS.push(x);
       const estado = H.smsEstado ?? 'pendiente';
-      if (/^mandao:\d+$/.test(String(x.origen?.id ?? ''))) {
+      // 9w-12l1 · También el de quien entrega (mandao-origen:<operación>), como el real.
+      if (/^mandao(?:-origen)?:\d+$/.test(String(x.origen?.id ?? ''))) {
         // Nace «pendiente» (o «sin_proveedor») y avanza por los pasos que deja sms_outbox_antes (0142), como el real.
         const id = (await X.suelta(`insert into sms_outbox (city_id, to_hash, to_last4, tpl, origin_kind, origin_id, chars, provider, status, max_attempts, is_test)
           values ($1, encode(sha256(convert_to($2, 'UTF8')), 'hex'), right($2, 4), $3, $4, $5, 10, 'sim', $6, 1, true) returning id::text`,
@@ -84,6 +85,8 @@ async function montarMandao(X) {
   M = cargar('apps/web/lib/mandao-cliente.ts', { './db': X.B, './mandao-gente': G, './repartidor-dinero': RD, './reparto-envios': E, './reparto-tarifas': T, './ruta-servidor': {},
     './pagos/pasarela': { pasarela: PAS }, './repartidor-ofertas': { ...X.D, soltarTramoConCandado: CANDADO.soltarTramoConCandado }, './mandao-avisos': AV,
     './avisos': { avisar: async (...a) => { AVISOS.push(a); return true; } } });
+  // 9w-12l1 · El despacho de verdad (X.D) avisa «nadie lo tomó» a la otra persona con ESTE mandao-cliente (sus SMS caen en SMS).
+  if (X.NADIE) X.NADIE.f = (leg) => M.avisarNadieALaOtra(leg);
   // 9w-12j1 · Las alertas de dinero del barrido del Mandao (retenciones por vencer) se anotan en ALERTAS (una por sujeto, como money_alerts); CERRADAS, las
   // que se cierran solas.
   const ALERTAS = [], CERRADAS = [];

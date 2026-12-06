@@ -2,6 +2,7 @@
 // mandaoCancelarDiceLoCobrado y mandaoDineroNoSeQueda (9w-12j1: el dinero y las salidas del Mandao de quien lo pide). Se inyecta cada defecto, el guardián
 // debe fallar con SU mensaje; se restaura.
 const ENT = require('../lib/entorno.cjs');
+const { archivoUltimaFn } = require('../lib/ultima-fn.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const MC = 'apps/web/lib/mandao-cliente.ts', MB = 'apps/web/lib/mandao-barrido.ts', AV = 'apps/web/lib/mandao-avisos.ts', V = 'apps/web/lib/mandao-vista.ts', CF = 'apps/web/lib/config.ts';
@@ -34,7 +35,7 @@ const casos = [
   ['mandaoVerificacionVencida', P, '      {V.hoja}\n      {aviso ?', '      {aviso ?', 'la hoja del banco no sale en el asistente'],
   // El largo de la ventana al programar otra vez.
   ['mandaoProgramarVentanaTope', MIG, "  ('mandao_programar_ventana_max_min', 30, 120, 120, ", "  ('mandao_programar_ventana_max_min', 30, 10080, 120, ", 'la clave sin límite'],
-  ['mandaoProgramarVentanaTope', MIG, "  if p_hasta - p_desde > make_interval(mins => cfg_int('mandao_programar_ventana_max_min')) then", "  if false then", 'la base acepta una ventana de días'],
+  ['mandaoProgramarVentanaTope', archivoUltimaFn('mandao_programar'), "  if p_hasta - p_desde > make_interval(mins => cfg_int('mandao_programar_ventana_max_min')) then", "  if false then", 'la base acepta una ventana de días'],
   ['mandaoProgramarVentanaTope', MC, '    if (h.getTime() - d.getTime() > max * 60_000) return no(', '    if (false) return no(', 'la app no lo dice en palabras'],
   ['mandaoProgramarVentanaTope', AC, 'Math.trunc(Number(hora)), await ventanaProgramarMin());', 'Math.trunc(Number(hora)));', 'con el tope en 60, la hoja manda 2 horas y ninguna pasa'],
   ['mandaoProgramarVentanaTope', P, '{ventana(h, ov.ventanaMin)}', '{ventana(h)}', 'la hoja enseña 2 horas y manda otra cosa'],

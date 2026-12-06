@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 type P = { params: Promise<{ dispositivo: string; tipo: string }> };
 
 export async function GET(req: Request, { params }: P) {
-  const ipx = req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+  const ipx = req.headers.get("x-real-ip") || null;
   if (!(await permitido(ipx))) return new NextResponse(null, { status: 429 });
   const { dispositivo, tipo } = await params;
   const r = await seriesCambiadas(dispositivo, tipo, new URL(req.url).searchParams.get("passesUpdatedSince"));

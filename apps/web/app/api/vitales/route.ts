@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
   if (t === null) return nada(413);
   let cuerpo: unknown;
   try { cuerpo = JSON.parse(t); } catch { return nada(400); }
-  const ip = req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+  const ip = req.headers.get("x-real-ip") || null;
   const r = await recibirVital({ ip: ip && /^[0-9a-fA-F:.]{2,45}$/.test(ip) ? ip : null, cuerpo }).catch(() => ({ ok: false as const, por: "invalido" as const }));
   return nada(r.ok || r.por === "apagado" || r.por === "limite" ? 204 : 400);
 }

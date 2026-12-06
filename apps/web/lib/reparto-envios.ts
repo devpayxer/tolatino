@@ -463,6 +463,19 @@ export async function verLink(token: string, dispositivo: string): Promise<{ ok:
   return v ? { ok: true, envio: v } : no("Este link ya no abre.", "This link no longer opens.");
 }
 
+/* 9w-12l1 (C-7; plan §5.3-5.4) · La foto al recoger de un tramo, para el link de la otra persona o de quien entrega: el link vivo y atado a ESTE dispositivo
+   (como verLink, sin atarlo aquí), de papel 'counterpart' u 'origin' (el de «Compartir» no la ve). Devuelve la llave privada (privado/e/…) para que la ruta
+   la sirva (app/envio/[token]/foto); nunca la URL. Guardián linkFotoRecogida. */
+export async function fotoRecogidaDelLink(token: string, dispositivo: string, seq: number): Promise<string | null> {
+  if (!TOKEN.test(String(token)) || String(dispositivo ?? "").length < 16 || ![1, 2].includes(seq)) return null;
+  const u = (await db().query<{ url: string }>(
+    `select m.url from shipment_links k join delivery_legs l on l.operation_id = k.operation_id and l.seq = $3
+       join delivery_leg_proofs f on f.leg_id = l.id and f.kind = 'recogida' join media m on m.id = f.media_id
+      where k.token_hash = $1 and k.device_hash = $2 and k.role in ('counterpart', 'origin') and k.revoked_at is null and k.expires_at > now()
+      order by f.id desc limit 1`, [sha(token), huella(`link:${dispositivo}`), seq])).rows[0]?.url;
+  return u && /^privado\/e\/[0-9a-f-]{36}\.jpg$/.test(u) ? u : null;
+}
+
 /* La acción del link (una vez): la otra persona pone su dirección y, si se la dejaron, su hora. Después el link solo sigue el envío. */
 export async function actuarLink(token: string, dispositivo: string, d: { lugar?: Lugar | null; ventana?: { desde: string; hasta: string } | null }): Promise<{ ok: true } | { ok: false; msg: Bi }> {
   if (!TOKEN.test(String(token)) || String(dispositivo ?? "").length < 16) return no("Este link ya no sirve.", "This link no longer works.");
@@ -485,6 +498,9 @@ export async function actuarLink(token: string, dispositivo: string, d: { lugar?
   // Revisión de 9w-12h2 · Un link que no es de este dispositivo, ya usado, revocado o vencido (lo mismo que exige link_actuar) se rechaza AQUÍ: sin link
   // vivo no se ubica la dirección ni se cotiza nada (un token inventado no pone al servidor a trabajar).
   if (!h) return no("Este link ya no sirve.", "This link no longer works.");
+  // 9w-12l1 (B-1) · El link sale SIEMPRE (también cuando la dirección y la hora ya las puso quien pidió: solo sigue y lleva el código). Sin nada que poner,
+  // no hay acción: no se gasta, no se cotiza y no se mueve nada. Guardián mandaoLinkSiempre.
+  if (!(h.pone === "counterpart" && !h.geo) && !(h.cuando === "counterpart" && !h.ventana)) return no("Aquí ya no hay nada que confirmar.", "There's nothing left to confirm here.");
   if (h.pone === "counterpart" && !h.geo && !d.lugar) return { ok: false, msg: motivo(new Error("envio: falta la dirección del link"))! };
   if (h.cuando === "counterpart" && !h.ventana && !(desde && hasta)) return { ok: false, msg: motivo(new Error("envio: falta la hora del link"))! };
   // 9w-12h2 (M3) · La hora que escoge la otra persona no pasa de VENTANA_MAX_DIAS desde que se pidió (la retención de la tarjeta dura unos 7 días: el
@@ -496,6 +512,12 @@ export async function actuarLink(token: string, dispositivo: string, d: { lugar?
   if (d.lugar) {
     const u = await puntoFinal(db(), limpio(d.lugar.calle, 120), d.lugar.zip, d.lugar.punto);
     if (u.error || u.lat == null || u.lng == null) return no("No encontramos esa dirección. Revísala o mueve el pin a la puerta.", "We couldn't find that address. Check it or move the pin to the door.");
+    // 9w-12l1 (C-2) · La dirección de un Mandao cae en la ciudad del pedido (su código postal es de esa ciudad; como al pedir: mandao-cliente.ts ›
+    // fueraDeLaCiudad). Guardián mandaoDireccionesEnLaCiudad.
+    if (h.servicio === "mandao" && !(await db().query<{ ok: boolean }>(
+      `select coalesce((select $3 = any(c.zips) from shipment_links k join shipments s on s.operation_id = k.operation_id join cities c on c.id = s.city_id
+                         where k.token_hash = $1 and k.device_hash = $2), false) as ok`, [sha(token), huella(`link:${dispositivo}`), String(d.lugar.zip ?? "")])).rows[0]?.ok)
+      return no("Esa dirección queda fuera de la ciudad de este Mandao.", "That address is outside this Mandao's city.");
     d = { ...d, lugar: { ...d.lugar, punto: { lat: u.lat, lng: u.lng } } };
   }
   // 9w-11s · mandaoLejosNoSePide: la dirección que pone la otra persona tampoco pasa de la distancia máxima de la ciudad. Antes de guardarla, el servidor
@@ -575,6 +597,9 @@ export type EnvioVisto = {
   otra: { nombre: string; tel: string; laPone: boolean } ; tramos: TramoVisto[];
 };
 export type VistaLink = Omit<EnvioVisto, "otra" | "valorCents"> & { de: string; soyQuienPaga: boolean; puedoActuar: boolean;
+  // 9w-12l1 (C-7; plan §5.3 «la foto de la recogida») · Los tramos (seq) con foto al recoger: el link de la otra persona o de quien entrega la ve (por su
+  // ruta, /envio/<token>/foto, atada al mismo dispositivo). El de «Compartir», nunca.
+  fotos: number[];
   ventanaHasta: string | null;   // 9w-12h2 (M3) · de un Mandao: hasta cuándo puede empezar la hora que escoja (VENTANA_MAX_DIAS desde que se pidió)
   // 9w-12i3 · De quién es el link: la persona que recibe o entrega ('counterpart'), la que entrega en «De una persona a otra» ('origin'), o quien solo
   // sigue el envío («Compartir», 'follow': ve los pasos, el repartidor con su nombre corto y la ventana; nada más — vistaSeguir).
@@ -585,12 +610,19 @@ const LUGAR = (k: string, pid: string, completa: string) => `case when ${k} = 'b
   else (select jsonb_build_object('quien', case p.role when 'requester' then 'tu' when 'origin' then 'origen' else 'otra' end, 'nombre', ${CORTO("p.name")}, 'calle', ${CALLE("p.street")},
                'completa', case when p.street is not null and (${completa}) then jsonb_build_object('calle', p.street, 'apto', p.apt, 'zip', p.zip, 'notas', p.instructions) end)
           from shipment_parties p where p.id = ${pid}) end`;
+// 9w-12l1 (C-6; plan §5.2-5.3) · En el link (de la otra persona o de quien entrega) la dirección del OTRO no sale: ni la calle sin número. De la parte del
+// link, su dirección; de las otras, solo quién es y su nombre corto («María G.», §5.2). El negocio (su nombre y su calle) es público. Guardián linkSinDireccionDelOtro.
+const LUGAR_LINK = (k: string, pid: string) => `case when ${k} = 'business' then jsonb_build_object('quien', 'negocio', 'nombre', b.name, 'calle', ${CALLE("b.address")}, 'completa', null)
+  else (select jsonb_build_object('quien', case p.role when 'requester' then 'tu' when 'origin' then 'origen' else 'otra' end, 'nombre', ${CORTO("p.name")},
+               'calle', case when p.id = k.party_id then ${CALLE("p.street")} end,
+               'completa', case when p.id = k.party_id and p.street is not null then jsonb_build_object('calle', p.street, 'apto', p.apt, 'zip', p.zip, 'notas', p.instructions) end)
+          from shipment_parties p where p.id = ${pid}) end`;
 // Los tramos de una operación (una sola consulta, sin N+1). verCompleta(p): SQL sobre la persona p; codigo: quién recibe en este punto de vista.
 // Revisión de 9w-12h2 · El código es de la entrega (tramo_codigo: solo en at_dropoff): con «Nadie lo tomó» (no_driver) o de vuelta (returning) no hay a quién
 // dárselo y no se enseña, ni en la app de quien pide ni en el link. Si el tramo vuelve a buscarse, vuelve a salir.
-const TRAMOS = (completa: string, codigo: string, precio: string) => `coalesce((select jsonb_agg(jsonb_build_object(
+const TRAMOS_DE = (recogida: string, entrega: string, codigo: string, precio: string) => `coalesce((select jsonb_agg(jsonb_build_object(
     'id', l.id::text, 'seq', l.seq, 'estado', l.status, 'desde', ${ISO("l.status_at")},
-    'recogida', ${LUGAR("l.pickup_kind", "l.pickup_party_id", completa)}, 'entrega', ${LUGAR("l.dropoff_kind", "l.dropoff_party_id", completa)},
+    'recogida', ${recogida}, 'entrega', ${entrega},
     'codigo', case when not tramo_terminado(l.status) and l.status not in ('no_driver', 'returning') and (${codigo}) then (select k.code from delivery_leg_codes k where k.leg_id = l.id and k.locked_at is null) end,
     'precioCents', case when ${precio} then q.customer_price_cents end, 'millas', q.trip_miles,
     'repartidor', case when l.status in ${ACTIVO} then (select jsonb_build_object('nombre', ${CORTO("coalesce(dp.display_name, d.display_name)")},
@@ -599,6 +631,9 @@ const TRAMOS = (completa: string, codigo: string, precio: string) => `coalesce((
     'pasos', coalesce((select jsonb_agg(jsonb_build_object('estado', e.to_status, 'at', ${ISO("e.at")}) order by e.id) from delivery_leg_events e where e.leg_id = l.id), '[]'::jsonb))
     order by l.seq)
   from delivery_legs l left join delivery_quotes q on q.id = l.quote_id where l.operation_id = s.operation_id), '[]'::jsonb)`;
+const TRAMOS = (completa: string, codigo: string, precio: string) => TRAMOS_DE(LUGAR("l.pickup_kind", "l.pickup_party_id", completa), LUGAR("l.dropoff_kind", "l.dropoff_party_id", completa), codigo, precio);
+// 9w-12l1 (C-6) · Los del link: sin la dirección del otro (LUGAR_LINK).
+const TRAMOS_LINK = (codigo: string, precio: string) => TRAMOS_DE(LUGAR_LINK("l.pickup_kind", "l.pickup_party_id"), LUGAR_LINK("l.dropoff_kind", "l.dropoff_party_id"), codigo, precio);
 const COMUN = `o.number as numero, s.service as servicio, s.type as tipo, s.back as vuelta, s.what as que, s.category as categoria, s.size as tamano, s.marks as marcas,
   s.when_mode as cuando, case when s.window_start is null then null else jsonb_build_object('desde', ${ISO("s.window_start")}, 'hasta', ${ISO("s.window_end")}) end as ventana,
   s.payer as paga, case when s.charge_cents > 0 then jsonb_build_object('cents', s.charge_cents, 'rotulo', s.charge_label) end as cobro, o.status as estado`;
@@ -692,7 +727,7 @@ async function vistaSeguir(c: Q, linkId: string): Promise<VistaLink | null> {
             s.when_mode as cuando, case when s.window_start is null then null else jsonb_build_object('desde', ${ISO("s.window_start")}, 'hasta', ${ISO("s.window_end")}) end as ventana,
             '' as paga, null::jsonb as cobro, o.status as estado,
             coalesce(b.name, (select ${CORTO("coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Vecino')")} from users u where u.id = s.requested_by)) as de,
-            false as "soyQuienPaga", false as "puedoActuar", null::text as "ventanaHasta", 'follow' as papel,
+            false as "soyQuienPaga", false as "puedoActuar", null::text as "ventanaHasta", 'follow' as papel, '[]'::jsonb as fotos,
             ${TRAMOS_SEGUIR} as tramos
        from shipment_links k join shipments s on s.operation_id = k.operation_id join operations o on o.id = s.operation_id left join businesses b on b.id = s.business_id
       where k.id = $1::bigint and k.role = 'follow'`, [linkId])).rows[0] ?? null;
@@ -704,12 +739,17 @@ async function vistaLink(c: Q, linkId: string): Promise<VistaLink | null> {
   const papel = (await c.query<{ r: string }>(`select role as r from shipment_links where id = $1::bigint`, [linkId])).rows[0]?.r;
   if (!papel) return null;
   if (papel === "follow") return vistaSeguir(c, linkId);
+  // 9w-12l1 (B-1) · «puedoActuar» solo con algo que poner (su dirección o su hora): el link que sale siempre, sin nada que poner, solo sigue y lleva el código.
   return (await c.query<VistaLink>(
     `select ${COMUN}, k.role as papel,
             coalesce(b.name, (select ${CORTO("coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Vecino')")} from users u where u.id = s.requested_by)) as de,
-            k.role = 'counterpart' and s.payer = 'counterpart' as "soyQuienPaga", k.role = 'counterpart' and k.acted_at is null and o.status = 'confirmed' as "puedoActuar",
+            k.role = 'counterpart' and s.payer = 'counterpart' as "soyQuienPaga",
+            k.role = 'counterpart' and k.acted_at is null and o.status = 'confirmed'
+              and ((s.address_by = 'counterpart' and (select kp.geo is null from shipment_parties kp where kp.id = k.party_id)) or (s.when_mode = 'counterpart' and s.window_start is null)) as "puedoActuar",
             case when s.service = 'mandao' then ${ISO(`s.created_at + make_interval(days => ${VENTANA_MAX_DIAS})`)} end as "ventanaHasta",
-            ${TRAMOS("p.id = k.party_id", "l.dropoff_party_id = k.party_id", "k.role = 'counterpart' and s.payer = 'counterpart'")} as tramos
+            coalesce((select jsonb_agg(l.seq order by l.seq) from delivery_legs l where l.operation_id = s.operation_id
+                        and exists (select 1 from delivery_leg_proofs f where f.leg_id = l.id and f.kind = 'recogida')), '[]'::jsonb) as fotos,
+            ${TRAMOS_LINK("l.dropoff_party_id = k.party_id", "k.role = 'counterpart' and s.payer = 'counterpart'")} as tramos
        from shipment_links k join shipments s on s.operation_id = k.operation_id join operations o on o.id = s.operation_id left join businesses b on b.id = s.business_id
       where k.id = $1::bigint and k.role <> 'follow'`, [linkId])).rows[0] ?? null;
 }

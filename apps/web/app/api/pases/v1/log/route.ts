@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function POST(req: Request) {
-  const ipx = req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+  const ipx = req.headers.get("x-real-ip") || null;
   if (!(await permitido(ipx))) return new NextResponse(null, { status: 429 });
   if (Number(req.headers.get("content-length") ?? 0) > 16_384) return new NextResponse(null, { status: 400 });
   const b = (await req.json().catch(() => null)) as { logs?: unknown } | null;

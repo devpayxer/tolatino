@@ -30,6 +30,10 @@ async function base() {
     const K = await require('../lib/mandao-prueba.cjs').montarMandao(X);
     const { M, E, H, RD, PAGOS, casa, contacto, base: b0, pedir, legs, cobros, capturar, cambiarTarifa, op } = K;
     const dir = await casa(pide), dirOtro = await casa(otroUsuario);
+    // 9w-12l1 (B-1) · Cada Mandao manda SU link por SMS (antes solo con «la pone la otra persona»): esta prueba pide varios Mandaos a las mismas personas
+    // en el día y no prueba los topes de SMS (son de mdo9w12h2 y mdo9w12l1): se suben a su máximo de Configuración.
+    await X.suelta(`insert into platform_config (key, value) values ('mandao_sms_persona_dia', '50'::jsonb), ('mandao_sms_destino_dia', '10'::jsonb), ('mandao_sms_destino_semana', '30'::jsonb)
+      on conflict (key) do update set value = excluded.value`);
     const rosa = await contacto(pide, 'Rosa Gómez');
     const nacio = async (clave) => (await v1(`select count(*)::int as n from operations where client_key = $1::uuid`, [clave])).n;
 

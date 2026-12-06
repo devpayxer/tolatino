@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import { isIP } from "node:net";
 import { cookies, headers } from "next/headers";
 import { leerRotulo } from "./app-nativa-comun";
 import { db, tx } from "./db";
@@ -52,10 +53,16 @@ const huellaToken = (t: string) => createHash("sha256").update(t).digest("hex");
 /* La huella de la sesión de esta petición (para marcar «este» en Privacidad y no cerrarla desde ahí). */
 export async function sesionActual(): Promise<string | null> { const t = (await cookies()).get(COOKIE)?.value; return t ? huellaToken(t) : null; }
 
+/* La IP de esta petición: SOLO la que puso nginx en X-Real-IP (CF-Connecting-IP de un rango de Cloudflare: infra/pruebas/deploy.sh). Nunca X-Forwarded-For:
+   su primer valor lo escribe quien pide (nginx le agrega la IP real al final), y con él un tope por IP se salta y una IP de aceptación se inventa.
+   9w-12l1 (LAUNCH «ipCliente y otros topes caen a X-Forwarded-For») · Sin X-Real-IP (solo sin nginx delante: desarrollo y pruebas) es null; en PRODUCCIÓN,
+   una petición sin IP (nginx mal puesto, una cabecera rara) no queda sin tope: todas comparten UNA dirección fija, «sin-ip» (SIN_IP: 0.0.0.0, la dirección
+   «sin especificar», porque las columnas son inet), y su tope — como lib/link-ip.ts. Guardián ipSoloDeNginx. */
+export const SIN_IP = "0.0.0.0";
 export async function ipCliente(): Promise<string | null> {
-  const h = await headers();
-  const ip = h.get("x-real-ip") || h.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return ip && /^[0-9a-fA-F:.]+$/.test(ip) ? ip : null;
+  const ip = ((await headers()).get("x-real-ip") ?? "").trim();
+  if (isIP(ip)) return ip;
+  return process.env.TOLATINO_ENTORNO === "produccion" ? SIN_IP : null;
 }
 
 /* Paso 1: pedir el código. Devuelve el código solo en modo pruebas (sandbox). */

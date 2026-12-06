@@ -6,11 +6,12 @@ const R = ENT.RAIZ;
 const RD = 'apps/web/lib/repartidor-dinero.ts', MC = 'apps/web/lib/mandao-cliente.ts', V = 'apps/web/lib/mandao-vista.ts', P = 'apps/web/app/(app)/mandao/Mandao.tsx', AC = 'apps/web/app/(app)/mandao/acciones.ts';
 const MIG = 'packages/db/migrations/0291_mandao_sin_repartidor_y_cancelar.sql';
 // 9w-12j1 · mandao_programar la redefine 0293 (el tope de la ventana): su caso sigue a la definición vigente.
-const MPR = require('../lib/ultima-fn.cjs').archivoUltimaFn('mandao_programar');
+const { archivoUltimaFn } = require('../lib/ultima-fn.cjs');
+const MPR = archivoUltimaFn('mandao_programar');
 const casos = [
   // «Nadie lo tomó»: Intentar de nuevo y Programarlo, con dinero.
   ['mandaoSinRepartidorSalidas', MIG, "  if s.service is distinct from 'mandao' or s.business_id is not null or s.requested_by is distinct from p_user then raise exception 'mandao: ese Mandao no existe'; end if;\n", '', 'otra persona mueve el Mandao'],
-  ['mandaoSinRepartidorSalidas', MIG, "  l := mandao_tramo_de(p_leg, p_user);\n  if l.status <> 'no_driver' then return l.status; end if;\n  perform tramo_mover(l.id, 'searching'", "  l := mandao_tramo_de(p_leg, p_user);\n  perform tramo_mover(l.id, 'searching'", 'intentar de nuevo desde cualquier estado'],
+  ['mandaoSinRepartidorSalidas', archivoUltimaFn('mandao_reintentar'), "  l := mandao_tramo_de(p_leg, p_user);\n  if l.status <> 'no_driver' then return l.status; end if;\n  perform tramo_mover(l.id, 'searching'", "  l := mandao_tramo_de(p_leg, p_user);\n  perform tramo_mover(l.id, 'searching'", 'intentar de nuevo desde cualquier estado'],
   ['mandaoSinRepartidorSalidas', MPR, "  if exists (select 1 from users u where u.id = p_user and u.delete_at is not null) then raise exception 'mandao: la cuenta se está borrando'; end if;\n", '', 'se programa con la cuenta en borrado'],
   ['mandaoSinRepartidorSalidas', MIG, "l.seq = 1 and l.status = 'no_driver') then\n      raise exception 'shipments: se programa otra vez solo lo que nadie tomó';", "l.seq = 1) then\n      raise exception 'shipments: se programa otra vez solo lo que nadie tomó';", 'la marca cambia la hora de un Mandao en curso'],
   ['mandaoSinRepartidorSalidas', MIG, "    if (to_jsonb(new) - 'when_mode' - 'window_start' - 'window_end' - 'updated_at') <> (to_jsonb(old) - 'when_mode' - 'window_start' - 'window_end' - 'updated_at') then", "    if false then", 'con la marca se edita lo pedido'],
