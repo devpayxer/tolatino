@@ -14,7 +14,7 @@ import type { PagoVarios, RevVarios } from "@/lib/revision-pasarela";
 import type { FilaAlerta } from "@/lib/dinero-alertas";
 import { alertaNota, alertaPreguntar } from "./acciones-conciliacion";
 import { CONSULTA } from "./Planes";
-import { cadaSemanaCambiar, envioCancelar, tramoRebuscar } from "./acciones-reparto-vivo";
+import { cadaSemanaCambiar, envioCancelar, tramoCodigoAbrir, tramoRebuscar } from "./acciones-reparto-vivo";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { cuandoDlv } from "./Repartidores";
@@ -126,6 +126,9 @@ export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
   const quitar = (t: TramoAdmin) => setConf({ titulo: E2(`Quitar y reasignar · tramo ${t.seq}`, `Remove and reassign · leg ${t.seq}`), cta: E2("Quitar y buscar otro", "Remove and look for another"), peligro: true,
     sub: E2("Quita al repartidor de este tramo (antes de recoger) y vuelve a buscar. A quien se lo quitas no se le sanciona. El motivo queda en el tramo y en la auditoría.", "Removes the driver from this leg (before pickup) and it looks again. The driver is not sanctioned. The reason stays on the leg and in the audit log."),
     plantillas: [E2("El repartidor no avanza hacia la recogida", "The driver is not moving toward the pickup"), E2("El repartidor pidió que lo cambiemos", "The driver asked us to change them"), E2("El negocio pidió otro repartidor", "The business asked for another driver")], nota: "interna", hacer: (m) => tramoQuitar(t.id, m) });
+  const abrirCodigo = (t: TramoAdmin) => setConf({ titulo: E2(`Abrir el código · tramo ${t.seq}`, `Open the code · leg ${t.seq}`), cta: E2("Abrir el código", "Open the code"),
+    sub: E2("El repartidor se equivocó cinco veces y el código quedó bloqueado. Esto reinicia sus intentos (el código no cambia y el historial se queda) y se le avisa que puede escribirlo otra vez. Solo se abre una vez por tramo. El motivo queda en la auditoría.", "The driver got it wrong five times and the code locked. This resets the attempts (the code does not change and the history stays) and the driver is told they can enter it again. It only opens once per leg. The reason stays in the audit log."),
+    plantillas: [E2("El repartidor y quien recibe confirman que se equivocó al escribirlo", "The driver and the recipient confirm it was a typing mistake"), E2("Quien recibe tenía el código y no lo encontraba", "The recipient had the code but could not find it")], nota: "interna", hacer: (m) => tramoCodigoAbrir(t.id, m) });
   const devolver = (c: TramoAdmin["cobros"][number]) => { const llave = uuid(), resto = c.porDevolver; setConf({ titulo: E2(`Devolver al cliente · ${CO[c.clase] ?? c.clase}`, `Refund the customer · ${CO[c.clase] ?? c.clase}`), cta: E2("Devolver", "Refund"), peligro: true,
     sub: E2(`Cobrado ${money(c.monto)}, devuelto ${money(c.devuelto)}. Al repartidor no se le quita nada: To’Latino lo absorbe. Un reclamo al repartidor es aparte (en su 360°). Queda en la auditoría.`, `Charged ${money(c.monto)}, refunded ${money(c.devuelto)}. Nothing is taken from the driver: To’Latino absorbs it. A clawback from the driver is separate (in their 360°). It’s in the audit log.`),
     valor: { k: E2("MONTO EN DÓLARES", "AMOUNT IN DOLLARS"), ini: (resto / 100).toFixed(2), max: 8 },
@@ -172,6 +175,12 @@ export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
       { k: E2("GANA EL REPARTIDOR", "DRIVER EARNS"), v: t.pagoRepartidor == null ? "—" : money(t.pagoRepartidor) }, { k: E2("CARGO AL CLIENTE", "CUSTOMER FEE"), v: t.cargoCliente == null ? "—" : money(t.cargoCliente) },
     ] });
     if (t.puedeQuitar && e.puede.quitar) B.push({ type: "acts", items: [{ l: E2("Quitar y reasignar", "Remove and reassign"), v: "danger", icon: "users", onClick: () => quitar(t) }] });
+    // 9w-12q1 · El código de entrega bloqueado: la nota y «Abrir el código» (una vez por tramo; la base lo decide).
+    if (t.codigoBloqueado) B.push({ type: "note", tone: "warn", icon: "lock", t: t.codigoAbierto
+      ? E2("El código se volvió a bloquear después de abrirlo una vez: ya no se abre otra vez. Si no puede entregar, el repartidor marca «Nadie recibe» y lo lleva de vuelta.", "The code locked again after being opened once: it does not open again. If the driver cannot deliver, they mark “No one is there” and take it back.")
+      : E2("El código de entrega está bloqueado por intentos equivocados. El repartidor no lo abre solo: el equipo lo abre con «Abrir el código», con su motivo.", "The delivery code is locked after wrong attempts. The driver cannot open it alone: the team opens it with “Open the code”, with a reason.") });
+    if (t.puedeAbrirCodigo) B.push({ type: "acts", items: [{ l: E2("Abrir el código", "Open the code"), v: "secondary", icon: "lock", onClick: () => abrirCodigo(t) }] });
+    if (t.codigoAbierto && !t.codigoBloqueado) B.push({ type: "note", tone: "info", icon: "info", t: E2(`Código abierto ${cuando(t.codigoAbierto.en)} por ${t.codigoAbierto.por} (llevaba ${t.codigoAbierto.intentos} intentos): ${t.codigoAbierto.motivo}`, `Code opened ${cuando(t.codigoAbierto.en)} by ${t.codigoAbierto.por} (it had ${t.codigoAbierto.intentos} attempts): ${t.codigoAbierto.motivo}`) });
     if (t.puedeRebuscar) B.push({ type: "acts", items: [{ l: E2("Volver a buscar", "Search again"), v: "secondary", icon: "search", onClick: () => rebuscar(t) }] });
     if (t.conTarjeta) B.push({ type: "note", tone: "info", icon: "info", t: E2("Nadie lo tomó. Se paga con la tarjeta de quien lo pidió y ese dinero se suelta solo: no se vuelve a buscar sin él. Cancélalo, y quien lo pidió puede pedirlo otra vez.", "Nobody took it. It is paid with the requester’s card and that money is released on its own: it is not searched again without it. Cancel it, and the requester can order it again.") });
     // La búsqueda (solo lectura): a quién se le ofreció, en qué fase, qué dijo y cuánto tardaba en llegar.

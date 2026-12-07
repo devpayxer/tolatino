@@ -120,6 +120,7 @@
     "delivery_rate_voids": { "equipo": ["created_by"] },
     "delivery_quotes": { "reglas": [ { "col": "created_by", "accion": "guardar", "porque": "dinero", "fusion": "no" }, { "col": "driver_user", "accion": "guardar", "porque": "dinero", "fusion": "no" } ] },
     "shipment_prohibited_lists": { "equipo": ["created_by"] },
+    "delivery_leg_code_opens": { "equipo": ["opened_by"] },
     "shipments": { "reglas": [ { "col": "requested_by", "accion": "seudonimizar", "porque": "ley", "exporta": "envios_y_mandaos", "fusion": "no" } ] },
     "shipment_parties": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "ley", "fusion": "no", "set": { "name": "'Cuenta borrada'", "street": "null", "apt": "null", "zip": "null", "instructions": "null", "geo": "null", "address_by": "null" } } ] },
     "delivery_leg_events": { "reglas": [ { "col": "actor_id", "accion": "guardar", "porque": "auditoria", "fusion": "no" } ] },

@@ -60,6 +60,9 @@ export type TramoAdmin = {
   // 9w-12i4 · «Volver a buscar» (nadie lo tomó y el tramo no tiene cobros de tarjeta: un Envío de negocio) y «se paga con tarjeta» (un Mandao: su dinero se
   // suelta solo al quedar «nadie lo tomó»; se dice por qué no se vuelve a buscar). Revisión de Opus: antes se ofrecía con lo «retenido» de la base.
   puedeRebuscar: boolean; conTarjeta: boolean;
+  // 9w-12q1 · El código de entrega del tramo (nunca el código): `codigoBloqueado`, bloqueado y sin verificar con el tramo en la entrega; «Abrir el código» solo
+  // así, con «Transacciones › aprobar», sin ser suyo y si nunca se abrió (tramo_codigo_abrir lo vuelve a exigir en la base). `codigoAbierto`: la apertura (quién, cuándo, por qué).
+  codigoBloqueado: boolean; puedeAbrirCodigo: boolean; codigoAbierto: { por: string; en: string; motivo: string; intentos: number } | null;
 };
 /* 9w-12h3 · Los links del envío (de la otra persona o de quien lo sigue): nunca el token ni su huella; solo quién, cuándo vence y qué se hizo con él. */
 export type LinkEnvio = { id: string; rol: "counterpart" | "origin" | "follow"; creado: string; vence: string; abierto: string | null; aperturas: number; actuo: boolean; revocado: string | null; vivo: boolean };
@@ -92,7 +95,7 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
   // 5 dic (revisión 9w-9b) · Sin N+1: la búsqueda, la línea, los cobros y las ofertas de TODOS los tramos en una consulta cada una (por tramo, con su tope);
   // 5 dic (9w-12d; revisión de Opus a 9w-9b) · las llamadas también, de su función por lote (llamadasDeTramos: leg_id = any).
   const ids = L.map((l) => l.id);
-  const [bus, ev, co, ll, pr, lk, ct, fz, cal, cs] = await Promise.all([
+  const [bus, ev, co, ll, pr, lk, ct, fz, cal, cs, cd] = await Promise.all([
     db().query<{ tramo: string; id: string; inicio: string; vence: string; fin: string | null; resultado: string | null }>(
       `select x.tramo, x.id, x.inicio, x.vence, x.fin, x.resultado from (
          select b.leg_id::text as tramo, b.id::text, ${ISO("b.started_at")} as inicio, ${ISO("b.deadline_at")} as vence, ${ISO("b.ended_at")} as fin, b.outcome as resultado,
@@ -143,6 +146,10 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
       `select r.id::text, r.status as estado, r.weekday::int as dia, to_char(r.window_start, 'HH24:MI') as desde, to_char(r.window_end, 'HH24:MI') as hasta, to_char(r.next_on, 'YYYY-MM-DD') as proxima,
               ${ISO("r.created_at")} as creado, ${ISO("r.ended_at")} as termino, r.ended_reason as motivo, r.source_operation_id::text as fuente
          from mandao_recurrences r where r.source_operation_id = $1::bigint or r.id = (select recurrence_id from shipments where operation_id = $1::bigint) order by (r.source_operation_id = $1::bigint) desc limit 1`, [e.op]),
+    // 9w-12q1 · El estado del código de cada tramo (NUNCA el código) y su apertura, si la hubo: una consulta para todos los tramos.
+    db().query<{ tramo: string; bloqueado: boolean; verificado: boolean; por: string | null; en: string | null; motivo: string | null; intentos: number | null }>(
+      `select k.leg_id::text as tramo, k.locked_at is not null as bloqueado, k.verified_at is not null as verificado, ${nombre("u.first_name", "u.last_name")} as por, ${ISO("o.at")} as en, o.reason as motivo, o.attempts_before as intentos
+         from delivery_leg_codes k left join delivery_leg_code_opens o on o.leg_id = k.leg_id left join users u on u.id = o.opened_by where k.leg_id = any($1::bigint[])`, [ids]),
   ]);
   const csf = cs.rows[0];
   const cadaSemana: CadaSemana | null = csf ? { id: csf.id, estado: csf.estado, dia: csf.dia, desde: csf.desde, hasta: csf.hasta, proxima: csf.proxima, creado: csf.creado, termino: csf.termino, motivo: csf.motivo, plantilla: csf.fuente === e.op, numero: csf.fuente === e.op ? numero : ((await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [csf.fuente])).rows[0]?.n ?? numero) } : null;
@@ -165,6 +172,9 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
     puedeQuitar: aprobar && PASOS_QUITABLES.has(l.estado) && !!l.repartidorId,
     // 9w-12i4 · «Volver a buscar» solo para «nadie lo tomó» sin cobros de tarjeta (volverABuscarEquipo lo vuelve a preguntar bajo el candado).
     puedeRebuscar: aprobar && l.estado === "no_driver" && !l.tarjeta, conTarjeta: l.estado === "no_driver" && l.tarjeta,
+    ...(() => { const k = cd.rows.find((x) => x.tramo === l.id); const bloq = !!k && k.bloqueado && !k.verificado && l.estado === "at_dropoff";
+      return { codigoBloqueado: bloq, puedeAbrirCodigo: aprobar && bloq && !k!.en,
+        codigoAbierto: k?.en ? { por: k.por ?? "—", en: k.en, motivo: k.motivo ?? "", intentos: k.intentos ?? 0 } : null }; })(),
   }));
   return { numero, servicio: e.servicio, tipo: e.tipo, ciudad: e.ciudad, negocio: e.negocio, creado: e.creado, tramos, links: lk.rows, calificacion: cal.rows[0] ?? null, cadaSemana, suyo,
     puede: { devolver: aprobar, quitar: aprobar, llamadas: s.puede("tx", "ver"), revocar: aprobar, fotos: s.puede("tx", "ver"), cadaSemana: aprobar && !!cadaSemana && cadaSemana.estado !== "ended", cancelar: aprobar && L.some((l) => PASOS_CANCELABLES.has(l.estado)) && !L.some((l) => !["delivered", "returned", "cancelled"].includes(l.estado) && !PASOS_CANCELABLES.has(l.estado)) },
