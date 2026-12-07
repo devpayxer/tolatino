@@ -17,13 +17,19 @@ const casos = [
   [L, 'select distinct on (l.operation_id) l.operation_id from delivery_legs l', 'select l.operation_id from delivery_legs l', 'un envío con dos tramos del mismo estado sale dos veces'],
   [L, 'const base = [uno ? null : rol, num, cur,', 'const base = [rol, num, cur,', 'un rol de una ciudad pasa su ciudad como arreglo (el índice ya no entrega el orden del cursor)'],
   [L, '  if (!s.puede("tx", "ver")) return { nadie: 0, buscando: 0 };\n', '', 'el conteo de la cabecera sin Transacciones › ver'],
-  [L, " where l.status in ('no_driver', 'searching', 'offered') and ($1::text[] is null or l.city_id = any($1::text[]))", " where l.status in ('no_driver', 'searching', 'offered')", 'el conteo cuenta todas las ciudades'],
+  [L, "and ($1::text[] is null or l.city_id = any($1::text[]))`;\nexport const SQL_CONTEO_ENVIOS", "`;\nexport const SQL_CONTEO_ENVIOS", 'el conteo cuenta todas las ciudades'],
   [PA, '(d.purged_at is null) as "hayArchivo"', 'd.object_key as "hayArchivo"', 'los papeles dan la llave del archivo'],
   [PA, '(d.expires_on - hoy_en_ciudad(d.city_id))::int as dias, d.reject_code as rechazo,', '(d.expires_on - hoy_en_ciudad(d.city_id))::int as dias, d.reject_code as rechazo, d.reviewed_by,', 'los papeles dan quién revisó'],
   [PA, 'd.expires_on <= hoy_en_ciudad(d.city_id) + 30', 'd.expires_on <= hoy_en_ciudad(d.city_id) + 300', '«Por vencer» trae lo que vence en 300 días'],
   [PA, "where d.status = 'approved' and", 'where', '«Por vencer» trae papeles no aprobados'],
   [PA, '  if (!s.puede("dlv", "ver")) return { filas: [], mas: null };\n  const L = Math.max(1, Math.min(100, n));\n  const r = await db().query<{ persona', '  const L = Math.max(1, Math.min(100, n));\n  const r = await db().query<{ persona', '«Pausados» sin Repartidores › ver'],
-  [PA, 'motivo: motivoIndep(s, crudo)', 'motivo: crudo as never', '«Pausados» da el motivo crudo (sin Confianza › ver se deduce «antecedentes»)'],
+  [PA, 'motivo: motivoIndep(s, clase === "antecedentes" ? "antecedentes" : `papeles:${papel ?? ""}`)', 'motivo: clase as never', '«Pausados» da la clase sin pasar por motivoIndep (sin Confianza › ver se deduce «antecedentes»)'],
+  [PA, 'motivo: motivoIndep(s, clase === "antecedentes" ? "antecedentes" : `papeles:${papel ?? ""}`)', 'motivo: { codigo: "papeles" as const, texto: { es: clase, en: clase } }', 'quien consulta pausados_por_papeles no pasa por motivoIndep', 'motivoAntecedentesSoloConfianza'],
+  [L, "exists (select 1 from businesses bb where bb.id = sh.business_id and lower(bb.name)", "sh.business_id in (select bb.id from businesses bb where lower(bb.name)", 'el negocio vuelve a un «in (select …)»'],
+  [L, "like '%' || $6 || '%'))`;", "like '%' || $6 || '%' limit 50))`;", 'el filtro de negocio con tope de 50 sin orden'],
+  [L, "where l.status = '${est}' and o.status in ('pending', 'change_proposed', 'confirmed') and (", "where l.status = '${est}' and (", 'el conteo cuenta lo que alguna vez quedó sin repartidor'],
+  [MG, "begin;\n  set local lock_timeout = '5s';\n", "begin;\n", '0309 sin lock_timeout'],
+  [MG, 'clase text, papel text)', 'clase text, papel text, crudo text)', 'pausados_por_papeles devuelve el motivo crudo'],
   [R3, 'puede.revisarPapeles ? [', 'true ? [', 'Ver / Aprobar / Rechazar sin el permiso de revisar'],
   [R3, 'papelRevisar(d.id, false, e, m)', 'papelRevisar(d.id, true, e, m)', 'rechazar un papel lo aprueba'],
   [PG, 'papeles={s.puede("dlv", "ver") ? await papelesDe(s, id) : null}', 'papeles={await papelesDe(s, id)}', 'los papeles del 360° sin mirar el permiso de ver'],
@@ -31,8 +37,7 @@ const casos = [
 ];
 let bien = 0, total = 0;
 const correr = (g) => { try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); return [false, '']; } catch (e) { const l = String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${g}]`)) ?? ''; return [!!l, l]; } };
-for (const [f, a, b, que] of casos) {
-  const g = G;
+for (const [f, a, b, que, g = G] of casos) {
   const ruta = path.join(R, f); total++;
   if (!fs.existsSync(ruta)) { console.log(`  ✗ no existe ${f}`); continue; }
   const orig = fs.readFileSync(ruta, 'utf8');

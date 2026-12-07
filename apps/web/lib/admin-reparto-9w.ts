@@ -36,7 +36,7 @@ export function leerFiltroEnvios(sp: Record<string, string | undefined>): Filtro
    Con estado: se recorre delivery_legs (status, operation_id desc; o con la ciudad primero, para un rol de una ciudad) y se une el envío (la ciudad del tramo es la del envío); un envío con dos tramos del mismo estado sale una vez (distinct on del envío, en el orden del cursor). */
 const FILTROS_ENVIOS = (cur: string, ciu: string) => `($1::text[] is null or ${ciu} = any($1::text[])) and ($2::text is null or o.number = $2) and ($3::bigint is null or ${cur} < $3::bigint)
         and ($4::text is null or ${ciu} = $4) and ($5::text is null or sh.service = $5)
-        and ($6::text is null or sh.business_id in (select bb.id from businesses bb where lower(bb.name) like '%' || $6 || '%' and ($1::text[] is null or bb.city_id = any($1::text[])) limit 50))`;
+        and ($6::text is null or exists (select 1 from businesses bb where bb.id = sh.business_id and lower(bb.name) like '%' || $6 || '%'))`;
 const SELECT_ENVIOS = `select o.id::text as op, o.number as numero, sh.service as servicio, sh.type as tipo, sh.city_id as ciudad, b.name as negocio, ${ISO("sh.created_at")} as creado,
             array(select l2.status from delivery_legs l2 where l2.operation_id = o.id order by l2.seq) as estados`;
 export const SQL_ENVIOS = `${SELECT_ENVIOS}
@@ -54,10 +54,12 @@ const POR_ESTADO = (estado: string) => `${SELECT_ENVIOS}
    cursor sin ordenar aparte. Un grupo («Buscando», «En curso»: pocos tramos vivos) usa any(); ahí sí se ordena, y son pocos. */
 export const SQL_ENVIOS_POR_ESTADO = `${POR_ESTADO("l.status = $8::text")}`;
 export const SQL_ENVIOS_POR_GRUPO = `${POR_ESTADO("l.status = any($8::text[])")}`;
-/* 9w-12q2 · La cabecera de la lista (plan §6.5, «Operación en vivo»): cuántos envíos tienen un tramo «Nadie lo tomó» y cuántos esperan repartidor (buscando u ofrecido), solo de las
+/* 9w-12q2 · La cabecera de la lista (plan §6.5, «Operación en vivo»): cuántos envíos tienen HOY un tramo «Nadie lo tomó» sin resolver (su operación sigue abierta: no cancelada ni terminada) y cuántos esperan repartidor (buscando u ofrecido), solo de las
    ciudades del rol. Sale de delivery_legs_ciudad_estado_cursor_12q2 / delivery_legs_estado_cursor_12q2 (solo los estados vivos: pocos, no el historial). */
-export const SQL_CONTEO_ENVIOS = `select count(distinct l.operation_id) filter (where l.status = 'no_driver')::int as nadie, count(distinct l.operation_id) filter (where l.status in ('searching', 'offered'))::int as buscando
-       from delivery_legs l where l.status in ('no_driver', 'searching', 'offered') and ($1::text[] is null or l.city_id = any($1::text[]))`;
+const CUENTA = (est: string) => `select l.operation_id from delivery_legs l join operations o on o.id = l.operation_id
+       where l.status = '${est}' and o.status in ('pending', 'change_proposed', 'confirmed') and ($1::text[] is null or l.city_id = any($1::text[]))`;
+export const SQL_CONTEO_ENVIOS = `select (select count(distinct x.operation_id)::int from (${CUENTA("no_driver")}) x) as nadie,
+       (select count(*)::int from (${CUENTA("searching")} union ${CUENTA("offered")}) u) as buscando`;
 export async function conteoEnvios(s: Staff): Promise<{ nadie: number; buscando: number }> {
   if (!s.puede("tx", "ver")) return { nadie: 0, buscando: 0 };
   const r = await db().query<{ nadie: number; buscando: number }>(SQL_CONTEO_ENVIOS, [ciudades(s)]);

@@ -64,10 +64,28 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     ok((await LIB.listaEnvios(sin('tx:ver'), null, null, { estado: 'nadie' })).filas.length === 0, 'sin «Transacciones › ver», nada');
     const cn = await LIB.conteoEnvios(S), cnH = await LIB.conteoEnvios({ ...S, cities: ['hzl'] }), cnA = await LIB.conteoEnvios({ ...S, cities: ['alw'] });
     ok(cn.nadie >= 2 && cn.buscando >= 2 && cnH.nadie >= 2 && cnH.buscando >= 1 && cnA.nadie === 0 && cnA.buscando === 0 && (await LIB.conteoEnvios(sin('tx:ver'))).nadie === 0, `la cabecera cuenta «Nadie lo tomó» (${cn.nadie}) y «Buscando» (${cn.buscando}), solo de las ciudades del rol y con Transacciones › ver`);
-    ok(cn.nadie === (await v1(`select count(distinct operation_id)::int as n from delivery_legs where status = 'no_driver'`)).n, 'el conteo de «Nadie lo tomó» es el de la base (envíos distintos)');
+    ok(cn.nadie === (await v1(`select count(distinct l.operation_id)::int as n from delivery_legs l join operations o on o.id = l.operation_id where l.status = 'no_driver' and o.status in ('pending', 'change_proposed', 'confirmed')`)).n, 'el conteo de «Nadie lo tomó» es el de la base (envíos distintos con la operación abierta)');
+    // «En vivo»: lo que ya se canceló (su operación) deja de contar; reabrirlo lo vuelve a contar.
+    const estOp = (await v1(`select status from operations where id = $1::bigint`, [e2.id])).status;
+    await atrasar(`update operations set status = 'cancelled' where id = $1::bigint`, [e2.id]);
+    const cn2 = await LIB.conteoEnvios(S);
+    await atrasar(`update operations set status = $2 where id = $1::bigint`, [e2.id, estOp]);
+    ok(cn2.nadie === cn.nadie - 1 && (await LIB.conteoEnvios(S)).nadie === cn.nadie, 'un envío ya cancelado deja de contar en «Nadie lo tomó» (el conteo es de hoy, no del historial)');
     const sp = LIB.leerFiltroEnvios({ estado: "nadie' or 1=1", servicio: 'x', ciudad: 'a b', negocio: '%_\\Sab' });
     ok(sp.estado === '' && sp.servicio === '' && sp.ciudad === '' && sp.negocio === 'sab', 'la URL se valida: estado, servicio y ciudad raros se ignoran y el negocio pierde los comodines');
-    ok((await LIB.listaEnvios(S, null, null, { estado: "nadie' or 1=1", negocio: "%'; drop table x; --" })).filas.length >= 0, 'un filtro con comillas no rompe la consulta (todo va por parámetros)');
+    ok((await LIB.listaEnvios(S, null, null, { negocio: "%'; drop table x; --" })).filas.length === 0 && igual(await nums({ estado: "nadie' or 1=1" }), m1, m2, m3, m4, e1, e2) && Number((await v1(`select count(*)::int as n from businesses`)).n) > 0,
+      'un filtro con comillas no rompe la consulta ni borra nada: el negocio raro no trae ninguno y el estado raro se ignora (todo va por parámetros)');
+    // Negocio: MÁS de 50 negocios coinciden con el texto, en dos ciudades; el envío del único que tiene uno sale igual (semi-join sin tope, ciudad por el envío).
+    const muchos = (await suelta(`select id, name, city_id from businesses where city_id = 'hzl' and id not in ($1, $2) order by id limit 130`, [NEG, OTRO_NEG])).rows;
+    await atrasar(`update businesses set name = 'Zzqx ' || id where id = any($1::text[])`, [muchos.map((x) => x.id)]);
+    await atrasar(`update businesses set city_id = 'rdg' where id = any($1::text[])`, [muchos.slice(0, 65).map((x) => x.id)]);
+    const nombreNeg1 = (await v1(`select name from businesses where id = $1`, [NEG])).name;
+    await atrasar(`update businesses set name = 'Zzqx Sabor' where id = $1`, [NEG]);
+    ok(muchos.length === 130 && Number((await v1(`select count(*)::int as n from businesses where name like 'Zzqx%' and city_id = 'hzl'`)).n) > 60 && Number((await v1(`select count(*)::int as n from businesses where name like 'Zzqx%' and city_id = 'rdg'`)).n) === 65, 'más de 50 negocios de Hazleton y 65 de Reading coinciden con «zzqx»');
+    ok(igual(await nums({ negocio: 'zzqx' }), e1) && igual(await nums({ negocio: 'zzqx', ciudad: 'hzl' }), e1) && igual(await nums({ negocio: 'zzqx' }, { ...S, cities: ['hzl'] }), e1) && igual(await nums({ negocio: 'zzqx' }, { ...S, cities: ['rdg'] })),
+      'el envío del único negocio que coincide sale aunque coincidan más de 50 (en dos ciudades), con el rol de una ciudad o sin él; y el rol de otra ciudad no lo ve');
+    await atrasar(`update businesses set name = x.n, city_id = x.c from (select unnest($1::text[]) as i, unnest($2::text[]) as n, unnest($3::text[]) as c) x where businesses.id = x.i`, [muchos.map((x) => x.id), muchos.map((x) => x.name), muchos.map((x) => x.city_id)]);
+    await atrasar(`update businesses set name = $2 where id = $1`, [NEG, nombreNeg1]);
     // El cursor: 26 Mandaos más (la página es de 25) y se recorre sin repetir ni saltar.
     for (let i = 0; i < 26; i++) await mandao();
     const p1 = await LIB.listaEnvios(S, null, null, {}), p2 = await LIB.listaEnvios(S, null, p1.mas, {});
@@ -102,6 +120,8 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     const base = (o) => [o.rol ?? null, null, null, o.ciudad ?? null, o.servicio ?? null, o.neg ?? null, 26];
     const pA = await plan(LIB.SQL_ENVIOS, base({})), pC = await plan(LIB.SQL_ENVIOS, base({ ciudad: 'hzl' })), pR = await plan(LIB.SQL_ENVIOS, base({ ciudad: 'hzl' })), pN = await plan(LIB.SQL_ENVIOS, base({ neg: nombreNeg2.slice(1, 6).toLowerCase() }));
     const pE = await plan(LIB.SQL_ENVIOS_POR_ESTADO, [...base({}), 'no_driver'], true), pEr = await plan(LIB.SQL_ENVIOS_POR_ESTADO, [...base({ ciudad: 'hzl' }), 'no_driver'], true), pB = await plan(LIB.SQL_ENVIOS_POR_GRUPO, [...base({ ciudad: 'hzl', servicio: 'envio' }), ['searching', 'offered']]);
+    const pCn = await plan(LIB.SQL_CONTEO_ENVIOS, [null], true), pCr = await plan(LIB.SQL_CONTEO_ENVIOS, [['hzl']]);
+    console.log(`    EXPLAIN conteo (todas):\n      ${pCn.split('\n').slice(0, 8).join('\n      ')}\n    EXPLAIN conteo de la cabecera (rol de Hazleton):\n      ${pCr.split('\n').slice(0, 8).join('\n      ')}`);
     for (const [n, t] of [['sin filtros', pA], ['ciudad', pC], ['rol de una ciudad', pR], ['negocio', pN], ['«Nadie lo tomó»', pE], ['«Nadie lo tomó», rol de una ciudad', pEr], ['«Buscando» con ciudad y servicio', pB]]) console.log(`    EXPLAIN ${n}:\n      ${t.split('\n').slice(0, 16).join('\n      ')}`);
     ok(/shipments_pkey|shipments_ciudad_cursor_12q2|shipments_negocio_cursor_12q2/.test(pA) && !/Sort\b/.test(pA.split('\n').slice(0, 3).join('\n')), 'sin filtros: recorre shipments por su cursor, sin ordenar aparte');
     ok(/shipments_ciudad_cursor_12q2/.test(pC) && /shipments_ciudad_cursor_12q2/.test(pR), 'por ciudad (elegida o la del rol): shipments_ciudad_cursor_12q2');
@@ -112,6 +132,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     ok(!/Seq Scan on (shipments|delivery_legs|operations)\b/.test([pA, pC, pR, pE, pEr, pB].join('\n')), 'ninguna recorre entera shipments, delivery_legs ni operations');
     const enIndice = (t) => filasMax(t.split('\n').filter((l) => /Index (Only )?Scan/.test(l)).join('\n'));
     ok(enIndice(pC) < 200 && enIndice(pR) < 200 && enIndice(pEr) < 200, `un rol de una ciudad recorre solo las filas de su ciudad (${enIndice(pC)}, ${enIndice(pR)}, ${enIndice(pEr)} contra miles de Reading)`);
+    ok(/delivery_legs_estado_cursor_12q2/.test(pCn) && /delivery_legs_ciudad_estado_cursor_12q2/.test(pCr) && !/Seq Scan on (delivery_legs|operations)\b/.test(pCn + pCr), 'el conteo de la cabecera sale de los índices por estado (todas las ciudades) y por ciudad y estado (rol de una ciudad), sin recorrer delivery_legs ni operations enteras');
     const idx = (await suelta(`select indexname from pg_indexes where indexname like '%\\_12q2'`)).rows.map((r) => r.indexname).sort();
     ok(idx.length === 5, `los cinco índices de 0309 existen (${idx.join(', ')})`);
 
@@ -133,7 +154,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     await atrasar(`insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on, status, reviewed_by, reviewed_at)
       select $1, 'hzl', 'insurance', 'privado/docs/' || gen_random_uuid() || '.jpg', 'image/jpeg', 2048, current_date + 3 + g, 'approved', $2, now() from generate_series(1, 31) g`, [uOtroRep, admin]).catch(() => {});
     const vp1 = await PA.papelesPorVencer(S, null, 5);
-    ok(vp1.filas.length === 5 && vp1.mas && (await PA.papelesPorVencer(S, vp1.mas, 5)).filas.every((d) => d.cursor > vp1.mas), '«Por vencer» pagina por cursor (vence, id)');
+    ok(vp1.filas.length === 5 && vp1.mas && (await PA.papelesPorVencer(S, vp1.mas, 5)).filas.every((d) => { const [f, i] = d.cursor.split('|'), [f0, i0] = vp1.mas.split('|'); return f > f0 || (f === f0 && BigInt(i) > BigInt(i0)); }), '«Por vencer» pagina por cursor (vence, id)');
     const ps = await PA.papelesPausados(S), psSin = await PA.papelesPausados({ ...S, puede: (a, b) => !(a === 'conf' && b === 'ver') });
     const omar = ps.filas.find((d) => d.persona === uOtroRep), fito = ps.filas.find((d) => d.persona === uFijo);
     ok(!!omar && !!fito && omar.motivo?.codigo === 'papeles' && fito.motivo?.codigo === 'antecedentes', '«Pausados por papeles» trae a los dos, y con Confianza › ver se distingue el motivo');
@@ -147,12 +168,12 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     const plVc = await plan(PA.SQL_POR_VENCER, [['hzl'], null, null, 31]);
     console.log(`    EXPLAIN por vencer (hzl):\n      ${plVc.split('\n').slice(0, 5).join('\n      ')}`);
     ok(/driver_documents_vencen/.test(plV) && /driver_documents_vencen_ciudad_12q2/.test(plVc), '«Por vencer» sale de driver_documents_vencen (todas) y driver_documents_vencen_ciudad_12q2 (una ciudad)');
-    ok(!/Seq Scan on driver_documents/.test(plV + plVc) && /papeles_pausados/.test(plP), '«Por vencer» no recorre driver_documents entera; «Pausados» va por papeles_pausados (base)');
-    const defn = (await v1(`select pg_get_functiondef('papeles_pausados(text[], uuid, integer)'::regprocedure) as d`)).d;
+    ok(!/Seq Scan on driver_documents/.test(plV + plVc) && /pausados_por_papeles/.test(plP), '«Por vencer» no recorre driver_documents entera; «Pausados» va por pausados_por_papeles (base)');
+    const defn = (await v1(`select pg_get_functiondef('pausados_por_papeles(text[], uuid, integer)'::regprocedure) as d`)).d;
     const cuerpo = defn.split('$function$')[1];
     const plF = await plan(cuerpo.replace(/p_ciudades/g, '$1::text[]').replace(/p_despues/g, '$2::uuid').replace(/p_lim/g, '$3::int'), [['hzl'], null, 31], true);
-    console.log(`    EXPLAIN papeles_pausados:\n      ${plF.split('\n').slice(0, 8).join('\n      ')}`);
-    ok(/driver_profiles_indep_por_activar/.test(plF), 'el cuerpo de papeles_pausados sale de driver_profiles_indep_por_activar (0272: parcial por persona, solo quien está en el alta o en pausa)');
+    console.log(`    EXPLAIN pausados_por_papeles:\n      ${plF.split('\n').slice(0, 8).join('\n      ')}`);
+    ok(/driver_profiles_indep_por_activar/.test(plF), 'el cuerpo de pausados_por_papeles sale de driver_profiles_indep_por_activar (0272: parcial por persona, solo quien está en el alta o en pausa)');
 
     // Se quitan los miles de envíos y papeles de Reading sembrados SOLO para el EXPLAIN: lo que se publica al servidor de la pantalla (D) es lo de las secciones A y C.
     await atrasar(`delete from delivery_legs where operation_id > $1::bigint`, [off]); await atrasar(`delete from shipments where operation_id > $1::bigint`, [off]); await atrasar(`delete from operations where id > $1::bigint`, [off]);

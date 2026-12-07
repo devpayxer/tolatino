@@ -29856,15 +29856,23 @@ const guardianes = {
     if (!/uno = rol && rol\.length === 1 \? rol\[0\]! : null/.test(le) || !/const base = \[uno \? null : rol, num, cur, uno \? \(f\.ciudad && f\.ciudad !== uno \? "-" : uno\) : f\.ciudad \|\| null,/.test(le))
       falla(G, L, 0, "listaEnvios: un rol de UNA ciudad pasa su ciudad como igualdad ($4) y no como arreglo ($1) (el índice entrega el orden del cursor); si pide otra ciudad, nada");
     if (!/select distinct on \(l\.operation_id\) l\.operation_id from delivery_legs l/.test(l)) falla(G, L, 0, "por estado, un envío con dos tramos del mismo estado sale UNA vez (distinct on del envío, en el orden del cursor)");
-    if (!/if \(!s\.puede\("tx", "ver"\)\) return \{ nadie: 0, buscando: 0 \}/.test(ce) || !/export const SQL_CONTEO_ENVIOS = `[^`]*\(\$1::text\[\] is null or l\.city_id = any\(\$1::text\[\]\)\)`/.test(l) || !/if \(!s\.puede\("tx", "ver"\)\) return \{ filas: \[\], mas: null \}/.test(le))
+    if (!/if \(!s\.puede\("tx", "ver"\)\) return \{ nadie: 0, buscando: 0 \}/.test(ce) || !/const CUENTA = \(est: string\) => `[^`]*\(\$1::text\[\] is null or l\.city_id = any\(\$1::text\[\]\)\)`/.test(l) || !/if \(!s\.puede\("tx", "ver"\)\) return \{ filas: \[\], mas: null \}/.test(le))
       falla(G, L, 0, "la lista y su conteo piden Transacciones › ver y solo cuentan las ciudades del rol");
+    if (/limit 50/.test(l) || !/exists \(select 1 from businesses bb where bb\.id = sh\.business_id and lower\(bb\.name\) like/.test(l))
+      falla(G, L, 0, "el filtro de negocio es un semi-join (exists) sin tope: con «limit» sin orden unos negocios llenan los cupos y la lista sale incompleta");
+    if (!/const CUENTA = \(est: string\) => `[^`]*where l\.status = '\$\{est\}' and o\.status in \('pending', 'change_proposed', 'confirmed'\)/.test(l) || !/CUENTA\("no_driver"\)[\s\S]*CUENTA\("searching"\)[\s\S]*CUENTA\("offered"\)/.test(l))
+      falla(G, L, 0, "SQL_CONTEO_ENVIOS: solo lo de HOY (su operación sigue abierta), no todo lo que alguna vez quedó sin repartidor");
+    const m09 = sinComent(`${MIG}/0309_filtros_envios_y_papeles_por_vencer_12q2.sql`);
+    if (!/begin;\s*set local lock_timeout = '5s';/.test(m09)) falla(G, MIG, 0, "0309: «set local lock_timeout = '5s'» tras begin, como 0300–0306");
+    const fp = /create function pausados_por_papeles\([^)]*\) returns table \(([^)]*)\)/.exec(m09);
+    if (!fp || /crudo|reason|motivo/i.test(fp[1])) falla(G, MIG, 0, "pausados_por_papeles no devuelve el motivo de la pausa (solo clase y papel; la app lo arma por motivoIndep)");
     const pa = sinComent(PA), pd = cuerpoFn(pa, "papelesDe"), pv = cuerpoFn(pa, "papelesPorVencer"), pp = cuerpoFn(pa, "papelesPausados");
     for (const [n, c] of [["papelesDe", pd], ["papelesPorVencer", pv], ["papelesPausados", pp]]) if (!/if \(!s\.puede\("dlv", "ver"\)/.test(c)) falla(G, PA, 0, `${n}: pide Repartidores › ver`);
     if (/object_key|reviewed_by|d\.\*/.test(pd) || !/\(d\.purged_at is null\) as "hayArchivo"/.test(pd) || !/\(\$2::text\[\] is null or d\.city_id = any\(\$2::text\[\]\)\)/.test(pd))
       falla(G, PA, 0, "papelesDe: nunca la llave del archivo ni quién revisó (solo «hayArchivo»), y solo las ciudades del rol");
     if (!/d\.status = 'approved'/.test(pa) || !/d\.expires_on <= hoy_en_ciudad\(d\.city_id\) \+ 30\b/.test(pa) || !/\(\$1::text\[\] is null or d\.city_id = any\(\$1::text\[\]\)\)/.test(pa) || !/order by d\.expires_on, d\.id limit \$4/.test(pa))
       falla(G, PA, 0, "«Por vencer»: aprobados que vencen en 30 días o menos, solo las ciudades del rol, por cursor (vence, id)");
-    if (!/motivo: motivoIndep\(s, crudo\)/.test(pp) || /\.\.\.x, crudo|motivo: crudo/.test(pp))
+    if (!/motivo: motivoIndep\(s, clase === "antecedentes" \? "antecedentes" : `papeles:\$\{papel \?\? ""\}`\)/.test(pp) || /\bcrudo\b/.test(pa))
       falla(G, PA, 0, "«Pausados»: el motivo pasa por motivoIndep(s, …) y el crudo se descarta");
     const t3 = sinComent(R3), pg = sinComent(PG);
     if (!/E2\("DOCUMENTOS", "DOCUMENTS"\)/.test(t3) || !/papelEnlace\(id\)/.test(t3) || !/papelRevisar\(d\.id, true, null, m\)/.test(t3) || !/papelRevisar\(d\.id, false, e, m\)/.test(t3) || !/puede\.revisarPapeles \? \[/.test(t3))
@@ -30645,6 +30653,15 @@ const guardianes = {
     const mi = cuerpoFn(ra, "motivoIndep");
     if (!/const conf = s\.puede\("conf", "ver"\);/.test(mi) || !/if \(crudo === "antecedentes" \|\| crudo\.startsWith\("papeles:"\)\) \{\s*if \(!conf\) return \{ codigo: "papeles", texto: PAPELES \};/.test(mi))
       falla(G, RA, 0, "motivoIndep: sin Confianza › ver, «antecedentes» y «papeles:…» salen iguales («en pausa por sus papeles»)");
+    // 9w-12q2 · La función de la base pausados_por_papeles (0309) devuelve la clase y el papel, nunca el motivo; quien la consulta lo arma por motivoIndep(s, …).
+    for (const f of codigo.filter((x) => /^apps\/web\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      for (const c of t.matchAll(/const (\w+) = `[^`]*pausados_por_papeles\(/g))
+        for (const fn of t.matchAll(/(?:export )?(?:async )?function (\w+)\(/g)) {
+          const b = cuerpoFn(t, fn[1]);
+          if (new RegExp(`\\b${c[1]}\\b`).test(b) && !/motivoIndep\(s, /.test(b)) falla(G, f, t.slice(0, fn.index).split("\n").length, `${fn[1]} consulta pausados_por_papeles y no pasa el motivo por motivoIndep(s, …)`);
+        }
+    }
     let lecturas = 0;
     for (const f of codigo.filter((x) => /^apps\/web\/.+\.tsx?$/.test(x))) {
       const t = sinComent(f);

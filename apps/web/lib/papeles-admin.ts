@@ -40,15 +40,14 @@ export async function papelesPorVencer(s: Staff, despues: string | null = null, 
   return { filas, mas: r.rows.length > L ? filas[filas.length - 1]!.cursor : null };
 }
 
-/* «Pausados por papeles»: quien quedó en pausa por un papel o por sus antecedentes. El motivo lo lee papeles_pausados (base, 0309; el guardián
-   motivoAntecedentesSoloConfianza deja leer esa columna en la app solo por INDEP_SQL) y aquí se pasa por motivoIndep(s, …) y se descarta: sin Confianza › ver,
+/* «Pausados por papeles»: quien quedó en pausa por un papel o por sus antecedentes. La función de la base (pausados_por_papeles, 0309) NO devuelve el motivo: solo la clase y el papel; aquí se arma por motivoIndep(s, …) (guardián motivoAntecedentesSoloConfianza): sin Confianza › ver,
    «antecedentes» y «papeles:…» salen iguales. */
 export type PausadoPorPapeles = { persona: string; nombre: string; motivo: MotivoIndep | null; ciudad: string; actualizado: string; cursor: string };
-export const SQL_PAUSADOS = `select persona::text, nombre, ciudad, ${ISO("actualizado")} as actualizado, crudo from papeles_pausados($1::text[], $2::uuid, $3::int)`;
+export const SQL_PAUSADOS = `select persona::text, nombre, ciudad, ${ISO("actualizado")} as actualizado, clase, papel from pausados_por_papeles($1::text[], $2::uuid, $3::int)`;
 export async function papelesPausados(s: Staff, despues: string | null = null, n = 30): Promise<{ filas: PausadoPorPapeles[]; mas: string | null }> {
   if (!s.puede("dlv", "ver")) return { filas: [], mas: null };
   const L = Math.max(1, Math.min(100, n));
-  const r = await db().query<{ persona: string; nombre: string; ciudad: string; actualizado: string; crudo: string | null }>(SQL_PAUSADOS, [ciudades(s), despues && UUID.test(despues) ? despues : null, L + 1]);
-  const filas = r.rows.slice(0, L).map(({ crudo, ...x }) => ({ ...x, motivo: motivoIndep(s, crudo), cursor: x.persona }));
+  const r = await db().query<{ persona: string; nombre: string; ciudad: string; actualizado: string; clase: string; papel: string | null }>(SQL_PAUSADOS, [ciudades(s), despues && UUID.test(despues) ? despues : null, L + 1]);
+  const filas = r.rows.slice(0, L).map(({ clase, papel, ...x }) => ({ ...x, motivo: motivoIndep(s, clase === "antecedentes" ? "antecedentes" : `papeles:${papel ?? ""}`), cursor: x.persona }));
   return { filas, mas: r.rows.length > L ? filas[filas.length - 1]!.cursor : null };
 }

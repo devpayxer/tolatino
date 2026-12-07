@@ -5,16 +5,20 @@
 --     «Pausados por papeles» ya sale de driver_profiles_indep_por_activar (0272, parcial por persona: solo quien está en el alta o en pausa), sin índice nuevo.
 -- compatible: cinco índices nuevos; la app anterior no los usa ni los necesita.
 begin;
+  set local lock_timeout = '5s';
   create index if not exists shipments_ciudad_cursor_12q2 on shipments (city_id, operation_id desc);
   create index if not exists shipments_negocio_cursor_12q2 on shipments (business_id, operation_id desc) where business_id is not null;
   create index if not exists delivery_legs_estado_cursor_12q2 on delivery_legs (status, operation_id desc);
   create index if not exists delivery_legs_ciudad_estado_cursor_12q2 on delivery_legs (city_id, status, operation_id desc);
   create index if not exists driver_documents_vencen_ciudad_12q2 on driver_documents (city_id, expires_on, id) where status = 'approved';
-  -- La lista «Pausados por papeles» lee el motivo de la pausa dentro de la base (el guardián motivoAntecedentesSoloConfianza deja leer esa columna en la app
-  -- solo por INDEP_SQL): devuelve el motivo crudo a la app, que lo pasa por motivoIndep(s, …) y lo descarta (sin Confianza › ver, «antecedentes» y «papeles:…» salen iguales).
-  create or replace function papeles_pausados(p_ciudades text[], p_despues uuid, p_lim integer) returns table (persona uuid, nombre text, ciudad text, actualizado timestamptz, crudo text)
+  -- La lista «Pausados por papeles» elige quién es dentro de la base (índice driver_profiles_indep_por_activar, por persona y cursor) y NO devuelve el motivo de la
+  -- pausa: devuelve solo la clase («antecedentes» o «papeles») y el papel. La app arma el motivo por motivoIndep(s, …) (sin Confianza › ver, «antecedentes» y
+  -- «papeles:…» salen iguales); el guardián motivoAntecedentesSoloConfianza cubre esta función.
+  create function pausados_por_papeles(p_ciudades text[], p_despues uuid, p_lim integer) returns table (persona uuid, nombre text, ciudad text, actualizado timestamptz, clase text, papel text)
     language sql stable as $$
-    select p.user_id, p.display_name, p.city_id, p.updated_at, p.indep_status_reason
+    select p.user_id, p.display_name, p.city_id, p.updated_at,
+           case when p.indep_status_reason = 'antecedentes' then 'antecedentes' else 'papeles' end,
+           case when p.indep_status_reason like 'papeles:%' then substr(p.indep_status_reason, 9) end
       from driver_profiles p
      where p.indep_status = 'paused' and p.indep_status_reason ~ '^(papeles:|antecedentes$)' and (p_ciudades is null or p.city_id = any(p_ciudades)) and (p_despues is null or p.user_id > p_despues)
      order by p.user_id limit p_lim
