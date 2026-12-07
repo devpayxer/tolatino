@@ -350,16 +350,16 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
 /* 9t5 · «Preguntar a Stripe ahora» (Super Admin, tx:aprobar, tus ciudades, con nota): la MISMA función del barrido (resolverCobroPro, resolverCobroFuera,
    resolverTransferencia), sin esperar su turno. La consulta y la auditoría de quien la pidió van en una transacción; la llamada a la pasarela, fuera.
    El servidor decide con lo que contesta Stripe; aquí no entra ningún «sí se cobró». */
-export async function preguntarPorAlerta(s: Staff, id: string, nota: string): Promise<{ ok: true; msg: string } | { ok: false; msg: string }> {
+export async function preguntarPorAlerta(s: Staff, id: string, nota: string, E2: (a: string, b: string) => string = (a) => a): Promise<{ ok: true; msg: string } | { ok: false; msg: string }> {
   const n = nota.trim().slice(0, 500);
-  if (n.length < 4) return { ok: false, msg: "Escribe la nota (mínimo 4 letras)." };
-  if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: "Esa alerta no existe." };
+  if (n.length < 4) return { ok: false, msg: E2("Escribe la nota (mínimo 4 letras).", "Write the note (at least 4 letters).") };
+  if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: E2("Esa alerta no existe.", "That alert doesn’t exist.") };
   const a = (await db().query<{ kind: TipoAlerta; sk: string | null; sid: string | null; vivo: boolean | null; city: string | null }>(
     `select a.kind, o.sk, o.sid::text as sid, o.vivo, a.city_id as city from money_alerts a left join lateral (${INTENCION_DE_LA_ALERTA}) o on true
       where a.id = $2::bigint and ${CIUD}`, [s.cities, id])).rows[0];
-  if (!a) return { ok: false, msg: "Esa alerta no existe (o no es de tus ciudades)." };
-  if (!a.sk || !a.sid) return { ok: false, msg: "A esta alerta no se le pregunta a Stripe." };
-  if (!a.vivo) return { ok: false, msg: "Ya no está en camino: se cerró." };
+  if (!a) return { ok: false, msg: E2("Esa alerta no existe (o no es de tus ciudades).", "That alert doesn’t exist (or isn’t in your cities).") };
+  if (!a.sk || !a.sid) return { ok: false, msg: E2("A esta alerta no se le pregunta a Stripe.", "Stripe isn’t asked about this alert.") };
+  if (!a.vivo) return { ok: false, msg: E2("Ya no está en camino: se cerró.", "It’s no longer on its way: it was closed.") };
   const { auditar } = await import("./admin");
   const K = await import("./consulta-pasarela");
   const o: import("./consulta-pasarela").Origen = { origen: "equipo", staff: s.id, alGuardar: (c) => auditar(c, { actor: s.id, action: "dinero.alerta.preguntar", targetKind: "money_alert", targetId: id, city: a.city,
@@ -379,16 +379,18 @@ export async function preguntarPorAlerta(s: Staff, id: string, nota: string): Pr
     : a.sk === "driver_payout_reversals" ? await (await import("./repartidor-dinero")).resolverReversionRepartidor(a.sid, o)
     : a.sk === "driver_payouts" ? await (await import("./repartidor-dinero")).resolverPago(a.sid, o)
     : await (await import("./evt-liquidacion")).resolverTransferencia(a.sid, o);
-  if (!r.resultado) return { ok: false, msg: "Todavía no pasa la ventana de la llave (o ya no está en camino): no se le pregunta a Stripe." };
-  const QUEDO: Record<string, string> = { hecha: "quedó hecha, una vez, y la alerta se cerró", fallida: "quedó fallida: no se cobró y sigue el flujo normal", no_llego: "nunca llegó a Stripe: quedó fallida y el siguiente cobro puede salir",
-    devolucion_no: "Stripe la tiene como fallida: quedó fallida y su saldo libre (alerta aparte: si todavía se debe, devuélvela otra vez)",
-    devolucion_otra_llave: "nunca llegó a Stripe: se mandó otra vez con otra llave y sigue en camino", devolucion_no_llego: "nunca llegó a Stripe y el cobro cambió: quedó fallida (alerta aparte)",
-    reversion_hecha: "la reversión quedó hecha y la alerta se cerró", reversion_otra_llave: "nunca llegó a Stripe: se mandó otra vez con otra llave y sigue en camino",
-    reabierta: "nunca llegó a Stripe: se manda otra vez con la misma llave", sigue: "sigue en camino; la alerta sigue abierta", ya_no_estaba: "ya no estaba en camino",
-    devuelto: "el equipo decidió que ninguno vale: quedó fallida y se devuelve lo cobrado", soltada: "la retención nueva ya no hacía falta: se soltó",
-    devolucion_hecha: "la devolución quedó hecha y la alerta se cerró", transferencia_hallada: "la transferencia está en Stripe: quedó anotada y la siguiente consulta busca el payout",
-    payout_hallado: "el payout está en Stripe: el pago quedó en camino con él y la alerta se cerró", otra_llave: "nunca llegó a Stripe: se manda otra vez con otra llave", devolucion_pat_no: "Stripe la tiene como fallida: quedó fallida (hazla desde Stripe o por fuera y resuélvela a mano)", devolucion_fallida: "Stripe dijo que no: quedó fallida (hazla desde Stripe o por fuera)" };
-  return { ok: true, msg: `Stripe dijo que ${K.RESULTADO[r.resultado].es}: ${QUEDO[r.quedo] ?? r.quedo}. Quedó en la auditoría.` };
+  if (!r.resultado) return { ok: false, msg: E2("Todavía no pasa la ventana de la llave (o ya no está en camino): no se le pregunta a Stripe.", "The key’s window hasn’t passed yet (or it’s no longer on its way): Stripe isn’t asked.") };
+  const QUEDO: Record<string, [string, string]> = { hecha: ["quedó hecha, una vez, y la alerta se cerró", "it went through, once, and the alert was closed"], fallida: ["quedó fallida: no se cobró y sigue el flujo normal", "it failed: nothing was charged and the normal flow continues"], no_llego: ["nunca llegó a Stripe: quedó fallida y el siguiente cobro puede salir", "it never reached Stripe: it failed and the next charge can go out"],
+    devolucion_no: ["Stripe la tiene como fallida: quedó fallida y su saldo libre (alerta aparte: si todavía se debe, devuélvela otra vez)", "Stripe has it as failed: it failed and its balance is free (separate alert: if it is still owed, refund it again)"],
+    devolucion_otra_llave: ["nunca llegó a Stripe: se mandó otra vez con otra llave y sigue en camino", "it never reached Stripe: it was sent again with another key and is on its way"], devolucion_no_llego: ["nunca llegó a Stripe y el cobro cambió: quedó fallida (alerta aparte)", "it never reached Stripe and the charge changed: it failed (separate alert)"],
+    reversion_hecha: ["la reversión quedó hecha y la alerta se cerró", "the reversal went through and the alert was closed"], reversion_otra_llave: ["nunca llegó a Stripe: se mandó otra vez con otra llave y sigue en camino", "it never reached Stripe: it was sent again with another key and is on its way"],
+    reabierta: ["nunca llegó a Stripe: se manda otra vez con la misma llave", "it never reached Stripe: it is sent again with the same key"], sigue: ["sigue en camino; la alerta sigue abierta", "it is still on its way; the alert stays open"], ya_no_estaba: ["ya no estaba en camino", "it was no longer on its way"],
+    devuelto: ["el equipo decidió que ninguno vale: quedó fallida y se devuelve lo cobrado", "the team decided none counts: it failed and what was charged is returned"], soltada: ["la retención nueva ya no hacía falta: se soltó", "the new hold was no longer needed: it was released"],
+    devolucion_hecha: ["la devolución quedó hecha y la alerta se cerró", "the refund went through and the alert was closed"], transferencia_hallada: ["la transferencia está en Stripe: quedó anotada y la siguiente consulta busca el payout", "the transfer is in Stripe: it was noted and the next check looks for the payout"],
+    payout_hallado: ["el payout está en Stripe: el pago quedó en camino con él y la alerta se cerró", "the payout is in Stripe: the payment is on its way with it and the alert was closed"], otra_llave: ["nunca llegó a Stripe: se manda otra vez con otra llave", "it never reached Stripe: it is sent again with another key"],
+    devolucion_pat_no: ["Stripe la tiene como fallida: quedó fallida (hazla desde Stripe o por fuera y resuélvela a mano)", "Stripe has it as failed: it failed (do it from Stripe or outside and resolve it by hand)"], devolucion_fallida: ["Stripe dijo que no: quedó fallida (hazla desde Stripe o por fuera)", "Stripe said no: it failed (do it from Stripe or outside)"] };
+  const Q = QUEDO[r.quedo];
+  return { ok: true, msg: E2(`Stripe dijo que ${K.RESULTADO[r.resultado].es}: ${Q ? Q[0] : r.quedo}. Quedó en la auditoría.`, `Stripe said ${K.RESULTADO[r.resultado].en}: ${Q ? Q[1] : r.quedo}. It’s in the audit log.`) };
 }
 
 /* «Me hago cargo», «Resuelta», «Reabrir» o «Resolver a mano» (la devolución o la reversión se hizo fuera de Stripe: con nota, una vez, y el barrido
@@ -609,15 +611,15 @@ export async function reabrirOtraVez(retryOf: string, nueva: string): Promise<bo
    `E2`: el texto en el idioma de quien usa el Super Admin (lo pone la acción). Guardián equipoNoActuaSobreSuPersona. */
 export async function devolverOtraVez(s: Staff, id: string, nota: string, E2: (a: string, b: string) => string = (a) => a): Promise<{ ok: true; msg: string } | { ok: false; msg: string }> {
   const n = nota.trim().slice(0, 300);
-  if (n.length < 4) return { ok: false, msg: "Escribe la nota (mínimo 4 letras)." };
-  if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: "Esa alerta no existe." };
+  if (n.length < 4) return { ok: false, msg: E2("Escribe la nota (mínimo 4 letras).", "Write the note (at least 4 letters).") };
+  if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: E2("Esa alerta no existe.", "That alert doesn’t exist.") };
   const a = (await db().query<{ sujeto: string; city: string | null; op: string | null; num: string | null; pid: string | null; amt: number | null; raiz: string | null; quien: string | null; cliente: string | null; negocio: string | null; negocio_pago: string | null }>(
     `select a.subject_id as sujeto, a.city_id as city, p.operation_id::text as op, o.number as num, f.payment_id::text as pid, f.amount_cents as amt, p.user_id::text as quien, o.user_id::text as cliente, a.business_id as negocio, p.business_id as negocio_pago,
             (select split_part(x.idem_key, '~fallida-', 1) from refunds x where x.id = coalesce(f.lines_of, f.id)) as raiz
        from money_alerts a left join refunds f on a.subject_id ~ '^[0-9]{1,18}$' and f.id = a.subject_id::bigint left join payments p on p.id = f.payment_id left join operations o on o.id = p.operation_id
       where a.id = $2::bigint and a.kind = 'refund_failed' and ${CIUD}`, [s.cities, id])).rows[0];
-  if (!a) return { ok: false, msg: "Esa alerta no existe (o no es de tus ciudades)." };
-  if (!a.pid || !a.amt || !a.op) return { ok: false, msg: "Esta alerta no es de unos boletos que se puedan devolver otra vez." };
+  if (!a) return { ok: false, msg: E2("Esa alerta no existe (o no es de tus ciudades).", "That alert doesn’t exist (or isn’t in your cities).") };
+  if (!a.pid || !a.amt || !a.op) return { ok: false, msg: E2("Esta alerta no es de unos boletos que se puedan devolver otra vez.", "This alert isn’t for tickets that can be refunded again.") };
   if (await esSuPersona(db(), s.id, a.quien, a.cliente)) return { ok: false, msg: E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.") };
   // 30 nov (0260) · Ni devolver otra vez los boletos de un evento de su propio negocio (el dinero sale de su negocio). Guardián equipoNoActuaSobreSuNegocio.
   if (await esSuNegocio(db(), s.id, a.negocio, a.negocio_pago)) return { ok: false, msg: E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
@@ -639,13 +641,13 @@ export async function devolverOtraVez(s: Staff, id: string, nota: string, E2: (a
         });
       return r;
     });
-    if (!x.ok) return { ok: false, msg: x.msg.es };
+    if (!x.ok) return { ok: false, msg: E2(x.msg.es, x.msg.en) };
     rid = x.id; estado = x.estado;
   } catch (e) {
     const m = String((e as Error)?.message ?? "");
-    if (/devolucion_de_mas/.test(m)) return { ok: false, msg: `El cobro ya no tiene saldo para devolver ${usd}: lo demás ya se devolvió. Resuélvelo con la persona.` };
-    if (/otra_vez: el cobro tiene una disputa/.test(m)) return { ok: false, msg: "El cobro tiene una disputa con el banco: el dinero va por el banco, no se devuelve desde aquí." };
-    if (/otra_vez:|refunds_otra_vez_uq|idem_key/.test(m)) return { ok: false, msg: "Ya se devolvió otra vez (o ya no está fallida). Actualiza la pantalla." };
+    if (/devolucion_de_mas/.test(m)) return { ok: false, msg: E2(`El cobro ya no tiene saldo para devolver ${usd}: lo demás ya se devolvió. Resuélvelo con la persona.`, `The charge has no balance left to refund ${usd}: the rest was already refunded. Sort it out with the person.`) };
+    if (/otra_vez: el cobro tiene una disputa/.test(m)) return { ok: false, msg: E2("El cobro tiene una disputa con el banco: el dinero va por el banco, no se devuelve desde aquí.", "The charge has a dispute with the bank: the money goes through the bank, it isn’t refunded from here.") };
+    if (/otra_vez:|refunds_otra_vez_uq|idem_key/.test(m)) return { ok: false, msg: E2("Ya se devolvió otra vez (o ya no está fallida). Actualiza la pantalla.", "It was already refunded again (or it’s no longer failed). Refresh the screen.") };
     // 0266 · Ya se pagó por fuera (refunds_por_fuera): no se devuelve otra vez.
     if (/por_banco:/.test(m)) return { ok: false, msg: E2("El banco ya le devolvió ese dinero a la persona (disputa sobre el cobro): no se devuelve otra vez ni se marca por fuera.", "The bank already returned that money to the person (a dispute on the charge): it isn’t refunded again or marked outside.") };
     if (/por_fuera:/.test(m)) return { ok: false, msg: E2("Ya se marcó devuelta por fuera: no se devuelve otra vez.", "It was already marked refunded outside: it isn’t refunded again.") };
@@ -653,11 +655,11 @@ export async function devolverOtraVez(s: Staff, id: string, nota: string, E2: (a
   }
   // La misma llave otra vez (el mismo toque, u otra persona a la vez): es la misma devolución; no se manda otra vez desde aquí (si sigue en camino, la termina
   // quien la anotó o el barrido, con la misma llave).
-  if (!nueva) return { ok: true, msg: estado === "done" ? `Ya se había devuelto otra vez ${usd}: es la misma devolución.` : `Ya se pidió devolver otra vez ${usd} (es la misma devolución) y va en camino: se termina sola.` };
+  if (!nueva) return { ok: true, msg: estado === "done" ? E2(`Ya se había devuelto otra vez ${usd}: es la misma devolución.`, `${usd} was already refunded again: it’s the same refund.`) : E2(`Ya se pidió devolver otra vez ${usd} (es la misma devolución) y va en camino: se termina sola.`, `A new refund of ${usd} was already requested (it’s the same refund) and is on its way: it finishes by itself.`) };
   const d = await ejecutarDevolucionPago(rid);
-  if (d.ok) return { ok: true, msg: `Devueltos otra vez ${usd}. La persona ya lo sabe y la alerta se cerró. Quedó en la auditoría.` };
-  if (d.enCamino) return { ok: true, msg: `${d.msg.es} Quedó en la auditoría.` };
-  return { ok: false, msg: `Stripe dijo que no otra vez: quedó fallida y tiene su propia alerta. Quedó en la auditoría.` };
+  if (d.ok) return { ok: true, msg: E2(`Devueltos otra vez ${usd}. La persona ya lo sabe y la alerta se cerró. Quedó en la auditoría.`, `${usd} refunded again. The person knows and the alert was closed. It’s in the audit log.`) };
+  if (d.enCamino) return { ok: true, msg: E2(`${d.msg.es} Quedó en la auditoría.`, `${d.msg.en} It’s in the audit log.`) };
+  return { ok: false, msg: E2("Stripe dijo que no otra vez: quedó fallida y tiene su propia alerta. Quedó en la auditoría.", "Stripe said no again: it failed and has its own alert. It’s in the audit log.") };
 }
 
 /* ── 2 dic (0266) · «Devuelta por fuera» una devolución de boletos que Stripe dio por fallida (Super Admin, tx:aprobar —como «Devolver otra vez»—, tus

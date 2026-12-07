@@ -41,7 +41,7 @@ export async function alertaPreguntar(id: string, nota: string): Promise<ResAdm>
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no decide sobre dinero.", "Your role doesn't decide on money.") };
-  const r = await (await import("@/lib/dinero-alertas")).preguntarPorAlerta(s, String(id ?? ""), String(nota ?? ""));
+  const r = await (await import("@/lib/dinero-alertas")).preguntarPorAlerta(s, String(id ?? ""), String(nota ?? ""), E2);
   return r.ok ? { ok: true, mensaje: r.msg } : { ok: false, mensaje: r.msg };
 }
 

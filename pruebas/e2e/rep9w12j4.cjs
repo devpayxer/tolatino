@@ -195,13 +195,32 @@ async function parteA() {
     await LIB.corridasYCobros(S, {}); await LIB.corridasYCobros(S, { semana: '2098-W05', dia: '2026-12-01' });
     const pagos = Q.filter(([q]) => /from driver_payouts p where p\.kind = '(weekly|instant)'/.test(q));
     ok(pagos.length === 4 && pagos.every(([q]) => !/400 days/.test(q)), 'cuatro consultas (corridas y cobros, la primera página y con cursor), ninguna con la ventana de 400 días');
-    await suelta(`set enable_seqscan = off`);
-    for (const [q, p] of pagos) {
-      const plan = JSON.stringify((await suelta(`explain (format json) ${q}`, p)).rows[0]['QUERY PLAN']);
-      const cual = /'weekly'/.test(q) ? 'driver_payouts_corrida_semana' : 'driver_payouts_instante_dia';
-      ok(plan.includes(cual) && !/Seq Scan[^}]*driver_payouts/.test(plan), `${/'weekly'/.test(q) ? 'corridas' : 'cobros'}${p[1] ? ' con cursor' : ''}: lee ${cual}, sin recorrer la tabla`);
+    // 9w-12r2 · El plan se mira sobre una tabla DEL TAMAÑO DE LA VIDA REAL y con estadísticas al día. Con la tabla vacía o con unas decenas de filas (lo que dejan las
+    // demás pruebas en una base) el planificador escoge por costo el índice parcial más barato de recorrer entero —driver_payouts_instante_ciudad_dia o
+    // driver_payouts_corrida_ciudad_semana (0303), que cubren las mismas filas—, y la comprobación caía según lo que hubiera en la base. Se siembran 30000 cobros
+    // de «Cobrar ahora» (cinco ciudades, ~700 días) y 3000 semanas de corrida (con los disparadores apagados, solo para el plan), se corre ANALYZE y se mira el plan de
+    // la consulta REAL; al final se quitan. La comprobación es la misma: lee SU índice y no recorre la tabla.
+    const MARCA = 'acct_zzplan12r2';
+    await atrasar(`insert into driver_payouts (user_id, city_id, kind, week, amount_cents, fee_cents, stripe_account_id, idempotency_key, status, created_at)
+      select $1::uuid, (array['rdg','alw','wbr','scr','hzl'])[1 + g % 5], 'instant', null, 1000, 50, $2, 'zz-plan-inst-' || g, 'paid', now() - (g % 700 || ' days')::interval - (g || ' seconds')::interval from generate_series(1, 30000) g`, [admin, MARCA]);
+    await atrasar(`insert into driver_payouts (user_id, city_id, kind, week, amount_cents, stripe_account_id, idempotency_key, status, created_at)
+      select $1::uuid, (array['rdg','alw','wbr','scr','hzl'])[1 + (g % 5)], 'weekly', w, 1000, $2, 'weekly:' || $1::text || ':' || w, 'paid', now()
+        from (select g, to_char(date '2000-01-03' + g * 7, 'IYYY"-W"IW') as w from generate_series(0, 2999) g) q(g, w)`, [admin, MARCA]);
+    await suelta(`analyze driver_payouts`);
+    ok(Number((await v1(`select count(*)::int as n from driver_payouts where kind = 'instant'`)).n) >= 30000 && Number((await v1(`select count(*)::int as n from driver_payouts where kind = 'weekly'`)).n) >= 3000, 'la tabla tiene el tamaño de la vida real (30000 cobros y 3000 semanas) y sus estadísticas al día');
+    try {
+      await suelta(`set enable_seqscan = off`);
+      for (const [q, p] of pagos) {
+        const plan = JSON.stringify((await suelta(`explain (format json) ${q}`, p)).rows[0]['QUERY PLAN']);
+        const cual = /'weekly'/.test(q) ? 'driver_payouts_corrida_semana' : 'driver_payouts_instante_dia';
+        ok(plan.includes(cual) && !/Seq Scan[^}]*driver_payouts/.test(plan), `${/'weekly'/.test(q) ? 'corridas' : 'cobros'}${p[1] ? ' con cursor' : ''}: lee ${cual}, sin recorrer la tabla${plan.includes(cual) ? '' : ` (el plan leyó: ${[...new Set(plan.match(/driver_payouts_[a-z_]+/g) ?? [])].join(', ')})`}`);
+      }
+    } finally {
+      await suelta(`reset enable_seqscan`);
+      await atrasar(`delete from driver_payouts where stripe_account_id = $1`, [MARCA]);
+      await suelta(`analyze driver_payouts`);
     }
-    await suelta(`reset enable_seqscan`);
+    ok(Number((await v1(`select count(*)::int as n from driver_payouts where stripe_account_id = $1`, [MARCA])).n) === 0, 'lo sembrado solo para el plan se quita al terminar');
   } finally { if (pool) await pool.end().catch(() => null); await X.cerrar(); }
 }
 

@@ -16,3 +16,8 @@ export function useE2() {
   const E2 = (a: string, b: string) => dosIdiomas(l !== "en", a, b);
   return { E2 };
 }
+/* 9w-12r2 · Los rótulos fijos de la hoja de confirmar (ReasonConfirm del sistema de diseño: CONFIRMAR, PLANTILLAS, MOTIVO, Volver) en el idioma de la persona.
+   Toda llamada a ReasonConfirm en apps/web los pasa con `{...hojaEt(E2)}` (guardián hojaConfirmarConIdioma): sin eso, en inglés quedaban en español. */
+export function hojaEt(E2: (a: string, b: string) => string) {
+  return { eyebrow: E2("CONFIRMAR", "CONFIRM"), templatesLabel: E2("PLANTILLAS", "TEMPLATES"), reasonLabel: E2("MOTIVO", "REASON"), backLabel: E2("Volver", "Back") };
+}

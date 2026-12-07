@@ -26660,6 +26660,9 @@ const guardianes = {
       ["fn:delivery_legs_antes", "select * into d from delivery_drivers where id = new.driver_id", "aceptar: un fijo solo los de su negocio (d.kind = 'fixed' y d.business_id), un independiente los de su ciudad (d.kind = 'independent' y d.city_id)"],
       ["fn:delivery_leg_proofs_antes", "select * into d from delivery_drivers where id = new.driver_id", "la prueba es de quien lleva ESE tramo (l.driver_id = new.driver_id y su persona), fijo o independiente"],
       // fn:tramo_mover: desde la 0290 (9w-12i1) acota dd.kind = 'independent' (la geocerca); la persona que mueve sigue siendo la de la fila que lleva ESE tramo.
+      // 9w-12r2 · La lista de Envíos por repartidor: la PERSONA (user_id) por cualquiera de sus filas (fija o independiente) y su nombre, solo de las ciudades del rol (left join, como el 360°).
+      ["apps/web/lib/admin-reparto-9w.ts", "l.driver_id = any(array(select d.id from delivery_drivers d where d.user_id = $8::uuid))", "los tramos que llevó la PERSONA por cualquiera de sus filas (d.user_id), fija o independiente; las ciudades del rol y el cursor siguen siendo los de la lista"],
+      ["apps/web/lib/admin-reparto-9w.ts", "exists (select 1 from delivery_drivers d left join businesses b on b.id = d.business_id where d.user_id = u.id and ($2::text[] is null or coalesce(b.city_id, d.city_id) = any($2::text[])))", "el nombre de la ficha, solo si la persona es de las ciudades del rol (la del negocio del fijo o la de la fila del independiente), como rep360"],
       // 9w-12i1 · El contacto y «Nadie en el origen»: todo sale de la fila que lleva ESE tramo (l.driver_id), fija o independiente.
       ["fn:tramo_intentos", "from delivery_legs l join delivery_drivers d on d.id = l.driver_id where l.id = p_leg", "¿cuántos intentos de contacto hizo quien lleva ESE tramo (sus mensajes y las llamadas que de verdad marcó, a quien recibe)? Fijo o independiente: los dos esperan y avisan antes de volver (9w-12j4)"],
       ["fn:tramo_escribir", "select * into d from delivery_drivers x where x.id = l.driver_id", "el mensaje lo manda quien lleva ESE tramo (d.user_id = p_user), fijo o independiente; a quién le llega sale del envío"],
@@ -32021,6 +32024,77 @@ const guardianes = {
       if (!/update driver_payouts set created_at/.test(t)) falla(G, f, t.slice(0, t.search(/update sim_transfers set created_at/)).split("\n").length, "atrasa la transferencia en el simulador sin atrasar su pago (la hora de Stripe queda null)");
       if (!/stripe_transferred_at/.test(t)) falla(G, f, 0, "atrasa la transferencia y no comprueba la hora de Stripe del pago (stripe_transferred_at)");
     }
+  },
+
+  /* 7 dic (9w-12r2; LAUNCH «ES/EN a medias», 9w-12p) · hojaConfirmarConIdioma: la hoja «Confirmar» del Super Admin (ReasonConfirm del sistema de diseño) trae sus rótulos
+     fijos en español (CONFIRMAR, PLANTILLAS, MOTIVO, Volver); toda llamada en apps/web los pasa en el idioma de la persona con `{...hojaEt(E2)}` (idioma-admin.tsx), y los
+     mensajes de «Preguntar a Stripe ahora» y «Devolver otra vez» salen por E2 (no un `msg: "…"` en español a secas) y las acciones les pasan el E2. Al revés: alreves9w12r2. */
+  hojaConfirmarConIdioma() {
+    const G = "hojaConfirmarConIdioma", IA = "apps/web/app/admin/idioma-admin.tsx", UI = "apps/web/app/admin/ui.tsx", DA = "apps/web/lib/dinero-alertas.ts", AC = "apps/web/app/admin/acciones-conciliacion.ts", AT = "apps/web/app/admin/acciones-tx.ts";
+    const ia = sinComent(IA), fn = cuerpoFn(ia, "hojaEt");
+    if (!/eyebrow: E2\("CONFIRMAR", "CONFIRM"\)/.test(fn) || !/templatesLabel: E2\("PLANTILLAS", "TEMPLATES"\)/.test(fn) || !/reasonLabel: E2\("MOTIVO", "REASON"\)/.test(fn) || !/backLabel: E2\("Volver", "Back"\)/.test(fn))
+      falla(G, IA, 0, "hojaEt(E2) no da los cuatro rótulos de la hoja en los dos idiomas (eyebrow CONFIRMAR/CONFIRM, templatesLabel PLANTILLAS/TEMPLATES, reasonLabel MOTIVO/REASON, backLabel Volver/Back)");
+    let usos = 0;
+    for (const f of codigo.filter((x) => x.startsWith("apps/web/") && /\.(tsx|jsx)$/.test(x))) {
+      const c = sinComent(f);
+      for (const m of c.matchAll(/<(?:[A-Za-z]+\.)?ReasonConfirm(?![A-Za-z])/g)) {
+        usos++;
+        if (!/^[^>]{0,120}\{\.\.\.hojaEt\(E2\)\}/.test(c.slice(m.index + m[0].length, m.index + m[0].length + 200).replace(/\s+/g, " ")))
+          falla(G, f, c.slice(0, m.index).split("\n").length, "una hoja de confirmar (ReasonConfirm) sin los rótulos en el idioma de la persona: falta `{...hojaEt(E2)}` (en inglés saldría «CONFIRMAR», «PLANTILLAS», «MOTIVO»)");
+      }
+    }
+    if (usos < 2) falla(G, "apps/web/app/admin", 0, `solo encuentro ${usos} llamadas a ReasonConfirm (Colas.tsx y ui.tsx): el guardián ya no mira lo que debe`);
+    if (!/cta=\{pendiente \? E2\("Guardando…", "Saving…"\) : cta\}/.test(sinComent(UI)) || /\{\.\.\.hojaEt\(E2\)\}/.test(sinComent(UI)) === false) falla(G, UI, 0, "ConMotivo: «Guardando…» sale por E2 y la hoja lleva hojaEt(E2)");
+    const da = sinComent(DA);
+    for (const n of ["preguntarPorAlerta", "devolverOtraVez"]) {
+      const c = cuerpoFn(da, n);
+      if (!c) { falla(G, DA, 0, `no encuentro ${n}`); continue; }
+      if (!new RegExp(`function ${n}\\([^)]*E2: \\(a: string, b: string\\) => string`).test(c)) falla(G, DA, 0, `${n} no recibe E2: sus mensajes saldrían siempre en español`);
+      if (/msg: ["`]/.test(c)) falla(G, DA, 0, `${n} devuelve un \`msg\` con un texto fijo (español) en vez de E2(es, en)`);
+    }
+    if (!/\.preguntarPorAlerta\(s, String\(id \?\? ""\), String\(nota \?\? ""\), E2\)/.test(sinComent(AC))) falla(G, AC, 0, "alertaPreguntar no le pasa su E2 a preguntarPorAlerta");
+    if (!/\.devolverOtraVez\(s, String\(alerta \?\? ""\), String\(nota \?\? ""\), E2\)/.test(sinComent(AT))) falla(G, AT, 0, "la acción de «Devolver otra vez» no le pasa su E2 a devolverOtraVez");
+  },
+
+  /* 7 dic (9w-12r2; LAUNCH «Lista de Envíos: filtro por repartidor», 9w-12q2) · enviosPorRepartidor: la lista de Envíos y Mandao filtra por la PERSONA del repartidor
+     (?repartidor=<uuid>, validado: solo la forma de un uuid; lo demás se ignora), con $8::uuid (nunca pegado al texto), por sus tramos (delivery_legs_repartidor) y con
+     las ciudades del rol mandando; el nombre de la ficha, solo con Transacciones › ver y de sus ciudades; el 360° trae «Ver sus envíos» con ese permiso. Al revés:
+     alreves9w12r2; de punta a punta, adm9w12r2. */
+  enviosPorRepartidor() {
+    const G = "enviosPorRepartidor", L = "apps/web/lib/admin-reparto-9w.ts", R3 = "apps/web/app/admin/Repartidor360.tsx", PG = "apps/web/app/admin/repartidores/[id]/page.tsx", PE = "apps/web/app/admin/transacciones/envios/page.tsx", RE = "apps/web/app/admin/Reparto9w.tsx", MIG = "packages/db/migrations";
+    const l = sinComent(L), lf = cuerpoFn(l, "leerFiltroEnvios"), le = cuerpoFn(l, "listaEnvios"), nf = cuerpoFn(l, "nombreDelFiltro");
+    if (!/repartidor: UUID\.test\(String\(sp\.repartidor \?\? ""\)\) \? String\(sp\.repartidor\)\.toLowerCase\(\) : ""/.test(lf)) falla(G, L, 0, "leerFiltroEnvios: el repartidor de la URL solo pasa con la forma de un uuid (lo demás se ignora)");
+    if (!/const DEL_REPARTIDOR = `l\.driver_id = any\(array\(select d\.id from delivery_drivers d where d\.user_id = \$8::uuid\)\)`;/.test(l) || !/SQL_ENVIOS_POR_REPARTIDOR = `\$\{POR_ESTADO\(DEL_REPARTIDOR\)\}`/.test(l)
+      || !/SQL_ENVIOS_POR_REPARTIDOR_Y_ESTADO = `\$\{POR_ESTADO\(`\$\{DEL_REPARTIDOR\} and l\.status = any\(\$9::text\[\]\)`\)\}`/.test(l))
+      falla(G, L, 0, "por repartidor: sus tramos por `$8::uuid` (y el estado por `$9`), con la misma consulta de la lista (las ciudades del rol y el cursor siguen mandando)");
+    if (!/const rep = f\.repartidor && UUID\.test\(f\.repartidor\) \? f\.repartidor\.toLowerCase\(\) : null;/.test(le) || !/\[\.\.\.base, rep, est\]/.test(le) || !/\(SQL_ENVIOS_POR_REPARTIDOR, \[\.\.\.base, rep\]\)/.test(le) || /\$\{(f\.repartidor|rep)\b/.test(le))
+      falla(G, L, 0, "listaEnvios: el repartidor se valida otra vez como uuid y va como parámetro ($8, y $9 con un estado), nunca pegado al texto de la consulta");
+    if (!/if \(!s\.puede\("tx", "ver"\) \|\| !UUID\.test\(String\(id\)\)\) return null;/.test(nf) || !/\(\$2::text\[\] is null or coalesce\(b\.city_id, d\.city_id\) = any\(\$2::text\[\]\)\)/.test(nf) || !/nombre\("u\.first_name", "u\.last_name"\)/.test(nf))
+      falla(G, L, 0, "nombreDelFiltro: pide Transacciones › ver, solo de las ciudades del rol y con la inicial del apellido (como el resto de la lista)");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n").replace(/\s+/g, " ");
+    if (!/create index if not exists delivery_legs_repartidor on delivery_legs \(driver_id, status\) where driver_id is not null;/.test(todo) || /drop index (?:if exists )?delivery_legs_repartidor\b/.test(todo))
+      falla(G, MIG, 0, "falta delivery_legs_repartidor (driver_id, status) where driver_id is not null: sin él, el filtro por repartidor recorre los tramos");
+    const r3 = sinComent(R3), pg = sinComent(PG), pe = sinComent(PE), re = sinComent(RE);
+    if (!/\.\.\.\(puede\.envios \? \[\{ l: E2\("Ver sus envíos", "See their deliveries"\)[^\n]*router\.push\(`\/admin\/transacciones\/envios\?repartidor=\$\{encodeURIComponent\(r\.id\)\}`\)/.test(r3))
+      falla(G, R3, 0, "el 360° del repartidor trae «Ver sus envíos» (solo con puede.envios) hacia /admin/transacciones/envios?repartidor=<su id>");
+    if (!/envios: s\.puede\("tx", "ver"\)/.test(pg)) falla(G, PG, 0, "el 360° pasa envios: s.puede(\"tx\", \"ver\")");
+    if (!/f\.repartidor \? nombreDelFiltro\(s, f\.repartidor\) : null/.test(pe) || !/quien=\{quien\}/.test(pe)) falla(G, PE, 0, "la página de la lista pasa el nombre de quien se filtra");
+    if (!/repartidor: fl\.repartidor \|\| null, \.\.\.p/.test(re) || !/if \(fl\.repartidor\) B\.push\(\{ type: "chips"[^\n]*onClick: \(\) => ir\(\{ repartidor: null, antes: null \}\)/.test(re))
+      falla(G, RE, 0, "la lista guarda el repartidor al cambiar otro filtro y trae su ficha para quitarlo");
+  },
+
+  /* 7 dic (9w-12r2; LAUNCH «rep9w12j4 cobros con cursor: lee driver_payouts_instante_dia cayó», 9w-12p2) · planPagosSobreTablaReal: el plan de las consultas de corridas y
+     cobros se mira sobre una tabla DEL TAMAÑO DE LA VIDA REAL con ANALYZE (sembrada solo para el plan y quitada al terminar), nunca sobre lo que dejen otras pruebas: con
+     la tabla vacía o con decenas de filas el planificador elige por costo el otro índice parcial (driver_payouts_instante_ciudad_dia, 0303) y la prueba caía según la
+     base. La comprobación no se afloja: lee SU índice y no recorre la tabla. Al revés: alreves9w12r2. */
+  planPagosSobreTablaReal() {
+    const G = "planPagosSobreTablaReal", F = "pruebas/e2e/rep9w12j4.cjs";
+    const t = sinComent(F);
+    const iSem = t.indexOf("generate_series(1, 30000)"), iAn = t.indexOf("analyze driver_payouts"), iEx = t.indexOf("explain (format json)");
+    if (iSem < 0 || iAn < 0 || iEx < 0 || !(iSem < iAn && iAn < iEx)) falla(G, F, 0, "rep9w12j4 §5: el plan de los pagos se mira sin sembrar 30000 cobros y correr ANALYZE ANTES del EXPLAIN (la tabla vacía o chica hace elegir al planificador otro índice)");
+    if (!/generate_series\(0, 2999\)/.test(t)) falla(G, F, 0, "rep9w12j4 §5: no siembra las 3000 semanas de corrida para el plan de «corridas»");
+    if (!/plan\.includes\(cual\) && !\/Seq Scan\[\^\}\]\*driver_payouts\/\.test\(plan\)/.test(t)) falla(G, F, 0, "rep9w12j4 §5: la comprobación del plan se aflojó (debe exigir SU índice y ningún Seq Scan de driver_payouts)");
+    if (!/delete from driver_payouts where stripe_account_id = \$1/.test(t) || !/= 0, 'lo sembrado solo para el plan se quita al terminar'/.test(t)) falla(G, F, 0, "rep9w12j4 §5: lo sembrado solo para el plan no se quita al terminar (ni se comprueba)");
   },
 
 };

@@ -260,7 +260,7 @@ const casos = [
   [FA, CFU, 'resolverCobroFuera(x.id, { origen: "barrido" })', 'intencion(x.id)'],
   // (5) «Preguntar a Stripe ahora» sin el permiso, sobre algo que ya no está en camino, o el botón siempre; la alerta que no se cierra sola.
   [PG, ACO, '  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no decide sobre dinero.", "Your role doesn\'t decide on money.") };\n  const r = await (await import("@/lib/dinero-alertas")).preguntarPorAlerta(', '  if (!s) return { ok: false, mensaje: "Entra otra vez." };\n  const r = await (await import("@/lib/dinero-alertas")).preguntarPorAlerta('],
-  [PG, DA, '  if (!a.vivo) return { ok: false, msg: "Ya no está en camino: se cerró." };\n', ''],
+  [PG, DA, '  if (!a.vivo) return { ok: false, msg: E2("Ya no está en camino: se cerró.", "It’s no longer on its way: it was closed.") };\n', ''],
   [PG, PLT, '...(a.preguntar ? [{ l: E2("Preguntar a Stripe ahora"', '...(true ? [{ l: E2("Preguntar a Stripe ahora"'],
   [PG, DA, '  await cerrarAlertasResueltas();\n', ''],
   // La base: las consultas se pueden cambiar; Pro vuelve a decidir «nunca se mandó» con attempts = 0.
