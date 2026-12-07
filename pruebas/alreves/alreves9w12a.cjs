@@ -68,7 +68,7 @@ const casos = [
   ['revisionPreguntaOtraVez', 'la migración quita el check de la forma y no lo vuelve a poner', M79, "alter table gateway_checks add constraint gateway_checks_found_forma check (gateway_checks_found_ok(found));\n", '', true],
   // Controles: no deben caer.
   ['pagoRechazadoNoQuedaCreado', 'control: otro texto en la alerta del pago que no sale', RD, 'The sweep keeps trying; the money stays set aside from their balance.', 'The sweep keeps trying; the money stays reserved from their balance.', false],
-  ['consultaDineroRepartidor', 'control: otro texto de lo que quedó', DA, 'otra_llave: "nunca llegó a Stripe: se manda otra vez con otra llave"', 'otra_llave: "nunca llegó a Stripe: va otra vez con otra llave"', false],
+  ['consultaDineroRepartidor', 'control: otro texto de lo que quedó', DA, 'otra_llave: ["nunca llegó a Stripe: se manda otra vez con otra llave", "it never reached Stripe: it is sent again with another key"]', 'otra_llave: ["nunca llegó a Stripe: va otra vez con otra llave", "it never reached Stripe: it is sent again with another key"]', false],
   ['asientoUnaRegla', 'control: un comentario que nombra asentarCobros', RD, '/* Asienta lo capturado de un tramo SOLO si ya toca', '// (antes, asentarCobros: otra regla)\n/* Asienta lo capturado de un tramo SOLO si ya toca', false],
 ];
 const correr = (G) => {

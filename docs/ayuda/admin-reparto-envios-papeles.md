@@ -124,12 +124,14 @@ En Colas › Repartidores › Papeles, el botón **Por vencer y pausados** abre 
 vencieron y el barrido aún no los marca; el más cercano primero; los de 7 días o menos van en rojo) y **Pausados por papeles** (quien quedó en pausa por un papel
 o por sus antecedentes, sin decir el resultado del reporte). Tocar una fila abre el 360° de la persona.
 
+**Por repartidor (9w-12r2).** En el 360° de un repartidor, **Ver sus envíos** (con «Transacciones: ver») abre la lista con `?repartidor=` de esa persona: solo los envíos con un tramo suyo, de las ciudades de tu rol. Lo que no es un identificador de persona se ignora.
+
 **Qué pasa en cada caso.** Un filtro raro en la dirección se ignora. Una ciudad que no es de tu rol no muestra nada. Un papel que se renueva sale de «Por vencer»
 al aprobarse el nuevo; quien sube el papel al día sale de «Pausados» cuando el sistema lo reactiva. El motivo de «antecedentes» solo se distingue con «Confianza:
 ver»; sin ese permiso se lee «En pausa por sus papeles».
 
 **Preguntas.** *¿Por qué un mismo envío sale en «Entregados» y en «Cancelados»?* El filtro mira el estado de cada tramo (la ida y la vuelta de un Mandao son tramos distintos): sale en cada filtro que cumpla alguno de sus tramos. *¿Se
-puede buscar por repartidor?* No en esta lista: se abre el 360° de la persona y ahí están sus viajes.
+puede buscar por repartidor?* Sí: en el 360° de la persona, el botón **Ver sus envíos** abre esta lista solo con lo que ella lleva o llevó (y se puede combinar con el servicio, el estado y la ciudad). Una ficha «Repartidor: nombre · quitar» arriba dice quién es y lo quita.
 
 ## English
 
@@ -254,9 +256,11 @@ In Queues › Drivers › Papers, the **Expiring and paused** button opens two l
 and the sweep has not marked yet; nearest first; 7 days or less in red) and **Paused for paperwork** (anyone paused for a paper or for their background
 check, without saying the report's result). Tapping a row opens the person's 360°.
 
+**By driver (9w-12r2).** In a driver's 360°, **See their deliveries** (with «Transactions: view») opens the list with that person's `?repartidor=`: only deliveries with a leg of theirs, in your role's cities. Anything that is not a person id is ignored.
+
 **What happens in each case.** An odd filter in the address is ignored. A city outside your role shows nothing. A renewed paper leaves «Expiring» once the new
 one is approved; someone who brings their paper up to date leaves «Paused» when the system reactivates them. The «background check» reason is only told apart
 with «Trust: view»; without it, it reads «Paused for their papers».
 
 **FAQ.** *Why does one delivery show under both «Delivered» and «Cancelled»?* The filter looks at each leg's status (an errand's outbound and return are separate legs): it shows under every filter that any of its legs meets. *Can I
-search by driver?* Not in this list: open the person's 360° and their trips are there.
+search by driver?* Yes: in the person's 360°, the **See their deliveries** button opens this list with only what they carry or carried (it combines with service, status and city). A «Driver: name · clear» chip at the top says who it is and removes the filter.

@@ -25,12 +25,14 @@ export const POR_PAGINA_ENVIOS = 25;
    parte del nombre). «nadie» = «Nadie lo tomó» (no_driver); «buscando» = buscando u ofrecido. Todo se valida aquí; lo que no cuadra se ignora. */
 export const GRUPOS_ESTADO: Record<string, string[]> = { nadie: ["no_driver"], buscando: ["searching", "offered"], curso: ["accepted", "at_pickup", "picked_up", "at_dropoff", "returning"] };
 export const ESTADOS_TRAMO = ["scheduled", "waiting_counterpart", "searching", "offered", "accepted", "at_pickup", "picked_up", "at_dropoff", "delivered", "returning", "returned", "no_driver", "cancelled"] as const;
-export type FiltroEnvios = { estado: string; servicio: "" | "envio" | "mandao"; ciudad: string; negocio: string };
+export type FiltroEnvios = { estado: string; servicio: "" | "envio" | "mandao"; ciudad: string; negocio: string; repartidor: string };
 const sinComodin = (x: string) => x.replace(/[%_\\]/g, "").trim().toLowerCase().slice(0, 40);
 export function leerFiltroEnvios(sp: Record<string, string | undefined>): FiltroEnvios {
   const e = String(sp.estado ?? "");
   return { estado: e in GRUPOS_ESTADO || (ESTADOS_TRAMO as readonly string[]).includes(e) ? e : "",
-    servicio: sp.servicio === "envio" || sp.servicio === "mandao" ? sp.servicio : "", ciudad: /^[a-z0-9_-]{2,16}$/.test(String(sp.ciudad ?? "")) ? String(sp.ciudad) : "", negocio: sinComodin(String(sp.negocio ?? "")) };
+    servicio: sp.servicio === "envio" || sp.servicio === "mandao" ? sp.servicio : "", ciudad: /^[a-z0-9_-]{2,16}$/.test(String(sp.ciudad ?? "")) ? String(sp.ciudad) : "", negocio: sinComodin(String(sp.negocio ?? "")),
+    // 9w-12r2 · El repartidor: el id de la PERSONA (el del 360°), solo si tiene forma de uuid; lo demás se ignora. Nunca texto libre en la consulta (va como $8::uuid).
+    repartidor: UUID.test(String(sp.repartidor ?? "")) ? String(sp.repartidor).toLowerCase() : "" };
 }
 /* Las dos consultas de la lista (exportadas: la prueba corre EXPLAIN sobre ESTAS). Sin estado: se recorre shipments por su cursor (índices por ciudad y por negocio).
    Con estado: se recorre delivery_legs (status, operation_id desc; o con la ciudad primero, para un rol de una ciudad) y se une el envío (la ciudad del tramo es la del envío); un envío con dos tramos del mismo estado sale una vez (distinct on del envío, en el orden del cursor). */
@@ -54,12 +56,23 @@ const POR_ESTADO = (estado: string) => `${SELECT_ENVIOS}
    cursor sin ordenar aparte. Un grupo («Buscando», «En curso»: pocos tramos vivos) usa any(); ahí sí se ordena, y son pocos. */
 export const SQL_ENVIOS_POR_ESTADO = `${POR_ESTADO("l.status = $8::text")}`;
 export const SQL_ENVIOS_POR_GRUPO = `${POR_ESTADO("l.status = any($8::text[])")}`;
+/* 9w-12r2 · Por repartidor: se recorren SUS tramos (índice delivery_legs_repartidor: driver_id, status; una persona puede tener varias filas de repartidor, una por
+   equipo) y se une el envío, igual que por estado. $8 = el id de la persona; con un estado o grupo, $9. Las ciudades del rol siguen mandando ($1 y la del envío). */
+const DEL_REPARTIDOR = `l.driver_id = any(array(select d.id from delivery_drivers d where d.user_id = $8::uuid))`;
+export const SQL_ENVIOS_POR_REPARTIDOR = `${POR_ESTADO(DEL_REPARTIDOR)}`;
+export const SQL_ENVIOS_POR_REPARTIDOR_Y_ESTADO = `${POR_ESTADO(`${DEL_REPARTIDOR} and l.status = any($9::text[])`)}`;
 /* 9w-12q2 · La cabecera de la lista (plan §6.5, «Operación en vivo»): cuántos envíos tienen HOY un tramo «Nadie lo tomó» sin resolver (su operación sigue abierta: no cancelada ni terminada) y cuántos esperan repartidor (buscando u ofrecido), solo de las
    ciudades del rol. Sale de delivery_legs_ciudad_estado_cursor_12q2 / delivery_legs_estado_cursor_12q2 (solo los estados vivos: pocos, no el historial). */
 const CUENTA = (est: string) => `select l.operation_id from delivery_legs l join operations o on o.id = l.operation_id
        where l.status = '${est}' and o.status in ('pending', 'change_proposed', 'confirmed') and ($1::text[] is null or l.city_id = any($1::text[]))`;
 export const SQL_CONTEO_ENVIOS = `select (select count(distinct x.operation_id)::int from (${CUENTA("no_driver")}) x) as nadie,
        (select count(*)::int from (${CUENTA("searching")} union ${CUENTA("offered")}) u) as buscando`;
+/* 9w-12r2 · El nombre de quien se filtra (para decirlo en la lista): solo de las ciudades del rol; null si no existe o no es de sus ciudades. */
+export async function nombreDelFiltro(s: Staff, id: string): Promise<string | null> {
+  if (!s.puede("tx", "ver") || !UUID.test(String(id))) return null;
+  return (await db().query<{ n: string }>(`select ${nombre("u.first_name", "u.last_name")} as n from users u
+     where u.id = $1::uuid and exists (select 1 from delivery_drivers d left join businesses b on b.id = d.business_id where d.user_id = u.id and ($2::text[] is null or coalesce(b.city_id, d.city_id) = any($2::text[]))) limit 1`, [id, ciudades(s)])).rows[0]?.n ?? null;
+}
 export async function conteoEnvios(s: Staff): Promise<{ nadie: number; buscando: number }> {
   if (!s.puede("tx", "ver")) return { nadie: 0, buscando: 0 };
   const r = await db().query<{ nadie: number; buscando: number }>(SQL_CONTEO_ENVIOS, [ciudades(s)]);
@@ -74,7 +87,9 @@ export async function listaEnvios(s: Staff, q: string | null, antes: string | nu
   // Un rol de UNA ciudad pasa su ciudad como igualdad ($4), no como arreglo ($1): así el índice (ciudad, estado, cursor) entrega el orden del cursor sin ordenar aparte. Si pide otra ciudad, no hay nada.
   const rol = ciudades(s), uno = rol && rol.length === 1 ? rol[0]! : null;
   const base = [uno ? null : rol, num, cur, uno ? (f.ciudad && f.ciudad !== uno ? "-" : uno) : f.ciudad || null, f.servicio === "envio" || f.servicio === "mandao" ? f.servicio : null, neg, POR_PAGINA_ENVIOS + 1];
-  const r = !est ? await db().query<FilaEnvio & { op: string }>(SQL_ENVIOS, base)
+  const rep = f.repartidor && UUID.test(f.repartidor) ? f.repartidor.toLowerCase() : null;
+  const r = rep ? (est ? await db().query<FilaEnvio & { op: string }>(SQL_ENVIOS_POR_REPARTIDOR_Y_ESTADO, [...base, rep, est]) : await db().query<FilaEnvio & { op: string }>(SQL_ENVIOS_POR_REPARTIDOR, [...base, rep]))
+    : !est ? await db().query<FilaEnvio & { op: string }>(SQL_ENVIOS, base)
     : est.length === 1 ? await db().query<FilaEnvio & { op: string }>(SQL_ENVIOS_POR_ESTADO, [...base, est[0]])
     : await db().query<FilaEnvio & { op: string }>(SQL_ENVIOS_POR_GRUPO, [...base, est]);
   const filas = r.rows.slice(0, POR_PAGINA_ENVIOS).map(({ op, ...x }) => ({ ...x, cursor: op }));

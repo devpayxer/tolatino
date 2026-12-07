@@ -8,7 +8,7 @@ import type { Resultado } from "./acciones";
 import { tomarSiguiente } from "./acciones-colas";
 import { elegirCiudad } from "./acciones";
 import { tec } from "@/lib/tec";
-import { IdiomaAdmin, type LangAdmin } from "./idioma-admin";
+import { hojaEt, IdiomaAdmin, useE2, type LangAdmin } from "./idioma-admin";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Icono = UI.Icon as ComponentType<any>;
@@ -152,6 +152,7 @@ export function ConMotivo({
   peligro?: boolean;
   cta?: string;
 }) {
+  const { E2 } = useE2();
   const [abierto, setAbierto] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [estado, enviar, pendiente] = useActionState(accion, null);
@@ -173,13 +174,14 @@ export function ConMotivo({
       {Object.entries(campos).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <input type="hidden" name="motivo" value={motivo} />
       <A.ReasonConfirm
+        {...hojaEt(E2)}
         desk={false}
         title={titulo}
         sub={sub}
         templates={plantillas.map((t) => ({ label: t, on: motivo === t, onClick: () => setMotivo(t) }))}
         reason={motivo}
         onReason={(e: { target: { value: string } } | string) => setMotivo(typeof e === "string" ? e : e.target.value)}
-        cta={pendiente ? "Guardando…" : cta}
+        cta={pendiente ? E2("Guardando…", "Saving…") : cta}
         danger={peligro}
         disabled={!motivo.trim() || pendiente}
         onConfirm={() => { if (motivo.trim() && !pendiente) formRef.current?.requestSubmit(); }}
