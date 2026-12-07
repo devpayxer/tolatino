@@ -66,7 +66,10 @@ const casos = [
   ['vueltaQueNadieTomaSoloLaVuelta', 'lo retenido que se suelta después no sabe si es la vuelta', O, '${ES_VUELTA("x.id")} from delivery_legs x', 'false as vuelta from delivery_legs x', true],
   ['vueltaQueNadieTomaSoloLaVuelta', '«vuelta» sin mirar que la ida se entregó', O, "p.seq < l2.seq and p.status = 'delivered'", 'p.seq < l2.seq', true],
   // (6) «Llamar» desde el viaje: el número de To'Latino.
-  ['sinTelefonoAlRepartidor', '«Llamar» marca otro número', RP, 'window.location.href = `tel:${r.numero}`;', 'window.location.href = `tel:${r.otro}`;', true],
+  // 7 dic · El marcador pasó a marcar(numero) (telSinRecargaAntes): el caso pone otro número en marcar y en cada llamada a marcar.
+  ['sinTelefonoAlRepartidor', '«Llamar» marca otro número', RP, 'window.location.href = `tel:${numero}`;', 'window.location.href = `tel:${otro}`;', true],
+  ['sinTelefonoAlRepartidor', '«Llamar» desde el viaje marca otro número', RP, 'setPinV({ tramo: viaje.id, pin: r.pin });\n    marcar(r.numero);', 'setPinV({ tramo: viaje.id, pin: r.pin });\n    marcar(viaje.tel);', true],
+  ['sinTelefonoAlRepartidor', '«Llamar al cliente» marca el número del pedido', RP, 'setPinP({ pedido: numero, pin: r.pin });\n    marcar(r.numero);', 'setPinP({ pedido: numero, pin: r.pin });\n    marcar(numero);', true],
   ['sinTelefonoAlRepartidor', 'repTramoLlamar devuelve algo más que el número de To\'Latino', AC, 'return r.ok ? { ok: true, numero: r.numero, pin: r.pin } : r;', 'return r.ok ? { ok: true, numero: r.numero, pin: r.pin, otro: r.vence } : r;', true],
   // Controles: no deben caer.
   ['geocercaDelTramo', 'control: otra ayuda del radio en Configuración', MIG, 'Más chico es más estricto;', 'Más chico es más exigente;', false],

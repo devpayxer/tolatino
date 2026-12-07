@@ -311,14 +311,23 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   };
   // 9w-12i1 · Escribir (frase fija) y «Llamar» desde el viaje: cada uno queda como intento de contacto (la base lo exige para «Nadie recibe»).
   const escribirViaje = () => viaje && fraseV && run(() => repTramoEscribir(viaje.id, fraseV), E2("Le llegó en la app.", "They got it in the app."), () => setFraseV(null));
+  // 7 dic · Primero el marcador y la recarga DESPUÉS (al volver a la app, o a los 2 s): en Safari (iPhone, iPad) `router.refresh()` justo antes de
+  // `tel:` cortaba la recarga y la página entera se volvía a cargar, y el PIN de la llamada desaparecía (rojo de la programada de anchos,
+  // corrida 47733040182). Guardián telSinRecargaAntes.
+  const marcar = (numero: string) => {
+    window.location.href = `tel:${numero}`;
+    let hecho = false;
+    const al = () => { if (hecho || document.visibilityState !== "visible") return; hecho = true; document.removeEventListener("visibilitychange", al); router.refresh(); };
+    document.addEventListener("visibilitychange", al);
+    setTimeout(al, 2000);
+  };
   const llamarViaje = (quien: string) => viaje && start(async () => {
     setErr("");
     const r = await repTramoLlamar(viaje.id, quien).catch(() => null);
     if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
     if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); return; }
     setPinV({ tramo: viaje.id, pin: r.pin });
-    router.refresh();
-    window.location.href = `tel:${r.numero}`;
+    marcar(r.numero);
   });
   const llamarPedido = (numero: string) => start(async () => {
     setErr("");
@@ -326,8 +335,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
     if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); return; }
     setPinP({ pedido: numero, pin: r.pin });
-    router.refresh();
-    window.location.href = `tel:${r.numero}`;
+    marcar(r.numero);
   });
   const nadieOrigen = () => viaje && start(async () => {
     setErr("");

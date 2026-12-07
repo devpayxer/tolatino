@@ -7281,3 +7281,8 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   **¿Hace falta una marca «pausado por el equipo» que la persona no pueda quitar?** Mientras decides queda como está. El equipo solo pausa o termina; no reanuda
   (para reanudar, lo hace la persona). La persona no recibe aviso de la pausa del equipo: lo ve en su pantalla (queda en LAUNCH).
 
+
+## Arreglo · el PIN de la llamada en iPhone (7 dic)
+- **Qué mirar (iPhone, Safari o la app Repartidor):** en un viaje, «Llamar a …», y en un pedido, «Llamar al cliente»: al volver del marcador, el
+  «PIN de esta llamada» sigue a la vista. Antes, en Safari la pantalla se volvía a cargar y el PIN desaparecía (lo cazó la corrida de noche en iPhone SE
+  e iPad). Ahora la pantalla se actualiza al volver a la app. Guardián `telSinRecargaAntes` (todo `tel:` sin recarga antes).

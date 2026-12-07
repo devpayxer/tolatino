@@ -18531,7 +18531,14 @@ const guardianes = {
       const t = sinComent(f);
       if (/telCliente|phoneCliente|clienteTel/.test(t)) falla(G, f, 0, "el repartidor no recibe el teléfono del cliente (§6 #20): escríbele dentro de la app o llama al negocio");
       for (const q of t.match(/`[^`]*`/g) ?? []) if (/join users u\b/.test(q) && /\bphone\b/.test(q.replace(/\b[bd]\.phone\b/g, ""))) falla(G, f, 0, "una consulta del Repartidor con la cuenta del cliente trae un teléfono");
-      if (/href = `tel:\$\{(?!x\.negocio\.tel|r\.numero\})/.test(t)) falla(G, f, 0, "el único «Llamar» del Repartidor es al negocio (o al número de To'Latino de la llamada con número oculto)");
+      if (/href = `tel:\$\{(?!x\.negocio\.tel\}|r\.numero\}|numero\})/.test(t)) falla(G, f, 0, "el único «Llamar» del Repartidor es al negocio (o al número de To'Latino de la llamada con número oculto)");
+      // 7 dic · El marcador del Repartidor va por marcar(numero) (la recarga después: telSinRecargaAntes): un solo `tel:${numero}`, el de marcar, y
+      // cada marcar(…) lleva r.numero recién devuelto por repTramoLlamar o repPedidoLlamar (el número de To'Latino), nunca otro.
+      const nTel = (t.match(/href = `tel:\$\{numero\}/g) ?? []).length;
+      if (nTel && (nTel !== 1 || !/const marcar = \(numero: string\) => \{\s*window\.location\.href = `tel:\$\{numero\}`;/.test(t))) falla(G, f, 0, "el «tel:» con un número suelto solo sale de marcar (el número de To'Latino)");
+      for (const m of t.matchAll(/\bmarcar\(([^)]*)\)/g))
+        if (m[1] !== "r.numero" || !/const r = await rep(?:Tramo|Pedido)Llamar\([^)]*\)\.catch\(\(\) => null\);[^]{0,300}$/.test(t.slice(Math.max(0, m.index - 320), m.index)))
+          falla(G, f, 0, `marcar(${m[1]}): solo con r.numero recién devuelto por repTramoLlamar o repPedidoLlamar (el número de To'Latino)`);
       // 9w-12i1 · «Llamar» desde el viaje: el teléfono marca el número de To'Latino que devolvió repTramoLlamar (pedirLlamada: numeroVoz), nunca el del otro.
       if (/href = `tel:\$\{r\.numero\}/.test(t) && !/const r = await repTramoLlamar\([^)]*\)\.catch\(\(\) => null\);[\s\S]{0,260}href = `tel:\$\{r\.numero\}`/.test(t)) falla(G, f, 0, "el «tel:» con r.numero solo sale de repTramoLlamar (el número de To'Latino)");
     }
@@ -30015,6 +30022,23 @@ const guardianes = {
     if (!/masked_calls_pedido_pin check \(order_id is null or pin_hash is not null\)/.test(sql) || !/masked_calls_destino check \(\(order_id is null and leg_id is not null and operation_id is not null\) or \(order_id is not null and leg_id is null and operation_id is null\)\)/.test(sql))
       falla(G, MIG, 0, "masked_calls: todo intento de un pedido nace con PIN (así llamada_tomar, la de la app anterior, no lo toma) y es de un tramo o de un pedido, nunca de los dos");
     if (!/new\.order_id, new\.caller_role/.test(ultimaFn("masked_calls_antes"))) falla(G, MIG, 0, "masked_calls_antes: a qué pedido pertenece una llamada no cambia");
+  },
+
+  /* 7 dic (rojo de la programada de anchos, corrida 47733040182) · telSinRecargaAntes: quien abre el marcador (`location.href = \`tel:…`) no pide
+     `router.refresh()` antes en la misma acción: en Safari (iPhone SE, iPad) la recarga se cortaba al salir al marcador, la página entera se volvía a
+     cargar y el PIN de la llamada desaparecía (el repartidor, en el viaje y en «Llamar al cliente»). La recarga va después (al volver a la app). Mira
+     todo apps/web: el tramo desde la última «=> {» hasta el tel:. Al revés: alrevesTelRecarga. */
+  telSinRecargaAntes() {
+    const G = "telSinRecargaAntes";
+    const fs = codigo.filter((f) => /^apps\/web\/.*\.tsx?$/.test(f));
+    if (!fs.includes("apps/web/app/repartidor/Repartidor.tsx")) return falla(G, "apps/web/app/repartidor/Repartidor.tsx", 0, "falta el archivo");
+    for (const f of fs) {
+      const t = readFileSync(f, "utf8");
+      for (const m of t.matchAll(/location\.(?:href\s*=\s*|assign\(|replace\()\s*`tel:/g)) {
+        const antes = t.slice(0, m.index), tramo = antes.slice(antes.lastIndexOf("=> {"));
+        if (/router\.refresh\(\)/.test(tramo)) falla(G, f, antes.split("\n").length, "router.refresh() antes de abrir el marcador (tel:): en Safari corta la recarga y la página se vuelve a cargar (el PIN desaparece); recarga después");
+      }
+    }
   },
 
   /* 6 dic (9w-12o1; LAUNCH «Una ida que espera la verificación puede salir pasada su ventana», 9w-12n1) · idaCorridaSeAvisa: la ida programada que esperó
