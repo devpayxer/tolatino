@@ -120,10 +120,11 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
   Planes › Ingresos, con nota obligatoria). Sin ese permiso se ve la lista con un candado.
 - Sin nada pendiente dice «Nada espera a Stripe».
 - **Devoluciones grandes con segunda firma:** lo que el equipo devuelve de un mismo envío (todos sus tramos) sin segunda firma no pasa de Configuración ›
-  Repartidor › «devolución sin segunda firma, por envío» ($150 de fábrica). Lo que lo pasa («Devolver al cliente» o «Cancelar y devolver») queda **por
+  Repartidor › «devolución sin segunda firma, por envío»: $150, fijo (no se cambia desde la pantalla, solo por decisión del fundador). Lo que lo pasa («Devolver al cliente» o «Cancelar y devolver») queda **por
   aprobar** y no se toca Stripe; la acción entera espera (no a medias); el envío se cancela igual y al cliente se le dice que el equipo lo está revisando.
   Llega a Transacciones › **Devoluciones por aprobar** (y un aviso al equipo de dinero). La aprueba o la rechaza, con nota, **otra persona** del equipo con
-  «Transacciones: aprobar»: nunca quien la pidió, quien pidió el envío, el repartidor, quien pagó ni alguien de su negocio (la base también lo impide).
+  «Transacciones: aprobar» y de su ciudad: nunca quien la pidió, quien pidió el envío, el repartidor, quien pagó ni alguien del negocio del envío o del
+  repartidor (la base también lo impide). Quien pidió una devolución tampoco elige «cuál vale» de la suya.
   Aprobada, sale a Stripe una vez; rechazada, no sale y lo cobrado se puede volver a devolver con otro motivo. Dos personas a la vez: decide una.
 - **Pagos con varias transferencias:** si al preguntarle a Stripe por un pago aparecen **varias** transferencias suyas (la llave volvió a valer y la
   primera ya había salido), el pago queda con la etiqueta **VARIAS** y no se cierra solo. Con «Transacciones: aprobar», **Revertir lo que sobra** (con
@@ -267,11 +268,11 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
   Revenue, with a required note). Without that permission the list shows with a lock.
 - With nothing pending it says «Nothing is waiting on Stripe».
 - **Large refunds with a second signature:** what the team refunds from one delivery (all its legs) without a second signature stays within Settings ›
-  Driver › «refund without a second signature, per delivery» ($150 by default). Anything above it («Refund the customer» or «Cancel and refund») waits **for
+  Driver › «refund without a second signature, per delivery»: $150, fixed (not changed from the screen, only by founder decision). Anything above it («Refund the customer» or «Cancel and refund») waits **for
   approval** and Stripe is not touched; the whole action waits (not half of it); the delivery is still canceled and the customer is told the team is
   reviewing it. It lands in Transactions › **Refunds to approve** (and the money team is notified). **Another person** on the team with «Transactions:
-  approve» approves or rejects it with a note: never whoever requested it, whoever requested the delivery, the driver, the payer or someone from its business
-  (the database enforces it too). Approved, it goes to Stripe once; rejected, nothing goes out and the charge can be refunded again with another reason. Two
+  approve» in its city approves or rejects it with a note: never whoever requested it, whoever requested the delivery, the driver, the payer or someone
+  from the delivery's or the driver's business (the database enforces it too). Whoever requested a refund doesn't «choose which counts» for it either. Approved, it goes to Stripe once; rejected, nothing goes out and the charge can be refunded again with another reason. Two
   people at once: one decides.
 - **Payouts with several transfers:** if asking Stripe about a payout finds **several** of its transfers (the key became valid again and the first had
   already gone out), the payout shows the **SEVERAL** tag and does not close by itself. With «Transactions: approve», **Reverse the extra** (with a

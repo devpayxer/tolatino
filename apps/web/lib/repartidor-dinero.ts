@@ -530,15 +530,16 @@ export async function decidirDevolucionFirma(s: Staff, id: string, aprobar: bool
   let r: "ok" | "decidida" | "propia" | "ciudad" | "negocio";
   try {
     r = await tx(async (c) => {
-      const d = (await c.query<{ st: string; ciudad: string; monto: number; cobro: string; tramo: string | null; pidio: string | null; pide: string | null; usuario: string | null; cobra: string | null; paga: string | null; negocio: string | null }>(
+      const d = (await c.query<{ st: string; ciudad: string; monto: number; cobro: string; tramo: string | null; pidio: string | null; pide: string | null; usuario: string | null; cobra: string | null; paga: string | null; negocio: string | null; negocioRep: string | null }>(
         `select r.status as st, r.city_id as ciudad, r.amount_cents as monto, r.charge_id::text as cobro, c.leg_id::text as tramo, r.created_by::text as pidio, sh.requested_by::text as pide,
-                dr.user_id::text as usuario, c.driver_user::text as cobra, c.payer_user::text as paga, sh.business_id as negocio
+                dr.user_id::text as usuario, c.driver_user::text as cobra, c.payer_user::text as paga, sh.business_id as negocio, dr.business_id as "negocioRep"
            from leg_charge_refunds r join leg_charges c on c.id = r.charge_id left join delivery_legs l on l.id = c.leg_id left join shipments sh on sh.operation_id = l.operation_id
            left join delivery_drivers dr on dr.id = l.driver_id and (dr.business_id is not null or dr.kind = 'independent') where r.id = $1::bigint for update of r`, [id])).rows[0];
       if (!d || (s.cities.length && !s.cities.includes(d.ciudad))) return "ciudad" as const;
       if (d.st !== "awaiting") return "decidida" as const;
       if (await esSuPersona(c, s.id, d.pidio, d.pide, d.usuario, d.cobra, d.paga)) return "propia" as const;
-      if (await esSuNegocio(c, s.id, d.negocio)) return "negocio" as const;
+      // (Revisión de Sonnet de 9ffce28e) Ni el negocio del envío ni el del repartidor que lo lleva (la base lo vuelve a exigir: devolucion_firma_puede).
+      if (await esSuNegocio(c, s.id, d.negocio, d.negocioRep)) return "negocio" as const;
       await c.query(`update leg_charge_refunds set status = $2, second_by = $3::uuid, second_note = $4 where id = $1::bigint and status = 'awaiting'`, [id, aprobar ? "pending" : "rejected", s.id, m]);
       await auditar(c, { actor: s.id, action: "repartidor.devolucion_firma", targetKind: "leg_charge", targetId: d.cobro, city: d.ciudad,
         before: { estado: "por aprobar", pidio: d.pidio }, after: { devolucion: id, decision: aprobar ? "aprobada" : "rechazada", monto: usd(d.monto), tramo: d.tramo }, reason: m });

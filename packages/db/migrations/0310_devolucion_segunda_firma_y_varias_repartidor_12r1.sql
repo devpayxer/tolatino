@@ -22,8 +22,12 @@ set local statement_timeout = '5min';
 insert into config_keys (key, min, max, def, unit, section, label, help, editable, bloqueo, edit_in, sort) values
   ('reparto_devolucion_firma_cents', 0, 1000000, 15000, '{"es":"centavos","en":"cents"}', 'repartidor', '{"es":"Envíos y Mandao · devolución sin segunda firma, por envío","en":"Deliveries and errands · refund without a second signature, per delivery"}',
     '{"es":"Cuánto puede devolver el equipo de un mismo envío (todos sus tramos) sin que lo apruebe otra persona. Lo que pase de aquí espera a que otra persona del equipo la apruebe; hasta entonces no sale nada. 0 = toda devolución pide la aprobación de otra persona.","en":"How much the team can refund from one delivery (all its legs) without another person approving it. Anything above this waits for another team member to approve it; nothing goes out until then. 0 = every refund needs another person''s approval."}',
-    true, null, null, 1134)
+    false, '{"es":"Fijo en $150 por envío (9w-12r1): es el tope de lo que una sola persona devuelve sin segunda firma, así que no se cambia desde la pantalla; solo con una migración aprobada por el fundador.","en":"Fixed at $150 per delivery (9w-12r1): it caps what one person refunds without a second signature, so it is not changed from the screen; only with a migration the founder approves."}'::jsonb, null, 1134)
 on conflict (key) do nothing;
+-- (Revisión de Sonnet de 9ffce28e) El umbral NO se edita desde Configuración: quien lo subiera devolvería sin segunda firma. Decisión 9w-12r1 (en REVISION):
+-- fijo, solo por migración (el patrón de las claves fijas: editable = false con su porqué, como pagos_banco_dia y repartidor_pago_dia).
+update config_keys set editable = false, bloqueo = '{"es":"Fijo en $150 por envío (9w-12r1): es el tope de lo que una sola persona devuelve sin segunda firma, así que no se cambia desde la pantalla; solo con una migración aprobada por el fundador.","en":"Fixed at $150 per delivery (9w-12r1): it caps what one person refunds without a second signature, so it is not changed from the screen; only with a migration the founder approves."}'::jsonb
+ where key = 'reparto_devolucion_firma_cents';
 
 alter table leg_charge_refunds add column if not exists second_by uuid references users (id);
 alter table leg_charge_refunds add column if not exists second_at timestamptz;
@@ -48,13 +52,14 @@ create or replace function devolucion_sin_firma(p_op bigint, p_charge bigint) re
   select coalesce(sum(r.amount_cents), 0)::bigint from leg_charge_refunds r join leg_charges c on c.id = r.charge_id left join delivery_legs l on l.id = c.leg_id
    where r.status in ('pending', 'done') and r.second_by is null and (case when p_op is null then c.id = p_charge else l.operation_id = p_op end)
 $$;
--- ¿Puede esta cuenta poner la segunda firma de esta devolución? Del equipo activo; ni su persona (quien la pidió, quien pidió el envío, quien lo lleva, a quien
--- se le cobró o quien pagó: cuenta_que_queda, como esSuPersona) ni alguien de su negocio (es_su_negocio, 0260). La miran el trigger y la app (para mostrar).
+-- ¿Puede esta cuenta poner la segunda firma de esta devolución? Del equipo activo y con la ciudad de la devolución en su rol (sin ciudades: todas); ni su
+-- persona (quien la pidió, quien pidió el envío, quien lo lleva, a quien se le cobró o quien pagó: cuenta_que_queda, como esSuPersona) ni alguien de su
+-- negocio (es_su_negocio, 0260): el del envío ni el del repartidor que lo lleva. La miran el trigger y la app (para mostrar).
 create or replace function devolucion_firma_puede(p_refund bigint, p_staff uuid) returns boolean language sql stable as $$
   select coalesce((
-    select exists (select 1 from staff_members m where m.user_id = p_staff and m.status = 'active')
+    select exists (select 1 from staff_members m where m.user_id = p_staff and m.status = 'active' and (cardinality(coalesce(m.cities, '{}'::text[])) = 0 or r.city_id = any(m.cities)))
        and not (cuenta_que_queda(p_staff) = any (array(select cuenta_que_queda(x) from unnest(array[r.created_by, sh.requested_by, d.user_id, c.driver_user, c.payer_user]) x where x is not null)))
-       and not coalesce(es_su_negocio(p_staff, array_remove(array[sh.business_id], null)), false)
+       and not coalesce(es_su_negocio(p_staff, array_remove(array[sh.business_id, d.business_id], null)), false)
       from leg_charge_refunds r join leg_charges c on c.id = r.charge_id
       left join delivery_legs l on l.id = c.leg_id left join shipments sh on sh.operation_id = l.operation_id
       left join delivery_drivers d on d.id = l.driver_id and (d.business_id is not null or d.kind = 'independent')
@@ -71,7 +76,10 @@ begin
   if tg_op = 'INSERT' then
     -- La misma devolución pedida otra vez (la misma llave): no es otra; la fila no se escribe y quien pidió lee la que quedó.
     if exists (select 1 from leg_charge_refunds x where x.idem_key = new.idem_key) then return null; end if;
-    -- El cobro, tomado: dos devoluciones a la vez no pasan de lo cobrado.
+    -- (b) Primero el candado del envío (siempre envío → cobro: dos devoluciones de cobros distintos del mismo envío no se cruzan) y después el cobro,
+    -- tomado: dos devoluciones a la vez no pasan de lo cobrado ni del umbral.
+    op := leg_charge_operacion(new.charge_id);
+    perform pg_advisory_xact_lock(hashtextextended('devolucion-envio:' || coalesce(op::text, 'c' || new.charge_id::text), 0));
     select * into c from leg_charges x where x.id = new.charge_id for update;
     if c.id is null or c.status not in ('captured', 'partially_refunded') then raise exception 'leg_charge_refunds: el cobro % no está cobrado', new.charge_id; end if;
     select coalesce(sum(r.amount_cents), 0) into ya from leg_charge_refunds r where r.charge_id = c.id and r.status not in ('failed', 'rejected');
@@ -79,9 +87,7 @@ begin
     if new.status <> 'pending' or new.stripe_refund_id is not null or new.attempts <> 0 or new.manual_at is not null
        or new.second_by is not null or new.second_at is not null or new.second_note is not null then raise exception 'leg_charge_refunds: una devolución nace pendiente'; end if;
     new.city_id := c.city_id; new.created_at := now(); new.sent_at := null; new.last_sent_at := null; new.gateway_ref := null; new.key_from := null; new.key_n := 0;
-    -- (b) El umbral, con el candado del envío (dos devoluciones del mismo envío a la vez no lo pasan).
-    op := leg_charge_operacion(c.id);
-    perform pg_advisory_xact_lock(hashtextextended('devolucion-envio:' || coalesce(op::text, 'c' || c.id::text), 0));
+    -- (b) El umbral, con el candado del envío ya tomado arriba.
     sin := devolucion_sin_firma(op, c.id);
     if sin + new.amount_cents > cfg_int('reparto_devolucion_firma_cents') then
       new.status := 'awaiting';

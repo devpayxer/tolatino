@@ -803,16 +803,17 @@ export async function personasDeIntenciones(P: { t: T4; id: string }[]): Promise
   const r = await db().query<{ k: string; u: (string | null)[] | null }>(
     `with x as (select * from unnest($1::text[], $2::bigint[]) as x(t, id))
      select x.t || ':' || x.id as k, case x.t
-         when 'refunds' then (select array[p.user_id::text, o.user_id::text] from refunds z join payments p on p.id = z.payment_id left join operations o on o.id = p.operation_id where z.id = x.id)
+         when 'refunds' then (select array[p.user_id::text, o.user_id::text, z.actor_id::text] from refunds z join payments p on p.id = z.payment_id left join operations o on o.id = p.operation_id where z.id = x.id)
          when 'offsession_charges' then (select array[z.payer_user_id::text, o.user_id::text] from offsession_charges z left join operations o on o.id = z.operation_id where z.id = x.id)
          when 'hold_renewals' then (select array[p.user_id::text, o.user_id::text] from hold_renewals z join payments p on p.id = z.payment_id left join operations o on o.id = z.operation_id where z.id = x.id)
          when 'gateway_refunds' then (select coalesce(
              (select array[y.payer_user_id::text, o.user_id::text] from offsession_charges y left join operations o on o.id = y.operation_id where g.subject_kind = 'offsession_charges' and y.id = g.subject_id),
              (select array[p.user_id::text, o.user_id::text] from hold_renewals y join payments p on p.id = y.payment_id left join operations o on o.id = y.operation_id where g.subject_kind = 'hold_renewals' and y.id = g.subject_id))
            from gateway_refunds g where g.id = x.id)
-         -- 9w-12r1 · El dinero del repartidor: la devolución de un tramo (quien pagó, el repartidor al que se le cobró, quien pidió el envío y quien lo lleva) y
-         -- la reversión de un pago (el repartidor del pago).
-         when 'leg_charge_refunds' then (select array[c.payer_user::text, c.driver_user::text, sh.requested_by::text, d.user_id::text] from leg_charge_refunds z join leg_charges c on c.id = z.charge_id
+         -- 9w-12r1 · El dinero del repartidor: la devolución de un tramo (quien pagó, el repartidor al que se le cobró, quien pidió el envío, quien lo lleva y
+         -- quien pidió la devolución) y la reversión de un pago (el repartidor del pago). (Revisión de Sonnet de 9ffce28e) Quien pidió una devolución no elige
+         -- cuál vale de la suya; igual en refunds (actor_id: quien la mandó). Las demás intenciones las crea el sistema (sin persona que las pida).
+         when 'leg_charge_refunds' then (select array[c.payer_user::text, c.driver_user::text, sh.requested_by::text, d.user_id::text, z.created_by::text] from leg_charge_refunds z join leg_charges c on c.id = z.charge_id
              left join delivery_legs l on l.id = c.leg_id left join shipments sh on sh.operation_id = l.operation_id left join delivery_drivers d on d.id = l.driver_id and (d.business_id is not null or d.kind = 'independent') where z.id = x.id)
          when 'driver_payout_reversals' then (select array[p.user_id::text] from driver_payout_reversals z join driver_payouts p on p.id = z.payout_id where z.id = x.id)
        end as u from x`, [L.map((x) => x.t), L.map((x) => x.id)]);

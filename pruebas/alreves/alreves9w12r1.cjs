@@ -14,16 +14,21 @@ const RV = 'apps/web/lib/revision-pasarela.ts', UI = 'apps/web/app/admin/Reparto
 const casos = [
   // (A) La segunda firma.
   ['devolucionGrandeSegundaFirma', 'la base no pone por aprobar lo que pasa del umbral', MIG, "    if sin + new.amount_cents > cfg_int('reparto_devolucion_firma_cents') then\n      new.status := 'awaiting';", "    if sin + new.amount_cents > cfg_int('reparto_devolucion_firma_cents') then\n      new.status := 'pending';", true],
-  ['devolucionGrandeSegundaFirma', 'el umbral sin el candado del envío (dos a la vez lo pasan)', MIG, "    perform pg_advisory_xact_lock(hashtextextended('devolucion-envio:' || coalesce(op::text, 'c' || c.id::text), 0));\n", '', true],
+  ['devolucionGrandeSegundaFirma', 'el umbral sin el candado del envío (dos a la vez lo pasan)', MIG, "    perform pg_advisory_xact_lock(hashtextextended('devolucion-envio:' || coalesce(op::text, 'c' || new.charge_id::text), 0));\n", '', true],
+  ['devolucionGrandeSegundaFirma', 'el candado del cobro antes que el del envío (cruces)', MIG, "    perform pg_advisory_xact_lock(hashtextextended('devolucion-envio:' || coalesce(op::text, 'c' || new.charge_id::text), 0));\n    select * into c from leg_charges x where x.id = new.charge_id for update;", "    select * into c from leg_charges x where x.id = new.charge_id for update;\n    perform pg_advisory_xact_lock(hashtextextended('devolucion-envio:' || coalesce(op::text, 'c' || new.charge_id::text), 0));", true],
   ['devolucionGrandeSegundaFirma', 'la base deja aprobar a cualquiera', MIG, "    if not devolucion_firma_puede(old.id, new.second_by) then raise exception", "    if false then raise exception", true],
   ['devolucionGrandeSegundaFirma', 'la base aprueba sin nota', MIG, 'if new.second_by is null or new.second_note is null then raise exception', 'if new.second_by is null then raise exception', true],
   ['devolucionGrandeSegundaFirma', 'una por aprobar se manda a Stripe', MIG, "  if old.status = 'awaiting' then\n    if (new.stripe_refund_id", "  if old.status = 'awaitingx' then\n    if (new.stripe_refund_id", true],
   ['devolucionGrandeSegundaFirma', 'la firma la pone quien pidió el envío', MIG, 'r.created_by, sh.requested_by, d.user_id, c.driver_user, c.payer_user', 'r.created_by, d.user_id, c.driver_user, c.payer_user', true],
-  ['devolucionGrandeSegundaFirma', 'la firma la pone alguien del negocio', MIG, "       and not coalesce(es_su_negocio(p_staff, array_remove(array[sh.business_id], null)), false)\n", '', true],
+  ['devolucionGrandeSegundaFirma', 'la firma la pone alguien del negocio', MIG, "       and not coalesce(es_su_negocio(p_staff, array_remove(array[sh.business_id, d.business_id], null)), false)\n", '', true],
+  ['devolucionGrandeSegundaFirma', 'la firma la pone alguien del negocio del repartidor', MIG, 'array_remove(array[sh.business_id, d.business_id], null)', 'array_remove(array[sh.business_id], null)', true],
+  ['devolucionGrandeSegundaFirma', 'la firma la pone alguien de otra ciudad', MIG, " and (cardinality(coalesce(m.cities, '{}'::text[])) = 0 or r.city_id = any(m.cities)))", ')', true],
+  ['devolucionGrandeSegundaFirma', 'el umbral se edita desde Configuración', MIG, "update config_keys set editable = false, bloqueo", "update config_keys set editable = true, bloqueo", true],
+  ['devolucionGrandeSegundaFirma', 'la app deja firmar a alguien del negocio del repartidor', RD, 'esSuNegocio(c, s.id, d.negocio, d.negocioRep)', 'esSuNegocio(c, s.id, d.negocio)', true],
   ['devolucionGrandeSegundaFirma', 'firma alguien que ya no es del equipo', MIG, "m.user_id = p_staff and m.status = 'active'", 'm.user_id = p_staff', true],
   ['devolucionGrandeSegundaFirma', 'una rechazada cuenta en lo devuelto', MIG, "where r.charge_id = c.id and r.status not in ('failed', 'rejected');", "where r.charge_id = c.id and r.status <> 'failed';", true],
   ['devolucionGrandeSegundaFirma', 'la app deja firmar a quien pidió la devolución', RD, 'esSuPersona(c, s.id, d.pidio, d.pide, d.usuario, d.cobra, d.paga)', 'esSuPersona(c, s.id, d.pide, d.usuario, d.cobra, d.paga)', true],
-  ['devolucionGrandeSegundaFirma', 'la app deja firmar a alguien del negocio', RD, '      if (await esSuNegocio(c, s.id, d.negocio)) return "negocio" as const;\n', '', true],
+  ['devolucionGrandeSegundaFirma', 'la app deja firmar a alguien del negocio', RD, '      if (await esSuNegocio(c, s.id, d.negocio, d.negocioRep)) return "negocio" as const;\n', '', true],
   ['devolucionGrandeSegundaFirma', 'la app decide una que ya se decidió', RD, '      if (d.st !== "awaiting") return "decidida" as const;\n', '', true],
   ['devolucionGrandeSegundaFirma', 'la app decide sin tomar la fila', RD, "where r.id = $1::bigint for update of r`, [id])).rows[0];", "where r.id = $1::bigint`, [id])).rows[0];", true],
   ['devolucionGrandeSegundaFirma', 'la firma sin auditoría', RD, 'action: "repartidor.devolucion_firma"', 'action: "repartidor.devolucion"', true],
@@ -42,6 +47,8 @@ const casos = [
   ['variasRepartidorEligeCualVale', 'la base no mira la reversión', MIG, 'create trigger driver_payout_reversals_varios_revision before update of status on driver_payout_reversals', 'create trigger driver_payout_reversals_varios_revision after insert on driver_payout_reversals', true],
   ['variasRepartidorEligeCualVale', 'Pagos y costos sin «Elegir cuál vale»', UI, '      ...(a.revisar && !a.suya ? [{ l: E2("Elegir cuál vale", "Choose which counts")', '      ...(false ? [{ l: E2("Elegir cuál vale", "Choose which counts")', true],
   ['variasRepartidorEligeCualVale', 'a mano dice «míralo en Stripe» (sin salida)', DC, 'no se marca a mano (el dinero se contaría dos veces). Elige cuál vale', 'míralo en Stripe. No se marca a mano (el dinero se contaría dos veces). Mira', true],
+  ['variasRepartidorEligeCualVale', 'quien pidió la devolución elige cuál vale de la suya', 'apps/web/lib/dinero-alertas.ts', ', d.user_id::text, z.created_by::text] from', ', d.user_id::text] from', true],
+  ['variasRepartidorEligeCualVale', 'quien mandó una devolución de un cobro elige cuál vale', 'apps/web/lib/dinero-alertas.ts', 'o.user_id::text, z.actor_id::text] from refunds z', 'o.user_id::text] from refunds z', true],
   ['variasRepartidorEligeCualVale', 'control: otro texto en el mensaje', RV, 'la reversión quedó hecha con esa y lo retenido del repartidor se soltó, una vez.', 'la reversión quedó hecha con esa y lo retenido del repartidor se liberó, una vez.', false],
 ];
 const correr = (G) => {

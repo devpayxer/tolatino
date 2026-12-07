@@ -16515,7 +16515,7 @@ const guardianes = {
       [ACO, "decidirRenta", /select r\.user_id::text as uid, o\.user_id::text as cliente from rentals r join operations o on o\.id = r\.operation_id where r\.id = \$1::bigint/, "quien rentó y el dueño del pedido"],
       [RNT, "resolverDano", /r\.user_id::text as uid/, "quien rentó"],
       [RV, "decidirRevision", /const quienes = \(await personasDeIntenciones\(\[\{ t, id \}\]\)\)\.get\(`\$\{t\}:\$\{id\}`\) \?\? \[\];/, "la intención (personasDeIntenciones)"],
-      [DA, "personasDeIntenciones", /when 'refunds' then \(select array\[p\.user_id::text, o\.user_id::text\] from refunds z join payments p on p\.id = z\.payment_id left join operations o on o\.id = p\.operation_id/, "una devolución: quien pagó y el dueño del pedido"],
+      [DA, "personasDeIntenciones", /when 'refunds' then \(select array\[p\.user_id::text, o\.user_id::text, z\.actor_id::text\] from refunds z join payments p on p\.id = z\.payment_id left join operations o on o\.id = p\.operation_id/, "una devolución: quien pagó, el dueño del pedido y quien la mandó (9w-12r1)"],
       [DA, "personasDeIntenciones", /when 'offsession_charges' then \(select array\[z\.payer_user_id::text, o\.user_id::text\]/, "un cobro fuera de sesión: quien paga y el dueño del pedido"],
       [DA, "personasDeIntenciones", /when 'hold_renewals' then \(select array\[p\.user_id::text, o\.user_id::text\] from hold_renewals z join payments p on p\.id = z\.payment_id/, "una retención renovada: quien pagó y el dueño del pedido"],
       [DA, "personasDeIntenciones", /when 'gateway_refunds' then \(select coalesce\(\s*\(select array\[y\.payer_user_id::text, o\.user_id::text\][\s\S]*?\(select array\[p\.user_id::text, o\.user_id::text\] from hold_renewals y/, "lo que sobró: lo de la intención de la que sobró"]])
@@ -32030,20 +32030,27 @@ const guardianes = {
      aprobar» ('awaiting'); nada manda una por aprobar (el barrido y ejecutar solo mandan 'pending'); la aprueba o rechaza OTRA persona (devolucion_firma_puede
      en la base, esSuPersona/esSuNegocio en la app), con nota y auditoría. Al revés: alreves9w12r1. */
   devolucionGrandeSegundaFirma() {
+    const sql0310 = () => readdirSync("packages/db/migrations").filter((x) => x.endsWith(".sql")).sort().map((x) => readFileSync(`packages/db/migrations/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
     const G = "devolucionGrandeSegundaFirma", RD = "apps/web/lib/repartidor-dinero.ts", AC = "apps/web/app/admin/acciones-reparto.ts";
     const an = ultimaFn("leg_charge_refunds_antes").replace(/--.*$/gm, ""), pu = ultimaFn("devolucion_firma_puede").replace(/--.*$/gm, "");
-    if (!/perform pg_advisory_xact_lock\(hashtextextended\('devolucion-envio:' \|\| coalesce\(op::text, 'c' \|\| c\.id::text\), 0\)\);\s+sin := devolucion_sin_firma\(op, c\.id\);\s+if sin \+ new\.amount_cents > cfg_int\('reparto_devolucion_firma_cents'\) then\s+new\.status := 'awaiting';/.test(an))
-      falla(G, "packages/db/migrations", 0, "leg_charge_refunds_antes: al nacer, con el candado del envío, lo que pase del umbral (reparto_devolucion_firma_cents) nace 'awaiting'");
+    // (Revisión de Sonnet de 9ffce28e) El candado del envío ANTES que el del cobro (siempre envío → cobro: sin cruces entre cobros del mismo envío).
+    if (!/perform pg_advisory_xact_lock\(hashtextextended\('devolucion-envio:' \|\| coalesce\(op::text, 'c' \|\| new\.charge_id::text\), 0\)\);\s+select \* into c from leg_charges x where x\.id = new\.charge_id for update;/.test(an)
+        || !/sin := devolucion_sin_firma\(op, c\.id\);\s+if sin \+ new\.amount_cents > cfg_int\('reparto_devolucion_firma_cents'\) then\s+new\.status := 'awaiting';/.test(an))
+      falla(G, "packages/db/migrations", 0, "leg_charge_refunds_antes: al nacer, con el candado del envío (antes que el del cobro), lo que pase del umbral (reparto_devolucion_firma_cents) nace 'awaiting'");
     if (!/if not devolucion_firma_puede\(old\.id, new\.second_by\) then raise exception 'leg_charge_refunds_firma:/.test(an) || !/if new\.second_by is null or new\.second_note is null then raise exception/.test(an))
       falla(G, "packages/db/migrations", 0, "leg_charge_refunds_antes: una por aprobar solo se aprueba o rechaza con la firma de otra persona (devolucion_firma_puede) y su nota");
     if (!/if old\.status = 'awaiting' then[\s\S]*?raise exception 'leg_charge_refunds: una por aprobar no se manda';/.test(an))
       falla(G, "packages/db/migrations", 0, "leg_charge_refunds_antes: una por aprobar no se manda (ni id de Stripe, ni envío, ni intentos)");
     if (!/r\.status not in \('failed', 'rejected'\)/.test(an)) falla(G, "packages/db/migrations", 0, "leg_charge_refunds_antes: lo ya devuelto no cuenta las rechazadas ni las fallidas");
-    if (!/m\.status = 'active'/.test(pu) || !/cuenta_que_queda\(p_staff\) = any/.test(pu) || !/r\.created_by, sh\.requested_by, d\.user_id, c\.driver_user, c\.payer_user/.test(pu) || !/es_su_negocio\(p_staff/.test(pu))
-      falla(G, "packages/db/migrations", 0, "devolucion_firma_puede: del equipo activo, ni quien la pidió, ni quien pidió el envío, lo lleva, lo cobra o pagó, ni de su negocio");
+    if (!/m\.status = 'active' and \(cardinality\(coalesce\(m\.cities, '\{\}'::text\[\]\)\) = 0 or r\.city_id = any\(m\.cities\)\)/.test(pu) || !/cuenta_que_queda\(p_staff\) = any/.test(pu)
+        || !/r\.created_by, sh\.requested_by, d\.user_id, c\.driver_user, c\.payer_user/.test(pu) || !/es_su_negocio\(p_staff, array_remove\(array\[sh\.business_id, d\.business_id\], null\)\)/.test(pu))
+      falla(G, "packages/db/migrations", 0, "devolucion_firma_puede: del equipo activo y de la ciudad, ni quien la pidió, ni quien pidió el envío, lo lleva, lo cobra o pagó, ni del negocio del envío o del repartidor");
+    // (Revisión de Sonnet de 9ffce28e) El umbral no se edita desde Configuración (quien lo subiera devolvería sin segunda firma): solo por migración.
+    if (!/update config_keys set editable = false, bloqueo = [^\n]*\n where key = 'reparto_devolucion_firma_cents';/.test(sql0310()))
+      falla(G, "packages/db/migrations", 0, "reparto_devolucion_firma_cents: fijo (editable = false con su porqué), no desde la pantalla");
     const rd = sinComent(RD), df = cuerpoFn(rd, "decidirDevolucionFirma");
     if (!/if \(!s\.puede\("tx", "aprobar"\)\)/.test(df) || !/for update of r/.test(df) || !/if \(d\.st !== "awaiting"\) return "decidida"/.test(df)
-        || !/esSuPersona\(c, s\.id, d\.pidio, d\.pide, d\.usuario, d\.cobra, d\.paga\)/.test(df) || !/esSuNegocio\(c, s\.id, d\.negocio\)/.test(df)
+        || !/esSuPersona\(c, s\.id, d\.pidio, d\.pide, d\.usuario, d\.cobra, d\.paga\)/.test(df) || !/esSuNegocio\(c, s\.id, d\.negocio, d\.negocioRep\)/.test(df)
         || !/action: "repartidor\.devolucion_firma"/.test(df) || !/where id = \$1::bigint and status = 'awaiting'/.test(df))
       falla(G, RD, 0, "decidirDevolucionFirma: con permiso, la fila tomada, solo por aprobar, nunca su persona ni su negocio, y auditada");
     if (!/select r\.id::text from leg_charge_refunds r where r\.status = 'pending' and r\.manual_at is null/.test(rd)) falla(G, RD, 0, "el barrido de devoluciones de tramo solo manda 'pending' (nunca una por aprobar)");
@@ -32076,6 +32083,10 @@ const guardianes = {
     if (!/"leg_charge_refunds"[\s\S]{0,200}"driver_payout_reversals"|"driver_payout_reversals"[\s\S]{0,200}"leg_charge_refunds"/.test(/const DEVUELVE = [^\n]*/.exec(rv)?.[0] ?? ""))
       falla(G, RV, 0, "DEVUELVE: la devolución de un tramo y la reversión de un pago solo aceptan «vale»");
     if (!/\.\.\.\(a\.revisar && !a\.suya \? \[\{ l: E2\("Elegir cuál vale", "Choose which counts"\)/.test(sinComent(R9))) falla(G, R9, 0, "Pagos y costos: «Elegir cuál vale» en la alerta del dinero del repartidor (no lo suyo)");
+    // (Revisión de Sonnet de 9ffce28e) Quien pidió la devolución no elige cuál vale de la suya (personasDeIntenciones: z.created_by; en refunds, actor_id).
+    const pi = cuerpoFn(sinComent("apps/web/lib/dinero-alertas.ts"), "personasDeIntenciones");
+    if (!/when 'leg_charge_refunds' then \(select array\[[^\]]*z\.created_by::text\]/.test(pi) || !/when 'refunds' then \(select array\[[^\]]*z\.actor_id::text\]/.test(pi))
+      falla(G, "apps/web/lib/dinero-alertas.ts", 0, "personasDeIntenciones: quien pidió la devolución (leg_charge_refunds.created_by, refunds.actor_id) es su persona");
     const dc = cuerpoFn(sinComent("apps/web/lib/devolucion-consulta.ts"), "antesDeAMano");
     if (!/no se marca a mano \(el dinero se contaría dos veces\)\. Elige cuál vale/.test(dc)) falla(G, "apps/web/lib/devolucion-consulta.ts", 0, "antesDeAMano: con varias y una hecha, el dinero del repartidor apunta a «Elegir cuál vale»");
   },

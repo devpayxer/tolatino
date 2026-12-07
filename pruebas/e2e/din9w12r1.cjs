@@ -107,6 +107,10 @@ async function parteA() {
       ok(/leg_charge_refunds_firma/.test(e ?? ''), `la base: ${que} tampoco («${(e ?? '').slice(0, 70)}»)`);
     }
     ok(/leg_charge_refunds_firma/.test(await falla(`update leg_charge_refunds set status = 'pending' where id = $1::bigint`, [bId]) ?? ''), 'la base: sin segunda firma, no se aprueba');
+    // (Revisión de Sonnet de 9ffce28e) La ciudad del rol también en la base: un rol de Reading no firma una de Hazleton.
+    const RDG = (await v1(`select user_id::text as id from staff_members where status = 'active' and cities = '{rdg}'::text[] order by user_id limit 1`))?.id;
+    ok(!!RDG && /leg_charge_refunds_firma/.test(await falla(`update leg_charge_refunds set status = 'pending', second_by = $2::uuid, second_note = 'Prueba R1 otra ciudad' where id = $1::bigint`, [bId, RDG]) ?? ''), 'la base: alguien del equipo de otra ciudad tampoco');
+    ok((await v1(`select editable from config_keys where key = 'reparto_devolucion_firma_cents'`)).editable === false, 'el umbral no se edita desde Configuración (solo por migración)');
     ok(/una por aprobar no se manda/.test(await falla(`update leg_charge_refunds set sent_at = now(), gateway_ref = 'leg_charge_refunds:' || id where id = $1::bigint`, [bId]) ?? ''), 'la base: una por aprobar no se manda');
     ok(/una devolución nace pendiente/.test(await falla(`insert into leg_charge_refunds (charge_id, city_id, amount_cents, reason, idem_key, created_by, status) values ($1::bigint, null, 1, 'Prueba R1', 'dev-r1-directa', $2::uuid, 'done')`, [m1.cobro, admin]) ?? ''), 'la base: nadie la escribe aprobada de entrada');
     ok(await sigue() && !(await firmas(bId)), 'y nada cambió: por aprobar, sin auditoría de firma');
@@ -170,7 +174,7 @@ async function parteB() {
     const MM = M.montar(X.B), { RD, alertas } = MM, RV = montarRV(X.B, MM);
     await M.encender(v1);
     const FIN = await staffDe(v1, 'finanzas');
-    const SA = { id: admin, role: 'admin', cities: [], puede: () => true }, S2 = { ...SA, id: FIN, role: 'finanzas' };
+    const SA = { id: admin, role: 'admin', cities: [], puede: () => true }, S2 = { ...SA, id: FIN, role: 'finanzas' }, S3 = { ...SA, id: await staffDe(v1, 'soporte'), role: 'soporte' };
     const alerta = async (kind, sujeto) => (await v1(`select a.id::text, (select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1) as ult from money_alerts a where a.kind = $1 and a.subject_id = $2`, [kind, sujeto])) ?? null;
     const revisiones = async (t, id) => (await v1(`select count(*)::int as n from gateway_reviews where subject_kind = $1 and subject_id = $2::bigint`, [t, id])).n;
     const decisiones = async (al) => (await suelta(`select after from audit_entries where action = 'dinero.alerta.decidir' and target_id = $1`, [al])).rows;
@@ -189,7 +193,7 @@ async function parteB() {
     const q0 = await RD.resolverDevolucionTramo(d0.id, { origen: 'equipo', staff: admin });
     const gL = await alerta('gateway_review', `leg_charge_refunds:${d0.id}`);
     ok(q0.resultado === 'varios' && q0.st === 'pending' && !!gL, `la consulta dice «varios»: sigue en camino y nace su alerta «Lo que dijo Stripe no se cierra solo» (${q0.resultado})`);
-    const fila = (await alertas.alertasDinero(SA, true, null, 100, 14, 'repartidor')).filas.find((x) => x.id === gL?.id);
+    const fila = (await alertas.alertasDinero(S2, true, null, 100, 14, 'repartidor')).filas.find((x) => x.id === gL?.id);
     ok(!!fila?.revisar && fila.revisar.hallados.filter((h) => h.vale).map((h) => h.id).sort().join() === [reA, reB].sort().join() && !fila.suya, 'Pagos y costos la enseña con «Elegir cuál vale» y las dos que valen');
     ok(!(await alertas.notaAlerta(SA, gL.id, 'resuelta_a_mano', 'Prueba R1 B: lo vi en Stripe')).ok, 'su alerta no se resuelve a mano');
     // Y desde su alerta «sin respuesta» (refund_stuck, la que deja el barrido a los 5 intentos): antes decía «míralo en Stripe», sin salida.
@@ -200,11 +204,16 @@ async function parteB() {
     ok(/dinero_varios_revision/.test(await falla(`update leg_charge_refunds set status = 'done', stripe_refund_id = $2 where id = $1::bigint`, [d0.id, reA]) ?? ''), 'la base: con «varios», no se cierra como hecha sin la decisión del equipo');
     const suya = await RV.decidirRevision({ ...SA, id: uIndep }, gL.id, reA, 'Prueba R1 B: la mía');
     ok(!suya.ok && /tu cuenta/.test(suya.msg), `el repartidor del tramo no la decide (su persona) («${suya.msg.slice(0, 50)}…»)`);
-    const otro = await RV.decidirRevision(SA, gL.id, 're_sim_r1_otro', 'Prueba R1 B: esta');
+    // (Revisión de Sonnet de 9ffce28e) Quien pidió la devolución (SA) tampoco elige cuál vale de la suya.
+    const pidio = await RV.decidirRevision(SA, gL.id, reA, 'Prueba R1 B: la que pedí yo');
+    ok(!pidio.ok && /tu cuenta/.test(pidio.msg) && !(await revisiones('leg_charge_refunds', d0.id)), `quien pidió la devolución no la decide («${pidio.msg.slice(0, 50)}…»)`);
+    ok((await alertas.alertasDinero(SA, true, null, 100, 14, 'repartidor')).filas.find((x) => x.id === gL.id)?.suya === true, 'y a quien la pidió le sale como suya (sin el botón)');
+    const otro = await RV.decidirRevision(S3, gL.id, 're_sim_r1_otro', 'Prueba R1 B: esta');
     ok(!otro.ok && /no está entre/.test(otro.msg), 'un id que Stripe no tiene para esta intención: no');
-    ok(!(await RV.decidirRevision(SA, gL.id, 'ninguno', 'Prueba R1 B: ninguna')).ok, '«ninguna vale» no (devuelve dinero: solo «vale»)');
-    const nC = (await v1(`select count(*)::int as n from gateway_checks where subject_kind = 'leg_charge_refunds' and subject_id = $1::bigint and staff_id = $2::uuid`, [d0.id, FIN])).n;
-    const dos = await Promise.all([RV.decidirRevision(SA, gL.id, reA, 'Prueba R1 B: vale la primera'), RV.decidirRevision(S2, gL.id, reB, 'Prueba R1 B: vale la segunda')]);
+    ok(!(await RV.decidirRevision(S3, gL.id, 'ninguno', 'Prueba R1 B: ninguna')).ok, '«ninguna vale» no (devuelve dinero: solo «vale»)');
+    const consultas = async (u) => (await v1(`select count(*)::int as n from gateway_checks where subject_kind = 'leg_charge_refunds' and subject_id = $1::bigint and staff_id = $2::uuid`, [d0.id, u])).n;
+    const nC = { [S3.id]: await consultas(S3.id), [FIN]: await consultas(FIN) };
+    const dos = await Promise.all([RV.decidirRevision(S3, gL.id, reA, 'Prueba R1 B: vale la primera'), RV.decidirRevision(S2, gL.id, reB, 'Prueba R1 B: vale la segunda')]);
     const gana = dos.findIndex((x) => x.ok), vale = gana === 0 ? reA : reB, sobra = gana === 0 ? reB : reA;
     ok(dos.filter((x) => x.ok).length === 1 && /Ya lo decidió|Ya no está/.test(dos.find((x) => !x.ok)?.msg ?? ''), `dos personas a la vez: decide una; la otra lo sabe («${dos.map((x) => x.msg.slice(0, 45)).join('» / «')}»)`);
     const d1 = await v1(`select status as st, stripe_refund_id as re from leg_charge_refunds where id = $1::bigint`, [d0.id]);
@@ -213,11 +222,12 @@ async function parteB() {
     const dc = await decisiones(gL.id);
     ok(dc.length === 1 && dc[0].after.decision === `vale ${vale}` && dc[0].after.salio_de_mas.some((x) => x.startsWith(sobra)), 'en la auditoría: quién, cuál vale y lo que salió de más');
     ok(!!(await v1(`select 1 as x from audit_entries where action = 'repartidor.devolucion_hecha' and after->>'refund' = $1`, [vale])), 'y el cierre de la devolución (sistema)');
-    ok((gana === 1 ? (await v1(`select count(*)::int as n from gateway_checks where subject_kind = 'leg_charge_refunds' and subject_id = $1::bigint and staff_id = $2::uuid`, [d0.id, FIN])).n > nC : true), 'el servidor volvió a preguntar a Stripe antes de decidir (consulta anotada con quien decidió)');
+    const quien = gana === 0 ? S3.id : FIN;
+    ok(await consultas(quien) > nC[quien], 'el servidor volvió a preguntar a Stripe antes de decidir (consulta anotada con quien decidió)');
     ok((await v1(`select refunded_cents as r from leg_charges where id = $1::bigint`, [m.cobro])).r === m.monto, `el cobro suma lo devuelto UNA vez (${m.monto} ¢)`);
     ok(await RD.ejecutarDevolucionTramo(d0.id) === 'done' && (await v1(`select stripe_refund_id as re from leg_charge_refunds where id = $1::bigint`, [d0.id])).re === vale, 'el barrido después: no cambia nada');
     ok((await alerta('refund_stuck', `leg_charge_refunds:${d0.id}`)).ult === 'resuelta_sola', 'su alerta «sin respuesta» se cierra sola');
-    ok(!(await RV.decidirRevision(SA, gL.id, vale, 'Prueba R1 B: otra vez')).ok && await revisiones('leg_charge_refunds', d0.id) === 1, 'otra vez: no');
+    ok(!(await RV.decidirRevision(S3, gL.id, vale, 'Prueba R1 B: otra vez')).ok && await revisiones('leg_charge_refunds', d0.id) === 1, 'otra vez: no');
 
     console.log('\n2. La reversión de un pago fallido: lo retenido se suelta una vez');
     const cli = await M.cliente(v1, 'Cliente R1');
