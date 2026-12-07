@@ -95,6 +95,17 @@ Lo escribieron Opus (n1) y Sonnet (n2); juntado por Sonnet.
 Decisiones tomadas: un rol de una ciudad pide su ciudad por igualdad; «Entregados» y «Cancelados» miran cada tramo (un envío puede salir en los dos); sin Confianza › ver, «antecedentes» se lee como un papel.
 Lo escribieron Opus (q1) y Sonnet (q2); juntado por Sonnet.
 
+## 9w-12r · dinero del reparto y Super Admin (7 dic)
+Qué mirar (teléfono y escritorio): Transacciones › Devoluciones por aprobar (aprobar y rechazar con nota); «Elegir cuál vale» en Pagos y costos y en Planes; la hoja Confirmar en inglés (CONFIRM, MOTIVO traducido); el filtro por repartidor en la lista de Envíos y «Ver sus envíos» en el 360° del repartidor.
+Decisiones:
+1. Umbral fijo de $150 por envío (acumulado de lo devuelto sin firma; justo $150 sale sin firma). Solo cambia por migración.
+2. Si una acción pasa el umbral, espera entera con sus hermanas.
+3. Lo que espera no vence: la cola marca «más de 24 h»; al cliente se le dice «el equipo lo está revisando».
+4. No pueden firmar quien la pidió, quien pidió el envío, el repartidor, quien pagó, ni su negocio ni el del repartidor; y debe ser de la ciudad.
+5. Lo que salió de más en Stripe no se deshace; queda en auditoría.
+6. El filtro por repartidor usa el id de la persona; un id que no es de ningún repartidor da lista vacía.
+Lo escribieron Opus (r1) y Sonnet (r2); juntado por Sonnet.
+
 ## 9w-12o (6 dic) — Llamada con PIN, ida retenida y reversión definitiva: decisiones tomadas por ti
 Capturas: `/tmp/claude-0/s/238065959215/scratchpad/capturas/9w12o1/`.
 1. El PIN se pide solo si la llamada no trae STIR/SHAKEN «A»; 2 dígitos y 3 intentos, con un 3 % de acierto por intento vivo. Si se quiere más margen, 3-4 dígitos o 2 intentos.
