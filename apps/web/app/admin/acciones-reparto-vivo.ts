@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { staff } from "@/lib/admin";
 import { cambiarCadaSemanaEquipo } from "@/lib/cada-semana-admin";
 import { cancelarEnvioEquipo, volverABuscarEquipo } from "@/lib/reparto-admin-vivo";
+import { abrirCodigoEquipo } from "@/lib/reparto-codigo-admin";
 import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -63,4 +64,16 @@ export async function cadaSemanaCambiar(id: string, a: string, motivo: string): 
   if (!r.ok) return no(es ? r.msg.es : r.msg.en);
   revalidatePath("/admin/transacciones");
   return { ok: true, mensaje: a === "paused" ? E2("Pausado. Quedó en la auditoría.", "Paused. It’s in the audit log.") : E2("Terminado. Quedó en la auditoría.", "Ended. It’s in the audit log.") };
+}
+
+/* 9w-12q1 · «Abrir el código»: el código de entrega de un tramo que se bloqueó por intentos. Con motivo, una vez por tramo y con auditoría (lo decide la base). */
+export async function tramoCodigoAbrir(tramo: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no abre códigos.", "Your role does not open codes."));
+  if (!/^[0-9]{1,18}$/.test(String(tramo ?? ""))) return no(E2("Ese viaje no existe.", "That trip does not exist."));
+  const r = await abrirCodigoEquipo(s, String(tramo), String(motivo ?? ""));
+  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  listo();
+  return { ok: true, mensaje: E2("Código abierto. El repartidor ya puede intentar otra vez y se le avisó. Quedó en la auditoría.", "Code opened. The driver can try again and was notified. It’s in the audit log.") };
 }

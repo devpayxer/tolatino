@@ -16938,6 +16938,9 @@ const guardianes = {
       [L + "reparto-links-admin.ts", "revocarLinkEquipo", N, String.raw`c, s\.id, k\.negocio`, /update shipment_links/],
       // (6 dic · 9w-12l2) Pausar o terminar un «Cada semana» desde el Super Admin: nunca el de su propia persona, con la fila bloqueada, antes de escribir.
       [L + "cada-semana-admin.ts", "cambiarCadaSemanaEquipo", P, String.raw`c, s\.id, r\.usuario`, /update mandao_recurrences/],
+      // (7 dic · 9w-12q1) Abrir el código de entrega bloqueado de un tramo: lo pidió o lo lleva su persona, o es de un negocio suyo, antes de abrir nada.
+      [L + "reparto-codigo-admin.ts", "abrirCodigoEquipo", P, String.raw`c, s\.id, k\.pide, k\.repartidor`, /tramo_codigo_abrir\(/],
+      [L + "reparto-codigo-admin.ts", "abrirCodigoEquipo", N, String.raw`c, s\.id, k\.negocio`, /tramo_codigo_abrir\(/],
       // (5 dic · 9w-12i4) Cancelar un envío y volver a buscar un tramo desde el Super Admin: su persona (lo pidió o lo lleva) y un negocio suyo, antes de mover nada.
       [L + "reparto-admin-vivo.ts", "cancelarEnvioEquipo", P, String.raw`db\(\), s\.id, e\.pide, \.\.\.e\.tramos\.map\(\(t\) => t\.usuario\)`, /tramo_mover\(/],
       [L + "reparto-admin-vivo.ts", "cancelarEnvioEquipo", N, String.raw`db\(\), s\.id, e\.negocio`, /tramo_mover\(/],
@@ -17051,7 +17054,7 @@ const guardianes = {
         patrocinioEventoTerminar: ["terminarPorAdminEvento"] },
       [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"], alertaNota: ["notaAlerta"], conciliacionNota: ["notaDiferencia"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"] },
       [A + "acciones-reparto.ts"]: { repDevolver: ["devolverTramo"], repAjuste: [], repAjusteDecidir: ["decidirAjuste"], repReclamo: [], tramoQuitar: ["reasignarTramo"], lkRevocar: ["revocarLinkEquipo"] },
-      [A + "acciones-reparto-vivo.ts"]: { envioCancelar: ["cancelarEnvioEquipo"], tramoRebuscar: ["volverABuscarEquipo"], cadaSemanaCambiar: ["cambiarCadaSemanaEquipo"] },
+      [A + "acciones-reparto-vivo.ts"]: { envioCancelar: ["cancelarEnvioEquipo"], tramoRebuscar: ["volverABuscarEquipo"], cadaSemanaCambiar: ["cambiarCadaSemanaEquipo"], tramoCodigoAbrir: ["abrirCodigoEquipo"] },
       [ACO]: { tomarCaso: ["abrir"], asignarCaso: ["repartir"], tomarLote: ["repartir"], equipoDeCola: [], tomarSiguiente: [],
         ...Object.fromEntries(["decidirSello", "decidirNuevo", "decidirLicencia", "decidirReclamo", "decidirCambio", "decidirDisputa", "decidirNoche", "decidirRenta", "decidirEstafa", "pausaEstafa", "decidirVivienda",
           "decidirMedios", "decidirVideo", "decidirRec", "decidirRep", "chatOcultarMensaje", "decidirChat", "crearSemilla"].map((x) => [x, ["abrir"]])),
@@ -29910,6 +29913,56 @@ const guardianes = {
     if (!/transfer_id\s+text not null unique check \(transfer_id ~ '\^tr_/.test(sql) || !/driver_payout_extra_reversals: nada se borra \(estados\)/.test(sql) || !/before truncate on driver_payout_extra_reversals/.test(sql)
         || !/create table if not exists driver_payout_extra_reversals \([\s\S]*?city_id\s+text not null references cities \(id\)/.test(sql) || !/constraint driver_payout_extra_reversals_hecha check \(\(status = 'done'\) = \(done_at is not null and stripe_reversal_id is not null\)\)/.test(sql))
       falla(G, MIG, 0, "driver_payout_extra_reversals: una por transferencia, con su ciudad, nada se borra y hecha solo con el trr_ de Stripe");
+  },
+
+  /* 7 dic (9w-12q1; auditoría del triángulo de 9w, hueco 1 «El código del tramo bloqueado, sin salida») · codigoDelTramoSoloLoAbreLaBase: el código de
+     entrega de un tramo se bloquea al quinto equivocado y SOLO lo abre tramo_codigo_abrir (0308). La base decide: del equipo con «Transacciones › aprobar»
+     (equipo_puede) y en las ciudades de su rol; ni su persona (quien pidió o quien lleva, cuenta_que_queda) ni un negocio suyo (es_su_negocio); motivo de 3 a
+     200; candado del tramo y luego del código; solo en la entrega (at_dropoff), bloqueado y sin verificar, una sola vez por tramo (delivery_leg_code_opens:
+     leg_id único, solo inserción, y al insertar exige el bloqueo de verdad); su renglón en audit_entries en la misma transacción. El trigger de
+     delivery_leg_codes reinicia un bloqueado SOLO con su apertura de esta misma transacción (nada de banderas de sesión). Fuera de la migración nadie inserta
+     aperturas ni llama a la función salvo reparto-codigo-admin.ts, que pide «Transacciones › aprobar», el motivo, la ciudad del rol, lo suyo, avisa al
+     repartidor (drv_codigo_abierto) y nunca lee el código; el botón sale solo con puedeAbrirCodigo. Al revés: alreves9w12q1; de punta a punta: adm9w12q1. */
+  codigoDelTramoSoloLoAbreLaBase() {
+    const G = "codigoDelTramoSoloLoAbreLaBase", MIG = "packages/db/migrations", L = "apps/web/lib/reparto-codigo-admin.ts", AV = "apps/web/app/admin/acciones-reparto-vivo.ts", V = "apps/web/app/admin/Reparto9w.tsx", AD = "apps/web/lib/admin-reparto-9w.ts";
+    for (const f of [L, AV, V, AD]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const quita = (t) => t.replace(/--[^\n]*/g, "");
+    const ab = quita(ultimaFn("tramo_codigo_abrir")), tr = quita(ultimaFn("delivery_leg_codes_antes")), ins = quita(ultimaFn("delivery_leg_code_opens_al_insertar"));
+    if (!ab) return falla(G, MIG, 0, "falta la función tramo_codigo_abrir (0308)");
+    const iL = ab.indexOf("select * into l from delivery_legs where id = p_leg for update;"), iC = ab.indexOf("select * into c from delivery_leg_codes where leg_id = p_leg for update;"), iU = ab.indexOf("update delivery_leg_codes set attempts = 0, locked_at = null where leg_id = p_leg;");
+    if (iL < 0 || iC < iL || iU < iC) falla(G, MIG, 0, "tramo_codigo_abrir: candado del tramo y luego del código (el orden de tramo_codigo) antes de reiniciar");
+    if (!/if not found or not equipo_puede\(p_actor, 'tx', 'aprobar'\) then raise exception/.test(ab) || !/from staff_members x where x\.user_id = p_actor and x\.status = 'active'/.test(ab)) falla(G, MIG, 0, "tramo_codigo_abrir: lo abre alguien del equipo, activo, con «Transacciones › aprobar» (equipo_puede)");
+    if (!/cardinality\(coalesce\(ciudades, '\{\}'\)\) > 0 and not l\.city_id = any\(ciudades\)\) then raise exception/.test(ab)) falla(G, MIG, 0, "tramo_codigo_abrir: solo en las ciudades del rol");
+    if (!/cuenta_que_queda\(p_actor\) = any \(array\(select cuenta_que_queda\(x\) from unnest\(array\[s\.requested_by, drv\]\) x/.test(ab) || !/es_su_negocio\(p_actor, array\[s\.business_id\]\)\) then\s+raise exception/.test(ab)) falla(G, MIG, 0, "tramo_codigo_abrir: ni su persona (quien pidió o quien lleva) ni un negocio suyo");
+    if (!/char_length\(m\) < 3 or char_length\(m\) > 200 then raise exception/.test(ab)) falla(G, MIG, 0, "tramo_codigo_abrir: el motivo va de 3 a 200 letras");
+    if (!/if l\.status <> 'at_dropoff' then raise exception/.test(ab)) falla(G, MIG, 0, "tramo_codigo_abrir: solo con el tramo en la entrega (at_dropoff)");
+    if (!/c\.locked_at is null or c\.verified_at is not null then raise exception/.test(ab)) falla(G, MIG, 0, "tramo_codigo_abrir: solo un código bloqueado y sin verificar");
+    if (!/exists \(select 1 from delivery_leg_code_opens o where o\.leg_id = p_leg\) then raise exception/.test(ab)) falla(G, MIG, 0, "tramo_codigo_abrir: una sola vez por tramo");
+    const iO = ab.indexOf("insert into delivery_leg_code_opens (leg_id, operation_id, city_id, opened_by, reason, attempts_before, locked_at) values (l.id, l.operation_id, l.city_id, p_actor, m, c.attempts, c.locked_at);");
+    if (iO < 0 || iO > iU || !/insert into audit_entries \([^)]*\)\s+values \('staff', p_actor::text, 'reparto\.codigo\.abrir'[^;]*, m\);/.test(ab)) falla(G, MIG, 0, "tramo_codigo_abrir: su apertura (antes de reiniciar) y la auditoría con el motivo, en la misma transacción");
+    if (/set_config\(|delete from delivery_leg_/.test(ab)) falla(G, MIG, 0, "tramo_codigo_abrir: sin banderas de sesión y sin borrar historial");
+    if (!/if old\.locked_at is not null and old\.verified_at is null and new\.attempts = 0 and new\.locked_at is null and new\.verified_at is null\s+and exists \(select 1 from delivery_leg_code_opens o where o\.leg_id = old\.leg_id and o\.at = now\(\) and o\.attempts_before = old\.attempts and o\.locked_at = old\.locked_at\) then/.test(tr)
+        || /current_setting\(/.test(tr) || !/el código no cambia/.test(tr) || !/los intentos solo suben de uno en uno/.test(tr) || !/old\.locked_at is not null and \(new\.locked_at is distinct from old\.locked_at/.test(tr))
+      falla(G, MIG, 0, "delivery_leg_codes_antes: reinicia un bloqueado SOLO con su apertura de esta transacción (sin banderas); el código no cambia, los intentos suben de uno en uno y bloqueado nada más se toca");
+    if (!/new\.at := now\(\);/.test(ins) || !/c\.locked_at = new\.locked_at and c\.attempts = new\.attempts_before and c\.verified_at is null\) then\s+raise exception/.test(ins)
+        || !/if not equipo_puede\(new\.opened_by, 'tx', 'aprobar'\) then raise exception/.test(ins)) falla(G, MIG, 0, "delivery_leg_code_opens: al insertar, la hora es la de la base, el código está bloqueado de verdad y quien abre es del equipo con «Transacciones › aprobar»");
+    const sql = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => quita(readFileSync(`${MIG}/${x}`, "utf8"))).join("\n");
+    if (!/leg_id\s+bigint not null unique references delivery_legs \(id\)/.test(sql) || !/before update or delete on delivery_leg_code_opens for each row execute function envio_solo_insercion\(\)/.test(sql) || !/before truncate on delivery_leg_code_opens/.test(sql)
+        || !/before insert on delivery_leg_code_opens for each row execute function delivery_leg_code_opens_al_insertar\(\)/.test(sql)) falla(G, MIG, 0, "delivery_leg_code_opens: una por tramo, solo de inserción (sin update, delete ni truncate) y con su revisión al insertar");
+    if (!/\('drv_codigo_abierto', 'tx'/.test(sql)) falla(G, MIG, 0, "falta el aviso drv_codigo_abierto");
+    // Fuera de la base, solo reparto-codigo-admin.ts abre (y nadie escribe aperturas a mano).
+    const app = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? (e.name === "node_modules" || e.name === ".next" ? [] : app(`${d}/${e.name}`)) : /\.(ts|tsx)$/.test(e.name) ? [`${d}/${e.name}`] : []);
+    for (const f of app("apps/web")) { const t = sinComent(f); if (/insert into delivery_leg_code_opens|update delivery_leg_codes set attempts = 0/.test(t) || (f !== L && /tramo_codigo_abrir\(/.test(t))) falla(G, f, 0, "solo reparto-codigo-admin.ts abre un código (con tramo_codigo_abrir); nadie escribe aperturas ni reinicia intentos a mano"); }
+    const fn = cuerpoFn(sinComent(L), "abrirCodigoEquipo");
+    if (!/if \(!s\.puede\("tx", "aprobar"\)\) return no\(/.test(fn) || !/m\.length < 3 \|\| m\.length > 200\) return no\(/.test(fn) || !/\(\$2::text\[\] is null or l\.city_id = any\(\$2::text\[\]\)\) for update of l/.test(fn)) falla(G, L, 0, "abrirCodigoEquipo: «Transacciones › aprobar», el motivo (3 a 200) y las ciudades del rol");
+    if (!/select tramo_codigo_abrir\(\$1::bigint, \$2::uuid, \$3\) as j/.test(fn) || /update delivery_leg_codes|insert into audit_entries|auditar\(/.test(fn)) falla(G, L, 0, "abrirCodigoEquipo: la apertura y su auditoría las hace la base (tramo_codigo_abrir), nunca la app");
+    if (!/avisar\(r\.repartidor, "drv_codigo_abierto", \{ num: r\.numero \}/.test(fn) || /\bk\.code\b|\bcode\b\s*(?:as|,|from)/.test(fn)) falla(G, L, 0, "abrirCodigoEquipo: avisa al repartidor y nunca lee el código");
+    const ac = cuerpoFn(sinComent(AV), "tramoCodigoAbrir");
+    if (!/if \(!s \|\| !s\.puede\("tx", "aprobar"\)\) return no\(/.test(ac) || !/abrirCodigoEquipo\(s, String\(tramo\), String\(motivo \?\? ""\)\)/.test(ac)) falla(G, AV, 0, "tramoCodigoAbrir: la sesión, «Transacciones › aprobar» y solo el tramo y el motivo");
+    const v = sinComent(V);
+    if (!/if \(t\.puedeAbrirCodigo\) B\.push\(/.test(v) || !/hacer: \(m\) => tramoCodigoAbrir\(t\.id, m\)/.test(v) || !/E2\("Abrir el código", "Open the code"\)/.test(v)) falla(G, V, 0, "el detalle del envío ofrece «Abrir el código» / «Open the code» solo con puedeAbrirCodigo, con el motivo de la confirmación");
+    const ad = sinComent(AD);
+    if (/\bk\.code\b|\bcode as\b/.test(ad) || !/k\.bloqueado && !k\.verificado && l\.estado === "at_dropoff"/.test(ad) || !/puedeAbrirCodigo: aprobar && bloq && !k!\.en/.test(ad)) falla(G, AD, 0, "envioDe: nunca lee el código; el botón solo con permiso (sin ser suyo), en la entrega, bloqueado y sin abrir antes");
   },
 
   /* 6 dic (9w-12o1; LAUNCH «La llamada se toma solo por el número de quien llama», revisión de seguridad 9w-12, B8) · llamadaPinSinVerificar: el número
