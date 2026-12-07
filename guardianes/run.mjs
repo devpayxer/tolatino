@@ -29833,6 +29833,46 @@ const guardianes = {
     else if (!sinComent(E2E).includes(`t.indexOf(en ? "${tt[2]}" : '${tt[1]}')`)) falla(G, E2E, 0, `adm9w12n2 busca la sección de la corrida con otro título que el real («${tt[2]}» / «${tt[1]}»)`);
   },
 
+  /* 7 dic (9w-12q2; LAUNCH «Lista admin de Envíos y Mandao sin filtros» y «Papeles: el 360° no muestra documentos; no hay lista por vencer ni pausados por papeles») ·
+     enviosFiltrosYPapelesPorVencer: la lista de Envíos y Mandao filtra por estado del tramo / servicio / ciudad / negocio con la URL VALIDADA contra listas
+     blancas, todo por parámetros, por cursor y con sus índices (0309); la cabecera cuenta «nadie lo tomó» y «buscando» solo con Transacciones › ver. Los papeles del
+     independiente (360°, «Por vencer», «Pausados») son lectura con Repartidores › ver, solo las ciudades del rol, sin la llave del archivo ni el motivo crudo
+     (pasa por motivoIndep); ver / aprobar / rechazar siguen siendo papelEnlace / papelRevisar. Al revés: alreves9w12q2; de punta a punta, adm9w12q2. */
+  enviosFiltrosYPapelesPorVencer() {
+    const G = "enviosFiltrosYPapelesPorVencer", MIG = "packages/db/migrations", L = "apps/web/lib/admin-reparto-9w.ts", PA = "apps/web/lib/papeles-admin.ts", R3 = "apps/web/app/admin/Repartidor360.tsx", PG = "apps/web/app/admin/repartidores/[id]/page.tsx";
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n").replace(/\s+/g, " ");
+    for (const [n, t] of [["shipments_ciudad_cursor_12q2", "shipments \\(city_id, operation_id desc\\)"], ["shipments_negocio_cursor_12q2", "shipments \\(business_id, operation_id desc\\) where business_id is not null"],
+      ["delivery_legs_estado_cursor_12q2", "delivery_legs \\(status, operation_id desc\\)"], ["delivery_legs_ciudad_estado_cursor_12q2", "delivery_legs \\(city_id, status, operation_id desc\\)"],
+      ["driver_documents_vencen_ciudad_12q2", "driver_documents \\(city_id, expires_on, id\\) where status = 'approved'"]])
+      if (!new RegExp(`create index if not exists ${n} on ${t};`).test(todo)) falla(G, MIG, 0, `falta el índice ${n} (0309) con su forma`);
+    const l = sinComent(L), lf = cuerpoFn(l, "leerFiltroEnvios"), le = cuerpoFn(l, "listaEnvios"), ce = cuerpoFn(l, "conteoEnvios");
+    if (!/e in GRUPOS_ESTADO \|\| \(ESTADOS_TRAMO as readonly string\[\]\)\.includes\(e\)/.test(lf) || !/sp\.servicio === "envio" \|\| sp\.servicio === "mandao"/.test(lf) || !/\^\[a-z0-9_-\]\{2,16\}\$/.test(lf))
+      falla(G, L, 0, "leerFiltroEnvios: estado, servicio y ciudad se validan contra listas blancas (lo raro se ignora)");
+    if (!/replace\(\/\[%_\\\\\]\/g, ""\)/.test(l)) falla(G, L, 0, "sinComodin: el negocio pierde % _ \\ (sin comodines del usuario en el LIKE)");
+    if (/\$\{f\./.test(le) || /\$\{(est|neg|num|cur)\b/.test(le) || !/\(SQL_ENVIOS, base\)/.test(le) || !/est\.length === 1 \? await db\(\)\.query<[^>]*>\(SQL_ENVIOS_POR_ESTADO, \[\.\.\.base, est\[0\]\]\)/.test(le) || !/\(SQL_ENVIOS_POR_GRUPO, \[\.\.\.base, est\]\)/.test(le) || !/\$\{ciu\} = \$4/.test(l) || !/sh\.service = \$5/.test(l) || !/like '%' \|\| \$6 \|\| '%'/.test(l))
+      falla(G, L, 0, "listaEnvios: los filtros van por parámetros ($4 ciudad, $5 servicio, $6 negocio, estado en $8), nunca pegados al texto");
+    if (!/\(\$1::text\[\] is null or \$\{ciu\} = any\(\$1::text\[\]\)\)/.test(l) || !/\(\$3::bigint is null or \$\{cur\} < \$3::bigint\)/.test(l) || !/order by sh\.operation_id desc limit \$7/.test(l) || !/order by x\.operation_id desc limit \$7/.test(l) || !/POR_ESTADO\("l\.status = \$8::text"\)/.test(l) || !/POR_ESTADO\("l\.status = any\(\$8::text\[\]\)"\)/.test(l) || !/select distinct on \(l\.operation_id\) l\.operation_id from delivery_legs l/.test(l))
+      falla(G, L, 0, "las consultas de la lista: ciudades del rol (any), cursor por operation_id y orden por ese mismo cursor");
+    if (!/uno = rol && rol\.length === 1 \? rol\[0\]! : null/.test(le) || !/const base = \[uno \? null : rol, num, cur, uno \? \(f\.ciudad && f\.ciudad !== uno \? "-" : uno\) : f\.ciudad \|\| null,/.test(le))
+      falla(G, L, 0, "listaEnvios: un rol de UNA ciudad pasa su ciudad como igualdad ($4) y no como arreglo ($1) (el índice entrega el orden del cursor); si pide otra ciudad, nada");
+    if (!/select distinct on \(l\.operation_id\) l\.operation_id from delivery_legs l/.test(l)) falla(G, L, 0, "por estado, un envío con dos tramos del mismo estado sale UNA vez (distinct on del envío, en el orden del cursor)");
+    if (!/if \(!s\.puede\("tx", "ver"\)\) return \{ nadie: 0, buscando: 0 \}/.test(ce) || !/export const SQL_CONTEO_ENVIOS = `[^`]*\(\$1::text\[\] is null or l\.city_id = any\(\$1::text\[\]\)\)`/.test(l) || !/if \(!s\.puede\("tx", "ver"\)\) return \{ filas: \[\], mas: null \}/.test(le))
+      falla(G, L, 0, "la lista y su conteo piden Transacciones › ver y solo cuentan las ciudades del rol");
+    const pa = sinComent(PA), pd = cuerpoFn(pa, "papelesDe"), pv = cuerpoFn(pa, "papelesPorVencer"), pp = cuerpoFn(pa, "papelesPausados");
+    for (const [n, c] of [["papelesDe", pd], ["papelesPorVencer", pv], ["papelesPausados", pp]]) if (!/if \(!s\.puede\("dlv", "ver"\)/.test(c)) falla(G, PA, 0, `${n}: pide Repartidores › ver`);
+    if (/object_key|reviewed_by|d\.\*/.test(pd) || !/\(d\.purged_at is null\) as "hayArchivo"/.test(pd) || !/\(\$2::text\[\] is null or d\.city_id = any\(\$2::text\[\]\)\)/.test(pd))
+      falla(G, PA, 0, "papelesDe: nunca la llave del archivo ni quién revisó (solo «hayArchivo»), y solo las ciudades del rol");
+    if (!/d\.status = 'approved'/.test(pa) || !/d\.expires_on <= hoy_en_ciudad\(d\.city_id\) \+ 30\b/.test(pa) || !/\(\$1::text\[\] is null or d\.city_id = any\(\$1::text\[\]\)\)/.test(pa) || !/order by d\.expires_on, d\.id limit \$4/.test(pa))
+      falla(G, PA, 0, "«Por vencer»: aprobados que vencen en 30 días o menos, solo las ciudades del rol, por cursor (vence, id)");
+    if (!/motivo: motivoIndep\(s, crudo\)/.test(pp) || /\.\.\.x, crudo|motivo: crudo/.test(pp))
+      falla(G, PA, 0, "«Pausados»: el motivo pasa por motivoIndep(s, …) y el crudo se descarta");
+    const t3 = sinComent(R3), pg = sinComent(PG);
+    if (!/E2\("DOCUMENTOS", "DOCUMENTS"\)/.test(t3) || !/papelEnlace\(id\)/.test(t3) || !/papelRevisar\(d\.id, true, null, m\)/.test(t3) || !/papelRevisar\(d\.id, false, e, m\)/.test(t3) || !/puede\.revisarPapeles \? \[/.test(t3))
+      falla(G, R3, 0, "el 360° muestra «Documentos» y su Ver / Aprobar / Rechazar son papelEnlace / papelRevisar, solo con el permiso de revisar");
+    if (!/papeles=\{s\.puede\("dlv", "ver"\) \? await papelesDe\(s, id\) : null\}/.test(pg) || !/revisarPapeles: s\.puede\("dlv", "aprobar"\)/.test(pg))
+      falla(G, PG, 0, "el 360°: los papeles solo con Repartidores › ver; revisarlos, con Repartidores › aprobar");
+  },
+
   /* 6 dic (9w-12m1; LAUNCH «Abandonar la verificación de la vuelta con la ida ya aceptada», 9w-12j1) · mandaoVueltaSinPagoSeCancela: la vuelta todavía
      programada cuyo pago nadie verificó, con la ida en marcha con su dinero, se cancela sola sin cargo (bajo el candado de los tramos), se suelta su cobro y
      se avisa (mandao_vuelta_sin_pago); antes quedaba programada sin dinero hasta «nadie lo tomó». Al revés: alreves9w12m1; de punta a punta, din9w12m1 §6. */

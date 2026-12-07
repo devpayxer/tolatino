@@ -107,6 +107,30 @@ rechazados?* No: solo los mensajes y las llamadas que el repartidor sí mandó.
 - **Intentos fuera del lugar (9w-12m2):** en el detalle de cada tramo, quien tocó «Llegué», «Nadie recibe» o «Devuelto» lejos del lugar o sin ubicación queda anotado (paso, clase, radio, repartidor, hora; solo inserción, sin posición). Uno por minuto por tramo, paso y clase.
 - **Aviso al pausar o terminar un «Cada semana»:** la persona recibe un aviso de texto fijo («el equipo lo puso en pausa» / «lo terminó»); el motivo que escribes queda solo en la auditoría.
 
+## Filtros de Envíos y Mandao y papeles por vencer (9w-12q2) · Filters and expiring papers
+
+**Qué hace.** En Transacciones › Envíos y Mandao la lista se filtra con chips: **estado del tramo** (Todos, **Nadie lo tomó**, Buscando, En curso, Entregados,
+Devueltos, Cancelados), **servicio** (Envío o Mandao), **ciudad** (solo las de tu rol) y **negocio** (parte del nombre, 2 letras o más). Los filtros van en la
+dirección de la página: se pueden guardar, compartir con el equipo y sirven con la búsqueda por número. Cambiar un filtro vuelve al principio; «Ver más» sigue
+donde terminó la página con el mismo filtro. Los chips «Nadie lo tomó» y «Buscando» llevan al lado **cuántos envíos** hay así ahora (solo de tus ciudades).
+Un envío con un tramo que nadie tomó sale una vez aunque tenga dos tramos así.
+
+En el 360° de un repartidor independiente, la sección **Documentos** muestra su licencia, seguro y registro: estado (Aprobado, Por revisar, Rechazado, Vencido),
+cuándo vence («vence en 10 días»), el motivo del rechazo y cuándo lo subió. Con «Repartidores: aprobar» salen **Ver** (abre el archivo por su enlace privado y
+queda en la auditoría), **Aprobar** y **Rechazar** (con el motivo para el repartidor), lo mismo que en Colas › Repartidores › Papeles. Con solo «Repartidores:
+ver» se ve la lista, nunca el archivo. Si está en pausa por sus papeles, un aviso lo dice arriba.
+
+En Colas › Repartidores › Papeles, el botón **Por vencer y pausados** abre dos listas: **Por vencer** (papeles aprobados que vencen en 30 días o menos o que ya
+vencieron y el barrido aún no los marca; el más cercano primero; los de 7 días o menos van en rojo) y **Pausados por papeles** (quien quedó en pausa por un papel
+o por sus antecedentes, sin decir el resultado del reporte). Tocar una fila abre el 360° de la persona.
+
+**Qué pasa en cada caso.** Un filtro raro en la dirección se ignora. Una ciudad que no es de tu rol no muestra nada. Un papel que se renueva sale de «Por vencer»
+al aprobarse el nuevo; quien sube el papel al día sale de «Pausados» cuando el sistema lo reactiva. El motivo de «antecedentes» solo se distingue con «Confianza:
+ver»; sin ese permiso se lee «En pausa por sus papeles».
+
+**Preguntas.** *¿Por qué un mismo envío sale en «Entregados» y en «Cancelados»?* El filtro mira el estado de cada tramo (la ida y la vuelta de un Mandao son tramos distintos): sale en cada filtro que cumpla alguno de sus tramos. *¿Se
+puede buscar por repartidor?* No en esta lista: se abre el 360° de la persona y ahí están sus viajes.
+
 ## English
 
 _Screens: Transactions › Deliveries and errands (list and detail), Queues › Drivers (papers), Trust › Background checks, Drivers › Payouts and costs, Drivers › a
@@ -212,3 +236,27 @@ the requester can resume it from their screen; if it must not continue, end it. 
 
 **FAQ.** *Why can't I see the rating comment?* It may carry personal data; only its existence is shown. *Are rejected geofence attempts shown?* No: only the
 messages and calls the driver did send.
+
+### Deliveries and errands filters and expiring papers (9w-12q2)
+
+**What it does.** In Transactions › Deliveries and errands the list is filtered with chips: **leg status** (All, **No one took it**, Looking, In progress,
+Delivered, Returned, Cancelled), **service** (Delivery or Errand), **city** (only your role's) and **business** (part of the name, 2 letters or more). The
+filters live in the page address: they can be saved, shared with the team and work together with the search by number. Changing a filter goes back to the
+start; «See more» continues where the page ended with the same filter. The «No one took it» and «Looking» chips show **how many deliveries** are like that now
+(only your cities). A delivery with two legs nobody took shows once.
+
+In an independent driver's 360°, the **Documents** section shows their license, insurance and registration: status (Approved, To review, Rejected, Expired),
+when it expires («expires in 10 days»), the rejection reason and when it was uploaded. With «Drivers: approve» you get **See** (opens the file through its
+private link, audited), **Approve** and **Reject** (with the reason for the driver), the same as Queues › Drivers › Papers. With only «Drivers: view» you see
+the list, never the file. If they are paused for their papers, a notice at the top says so.
+
+In Queues › Drivers › Papers, the **Expiring and paused** button opens two lists: **Expiring** (approved papers that expire within 30 days or already expired
+and the sweep has not marked yet; nearest first; 7 days or less in red) and **Paused for paperwork** (anyone paused for a paper or for their background
+check, without saying the report's result). Tapping a row opens the person's 360°.
+
+**What happens in each case.** An odd filter in the address is ignored. A city outside your role shows nothing. A renewed paper leaves «Expiring» once the new
+one is approved; someone who brings their paper up to date leaves «Paused» when the system reactivates them. The «background check» reason is only told apart
+with «Trust: view»; without it, it reads «Paused for their papers».
+
+**FAQ.** *Why does one delivery show under both «Delivered» and «Cancelled»?* The filter looks at each leg's status (an errand's outbound and return are separate legs): it shows under every filter that any of its legs meets. *Can I
+search by driver?* Not in this list: open the person's 360° and their trips are there.
