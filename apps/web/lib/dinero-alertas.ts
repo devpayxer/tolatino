@@ -755,10 +755,14 @@ const CERRADA: Record<string, Bi> = {
    devolución de lo que sobró (gateway_refunds). Con varias en Stripe se elige cuál vale (solo «vale»: lo que salió de más no se deshace con otra devolución);
    con otro monto no se elige (se mira en Stripe y se resuelve a mano en su alerta; el servidor vuelve a preguntar antes). */
 /* 9t8 · Y la devolución de lo no usado de un patrocinio (sponsorship_refunds). */
-export type T4 = "subscription_charges" | "offsession_charges" | "event_settlements" | "hold_renewals" | "refunds" | "event_settlement_reversals" | "gateway_refunds" | "sponsorship_refunds";
-const REF_REV = /^(subscription_charges|offsession_charges|event_settlements|hold_renewals|refunds|event_settlement_reversals|gateway_refunds|sponsorship_refunds):(\d{1,18})$/;
+/* 9w-12r1 (0310) · Y el dinero del repartidor que DEVUELVE: la devolución de un tramo (leg_charge_refunds) y la reversión de un pago fallido
+   (driver_payout_reversals). Con varias en Stripe y una hecha no tenían salida (no se resuelven a mano: 0307 › dinero_a_mano_mira_stripe): ahora se elige cuál
+   vale (solo «vale») y lo retenido se suelta una vez. */
+export type T4 = "subscription_charges" | "offsession_charges" | "event_settlements" | "hold_renewals" | "refunds" | "event_settlement_reversals" | "gateway_refunds" | "sponsorship_refunds"
+  | "leg_charge_refunds" | "driver_payout_reversals";
+const REF_REV = /^(subscription_charges|offsession_charges|event_settlements|hold_renewals|refunds|event_settlement_reversals|gateway_refunds|sponsorship_refunds|leg_charge_refunds|driver_payout_reversals):(\d{1,18})$/;
 const STRIPE_ID = /^(pi|tr|re|trr|pyr)_[A-Za-z0-9_]{3,200}$/;
-const DEVUELVE = (t: T4) => t === "refunds" || t === "event_settlement_reversals" || t === "gateway_refunds" || t === "sponsorship_refunds";
+const DEVUELVE = (t: T4) => t === "refunds" || t === "event_settlement_reversals" || t === "gateway_refunds" || t === "sponsorship_refunds" || t === "leg_charge_refunds" || t === "driver_payout_reversals";
 /* Lo que se puede elegir con lo que contestó la pasarela: vale solo lo hallado, hecho y con el monto de la intención; nada en curso; y solo si Stripe sigue
    diciendo lo que pide revisión (varios, otro monto, o un cobro de Pro hecho de un período que ya estaba cobrado). */
 export function elegibles(x: { t: T4; monto: number; periodoCobrado: boolean }, resultado: string, H: { id: string; estado: string; centavos: number }[]): { vale: string[]; ninguno: boolean; enCurso: boolean } {
@@ -799,13 +803,19 @@ export async function personasDeIntenciones(P: { t: T4; id: string }[]): Promise
   const r = await db().query<{ k: string; u: (string | null)[] | null }>(
     `with x as (select * from unnest($1::text[], $2::bigint[]) as x(t, id))
      select x.t || ':' || x.id as k, case x.t
-         when 'refunds' then (select array[p.user_id::text, o.user_id::text] from refunds z join payments p on p.id = z.payment_id left join operations o on o.id = p.operation_id where z.id = x.id)
+         when 'refunds' then (select array[p.user_id::text, o.user_id::text, z.actor_id::text] from refunds z join payments p on p.id = z.payment_id left join operations o on o.id = p.operation_id where z.id = x.id)
          when 'offsession_charges' then (select array[z.payer_user_id::text, o.user_id::text] from offsession_charges z left join operations o on o.id = z.operation_id where z.id = x.id)
          when 'hold_renewals' then (select array[p.user_id::text, o.user_id::text] from hold_renewals z join payments p on p.id = z.payment_id left join operations o on o.id = z.operation_id where z.id = x.id)
          when 'gateway_refunds' then (select coalesce(
              (select array[y.payer_user_id::text, o.user_id::text] from offsession_charges y left join operations o on o.id = y.operation_id where g.subject_kind = 'offsession_charges' and y.id = g.subject_id),
              (select array[p.user_id::text, o.user_id::text] from hold_renewals y join payments p on p.id = y.payment_id left join operations o on o.id = y.operation_id where g.subject_kind = 'hold_renewals' and y.id = g.subject_id))
            from gateway_refunds g where g.id = x.id)
+         -- 9w-12r1 · El dinero del repartidor: la devolución de un tramo (quien pagó, el repartidor al que se le cobró, quien pidió el envío, quien lo lleva y
+         -- quien pidió la devolución) y la reversión de un pago (el repartidor del pago). (Revisión de Sonnet de 9ffce28e) Quien pidió una devolución no elige
+         -- cuál vale de la suya; igual en refunds (actor_id: quien la mandó). Las demás intenciones las crea el sistema (sin persona que las pida).
+         when 'leg_charge_refunds' then (select array[c.payer_user::text, c.driver_user::text, sh.requested_by::text, d.user_id::text, z.created_by::text] from leg_charge_refunds z join leg_charges c on c.id = z.charge_id
+             left join delivery_legs l on l.id = c.leg_id left join shipments sh on sh.operation_id = l.operation_id left join delivery_drivers d on d.id = l.driver_id and (d.business_id is not null or d.kind = 'independent') where z.id = x.id)
+         when 'driver_payout_reversals' then (select array[p.user_id::text] from driver_payout_reversals z join driver_payouts p on p.id = z.payout_id where z.id = x.id)
        end as u from x`, [L.map((x) => x.t), L.map((x) => x.id)]);
   for (const x of r.rows) out.set(x.k, (x.u ?? []).filter((v): v is string => !!v));
   return out;
@@ -833,6 +843,8 @@ export async function opcionesDeAlertas(L: { id: string; sujeto: string }[]): Pr
          union all select y.status = 'pending' and y.manual_at is null, y.amount_cents, false from event_settlement_reversals y where s.t = 'event_settlement_reversals' and y.id = s.id
          union all select y.status = 'pending' and y.manual_at is null, y.amount_cents, false from gateway_refunds y where s.t = 'gateway_refunds' and y.id = s.id
          union all select y.status = 'pending' and y.manual_at is null, y.amount_cents, false from sponsorship_refunds y where s.t = 'sponsorship_refunds' and y.id = s.id
+         union all select y.status = 'pending' and y.manual_at is null, y.amount_cents, false from leg_charge_refunds y where s.t = 'leg_charge_refunds' and y.id = s.id
+         union all select y.status in ('pending', 'failed') and y.manual_at is null, y.amount_cents, false from driver_payout_reversals y where s.t = 'driver_payout_reversals' and y.id = s.id
        ) z on true
        -- La última consulta que CONTESTÓ (una que no contestó no cambia lo que hay que decidir).
        left join lateral (select x.result, x.stripe_id, x.amount_cents, x.found, x.found_n from gateway_checks x where x.subject_kind = s.t and x.subject_id = s.id and x.result <> 'sin_respuesta' order by x.at desc, x.id desc limit 1) g on true`,

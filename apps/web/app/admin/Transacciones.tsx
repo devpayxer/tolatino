@@ -114,7 +114,9 @@ export function Transacciones({ d, f, porPagina, exportar, devolver, sim, rutas 
       // 9k · La cola de disputas con su evidencia (120 h) vive en su propia página.
       .concat([{ l: E2("Disputas", "Disputes"), on: false, onClick: () => router.push("/admin/transacciones/disputas") }, { l: E2("Envíos y Mandao", "Deliveries and errands"), on: false, onClick: () => router.push("/admin/transacciones/envios") },
         // 9w-12j3 · La cola global de los ajustes al saldo que esperan a otra persona del equipo.
-        { l: E2("Ajustes por aprobar", "Adjustments to approve"), on: false, onClick: () => router.push("/admin/transacciones/ajustes") }]) },
+        { l: E2("Ajustes por aprobar", "Adjustments to approve"), on: false, onClick: () => router.push("/admin/transacciones/ajustes") },
+        // 9w-12r1 · Las devoluciones de un envío que esperan la segunda firma.
+        { l: E2("Devoluciones por aprobar", "Refunds to approve"), on: false, onClick: () => router.push("/admin/transacciones/devoluciones") }]) },
   ];
   const a = d.total ? (f.pag - 1) * porPagina + 1 : 0, b = Math.min(d.total, f.pag * porPagina);
   return (

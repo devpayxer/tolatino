@@ -231,7 +231,10 @@ async function parteB() {
     ok(!(await ACC.repRevertirVarios('1', 'Sin permiso de dinero')).ok, 'sin «Transacciones › aprobar» no se revierte lo que sobra de un pago');
     como(S);
     ok(/ya no está/.test((await ACC.repRevertirVarios('1 or 1=1', 'Entrada rara')).mensaje ?? ''), '«Revertir lo que sobra» con un id raro no llega al servidor de dinero');
+    // 9w-12r1 · Aprobar o rechazar una devolución por aprobar (segunda firma): el permiso y la entrada, antes de tocar nada (lo demás, din9w12r1).
+    ok(/ya no está/.test((await ACC.repDevolucionDecidir('1 or 1=1', true, 'Entrada rara')).mensaje ?? ''), 'la segunda firma de una devolución con un id raro no llega al servidor de dinero');
     como(SOLO_VER);
+    ok(/no devuelve dinero/.test((await ACC.repDevolucionDecidir('1', true, 'Sin permiso de dinero')).mensaje ?? ''), 'sin «Transacciones › aprobar» no se aprueba una devolución por aprobar');
     como({ ...S, cities: ['alw'] });
     ok(!(await ACC.tramoQuitar(m3.leg, 'Otra ciudad')).ok && await estado(m3.leg) === 'accepted', 'otra ciudad no lo quita');
     como({ ...S, id: pide });

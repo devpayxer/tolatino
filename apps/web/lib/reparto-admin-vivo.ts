@@ -55,18 +55,22 @@ async function envioDelEquipo(s: Staff, numero: string) {
    auditoría) con lo que falta por devolver (lo decide el servidor con el cobro bloqueado; lo que otra persona ya devolvió o tiene en camino no se vuelve a
    devolver) y su llave dev-<llave>-c<cobro>. Se cancela y se devuelve todo, o nada. Después, cada devolución va a Stripe (ejecutarDevolucionTramo, la misma).
    La misma llave otra vez no cancela ni devuelve dos veces: contesta lo que ya pasó. Lo cobrado de un tramo que sí se hizo (la ida entregada) no se toca. */
-type Devuelto = { centavos: number; hechas: number; enCamino: number; fallidas: number };
+/* 9w-12r1 · porAprobar / centavosPorAprobar: las que la base dejó «por aprobar» (pasan lo que se devuelve sin segunda firma, 0310): no se mandan ni cuentan en
+   `centavos` (no se le dice al cliente que se le devuelven hasta que otra persona las apruebe). */
+type Devuelto = { centavos: number; hechas: number; enCamino: number; fallidas: number; porAprobar: number; centavosPorAprobar: number };
 class NoDevuelve extends Error { constructor(public x: { ok: false; msg: Bi }) { super("no_devuelve"); } }
 const LLAVE = /^[A-Za-z0-9_-]{8,80}$/;
 async function mandarDevoluciones(ids: string[]): Promise<Devuelto> {
-  const out: Devuelto = { centavos: 0, hechas: 0, enCamino: 0, fallidas: 0 };
+  const out: Devuelto = { centavos: 0, hechas: 0, enCamino: 0, fallidas: 0, porAprobar: 0, centavosPorAprobar: 0 };
   if (!ids.length) return out;
   const RD = await import("./repartidor-dinero");
   for (const id of ids) {
     const e = await RD.ejecutarDevolucionTramo(id).catch(() => "pending" as const);
-    if (e === "done") out.hechas++; else if (e === "failed") out.fallidas++; else out.enCamino++;
+    if (e === "done") out.hechas++; else if (e === "failed") out.fallidas++; else if (e === "awaiting") out.porAprobar++; else if (e !== "rejected") out.enCamino++;
   }
-  out.centavos = Number((await db().query<{ n: string }>(`select coalesce(sum(amount_cents), 0)::text as n from leg_charge_refunds where id = any($1::bigint[]) and status <> 'failed'`, [ids])).rows[0]?.n ?? 0);
+  const t = (await db().query<{ n: string; p: string }>(`select coalesce(sum(amount_cents) filter (where status in ('pending', 'done')), 0)::text as n, coalesce(sum(amount_cents) filter (where status = 'awaiting'), 0)::text as p
+     from leg_charge_refunds where id = any($1::bigint[])`, [ids])).rows[0];
+  out.centavos = Number(t?.n ?? 0); out.centavosPorAprobar = Number(t?.p ?? 0);
   return out;
 }
 /* Lo cobrado de esos tramos que todavía falta por devolver (lo devuelto o en camino no cuenta; una fallida sí falta). */
@@ -74,7 +78,7 @@ async function porDevolver(ids: string[]): Promise<number> {
   if (!ids.length) return 0;
   return Number((await db().query<{ n: number }>(
     `select count(*)::int as n from leg_charges c where c.leg_id = any($1::bigint[]) and c.status in ('captured', 'partially_refunded')
-        and c.amount_cents > coalesce((select sum(r.amount_cents) from leg_charge_refunds r where r.charge_id = c.id and r.status <> 'failed'), 0)`, [ids])).rows[0]?.n ?? 0);
+        and c.amount_cents > coalesce((select sum(r.amount_cents) from leg_charge_refunds r where r.charge_id = c.id and r.status not in ('failed', 'rejected')), 0)`, [ids])).rows[0]?.n ?? 0);
 }
 
 export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: string, devolver: string | null = null): Promise<{ ok: true; cancelados: number; capturados: number; quedan: number; devuelto: Devuelto | null } | { ok: false; msg: Bi }> {
@@ -155,18 +159,23 @@ export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: stri
   }
   // 9w-12p2 · Las devoluciones de esta acción, a Stripe (la que no contesta la termina el barrido con su llave; la que Stripe rechaza deja su alerta).
   const devuelto = devolver ? await mandarDevoluciones(r.devs) : null;
+  // 9w-12r1 · Lo que quedó por aprobar (pasa lo que se devuelve sin segunda firma): el aviso al equipo de dinero, una vez por esta acción.
+  if (devuelto?.porAprobar) await (await import("./repartidor-dinero")).avisarDevolucionPorAprobar(s.id, e.ciudad, devuelto.centavosPorAprobar).catch(() => undefined);
   // Lo cobrado de ESOS tramos que todavía falta por devolver (sin «devolver»: se devuelve con «Devolver al cliente»), y si el envío tiene algo cobrado de un tramo
   // que sí se hizo (la ida entregada).
   const k = (await db().query<{ n: number; otros: number }>(
     `select count(*) filter (where c.leg_id = any($1::bigint[]))::int as n, count(*) filter (where not (c.leg_id = any($1::bigint[])))::int as otros
        from leg_charges c where c.leg_id in (select l.id from delivery_legs l where l.operation_id = $2::bigint) and c.status in ('captured', 'partially_refunded')
-        and c.amount_cents > coalesce((select sum(x.amount_cents) from leg_charge_refunds x where x.charge_id = c.id and x.status <> 'failed'), 0)`, [r.ids, e.op])).rows[0];
+        and c.amount_cents > coalesce((select sum(x.amount_cents) from leg_charge_refunds x where x.charge_id = c.id and x.status not in ('failed', 'rejected')), 0)`, [r.ids, e.op])).rows[0];
   const capturados = k?.n ?? 0, yaCobrado = capturados + (k?.otros ?? 0) > 0;
   // Un Mandao: quien lo pidió lo sabe, con el mismo aviso de siempre («mandao_cancelado»). Un Envío de negocio: el negocio lo ve en su panel y, desde 9w-12j4, se le avisa (biz_env_cancelado_equipo).
   if (!e.negocio) {
     const { avisar } = await import("./avisos");
     const cargo = devuelto && devuelto.centavos > 0
       ? { es: `Lo canceló el equipo de To’Latino, sin costo: te devolvemos ${usd(devuelto.centavos)} a tu tarjeta.`, en: `The To’Latino team canceled it, at no cost: we’re refunding ${usd(devuelto.centavos)} to your card.` }
+      // 9w-12r1 · Por aprobar (segunda firma): no se promete un monto que otra persona todavía tiene que aprobar, ni se dice «no se te cobró nada».
+      : devuelto && devuelto.porAprobar > 0
+      ? { es: "Lo canceló el equipo de To’Latino, sin costo. Lo que ya se te cobró lo está revisando el equipo para devolvértelo.", en: "The To’Latino team canceled it, at no cost. The team is reviewing what you were already charged to refund it." }
       : yaCobrado
       ? { es: "Lo que faltaba lo canceló el equipo de To’Latino, sin costo: no se te cobra nada más.", en: "The To’Latino team canceled what was left, at no cost: you won’t be charged anything else." }
       : { es: "No se te cobró nada: lo canceló el equipo de To’Latino.", en: "You were not charged: the To’Latino team canceled it." };
@@ -182,7 +191,7 @@ export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: stri
   // 9w-12p2 · Pidió devolver y no quedó nada que devolver: `devuelto` en 0 solo si esos tramos sí tuvieron algo cobrado (otra persona ya lo devolvió o va en
   // camino); sin nada cobrado nunca, null (la respuesta dice «No se cobró nada»).
   const huboCobro = !!devuelto && !devuelto.centavos && ((await db().query(`select 1 from leg_charges c where c.leg_id = any($1::bigint[]) and c.status in ('captured', 'partially_refunded', 'refunded') limit 1`, [r.ids])).rowCount ?? 0) > 0;
-  return { ok: true, cancelados: r.ids.length, capturados, quedan, devuelto: devuelto && (devuelto.centavos > 0 || huboCobro) ? devuelto : null };
+  return { ok: true, cancelados: r.ids.length, capturados, quedan, devuelto: devuelto && (devuelto.centavos > 0 || devuelto.porAprobar > 0 || huboCobro) ? devuelto : null };
 }
 
 /* «Volver a buscar»: un tramo sin repartidor porque nadie lo tomó. */

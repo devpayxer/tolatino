@@ -156,14 +156,14 @@ export async function antesDeAMano(s: Staff, alerta: string, kind: string, sujet
   } else return { sigue: false, ok: false, msg: E2("Esta alerta no tiene camino manual.", "This alert has no manual path.") };
   if (resultado === "sin_respuesta") return { sigue: false, ok: false, msg: E2("Stripe no contestó la consulta: no se cambió nada. Prueba en un momento.", "Stripe didn’t answer the query: nothing was changed. Try again in a moment.") };
   if (resultado === "en_curso") return { sigue: false, ok: false, msg: E2("Stripe la tiene en curso: espera a que termine (se cierra sola) y vuelve a intentarlo.", "Stripe has it in progress: wait for it to finish (it closes by itself) and try again.") };
-  // 9w-12p2 · El dinero del repartidor no tiene «Elegir cuál vale» (su gateway_review solo dice «míralo en Stripe»). Con varias: si alguna va en curso, se
-  // espera; si alguna salió, NO se resuelve a mano (el dinero se contaría dos veces): se mira en Stripe; solo si TODAS fallaron sigue a mano con su nota.
+  // 9w-12p2 · Dinero del repartidor con varias: si alguna va en curso, se espera; si alguna salió, NO se resuelve a mano (el dinero se contaría dos
+  // veces): desde 9w-12r1 se elige cuál vale en la alerta (revision-pasarela › decidirRepartidor); solo si TODAS fallaron sigue a mano con su nota.
   // La base lo vuelve a imponer con la última consulta anotada (dinero_a_mano_mira_stripe, 0307). Guardián resueltaNoSueltaLoRetenido.
   if (resultado === "varios" && !drv) return { sigue: false, ok: false, msg: E2("Stripe tiene más de una para esta intención: decide en su alerta «Lo que dijo Stripe no se cierra solo» (Elegir cuál vale).", "Stripe has more than one for this intent: decide in its alert “What Stripe said doesn’t close by itself” (Choose which one counts).") };
   if (resultado === "varios") {
     const curso = det.hallados.find((h) => h.estado === "en_curso"), hecha = det.hallados.find((h) => h.estado === "hecho");
     if (curso) return { sigue: false, ok: false, msg: E2(`Stripe tiene varias y una va en curso (${curso.id}): espera a que termine y vuelve a intentarlo. No se cambió nada.`, `Stripe has several and one is in progress (${curso.id}): wait for it to finish and try again. Nothing was changed.`) };
-    if (hecha || !det.hallados.length || det.hallados.some((h) => h.estado !== "fallido")) return { sigue: false, ok: false, msg: E2(`Stripe ya hizo una${hecha ? ` (${hecha.id})` : ""}: míralo en Stripe. No se marca a mano (el dinero se contaría dos veces).`, `Stripe already made one${hecha ? ` (${hecha.id})` : ""}: check it in Stripe. It is not marked by hand (the money would be counted twice).`) };
+    if (hecha || !det.hallados.length || det.hallados.some((h) => h.estado !== "fallido")) return { sigue: false, ok: false, msg: E2(`Stripe ya hizo una${hecha ? ` (${hecha.id})` : ""}: no se marca a mano (el dinero se contaría dos veces). Elige cuál vale en su alerta «Lo que dijo Stripe no se cierra solo» (Elegir cuál vale).`, `Stripe already made one${hecha ? ` (${hecha.id})` : ""}: it is not marked by hand (the money would be counted twice). Choose which one counts in its alert “What Stripe said doesn’t close by itself” (Choose which counts).`) };
     return { sigue: true as const };
   }
   if (resultado === "hecho") {
