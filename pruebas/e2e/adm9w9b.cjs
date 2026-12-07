@@ -204,6 +204,7 @@ async function parteB() {
     ok(lista.filas.some((f) => f.numero === m.numero && f.servicio === 'mandao'), 'la lista de Envíos y Mandao trae el envío');
     ok((await LIB.listaEnvios(S, m.numero, null)).filas.length === 1 && (await LIB.listaEnvios({ ...S, cities: ['alw'] }, m.numero, null)).filas.length === 0, 'buscarlo por su número da uno, y de otra ciudad ninguno');
     ok((await LIB.listaEnvios({ ...S, puede: () => false }, null, null)).filas.length === 0, 'sin «Transacciones › ver», la lista está vacía');
+    ok((await LIB.conteoEnvios({ ...S, puede: () => false })).nadie === 0 && typeof (await LIB.conteoEnvios(S)).buscando === 'number', 'el conteo de la cabecera (adm9w12q2 lo prueba a fondo) es 0 sin «Transacciones › ver»');
     ok(Array.isArray((await LIB.listaCadaSemana(S, null, null)).filas) && (await LIB.listaCadaSemana({ ...S, puede: () => false }, null, null)).filas.length === 0, 'la lista de «Cada semana» (9w-12l2): sin «Transacciones › ver», vacía (el resto, en adm9w12l2)');
 
     console.log('\n2. Las llamadas, sin números');

@@ -87,6 +87,14 @@ Capturas: `/tmp/claude-0/s/238065959215/scratchpad/capturas/9w12n1/` (Super Admi
 3. Decisión: el índice viejo (`money_alerts_del_repartidor`, 0300) no se borra aún; queda en LAUNCH.
 Lo escribieron Opus (n1) y Sonnet (n2); juntado por Sonnet.
 
+## 9w-12q (7 dic) · Super Admin de reparto: lo que mirar en pantalla
+1. «Abrir el código» del tramo: una vez por tramo y solo en la entrega; si se vuelve a bloquear, queda «Nadie recibe».
+2. Lista de Envíos con sus chips y conteos: el número de «Nadie lo tomó» cuenta solo lo abierto; la lista filtrada trae el historial.
+3. 360° de un repartidor independiente: la sección «Documentos».
+4. Colas › Repartidores › Papeles › «Por vencer y pausados»: ventana de 30 días, rojo a 7.
+Decisiones tomadas: un rol de una ciudad pide su ciudad por igualdad; «Entregados» y «Cancelados» miran cada tramo (un envío puede salir en los dos); sin Confianza › ver, «antecedentes» se lee como un papel.
+Lo escribieron Opus (q1) y Sonnet (q2); juntado por Sonnet.
+
 ## 9w-12o (6 dic) — Llamada con PIN, ida retenida y reversión definitiva: decisiones tomadas por ti
 Capturas: `/tmp/claude-0/s/238065959215/scratchpad/capturas/9w12o1/`.
 1. El PIN se pide solo si la llamada no trae STIR/SHAKEN «A»; 2 dígitos y 3 intentos, con un 3 % de acierto por intento vivo. Si se quiere más margen, 3-4 dígitos o 2 intentos.

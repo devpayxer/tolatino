@@ -7,7 +7,7 @@ import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } fro
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ExpedienteTramo as ExpedienteT } from "@/lib/admin-disputas";
-import type { AntecedenteFila, CadaSemana, CobroDia, CorridaSemana, Costos, Envio, FilaCadaSemana, FilaEnvio, PagoFallido, TramoAdmin } from "@/lib/admin-reparto-9w";
+import type { AntecedenteFila, CadaSemana, CobroDia, CorridaSemana, Costos, Envio, FilaCadaSemana, FilaEnvio, FiltroEnvios, PagoFallido, TramoAdmin } from "@/lib/admin-reparto-9w";
 import type { DocPorRevisar } from "@/lib/repartidor-papeles";
 import { antDecidir, lkRevocar, papelEnlace, papelRevisar, repDevolver, repRevertirVarios, tramoQuitar } from "./acciones-reparto";
 import type { PagoVarios, RevVarios } from "@/lib/revision-pasarela";
@@ -89,20 +89,25 @@ function Marco({ conf, setConf, eyebrow, titulo, onDone, children, toast, desk }
 }
 
 /* ════════════════════ Transacciones › Envíos y Mandao: la lista ════════════════════ */
-export function EnviosLista({ filas, mas, q, antes, ciu = {} }: { filas: FilaEnvio[]; mas: string | null; q: string; antes: string | null; ciu?: Ciu }) {
+export function EnviosLista({ filas, mas, q, antes, ciu = {}, f: fl = { estado: "", servicio: "", ciudad: "", negocio: "" }, cuenta = { nadie: 0, buscando: 0 }, ciudades = [] }: { filas: FilaEnvio[]; mas: string | null; q: string; antes: string | null; ciu?: Ciu; f?: FiltroEnvios; cuenta?: { nadie: number; buscando: number }; ciudades?: string[] }) {
   const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), T = TRAMO(E2);
-  const [txt, setTxt] = useState(q);
-  const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(); const v = { q: q || null, antes, ...p }; for (const [k, x] of Object.entries(v)) if (x) u.set(k, x); router.push(u.size ? `/admin/transacciones/envios?${u}` : "/admin/transacciones/envios"); };
+  const [txt, setTxt] = useState(q), [neg, setNeg] = useState(fl.negocio);
+  // 9w-12q2 · Los filtros viajan por la URL (estado, servicio, ciudad, negocio) junto con la búsqueda por número; cambiar uno vuelve al principio (sin cursor).
+  const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(); const v = { q: q || null, antes, estado: fl.estado || null, servicio: fl.servicio || null, ciudad: fl.ciudad || null, negocio: fl.negocio || null, ...p }; for (const [k, x] of Object.entries(v)) if (x) u.set(k, x); router.push(u.size ? `/admin/transacciones/envios?${u}` : "/admin/transacciones/envios"); };
   const en = E2("", "x") === "x";
   const B: Bloque[] = [
     { type: "head", eye: E2("TRANSACCIONES", "TRANSACTIONS"), t: E2("Envíos y Mandao", "Deliveries and Errands"), s: E2("Cada envío con sus tramos: la búsqueda del repartidor, las llamadas, los cobros y lo que se puede corregir.", "Every delivery with its legs: the driver search, the calls, the charges and what can be fixed."), onBack: () => router.push("/admin/transacciones"), h1: desk ? 26 : 22 },
     { type: "search", val: txt, ph: E2("# de envío o Mandao", "Delivery or errand #"), onChange: (v: string) => setTxt(v.slice(0, 24)), onClear: () => { setTxt(""); ir({ q: null, antes: null }); }, link: E2("Buscar", "Search"), onLink: () => ir({ q: txt.trim() || null, antes: null }) } as Bloque,
+    { type: "search", val: neg, ph: E2("Negocio (parte del nombre)", "Business (part of the name)"), onChange: (v: string) => setNeg(v.slice(0, 40)), onClear: () => { setNeg(""); ir({ negocio: null, antes: null }); }, link: E2("Filtrar", "Filter"), onLink: () => ir({ negocio: neg.trim() || null, antes: null }) } as Bloque,
+    { type: "chips", items: ([["", E2("Todos", "All")], ["nadie", `${E2("Nadie lo tomó", "No one took it")}${cuenta.nadie ? ` · ${cuenta.nadie}` : ""}`], ["buscando", `${E2("Buscando", "Looking")}${cuenta.buscando ? ` · ${cuenta.buscando}` : ""}`], ["curso", E2("En curso", "In progress")], ["delivered", E2("Entregados", "Delivered")], ["returned", E2("Devueltos", "Returned")], ["cancelled", E2("Cancelados", "Cancelled")]] as const).map(([k, l]) => ({ l, v: fl.estado === k ? "selected" : "filter", onClick: () => ir({ estado: k || null, antes: null }) })) } as Bloque,
+    { type: "chips", items: ([["", E2("Envío y Mandao", "Delivery and errand")], ["envio", E2("Envío", "Delivery")], ["mandao", E2("Mandao", "Errand")]] as const).map(([k, l]) => ({ l, v: fl.servicio === k ? "selected" : "filter", onClick: () => ir({ servicio: k || null, antes: null }) })) } as Bloque,
   ];
+  if (ciudades.length > 1) B.push({ type: "chips", items: [["", E2("Todas las ciudades", "All cities")], ...ciudades.map((c) => [c, ciudadDe(ciu, c)] as const)].map(([k, l]) => ({ l, v: fl.ciudad === k ? "selected" : "filter", onClick: () => ir({ ciudad: k || null, antes: null }) })) } as Bloque);
   B.push(filas.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: filas.map((f): Fila => ({ key: f.numero, icon: f.servicio === "mandao" ? "bag" : "truck",
     t: `${f.servicio === "mandao" ? E2("Mandao", "Errand") : E2("Envío", "Delivery")} ${numVisible(f.numero)}${f.negocio ? ` · ${f.negocio}` : ""}`,
     s: [ciudadDe(ciu, f.ciudad), cuandoDlv(f.creado, en), f.estados.map((e) => T[e] ?? e).join(" → ")].filter(Boolean).join(" · "), tag: f.estados.some((e) => e === "no_driver") ? E2("NADIE LO TOMÓ", "NO ONE TOOK IT") : null, tone: "danger", chev: true,
     onClick: () => router.push(`/admin/transacciones/envio/${encodeURIComponent(f.numero)}`) })) }
-    : { type: "empty", icon: "truck", t: E2("Ningún envío con eso", "No delivery matches"), s: q ? E2("Revisa el número o quita la búsqueda.", "Check the number or clear the search.") : E2("Cuando un negocio pida un Envío o alguien un Mandao, sale aquí.", "When a business requests a delivery or someone an errand, it shows here.") });
+    : { type: "empty", icon: "truck", t: E2("Ningún envío con eso", "No delivery matches"), s: q || fl.estado || fl.servicio || fl.ciudad || fl.negocio ? E2("Revisa el número o quita la búsqueda y los filtros.", "Check the number or clear the search and the filters.") : E2("Cuando un negocio pida un Envío o alguien un Mandao, sale aquí.", "When a business requests a delivery or someone an errand, it shows here.") });
   B.push({ type: "acts", items: [{ l: E2("Mandaos «Cada semana»", "Weekly errands"), v: "secondary", icon: "calendar", onClick: () => router.push("/admin/transacciones/cada-semana") }] });
   if (mas) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => ir({ antes: mas }) }] });
   if (antes) B.push({ type: "acts", items: [{ l: E2("Volver al principio", "Back to the start"), v: "secondary", onClick: () => ir({ antes: null }) }] });
@@ -402,6 +407,8 @@ export function PapelesPorRevisar({ filas, mas, rechazos, puedeRevisar, ciu = {}
     acts: puedeRevisar ? [{ l: E2("Ver", "See"), v: "secondary", icon: "image", onClick: () => { void ver(d.id); } }, { l: E2("Aprobar", "Approve"), v: "secondary", icon: "check", onClick: () => aprobar(d) }, { l: E2("Rechazar", "Reject"), v: "danger", icon: "close", onClick: () => rechazar(d) }] : undefined })) }
     : { type: "empty", icon: "check", t: E2("Nada por revisar", "Nothing to review"), s: E2("Cuando un repartidor independiente suba un documento, llega aquí.", "When an independent driver uploads a document, it arrives here.") });
   if (mas) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => router.push(`/admin/colas/repartidores?despues=${encodeURIComponent(mas)}`) }] });
+  // 9w-12q2 · Por vencer (30 días) y pausados por papeles: lectura aparte, mismo permiso.
+  B.push({ type: "acts", items: [{ l: E2("Por vencer y pausados", "Expiring and paused"), v: "secondary", icon: "calendar", onClick: () => router.push("/admin/colas/repartidores/vencimientos") }] });
   if (!puedeRevisar) B.push({ type: "note", tone: "info", icon: "lock", t: E2("Tu rol ve la cola, pero no abre los documentos ni los aprueba o rechaza: eso lo hace quien los revisa.", "Your role sees the queue but does not open, approve or reject documents: whoever reviews them does.") });
   return <Marco conf={conf} setConf={setConf} eyebrow={E2("COLAS", "QUEUES")} titulo={E2("Papeles", "Documents")} onDone={hecho} toast={toast} desk={desk}><PanelBloques bloques={B} h1={desk ? 26 : 22} /></Marco>;
 }

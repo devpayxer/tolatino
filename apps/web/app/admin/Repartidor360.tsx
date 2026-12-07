@@ -8,6 +8,9 @@ import { useState } from "react";
 import type { TerminoFijo } from "@/lib/admin-reparto-9w";
 import type { Rep360 } from "@/lib/repartidor-admin";
 import type { AjustePorAprobar, Movimiento, Saldo } from "@/lib/repartidor-dinero";
+import type { PapelDe } from "@/lib/papeles-admin";
+import { papelEnlace, papelRevisar } from "./acciones-reparto";
+import { NOMBRE_PAPEL, cuandoVence } from "./PapelesVencen";
 import { dlvAbrir, dlvLevantar, dlvPausarPagos, dlvResolver, dlvSancionar } from "./acciones-repartidores";
 import { repAjuste, repAjusteDecidir, repReclamo } from "./acciones-reparto";
 import { fechaCorta } from "./Reparto9w";
@@ -34,7 +37,7 @@ const ANT_E = (E2: EF): Record<string, string> => ({ pending: E2("PENDIENTE", "P
 const TERM_E = (E2: EF): Record<string, string> => ({ vigente: E2("VIGENTE", "CURRENT"), propuesta: E2("PROPUESTA", "PROPOSED"), rechazada: E2("RECHAZADA", "REJECTED"), terminada: E2("TERMINADA", "ENDED") });
 const PERIODO = (E2: EF): Record<string, string> => ({ weekly: E2("cada semana", "weekly"), biweekly: E2("cada 2 semanas", "every 2 weeks"), monthly: E2("cada mes", "monthly") });
 
-export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos = [], terminos = null, masTerminos = null, terminosDesde = false, porAprobar = [], puede }: { r: Rep360; saldo?: Saldo | null; libro?: Movimiento[]; ant?: Ant | null; tramos?: { id: string; numero: string; en: string; monto: number }[]; terminos?: TerminoFijo[] | null; masTerminos?: string | null; terminosDesde?: boolean; porAprobar?: AjustePorAprobar[]; puede: { editar: boolean; sancionar: boolean; banear: boolean; usuarios: boolean; pausar?: boolean } }) {
+export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos = [], terminos = null, masTerminos = null, terminosDesde = false, porAprobar = [], papeles = null, rechazos = [], puede }: { r: Rep360; saldo?: Saldo | null; libro?: Movimiento[]; ant?: Ant | null; tramos?: { id: string; numero: string; en: string; monto: number }[]; terminos?: TerminoFijo[] | null; masTerminos?: string | null; terminosDesde?: boolean; porAprobar?: AjustePorAprobar[]; papeles?: PapelDe[] | null; rechazos?: { k: string; es: string; en: string }[]; puede: { editar: boolean; sancionar: boolean; banear: boolean; usuarios: boolean; pausar?: boolean; revisarPapeles?: boolean } }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", veh = VEH(E2), sk = SK(E2), pr = PR(E2), est = EST(E2);
   const cuandoDlv = (iso: string) => cuandoEs(iso, en);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
@@ -118,6 +121,23 @@ export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos 
       s: [ant.previo ? E2(`aviso previo ${cuandoDlv(ant.previo)}`, `pre-adverse ${cuandoDlv(ant.previo)}`) : null, ant.espera ? E2(`espera hasta ${cuandoDlv(ant.espera)}`, `waiting until ${cuandoDlv(ant.espera)}`) : null, ant.final ? E2(`aviso final ${cuandoDlv(ant.final)}`, `final notice ${cuandoDlv(ant.final)}`) : null,
         ant.disputa ? (ant.disputaCerrada ? E2("disputa cerrada", "dispute closed") : E2("disputa abierta", "dispute open")) : null, ant.revisado ? E2(`reporte revisado: ${ant.revisado === "clear" ? "sin nada que revisar" : "con algo que revisar"}`, `report reviewed: ${ant.revisado === "clear" ? "clear" : "something to review"}`) : null, ant.renovar ? E2(`se renueva ${fechaCorta(ant.renovar)}`, `renews ${fechaCorta(ant.renovar, true)}`) : null].filter(Boolean).join(" · ") || E2("Sin fechas todavía", "No dates yet"),
       tag: ant.estado === "consider" || ant.estado === "adverse_pending" ? E2("DECIDIR", "DECIDE") : null, tone: ant.estado === "clear" ? "signal" : ant.estado === "consider" ? "action" : "neutral", chev: true, onClick: () => router.push("/admin/confianza/antecedentes") }] });
+  }
+  // 9w-12q2 · Sus papeles (licencia, seguro, registro): lo vigente de cada tipo con su estado y vencimiento; nunca el archivo (se abre con «Ver», solo quien revisa) ni
+  // datos del documento. De los antecedentes, solo el estado (arriba). Aprobar y rechazar son los de la cola (papelRevisar: motivo y auditoría).
+  if (papeles && (papeles.length || r.indep)) {
+    const D = NOMBRE_PAPEL(E2), RE: Record<string, string> = { approved: E2("APROBADO", "APPROVED"), pending: E2("POR REVISAR", "TO REVIEW"), rejected: E2("RECHAZADO", "REJECTED"), expired: E2("VENCIDO", "EXPIRED") };
+    const ver = async (id: string) => { const x = await papelEnlace(id); if (x.ok) window.open(x.url, "_blank", "noopener"); else setToast(x.mensaje); };
+    const decidir = (d: PapelDe, aprobar: boolean) => setConf(aprobar
+      ? { titulo: E2(`Aprobar · ${D[d.tipo]}`, `Approve · ${D[d.tipo]}`), cta: E2("Aprobar", "Approve"), sub: E2(`${r.nombre}. Se le avisa. Tu nota queda en la auditoría.`, `${r.nombre}. They are notified. Your note stays in the audit log.`),
+        plantillas: [E2("Se lee bien y está vigente", "Legible and current"), E2("Coincide con su cuenta", "Matches their account")], nota: "interna", hacer: (m) => papelRevisar(d.id, true, null, m) }
+      : { titulo: E2(`Rechazar · ${D[d.tipo]}`, `Reject · ${D[d.tipo]}`), cta: E2("Rechazar", "Reject"), peligro: true, sub: E2(`${r.nombre}. Elige el motivo: es lo que le decimos al repartidor. Tu nota queda en la auditoría.`, `${r.nombre}. Choose the reason: it is what we tell the driver. Your note stays in the audit log.`),
+        elegir: { label: E2("MOTIVO PARA EL REPARTIDOR", "REASON FOR THE DRIVER"), items: rechazos.map((x) => ({ k: x.k, l: en ? x.en : x.es })) }, plantillas: [E2("Revisado contra la foto", "Checked against the photo")], nota: "interna", hacer: (m, e) => papelRevisar(d.id, false, e, m) });
+    if (r.indep?.estado === "paused" && r.indep.motivo && (r.indep.motivo.codigo === "papeles" || r.indep.motivo.codigo === "antecedentes")) B.push({ type: "note", tone: "warn", icon: "lock", t: en ? r.indep.motivo.texto.en : r.indep.motivo.texto.es });
+    B.push({ type: "rows", k: E2("DOCUMENTOS", "DOCUMENTS"), cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: papeles.length ? papeles.map((d): Fila => ({ key: d.id, icon: "image", t: D[d.tipo] ?? d.tipo,
+      s: [E2(`vence ${fechaCorta(d.vence, en)}`, `expires ${fechaCorta(d.vence, en)}`), d.estado === "approved" ? cuandoVence(E2, d.dias) : null, d.estado === "rejected" && d.rechazo ? (rechazos.find((x) => x.k === d.rechazo)?.[en ? "en" : "es"] ?? null) : null, E2(`subido ${cuandoDlv(d.subido)}`, `uploaded ${cuandoDlv(d.subido)}`)].filter(Boolean).join(" · "),
+      tag: RE[d.estado] ?? d.estado.toUpperCase(), tone: d.estado === "approved" ? (d.dias <= 30 ? "action" : "signal") : d.estado === "pending" ? "action" : "danger", chev: false,
+      acts: puede.revisarPapeles ? [...(d.hayArchivo ? [{ l: E2("Ver", "See"), v: "secondary", icon: "image", onClick: () => { void ver(d.id); } }] : []), ...(d.estado === "pending" ? [{ l: E2("Aprobar", "Approve"), v: "secondary", icon: "check", onClick: () => decidir(d, true) }, { l: E2("Rechazar", "Reject"), v: "danger", icon: "close", onClick: () => decidir(d, false) }] : [])] : undefined }))
+      : [{ icon: "check", t: E2("Sin documentos todavía", "No documents yet"), chev: false, compact: true }] });
   }
   B.push({ type: "rows", k: E2("EQUIPOS", "TEAMS"), cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: r.equipos.map((e): Fila => ({ key: e.id, icon: "store", t: e.negocio ?? E2("To’Latino · independiente", "To’Latino · independent"),
     s: [e.vehiculo ? veh[e.vehiculo] ?? e.vehiculo : null, e.desde ? E2(`desde ${e.desde}`, `since ${e.desde}`) : null, e.estado === "removed" ? E2(`salió${e.motivo ? `: ${e.motivo}` : ""}`, `left${e.motivo ? `: ${e.motivo}` : ""}`) : null].filter(Boolean).join(" · "),
