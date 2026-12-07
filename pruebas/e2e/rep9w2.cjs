@@ -112,7 +112,9 @@ const usd = (c) => `$${(Number(c) / 100).toFixed(2)}`;
     ok(cargos > 0, `con su cargo, calculado por la base (${usd(cargos)})`);
 
     console.log('4 · El lunes');
-    const semana = (await v1(`select to_char((now() at time zone 'America/New_York'), 'IYYY-"W"IW') as s`)).s;
+    // 7 dic · La semana que paga el barrido (semanaAPagar: la anterior): los lunes, barrerPagos paga esa semana a quien tiene saldo; con la semana en curso
+    // aquí, el lunes pagaba otra vez lo devuelto y la prueba caía solo en lunes (corrida 47881755512).
+    const semana = (await RD.semanaAPagar()).semana;
     const n1 = await RD.pagarSemana({ semana, forzar: true });
     const n2 = await RD.pagarSemana({ semana, forzar: true });
     ok(n1 === 8 && n2 === 0, `un pago por repartidor (${n1}); el mismo barrido otra vez no paga otro (${n2})`);

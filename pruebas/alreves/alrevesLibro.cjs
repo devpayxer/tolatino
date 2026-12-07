@@ -149,7 +149,8 @@ async function base() {
     ok(sd.retenido === d1.q.repartidor && sd.disponible === sd.saldo - d1.q.repartidor, `lo del tramo en disputa queda retenido (${sd.retenido} de ${sd.saldo})`);
     const todo = await RD.cobrarAhora(C2, sd.saldo, `todo-${base}`);
     ok(!todo.ok && /disponible/.test(todo.msg.es) && /available/.test(todo.msg.en), `pedir todo el saldo con una disputa abierta: «${todo.ok ? 'pasó' : todo.msg.es}» (ES/EN)`);
-    const sem = (await v1(`select to_char(now() at time zone 'America/New_York', 'IYYY-"W"IW') as s`)).s;
+    // 7 dic · La semana que paga el barrido (RD.semanaAPagar): con la semana en curso, el barrido de los lunes pagaba otra vez (guardián semanaDePagoEnPruebas).
+    const sem = (await RD.semanaAPagar()).semana;
     await RD.pagarSemana({ semana: sem, forzar: true });
     ok((await v1(`select amount_cents from driver_payouts where user_id = $1 and kind = 'weekly'`, [C2]))?.amount_cents === sd.disponible, `el lunes le paga lo disponible, no lo de la disputa (${sd.disponible})`);
     await suelta(`update disputes set status = 'won' where stripe_dispute_id = $1`, [`dp_sim_ar${base}`]);
@@ -183,7 +184,9 @@ async function base() {
     console.log('\nA8. Doble webhook');
     const E8 = await M.repartidor(v1, RD, 'Eli');
     await tramo(E8, cli, 7000);
-    await RD.pagarSemana({ semana: sem, forzar: true });
+    // 7 dic · La semana que paga el barrido (sin «semana»): los lunes, barrerPagos paga la semana anterior a quien tiene saldo; con otra semana aquí,
+    // el dinero devuelto se volvía a pagar en ese barrido y la prueba caía solo en lunes (corrida 47881755512).
+    await RD.pagarSemana({ forzar: true });
     await RD.barrerPagos();
     const po = await v1(`select id::text, payout_id, amount_cents as m from driver_payouts where user_id = $1`, [E8]);
     ok(await RD.simResultadoPago(po.payout_id, 'failed'), 'el banco devuelve el payout (payout.failed)');

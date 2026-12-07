@@ -65,7 +65,8 @@ const SIMS = ['TOLATINO_SIM_PAGO_REPARTIDOR', 'TOLATINO_SIM_DEVOLVER', 'TOLATINO
     // Un pago no nace con hora de Stripe (el de otra semana, con saldo: la base llega a mirarlo).
     const nace = await falla(`insert into driver_payouts (user_id, city_id, kind, week, amount_cents, stripe_account_id, idempotency_key, stripe_transferred_at) values ($1::uuid, null, 'weekly', '2001-W02', 0, null, 'x', now())`, [D.Dora]);
     ok(/nace sin fecha de Stripe/.test(nace ?? ''), `la base no deja que un pago nazca con hora de Stripe («${nace}»)`);
-    const semana = (await v1(`select to_char((now() at time zone 'America/New_York'), 'IYYY-"W"IW') as s`)).s;
+    // 7 dic · La semana que paga el barrido (RD.semanaAPagar): con la semana en curso, el barrido de los lunes pagaba otra vez (guardián semanaDePagoEnPruebas).
+    const semana = (await RD.semanaAPagar()).semana;
     await RD.pagarSemana({ semana, forzar: true });
     const pago = {};
     for (const n of N) pago[n] = await v1(`select p.id::text, p.amount_cents as m, p.stripe_account_id as acct from driver_payouts p where p.user_id = $1::uuid and p.kind = 'weekly' and p.week = $2`, [D[n], semana]);

@@ -8,6 +8,8 @@ const G = 'telSinRecargaAntes';
 const casos = [
   // el repartidor (viaje y «Llamar al cliente» pasan por marcar): la recarga vuelve antes del marcador
   ['apps/web/app/repartidor/Repartidor.tsx', '    window.location.href = `tel:${numero}`;\n    let hecho = false;', '    router.refresh();\n    window.location.href = `tel:${numero}`;\n    let hecho = false;'],
+  // (revisión de Sonnet, 7 dic) la recarga justo antes de marcar(…) en «Llamar al cliente»
+  ['apps/web/app/repartidor/Repartidor.tsx', '    setPinP({ pedido: numero, pin: r.pin });\n    marcar(r.numero);', '    setPinP({ pedido: numero, pin: r.pin });\n    router.refresh();\n    marcar(r.numero);'],
   // el link de quien recibe («Llamar al repartidor»)
   ['apps/web/app/_llamada/LlamarRepartidor.tsx', '    setPin(r.pin);\n    window.location.href = `tel:${r.numero}`;', '    setPin(r.pin);\n    router.refresh();\n    window.location.href = `tel:${r.numero}`;'],
   // otra pantalla cualquiera que llama (la solicitud de empleo): el guardián mira todo apps/web

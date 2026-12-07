@@ -80,7 +80,8 @@ const SIMS = ['TOLATINO_SIM_PAGO_REPARTIDOR', 'TOLATINO_SIM_DEVOLVER', 'TOLATINO
     for (const [i, n] of ['Ana', 'Beto', 'Ciro', 'Dora', 'Eli'].entries()) viajes[n] = await ganar(D[n], 1500 + i * 700);
     const disp = {};
     for (const n of Object.keys(viajes)) disp[n] = (await RD.miSaldo(D[n])).disponible;
-    const semana = (await v1(`select to_char((now() at time zone 'America/New_York'), 'IYYY-"W"IW') as s`)).s;
+    // 7 dic · La semana que paga el barrido (RD.semanaAPagar): con la semana en curso, el barrido de los lunes pagaba otra vez (guardián semanaDePagoEnPruebas).
+    const semana = (await RD.semanaAPagar()).semana;
     await RD.pagarSemana({ semana, forzar: true });
     const pago = {};
     for (const n of Object.keys(viajes)) pago[n] = await v1(`select id::text, amount_cents as m, status from driver_payouts where user_id = $1::uuid and kind = 'weekly' and week = $2`, [D[n], semana]);

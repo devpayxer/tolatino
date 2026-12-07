@@ -30034,10 +30034,24 @@ const guardianes = {
     if (!fs.includes("apps/web/app/repartidor/Repartidor.tsx")) return falla(G, "apps/web/app/repartidor/Repartidor.tsx", 0, "falta el archivo");
     for (const f of fs) {
       const t = readFileSync(f, "utf8");
-      for (const m of t.matchAll(/location\.(?:href\s*=\s*|assign\(|replace\()\s*`tel:/g)) {
+      // (revisión de Sonnet, 7 dic) también antes de marcar(…), el que abre el marcador en el Repartidor.
+      for (const m of t.matchAll(/location\.(?:href\s*=\s*|assign\(|replace\()\s*`tel:|\bmarcar\((?!numero: string)/g)) {
         const antes = t.slice(0, m.index), tramo = antes.slice(antes.lastIndexOf("=> {"));
         if (/router\.refresh\(\)/.test(tramo)) falla(G, f, antes.split("\n").length, "router.refresh() antes de abrir el marcador (tel:): en Safari corta la recarga y la página se vuelve a cargar (el PIN desaparece); recarga después");
       }
+    }
+  },
+
+  /* 7 dic (rojo de la corrida 47881755512, un lunes) · semanaDePagoEnPruebas: una prueba que paga la semana del repartidor usa la semana que paga el
+     barrido (RD.semanaAPagar: la anterior), nunca la semana en curso sacada de now(): los lunes, barrerPagos paga la semana anterior a quien tiene saldo,
+     y con otra semana el dinero devuelto se volvía a pagar (rep9w2 y alrevesLibro caían solo en lunes). Al revés: alrevesSemanaPago. */
+  semanaDePagoEnPruebas() {
+    const G = "semanaDePagoEnPruebas";
+    for (const f of archivos.filter((x) => /^pruebas\/.*\.(c|m)?js$/.test(x))) {
+      const t = readFileSync(f, "utf8");
+      if (!/pagarSemana|barrerPagos/.test(t)) continue;
+      const i = t.search(/IYYY-"?W"?IW/);
+      if (i >= 0) falla(G, f, t.slice(0, i).split("\n").length, "la semana del pago sale de now() (la semana en curso): usa RD.semanaAPagar(), la que paga el barrido de los lunes");
     }
   },
 
