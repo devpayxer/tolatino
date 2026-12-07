@@ -17053,7 +17053,7 @@ const guardianes = {
       [A + "acciones-crecimiento.ts"]: { destacadoFijar: ["fijarDestacado"], destacadoRetirar: ["retirarDestacado"], destacadoEvtFijar: ["fijarDestacadoEvento"], patrocinioTerminar: ["terminarPorAdmin"],
         patrocinioEventoTerminar: ["terminarPorAdminEvento"] },
       [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"], alertaNota: ["notaAlerta"], conciliacionNota: ["notaDiferencia"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"] },
-      [A + "acciones-reparto.ts"]: { repDevolver: ["devolverTramo"], repAjuste: [], repAjusteDecidir: ["decidirAjuste"], repReclamo: [], tramoQuitar: ["reasignarTramo"], lkRevocar: ["revocarLinkEquipo"] },
+      [A + "acciones-reparto.ts"]: { repDevolver: ["devolverTramo"], repAjuste: [], repAjusteDecidir: ["decidirAjuste"], repReclamo: [], tramoQuitar: ["reasignarTramo"], lkRevocar: ["revocarLinkEquipo"], repDevolucionDecidir: ["decidirDevolucionFirma"] },
       [A + "acciones-reparto-vivo.ts"]: { envioCancelar: ["cancelarEnvioEquipo"], tramoRebuscar: ["volverABuscarEquipo"], cadaSemanaCambiar: ["cambiarCadaSemanaEquipo"], tramoCodigoAbrir: ["abrirCodigoEquipo"] },
       [ACO]: { tomarCaso: ["abrir"], asignarCaso: ["repartir"], tomarLote: ["repartir"], equipoDeCola: [], tomarSiguiente: [],
         ...Object.fromEntries(["decidirSello", "decidirNuevo", "decidirLicencia", "decidirReclamo", "decidirCambio", "decidirDisputa", "decidirNoche", "decidirRenta", "decidirEstafa", "pausaEstafa", "decidirVivienda",
@@ -27286,7 +27286,7 @@ const guardianes = {
     const tsx = archivos.filter((f) => /^apps\/web\/app\/admin\/[^/]+\.tsx$/.test(f));
     for (const f of tsx) {
       const tx = sinComent(f);
-      for (const m of tx.matchAll(/\b(repDevolver|repAjuste|repReclamo|tramoQuitar|papelRevisar|antDecidir)\(([^)]*)\)/g)) {
+      for (const m of tx.matchAll(/\b(repDevolver|repAjuste|repReclamo|tramoQuitar|papelRevisar|antDecidir|repDevolucionDecidir)\(([^)]*)\)/g)) {
         const linea = tx.slice(tx.lastIndexOf("\n", m.index) + 1, tx.indexOf("\n", m.index));
         if (!/hacer: \(/.test(linea) || !/\bm\b/.test(m[2])) falla(G, f, tx.slice(0, m.index).split("\n").length, `${m[1]}( fuera de la confirmación en la página o sin el motivo (m) que escribió la persona`);
       }
@@ -27301,7 +27301,7 @@ const guardianes = {
     // su persona, y un reclamo solo de un tramo que esa persona cobró y hasta lo que ganó (candado del tramo). (9) Los Costos son de toda la plataforma: solo un rol
     // de todas las ciudades. (10) Las lecturas sin N+1 (ningún await dentro de un for) y la pantalla sin nada crudo: ni códigos con «_» cambiados por espacios, ni
     // la ciudad por su id, ni «1 cuentas».
-    const PERMISO = { repDevolver: '"tx", "aprobar"', repAjuste: '"tx", "aprobar"', repAjusteDecidir: '"tx", "aprobar"', repReclamo: '"tx", "aprobar"', tramoQuitar: '"tx", "aprobar"', papelEnlace: '"dlv", "aprobar"', papelRevisar: '"dlv", "aprobar"', antDecidir: '"conf", "aprobar"', lkRevocar: '"tx", "aprobar"', repRevertirVarios: '"tx", "aprobar"' };
+    const PERMISO = { repDevolver: '"tx", "aprobar"', repAjuste: '"tx", "aprobar"', repAjusteDecidir: '"tx", "aprobar"', repReclamo: '"tx", "aprobar"', tramoQuitar: '"tx", "aprobar"', papelEnlace: '"dlv", "aprobar"', papelRevisar: '"dlv", "aprobar"', antDecidir: '"conf", "aprobar"', lkRevocar: '"tx", "aprobar"', repRevertirVarios: '"tx", "aprobar"', repDevolucionDecidir: '"tx", "aprobar"' };
     for (const c of trozos) {
       const n = /^(\w+)/.exec(c)?.[1] ?? "?", cuerpo = c.slice(0, c.search(/\n}\n/) > 0 ? c.search(/\n}\n/) : c.length);
       const pide = /s\.puede\(([^)]*)\)/.exec(cuerpo)?.[1];
@@ -30279,7 +30279,8 @@ const guardianes = {
     const G = "pagosEsperanAStripe", P = "apps/web/app/admin/repartidores/pagos/page.tsx", V = "apps/web/app/admin/Reparto9w.tsx", DA = "apps/web/lib/dinero-alertas.ts";
     const p = sinComent(P), pc = cuerpoFn(sinComent(V), "PagosYCostos"), da = sinComent(DA);
     if (!/A\.alertasDinero\(s, true, null, 20, 14, "repartidor"\)/.test(p) || !/dinero=\{s\.puede\("tx", "aprobar"\)\}/.test(p)) falla(G, P, 0, "Pagos y costos: lo que espera a Stripe sale de alertasDinero (abiertas, solo del repartidor) y las acciones solo con Transacciones › aprobar");
-    if (!/acts: dinero && \(a\.preguntar \|\| a\.aMano\)/.test(pc) || !/\.\.\.\(a\.preguntar \? \[/.test(pc) || !/\.\.\.\(a\.aMano \? \[/.test(pc) || !/hacer: \(m\) => alertaPreguntar\(a\.id, m\)/.test(pc) || !/hacer: \(m\) => alertaNota\(a\.id, "resuelta_a_mano", m\)/.test(pc))
+    // 9w-12r1 · Y «Elegir cuál vale» solo si el servidor lo ofrece (revisar) y no es su persona (suya).
+    if (!/acts: dinero && \(a\.preguntar \|\| a\.aMano \|\| \(a\.revisar && !a\.suya\)\)/.test(pc) || !/\.\.\.\(a\.preguntar \? \[/.test(pc) || !/\.\.\.\(a\.aMano \? \[/.test(pc) || !/hacer: \(m\) => alertaPreguntar\(a\.id, m\)/.test(pc) || !/hacer: \(m\) => alertaNota\(a\.id, "resuelta_a_mano", m\)/.test(pc))
       falla(G, V, 0, "Pagos y costos: «Preguntar a Stripe ahora» y «Resolver a mano» solo si el servidor los ofrece, y van por alertaPreguntar / alertaNota (el servidor decide)");
     if (!/\$\{solo === "repartidor" \? `and \$\{SOLO_REPARTIDOR\}` : ""\}/.test(cuerpoFn(da, "alertasDinero")) || !/export const SOLO_REPARTIDOR = `\(a\.subject_id ~ '\^\(leg_charge_refunds\|driver_payout_reversals\|captura-tramo\):\[0-9\]\{1,18\}\$' or \(a\.kind in \('transfer_stuck', 'gateway_review'\) and a\.subject_id ~ '\^driver_payouts:\[0-9\]\{1,18\}\$'\)\)`;/.test(da))
       falla(G, DA, 0, "alertasDinero(…, \"repartidor\"): solo la devolución de un tramo, la reversión de un pago fallido, el pago que no sale (y su gateway_review) y la captura sin respuesta");
@@ -31944,7 +31945,8 @@ const guardianes = {
         || !/esSuPersona\(c, s\.id, t\.pide, t\.usuario, t\.cobra\)/.test(it) || !/esSuNegocio\(c, s\.id, t\.negocio\)/.test(it)
         || !/\n\s*if \(ins\) await auditar\(c, \{ actor: s\.id, action: "repartidor\.devolver_tramo"[^\n]*reason: m \}\);/.test(it) || /\bdb\(\)/.test(it))
       falla(G, RD, 0, "intencionDevolucionTramo: el permiso, el cobro bloqueado, la ciudad del rol, «su persona» (también a quien se le cobró), «su negocio» y la auditoría, en la transacción de quien llama (nunca db())");
-    if (!/c\.amount_cents - coalesce\(\(select sum\(r\.amount_cents\) from leg_charge_refunds r where r\.charge_id = c\.id and r\.status <> 'failed'\), 0\)::int as resto/.test(it) || !/const monto = centavos === "resto" \? Number\(t\.resto\) : centavos;/.test(it))
+    // 9w-12r1 · Una rechazada (segunda firma) tampoco cuenta: sale como lo que falta.
+    if (!/c\.amount_cents - coalesce\(\(select sum\(r\.amount_cents\) from leg_charge_refunds r where r\.charge_id = c\.id and r\.status not in \('failed', 'rejected'\)\), 0\)::int as resto/.test(it) || !/const monto = centavos === "resto" \? Number\(t\.resto\) : centavos;/.test(it))
       falla(G, RD, 0, "intencionDevolucionTramo: «lo que falta» lo decide el servidor con el cobro bloqueado (lo cobrado menos lo devuelto o en camino)");
     if (!/d = await tx\(async \(c\) => \{\s*const x = await intencionDevolucionTramo\(c, s, cobro, centavos, m, `dev-\$\{llave\}`\);/.test(cuerpoFn(rd, "devolverTramo"))) falla(G, RD, 0, "devolverTramo: «Devolver al cliente» por intencionDevolucionTramo, en su transacción");
     const vi = sinComent(VI), ce = cuerpoFn(vi, "cancelarEnvioEquipo");
@@ -31962,7 +31964,7 @@ const guardianes = {
     if (!/flatMap\(\(t\) => t\.cobros\)\.reduce\(\(n, c\) => n \+ \(c\.porDevolver \?\? 0\), 0\)/.test(ui) || !/items: \[\{ k: "devolver"[^\]]*\{ k: "no"[^\]]*\], ini: "devolver" \}/.test(ui) || !/envioCancelar\(e\.numero, m, aDevolver > 0 && x === "devolver" \? llave : ""\)/.test(ui))
       falla(G, UI, 0, "la hoja de «Cancelar» ofrece «Cancelar y devolver» (encendido de entrada) con lo que falta según el servidor, y manda solo la llave");
     if (/resto = c\.monto - c\.devuelto/.test(ui) || /c\.devuelto < c\.monto \? \[/.test(ui)) falla(G, UI, 0, "«Devolver al cliente» ofrece lo que falta según el servidor (porDevolver), no lo cobrado menos lo hecho");
-    if (!/r\.status <> 'failed'\), 0\)\)::int else 0 end as "porDevolver"/.test(sinComent(AR))) falla(G, AR, 0, "envioDe: porDevolver (lo devuelto o en camino no se vuelve a ofrecer)");
+    if (!/r\.status not in \('failed', 'rejected'\)\), 0\)\)::int else 0 end as "porDevolver"/.test(sinComent(AR))) falla(G, AR, 0, "envioDe: porDevolver (lo devuelto o en camino no se vuelve a ofrecer)");
   },
 
   /* 6 dic (9w-12p2; LAUNCH «Alerta "resuelta" a secas sobre una reversión pendiente o fallida», 9w-12o2) · resueltaNoSueltaLoRetenido: una alerta de dinero
@@ -32021,6 +32023,61 @@ const guardianes = {
       if (!/update driver_payouts set created_at/.test(t)) falla(G, f, t.slice(0, t.search(/update sim_transfers set created_at/)).split("\n").length, "atrasa la transferencia en el simulador sin atrasar su pago (la hora de Stripe queda null)");
       if (!/stripe_transferred_at/.test(t)) falla(G, f, 0, "atrasa la transferencia y no comprueba la hora de Stripe del pago (stripe_transferred_at)");
     }
+  },
+
+  /* 7 dic (9w-12r1; LAUNCH «Devolución de tramo grande sin tope con segunda firma (9w-12p2)») · devolucionGrandeSegundaFirma: lo que el equipo devuelve de un
+     envío sin segunda firma no pasa de Configuración › reparto_devolucion_firma_cents. La BASE lo decide al nacer (con el candado del envío) y la deja «por
+     aprobar» ('awaiting'); nada manda una por aprobar (el barrido y ejecutar solo mandan 'pending'); la aprueba o rechaza OTRA persona (devolucion_firma_puede
+     en la base, esSuPersona/esSuNegocio en la app), con nota y auditoría. Al revés: alreves9w12r1. */
+  devolucionGrandeSegundaFirma() {
+    const G = "devolucionGrandeSegundaFirma", RD = "apps/web/lib/repartidor-dinero.ts", AC = "apps/web/app/admin/acciones-reparto.ts";
+    const an = ultimaFn("leg_charge_refunds_antes").replace(/--.*$/gm, ""), pu = ultimaFn("devolucion_firma_puede").replace(/--.*$/gm, "");
+    if (!/perform pg_advisory_xact_lock\(hashtextextended\('devolucion-envio:' \|\| coalesce\(op::text, 'c' \|\| c\.id::text\), 0\)\);\s+sin := devolucion_sin_firma\(op, c\.id\);\s+if sin \+ new\.amount_cents > cfg_int\('reparto_devolucion_firma_cents'\) then\s+new\.status := 'awaiting';/.test(an))
+      falla(G, "packages/db/migrations", 0, "leg_charge_refunds_antes: al nacer, con el candado del envío, lo que pase del umbral (reparto_devolucion_firma_cents) nace 'awaiting'");
+    if (!/if not devolucion_firma_puede\(old\.id, new\.second_by\) then raise exception 'leg_charge_refunds_firma:/.test(an) || !/if new\.second_by is null or new\.second_note is null then raise exception/.test(an))
+      falla(G, "packages/db/migrations", 0, "leg_charge_refunds_antes: una por aprobar solo se aprueba o rechaza con la firma de otra persona (devolucion_firma_puede) y su nota");
+    if (!/if old\.status = 'awaiting' then[\s\S]*?raise exception 'leg_charge_refunds: una por aprobar no se manda';/.test(an))
+      falla(G, "packages/db/migrations", 0, "leg_charge_refunds_antes: una por aprobar no se manda (ni id de Stripe, ni envío, ni intentos)");
+    if (!/r\.status not in \('failed', 'rejected'\)/.test(an)) falla(G, "packages/db/migrations", 0, "leg_charge_refunds_antes: lo ya devuelto no cuenta las rechazadas ni las fallidas");
+    if (!/m\.status = 'active'/.test(pu) || !/cuenta_que_queda\(p_staff\) = any/.test(pu) || !/r\.created_by, sh\.requested_by, d\.user_id, c\.driver_user, c\.payer_user/.test(pu) || !/es_su_negocio\(p_staff/.test(pu))
+      falla(G, "packages/db/migrations", 0, "devolucion_firma_puede: del equipo activo, ni quien la pidió, ni quien pidió el envío, lo lleva, lo cobra o pagó, ni de su negocio");
+    const rd = sinComent(RD), df = cuerpoFn(rd, "decidirDevolucionFirma");
+    if (!/if \(!s\.puede\("tx", "aprobar"\)\)/.test(df) || !/for update of r/.test(df) || !/if \(d\.st !== "awaiting"\) return "decidida"/.test(df)
+        || !/esSuPersona\(c, s\.id, d\.pidio, d\.pide, d\.usuario, d\.cobra, d\.paga\)/.test(df) || !/esSuNegocio\(c, s\.id, d\.negocio\)/.test(df)
+        || !/action: "repartidor\.devolucion_firma"/.test(df) || !/where id = \$1::bigint and status = 'awaiting'/.test(df))
+      falla(G, RD, 0, "decidirDevolucionFirma: con permiso, la fila tomada, solo por aprobar, nunca su persona ni su negocio, y auditada");
+    if (!/select r\.id::text from leg_charge_refunds r where r\.status = 'pending' and r\.manual_at is null/.test(rd)) falla(G, RD, 0, "el barrido de devoluciones de tramo solo manda 'pending' (nunca una por aprobar)");
+    if (!/r\.status not in \('failed', 'rejected'\)/.test(cuerpoFn(rd, "intencionDevolucionTramo"))) falla(G, RD, 0, "intencionDevolucionTramo: el resto no cuenta las rechazadas");
+    const rep = cuerpoFn(sinComent(AC), "repDevolucionDecidir");
+    if (!/s\.puede\("tx", "aprobar"\)/.test(rep) || !/decidirDevolucionFirma\(/.test(rep)) falla(G, AC, 0, "repDevolucionDecidir: con «Transacciones › aprobar» y por decidirDevolucionFirma");
+    const cf = readFileSync("apps/web/lib/config.ts", "utf8");
+    if (!/"reparto_devolucion_firma_cents"/.test(cf)) falla(G, "apps/web/lib/config.ts", 0, "reparto_devolucion_firma_cents en ClaveConfig (el umbral sale de Configuración)");
+  },
+
+  /* 7 dic (9w-12r1; LAUNCH «Con "varias" en Stripe y una ya hecha, la reversión o devolución del dinero del repartidor queda retenida sin salida (9w-12p2)») ·
+     variasRepartidorEligeCualVale: la devolución de un tramo y la reversión de un pago tienen «Elegir cuál vale» (gateway_reviews, solo «vale», una vez):
+     el servidor pregunta a Stripe por sí mismo, toma la fila, cierra con el elegido y lo audita; la base no deja cerrar con «varios» sin esa decisión.
+     Al revés: alreves9w12r1. */
+  variasRepartidorEligeCualVale() {
+    const G = "variasRepartidorEligeCualVale", RV = "apps/web/lib/revision-pasarela.ts", R9 = "apps/web/app/admin/Reparto9w.tsx";
+    const rv = sinComent(RV), dr = cuerpoFn(rv, "decidirRepartidor"), dv = cuerpoFn(rv, "decidirRevision");
+    if (!/if \(DEL_REPARTIDOR\(t\)\) return decidirRepartidor\(/.test(dv) || dv.indexOf("K.consultar(") < 0 || dv.indexOf("K.consultar(") > dv.indexOf("DEL_REPARTIDOR(t)"))
+      falla(G, RV, 0, "decidirRevision: el dinero del repartidor se decide en decidirRepartidor DESPUÉS de preguntar a Stripe (con lo que contestó, no con la pantalla)");
+    if (!/status = 'pending' and z\.manual_at is null for update of z/.test(dr) || !/status in \('pending', 'failed'\) and manual_at is null for update/.test(dr)
+        || !/on conflict \(subject_kind, subject_id\) do nothing returning id::text/.test(dr) || !/if \(!rv\) return \{ msg: "Ya lo decidió otra persona del equipo\." \};/.test(dr)
+        || !/action: "dinero\.alerta\.decidir"/.test(dr) || !/salio_de_mas:/.test(dr))
+      falla(G, RV, 0, "decidirRepartidor: la fila tomada, una decisión por intención (gateway_reviews), cerrada con el elegido y auditada (con lo que salió de más)");
+    const todo = readdirSync("packages/db/migrations").filter((x) => x.endsWith(".sql")).map((x) => readFileSync(`packages/db/migrations/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    for (const t of ["leg_charge_refunds", "driver_payout_reversals"])
+      if (!new RegExp(`create trigger ${t}_varios_revision before update of status on ${t} for each row execute function dinero_varios_solo_con_revision\\(\\);`).test(todo))
+        falla(G, "packages/db/migrations", 0, `dinero_varios_solo_con_revision: ${t} con «varios» se cierra solo con lo que eligió el equipo`);
+    const vs = ultimaFn("dinero_varios_solo_con_revision").replace(/--.*$/gm, "");
+    if (!/g\.result <> 'varios' then return new/.test(vs) || !/r\.decision = 'vale' and r\.stripe_id = sid/.test(vs)) falla(G, "packages/db/migrations", 0, "dinero_varios_solo_con_revision: con «varios», solo con el id elegido («vale»)");
+    if (!/"leg_charge_refunds"[\s\S]{0,200}"driver_payout_reversals"|"driver_payout_reversals"[\s\S]{0,200}"leg_charge_refunds"/.test(/const DEVUELVE = [^\n]*/.exec(rv)?.[0] ?? ""))
+      falla(G, RV, 0, "DEVUELVE: la devolución de un tramo y la reversión de un pago solo aceptan «vale»");
+    if (!/\.\.\.\(a\.revisar && !a\.suya \? \[\{ l: E2\("Elegir cuál vale", "Choose which counts"\)/.test(sinComent(R9))) falla(G, R9, 0, "Pagos y costos: «Elegir cuál vale» en la alerta del dinero del repartidor (no lo suyo)");
+    const dc = cuerpoFn(sinComent("apps/web/lib/devolucion-consulta.ts"), "antesDeAMano");
+    if (!/no se marca a mano \(el dinero se contaría dos veces\)\. Elige cuál vale/.test(dc)) falla(G, "apps/web/lib/devolucion-consulta.ts", 0, "antesDeAMano: con varias y una hecha, el dinero del repartidor apunta a «Elegir cuál vale»");
   },
 
 };

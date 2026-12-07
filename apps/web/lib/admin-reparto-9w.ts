@@ -155,7 +155,7 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
     db().query<CobroTramo & { tramo: string }>(
       `select c.leg_id::text as tramo, c.id::text, c.kind as clase, c.amount_cents as monto, c.refunded_cents as devuelto, c.status as estado, d.display_name as repartidor, c.simulated as simulado,
               -- 9w-12p2 · Lo que falta por devolver (lo devuelto o en camino no cuenta; una fallida sí falta): lo que ofrecen «Devolver al cliente» y «Cancelar y devolver».
-              case when c.status in ('captured', 'partially_refunded') then greatest(0, c.amount_cents - coalesce((select sum(r.amount_cents) from leg_charge_refunds r where r.charge_id = c.id and r.status <> 'failed'), 0))::int else 0 end as "porDevolver"
+              case when c.status in ('captured', 'partially_refunded') then greatest(0, c.amount_cents - coalesce((select sum(r.amount_cents) from leg_charge_refunds r where r.charge_id = c.id and r.status not in ('failed', 'rejected')), 0))::int else 0 end as "porDevolver"
          from leg_charges c left join delivery_drivers d on d.user_id = c.driver_user and d.kind = 'independent' where c.leg_id = any($1::bigint[]) order by c.leg_id, c.id`, [ids]),
     llamadasDeTramos(s, ids),
     // 9w-12h3 · La evidencia: una consulta para todos los tramos (con su tope por tramo: son 4 clases como mucho, una por tramo y clase).

@@ -34,13 +34,17 @@ export async function envioCancelar(numero: string, motivo: string, devolver: st
       : E2(` Se le devolvieron ${money(d.centavos)} al cliente.`, ` ${money(d.centavos)} was refunded to the customer.`))
     : "";
   const cobros = r.capturados ? E2(` Hay ${r.capturados === 1 ? "1 cobro ya capturado" : `${r.capturados} cobros ya capturados`}: se devuelven con «Devolver al cliente».`, ` ${r.capturados === 1 ? "1 charge was already captured" : `${r.capturados} charges were already captured`}: refund ${r.capturados === 1 ? "it" : "them"} with “Refund the customer”.`) : "";
+  // 9w-12r1 · Lo que pasa lo que se devuelve sin segunda firma queda por aprobar: no sale hasta que otra persona del equipo lo apruebe.
+  const firma = d && d.porAprobar ? E2(` ${money(d.centavosPorAprobar)} queda${d.porAprobar === 1 ? "" : "n"} por aprobar: pasa lo que se devuelve sin segunda firma y no sale hasta que otra persona del equipo lo apruebe (Transacciones › Devoluciones por aprobar).`,
+    ` ${money(d.centavosPorAprobar)} is waiting for approval: it is over what can be refunded without a second signature and nothing goes out until another team member approves it (Transactions › Refunds to approve).`) : "";
   const suelto = r.quedan ? E2(" Lo retenido todavía no se soltó del todo: el sistema lo vuelve a intentar solo.", " The held money is not fully released yet: the system retries on its own.") : "";
   const base = d && d.centavos > 0 ? E2("Cancelado y devuelto. Quedó en la auditoría.", "Canceled and refunded. It’s in the audit log.")
+    : d && d.porAprobar ? E2("Cancelado. La devolución espera una segunda firma. Quedó en la auditoría.", "Canceled. The refund is waiting for a second signature. It’s in the audit log.")
     // 9w-12p2 · Pidió devolver y no quedaba nada: otra persona ya lo devolvió (o va en camino) mientras tanto.
     : d && !r.capturados ? E2("Cancelado. Lo cobrado ya estaba devuelto o va en camino: no se devolvió nada más. Quedó en la auditoría.", "Canceled. What was charged was already refunded or is on its way: nothing more was refunded. It’s in the audit log.")
     : r.capturados ? E2("Cancelado. Lo retenido se suelta. Quedó en la auditoría.", "Canceled. Held money is released. It’s in the audit log.")
     : E2("Cancelado. No se cobró nada y lo retenido se suelta. Quedó en la auditoría.", "Canceled. Nothing was charged and held money is released. It’s in the audit log.");
-  return { ok: true, mensaje: base + devuelto + cobros + suelto };
+  return { ok: true, mensaje: base + devuelto + firma + cobros + suelto };
 }
 
 /* «Volver a buscar» un tramo que nadie tomó: otra vez «buscando», con su primera ronda. */

@@ -24,18 +24,35 @@ type Bi = { es: string; en: string };
 export type { T4 };
 type Res = { ok: true; msg: string } | { ok: false; msg: string };
 import { usd as money } from "./dinero-comun";
-const REF = /^(subscription_charges|offsession_charges|event_settlements|hold_renewals|refunds|event_settlement_reversals|gateway_refunds|sponsorship_refunds):(\d{1,18})$/;
+const REF = /^(subscription_charges|offsession_charges|event_settlements|hold_renewals|refunds|event_settlement_reversals|gateway_refunds|sponsorship_refunds|leg_charge_refunds|driver_payout_reversals):(\d{1,18})$/;
 /* 9t7 · Lo que se elige puede ser una devolución (re_…) o una reversión (trr_…) cuando la intención devuelve dinero. */
 const STRIPE_ID = /^(pi|tr|re|trr|pyr)_[A-Za-z0-9_]{3,200}$/;
 /* 9t7 · Las intenciones que DEVUELVEN dinero (una devolución de un cobro, una reversión al organizador, la devolución de lo que sobró): con varias en Stripe
    solo se elige cuál vale; lo que salió de más no se deshace con otra devolución (queda en la auditoría). La base lo impone (gateway_reviews_devolucion_solo_vale). */
 /* 9t8 · Y la devolución de lo no usado de un patrocinio (sponsorship_refunds). */
-const DEVUELVE = (t: T4) => t === "refunds" || t === "event_settlement_reversals" || t === "gateway_refunds" || t === "sponsorship_refunds";
+const DEVUELVE = (t: T4) => t === "refunds" || t === "event_settlement_reversals" || t === "gateway_refunds" || t === "sponsorship_refunds" || t === "leg_charge_refunds" || t === "driver_payout_reversals";
+/* 9w-12r1 (0310) · El dinero del repartidor que devuelve: la devolución de un tramo y la reversión de un pago fallido (decidirRepartidor). */
+const DEL_REPARTIDOR = (t: T4): t is "leg_charge_refunds" | "driver_payout_reversals" => t === "leg_charge_refunds" || t === "driver_payout_reversals";
 
 /* La intención detrás de la alerta, con lo que hace falta para decidir. Cuatro consultas fijas (nunca el nombre de la tabla en el texto). */
 type Int = { t: T4; id: string; vivo: boolean; vieja: boolean; monto: number; ciudad: string | null; negocio: string | null; grupo?: string; plataforma: boolean; periodoCobrado: boolean;
   medio?: "refund" | "reversal"; objeto?: string };
 async function intencionDe(t: T4, id: string): Promise<Int | null> {
+  // 9w-12r1 · La devolución de un tramo (viva: en camino y sin resolver a mano; el negocio, el del envío) y la reversión de un pago fallido (viva también
+  // fallida: lo retenido sigue esperando; una fallida no se vuelve a mandar, así que no espera la ventana de la llave).
+  if (t === "leg_charge_refunds") {
+    const r = (await db().query<{ vivo: boolean; vieja: boolean; monto: number; ciudad: string | null; negocio: string | null; pi: string }>(
+      `select z.status = 'pending' and z.manual_at is null as vivo, coalesce(z.key_from, z.created_at) <= now() - make_interval(hours => $2::int) as vieja, z.amount_cents as monto,
+              z.city_id as ciudad, sh.business_id as negocio, c.pi from leg_charge_refunds z join leg_charges c on c.id = z.charge_id
+         left join delivery_legs l on l.id = c.leg_id left join shipments sh on sh.operation_id = l.operation_id where z.id = $1::bigint`, [id, HORAS_LLAVE])).rows[0];
+    return r ? { t, id, vivo: r.vivo, vieja: r.vieja, monto: r.monto, ciudad: r.ciudad, negocio: r.negocio, plataforma: true, periodoCobrado: false, medio: "refund", objeto: r.pi } : null;
+  }
+  if (t === "driver_payout_reversals") {
+    const r = (await db().query<{ vivo: boolean; vieja: boolean; monto: number; ciudad: string | null; tr: string }>(
+      `select z.status in ('pending', 'failed') and z.manual_at is null as vivo, z.status = 'failed' or coalesce(z.key_from, z.created_at) <= now() - make_interval(hours => $2::int) as vieja,
+              z.amount_cents as monto, z.city_id as ciudad, z.transfer_id as tr from driver_payout_reversals z where z.id = $1::bigint`, [id, HORAS_LLAVE])).rows[0];
+    return r ? { t, id, vivo: r.vivo, vieja: r.vieja, monto: r.monto, ciudad: r.ciudad, negocio: null, plataforma: true, periodoCobrado: false, medio: "reversal", objeto: r.tr } : null;
+  }
   // 9t7 · Una devolución de un cobro, una reversión al organizador o la devolución de lo que sobró: viva si sigue en camino sin resolver a mano; vieja pasada
   // su llave (la que vale: key_from si volvió a valer).
   if (t === "refunds") {
@@ -120,6 +137,7 @@ export async function decidirRevision(s: Staff, alerta: string, eleccion: string
     return { ok: false, msg: eleccion === "ninguno" ? "Aquí no se puede dejar sin ninguno." : !det.hallados.some((h) => h.id === eleccion) ? "Ese no está entre lo que Stripe tiene para esta intención." : "Ese no vale: no salió, o su monto no es el de la intención." };
   }
   const elegido = eleccion === "ninguno" ? null : eleccion;
+  if (DEL_REPARTIDOR(t)) return decidirRepartidor(s, { alerta, ciudad: a.city, sujeto: a.sujeto }, t, id, x, elegido!, n, resultado, det, E2);
   // Lo que sobra: lo hallado que salió y no es el elegido. De un cobro se devuelve; de una transferencia se revierte; de una retención se suelta.
   const sobra = det.hallados.filter((h) => h.estado === "hecho" && h.id !== elegido);
   // 9t7 · Una devolución (o reversión) de más no se devuelve con otra: se nombra en la auditoría y en el mensaje, y nada más.
@@ -462,4 +480,59 @@ export async function barrerReversionesVarios(): Promise<number> {
   let n = 0;
   await (await import("./barrido-uno")).cadaUno("reversionesVarios", L, (x) => `reversion ${x.id}`, async (x) => { if ((await ejecutarReversionVarios(x.id)) === "done") n++; });
   return n;
+}
+
+/* ════════════════════ 9w-12r1 · «Elegir cuál vale» del dinero del repartidor (0310) ════════════════════
+   LAUNCH «Con "varias" en Stripe y una ya hecha, la reversión o devolución del dinero del repartidor queda retenida sin salida (9w-12p2)». La devolución de un
+   tramo o la reversión de un pago fallido con VARIAS en Stripe y una hecha no se resuelven a mano (el dinero se contaría dos veces: 0307) ni se cerraban solas.
+   Aquí, con lo que Stripe dijo en la consulta que el SERVIDOR acaba de hacer (decidirRevision, nunca lo que mande la pantalla), una persona del equipo elige
+   cuál vale (solo «vale»: devuelven dinero; lo que salió de más no se deshace con otra, queda en la auditoría para verlo con la persona). En UNA transacción,
+   con la intención bloqueada: la decisión (gateway_reviews, una vez por intención: la base lo impone), la intención hecha con ESE id (la devolución suma al
+   cobro; la reversión ata el pago y suelta lo retenido del repartidor, una sola vez: la misma sentencia solo pasa de pendiente o fallida a hecha), la
+   auditoría y la nota que cierra la alerta. La base no deja cerrarla con otro id mientras la última consulta diga «varios» (dinero_varios_solo_con_revision).
+   Dos personas a la vez: la segunda espera el candado y encuentra la intención cerrada («Ya lo decidió otra persona»). Guardián variasRepartidorEligeCualVale. */
+async function decidirRepartidor(s: Staff, a: { alerta: string; ciudad: string | null; sujeto: string }, t: "leg_charge_refunds" | "driver_payout_reversals", id: string, x: Int, elegido: string, n: string,
+  resultado: string, det: import("./consulta-pasarela").Detalle, E2: (a: string, b: string) => string): Promise<Res> {
+  const sobra = det.hallados.filter((h) => h.estado === "hecho" && h.id !== elegido);
+  const { auditar } = await import("./admin");
+  let d: { msg: string } | { ok: true };
+  try {
+    d = await tx(async (c): Promise<{ msg: string } | { ok: true }> => {
+      const r = t === "leg_charge_refunds"
+        ? (await c.query<{ tramo: string | null }>(`select k.leg_id::text as tramo from leg_charge_refunds z join leg_charges k on k.id = z.charge_id where z.id = $1::bigint and z.status = 'pending' and z.manual_at is null for update of z`, [id])).rows[0]
+        : (await c.query<{ pago: string }>(`select payout_id::text as pago from driver_payout_reversals where id = $1::bigint and status in ('pending', 'failed') and manual_at is null for update`, [id])).rows[0];
+      if (!r) return { msg: (await c.query(`select 1 from gateway_reviews where subject_kind = $1 and subject_id = $2::bigint`, [t, id])).rowCount ? "Ya lo decidió otra persona del equipo." : "Ya no está en camino: se cerró." };
+      const rv = (await c.query<{ id: string }>(
+        `insert into gateway_reviews (subject_kind, subject_id, alert_id, check_id, decision, stripe_id, amount_cents, staff_id, note, city_id)
+         values ($1, $2::bigint, $3::bigint, $4::bigint, 'vale', $5, $6, $7::uuid, $8, (select id from cities where id = $9::text))
+         on conflict (subject_kind, subject_id) do nothing returning id::text`, [t, id, a.alerta, det.check, elegido, x.monto, s.id, n, x.ciudad])).rows[0];
+      if (!rv) return { msg: "Ya lo decidió otra persona del equipo." };
+      if (t === "leg_charge_refunds") {
+        await c.query(`update leg_charge_refunds set status = 'done', stripe_refund_id = $2, last_error = null where id = $1::bigint and status = 'pending' and manual_at is null`, [id, elegido]);
+        await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('system', null, 'repartidor.devolucion_hecha', 'leg_charge', $1, $2, $3::jsonb)`,
+          [(r as { tramo: string | null }).tramo, x.ciudad, JSON.stringify({ devolucion: id, monto: money(x.monto), refund: elegido, intencion: `leg_charge_refunds:${id}`, revision: rv.id })]);
+      } else {
+        await c.query(`update driver_payout_reversals set status = 'done', stripe_reversal_id = $2, last_error = null where id = $1::bigint and status in ('pending', 'failed') and manual_at is null`, [id, elegido]);
+        await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('system', null, 'repartidor.pago_revertido', 'driver_payout', $1, $2, $3::jsonb)`,
+          [(r as { pago: string }).pago, x.ciudad, JSON.stringify({ monto: money(x.monto), reversion: elegido, intencion: `driver_payout_reversals:${id}`, revision: rv.id })]);
+      }
+      await auditar(c, { actor: s.id, action: "dinero.alerta.decidir", targetKind: "money_alert", targetId: a.alerta, city: a.ciudad, reason: n,
+        after: { intencion: a.sujeto, decision: `vale ${elegido}`, stripe_dijo: resultado, hallados: det.hallados.map((h) => `${h.id} ${money(h.centavos)} ${h.estado}`),
+          salio_de_mas: sobra.map((h) => `${h.id} ${money(h.centavos)}`), consulta: det.check } });
+      await (await import("./dinero-alertas")).notaEnTx(c, a.alerta, s.id, n);
+      return { ok: true };
+    });
+  } catch (e) {
+    if (/unique|duplicate/i.test(String((e as Error)?.message))) return { ok: false, msg: E2("Ese id de Stripe ya cerró otra intención: míralo en Stripe.", "That Stripe id already closed another intent: check it in Stripe.") };
+    throw e;
+  }
+  if (!("ok" in d)) return { ok: false, msg: d.msg };
+  // La alerta hermana («sin respuesta») se cierra sola: la intención ya está hecha.
+  const K = await import("./consulta-pasarela");
+  await K.cerrarAlertaSola(t === "leg_charge_refunds" ? "refund_stuck" : "transfer_reversal_stuck", `${t}:${id}`, { es: `Cerrada sola: el equipo eligió cuál vale (${elegido}).`, en: `Closed by itself: the team chose which one counts (${elegido}).` }).catch(() => false);
+  const de = sobra.length ? E2(` Salió de más en Stripe: ${sobra.map((h) => `${h.id} ${money(h.centavos)}`).join(", ")} (no se deshace desde aquí; míralo con ${t === "leg_charge_refunds" ? "quien pagó" : "el repartidor"}).`,
+    ` Stripe has extra: ${sobra.map((h) => `${h.id} ${money(h.centavos)}`).join(", ")} (not undone from here; sort it out with ${t === "leg_charge_refunds" ? "the payer" : "the driver"}).`) : "";
+  return { ok: true, msg: (t === "leg_charge_refunds"
+    ? E2(`Decidido: vale ${elegido}; la devolución quedó hecha con esa, una vez.`, `Decided: ${elegido} counts; the refund is done with it, once.`)
+    : E2(`Decidido: vale ${elegido}; la reversión quedó hecha con esa y lo retenido del repartidor se soltó, una vez.`, `Decided: ${elegido} counts; the reversal is done with it and the driver’s held money was released, once.`)) + de + E2(" Quedó en la auditoría.", " It’s in the audit log.") };
 }

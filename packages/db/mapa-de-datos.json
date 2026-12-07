@@ -135,7 +135,7 @@
     "masked_call_unknowns": { "reglas": [ { "col": "caller_hash", "accion": "guardar", "porque": "vence", "telefono": true, "fusion": "no" } ] },
     "driver_stripe_accounts": {"equipo": ["paused_by"], "reglas": [{"col": "user_id", "accion": "guardar", "porque": "dinero", "fusion": "no"}]},
     "leg_charges": {"reglas": [{"col": "payer_user", "accion": "seudonimizar", "porque": "dinero", "exporta": "cobros_de_envios", "fusion": "no"}, {"col": "driver_user", "accion": "guardar", "porque": "dinero", "fusion": "no"}]},
-    "leg_charge_refunds": {"equipo": ["created_by", "manual_by"]},
+    "leg_charge_refunds": {"equipo": ["created_by", "manual_by", "second_by"]},
     "driver_payout_reversals": {"equipo": ["manual_by"]},
     "driver_payout_extra_reversals": {"equipo": ["staff_id"]},
     "driver_payouts": {"reglas": [{"col": "user_id", "accion": "guardar", "porque": "ley", "exporta": "pagos_de_repartidor", "fusion": "no"}, {"col": "requested_by", "accion": "guardar", "porque": "dinero", "fusion": "no"}]},

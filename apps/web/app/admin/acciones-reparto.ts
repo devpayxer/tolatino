@@ -6,7 +6,7 @@
 import { revalidatePath } from "next/cache";
 import { staff } from "@/lib/admin";
 import { PASOS_QUITABLES } from "@/lib/admin-reparto-9w";
-import { asientoDelEquipo, decidirAjuste, devolverTramo } from "@/lib/repartidor-dinero";
+import { asientoDelEquipo, decidirAjuste, decidirDevolucionFirma, devolverTramo } from "@/lib/repartidor-dinero";
 import { reasignarTramo } from "@/lib/repartidor-ofertas";
 import { revocarLinkEquipo } from "@/lib/reparto-links-admin";
 import { decidirAntecedentes, enlaceDocumento, revisarDocumento, RECHAZOS, type Rechazo } from "@/lib/repartidor-papeles";
@@ -36,7 +36,26 @@ export async function repDevolver(cobro: string, monto: string, motivo: string, 
   const r = await devolverTramo(s, String(cobro), centavos(monto), String(motivo ?? ""), String(llave ?? ""));
   if (!r.ok) return no(es ? r.msg.es : r.msg.en);
   listo();
+  // 9w-12r1 · Pasa lo que se devuelve sin segunda firma (0310): queda por aprobar, no sale todavía.
+  if (r.porAprobar) return { ok: true, mensaje: E2("Queda por aprobar: pasa lo que se devuelve sin segunda firma y no sale hasta que otra persona del equipo la apruebe (Transacciones › Devoluciones por aprobar). Quedó en la auditoría.",
+    "Waiting for approval: it is over what can be refunded without a second signature and nothing goes out until another team member approves it (Transactions › Refunds to approve). It’s in the audit log.") };
   return { ok: true, mensaje: E2("Devuelto al cliente. Quedó en la auditoría.", "Refunded to the customer. It’s in the audit log.") };
+}
+
+/* 9w-12r1 · Aprobar o rechazar una devolución por aprobar (segunda firma, 0310): «Transacciones › aprobar», otra persona del equipo, con nota. La función lo
+   vuelve a exigir todo con la devolución bloqueada (decidirDevolucionFirma) y la base también (devolucion_firma_puede). */
+export async function repDevolucionDecidir(id: string, aprobar: boolean, nota: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no devuelve dinero.", "Your role does not refund money."));
+  if (!ID.test(String(id ?? ""))) return no(E2("Esa devolución ya no está.", "That refund is no longer there."));
+  const r = await decidirDevolucionFirma(s, String(id), aprobar === true, String(nota ?? ""));
+  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  listo();
+  if (aprobar !== true) return { ok: true, mensaje: E2("Rechazada: no sale. Quedó en la auditoría.", "Rejected: it doesn’t go out. It’s in the audit log.") };
+  return { ok: true, mensaje: r.st === "done" ? E2("Aprobada y devuelta al cliente. Quedó en la auditoría.", "Approved and refunded to the customer. It’s in the audit log.")
+    : r.st === "failed" ? E2("Aprobada, pero Stripe no aceptó la devolución. El equipo de dinero ya lo sabe.", "Approved, but Stripe did not accept the refund. The money team already knows.")
+    : E2("Aprobada. La devolución va en camino; si Stripe no contesta, la volvemos a intentar solos.", "Approved. The refund is on its way; if Stripe does not answer, we will try again on our own.") };
 }
 
 /* Un ajuste (+ o −) en el libro de un repartidor, con su nota. Nunca deja el saldo bajo cero. */

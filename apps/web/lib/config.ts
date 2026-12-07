@@ -143,6 +143,8 @@ export type ClaveConfig =
   | "link_ip_fallos_hora" | "link_ip_acciones_min" | "reparto_ajuste_vence_dias"
   // 9w-12l1 · el tope de «Intentar de nuevo» y «Programarlo» (nadie lo tomó) por Mandao y por persona al día (0299; lo cuenta la base: mandao_otra_vez_anotar)
   | "mandao_otra_vez_pedido" | "mandao_otra_vez_persona_dia"
+  // 9w-12r1 · lo que el equipo devuelve de un mismo envío sin segunda firma (0310; lo impone la base: leg_charge_refunds_antes)
+  | "reparto_devolucion_firma_cents"
   // 9w-12k1 · el tope de «Confirmar» por link al día (0297; lo cuenta la base: link_confirmar_pasa)
   | "link_confirmar_dia";
 

@@ -72,9 +72,12 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
   reversión): si se cerrara así, lo del pago quedaría retenido para siempre sin que nadie lo viera. Se cierra sola cuando Stripe confirma la reversión, o con
   **«Resolver a mano»** si el dinero volvió por fuera. «Me hago cargo» sí se puede. Las que se habían marcado «Resuelta» así antes de este arreglo volvieron a
   abrirse solas.
-- **Si Stripe tiene más de una reversión para ese pago** llega además la alerta «Lo que dijo Stripe no se cierra solo». Para el dinero de un repartidor no hay
-  «Elegir cuál vale»: quien lo miró en Stripe usa **«Resolver a mano»** desde cualquiera de las dos alertas (con su nota; nunca sobre su propio dinero), y la
-  otra se cierra sola.
+- **Si Stripe tiene más de una reversión para ese pago** (o más de una devolución para la devolución de un tramo) llega además la alerta «Lo que dijo
+  Stripe no se cierra solo». Si una ya salió, **«Elegir cuál vale»** (en esa alerta, aquí en Esperan a Stripe o en Planes › Ingresos; con nota, nunca sobre
+  tu propio dinero): el servidor le vuelve a preguntar a Stripe, la elegida queda como la hecha **una sola vez** (una reversión suelta lo retenido del
+  repartidor) y la alerta «sin respuesta» se cierra sola. Si dos personas deciden a la vez, decide una; la otra lee «Ya lo decidió otra persona del equipo».
+  Lo que salió de más en Stripe no se deshace desde aquí: queda en la auditoría y se arregla con quien pagó o con el repartidor. «Resolver a mano» solo si
+  TODAS las de Stripe fallaron.
 - **Un tramo se cancela con su viaje ya cobrado** (después de «Recogí»): ese dinero no va solo al libro del repartidor. Llega la alerta **«Lo que dijo
   Stripe no se cierra solo»** (tramo cancelado), una vez por cobro: decide si se le paga (ajuste) o se le devuelve al cliente.
 - **Lo capturado que no llega al libro:** el barrido lo asienta solo; lo que falló vuelve a intentarse pasados 30 minutos, lo más viejo primero. Su alerta
@@ -116,6 +119,12 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
 - Con «Transacciones: aprobar», cada fila trae **Preguntar a Stripe ahora** y **Resolver a mano** solo cuando el servidor los ofrece (los mismos de
   Planes › Ingresos, con nota obligatoria). Sin ese permiso se ve la lista con un candado.
 - Sin nada pendiente dice «Nada espera a Stripe».
+- **Devoluciones grandes con segunda firma:** lo que el equipo devuelve de un mismo envío (todos sus tramos) sin segunda firma no pasa de Configuración ›
+  Repartidor › «devolución sin segunda firma, por envío» ($150 de fábrica). Lo que lo pasa («Devolver al cliente» o «Cancelar y devolver») queda **por
+  aprobar** y no se toca Stripe; la acción entera espera (no a medias); el envío se cancela igual y al cliente se le dice que el equipo lo está revisando.
+  Llega a Transacciones › **Devoluciones por aprobar** (y un aviso al equipo de dinero). La aprueba o la rechaza, con nota, **otra persona** del equipo con
+  «Transacciones: aprobar»: nunca quien la pidió, quien pidió el envío, el repartidor, quien pagó ni alguien de su negocio (la base también lo impide).
+  Aprobada, sale a Stripe una vez; rechazada, no sale y lo cobrado se puede volver a devolver con otro motivo. Dos personas a la vez: decide una.
 - **Pagos con varias transferencias:** si al preguntarle a Stripe por un pago aparecen **varias** transferencias suyas (la llave volvió a valer y la
   primera ya había salido), el pago queda con la etiqueta **VARIAS** y no se cierra solo. Con «Transacciones: aprobar», **Revertir lo que sobra** (con
   nota obligatoria, nunca sobre tu propia cuenta) le pregunta a Stripe en ese momento: el pago sigue con la primera transferencia del monto del pago
@@ -210,9 +219,12 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
   reversal): closing it that way would leave the payout money held forever with nobody looking at it. It closes by itself when Stripe confirms the reversal,
   or with **«Resolve manually»** if the money came back another way. «I'll take it» is still allowed. The ones marked «Resolved» that way before this fix
   reopened on their own.
-- **If Stripe has more than one reversal for that payout**, the «What Stripe said doesn't close by itself» alert also arrives. A driver's money has no «Choose
-  which one counts»: whoever checked it in Stripe uses **«Resolve manually»** from either alert (with a note; never on their own money), and the other one
-  closes by itself.
+- **If Stripe has more than one reversal for that payout** (or more than one refund for a leg refund), the «What Stripe said doesn't close by itself» alert
+  also arrives. If one went out, **«Choose which counts»** (on that alert, here in Waiting on Stripe or in Plans › Revenue; with a note, never on your own
+  money): the server asks Stripe again, the chosen one becomes the done one **only once** (a reversal releases the driver's held money) and the «no answer»
+  alert closes by itself. If two people decide at the same time, one decides; the other reads «Another team member already decided it». What went out in
+  excess in Stripe is not undone from here: it stays in the audit log and is sorted out with the payer or the driver. «Resolve manually» only if ALL of
+  Stripe's failed.
 - **A leg is canceled with its trip already charged** (after «Picked up»): that money does not go to the driver's ledger on its own. The **«What Stripe
   said doesn't close by itself»** alert arrives (canceled leg), once per charge: decide whether to pay the driver (adjustment) or refund the customer.
 - **Captured money that does not reach the ledger:** the sweep posts it on its own; what failed is retried after 30 minutes, oldest first. Its alert
@@ -254,6 +266,13 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
 - With «Transactions: approve», each row has **Ask Stripe now** and **Resolve manually** only when the server offers them (the same as in Plans ›
   Revenue, with a required note). Without that permission the list shows with a lock.
 - With nothing pending it says «Nothing is waiting on Stripe».
+- **Large refunds with a second signature:** what the team refunds from one delivery (all its legs) without a second signature stays within Settings ›
+  Driver › «refund without a second signature, per delivery» ($150 by default). Anything above it («Refund the customer» or «Cancel and refund») waits **for
+  approval** and Stripe is not touched; the whole action waits (not half of it); the delivery is still canceled and the customer is told the team is
+  reviewing it. It lands in Transactions › **Refunds to approve** (and the money team is notified). **Another person** on the team with «Transactions:
+  approve» approves or rejects it with a note: never whoever requested it, whoever requested the delivery, the driver, the payer or someone from its business
+  (the database enforces it too). Approved, it goes to Stripe once; rejected, nothing goes out and the charge can be refunded again with another reason. Two
+  people at once: one decides.
 - **Payouts with several transfers:** if asking Stripe about a payout finds **several** of its transfers (the key became valid again and the first had
   already gone out), the payout shows the **SEVERAL** tag and does not close by itself. With «Transactions: approve», **Reverse the extra** (with a
   required note, never on your own account) asks Stripe at that moment: the payout keeps the first transfer for the payout's amount on its way to the

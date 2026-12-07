@@ -381,12 +381,15 @@ export async function cobrarAlRepartidor(x: { tramo: string | number; clase: "ca
    bloqueado (for update), de una ciudad del rol, ni de su persona (quien pidió, quien lo lleva o a quien se le cobró) ni de su negocio; la fila con su llave
    (la misma llave = la misma devolución) y su auditoría (repartidor.devolver_tramo, solo inserción). `centavos: "resto"`: lo que falta por devolver lo
    decide aquí el servidor, con el cobro bloqueado (lo cobrado menos lo devuelto o en camino; una fallida no cuenta); nada que devolver = null. La base
-   vuelve a imponer que nunca pase de lo cobrado (leg_charge_refunds_antes). */
+   vuelve a imponer que nunca pase de lo cobrado (leg_charge_refunds_antes).
+   9w-12r1 · Y la segunda firma (0310): si lo devuelto por el equipo del envío sin segunda firma pasa de reparto_devolucion_firma_cents, la BASE la deja
+   «por aprobar» ('awaiting'; también las de esta misma transacción que todavía no salieron). Quien llama la lee después de su transacción y no la manda:
+   la aprueba otra persona (decidirDevolucionFirma). Una rechazada no cuenta en lo devuelto. */
 export async function intencionDevolucionTramo(c: PoolClient, s: Staff, cobro: string, centavos: number | "resto", m: string, idem: string): Promise<{ id: string; pi: string; estado: string; ciudad: string; monto: number } | No | null> {
   if (!s.puede("tx", "aprobar")) return no("No tienes permiso para devolver dinero.", "You do not have permission to refund money.");
   const t = (await c.query<{ ciudad: string; pide: string | null; usuario: string | null; cobra: string | null; negocio: string | null; estado: string; resto: number }>(
     `select c.city_id as ciudad, sh.requested_by::text as pide, dr.user_id::text as usuario, c.driver_user::text as cobra, sh.business_id as negocio, c.status as estado,
-            c.amount_cents - coalesce((select sum(r.amount_cents) from leg_charge_refunds r where r.charge_id = c.id and r.status <> 'failed'), 0)::int as resto
+            c.amount_cents - coalesce((select sum(r.amount_cents) from leg_charge_refunds r where r.charge_id = c.id and r.status not in ('failed', 'rejected')), 0)::int as resto
        from leg_charges c left join delivery_legs l on l.id = c.leg_id left join shipments sh on sh.operation_id = l.operation_id
        left join delivery_drivers dr on dr.id = l.driver_id and (dr.business_id is not null or dr.kind = 'independent')
       where c.id = $1::bigint for update of c`, [cobro])).rows[0];
@@ -413,12 +416,12 @@ export async function intencionDevolucionTramo(c: PoolClient, s: Staff, cobro: s
    5 dic (9w-12d; revisión de Opus a 9w-9b) · La ciudad del rol y «lo suyo» los mira la función POR SÍ MISMA (antes solo la acción repDevolver): con el
    cobro bloqueado (for update), el cobro tiene que ser de una ciudad del rol, y quien devuelve no puede ser quien pidió el viaje o quien lo lleva
    (esSuPersona) ni del negocio del viaje (esSuNegocio). Cualquier otra entrada que la llame queda igual de cubierta. Al revés: alreves9w12d. */
-export async function devolverTramo(s: Staff, cobro: string, centavos: number, motivo: string, llave: string): Promise<{ ok: true } | No> {
+export async function devolverTramo(s: Staff, cobro: string, centavos: number, motivo: string, llave: string): Promise<{ ok: true; porAprobar?: boolean } | No> {
   if (!s.puede("tx", "aprobar")) return no("No tienes permiso para devolver dinero.", "You do not have permission to refund money.");
   const m = String(motivo ?? "").replace(/\s+/g, " ").trim();
   if (m.length < 3 || m.length > 200) return no("Escribe el motivo (de 3 a 200 letras).", "Write the reason (3 to 200 characters).");
   if (!ID.test(cobro) || !Number.isInteger(centavos) || centavos < 1 || !/^[A-Za-z0-9_-]{3,120}$/.test(llave)) return no("Revisa el monto.", "Check the amount.");
-  let d: { id: string; pi: string; estado: string; ciudad: string } | No;
+  let d: { id: string; pi: string; estado: string; ciudad: string; monto: number } | No;
   try {
     d = await tx(async (c) => {
       const x = await intencionDevolucionTramo(c, s, cobro, centavos, m, `dev-${llave}`);
@@ -431,8 +434,12 @@ export async function devolverTramo(s: Staff, cobro: string, centavos: number, m
   }
   if ("ok" in d) return d;
   if (d.estado === "done") return { ok: true };
+  // 9w-12r1 · Pasa del umbral sin segunda firma: no sale; espera a otra persona del equipo (la misma llave otra vez dice lo mismo, sin otro aviso).
+  if (d.estado === "awaiting") { await avisarDevolucionPorAprobar(s.id, d.ciudad, d.monto).catch(() => undefined); return { ok: true, porAprobar: true }; }
+  if (d.estado === "rejected") return no("Esa devolución ya se pidió y otra persona del equipo la rechazó: no salió.", "That refund was already requested and another team member rejected it: it did not go out.");
   const e = await ejecutarDevolucionTramo(d.id);
   if (e === "done") return { ok: true };
+  if (e === "awaiting") return { ok: true, porAprobar: true };
   return e === "pending" ? no("La devolución va en camino. Si Stripe no contesta, la volvemos a intentar solos.", "The refund is on its way. If Stripe does not answer, we will try again on our own.")
     : no("Stripe no aceptó la devolución. El equipo de dinero ya lo sabe.", "Stripe did not accept the refund. The money team already knows.");
 }
@@ -441,12 +448,13 @@ export async function devolverTramo(s: Staff, cobro: string, centavos: number, m
    sentencia; la llave de la fila mientras Stripe la recuerda (HORAS_LLAVE_STRIPE). done: salió (ahora o antes); pending: en camino (sin respuesta, o
    pasada la llave: alerta refund_stuck y la consulta por su dato, resolverDevolucionTramo; «Resolver a mano» desde su alerta, 9w-12); failed:
    Stripe dijo que no (alerta). Una resuelta a mano nunca se vuelve a mandar. Lo llaman devolverTramo y el barrido. */
-type Dv = { id: string; st: "pending" | "done" | "failed"; mano: boolean; amt: number; idem: string; kn: number; pi: string; vieja: boolean; n: number; city: string; tramo: string; gref: string | null };
+type Dv = { id: string; st: "pending" | "done" | "failed" | "awaiting" | "rejected"; mano: boolean; amt: number; idem: string; kn: number; pi: string; vieja: boolean; n: number; city: string; tramo: string; gref: string | null };
 const leerDv = async (id: string) => (await db().query<Dv>(
   `select r.id::text, r.status as st, r.manual_at is not null as mano, r.amount_cents as amt, r.idem_key as idem, r.key_n as kn, c.pi, r.attempts as n, r.city_id as city, c.leg_id::text as tramo, r.gateway_ref as gref,
           coalesce(r.key_from, r.created_at) <= now() - make_interval(hours => $2::int) as vieja
      from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.id = $1::bigint`, [id, (await import("./cobros")).HORAS_LLAVE_STRIPE])).rows[0];
-export async function ejecutarDevolucionTramo(id: string): Promise<"done" | "pending" | "failed"> {
+/* 9w-12r1 · Una por aprobar (o rechazada) no se manda: se contesta su estado. */
+export async function ejecutarDevolucionTramo(id: string): Promise<"done" | "pending" | "failed" | "awaiting" | "rejected"> {
   const r = ID.test(id) ? await leerDv(id) : undefined;
   if (!r) return "failed";
   if (r.st !== "pending") return r.st;
@@ -475,7 +483,7 @@ export async function ejecutarDevolucionTramo(id: string): Promise<"done" | "pen
   return fallarDevolucionTramo(r, codigo);
 }
 /* Stripe dijo que no (al mandarla, o la consulta la halló fallida): fallida, con su alerta (una vez). */
-async function fallarDevolucionTramo(r: Dv, codigo: string): Promise<"done" | "pending" | "failed"> {
+async function fallarDevolucionTramo(r: Dv, codigo: string): Promise<"done" | "pending" | "failed" | "awaiting" | "rejected"> {
   const f = await db().query(`update leg_charge_refunds set status = 'failed', attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending' and manual_at is null`, [r.id, codigo]);
   if (f.rowCount) await (await import("./dinero-alertas")).alertar("refund_failed", `leg_charge_refunds:${r.id}`, { monto: r.amt, ciudad: r.city, detalle: {
     es: `Stripe no aceptó la devolución ${r.id} de un envío (tramo ${r.tramo}): ${codigo}. Revísala en Stripe y con quien pagó.`, en: `Stripe did not accept delivery refund ${r.id} (leg ${r.tramo}): ${codigo}. Check it in Stripe and with the payer.` } }).catch(() => undefined);
@@ -493,6 +501,62 @@ async function cerrarDevolucionTramo(r: Dv, refund: string): Promise<boolean> {
   });
   if (ok) await (await import("./dinero-alertas")).cerrarAlertaSola("refund_stuck", `leg_charge_refunds:${r.id}`, { es: `Cerrada sola: salió (${refund}).`, en: `Closed by itself: it went out (${refund}).` }).catch(() => undefined);
   return ok;
+}
+
+/* ════════════════════ 9w-12r1 · La segunda firma de una devolución grande (0310) ════════════════════
+   LAUNCH «Devolución de tramo grande sin tope con segunda firma (9w-12p2)». Lo devuelto por el equipo de un mismo envío sin segunda firma no pasa de
+   Configuración › Repartidor › reparto_devolucion_firma_cents: lo que pasa nace «por aprobar» (lo decide la base al insertarla) y no se manda a Stripe hasta
+   que OTRA persona del equipo la apruebe; si la rechaza (con nota), no sale. El patrón es el de los ajustes por aprobar (0292 · decidirAjuste): el pedido
+   bloqueado, una vez, con nota y auditoría (repartidor.devolucion_firma); la base vuelve a exigir quién puede firmar (devolucion_firma_puede: del equipo
+   activo, ni quien la pidió ni nadie del envío ni de su negocio). La cola: Super Admin › Transacciones › Devoluciones por aprobar (admin-devoluciones.ts).
+   Guardián devolucionGrandeSegundaFirma. */
+export async function avisarDevolucionPorAprobar(pidio: string, ciudad: string, centavos: number): Promise<void> {
+  try {
+    const ids = (await db().query<{ id: string }>(
+      `select m.user_id::text as id from staff_members m where m.status = 'active' and m.role in ('admin', 'finanzas') and m.user_id <> $1::uuid
+          and (cardinality(coalesce(m.cities, '{}'::text[])) = 0 or $2::text = any(m.cities))`, [pidio, ciudad])).rows.map((x) => x.id);
+    if (ids.length) await (await import("./avisos")).avisarMuchos(ids, "din_alerta",
+      { es: { que: "una devolución por aprobar", detalle: `Una devolución de ${usd(centavos)} de un envío pasa lo que se devuelve sin segunda firma: la aprueba otra persona del equipo.` },
+        en: { que: "a refund to approve", detalle: `A ${usd(centavos)} delivery refund is over what can be refunded without a second signature: another team member approves it.` } },
+      { href: "/admin/transacciones/devoluciones" });
+  } catch (e) { console.error(`[devolucion] el aviso de la devolución por aprobar no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
+}
+
+export async function decidirDevolucionFirma(s: Staff, id: string, aprobar: boolean, nota: string): Promise<{ ok: true; st: string } | No> {
+  if (!s.puede("tx", "aprobar")) return no("No tienes permiso para devolver dinero.", "You do not have permission to refund money.");
+  const m = String(nota ?? "").replace(/\s+/g, " ").trim();
+  if (m.length < 3 || m.length > 300) return no("Escribe la nota (de 3 a 300 letras).", "Write the note (3 to 300 characters).");
+  if (!ID.test(String(id))) return no("Esa devolución ya no está.", "That refund is no longer there.");
+  let r: "ok" | "decidida" | "propia" | "ciudad" | "negocio";
+  try {
+    r = await tx(async (c) => {
+      const d = (await c.query<{ st: string; ciudad: string; monto: number; cobro: string; tramo: string | null; pidio: string | null; pide: string | null; usuario: string | null; cobra: string | null; paga: string | null; negocio: string | null }>(
+        `select r.status as st, r.city_id as ciudad, r.amount_cents as monto, r.charge_id::text as cobro, c.leg_id::text as tramo, r.created_by::text as pidio, sh.requested_by::text as pide,
+                dr.user_id::text as usuario, c.driver_user::text as cobra, c.payer_user::text as paga, sh.business_id as negocio
+           from leg_charge_refunds r join leg_charges c on c.id = r.charge_id left join delivery_legs l on l.id = c.leg_id left join shipments sh on sh.operation_id = l.operation_id
+           left join delivery_drivers dr on dr.id = l.driver_id and (dr.business_id is not null or dr.kind = 'independent') where r.id = $1::bigint for update of r`, [id])).rows[0];
+      if (!d || (s.cities.length && !s.cities.includes(d.ciudad))) return "ciudad" as const;
+      if (d.st !== "awaiting") return "decidida" as const;
+      if (await esSuPersona(c, s.id, d.pidio, d.pide, d.usuario, d.cobra, d.paga)) return "propia" as const;
+      if (await esSuNegocio(c, s.id, d.negocio)) return "negocio" as const;
+      await c.query(`update leg_charge_refunds set status = $2, second_by = $3::uuid, second_note = $4 where id = $1::bigint and status = 'awaiting'`, [id, aprobar ? "pending" : "rejected", s.id, m]);
+      await auditar(c, { actor: s.id, action: "repartidor.devolucion_firma", targetKind: "leg_charge", targetId: d.cobro, city: d.ciudad,
+        before: { estado: "por aprobar", pidio: d.pidio }, after: { devolucion: id, decision: aprobar ? "aprobada" : "rechazada", monto: usd(d.monto), tramo: d.tramo }, reason: m });
+      return "ok" as const;
+    });
+  } catch (e) {
+    if (/leg_charge_refunds_firma/.test(String((e as Error)?.message))) return no("Esa devolución la aprueba otra persona del equipo (ni quien la pidió ni alguien del envío).", "Another team member approves that refund (not whoever requested it nor anyone on the delivery).");
+    return { ok: false, msg: enPalabras(e) };
+  }
+  if (r === "ciudad") return no("Esa devolución ya no está.", "That refund is no longer there.");
+  if (r === "propia") return no("Esa devolución la pediste tú, o es de un envío de tu cuenta: la aprueba otra persona del equipo.", "You requested that refund, or it belongs to a delivery of your account: another team member approves it.");
+  if (r === "negocio") return no("Ese envío es de un negocio tuyo: lo decide otra persona del equipo.", "That delivery belongs to a business of yours: another team member decides it.");
+  if (r === "decidida") {
+    const st = (await db().query<{ st: string }>(`select status as st from leg_charge_refunds where id = $1::bigint`, [id])).rows[0]?.st;
+    return no(st === "rejected" ? "Esa devolución ya la rechazó otra persona del equipo." : "Esa devolución ya la decidió otra persona del equipo.", st === "rejected" ? "Another team member already rejected that refund." : "Another team member already decided that refund.");
+  }
+  // Aprobada: a Stripe ahora, con su llave (la que no contesta la termina el barrido; la que Stripe rechaza deja su alerta).
+  return { ok: true, st: aprobar ? await ejecutarDevolucionTramo(id).catch(() => "pending" as const) : "rejected" };
 }
 
 /* ════════════════════ El saldo y los movimientos ════════════════════ */
@@ -929,7 +993,7 @@ export async function resolverPago(id: string, o: import("./consulta-pasarela").
 }
 
 /* La devolución de un tramo pasada la llave: hecha (se cierra una vez), fallida (alerta), «no llegó» (otra llave y se manda), lo demás sigue. */
-export async function resolverDevolucionTramo(id: string, o: import("./consulta-pasarela").Origen): Promise<Quedo & { st: "done" | "pending" | "failed" }> {
+export async function resolverDevolucionTramo(id: string, o: import("./consulta-pasarela").Origen): Promise<Quedo & { st: "done" | "pending" | "failed" | "awaiting" | "rejected" }> {
   const r = ID.test(id) ? await leerDv(id) : undefined;
   if (!r || r.st !== "pending" || r.mano || !r.vieja || !r.gref) return { resultado: null, quedo: "ya_no_estaba", st: r?.st ?? "failed" };
   const K = await import("./consulta-pasarela");
