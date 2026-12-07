@@ -118,6 +118,17 @@ async function parteA() {
     await baseNo(...directo(t1.id, uFijo), /tu cuenta/, 'en la base: ni quien lo lleva');
     await suelta(`update staff_members set status = 'removed' where user_id = $1::uuid`, [uFijo]);
     await baseNo(...directo(t1.id, admin, 'ab'), /motivo/, 'en la base: motivo de menos de 3 letras');
+    // A mano, sin la función: una apertura insertada directo + el UPDATE del código. La tabla vuelve a exigir la regla entera.
+    const aMano = (leg, u, m) => [`insert into delivery_leg_code_opens (leg_id, operation_id, city_id, opened_by, reason, attempts_before, locked_at)
+      select leg_id, operation_id, city_id, $2::uuid, $3, attempts, locked_at from delivery_leg_codes where leg_id = $1::bigint`, [leg, u, m]];
+    const reiniciar = (leg) => [`update delivery_leg_codes set attempts = 0, locked_at = null where leg_id = $1::bigint`, [leg]];
+    await baseNo(...aMano(t1.id, deOtraCiudad, 'Apertura a mano de otra ciudad'), /ese tramo no existe/, 'a mano: un Admin de otra ciudad no inserta la apertura');
+    await suelta(`insert into staff_members (user_id, role, cities, status) values ($1::uuid, 'admin', '{}', 'active') on conflict (user_id) do update set role = 'admin', status = 'active'`, [uFijo]);
+    await baseNo(...aMano(t1.id, uFijo, 'Apertura a mano de quien lo lleva'), /tu cuenta/, 'a mano: quien lleva el tramo (aunque sea Admin) tampoco');
+    await suelta(`update staff_members set status = 'removed' where user_id = $1::uuid`, [uFijo]);
+    await baseNo(...aMano(t1.id, otraAdmin, 'ab'), /motivo/, 'a mano: sin motivo (menos de 3 letras), tampoco');
+    await baseNo(...aMano(t1.id, otraAdmin, '  Motivo con   espacios  '), /el motivo va limpio/, 'a mano: un motivo sin limpiar, tampoco');
+    await baseNo(...reiniciar(t1.id), /bloqueado \(lo abre el equipo/, 'y sin apertura válida, el UPDATE del código sigue rechazado');
     ok((await abiertos()) === n0 && AV.length === 0, 'ninguna de esas dejó una apertura ni un aviso');
 
     console.log('\n3. Abrirlo bien');
@@ -166,6 +177,10 @@ async function parteA() {
     const e2b = (await AD.envioDe(S, t2.numero)).tramos[0];
     ok(e2b.codigoBloqueado === false && e2b.puedeAbrirCodigo === false, 'y el detalle, de vuelta, ya no dice «bloqueado» ni ofrece abrir');
     await baseNo(...directo(t2.id, admin, 'Ya va de vuelta'), /no está en la entrega/, 'ni directo en la base');
+    const t2b = await v1(`select attempts from delivery_leg_codes where leg_id = $1::bigint`, [t2.id]);
+    await baseNo(`insert into delivery_leg_code_opens (leg_id, operation_id, city_id, opened_by, reason, attempts_before, locked_at)
+      select leg_id, operation_id, city_id, $2::uuid, 'Apertura a mano de vuelta', attempts, locked_at from delivery_leg_codes where leg_id = $1::bigint`, [t2.id, otraAdmin], /no está en la entrega/, `ni a mano, fuera de la entrega (${t2b.attempts} intentos)`);
+    await baseNo(`update delivery_leg_codes set attempts = 0, locked_at = null where leg_id = $1::bigint`, [t2.id], /bloqueado \(lo abre el equipo/, 'ni el UPDATE del código de un tramo de vuelta');
     ok((await abiertos()) === n0 + 2, 'y no dejó apertura');
   } finally { await X.cerrar(); }
 }
