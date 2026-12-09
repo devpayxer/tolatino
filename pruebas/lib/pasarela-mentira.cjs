@@ -32,6 +32,6 @@ function modosDelSandbox() {
     '../db': { db: no, tx: no }, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': { llaveYa: () => null, llave: async () => null },
     './stripe': { ErrorStripe: class extends Error {}, stripe: no, stripeArchivo: no }, '../tiendas/revision': { pagoBloqueado: async () => null },
   }).pasarela;
-  return { modoDe: real.modoDe, haySimulador: real.haySimulador, cuentaUsable: real.cuentaUsable, lados: real.lados };
+  return { modoDe: real.modoDe, haySimulador: real.haySimulador, cuentaUsable: real.cuentaUsable, lados: real.lados, mismoLado: real.mismoLado, mezcla: real.mezcla };
 }
 module.exports = { completarPasarela, modosDelSandbox };

@@ -33,6 +33,8 @@ const stripeFalso = async (metodo, ruta, cuerpo) => {
   stripes.push([metodo, ruta, cuerpo]);
   if (ruta === '/v1/payment_intents') return { id: `pi_3Mc${hex()}`, status: 'requires_capture', client_secret: 'x', payment_method: { card: { brand: 'visa', last4: '4242', fingerprint: 'f' } } };
   if (ruta === '/v1/accounts') return { id: `acct_1Mc${hex()}` };
+  if (ruta === '/v1/account_links') return { url: 'https://connect.stripe.com/setup/prueba' };
+  if (/^\/v1\/payment_intents\/[^/]+\/capture$/.test(ruta)) return { status: 'succeeded', amount_received: cuerpo?.amount_to_capture ?? 0 };
   throw new ErrorStripe('red');
 };
 const llaves = { llaveYa: () => 'clave-de-prueba-de-mentira', llave: async () => 'clave-de-prueba-de-mentira' };
@@ -100,6 +102,101 @@ const fila = async (pi) => q1(`select status, captured_cents::int as cap, refund
     ok(!pc.ok && (await fila(`pi_sim_${idem}`)).cap === 2500 && stripes.length === s3, `un pi_sim_ no se cobra en producción (${pc.codigo})`);
     const TP = await CP.tarjetaDe(b);
     ok(!TP.on && TP.cuenta === null && TP.modo === 'apagado', 'tarjetaDe apaga la cuenta simulada en producción');
+
+    console.log('4 · Boletos: la tarjeta y la cuenta del organizador, del mismo lado (las dos direcciones)');
+    ok(!P.mismoLado(PM, 'acct_1McReal') && !P.mismoLado('pm_1McReal', ACCT), 'una tarjeta simulada para una cuenta real, y una real para una simulada: no se cobran (el cobro de la plataforma no se cruza con la transferencia)');
+    ok(P.mismoLado(PM, ACCT) && P.mismoLado('pm_1McReal', 'acct_1McReal'), 'del mismo lado, sí');
+    ok(!Q.mismoLado(PM, ACCT) && Q.mismoLado('pm_1McReal', 'acct_1McReal'), 'en producción, solo lo real');
+    ok(!!P.mezcla.es && !!P.mezcla.en && P.mezcla.es !== P.mezcla.en, `con su mensaje ES/EN («${P.mezcla.es}» / «${P.mezcla.en}»)`);
+
+    console.log('5 · «Esa tarjeta es tuya» con la clave: también para las simuladas');
+    {
+      const { hoyCiudad } = require('../lib/hoy-ciudad.cjs');
+      const avisosM = { avisar: async () => true, avisarMuchos: async () => undefined, avisarNegocio: async () => undefined };
+      const K5 = cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': C, './pagos/pasarela': SB, './dinero-alertas': alertas });
+      const PL = {};
+      const CF = cargar('apps/web/lib/cobro-fuera.ts', { './db': D, './avisos': avisosM, './cobros': C, './pagos/pasarela': SB, './dinero-alertas': alertas, './planes': PL, './rentas': {}, './patrocinio': {},
+        './patrocinio-evento': {}, './consulta-pasarela': K5 });
+      Object.assign(PL, cargar('apps/web/lib/planes.ts', { './dias-especiales': { cerradoElDia: () => false, diasEspeciales: async () => [] }, './fecha-local': { hoyEn: (z, d) => hoyCiudad(z, d) },
+        './db': D, './cobros': C, './pagos/pasarela': SB, './cobro-fuera': CF, './avisos': avisosM, './dinero-alertas': alertas }));
+      const u = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Prueba', 'Modo') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1)])).id;
+      const it = (await q1(`insert into items (business_id, name, price_cents, svc_kind, sell, status) values ($1, '{"es":"Plan mc","en":"Plan mc"}'::jsonb, 14900, 'plan', true, 'live') returning id::text`, [b])).id;
+      const num = `PL-8${String(Date.now()).slice(-6)}${crypto.randomInt(100)}`;
+      const op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, details, subtotal_cents, total_cents, pay_mode, client_key) values ($1, 'plan', 'hzl', $2, $3, 'confirmed', '{"svc":{"es":"Plan mc","en":"Plan mc"}}'::jsonb, 14900, 14900, 'app', gen_random_uuid()) returning id::text`, [num, b, u])).id;
+      const futuro = (await q1(`select ((now() at time zone 'America/New_York')::date + 20)::text as d`)).d;
+      await q1(`insert into plan_subscriptions (operation_id, business_id, user_id, city_id, item_id, price_cents, dow, nth, window_m, charge_day, first_visit_on, next_visit_on, next_charge_on, payment_method)
+                values ($1::bigint, $2, $3, 'hzl', $4::bigint, 14900, 2, 2, 540, 5, $5::date, null, $5::date, $6) returning id`, [op, b, u, it, futuro, `${PM}_mc${RUN}`]);
+      const r = await PL.planCliente(u, num, 'tarjeta', `${PM}_ajena${RUN}`);
+      ok(!r.ok && /no es tuya/.test(r.msg?.es ?? ''), `cambiar a una tarjeta simulada que no es suya: «Esa tarjeta no es tuya.» (${r.ok ? 'pasó' : r.msg.es})`);
+      ok((await q1(`select payment_method as pm from plan_subscriptions where operation_id = $1::bigint`, [op])).pm === `${PM}_mc${RUN}`, 'y el plan sigue con su tarjeta');
+    }
+
+    console.log('6 · Tramos: el pago al repartidor nunca sale de un saldo del otro lado (las dos direcciones)');
+    {
+      const M = require('../lib/repartidor-dinero.cjs');
+      const { Client } = require(require('path').join(ENT.RAIZ, 'apps/web/node_modules/pg'));
+      const CX = new Client({ connectionString: ENT.DBURL });
+      await CX.connect();
+      await CX.query('begin');
+      try {
+        let sp = 0, cola = Promise.resolve();
+        const conSp = async (f) => { const n = `s${++sp}`; await CX.query(`savepoint ${n}`); try { const r = await f(); await CX.query(`release savepoint ${n}`); return r; } catch (e) { await CX.query(`rollback to savepoint ${n}`); throw e; } };
+        const enFila = (f) => { const p = cola.then(f); cola = p.catch(() => {}); return p; };
+        const suelta = (...a) => enFila(() => conSp(() => CX.query(...a)));
+        const B = { db: () => ({ query: suelta }), tx: (f) => enFila(() => conSp(() => f(CX))) };
+        const v1 = async (q, p = []) => (await suelta(q, p)).rows[0];
+        const sinClave = M.montar(B), conClave = M.montar(B, { llaves, stripe: { ErrorStripe, stripe: stripeFalso, stripeArchivo: async () => { throw new ErrorStripe('red'); } } });
+        await M.encender(v1);
+        const RD = conClave.RD;
+        const cli = await M.cliente(v1, 'Cliente');
+        const base = (Date.now() % 1_000_000_000) * 1000 + 700;
+        // Un tramo entregado y cobrado con esa tarjeta, para ese repartidor.
+        const llevar = async (i, drv, pm) => {
+          const leg = base + i, q = await M.cotizacion(v1, 9000);
+          await M.tramo((t) => suelta(t), v1, { id: leg, cliente: cli, estado: 'accepted', drv });
+          const r = await RD.retenerTramo({ tramo: leg, clase: 'leg', quien: cli, pm, llave: `mc-${leg}`, cotizacion: q.id });
+          if (!r.ok) return { ok: false, paso: 'retener', r };
+          const c = await RD.cobrarTramo(r.cobro, drv);
+          if (!c.ok) return { ok: false, paso: 'cobrar', c };
+          await M.estadoTramo((t) => suelta(t), v1, leg, 'delivered', drv);
+          await RD.asentarEntrega(leg);
+          return { ok: true, cobro: r.cobro };
+        };
+        const pagoDe = (id) => v1(`select status as st, failure_code as fc, transfer_id as tr from driver_payouts where id = $1::bigint`, [id]);
+        const transfDe = (id) => v1(`select count(*)::int as n from sim_transfers where transfer_group = $1`, [`drvpago-${id}`]);
+        // (a) Cobro simulado y la cuenta del repartidor, real: la abrió con la clave puesta (una Express de prueba de Stripe; aquí, la de mentira). Stripe la
+        // habilita por su aviso; aquí se marca habilitada a mano.
+        const dA = (await v1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ($1, now(), 'McA', 'Prueba', 'hzl', true) returning id::text`,
+          [await require('../lib/telefono-libre.cjs').telNuevo((q, p) => v1(q, p))])).id;
+        await v1(`insert into driver_profiles (user_id, city_id, display_name) values ($1, 'hzl', 'McA Prueba') returning user_id`, [dA]);
+        const ca = await RD.abrirCuentaRepartidor(dA);
+        const cta = await v1(`update driver_stripe_accounts set status = 'enabled', payouts_enabled = true, instant_enabled = true where user_id = $1::uuid returning stripe_account_id as a, simulated as s`, [dA]);
+        ok(ca.ok && /^acct_1Mc/.test(cta?.a ?? '') && cta.s === false, `(a) un repartidor nuevo con la clave abre su cuenta real de prueba (${cta?.a})`);
+        const la = await llevar(1, dA, PM); await llevar(11, dA, PM); await llevar(21, dA, PM);
+        ok(la.ok && (await v1(`select simulated from leg_charges where id = $1::bigint`, [la.cobro])).simulated === true, `(a) el tramo se cobró en el simulador con su tarjeta simulada (${JSON.stringify(la.ok ? 'ok' : la)})`);
+        const s0 = stripes.length;
+        const pa = await RD.cobrarAhora(dA, Math.floor(((await RD.miSaldo(dA))?.disponible ?? 0) * 0.6), `mc-a-${RUN}`);
+        const ea = pa.ok ? await pagoDe(pa.pago) : null;
+        ok(pa.ok && ea.st === 'created' && ea.fc === 'modo' && !ea.tr && stripes.length === s0 && (await transfDe(pa.pago)).n === 0,
+          `(a) cuenta real con cobros simulados: el pago no sale (sigue creado, «modo»), ni a Stripe ni al simulador (${JSON.stringify(ea ?? pa)})`);
+        // (b) Cobro real (de Stripe, con la clave) y la cuenta del repartidor, simulada.
+        const dB = await M.repartidor(v1, sinClave.RD, 'McB');
+        const s1 = stripes.length;
+        const lb = await llevar(2, dB, 'pm_1McRealCard'); await llevar(12, dB, 'pm_1McRealCard'); await llevar(22, dB, 'pm_1McRealCard');
+        ok(lb.ok && (await v1(`select simulated from leg_charges where id = $1::bigint`, [lb.cobro])).simulated === false && stripes.length > s1, `(b) el tramo se cobró en Stripe con una tarjeta real (${JSON.stringify(lb.ok ? 'ok' : lb)})`);
+        const s2 = stripes.length;
+        const pb = await RD.cobrarAhora(dB, Math.floor(((await RD.miSaldo(dB))?.disponible ?? 0) * 0.6), `mc-b-${RUN}`);
+        const eb = pb.ok ? await pagoDe(pb.pago) : null;
+        ok(pb.ok && eb.st === 'created' && eb.fc === 'modo' && !eb.tr && stripes.length === s2 && (await transfDe(pb.pago)).n === 0,
+          `(b) cuenta simulada con cobros reales: el pago no sale (sigue creado, «modo»), ni al simulador ni a Stripe (${JSON.stringify(eb ?? pb)})`);
+        // (c) Control: del mismo lado (simulado y simulada), sale como siempre.
+        const dC = await M.repartidor(v1, sinClave.RD, 'McC');
+        const lc = await llevar(3, dC, PM); await llevar(13, dC, PM); await llevar(23, dC, PM);
+        const pc = await RD.cobrarAhora(dC, Math.floor(((await RD.miSaldo(dC))?.disponible ?? 0) * 0.6), `mc-c-${RUN}`);
+        const ec = pc.ok ? await pagoDe(pc.pago) : null;
+        ok(lc.ok && pc.ok && ec.st !== 'created' && ec.tr && (await transfDe(pc.pago)).n === 1, `(c) del mismo lado, el pago sale por el simulador (${JSON.stringify(ec ?? pc)})`);
+      } finally { await CX.query('rollback').catch(() => {}); await CX.end().catch(() => {}); }
+    }
 
     ok(redes.length === 0, `ninguna llamada de red (${redes.length})`);
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }

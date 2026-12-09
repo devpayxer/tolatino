@@ -31,7 +31,7 @@ const ID = /^\d{1,18}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 export { NUM_B, CODIGO_BOL };
 class NoBol extends Error { constructor(public msg: Bi, public extra: Record<string, unknown> = {}) { super(msg.es); } }
 const no = (es: string, en: string, extra: Record<string, unknown> = {}) => new NoBol({ es, en }, extra);
-type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; vencido?: true; tarjeta?: true; agotado?: true; entrar?: true };
+type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; vencido?: true; tarjeta?: true; agotado?: true; entrar?: true; codigo?: "modo" };
 
 /* Lo que manda el teléfono: ids y cantidades. Nunca precios ni totales. */
 export type BoletosIn = { fecha: string; boletos: { id: string; q: number }[]; mesa: string | null; extras: string[]; codigo: string | null };
@@ -449,6 +449,9 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
     // Máximo por persona con la tarjeta (otra cuenta con la misma tarjeta guardada cuenta).
     const ya = await entradasDe(c, h.fid, userId, dev, pm, holdId, await pasarela.huella(pm)), maxP = Math.min(cfg.evt_boletos_persona_fecha_max, v.mpp ?? 1000);
     if (ya + h.admits > maxP) throw no(`Hasta ${maxP} entradas por persona para esta fecha. No se cobró nada.`, `Up to ${maxP} entries per person for this date. Nothing was charged.`);
+    // 9 dic (revisión de modo por cuenta) · El cobro es de la plataforma y después se le transfiere al organizador: la tarjeta tiene que ser del lado de SU
+    // cuenta (simulada con simulada, real con real), o la transferencia saldría de un saldo que nunca recibió el dinero. Antes de cobrar nada.
+    if (!pasarela.mismoLado(pm, v.cuenta)) throw no(`${pasarela.mezcla.es} No se cobró nada.`, `${pasarela.mezcla.en} Nothing was charged.`, { tarjeta: true, codigo: "modo" });
     // 1) Autorizar la tarjeta (no cobra todavía).
     const cliente = await pasarela.cliente(userId, pm).catch(() => null);
     const ret = await pasarela.retenerPlataforma({ centavos: h.total, pm, cliente, idem: `${holdId}-${pm.slice(-24)}-${h.intento}`, grupo: `evt-${h.eid}`, meta: { hold: holdId, event_id: h.eid, business_id: v.biz }, usuario: { id: userId, negocio: v.biz, ciudad: h.city } });

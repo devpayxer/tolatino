@@ -54,6 +54,13 @@ export async function crearLiquidaciones(): Promise<number> {
   return r.rowCount ?? 0;
 }
 
+/* 9 dic (revisión de modo por cuenta) · ¿Algún cobro de boletos de la fecha es del otro lado que la cuenta que recibe (simulado hacia una real, o al revés)?
+   Solo pasa en el sandbox, si el organizador cambió de cuenta después de vender (en producción todo es real). Entonces no se transfiere: la transferencia
+   saldría de un saldo que nunca recibió ese dinero. Queda retenida por «cuenta» (como una cuenta que no recibe pagos). */
+const COBRO_DEL_OTRO_LADO = (fecha: string, cuenta: string) => `exists (select 1 from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.transfer_group is not null
+    where o.kind = 'tickets' and (o.details->>'event_date_id')::bigint = ${fecha} and p.status in ('captured', 'partially_refunded', 'refunded')
+      and (left(p.stripe_payment_intent, 7) = 'pi_sim_') <> (left(${cuenta}, 9) = 'acct_sim_'))`;
+
 /* 2) Las que llegan a su martes: retener con su motivo o pagar. */
 export async function liquidar(): Promise<{ pagadas: number; retenidas: number }> {
   // 9t9 · Crear las del día y cada liquidación por su cuenta (lib/barrido-uno.ts): antes el error de una se tragaba (solo el registro) y el de crear detenía
@@ -68,7 +75,8 @@ export async function liquidar(): Promise<{ pagadas: number; retenidas: number }
   const L = (await db().query<{ id: string; st: string; hk: string | null; eid: string; biz: string; city: string; acc: boolean; nuevo: boolean; abiertas: number; fall: number; pend: number; held: number; vivos: number }>(
     `select * from (
        select s.id::text, s.id as n, s.pay_on, s.status as st, s.hold_kind as hk, s.event_id::text as eid, s.business_id as biz, s.city_id as city,
-              exists (select 1 from stripe_accounts a where a.business_id = s.business_id and a.stripe_account_id is not null and a.payouts_enabled and not a.payouts_paused) as acc,
+              exists (select 1 from stripe_accounts a where a.business_id = s.business_id and a.stripe_account_id is not null and a.payouts_enabled and not a.payouts_paused
+                        and not ${COBRO_DEL_OTRO_LADO("s.event_date_id", "a.stripe_account_id")}) as acc,
               coalesce(evt_liq_retener_nuevo(s.event_id, s.business_id), false) as nuevo, coalesce(k.abiertas, 0) as abiertas, evt_liq_fallidas(s.event_date_id) as fall, coalesce(k.pendientes, 0) as pend,
               coalesce(k.retenidos, 0) as held, coalesce(k.vivos_cx, 0) as vivos
          from event_settlements s join cities ci on ci.id = s.city_id cross join lateral evt_liq_calc(s.event_date_id) k
@@ -155,6 +163,12 @@ export async function pagarUna(id: string): Promise<boolean> {
   if (s.vieja && s.net > 0) return pagarVieja(s);
   let tr: string | null = null;
   if (s.net > 0) {
+    // 9 dic (revisión de modo por cuenta) · Nunca una transferencia a una cuenta del otro lado que los cobros de la fecha (la selección del martes ya la retiene;
+    // esto es por si la cuenta cambió entre la selección y aquí): no se manda y queda anotado.
+    if ((await db().query(`select ${COBRO_DEL_OTRO_LADO("$1::bigint", "$2::text")} as x`, [s.fid, s.dest])).rows[0]?.x) {
+      await db().query(`update event_settlements set attempts = least(10000, attempts + 1), last_error = 'modo' where id = $1::bigint and status = 'paying'`, [id]);
+      return false;
+    }
     // 9t5 · Que se manda (sent_at) y con qué dato buscable (gateway_ref), ANTES de la llamada y en una sentencia; el dato, solo la primera vez (un reintento
     // de una que salió sin él va sin él: la misma llave con otros parámetros, Stripe la rechaza).
     const m = (await db().query<{ gref: string | null }>(`update event_settlements set gateway_ref = case when sent_at is null then 'event_settlements:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()) where id = $1::bigint and status = 'paying' returning gateway_ref as gref`, [id])).rows[0];

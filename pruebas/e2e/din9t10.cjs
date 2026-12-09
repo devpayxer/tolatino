@@ -154,7 +154,10 @@ async function tel() {
       const num = `B-${++NUM}`;
       const op = (await k.query(`insert into operations (number, kind, city_id, business_id, user_id, pay_mode, client_key, status, total_cents, subtotal_cents, details)
                                   values ($1, 'tickets', 'hzl', $2, $3, 'app', gen_random_uuid(), 'confirmed', $4, $4, jsonb_build_object('event_date_id', $5::bigint, 'event_id', $6::bigint)) returning id::text`, [num, biz, u, monto, fid, e])).rows[0].id;
-      const pi = `pi_fake_0209_${hex()}`;
+      // 9 dic (modo por cuenta) · El cobro, del lado de la cuenta del organizador: una cuenta simulada solo recibe cobros simulados (el martes retiene una
+      // liquidación con cobros del otro lado: evt-liquidacion › COBRO_DEL_OTRO_LADO).
+      const sim = !!(await k.query(`select 1 from stripe_accounts where business_id = $1 and left(stripe_account_id, 9) = 'acct_sim_'`, [biz])).rowCount;
+      const pi = `${sim ? 'pi_sim_fake' : 'pi_fake'}_0209_${hex()}`;
       const p = (await k.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, fee_cents, status, captured_at, transfer_group)
                                  values ($1::bigint, $2, $3, 'hzl', 'full', 'card', $4, $5, $6, 'captured', now(), $7) returning id::text`, [op, u, biz, pi, monto, fee, `evt-${e}`])).rows[0].id;
       const cx = (await k.query(`insert into event_cancellations (event_id, event_date_id, business_id, city_id, scope, reason_key, by_kind, status) values ($1::bigint, $2::bigint, $3, 'hzl', 'date', 'clima', 'business', 'done') returning id::text`, [e, fid, biz])).rows[0].id;

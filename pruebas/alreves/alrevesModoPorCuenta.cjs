@@ -12,6 +12,7 @@ const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } el
 
 const PA = 'apps/web/lib/pagos/pasarela.ts', CO = 'apps/web/lib/cobros.ts', CI = 'apps/web/lib/citas.ts', PL = 'apps/web/lib/planes.ts';
 const PG = 'apps/web/app/(app)/n/[id]/pagar/page.tsx', RT = 'apps/web/app/(app)/renta/[num]/page.tsx';
+const BO = 'apps/web/lib/boletos.ts', EL = 'apps/web/lib/evt-liquidacion.ts', RD = 'apps/web/lib/repartidor-dinero.ts', ES = 'apps/web/lib/estimados.ts';
 const G = 'modoPorCuenta';
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
@@ -38,6 +39,14 @@ const casos = [
   [G, 'los planes en espera de cuenta comparan con el modo de lo nuevo', PL, "and case when left(a.stripe_account_id, 9) = 'acct_sim_' then $2::text in ('simulador', 'ambos') else $2::text in ('stripe', 'ambos') end)\n                  union select id from plan_subscriptions where notice_owed", "and (left(a.stripe_account_id, 9) = 'acct_sim_') = ($2::text = 'simulador'))\n                  union select id from plan_subscriptions where notice_owed", true],
   [G, 'la pantalla del pedido toma el modo de lo nuevo', PG, 'modo = T.modo;', 'modo = pasarela.modo();', true],
   [G, 'la pantalla de la renta toma el modo de lo nuevo', RT, 'const modo = await modoDeOperacion(num);', 'const modo = pasarela.modo();', true],
+  // (4) 9 dic (revisión) · La pareja cobro de la plataforma → transferencia, del mismo lado; la tarjeta simulada de otra persona no pasa con clave.
+  [G, 'mismoLado no mira la cuenta (una tarjeta simulada «sirve» para una cuenta real)', PA, '  return m !== "apagado" && m === modoDe(cuenta);', '  return m !== "apagado";', true],
+  [G, 'retener decide por la tarjeta (una cuenta simulada lleva la tarjeta real a Stripe)', PA, '    // 9 dic (modo por cuenta) · El modo es el de la cuenta del negocio (destino): acct_sim_ al simulador aunque haya clave; una real, a Stripe.\n    const modo = modoDe(x.destino);', '    const modo = modoPm(x.pm);', true],
+  [G, 'boletos cobran sin mirar el lado de la cuenta del organizador', BO, '    if (!pasarela.mismoLado(pm, v.cuenta)) throw no(`${pasarela.mezcla.es} No se cobró nada.`, `${pasarela.mezcla.en} Nothing was charged.`, { tarjeta: true, codigo: "modo" });\n', '', true],
+  [G, 'el martes paga una liquidación con cobros del otro lado', EL, '\n                        and not ${COBRO_DEL_OTRO_LADO("s.event_date_id", "a.stripe_account_id")}) as acc,', ') as acc,', true],
+  [G, 'pagarUna transfiere sin mirar el lado de los cobros', EL, "    if ((await db().query(`select ${COBRO_DEL_OTRO_LADO(\"$1::bigint\", \"$2::text\")} as x`, [s.fid, s.dest])).rows[0]?.x) {", '    if (false) {', true],
+  [G, 'el pago al repartidor sale aunque sus tramos sean del otro lado', RD, "    if ((await db().query(`select 1 from leg_charges c where c.driver_user = $1::uuid and c.captured_at is not null and c.simulated <> (left($2::text, 9) = 'acct_sim_') limit 1`, [p.u, p.acct])).rowCount) return falla(\"modo\");\n", '', true],
+  [G, '«esa tarjeta es tuya» se salta para cualquier pm_sim_ con clave', ES, '  if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.",', '  if (!own && pasarela.modoDe(pm) !== "simulador") return no("Esa tarjeta no es tuya.",', true],
   // Controles: no deben caer.
   [G, 'control: otro texto para la tarjeta del otro lado', PA, 'const MEZCLA = { es: "Esa tarjeta no sirve para este negocio. Elige otra.",', 'const MEZCLA = { es: "Esa tarjeta no sirve para este negocio. Prueba con otra.",', false],
   [G, 'control: otro comentario en la regla', PA, '/* Una tarjeta (pm): la simulada va al simulador; la real, a Stripe si hay clave.', '/* Una tarjeta (pm): la simulada va al simulador; la real, a Stripe (si hay clave).', false],

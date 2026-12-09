@@ -45,6 +45,14 @@ const modoPm = (pm: string): ModoPago => (esIdSim(pm) || llaveYa("STRIPE_SECRET_
 const MEZCLA = { es: "Esa tarjeta no sirve para este negocio. Elige otra.", en: "That card does not work for this business. Choose another." };
 /* El código de una operación que no tiene a dónde ir: «modo» (el id es del otro lado: simulado en producción, o real sin clave en el sandbox) o «apagado». */
 const sinLado = (id: string): "modo" | "apagado" => (esIdSim(id) || haySimulador() ? "modo" : "apagado");
+/* 9 dic (revisión de modo por cuenta) · Un cobro de la plataforma que después sale en transferencia (boletos → el organizador; tramos → el repartidor): la
+   tarjeta que paga y la cuenta que recibe tienen que ser del MISMO lado, o la transferencia saldría de un saldo que nunca recibió ese dinero (un cobro
+   simulado pagado con dinero de prueba de Stripe, o al revés). Los dos con un lado que existe en este entorno. */
+export function mismoLado(pm: string | null | undefined, cuenta: string | null | undefined): boolean {
+  if (!pm || !cuenta) return false;
+  const m = modoDe(pm);
+  return m !== "apagado" && m === modoDe(cuenta);
+}
 
 export type Retencion = { ok: true; pi: string; estado: "retenido" | "accion"; secreto?: string; marca: string | null; ultimos4: string | null; huella?: string | null; verificar?: Verificar }
   | { ok: false; codigo: string; mensaje: { es: string; en: string } };
@@ -152,6 +160,9 @@ export const pasarela = {
   haySimulador,
   /* Una cuenta de cobro que sí puede cobrar en este entorno (la simulada fuera de producción; la real, con clave); si no, null. */
   cuentaUsable: (a: string | null | undefined): string | null => (a && modoDe(a) !== "apagado" ? a : null),
+  /* La tarjeta y la cuenta que recibe, del mismo lado (mismoLado), y lo que se contesta si no (código «modo»). */
+  mismoLado,
+  mezcla: MEZCLA,
   /* Qué cuentas pueden cobrar en este entorno, para una consulta SQL que no puede llamar a modoDe por fila: las simuladas, las reales, ambas o ninguna. */
   lados: (): "ambos" | "simulador" | "stripe" | "apagado" => {
     const k = !!llaveYa("STRIPE_SECRET_KEY");

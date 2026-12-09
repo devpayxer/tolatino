@@ -924,6 +924,10 @@ export async function ejecutarPago(id: string): Promise<void> {
   };
   let tr = p.tr;
   if (!tr) {
+    // 9 dic (revisión de modo por cuenta) · Los cobros de sus tramos son de la plataforma y su pago sale de ese saldo: si alguno de los que llevó es del otro
+    // lado que su cuenta (cobro simulado y cuenta real de Stripe, o al revés: solo en el sandbox con la clave de prueba), no se manda. Sigue «creado»
+    // (el dinero apartado de su saldo) y a los 5 intentos queda la alerta para el equipo de dinero. Nunca una transferencia desde un saldo que no lo recibió.
+    if ((await db().query(`select 1 from leg_charges c where c.driver_user = $1::uuid and c.captured_at is not null and c.simulated <> (left($2::text, 9) = 'acct_sim_') limit 1`, [p.u, p.acct])).rowCount) return falla("modo");
     const t = await pasarela.transferir({ centavos: p.monto, destino: p.acct, grupo: `drvpago-${id}`, idem: llaveDe(`drvpay-${id}`, p.kn), meta });
     if (!t.ok || !t.id) return falla(t.codigo ?? "transferencia");
     // 9w-12o2 · Con la hora de Stripe (su «created»), en la misma sentencia: la conciliación cuenta ese día (la base no la deja escribir después).

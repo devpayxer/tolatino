@@ -112,7 +112,7 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
     const own = (await c.query(`select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [userId, f.pm])).rowCount;
-    if (!own && pasarela.modoDe(f.pm) !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
+    if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
     // La unidad se toma con el artículo bloqueado: dos personas a la vez por la última → una se la lleva.
     const it = (await c.query<{ n: Bi; p: number; dep: number; left: number; mode: string; city: string; tz: string; bname: string }>(
       `select i.name as n, i.price_cents as p, i.deposit_cents as dep, i.stock_left as left, i.stock_mode as mode, b.city_id as city, ci.timezone as tz, b.name as bname
@@ -945,7 +945,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
   if (que === "tarjeta") {
     if (!/^pm_[A-Za-z0-9_]{3,200}$/.test(String(pm))) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
     const own = (await db().query(`select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [userId, pm])).rowCount;
-    if (!own && pasarela.modoDe(String(pm)) !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
+    if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
     // 29 nov (LAUNCH 9q «dos detalles del "cambia la tarjeta"» (a)) · Si la tarjeta no había pasado se lee con la renta tomada, en la transacción que la
     // cambia (antes, de la lectura de arriba, sin candado): si pedirTarjeta la marcó en ese instante, el negocio, que leyó «cuando lo haga, te avisamos»,
     // recibe su aviso; y pedirTarjeta, que toma la misma fila, ve la tarjeta nueva si este cambio llegó antes (no le pide otra).

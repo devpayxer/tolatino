@@ -32810,8 +32810,9 @@ const guardianes = {
         new Function("module", "exports", "require", js)(mod, mod.exports, (m) => { if (m in stubs) return stubs[m]; if (m === "node:crypto") return require("crypto"); throw new Error("sin " + m); });
         return mod.exports.pasarela;
       }
-      // «mezcla»: la cuenta real y la tarjeta simulada (nunca va la tarjeta simulada a Stripe).
-      const I = (s) => s === "mezcla" ? { ...I(false), pm: "pm_sim_visa_4242" } : s ? { acct: "acct_sim_gmc", acctDrv: "acct_sim_drv-gmc", pi: "pi_sim_gmc", pm: "pm_sim_visa_4242", tr: "tr_sim_gmc", po: "po_sim_drvpo-7", dp: "dp_sim_gmc", file: true }
+      // «mezcla»: la cuenta real y la tarjeta simulada (nunca va la tarjeta simulada a Stripe); «inversa»: la cuenta simulada y la tarjeta real (nunca va
+      // la tarjeta real al simulador ni a Stripe por una cuenta simulada). Los dos se rechazan en los cobros con cuenta y tarjeta (PAREJA).
+      const I = (s) => s === "mezcla" ? { ...I(false), pm: "pm_sim_visa_4242" } : s === "inversa" ? { ...I(true), pm: "pm_1GmcRealCard" } : s ? { acct: "acct_sim_gmc", acctDrv: "acct_sim_drv-gmc", pi: "pi_sim_gmc", pm: "pm_sim_visa_4242", tr: "tr_sim_gmc", po: "po_sim_drvpo-7", dp: "dp_sim_gmc", file: true }
                           : { acct: "acct_1GmcReal", acctDrv: "acct_1GmcDrv", pi: "pi_3GmcReal", pm: "pm_1GmcRealCard", tr: "tr_1GmcReal", po: "po_1GmcReal", dp: "dp_1GmcReal", file: false };
       const meta = { prueba: "guardian" };
       // [método, mueve dinero (debe llegar a su lado), llamada]. Los que no tienen id (lo nuevo) solo cuidan producción y los ids simulados hacia Stripe.
@@ -32850,20 +32851,24 @@ const guardianes = {
         delDia: ["ambos", (P, x) => P.delDia(new Date("2026-12-08T00:00:00Z"), new Date("2026-12-09T00:00:00Z"), [x.acct, I(!x.file).acct])],
       };
       // Lo que no se decide por un id: lo nuevo (modoPago), las reglas mismas y lo que solo existe en el simulador sin id.
-      const SIN_ID = new Set(["modo", "modoDe", "haySimulador", "cuentaUsable", "lados", "cuentaCrear", "cuentaRepartidorCrear", "simId", "verificacionPrevia", "simPayoutsRepartidorQueLlegan"]);
+      const PAREJA = new Set(["retener", "cobrarFuera"]);
+      const SIN_ID = new Set(["modo", "modoDe", "haySimulador", "cuentaUsable", "mismoLado", "mezcla", "lados", "cuentaCrear", "cuentaRepartidorCrear", "simId", "verificacionPrevia", "simPayoutsRepartidorQueLlegan"]);
       const out = [];
       (async () => {
         const nombres = Object.keys(cargar("pruebas", false, { sql: [], stripe: [] }));
         for (const n of nombres) if (!(n in C) && !SIN_ID.has(n)) out.push("el método «" + n + "» de la pasarela no tiene su caso en modoPorCuenta: di cómo sabe a qué modo va (por su id) y añádelo");
         for (const [ent, clave] of [["pruebas", true], ["pruebas", false], ["produccion", true], ["produccion", false]]) {
-          for (const [n, [dinero, f]] of Object.entries(C)) for (const s of [true, false, "mezcla"]) {
+          for (const [n, [dinero, f]] of Object.entries(C)) for (const s of [true, false, "mezcla", "inversa"]) {
             const A = { sql: [], stripe: [] }, P = cargar(ent, clave, A);
-            try { await f(P, I(s)); } catch { /* lo que lanza (Stripe de mentira, sin base) no importa: importa a dónde fue */ }
+            let res = null;
+            try { res = await f(P, I(s)); } catch { /* lo que lanza (Stripe de mentira, sin base) no importa: importa a dónde fue */ }
             const simSql = A.sql.filter((x) => /\bsim_[a-z_]+\b/.test(x)).length, aStripe = A.stripe.length, simAStripe = A.stripe.some((x) => SIM.test(x));
-            const donde = n + " (" + ent + (clave ? ", con clave" : ", sin clave") + ", id " + (s === "mezcla" ? "real con tarjeta simulada" : s ? "simulado" : "real") + ")";
+            const donde = n + " (" + ent + (clave ? ", con clave" : ", sin clave") + ", id " + (s === "mezcla" ? "real con tarjeta simulada" : s === "inversa" ? "simulado con tarjeta real" : s ? "simulado" : "real") + ")";
             if (simAStripe) out.push(donde + ": un id simulado fue a Stripe");
             if (ent === "produccion" && simSql) out.push(donde + ": en producción tocó el simulador (" + simSql + " consulta(s) a tablas sim_)");
-            if (s === "mezcla") continue; // con ids de los dos lados solo vale lo de arriba: nada simulado a Stripe, nada del simulador en producción
+            if (s === "inversa" && PAREJA.has(n) && aStripe) out.push(donde + ": una cuenta simulada llevó la tarjeta real a Stripe (" + aStripe + " llamada(s))");
+            if ((s === "mezcla" || s === "inversa") && PAREJA.has(n) && res && res.ok) out.push(donde + ": la tarjeta y la cuenta son de lados distintos y el cobro pasó (debe rechazarse con «modo»)");
+            if (s === "mezcla" || s === "inversa") continue; // con ids de los dos lados solo vale lo de arriba: nada simulado a Stripe, nada del simulador en producción
             if (dinero === "ambos") {
               if (ent === "pruebas" && !simSql) out.push(donde + ": fuera de producción no preguntó al simulador");
               if (clave && !aStripe) out.push(donde + ": con clave no preguntó a Stripe");
@@ -32881,6 +32886,10 @@ const guardianes = {
           for (const s of [true, false]) for (const id of ["acct", "pi", "pm", "tr", "po", "dp"]) { const v = P.modoDe(I(s)[id]); if (v !== esp(s)) out.push("modoDe(" + I(s)[id] + ") en " + ent + (clave ? " con clave" : " sin clave") + " = " + v + " (esperaba " + esp(s) + ")"); }
           if (P.cuentaUsable(I(true).acct) !== (ent === "produccion" ? null : I(true).acct)) out.push("cuentaUsable(acct_sim_) en " + ent + (clave ? " con clave" : " sin clave") + ": la cuenta simulada cobra fuera de producción (aunque haya clave) y nunca en producción");
           if (ent === "produccion" && P.haySimulador()) out.push("haySimulador() en producción");
+          // La pareja de un cobro de la plataforma que después se transfiere (boletos, tramos): tarjeta y cuenta del mismo lado, y ese lado existe aquí.
+          const ml = [[true, true, ent !== "produccion"], [false, false, clave], [true, false, false], [false, true, false]];
+          for (const [a, b, e] of ml) if (P.mismoLado(I(a).pm, I(b).acct) !== e) out.push("mismoLado(" + I(a).pm + ", " + I(b).acct + ") en " + ent + (clave ? " con clave" : " sin clave") + " = " + !e + " (esperaba " + e + ")");
+          if (P.mismoLado(null, I(true).acct) || P.mismoLado(I(true).pm, null)) out.push("mismoLado sin tarjeta o sin cuenta tiene que ser false");
         }
         process.stdout.write(JSON.stringify(out));
       })().catch((e) => { process.stdout.write(JSON.stringify(["el guardián no pudo ejecutar la pasarela: " + String(e && e.message || e).slice(0, 200)])); });`;
@@ -32897,7 +32906,24 @@ const guardianes = {
         falla(G, f, 0, "decide si una cuenta cobra comparando su prefijo con modoPago(): con la clave de prueba en el sandbox apaga los negocios simulados (usa pasarela.cuentaUsable / pasarela.lados())");
       if (/^apps\/web\/app\/\(app\)\/(n\/\[id\]\/[^/]+|[^/]+\/\[num\]|eventos\/pagar\/\[apartado\]|pago\/verificar)\/page\.tsx$/.test(f) && /pasarela\.modo\(\)/.test(t))
         falla(G, f, 0, "la pantalla de pago toma el modo de lo nuevo (pasarela.modo()) en vez del de la cuenta del negocio (modoDeNegocio / modoDeOperacion / tarjetaDe › modo)");
+      // 9 dic (revisión) · «Esa tarjeta es tuya» se exige con clave también para las simuladas: el salto es solo del sandbox sin clave (lo nuevo al simulador).
+      if (/modoDe\([^)]*\)\s*!==\s*"simulador"\)\s*return no\("Esa tarjeta no es tuya/.test(t))
+        falla(G, f, 0, "se salta «esa tarjeta es tuya» por el modo de la tarjeta: con la clave de prueba cualquier pm_sim_ de otra persona pasaría (usa pasarela.modo() !== \"simulador\", como antes)");
     }
+    // 9 dic (revisión) · La pareja cobro de la plataforma → transferencia, siempre del mismo lado.
+    const BO = "apps/web/lib/boletos.ts", EL = "apps/web/lib/evt-liquidacion.ts", RD = "apps/web/lib/repartidor-dinero.ts";
+    const pb = cuerpoFn(readFileSync(BO, "utf8"), "pagarBoletos"), iM = pb.search(/if \(!pasarela\.mismoLado\(pm, v\.cuenta\)\) throw no\(`\$\{pasarela\.mezcla\.es\}[^`]*`, `\$\{pasarela\.mezcla\.en\}[^`]*`, \{ tarjeta: true, codigo: "modo" \}\);/), iR = pb.indexOf("pasarela.retenerPlataforma(");
+    if (iM < 0 || iR < 0 || iM > iR) falla(G, BO, 0, "pagarBoletos: antes de retener, la tarjeta tiene que ser del lado de la cuenta del organizador (pasarela.mismoLado(pm, v.cuenta), código «modo»): si no, la liquidación transfiere desde un saldo que no recibió el dinero");
+    const el = readFileSync(EL, "utf8");
+    if (!/const COBRO_DEL_OTRO_LADO = \(fecha: string, cuenta: string\) => `exists \(select 1 from operations o join payments p on p\.operation_id = o\.id and p\.kind = 'full' and p\.transfer_group is not null\s+where o\.kind = 'tickets' and \(o\.details->>'event_date_id'\)::bigint = \$\{fecha\} and p\.status in \('captured', 'partially_refunded', 'refunded'\)\s+and \(left\(p\.stripe_payment_intent, 7\) = 'pi_sim_'\) <> \(left\(\$\{cuenta\}, 9\) = 'acct_sim_'\)\)`;/.test(el))
+      falla(G, EL, 0, "COBRO_DEL_OTRO_LADO: ¿algún cobro de boletos de la fecha es del otro lado que la cuenta que recibe? (pi_sim_ frente a acct_sim_)");
+    if (!/a\.payouts_enabled and not a\.payouts_paused\s+and not \$\{COBRO_DEL_OTRO_LADO\("s\.event_date_id", "a\.stripe_account_id"\)\}\) as acc,/.test(cuerpoFn(el, "liquidar")))
+      falla(G, EL, 0, "liquidar: una liquidación con cobros del otro lado que la cuenta del organizador no pasa a pagarse (queda retenida por «cuenta»)");
+    const pu = cuerpoFn(el, "pagarUna"), iO = pu.indexOf('COBRO_DEL_OTRO_LADO("$1::bigint", "$2::text")'), iT = pu.indexOf("pasarela.transferir(");
+    if (iO < 0 || iT < 0 || iO > iT || !/last_error = 'modo'/.test(pu.slice(iO, iT))) falla(G, EL, 0, "pagarUna: antes de transferir, ningún cobro de la fecha del otro lado que la cuenta (si no, no se manda y queda last_error «modo»)");
+    const rd = readFileSync(RD, "utf8"), ep = cuerpoFn(rd, "ejecutarPago"), iL = ep.search(/select 1 from leg_charges c where c\.driver_user = \$1::uuid and c\.captured_at is not null and c\.simulated <> \(left\(\$2::text, 9\) = 'acct_sim_'\) limit 1`, \[p\.u, p\.acct\]\)\)\.rowCount\) return falla\("modo"\);/), iP = ep.indexOf("pasarela.transferir(");
+    if (iL < 0 || iP < 0 || iL > iP) falla(G, RD, 0, "ejecutarPago: el pago al repartidor no sale si algún cobro de sus tramos es del otro lado que su cuenta (falla «modo», sigue creado)");
+    if (!/`tramo:\$\{x\.llave\}`, pasarela\.modoDe\(x\.pm\) === "simulador"/.test(cuerpoFn(rd, "retenerTramo"))) falla(G, RD, 0, "retenerTramo: el cobro del tramo anota su lado (simulated) por el de SU tarjeta");
   },
 
   /* 9 dic (conf3; confirmación completa 48298634315, barajada 8/8, dos veces) · pasarelaMentiraCompleta: una prueba que corre un barrido de TODA la base
