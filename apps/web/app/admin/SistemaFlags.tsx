@@ -11,6 +11,14 @@ import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Co
 import { PestanasSistema } from "./sistema/Pestanas";
 import { cuandoL, par, selectorIdioma, type L } from "./TextosComun";
 
+/* 9w-p1 · El grupo «Repartidor independiente, Envíos y Mandao»: los interruptores reparto.* con su nombre en ES/EN (el `note` de la base es de una sola lengua). Cada uno se
+   enciende por ciudad (por eso se abren con el editor); todos nacen apagados. */
+const REPARTO = (E2: (a: string, b: string) => string): Record<string, { t: string; n: string }> => ({
+  "reparto.independientes": { t: E2("Repartidores independientes", "Independent drivers"), n: E2("El alta del independiente: documentos, antecedentes y banco.", "The independent sign-up: documents, background check and bank.") },
+  "reparto.envios": { t: E2("Envíos de los negocios", "Business shipments"), n: E2("Llevar, recoger e ida y vuelta desde el panel.", "Deliver, pick up and round trips from the dashboard.") },
+  "reparto.mandao": { t: E2("Mandao", "Mandao"), n: E2("Mandar algo de persona a persona.", "Send something person to person.") },
+  "reparto.llamada_oculta": { t: E2("Llamada con número oculto", "Hidden-number call"), n: E2("Llamar al repartidor o a la otra persona sin ver su número.", "Call the driver or the other person without seeing their number.") },
+});
 export function SistemaFlags({ flags, ciudades, l, editar }: { flags: FlagAdm[]; ciudades: CiudadFlag[]; l: L; editar: boolean }) {
   const { E2 } = par(l), cuando = cuandoL(l), router = useRouter(), w = useAncho(), desk = w >= 1024;
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
@@ -52,6 +60,7 @@ export function SistemaFlags({ flags, ciudades, l, editar }: { flags: FlagAdm[];
         onClick: () => guardar(sel, { enabled: on, scope, cities: scope === "all" ? [] : cities, percent: Number(pct) }, E2(`Cambiar ${sel.key}`, `Change ${sel.key}`)) }] });
     return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}><PanelBloques bloques={B} /><Toast t={toast} desk={desk} /></div>;
   }
+  const RP = REPARTO(E2), reparto = flags.filter((f) => RP[f.key]), grupos = [reparto, flags.filter((f) => !RP[f.key])].filter((g) => g.length);
   const abrir = (f: FlagAdm) => { setSel(f); setOn(f.enabled); setScope(f.scope); setCities(f.cities); setPct(String(f.scope === "percent" ? f.percent : 10)); };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -59,16 +68,16 @@ export function SistemaFlags({ flags, ciudades, l, editar }: { flags: FlagAdm[];
       <PestanasSistema on="flags" l={l} />
       <PanelBloques bloques={[
         { type: "note", tone: "info", icon: "info", t: E2("Los que tienen su pantalla (El Compa, las apps, Push, las fichas, el pie de la web) se cambian ahí. Por ciudad o por porcentaje solo los que el código lee persona por persona.", "Those with their own screen (El Compa, the apps, Push, the listings, the web footer) are changed there. By city or percentage only those the code reads person by person.") },
-        { type: "rows", k: E2(`${flags.length} INTERRUPTORES`, `${flags.length} FLAGS`), cols: desk ? "repeat(auto-fill,minmax(360px,1fr))" : undefined, items: flags.map((f) => ({
-          key: f.key, icon: "bolt", t: f.key,
-          s: `${f.note ?? ""}${f.note ? " · " : ""}${f.duenio ? `${E2("Se cambia en", "Changed in")} ${E2(f.duenio.t.es, f.duenio.t.en)}` : alcance(f)}${f.por ? ` · ${f.por} · ${cuando(f.at)}` : ""}`,
+        ...grupos.map((g, gi) => ({ type: "rows" as const, k: gi === 0 && reparto.length ? E2("REPARTIDOR INDEPENDIENTE, ENVÍOS Y MANDAO", "INDEPENDENT DRIVERS, SHIPMENTS AND MANDAO") : E2(`${g.length} INTERRUPTORES`, `${g.length} FLAGS`), cols: desk ? "repeat(auto-fill,minmax(360px,1fr))" : undefined, items: g.map((f) => ({
+          key: f.key, icon: "bolt", t: RP[f.key] ? `${RP[f.key]!.t} · ${f.key}` : f.key,
+          s: `${RP[f.key] ? RP[f.key]!.n : f.note ?? ""}${RP[f.key] || f.note ? " · " : ""}${f.duenio ? `${E2("Se cambia en", "Changed in")} ${E2(f.duenio.t.es, f.duenio.t.en)}` : alcance(f)}${f.por ? ` · ${f.por} · ${cuando(f.at)}` : ""}`,
           tag: !f.enabled ? E2("APAGADO", "OFF") : f.scope === "all" ? E2("ENCENDIDO", "ON") : f.scope === "city" ? E2("POR CIUDAD", "BY CITY") : `${f.percent} %`,
           tone: !f.enabled ? "neutral" : f.scope === "all" ? "signal" : "action",
           tgOn: f.duenio || f.scopable ? undefined : f.enabled,
           onTg: editar && !f.duenio && !f.scopable ? () => { setSel(f); guardar(f, { enabled: !f.enabled, scope: "all", cities: [], percent: 100 }, f.enabled ? E2(`Apagar ${f.key}`, `Turn off ${f.key}`) : E2(`Encender ${f.key}`, `Turn on ${f.key}`)); } : undefined,
           chev: !!f.duenio || (editar && f.scopable),
           onClick: f.duenio ? () => router.push(f.duenio!.href) : editar && f.scopable ? () => abrir(f) : undefined,
-        })) },
+        })) })),
       ]} />
       <Toast t={toast} desk={desk} />
     </div>);

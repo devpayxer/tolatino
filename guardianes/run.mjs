@@ -32345,6 +32345,33 @@ const guardianes = {
       falla(G, RE, 0, "la lista guarda el repartidor al cambiar otro filtro y trae su ficha para quitarlo");
   },
 
+  /* 9 dic (9w-p1) · maquetas9wSoloPruebas: las pantallas COMPUESTAS de 9w que esperan el OK del fundador (/diseno-9w, con datos de ejemplo) nunca existen en producción y no
+     tocan datos reales. (1) La ruta /diseno-9w responde 404 en producción (ENTORNO === "produccion" → notFound()) ANTES de leer nada, y no lee la cuenta, el
+     negocio ni una base que no sea el aviso y los motivos de rechazo de la plataforma. (2) Las funciones de pantalla (alta-bloques, envios-bloques, RepartidorContacto) son puras:
+     solo `import type` de lo del servidor, sin acciones ni fetch ni "use server". (3) Nada fuera de la maqueta importa de ella. Al revés: alreves9wp1. */
+  maquetas9wSoloPruebas() {
+    const G = "maquetas9wSoloPruebas", D = "apps/web/app/diseno-9w", PG = `${D}/page.tsx`;
+    if (!existsSync(PG)) return falla(G, PG, 0, "falta la ruta de la maqueta");
+    const pg = sinComent(PG);
+    const iE = pg.search(/if \(ENTORNO === "produccion"\) notFound\(\);/), iL = pg.search(/await (?:searchParams|avisoAntecedentes)/);
+    if (iE < 0) falla(G, PG, 0, "la maqueta no responde 404 en producción (if (ENTORNO === \"produccion\") notFound();)");
+    else if (iL >= 0 && iL < iE) falla(G, PG, 0, "la maqueta lee algo antes de comprobar que no es producción");
+    if (/\b(?:yo|sesionActual|usuarioActual|staff)\s*\(|from "@\/lib\/(?:cuenta|admin|panel)[^"]*"|\bdb\(\)/.test(pg)) falla(G, PG, 0, "la maqueta lee una cuenta, un negocio o la base: solo datos de ejemplo");
+    for (const m of pg.matchAll(/import \{[^}]*\} from "(@\/lib\/[^"]+)"/g)) if (!/^@\/lib\/(?:entorno|repartidor-papeles)$/.test(m[1])) falla(G, PG, 0, `la maqueta importa ${m[1]}: solo el entorno y lo de la plataforma (aviso, motivos de rechazo)`);
+    for (const f of ["apps/web/app/repartidor/alta-bloques.ts", "apps/web/app/panel/envios-bloques.ts", "apps/web/app/_llamada/RepartidorContacto.tsx"]) {
+      if (!existsSync(f)) { falla(G, f, 0, "falta"); continue; }
+      const t = sinComent(f);
+      t.split("\n").forEach((x, i) => {
+        const m = /^import (?!type\b)[^;]*from "([^"]+)"/.exec(x);
+        if (m && !/^(?:@tolatino\/ui|react|@\/lib\/(?:dinero-comun|dos-idiomas))$/.test(m[1])) falla(G, f, i + 1, `la pantalla importa «${m[1]}» (valor): es una función pura; lo del servidor entra solo como import type`);
+        if (/\bfetch\(|"use server"|\bdb\(\)|\bprocess\.env\b/.test(x)) falla(G, f, i + 1, "la pantalla llama al servidor o a la base: es una función pura");
+      });
+    }
+    for (const f of codigo.filter((y) => /^apps\/web\/.+\.tsx?$/.test(y) && !y.startsWith(`${D}/`))) {
+      sinComent(f).split("\n").forEach((x, i) => { if (/from "[^"]*diseno-9w[^"]*"/.test(x)) falla(G, f, i + 1, "algo fuera de la maqueta importa de /diseno-9w: la maqueta no es parte de la app"); });
+    }
+  },
+
   /* 7 dic (9w-12r2; LAUNCH «rep9w12j4 cobros con cursor: lee driver_payouts_instante_dia cayó», 9w-12p2) · planPagosSobreTablaReal: el plan de las consultas de corridas y
      cobros se mira sobre una tabla DEL TAMAÑO DE LA VIDA REAL con ANALYZE (sembrada solo para el plan y quitada al terminar), nunca sobre lo que dejen otras pruebas: con
      la tabla vacía o con decenas de filas el planificador elige por costo el otro índice parcial (driver_payouts_instante_ciudad_dia, 0303) y la prueba caía según la
