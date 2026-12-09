@@ -15,6 +15,8 @@ const R = ENT.RAIZ, G = 'alrevesSinDefinicionVieja';
 const P = 'pruebas/alreves/alreves9tevt.cjs';
 const V0183 = 'packages/db/migrations/0183_destacar_eventos.sql', V0260 = 'packages/db/migrations/0260_el_equipo_no_actua_sobre_su_negocio.sql';
 const LL = 'pruebas/alreves/alrevesllaves.cjs', V0213 = 'packages/db/migrations/0213_llavero_proveedores.sql', V0273 = 'packages/db/migrations/0273_llamada_oculta.sql';
+// 9 dic (CI 48227461752) · La 0311 volvió a rehacer el check de store_secrets: la vigente se calcula (la misma función que usa alrevesllaves), no se escribe a mano.
+const VIG = require('../lib/ultima-fn.cjs').archivoUltimaRestriccion('store_secrets_kind_check'), VIGN = path.basename(VIG);
 const CHK = "  ['secretoConDueno', CHK, [[\"'correo_sns_tema', 'anthropic_api_key'))\", \"'correo_sns_tema'))\"]]],";
 const TUPLA = "  [T, REG, \">= public.cfg_int('destacados_evt_por_ciudad') then raise exception 'destacados_evt_tope'\"";
 // [qué, texto a cambiar, texto nuevo, debe caer (true) o no (false), lo que tiene que decir el renglón, (la prueba que se reescribe; si falta, alreves9tevt)]
@@ -26,9 +28,10 @@ const casos = [
   ['un caso con su descripción entre el guardián y la ruta de la 0183 (la forma de alrevesLibro)', TUPLA, TUPLA.replace('[T, REG', `[T, 'el tope sin mirar', '${V0183}'`), true, ['alreves9tevt.cjs', 'featured_reglas', '0183_destacar_eventos.sql', '0260_']],
   ['control: la misma ruta literal, pero la de la 0260 (la vigente)', TUPLA, TUPLA.replace('REG', `'${V0260}'`), false, []],
   ['control: el texto viejo en la 0183 con un guardián que lee el archivo a mano (no ultimaFn de esa función)', TUPLA, TUPLA.replace('[T, REG', `['mensajeSoloAQuienTeSigue', '${V0183}'`), false, []],
-  ['el caso de secretoConDueno vuelve a sembrar en el check de store_secrets de la 0213 (la 0273 lo rehízo)', CHK, CHK.replace('CHK', 'MIG'), true, ['alrevesllaves.cjs', 'store_secrets_kind_check', '0213_llavero_proveedores.sql', '0273_llamada_oculta.sql'], LL],
-  ['lo mismo con la ruta de la 0213 escrita en la tupla', CHK, CHK.replace('CHK', `'${V0213}'`), true, ['alrevesllaves.cjs', 'store_secrets_kind_check', '0273_'], LL],
-  ['control: la ruta de la 0273 (la vigente) escrita en la tupla', CHK, CHK.replace('CHK', `'${V0273}'`), false, [], LL],
+  ['el caso de secretoConDueno vuelve a sembrar en el check de store_secrets de la 0213 (otra lo rehízo)', CHK, CHK.replace('CHK', 'MIG'), true, ['alrevesllaves.cjs', 'store_secrets_kind_check', '0213_llavero_proveedores.sql', VIGN], LL],
+  ['lo mismo con la ruta de la 0213 escrita en la tupla', CHK, CHK.replace('CHK', `'${V0213}'`), true, ['alrevesllaves.cjs', 'store_secrets_kind_check', VIGN], LL],
+  ['lo mismo con la ruta de la 0273 (vigente hasta la 0311) escrita en la tupla', CHK, CHK.replace('CHK', `'${V0273}'`), true, ['alrevesllaves.cjs', 'store_secrets_kind_check', '0273_llamada_oculta.sql', VIGN], LL],
+  ['control: la ruta de la vigente escrita en la tupla', CHK, CHK.replace('CHK', `'${VIG}'`), false, [], LL],
   ['control: un texto de la 0183 que NO está dentro del cuerpo de una función (la restricción de «fijar»)', "[T, MIG, \"event_id is not null and business_id is null and mode = 'fijar'\"", `[T, '${V0183}', "event_id is not null and business_id is null and mode = 'fijar'"`, false, []],
 ];
 let bien = 0, total = 0;
