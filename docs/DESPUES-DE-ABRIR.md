@@ -43,6 +43,12 @@ Lo menor que una revisión caza y no bloquea la apertura (decisión BG): sin lí
   una dirección en el servidor de TOLATINO_URL; si es una IP (o localhost), Cloudflare contesta y «Probar» dice «sirve» o un error de la zona que no
   explica que el sitio no está detrás de Cloudflare. Camino: si `servidoresDelBorde()` es una IP o localhost, decir «el sitio no está en un dominio
   de Cloudflare» (ES/EN) antes de llamar. En producción TOLATINO_URL es tolatino.com: no pasa.
+- **inest1 · Monedas: quien pierde la última unidad sigue viendo «Canjear»** (9 dic): la lista vive en el estado local y `router.refresh` no la
+  rehace; debería pasar a «Agotado este mes». El servidor ya lo rechaza con la razón clara (com5g).
+- **inest1 · `pat002.cjs:273` cuenta devoluciones sin filtrar por `kind`** (la misma clase que din9v2): puede chocar con otra prueba que deje un id igual.
+- **inest2 · El aviso de Colas (admin) dura 2,6 s** (`useToast` en `Colas.tsx`): tras una navegación lenta se pierde; alargarlo o que las pruebas miren la base.
+- **Revisión de d0799343 · el barrido de pedidos y mesas no tiene tope por tanda** (`lib/pedidos.ts vencer`, `lib/reservas.ts vencerMesas`): cada
+  minuto el lote es pequeño y el candado del barrido evita solapes; solo una cola atrasada lo haría grande. Camino: `limit 200` con `order by id`.
 
 ## Fuera de la apertura por decisión (plan de la Fase 9, §3.9)
 

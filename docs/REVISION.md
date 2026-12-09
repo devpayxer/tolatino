@@ -7311,3 +7311,12 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **Decisión pendiente del fundador (proveedor de producción):** la recomendación cambia a **Vultr New Jersey**. Hetzner Ashburn hoy cuesta unas 3,5 veces lo de la UE: unos $195/mes contra unos $110 en Vultr y unos $130 en DigitalOcean para las 4 máquinas diseñadas; además los tipos por omisión cx23/cx33 de `scripts/produccion/maquinas.sh` no existen en ash. Falta tu OK.
 - **Decidido (9 dic, fundador):** los respaldos van a Cloudflare R2.
 - Lo escribieron Opus (s1) y Sonnet (s2); juntado por Sonnet.
+
+## Confirmación completa del 9 dic: 6 inestables arregladas, y un fallo real del barrido
+- La confirmación (corrida 48248898324 sobre bc5c8309) salió roja por 6 pruebas que fallaron una vez y pasaron al repetir (más de 3 = roja).
+- **Fallo real de la app, arreglado:** el barrido de cada minuto no vencía pedidos ni mesas sin respuesta (salía sin hacer nada con el filtro
+  vacío); vencían solo cuando alguien abría una página, y lo retenido en la tarjeta seguía retenido. Ahora vencen solos. Guardián
+  `barridoSinFiltroBarreTodo` y al revés `alrevesBarridoTodo`; revisión de otro modelo: sin doble devolución ni doble aviso.
+- **Qué mirar:** un pedido de prueba sin contestar en el sandbox pasa a «vencido» y avisa a los 10 minutos aunque nadie abra ninguna página.
+- Las otras 5 eran la prueba más rápida que la pantalla o contando datos de otra prueba (avisos2j, com5g, din9v2, cat1m, compa7f, rep9w12k3u).
+- Lo hicieron Opus (avisos2j, com5g, din9v2 y el barrido) y Sonnet (cat1m, compa7f, rep9w12k3u; y la revisión del barrido).
