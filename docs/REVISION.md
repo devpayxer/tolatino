@@ -7326,3 +7326,6 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **Elegido por omisión (lo más seguro y reversible); confírmalo o cámbialo:** (1) el cargo de delivery del independiente lo paga el cliente; el
   negocio lo ve en Cobros sin asumirlo. (2) Chat del cliente con el repartidor como en 46-47: frases rápidas o hasta 160 letras, solo con la
   entrega activa. (3) «Nadie lo tomó» con las tres salidas de la 41, sin «volver a buscar». (4) «Cobrar ahora» queda para después de abrir.
+- **Respuestas del fundador (9 dic, mismo día):** (1) quién paga el viaje del independiente se elige en el Super Admin por ciudad (cliente /
+  negocio / el negocio cubre hasta $X; encargo de Opus); (2) chat: las dos (frases y 160 letras); (3) «Nadie lo tomó» SÍ lleva «Volver a buscar»;
+  (4) «Cobrar ahora»: explicado cómo lo hacen DoorDash y Uber; sigue para después de abrir salvo que el fundador diga otra cosa.
