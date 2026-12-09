@@ -121,9 +121,11 @@ Cada pantalla declara su código (`APP-NEG-LISTING-PRO`), su patrón y su acceso
 - **Sandbox:** Hetzner Falkenstein, `tolatino-pruebas-1` (cx33, 4c/8GB), ya creado.
   Se sincroniza solo con la rama **`pruebas`** cada 60 s y ejecuta
   `infra/pruebas/deploy.sh`. Página de estado, respaldos automáticos, firewall solo web.
-- **Producción:** EE. UU. (costa este); proveedor elegido con precios reales el día
-  que se encienda (Hetzner Ashburn / DigitalOcean NY / Vultr NJ). Mínimo: app y base
-  en máquinas separadas + réplica de lectura para análisis (T#33). Se sincroniza con
+- **Producción:** EE. UU. (costa este); **Vultr New Jersey (ewr), planes High Performance
+  AMD** (elegido el 9 dic con los precios del día; Hetzner Ashburn costaba ~3,5 veces).
+  App y base en máquinas separadas + réplica de lectura para análisis (T#33); la base en
+  un disco Block Storage aparte; respaldos en Cloudflare R2. Los scripts sirven también
+  para Hetzner (`PROVEEDOR=hetzner`), para el ensayo que compara los dos. Se sincroniza con
   la rama **`produccion`**, que solo avanza con el OK del fundador.
 - **Cloudflare (gratis) delante de todo:** DNS de tolatino.com, CDN, protección,
   `pruebas.tolatino.com`.
@@ -240,7 +242,7 @@ nuevos cuando la fase los pide · `docs/ayuda/` de cada función (V) · captura 
 
 ## 8. Lo que se paga (lista cerrada)
 SMS y WhatsApp (una vez por usuario + lo crítico) · envío de correo (SES) · Stripe ·
-servidores (sandbox ≈ $12/mes hoy; producción al encenderla) · tiendas Apple
+servidores (sandbox ≈ $12/mes hoy; producción al encenderla: Vultr, unos $96/mes las tres máquinas más el disco de la base, y sus respaldos en Cloudflare R2, 9 dic) · tiendas Apple
 ($99/año) y Google ($25) · IA de El Compa (con tope) · minutos de Mac en la nube
 si se agotan los gratis · **desde AZ (3 dic):** llamada con número oculto del Repartidor
 (voz de Telnyx) y verificación de antecedentes del repartidor independiente (proveedor y

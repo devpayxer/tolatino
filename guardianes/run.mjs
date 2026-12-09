@@ -13973,6 +13973,116 @@ const guardianes = {
     if (/infra\/ensayo\/ordenes/.test(td) && !/if \[ "\$TOLATINO_ENTORNO" = ensayo \]; then\n\s+if \[ -f "\$REPO\/infra\/ensayo\/ordenes/.test(td)) falla(G, D, 0, "las órdenes del ensayo solo corren con TOLATINO_ENTORNO=ensayo");
   },
 
+  /* 9 dic · proveedorProduccion: las máquinas de producción (Vultr, ewr) y del ensayo (Vultr o Hetzner, para compararlos) salen de UNA capa del proveedor
+     (scripts/produccion/proveedor.sh) con el mismo contrato en vultr.sh y hetzner.sh. (1) Quien crea, reconstruye o borra máquinas carga proveedor.sh
+     y elige con proveedor_elegir (solo vultr | hetzner; producción va a Vultr por omisión). (2) La llave de la API solo va a una cabecera desde un archivo
+     0600 que se borra (nunca en la línea de curl, ni por pantalla, ni set -x) y el modo seco contesta antes de tocarla. (3) Cada máquina nace detrás de
+     su firewall (Vultr: firewall_group_id al crear; Hetzner: por etiquetas) y sin él no se crea; maquinas.sh aplica los firewalls antes de crear nada.
+     (4) El ensayo solo borra lo suyo: entorno «ensayo», máquinas por etiqueta Y nombre, vueltas a leer antes del DELETE, nunca con la etiqueta de
+     producción; discos, firewalls y VPC por su nombre exacto. (5) Los tipos por omisión existen en su región. (6) La base no arranca sin su disco
+     aparte (disco-base.sh: solo formatea uno en blanco, nunca el de arranque, con dos candidatos no toca ninguno) y la IP privada fija la pone
+     red-privada.sh; el cloud-init lleva el proveedor y el disco a rol.conf. (7) Los flujos de GitHub pasan solo la llave del proveedor elegido.
+     (8) Postgres cabe en la base de 4 GB. (9) pruebas/infra/proveedor.test.sh corre en las pruebas de infra. Al revés: alreves9o. */
+  proveedorProduccion() {
+    const G = "proveedorProduccion", SP = "scripts/produccion/", PV = SP + "proveedor.sh", V = SP + "vultr.sh", H = SP + "hetzner.sh", MQ = SP + "maquinas.sh";
+    const CI = "infra/produccion/cloud-init.yml", D = "infra/produccion/deploy.sh", DB = "infra/produccion/disco-base.sh", RP = "infra/produccion/red-privada.sh";
+    const T = "pruebas/infra/proveedor.test.sh", C = "pruebas/infra/correr.sh", EC = "infra/produccion/entorno.conf";
+    const lee = (f) => (existsSync(f) ? readFileSync(f, "utf8") : "");
+    const sinC = (t) => t.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+    for (const f of [PV, V, H, DB, RP, T]) if (!existsSync(f)) falla(G, f, 0, "falta (la capa del proveedor de producción)");
+    const pv = lee(PV), v = sinC(lee(V)), h = sinC(lee(H)), mq = sinC(lee(MQ));
+    // (1) Una sola capa y una sola elección.
+    for (const f of [MQ, SP + "firewall.sh", SP + "reconstruir.sh", SP + "ensayo.sh"]) {
+      const t = sinC(lee(f));
+      if (!/^\. "\$DIR\/proveedor\.sh"$/m.test(t) || !/^\s*proveedor_elegir "?\$?\w+"?$/m.test(t) || /\. "\$DIR\/(hetzner|vultr)\.sh"/.test(t))
+        falla(G, f, 0, "carga el proveedor con scripts/produccion/proveedor.sh y lo elige con proveedor_elegir (nunca hetzner.sh o vultr.sh directo)");
+    }
+    const el = (/\nproveedor_elegir\(\) \{\n([\s\S]*?)\n\}/.exec(pv) ?? [])[1] ?? "";
+    if (!/^\s+vultr\) [^\n]*\n\s+\. "\$PROVEEDOR_DIR\/vultr\.sh" ;;$/m.test(el) || !/^\s+hetzner\) [^\n]*\n\s+\. "\$PROVEEDOR_DIR\/hetzner\.sh" ;;$/m.test(el) || !/^\s+\*\) echo [^\n]*return 2 ;;$/m.test(el) || (el.match(/^\s+[a-z*]+\) /gm) ?? []).length !== 3)
+      falla(G, PV, 0, "proveedor_elegir solo acepta vultr | hetzner; cualquier otro sale con error sin llamar a nada");
+    if (!/^PROVEEDOR_PREDETERMINADO=vultr$/m.test(lee(EC)) || !/PROVEEDOR=\$\{PROVEEDOR:-\$\{pred:-vultr\}\}/.test(el))
+      falla(G, EC, 0, "producción va a Vultr por omisión (PROVEEDOR_PREDETERMINADO=vultr; PROVEEDOR la cambia)");
+    const CONTRATO = ["ubicacion_pred", "zona_pred", "tipo_pred", "red_de", "red_crear", "servidor_crear", "servidores_de", "servidor_de", "servidor_borrar", "ip_publica",
+      "volumen_crear", "volumen_de", "firewall_de", "firewall_crear", "firewall_reglas", "entorno_borrar"];
+    for (const [f, t] of [[V, v], [H, h]]) for (const fn of CONTRATO) if (!new RegExp(`^${fn}\\(\\) \\{`, "m").test(t)) falla(G, f, 0, `no cumple el contrato del proveedor: falta ${fn}`);
+    // (2) La llave.
+    for (const [f, t, k, cab, api, seco] of [[V, v, "VULTR_API_KEY", "_vcabecera", "vapi", "VULTR_SECO"], [H, h, "HCLOUD_TOKEN", "_cabecera", "hapi", "HCLOUD_SECO"]]) {
+      const lineas = t.split("\n");
+      const usos = lineas.filter((l) => new RegExp(`\\b${k}\\b`).test(l));
+      const okCab = new RegExp(`^${cab}\\(\\) \\{ local f; f=\\$\\(mktemp\\); chmod 600 "\\$f"; printf 'Authorization: Bearer %s\\\\n' "\\$\\{${k}:\\?[^}]*\\}" > "\\$f"; echo "\\$f"; \\}$`);
+      const curls = lineas.filter((l) => /\bcurl\b/.test(l));
+      const fn = (new RegExp(`\\n${api}\\(\\) \\{\\n([\\s\\S]*?)\\n\\}`).exec("\n" + t) ?? [])[1] ?? "";
+      if (usos.length !== 1 || !okCab.test(usos[0]) || curls.length !== 1 || !/ -H @"\$h" /.test(curls[0]) || /Authorization|Bearer/.test(curls[0]) || /\bset -x\b|\bxtrace\b/.test(t)
+        || !/\n\s+rm -f "\$h"\n/.test(fn) || fn.indexOf(`h=$(${cab})`) < 0 || fn.indexOf("rm -f \"$h\"") < fn.indexOf(`h=$(${cab})`))
+        falla(G, f, 0, `la llave (${k}) solo va a la cabecera desde un archivo 0600 que se borra después de curl (nunca en la línea de curl, ni por pantalla, ni set -x)`);
+      const iS = fn.indexOf(`if [ "\${${seco}:-0}" = 1 ]; then`), iR = fn.indexOf("return 0"), iC = fn.indexOf(`h=$(${cab})`);
+      if (iS < 0 || iR < iS || iC < iR || fn.slice(iS, iR).includes(cab) || /\bcurl\b/.test(fn.slice(iS, iR)))
+        falla(G, f, 0, `el modo seco (${seco}=1) contesta antes de tocar la llave o la red`);
+    }
+    // (3) El firewall al nacer.
+    const scV = (/\nservidor_crear\(\) \{\n([\s\S]*?)\n\}/.exec("\n" + v) ?? [])[1] ?? "", scH = (/\nservidor_crear\(\) \{\n([\s\S]*?)\n\}/.exec("\n" + h) ?? [])[1] ?? "";
+    const fwOk = (t) => /fw=\$\(firewall_de "tolatino-\$5-\$4"\); \[ -n "\$fw" \] \|\| \{ echo [^\n]*; return 1; \}/.test(t) && t.indexOf("fw=$(firewall_de") < t.search(/(vapi|hapi) POST \/(instances|servers)/);
+    if (!fwOk(scV) || !/"firewall_group_id": a\[8\]/.test(scV) || !/"\$1" "\$2" "\$3" "\$4" "\$5" "\$ud" "\$red" "\$fw" "\$VULTR_OS_UBUNTU"\)/.test(scV) || !/"attach_vpc": \[a\[7\]\]/.test(scV))
+      falla(G, V, 0, "en Vultr cada máquina nace con su firewall (firewall_group_id) y en la VPC; sin el firewall de su rol no se crea");
+    if (!fwOk(scH)) falla(G, H, 0, "en Hetzner la máquina no se crea si no existe el firewall de su rol (se le aplica por etiquetas al nacer)");
+    if (!/\| base64 -w0\)/.test(scV) || !/"user_data": a\[6\]/.test(scV)) falla(G, V, 0, "en Vultr el user_data (el cloud-init) va en base64");
+    const crear = (/\n  crear\)\n([\s\S]*?);;\n/.exec(mq) ?? [])[1] ?? "", recon = (/\n  reconstruir\)\n([\s\S]*?);;\n/.exec(mq) ?? [])[1] ?? "";
+    const iF = crear.indexOf('bash "$DIR/firewall.sh" aplicar "$E"'), iU = crear.search(/\buna "\$rol"/), iRc = crear.search(/red_crear /);
+    const jF = recon.indexOf('bash "$DIR/firewall.sh" aplicar "$E"'), jU = recon.search(/\buna "\$R"/);
+    if (iF < 0 || iU < iF || iRc < iF || jF < 0 || jU < jF) falla(G, MQ, 0, "maquinas.sh aplica los firewalls ANTES de crear cualquier máquina (crear y reconstruir)");
+    // (4) El ensayo solo borra lo suyo.
+    for (const [f, t] of [[V, v], [H, h]]) {
+      const eb = (/\nentorno_borrar\(\) \{\n([\s\S]*?)\n\}/.exec("\n" + t) ?? [])[1] ?? "";
+      if (!/^\s+local e="\$1"[^\n]*\n\s+\[ "\$e" = ensayo \] \|\| \{ echo [^\n]*; return 1; \}$/m.test(eb)) falla(G, f, 0, "solo el ensayo se borra entero (entorno_borrar sale antes de nada con otro entorno)");
+    }
+    const ebV = (/\nentorno_borrar\(\) \{\n([\s\S]*?)\n\}/.exec("\n" + v) ?? [])[1] ?? "", vi = (/\n_vinstancia_es\(\) \{\n([\s\S]*?)\n\}/.exec("\n" + v) ?? [])[1] ?? "";
+    const sb = (/\nservidor_borrar\(\) \{[^\n]*\n([\s\S]*?)\n\}/.exec("\n" + v) ?? [])[1] ?? "", sd = (/\nservidores_de\(\) \{([^\n]*)\}/.exec("\n" + v) ?? [])[1] ?? "";
+    if (!/for id in \$\(servidores_de "\$e"\); do servidor_borrar "\$id" "\$e" \|\| true; done/.test(ebV) || !/'tolatino-entorno-\$1' in x\.get\('tags', \[\]\) and x\.get\('label', ''\)\.startswith\('tolatino-\$1-'\)/.test(sd)
+      || !/^\s+_vinstancia_es "\$1" "\$\{2:-\}" \|\| \{ echo [^\n]*; return 1; \}\n\s+vapi DELETE "\/instances\/\$1"/.test(sb)
+      || !/"tolatino" in t and \(not e or \("tolatino-entorno-" \+ e in t and \(i\.get\("label"\) or ""\)\.startswith\("tolatino-" \+ e \+ "-"\) and \(e == "produccion" or "tolatino-entorno-produccion" not in t\)\)\)/.test(vi)
+      || !/vapi GET "\/instances\/\$1" \|/.test(vi))
+      falla(G, V, 0, "el ensayo solo borra máquinas con su etiqueta Y su nombre, vueltas a leer justo antes del DELETE, y nunca una con la etiqueta de producción");
+    const bor = [...ebV.matchAll(/vapi DELETE "\/(blocks|firewalls|vpcs)\/\$id"/g)].length;
+    if (bor !== 3 || !/\(x\.get\('label'\) or ''\)\.startswith\('tolatino-\$e-'\)"\); do vapi DELETE "\/blocks/.test(ebV) || !/\(x\.get\('description'\) or ''\)\.startswith\('tolatino-\$e-'\)"\); do vapi DELETE "\/firewalls/.test(ebV)
+      || !/\(x\.get\('description'\) or ''\) == 'tolatino-\$e'"\); do vapi DELETE "\/vpcs/.test(ebV) || /vapi DELETE "\/instances/.test(ebV))
+      falla(G, V, 0, "los discos, firewalls y la VPC del ensayo se eligen por su nombre exacto (tolatino-ensayo-…), y las máquinas solo con servidor_borrar");
+    // (5) Los tipos por omisión existen en su región.
+    if (!/^ubicacion_pred\(\) \{ echo ewr; \}$/m.test(v) || !/^tipo_pred\(\) \{ \[ "\$1" = app \] && echo vhp-4c-8gb-amd \|\| echo vhp-2c-4gb-amd; \}$/m.test(v)
+      || !/^\s+case "\$2" in ash\|hil\) \[ "\$1" = app \] && echo cpx31 \|\| echo cpx21 ;; \*\) \[ "\$1" = app \] && echo cx33 \|\| echo cx23 ;; esac$/m.test(h) || !/UBICACION=\$\{UBICACION:-\$\(ubicacion_pred "\$E"\)\}/.test(mq)
+      || /\$\{TIPO_[A-Z]+:-c[px]x?\d/.test(mq))
+      falla(G, MQ, 0, "los tipos por omisión existen en su región (Vultr ewr: vhp-4c-8gb-amd / vhp-2c-4gb-amd; Hetzner ash: cpx31 / cpx21; fsn1: cx33 / cx23) y salen del proveedor");
+    // (6) El disco de la base, la red privada y el cloud-init.
+    const ci = lee(CI), d = sinC(lee(D)), db = sinC(lee(DB)), rp = sinC(lee(RP));
+    if (/\/dev\/disk\/by-id|mkfs/.test(sinC(ci)) || !/bash \/opt\/tolatino\/infra\/produccion\/disco-base\.sh __DISCO_GB__ __PROVEEDOR__/.test(ci)
+      || !/\n      TOLATINO_PROVEEDOR=__PROVEEDOR__\n      TOLATINO_DISCO_GB=__DISCO_GB__\n/.test(ci) || !/-e "s\|__PROVEEDOR__\|\$5\|g" -e "s\|__DISCO_GB__\|\$\{6:-0\}\|g"/.test(pv))
+      falla(G, CI, 0, "el cloud-init lleva el proveedor y el disco a rol.conf y monta el disco de la base con disco-base.sh (nada de formatear ahí)");
+    const iDisco = d.search(/if \[ "\$ROL" = base \] && ! bash "\$REPO\/infra\/produccion\/disco-base\.sh" "\$\{TOLATINO_DISCO_GB:-0\}" "\$\{TOLATINO_PROVEEDOR:-hetzner\}"; then\n[^\n]*; exit 1\nfi/);
+    const iVar = d.search(/\/var\/lib\/tolatino/);
+    if (iDisco < 0 || iVar < iDisco) falla(G, D, 0, "la base no arranca sin su disco aparte: deploy.sh lo monta (disco-base.sh) antes de escribir nada en /var/lib/tolatino y sale si no está");
+    if (!/^blkid "\$V" >\/dev\/null 2>&1 \|\| mkfs\.ext4 -q -L tolatino-datos "\$V" \|\|/m.test(db) || (db.match(/mkfs/g) ?? []).length !== 1 || !/\[ -n "\$raiz" \] && \[ "\$nombre" != "\$raiz" \] \|\| continue/.test(db)
+      || !/\[ "\$n" -le 1 \] \|\| \{ echo [^\n]*; exit 1; \}/.test(db) || !/\[ "\$\(lsblk -nro NAME "\/dev\/\$nombre" \| wc -l\)" = 1 \] \|\| continue/.test(db) || !/^mountpoint -q "\$PUNTO" && exit 0$/m.test(db))
+      falla(G, DB, 0, "disco-base.sh solo formatea un disco en blanco (blkid primero), nunca el de arranque ni uno con particiones, y con dos candidatos no toca ninguno");
+    if (!/^\[ "\$P" = vultr \] \|\| exit 0$/m.test(rp) || !/^ip addr replace "\$IP\/\$MASK" dev "\$IF"$/m.test(rp) || !/bash "\$REPO\/infra\/produccion\/red-privada\.sh" "\$\{TOLATINO_PROVEEDOR:-hetzner\}" "\$TOLATINO_ENTORNO" "\$ROL"/.test(d)
+      || !/bash \/opt\/tolatino\/infra\/produccion\/red-privada\.sh __PROVEEDOR__ __ENTORNO__ __ROL__/.test(ci))
+      falla(G, RP, 0, "la IP privada fija la pone red-privada.sh (en Vultr; en Hetzner no toca nada) al nacer (cloud-init) y en cada despliegue (deploy.sh)");
+    // (7) Los flujos de GitHub.
+    const ens = lee(".github/workflows/ensayo.yml"), rec = lee(".github/workflows/reconstruir.yml");
+    if (!/\n      proveedor:\n[^\n]*\n        type: choice\n        options: \[vultr, hetzner\]\n        default: vultr\n/.test(ens) || !/\n          PROVEEDOR: \$\{\{ inputs\.proveedor \}\}\n          VULTR_API_KEY: \$\{\{ inputs\.proveedor == 'vultr' && secrets\.VULTR_API_KEY \|\| '' \}\}\n          HCLOUD_TOKEN: \$\{\{ inputs\.proveedor == 'hetzner' && secrets\.HCLOUD_TOKEN \|\| '' \}\}\n/.test(ens)
+      || !/\n    environment: ensayo\n/.test(ens) || !/\n    environment: produccion\n/.test(rec)
+      || !/\n          VULTR_API_KEY: \$\{\{ vars\.PROVEEDOR != 'hetzner' && secrets\.VULTR_API_KEY \|\| '' \}\}\n          HCLOUD_TOKEN: \$\{\{ vars\.PROVEEDOR == 'hetzner' && secrets\.HCLOUD_TOKEN_PRODUCCION \|\| '' \}\}\n/.test(rec)
+      || /\$\{?(VULTR_API_KEY|HCLOUD_TOKEN)\b/.test(sinC(ens) + sinC(rec)))
+      falla(G, ".github/workflows/ensayo.yml", 0, "el ensayo elige proveedor (vultr por omisión) y a cada trabajo solo llega la llave del proveedor elegido, de su entorno de GitHub; nunca se imprime");
+    // (8) Postgres cabe en la base (4 GB: vhp-2c-4gb-amd / cpx21).
+    const gb = (k) => { const m = new RegExp(`^${k}=(\\d+)(MB|GB)$`, "m").exec(lee(EC)); return m ? Number(m[1]) / (m[2] === "MB" ? 1024 : 1) : 99; };
+    if (gb("DB_SHARED_BUFFERS") > 1 || gb("DB_CACHE") > 3) falla(G, EC, 0, "la memoria de Postgres cabe en la base de 4 GB (shared_buffers ≤ 1GB, effective_cache_size ≤ 3GB)");
+    // (9) La prueba corre.
+    const tt = lee(T);
+    if (!/seccion "[^"]*"; bash pruebas\/infra\/proveedor\.test\.sh \|\| mal=1/.test(lee(C))) falla(G, C, 0, "las pruebas de infra no corren pruebas/infra/proveedor.test.sh");
+    for (const [k, que] of [["ok \"los firewalls y sus reglas van ANTES", "firewall antes de la primera máquina"], ["ok \"Vultr: borra la máquina, el disco", "el ensayo borra solo lo suyo"], ["la llave va solo por la cabecera", "la llave"],
+      ["ok \"un disco nuevo en blanco", "el disco de la base"], ["ok \"Vultr: si el firewall de su rol no existe", "sin firewall no nace"]])
+      if (!tt.includes(k)) falla(G, T, 0, `la prueba del proveedor perdió el caso «${que}»`);
+  },
+
   /* 22 nov · sandboxSeArreglaSolo: el sandbox no tiene SSH y tolatino-sync es el ÚNICO camino por el que se arregla solo; un push nunca puede dejarlo
      sin poder bajar el siguiente. (1) deploy.sh se reinstala tolatino-sync solo con instalar_si_valido (infra/comun/lib.sh: bash -n y cambio atómico
      con mv: el destino nunca falta ni queda a medio copiar si la copia se corta; 1 si no es bash válido, 2 si no se pudo copiar, y /estado/ dice

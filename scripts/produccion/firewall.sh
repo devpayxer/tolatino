@@ -1,13 +1,14 @@
 #!/bin/bash
 # 9o · El firewall del proveedor (fase9-apertura.md §3.2): en la máquina de la app, 80 y 443 SOLO desde los rangos publicados de Cloudflare (los del día;
 # si no contestan, infra/comun/cloudflare-rangos.txt); ICMP para el diagnóstico. La base y la réplica: nada entra de afuera (todo va por la red privada).
-# Sin puerto 22: nadie entra a mano. Idempotente (set_rules reemplaza las reglas).
+# Sin puerto 22: nadie entra a mano. Idempotente (las reglas quedan exactamente las de aquí). Las reglas se escriben una vez, en el formato de siempre;
+# cada proveedor las traduce (Hetzner: firewall por etiquetas; Vultr: firewall group, una regla por rango). maquinas.sh lo corre ANTES de crear máquinas.
 #   firewall.sh reglas-app [cloudflare|todos]   imprime las reglas (JSON) — «todos» solo para el ensayo, que no tiene Cloudflare delante
-#   firewall.sh aplicar ENTORNO                 crea o actualiza los firewalls tolatino-ENTORNO-{app,base,replica[,almacen]} (HCLOUD_TOKEN)
+#   firewall.sh aplicar ENTORNO                 crea o actualiza los firewalls tolatino-ENTORNO-{app,base,replica[,almacen]} (PROVEEDOR y su llave)
 set -euo pipefail
 DIR=$(cd "$(dirname "$0")" && pwd)
-# shellcheck source=hetzner.sh
-. "$DIR/hetzner.sh"
+# shellcheck source=proveedor.sh
+. "$DIR/proveedor.sh"
 
 rangos() {
   local r
@@ -32,14 +33,15 @@ case "${1:-}" in
   reglas-app) reglas_app "${2:-cloudflare}" ;;
   aplicar)
     E="${2:?entorno}"; modo=cloudflare; [ "$E" = ensayo ] && modo=todos
+    proveedor_elegir "$E"
     roles="app base replica"; [ "$E" = ensayo ] && roles="$roles almacen"
     for rol in $roles; do
       reglas='[]'; [ "$rol" = app ] && reglas=$(reglas_app "$modo")
       # El almacén del ensayo deja entrar al S3 SOLO desde quien corre el ensayo (para bajar el sobre de recuperación, como haría con el de verdad).
       [ "$rol" = almacen ] && [ -n "${ENSAYO_IP_GUION:-}" ] && reglas=$(printf '[{"direction":"in","protocol":"tcp","port":"3443","source_ips":["%s/32"]}]' "$ENSAYO_IP_GUION")
-      id=$(hapi GET "/firewalls?name=tolatino-$E-$rol" | jq_ "(d['firewalls'][0]['id'] if d['firewalls'] else '')")
+      id=$(firewall_de "tolatino-$E-$rol")
       if [ -n "$id" ] && [ "$id" != 0 ]; then firewall_reglas "$id" "$reglas"; else firewall_crear "tolatino-$E-$rol" "$E" "$rol" "$reglas" >/dev/null; fi
-      echo "✓ firewall tolatino-$E-$rol ($(printf '%s' "$reglas" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))') reglas)"
+      echo "✓ firewall tolatino-$E-$rol ($PROVEEDOR, $(printf '%s' "$reglas" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))') reglas)"
     done ;;
   *) echo "uso: firewall.sh reglas-app [cloudflare|todos] | aplicar ENTORNO" >&2; exit 2 ;;
 esac

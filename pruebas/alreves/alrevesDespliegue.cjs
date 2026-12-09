@@ -42,6 +42,7 @@
 //   que la unidad), git con trabajos aparte, una salida sin escribir /estado/ o sin decir que no se puede bajar, diag.txt a la vista, un reset que falla
 //   sin contar, sin volver a clonar, sin volver al .git de antes, un clon de rescate sin pruebas ni etiquetas, en la punta o que fuerza el despliegue, sin
 //   bash -n de lo que carga deploy.sh, reinstalarse sin bash -n; su prueba pierde un caso. produccionSoloAvanza: «solo avanza» contra el HEAD.
+//   proveedorProduccion (9 dic) · la capa del proveedor de producción (Vultr; Hetzner el otro camino): ver el bloque de sus casos.
 // «crear» (el texto a cambiar es null): se crea el archivo, se corre el guardián y se quita.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
@@ -53,6 +54,9 @@ const AV = 'infra/comun/azulverde.sh', DP = 'infra/produccion/deploy.sh', AT = '
 const AI = 'pruebas/infra/aislar.sh', SP = 'pruebas/infra/sync-pruebas.test.sh', W = '.github/workflows/sandbox-rescate.yml', RD = 'infra/pruebas/rescate-disco.sh';
 const I = '.dockerignore', DF = 'infra/pruebas/Dockerfile', Y = 'infra/pruebas/docker-compose.yml', AN = 'apps/web/lib/app-nativa-comun.ts';
 const SYP = 'infra/produccion/tolatino-sync', STP = 'pruebas/infra/sync.test.sh';
+const PM = 'scripts/produccion/maquinas.sh', PP = 'scripts/produccion/proveedor.sh', PV = 'scripts/produccion/vultr.sh', PH = 'scripts/produccion/hetzner.sh', PE = 'infra/produccion/entorno.conf';
+const PC = 'infra/produccion/cloud-init.yml', PD = 'infra/produccion/disco-base.sh', PR = 'infra/produccion/red-privada.sh', PT = 'pruebas/infra/proveedor.test.sh';
+const WE = '.github/workflows/ensayo.yml', WR = '.github/workflows/reconstruir.yml';
 const casos = [
   ['sandboxSeArreglaSolo', D, 'SYNC_R=0; instalar_si_valido "$REPO/infra/pruebas/tolatino-sync" /usr/local/bin/tolatino-sync || SYNC_R=$?',
     'SYNC_R=0; install -m 0755 "$REPO/infra/pruebas/tolatino-sync" /usr/local/bin/tolatino-sync || SYNC_R=$?', 'nunca con un install directo'],
@@ -270,6 +274,50 @@ const casos = [
   ['vistaPreviaRetirada', D, '  ) || return 1\n', '  ) || exit 1\n', 'nunca corta el despliegue'],
   ['vistaPreviaRetirada', D, '\nretirar_vista_previa || log "vista previa: no se pudo retirar todo (se reintenta en el próximo despliegue; la app no se entera)"\n', '\nretirar_vista_previa\n', 'se llama una sola vez y con «|| log …»'],
   ['vistaPreviaRetirada', D, '\nretirar_vista_previa || log "vista previa: no se pudo retirar todo (se reintenta en el próximo despliegue; la app no se entera)"\n\ntramo nginx\n', '\n\ntramo nginx\nretirar_vista_previa || log "vista previa: no se pudo retirar todo (se reintenta en el próximo despliegue; la app no se entera)"\n', 'antes de nginx'],
+  // 9 dic · proveedorProduccion: la capa del proveedor (Vultr en producción, Hetzner el otro camino). Se carga un proveedor directo o se elige uno
+  // desconocido; producción deja de ir a Vultr por omisión; falta una función del contrato; la llave a la línea de curl, set -x, el archivo sin borrar;
+  // el modo seco después de la llave; una máquina sin su firewall (o sin comprobarlo) o los firewalls después de las máquinas; el user_data sin base64;
+  // el ensayo borra otro entorno, máquinas de producción, sin volver a leerlas, sin el nombre, o discos y VPC por algo más ancho; tipos que no existen
+  // en su región; formatear en el cloud-init o sin el disco en rol.conf; la base escribe antes de montar su disco o sigue sin él; disco-base.sh
+  // formatea siempre, toca el de arranque o elige entre dos; la IP privada fija no se pone; el ensayo recibe las dos llaves o se imprime una; Postgres
+  // más grande que la base; la prueba del proveedor deja de correr o pierde un caso.
+  ['proveedorProduccion', PM, '. "$DIR/proveedor.sh"\nproveedor_elegir "$E"\n', '. "$DIR/vultr.sh"\n', 'carga el proveedor con scripts/produccion/proveedor.sh'],
+  ['proveedorProduccion', 'scripts/produccion/firewall.sh', '. "$DIR/proveedor.sh"\n', '. "$DIR/proveedor.sh"\n. "$DIR/hetzner.sh"\n', 'nunca hetzner.sh o vultr.sh directo'],
+  ['proveedorProduccion', PP, '    *) echo "✗ PROVEEDOR: vultr | hetzner (no «$PROVEEDOR»)" >&2; return 2 ;;', '    *) . "$PROVEEDOR_DIR/$PROVEEDOR.sh" ;;', 'proveedor_elegir solo acepta vultr | hetzner'],
+  ['proveedorProduccion', PE, 'PROVEEDOR_PREDETERMINADO=vultr', 'PROVEEDOR_PREDETERMINADO=hetzner', 'producción va a Vultr por omisión'],
+  ['proveedorProduccion', PV, '\nvolumen_de() {', '\nvolumen_viejo() {', 'falta volumen_de'],
+  ['proveedorProduccion', PV, ' -H @"$h" -H \'Content-Type: application/json\'', ' -H "Authorization: Bearer $VULTR_API_KEY" -H \'Content-Type: application/json\'', 'la llave (VULTR_API_KEY) solo va a la cabecera desde un archivo 0600'],
+  ['proveedorProduccion', PV, '\nVULTR_OS_UBUNTU=', '\nset -x\nVULTR_OS_UBUNTU=', 'la llave (VULTR_API_KEY) solo va a la cabecera desde un archivo 0600'],
+  ['proveedorProduccion', PH, '  rm -f "$h"\n  local code', '  local code', 'la llave (HCLOUD_TOKEN) solo va a la cabecera desde un archivo 0600'],
+  ['proveedorProduccion', PV, '  if [ "${VULTR_SECO:-0}" = 1 ]; then\n', '  h=$(_vcabecera)\n  if [ "${VULTR_SECO:-0}" = 1 ]; then\n', 'el modo seco (VULTR_SECO=1) contesta antes de tocar la llave'],
+  ['proveedorProduccion', PV, '"firewall_group_id": a[8], ', '', 'nace con su firewall (firewall_group_id)'],
+  ['proveedorProduccion', PV, 'fw=$(firewall_de "tolatino-$5-$4"); [ -n "$fw" ] || { echo "✗ sin el firewall tolatino-$5-$4: la máquina no nace sin él (firewall.sh aplicar $5)" >&2; return 1; }', 'fw=$(firewall_de "tolatino-$5-$4")', 'sin el firewall de su rol no se crea'],
+  ['proveedorProduccion', PH, 'fw=$(firewall_de "tolatino-$5-$4"); [ -n "$fw" ] || { echo "✗ sin el firewall tolatino-$5-$4: la máquina no nace sin él (firewall.sh aplicar $5)" >&2; return 1; }', 'fw=$(firewall_de "tolatino-$5-$4")', 'en Hetzner la máquina no se crea si no existe el firewall'],
+  ['proveedorProduccion', PV, ' | base64 -w0)', ')', 'el user_data (el cloud-init) va en base64'],
+  ['proveedorProduccion', PM, '  crear)\n    bash "$DIR/firewall.sh" aplicar "$E"\n', '  crear)\n', 'aplica los firewalls ANTES de crear cualquier máquina'],
+  ['proveedorProduccion', PV, '  [ "$e" = ensayo ] || { echo "✗ solo el ensayo se borra entero (nunca $e)" >&2; return 1; }', '  [ -n "$e" ] || return 1', 'solo el ensayo se borra entero'],
+  ['proveedorProduccion', PV, ' and (e == "produccion" or "tolatino-entorno-produccion" not in t)', '', 'nunca una con la etiqueta de producción'],
+  ['proveedorProduccion', PV, "servidores_de() { local l; l=$(vlista /instances instances) || return 1; _velegir \"$l\" \"'tolatino-entorno-$1' in x.get('tags', []) and x.get('label', '').startswith('tolatino-$1-')\"; }", "servidores_de() { local l; l=$(vlista /instances instances) || return 1; _velegir \"$l\" \"'tolatino-entorno-$1' in x.get('tags', [])\"; }", 'solo borra máquinas con su etiqueta Y su nombre'],
+  ['proveedorProduccion', PV, '  _vinstancia_es "$1" "${2:-}" || { echo "✗ la máquina $1 no es de tolatino${2:+-$2}: no se borra" >&2; return 1; }\n', '', 'vueltas a leer justo antes del DELETE'],
+  ['proveedorProduccion', PV, "startswith('tolatino-$e-')\"); do vapi DELETE \"/blocks", "startswith('tolatino-')\"); do vapi DELETE \"/blocks", 'por su nombre exacto'],
+  ['proveedorProduccion', PV, "(x.get('description') or '') == 'tolatino-$e'\"", "(x.get('description') or '').startswith('tolatino')\"", 'por su nombre exacto'],
+  ['proveedorProduccion', PH, 'ash|hil) [ "$1" = app ] && echo cpx31 || echo cpx21', 'ash|hil) [ "$1" = app ] && echo cx33 || echo cx23', 'los tipos por omisión existen en su región'],
+  ['proveedorProduccion', PM, 'echo "${TIPO_APP:-$(tipo_pred app "$UBICACION")}"', 'echo "${TIPO_APP:-cx33}"', 'los tipos por omisión existen en su región'],
+  ['proveedorProduccion', PC, '  - if [ "__ROL__" = base ]; then for i in', '  - if [ "__ROL__" = base ]; then mkfs.ext4 -q /dev/vdb; for i in', 'nada de formatear ahí'],
+  ['proveedorProduccion', PP, ' -e "s|__DISCO_GB__|${6:-0}|g"', '', 'el cloud-init lleva el proveedor y el disco a rol.conf'],
+  ['proveedorProduccion', DP, '\n# 9 dic · Lo del proveedor', '\nmkdir -p /var/lib/tolatino/db\n# 9 dic · Lo del proveedor', 'la base no arranca sin su disco aparte'],
+  ['proveedorProduccion', DP, '(se reintenta en la próxima vuelta)"; exit 1\n', '(se reintenta en la próxima vuelta)"\n', 'la base no arranca sin su disco aparte'],
+  ['proveedorProduccion', PD, 'blkid "$V" >/dev/null 2>&1 || mkfs.ext4 -q -L tolatino-datos "$V" ||', 'mkfs.ext4 -q -L tolatino-datos "$V" ||', 'solo formatea un disco en blanco'],
+  ['proveedorProduccion', PD, '      [ -n "$raiz" ] && [ "$nombre" != "$raiz" ] || continue\n', '', 'nunca el de arranque'],
+  ['proveedorProduccion', PD, '    [ "$n" -le 1 ] || {', '    [ "$n" -ge 1 ] || {', 'con dos candidatos no toca ninguno'],
+  ['proveedorProduccion', PR, '[ "$P" = vultr ] || exit 0', '[ "$P" = vultr ] || true', 'la IP privada fija la pone red-privada.sh'],
+  ['proveedorProduccion', DP, 'bash "$REPO/infra/produccion/red-privada.sh" "${TOLATINO_PROVEEDOR:-hetzner}" "$TOLATINO_ENTORNO" "$ROL" || log', 'true || log', 'la IP privada fija la pone red-privada.sh'],
+  ['proveedorProduccion', WE, "VULTR_API_KEY: ${{ inputs.proveedor == 'vultr' && secrets.VULTR_API_KEY || '' }}", 'VULTR_API_KEY: ${{ secrets.VULTR_API_KEY }}', 'solo llega la llave del proveedor elegido'],
+  ['proveedorProduccion', WE, '        options: [vultr, hetzner]\n        default: vultr\n', '        options: [vultr, hetzner]\n        default: hetzner\n', 'el ensayo elige proveedor (vultr por omisión)'],
+  ['proveedorProduccion', WR, 'bash scripts/produccion/reconstruir.sh produccion', 'echo "llave ${VULTR_API_KEY:0:4}"; bash scripts/produccion/reconstruir.sh produccion', 'nunca se imprime'],
+  ['proveedorProduccion', PE, 'DB_SHARED_BUFFERS=1GB', 'DB_SHARED_BUFFERS=4GB', 'la memoria de Postgres cabe en la base de 4 GB'],
+  ['proveedorProduccion', C, '; bash pruebas/infra/proveedor.test.sh || mal=1', '', 'no corren pruebas/infra/proveedor.test.sh'],
+  ['proveedorProduccion', PT, 'ok "Vultr: borra la máquina, el disco', 'ok "Vultr: quita la máquina, el disco', 'perdió el caso «el ensayo borra solo lo suyo»'],
 ];
 const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;
 let bien = 0, total = 0;

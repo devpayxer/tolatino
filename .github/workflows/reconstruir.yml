@@ -1,7 +1,9 @@
 # 9o · Reconstruir una máquina perdida (docs/incidentes/servidor-perdido.md; scripts/produccion/reconstruir.sh). SOLO a mano y solo para producción:
 # borra la máquina perdida y crea otra igual con el mismo cloud-init, le entrega su sobre de recuperación (cifrado solo para su llave provisional) y
 # espera a que esté sana. Los secretos son del entorno de GitHub «produccion» (los pone Claude con «gh secret set», sin verlos); el entorno pide la
-# aprobación del fundador antes de correr.
+# aprobación del fundador antes de correr. 9 dic · El proveedor es Vultr (PROVEEDOR vacío = el de infra/produccion/entorno.conf); la variable PROVEEDOR del
+# entorno lo cambia a hetzner. La llave de Vultr (VULTR_API_KEY) tiene una lista de IP permitidas y las IP de los runners de GitHub cambian: ver
+# docs/PAQUETE-TERCEROS.md §11.
 name: Reconstruir una máquina de producción
 on:
   workflow_dispatch:
@@ -26,7 +28,9 @@ jobs:
       - run: sudo apt-get install -y -q age
       - name: Reconstruir
         env:
-          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN_PRODUCCION }}
+          PROVEEDOR: ${{ vars.PROVEEDOR }}
+          VULTR_API_KEY: ${{ vars.PROVEEDOR != 'hetzner' && secrets.VULTR_API_KEY || '' }}
+          HCLOUD_TOKEN: ${{ vars.PROVEEDOR == 'hetzner' && secrets.HCLOUD_TOKEN_PRODUCCION || '' }}
           TOLATINO_RECUPERACION_LLAVE: ${{ secrets.TOLATINO_RECUPERACION_LLAVE }}
           RESPALDO_S3_KEY_ID: ${{ secrets.RESPALDO_S3_KEY_ID }}
           RESPALDO_S3_SECRET: ${{ secrets.RESPALDO_S3_SECRET }}

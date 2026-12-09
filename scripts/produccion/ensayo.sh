@@ -1,5 +1,5 @@
 #!/bin/bash
-# 9o · El ENSAYO completo: una «producción de mentira» (fase9-apertura.md §4 9o; punta a punta prod9o) en máquinas desechables del proyecto de pruebas,
+# 9o · El ENSAYO completo: una «producción de mentira» (fase9-apertura.md §4 9o; punta a punta prod9o) en máquinas desechables (Vultr o Hetzner),
 # desplegada desde la rama «ensayo» como sería produccion, con los simulacros del manual (docs/incidentes/) y sus cifras. Al terminar se destruye TODO
 # (también si falla: trap). Lo corre el flujo .github/workflows/ensayo.yml (a mano) o una sesión con las mismas variables. Sin datos reales.
 #   1. Rama «ensayo» = la revisión pedida (por defecto origin/pruebas) + la llave pública de recuperación del ensayo.
@@ -10,12 +10,15 @@
 #      recuperarlo · restauración de prueba con su consulta de control (RTO) · Garage borra de verdad (L468) · respaldo de las fotos y sobres de
 #      recuperación · perder la máquina de la app → reconstruirla con cloud-init + sobre (≤ 1 h).
 #   5. Las cifras a ENSAYO_SALIDA/medidas.txt y resultado.md (van a docs/incidentes/simulacros.md y PROGRESS).
-# Variables: HCLOUD_TOKEN (proyecto de pruebas) · git que pueda empujar las ramas «ensayo» y «recuperacion-ensayo» · docker, age, python3, curl.
+# Variables: PROVEEDOR (vultr, el de producción, o hetzner: el ensayo corre en cualquiera de los dos para compararlos) y su llave: VULTR_API_KEY (la del
+# entorno «ensayo»; mejor de una cuenta aparte de la de producción) o HCLOUD_TOKEN (proyecto de pruebas) · git que pueda empujar las ramas «ensayo» y
+# «recuperacion-ensayo» · docker, age, python3, curl.
 # Opcionales: ENSAYO_REF (revisión; origin/pruebas) · ENSAYO_CONSERVAR=1 (no destruir, para mirar; ¡se paga por hora!) · TIPO_* y UBICACION (maquinas.sh).
 set -euo pipefail
 DIR=$(cd "$(dirname "$0")" && pwd); RAIZ=$(cd "$DIR/../.." && pwd)
-# shellcheck source=hetzner.sh
-. "$DIR/hetzner.sh"
+# shellcheck source=proveedor.sh
+. "$DIR/proveedor.sh"
+proveedor_elegir ensayo
 # shellcheck source=/dev/null
 . "$RAIZ/infra/ensayo/entorno.conf"
 SAL=${ENSAYO_SALIDA:-$PWD/ensayo-salida}; mkdir -p "$SAL"; : > "$SAL/medidas.txt"
@@ -58,7 +61,7 @@ COMMIT0=$(empujar "rama y llave de recuperación")
 RESPALDO_S3_KEY_ID="GK$(openssl rand -hex 12)"; RESPALDO_S3_SECRET=$(openssl rand -hex 32); export RESPALDO_S3_KEY_ID RESPALDO_S3_SECRET
 
 # 2) Las máquinas.
-paso "máquinas"
+paso "máquinas ($PROVEEDOR)"; medida proveedor "$PROVEEDOR"
 ENSAYO_IP_GUION=$(curl -fsS -m 10 https://api.ipify.org) bash "$DIR/maquinas.sh" crear ensayo
 APP_IP=$(for id in $(servidor_de ensayo app); do ip_publica "$id"; done | head -1); ALM_IP=$(for id in $(servidor_de ensayo almacen); do ip_publica "$id"; done | head -1)
 [ -n "$APP_IP" ] && [ -n "$ALM_IP" ] || falla "sin IP pública de la app o del almacén"

@@ -1,7 +1,7 @@
 #cloud-config
-# 9o · El nacimiento de una máquina de PRODUCCIÓN o del ENSAYO (fase9-apertura.md §3.2). PLANTILLA: scripts/produccion/maquinas.sh cambia __ROL__
-# (base | app | replica | almacen), __ENTORNO__ (produccion | ensayo), __RAMA__ y __RECONSTRUIR__ (1 si reemplaza a una máquina perdida) y la manda por
-# la API del proveedor. SIN llave SSH (como el sandbox): nadie entra a mano; emergencia = reconstruir con este mismo archivo. Después de nacer, la
+# 9o · El nacimiento de una máquina de PRODUCCIÓN o del ENSAYO (fase9-apertura.md §3.2). PLANTILLA: scripts/produccion/proveedor.sh (cloud_init) cambia
+# __ROL__ (base | app | replica | almacen), __ENTORNO__ (produccion | ensayo), __RAMA__, __RECONSTRUIR__ (1 si reemplaza a una máquina perdida),
+# __PROVEEDOR__ (vultr | hetzner) y __DISCO_GB__ (el disco aparte de la base; 0 = sin disco) y la manda por la API del proveedor. SIN llave SSH (como el sandbox): nadie entra a mano; emergencia = reconstruir con este mismo archivo. Después de nacer, la
 # máquina se sincroniza sola con su rama cada 60 s (tolatino-sync) y corre infra/produccion/deploy.sh.
 package_update: true
 package_upgrade: true
@@ -31,6 +31,8 @@ write_files:
       TOLATINO_ENTORNO=__ENTORNO__
       TOLATINO_RAMA=__RAMA__
       TOLATINO_RECONSTRUIR=__RECONSTRUIR__
+      TOLATINO_PROVEEDOR=__PROVEEDOR__
+      TOLATINO_DISCO_GB=__DISCO_GB__
   # Actualizaciones de seguridad solas; si piden reinicio, a las 04:30 (después de los respaldos de las 03:15 y antes de la mañana).
   - path: /etc/apt/apt.conf.d/52tolatino-reinicio
     content: |
@@ -61,21 +63,15 @@ write_files:
       enabled = true
       maxretry = 3
 runcmd:
-  # La base guarda sus datos en su propio disco (un volumen del proveedor, si lo tiene) montado en /var/lib/tolatino.
-  - |
-    if [ "__ROL__" = base ]; then
-      V=$(ls /dev/disk/by-id/scsi-0HC_Volume_* 2>/dev/null | head -1)
-      if [ -n "$V" ]; then
-        blkid "$V" >/dev/null 2>&1 || mkfs.ext4 -q "$V"
-        mkdir -p /var/lib/tolatino
-        grep -q "$V" /etc/fstab || echo "$V /var/lib/tolatino ext4 defaults,nofail,discard 0 2" >> /etc/fstab
-        mount -a
-      fi
-    fi
   - if [ "__ROL__" = app ]; then DEBIAN_FRONTEND=noninteractive apt-get install -y -q nginx; fi
   - systemctl enable --now docker
   - mkdir -p /var/lib/tolatino /var/www/estado /etc/tolatino
   - git clone -q --depth 200 --branch __RAMA__ https://github.com/devpayxer/tolatino.git /opt/tolatino
+  # La IP privada fija del entorno (en Vultr la VPC da otra; red-privada.sh pone la fija además) y, en la base, su disco aparte montado en
+  # /var/lib/tolatino ANTES de que tolatino-sync escriba nada ahí (en Vultr el disco se une unos segundos después de nacer: se espera hasta 10 min;
+  # si no llega, deploy.sh tampoco arranca la base y lo reintenta).
+  - bash /opt/tolatino/infra/produccion/red-privada.sh __PROVEEDOR__ __ENTORNO__ __ROL__ || true
+  - if [ "__ROL__" = base ]; then for i in $(seq 1 60); do bash /opt/tolatino/infra/produccion/disco-base.sh __DISCO_GB__ __PROVEEDOR__ && break; sleep 10; done; fi
   - install -m 0755 /opt/tolatino/infra/produccion/tolatino-sync /usr/local/bin/tolatino-sync
   - systemctl daemon-reload
   - systemctl enable --now tolatino-sync.timer

@@ -36,6 +36,12 @@ SELLADO="$REPO/infra/$TOLATINO_ENTORNO/sellado"
 LLAVES="$SELLADO/llaves.json"
 ROL="${TOLATINO_ROL:?falta el rol}"
 case "$ROL" in base) RED_YO=$RED_BASE ;; app) RED_YO=$RED_APP ;; replica) RED_YO=$RED_REPLICA ;; almacen) RED_YO=${RED_ALMACEN:?} ;; *) echo "rol desconocido: $ROL" >&2; exit 2 ;; esac
+# 9 dic · Lo del proveedor (TOLATINO_PROVEEDOR y TOLATINO_DISCO_GB vienen del cloud-init): la IP privada fija (en Vultr la VPC da otra) y, en la base,
+# su disco aparte montado ANTES de escribir nada en /var/lib/tolatino. Sin el disco la base no arranca en el de arranque: sale y se reintenta.
+bash "$REPO/infra/produccion/red-privada.sh" "${TOLATINO_PROVEEDOR:-hetzner}" "$TOLATINO_ENTORNO" "$ROL" || log "red privada: no se pudo poner $RED_YO (la máquina no ve a las otras)"
+if [ "$ROL" = base ] && ! bash "$REPO/infra/produccion/disco-base.sh" "${TOLATINO_DISCO_GB:-0}" "${TOLATINO_PROVEEDOR:-hetzner}"; then
+  log "base: su disco aparte (${TOLATINO_DISCO_GB:-0} GB) no está montado en /var/lib/tolatino: no se arranca nada (se reintenta en la próxima vuelta)"; exit 1
+fi
 mkdir -p /etc/tolatino /var/www/estado /var/lib/tolatino
 ( umask 077; touch "$ENV_FILE" ); chmod 600 "$ENV_FILE"
 

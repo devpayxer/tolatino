@@ -6,7 +6,7 @@
 #      SOLO para la llave provisional → rama «recuperacion» (recuperacion/para-<huella>.age). La llave de recuperación en claro solo existe en un
 #      archivo temporal 0600 que se borra al salir.
 #   3. La máquina abre su sobre, vuelve a tener sus llaves de siempre y sigue con su despliegue; se mide cuánto tardó hasta estar sana.
-# Variables: HCLOUD_TOKEN, TOLATINO_RECUPERACION_LLAVE (la privada de recuperación), RESPALDO_S3_KEY_ID / RESPALDO_S3_SECRET y RESPALDO_S3_ENDPOINT_PUBLICO
+# Variables: PROVEEDOR (si falta, el del entorno: Vultr en producción) y su llave (VULTR_API_KEY o HCLOUD_TOKEN), TOLATINO_RECUPERACION_LLAVE (la privada de recuperación), RESPALDO_S3_KEY_ID / RESPALDO_S3_SECRET y RESPALDO_S3_ENDPOINT_PUBLICO
 # (el almacén visto desde fuera), GH_TOKEN o credenciales de git que puedan empujar la rama de recuperación.
 # Uso: reconstruir.sh ENTORNO ROL
 set -euo pipefail
@@ -14,8 +14,9 @@ DIR=$(cd "$(dirname "$0")" && pwd); RAIZ=$(cd "$DIR/../.." && pwd)
 E="${1:?entorno}"; ROL="${2:?rol}"
 # shellcheck source=/dev/null
 . "$RAIZ/infra/$E/entorno.conf"
-# shellcheck source=hetzner.sh
-. "$DIR/hetzner.sh"
+# shellcheck source=proveedor.sh
+. "$DIR/proveedor.sh"
+proveedor_elegir "$E"
 T=$(mktemp -d); chmod 700 "$T"; trap 'find "$T" -type f -exec shred -u {} + 2>/dev/null; rm -rf "$T"' EXIT
 T0=$(date +%s)
 
