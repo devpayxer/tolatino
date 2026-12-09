@@ -1,0 +1,440 @@
+linea	destino	clase	tercero	9w	titulo	razon
+7	9o	TERCERO	GitHub	no	El reuso del CI confía en quien escribe en el repo (revisión de BE, 4 dic):	Proteger main/produccion y revisar quién escribe: requiere token de administración de GitHub
+8	9t	TERCERO	Cloudflare/dominio	no	Vercel	Borrar proyecto Vercel al apuntar tolatino.com a Hetzner; limpieza posterior al DNS
+13	9t	DESPUES		no	Supabase viejo:	Borrar proyectos Supabase de la v1 cuando la v2 esté en producción; limpieza posterior
+15	9t	TERCERO	Proveedor de producción	no	Servidor de producción en Hetzner:	Servidor de producción no se enciende hasta aprobar; espera elegir proveedor
+19	9o	DESCARTAR		no	El sandbox no se actualiza	Rescate del sandbox 26 nov; PROGRESS dice main=pruebas servido, obsoleto
+25	9q	TERCERO	Telnyx	no	Proveedor de SMS (decisión E/E2):	Cuenta Telnyx, 10DLC y envío real de SMS
+28	9p	TERCERO	Cloudflare/dominio	no	Passkeys (Face ID / huella):	Passkeys necesitan HTTPS y dominio; ya construidas en 8d
+41	9t	BLOQUEA		no	Código de arranque del primer Admin:	Admin de arranque: huella del sandbox debe cambiarse por una nueva en producción (permisos)
+51	9q	DESPUES		no	Publica tu negocio	Publica tu negocio: pin en mapa, baja de Pro y promotor; piezas sueltas con salida manual
+135	9n	DESPUES		no	Pestaña Staff de la ficha y «Ver equipo» de «Quién está detrás» (sin botón por ahora):	Pestaña Staff de la ficha: sin pieza de diseño, no se inventó
+166	9q	TERCERO	Telnyx	no	«Teléfono verificado» del negocio = el teléfono del negocio es el del dueño que entró con	Teléfono verificado distinto al del dueño espera proveedor de SMS
+173	9n	DESPUES		no	«Quién tiene licencia aquí» (licencia de cada persona del equipo):	Licencia de cada persona del equipo: sin diseño en panel ni admin
+181	9q	TERCERO	Telnyx	no	Proveedor de SMS en producción para el código del reclamo (R1).	SMS de producción para código de reclamo; hoy alternativa documento
+220	9n	DESPUES		no	Free en Servicios y Tienda:	Cortar Servicios y Tienda en Free: cambia lo que ven los vecinos, pulido
+224	9n	DESPUES		no	Categoría apagada en la ciudad · sin diseño:	Categoría apagada en la ciudad responde 404; falta diseño del estado
+238	9s	DESPUES		no	Grabación de sesiones (rrweb, con consentimiento) y Web Vitals propios (HERRAMIENTAS §2 y	Grabación de sesiones (rrweb) y Web Vitals: métricas
+362	9q	TERCERO	Telnyx	no	SMS de verdad:	SMS reales con clave Telnyx y 10DLC; reintento ya existe
+377	9q	TERCERO	Stripe	no	Cuenta de Stripe (modo prueba y luego real) + Connect Express.	Cuenta de Stripe real + Connect y sus claves
+392	9r	TERCERO	Apple/Google/Firebase	no	App de tienda (Capacitor) «To'Latino Repartidor» apuntando a `/repartidor` (decisión B) co	App Repartidor en tiendas: firma y fichas pendientes
+394	9w-7	TERCERO	Telnyx	sí	Llamada y mensaje enmascarados (hoy el botón llama al número real del cliente, solo mientr	Llamada con número oculto en la app del repartidor: espera Telnyx Voice; hoy el repartidor no recibe el teléfono
+398	9w-1	DESCARTAR		sí	Repartidores de To'Latino (registro, verificación, payout por Stripe Connect).	Paraguas del Repartidor AZ; se cierra con sus piezas 9w-*, duplicado
+407	9s	TERCERO	Contador	no	Recibo por correo de cada cobro de Pro e impuesto si aplica (consultar con el contador ant	Recibo por correo del cobro de Pro e impuesto: consultar contador
+413	9u	DESPUES		no	Mensajes · lo que quedó de 9t:	Mensajes: correr msg9t en CI; lo demás ya hecho
+430	9q	TERCERO	Amazon SES	no	Correo	Correo en producción: cuenta SES, DKIM/SPF, llaves
+444	9s	TERCERO	Contador	no	Impuesto de Auto y Hogar (validar con contador):	Impuesto PA de Auto y Hogar sobre mano de obra: validar con contador
+447	9s	TERCERO	Abogado	no	Ley HIC de PA (contratistas del hogar):	Ley HIC de PA (depósito Hogar >$1,000): confirmar con abogado
+452	Paquete 9-4	DESPUES		no	Plantillas del estimado para producción:	Plantillas del estimado: se puede arrancar sin plantillas
+460	9s	TERCERO	Contador	no	Validar con el contador:	Impuesto PA solo piezas/materiales: validar con contador
+482	9q	TERCERO	Telnyx	no	«Avisos por SMS» del apartado:	Avisos por SMS del apartado esperan llaves Telnyx
+503	9s	TERCERO	Abogado	no	Pro · cobrar en la app	Pro cobrar en la app: hoy nada se cobra; verificar con abogado antes de encender
+504	9s	TERCERO	Abogado	no	Salud · HIPAA	Salud HIPAA: consulta legal sobre business associate
+511	9s	DESPUES		no	La lista de términos de PRIVADO (`lib/resenas-filtro.ts`) es corta (diagnósticos y medicin	Ampliar lista de términos PRIVADO en reseñas; hay reporte de vecinos como salida
+513	9o	DESPUES		no	Fotos privadas de ayuda:	Confirmar en servidor real que Garage borra la foto privada; va con ensayo 9o
+523	9s	TERCERO	Abogado	no	Layaway	Layaway: leyes por estado PA/NJ/NY sin verificar
+530	9s	TERCERO	Abogado	no	Noche · licencia de licor (PLCB):	Noche y licencia de licor PLCB: revisar con abogado
+537	9s	TERCERO	Abogado	no	Niños · ChildLine y obligaciones de reporte:	Niños: ChildLine y obligaciones de reporte con abogado
+543	9s	TERCERO	Abogado	no	Cuidado de niños · protocolo:	Cuidado de niños: protocolo escrito con abogado
+546	9s	TERCERO	Abogado	no	4ia · Iglesias · sellos y ley:	Iglesias: sellos, FTC Funeral Rule y registros por verificar
+549	9s	TERCERO	Abogado	no	4ib · Vivienda justa:	Vivienda justa: lista de frases, HOPA y PHRA con abogado
+552	9s	TERCERO	Abogado	no	4ib · Depósitos en PA:	Depósitos en PA: confirmar tope de 2 meses y cuota de solicitud
+554	9s	TERCERO	Abogado	no	4ib · Cuota estimada:	Cuota estimada de vivienda: constantes y Regulation Z con abogado
+556	9s	TERCERO	Abogado	no	4ib · Licencias de Bienes Raíces:	Licencias de Bienes Raíces: verificar emisores y textos
+559	9s	TERCERO	Abogado	no	4ic · Tope del cargo del dealer de PA:	Tope del cargo del dealer PA y su impuesto: verificar
+563	9s	TERCERO	Abogado	no	4ic · Buyers Guide (FTC Used Car Rule):	Buyers Guide (FTC Used Car Rule): revisar con abogado
+565	9s	TERCERO	Abogado	no	4ic · Regulation Z (publicidad de crédito):	Regulation Z en publicidad de crédito del dealer: revisar
+570	9s	TERCERO	Abogado	no	4ic · Licencias de Venta de Autos:	Licencias de Venta de Autos: verificar emisores y textos
+577	9s	TERCERO	Abogado	no	4id · Pie de vivienda justa y nota de animales de servicio en la ficha:	Pie de vivienda justa y logo HUD: confirmar texto con abogado
+581	9q	TERCERO	Telnyx	no	4ie · SMS de visitas (`visok`, `visalt`, `visrecordatorio`, `bizvis`…):	SMS de visitas salen con proveedor de producción
+584	9s	TERCERO	Abogado	no	4ie · Prueba de manejo en casa:	Prueba de manejo en casa: seguro y responsabilidad con abogado
+587	9v	DESPUES		no	4ie · Plantones:	Umbral de plantones con datos reales
+608	9s	TERCERO	Abogado	no	4ig · Colas › Vivienda justa:	Colas de Vivienda justa: protocolo escrito con abogado
+615	9s	TERCERO	Abogado	no	5a · Comunidad, abogado (§3):	Comunidad: Sección 230, NCMEC, acoso, difamación, avisos de inmigración
+624	Paquete 9-4	DESPUES		no	5a · Foto de portada del muro de registro:	Foto de portada del muro de registro; va sin foto hasta elegir
+632	9t	DESPUES		no	5b · Velocidad del hilo con 1 M publicaciones y 5 M comentarios (hilo de 500 comentarios e	Velocidad del hilo con 1 M publicaciones: escala y medición
+651	9s	TERCERO	Abogado	no	5c · Revisión de seguridad con abogado:	Comunidad 18+ por declaración y retención de mensajes privados
+653	9s	TERCERO	Abogado + Copyright Office (DMCA)	no	5d · Abogado:	Sección 230, DMCA y agente designado: sin eso no se abre la Comunidad
+656	9s	TERCERO	Abogado	no	5d · Licencia del modelo de fotos:	Licencia de pesos NudeNet (YOLOv8/AGPL): confirmar o cambiar de modelo
+658	Paquete 9-4	DESPUES		no	5d · Revisar las listas de términos (odio · estafa · inmigración · autolesión, ES/EN; semi	Revisar listas de términos de moderación con vecinos; semilla ya funciona
+660	9o	DESPUES		no	5d · Imagen del servicio de fotos sin construir aquí:	Imagen de moderación de fotos: medir memoria junto al traductor
+665	9q	DESPUES		no	5d · No se probó el modelo con una foto de desnudez real (solo fotos limpias y el servicio	Probar umbral de NudeNet con fotos reales; hay revisión humana en Medios marcados
+669	9s	TERCERO	Abogado	no	5d · NCMEC (abuso infantil):	NCMEC: protocolo de preservación y reporte con abogado
+678	9q	DESPUES		no	5e · Aviso «Hoy en un negocio que sigues» a muchos seguidores:	Aviso a negocios con decenas de miles de seguidores: escala
+685	Paquete 9-4	DESPUES		no	5e · Foto propia de la cuenta oficial por ciudad (`cityofficialaccounts.photomediaid`):	Foto propia por ciudad de la cuenta oficial: sale el logo
+706	9s	TERCERO	Abogado	no	5g · Abogado:	Monedas sin valor y cupones: leyes de tarjetas de regalo
+716	9q	DESPUES		no	5h · LibreTranslate real en el sandbox:	LibreTranslate real en sandbox y tiempos; verificación de calidad
+720	9q	DESPUES		no	5h · Calidad del traductor:	Calidad del traductor con 200 textos reales
+722	9s	TERCERO	Abogado	no	5h · Abogado:	LibreTranslate AGPL y licencias de modelos: revisar con abogado
+727	9p	TERCERO	Cloudflare/dominio	no	5h · Límite sin cuenta:	Límite por IP en Cloudflare: reglas hechas, se aplican con la zona
+809	9r	DESPUES		no	6c · QR sin señal en el teléfono del cliente:	QR sin señal: hecho, falta probar en iPhone; hay alternativa abrir antes
+824	9s	TERCERO	Abogado	no	6c · Abogado:	Reventa de boletos PA, amusement tax y 1099-K con abogado
+839	9q	TERCERO	Telnyx	no	6d · SMS de verdad para «Te mandaron un boleto», «Tienes una cortesía» y «Se liberó un lug	SMS de boleto, cortesía y lista de espera esperan Telnyx
+860	9s	TERCERO	Abogado	no	6d · Abogado:	Política de cancelación y transferencia de boletos en Términos
+875	9q	TERCERO	Stripe	no	6e · Costo de la tarjeta absorbido (§6 #24):	Costo real de tarjeta con balance_transaction.fee de Stripe real
+877	9q	TERCERO	Stripe	no	6e · Payouts de Stripe al banco del organizador:	Payouts de Stripe al banco del organizador: confirmar calendario con dinero real
+880	9s	TERCERO	Abogado	no	6e · Abogado:	Cobro del organizador y 1099-K; política de cancelación en Términos
+914	Paquete 9-5	TERCERO	Fundador (teléfonos reales)	no	6g · Cámara en teléfonos reales:	Cámara de la Puerta en iPhone y Android reales: prueba en teléfonos
+929	9q	TERCERO	Telnyx	no	6g · SMS de verdad para «Te invitaron a la puerta» (`puertainvitado`):	SMS de invitación a la puerta con clave Telnyx
+938	Paquete 9-5	TERCERO	Fundador (teléfonos reales)	no	6h · Teléfonos de verdad sin señal:	Puerta sin señal en iPhone y Android reales
+941	9r	DESPUES		no	6h · Safari borra lo guardado de una web que no se abre en 7 días (ITP):	Safari borra boleto guardado tras 7 días sin abrir; aviso abre antes de llegar
+946	9r	DESPUES		no	6h · Velocidad con la base de carga:	Velocidad de Puerta con base de carga; ya medida en 9b-3
+963	9s	TERCERO	Contador	no	6i · Impuesto de la comida preparada	Impuesto de comida preparada en eventos privados: validar con contador
+966	9q	TERCERO	Stripe	no	6i · El depósito llega directo al restaurante (cobro con destino, como toda la app):	Saldo negativo de cuentas conectadas: revisar con Stripe real
+969	9q	TERCERO	Telnyx	no	6i · SMS del evento privado:	SMS del evento privado esperan proveedor
+971	9s	TERCERO	Abogado	no	6i · Términos y políticas:	Política de cancelar evento privado en Términos
+980	9n	DESPUES		no	6i · Un cambio de un evento confirmado nunca cobra más en la app:	Cobrar depósito adicional por cambio de evento: hoy se paga en el local
+1045	9q	TERCERO	Anthropic	no	Cuenta de Anthropic (el fundador, en persona:	Cuenta Anthropic y llave de API
+1048	9q	TERCERO	Anthropic	no	Retención cero (ZDR) pedida a Anthropic para la cuenta de producción; si no la dan, decirl	Retención cero pedida a Anthropic
+1049	9q	TERCERO	Anthropic	no	Primera llamada real con la llave en el sandbox:	Primera llamada real con llave: formato, p95 y costo
+1051	9q	TERCERO	Anthropic	no	Batería del modelo real (`scripts/compa/bateria/`, ≥ 150 preguntas ES/EN con revisión dete	Batería del modelo real de El Compa con la llave
+1056	9v	TERCERO	Anthropic	no	Encender en producción (fase 9):	Encender El Compa en producción con TOLATINO_COMPA
+1060	9s	TERCERO	Abogado	no	Abogado:	Aviso de IA en Términos y Privacidad
+1092	9q	TERCERO	Anthropic	no	7e · Calidad con el modelo real:	Calidad del modelo real en el panel (batería)
+1110	9q	TERCERO	Anthropic	no	7f · Calidad con el modelo real:	Calidad del modelo real con clientes de un negocio
+1114	9c	DESCARTAR		no	7f · En los 9 dispositivos:	Matriz de 9 dispositivos para compa7f: ya corre en el CI según 9b-3
+1121	9s	TERCERO	Abogado	no	7f · Para el abogado:	Respuestas automáticas en nombre del negocio: texto legal
+1125	9q	TERCERO	Anthropic	no	7g · Calidad del copiloto con el modelo real (Sonnet):	Calidad del copiloto con modelo real (Sonnet)
+1140	9s	TERCERO	Abogado	no	7g · Para el abogado y Privacidad:	Texto de Soporte procesado con Anthropic: Privacidad
+1155	9q	TERCERO	Telnyx	no	7h · Cuentas de los proveedores (el fundador, en persona):	Cuentas Telnyx y Meta, 10DLC y llaves de WhatsApp
+1159	9q	TERCERO	Telnyx	no	7h · Hosts de salida para el sandbox:	Hosts de salida para Telnyx y Meta en el sandbox
+1160	9v	TERCERO	Meta	no	7h · Fase 9:	WhatsApp encendido y SMS apagado en producción
+1162	9q	TERCERO	Telnyx	no	7h · Respuesta de STOP de los proveedores:	Una sola respuesta de STOP entre Telnyx y El Compa
+1166	9n	DESPUES		no	7h · Bandeja de los negocios por SMS:	Bandeja de SMS a negocios: dejar solo WhatsApp
+1180	9s	TERCERO	Abogado	no	7h · Para el abogado:	TCPA/10DLC y política de WhatsApp Business
+1191	9q	TERCERO	Anthropic	no	7i · Batería del modelo real (§7:	Batería real y presupuesto de velocidad de El Compa
+1203	9u	TERCERO	Apple/Google/Firebase	no	Build de producción apuntando a `tolatino.com` con su `apple-app-site-association` y `asse	Build de producción con AASA y assetlinks, APNs y Firebase de producción
+1204	9u	TERCERO	Apple/Google/Firebase	no	Cuentas de revisión en producción (decisión I, choque anotado en REVISION) y textos finale	Cuentas de revisión en producción y textos legales finales
+1206	9u	TERCERO	Apple/Google/Firebase	no	Enviar a revisión y lanzamiento por fases; beta real en Hazleton.	Enviar a revisión y lanzamiento por fases; beta en Hazleton
+1207	9r	TERCERO	Apple/Google/Firebase	no	Apple Pay / Google Pay nativos; Smart App Banner; passkeys obligatorias para el equipo.	Apple Pay/Google Pay nativos y Smart App Banner: requieren tiendas y Stripe
+1209	9u	TERCERO	Apple/Google/Firebase	no	El día del envío:	Revisar reglas de compras externas y SDK mínimo el día del envío
+1222	9r	DESPUES		no	El JS de Capacitor en el origen local de Android se toma por reflexión de `Bridge.getJSInj	Capacitor en Android por reflexión: revisar al subir versión
+1224	9p	DESPUES		no	La red en la WebView	Red de la WebView en iOS: probar en iPhone real; Android ya probado
+1230	9r	DESPUES		no	Humo de iOS más hondo:	Humo de iOS más hondo con XCUITest
+1232	9p	DESPUES		no	`nat8a` completo en emulador y simulador cuando haya dominio:	nat8a completo en emulador y simulador
+1235	9p	DESPUES		no	App-Bound Domains en iOS (`limitsNavigationsToAppBoundDomains`):	App-Bound Domains en iOS: declarado y apagado
+1237	9r	DESPUES		no	Islas más livianas:	Islas más livianas: optimización de peso
+1241	9p	DESPUES		no	«Abrir en la web» desde una app en pausa cuando existan los enlaces universales:	Abrir en la web desde app en pausa con enlaces universales
+1248	9r	DESPUES		no	Presupuesto de velocidad de las apps (tocar el ícono → primer pintado ≤ 1.5 s; isla ≤ 400	Presupuesto de velocidad de las apps en emulador
+1252	9p	TERCERO	Fundador (teléfono real)	no	Web Push en el iPhone del fundador (W, paso 1):	Web Push en el iPhone del fundador; campana y SMS funcionan
+1254	9r	TERCERO	Apple/Google/Firebase	no	APNs y FCM de verdad:	APNs y FCM reales: llaves y primera prueba en iPhone y Android
+1257	9r	TERCERO	Apple/Google/Firebase	no	Firebase en la cáscara de Android:	Firebase en la cáscara de Android desde el llavero
+1260	9r	TERCERO	Apple/Google/Firebase	no	iOS:	aps-environment: verificar en primer build firmado
+1262	9q	TERCERO	Telnyx	no	El SMS de respaldo sale de verdad cuando haya Telnyx (`TELNYXAPIKEY`, `TELNYXFROM`, 10DLC)	SMS de respaldo real cuando haya Telnyx
+1268	9q	DESPUES		no	Web Push en Chromium de verdad:	Web Push en Chrome y Safari reales: una prueba manual
+1279	9r	TERCERO	Apple/Google/Firebase	no	TestFlight interno de verdad:	TestFlight interno real: cuenta Apple y llave de API
+1282	9r	DESPUES		no	Retroalimentación de TestFlight a Soporte:	Traer retroalimentación de TestFlight a Soporte
+1284	9r	DESPUES		no	Play interno:	Play interno: Grupo de Google o agregar en Play Console a mano
+1286	9r	DESPUES		no	APK propio de verdad:	APK propio firmado: probar instalación en Android real
+1289	9r	DESPUES		no	Símbolos nativos:	Símbolos nativos de cierres de apps
+1292	9r	DESPUES		no	Compilar lo nativo de 8f:	Reporte beta nativo (agitar, cierres) en teléfonos reales
+1295	9r	TERCERO	Apple/Google/Firebase	no	Privacidad en las tiendas:	Declarar datos de diagnóstico en las etiquetas de las tiendas
+1299	9u	DESPUES		no	Vuelta atrás por «Errores en vivo»:	Vuelta atrás: la web ya vuelve sola; falta pausar lanzamiento de apps por API
+1307	9t	DESPUES		no	Mapas de fuente y CPU:	Mapas de fuente: CPU al abrir mapas distintos
+1312	9r	TERCERO	Apple/Google/Firebase	no	La ruta en un teléfono real:	Ruta del repartidor en teléfono real (Doze, fondo en iOS)
+1315	9p	TERCERO	Fundador (teléfono real)	no	Web sin HTTPS:	Repartidor web pide ubicación por https: ver en el teléfono
+1317	9r	DESPUES		no	El aviso fijo en Android 13+ sin permiso de avisos:	Aviso fijo en Android 13+ sin permiso de avisos
+1319	9r	DESPUES		no	Linterna en iPhone:	Linterna en iPhone para la Puerta: verificar
+1321	9r	DESPUES		no	Fijar la pantalla en Android real:	Fijar pantalla en Android real, 2 a 3 marcas
+1323	9t	DESPUES		no	Ritmo y carga:	Ritmo y carga del repartidor: 2 000 repartidores; escala
+1326	9p	DESPUES		no	Teselas en las capturas:	Capturas de mapas con teselas
+1332	9r	TERCERO	Apple/Google/Firebase	no	Privacidad en las tiendas:	Declarar ubicación precisa en las tiendas
+1339	9p	DESPUES		no	Solo después del Paquete 8-0 (dominio con HTTPS):	Apple Wallet: agregar y actualizar pase con HTTPS
+1343	9r	TERCERO	Apple/Google/Firebase	no	Certificado del Pass Type ID (Paquete 8-2, opcional):	Certificado Pass Type ID de Apple Wallet (opcional)
+1346	9r	TERCERO	Apple/Google/Firebase	no	A verificar con el certificado de verdad:	Verificar Wallet con el certificado real de Apple
+1352	9r	TERCERO	Apple/Google/Firebase	no	Cuenta de emisor de Google Wallet (Paquete 8-2, opcional):	Cuenta de emisor de Google Wallet (opcional)
+1355	9r	TERCERO	Apple/Google/Firebase	no	Arte oficial de los botones (hueco #9):	Arte oficial de botones de Wallet: acuerdo legal del dueño
+1362	9r	DESPUES		no	Dentro de la app iOS (Capacitor):	Botón de Wallet dentro de la app iOS
+1368	9q	DESPUES		no	Ritmo:	Wallet: 2 000 avisos APNs en una noche; escala
+1373	9p	DESPUES		no	Solo después del Paquete 8-0 (dominio con HTTPS):	Passkeys en iPhone real; hay entrada por SMS
+1376	9p	DESPUES		no	TLLlave en las apps	TLLlave en las apps apagado hasta tener enlaces
+1387	9v	DESPUES		no	Nombres de los administradores de llaves (AAGUID):	Revisar nombres de administradores de llaves (AAGUID)
+1391	9p	TERCERO	Apple/Google/Firebase	no	Paquete 8-0 (dominio con HTTPS):	Tubería de tiendas con https: ver entrada de llaves en Lecturas del CI
+1394	9r	TERCERO	Apple/Google/Firebase	no	Paquete 8-2 (llaves):	Paquete 8-2: llaves de App Store Connect, Play y crear las cuatro apps
+1398	9p	TERCERO	Apple/Google/Firebase	no	La llave de subida de Android la crea el primer job (plan §3.5):	Llave de subida de Android y certificado iOS desde el CI
+1401	9r	TERCERO	Apple/Google/Firebase	no	Primer TestFlight real en el iPhone del fundador y primer build en Play interno:	Primer TestFlight real y primer build en Play interno
+1404	9r	DESPUES		no	Símbolos nativos:	Simbolizar cierres nativos con dSYM
+1406	9p	TERCERO	Apple/Google/Firebase	no	La huella de la firma de Google (`lib/tiendas/play.ts` `huellaFirmaGoogle`, generatedapks.	Huella de firma de Google a assetlinks y passkeys
+1408	9r	TERCERO	Apple/Google/Firebase	no	La configuración de Firebase de la app (google-services / firebase.xml para el push de And	google-services/firebase.xml desde el llavero
+1410	9r	TERCERO	GitHub	no	El entorno «tiendas» de GitHub:	Reglas del entorno tiendas de GitHub: requiere token de administración
+1412	9r	DESPUES		no	Cloudflare (plan gratis) corta los cuerpos en 100 MB:	Cloudflare corta cuerpos a 100 MB: medir builds
+1416	9u	TERCERO	Apple/Google/Firebase	no	Fase 9:	Encender app.tiendas.publico y envíos a revisión pública
+1420	9r	TERCERO	Apple/Google/Firebase	no	Subir las fichas de verdad (Sistema › Apps › Fichas y revisión › Subir como borrador) cuan	Subir fichas reales a App Store Connect y Play
+1422	9p	TERCERO	Apple/Google/Firebase	no	Capturas definitivas:	Capturas definitivas para las fichas de tiendas
+1425	9r	DESPUES		no	Capturas de iPhone en el simulador real (`xcrun simctl io booted screenshot` navegando con	Capturas de iPhone desde simulador real con XCUITest
+1427	9u	TERCERO	Apple/Google/Firebase	no	Tamaños de captura del día del envío:	Tamaños de captura que piden las tiendas el día del envío
+1428	9r	TERCERO	Apple/Google/Firebase	no	Data safety por la API:	Data safety de Google Play: declaración legal del dueño
+1431	9r	TERCERO	Apple/Google/Firebase	no	Apple App Privacy no está en la API:	Apple App Privacy: la sube el fundador en Declaraciones
+1432	9u	TERCERO	Apple/Google/Firebase	no	Clasificación por edad de Apple:	Clasificación por edad de Apple y advertising
+1434	9u	TERCERO	Apple/Google/Firebase	no	Cuentas de revisión de producción (Fase 9):	Cuentas de revisión de producción para Apple y Google
+1437	9u	TERCERO	Apple/Google/Firebase	no	Puerta de revisión:	Puerta de revisión: portera invitada antes de enviar
+1439	9p	DESPUES		no	Face ID en las fichas:	Mencionar Face ID en las fichas cuando funcionen las llaves
+1442	9u	TERCERO	Apple/Google/Firebase	no	Reglas de EE.	Reglas de compras externas (caso Epic) el día del envío
+1444	9r	DESPUES		no	Novedades de Google:	Novedades de Google por lanzamiento
+1450	9p	DESPUES		no	Analítica › Apps · enlaces que abren la app o la web:	Analítica de enlaces que abren app o web
+1551	9c	DESPUES		no	Las pruebas de punta a punta por dispositivo son `disp9b` (recorrido de 4 personas, ancho	Pruebas e2e completas en los 9 dispositivos (15 h de máquina)
+1555	9c	DESPUES		no	Cuando el fundador cierre su diseño, las 54 capturas aprobadas se vuelven a aprobar (corri	Re-aprobar 54 capturas visuales al cerrar el diseño
+1558	9r	DESPUES		no	XCUITest de iOS más hondo en el job macOS (L1171, L1360) y `EXPLAIN` de las consultas cali	XCUITest de iOS más hondo
+1566	9t	DESPUES		no	Lo de una sola vuelta varía en el runner de GitHub (la base y la carga en la misma máquina	Medir carga contra base del tamaño de producción; variación del runner
+1630	9s	TERCERO	Abogado	no	El texto final de las 14 páginas de docs/legal/	Texto final de las 14 páginas legales: hoy borrador de Claude
+1635	9s	TERCERO	Copyright Office (DMCA)	no	Agente designado DMCA registrado en la Copyright Office (tiene costo):	Agente designado DMCA registrado; /dmca dice pendiente
+1637	9s	TERCERO	Abogado	no	Dónde más se anota la aceptación:	Dónde anotar la aceptación de Términos: el abogado dice qué acto obliga
+1647	9t	DESCARTAR		no	El índice legal en producción:	Indexar legal en producción: su texto en 2945 dice que va dentro de av_migrar (26 nov)
+1671	9v	DESPUES		no	Encender el pie de la web en todas las páginas (interruptor `web.pietodas`, Super Admin ›	Encender pie de la web en todas las páginas
+1680	9t	DESCARTAR		no	El indexador de cadenas en producción:	Indexar cadenas CMS en producción: hecho en av_migrar según 2945 (26 nov)
+1684	9s	DESPUES		no	Grabación de sesiones (rrweb, con consentimiento):	Grabación de sesiones rrweb: no construida, decisión legal
+1689	9n	DESCARTAR		no	El panel del negocio con vistas sin repetidos:	Vistas únicas del panel: hecho detrás de flag, decisión del fundador
+1714	9p	DESPUES		no	Dar el segundo paso con la llave dentro de una sesión de SMS (sin salir y volver a entrar)	Segundo paso con llave dentro de sesión de SMS
+1728	9b	DESPUES		no	`pruebas/visual` · admin-hoy:	Captura visual admin-hoy: aprobar la nueva
+1730	9q	TERCERO	Telnyx	no	El mensaje de texto que promete la landing («Te avisamos por mensaje de texto cuando abra	SMS que promete la landing sale con Telnyx
+1739	9k	DESPUES		no	Pagar la recompensa del promotor a la Wallet:	Pagar recompensa del promotor a la Wallet
+1750	9b	DESCARTAR		no	Destacar eventos	evt9t destacar eventos: su texto dice que pasó el 21 nov
+1755	9n	DESPUES		no	Segmento «Free con N ítems» y la insignia Fundadores en la página del negocio:	Segmento Free con N ítems e insignia Fundadores
+1759	9t	TERCERO	Proveedor de producción	no	Encender la landing en producción (interruptor `growth.landing`, nace apagado) con el OK-1	Encender landing en producción con OK-1
+1761	9u	DESPUES		no	Smart App Banner de iOS en la web (L1149):	Smart App Banner de iOS cuando la app sea pública
+1932	9q	DESPUES		no	«Cambia la tarjeta»:	Cambia la tarjeta: carrera solo en la ventana de despliegue
+1957	9q	TERCERO	Stripe	no	El webhook de Stripe de verdad:	Webhook real de Stripe y calendario de pagos al banco
+1960	9q	TERCERO	Stripe	no	La conciliación y 3-D Secure con Stripe de verdad (modo prueba):	Conciliación y 3-D Secure con Stripe en modo prueba
+1970	9b	DESPUES		no	`pruebas/visual` · admin-hoy:	Captura visual admin-hoy con lista de espera
+1972	Paquete 9-4	DESPUES		no	El equipo local de cada ciudad (paso 4 del asistente):	Ciudad manager de las otras ciudades; Hazleton no depende
+1974	9t	DESPUES		no	Los barrios y los pueblos de Allentown, Wilkes-Barre, Scranton y Reading revisados en el l	Barrios de las otras ciudades revisados en el lugar
+1976	9s	TERCERO	Contador	no	El impuesto de cada ciudad lo confirma el contador:	Impuesto de cada ciudad lo confirma el contador
+1978	9u	TERCERO	Fundador (OK-2)	no	Hazleton en «beta» para la beta cerrada (OK-2):	Pasar Hazleton a beta e invitar vecinos
+1981	9v	DESPUES		no	Abrir las cinco con el asistente (OK-3):	Abrir las cinco con el asistente (OK-3): acto de apertura general
+1986	9o	BLOQUEA		no	El ensayo completo en máquinas desechables NO corrió (el sandbox no tiene el token del pro	Ensayo completo en máquinas desechables sin correr: respaldos y vuelta atrás sin probar
+1988	Paquete 9-3	TERCERO	Proveedor de producción	no	Lo que producción necesita del fundador para nacer:	Lo que producción necesita del fundador: proveedor, token, almacén
+1989	9p	TERCERO	Cloudflare/dominio	no	Cloudflare por la API (`scripts/produccion/cloudflare.sh dns | ajustes | reglas | origen`)	Cloudflare por API para la zona de producción
+1990	9p	DESPUES		no	El sandbox cerrado a quien no está en la lista	Sandbox cerrado a quien no está en la lista
+1999	9p	DESPUES		no	El origen del sandbox sigue contestando por la IP y por el 80	Origen del sandbox contesta por IP y 80
+2000	9p	DESPUES		no	HSTS del sandbox en un día	HSTS del sandbox de un día; subirlo
+2001	9p	DESPUES		no	Medir el límite por IP de Cloudflare	Medir límite por IP de Cloudflare con IP compartidas
+2002	9p	DESPUES		no	Subidas de más de 100 MB detrás de Cloudflare gratis	Subidas de más de 100 MB tras Cloudflare gratis
+2003	9p	DESPUES		no	Manual de rescate del sandbox:	Manual de rescate del sandbox: llave del origen
+2004	9t	DESPUES		no	El SMS crítico cuando la app está caída:	SMS crítico que no dependa de la app caída; el correo directo sale
+2005	9t	BLOQUEA		no	Reconstruir la base o la réplica en máquinas:	Reconstruir base y réplica en máquinas: camino no ensayado
+2007	9o	DESPUES		no	Vía urgente (DECISIONES AE, 20 nov):	Vía urgente: guardián del despliegue urgente
+2019	9q	TERCERO	Telnyx	no	Telnyx, Meta y SES de verdad:	Telnyx, Meta y SES reales: llaves y prueba de cada camino
+2022	9q	TERCERO	Meta	no	Mandar las 8 plantillas de WhatsApp a Meta con la cuenta real (Notificaciones › Plantillas	Mandar las 8 plantillas de WhatsApp a Meta
+2023	9q	TERCERO	Telnyx	no	Los códigos de error permanentes de Telnyx (hoy:	Códigos de error y costo por SMS de Telnyx: confirmar con la cuenta
+2025	9q	TERCERO	Telnyx	no	Una sola respuesta de STOP:	Una sola respuesta de STOP al conectar Telnyx y Meta
+2039	9t	DESPUES		no	Direcciones de todo EE.	Direcciones de todo EE. UU. en producción; la primera ciudad es PA
+2043	9t	DESPUES		no	Mapa base de todo EE.	Mapa base de todo EE. UU.; PA ya sale con calles
+2046	9b	DESPUES		no	Cargas reales en el sandbox y en CI:	Cargas reales TIGER y NHTSA en sandbox
+2096	9n	DESPUES		no	Ficha Free nueva (C-007):	Ficha Free nueva: diseño sin decidir; siguen con la de siempre
+2115	9n	DESPUES		no	Comida sin «Tipo de lugar»:	Comida sin Tipo de lugar: fila de Catálogo si se quiere
+2117	9b	DESPUES		no	C-002 en la corrida completa:	Pruebas de C-002 en corrida completa (pruebas, no producto)
+2133	9n	DESPUES		no	Caritas de quién va en la tarjeta del evento:	Caritas de quién va en la tarjeta del evento: falta decidir permiso
+2147	9b	DESPUES		no	0175 (devoluciones, 3-D Secure, pausa) en la corrida completa:	0175 devoluciones y 3-D Secure en confirmación completa; capturas nuevas
+2154	9b	DESPUES		no	C-003 en la corrida completa:	C-003 en corrida completa: pruebas locales
+2164	9b	DESPUES		no	dir9m en el iPad (WebKit), Anchos	Pin del mapa en iPad: mirar en iPad real
+2188	9t	DESPUES		no	La foto que llega vacía desde WebKit (causa de fondo):	Foto vacía desde WebKit: mitigada con reintento
+2478	9t	DESPUES		no	Barridos por clase:	Barridos que no son de dinero con la misma clase: robustez
+2602	9t	DESPUES		no	Dinero (después de abrir):	Dinero (después de abrir): disputa sin cobro; caso raro
+2665	9t	DESPUES		no	Al elegir la base de producción:	Candados de sesión de Postgres con pooler: hoy el código no los usa
+2670	9t	DESPUES		no	Dinero (después de abrir):	Dinero (después de abrir): devolución de cola de Soporte fallida
+2675	9q	TERCERO	Stripe	no	Dinero por clase:	Dinero que solo se comprueba con Stripe real: webhook y metadata de devoluciones
+2680	9t	DESPUES		no	Dinero por clase:	Dinero por clase: decisiones del fundador con opción segura ya aplicada
+2763	9u	DESPUES		no	Decisión del fundador:	hidden_reason en Descargar mis datos: decisión del fundador
+2813	9b	DESPUES		no	Consultas que ninguna prueba ejecuta (la clase de «Asignar a…»).	Consultas que ninguna prueba ejecuta: herramienta de cobertura
+2945	9o	DESPUES		no	Al desplegar, la app nueva corre unos segundos contra la base vieja (sandbox, 21 nov 07:50	App nueva contra base vieja: ya migra antes; falta verlo servido
+3036	9t	DESPUES		no	La confirmación completa 44856657972 tuvo 4 inestables:	Confirmación completa con 3 inestables o menos; cierre de todos modos
+3041	9t	DESPUES		no	Inestables de la confirmación 44856657972	Pruebas inestables de la confirmación 44856657972
+3048	9b	DESPUES		no	`evt9t`:	evt9t tardó 30 s una vez
+3067	9t	DESPUES		no	Fotos a la medida · después:	Fotos a la medida: AVIF y color dominante
+3096	9t	DESPUES		no	Fotos privadas:	Fotos privadas con no-store: decisión de privacidad ya tomada
+3106	9p	BLOQUEA		no	Una foto borrada sigue en el borde de Cloudflare:	Foto borrada de una cuenta sigue en caché de Cloudflare hasta un año (privacidad)
+3118	9u	DESPUES		no	WebP y el caché de Cloudflare:	WebP y caché de Cloudflare: Safari antiguo
+3135	9u	DESPUES		no	Plazo de retención de las fotos rechazadas o retenidas (`privado/rev/<uuid>.jpg` + su fila	Plazo de retención de fotos rechazadas: nada se borra mientras tanto
+3151	9u	DESPUES		no	Restaurar una copia por texto en un caso raro:	Restaurar copia por texto: caso raro de apelación
+3161	9p	BLOQUEA		no	La foto oculta por reportes sigue en el borde de Cloudflare:	Foto ocultada por reportes sigue servida por Cloudflare hasta un año
+3164	9u	DESPUES		no	La capa 3 solo existe para la galería del negocio:	Reporte de fotos solo en galería del negocio
+3167	9u	DESPUES		no	R3 (pantallas, Sonnet):	R3 pantallas del estado de la foto y Auto-moderación
+3193	9u	DESPUES		no	El modelo de la segunda opinión es el «cotidiano» de El Compa (Configuración › El Compa ›	Modelo de la segunda opinión compartido con El Compa
+3195	9u	DESPUES		no	La segunda opinión en la subida contra el guardián compaSinRutaCritica:	Segunda opinión en la subida: confirmar con fundador
+3212	9u	DESPUES		no	Las fotos de antes bajo n/ que el barrido mueve:	Fotos antiguas bajo n/ que el barrido mueve; producción nace vacía
+3216	9u	DESPUES		no	El equipo en «Panel del dueño (solo lectura)» no ve las fotos privadas:	Equipo en panel de solo lectura no ve fotos privadas
+3220	9u	DESPUES		no	Plazo de las fotos de destino privado:	Plazo de fotos de destino privado: decidir
+3228	9u	DESPUES		no	Vitrina, segunda ronda	Vitrina segunda ronda: correr pruebas de listas
+3236	9b	DESPUES		no	Tanda 1 de la revisión del CI	Revisión del CI tanda 1: herramientas
+3243	9b	DESPUES		no	Tandas 2 y 3a de la revisión del CI	Revisión del CI tandas 2 y 3a: herramientas
+3256	9b	DESPUES		no	Tanda 4 de la revisión del CI	Revisión del CI tanda 4: reparto
+3266	9o	DESPUES		no	Tanda 5 de la revisión del CI (despliegue del sandbox, 22 nov), lo que queda:	Revisión del CI tanda 5: verlo servido en sandbox
+3278	9o	DESPUES		no	Tanda 6 de la revisión del CI (herramienta de subida, 22 nov), lo que queda:	Revisión del CI tanda 6: herramienta de subida
+3290	9t	DESPUES		no	Armar el archivo de «Descargar mis datos» de una cuenta grande pide ~1,3 GB de pico	Descargar mis datos de cuenta grande pide 1,3 GB de pico
+3301	9t	DESPUES		no	El toque de «Llamar» que se perdía en Safari, lo que queda	Toque de Llamar en Safari: clase restante
+3319	9o	DESPUES		no	Índices sobre tablas grandes en producción	Índices sobre tablas grandes en producción: lock_timeout
+3344	9u	DESPUES		no	Publica tu negocio:	Publica tu negocio: aviso no dice cuál foto falla
+3346	9t	DESPUES		no	Tope de subidas de fotos, lo que queda	Tope de subidas de fotos: ajustes
+3359	9s	DESCARTAR		no	Cerrar las líneas del abogado y del contador con esa tabla cuando lleguen las respuestas.	Meta: cerrar líneas del abogado y contador al llegar respuestas; duplica sus líneas
+3363	9s	TERCERO	Abogado	no	Mandar al abogado los 14 borradores de `docs/legal/us` y `us-pa` junto con la lista (la li	Mandar al abogado los 14 borradores de docs/legal
+3365	9s	TERCERO	Abogado	no	Licencias de Transporte y Fiestas con abogado (PUC de PA, USDOT/MC, CDL, limosina y party	Licencias de Transporte y Fiestas con abogado (A-42)
+3367	9s	TERCERO	Contador	no	Mercados y tiendas:	Productos exentos o con 6 % en Mercados (C-05)
+3393	9s	TERCERO	Abogado	no	Lo que sigue [pendiente] en Privacidad, IA y Cookies	Privacidad, IA y Cookies pendientes (A-04, A-11)
+3401	9s	TERCERO	Abogado	no	Google Play, «no se comparte con terceros» (`SistemaAppsTiendas.tsx`):	Google Play no se comparte con terceros: confirmar
+3403	9u	DESPUES		no	Con el revisor propio de fotos apagado o caído, toda foto pública nueva va a la segunda op	Revisor propio de fotos caído: todo va a segunda opinión
+3405	9q	TERCERO	Anthropic	no	El Compa, con el modelo real:	El Compa con modelo real: medir dice_que_hizo
+3412	Paquete 9-1	TERCERO	Telnyx	no	`TELNYXAPIKEY` de producción:	TELNYX_API_KEY de producción: sin Telnyx no se entra a producción
+3420	9u	DESPUES		no	Campo oculto en el sistema de diseño	Campo oculto en sistema de diseño: OK del fundador
+3425	9u	DESPUES		no	7 mosaicos de categoría sin foto:	7 mosaicos de categoría sin foto; salen en gris
+3427	9s	TERCERO	Abogado	no	Licencia de las 640 fotos de las páginas de categoría:	Licencia de 640 fotos Pexels de páginas de categoría
+3430	9q	DESPUES		no	Portadas propias sin ver en un despliegue real (imagen construida por `deploy.sh`, semilla	Portadas propias sin ver en despliegue real
+3432	9q	DESPUES		no	El Compa elige la operación:	El Compa elige la operación: ver servido y OK de textos
+3435	9u	DESPUES		no	Mosaicos de las páginas de categoría desde el Super Admin:	Mosaicos de categoría desde el Super Admin
+3437	9u	DESPUES		no	0214:	0214 constraint NOT VALID: validar luego
+3439	9u	DESPUES		no	Portada de categoría en el teléfono:	Portada de categoría en teléfono al final de la ficha
+3454	9q	TERCERO	Meta	no	Meta:	Meta: qué contesta con token inválido
+3456	9q	TERCERO	Meta	no	«Lo que te toca» 9-1.x no se marca solo en el sandbox (regla correcta:	Lo que te toca 9-1.x en un servidor real; llaves WhatsApp y SES
+3481	9q	TERCERO	Amazon SES	no	SES:	SES: envío firmado sin probar contra servicio real
+3485	9q	TERCERO	Anthropic	no	Batería de El Compa con el modelo real:	Batería de El Compa con modelo real: correr sin variable de simulador
+3498	9t	DESPUES		no	Pro:	Pro: ancla del período en columna
+3506	9q	DESPUES		no	Ficha Pro en Safari y en un iPhone SE real:	Ficha Pro en Safari y iPhone SE real
+3508	9u	DESPUES		no	La ficha Free (`Ficha.tsx`) no sigue la cabecera nueva (tira de tres celdas y botón grande	Ficha Free sigue sin la cabecera nueva
+3530	9u	DESPUES		no	En escritorio, al pegarse las pestañas no sale el nombre (sale el estado a la derecha):	Pestañas pegadas en escritorio sin nombre: decisión de diseño
+3531	9q	DESPUES		no	Verlo en un iPhone real con Safari (el arrastre de la tira con el dedo solo se midió en Ch	Tira arrastrable en iPhone real con Safari
+3537	9u	DESPUES		no	Vista previa: salud en Super Admin › Sistema › Salud (hoy solo `/estado/vista.txt`).	Vista previa de salud en Super Admin: herramienta del equipo
+3549	9q	DESPUES		no	Nunca visto en el servidor real antes de este despliegue:	Vista previa nunca vista en servidor real: herramienta del equipo
+3558	9u	DESPUES		no	5b · Cargar en el sandbox las fuentes reales, apagadas, después de verificarlas con red (c	Fuentes reales de noticias del sandbox; producción sin fuentes hasta abogado
+3560	9u	DESPUES		no	5b · Probar `pedirReal` contra un medio de verdad en el sandbox (TLS, gzip, IPv6) antes de	Probar pedirReal contra un medio de verdad antes de encender fuente
+3562	9u	DESPUES		no	5b · Revisar los términos de uso de cada RSS antes de encenderlo; `Retry-After` solo proba	Revisar términos de uso de cada RSS antes de encender
+3564	9u	DESPUES		no	5b · `anfNot` y `anfAO` sin parte asignada en `pruebas/reparto.json` (se asignan en la pró	anfNot y anfAO sin parte asignada en reparto
+3565	9u	DESPUES		no	Avatares ilustrados de las 8 voces (hoy iniciales):	Avatares ilustrados de las 8 voces: hoy iniciales
+3566	9q	TERCERO	Anthropic	no	Las respuestas con el modelo real nunca se han visto:	Respuestas de las voces con modelo real: verlas con llave
+3567	9u	DESPUES		no	Las voces cuentan contra el límite diario de una persona (`comlimpublicaciones`):	Límite diario de publicaciones para las voces
+3568	9u	DESPUES		no	Al encender en el sandbox responden a publicaciones de la semilla de hasta 3 días:	Voces responden a publicaciones de semilla: decidir
+3571	9u	DESPUES		no	Vista previa:	Vista previa se queda sin memoria: herramienta
+3574	9q	DESPUES		no	Flechas de la tira en ventana estrecha:	Flechas de la tira en Safari y tableta
+3578	9u	DESPUES		no	Paso de limpieza de la vista previa (`deploy.sh` 3i):	Paso de limpieza de la vista previa sin correr contra Postgres real
+3582	9q	DESPUES		no	Buscar al momento en un iPhone de verdad	Buscar al momento en iPhone real
+3585	9b	DESPUES		no	Corrida de anchos en WebKit de verdad:	Corrida de anchos en WebKit real
+3589	9t	DESPUES		no	Bajar un archivo sin conexión	Bajar archivo sin conexión no refresca la lista; inofensivo
+3607	9b	DESPUES		no	Una prueba nueva que mide a un ancho concreto usa `ENT.anchoPropio` (o `ENT.escritorioProp	Pruebas nuevas con ancho propio
+3620	9b	DESPUES		no	Mientras una dirigida ocupa la rama, un ajuste del fundador espera	Dirigida larga bloquea ajustes del fundador: herramienta
+3705	9b	DESPUES		no	Lo que queda de la familia de elegir idioma por índice	Familia de elegir idioma por índice: lo que queda
+3717	9b	DESPUES		no	Lo que queda de «promete antes de actuar»	Promete antes de actuar: textos de política al reservar
+3980	9b	DESPUES		no	Rebalancear `pruebas/reparto.json`	Rebalancear reparto.json de CI
+4319	9b	DESPUES		no	La fusión con lo que se queda, sin medir a escala	Fusión de cuentas sin medir a escala
+4334	9b	DESPUES		no	Seguridad · Lo que queda de bloqueos y sanciones al fusionar	Fusión de cuentas: sanciones y bloqueos que no pasan; caso raro
+4361	9b	DESPUES		no	La reseña verificada partida por la fusión	Reseña verificada partida por la fusión
+4376	9b	DESPUES		no	La persona no gestiona lo que se quedó en su cuenta fusionada	Persona no gestiona lo que quedó en su cuenta fusionada
+4451	9b	DESPUES		no	Fusión 0264:	Fusión 0264: útil de la fusionada no se quita
+4488	9b	DESPUES		no	Lo que queda de las llaves convertidas a texto	Llaves convertidas a texto: restos del guardián
+4625	9b	DESPUES		no	Lo que dejó la guardia de las referencias compartidas	Guardia de referencias compartidas: suite hostil
+4668	9b	DESPUES		no	0257:	0257: restos de revisión del índice de avisos
+4689	9b	DESPUES		no	Llaves de texto, lo que queda tras la 0257	Llaves de texto tras 0257: huecos del guardián
+4791	9b	DESPUES		no	Fusión 0254:	Fusión 0254: misma persona en otros sitios
+4805	9b	DESPUES		no	Fusión 0256:	Fusión 0256: restos
+4839	9b	DESPUES		no	Fusión 0258:	Fusión 0258: restos
+4901	9b	DESPUES		no	Fusión 0260:	Fusión 0260: restos
+4974	9b	DESPUES		no	Un caso de `subir.mjs --casos` depende del estado de la máquina	Caso de subir.mjs depende del estado de la máquina
+4978	9b	DESPUES		no	Avisos de seguridad moderados sin arreglo compatible	Avisos moderados de seguridad solo en @capacitor/cli
+5000	9b	DESPUES		no	0260 restos:	0260 restos: carrera menor al reabrir alerta
+5005	9b	DESPUES		no	0260:	0260: segunda revisión, menores
+5032	9b	DESPUES		no	huerf9b salió 42/56 dos veces seguidas sin que se reprodujera	huerf9b falló 42/56 dos veces sin reproducirse
+5039	9q	DESPUES		no	Cobros fuera de sesión 0243:	Cobros fuera de sesión: verificaciones pendientes consultan a Stripe cada vuelta; escala
+5198	9b	DESPUES		no	0263:	0263: restos de la revisión corta
+5358	9b	DESPUES		no	Despliegue de la copia de revisión bajo candado:	Copia de revisión bajo candado: ventana de despliegue
+5364	9b	DESPUES		no	Barrido de huérfanas:	Barrido de huérfanas: restos sin explicar
+5397	9q	DESPUES		no	Cobros 0245:	Cobros 0245: decisiones menores de verificación pendiente
+5403	9q	DESPUES		no	Patrocinio 3-D Secure	Patrocinio 3-D Secure: ventana del despliegue
+5409	9q	DESPUES		no	Patrocinio 3-D Secure	Patrocinio 3-D Secure: lo que se muestra mientras espera
+5439	9q	DESPUES		no	La misma clase del corte	Plan del Hogar: corte entre dos pasos sin transacción
+5461	9q	DESPUES		no	0249:	0249: restos de cobros y avisos
+5491	9q	DESPUES		no	0253:	0253: aviso espaciado, restos
+5572	9b	DESPUES		no	com5c roja desde el 2 dic:	com5c roja por la Tabla del barrio: prueba
+5573	9b	DESCARTAR		no	Los mensajes que devuelven las acciones del Super Admin salían solo en español	Mensajes del Super Admin en dos idiomas: su texto dice hecho 30 nov
+5574	9b	DESPUES		no	Fusión 0264:	Fusión 0264: menores de la revisión
+5575	9b	DESPUES		no	Pruebas que tocan la pantalla en cuanto cambia la base	Pruebas que tocan la pantalla al cambiar la base
+5588	9b	DESPUES		no	Artefactos sin el intento en el nombre	Artefactos sin el intento en el nombre del CI
+5596	9b	DESPUES		no	`correrYBuscar` puede tardar ~16 min con la API de GitHub colgada y el cerrojo de `subir.m	Cerrojo de subir.mjs con API de GitHub colgada
+5597	9b	DESPUES		no	Las pruebas locales de `subir.mjs` corren sobre una base sin las migraciones nuevas	Pruebas locales de subir.mjs sin migraciones nuevas
+5598	9w-1	DESCARTAR		sí	Repartidor independiente de To'Latino (§0 #1):	Paraguas del Repartidor independiente; lo cubren sus piezas 9w-*
+5602	9w-2	TERCERO	Stripe	sí	Dinero del independiente (§0 #1):	Dinero del independiente: Instant Payouts y formularios de impuestos reales
+5606	9w-10	DESCARTAR		sí	Envíos (§0 #2):	Paraguas de Envíos; lo cubren sus piezas 9w-10 y 9w-11
+5629	9w-7	TERCERO	Telnyx	sí	«Llamar» en la app del repartidor	Botón Llamar en la app del repartidor: voz con número oculto
+5633	9w-11	TERCERO	Telnyx	sí	«Llamar» desde el link de la otra persona y en la app de quien pide el Mandao	Llamar desde el link de la otra persona: falta límite por IP
+5637	9w-10	DESPUES		sí	«Llamar» al repartidor desde el panel del negocio (Envíos)	Llamar al repartidor desde el panel de Envíos: espera diseño
+5642	9w-10	DESPUES		sí	Tarifas del Super Admin:	Tarifas del Super Admin: editor de horas pico y zonas
+5646	9w-10	DESPUES		sí	Decisión del fundador, ciudad en «beta» y tarifas	Tarifas en ciudad beta: decisión del fundador
+5648	9w-10	DESPUES		sí	Reparto de CI de `tar9w9` y `alrevesTarifasAdmin`	Reparto de CI de tar9w9 y alrevesTarifasAdmin
+5654	9w-10	DESPUES		sí	Decisión del fundador:	Tarifa con piso cero o margen negativo: decisión del fundador
+5656	9w-12	TERCERO	Telnyx	sí	Telnyx Voice real (Paquete AZ #1, 9w-6):	Telnyx Voice real: Call Control y número de To'Latino
+5662	9w-12	TERCERO	Telnyx	sí	Telnyx:	Perfil de salida de voz solo EE. UU. con tope de gasto
+5670	9w-12	TERCERO	Checkr	sí	Papeles del independiente (§0 #5):	Papeles del independiente y verificación de antecedentes (Checkr)
+5680	9w-12	TERCERO	Checkr	sí	El servicio de antecedentes de verdad	Adaptador de Checkr real: llave, webhook y regla de Cloudflare
+5685	9w-10	BLOQUEA		sí	Pantallas del alta del independiente	Alta del independiente sin pantallas: no puede subir documentos ni consentir antecedentes
+5692	9w-10	DESPUES		sí	Aviso de renovación de antecedentes	Aviso previo a renovación de antecedentes
+5707	9w-12	TERCERO	Abogado	sí	Pregunta A-54 al abogado:	Pregunta A-54: días hábiles y feriados en decisión adversa
+5709	9b	DESPUES		no	`TOLATINOENTORNO` sin valor cae a «local» (revisión 9w-6, clase previa):	TOLATINO_ENTORNO vacío cae a local: hoy lo tapa el compose de producción
+5714	9b	BLOQUEA		no	Lista blanca de formatos en todas las subidas (revisión 9w-5, clase previa):	Lista blanca de formatos en todas las subidas: sharp acepta SVG (seguridad)
+5744	9w-12	TERCERO	Abogado + contador	sí	Abogado y contador del bloque 9w:	Preguntas A-52 a A-61 y C-13 a C-16: sin A-52 y A-53 no se encienden independientes
+5747	9w-10	DESCARTAR		sí	Diseños que faltan del bloque 9w (plan §6.4, Paquete AZ #7):	Diseños que faltan del bloque 9w; duplica 5779 y 5685
+5750	9w-2	DESCARTAR		sí	Dinero de cada tramo	Dinero de cada tramo: su texto es anterior; 9w-2 y 9w-12 ya lo mueven
+5758	9w-11	BLOQUEA		sí	Mandar el link a la otra persona:	Link de la otra persona: falta límite por IP y barrido de Mandaos fijos
+5779	9w-10	BLOQUEA		sí	Pantallas de Envíos y Mandao:	Pantallas de Envíos y Mandao sin diseño: panel del negocio, link y vista del repartidor
+5784	9w-12	DESPUES		sí	Consultar a Stripe pasadas 23 h y «a mano»	Consultar a Stripe pasadas 23 h: hoy se mira a mano con alerta
+5799	9w-12	DESPUES		sí	Pedido de un negocio con repartidor independiente	Pedido de comida con repartidor independiente: no entra, solo Envíos y Mandao
+5819	9w-12	TERCERO	Stripe	sí	Paquete AZ #3 (Stripe real del repartidor, 9w-2):	Paquete AZ #3: Express, Instant Payouts y 1099 en la cuenta real de Stripe
+5822	9w-5	DESPUES		sí	El seguro vencido de verdad en el despacho	Seguro vencido de verdad en el despacho: prueba al revés con documento real
+5832	9w-10	DESPUES		sí	El negocio y el despacho	Panel del negocio: fallback, búsqueda en vivo y reasignar; hoy espera a su equipo
+5841	9w-11	DESPUES		sí	Lo programado avisa también a la otra persona	Lo programado avisa también a la otra persona
+5880	9w-10	DESPUES		sí	Reasignar sin destino (revisión de 9w-4):	Reasignar sin destino no hace nada
+5882	9w-10	DESPUES		sí	El quitado por el negocio vuelve a recibirlo (revisión de 9w-4):	El repartidor quitado por el negocio puede volver a recibirlo
+5884	9w-10	DESPUES		sí	Reasignar del negocio sin `txAuditada` (revisión de 9w-4):	Reasignar del negocio sin txAuditada
+5886	9w-10	DESPUES		sí	El ritmo real de las rondas (revisión de 9w-4):	Ritmo real de las rondas de oferta: ~60 s por ronda
+5888	9w-10	DESPUES		sí	«Ya está listo» abre la vuelta antes de retener (revisión de 9w-4):	Ya está listo abre la vuelta antes de retener
+5891	9w-10	DESPUES		sí	La incidencia del repartidor que ya no puede (revisión de 9w-4):	Incidencia de repartidor baneado con paquete en la mano
+5894	9w-11	DESPUES		sí	Programado sin retención (revisión de 9w-4):	Mandao programado sin retención avisa nadie lo tomó
+5897	9w-11	DESPUES		sí	«Nadie lo tomó» y el proceso que se cae (revisión de 9w-4):	Nadie lo tomó y el proceso que se cae
+5900	9w-12	BLOQUEA		sí	Llamada oculta, antes de encender Telnyx real (revisión 2 de 9w-6, 4 dic; detalle en el in	Llamada oculta antes de Telnyx real: presupuesto de avisos, lista blanca EE. UU. y costos
+5902	9b	DESPUES		no	Lo que dejó la revisión de 9w-9	Revisión 9w-9: dos casos dudosos de return no( tras escribir en tx
+5909	9w-9	DESPUES		sí	Tarifas, lo que quedó a medias (revisión de 9w-9):	Tarifas: reloj de Node, Cobrar ahora y apagar mal tiempo
+5916	9w-10	DESPUES		sí	Guardián `interruptorEsperaSuAccion` (m7):	Guardián interruptorEsperaSuAccion marca formas legítimas
+5930	9w-12	TERCERO	Checkr	sí	Retirar una verificación con el proveedor real	Retirar verificación con el proveedor real de antecedentes
+5933	9w-10	DESPUES		sí	Pantallas que faltan del admin del reparto	Pantallas admin del reparto: 360 indep, retirar, buscador, reintentar pago
+5941	9w-12	TERCERO	Stripe	sí	Mandao:	Mandao: adjuntar tarjeta al cliente en Stripe real para cobros fuera de sesión
+5953	9w-10	DESPUES		sí	Mandao sin pieza de diseño	Mandao: mapa, chat, déjenlo en la puerta y entrada desde inicio sin diseño
+5957	9w-12	DESPUES		sí	El link del Mandao y las vistas previas (revisión de 9w-11p):	Link del Mandao: vista previa de iMessage puede gastarlo; probar en teléfonos
+5966	9w-10	DESPUES		sí	Ícono «repetir»	Ícono repetir del Cada semana: pedir pieza
+5972	9b	DESPUES		no	Rutas propias de las pruebas en WebKit:	Rutas propias de pruebas en WebKit
+5976	9b	DESPUES		no	fetch de las pruebas reusa la conexión que el servidor está cerrando (keep-alive de 5 s):	Fetch de pruebas reusa conexión que el servidor cierra
+5980	9b	DESPUES		no	Pruebas que no aguantan su propio reintento:	Pruebas que no aguantan su reintento
+5986	9b	DESPUES		no	`(await vis(x)).accion(` sin esperar a que se pinte:	vis() sin esperar a que se pinte
+5990	9b	DESPUES		no	fich8i en iPhone SE (`networkidle` sin llegar, línea 91):	fich8i en iPhone SE: networkidle
+5993	9w-10	DESPUES		sí	Piezas del sistema de diseño que la app del repartidor	Piezas de diseño de la app del repartidor: mapa, anillo, teclado, turno
+6001	9w-10	DESPUES		sí	El fijo sin lo acordado ve una oferta sin monto (revisión de 9w-7, M2b; decisión de produc	Fijo sin lo acordado ve oferta sin monto; decisión de producto
+6008	9w-12	DESPUES		sí	«Ganaste» del independiente:	Ganaste del independiente: falta decidir cómo se muestra partially_refunded y clawback
+6023	9w-12	DESPUES		sí	Lo que la red del barrido de 9w-8 no cubre (segunda y tercera revisión):	Red del barrido 9w-8: a quién va la propina de un tramo sin cobro
+6039	9w-10	DESPUES		sí	El interruptor de las fuentes y su prueba (revisión 3 de 9w-8, m5 y m6):	Interruptor de fuentes: refresco ajeno y prueba
+6043	9w-10	DESPUES		no	Pruebas al revés que siembran en una definición vieja:	Pruebas al revés que siembran en definición vieja
+6050	9w-10	DESPUES		sí	Interruptores con el mismo patrón en el panel y el admin	Interruptores con el mismo patrón en panel y admin
+6059	9w-10	DESPUES		sí	Llave del intento tras un pago fallido y «Entregado» del fijo (menores de la revisión de O	Llave del intento tras pago fallido y Entregado del fijo: menores
+6062	9w-10	DESPUES		sí	El pago del fijo se lee con los términos VIGENTES (revisión de Fable a 9w-7b, 4):	Pago del fijo se lee con términos vigentes
+6065	9w-10	DESPUES		sí	El fijo en «Devuelto» ve «Ganaste $<lo acordado>» (segunda revisión de Fable a 9w-7b):	Fijo en Devuelto ve Ganaste lo acordado
+6068	9w-10	DESCARTAR		sí	Piezas que 9w-8 no tiene en el sistema de diseño y no inventó:	Piezas de diseño de 9w-8 (subir documento, alta, antecedentes): duplica 5685
+6078	9w-10	DESPUES		sí	Proponer términos al repartidor fijo desde el panel	Proponer términos al repartidor fijo desde el panel: sin pantalla
+6091	9w-10	DESPUES		sí	La vuelta al origen de un Envío se cobra a quien paga (resto de la línea anterior, 9w-12h1	Vuelta al origen de un Envío no se cobra hasta 9w-10
+6143	9w-10	BLOQUEA		sí	Envío de un negocio que nadie tomó, en el panel (§3.6):	Envío que nadie tomó: sin pantalla ni función de cancelar con devolución completa
+6146	9w-10	DESPUES		sí	Panel › Cobros:	Panel Cobros: lo que costaron los Envíos
+6147	9w-10	DESPUES		sí	Entrada pública para repartir como independiente y su calificación a la vista (plan §6.1 y	Entrada pública para repartir como independiente y calificación visible
+6181	9w-12	DESPUES		sí	La geocerca confía en el GPS del teléfono	Geocerca confía en el GPS del teléfono
+6185	9w-10	DESPUES		sí	La geocerca no aplica al repartidor fijo de un negocio	Geocerca no aplica al repartidor fijo
+6198	9w-12	DESPUES		sí	Los links «Compartir» de un envío de negocio no tienen pantalla	Links Compartir de un envío de negocio sin pantalla
+6218	9w-12	DESPUES		sí	El mensaje fijo de un Envío de negocio le llega al negocio	Mensaje fijo de un Envío llega al negocio, no a quien recibe
+6221	9w-12	DESPUES		sí	Lo que no corrió fuera del CI en el cierre del reparto	Prueba de contrato de Stripe y nota9u2 solo corren en el CI
+6224	9b	DESPUES		no	El deshacer de una prueba que se guarda (`pruebas/lib/deshacer-base.cjs`, dlv9w7) necesita	Deshacer de una prueba necesita la base para ella sola
+6249	9w-12	DESPUES		sí	«No puedo recogerlo» en la vuelta:	No puedo recogerlo en la vuelta: negativa rechazada por seguridad
+6251	9w-12	DESPUES		sí	El pago «de una cancelación» al repartidor que se niega	Pago de una cancelación al repartidor que se niega: lo decide el equipo
+6259	9w-12	DESPUES		sí	Correr alreves9w9c entero (9w-12l1): no se terminó en local; correrlo completo en el CI.	Correr alreves9w9c entero en el CI
+6266	9w-12	DESPUES		sí	Retirar las funciones viejas de la llamada	Retirar funciones viejas de la llamada en despliegue posterior
+6267	9w-12	TERCERO	Telnyx	sí	Telnyx real contra gather/SSML y STIR/SHAKEN	Telnyx real contra gather/SSML y STIR/SHAKEN
+6270	9w-12	DESPUES		sí	Índice `moneyalertsdelrepartidor` de 0300 sin uso	Índice money_alerts_del_repartidor sin uso
+6271	9w-12	DESPUES		sí	`payoutfailed` sobre `driverpayouts:<id>` no entra en el filtro «repartidor»	payout_failed no entra en el filtro repartidor
+6272	9w-12	DESPUES		sí	Las llamadas de pedidos de comida o mercado no salen en el Super Admin	Llamadas de pedidos de comida no salen en Super Admin
+6273	9w-12	DESPUES		sí	Devolución de tramo grande sin tope con segunda firma	Devolución de tramo grande sin segunda firma
+6274	9w-12	DESPUES		sí	Con «varias» en Stripe y una ya hecha, la reversión o devolución del dinero del repartidor	Con varias en Stripe, la reversión queda retenida sin salida
+6275	9w-12	DESPUES		sí	`rep9w12j4` «cobros con cursor:	rep9w12j4 cayó una vez: posible inestable
+6276	9w-12	DESPUES		sí	El e2e del mercado usa un pedido mínimo	Falta flujo completo de mercado con llamada
+6277	9w-12	DESPUES		sí	ES/EN a medias	ES/EN a medias en hoja Confirmar y mensajes vecinos
+6281	9w-12	DESPUES		sí	Intentos del código del tramo y techos del valor declarado y la propina en Configuración	Intentos del código y techos a Configuración
+6282	9w-12	DESPUES		sí	Lista de Envíos:	Lista de Envíos: filtro por repartidor
+6283	9o	DESPUES		sí	Índices de 0309 sin `concurrently`	Índices de 0309 sin concurrently

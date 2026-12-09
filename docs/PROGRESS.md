@@ -27,6 +27,12 @@ _5 dic 2026 (noche). La sesión que orquesta sigue viva y se compacta (BD); esto
 - 9w-12q hecho (7 dic, rama encargo-9w-12q, migraciones 0308–0309, pendiente de subir): q1 abrir el código del tramo bloqueado (Opus), q2 filtros y conteos de Envíos y papeles por vencer en el Super Admin (Sonnet); juntado y comprobado.
 - 9w-12r hecho (7 dic, rama encargo-9w-12r, migración 0310, pendiente de subir): r1 segunda firma de devoluciones grandes y «Elegir cuál vale» (Opus), r2 hoja Confirmar en ES/EN y filtro por repartidor en Envíos (Sonnet); juntado y comprobado.
 - Siguiente: el resto de 9w-12 (lo pendiente de LAUNCH con destino 9w-12: límite por IP, cola global de ajustes, lo bajo de cada parte), el triángulo de las tres puntas, la revisión de seguridad de todo 9w, las preguntas legales y las declaraciones de las tiendas; luego la confirmación completa. 9w-10 espera diseño; después 9p.
+**7 dic · decisiones BG y BH (mandan sobre lo de abajo):** se abre Hazleton **sin 9w** (repartidor independiente, Envíos con repartidor de To'Latino y
+Mandao apagados) y con proceso ligero fuera de lo sensible. Triaje de los 439 pendientes: `docs/apertura/triaje-7dic.tsv` y su resumen (11 BLOQUEA,
+6 sin 9w; 152 esperan a terceros; 262 después; 14 sobran). `main` = 9w-12r integrado (d4f28334, subiendo). **Siguiente:** los 6 BLOQUEA sin 9w
+(código de arranque del primer Admin en producción, foto borrada en el borde de Cloudflare ×2, lista blanca de formatos en subidas, ensayo en máquinas
+desechables, reconstruir base/réplica) y la lista corta de trámites con terceros para el fundador. 9w-12 y 9w-10 quedan parados.
+
 **Lo que sigue, en orden**
 1. Cuando 9w-12j esté en `main`: limpiar sus worktrees, bases y ramas. Luego lo que dejó parcial (los llamadores de soltarTramoConCandado, el
    tope por link y día, la prioridad en cola) y el rebalanceo del reparto de la punta a punta (la parte más larga 10 % sobre la media).

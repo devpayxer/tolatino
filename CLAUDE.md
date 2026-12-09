@@ -46,8 +46,12 @@ todo (salvo El Patio).
 5. **Seguro y rápido siempre.** Revisión de seguridad en todo lo que toque cuenta,
    dinero, permisos o datos personales; presupuesto de velocidad por pantalla y
    consulta; el servidor decide, el cliente solo muestra.
-6. **Guardianes.** Toda clase de problema cazada deja un guardián automático
-   (`guardianes/`). Un «listo» sin pasar los guardianes no es listo.
+6. **Guardianes.** Toda clase de problema **sensible** cazada (dinero, permisos, datos
+   personales, migraciones, seguridad, despliegue, CI) deja un guardián automático
+   (`guardianes/`) con su «al revés»; lo demás sube con su prueba normal (BH). Un «listo»
+   sin pasar los guardianes que existen no es listo; ninguno se afloja ni se quita.
+   **Hasta abrir solo se construye lo que el triaje marca BLOQUEA** (`docs/apertura/`,
+   BG): 9w queda apagado; lo menor va a `docs/DESPUES-DE-ABRIR.md`.
 7. **Todo sale del sistema de diseño.** Nunca se inventa UI; si falta una pieza, se
    pregunta. Pantalla nueva = componer → captura real en teléfono (y desktop) →
    OK → conectar. Español primero, ES/EN en toda cadena, sin emoji, copy sobrio.
