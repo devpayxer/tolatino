@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { staff } from "@/lib/admin";
 import { consumirCodigo, mismoOrigen } from "@/lib/cuenta";
-import { tx } from "@/lib/db";
+import { db, tx } from "@/lib/db";
 import { ENTORNO } from "@/lib/entorno";
 import { olvidarLlaves } from "@/lib/llaves-proveedores";
-import { esTipo, esTipoProveedor, guardar, guardarTexto, llaveroListo, MAX_BYTES, revisarArchivo, revisarTexto, TIPOS } from "@/lib/tiendas/llavero";
+import { esTipo, esTipoProveedor, firmaRepetida, FirmaRepetida, guardar, guardarTexto, llaveroListo, MAX_BYTES, revisarArchivo, revisarTexto, TIPOS } from "@/lib/tiendas/llavero";
 import { llegoPorHttps } from "@/lib/tiendas/tuberia";
 import { leerFormulario } from "@/lib/subida";
 
@@ -61,11 +61,17 @@ async function texto(s: NonNullable<Awaited<ReturnType<typeof staff>>>, tipo: Pa
   if (motivo.length < 3) return no("Escribe el motivo: queda en la auditoría.", 400, "Write the reason: it is kept in the audit log.");
   const rev = revisarTexto(tipo, crudo, ENTORNO);
   if (!rev.ok) return no(rev.msg.es, 400, rev.msg.en);
+  // whconn · Las dos firmas de los avisos de Stripe no pueden ser el mismo secreto: se dice ANTES de gastar el código (y guardarTexto lo vuelve a mirar).
+  const repetida = ["La firma de los avisos de la plataforma y la de las cuentas conectadas tienen que ser distintas (cada endpoint de Stripe da la suya): esta ya está puesta en la otra.",
+    "The platform and connected accounts notice signing secrets must differ (each Stripe endpoint has its own): this one is already set as the other."] as const;
+  if (await firmaRepetida(db(), tipo, rev.valor)) return no(repetida[0], 409, repetida[1]);
   const r = await tx(async (c) => {
     const cod = await consumirCodigo(c, s.phone, "llavero", codigo);
     if (cod !== "ok") return { error: cod };
-    return guardarTexto(c, { tipo, valor: rev.valor, meta: rev.meta, actor: s.id, motivo });
+    try { return await guardarTexto(c, { tipo, valor: rev.valor, meta: rev.meta, actor: s.id, motivo }); }
+    catch (e) { if (e instanceof FirmaRepetida) return { error: "firma_repetida" as const }; throw e; }
   });
+  if ("error" in r && r.error === "firma_repetida") return no(repetida[0], 409, repetida[1]);
   if ("error" in r) return r.error === "codigo_vencido" ? no("El código venció: pide otro.", 403, "The code expired: ask for another.") : r.error === "demasiados" ? no("Demasiados intentos: pide otro código.", 403, "Too many tries: ask for another code.") : no("El código no es correcto.", 403, "The code is not right.");
   olvidarLlaves();
   // s1 · Una llave nueva de Cloudflare: las direcciones que la anterior dejó agotadas vuelven a la cola (lib/borde.ts revivirAgotadas, auditado; no lanza).

@@ -156,7 +156,9 @@ export async function loQueTeToca(): Promise<Paquete[]> {
    por el lector: nunca cuál es), la última «Probar» de ESA huella salió bien (las que se prueban) y nada apunta a un simulador. Sin valores. */
 type Prov = "stripe" | "telnyx" | "whatsapp" | "ses" | "anthropic";
 const NECESITA: Record<Prov, TipoProveedor[]> = {
-  stripe: ["stripe_secret_key", "stripe_publishable_key", "stripe_webhook_secret"],
+  // whconn · Las dos firmas de los avisos: la de la cuenta de la plataforma y la del endpoint «Connected accounts» (sin ella, los avisos de las cuentas
+  // conectadas se rechazan).
+  stripe: ["stripe_secret_key", "stripe_publishable_key", "stripe_webhook_secret", "stripe_webhook_secret_connect"],
   telnyx: ["telnyx_api_key", "telnyx_public_key", "telnyx_from"],
   whatsapp: ["whatsapp_token", "whatsapp_waba_id", "whatsapp_app_secret", "whatsapp_verify_token"],
   ses: ["ses_access_key_id", "ses_secret_access_key", "correo_sns_tema"],

@@ -39,6 +39,12 @@ export function textoPrueba(E2: EF, r: string): string {
     falta_par_cf: E2("Para probar Cloudflare hacen falta las dos: el token y el ID de la zona.", "Testing Cloudflare needs both: the token and the zone ID."),
     zona_no_existe: E2("Cloudflare no encuentra esa zona con ese token: revisa el ID de la zona.", "Cloudflare does not find that zone with that token: check the zone ID."),
     sin_servidor: E2("El servidor no sabe su propia dirección (TOLATINO_URL): no hay qué purgar.", "The server does not know its own address (TOLATINO_URL): there is nothing to purge."),
+    endpoint_falta: E2("El endpoint de esta firma no está en Stripe: toca «Conectar los avisos de Stripe».", "This secret's endpoint is not in Stripe: tap «Connect the Stripe notices»."),
+    endpoint_apagado: E2("El endpoint de esta firma está apagado en Stripe: toca «Conectar los avisos de Stripe».", "This secret's endpoint is turned off in Stripe: tap «Connect the Stripe notices»."),
+    endpoint_otra_url: E2("El endpoint de esta firma apunta a otra dirección: toca «Conectar los avisos de Stripe».", "This secret's endpoint points to another address: tap «Connect the Stripe notices»."),
+    endpoint_eventos: E2("El endpoint no escucha exactamente sus eventos: toca «Conectar los avisos de Stripe».", "The endpoint does not listen to exactly its events: tap «Connect the Stripe notices»."),
+    connect_no_activado: E2("El endpoint está bien, pero Connect no está activado en la cuenta de Stripe.", "The endpoint is fine, but Connect is not enabled on the Stripe account."),
+    falta_llave_secreta: E2("Para probar la firma hace falta la llave secreta de Stripe.", "Testing the secret needs the Stripe secret key."),
     no_se_prueba: E2("Esta llave no se prueba con una llamada: se comprueba sola con el primer aviso firmado.", "This key is not tested with a call: it proves itself with the first signed notice."),
     sin_permiso_admin: E2("Solo un Admin prueba llaves.", "Only an Admin tests keys."),
     no_existe: E2("Ese tipo de llave no existe.", "That key type does not exist."),
@@ -49,7 +55,7 @@ export function textoPrueba(E2: EF, r: string): string {
 
 export function IntegracionesProveedores({ filas, tipos, origenes, pruebas, admin, listo, produccion }: { filas: FilaLlave[]; tipos: Tipo[]; origenes: Origen[]; pruebas: UltimaPrueba[]; admin: boolean; listo: boolean; produccion: boolean }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), cuando = cuandoE(E2), nomT = (t: Tipo) => E2(t.es, t.en);
-  const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast(), [pegar, setPegar] = useState<Tipo | null>(null), [probando, setProbando] = useState<string | null>(null);
+  const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast(), [pegar, setPegar] = useState<Tipo | null>(null), [probando, setProbando] = useState<string | null>(null), [conectar, setConectar] = useState(false);
   const hecho = (m: string) => { setToast(m); setConf(null); router.refresh(); };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
@@ -57,6 +63,7 @@ export function IntegracionesProveedores({ filas, tipos, origenes, pruebas, admi
       <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />
       <Toast t={toast} desk={desk} />
     </div>);
+  if (conectar) return <Conectar desk={desk} onBack={() => setConectar(false)} onHecho={(m) => { setConectar(false); setToast(m); router.refresh(); }} />;
   if (pegar) return <Pegar t={pegar} desk={desk} produccion={produccion} onBack={() => setPegar(null)} onHecho={(m) => { setPegar(null); setToast(m); router.refresh(); }} />;
 
   const vivas = new Map(filas.filter((f) => !f.retirada).map((f) => [f.kind as string, f]));
@@ -102,6 +109,11 @@ export function IntegracionesProveedores({ filas, tipos, origenes, pruebas, admi
       };
     });
     B.push({ type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items });
+    // whconn · Los dos endpoints del webhook y sus firmas, sin copiar nada: el servidor los crea (o reusa) en Stripe con la llave secreta y guarda los secretos.
+    if (prov === "stripe" && admin && listo) B.push({ type: "note", tone: "info", icon: "info", t: origen.get("stripe_secret_key")?.origen
+      ? E2("Los avisos de Stripe llegan por dos endpoints, cada uno con su firma. «Conectar» los crea en Stripe (o los reusa) con la llave secreta y guarda las dos firmas aquí, sin que copies nada.", "Stripe notices arrive through two endpoints, each with its own signing secret. «Connect» creates them in Stripe (or reuses them) with the secret key and saves both secrets here, with nothing to copy.")
+      : E2("Para conectar los avisos de Stripe, primero pon la llave secreta.", "To connect the Stripe notices, set the secret key first."),
+      ...(origen.get("stripe_secret_key")?.origen ? { cta: E2("Conectar los avisos de Stripe", "Connect the Stripe notices"), onCta: () => setConectar(true) } : {}) });
   }
   B.push({ type: "note", tone: "info", icon: "info", t: E2(`${con} de ${origenes.length} llaves puestas. En producción, Telnyx va primero: el código para entrar sale por SMS.`, `${con} of ${origenes.length} keys set. In production, Telnyx goes first: the sign-in code is sent by SMS.`) });
   const retiradas = filas.filter((f) => f.retirada);
@@ -135,6 +147,9 @@ function Pegar({ t, desk, produccion, onBack, onHecho }: { t: Tipo; desk: boolea
     { type: "head", eye: E2("INTEGRACIONES · PROVEEDORES", "INTEGRATIONS · PROVIDERS"), t: nomT, s: E2("Cópiala del sitio del proveedor y pégala aquí. Se cifra en el servidor; después solo se ve su huella. Si ya había una, queda retirada.", "Copy it from the provider's site and paste it here. It is encrypted on the server; afterwards only its fingerprint shows. If there was one, it is withdrawn."), onBack, h1: desk ? 26 : 22 },
   ];
   if (t.prov === "stripe" && (t.k === "stripe_secret_key" || t.k === "stripe_publishable_key")) B.push({ type: "note", tone: "info", icon: "info", t: produccion ? E2("Aquí va la llave REAL (live). Una de prueba no se acepta.", "The LIVE key goes here. A test key is not accepted.") : E2("Aquí va la llave de PRUEBA (test). Una real no se acepta en este entorno.", "The TEST key goes here. A live key is not accepted in this environment.") });
+  // whconn · Las dos firmas de los avisos de Stripe: cada una es la de SU endpoint (docs/ayuda/admin-llaves-de-las-tiendas.md › «Los dos endpoints de Stripe»).
+  if (t.k === "stripe_webhook_secret") B.push({ type: "note", tone: "info", icon: "info", t: E2("Es la firma del endpoint de tu cuenta en Stripe (Developers › Webhooks, «Your account»): la de los cobros, devoluciones y disputas.", "It is the signing secret of your account endpoint in Stripe (Developers › Webhooks, «Your account»): the one for charges, refunds and disputes.") });
+  if (t.k === "stripe_webhook_secret_connect") B.push({ type: "note", tone: "info", icon: "info", t: E2("Es la firma del endpoint «Connected accounts» en Stripe (Developers › Webhooks): la de las cuentas de los negocios y repartidores y sus pagos al banco. Es distinta de la de tu cuenta. Lo más fácil: «Conectar los avisos de Stripe» la crea y la guarda sola.", "It is the signing secret of the «Connected accounts» endpoint in Stripe (Developers › Webhooks): the one for the businesses' and drivers' accounts and their bank payouts. It is different from your account's. Easiest: «Connect the Stripe notices» creates and saves it for you.") });
   if (!pedido) B.push({ type: "note", tone: "info", icon: "lock", t: E2("Primero te mandamos un código a tu teléfono (el de tu cuenta de Admin).", "First we send a code to your phone (the one on your Admin account)."), cta: E2("Mandar el código", "Send the code"), onCta: () => { void pedir(); } });
   else {
     if (prueba) B.push({ type: "note", tone: "warn", icon: "info", t: E2(`MODO PRUEBAS · tu código es ${prueba}`, `TEST MODE · your code is ${prueba}`) });
@@ -148,5 +163,46 @@ function Pegar({ t, desk, produccion, onBack, onHecho }: { t: Tipo; desk: boolea
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
       <PanelBloques bloques={B} h1={desk ? 26 : 22} />
       <div style={{ display: "flex" }}><Button variant="primary" block disabled={!pedido || codigo.length !== 6 || !valor.trim() || motivo.trim().length < 3 || enviando} onClick={() => { void enviar(); }}>{enviando ? E2("Guardando…", "Saving…") : E2("Guardar en el llavero", "Save to the keychain")}</Button></div>
+    </div>);
+}
+
+/* whconn · «Conectar los avisos de Stripe»: el código al teléfono del Admin (como pegar una llave) y el servidor hace el resto
+   (app/api/admin/llavero/stripe-avisos). La respuesta dice qué hizo con cada endpoint y si Connect está activado; nunca un secreto. */
+function Conectar({ desk, onBack, onHecho }: { desk: boolean; onBack: () => void; onHecho: (m: string) => void }) {
+  const { E2 } = useE2();
+  const [codigo, setCodigo] = useState(""), [prueba, setPrueba] = useState<string | null>(null), [pedido, setPedido] = useState(false), [err, setErr] = useState<string | null>(null), [enviando, setEnviando] = useState(false);
+  const pedir = async () => {
+    setErr(null);
+    const r = await fetch("/api/admin/llavero/codigo", { method: "POST" }).then((x) => x.json()).catch(() => ({ ok: false, msg: E2("Sin conexión.", "No connection.") })) as { ok: boolean; msg?: string; codigoPrueba?: string };
+    if (!r.ok) { setErr(r.msg ?? E2("No se pudo.", "It didn’t work.")); return; }
+    setPedido(true); setPrueba(r.codigoPrueba ?? null);
+  };
+  const ACC: Record<string, string> = { creado: E2("creado", "created"), reusado: E2("ya estaba", "already there"), actualizado: E2("actualizado", "updated") };
+  const CON: Record<string, string> = { activado: E2("Connect está activado.", "Connect is enabled."), no_activado: E2("Connect NO está activado en la cuenta: actívalo en Stripe (Connect) para que lleguen los avisos de las cuentas conectadas.", "Connect is NOT enabled on the account: turn it on in Stripe (Connect) so connected-account notices arrive."),
+    no_se_sabe: E2("No se pudo saber si Connect está activado (Stripe no lo dijo).", "Could not tell whether Connect is enabled (Stripe did not say).") };
+  const enviar = async () => {
+    setEnviando(true); setErr(null);
+    const r = await fetch("/api/admin/llavero/stripe-avisos", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ codigo: codigo.trim() }) }).then((x) => x.json()).catch(() => ({ ok: false, msg: E2("Sin conexión.", "No connection.") })) as
+      { ok: boolean; msg?: string; en?: string; pasos?: { tipo: string; accion: string }[]; apagados?: number; connect?: string };
+    setEnviando(false);
+    if (!r.ok) { setErr(E2(r.msg ?? "No se pudo.", r.en ?? r.msg ?? "It didn’t work.")); return; }
+    const de = (t: string) => (t === "stripe_webhook_secret_connect" ? E2("cuentas conectadas", "connected accounts") : E2("cuenta", "account"));
+    onHecho([E2("Avisos de Stripe conectados", "Stripe notices connected"), ...(r.pasos ?? []).map((p) => `${de(p.tipo)}: ${ACC[p.accion] ?? p.accion}`),
+      r.apagados ? E2(`${r.apagados} endpoint(s) viejos apagados`, `${r.apagados} old endpoint(s) turned off`) : null, CON[r.connect ?? ""] ?? null].filter(Boolean).join(" · "));
+  };
+  const B: Bloque[] = [
+    { type: "head", eye: E2("INTEGRACIONES · PROVEEDORES", "INTEGRATIONS · PROVIDERS"), t: E2("Conectar los avisos de Stripe", "Connect the Stripe notices"), s: E2("El servidor crea en Stripe (o reusa) el endpoint de tu cuenta y el de las cuentas conectadas, con los eventos exactos que escucha, y guarda sus dos firmas en el llavero. No ves ni copias ningún secreto.", "The server creates in Stripe (or reuses) your account endpoint and the connected accounts one, with the exact events it listens to, and saves both signing secrets in the keychain. You never see or copy a secret."), onBack, h1: desk ? 26 : 22 },
+    { type: "note", tone: "info", icon: "info", t: E2("Si un endpoint ya existe pero su firma no está en el llavero, se crea uno nuevo y el viejo queda apagado (Stripe solo entrega la firma al crearlo).", "If an endpoint already exists but its secret is not in the keychain, a new one is created and the old one is turned off (Stripe only hands out the secret on creation).") },
+  ];
+  if (!pedido) B.push({ type: "note", tone: "info", icon: "lock", t: E2("Primero te mandamos un código a tu teléfono (el de tu cuenta de Admin).", "First we send a code to your phone (the one on your Admin account)."), cta: E2("Mandar el código", "Send the code"), onCta: () => { void pedir(); } });
+  else {
+    if (prueba) B.push({ type: "note", tone: "warn", icon: "info", t: E2(`MODO PRUEBAS · tu código es ${prueba}`, `TEST MODE · your code is ${prueba}`) });
+    B.push({ type: "field", k: E2("CÓDIGO DE 6 NÚMEROS", "6-DIGIT CODE"), val: codigo, onChange: (v) => setCodigo(v.replace(/\D/g, "").slice(0, 6)), ph: "000000", im: "numeric", max: 6 });
+  }
+  if (err) B.push({ type: "note", tone: "danger", icon: "warning", t: err });
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
+      <PanelBloques bloques={B} h1={desk ? 26 : 22} />
+      <div style={{ display: "flex" }}><Button variant="primary" block disabled={!pedido || codigo.length !== 6 || enviando} onClick={() => { void enviar(); }}>{enviando ? E2("Conectando…", "Connecting…") : E2("Conectar", "Connect")}</Button></div>
     </div>);
 }

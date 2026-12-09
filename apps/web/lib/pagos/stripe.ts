@@ -91,5 +91,8 @@ export function firmaValida(cuerpo: string, cabecera: string | null, secreto: st
   if (!Number.isFinite(t) || Math.abs(ahora - t) > 300) return false;
   const esperado = createHmac("sha256", secreto).update(`${t}.${cuerpo}`).digest("hex");
   const firmas = cabecera.split(",").filter((x) => x.trim().startsWith("v1=")).map((x) => x.trim().slice(3));
-  return firmas.some((f) => f.length === esperado.length && timingSafeEqual(Buffer.from(f), Buffer.from(esperado)));
+  // Revisión de whconn · La longitud se compara en BYTES (un v1 con letras de varios bytes tenía las mismas letras pero otros bytes: timingSafeEqual
+  // lanzaba y la ruta daba 500 en vez de 400).
+  const e = Buffer.from(esperado, "utf8");
+  return firmas.some((f) => { const b = Buffer.from(f, "utf8"); return b.length === e.length && timingSafeEqual(b, e); });
 }

@@ -3,6 +3,9 @@
    provAnthropic); el servidor de pruebas los llama por STRIPE_API_BASE, TELNYX_API_BASE, WHATSAPP_API_BASE, SES_API_BASE y ANTHROPIC_API_BASE
    (pruebas/servir/servir.sh; las cinco, PROHIBIDAS en producción: infra/comun/secretos.json).
    - Stripe  GET /v1/balance                      200 { object: "balance", available[], pending[], livemode } · 401 { error: { type: "invalid_request_error" } }
+   - Stripe  (whconn) /v1/webhook_endpoints: GET (lista, sin secret) · POST (crea: { id, url, enabled_events, status, metadata, secret whsec_… SOLO aquí })
+             · POST /{id} (enabled_events, disabled) · GET /v1/accounts?limit=1: 200 { data: [] } con Connect activado; sin él, 400 invalid_request_error
+             «… signed up for Connect …» (connectStripe(false)). Los endpoints y sus secretos viven en la memoria de este proceso (endpointsStripe).
    - Telnyx  GET /v2/balance                      200 { data: UserBalance (spec3.json) }                     · 401 { errors: [{ code: "10009", title, detail }] }
    - Meta    GET /{versión}/{WABA}?fields=id      200 { id }                                                 · 401 { error: { type: "OAuthException", code: 190, error_subcode: 463 } }
              (la especificación fijada en scripts/contrato-canales/correr.sh: GET /{Version}/{WABA-ID}, 401 con código 190; un WABA que no es el de la cuenta: 400, código 100)
@@ -54,10 +57,33 @@ async function iniciar(puertos, host = '127.0.0.1') {
   const registro = []; // { prov, metodo, ruta, huella (de lo que llegó firmado, o null), estado }
   const anota = (prov, req, h, estado) => { registro.push({ prov, metodo: req.method, ruta: req.url.split('?')[0], huella: h ? huella(h) : null, estado }); };
 
-  const stripe = (req, res) => {
-    const u = new URL(req.url, 'http://x'), k = llaveStripe(req.headers.authorization);
+  const endpointsStripe = []; let connectActivo = true;
+  const forma = (b) => { const o = {}; for (const [k, v] of new URLSearchParams(b.toString('utf8'))) { const m = /^([a-z_]+)(?:\[([a-z_0-9]*)\])?$/.exec(k); if (!m) continue;
+    if (m[2] === undefined) o[m[1]] = v; else if (/^\d+$/.test(m[2])) (o[m[1]] ??= []).push(v); else (o[m[1]] ??= {})[m[2]] = v; } return o; };
+  const sinSecreto = (e) => { const { secret: _s, ...r } = e; return r; };
+  const stripe = async (req, res) => {
+    const u = new URL(req.url, 'http://x'), k = llaveStripe(req.headers.authorization), b = await cuerpoDe(req);
     let est, cuerpo;
-    if (req.method !== 'GET' || u.pathname !== '/v1/balance') { est = 404; cuerpo = { error: { type: 'invalid_request_error', message: `Unrecognized request URL (${req.method}: ${u.pathname}).` } }; }
+    const conLlave = !!k && buenas.stripe.has(huella(k)), we = /^\/v1\/webhook_endpoints(?:\/(we_[A-Za-z0-9]+))?$/.exec(u.pathname);
+    if (conLlave && we) {
+      const f = forma(b), e = we[1] ? endpointsStripe.find((x) => x.id === we[1]) : null;
+      if (we[1] && !e) { est = 404; cuerpo = { error: { type: 'invalid_request_error', code: 'resource_missing', message: `No such webhook endpoint: '${we[1]}'` } }; }
+      else if (req.method === 'GET' && !we[1]) { est = 200; cuerpo = { object: 'list', data: endpointsStripe.map(sinSecreto), has_more: false }; }
+      else if (req.method === 'GET') { est = 200; cuerpo = sinSecreto(e); }
+      else if (req.method === 'POST' && !we[1]) {
+        if (!f.url || !Array.isArray(f.enabled_events) || !f.enabled_events.length) { est = 400; cuerpo = { error: { type: 'invalid_request_error', message: 'Missing required param: url / enabled_events.' } }; }
+        else { const n = { id: 'we_' + crypto.randomBytes(12).toString('hex'), object: 'webhook_endpoint', url: f.url, enabled_events: f.enabled_events, status: 'enabled', metadata: f.metadata ?? {}, connect: f.connect === 'true', livemode: false,
+          secret: 'whsec_' + crypto.randomBytes(24).toString('base64').replace(/[^A-Za-z0-9]/g, 'x') }; endpointsStripe.push(n); est = 200; cuerpo = n; }
+      } else if (req.method === 'POST') {
+        if (Array.isArray(f.enabled_events)) e.enabled_events = f.enabled_events;
+        if (f.disabled !== undefined) e.status = f.disabled === 'true' ? 'disabled' : 'enabled';
+        est = 200; cuerpo = sinSecreto(e);
+      } else { est = 404; cuerpo = { error: { type: 'invalid_request_error' } }; }
+    } else if (conLlave && req.method === 'GET' && u.pathname === '/v1/accounts') {
+      if (connectActivo) { est = 200; cuerpo = { object: 'list', data: [], has_more: false }; }
+      else { est = 400; cuerpo = { error: { type: 'invalid_request_error', message: 'You can only create new accounts if you\'ve signed up for Connect, which you can learn how to do at https://stripe.com/docs/connect.' } }; }
+    } else if (!conLlave && (we || u.pathname === '/v1/accounts')) { est = 401; cuerpo = { error: { type: 'invalid_request_error', message: k ? 'Invalid API Key provided.' : 'You did not provide an API key.' } }; }
+    else if (req.method !== 'GET' || u.pathname !== '/v1/balance') { est = 404; cuerpo = { error: { type: 'invalid_request_error', message: `Unrecognized request URL (${req.method}: ${u.pathname}).` } }; }
     else if (!k || !buenas.stripe.has(huella(k))) { est = 401; cuerpo = { error: { type: 'invalid_request_error', message: k ? 'Invalid API Key provided.' : 'You did not provide an API key.' } }; }
     else { est = 200; cuerpo = { object: 'balance', available: [{ amount: 0, currency: 'usd', source_types: { card: 0 } }], livemode: false, pending: [{ amount: 0, currency: 'usd', source_types: { card: 0 } }] }; }
     anota('stripe', req, k, est); fin(res, est, cuerpo);
@@ -158,6 +184,8 @@ async function iniciar(puertos, host = '127.0.0.1') {
     dns(h, ips) { dnsTabla.set(String(h).toLowerCase(), ips.map(String)); },
     fuente(h, ruta, r) { const x = { ...r, llamadas: 0 }; fuentes.set(`${String(h).toLowerCase()}${ruta}`, x); return x; },
     /* s1 · Cloudflare: las purgas que llegaron bien ({ zona, files }) y los próximos `n` pedidos que contestan `estado` (429, 500…). */
+    /* whconn · Stripe: los endpoints del webhook que se crearon (con su secret: la prueba firma avisos con él) y si Connect está activado. */
+    endpointsStripe, connectStripe(v) { connectActivo = !!v; },
     purgasCf, fallarCf(n, estado) { for (let i = 0; i < n; i++) fallosCf.push(estado); }, sinFallosCf() { fallosCf.length = 0; },
     registro,
     /* Las llamadas de un proveedor, de la más vieja a la más nueva; con `h` (huella sha256 hex), solo las firmadas con esa llave (en SES, la huella del ID que

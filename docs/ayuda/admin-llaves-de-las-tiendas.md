@@ -54,7 +54,7 @@ equipo. Tema: equipo._
 - **Qué son:** las llaves con las que el servidor cobra con tarjeta (Stripe), manda los SMS y el código para entrar (Telnyx), habla por WhatsApp
   (Meta), manda y recibe correo (Amazon SES y su tema de SNS), usa El Compa (Anthropic) y le pide a Cloudflare que suelte las fotos borradas
   (Cloudflare: el token con solo el permiso «Cache Purge» de la zona y el ID de la zona; sin ellos las fotos borradas esperan en Sistema › Salud).
-  Dieciséis, agrupadas por proveedor. **No son archivos: se pegan.** Las pones tú, desde tu teléfono; nunca pasan por el chat ni por Claude.
+  Dieciocho, agrupadas por proveedor. **No son archivos: se pegan.** Las pones tú, desde tu teléfono; nunca pasan por el chat ni por Claude.
 - **Cómo se pone una:** en su fila, **Poner la llave** (o **Rotar** si ya hay una) → **Mandar el código** (6 números a tu teléfono) → escribe el
   código → **pega la llave** (el campo no muestra lo que pegas; abajo dice cuántos caracteres llegaron) → el **motivo** → **Guardar en el llavero**.
   Sale «… versión N guardada · SHA-256 …». La llave se cifra en el servidor y **no se vuelve a mostrar**: solo su huella corta, la versión, quién y
@@ -62,7 +62,7 @@ equipo. Tema: equipo._
 - **Probar:** llama al proveedor con la lectura más barata que no manda nada (Stripe: el saldo; Telnyx: el saldo; WhatsApp: la cuenta de negocio
   con el token; Amazon SES: la cuenta, con las dos llaves; Anthropic: la lista de modelos; Cloudflare: el token y la zona juntos, pidiéndole soltar
   una dirección que no existe) y dice si sirve. Queda anotado (qué llave por su huella,
-  si sirvió, quién y cuándo; nunca la llave). Las que **no se prueban** con una llamada: la llave pública y la firma de los avisos de Stripe, la
+  si sirvió, quién y cuándo; nunca la llave). Las dos firmas de los avisos de Stripe: su endpoint en Stripe (existe, encendido, sus eventos). Las que **no se prueban** con una llamada: la llave pública de Stripe, la
   llave pública de los avisos de Telnyx, el número que manda los SMS, el secreto de la app y la palabra de verificación de WhatsApp, y el tema de
   SNS: se comprueban solas con el primer aviso firmado que llega.
 - **Rotar:** pon la nueva; la anterior queda retirada sola («Reemplazada por la versión N») y el registro de las dos queda. El servidor usa la nueva
@@ -75,6 +75,40 @@ equipo. Tema: equipo._
   llegan por el sobre sellado; desde ahí, las demás se ponen aquí.
 - **Sistema › Salud** dice, por proveedor, cuántas llaves tiene, de dónde las toma el servidor y su última prueba. **Lo que te toca** marca solo los
   pasos 9-1.x cuando sus llaves están y la prueba de la que se usa hoy salió bien.
+
+### Los dos endpoints de Stripe (las dos firmas de los avisos)
+Stripe avisa por **dos endpoints**, cada uno con **su propio secreto de firma**: el de **tu cuenta** (los cobros, devoluciones y disputas) y el de
+**«Connected accounts»** (las cuentas de cobro de los negocios, organizadores y repartidores, y sus pagos al banco). Lo más fácil: **Conectar los avisos de Stripe** (en la fila de Stripe) los crea y guarda las dos firmas sola; esto es a mano. Por eso Stripe tiene **cuatro**
+llaves aquí y Sistema › Salud solo lo da por **COMPLETO** con las dos firmas, y distintas. En **modo prueba** (el sandbox), desde el teléfono:
+1. En Stripe, con **Test mode** encendido: **Developers › Webhooks › Add endpoint**.
+2. **Endpoint de tu cuenta:** «Listen to: Events on your account». Dirección `https://pruebas.tolatino.com/api/stripe/webhook`. Eventos (exactos):
+   `payment_intent.succeeded`, `payment_intent.canceled`, `payment_intent.amount_capturable_updated`, `charge.refunded`, `charge.refund.updated`,
+   `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`. Guárdalo, abre **Signing secret › Reveal** y cópialo (empieza con
+   `whsec_`). Aquí, en **Stripe · firma de los avisos de la plataforma (webhook)** → Poner la llave.
+3. **Endpoint de las cuentas conectadas:** otra vez **Add endpoint**, «Listen to: Events on **Connected accounts**». La **misma** dirección. Eventos
+   (exactos): `account.updated`, `payout.created`, `payout.updated`, `payout.paid`, `payout.failed`, `payout.canceled`. Copia **su** Signing secret
+   (también `whsec_`, pero otro) y pégalo en **Stripe · firma de los avisos de las cuentas conectadas (Connect)**.
+4. Toca **Probar** en cada firma: comprueba en Stripe que SU endpoint existe, está encendido, apunta a esta dirección y escucha exactamente sus
+   eventos (y, en la de Connect, que Connect está activado). La firma misma no tiene una lectura que la use: se comprueba con el primer aviso
+   firmado (en Stripe, cada endpoint muestra sus entregas y si respondimos 200). **Sistema › Salud** dice **4 de 4 llaves**, **COMPLETO** y «los
+   dos endpoints de los avisos, comprobados».
+
+**Conectar los avisos de Stripe** (el botón de la fila de Stripe, con la llave secreta ya puesta): el mismo código al teléfono que poner una llave; el
+servidor crea en Stripe los dos endpoints con estos eventos exactos (o reusa los que ya tiene, y les corrige los eventos o los enciende), guarda
+las dos firmas en el llavero (cifradas, con versión, quién y cuándo; nunca se ven) y dice si Connect está activado. Stripe solo entrega la firma al
+CREAR un endpoint (no hay manera de leerla ni de rotarla por la API): si hay un endpoint con esta dirección cuya firma no está en el llavero, crea
+otro y **apaga** el viejo (no lo borra). Dos toques a la vez no crean cuatro: van en fila. En el sandbox solo funciona con una llave de PRUEBA, y
+siempre necesita la dirección pública del servidor (TOLATINO_URL). Si una de las dos firmas viene del **entorno del servidor** (sus secretos), no
+toca nada y lo dice: un endpoint nuevo quedaría tapado por ella y apagar el viejo cortaría los avisos que hoy funcionan. Quítala de ahí para que la
+maneje el llavero, o déjala como está. Todo esto se mira antes de gastar el código.
+
+| Caso | Qué pasa |
+|---|---|
+| Falta la firma de Connect | Los avisos de las cuentas conectadas se rechazan (Stripe los reintenta 3 días). Salud: «falta la firma de las cuentas conectadas: sus avisos se rechazan». Al pegarla, entran los reintentos. |
+| Pegaste las dos al revés | Cada aviso trae (o no) la cuenta conectada: el webhook ve que no cuadra con la firma, lo rechaza y lo anota. Salud: «N avisos con la firma cruzada en 7 días» y REVISAR. Pega cada una en su fila. |
+| Pegaste la misma en las dos filas | No se guarda: «La firma de los avisos de la plataforma y la de las cuentas conectadas tienen que ser distintas…» (antes de gastar el código). |
+| Conectar con una firma que viene del entorno del servidor | «No se conectó nada: … viene del entorno del servidor (sus secretos)…». No se crea ni se apaga ningún endpoint y el código no se gasta. |
+| Rotaste el secreto en Stripe («Roll secret») | Pega el nuevo en su fila (Rotar): el anterior queda retirado y un aviso firmado con él se rechaza. Stripe firma con los dos el tiempo que elijas: pega el nuevo antes de que venza el viejo. |
 
 | Caso | Qué pasa |
 |---|---|
@@ -144,7 +178,7 @@ equipo. Tema: equipo._
 ### The provider keys (Providers tab)
 - **What they are:** the keys the server uses to charge cards (Stripe), send texts and the sign-in code (Telnyx), talk on WhatsApp (Meta), send and
   receive email (Amazon SES and its SNS topic), run El Compa (Anthropic) and ask Cloudflare to release deleted photos (Cloudflare: the token with
-  only the zone's «Cache Purge» permission and the zone ID; without them deleted photos wait in System › Health). Sixteen, grouped by provider.
+  only the zone's «Cache Purge» permission and the zone ID; without them deleted photos wait in System › Health). Eighteen, grouped by provider.
   **They are not files: you paste them.**
   You set them yourself, from your phone; they never go through the chat or through Claude.
 - **How to set one:** on its row, **Set the key** (or **Rotate** if there is one) → **Send the code** (6 digits to your phone) → type the code →
@@ -154,8 +188,7 @@ equipo. Tema: equipo._
 - **Test:** calls the provider with the cheapest read that sends nothing (Stripe: the balance; Telnyx: the balance; WhatsApp: the business account
   with the token; Amazon SES: the account, with both keys; Anthropic: the model list; Cloudflare: the token and the zone together, asking it to
   release an address that does not exist) and says whether it works. It is logged (which key by its
-  fingerprint, whether it worked, who and when; never the key). The ones **not tested** with a call: Stripe's publishable key and webhook signing
-  secret, Telnyx's webhook public key, the sending number, WhatsApp's app secret and verify token, and the SNS topic: they prove themselves with the
+  fingerprint, whether it worked, who and when; never the key). Stripe's two webhook signing secrets: their endpoint in Stripe (exists, on, its events). The ones **not tested** with a call: Stripe's publishable key, Telnyx's webhook public key, the sending number, WhatsApp's app secret and verify token, and the SNS topic: they prove themselves with the
   first signed notice that arrives.
 - **Rotate:** set the new one; the old one is retired on its own («Replaced by version N») and the record of both stays. The server uses the new
   one **at once**, in all its processes.
@@ -167,6 +200,41 @@ equipo. Tema: equipo._
   sealed envelope; from then on, the rest are set here.
 - **System › Health** shows, per provider, how many keys it has, where the server takes them from and its last test. **What you need to do**
   marks the 9-1.x steps on its own when their keys are there and the test of the one in use today passed.
+
+#### Stripe's two endpoints (the two webhook signing secrets)
+Stripe notifies through **two endpoints**, each with **its own signing secret**: **your account**'s (charges, refunds and disputes) and
+**«Connected accounts»** (the payout accounts of businesses, organizers and drivers, and their bank payouts).
+Easiest: **Connect the Stripe notices** (on the Stripe row) creates them and saves both secrets for you; this is the manual way. That is why Stripe has **four** keys
+here and System › Health only calls it **COMPLETE** with both secrets, and different ones. In **test mode** (the sandbox), from your phone:
+1. In Stripe, with **Test mode** on: **Developers › Webhooks › Add endpoint**.
+2. **Your account endpoint:** «Listen to: Events on your account». Address `https://pruebas.tolatino.com/api/stripe/webhook`. Events (exactly):
+   `payment_intent.succeeded`, `payment_intent.canceled`, `payment_intent.amount_capturable_updated`, `charge.refunded`, `charge.refund.updated`,
+   `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`. Save it, open **Signing secret › Reveal** and copy it (it starts with
+   `whsec_`). Here, on **Stripe · platform webhook signing secret** → Set the key.
+3. **Connected accounts endpoint:** **Add endpoint** again, «Listen to: Events on **Connected accounts**». The **same** address. Events (exactly):
+   `account.updated`, `payout.created`, `payout.updated`, `payout.paid`, `payout.failed`, `payout.canceled`. Copy **its** Signing secret (also
+   `whsec_`, but a different one) and paste it on **Stripe · connected accounts webhook signing secret (Connect)**.
+4. Tap **Test** on each secret: it checks in Stripe that ITS endpoint exists, is on, points to this address and listens to exactly its events
+   (and, for Connect, that Connect is enabled). The secret itself has no read that uses it: it proves itself with the first signed notice (in
+   Stripe, each endpoint shows its deliveries and whether we answered 200). **System › Health** says **4 of 4 keys**, **COMPLETE** and «both
+   notice endpoints checked».
+
+**Connect the Stripe notices** (the button on the Stripe row, with the secret key already set): the same phone code as setting a key; the server
+creates both endpoints in Stripe with these exact events (or reuses the ones it has, fixing their events or turning them on), saves both secrets in
+the keychain (encrypted, with version, who and when; never shown) and says whether Connect is enabled. Stripe only hands out the secret when an
+endpoint is CREATED (there is no way to read or roll it through the API): if there is an endpoint at this address whose secret is not in the
+keychain, it creates another and **turns off** the old one (it does not delete it). Two taps at once do not create four: they queue. In the
+sandbox it only works with a TEST key, and it always needs the server's public address (TOLATINO_URL). If either secret comes from the **server
+environment** (its secrets), it touches nothing and says so: a new endpoint would be hidden behind it and turning off the old one would cut the
+notices that work today. Remove it from there so the keychain manages it, or leave it as it is. All of this is checked before the code is spent.
+
+| Case | What happens |
+|---|---|
+| The Connect secret is missing | Connected-account notices are rejected (Stripe retries them for 3 days). Health: «the connected accounts signing secret is missing: their notices are rejected». Once pasted, the retries get in. |
+| You pasted them the wrong way round | Each notice carries (or not) the connected account: the webhook sees it does not match the signature, rejects it and logs it. Health: «N notices with a crossed signature in 7 days» and CHECK. Paste each one in its row. |
+| You pasted the same one in both rows | Not saved: «The platform and connected accounts notice signing secrets must differ…» (before the code is spent). |
+| Connect with a secret that comes from the server environment | «Nothing was connected: … from the server environment (its secrets)…». No endpoint is created or turned off and the code is not spent. |
+| You rolled the secret in Stripe («Roll secret») | Paste the new one in its row (Rotate): the old one is withdrawn and a notice signed with it is rejected. Stripe signs with both for the time you choose: paste the new one before the old one expires. |
 
 | Case | What happens |
 |---|---|

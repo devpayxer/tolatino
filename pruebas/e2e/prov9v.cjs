@@ -28,7 +28,7 @@ const nombreDe = (tipo) => { const m = new RegExp(`^\\s+${tipo}: \\{ es: "([^"]+
 const ADM = '5705550199', DAYANA = '5705550677', V = 'van-express-nyc';
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15';
 const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
-const KINDS = "('stripe_secret_key','stripe_publishable_key','stripe_webhook_secret','telnyx_api_key','telnyx_public_key','telnyx_from','whatsapp_app_secret','whatsapp_verify_token','whatsapp_token','whatsapp_waba_id','ses_access_key_id','ses_secret_access_key','correo_sns_tema','anthropic_api_key')";
+const KINDS = "('stripe_secret_key','stripe_publishable_key','stripe_webhook_secret','stripe_webhook_secret_connect','telnyx_api_key','telnyx_public_key','telnyx_from','whatsapp_app_secret','whatsapp_verify_token','whatsapp_token','whatsapp_waba_id','ses_access_key_id','ses_secret_access_key','correo_sns_tema','anthropic_api_key')";
 const limpiar = () => sql(`set session_replication_role = replica; delete from store_secret_reads where secret_id in (select id from store_secrets where kind in ${KINDS}); delete from store_secrets where kind in ${KINDS}; delete from store_secret_checks; select pg_notify('tl_config', 'prueba prov9v')`);
 // 28 nov · Con session_replication_role = replica el disparador de store_secrets no avisa (NOTIFY tl_config): sin este aviso a mano, el lector del
 // servidor seguía con las llaves de una corrida que se cortó a medias y la repetición fallaba en su primera comprobación («1 DE 3»).
@@ -53,7 +53,7 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
   const pa = await pagina('adm', 1360, MAC); await entrar(pa, ADM);
   const respuestas = [];
   pa.on('response', async (r) => { try { if (r.request().resourceType() !== 'image') respuestas.push(await r.text()); } catch { /* sin cuerpo */ } });
-  const lista = async () => { await pa.goto(B + '/admin/sistema/integraciones?tab=proveedores'); await pa.getByText(/STRIPE · COBROS CON TARJETA · \d DE 3/).waitFor({ timeout: 20000 }); };
+  const lista = async () => { await pa.goto(B + '/admin/sistema/integraciones?tab=proveedores'); await pa.getByText(new RegExp(`STRIPE · COBROS CON TARJETA · \\d DE ${deProv('stripe')}`)).waitFor({ timeout: 20000 }); };
   const pkEnPago = async () => { const r = await pa.evaluate(async (u) => (await fetch(u, { headers: { rsc: '1' } })).text(), `/n/${V}/viaje?s=${SVC}`); return r; };
   const pedirCodigo = async () => {
     sql(`delete from otp_codes where purpose in ('login', 'llavero')`); // el límite por teléfono (30 s) y por IP de la hora: esta prueba pide varios
@@ -69,7 +69,7 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
   console.log('1 · La pestaña Proveedores: cada llave con su origen (el entorno del servidor local trae algunas); nada que no sea huella');
   await lista();
   let T = await texto(pa);
-  ok(T.includes('STRIPE · COBROS CON TARJETA · 1 DE 3') && T.includes('llega por el entorno del servidor'), 'Stripe: 1 de 3 (la firma de los avisos llega por el entorno del servidor de pruebas)');
+  ok(T.includes(`STRIPE · COBROS CON TARJETA · 1 DE ${deProv('stripe')}`) && T.includes('llega por el entorno del servidor'), `Stripe: 1 de ${deProv('stripe')} (la firma de los avisos de la plataforma llega por el entorno del servidor de pruebas)`);
   ok(T.includes('Stripe · llave pública') && T.includes('Falta · se pega'), 'la llave pública de Stripe: Falta · se pega');
   await pa.screenshot({ path: OUT + 'v-proveedores-vacio-1360.png', fullPage: true });
   ok(!(await pkEnPago()).includes('pk_test_'), 'antes: el pago del viaje no trae ninguna llave pública de Stripe');
@@ -93,7 +93,7 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
   ok(true, 'mal formada o del tipo equivocado: el mensaje dice qué falta, sin repetir lo pegado');
   const PK1 = 'pk_test_' + al(40);
   await pegar(PK1, 'Llave pública de prueba 9v');
-  await pa.getByText(/STRIPE · COBROS CON TARJETA · 2 DE 3/).waitFor({ timeout: 20000 });
+  await pa.getByText(new RegExp(`STRIPE · COBROS CON TARJETA · 2 DE ${deProv('stripe')}`)).waitFor({ timeout: 20000 });
   T = await texto(pa);
   ok(T.includes(`v1 · SHA-256 ${corta(sha(PK1))}`) && T.includes('de prueba'), `guardada: se ve su huella (${corta(sha(PK1))}) y que es de prueba`);
   ok(sql(`select fingerprint || '|' || (meta->>'modo') || '|' || substr(encode(blob_enc, 'escape'), 1, 4) from store_secrets where kind = 'stripe_publishable_key' and retired_at is null`) === `${sha(PK1)}|prueba|TLK1`, 'la base guarda la huella y el sobre cifrado (TLK1…)');
@@ -136,7 +136,8 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
   ok(pg2.includes(PK2) && !pg2.includes(PK1), 'el pago trae la nueva y ya no la vieja (el aviso de la base olvidó la copia)');
 
   console.log('6 · Probar: la llave que se usa hoy, contra su proveedor; anotado sin el valor');
-  ok(await pa.getByText('Probar', { exact: true }).count() === 0, 'la llave pública no tiene «Probar» (no hay una lectura que la use sin mandar nada)');
+  // 9 dic (whconn) · La firma de la plataforma (del entorno de servir.sh) sí tiene «Probar» (comprueba su endpoint en Stripe): es el ÚNICO de la pantalla.
+  ok(await pa.getByText('Probar', { exact: true }).count() === 1 && await enFila(pa, nombreDe('stripe_webhook_secret'), 'Probar').count() === 1, 'la llave pública no tiene «Probar» (no hay una lectura que la use sin mandar nada); la firma de los avisos sí (su endpoint)');
   await enFila(pa, 'Telnyx · llave de la API', 'Poner la llave').click(); await pa.getByText('Telnyx · llave de la API').first().waitFor();
   await new Promise((r) => setTimeout(r, 31000)); // ESPERA-FIJA: otro código al mismo teléfono solo se manda 30 s después del anterior
   const cod3 = await pedirCodigo(); await pa.getByRole('textbox', { name: 'CÓDIGO DE 6 NÚMEROS' }).fill(cod3);
@@ -153,7 +154,7 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
   console.log('7 · Salud y Lo que te toca: de dónde viene cada una, sin valores');
   await pa.goto(B + '/admin/sistema/salud'); await pa.getByText('PROVEEDORES · SUS LLAVES (SIN VALORES)').waitFor({ timeout: 20000 });
   T = await texto(pa);
-  ok(T.includes('2 de 3 llaves · 1 del llavero · 1 del entorno'), 'Salud: Stripe, 2 de 3 llaves, una del llavero y otra del entorno');
+  ok(T.includes(`2 de ${deProv('stripe')} llaves · 1 del llavero · 1 del entorno`), `Salud: Stripe, 2 de ${deProv('stripe')} llaves, una del llavero y otra del entorno`);
   ok(!T.includes(PK2) && !T.includes(TK), 'Salud no muestra ninguna llave');
   await pa.screenshot({ path: OUT + 'v-salud-1360.png', fullPage: true });
 
@@ -168,7 +169,7 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
 
   console.log('9 · Teléfono 390');
   const pt = await pagina('tel', 390, IOS); await entrar(pt, ADM);
-  await pt.goto(B + '/admin/sistema/integraciones?tab=proveedores'); await pt.getByText(/STRIPE · COBROS CON TARJETA · \d DE 3/).waitFor({ timeout: 20000 });
+  await pt.goto(B + '/admin/sistema/integraciones?tab=proveedores'); await pt.getByText(new RegExp(`STRIPE · COBROS CON TARJETA · \\d DE ${deProv('stripe')}`)).waitFor({ timeout: 20000 });
   ok(await pt.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'a 390: sin desborde horizontal');
   await pt.screenshot({ path: OUT + 'v-proveedores-390.png', fullPage: true });
   await enFila(pt, 'Stripe · llave pública', 'Poner la llave').click(); await pt.getByText('Mandar el código', { exact: true }).waitFor();
@@ -192,7 +193,7 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
     ok(r.ok === true && r.huella === sha(valor), `${tipo}: guardada, la huella que vuelve es la de lo pegado`);
   };
   const probarUI = async (pg, tipo, esperado) => {
-    await pg.goto(B + '/admin/sistema/integraciones?tab=proveedores'); await pg.getByText(/STRIPE · COBROS CON TARJETA · \d DE 3/).waitFor({ timeout: 20000 });
+    await pg.goto(B + '/admin/sistema/integraciones?tab=proveedores'); await pg.getByText(new RegExp(`STRIPE · COBROS CON TARJETA · \\d DE ${deProv('stripe')}`)).waitFor({ timeout: 20000 });
     await enFila(pg, nombreDe(tipo), 'Probar').click();
     await pg.getByText(esperado).first().waitFor({ timeout: 20000 });
   };
@@ -250,8 +251,8 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
   ok(ultima('telnyx_api_key')[3] === 'rechazada' && SIM.llamadas('telnyx', sha(TK)).length === 1 && SIM.llamadas('telnyx', sha(TK))[0].estado === 401, 'la llave de la sección 6, que el simulador no conocía: «rechazada», y el simulador vio su huella (401)');
   await ciclo({ prov: 'telnyx', nombre: 'Telnyx', paso: '9-1.2', fila: 'telnyx_api_key', tipos: [['telnyx_from', '+15705550100']], clave: () => 'KEY' + al(48), faltan: 'Faltan 1 de 3 llaves' });
   retirarTodo(['telnyx_api_key', 'telnyx_from']);
-  await ciclo({ prov: 'stripe', nombre: 'Stripe', paso: '9-1.1', fila: 'stripe_secret_key', tipos: [['stripe_publishable_key', 'pk_test_' + al(40)]], clave: () => 'sk_test_' + al(40), faltan: 'Faltan 2 de 3 llaves' });
-  retirarTodo(['stripe_secret_key', 'stripe_publishable_key']);
+  await ciclo({ prov: 'stripe', nombre: 'Stripe', paso: '9-1.1', fila: 'stripe_secret_key', tipos: [['stripe_publishable_key', 'pk_test_' + al(40)], ['stripe_webhook_secret_connect', 'whsec_' + al(32)]], clave: () => 'sk_test_' + al(40), faltan: `Faltan 3 de ${deProv('stripe')} llaves` });
+  retirarTodo(['stripe_secret_key', 'stripe_publishable_key', 'stripe_webhook_secret_connect']);
   const WABA = String(100000000000000 + Math.floor(Math.random() * 899999999999999));
   const META = await ciclo({ prov: 'meta', nombre: 'WhatsApp', paso: '9-1.3', fila: 'whatsapp_token', tipos: [['whatsapp_waba_id', WABA]], clave: () => 'EA' + al(60), faltan: 'Faltan 2 de 4 llaves', otra: { waba: WABA }, tambien: 'whatsapp_waba_id', vTambien: WABA, nTambien: 'el ID de la cuenta' });
   // Meta: el token es bueno pero el ID de la cuenta no existe → el proveedor contesta 400 (código 100): «contestó con un error», no «rechazó la llave»
