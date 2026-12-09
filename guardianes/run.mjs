@@ -23934,6 +23934,10 @@ const guardianes = {
       if (typeof SUBIR.imagenesValen !== "function" || !/const iv = imagenesValen\(\{ run, img, trabajos: trabajosRun, arbolHead, io: \{ trabajos1: \(id\) => trabajosDeIntento\(repo, id, 1\), corrida: \(id\) => api\(`repos\/\$\{repo\}\/actions\/runs\/\$\{id\}`\), arbolDe: \(sha\) => arbolGit\(sha\) \} \}\);/.test(ei)
         || !/if \(!iv\.ok\) \{ console\.log\(ordenVigilar\(head\)\); return 1; \}/.test(ei) || /CORRIÓ: «verificación · imágenes»/.test(ei) || /\bverde\(img\)/.test(ei))
         falla(G, S, 0, "esperar-imagenes decide con imagenesValen (intento 1 de la reusada, la corrida por la API, el árbol por git) y para con 1 si no vale: «imágenes» saltada solo vale por un reuso de verdad del mismo árbol");
+      // 9 dic · El despliegue pendiente entre origin/pruebas y origin/main (comprobarBase) se decide en c. con imagenesDeEvidencia, con lo de verdad:
+      // los trabajos del intento 1 de la corrida de la evidencia y su árbol por git (nunca el de la API ni la holgura de documentos).
+      if (typeof SUBIR.imagenesDeEvidencia !== "function" || !s.includes("    imagenesDeEvidencia: (r) => imagenesDeEvidencia({ run: r, trabajos1: trabajosDeIntento(repo, r.id, 1), arbolDeRun: arbolGit(r.head_sha), arbolHead, io: { trabajos1: (id) => trabajosDeIntento(repo, id, 1), corrida: (id) => api(`repos/${repo}/actions/runs/${id}`), arbolDe: (sha) => arbolGit(sha) } }),\n"))
+        falla(G, S, 0, "el despliegue pendiente entre origin/pruebas y origin/main se decide con imagenesDeEvidencia sobre el intento 1 de la corrida de la evidencia y su árbol por git");
     }
     for (const f of ["idDeEstadoHuerfano", "mensajeArbolSucio", "cuidarTelefonos", "columnasDeNota"]) if (typeof SUBIR[f] !== "function") falla(G, S, 0, `exporta ${f} (sus casos y el guardián columnaDeNotaClasificada la usan)`);
     {

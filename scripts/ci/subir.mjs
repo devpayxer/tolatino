@@ -1541,13 +1541,15 @@ const estadoSucio = () => git("status", "--porcelain");
 /** a. El árbol y la base. entre (revisión del punto 3): { main, pruebas, despliegue: [archivos de clase «despliegue» entre origin/pruebas y
     origin/main], headEsMain }: con dos subidas a la vez, una con despliegue espera «verificación · imágenes» entre su push a main y el de pruebas; si
     otra empujara main y pruebas juntos en ese rato, pruebas recibiría el despliegue sin sus imágenes verificadas: FALTA. Con HEAD = origin/main (la
-    subida que se cortó en ese rato, repetida) no falta: el plan espera las imágenes antes de pruebas (clasesDelEmpuje). */
+    subida que se cortó en ese rato, repetida) no falta: el plan espera las imágenes antes de pruebas (clasesDelEmpuje).
+    9 dic · Si HEAD desciende de origin/main, ese FALTA lleva pendienteDeImagenes: decidirSubida lo decide en c., con la evidencia del CI (una subida
+    muerta en esperar-imagenes dejaba pruebas detrás para siempre y repetirla desde origin/main repetía su código viejo). */
 export function comprobarBase({ limpio, mainEsAncestro, pruebasEsAncestro, sucios = null, sueltas = [], entre = null }) {
   const out = [];
   if (entre && entre.main !== entre.pruebas && entre.despliegue?.length) {
     const que = `origin/pruebas (${String(entre.pruebas).slice(0, 12)}) va detrás de origin/main (${String(entre.main).slice(0, 12)}) y lo que hay entre ambos toca el despliegue (${entre.despliegue.slice(0, 4).join(", ")}${entre.despliegue.length > 4 ? ` y ${entre.despliegue.length - 4} más` : ""})`;
     out.push(entre.headEsMain ? { ok: true, linea: `CORRIÓ: ${que}; HEAD es origin/main: esta subida empuja pruebas solo DESPUÉS de «verificación · imágenes» en verde` }
-      : { ok: false, linea: `FALTA: ${que}: otra subida espera «verificación · imágenes» antes de empujar pruebas; empujar ahora main y pruebas juntos llevaría el despliegue a pruebas sin sus imágenes verificadas. Espera a que termine (main y pruebas iguales), ponte al día y repite la orden; si se cortó, termínala repitiendo --subir desde origin/main (con HEAD = origin/main espera las imágenes antes de pruebas)` });
+      : { ok: false, ...(mainEsAncestro ? { pendienteDeImagenes: true, que } : {}), linea: `FALTA: ${que}: otra subida espera «verificación · imágenes» antes de empujar pruebas; empujar ahora main y pruebas juntos llevaría el despliegue a pruebas sin sus imágenes verificadas. Espera a que termine (main y pruebas iguales), ponte al día y repite la orden; si se cortó, termínala repitiendo --subir desde origin/main (con HEAD = origin/main espera las imágenes antes de pruebas)` });
   }
   // 3 dic · Una instantánea de la rama remota de trabajo sin su vuelta en lo que se sube: quien la unió se trajo el árbol de otro encargo.
   if (sueltas?.length) out.push({ ok: false, linea: `FALTA: en origin/main..HEAD hay ${sueltas.length} instantánea(s) de subir.mjs sin su vuelta (${sueltas.map((x) => String(x).slice(0, 12)).join(", ")}): traen el árbol de otro encargo; deshaz esa unión (git revert -m 1 <la unión>) y une la rama remota cuando tenga la vuelta` });
@@ -2808,7 +2810,12 @@ export async function decidirSubida({ io, ensayo = false, sinViaRapida = false, 
   let falta = 0, verdesAqui = false;
   const linea = (x) => { io.decir(x.linea ?? x); if (x.ok === false) falta++; };
   const base = io.base();
-  base.forEach(linea);
+  // 9 dic · El FALTA de «despliegue entre origin/pruebas y origin/main» con HEAD sobre origin/main se decide en c. (imagenesDeEvidencia): hasta
+  // entonces no bloquea a. (para que tipos, guardianes y textos corran) y, si en c. no queda demostrado, cuenta como FALTA.
+  const pend = base.filter((x) => x?.ok === false && x.pendienteDeImagenes === true);
+  const baseOk = base.every((x) => x.ok || pend.includes(x));
+  for (const x of base) { if (pend.includes(x)) io.decir(`PENDIENTE (se decide con la evidencia del CI, c.): ${String(x.linea).replace(/^FALTA: /, "")}`); else linea(x); }
+  let halladaEv = null;
   // AV · El estado de main ANTES de decidir: con main en rojo (o sin saberlo) el código no sale por la vía rápida; diseño sí, avisando.
   const main = await io.main();
   const p = await io.planear({ sinViaRapida, main });
@@ -2822,10 +2829,10 @@ export async function decidirSubida({ io, ensayo = false, sinViaRapida = false, 
   // Cinturón (AV apagada): una propuesta que pida la vía rápida de código con ella apagada no sube.
   if (deCodigo && viaRapidaCodigo !== true) linea({ ok: false, linea: `FALTA: ${APAGADA_CODIGO} (la propuesta pedía la vía rápida de código)` });
   // b. (29 nov: antes, el disco; sin él ni tipos ni guardianes ni textos arrancan)
-  const disco = base.every((x) => x.ok) && io.disco ? io.disco({ conCopia: deCodigo && (p.d.pruebas ?? []).some((t) => t.carril === "alreves"), conSalida: deCodigo }) : null;
+  const disco = baseOk && io.disco ? io.disco({ conCopia: deCodigo && (p.d.pruebas ?? []).some((t) => t.carril === "alreves"), conSalida: deCodigo }) : null;
   if (disco) linea({ ok: disco.ok, linea: disco.linea });
   if (disco && !disco.ok) linea({ ok: false, linea: `NO CORRIÓ: ${p.ex.locales.join(", ")}${deCodigo ? " y las pruebas de lo tocado" : ""} (antes falta disco)` });
-  else if (base.every((x) => x.ok)) {
+  else if (baseOk) {
     const t0 = Date.now();
     for (const x of await io.locales(p.ex.locales)) linea(x);
     io.decir(`  (comprobaciones locales a la vez: ${Math.round((Date.now() - t0) / 1000)} s en total)`);
@@ -2852,12 +2859,21 @@ export async function decidirSubida({ io, ensayo = false, sinViaRapida = false, 
     // La corrida verde que cubra la propuesta o, en el camino de la dirigida, la cadena R1 roja + R2 repaso (decisión AU): todo en buscarEvidencia
     // (io.evidencia, con la API y git de verdad de ioReal en --subir); los casos la prueban con un io de mentira.
     const { hallada, cadena, motivos, motivosCadena, firmas = null } = await io.evidencia(p);
+    halladaEv = hallada ?? null;
     // 3 dic (punto 5) · Una corrida verde en su intento 2 tras un reintento de red: se dice, con la firma que lo demostró en el intento 1.
     linea(hallada ? { ok: true, linea: `CORRIÓ: evidencia del CI · corrida ${hallada.id} (${hallada.event}, ${hallada.head_sha.slice(0, 12)}) en verde${firmas?.length ? ` en su intento 2, tras el reintento de red (punto 5): el intento 1 cayó solo por la infraestructura · ${lineaDeFirmas(firmas)}` : ""}, de este árbol${hallada.head_sha === p.head ? "" : " salvo documentos de trabajo"}` }
       : cadena ? { ok: true, linea: `CORRIÓ: evidencia del CI encadenada (decisión AU) · R1 = dirigida ${cadena.r1.id} roja (${cadena.r1.head_sha.slice(0, 12)}; rojas: ${cadena.v.rojas.join(" ")}) + R2 = repaso ${cadena.r2.id} en verde, de este árbol${cadena.r2.head_sha === p.head ? "" : " salvo documentos de trabajo"}` }
       : { ok: false, linea: `FALTA: evidencia del CI para este árbol (${p.ex.corrida === "completa" ? "corrida COMPLETA" : "la dirigida COMPLETA (--dirigida, decisión BE), o una dirigida roja + su repaso en verde"} en ${io.rama}) · ${motivos.slice(0, 3).join(" · ") || "ninguna corrida en verde en la rama"}` });
     // Los motivos de la cadena, aparte: detrás de los de las corridas verdes no se veían.
     if (!hallada && !cadena) for (const m of motivosCadena.slice(0, 4)) io.decir(`  cadena ${m}`);
+  }
+  // 9 dic · El despliegue pendiente entre origin/pruebas y origin/main: vale solo si la evidencia es una corrida completa de ESTE MISMO árbol con
+  // «verificación · imágenes» en verde en su intento 1 (o por un reuso de verdad, imagenesValen). Sin eso (vía rápida, cadena, otro error) = FALTA.
+  for (const x of pend) {
+    let v = { ok: false, motivo: "no hay una corrida completa de la evidencia del CI (c.) para este árbol" };
+    if (halladaEv && typeof io.imagenesDeEvidencia === "function") { try { v = (await io.imagenesDeEvidencia(halladaEv)) ?? v; } catch (e) { v = { ok: false, motivo: `no pude leer sus imágenes (${String(e?.message ?? e).split("\n")[0].slice(0, 160)})` }; } }
+    linea(v?.ok === true ? { ok: true, linea: `CORRIÓ: ${x.que}; HEAD desciende de origin/main y la evidencia del CI de este mismo árbol (corrida ${halladaEv.id}) trae ${v.detalle}: empujar main y pruebas juntos lleva un árbol con sus imágenes verificadas` }
+      : { ok: false, linea: `${x.linea} · (tampoco vale la evidencia de este árbol: ${v?.motivo ?? "sin motivo"})` });
   }
   return { falta, empujar: !(falta || ensayo), p, rapida, deCodigo, main };
 }
@@ -2888,6 +2904,7 @@ async function cmdSubir({ ensayo, sinViaRapida = false }) {
     disco: (o) => comprobarDisco(o),
     pruebas: ioPruebas(),
     evidencia: (p) => buscarEvidencia({ p, rama, repo, arbolHead, io: ioReal(repo, rama) }),
+    imagenesDeEvidencia: (r) => imagenesDeEvidencia({ run: r, trabajos1: trabajosDeIntento(repo, r.id, 1), arbolDeRun: arbolGit(r.head_sha), arbolHead, io: { trabajos1: (id) => trabajosDeIntento(repo, id, 1), corrida: (id) => api(`repos/${repo}/actions/runs/${id}`), arbolDe: (sha) => arbolGit(sha) } }),
   } });
   const { falta, p, rapida, deCodigo } = d;
   const remotaRama = (() => { try { return git("ls-remote", "origin", `refs/heads/${rama}`).split(/\s/)[0]; } catch { return ""; } })();
@@ -3040,6 +3057,20 @@ export function imagenesValen({ run, img, trabajos, arbolHead, io }) {
     return { ok: true, linea: `CORRIÓ: «verificación · imágenes» en verde por reuso de la corrida ${ru.corrida} (mismo árbol ${arbolHead})` };
   } catch (e) {
     return falta(`no pude leer el reuso: ${String(e?.message ?? e).split("\n")[0].slice(0, 160)}`);
+  }
+}
+/** 9 dic · ¿La corrida de la evidencia (c.) demuestra «verificación · imágenes» de ESTE MISMO árbol? Su árbol según git = el de HEAD (sin la
+    holgura de documentos de la evidencia), una sola «verificación · imágenes» en los trabajos de su intento 1, y imagenesValen la da por buena (en
+    verde, o saltada por un reuso de verdad del mismo árbol). → { ok: true, detalle } o { ok: false, motivo }. Cualquier error = no. */
+export function imagenesDeEvidencia({ run, trabajos1, arbolDeRun, arbolHead, io }) {
+  try {
+    if (!SHA40.test(arbolHead ?? "") || arbolDeRun !== arbolHead) return { ok: false, motivo: `la corrida ${run?.id} no es de este mismo árbol según git (${String(arbolDeRun).slice(0, 12)})` };
+    const imgs = (Array.isArray(trabajos1) ? trabajos1 : []).filter((j) => /^verificación · imágenes /.test(nombreJ(j)));
+    if (imgs.length !== 1) return { ok: false, motivo: `la corrida ${run?.id} tiene ${imgs.length} «verificación · imágenes» en su intento 1` };
+    const iv = imagenesValen({ run, img: imgs[0], trabajos: trabajos1, arbolHead, io });
+    return iv.ok ? { ok: true, detalle: iv.linea.replace(/^CORRIÓ: /, "") + " (intento 1)" } : { ok: false, motivo: iv.linea.replace(/^FALTA: /, "").replace(/ \(main quedó empujado; pruebas NO\)$/, "") };
+  } catch (e) {
+    return { ok: false, motivo: `no pude leer sus imágenes (${String(e?.message ?? e).split("\n")[0].slice(0, 160)})` };
   }
 }
 /** 3 dic · Por qué una corrida cancelada es roja: un trabajo en failure o timed_out, sin contar «la tubería» ni «cortar al primer rojo»; o la
@@ -4094,6 +4125,7 @@ async function casos() {
         const io = { rama, decir: (l) => dichas.push(String(l)), base: () => y.base ?? [{ ok: true, linea: "CORRIÓ: a." }], main: async () => VERDE, planear: async () => y.p ?? pCod,
           locales: async (ls) => ls.map((k) => ({ ok: y.rojo !== k, linea: `${y.rojo === k ? "FALTA" : "CORRIÓ"}: ${k}` })), limpio: () => (limpios.length ? limpios.shift() : true), pruebas: q.io,
           ...(y.disco ? { disco: (o) => { discos.push(o); return y.disco; } } : {}),
+          ...(y.imgEv ? { imagenesDeEvidencia: y.imgEv } : {}),
           evidencia: async () => { ev.n++; return y.ev ?? { hallada: null, cadena: null, motivos: [], motivosCadena: [] }; } };
         const r = await decidirSubida(viaRapidaCodigo === "omitir" ? { io, ensayo } : { io, ensayo, viaRapidaCodigo }); return { r, dichas, corrio: q.reg.correr.length, ev: ev.n, discos };
       };
@@ -4118,6 +4150,29 @@ async function casos() {
       ok(!d.r.empujar && d.corrio === 0 && d.dichas.some((l) => /las comprobaciones dejaron el árbol cambiado/.test(l)), "decidirSubida: las comprobaciones dejan el árbol cambiado → FALTA y no se empuja");
       d = await DS({ base: [{ ok: false, linea: "FALTA: ponerse al día" }] });
       ok(!d.r.empujar && d.corrio === 0, "decidirSubida: a. en rojo → no corre nada y no se empuja");
+      // 9 dic · El despliegue entre origin/pruebas y origin/main con HEAD sobre origin/main: se decide con la evidencia (c.), nunca sin ella.
+      {
+        const PEND = { ok: false, pendienteDeImagenes: true, que: "origin/pruebas (x) va detrás de origin/main (y) y lo que hay entre ambos toca el despliegue (infra/comun/secretos.json)", linea: "FALTA: origin/pruebas (x) va detrás … otra subida espera «verificación · imágenes»" };
+        const EVH = { hallada: { id: 77, event: "workflow_dispatch", head_sha: s(3) }, cadena: null, motivos: [], motivosCadena: [] };
+        const pedidas = [];
+        d = await DS({ p: pDir, base: [PEND, { ok: true, linea: "CORRIÓ: HEAD desciende de origin/main" }], ev: EVH, imgEv: async (r) => { pedidas.push(r.id); return { ok: true, detalle: "«verificación · imágenes» en verde en la corrida 77 (intento 1)" }; } });
+        ok(d.r.empujar && d.r.falta === 0 && pedidas.join() === "77" && d.dichas.some((l) => /^PENDIENTE \(se decide con la evidencia del CI, c\.\): origin\/pruebas/.test(l)) && d.dichas.some((l) => /^CORRIÓ: origin\/pruebas .*la evidencia del CI de este mismo árbol \(corrida 77\) trae «verificación · imágenes» en verde .*empujar main y pruebas juntos lleva un árbol con sus imágenes verificadas/.test(l)) && d.dichas.some((l) => /^CORRIÓ: (tipos|guardianes)/.test(l)),
+          "base: despliegue pendiente entre pruebas y main + la evidencia de este árbol con imágenes en verde → CORRIÓ y se empuja (las locales corren antes)");
+        d = await DS({ p: pDir, base: [PEND], ev: EVH, imgEv: async () => ({ ok: false, motivo: "saltada sin reuso" }) });
+        ok(!d.r.empujar && d.r.falta === 1 && d.dichas.some((l) => /^FALTA: origin\/pruebas .*tampoco vale la evidencia de este árbol: saltada sin reuso/.test(l)), "base: la evidencia sin imágenes en verde → FALTA");
+        d = await DS({ p: pDir, base: [PEND], ev: EVH, imgEv: async () => { throw new Error("api caída"); } });
+        ok(!d.r.empujar && d.dichas.some((l) => /tampoco vale .*api caída/.test(l)), "base: no se pueden leer las imágenes de la evidencia → FALTA");
+        d = await DS({ p: pDir, base: [PEND], ev: EVH });
+        ok(!d.r.empujar && d.dichas.some((l) => /^FALTA: origin\/pruebas .*tampoco vale/.test(l)), "base: sin io.imagenesDeEvidencia → FALTA");
+        d = await DS({ p: pDir, base: [PEND], imgEv: async () => ({ ok: true, detalle: "x" }) });
+        ok(!d.r.empujar && d.dichas.some((l) => /^FALTA: origin\/pruebas .*no hay una corrida completa/.test(l)), "base: sin evidencia hallada → FALTA aunque las imágenes dijeran que sí");
+        d = await DS({ p: pDir, base: [PEND], ev: { hallada: null, cadena: { r1: { id: 1, head_sha: s(3) }, r2: { id: 2, head_sha: s(3) }, v: { rojas: ["x"] } }, motivos: [], motivosCadena: [] }, imgEv: async () => ({ ok: true, detalle: "x" }) });
+        ok(!d.r.empujar && d.dichas.some((l) => /^FALTA: origin\/pruebas .*no hay una corrida completa/.test(l)), "base: con evidencia encadenada (R1 + repaso) → FALTA (solo una corrida completa demuestra las imágenes)");
+        d = await DS({ base: [PEND], imgEv: async () => ({ ok: true, detalle: "x" }) });
+        ok(!d.r.empujar && d.dichas.some((l) => /^FALTA: origin\/pruebas .*no hay una corrida completa/.test(l)), "base: por la vía rápida (sin evidencia) → FALTA");
+        d = await DS({ p: pDir, base: [{ ...PEND, pendienteDeImagenes: false }], ev: EVH, imgEv: async () => ({ ok: true, detalle: "x" }) });
+        ok(!d.r.empujar && d.dichas.some((l) => /^NO CORRIÓ: tipos, guardianes, textos \(antes falta a\.\)/.test(l)) && !d.dichas.some((l) => /^(PENDIENTE|CORRIÓ: origin\/pruebas)/.test(l)), "base: el mismo FALTA sin pendienteDeImagenes sigue parando a. (no corre lo local ni se aplaza)");
+      }
       // 29 nov · El disco, antes de tipos, guardianes y textos: si falta, nada corre y no se empuja; con sitio, se dice y sigue.
       d = await DS({ disco: { ok: false, linea: "FALTA: poco disco libre: no lancé nada" } });
       ok(!d.r.empujar && d.corrio === 0 && d.r.falta >= 2 && d.dichas.some((l) => /^FALTA: poco disco libre/.test(l)) && !d.dichas.some((l) => /^CORRIÓ: (tipos|guardianes|textos)/.test(l)) && d.dichas.some((l) => /^NO CORRIÓ: tipos, guardianes, textos y las pruebas de lo tocado \(antes falta disco\)/.test(l)), "decidirSubida: sin disco → ni tipos, ni guardianes, ni textos, ni pruebas: FALTA y no se empuja");
@@ -4704,6 +4759,16 @@ async function casos() {
       ok(b3.every((x) => x.ok) && b3.some((x) => /HEAD es origin\/main: esta subida empuja pruebas solo DESPUÉS de «verificación · imágenes»/.test(x.linea)) && pe3.map((x) => x.tipo).join() === "push,esperar-imagenes,push,comprobar-ramas" && pe3[2].args.join(" ") === "push origin HEAD:pruebas",
         "base: la subida cortada en ese rato, repetida desde origin/main → no falta y espera las imágenes antes de pruebas"); }
     ok(clases(["infra/pruebas/deploy.sh"]).clases.includes("despliegue") && !clases(["apps/web/app/page.tsx"]).clases.includes("despliegue"), "base: lo de entre medias se mide con la misma clase «despliegue» de la herramienta");
+    // 9 dic · El FALTA del despliegue pendiente solo se aplaza a c. con HEAD sobre origin/main.
+    { const fa = (m) => comprobarBase({ limpio: true, mainEsAncestro: m, pruebasEsAncestro: true, entre: EN() }).find((x) => /toca el despliegue/.test(x.linea));
+      ok(fa(true)?.ok === false && fa(true).pendienteDeImagenes === true && /^origin\/pruebas .*toca el despliegue/.test(fa(true).que) && fa(false)?.ok === false && !fa(false).pendienteDeImagenes,
+        "base: el FALTA del despliegue pendiente se decide en c. solo si HEAD desciende de origin/main; si no, sigue siendo FALTA a secas"); }
+    { const T = "a".repeat(40), SR = "e".repeat(40), img = (c) => ({ name: "verificación · imágenes y producción como código", status: "completed", conclusion: c }), io = { trabajos1: () => [img("success")], corrida: (id) => ({ id: Number(id), head_sha: SR }), arbolDe: () => T };
+      const IE = (o) => imagenesDeEvidencia({ run: { id: 77 }, trabajos1: [img("success")], arbolDeRun: T, arbolHead: T, io, ...o });
+      ok(IE().ok && /en verde en la corrida 77 \(intento 1\)/.test(IE().detalle), "imagenesDeEvidencia: la corrida de este mismo árbol con imágenes en verde en su intento 1 → vale");
+      ok(!IE({ arbolDeRun: "b".repeat(40) }).ok && !IE({ trabajos1: [img("failure")] }).ok && !IE({ trabajos1: [img("skipped")] }).ok && !IE({ trabajos1: [] }).ok && !IE({ trabajos1: [img("success"), img("success")] }).ok && !IE({ arbolHead: "" }).ok,
+        "imagenesDeEvidencia: otro árbol (aunque solo difieran documentos), imágenes roja, saltada sin reuso, ausente o repetida → no vale");
+      ok(IE({ trabajos1: [{ name: "alcance (todo o solo documentos)", steps: [{ name: `reuso: corrida 5 · árbol ${T}` }] }, img("skipped")] }).ok, "imagenesDeEvidencia: saltada por un reuso de verdad del mismo árbol (imagenesValen) → vale"); }
   }
   console.log(`\n${bien}/${total} casos de subir`);
   return bien === total;
