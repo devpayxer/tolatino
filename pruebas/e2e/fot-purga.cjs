@@ -44,8 +44,9 @@ const S = ['https://tolatino.com', 'https://www.tolatino.com'];
     let fila = Promise.resolve();
     const cli = { query: (...a) => { const r = fila.then(() => c.query(...a)); fila = r.catch(() => undefined); return r; } };
     const base = { db: () => cli, tx: async (fn) => fn(cli) };
-    const avisos = [];
-    const B = cargar('apps/web/lib/borde.ts', { './db': base, './avisos': { avisar: async (u, tpl, v, o) => { avisos.push({ u, tpl, v, o }); return true; } } });
+    const avisos = [], auditorias = [];
+    const B = cargar('apps/web/lib/borde.ts', { './db': base, './avisos': { avisar: async (u, tpl, v, o) => { avisos.push({ u, tpl, v, o }); return true; } },
+      './admin': { auditar: async (_c, a) => { auditorias.push(a); } } });
     const urls = (paths) => paths.flatMap((p) => S.map((s) => `${s}${p}`));
     const filas = async (paths) => (await q(`select id::text, path, state, attempts, last_error, hosts, alert_at is not null as avisada from edge_purges e where path = any($1::text[]) order by e.id`, [paths])).rows;
     const purgadas = () => new Set(SIM.purgasCf.flatMap((x) => x.files));
@@ -112,10 +113,12 @@ const S = ['https://tolatino.com', 'https://www.tolatino.com'];
     const M = Array.from({ length: 65 }, uid), claves = M.flatMap((u) => [`n/${u}.jpg`, `n/${u}.w640.webp`]);
     const ids = await B.encolarBorde(claves, 'cuenta');
     const ids2 = await B.encolarBorde(claves.slice(0, 3), 'huerfana');
-    ok(ids.length === 130 && JSON.stringify(ids2) === JSON.stringify(ids.slice(0, 3)) && (await q1(`select count(*)::int as n from edge_purges where path = any($1::text[])`, [B.rutasDelBorde(claves)])).n === 130,
+    const idDe = async (cs) => (await q(`select e.id::text from edge_purges e where e.state = 'pendiente' and e.path = any($1::text[]) order by e.id`, [B.rutasDelBorde(cs)])).rows.map((r) => r.id);
+    ok(ids.length === 130 && JSON.stringify([...ids2].sort()) === JSON.stringify((await idDe(claves.slice(0, 3))).sort()) && ids2.every((i) => ids.includes(i)) && (await q1(`select count(*)::int as n from edge_purges where path = any($1::text[])`, [B.rutasDelBorde(claves)])).n === 130,
       'anotar otra vez una dirección pendiente la reusa (una sola pendiente por dirección): 130 filas');
     const pedAntes = SIM.purgasCf.length;
-    B.purgarBordeYa(ids.slice(0, 70)); B.purgarBordeYa(ids.slice(70));
+    // Cada borrado que termina pide lo suyo: los 130 del primero y los 3 del segundo (esas 3 tenían dos borrados abiertos).
+    B.purgarBordeYa(ids.slice(0, 70)); B.purgarBordeYa(ids.slice(70)); B.purgarBordeYa(ids2);
     await espera(1500); await fila;
     const lotes = SIM.purgasCf.slice(pedAntes);
     F = await filas(B.rutasDelBorde(claves));
@@ -168,7 +171,7 @@ const S = ['https://tolatino.com', 'https://www.tolatino.com'];
     try { avisadas = await B.avisarAgotadas(); } catch (e) { errAviso = e.message; }
     fy = (await filas(py))[0];
     const mios = avisos.filter((a) => a.tpl === 'borde_sin_purgar');
-    if (admins.length) ok(avisadas >= 1 && fy.avisada && mios.length === admins.length && mios.every((a) => a.o.href === '/admin/sistema/salud' && /^borde_sin_purgar:\d+$/.test(a.o.unaVez) && a.v.fotos.es && a.v.fotos.en),
+    if (admins.length) ok(avisadas >= 1 && fy.avisada && mios.length === admins.length && mios.every((a) => a.o.href === '/admin/sistema/salud' && /^borde_sin_purgar:\d+:\d+$/.test(a.o.unaVez) && a.v.fotos.es && a.v.fotos.en),
       `se avisa a los ${admins.length} Admins activos (borde_sin_purgar, una vez, con el enlace a Sistema › Salud) y queda marcada`);
     else ok(/no hay ningún Admin activo/.test(String(errAviso)) && !fy.avisada, `sin Admins activos la tarea falla («${errAviso}») y la agotada queda sin marcar para reintentar`);
     const n2 = avisos.length; await B.avisarAgotadas().catch(() => 0);
@@ -178,6 +181,53 @@ const S = ['https://tolatino.com', 'https://www.tolatino.com'];
     const errores = (await q(`select coalesce(string_agg(last_error, ' '), '') as e from edge_purges`)).rows[0].e;
     const registro = JSON.stringify(SIM.registro);
     ok(!errores.includes(TOKEN) && !errores.includes(OTRO) && !registro.includes(TOKEN) && SIM.llamadas('cloudflare', SIM.huella(TOKEN)).length > 0, 'el token nunca se escribe (ni en la base ni en el registro del simulador: solo su huella)');
+
+    // ── 6b · Revisión de 41f2c1c0 ──
+    console.log('6b · Lo anotado después de tomarla espera su propia purga; la purga en el acto espera los borrados abiertos; en orden; revivir las agotadas');
+    const llamadasDe = (p) => SIM.purgasCf.filter((x) => x.files.includes(`${S[0]}${p}`)).length;
+    // (2) Una purga en vuelo (ya tomó la fila) y, mientras Cloudflare contesta, otro borrado del mismo archivo la anota otra vez.
+    const Z = uid(), pz = `/medios/n/${Z}.jpg`, iz = await B.encolarBorde([`n/${Z}.jpg`], 'cuenta');
+    const fetchReal = globalThis.fetch;
+    let otraVez = false;
+    globalThis.fetch = async (u, o) => { if (!otraVez && String(u).includes('/purge_cache') && String(o?.body ?? '').includes(Z)) { otraVez = true; await B.encolarBorde([`n/${Z}.jpg`], 'ocultar'); } return fetchReal(u, o); };
+    let vz;
+    try { vz = await B.purgarBorde({ ids: iz }); } finally { globalThis.fetch = fetchReal; }
+    let fz = await q1(`select state, gen, abiertos, attempts from edge_purges where id = $1::bigint`, [iz[0]]);
+    ok(otraVez && vz.hechas === 0 && fz.state === 'pendiente' && fz.gen === 2 && fz.abiertos === 1 && fz.attempts === 0 && llamadasDe(pz) === 1,
+      `anotada otra vez mientras se pedía: esa purga NO la cierra (sigue pendiente, generación ${fz.gen}, ${fz.abiertos} borrado abierto)`);
+    await B.purgarBorde({ ids: iz });
+    fz = await q1(`select state, gen, abiertos from edge_purges where id = $1::bigint`, [iz[0]]);
+    ok(fz.state === 'hecha' && llamadasDe(pz) === 2, `después de SU borrado, la purga en el acto la vuelve a pedir y la cierra (${llamadasDe(pz)} pedidos a Cloudflare)`);
+    // Dos borrados del mismo archivo; el segundo termina primero: la purga en el acto espera al otro.
+    const W = uid(), pw = `/medios/n/${W}.jpg`, ia = await B.encolarBorde([`n/${W}.jpg`], 'cuenta'), ib = await B.encolarBorde([`n/${W}.jpg`], 'huerfana');
+    const vb = await B.purgarBorde({ ids: ib });
+    let fw = await q1(`select state, abiertos from edge_purges where id = $1::bigint`, [ia[0]]);
+    ok(ia[0] === ib[0] && vb.pedidos === 0 && fw.state === 'pendiente' && fw.abiertos === 1 && llamadasDe(pw) === 0, 'con otro borrado del mismo archivo todavía abierto, la purga en el acto no la pide (Cloudflare podría volver a guardar lo que aún está)');
+    await B.purgarBorde({ ids: ia });
+    fw = await q1(`select state, abiertos from edge_purges where id = $1::bigint`, [ia[0]]);
+    ok(fw.state === 'hecha' && llamadasDe(pw) === 1, 'al terminar el último borrado, se pide una vez y queda hecha');
+    // (3) En orden de ruta.
+    const O = Array.from({ length: 6 }, uid), io = await B.encolarBorde(O.map((u) => `n/${u}.jpg`), 'cuenta');
+    const po = (await q(`select path from edge_purges where id = any($1::bigint[]) order by id`, [io])).rows.map((r) => r.path);
+    ok(JSON.stringify(po) === JSON.stringify([...po].sort()) && po.length === 6, 'encolarBorde anota en orden de ruta (dos purgas de cuenta a la vez toman los candados en el mismo orden)');
+    await B.purgarBorde({ ids: io });
+    // (1) Revivir las agotadas: la de antes (llave mala) y dos agotadas de una misma dirección.
+    const VV = uid(), pv = `/medios/n/${VV}.jpg`;
+    const iv1 = await B.encolarBorde([`n/${VV}.jpg`], 'cuenta');
+    await q(`update edge_purges set state = 'agotada', attempts = $2 where id = $1::bigint`, [iv1[0], B.TOPE_INTENTOS]);
+    const iv2 = await B.encolarBorde([`n/${VV}.jpg`], 'cuenta');
+    await q(`update edge_purges set state = 'agotada', attempts = $2 where id = $1::bigint`, [iv2[0], B.TOPE_INTENTOS]);
+    const actor = admins[0] ?? uid(), nRev = await B.revivirAgotadas(actor, 'probar');
+    fy = await q1(`select state, attempts, alert_at is null as sin_aviso, gen from edge_purges where id = $1::bigint`, [iy[0]]);
+    const fv = (await q(`select e.id::text, e.state, e.attempts from edge_purges e where e.path = $1 order by e.id`, [pv])).rows;
+    const au = auditorias.find((a) => a.action === 'borde.revivir');
+    ok(nRev >= 2 && fy.state === 'pendiente' && fy.attempts === 0 && fy.sin_aviso && fv[0].state === 'agotada' && fv[1].state === 'pendiente' && fv[1].attempts === 0
+      && au && au.actor === actor && au.after.porque === 'probar' && au.after.revividas === nRev,
+      `con la llave buena, las agotadas reviven (${nRev}: pendiente, intentos en cero, sin aviso; una por dirección) y queda en la auditoría (borde.revivir)`);
+    await B.purgarBorde({ ids: [iy[0], fv[1].id] });
+    const fv2 = (await q(`select state from edge_purges where path = $1 order by id`, [pv])).rows;
+    fy = await q1(`select state from edge_purges where id = $1::bigint`, [iy[0]]);
+    ok(fy.state === 'hecha' && fv2.every((x) => x.state === 'hecha'), 'la revivida sale y la otra agotada de la misma dirección queda hecha con ella (la misma purga la soltó)');
 
     // ── 7 · La base ──
     console.log('7 · La base: la cola no se borra');

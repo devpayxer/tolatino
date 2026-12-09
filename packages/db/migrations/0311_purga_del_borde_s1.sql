@@ -28,6 +28,11 @@ create table if not exists edge_purges (
   created_at  timestamptz not null default now(),
   done_at     timestamptz,
   alert_at    timestamptz,
+  -- gen: cada vez que se anota otra vez (o se revive una agotada) sube; una purga en vuelo solo cierra la fila si gen sigue siendo el que tomó (lo
+  -- anotado después de tomarla espera su propia purga, después de SU borrado). abiertos: cuántos borrados anotados todavía no terminaron (la purga en el
+  -- acto solo la toma en 0; el barrido, por su hora, aunque un proceso se haya cortado a medias).
+  gen         int not null default 1 check (gen >= 1),
+  abiertos    int not null default 1 check (abiertos >= 0),
   check ((state = 'hecha') = (done_at is not null))
 );
 create unique index if not exists edge_purges_pendiente_uq on edge_purges (path) where state = 'pendiente';

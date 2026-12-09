@@ -17588,6 +17588,12 @@ const guardianes = {
      (5) el llavero (cloudflare_purga_token y cloudflare_zona_id; «Probar» los prueba juntos), la dirección del simulador PROHIBIDA en producción y
          pasada por servir.sh; (6) Sistema › Salud la muestra; (7) la prueba fot-purga existe y mira el simulador. Al revés: alrevesPurgaBorde. */
   bordeSueltaLoBorrado() {
+    // El texto entre los paréntesis que abren en `desde` (sin contar los de adentro) y las «cadenas» que nombra: variables y rutas a.b.c que no son una
+    // llamada ni una palabra del lenguaje (las que identifican QUÉ llave es).
+    const argDe = (t, desde) => { let n = 1, j = desde; for (; j < t.length && n > 0; j++) { if (t[j] === "(") n++; else if (t[j] === ")") n--; } return t.slice(desde, j - 1); };
+    const NO = new Set(["await", "const", "let", "new", "null", "undefined", "true", "false", "of", "for", "return", "void", "typeof", "catch", "then", "as", "string"]);
+    const cadenasDe = (t) => [...String(t).replace(/(["'`])(?:\\.|(?!\1).)*\1/g, " ").matchAll(/[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*(?!\s*[\w$(])/g)]
+      .map((m) => m[0].replace(/\?\./g, ".")).filter((x) => !NO.has(x) && !/^(width|w|length)$/.test(x));
     const G = "bordeSueltaLoBorrado", BO = "apps/web/lib/borde.ts", BR = "apps/web/lib/barrido.ts", MIG = "packages/db/migrations/0311_purga_del_borde_s1.sql",
       LV = "apps/web/lib/tiendas/llavero.ts", LP = "apps/web/lib/llaves-probar.ts", SJ = "infra/comun/secretos.json", SV = "pruebas/servir/servir.sh", PU = "pruebas/lib/puertos.cjs",
       SL = "apps/web/lib/sistema/salud.ts", SS = "apps/web/app/admin/SistemaSalud.tsx", E2E = "pruebas/e2e/fot-purga.cjs", SIM = "scripts/proveedores-sim/sim.cjs";
@@ -17602,20 +17608,48 @@ const guardianes = {
         if (!/\bborrarObjeto\(/.test(l) || /\bfunction borrarObjeto\(/.test(l)) return;
         if (L.slice(Math.max(0, i - 2), i + 1).some((x) => /\/\/ borde: privado — \S/.test(x))) return;
         const antes = sc.slice(Math.max(0, i - 12), i).join("\n"), despues = sc.slice(i + 1, i + 7).join("\n");
-        if (!/\bencolarBorde\(/.test(antes)) falla(G, f, i + 1, "un archivo sale del almacén sin anotar antes su dirección para el borde de Cloudflare (encolarBorde en las 12 líneas de antes; o «// borde: privado — por qué» si la llave es de privado/…)");
-        else if (!/\bpurgarBordeYa\(/.test(despues)) falla(G, f, i + 1, "un archivo sale del almacén y no se le pide al borde de Cloudflare que lo suelte después (purgarBordeYa en las 6 líneas de después)");
+        if (!/\bencolarBorde\(/.test(antes)) return falla(G, f, i + 1, "un archivo sale del almacén sin anotar antes su dirección para el borde de Cloudflare (encolarBorde en las 12 líneas de antes; o «// borde: privado — por qué» si la llave es de privado/…)");
+        // Revisión de 41f2c1c0 (punto 5): un encolarBorde cualquiera cerca no basta. Lo anotado tiene que ser LO MISMO que se borra (comparten una
+        // variable de la llave: «clave», «x.clave», «uuid»…; si se borra la variable de un for/map de la misma línea, cuenta la lista que recorre), y la
+        // purga de después tiene que pedir lo que devolvió ESE encolarBorde.
+        const arg = argDe(l, l.search(/\bborrarObjeto\(/) + "borrarObjeto(".length);
+        let vars = cadenasDe(arg);
+        const bucle = /^\s*([A-Za-z_$][\w$]*)\s*$/.exec(arg)?.[1];
+        if (bucle) {
+          const m = new RegExp(`for \\(const ${bucle} of ([^)]*\\)?[^)]*)\\)`).exec(l) ?? new RegExp(`\\b([\\w$.]+)\\.map\\(\\(${bucle}\\) =>`).exec(l);
+          if (m) vars = cadenasDe(m[1]);
+        }
+        const enc = [...antes.matchAll(/const ([A-Za-z_$][\w$]*) = [^;\n]*?\bencolarBorde\(/g)].map((m) => ({ nombre: m[1], arg: argDe(antes, m.index + m[0].length) }));
+        const mismo = enc.filter((e) => { const ce = new Set(cadenasDe(e.arg)); return vars.some((v) => ce.has(v)); });
+        if (!mismo.length) return falla(G, f, i + 1, "lo que se anota para el borde no es lo que se borra (el encolarBorde de antes no comparte la llave con este borrarObjeto: «const borde = await encolarBorde([clave, …])» y borrar «clave» o sus variantes)");
+        if (!/\bpurgarBordeYa\(/.test(despues)) return falla(G, f, i + 1, "un archivo sale del almacén y no se le pide al borde de Cloudflare que lo suelte después (purgarBordeYa en las 6 líneas de después)");
+        if (!mismo.some((e) => new RegExp(`\\bpurgarBordeYa\\([^\\n]*\\b${e.nombre.replace(/\$/g, "\\$")}\\b`).test(despues))) falla(G, f, i + 1, "la purga de después no pide lo que se anotó para este borrado (purgarBordeYa tiene que recibir lo que devolvió su encolarBorde)");
       });
     }
     // (2) La purga misma.
     const b = sinComent(BO);
     if (!/const PUBLICA = new RegExp\(`\^n\/\$\{UUID\}\\\\\.\(\?:jpg\|w\[0-9\]\{1,5\}\\\\\.webp\)\$`\);/.test(b)) falla(G, BO, 0, "solo se anota lo público de n/ (la maestra y sus variantes): PUBLICA");
-    if (!/on conflict \(path\) where state = 'pendiente' do update set next_at = greatest\(edge_purges\.next_at, excluded\.next_at\)/.test(cuerpoFn(b, "encolarBorde"))) falla(G, BO, 0, "encolarBorde es idempotente: una sola pendiente por dirección (on conflict … where state = 'pendiente')");
+    const eb = cuerpoFn(b, "encolarBorde");
+    if (!/on conflict \(path\) where state = 'pendiente' do update set next_at = greatest\(edge_purges\.next_at, excluded\.next_at\)/.test(eb)) falla(G, BO, 0, "encolarBorde es idempotente: una sola pendiente por dirección (on conflict … where state = 'pendiente')");
+    // Revisión de 41f2c1c0 (puntos 2 y 3): anotar otra vez sube la generación y suma un borrado abierto; las filas, en orden de ruta (sin abrazo mortal).
+    if (!/gen = edge_purges\.gen \+ 1,\s+abiertos = edge_purges\.abiertos \+ 1/.test(eb)) falla(G, BO, 0, "anotar otra vez una dirección pendiente sube su generación y suma un borrado abierto (una purga ya en vuelo no la cierra)");
+    if (!/from unnest\(\$1::text\[\]\) r order by r\b/.test(eb) || !/rutasDelBorde\(claves\)\.sort\(\)/.test(eb)) falla(G, BO, 0, "encolarBorde anota en orden de ruta (dos purgas de cuenta a la vez no se abrazan)");
     if (!/export const LOTE_CF = 100;/.test(b) || !/const porPedido = Math\.max\(1, Math\.floor\(LOTE_CF \/ S\.length\)\);/.test(b)) falla(G, BO, 0, "los lotes de la purga son de LOTE_CF = 100 direcciones por pedido (el máximo de la API), repartidas entre los servidores");
     const pb = cuerpoFn(b, "purgarBorde");
-    if (!/if \(!k \|\| !S\.length\) \{ out\.sinLlave = true; return out; \}\n  const porPedido/.test(pb) || pb.indexOf("out.sinLlave = true") > pb.indexOf("update edge_purges")) falla(G, BO, 0, "sin las llaves de Cloudflare no se toma nada de la cola (no se gastan intentos: la cola espera)");
-    if (!/state = case when attempts \+ 1 >= \$3::int then 'agotada' else 'pendiente' end/.test(pb) || !/\[ids, r\.error, TOPE_INTENTOS\]/.test(pb)) falla(G, BO, 0, "cada fallo suma un intento y al tope queda «agotada»");
+    if (!/if \(!k \|\| !S\.length\) \{ out\.sinLlave = true; return out; \}\n  const porPedido/.test(pb) || pb.indexOf("out.sinLlave = true") > pb.indexOf("update edge_purges e set next_at")) falla(G, BO, 0, "sin las llaves de Cloudflare no se toma nada de la cola (no se gastan intentos: la cola espera)");
+    if (!/state = case when e\.attempts \+ 1 >= \$3::int then 'agotada' else 'pendiente' end/.test(pb) || !/\[ids, r\.error, TOPE_INTENTOS, gens\]/.test(pb)) falla(G, BO, 0, "cada fallo suma un intento y al tope queda «agotada»");
+    if (!/id = any\(\$1::bigint\[\]\) and abiertos = 0\)/.test(pb) || !/set abiertos = greatest\(0, e\.abiertos - c\.n\)/.test(pb) || !/returning e\.id::text, e\.path, e\.gen`/.test(pb)
+      || (pb.match(/where e\.id = c\.id and e\.gen = c\.gen and e\.state = 'pendiente'/g) ?? []).length !== 2)
+      falla(G, BO, 0, "una purga solo cierra lo que tomó en su generación y la purga en el acto espera a que terminen los borrados abiertos (anotado después de tomarla = otra purga, después de SU borrado)");
+    // Punto 1: una llave mala unas horas agotaba todo para siempre. Al guardar una llave de Cloudflare o cuando «Probar» sirve, las agotadas reviven (auditado).
+    const rv = cuerpoFn(b, "revivirAgotadas"), RT = "apps/web/app/api/admin/llavero/route.ts";
+    if (!/set state = 'pendiente', attempts = 0, next_at = now\(\)/.test(rv) || !/action: "borde\.revivir"/.test(rv)) falla(G, BO, 0, "las agotadas reviven (pendiente, intentos en cero) con su auditoría (borde.revivir)");
+    if (!/if \(r\.ok && \(tipo === "cloudflare_purga_token" \|\| tipo === "cloudflare_zona_id"\)\) await \(await import\("\.\/borde"\)\)\.revivirAgotadas\(actor, "probar"\);/.test(readFileSync(LP, "utf8")))
+      falla(G, LP, 0, "cuando «Probar» de Cloudflare sirve, las agotadas reviven (revivirAgotadas)");
+    if (!existsSync(RT) || !/if \(tipo === "cloudflare_purga_token" \|\| tipo === "cloudflare_zona_id"\) await \(await import\("@\/lib\/borde"\)\)\.revivirAgotadas\(s\.id, "llave"\);/.test(readFileSync(RT, "utf8")))
+      falla(G, RT, 0, "al guardar una llave de Cloudflare, las agotadas reviven (revivirAgotadas)");
     if (!/\} else if \(r\.limite\) \{\n\s+out\.limite = true;\n\s+await db\(\)\.query\(`update edge_purges set next_at = now\(\) \+ interval '1 minute', last_error = \$2 where/.test(pb)) falla(G, BO, 0, "el límite de Cloudflare (429) no gasta intento: espera un minuto");
-    if (!/unaVez: `borde_sin_purgar:\$\{ultima\}`/.test(cuerpoFn(b, "avisarAgotadas")) || !/if \(!equipo\.length\) throw new Error\(/.test(cuerpoFn(b, "avisarAgotadas"))) falla(G, BO, 0, "las agotadas avisan a los Admins una vez (borde_sin_purgar, unaVez) y sin Admins la tarea falla");
+    if (!/unaVez: `borde_sin_purgar:\$\{ultima\}:\$\{gu\}`/.test(cuerpoFn(b, "avisarAgotadas")) || !/if \(!equipo\.length\) throw new Error\(/.test(cuerpoFn(b, "avisarAgotadas"))) falla(G, BO, 0, "las agotadas avisan a los Admins una vez (borde_sin_purgar, unaVez) y sin Admins la tarea falla");
     if (!/^const API_CF = \(\) => origenDePruebas\(process\.env\.CLOUDFLARE_API_BASE\)\?\.origin \?\? "https:\/\/api\.cloudflare\.com";$/m.test(b) || !/fetch\(`\$\{API_CF\(\)\}\/client\/v4\/zones\/\$\{k\.zona\}\/purge_cache`/.test(b) || (b.match(/\bfetch\(/g) ?? []).length !== 1) falla(G, BO, 0, "la purga va por API_CF() (CLOUDFLARE_API_BASE solo por origenDePruebas) a /client/v4/zones/{zona}/purge_cache, en una sola llamada");
     if (/console\.|k\.token\}?[^`]*last_error|error: `[^`]*token/.test(b)) falla(G, BO, 0, "el token de Cloudflare nunca se escribe (ni en el registro ni en la base)");
     if (!/\["bordePurga", async \(\) => \{ await \(await import\("\.\/borde"\)\)\.barrerBorde\(\); \}\]/.test(readFileSync(BR, "utf8"))) falla(G, BR, 0, "el barrido reintenta la purga del borde (tarea bordePurga)");
@@ -17636,6 +17670,8 @@ const guardianes = {
     // (6) Sistema › Salud.
     if (!/import\("\.\.\/borde"\)\.then\(\(x\) => x\.bordeAdmin\(\)\)/.test(readFileSync(SL, "utf8")) || !/key: "borde-espera"/.test(readFileSync(SS, "utf8")) || !/key: "borde-agotadas"/.test(readFileSync(SS, "utf8")))
       falla(G, SS, 0, "Sistema › Salud muestra la cola del borde (por soltar y agotadas)");
+    // Punto 4: sin la llave, la cola del borde NO está «bien» aunque esté vacía (lo que se borre no saldrá del borde).
+    if (!/const bo = d\.borde, boMal = bo\.agotadas > 0 \|\| !bo\.conLlave,/.test(readFileSync(SS, "utf8"))) falla(G, SS, 0, "sin la llave de Cloudflare, Sistema › Salud muestra el borde sin configurar (nunca «BIEN»), aunque la cola esté vacía");
     // (7) La prueba.
     const e = readFileSync(E2E, "utf8");
     for (const x of ["proveedores-sim/sim.cjs", "la maestra y TODAS sus variantes (320", "en lotes de 100: ", "sin llave: la cola queda pendiente", "queda agotada (no se reintenta sola)", "el reintento del barrido (barrerBorde)", "ANTES de salir del almacén"]) if (!e.includes(x)) falla(G, E2E, 0, `fot-purga ya no comprueba «${x}»`);

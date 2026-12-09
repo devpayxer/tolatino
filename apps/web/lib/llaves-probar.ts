@@ -42,5 +42,7 @@ export async function probarLlave(tipo: TipoProveedor, actor: string): Promise<R
   // anota también en su compañera con SU huella. Sin esto «Lo que te toca» pedía pulsar «Probar» en cada una (visto servido el 23 nov).
   const par = COMPANERA.get(tipo), oc = par ? todos.find((x) => x.tipo === par) : null;
   if (par && oc?.origen && oc.huella) await anotarPrueba({ tipo: par, huella: oc.huella, origen: oc.origen, ok: r.ok, resultado: r.resultado, actor });
+  // s1 · La llave de Cloudflare sirve: las direcciones que una llave mala dejó agotadas vuelven a la cola (lib/borde.ts revivirAgotadas, auditado).
+  if (r.ok && (tipo === "cloudflare_purga_token" || tipo === "cloudflare_zona_id")) await (await import("./borde")).revivirAgotadas(actor, "probar");
   return r;
 }

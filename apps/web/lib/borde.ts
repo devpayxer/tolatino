@@ -1,5 +1,5 @@
 import "server-only";
-import { db } from "./db";
+import { db, tx } from "./db";
 import { llave } from "./llaves-proveedores";
 import { origenDePruebas } from "./origen-pruebas";
 
@@ -51,13 +51,16 @@ export function servidoresDelBorde(url = process.env.TOLATINO_URL): string[] {
 }
 
 /* Anota las direcciones ANTES de borrar el archivo (nunca lanza por una llave privada: la deja fuera). Devuelve las filas (para purgarBordeYa).
-   Una dirección ya pendiente se reusa (su próximo intento se corre a después de este borrado). Si la base no responde, LANZA: quien llama no borra. */
+   Una dirección ya pendiente se reusa: su próximo intento se corre a después de este borrado, sube su generación (una purga que ya la había tomado ya
+   no la cierra: la cierra la que venga después de ESTE borrado) y suma un borrado abierto. En orden de ruta: dos purgas de cuenta a la vez toman los
+   candados de las filas en el mismo orden (sin abrazo mortal). Si la base no responde, LANZA: quien llama no borra. */
 export async function encolarBorde(claves: (string | null | undefined)[], motivo: MotivoBorde): Promise<string[]> {
-  const rutas = rutasDelBorde(claves);
+  const rutas = rutasDelBorde(claves).sort();
   if (!rutas.length) return [];
   return (await db().query<{ id: string }>(
-    `insert into edge_purges (path, reason, next_at) select r, $2, now() + make_interval(secs => $3::int) from unnest($1::text[]) r
-     on conflict (path) where state = 'pendiente' do update set next_at = greatest(edge_purges.next_at, excluded.next_at)
+    `insert into edge_purges (path, reason, next_at) select r, $2, now() + make_interval(secs => $3::int) from unnest($1::text[]) r order by r
+     on conflict (path) where state = 'pendiente' do update set next_at = greatest(edge_purges.next_at, excluded.next_at), gen = edge_purges.gen + 1,
+       abiertos = edge_purges.abiertos + 1
      returning id::text`, [rutas, motivo, PRIMER_INTENTO_S])).rows.map((r) => r.id);
 }
 
@@ -65,15 +68,16 @@ export async function encolarBorde(claves: (string | null | undefined)[], motivo
    mismo medio segundo va junto (la purga de una cuenta saca cientos de fotos seguidas: un pedido de 100 direcciones, no uno por foto, y sin pasar del
    límite de la cuenta). El estado vive en globalThis (Next carga el módulo una vez por capa). */
 const JUNTAR_MS = 500;
-const GB = globalThis as typeof globalThis & { __tlBordeYa?: { ids: Set<string>; t: ReturnType<typeof setTimeout> | null } };
-const YA = (GB.__tlBordeYa ??= { ids: new Set(), t: null });
+// Cada id va tantas veces como borrados terminaron (con repetidos): cada uno cierra uno de los «abiertos» de su fila.
+const GB = globalThis as typeof globalThis & { __tlBordeYa2?: { ids: string[]; t: ReturnType<typeof setTimeout> | null } };
+const YA = (GB.__tlBordeYa2 ??= { ids: [], t: null });
 export function purgarBordeYa(ids: string[]): void {
   if (!ids.length) return;
-  for (const i of ids) YA.ids.add(i);
+  YA.ids.push(...ids);
   if (YA.t) return;
   YA.t = setTimeout(() => {
-    const L = [...YA.ids];
-    YA.ids.clear(); YA.t = null;
+    const L = YA.ids.splice(0);
+    YA.t = null;
     void purgarBorde({ ids: L }).catch(() => undefined);
   }, JUNTAR_MS);
 }
@@ -113,20 +117,29 @@ export async function probarCloudflare(): Promise<{ ok: boolean; resultado: stri
 }
 
 export type VueltaBorde = { sinLlave: boolean; hechas: number; fallidas: number; agotadas: number; limite: boolean; pedidos: number };
-/* Una vuelta: toma las pendientes que tocan (o `ids`, las recién anotadas: sin mirar su hora) bajo su candado (skip locked: el barrido y una purga en el
-   acto no se pisan), las pide en lotes y anota cada lote. Sin llaves, no toma nada. */
+/* Una vuelta: toma las pendientes que tocan bajo su candado (skip locked: el barrido y una purga en el acto no se pisan), las pide en lotes y anota cada
+   lote. `ids` = «estos borrados ya terminaron» (purgarBordeYa, después de borrar): primero cierra uno de los abiertos de cada fila y toma solo las que
+   quedaron sin borrados abiertos (sin mirar su hora); el barrido toma las que tocan por su hora (aunque un proceso se haya cortado con uno abierto).
+   Cada fila tomada recuerda su generación: si alguien la anota otra vez mientras se pide (un borrado nuevo del mismo archivo), esta purga no la cierra
+   (Cloudflare podría haber vuelto a guardar lo que todavía no se borraba): la cierra la purga de después de ESE borrado. Sin llaves, no toma nada. */
 export async function purgarBorde(o: { ids?: string[] } = {}): Promise<VueltaBorde> {
   const out: VueltaBorde = { sinLlave: false, hechas: 0, fallidas: 0, agotadas: 0, limite: false, pedidos: 0 };
+  if (o.ids?.length) {
+    await db().query(
+      `update edge_purges e set abiertos = greatest(0, e.abiertos - c.n)
+         from (select id, count(*)::int as n from unnest($1::bigint[]) id group by id order by id) c
+        where e.id = c.id and e.state = 'pendiente'`, [o.ids]);
+  }
   const k = await llavesCf(), S = servidoresDelBorde();
   if (!k || !S.length) { out.sinLlave = true; return out; }
   const porPedido = Math.max(1, Math.floor(LOTE_CF / S.length));
-  const filas = (await db().query<{ id: string; path: string }>(
+  const filas = (await db().query<{ id: string; path: string; gen: number }>(
     `update edge_purges e set next_at = now() + interval '2 minutes'
-       from (select id from edge_purges where state = 'pendiente' and ($1::bigint[] is null and next_at <= now() or id = any($1::bigint[]))
+       from (select id from edge_purges where state = 'pendiente' and ($1::bigint[] is null and next_at <= now() or id = any($1::bigint[]) and abiertos = 0)
               order by next_at, id limit $2::int for update skip locked) t
-      where e.id = t.id returning e.id::text, e.path`, [o.ids ?? null, Math.min(TANDA, porPedido * PEDIDOS_POR_VUELTA)])).rows;
+      where e.id = t.id returning e.id::text, e.path, e.gen`, [o.ids ?? null, Math.min(TANDA, porPedido * PEDIDOS_POR_VUELTA)])).rows;
   for (let i = 0; i < filas.length; i += porPedido) {
-    const lote = filas.slice(i, i + porPedido), ids = lote.map((f) => f.id);
+    const lote = filas.slice(i, i + porPedido), ids = lote.map((f) => f.id), gens = lote.map((f) => f.gen);
     if (out.limite) {
       await db().query(`update edge_purges set next_at = now() + interval '1 minute' where id = any($1::bigint[]) and state = 'pendiente'`, [ids]);
       continue;
@@ -134,16 +147,18 @@ export async function purgarBorde(o: { ids?: string[] } = {}): Promise<VueltaBor
     const r = await pedirPurga(k, lote.flatMap((f) => S.map((s) => `${s}${f.path}`)));
     out.pedidos++;
     if (r.ok) {
-      out.hechas += (await db().query(`update edge_purges set state = 'hecha', done_at = now(), attempts = attempts + 1, hosts = $2::text[], last_error = null
-                                       where id = any($1::bigint[]) and state = 'pendiente'`, [ids, S])).rowCount ?? 0;
+      // Solo las que nadie volvió a anotar desde que se tomaron (misma generación); y las agotadas de la misma dirección, que esta purga también soltó.
+      out.hechas += (await db().query(`update edge_purges e set state = 'hecha', done_at = now(), attempts = attempts + 1, hosts = $2::text[], last_error = null
+                                       from unnest($1::bigint[], $3::int[]) as c(id, gen) where e.id = c.id and e.gen = c.gen and e.state = 'pendiente'`, [ids, S, gens])).rowCount ?? 0;
+      await db().query(`update edge_purges set state = 'hecha', done_at = now(), hosts = $2::text[] where state = 'agotada' and path = any($1::text[])`, [lote.map((f) => f.path), S]);
     } else if (r.limite) {
       out.limite = true;
       await db().query(`update edge_purges set next_at = now() + interval '1 minute', last_error = $2 where id = any($1::bigint[]) and state = 'pendiente'`, [ids, r.error]);
     } else {
       const x = (await db().query<{ state: string }>(
-        `update edge_purges set attempts = attempts + 1, last_error = $2, next_at = now() + make_interval(mins => least(60, power(2, attempts + 1)::int)),
-                state = case when attempts + 1 >= $3::int then 'agotada' else 'pendiente' end
-          where id = any($1::bigint[]) and state = 'pendiente' returning state`, [ids, r.error, TOPE_INTENTOS])).rows;
+        `update edge_purges e set attempts = e.attempts + 1, last_error = $2, next_at = now() + make_interval(mins => least(60, power(2, e.attempts + 1)::int)),
+                state = case when e.attempts + 1 >= $3::int then 'agotada' else 'pendiente' end
+           from unnest($1::bigint[], $4::int[]) as c(id, gen) where e.id = c.id and e.gen = c.gen and e.state = 'pendiente' returning e.state`, [ids, r.error, TOPE_INTENTOS, gens])).rows;
       out.fallidas += x.length; out.agotadas += x.filter((y) => y.state === "agotada").length;
     }
   }
@@ -154,17 +169,38 @@ const cuantas = (n: number) => ({ es: n === 1 ? "1 dirección de una foto" : `${
 /* El aviso a los Admins: una vez por tanda de agotadas sin avisar (borde_sin_purgar, con cuántas y el enlace a Sistema › Salud). alert_at solo si quedó a
    TODOS los Admins activos; si no, lanza (la tarea sale fallida) y la vuelta siguiente lo reintenta sin repetirlo a quien ya lo tiene (unaVez). */
 export async function avisarAgotadas(): Promise<number> {
-  const A = (await db().query<{ id: string }>(`select id::text from edge_purges where state = 'agotada' and alert_at is null order by edge_purges.id limit 1000`)).rows.map((r) => r.id);
+  const F = (await db().query<{ id: string; gen: number }>(`select id::text, gen from edge_purges where state = 'agotada' and alert_at is null order by edge_purges.id limit 1000`)).rows;
+  const A = F.map((r) => r.id);
   if (!A.length) return 0;
   const equipo = (await db().query<{ id: string }>(`select user_id::text as id from staff_members where role = 'admin' and status = 'active' order by user_id`)).rows;
   if (!equipo.length) throw new Error("borde_sin_purgar: no hay ningún Admin activo a quien avisar; se reintenta en la vuelta siguiente");
   const { avisar } = await import("./avisos");
-  const ultima = A[A.length - 1]!;
+  // La generación entra en la llave: una agotada revivida (llave nueva) que se vuelve a agotar avisa otra vez.
+  const ultima = A[A.length - 1]!, gu = F[F.length - 1]!.gen;
   let malos = 0;
-  for (const u of equipo) if ((await avisar(u.id, "borde_sin_purgar", { fotos: cuantas(A.length) }, { href: "/admin/sistema/salud", ref: ["edge_purge", ultima], unaVez: `borde_sin_purgar:${ultima}` })) === false) malos++;
+  for (const u of equipo) if ((await avisar(u.id, "borde_sin_purgar", { fotos: cuantas(A.length) }, { href: "/admin/sistema/salud", ref: ["edge_purge", ultima], unaVez: `borde_sin_purgar:${ultima}:${gu}` })) === false) malos++;
   if (malos) throw new Error(`borde_sin_purgar: ${malos} de ${equipo.length} avisos al equipo no quedaron (se reintenta en la vuelta siguiente)`);
   await db().query(`update edge_purges set alert_at = now() where id = any($1::bigint[]) and alert_at is null`, [A]);
   return A.length;
+}
+
+/* Revivir las agotadas (al guardar una llave de Cloudflare o cuando «Probar» sirve): una llave mala o una zona equivocada unas horas agotaba todas las
+   filas, y arreglar la llave no las soltaba nunca. Vuelven a pendiente con los intentos en cero (una por dirección, y solo si esa dirección no tiene
+   ya una pendiente: las demás agotadas de la misma dirección quedan hechas cuando esa salga). Con su auditoría (borde.revivir, cuántas y por qué).
+   Nunca lanza hacia quien guardó la llave: si no se pudo, devuelve -1 y la próxima prueba lo intenta otra vez. */
+export async function revivirAgotadas(actor: string, porque: "llave" | "probar"): Promise<number> {
+  try {
+    return await tx(async (c) => {
+      const n = (await c.query(
+        `update edge_purges e set state = 'pendiente', attempts = 0, next_at = now(), last_error = null, alert_at = null, abiertos = 0, gen = e.gen + 1
+           from (select distinct on (a.path) a.id from edge_purges a
+                  where a.state = 'agotada' and not exists (select 1 from edge_purges p where p.path = a.path and p.state = 'pendiente')
+                  order by a.path, a.id desc) t
+          where e.id = t.id and e.state = 'agotada'`)).rowCount ?? 0;
+      if (n) await (await import("./admin")).auditar(c, { actor, action: "borde.revivir", targetKind: "edge_purges", targetId: null, after: { revividas: n, porque } });
+      return n;
+    });
+  } catch { return -1; }
 }
 
 /* La tarea del barrido (cada minuto): la vuelta y, después, el aviso de las agotadas. Sin llaves no falla: la cola espera (Sistema › Salud lo dice). */

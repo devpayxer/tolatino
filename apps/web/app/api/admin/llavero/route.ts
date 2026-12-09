@@ -68,5 +68,7 @@ async function texto(s: NonNullable<Awaited<ReturnType<typeof staff>>>, tipo: Pa
   });
   if ("error" in r) return r.error === "codigo_vencido" ? no("El código venció: pide otro.", 403, "The code expired: ask for another.") : r.error === "demasiados" ? no("Demasiados intentos: pide otro código.", 403, "Too many tries: ask for another code.") : no("El código no es correcto.", 403, "The code is not right.");
   olvidarLlaves();
+  // s1 · Una llave nueva de Cloudflare: las direcciones que la anterior dejó agotadas vuelven a la cola (lib/borde.ts revivirAgotadas, auditado; no lanza).
+  if (tipo === "cloudflare_purga_token" || tipo === "cloudflare_zona_id") await (await import("@/lib/borde")).revivirAgotadas(s.id, "llave");
   return NextResponse.json({ ok: true, huella: r.huella, version: r.version, msg: `${TIPOS[tipo].es}: versión ${r.version} guardada.`, en: `${TIPOS[tipo].en}: version ${r.version} saved.` }, { headers: { "cache-control": "no-store" } });
 }

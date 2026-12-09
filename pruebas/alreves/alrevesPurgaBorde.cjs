@@ -9,7 +9,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'bordeSueltaLoBorrado';
 const BO = 'apps/web/lib/borde.ts', PG = 'apps/web/lib/datos/purgar.ts', FR = 'apps/web/lib/fotos-revision.ts', AH = 'apps/web/lib/almacen-huerfanas.ts', FP = 'apps/web/lib/fotos-privadas.ts',
   FV = 'apps/web/lib/fotos-variantes.ts', FC = 'apps/web/lib/fotos-revision-copia.ts', BR = 'apps/web/lib/barrido.ts', MIG = 'packages/db/migrations/0311_purga_del_borde_s1.sql',
-  SJ = 'infra/comun/secretos.json', SV = 'pruebas/servir/servir.sh', SS = 'apps/web/app/admin/SistemaSalud.tsx', LP = 'apps/web/lib/llaves-probar.ts', E2E = 'pruebas/e2e/fot-purga.cjs';
+  NUEVO = 'apps/web/lib/zz-alreves-poda.ts', RT = 'apps/web/app/api/admin/llavero/route.ts', SJ = 'infra/comun/secretos.json', SV = 'pruebas/servir/servir.sh', SS = 'apps/web/app/admin/SistemaSalud.tsx', LP = 'apps/web/lib/llaves-probar.ts', E2E = 'pruebas/e2e/fot-purga.cjs';
 const ANTES = 'sin anotar antes su dirección para el borde de Cloudflare', DESPUES = 'no se le pide al borde de Cloudflare que lo suelte después';
 let bien = 0, total = 0;
 const caso = (ok, que, extra = '') => { total++; if (ok) bien++; console.log(`  ${ok ? '✓' : '✗'} ${que}${extra ? ' → ' + extra : ''}`); };
@@ -33,7 +33,21 @@ const casos = [
   [BO, '  if (!k || !S.length) { out.sinLlave = true; return out; }', '  if (!S.length) { out.sinLlave = true; return out; }', 'sin las llaves de Cloudflare no se toma nada'],
   [BO, "then 'agotada' else 'pendiente' end", "then 'pendiente' else 'pendiente' end", 'al tope queda «agotada»'],
   [BO, '    } else if (r.limite) {', '    } else if (false && r.limite) {', 'el límite de Cloudflare (429) no gasta intento'],
-  [BO, 'unaVez: `borde_sin_purgar:${ultima}`', 'unaVez: undefined', 'las agotadas avisan a los Admins una vez'],
+  [BO, 'unaVez: `borde_sin_purgar:${ultima}:${gu}`', 'unaVez: undefined', 'las agotadas avisan a los Admins una vez'],
+  // Revisión de 41f2c1c0: (5) un camino nuevo que borra; un encolarBorde de OTRA llave cerca; la purga de después que no pide lo anotado.
+  [NUEVO, null, 'import { borrarObjeto } from "./medios";\nexport async function podarFoto(clave: string) {\n  await borrarObjeto(clave);\n}\n', ANTES],
+  [AH, '            const borde = await encolarBorde([x.clave], "huerfana");\n', '            const borde = await encolarBorde([x.otra], "huerfana");\n', 'lo que se anota para el borde no es lo que se borra'],
+  [FR, '    const borde = await encolarBorde([clave, ...clavesVariantes(clave, f.w, hechos)], "ocultar");\n', '    const borde = await encolarBorde([f.url], "ocultar");\n', 'lo que se anota para el borde no es lo que se borra'],
+  [AH, '    await borrarObjeto(clave);\n    purgarBordeYa(borde);\n', '    await borrarObjeto(clave);\n    purgarBordeYa([]);\n', 'la purga de después no pide lo que se anotó'],
+  // (2) y (3): la generación, los borrados abiertos, el orden; (1) revivir las agotadas; (4) Salud sin llave.
+  [BO, ', gen = edge_purges.gen + 1,\n', ',\n', 'anotar otra vez una dirección pendiente sube su generación'],
+  [BO, 'from unnest($1::text[]) r order by r\n', 'from unnest($1::text[]) r\n', 'encolarBorde anota en orden de ruta'],
+  [BO, 'from unnest($1::bigint[], $3::int[]) as c(id, gen) where e.id = c.id and e.gen = c.gen and e.state = \'pendiente\'`, [ids, S, gens]', 'from unnest($1::bigint[], $3::int[]) as c(id, gen) where e.id = c.id and e.state = \'pendiente\'`, [ids, S, gens]', 'una purga solo cierra lo que tomó en su generación'],
+  [BO, ' or id = any($1::bigint[]) and abiertos = 0)', ' or id = any($1::bigint[]))', 'una purga solo cierra lo que tomó en su generación'],
+  [BO, "set state = 'pendiente', attempts = 0, next_at = now()", "set state = 'pendiente', next_at = now()", 'las agotadas reviven'],
+  [LP, '  if (r.ok && (tipo === "cloudflare_purga_token" || tipo === "cloudflare_zona_id")) await (await import("./borde")).revivirAgotadas(actor, "probar");\n', '', 'cuando «Probar» de Cloudflare sirve, las agotadas reviven'],
+  [RT, '  if (tipo === "cloudflare_purga_token" || tipo === "cloudflare_zona_id") await (await import("@/lib/borde")).revivirAgotadas(s.id, "llave");\n', '', 'al guardar una llave de Cloudflare, las agotadas reviven'],
+  [SS, 'boMal = bo.agotadas > 0 || !bo.conLlave,', 'boMal = bo.agotadas > 0 || (bo.pendientes > 0 && !bo.conLlave),', 'sin la llave de Cloudflare, Sistema › Salud muestra el borde sin configurar'],
   [BO, 'origenDePruebas(process.env.CLOUDFLARE_API_BASE)?.origin ?? "https://api.cloudflare.com"', 'process.env.CLOUDFLARE_API_BASE ?? "https://api.cloudflare.com"', 'la purga va por API_CF()'],
   [BO, '    out.pedidos++;\n', '    out.pedidos++; console.error(`purga ${k.token}`);\n', 'el token de Cloudflare nunca se escribe'],
   [BR, '        ["bordePurga", async () => { await (await import("./borde")).barrerBorde(); }],\n', '', 'el barrido reintenta la purga del borde'],
@@ -57,6 +71,14 @@ const correr = () => {
 };
 for (const [f, a, b, msg] of casos) {
   const ruta = path.join(R, f);
+  if (a === null) { // un archivo nuevo (un camino que borra y que nadie había visto): se crea, se corre el guardián y se quita
+    if (fs.existsSync(ruta)) { total++; console.log(`  ✗ ${G}: ${f} ya existe`); continue; }
+    fs.writeFileSync(ruta, b);
+    let lineas; try { lineas = correr(); } finally { fs.rmSync(ruta, { force: true }); }
+    const l = lineas.find((x) => x.includes(msg) && x.includes(f));
+    caso(!!l, `${G} al revés (un archivo nuevo que borra: ${path.basename(f)}: «${msg}»)`, l ? l.trim().slice(0, 200) : lineas.length ? 'otro mensaje: ' + lineas[0].trim().slice(0, 160) : 'el guardián no falló');
+    continue;
+  }
   const orig = fs.readFileSync(ruta, 'utf8');
   if (!orig.includes(a)) { total++; console.log(`  ✗ ${G}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
   fs.writeFileSync(ruta, orig.replace(a, () => b));

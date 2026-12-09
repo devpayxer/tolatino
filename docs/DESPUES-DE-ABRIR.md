@@ -35,6 +35,15 @@ _DA-03 (Repartidores de To'Latino) salió de esta lista el 3 dic por la decisió
 - **DA-26** · el contenido de un jsonb que sale en «Descargar mis datos» (`operations.details`, `chat_threads.context`, `support_messages.vars`…) se filtra por llave, no la columna entera. _Origen: LAUNCH «→ 9u · Notas con otro nombre…» (2 dic, revisión de Fable de 2ff71eb): hoy guardan lo de la persona o lo que su pantalla ya muestra; una llave nueva del equipo o del sistema saldría sin clasificar. Camino: llaves permitidas por columna jsonb y su guardián._
 - **DA-27** · el lector de las migraciones de los guardianes del mapa de datos ve un `execute format('…%I…', t)` con la tabla en una variable y un `create table x (like y including all)`. _Origen: LAUNCH «→ 9u · Notas con otro nombre…» (2 dic, revisión de Fable de 53f0702): hoy solo los usan tablas que no salen en ningún archivo (particiones de `app_events` en 0133, cachés de analítica en 0137) y `nota9u2` compara contra la base real. Camino: fallar con cualquier `execute` de texto armado sin su nota, y copiar las columnas del «like»._
 
+## Menores, fuera de LAUNCH (triaje BG)
+
+Lo menor que una revisión caza y no bloquea la apertura (decisión BG): sin línea en LAUNCH, sin número DA.
+
+- **s1 · «Probar» de Cloudflare con TOLATINO_URL en una IP** (revisión de 41f2c1c0, punto 6): `probarCloudflare` (`lib/borde.ts`) pide purgar
+  una dirección en el servidor de TOLATINO_URL; si es una IP (o localhost), Cloudflare contesta y «Probar» dice «sirve» o un error de la zona que no
+  explica que el sitio no está detrás de Cloudflare. Camino: si `servidoresDelBorde()` es una IP o localhost, decir «el sitio no está en un dominio
+  de Cloudflare» (ES/EN) antes de llamar. En producción TOLATINO_URL es tolatino.com: no pasa.
+
 ## Fuera de la apertura por decisión (plan de la Fase 9, §3.9)
 
 El Patio (decisión G) · Apple Pay / Google Pay nativos · grabación de sesiones con rrweb (fase8 §6 #16) · lotes del repartidor (la oferta sí
