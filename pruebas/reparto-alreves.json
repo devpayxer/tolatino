@@ -1,6 +1,6 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs --alreves (no se edita a mano). Duraciones del carril «al revés» (s): pruebas/correr.mjs --grupo alreves --parte i/n reparte por tiempo con ellas; guardián dirigidaEnPartes.",
- "fuente": "9w-p1 integra",
+ "fuente": "rep12i1 integra",
  "seg": {
   "alreves19caben": 2,
   "alreves5a": 3,
@@ -202,6 +202,7 @@
   "alrevesFechasMesCalendario": 1,
   "alrevesFichaFija": 4,
   "alrevesFin": 2,
+  "alrevesFinallyTapa": 114,
   "alrevesFormatosSubida": 10,
   "alrevesFronteraDatos": 11,
   "alrevesFronteraTilde": 14,
