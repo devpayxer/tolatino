@@ -8596,7 +8596,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores)$/;
+    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde)$/;
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -17573,6 +17573,73 @@ const guardianes = {
     for (const k of ["Sistema › Salud: el barrido de huérfanas del almacén", "Barrido del almacén · edad mínima para sacar un archivo"])
       if (!d9.includes(k)) falla(G, "pruebas/e2e/datos9d.cjs", 0, `la prueba de punta a punta (servidor, 390/1360) no comprueba «${k}…»`);
   },
+
+  /* s1 (0311) · bordeSueltaLoBorrado (LAUNCH «Una foto borrada sigue en el borde de Cloudflare» y «La foto oculta por reportes sigue en el borde de
+     Cloudflare»): Cloudflare guarda /medios/n/ un año, así que toda foto pública que sale del almacén sale también del borde, en el mismo paso.
+     (1) TODO borrarObjeto( de apps/ y packages/ (menos su definición en lib/medios.ts) va entre un encolarBorde( en las 12 líneas de antes (la dirección
+         anotada ANTES de borrar: la cola es durable) y un purgarBordeYa( en las 6 de después (la purga pedida DESPUÉS de borrar: antes, el borde volvería
+         a guardar el archivo que todavía estaba). La única salida: «// borde: privado — <por qué>» en una de las 2 líneas de antes (la llave es de
+         privado/…, que nginx nunca sirve).
+     (2) lib/borde.ts: solo lo público de n/ se anota; la cola idempotente (una pendiente por dirección: on conflict … where state = 'pendiente'); lotes
+         de LOTE_CF = 100 direcciones (el máximo de la API por pedido) repartidos entre los servidores; sin las llaves no toma nada (no gasta intentos);
+         el tope de intentos deja «agotada» y avisa a los Admins (borde_sin_purgar, unaVez); el 429 no gasta intento; la llamada va por origenDePruebas
+         (CLOUDFLARE_API_BASE) a /client/v4/zones/{zona}/purge_cache; el token nunca se escribe (ni console ni en last_error).
+     (3) el barrido la reintenta (bordePurga); (4) la base (0311): edge_purges con su índice único parcial, que no se borra, y la plantilla sin SMS;
+     (5) el llavero (cloudflare_purga_token y cloudflare_zona_id; «Probar» los prueba juntos), la dirección del simulador PROHIBIDA en producción y
+         pasada por servir.sh; (6) Sistema › Salud la muestra; (7) la prueba fot-purga existe y mira el simulador. Al revés: alrevesPurgaBorde. */
+  bordeSueltaLoBorrado() {
+    const G = "bordeSueltaLoBorrado", BO = "apps/web/lib/borde.ts", BR = "apps/web/lib/barrido.ts", MIG = "packages/db/migrations/0311_purga_del_borde_s1.sql",
+      LV = "apps/web/lib/tiendas/llavero.ts", LP = "apps/web/lib/llaves-probar.ts", SJ = "infra/comun/secretos.json", SV = "pruebas/servir/servir.sh", PU = "pruebas/lib/puertos.cjs",
+      SL = "apps/web/lib/sistema/salud.ts", SS = "apps/web/app/admin/SistemaSalud.tsx", E2E = "pruebas/e2e/fot-purga.cjs", SIM = "scripts/proveedores-sim/sim.cjs";
+    for (const f of [BO, BR, MIG, LV, LP, SJ, SV, PU, SL, SS, E2E, SIM]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de la purga del borde");
+    // (1) Cada borrado de un archivo del almacén.
+    for (const f of archivos) {
+      if (!/^(apps|packages)\//.test(f) || !/\.(ts|tsx|mjs|cjs|js)$/.test(f) || f === "apps/web/lib/medios.ts" || /node_modules|\.next\//.test(f)) continue;
+      const crudo = readFileSync(f, "utf8");
+      if (!crudo.includes("borrarObjeto(")) continue;
+      const sc = sinComent(f).split("\n"), L = crudo.split("\n");
+      sc.forEach((l, i) => {
+        if (!/\bborrarObjeto\(/.test(l) || /\bfunction borrarObjeto\(/.test(l)) return;
+        if (L.slice(Math.max(0, i - 2), i + 1).some((x) => /\/\/ borde: privado — \S/.test(x))) return;
+        const antes = sc.slice(Math.max(0, i - 12), i).join("\n"), despues = sc.slice(i + 1, i + 7).join("\n");
+        if (!/\bencolarBorde\(/.test(antes)) falla(G, f, i + 1, "un archivo sale del almacén sin anotar antes su dirección para el borde de Cloudflare (encolarBorde en las 12 líneas de antes; o «// borde: privado — por qué» si la llave es de privado/…)");
+        else if (!/\bpurgarBordeYa\(/.test(despues)) falla(G, f, i + 1, "un archivo sale del almacén y no se le pide al borde de Cloudflare que lo suelte después (purgarBordeYa en las 6 líneas de después)");
+      });
+    }
+    // (2) La purga misma.
+    const b = sinComent(BO);
+    if (!/const PUBLICA = new RegExp\(`\^n\/\$\{UUID\}\\\\\.\(\?:jpg\|w\[0-9\]\{1,5\}\\\\\.webp\)\$`\);/.test(b)) falla(G, BO, 0, "solo se anota lo público de n/ (la maestra y sus variantes): PUBLICA");
+    if (!/on conflict \(path\) where state = 'pendiente' do update set next_at = greatest\(edge_purges\.next_at, excluded\.next_at\)/.test(cuerpoFn(b, "encolarBorde"))) falla(G, BO, 0, "encolarBorde es idempotente: una sola pendiente por dirección (on conflict … where state = 'pendiente')");
+    if (!/export const LOTE_CF = 100;/.test(b) || !/const porPedido = Math\.max\(1, Math\.floor\(LOTE_CF \/ S\.length\)\);/.test(b)) falla(G, BO, 0, "los lotes de la purga son de LOTE_CF = 100 direcciones por pedido (el máximo de la API), repartidas entre los servidores");
+    const pb = cuerpoFn(b, "purgarBorde");
+    if (!/if \(!k \|\| !S\.length\) \{ out\.sinLlave = true; return out; \}\n  const porPedido/.test(pb) || pb.indexOf("out.sinLlave = true") > pb.indexOf("update edge_purges")) falla(G, BO, 0, "sin las llaves de Cloudflare no se toma nada de la cola (no se gastan intentos: la cola espera)");
+    if (!/state = case when attempts \+ 1 >= \$3::int then 'agotada' else 'pendiente' end/.test(pb) || !/\[ids, r\.error, TOPE_INTENTOS\]/.test(pb)) falla(G, BO, 0, "cada fallo suma un intento y al tope queda «agotada»");
+    if (!/\} else if \(r\.limite\) \{\n\s+out\.limite = true;\n\s+await db\(\)\.query\(`update edge_purges set next_at = now\(\) \+ interval '1 minute', last_error = \$2 where/.test(pb)) falla(G, BO, 0, "el límite de Cloudflare (429) no gasta intento: espera un minuto");
+    if (!/unaVez: `borde_sin_purgar:\$\{ultima\}`/.test(cuerpoFn(b, "avisarAgotadas")) || !/if \(!equipo\.length\) throw new Error\(/.test(cuerpoFn(b, "avisarAgotadas"))) falla(G, BO, 0, "las agotadas avisan a los Admins una vez (borde_sin_purgar, unaVez) y sin Admins la tarea falla");
+    if (!/^const API_CF = \(\) => origenDePruebas\(process\.env\.CLOUDFLARE_API_BASE\)\?\.origin \?\? "https:\/\/api\.cloudflare\.com";$/m.test(b) || !/fetch\(`\$\{API_CF\(\)\}\/client\/v4\/zones\/\$\{k\.zona\}\/purge_cache`/.test(b) || (b.match(/\bfetch\(/g) ?? []).length !== 1) falla(G, BO, 0, "la purga va por API_CF() (CLOUDFLARE_API_BASE solo por origenDePruebas) a /client/v4/zones/{zona}/purge_cache, en una sola llamada");
+    if (/console\.|k\.token\}?[^`]*last_error|error: `[^`]*token/.test(b)) falla(G, BO, 0, "el token de Cloudflare nunca se escribe (ni en el registro ni en la base)");
+    if (!/\["bordePurga", async \(\) => \{ await \(await import\("\.\/borde"\)\)\.barrerBorde\(\); \}\]/.test(readFileSync(BR, "utf8"))) falla(G, BR, 0, "el barrido reintenta la purga del borde (tarea bordePurga)");
+    // (4) La base.
+    const mg = readFileSync(MIG, "utf8");
+    if (!/create unique index if not exists edge_purges_pendiente_uq on edge_purges \(path\) where state = 'pendiente';/.test(mg)) falla(G, MIG, 0, "edge_purges: una sola pendiente por dirección (índice único parcial)");
+    if (!/create trigger edge_purges_sin_borrar before delete on edge_purges/.test(mg)) falla(G, MIG, 0, "edge_purges no se borra (estados)");
+    if (!/\('borde_sin_purgar', 'mod', null, false, 'nunca',/.test(mg)) falla(G, MIG, 0, "la plantilla del aviso a los Admins (borde_sin_purgar), sin SMS");
+    // (5) Llavero, «Probar», simulador aislado.
+    const lv = readFileSync(LV, "utf8"), lp = readFileSync(LP, "utf8");
+    if (!/cloudflare_purga_token: \{ prov: "cloudflare" \}/.test(lv) || !/cloudflare_zona_id: \{ prov: "cloudflare" \}/.test(lv)) falla(G, LV, 0, "las dos llaves de Cloudflare (token y zona) están en el llavero de los proveedores");
+    if (!/\["cloudflare_purga_token", "cloudflare_zona_id"\]\]/.test(lp) || !/case "cloudflare_purga_token": case "cloudflare_zona_id": return \(await import\("\.\/borde"\)\)\.probarCloudflare\(\);/.test(lp)) falla(G, LP, 0, "«Probar» de Cloudflare prueba el token y la zona juntos (lib/borde.ts probarCloudflare)");
+    let lista = {}; try { lista = JSON.parse(readFileSync(SJ, "utf8")); } catch { /* abajo */ }
+    if (lista.CLOUDFLARE_API_BASE?.origen !== "prohibida") falla(G, SJ, 0, "CLOUDFLARE_API_BASE tiene que estar «prohibida» (la dirección de un simulador no puede existir en producción)");
+    if (!/^VARS\+=\(CLOUDFLARE_API_BASE=http:\/\/127\.0\.0\.1:\$P_PROVCLOUDFLARE\)$/m.test(readFileSync(SV, "utf8"))) falla(G, SV, 0, "servir.sh le pasa CLOUDFLARE_API_BASE (el simulador) al servidor de pruebas");
+    if (!/\bprovCloudflare: \d{4}\b/.test(readFileSync(PU, "utf8"))) falla(G, PU, 0, "falta el puerto «provCloudflare» en puertos.cjs");
+    if (!/else if \(!k \|\| !buenas\.cloudflare\.has\(huella\(k\)\)\) \{ est = 403;/.test(readFileSync(SIM, "utf8")) || !/f\.length > 100/.test(readFileSync(SIM, "utf8"))) falla(G, SIM, 0, "el simulador de Cloudflare rechaza otra llave (403) y más de 100 direcciones por pedido");
+    // (6) Sistema › Salud.
+    if (!/import\("\.\.\/borde"\)\.then\(\(x\) => x\.bordeAdmin\(\)\)/.test(readFileSync(SL, "utf8")) || !/key: "borde-espera"/.test(readFileSync(SS, "utf8")) || !/key: "borde-agotadas"/.test(readFileSync(SS, "utf8")))
+      falla(G, SS, 0, "Sistema › Salud muestra la cola del borde (por soltar y agotadas)");
+    // (7) La prueba.
+    const e = readFileSync(E2E, "utf8");
+    for (const x of ["proveedores-sim/sim.cjs", "la maestra y TODAS sus variantes (320", "en lotes de 100: ", "sin llave: la cola queda pendiente", "queda agotada (no se reintenta sola)", "el reintento del barrido (barrerBorde)", "ANTES de salir del almacén"]) if (!e.includes(x)) falla(G, E2E, 0, `fot-purga ya no comprueba «${x}»`);
+  },
   /* 29 nov · purgaNoSacaLoCompartido (revisión de Fable de 415550c, punto 5; 0250). La purga de una cuenta sacaba del almacén un archivo COMPARTIDO: la
      foto de la galería de un negocio copiada en una novedad (lib/novedades.ts: otra fila de media, 'post', con la MISMA url y uploaded_by de quien la
      publicó) entraba en fotosDe de esa persona y sacarAnotadas borraba el archivo de la galería (otra cuenta, su fila viva). La clase: «borrar un archivo
@@ -24277,7 +24344,7 @@ const guardianes = {
     const nom = [...(/const NOMINAL = \{([\s\S]*?)\n\};/.exec(pu)?.[1] ?? "").matchAll(/\b([A-Za-z]+): (\d{4})\b/g)].filter((m) => m[1] !== "servidor").map((m) => m[2]);
     // 5 dic (9w-11): la cuenta es EXACTA. Con «< 20», un puerto nuevo (osrm) dejaba que perder otro pasara sin que nadie lo viera (alreves9vc lo cazó en el CI).
     // Quien añade un puerto a la tabla sube este número en el mismo commit.
-    if (nom.length !== 21) falla(G, "pruebas/lib/puertos.cjs", 0, `la tabla NOMINAL de puertos de simuladores tiene ${nom.length} entradas y este guardián espera 21: si perdió entradas, sin ellas no puede vigilar los puertos escritos a mano; si sumaste un puerto, sube aquí la cuenta en el mismo commit`);
+    if (nom.length !== 22) falla(G, "pruebas/lib/puertos.cjs", 0, `la tabla NOMINAL de puertos de simuladores tiene ${nom.length} entradas y este guardián espera 22: si perdió entradas, sin ellas no puede vigilar los puertos escritos a mano; si sumaste un puerto, sube aquí la cuenta en el mismo commit`);
     else {
       const N = nom.join("|"), PS = [`(127\\.0\\.0\\.1|localhost|0\\.0\\.0\\.0):(${N})\\b`, `(puerto|Puerto|PUERTO|PORT)\\s*[:=,(]\\s*['"]?(${N})\\b`, `listen\\(\\s*(${N})\\b`, `['"](${N})['"]`, `\\|\\|\\s*(${N})\\b`].map((x) => new RegExp(x));
       for (const f of archivos) {

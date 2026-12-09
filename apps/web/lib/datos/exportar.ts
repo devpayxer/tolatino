@@ -391,6 +391,7 @@ export async function vencerExportaciones(): Promise<number> {
   await U.porTandas(B, 50, async (vistos) => (await db().query<{ id: string; media_key: string }>(
     `select id::text, media_key from data_exports where media_key is not null and file_gone_at is null and (status in ('bajado', 'fallo') or expires_at <= now())
         and not (id = any($1::uuid[])) order by requested_at, data_exports.id limit 50`, [vistos])).rows, (v) => v.id, async (v) => {
+    // borde: privado — el archivo de «Descargar mis datos» vive en privado/exportes/: nunca se sirve por /medios/.
     if (mediosListos()) await borrarObjeto(v.media_key);
     await db().query(`update data_exports set file_gone_at = now(), status = case when status = 'listo' then 'vencido' else status end where id = $1::uuid`, [v.id]);
     n++;

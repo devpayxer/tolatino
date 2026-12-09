@@ -22,7 +22,8 @@ type EF = (es: string, en: string) => string;
 type Tipo = { k: string; es: string; en: string; prov: string; prueba: boolean };
 type Origen = { tipo: string; origen: "entorno" | "llavero" | null; huella: string | null; sombra: boolean };
 const PROV = (E2: EF): Record<string, string> => ({ stripe: E2("Stripe · cobros con tarjeta", "Stripe · card payments"), telnyx: E2("Telnyx · SMS (el código para entrar)", "Telnyx · SMS (the sign-in code)"),
-  whatsapp: E2("WhatsApp (Meta) · El Compa y avisos", "WhatsApp (Meta) · El Compa and notices"), ses: E2("Amazon SES · correo", "Amazon SES · email"), anthropic: E2("Anthropic · El Compa", "Anthropic · El Compa") });
+  whatsapp: E2("WhatsApp (Meta) · El Compa y avisos", "WhatsApp (Meta) · El Compa and notices"), ses: E2("Amazon SES · correo", "Amazon SES · email"), anthropic: E2("Anthropic · El Compa", "Anthropic · El Compa"),
+  cloudflare: E2("Cloudflare · soltar del borde las fotos borradas", "Cloudflare · release deleted photos from the edge") });
 const cuandoE = (E2: EF) => (iso: string) => new Intl.DateTimeFormat((E2("", "x") === "x" ? "en-US" : "es-US"), { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
 /* Lo que dice cada resultado de «Probar» (el servidor solo manda el código). */
 export function textoPrueba(E2: EF, r: string): string {
@@ -35,6 +36,9 @@ export function textoPrueba(E2: EF, r: string): string {
     falta_token: E2("Para probar el ID hace falta el token permanente de WhatsApp.", "Testing the ID needs the WhatsApp permanent token."),
     falta_waba: E2("Para probar el token hace falta el ID de la cuenta de negocio de WhatsApp.", "Testing the token needs the WhatsApp business account ID."),
     falta_par: E2("Para probar SES hacen falta las dos: el ID y la llave secreta.", "Testing SES needs both: the ID and the secret key."),
+    falta_par_cf: E2("Para probar Cloudflare hacen falta las dos: el token y el ID de la zona.", "Testing Cloudflare needs both: the token and the zone ID."),
+    zona_no_existe: E2("Cloudflare no encuentra esa zona con ese token: revisa el ID de la zona.", "Cloudflare does not find that zone with that token: check the zone ID."),
+    sin_servidor: E2("El servidor no sabe su propia dirección (TOLATINO_URL): no hay qué purgar.", "The server does not know its own address (TOLATINO_URL): there is nothing to purge."),
     no_se_prueba: E2("Esta llave no se prueba con una llamada: se comprueba sola con el primer aviso firmado.", "This key is not tested with a call: it proves itself with the first signed notice."),
     sin_permiso_admin: E2("Solo un Admin prueba llaves.", "Only an Admin tests keys."),
     no_existe: E2("Ese tipo de llave no existe.", "That key type does not exist."),
@@ -67,7 +71,7 @@ export function IntegracionesProveedores({ filas, tipos, origenes, pruebas, admi
       : { type: "note", tone: "danger", icon: "warning", t: E2("Falta la llave del llavero en los secretos del entorno: no se puede guardar ninguna llave.", "The keychain key is missing from the environment secrets: no key can be saved.") },
   ];
   if (origenes.some((o) => o.sombra)) B.push({ type: "note", tone: "warn", icon: "info", t: E2("Alguna llave llega también por el entorno del servidor (el sobre sellado): mientras exista, el servidor usa esa y no la del llavero.", "Some key also arrives through the server environment (the sealed envelope): while it exists, the server uses that one and not the keychain's.") });
-  for (const prov of ["telnyx", "stripe", "ses", "whatsapp", "anthropic"]) {
+  for (const prov of ["telnyx", "stripe", "ses", "whatsapp", "anthropic", "cloudflare"]) {
     const T = tipos.filter((t) => t.prov === prov);
     B.push({ type: "group", k: `${PROV(E2)[prov]!.toUpperCase()} · ${T.filter((t) => origen.get(t.k)?.origen).length} ${E2("DE", "OF")} ${T.length}` });
     const items: Fila[] = T.map((t) => {

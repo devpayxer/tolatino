@@ -126,6 +126,7 @@ export async function guardarDocumento(userId: string, a: { tipo: unknown; vence
       [userId, a.tipo, clave, mime, bytes, a.vence]);
     return { ok: true, id: r.rows[0]!.id };
   } catch (e) {
+    // borde: privado — los papeles del repartidor viven en privado/docs/: nunca se sirven por /medios/.
     await borrarObjeto(clave).catch(() => undefined);
     return { ok: false, msg: enPalabras(e) };
   }
@@ -574,6 +575,7 @@ export async function barrerPapeles(): Promise<{ vencidos: number; avisos: numbe
        union all
        (select d.id::text, d.object_key from driver_documents d join users u on u.id = d.user_id
          where d.status = 'pending' and u.status = 'deleted' and not (d.id = any($1::bigint[])) order by d.id limit 200)`, [vistos])).rows, (d) => d.id, async (d) => {
+      // borde: privado — los papeles del repartidor viven en privado/docs/.
       await borrarObjeto(d.object_key);
       await tx(async (c) => {
         const x = await c.query<{ user_id: string; city_id: string }>(`update driver_documents set status = 'purged' where id = $1::bigint and status <> 'purged' returning user_id::text, city_id`, [d.id]);
@@ -609,6 +611,7 @@ export async function huerfanosDeDocumentos(B: { uno: <R>(id: string, f: () => P
   let n = 0;
   for (const o of viejos) {
     if (conFila.has(o.clave)) continue;
+    // borde: privado — lo que lista huerfanosDeDocumentos es de privado/docs/.
     await B.uno(`huerfano ${o.clave}`, async () => { await borrarObjeto(o.clave); await anotarHuerfano(o.clave, o.bytes); n++; });
   }
   const fin = !L.truncada || !L.objetos.length;

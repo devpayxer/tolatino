@@ -8,6 +8,9 @@ const ts = require(path.join(RAIZ, 'node_modules', 'typescript'));
 const WEB = path.join(RAIZ, 'apps', 'web');
 const delEntorno = (n) => (process.env[n] ?? '').trim() || null;
 const DOBLE_LLAVES = { llaveYa: delEntorno, llave: async (n) => delEntorno(n), olvidarLlaves() {}, prepararLlaves: async () => {} };
+// s1 · La purga del borde (lib/borde.ts) toca la base y la API de Cloudflare: sin stub, este doble no anota nada y deja pasar el borrado (las pruebas de
+// las fotos de antes siguen igual). La que la mira (pruebas/e2e/fot-purga.cjs) carga la REAL en stubs ({ './borde': … } o { '../borde': … }).
+const DOBLE_BORDE = { encolarBorde: async () => [], purgarBordeYa() {}, rutasDelBorde: () => [] };
 // 27 nov · La medida de las consultas que ejecuta la suite (pruebas/lib/consultas-medir.cjs) solo anotaba las del SERVIDOR: lib/db.ts anota si
 // TOLATINO_ENTORNO=pruebas y PRUEBAS_ANOTAR_SQL (lo lee al cargarse), y las pruebas de Node (din9t…, que cargan la db.ts real) no llevan
 // TOLATINO_ENTORNO. Así lo que solo ejercen ellas (cobros, suscripcion, revision-pasarela…) salía «sin ejecutar». Al cargar ESA db.ts con
@@ -52,6 +55,7 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)llaves-proveedores$/.test(m)) return DOBLE_LLAVES;
     // 9w-12h1 · Leer el cuerpo con tope (lib/cuerpo-con-tope.ts) no tiene importaciones: se carga la real (el webhook de Stripe la usa).
     if (/(^|\/)cuerpo-con-tope$/.test(m)) return cargar('apps/web/lib/cuerpo-con-tope.ts');
+    if (/(^|\/)borde$/.test(m)) return DOBLE_BORDE;
     if (m.startsWith('.')) throw new Error(`${rel} importa ${m}: pásalo en stubs`);
     return require(require.resolve(m, { paths: [WEB] }));
   };

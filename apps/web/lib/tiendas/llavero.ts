@@ -45,6 +45,9 @@ export const TIPOS = {
   ses_secret_access_key: { es: "Amazon SES · llave secreta de acceso", en: "Amazon SES · secret access key", ext: [], forma: "texto" },
   correo_sns_tema: { es: "Amazon SNS · tema del correo que entra", en: "Amazon SNS · inbound email topic", ext: [], forma: "texto" },
   anthropic_api_key: { es: "Anthropic · llave de la API (El Compa)", en: "Anthropic · API key (El Compa)", ext: [], forma: "texto" },
+  // Encargo s1 (0311) · La purga del borde (lib/borde.ts): el token de Cloudflare con SOLO el permiso «Cache Purge» de la zona, y el ID de la zona.
+  cloudflare_purga_token: { es: "Cloudflare · token de la purga de la caché", en: "Cloudflare · cache purge token", ext: [], forma: "texto" },
+  cloudflare_zona_id: { es: "Cloudflare · ID de la zona", en: "Cloudflare · zone ID", ext: [], forma: "texto" },
 } as const;
 export type TipoLlave = keyof typeof TIPOS;
 export const esTipo = (k: unknown): k is TipoLlave => typeof k === "string" && Object.hasOwn(TIPOS, k);
@@ -54,7 +57,7 @@ export const MAX_BYTES = 64 * 1024;
    entorno (el tipo en MAYÚSCULAS: stripe_secret_key → STRIPE_SECRET_KEY; la que el sobre sellado sigue pudiendo traer, de respaldo) y su proveedor. El fundador las pega en Integraciones › Llaves; el
    valor se cifra aquí como cualquier llave y solo lib/llaves-proveedores.ts lo vuelve a abrir (en la memoria del proceso). La lista cerrada de
    infra/comun/secretos.json dice lo mismo («llavero»: el tipo) y el guardián secretoConDueno comprueba que coincidan. */
-export type Proveedor = "stripe" | "telnyx" | "whatsapp" | "ses" | "anthropic";
+export type Proveedor = "stripe" | "telnyx" | "whatsapp" | "ses" | "anthropic" | "cloudflare";
 export const PROVEEDORES = {
   stripe_secret_key: { prov: "stripe" },
   stripe_publishable_key: { prov: "stripe" },
@@ -71,6 +74,8 @@ export const PROVEEDORES = {
   ses_secret_access_key: { prov: "ses" },
   correo_sns_tema: { prov: "ses" },
   anthropic_api_key: { prov: "anthropic" },
+  cloudflare_purga_token: { prov: "cloudflare" },
+  cloudflare_zona_id: { prov: "cloudflare" },
 } as const satisfies Partial<Record<TipoLlave, { prov: Proveedor }>>;
 export type TipoProveedor = keyof typeof PROVEEDORES;
 export const esTipoProveedor = (k: unknown): k is TipoProveedor => typeof k === "string" && Object.hasOwn(PROVEEDORES, k);
@@ -115,6 +120,8 @@ export function revisarTexto(tipo: TipoProveedor, crudo: string, entorno: string
     case "ses_secret_access_key": if (!/^[A-Za-z0-9/+]{40}$/.test(v)) e = mal("No es una llave secreta de AWS (40 caracteres).", "It is not an AWS secret key (40 characters)."); break;
     case "correo_sns_tema": if (!/^arn:aws:sns:[a-z]{2}(-[a-z]+)+-\d:\d{12}:[A-Za-z0-9_-]{1,256}$/.test(v)) e = mal("No es el ARN de un tema de SNS (arn:aws:sns:región:cuenta:nombre).", "It is not an SNS topic ARN (arn:aws:sns:region:account:name)."); break;
     case "anthropic_api_key": if (!/^sk-ant-[A-Za-z0-9_-]{20,300}$/.test(v)) e = mal("No es una llave de la API de Anthropic (empieza con sk-ant-).", "It is not an Anthropic API key (it starts with sk-ant-)."); break;
+    case "cloudflare_purga_token": if (!/^[A-Za-z0-9_-]{32,200}$/.test(v)) e = mal("No es un token de la API de Cloudflare (letras, números, guion y guion bajo; el de «Cache Purge» de la zona).", "It is not a Cloudflare API token (letters, numbers, dash and underscore; the zone's «Cache Purge» one)."); break;
+    case "cloudflare_zona_id": if (!/^[0-9a-f]{32}$/.test(v)) e = mal("El ID de la zona son 32 letras y números (a-f, 0-9), en la página de la zona en Cloudflare.", "The zone ID is 32 letters and numbers (a-f, 0-9), on the zone page in Cloudflare."); break;
   }
   return e ?? { ok: true, valor: v, meta };
 }

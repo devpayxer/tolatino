@@ -2,7 +2,7 @@
 
 _Pantallas: **Super Admin › Sistema › Integraciones** (`/admin/sistema/integraciones`; la lista «Llaves de las tiendas»; subir, reemplazar,
 comprobar y retirar) y su pestaña **Proveedores** (`/admin/sistema/integraciones?tab=proveedores`; poner, rotar, probar y retirar las llaves de
-Stripe, Telnyx, WhatsApp, Amazon SES y Anthropic). Teléfono y escritorio. Ver y cambiar: **solo un Admin**. Versión: 23 nov 2026. Audiencia:
+Stripe, Telnyx, WhatsApp, Amazon SES, Anthropic y Cloudflare). Teléfono y escritorio. Ver y cambiar: **solo un Admin**. Versión: 23 nov 2026. Audiencia:
 equipo. Tema: equipo._
 
 ## Qué hace
@@ -52,14 +52,16 @@ equipo. Tema: equipo._
 
 ## Las llaves de los proveedores (pestaña Proveedores)
 - **Qué son:** las llaves con las que el servidor cobra con tarjeta (Stripe), manda los SMS y el código para entrar (Telnyx), habla por WhatsApp
-  (Meta), manda y recibe correo (Amazon SES y su tema de SNS) y usa El Compa (Anthropic). Catorce, agrupadas por proveedor. **No son archivos: se
-  pegan.** Las pones tú, desde tu teléfono; nunca pasan por el chat ni por Claude.
+  (Meta), manda y recibe correo (Amazon SES y su tema de SNS), usa El Compa (Anthropic) y le pide a Cloudflare que suelte las fotos borradas
+  (Cloudflare: el token con solo el permiso «Cache Purge» de la zona y el ID de la zona; sin ellos las fotos borradas esperan en Sistema › Salud).
+  Dieciséis, agrupadas por proveedor. **No son archivos: se pegan.** Las pones tú, desde tu teléfono; nunca pasan por el chat ni por Claude.
 - **Cómo se pone una:** en su fila, **Poner la llave** (o **Rotar** si ya hay una) → **Mandar el código** (6 números a tu teléfono) → escribe el
   código → **pega la llave** (el campo no muestra lo que pegas; abajo dice cuántos caracteres llegaron) → el **motivo** → **Guardar en el llavero**.
   Sale «… versión N guardada · SHA-256 …». La llave se cifra en el servidor y **no se vuelve a mostrar**: solo su huella corta, la versión, quién y
   cuándo. En Stripe se ve además si es **real** o **de prueba**.
 - **Probar:** llama al proveedor con la lectura más barata que no manda nada (Stripe: el saldo; Telnyx: el saldo; WhatsApp: la cuenta de negocio
-  con el token; Amazon SES: la cuenta, con las dos llaves; Anthropic: la lista de modelos) y dice si sirve. Queda anotado (qué llave por su huella,
+  con el token; Amazon SES: la cuenta, con las dos llaves; Anthropic: la lista de modelos; Cloudflare: el token y la zona juntos, pidiéndole soltar
+  una dirección que no existe) y dice si sirve. Queda anotado (qué llave por su huella,
   si sirvió, quién y cuándo; nunca la llave). Las que **no se prueban** con una llamada: la llave pública y la firma de los avisos de Stripe, la
   llave pública de los avisos de Telnyx, el número que manda los SMS, el secreto de la app y la palabra de verificación de WhatsApp, y el tema de
   SNS: se comprueban solas con el primer aviso firmado que llega.
@@ -141,14 +143,17 @@ equipo. Tema: equipo._
 
 ### The provider keys (Providers tab)
 - **What they are:** the keys the server uses to charge cards (Stripe), send texts and the sign-in code (Telnyx), talk on WhatsApp (Meta), send and
-  receive email (Amazon SES and its SNS topic) and run El Compa (Anthropic). Fourteen, grouped by provider. **They are not files: you paste them.**
+  receive email (Amazon SES and its SNS topic), run El Compa (Anthropic) and ask Cloudflare to release deleted photos (Cloudflare: the token with
+  only the zone's «Cache Purge» permission and the zone ID; without them deleted photos wait in System › Health). Sixteen, grouped by provider.
+  **They are not files: you paste them.**
   You set them yourself, from your phone; they never go through the chat or through Claude.
 - **How to set one:** on its row, **Set the key** (or **Rotate** if there is one) → **Send the code** (6 digits to your phone) → type the code →
   **paste the key** (the field does not show what you paste; below it says how many characters arrived) → the **reason** → **Save to the
   keychain**. You see «… version N saved · SHA-256 …». The key is encrypted on the server and **never shown again**: only its short fingerprint,
   version, who and when. For Stripe you also see whether it is **live** or **test**.
 - **Test:** calls the provider with the cheapest read that sends nothing (Stripe: the balance; Telnyx: the balance; WhatsApp: the business account
-  with the token; Amazon SES: the account, with both keys; Anthropic: the model list) and says whether it works. It is logged (which key by its
+  with the token; Amazon SES: the account, with both keys; Anthropic: the model list; Cloudflare: the token and the zone together, asking it to
+  release an address that does not exist) and says whether it works. It is logged (which key by its
   fingerprint, whether it worked, who and when; never the key). The ones **not tested** with a call: Stripe's publishable key and webhook signing
   secret, Telnyx's webhook public key, the sending number, WhatsApp's app secret and verify token, and the SNS topic: they prove themselves with the
   first signed notice that arrives.

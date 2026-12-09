@@ -2,6 +2,7 @@ import "server-only";
 import { valores } from "./config";
 import { db, tx } from "./db";
 import { Fallos } from "./barrido-uno";
+import { encolarBorde, purgarBordeYa } from "./borde";
 import { llaveDeUrl, llavePrivada, urlPrivada } from "./fotos-privadas";
 import { sacarCopiaRevision, sirveLoPublico } from "./fotos-revision-copia";
 import { borrarObjeto, listarObjetos, mediosListos, tamanoObjeto } from "./medios";
@@ -124,7 +125,10 @@ export async function sacarOculta(clave: string, f: { uuid: string; urls: string
       const t = await tamanoObjeto(k), esperado = clave === f.maestra ? bytes : ocultas.find((r) => r.rev_llave === k && r.bytes != null)?.bytes ?? null;
       if (!t || esperado == null || t !== esperado) return "sin_copia";
     }
+    // s1 · Y del borde de Cloudflare (lib/borde.ts): anotada antes de borrar, pedida después.
+    const borde = await encolarBorde([clave], "ocultar");
     await borrarObjeto(clave);
+    purgarBordeYa(borde);
     return "sacada";
   });
 }
@@ -212,7 +216,10 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
             if (dec.d === "oculta") return await sacarOculta(x.clave, f!, x.bytes);
             if (f!.fam === "privado/rev" && x.clave === f!.maestra) return copiaDecidida(await sacarCopiaRevision(f!.uuid, { sinFilaViva: dec.d === "sacar" }));
             if (dec.d === "sobra") return "sin_publicar" as const;
+            // s1 · Un archivo público (n/) sale también del borde de Cloudflare (lib/borde.ts; lo privado no se anota).
+            const borde = await encolarBorde([x.clave], "huerfana");
             await borrarObjeto(x.clave);
+            purgarBordeYa(borde);
             return "sacada" as const;
           } catch (e) { codigo = /^almacenamiento \d{3}\b/.exec(String((e as Error)?.message ?? e))?.[0] ?? codigo; throw e; }
         });
