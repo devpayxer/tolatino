@@ -19,6 +19,7 @@ const casos = [
   [G0, 'una acción del panel salta «entrar»', AC, 'export async function envCancelar(id: string, numero: string): Promise<Res> {\n  const a = await entrar(id); if (!a) return SIN_ACCESO;', 'export async function envCancelar(id: string, numero: string): Promise<Res> {\n  const a = await accesoPanel(id, "dlv"); if (!a) return SIN_ACCESO;', true],
   [G0, '«entrar» no mira el interruptor', AC, '  return a && (await enviosEncendido(a.negocio.city_id)) ? a : null;', '  return a;', true],
   [G0, 'la ruta de Envíos existe sin el interruptor', PG, '  if (ruta.sec === "env" && !envOn) notFound();', '', true],
+  [G0, 'Cobros suma también los fijos', LB, "dd.kind = 'independent'", "dd.kind is not null", true],
   // Controles: no deben caer.
   [G0, 'control: un comentario más en la acción', AC, 'export async function envCancelar(', '// nota\nexport async function envCancelar(', false],
 ];

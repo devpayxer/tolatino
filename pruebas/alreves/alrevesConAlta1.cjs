@@ -17,6 +17,7 @@ const casos = [
   [G0, 'la verificación se pide antes del consentimiento', AC, '  const c = await consentirAntecedentes(u.id, String(version ?? ""));\n  if (!c.ok) return c;\n  const r = await pedirAntecedentes(u.id, c.consentimiento);', '  const r = await pedirAntecedentes(u.id, "1");\n  const c = await consentirAntecedentes(u.id, String(version ?? ""));\n  if (!c.ok) return c;', true],
   [G0, 'la página enciende el alta siempre', PG, 'const altaOn = await altaEncendida((await ubicacion(u)).c.id);', 'const altaOn = true;', true],
   [G0, 'la pantalla pinta el alta aunque esté apagado', RV, '    if (!altaOn) return null;\n    const volver = () => setPa(null);', '    const volver = () => setPa(null);', true],
+  [G0, 'cambiar de vehículo no invalida seguro ni registro', PA, "set status = 'replaced'", "set status = 'replaced' where false and true --", true],
   // Controles: no deben caer.
   [G0, 'control: un comentario más en la acción', AC, 'export async function repAltaVehiculo(', '// nota\nexport async function repAltaVehiculo(', false],
 ];

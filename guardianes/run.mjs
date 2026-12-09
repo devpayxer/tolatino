@@ -31818,6 +31818,8 @@ const guardianes = {
     if (!/export async function altaEncendida\([^)]*\)[^{]*\{[\s\S]*?flag_en_ciudad\('reparto\.independientes', \$1\)/.test(pa)) falla(G, PA, 0, "altaEncendida: lee flag_en_ciudad('reparto.independientes', ciudad) de la base");
     const ea = cuerpoFn(pa, "empezarAlta"), i = ea.indexOf("altaEncendida("), j = ea.indexOf("insert into driver_profiles");
     if (i < 0 || j < 0 || i > j) falla(G, PA, 0, "empezarAlta: altaEncendida ANTES de insert into driver_profiles (sin interruptor no se crea el perfil)");
+    const ri = ea.indexOf("set status = 'replaced' where user_id");
+    if (ri < 0 || ri > j || !/kind in \('insurance', 'registration'\)/.test(ea) || !/is distinct from/.test(ea)) falla(G, PA, 0, "empezarAlta: cambiar de vehículo deja seguro y registro «replaced» (ANTES del upsert; nada se borra)");
     if (/ciudadId\s*=\s*String\(v\./.test(ea) || /v\.ciudad/.test(ea)) falla(G, PA, 0, "empezarAlta: la ciudad no viene del teléfono");
     const ac = sinComent(AC), av = cuerpoFn(ac, "repAltaVehiculo");
     if (!/const u = await quien\(\);\s*if \(!u\) return NO;/.test(av) || !/await ubicacion\(u\)/.test(av) || !/empezarAlta\(u\.id, loc\.c\.id,/.test(av) || /\.query\(/.test(av)) falla(G, AC, 0, "repAltaVehiculo: la sesión (quien), la ciudad de ubicacion(u) y empezarAlta; sin SQL en la acción");
@@ -31843,6 +31845,8 @@ const guardianes = {
     if (!/if \(l\.usados >= BUSCAR_DE_NUEVO_MAX\) return no\(/.test(vb) || !/from delivery_leg_events/.test(vb) || !/e\.from_status = 'no_driver' and e\.to_status = 'searching'/.test(vb)) falla(G, LB, 0, "volverABuscar: el tope por envío lo cuenta la base (delivery_leg_events no_driver → searching)");
     if (!/flag_en_ciudad\('reparto\.envios', s\.city_id\)/.test(vb) || !/s\.business_id = \$2/.test(vb)) falla(G, LB, 0, "volverABuscar: el interruptor de la ciudad del envío y que el envío sea del negocio, en la consulta");
     if (!/moverTramo\(\{ userId: null, papel: "system" \}, l\.leg, "searching"/.test(vb) || /capturar|cobrar|devolver|refund|stripe|payment/i.test(vb)) falla(G, LB, 0, "volverABuscar: solo mueve el tramo a «buscando» por moverTramo (sistema), sin dinero");
+    const ci = cuerpoFn(lb, "cobrosIndependientes");
+    if (!/dd\.kind = 'independent'/.test(ci)) falla(G, LB, 0, "cobrosIndependientes: solo viajes de independientes (no los fijos del negocio)");
     const ac = sinComent(AC), en = cuerpoFn(ac, "entrar");
     if (!/mismoOrigen\(\)/.test(en) || !/accesoPanel\(id, "dlv"\)/.test(en) || !/enviosEncendido\(/.test(en)) falla(G, AC, 0, "entrar: mismo origen, la parte «dlv» del panel y el interruptor");
     for (const f of ["envYaListo", "envCancelar", "envVolverABuscar", "envLinkNuevo", "envLinkQuitar"]) {
@@ -31875,6 +31879,7 @@ const guardianes = {
     const ac = sinComent(AC);
     for (const [f, ll] of [["chatHilo", "hiloDelCliente(u.id, String("], ["chatEscribir", "escribirAlRepartidor(u.id, String("]]) { const b = cuerpoFn(ac, f); if (!/mismoOrigen\(\)/.test(b) || !/const u = await yo\(\);/.test(b) || !b.includes(ll)) falla(G, AC, 0, `${f}: mismo origen y la persona de la sesión (yo())`); }
     for (const x of [PP, PM]) if (!/await hiloDelCliente\(u\.id, num\)/.test(sinComent(x)) || !/chatRep=\{chatRep\}/.test(sinComent(x))) falla(G, x, 0, "la página monta el chat solo si hiloDelCliente (interruptor encendido) lo da");
+    if (/mensajesDelCliente/.test(lb)) falla(G, LB, 0, "mensajesDelCliente: exportada sin comprobar quién pide y sin uso; no va");
     const ro = sinComent(RO);
     if (!/from delivery_messages where operation_id = \$1::bigint and sender = 'driver'`, \[o\.id\]/.test(ro) || !/and sender = 'driver' order by at/.test(ro)) falla(G, RO, 0, "los mensajes del repartidor (tope y «te escribió») cuentan solo los suyos");
   },

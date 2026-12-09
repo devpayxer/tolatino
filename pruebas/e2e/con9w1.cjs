@@ -100,6 +100,26 @@ const W = Number(process.env.ANCHO || 390), t0 = Date.now();
     sql(`update driver_documents set status = 'approved', reviewed_by = '${rev}', reviewed_at = now() where user_id = '${uid2}' and kind = 'license'`);
     for (const k of ['insurance', 'registration']) sql(`insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on) values ('${uid2}', 'hzl', '${k}', 'privado/docs/' || gen_random_uuid() || '.jpg', 'image/jpeg', 2048, current_date + 200)`);
     sql(`update driver_documents set status = 'approved', reviewed_by = '${rev}', reviewed_at = now() where user_id = '${uid2}' and status = 'pending'`);
+    // Cambiar de vehículo invalida el seguro y el registro (pasan a «replaced»: nada se borra) y pide los del vehículo nuevo; la licencia sigue; lo mismo no invalida nada.
+    {
+      const { cargar } = require('../lib/ts-servidor.cjs'); const { Client } = require(path.join(ENT.RAIZ, 'apps/web/node_modules/pg'));
+      const cl = new Client({ connectionString: ENT.DBURL }); await cl.connect();
+      try {
+        const PA = cargar('apps/web/lib/repartidor-papeles.ts', { './db': { db: () => cl, tx: async (f) => f(cl) }, './formato-imagen': {}, './admin': {}, './medios': {}, './su-persona': {}, './antecedentes-proveedor': {} });
+        const estados = () => sql(`select kind || ':' || status from driver_documents where user_id = '${uid2}' order by kind, id`).split('\n').join(' ');
+        const base = { nombre: 'Marta', tipo: 'moto', marca: 'Honda', modelo: 'Civic', anio: '', color: 'Gris', placa: '', bolsa: false };
+        ok((await PA.empezarAlta(uid2, 'hzl', base)).ok, 'guardar el mismo vehículo otra vez');
+        ok(/insurance:approved/.test(estados()) && /registration:approved/.test(estados()), 'el mismo vehículo no invalida ningún papel: ' + estados());
+        ok((await PA.empezarAlta(uid2, 'hzl', { ...base, color: 'Rojo' })).ok && /insurance:approved/.test(estados()), 'cambiar solo el color no invalida el seguro');
+        ok((await PA.empezarAlta(uid2, 'hzl', { ...base, tipo: 'auto', marca: 'Toyota', modelo: 'Corolla' })).ok, 'cambiar de moto a auto');
+        const e = estados();
+        ok(/insurance:replaced/.test(e) && /registration:replaced/.test(e) && /license:approved/.test(e), 'seguro y registro quedaron «replaced», la licencia sigue aprobada: ' + e);
+        ok(sql(`select count(*) from driver_documents where user_id = '${uid2}'`) === '3', 'nada se borró');
+        for (const k of ['insurance', 'registration']) sql(`insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on) values ('${uid2}', 'hzl', '${k}', 'privado/docs/' || gen_random_uuid() || '.jpg', 'image/jpeg', 2048, current_date + 200)`);
+        sql(`update driver_documents set status = 'approved', reviewed_by = '${rev}', reviewed_at = now() where user_id = '${uid2}' and status = 'pending'`);
+        ok((await PA.empezarAlta(uid2, 'hzl', { ...base, tipo: 'auto', marca: 'Toyota', modelo: 'Corolla' })).ok && /insurance:approved/.test(estados()), 'los papeles del vehículo nuevo se aprueban y valen');
+      } finally { await cl.end(); }
+    }
     sql(`insert into driver_stripe_accounts (user_id, city_id, stripe_account_id, status, payouts_enabled, simulated) values ('${uid2}', 'hzl', 'acct_sim_con9w1_${uid2.slice(0, 8)}', 'enabled', true, true)`);
     await q.goto(B + '/repartidor?t=perfil&c=docs'); await q.getByText('4. Verificación de antecedentes').first().click();
     ok(await visible(q, 'Aviso sobre la verificación de antecedentes'), 'con papeles y banco listos, el paso 4 abre el aviso, solo en su pantalla');

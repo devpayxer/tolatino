@@ -51,10 +51,3 @@ export async function escribirAlRepartidor(userId: string, numero: string, kind:
     throw e;
   }
 }
-
-/* Lo que el cliente le escribió, para el repartidor de ESE pedido (lo lee quien lleva el pedido, lo filtra quien llama). */
-export async function mensajesDelCliente(opId: string): Promise<{ t: BiC; at: string }[]> {
-  const r = (await db().query<{ kind: string; body: string | null; at: string }>(
-    `select kind, body, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from delivery_messages where operation_id = $1::bigint and sender = 'client' order by at, id limit 20`, [opId])).rows;
-  return r.map((x) => ({ at: x.at, t: x.kind === "texto" ? { es: x.body ?? "", en: x.body ?? "" } : FRASES_CLIENTE[x.kind as keyof typeof FRASES_CLIENTE] ?? { es: "", en: "" } }));
-}

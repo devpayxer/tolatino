@@ -22,7 +22,7 @@ const boton = (p, t) => p.getByRole('button', { name: t }).first();
   let X = null, br = null; const err = [];
   try {
     X = await prepararGuardado();
-    const { E, v1, suelta, publicar, pide, NEG, OTRO_NEG, nuevo, tramos, abrir, P, lugar } = X;
+    const { E, v1, suelta, atrasar, publicar, pide, NEG, OTRO_NEG, nuevo, tramos, abrir, recorrer, P, lugar } = X;
     const BU = cargar('apps/web/lib/envios-buscar.ts', { './db': X.B, './reparto-envios': E });
     const neg = { userId: pide, negocio: NEG };
     const mk = async (que) => { const s = await nuevo(neg, { ciudad: 'hzl', tipo: 'deliver', paga: 'business', que, miLugar: lugar(P.sur, '310 S Church St') }); const [t] = await tramos(s.id); return { s, t }; };
@@ -44,6 +44,16 @@ const boton = (p, t) => p.getByRole('button', { name: t }).first();
     const rC = await BU.volverABuscar({ userId: pide, negocio: NEG }, numC); ok(rC.ok === false, 'un envío que no está sin repartidor no se puede «volver a buscar»');
     const cnt = async () => Number((await v1(`select count(*)::int as n from delivery_leg_events e where e.leg_id = $1::bigint and e.from_status = 'no_driver' and e.to_status = 'searching'`, [A.t.id])).n);
     ok(await cnt() === 0 && (await BU.extrasDelEnvio(NEG, numA)).buscarRestan === 2, 'quedan 2 intentos');
+    // Cobros de independientes: el viaje de un FIJO del negocio no suma; el de un independiente sí.
+    const F = await mk('Pan del fijo'), I = await mk('Pan del independiente');
+    for (const x of [F, I]) await abrir(x.s.id, x.t.id);
+    // Entregados con su repartidor (a mano en la base: lo que se prueba es qué suma Cobros, no el viaje).
+    await atrasar(`update delivery_legs set driver_id = $2::bigint, status = 'delivered', status_at = now() where id = $1::bigint`, [F.t.id, X.fijo]);
+    await atrasar(`update delivery_legs set driver_id = $2::bigint, status = 'delivered', status_at = now() where id = $1::bigint`, [I.t.id, X.indep]);
+    const numF = (await v1(`select number from operations where id = $1::bigint`, [F.s.id])).number, numI = (await v1(`select number from operations where id = $1::bigint`, [I.s.id])).number;
+    const cb = await BU.cobrosIndependientes(NEG);
+    ok(cb.filas.some((f) => f.numero === numI) && !cb.filas.some((f) => f.numero === numF), 'Cobros de independientes suma el viaje del independiente y NO el del fijo del negocio');
+    ok(cb.entregas === cb.filas.filter((f) => f.estado === 'cobrado').length && cb.totalCents > 0, 'las entregas y el total salen solo de esas filas');
     await publicar();
     // ── Teléfono / escritorio ──
     const dev = W >= 1000 ? { viewport: { width: W, height: 900 }, deviceScaleFactor: 1, locale: 'es-US' } : { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'es-US' };

@@ -302,6 +302,13 @@ export async function empezarAlta(userId: string, ciudadId: string, v: VehiculoA
   if (!(await altaEncendida(ciudadId))) return no("Esto todavía no está disponible en tu ciudad.", "This is not available in your city yet.");
   const m = (x: unknown, n: number) => motor ? (t(x, n) || null) : null;
   try {
+    // Cambiar de vehículo (tipo, marca, modelo, año o placa) invalida el seguro y el registro de ESE vehículo: pasan a «replaced» (como cuando sube uno nuevo; nada se
+    // borra) y piden los del vehículo nuevo. La licencia es de la persona y sigue. Mientras no estén aprobados, driver_indep_requisitos no la deja recibir viajes.
+    const marca = m(v.marca, 30), modelo = m(v.modelo, 30), placa = motor ? (t(v.placa, 12).toUpperCase() || null) : null;
+    await db().query(
+      `update driver_documents set status = 'replaced' where user_id = $1::uuid and kind in ('insurance', 'registration') and status in ('approved', 'pending')
+         and exists (select 1 from driver_profiles p where p.user_id = $1::uuid and (p.vehicle_kind, p.vehicle_make, p.vehicle_model, p.vehicle_year, p.vehicle_plate) is distinct from ($2, $3::text, $4::text, $5::int, $6::text))`,
+      [userId, v.tipo, marca, modelo, anio, placa]);
     await db().query(
       `insert into driver_profiles (user_id, city_id, display_name, vehicle_kind, vehicle_make, vehicle_model, vehicle_year, vehicle_color, vehicle_plate, thermal_bag)
        values ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10)

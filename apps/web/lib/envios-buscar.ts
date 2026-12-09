@@ -78,7 +78,7 @@ export async function cobrosIndependientes(negocio: string): Promise<CobroIndep>
   const r = (await db().query<{ numero: string; cuando: string; estado: string; cents: number | null }>(
     `select o.number as numero, to_char(l.status_at at time zone 'UTC', 'MM/DD') as cuando, l.status as estado, q.customer_price_cents as cents
        from delivery_legs l join shipments s on s.operation_id = l.operation_id join operations o on o.id = l.operation_id left join delivery_quotes q on q.id = l.quote_id
-      where s.business_id = $1 and s.service = 'envio' and l.status in ('delivered','returned','no_driver') and l.status_at > now() - interval '30 days'
+      where s.business_id = $1 and s.service = 'envio' and (l.status = 'no_driver' or exists (select 1 from delivery_drivers dd where dd.id = l.driver_id and dd.kind = 'independent')) and l.status in ('delivered','returned','no_driver') and l.status_at > now() - interval '30 days'
       order by l.status_at desc limit 100`, [negocio])).rows;
   const filas = r.map((x) => ({ numero: x.numero, cuando: x.cuando, tipo: "envio", cents: x.estado === "no_driver" ? 0 : (x.cents ?? 0), estado: (x.estado === "no_driver" ? "liberado" : "cobrado") as "cobrado" | "liberado" }));
   const cob = filas.filter((f) => f.estado === "cobrado");

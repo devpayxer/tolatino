@@ -20,6 +20,7 @@ const casos = [
   [G0, 'la acción toma la persona del teléfono', AC, 'return (await import("@/lib/chat-cliente")).escribirAlRepartidor(u.id,', 'return (await import("@/lib/chat-cliente")).escribirAlRepartidor(String((arguments as any)[3] ?? u.id),', true],
   [G0, 'la página monta el chat sin mirar el interruptor', PP, '(await hiloDelCliente(u.id, num)) ? (p.repartidor.nombre ?? "") : null', 'true ? (p.repartidor.nombre ?? "") : null', true],
   [G0, 'el tope del repartidor cuenta los del cliente', RO, "from delivery_messages where operation_id = $1::bigint and sender = 'driver'`, [o.id]", "from delivery_messages where operation_id = $1::bigint`, [o.id]", true],
+  [G0, 'vuelve mensajesDelCliente sin dueño', LB, 'export async function chatClienteEncendido(', 'export async function mensajesDelCliente(opId: string) { return [opId]; }\nexport async function chatClienteEncendido(', true],
   // Controles: no deben caer.
   [G0, 'control: un comentario más en la acción', AC, 'export async function chatHilo(', '// nota\nexport async function chatHilo(', false],
 ];
