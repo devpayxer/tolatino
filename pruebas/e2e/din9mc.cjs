@@ -315,78 +315,99 @@ const fila = async (pi) => q1(`select status, captured_cents::int as cap, refund
 
     console.log('8 · El martes del organizador (la liquidación de verdad): nunca transfiere desde un saldo del otro lado');
     {
-      const LQ = cargar('apps/web/lib/evt-liquidacion.ts', { './config': { cfgSql: (k) => (k === 'evt_ajuste_dias' ? '7' : `cfg_int('${k}')`), valor: async () => 2 }, './db': D, './evt-comun': evtComun,
-        './pagos/pasarela': SB, './cobros': C, './dinero-alertas': alertas, './avisos': avisos, './consulta-pasarela': {} });
-      // Un organizador con su cuenta, y una fecha que terminó hace 12 días con un cobro de boletos capturado (pi).
-      const organizador = async (acct) => {
-        const id = (await q1(`insert into businesses (id, city_id, category_id, name, status) values ($1, 'hzl', 'NEG-BELL', 'Prueba mc martes', 'active') returning id`, [`mcl-${hex().slice(0, 8)}`])).id;
-        await q1(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, requirements, bank_last4, simulated) values ($1, $2, 'enabled', true, true, '[]'::jsonb, '4321', $3) returning business_id`,
-          [id, acct(id), acct(id).startsWith('acct_sim_')]);
-        await organizadorVerificado(id);
-        return id;
-      };
-      const fecha = async (biz, pi) => {
-        const u = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Prueba', 'Martes') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1)])).id;
-        const e = (await q1(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at) values ($1, 'hzl', $2, 'noche', '{"es":"Prueba mc","en":"Test mc"}'::jsonb, current_date - 12, 1200, 1320, 'tickets', 'live', now()) returning id::text`, [`pmc-${hex()}`, biz])).id;
-        const fid = (await q1(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date) values ($1::bigint, 'hzl', now() - interval '12 days', now() - interval '12 days' + interval '2 hours', now() - interval '12 days' - interval '1 hour', current_date - 12) returning id::text`, [e])).id;
-        await cobroBoletos(biz, u, e, fid, pi);
-        return { e, fid, u };
-      };
-      const cobroBoletos = async (biz, u, e, fid, pi) => {
-        const op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, pay_mode, client_key, status, total_cents, subtotal_cents, details) values ($1, 'tickets', 'hzl', $2, $3, 'app', gen_random_uuid(), 'confirmed', 5000, 5000, jsonb_build_object('event_date_id', $4::bigint, 'event_id', $5::bigint)) returning id::text`,
-          [`B-mc${hex().slice(0, 8)}`, biz, u, fid, e])).id;
-        await q1(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, fee_cents, status, captured_at, transfer_group) values ($1::bigint, $2, $3, 'hzl', 'full', 'card', $4, 5000, 500, 'captured', now(), $5) returning id`,
-          [op, u, biz, pi, `evt-${e}`]);
-      };
-      const liqDe = (fid) => q1(`select id::text, status as st, hold_kind as hk, transfer_id as tr, last_error as le from event_settlements where event_date_id = $1::bigint`, [fid]);
-      const liquidarHasta = async (fid, st) => { await LQ.crearLiquidaciones(); for (let i = 0; i < 5; i++) { await LQ.liquidar(); if ((await liqDe(fid))?.st === st) return; } };
-      const transfDe = async (e) => Number((await q1(`select count(*)::int as n from sim_transfers where transfer_group = $1`, [`evt-${e}`])).n);
-      // (i) Cobro simulado y cuenta real; (ii) cobro real y cuenta simulada.
-      for (const [que, acct, pi] of [['cobro simulado, cuenta real', (id) => `acct_1Mc${id.replace(/-/g, '')}`, `pi_sim_mc_${hex()}`], ['cobro real, cuenta simulada', (id) => `acct_sim_${id}`, `pi_3Mc${hex()}`]]) {
-        const biz = await organizador(acct), X = await fecha(biz, pi), s0 = stripes.length, a0 = avisadosNeg.length;
-        await liquidarHasta(X.fid, 'held');
-        const L = await liqDe(X.fid);
-        ok(L?.st === 'held' && L.hk === 'modo' && !L.tr && stripes.length === s0 && await transfDe(X.e) === 0, `(${que}) liquidar la deja retenida por «modo», sin transferir (${L?.st}/${L?.hk})`);
-        ok(!avisadosNeg.slice(a0).some((x) => x[0] === biz), 'y el organizador no recibe un aviso que no puede arreglar');
-        const panel = (await LQ.liquidacionesPanel(biz, null)).filas.find((x) => x.fecha === X.fid);
-        ok(panel?.st === 'retenida' && /modos de prueba distintos/.test(panel?.motivo?.es ?? '') && /different test modes/.test(panel?.motivo?.en ?? ''), `en su panel, su motivo propio ES/EN (${panel?.motivo?.es})`);
-        const au = await q1(`select after->>'motivo' as m from audit_entries where action = 'evento.liquidacion.retener' and target_kind = 'event_settlement' and target_id = $1 order by id desc limit 1`, [L.id]);
-        ok(/modos de prueba distintos/.test(au?.m ?? ''), 'con su auditoría');
-        let base = '';
-        try { await D.db().query(`update event_settlements set status = 'pending', hold_kind = null where id = $1::bigint`, [L.id]); await D.db().query(`update event_settlements set status = 'paying' where id = $1::bigint`, [L.id]); }
-        catch (e) { base = String(e.message); }
-        if (!base) base = 'pasó';
-        if ((await liqDe(X.fid)).st === 'pending') await D.db().query(`update event_settlements set status = 'held', hold_kind = 'modo' where id = $1::bigint and status = 'pending'`, [L.id]);
-        ok(/evt_liq_modo/.test(base), `la base tampoco la deja pasar a 'paying' (${base.slice(0, 70)})`);
-      }
-      // (iii) En camino y nunca mandada, y un cobro del otro lado llega después (o venía de antes de 0318): pagarUna no transfiere; vuelve a retenida «modo».
-      {
-        const biz = await organizador((id) => `acct_sim_${id}`), X = await fecha(biz, `pi_sim_mc_${hex()}`);
-        await LQ.crearLiquidaciones();
-        const L0 = await liqDe(X.fid);
-        await D.db().query(`update event_settlements set status = 'paying' where id = $1::bigint and status = 'pending'`, [L0.id]);
-        ok((await liqDe(X.fid)).st === 'paying', 'una del mismo lado pasa a «en camino»');
-        await cobroBoletos(biz, X.u, X.e, X.fid, `pi_3McTarde${hex()}`);
-        const s0 = stripes.length, a0 = avisadosNeg.length;
-        const r = await LQ.pagarUna(L0.id);
-        const L = await liqDe(X.fid);
-        ok(r === false && L.st === 'held' && L.hk === 'modo' && !L.tr && stripes.length === s0 && await transfDe(X.e) === 0, `pagarUna no transfiere: vuelve a retenida por «modo» (${L.st}/${L.hk}/${L.le})`);
-        const au = await q1(`select after->>'origen' as o from audit_entries where action = 'evento.liquidacion.retener' and target_id = $1 order by id desc limit 1`, [L0.id]);
-        ok(au?.o === 'antes de transferir' && !avisadosNeg.slice(a0).some((x) => x[0] === biz), 'con su auditoría y sin aviso al organizador');
-      }
-      // (iv) Si aun así la pasarela dice «modo»: no transfiere, sigue en camino con su intento y su auditoría (sistema).
-      {
-        const LQm = cargar('apps/web/lib/evt-liquidacion.ts', { './config': { cfgSql: (k) => (k === 'evt_ajuste_dias' ? '7' : `cfg_int('${k}')`), valor: async () => 2 }, './db': D, './evt-comun': evtComun,
-          './pagos/pasarela': { ...SB, pasarela: { ...SB.pasarela, transferir: async () => ({ ok: false, codigo: 'modo' }) } }, './cobros': C, './dinero-alertas': alertas, './avisos': avisos, './consulta-pasarela': {} });
-        const biz = await organizador((id) => `acct_sim_${id}`), X = await fecha(biz, `pi_sim_mc_${hex()}`);
-        await LQm.crearLiquidaciones();
-        const L0 = await liqDe(X.fid);
-        await D.db().query(`update event_settlements set status = 'paying' where id = $1::bigint and status = 'pending'`, [L0.id]);
-        const r = await LQm.pagarUna(L0.id);
-        const L = await liqDe(X.fid);
-        const au = await q1(`select after->>'origen' as o, after->>'motivo' as m from audit_entries where action = 'evento.liquidacion.frenada' and target_id = $1 order by id desc limit 1`, [L0.id]);
-        ok(r === false && L.st === 'paying' && L.le === 'modo' && !L.tr && au?.o === 'la pasarela' && /modos de prueba distintos/.test(au.m ?? ''), `(iv) la pasarela dice «modo»: no transfiere y queda auditado (${L.st}/${L.le}/${au?.o})`);
-      }
+      // 9 dic (revisión) · Toda la sección en UNA transacción que se deshace al final (como la 6): no deja fechas retenidas «modo» en la base (tumbaban la
+      // lista del admin de evt6e). La base, la pasarela, los cobros y las alertas de aquí van por esa conexión.
+      const { Client } = require(require('path').join(ENT.RAIZ, 'apps/web/node_modules/pg'));
+      const CX = new Client({ connectionString: ENT.DBURL });
+      await CX.connect();
+      await CX.query('begin');
+      try {
+        let sp = 0, cola = Promise.resolve();
+        const conSp = async (f) => { const n = `s${++sp}`; await CX.query(`savepoint ${n}`); try { const r = await f(); await CX.query(`release savepoint ${n}`); return r; } catch (e) { await CX.query(`rollback to savepoint ${n}`); throw e; } };
+        const enFila = (f) => { const p = cola.then(f); cola = p.catch(() => {}); return p; };
+        const suelta = (...a) => enFila(() => conSp(() => CX.query(...a)));
+        const B = { db: () => ({ query: suelta }), tx: (f) => enFila(() => conSp(() => f(CX))) };
+        const D = B, q1 = async (t, v = []) => (await suelta(t, v)).rows[0];
+        const SB = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': B, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': llaves,
+          './stripe': { ErrorStripe, stripe: stripeFalso, stripeArchivo: async () => { stripes.push(['archivo']); throw new ErrorStripe('red'); } },
+          '../tiendas/revision': { pagoBloqueado: async () => null } });
+        const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': B, './avisos': avisos });
+        const C = cargar('apps/web/lib/cobros.ts', { './db': B, './pagos/pasarela': SB, './vista-equipo': { soloLectura: () => false }, './avisos': avisos,
+          './dinero-alertas': alertas, './consulta-pasarela': {}, './devolucion-consulta': {} });
+        const organizadorVerificado = (biz) => q1(`insert into event_organizers (business_id, city_id, verified_at) values ($1, 'hzl', now()) on conflict (business_id) do update set verified_at = now(), blocked_at = null returning business_id`, [biz]);
+        const LQ = cargar('apps/web/lib/evt-liquidacion.ts', { './config': { cfgSql: (k) => (k === 'evt_ajuste_dias' ? '7' : `cfg_int('${k}')`), valor: async () => 2 }, './db': D, './evt-comun': evtComun,
+          './pagos/pasarela': SB, './cobros': C, './dinero-alertas': alertas, './avisos': avisos, './consulta-pasarela': {} });
+        // Un organizador con su cuenta, y una fecha que terminó hace 12 días con un cobro de boletos capturado (pi).
+        const organizador = async (acct) => {
+          const id = (await q1(`insert into businesses (id, city_id, category_id, name, status) values ($1, 'hzl', 'NEG-BELL', 'Prueba mc martes', 'active') returning id`, [`mcl-${hex().slice(0, 8)}`])).id;
+          await q1(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, requirements, bank_last4, simulated) values ($1, $2, 'enabled', true, true, '[]'::jsonb, '4321', $3) returning business_id`,
+            [id, acct(id), acct(id).startsWith('acct_sim_')]);
+          await organizadorVerificado(id);
+          return id;
+        };
+        const fecha = async (biz, pi) => {
+          const u = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Prueba', 'Martes') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1)])).id;
+          const e = (await q1(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at) values ($1, 'hzl', $2, 'noche', '{"es":"Prueba mc","en":"Test mc"}'::jsonb, current_date - 12, 1200, 1320, 'tickets', 'live', now()) returning id::text`, [`pmc-${hex()}`, biz])).id;
+          const fid = (await q1(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date) values ($1::bigint, 'hzl', now() - interval '12 days', now() - interval '12 days' + interval '2 hours', now() - interval '12 days' - interval '1 hour', current_date - 12) returning id::text`, [e])).id;
+          await cobroBoletos(biz, u, e, fid, pi);
+          return { e, fid, u };
+        };
+        const cobroBoletos = async (biz, u, e, fid, pi) => {
+          const op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, pay_mode, client_key, status, total_cents, subtotal_cents, details) values ($1, 'tickets', 'hzl', $2, $3, 'app', gen_random_uuid(), 'confirmed', 5000, 5000, jsonb_build_object('event_date_id', $4::bigint, 'event_id', $5::bigint)) returning id::text`,
+            [`B-mc${hex().slice(0, 8)}`, biz, u, fid, e])).id;
+          await q1(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, fee_cents, status, captured_at, transfer_group) values ($1::bigint, $2, $3, 'hzl', 'full', 'card', $4, 5000, 500, 'captured', now(), $5) returning id`,
+            [op, u, biz, pi, `evt-${e}`]);
+        };
+        const liqDe = (fid) => q1(`select id::text, status as st, hold_kind as hk, transfer_id as tr, last_error as le from event_settlements where event_date_id = $1::bigint`, [fid]);
+        const liquidarHasta = async (fid, st) => { await LQ.crearLiquidaciones(); for (let i = 0; i < 5; i++) { await LQ.liquidar(); if ((await liqDe(fid))?.st === st) return; } };
+        const transfDe = async (e) => Number((await q1(`select count(*)::int as n from sim_transfers where transfer_group = $1`, [`evt-${e}`])).n);
+        // (i) Cobro simulado y cuenta real; (ii) cobro real y cuenta simulada.
+        for (const [que, acct, pi] of [['cobro simulado, cuenta real', (id) => `acct_1Mc${id.replace(/-/g, '')}`, `pi_sim_mc_${hex()}`], ['cobro real, cuenta simulada', (id) => `acct_sim_${id}`, `pi_3Mc${hex()}`]]) {
+          const biz = await organizador(acct), X = await fecha(biz, pi), s0 = stripes.length, a0 = avisadosNeg.length;
+          await liquidarHasta(X.fid, 'held');
+          const L = await liqDe(X.fid);
+          ok(L?.st === 'held' && L.hk === 'modo' && !L.tr && stripes.length === s0 && await transfDe(X.e) === 0, `(${que}) liquidar la deja retenida por «modo», sin transferir (${L?.st}/${L?.hk})`);
+          ok(!avisadosNeg.slice(a0).some((x) => x[0] === biz), 'y el organizador no recibe un aviso que no puede arreglar');
+          const panel = (await LQ.liquidacionesPanel(biz, null)).filas.find((x) => x.fecha === X.fid);
+          ok(panel?.st === 'retenida' && /modos de prueba distintos/.test(panel?.motivo?.es ?? '') && /different test modes/.test(panel?.motivo?.en ?? ''), `en su panel, su motivo propio ES/EN (${panel?.motivo?.es})`);
+          const au = await q1(`select after->>'motivo' as m from audit_entries where action = 'evento.liquidacion.retener' and target_kind = 'event_settlement' and target_id = $1 order by id desc limit 1`, [L.id]);
+          ok(/modos de prueba distintos/.test(au?.m ?? ''), 'con su auditoría');
+          let base = '';
+          try { await D.db().query(`update event_settlements set status = 'pending', hold_kind = null where id = $1::bigint`, [L.id]); await D.db().query(`update event_settlements set status = 'paying' where id = $1::bigint`, [L.id]); }
+          catch (e) { base = String(e.message); }
+          if (!base) base = 'pasó';
+          if ((await liqDe(X.fid)).st === 'pending') await D.db().query(`update event_settlements set status = 'held', hold_kind = 'modo' where id = $1::bigint and status = 'pending'`, [L.id]);
+          ok(/evt_liq_modo/.test(base), `la base tampoco la deja pasar a 'paying' (${base.slice(0, 70)})`);
+        }
+        // (iii) En camino y nunca mandada, y un cobro del otro lado llega después (o venía de antes de 0318): pagarUna no transfiere; vuelve a retenida «modo».
+        {
+          const biz = await organizador((id) => `acct_sim_${id}`), X = await fecha(biz, `pi_sim_mc_${hex()}`);
+          await LQ.crearLiquidaciones();
+          const L0 = await liqDe(X.fid);
+          await D.db().query(`update event_settlements set status = 'paying' where id = $1::bigint and status = 'pending'`, [L0.id]);
+          ok((await liqDe(X.fid)).st === 'paying', 'una del mismo lado pasa a «en camino»');
+          await cobroBoletos(biz, X.u, X.e, X.fid, `pi_3McTarde${hex()}`);
+          const s0 = stripes.length, a0 = avisadosNeg.length;
+          const r = await LQ.pagarUna(L0.id);
+          const L = await liqDe(X.fid);
+          ok(r === false && L.st === 'held' && L.hk === 'modo' && !L.tr && stripes.length === s0 && await transfDe(X.e) === 0, `pagarUna no transfiere: vuelve a retenida por «modo» (${L.st}/${L.hk}/${L.le})`);
+          const au = await q1(`select after->>'origen' as o from audit_entries where action = 'evento.liquidacion.retener' and target_id = $1 order by id desc limit 1`, [L0.id]);
+          ok(au?.o === 'antes de transferir' && !avisadosNeg.slice(a0).some((x) => x[0] === biz), 'con su auditoría y sin aviso al organizador');
+        }
+        // (iv) Si aun así la pasarela dice «modo»: no transfiere, sigue en camino con su intento y su auditoría (sistema).
+        {
+          const LQm = cargar('apps/web/lib/evt-liquidacion.ts', { './config': { cfgSql: (k) => (k === 'evt_ajuste_dias' ? '7' : `cfg_int('${k}')`), valor: async () => 2 }, './db': D, './evt-comun': evtComun,
+            './pagos/pasarela': { ...SB, pasarela: { ...SB.pasarela, transferir: async () => ({ ok: false, codigo: 'modo' }) } }, './cobros': C, './dinero-alertas': alertas, './avisos': avisos, './consulta-pasarela': {} });
+          const biz = await organizador((id) => `acct_sim_${id}`), X = await fecha(biz, `pi_sim_mc_${hex()}`);
+          await LQm.crearLiquidaciones();
+          const L0 = await liqDe(X.fid);
+          await D.db().query(`update event_settlements set status = 'paying' where id = $1::bigint and status = 'pending'`, [L0.id]);
+          const r = await LQm.pagarUna(L0.id);
+          const L = await liqDe(X.fid);
+          const au = await q1(`select after->>'origen' as o, after->>'motivo' as m from audit_entries where action = 'evento.liquidacion.frenada' and target_id = $1 order by id desc limit 1`, [L0.id]);
+          ok(r === false && L.st === 'paying' && L.le === 'modo' && !L.tr && au?.o === 'la pasarela' && /modos de prueba distintos/.test(au.m ?? ''), `(iv) la pasarela dice «modo»: no transfiere y queda auditado (${L.st}/${L.le}/${au?.o})`);
+        }
+      } finally { await CX.query('rollback').catch(() => {}); await CX.end().catch(() => {}); }
     }
 
     ok(redes.length === 0, `ninguna llamada de red (${redes.length})`);
