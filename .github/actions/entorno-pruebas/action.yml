@@ -92,6 +92,9 @@ runs:
       run: |
         . "$RUNNER_TEMP/reintenta.sh"
         reintenta 300 sudo apt-get update -qq
+        # 9 dic (CI 48320827751 y 48325946050) · El espejo de Ubuntu a veces deja un índice sin bajar y apt-get update sale en 0 igual
+        # («Unable to locate package ffmpeg» / «age» en una de 44 máquinas): si ffmpeg no tiene candidato, se vuelve a pedir el índice.
+        for i in 1 2 3; do apt-cache policy ffmpeg | grep -q 'Candidate: [0-9]' && break; echo "::warning::el índice de apt llegó incompleto (sin ffmpeg): se pide otra vez ($i)"; sleep 10; reintenta 300 sudo apt-get update -qq; done
         reintenta 420 bash "$RUNNER_TEMP/instala.sh" psmisc ffmpeg > /dev/null  # C-001: ffmpeg para el servicio de video propio (vid001 lo levanta en :8791)
         reintenta 300 npm ci --ignore-scripts --prefix pruebas/herramientas > /dev/null
         (cd pruebas/herramientas && reintenta 600 npx playwright install --with-deps ${{ inputs.navegadores }} > "$RUNNER_TEMP/playwright.log") || { echo "--- Playwright no terminó de instalar; lo último que dijo:"; tail -n 30 "$RUNNER_TEMP/playwright.log"; exit 1; }

@@ -213,6 +213,9 @@ jobs:
           # La imagen del CI es un Ubuntu nuevo sin postgresql-16 en sus listas: se agrega el repositorio oficial de PostgreSQL (PGDG), que trae el 16
           # (el de producción, infra/produccion/base) y su pgbackrest.
           sudo apt-get update -q >/dev/null && sudo apt-get install -y -q postgresql-common >/dev/null && sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          # 9 dic (CI 48320827751) · «Unable to locate package age»: el espejo dejó un índice sin bajar y apt-get update salió en 0 igual. Si age no
+          # tiene candidato, se vuelve a pedir el índice (hasta tres veces).
+          for i in 1 2 3; do apt-cache policy age | grep -q 'Candidate: [0-9]' && break; echo "::warning::el índice de apt llegó incompleto (sin age): se pide otra vez ($i)"; sleep 10; sudo apt-get update -q >/dev/null; done
           sudo apt-get install -y -q age shellcheck pgbackrest postgresql-16 >/dev/null
           echo "pgbackrest: $(command -v pgbackrest || echo falta) · Postgres 16: $(test -x /usr/lib/postgresql/16/bin/initdb && echo sí || echo falta)"
           sudo -E env "PATH=$PATH" CI=true bash pruebas/infra/correr.sh
