@@ -894,6 +894,9 @@ export async function ejecutarPago(id: string): Promise<void> {
        from driver_payouts where id = $1::bigint and status = 'created'`, [id, HORAS_LLAVE_STRIPE])).rows[0];
   if (!p) return;
   const A = await import("./dinero-alertas");
+  // 9 dic (revisión de modo por cuenta) · Antes de anotar que se manda (sent_at): si el saldo de ESTE pago viene de cobros del otro lado que su cuenta, no
+  // se manda nada y queda «creado» sin enviar (nunca entra al camino de la llave vieja ni a resolverPago).
+  if (!p.vieja && !p.tr && (await saldoDelOtroLado(id, p.u, p.acct))) return frenarPorModo(id, p);
   const marca = p.vieja ? { rowCount: 0 } : await db().query(
     `update driver_payouts set sent_at = coalesce(sent_at, now()), gateway_ref = coalesce(gateway_ref, 'driver_payouts:' || id)
       where id = $1::bigint and status = 'created' and (sent_at is null or coalesce(key_from, sent_at) > now() - make_interval(hours => $2::int))`, [id, HORAS_LLAVE_STRIPE]);
@@ -913,21 +916,21 @@ export async function ejecutarPago(id: string): Promise<void> {
       if (f.rowCount) await pagoFallido(id);
       return;
     }
+    // 9 dic (modo por cuenta) · La pasarela lo rechazó por «modo» (la cuenta cambió de lado después del freno): el intento y su auditoría (sistema), juntos.
+    if (c === "modo") await anotarModoPasarela(id, p);
     // Sin saldo: la llave vuelve a valer una vez por hora (la base lo comprueba: driver_payouts_antes).
-    await db().query(`update driver_payouts set attempts = least(attempts + 1, 50), failure_code = $2,
+    else await db().query(`update driver_payouts set attempts = least(attempts + 1, 50), failure_code = $2,
                               key_n = case when $3 and coalesce(failure_code, '') = $2 and coalesce(key_from, sent_at) <= now() - interval '1 hour' then key_n + 1 else key_n end,
                               key_from = case when $3 and coalesce(failure_code, '') = $2 and coalesce(key_from, sent_at) <= now() - interval '1 hour' then now() else key_from end
                         where id = $1::bigint and status = 'created'`, [id, c, SIN_SALDO.has(c)]);
-    if (p.intentos + 1 >= 5) await A.alertar("transfer_stuck", `driver_payouts:${id}`, { monto: p.monto, ciudad: p.ciudad, detalle: {
+    if (p.intentos + 1 >= 5) await A.alertar("transfer_stuck", `driver_payouts:${id}`, { monto: p.monto, ciudad: p.ciudad, detalle: c === "modo" ? {
+      es: `El pago ${id} a un repartidor no sale: ${MODO_PAGO.es}. Solo pasa en el sandbox; el dinero sigue apartado de su saldo.`,
+      en: `Payout ${id} to a driver is not going through: ${MODO_PAGO.en}. It only happens in the sandbox; the money stays set aside from their balance.` } : {
       es: `El pago ${id} a un repartidor no sale (${c}). El barrido lo sigue intentando; el dinero sigue apartado de su saldo.`,
       en: `Payout ${id} to a driver is not going through (${c}). The sweep keeps trying; the money stays set aside from their balance.` } }).catch(() => undefined);
   };
   let tr = p.tr;
   if (!tr) {
-    // 9 dic (revisión de modo por cuenta) · Los cobros de sus tramos son de la plataforma y su pago sale de ese saldo: si alguno de los que llevó es del otro
-    // lado que su cuenta (cobro simulado y cuenta real de Stripe, o al revés: solo en el sandbox con la clave de prueba), no se manda. Sigue «creado»
-    // (el dinero apartado de su saldo) y a los 5 intentos queda la alerta para el equipo de dinero. Nunca una transferencia desde un saldo que no lo recibió.
-    if ((await db().query(`select 1 from leg_charges c where c.driver_user = $1::uuid and c.captured_at is not null and c.simulated <> (left($2::text, 9) = 'acct_sim_') limit 1`, [p.u, p.acct])).rowCount) return falla("modo");
     const t = await pasarela.transferir({ centavos: p.monto, destino: p.acct, grupo: `drvpago-${id}`, idem: llaveDe(`drvpay-${id}`, p.kn), meta });
     if (!t.ok || !t.id) return falla(t.codigo ?? "transferencia");
     // 9w-12o2 · Con la hora de Stripe (su «created»), en la misma sentencia: la conciliación cuenta ese día (la base no la deja escribir después).
@@ -937,6 +940,48 @@ export async function ejecutarPago(id: string): Promise<void> {
   const po = await pasarela.pagarCuentaRepartidor({ cuenta: p.acct, centavos: p.monto, instante: p.kind === "instant", idem: llaveDe(`drvpo-${id}`, p.kn), meta });
   if (!po.ok) return falla(po.codigo);
   await adoptarPayout(id, p, { id: po.id, estado: po.estado, llega: po.llega });
+}
+/* 9 dic (revisión de modo por cuenta) · Los cobros de los tramos son de la plataforma y el pago al repartidor sale de ese saldo. En el sandbox con la clave
+   de prueba conviven los dos lados: un cobro simulado no puso dinero en el saldo de prueba de Stripe, ni uno de Stripe en el simulador. ¿El saldo de ESTE
+   pago trae algún cobro del otro lado que su cuenta? Los cobros de ESTE pago: los asientos de cobro (con su cobro) entre el asiento del pago anterior que
+   no falló (o el principio) y el asiento de este (driver_payouts_despues lo escribe al nacer el pago, con su llave «pago:<id>»). Por el orden de los
+   asientos y no por la hora: dos cosas en la misma transacción tienen la misma hora. Los devueltos enteros al cliente no cuentan (no dejaron dinero).
+   En producción todo es real: nunca. */
+async function saldoDelOtroLado(id: string, u: string, acct: string | null): Promise<boolean> {
+  if (!acct) return false;
+  return !!(await db().query(
+    `with este as (select l.id from driver_ledger l where l.idempotency_key = 'pago:' || $1::bigint::text),
+          antes as (select max(l.id) as t from driver_payouts x join driver_ledger l on l.idempotency_key = 'pago:' || x.id::text, este
+                     where x.user_id = $2::uuid and x.id < $1::bigint and x.status not in ('failed', 'reversed') and l.id < este.id)
+     select 1 from driver_ledger l join leg_charges c on c.id = l.charge_id, este, antes
+      where l.user_id = $2::uuid and l.kind in ('delivery_pay', 'tip', 'return_pay', 'cancel_pay') and l.id < este.id and l.id > coalesce(antes.t, 0)
+        and c.status <> 'refunded' and c.simulated <> (left($3::text, 9) = 'acct_sim_')
+      limit 1`, [id, u, acct])).rowCount;
+}
+/* 9 dic (modo por cuenta) · El «no» de la pasarela por «modo»: queda «creado» con su intento y su auditoría (sistema) en una transacción. */
+async function anotarModoPasarela(id: string, p: { monto: number; ciudad: string }): Promise<void> {
+  await tx(async (c) => {
+    const u = await c.query(`update driver_payouts set attempts = least(attempts + 1, 50), failure_code = 'modo' where id = $1::bigint and status = 'created'`, [id]);
+    if (u.rowCount) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason) values ('system', null, 'repartidor.pago_frenado', 'driver_payout', $1, $2, $3::jsonb, $4)`,
+      [id, p.ciudad, JSON.stringify({ monto: usd(p.monto), codigo: "modo", origen: "la pasarela" }), `No se manda: ${MODO_PAGO.es}.`]);
+  });
+}
+const MODO_PAGO: Bi = {
+  es: "el dinero de sus viajes se cobró de un lado (simulador o Stripe de prueba) y su cuenta de pagos es del otro: no se manda desde un saldo que no recibió ese dinero",
+  en: "the money for their trips was charged on one side (simulator or Stripe test) and their payout account is on the other: it is not sent from a balance that never received that money",
+};
+/* El pago queda «creado» sin enviar (el dinero sigue apartado de su saldo), con su intento, su auditoría (sistema) y, a los 5 intentos, la alerta en palabras. */
+async function frenarPorModo(id: string, p: { u: string; monto: number; ciudad: string; intentos: number }): Promise<void> {
+  const ok = await tx(async (c) => {
+    const u = await c.query(`update driver_payouts set attempts = least(attempts + 1, 50), failure_code = 'modo' where id = $1::bigint and status = 'created' and sent_at is null`, [id]);
+    if (!u.rowCount) return false;
+    await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason) values ('system', null, 'repartidor.pago_frenado', 'driver_payout', $1, $2, $3::jsonb, $4)`,
+      [id, p.ciudad, JSON.stringify({ monto: usd(p.monto), codigo: "modo" }), `No se manda: ${MODO_PAGO.es}.`]);
+    return true;
+  });
+  if (ok && p.intentos + 1 >= 5) await (await import("./dinero-alertas")).alertar("transfer_stuck", `driver_payouts:${id}`, { monto: p.monto, ciudad: p.ciudad, detalle: {
+    es: `El pago ${id} a un repartidor no sale: ${MODO_PAGO.es}. Sigue creado y sin enviar; el dinero sigue apartado de su saldo. Pasa solo en el sandbox (con la clave de prueba de Stripe).`,
+    en: `Payout ${id} to a driver is not going out: ${MODO_PAGO.en}. It stays created and unsent; the money stays set aside from their balance. It only happens in the sandbox (with the Stripe test key).` } }).catch(() => undefined);
 }
 /* Los «no» de Stripe que se pueden reintentar con otra llave pasada una hora (no hay saldo todavía). */
 const SIN_SALDO = new Set(["balance_insufficient", "insufficient_funds"]);

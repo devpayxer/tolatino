@@ -32868,6 +32868,7 @@ const guardianes = {
             if (ent === "produccion" && simSql) out.push(donde + ": en producción tocó el simulador (" + simSql + " consulta(s) a tablas sim_)");
             if (s === "inversa" && PAREJA.has(n) && aStripe) out.push(donde + ": una cuenta simulada llevó la tarjeta real a Stripe (" + aStripe + " llamada(s))");
             if ((s === "mezcla" || s === "inversa") && PAREJA.has(n) && res && res.ok) out.push(donde + ": la tarjeta y la cuenta son de lados distintos y el cobro pasó (debe rechazarse con «modo»)");
+            if (s === "inversa" && ent === "pruebas" && !clave && PAREJA.has(n) && res && res.mensaje && res.mensaje.es === P.mezcla.es) out.push(donde + ": en el sandbox sin clave una tarjeta real dice el rechazo de siempre («no es de prueba»), no el de la mezcla");
             if (s === "mezcla" || s === "inversa") continue; // con ids de los dos lados solo vale lo de arriba: nada simulado a Stripe, nada del simulador en producción
             if (dinero === "ambos") {
               if (ent === "pruebas" && !simSql) out.push(donde + ": fuera de producción no preguntó al simulador");
@@ -32912,18 +32913,36 @@ const guardianes = {
     }
     // 9 dic (revisión) · La pareja cobro de la plataforma → transferencia, siempre del mismo lado.
     const BO = "apps/web/lib/boletos.ts", EL = "apps/web/lib/evt-liquidacion.ts", RD = "apps/web/lib/repartidor-dinero.ts";
-    const pb = cuerpoFn(readFileSync(BO, "utf8"), "pagarBoletos"), iM = pb.search(/if \(!pasarela\.mismoLado\(pm, v\.cuenta\)\) throw no\(`\$\{pasarela\.mezcla\.es\}[^`]*`, `\$\{pasarela\.mezcla\.en\}[^`]*`, \{ tarjeta: true, codigo: "modo" \}\);/), iR = pb.indexOf("pasarela.retenerPlataforma(");
-    if (iM < 0 || iR < 0 || iM > iR) falla(G, BO, 0, "pagarBoletos: antes de retener, la tarjeta tiene que ser del lado de la cuenta del organizador (pasarela.mismoLado(pm, v.cuenta), código «modo»): si no, la liquidación transfiere desde un saldo que no recibió el dinero");
-    const el = readFileSync(EL, "utf8");
-    if (!/const COBRO_DEL_OTRO_LADO = \(fecha: string, cuenta: string\) => `exists \(select 1 from operations o join payments p on p\.operation_id = o\.id and p\.kind = 'full' and p\.transfer_group is not null\s+where o\.kind = 'tickets' and \(o\.details->>'event_date_id'\)::bigint = \$\{fecha\} and p\.status in \('captured', 'partially_refunded', 'refunded'\)\s+and \(left\(p\.stripe_payment_intent, 7\) = 'pi_sim_'\) <> \(left\(\$\{cuenta\}, 9\) = 'acct_sim_'\)\)`;/.test(el))
-      falla(G, EL, 0, "COBRO_DEL_OTRO_LADO: ¿algún cobro de boletos de la fecha es del otro lado que la cuenta que recibe? (pi_sim_ frente a acct_sim_)");
-    if (!/a\.payouts_enabled and not a\.payouts_paused\s+and not \$\{COBRO_DEL_OTRO_LADO\("s\.event_date_id", "a\.stripe_account_id"\)\}\) as acc,/.test(cuerpoFn(el, "liquidar")))
-      falla(G, EL, 0, "liquidar: una liquidación con cobros del otro lado que la cuenta del organizador no pasa a pagarse (queda retenida por «cuenta»)");
-    const pu = cuerpoFn(el, "pagarUna"), iO = pu.indexOf('COBRO_DEL_OTRO_LADO("$1::bigint", "$2::text")'), iT = pu.indexOf("pasarela.transferir(");
-    if (iO < 0 || iT < 0 || iO > iT || !/last_error = 'modo'/.test(pu.slice(iO, iT))) falla(G, EL, 0, "pagarUna: antes de transferir, ningún cobro de la fecha del otro lado que la cuenta (si no, no se manda y queda last_error «modo»)");
-    const rd = readFileSync(RD, "utf8"), ep = cuerpoFn(rd, "ejecutarPago"), iL = ep.search(/select 1 from leg_charges c where c\.driver_user = \$1::uuid and c\.captured_at is not null and c\.simulated <> \(left\(\$2::text, 9\) = 'acct_sim_'\) limit 1`, \[p\.u, p\.acct\]\)\)\.rowCount\) return falla\("modo"\);/), iP = ep.indexOf("pasarela.transferir(");
-    if (iL < 0 || iP < 0 || iL > iP) falla(G, RD, 0, "ejecutarPago: el pago al repartidor no sale si algún cobro de sus tramos es del otro lado que su cuenta (falla «modo», sigue creado)");
+    const pb = cuerpoFn(readFileSync(BO, "utf8"), "pagarBoletos"), iM = pb.search(/if \(pasarela\.modoDe\(pm\) !== "apagado" && !pasarela\.mismoLado\(pm, v\.cuenta\)\) throw no\(`\$\{pasarela\.mezcla\.es\}[^`]*`, `\$\{pasarela\.mezcla\.en\}[^`]*`, \{ tarjeta: true, codigo: "modo" \}\);/), iR = pb.indexOf("pasarela.retenerPlataforma(");
+    if (iM < 0 || iR < 0 || iM > iR) falla(G, BO, 0, "pagarBoletos: antes de retener, la tarjeta tiene que ser del lado de la cuenta del organizador (pasarela.mismoLado(pm, v.cuenta), código «modo»; una tarjeta sin lado aquí sigue a la pasarela, que la rechaza como siempre)");
+    const el = readFileSync(EL, "utf8"), lq = cuerpoFn(el, "liquidar");
+    if (!/exists \(select 1 from stripe_accounts a where a\.business_id = s\.business_id and evt_liq_otro_lado\(s\.event_date_id, a\.stripe_account_id\)\) as modo,/.test(lq)
+        || (lq.match(/when x\.fall > 0 then 'devolucion' when x\.modo then 'modo' when not x\.acc then 'cuenta' end/g) ?? []).length !== 2 || !/\(s\.hold_kind in \('disputa', 'cuenta', 'devolucion'\) or s\.hold_kind = 'modo'\)/.test(lq) || !/x\.fall = 0 and x\.acc and not x\.modo and/.test(lq)
+        || !/const hold = [^;]*s\.modo \? "modo" : !s\.acc \? "cuenta" : null;/.test(lq) || !/evt_liq_otro_lado\(e\.event_date_id, a\.stripe_account_id\)\) as x from event_settlements e where e\.id = \$1::bigint`, \[s\.id\]\)\)\.rows\[0\]\?\.x\) \{\s+modo = true;\s+return false;\s+\}\s+const u = await c\.query\(`update event_settlements set status = 'paying'/.test(lq) || !/if \(modo\) \{ await retenerAuto\(s\.id, "modo"\); retenidas\+\+; return; \}/.test(lq))
+      falla(G, EL, 0, "liquidar: una fecha con cobros del otro lado que la cuenta del organizador queda retenida por «modo» (evt_liq_otro_lado), sale sola, y la carrera con la base (evt_liq_modo) también la retiene");
+    const ra = cuerpoFn(el, "retenerAuto"), iSin = ra.indexOf('if (hold === "modo") return;'), iAv = ra.indexOf("avisarNegocio(");
+    if (iSin < 0 || iAv < 0 || iSin > iAv || !/modo: \{ es: "[^"]+", en: "[^"]+" \}/.test(el)) falla(G, EL, 0, "retenerAuto: «modo» tiene su motivo ES/EN y no le avisa al organizador (no lo puede arreglar)");
+    const pu = cuerpoFn(el, "pagarUna"), iO = pu.search(/if \(s\.nueva && s\.net > 0\) \{\s+const vuelta = await tx\(async \(c\) => \{\s+if \(!\(await c\.query<\{ x: boolean \}>\(`select evt_liq_otro_lado\(\$1::bigint, \$2::text\) as x`/), iV = pu.indexOf("if (s.vieja && s.net > 0) return pagarVieja(s);"), iT = pu.indexOf("pasarela.transferir(");
+    if (iO < 0 || iV < 0 || iT < 0 || iO > iV || iO > iT || !/status = 'held', hold_kind = 'modo'[^`]*where id = \$1::bigint and status = 'paying' and sent_at is null and transfer_id is null`/.test(pu.slice(iO, iV)) || !/await auditar\(c, \{ actor: null, action: "evento\.liquidacion\.retener"/.test(pu.slice(iO, iV)))
+      falla(G, EL, 0, "pagarUna: una en camino nunca mandada con cobros del otro lado vuelve a retenida por «modo» con su auditoría, en una transacción, antes de la llave vieja y de transferir");
+    const ult = "packages/db/migrations", ma = ultimaFn("event_settlements_antes");
+    if (!/if evt_liq_otro_lado\(new\.event_date_id, a\.stripe_account_id\) then raise exception 'evt_liq_modo:/.test(ma) || !/if old\.status = 'paying' and new\.status = 'held' and new\.hold_kind = 'modo' then\s+if old\.sent_at is not null or old\.transfer_id is not null then raise exception/.test(ma))
+      falla(G, ult, 0, "event_settlements_antes (la última que la define): no pasa a 'paying' con cobros del otro lado (evt_liq_modo) y solo una nunca mandada vuelve a retenida por «modo»");
+    const rd = readFileSync(RD, "utf8"), ep = cuerpoFn(rd, "ejecutarPago"), iL = ep.indexOf("if (!p.vieja && !p.tr && (await saldoDelOtroLado(id, p.u, p.acct))) return frenarPorModo(id, p);"), iS = ep.indexOf("sent_at = coalesce(sent_at, now())"), iP = ep.indexOf("pasarela.transferir(");
+    if (iL < 0 || iS < 0 || iP < 0 || iL > iS || iL > iP) falla(G, RD, 0, "ejecutarPago: el freno por «modo» va ANTES de anotar que se manda (sent_at) y de transferir: el pago queda creado sin enviar");
+    const sl = cuerpoFn(rd, "saldoDelOtroLado"), fm = cuerpoFn(rd, "frenarPorModo");
+    if (!/l\.id < este\.id and l\.id > coalesce\(antes\.t, 0\)/.test(sl) || !/x\.status not in \('failed', 'reversed'\) and l\.id < este\.id/.test(sl) || !/c\.status <> 'refunded' and c\.simulated <> \(left\(\$3::text, 9\) = 'acct_sim_'\)/.test(sl))
+      falla(G, RD, 0, "saldoDelOtroLado: mira solo los cobros del saldo de ESTE pago (desde el pago anterior que salió hasta este) y no los devueltos enteros");
+    if (!/insert into audit_entries [^`]*'repartidor\.pago_frenado'/.test(fm) || !/where id = \$1::bigint and status = 'created' and sent_at is null/.test(fm) || !/alertar\("transfer_stuck"[^]*\$\{MODO_PAGO\.es\}[^]*\$\{MODO_PAGO\.en\}/.test(fm))
+      falla(G, RD, 0, "frenarPorModo: queda creado sin enviar, con su auditoría y la alerta que dice «modo» en palabras (ES/EN)");
     if (!/`tramo:\$\{x\.llave\}`, pasarela\.modoDe\(x\.pm\) === "simulador"/.test(cuerpoFn(rd, "retenerTramo"))) falla(G, RD, 0, "retenerTramo: el cobro del tramo anota su lado (simulated) por el de SU tarjeta");
+    // 9 dic (revisión 3) · Si aun así la pasarela dice «modo»: la auditoría (sistema) en los dos, y las alertas lo dicen en palabras.
+    if (!/if \(u\.rowCount && codigo === "modo"\) await auditar\(c, \{ actor: null, action: "evento\.liquidacion\.frenada"/.test(pu)) falla(G, EL, 0, "pagarUna: el «no» de la pasarela por «modo» deja su auditoría (evento.liquidacion.frenada) en la misma transacción que el intento");
+    if (!/s\.err === "modo"\s+\? `[^`]*lados distintos[^`]*`/.test(cuerpoFn(el, "alertaTransferenciaVieja")) || !/s\.err === "modo"\s+\? `[^`]*different sides[^`]*`/.test(cuerpoFn(el, "alertaTransferenciaVieja")))
+      falla(G, EL, 0, "alertaTransferenciaVieja: con «modo» la alerta transfer_stuck lo explica en palabras (ES/EN), no «sin respuesta de Stripe»");
+    const am = cuerpoFn(rd, "anotarModoPasarela");
+    if (!/if \(c === "modo"\) await anotarModoPasarela\(id, p\);/.test(ep) || !/await tx\(async \(c\) => \{\s+const u = await c\.query\(`update driver_payouts set attempts[^`]*`, \[id\]\);\s+if \(u\.rowCount\) await c\.query\(`insert into audit_entries [^`]*'repartidor\.pago_frenado'/.test(am) || !/detalle: c === "modo" \? \{\s+es: `[^`]*\$\{MODO_PAGO\.es\}[^`]*`,\s+en: `[^`]*\$\{MODO_PAGO\.en\}/.test(ep))
+      falla(G, RD, 0, "ejecutarPago: el «no» de la pasarela por «modo» deja su auditoría (repartidor.pago_frenado) y la alerta lo dice en palabras (ES/EN)");
   },
 
   /* 9 dic (conf3; confirmación completa 48298634315, barajada 8/8, dos veces) · pasarelaMentiraCompleta: una prueba que corre un barrido de TODA la base

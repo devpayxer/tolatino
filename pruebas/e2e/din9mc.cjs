@@ -33,6 +33,7 @@ const stripeFalso = async (metodo, ruta, cuerpo) => {
   stripes.push([metodo, ruta, cuerpo]);
   if (ruta === '/v1/payment_intents') return { id: `pi_3Mc${hex()}`, status: 'requires_capture', client_secret: 'x', payment_method: { card: { brand: 'visa', last4: '4242', fingerprint: 'f' } } };
   if (ruta === '/v1/accounts') return { id: `acct_1Mc${hex()}` };
+  if (ruta === '/v1/refunds') return { id: `re_Mc${hex()}`, status: 'succeeded', amount: cuerpo?.amount ?? 0 };
   if (ruta === '/v1/account_links') return { url: 'https://connect.stripe.com/setup/prueba' };
   if (/^\/v1\/payment_intents\/[^/]+\/capture$/.test(ruta)) return { status: 'succeeded', amount_received: cuerpo?.amount_to_capture ?? 0 };
   throw new ErrorStripe('red');
@@ -41,7 +42,10 @@ const llaves = { llaveYa: () => 'clave-de-prueba-de-mentira', llave: async () =>
 const pasarelaEn = (entorno) => cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: entorno }, '../llaves-proveedores': llaves,
   './stripe': { ErrorStripe, stripe: stripeFalso, stripeArchivo: async () => { stripes.push(['archivo']); throw new ErrorStripe('red'); } },
   '../tiendas/revision': { pagoBloqueado: async () => null } });
-const avisos = { avisar: async () => undefined, avisarMuchos: async () => undefined, avisarNegocio: async () => undefined };
+const avisadosNeg = [];
+const avisos = { avisar: async () => undefined, avisarMuchos: async () => undefined, avisarNegocio: async (biz, tpl, v) => { avisadosNeg.push([biz, tpl, v]); } };
+const organizadorVerificado = (biz) => q1(`insert into event_organizers (business_id, city_id, verified_at) values ($1, 'hzl', now()) on conflict (business_id) do update set verified_at = now(), blocked_at = null returning business_id`, [biz]);
+const evtComun = cargar('apps/web/lib/evt-comun.ts', {});
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos });
 const cobrosCon = (PS) => cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': PS, './vista-equipo': { soloLectura: () => false }, './avisos': avisos,
   './dinero-alertas': alertas, './consulta-pasarela': {}, './devolucion-consulta': {} });
@@ -162,7 +166,7 @@ const fila = async (pi) => q1(`select status, captured_cents::int as cap, refund
           await RD.asentarEntrega(leg);
           return { ok: true, cobro: r.cobro };
         };
-        const pagoDe = (id) => v1(`select status as st, failure_code as fc, transfer_id as tr from driver_payouts where id = $1::bigint`, [id]);
+        const pagoDe = (id) => v1(`select status as st, failure_code as fc, transfer_id as tr, sent_at is null as ns from driver_payouts where id = $1::bigint`, [id]);
         const transfDe = (id) => v1(`select count(*)::int as n from sim_transfers where transfer_group = $1`, [`drvpago-${id}`]);
         // (a) Cobro simulado y la cuenta del repartidor, real: la abrió con la clave puesta (una Express de prueba de Stripe; aquí, la de mentira). Stripe la
         // habilita por su aviso; aquí se marca habilitada a mano.
@@ -177,8 +181,8 @@ const fila = async (pi) => q1(`select status, captured_cents::int as cap, refund
         const s0 = stripes.length;
         const pa = await RD.cobrarAhora(dA, Math.floor(((await RD.miSaldo(dA))?.disponible ?? 0) * 0.6), `mc-a-${RUN}`);
         const ea = pa.ok ? await pagoDe(pa.pago) : null;
-        ok(pa.ok && ea.st === 'created' && ea.fc === 'modo' && !ea.tr && stripes.length === s0 && (await transfDe(pa.pago)).n === 0,
-          `(a) cuenta real con cobros simulados: el pago no sale (sigue creado, «modo»), ni a Stripe ni al simulador (${JSON.stringify(ea ?? pa)})`);
+        ok(pa.ok && ea.st === 'created' && ea.ns && ea.fc === 'modo' && !ea.tr && stripes.length === s0 && (await transfDe(pa.pago)).n === 0,
+          `(a) cuenta real con cobros simulados: el pago no sale (sigue creado y sin enviar, «modo»), ni a Stripe ni al simulador (${JSON.stringify(ea ?? pa)})`);
         // (b) Cobro real (de Stripe, con la clave) y la cuenta del repartidor, simulada.
         const dB = await M.repartidor(v1, sinClave.RD, 'McB');
         const s1 = stripes.length;
@@ -187,15 +191,158 @@ const fila = async (pi) => q1(`select status, captured_cents::int as cap, refund
         const s2 = stripes.length;
         const pb = await RD.cobrarAhora(dB, Math.floor(((await RD.miSaldo(dB))?.disponible ?? 0) * 0.6), `mc-b-${RUN}`);
         const eb = pb.ok ? await pagoDe(pb.pago) : null;
-        ok(pb.ok && eb.st === 'created' && eb.fc === 'modo' && !eb.tr && stripes.length === s2 && (await transfDe(pb.pago)).n === 0,
-          `(b) cuenta simulada con cobros reales: el pago no sale (sigue creado, «modo»), ni al simulador ni a Stripe (${JSON.stringify(eb ?? pb)})`);
+        ok(pb.ok && eb.st === 'created' && eb.ns && eb.fc === 'modo' && !eb.tr && stripes.length === s2 && (await transfDe(pb.pago)).n === 0,
+          `(b) cuenta simulada con cobros reales: el pago no sale (sigue creado y sin enviar, «modo»), ni al simulador ni a Stripe (${JSON.stringify(eb ?? pb)})`);
         // (c) Control: del mismo lado (simulado y simulada), sale como siempre.
         const dC = await M.repartidor(v1, sinClave.RD, 'McC');
         const lc = await llevar(3, dC, PM); await llevar(13, dC, PM); await llevar(23, dC, PM);
         const pc = await RD.cobrarAhora(dC, Math.floor(((await RD.miSaldo(dC))?.disponible ?? 0) * 0.6), `mc-c-${RUN}`);
         const ec = pc.ok ? await pagoDe(pc.pago) : null;
         ok(lc.ok && pc.ok && ec.st !== 'created' && ec.tr && (await transfDe(pc.pago)).n === 1, `(c) del mismo lado, el pago sale por el simulador (${JSON.stringify(ec ?? pc)})`);
+        // (d) Solo cuenta lo que dejó dinero: un tramo cobrado del otro lado y devuelto entero al cliente no frena el pago.
+        const ADM = (await v1(`select user_id::text as id from staff_members where role = 'admin' and status = 'active' order by user_id limit 1`)).id;
+        const SA = { id: ADM, role: 'admin', cities: [], puede: () => true };
+        const dD = await M.repartidor(v1, sinClave.RD, 'McD');
+        const ld = await llevar(4, dD, 'pm_1McRealCard'); await llevar(14, dD, PM); await llevar(24, dD, PM); await llevar(34, dD, PM);
+        const cd = ld.ok ? await v1(`select amount_cents as m from leg_charges where id = $1::bigint`, [ld.cobro]) : null;
+        const dv = ld.ok ? await RD.devolverTramo(SA, ld.cobro, cd.m, 'Prueba: devuelto entero', `mc-dev-${RUN}`) : ld;
+        const rf = ld.ok ? (await v1(`select status from leg_charges where id = $1::bigint`, [ld.cobro])).status : null;
+        const pd = await RD.cobrarAhora(dD, Math.floor(((await RD.miSaldo(dD))?.disponible ?? 0) * 0.6), `mc-d-${RUN}`);
+        const ed = pd.ok ? await pagoDe(pd.pago) : null;
+        ok(dv.ok && rf === 'refunded' && pd.ok && ed.st !== 'created' && ed.tr && (await transfDe(pd.pago)).n === 1,
+          `(d) un cobro del otro lado devuelto entero no frena el pago (${rf}; ${JSON.stringify(ed ?? pd)})`);
+        // (e) Solo los cobros de ESTE pago: uno del otro lado que ya quedó en un pago anterior no frena el siguiente.
+        const dE = await M.repartidor(v1, sinClave.RD, 'McE');
+        const le = await llevar(5, dE, 'pm_1McRealCard'); await llevar(15, dE, 'pm_1McRealCard'); await llevar(25, dE, 'pm_1McRealCard');
+        const p1 = await RD.cobrarAhora(dE, Math.floor(((await RD.miSaldo(dE))?.disponible ?? 0) * 0.6), `mc-e1-${RUN}`);
+        const e1 = p1.ok ? await pagoDe(p1.pago) : null;
+        await llevar(35, dE, PM); await llevar(45, dE, PM); await llevar(55, dE, PM);
+        const p2 = await RD.cobrarAhora(dE, Math.floor(((await RD.miSaldo(dE))?.disponible ?? 0) * 0.6), `mc-e2-${RUN}`);
+        const e2 = p2.ok ? await pagoDe(p2.pago) : null;
+        ok(le.ok && e1?.st === 'created' && e1.fc === 'modo' && p2.ok && e2.st !== 'created' && e2.tr && (await transfDe(p2.pago)).n === 1,
+          `(e) el primero (cobros reales) se frena; el siguiente (solo simulados) sale (${JSON.stringify([e1 ?? p1, e2 ?? p2])})`);
+        // (f) Si aun así la pasarela dice «modo» (la cuenta cambió de lado después del freno): no sale, con su auditoría (sistema).
+        const conModo = M.montar(B, { llaves, stripe: { ErrorStripe, stripe: stripeFalso, stripeArchivo: async () => { throw new ErrorStripe('red'); } }, pasarelaRD: (P) => ({ ...P, pasarela: { ...P.pasarela, transferir: async () => ({ ok: false, codigo: 'modo' }) } }) });
+        const dF = await M.repartidor(v1, sinClave.RD, 'McF');
+        await llevar(6, dF, PM); await llevar(16, dF, PM); await llevar(26, dF, PM);
+        const pf = await conModo.RD.cobrarAhora(dF, Math.floor(((await conModo.RD.miSaldo(dF))?.disponible ?? 0) * 0.6), `mc-f-${RUN}`);
+        const ef = pf.ok ? await pagoDe(pf.pago) : null;
+        const af = pf.ok ? await v1(`select after->>'origen' as o, reason from audit_entries where action = 'repartidor.pago_frenado' and target_id = $1 order by id desc limit 1`, [String(pf.pago)]) : null;
+        ok(pf.ok && ef.st === 'created' && ef.fc === 'modo' && !ef.tr && af?.o === 'la pasarela' && /otro/.test(af.reason ?? ''), `(f) la pasarela dice «modo»: no sale y queda auditado (${JSON.stringify([ef ?? pf, af])})`);
       } finally { await CX.query('rollback').catch(() => {}); await CX.end().catch(() => {}); }
+    }
+
+    console.log('7 · Boletos de verdad (pagarBoletos): una tarjeta real con la clave hacia un organizador simulado, sin cobrar nada');
+    {
+      const valoresDe = async (...k) => Object.fromEntries(await Promise.all(k.map(async (x) => [x, Number((await q1(`select cfg_int($1) as v`, [x])).v)])));
+      const BO = cargar('apps/web/lib/boletos.ts', { './evt-comun': evtComun, './dinero-alertas': alertas, './pagos/verificacion': { pideVerificar: () => null }, './espera': { hayFila: async () => false, ofrecer: async () => 0 }, './boletos-qr': {}, './codigos-evt': { validarCodigo: async () => null, normalizarCodigo: (x) => x }, './cobros': C,
+        './config': { valores: valoresDe, valor: async (k) => (await valoresDe(k))[k] }, './cuenta': { dispositivo: async () => null }, './db': D, './entorno': { ENTORNO: 'pruebas' },
+        './pagos/pasarela': SB });
+      // Un organizador con el módulo Eventos encendido, Pro, verificado y con su cuenta simulada.
+      const ob = (await q1(`insert into businesses (id, city_id, category_id, name, status, modules_on) values ($1, 'hzl', 'NEG-NOCHE', $2, 'active', '{eventos}') returning id`, [`mcb-${RUN}`, `Prueba mc boletos ${RUN}`])).id;
+      await q1(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, requirements, bank_last4, simulated) values ($1, $2, 'enabled', true, true, '[]'::jsonb, '4321', true) returning business_id`, [ob, `acct_sim_${ob}`]);
+      await organizadorVerificado(ob);
+      await q1(`insert into business_stats_cache (business_id, plan) values ($1, 'pro') on conflict (business_id) do update set plan = 'pro' returning business_id`, [ob]);
+      const tk = JSON.stringify([{ id: 'gen', n: { es: `General mc ${RUN}`, en: 'General' }, s: { es: '', en: '' }, p: 1500, cap: 5, off: false }]);
+      const ev = (await q1(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, submitted_at, approved_at, doors_before_min, min_age, tickets_cfg, tables_cfg, addons_cfg)
+        values ('', 'hzl', $1, 'noche', $2::jsonb, (now() at time zone 'America/New_York')::date + 5, 1320, 1560, 'tickets', 'live', now(), now(), 60, 0, $3::jsonb, '[]'::jsonb, '[]'::jsonb) returning id::text`,
+        [ob, JSON.stringify({ es: `Noche mc ${RUN}`, en: `Night mc ${RUN}` }), tk])).id;
+      await q1(`select evt_sincronizar_fechas($1::bigint)`, [ev]);
+      const F = (await q1(`select id::text from event_dates where event_id = $1::bigint`, [ev])).id, T = (await q1(`select id::text from ticket_types where event_id = $1::bigint and cfg_key = 'gen'`, [ev])).id;
+      const yo = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Prueba', 'Boletos') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1)])).id;
+      const ap = await BO.apartar(yo, { fecha: F, boletos: [{ id: T, q: 1 }], mesa: null, extras: [], codigo: null });
+      ok(ap.ok, `apartó un boleto en la fecha de su organizador simulado (${ap.ok ? ap.apartado : JSON.stringify(ap.msg)})`);
+      if (ap.ok) {
+        const s0 = stripes.length, n0 = Number((await q1(`select count(*)::int as n from sim_intents`)).n);
+        const r = await BO.pagarBoletos(yo, ap.apartado, 'pm_1McRealCard', [], 'pruebas');
+        ok(!r.ok && r.codigo === 'modo' && /No se cobró nada/.test(r.msg.es) && /Nothing was charged/.test(r.msg.en), `pagarBoletos: codigo «modo», ES/EN, sin cobrar (${JSON.stringify(r)})`);
+        ok(stripes.length === s0 && Number((await q1(`select count(*)::int as n from sim_intents`)).n) === n0 && !(await q1(`select payment_intent from ticket_holds where id = $1::uuid`, [ap.apartado])).payment_intent,
+          `ni Stripe ni el simulador: el apartado sigue sin autorización (${JSON.stringify(stripes.slice(s0).map((x) => x.slice(0, 2)))})`);
+        // Sin clave (el sandbox de antes): la tarjeta real dice el rechazo de siempre, no el de la mezcla.
+        const SN = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': { llaveYa: () => null, llave: async () => null },
+          './stripe': { ErrorStripe, stripe: stripeFalso, stripeArchivo: async () => { throw new ErrorStripe('red'); } }, '../tiendas/revision': { pagoBloqueado: async () => null } });
+        const BN = cargar('apps/web/lib/boletos.ts', { './evt-comun': evtComun, './dinero-alertas': alertas, './pagos/verificacion': { pideVerificar: () => null }, './espera': { hayFila: async () => false, ofrecer: async () => 0 }, './boletos-qr': {}, './codigos-evt': { validarCodigo: async () => null, normalizarCodigo: (x) => x }, './cobros': cobrosCon(SN),
+          './config': { valores: valoresDe, valor: async (k) => (await valoresDe(k))[k] }, './cuenta': { dispositivo: async () => null }, './db': D, './entorno': { ENTORNO: 'pruebas' }, './pagos/pasarela': SN });
+        const rn = await BN.pagarBoletos(yo, ap.apartado, 'pm_1McRealCard', [], 'pruebas');
+        ok(!rn.ok && rn.codigo !== 'modo' && /no es de prueba/i.test(rn.msg.es) && stripes.length === s0, `sin clave, la tarjeta real: «no es de prueba», como antes (${rn.msg?.es})`);
+        await BO.soltarApartado(yo, ap.apartado);
+      }
+    }
+
+    console.log('8 · El martes del organizador (la liquidación de verdad): nunca transfiere desde un saldo del otro lado');
+    {
+      const LQ = cargar('apps/web/lib/evt-liquidacion.ts', { './config': { cfgSql: (k) => (k === 'evt_ajuste_dias' ? '7' : `cfg_int('${k}')`), valor: async () => 2 }, './db': D, './evt-comun': evtComun,
+        './pagos/pasarela': SB, './cobros': C, './dinero-alertas': alertas, './avisos': avisos, './consulta-pasarela': {} });
+      // Un organizador con su cuenta, y una fecha que terminó hace 12 días con un cobro de boletos capturado (pi).
+      const organizador = async (acct) => {
+        const id = (await q1(`insert into businesses (id, city_id, category_id, name, status) values ($1, 'hzl', 'NEG-BELL', 'Prueba mc martes', 'active') returning id`, [`mcl-${hex().slice(0, 8)}`])).id;
+        await q1(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, requirements, bank_last4, simulated) values ($1, $2, 'enabled', true, true, '[]'::jsonb, '4321', $3) returning business_id`,
+          [id, acct(id), acct(id).startsWith('acct_sim_')]);
+        await organizadorVerificado(id);
+        return id;
+      };
+      const fecha = async (biz, pi) => {
+        const u = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Prueba', 'Martes') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1)])).id;
+        const e = (await q1(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at) values ($1, 'hzl', $2, 'noche', '{"es":"Prueba mc","en":"Test mc"}'::jsonb, current_date - 12, 1200, 1320, 'tickets', 'live', now()) returning id::text`, [`pmc-${hex()}`, biz])).id;
+        const fid = (await q1(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date) values ($1::bigint, 'hzl', now() - interval '12 days', now() - interval '12 days' + interval '2 hours', now() - interval '12 days' - interval '1 hour', current_date - 12) returning id::text`, [e])).id;
+        await cobroBoletos(biz, u, e, fid, pi);
+        return { e, fid, u };
+      };
+      const cobroBoletos = async (biz, u, e, fid, pi) => {
+        const op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, pay_mode, client_key, status, total_cents, subtotal_cents, details) values ($1, 'tickets', 'hzl', $2, $3, 'app', gen_random_uuid(), 'confirmed', 5000, 5000, jsonb_build_object('event_date_id', $4::bigint, 'event_id', $5::bigint)) returning id::text`,
+          [`B-mc${hex().slice(0, 8)}`, biz, u, fid, e])).id;
+        await q1(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, fee_cents, status, captured_at, transfer_group) values ($1::bigint, $2, $3, 'hzl', 'full', 'card', $4, 5000, 500, 'captured', now(), $5) returning id`,
+          [op, u, biz, pi, `evt-${e}`]);
+      };
+      const liqDe = (fid) => q1(`select id::text, status as st, hold_kind as hk, transfer_id as tr, last_error as le from event_settlements where event_date_id = $1::bigint`, [fid]);
+      const liquidarHasta = async (fid, st) => { await LQ.crearLiquidaciones(); for (let i = 0; i < 5; i++) { await LQ.liquidar(); if ((await liqDe(fid))?.st === st) return; } };
+      const transfDe = async (e) => Number((await q1(`select count(*)::int as n from sim_transfers where transfer_group = $1`, [`evt-${e}`])).n);
+      // (i) Cobro simulado y cuenta real; (ii) cobro real y cuenta simulada.
+      for (const [que, acct, pi] of [['cobro simulado, cuenta real', (id) => `acct_1Mc${id.replace(/-/g, '')}`, `pi_sim_mc_${hex()}`], ['cobro real, cuenta simulada', (id) => `acct_sim_${id}`, `pi_3Mc${hex()}`]]) {
+        const biz = await organizador(acct), X = await fecha(biz, pi), s0 = stripes.length, a0 = avisadosNeg.length;
+        await liquidarHasta(X.fid, 'held');
+        const L = await liqDe(X.fid);
+        ok(L?.st === 'held' && L.hk === 'modo' && !L.tr && stripes.length === s0 && await transfDe(X.e) === 0, `(${que}) liquidar la deja retenida por «modo», sin transferir (${L?.st}/${L?.hk})`);
+        ok(!avisadosNeg.slice(a0).some((x) => x[0] === biz), 'y el organizador no recibe un aviso que no puede arreglar');
+        const panel = (await LQ.liquidacionesPanel(biz, null)).filas.find((x) => x.fecha === X.fid);
+        ok(panel?.st === 'retenida' && /modos de prueba distintos/.test(panel?.motivo?.es ?? '') && /different test modes/.test(panel?.motivo?.en ?? ''), `en su panel, su motivo propio ES/EN (${panel?.motivo?.es})`);
+        const au = await q1(`select after->>'motivo' as m from audit_entries where action = 'evento.liquidacion.retener' and target_kind = 'event_settlement' and target_id = $1 order by id desc limit 1`, [L.id]);
+        ok(/modos de prueba distintos/.test(au?.m ?? ''), 'con su auditoría');
+        let base = '';
+        try { await D.db().query(`update event_settlements set status = 'pending', hold_kind = null where id = $1::bigint`, [L.id]); await D.db().query(`update event_settlements set status = 'paying' where id = $1::bigint`, [L.id]); }
+        catch (e) { base = String(e.message); }
+        if (!base) base = 'pasó';
+        if ((await liqDe(X.fid)).st === 'pending') await D.db().query(`update event_settlements set status = 'held', hold_kind = 'modo' where id = $1::bigint and status = 'pending'`, [L.id]);
+        ok(/evt_liq_modo/.test(base), `la base tampoco la deja pasar a 'paying' (${base.slice(0, 70)})`);
+      }
+      // (iii) En camino y nunca mandada, y un cobro del otro lado llega después (o venía de antes de 0318): pagarUna no transfiere; vuelve a retenida «modo».
+      {
+        const biz = await organizador((id) => `acct_sim_${id}`), X = await fecha(biz, `pi_sim_mc_${hex()}`);
+        await LQ.crearLiquidaciones();
+        const L0 = await liqDe(X.fid);
+        await D.db().query(`update event_settlements set status = 'paying' where id = $1::bigint and status = 'pending'`, [L0.id]);
+        ok((await liqDe(X.fid)).st === 'paying', 'una del mismo lado pasa a «en camino»');
+        await cobroBoletos(biz, X.u, X.e, X.fid, `pi_3McTarde${hex()}`);
+        const s0 = stripes.length, a0 = avisadosNeg.length;
+        const r = await LQ.pagarUna(L0.id);
+        const L = await liqDe(X.fid);
+        ok(r === false && L.st === 'held' && L.hk === 'modo' && !L.tr && stripes.length === s0 && await transfDe(X.e) === 0, `pagarUna no transfiere: vuelve a retenida por «modo» (${L.st}/${L.hk}/${L.le})`);
+        const au = await q1(`select after->>'origen' as o from audit_entries where action = 'evento.liquidacion.retener' and target_id = $1 order by id desc limit 1`, [L0.id]);
+        ok(au?.o === 'antes de transferir' && !avisadosNeg.slice(a0).some((x) => x[0] === biz), 'con su auditoría y sin aviso al organizador');
+      }
+      // (iv) Si aun así la pasarela dice «modo»: no transfiere, sigue en camino con su intento y su auditoría (sistema).
+      {
+        const LQm = cargar('apps/web/lib/evt-liquidacion.ts', { './config': { cfgSql: (k) => (k === 'evt_ajuste_dias' ? '7' : `cfg_int('${k}')`), valor: async () => 2 }, './db': D, './evt-comun': evtComun,
+          './pagos/pasarela': { ...SB, pasarela: { ...SB.pasarela, transferir: async () => ({ ok: false, codigo: 'modo' }) } }, './cobros': C, './dinero-alertas': alertas, './avisos': avisos, './consulta-pasarela': {} });
+        const biz = await organizador((id) => `acct_sim_${id}`), X = await fecha(biz, `pi_sim_mc_${hex()}`);
+        await LQm.crearLiquidaciones();
+        const L0 = await liqDe(X.fid);
+        await D.db().query(`update event_settlements set status = 'paying' where id = $1::bigint and status = 'pending'`, [L0.id]);
+        const r = await LQm.pagarUna(L0.id);
+        const L = await liqDe(X.fid);
+        const au = await q1(`select after->>'origen' as o, after->>'motivo' as m from audit_entries where action = 'evento.liquidacion.frenada' and target_id = $1 order by id desc limit 1`, [L0.id]);
+        ok(r === false && L.st === 'paying' && L.le === 'modo' && !L.tr && au?.o === 'la pasarela' && /modos de prueba distintos/.test(au.m ?? ''), `(iv) la pasarela dice «modo»: no transfiere y queda auditado (${L.st}/${L.le}/${au?.o})`);
+      }
     }
 
     ok(redes.length === 0, `ninguna llamada de red (${redes.length})`);

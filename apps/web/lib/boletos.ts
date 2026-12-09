@@ -432,6 +432,11 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
       await tx((x) => soltarEn(x, holdId, "released")).catch(() => undefined);
       throw no(`${v && est ? textoVenta(est, v.hasta, true) : "Esa fecha ya no está a la venta."} No se cobró nada.`, `${v && est ? textoVenta(est, v.hasta, false) : "That date is no longer on sale."} Nothing was charged.`, { vencido: true });
     }
+    // 9 dic (revisión de modo por cuenta) · El cobro es de la plataforma y después se le transfiere al organizador: la tarjeta tiene que ser del lado de SU
+    // cuenta (simulada con simulada, real con real), o la transferencia saldría de un saldo que nunca recibió el dinero. Antes de cobrar nada y antes de
+    // preguntarle nada a Stripe (ni la huella). Una tarjeta sin lado aquí (real en el sandbox sin clave, simulada en producción) sigue a la pasarela, que
+    // la rechaza como siempre («no es de prueba»).
+    if (pasarela.modoDe(pm) !== "apagado" && !pasarela.mismoLado(pm, v.cuenta)) throw no(`${pasarela.mezcla.es} No se cobró nada.`, `${pasarela.mezcla.en} Nothing was charged.`, { tarjeta: true, codigo: "modo" });
     // Mientras paga, el apartado no vence (2 min de margen); el contador de la pantalla es solo pantalla.
     if (h.st === "held" && h.vivo) await db().query(`update ticket_holds set expires_at = greatest(expires_at, now() + interval '2 minutes') where id = $1::uuid and status = 'held' and expires_at > now()`, [holdId]);
     // 6d · Una oferta de la lista de espera vencida no se vuelve a apartar: ya pasó a la siguiente persona.
@@ -449,9 +454,6 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
     // Máximo por persona con la tarjeta (otra cuenta con la misma tarjeta guardada cuenta).
     const ya = await entradasDe(c, h.fid, userId, dev, pm, holdId, await pasarela.huella(pm)), maxP = Math.min(cfg.evt_boletos_persona_fecha_max, v.mpp ?? 1000);
     if (ya + h.admits > maxP) throw no(`Hasta ${maxP} entradas por persona para esta fecha. No se cobró nada.`, `Up to ${maxP} entries per person for this date. Nothing was charged.`);
-    // 9 dic (revisión de modo por cuenta) · El cobro es de la plataforma y después se le transfiere al organizador: la tarjeta tiene que ser del lado de SU
-    // cuenta (simulada con simulada, real con real), o la transferencia saldría de un saldo que nunca recibió el dinero. Antes de cobrar nada.
-    if (!pasarela.mismoLado(pm, v.cuenta)) throw no(`${pasarela.mezcla.es} No se cobró nada.`, `${pasarela.mezcla.en} Nothing was charged.`, { tarjeta: true, codigo: "modo" });
     // 1) Autorizar la tarjeta (no cobra todavía).
     const cliente = await pasarela.cliente(userId, pm).catch(() => null);
     const ret = await pasarela.retenerPlataforma({ centavos: h.total, pm, cliente, idem: `${holdId}-${pm.slice(-24)}-${h.intento}`, grupo: `evt-${h.eid}`, meta: { hold: holdId, event_id: h.eid, business_id: v.biz }, usuario: { id: userId, negocio: v.biz, ciudad: h.city } });

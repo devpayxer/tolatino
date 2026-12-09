@@ -36,6 +36,8 @@ const MOTIVO_HOLD: Record<string, Bi> = {
   cuenta: { es: "Tu cuenta de cobro no recibe pagos ahora (revísala en Cobros).", en: "Your payout account cannot receive payouts right now (check Payouts)." },
   admin: { es: "To'Latino lo retuvo para revisarlo.", en: "To'Latino held it to review it." },
   // 2 dic (0266) · Una devolución de boletos de esta fecha no llegó a la persona y el equipo la está resolviendo: sale sola cuando quede resuelta.
+  // 9 dic (modo por cuenta) · Solo en el sandbox con la clave de prueba de Stripe: los cobros de la fecha y la cuenta que recibe son de lados distintos.
+  modo: { es: "Los cobros de esta fecha y tu cuenta de cobro son de modos de prueba distintos (simulador y Stripe): To'Latino lo revisa.", en: "This date's charges and your payout account are in different test modes (simulator and Stripe): To'Latino reviews it." },
   devolucion: { es: "La devolución de un comprador no se completó y la estamos resolviendo: tu pago sale en cuanto quede resuelta.", en: "A buyer's refund didn't go through and we're sorting it out: your payout goes out as soon as it's resolved." },
 };
 
@@ -54,13 +56,6 @@ export async function crearLiquidaciones(): Promise<number> {
   return r.rowCount ?? 0;
 }
 
-/* 9 dic (revisión de modo por cuenta) · ¿Algún cobro de boletos de la fecha es del otro lado que la cuenta que recibe (simulado hacia una real, o al revés)?
-   Solo pasa en el sandbox, si el organizador cambió de cuenta después de vender (en producción todo es real). Entonces no se transfiere: la transferencia
-   saldría de un saldo que nunca recibió ese dinero. Queda retenida por «cuenta» (como una cuenta que no recibe pagos). */
-const COBRO_DEL_OTRO_LADO = (fecha: string, cuenta: string) => `exists (select 1 from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.transfer_group is not null
-    where o.kind = 'tickets' and (o.details->>'event_date_id')::bigint = ${fecha} and p.status in ('captured', 'partially_refunded', 'refunded')
-      and (left(p.stripe_payment_intent, 7) = 'pi_sim_') <> (left(${cuenta}, 9) = 'acct_sim_'))`;
-
 /* 2) Las que llegan a su martes: retener con su motivo o pagar. */
 export async function liquidar(): Promise<{ pagadas: number; retenidas: number }> {
   // 9t9 · Crear las del día y cada liquidación por su cuenta (lib/barrido-uno.ts): antes el error de una se tragaba (solo el registro) y el de crear detenía
@@ -72,23 +67,25 @@ export async function liquidar(): Promise<{ pagadas: number; retenidas: number }
   // 2 dic (0266) · «fall»: devoluciones de boletos de la fecha que Stripe dio por fallidas y nadie resolvió (evt_liq_fallidas): el martes espera, retenido
   // con su motivo ('devolucion'), y sale solo al resolverse (devolver otra vez o devuelta por fuera). La base tampoco deja pasar a 'paying' con alguna.
   // Guardián martesMiraFallidas.
-  const L = (await db().query<{ id: string; st: string; hk: string | null; eid: string; biz: string; city: string; acc: boolean; nuevo: boolean; abiertas: number; fall: number; pend: number; held: number; vivos: number }>(
+  const L = (await db().query<{ id: string; st: string; hk: string | null; eid: string; biz: string; city: string; acc: boolean; modo: boolean; nuevo: boolean; abiertas: number; fall: number; pend: number; held: number; vivos: number }>(
     `select * from (
        select s.id::text, s.id as n, s.pay_on, s.status as st, s.hold_kind as hk, s.event_id::text as eid, s.business_id as biz, s.city_id as city,
               exists (select 1 from stripe_accounts a where a.business_id = s.business_id and a.stripe_account_id is not null and a.payouts_enabled and not a.payouts_paused
-                        and not ${COBRO_DEL_OTRO_LADO("s.event_date_id", "a.stripe_account_id")}) as acc,
+) as acc,
+              exists (select 1 from stripe_accounts a where a.business_id = s.business_id and evt_liq_otro_lado(s.event_date_id, a.stripe_account_id)) as modo,
               coalesce(evt_liq_retener_nuevo(s.event_id, s.business_id), false) as nuevo, coalesce(k.abiertas, 0) as abiertas, evt_liq_fallidas(s.event_date_id) as fall, coalesce(k.pendientes, 0) as pend,
               coalesce(k.retenidos, 0) as held, coalesce(k.vivos_cx, 0) as vivos
          from event_settlements s join cities ci on ci.id = s.city_id cross join lateral evt_liq_calc(s.event_date_id) k
-        where (s.status = 'pending' or (s.status = 'held' and s.hold_kind in ('disputa', 'cuenta', 'devolucion'))) and s.pay_on <= (now() at time zone ci.timezone)::date) x
-      where case when x.nuevo then 'nuevo' when x.abiertas > 0 then 'disputa' when x.fall > 0 then 'devolucion' when not x.acc then 'cuenta' end is not null
-              and (x.st <> 'held' or x.hk is distinct from case when x.nuevo then 'nuevo' when x.abiertas > 0 then 'disputa' when x.fall > 0 then 'devolucion' when not x.acc then 'cuenta' end)
-         or (not x.nuevo and x.abiertas = 0 and x.fall = 0 and x.acc and x.pend = 0 and x.held = 0 and x.vivos = 0)
+        where (s.status = 'pending' or (s.status = 'held' and (s.hold_kind in ('disputa', 'cuenta', 'devolucion') or s.hold_kind = 'modo'))) and s.pay_on <= (now() at time zone ci.timezone)::date) x
+      where case when x.nuevo then 'nuevo' when x.abiertas > 0 then 'disputa' when x.fall > 0 then 'devolucion' when x.modo then 'modo' when not x.acc then 'cuenta' end is not null
+              and (x.st <> 'held' or x.hk is distinct from case when x.nuevo then 'nuevo' when x.abiertas > 0 then 'disputa' when x.fall > 0 then 'devolucion' when x.modo then 'modo' when not x.acc then 'cuenta' end)
+         or (not x.nuevo and x.abiertas = 0 and x.fall = 0 and x.acc and not x.modo and x.pend = 0 and x.held = 0 and x.vivos = 0)
       order by x.pay_on, x.n limit 100`)).rows;
   let pagadas = 0, retenidas = 0;
   await B.cada(L, (s) => `liquidacion ${s.id}`, async (s) => {
     // El organizador nuevo: lo suelta una persona (Finanzas) desde Colas; las demás retenciones salen solas.
-    const hold = s.nuevo ? "nuevo" : s.abiertas > 0 ? "disputa" : s.fall > 0 ? "devolucion" : !s.acc ? "cuenta" : null;
+    // 9 dic (modo por cuenta) · «modo»: los cobros de la fecha son del otro lado que la cuenta que recibe (solo en el sandbox con la clave de prueba).
+    const hold = s.nuevo ? "nuevo" : s.abiertas > 0 ? "disputa" : s.fall > 0 ? "devolucion" : s.modo ? "modo" : !s.acc ? "cuenta" : null;
     if (hold) {
       if (s.st !== "held" || s.hk !== hold) { await retenerAuto(s.id, hold); retenidas++; }
       return;
@@ -96,10 +93,16 @@ export async function liquidar(): Promise<{ pagadas: number; retenidas: number }
     if (s.pend > 0 || s.held > 0 || s.vivos > 0) return; // devoluciones o cobros a medias: espera a que terminen (el barrido los acaba)
     // (Revisión de Fable de 4481db6, 4) La carrera: una devolución de la fecha falla entre la selección y el paso a 'paying'; la base lo frena
     // (event_settlements_fallidas, dentro de esta transacción, que se deshace entera). No es un fallo de la tarea: se retiene con su motivo.
-    let ok = false;
+    // 9 dic (modo por cuenta) · La otra carrera: la cuenta cambió de lado entre la selección y aquí. Se mira otra vez en la misma transacción, antes de
+    // 'paying' (la base tampoco la deja pasar: evt_liq_modo, 0318), y se retiene por «modo».
+    let ok = false, modo = false;
     try {
       ok = await tx(async (c) => {
         if (s.st === "held") await c.query(`update event_settlements set status = 'pending', hold_kind = null, hold_note = null where id = $1::bigint and status = 'held'`, [s.id]);
+        if ((await c.query<{ x: boolean }>(`select exists (select 1 from stripe_accounts a where a.business_id = e.business_id and evt_liq_otro_lado(e.event_date_id, a.stripe_account_id)) as x from event_settlements e where e.id = $1::bigint`, [s.id])).rows[0]?.x) {
+          modo = true;
+          return false;
+        }
         const u = await c.query(`update event_settlements set status = 'paying' where id = $1::bigint and status = 'pending'`, [s.id]);
         return !!u.rowCount;
       });
@@ -108,6 +111,7 @@ export async function liquidar(): Promise<{ pagadas: number; retenidas: number }
       await retenerAuto(s.id, "devolucion"); retenidas++;
       return;
     }
+    if (modo) { await retenerAuto(s.id, "modo"); retenidas++; return; }
     if (ok && (await pagarUna(s.id))) pagadas++;
   });
   B.fin();
@@ -124,7 +128,7 @@ export async function retenidasPorDevolucion(s: Pick<Staff, "cities">): Promise<
         and (cardinality($1::text[]) = 0 or s.city_id = any($1::text[]))`, [s.cities])).rows[0];
   return { n: Number(x?.n ?? 0), dias: Number(x?.dias ?? 14) };
 }
-async function retenerAuto(id: string, hold: "nuevo" | "disputa" | "cuenta" | "devolucion") {
+async function retenerAuto(id: string, hold: "nuevo" | "disputa" | "cuenta" | "devolucion" | "modo") {
   const s = await tx(async (c) => {
     const x = (await c.query<{ biz: string; city: string; t: Bi; dia: string; h0: number; eid: string }>(
       `update event_settlements s set status = 'held', hold_kind = $2, hold_note = null, held_at = now(), held_by = null from event_dates d, events e, cities ci
@@ -137,6 +141,8 @@ async function retenerAuto(id: string, hold: "nuevo" | "disputa" | "cuenta" | "d
     return x;
   });
   if (!s) return;
+  // 9 dic (modo por cuenta) · «modo» es del sandbox y el organizador no puede arreglarlo: sin aviso (queda en su auditoría y en el panel con su motivo).
+  if (hold === "modo") return;
   // Un aviso por liquidación y motivo.
   if ((await db().query(`select 1 from notifications where tpl = 'evt_pago_retenido' and ref_kind = 'evt_liq' and ref_id = $1 limit 1`, [`${id}:${hold}`])).rowCount) return;
   await (await import("./avisos")).avisarNegocio(s.biz, "evt_pago_retenido", { evento: s.t, cuando: cuandoBi(s.dia, s.h0), motivo: MOTIVO_HOLD[hold]! }, { href: `/panel/${s.biz}/cobros`, ref: ["evt_liq", `${id}:${hold}`] });
@@ -154,28 +160,40 @@ async function retenerAuto(id: string, hold: "nuevo" | "disputa" | "cuenta" | "d
 const VIEJA_LLAVE = "coalesce(s.key_from, s.paying_at) <= now() - make_interval(hours => $2::int)";
 export async function pagarUna(id: string): Promise<boolean> {
   const { HORAS_LLAVE_STRIPE } = await import("./cobros");
-  const s = (await db().query<{ id: string; st: string; net: number; dest: string; idem: string; eid: string; fid: string; biz: string; city: string; t: Bi; dia: string; h0: number; vieja: boolean; n: number; err: string | null }>(
+  const s = (await db().query<{ id: string; st: string; net: number; dest: string; idem: string; eid: string; fid: string; biz: string; city: string; t: Bi; dia: string; h0: number; vieja: boolean; n: number; err: string | null; nueva: boolean }>(
     `select s.id::text, s.status as st, s.net_cents as net, s.destination as dest, s.idem_key as idem, s.event_id::text as eid, s.event_date_id::text as fid, s.business_id as biz, s.city_id as city,
             e.title as t, d.local_date::text as dia, (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
-            ${VIEJA_LLAVE} as vieja, s.attempts as n, s.last_error as err
+            ${VIEJA_LLAVE} as vieja, s.attempts as n, s.last_error as err, s.sent_at is null and s.transfer_id is null as nueva
        from event_settlements s join events e on e.id = s.event_id join event_dates d on d.id = s.event_date_id join cities ci on ci.id = s.city_id where s.id = $1::bigint`, [id, HORAS_LLAVE_STRIPE])).rows[0];
   if (!s || s.st !== "paying") return s?.st === "paid";
+  // 9 dic (modo por cuenta) · Nunca mandada y con cobros del otro lado que la cuenta que recibe (la base ya no deja pasar a 'paying' así: 0318; esto es por
+  // una que llegó antes): vuelve a retenida por «modo», con su auditoría, en una transacción. Sin aviso al organizador (no lo puede arreglar).
+  if (s.nueva && s.net > 0) {
+    const vuelta = await tx(async (c) => {
+      if (!(await c.query<{ x: boolean }>(`select evt_liq_otro_lado($1::bigint, $2::text) as x`, [s.fid, s.dest])).rows[0]?.x) return null;
+      const u = await c.query(`update event_settlements set status = 'held', hold_kind = 'modo', hold_note = null, last_error = 'modo' where id = $1::bigint and status = 'paying' and sent_at is null and transfer_id is null`, [id]);
+      if (!u.rowCount) return null;
+      await auditar(c, { actor: null, action: "evento.liquidacion.retener", id, city: s.city, after: { motivo: MOTIVO_HOLD.modo!.es, monto: dinero(s.net), destino: s.dest, origen: "antes de transferir" } });
+      return true;
+    });
+    if (vuelta) return false;
+  }
   if (s.vieja && s.net > 0) return pagarVieja(s);
   let tr: string | null = null;
   if (s.net > 0) {
-    // 9 dic (revisión de modo por cuenta) · Nunca una transferencia a una cuenta del otro lado que los cobros de la fecha (la selección del martes ya la retiene;
-    // esto es por si la cuenta cambió entre la selección y aquí): no se manda y queda anotado.
-    if ((await db().query(`select ${COBRO_DEL_OTRO_LADO("$1::bigint", "$2::text")} as x`, [s.fid, s.dest])).rows[0]?.x) {
-      await db().query(`update event_settlements set attempts = least(10000, attempts + 1), last_error = 'modo' where id = $1::bigint and status = 'paying'`, [id]);
-      return false;
-    }
     // 9t5 · Que se manda (sent_at) y con qué dato buscable (gateway_ref), ANTES de la llamada y en una sentencia; el dato, solo la primera vez (un reintento
     // de una que salió sin él va sin él: la misma llave con otros parámetros, Stripe la rechaza).
     const m = (await db().query<{ gref: string | null }>(`update event_settlements set gateway_ref = case when sent_at is null then 'event_settlements:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()) where id = $1::bigint and status = 'paying' returning gateway_ref as gref`, [id])).rows[0];
     if (!m) return false;
     const r = await pasarela.transferir({ centavos: s.net, destino: s.dest, grupo: `evt-${s.eid}`, idem: s.idem, meta: { event_date_id: s.fid, business_id: s.biz, settlement: s.id, ...(m.gref ? { tl_intencion: m.gref } : {}) } }).catch(() => ({ ok: false as const, codigo: "error" }));
     if (!r.ok || !("id" in r) || !r.id) {
-      await db().query(`update event_settlements set attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'paying'`, [id, ("codigo" in r && r.codigo) || "error"]);
+      const codigo = ("codigo" in r && r.codigo) || "error";
+      // 9 dic (modo por cuenta) · La pasarela la rechazó por «modo» (la cuenta cambió de lado después de mandarla): no transfirió nada; queda en camino con
+      // su intento y su auditoría (sistema), y la alerta de las HORAS_LLAVE lo dice en palabras.
+      await tx(async (c) => {
+        const u = await c.query(`update event_settlements set attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'paying'`, [id, codigo]);
+        if (u.rowCount && codigo === "modo") await auditar(c, { actor: null, action: "evento.liquidacion.frenada", id, city: s.city, after: { motivo: MOTIVO_HOLD.modo!.es, monto: dinero(s.net), destino: s.dest, origen: "la pasarela" } });
+      });
       return false;
     }
     tr = r.id;
@@ -274,8 +292,13 @@ export async function repararLiquidaciones(): Promise<number> {
 async function alertaTransferenciaVieja(s: { id: string; net: number; biz: string; city: string; n: number; err: string | null; t: Bi; dia: string }) {
   const { HORAS_LLAVE_STRIPE } = await import("./cobros");
   await (await import("./dinero-alertas")).alertar("transfer_stuck", s.id, { monto: s.net, negocio: s.biz, ciudad: s.city, detalle: {
-    es: `Transferencia de ${dinero(s.net)} al organizador (${s.t.es}, ${s.dia}) sin respuesta de Stripe en ${HORAS_LLAVE_STRIPE} h (${s.n} intentos, ${s.err ?? "sin motivo"}): ya no se pide otra vez. Mira en Stripe si salió.`,
-    en: `Transfer of ${dinero(s.net)} to the organizer (${s.t.en}, ${s.dia}) with no answer from Stripe in ${HORAS_LLAVE_STRIPE} h (${s.n} attempts, ${s.err ?? "no reason"}): it is not requested again. Check in Stripe whether it went out.` } }).catch(() => undefined);
+    // 9 dic (modo por cuenta) · «modo» no es «sin respuesta»: no salió porque la cuenta y los cobros son de lados distintos (solo en el sandbox).
+    es: s.err === "modo"
+      ? `Transferencia de ${dinero(s.net)} al organizador (${s.t.es}, ${s.dia}) sin salir en ${HORAS_LLAVE_STRIPE} h (${s.n} intentos): no se manda porque los cobros de la fecha y la cuenta de cobro del organizador son de lados distintos (simulador y Stripe de prueba). Solo pasa en el sandbox; no salió dinero.`
+      : `Transferencia de ${dinero(s.net)} al organizador (${s.t.es}, ${s.dia}) sin respuesta de Stripe en ${HORAS_LLAVE_STRIPE} h (${s.n} intentos, ${s.err ?? "sin motivo"}): ya no se pide otra vez. Mira en Stripe si salió.`,
+    en: s.err === "modo"
+      ? `Transfer of ${dinero(s.net)} to the organizer (${s.t.en}, ${s.dia}) not sent in ${HORAS_LLAVE_STRIPE} h (${s.n} attempts): it is not sent because the date's charges and the organizer's payout account are on different sides (simulator and Stripe test). It only happens in the sandbox; no money went out.`
+      : `Transfer of ${dinero(s.net)} to the organizer (${s.t.en}, ${s.dia}) with no answer from Stripe in ${HORAS_LLAVE_STRIPE} h (${s.n} attempts, ${s.err ?? "no reason"}): it is not requested again. Check in Stripe whether it went out.` } }).catch(() => undefined);
 }
 /* 9t7 · conDato: se mandó con su dato buscable (el servidor le sigue preguntando a Stripe y la cierra con lo que diga); sin él, se mira en Stripe y se
    resuelve a mano (antes de marcarla, el servidor vuelve a preguntar). */
@@ -440,6 +463,7 @@ export async function soltarLiquidacion(s: Staff, id: string, motivo: string): P
     if (await esSuNegocio(c, s.id, x.biz)) return E2("Esta liquidación es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la decide otra persona del equipo.", "This payout is for a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     if (x.st !== "held") return "No está retenida.";
     if (x.hk === "disputa" || x.hk === "cuenta") return "Esta retención sale sola cuando se cierre la disputa o la cuenta reciba pagos.";
+    if (x.hk === "modo") return "Esta retención sale sola cuando los cobros de la fecha y la cuenta del organizador sean del mismo lado (simulador o Stripe).";
     // (Revisión de Fable de 4481db6, 2) La de una devolución fallida no se suelta a mano (diría «soltada» y el martes la volvería a retener; la base no la
     // deja pagar): sale sola al resolver la devolución desde su alerta. Guardián martesMiraFallidas.
     if (x.hk === "devolucion") return E2("Esta retención sale sola al resolver la devolución (Devolver otra vez o Devuelta por fuera, en Planes › Ingresos › Alertas).", "This hold releases on its own when the refund is resolved (Refund again or Refunded outside, in Plans › Revenue › Alerts).");

@@ -8,7 +8,7 @@ const { cargar } = require('./ts-servidor.cjs');
 const { candadoCon } = require('./candado-tramo.cjs');
 
 // 9 dic (modo por cuenta) · `o.llaves` / `o.stripe`: la pasarela con la clave de prueba puesta y un Stripe de mentira (pruebas/e2e/din9mc.cjs); sin ellos,
-// como siempre (sin clave: el simulador).
+// como siempre (sin clave: el simulador). `o.pasarelaRD(P)`: la pasarela que ve SOLO lib/repartidor-dinero.ts (para hacer que conteste otra cosa).
 function montar(B, o = {}) {
   const avisados = [], CANDADOS = [];
   // Como avisos.avisar: con «unaVez», la misma llave no manda otra vez (allá lo guarda la base; aquí, el registro). `repetidos` cuenta los que no salieron.
@@ -38,7 +38,7 @@ function montar(B, o = {}) {
   const banco = cargar('apps/web/lib/pagos-banco.ts', { './db': B, './pagos/pasarela': P });
   // 9w-12 · La consulta a la pasarela REAL (lib/consulta-pasarela.ts, contra el simulador) y «Resolver a mano» con la pasarela antes (devolucion-consulta).
   Object.assign(K, cargar('apps/web/lib/consulta-pasarela.ts', { './db': B, './cobros': cobros, './pagos/pasarela': P, './dinero-alertas': alertas }));
-  const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': B, './admin': { auditar }, './pagos/pasarela': P, './cobro-fuera': CF, './pagos/verificacion': verif,
+  const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': B, './admin': { auditar }, './pagos/pasarela': o.pasarelaRD ? o.pasarelaRD(P) : P, './cobro-fuera': CF, './pagos/verificacion': verif,
     './dinero-alertas': alertas, './cobros': cobros, './avisos': avisos, './pagos-banco': banco, './consulta-pasarela': K,
     // 9w-12k1 · Lo que suelta va por soltarTramoConCandado (pruebas/lib/candado-tramo.cjs), con ESTE módulo.
     './repartidor-ofertas': candadoCon(B, () => RD, CANDADOS) });
