@@ -78,6 +78,7 @@
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t4.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs'), { RAIZ } = ENT;
 const { cargar } = require('../lib/ts-servidor.cjs');
+const { completarPasarela } = require('../lib/pasarela-mentira.cjs');
 const fs = require('fs'), path = require('path');
 const { hoyCiudad } = require('../lib/hoy-ciudad.cjs');
 const crypto = require('crypto');
@@ -111,7 +112,8 @@ const avisosReal = cargar('apps/web/lib/avisos.ts', { './db': DF, './entorno': {
   './cifrado': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t }, './devolucion-cancelar': {} });
 // La pasarela de mentira: una vez por llave (como Stripe con Idempotency-Key) y la cuenta de lo que salió de verdad. El plan es solo para las llaves de
 // ESTA prueba (para): los barridos también terminan lo de otras corridas y no deben gastarlo.
-const P = {
+// conf3 · Lo que esta mentira no modela lo contesta el simulador real (pruebas/lib/pasarela-mentira.cjs): el barrido recoge lo que otra prueba dejó.
+const P = completarPasarela({
   modo: () => 'simulador', llamadas: 0, idems: [], plan: [], para: null, cargos: new Map(), holds: new Map(), liberados: new Set(),
   // 28 nov · Cada vez que se suelta algo (para contar «una vez») y los intentos que el banco frenó (el estado que contesta intento()).
   liberadas: [], abiertos: new Map(), ult3ds: null,
@@ -186,7 +188,7 @@ const P = {
   buscarDevolucion: async () => ({ ok: false }),
   cobrosCon(pref) { return [...this.cargos.keys()].filter((k) => k.startsWith(pref)).length; },
   holdsCon(pref) { return [...this.holds.keys()].filter((k) => k.startsWith(pref)).length; },
-};
+}, D);
 const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined } });
 const PL = {}, RE = {}, PA = {}, RR = {};

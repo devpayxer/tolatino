@@ -32602,6 +32602,63 @@ const guardianes = {
     }
   },
 
+  /* 9 dic (conf3; confirmación completa 48298634315, barajada 8/8, dos veces) · pasarelaMentiraCompleta: una prueba que corre un barrido de TODA la base
+     (X.reparar…() / X.barrer…() sin argumentos) con una pasarela de mentira recoge lo que otra prueba dejó en camino; si la mentira no tiene el método que
+     ese camino llama, la prueba cae por el orden («pasarela.revertirTransferencia is not a function»: din9v2 deja una reversión pendiente y din9t5 la
+     barría). En pruebas/e2e, cada objeto de mentira que se pasa como './pagos/pasarela' en un archivo con barridos así se arma con completarPasarela
+     (pruebas/lib/pasarela-mentira.cjs: lo que no modela lo contesta el simulador real, nunca Stripe), y el ayudante no pierde ni el respaldo ni el candado
+     del simulador. Al revés: pruebas/alreves/alrevesPasarelaMentira.cjs. */
+  pasarelaMentiraCompleta() {
+    const G = "pasarelaMentiraCompleta", H = "pruebas/lib/pasarela-mentira.cjs";
+    const h = existsSync(H) ? readFileSync(H, "utf8") : "";
+    if (!/return new Proxy\(P, \{/.test(h) || !/if \(k in t\) return Reflect\.get\(t, k, r\);/.test(h) || !/\(\.\.\.a\) => \{ sim\(\); return v\.apply\(real, a\); \}/.test(h))
+      falla(G, H, 0, "completarPasarela: lo que la mentira no modela lo contesta el simulador real (Proxy con respaldo), revisando el modo en cada llamada");
+    if (!/const sim = \(\) => \{ if \(real\.modo\(\) !== 'simulador'\) throw /.test(h) || !/stripe: async \(\) => \{ throw new Error\('sin Stripe'\); \}/.test(h))
+      falla(G, H, 0, "completarPasarela: el respaldo es el simulador (nunca Stripe de verdad)");
+    const fs = archivos.filter((x) => /^pruebas\/e2e\/[^/]+\.cjs$/.test(x));
+    if (fs.length < 200) falla(G, "pruebas/e2e", 0, `esperaba ver al menos 200 pruebas; vi ${fs.length}: ¿el guardián dejó de mirar?`);
+    let vistos = 0;
+    for (const f of fs) {
+      const t = readFileSync(f, "utf8");
+      if (!/\b[A-Za-z]\w*\.(?:reparar|barrer)\w*\(\s*\)/.test(t)) continue;
+      for (const id of new Set([...t.matchAll(/'\.\/pagos\/pasarela':\s*\{\s*pasarela:\s*([A-Za-z_]\w*)\b/g)].map((m) => m[1]))) {
+        for (const m of t.matchAll(new RegExp(`\\b(?:const|let|var)\\s+${id}\\s*=\\s*(\\S)`, "g"))) {
+          vistos++;
+          const v = t.slice(m.index + m[0].length - 1, m.index + m[0].length + 60);
+          if (/^[(\s]*\{/.test(v) || /^\s*Object\.assign\(\s*\{/.test(v))
+            falla(G, f, t.slice(0, m.index).split("\n").length, `la pasarela de mentira «${id}» va a medias en una prueba con barridos de toda la base: ármala con completarPasarela(…, D) (pruebas/lib/pasarela-mentira.cjs)`);
+          else if (/^\s*completarPasarela\(/.test(t.slice(m.index + m[0].length - 1)) && !/require\('\.\.\/lib\/pasarela-mentira\.cjs'\)/.test(t))
+            falla(G, f, 0, "usa completarPasarela sin requerirlo de ../lib/pasarela-mentira.cjs");
+        }
+      }
+    }
+    if (vistos < 10) falla(G, "pruebas/e2e", 0, `esperaba al menos 10 pasarelas de mentira en pruebas con barridos (din9t…); vi ${vistos}: ¿el guardián dejó de mirar?`);
+  },
+
+  /* 9 dic (conf3; confirmación completa 48298634315, iPhone SE 3/8, dos veces) · fotoSuyaDosFormas: la app sube la foto reducida en el teléfono y, si
+     WebKit no la deja llegar (400 «No llegó la foto»), la reintenta con el archivo ORIGINAL (lib/subir-foto.ts, guardián subidaReintenta): el servidor
+     la guarda con OTRO sha256. equipo9b2 sembraba la foto de NH con el sha de una sola subida del navegador; con el reintento, la segunda subida «de
+     la misma foto» ya no era la de NH y «Poner de portada» seguía ahí. Una prueba de punta a punta que elige una foto en el navegador (elegirFoto) y
+     siembra «la misma foto» por el sha de esa subida la siembra también en su forma original (subida desde Node a /api/medios con la sesión) y lo
+     comprueba. Al revés: pruebas/alreves/alrevesFotoSuya.cjs. */
+  fotoSuyaDosFormas() {
+    const G = "fotoSuyaDosFormas", F = "apps/web/lib/subir-foto.ts";
+    const s = existsSync(F) ? readFileSync(F, "utf8") : "";
+    let vistos = 0;
+    for (const f of archivos.filter((x) => /^pruebas\/e2e\/[^/]+\.cjs$/.test(x))) {
+      const t = readFileSync(f, "utf8");
+      if (!/\belegirFoto\(/.test(t) || !/select sha256 from media where uploaded_by = /.test(t)) continue;
+      vistos++;
+      if (!/await enviar\(B \+ '\/api\/medios', \{ cookie, origin: B, 'content-type': `multipart\/form-data; boundary=\$\{LIMITE\}` \}, multipart\(require\('fs'\)\.readFileSync\(FOTO_ARCH\)/.test(t))
+        falla(G, f, 0, "siembra «la misma foto» por el sha de una subida del navegador sin su forma original (el reintento de la app la guarda con otro sha256): súbela también desde Node a /api/medios");
+      if (!/for \(const \[k, sha\] of \[\['cat', shaFoto\], \['cat-original', shaOriginal\]\]\)/.test(t) || !/ok\(st === 200 && !!shaFoto && !!shaOriginal, /.test(t))
+        falla(G, f, 0, "la foto de su negocio no queda sembrada en sus dos formas (la reducida y la original), o no se comprueba");
+    }
+    if (vistos < 1) falla(G, "pruebas/e2e", 0, "esperaba ver equipo9b2 (elige una foto y siembra su sha): ¿el guardián dejó de mirar?");
+    if (!/if \(x\.st === 0 \|\| x\.st === 400\) x = await una\(file\.size > 0 && file\.size <= TOPE_FOTO \? file : f\);/.test(s))
+      falla(G, F, 0, "el reintento de la subida cambió: revisa si «la misma foto» sigue teniendo dos formas (y este guardián con ella)");
+  },
+
 };
 
 /* 4 dic · `node --check` de cada archivo de la lista, de 4 en 4 en un solo proceso auxiliar (la pasada pide el resultado ya hecho, no una promesa). Devuelve

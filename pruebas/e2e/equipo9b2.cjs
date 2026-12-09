@@ -669,13 +669,23 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
           await p.screenshot({ path: `${OUT}eq9b2-compa-numero-${w}.png`, fullPage: false });
           // Catálogo: la foto que sube es la misma (sha256) que una de NH. La primera vez (control) todavía no lo es: sí ofrece «Poner de portada»; después
           // NH tiene esa foto y la misma subida ya no lo ofrece.
+          // conf3 (confirmación 48298634315, iPhone SE): la app sube la foto reducida en el teléfono y, si esa no llega (400 de WebKit), la reintenta con el
+          // archivo ORIGINAL (lib/subir-foto.ts, subidaReintenta): el servidor la guarda con otro sha256. NH tiene la foto en las DOS formas en que la app
+          // la puede guardar (la reducida, de la subida de control, y la original, subida aquí desde Node con la sesión de Hilda), así la prueba no depende
+          // de si WebKit dejó pasar la primera subida. Guardián fotoSuyaDosFormas.
           await p.goto(B + '/admin/catalogo?c=NEG-EDU');
           await p.locator('text=PORTADA DE LA PÁGINA').first().waitFor();
           if (!shaFoto) {
             await subir(p);
             ok(await boton(p, 'Poner de portada') && !(await texto(p)).includes(FOTO_CAT), 'control: una foto que no es de su negocio sí ofrece «Poner de portada»');
             shaFoto = (await q1(`select sha256 from media where uploaded_by = $1::uuid and owner_kind = 'user' and url like '/medios/n/%' order by created_at desc limit 1`, [H])).sha256;
-            await crudo((k) => k.query(`insert into media (owner_kind, owner_id, url, uploaded_by, status, sha256) values ('business', $1, $2, $3::uuid, 'visible', $4)`, [NH, `/medios/n/eq9b2-${RUN}-cat.jpg`, H, shaFoto]));
+            const { enviar, multipart, LIMITE } = require('../lib/subida-cruda.cjs');
+            const cookie = (await p.context().cookies(B)).map((c) => `${c.name}=${c.value}`).join('; ');
+            const st = await enviar(B + '/api/medios', { cookie, origin: B, 'content-type': `multipart/form-data; boundary=${LIMITE}` }, multipart(require('fs').readFileSync(FOTO_ARCH), 'portada.jpg', 'image/jpeg'), true);
+            const shaOriginal = (await q1(`select sha256 from media where uploaded_by = $1::uuid and owner_kind = 'user' and url like '/medios/n/%' order by created_at desc limit 1`, [H])).sha256;
+            ok(st === 200 && !!shaFoto && !!shaOriginal, `la foto queda en NH en sus dos formas: la reducida en el teléfono y la original (${st}, ${shaFoto === shaOriginal ? 'el mismo sha' : 'dos sha'})`);
+            for (const [k, sha] of [['cat', shaFoto], ['cat-original', shaOriginal]])
+              await crudo((c) => c.query(`insert into media (owner_kind, owner_id, url, uploaded_by, status, sha256) values ('business', $1, $2, $3::uuid, 'visible', $4)`, [NH, `/medios/n/eq9b2-${RUN}-${k}.jpg`, H, sha]));
             await pulsar(p, 'Descartar');
           }
           await subir(p);

@@ -1,0 +1,26 @@
+// conf3 (9 dic) · La pasarela de mentira de una prueba de dinero NUNCA va a medias. Los barridos (repararLiquidaciones, barrerCobrosFuera,
+// barrerPatrocinios…) recorren TODA la base, como en el servidor: con el orden barajado del CI recogen lo que otra prueba dejó en camino (din9v2 deja
+// una reversión de liquidación pendiente) y llaman métodos que la mentira de esta prueba no tenía («pasarela.revertirTransferencia is not a function»:
+// la confirmación completa 48298634315 tumbó din9t5 dos veces). Lo que la mentira no modela lo contesta la pasarela REAL en modo simulador (la misma
+// del sandbox, con sus tablas sim_* en la misma base), nunca un hueco. Lo que la prueba modela (fallas inyectadas, metadata guardada) sigue siendo suyo.
+// Guardián pasarelaMentiraCompleta; al revés: pruebas/alreves/alrevesPasarelaMentira.cjs.
+const { cargar } = require('./ts-servidor.cjs');
+
+/* P: el objeto de mentira de la prueba. D: lib/db.ts ya cargado (la misma conexión). Devuelve un Proxy: lo de P manda; lo demás, el simulador real. */
+function completarPasarela(P, D) {
+  const real = cargar('apps/web/lib/pagos/pasarela.ts', {
+    '../db': D, '../entorno': { ENTORNO: 'pruebas' },
+    './stripe': { ErrorStripe: class extends Error {}, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
+    '../tiendas/revision': { pagoBloqueado: async () => null },
+  }).pasarela;
+  const sim = () => { if (real.modo() !== 'simulador') throw new Error('pasarela-mentira: la pasarela real no está en modo simulador (nunca contra Stripe)'); };
+  sim();
+  return new Proxy(P, {
+    get(t, k, r) {
+      if (k in t) return Reflect.get(t, k, r);
+      const v = real[k];
+      return typeof v === 'function' ? (...a) => { sim(); return v.apply(real, a); } : v;
+    },
+  });
+}
+module.exports = { completarPasarela };

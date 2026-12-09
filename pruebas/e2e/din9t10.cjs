@@ -34,6 +34,7 @@
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t10.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
+const { completarPasarela } = require('../lib/pasarela-mentira.cjs');
 const { esFijo } = require('../lib/telefonos-fijos.cjs');
 const crypto = require('crypto');
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
@@ -50,7 +51,8 @@ const auditarStaff = async (c, a) => c.query(`insert into audit_entries (actor_k
   [a.actor, a.action, a.targetKind, a.targetId ?? null, JSON.stringify(a.after ?? null), a.reason ?? null]);
 // La pasarela de mentira: una vez por llave (como Stripe con Idempotency-Key), guarda la metadata y contesta la consulta como Stripe. `freno`: una promesa que
 // detiene la llamada ANTES de que Stripe la registre (la carrera de la parte 4: mientras tanto, la consulta no la ve).
-const P = {
+// conf3 · Lo que esta mentira no modela lo contesta el simulador real (pruebas/lib/pasarela-mentira.cjs): el barrido recoge lo que otra prueba dejó.
+const P = completarPasarela({
   modo: () => 'simulador', hechas: new Map(), plan: [], para: null, stripe: new Map(), caida: false, idems: [], freno: null, enFreno: null,
   paso(idem) { return this.plan.length && (!this.para || idem.startsWith(this.para)) ? this.plan.shift() : 'ok'; },
   async devolver(pi, n, idem, o = {}) {
@@ -82,7 +84,7 @@ const P = {
     return { ok: true, id: this.reversiones.get(idem).id };
   },
   llamadasCon(k) { return this.idems.filter((x) => x === k).length; },
-};
+}, D);
 const K = {}, DC = {}, RV = {}, PA = {}, PE = {}, CF = {}, BO = {}, SE = {};
 const alertas = {};
 const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,

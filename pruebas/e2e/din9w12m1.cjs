@@ -22,6 +22,7 @@ const { Pool } = require(require('path').join(ENT.RAIZ, 'apps/web/node_modules/p
 const { preparar, prepararGuardado } = require('../lib/envios-prueba.cjs');
 const { montarMandao } = require('../lib/mandao-prueba.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
+const { completarPasarela } = require('../lib/pasarela-mentira.cjs');
 const { candadoCon } = require('../lib/candado-tramo.cjs');
 
 // 7 · Quien confirma el pago, en SU propia conexión (no la del helper, que se deshace): toma la fila del cobro, deja correr «mientras» (el barrido, que
@@ -50,8 +51,8 @@ const t0 = Date.now();
     const { PAGOS, contacto, base, pedir, legs } = K;
     // Stripe de mentira para ESTE repartidor-dinero: lo que contesta cada captura (STRIPE[pi]) y cada suelta (SUELTA[pi]; sin nada, «liberada»).
     const STRIPE = {}, SUELTA = {};
-    const PAS = { ...K.PAS, capturarPlataforma: async (pi, monto) => { PAGOS.push({ que: 'capturar', pi, monto }); const q = STRIPE[pi];
-      if (Array.isArray(q) && q.length) return q.shift(); return { ok: true, cobrado: monto }; } };
+    const PAS = completarPasarela({ ...K.PAS, capturarPlataforma: async (pi, monto) => { PAGOS.push({ que: 'capturar', pi, monto }); const q = STRIPE[pi];
+      if (Array.isArray(q) && q.length) return q.shift(); return { ok: true, cobrado: monto }; } }, X.B);
     const DA = cargar('apps/web/lib/dinero-alertas.ts', { './db': X.B, './avisos': { avisarMuchos: async () => true, avisar: async () => true } });
     const CANDADO = candadoCon(X.B, () => RD);
     const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set(['sin_respuesta']), VIEJO: { es: 'viejo', en: 'old' } },

@@ -17,6 +17,7 @@
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t7.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
+const { completarPasarela } = require('../lib/pasarela-mentira.cjs');
 const { esFijo } = require('../lib/telefonos-fijos.cjs');
 const crypto = require('crypto');
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
@@ -32,7 +33,8 @@ const auditarStaff = async (c, a) => c.query(`insert into audit_entries (actor_k
   [a.actor, a.action, a.targetKind, a.targetId ?? null, JSON.stringify(a.after ?? null), a.reason ?? null]);
 // La pasarela de mentira: una vez por llave (como Stripe con Idempotency-Key), guarda la metadata y contesta la consulta como Stripe (las devoluciones de ESE
 // cobro o las reversiones de ESA transferencia, por su metadata tl_intencion). `stripe`: lo que la consulta encuentra para una intención, en lugar de lo hecho.
-const P = {
+// conf3 · Lo que esta mentira no modela lo contesta el simulador real (pruebas/lib/pasarela-mentira.cjs): el barrido recoge lo que otra prueba dejó.
+const P = completarPasarela({
   modo: () => 'simulador', hechas: new Map(), plan: [], para: null, stripe: new Map(), caida: false, idems: [], consultas: 0,
   paso(idem) { return this.plan.length && (!this.para || idem.startsWith(this.para)) ? this.plan.shift() : 'ok'; },
   dev(objeto, n, idem, meta, pre) {
@@ -55,7 +57,7 @@ const P = {
   buscarCobro: async () => ({ ok: false }), buscarTransferencia: async () => ({ ok: false }), liberar: async () => ({ ok: true }), cliente: async () => null, intento: async () => null,
   llamadasCon(k) { return this.idems.filter((x) => x === k).length; },
   conDato(ref) { return [...this.hechas.values()].filter((d) => d.meta.tl_intencion === ref); },
-};
+}, D);
 const K = {}, DC = {}, LQ = {}, RV = {}, BO = {};
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: auditarStaff }, './consulta-pasarela': K, './devolucion-consulta': DC,
   './evt-liquidacion': LQ, './revision-pasarela': RV, './cobro-fuera': {}, './suscripcion': {}, './renovar-retencion': {} });
