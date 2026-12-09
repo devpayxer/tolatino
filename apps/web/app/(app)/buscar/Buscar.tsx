@@ -80,7 +80,7 @@ export function Buscar({ v }: { v: VistaBuscar }) {
   // Llegando desde «Buscar»: la caja toma el foco (y el teclado ya abierto) sin volver a tocar. Va DESPUÉS de
   // poner la búsqueda de la dirección: lo ya escrito en el puente no se pisa.
   useEffect(() => {
-    const { tomar, evento } = usarTeclado(inRef, setQ);
+    const { tomar, evento } = usarTeclado(inRef);
     tomar();
     window.addEventListener(evento, tomar);
     return () => window.removeEventListener(evento, tomar);

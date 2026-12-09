@@ -24,7 +24,7 @@ export function abrirTeclado(etiqueta: string) {
 }
 
 /** La página de Buscar: al montarse y cada vez que alguien toca «Buscar», su caja toma el foco y lo escrito en el puente. */
-export function usarTeclado(caja: { current: HTMLInputElement | null }, poner: (f: (actual: string) => string) => void) {
+export function usarTeclado(caja: { current: HTMLInputElement | null }) {
   const tomar = () => {
     const el = document.getElementById(PUENTE) as HTMLInputElement | null;
     const input = caja.current;
@@ -32,9 +32,15 @@ export function usarTeclado(caja: { current: HTMLInputElement | null }, poner: (
     const escrito = el.value;
     input.focus({ preventScroll: true });
     el.remove();
-    // Un cuadro después: así no lo pisa la búsqueda de la dirección que la página pone al montarse, y lo que se teclee en ese
-    // instante queda detrás de lo ya escrito.
-    if (escrito) requestAnimationFrame(() => poner((actual) => (escrito + actual).slice(0, 120)));
+    // Un cuadro después: así no lo pisa la búsqueda de la dirección que la página pone al montarse. Lo ya escrito va DELANTE de lo que se
+    // haya tecleado en la caja en ese instante, y se pone por la caja misma (valor y evento «input»), no con un setState desde lo que React
+    // creía que había: un setState así se pierde si otra tecla cae entre el cuadro y el repintado, porque el onChange de esa tecla trae el
+    // valor del campo SIN lo del puente y lo pisa (inest5, 9 dic: tecleando «pollo» mientras llegaba la página, quedaba «lo»).
+    if (escrito) requestAnimationFrame(() => {
+      const ahora = (escrito + input.value).slice(0, 120);
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, ahora);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
   };
   return { tomar, evento: EVENTO };
 }

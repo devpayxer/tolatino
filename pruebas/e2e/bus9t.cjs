@@ -344,6 +344,9 @@ const nombres = (r) => (r.filas || []).filter((x) => x.kind === 'item').map((x) 
     const c9 = await tel390(b); abiertas.push(c9);
     const t9 = await c9.newPage(); mirar(t9, 'escribir-al-momento');
     await t9.goto(B + '/'); await t9.waitForLoadState('networkidle').catch(() => {});
+    // inest5 (9 dic, CI 48364930256, iPad): la página de Buscar llega A MEDIO TECLEO (las 3 primeras letras en el puente, las otras en la caja) y una tecla caída entre el cuadro
+    // y el repintado pisaba lo del puente («pollo» quedaba «lo»). La llegada se atrasa 100 ms a propósito para que ese cruce exista en cada corrida, no solo en la lenta.
+    await t9.route('**/*', async (r) => { const h = r.request().headers(); if (h['rsc'] === '1' && !h['next-router-prefetch']) await new Promise((x) => setTimeout(x, 100)); await r.continue(); });
     await t9.locator('[role=button]', { hasText: /^Buscar en/ }).first().tap();
     ok(await t9.evaluate(() => document.activeElement?.id === 'tl-puente-teclado'), 'el toque en «Buscar en…» enfoca el campo puente en el mismo toque (así iOS abre el teclado)');
     for (const ch of 'pollo') { await t9.keyboard.type(ch); await t9.waitForTimeout(60); }
