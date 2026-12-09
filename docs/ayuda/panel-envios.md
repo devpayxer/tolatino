@@ -33,6 +33,8 @@ hasta 2 horas, o que tu cliente escoja la hora). Si tu cliente paga, en su link 
 | Cancelas con el repartidor en camino | Se pide el motivo. Ya recogido, no se cancela. |
 | La entrega se prueba | En mano, con el código de quien recibe; en la puerta, con una foto privada. Con «Firma», siempre en mano. |
 | Envíos no aparece en tu panel | Se enciende ciudad por ciudad. |
+| Nadie lo tomó | Sale «Nadie lo tomó» y no se te cobró nada. Tocas **«Intentar de nuevo»** (en un pedido, **«Volver a buscar»**): se ofrece otra vez a los independientes cercanos. Cada envío se puede buscar otra vez **2 veces** más; después, cancelarlo o pedirlo de nuevo. |
+| Quieres copiar el link de tu cliente | Por seguridad el link se muestra una sola vez, al crearlo. Para copiarlo otra vez, **«Crear link nuevo»**: el anterior deja de servir. |
 
 ## Preguntas frecuentes
 **¿Uso mis propios repartidores?** Sí: tus repartidores fijos llevan los envíos de tu negocio; los independientes de To'Latino también pueden.
@@ -41,8 +43,7 @@ hasta 2 horas, o que tu cliente escoja la hora). Si tu cliente paga, en su link 
 
 ## Notas para el equipo: lo que todavía no está (5 dic)
 <!-- solo-equipo -->
-- **Panel › Envíos todavía no tiene pantalla** (LAUNCH 9w-10, espera diseño): el servidor de los Envíos y el despacho ya están, pero hoy un negocio no
-  puede pedir un Envío, ni crear o reenviar el link de su cliente, ni ver sus fotos desde el panel. Hoy el link (`/envio/…`) solo lo crea Mandao.
+- **Panel › Envíos (9 dic, 9w-con):** con el interruptor `reparto.envios` encendido hay lista (Todos, Activos, Historial), el detalle de cada envío (tramos, «Ya está listo», link de tu cliente nuevo o quitado, «Intentar de nuevo» con tope de 2, cancelar) y, en solo lectura, lo que costaron los independientes en 30 días. **Falta: «Nuevo envío»** (pide cotizar y cobrar; sin botón hasta que el dinero esté cerrado) y ver las fotos desde el panel.
 - **«Compartir» (el link que solo sigue el envío) del negocio** tampoco tiene botón (LAUNCH 9w-12, 5 dic): el servidor ya lo deja (`nuevoLink` con el negocio,
   con el tope de `envio_compartir_dia`), pero no hay pantalla del negocio donde ponerlo: Entrega existe solo para comida y mercado, y los Envíos son de
   cualquier negocio (lavandería, costura). Espera el diseño de Panel › Envíos.
@@ -80,6 +81,8 @@ a window of up to 2 hours, or let your customer choose). If your customer pays, 
 | You cancel with the driver on the way | A reason is required. Once picked up, it can't be canceled. |
 | Proof of delivery | In hand, with the recipient's code; at the door, with a private photo. With «Signature», always in hand. |
 | Deliveries doesn't show in your dashboard | It is turned on city by city. |
+| No one took it | It shows «No one took it» and you were not charged. Tap **«Try again»** (on an order, **«Search again»**): it is offered again to nearby independent drivers. Each delivery can be searched again **2 more times**; after that, cancel it or request it again. |
+| You want to copy your customer's link | For security the link is shown only once, when created. To copy it again, **«Create new link»**: the old one stops working. |
 
 ### FAQ
 **Can I use my own drivers?** Yes: your fixed drivers carry your business's deliveries; To'Latino independent drivers can too.

@@ -31829,6 +31829,30 @@ const guardianes = {
     if (!/const pantallaAlta = \(\): Bloque\[\] \| null => \{\s*if \(!altaOn\) return null;/.test(rv)) falla(G, RV, 0, "Repartidor.tsx: pantallaAlta empieza con «if (!altaOn) return null» (apagado, no se pinta nada del alta)");
   },
 
+  /* 9 dic (9w-con, parte 2) · enviosDelPanelDetrasDelInterruptor: Panel › Envíos solo existe con «reparto.envios» encendido en la ciudad del negocio, y lo decide la
+     BASE. (1) enviosEncendido lee flag_en_ciudad('reparto.envios', ciudad); (2) CADA acción del panel entra por `entrar` (mismo origen, parte «dlv» del panel y el
+     interruptor) y deja su fila en la auditoría; (3) «Volver a buscar» (volverABuscar) tiene tope por envío que cuenta la base (delivery_leg_events no_driver → searching),
+     mira el interruptor de la ciudad DEL ENVÍO, comprueba que el envío es del negocio con la consulta, lo mueve el sistema por moverTramo y no toca dinero (ni capturar ni
+     cobrar ni devolver); (4) la página manda 404 si la ruta es de Envíos sin el interruptor y no pasa `env` a la pantalla. Al revés: alrevesConEnvios2. */
+  enviosDelPanelDetrasDelInterruptor() {
+    const G = "enviosDelPanelDetrasDelInterruptor", LB = "apps/web/lib/envios-buscar.ts", AC = "apps/web/app/panel/acciones-envios.ts", PG = "apps/web/app/panel/[id]/[[...r]]/page.tsx";
+    for (const x of [LB, AC, PG]) if (!existsSync(x)) return falla(G, x, 0, "falta el archivo");
+    const lb = sinComent(LB);
+    if (!/export async function enviosEncendido\([^)]*\)[^{]*\{[\s\S]*?flag_en_ciudad\('reparto\.envios', \$1\)/.test(lb)) falla(G, LB, 0, "enviosEncendido: lee flag_en_ciudad('reparto.envios', ciudad) de la base");
+    const vb = cuerpoFn(lb, "volverABuscar");
+    if (!/if \(l\.usados >= BUSCAR_DE_NUEVO_MAX\) return no\(/.test(vb) || !/from delivery_leg_events/.test(vb) || !/e\.from_status = 'no_driver' and e\.to_status = 'searching'/.test(vb)) falla(G, LB, 0, "volverABuscar: el tope por envío lo cuenta la base (delivery_leg_events no_driver → searching)");
+    if (!/flag_en_ciudad\('reparto\.envios', s\.city_id\)/.test(vb) || !/s\.business_id = \$2/.test(vb)) falla(G, LB, 0, "volverABuscar: el interruptor de la ciudad del envío y que el envío sea del negocio, en la consulta");
+    if (!/moverTramo\(\{ userId: null, papel: "system" \}, l\.leg, "searching"/.test(vb) || /capturar|cobrar|devolver|refund|stripe|payment/i.test(vb)) falla(G, LB, 0, "volverABuscar: solo mueve el tramo a «buscando» por moverTramo (sistema), sin dinero");
+    const ac = sinComent(AC), en = cuerpoFn(ac, "entrar");
+    if (!/mismoOrigen\(\)/.test(en) || !/accesoPanel\(id, "dlv"\)/.test(en) || !/enviosEncendido\(/.test(en)) falla(G, AC, 0, "entrar: mismo origen, la parte «dlv» del panel y el interruptor");
+    for (const f of ["envYaListo", "envCancelar", "envVolverABuscar", "envLinkNuevo", "envLinkQuitar"]) {
+      const b = cuerpoFn(ac, f);
+      if (!/const a = await entrar\(id\); if \(!a\) return SIN_ACCESO;/.test(b) || !/await anotar\(a, "envio\./.test(b)) falla(G, AC, 0, `${f}: entra por «entrar» y deja su fila en la auditoría`);
+    }
+    const pg = sinComent(PG);
+    if (!/if \(ruta\.sec === "env" && !envOn\) notFound\(\);/.test(pg) || !/const env: EnvPanel \| null = !envOn \? null/.test(pg) || !/await enviosEncendido\(d\.city\)/.test(pg)) falla(G, PG, 0, "page.tsx: sin el interruptor, la ruta de Envíos es 404 y la pantalla no recibe `env`");
+  },
+
   /* 5 dic (9w-12k3; auditoría de 9w, B-2, plan §3.8) · repartidorSeNiegaARecoger: el repartidor que ya llegó a la recogida puede negarse a llevar algo prohibido o
      abierto («No puedo recogerlo», con su motivo). (1) La acción (repTramoNegarse) es del repartidor con su sesión y llama a negarseARecoger. (2) Esa función mueve
      SOLO por moverTramo (papel «driver», «cancelled»: la base lo deja solo desde «at_pickup» y del tramo suyo), exige el motivo, suelta lo retenido de TODOS los
