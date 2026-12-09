@@ -216,6 +216,7 @@ jobs:
           # 9 dic (CI 48320827751) · «Unable to locate package age»: el espejo dejó un índice sin bajar y apt-get update salió en 0 igual. Si age no
           # tiene candidato, se vuelve a pedir el índice (hasta tres veces).
           for i in 1 2 3; do apt-cache policy age | grep -q 'Candidate: [0-9]' && break; echo "::warning::el índice de apt llegó incompleto (sin age): se pide otra vez ($i)"; sleep 10; sudo apt-get update -q >/dev/null; done
+          if ! apt-cache policy age | grep -q 'Candidate: [0-9]'; then echo "::warning::sin age tras 3 vueltas: se usa archive.ubuntu.com"; sudo sed -i 's#http://azure.archive.ubuntu.com#http://archive.ubuntu.com#g' /etc/apt/sources.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true; sudo add-apt-repository -y -n universe > /dev/null 2>&1 || true; sudo apt-get update -q >/dev/null; fi
           sudo apt-get install -y -q age shellcheck pgbackrest postgresql-16 >/dev/null
           echo "pgbackrest: $(command -v pgbackrest || echo falta) · Postgres 16: $(test -x /usr/lib/postgresql/16/bin/initdb && echo sí || echo falta)"
           sudo -E env "PATH=$PATH" CI=true bash pruebas/infra/correr.sh

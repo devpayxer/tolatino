@@ -95,6 +95,9 @@ runs:
         # 9 dic (CI 48320827751 y 48325946050) · El espejo de Ubuntu a veces deja un índice sin bajar y apt-get update sale en 0 igual
         # («Unable to locate package ffmpeg» / «age» en una de 44 máquinas): si ffmpeg no tiene candidato, se vuelve a pedir el índice.
         for i in 1 2 3; do apt-cache policy ffmpeg | grep -q 'Candidate: [0-9]' && break; echo "::warning::el índice de apt llegó incompleto (sin ffmpeg): se pide otra vez ($i)"; sleep 10; reintenta 300 sudo apt-get update -qq; done
+        # 9 dic (CI 48364930256) · Tres vueltas no bastaron: en esa máquina el espejo de Azure sigue sin el índice de universe. Último recurso: se cambia
+        # al espejo principal de Ubuntu (archive.ubuntu.com) y se asegura universe; si aun así falta, se dice qué fuentes tiene antes de que apt caiga.
+        if ! apt-cache policy ffmpeg | grep -q 'Candidate: [0-9]'; then echo "::warning::sin ffmpeg tras 3 vueltas: se usa archive.ubuntu.com"; sudo sed -i 's#http://azure.archive.ubuntu.com#http://archive.ubuntu.com#g' /etc/apt/sources.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true; sudo add-apt-repository -y -n universe > /dev/null 2>&1 || true; reintenta 300 sudo apt-get update -qq; apt-cache policy ffmpeg | grep -q 'Candidate: [0-9]' || { echo "::warning::ffmpeg sigue sin candidato; fuentes:"; grep -rh "^URIs\|^Components\|^deb " /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null | sort -u; }; fi
         reintenta 420 bash "$RUNNER_TEMP/instala.sh" psmisc ffmpeg > /dev/null  # C-001: ffmpeg para el servicio de video propio (vid001 lo levanta en :8791)
         reintenta 300 npm ci --ignore-scripts --prefix pruebas/herramientas > /dev/null
         (cd pruebas/herramientas && reintenta 600 npx playwright install --with-deps ${{ inputs.navegadores }} > "$RUNNER_TEMP/playwright.log") || { echo "--- Playwright no terminó de instalar; lo último que dijo:"; tail -n 30 "$RUNNER_TEMP/playwright.log"; exit 1; }
