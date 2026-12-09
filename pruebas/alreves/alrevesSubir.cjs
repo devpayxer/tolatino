@@ -142,6 +142,16 @@ const casos = [
   [S, '    if (run.run_attempt !== 1 && !deRed) return no(`es el intento', '    if (false) return no(`es el intento', 'la evidencia (y R2) solo valen del primer intento'],
   [S, '    if (Number(ev.intento) !== run.run_attempt) return no(', '    if (false) return no(', 'una línea EVIDENCIA de otro intento'],
   // 3 dic (punto 5, cambia AG) · Repetir solo lo que falló por la red: cada regla de la clasificación, la decisión y el único «rerun», cazados.
+  // 9 dic · Decisión BF · esperar-imagenes: «imágenes» saltada solo vale por un reuso de verdad del mismo árbol con imágenes en verde en la reusada.
+  [S, '    if (!ru) return falta("saltada sin reuso");', '    if (!ru) return { ok: true, linea: "" };', 'los casos de subir.mjs no pasan'],
+  [S, '    if (ru.arbol !== arbolHead) return falta(', '    if (false) return falta(', 'los casos de subir.mjs no pasan'],
+  [S, '    if (arbolR !== arbolHead) return falta(', '    if (false) return falta(', 'los casos de subir.mjs no pasan'],
+  [S, '    if (imgR.length !== 1 || !verde(imgR[0])) return falta(', '    if (false) return falta(', 'los casos de subir.mjs no pasan'],
+  [S, '  if (img?.status !== "completed" || img?.conclusion !== "skipped") return falta("");', '', 'los casos de subir.mjs no pasan'],
+  [S, '  } catch (e) {\n    return falta(`no pude leer el reuso:', '  } catch (e) {\n    return { ok: true, linea: "" }; falta(`no pude leer el reuso:', 'los casos de subir.mjs no pasan'],
+  [S, '      if (!iv.ok) { console.log(ordenVigilar(head)); return 1; }', '      if (!iv.ok) { console.log(ordenVigilar(head)); }', 'esperar-imagenes decide con imagenesValen'],
+  [S, 'trabajos1: (id) => trabajosDeIntento(repo, id, 1)', 'trabajos1: (id) => trabajosDe(repo, id)', 'esperar-imagenes decide con imagenesValen'],
+  [S, '      console.log(iv.linea);\n', '      console.log(iv.linea);\n      if (img?.conclusion === "skipped") { console.log(`CORRIÓ: «verificación · imágenes» en verde en la corrida ${run.id}`); continue; }\n', 'esperar-imagenes decide con imagenesValen'],
   [S, 'const deRed = run.run_attempt === 2 && reintento?.ok === true', 'const deRed = run.run_attempt >= 2 && reintento?.ok === true', 'los casos de subir.mjs no pasan'],
   [S, '    if (!PASO_INFRA.test(e.contexto)) return no(`«${n}»: un error fuera', '    if (false) return no(`«${n}»: un error fuera', 'los casos de subir.mjs no pasan'],
   [S, '    if (PASO_COMPUESTO.test(nom) && fallidas.length) continue;\n    return no(', '    continue;\n    return no(', 'los casos de subir.mjs no pasan'],

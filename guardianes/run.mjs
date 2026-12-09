@@ -23926,6 +23926,15 @@ const guardianes = {
     // Si los casos revientan (sin ningún ✗), el error en UNA línea (antes salía el principio de la traza, partido en varias, y no se veía qué pasó).
     catch (e) { falla(G, S, 0, `los casos de subir.mjs no pasan: ${String(e.stdout ?? "").split("\n").filter((l) => /^\s*✗/.test(l)).slice(0, 4).map((l) => l.trim()).join(" · ").slice(0, 400) || `revientan: ${String(e.stderr ?? e.message).split("\n").filter((l) => /\b(Error|Warning)\b/.test(l)).slice(0, 2).join(" · ").slice(0, 300) || String(e.stderr ?? e.message).replace(/\s+/g, " ").slice(0, 200)}`}`); }
     // 5b. 3 dic · Cuatro arreglos de herramientas. Los casos (arriba) prueban la lógica; esto vigila el CABLEADO que los casos no ven (lo que lee y lanza de verdad).
+    // 9 dic · Decisión BF · --subir espera «verificación · imágenes» de la corrida del push a main antes de empujar pruebas: saltada vale SOLO por un reuso de
+    // verdad del mismo árbol cuya corrida la pasó en verde (imagenesValen, sus casos arriba). Aquí el cableado: el paso pasa por imagenesValen con la API y git
+    // de verdad y para con 1 si no vale (la corrida 48238231575 de main reusó 48234728031 y --subir se paraba con «completed/skipped»).
+    {
+      const ei = /else if \(s\.tipo === "esperar-imagenes"\) \{[\s\S]*?\n    \} else \{/.exec(s)?.[0] ?? "";
+      if (typeof SUBIR.imagenesValen !== "function" || !/const iv = imagenesValen\(\{ run, img, trabajos: trabajosRun, arbolHead, io: \{ trabajos1: \(id\) => trabajosDeIntento\(repo, id, 1\), corrida: \(id\) => api\(`repos\/\$\{repo\}\/actions\/runs\/\$\{id\}`\), arbolDe: \(sha\) => arbolGit\(sha\) \} \}\);/.test(ei)
+        || !/if \(!iv\.ok\) \{ console\.log\(ordenVigilar\(head\)\); return 1; \}/.test(ei) || /CORRIÓ: «verificación · imágenes»/.test(ei) || /\bverde\(img\)/.test(ei))
+        falla(G, S, 0, "esperar-imagenes decide con imagenesValen (intento 1 de la reusada, la corrida por la API, el árbol por git) y para con 1 si no vale: «imágenes» saltada solo vale por un reuso de verdad del mismo árbol");
+    }
     for (const f of ["idDeEstadoHuerfano", "mensajeArbolSucio", "cuidarTelefonos", "columnasDeNota"]) if (typeof SUBIR[f] !== "function") falla(G, S, 0, `exporta ${f} (sus casos y el guardián columnaDeNotaClasificada la usan)`);
     {
       // (1) docker start tras un reinicio: el estado huérfano se borra solo si es el de ESE contenedor (id de Docker) y solo dentro del directorio de ejecución de containerd.

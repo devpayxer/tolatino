@@ -169,7 +169,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { DOCUMENTOS, veredicto } from "./alcance.mjs";
 import { carrilCompleto, DISPOSITIVOS, trabajosCompletos } from "./corrida.mjs";
-import { reusoDe } from "./reuso.mjs";
+import { reusoDe, arbolGit } from "./reuso.mjs";
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 /* 29 nov · El disco se mira ANTES de lanzar nada local (pruebas/lib/disco.cjs: el mínimo medido y su porqué). El 29 nov el corredor cayó con ENOSPC al copiar
@@ -2916,8 +2916,12 @@ async function cmdSubir({ ensayo, sinViaRapida = false }) {
         if (img?.status === "completed") break;
         await esperar(SONDEO_MS);
       }
-      if (!verde(img)) { console.log(`FALTA: «verificación · imágenes» de la corrida ${run.id} terminó ${img?.status}/${img?.conclusion} (main quedó empujado; pruebas NO)`); console.log(ordenVigilar(head)); return 1; }
-      console.log(`CORRIÓ: «verificación · imágenes» en verde en la corrida ${run.id}`);
+      // 9 dic · Decisión BF · Saltada vale solo por un reuso de verdad del mismo árbol cuya corrida la pasó en verde (imagenesValen).
+      let trabajosRun = [];
+      try { trabajosRun = trabajosDe(repo, run.id); } catch { trabajosRun = []; }
+      const iv = imagenesValen({ run, img, trabajos: trabajosRun, arbolHead, io: { trabajos1: (id) => trabajosDeIntento(repo, id, 1), corrida: (id) => api(`repos/${repo}/actions/runs/${id}`), arbolDe: (sha) => arbolGit(sha) } });
+      console.log(iv.linea);
+      if (!iv.ok) { console.log(ordenVigilar(head)); return 1; }
     } else {
       const ls = git("ls-remote", "origin", "refs/heads/main", "refs/heads/pruebas");
       const en = Object.fromEntries(ls.trim().split("\n").map((l) => l.split(/\s+/)).map(([s, ref]) => [ref, s]));
@@ -3010,6 +3014,33 @@ export function avisoSoloDocumentos(trabajos = []) {
   const ru = reusoDe(trabajos);
   if (ru) return `AVISO: en esta corrida no corrieron los carriles largos: reusa la corrida ${ru.corrida} (mismo árbol ${ru.arbol.slice(0, 12)}), que los corrió enteros y en verde en su primer intento (decisión BE; scripts/ci/reuso.mjs)`;
   return "AVISO: en esta corrida no corrieron los carriles largos (punta a punta, al revés, dispositivos): ¿un push de solo documentos de trabajo? Su verde no dice nada de ellos; lo de main lo dice la corrida de main del último cambio de código";
+}
+/** 9 dic · Decisión BF · ¿«verificación · imágenes» de la corrida del push a main vale para empujar pruebas? En verde, sí. Saltada, SOLO si esa corrida
+    reusó otra de verdad (el paso «reuso: corrida N · árbol T» de su trabajo «alcance», el mismo que lee «verificar») con T = el árbol de HEAD, y la
+    reusada tuvo «verificación · imágenes» en verde en su primer intento y su commit tiene, según git, ese mismo árbol (la corrida 48238231575 de main
+    reusó 48234728031 y --subir se paró con «FALTA … completed/skipped»). Lo demás (saltada sin reuso, otro árbol, la reusada sin imágenes en verde, un
+    error leyendo) = FALTA. io: { trabajos1(id) → trabajos del intento 1 de la corrida reusada, corrida(id) → la corrida (la API), arbolDe(sha) → el
+    árbol según git }. Puro salvo io (los casos lo prueban). */
+export function imagenesValen({ run, img, trabajos, arbolHead, io }) {
+  const IMG = /^verificación · imágenes /, de = `la corrida ${run?.id}`;
+  const falta = (por) => ({ ok: false, linea: `FALTA: «verificación · imágenes» de ${de} terminó ${img?.status}/${img?.conclusion}${por ? ` (${por})` : ""} (main quedó empujado; pruebas NO)` });
+  if (verde(img)) return { ok: true, linea: `CORRIÓ: «verificación · imágenes» en verde en ${de}` };
+  if (img?.status !== "completed" || img?.conclusion !== "skipped") return falta("");
+  try {
+    if (!SHA40.test(arbolHead ?? "")) return falta("sin el árbol de HEAD");
+    const ru = reusoDe(trabajos);
+    if (!ru) return falta("saltada sin reuso");
+    if (ru.arbol !== arbolHead) return falta(`reusa la corrida ${ru.corrida}, pero de otro árbol (${ru.arbol.slice(0, 12)}; HEAD ${arbolHead.slice(0, 12)})`);
+    const r = io.corrida(ru.corrida);
+    if (String(r?.id) !== ru.corrida || !SHA40.test(r?.head_sha ?? "")) return falta(`no pude leer la corrida reusada ${ru.corrida}`);
+    const arbolR = io.arbolDe(r.head_sha);
+    if (arbolR !== arbolHead) return falta(`la corrida reusada ${ru.corrida} es de otro árbol según git (${String(arbolR).slice(0, 12)})`);
+    const imgR = (io.trabajos1(ru.corrida) ?? []).filter((j) => IMG.test(nombreJ(j)));
+    if (imgR.length !== 1 || !verde(imgR[0])) return falta(`en la corrida reusada ${ru.corrida} «verificación · imágenes» no terminó en verde (${imgR.map((j) => `${j?.status}/${j?.conclusion}`).join(", ") || "no está"})`);
+    return { ok: true, linea: `CORRIÓ: «verificación · imágenes» en verde por reuso de la corrida ${ru.corrida} (mismo árbol ${arbolHead})` };
+  } catch (e) {
+    return falta(`no pude leer el reuso: ${String(e?.message ?? e).split("\n")[0].slice(0, 160)}`);
+  }
 }
 /** 3 dic · Por qué una corrida cancelada es roja: un trabajo en failure o timed_out, sin contar «la tubería» ni «cortar al primer rojo»; o la
     constancia que dejaría ese trabajo antes de cancelar (su paso «La constancia del corte…» en success: el que pasó su tope queda «cancelled»). El
@@ -3613,6 +3644,24 @@ async function casos() {
       ok(oc?.join(" ") === `workflow run ci.yml --repo ${REP} --ref ${rama} -f alcance=todo -f partes=${PARTES_DIRIGIDA}` && !oc.some((x) => /^solo=/.test(x)) && ordenCompleta({ rama: "" }) === null, "BE: --dirigida lanza la corrida COMPLETA (alcance=todo, sin «solo», en PARTES_DIRIGIDA partes)");
       const T40 = "c".repeat(40), conReuso = [{ name: "alcance (todo o solo documentos)", conclusion: "success", steps: [{ name: `reuso: corrida 4321 · árbol ${T40}` }] }, { name: "punta a punta · al revés · 1/8", conclusion: "skipped" }];
       ok(/reusa la corrida 4321 \(mismo árbol cccccccccccc\)/.test(avisoSoloDocumentos(conReuso)) && /solo documentos/.test(avisoSoloDocumentos([conReuso[1]])), "BE: --vigilar dice de dónde sale el verde de un push que reusó (no lo confunde con uno de solo documentos)");
+      // 9 dic · Decisión BF · esperar-imagenes acepta «imágenes» saltada solo por un reuso de verdad del mismo árbol con imágenes en verde.
+      {
+        const TA = "a".repeat(40), TB = "b".repeat(40), SR = "e".repeat(40), runM = { id: 48238231575 };
+        const salt = { name: "verificación · imágenes y producción como código", status: "completed", conclusion: "skipped" };
+        const alc = (paso) => [{ name: "alcance (todo o solo documentos)", conclusion: "success", steps: [{ name: paso }] }, salt];
+        const imgR = (c) => [{ name: "alcance (todo o solo documentos)", conclusion: "success" }, { name: "verificación · imágenes y producción como código", status: "completed", conclusion: c }];
+        const io = (o = {}) => ({ corrida: (id) => o.corrida ? o.corrida(id) : { id: Number(id), head_sha: SR }, arbolDe: (sha) => o.arbolDe ? o.arbolDe(sha) : (sha === SR ? TA : "0".repeat(40)), trabajos1: (id) => o.trabajos1 ? o.trabajos1(id) : imgR("success") });
+        const IV = (o) => imagenesValen({ run: runM, img: salt, trabajos: alc(`reuso: corrida 48234728031 · árbol ${TA}`), arbolHead: TA, io: io(), ...o });
+        const v = IV();
+        ok(v.ok && v.linea === `CORRIÓ: «verificación · imágenes» en verde por reuso de la corrida 48234728031 (mismo árbol ${TA})`, "BF: «imágenes» saltada por un reuso de verdad del mismo árbol, con imágenes en verde en la reusada → vale y lo dice");
+        ok(imagenesValen({ run: runM, img: { ...salt, conclusion: "success" }, trabajos: [], arbolHead: TA, io: {} }).ok, "BF: «imágenes» en verde → vale sin mirar el reuso");
+        ok(!IV({ trabajos: alc("reuso: no") }).ok && /saltada sin reuso/.test(IV({ trabajos: alc("reuso: no") }).linea) && !IV({ trabajos: [salt] }).ok, "BF: «imágenes» saltada sin reuso → FALTA");
+        ok(!IV({ trabajos: alc(`reuso: corrida 48234728031 · árbol ${TB}`) }).ok, "BF: el reuso declara otro árbol que el de HEAD → FALTA");
+        ok(!IV({ arbolHead: TB, trabajos: alc(`reuso: corrida 48234728031 · árbol ${TB}`) }).ok, "BF: la corrida reusada es de otro árbol según git → FALTA");
+        ok(["failure", "skipped", "cancelled"].every((c) => !IV({ io: io({ trabajos1: () => imgR(c) }) }).ok) && !IV({ io: io({ trabajos1: () => imgR("success").slice(0, 1) }) }).ok, "BF: en la corrida reusada «imágenes» no terminó en verde (o no está) → FALTA");
+        ok(!IV({ io: io({ trabajos1: () => { throw new Error("lista incompleta"); } }) }).ok && !IV({ io: io({ corrida: () => { throw new Error("404"); } }) }).ok && !IV({ io: io({ corrida: () => ({ id: 1, head_sha: SR }) }) }).ok && !IV({ io: io({ arbolDe: () => { throw new Error("git"); } }) }).ok, "BF: no se puede leer la reusada (API, git o corrida distinta) → FALTA");
+        ok(!IV({ img: { ...salt, conclusion: "failure" } }).ok && !IV({ img: { ...salt, status: "in_progress", conclusion: null } }).ok && !IV({ img: undefined }).ok, "BF: «imágenes» roja, sin terminar o ausente → FALTA aunque haya reuso");
+      }
     }
     b = await B({ desdeA: [...DA, { nombre: "zz1x", carril: "e2e", por: ["nombra lib/zz.ts"] }] });
     ok(!b.cadena && /propuesta desde el commit de R1 \(A\.\.HEAD\).*zz1x/.test(b.motivosCadena.join()), "cableado: la propuesta desde A sale de io.planear(A) (una prueba de A..HEAD que R2 no corrió → no hay cadena)");
