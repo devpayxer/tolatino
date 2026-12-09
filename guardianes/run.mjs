@@ -15484,15 +15484,48 @@ const guardianes = {
     for (const f of Object.keys(PROPIOS)) if (!existsSync(f)) falla(G, f, 0, "está en la lista de los que abren lo PROPIO pero ya no existe: quítalo de la lista");
     // Las subidas de imágenes que se guardan, todas con la pieza (el PDF del repartidor además con esPdfDeVerdad).
     const SUBIDAS = ["apps/web/app/api/medios/route.ts", "apps/web/app/api/repartidor/foto/route.ts", "apps/web/app/api/ayuda/foto/route.ts", "apps/web/app/api/mandao/foto/route.ts",
-      "apps/web/app/api/mensajes/foto/route.ts", "apps/web/app/api/reclamo/documento/route.ts", "apps/web/lib/repartidor-papeles.ts"];
+      "apps/web/app/api/mensajes/foto/route.ts", "apps/web/app/api/reclamo/documento/route.ts"];
+    const PAPELES = "apps/web/lib/repartidor-papeles.ts", RUTA_DOC = "apps/web/app/api/repartidor/documento/route.ts";
+    const COMPRUEBA = /const ab = await abrirImagenSubida\(f\.ruta\);\s*if \(!ab\.ok\) return err\(415, ab\.mensaje\.es, ab\.mensaje\.en\);/;
     for (const f of SUBIDAS) {
       if (!existsSync(f)) { falla(G, f, 0, "falta la subida de la lista"); continue; }
-      const t = sinComent(f);
-      if (!/await abrirImagenSubida\(/.test(t) || !/if \(!ab\.ok\)/.test(t)) falla(G, f, 0, "abre la imagen con abrirImagenSubida y contesta el rechazo (ab.ok)");
+      if (!COMPRUEBA.test(sinComent(f))) falla(G, f, 0, "abre la imagen con `const ab = await abrirImagenSubida(f.ruta);` y contesta el rechazo (`if (!ab.ok) return err(415, …)`)");
     }
-    if (existsSync(SUBIDAS[6]) && !/esPdfDeVerdad\(pdf\)/.test(sinComent(SUBIDAS[6]))) falla(G, SUBIDAS[6], 0, "el PDF del repartidor se valida con esPdfDeVerdad antes de guardarse");
+    // 9 dic (revisión de Opus) · Por clase: TODA ruta que recibe un archivo (conFotoSubida / recibirArchivo) tiene la comprobación. Sin lista que olvidar: una ruta
+    // nueva que guarda f.ruta sin abrirla (o que abre sin contestar el rechazo) falla. Excepciones con nombre: el video (lo abre ffmpeg y su portada se verifica
+    // aparte), la llave del llavero (un secreto de 64 KB, no una imagen) y el documento del repartidor (su ruta pasa el archivo a guardarDocumento, de arriba).
+    const SIN_IMAGEN = new Set(["apps/web/app/api/negocio/video/route.ts", "apps/web/app/api/admin/llavero/route.ts", RUTA_DOC]);
+    for (const f of archivos.filter((x) => /^apps\/web\/app\/api\/.*route\.ts$/.test(x))) {
+      const t = sinComent(f);
+      if (!/\b(conFotoSubida|recibirArchivo)\(/.test(t) || SIN_IMAGEN.has(f)) continue;
+      if (!COMPRUEBA.test(t)) falla(G, f, 0, "recibe un archivo (conFotoSubida/recibirArchivo) sin `await abrirImagenSubida(f.ruta)` seguido de `if (!ab.ok)`: lo que se guarda tiene que ser lo que abrió la pieza");
+    }
+    if (existsSync(RUTA_DOC) && !/guardarDocumento\(me\.id, \{[^}]*ruta: f\.ruta/.test(sinComent(RUTA_DOC))) falla(G, RUTA_DOC, 0, "el documento del repartidor pasa su archivo (f.ruta) a guardarDocumento, que lo abre con la pieza");
+    if (existsSync(PAPELES)) {
+      const tp = sinComent(PAPELES);
+      if (!/await abrirImagenSubida\(a\.ruta\);\s*if \(!ab\.ok\)/.test(tp)) falla(G, PAPELES, 0, "el documento del repartidor se abre con abrirImagenSubida(a.ruta) y se contesta el rechazo (ab.ok)");
+      if (!/esPdfDeVerdad\(pdf\)/.test(tp)) falla(G, PAPELES, 0, "el PDF del repartidor se valida con esPdfDeVerdad antes de guardarse");
+    }
+    // (d) Los que reciben bytes ya re-codificados (variantes, revisión, segunda opinión) no pueden recibir bytes sin abrir: en las rutas, lo que pasan sale de `ab.img`
+    //     (img / img.data); fuera de ellas solo los llamadores conocidos, que leen del almacén lo que una ruta ya guardó re-codificado.
+    const AYUDANTES = /\b(guardarVariantes|guardarVariantesEn|guardarVariantesPrivadas|revisarSubida|revisarImagen|segundaOpinion)\(/g;
+    const DEFINEN = new Set(["apps/web/lib/fotos-variantes.ts", "apps/web/lib/fotos-privadas.ts", "apps/web/lib/fotos-segunda-opinion.ts", "apps/web/lib/moderacion-img.ts"]);
+    const CONOCIDOS = new Set(["apps/web/lib/fotos-revision.ts", "apps/web/lib/fotos-revision-copia.ts", "apps/web/lib/moderacion.ts"]);
+    for (const f of archivos.filter((x) => /^apps\/web\/(app|lib)\/.*\.tsx?$/.test(x) && !DEFINEN.has(x))) {
+      const t = sinComent(f);
+      const llamadas = [...t.matchAll(AYUDANTES)];
+      if (!llamadas.length || CONOCIDOS.has(f)) continue;
+      if (!SUBIDAS.includes(f)) { falla(G, f, 0, `llama a ${llamadas[0][1]}( con bytes que no vienen de una subida revisada: solo las rutas de SUBIDAS (con ab.img) y los llamadores que leen del almacén (${[...CONOCIDOS].map((x) => x.split("/").pop()).join(", ")})`); continue; }
+      if (!/(img|const r) = await ab\.img\b|img = await ab\.img\b/.test(t) && !/const r = await ab\.img\b/.test(t)) falla(G, f, 0, "los bytes que pasa a variantes y revisión no salen de ab.img (la imagen que abrió abrirImagenSubida)");
+      for (const m of llamadas) {
+        const resto = t.slice(m.index + m[0].length, m.index + m[0].length + 90);
+        const arg = m[1] === "guardarVariantes" || m[1] === "guardarVariantesPrivadas" ? /^[^,]*,\s*(img\.data|img)\s*[,)]/.test(resto) : m[1] === "guardarVariantesEn" ? /^[^,]*,\s*img\s*[,)]/.test(resto)
+          : m[1] === "revisarSubida" ? /datos: img\.data\b/.test(resto) : /^img\s*,/.test(resto);
+        if (!arg) falla(G, f, 0, `${m[1]}( recibe algo que no es la imagen ya re-codificada (img / img.data, de ab.img)`);
+      }
+    }
     const e2e = existsSync("pruebas/e2e/sub-formatos.cjs") ? readFileSync("pruebas/e2e/sub-formatos.cjs", "utf8") : "";
-    for (const [x, re] of [["svg con script", /\['svg con script', SVG, /], ["gif", /\['gif', GIF, /], ["renombrado a .jpg", /\['svg renombrado a \.jpg', SVG, 'foto\.jpg', 'image\/jpeg'/], ["foto buena", /foto buena \(jpeg\) entra/]])
+    for (const [x, re] of [["svg con script", /\['svg con script', SVG, /], ["gif", /\['gif', GIF, /], ["renombrado a .jpg", /\['svg renombrado a \.jpg', SVG, 'foto\.jpg', 'image\/jpeg'/], ["foto buena", /foto buena \(jpeg\) entra[\s\S]*foto buena \(jpeg\) entra/], ["mandao/foto", /'\/api\/mandao\/foto'/], ["repartidor/foto", /\/api\/repartidor\/foto\?viaje=/]])
       if (!re.test(e2e)) falla(G, "pruebas/e2e/sub-formatos.cjs", 0, `la prueba de punta a punta sube de verdad «${x}» a cada subida`);
   },
 

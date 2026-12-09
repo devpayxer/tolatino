@@ -6,11 +6,15 @@ import sharp, { type Sharp } from "sharp";
    archivo ES (metadata().format, leído de sus bytes), nunca la extensión ni el Content-Type que dice el cliente. Una sola pieza para todas las
    subidas (guardián formatosDeSubida): abrirImagenSubida abre, mira el formato contra FORMATOS_IMAGEN y los megapíxeles contra LIMITE_PIXELES, y solo
    entonces entrega el sharp para re-codificar. Todo `sharp(` sobre algo que subió una persona pasa por aquí. Prueba: pruebas/e2e/sub-formatos.cjs. */
-export const FORMATOS_IMAGEN = ["jpeg", "png", "webp", "heif"] as const; // heif = HEIC del iPhone (y AVIF, que es el mismo contenedor)
+export const FORMATOS_IMAGEN = ["jpeg", "png", "webp", "heif"] as const;
+/* «heif» se acepta porque es el nombre que sharp da al contenedor de AVIF (la lista blanca de fotos que SÍ decodifica). Comprobado el 9 dic: el sharp instalado
+   (0.35, libheif 1.23 con aom) abre solo .avif; NO decodifica HEVC (el HEIC del iPhone: «Unsupported compression» al intentarlo), así que el texto al usuario no
+   promete HEIC. El iPhone manda JPEG desde el navegador (lib/subir-foto.ts reduce la foto a JPEG antes de subir); si algún día se instala un sharp con HEVC, el
+   HEIC entra solo por esta misma entrada. */
 export const LIMITE_PIXELES = 50_000_000;
 
 export type Mensaje = { es: string; en: string };
-export const MSJ_FORMATO: Mensaje = { es: "Ese formato no se acepta. Sube una foto en JPG, PNG, WebP o HEIC.", en: "That format is not accepted. Upload a JPG, PNG, WebP or HEIC photo." };
+export const MSJ_FORMATO: Mensaje = { es: "Ese formato no se acepta. Sube una foto en JPG, PNG o WebP.", en: "That format is not accepted. Upload a JPG, PNG or WebP photo." };
 export const MSJ_ILEGIBLE: Mensaje = { es: "Eso no parece una foto. Prueba con otra.", en: "That doesn’t look like a photo. Try another one." };
 export const MSJ_PIXELES: Mensaje = { es: "La foto tiene demasiados píxeles (máximo 50 megapíxeles). Prueba con una más chica.", en: "The photo has too many pixels (50 megapixels max). Try a smaller one." };
 
@@ -36,7 +40,9 @@ export async function abrirImagenSubida(entrada: string | Buffer): Promise<Image
   return { ok: true, img, formato: formato as (typeof FORMATOS_IMAGEN)[number], ancho: w, alto: h };
 }
 
-/* ¿Es de verdad un PDF? (donde ya se aceptan documentos PDF: el del repartidor). No basta el «%PDF-» del principio: también la marca de fin
+/* ¿Es de verdad un PDF? (donde ya se aceptan documentos PDF: el del repartidor). OJO: es una comprobación de cordura (que el archivo sea lo que dice ser y
+   no esté cortado), NO una barrera de seguridad: un PDF malicioso puede cumplirla. La barrera es otra: pdfActivo (sin programas ni adjuntos), la entrega como
+   descarga (`attachment`) y la caja de arena (`Content-Security-Policy: sandbox`) de app/api/repartidor/documento/[id]. No basta el «%PDF-» del principio: también la marca de fin
    («%%EOF» en el último tramo), al menos un objeto completo y su catálogo o tabla de referencias. Lo que no cumple no se guarda. */
 export function esPdfDeVerdad(b: Buffer): boolean {
   if (b.length < 32 || !/^%PDF-[12]\.\d/.test(b.subarray(0, 8).toString("latin1"))) return false;

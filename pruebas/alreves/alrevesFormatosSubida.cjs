@@ -28,6 +28,14 @@ const casos = [
   [G, 'apps/web/lib/repartidor-papeles.ts', 'const ab = await abrirImagenSubida(a.ruta);', 'const ab = { ok: true as const, img: (await import("sharp")).default(a.ruta) };'],
   // Una subida nueva (un archivo cualquiera de lib/) que abre con sharp sin pasar por la pieza.
   ['formatosDeSubida', 'apps/web/lib/subida.ts', 'export type Leido =', 'import sharp from "sharp";\nexport const abre = (b: Buffer) => sharp(b);\nexport type Leido ='],
+  // 9 dic (revisión de Opus) · Por clase: una ruta NUEVA que recibe un archivo sin la comprobación, o con la llamada pero sin contestar el rechazo (a === null: el
+  // archivo se crea para el caso y se borra después); y bytes sin abrir que llegan a las variantes, a la revisión o a la segunda opinión.
+  [G, 'apps/web/app/api/zz-prueba/foto/route.ts', null, 'import { NextResponse, type NextRequest } from "next/server";\nimport { guardarArchivo } from "@/lib/medios";\nimport { conFotoSubida } from "@/lib/subida";\nexport async function POST(req: NextRequest) {\n  return conFotoSubida(req, { tope: 1, grande: () => NextResponse.json({}, { status: 413 }), sinArchivo: () => NextResponse.json({}, { status: 400 }) }, async (f) => {\n    await guardarArchivo("n/x.jpg", f.ruta, "image/jpeg");\n    return NextResponse.json({ ok: true });\n  });\n}\n'],
+  [G, 'apps/web/app/api/zz-prueba/foto/route.ts', null, 'import { NextResponse, type NextRequest } from "next/server";\nimport { abrirImagenSubida } from "@/lib/formato-imagen";\nimport { guardarArchivo } from "@/lib/medios";\nimport { conFotoSubida } from "@/lib/subida";\nexport async function POST(req: NextRequest) {\n  return conFotoSubida(req, { tope: 1, grande: () => NextResponse.json({}, { status: 413 }), sinArchivo: () => NextResponse.json({}, { status: 400 }) }, async (f) => {\n    const ab = await abrirImagenSubida(f.ruta);\n    void ab;\n    await guardarArchivo("n/x.jpg", f.ruta, "image/jpeg");\n    return NextResponse.json({ ok: true });\n  });\n}\n'],
+  [G, 'apps/web/app/api/ayuda/foto/route.ts', 'await guardarVariantesEn(clave, img);', 'await guardarVariantesEn(clave, (await import("node:fs/promises")).readFile(f.ruta) as unknown as Buffer);'],
+  [G, 'apps/web/app/api/medios/route.ts', 'await guardarVariantes(id, img.data, img.info.width);', 'await guardarVariantes(id, Buffer.from(await new Response(req.body).arrayBuffer()), img.info.width);'],
+  [G, 'apps/web/lib/zz-prueba.ts', null, 'import { guardarVariantes } from "./fotos-variantes";\nexport const subirSinAbrir = (id: string, b: Buffer) => guardarVariantes(id, b);\n'],
+  [G, 'apps/web/lib/zz-prueba.ts', null, 'import { segundaOpinion } from "./fotos-segunda-opinion";\nexport const mirar = (b: Buffer) => segundaOpinion({ mediaId: null, llave: "n/x.jpg", privada: false, dueno: "user", sinC2: false }, b, { esperaMs: 1 });\n'],
   // La prueba de punta a punta pierde un caso.
   [G, 'pruebas/e2e/sub-formatos.cjs', "['svg con script', SVG, ", "['svg', SVG, "],
   [G, 'pruebas/e2e/sub-formatos.cjs', "['gif', GIF, ", "['imagen', GIF, "],
@@ -42,7 +50,13 @@ const correr = (g) => {
 const informe = (g, que, [falla, out]) => { total++; console.log(`  ${falla ? '✓' : '✗'} ${g} al revés (${que})${out ? ' → ' + out.trim().slice(0, 170) : ''}`); if (falla) bien++; };
 for (const [g, f, a, b] of casos) {
   const ruta = path.join(R, f);
-  if (!fs.existsSync(ruta)) { total++; console.log(`  ✗ no existe ${f}`); continue; }
+  if (a !== null && !fs.existsSync(ruta)) { total++; console.log(`  ✗ no existe ${f}`); continue; }
+  if (a === null) { // un archivo NUEVO para el caso
+    fs.mkdirSync(path.dirname(ruta), { recursive: true }); fs.writeFileSync(ruta, b);
+    let r; try { r = correr(g); } finally { fs.rmSync(ruta, { force: true }); try { fs.rmdirSync(path.dirname(ruta)); fs.rmdirSync(path.dirname(path.dirname(ruta))); } catch { /* la carpeta no estaba vacía o ya no existe */ } }
+    informe(g, 'nuevo ' + f.split('/').slice(-2).join('/'), r);
+    continue;
+  }
   const orig = fs.readFileSync(ruta, 'utf8');
   if (!orig.includes(a)) { total++; console.log(`  ✗ no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
   fs.writeFileSync(ruta, orig.replace(a, () => b));

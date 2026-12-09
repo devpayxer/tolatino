@@ -113,7 +113,7 @@ export async function guardarDocumento(userId: string, a: { tipo: unknown; vence
   let foto: Buffer | null = null;
   if (!esPdf) {
     const ab = await abrirImagenSubida(a.ruta);
-    if (!ab.ok) return ab.motivo === "formato" ? no("Ese formato no se acepta. Sube una foto en JPG, PNG, WebP o HEIC, o un PDF.", "That format is not accepted. Upload a JPG, PNG, WebP or HEIC photo, or a PDF.")
+    if (!ab.ok) return ab.motivo === "formato" ? no("Ese formato no se acepta. Sube una foto en JPG, PNG o WebP, o un PDF.", "That format is not accepted. Upload a JPG, PNG or WebP photo, or a PDF.")
       : ab.motivo === "pixeles" ? no(ab.mensaje.es, ab.mensaje.en) : no("Eso no parece una foto ni un PDF. Prueba con otro archivo.", "That does not look like a photo or a PDF. Try another file.");
     try {
       foto = await ab.img.rotate().resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 85, mozjpeg: true }).toBuffer();

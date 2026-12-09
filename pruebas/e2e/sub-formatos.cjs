@@ -5,6 +5,9 @@
 //      fotos de ayuda /api/ayuda/foto, documento del reclamo /api/reclamo/documento): un svg con script dentro → 415 «formato»; un gif → 415 «formato»;
 //      un svg y un texto renombrados a .jpg (diciendo ser image/jpeg) → 415; una imagen de más de 50 megapíxeles → 415; una foto buena (jpeg, y png y webp en
 //      una) entra (200; en /api/medios 200 o 202 si queda en revisión) y nada de lo rechazado deja una fila de fotos.
+//   A2. /api/mandao/foto (con el Mandao encendido en la ciudad de quien sube) y /api/repartidor/foto?viaje= (el tramo en curso del repartidor, en la recogida): lo mismo
+//      (svg con script, gif, svg renombrado, una imagen de 64 MP → 415; la foto buena entra). Lo comprometido en la base (envío, repartidor, interruptores)
+//      lo prepara y lo deshace pruebas/lib/envios-prueba.cjs › prepararGuardado.
 //   B. El documento del repartidor (guardarDocumento, el código real, con el archivo en el disco como lo deja conFotoSubida): svg con script, gif, renombrado
 //      a .jpg, un PDF que no es PDF (solo la cabecera «%PDF-») → rechazados con su mensaje ES/EN; una foto buena y un PDF de verdad → entran.
 // Uso (con servidor): node pruebas/correr.mjs --servir sub-formatos
@@ -72,6 +75,53 @@ const CASOS_MALOS = [
     const nf = Number(sql(`select count(*) from media where uploaded_by = (select id from users where phone = '+1${tel}')`).trim());
     // buenas: 4 jpeg + 2 png/webp en cada una de (ayuda, mensajes) + 4 con nombre .gif = 4 + 4 + 4 = 12 (las de medios que pasan a revisión cuentan igual)
     ok(nf === 12, `en la base solo están las 12 fotos buenas, ninguna de las rechazadas (${nf})`);
+
+    // ---- A2. Mandao y foto del repartidor (con su pedido de reparto comprometido en la base) ----
+    const { prepararGuardado } = require('../lib/envios-prueba.cjs');
+    let G = null;
+    try {
+      G = await prepararGuardado();
+      const { E, suelta, v1, uFijo, pide, NEG, nuevo, tramos, abrir, asignar, enElLugar, publicar } = G;
+      const e1 = await nuevo({ userId: pide, negocio: NEG }, { tipo: 'deliver', paga: 'business' });
+      ok(e1.ok, `un envío de reparto para la foto del repartidor (${e1.ok ? e1.id : e1.msg?.es})`);
+      const op = e1.id;
+      const [t1] = await tramos(op); await abrir(op, t1.id);
+      const rep = (await v1(`select id::text as id from delivery_drivers where user_id = $1::uuid`, [uFijo])).id;
+      const asig = await asignar(t1.id, rep);
+      ok(asig.ok, `el pedido es del repartidor fijo (${asig.ok ? asig.estado : asig.msg?.es})`);
+      await enElLugar(uFijo, t1.id, 'pickup');
+      const lleg = await E.moverTramo({ userId: uFijo, papel: 'driver' }, t1.id, 'at_pickup');
+      ok(lleg.ok, `llegó a recoger: la foto de la recogida es la que sigue (${lleg.ok ? lleg.estado : lleg.msg?.es})`);
+      await publicar();
+      const telFijo = (await v1(`select right(phone, 10) as t from users where id = $1::uuid`, [uFijo])).t;
+      const ctx2 = await b.newContext(); const p2 = await ctx2.newPage();
+      await p2.goto(B + '/entrar');
+      const api2 = (u, x) => p2.evaluate(async ([u, x]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(x) })).json(), [u, x]);
+      sql(`delete from otp_codes where phone = '+1${telFijo}'`);
+      const cod = await api2('/api/cuenta/codigo', { telefono: telFijo });
+      const ver = await api2('/api/cuenta/verificar', { telefono: telFijo, codigo: cod.codigoPrueba });
+      ok(ver.ok, 'el repartidor entra');
+      const cookie2 = (await ctx2.cookies()).map((c) => `${c.name}=${c.value}`).join('; ');
+      const subir2 = async (ruta, buf, nombre, tipo) => {
+        const r = await fetch(B + ruta, { method: 'POST', headers: { cookie: cookie2, origin: B, 'content-type': `multipart/form-data; boundary=${LIMITE}` }, body: multipart(buf, nombre, tipo) });
+        return { st: r.status, j: await r.json().catch(() => null) };
+      };
+      const rutaRep = `/api/repartidor/foto?viaje=${t1.id}`;
+      for (const ruta of [rutaRep, '/api/mandao/foto']) {
+        console.log(`\nA2. ${ruta.split('?')[0]}`);
+        for (const [que, buf, nombre, tipo] of CASOS_MALOS) {
+          const r = await subir2(ruta, buf, nombre, tipo);
+          ok(r.st === 415 && r.j?.ok === false && typeof r.j?.mensaje?.es === 'string' && typeof r.j?.mensaje?.en === 'string' && !r.j?.id, `${que} → 415 (${r.st}: ${r.j?.mensaje?.es ?? JSON.stringify(r.j)})`);
+        }
+        const px = await subir2(ruta, grande, 'enorme.png', 'image/png');
+        ok(px.st === 415 && /píxeles/.test(px.j?.mensaje?.es ?? ''), `más de 50 megapíxeles → 415 (${px.st}: ${px.j?.mensaje?.es})`);
+        const buena = await subir2(ruta, await jpeg(), 'foto buena.jpg', 'image/jpeg');
+        ok(buena.st === 200 && buena.j?.ok === true && typeof buena.j?.id === 'string', `foto buena (jpeg) entra (${buena.st})`);
+      }
+      await require('../lib/almacen-quitar.cjs').quitarFotosDe(sql, [uFijo]); // las fotos buenas que subió salen del almacén antes de cerrar()
+    } finally {
+      if (G) await G.cerrar().catch((e) => { fallas++; console.log('  ✗ cerrar:', e.message); });
+    }
 
     // ---- B. El documento del repartidor (código real, archivo en el disco) ----
     console.log('\nB. Documento del repartidor (guardarDocumento)');
