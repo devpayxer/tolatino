@@ -115,13 +115,19 @@ export function SistemaSalud({ d, l, editar }: { d: DatosSalud; l: L; editar: bo
   // prueba de la que se usa hoy. Nunca un valor. El detalle y «Probar», en Integraciones › Llaves.
   const NOM_PROV: Record<string, string> = { stripe: "Stripe", telnyx: E2("Telnyx (SMS)", "Telnyx (SMS)"), whatsapp: "WhatsApp (Meta)", ses: E2("Amazon SES (correo)", "Amazon SES (email)"), anthropic: E2("Anthropic (El Compa)", "Anthropic (El Compa)"), cloudflare: E2("Cloudflare (el borde)", "Cloudflare (the edge)") };
   B.push({ type: "rows", k: E2("PROVEEDORES · SUS LLAVES (SIN VALORES)", "PROVIDERS · THEIR KEYS (NO VALUES)"), cols: desk ? "repeat(auto-fill,minmax(320px,1fr))" : undefined, items: d.proveedores.map((p) => {
-    const tiene = p.total - p.faltan.length, completo = !p.faltan.length;
+    // whconn · Stripe está completo solo con las DOS firmas de los avisos (la de la plataforma y la de «Connected accounts») y distintas.
+    const f = p.firmas, tiene = p.total - p.faltan.length, completo = !p.faltan.length && !f?.iguales;
     const de = [p.llavero ? E2(`${p.llavero} del llavero`, `${p.llavero} from the keychain`) : null, p.entorno ? E2(`${p.entorno} del entorno`, `${p.entorno} from the environment`) : null].filter(Boolean).join(" · ");
     const pr = p.prueba ? (p.prueba.ok ? E2(`probada ${cuando(p.prueba.at)}`, `tested ${cuando(p.prueba.at)}`) : E2(`la prueba falló (${p.prueba.resultado})`, `the test failed (${p.prueba.resultado})`)) : null;
     return { key: `prov-${p.prov}`, icon: completo ? "key" : "lock", t: NOM_PROV[p.prov] ?? p.prov,
-      s: [E2(`${tiene} de ${p.total} llaves`, `${tiene} of ${p.total} keys`), de || null, p.sombra ? E2("el entorno manda sobre el llavero", "the environment overrides the keychain") : null, pr].filter(Boolean).join(" · "),
-      tag: completo ? (p.prueba && !p.prueba.ok ? E2("REVISAR", "CHECK") : E2("COMPLETO", "COMPLETE")) : tiene ? E2("INCOMPLETO", "INCOMPLETE") : E2("SIN LLAVES", "NO KEYS"),
-      tone: completo ? (p.prueba && !p.prueba.ok ? "danger" : "signal") : "neutral", onClick: () => router.push("/admin/sistema/integraciones?tab=proveedores"), chev: true };
+      s: [E2(`${tiene} de ${p.total} llaves`, `${tiene} of ${p.total} keys`), de || null, p.sombra ? E2("el entorno manda sobre el llavero", "the environment overrides the keychain") : null, pr,
+        f?.sinConnect ? E2("falta la firma de las cuentas conectadas: sus avisos se rechazan", "the connected accounts signing secret is missing: their notices are rejected") : null,
+        f?.iguales ? E2("las dos firmas de los avisos son la misma: se rechazan todos", "both webhook signing secrets are the same: all notices are rejected") : null,
+        f && f.endpoints.length === 2 && f.endpoints.every((x) => x.ok) ? E2("los dos endpoints de los avisos, comprobados", "both notice endpoints checked") : null,
+        ...(f?.endpoints ?? []).filter((x) => !x.ok).map((x) => (x.tipo === "stripe_webhook_secret_connect" ? E2(`el endpoint de las cuentas conectadas falló (${x.resultado})`, `the connected accounts endpoint failed (${x.resultado})`) : E2(`el endpoint de la cuenta falló (${x.resultado})`, `the account endpoint failed (${x.resultado})`))),
+        f?.cruzados ? E2(`${f.cruzados} avisos con la firma cruzada en 7 días`, `${f.cruzados} notices with a crossed signature in 7 days`) : null].filter(Boolean).join(" · "),
+      tag: f?.iguales || f?.cruzados || f?.endpoints.some((x) => !x.ok) ? E2("REVISAR", "CHECK") : completo ? (p.prueba && !p.prueba.ok ? E2("REVISAR", "CHECK") : E2("COMPLETO", "COMPLETE")) : tiene ? E2("INCOMPLETO", "INCOMPLETE") : E2("SIN LLAVES", "NO KEYS"),
+      tone: f?.iguales || f?.cruzados || f?.endpoints.some((x) => !x.ok) ? "danger" : completo ? (p.prueba && !p.prueba.ok ? "danger" : "signal") : "neutral", onClick: () => router.push("/admin/sistema/integraciones?tab=proveedores"), chev: true };
   }) });
   // 9j-2 · Web Vitals de teléfonos reales (RUM): por pantalla y perfil, % de mediciones buenas de LCP, INP y CLS en 7 días. Bien si ≥ 75 % buenas
   // (el criterio de Google); revisar si más de 25 % malas. Sin personas: solo cifras por ruta y día (web_vitals_dia).

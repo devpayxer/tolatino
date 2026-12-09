@@ -234,12 +234,33 @@ antes del 21 nov no tiene el dato: su alerta dice mirarla en Stripe y resolverla
 | Lleva muchos días sin resolver | La alerta dice desde hace cuántos días retiene el pago del organizador; pasados los días de Configuración › Eventos («Avisar de un pago retenido por una devolución desde», 14 de fábrica) sale en rojo y en el Inicio del Super Admin. No sale sola: alguien tiene que resolverla. |
 
 ## Los eventos del webhook
-El libro se pone al día con lo que Stripe avisa por el webhook (firmado). Al conectar Stripe de verdad, el endpoint debe suscribirse a **todos** estos
-eventos, también los de las **cuentas conectadas** (los `payout.*` llegan de la cuenta de cada negocio). Es la misma lista que está escrita al principio
-del código del webhook; si el código escucha uno que no está aquí, un guardián lo detiene.
-`account.updated` · `payment_intent.canceled` · `payment_intent.succeeded` · `payment_intent.amount_capturable_updated` · `charge.refunded` ·
-`charge.refund.updated` · `charge.dispute.created` · `charge.dispute.updated` · `charge.dispute.closed` · `payout.created` · `payout.updated` ·
-`payout.paid` · `payout.failed` · `payout.canceled`
+El libro se pone al día con lo que Stripe avisa por el webhook (firmado). Al conectar Stripe se crean **dos endpoints** en Stripe (Developers ›
+Webhooks), los dos con la misma dirección (`https://pruebas.tolatino.com/api/stripe/webhook` en el sandbox; la de producción, al encenderla), y cada
+uno tiene **su propio secreto de firma** (desde el 9 dic). Es la misma lista, repartida igual, que está escrita al principio del código del webhook;
+si el código escucha uno que no está aquí, o lo pone en el otro endpoint, un guardián lo detiene.
+
+**Endpoint de la cuenta** («Your account»: los cobros, devoluciones y disputas, que viven en la cuenta de To'Latino; su secreto va en «Stripe · firma de los avisos de la plataforma»):
+`payment_intent.canceled` · `payment_intent.succeeded` · `payment_intent.amount_capturable_updated` · `charge.refunded` · `charge.refund.updated` ·
+`charge.dispute.created` · `charge.dispute.updated` · `charge.dispute.closed`
+
+**Endpoint «Connected accounts»** (las cuentas de cobro de los negocios, organizadores y repartidores y sus pagos al banco; su secreto va en «Stripe · firma de los avisos de las cuentas conectadas (Connect)»):
+`account.updated` · `payout.created` · `payout.updated` · `payout.paid` · `payout.failed` · `payout.canceled`
+
+**Cada firma con su forma:** Stripe manda los avisos de las cuentas conectadas con la cuenta a la que pertenecen (`account`) y los de la cuenta sin ella.
+El webhook acepta un aviso si la firma vale con cualquiera de los dos secretos, pero uno firmado con el de la cuenta que trae `account`, o uno firmado
+con el de Connect que no la trae, se rechaza (400), no se aplica y queda anotado en la auditoría (una vez por aviso: «stripe.webhook.rechazado»).
+Sistema › Salud cuenta los de los últimos 7 días en la fila de Stripe («avisos con la firma cruzada») y la pone en **REVISAR**. Casi siempre es que los
+dos secretos se pegaron al revés: revisa cuál es cuál en Integraciones › Proveedores. Además, **cada secreto solo vale para sus eventos**: con el de
+Connect solo se aplican los de la lista de Connect, y con el de la cuenta solo los de la lista de la cuenta. Un aviso de otro tipo se rechaza (400) y
+se anota igual, aunque la firma valga.
+
+| Caso | Qué pasa |
+|---|---|
+| Falta la firma de Connect | Los avisos de las cuentas conectadas no pasan la firma y se rechazan (Stripe los reintenta 3 días). Salud dice «falta la firma de las cuentas conectadas: sus avisos se rechazan» y Stripe queda INCOMPLETO. Al pegarla, los reintentos entran solos. |
+| Las dos firmas son la misma | Al guardar no se deja («tienen que ser distintas»). Si aun así llegan iguales (por el entorno del servidor), decide la forma del aviso: con `account` cuenta como de Connect y sin ella como de la cuenta, y después su tipo. Salud lo dice y pone Stripe en REVISAR. |
+| Un aviso firmado bien pero de un tipo que no es de ese endpoint | Por ejemplo `payment_intent.succeeded` firmado con el secreto de Connect: se rechaza (400), no se aplica y se anota una vez. |
+| Rotaste un secreto en Stripe | Pega el nuevo en su fila (el anterior queda retirado al instante). Un aviso firmado con el retirado se rechaza. Stripe firma con los dos durante el tiempo que elijas al rotar: pega el nuevo antes de que venza el viejo. |
+| Un aviso de hace más de 5 minutos | Se rechaza (la firma lleva la hora); Stripe lo vuelve a mandar con la hora nueva. |
 
 **Un evento que no se pudo aplicar (desde el 3 dic):** el webhook solo le contesta «listo» a Stripe cuando el evento quedó aplicado al libro. Si
 aplicarlo falla, contesta error y Stripe lo vuelve a mandar (lo intenta durante 3 días); si llegan dos entregas del mismo evento a la vez, una lo aplica y
@@ -515,12 +536,33 @@ has no tag: its alert says to check it in Stripe and resolve it manually.
 | It has gone unresolved for many days | The alert says how many days it has been holding the organizer's payout; after the days in Settings › Events («Flag a payout held by a refund after», 14 by default) it turns red and shows on the Super Admin Home. It doesn't release on its own: someone has to resolve it. |
 
 ### Webhook events
-The ledger catches up with what Stripe reports through the (signed) webhook. When Stripe is connected for real, the endpoint must subscribe to **all**
-these events, including those from **connected accounts** (the `payout.*` ones come from each business's account). It is the same list written at the top
-of the webhook code; if the code listens to one that is not here, a guardian stops it.
-`account.updated` · `payment_intent.canceled` · `payment_intent.succeeded` · `payment_intent.amount_capturable_updated` · `charge.refunded` ·
-`charge.refund.updated` · `charge.dispute.created` · `charge.dispute.updated` · `charge.dispute.closed` · `payout.created` · `payout.updated` ·
-`payout.paid` · `payout.failed` · `payout.canceled`
+The ledger catches up with what Stripe reports through the (signed) webhook. Connecting Stripe means creating **two endpoints** in Stripe (Developers ›
+Webhooks), both with the same address (`https://pruebas.tolatino.com/api/stripe/webhook` in the sandbox; production's, when it is turned on), and each
+one has **its own signing secret** (since Dec 9). It is the same list, split the same way, written at the top of the webhook code; if the code listens
+to one that is not here, or puts it on the other endpoint, a guardian stops it.
+
+**Your account endpoint** («Your account»: charges, refunds and disputes, which live on To'Latino's account; its secret goes in «Stripe · platform webhook signing secret»):
+`payment_intent.canceled` · `payment_intent.succeeded` · `payment_intent.amount_capturable_updated` · `charge.refunded` · `charge.refund.updated` ·
+`charge.dispute.created` · `charge.dispute.updated` · `charge.dispute.closed`
+
+**«Connected accounts» endpoint** (the payout accounts of businesses, organizers and drivers and their bank payouts; its secret goes in «Stripe · connected accounts webhook signing secret (Connect)»):
+`account.updated` · `payout.created` · `payout.updated` · `payout.paid` · `payout.failed` · `payout.canceled`
+
+**Each signature with its shape:** Stripe sends connected-account notices with the account they belong to (`account`) and account notices without it.
+The webhook accepts a notice if the signature is valid with either secret, but one signed with the account secret that carries `account`, or one signed
+with the Connect secret that does not, is rejected (400), not applied and logged in the audit log (once per notice: «stripe.webhook.rechazado»).
+System › Health counts the last 7 days on the Stripe row («notices with a crossed signature») and marks it **CHECK**. It is almost always the two secrets
+pasted the wrong way round: check which is which in Integrations › Providers. Also, **each secret only counts for its own events**: with the Connect
+secret only the events on the Connect list are applied, and with the account secret only those on the account list. A notice of another type is
+rejected (400) and logged the same way, even if the signature is valid.
+
+| Case | What happens |
+|---|---|
+| The Connect secret is missing | Connected-account notices fail the signature and are rejected (Stripe retries them for 3 days). Health says «the connected accounts signing secret is missing: their notices are rejected» and Stripe stays INCOMPLETE. Once pasted, the retries get in on their own. |
+| Both secrets are the same | Saving does not allow it («they must differ»). If they still arrive equal (from the server environment), the notice's shape decides: with `account` it counts as Connect, without it as the account, and then its type. Health says so and marks Stripe CHECK. |
+| A notice with a valid signature but a type that does not belong to that endpoint | For example `payment_intent.succeeded` signed with the Connect secret: rejected (400), not applied and logged once. |
+| You rolled a secret in Stripe | Paste the new one in its row (the old one is withdrawn at once). A notice signed with the withdrawn one is rejected. Stripe signs with both for the time you choose when rolling: paste the new one before the old one expires. |
+| A notice older than 5 minutes | Rejected (the signature carries the time); Stripe sends it again with the new time. |
 
 **An event that could not be applied (since Dec 3):** the webhook only answers «done» to Stripe once the event is applied to the ledger. If applying it
 fails, it answers with an error and Stripe sends it again (it retries for 3 days); if two deliveries of the same event arrive at once, one applies it and

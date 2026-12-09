@@ -102,11 +102,17 @@ const faltan = new Set();
 const AV = { plantillaFalta: async (tpl) => faltan.has(tpl) || !(await D.db().query(`select 1 from notif_templates where key = $1`, [tpl])).rowCount };
 const EV = cargar('apps/web/lib/stripe-eventos.ts', { '@/lib/db': D, '@/lib/disputas': DI, '@/lib/cobros': COB, '@/lib/dinero-alertas': alertas, '@/lib/avisos': AV });
 process.env.STRIPE_WEBHOOK_SECRET = `whsec_prueba_w9t_${RUN}`;
+// whconn (revisión) · Cada secreto solo aplica los tipos de SU endpoint: los de las cuentas conectadas (account.updated, payout.*) van firmados con el
+// secreto de Connect y con su cuenta (account), como los manda Stripe.
+process.env.STRIPE_WEBHOOK_SECRET_CONNECT = `whsec_prueba_w9tc_${RUN}`;
+const DE_CONNECT_9T = /^(account\.updated|payout\.)/;
 const stripe = cargar('apps/web/lib/pagos/stripe.ts');
 class Resp { constructor(b, i) { this.body = b; this.status = i?.status ?? 200; } static json(j) { const r = new Resp(JSON.stringify(j)); r.j = j; return r; } }
 const WH = cargar('apps/web/app/api/stripe/webhook/route.ts', { 'next/server': { NextResponse: Resp }, '@/lib/pagos/stripe': stripe, '@/lib/stripe-eventos': EV });
 const webhook = async (ev) => {
-  const cuerpo = JSON.stringify(ev), t = Math.floor(Date.now() / 1000), sig = crypto.createHmac('sha256', process.env.STRIPE_WEBHOOK_SECRET).update(`${t}.${cuerpo}`).digest('hex');
+  const deConnect = DE_CONNECT_9T.test(ev.type);
+  if (deConnect && ev.account === undefined) ev = { ...ev, account: `acct_fakeW9tPlat${RUN}` };
+  const cuerpo = JSON.stringify(ev), t = Math.floor(Date.now() / 1000), sig = crypto.createHmac('sha256', deConnect ? process.env.STRIPE_WEBHOOK_SECRET_CONNECT : process.env.STRIPE_WEBHOOK_SECRET).update(`${t}.${cuerpo}`).digest('hex');
   // 9w-12h1 · Una petición de verdad: la ruta lee el cuerpo con tope, por partes (leerTexto).
   const r = await WH.POST(new Request('http://localhost/api/stripe/webhook', { method: 'POST', body: cuerpo, headers: { 'stripe-signature': `t=${t},v1=${sig}` } }));
   return { st: r.status, j: r.j ?? {} };

@@ -174,8 +174,8 @@ const casos = [
   [AN, AY, 'if (L.salio + L.va === 0) {', 'if (L.salio === 0) {'],
   [AN, AY, '[h.id, L.salio + L.va]', '[h.id, devolver]'],
   // (e) El webhook escucha un evento que no está escrito en su lista o en la ayuda del equipo.
-  [WE, RT, '     charge.refund.updated · charge.dispute.created', '     charge.dispute.created'],
-  [WE, DOC, '`charge.refund.updated` · `charge.dispute.created`', '`charge.dispute.created`'],
+  [WE, RT, 'charge.refunded · charge.refund.updated ·\n     charge.dispute.created', 'charge.refunded ·\n     charge.dispute.created'],
+  [WE, DOC, '`charge.refunded` · `charge.refund.updated` ·\n`charge.dispute.created`', '`charge.refunded` ·\n`charge.dispute.created`'],
   [WE, RT, '    case "charge.dispute.created":\n', '    case "charge.refund.created":\n    case "charge.dispute.created":\n'],
   // (8) El webhook no escucha charge.refund.updated; la fallida sin «una vez» o con lo devuelto restado sin el libro.
   [H, RT, '    case "charge.refund.updated": {', '    case "charge.refund.updated.x": {'],

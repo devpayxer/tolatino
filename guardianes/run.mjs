@@ -22101,6 +22101,152 @@ const guardianes = {
     for (const c of enLista) if (!casos.includes(c)) falla(G, R, 0, `${c} está en la lista y el webhook ya no lo escucha`);
   },
 
+  /* 9 dic (encargo whconn) · webhookConnectConSuSecreto: Stripe firma los avisos de las cuentas conectadas (endpoint «Connected accounts») con OTRO
+     secreto que los de la cuenta de la plataforma. Con uno solo, se perdía una de las dos familias. Lo que se teme: (1) que la ruta acepte una firma
+     buena con la forma de la otra (la de la plataforma con `account`, la de Connect sin `account`, o las dos firmas iguales) o que la mire DESPUÉS de
+     procesar; (2) que el rechazo no quede anotado (una vez por evento); (3) que el segundo secreto no tenga su fila en el llavero, su forma, la base
+     (store_secrets_kind_check), la lista cerrada de secretos, Salud y «Lo que te toca»; (4) que los eventos de cada endpoint (código, DE_CONNECT /
+     DE_PLATAFORMA, la ayuda del equipo y la guía del fundador) no digan lo mismo; (5) que «Conectar los avisos de Stripe» deje de pedir el permiso y el
+     código, guarde los secretos por otro camino que el llavero, los devuelva, corra dos a la vez sin candado, use una llave de otro entorno o deje
+     encendido un endpoint viejo cuyo secreto ya no tenemos; (6) que «Probar» de las dos firmas deje de mirar su endpoint. Revisión (Sonnet) de whconn:
+     (7) que «Conectar» cree o apague con una firma que viene del ENTORNO (el secreto nuevo quedaría tapado y apagar el viejo mata el webhook que
+     verifica), o gaste el código antes de mirar lo que se sabe sin Stripe; (8) que un secreto autorice los tipos del OTRO endpoint; (9) que se puedan
+     guardar las dos firmas iguales, o que con las dos iguales se rechace todo en vez de decidir por la forma; (10) que firmaValida compare la longitud
+     de cadenas (un v1 multibyte → 500); (11) que «Conectar» registre endpoints sin TOLATINO_URL explícita. Al revés: alrevesWebhookConnect;
+     con la base y el simulador: pruebas/e2e/stripe9conn.cjs. */
+  webhookConnectConSuSecreto() {
+    const G = "webhookConnectConSuSecreto", RO = "apps/web/app/api/stripe/webhook/route.ts", L = "apps/web/lib/stripe-eventos.ts", LL = "apps/web/lib/tiendas/llavero.ts",
+      SJ = "infra/comun/secretos.json", PQ = "apps/web/lib/tiendas/paquete.ts", SA = "apps/web/lib/sistema/salud.ts", SU = "apps/web/app/admin/SistemaSalud.tsx",
+      DOC = "docs/ayuda/admin-conciliacion.md", GUIA = "docs/ayuda/admin-llaves-de-las-tiendas.md", AV = "apps/web/lib/pagos/stripe-avisos.ts",
+      AR = "apps/web/app/api/admin/llavero/stripe-avisos/route.ts", PR = "apps/web/lib/llaves-probar.ts", E2E = "pruebas/e2e/stripe9conn.cjs", UI = "apps/web/app/admin/IntegracionesProveedores.tsx";
+    for (const f of [RO, L, LL, SJ, PQ, SA, SU, DOC, GUIA, AV, AR, PR, E2E, UI]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de las dos firmas de los avisos de Stripe");
+    const ro = sinComent(RO), l = sinComent(L), crudoL = readFileSync(L, "utf8");
+    // (1) La ruta: los dos secretos, cada firma con su forma, antes de procesar.
+    const iPro = ro.indexOf("await procesarEvento(ev, cuerpo)"), iMalo = ro.indexOf("if (malo) {");
+    if (!ro.includes('const plataforma = await llave("STRIPE_WEBHOOK_SECRET");') || !ro.includes('const connect = await llave("STRIPE_WEBHOOK_SECRET_CONNECT");')
+      || !ro.includes("const conPlataforma = !!plataforma && firmaValida(cuerpo, cabecera, plataforma), conConnect = !!connect && firmaValida(cuerpo, cabecera, connect);")
+      || !ro.includes('if (!conPlataforma && !conConnect) return new NextResponse("firma", { status: 400 });'))
+      falla(G, RO, 0, "el webhook verifica la firma con los DOS secretos (STRIPE_WEBHOOK_SECRET y STRIPE_WEBHOOK_SECRET_CONNECT); sin ninguna buena, 400");
+    // La decisión misma (qué forma y qué tipos vale cada firma) se mira por COMPORTAMIENTO en (8); aquí, que se anote y conteste 400 antes de procesar.
+    if (!/if \(malo\) \{\s*await anotarRechazo\(ev, firma, malo\)[^\n]*\n\s*return new NextResponse\("cuenta", \{ status: 400 \}\);\s*\}/.test(ro) || iMalo < 0 || iPro < 0 || iMalo > iPro)
+      falla(G, RO, 0, "una firma buena con la forma o el TIPO de la otra → 400 y anotado, ANTES de procesar");
+    // (8) Por COMPORTAMIENTO: la decisión de la ruta (las líneas `const firma` … `: null;` de la ruta de verdad) se evalúa con cada tipo de los dos
+    // endpoints, con y sin account, con cada secreto y con los dos iguales. Un cambio que deje pasar un tipo del otro endpoint cae aunque el texto se
+    // parezca.
+    {
+      const iF = ro.indexOf("const firma: Firma ="), iM = ro.indexOf("const malo =", iF), fin = ro.indexOf(": null;", iM);
+      let decide = null;
+      if (iF >= 0 && iM > iF && fin > iM) {
+        try { decide = new Function("conPlataforma", "conConnect", "ev", "DE_CONNECT", "DE_PLATAFORMA", `${ro.slice(iF, fin + 7).replace("const firma: Firma =", "const firma =")}\nreturn { firma, malo };`); }
+        catch { decide = null; }
+      }
+      const deL = (n) => new Set([...((new RegExp(`export const ${n}: ReadonlySet<string> = new Set\\(\\[([^\\]]*)\\]\\)`).exec(l) ?? [])[1] ?? "").matchAll(/"([a-z_.]+)"/g)].map((m) => m[1]));
+      const lC = deL("DE_CONNECT"), lP = deL("DE_PLATAFORMA"), mal = [];
+      if (!decide || !lC.size || !lP.size) mal.push("no pude evaluar la decisión");
+      else {
+        const prueba = (cp, cc, ev, quiere, que) => { let r; try { r = decide(cp, cc, ev, lC, lP); } catch (e) { r = { malo: `lanzó ${e.message}` }; } if (!!r.malo !== !quiere) mal.push(que); };
+        const A = "acct_1Guardian";
+        for (const t of lC) {
+          prueba(false, true, { id: "e", type: t, account: A }, true, `${t} firmado con Connect y con account → se aplica`);
+          prueba(true, false, { id: "e", type: t }, false, `${t} firmado con la plataforma → 400`);
+          prueba(true, true, { id: "e", type: t, account: A }, true, `${t} con las dos iguales y account → Connect, se aplica`);
+          prueba(true, true, { id: "e", type: t }, false, `${t} con las dos iguales y sin account → plataforma → 400`);
+        }
+        for (const t of lP) {
+          prueba(true, false, { id: "e", type: t }, true, `${t} firmado con la plataforma, sin account → se aplica`);
+          prueba(false, true, { id: "e", type: t, account: A }, false, `${t} firmado con Connect (con account) → 400`);
+          prueba(true, true, { id: "e", type: t }, true, `${t} con las dos iguales y sin account → plataforma, se aplica`);
+          prueba(true, true, { id: "e", type: t, account: A }, false, `${t} con las dos iguales y account → Connect → 400`);
+        }
+        const t0 = [...lC][0], p0 = [...lP][0];
+        prueba(false, true, { id: "e", type: t0 }, false, `${t0} firmado con Connect SIN account → 400`);
+        prueba(false, true, { id: "e", type: t0, account: "cuenta_rara" }, false, `${t0} firmado con Connect con una cuenta que no es acct_… → 400`);
+        prueba(true, false, { id: "e", type: p0, account: A }, false, `${p0} firmado con la plataforma CON account → 400`);
+        prueba(true, false, { id: "e", type: p0, account: null }, true, `${p0} firmado con la plataforma con account null → se aplica`);
+        for (const t of ["customer.created", "application_fee.created", "account.application.deauthorized"]) {
+          prueba(true, false, { id: "e", type: t }, false, `${t} (de ningún endpoint) con la plataforma → 400`);
+          prueba(false, true, { id: "e", type: t, account: A }, false, `${t} (de ningún endpoint) con Connect → 400`);
+        }
+      }
+      if (mal.length) falla(G, RO, 0, `cada secreto solo aplica los tipos de SU endpoint (por comportamiento): ${mal.slice(0, 3).join(" · ")}${mal.length > 3 ? ` (y ${mal.length - 3} más)` : ""}`);
+    }
+    // (10) La firma: la longitud en bytes, no en letras.
+    const fv = cuerpoFn(sinComent("apps/web/lib/pagos/stripe.ts"), "firmaValida");
+    if (!fv.includes('const e = Buffer.from(esperado, "utf8");') || !/firmas\.some\(\(f\) => \{ const b = Buffer\.from\(f, "utf8"\); return b\.length === e\.length && timingSafeEqual\(b, e\); \}\)/.test(fv))
+      falla(G, "apps/web/lib/pagos/stripe.ts", 0, "firmaValida compara la longitud de los BYTES antes de timingSafeEqual (un v1 multibyte da 400, no 500)");
+    // (2) El rechazo, una vez por evento, en la auditoría (solo inserción).
+    if (!/insert into audit_entries \(actor_kind, actor_id, action, target_kind, target_id, after, reason\)\s+select 'system', null, \$1, 'stripe_event', \$2, \$3::jsonb, \$4\s+where not exists \(select 1 from audit_entries where target_kind = 'stripe_event' and target_id = \$2 and action = \$1\)/.test(cuerpoFn(l, "anotarRechazo")))
+      falla(G, L, 0, "anotarRechazo anota el aviso rechazado UNA vez (where not exists) en audit_entries, como sistema");
+    // (3) El segundo secreto, en todas sus piezas.
+    const ll = readFileSync(LL, "utf8");
+    if (!/^  stripe_webhook_secret_connect: \{ es: "[^"]+", en: "[^"]+", ext: \[\], forma: "texto" \},$/m.test(ll) || !/^  stripe_webhook_secret_connect: \{ prov: "stripe" \},$/m.test(ll) || !ll.includes('case "stripe_webhook_secret": case "stripe_webhook_secret_connect": if (!/^whsec_'))
+      falla(G, LL, 0, "stripe_webhook_secret_connect: en TIPOS, en PROVEEDORES (stripe) y con la forma whsec_ revisada en el servidor");
+    // (9) Nunca las dos firmas iguales: guardarTexto lo mira con el candado común y la ruta de pegar antes de gastar el código.
+    const gt = cuerpoFn(sinComent(LL), "guardarTexto"), fr = cuerpoFn(sinComent(LL), "firmaRepetida"), pg = sinComent("apps/web/app/api/admin/llavero/route.ts");
+    if (!/if \(otraFirma\(x\.tipo\)\) \{\s*await c\.query\(`select pg_advisory_xact_lock\(hashtextextended\('llavero:stripe_webhook_firmas', 0\)\)`\);\s*if \(await firmaRepetida\(c, x\.tipo, x\.valor\)\) throw new FirmaRepetida\(\);/.test(gt)
+      || gt.indexOf("firmaRepetida(") > gt.indexOf("guardar(c,") || !fr.includes("const otra = otraFirma(tipo);") || !/process\.env\[otra\.toUpperCase\(\)\]/.test(fr)
+      || !fr.includes("select 1 from store_secrets where kind = $1 and retired_at is null and fingerprint = $2"))
+      falla(G, LL, 0, "guardarTexto no deja guardar una firma de los avisos igual a la otra (la viva del llavero o la del entorno), con el candado común");
+    if (!pg.includes("if (await firmaRepetida(db(), tipo, rev.valor)) return no(") || (() => { const t = pg.indexOf("async function texto("), f = pg.indexOf("firmaRepetida(db()", t), k = pg.indexOf("consumirCodigo(", t); return t < 0 || f < 0 || k < 0 || f > k; })())
+      falla(G, "apps/web/app/api/admin/llavero/route.ts", 0, "pegar: una firma igual a la otra se dice ANTES de gastar el código");
+    let sj = {}; try { sj = JSON.parse(readFileSync(SJ, "utf8")); } catch { /* lo dice secretoConDueno */ }
+    if (sj.STRIPE_WEBHOOK_SECRET_CONNECT?.llavero !== "stripe_webhook_secret_connect") falla(G, SJ, 0, "STRIPE_WEBHOOK_SECRET_CONNECT en la lista cerrada, con «llavero»");
+    if (!/stripe: \["stripe_secret_key", "stripe_publishable_key", "stripe_webhook_secret", "stripe_webhook_secret_connect"\]/.test(sinComent(PQ))) falla(G, PQ, 0, "«Lo que te toca» da Stripe por listo solo con las dos firmas");
+    if (!/sinConnect: !co\?\.origen, iguales: !!pl\?\.huella && pl\.huella === co\?\.huella, cruzados/.test(sinComent(SA)) || !sinComent(SA).includes("action = 'stripe.webhook.rechazado' and at > now() - interval '7 days'"))
+      falla(G, SA, 0, "Salud: Stripe dice si falta la firma de Connect, si las dos son iguales y cuántos avisos cruzados hubo en 7 días");
+    const su = sinComent(SU);
+    if (!su.includes("completo = !p.faltan.length && !f?.iguales") || !su.includes("f?.sinConnect ? E2(")) falla(G, SU, 0, "Salud: Stripe COMPLETO solo con las dos firmas (y distintas), y lo dice cuando falta la de Connect");
+    // (4) Los eventos de cada endpoint: código = DE_CONNECT ∪ DE_PLATAFORMA (sin repetir), la lista escrita, la ayuda y la guía.
+    const conj = (n) => new Set([...((new RegExp(`export const ${n}: ReadonlySet<string> = new Set\\(\\[([^\\]]*)\\]\\)`).exec(l) ?? [])[1] ?? "").matchAll(/"([a-z_.]+)"/g)].map((m) => m[1]));
+    const DC = conj("DE_CONNECT"), DP = conj("DE_PLATAFORMA"), casos = new Set([...l.matchAll(/case "([a-z_.]+)":/g)].map((m) => m[1]));
+    if (!DC.size || !DP.size) return falla(G, L, 0, "faltan DE_CONNECT o DE_PLATAFORMA");
+    for (const c of casos) if (DC.has(c) === DP.has(c)) falla(G, L, 0, `${c}: va en UNO de los dos endpoints (DE_CONNECT o DE_PLATAFORMA)`);
+    for (const c of [...DC, ...DP]) if (!casos.has(c)) falla(G, L, 0, `${c} está en un endpoint y el webhook no lo escucha`);
+    const evs = (t) => new Set([...t.matchAll(/`?([a-z_]+(?:\.[a-z_]+)+)`?/g)].map((m) => m[1]).filter((x) => casos.has(x)));
+    const igual = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
+    const lista = /EVENTOS QUE ESCUCHA([\s\S]*?)FIN DE LA LISTA/.exec(crudoL)?.[1] ?? "", iC = lista.indexOf("endpoint «Connected accounts»");
+    if (iC < 0 || !igual(evs(lista.slice(0, iC)), DP) || !igual(evs(lista.slice(iC)), DC)) falla(G, L, 0, "la lista escrita (EVENTOS QUE ESCUCHA) reparte los eventos por endpoint igual que DE_PLATAFORMA / DE_CONNECT");
+    const doc = readFileSync(DOC, "utf8"), guia = readFileSync(GUIA, "utf8");
+    const parrafo = (t, inicio) => { const i = t.indexOf(inicio); return i < 0 ? "" : t.slice(i, t.indexOf("\n\n", i)); };
+    for (const [t, f, a, b] of [[doc, DOC, "**Endpoint de la cuenta**", "**Endpoint «Connected accounts»**"], [doc, DOC, "**Your account endpoint**", "**«Connected accounts» endpoint**"],
+      [guia, GUIA, "2. **Endpoint de tu cuenta:**", "3. **Endpoint de las cuentas conectadas:**"], [guia, GUIA, "2. **Your account endpoint:**", "3. **Connected accounts endpoint:**"]]) {
+      const pa = parrafo(t, a), pb = parrafo(t, b);
+      const solo = (p, otro) => p.slice(0, p.indexOf(otro) < 0 ? undefined : p.indexOf(otro));
+      if (!pa || !igual(evs(solo(pa, b)), DP)) falla(G, f, 0, `«${a}» no lista exactamente los eventos de la cuenta (DE_PLATAFORMA)`);
+      if (!pb || !igual(evs(solo(pb, "\n4.")), DC)) falla(G, f, 0, `«${b}» no lista exactamente los eventos de las cuentas conectadas (DE_CONNECT)`);
+    }
+    // (5) «Conectar los avisos de Stripe».
+    const av = sinComent(AV), ca = cuerpoFn(av, "conectarAvisos"), ar = sinComent(AR);
+    if (!/\{ tipo: "stripe_webhook_secret", connect: false, eventos: \(\) => \[\.\.\.DE_PLATAFORMA\]\.sort\(\) \}/.test(av) || !/\{ tipo: "stripe_webhook_secret_connect", connect: true, eventos: \(\) => \[\.\.\.DE_CONNECT\]\.sort\(\) \}/.test(av))
+      falla(G, AV, 0, "los dos endpoints se suscriben con DE_PLATAFORMA (connect=false) y DE_CONNECT (connect=true): la misma lista que escucha el webhook");
+    const ra = cuerpoFn(av, "revisarAntes"), ua = cuerpoFn(av, "urlAvisos");
+    if (!ra.includes('if (!llaveDelEntorno(key)) return { error: "llave_de_otro_entorno" };') || !/function llaveDelEntorno\(k: string\): boolean \{ return \(ENTORNO === "produccion" \? \/\^\(sk\|rk\)_live_\/ : \/\^\(sk\|rk\)_test_\/\)\.test\(k\); \}/.test(av)
+      || !/const antes = await revisarAntes\(\);\s*if \(antes\) return \{ ok: false, \.\.\.antes \};/.test(ca))
+      falla(G, AV, 0, "conectarAvisos solo con una llave secreta del entorno (sk_test_ fuera de producción, sk_live_ en producción)");
+    // (7) Una firma del entorno: no se crea ni se apaga nada (antes y otra vez con el candado).
+    if (!ra.includes('.filter((o) => FIRMAS.some((f) => f.tipo === o.tipo) && o.origen === "entorno")') || !ra.includes('if (env.length) return { error: "firma_del_entorno"')
+      || !/pg_advisory_lock[\s\S]*?const otra = await revisarAntes\(\);\s*if \(otra\) return \{ ok: false, \.\.\.otra \};[\s\S]*?await listar\(url\)/.test(ca))
+      falla(G, AV, 0, "«Conectar» con una firma que viene del entorno del servidor: no crea ni apaga nada (se mira antes y otra vez con el candado)");
+    // (11) Para crear, TOLATINO_URL explícita en todos los entornos.
+    if (!/process\.env\.TOLATINO_URL \|\| \(paraCrear \|\| ENTORNO === "produccion" \? "" : /.test(ua) || !ra.includes("if (!urlAvisos(true)) return { error: \"sin_servidor\" };") || !ca.includes("const url = urlAvisos(true)!;"))
+      falla(G, AV, 0, "«Conectar» solo registra endpoints con TOLATINO_URL explícita (un servidor local no los registra a nombre del sandbox)");
+    if (!/await c\.query\(`select pg_advisory_lock\(hashtext\('tl:stripe-avisos'\)\)`\);/.test(ca) || !/pg_advisory_unlock\(hashtext\('tl:stripe-avisos'\)\)`\)\.catch\(\(\) => \{ descartar = true; \}\)/.test(ca) || !ca.includes("finally { c.release(descartar); }"))
+      falla(G, AV, 0, "conectarAvisos: dos toques a la vez van en fila (pg_advisory_lock) y, si soltarlo falla, la conexión se descarta (release(true))");
+    if (!/await tx\(\(t\) => guardarTexto\(t, \{ tipo: f\.tipo, valor: secreto,/.test(ca) || /secreto[^\n]*\breturn \{ ok: true[^\n]*secreto/.test(ca) || /pasos\.push\([^\n]*secret/.test(ca) || /console\./.test(av))
+      falla(G, AV, 0, "conectarAvisos guarda cada secreto SOLO por guardarTexto (el llavero) y nunca lo devuelve ni lo registra");
+    if (!/if \(!quedan\.has\(e\.id\) && e\.status === "enabled"\) \{ await stripe\("POST", `\/v1\/webhook_endpoints\/\$\{encodeURIComponent\(e\.id\)\}`, \{ disabled: true \}\);/.test(ca))
+      falla(G, AV, 0, "conectarAvisos apaga los demás endpoints con la misma dirección (firmarían con un secreto que ya no tenemos)");
+    if (!ar.includes('if (!s || s.role !== "admin" || !s.puede("integ", "editar") || !(await mismoOrigen()))') || !ar.includes('consumirCodigo(c, s.phone, "llavero", codigo)') || !ar.includes("!llegoPorHttps(req)")
+      || ar.indexOf("consumirCodigo(") > ar.indexOf("conectarAvisos(") || /secret/.test(ar.slice(ar.indexOf("NextResponse.json({ ok: true"), ar.indexOf("function negado(")))
+      || !/const antes = await revisarAntes\(\);\s*if \(antes\) return negado\(/.test(ar) || ar.indexOf("await revisarAntes()") > ar.indexOf("consumirCodigo("))
+      falla(G, AR, 0, "«Conectar»: Admin con integ:editar, mismo origen, HTTPS en producción, lo que se sabe sin Stripe ANTES de gastar el código, y el código ANTES de tocar Stripe; la respuesta sin secretos");
+    // (6) «Probar» de las dos firmas mira su endpoint.
+    const pr = sinComent(PR);
+    if (!/new Set<TipoProveedor>\(\["stripe_secret_key", "stripe_webhook_secret", "stripe_webhook_secret_connect",/.test(pr) || !pr.includes('case "stripe_webhook_secret": case "stripe_webhook_secret_connect": return (await import("./pagos/stripe-avisos")).probarAvisos(tipo);'))
+      falla(G, PR, 0, "«Probar» de las dos firmas comprueba su endpoint en Stripe (probarAvisos)");
+    if (!sinComent(UI).includes('fetch("/api/admin/llavero/stripe-avisos"')) falla(G, UI, 0, "el botón «Conectar los avisos de Stripe» llama a su ruta");
+  },
+
   /* 9t2 (21 nov) · webhookDevolucionFallida (LAUNCH «Dinero por clase» (8)): el webhook escucha charge.refund.updated; una devolución hecha que Stripe da
      por fallida queda 'failed' (una vez: where status = 'done'), el saldo vuelve al cobro desde el libro y el equipo de dinero recibe la alerta. */
   webhookDevolucionFallida() {

@@ -74,7 +74,11 @@ export type DatosSalud = {
   // 23 nov · Las subidas de fotos de ESTE proceso (lib/subida.ts conFotoSubida): en curso, en espera, el tope vigente y los rechazos de la última hora.
   subidas: EstadoSubidas;
   // 23 nov · Qué proveedor tiene sus llaves (del llavero o del entorno, por lib/llaves-proveedores.ts) y cuál no, con su última prueba. Nunca un valor.
-  proveedores: { prov: string; total: number; llavero: number; entorno: number; sombra: number; faltan: string[]; prueba: { ok: boolean; resultado: string; at: string } | null }[];
+  proveedores: { prov: string; total: number; llavero: number; entorno: number; sombra: number; faltan: string[]; prueba: { ok: boolean; resultado: string; at: string } | null;
+    // whconn · Solo Stripe: las dos firmas de los avisos. sinConnect: falta la de «Connected accounts» (sus avisos se rechazan); iguales: las dos son el
+    // mismo secreto (la ruta rechaza todo: no sabe de qué endpoint vino); cruzados: avisos con firma buena y la forma de la otra, últimos 7 días.
+    // endpoints: la última «Probar» de cada firma con la huella que se usa hoy (su endpoint en Stripe: existe, encendido, sus eventos).
+    firmas?: { sinConnect: boolean; iguales: boolean; cruzados: number; endpoints: { tipo: string; ok: boolean; resultado: string }[] } }[];
   // 29 nov (0250) · El barrido de huérfanas del almacén de fotos (lib/almacen-huerfanas.ts): cuántos sacó, cuántos quedan sin explicar, la última vuelta.
   huerfanas: import("../almacen-huerfanas").HuerfanasAdmin;
   // s1 (0311) · La purga del borde de Cloudflare (lib/borde.ts): cuántas direcciones de fotos borradas esperan que el borde las suelte, cuántas se agotaron.
@@ -103,7 +107,7 @@ async function maquinasPrometheus(): Promise<DatosSalud["maquinas"]> {
 const ISO = (c: string) => `to_char((${c}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 
 export async function saludAdmin(): Promise<DatosSalud> {
-  const [k, s, e, j, ll, m, dep, maq, vit, orig, pru, hu, bo] = await Promise.all([
+  const [k, s, e, j, ll, m, dep, maq, vit, orig, pru, hu, bo, cr] = await Promise.all([
     db().query<{ disp: number | null; p95: number | null }>(
       `select round(100.0 * count(*) filter (where ok) / nullif(count(*), 0), 2)::float as disp,
               (select percentile_disc(0.95) within group (order by latency_ms) from health_checks where service = 'base' and at > now() - interval '24 hours' and latency_ms is not null)::float as p95
@@ -140,11 +144,16 @@ export async function saludAdmin(): Promise<DatosSalud> {
     import("../tiendas/llavero").then((x) => x.ultimasPruebas()),
     import("../almacen-huerfanas").then((x) => x.huerfanasAdmin()),
     import("../borde").then((x) => x.bordeAdmin()),
+    // whconn · Los avisos de Stripe rechazados por la forma de su firma (lib/stripe-eventos.ts anotarRechazo), 7 días. Cifra, sin datos de nadie.
+    db().query<{ n: number }>(`select count(*)::int as n from audit_entries where target_kind = 'stripe_event' and action = 'stripe.webhook.rechazado' and at > now() - interval '7 days'`),
   ]);
+  const cruzados = cr.rows[0]?.n ?? 0;
   const proveedores = (["stripe", "telnyx", "whatsapp", "ses", "anthropic", "cloudflare"] as const).map((prov) => {
     const L = orig.filter((o) => o.prov === prov), P = pru.filter((x) => L.some((o) => o.tipo === x.kind && o.huella === x.huella)).sort((a, b) => b.at.localeCompare(a.at))[0];
     return { prov, total: L.length, llavero: L.filter((o) => o.origen === "llavero").length, entorno: L.filter((o) => o.origen === "entorno").length, sombra: L.filter((o) => o.sombra).length,
-      faltan: L.filter((o) => !o.origen).map((o) => o.tipo), prueba: P ? { ok: P.ok, resultado: P.resultado, at: P.at } : null };
+      faltan: L.filter((o) => !o.origen).map((o) => o.tipo), prueba: P ? { ok: P.ok, resultado: P.resultado, at: P.at } : null,
+      ...(prov === "stripe" ? { firmas: ((pl, co) => ({ sinConnect: !co?.origen, iguales: !!pl?.huella && pl.huella === co?.huella, cruzados,
+        endpoints: [pl, co].flatMap((o) => { const x = o?.huella ? pru.find((y) => y.kind === o.tipo && y.huella === o.huella) : undefined; return x && o ? [{ tipo: o.tipo, ok: x.ok, resultado: x.resultado }] : []; }) }))(L.find((o) => o.tipo === "stripe_webhook_secret"), L.find((o) => o.tipo === "stripe_webhook_secret_connect")) } : {}) };
   });
   return {
     disponibilidad: k.rows[0]?.disp ?? null, p95: k.rows[0]?.p95 ?? null, errores: e.rows[0] ?? { web: 0, apps: 0, servidor: 0 }, trabajosConError: j.rows,

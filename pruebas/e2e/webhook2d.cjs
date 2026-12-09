@@ -21,10 +21,11 @@ const enviar = async (ev, firma) => {
   ok(sql(`select status from payments where id = ${pid}`) === 'released', 'payment_intent.canceled → liberado en el libro');
   const r2 = await enviar(ev); ok(r2.st === 200 && r2.j?.repetido === true, 'el mismo evento otra vez → no se aplica dos veces');
   sql(`update payments set status = '${antes}' where id = ${pid}`);
-  const acct = sql(`select stripe_account_id from stripe_accounts limit 1`);
+  // whconn (revisión) · account.updated es del endpoint «Connected accounts»: firmado con el secreto de la PLATAFORMA no se aplica (400). Que se aplica
+  // con el de Connect lo prueban webhook9t (la ruta real, en proceso) y stripe9conn (el servidor, con la firma que guarda «Conectar»).
+  const acct = sql(`select stripe_account_id from stripe_accounts limit 1`), antesAcct = sql(`select status from stripe_accounts where stripe_account_id = '${acct}'`);
   const r3 = await enviar({ id: 'evt_acct_' + Date.now(), type: 'account.updated', data: { object: { id: acct, charges_enabled: true, payouts_enabled: false, requirements: { currently_due: ['external_account'] } } } });
-  ok(r3.st === 200 && sql(`select status from stripe_accounts where stripe_account_id = '${acct}'`) === 'restricted', 'account.updated con un dato pendiente → «Stripe necesita un dato más»');
-  sql(`update stripe_accounts set status = 'enabled', payouts_enabled = true, requirements = '[]'::jsonb where stripe_account_id = '${acct}'`);
+  ok(r3.st === 400 && sql(`select status from stripe_accounts where stripe_account_id = '${acct}'`) === antesAcct, 'account.updated firmado con el secreto de la plataforma → 400 y la cuenta no cambia');
   ok(sql(`select count(*) from stripe_events where processed_at is not null`) !== '0', 'eventos guardados y procesados');
   console.log('OK');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -31,7 +31,10 @@ export const TIPOS = {
   // 23 nov · Las llaves de TEXTO de los proveedores del servidor de la app (se pegan, no se suben). Las usa SOLO lib/llaves-proveedores.ts.
   stripe_secret_key: { es: "Stripe · llave secreta", en: "Stripe · secret key", ext: [], forma: "texto" },
   stripe_publishable_key: { es: "Stripe · llave pública", en: "Stripe · publishable key", ext: [], forma: "texto" },
-  stripe_webhook_secret: { es: "Stripe · firma de los avisos (webhook)", en: "Stripe · webhook signing secret", ext: [], forma: "texto" },
+  stripe_webhook_secret: { es: "Stripe · firma de los avisos de la plataforma (webhook)", en: "Stripe · platform webhook signing secret", ext: [], forma: "texto" },
+  // Encargo whconn (0316) · El endpoint «Connected accounts» de Stripe (los avisos de las cuentas Connect Express: account.updated, payout.*) firma con SU
+  // propio secreto, distinto del de la cuenta de la plataforma. app/api/stripe/webhook/route.ts acepta las dos firmas, cada una con su forma.
+  stripe_webhook_secret_connect: { es: "Stripe · firma de los avisos de las cuentas conectadas (Connect)", en: "Stripe · connected accounts webhook signing secret (Connect)", ext: [], forma: "texto" },
   telnyx_api_key: { es: "Telnyx · llave de la API", en: "Telnyx · API key", ext: [], forma: "texto" },
   telnyx_public_key: { es: "Telnyx · llave pública de los avisos", en: "Telnyx · webhook public key", ext: [], forma: "texto" },
   telnyx_from: { es: "Telnyx · número que manda los SMS", en: "Telnyx · sending number", ext: [], forma: "texto" },
@@ -62,6 +65,7 @@ export const PROVEEDORES = {
   stripe_secret_key: { prov: "stripe" },
   stripe_publishable_key: { prov: "stripe" },
   stripe_webhook_secret: { prov: "stripe" },
+  stripe_webhook_secret_connect: { prov: "stripe" },
   telnyx_api_key: { prov: "telnyx" },
   telnyx_public_key: { prov: "telnyx" },
   telnyx_from: { prov: "telnyx" },
@@ -103,7 +107,7 @@ export function revisarTexto(tipo: TipoProveedor, crudo: string, entorno: string
   switch (tipo) {
     case "stripe_secret_key": e = stripe("sk|rk", { es: "llave secreta", en: "secret key" }); break;
     case "stripe_publishable_key": e = stripe("pk", { es: "llave pública", en: "publishable key" }); break;
-    case "stripe_webhook_secret": if (!/^whsec_[A-Za-z0-9+/=]{20,200}$/.test(v)) e = mal("No es la firma de los avisos de Stripe (empieza con whsec_).", "It is not the Stripe webhook signing secret (it starts with whsec_)."); break;
+    case "stripe_webhook_secret": case "stripe_webhook_secret_connect": if (!/^whsec_[A-Za-z0-9+/=]{20,200}$/.test(v)) e = mal("No es la firma de los avisos de Stripe (empieza con whsec_).", "It is not the Stripe webhook signing secret (it starts with whsec_)."); break;
     case "telnyx_api_key": if (!/^KEY[A-Za-z0-9_-]{20,200}$/.test(v)) e = mal("No es una llave de la API de Telnyx (empieza con KEY).", "It is not a Telnyx API key (it starts with KEY)."); break;
     case "telnyx_public_key": {
       const b = /^[A-Za-z0-9+/]{43}=$/.test(v) ? Buffer.from(v, "base64") : null;
@@ -300,8 +304,28 @@ export async function leerProveedores(vistas: Set<string>): Promise<Map<TipoProv
    una viva por tipo (la nueva retira la anterior con motivo), rotación anotada y auditoría con la huella corta. */
 export async function guardarTexto(c: PoolClient, x: { tipo: TipoProveedor; valor: string; meta: Meta; actor: string; motivo: string }): Promise<{ huella: string; version: number; id: string }> {
   const b = Buffer.from(x.valor, "utf8");
-  try { return await guardar(c, { tipo: x.tipo, contenido: b, meta: x.meta, vence: null, actor: x.actor, motivo: x.motivo }); }
-  finally { b.fill(0); }
+  try {
+    // Revisión de whconn · Las dos firmas de los avisos de Stripe nunca son el mismo secreto (la ruta no sabría de qué endpoint vino). Un candado
+    // común a las dos: dos guardados a la vez (uno en cada tipo) no se cuelan.
+    if (otraFirma(x.tipo)) {
+      await c.query(`select pg_advisory_xact_lock(hashtextextended('llavero:stripe_webhook_firmas', 0))`);
+      if (await firmaRepetida(c, x.tipo, x.valor)) throw new FirmaRepetida();
+    }
+    return await guardar(c, { tipo: x.tipo, contenido: b, meta: x.meta, vence: null, actor: x.actor, motivo: x.motivo });
+  } finally { b.fill(0); }
+}
+
+/* Revisión de whconn · ¿Es este secreto el mismo que la OTRA firma de los avisos de Stripe (la viva del llavero o la del entorno)? Por la huella; el
+   valor no sale de aquí. La ruta de pegar lo mira antes de gastar el código; guardarTexto lo vuelve a mirar con el candado. */
+const FIRMAS_AVISOS: readonly TipoProveedor[] = ["stripe_webhook_secret", "stripe_webhook_secret_connect"];
+export function otraFirma(t: TipoProveedor): TipoProveedor | null { const i = FIRMAS_AVISOS.indexOf(t); return i < 0 ? null : FIRMAS_AVISOS[1 - i]!; }
+export class FirmaRepetida extends Error { constructor() { super("firma_repetida"); this.name = "FirmaRepetida"; } }
+export async function firmaRepetida(c: Pick<PoolClient, "query">, tipo: TipoProveedor, valor: string): Promise<boolean> {
+  const otra = otraFirma(tipo);
+  if (!otra) return false;
+  const h = huellaDe(Buffer.from(valor.trim(), "utf8")), env = (process.env[otra.toUpperCase()] ?? "").trim();
+  if (env && huellaDe(Buffer.from(env, "utf8")) === h) return true;
+  return !!(await c.query(`select 1 from store_secrets where kind = $1 and retired_at is null and fingerprint = $2`, [otra, h])).rowCount;
 }
 
 /* «Probar»: cada resultado, SOLO inserción (tipo, huella, de dónde la tomó el servidor, si sirvió, un código corto); nunca el valor. Y la auditoría. */

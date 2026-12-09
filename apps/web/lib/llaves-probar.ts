@@ -8,10 +8,10 @@ import { anotarPrueba, type TipoProveedor } from "./tiendas/llavero";
    GET /v1/models · Cloudflare POST purge_cache de una dirección que no existe (el token y la zona). En el sandbox va a la dirección de su simulador si el entorno la tiene (STRIPE_API_BASE, TELNYX_API_BASE, WHATSAPP_API_BASE, SES_API_BASE, ANTHROPIC_API_BASE) y,
    si no, al proveedor con la llave de PRUEBA (el llavero no deja poner una real en pruebas). El resultado se anota (store_secret_checks y la auditoría:
    tipo, huella, origen, si sirvió y un código), nunca el valor.
-   Las que NO se prueban (no hay una llamada de solo lectura que las use sin mandar nada): la llave pública y la firma de los avisos de Stripe, la llave
+   Las que NO se prueban (no hay una llamada de solo lectura que las use sin mandar nada): la llave pública de Stripe, la llave
    pública de los avisos de Telnyx, el número que manda los SMS, el secreto de la app y la palabra de verificación de WhatsApp, y el tema de SNS. Se
    comprueban solas cuando llega el primer aviso firmado (y su forma, al guardarlas). */
-export const SE_PRUEBA: ReadonlySet<TipoProveedor> = new Set<TipoProveedor>(["stripe_secret_key", "telnyx_api_key", "whatsapp_token", "whatsapp_waba_id", "ses_access_key_id", "ses_secret_access_key", "anthropic_api_key",
+export const SE_PRUEBA: ReadonlySet<TipoProveedor> = new Set<TipoProveedor>(["stripe_secret_key", "stripe_webhook_secret", "stripe_webhook_secret_connect", "telnyx_api_key", "whatsapp_token", "whatsapp_waba_id", "ses_access_key_id", "ses_secret_access_key", "anthropic_api_key",
   "cloudflare_purga_token", "cloudflare_zona_id"]);
 // Los pares que se prueban con UNA llamada (cada uno es la compañera del otro).
 const PARES: [TipoProveedor, TipoProveedor][] = [["whatsapp_token", "whatsapp_waba_id"], ["ses_access_key_id", "ses_secret_access_key"], ["cloudflare_purga_token", "cloudflare_zona_id"]];
@@ -22,6 +22,9 @@ export type ResultadoPrueba = { ok: boolean; resultado: string };
 async function llamar(tipo: TipoProveedor): Promise<ResultadoPrueba> {
   switch (tipo) {
     case "stripe_secret_key": return (await import("./pagos/stripe")).probarStripe();
+    // whconn · Las dos firmas de los avisos: su ENDPOINT en Stripe (existe, encendido, esta dirección, sus eventos exactos; Connect activado). La firma
+    // misma, con el primer aviso (no hay lectura que use el secreto). lib/pagos/stripe-avisos.ts probarAvisos.
+    case "stripe_webhook_secret": case "stripe_webhook_secret_connect": return (await import("./pagos/stripe-avisos")).probarAvisos(tipo);
     case "telnyx_api_key": return (await import("./compa/canales-proveedor")).probarTelnyx();
     case "whatsapp_token": case "whatsapp_waba_id": return (await import("./compa/canales-proveedor")).probarMeta();
     case "ses_access_key_id": case "ses_secret_access_key": return (await import("./correo/ses")).probarSes();

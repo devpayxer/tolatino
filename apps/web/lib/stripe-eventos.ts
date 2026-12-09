@@ -1,9 +1,11 @@
-/* EVENTOS QUE ESCUCHA (al conectar Stripe de verdad, el endpoint del webhook se suscribe a TODOS, también a los de las cuentas conectadas;
-   la misma lista está en docs/ayuda/admin-conciliacion.md › «Los eventos del webhook». Guardián webhookEventosEscritos: un `case` que no esté
-   aquí y en la ayuda pone rojo):
-     account.updated · payment_intent.canceled · payment_intent.succeeded · payment_intent.amount_capturable_updated · charge.refunded ·
-     charge.refund.updated · charge.dispute.created · charge.dispute.updated · charge.dispute.closed · payout.created · payout.updated ·
-     payout.paid · payout.failed · payout.canceled
+/* EVENTOS QUE ESCUCHA (al conectar Stripe de verdad se crean DOS endpoints con la misma dirección, cada uno con su secreto de firma; la misma lista,
+   repartida igual, está en docs/ayuda/admin-conciliacion.md › «Los eventos del webhook». Guardián webhookEventosEscritos: un `case` que no esté aquí y
+   en la ayuda pone rojo; guardián webhookConnectConSuSecreto: cada uno en el endpoint que le toca, DE_CONNECT y la ayuda dicen lo mismo):
+   · endpoint de la cuenta (la plataforma; STRIPE_WEBHOOK_SECRET; los eventos llegan SIN `account`):
+     payment_intent.canceled · payment_intent.succeeded · payment_intent.amount_capturable_updated · charge.refunded · charge.refund.updated ·
+     charge.dispute.created · charge.dispute.updated · charge.dispute.closed
+   · endpoint «Connected accounts» (las cuentas Connect Express; STRIPE_WEBHOOK_SECRET_CONNECT; los eventos llegan CON `account`):
+     account.updated · payout.created · payout.updated · payout.paid · payout.failed · payout.canceled
    FIN DE LA LISTA */
 import "server-only";
 import type { PoolClient } from "pg";
@@ -42,6 +44,12 @@ export const ESTADO_POR_OBJETO: ReadonlySet<string> = new Set(["account.updated"
   "payout.created", "payout.updated", "payout.paid", "payout.failed", "payout.canceled"]);
 export const SIN_ORDEN: ReadonlySet<string> = new Set(["payment_intent.canceled", "payment_intent.succeeded", "payment_intent.amount_capturable_updated", "charge.refunded",
   "charge.refund.updated"]);
+/* whconn · Los que llegan por el endpoint «Connected accounts» (DE_CONNECT) y por el de la cuenta (DE_PLATAFORMA): a qué endpoint se suscribe cada uno (la
+   ayuda lo copia y «Conectar los avisos de Stripe», lib/pagos/stripe-avisos.ts, los suscribe así). La ruta exige a cada firma su forma (la de la plataforma sin `account`, la de Connect con `account`) y SUS tipos: con la de
+   Connect solo se aplican los de DE_CONNECT, con la de la plataforma solo los de DE_PLATAFORMA (revisión de whconn); cualquier otro → 400 y anotado. */
+export const DE_CONNECT: ReadonlySet<string> = new Set(["account.updated", "payout.created", "payout.updated", "payout.paid", "payout.failed", "payout.canceled"]);
+export const DE_PLATAFORMA: ReadonlySet<string> = new Set(["payment_intent.canceled", "payment_intent.succeeded", "payment_intent.amount_capturable_updated", "charge.refunded",
+  "charge.refund.updated", "charge.dispute.created", "charge.dispute.updated", "charge.dispute.closed"]);
 const objetoDe = (ev: Ev) => (typeof ev.data?.object?.id === "string" ? (ev.data.object.id as string).slice(0, 200) : null);
 const creadoDe = (ev: Ev) => (Number.isFinite(ev.created) ? Math.trunc(ev.created as number) : null);
 
@@ -49,6 +57,20 @@ export async function procesarEvento(ev: Ev, cuerpo: string): Promise<Procesado>
   await db().query(`insert into stripe_events (id, type, account, payload, object_id, stripe_created) values ($1, $2, $3, $4::jsonb, $5, $6::bigint) on conflict (id) do nothing`,
     [ev.id, ev.type, ev.account ?? null, cuerpo, objetoDe(ev), creadoDe(ev)]);
   return reclamarYAplicar(ev);
+}
+
+/* whconn · Un evento con la firma buena pero con la forma de la OTRA firma (el de la plataforma con `account`, el de Connect sin `account`, o las dos
+   firmas iguales): la ruta contesta 400 y aquí queda anotado, UNA vez por evento (Stripe lo reintenta), en la auditoría (solo inserción), como sistema.
+   Nada se aplica. Solo llega aquí lo que trae una firma válida: nadie de afuera puede llenar la auditoría. Sistema › Salud cuenta los de 7 días. */
+export type Firma = "plataforma" | "connect";
+export const RECHAZO_ACCION = "stripe.webhook.rechazado";
+export async function anotarRechazo(ev: Ev, firma: Firma, motivo: string): Promise<void> {
+  const cuenta = typeof ev.account === "string" ? ev.account.slice(0, 200) : ev.account == null ? null : "(no es texto)";
+  await db().query(
+    `insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, after, reason)
+     select 'system', null, $1, 'stripe_event', $2, $3::jsonb, $4
+      where not exists (select 1 from audit_entries where target_kind = 'stripe_event' and target_id = $2 and action = $1)`,
+    [RECHAZO_ACCION, ev.id.slice(0, 200), JSON.stringify({ tipo: ev.type.slice(0, 100), firma, cuenta }), motivo]);
 }
 
 /* El reclamo y la aplicación de un evento ya anotado (la entrega de Stripe o el barrido).
