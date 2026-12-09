@@ -132,9 +132,10 @@ const t0 = Date.now();
     ok(!(await paso(uIndep, l1.id, 'returning')).ok, 'un mensaje de ANTES de llegar a la puerta no cuenta');
     // 9w-12j4 · Tocar «Llamar» solo deja el intento «intent» (llamada_intentar): si nadie marcó, NO cuenta. Cuenta la llamada que de verdad se marcó (claimed_at)
     // y a quien recibe en ese lugar (en la puerta, la persona de la entrega; no quien pidió).
+    // rep12i1 · call_ref pide 8 a 200 caracteres: con «ref-d-<id>» un tramo de un dígito (base recién hecha, CI 48274217972) no cabía.
     const llamada = (leg, u, a, h, marcada) => atrasar(marcada
       ? `insert into masked_calls (city_id, leg_id, operation_id, caller_role, caller_user, callee_role, caller_hash, provider, expires_at, status, claimed_at, call_ref, ended_at)
-           select city_id, id, operation_id, 'driver', $2::uuid, $3, repeat($4, 64), 'simulador', now(), 'missed', now(), 'ref-' || $4 || '-' || id, now() from delivery_legs where id = $1::bigint`
+           select city_id, id, operation_id, 'driver', $2::uuid, $3, repeat($4, 64), 'simulador', now(), 'missed', now(), 'ref-' || $4 || '-tramo-' || id, now() from delivery_legs where id = $1::bigint`
       : `insert into masked_calls (city_id, leg_id, operation_id, caller_role, caller_user, callee_role, caller_hash, provider, expires_at)
            select city_id, id, operation_id, 'driver', $2::uuid, $3, repeat($4, 64), 'simulador', now() from delivery_legs where id = $1::bigint`, [leg, u, a, h]);
     await llamada(l1.id, uIndep, 'requester', 'c', false);   // en este Mandao la entrega es a quien lo pidió (requester); en el origen recibe Rosa (counterpart)

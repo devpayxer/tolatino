@@ -32423,6 +32423,32 @@ const guardianes = {
     if (!/delete from driver_payouts where stripe_account_id = \$1/.test(t) || !/= 0, 'lo sembrado solo para el plan se quita al terminar'/.test(t)) falla(G, F, 0, "rep9w12j4 §5: lo sembrado solo para el plan no se quita al terminar (ni se comprueba)");
   },
 
+  /* 9 dic (rep12i1; confirmación completa 48274217972, parte 6/8) · consultaEnFinallyNoTapaElError: un «finally» que vuelve a consultar dentro de una
+     transacción («set local …» de atrasar/replica) tapa el error de verdad: si la consulta del «try» falló, la transacción queda abortada y la del finally
+     sale con «current transaction is aborted», que es lo único que se ve. rep9w12i1 cayó así y el error real (masked_calls_call_ref_check: «ref-d-<id>»
+     con un tramo de un dígito en una base recién hecha) quedó escondido. Ningún archivo de código (apps/, packages/, services/, scripts/, pruebas/ salvo
+     los casos sembrados de pruebas/alreves/) hace «set local» en un finally sin «.catch»: se repone después del éxito, y el «rollback to savepoint» o el
+     rollback de la transacción lo deshace si falla. Los helpers atrasar de envios-prueba.cjs y papeles-prueba.cjs siguen así. Al revés: alrevesFinallyTapa. */
+  consultaEnFinallyNoTapaElError() {
+    const G = "consultaEnFinallyNoTapaElError";
+    const fs = archivos.filter((x) => /^(apps|packages|services|scripts|pruebas)\/.*\.(c?js|mjs|ts|tsx)$/.test(x) && !/^pruebas\/alreves\//.test(x) && !/(^|\/)(node_modules|\.next)\//.test(x));
+    if (fs.length < 500) falla(G, "pruebas", 0, `esperaba ver al menos 500 archivos de código; vi ${fs.length}: ¿el guardián dejó de mirar?`);
+    for (const f of fs) {
+      const t = readFileSync(f, "utf8");
+      if (!/finally/.test(t) || !/set\s+local/i.test(t)) continue;
+      for (const m of t.matchAll(/\bfinally\s*\{([^{}]*)\}/g)) {
+        if (/\.query\(\s*(['"`])\s*set\s+local\b[^'"`]*\1\s*(?:,[^)]*)?\)(?!\s*\.catch\()/i.test(m[1]))
+          falla(G, f, t.slice(0, m.index).split("\n").length, "«set local» en un finally sin .catch: con la transacción abortada tapa el error de verdad («current transaction is aborted»); repónlo tras el éxito y deja que el rollback lo deshaga");
+      }
+    }
+    for (const [f, fn] of [["pruebas/lib/envios-prueba.cjs", "atrasar"], ["pruebas/lib/papeles-prueba.cjs", "atrasar"]]) {
+      const t = existsSync(f) ? readFileSync(f, "utf8") : "";
+      const l = t.split("\n").find((x) => new RegExp(`^\\s*const ${fn} = `).test(x)) ?? "";
+      if (!l || /finally/.test(l) || !/conSp\(/.test(l)) falla(G, f, 0, `${fn}: dentro de un savepoint (conSp) y sin consulta en un finally (el error de verdad se ve)`);
+      if (!/rollback to savepoint \$\{n\}`\)\.catch\(\(e2\) => \{ e\.message \+= /.test(t)) falla(G, f, 0, "conSp: si deshacer el savepoint falla, se suma al error de verdad en vez de taparlo");
+    }
+  },
+
 };
 
 /* 4 dic · `node --check` de cada archivo de la lista, de 4 en 4 en un solo proceso auxiliar (la pasada pide el resultado ya hecho, no una promesa). Devuelve
