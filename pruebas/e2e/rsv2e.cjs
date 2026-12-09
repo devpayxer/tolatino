@@ -93,6 +93,10 @@ const op = (n, c = "status") => sql(`select ${c} from operations where number='$
   ok(await st.getByText('Calendario', { exact: true }).isVisible() && await st.getByText('Cómo llegar').isVisible(), 'confirmada: Calendario · Compartir · Cómo llegar · Llamar');
 
   // 5 · Voy tarde (hoy, faltando ≤ 2 h)
+  // 9 dic (CI 48231815651, 23:5x en Nueva York): en los últimos minutos del día «ahora + 4 min» ya es mañana y «¿VAS TARDE?» no sale (r.dia = 1).
+  // Si faltan menos de 6 min para la medianoche de Nueva York, se espera a que empiece el día siguiente.
+  const alDia = Number(sql(`select extract(epoch from (date_trunc('day', now() at time zone 'America/New_York') + interval '1 day') - (now() at time zone 'America/New_York'))::int`));
+  if (alDia < 360) await new Promise((r) => setTimeout(r, (alDia + 5) * 1000));
   sql(`update operations set scheduled_at = greatest(now() + interval '4 minutes', least(date_trunc('hour', now()) + interval '1 hour', (date_trunc('day', now() at time zone 'America/New_York') + interval '23 hours 58 minutes') at time zone 'America/New_York')) where number='${n1}'`);
   await m.reload(); await st.getByText('¿VAS TARDE?').waitFor();
   await st.getByText('15 min', { exact: true }).click(); await st.getByText('Avisar a Sabor Dominicano').click();
