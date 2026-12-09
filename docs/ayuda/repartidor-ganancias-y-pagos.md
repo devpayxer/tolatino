@@ -16,7 +16,9 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
 - **El pago del lunes.** Cada lunes To'Latino te manda todo lo disponible de la semana anterior a tu banco. Llega en 1 a 2 días hábiles. Recibes un
   aviso «Te mandamos …» con el monto y el banco.
 - **«Cobrar ahora».** Si no quieres esperar al lunes, puedes pedir lo disponible al momento a tu tarjeta de débito. Llega en minutos y tiene un cargo
-  que ves **antes** de confirmar (un monto fijo en pagos chicos, un porcentaje en los grandes). Hay un mínimo y un número de veces por día.
+  que ves **antes** de confirmar (un monto fijo en pagos chicos, un porcentaje en los grandes). Hay un mínimo y un número de veces por día. De fábrica
+  el cargo es **$0.99 hasta $50** y **2 % encima** (por ejemplo: $10 → $0.99; $50 → $0.99; $51 → $1.02; $100 → $2.00); tu ciudad puede tener otro y
+  siempre es el que ves antes de confirmar.
 - **Qué ves en Ganancias.** Arriba, **Saldo** (lo que To'Latino te debe) y **Disponible** (lo que puedes cobrar; si hay algo retenido dice cuánto está
   «en espera»). Luego **Hoy** y **Esta semana** (viajes, propinas y total), las barras de los **últimos 7 días**, **Por negocio**, tus **viajes** (el título dice **VIAJES · N** con el total de los últimos 90 días, aunque la lista muestre los 10 más nuevos; con **Ver todos** abres la lista completa de esos 90 días, de 30 en 30, con **Ver más**) y tus
   **movimientos** (con **Ver más**). Todas las cifras las da el servidor desde tu libro; la app solo las muestra y nunca las calcula.
@@ -67,7 +69,9 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
 ## Preguntas frecuentes
 - **¿Cuándo entra lo de una entrega a mi saldo?** Cuando el pago del viaje ya está cobrado y asentado en tu libro. Hasta entonces el viaje dice **Por confirmar** y no muestra cifra.
 - **¿Puedo deber dinero?** No. Tu saldo nunca baja de cero.
-- **¿Cuánto cuesta «Cobrar ahora»?** Lo ves antes de confirmar. El pago del lunes no tiene cargo.
+- **¿Cuánto cuesta «Cobrar ahora»?** Lo ves antes de confirmar. De fábrica, $0.99 hasta $50 y 2 % encima. El pago del lunes no tiene cargo.
+- **¿Por qué «Cobrar ahora» tiene cargo?** Mandar el dinero al momento a tu tarjeta le cuesta a To'Latino (el banco cobra por cada pago al momento). El
+  cargo cubre ese costo; si esperas al lunes, no pagas nada.
 - **¿Qué día llega el pago del lunes?** Sale el lunes y llega en 1 a 2 días hábiles, según tu banco.
 
 ## Notas para el equipo: lo que todavía no está conectado (5 dic)
@@ -97,7 +101,9 @@ drivers (those who work on their own, not a business's team). Version: Dec 5, 20
 - **Monday payout.** Every Monday To'Latino sends everything available from the previous week to your bank. It arrives in 1 to 2 business days. You get
   a «We sent you …» notice with the amount and the bank.
 - **«Cash out now».** If you do not want to wait for Monday, you can cash out what is available to your debit card. It arrives in minutes and has a fee
-  you see **before** confirming (a fixed amount for small payouts, a percentage for large ones). There is a minimum and a number of times per day.
+  you see **before** confirming (a fixed amount for small payouts, a percentage for large ones). There is a minimum and a number of times per day. By
+  default the fee is **$0.99 up to $50** and **2% above it** (for example: $10 → $0.99; $50 → $0.99; $51 → $1.02; $100 → $2.00); your city may have a
+  different one, and it is always the one you see before confirming.
 - **What you see in Earnings.** At the top, **Balance** (what To'Latino owes you) and **Available** (what you can cash out; if something is held it says how
   much is «on hold»). Then **Today** and **This week** (trips, tips and total), the bars for the **last 7 days**, **By business**, your **trips** (the title reads **TRIPS · N** with the total for the last 90 days, even though the list shows the 10 newest; **See all** opens the full list of those 90 days, 30 at a time, with **See more**) and your
   **activity** (with **See more**). Every figure comes from the server and your ledger; the app only shows it and never calculates it.
@@ -147,5 +153,7 @@ drivers (those who work on their own, not a business's team). Version: Dec 5, 20
 ### FAQ
 - **When does a delivery go into my balance?** When the trip's pay is already charged and posted to your ledger. Until then the trip says **To confirm** and shows no figure.
 - **Can I owe money?** No. Your balance never goes below zero.
-- **How much does «Cash out now» cost?** You see it before confirming. The Monday payout has no fee.
+- **How much does «Cash out now» cost?** You see it before confirming. By default, $0.99 up to $50 and 2% above it. The Monday payout has no fee.
+- **Why does «Cash out now» have a fee?** Sending the money instantly to your card costs To'Latino (the bank charges for each instant payout). The fee
+  covers that cost; if you wait for Monday, you pay nothing.
 - **What day does the Monday payout arrive?** It goes out on Monday and arrives in 1 to 2 business days, depending on your bank.

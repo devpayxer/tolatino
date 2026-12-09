@@ -118,7 +118,7 @@ const HOY = `(now() at time zone 'America/New_York')::date`, LUNES = `date_trunc
     await boton(pI, 'Cobrar ahora').click();
     ok(await visible(pI, 'RECIBES'), 'abre la pantalla de confirmación con el cargo ANTES de confirmar');
     const t3 = await cuerpo(pI);
-    const cargo = 50, recibe = saldoI - cargo;   // $14.25 (≤ $50): cargo fijo de la tarifa (50); recibe lo disponible menos el cargo
+    const cargo = 99, recibe = saldoI - cargo;   // $14.25 (≤ $50): cargo fijo de la tarifa (99 desde BJ, 0317); recibe lo disponible menos el cargo
     ok(dice(t3, recibe) && dice(t3, cargo) && dice(t3, saldoI) && t3.includes('•••• 6789') && t3.includes('En minutos'), `dice: recibes ${usd(recibe)}, cargo ${usd(cargo)}, sale de tu saldo ${usd(saldoI)}, cuenta •••• 6789`);
     ok(sql(`select count(*) from driver_payouts where user_id = '${uIndep}'`) === '0' && libro(uIndep) === saldoI, 'ver el cargo no escribe nada: ningún pago y el libro igual');
     await shot(pI, 'cobrar-ahora');

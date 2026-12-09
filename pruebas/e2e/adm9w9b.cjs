@@ -419,6 +419,8 @@ async function parteB() {
     ok(c3.costo > c2.costo && c3.costo === formula(c3, 300, 45, 400), 'connect_instant_bp: más puntos base, más costo de lo que salió al instante');
     await config(suelta, 'connect_tope_mes_cents', 12345);
     ok((await costo()).tope === 12345 && (await LIB.costosDelMes(S)).connect.costo === c3.costo, 'connect_tope_mes_cents: la pantalla muestra el aviso que dice la llave');
+    // BJ (0317) · connect_instant_bp también es el piso de las tarifas: vuelve a la de fábrica para que las pruebas que vienen después guarden tarifas.
+    await config(suelta, 'connect_instant_bp', 150);
     ok((await LIB.costosDelMes({ ...S, puede: () => false })) === null, 'sin «Transacciones › ver» no hay Costos');
     // 5 dic (revisión 9w-9b) · Son de toda la plataforma: un rol de una ciudad no los ve; uno de todas que mira una ciudad (la vista), sí.
     ok((await LIB.costosDelMes({ ...S, cities: ['alw'], ciudadesRol: ['alw'] })) === null && (await LIB.costosDelMes({ ...S, cities: ['hzl'], ciudadesRol: [] })) !== null, 'Costos: un rol de una ciudad no ve los de toda la plataforma');

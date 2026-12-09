@@ -27,6 +27,7 @@ _Pantallas: Super Admin › Repartidores › Tarifas (y el 360° de un repartido
 - **Subes el valor declarado de $100:** no se guarda; la base lo impone igual.
 - **Bajas el valor a $50 y alguien declara $60:** no pasa; el aviso le dice «hasta $50».
 - **Hay Mandaos de «cada semana»:** con la lista nueva terminan en su próxima vuelta (la persona recibe el aviso y lo pide otra vez aceptando la lista nueva). Lo que ya se pidió no cambia.
+- **«Cobrar ahora» daría pérdida** (decisión BJ): no se guarda. Stripe cobra a To'Latino un porcentaje por cada pago al momento (Configuración › Dinero, «Costo de Connect · pago al momento», 1.5 % de fábrica) con un mínimo de $0.50. El cargo fijo tiene que cubrir ese costo en el umbral (con $50 y 1.5 %, al menos $0.75) y el cargo después del umbral, al menos ese porcentaje. El mensaje dice el mínimo de cada uno; la base lo exige igual. De fábrica: $0.99 hasta $50 y 2 % encima. Si alguien sube el costo en Configuración, la próxima tarifa que se guarde tiene que cubrirlo.
 
 ## Preguntas frecuentes
 - **¿Por qué no cambió una oferta que ya estaba en camino?** Porque se paga como se ofreció.
@@ -59,6 +60,7 @@ _Pantallas: Super Admin › Repartidores › Tarifas (y el 360° de un repartido
 - **You raise the declared value above $100:** it is not saved; the database enforces it too.
 - **You lower the value to $50 and someone declares $60:** it does not go through; the message says “up to $50”.
 - **There are “every week” errands:** with the new list they end at their next run (the person gets a notice and requests it again, accepting the new list). What was already requested does not change.
+- **“Cash out now” would lose money** (decision BJ): it is not saved. Stripe charges To'Latino a percentage for each instant payout (Settings › Money, “Connect cost · instant payout”, 1.5% by default) with a $0.50 minimum. The flat fee must cover that cost at the threshold (with $50 and 1.5%, at least $0.75) and the fee past the threshold must be at least that percentage. The message says the minimum for each; the database enforces it too. By default: $0.99 up to $50 and 2% above it. If someone raises the cost in Settings, the next rate saved must cover it.
 
 ### FAQ
 - **Why did an offer already on its way not change?** It is paid as it was offered.

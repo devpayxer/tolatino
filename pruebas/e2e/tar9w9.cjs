@@ -193,11 +193,12 @@ async function parteA() {
     const rTtl = (await C.query(`select extract(epoch from (expires_at - created_at))::int / 60 as min from delivery_quotes where id = $1::bigint`, [qTtl.id])).rows[0];
     ok(rTtl.min === 40 && vals.quote_ttl_minutes === 40, 'quote_ttl_minutes: la cotización siguiente vale 40 minutos (expires_at − created_at)');
     const cargo = async (monto) => (await C.query(`select driver_cobro_cargo(reparto_tarifa_vigente('hzl'), $1::integer) as c`, [monto])).rows[0].c;
-    await guardarCon({ cashout_threshold_cents: 1000, cashout_fixed_cents: 123, cashout_bp: 200 });
+    // BJ (0317) · Sin pérdida contra Stripe (1.5 %, mínimo 50 ¢): con umbral $10, el % de encima cubre los 50 ¢ desde $10.01 (al menos 4.9 %).
+    await guardarCon({ cashout_threshold_cents: 1000, cashout_fixed_cents: 123, cashout_bp: 500 });
     ok((await cargo(500)) === 123 && vals.cashout_fixed_cents === 123, 'cashout_fixed_cents: hasta el umbral el cargo de «Cobrar ahora» es el fijo ($1.23)');
-    ok((await cargo(10000)) === 200 && vals.cashout_bp === 200, 'cashout_bp: pasado el umbral el cargo es el 2% de lo que se cobra ($2.00 de $100.00)');
-    await guardarCon({ cashout_threshold_cents: 300 });
-    ok((await cargo(500)) === 10 && vals.cashout_threshold_cents === 300, 'cashout_threshold_cents: con el umbral en $3.00, un cobro de $5.00 ya paga el porcentaje (2% = $0.10), no el fijo');
+    ok((await cargo(10000)) === 500 && vals.cashout_bp === 500, 'cashout_bp: pasado el umbral el cargo es el 5% de lo que se cobra ($5.00 de $100.00)');
+    await guardarCon({ cashout_threshold_cents: 300, cashout_bp: 1000 });   // con umbral $3, el primer cobro ($5) paga el %: 10 % para cubrir los 50 ¢ de Stripe
+    ok((await cargo(500)) === 50 && vals.cashout_threshold_cents === 300, 'cashout_threshold_cents: con el umbral en $3.00, un cobro de $5.00 ya paga el porcentaje (10% = $0.50), no el fijo ($1.23)');
     await guardarCon({ cashout_min_cents: 700, cashout_per_day: 2 });
     const rCo = (await C.query(`select cashout_min_cents, cashout_per_day from reparto_tarifa_vigente('hzl')`)).rows[0];
     const fnCo = (await C.query(`select count(*)::int as n from pg_proc where proname = 'driver_cobro_ahora' and prosrc like '%r.cashout_min_cents%' and prosrc like '%r.cashout_per_day%'`)).rows[0].n;
@@ -273,7 +274,7 @@ async function parteA() {
     const pasada = await T.nuevaTarifa(S1, 'hzl', Xz.valores, 'Fecha pasada', Xz.ultima, { desde: new Date(Date.now() - 5000).toISOString() });
     ok(!pasada.ok && /pasada/.test(pasada.msg.es), 'una fecha de inicio apenas en el pasado (5 s) se rechaza');
     const sinTx = { ...S1, puede: (r, a) => r === 'plan' || (r === 'tx' && false) };
-    const n0 = await nTar(), cash = await T.nuevaTarifa(sinTx, 'hzl', { ...Xz.valores, cashout_bp: Xz.valores.cashout_bp + 10 }, 'Cambio de Cobrar ahora', Xz.ultima);
+    const n0 = await nTar(), cash = await T.nuevaTarifa(sinTx, 'hzl', { ...Xz.valores, cashout_bp: Xz.valores.cashout_bp - 10 }, 'Cambio de Cobrar ahora', Xz.ultima);
     ok(!cash.ok && /Cobrar ahora/.test(cash.msg.es) && (await nTar()) === n0, 'los montos de «Cobrar ahora» piden también «Transacciones › aprobar» (y no se escribió nada)');
     const solape = await T.nuevaTarifa(S1, 'hzl', Xz.valores, 'Picos que se pisan', Xz.ultima, { picos: [{ dias: [1], desde: '10:00', hasta: '14:00' }, { dias: [1, 2], desde: '13:00', hasta: '16:00' }] });
     ok(!solape.ok && /se pisan/.test(solape.msg.es) && (await nTar()) === n0, 'dos horas pico que se pisan el mismo día no se guardan');
