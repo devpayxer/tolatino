@@ -298,7 +298,14 @@ export async function repAntecedentesAutorizo(version: string): Promise<{ ok: tr
   const r = await pedirAntecedentes(u.id, c.consentimiento);
   return r.ok ? { ok: true, enlace: r.url } : r;
 }
-/* «Pedir una nueva» / «Seguir en la página del servicio»: sin aviso nuevo no hay consentimiento nuevo; con el vigente. */
+/* «Seguir en la página del servicio»: el enlace de SU verificación ya pedida (solo la dueña). */
+export async function repAntecedentesEnlace(): Promise<{ ok: true; enlace: string } | { ok: false; msg: Bi; sinSesion?: true }> {
+  const u = await quien();
+  if (!u) return NO as Extract<R, { ok: false }>;
+  const { enlaceAntecedentes } = await import("@/lib/repartidor-papeles");
+  const r = await enlaceAntecedentes(u.id);
+  return r.ok ? { ok: true, enlace: r.url } : r;
+}
 /* «Ver mi documento»: el enlace firmado de 5 minutos, solo de la persona dueña. */
 export async function repDocumentoVer(id: string): Promise<{ ok: true; enlace: string } | { ok: false; msg: Bi; sinSesion?: true }> {
   const u = await quien();

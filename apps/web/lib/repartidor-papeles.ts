@@ -357,6 +357,17 @@ export async function pedirAntecedentes(userId: string, consentimiento: unknown)
   }
 }
 
+/* 9w-con · «Seguir en la página del servicio»: la verificación PROPIA que quedó por completar («invited»). El proveedor devuelve la misma página para la misma llave
+   (bgc-<verificación>), así que no se guarda ninguna dirección: se vuelve a pedir. Solo la dueña; sin una verificación por completar, no hay enlace. */
+export async function enlaceAntecedentes(userId: string): Promise<{ ok: true; url: string } | No> {
+  if (!UUID.test(userId)) return no("No encontramos tu perfil de repartidor.", "We could not find your driver profile.");
+  if (P.modoAntecedentes() === "apagado") return no("La verificación todavía no está disponible.", "The background check is not available yet.");
+  const c = (await db().query<{ id: string }>(`select c.id::text from driver_background_checks c where user_id = $1::uuid and status = 'invited' order by c.id desc limit 1`, [userId])).rows[0];
+  if (!c) return no("No tienes una verificación por completar.", "You have no check waiting to be completed.");
+  try { return { ok: true, url: (await P.crearInvitacion(`bgc-${c.id}`)).url }; }
+  catch { return no("No pudimos abrir la verificación. Intenta otra vez.", "We could not open the check. Try again."); }
+}
+
 /* El webhook del proveedor (app/api/repartidor/antecedentes/webhook): la firma ANTES de leer el JSON; del evento, la lista blanca de leerEvento. Una vez
    por evento: se busca su verificación, se aplica y se anota el evento en la MISMA transacción (si algo falla, nada queda y el proveedor reintenta). */
 export type Recibido = "ok" | "repetido" | "firma" | "json";

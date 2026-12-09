@@ -29680,7 +29680,11 @@ const guardianes = {
       if (f !== L && f !== PR && /\bcrearInvitacion\(/.test(t)) falla(G, f, 0, "solo pedirAntecedentes pide al proveedor (crearInvitacion)");
       for (const m of t.matchAll(/insert into driver_background_consents \([^)]*accepted_at/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "la fecha del consentimiento la pone la base, no el código");
     }
-    if ((l.match(/\bP\.crearInvitacion\(/g) ?? []).length !== 1) falla(G, L, 0, "un solo lugar pide al proveedor (pedirAntecedentes)");
+    // 9 dic (9w-con) · Dos lugares, y el segundo (enlaceAntecedentes) solo VUELVE A PEDIR la misma página (misma llave bgc-<verificación>) de la verificación PROPIA
+    // todavía «invited»: no crea ninguna fila ni consentimiento.
+    if ((l.match(/\bP\.crearInvitacion\(/g) ?? []).length !== 2) falla(G, L, 0, "dos lugares piden al proveedor: pedirAntecedentes y enlaceAntecedentes (volver a pedir la misma página)");
+    const ee = cuerpoFn(l, "enlaceAntecedentes");
+    if (!/where user_id = \$1::uuid and status = 'invited'/.test(ee) || /insert into/.test(ee) || !/crearInvitacion\(`bgc-\$\{c\.id\}`\)/.test(ee)) falla(G, L, 0, "enlaceAntecedentes: solo la verificación propia «invited», la misma llave bgc-<id>, sin insertar nada");
   },
 
   /* 4 dic (9w-5) · adversaEnDosPasos: la decisión adversa por antecedentes va en DOS pasos (FCRA): el aviso previo (con la copia del reporte y el resumen

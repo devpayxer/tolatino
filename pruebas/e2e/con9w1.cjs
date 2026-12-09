@@ -14,9 +14,10 @@ const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql('delete from
 let n = 0; const ok = (c, m) => { n++; if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
 const esp = (ms) => new Promise((r) => setTimeout(r, ms));
 const visible = async (p, t, k = 40) => { for (let i = 0; i < k; i++) { if (await p.getByText(t).first().isVisible().catch(() => false)) return true; await esp(250); } return false; };
-const shot = async (p, nombre) => { await p.waitForTimeout(500); await p.screenshot({ path: path.join(OUT, `${nombre}.png`) }); };
+let W0 = Number(process.env.ANCHO || 390);
+const shot = async (p, nombre) => { await p.waitForTimeout(500); await p.screenshot({ path: path.join(OUT, `${nombre.replace('-390', '-' + W0)}.png`) }); };
 const boton = (p, t) => p.getByRole('button', { name: t }).first();
-const t0 = Date.now();
+const W = Number(process.env.ANCHO || 390), t0 = Date.now();
 (async () => {
   let br = null; const err = []; const antes = sql(`select enabled::text || '|' || scope || '|' || coalesce(array_to_string(cities, ','), '') from feature_flags where key = 'reparto.independientes'`);
   const [en0, sc0, ci0] = antes.split('|');
@@ -24,7 +25,7 @@ const t0 = Date.now();
   try {
     const tel = '+1570555' + String(Math.floor(1000 + Math.random() * 8999));
     br = await chromium.launch();
-    const dev = { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'es-US' };
+    const dev = W >= 1000 ? { viewport: { width: W, height: 900 }, deviceScaleFactor: 1, locale: 'es-US' } : { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'es-US' };
     const c = await br.newContext(dev); const p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message));
     await entrar(p, tel); sql(`update users set first_name = 'Luis', last_name = 'Prueba' where phone = '${tel}'`);
     const uid = sql(`select id from users where phone = '${tel}'`);
@@ -87,18 +88,12 @@ const t0 = Date.now();
     const [pg] = await Promise.all([c2.waitForEvent('page', { timeout: 15000 }).catch(() => null), q.waitForNavigation({ timeout: 15000 }).catch(() => null), boton(q, 'Ver mi documento').click()]);
     await esp(1000);
     ok(/\/api\/repartidor\/documento\/\d+\?h=\d+&f=[a-f0-9]{64}/.test(q.url()) || (pg && /\/api\/repartidor\/documento\//.test(pg.url())), '«Ver mi documento» abre el enlace firmado de 5 minutos');
-    // Aviso y autorización
-    await q.goto(B + '/repartidor?t=perfil&c=docs'); await q.getByText('4. Verificación de antecedentes').first().click();
-    ok(await visible(q, 'Aviso sobre la verificación de antecedentes'), 'el aviso va solo, en su pantalla');
-    ok(!(await q.getByText('Autorizo').first().isVisible().catch(() => false)), 'la pantalla del aviso NO lleva el «Autorizo» (documento aparte)');
-    await shot(q, 'alta-15-aviso-390');
-    await boton(q, 'Continuar').click(); ok(await visible(q, 'Tu autorización'), '«Continuar» lleva a la autorización');
-    await shot(q, 'alta-16-autorizo-390');
-    ok(sql(`select count(*) from driver_background_consents where user_id = '${uid2}'`) === '0', 'leer el aviso no deja ningún consentimiento');
-    // La base exige papeles aprobados y la cuenta de pagos ANTES de pedir la verificación: el mensaje, en palabras (no el error crudo); el consentimiento sí queda.
-    await boton(q, 'Autorizo y seguir').click();
-    ok(await visible(q, 'Primero necesitamos tus documentos aprobados'), 'sin papeles aprobados la verificación no se pide: lo dice el servidor en palabras');
-    ok(sql(`select count(*) from driver_background_checks where user_id = '${uid2}'`) === '0', 'y no quedó ninguna verificación');
+    // Paso 4 (antecedentes): la base pide los 3 papeles aprobados y la cuenta de pagos ANTES; mientras no, la lista no lo abre y dice por qué.
+    await q.goto(B + '/repartidor?t=perfil&c=docs'); await visible(q, '4. Verificación de antecedentes');
+    ok(await visible(q, 'Antes necesitamos tus tres documentos aprobados'), 'paso 4 bloqueado: dice por qué (documentos aprobados y cuenta de pagos)');
+    await q.getByText('4. Verificación de antecedentes').first().click(); await esp(600);
+    ok(!(await q.getByText('Aviso sobre la verificación de antecedentes').first().isVisible().catch(() => false)), 'paso 4 bloqueado: tocarlo no abre el aviso');
+    await shot(q, 'alta-2b-paso4-bloqueado-390');
     const telR = '+1570555' + String(Math.floor(1000 + Math.random() * 8999));
     const rev = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('${telR}', now(), 'Rafa', 'Prueba', 'hzl', true) returning id`).split('\n')[0];
     sql(`insert into staff_members (user_id, role, cities, status) values ('${rev}', 'admin', '{}', 'active')`);
@@ -106,18 +101,39 @@ const t0 = Date.now();
     for (const k of ['insurance', 'registration']) sql(`insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on) values ('${uid2}', 'hzl', '${k}', 'privado/docs/' || gen_random_uuid() || '.jpg', 'image/jpeg', 2048, current_date + 200)`);
     sql(`update driver_documents set status = 'approved', reviewed_by = '${rev}', reviewed_at = now() where user_id = '${uid2}' and status = 'pending'`);
     sql(`insert into driver_stripe_accounts (user_id, city_id, stripe_account_id, status, payouts_enabled, simulated) values ('${uid2}', 'hzl', 'acct_sim_con9w1_${uid2.slice(0, 8)}', 'enabled', true, true)`);
+    await q.goto(B + '/repartidor?t=perfil&c=docs'); await q.getByText('4. Verificación de antecedentes').first().click();
+    ok(await visible(q, 'Aviso sobre la verificación de antecedentes'), 'con papeles y banco listos, el paso 4 abre el aviso, solo en su pantalla');
+    ok(!(await q.getByText('Autorizo').first().isVisible().catch(() => false)), 'la pantalla del aviso NO lleva el «Autorizo» (documento aparte)');
+    await shot(q, 'alta-15-aviso-390');
+    await boton(q, 'Continuar').click(); ok(await visible(q, 'Tu autorización'), '«Continuar» lleva a la autorización');
+    await shot(q, 'alta-16-autorizo-390');
+    ok(sql(`select count(*) from driver_background_consents where user_id = '${uid2}'`) === '0', 'leer el aviso no deja ningún consentimiento');
     await boton(q, 'Autorizo y seguir').click(); await esp(3000);
     const ver = sql(`select distinct disclosure_version from driver_background_consents where user_id = '${uid2}'`);
     const vig = sql(`select version from driver_background_disclosures order by created_at desc, version desc limit 1`);
     ok(ver === vig && ver !== '', 'el consentimiento quedó con la versión vigente del aviso: ' + ver);
     ok(sql(`select count(*) from driver_background_checks where user_id = '${uid2}' and consent_id is not null`) === '1', 'la verificación se pidió con ESE consentimiento');
+    const url1 = q.url(); ok(/antecedentes\/simulador\?inv=inv_sim_/.test(url1), 'tras autorizar, la página del servicio: ' + url1.replace(B, ''));
+    // «Seguir en la página del servicio»: el enlace de SU verificación ya pedida (mismo que antes, sin otro consentimiento ni otra verificación).
+    await q.goto(B + '/repartidor?t=perfil&c=docs'); await q.getByText('4. Verificación de antecedentes').first().click();
+    ok(await visible(q, 'Falta que termines tus datos en la página del servicio'), 'estado «por autorizar»: dice qué falta'); await shot(q, 'alta-17b-antecedentes-por-autorizar-390');
+    await Promise.all([q.waitForNavigation({ timeout: 15000 }), boton(q, 'Seguir en la página del servicio').click()]);
+    ok(q.url() === url1, 'el enlace vigente de su verificación es el mismo');
+    ok(sql(`select count(*) from driver_background_checks where user_id = '${uid2}'`) === '1' && sql(`select count(*) from driver_background_consents where user_id = '${uid2}'`) === '1', 'no se pidió otra verificación ni otro consentimiento');
     // Banco e impuestos
     await q.goto(B + '/repartidor?t=perfil&c=docs'); await q.getByText('5. Cuenta de pagos').first().click(); ok(await visible(q, 'Conecta tu cuenta de pagos'), 'la cuenta de pagos explica lo que pide Stripe');
     await shot(q, 'alta-19-banco-390');
     await q.goto(B + '/repartidor?t=perfil'); await q.getByText('Impuestos').first().click(); ok(await visible(q, 'Mis ganancias por viaje'), 'Impuestos: formularios y ganancias');
     await shot(q, 'alta-20-impuestos-390');
+    if (W < 1000) {
+      const tel3 = '+1570555' + String(Math.floor(1000 + Math.random() * 8999));
+      const c3 = await br.newContext({ ...dev, locale: 'en-US' }); await c3.addCookies([{ name: 'tl_lang', value: 'en', url: B }]); const e3 = await c3.newPage();
+      await entrar(e3, tel3); sql(`update users set first_name = 'Ann', last_name = 'Test' where phone = '${tel3}'`);
+      await e3.goto(B + '/repartidor'); ok(await visible(e3, 'Deliver as an independent'), 'EN: «Deliver as an independent»'); await shot(e3, 'alta-1-empezar-390-en');
+      await boton(e3, 'Start').click(); ok(await visible(e3, 'How you deliver'), 'EN: «How you deliver»'); await shot(e3, 'alta-6-vehiculo-390-en');
+    }
     // Mis documentos (activo) y sin scroll horizontal
-    ok(await q.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sin scroll horizontal a 390');
+    ok(await q.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sin scroll horizontal a ' + W);
     ok(err.length === 0, 'sin errores de página: ' + err.join(' | '));
     console.log(`\n✓ con9w1: ${n} comprobaciones · ${Math.round((Date.now() - t0) / 1000)} s`);
   } catch (e) { console.error('✗', e.message); try { fs.writeFileSync(path.join(OUT, 'fallo.txt'), e.stack || e.message); } catch {} process.exitCode = 1; }
