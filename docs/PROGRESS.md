@@ -33,6 +33,8 @@ Mandao apagados) y con proceso ligero fuera de lo sensible. Triaje de los 439 pe
 (código de arranque del primer Admin en producción, foto borrada en el borde de Cloudflare ×2, lista blanca de formatos en subidas, ensayo en máquinas
 desechables, reconstruir base/réplica) y la lista corta de trámites con terceros para el fundador. 9w-12 y 9w-10 quedan parados.
 
+**9 dic · BLOQUEA de código cerrados (s1 purga del borde, s2 formatos):** s1 (Opus) deja la cola `edge_purges` (migración 0311) que purga en Cloudflare la maestra y las variantes de lo borrado, oculto o pasado a privado, con reintento, aviso y «Probar» en el llavero; s2 (Sonnet) la lista blanca de formatos en todas las subidas (`lib/formato-imagen.ts`). Integrados en la rama de trabajo con el reparto regenerado (`fot-purga`, `sub-formatos`, `alrevesPurgaBorde`, `alrevesFormatosSubida`). Quedan de los 6 BLOQUEA sin 9w solo pasos de apertura, no de código: código de arranque del primer Admin, ensayo en máquinas desechables y reconstruir base/réplica (dependen del proveedor de producción). Sin subir.
+
 **Lo que sigue, en orden**
 1. Cuando 9w-12j esté en `main`: limpiar sus worktrees, bases y ramas. Luego lo que dejó parcial (los llamadores de soltarTramoConCandado, el
    tope por link y día, la prioridad en cola) y el rebalanceo del reparto de la punta a punta (la parte más larga 10 % sobre la media).

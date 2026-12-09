@@ -91,7 +91,8 @@
    "adm9w9b",
    "ciudad2",
    "rsvadmin",
-   "sqlsq2-novedades"
+   "sqlsq2-novedades",
+   "sub-formatos"
   ],
   [
    "em4e",
@@ -116,6 +117,7 @@
    "rep9w1",
    "ret9w12e",
    "altfin-evp",
+   "fot-purga",
    "rev1",
    "sqlsq2-autos",
    "sqlsq2-puerta"
@@ -669,6 +671,7 @@
   "fic006": 8,
   "fic007": 8,
   "fic008": 5,
+  "fot-purga": 5,
   "lic": 8,
   "mapa": 9,
   "nov1": 8,
@@ -687,6 +690,7 @@
   "sqlsq2-novedades": 4,
   "sqlsq2-puerta": 4,
   "sqlsq2-repartidor": 4,
+  "sub-formatos": 16,
   "tarAK": 63,
   "vid001": 14
  }

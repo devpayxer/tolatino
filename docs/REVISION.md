@@ -7305,3 +7305,9 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **Qué mirar (iPhone, Safari o la app Repartidor):** en un viaje, «Llamar a …», y en un pedido, «Llamar al cliente»: al volver del marcador, el
   «PIN de esta llamada» sigue a la vista. Antes, en Safari la pantalla se volvía a cargar y el PIN desaparecía (lo cazó la corrida de noche en iPhone SE
   e iPad). Ahora la pantalla se actualiza al volver a la app. Guardián `telSinRecargaAntes` (todo `tel:` sin recarga antes).
+
+## BLOQUEA de código: purga del borde y formatos de subida (9 dic)
+- **Qué mirar (teléfono y escritorio):** Sistema › Salud: la fila «Borde de Cloudflare» debe decir SIN CONFIGURAR mientras no haya llave (lo borrado queda pendiente en la cola). Integraciones › Proveedores: el grupo Cloudflare (token de purga e ID de zona) con su «Probar». Subir algo que no es foto (un SVG, un GIF o un texto renombrado a .jpg) a una foto de negocio, un mensaje, la ayuda o el reclamo: se rechaza con el aviso de formato.
+- **Decisión pendiente del fundador (proveedor de producción):** la recomendación cambia a **Vultr New Jersey**. Hetzner Ashburn hoy cuesta unas 3,5 veces lo de la UE: unos $195/mes contra unos $110 en Vultr y unos $130 en DigitalOcean para las 4 máquinas diseñadas; además los tipos por omisión cx23/cx33 de `scripts/produccion/maquinas.sh` no existen en ash. Falta tu OK.
+- **Decidido (9 dic, fundador):** los respaldos van a Cloudflare R2.
+- Lo escribieron Opus (s1) y Sonnet (s2); juntado por Sonnet.
