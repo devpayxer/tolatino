@@ -1,0 +1,187 @@
+// 9 dic (encargo «paga», decisión BI) · Quién paga el viaje del repartidor independiente en un pedido de un negocio, de punta a punta contra la base de
+// pruebas, con los archivos REALES (apps/web/lib/reparto-paga.ts, reparto-tarifas.ts y cobros.ts) en UNA transacción que se deshace al final
+// (pruebas/lib/envios-prueba.cjs: la ruta la mide un OSRM de mentira, 2 mi). Sin Stripe: aquí no se cobra nada con tarjeta; se prueba lo que la base
+// decide, congela y asienta, y lo que Cobros resta del martes.
+//   1. Sin permiso no se cambia: sin «Planes › aprobar», otra ciudad, sin motivo, fuera del tope (centavos enteros de 0 a 5000) o un modo que no existe →
+//      no, y no queda ninguna regla nueva. Con permiso: una regla nueva con su auditoría (motivo); la pantalla vieja no pisa; lo mismo otra vez no cambia nada.
+//   2. Los tres modos al cotizar (la base, delivery_quotes_paga): el negocio entero; hasta $1 (menos que el viaje); hasta $50 (más que el viaje: el negocio
+//      paga solo el viaje); hasta $0; y el cliente. Un Envío sigue con su propio «quién paga» (siempre el cliente aquí).
+//   3. El cambio de ajuste no toca lo hecho: el pedido congelado con «lo paga el negocio» sigue igual tras cambiar a «lo paga el cliente»; su cotización
+//      también; la nueva cotiza con la regla nueva. Nada se edita ni se borra (regla, cotización, reparto). La base copia los montos (pisa lo que llega); no
+//      congela una cotización que no sale del negocio, vencida, de un pedido ya aceptado ni otra cotización para el mismo pedido. Lo ve el negocio del pedido
+//      y quien lo pidió; nadie más.
+//   4. La liquidación del negocio: «cover» con el monto congelado, una vez; nada si no cubre; Cobros › la semana lo resta de lo que llega el martes.
+//   5. Cancelar / «Nadie lo tomó»: al negocio vuelve lo cubierto (una vez) y al cliente su parte (la que pagó); con el negocio hasta $1, a cada uno lo
+//      suyo; sin cubrir, nada al negocio; un pedido cancelado ya no se cubre.
+// Uso: DATABASE_URL=… node pruebas/e2e/din9paga.cjs
+require('../lib/entorno.cjs');
+const { preparar } = require('../lib/envios-prueba.cjs');
+const { cargar } = require('../lib/ts-servidor.cjs');
+
+let fallas = 0, checks = 0;
+const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
+const t0 = Date.now();
+
+(async () => {
+  let X = null;
+  try {
+    X = await preparar();
+    const { B, v1, suelta, falla, atrasar, T, NEG, OTRO_NEG, P, pide, otroUsuario, admin } = X;
+    const AUD = [];
+    const PG = cargar('apps/web/lib/reparto-paga.ts', { './db': B, './admin': { auditar: async (_c, a) => { AUD.push(a); } } });
+    const COB = cargar('apps/web/lib/cobros.ts', { './db': B, './pagos/pasarela': { pasarela: { modo: () => 'simulador' } }, './vista-equipo': { soloLectura: () => false },
+      './reparto-paga': PG, './avisos': {}, './dinero-alertas': {}, './soporte-equipo': {}, './soporte': {}, './consulta-pasarela': {}, './devolucion-consulta': {},
+      // Cobros repara los cobros a medias del negocio antes de contar (repararPagos): aquí no hay ninguno del mercado, de apartados ni de estimados.
+      './mercado': { repararMercado: async () => {} }, './apartados': { repararApartados: async () => {} }, './estimados': { repararEstimados: async () => {} } });
+    const S = (o = {}) => ({ id: admin, cities: o.cities ?? [], puede: (a, b) => (o.sin ? !(a === o.sin[0] && b === o.sin[1]) : true) });
+    const reglas = async () => Number((await v1(`select count(*)::int as n from delivery_payer_rules where city_id = 'hzl'`)).n);
+    const vigente = async () => (await PG.reglaPaga('hzl')).id;
+    const g = await v1(`select st_y(geo::geometry) as lat, st_x(geo::geometry) as lng from businesses where id = $1`, [NEG]);
+    const NEGP = { lat: g.lat, lng: g.lng };
+    const cot = async (tipo = 'pedido', desde = NEGP) => { const r = await T.cotizar({ ciudad: 'hzl', tipo, recogida: desde, entrega: P.norte, subtotalCents: 3000 }); if (!r.ok) throw new Error(`cotizar: ${r.msg.es}`); return r.cot; };
+    let nOp = 0;
+    const pedido = async (quien = pide) => (await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, details, subtotal_cents, total_cents, pay_mode, client_key, is_test)
+      values ($1, 'order', 'hzl', $2, $3::uuid, 'pending', '{}'::jsonb, 3000, 3000, 'app', gen_random_uuid(), true) returning id::text`, [`PAGA-${Date.now() % 1e7}-${++nOp}`, NEG, quien])).id;
+    const congelar = (op, q) => B.tx((c) => PG.congelarViaje(c, op, q)).then((r) => ({ ok: true, r }), (e) => ({ ok: false, msg: PG.viajeEnPalabras(e), crudo: String(e.message) }));
+
+    console.log('\n1. Sin permiso no se cambia; con permiso, con motivo y auditoría');
+    const n0 = await reglas(), v0 = await vigente();
+    if (n0 === 0) { const q0 = await cot(); ok(q0.paga.modo === 'customer' && q0.paga.negocioCents === 0 && q0.paga.clienteCents === q0.cargoClienteCents, `sin regla, lo de fábrica: lo paga el cliente (${q0.paga.clienteCents} de ${q0.cargoClienteCents})`); }
+    const sinPermiso = await PG.nuevaReglaPaga(S({ sin: ['plan', 'aprobar'] }), 'hzl', 'business', 0, 'Prueba sin permiso', v0);
+    ok(!sinPermiso.ok && /permiso/.test(sinPermiso.msg.es), `sin «Planes › aprobar»: «${sinPermiso.ok ? 'guardó' : sinPermiso.msg.es}»`);
+    const otraCiudad = await PG.nuevaReglaPaga(S({ cities: ['rdg'] }), 'hzl', 'business', 0, 'Prueba de otra ciudad', v0);
+    ok(!otraCiudad.ok && /no es tuya/.test(otraCiudad.msg.es), `un rol de otra ciudad: «${otraCiudad.ok ? 'guardó' : otraCiudad.msg.es}»`);
+    const sinMotivo = await PG.nuevaReglaPaga(S(), 'hzl', 'business', 0, '  a ', v0);
+    ok(!sinMotivo.ok && /de 3 a 200 letras/.test(sinMotivo.msg.es), 'sin motivo (menos de 3 letras): no');
+    for (const t of [5001, -1, 1.5, Number.NaN]) {
+      const r = await PG.nuevaReglaPaga(S(), 'hzl', 'split', t, 'Prueba del tope', v0);
+      ok(!r.ok && /centavos enteros/.test(r.msg.es), `el tope ${t} (fuera de 0 a 5000 centavos enteros): no`);
+    }
+    const malModo = await PG.nuevaReglaPaga(S(), 'hzl', 'todos', 0, 'Prueba de modo', v0);
+    ok(!malModo.ok, 'un modo que no existe: no');
+    const cerrada = await PG.nuevaReglaPaga(S(), 'alw', 'business', 0, 'Prueba de ciudad cerrada', null);
+    ok(!cerrada.ok && /no está abierta/.test(cerrada.msg.es), 'una ciudad sin abrir: no');
+    ok((await reglas()) === n0 && AUD.length === 0, 'nada de eso dejó regla ni auditoría');
+    ok(!!(await falla(`insert into delivery_payer_rules (city_id, mode, cap_cents, created_by, reason) values ('hzl', 'split', 5001, $1::uuid, 'Prueba base')`, [admin])), 'la base tampoco deja un tope de más de 5000');
+    const bien = await PG.nuevaReglaPaga(S(), 'hzl', 'business', 0, 'Prueba: el negocio paga el viaje', v0);
+    ok(bien.ok, `con permiso: guardada${bien.ok ? '' : ` (${bien.msg.es})`}`);
+    const au = AUD.at(-1);
+    ok(au?.action === 'reparto.paga.nueva' && au?.reason === 'Prueba: el negocio paga el viaje' && au?.after?.modo === 'business' && au?.city === 'hzl', 'queda en la auditoría con su motivo, la ciudad y lo nuevo');
+    const vieja = await PG.nuevaReglaPaga(S(), 'hzl', 'split', 300, 'Prueba con la pantalla vieja', v0);
+    ok(!vieja.ok && /Alguien cambió/.test(vieja.msg.es), 'la pantalla vieja (otra regla a la vista) no pisa');
+    const igual = await PG.nuevaReglaPaga(S(), 'hzl', 'business', 0, 'Prueba lo mismo', bien.id);
+    ok(!igual.ok && /no cambia nada/.test(igual.msg.es), 'lo mismo otra vez: no cambia nada');
+    const vista = await PG.pagaParaEditar(S(), 'hzl');
+    ok(vista?.vigente.modo === 'business' && vista.puedeCambiar && vista.historial[0]?.motivo === 'Prueba: el negocio paga el viaje', 'Tarifas la ve: vigente, quién y por qué');
+    ok((await PG.pagaParaEditar(S({ sin: ['plan', 'ver'] }), 'hzl')) === null && (await PG.pagaParaEditar(S({ sin: ['plan', 'aprobar'] }), 'hzl'))?.puedeCambiar === false, 'sin «Planes › ver» no la ve; sin «aprobar» la ve y no la cambia');
+
+    console.log('\n2. Los tres modos al cotizar (la base reparte)');
+    const qN = await cot();
+    ok(qN.paga.modo === 'business' && qN.paga.negocioCents === qN.cargoClienteCents && qN.paga.clienteCents === 0 && qN.cargoClienteCents > 0, `lo paga el negocio: ${qN.paga.negocioCents} de ${qN.cargoClienteCents}, el cliente 0`);
+    const pagoN = qN.pagoRepartidorCents, platN = qN.plataformaCents;
+    const qE = await cot('envio');
+    ok(qE.paga.modo === 'customer' && qE.paga.negocioCents === 0, 'un Envío no toma la regla del pedido (tiene su propio «quién paga»)');
+    const r1 = await PG.nuevaReglaPaga(S(), 'hzl', 'split', 100, 'Prueba: hasta un dólar', await vigente());
+    ok(r1.ok, 'el negocio cubre hasta $1');
+    const qS = await cot();
+    ok(qS.paga.modo === 'split' && qS.paga.negocioCents === 100 && qS.paga.clienteCents === qS.cargoClienteCents - 100, `hasta $1: el negocio 100 y el cliente ${qS.paga.clienteCents} (de ${qS.cargoClienteCents})`);
+    ok(qS.pagoRepartidorCents === pagoN && qS.plataformaCents === platN, `al repartidor lo mismo (${qS.pagoRepartidorCents}) y To'Latino igual (${qS.plataformaCents}) en los dos modos`);
+    await PG.nuevaReglaPaga(S(), 'hzl', 'split', 5000, 'Prueba: hasta cincuenta', await vigente());
+    const qG = await cot();
+    ok(qG.paga.negocioCents === qG.cargoClienteCents && qG.paga.clienteCents === 0, 'hasta $50 con un viaje de menos: el negocio paga solo el viaje');
+    await PG.nuevaReglaPaga(S(), 'hzl', 'split', 0, 'Prueba: hasta cero', await vigente());
+    const qZ = await cot();
+    ok(qZ.paga.modo === 'split' && qZ.paga.negocioCents === 0 && qZ.paga.clienteCents === qZ.cargoClienteCents, 'hasta $0: todo el cliente');
+    const rep = await PG.repartoDeCotizacion(qS.id);
+    ok(rep?.negocioCents === 100 && rep.viajeCents === qS.cargoClienteCents, 'el cliente ve su cargo (repartoDeCotizacion) igual que lo congelado');
+
+    console.log('\n3. Un cambio de ajuste no toca lo hecho');
+    const op1 = await pedido();
+    const c1 = await congelar(op1, qN.id);
+    ok(c1.ok && c1.r.modo === 'business' && c1.r.negocioCents === qN.cargoClienteCents && c1.r.clienteCents === 0, `el pedido congela «lo paga el negocio» (${c1.ok ? c1.r.negocioCents : c1.msg.es})`);
+    const ver = await PG.viajeDelPedido({ negocio: NEG }, op1);
+    ok(ver?.negocioCents === qN.cargoClienteCents, 'el negocio lo ve antes de aceptar (pedido pendiente)');
+    ok((await PG.viajeDelPedido({ negocio: OTRO_NEG }, op1)) === null && (await PG.viajeDelPedido({ userId: otroUsuario }, op1)) === null, 'otro negocio u otra persona: no lo ven');
+    ok((await PG.viajeDelPedido({ userId: pide }, op1))?.clienteCents === 0, 'quien lo pidió ve su cargo (0)');
+    await PG.nuevaReglaPaga(S(), 'hzl', 'customer', 0, 'Prueba: vuelve el cliente', await vigente());
+    ok((await PG.repartoDeCotizacion(qN.id))?.negocioCents === qN.cargoClienteCents, 'la cotización hecha no cambia con la regla nueva');
+    ok((await PG.viajeDelPedido({ negocio: NEG }, op1))?.modo === 'business', 'el pedido hecho tampoco');
+    const qC = await cot();
+    ok(qC.paga.modo === 'customer' && qC.paga.negocioCents === 0, 'la cotización nueva ya es «lo paga el cliente»');
+    const c1b = await congelar(op1, qN.id);
+    ok(c1b.ok && c1b.r.negocioCents === qN.cargoClienteCents, 'congelar otra vez con la misma cotización: el mismo reparto (no hay dos)');
+    const c1c = await congelar(op1, qC.id);
+    ok(!c1c.ok && /ya tiene su precio/.test(c1c.msg.es), 'otra cotización para el mismo pedido: no');
+    ok(!!(await falla(`update operation_trip_splits set business_cents = 0, customer_cents = trip_cents where operation_id = $1::bigint`, [op1])), 'el reparto del pedido no se edita');
+    ok(!!(await falla(`delete from operation_trip_splits where operation_id = $1::bigint`, [op1])), 'ni se borra');
+    ok(!!(await falla(`update delivery_quotes set business_cents = 0 where id = $1::bigint`, [qN.id])), 'la cotización no se edita');
+    ok(!!(await falla(`update delivery_payer_rules set mode = 'business' where city_id = 'hzl'`)) && !!(await falla(`delete from delivery_payer_rules where city_id = 'hzl'`)), 'la regla no se edita ni se borra');
+    const opB = await pedido();
+    await suelta(`insert into operation_trip_splits (operation_id, quote_id, business_id, city_id, payer_mode, trip_cents, business_cents, customer_cents) values ($1::bigint, $2::bigint, $3, 'hzl', 'business', 1, 1, 0)`, [opB, qS.id, OTRO_NEG]);
+    const fB = await v1(`select business_id, payer_mode, trip_cents, business_cents, customer_cents from operation_trip_splits where operation_id = $1::bigint`, [opB]);
+    ok(fB.business_id === NEG && fB.payer_mode === 'split' && fB.business_cents === 100 && fB.trip_cents === qS.cargoClienteCents && fB.customer_cents === qS.cargoClienteCents - 100, 'lo que mande quien inserta se pisa: la base copia de la cotización');
+    const lejos = await cot('pedido', P.oeste);
+    const cL = await congelar(await pedido(), lejos.id);
+    ok(!cL.ok && /no sale de este negocio/.test(cL.crudo), 'una cotización que no sale del negocio: no');
+    const qV = await cot();
+    await atrasar(`update delivery_quotes set expires_at = now() - interval '1 minute' where id = $1::bigint`, [qV.id]);
+    const cV = await congelar(await pedido(), qV.id);
+    ok(!cV.ok && /cambió/.test(cV.msg.es), 'una cotización vencida: no («el precio del viaje cambió»)');
+    const opA = await pedido();
+    await atrasar(`update operations set status = 'confirmed' where id = $1::bigint`, [opA]);
+    const cA = await congelar(opA, (await cot()).id);
+    ok(!cA.ok && /ya no está por aceptar/.test(cA.msg.es), 'un pedido ya aceptado: no');
+    const cE = await congelar(await pedido(), qE.id);
+    ok(!cE.ok, 'una cotización de Envío: no');
+
+    console.log('\n4. La liquidación del negocio');
+    const s0 = await PG.viajesDeLaSemana(NEG);
+    const cub1 = await PG.asentarViajeNegocio(op1);
+    ok(cub1 === qN.cargoClienteCents, `«cover» con el monto congelado (${cub1})`);
+    ok((await PG.asentarViajeNegocio(op1)) === cub1 && Number((await v1(`select count(*)::int as n from business_trip_ledger where operation_id = $1::bigint`, [op1])).n) === 1, 'otra vez: el mismo asiento, uno solo');
+    ok(!!(await falla(`insert into business_trip_ledger (operation_id, business_id, city_id, kind, amount_cents, idem_key) values ($1::bigint, '', '', 'cover', 1, 'prueba-otra-llave')`, [op1])), 'otro «cover» del mismo pedido con otra llave: no');
+    const opC = await pedido();
+    await congelar(opC, qC.id);
+    ok((await PG.asentarViajeNegocio(opC)) === 0 && !(await v1(`select 1 as x from business_trip_ledger where operation_id = $1::bigint`, [opC])), 'lo paga el cliente: nada al libro del negocio');
+    ok(!!(await falla(`insert into business_trip_ledger (operation_id, business_id, city_id, kind, amount_cents, idem_key) values ($1::bigint, '', '', 'cover', 500, 'prueba-sin-cubrir')`, [opC])), 'la base no deja cubrir un pedido que el negocio no cubre');
+    const s1 = await PG.viajesDeLaSemana(NEG);
+    ok(s1.cubierto - s0.cubierto === cub1 && s1.n - s0.n === 1 && s1.neto - s0.neto === cub1, `Cobros › la semana: «Viajes que cubres» +${s1.cubierto - s0.cubierto}`);
+    const cp = await COB.cobrosPanel(NEG);
+    ok(cp.viajes.neto === s1.neto && cp.semana.neto === Math.max(0, cp.semana.cobrado - cp.semana.devuelto - cp.semana.comision - s1.neto), `lo que llega el martes ya lo resta (${cp.semana.neto})`);
+    ok(!!(await falla(`update business_trip_ledger set amount_cents = 1 where operation_id = $1::bigint`, [op1])) && !!(await falla(`delete from business_trip_ledger where operation_id = $1::bigint`, [op1])), 'el libro del negocio no se edita ni se borra');
+
+    console.log('\n5. Cancelar o «Nadie lo tomó»: a cada uno lo suyo');
+    await atrasar(`update operations set status = 'cancelled' where id = $1::bigint`, [op1]);
+    const d1 = await PG.devolverViaje(op1, 'Nadie lo tomó');
+    ok(d1?.negocioCents === cub1 && d1.clienteCents === 0, `lo paga el negocio: vuelve ${d1?.negocioCents} al negocio y 0 al cliente`);
+    const d1b = await PG.devolverViaje(op1, 'Nadie lo tomó');
+    ok(d1b?.negocioCents === cub1 && Number((await v1(`select count(*)::int as n from business_trip_ledger where operation_id = $1::bigint and kind = 'return'`, [op1])).n) === 1, 'repetir no devuelve dos veces');
+    const opS = await pedido();
+    await congelar(opS, (await (async () => { await PG.nuevaReglaPaga(S(), 'hzl', 'split', 100, 'Prueba: hasta un dólar otra vez', await vigente()); return cot(); })()).id);
+    const cubS = await PG.asentarViajeNegocio(opS);
+    const fS = await v1(`select trip_cents, customer_cents from operation_trip_splits where operation_id = $1::bigint`, [opS]);
+    await atrasar(`update operations set status = 'cancelled' where id = $1::bigint`, [opS]);
+    const dS = await PG.devolverViaje(opS, 'El cliente canceló');
+    ok(cubS === 100 && dS?.negocioCents === 100 && dS.clienteCents === fS.customer_cents && fS.customer_cents === fS.trip_cents - 100, `hasta $1: al negocio 100 y al cliente su parte (${dS?.clienteCents})`);
+    const opX = await pedido();
+    await congelar(opX, (await cot()).id);
+    await atrasar(`update operations set status = 'cancelled' where id = $1::bigint`, [opX]);
+    const sinCubrir = await PG.asentarViajeNegocio(opX).then(() => null, (e) => String(e.message));
+    const dX = await PG.devolverViaje(opX, 'El negocio declinó');
+    ok(/ya no sigue/.test(sinCubrir ?? '') && dX?.negocioCents === 0 && dX.clienteCents > 0 && !(await v1(`select 1 as x from business_trip_ledger where operation_id = $1::bigint`, [opX])),
+      'cancelado antes de cubrir: ya no se cubre, nada al negocio y al cliente su parte');
+    await atrasar(`update operations set status = 'cancelled' where id = $1::bigint`, [opC]);
+    const dC = await PG.devolverViaje(opC, 'El cliente canceló');
+    ok(dC?.negocioCents === 0 && dC.clienteCents === qC.cargoClienteCents && !(await v1(`select 1 as x from business_trip_ledger where operation_id = $1::bigint`, [opC])), 'lo paga el cliente: nada al negocio y todo su cargo al cliente');
+    ok((await PG.devolverViaje(String(Number(op1) + 999999), 'x')) === null, 'un pedido sin reparto: nada que devolver');
+    ok(!!(await falla(`insert into business_trip_ledger (operation_id, business_id, city_id, kind, amount_cents, idem_key) values ($1::bigint, '', '', 'return', 1, 'prueba-sin-cover')`, [opC])), 'la base no devuelve lo que no se cubrió');
+    const s2 = await PG.viajesDeLaSemana(NEG);
+    ok(s2.devuelto - s1.devuelto === cub1 + 100 && s2.neto === s1.neto - cub1 + 0, `la semana: devuelto +${s2.devuelto - s1.devuelto}, neto ${s2.neto}`);
+  } catch (e) {
+    fallas++; console.log(`  ✗ la prueba se cortó: ${e.stack ?? e}`);
+  } finally {
+    if (X) await X.cerrar();
+  }
+  console.log(`\n${fallas ? '✗' : '✓'} din9paga: ${checks - fallas}/${checks} comprobaciones · ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  process.exit(fallas ? 1 : 0);
+})();

@@ -226,13 +226,18 @@ export async function malTiempo(s: Staff, ciudad: string, prender: boolean, hora
 export type TipoCotizacion = "pedido" | "envio" | "mandao";
 export type Linea = { k: "base" | "miles" | "minutes" | "peak" | "zone" | "rain" | "floor"; cents: number; miles?: number; minutes?: number; rate_cents?: number };
 export type Cotizacion = { id: string; tarifa: string; millas: number; millasViaje: number; minutos: number; lineas: Linea[]; pagoRepartidorCents: number; cargoClienteCents: number;
-  servicioCents: number; precioClienteCents: number; plataformaCents: number; vence: string; vencida: boolean };
-type FilaCot = { id: string; tarifa: string; millas: string; viaje: string; minutos: number; lineas: Linea[]; pago: number; cargo: number; servicio: number; precio: number; plataforma: number; vence: string; vencida: boolean };
+  servicioCents: number; precioClienteCents: number; plataformaCents: number; vence: string; vencida: boolean;
+  /* Encargo «paga» (BI, 0312) · Quién paga el cargo del viaje de un pedido, congelado por la base al cotizar (delivery_quotes_paga): lo que cubre el
+     negocio y lo que paga el cliente. Fuera de un pedido, siempre el cliente (Envíos y Mandao tienen su propio «quién paga»). */
+  paga: { modo: "customer" | "business" | "split"; negocioCents: number; clienteCents: number } };
+type FilaCot = { id: string; tarifa: string; millas: string; viaje: string; minutos: number; lineas: Linea[]; pago: number; cargo: number; servicio: number; precio: number; plataforma: number; vence: string; vencida: boolean;
+  paga: "customer" | "business" | "split"; negocio: number };
 const COT_COLS = `q.id::text, q.rate_id::text as tarifa, q.miles::text as millas, q.trip_miles::text as viaje, q.minutes as minutos, q.lines as lineas, q.driver_pay_cents as pago,
   q.customer_fee_cents as cargo, q.service_cents as servicio, q.customer_price_cents as precio, q.platform_cents as plataforma,
-  to_char(q.expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence, q.expires_at <= now() as vencida`;
+  to_char(q.expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence, q.expires_at <= now() as vencida, q.payer_mode as paga, q.business_cents as negocio`;
 const aCot = (q: FilaCot): Cotizacion => ({ id: q.id, tarifa: q.tarifa, millas: Number(q.millas), millasViaje: Number(q.viaje), minutos: q.minutos, lineas: q.lineas,
-  pagoRepartidorCents: q.pago, cargoClienteCents: q.cargo, servicioCents: q.servicio, precioClienteCents: q.precio, plataformaCents: q.plataforma, vence: q.vence, vencida: q.vencida });
+  pagoRepartidorCents: q.pago, cargoClienteCents: q.cargo, servicioCents: q.servicio, precioClienteCents: q.precio, plataformaCents: q.plataforma, vence: q.vence, vencida: q.vencida,
+  paga: { modo: q.paga, negocioCents: q.negocio, clienteCents: q.precio - q.negocio } });
 const UUIDRE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /* La cotización de un tramo, guardada. La ruta la mide el servidor; quien llama solo dice los puntos (los de la base: el negocio, la dirección guardada)

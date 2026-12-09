@@ -1226,10 +1226,13 @@ export type CobrosPanel = {
   tasa: number;
   /* 6e · Los pagos de eventos por fecha (lib/evt-liquidacion.ts); los pone la página del panel. */
   eventos?: import("./evt-liquidacion").LiqPanel;
+  /* Encargo «paga» (BI) · La línea propia de los viajes de repartidores independientes que el negocio cubre (lib/reparto-paga.ts › viajesDeLaSemana): se
+     resta de lo que le llega el martes (semana.neto ya la descuenta; una devolución de otra semana la suma). */
+  viajes: import("./reparto-paga").ViajesSemana;
 };
 export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
   await repararPagos(negocio).catch(() => undefined);
-  const [a, s, L, f] = await Promise.all([
+  const [a, s, L, f, viajes] = await Promise.all([
     db().query<{ status: string; bank: string | null; req: string[]; paused: boolean; why: string | null; sim: boolean }>(
       `select status, bank_last4 as bank, requirements as req, payouts_paused as paused, paused_reason as why, simulated as sim from stripe_accounts where business_id = $1`, [negocio]),
     db().query<{ n: number; cobrado: number; comision: number; devuelto: number; martes: string }>(
@@ -1245,15 +1248,17 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
          from payments p join operations o on o.id = p.operation_id join users u on u.id = p.user_id
         where p.business_id = $1 and p.transfer_group is null order by p.id desc limit 30`, [negocio]), // 6e: los boletos (cobro de la plataforma) van en PAGOS DE EVENTOS
     db().query<{ r: number }>(`select rate_bp as r from fee_rules where kind = 'ped' and effective_from <= now() order by effective_from desc, id desc limit 1`),
+    (await import("./reparto-paga")).viajesDeLaSemana(negocio),
   ]);
   const x = a.rows[0], k = s.rows[0]!;
-  const neto = k.cobrado - k.devuelto - k.comision;
+  const neto = k.cobrado - k.devuelto - k.comision - viajes.neto;
   return {
     modo: pasarela.modo(),
     cuenta: x ? { estado: x.status as CobrosPanel["cuenta"]["estado"], banco: x.bank, pide: x.req ?? [], pausado: x.paused, motivo: x.why, simulado: x.sim } : { estado: "none", banco: null, pide: [], pausado: false, motivo: null, simulado: false },
     semana: { n: k.n, cobrado: k.cobrado, comision: k.comision, devuelto: k.devuelto, neto: Math.max(0, neto), martes: k.martes },
     cobros: L.rows.map((r) => ({ num: r.num, quien: r.quien, monto: r.monto, comision: r.comision, devuelto: r.devuelto, estado: r.estado, at: r.at, tarjeta: r.brand && r.l4 ? `${r.brand.toUpperCase()} ·· ${r.l4}` : null, disputa: r.disputa })),
     tasa: f.rows[0]?.r ?? 1000,
+    viajes,
   };
 }
 

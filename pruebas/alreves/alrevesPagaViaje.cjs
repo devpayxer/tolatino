@@ -1,0 +1,74 @@
+// Prueba al revés del encargo «paga» (9 dic, decisión BI): quién paga el viaje del independiente en un pedido (cliente, negocio, o el negocio hasta un
+// monto) es dinero. Cada caso siembra el defecto de la clase (la cotización que no pisa lo que llega, la cuenta sin tope, el pedido que copia del cliente o
+// se congela ya aceptado, el libro del negocio con el monto de quien llama o sin candado, un libro que se puede editar, otro archivo que escribe las tablas
+// o hace la cuenta, el tope de la app distinto del de la base, el cambio sin permiso, sin motivo o con uno fijo, Cobros sin restar los viajes y la ayuda
+// sin inglés) y su guardián lo caza ([guardián] en la salida); los controles no caen; cada archivo se restaura siempre y los guardianes quedan limpios.
+// Lo que pasa con el dinero, de punta a punta en pruebas/e2e/din9paga.cjs.
+// Uso: node pruebas/alreves/alrevesPagaViaje.cjs
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ;
+let bien = 0, total = 0;
+const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } else console.log(`  ✗ ${m}`); };
+
+const M = 'packages/db/migrations/0312_quien_paga_el_viaje.sql', L = 'apps/web/lib/reparto-paga.ts', C = 'apps/web/lib/cobros.ts', A = 'apps/web/app/admin/acciones-tarifas.ts';
+const T = 'apps/web/app/admin/Tarifas.tsx', AY = 'docs/ayuda/panel-quien-paga-el-viaje.md';
+const G = 'pagaViajeCongelado', D = 'adminDineroConMotivo';
+const casos = [
+  // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
+  // (1) La base decide y congela.
+  [G, 'la cotización deja el reparto que manda quien inserta', M, "  new.payer_rule_id := null; new.payer_mode := 'customer'; new.business_cents := 0;\n", '', true],
+  [G, 'la cotización reparte también en un Envío', M, "  if new.kind = 'pedido' then\n    r := paga_viaje_regla(new.city_id);", '  if true then\n    r := paga_viaje_regla(new.city_id);', true],
+  [G, 'la cuenta deja que el negocio cubra más que el viaje', M, "when 'split' then least(greatest(p_cap, 0), greatest(p_cargo, 0))", "when 'split' then greatest(p_cap, 0)", true],
+  [G, 'la cotización ya no toma el reparto al insertarse', M, 'create trigger delivery_quotes_paga before insert on delivery_quotes', 'create trigger delivery_quotes_paga before update on delivery_quotes', true],
+  [G, 'el pedido copia lo que manda el cliente', M, 'new.business_cents := q.business_cents; new.customer_cents', 'new.business_cents := coalesce(new.business_cents, q.business_cents); new.customer_cents', true],
+  [G, 'el pedido se congela ya aceptado', M, "  if o.status not in ('pending', 'change_proposed') then raise exception 'viaje: el pedido ya no está por aceptar (%)', o.status; end if;\n", '', true],
+  [G, 'el pedido se congela con una cotización vencida', M, '  if q.expires_at < now() or q.purged_at is not null then raise exception', '  if q.purged_at is not null then raise exception', true],
+  [G, 'el pedido toma una cotización que no sale del negocio', M, 'st_dwithin(b.geo, q.pickup, 200)', 'b.geo is not null', true],
+  [G, 'el libro del negocio toma el monto de quien llama', M, "    new.amount_cents := s.business_cents;\n", '', true],
+  [G, 'el libro devuelve sin haber cubierto', M, "    if c.id is null then raise exception 'viaje: no hay nada que devolverle al negocio en el pedido %', new.operation_id; end if;\n", '', true],
+  [G, 'el libro sin el candado del reparto (cubrir y devolver a la vez)', M, 'where operation_id = new.operation_id for update;', 'where operation_id = new.operation_id;', true],
+  [G, 'el libro cubre un pedido cancelado', M, "    if o.status in ('declined', 'expired', 'cancelled') then raise exception 'viaje: el pedido % ya no sigue (%)', new.operation_id, o.status; end if;\n", '', true],
+  [G, 'dos «cover» del mismo pedido', M, 'create unique index if not exists business_trip_ledger_uno on business_trip_ledger (operation_id, kind);', 'create index if not exists business_trip_ledger_uno on business_trip_ledger (operation_id, kind);', true],
+  [G, 'el libro del negocio se puede editar', M, 'create trigger business_trip_ledger_inmutable before update or delete on business_trip_ledger', 'create trigger business_trip_ledger_inmutable before delete on business_trip_ledger', true],
+  [G, 'la regla se puede truncar', M, 'create trigger delivery_payer_rules_sin_truncate before truncate', 'create trigger delivery_payer_rules_sin_truncado before truncate', true],
+  [G, 'una migración le quita el trigger al reparto', M, '\ncommit;', '\ndrop trigger if exists operation_trip_splits_inmutable on operation_trip_splits;\ncommit;', true],
+  [G, 'la regla sin tope en la base', M, 'cap_cents   integer not null default 0 check (cap_cents between 0 and 5000)', 'cap_cents   integer not null default 0 check (cap_cents >= 0)', true],
+  // (2) Solo lib/reparto-paga.ts escribe; nadie más hace la cuenta.
+  [G, 'Cobros escribe el libro del negocio', C, 'export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {\n', 'export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {\n  await db().query(`insert into business_trip_ledger (operation_id) values (1)`);\n', true],
+  [G, 'la pantalla hace la cuenta de la base', T, '  const MP = MODO_PAGA(E2), vigente = paga?.vigente ?? null;\n', '  const MP = MODO_PAGA(E2), vigente = paga?.vigente ?? null; const _x = "select paga_viaje_negocio(1)";\n', true],
+  [G, 'el libro con el monto que calcula la app', L, "'cover', 1, $2) on conflict do nothing", "'cover', $3, $2) on conflict do nothing", true],
+  [G, 'el reparto del pedido con montos de la app', L, '`insert into operation_trip_splits (operation_id, quote_id) values ($1::bigint, $2::bigint)`', '`insert into operation_trip_splits (operation_id, quote_id, business_cents) values ($1::bigint, $2::bigint, 0)`', true],
+  [G, 'la app borra una regla', L, 'export async function reglaPaga(ciudad: string): Promise<ReglaPaga> {\n', 'export async function reglaPaga(ciudad: string): Promise<ReglaPaga> {\n  if (ciudad === "x") await db().query(`delete from delivery_payer_rules where id = 0`);\n', true],
+  // (3) Quién la cambia: permiso, ciudad, tope, motivo y auditoría.
+  [G, 'el tope de la app distinto del de la base', L, 'export const TOPE_PAGA_CENTS = 5000;', 'export const TOPE_PAGA_CENTS = 50000;', true],
+  [G, 'la regla de una ciudad que no es del rol', L, '  if (s.cities.length && !s.cities.includes(ciudad)) return no("Esa ciudad no es tuya.", "That city isn\'t yours.");\n  const m = String(motivo', '  const m = String(motivo', true],
+  [G, 'dos cambios a la vez se pisan (sin candado)', L, "await c.query(`select pg_advisory_xact_lock(hashtext('paga:' || $1))`, [ciudad]);", 'await c.query(`select 1`);', true],
+  [D, 'se cambia sin permiso', L, 'if (!s.puede("plan", "aprobar")) return no("No tienes permiso para cambiar quién paga el viaje."', 'if (!s.puede("plan", "ver")) return no("No tienes permiso para cambiar quién paga el viaje."', true],
+  [D, 'se cambia sin motivo en la auditoría', L, 'after: { regla: id, modo, tope }, reason: m });', 'after: { regla: id, modo, tope }, reason: null });', true],
+  [D, 'la acción manda un motivo fijo', A, 'nuevaReglaPaga(s, String(ciudad ?? ""), m, centavos, String(motivo ?? ""), vista ? String(vista) : null);', 'nuevaReglaPaga(s, String(ciudad ?? ""), m, centavos, "Cambio", vista ? String(vista) : null);', true],
+  [D, 'la pantalla llama a la función sin la acción', T, '    hacer: (mot) => pagaGuardar(vista.ciudad.id, m, topeTxt, mot, vigente?.id ?? null) });', '    hacer: (mot) => pagaGuardar(vista.ciudad.id, m, topeTxt, mot, vigente?.id ?? null) }); const _y = () => nuevaReglaPaga(null);', true],
+  // (4) Cobros resta los viajes; la ayuda.
+  [G, 'Cobros no resta los viajes del martes', C, 'const neto = k.cobrado - k.devuelto - k.comision - viajes.neto;', 'const neto = k.cobrado - k.devuelto - k.comision;', true],
+  [G, 'la ayuda sin inglés', AY, '\n## English\n', '\n## Inglés\n', true],
+  // Controles: no deben caer.
+  [G, 'control: otra palabra en un error de la base', M, "'viaje: la cotización no sale de este negocio'", "'viaje: la cotización no sale de ese negocio'", false],
+  [G, 'control: otro texto en un mensaje de la app', L, '"Eso es lo que ya vale: no cambia nada."', '"Eso es lo que ya vale; no cambia nada."', false],
+  [D, 'control: otra plantilla en la pantalla', T, 'E2("Promoción de delivery gratis", "Free delivery promotion")', 'E2("Promoción de envío gratis", "Free delivery promotion")', false],
+];
+const correr = (g) => {
+  try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }
+  catch (e) { const l = String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${g}]`)) ?? ''; return [!!l, l]; }
+};
+console.log('\nCada guardián caza su defecto');
+for (const [g, forma, f, a, b, debeCaer] of casos) {
+  const ruta = path.join(R, f);
+  const orig = fs.readFileSync(ruta, 'utf8');
+  if (!orig.includes(a)) { total++; console.log(`  ✗ ${forma}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let r; try { r = correr(g); } finally { fs.writeFileSync(ruta, orig); }
+  ok(r[0] === debeCaer, `${g} ${debeCaer ? 'al revés' : 'no cae'} (${forma}, ${f.split('/').pop()})${r[1] ? ' → ' + r[1].trim().slice(0, 150) : ''}`);
+}
+const limpio = require('../lib/alreves-fin.cjs')(R, { mostrar: true });
+console.log(`\n${bien}/${total} casos como se esperaba · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+if (bien !== total || !limpio) process.exit(1);

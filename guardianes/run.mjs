@@ -17189,7 +17189,7 @@ const guardianes = {
       [A + "acciones-crecimiento.ts", ["enlaceCrear", "enlaceRetirar", "enlaceEscaneos", "campanaCrear", "campanaContar", "campanaAprobar", "campanaRetirar", "destacadoBuscar", "destacadoEvtBuscar", "promotorNombrar", "codigoRetirar", "landingFecha"],
         "enlaces, campañas, búsquedas, promotores (su persona: equipoNoActuaSobreSuPersona) y la fecha de la portada: no son de un negocio"],
       [A + "acciones-conciliacion.ts", ["conciliarOtraVez", "alertaPreguntar"], "conciliar otra vez un día entero o preguntar a la pasarela (la misma consulta del barrido, sin elegir nada); la nota de una diferencia pasa por notaDiferencia"],
-      [A + "acciones-tarifas.ts", ["tarifaGuardar", "tarifaAnular", "tarifaMalTiempo", "tarifaSimular", "prohGuardar"], "la tarifa de una ciudad y su simulador, y la lista de lo que no se manda de toda la plataforma: no son de un negocio ni de una persona (el dinero: adminDineroConMotivo)"],
+      [A + "acciones-tarifas.ts", ["tarifaGuardar", "tarifaAnular", "tarifaMalTiempo", "tarifaSimular", "prohGuardar", "pagaGuardar"], "la tarifa de una ciudad y su simulador, la lista de lo que no se manda de toda la plataforma y quién paga el viaje en una ciudad: no son de un negocio ni de una persona (el dinero: adminDineroConMotivo)"],
       [A + "acciones-repartidores.ts", ["dlvAbrir", "dlvSancionar", "dlvLevantar", "dlvPausarPagos"], "lo de una persona repartidora (su persona: equipoNoActuaSobreSuPersona; pausarPagos lo pregunta con esSuPersona); abrir una incidencia no decide nada"],
       [A + "acciones-reparto.ts", ["papelEnlace", "papelRevisar", "antDecidir"], "los papeles y los antecedentes de una persona repartidora (su persona: equipoNoActuaSobreSuPersona; revisarDocumento y decidirAntecedentes lo preguntan con esSuPersona antes de escribir); ver el archivo es un enlace de 5 minutos atado a la sesión"],
       [A + "acciones-reparto.ts", ["repRevertirVarios"], "el pago de una persona repartidora: no es de un negocio (su persona: revertirVarios lo pregunta con esSuPersona antes de preguntar a Stripe)"],
@@ -27411,7 +27411,8 @@ const guardianes = {
   adminDineroConMotivo() {
     const G = "adminDineroConMotivo";
     const DINERO = [["nuevaTarifa", "apps/web/lib/reparto-tarifas.ts", "motivo"], ["anularTarifa", "apps/web/lib/reparto-tarifas.ts", "motivo"], ["malTiempo", "apps/web/lib/reparto-tarifas.ts", "motivo"],
-      ["devolverTramo", "apps/web/lib/repartidor-dinero.ts", "motivo"], ["asientoDelEquipo", "apps/web/lib/repartidor-dinero.ts", "nota"], ["pausarPagos", "apps/web/lib/repartidor-dinero.ts", "motivo"]];
+      ["devolverTramo", "apps/web/lib/repartidor-dinero.ts", "motivo"], ["asientoDelEquipo", "apps/web/lib/repartidor-dinero.ts", "nota"], ["pausarPagos", "apps/web/lib/repartidor-dinero.ts", "motivo"],
+      ["nuevaReglaPaga", "apps/web/lib/reparto-paga.ts", "motivo"]];
     for (const [fn, f, p] of DINERO) {
       if (!existsSync(f)) { falla(G, f, 0, "no existe"); continue; }
       const t = sinComent(f), i = t.indexOf(`export async function ${fn}(`), j = t.indexOf("\nexport ", i + 10), c = i < 0 ? "" : t.slice(i, j < 0 ? undefined : j);
@@ -27423,7 +27424,7 @@ const guardianes = {
       if (!aud(c) && !(fn === "devolverTramo" && /intencionDevolucionTramo\(c, s, cobro, centavos, m, /.test(c) && aud(cuerpoFn(t, "intencionDevolucionTramo")))) falla(G, f, 0, `${fn}: la auditoría lleva el ${p} (reason: m)`);
     }
     const nombres = DINERO.map(([n]) => n), RE = new RegExp(`\\b(${nombres.join("|")})\\(`, "g");
-    for (const f of archivos.filter((x) => /^apps\/web\/(app|lib)\/.+\.tsx?$/.test(x) && !/^apps\/web\/lib\/(reparto-tarifas|repartidor-dinero)\.ts$/.test(x))) {
+    for (const f of archivos.filter((x) => /^apps\/web\/(app|lib)\/.+\.tsx?$/.test(x) && !/^apps\/web\/lib\/(reparto-tarifas|repartidor-dinero|reparto-paga)\.ts$/.test(x))) {
       const t = sinComent(f);
       if (!RE.test(t)) continue;
       RE.lastIndex = 0;
@@ -29457,6 +29458,63 @@ const guardianes = {
     // m3 · La red no se atasca con lo que falla: salta lo intentado hace poco (ledger_tried_at) y ordena por el último intento.
     if (!/\(c\.ledger_tried_at is null or c\.ledger_tried_at < now\(\) - make_interval\(mins => \$1::int\)\)/.test(cl) || !/order by min\(coalesce\(c\.ledger_tried_at, c\.captured_at\)\)/.test(cl) || !/update leg_charges set ledger_tried_at = now\(\)/.test(cl))
       falla(G, RD, 0, "la red del asiento salta lo que falló hace poco (ledger_tried_at) y ordena por el último intento: lo atascado no tapa a los demás");
+  },
+
+  /* 9 dic (encargo «paga», decisión BI) · pagaViajeCongelado: quién paga el viaje del independiente en un pedido (cliente, negocio, o el negocio hasta un monto)
+     se elige por ciudad y es DINERO. (1) La base decide y congela: la regla es solo de inserción con su tope (0 a 5000 centavos, 0 fuera de «split»); la
+     cotización la toma al insertarse (delivery_quotes_paga pisa lo que mande quien inserta y solo reparte en un 'pedido', con la única cuenta
+     paga_viaje_negocio); el pedido la copia de la cotización (operation_trip_splits_antes: nunca del cliente, solo por aceptar, cotización viva); el libro del
+     negocio pone sus montos (lo congelado al cubrir, lo cubierto al devolver), con el candado del reparto, uno de cada por pedido y nunca de un pedido que ya
+     no sigue. Las tres tablas, sin update, delete ni truncate. (2) Solo lib/reparto-paga.ts escribe esas tablas y nadie en la app llama a la cuenta; el libro
+     se escribe con monto de relleno (1: lo pone la base). (3) La regla la cambia nuevaReglaPaga (está en adminDineroConMotivo: permiso, motivo y auditoría) y
+     el tope de la app es el de la base. (4) Cobros resta lo cubierto de la semana de lo que llega el martes (viajesDeLaSemana) y la ayuda lo explica.
+     Al revés: alrevesPagaViaje; de punta a punta: din9paga. */
+  pagaViajeCongelado() {
+    const G = "pagaViajeCongelado", MIG = "packages/db/migrations", L = "apps/web/lib/reparto-paga.ts", C = "apps/web/lib/cobros.ts", AY = "docs/ayuda/panel-quien-paga-el-viaje.md";
+    for (const f of [L, C, AY]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de quién paga el viaje");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    for (const tb of ["delivery_payer_rules", "operation_trip_splits", "business_trip_ledger"]) {
+      if (!new RegExp(`create trigger ${tb}_inmutable before update or delete on ${tb} for each row execute function reparto_solo_insercion\\(\\);`).test(todo)) falla(G, MIG, 0, `${tb} es solo de inserción (before update or delete → reparto_solo_insercion)`);
+      if (!new RegExp(`create trigger ${tb}_sin_truncate before truncate on ${tb} for each statement execute function reparto_solo_insercion\\(\\);`).test(todo)) falla(G, MIG, 0, `${tb}: sin truncate`);
+      if (new RegExp(`alter table (?:if exists )?${tb} disable trigger|drop trigger (?:if exists )?${tb}_inmutable on ${tb};(?![\\s\\S]*create trigger ${tb}_inmutable )`, "i").test(todo)) falla(G, MIG, 0, `${tb}: alguien le quita el trigger de solo inserción`);
+    }
+    if (!/cap_cents\s+integer not null default 0 check \(cap_cents between 0 and 5000\)/.test(todo) || !/constraint delivery_payer_rules_tope check \(mode = 'split' or cap_cents = 0\)/.test(todo)) falla(G, MIG, 0, "la regla: tope de 0 a 5000 centavos, y 0 fuera de «split»");
+    const neg = ultimaFn("paga_viaje_negocio").replace(/\s+/g, " ");
+    if (!/case p_mode when 'business' then greatest\(p_cargo, 0\) when 'split' then least\(greatest\(p_cap, 0\), greatest\(p_cargo, 0\)\) else 0 end/.test(neg)) falla(G, MIG, 0, "paga_viaje_negocio: el negocio cubre el cargo entero, hasta su tope, o nada; nunca más que el cargo");
+    const qp = ultimaFn("delivery_quotes_paga").replace(/\s+/g, " ");
+    if (!/new\.payer_rule_id := null; new\.payer_mode := 'customer'; new\.business_cents := 0; if new\.kind = 'pedido' then r := paga_viaje_regla\(new\.city_id\);/.test(qp) || !/new\.business_cents := paga_viaje_negocio\(r\.mode, r\.cap_cents, new\.customer_fee_cents\);/.test(qp))
+      falla(G, MIG, 0, "delivery_quotes_paga: la base pone el reparto al cotizar (pisa lo que llega), solo en un pedido, con la regla vigente y la única cuenta");
+    if (!/create trigger delivery_quotes_paga before insert on delivery_quotes for each row execute function delivery_quotes_paga\(\);/.test(todo)) falla(G, MIG, 0, "la cotización toma el reparto al insertarse (trigger delivery_quotes_paga)");
+    const sp = ultimaFn("operation_trip_splits_antes").replace(/\s+/g, " ");
+    for (const [re, m] of [[/if o\.status not in \('pending', 'change_proposed'\) then raise exception/, "solo un pedido por aceptar (el negocio lo ve antes de aceptar)"], [/q\.kind <> 'pedido'/, "solo de una cotización de pedido"],
+      [/if q\.expires_at < now\(\) or q\.purged_at is not null then raise exception/, "solo de una cotización viva"], [/st_dwithin\(b\.geo, q\.pickup, 200\)/, "la cotización sale del negocio del pedido"],
+      [/new\.trip_cents := q\.customer_fee_cents; new\.business_cents := q\.business_cents; new\.customer_cents := q\.customer_fee_cents - q\.business_cents;/, "los montos los copia la base de la cotización (nunca del cliente)"]])
+      if (!re.test(sp)) falla(G, MIG, 0, `operation_trip_splits_antes: ${m}`);
+    const lb = ultimaFn("business_trip_ledger_antes").replace(/\s+/g, " ");
+    for (const [re, m] of [[/from operation_trip_splits where operation_id = new\.operation_id for update;/, "toma el candado del reparto del pedido"], [/new\.amount_cents := s\.business_cents;/, "lo cubierto es lo congelado"],
+      [/new\.amount_cents := c\.amount_cents;/, "lo devuelto es lo cubierto"], [/if c\.id is null then raise exception/, "sin cubrir no se devuelve nada"], [/if o\.status in \('declined', 'expired', 'cancelled'\) then raise exception/, "un pedido que ya no sigue no se cubre"]])
+      if (!re.test(lb)) falla(G, MIG, 0, `business_trip_ledger_antes: ${m}`);
+    if (!/create unique index if not exists business_trip_ledger_uno on business_trip_ledger \(operation_id, kind\);/.test(todo)) falla(G, MIG, 0, "un asiento de cada clase por pedido (business_trip_ledger_uno)");
+    for (const f of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(f) || f === L) continue;
+      const t = sinComent(f);
+      if (/\b(?:insert into|update|delete from) (?:delivery_payer_rules|operation_trip_splits|business_trip_ledger)\b/.test(t)) falla(G, f, 0, "solo lib/reparto-paga.ts escribe la regla, el reparto del pedido y el libro del negocio");
+      if (/paga_viaje_negocio\(|delivery_payer_rules/.test(t)) falla(G, f, 0, "nadie fuera de lib/reparto-paga.ts lee la regla ni hace la cuenta (la hace la base al cotizar)");
+    }
+    const l = sinComent(L);
+    if (/\b(?:update|delete from) (?:delivery_payer_rules|operation_trip_splits|business_trip_ledger)\b/.test(l)) falla(G, L, 0, "la regla, el reparto y el libro no se cambian ni se borran");
+    const ins = [...l.matchAll(/insert into business_trip_ledger \([^)]*\) values \(([^)]*)\)/g)].map((m) => m[1]);
+    if (ins.length !== 2 || !ins.every((v) => /'(?:cover|return)', 1,/.test(v))) falla(G, L, 0, "el libro del negocio se escribe con monto de relleno (la base pone lo congelado), en dos lugares: cubrir y devolver");
+    if (!/insert into operation_trip_splits \(operation_id, quote_id\) values/.test(cuerpoFn(l, "congelarViaje"))) falla(G, L, 0, "congelarViaje solo dice el pedido y la cotización (la base copia los montos)");
+    if (!/export const TOPE_PAGA_CENTS = 5000;/.test(l)) falla(G, L, 0, "el tope de la app es el de la base (5000 centavos)");
+    const nr = cuerpoFn(l, "nuevaReglaPaga");
+    if (!/if \(!Number\.isInteger\(tope\) \|\| tope < 0 \|\| tope > TOPE_PAGA_CENTS\)/.test(nr) || !/pg_advisory_xact_lock\(hashtext\('paga:' \|\| \$1\)\)/.test(nr) || !/if \(s\.cities\.length && !s\.cities\.includes\(ciudad\)\)/.test(nr))
+      falla(G, L, 0, "nuevaReglaPaga: centavos enteros dentro del tope, la ciudad del rol y el candado de la ciudad");
+    if (!/\["nuevaReglaPaga", "apps\/web\/lib\/reparto-paga\.ts", "motivo"\]/.test(readFileSync("guardianes/run.mjs", "utf8"))) falla(G, "guardianes/run.mjs", 0, "nuevaReglaPaga está en adminDineroConMotivo (permiso, motivo y auditoría)");
+    const cp = cuerpoFn(sinComent(C), "cobrosPanel");
+    if (!/\(await import\("\.\/reparto-paga"\)\)\.viajesDeLaSemana\(negocio\)/.test(cp) || !/const neto = k\.cobrado - k\.devuelto - k\.comision - viajes\.neto;/.test(cp)) falla(G, C, 0, "Cobros resta de lo que llega el martes lo que el negocio cubrió de viajes (viajesDeLaSemana), como línea propia");
+    const ay = readFileSync(AY, "utf8");
+    for (const w of ["Lo paga el cliente", "Lo paga el negocio", "cubre hasta", "martes", "## English", "The business pays"]) if (!ay.includes(w)) falla(G, AY, 0, `la ayuda explica «${w}»`);
   },
 
   /* 5 dic (9w-12) · consultaDineroRepartidor: el dinero del repartidor que pasa la llave (HORAS_LLAVE_STRIPE) no se vuelve a mandar con ella: se le pregunta a

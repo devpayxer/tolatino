@@ -10,7 +10,8 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { CiudadTarifa, Simulado, ValoresTarifa, VistaTarifa } from "@/lib/reparto-tarifas";
-import { tarifaAnular, tarifaGuardar, tarifaMalTiempo, tarifaSimular } from "./acciones-tarifas";
+import type { ModoPaga, VistaPaga } from "@/lib/reparto-paga";
+import { pagaGuardar, tarifaAnular, tarifaGuardar, tarifaMalTiempo, tarifaSimular } from "./acciones-tarifas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
 
@@ -59,13 +60,22 @@ const dinero = (c: number) => `$${dec(c / 100)}`;
 const DIAS = (E2: (es: string, en: string) => string) => [E2("dom", "Sun"), E2("lun", "Mon"), E2("mar", "Tue"), E2("mié", "Wed"), E2("jue", "Thu"), E2("vie", "Fri"), E2("sáb", "Sat")];
 const hora12 = (h: string) => { const [a, b] = h.split(":").map(Number) as [number, number]; const x = a % 24; return `${x % 12 === 0 ? 12 : x % 12}${b ? `:${String(b).padStart(2, "0")}` : ""} ${x < 12 ? "AM" : "PM"}`; };
 
-export function Tarifas({ ciudades, vista, limites }: { ciudades: CiudadTarifa[]; vista: VistaTarifa; limites: Lim }) {
+/* Encargo «paga» (BI) · Quién paga el viaje del independiente en los pedidos de la ciudad. Las palabras de cada modo; nada se calcula aquí (el reparto lo
+   hace la base al cotizar y lo congela; la pantalla solo elige el modo y escribe el monto, que el servidor pasa a centavos y limita). */
+const MODO_PAGA = (E2: EF): Record<ModoPaga, { t: string; s: string }> => ({
+  customer: { t: E2("Lo paga el cliente", "The customer pays"), s: E2("El cargo de delivery entero va en la cuenta del cliente. Es lo de fábrica.", "The whole delivery fee goes on the customer's bill. This is the default.") },
+  business: { t: E2("Lo paga el negocio", "The business pays"), s: E2("El cliente no paga delivery. El negocio lo ve antes de aceptar y se le resta de lo que le llega el martes.", "The customer pays no delivery fee. The business sees it before accepting and it comes off what it gets on Tuesday.") },
+  split: { t: E2("El negocio cubre hasta un monto", "The business covers up to an amount"), s: E2("El negocio paga hasta ese monto de cada viaje y el cliente, lo que pase.", "The business pays up to that amount of each trip and the customer pays the rest.") },
+});
+
+export function Tarifas({ ciudades, vista, limites, paga }: { ciudades: CiudadTarifa[]; vista: VistaTarifa; limites: Lim; paga: VistaPaga | null }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
   const guardada = vista.valores, zonaGuardada = vista.zonas.length === 1 ? vista.zonas[0]!.extraCents : null;
   const [R, setR] = useState<ValoresTarifa | null>(guardada), [zona, setZona] = useState<number | null>(zonaGuardada);
   const [mi, setMi] = useState(3), [sub, setSub] = useState(3000), [ex, setEx] = useState({ peak: true, zone: true, rain: false });
   const [sim, setSim] = useState<{ nueva: Simulado; actual: Simulado | null } | null>(null), [simErr, setSimErr] = useState<string | null>(null);
   const [conf, setConf] = useState<Confirmar | null>(null), [revisar, setRevisar] = useState(false), [toast, setToast] = useToast();
+  const [pagaSel, setPagaSel] = useState<ModoPaga | null>(null), [topeTxt, setTopeTxt] = useState("");
   const seq = useRef(0);
   // El estado que llega del servidor (otra ciudad, o guardado) vuelve a poner el formulario en lo guardado.
   useEffect(() => { setR(vista.valores); setZona(vista.zonas.length === 1 ? vista.zonas[0]!.extraCents : null); }, [vista]);
@@ -117,7 +127,7 @@ export function Tarifas({ ciudades, vista, limites }: { ciudades: CiudadTarifa[]
   const interruptor = (sw: string) => setR((r) => (r ? ({ ...r, [sw]: !(r as unknown as Record<string, boolean>)[sw] } as ValoresTarifa) : r));
 
   // ── Guardar, anular y mal tiempo: siempre con motivo ──
-  const hecho = (m: string) => { setToast(m); setConf(null); setRevisar(false); router.refresh(); };
+  const hecho = (m: string) => { setToast(m); setConf(null); setRevisar(false); setPagaSel(null); router.refresh(); };
   const aviso = vista.programada ? E2(`Tus cambios empiezan el ${vista.programada.cuando}, cuando entra la tarifa que ya está programada.`, `Your changes start on ${vista.programada.cuando}, when the already scheduled rate takes effect.`)
     : E2("Se aplica a los pedidos nuevos desde ahora. Los que ya van en camino se pagan como se ofrecieron.", "It applies to new orders from now on. Orders already on their way are paid as they were offered.");
   const guardar = (): Confirmar => ({ titulo: E2(`Guardar la tarifa de ${vista.ciudad.nombre}`, `Save ${vista.ciudad.nombre}'s rate`), cta: E2("Guardar", "Save"), sub: aviso,
@@ -130,6 +140,27 @@ export function Tarifas({ ciudades, vista, limites }: { ciudades: CiudadTarifa[]
   const anular = (): Confirmar => ({ titulo: E2("Anular la tarifa programada", "Cancel the scheduled rate"), cta: E2("Anular", "Cancel"), peligro: true, sub: E2("No entra en vigor y sigue la que ya valía. Queda en el historial.", "It doesn't take effect and the current one stays. It stays in the history."),
     plantillas: [E2("Se programó por error", "Scheduled by mistake")], nota: "interna", hacer: (m) => tarifaAnular(vista.ciudad.id, vista.programada!.id, m) });
 
+  // ── Quién paga el viaje (encargo «paga»): elegir el modo y, si cubre hasta un monto, cuánto; luego el motivo ──
+  const MP = MODO_PAGA(E2), vigente = paga?.vigente ?? null;
+  const pagaTexto = (m: ModoPaga, tope: number) => (m === "split" ? E2(`El negocio cubre hasta ${dinero(tope)}`, `The business covers up to ${dinero(tope)}`) : MP[m].t);
+  const abrirPaga = () => { if (!vigente) return; setPagaSel(vigente.modo); setTopeTxt(vigente.modo === "split" ? dec(vigente.topeCents / 100) : ""); };
+  const guardarPaga = (m: ModoPaga): Confirmar => ({ titulo: E2(`Quién paga el viaje en ${vista.ciudad.nombre}`, `Who pays for the trip in ${vista.ciudad.nombre}`), cta: E2("Guardar", "Save"),
+    sub: E2("Aplica a los pedidos que se coticen desde ahora. Los pedidos ya hechos se quedan como estaban.", "It applies to orders quoted from now on. Orders already placed stay as they were."),
+    plantillas: [E2("Acuerdo con los negocios de la ciudad", "Agreement with the city's businesses"), E2("Promoción de delivery gratis", "Free delivery promotion")], nota: "interna",
+    hacer: (mot) => pagaGuardar(vista.ciudad.id, m, topeTxt, mot, vigente?.id ?? null) });
+  if (pagaSel && !conf) return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
+      <PanelBloques bloques={[
+        { type: "head", eye: E2("TARIFAS · QUIÉN PAGA EL VIAJE", "RATES · WHO PAYS FOR THE TRIP"), t: vista.ciudad.nombre, onBack: () => setPagaSel(null), h1: desk ? 26 : 22,
+          s: E2("En los pedidos de comida y del mercado que lleva un repartidor independiente. Al repartidor se le paga lo mismo.", "On food and market orders carried by an independent driver. The driver is paid the same.") },
+        { type: "chips", k: E2("QUIÉN PAGA", "WHO PAYS"), items: (["customer", "business", "split"] as ModoPaga[]).map((m) => ({ l: MP[m].t, v: pagaSel === m ? "selected" : "filter", onClick: () => setPagaSel(m) })) },
+        { type: "note", tone: "info", icon: "info", t: MP[pagaSel].s },
+        ...(pagaSel === "split" ? [{ type: "field" as const, k: E2("LO QUE CUBRE EL NEGOCIO POR VIAJE (DE $0 A $50)", "WHAT THE BUSINESS COVERS PER TRIP ($0 TO $50)"), val: topeTxt, onChange: (v: string) => setTopeTxt(v.replace(/[^\d.]/g, "").slice(0, 6)), im: "decimal", max: 6, pre: "$",
+          help: E2("Si el viaje cuesta menos, el negocio paga solo el viaje.", "If the trip costs less, the business pays only the trip.") }] : []),
+        { type: "acts", items: [{ l: E2("Guardar", "Save"), v: "action", off: pagaSel === "split" && !/^\d{1,3}(?:\.\d{1,2})?$/.test(topeTxt.trim()), onClick: () => setConf(guardarPaga(pagaSel)) }] },
+      ]} />
+      <Toast t={toast} desk={desk} />
+    </div>);
   if (conf) return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>{cm}<ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} /><Toast t={toast} desk={desk} /></div>;
   if (revisar) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
@@ -224,6 +255,11 @@ export function Tarifas({ ciudades, vista, limites }: { ciudades: CiudadTarifa[]
   else if (!puede) notas.push({ type: "note", tone: "warn", icon: "lock", t: E2("Tu rol puede ver las tarifas pero no cambiarlas (hace falta «Planes › aprobar»).", "Your role can see the rates but not change them (it needs “Plans › approve”).") });
   if (vista.programada) notas.push({ type: "note", tone: "info", icon: "clock", t: E2(`Hay una tarifa programada para el ${vista.programada.cuando}. Lo que cambies aquí empieza ese día.`, `A rate is scheduled for ${vista.programada.cuando}. What you change here starts that day.`),
     cta: puede ? E2("Anular la programada", "Cancel the scheduled one") : undefined, onCta: puede ? () => setConf(anular()) : undefined });
+  const bloquePaga: Bloque[] = !vigente || !paga ? [] : [{ type: "rows", k: E2("QUIÉN PAGA EL VIAJE DEL INDEPENDIENTE · PEDIDOS", "WHO PAYS FOR THE INDEPENDENT'S TRIP · ORDERS"), items: [
+    { key: "paga", icon: "truck", t: pagaTexto(vigente.modo, vigente.topeCents), s: vigente.id ? `${MP[vigente.modo].s} · ${vigente.quien ?? "—"} · ${vigente.cuando ?? ""} · ${vigente.motivo ?? ""}` : MP[vigente.modo].s,
+      tag: vigente.id ? undefined : E2("DE FÁBRICA", "DEFAULT"), tone: "neutral", chev: paga.puedeCambiar, onClick: paga.puedeCambiar ? abrirPaga : undefined },
+    ...paga.historial.slice(1, 4).map((h) => ({ key: `paga-${h.id}`, compact: true, t: `${h.cuando ?? ""} · ${pagaTexto(h.modo, h.topeCents)}`, s: `${h.quien ?? "—"} · ${h.motivo ?? ""}` })),
+  ] }];
   const cuerpo = (
     <div style={{ display: "grid", gridTemplateColumns: desk ? "minmax(0,1fr) 340px" : "minmax(0,1fr)", gap: 16, alignItems: "start" }}>
       <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>{TARJETAS.map(tarjeta)}{historial}</div>
@@ -231,7 +267,7 @@ export function Tarifas({ ciudades, vista, limites }: { ciudades: CiudadTarifa[]
     </div>);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, paddingBottom: sucio ? (desk ? 84 : 150) : 0 }}>
-      <PanelBloques bloques={[...cab, ...notas, { type: "pieza", el: cuerpo }]} h1={desk ? 26 : 22} />
+      <PanelBloques bloques={[...cab, ...notas, ...bloquePaga, { type: "pieza", el: cuerpo }]} h1={desk ? 26 : 22} />
       {sucio && puede ? (
         <div role="region" aria-label={E2("Cambios sin guardar", "Unsaved changes")} style={{ position: "fixed", left: 0, right: 0, bottom: desk ? 0 : 74, zIndex: 40, padding: "12px 16px", background: "var(--tl-white)", borderTop: "1px solid rgba(11,14,18,.1)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <span style={{ flex: 1, minWidth: 140, font: "700 13.5px Manrope,sans-serif" }}>{E2(`${cambios.length} ${cambios.length === 1 ? "cambio sin guardar" : "cambios sin guardar"}`, `${cambios.length} unsaved ${cambios.length === 1 ? "change" : "changes"}`)}</span>

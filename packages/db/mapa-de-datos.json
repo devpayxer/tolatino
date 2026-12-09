@@ -118,6 +118,7 @@
     "delivery_rates": { "equipo": ["created_by"] },
     "delivery_rate_weather": { "equipo": ["created_by"] },
     "delivery_rate_voids": { "equipo": ["created_by"] },
+    "delivery_payer_rules": { "equipo": ["created_by"] },
     "delivery_quotes": { "reglas": [ { "col": "created_by", "accion": "guardar", "porque": "dinero", "fusion": "no" }, { "col": "driver_user", "accion": "guardar", "porque": "dinero", "fusion": "no" } ] },
     "shipment_prohibited_lists": { "equipo": ["created_by"] },
     "delivery_leg_code_opens": { "equipo": ["opened_by"] },
