@@ -31,7 +31,10 @@ const ve = async (l) => { for (let i = 0; i < 24; i++) { if (await vis(l)) retur
   await clic(m.getByText('Preparación para ciudadanía', { exact: true }));
   ok(await ve(m.getByText('VA APARTE')) && await ve(m.getByText(/N-400/)), 'hoja: va aparte (la tarifa del gobierno)');
   ok(await ve(m.getByText(/se retienen \$55/)), 'hoja: cómo se paga la matrícula (se retiene, se cobra al confirmar)');
-  ok(await ve(m.getByText(/CUPOS$/)), 'hoja: los grupos con sus cupos');
+  // conf7 (9 dic): barajada, otra prueba (ins4e…) puede llenar los grupos del curso antes; entonces la fila dice «LLENO». Lo esperado se lee de la base.
+  const libresCiu = Number(sql(`select coalesce(sum(greatest(g.seats_total - g.seats_booked - g.seats_outside, 0)), 0) from class_groups g join items i on i.id = g.item_id
+    where i.business_id = 'ingles-para-todos' and i.name->>'es' = 'Preparación para ciudadanía' and i.removed_at is null and g.status = 'open' and g.starts_on >= current_date`));
+  ok(await ve(m.getByText(libresCiu > 0 ? /^\d+ CUPOS$/ : /^LLENO$/)), `hoja: los grupos con sus cupos (${libresCiu > 0 ? `${libresCiu} libres en la base` : 'llenos en la base: «LLENO»'})`);
   ok(!(await m.content()).includes('secreto-4ed'), 'ni en la hoja');
   await m.screenshot({ path: OUT + 'e4d-edu-hoja-m.png', fullPage: true });
   await d.goto(`${B}/n/ingles-para-todos?tab=svc`); await d.waitForLoadState('networkidle');
