@@ -27192,40 +27192,56 @@ const guardianes = {
     }
   },
 
-  /* 9 dic (encargo cobrarahora, decisión BJ) · cobrarAhoraSinPerdida: «Cobrar ahora» del repartidor independiente NUNCA da pérdida a To'Latino. Lo que
-     Stripe cobra por cada pago al momento es connect_instant_bp (Configuración › Dinero) con un mínimo de 50 ¢; el cargo de la tarifa es fijo hasta el
-     umbral y un % encima (driver_cobro_cargo, que también vigila cobrarAhoraNoSobregira). (1) cobrar_ahora_piso (la última) lee connect_instant_bp de la
-     configuración, tiene el mínimo de Stripe (>= 50) y da fijo_min = greatest(mínimo, ceil(umbral × costo / 10000)) y bp_min >= el costo. (2) El trigger
-     delivery_rates_sin_perdida (before insert) existe, ninguna migración lo quita sin volver a ponerlo ni lo desactiva, y su función (la última) lanza
-     si el fijo queda bajo fijo_min o el % bajo bp_min. (3) Los valores de fábrica de delivery_rates (el último «set default» o el de la tabla) no dan
-     pérdida con el costo de fábrica (1.5 %, 50 ¢). (4) nuevaTarifa pregunta el piso a la base ANTES de insertar y lo dice en palabras (ES/EN), sin
-     calcularlo en TypeScript. Al revés: alrevesCobrarAhoraSinPerdida; de punta a punta: din9wcobro. */
+  /* 9 dic (encargo cobrarahora, decisión BJ; revisión del mismo día) · cobrarAhoraSinPerdida: «Cobrar ahora» del repartidor independiente NUNCA da
+     pérdida a To'Latino. El costo de un pago al momento es el de Costos › Connect: connect_pago_cents + max(mínimo de Stripe, ceil(monto ×
+     connect_instant_bp / 10000)); el cargo de la tarifa es fijo hasta el umbral y un % encima (driver_cobro_cargo, que vigila cobrarAhoraNoSobregira).
+     (1) connect_instant_min_cents (el mínimo de Stripe) no baja de 50. (2) cobrar_ahora_piso (la última) lee connect_instant_bp y connect_pago_cents de
+     la configuración y da fijo_min = P + greatest(S, ceil(umbral × c / 10000)) y bp_min con el cargo por pago y el mínimo desde el primer monto que paga el %.
+     (3) El trigger delivery_rates_sin_perdida (before insert) existe, nadie lo quita sin volver a ponerlo ni lo desactiva, y su función (la última) solo
+     deja pasar sin piso la tarifa con 0 veces al día y lanza si el fijo o el % quedan bajo el piso. En la migración que lo pone, el trigger va DESPUÉS
+     del bloque que sube las tarifas viejas, y ese bloque saca los valores de cobrar_ahora_piso (la migración no puede caer en el despliegue). (4) Los
+     valores de fábrica no dan pérdida con los costos de fábrica (25 ¢ + 1.5 %, mínimo 50 ¢). (5) connect_costo_mes aplica el mínimo a cada pago al
+     momento. (6) nuevaTarifa pregunta el piso a la base ANTES de insertar y lo dice en ES/EN, sin calcular el costo en TypeScript.
+     Al revés: alrevesCobrarAhoraSinPerdida; de punta a punta: din9wcobro. */
   cobrarAhoraSinPerdida() {
     const G = "cobrarAhoraSinPerdida", MIG = "packages/db/migrations", L = "apps/web/lib/reparto-tarifas.ts";
     const migs = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => [`${MIG}/${x}`, readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")]);
     const todo = migs.map(([, t]) => t).join("\n");
+    const minS = /^\s*select (\d+)\s*$/.exec(ultimaFn("connect_instant_min_cents"));
+    if (!minS || Number(minS[1]) < 50) falla(G, MIG, 0, "connect_instant_min_cents: el mínimo de Stripe por pago al momento (50 ¢) no puede bajar");
     const piso = ultimaFn("cobrar_ahora_piso");
-    if (!piso) return falla(G, MIG, 0, "falta cobrar_ahora_piso (el piso de «Cobrar ahora» contra el costo de Stripe)");
-    const minS = /minimo_stripe constant integer := (\d+);/.exec(piso);
-    if (!/costo_bp integer := coalesce\(cfg_int\('connect_instant_bp'\), 150\);/.test(piso)) falla(G, MIG, 0, "cobrar_ahora_piso: el costo sale de connect_instant_bp (Configuración › Dinero), no de un número fijo");
-    if (!minS || Number(minS[1]) < 50) falla(G, MIG, 0, "cobrar_ahora_piso: el mínimo de Stripe por pago al momento (50 ¢) no puede bajar");
-    if (!/fijo_min := greatest\(minimo_stripe, ceil\(greatest\(p_umbral, 0\)::numeric \* costo_bp \/ 10000\)::integer\);/.test(piso))
-      falla(G, MIG, 0, "cobrar_ahora_piso: el fijo cubre el costo en el umbral (el monto más caro que paga el fijo) y el mínimo de Stripe");
-    if (!/bp_min := greatest\(costo_bp, \(\(minimo_stripe - 1\)::bigint \* 10000 \/ m0\)::integer \+ 1\);/.test(piso) || !/m0 := greatest\(coalesce\(p_umbral, 0\)::bigint \+ 1, coalesce\(p_min, 0\)::bigint, 1\);/.test(piso))
-      falla(G, MIG, 0, "cobrar_ahora_piso: el % cubre el costo de Stripe y, en el primer monto que lo paga, el mínimo de 50 ¢");
+    if (!piso) return falla(G, MIG, 0, "falta cobrar_ahora_piso (el piso de «Cobrar ahora» contra el costo del pago al momento)");
+    if (!/costo_bp integer := coalesce\(cfg_int\('connect_instant_bp'\), 150\);/.test(piso) || !/costo_pago integer := coalesce\(cfg_int\('connect_pago_cents'\), 25\);/.test(piso)
+        || !/minimo_stripe integer := connect_instant_min_cents\(\);/.test(piso))
+      falla(G, MIG, 0, "cobrar_ahora_piso: el costo sale de Configuración › Dinero (connect_instant_bp y connect_pago_cents) y del mínimo de Stripe, no de números fijos");
+    if (!/fijo_min := costo_pago \+ greatest\(minimo_stripe, ceil\(greatest\(p_umbral, 0\)::numeric \* costo_bp \/ 10000\)::integer\);/.test(piso))
+      falla(G, MIG, 0, "cobrar_ahora_piso: el fijo cubre el costo en el umbral (el monto más caro que paga el fijo): el cargo por pago más el % con su mínimo");
+    if (!/m0 := greatest\(coalesce\(p_umbral, 0\)::bigint \+ 1, coalesce\(p_min, 0\)::bigint, 1\);/.test(piso)
+        || !/bp_min := greatest\(costo_bp \+ ceil\(costo_pago::numeric \* 10000 \/ m0\)::integer, \(\(costo_pago \+ minimo_stripe - 1\)::bigint \* 10000 \/ m0\)::integer \+ 1\);/.test(piso))
+      falla(G, MIG, 0, "cobrar_ahora_piso: el % de encima cubre el % de Stripe más el cargo por pago y, en el primer monto que lo paga, el mínimo");
     const trg = "create trigger delivery_rates_sin_perdida before insert on delivery_rates for each row execute function delivery_rates_sin_perdida();";
     if (!todo.includes(trg)) falla(G, MIG, 0, "delivery_rates: falta el trigger delivery_rates_sin_perdida (before insert)");
     for (const [f, t] of migs) {
       const quita = (t.match(/drop trigger (?:if exists )?delivery_rates_sin_perdida on delivery_rates/g) ?? []).length, pone = (t.match(/create trigger delivery_rates_sin_perdida /g) ?? []).length;
       if (quita > pone) falla(G, f, 0, "quita delivery_rates_sin_perdida y no lo vuelve a poner");
       if (/alter table (?:if exists )?delivery_rates (?:disable trigger|alter column cashout_\w+ (?:drop default|set default (?:null|0)\b))/i.test(t)) falla(G, f, 0, "desactiva el piso de «Cobrar ahora» o deja sus valores de fábrica en nada");
+      const iT = t.indexOf(trg);
+      if (iT >= 0 && /\ndo \$\$[\s\S]*?insert into delivery_rates \(/.test(t)) {
+        const iD = t.search(/\ndo \$\$[\s\S]*?insert into delivery_rates \(/);
+        if (iD > iT) falla(G, f, 0, "el trigger delivery_rates_sin_perdida va DESPUÉS del bloque que sube las tarifas (si no, la migración puede caer en el despliegue)");
+        const bloque = t.slice(iD, t.indexOf("end $$;", iD));
+        if (!/select \* into p from cobrar_ahora_piso\(v\.cashout_threshold_cents, v\.cashout_min_cents\);/.test(bloque) || !/fijo := greatest\(v\.cashout_fixed_cents, p\.fijo_min\); bp := greatest\(v\.cashout_bp, p\.bp_min\);/.test(bloque)
+            || !/veces := 0;/.test(bloque) || !/if p\.fijo_min <= 1000 and p\.bp_min <= 1000 then/.test(bloque))
+          falla(G, f, 0, "el bloque que sube las tarifas saca los valores de cobrar_ahora_piso (greatest con lo que había) y, si el piso no cabe, deja 0 veces al día");
+      }
     }
     const fn = ultimaFn("delivery_rates_sin_perdida");
-    if (!/select \* into p from cobrar_ahora_piso\(new\.cashout_threshold_cents, new\.cashout_min_cents\);/.test(fn)
+    if (!/^\s*declare p record;\s*begin\s*if new\.cashout_per_day = 0 then return new; end if;(?:[ \t]*--[^\n]*)?\s*select \* into p from cobrar_ahora_piso\(new\.cashout_threshold_cents, new\.cashout_min_cents\);/.test(fn)
+        || (fn.match(/return new;/g) ?? []).length !== 2
         || !/if new\.cashout_fixed_cents < p\.fijo_min then\s+raise exception 'delivery_rates: «Cobrar ahora» daría pérdida/.test(fn)
         || !/if new\.cashout_bp < p\.bp_min then\s+raise exception 'delivery_rates: «Cobrar ahora» daría pérdida/.test(fn))
-      falla(G, MIG, 0, "delivery_rates_sin_perdida: con el piso de la base, lanza si el fijo o el % de «Cobrar ahora» quedan bajo el costo de Stripe");
-    // (3) Los valores de fábrica.
+      falla(G, MIG, 0, "delivery_rates_sin_perdida: con el piso de la base, lanza si el fijo o el % de «Cobrar ahora» quedan bajo el costo (solo pasa sin piso con 0 veces al día)");
+    // (4) Los valores de fábrica, con los costos de fábrica.
     const def = (col) => {
       let d = null;
       const tabla = /create table if not exists delivery_rates \(([\s\S]*?)\n\);/.exec(todo);
@@ -27234,18 +27250,22 @@ const guardianes = {
       for (const m of todo.matchAll(new RegExp(`alter table (?:if exists )?delivery_rates alter column ${col} set default (\\d+);`, "g"))) d = Number(m[1]);
       return d;
     };
-    const F = def("cashout_fixed_cents"), U = def("cashout_threshold_cents"), B = def("cashout_bp"), Mn = def("cashout_min_cents");
+    const F = def("cashout_fixed_cents"), U = def("cashout_threshold_cents"), B = def("cashout_bp"), Mn = def("cashout_min_cents"), P = 25, S = 50, C = 150;
+    const m0 = Math.max(U + 1, Mn, 1);
     if ([F, U, B, Mn].some((x) => x === null)) falla(G, MIG, 0, "no encontré los valores de fábrica de «Cobrar ahora» en delivery_rates");
-    else if (F < Math.max(50, Math.ceil((U * 150) / 10000)) || B < 150 || Math.ceil((Math.max(U + 1, Mn) * B) / 10000) < 50)
-      falla(G, MIG, 0, `los valores de fábrica de «Cobrar ahora» dan pérdida contra Stripe (1.5 %, mínimo 50 ¢): fijo ${F} hasta ${U}, ${B} centésimas encima`);
-    // (4) La pantalla lo dice en palabras, con el piso de la base, antes de insertar.
+    else if (F < P + Math.max(S, Math.ceil((U * C) / 10000)) || B < Math.max(C + Math.ceil((P * 10000) / m0), Math.floor(((P + S - 1) * 10000) / m0) + 1))
+      falla(G, MIG, 0, `los valores de fábrica de «Cobrar ahora» dan pérdida contra el costo del pago al momento (25 ¢ + 1.5 %, mínimo 50 ¢): fijo ${F} hasta ${U}, ${B} centésimas encima`);
+    // (5) Costos › Connect con el mínimo por pago.
+    if (!/coalesce\(sum\(greatest\(connect_instant_min_cents\(\), ceil\(p\.amount_cents \* coalesce\(cfg_int\('connect_instant_bp'\), 150\) \/ 10000\.0\)::integer\)\) filter \(where p\.kind = 'instant'\), 0\)/.test(ultimaFn("connect_costo_mes")))
+      falla(G, MIG, 0, "connect_costo_mes: cada pago al momento cuesta al menos el mínimo de Stripe (connect_instant_min_cents), no un % de la suma");
+    // (6) La pantalla lo dice en palabras, con el piso de la base, antes de insertar.
     if (!existsSync(L)) return falla(G, L, 0, "falta lib/reparto-tarifas.ts");
     const t = sinComent(L), i = t.indexOf("export async function nuevaTarifa("), cuerpo = i < 0 ? "" : t.slice(i, t.indexOf("\nconst TOPE_DIAS", i));
     const iP = cuerpo.search(/select fijo_min, bp_min from cobrar_ahora_piso\(\$1::integer, \$2::integer\)`, \[v\.cashout_threshold_cents, v\.cashout_min_cents\]/), iI = cuerpo.indexOf("insert into delivery_rates (");
     if (iP < 0 || iI < 0 || iP > iI) falla(G, L, 0, "nuevaTarifa: pregunta el piso de «Cobrar ahora» a la base (cobrar_ahora_piso) ANTES de insertar la tarifa");
-    if (!/if \(v\.cashout_fixed_cents < piso\.fijo_min \|\| v\.cashout_bp < piso\.bp_min\) \{[\s\S]{0,400}?return no\(`Con esos montos, «Cobrar ahora» le costaría a To'Latino más de lo que cobra[\s\S]{0,400}?`With these amounts, “Cash out now” would cost To'Latino more than it charges/.test(cuerpo))
+    if (!/if \(v\.cashout_per_day > 0 && \(v\.cashout_fixed_cents < piso\.fijo_min \|\| v\.cashout_bp < piso\.bp_min\)\) \{[\s\S]{0,500}?return no\(`Con esos montos, «Cobrar ahora» le costaría a To'Latino más de lo que cobra[\s\S]{0,700}?`With these amounts, “Cash out now” would cost To'Latino more than it charges/.test(cuerpo))
       falla(G, L, 0, "nuevaTarifa: una tarifa con pérdida en «Cobrar ahora» se rechaza con su mensaje en español e inglés");
-    if (/connect_instant_bp|\b150\s*\/\s*10000|\/\s*10000\)\s*\*\s*150/.test(cuerpo)) falla(G, L, 0, "nuevaTarifa: el costo de Stripe no se calcula en TypeScript (lo da cobrar_ahora_piso)");
+    if (/connect_instant_bp|connect_pago_cents|\b150\s*\/\s*10000|\/\s*10000\)\s*\*\s*150/.test(cuerpo)) falla(G, L, 0, "nuevaTarifa: el costo del pago al momento no se calcula en TypeScript (lo da cobrar_ahora_piso)");
   },
 
   /* 3 dic (9w-1) · tarifaConMotivo: cada tarifa (y cada «mal tiempo») lleva quién y POR QUÉ, en la base y en el servidor. (1) delivery_rates.reason y

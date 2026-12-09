@@ -1,14 +1,15 @@
-// 9 dic (encargo cobrarahora, decisión BJ) · «Cobrar ahora» del repartidor independiente NUNCA da pérdida a To'Latino (migración 0317). Contra la base de
-// pruebas, en UNA transacción que se deshace al final (las tarifas son solo de inserción: nada se confirma):
-//   1. Los valores de fábrica nuevos de delivery_rates ($0.99 hasta $50 y 2 % encima; umbral $50, mínimo $5, dos veces al día) y la tarifa vigente de
-//      Hazleton con ellos.
-//   2. El cargo de $10, $50, $51 y $100 (driver_cobro_cargo, la MISMA función que usa el disparador de driver_payouts) y que cubre lo que cobra Stripe
-//      (connect_instant_bp con mínimo de 50 ¢) en esos montos y en CADA monto posible de $5 a $2,000.
-//   3. La base rechaza una tarifa con pérdida (fijo, % de encima, umbral que el fijo no cubre, el mínimo de Stripe justo pasado el umbral) y acepta la
-//      del borde; si el equipo sube el costo en Configuración, la siguiente tarifa tiene que cubrirlo.
+// 9 dic (encargo cobrarahora, decisión BJ; revisión del mismo día) · «Cobrar ahora» del repartidor independiente NUNCA da pérdida a To'Latino (0317). El
+// costo de un pago al momento es el de Costos › Connect: connect_pago_cents (25 ¢) + max(50 ¢, ceil(monto × connect_instant_bp / 10000)). Contra la base
+// de pruebas, en UNA transacción que se deshace al final (las tarifas son solo de inserción: nada se confirma). No depende de lo que otra prueba haya dejado:
+// pone sus propios costos y su propia versión de la tarifa.
+//   1. Los valores de fábrica nuevos de delivery_rates ($1.00 hasta $50 y 2 % encima; umbral $50, mínimo $5, dos veces al día).
+//   2. El cargo de $10, $50, $51 y $100 (driver_cobro_cargo, la MISMA función que usa el disparador de driver_payouts) contra el costo, y el barrido de
+//      CADA monto de $5 a $2,000 (con su control: el fijo de $0.99 sí pierde de $49.34 a $50.00).
+//   3. La base rechaza una tarifa con pérdida y acepta la del borde; si el equipo sube un costo en Configuración, la siguiente tarifa tiene que cubrirlo;
+//      con 0 veces al día no hay piso.
 //   4. nuevaTarifa (la librería real de Super Admin › Tarifas) lo dice en español e inglés con el mínimo de cada cargo y no escribe nada.
-//   5. La parte de datos de la migración: la tarifa vigente o programada con los valores de fábrica viejos recibe una versión nueva (con sus zonas, su
-//      motivo y su auditoría); la que el equipo editó no se toca.
+//   5. La migración ENTERA (el archivo 0317), con connect_instant_bp en 4 % antes de migrar y tarifas viejas: no cae; sube al piso lo que queda debajo
+//      (vigente y programada, con zonas, motivo y auditoría), deja la que ya lo cubre y apaga «Cobrar ahora» donde el piso no cabe; otra pasada no hace nada.
 // Guardián cobrarAhoraSinPerdida; al revés alrevesCobrarAhoraSinPerdida.
 // Uso: PRUEBAS_DB_CONT=… DATABASE_URL=… node pruebas/e2e/din9wcobro.cjs
 const ENT = require('../lib/entorno.cjs');
@@ -30,62 +31,66 @@ async function main() {
   let sp = 0;
   const suelta = async (...a) => { const n = `q${++sp}`; await C.query(`savepoint ${n}`); try { const r = await C.query(...a); await C.query(`release savepoint ${n}`); return r; } catch (e) { await C.query(`rollback to savepoint ${n}`); throw e; } };
   const v1 = async (q, p) => (await C.query(q, p)).rows[0];
-  const costo = (k, bp = 150) => Math.max(50, Math.ceil((k * bp) / 10000));   // lo que Stripe cobra a To'Latino por un pago al momento de k centavos
+  const costo = (k) => 25 + Math.max(50, Math.ceil((k * 150) / 10000));   // lo que cuesta a To'Latino un pago al momento de k centavos (connect_pago_cents + % con mínimo)
   const config = (k, n) => suelta(`insert into platform_config (key, value) values ($1, to_jsonb($2::int)) on conflict (key) do update set value = excluded.value`, [k, n]);
   const base = { db: () => ({ query: suelta }), tx: async (f) => { const n = `s${++sp}`; await C.query(`savepoint ${n}`); try { const r = await f(C); await C.query(`release savepoint ${n}`); return r; } catch (e) { await C.query(`rollback to savepoint ${n}`); throw e; } } };
   try {
-    await config('connect_instant_bp', 150);   // el costo de fábrica de Stripe (1.5 %), por si otra prueba lo dejó en otro valor
+    // Los costos de fábrica (por si otra prueba los dejó en otro valor).
+    await config('connect_instant_bp', 150); await config('connect_pago_cents', 25);
     const ADM = (await v1(`select id from users order by created_at, id limit 1`)).id;
-    // Una tarifa nueva de Hazleton copiada de la vigente, con «Cobrar ahora» cambiado (columnas explícitas: lo demás igual).
+    // Una tarifa nueva copiada de la vigente de Hazleton (lo que no es «Cobrar ahora»), con «Cobrar ahora» explícito o, sin `o`, el de fábrica.
     const insertar = (ciudad, o, desde = 'now()') => {
-      const cash = { cashout_fixed_cents: 99, cashout_threshold_cents: 5000, cashout_bp: 200, cashout_min_cents: 500, cashout_per_day: 2, ...o };
-      const ks = Object.keys(cash);
-      return suelta(`insert into delivery_rates (city_id, effective_from, ${COLS.join(', ')}, ${ks.join(', ')}, created_by, reason)
-                     select $1, ${desde}, ${COLS.map((c) => `r.${c}`).join(', ')}, ${ks.map((_, i) => `$${i + 3}::integer`).join(', ')}, $2::uuid, 'Prueba din9wcobro'
-                       from reparto_tarifa_vigente('hzl') r returning id::text`, [ciudad, ADM, ...ks.map((k) => cash[k])]);
+      const ks = Object.keys(o ?? {});
+      return suelta(`insert into delivery_rates (city_id, effective_from, ${COLS.join(', ')}${ks.map((k) => `, ${k}`).join('')}, created_by, reason)
+                     select $1, ${desde}, ${COLS.map((c) => `r.${c}`).join(', ')}${ks.map((_, i) => `, $${i + 3}::integer`).join('')}, $2::uuid, 'Prueba din9wcobro'
+                       from reparto_tarifa_vigente('hzl') r returning id::text`, [ciudad, ADM, ...ks.map((k) => o[k])]);
     };
+    const DEF = { cashout_fixed_cents: 100, cashout_threshold_cents: 5000, cashout_bp: 200, cashout_min_cents: 500, cashout_per_day: 2 };
 
     // 1 · Valores de fábrica
     console.log('\n1. Los valores de fábrica nuevos');
     const def = Object.fromEntries((await C.query(`select column_name as c, column_default as d from information_schema.columns where table_name = 'delivery_rates' and column_name like 'cashout_%'`)).rows.map((x) => [x.c, Number(x.d)]));
-    ok(def.cashout_fixed_cents === 99 && def.cashout_threshold_cents === 5000 && def.cashout_bp === 200 && def.cashout_per_day === 2 && def.cashout_min_cents === 500,
-      `de fábrica: fijo $0.99 hasta $50, 2 % encima, mínimo $5, 2 veces al día (${JSON.stringify(def)})`);
-    const vig = await v1(`select r.id::text, r.cashout_fixed_cents as f, r.cashout_threshold_cents as u, r.cashout_bp as b, r.cashout_min_cents as m from reparto_tarifa_vigente('hzl') r`);
-    ok(vig && vig.f === 99 && vig.u === 5000 && vig.b === 200, `la tarifa vigente de Hazleton ya cobra $0.99 hasta $50 y 2 % encima (${JSON.stringify(vig)})`);
+    ok(Object.entries(DEF).every(([k, x]) => def[k] === x), `de fábrica: fijo $1.00 hasta $50, 2 % encima, mínimo $5, 2 veces al día (${JSON.stringify(def)})`);
+    const fab = (await insertar('hzl')).rows[0].id;
+    const vf = await v1(`select cashout_fixed_cents as f, cashout_threshold_cents as u, cashout_bp as b, cashout_min_cents as m, cashout_per_day as d from delivery_rates where id = $1::bigint`, [fab]);
+    ok(vf.f === 100 && vf.u === 5000 && vf.b === 200 && vf.m === 500 && vf.d === 2, `una tarifa nueva que no dice nada de «Cobrar ahora» toma los de fábrica y la base la deja entrar (${JSON.stringify(vf)})`);
     const piso = await v1(`select fijo_min, bp_min from cobrar_ahora_piso(5000, 500)`);
-    ok(piso.fijo_min === 75 && piso.bp_min === 150, `el piso con umbral $50 y Stripe 1.5 %: fijo al menos $0.75, encima al menos 1.5 % (${JSON.stringify(piso)})`);
+    ok(piso.fijo_min === 100 && piso.bp_min === 200, `el piso con umbral $50 y 25 ¢ + 1.5 %: fijo al menos $1.00, encima al menos 2 % (${JSON.stringify(piso)}): la de fábrica está justo en el piso`);
 
     // 2 · El cargo en cada monto
     console.log('\n2. El cargo de «Cobrar ahora» (driver_cobro_cargo, la del disparador de driver_payouts)');
-    const cargo = async (k) => (await v1(`select driver_cobro_cargo(reparto_tarifa_vigente('hzl'), $1::integer) as c`, [k])).c;
-    for (const [k, esperado] of [[1000, 99], [5000, 99], [5100, 102], [10000, 200]]) {
+    const cargo = async (k) => (await v1(`select driver_cobro_cargo(x, $2::integer) as c from delivery_rates x where x.id = $1::bigint`, [fab, k])).c;
+    for (const [k, esperado] of [[1000, 100], [5000, 100], [5100, 102], [10000, 200]]) {
       const c = await cargo(k);
-      ok(c === esperado && c >= costo(k), `$${k / 100}: cargo ${c} ¢ (esperado ${esperado}); Stripe cobra ${costo(k)} ¢ → To'Latino ${c - costo(k) >= 0 ? 'no pierde' : 'PIERDE'} (+${c - costo(k)} ¢)`);
+      ok(c === esperado && c >= costo(k), `$${k / 100}: cargo ${c} ¢ (esperado ${esperado}); el pago al momento cuesta ${costo(k)} ¢ → To'Latino ${c >= costo(k) ? 'no pierde' : 'PIERDE'} (${c - costo(k) >= 0 ? '+' : ''}${c - costo(k)} ¢)`);
     }
-    const perdidas = await v1(`select count(*)::int as n, min(m) as primero from generate_series(500, 200000) m
-                                 where driver_cobro_cargo(reparto_tarifa_vigente('hzl'), m) < greatest(50, ceil(m::numeric * cfg_int('connect_instant_bp') / 10000)::integer)`);
+    const COSTO_SQL = `25 + greatest(50, ceil(m::numeric * 150 / 10000)::integer)`;
+    const perdidas = await v1(`select count(*)::int as n, min(m) as primero from generate_series(500, 200000) m, delivery_rates x where x.id = $1::bigint and driver_cobro_cargo(x, m) < ${COSTO_SQL}`, [fab]);
     ok(perdidas.n === 0, `ningún monto de $5 a $2,000 da pérdida (${perdidas.n} con pérdida${perdidas.primero ? `, el primero ${perdidas.primero}` : ''})`);
-    const viejos = await v1(`select count(*)::int as n from generate_series(500, 200000) m
-                               where (case when m <= 5000 then 50 else ceil(m::numeric * 100 / 10000)::integer end) < greatest(50, ceil(m::numeric * 150 / 10000)::integer)`);
-    ok(viejos.n > 0, `control: con los valores viejos (50 ¢ hasta $50 y 1 %) la misma cuenta sí encuentra pérdida (${viejos.n} montos): la comprobación de arriba corre de verdad`);
+    const con99 = await v1(`select count(*)::int as n, min(m) as primero, max(m) as ultimo from generate_series(500, 200000) m where (case when m <= 5000 then 99 else ceil(m::numeric * 200 / 10000)::integer end) < ${COSTO_SQL}`);
+    ok(con99.n === 67 && con99.primero === 4934 && con99.ultimo === 5000, `control: con el fijo en $0.99 el mismo barrido sí encuentra pérdida (${con99.n} montos, de ${con99.primero} a ${con99.ultimo}): corre de verdad`);
 
     // 3 · La base rechaza la tarifa con pérdida
     console.log('\n3. La base no guarda una tarifa con pérdida (delivery_rates_sin_perdida)');
     const PERDIDA = /«Cobrar ahora» daría pérdida/;
-    const intento = async (o) => { try { await insertar('hzl', o); return null; } catch (e) { return String(e.message); } };
+    const intento = async (o) => { try { await insertar('hzl', { ...DEF, ...o }); return null; } catch (e) { return String(e.message); } };
     ok(PERDIDA.test((await intento({ cashout_fixed_cents: 50, cashout_bp: 100 })) ?? ''), 'los valores de fábrica viejos (50 ¢ hasta $50 y 1 %): no entran');
-    ok(PERDIDA.test((await intento({ cashout_fixed_cents: 74 })) ?? ''), 'fijo $0.74 hasta $50 (Stripe cobra $0.75 en $50): no entra');
-    ok((await intento({ cashout_fixed_cents: 75 })) === null, 'fijo $0.75 hasta $50 (el borde: cubre justo): entra');
-    ok(PERDIDA.test((await intento({ cashout_bp: 149 })) ?? ''), '1.49 % encima del umbral (Stripe cobra 1.5 %): no entra');
-    ok((await intento({ cashout_bp: 150 })) === null, '1.5 % encima del umbral (el borde): entra');
-    ok(PERDIDA.test((await intento({ cashout_threshold_cents: 10000 })) ?? ''), 'subir el umbral a $100 con el fijo en $0.99 (Stripe cobra $1.50 en $100): no entra');
-    ok(PERDIDA.test((await intento({ cashout_fixed_cents: 30, cashout_threshold_cents: 1000 })) ?? ''), 'fijo $0.30 hasta $10 (el mínimo de Stripe es $0.50): no entra');
-    ok(PERDIDA.test((await intento({ cashout_threshold_cents: 1000, cashout_bp: 400 })) ?? ''), 'umbral $10 y 4 % encima: en $10.01 cobraría 41 ¢ y Stripe 50 ¢: no entra');
-    ok((await intento({ cashout_threshold_cents: 1000, cashout_bp: 490 })) === null, 'umbral $10 y 4.9 % encima: en $10.01 ya cobra 50 ¢: entra');
+    ok(PERDIDA.test((await intento({ cashout_fixed_cents: 99 })) ?? ''), 'fijo $0.99 hasta $50 (en $50 cuesta 25 ¢ + 75 ¢ = $1.00): no entra');
+    ok((await intento({ cashout_fixed_cents: 100 })) === null, 'fijo $1.00 hasta $50 (el borde: cubre justo): entra');
+    ok(PERDIDA.test((await intento({ cashout_bp: 199 })) ?? ''), '1.99 % encima del umbral (en $50.01 no cubre 25 ¢ + 1.5 %): no entra');
+    ok((await intento({ cashout_bp: 200 })) === null, '2 % encima del umbral (el borde): entra');
+    ok(PERDIDA.test((await intento({ cashout_threshold_cents: 10000 })) ?? ''), 'subir el umbral a $100 con el fijo en $1.00 (en $100 cuesta $1.75): no entra');
+    ok(PERDIDA.test((await intento({ cashout_fixed_cents: 74, cashout_threshold_cents: 1000, cashout_bp: 800 })) ?? ''), 'fijo $0.74 hasta $10 (cuesta 25 ¢ + el mínimo de 50 ¢): no entra');
+    ok(PERDIDA.test((await intento({ cashout_threshold_cents: 1000, cashout_bp: 739 })) ?? ''), 'umbral $10 y 7.39 % encima: en $10.01 cobraría 74 ¢ y cuesta 75 ¢: no entra');
+    ok((await intento({ cashout_threshold_cents: 1000, cashout_bp: 740 })) === null, 'umbral $10 y 7.4 % encima: en $10.01 ya cobra 75 ¢: entra');
+    ok((await intento({ cashout_fixed_cents: 0, cashout_bp: 0, cashout_per_day: 0 })) === null, 'con «Cobrar ahora» en 0 veces al día no hay pago al momento: entra aunque el cargo sea 0');
+    ok(PERDIDA.test((await intento({ cashout_fixed_cents: 0, cashout_bp: 0, cashout_per_day: 1 })) ?? ''), 'la misma con 1 vez al día: no entra');
     await config('connect_instant_bp', 300);
-    ok(PERDIDA.test((await intento({})) ?? ''), 'si el equipo sube el costo de Stripe a 3 %, la tarifa de fábrica ya no entra (la siguiente tiene que cubrirlo)');
-    await config('connect_instant_bp', 150);
-    ok((await intento({})) === null, 'con el costo de vuelta en 1.5 %, la de fábrica entra');
+    ok(PERDIDA.test((await intento({})) ?? ''), 'si el equipo sube el % de Stripe a 3 %, la tarifa de fábrica ya no entra (la siguiente tiene que cubrirlo)');
+    await config('connect_instant_bp', 150); await config('connect_pago_cents', 50);
+    ok(PERDIDA.test((await intento({})) ?? ''), 'si sube el cargo por pago a 50 ¢, tampoco');
+    await config('connect_pago_cents', 25);
+    ok((await intento({})) === null, 'con los costos de vuelta, la de fábrica entra');
 
     // 4 · Super Admin › Tarifas lo dice en palabras
     console.log('\n4. Super Admin › Tarifas: el mensaje (nuevaTarifa, la librería real)');
@@ -93,46 +98,51 @@ async function main() {
     const S1 = { id: ADM, puede: () => true, cities: [] };
     const V = await T.tarifaParaEditar(S1, 'hzl');
     const antes = (await v1(`select count(*)::int as n from delivery_rates where city_id = 'hzl'`)).n;
-    const r1 = await T.nuevaTarifa(S1, 'hzl', { ...V.valores, cashout_fixed_cents: 50, cashout_bp: 100 }, 'Prueba con pérdida', V.ultima);
-    ok(!r1.ok && /le costaría a To'Latino más de lo que cobra/.test(r1.msg.es) && /al menos \$0\.75/.test(r1.msg.es) && /al menos 1\.5 %/.test(r1.msg.es), `en español, con el mínimo de cada cargo: «${r1.ok ? '' : r1.msg.es}»`);
-    ok(!r1.ok && /would cost To'Latino more than it charges/.test(r1.msg.en) && /at least \$0\.75/.test(r1.msg.en) && /at least 1\.5 %/.test(r1.msg.en), `y en inglés: «${r1.ok ? '' : r1.msg.en}»`);
+    const r1 = await T.nuevaTarifa(S1, 'hzl', { ...V.valores, ...DEF, cashout_fixed_cents: 50, cashout_bp: 100 }, 'Prueba con pérdida', V.ultima);
+    ok(!r1.ok && /le costaría a To'Latino más de lo que cobra/.test(r1.msg.es) && /al menos \$1 y/.test(r1.msg.es) && /al menos 2 %\.$/.test(r1.msg.es), `en español, con el mínimo de cada cargo: «${r1.ok ? '' : r1.msg.es}»`);
+    ok(!r1.ok && /would cost To'Latino more than it charges/.test(r1.msg.en) && /at least \$1 and/.test(r1.msg.en) && /at least 2 %\.$/.test(r1.msg.en), `y en inglés: «${r1.ok ? '' : r1.msg.en}»`);
+    const r3 = await T.nuevaTarifa(S1, 'hzl', { ...V.valores, ...DEF, cashout_fixed_cents: 1000, cashout_threshold_cents: 100000 }, 'Prueba que no cabe', V.ultima);
+    ok(!r3.ok && /no cabe en la tarifa: cambia el umbral o pon «Veces al día» en 0/.test(r3.msg.es) && /does not fit in the rate/.test(r3.msg.en), `con umbral $1,000 el fijo tendría que ser $15.25: dice que no cabe y qué hacer («${r3.ok ? '' : r3.msg.es.slice(-80)}»)`);
     ok((await v1(`select count(*)::int as n from delivery_rates where city_id = 'hzl'`)).n === antes, 'y no escribe ninguna tarifa');
-    const r2 = await T.nuevaTarifa(S1, 'hzl', { ...V.valores, cashout_fixed_cents: 120 }, 'Prueba sin pérdida', V.ultima);
+    const r2 = await T.nuevaTarifa(S1, 'hzl', { ...V.valores, ...DEF, cashout_fixed_cents: 120 }, 'Prueba sin pérdida', V.ultima);
     ok(r2.ok && (await v1(`select cashout_fixed_cents as f from delivery_rates where id = $1::bigint`, [r2.id])).f === 120, 'una tarifa que cubre el costo ($1.20 hasta $50) sí se guarda');
 
-    // 5 · La parte de datos de la migración
-    console.log('\n5. La migración: las tarifas con los valores de fábrica viejos reciben una versión nueva');
-    await config('connect_instant_bp', 0);   // solo para poder sembrar tarifas viejas (con el costo en 0, 50 ¢ y 1 % no pierden)
+    // 5 · La migración entera, con el % de Stripe en 4 % antes de migrar
+    console.log('\n5. La migración 0317 entera sobre tarifas viejas, con connect_instant_bp en 4 % (no cae)');
+    await config('connect_instant_bp', 0); await config('connect_pago_cents', 0);   // solo para poder sembrar tarifas viejas
     const VIEJOS = { cashout_fixed_cents: 50, cashout_threshold_cents: 5000, cashout_bp: 100, cashout_min_cents: 500, cashout_per_day: 2 };
     const vieja = (await insertar('hzl', VIEJOS)).rows[0].id;
-    await suelta(`insert into delivery_rate_zones (rate_id, name, extra_cents, area) select $1::bigint, z.name, z.extra_cents, z.area from delivery_rate_zones z where z.rate_id = $2::bigint`, [vieja, vig.id]);
-    await suelta(`insert into delivery_rate_peaks (rate_id, days, starts, ends) select $1::bigint, k.days, k.starts, k.ends from delivery_rate_peaks k where k.rate_id = $2::bigint`, [vieja, vig.id]);
     const prog = (await insertar('hzl', VIEJOS, `now() + interval '2 days'`)).rows[0].id;
-    await suelta(`insert into delivery_rate_zones (rate_id, name, extra_cents, area) select $1::bigint, z.name, z.extra_cents, z.area from delivery_rate_zones z where z.rate_id = $2::bigint`, [prog, vig.id]);
-    await suelta(`insert into delivery_rate_peaks (rate_id, days, starts, ends) select $1::bigint, k.days, k.starts, k.ends from delivery_rate_peaks k where k.rate_id = $2::bigint`, [prog, vig.id]);
-    const editada = (await insertar('alw', { ...VIEJOS, cashout_fixed_cents: 60 })).rows[0].id;
-    await config('connect_instant_bp', 150);
+    for (const id of [vieja, prog]) {
+      await suelta(`insert into delivery_rate_zones (rate_id, name, extra_cents, area) select $1::bigint, z.name, z.extra_cents, z.area from delivery_rate_zones z where z.rate_id = (select min(id) from delivery_rates where city_id = 'hzl')`, [id]);
+      await suelta(`insert into delivery_rate_peaks (rate_id, days, starts, ends) select $1::bigint, k.days, k.starts, k.ends from delivery_rate_peaks k where k.rate_id = (select min(id) from delivery_rates where city_id = 'hzl')`, [id]);
+    }
+    const cubre = (await insertar('alw', { ...VIEJOS, cashout_fixed_cents: 300, cashout_bp: 500 })).rows[0].id;
+    const noCabe = (await insertar('rdg', { ...VIEJOS, cashout_fixed_cents: 1000, cashout_threshold_cents: 100000, cashout_bp: 200 })).rows[0].id;
+    await config('connect_instant_bp', 400); await config('connect_pago_cents', 25);
     const n0 = (await v1(`select max(id)::bigint as m from delivery_rates`)).m;
-    const bloque = /\ndo \$\$\n[\s\S]*?\nend \$\$;\n/.exec(MIG);
-    ok(!!bloque, 'el bloque de datos de la 0317, tal cual está en el archivo');
-    await suelta(bloque[0]);
-    const nuevas = (await C.query(`select r.id::text, r.city_id, r.cashout_fixed_cents as f, r.cashout_threshold_cents as u, r.cashout_bp as b, r.reason, r.effective_from = now() as ahora,
+    const SQL = MIG.replace(/^begin;$/m, '').replace(/^commit;$/m, '');
+    let cayo = null;
+    try { await suelta(SQL); } catch (e) { cayo = String(e.message); }
+    ok(cayo === null, `la migración no cae con tarifas bajo el piso y el % en 4 %${cayo ? ` (${cayo})` : ''}`);
+    const nuevas = (await C.query(`select r.id::text, r.city_id, r.cashout_fixed_cents as f, r.cashout_threshold_cents as u, r.cashout_bp as b, r.cashout_per_day as d, r.reason, r.effective_from = now() as ahora,
                                           r.effective_from = (select effective_from from delivery_rates where id = $2::bigint) as su_fecha,
                                           (select count(*)::int from delivery_rate_zones z where z.rate_id = r.id) as zonas, (select count(*)::int from delivery_rate_peaks k where k.rate_id = r.id) as picos
                                      from delivery_rates r where r.id > $1::bigint order by r.id`, [n0, prog])).rows;
+    const hz = nuevas.filter((x) => x.city_id === 'hzl'), rd = nuevas.filter((x) => x.city_id === 'rdg');
     const zonas = (await v1(`select count(*)::int as n from delivery_rate_zones where rate_id = $1::bigint`, [vieja])).n, picos = (await v1(`select count(*)::int as n from delivery_rate_peaks where rate_id = $1::bigint`, [vieja])).n;
-    ok(nuevas.length === 2 && nuevas.every((x) => x.city_id === 'hzl' && x.f === 99 && x.u === 5000 && x.b === 200 && /Cobrar ahora sin pérdida \(BJ\)/.test(x.reason)),
-      `dos versiones nuevas en Hazleton (la vigente y la programada), con $0.99 / $50 / 2 % y su motivo (${nuevas.map((x) => `${x.f}/${x.u}/${x.b}`).join(', ')})`);
-    ok(nuevas[0]?.ahora && nuevas[1]?.su_fecha, 'la de la vigente vale desde ya; la de la programada conserva su fecha');
-    ok(nuevas.every((x) => x.zonas === zonas && x.picos === picos) && zonas > 0, `cada una con las zonas (${zonas}) y horas pico (${picos}) de la que reemplaza`);
-    const vigDespues = await v1(`select r.id::text from reparto_tarifa_vigente('hzl') r`);
-    ok(vigDespues.id === nuevas[0]?.id, 'la vigente de Hazleton es la nueva');
-    const aud = (await C.query(`select actor_kind, target_id, before->>'tarifa' as antes from audit_entries where action = 'reparto.tarifa.nueva' and target_id = any($1::text[]) order by id`, [nuevas.map((x) => x.id)])).rows;
-    ok(aud.length === 2 && aud.every((a) => a.actor_kind === 'system') && aud[0].antes === vieja && aud[1].antes === prog, 'cada versión nueva con su auditoría (sistema; antes → después)');
-    ok(!(await v1(`select count(*)::int as n from delivery_rates where city_id = 'alw' and id > $1::bigint`, [n0])).n && (await v1(`select cashout_fixed_cents as f from delivery_rates where id = $1::bigint`, [editada])).f === 60,
-      'la tarifa que el equipo editó (fijo $0.60 en Allentown) no se toca');
-    await suelta(bloque[0]);
-    ok((await v1(`select count(*)::int as n from delivery_rates where id > $1::bigint`, [n0])).n === 2, 'otra pasada del bloque no hace nada (ya no quedan tarifas con los valores viejos)');
+    ok(hz.length === 2 && hz.every((x) => x.f === 225 && x.u === 5000 && x.b === 450 && x.d === 2 && /Cobrar ahora sin pérdida \(BJ\)/.test(x.reason)),
+      `Hazleton: la vigente y la programada suben al piso con 4 % (fijo $2.25 = 25 ¢ + $2.00; 4.5 % encima), con su motivo (${hz.map((x) => `${x.f}/${x.u}/${x.b}/${x.d}`).join(', ')})`);
+    ok(hz[0]?.ahora && hz[1]?.su_fecha, 'la de la vigente vale desde ya; la de la programada conserva su fecha');
+    ok(hz.every((x) => x.zonas === zonas && x.picos === picos) && zonas > 0 && picos > 0, `cada una con las zonas (${zonas}) y horas pico (${picos}) de la que reemplaza`);
+    ok((await v1(`select r.id::text from reparto_tarifa_vigente('hzl') r`)).id === hz[0]?.id, 'la vigente de Hazleton es la nueva');
+    ok(rd.length === 1 && rd[0].d === 0 && rd[0].f === 1000 && rd[0].b === 200, `Reading (umbral $1,000: el piso, $40.25, no cabe en la tarifa): versión nueva con «Cobrar ahora» en 0 veces al día (${rd.map((x) => `${x.f}/${x.b}/${x.d}`).join(', ')})`);
+    ok(!nuevas.some((x) => x.city_id === 'alw') && (await v1(`select cashout_fixed_cents as f from delivery_rates where id = $1::bigint`, [cubre])).f === 300, 'la de Allentown, que ya cubre el piso ($3.00 y 5 %), no se toca');
+    const aud = (await C.query(`select actor_kind, before->>'tarifa' as antes from audit_entries where action = 'reparto.tarifa.nueva' and target_id = any($1::text[]) order by id`, [nuevas.map((x) => x.id)])).rows;
+    ok(aud.length === 3 && aud.every((a) => a.actor_kind === 'system') && aud.map((a) => a.antes).sort().join() === [vieja, prog, noCabe].sort().join(), 'cada versión nueva con su auditoría (sistema; antes → después)');
+    ok((await v1(`select count(*)::int as n from pg_trigger where tgname = 'delivery_rates_sin_perdida' and not tgisinternal`)).n === 1, 'y el trigger queda puesto');
+    try { await suelta(SQL); cayo = null; } catch (e) { cayo = String(e.message); }
+    ok(cayo === null && (await v1(`select count(*)::int as n from delivery_rates where id > $1::bigint`, [n0])).n === 3, 'otra pasada de la migración no cae ni hace nada (ya nada queda bajo el piso)');
   } finally {
     await C.query('rollback').catch(() => {});
     await C.end();

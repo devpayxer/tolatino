@@ -133,13 +133,14 @@ export async function nuevaTarifa(s: Staff, ciudad: string, v: ValoresTarifa, mo
     if (prog?.cuando) return no(`Hay una tarifa programada para el ${prog.cuando}; cámbiala a partir de esa fecha.`, `There is a rate scheduled for ${prog.cuando}; change it from that date on.`);
     // Todo se comprueba ANTES de escribir: un `return no(...)` después del insert confirmaría media tarifa (tx solo deshace con una excepción). Guardián trianguloSinMediasTarifas.
     if (antes && !s.puede("tx", "aprobar") && CASHOUT.some((k) => Number(antes[k]) !== Number(v[k]))) return no("Los montos de «Cobrar ahora» también piden «Transacciones › aprobar».", "The “Cash out now” amounts also need “Transactions › approve”.");
-    // Decisión BJ (0317) · «Cobrar ahora» nunca da pérdida: el piso lo da la base (cobrar_ahora_piso, con el costo de Stripe de Configuración › Dinero)
-    // y su trigger delivery_rates_sin_perdida lo vuelve a exigir; aquí se dice en palabras. Guardián cobrarAhoraSinPerdida.
+    // Decisión BJ (0317) · «Cobrar ahora» nunca da pérdida: el piso lo da la base (cobrar_ahora_piso, con el costo del pago al momento de Configuración ›
+    // Dinero) y su trigger delivery_rates_sin_perdida lo vuelve a exigir; aquí se dice en palabras. Con 0 veces al día no hay pago al momento: no hay piso.
+    // Guardián cobrarAhoraSinPerdida.
     const piso = (await c.query<{ fijo_min: number; bp_min: number }>(`select fijo_min, bp_min from cobrar_ahora_piso($1::integer, $2::integer)`, [v.cashout_threshold_cents, v.cashout_min_cents])).rows[0]!;
-    if (v.cashout_fixed_cents < piso.fijo_min || v.cashout_bp < piso.bp_min) {
-      const fijo = usd(piso.fijo_min), pct = `${(piso.bp_min / 100).toFixed(2).replace(/\.?0+$/, "")} %`;
-      return no(`Con esos montos, «Cobrar ahora» le costaría a To'Latino más de lo que cobra (Stripe cobra un porcentaje con mínimo de ${usd(50)} por pago). Con este umbral, el cargo fijo tiene que ser al menos ${fijo} y el cargo después del umbral al menos ${pct}.`,
-        `With these amounts, “Cash out now” would cost To'Latino more than it charges (Stripe charges a percentage with a ${usd(50)} minimum per payout). With this threshold, the flat fee must be at least ${fijo} and the fee past the threshold at least ${pct}.`);
+    if (v.cashout_per_day > 0 && (v.cashout_fixed_cents < piso.fijo_min || v.cashout_bp < piso.bp_min)) {
+      const fijo = usd(piso.fijo_min), pct = `${(piso.bp_min / 100).toFixed(2).replace(/\.?0+$/, "")} %`, noCabe = piso.fijo_min > 1000 || piso.bp_min > 1000;
+      return no(`Con esos montos, «Cobrar ahora» le costaría a To'Latino más de lo que cobra (cada pago al momento tiene su costo en Stripe). Con este umbral, el cargo fijo tiene que ser al menos ${fijo} y el cargo después del umbral al menos ${pct}.${noCabe ? " Eso no cabe en la tarifa: cambia el umbral o pon «Veces al día» en 0." : ""}`,
+        `With these amounts, “Cash out now” would cost To'Latino more than it charges (each instant payout has its cost in Stripe). With this threshold, the flat fee must be at least ${fijo} and the fee past the threshold at least ${pct}.${noCabe ? " That does not fit in the rate: change the threshold or set “Times per day” to 0." : ""}`);
     }
     let aPartir: string | null = null;
     if (o.aPartirDe != null) {

@@ -404,10 +404,16 @@ async function parteB() {
     ok(!(await LIB.pagosFallidos(S, fx.cursor)).filas.some((x) => x.id === pf) && (iF === 0 || (await LIB.pagosFallidos(S, des.filas[iF - 1].cursor)).filas[0]?.id === pf), 'pagos fallidos por cursor: después de uno sigue el que viene, nunca él mismo');
     // Costos › Connect: cada llave cambia la cuenta; la fórmula la pone la base.
     const costo = async () => (await LIB.costosDelMes(S)).connect;
-    const formula = (c, cuenta, pg, bp) => c.cuentas * cuenta + c.pagos * pg + Math.ceil((c.instante * bp) / 10000);
+    // BJ (0317) · cada pago al momento cuesta su % con el mínimo de Stripe (50 ¢), no un % de la suma: la fórmula va pago por pago (los del mes de Costos).
+    // Uno grande ($100, sobre el mínimo con cualquier %) para que subir connect_instant_bp se vea en el costo; el de $10 se queda en el mínimo.
+    await pago(uOtroRep, 'instant', 10000, 'paid', 4);
+    const instantes = (await suelta(`select x.amount_cents as m from driver_payouts x where x.payout_id is not null and x.kind = 'instant'
+        and x.created_at >= (date_trunc('month', now() at time zone 'America/New_York')::date::timestamp at time zone 'America/New_York')
+        and x.created_at < ((date_trunc('month', now() at time zone 'America/New_York')::date + interval '1 month')::timestamp at time zone 'America/New_York')`)).rows.map((x) => Number(x.m));
+    const formula = (c, cuenta, pg, bp) => c.cuentas * cuenta + c.pagos * pg + instantes.reduce((a, m) => a + Math.max(50, Math.ceil((m * bp) / 10000)), 0);
     await config(suelta, 'connect_cuenta_mes_cents', 200); await config(suelta, 'connect_pago_cents', 25); await config(suelta, 'connect_instant_bp', 150);
     const c0 = await costo();
-    ok(c0.cuentas >= 2 && c0.pagos >= 2 && c0.instante >= 1000 && c0.costo === formula(c0, 200, 25, 150), `Costos › Connect: ${c0.cuentas} cuentas, ${c0.pagos} pagos, ${c0.instante} al instante: el costo sale de la fórmula (${c0.costo})`);
+    ok(c0.cuentas >= 2 && c0.pagos >= 2 && c0.instante >= 1000 && c0.instante === instantes.reduce((a, m) => a + m, 0) && instantes.some((m) => Math.ceil((m * 150) / 10000) < 50) && c0.costo === formula(c0, 200, 25, 150), `Costos › Connect: ${c0.cuentas} cuentas, ${c0.pagos} pagos, ${c0.instante} al instante: el costo sale de la fórmula (${c0.costo})`);
     await config(suelta, 'connect_cuenta_mes_cents', 300);
     const c1b = await costo();
     ok(c1b.costo - c0.costo === c0.cuentas * 100 && c1b.costo === formula(c1b, 300, 25, 150), 'connect_cuenta_mes_cents: subir 100 sube el costo por cada cuenta');

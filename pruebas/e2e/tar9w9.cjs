@@ -193,12 +193,12 @@ async function parteA() {
     const rTtl = (await C.query(`select extract(epoch from (expires_at - created_at))::int / 60 as min from delivery_quotes where id = $1::bigint`, [qTtl.id])).rows[0];
     ok(rTtl.min === 40 && vals.quote_ttl_minutes === 40, 'quote_ttl_minutes: la cotización siguiente vale 40 minutos (expires_at − created_at)');
     const cargo = async (monto) => (await C.query(`select driver_cobro_cargo(reparto_tarifa_vigente('hzl'), $1::integer) as c`, [monto])).rows[0].c;
-    // BJ (0317) · Sin pérdida contra Stripe (1.5 %, mínimo 50 ¢): con umbral $10, el % de encima cubre los 50 ¢ desde $10.01 (al menos 4.9 %).
-    await guardarCon({ cashout_threshold_cents: 1000, cashout_fixed_cents: 123, cashout_bp: 500 });
+    // BJ (0317) · Sin pérdida contra el pago al momento (25 ¢ + 1.5 %, mínimo 50 ¢): con umbral $10, el % de encima cubre 75 ¢ desde $10.01 (al menos 7.4 %).
+    await guardarCon({ cashout_threshold_cents: 1000, cashout_fixed_cents: 123, cashout_bp: 800 });
     ok((await cargo(500)) === 123 && vals.cashout_fixed_cents === 123, 'cashout_fixed_cents: hasta el umbral el cargo de «Cobrar ahora» es el fijo ($1.23)');
-    ok((await cargo(10000)) === 500 && vals.cashout_bp === 500, 'cashout_bp: pasado el umbral el cargo es el 5% de lo que se cobra ($5.00 de $100.00)');
-    await guardarCon({ cashout_threshold_cents: 300, cashout_bp: 1000 });   // con umbral $3, el primer cobro ($5) paga el %: 10 % para cubrir los 50 ¢ de Stripe
-    ok((await cargo(500)) === 50 && vals.cashout_threshold_cents === 300, 'cashout_threshold_cents: con el umbral en $3.00, un cobro de $5.00 ya paga el porcentaje (10% = $0.50), no el fijo ($1.23)');
+    ok((await cargo(10000)) === 800 && vals.cashout_bp === 800, 'cashout_bp: pasado el umbral el cargo es el 8% de lo que se cobra ($8.00 de $100.00)');
+    await guardarCon({ cashout_threshold_cents: 2000 });   // con umbral $20 (un umbral de $3 ya no cabe: en $5 haría falta 15 %, BJ)
+    ok((await cargo(2500)) === 200 && vals.cashout_threshold_cents === 2000, 'cashout_threshold_cents: con el umbral en $20.00, un cobro de $25.00 ya paga el porcentaje (8% = $2.00), no el fijo ($1.23)');
     await guardarCon({ cashout_min_cents: 700, cashout_per_day: 2 });
     const rCo = (await C.query(`select cashout_min_cents, cashout_per_day from reparto_tarifa_vigente('hzl')`)).rows[0];
     const fnCo = (await C.query(`select count(*)::int as n from pg_proc where proname = 'driver_cobro_ahora' and prosrc like '%r.cashout_min_cents%' and prosrc like '%r.cashout_per_day%'`)).rows[0].n;
