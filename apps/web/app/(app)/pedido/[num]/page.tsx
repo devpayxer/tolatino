@@ -7,6 +7,7 @@ import { ayudaDePedido } from "@/lib/ayuda";
 import { pedidoDe } from "@/lib/pedir";
 import { clienteVeRuta } from "@/lib/ruta";
 import { llamadaDisponiblePedido } from "@/lib/llamada";
+import { hiloDelCliente } from "@/lib/chat-cliente";
 import { Pedido } from "./Pedido";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,8 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   const ruta = p.delivery && p.status === "confirmed" ? await clienteVeRuta(u.id, num) : false;
   // 9w-12p1 · «Llamar al repartidor» (número oculto): solo si el servidor deja llamar en este pedido (entrega activa, interruptor, tope).
   const llamarRep = p.delivery && p.status === "confirmed" && !!p.repartidor ? (await llamadaDisponiblePedido(u.id, num)).includes("driver") : false;
+  // 9w-con · «Chat» con el repartidor (pantallas 46-47): solo con «reparto.chat_cliente» encendido y la entrega activa con repartidor; sin él, como estaba.
+  const chatRep = p.delivery && p.status === "confirmed" && !!p.repartidor && (await hiloDelCliente(u.id, num)) ? (p.repartidor.nombre ?? "") : null;
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
-  return <><Pedido p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede } : null} ruta={ruta} llamarRep={llamarRep} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Pedido p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede } : null} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} /><MomentoAvisos es={lang === "es"} /></>;
 }

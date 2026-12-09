@@ -31853,6 +31853,32 @@ const guardianes = {
     if (!/if \(ruta\.sec === "env" && !envOn\) notFound\(\);/.test(pg) || !/const env: EnvPanel \| null = !envOn \? null/.test(pg) || !/await enviosEncendido\(d\.city\)/.test(pg)) falla(G, PG, 0, "page.tsx: sin el interruptor, la ruta de Envíos es 404 y la pantalla no recibe `env`");
   },
 
+  /* 9 dic (9w-con, parte 3) · chatClienteSoloSuyoYVivo: el cliente le escribe a SU repartidor (pantallas 46-47) solo con «reparto.chat_cliente» encendido y la entrega activa.
+     (1) La base: el disparador delivery_messages_cliente_vivo exige pedido «confirmed», el repartidor de ESE pedido y el interruptor de la ciudad; el CHECK ata cada llave a
+     su quien (sender) y el texto libre tiene tope de 160. (2) El servidor (lib/chat-cliente.ts): el hilo y el envío piden el pedido del cliente de la sesión (o.user_id = $1),
+     el envío con candado, entrega activa y tope por pedido contado SOLO de los del cliente; el texto pasa por textoClienteLimpio (sin teléfonos ni enlaces). (3) Las acciones
+     toman la persona de la sesión (yo()), nunca de lo que mande el teléfono. (4) Las páginas solo montan el chat si el hilo existe (interruptor encendido); lo del repartidor
+     (tope y «te escribió») cuenta solo sus mensajes. Al revés: alrevesConChat3. */
+  chatClienteSoloSuyoYVivo() {
+    const G = "chatClienteSoloSuyoYVivo", MG = "packages/db/migrations/0313_chat_cliente_repartidor_9wcon.sql", LB = "apps/web/lib/chat-cliente.ts", FR = "apps/web/lib/chat-cliente-frases.ts", AC = "apps/web/app/_llamada/acciones.ts",
+      PP = "apps/web/app/(app)/pedido/[num]/page.tsx", PM = "apps/web/app/(app)/mercado/[num]/page.tsx", RO = "apps/web/lib/repartidor-ofertas.ts";
+    for (const x of [MG, LB, FR, AC, PP, PM, RO]) if (!existsSync(x)) return falla(G, x, 0, "falta el archivo");
+    const mg = sinComent(MG);
+    if (!/o\.status is distinct from 'confirmed' or o\.driver_id is distinct from new\.driver_id/.test(mg) || !/flag_en_ciudad\('reparto\.chat_cliente', new\.city_id\)/.test(mg) || !/before insert on delivery_messages/.test(mg)) falla(G, MG, 0, "el disparador: pedido «confirmed», el repartidor de ese pedido y el interruptor de la ciudad, antes de insertar");
+    if (!/delivery_messages_sender_kind[\s\S]*?sender = 'driver' and kind not like[\s\S]*?sender = 'client'/.test(mg) || !/char_length\(body\) <= 160/.test(mg)) falla(G, MG, 0, "cada llave con su quien (sender) y el texto libre hasta 160");
+    if (!/\('reparto\.chat_cliente', false,/.test(mg)) falla(G, MG, 0, "reparto.chat_cliente nace apagado");
+    const fr = sinComent(FR);
+    if (!/CHAT_CLIENTE_MAX = 160/.test(fr) || !/\.slice\(0, CHAT_CLIENTE_MAX\)/.test(fr) || !/@\|https\?:/.test(fr)) falla(G, FR, 0, "textoClienteLimpio: hasta 160 y sin teléfonos ni enlaces");
+    const lb = sinComent(LB), hi = cuerpoFn(lb, "hiloDelCliente"), es = cuerpoFn(lb, "escribirAlRepartidor");
+    if (!/o\.user_id = \$1::uuid/.test(hi) || !/flag_en_ciudad\('reparto\.chat_cliente'/.test(hi)) falla(G, LB, 0, "hiloDelCliente: solo el pedido del cliente de la sesión y con el interruptor");
+    if (!/o\.user_id = \$1::uuid/.test(es) || !/o\.status = 'confirmed' and o\.driver_id is not null for update of o/.test(es) || !/sender = 'client'`, \[o\.id\]/.test(es) || !/if \(n >= max\) return no\(/.test(es) || !/textoClienteLimpio\(texto\)/.test(es) || !/, 'client'\)`/.test(es)) falla(G, LB, 0, "escribirAlRepartidor: pedido del cliente, entrega activa con candado, tope contado solo de los del cliente, texto limpio, sender 'client'");
+    const ac = sinComent(AC);
+    for (const [f, ll] of [["chatHilo", "hiloDelCliente(u.id, String("], ["chatEscribir", "escribirAlRepartidor(u.id, String("]]) { const b = cuerpoFn(ac, f); if (!/mismoOrigen\(\)/.test(b) || !/const u = await yo\(\);/.test(b) || !b.includes(ll)) falla(G, AC, 0, `${f}: mismo origen y la persona de la sesión (yo())`); }
+    for (const x of [PP, PM]) if (!/await hiloDelCliente\(u\.id, num\)/.test(sinComent(x)) || !/chatRep=\{chatRep\}/.test(sinComent(x))) falla(G, x, 0, "la página monta el chat solo si hiloDelCliente (interruptor encendido) lo da");
+    const ro = sinComent(RO);
+    if (!/from delivery_messages where operation_id = \$1::bigint and sender = 'driver'`, \[o\.id\]/.test(ro) || !/and sender = 'driver' order by at/.test(ro)) falla(G, RO, 0, "los mensajes del repartidor (tope y «te escribió») cuentan solo los suyos");
+  },
+
   /* 5 dic (9w-12k3; auditoría de 9w, B-2, plan §3.8) · repartidorSeNiegaARecoger: el repartidor que ya llegó a la recogida puede negarse a llevar algo prohibido o
      abierto («No puedo recogerlo», con su motivo). (1) La acción (repTramoNegarse) es del repartidor con su sesión y llama a negarseARecoger. (2) Esa función mueve
      SOLO por moverTramo (papel «driver», «cancelled»: la base lo deja solo desde «at_pickup» y del tramo suyo), exige el motivo, suelta lo retenido de TODOS los

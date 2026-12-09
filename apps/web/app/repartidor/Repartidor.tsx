@@ -2,6 +2,7 @@
 /* App To'Latino Repartidor (plan apps-delivery-checkin.md §1.3; sin pantallas en el diseño: compuesta con los bloques del
    sistema y la barra inferior, anotado en REVISION). Botones grandes, un paso a la vez. Sin señal: el paso se guarda en el
    teléfono y se envía solo cuando vuelve la señal (el servidor ignora un paso repetido). */
+import { FRASES_CLIENTE } from "@/lib/chat-cliente-frases";
 import * as UI from "@tolatino/ui";
 import type { SalidaC } from "@/lib/chofer";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
@@ -511,6 +512,8 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     // 9w-12p1 · «Llamar al cliente» con número oculto: el teléfono marca el de To'Latino (nunca el del cliente) y solo donde la base deja llamar.
     if (vivo && llamarPedidos.includes(x.numero)) B.push({ type: "acts", items: [{ l: E2("Llamar al cliente", "Call the customer"), v: "secondary", icon: "phone", off: pend, onClick: () => llamarPedido(x.numero) }] });
     if (vivo && pinP?.pedido === x.numero && llamarPedidos.includes(x.numero)) B.push({ type: "note", tone: "ink", icon: "phone", t: E2(`PIN de esta llamada: ${pinP.pin}. Márcalo si te lo piden al llamar.`, `PIN for this call: ${pinP.pin}. Enter it if asked when you call.`) });
+    // 9w-con · Lo que el cliente le escribió (chat del seguimiento, con «reparto.chat_cliente» encendido): lo ve quien lleva el pedido.
+    if (vivo && x.delCliente?.length) B.push({ type: "group", k: E2("EL CLIENTE TE ESCRIBIÓ", "THE CUSTOMER WROTE") }, { type: "rows", items: x.delCliente.map((m, i): Fila => ({ key: `cc${i}`, icon: "chat", t: (m.kind === "texto" ? m.body : (FRASES_CLIENTE as Record<string, { es: string; en: string }>)[m.kind]?.[es ? "es" : "en"]) ?? "", chev: false, compact: true })) });
     if (vivo && escr) {
       B.push({ type: "group", k: E2(`ESCRIBIRLE AL CLIENTE · LE LLEGA EN LA APP · ${x.mensajes} ${x.mensajes === 1 ? "ENVIADO" : "ENVIADOS"}`, `MESSAGE THE CUSTOMER · THEY GET IT IN THE APP · ${x.mensajes} SENT`) });
       B.push({ type: "chips", items: FRASE(es).map(([k, a]) => ({ l: a, v: escr === k ? "selected" : "filter", onClick: () => setEscr(k) })) });
