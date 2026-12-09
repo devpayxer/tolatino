@@ -43,6 +43,8 @@ Lo menor que una revisión caza y no bloquea la apertura (decisión BG): sin lí
   una dirección en el servidor de TOLATINO_URL; si es una IP (o localhost), Cloudflare contesta y «Probar» dice «sirve» o un error de la zona que no
   explica que el sitio no está detrás de Cloudflare. Camino: si `servidoresDelBorde()` es una IP o localhost, decir «el sitio no está en un dominio
   de Cloudflare» (ES/EN) antes de llamar. En producción TOLATINO_URL es tolatino.com: no pasa.
+- **conf3 · «La foto es de un negocio tuyo» compara el sha256 exacto:** cambia con el reintento de la subida (WebKit) y con el navegador; una huella perceptual la haría firme.
+- **conf3 · La pasarela de mentira de Mandao (`pruebas/lib/mandao-prueba.cjs`) aún no usa `completarPasarela`.**
 - **inest1 · Monedas: quien pierde la última unidad sigue viendo «Canjear»** (9 dic): la lista vive en el estado local y `router.refresh` no la
   rehace; debería pasar a «Agotado este mes». El servidor ya lo rechaza con la razón clara (com5g).
 - **inest1 · `pat002.cjs:273` cuenta devoluciones sin filtrar por `kind`** (la misma clase que din9v2): puede chocar con otra prueba que deje un id igual.
