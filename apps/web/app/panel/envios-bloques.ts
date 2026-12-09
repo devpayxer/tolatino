@@ -188,7 +188,8 @@ export function bloquesPedidoIndep(a: { E2: Tr; p: BusquedaPedido; confirmaCance
       { type: "group", k: E2("QUÉ QUIERES HACER", "WHAT DO YOU WANT TO DO"), first: true }, { type: "rows", items: [
         { icon: "truck", t: E2("Lo entrego yo", "I'll deliver it"), s: E2("Lo llevas tú o alguien de tu equipo.", "You or someone on your team takes it."), chev: true, onClick: a.entregoYo ?? noop },
         { icon: "store", t: E2("Cambiarlo a recoger", "Change it to pickup"), s: E2("El cliente lo recoge en tu local. Se le avisa.", "The customer picks it up at your place. They are told."), chev: true, onClick: a.aRecoger ?? noop },
-        { icon: "close", t: E2("Cancelar el pedido", "Cancel the order"), s: E2("Se le devuelve todo al cliente.", "The customer is refunded in full."), chev: true, onClick: a.cancelar ?? noop }] });
+        { icon: "close", t: E2("Cancelar el pedido", "Cancel the order"), s: E2("Se le devuelve todo al cliente.", "The customer is refunded in full."), chev: true, onClick: a.cancelar ?? noop },
+        { icon: "clock", t: E2("Volver a buscar", "Search again"), s: E2("Se ofrece otra vez a los independientes cercanos. Hay un tope de veces.", "It is offered again to nearby independent drivers. There is a limit on tries."), chev: true, onClick: a.reintentar ?? noop }] });
     if (a.confirmaCancelar) B.push({ type: "note", tone: "warn", icon: "warning", t: E2("Se cancela el pedido y se le devuelve todo al cliente, con la propina.", "The order is cancelled and the customer is refunded in full, tip included.") },
       { type: "acts", items: [{ l: E2("Sí, cancelar y devolver todo", "Yes, cancel and refund in full"), v: "danger", onClick: a.confirmar ?? noop }, { l: E2("No, volver", "No, go back"), v: "secondary", onClick: a.no ?? noop }] });
   }

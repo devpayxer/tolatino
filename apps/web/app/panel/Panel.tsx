@@ -31,6 +31,7 @@ import { fiestaDetalle, hoyFiestas, type FiesPanel } from "./FiestasReservas";
 import { evpAjustes, evpDetalle, hoyEvp, type EvpData } from "./EventoPrivado";
 import { hoyViajes, salidaDetalle, viajeDetalle, type ViajesP } from "./ViajesPanel";
 import { entregaBloques, entregaMercado } from "./Entrega";
+import { enviosSeccion, envioDetalle, type EnvPanel } from "./Envios";
 import { cobrosBloques } from "./Cobros";
 import { planBloques, type PlanPanel } from "./Plan";
 import { MetodoPago } from "../(app)/pago/MetodoPago";
@@ -85,7 +86,7 @@ const Icon = UI.Icon as ComponentType<any>;
 const Button = UI.Button as ComponentType<any>;
 const MONO = "'JetBrains Mono',monospace";
 
-export type Ruta = { sec: "pag" | "hoy" | "cli" | "msg" | "mod" | "dlv" | "mas" | "pay" | "evt" | "cpa"; sub: string | null; det: string | null };
+export type Ruta = { sec: "pag" | "hoy" | "cli" | "msg" | "mod" | "dlv" | "mas" | "pay" | "evt" | "cpa" | "env"; sub: string | null; det: string | null };
 type Bi = [string, string];
 /* Apartados de Tu página (PARTS del prototipo). Solo los que ya existen: los demás llegan en sus fases (LAUNCH-CHECKLIST). */
 export const PARTS: { k: string; icon: string; l: Bi; s: Bi }[] = [
@@ -138,10 +139,11 @@ export type Ctx = {
      a mandar lo mismo con la misma clave (como «Volver a Pro»). true = había que verificar (no se muestra el error de siempre). */
   ver: (r: unknown, luego: () => void) => boolean;
   ahora: number; // 9b-1 · el «ahora» de los tiempos relativos (lib/ahora.tsx)
+  env?: EnvPanel | null; // 9w-con · Panel › Envíos (solo con reparto.envios encendido en la ciudad)
   ped?: PedPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; nav: (href: string) => void; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null;
 };
 
-function PanelBase({ cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, ped, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts }: { cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null; d: DatosPanel; lang: "es" | "en"; ruta: Ruta; modoPruebas: boolean; compraPro: boolean; menu?: MenuPanel; ped?: PedPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[] }) {
+function PanelBase({ cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, ped, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env }: { cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null; d: DatosPanel; lang: "es" | "en"; ruta: Ruta; modoPruebas: boolean; compraPro: boolean; menu?: MenuPanel; ped?: PedPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; env?: EnvPanel | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const es = lang === "es", E2 = useCallback((a: string, b: string) => dosIdiomas(es, a, b), [es]);
   const router = useRouter(), path = usePathname(), sp = useSearchParams();
@@ -165,7 +167,7 @@ function PanelBase({ cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, 
   // pide ser del negocio y dice «Sin acceso»). ?det= y cerrar el detalle ya conservan los parámetros de la dirección.
   const soloVer = d.soloVer;
   const conEq = useCallback((h: string) => (soloVer && (h === base || h.startsWith(`${base}/`) || h.startsWith(`${base}?`)) && !/[?&]equipo=1(&|$)/.test(h) ? `${h}${h.includes("?") ? "&" : "?"}equipo=1` : h), [soloVer, base]);
-  const url = (sec: Ruta["sec"], sub?: string | null) => (sec === "hoy" ? `${base}/hoy` : sec === "cli" ? `${base}/clientes` : sec === "msg" ? `${base}/mensajes` : sec === "dlv" ? `${base}/entrega` : sec === "pay" ? `${base}/cobros${sub ? `/${sub}` : ""}` : sec === "mas" ? `${base}/mas` : sec === "cpa" ? `${base}/compa` : sec === "evt" ? `${base}/eventos` : sec === "mod" ? `${base}/vendes${sub ? `/${sub}` : ""}` : sub ? `${base}/pagina/${sub}` : base);
+  const url = (sec: Ruta["sec"], sub?: string | null) => (sec === "hoy" ? `${base}/hoy` : sec === "cli" ? `${base}/clientes` : sec === "msg" ? `${base}/mensajes` : sec === "dlv" ? `${base}/entrega` : sec === "env" ? `${base}/envios${sub ? `/${sub}` : ""}` : sec === "pay" ? `${base}/cobros${sub ? `/${sub}` : ""}` : sec === "mas" ? `${base}/mas` : sec === "cpa" ? `${base}/compa` : sec === "evt" ? `${base}/eventos` : sec === "mod" ? `${base}/vendes${sub ? `/${sub}` : ""}` : sub ? `${base}/pagina/${sub}` : base);
   const go = useCallback((sec: Ruta["sec"], sub?: string | null) => {
     setForms({}); setUi({ dayOpen: -1, gSel: -1, sheet: null });
     router.push(conEq(url(sec, sub ?? null)));
@@ -205,7 +207,7 @@ function PanelBase({ cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, 
   const avisoRef = useCallback((el: HTMLDivElement | null) => { if (!el || typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver(() => setAvisoH(el.offsetHeight)); ro.observe(el); }, []);
   // 8c · «Avisos del panel en este teléfono» (Más › Tus apps).
   const tel = useEsteTelefono(es, toast);
-  const ctx: Ctx = { ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro, ver: VP.pide, menu, ped, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, nav, cpa, cpaAuto, tel };
+  const ctx: Ctx = { ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro, ver: VP.pide, menu, ped, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, nav, cpa, cpaAuto, tel };
 
   // Secciones → bloques. El editor activo (si hay) pone «Guardar» (acts en escritorio, barra fija en el teléfono).
   const S = useMemo(() => secciones(ctx), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -311,6 +313,7 @@ function PanelBase({ cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, 
                   {msgs ? navIt(sec === "msg", "chat", msj?.n ? E2(`Mensajes · ${msj.n}`, `Messages · ${msj.n}`) : E2("Mensajes", "Messages"), () => go("msg")) : null}
                   {vende ? navIt(sec === "mod", "grid", E2("Lo que vendes", "What you sell"), () => go("mod")) : null}
                   {entrega ? navIt(sec === "dlv", "truck", E2("Entrega", "Delivery"), () => go("dlv")) : null}
+                  {env ? navIt(sec === "env", "bag", E2("Envíos", "Shipments"), () => go("env")) : null}
                   {evts ? navIt(sec === "evt", "ticket", E2("Eventos", "Events"), () => go("evt")) : null}
                   {cobra ? navIt(sec === "pay", "card", E2("Cobros y plan", "Payouts and plan"), () => go("pay", d.cat === "NEG-FOOD" ? null : "plan")) : null}
                 </div>
@@ -363,7 +366,7 @@ function PanelBase({ cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, 
         </div>
       ) : !desk && mnav.length > 1 ? (
         <div style={{ position: "sticky", bottom: 0, zIndex: 40, background: "rgba(247,246,243,.96)", backdropFilter: "blur(14px)", borderTop: "1px solid rgba(11,14,18,.08)", padding: "8px 8px 14px", display: "grid", gridTemplateColumns: `repeat(${mnav.length},minmax(0,1fr))` }}>
-          {mnav.map((n) => { const on = n.k === sec || (n.k === "mas" && ["mod", "dlv", "pay", "evt", "cpa"].includes(sec) && !mtabs.has(sec)); return (
+          {mnav.map((n) => { const on = n.k === sec || (n.k === "mas" && ["mod", "dlv", "env", "pay", "evt", "cpa"].includes(sec) && !mtabs.has(sec)); return (
             <div key={n.k} role="link" onClick={() => go(n.k as Ruta["sec"])} {...tec(() => go(n.k as Ruta["sec"]))} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: "6px 0", cursor: "pointer", color: on ? "var(--tl-ink)" : "rgba(11,14,18,.6)" }}>
               <Icon name={n.icon} size={21} color={on ? "var(--tl-ink)" : "rgba(11,14,18,.6)"} /><span style={{ font: "700 10.5px Manrope,sans-serif" }}>{n.l}</span>
             </div>); })}
@@ -431,6 +434,7 @@ function secciones(c: Ctx): Sec {
   if (c.ruta.sec === "hoy") return { blocks: hoy(c), ed: null };
   if (c.ruta.sec === "msg") return mensajesBloques(c);
   if (c.ruta.sec === "cli") return { blocks: c.citas?.lista ? clientesCitas(c) : c.rsv?.lista ? clientesMesas(c) : clientesBloques(c), ed: null };
+  if (c.ruta.sec === "env") return enviosSeccion(c);
   if (c.ruta.sec === "dlv") return c.d.cat === "NEG-MERC" ? entregaMercado(c) : entregaBloques(c);
   if (c.ruta.sec === "pay") {
     // C-002 · Patrocinio: tercera pestaña de Cobros y plan (también se entra desde Tu página).
@@ -477,6 +481,7 @@ function secciones(c: Ctx): Sec {
 
 function detalle(c: Ctx): Sec | null {
   const id = c.ruta.det ?? "";
+  if (id.startsWith("env:")) return envioDetalle(c);
   if (id.startsWith("stf:")) return equipoDetalle(c, id.slice(4));
   if (/^(item|mcat|mgrp):/.test(id)) return menuDetalle(c, id);
   if (id.startsWith("ped:")) return pedidoDetalle(c);
@@ -916,6 +921,7 @@ function masBloques(c: Ctx): Bloque[] {
     { type: "rows", items: [
       ...(vende ? [{ icon: "grid", t: E2("Lo que vendes", "What you sell"), onClick: () => c.go("mod") }] : []),
       ...(entrega ? [{ icon: "truck", t: E2("Entrega", "Delivery"), onClick: () => c.go("dlv") }] : []),
+      ...(c.env ? [{ icon: "bag", t: E2("Envíos", "Shipments"), onClick: () => c.go("env") }] : []),
       ...(d.evtAplica && (d.kind === "owner" || d.partes.includes("all") || d.partes.includes("evt")) ? [{ icon: "ticket", t: E2("Eventos", "Events"), s: E2("Publica eventos: To’Latino los revisa antes de que salgan.", "Publish events: To’Latino reviews them before they go live."), onClick: () => c.go("evt") }] : []),
       ...(d.kind === "owner" || d.partes.includes("all") || d.partes.includes("pay") ? [{ icon: "card", t: E2("Cobros y plan", "Payouts and plan"), onClick: () => c.go("pay", d.cat === "NEG-FOOD" ? null : "plan") }] : []),
       // 7e · El Compa (DASH-COMPA, en Más como el prototipo): para todo miembro.

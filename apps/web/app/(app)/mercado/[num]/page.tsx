@@ -6,6 +6,7 @@ import { vistaMercado } from "@/lib/mercado";
 import { pasarela } from "@/lib/pagos/pasarela";
 import { clienteVeRuta } from "@/lib/ruta";
 import { llamadaDisponiblePedido } from "@/lib/llamada";
+import { hiloDelCliente } from "@/lib/chat-cliente";
 import { MercadoEstado } from "./MercadoEstado";
 import { llave } from "@/lib/llaves-proveedores";
 
@@ -24,5 +25,6 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   const ruta = v.modo === "delivery" && v.st === "confirmed" && !!v.reparto?.rep ? await clienteVeRuta(u.id, num) : false;
   // 9w-12p1 · «Llamar al repartidor» (número oculto): solo si el servidor deja llamar en este pedido (entrega activa, interruptor, tope).
   const llamarRep = v.modo === "delivery" && v.st === "confirmed" && !!v.reparto?.rep ? (await llamadaDisponiblePedido(u.id, num)).includes("driver") : false;
-  return <MercadoEstado v={v} es={lang === "es"} ruta={ruta} llamarRep={llamarRep} pago={!v.local && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY") } : null} />;
+  const chatRep = v.modo === "delivery" && v.st === "confirmed" && !!v.reparto?.rep && (await hiloDelCliente(u.id, num)) ? (v.reparto.rep.nombre ?? "") : null; // 9w-con · chat (reparto.chat_cliente)
+  return <MercadoEstado v={v} es={lang === "es"} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} pago={!v.local && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY") } : null} />;
 }

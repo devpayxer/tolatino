@@ -25,14 +25,16 @@ necesitan: a ellos los invita su negocio.
 ## Cómo se usa
 1. Abre **Perfil › Documentos**. Arriba, si algo falta, ves una nota: «Falta tu licencia de conducir aprobada y vigente», «Tu seguro no está al día:
    súbelo para volver a recibir», «Falta el registro del vehículo aprobado y vigente» o «Falta tu verificación de antecedentes».
-2. Para **subir o cambiar un papel**, toca **Escribir a soporte**: una persona del equipo lo recibe y lo revisa. Toma la foto con buena luz, sin
-   reflejos y con el documento completo (las dos caras o todas las páginas).
+2. Para **subir o cambiar un papel**, toca su fila y **Subir uno nuevo**: elige o toma la foto (JPG, PNG o WebP) o un PDF de hasta 10 MB, escribe la
+   fecha de vencimiento que dice el documento (año-mes-día, una fecha que todavía no pasó) y toca **Subir documento**. Pasa a **En revisión** y te
+   avisamos del resultado. **Ver mi documento** abre un enlace que dura 5 minutos y solo sirve en tu cuenta. Toma la foto con buena luz, sin reflejos y
+   con el documento completo (las dos caras o todas las páginas).
 3. Cuando lo aprueban, la fila pasa a **Aprobado** y el estado de tu cuenta se pone al día solo.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Un documento está por vencer | A los **30, 7 y 1 día** te llega un aviso con la fecha. Escribe a soporte para subir el nuevo antes de que venza. |
+| Un documento está por vencer | A los **30, 7 y 1 día** te llega un aviso con la fecha. Sube el nuevo antes de que venza. |
 | Un documento venció | Te avisamos el mismo día. Tu estado pasa a **En pausa** y no recibes ofertas hasta que el nuevo esté aprobado. |
 | Subes un documento nuevo del mismo tipo | El anterior queda reemplazado cuando aprueban el nuevo. Mientras tanto sigue valiendo el anterior si no ha vencido. |
 | Te rechazan un documento | Ves el motivo en la fila. Sube otro y vuelve a revisarse. |
@@ -44,7 +46,7 @@ necesitan: a ellos los invita su negocio.
 | Un documento queda reemplazado, rechazado o vencido, o cierras la cuenta | El archivo se borra del almacenamiento a los 90 días; queda solo el tipo y la fecha. |
 
 ## Preguntas frecuentes
-**¿Dónde subo mi licencia?** Hoy, escribiendo a soporte desde Documentos: una persona la recibe y la revisa.
+**¿Dónde subo mi licencia?** En Perfil › Documentos, toca la licencia y **Subir documento**: una persona del equipo la recibe y la revisa.
 
 **¿Los repartidores de un negocio necesitan estos papeles?** No. Solo quien reparte como independiente de To'Latino.
 
@@ -57,6 +59,17 @@ decide en el equipo de Confianza y a ti se te manda tu copia si hay una decisió
 **¿Por qué estoy «En pausa»?** Porque un documento venció o dejó de valer. Documentos te dice cuál. Al aprobarse el nuevo, vuelves a **Activo** solo.
 
 **¿Puedo ver el motivo de un rechazo?** Sí, está en la fila del documento.
+
+## El alta paso a paso (cuando tu ciudad la tiene encendida)
+Si quien reparte aún no tiene su alta, en **Inicio** ve **Reparte como independiente** con **cinco pasos**: 1. licencia, 2. seguro, 3. registro, 4. verificación
+de antecedentes y 5. cuenta de pagos. **Empezar** pide tu nombre en la app (de 2 a 40 letras) y cómo repartes (a pie, bici, moto, auto o camioneta; con motor,
+también marca, modelo, año desde 1980, color y placa; la placa no la ve quien recibe). Guardar el vehículo crea tu perfil; mirar la lista no crea nada.
+- **Antecedentes:** primero se lee el **aviso**, que sale solo en su pantalla; después, en otra pantalla, tocas **Autorizo y seguir** (queda con la versión del
+  aviso y la fecha) y te llevamos a la página del servicio. La verificación se pide con tus documentos aprobados y tu cuenta de pagos lista: si no, la
+  pantalla lo dice («Primero necesitamos tus documentos aprobados.»).
+- **Cuenta de pagos:** **Conectar con Stripe** te lleva a su página; To'Latino no ve tu banco ni tu SSN. **Impuestos** (en Perfil) explica qué recibes y qué te toca.
+- **Unirme a un negocio** (con el código que te dio) sigue ahí, con **ahora no** en el alta. Si el interruptor de tu ciudad está apagado, no ves nada de esto y
+  el servidor no deja subir papeles: «Esto todavía no está disponible en tu ciudad.»
 
 ## English
 
@@ -84,14 +97,16 @@ their business invites them.
 1. Open **Profile › Documents**. At the top, if something is missing, you see a note: "Your driver's license is missing, not approved or expired",
    "Your insurance is not up to date: upload it to receive orders again", "Your vehicle registration is missing, not approved or expired" or "Your
    background check is missing".
-2. To **upload or change a paper**, tap **Write to support**: a team member receives it and reviews it. Take the photo in good light, without glare and
+2. To **upload or change a paper**, tap its row and **Upload a new one**: choose or take the photo (JPG, PNG or WebP) or a PDF up to 10 MB, type the
+   expiration date printed on the document (year-month-day, a date that has not passed yet) and tap **Upload document**. It goes to **In review** and we let
+   you know the result. **See my document** opens a link that lasts 5 minutes and only works in your account. Take the photo in good light, without glare and
    with the whole document (both sides or every page).
 3. When it is approved, the row becomes **Approved** and your account status updates by itself.
 
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| A document is about to expire | At **30, 7 and 1 day** you get a notice with the date. Write to support to upload the new one before it expires. |
+| A document is about to expire | At **30, 7 and 1 day** you get a notice with the date. Upload the new one before it expires. |
 | A document expired | We tell you the same day. Your status becomes **Paused** and you receive no offers until the new one is approved. |
 | You upload a new document of the same type | The old one is replaced when the new one is approved. Meanwhile the old one keeps counting if it has not expired. |
 | A document is rejected | You see the reason in the row. Upload another and it is reviewed again. |
@@ -103,7 +118,7 @@ their business invites them.
 | A document is replaced, rejected or expired, or you close the account | The file is deleted from storage after 90 days; only the type and date remain. |
 
 ### FAQ
-**Where do I upload my license?** Today, by writing to support from Documents: a person receives and reviews it.
+**Where do I upload my license?** In Profile › Documents, tap the license and **Upload document**: a team member receives and reviews it.
 
 **Do a business's drivers need these papers?** No. Only people who deliver as independents for To'Latino.
 
@@ -114,3 +129,15 @@ their business invites them.
 **Why am I "Paused"?** Because a document expired or stopped being valid. Documents tells you which one. When the new one is approved you go back to **Active** by itself.
 
 **Can I see why a document was rejected?** Yes, it is in the document's row.
+
+### The sign-up step by step (when your city has it on)
+If you have not started yet, **Home** shows **Deliver as an independent** with **five steps**: 1. license, 2. insurance, 3. registration, 4. background check
+and 5. payout account. **Start** asks for your name in the app (2 to 40 characters) and how you deliver (on foot, bike, motorbike, car or van; with an
+engine, also make, model, year from 1980, color and plate; the plate is not shown to the person receiving). Saving the vehicle creates your profile; just
+looking at the list creates nothing.
+- **Background check:** first you read the **notice**, which appears alone on its own screen; then, on another screen, you tap **I authorize and continue** (it is
+  saved with the notice version and the date) and we take you to the service's page. The check is requested with your documents approved and your payout
+  account ready: if not, the screen says so ("First we need your documents approved.").
+- **Payout account:** **Connect with Stripe** takes you to its page; To'Latino sees neither your bank nor your SSN. **Taxes** (in Profile) explains what you receive and what is up to you.
+- **Join a business** (with the code you were given) is still there, as **Not now** in the sign-up. If your city's switch is off, you see none of this and the
+  server does not accept papers: "This is not available in your city yet."

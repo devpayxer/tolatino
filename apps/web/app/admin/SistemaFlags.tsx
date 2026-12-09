@@ -17,6 +17,7 @@ const REPARTO = (E2: (a: string, b: string) => string): Record<string, { t: stri
   "reparto.independientes": { t: E2("Repartidores independientes", "Independent drivers"), n: E2("El alta del independiente: documentos, antecedentes y banco.", "The independent sign-up: documents, background check and bank.") },
   "reparto.envios": { t: E2("Envíos de los negocios", "Business shipments"), n: E2("Llevar, recoger e ida y vuelta desde el panel.", "Deliver, pick up and round trips from the dashboard.") },
   "reparto.mandao": { t: E2("Mandao", "Mandao"), n: E2("Mandar algo de persona a persona.", "Send something person to person.") },
+  "reparto.chat_cliente": { t: E2("Chat del cliente con su repartidor", "Customer chat with their driver"), n: E2("El cliente le escribe a su repartidor, con la entrega activa.", "The customer writes to their driver while the delivery is active.") },
   "reparto.llamada_oculta": { t: E2("Llamada con número oculto", "Hidden-number call"), n: E2("Llamar al repartidor o a la otra persona sin ver su número.", "Call the driver or the other person without seeing their number.") },
 });
 export function SistemaFlags({ flags, ciudades, l, editar }: { flags: FlagAdm[]; ciudades: CiudadFlag[]; l: L; editar: boolean }) {

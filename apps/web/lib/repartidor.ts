@@ -161,6 +161,7 @@ export type EntregaRep = {
   stage: string; status: string; listo: string | null; llega: string | null; llegue: boolean; at: string; empezo: boolean;
   // 9n · Lo que pide el negocio: código de recogida (que el negocio te dice) y prueba de entrega (foto o el código que te dice el cliente).
   pideRecogida: boolean; recogido: boolean; pidePrueba: boolean; codigoAgotado: boolean; mensajes: number; foto: boolean;
+  delCliente: { kind: string; body: string | null }[]; // 9w-con · lo que el cliente le escribió (llave de frase o texto), lo más nuevo primero
 };
 const ESTADO_SQL = repartoSql("o"); // 9n · el pedido de comida y el envío del mercado
 /* Las entregas de hoy del repartidor: activas primero (con lo necesario para entregar) y las terminadas de hoy. */
@@ -168,12 +169,13 @@ export async function misEntregas(userId: string, numero?: string): Promise<Entr
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const r = await db().query<{ number: string; bid: string; bname: string; baddr: string | null; btel: string | null; first_name: string | null; last_name: string | null; det: Record<string, any>;
     total_cents: number; tip_cents: number; pay_mode: string; stage: string | null; status: string; listo: string | null; at: string; llegue: boolean; empezo: boolean; lineas: { q: number; name: Bi; lb: number | string | null }[];
-    mercado: boolean; franja: string | null; pide_rec: boolean; recogido: boolean; pide_prueba: boolean; agotado: boolean; mensajes: number; foto: boolean }>(
+    mercado: boolean; franja: string | null; pide_rec: boolean; recogido: boolean; pide_prueba: boolean; agotado: boolean; mensajes: number; foto: boolean; del_cliente: { kind: string; body: string | null }[] }>(
     `select o.number, b.id as bid, b.name as bname, b.address as baddr, b.phone as btel, u.first_name, u.last_name, o.details as det, o.total_cents, o.tip_cents, o.pay_mode, o.stage, o.status,
             coalesce(ds.pickup_code, false) as pide_rec, dc.recogido_at is not null as recogido, (coalesce(ds.proof, false) or o.kind = 'market_order') as pide_prueba,
             coalesce(dc.intentos, 0) >= ${cfgSql("entrega_codigo_intentos")} as agotado, o.kind = 'market_order' as mercado,
             case when o.kind = 'market_order' then to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') end as franja,
-            (select count(*)::int from delivery_messages m where m.operation_id = o.id) as mensajes,
+            (select count(*)::int from delivery_messages m where m.operation_id = o.id and m.sender = 'driver') as mensajes,
+            (select coalesce(json_agg(json_build_object('kind', k.kind, 'body', k.body) order by k.id), '[]') from (select kind, body, id from delivery_messages where operation_id = o.id and sender = 'client' order by id desc limit 5) k) as del_cliente,
             exists (select 1 from delivery_proofs p where p.operation_id = o.id and p.kind = 'foto') as foto,
             to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as listo, to_char(coalesce(o.done_at, o.confirmed_at, o.sent_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
             exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'driver_arrived') as llegue,
@@ -195,6 +197,7 @@ export async function misEntregas(userId: string, numero?: string): Promise<Entr
       stage: x.stage ?? "accepted", status: x.status, listo: h(x.listo), llega: win ?? (eta ? `${h(`${Math.floor(eta.d1 / 60)}:${eta.d1 % 60}`)}–${h(`${Math.floor(eta.d2 / 60)}:${eta.d2 % 60}`)}` : null),
       llegue: x.llegue, at: x.at, empezo: x.empezo,
       pideRecogida: x.pide_rec, recogido: x.recogido, pidePrueba: x.pide_prueba, codigoAgotado: x.agotado, mensajes: x.mensajes, foto: x.foto,
+      delCliente: x.del_cliente,
     };
   });
 }

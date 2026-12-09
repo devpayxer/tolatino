@@ -282,6 +282,45 @@ export async function misPapeles(userId: string): Promise<MisPapeles | null> {
   };
 }
 
+/* 9w-con · El alta del independiente, primera vez (plan §6.1 y §6.4): ¿el interruptor «reparto.independientes» está encendido en su ciudad? (la base decide, apagado de fábrica) */
+export async function altaEncendida(ciudadId: string | null): Promise<boolean> {
+  if (!ciudadId) return false;
+  return (await db().query<{ on: boolean }>(`select flag_en_ciudad('reparto.independientes', $1) as on`, [ciudadId])).rows[0]?.on === true;
+}
+/* Empezar el alta: crea (o actualiza) su perfil de repartidor con su nombre corto y su vehículo, con los mismos límites de la base (driver_profiles). Sin el
+   interruptor de su ciudad no crea nada. Nunca toca un perfil que ya reparte: si existe, solo cambia el nombre y el vehículo. La base pone el estado «ninguno». */
+export type VehiculoAlta = { nombre: unknown; tipo: unknown; marca?: unknown; modelo?: unknown; anio?: unknown; color?: unknown; placa?: unknown; bolsa?: unknown };
+export async function empezarAlta(userId: string, ciudadId: string, v: VehiculoAlta): Promise<{ ok: true } | No> {
+  if (!UUID.test(userId) || typeof ciudadId !== "string") return no("No encontramos tu perfil de repartidor.", "We could not find your driver profile.");
+  const t = (x: unknown, max: number) => typeof x === "string" ? x.replace(/\s+/g, " ").trim().slice(0, max) : "";
+  const nombre = t(v.nombre, 40);
+  if (nombre.length < 2) return no("Escribe tu nombre (de 2 a 40 letras).", "Write your name (2 to 40 characters).");
+  if (typeof v.tipo !== "string" || !["pie", "bici", "moto", "auto", "camioneta"].includes(v.tipo)) return no("Elige cómo repartes.", "Choose how you deliver.");
+  const motor = v.tipo === "moto" || v.tipo === "auto" || v.tipo === "camioneta";
+  const anioT = t(v.anio, 4), anio = motor && /^\d{4}$/.test(anioT) ? Number(anioT) : null;
+  if (motor && anioT !== "" && (anio == null || anio < 1980 || anio > 2100)) return no("El año del vehículo es de 1980 en adelante.", "The vehicle year is 1980 or later.");
+  if (!(await altaEncendida(ciudadId))) return no("Esto todavía no está disponible en tu ciudad.", "This is not available in your city yet.");
+  const m = (x: unknown, n: number) => motor ? (t(x, n) || null) : null;
+  try {
+    // Cambiar de vehículo (tipo, marca, modelo, año o placa) invalida el seguro y el registro de ESE vehículo: pasan a «replaced» (como cuando sube uno nuevo; nada se
+    // borra) y piden los del vehículo nuevo. La licencia es de la persona y sigue. Mientras no estén aprobados, driver_indep_requisitos no la deja recibir viajes.
+    const marca = m(v.marca, 30), modelo = m(v.modelo, 30), placa = motor ? (t(v.placa, 12).toUpperCase() || null) : null;
+    await db().query(
+      `update driver_documents set status = 'replaced' where user_id = $1::uuid and kind in ('insurance', 'registration') and status in ('approved', 'pending')
+         and exists (select 1 from driver_profiles p where p.user_id = $1::uuid and (p.vehicle_kind, p.vehicle_make, p.vehicle_model, p.vehicle_year, p.vehicle_plate) is distinct from ($2, $3::text, $4::text, $5::int, $6::text))`,
+      [userId, v.tipo, marca, modelo, anio, placa]);
+    await db().query(
+      `insert into driver_profiles (user_id, city_id, display_name, vehicle_kind, vehicle_make, vehicle_model, vehicle_year, vehicle_color, vehicle_plate, thermal_bag)
+       values ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       on conflict (user_id) do update set display_name = excluded.display_name, vehicle_kind = excluded.vehicle_kind, vehicle_make = excluded.vehicle_make, vehicle_model = excluded.vehicle_model,
+         vehicle_year = excluded.vehicle_year, vehicle_color = excluded.vehicle_color, vehicle_plate = excluded.vehicle_plate, thermal_bag = excluded.thermal_bag`,
+      [userId, ciudadId, nombre, v.tipo, m(v.marca, 30), m(v.modelo, 30), anio, m(v.color, 20), motor ? (t(v.placa, 12).toUpperCase() || null) : null, v.bolsa === true]);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, msg: enPalabras(e) };
+  }
+}
+
 /* ════════════════════ Antecedentes ════════════════════ */
 /* El aviso vigente (la pantalla que SOLO dice eso, ES/EN), con su versión: el consentimiento se ata a ella. */
 export async function avisoAntecedentes(): Promise<{ version: string; texto: Bi } | null> {
@@ -323,6 +362,17 @@ export async function pedirAntecedentes(userId: string, consentimiento: unknown)
     await db().query(`select antecedentes_cancelar($1::bigint)`, [id]).catch(() => undefined);
     return no("No pudimos abrir la verificación. Intenta otra vez.", "We could not start the check. Try again.");
   }
+}
+
+/* 9w-con · «Seguir en la página del servicio»: la verificación PROPIA que quedó por completar («invited»). El proveedor devuelve la misma página para la misma llave
+   (bgc-<verificación>), así que no se guarda ninguna dirección: se vuelve a pedir. Solo la dueña; sin una verificación por completar, no hay enlace. */
+export async function enlaceAntecedentes(userId: string): Promise<{ ok: true; url: string } | No> {
+  if (!UUID.test(userId)) return no("No encontramos tu perfil de repartidor.", "We could not find your driver profile.");
+  if (P.modoAntecedentes() === "apagado") return no("La verificación todavía no está disponible.", "The background check is not available yet.");
+  const c = (await db().query<{ id: string }>(`select c.id::text from driver_background_checks c where user_id = $1::uuid and status = 'invited' order by c.id desc limit 1`, [userId])).rows[0];
+  if (!c) return no("No tienes una verificación por completar.", "You have no check waiting to be completed.");
+  try { return { ok: true, url: (await P.crearInvitacion(`bgc-${c.id}`)).url }; }
+  catch { return no("No pudimos abrir la verificación. Intenta otra vez.", "We could not open the check. Try again."); }
 }
 
 /* El webhook del proveedor (app/api/repartidor/antecedentes/webhook): la firma ANTES de leer el JSON; del evento, la lista blanca de leerEvento. Una vez

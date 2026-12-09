@@ -29751,7 +29751,11 @@ const guardianes = {
       if (f !== L && f !== PR && /\bcrearInvitacion\(/.test(t)) falla(G, f, 0, "solo pedirAntecedentes pide al proveedor (crearInvitacion)");
       for (const m of t.matchAll(/insert into driver_background_consents \([^)]*accepted_at/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "la fecha del consentimiento la pone la base, no el código");
     }
-    if ((l.match(/\bP\.crearInvitacion\(/g) ?? []).length !== 1) falla(G, L, 0, "un solo lugar pide al proveedor (pedirAntecedentes)");
+    // 9 dic (9w-con) · Dos lugares, y el segundo (enlaceAntecedentes) solo VUELVE A PEDIR la misma página (misma llave bgc-<verificación>) de la verificación PROPIA
+    // todavía «invited»: no crea ninguna fila ni consentimiento.
+    if ((l.match(/\bP\.crearInvitacion\(/g) ?? []).length !== 2) falla(G, L, 0, "dos lugares piden al proveedor: pedirAntecedentes y enlaceAntecedentes (volver a pedir la misma página)");
+    const ee = cuerpoFn(l, "enlaceAntecedentes");
+    if (!/where user_id = \$1::uuid and status = 'invited'/.test(ee) || /insert into/.test(ee) || !/crearInvitacion\(`bgc-\$\{c\.id\}`\)/.test(ee)) falla(G, L, 0, "enlaceAntecedentes: solo la verificación propia «invited», la misma llave bgc-<id>, sin insertar nada");
   },
 
   /* 4 dic (9w-5) · adversaEnDosPasos: la decisión adversa por antecedentes va en DOS pasos (FCRA): el aviso previo (con la copia del reporte y el resumen
@@ -31871,6 +31875,84 @@ const guardianes = {
       const i = c.search(/if \(!\(await dentroDelTope\("ruta_pos", u\.id, TOPE_PUNTO\)\)\) return MUCHOS;/), j = c.indexOf(`${escribe}(`);
       if (i < 0 || j < 0 || i > j) falla(G, AC, 0, `${fn}: el tope por persona (dentroDelTope «ruta_pos») antes de escribir (${escribe})`);
     }
+  },
+
+  /* 9 dic (9w-con, parte 1) · altaDetrasDelInterruptor: el alta del independiente conectada a la app (alta-bloques.ts en /repartidor) solo existe con
+     «reparto.independientes» encendido en la ciudad, y lo decide la BASE: (1) altaEncendida lee flag_en_ciudad('reparto.independientes', ciudad); (2) empezarAlta lo
+     mira ANTES de escribir driver_profiles (sin interruptor no crea ningún perfil) y su ciudad es la del servidor, nunca la que mande el teléfono; (3) la página solo
+     da altaOn con altaEncendida (o con un perfil que ya está en el alta) y la pantalla no pinta nada de alta con altaOn apagado; (4) la acción del vehículo y la de
+     «Autorizo» llaman a la lib (no escriben SQL en la acción) y la autorización pide el consentimiento ANTES de la verificación. Al revés: alrevesConAlta1. */
+  altaDetrasDelInterruptor() {
+    const G = "altaDetrasDelInterruptor", PA = "apps/web/lib/repartidor-papeles.ts", AC = "apps/web/app/repartidor/acciones.ts", PG = "apps/web/app/repartidor/page.tsx", RV = "apps/web/app/repartidor/Repartidor.tsx";
+    for (const x of [PA, AC, PG, RV]) if (!existsSync(x)) return falla(G, x, 0, "falta el archivo");
+    const pa = sinComent(PA);
+    if (!/export async function altaEncendida\([^)]*\)[^{]*\{[\s\S]*?flag_en_ciudad\('reparto\.independientes', \$1\)/.test(pa)) falla(G, PA, 0, "altaEncendida: lee flag_en_ciudad('reparto.independientes', ciudad) de la base");
+    const ea = cuerpoFn(pa, "empezarAlta"), i = ea.indexOf("altaEncendida("), j = ea.indexOf("insert into driver_profiles");
+    if (i < 0 || j < 0 || i > j) falla(G, PA, 0, "empezarAlta: altaEncendida ANTES de insert into driver_profiles (sin interruptor no se crea el perfil)");
+    const ri = ea.indexOf("set status = 'replaced' where user_id");
+    if (ri < 0 || ri > j || !/kind in \('insurance', 'registration'\)/.test(ea) || !/is distinct from/.test(ea)) falla(G, PA, 0, "empezarAlta: cambiar de vehículo deja seguro y registro «replaced» (ANTES del upsert; nada se borra)");
+    if (/ciudadId\s*=\s*String\(v\./.test(ea) || /v\.ciudad/.test(ea)) falla(G, PA, 0, "empezarAlta: la ciudad no viene del teléfono");
+    const ac = sinComent(AC), av = cuerpoFn(ac, "repAltaVehiculo");
+    if (!/const u = await quien\(\);\s*if \(!u\) return NO;/.test(av) || !/await ubicacion\(u\)/.test(av) || !/empezarAlta\(u\.id, loc\.c\.id,/.test(av) || /\.query\(/.test(av)) falla(G, AC, 0, "repAltaVehiculo: la sesión (quien), la ciudad de ubicacion(u) y empezarAlta; sin SQL en la acción");
+    const au = cuerpoFn(ac, "repAntecedentesAutorizo"), k = au.indexOf("consentirAntecedentes(u.id"), l = au.indexOf("pedirAntecedentes(u.id");
+    if (!/const u = await quien\(\);/.test(au) || k < 0 || l < 0 || k > l || /\.query\(/.test(au)) falla(G, AC, 0, "repAntecedentesAutorizo: la sesión, el consentimiento ANTES de pedir la verificación, sin SQL en la acción");
+    const pg = sinComent(PG);
+    if (!/const altaOn = await altaEncendida\(\(await ubicacion\(u\)\)\.c\.id\);/.test(pg) || !/const conAlta = altaOn \|\| \(perfil0 != null && perfil0\.estado !== "none"\);/.test(pg) || !/altaOn=\{conAlta\}/.test(pg)) falla(G, PG, 0, "page.tsx: altaOn sale de altaEncendida (la base) o de un perfil que ya está en el alta");
+    const rv = sinComent(RV);
+    if (!/const pantallaAlta = \(\): Bloque\[\] \| null => \{\s*if \(!altaOn\) return null;/.test(rv)) falla(G, RV, 0, "Repartidor.tsx: pantallaAlta empieza con «if (!altaOn) return null» (apagado, no se pinta nada del alta)");
+  },
+
+  /* 9 dic (9w-con, parte 2) · enviosDelPanelDetrasDelInterruptor: Panel › Envíos solo existe con «reparto.envios» encendido en la ciudad del negocio, y lo decide la
+     BASE. (1) enviosEncendido lee flag_en_ciudad('reparto.envios', ciudad); (2) CADA acción del panel entra por `entrar` (mismo origen, parte «dlv» del panel y el
+     interruptor) y deja su fila en la auditoría; (3) «Volver a buscar» (volverABuscar) tiene tope por envío que cuenta la base (delivery_leg_events no_driver → searching),
+     mira el interruptor de la ciudad DEL ENVÍO, comprueba que el envío es del negocio con la consulta, lo mueve el sistema por moverTramo y no toca dinero (ni capturar ni
+     cobrar ni devolver); (4) la página manda 404 si la ruta es de Envíos sin el interruptor y no pasa `env` a la pantalla. Al revés: alrevesConEnvios2. */
+  enviosDelPanelDetrasDelInterruptor() {
+    const G = "enviosDelPanelDetrasDelInterruptor", LB = "apps/web/lib/envios-buscar.ts", AC = "apps/web/app/panel/acciones-envios.ts", PG = "apps/web/app/panel/[id]/[[...r]]/page.tsx";
+    for (const x of [LB, AC, PG]) if (!existsSync(x)) return falla(G, x, 0, "falta el archivo");
+    const lb = sinComent(LB);
+    if (!/export async function enviosEncendido\([^)]*\)[^{]*\{[\s\S]*?flag_en_ciudad\('reparto\.envios', \$1\)/.test(lb)) falla(G, LB, 0, "enviosEncendido: lee flag_en_ciudad('reparto.envios', ciudad) de la base");
+    const vb = cuerpoFn(lb, "volverABuscar");
+    if (!/if \(l\.usados >= BUSCAR_DE_NUEVO_MAX\) return no\(/.test(vb) || !/from delivery_leg_events/.test(vb) || !/e\.from_status = 'no_driver' and e\.to_status = 'searching'/.test(vb)) falla(G, LB, 0, "volverABuscar: el tope por envío lo cuenta la base (delivery_leg_events no_driver → searching)");
+    if (!/flag_en_ciudad\('reparto\.envios', s\.city_id\)/.test(vb) || !/s\.business_id = \$2/.test(vb)) falla(G, LB, 0, "volverABuscar: el interruptor de la ciudad del envío y que el envío sea del negocio, en la consulta");
+    if (!/moverTramo\(\{ userId: null, papel: "system" \}, l\.leg, "searching"/.test(vb) || /capturar|cobrar|devolver|refund|stripe|payment/i.test(vb)) falla(G, LB, 0, "volverABuscar: solo mueve el tramo a «buscando» por moverTramo (sistema), sin dinero");
+    const ci = cuerpoFn(lb, "cobrosIndependientes");
+    if (!/dd\.kind = 'independent'/.test(ci)) falla(G, LB, 0, "cobrosIndependientes: solo viajes de independientes (no los fijos del negocio)");
+    const ac = sinComent(AC), en = cuerpoFn(ac, "entrar");
+    if (!/mismoOrigen\(\)/.test(en) || !/accesoPanel\(id, "dlv"\)/.test(en) || !/enviosEncendido\(/.test(en)) falla(G, AC, 0, "entrar: mismo origen, la parte «dlv» del panel y el interruptor");
+    for (const f of ["envYaListo", "envCancelar", "envVolverABuscar", "envLinkNuevo", "envLinkQuitar"]) {
+      const b = cuerpoFn(ac, f);
+      if (!/const a = await entrar\(id\); if \(!a\) return SIN_ACCESO;/.test(b) || !/await anotar\(a, "envio\./.test(b)) falla(G, AC, 0, `${f}: entra por «entrar» y deja su fila en la auditoría`);
+    }
+    const pg = sinComent(PG);
+    if (!/if \(ruta\.sec === "env" && !envOn\) notFound\(\);/.test(pg) || !/const env: EnvPanel \| null = !envOn \? null/.test(pg) || !/await enviosEncendido\(d\.city\)/.test(pg)) falla(G, PG, 0, "page.tsx: sin el interruptor, la ruta de Envíos es 404 y la pantalla no recibe `env`");
+  },
+
+  /* 9 dic (9w-con, parte 3) · chatClienteSoloSuyoYVivo: el cliente le escribe a SU repartidor (pantallas 46-47) solo con «reparto.chat_cliente» encendido y la entrega activa.
+     (1) La base: el disparador delivery_messages_cliente_vivo exige pedido «confirmed», el repartidor de ESE pedido y el interruptor de la ciudad; el CHECK ata cada llave a
+     su quien (sender) y el texto libre tiene tope de 160. (2) El servidor (lib/chat-cliente.ts): el hilo y el envío piden el pedido del cliente de la sesión (o.user_id = $1),
+     el envío con candado, entrega activa y tope por pedido contado SOLO de los del cliente; el texto pasa por textoClienteLimpio (sin teléfonos ni enlaces). (3) Las acciones
+     toman la persona de la sesión (yo()), nunca de lo que mande el teléfono. (4) Las páginas solo montan el chat si el hilo existe (interruptor encendido); lo del repartidor
+     (tope y «te escribió») cuenta solo sus mensajes. Al revés: alrevesConChat3. */
+  chatClienteSoloSuyoYVivo() {
+    const G = "chatClienteSoloSuyoYVivo", MG = "packages/db/migrations/0315_chat_cliente_repartidor_9wcon.sql", LB = "apps/web/lib/chat-cliente.ts", FR = "apps/web/lib/chat-cliente-frases.ts", AC = "apps/web/app/_llamada/acciones.ts",
+      PP = "apps/web/app/(app)/pedido/[num]/page.tsx", PM = "apps/web/app/(app)/mercado/[num]/page.tsx", RO = "apps/web/lib/repartidor-ofertas.ts";
+    for (const x of [MG, LB, FR, AC, PP, PM, RO]) if (!existsSync(x)) return falla(G, x, 0, "falta el archivo");
+    const mg = sinComent(MG);
+    if (!/o\.status is distinct from 'confirmed' or o\.driver_id is distinct from new\.driver_id/.test(mg) || !/flag_en_ciudad\('reparto\.chat_cliente', new\.city_id\)/.test(mg) || !/before insert on delivery_messages/.test(mg)) falla(G, MG, 0, "el disparador: pedido «confirmed», el repartidor de ese pedido y el interruptor de la ciudad, antes de insertar");
+    if (!/delivery_messages_sender_kind[\s\S]*?sender = 'driver' and kind not like[\s\S]*?sender = 'client'/.test(mg) || !/char_length\(body\) <= 160/.test(mg)) falla(G, MG, 0, "cada llave con su quien (sender) y el texto libre hasta 160");
+    if (!/\('reparto\.chat_cliente', false,/.test(mg)) falla(G, MG, 0, "reparto.chat_cliente nace apagado");
+    const fr = sinComent(FR);
+    if (!/CHAT_CLIENTE_MAX = 160/.test(fr) || !/\.slice\(0, CHAT_CLIENTE_MAX\)/.test(fr) || !/@\|https\?:/.test(fr)) falla(G, FR, 0, "textoClienteLimpio: hasta 160 y sin teléfonos ni enlaces");
+    const lb = sinComent(LB), hi = cuerpoFn(lb, "hiloDelCliente"), es = cuerpoFn(lb, "escribirAlRepartidor");
+    if (!/o\.user_id = \$1::uuid/.test(hi) || !/flag_en_ciudad\('reparto\.chat_cliente'/.test(hi)) falla(G, LB, 0, "hiloDelCliente: solo el pedido del cliente de la sesión y con el interruptor");
+    if (!/o\.user_id = \$1::uuid/.test(es) || !/o\.status = 'confirmed' and o\.driver_id is not null for update of o/.test(es) || !/sender = 'client'`, \[o\.id\]/.test(es) || !/if \(n >= max\) return no\(/.test(es) || !/textoClienteLimpio\(texto\)/.test(es) || !/, 'client'\)`/.test(es)) falla(G, LB, 0, "escribirAlRepartidor: pedido del cliente, entrega activa con candado, tope contado solo de los del cliente, texto limpio, sender 'client'");
+    const ac = sinComent(AC);
+    for (const [f, ll] of [["chatHilo", "hiloDelCliente(u.id, String("], ["chatEscribir", "escribirAlRepartidor(u.id, String("]]) { const b = cuerpoFn(ac, f); if (!/mismoOrigen\(\)/.test(b) || !/const u = await yo\(\);/.test(b) || !b.includes(ll)) falla(G, AC, 0, `${f}: mismo origen y la persona de la sesión (yo())`); }
+    for (const x of [PP, PM]) if (!/await hiloDelCliente\(u\.id, num\)/.test(sinComent(x)) || !/chatRep=\{chatRep\}/.test(sinComent(x))) falla(G, x, 0, "la página monta el chat solo si hiloDelCliente (interruptor encendido) lo da");
+    if (/mensajesDelCliente/.test(lb)) falla(G, LB, 0, "mensajesDelCliente: exportada sin comprobar quién pide y sin uso; no va");
+    const ro = sinComent(RO);
+    if (!/from delivery_messages where operation_id = \$1::bigint and sender = 'driver'`, \[o\.id\]/.test(ro) || !/and sender = 'driver' order by at/.test(ro)) falla(G, RO, 0, "los mensajes del repartidor (tope y «te escribió») cuentan solo los suyos");
   },
 
   /* 5 dic (9w-12k3; auditoría de 9w, B-2, plan §3.8) · repartidorSeNiegaARecoger: el repartidor que ya llegó a la recogida puede negarse a llevar algo prohibido o

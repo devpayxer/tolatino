@@ -11,6 +11,7 @@ import { guardarCarrito } from "../../n/[id]/MenuCliente";
 import { lineasDelPedido } from "./acciones";
 import { MapaVivo } from "@/app/_ruta/MapaVivo";
 import { LlamarRepartidor } from "@/app/_llamada/LlamarRepartidor";
+import { ContactoRepartidor } from "@/app/_llamada/ContactoRepartidor";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { usd } from "@/lib/dinero-comun";
 
@@ -23,7 +24,7 @@ const ETAPAS = ["sent", "accepted", "preparing", "ready", "picked_up"];
 // Delivery (prototipo ordVals · dl): enviado → preparando → en camino → entregado.
 const ETAPAS_D = ["sent", "preparing", "on_the_way", "delivered"];
 
-export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false }: { p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean } | null; ruta?: boolean; llamarRep?: boolean }) {
+export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep = null }: { p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const pendiente = (p.status === "pending" && !p.sinRespuesta) || p.status === "confirmed"; // en curso: se actualiza sola
@@ -170,7 +171,7 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false }: { p: P
     <div className="flex flex-col gap-2.5">
       {!fin && <div className="flex"><Button variant={p.status === "pending" ? "secondary" : "primary"} icon="chat" block onClick={() => router.push(`/cuenta/mensajes/${p.negocio.id}?op=${encodeURIComponent(p.numero)}`)}>{E2("Escribir al negocio", "Message the business")}</Button></div>}
       {/* 9w-12p1 · Al repartidor con número oculto, solo mientras la entrega está activa (lo decide el servidor). */}
-      {llamarRep && <LlamarRepartidor numero={p.numero} es={es} />}
+      {chatRep != null ? <ContactoRepartidor numero={p.numero} es={es} llamar={llamarRep} nombre={chatRep} /> : llamarRep && <LlamarRepartidor numero={p.numero} es={es} />}
       {llamar && <div className="flex"><Button variant="secondary" icon="phone" block onClick={llamar}>{E2("Llamar al negocio", "Call the business")}</Button></div>}
       {/* Prototipo ord.lbl.review: al terminar, «Escribir una reseña» (sale verificada por este pedido). */}
       {p.status === "done" && <div className="flex"><Button variant="primary" icon="star" block onClick={() => router.push(`/n/${p.negocio.id}/resena?pedido=${encodeURIComponent(p.numero)}`)}>{E2("Escribir una reseña", "Write a review")}</Button></div>}

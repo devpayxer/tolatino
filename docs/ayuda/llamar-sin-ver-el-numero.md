@@ -50,6 +50,17 @@ otro teléfono, la llamada no se reconoce.
 | El botón no aparece | Llamar está apagado en tu ciudad, el viaje no está activo, o se llegó al **tope de gasto del mes** (hasta el mes siguiente). Siempre quedan los mensajes de la app. |
 | El teléfono del otro lado no es de EE. UU. continental | La llamada no se hace (nunca se marca a otro número). Usa los mensajes de la app. |
 
+## Escribirle al repartidor desde tu pedido (chat) · 9 dic
+En el seguimiento de tu pedido de comida o del mercado a domicilio, con el repartidor ya asignado, junto a **Llamar** sale **Chat** (cuando To'Latino lo enciende en tu ciudad).
+1. Toca **Chat**. Ves lo que se han escrito.
+2. Toca una **frase rápida** («Ya salgo», «Déjalo en la puerta, gracias», «El timbre no sirve, toca la puerta», «Avísame cuando llegues») y se envía al momento, o escribe tu mensaje
+   (hasta **160 letras**) y toca **Enviar**.
+3. El repartidor lo ve en su viaje, en «El cliente te escribió». Nunca ve tu teléfono.
+- **Solo mientras la entrega está activa.** Entregado o cancelado, ya no se puede escribir.
+- **Sin teléfonos ni enlaces:** el servidor rechaza un mensaje con un número de teléfono, un correo o un enlace (para que nadie cambie el número por aquí).
+- **Hay un tope por pedido** (el mismo de los mensajes del repartidor). Si lo alcanzas, el chat avisa y puedes **llamar**.
+- Si la llamada no está disponible en ese momento, el chat sigue y la pantalla lo dice.
+
 ## Preguntas frecuentes
 **¿El repartidor ve mi número?** No. Le llega la llamada de un número de To'Latino. De quien llama solo se guarda una
 huella que no se puede leer, y se borra a las 24 horas.
@@ -153,6 +164,17 @@ From another phone the call is not recognized.
 | The driver does not answer | The call ends without connecting. Message them in the app. |
 | The button does not show | Calling is off in your city, the trip is not active, or the **monthly spending cap** was reached (until next month). The in-app messages are always there. |
 | The phone on the other side is not in the continental US | The call is not placed (it never dials another number). Use the in-app messages. |
+
+### Write to the driver from your order (chat) · Dec 9
+In your food or grocery delivery tracking, once a driver is assigned, **Chat** appears next to **Call** (when To'Latino turns it on in your city).
+1. Tap **Chat**. You see what you have written to each other.
+2. Tap a **quick phrase** («Coming out now», «Leave it at the door, thanks», «The bell doesn't work, please knock», «Let me know when you arrive») and it is sent at once, or write your
+   message (up to **160 letters**) and tap **Send**.
+3. The driver sees it in their trip, under «The customer wrote». They never see your phone number.
+- **Only while the delivery is active.** Once delivered or cancelled, you can no longer write.
+- **No phone numbers or links:** the server rejects a message with a phone number, an email or a link (so nobody swaps the number here).
+- **There is a limit per order** (the same as the driver's messages). If you reach it, the chat says so and you can **call**.
+- If calling is not available at that moment, the chat stays and the screen says so.
 
 ### FAQ
 **Does the driver see my number?** No. The call reaches them from a To'Latino number. Of the caller we only keep an unreadable fingerprint, deleted after 24 hours.

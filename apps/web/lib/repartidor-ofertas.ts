@@ -190,7 +190,7 @@ export async function escribirCliente(userId: string, numero: string, kind: stri
       `select o.id::text, o.city_id as city, d.id::text as did, d.display_name as nombre, o.user_id::text as uid from operations o join delivery_drivers d on d.id = o.driver_id
         where o.number = $2 and d.user_id = $1 and d.status = 'active' and o.kind in ${KIND_REPARTO} and o.status = 'confirmed' for update of o`, [userId, numero])).rows[0];
     if (!o) return no("Este pedido ya no es tuyo.", "This order is no longer yours.");
-    const n = (await c.query<{ n: number }>(`select count(*)::int as n from delivery_messages where operation_id = $1::bigint`, [o.id])).rows[0]!.n;
+    const n = (await c.query<{ n: number }>(`select count(*)::int as n from delivery_messages where operation_id = $1::bigint and sender = 'driver'`, [o.id])).rows[0]!.n;
     if (n >= max) return no("Ya le escribiste varias veces. Si no responde, avísale al negocio.", "You already wrote several times. If they do not answer, tell the business.");
     await c.query(`insert into delivery_messages (operation_id, city_id, driver_id, kind, body) values ($1::bigint, $2, $3::bigint, $4, $5)`, [o.id, o.city, o.did, kind, body]);
     const f = kind === "texto" ? { es: body!, en: body! } : FRASES[kind as keyof typeof FRASES];
@@ -200,7 +200,7 @@ export async function escribirCliente(userId: string, numero: string, kind: stri
 /* El pedido del cliente: lo que le escribió su repartidor (el cliente solo ve los de SU pedido: lo filtra quien llama por user_id). */
 export async function mensajesDelPedido(opId: string): Promise<{ t: Bi; at: string }[]> {
   const r = await db().query<{ kind: string; body: string | null; at: string }>(
-    `select kind, body, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from delivery_messages where operation_id = $1::bigint order by at`, [opId]);
+    `select kind, body, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from delivery_messages where operation_id = $1::bigint and sender = 'driver' order by at`, [opId]);
   return r.rows.map((x) => ({ t: x.kind === "texto" ? { es: x.body ?? "", en: x.body ?? "" } : FRASES[x.kind as keyof typeof FRASES] ?? { es: "", en: "" }, at: x.at }));
 }
 
