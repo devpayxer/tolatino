@@ -7337,3 +7337,13 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - Aún no lo usa ningún pedido real: se conecta con el flujo de comida/mercado con independiente (LAUNCH → 9w-12).
 - Lo escribió Opus; lo revisó Sonnet dos veces (la primera cazó 4 puntos para cuando se conecte, ya cerrados).
 - **Para decidir:** el plan promete RLS por tabla y no está construido (LAUNCH → 9w, «RLS por tabla»).
+
+## 9w conectado: alta, Envíos y chat del cliente (9 dic)
+- **Qué mirar (con los interruptores encendidos en Hazleton):** /repartidor (alta del independiente: 5 pasos, vehículo, subir papeles); Panel ›
+  Envíos (lista, detalle, «Nadie lo tomó» con «Intentar de nuevo» hasta 2 veces y «Cancelar · gratis»); Panel › Cobros de independientes; el
+  seguimiento del pedido con «Chat» (frases y 160 letras).
+- **Decidido por omisión (confírmalo):** interruptor propio para el chat del cliente (`reparto.chat_cliente`); tope 6 mensajes del cliente por
+  pedido; tocar una frase la envía; «Copiar link» crea uno nuevo (la base solo guarda la huella del anterior); fila «Impuestos» en Cuenta; cambiar
+  de vehículo o placa deja el seguro y el registro por revisar otra vez.
+- Lo escribió Sonnet; lo revisó Opus (3 puntos arreglados: vehículo, cobros solo de independientes, una lectura sin dueño quitada).
+- Además: inm4ib (rentas) tocaba un interruptor antes de que la página estuviera lista; ahora espera.
