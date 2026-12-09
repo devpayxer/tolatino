@@ -51,7 +51,10 @@ const cuenta = async (p, url, re) => { await p.goto(B + url); await p.waitForLoa
   }
   // Sinónimo: agregar, Buscar lo usa (60 s de memoria), apagar
   await a.goto(B + '/admin/catalogo?tab=syn'); await t(a, 'Agregar sinónimo').click(); await a.locator('textarea').last().fill('zzrecorte → barberia'); await t(a, 'Agregar').click(); await a.locator('text=/Buscar lo entiende/').waitFor();
-  await a.locator('input[aria-label="Buscar sinónimo"]').fill('zzrecorte'); await a.keyboard.press('Enter'); await a.locator('text=/zzrecorte/').first().waitFor(); await shot(a, 'm4-sinonimos-d.png');
+  await a.locator('input[aria-label="Buscar sinónimo"]').fill('zzrecorte'); await a.keyboard.press('Enter'); await a.locator('text=/zzrecorte/').first().waitFor();
+  // La palabra también sale en HISTORIAL RECIENTE (la fila recién agregada), así que no prueba que el filtro ya llegó: se espera a que la lista sea SOLO esa palabra (una sola fila con «Apagar»).
+  // Si se toca «Apagar» antes, la navegación del filtro sigue en curso y el aviso «Apagado» sale (2,6 s) o se pierde detrás de ella (CI 48248898324, cat1m).
+  await a.waitForFunction(() => /[?&]q=zzrecorte/.test(location.search) && [...document.querySelectorAll('button,[role=button]')].filter((e) => e.textContent.trim() === 'Apagar').length === 1, null, { timeout: 30000 }); await shot(a, 'm4-sinonimos-d.png');
   await configLista({ que: 'el sinónimo en Buscar', ver: async () => { await v.goto(B + '/buscar?q=zzrecorte'); await v.waitForLoadState('networkidle'); return /barber/i.test(await v.locator('body').innerText()); } }); await v.goto(B + '/buscar?q=zzrecorte'); await v.waitForLoadState('networkidle'); const txt = await v.locator('body').innerText();
   ok(/barber/i.test(txt), 'Buscar «zzrecorte» encuentra barberías (el sinónimo, en menos de un minuto)');
   await a.getByText('Apagar', { exact: true }).first().click(); await a.locator('text=/Apagado. Buscar deja de usarlo/').waitFor();
@@ -67,6 +70,10 @@ const cuenta = async (p, url, re) => { await p.goto(B + url); await p.waitForLoa
   await a.locator('text=/Apagado: ya no sale en la página/').waitFor(); await shot(a, 'm6-filtros-d.png');
   const dDesp = await cuenta(v, '/c/comida', /\bDelivery\b/g); ok(dDesp < dAntes, `«Delivery» apagado deja de salir en /c/comida: ${dAntes} → ${dDesp}`);
   // 9b-1 · «Encender todos» es el botón (el primero): el HISTORIAL RECIENTE de abajo también dice «Encender todos» desde la segunda corrida.
+  // El interruptor ya se ve apagado (el refresco de la página llegó): si se toca «Encender todos» antes, su aviso (2,6 s) sale detrás del refresco en curso.
+  const swDelivery = a.getByText('Delivery', { exact: true }).first().locator("xpath=ancestor::*[.//*[@role='switch']][1]").getByRole('switch').first();
+  for (let i = 0; i < 120 && (await swDelivery.getAttribute('aria-checked', { timeout: 5000 }).catch(() => null)) !== 'false'; i++) await a.waitForTimeout(250);
+  ok((await swDelivery.getAttribute('aria-checked')) === 'false', 'el interruptor de «Delivery» ya se ve apagado');
   await a.getByText('Encender todos', { exact: true }).first().click(); await a.locator('text=Todos salen en la página.').waitFor();
   ok(sql("select count(*) from filter_options where category_id = 'NEG-FOOD' and not active") === '0', 'Encender todos: todos los filtros de Comida salen otra vez');
   await a.goto(B + '/admin/catalogo?tab=mod'); await a.locator('text=QUÉ VE FREE Y QUÉ VE PRO').waitFor(); await shot(a, 'm7-modulos-d.png');

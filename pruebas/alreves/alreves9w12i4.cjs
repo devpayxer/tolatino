@@ -29,6 +29,9 @@ const casos = [
   ['operacionEnVivoDelEquipo', V, 'hacer: (m, x) => envioCancelar(e.numero, m,', 'hacer: (m, x) => envioCancelar(e.numero, "Cancelado",', 'la pantalla cancela sin el motivo que escribió la persona'],
   ['operacionEnVivoDelEquipo', V, 'icon: "search", onClick: () => rebuscar(t)', 'icon: "search", onClick: () => tramoRebuscar(t.id, "x")', 'la pantalla vuelve a buscar sin confirmación ni motivo'],
   // Revisión de Opus · El primer toque de cada pantalla espera a que esté hidratada (la inestable de adm9w12h3).
+  // inest2 (9 dic, CI 48248898324): compa7f «Todo bien» y el envío de un mensaje caían en el HTML del servidor.
+  ['toqueTrasHidratar', 'pruebas/e2e/compa7f.cjs', "await (await hidratado(pa.getByRole('button', { name: 'Todo bien' }))).click();", "await pa.getByRole('button', { name: 'Todo bien' }).click();", 'compa7f: «Todo bien» se toca antes de que React conecte la página'],
+  ['toqueTrasHidratar', 'pruebas/e2e/compa7f.cjs', "await hidratado(caja(pmD)); await caja(pmD).fill(Q); await (await hidratado(pmD.getByRole('button', { name: 'Enviar' }))).click();", "await caja(pmD).fill(Q); await pmD.getByRole('button', { name: 'Enviar' }).click();", 'compa7f: se escribe y se envía antes de hidratar'],
   ['toqueTrasHidratar', 'pruebas/e2e/adm9w12h3.cjs', "await (await hidratado(pg.getByRole('button', { name: 'Minutos de búsqueda +' }))).click();", "await pg.getByRole('button', { name: 'Minutos de búsqueda +' }).click();", 'Tarifas: el «+» se toca antes de que React conecte la página'],
   ['toqueTrasHidratar', 'pruebas/e2e/adm9w12i4.cjs', "await (await hidratado(pg.getByRole('button', { name: 'Cancelar el envío' }).first())).click();", "await pg.getByRole('button', { name: 'Cancelar el envío' }).first().click();", 'el detalle del envío: «Cancelar» se toca antes de hidratar'],
   // 2 · El expediente de la disputa de un tramo.

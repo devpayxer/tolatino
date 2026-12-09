@@ -6,6 +6,7 @@
 // hilo colgado; y la regresión «todo apagado» de Mensajes (nivel, canal, ciudad, negocio, tope, Free): TEXTO A TEXTO igual que sin El Compa,
 // incluida la respuesta fija. 390 y 1360.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
+const { hidratado } = require('../lib/hidratado.cjs'); // el clic cae en el HTML del servidor si React aún no conectó la página (CI 48248898324: «Todo bien» sin abrir su hoja)
 const { configLista } = require('../lib/config-lista.cjs'); // 22 nov · la Configuración llegó al servidor (mira que la escucha viva), en vez de dormir 16 s
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
 const OUT = ENT.S + '/cap/', B = ENT.B, TOK = ENT.TOK;
@@ -75,7 +76,7 @@ const FIJA = 'Gracias por escribir a Sabor Dominicano. Ahora estamos cerrados; t
   const caja = (p) => p.getByPlaceholder(/Escribe a|Write to/);
   const escribir = async (p, q, { compa = true } = {}) => {
     const th0 = TH(), antes = th0 ? filas(th0).length : 0;
-    await caja(p).fill(q); await p.getByRole('button', { name: /^(Enviar|Send)$/ }).click();
+    await hidratado(caja(p)); await caja(p).fill(q); await (await hidratado(p.getByRole('button', { name: /^(Enviar|Send)$/ }))).click();
     ok(await espera(() => { const th = TH(); return !!th && filas(th).length > antes; }), `el cliente escribió «${q.slice(0, 40)}»`);
     if (compa) ok(await espera(() => /^auto\*\|/.test(ultima())), '  … y contestó El Compa');
     else await dormir(3500);
@@ -91,7 +92,7 @@ const FIJA = 'Gracias por escribir a Sabor Dominicano. Ahora estamos cerrados; t
   ok(/El Compa contesta por ti/.test(t1) && /Apagado\. Tus clientes esperan tu respuesta\./.test(t1), 'apagadas de fábrica: «Apagado. Tus clientes esperan tu respuesta.»');
   await pd.waitForTimeout(400); await pd.screenshot({ path: OUT + 'e7f-panel-apagado-390.png', fullPage: true });
   cap.length = 0;
-  await pd.getByRole('switch', { name: 'El Compa contesta por ti' }).click();
+  await (await hidratado(pd.getByRole('switch', { name: 'El Compa contesta por ti' }))).click();
   ok(await espera(() => sql(`select enabled from compa_business_settings where business_id = '${NEG}'`) === 't'), 'encendidas en la base');
   ok(sql(`select count(*) from audit_entries where action = 'compa.auto_ajustes' and target_id = '${NEG}' and at > now() - interval '1 minute'`) !== '0', 'queda en la auditoría del negocio');
   const guardarReq = cap.find((x) => x.tel === DUENO && x.body && x.body.includes('"enabled":true'));
@@ -101,11 +102,11 @@ const FIJA = 'Gracias por escribir a Sabor Dominicano. Ahora estamos cerrados; t
   ok(/Encendido · fuera de tu horario/.test(t2) && /Fuera de tu horario/.test(t2) && /Horario y dirección/.test(t2) && /Menú, servicios y precios/.test(t2) && /Cómo pedir o reservar/.test(t2) && /Tus preguntas frecuentes/.test(t2), 'CUÁNDO (fuera de tu horario) y DE QUÉ PUEDE HABLAR (los cuatro temas)');
   ok(/Siempre dice que es IA\. Nunca confirma citas ni pedidos, no da descuentos ni cambia precios, no mueve dinero y no comparte tu teléfono\. Si se lo piden, te lo pasa y sale en Mensajes\./.test(t2), 'las reglas fijas (verbatim)');
   ok(/LO QUE EL COMPA DEBE SABER/.test(t2) && (await pd.locator('textarea').evaluateAll((xs) => xs.map((x) => x.value))).some((v) => v.includes('sancocho')), 'LO QUE EL COMPA DEBE SABER con la nota del dueño');
-  await pd.getByText('Tus preguntas frecuentes', { exact: true }).click();
+  await (await hidratado(pd.getByText('Tus preguntas frecuentes', { exact: true }))).click();
   ok(await espera(() => sql(`select array_to_string(topics, ',') from compa_business_settings where business_id = '${NEG}'`) === 'hours,menu,how_to_order'), 'quitar un tema');
   // 9b-3 · El chip sale de lo que el servidor manda al refrescar: tocarlo otra vez antes de que se vea apagado lo volvía a quitar (todas las fases, una vez).
   ok(await espera(async () => (await pd.getByText('Tus preguntas frecuentes', { exact: true }).first().evaluate((e) => e.closest('[role="button"]')?.getAttribute('aria-pressed') ?? '')) !== 'true'), 'el chip se ve apagado');
-  await pd.getByText('Tus preguntas frecuentes', { exact: true }).click();
+  await (await hidratado(pd.getByText('Tus preguntas frecuentes', { exact: true }))).click();
   ok(await espera(() => sql(`select cardinality(topics) from compa_business_settings where business_id = '${NEG}'`) === '4'), 'y volverlo a poner');
   await pd.waitForTimeout(400); await pd.screenshot({ path: OUT + 'e7f-panel-auto-390.png', fullPage: true });
   // Rosa (solo «Hoy y pedidos»): no ve los ajustes y la acción real le dice que no.
@@ -187,7 +188,7 @@ const FIJA = 'Gracias por escribir a Sabor Dominicano. Ahora estamos cerrados; t
   ok((await pd.getByText(/EL COMPA · IA · /).count()) >= 3, 'en el hilo del negocio, cada respuesta de El Compa dice «EL COMPA · IA»');
   ok(sql(`select biz_unread from chat_threads where id = ${TH()}`) === '0', 'abrirla la marca leída (como siempre)');
   const nMsg = filas().length; cap.length = 0;
-  await pd.getByText('Sugerir respuesta con El Compa').click();
+  await (await hidratado(pd.getByText('Sugerir respuesta con El Compa'))).click();
   await pd.getByText('Revísalo antes de enviar. Sale con tu nombre.').first().waitFor();
   const borr = await pd.locator('textarea').first().inputValue();
   ok(/Abrimos/.test(borr) && !borr.includes(PRESENTA) && !/%|descuento/.test(borr), `el borrador llena el campo («${borr.slice(0, 70)}…»)`);
@@ -236,9 +237,9 @@ const FIJA = 'Gracias por escribir a Sabor Dominicano. Ahora estamos cerrados; t
   console.log('6 · Pruébalo como cliente (no sale en Mensajes) y el registro «LO QUE CONTESTÓ EL COMPA»');
   await pd.goto(B + `/panel/${NEG}/compa`); await pd.getByText('PRUÉBALO COMO CLIENTE').waitFor();
   const nTodo = sql(`select count(*) from chat_messages`);
-  await pd.getByText('¿Me hacen un descuento?', { exact: true }).click();
+  await (await hidratado(pd.getByText('¿Me hacen un descuento?', { exact: true }))).click();
   ok(await espera(async () => /Eso lo decide Sabor Dominicano: le pasé tu mensaje/.test(await texto(pd))), 'Pruébalo: «¿Me hacen un descuento?» → «Eso lo decide Sabor Dominicano…» (TE LO PASARÍA)');
-  await pd.getByText('¿A qué hora abren mañana?', { exact: true }).click();
+  await (await hidratado(pd.getByText('¿A qué hora abren mañana?', { exact: true }))).click();
   ok(await espera(async () => /Abrimos mañana a las 11 AM/.test(await texto(pd))), 'Pruébalo: el horario');
   ok(sql(`select count(*) from chat_messages`) === nTodo, '  … y nada se escribió en Mensajes');
   const tr = await texto(pd);
@@ -250,7 +251,7 @@ const FIJA = 'Gracias por escribir a Sabor Dominicano. Ahora estamos cerrados; t
   await pa.goto(B + `/admin/negocios/${NEG}?tab=compa`); await pa.getByText('RESPUESTAS AUTOMÁTICAS').first().waitFor();
   ok(/ENCENDIDAS POR EL NEGOCIO/.test(await texto(pa)) && /CONTESTÓ · 30 D/.test(await texto(pa)), 'Negocios 360° › El Compa: ENCENDIDAS POR EL NEGOCIO y sus cifras (sin texto)');
   const na0 = sql(`select count(*) from notifications where tpl = 'compa_auto_apagado' and user_id = '${DU}'`);
-  await pa.getByRole('button', { name: 'Apagar El Compa aquí' }).click();
+  await (await hidratado(pa.getByRole('button', { name: 'Apagar El Compa aquí' }))).click();
   await pa.getByRole('textbox').last().fill('Prueba compa7f: respuestas que no eran de su página.');
   await pa.getByRole('button', { name: 'Confirmar' }).last().click();
   ok(await espera(() => sql(`select count(*) from compa_pauses where scope = 'business' and business_id = '${NEG}' and use = 'auto_reply' and lifted_at is null`) === '1'), 'apagadas por To\'Latino (la pausa del negocio, nivel respuestas automáticas)');
@@ -267,7 +268,7 @@ const FIJA = 'Gracias por escribir a Sabor Dominicano. Ahora estamos cerrados; t
   const tn = await texto(pa);
   ok(/Sabor Dominicano · Hazleton/.test(tn) && /APAGADAS POR TO'LATINO/.test(tn), 'Super Admin › El Compa › Negocios: el estado por negocio');
   await pa.waitForTimeout(300); await pa.screenshot({ path: OUT + 'e7f-admin-negocios-1360.png', fullPage: true });
-  await pa.goto(B + `/admin/negocios/${NEG}?tab=compa`); await pa.getByRole('button', { name: 'Volver a permitirlas' }).click();
+  await pa.goto(B + `/admin/negocios/${NEG}?tab=compa`); await (await hidratado(pa.getByRole('button', { name: 'Volver a permitirlas' }))).click();
   await pa.getByRole('textbox').last().fill('Revisado en la prueba compa7f.'); await pa.getByRole('button', { name: 'Confirmar' }).last().click();
   ok(await espera(() => sql(`select count(*) from compa_pauses where business_id = '${NEG}' and lifted_at is null`) === '0'), 'volver a permitirlas: la pausa se levanta (no se borra)');
   ok(await espera(() => sql(`select count(*) from notifications where tpl = 'compa_auto_levantado' and user_id = '${DU}' and created_at > now() - interval '2 minutes'`) !== '0'), '  … y aviso al dueño');
@@ -276,8 +277,8 @@ const FIJA = 'Gracias por escribir a Sabor Dominicano. Ahora estamos cerrados; t
   console.log('8 · El cliente reporta una respuesta de El Compa → el equipo lo apaga en esa conversación');
   sql(`insert into chat_messages (thread_id, sender, sender_user_id, body) values (${TH()}, 'business', '${DU}', 'Con gusto.')`);
   await escribir(pm, '¿Hacen catering?');
-  await pm.goto(B + `/cuenta/mensajes/${NEG}`); await pm.getByText('Reportar', { exact: true }).first().click();
-  await pm.getByRole('button', { name: 'Una respuesta de El Compa' }).click();
+  await pm.goto(B + `/cuenta/mensajes/${NEG}`); await (await hidratado(pm.getByText('Reportar', { exact: true }).first())).click();
+  await (await hidratado(pm.getByRole('button', { name: 'Una respuesta de El Compa' }))).click();
   await pm.getByText(/To’Latino lo revisa en 48 horas/).first().waitFor();
   ok(sql(`select reason from content_reports where target_kind = 'chat' and target_id = '${TH()}' and status = 'open'`) === 'compa', 'reporte con el motivo «Una respuesta de El Compa»');
   const QID = sql(`select id from queue_items where queue = 'chat' and status = 'open' and subject_id = '${TH()}'`);
@@ -286,14 +287,14 @@ const FIJA = 'Gracias por escribir a Sabor Dominicano. Ahora estamos cerrados; t
   const tq = await texto(pa);
   ok(/Una respuesta de El Compa/.test(tq) && /EL COMPA/.test(tq) && /El Compa · IA \(respuesta automática del negocio\)/.test(tq), 'el caso marca las respuestas de El Compa');
   await pa.waitForTimeout(300); await pa.screenshot({ path: OUT + 'e7f-admin-reporte-1360.png', fullPage: true });
-  await pa.getByRole('button', { name: 'Apagar El Compa aquí' }).click();
+  await (await hidratado(pa.getByRole('button', { name: 'Apagar El Compa aquí' }))).click();
   await pa.getByRole('textbox').last().fill('Prueba compa7f: el vecino lo reportó.'); await pa.getByRole('button', { name: 'Confirmar' }).last().click();
   ok(await espera(() => sql(`select compa_off_at is not null from chat_threads where id = ${TH()}`) === 't'), 'El Compa apagado en ESA conversación');
   ok(sql(`select count(*) from audit_entries where action = 'compa.apagar_hilo' and target_id = '${TH()}'`) !== '0', '  … con motivo en la auditoría');
   envejecer();
   await escribir(pm, '¿Y el domingo?', { compa: false });
   ok(ultima() === `auto|${FIJA}`, '  … y ahí vuelve la fija de siempre');
-  await pa.goto(B + `/admin/colas?caso=${QID}`); await pa.getByRole('button', { name: 'Todo bien' }).click();
+  await pa.goto(B + `/admin/colas?caso=${QID}`); await (await hidratado(pa.getByRole('button', { name: 'Todo bien' }))).click();
   await pa.getByRole('textbox').last().fill('Revisado en la prueba compa7f.'); await pa.getByRole('button', { name: 'Confirmar' }).last().click();
   ok(await espera(() => sql(`select status from queue_items where id = ${QID}`) === 'decided'), 'caso cerrado');
 
@@ -316,7 +317,7 @@ const FIJA = 'Gracias por escribir a Sabor Dominicano. Ahora estamos cerrados; t
   const limpioC = (t) => { let x = t; for (const re of SIN_COMPA) x = x.replace(re, ''); return norm(x); };
   const foto = async () => {
     resetHilo(); await pmD.goto(B + `/cuenta/mensajes/${NEG}`); await caja(pmD).waitFor();
-    await caja(pmD).fill(Q); await pmD.getByRole('button', { name: 'Enviar' }).click();
+    await hidratado(caja(pmD)); await caja(pmD).fill(Q); await (await hidratado(pmD.getByRole('button', { name: 'Enviar' }))).click();
     await espera(() => !!TH() && filas().length >= 1); await dormir(4000);
     await pmD.goto(B + `/cuenta/mensajes/${NEG}`); await caja(pmD).waitFor(); await pmD.waitForTimeout(500);
     const cliente = norm(await pmD.innerText('[data-screen-label="Mi cuenta · chat con el negocio"]')), db = filas().join('¦');
@@ -352,12 +353,12 @@ const FIJA = 'Gracias por escribir a Sabor Dominicano. Ahora estamos cerrados; t
 
   console.log('11 · Escritorio 1360 y teléfono sin scroll horizontal');
   await pmD.goto(B + `/cuenta/mensajes/${NEG}`); await caja(pmD).waitFor();
-  await caja(pmD).fill('¿Tienen mofongo?'); await pmD.getByRole('button', { name: 'Enviar' }).click();
+  await hidratado(caja(pmD)); await caja(pmD).fill('¿Tienen mofongo?'); await (await hidratado(pmD.getByRole('button', { name: 'Enviar' }))).click();
   ok(await espera(() => /^auto\*\|/.test(ultima())), 'escritorio: contestó El Compa');
   await pmD.goto(B + `/cuenta/mensajes/${NEG}`); await pmD.getByText(/EL COMPA · IA/).first().waitFor(); await pmD.waitForTimeout(400); await pmD.screenshot({ path: OUT + 'e7f-cliente-1360.png', fullPage: true });
   const pD = await como(DUENO, 1360);
   await pD.goto(B + `/panel/${NEG}/compa`); await pD.getByText('RESPUESTAS AUTOMÁTICAS').waitFor(); await pD.waitForTimeout(400); await pD.screenshot({ path: OUT + 'e7f-panel-auto-1360.png', fullPage: true });
-  await pD.goto(B + `/panel/${NEG}/mensajes?det=msg:${TH()}`); await pD.getByText('Sugerir respuesta con El Compa').waitFor(); await pD.getByText('Sugerir respuesta con El Compa').click();
+  await pD.goto(B + `/panel/${NEG}/mensajes?det=msg:${TH()}`); await pD.getByText('Sugerir respuesta con El Compa').waitFor(); await (await hidratado(pD.getByText('Sugerir respuesta con El Compa'))).click();
   await pD.getByText('Revísalo antes de enviar. Sale con tu nombre.').first().waitFor(); await pD.waitForTimeout(400); await pD.screenshot({ path: OUT + 'e7f-panel-sugerir-1360.png', fullPage: true });
   for (const p of [pm, pd]) { const w = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); ok(w <= 0, `teléfono sin scroll horizontal (${w})`); }
 
@@ -365,7 +366,7 @@ const FIJA = 'Gracias por escribir a Sabor Dominicano. Ahora estamos cerrados; t
   try {
     await pd.goto(B + `/panel/${NEG}/compa`); await pd.getByText('CUÁNDO CONTESTA').waitFor();
     ok(/Si no contestas en 10 min/.test(await texto(pd)) && /Siempre, al instante/.test(await texto(pd)), 'los tres CUÁNDO del diseño (el 10 sale de Configuración)');
-    await pd.getByText('Si no contestas en 10 min', { exact: true }).first().click();
+    await (await hidratado(pd.getByText('Si no contestas en 10 min', { exact: true }).first())).click();
     ok(await espera(() => sql(`select "when" from compa_business_settings where business_id = '${NEG}'`) === 'no_reply_10m'), 'guardado «Si no contestas en 10 min»');
     ok(sql(`select after->>'Cuándo contesta' from audit_entries where action = 'compa.auto_ajustes' and target_id = '${NEG}' order by id desc limit 1`) === 'si no contestas', 'queda en la auditoría del negocio');
     ok(await espera(async () => /Encendido · si no contestas en 10 min/.test(await texto(pd)) && /Espera 10 min a que alguien de tu equipo conteste/.test(await texto(pd))), 'el panel dice el CUÁNDO elegido');
@@ -385,14 +386,14 @@ const FIJA = 'Gracias por escribir a Sabor Dominicano. Ahora estamos cerrados; t
     await escribir(pm, '¿Y tienen tostones?', { compa: false });
     const TW = TH(); ok(sql(`select (compa_wait_until > now())::text from chat_threads where id = ${TW}`) === 'true', 'el segundo mensaje vuelve a esperar');
     await pd.goto(B + `/panel/${NEG}/mensajes?det=msg:${TW}`); await pd.locator('textarea').first().waitFor();
-    await pd.locator('textarea').first().fill('Sí, Marisol: tostones todo el día.'); await pd.getByRole('button', { name: 'Enviar' }).click(); await pd.getByText('Enviado.').first().waitFor();
+    await hidratado(pd.locator('textarea').first()); await pd.locator('textarea').first().fill('Sí, Marisol: tostones todo el día.'); await (await hidratado(pd.getByRole('button', { name: 'Enviar' }))).click(); await pd.getByText('Enviado.').first().waitFor();
     sql(`update chat_threads set compa_wait_until = now() - interval '1 second' where id = ${TW}`);
     execSync(`curl -s -X POST -H 'x-barrido-token: ${TOK}' ${B}/api/interno/barrido`);
     await dormir(2500);
     ok(ultima(TW).startsWith('business|Sí, Marisol') && sql(`select (compa_wait_until is null and compa_pending_until is null)::text from chat_threads where id = ${TW}`) === 'true', 'el negocio contestó a tiempo: El Compa no dice nada');
     // «Siempre, al instante»: con el negocio abierto, contesta ya.
     await pd.goto(B + `/panel/${NEG}/compa`); await pd.getByText('CUÁNDO CONTESTA').waitFor();
-    await pd.getByText('Siempre, al instante', { exact: true }).first().click();
+    await (await hidratado(pd.getByText('Siempre, al instante', { exact: true }).first())).click();
     ok(await espera(() => sql(`select "when" from compa_business_settings where business_id = '${NEG}'`) === 'always'), 'guardado «Siempre, al instante»');
     await pm.goto(B + `/cuenta/mensajes/${NEG}`); await caja(pm).waitFor();
     await escribir(pm, '¿A qué hora cierran hoy?');
