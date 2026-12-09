@@ -27236,7 +27236,7 @@ const guardianes = {
      toques que siguen ya caen en una página conectada (o abren otra en el cliente). Al revés: alreves9w12i4. */
   toqueTrasHidratar() {
     const G = "toqueTrasHidratar", DIR = "pruebas/e2e";
-    for (const f of ["adm9w12h3.cjs", "adm9w12i4.cjs"].map((x) => `${DIR}/${x}`)) {
+    for (const f of ["adm9w12h3.cjs", "adm9w12i4.cjs", "compa7f.cjs"].map((x) => `${DIR}/${x}`)) {
       if (!existsSync(f)) { falla(G, f, 0, "no existe"); continue; }
       const t = readFileSync(f, "utf8");
       if (!/require\('\.\.\/lib\/hidratado\.cjs'\)/.test(t)) falla(G, f, 0, "no usa pruebas/lib/hidratado.cjs");

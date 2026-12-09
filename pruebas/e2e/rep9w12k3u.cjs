@@ -91,7 +91,8 @@ const t0 = Date.now();
     await pE.getByRole('button', { name: "I'm here", exact: true }).first().click();
     ok(await espera(() => leg(n1.id), 'at_pickup') === 'at_pickup', 'escritorio: llegó a recoger');
     const btn = pE.getByRole('button', { name: "I can't pick it up", exact: true }).first();
-    ok(await btn.isVisible(), 'escritorio: «No puedo recogerlo» a la vista');
+    // La base ya dice «at_pickup» antes de que la pantalla lo pinte: se espera al botón (condición concreta), no se mira de golpe.
+    ok(await btn.waitFor({ state: 'visible', timeout: 20000 }).then(() => true, () => false), 'escritorio: «No puedo recogerlo» a la vista');
     await esp(4500);   // el aviso de «Llegaste» se va antes de la captura
     await shot(pE, '5-recogida-esc');
     await btn.click();
