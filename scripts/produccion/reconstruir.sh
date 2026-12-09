@@ -23,6 +23,7 @@ T0=$(date +%s)
 # 1) La máquina nueva.
 bash "$DIR/maquinas.sh" reconstruir "$E" "$ROL"
 APP_IP=$(for id in $(servidor_de "$E" app); do ip_publica "$id"; done | head -1)
+[ -n "$APP_IP" ] || { echo "✗ no se pudo leer la IP pública de la app (la API del proveedor)"; exit 1; }
 URL="http://$APP_IP/estado$([ "$ROL" = app ] || echo "/$ROL")"
 echo "· esperando la llave provisional en /estado$([ "$ROL" = app ] || echo "/$ROL")/llave.txt"
 for _ in $(seq 1 90); do curl -fsS -m 10 "$URL/llave.txt" -o "$T/llave.txt" 2>/dev/null && grep -q '^huella ' "$T/llave.txt" && break; sleep 20; done

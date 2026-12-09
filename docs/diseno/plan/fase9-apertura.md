@@ -1023,7 +1023,7 @@ decisión del fundador); mandarles `docs/legal/para-el-abogado.md` y `para-el-co
 registrar el **agente DMCA** en la Copyright Office (formulario en línea y pago). Las respuestas del abogado llegan como documento: Claude las aplica.
 
 **Paquete 9-3 · Producción (desbloquea 9t).** (1) Cuenta de Vultr (9 dic) con forma de pago; la llave de la API (con su lista de IP permitidas abierta,
-porque las IP de GitHub y de Claude cambian) como `VULTR_API_KEY` en los secretos del entorno (docs/PAQUETE-TERCEROS.md §11). (2) Los respaldos en
+porque las IP de GitHub y de Claude cambian): dos llaves, `VULTR_API_KEY_PRODUCCION` y `VULTR_API_KEY_ENSAYO` (un segundo usuario), en los secretos del entorno (docs/PAQUETE-TERCEROS.md §11). (2) Los respaldos en
 Cloudflare R2: el bucket lo crea Claude; la llave S3 de R2, un toque si el token de Cloudflare no puede crearla. (3) Correo y teléfono donde llegan las alertas críticas y el reporte diario. (4) Borrar el proyecto de
 Vercel y los dos de Supabase de la v1 el día que `tolatino.com` apunte a producción (dos toques cada uno; L7, L12).
 

@@ -463,14 +463,18 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 
 **Pasos desde el teléfono**
 1. Abre https://my.vultr.com/ y crea la cuenta de To'Latino con su forma de pago. Nada más: las máquinas las crea Claude.
-2. En la cuenta, activa la API y crea la llave (la sección de la API de la cuenta; el nombre exacto del menú está por confirmar).
+2. En la cuenta, activa la API y crea **dos llaves**: la de producción (la de tu usuario) y la del ensayo (un segundo usuario de la cuenta, solo
+   para el ensayo, con su propia llave). Así el ensayo nunca tiene en la mano la llave que puede tocar producción. El nombre exacto de los menús
+   está por confirmar.
 3. **Lista de IP permitidas de la llave (importante).** Vultr solo acepta la llave desde las IP que pongas en esa lista. La usan dos sitios cuyas IP
    cambian solas: los trabajos de GitHub (reconstruir una máquina, el ensayo) y la sesión de Claude. Por eso hay que permitir **cualquier IPv4
-   (`0.0.0.0/0`) y cualquier IPv6 (`::/0`)**; el nombre exacto de la opción está por confirmar. Lo que protege la llave entonces es dónde vive: solo en
-   los secretos del entorno y en el entorno de GitHub «produccion», que pide tu aprobación antes de cada corrida. Si un día tenemos una máquina fija que
+   (`0.0.0.0/0`) y cualquier IPv6 (`::/0`)** en las dos llaves; el nombre exacto de la opción está por confirmar. Lo que protege cada llave entonces es
+   dónde vive: la de producción solo en los secretos del entorno y en el entorno de GitHub «produccion», que pide tu aprobación antes de cada corrida
+   (`reconstruir.yml`, el único trabajo que la usa, corre en los runners de GitHub, por eso la lista no se puede cerrar hoy). Si un día tenemos una máquina fija que
    corra esos trabajos, la lista se cierra a su IP (va a `docs/DESPUES-DE-ABRIR.md`).
-4. Guarda la llave como **`VULTR_API_KEY`** en los secretos del entorno (sitio A, como variable de entorno). Nunca en el chat. Claude la pasa al entorno de
-   GitHub «produccion» (y al «ensayo») con `gh secret set VULTR_API_KEY`, sin verla ni imprimirla.
+4. Guarda las llaves como **`VULTR_API_KEY_PRODUCCION`** y **`VULTR_API_KEY_ENSAYO`** en los secretos del entorno (sitio A, como variables de
+   entorno). Nunca en el chat. Claude pasa cada una SOLO a su entorno de GitHub (`gh secret set VULTR_API_KEY_PRODUCCION --env produccion`,
+   `gh secret set VULTR_API_KEY_ENSAYO --env ensayo`), sin verlas ni imprimirlas. El ensayo no corre si ve una llave de producción.
    (Por qué variable y no «secreto de red»: el secreto de red lo pone el proxy solo en las llamadas de la sesión de Claude y nadie puede copiarlo a
    GitHub; así está hoy el token de pruebas de Hetzner, y por eso el entorno «ensayo» de GitHub no lo tiene. Los trabajos de GitHub que reconstruyen
    una máquina necesitan la llave en su entorno.)
@@ -481,9 +485,10 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 7. Cuando tolatino.com ya apunte a producción: borra el proyecto de Vercel y los dos proyectos de Supabase de la v1 (dos toques cada uno; LAUNCH 7 y 12; https://vercel.com/dashboard).
 
 **Qué sale de ahí y dónde se guarda**
-- `VULTR_API_KEY` → sitio A y entornos de GitHub «produccion» y «ensayo» (sitio C). El ensayo y producción comparten cuenta: los scripts del ensayo
-  solo borran lo que lleva la etiqueta y el nombre del ensayo, lo vuelven a comprobar antes de cada borrado y nunca tocan algo con la etiqueta de
-  producción (probado en `pruebas/infra/proveedor.test.sh`). Una llave aparte para el ensayo (otro usuario de la cuenta) sería más segura: por confirmar si Vultr lo permite.
+- `VULTR_API_KEY_PRODUCCION` → sitio A y SOLO el entorno de GitHub «produccion»; `VULTR_API_KEY_ENSAYO` → sitio A y SOLO el entorno «ensayo» (sitio C).
+  Las dos son de la misma cuenta: además de la llave aparte, los scripts del ensayo solo borran lo que lleva la etiqueta y el nombre del ensayo, lo
+  vuelven a comprobar antes de cada borrado y nunca tocan algo con la etiqueta de producción (probado en `pruebas/infra/proveedor.test.sh`). Que el
+  segundo usuario pueda tener su propia llave se confirma al crearlo; si Vultr no lo deja, el ensayo va en una cuenta de Vultr aparte.
 - Hetzner (el otro camino, solo si un día se compara o se vuelve): `HCLOUD_TOKEN` del proyecto de pruebas ya está; `HCLOUD_TOKEN_PRODUCCION` solo si producción volviera a Hetzner.
 - `RESPALDO_S3_KEY_ID`, `RESPALDO_S3_SECRET` (R2) → «sellado», sitio A (infra/comun/secretos.json). El endpoint (`<cuenta>.r2.cloudflarestorage.com`) va a `infra/produccion/entorno.conf`.
 - ALERTA_CORREO, ALERTA_SMTP_USUARIO, ALERTA_SMTP_CLAVE (alertas desde la réplica) → «sellado», sitio A; el correo de destino no es secreto.
@@ -498,9 +503,14 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 - Código de arranque nuevo del primer Admin (39).
 
 **Lo que el ensayo en Vultr tiene que confirmar (por confirmar hasta que corra)**
-- Que la red privada (VPC) de Vultr entregue el tráfico a la IP fija que cada máquina se pone (10.40.0.x); Vultr no deja elegirla al crear. Si no, se cambia a las IP que da Vultr.
-- Que el disco de la base llegue como un disco entero de 100 GB y se monte solo (`disco-base.sh`).
-- Que el firewall de la app acepte las 45 reglas (80 y 443 desde cada rango de Cloudflare); si Vultr tiene un tope menor, se usa su opción «Cloudflare» como origen.
+- **Puerta: la red privada.** Vultr no deja elegir la IP privada: reparte de la subred de la VPC (`RED_VPC_VULTR`, 10.240.0.0/24) y cada máquina se
+  pone además su IP fija de OTRA subred (`RED_RED`, 10.40.0.x), que nunca se solapa (así Vultr no puede dar una fija repetida y el tráfico entre
+  máquinas sale con la fija). Falta ver que la VPC entregue el tráfico de una IP que ella no repartió. Si no: se pasa a las IP que da Vultr (leerlas
+  de la API después de crear y llevarlas a la configuración de los otros roles); hasta entonces producción no se enciende en Vultr.
+- Que el disco de la base llegue como un disco entero de 100 GB, en blanco (sin firmas y en ceros), y se monte solo (`disco-base.sh`); y el tamaño mínimo de high_perf.
+- Que el firewall de la app acepte sus 46 reglas (80 y 443 desde cada rango de Cloudflare, IPv4 e IPv6, más ICMP por IPv4 e IPv6); el script no
+  cambia nada si pasan de 50 (`VULTR_REGLAS_MAX`). Si el tope real es menor, se usa la opción «Cloudflare» de Vultr como origen.
+- Que el ICMP por IPv6 (descubrimiento de vecinos, tamaño de paquete) pase por el firewall de Vultr.
 
 **Qué puede salir mal**
 - La llave sin la lista de IP abierta: cada llamada desde GitHub o desde Claude contesta «no autorizado» (se ve en el registro del trabajo; no se crea nada a medias).

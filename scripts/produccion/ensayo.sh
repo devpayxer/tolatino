@@ -10,8 +10,8 @@
 #      recuperarlo · restauración de prueba con su consulta de control (RTO) · Garage borra de verdad (L468) · respaldo de las fotos y sobres de
 #      recuperación · perder la máquina de la app → reconstruirla con cloud-init + sobre (≤ 1 h).
 #   5. Las cifras a ENSAYO_SALIDA/medidas.txt y resultado.md (van a docs/incidentes/simulacros.md y PROGRESS).
-# Variables: PROVEEDOR (vultr, el de producción, o hetzner: el ensayo corre en cualquiera de los dos para compararlos) y su llave: VULTR_API_KEY (la del
-# entorno «ensayo»; mejor de una cuenta aparte de la de producción) o HCLOUD_TOKEN (proyecto de pruebas) · git que pueda empujar las ramas «ensayo» y
+# Variables: PROVEEDOR (vultr, el de producción, o hetzner: el ensayo corre en cualquiera de los dos para compararlos) y su llave: VULTR_API_KEY (en GitHub,
+# VULTR_API_KEY_ENSAYO del entorno «ensayo»: otra llave que la de producción) o HCLOUD_TOKEN (proyecto de pruebas) · git que pueda empujar las ramas «ensayo» y
 # «recuperacion-ensayo» · docker, age, python3, curl.
 # Opcionales: ENSAYO_REF (revisión; origin/pruebas) · ENSAYO_CONSERVAR=1 (no destruir, para mirar; ¡se paga por hora!) · TIPO_* y UBICACION (maquinas.sh).
 set -euo pipefail

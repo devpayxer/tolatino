@@ -55,7 +55,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get install -y -q sshpass > /dev/null
-          # Las funciones de todos los pasos. hapi (scripts/produccion/hetzner.sh): el token va por una cabecera desde un archivo 0600, nunca en la línea.
+          # Las funciones de todos los pasos. hapi (scripts/produccion/hetzner.sh): el token va por la entrada de curl (-H @-), nunca en su línea ni en un archivo.
           cat > "$RUNNER_TEMP/rescate-lib.sh" <<'EOF'
           . "$GITHUB_WORKSPACE/scripts/produccion/hetzner.sh"
           PWF="$RUNNER_TEMP/rescate.pw"
