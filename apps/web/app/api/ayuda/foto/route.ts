@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import sharp from "sharp";
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { db } from "@/lib/db";
 import { guardarVariantesEn } from "@/lib/fotos-privadas";
 import { guardarObjeto, mediosListos } from "@/lib/medios";
+import { abrirImagenSubida } from "@/lib/formato-imagen";
 import { conFotoSubida } from "@/lib/subida";
 import { conTopeDeFotos, fotosEnLaHora, TOPE_FOTOS_HORA } from "@/lib/tope-fotos";
 
@@ -33,8 +33,10 @@ export async function POST(req: NextRequest) {
     sinArchivo: () => err(400, "No llegó la foto.", "The photo did not arrive."),
   }, async (f) => {
     let img: Buffer;
+    const ab = await abrirImagenSubida(f.ruta);
+    if (!ab.ok) return err(415, ab.mensaje.es, ab.mensaje.en);
     try {
-      img = await sharp(f.ruta, { limitInputPixels: 50_000_000 }).rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
+      img = await ab.img.rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
     } catch {
       return err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.");
     }

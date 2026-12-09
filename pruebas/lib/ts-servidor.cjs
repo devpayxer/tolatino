@@ -56,6 +56,8 @@ function cargar(rel, stubs = {}) {
     // 9w-12h1 · Leer el cuerpo con tope (lib/cuerpo-con-tope.ts) no tiene importaciones: se carga la real (el webhook de Stripe la usa).
     if (/(^|\/)cuerpo-con-tope$/.test(m)) return cargar('apps/web/lib/cuerpo-con-tope.ts');
     if (/(^|\/)borde$/.test(m)) return DOBLE_BORDE;
+    // 9 dic · La lista blanca de formatos de las subidas (lib/formato-imagen.ts: solo sharp) se carga la real, sin stub: un doble la dejaría pasar todo.
+    if (/(^|\/)formato-imagen$/.test(m)) return cargar('apps/web/lib/formato-imagen.ts');
     if (m.startsWith('.')) throw new Error(`${rel} importa ${m}: pásalo en stubs`);
     return require(require.resolve(m, { paths: [WEB] }));
   };

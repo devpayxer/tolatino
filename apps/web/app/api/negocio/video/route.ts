@@ -6,6 +6,7 @@ import { mismoOrigen } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { valor } from "@/lib/config";
 import { guardarArchivo, guardarObjeto, mediosListos, urlPublica } from "@/lib/medios";
+import { LIMITE_PIXELES } from "@/lib/formato-imagen";
 import { recibirArchivo } from "@/lib/subida";
 import { accesoPanel } from "@/lib/panel";
 import { borrarCarpetaSubida, carpetaSubida, procesarVideo, turnoVideo, videoListo } from "@/lib/video-negocio";
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
       return err(503, "No pudimos procesar el video. Prueba otra vez en un rato.", "We couldn’t process the video. Try again in a while.");
     }
     // La portada pasa por sharp como cualquier foto (JPEG limpio, sin metadatos, 1280 px como mucho).
-    const portada = await sharp(p.portada).rotate().resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
+    const portada = await sharp(p.portada, { limitInputPixels: LIMITE_PIXELES }).rotate().resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
     const id = randomUUID(), cv = `v/${id}.mp4`, cp = `v/${id}.jpg`;
     await guardarArchivo(cv, p.mp4.ruta, "video/mp4", p.mp4.sha256);
     await guardarObjeto(cp, portada, "image/jpeg");

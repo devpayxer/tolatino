@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import sharp, { type OutputInfo } from "sharp";
+import { type OutputInfo } from "sharp";
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { HTTP_RECHAZADA, HTTP_RETENIDA, mensajeSubida } from "@/lib/fotos-decision";
@@ -8,6 +8,7 @@ import { anotarVeredicto, guardarNoPublicada, huella, reglasFotos, revisarSubida
 import { guardarVariantesPrivadas, llavePrivada, urlPrivada } from "@/lib/fotos-privadas";
 import { guardarVariantes } from "@/lib/fotos-variantes";
 import { guardarObjeto, mediosListos, urlPublica } from "@/lib/medios";
+import { abrirImagenSubida } from "@/lib/formato-imagen";
 import { conFotoSubida } from "@/lib/subida";
 
 /* Subir una foto (Publica tu negocio · portada y galería; luego el panel). Con cuenta y del mismo sitio. El servidor
@@ -57,8 +58,10 @@ export async function POST(req: NextRequest) {
   }, async (f) => {
     const sinC2 = f.textos.destino === "privado";
     let img: { data: Buffer; info: OutputInfo };
+    const ab = await abrirImagenSubida(f.ruta);
+    if (!ab.ok) return err(415, ab.mensaje.es, ab.mensaje.en);
     try {
-      img = await sharp(f.ruta, { limitInputPixels: 50_000_000 })
+      img = await ab.img
         .rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
         .jpeg({ quality: 82, mozjpeg: true }).toBuffer({ resolveWithObject: true });
     } catch {

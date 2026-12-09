@@ -8596,7 +8596,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde)$/;
+    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen)$/;
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -15440,6 +15440,95 @@ const guardianes = {
     if (!existsSync("pruebas/alreves/fotos9uvariantes.cjs")) falla(G, "pruebas/alreves/fotos9uvariantes.cjs", 0, "falta la prueba de variantesDe");
   },
 
+  /* 9 dic · formatosDeSubida (LAUNCH «Lista blanca de formatos en todas las subidas», revisión 9w-5, clase previa): sharp abre como ENTRADA mucho más que
+     fotos (SVG, GIF, TIFF…). Toda imagen que sube una persona se abre con abrirImagenSubida (lib/formato-imagen.ts): el servidor lee QUÉ ES el archivo
+     (metadata().format, de sus bytes; nunca la extensión ni el Content-Type del cliente) y lo compara con FORMATOS_IMAGEN (jpeg, png, webp, heif) y con
+     LIMITE_PIXELES antes de re-codificar. El PDF del repartidor además tiene que ser un PDF de verdad (esPdfDeVerdad). Por clase: ningún archivo de app/ o
+     lib/ llama a `sharp(` sobre algo subido salvo la lista de los que abren lo PROPIO (assets del pase, la portada que saca ffmpeg y las maestras que ya
+     re-codificó una ruta). Prueba: pruebas/e2e/sub-formatos.cjs (SVG con script, GIF, un archivo renombrado, una foto buena en cada subida). Al revés
+     (alrevesFormatosSubida). */
+  formatosDeSubida() {
+    const G = "formatosDeSubida", L = "apps/web/lib/formato-imagen.ts";
+    if (!existsSync(L)) return falla(G, L, 0, "falta lib/formato-imagen.ts (la pieza común de la lista blanca de formatos)");
+    const l = sinComent(L);
+    if (!/export const FORMATOS_IMAGEN = \["jpeg", "png", "webp", "heif"\] as const;/.test(l)) falla(G, L, 0, "la lista blanca es exactamente jpeg, png, webp y heif (nada de svg, gif, tiff, pdf…)");
+    const lim = /export const LIMITE_PIXELES = ([\d_]+);/.exec(l);
+    if (!lim || +lim[1].replace(/_/g, "") > 50_000_000) falla(G, L, 0, "LIMITE_PIXELES existe y no pasa de 50 megapíxeles");
+    const ab = cuerpoFn(l, "abrirImagenSubida");
+    if (!ab) falla(G, L, 0, "falta abrirImagenSubida");
+    else {
+      const iM = ab.indexOf(".metadata()"), iF = ab.indexOf("FORMATOS_IMAGEN as readonly string[]).includes(formato)"), iP = ab.indexOf("w * h > LIMITE_PIXELES"), iOk = ab.indexOf("return { ok: true");
+      if (!/sharp\(entrada, \{ limitInputPixels: LIMITE_PIXELES \}\)/.test(ab)) falla(G, L, 0, "abrirImagenSubida abre con limitInputPixels: LIMITE_PIXELES");
+      if (iM < 0 || iF < iM || iP < iF || iOk < iP) falla(G, L, 0, "abrirImagenSubida lee metadata().format, lo compara con la lista y mira los píxeles ANTES de devolver el sharp");
+      if (/\.(rotate|resize|jpeg|png|webp|toBuffer|toFile)\(/.test(ab)) falla(G, L, 0, "abrirImagenSubida no re-codifica: solo verifica y entrega el sharp");
+    }
+    const pdf = cuerpoFn(l, "esPdfDeVerdad");
+    if (!pdf || !/b\.subarray\(0, 8\)\.toString\("latin1"\)\)\) return false;/.test(pdf) || !/if \(!cola\.includes\("%%EOF"\)\) return false;/.test(pdf) || !/includes\("endobj"\) && \(/.test(pdf)) falla(G, L, 0, "esPdfDeVerdad mira la cabecera %PDF-, el %%EOF final y objetos completos");
+    // La clase: quién llama a sharp.
+    const PROPIOS = {
+      "apps/web/lib/pases/credenciales.ts": "los assets del pase (public/assets), no algo subido",
+      "apps/web/lib/fotos-variantes.ts": "la maestra que ya re-codificó la ruta (JPEG sin metadatos)",
+      "apps/web/lib/fotos-privadas.ts": "la maestra que ya re-codificó la ruta (JPEG sin metadatos)",
+      "apps/web/lib/fotos-segunda-opinion.ts": "la foto que ya re-codificó la ruta, para el modelo",
+      "apps/web/app/api/negocio/video/route.ts": "el cuadro que saca ffmpeg del video (portada), no el archivo subido",
+    };
+    for (const f of archivos.filter((x) => /^apps\/web\/(app|lib)\/.*\.tsx?$/.test(x) && x !== L)) {
+      const t = sinComent(f);
+      // Solo tipos de sharp (import { type X } / import type) no abren nada.
+      const u = t.replace(/import\s+type\s+[^;]*from "sharp";?/g, "").replace(/import\s*\{\s*type\s+\w+(?:\s*,\s*type\s+\w+)*\s*\}\s*from "sharp";?/g, "");
+      if (!/\bsharp\(|from "sharp"|import\("sharp"\)|require\("sharp"\)/.test(u)) continue;
+      if (PROPIOS[f]) continue;
+      if (/\bsharp\(/.test(u)) falla(G, f, 0, "llama a sharp( sobre algo que puede ser subido: abre con abrirImagenSubida (lib/formato-imagen.ts), que mira el formato y los píxeles antes de re-codificar");
+      else falla(G, f, 0, "importa sharp (la lista de los que abren lo PROPIO no lo incluye): la imagen subida se abre con abrirImagenSubida, que ya trae sharp");
+    }
+    for (const f of Object.keys(PROPIOS)) if (!existsSync(f)) falla(G, f, 0, "está en la lista de los que abren lo PROPIO pero ya no existe: quítalo de la lista");
+    // Las subidas de imágenes que se guardan, todas con la pieza (el PDF del repartidor además con esPdfDeVerdad).
+    const SUBIDAS = ["apps/web/app/api/medios/route.ts", "apps/web/app/api/repartidor/foto/route.ts", "apps/web/app/api/ayuda/foto/route.ts", "apps/web/app/api/mandao/foto/route.ts",
+      "apps/web/app/api/mensajes/foto/route.ts", "apps/web/app/api/reclamo/documento/route.ts"];
+    const PAPELES = "apps/web/lib/repartidor-papeles.ts", RUTA_DOC = "apps/web/app/api/repartidor/documento/route.ts";
+    const COMPRUEBA = /const ab = await abrirImagenSubida\(f\.ruta\);\s*if \(!ab\.ok\) return err\(415, ab\.mensaje\.es, ab\.mensaje\.en\);/;
+    for (const f of SUBIDAS) {
+      if (!existsSync(f)) { falla(G, f, 0, "falta la subida de la lista"); continue; }
+      if (!COMPRUEBA.test(sinComent(f))) falla(G, f, 0, "abre la imagen con `const ab = await abrirImagenSubida(f.ruta);` y contesta el rechazo (`if (!ab.ok) return err(415, …)`)");
+    }
+    // 9 dic (revisión de Opus) · Por clase: TODA ruta que recibe un archivo (conFotoSubida / recibirArchivo) tiene la comprobación. Sin lista que olvidar: una ruta
+    // nueva que guarda f.ruta sin abrirla (o que abre sin contestar el rechazo) falla. Excepciones con nombre: el video (lo abre ffmpeg y su portada se verifica
+    // aparte), la llave del llavero (un secreto de 64 KB, no una imagen) y el documento del repartidor (su ruta pasa el archivo a guardarDocumento, de arriba).
+    const SIN_IMAGEN = new Set(["apps/web/app/api/negocio/video/route.ts", "apps/web/app/api/admin/llavero/route.ts", RUTA_DOC]);
+    for (const f of archivos.filter((x) => /^apps\/web\/app\/api\/.*route\.ts$/.test(x))) {
+      const t = sinComent(f);
+      if (!/\b(conFotoSubida|recibirArchivo)\(/.test(t) || SIN_IMAGEN.has(f)) continue;
+      if (!COMPRUEBA.test(t)) falla(G, f, 0, "recibe un archivo (conFotoSubida/recibirArchivo) sin `await abrirImagenSubida(f.ruta)` seguido de `if (!ab.ok)`: lo que se guarda tiene que ser lo que abrió la pieza");
+    }
+    if (existsSync(RUTA_DOC) && !/guardarDocumento\(me\.id, \{[^}]*ruta: f\.ruta/.test(sinComent(RUTA_DOC))) falla(G, RUTA_DOC, 0, "el documento del repartidor pasa su archivo (f.ruta) a guardarDocumento, que lo abre con la pieza");
+    if (existsSync(PAPELES)) {
+      const tp = sinComent(PAPELES);
+      if (!/await abrirImagenSubida\(a\.ruta\);\s*if \(!ab\.ok\)/.test(tp)) falla(G, PAPELES, 0, "el documento del repartidor se abre con abrirImagenSubida(a.ruta) y se contesta el rechazo (ab.ok)");
+      if (!/esPdfDeVerdad\(pdf\)/.test(tp)) falla(G, PAPELES, 0, "el PDF del repartidor se valida con esPdfDeVerdad antes de guardarse");
+    }
+    // (d) Los que reciben bytes ya re-codificados (variantes, revisión, segunda opinión) no pueden recibir bytes sin abrir: en las rutas, lo que pasan sale de `ab.img`
+    //     (img / img.data); fuera de ellas solo los llamadores conocidos, que leen del almacén lo que una ruta ya guardó re-codificado.
+    const AYUDANTES = /\b(guardarVariantes|guardarVariantesEn|guardarVariantesPrivadas|revisarSubida|revisarImagen|segundaOpinion)\(/g;
+    const DEFINEN = new Set(["apps/web/lib/fotos-variantes.ts", "apps/web/lib/fotos-privadas.ts", "apps/web/lib/fotos-segunda-opinion.ts", "apps/web/lib/moderacion-img.ts"]);
+    const CONOCIDOS = new Set(["apps/web/lib/fotos-revision.ts", "apps/web/lib/fotos-revision-copia.ts", "apps/web/lib/moderacion.ts"]);
+    for (const f of archivos.filter((x) => /^apps\/web\/(app|lib)\/.*\.tsx?$/.test(x) && !DEFINEN.has(x))) {
+      const t = sinComent(f);
+      const llamadas = [...t.matchAll(AYUDANTES)];
+      if (!llamadas.length || CONOCIDOS.has(f)) continue;
+      if (!SUBIDAS.includes(f)) { falla(G, f, 0, `llama a ${llamadas[0][1]}( con bytes que no vienen de una subida revisada: solo las rutas de SUBIDAS (con ab.img) y los llamadores que leen del almacén (${[...CONOCIDOS].map((x) => x.split("/").pop()).join(", ")})`); continue; }
+      if (!/(img|const r) = await ab\.img\b|img = await ab\.img\b/.test(t) && !/const r = await ab\.img\b/.test(t)) falla(G, f, 0, "los bytes que pasa a variantes y revisión no salen de ab.img (la imagen que abrió abrirImagenSubida)");
+      for (const m of llamadas) {
+        const resto = t.slice(m.index + m[0].length, m.index + m[0].length + 90);
+        const arg = m[1] === "guardarVariantes" || m[1] === "guardarVariantesPrivadas" ? /^[^,]*,\s*(img\.data|img)\s*[,)]/.test(resto) : m[1] === "guardarVariantesEn" ? /^[^,]*,\s*img\s*[,)]/.test(resto)
+          : m[1] === "revisarSubida" ? /datos: img\.data\b/.test(resto) : /^img\s*,/.test(resto);
+        if (!arg) falla(G, f, 0, `${m[1]}( recibe algo que no es la imagen ya re-codificada (img / img.data, de ab.img)`);
+      }
+    }
+    const e2e = existsSync("pruebas/e2e/sub-formatos.cjs") ? readFileSync("pruebas/e2e/sub-formatos.cjs", "utf8") : "";
+    for (const [x, re] of [["svg con script", /\['svg con script', SVG, /], ["gif", /\['gif', GIF, /], ["renombrado a .jpg", /\['svg renombrado a \.jpg', SVG, 'foto\.jpg', 'image\/jpeg'/], ["foto buena", /foto buena \(jpeg\) entra[\s\S]*foto buena \(jpeg\) entra/], ["mandao/foto", /'\/api\/mandao\/foto'/], ["repartidor/foto", /\/api\/repartidor\/foto\?viaje=/]])
+      if (!re.test(e2e)) falla(G, "pruebas/e2e/sub-formatos.cjs", 0, `la prueba de punta a punta sube de verdad «${x}» a cada subida`);
+  },
+
   /* 9t (19 nov) · subidaConTope: las rutas de subida leían el formulario entero (req.formData()) antes de mirar el tamaño. Safari manda el cuerpo
      sin content-length: un archivo de 13 MB se leía completo en memoria y salía «No llegó la foto» (400) en vez de 413 (msg9t en el iPad y el SE,
      confirmación 44573806469). Toda ruta lee el formulario con lib/subida.ts leerFormulario (tope por partes; pasado el tope no guarda nada) y
@@ -15513,19 +15602,21 @@ const guardianes = {
     for (const f of archivos.filter((x) => /^apps\/web\/app\/api\/.*route\.ts$/.test(x))) {
       const t = sinComent(f);
       const recibe = /leerFormulario\(|recibirArchivo\(|conFotoSubida\(|instanceof (File|Blob)\b|\.formData\(\)/.test(t);
-      if (!recibe && !/\bsharp\(/.test(t)) continue;
+      if (!recibe && !/\b(sharp|abrirImagenSubida)\(/.test(t)) continue;
       if (f === VIDEO) { if (!/await turnoVideo\(\)/.test(t)) falla(G, f, 0, "el video se recibe con su turno (turnoVideo)"); continue; }
       if (SIN_TURNO[f]) {
         const [lib, tope] = SIN_TURNO[f];
         if (!existsSync(lib) || !tope.test(readFileSync(lib, "utf8"))) falla(G, lib, 0, "una ruta sin turno solo recibe un archivo chico (la llave del llavero: 64 KB)");
-        if (/\bsharp\(|recibirArchivo\(/.test(t)) falla(G, f, 0, "una ruta sin turno no abre imágenes ni recibe archivos grandes");
+        if (/\b(sharp|abrirImagenSubida)\(|recibirArchivo\(/.test(t)) falla(G, f, 0, "una ruta sin turno no abre imágenes ni recibe archivos grandes");
         continue;
       }
       if (/leerFormulario\(|recibirArchivo\(|instanceof (File|Blob)\b/.test(t)) falla(G, f, 0, "recibe un archivo sin turno: una foto va por conFotoSubida (lib/subida.ts), un archivo nuevo de otra clase necesita su turno antes de entrar aquí");
-      const iC = t.indexOf("return conFotoSubida(req, {"), iS = t.indexOf("sharp(");
+      const iC = t.indexOf("return conFotoSubida(req, {"), iS = t.indexOf("abrirImagenSubida(");
       if (iC < 0) { falla(G, f, 0, "abre una imagen recibida sin pasar por conFotoSubida (lugar, disco y turno)"); continue; }
-      if (iS >= 0 && iS < iC) falla(G, f, 0, "abre la imagen fuera del turno (sharp antes de conFotoSubida)");
-      for (const m of t.matchAll(/\bsharp\(([^,)]*)/g)) if (m[1].trim() !== "f.ruta") falla(G, f, 0, `sharp abre la foto desde la memoria (${m[1].trim().slice(0, 40)}): la abre desde el disco (f.ruta)`);
+      if (iS >= 0 && iS < iC) falla(G, f, 0, "abre la imagen fuera del turno (abrirImagenSubida antes de conFotoSubida)");
+      // 9 dic (formatosDeSubida) · sharp ya no se llama en las rutas: la imagen se abre con abrirImagenSubida (lib/formato-imagen.ts), siempre desde el disco (f.ruta).
+      if (/\bsharp\(/.test(t)) falla(G, f, 0, "la ruta llama a sharp( directamente: la imagen subida se abre con abrirImagenSubida(f.ruta) (lista blanca de formatos)");
+      for (const m of t.matchAll(/\babrirImagenSubida\(([^,)]*)/g)) if (m[1].trim() !== "f.ruta") falla(G, f, 0, `abrirImagenSubida abre la foto desde la memoria (${m[1].trim().slice(0, 40)}): la abre desde el disco (f.ruta)`);
       if (/\.arrayBuffer\(\)|Buffer\.concat/.test(t)) falla(G, f, 0, "junta la foto en memoria (arrayBuffer/Buffer.concat): llega al disco por conFotoSubida");
       if (!/grande: \(\) => err\(413,/.test(t)) falla(G, f, 0, "con conFotoSubida, la foto grande contesta 413 (grande)");
     }
@@ -18498,8 +18589,8 @@ const guardianes = {
     if (!existsSync(UP) || !existsSync(VE)) { falla(G, existsSync(UP) ? VE : UP, 0, "falta la ruta de las fotos de Mensajes"); return; }
     const u = sinComent(UP);
     if (!/if \(!\(await mismoOrigen\(\)\)\) return err\(403/.test(u) || !/const me = await yo\(\);\n  if \(!me\) return err\(401/.test(u)) falla(G, UP, 0, "subir pide mismo origen y sesión");
-    if (!/return conFotoSubida\(req, \{\n    tope: MAX_FOTO_MSJ, /.test(u) || !/n >= FOTOS_MSJ_HORA/.test(u) || !/limitInputPixels: \d/.test(u)) falla(G, UP, 0, "topes del servidor: tamaño, píxeles y fotos por hora");
-    if (!/sharp\([^)]*\)[\s\S]{0,40}\.rotate\(\)[\s\S]{0,140}\.jpeg\(/.test(u) || /withMetadata|keepMetadata|keepExif/.test(u)) falla(G, UP, 0, "la foto se vuelve a codificar sin metadatos (sharp … .jpeg, sin withMetadata)");
+    if (!/return conFotoSubida\(req, \{\n    tope: MAX_FOTO_MSJ, /.test(u) || !/n >= FOTOS_MSJ_HORA/.test(u) || !/abrirImagenSubida\(f\.ruta\)/.test(u)) falla(G, UP, 0, "topes del servidor: tamaño, píxeles (abrirImagenSubida, lib/formato-imagen.ts) y fotos por hora");
+    if (!/ab\.img[\s\S]{0,40}\.rotate\(\)[\s\S]{0,140}\.jpeg\(/.test(u) || /withMetadata|keepMetadata|keepExif/.test(u)) falla(G, UP, 0, "la foto se vuelve a codificar sin metadatos (sharp … .jpeg, sin withMetadata)");
     if (!/clave = `privado\/m\/\$\{id\}\.jpg`/.test(u) || /urlPublica|\/medios\//.test(u)) falla(G, UP, 0, "la foto de un mensaje se guarda solo bajo «privado/m/» (nunca pública)");
     if (!/revisarImagen\(img, /.test(u) || !/const estado = rv\.estado === "ok" \? "visible" : "review";/.test(u)) falla(G, UP, 0, "el modelo propio decide: 'visible' solo si respondió «ok»; si no, revisión");
     const v = sinComent(VE);

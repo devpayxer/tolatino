@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import sharp from "sharp";
+import { abrirImagenSubida, esPdfDeVerdad } from "./formato-imagen";
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
 import { open } from "node:fs/promises";
@@ -108,10 +108,15 @@ export async function guardarDocumento(userId: string, a: { tipo: unknown; vence
   } finally { await fh.close(); }
   const esPdf = pdf !== null;
   if (pdf && pdfActivo(pdf)) return no("Ese PDF trae contenido que no aceptamos (programas o archivos adjuntos). Sube una foto del documento.", "That PDF has content we do not accept (scripts or attached files). Upload a photo of the document.");
+  // Lista blanca de formatos (lib/formato-imagen.ts): lo que dice ser PDF tiene que serlo de verdad (fin de archivo, objetos, catálogo o referencias).
+  if (pdf && !esPdfDeVerdad(pdf)) return no("Ese PDF está dañado o no es un PDF. Prueba con otro archivo o sube una foto.", "That PDF is damaged or is not a PDF. Try another file or upload a photo.");
   let foto: Buffer | null = null;
   if (!esPdf) {
+    const ab = await abrirImagenSubida(a.ruta);
+    if (!ab.ok) return ab.motivo === "formato" ? no("Ese formato no se acepta. Sube una foto en JPG, PNG o WebP, o un PDF.", "That format is not accepted. Upload a JPG, PNG or WebP photo, or a PDF.")
+      : ab.motivo === "pixeles" ? no(ab.mensaje.es, ab.mensaje.en) : no("Eso no parece una foto ni un PDF. Prueba con otro archivo.", "That does not look like a photo or a PDF. Try another file.");
     try {
-      foto = await sharp(a.ruta, { limitInputPixels: 50_000_000 }).rotate().resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 85, mozjpeg: true }).toBuffer();
+      foto = await ab.img.rotate().resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 85, mozjpeg: true }).toBuffer();
     } catch {
       return no("Eso no parece una foto ni un PDF. Prueba con otro archivo.", "That does not look like a photo or a PDF. Try another file.");
     }

@@ -27,6 +27,7 @@ _Pantallas: Super Admin › **Contenido › Auto-moderación** (`/admin/contenid
   aprueba, vuelve. Se recuerda por su contenido: lo rechazado se rechaza para cualquiera; lo aprobado por una persona entra directo para
   quien la subió. Lo que decidió una persona del equipo manda siempre sobre la revisión automática, por muchas veces que se haya subido
   esa imagen después.
+- **Solo se aceptan fotos de verdad (9 dic).** Toda subida (fotos de negocios y de vecinos, mensajes, ayuda, reclamos, Mandao, entrega y documentos del repartidor) mira en el servidor qué ES el archivo, no su extensión ni lo que diga el navegador: solo JPG, PNG y WebP pasan (la foto del iPhone sale del navegador ya como JPG) (y PDF únicamente en los documentos del repartidor, y solo si de verdad es un PDF). Un SVG, un GIF o un archivo renombrado a .jpg se rechaza con «Ese formato no se acepta», y una imagen de más de 50 megapíxeles con «demasiados píxeles». Lo rechazado no deja nada guardado.
 
 ## Cómo se usa
 1. **Contenido › Auto-moderación** (el bloque «Fotos públicas · revisión automática (4 capas)»):
@@ -99,6 +100,7 @@ _Pantallas: Super Admin › **Contenido › Auto-moderación** (`/admin/contenid
 - **A held or rejected photo** shows on no screen and its file stops being public (it lives under a private key). If approved, it comes
   back. It is remembered by its content: what was rejected is rejected for anyone; what a person approved goes straight in for whoever uploaded it.
   What a team member decided always overrides automatic review, no matter how many times that image is uploaded afterwards.
+- **Only real photos are accepted (Dec 9).** Every upload (business and neighbor photos, messages, help, claims, Mandao, delivery and driver documents) checks on the server what the file IS, not its extension or what the browser says: only JPG, PNG and WebP pass (an iPhone photo leaves the browser already as JPG) (and PDF only for driver documents, and only if it really is a PDF). An SVG, a GIF or a file renamed to .jpg is rejected with “That format is not accepted”, and an image over 50 megapixels with “too many pixels”. Nothing rejected is stored.
 
 ### How to use it
 1. **Content › Auto-moderation** (the “Public photos · automatic review (4 layers)” block):
