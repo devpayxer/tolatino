@@ -7329,3 +7329,11 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **Respuestas del fundador (9 dic, mismo día):** (1) quién paga el viaje del independiente se elige en el Super Admin por ciudad (cliente /
   negocio / el negocio cubre hasta $X; encargo de Opus); (2) chat: las dos (frases y 160 letras); (3) «Nadie lo tomó» SÍ lleva «Volver a buscar»;
   (4) «Cobrar ahora»: explicado cómo lo hacen DoorDash y Uber; sigue para después de abrir salvo que el fundador diga otra cosa.
+
+## Quién paga el viaje del independiente (9 dic)
+- **Qué mirar:** Super Admin › Repartidores › Tarifas › «Quién paga el viaje» de Hazleton: tres modos, el monto de $0 a $50 y el motivo al guardar.
+- **Decidido por Opus por omisión (confírmalo):** tope $50; el cargo por cancelar no lo paga el negocio; una devolución de otra semana entra en el
+  martes de esa semana; lo que no alcanza una semana pasa a la siguiente; cambiarlo pide «Planes › aprobar».
+- Aún no lo usa ningún pedido real: se conecta con el flujo de comida/mercado con independiente (LAUNCH → 9w-12).
+- Lo escribió Opus; lo revisó Sonnet dos veces (la primera cazó 4 puntos para cuando se conecte, ya cerrados).
+- **Para decidir:** el plan promete RLS por tabla y no está construido (LAUNCH → 9w, «RLS por tabla»).
