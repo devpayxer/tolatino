@@ -13,6 +13,7 @@
 const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
 const { entrarComo, telLibre } = require('../lib/negocio-nuevo.cjs');
+const { hidratado } = require('../lib/hidratado.cjs');
 const B = ENT.B, OUT = ENT.OUT;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -qAt -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`, { stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
 let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
@@ -188,18 +189,18 @@ const limpiar = () => {
     console.log('5 · «Cómo llegar» abre la app de mapas del teléfono (o la web en una computadora)');
     const atrapar = (pg) => pg.evaluate(() => { window.__llegar = []; document.addEventListener('click', (e) => { const a = e.target; if (a && a.dataset && a.dataset.comoLlegar) { window.__llegar.push(a.href); e.preventDefault(); } }, true); });
     await p.goto(B + `/n/${BIZ}?tab=hor`); await p.locator('[data-pieza="mini-mapa"]').first().waitFor(); /* C-006: en la ficha nueva el mapa vive en Horario */
-    await atrapar(p); await p.locator('[data-pieza="mini-mapa"]').first().click();
+    await atrapar(p); await (await hidratado(p.locator('[data-pieza="mini-mapa"]').first())).click(); /* inest5: antes de hidratar el toque cae en el HTML del servidor y no abre nada (CI 48364930256, SE/WebKit) */
     const l1 = await p.evaluate(() => window.__llegar);
     ok(l1.length === 1 && /^maps:\/\/\?daddr=-?\d/.test(l1[0]), `en el iPhone abre Mapas (${l1[0]})`);
     await shot(p, 'ficha-minimapa-390');
     const cand = await b.newContext({ ...devices['Pixel 7'] }); abiertas.push(cand);
     const pan = await cand.newPage(); mirar(pan, 'android');
     await pan.goto(B + `/n/${BIZ}?tab=hor`); await pan.locator('[data-pieza="mini-mapa"]').first().waitFor();
-    await atrapar(pan); await pan.locator('[data-pieza="mini-mapa"]').first().click();
+    await atrapar(pan); await (await hidratado(pan.locator('[data-pieza="mini-mapa"]').first())).click(); /* inest5: antes de hidratar el toque cae en el HTML del servidor y no abre nada (CI 48364930256, SE/WebKit) */
     const l2 = await pan.evaluate(() => window.__llegar);
     ok(l2.length === 1 && /^geo:-?\d/.test(l2[0]), `en Android abre la app de mapas que elija (${l2[0]})`);
     await pd.goto(B + `/n/${BIZ}`); await pd.locator('[data-pieza="mini-mapa"]').first().waitFor();
-    await atrapar(pd); await pd.locator('[data-pieza="mini-mapa"]').first().click();
+    await atrapar(pd); await (await hidratado(pd.locator('[data-pieza="mini-mapa"]').first())).click(); /* inest5: antes de hidratar el toque cae en el HTML del servidor y no abre nada (CI 48364930256, SE/WebKit) */
     const l3 = await pd.evaluate(() => window.__llegar);
     // En la corrida del iPad cada contexto ES un iPad (dispositivo-precarga): ahí lo correcto es la app de mapas (maps://), no la web.
     if (ENT.DISPOSITIVO === 'ipad') ok(l3.length === 1 && /^maps:\/\//.test(l3[0]), `en el iPad, la app de mapas (${l3[0]})`);

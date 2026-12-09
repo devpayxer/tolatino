@@ -44,11 +44,18 @@ const tocados = (p) => p.evaluate(() => { const L = [...document.querySelectorAl
       // pestaña de abajo (un botón con router.push); en el escritorio, el menú de arriba.
       await p.goto(B + '/negocios', { waitUntil: 'networkidle' });
       const enlace = p.getByRole('button', { name: /^eventos$/i }).or(p.getByRole('link', { name: /^eventos$/i })).or(p.getByRole('tab', { name: /^eventos$/i })).locator('visible=true').first();
+      // inest5 (9 dic, CI 48364930256: «opacidad 0.680556» en el SE): la opacidad pasa de .7 (apretado) a .55 (tocado) en una transición de .1 s y a los 400 ms
+      // fijos WebKit cargado la tenía a medias. El estado es transitorio por diseño (existe mientras la página tarda), así que el servidor se retiene A PROPÓSITO
+      // con una puerta que la prueba abre sola cuando termina de medir: el estado dura lo que haga falta y se mide ya asentado (no a un reloj).
+      let abrirPuerta; const puerta = new Promise((r) => { abrirPuerta = r; });
+      await p.unroute('**/*');
+      await p.route('**/*', async (r) => { const h = r.request().headers(); if (h['rsc'] === '1' && !h['next-router-prefetch']) await puerta; await r.continue(); });
       await enlace.click({ noWaitAfter: true });
-      await p.waitForTimeout(400);
+      await p.waitForFunction(() => { const e = document.querySelector('[data-tl-tocado]'); return !!e && Math.abs(Number(getComputedStyle(e).opacity) - 0.55) < 0.06; }, null, { timeout: 8000 }).catch(() => {}); // asentada; si no, el ok de abajo falla con lo medido
       const e3 = await tocados(p);
       ok(e3.n === 1 && Math.abs(e3.op - 0.55) < 0.06, `${nom} · «Eventos» del marco se queda atenuado mientras llega la página (${e3.n} marcado, opacidad ${e3.op}, «${e3.que}»)`);
       if (nom === '390') await p.screenshot({ path: OUT + 'nav9t-tocado-390.png' });
+      abrirPuerta();
       await p.waitForURL((u) => u.pathname === '/eventos', { timeout: 15000 });
       await p.waitForTimeout(400);
       ok((await tocados(p)).n === 0, `${nom} · llegó Eventos: se soltó`);

@@ -23766,8 +23766,11 @@ const guardianes = {
     if (!/document\.body\.appendChild\(el\);\s*el\.focus\(\{ preventScroll: true \}\);/.test(t)) falla(G, T, 0, "el puente se enfoca en el mismo toque (appendChild y focus seguidos, sin esperar): fuera del toque iOS no abre el teclado");
     if (!/font-size:16px/.test(t) || !/opacity:0/.test(t) || !/pointer-events:none/.test(t)) falla(G, T, 0, "el puente mide 16 px (con menos, iOS acerca la página al enfocarlo), no se ve y no recibe toques");
     if (!/el\.addEventListener\("blur", \(\) => el\.remove\(\), \{ once: true \}\)/.test(t)) falla(G, T, 0, "el puente se quita solo al perder el foco (si la navegación no llega, no queda un campo invisible enfocado)");
-    if (!/requestAnimationFrame\(\(\) => poner\(\(actual\) => \(escrito \+ actual\)\.slice\(0, 120\)\)\)/.test(t))
-      falla(G, T, 0, "lo escrito en el puente pasa a la caja un cuadro después y delante de lo tecleado en ese instante: si no, la búsqueda de la dirección que la página pone al montarse lo borra");
+    if (!/requestAnimationFrame\(\(\) => \{/.test(t) || !/\(escrito \+ input\.value\)\.slice\(0, 120\)/.test(t))
+      falla(G, T, 0, "lo escrito en el puente pasa a la caja un cuadro después y delante de lo tecleado en ese instante (el valor sale de la caja): si no, la búsqueda de la dirección que la página pone al montarse lo borra");
+    // inest5 (9 dic, bus9t INESTABLE en el iPad): lo escrito pasa POR LA CAJA (valor + evento «input»), nunca con un setState hecho con lo que React creía que había: si otra tecla
+    // cae entre el cuadro y el repintado, el onChange de esa tecla trae el valor del campo sin lo del puente y lo pisa (tecleando «pollo» mientras llegaba la página, quedaba «lo»).
+    if (!/new Event\("input", \{ bubbles: true \}\)/.test(t) || /\bponer\b/.test(t) || /setQ|setState/.test(t)) falla(G, T, 0, "lo del puente entra a la caja por su valor y el evento «input» (nunca por un setState con el estado viejo: una tecla en medio lo pisa)");
     // 3. Cada toque que lleva a Buscar abre el teclado antes de navegar.
     for (const [f, re] of [[AS, /router\.push\(bp\?\.href \?\? "\/buscar"\)/], [CA, /router\.push\(buscarHref\)/]]) {
       const lineas = readFileSync(f, "utf8").split("\n"), i = lineas.findIndex((l) => re.test(l));
@@ -23775,7 +23778,7 @@ const guardianes = {
       else if (!/abrirTeclado\([^;]*\);\s*router\.push\(/.test(lineas[i])) falla(G, f, i + 1, "el toque que lleva a Buscar llama abrirTeclado(…) justo antes de navegar: sin eso hay que volver a tocar la caja para escribir");
     }
     const bu = sinComent(BU);
-    if (!/usarTeclado\(inRef, setQ\)/.test(bu) || !/window\.addEventListener\(evento, tomar\)/.test(bu)) falla(G, BU, 0, "la caja de Buscar toma el foco del puente al montarse y cada vez que se toca «Buscar» (usarTeclado(inRef, setQ) y su evento)");
+    if (!/usarTeclado\(inRef\)/.test(bu) || !/window\.addEventListener\(evento, tomar\)/.test(bu)) falla(G, BU, 0, "la caja de Buscar toma el foco del puente al montarse y cada vez que se toca «Buscar» (usarTeclado(inRef) y su evento)");
     // 4. El anillo global de foco: una sola excepción.
     const gl = sinComent(GL);
     if (!gl.includes(':focus-visible:not([data-foco="caja"]) {') || (gl.match(/:focus-visible:not\(/g) ?? []).length !== 1)
@@ -27255,6 +27258,31 @@ const guardianes = {
         if (h < 0 || h > toque.index) falla(G, f, t.slice(0, ini + toque.index).split("\n").length, "el primer toque después de abrir la pantalla no espera a hidratado(…): puede caer en el HTML del servidor y perderse");
       });
     }
+  },
+
+  /* 9 dic (inest5, CI 48364930256) · pruebasEsperanLoQueMiden: tres pruebas fallaron una vez y pasaron al repetirse porque medían a un reloj, no a la condición.
+     (1) dir9m (SE, WebKit): el toque en el mini mapa cayó en el HTML del servidor, antes de que React conectara la página (la lista de enlaces quedó vacía): los tres toques
+     al mini mapa esperan hidratado(…). (2) nav9t (SE): «Eventos» a los 400 ms estaba a medias de la transición de opacidad (.68, no .55): el servidor se retiene con una puerta que la
+     prueba abre sola al terminar de medir y la opacidad se mide asentada (waitForFunction), nunca a un reloj fijo y nunca quitando la comprobación. (3) bus9t (iPad): la llegada
+     de Buscar a medio teclear se atrasa a propósito (100 ms) para que ese cruce exista en cada corrida (el arreglo de fondo está en buscar/teclado.tsx, guardián buscarEscribeAlMomento).
+     Al revés: alrevesInest5. */
+  pruebasEsperanLoQueMiden() {
+    const G = "pruebasEsperanLoQueMiden", D = "pruebas/e2e/dir9m.cjs", N = "pruebas/e2e/nav9t.cjs", B9 = "pruebas/e2e/bus9t.cjs";
+    for (const f of [D, N, B9]) if (!existsSync(f)) return falla(G, f, 0, "no existe");
+    const d = readFileSync(D, "utf8");
+    if (!/require\('\.\.\/lib\/hidratado\.cjs'\)/.test(d)) falla(G, D, 0, "no usa pruebas/lib/hidratado.cjs");
+    for (const m of d.matchAll(/\.locator\('\[data-pieza="mini-mapa"\]'\)\.first\(\)\)?\.click\(\)/g)) falla(G, D, d.slice(0, m.index).split("\n").length, "el toque en el mini mapa no espera a hidratado(…): puede caer en el HTML del servidor y no abrir nada");
+    if ((d.match(/hidratado\(\w+\.locator\('\[data-pieza="mini-mapa"\]'\)\.first\(\)\)/g) ?? []).length < 3) falla(G, D, 0, "los tres toques al mini mapa (iPhone, Android, computadora) esperan hidratado(…)");
+    const n = readFileSync(N, "utf8"), i = n.indexOf("await enlace.click("), j = n.indexOf("const e3 = await tocados(p);");
+    if (i < 0 || j < i) falla(G, N, 0, "no encuentro el toque en «Eventos» y su medida");
+    else {
+      const antes = n.slice(Math.max(0, i - 900), i), entre = n.slice(i, j);
+      if (!/await puerta;/.test(antes) || !/abrirPuerta\(\);\s*\n\s*await p\.waitForURL\(\(u\) => u\.pathname === '\/eventos'/.test(n)) falla(G, N, 0, "nav9t retiene la página con una puerta que la prueba abre sola después de medir (no con un tiempo fijo)");
+      if (/waitForTimeout\(/.test(entre) || !/waitForFunction\(/.test(entre)) falla(G, N, 0, "«Eventos» atenuado se mide ya asentado (waitForFunction), no a un reloj fijo después del toque");
+      if (!/Math\.abs\(e3\.op - 0\.55\) < 0\.06/.test(n)) falla(G, N, 0, "la comprobación de «Eventos» atenuado (opacidad .55) sigue en pie");
+    }
+    const b = readFileSync(B9, "utf8"), k = b.indexOf("hasText: /^Buscar en/ }).first().tap();\n    ok(await t9.evaluate(");
+    if (k < 0 || !/t9\.route\('\*\*\/\*'[^\n]*setTimeout\(x, 100\)/.test(b.slice(Math.max(0, k - 700), k))) falla(G, B9, 0, "bus9t atrasa la llegada de Buscar 100 ms antes del toque (la tecla que cae a medio llegar existe en cada corrida)");
   },
 
   /* 5 dic (9w-12i4) · listasDelRepartoConCursor: ninguna lista del Super Admin del reparto se corta en silencio. (1) lib/admin-reparto-9w.ts: las corridas de cada lunes
