@@ -51,6 +51,7 @@ Lo menor que una revisión caza y no bloquea la apertura (decisión BG): sin lí
 - **inest1 · `pat002.cjs:273` cuenta devoluciones sin filtrar por `kind`** (la misma clase que din9v2): puede chocar con otra prueba que deje un id igual.
 - **inest2 · El aviso de Colas (admin) dura 2,6 s** (`useToast` en `Colas.tsx`): tras una navegación lenta se pierde; alargarlo o que las pruebas miren la base.
 - **Revisión de d0799343 · el barrido de pedidos y mesas no tiene tope por tanda** (`lib/pedidos.ts vencer`, `lib/reservas.ts vencerMesas`): cada
+- **whconn · endpoints de Stripe viejos apagados no se borran:** cuentan para el tope de 16 por cuenta; avisar o limpiar cuando se acerque. Un fallo a medias de «Conectar» (un endpoint creado y el otro no, o secreto sin guardar) queda así hasta el siguiente toque, que lo arregla. Cada aviso rechazado deja una fila de auditoría (no se borra): un endpoint mal configurado la va llenando, una por evento.
   minuto el lote es pequeño y el candado del barrido evita solapes; solo una cola atrasada lo haría grande. Camino: `limit 200` con `order by id`.
 
 ## Fuera de la apertura por decisión (plan de la Fase 9, §3.9)

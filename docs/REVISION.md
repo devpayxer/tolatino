@@ -7347,3 +7347,13 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   de vehículo o placa deja el seguro y el registro por revisar otra vez.
 - Lo escribió Sonnet; lo revisó Opus (3 puntos arreglados: vehículo, cobros solo de independientes, una lectura sin dueño quitada).
 - Además: inm4ib (rentas) tocaba un interruptor antes de que la página estuviera lista; ahora espera.
+
+## Avisos de Stripe: dos firmas y el botón «Conectar» (9 dic)
+- Qué mirar: Super Admin › Sistema › Integraciones › Proveedores › Stripe. Hay dos firmas: la de la plataforma (pagos, devoluciones, disputas) y la de las cuentas conectadas (estado de la cuenta y pagos al banco). «Conectar los avisos de Stripe» las crea en Stripe y las guarda; tú no copias nada.
+- Cuándo: en el sandbox, cuando te avise. Pide el código del teléfono. Si la firma viniera de la configuración del servidor, el botón se niega sin tocar nada y lo dice (así no apaga un aviso que funciona).
+- Cada firma solo acepta sus avisos; la misma firma no se puede guardar en las dos.
+- Lo escribió Opus; lo revisó Sonnet dos veces (la primera cazó que el botón podía apagar el aviso que funciona; arreglado).
+
+## Stripe: cómo queda el dinero (9 dic, DECISIONES BJ)
+- Se queda como PLAN.md: cuentas Express, destination charges en pedidos y reservas, cobro en To'Latino y transferencia en boletos y repartidores. La tarifa de Stripe sale de la comisión de To'Latino (pedido de $15: el negocio recibe $13.50, a To'Latino le quedan $0.76; boleto de $50: el organizador recibe $46.50, a To'Latino le quedan $1.75).
+

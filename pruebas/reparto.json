@@ -267,6 +267,7 @@
    "equipo9b2",
    "pat9tmes",
    "sqldin9b-cobros",
+   "stripe9conn",
    "usr9n9",
    "altfin-viajes",
    "lic"
@@ -644,6 +645,7 @@
   "sqldin9b-viajes-planes": 1,
   "sqlpanel9b-menu": 4,
   "sqlpanel9b-panel": 4,
+  "stripe9conn": 14,
   "sub9t": 2,
   "sub9t2": 28,
   "tar9w9": 6,
