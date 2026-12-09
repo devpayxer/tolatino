@@ -3,6 +3,7 @@
 // tarjeta; renta y depósito sobre la propiedad; Rentada), venta («Cuota estimada»), préstamos (enganche mínimo y días), Free = 5, Licencias,
 // y el Super Admin (360 en solo lectura, ocultar con motivo, revisar mayores, Catálogo › Vivienda justa).
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
+const { hidratado } = require('../lib/hidratado.cjs'); // CI 48305127454: segunda de su parte con el servidor recién hecho, el toque al interruptor cayó en el HTML del servidor (sin ITIN / ITIN otra vez)
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
 const OUT = ENT.S + '/cap/', B = ENT.B, NEG = 'rentas-hazleton-latino', VEN = 'realty-bilingue-hzl', HIP = 'hipotecas-itin-pa', FREE = 'locales-centro', MAY = 'vivienda-accesible-hazleton', TEL = '5705550433';
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
@@ -11,7 +12,7 @@ const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql('delete from
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
 const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++) if (await l.nth(i).isVisible()) return l.nth(i); return null; };
 const visEspera = async (l, ms = 12000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const x = await vis(l); if (x) return x; await new Promise((r) => setTimeout(r, 250)); } return null; }; // el panel pinta primero con el ancho estimado y después mide
-const clic = async (l) => { for (let i = 0; i < 24; i++) { const x = await vis(l); if (x) return x.click(); await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l + ' · la página dice: ' + (await l.page().locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)); };
+const clic = async (l) => { for (let i = 0; i < 24; i++) { const x = await vis(l); if (x) return (await hidratado(x)).click(); await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l + ' · la página dice: ' + (await l.page().locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)); };
 const ve = (l) => l.first().waitFor({ timeout: 6000 }).then(() => true).catch(() => false);
 const barrer = () => execSync(`curl -s -X POST -H 'x-barrido-token: ${ENT.TOK}' ${B}/api/interno/barrido`).toString();
 const tj = (n = NEG) => JSON.parse(sql(`select coalesce(category_attrs->'tarjeta', '{}') from businesses where id = '${n}'`));
@@ -110,11 +111,11 @@ const cuota = (precio, pct) => { const pr = precio * (1 - pct / 100), r = 0.0675
   await p.goto(`${B}/panel/${NEG}/vendes/herramienta`); await p.getByText('REGLAS · NO SE APAGAN', { exact: true }).first().waitFor();
   ok(await ve(p.getByText('Ver la propiedad es gratis')) && await ve(p.getByText('Para mudarte: primer mes + depósito')), 'reglas con candado');
   await p.screenshot({ path: OUT + 'i4ib-herramienta-m.png', fullPage: true });
-  await clic(p.getByRole('switch', { name: 'Sin seguro social · aceptas ITIN' }));
+  await (await hidratado(p.getByRole('switch', { name: 'Sin seguro social · aceptas ITIN' }))).click();
   ok(await espera(() => !/sinssn/.test(fv()) && sql(`select bool_and(ssn_required) from property_listings where business_id = '${NEG}' and kind not in ('local','oficina','bodega','cocina','salon','almacen','parqueo')`) === 't'), `sin ITIN → todas piden seguro social y sale el filtro sinssn: ${fv()}`);
-  await clic(p.getByRole('switch', { name: 'Sin seguro social · aceptas ITIN' }));
+  await (await hidratado(p.getByRole('switch', { name: 'Sin seguro social · aceptas ITIN' }))).click();
   ok(await espera(() => /sinssn/.test(fv()) && /itin/.test(fv())), 'ITIN otra vez → sinssn e itin');
-  await clic(p.getByRole('switch', { name: 'Aceptas mascotas' }));
+  await (await hidratado(p.getByRole('switch', { name: 'Aceptas mascotas' }))).click();
   ok(await espera(() => !/mascotas/.test(fv())), 'sin mascotas → sale el filtro mascotas');
   // El segundo toque espera a que el interruptor muestre el primero (aria-checked) y se pueda tocar: en Safari (iPhone SE) el toque llegaba
   // mientras el guardado anterior seguía en curso y se perdía.
@@ -195,17 +196,17 @@ const cuota = (precio, pct) => { const pr = precio * (1 - pct / 100), r = 0.0675
   ok(await ve(ad.getByText('Lo que pagas para mudarte está completo aquí: nadie cobra por ver una propiedad.')), 'la línea fija en el 360');
   ok(!(await vis(ad.getByText(/9 W Oak St/))), 'el 360 no muestra la dirección exacta del cuarto');
   const fila = ad.getByText(N1, { exact: true }).first().locator("xpath=ancestor::*[.//*[normalize-space(text())='Ocultar']][1]");
-  await fila.getByText('Ocultar', { exact: true }).first().click(); await ad.getByText('Texto contra la vivienda justa', { exact: true }).first().click(); await ad.getByText('Confirmar', { exact: true }).first().click();
+  await (await hidratado(fila.getByText('Ocultar', { exact: true }).first())).click(); await ad.getByText('Texto contra la vivienda justa', { exact: true }).first().click(); await ad.getByText('Confirmar', { exact: true }).first().click();
   ok(await espera(() => sql(`select status || ':' || coalesce(hidden_reason, '') from items where id = ${id1}`) === 'hidden:Texto contra la vivienda justa'), 'ocultar una propiedad con motivo');
   ok(Number(sql(`select count(*) from audit_entries where action = 'inm.propiedad.ocultar' and target_id = '${NEG}' and reason = 'Texto contra la vivienda justa'`)) >= 1, 'y queda en la auditoría');
   ok(sql(`select count(*) from class_groups where item_id = ${id1} and purpose = 'visita' and status = 'open'`) === '0', 'oculta: sus horas de visita se cierran');
   await ad.screenshot({ path: OUT + 'i4ib-admin-d.png', fullPage: true });
   await ad.goto(`${B}/admin/negocios/${MAY}?tab=vende`);
-  await clic(ad.getByText('Confirmar mayores', { exact: true })); await ad.getByText('Declaración revisada', { exact: true }).first().click(); await ad.getByText('Confirmar', { exact: true }).last().click();
+  await hidratado(ad.getByText('Confirmar mayores', { exact: true }).first()); await clic(ad.getByText('Confirmar mayores', { exact: true })); await ad.getByText('Declaración revisada', { exact: true }).first().click(); await ad.getByText('Confirmar', { exact: true }).last().click();
   ok(await espera(() => sql(`select senior_status from property_listings where business_id = '${MAY}' and senior_62`) === 'ok'), 'el Super Admin confirma la vivienda para mayores (auditado)');
   await ad.goto(`${B}/admin/catalogo?tab=vj`); await ad.getByText('ESPAÑOL', { exact: true }).first().waitFor();
   ok(await ve(ad.getByText('SIEMPRE').first()), 'Catálogo › Vivienda justa: las de fábrica dicen «SIEMPRE»');
-  await clic(ad.getByRole('button', { name: 'Agregar frase' }));
+  await hidratado(ad.getByRole('button', { name: 'Agregar frase' }).first()); await clic(ad.getByRole('button', { name: 'Agregar frase' }));
   await (await vis(ad.getByRole('textbox').last())).fill('es: solo parejas jóvenes'); await ad.getByText('Agregar', { exact: true }).last().click();
   ok(await espera(() => sql(`select count(*) from fair_housing_phrases where phrase = 'solo parejas jóvenes' and lang = 'es' and active`) === '1'), 'el Admin agrega una frase');
   ok(Number(sql(`select count(*) from audit_entries where action = 'catalogo.vivienda_justa.agregar'`)) >= 1, 'y queda en la auditoría');
