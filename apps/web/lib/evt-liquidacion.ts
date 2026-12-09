@@ -463,7 +463,7 @@ export async function soltarLiquidacion(s: Staff, id: string, motivo: string): P
     if (await esSuNegocio(c, s.id, x.biz)) return E2("Esta liquidación es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la decide otra persona del equipo.", "This payout is for a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     if (x.st !== "held") return "No está retenida.";
     if (x.hk === "disputa" || x.hk === "cuenta") return "Esta retención sale sola cuando se cierre la disputa o la cuenta reciba pagos.";
-    if (x.hk === "modo") return "Esta retención sale sola cuando los cobros de la fecha y la cuenta del organizador sean del mismo lado (simulador o Stripe).";
+    if (x.hk === "modo") return E2("Esta retención sale sola cuando los cobros de la fecha y la cuenta del organizador sean del mismo lado (simulador o Stripe).", "This hold releases on its own when the date’s charges and the organizer’s account are on the same side (simulator or Stripe).");
     // (Revisión de Fable de 4481db6, 2) La de una devolución fallida no se suelta a mano (diría «soltada» y el martes la volvería a retener; la base no la
     // deja pagar): sale sola al resolver la devolución desde su alerta. Guardián martesMiraFallidas.
     if (x.hk === "devolucion") return E2("Esta retención sale sola al resolver la devolución (Devolver otra vez o Devuelta por fuera, en Planes › Ingresos › Alertas).", "This hold releases on its own when the refund is resolved (Refund again or Refunded outside, in Plans › Revenue › Alerts).");

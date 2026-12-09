@@ -211,7 +211,7 @@ const fila = async (pi) => q1(`select status, captured_cents::int as cap, refund
         const ed = pd.ok ? await pagoDe(pd.pago) : null;
         ok(dv.ok && rf === 'refunded' && pd.ok && ed.st !== 'created' && ed.tr && (await transfDe(pd.pago)).n === 1,
           `(d) un cobro del otro lado devuelto entero no frena el pago (${rf}; ${JSON.stringify(ed ?? pd)})`);
-        // (e) Solo los cobros de ESTE pago: uno del otro lado que ya quedó en un pago anterior no frena el siguiente.
+        // (e) Un pago frenado no cubre nada: los cobros del otro lado siguen sin cubrir y el siguiente (aunque lo nuevo sea del mismo lado) también se frena.
         const dE = await M.repartidor(v1, sinClave.RD, 'McE');
         const le = await llevar(5, dE, 'pm_1McRealCard'); await llevar(15, dE, 'pm_1McRealCard'); await llevar(25, dE, 'pm_1McRealCard');
         const p1 = await RD.cobrarAhora(dE, Math.floor(((await RD.miSaldo(dE))?.disponible ?? 0) * 0.6), `mc-e1-${RUN}`);
@@ -219,8 +219,8 @@ const fila = async (pi) => q1(`select status, captured_cents::int as cap, refund
         await llevar(35, dE, PM); await llevar(45, dE, PM); await llevar(55, dE, PM);
         const p2 = await RD.cobrarAhora(dE, Math.floor(((await RD.miSaldo(dE))?.disponible ?? 0) * 0.6), `mc-e2-${RUN}`);
         const e2 = p2.ok ? await pagoDe(p2.pago) : null;
-        ok(le.ok && e1?.st === 'created' && e1.fc === 'modo' && p2.ok && e2.st !== 'created' && e2.tr && (await transfDe(p2.pago)).n === 1,
-          `(e) el primero (cobros reales) se frena; el siguiente (solo simulados) sale (${JSON.stringify([e1 ?? p1, e2 ?? p2])})`);
+        ok(le.ok && e1?.st === 'created' && e1.fc === 'modo' && p2.ok && e2.st === 'created' && e2.fc === 'modo' && e2.ns && !e2.tr && (await transfDe(p2.pago)).n === 0,
+          `(e) el primero (cobros reales) se frena y no cuenta como «anterior»: el siguiente también (${JSON.stringify([e1 ?? p1, e2 ?? p2])})`);
         // (f) Si aun así la pasarela dice «modo» (la cuenta cambió de lado después del freno): no sale, con su auditoría (sistema).
         const conModo = M.montar(B, { llaves, stripe: { ErrorStripe, stripe: stripeFalso, stripeArchivo: async () => { throw new ErrorStripe('red'); } }, pasarelaRD: (P) => ({ ...P, pasarela: { ...P.pasarela, transferir: async () => ({ ok: false, codigo: 'modo' }) } }) });
         const dF = await M.repartidor(v1, sinClave.RD, 'McF');
@@ -229,6 +229,50 @@ const fila = async (pi) => q1(`select status, captured_cents::int as cap, refund
         const ef = pf.ok ? await pagoDe(pf.pago) : null;
         const af = pf.ok ? await v1(`select after->>'origen' as o, reason from audit_entries where action = 'repartidor.pago_frenado' and target_id = $1 order by id desc limit 1`, [String(pf.pago)]) : null;
         ok(pf.ok && ef.st === 'created' && ef.fc === 'modo' && !ef.tr && af?.o === 'la pasarela' && /otro/.test(af.reason ?? ''), `(f) la pasarela dice «modo»: no sale y queda auditado (${JSON.stringify([ef ?? pf, af])})`);
+        // La cuenta de un repartidor no cambia (driver_stripe_accounts_antes): para probar el cambio de lado se cambia a mano, solo dentro de esta transacción.
+        const lit = (x) => `'${String(x).replace(/'/g, "''")}'`;
+        const cambiarCuenta = (u, acct) => suelta(`alter table driver_stripe_accounts disable trigger driver_stripe_accounts_antes; update driver_stripe_accounts set stripe_account_id = ${lit(acct)}, simulated = ${acct.startsWith('acct_sim_')} where user_id = ${lit(u)}::uuid; alter table driver_stripe_accounts enable trigger driver_stripe_accounts_antes`);
+        // (g) «Cobrar ahora» por partes: 6 cobros simulados, sale el 40 % por el simulador, la cuenta pasa a real (aquí a mano, solo dentro de esta
+        // transacción que se deshace) y el resto NO sale: lo simulado que queda sigue sin cubrir.
+        const dG = await M.repartidor(v1, sinClave.RD, 'McG');
+        const lg = await llevar(7, dG, PM); for (const i of [17, 27, 37, 47, 57]) await llevar(i, dG, PM);
+        const g1 = await RD.cobrarAhora(dG, Math.floor(((await RD.miSaldo(dG))?.disponible ?? 0) * 0.4), `mc-g1-${RUN}`);
+        const eg1 = g1.ok ? await pagoDe(g1.pago) : null;
+        await cambiarCuenta(dG, `acct_1McG${hex()}`);
+        const sg = stripes.length;
+        const g2 = await RD.cobrarAhora(dG, Math.floor(((await RD.miSaldo(dG))?.disponible ?? 0) * 0.6), `mc-g2-${RUN}`);
+        const eg2 = g2.ok ? await pagoDe(g2.pago) : null;
+        ok(lg.ok && eg1?.st !== 'created' && eg1?.tr && g2.ok && eg2.st === 'created' && eg2.fc === 'modo' && eg2.ns && !eg2.tr && stripes.length === sg,
+          `(g) por partes: el primero sale por el simulador; con la cuenta ya real, el resto (simulado) no sale (${JSON.stringify([eg1 ?? g1, eg2 ?? g2])})`);
+        // (h) Uno que ya se mandó una vez (sent_at, sin respuesta) y queda del otro lado: no se manda otra vez y su auditoría dice por qué.
+        await suelta(`update driver_payouts set sent_at = now(), gateway_ref = 'driver_payouts:' || id where id = $1::bigint and status = 'created'`, [g2.pago]);
+        const sh = stripes.length;
+        await RD.ejecutarPago(String(g2.pago));
+        const eh = await pagoDe(g2.pago);
+        const ah = await v1(`select after->>'enviado' as e, reason from audit_entries where action = 'repartidor.pago_frenado' and target_id = $1 order by id desc limit 1`, [String(g2.pago)]);
+        ok(eh.st === 'created' && !eh.tr && stripes.length === sh && (await transfDe(g2.pago)).n === 0 && ah?.e === 'true' && /No se reintenta/.test(ah.reason ?? ''),
+          `(h) ya mandado una vez: no se reintenta y queda auditado (${JSON.stringify([eh, ah])})`);
+        // (j) La cuenta de cada lado, a mano: lo simulado sin cubrir es lo ganado simulado menos SOLO lo que sacaron los pagos simulados (el real en camino
+        // de (h) no lo cubre), y del lado real el pago en camino ya lo cubrió de sobra.
+        const cuentaJ = await v1(`select (select sum(l.amount_cents) from driver_ledger l join leg_charges c on c.id = l.charge_id where l.user_id = $1::uuid and l.kind = 'delivery_pay' and c.simulated)::bigint as gan,
+                                         (select sum(amount_cents + fee_cents) from driver_payouts where user_id = $1::uuid and id = $2::bigint)::bigint as p1,
+                                         (select sum(amount_cents + fee_cents) from driver_payouts where user_id = $1::uuid and id = $3::bigint)::bigint as p2,
+                                         driver_sin_cubrir($1::uuid, true, 0) as sim, driver_sin_cubrir($1::uuid, false, 0) as real`, [dG, g1.pago, g2.pago]);
+        ok(Number(cuentaJ.sim) === Number(cuentaJ.gan) - Number(cuentaJ.p1) && Number(cuentaJ.sim) > 0 && Number(cuentaJ.real) === -Number(cuentaJ.p2),
+          `(j) cada lado se cubre solo con los pagos de su lado (${JSON.stringify(cuentaJ)})`);
+        // (i) Un pago frenado no cubre lo de su lado: cuenta real con saldo simulado → frenado; llega un cobro real; la cuenta vuelve a simulada → el
+        // siguiente no sale (el cobro real sigue sin cubrir: el frenado nunca salió).
+        const dI = await M.repartidor(v1, sinClave.RD, 'McI'), cuentaI = (await v1(`select stripe_account_id as a from driver_stripe_accounts where user_id = $1::uuid`, [dI])).a;
+        for (const i of [8, 18, 28, 38, 48, 58]) await llevar(i, dI, PM);
+        await cambiarCuenta(dI, `acct_1McI${hex()}`);
+        const i1 = await RD.cobrarAhora(dI, Math.floor(((await RD.miSaldo(dI))?.disponible ?? 0) * 0.6), `mc-i1-${RUN}`);
+        const ei1 = i1.ok ? await pagoDe(i1.pago) : null;
+        const li = await llevar(68, dI, 'pm_1McRealCard');
+        await cambiarCuenta(dI, cuentaI);
+        const i2 = await RD.cobrarAhora(dI, Math.floor(((await RD.miSaldo(dI))?.disponible ?? 0) * 0.3), `mc-i2-${RUN}`);
+        const ei2 = i2.ok ? await pagoDe(i2.pago) : null;
+        ok(ei1?.st === 'created' && ei1.fc === 'modo' && li.ok && i2.ok && ei2.st === 'created' && ei2.fc === 'modo' && !ei2.tr && (await transfDe(i2.pago)).n === 0,
+          `(i) un pago frenado no cubre: con un cobro real sin cubrir, el siguiente a la cuenta simulada no sale (${JSON.stringify([ei1 ?? i1, ei2 ?? i2])})`);
       } finally { await CX.query('rollback').catch(() => {}); await CX.end().catch(() => {}); }
     }
 

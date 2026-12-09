@@ -5,6 +5,9 @@
 -- (2) hold_kind 'modo' (retenida por eso; sale sola cuando ya no hay cruce: lib/evt-liquidacion › liquidar). Solo se ensancha el check.
 -- (3) event_settlements_antes (la de 0110, igual salvo dos cosas): no pasa a 'paying' con cobros del otro lado (evt_liq_modo), y una en camino que nunca se
 --     mandó (sin sent_at ni transferencia) puede volver a retenida por 'modo' (pagarUna; antes quedaba en camino para siempre).
+-- (4) driver_sin_cubrir(persona, simulado, pago): lo ganado con cobros de tramos de ese lado (sin los devueltos enteros) menos lo que ya sacaron los pagos
+--     hacia cuentas de ese lado (los que salieron o están en camino; no el pago que se pregunta). lib/repartidor-dinero › saldoDelOtroLado frena el pago
+--     al repartidor si del otro lado que su cuenta queda algo sin cubrir. Solo lee; la app solo la pide fuera de producción.
 -- En producción todo es real: nunca hay cruce y nada cambia.
 -- compatible: el check solo se ensancha (la app anterior nunca escribe 'modo'); la función nueva solo lee; el trigger frena solo un cruce de lados que la
 -- app anterior no podía producir en producción, y la vuelta a retenida solo la pide la app nueva.
@@ -102,6 +105,16 @@ begin
   new.destination := a.stripe_account_id; new.paying_at := now(); new.hold_kind := null; new.hold_note := null; new.transfer_id := null; new.paid_at := null;
   return new;
 end $$;
+-- (4) Lo de un lado (simulado o de Stripe) que el repartidor ganó y todavía no sacó por una cuenta de ese mismo lado. Por persona: driver_ledger_persona y
+-- driver_payouts_persona.
+create or replace function driver_sin_cubrir(u uuid, sim boolean, pago bigint) returns bigint language sql stable as $$
+  select coalesce((select sum(l.amount_cents) from driver_ledger l join leg_charges c on c.id = l.charge_id
+                    where l.user_id = u and l.kind in ('delivery_pay', 'tip', 'return_pay', 'cancel_pay') and c.status <> 'refunded' and c.simulated = sim), 0)
+       - coalesce((select sum(x.amount_cents + x.fee_cents) from driver_payouts x
+                    where x.user_id = u and x.id <> pago and x.status not in ('failed', 'reversed') and not (x.status = 'created' and x.sent_at is null)
+                      and (left(x.stripe_account_id, 9) = 'acct_sim_') = sim), 0)
+$$;
+
 drop trigger if exists event_settlements_antes on event_settlements;
 create trigger event_settlements_antes before insert or update or delete on event_settlements for each row execute function event_settlements_antes();
 
