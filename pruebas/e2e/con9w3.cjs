@@ -74,6 +74,9 @@ const pedidoCon = async (X, { cliente, driver }) => {
     const cr = await br.newContext(dev); const q = await cr.newPage(); q.on('pageerror', (e) => err.push(e.message));
     await entrar(q, telInes); await q.goto(B + `/repartidor?p=${ped.numero}`); ok(await visible(q, /EL CLIENTE TE ESCRIBIÓ/i, 60) && await visible(q, 'Ya salgo.'), 'el repartidor ve «El cliente te escribió» con la frase');
     await shot(q, 'repartidor-lee');
+    // CI 48336587404 · Si otra prueba dejó al negocio pidiendo prueba de entrega (delivery_settings.proof), la base no deja cerrar sin ella: la
+    // entrega se cierra como de verdad, con su código de entrega (una sola vez; nada se borra).
+    await suelta(`insert into delivery_proofs (operation_id, city_id, kind) select $1::bigint, 'hzl', 'codigo' where not exists (select 1 from delivery_proofs where operation_id = $1::bigint)`, [ped.id]);
     await suelta(`update operations set status = 'done', done_at = now() where id = $1::bigint`, [ped.id]); await publicar();
     const fin = await CH.escribirAlRepartidor(pide, ped.numero, 'c_salgo', ''); ok(fin.ok === false, 'entregado: el servidor ya no deja escribir');
     const dir2 = await X.falla(`insert into delivery_messages (operation_id, city_id, driver_id, kind, sender) values ($1::bigint, 'hzl', $2::bigint, 'c_salgo', 'client')`, [ped.id, indep]);
