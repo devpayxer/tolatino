@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
-import { misTarjetas } from "@/lib/cobros";
-import { pasarela } from "@/lib/pagos/pasarela";
+import { misTarjetas, modoDeOperacion } from "@/lib/cobros";
 import { planVista } from "@/lib/planes";
 import { PlanEstado } from "./PlanEstado";
 import { llave } from "@/lib/llaves-proveedores";
@@ -17,7 +16,7 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/plan/${num}`)}`);
   const p = await planVista(u.id, num);
   if (!p) notFound();
-  const modo = pasarela.modo();
-  const pago = modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id) } : null;
+  const modo = await modoDeOperacion(num); // 9 dic (modo por cuenta) · el de la cuenta del negocio
+  const pago = modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
   return <PlanEstado p={p} es={lang === "es"} pago={pago} />;
 }

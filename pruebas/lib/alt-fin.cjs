@@ -2,6 +2,7 @@
 // pasarela de mentira, los avisos anotados (en vez de mandarse) y los módulos REALES de dinero (cobros, devolucion-cancelar) para que el barrido de cada
 // vertical suelte la retención de verdad. Cada prueba arma SU negocio, SU cliente y SUS reservas, y barre filtrado por su negocio y su número.
 const ENT = require('./entorno.cjs');
+const { modosDelSandbox } = require('./pasarela-mentira.cjs');
 const { cargar, cargarApp } = require('./ts-servidor.cjs');
 const crypto = require('crypto');
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
@@ -15,7 +16,7 @@ const n1 = async (s, v = []) => Number((await q1(s, v)).n);
 const avisados = []; // ['u' | 'b', a quién, plantilla, valores]
 const avisos = { avisar: async (u, t, v) => { avisados.push(['u', u, t, v]); return true; }, avisarMuchos: async () => undefined, avisarNegocio: async (b, t, v) => { avisados.push(['b', b, t, v]); return true; } };
 const P = {
-  modo: () => 'simulador', liberadas: [],
+  modo: () => 'simulador', ...modosDelSandbox(), liberadas: [],
   async liberar(pi) { this.liberadas.push(pi); return { ok: true }; },
   async cobrarFuera() { return { ok: false }; }, async cobrarDirecto() { return { ok: false }; },
   cobrar: async (pi, n) => ({ ok: true, cobrado: n }), cliente: async () => null, buscarCobro: async () => ({ ok: false }),

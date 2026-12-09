@@ -15,6 +15,7 @@
 // Precondiciones propias (corre dos veces seguidas): sus negocios y sus cuentas de cobro; no toca nada de la semilla.
 // Uso: DATABASE_URL=… node pruebas/e2e/sqldin9b-cobros.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
+const { modosDelSandbox } = require('../lib/pasarela-mentira.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
 const crypto = require('crypto');
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
@@ -29,7 +30,7 @@ const avisos = { avisar: async (u, t) => { avisados.push(t); }, avisarMuchos: as
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos });
 // La pasarela de mentira: lo que «Stripe» dice de cada cuenta (null = no contesta / cuenta simulada, como pasarela.cuentaLeer).
 // liberar: lo que el «otro proceso» hace con el cobro mientras Stripe contesta (otro), y la respuesta (ya cobrada). devolver: «red» (sin respuesta) o el sí.
-const P = { modo: () => 'simulador', cuentas: new Map(), leidas: [], async cuentaLeer(a) { this.leidas.push(a); return this.cuentas.has(a) ? this.cuentas.get(a) : null; },
+const P = { modo: () => 'simulador', ...modosDelSandbox(), cuentas: new Map(), leidas: [], async cuentaLeer(a) { this.leidas.push(a); return this.cuentas.has(a) ? this.cuentas.get(a) : null; },
   otro: new Map(), async liberar(pi) { const f = this.otro.get(pi); if (f) await f(); return { ok: false, codigo: 'payment_intent_unexpected_state', cobrado: 5000 }; },
   devueltas: [], devolverPaso: 'ok', async devolver(pi, n, idem) { this.devueltas.push(idem); return this.devolverPaso === 'red' ? { ok: false, codigo: 'red' } : { ok: true, id: `re_fake_${crypto.randomBytes(6).toString('hex')}` }; },
   buscarDevolucion: async () => ({ ok: false }) };

@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
-import { misTarjetas } from "@/lib/cobros";
+import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { oficiosPublico } from "@/lib/oficios-publico";
-import { pasarela } from "@/lib/pagos/pasarela";
 import { preVigente } from "@/lib/solicitudes";
 import { Visita } from "./Visita";
 import { llave } from "@/lib/llaves-proveedores";
@@ -26,8 +25,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (s.opts.some((_, gi) => opts[String(gi)] == null)) redirect(`/n/${id}?tab=svc${sp.pre && /^[PQ]-\d{1,10}$/.test(sp.pre) ? `&of=${s.id}&pre=${sp.pre}` : ""}`);
   const adds = [...new Set(String(sp.a ?? "").split(",").filter((x) => /^[0-5]$/.test(x)).map(Number))].filter((i) => !!s.a?.x?.[i]);
   const w = sp.w === "espera" || sp.w === "deja" ? sp.w : null, z = /^[0-2]$/.test(sp.z ?? "") ? Number(sp.z) : null;
-  const modo = pasarela.modo();
-  const pago = modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id) : [] } : null;
+  const modo = await modoDeNegocio(id); // 9 dic (modo por cuenta) · el de la cuenta del negocio
+  const pago = modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id, modo) : [] } : null;
   // 4e: con un pre-estimado o presupuesto vigente (P-/Q-), la cita lo lleva; la nota sale de lo que mandaste.
   const pre = u && sp.pre ? await preVigente(u.id, sp.pre, id) : null;
   // 9n-4 · La visita de garantía a $0 (?warr=H-…): la pantalla no cobra ni pide tarjeta; el servidor vuelve a mirar que la garantía es suya y sigue libre.

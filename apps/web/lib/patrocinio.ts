@@ -158,7 +158,7 @@ export const renovEnCaminoSql = (T: "sponsorships" | "event_sponsorships", kind:
    rechazada una vez y `sinVerificar` con lo que pasó. */
 export async function cobrar(x: Cobro): Promise<Cobrado> {
   const t = (await db().query<{ marca: string; l4: string }>(`select brand as marca, last4 as l4 from payment_methods where stripe_pm_id = $1`, [x.pm])).rows[0];
-  const cliente = await pasarela.cliente(x.payer).catch(() => null);
+  const cliente = await pasarela.cliente(x.payer, x.pm).catch(() => null);
   const meta = { ...x.meta, kind: `patrocinio_${x.kind}` };
   if (x.enSesion) {
     const r = await pasarela.retenerPlataforma({ centavos: x.centavos, pm: x.pm, cliente, idem: x.idem, grupo: `patrocinio-${x.kind}`, meta, usuario: { id: x.payer, negocio: x.negocio, ciudad: x.ciudad } });

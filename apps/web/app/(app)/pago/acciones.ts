@@ -20,14 +20,17 @@ export async function guardarTarjeta(pm: string, vence: string): Promise<{ ok: t
   const n = (await db().query<{ n: number }>(`select count(*)::int as n from payment_methods where user_id = $1 and status = 'active'`, [u.id])).rows[0]!.n;
   if (n >= 10) return no("Tienes 10 tarjetas guardadas. Quita una en Mi cuenta.", "You have 10 saved cards. Remove one in My account.");
   let t: { pm: string; marca: string; l4: string; vence: string; sim: boolean; huella: string | null };
-  if (pasarela.modo() === "simulador") {
+  // 9 dic (modo por cuenta) · El modo es el de la tarjeta que llega: la hoja de un negocio con cuenta simulada manda pm_sim_ aunque haya clave de Stripe
+  // (va al simulador); la de Stripe.js, una real (va a Stripe). Nunca una simulada hacia Stripe ni una real al simulador.
+  const modo = pasarela.modoDe(String(pm ?? "")) === "simulador" || pasarela.modo() === "simulador" ? "simulador" : pasarela.modoDe(String(pm ?? ""));
+  if (modo === "simulador") {
     const m = /^pm_sim_(visa|mc|amex|disc)_(\d{4})$/.exec(String(pm ?? ""));
     if (!m || !/^(0[1-9]|1[0-2])\/\d{2}$/.test(String(vence ?? ""))) return no("Revisa la tarjeta.", "Check the card.");
     t = { pm: `${m[0]}_${randomBytes(4).toString("hex")}`, marca: m[1]!, l4: m[2]!, vence: String(vence), sim: true, huella: await pasarela.huella(m[0]) };
-  } else if (pasarela.modo() === "stripe") {
+  } else if (modo === "stripe") {
     if (!/^pm_[A-Za-z0-9]{6,60}$/.test(String(pm ?? ""))) return no("Revisa la tarjeta.", "Check the card.");
     try {
-      const cliente = await pasarela.cliente(u.id);
+      const cliente = await pasarela.cliente(u.id, String(pm));
       const x = await stripe<{ id: string; card: { brand: string; last4: string; exp_month: number; exp_year: number; fingerprint?: string } }>("POST", `/v1/payment_methods/${pm}/attach`, { customer: cliente });
       t = { pm: x.id, marca: x.card.brand, l4: x.card.last4, vence: `${String(x.card.exp_month).padStart(2, "0")}/${String(x.card.exp_year).slice(-2)}`, sim: false, huella: x.card.fingerprint ?? null };
     } catch { return no("Stripe no pudo guardar la tarjeta. Úsala sin guardar o prueba otra.", "Stripe could not save the card. Use it without saving or try another."); }
@@ -51,7 +54,7 @@ export async function quitarTarjeta(pm: string): Promise<{ ok: true } | { ok: fa
   if (!t) return no("Esa tarjeta no existe.", "That card does not exist.");
   const pro = (await db().query<{ n: string }>(`select b.name as n from subscriptions s join businesses b on b.id = s.business_id where s.card_pm = $1 and s.status in ('trial', 'active', 'canceling', 'past_due') limit 1`, [pm])).rows[0];
   if (pro) return no(`Esta tarjeta paga Pro de ${pro.n}. Cambia primero la tarjeta del plan en el panel.`, `This card pays ${pro.n} Pro. Change the plan's card in the dashboard first.`);
-  if (!t.sim && pasarela.modo() === "stripe") { try { await stripe("POST", `/v1/payment_methods/${pm}/detach`, {}); } catch { /* ya desligada: se quita igual de la lista */ } }
+  if (!t.sim && pasarela.modoDe(pm) === "stripe") { try { await stripe("POST", `/v1/payment_methods/${pm}/detach`, {}); } catch { /* ya desligada: se quita igual de la lista */ } }
   await db().query(`update payment_methods set status = 'removed', is_default = false where id = $1::bigint and status = 'active'`, [t.id]);
   await db().query(`update payment_methods set is_default = true where id = (select id from payment_methods where user_id = $1 and status = 'active' order by id desc limit 1)
                      and not exists (select 1 from payment_methods where user_id = $1 and status = 'active' and is_default)`, [u.id]);

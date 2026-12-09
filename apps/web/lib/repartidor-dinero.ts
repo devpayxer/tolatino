@@ -65,7 +65,7 @@ export async function abrirCuentaRepartidor(userId: string): Promise<{ ok: true;
 /* Simulador del sandbox: completar el alta de la cuenta del repartidor (la ruta /api/pagos/simulador/alta, solo esa persona). Banco y tarjeta de
    prueba: queda lista para el lunes y para cobrar al momento. Devuelve a dónde volver, o null si el enlace no es suyo. */
 export async function simAltaRepartidor(userId: string, cuenta: string): Promise<string | null> {
-  if (pasarela.modo() !== "simulador" || cuenta !== `acct_sim_drv-${userId}`) return null;
+  if (pasarela.modoDe(cuenta) !== "simulador" || cuenta !== `acct_sim_drv-${userId}`) return null;
   await tx(async (c) => {
     const u = await c.query(`update driver_stripe_accounts set status = 'enabled', payouts_enabled = true, instant_enabled = true, requirements = '[]'::jsonb, bank_last4 = '6789'
                               where user_id = $1::uuid and stripe_account_id = $2 and simulated and status <> 'enabled' returning city_id`, [userId, cuenta]);
@@ -100,7 +100,7 @@ export async function retenerTramo(x: { tramo: string | number; clase: ClaseCobr
         `insert into leg_charges (leg_id, kind, city_id, operation_id, payer_user, quote_id, amount_cents, driver_cents, platform_cents, transfer_group, idem_key, simulated, after_delivery)
          values ($1::bigint, $2, null, $3::bigint, $4::uuid, $5::bigint, $6::int, $6::int, 0, null, $7, $8, $9)
          on conflict (idem_key) do nothing returning id::text, amount_cents as monto, status as estado, pi, city_id as ciudad`,
-        [tramo, x.clase, x.operacion == null ? null : String(x.operacion), x.quien, x.clase === "tip" ? null : String(x.cotizacion), x.clase === "tip" ? x.propinaCents! : 1, `tramo:${x.llave}`, pasarela.modo() === "simulador", !!x.despues]);
+        [tramo, x.clase, x.operacion == null ? null : String(x.operacion), x.quien, x.clase === "tip" ? null : String(x.cotizacion), x.clase === "tip" ? x.propinaCents! : 1, `tramo:${x.llave}`, pasarela.modoDe(x.pm) === "simulador", !!x.despues]); // 9 dic · el de SU tarjeta
       if (ins.rows[0]) return ins.rows[0];
       const ya = (await c.query<{ id: string; monto: number; estado: string; pi: string | null; ciudad: string; tramo: string; clase: string; quien: string; vieja: boolean }>(
         `select id::text, amount_cents as monto, status as estado, pi, city_id as ciudad, leg_id::text as tramo, kind as clase, payer_user::text as quien,
@@ -1344,7 +1344,7 @@ export async function barrerPagos(): Promise<void> {
   const sinResp = (await db().query<{ id: string }>(`select c.id::text from leg_charges c where c.status = 'pending' and c.pi is null and c.failure_code is not null
       and c.created_at <= now() - make_interval(hours => $1::int) order by c.updated_at, c.id limit 50`, [(await import("./cobros")).HORAS_LLAVE_STRIPE])).rows;
   await B.cada(sinResp, (x) => `retención ${x.id}`, (x) => resolverCobroTramo(x.id, { origen: "barrido" }));
-  if (pasarela.modo() === "simulador") for (const po of await pasarela.simPayoutsRepartidorQueLlegan(500)) await B.uno(`llega ${po}`, () => simResultadoPago(po, "paid"));
+  if (pasarela.haySimulador()) for (const po of await pasarela.simPayoutsRepartidorQueLlegan(500)) await B.uno(`llega ${po}`, () => simResultadoPago(po, "paid"));
   // El saldo guardado es la suma del libro: si no, alerta (no se corrige solo: el libro manda y una persona mira por qué).
   await B.uno("cuadra", async () => {
     const m = (await db().query<{ u: string; saldo: string; libro: string }>(`select user_id::text as u, saldo::text, libro::text from driver_libro_cuadra() order by user_id limit 20`)).rows;

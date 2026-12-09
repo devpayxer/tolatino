@@ -322,9 +322,11 @@ export async function aceptarDisputa(disputa: string, alGuardar?: AlGuardar<{ ca
 
 /* Simulador (solo sandbox): abrir una disputa sobre un cobro y decidir el resultado del «banco». */
 export async function simularDisputa(paymentId: string, motivo: string) {
-  if (pasarela.modo() !== "simulador") return { ok: false as const, msg: "Solo en el sandbox." };
+  if (!pasarela.haySimulador()) return { ok: false as const, msg: "Solo en el sandbox." };
   const p = (await db().query<{ pi: string; amount: number }>(`select stripe_payment_intent as pi, amount_cents - refunded_cents as amount from payments where id = $1::bigint and status in ('captured', 'partially_refunded')`, [paymentId])).rows[0];
   if (!p) return { ok: false as const, msg: "Ese cobro no se puede disputar." };
+  // 9 dic (modo por cuenta) · Solo sobre un cobro del simulador (con la clave de prueba de Stripe en el sandbox, uno real se disputa en Stripe).
+  if (pasarela.modoDe(p.pi) !== "simulador") return { ok: false as const, msg: "Ese cobro no es del simulador: la disputa se ensaya en Stripe." };
   const ya = (await db().query(`select 1 from disputes where payment_id = $1::bigint`, [paymentId])).rowCount;
   if (ya) return { ok: false as const, msg: "Ese cobro ya tiene una disputa." };
   const sid = `dp_sim_${paymentId}_${Date.now().toString(36)}`;
@@ -334,7 +336,7 @@ export async function simularDisputa(paymentId: string, motivo: string) {
   return { ok: true as const };
 }
 export async function simularResultado(paymentId: string, gana: boolean) {
-  if (pasarela.modo() !== "simulador") return { ok: false as const, msg: "Solo en el sandbox." };
+  if (!pasarela.haySimulador()) return { ok: false as const, msg: "Solo en el sandbox." };
   const d = (await db().query<{ sid: string }>(`select stripe_dispute_id as sid from disputes where payment_id = $1::bigint and simulated and status = 'under_review' order by id desc limit 1`, [paymentId])).rows[0];
   if (!d) return { ok: false as const, msg: "No hay una disputa respondida esperando al banco." };
   await pasarela.simDisputa(d.sid, "", 0, gana ? "won" : "lost");

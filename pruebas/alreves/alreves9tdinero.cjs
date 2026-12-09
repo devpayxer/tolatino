@@ -252,7 +252,7 @@ const casos = [
   // (3) La consulta fuera de su lugar (dentro de un cierre), sin anotarse, o «no hallado» cuando Stripe no contestó; varios que se cierran solos.
   [PG, SU, "async function terminarViejo(s: Fila, a: Intencion): Promise<ResCobro> {\n", "async function terminarViejo(s: Fila, a: Intencion): Promise<ResCobro> {\n  await pasarela.buscarCobro(`subscription_charges:${a.id}`);\n"],
   [PG, KP, "    const g = (await c.query<{ id: string }>(`insert into gateway_checks (", "    const g = (await c.query<{ id: string }>(`insert into gateway_checks_x ("],
-  [PG, PSA, "    } catch { return { ok: false }; }\n  },\n  async buscarTransferencia(", "    } catch { return { ok: true, hallado: null }; }\n  },\n  async buscarTransferencia("],
+  [PG, PSA, "    } catch { return { ok: false }; }\n    });\n  },\n  /* 9 dic (modo por cuenta) · `via`: la cuenta de destino", "    } catch { return { ok: true, hallado: null }; }\n    });\n  },\n  /* 9 dic (modo por cuenta) · `via`: la cuenta de destino"],
   [PG, KP, 'if (resultado === "varios" || resultado === "monto_distinto") await alertaRevisar(', 'if (false) await alertaRevisar('],
   // (4) Lo que encontró la consulta se cierra por fuera del cierre del flujo (sin el período, sin el libro, sin el aviso).
   [PG, SU, "    await registrarPeriodo(s, a, v.stripe);\n    return { ok: true };", "    await db().query(`update subscription_charges set status = 'done', stripe_pi = $2 where id = $1::bigint`, [a.id, v.stripe]);\n    return { ok: true };"],

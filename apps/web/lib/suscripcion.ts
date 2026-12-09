@@ -167,7 +167,7 @@ async function terminarCobro(s: Fila, a: Intencion, enSesion = false): Promise<R
   // una intención que salió sin él va sin él (la misma llave con otros parámetros, Stripe la rechaza) y esa nunca se da por «no llegó».
   const m = (await db().query<{ gref: string | null }>(`update subscription_charges set gateway_ref = case when sent_at is null then 'subscription_charges:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()) where id = $1::bigint and status = 'pending' returning gateway_ref as gref`, [a.id])).rows[0];
   if (!m) return (await db().query(`select 1 from subscription_charges where id = $1::bigint and status = 'done'`, [a.id])).rowCount ? { ok: true } : { ok: false, msg: YA_RECHAZADO };
-  const cliente = await pasarela.cliente(a.payer).catch(() => null);
+  const cliente = await pasarela.cliente(a.payer, a.pm).catch(() => null);
   const r = await pasarela.cobrarDirecto({ centavos: a.monto, pm: a.pm, cliente, idem: a.idem, meta: { business_id: s.business_id, kind: "pro", ...(m.gref ? { tl_intencion: m.gref } : {}) } })
     .catch(() => ({ ok: false as const, codigo: "error", mensaje: EN_CAMINO, pi: undefined, secreto: undefined }));
   if (!r.ok && r.codigo === "authentication_required" && r.pi) {
@@ -331,7 +331,7 @@ export async function resolverCobroPro(id: string, o: import("./consulta-pasarel
   if (!a || a.st !== "pending" || !a.vieja) return { resultado: null, quedo: "ya_no_estaba" };
   // 9t6 · Ya decidida por el equipo (gateway_review): no se vuelve a preguntar; se cierra con la decisión (veredicto la lee).
   const rev = await K.revisada("subscription_charges", a.id);
-  const resultado = rev ? (await K.veredicto("subscription_charges", a.id))!.resultado : await K.consultar({ tabla: "subscription_charges", id: a.id, monto: a.monto, ciudad: a.ciudad, negocio: a.biz }, o);
+  const resultado = rev ? (await K.veredicto("subscription_charges", a.id))!.resultado : await K.consultar({ tabla: "subscription_charges", id: a.id, monto: a.monto, ciudad: a.ciudad, negocio: a.biz, via: a.pm }, o);
   if (resultado === "hecho" || resultado === "fallido" || resultado === "no_hallado") {
     await conCandado(a.biz, async (k) => {
       const s = (await k.query<Fila>(`select * from subscriptions where business_id = $1`, [a.biz])).rows[0];

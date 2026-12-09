@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   const pi = String(crudo ?? "");
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/pago/verificar?pi=${encodeURIComponent(pi)}`)}`);
   const v = await verificacionDe(u.id, pi);
-  const modo = pasarela.modo();
+  const modo = v ? pasarela.modoDe(v.pi) : "apagado"; // 9 dic (modo por cuenta) · el de ESE cobro (pi_sim_ al simulador aunque haya clave)
   if (!v || modo === "apagado") notFound();
   // 28 nov (LAUNCH 9q) · La verificación del depósito de una renta ya hecha y el banco pide ahora el cobro de la renta: el enlace del primer aviso lleva a la que espera.
   if (v.estado === "verificada" && v.siguiente) redirect(`/pago/verificar?pi=${encodeURIComponent(v.siguiente)}`);

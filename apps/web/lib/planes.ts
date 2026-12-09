@@ -53,8 +53,7 @@ const hoyDe = async (c: Q, city: string) => (await c.query<{ h: string }>(`selec
 
 async function cuentaDe(c: Q, negocio: string): Promise<string | null> {
   const a = (await c.query<{ acct: string }>(`select stripe_account_id as acct from stripe_accounts where business_id = $1 and charges_enabled`, [negocio])).rows[0]?.acct ?? null;
-  const modo = pasarela.modo();
-  return a && modo !== "apagado" && a.startsWith("acct_sim_") === (modo === "simulador") ? a : null;
+  return pasarela.cuentaUsable(a); // 9 dic (modo por cuenta) · la simulada fuera de producción aunque haya clave; la real, con la clave
 }
 
 /* ── Opciones para empezar (días que abre el negocio, las 3 primeras fechas de cada uno y la franja) ── */
@@ -102,7 +101,7 @@ export async function empezarPlan(userId: string, f: PlanIn, entorno: string): P
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [f.negocio]);
     if ((await c.query(`select 1 from plan_subscriptions where user_id = $1 and item_id = $2::bigint and status <> 'cancelled'`, [userId, f.svc])).rowCount) return no("Ya tienes este plan.", "You already have this plan.");
     const own = (await c.query(`select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [userId, f.pm])).rowCount;
-    if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
+    if (!own && pasarela.modoDe(f.pm) !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
     const x = (await c.query<{ name: Bi; cents: number; city: string; bname: string; cl: string | null; tz: string }>(
       `select i.name, i.price_cents as cents, b.city_id as city, b.name as bname, nullif(u.first_name, '') as cl, ci.timezone as tz
          from items i join businesses b on b.id = i.business_id join cities ci on ci.id = b.city_id, users u where i.id = $1::bigint and u.id = $2`, [f.svc, userId])).rows[0]!;
@@ -173,8 +172,8 @@ async function crearVisita(c: PoolClient, numero: string, fecha: string, entorno
    plan son pocas); lo demás del plan (la pausa que terminó, la visita) sigue tocando.
    29 nov (LAUNCH 9q «el negocio sin cuenta de cobro», 0249) · Y el plan que espera la cuenta de cobro de su negocio cuando el negocio ya la tiene
    (siguePorCuenta: sigue como «Reanudar»). Por el índice de los que esperan (plan_subs_espera_cuenta_idx), que son pocos.
-   29 nov (revisión de Fable de 7e9b28f, 0251) · «Ya la tiene» es lo mismo que mira cuentaDe ($2: el modo de la pasarela): charges_enabled, la pasarela no
-   apagada y una cuenta de ESE modo (acct_sim_ solo en el simulador). Antes bastaba charges_enabled: con una cuenta del modo equivocado, el plan entraba en
+   29 nov (revisión de Fable de 7e9b28f, 0251) · «Ya la tiene» es lo mismo que mira cuentaDe ($2: las cuentas que cobran, pasarela.lados(); 9 dic, modo por
+   cuenta: fuera de producción con clave, las dos): charges_enabled, la pasarela no apagada y una cuenta de un lado que cobra (acct_sim_ solo en el simulador). Antes bastaba charges_enabled: con una cuenta del modo equivocado, el plan entraba en
    cada vuelta sin hacer nada. Y el plan con avisos debidos de su espera (notice_owed: el proceso se cortó entre decidir y avisar; plan_subs_aviso_debido_idx).
    29 nov (LAUNCH 9q «0249: lo que queda» (1), 0253) · Solo en su turno (notice_next_at: lo pone avisosPlan cuando un intento no queda, cada vez más
    espaciado, cobro-fuera › AVISO_FALLO_ESPERA_MIN): antes un aviso que no quedaba metía el plan en cada vuelta, cada minuto, durante 24 h. */
@@ -183,7 +182,7 @@ const TOCA_PLAN = `with h as (select max((now() at time zone timezone)::date) as
    where s.id = any(array(select id from plan_subscriptions, h where status = 'paused' and paused_until <= h.tope
                   union select w.id from plan_subscriptions w where w.status = 'paused' and w.account_wait_at is not null and $2::text <> 'apagado'
                                                               and exists (select 1 from stripe_accounts a where a.business_id = w.business_id and a.charges_enabled
-                                                                                                          and (left(a.stripe_account_id, 9) = 'acct_sim_') = ($2::text = 'simulador'))
+                                                                                                          and case when left(a.stripe_account_id, 9) = 'acct_sim_' then $2::text in ('simulador', 'ambos') else $2::text in ('stripe', 'ambos') end)
                   union select id from plan_subscriptions where notice_owed is not null and (notice_next_at is null or notice_next_at <= now())
                   union select id from plan_subscriptions, h where status = 'active' and next_visit_on < h.tope
                   union select id from plan_subscriptions, h where status = 'active' and next_charge_on <= h.tope
@@ -192,7 +191,7 @@ const TOCA_PLAN = `with h as (select max((now() at time zone timezone)::date) as
      and s.status <> 'cancelled' and not (s.id = any($1::bigint[]))
      and ((s.status = 'paused' and s.paused_until <= (now() at time zone ci.timezone)::date)
        or (s.status = 'paused' and s.account_wait_at is not null and $2::text <> 'apagado' and exists (select 1 from stripe_accounts a where a.business_id = s.business_id and a.charges_enabled
-                                                                                                          and (left(a.stripe_account_id, 9) = 'acct_sim_') = ($2::text = 'simulador')))
+                                                                                                          and case when left(a.stripe_account_id, 9) = 'acct_sim_' then $2::text in ('simulador', 'ambos') else $2::text in ('stripe', 'ambos') end))
        or (s.notice_owed is not null and (s.notice_next_at is null or s.notice_next_at <= now()))
        or (s.status = 'active' and s.next_visit_on < (now() at time zone ci.timezone)::date)
        or (((s.status = 'active' and s.next_charge_on <= (now() at time zone ci.timezone)::date and (s.retry_on is null or s.retry_on <= (now() at time zone ci.timezone)::date))
@@ -214,7 +213,7 @@ export async function barrerPlanes(f: { negocio?: string; userId?: string; numer
       [f.numero ?? f.negocio ?? f.userId])).rows;
     await B.cada(L, (x) => x.numero, (x) => unPlan(x, entorno));
   } else {
-    await U.porTandas(B, 50, async (vistos) => (await db().query<P>(TOCA_PLAN, [vistos, pasarela.modo()])).rows, (x) => x.numero, (x) => unPlan(x, entorno), { clave: (x) => x.id });
+    await U.porTandas(B, 50, async (vistos) => (await db().query<P>(TOCA_PLAN, [vistos, pasarela.lados()])).rows, (x) => x.numero, (x) => unPlan(x, entorno), { clave: (x) => x.id });
   }
   B.fin();
 }
@@ -556,7 +555,7 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
     const quitarProxima = async () => c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'plan' where kind = 'appointment' and details->>'plan' = $1 and status in ('confirmed', 'pending') and coalesce(status_detail, '') = '' and scheduled_at > now()`, [numero]);
     if (que === "tarjeta") {
       if (!pm || !/^pm_[A-Za-z0-9_]{3,200}$/.test(pm)) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
-      if (!(await c.query(`select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [userId, pm])).rowCount && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
+      if (!(await c.query(`select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [userId, pm])).rowCount && pasarela.modoDe(pm) !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
       // 29 nov (LAUNCH 9q, revisión de 0243: «el plan del Hogar no bloquea el cambio de tarjeta con una verificación pendiente»; decisión de dinero, como la
       // renta desde 0241) · Mientras el cobro del mes espera al banco del cliente o va en camino, la tarjeta no se cambia (la pantalla ya esconde el botón
       // mientras espera al banco; el servidor decide): ese cobro va con la tarjeta de su intención (la confirmación del banco, el reintento con su llave) y

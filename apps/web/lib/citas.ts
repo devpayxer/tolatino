@@ -81,8 +81,8 @@ export async function contexto(c: Q, negocio: string, cats: string[] = ["NEG-BEL
   for (const d of h.rows) horas[d.weekday] = d.open ? rng(d.ranges) : [];
   const p = b.pol as Record<string, never> | null;
   const pol: Politica = p ? { auto: !!p.auto_approve, resp: p.response_min ?? 30, dep: p.deposit_cents ?? 0, cxh: p.cancel_free_h ?? 2, tol: p.tolerance_min ?? 15, pick: p.staff_pick ?? true, exp: p.expires_h ?? 2, corte: p.close_cut_min ?? 0 } : POL;
-  // Cuenta de cobro para depósitos: una simulada solo en el sandbox; una real, solo con la clave de Stripe.
-  const modo = pasarela.modo(), cuenta = b.acct && modo !== "apagado" && b.acct.startsWith("acct_sim_") === (modo === "simulador") ? b.acct : null;
+  // Cuenta de cobro para depósitos: una simulada solo en el sandbox (aunque haya clave: 9 dic, modo por cuenta); una real, solo con la clave de Stripe.
+  const cuenta = pasarela.cuentaUsable(b.acct);
   return {
     id: b.id, name: b.name, tz: b.tz, city: b.city, plan: b.plan, address: b.address, phone: b.phone, foto: b.foto, mods: b.mods ?? [], off: b.off ?? {}, hoy: b.hoy, now: hm2m(b.hm), mes: b.mes,
     model: b.model ?? "emp", horas, especiales: e.esp.map((x) => ({ desde: x.desde, hasta: x.hasta, closed: x.closed, ranges: rng(x.ranges ?? []) })), temporadas: e.temporadas,
@@ -97,9 +97,9 @@ export async function gente(c: Q, x: Ctx): Promise<Persona[]> {
        from business_members m left join member_payout_accounts mp on mp.member_id = m.id and mp.charges_enabled
       where m.business_id = $1 and m.status = 'active' and m.show_on_page and m.hidden_by_admin is null
       order by (m.kind = 'owner') desc, m.chair_seat nulls last, m.sort, m.id`, [x.id]);
-  const silla = x.model === "chair", modo = pasarela.modo();
-  // Una cuenta simulada solo cobra en el sandbox; una real, solo con la clave de Stripe.
-  const valida = (a: string | null) => (a && modo !== "apagado" && a.startsWith("acct_sim_") === (modo === "simulador") ? a : null);
+  const silla = x.model === "chair";
+  // Una cuenta simulada solo cobra en el sandbox (aunque haya clave: 9 dic, modo por cuenta); una real, solo con la clave de Stripe.
+  const valida = (a: string | null) => pasarela.cuentaUsable(a);
   return r.rows.map((m) => {
     const dep = silla ? (m.dep ?? x.pol.dep) : x.pol.dep;
     // Silla rentada: el depósito va a SU cuenta de cobro (3d); sin cuenta conectada no pide depósito en línea.
@@ -376,7 +376,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
       if (!pm || !quien.cuenta) { await c.query("rollback"); return no("Elige la tarjeta para el depósito.", "Choose the card for the deposit.", { tarjeta: true }); }
       fee = Math.min(await comision(c, "cita", dep), dep);
-      const cliente = await pasarela.cliente(userId).catch(() => null);
+      const cliente = await pasarela.cliente(userId, pm).catch(() => null);
       ret = await pasarela.retener({ centavos: dep, comision: fee, destino: quien.cuenta, pm, cliente, idem: `cita-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: P.x.id, ciudad: P.x.city }, meta: { appointment: numero, business_id: P.x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Cita ${numero} (se retuvo el depósito y no se guardó)`, en: `Appointment ${numero} (deposit held and not saved)` }, monto: dep, persona: userId, negocio: P.x.id, ciudad: P.x.city };

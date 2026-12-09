@@ -223,7 +223,7 @@ export async function terminarCobro(a: Intencion, cerrar?: (c: PoolClient, r: { 
     const b = await intencion(a.id);
     return b?.st === "done" ? { ok: true, pi: b.pi ?? "", marca: null, l4: null, ya: true } : { ok: false, codigo: "ya_rechazado", msg: YA_RECHAZADO };
   }
-  const cliente = await pasarela.cliente(a.payer).catch(() => null);
+  const cliente = await pasarela.cliente(a.payer, a.pm).catch(() => null);
   const meta = { ...((a.detalle.meta as Record<string, string> | undefined) ?? {}), cobro: a.id, ...(m.gref ? { tl_intencion: m.gref } : {}) };
   type R = { ok: true; id: string; marca?: string | null; ultimos4?: string | null } | { ok: false; codigo: string; mensaje: Bi; pi?: string; verificar?: import("./pagos/pasarela").Verificar };
   const caida = { ok: false as const, codigo: "error", mensaje: EN_CAMINO };
@@ -702,7 +702,7 @@ export async function resolverCobroFuera(id: string, o: import("./consulta-pasar
   if (!a || a.st !== "pending" || !a.vieja) return { resultado: null, quedo: "ya_no_estaba" };
   // 9t6 · Ya decidida por el equipo (gateway_review): no se vuelve a preguntar; se cierra con la decisión (veredicto la lee).
   const rev = await K.revisada("offsession_charges", a.id);
-  const resultado = rev ? (await K.veredicto("offsession_charges", a.id))!.resultado : await K.consultar({ tabla: "offsession_charges", id: a.id, monto: a.monto, ciudad: a.ciudad, negocio: a.negocio }, o);
+  const resultado = rev ? (await K.veredicto("offsession_charges", a.id))!.resultado : await K.consultar({ tabla: "offsession_charges", id: a.id, monto: a.monto, ciudad: a.ciudad, negocio: a.negocio, via: a.destino ?? a.pm }, o);
   if (resultado === "hecho" || resultado === "fallido" || resultado === "no_hallado") {
     if (a.kind === "patrocinio_negocio") await (await import("./patrocinio")).renovacionConsultada(a.ref).catch(() => undefined);
     if (a.kind === "patrocinio_evento") await (await import("./patrocinio-evento")).renovacionConsultadaEvt(a.ref).catch(() => undefined);

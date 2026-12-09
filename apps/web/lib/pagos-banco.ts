@@ -11,7 +11,7 @@ type Bi = { es: string; en: string };
 
 /* Barrido: el martes (hora del Este), una vez por cuenta y fecha. Con Stripe no hace nada (paga Stripe con su calendario). */
 export async function pagarAlBanco(): Promise<number> {
-  if (pasarela.modo() !== "simulador") return 0;
+  if (!pasarela.haySimulador()) return 0; // 9 dic (modo por cuenta) · las cuentas simuladas cobran su martes aunque haya clave
   const h = (await db().query<{ hoy: string; dow: number; dia: number }>(
     `select to_char((now() at time zone 'America/New_York')::date, 'YYYY-MM-DD') as hoy, extract(dow from now() at time zone 'America/New_York')::int as dow, cfg_int('pagos_banco_dia') as dia`)).rows[0]!;
   if (h.dow !== h.dia) return 0;

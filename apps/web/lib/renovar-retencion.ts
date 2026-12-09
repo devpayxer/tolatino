@@ -85,7 +85,7 @@ export async function renovarRetencion(x: Renovar): Promise<Quedo> {
   if (!f.enviada || (f.llave && f.viva)) {
     const m = (await db().query<{ gref: string | null }>(`update hold_renewals set gateway_ref = case when sent_at is null then 'hold_renewals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()) where id = $1::bigint and status = 'pending' returning gateway_ref as gref`, [f.id])).rows[0];
     if (!m) return "ya_no_estaba";
-    const cliente = await pasarela.cliente(x.uid).catch(() => null);
+    const cliente = await pasarela.cliente(x.uid, pm).catch(() => null);
     const r = await pasarela.retener({ centavos: x.monto, comision: x.fee, destino: x.destino!, pm: pm!, cliente, idem: x.idem, meta: { ...x.meta, renews: x.pi, ...(m.gref ? { tl_intencion: m.gref } : {}) }, fuera: true })
       .catch(() => ({ ok: false as const, codigo: "error", mensaje: { es: "", en: "" } }));
     if (r.ok && r.estado === "retenido") return cerrarNueva(x, f.id, { pi: r.pi, marca: r.marca, l4: r.ultimos4, pm }, false);
@@ -115,7 +115,7 @@ export async function resolverRenovacion(id: string, o: import("./consulta-pasar
   const rev = await K.revisada("hold_renewals", id);
   let resultado: import("./consulta-pasarela").Resultado | null = null;
   if (rev) resultado = (await K.veredicto("hold_renewals", id))!.resultado;
-  else if (o.origen === "equipo" || (await K.tocaConsultar("hold_renewals", id))) resultado = await K.consultar({ tabla: "hold_renewals", id, monto: h.monto, ciudad: h.ciudad, negocio: h.biz }, o);
+  else if (o.origen === "equipo" || (await K.tocaConsultar("hold_renewals", id))) resultado = await K.consultar({ tabla: "hold_renewals", id, monto: h.monto, ciudad: h.ciudad, negocio: h.biz, via: x.destino ?? null }, o);
   const v = await K.veredicto("hold_renewals", id);
   let quedo: Quedo = "sigue";
   if (v?.revisado === "ninguno") quedo = await cerrarSin(x, id, "devuelto", true);

@@ -13,6 +13,7 @@
 // Precondiciones propias (corre dos veces seguidas): su mercado, su tienda, sus clientes y sus pedidos; no toca nada de la semilla.
 // Uso: DATABASE_URL=… node pruebas/e2e/sqldin9b-mercado.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
+const { modosDelSandbox } = require('../lib/pasarela-mentira.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
 const crypto = require('crypto');
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
@@ -32,7 +33,7 @@ const config = { valores, valor: async (k) => (await valores(k))[k], cfgSql: (k)
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
 // La pasarela de mentira: cada intento contesta lo que diga `plan` (por intento: una función que puede hacer de «otro proceso» antes de contestar).
 const P = {
-  modo: () => 'simulador', plan: new Map(), cobros: [], liberadas: [],
+  modo: () => 'simulador', ...modosDelSandbox(), plan: new Map(), cobros: [], liberadas: [],
   async cobrar(pi, n, fee) { this.cobros.push([pi, n, fee]); const f = this.plan.get(pi); return f ? f(n) : { ok: true, cobrado: n }; },
   async liberar(pi) { this.liberadas.push(pi); return { ok: true }; },
   cliente: async () => null, retener: async () => ({ ok: false, codigo: 'no_en_esta_prueba', mensaje: { es: '', en: '' } }), buscarCobro: async () => ({ ok: false }),

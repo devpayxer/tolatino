@@ -7,6 +7,7 @@
 // capturar()). 9w-12c: la tarjeta es una GUARDADA de quien pide (payment_methods; pmDe la hace suya: el id de Stripe es único), los avisos se anotan
 // (AVISOS) y el barrido del Mandao (MB) es el real.
 const { randomUUID } = require('crypto');
+const { modosDelSandbox } = require('./pasarela-mentira.cjs');
 const { cargar } = require('./ts-servidor.cjs');
 const { candadoCon } = require('./candado-tramo.cjs');
 
@@ -30,7 +31,7 @@ async function montarMandao(X) {
   // H.smsEstado (9w-12j1): lo que contesta el proveedor de SMS de mentira (por defecto «pendiente»; «fallo» = no le llegó).
   const H = { alRetener: null, medios: false, antesDeTras: null, smsEstado: null };
   const PAS = {
-    modo: () => 'simulador',
+    modo: () => 'simulador', ...modosDelSandbox(),
     cliente: async () => null,
     retenerPlataforma: async (o) => {
       PAGOS.push({ que: 'retener', ...o });

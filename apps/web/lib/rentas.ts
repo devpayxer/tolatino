@@ -43,8 +43,7 @@ const mins = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 
 async function cuentaDe(c: PoolClient | ReturnType<typeof db>, negocio: string): Promise<string | null> {
   const a = (await c.query<{ acct: string }>(`select stripe_account_id as acct from stripe_accounts where business_id = $1 and charges_enabled`, [negocio])).rows[0]?.acct ?? null;
-  const modo = pasarela.modo();
-  return a && modo !== "apagado" && a.startsWith("acct_sim_") === (modo === "simulador") ? a : null;
+  return pasarela.cuentaUsable(a); // 9 dic (modo por cuenta) · la simulada fuera de producción aunque haya clave; la real, con la clave
 }
 const ahoraDe = async (city: string) => (await db().query<{ h: string; m: number }>(`select (now() at time zone timezone)::date::text as h, extract(hour from now() at time zone timezone)::int * 60 + extract(minute from now() at time zone timezone)::int as m from cities where id = $1`, [city])).rows[0]!;
 
@@ -113,7 +112,7 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
     const own = (await c.query(`select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [userId, f.pm])).rowCount;
-    if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
+    if (!own && pasarela.modoDe(f.pm) !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
     // La unidad se toma con el artículo bloqueado: dos personas a la vez por la última → una se la lleva.
     const it = (await c.query<{ n: Bi; p: number; dep: number; left: number; mode: string; city: string; tz: string; bname: string }>(
       `select i.name as n, i.price_cents as p, i.deposit_cents as dep, i.stock_left as left, i.stock_mode as mode, b.city_id as city, ci.timezone as tz, b.name as bname
@@ -693,7 +692,7 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
         dep = { ok: true, pi: V.pi, estado: "retenido", marca: s.marca, ultimos4: s.ultimos4 };
       } else if (V) return noVerifico(x, a, V.pi, d.dep!, desdeBarrido);
       else {
-        const destino = a.destino!, cliente = await pasarela.cliente(x.uid).catch(() => null);
+        const destino = a.destino!, cliente = await pasarela.cliente(x.uid, a.pm).catch(() => null);
         dep = await pasarela.retener({ centavos: d.dep!, comision: 0, destino, pm: a.pm, cliente, idem: `${a.idem}-dep`, meta: { rental: x.numero, business_id: x.biz, kind: "security" }, fuera: true,
           usuario: { id: x.uid, negocio: x.biz, ciudad: x.city }, verif: { kind: "renta", op: x.op } })
           .catch(() => ({ ok: false as const, codigo: "error", mensaje: CF.EN_CAMINO }));
@@ -946,7 +945,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
   if (que === "tarjeta") {
     if (!/^pm_[A-Za-z0-9_]{3,200}$/.test(String(pm))) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
     const own = (await db().query(`select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [userId, pm])).rowCount;
-    if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
+    if (!own && pasarela.modoDe(String(pm)) !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
     // 29 nov (LAUNCH 9q «dos detalles del "cambia la tarjeta"» (a)) · Si la tarjeta no había pasado se lee con la renta tomada, en la transacción que la
     // cambia (antes, de la lectura de arriba, sin candado): si pedirTarjeta la marcó en ese instante, el negocio, que leyó «cuando lo haga, te avisamos»,
     // recibe su aviso; y pedirTarjeta, que toma la misma fila, ve la tarjeta nueva si este cambio llegó antes (no le pide otra).

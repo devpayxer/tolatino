@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
-import { pasarela, type Liberacion, type Retencion } from "./pagos/pasarela";
+import { pasarela, type Liberacion, type ModoPago, type Retencion } from "./pagos/pasarela";
 import { soloLectura } from "./vista-equipo";
 
 /* Cobros con tarjeta de un pedido (Payment). Reglas (Super Admin › Planes › Comisiones, dash2-pay.js):
@@ -21,21 +21,32 @@ export async function comision(c: Q, kind: "ped" | "cita" | "bol" | "apt" | "rsv
 }
 
 /* ¿Este negocio cobra con tarjeta ahora? Cuenta de cobro habilitada + interruptor del panel + pasarela disponible. */
-export async function tarjetaDe(negocio: string): Promise<{ on: boolean; cuenta: string | null }> {
+export async function tarjetaDe(negocio: string): Promise<{ on: boolean; cuenta: string | null; modo: ModoPago }> {
   const r = (await db().query<{ acct: string; on: boolean }>(
     `select a.stripe_account_id as acct, (a.charges_enabled and coalesce(d.pay_card, false)) as on from stripe_accounts a left join delivery_settings d on d.business_id = a.business_id
       where a.business_id = $1`, [negocio])).rows[0];
-  if (!r || pasarela.modo() === "apagado") return { on: false, cuenta: null };
-  // Una cuenta simulada solo cobra en el sandbox; una real, solo con la clave de Stripe.
-  const sim = r.acct.startsWith("acct_sim_");
-  if (sim !== (pasarela.modo() === "simulador")) return { on: false, cuenta: null };
-  return { on: r.on, cuenta: r.acct };
+  // Una cuenta simulada solo cobra fuera de producción (aunque haya clave de Stripe: 9 dic, modo por cuenta); una real, solo con la clave. `modo`: el de
+  // ESA cuenta (el formulario de la tarjeta que la pantalla muestra: el del simulador o el de Stripe).
+  if (!r || !pasarela.cuentaUsable(r.acct)) return { on: false, cuenta: null, modo: "apagado" };
+  return { on: r.on, cuenta: r.acct, modo: pasarela.modoDe(r.acct) };
+}
+
+/* 9 dic (modo por cuenta) · El modo del cobro de una pantalla: el de la cuenta de cobro del negocio (una simulada va al simulador aunque haya clave de
+   Stripe; una real, a Stripe). Decide qué formulario de tarjeta se muestra y qué tarjetas guardadas sirven. Sin cuenta, el de lo nuevo. */
+export async function modoDeNegocio(negocio: string | null | undefined): Promise<ModoPago> {
+  if (!negocio) return pasarela.modo();
+  const a = (await db().query<{ acct: string }>(`select stripe_account_id as acct from stripe_accounts where business_id = $1`, [negocio])).rows[0]?.acct;
+  return a ? pasarela.modoDe(a) : pasarela.modo();
+}
+/* El de una operación (su número: pedido, cita, renta, plan, viaje…): el de la cuenta de su negocio. */
+export async function modoDeOperacion(numero: string): Promise<ModoPago> {
+  return modoDeNegocio((await db().query<{ b: string }>(`select business_id as b from operations where number = $1`, [numero])).rows[0]?.b);
 }
 
 /* Dentro de la transacción del pedido: retiene el total en la tarjeta. Idempotente por la clave del pedido. */
 export async function retenerPedido(x: { negocio: string; cuenta: string; clave: string; total: number; subtotal: number; pm: string; userId: string; numero: string; tipo?: "ped" | "merc" | "apt" }, c: Q): Promise<Retencion & { comision: number }> {
   const fee = Math.min(await comision(c, x.tipo ?? "ped", x.subtotal), x.total);
-  const cliente = await pasarela.cliente(x.userId).catch(() => null);
+  const cliente = await pasarela.cliente(x.userId, x.pm).catch(() => null);
   // 9k · Con quien paga: si el banco pide 3-D Secure, la verificación queda a su nombre y la pantalla la completa en la hoja (lib/pagos/verificacion.ts).
   const r = await pasarela.retener({ centavos: x.total, comision: fee, destino: x.cuenta, pm: x.pm, cliente, idem: `ord-${x.clave}-${x.pm.slice(-24)}` /* otra tarjeta = otro intento; la misma = idempotente */, meta: { order: x.numero, business_id: x.negocio }, usuario: { id: x.userId, negocio: x.negocio } });
   return { ...r, comision: fee };
@@ -1256,8 +1267,8 @@ export async function arrastreDeViajes(negocio: string): Promise<number> {
 export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
   await repararPagos(negocio).catch(() => undefined);
   const [a, s, L, f, viajes, arrastre] = await Promise.all([
-    db().query<{ status: string; bank: string | null; req: string[]; paused: boolean; why: string | null; sim: boolean }>(
-      `select status, bank_last4 as bank, requirements as req, payouts_paused as paused, paused_reason as why, simulated as sim from stripe_accounts where business_id = $1`, [negocio]),
+    db().query<{ status: string; bank: string | null; req: string[]; paused: boolean; why: string | null; sim: boolean; acct: string }>(
+      `select status, bank_last4 as bank, requirements as req, payouts_paused as paused, paused_reason as why, simulated as sim, stripe_account_id as acct from stripe_accounts where business_id = $1`, [negocio]),
     db().query<{ n: number; cobrado: number; comision: number; devuelto: number; martes: string }>(
       `with c as (select timezone as tz from cities where id = (select city_id from businesses where id = $1)),
             w as (select date_trunc('week', now() at time zone c.tz) as ini from c)
@@ -1278,7 +1289,7 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
   const neto = k.cobrado - k.devuelto - k.comision - viajes.neto;
   const queda = neto - arrastre;
   return {
-    modo: pasarela.modo(),
+    modo: x ? pasarela.modoDe(x.acct) : pasarela.modo(), // 9 dic (modo por cuenta) · el de SU cuenta; sin cuenta, el de lo nuevo
     cuenta: x ? { estado: x.status as CobrosPanel["cuenta"]["estado"], banco: x.bank, pide: x.req ?? [], pausado: x.paused, motivo: x.why, simulado: x.sim } : { estado: "none", banco: null, pide: [], pausado: false, motivo: null, simulado: false },
     semana: { n: k.n, cobrado: k.cobrado, comision: k.comision, devuelto: k.devuelto, neto: Math.max(0, queda), martes: k.martes, arrastre, pasa: Math.max(0, -queda) },
     cobros: L.rows.map((r) => ({ num: r.num, quien: r.quien, monto: r.monto, comision: r.comision, devuelto: r.devuelto, estado: r.estado, at: r.at, tarjeta: r.brand && r.l4 ? `${r.brand.toUpperCase()} ·· ${r.l4}` : null, disputa: r.disputa })),
@@ -1298,9 +1309,10 @@ export async function actualizarCuenta(negocio: string) {
                      where business_id = $1`, [negocio, e.cargos, e.pagos, JSON.stringify(e.pide.slice(0, 20)), e.banco]);
 }
 
-/* Las tarjetas guardadas de una persona (solo las del modo que corre: simuladas en el sandbox, reales con Stripe). */
-export async function misTarjetas(userId: string) {
-  const sim = pasarela.modo() === "simulador";
+/* Las tarjetas guardadas de una persona (solo las del modo que corre: simuladas en el sandbox, reales con Stripe). 9 dic (modo por cuenta) · `modo`: el
+   del cobro de esa pantalla (el de la cuenta del negocio: tarjetaDe › modo); sin él, el de lo nuevo. */
+export async function misTarjetas(userId: string, modo: ModoPago = pasarela.modo()) {
+  const sim = modo === "simulador";
   return (await db().query<{ pm: string; marca: string; ultimos4: string; vence: string; def: boolean }>(
     `select stripe_pm_id as pm, brand as marca, last4 as ultimos4, exp as vence, is_default as def from payment_methods where user_id = $1 and status = 'active' and simulated = $2 order by is_default desc, id desc limit 10`, [userId, sim])).rows;
 }

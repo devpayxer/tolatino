@@ -39,7 +39,7 @@ export async function cobrosConectar(id: string): Promise<Res & { url?: string }
         await auditar(c, a, "cobros.conectar", { cuenta: "creada" });
       });
     }
-    const base = pasarela.modo() === "stripe" ? await origen() : "";
+    const base = pasarela.modoDe(acct) === "stripe" ? await origen() : ""; // 9 dic · el de SU cuenta: la simulada vuelve dentro del sandbox (relativa)
     const url = await pasarela.cuentaEnlace(acct, `${base}/panel/${a.negocio.id}/cobros?vuelta=1`, `${base}/panel/${a.negocio.id}/cobros?otra=1`);
     return { ok: true, url };
   } catch {

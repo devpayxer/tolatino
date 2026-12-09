@@ -114,7 +114,7 @@ export async function confirmarVerificacion(userId: string, pi: string): Promise
 
 /* Sandbox: la persona contesta al «banco» del simulador en la hoja (Confirmar / No fui yo). Solo su propia verificación pendiente. */
 export async function simularBanco(userId: string, pi: string, aprobar: boolean): Promise<ResVerificar> {
-  if (pasarela.modo() !== "simulador") return { ok: false, msg: { es: "Solo en el sandbox.", en: "Sandbox only." } };
+  if (!pasarela.haySimulador()) return { ok: false, msg: { es: "Solo en el sandbox.", en: "Sandbox only." } };
   const a = /^pi_sim_/.test(pi) ? await fila(pi) : null;
   if (!a || a.user_id !== userId || a.status !== "pendiente" || !a.viva) return { ok: false, msg: { es: "Esa verificación no existe o ya venció.", en: "That verification does not exist or expired." } };
   await pasarela.simBanco(pi, aprobar);
