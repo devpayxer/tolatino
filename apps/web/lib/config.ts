@@ -2,6 +2,7 @@ import "server-only";
 import { auditar } from "./admin";
 import { cacheConAviso } from "./cache-aviso";
 import { db, tx } from "./db";
+import { usd } from "./dinero-comun";
 
 /* 5i · Configuración global (fase5-comunidad.md §2 0105 y §4 5i; hueco #10). ÚNICO lugar de la app que lee o escribe un valor
    del catálogo `config_keys` (los plazos de la Comunidad y los diferidos de la Fase 4 viven en platform_config):
@@ -192,7 +193,7 @@ export async function catalogoConfig(): Promise<FilaConfig[]> {
 /* Lo que se dice del valor: «30 min», «$477.00». */
 export const conUnidad = (k: string, v: number, u: Bi) => (k.endsWith("_cents") ? `$${(v / 100).toFixed(2)}` : `${v.toLocaleString("en-US")} ${u.es}`); /* dinero fijo: super admin */
 
-export type ResConfig = { ok: true; antes: number; v: number } | { ok: false; msg: string };
+export type ResConfig = { ok: true; antes: number; v: number } | { ok: false; msg: string; en?: string };
 /* La única escritura de un valor del catálogo. `desde` = la pantalla que lo cambia (una clave con edit_in solo se cambia allí,
    porque esa pantalla hace algo más en la misma transacción: `tambien`). */
 export async function cambiarConfig(actor: string, k: string, valorTxt: string | number, motivo: string,
@@ -211,6 +212,18 @@ export async function cambiarConfig(actor: string, k: string, valorTxt: string |
     if (!txt || !Number.isFinite(v) || !Number.isInteger(v)) return { ok: false, msg: "Escribe un número entero." };
     if (v < x.min || v > x.max) return { ok: false, msg: `Entre ${conUnidad(k, x.min, x.unit)} y ${conUnidad(k, x.max, x.unit)}.` };
     if (v === x.antes) return { ok: false, msg: "Ya tiene ese valor." };
+    // BJ (0317) · Los costos del pago al momento son el piso de «Cobrar ahora»: subirlos no puede dejar con pérdida una tarifa vigente o programada.
+    // La base lo exige igual (platform_config_cobrar_ahora); aquí se dice en palabras qué ciudad subir primero. Guardián cobrarAhoraSinPerdida.
+    if (k === "connect_instant_bp" || k === "connect_pago_cents") {
+      const b = (await c.query<{ nombre: string; fijo_min: number; bp_min: number }>(
+        `select nombre, fijo_min, bp_min from cobrar_ahora_bajo_piso(case when $1 = 'connect_instant_bp' then $2::integer else cfg_int('connect_instant_bp') end,
+                                                                     case when $1 = 'connect_pago_cents' then $2::integer else cfg_int('connect_pago_cents') end) limit 1`, [k, v])).rows[0];
+      if (b) {
+        const fijo = usd(b.fijo_min), pct = `${(b.bp_min / 100).toFixed(2).replace(/\.?0+$/, "")} %`;
+        return { ok: false, msg: `Con ese costo, «Cobrar ahora» de ${b.nombre} daría pérdida. Sube primero su tarifa (Repartidores › Tarifas: cargo fijo al menos ${fijo} y cargo después del umbral al menos ${pct}) y vuelve a cambiar el costo.`,
+          en: `With that cost, “Cash out now” in ${b.nombre} would lose money. Raise its rate first (Drivers › Rates: flat fee at least ${fijo} and fee past the threshold at least ${pct}) and change the cost again.` };
+      }
+    }
     await c.query(
       `insert into platform_config (key, value, note, updated_by, updated_at) values ($1, to_jsonb($2::int), $3, $4, now())
        on conflict (key) do update set value = excluded.value, note = excluded.note, updated_by = excluded.updated_by, updated_at = now()`,

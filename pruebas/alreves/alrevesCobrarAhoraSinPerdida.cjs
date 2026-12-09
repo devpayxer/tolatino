@@ -12,16 +12,17 @@ let bien = 0, total = 0;
 const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } else console.log(`  ✗ ${m}`); };
 
 const G = 'cobrarAhoraSinPerdida', L = 'apps/web/lib/reparto-tarifas.ts';
-const PI = archivoUltimaFn('cobrar_ahora_piso'), TR = archivoUltimaFn('delivery_rates_sin_perdida'), MS = archivoUltimaFn('connect_instant_min_cents'), CM = archivoUltimaFn('connect_costo_mes');
+const PI = archivoUltimaFn('cobrar_ahora_piso_con'), PV = archivoUltimaFn('cobrar_ahora_tarifas_vivas'), PC = archivoUltimaFn('platform_config_cobrar_ahora'), TR = archivoUltimaFn('delivery_rates_sin_perdida'), MS = archivoUltimaFn('connect_instant_min_cents'), CM = archivoUltimaFn('connect_costo_mes');
 const TRG = 'create trigger delivery_rates_sin_perdida before insert on delivery_rates for each row execute function delivery_rates_sin_perdida();';
 const PISO_TS = "const piso = (await c.query<{ fijo_min: number; bp_min: number }>(`select fijo_min, bp_min from cobrar_ahora_piso($1::integer, $2::integer)`, [v.cashout_threshold_cents, v.cashout_min_cents])).rows[0]!;\n";
-const COSTO_MES = "coalesce(sum(greatest(connect_instant_min_cents(), ceil(p.amount_cents * coalesce(cfg_int('connect_instant_bp'), 150) / 10000.0)::integer)) filter (where p.kind = 'instant'), 0)";
+const COSTO_MES = "coalesce(sum(greatest(connect_instant_min_cents(), ceil(p.amount_cents * coalesce(cfg_int('connect_instant_bp'), 150) / 10000.0)::bigint)) filter (where p.kind = 'instant'), 0)";
 const casos = [
   // [qué se siembra, archivo, texto a cambiar, por qué, debe caer, (segundo texto, su cambio)]
   // (1) y (2) El piso de la base.
   ['el mínimo de Stripe en 0 ¢', MS, '$$ select 50 $$', '$$ select 0 $$', true],
-  ['el % de Stripe fijo en 1.5 % (no lee Configuración › Dinero)', PI, "costo_bp integer := coalesce(cfg_int('connect_instant_bp'), 150);", 'costo_bp integer := 150;', true],
-  ['sin el cargo por pago (connect_pago_cents): en $50 el fijo de $0.99 perdería 1 ¢', PI, "costo_pago integer := coalesce(cfg_int('connect_pago_cents'), 25);", 'costo_pago integer := 0;', true],
+  ['el % de Stripe fijo en 1.5 % (no lee lo que le pasan)', PI, 'costo_bp integer := coalesce(p_costo_bp, 150);', 'costo_bp integer := 150;', true],
+  ['sin el cargo por pago: en $50 el fijo de $0.99 perdería 1 ¢', PI, 'costo_pago integer := coalesce(p_costo_pago, 25);', 'costo_pago integer := 0;', true],
+  ['el piso de hoy sin el cargo por pago de Configuración', PI, "cfg_int('connect_pago_cents')) x", '0) x', true],
   ['el fijo sin el cargo por pago', PI, 'fijo_min := costo_pago + greatest(', 'fijo_min := greatest(', true],
   ['el fijo cubre el costo en el mínimo para cobrar, no en el umbral', PI, 'ceil(greatest(p_umbral, 0)::numeric * costo_bp / 10000)', 'ceil(greatest(p_min, 0)::numeric * costo_bp / 10000)', true],
   ['el % de encima sin el cargo por pago', PI, 'bp_min := greatest(costo_bp + ceil(costo_pago::numeric * 10000 / m0)::integer, ', 'bp_min := greatest(costo_bp, ', true],
@@ -37,6 +38,18 @@ const casos = [
   ['el trigger se pone ANTES de subir las tarifas viejas (la migración cae en el despliegue)', TR, TRG + '\n', '', true, '\ndo $$\ndeclare v record;', '\n' + TRG + '\ndo $$\ndeclare v record;'],
   ['la migración sube las tarifas a números fijos (no al piso de la base)', TR, 'fijo := greatest(v.cashout_fixed_cents, p.fijo_min); bp := greatest(v.cashout_bp, p.bp_min);', 'fijo := 100; bp := 200;', true],
   ['la migración copia una tarifa cuyo piso no cabe sin apagar «Cobrar ahora»', TR, 'veces := 0;', 'veces := v.cashout_per_day;', true],
+  // (7) Las tarifas vivas (revisión 2).
+  ['una programada «tapada» por otra que empieza DESPUÉS (la primera manda entre las dos fechas y no se sube)', PV, 'y.effective_from = r.effective_from', 'y.effective_from >= r.effective_from', true],
+  ['la migración recorre todas las tarifas y no las vivas', TR, 'select r.* from cobrar_ahora_tarifas_vivas() r\n     where r.cashout_per_day > 0\n', 'select r.* from delivery_rates r\n     where r.cashout_per_day > 0\n', true],
+  // (8) Los costos de Configuración (revisión 2).
+  ['sin el trigger de los costos en Configuración', PC, 'create trigger platform_config_cobrar_ahora before insert or update or delete on platform_config for each row execute function platform_config_cobrar_ahora();\n', '', true],
+  ['el trigger de los costos no mira el cargo por pago', PC, "g := case when k = 'connect_pago_cents' then v else cfg_int('connect_pago_cents') end;", "g := cfg_int('connect_pago_cents');", true],
+  ['borrar la fila del costo (vuelve al de fábrica) no se mira', PC, "if tg_op = 'DELETE' then v := c.def;", "if tg_op = 'DELETE' then return old;", true],
+  ['el trigger de los costos sin el candado compartido', PC, "  perform pg_advisory_xact_lock(hashtext('cobrar_ahora_piso'));   -- el mismo candado que delivery_rates_sin_perdida\n", '', true],
+  ['el «no» de los costos solo en español', PC, " / with that cost, «Cash out now» in % would lose money: raise its rate first (flat fee at least % cents, past the threshold at least % basis points)',\n      x.nombre, x.fijo_min, x.bp_min, x.nombre, x.fijo_min, x.bp_min", "',\n      x.nombre, x.fijo_min, x.bp_min", true],
+  ['el «no» de la tarifa solo en español', TR, " / «Cash out now» would lose money: the flat fee (% cents) does not cover what the instant payout costs up to the threshold; at least % cents', new.cashout_fixed_cents, p.fijo_min, new.cashout_fixed_cents, p.fijo_min", "', new.cashout_fixed_cents, p.fijo_min", true],
+  ['cambiarConfig no pregunta antes de guardar un costo', 'apps/web/lib/config.ts', 'if (k === "connect_instant_bp" || k === "connect_pago_cents") {', 'if (false) {', true],
+  ['Configuración enseña el «no» de los costos solo en español', 'apps/web/app/admin/acciones-config.ts', 'mensaje: r.en ? E2(r.msg, r.en) : r.msg', 'mensaje: r.msg', true],
   // (4) Los valores de fábrica.
   ['el fijo de fábrica en $0.99 (en $49.34 a $50.00 pierde 1 ¢ contra 25 ¢ + 75 ¢)', TR, 'alter column cashout_fixed_cents set default 100;', 'alter column cashout_fixed_cents set default 99;', true],
   ['el % de fábrica en 1.99 % (en $50.01 no cubre 25 ¢ + 1.5 %)', TR, 'alter column cashout_bp set default 200;', 'alter column cashout_bp set default 199;', true],
@@ -52,6 +65,7 @@ const casos = [
   // Controles: no deben caer.
   ['control: un cargo fijo de fábrica más alto ($1.25)', TR, 'alter column cashout_fixed_cents set default 100;', 'alter column cashout_fixed_cents set default 125;', false],
   ['control: un mínimo de Stripe más alto (60 ¢)', MS, '$$ select 50 $$', '$$ select 60 $$', false],
+  ['control: otras palabras al final del «no» de los costos', 'apps/web/lib/config.ts', 'y vuelve a cambiar el costo.`', 'y luego cambia el costo.`', false],
   ['control: otras palabras en el mensaje', L, 'Con este umbral, el cargo fijo tiene que ser al menos', 'Con ese umbral, el cargo fijo debe ser al menos', false],
 ];
 const correr = () => {

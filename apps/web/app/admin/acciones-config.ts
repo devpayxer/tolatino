@@ -18,7 +18,7 @@ export async function configCambiar(key: string, valor: string, motivo: string):
   if (!s || s.role !== "admin" || !s.puede("sys", "editar")) return { ok: false, mensaje: E2("Solo un Admin cambia la configuración.", "Only an Admin changes settings.") };
   if (typeof key !== "string" || !/^[a-z0-9_]{3,60}$/.test(key)) return { ok: false, mensaje: E2("Ese valor no existe en la configuración.", "That value does not exist in the settings.") };
   const r = await cambiarConfig(s.id, key, String(valor ?? ""), motivoOk(motivo));
-  if (!r.ok) return { ok: false, mensaje: r.msg };
+  if (!r.ok) return { ok: false, mensaje: r.en ? E2(r.msg, r.en) : r.msg };   // BJ (0317): el «no» de los costos de «Cobrar ahora» viene en los dos idiomas
   revalidatePath("/admin/sistema/configuracion");
   return { ok: true, mensaje: E2("Guardado. Aplica desde ahora en todas las ciudades y quedó en la auditoría.", "Saved. It applies from now on in every city and it's in the audit log.") };
 }

@@ -10,9 +10,12 @@
 --       el fijo y el % suben hasta el piso; si el piso no cabe en los límites de la tarifa (fijo o % > 1000), esa versión queda con 0 veces al día. Con
 --       zonas, horas pico, motivo y auditoría. Los valores se sacan del mismo piso que el trigger exige y el trigger se pone DESPUÉS: no puede fallar.
 --   (4) Costos › Connect (connect_costo_mes) aplica el mínimo de 50 ¢ a CADA pago al momento (antes, un % de la suma).
+--   (5) Subir un costo en Configuración (connect_instant_bp o connect_pago_cents) no puede dejar bajo el piso una tarifa vigente o programada con
+--       «Cobrar ahora»: la base rechaza el cambio y dice qué ciudad subir primero (platform_config_cobrar_ahora; el servidor lo dice antes en cambiarConfig).
 -- Guardián cobrarAhoraSinPerdida; al revés alrevesCobrarAhoraSinPerdida; de punta a punta din9wcobro.
--- compatible: connect_costo_mes guarda su firma y sus columnas (solo el costo estimado sube con el mínimo por pago); las funciones y el trigger nuevos
--- solo exigen el piso al insertar una tarifa (la app anterior inserta las mismas columnas) y los valores de fábrica nuevos no cambian ninguna fila hecha.
+-- compatible: connect_costo_mes guarda su firma y sus columnas (solo el costo estimado sube con el mínimo por pago); las funciones y los triggers nuevos
+-- solo exigen el piso al insertar una tarifa o al cambiar dos costos de Configuración (la app anterior escribe las mismas columnas) y los valores de
+-- fábrica nuevos no cambian ninguna fila hecha.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -30,10 +33,11 @@ create or replace function connect_instant_min_cents() returns integer language 
 -- connect_instant_bp). Hasta el umbral el cargo es fijo y el costo crece con el monto: fijo_min = P + max(S, ceil(umbral × c / 10000)). Encima, el
 -- cargo es ceil(m × bp / 10000); desde m0 = max(umbral + 1, mínimo para cobrar) basta con (a) m0 × (bp − c) / 10000 >= P (el % de más paga el cargo por
 -- pago en todo monto >= m0) y (b) ceil(m0 × bp / 10000) >= P + S (el cargo crece con el monto; la parte de S no).
-create or replace function cobrar_ahora_piso(p_umbral integer, p_min integer, out fijo_min integer, out bp_min integer) language plpgsql stable as $$
+create or replace function cobrar_ahora_piso_con(p_umbral integer, p_min integer, p_costo_bp integer, p_costo_pago integer, out fijo_min integer, out bp_min integer)
+language plpgsql stable as $$
 declare
-  costo_bp integer := coalesce(cfg_int('connect_instant_bp'), 150);
-  costo_pago integer := coalesce(cfg_int('connect_pago_cents'), 25);
+  costo_bp integer := coalesce(p_costo_bp, 150);
+  costo_pago integer := coalesce(p_costo_pago, 25);
   minimo_stripe integer := connect_instant_min_cents();
   m0 bigint;
 begin
@@ -41,35 +45,57 @@ begin
   m0 := greatest(coalesce(p_umbral, 0)::bigint + 1, coalesce(p_min, 0)::bigint, 1);
   bp_min := greatest(costo_bp + ceil(costo_pago::numeric * 10000 / m0)::integer, ((costo_pago + minimo_stripe - 1)::bigint * 10000 / m0)::integer + 1);
 end $$;
+-- El piso con los costos de HOY (Configuración › Dinero).
+create or replace function cobrar_ahora_piso(p_umbral integer, p_min integer, out fijo_min integer, out bp_min integer) language sql stable as $$
+  select x.fijo_min, x.bp_min from cobrar_ahora_piso_con(p_umbral, p_min, cfg_int('connect_instant_bp'), cfg_int('connect_pago_cents')) x
+$$;
+
+-- Las tarifas que mandan hoy o mandarán: la vigente de cada ciudad y cada programada que ninguna otra tapa (una más nueva que empieza en el MISMO
+-- instante; la que empieza después no la tapa: la primera manda entre las dos fechas). Sin las anuladas.
+create or replace function cobrar_ahora_tarifas_vivas() returns setof delivery_rates language sql stable as $$
+  select r.* from delivery_rates r
+   where not exists (select 1 from delivery_rate_voids x where x.rate_id = r.id)
+     and (r.id = (reparto_tarifa_vigente(r.city_id)).id
+          or (r.effective_from > now() and not exists (select 1 from delivery_rates y where y.city_id = r.city_id and y.id > r.id and y.effective_from = r.effective_from
+                                                         and not exists (select 1 from delivery_rate_voids x2 where x2.rate_id = y.id))))
+$$;
+
+-- Las tarifas vivas con «Cobrar ahora» que quedarían bajo el piso con estos costos (las que hay que subir antes de cambiarlos).
+create or replace function cobrar_ahora_bajo_piso(p_costo_bp integer, p_costo_pago integer)
+returns table (ciudad text, nombre text, tarifa bigint, fijo_min integer, bp_min integer) language sql stable as $$
+  select r.city_id, c.name, r.id, p.fijo_min, p.bp_min
+    from cobrar_ahora_tarifas_vivas() r join cities c on c.id = r.city_id
+    cross join lateral cobrar_ahora_piso_con(r.cashout_threshold_cents, r.cashout_min_cents, p_costo_bp, p_costo_pago) p
+   where r.cashout_per_day > 0 and (r.cashout_fixed_cents < p.fijo_min or r.cashout_bp < p.bp_min)
+   order by r.city_id, r.effective_from, r.id
+$$;
 
 create or replace function delivery_rates_sin_perdida() returns trigger language plpgsql as $$
 declare p record;
 begin
   if new.cashout_per_day = 0 then return new; end if;   -- sin «Cobrar ahora» no hay pago al momento: no hay costo
+  -- Una tarifa y un cambio de costo a la vez no se cruzan sin verse (los dos toman este candado; platform_config_cobrar_ahora).
+  perform pg_advisory_xact_lock(hashtext('cobrar_ahora_piso'));
   select * into p from cobrar_ahora_piso(new.cashout_threshold_cents, new.cashout_min_cents);
   if new.cashout_fixed_cents < p.fijo_min then
-    raise exception 'delivery_rates: «Cobrar ahora» daría pérdida: el cargo fijo (% centavos) no cubre lo que cuesta el pago al momento hasta el umbral; mínimo % centavos', new.cashout_fixed_cents, p.fijo_min
+    raise exception 'delivery_rates: «Cobrar ahora» daría pérdida: el cargo fijo (% centavos) no cubre lo que cuesta el pago al momento hasta el umbral; mínimo % centavos / «Cash out now» would lose money: the flat fee (% cents) does not cover what the instant payout costs up to the threshold; at least % cents', new.cashout_fixed_cents, p.fijo_min, new.cashout_fixed_cents, p.fijo_min
       using errcode = 'check_violation', hint = 'cobrar_ahora_sin_perdida';
   end if;
   if new.cashout_bp < p.bp_min then
-    raise exception 'delivery_rates: «Cobrar ahora» daría pérdida: el cargo después del umbral (% centésimas de punto) no cubre lo que cuesta el pago al momento; mínimo %', new.cashout_bp, p.bp_min
+    raise exception 'delivery_rates: «Cobrar ahora» daría pérdida: el cargo después del umbral (% centésimas de punto) no cubre lo que cuesta el pago al momento; mínimo % / «Cash out now» would lose money: the fee past the threshold (% basis points) does not cover what the instant payout costs; at least %', new.cashout_bp, p.bp_min, new.cashout_bp, p.bp_min
       using errcode = 'check_violation', hint = 'cobrar_ahora_sin_perdida';
   end if;
   return new;
 end $$;
 
 -- (3) Las tarifas vigentes o programadas bajo el piso: una versión nueva por cada una, en el orden de su entrada en vigor (la programada queda con id
--- mayor). La programada conserva su fecha; la vigente vale desde ahora. Una programada que otra versión más nueva ya tapa no se copia.
+-- mayor). La programada conserva su fecha; la vigente vale desde ahora (cobrar_ahora_tarifas_vivas: la que otra tapa no se copia).
 do $$
 declare v record; p record; nuevo bigint; fijo integer; bp integer; veces integer;
 begin
   for v in
-    select r.* from delivery_rates r
-     where not exists (select 1 from delivery_rate_voids x where x.rate_id = r.id)
-       and r.cashout_per_day > 0
-       and (r.id = (reparto_tarifa_vigente(r.city_id)).id
-            or (r.effective_from > now() and not exists (select 1 from delivery_rates y where y.city_id = r.city_id and y.id > r.id and y.effective_from >= r.effective_from
-                                                           and not exists (select 1 from delivery_rate_voids x2 where x2.rate_id = y.id))))
+    select r.* from cobrar_ahora_tarifas_vivas() r
+     where r.cashout_per_day > 0
      order by r.effective_from, r.id
   loop
     select * into p from cobrar_ahora_piso(v.cashout_threshold_cents, v.cashout_min_cents);
@@ -110,10 +136,36 @@ language sql stable as $$
               where x.payout_id is not null and x.created_at >= (m.ini::timestamp at time zone 'America/New_York')
                 and x.created_at < ((m.ini + interval '1 month')::timestamp at time zone 'America/New_York'))
   select count(distinct p.user_id)::integer, count(*)::integer, coalesce(sum(p.amount_cents) filter (where p.kind = 'instant'), 0)::bigint,
-         (count(distinct p.user_id) * coalesce(cfg_int('connect_cuenta_mes_cents'), 200) + count(*) * coalesce(cfg_int('connect_pago_cents'), 25)
-          + coalesce(sum(greatest(connect_instant_min_cents(), ceil(p.amount_cents * coalesce(cfg_int('connect_instant_bp'), 150) / 10000.0)::integer)) filter (where p.kind = 'instant'), 0))::bigint
+         (count(distinct p.user_id)::bigint * coalesce(cfg_int('connect_cuenta_mes_cents'), 200) + count(*)::bigint * coalesce(cfg_int('connect_pago_cents'), 25)
+          + coalesce(sum(greatest(connect_instant_min_cents(), ceil(p.amount_cents * coalesce(cfg_int('connect_instant_bp'), 150) / 10000.0)::bigint)) filter (where p.kind = 'instant'), 0))::bigint
     from p
 $$;
+
+-- (5) Los costos de Configuración no dejan bajo el piso una tarifa viva con «Cobrar ahora». El valor nuevo, acotado como lo lee cfg_int (sin fila,
+-- el de fábrica); uno que no es número lo rechaza platform_config_limites.
+create or replace function platform_config_cobrar_ahora() returns trigger language plpgsql as $$
+declare k text := case when tg_op = 'DELETE' then old.key else new.key end; c config_keys; v integer; b integer; g integer; x record;
+begin
+  if k not in ('connect_instant_bp', 'connect_pago_cents') then return case when tg_op = 'DELETE' then old else new end; end if;
+  perform pg_advisory_xact_lock(hashtext('cobrar_ahora_piso'));   -- el mismo candado que delivery_rates_sin_perdida
+  select * into c from config_keys where key = k;
+  if tg_op = 'DELETE' then v := c.def;
+  else
+    begin v := round(greatest(c.min, least(c.max, (new.value #>> '{}')::numeric)))::integer;
+    exception when others then return new;
+    end;
+  end if;
+  b := case when k = 'connect_instant_bp' then v else cfg_int('connect_instant_bp') end;
+  g := case when k = 'connect_pago_cents' then v else cfg_int('connect_pago_cents') end;
+  select * into x from cobrar_ahora_bajo_piso(b, g) limit 1;
+  if found then
+    raise exception 'config: con ese costo, «Cobrar ahora» de % daría pérdida: sube primero su tarifa (cargo fijo al menos % centavos, después del umbral al menos % centésimas de punto) / with that cost, «Cash out now» in % would lose money: raise its rate first (flat fee at least % cents, past the threshold at least % basis points)',
+      x.nombre, x.fijo_min, x.bp_min, x.nombre, x.fijo_min, x.bp_min using errcode = 'check_violation', hint = 'cobrar_ahora_sin_perdida';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+drop trigger if exists platform_config_cobrar_ahora on platform_config;
+create trigger platform_config_cobrar_ahora before insert or update or delete on platform_config for each row execute function platform_config_cobrar_ahora();
 
 -- Las llaves del costo ya no son «solo para estimar»: también son el piso de la tarifa.
 update config_keys set help = '{"es":"El porcentaje que Stripe cobra a To''Latino por cada «Cobrar ahora», con un mínimo de $0.50 por pago. Sirve para estimar el costo y avisar, y es parte del piso de la tarifa: ninguna tarifa se guarda con un cargo de «Cobrar ahora» menor que lo que cuesta el pago. Lo que paga el repartidor sale de la tarifa de su ciudad.","en":"The percentage Stripe charges To''Latino for each «Cash out now», with a $0.50 minimum per payout. It is used to estimate the cost and alert, and it is part of the floor for rates: no rate is saved with a «Cash out now» fee below what the payout costs. What the driver pays comes from their city rate."}'::jsonb

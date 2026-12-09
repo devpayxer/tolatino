@@ -417,16 +417,18 @@ async function parteB() {
     await config(suelta, 'connect_cuenta_mes_cents', 300);
     const c1b = await costo();
     ok(c1b.costo - c0.costo === c0.cuentas * 100 && c1b.costo === formula(c1b, 300, 25, 150), 'connect_cuenta_mes_cents: subir 100 sube el costo por cada cuenta');
-    await config(suelta, 'connect_pago_cents', 45);
+    // BJ (0317) · Subir connect_pago_cents o connect_instant_bp dejaría la tarifa de fábrica de Hazleton bajo el piso de «Cobrar ahora» (la base no lo deja):
+    // aquí se BAJAN, y la cuenta se mide igual en la otra dirección. Subirlos con la tarifa ya subida lo prueba din9wcobro.
+    await config(suelta, 'connect_pago_cents', 15);
     const c2 = await costo();
-    ok(c2.costo - c1b.costo === c0.pagos * 20 && c2.costo === formula(c2, 300, 45, 150), 'connect_pago_cents: subir 20 sube el costo por cada pago');
-    await config(suelta, 'connect_instant_bp', 400);
+    ok(c1b.costo - c2.costo === c0.pagos * 10 && c2.costo === formula(c2, 300, 15, 150), 'connect_pago_cents: bajar 10 baja el costo por cada pago');
+    await config(suelta, 'connect_instant_bp', 100);
     const c3 = await costo();
-    ok(c3.costo > c2.costo && c3.costo === formula(c3, 300, 45, 400), 'connect_instant_bp: más puntos base, más costo de lo que salió al instante');
+    ok(c3.costo < c2.costo && c3.costo === formula(c3, 300, 15, 100), 'connect_instant_bp: menos puntos base, menos costo de lo que salió al instante (el de $100; el de $10 sigue en el mínimo de 50 ¢)');
     await config(suelta, 'connect_tope_mes_cents', 12345);
     ok((await costo()).tope === 12345 && (await LIB.costosDelMes(S)).connect.costo === c3.costo, 'connect_tope_mes_cents: la pantalla muestra el aviso que dice la llave');
     // BJ (0317) · connect_instant_bp también es el piso de las tarifas: vuelve a la de fábrica para que las pruebas que vienen después guarden tarifas.
-    await config(suelta, 'connect_instant_bp', 150);
+    await config(suelta, 'connect_instant_bp', 150); await config(suelta, 'connect_pago_cents', 25);
     ok((await LIB.costosDelMes({ ...S, puede: () => false })) === null, 'sin «Transacciones › ver» no hay Costos');
     // 5 dic (revisión 9w-9b) · Son de toda la plataforma: un rol de una ciudad no los ve; uno de todas que mira una ciudad (la vista), sí.
     ok((await LIB.costosDelMes({ ...S, cities: ['alw'], ciudadesRol: ['alw'] })) === null && (await LIB.costosDelMes({ ...S, cities: ['hzl'], ciudadesRol: [] })) !== null, 'Costos: un rol de una ciudad no ve los de toda la plataforma');

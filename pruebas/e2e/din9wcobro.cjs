@@ -10,6 +10,8 @@
 //   4. nuevaTarifa (la librería real de Super Admin › Tarifas) lo dice en español e inglés con el mínimo de cada cargo y no escribe nada.
 //   5. La migración ENTERA (el archivo 0317), con connect_instant_bp en 4 % antes de migrar y tarifas viejas: no cae; sube al piso lo que queda debajo
 //      (vigente y programada, con zonas, motivo y auditoría), deja la que ya lo cubre y apaga «Cobrar ahora» donde el piso no cabe; otra pasada no hace nada.
+//   6. Subir un costo en Configuración (connect_instant_bp, connect_pago_cents, o borrar su fila) que deje una tarifa viva bajo el piso: la base lo
+//      rechaza y cambiarConfig lo dice antes (ciudad y qué subir, ES/EN); tras subir la tarifa, sí pasa. Una programada a +2 días con otra a +5 se sube.
 // Guardián cobrarAhoraSinPerdida; al revés alrevesCobrarAhoraSinPerdida.
 // Uso: PRUEBAS_DB_CONT=… DATABASE_URL=… node pruebas/e2e/din9wcobro.cjs
 const ENT = require('../lib/entorno.cjs');
@@ -107,19 +109,48 @@ async function main() {
     const r2 = await T.nuevaTarifa(S1, 'hzl', { ...V.valores, ...DEF, cashout_fixed_cents: 120 }, 'Prueba sin pérdida', V.ultima);
     ok(r2.ok && (await v1(`select cashout_fixed_cents as f from delivery_rates where id = $1::bigint`, [r2.id])).f === 120, 'una tarifa que cubre el costo ($1.20 hasta $50) sí se guarda');
 
+    // 6 · Los costos de Configuración no dejan una tarifa viva bajo el piso (va antes de la 5, que cambia los costos sin trigger)
+    console.log('\n6. Configuración › Dinero: subir un costo no deja una tarifa con pérdida (platform_config_cobrar_ahora y cambiarConfig)');
+    const NO_CFG = /config: con ese costo, «Cobrar ahora» de Hazleton daría pérdida[\s\S]*with that cost, «Cash out now» in Hazleton would lose money/;
+    const cfgFalla = async (k, n) => { try { await config(k, n); return null; } catch (e) { return String(e.message); } };
+    ok(NO_CFG.test((await cfgFalla('connect_instant_bp', 300)) ?? ''), 'subir el % de Stripe a 3 % con la tarifa de Hazleton en $1.20 y 2 %: la base no lo deja (dice la ciudad, ES/EN)');
+    ok(NO_CFG.test((await cfgFalla('connect_pago_cents', 50)) ?? ''), 'subir el cargo por pago a 50 ¢ ($1.20 < 50 ¢ + 75 ¢): tampoco');
+    ok((await v1(`select cfg_int('connect_instant_bp') as b, cfg_int('connect_pago_cents') as g`)).b === 150 && (await v1(`select cfg_int('connect_pago_cents') as g`)).g === 25, 'y los costos siguen como estaban');
+    ok((await cfgFalla('connect_pago_cents', 20)) === null && (await cfgFalla('connect_instant_bp', 100)) === null, 'bajar un costo siempre se deja (20 ¢ por pago; 1 %)');
+    await config('connect_instant_bp', 150);
+    await config('connect_pago_cents', 25);
+    const CF = cargar('apps/web/lib/config.ts', { './db': base, './admin': { auditar: async () => {} }, './cache-aviso': { cacheConAviso: () => ({ olvidar() {}, leer: async () => new Map() }) } });
+    const rc = await CF.cambiarConfig(ADM, 'connect_instant_bp', '300', 'Prueba: Stripe sube');
+    ok(!rc.ok && /«Cobrar ahora» de Hazleton daría pérdida\. Sube primero su tarifa \(Repartidores › Tarifas: cargo fijo al menos \$1\.75 y cargo después del umbral al menos 3\.5 %\)/.test(rc.msg) && /“Cash out now” in Hazleton would lose money\. Raise its rate first/.test(rc.en ?? ''),
+      `Super Admin › Configuración lo dice antes, con la ciudad y lo que hay que subir: «${rc.ok ? '' : rc.msg}»`);
+    const subida = await T.nuevaTarifa(S1, 'hzl', { ...V.valores, ...DEF, cashout_fixed_cents: 175, cashout_bp: 350 }, 'Prueba: sube antes que Stripe', (await T.tarifaParaEditar(S1, 'hzl')).ultima);
+    ok(subida.ok, 'Hazleton sube primero su tarifa ($1.75 y 3.5 %)');
+    const rc2 = await CF.cambiarConfig(ADM, 'connect_instant_bp', '300', 'Prueba: Stripe sube');
+    ok(rc2.ok && (await v1(`select cfg_int('connect_instant_bp') as b`)).b === 300, 'y después el costo sí cambia a 3 %');
+    await config('connect_instant_bp', 150);
+    await config('connect_pago_cents', 10);
+    const barata = (await insertar('hzl', { ...DEF, cashout_fixed_cents: 90 })).rows[0].id;
+    ok(NO_CFG.test(await (async () => { try { await suelta(`delete from platform_config where key = 'connect_pago_cents'`); return ''; } catch (e) { return String(e.message); } })()),
+      `borrar la fila del cargo por pago (vuelve a 25 ¢) con una tarifa de 90 ¢ hasta $50 (tarifa ${barata}): tampoco`);
+    await insertar('hzl', DEF);
+    ok((await suelta(`delete from platform_config where key = 'connect_pago_cents'`)).rowCount === 1 && (await v1(`select cfg_int('connect_pago_cents') as g`)).g === 25, 'con la tarifa de fábrica otra vez vigente, sí');
+
     // 5 · La migración entera, con el % de Stripe en 4 % antes de migrar
     console.log('\n5. La migración 0317 entera sobre tarifas viejas, con connect_instant_bp en 4 % (no cae)');
-    await config('connect_instant_bp', 0); await config('connect_pago_cents', 0);   // solo para poder sembrar tarifas viejas
+    // La base como antes de la 0317 (en esta transacción, que se deshace): sin sus dos triggers, se siembran tarifas viejas y el costo en 4 %.
+    await suelta(`drop trigger delivery_rates_sin_perdida on delivery_rates`); await suelta(`drop trigger platform_config_cobrar_ahora on platform_config`);
     const VIEJOS = { cashout_fixed_cents: 50, cashout_threshold_cents: 5000, cashout_bp: 100, cashout_min_cents: 500, cashout_per_day: 2 };
     const vieja = (await insertar('hzl', VIEJOS)).rows[0].id;
     const prog = (await insertar('hzl', VIEJOS, `now() + interval '2 days'`)).rows[0].id;
-    for (const id of [vieja, prog]) {
+    // La que empieza DESPUÉS no tapa a la de +2 días: la de +2 manda del día 2 al 5 y también se sube (revisión 2).
+    const despues = (await insertar('hzl', DEF, `now() + interval '5 days'`)).rows[0].id;
+    for (const id of [vieja, prog, despues]) {
       await suelta(`insert into delivery_rate_zones (rate_id, name, extra_cents, area) select $1::bigint, z.name, z.extra_cents, z.area from delivery_rate_zones z where z.rate_id = (select min(id) from delivery_rates where city_id = 'hzl')`, [id]);
       await suelta(`insert into delivery_rate_peaks (rate_id, days, starts, ends) select $1::bigint, k.days, k.starts, k.ends from delivery_rate_peaks k where k.rate_id = (select min(id) from delivery_rates where city_id = 'hzl')`, [id]);
     }
     const cubre = (await insertar('alw', { ...VIEJOS, cashout_fixed_cents: 300, cashout_bp: 500 })).rows[0].id;
     const noCabe = (await insertar('rdg', { ...VIEJOS, cashout_fixed_cents: 1000, cashout_threshold_cents: 100000, cashout_bp: 200 })).rows[0].id;
-    await config('connect_instant_bp', 400); await config('connect_pago_cents', 25);
+    await config('connect_instant_bp', 400);
     const n0 = (await v1(`select max(id)::bigint as m from delivery_rates`)).m;
     const SQL = MIG.replace(/^begin;$/m, '').replace(/^commit;$/m, '');
     let cayo = null;
@@ -131,18 +162,19 @@ async function main() {
                                      from delivery_rates r where r.id > $1::bigint order by r.id`, [n0, prog])).rows;
     const hz = nuevas.filter((x) => x.city_id === 'hzl'), rd = nuevas.filter((x) => x.city_id === 'rdg');
     const zonas = (await v1(`select count(*)::int as n from delivery_rate_zones where rate_id = $1::bigint`, [vieja])).n, picos = (await v1(`select count(*)::int as n from delivery_rate_peaks where rate_id = $1::bigint`, [vieja])).n;
-    ok(hz.length === 2 && hz.every((x) => x.f === 225 && x.u === 5000 && x.b === 450 && x.d === 2 && /Cobrar ahora sin pérdida \(BJ\)/.test(x.reason)),
-      `Hazleton: la vigente y la programada suben al piso con 4 % (fijo $2.25 = 25 ¢ + $2.00; 4.5 % encima), con su motivo (${hz.map((x) => `${x.f}/${x.u}/${x.b}/${x.d}`).join(', ')})`);
+    ok(hz.length === 3 && hz.every((x) => x.f === 225 && x.u === 5000 && x.b === 450 && x.d === 2 && /Cobrar ahora sin pérdida \(BJ\)/.test(x.reason)),
+      `Hazleton: la vigente y las dos programadas suben al piso con 4 % (fijo $2.25 = 25 ¢ + $2.00; 4.5 % encima), con su motivo (${hz.map((x) => `${x.f}/${x.u}/${x.b}/${x.d}`).join(', ')})`);
     ok(hz[0]?.ahora && hz[1]?.su_fecha, 'la de la vigente vale desde ya; la de la programada conserva su fecha');
     ok(hz.every((x) => x.zonas === zonas && x.picos === picos) && zonas > 0 && picos > 0, `cada una con las zonas (${zonas}) y horas pico (${picos}) de la que reemplaza`);
     ok((await v1(`select r.id::text from reparto_tarifa_vigente('hzl') r`)).id === hz[0]?.id, 'la vigente de Hazleton es la nueva');
     ok(rd.length === 1 && rd[0].d === 0 && rd[0].f === 1000 && rd[0].b === 200, `Reading (umbral $1,000: el piso, $40.25, no cabe en la tarifa): versión nueva con «Cobrar ahora» en 0 veces al día (${rd.map((x) => `${x.f}/${x.b}/${x.d}`).join(', ')})`);
     ok(!nuevas.some((x) => x.city_id === 'alw') && (await v1(`select cashout_fixed_cents as f from delivery_rates where id = $1::bigint`, [cubre])).f === 300, 'la de Allentown, que ya cubre el piso ($3.00 y 5 %), no se toca');
     const aud = (await C.query(`select actor_kind, before->>'tarifa' as antes from audit_entries where action = 'reparto.tarifa.nueva' and target_id = any($1::text[]) order by id`, [nuevas.map((x) => x.id)])).rows;
-    ok(aud.length === 3 && aud.every((a) => a.actor_kind === 'system') && aud.map((a) => a.antes).sort().join() === [vieja, prog, noCabe].sort().join(), 'cada versión nueva con su auditoría (sistema; antes → después)');
-    ok((await v1(`select count(*)::int as n from pg_trigger where tgname = 'delivery_rates_sin_perdida' and not tgisinternal`)).n === 1, 'y el trigger queda puesto');
+    ok(aud.length === 4 && aud.every((a) => a.actor_kind === 'system') && aud.map((a) => a.antes).sort().join() === [vieja, prog, despues, noCabe].sort().join(), 'cada versión nueva con su auditoría (sistema; antes → después)');
+    ok(aud.some((a) => a.antes === prog), 'la programada de +2 días se sube aunque haya otra a +5 (la de +5 no la tapa: manda del día 2 al 5)');
+    ok((await v1(`select count(*)::int as n from pg_trigger where tgname in ('delivery_rates_sin_perdida', 'platform_config_cobrar_ahora') and not tgisinternal`)).n === 2, 'y los dos triggers quedan puestos');
     try { await suelta(SQL); cayo = null; } catch (e) { cayo = String(e.message); }
-    ok(cayo === null && (await v1(`select count(*)::int as n from delivery_rates where id > $1::bigint`, [n0])).n === 3, 'otra pasada de la migración no cae ni hace nada (ya nada queda bajo el piso)');
+    ok(cayo === null && (await v1(`select count(*)::int as n from delivery_rates where id > $1::bigint`, [n0])).n === 4, 'otra pasada de la migración no cae ni hace nada (ya nada queda bajo el piso)');
   } finally {
     await C.query('rollback').catch(() => {});
     await C.end();
