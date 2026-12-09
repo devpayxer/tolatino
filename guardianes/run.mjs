@@ -31860,7 +31860,7 @@ const guardianes = {
      toman la persona de la sesión (yo()), nunca de lo que mande el teléfono. (4) Las páginas solo montan el chat si el hilo existe (interruptor encendido); lo del repartidor
      (tope y «te escribió») cuenta solo sus mensajes. Al revés: alrevesConChat3. */
   chatClienteSoloSuyoYVivo() {
-    const G = "chatClienteSoloSuyoYVivo", MG = "packages/db/migrations/0313_chat_cliente_repartidor_9wcon.sql", LB = "apps/web/lib/chat-cliente.ts", FR = "apps/web/lib/chat-cliente-frases.ts", AC = "apps/web/app/_llamada/acciones.ts",
+    const G = "chatClienteSoloSuyoYVivo", MG = "packages/db/migrations/0315_chat_cliente_repartidor_9wcon.sql", LB = "apps/web/lib/chat-cliente.ts", FR = "apps/web/lib/chat-cliente-frases.ts", AC = "apps/web/app/_llamada/acciones.ts",
       PP = "apps/web/app/(app)/pedido/[num]/page.tsx", PM = "apps/web/app/(app)/mercado/[num]/page.tsx", RO = "apps/web/lib/repartidor-ofertas.ts";
     for (const x of [MG, LB, FR, AC, PP, PM, RO]) if (!existsSync(x)) return falla(G, x, 0, "falta el archivo");
     const mg = sinComent(MG);

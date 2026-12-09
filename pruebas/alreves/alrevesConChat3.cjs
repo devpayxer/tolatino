@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ;
 let bien = 0, total = 0;
 const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } else console.log(`  ✗ ${m}`); };
-const MG = 'packages/db/migrations/0313_chat_cliente_repartidor_9wcon.sql', LB = 'apps/web/lib/chat-cliente.ts', FR = 'apps/web/lib/chat-cliente-frases.ts', AC = 'apps/web/app/_llamada/acciones.ts', PP = 'apps/web/app/(app)/pedido/[num]/page.tsx', RO = 'apps/web/lib/repartidor-ofertas.ts';
+const MG = 'packages/db/migrations/0315_chat_cliente_repartidor_9wcon.sql', LB = 'apps/web/lib/chat-cliente.ts', FR = 'apps/web/lib/chat-cliente-frases.ts', AC = 'apps/web/app/_llamada/acciones.ts', PP = 'apps/web/app/(app)/pedido/[num]/page.tsx', RO = 'apps/web/lib/repartidor-ofertas.ts';
 const G0 = 'chatClienteSoloSuyoYVivo';
 const casos = [
   [G0, 'el disparador no mira que la entrega esté activa', MG, "if o.status is distinct from 'confirmed' or o.driver_id is distinct from new.driver_id then", "if o.driver_id is distinct from new.driver_id then", true],

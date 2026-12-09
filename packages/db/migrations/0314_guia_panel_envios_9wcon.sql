@@ -1,4 +1,4 @@
--- 0312 · Encargo 9w-con (parte 2): la guía de El Compa del panel conoce Panel › Envíos (la sección y su Cobros de independientes, solo lectura).
+-- 0314 · Encargo 9w-con (parte 2): la guía de El Compa del panel conoce Panel › Envíos (la sección y su Cobros de independientes, solo lectura).
 -- Solo agrega filas (nada se borra: estados). Idempotente. Las pantallas solo existen con «reparto.envios» encendido en la ciudad (apagado de fábrica).
 begin;
 insert into compa_panel_guide (code, ruta, parte, needs, title, what, help_slugs, words, sort) values

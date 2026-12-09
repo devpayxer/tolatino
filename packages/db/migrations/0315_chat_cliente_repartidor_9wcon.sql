@@ -1,4 +1,4 @@
--- 0313 · Encargo 9w-con (parte 3): el cliente le escribe a su repartidor (pantallas 46-47 de 9w: frases rápidas y hasta 160 letras) con la entrega ACTIVA.
+-- 0315 · Encargo 9w-con (parte 3): el cliente le escribe a su repartidor (pantallas 46-47 de 9w: frases rápidas y hasta 160 letras) con la entrega ACTIVA.
 -- · Interruptor nuevo `reparto.chat_cliente` (apagado de fábrica; por ciudad): sin él, el seguimiento del pedido queda como estaba (solo «Llamar al repartidor»).
 -- · `delivery_messages` (solo inserción) gana `sender` ('driver' = lo de siempre, 'client' = lo nuevo); el texto libre sube de 140 a 160 letras (el del repartidor
 --   sigue en 140 por la app); las frases del cliente son cuatro llaves `c_*` (se dicen en los dos idiomas desde la app).
