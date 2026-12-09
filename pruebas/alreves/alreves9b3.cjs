@@ -45,6 +45,8 @@ const casos = [
   ['precondicionPropia', 'pruebas/e2e/pedidos2c.cjs', "pickup=true, delivery=false, pay_cash_pickup=true, pay_cash_delivery=false, pay_card=false, who='team', external_app=null, auto_accept=false, prep_min=20", "auto_accept=false, prep_min=20"],
   // 24 nov · fic9cab vuelve a tocar «Agregar» por su lugar en todo el menú (los primeros son «Populares» y cambian con los pedidos de otras pruebas).
   ['precondicionPropia', 'pruebas/e2e/fic9cab.cjs', "const bt = fila.getByRole('button', { name: 'Agregar' }).first();", "const bt = q.locator('[data-screen-label=\"Ficha · menú\"]').getByRole('button', { name: 'Agregar' }).first();"],
+  // … (9 dic, CI 48336587404) compa7d vuelve a tomar cualquier viaje, también los de din9v4 sin details->'svc' (la pantalla del viaje se cae y la hoja no sale)
+  ['precondicionPropia', 'pruebas/lib/compa7d-familias.sql', "(o.kind <> 'trip' or (o.details ? 'svc' and", "(o.kind <> 'zz' or (o.details ? 'svc' and"],
   ['precondicionPropia', 'pruebas/e2e/pagos2d.cjs', "pickup=true, delivery=false, pay_cash_delivery=false, auto_accept=false", "auto_accept=false"],
   ['precondicionPropia', 'pruebas/e2e/dlv2f3.cjs', "pay_cash_pickup=true, pay_card=false, who='team'", "who='team'"],
   // toqueEsperaLaPantalla (20 nov, «dos veces seguidas» parte 2/4): pq4e vuelve a contar los negocios en cuanto cambia la URL, sin esperar la pantalla

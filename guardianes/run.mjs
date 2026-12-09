@@ -11055,6 +11055,12 @@ const guardianes = {
         const fija = [...t.slice(0, vp).matchAll(/update delivery_settings set ([^`]*?)\bwhere\b/g)].some((m) => ["delivery", "pay_cash_delivery", "pay_cash_pickup", "pay_card"].every((c) => new RegExp(`(?<![a-z_])${c} ?= ?(true|false)\\b`).test(m[1])));
         if (!fija) falla(G, f, t.slice(0, vp).split("\n").length, "guarda Pedidos en línea sin fijar cómo se entrega y cómo se paga (update delivery_settings set delivery, pay_cash_delivery, pay_cash_pickup y pay_card, en una sola orden y antes de ir): otra prueba pudo dejar delivery encendido sin forma de pago y «Guardar» queda apagado");
       }
+      // 9 dic (CI 48336587404, barajada 1/8) · compa7d toma «una operación de cada familia» de lo que haya en la base, y din9v4 deja viajes cancelados
+      // sin details->'svc': /viaje/V-… se caía (reading 'es') y la hoja de la familia no salía. Su selector pide un viaje que la pantalla sabe dibujar.
+      if (f === "pruebas/e2e/compa7d.cjs") {
+        const sq = readFileSync("pruebas/lib/compa7d-familias.sql", "utf8");
+        if (!/o\.kind <> 'trip' or \(o\.details \? 'svc'/.test(sq)) falla(G, "pruebas/lib/compa7d-familias.sql", 1, "toma un viaje sin mirar que traiga su servicio (details->'svc'): otra prueba (din9v4) deja viajes de prueba sin él y la pantalla del viaje se cae; pide (o.kind <> 'trip' or (o.details ? 'svc' …))");
+      }
       // 24 nov (CI 45431535443, parte 1/8) · Un «Agregar» del menú de la ficha se toca por el NOMBRE de su plato, nunca por su lugar: los primeros
       // botones son «Populares», que cambian con los pedidos de las pruebas de antes (tras pagos2d y pedidos2c los diez primeros de fic9cab tenían
       // opciones y ninguno llevaba al carrito). Por lugar (.first(), .nth(i)) sobre todo «Ficha · menú», sin acotar a una fila con su nombre: falla.
