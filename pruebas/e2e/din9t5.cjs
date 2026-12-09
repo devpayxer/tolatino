@@ -16,6 +16,7 @@
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t5.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
+const { completarPasarela } = require('../lib/pasarela-mentira.cjs');
 const { hoyCiudad } = require('../lib/hoy-ciudad.cjs');
 const { esFijo } = require('../lib/telefonos-fijos.cjs');
 const crypto = require('crypto');
@@ -36,7 +37,8 @@ const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos'
 // La pasarela de mentira: una vez por llave (como Stripe con Idempotency-Key), guarda la metadata de cada cobro y transferencia y contesta la consulta
 // como Stripe (por la metadata tl_intencion). `stripe`: lo que la consulta encuentra para una intención (fallido, en curso, varios), en lugar de lo cobrado.
 const hex = () => crypto.randomBytes(6).toString('hex');
-const P = {
+// conf3 · Lo que esta mentira no modela lo contesta el simulador real (pruebas/lib/pasarela-mentira.cjs): el barrido recoge lo que otra prueba dejó.
+const P = completarPasarela({
   modo: () => 'simulador', plan: [], para: null, cargos: new Map(), trans: new Map(), holds: new Map(), liberados: new Set(), stripe: new Map(), caida: false, idems: [], consultas: 0,
   paso(idem) { return this.plan.length && (!this.para || idem.startsWith(this.para)) ? this.plan.shift() : 'ok'; },
   cobro(x) {
@@ -80,7 +82,7 @@ const P = {
   cliente: async () => null, intento: async () => null,
   cobrosCon(pref) { return [...this.cargos.keys()].filter((k) => k.startsWith(pref)).length; },
   llamadasCon(pref) { return this.idems.filter((k) => k.startsWith(pref)).length; },
-};
+}, D);
 const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined } });
 Object.assign(K, cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas }));

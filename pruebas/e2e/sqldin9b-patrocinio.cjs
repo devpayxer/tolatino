@@ -14,6 +14,7 @@
 // Uso: DATABASE_URL=… node pruebas/e2e/sqldin9b-patrocinio.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
+const { completarPasarela } = require('../lib/pasarela-mentira.cjs');
 const { esFijo } = require('../lib/telefonos-fijos.cjs');
 const crypto = require('crypto');
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
@@ -30,7 +31,8 @@ const avisos = { avisar: async (u, t, v, o) => { avisados.push(['u', u, t, v, o]
 const auditarStaff = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, after, reason) values ('staff', $1, $2, $3, $4, $5, $6)`,
   [a.actor, a.action, a.targetKind, a.targetId ?? null, JSON.stringify(a.after ?? null), a.reason ?? null]);
 // La pasarela de mentira (la de din9t8): una vez por llave, como Stripe con Idempotency-Key; `plan` solo para las llaves de ESTA prueba (para).
-const P = {
+// conf3 · Lo que esta mentira no modela lo contesta el simulador real (pruebas/lib/pasarela-mentira.cjs): el barrido recoge lo que otra prueba dejó.
+const P = completarPasarela({
   modo: () => 'simulador', plan: [], para: null, idems: [], cargos: new Map(),
   paso(idem) { return this.plan.length && (!this.para || idem.startsWith(this.para)) ? this.plan.shift() : 'ok'; },
   // 29 nov (0247) · El banco que pide autenticar (como ···· 3184): su intento queda esperando (abiertos) y lo que se suelta, contado (liberadas).
@@ -59,7 +61,7 @@ const P = {
   async liberar(pi) { this.liberadas.push(pi); if (this.abiertos.get(pi) === 'requires_action') this.abiertos.set(pi, 'canceled'); return { ok: true }; }, cliente: async () => null, buscarCobro: async () => ({ ok: false }), buscarTransferencia: async () => ({ ok: false }),
   devolver: async () => ({ ok: true, id: `re_fake_s9bp_${hex()}` }), buscarDevolucion: async () => ({ ok: true, hallado: null }),
   cobrosCon(pref) { return [...this.cargos.keys()].filter((k) => k.startsWith(pref)).length; },
-};
+}, D);
 const K = {}, DC = {}, RV = {}, PA = {}, PE = {}, CF = {};
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: auditarStaff }, './consulta-pasarela': K, './devolucion-consulta': DC,
   './revision-pasarela': RV, './patrocinio': PA, './evt-liquidacion': {}, './cobro-fuera': CF, './suscripcion': {}, './renovar-retencion': {} });

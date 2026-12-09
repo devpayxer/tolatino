@@ -13,6 +13,7 @@
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t2.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
+const { completarPasarela } = require('../lib/pasarela-mentira.cjs');
 const crypto = require('crypto');
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 
@@ -28,7 +29,8 @@ let PATSUJ = null;
 const K = {}, DC = {}, BOS = {}; // 9t7 · se llenan abajo (consulta a la pasarela y lo de más de 23 h)
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './devolucion-consulta': DC, './admin': { auditar: async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, after) values ('staff', $1, $2, $3, $4, $5)`, [a.actor, a.action, a.targetKind, a.targetId ?? null, JSON.stringify(a.after ?? null)]) } });
 // La pasarela de mentira (la de din9t): devuelve una vez por llave y lleva la cuenta de lo que salió de verdad.
-const P = {
+// conf3 · Lo que esta mentira no modela lo contesta el simulador real (pruebas/lib/pasarela-mentira.cjs): el barrido recoge lo que otra prueba dejó.
+const P = completarPasarela({
   modo: () => 'simulador', salio: new Map(), llamadas: 0, porLlave: new Map(), plan: [], para: null, saldo: new Map(), pausas: [], pausaPlan: [],
   async devolver(pi, n, idem) {
     this.llamadas++; this.porLlave.set(idem, (this.porLlave.get(idem) ?? 0) + 1);
@@ -50,7 +52,7 @@ const P = {
   // que pasa con cada otra respuesta lo prueba din9t7.
   buscarDevolucion: async () => ({ ok: true, hallado: null }),
   vecesSalio(idem) { return [...this.salio.keys()].filter((k) => k === idem).length; },
-};
+}, D);
 const SE = {}; // lib/soporte-equipo (se llena abajo: cobros lo importa al cerrar una devolución de Soporte)
 // 9t7 · Lo que pasó la ventana de la llave se le pregunta a la pasarela (lib/devolucion-consulta.ts, lib/consulta-pasarela.ts): los módulos reales. Esta
 // pasarela de mentira dice que Stripe no tiene la devolución (nada se cierra solo, como antes); lo que hace con cada respuesta lo prueba din9t7.
@@ -298,8 +300,8 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
   {
     const b = (await datos()).b, pm = `pm_fake_${RUN}_${b}`;
     await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '4242', '12/30')`, [X.u, pm]);
-    const PS = { ...P, intento: async () => null, liberar: async () => ({ ok: true }), cliente: async () => null,
-      cobrarDirecto: async () => { await db.query(`insert into subscriptions (business_id, status, courtesy_until, courtesy_reason) values ($1, 'courtesy', now() + interval '30 days', 'prueba') on conflict (business_id) do update set status = 'courtesy', courtesy_until = now() + interval '30 days'`, [b]); return { ok: true, id: `pi_fake_pro_${b}` }; } };
+    const PS = completarPasarela({ ...P, intento: async () => null, liberar: async () => ({ ok: true }), cliente: async () => null,
+      cobrarDirecto: async () => { await db.query(`insert into subscriptions (business_id, status, courtesy_until, courtesy_reason) values ($1, 'courtesy', now() + interval '30 days', 'prueba') on conflict (business_id) do update set status = 'courtesy', courtesy_until = now() + interval '30 days'`, [b]); return { ok: true, id: `pi_fake_pro_${b}` }; } }, D);
     const SU = cargar('apps/web/lib/suscripcion.ts', { './db': D, './pagos/pasarela': { pasarela: PS, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30 }, './avisos': avisos, './correo/recibos': { reciboPro: async () => undefined }, './dinero-alertas': alertas });
     avisados.length = 0;
     const r = await SU.seguirConPro(b, X.u, pm, 'month');

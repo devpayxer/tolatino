@@ -12,6 +12,7 @@
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
+const { completarPasarela } = require('../lib/pasarela-mentira.cjs');
 const crypto = require('crypto');
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 
@@ -24,7 +25,8 @@ const D = cargar('apps/web/lib/db.ts');
 const avisos = { avisar: async () => undefined, avisarMuchos: async () => undefined, avisarNegocio: async () => undefined };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos });
 // La pasarela de mentira: devuelve una vez por llave (como Stripe con Idempotency-Key) y lleva la cuenta de lo que salió de verdad.
-const P = {
+// conf3 · Lo que esta mentira no modela lo contesta el simulador real (pruebas/lib/pasarela-mentira.cjs): el barrido recoge lo que otra prueba dejó.
+const P = completarPasarela({
   modo: () => 'simulador', salio: new Map(), llamadas: 0, plan: [], lento: 0, saldo: new Map(),
   async devolver(pi, n, idem) {
     this.llamadas++;
@@ -45,7 +47,7 @@ const P = {
   // 9t7 · La consulta a la pasarela (lo de más de 23 h): aquí no contesta; lo que hace con cada respuesta lo prueba din9t7.
   buscarDevolucion: async () => ({ ok: false }),
   vecesSalio(idem) { return [...this.salio.keys()].filter((k) => k === idem).length; },
-};
+}, D);
 // 9t7 · Lo que pasó la ventana de la llave se le pregunta a la pasarela (lib/devolucion-consulta.ts, lib/consulta-pasarela.ts): los módulos reales. Esta
 // pasarela de mentira no contesta la consulta (no tiene buscarDevolucion: «sin respuesta»), como antes no se preguntaba; lo que hace con cada respuesta lo
 // prueba din9t7.
@@ -242,7 +244,7 @@ const atrasar = (id, min) => db.query(`update refunds set created_at = created_a
 
   console.log('3 · Planes › Anular con cobro fallido');
   const verif = { estado: 'requires_action' };
-  const PS = { ...P, intento: async () => verif, liberar: async () => ({ ok: true }) };
+  const PS = completarPasarela({ ...P, intento: async () => verif, liberar: async () => ({ ok: true }) }, D);
   const SU = cargar('apps/web/lib/suscripcion.ts', { './db': D, './pagos/pasarela': { pasarela: PS, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30 }, './avisos': avisos, './correo/recibos': { reciboPro: async () => undefined } });
   async function plan() {
     const b = (await q1(`insert into businesses (id, city_id, category_id, name) values ($1, 'hzl', 'NEG-FOOD', 'Plan 9t') returning id`, [`p9t-${crypto.randomBytes(4).toString('hex')}`])).id;
@@ -281,7 +283,7 @@ const atrasar = (id, min) => db.query(`update refunds set created_at = created_a
   }
 
   console.log('4 · Disputas');
-  const PD = { ...P, disputaAceptar: async () => true, disputaResponder: async () => true, subirEvidencia: async () => ({ ok: true, id: `file_fake_${crypto.randomBytes(3).toString('hex')}` }) };
+  const PD = completarPasarela({ ...P, disputaAceptar: async () => true, disputaResponder: async () => true, subirEvidencia: async () => ({ ok: true, id: `file_fake_${crypto.randomBytes(3).toString('hex')}` }) }, D);
   const DI = cargar('apps/web/lib/disputas.ts', { './db': D, './pagos/pasarela': { pasarela: PD }, './avisos': avisos, './pdf-simple': cargar('apps/web/lib/pdf-simple.ts'), './medios': { mediosListos: () => false } });
   async function disputa() {
     const c = await cobro(X);
