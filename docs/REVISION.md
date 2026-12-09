@@ -7320,3 +7320,9 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **Qué mirar:** un pedido de prueba sin contestar en el sandbox pasa a «vencido» y avisa a los 10 minutos aunque nadie abra ninguna página.
 - Las otras 5 eran la prueba más rápida que la pantalla o contando datos de otra prueba (avisos2j, com5g, din9v2, cat1m, compa7f, rep9w12k3u).
 - Lo hicieron Opus (avisos2j, com5g, din9v2 y el barrido) y Sonnet (cat1m, compa7f, rep9w12k3u; y la revisión del barrido).
+
+## 9w: pantallas aprobadas (9 dic, «Ok todas») y cuatro decisiones por omisión
+- Las 50 pantallas de la galería quedan aprobadas; se conectan ahora (rama de trabajo, apagadas por interruptor por ciudad).
+- **Elegido por omisión (lo más seguro y reversible); confírmalo o cámbialo:** (1) el cargo de delivery del independiente lo paga el cliente; el
+  negocio lo ve en Cobros sin asumirlo. (2) Chat del cliente con el repartidor como en 46-47: frases rápidas o hasta 160 letras, solo con la
+  entrega activa. (3) «Nadie lo tomó» con las tres salidas de la 41, sin «volver a buscar». (4) «Cobrar ahora» queda para después de abrir.
