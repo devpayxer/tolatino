@@ -34,13 +34,15 @@ export async function vencer(f: { negocio?: string; userId?: string; numero?: st
   if (f.negocio) { v.push(f.negocio); w.push(`business_id = $${v.length}`); }
   if (f.userId) { v.push(f.userId); w.push(`user_id = $${v.length}::uuid`); }
   if (f.numero) { v.push(f.numero); w.push(`number = $${v.length}`); }
-  if (!w.length) return;
+  // 9 dic (CI 48248898324) · Sin filtro = todos: es la llamada del barrido central (lib/barrido.ts › «pedidos»). Antes salía aquí sin hacer nada:
+  // un pedido sin respuesta seguía «pendiente» (y lo retenido en la tarjeta, retenido) hasta que alguien abría una página del negocio o del cliente.
+  const W = w.length ? w.join(" and ") : "true";
   // Barato: solo si hay alguno (índice parcial de pendientes).
-  const hay = await db().query(`select 1 from operations where kind = 'order' and status = 'pending' and respond_by <= now() and ${w.join(" and ")} limit 1`, v);
+  const hay = await db().query(`select 1 from operations where kind = 'order' and status = 'pending' and respond_by <= now() and ${W} limit 1`, v);
   if (!hay.rowCount) return;
   const vencidos = await tx(async (c) => {
     const ids = (await c.query<{ id: string }>(
-      `update operations set status = 'expired', updated_at = now() where kind = 'order' and status = 'pending' and respond_by <= now() and ${w.join(" and ")} returning id::text`, v)).rows;
+      `update operations set status = 'expired', updated_at = now() where kind = 'order' and status = 'pending' and respond_by <= now() and ${W} returning id::text`, v)).rows;
     for (const { id } of ids) {
       await devolver(c, id);
       await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'expired', 'system', $2::jsonb)`, [id, JSON.stringify({ es: "Nadie contestó en 10 minutos", en: "No reply in 10 minutes" })]);

@@ -388,23 +388,25 @@ export async function vencerMesas(f: { negocio?: string; userId?: string; numero
   if (f.negocio) { v.push(f.negocio); w.push(`business_id = $${v.length}`); }
   if (f.userId) { v.push(f.userId); w.push(`user_id = $${v.length}::uuid`); }
   if (f.numero) { v.push(f.numero); w.push(`number = $${v.length}`); }
-  if (v.length === 0) return;
+  // 9 dic (CI 48248898324) · Sin filtro = todas: es la llamada del barrido central (lib/barrido.ts › «mesas»). Antes salía aquí sin hacer nada y
+  // una solicitud sin respuesta solo vencía (y avisaba) cuando alguien abría una página del restaurante o del cliente.
+  const W = w.length ? w.join(" and ") : "true", WO = w.length ? w.map((z) => `o.${z}`).join(" and ") : "true";
   const cond = `((status = 'pending' and respond_by <= now()) or (status = 'change_proposed' and exists (select 1 from change_proposals p where p.operation_id = operations.id and p.side = 'business' and p.status = 'open' and p.created_at < now() - interval '15 minutes')))`;
   // Un cambio pedido por el cliente que el restaurante no contestó a tiempo: se cierra y la reservación sigue como está.
   const chg = (await db().query<{ id: string; num: string }>(
     `update change_proposals p set status = 'expired', answered_at = now() from operations o
-      where p.operation_id = o.id and p.side = 'customer' and p.status = 'open' and p.respond_by <= now() and o.kind = 'table' and ${w.map((z) => `o.${z}`).join(" and ")}
+      where p.operation_id = o.id and p.side = 'customer' and p.status = 'open' and p.respond_by <= now() and o.kind = 'table' and ${WO}
       returning o.id::text, o.number as num`, v)).rows;
   for (const z of chg) {
     await db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'change_expired', 'system', $2::jsonb)`, [z.id, JSON.stringify({ es: "El cambio no se contestó a tiempo", en: "The change got no reply in time" })]);
     await (await import("./avisos")).avisarMesa(z.num, "rsv_chg_no");
   }
-  const hay = await db().query(`select 1 from operations where kind = 'table' and ${w.join(" and ")} and ${cond} limit 1`, v);
+  const hay = await db().query(`select 1 from operations where kind = 'table' and ${W} and ${cond} limit 1`, v);
   if (!hay.rowCount) return;
   // Solo la pasada que cierra la solicitud la ve (la siguiente ya la encuentra «expirada»): de ahí que el aviso salga una sola vez. `antes` dice cuál de los dos casos fue.
   const cerradas = await tx(async (c) => {
     const ids = (await c.query<{ id: string; num: string; antes: string }>(
-      `with v as (select id, number, status from operations where kind = 'table' and ${w.join(" and ")} and ${cond} for update)
+      `with v as (select id, number, status from operations where kind = 'table' and ${W} and ${cond} for update)
        update operations o set status = 'expired', updated_at = now() from v where o.id = v.id and o.kind = 'table' returning o.id::text, o.number as num, v.status as antes`, v)).rows;
     for (const { id } of ids) {
       await c.query(`update change_proposals set status = 'expired', answered_at = now() where operation_id = $1 and status = 'open'`, [id]);

@@ -199,7 +199,7 @@ const REPLICA = 'set session_replication_role = replica; ';
       ok(r.j?.ok && sql(`select status from sponsorships where id = ${S}`) === 'cancelado', 'la reserva queda cancelada');
       ok(pd0 === 'failed|1|amount_too_large', 'la devolución: Stripe dijo que no, queda fallida con su código (no se reintenta sola): ' + pd0);
       ok(sql(`select count(*) from audit_entries where action = 'patrocinio.devolucion_fallida' and target_id = '${BP}'`) === '1' && alertas('refund_stuck', `sponsorship_refunds:${sql(`select id from sponsorship_refunds where kind = 'negocio' and ref_id = ${S}`)}`) === '1', 'con su auditoría y UNA alerta al equipo de dinero');
-      ok(sql(`select count(*) from sponsorship_payments where ref_id = ${S} and reason = 'devolucion'`) === '0', 'el libro no tiene ninguna devolución');
+      ok(sql(`select count(*) from sponsorship_payments where kind = 'negocio' and ref_id = ${S} and reason = 'devolucion'`) === '0', 'el libro no tiene ninguna devolución');
       ok(!r.j.devuelto && r.j.devolucion === 'fallida', `la pantalla no dice «te devolvemos»: lo que pasó es que no salió (devuelto ${r.j.devuelto}, devolucion ${r.j.devolucion})`);
     }
 
@@ -244,7 +244,7 @@ const REPLICA = 'set session_replication_role = replica; ';
       await barrido();
       ok(sql(`select status || '|' || key_n || '|' || (stripe_refund_id like 're_sim_%') from sponsorship_refunds where id = ${z}`) === 'done|1|true', 'el barrido pregunta: nunca llegó → vuelve a valer con OTRA llave y sale');
       ok(sql(`select count(*) from sim_refunds where payment_intent = '${pi}'`) === '1' && sql(`select refunded_cents from sim_intents where id = '${pi}'`) === '1500', 'una sola devolución en el simulador, por lo decidido');
-      ok(sql(`select count(*) from sponsorship_payments where ref_id = ${S} and reason = 'devolucion' and amount_cents = 1500`) === '1', 'el libro: una devolución');
+      ok(sql(`select count(*) from sponsorship_payments where kind = 'negocio' and ref_id = ${S} and reason = 'devolucion' and amount_cents = 1500`) === '1', 'el libro: una devolución');
       await barrido();
       ok(sql(`select count(*) from sim_refunds where payment_intent = '${pi}'`) === '1', 'otro barrido no devuelve otra vez');
     }

@@ -147,13 +147,18 @@ const vencerYa = (where) => sql(`alter table coupon_redemptions disable trigger 
   const R2 = await vecino(n2, N2_, 'Norma'), R3 = await vecino(n3, N3_, 'Nelson');
   ok(coins(R2) === 100 && coins(R3) === 100, 'dos vecinos más con sus 100 de bienvenida');
   for (const p of [n2, n3]) { await p.goto(B + '/comunidad/monedas'); await p.locator(`[data-cupon="${CID}"]`).waitFor(); await clic(p.locator(`[data-cupon="${CID}"]`).getByRole('button', { name: 'Canjear' })); await p.getByRole('button', { name: 'Canjear por 80 monedas' }).waitFor(); }
+  // 9 dic (CI 48248898324) · La razón del que pierde es un aviso que dura 5 s. Se leía mirando la página después de esperar al otro teléfono: con
+  // el CI cargado, cuando le tocaba el turno el aviso ya se había ido (y la tarjeta sigue en «Canjear») → «falló una vez». Ahora cada página
+  // anota desde ANTES del toque todo texto que aparece, y se espera a lo que cada una de verdad mostró (código o razón), no a un instante.
+  const grabar = (p) => p.evaluate(() => { window.__tlVisto = []; new MutationObserver((ms) => { for (const m of ms) { for (const n of m.addedNodes) window.__tlVisto.push(n.textContent || ''); if (m.type === 'characterData') window.__tlVisto.push(m.target.data || ''); } }).observe(document.body, { childList: true, subtree: true, characterData: true }); });
+  const visto = async (p) => (await p.evaluate(() => (window.__tlVisto || []).join(' '))).replace(/\s+/g, ' ');
+  await grabar(n2); await grabar(n3);
   await Promise.all([n2.getByRole('button', { name: 'Canjear por 80 monedas' }).click(), n3.getByRole('button', { name: 'Canjear por 80 monedas' }).click()]);
-  await espera(async () => (await texto(n2)).includes('TU CÓDIGO') || (await texto(n2)).includes('Se acabaron'));
-  await espera(async () => (await texto(n3)).includes('TU CÓDIGO') || (await texto(n3)).includes('Se acabaron'));
-  const gana2 = (await texto(n2)).includes('TU CÓDIGO'), gana3 = (await texto(n3)).includes('TU CÓDIGO');
+  await espera(async () => /TU CÓDIGO|Se acabaron/.test(await visto(n2)) && /TU CÓDIGO|Se acabaron/.test(await visto(n3)), 20000);
+  const gana2 = (await visto(n2)).includes('TU CÓDIGO'), gana3 = (await visto(n3)).includes('TU CÓDIGO');
   ok(gana2 !== gana3, 'la última unidad: pasa uno solo');
   const [W, L, wp, lp] = gana2 ? [R2, R3, n2, n3] : [R3, R2, n3, n2];
-  ok(await contiene(lp, 'Se acabaron los de este mes. Vuelve el mes que viene.'), 'el otro recibe una razón clara: «Se acabaron los de este mes»');
+  ok((await visto(lp)).includes('Se acabaron los de este mes. Vuelve el mes que viene.') && !(await visto(lp)).includes('TU CÓDIGO'), 'el otro recibe una razón clara: «Se acabaron los de este mes»');
   await lp.screenshot({ path: OUT + 'c5g-carrera-perdio-m.png' });
   ok(coins(W) === 20 && coins(L) === 100 && sql(`select count(*) from coupon_redemptions where coupon_id = ${CID} and status <> 'expired'`) === '2' && sql(`select count(*) from coin_entries where user_id = '${L}' and reason_key = 'canje'`) === '0', 'quien ganó: 20; quien perdió: 100 (no se asentó nada); el cupo del mes (2) no se pasa');
   const COD2 = sql(`select code from coupon_redemptions where coupon_id = ${CID} and user_id = '${W}'`);

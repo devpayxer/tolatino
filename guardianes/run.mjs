@@ -1574,6 +1574,30 @@ const guardianes = {
     }
   },
 
+  /* 9 dic (inest1, CI 48248898324) · Estar en el barrido no basta: pedidos.vencer({}) y vencerMesas({}) salían al ver el filtro vacío
+     («if (!w.length) return»), así que el barrido central no vencía ningún pedido ni ninguna mesa (lo retenido en la tarjeta seguía retenido y el
+     aviso de «venció» salía tarde, cuando alguien abría una página). Toda función que el barrido llama sin filtro ({}) barre TODO con él: su
+     cuerpo no sale temprano porque la lista de filtros esté vacía. */
+  barridoSinFiltroBarreTodo() {
+    const G = "barridoSinFiltroBarreTodo", B = "apps/web/lib/barrido.ts";
+    if (!existsSync(B)) return falla(G, B, 0, "falta el barrido central");
+    const t = sinComent(B), mod = new Map();
+    for (const [, ns, im] of t.matchAll(/const \[([^\]]+)\] = await Promise\.all\(\[([\s\S]*?)\]\)/g)) {
+      const n = ns.split(",").map((x) => x.trim()), f = [...im.matchAll(/import\("\.\/([\w/-]+)"\)/g)].map((x) => x[1]);
+      n.forEach((x, k) => { if (x && f[k]) mod.set(x, `apps/web/lib/${f[k]}.ts`); });
+    }
+    const llamadas = [...new Set([...t.matchAll(/\b(\w+)\.(\w+)\(\{\}\)/g)].map((x) => `${x[1]}.${x[2]}`))];
+    if (!llamadas.length) return falla(G, B, 0, "no encontré ninguna llamada X.fn({}) en el barrido central (¿cambió la forma?)");
+    for (const ll of llamadas) {
+      const [a, fn] = ll.split("."), f = mod.get(a);
+      if (!f || !existsSync(f)) { falla(G, B, 0, `«${ll}({})»: no encontré de qué archivo sale «${a}»`); continue; }
+      const c = cuerpoFn(sinComent(f), fn);
+      if (!c) { falla(G, f, 0, `«${fn}» (la llama el barrido sin filtro) no está en ${f}`); continue; }
+      const m = /if \(\s*(?:!\s*\w+\.length|\w+\.length\s*===?\s*0|!\s*(?:f|filtro)\.(?:negocio|userId|numero)\s*&&[^)]*)\)\s*return\b/.exec(c);
+      if (m) falla(G, f, sinComent(f).slice(0, sinComent(f).indexOf(c) + m.index).split("\n").length, `«${fn}» sale sin hacer nada cuando el filtro viene vacío, pero el barrido central la llama así (${ll}({})): no vence nada si nadie abre una página. Sin filtro = todo`);
+    }
+  },
+
   /* 4z-2. /fiesta/… y /viaje/… pintaban la barra inferior de la app encima de su propia barra (no se podía tocar «Enviar»).
      Toda pantalla de detalle /X/[num] de la app va en la lista «compacto» de AppShell (sin barra inferior en el teléfono). */
   detalleSinBarra() {
