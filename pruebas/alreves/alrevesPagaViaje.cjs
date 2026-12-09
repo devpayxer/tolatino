@@ -11,7 +11,7 @@ const R = ENT.RAIZ;
 let bien = 0, total = 0;
 const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } else console.log(`  ✗ ${m}`); };
 
-const M = 'packages/db/migrations/0312_quien_paga_el_viaje.sql', L = 'apps/web/lib/reparto-paga.ts', C = 'apps/web/lib/cobros.ts', A = 'apps/web/app/admin/acciones-tarifas.ts';
+const M = 'packages/db/migrations/0312_quien_paga_el_viaje.sql', M2 = 'packages/db/migrations/0313_quien_paga_carreras.sql', L = 'apps/web/lib/reparto-paga.ts', C = 'apps/web/lib/cobros.ts', A = 'apps/web/app/admin/acciones-tarifas.ts';
 const T = 'apps/web/app/admin/Tarifas.tsx', AY = 'docs/ayuda/panel-quien-paga-el-viaje.md';
 const G = 'pagaViajeCongelado', D = 'adminDineroConMotivo';
 const casos = [
@@ -21,14 +21,14 @@ const casos = [
   [G, 'la cotización reparte también en un Envío', M, "  if new.kind = 'pedido' then\n    r := paga_viaje_regla(new.city_id);", '  if true then\n    r := paga_viaje_regla(new.city_id);', true],
   [G, 'la cuenta deja que el negocio cubra más que el viaje', M, "when 'split' then least(greatest(p_cap, 0), greatest(p_cargo, 0))", "when 'split' then greatest(p_cap, 0)", true],
   [G, 'la cotización ya no toma el reparto al insertarse', M, 'create trigger delivery_quotes_paga before insert on delivery_quotes', 'create trigger delivery_quotes_paga before update on delivery_quotes', true],
-  [G, 'el pedido copia lo que manda el cliente', M, 'new.business_cents := q.business_cents; new.customer_cents', 'new.business_cents := coalesce(new.business_cents, q.business_cents); new.customer_cents', true],
-  [G, 'el pedido se congela ya aceptado', M, "  if o.status not in ('pending', 'change_proposed') then raise exception 'viaje: el pedido ya no está por aceptar (%)', o.status; end if;\n", '', true],
-  [G, 'el pedido se congela con una cotización vencida', M, '  if q.expires_at < now() or q.purged_at is not null then raise exception', '  if q.purged_at is not null then raise exception', true],
-  [G, 'el pedido toma una cotización que no sale del negocio', M, 'st_dwithin(b.geo, q.pickup, 200)', 'b.geo is not null', true],
-  [G, 'el libro del negocio toma el monto de quien llama', M, "    new.amount_cents := s.business_cents;\n", '', true],
-  [G, 'el libro devuelve sin haber cubierto', M, "    if c.id is null then raise exception 'viaje: no hay nada que devolverle al negocio en el pedido %', new.operation_id; end if;\n", '', true],
-  [G, 'el libro sin el candado del reparto (cubrir y devolver a la vez)', M, 'where operation_id = new.operation_id for update;', 'where operation_id = new.operation_id;', true],
-  [G, 'el libro cubre un pedido cancelado', M, "    if o.status in ('declined', 'expired', 'cancelled') then raise exception 'viaje: el pedido % ya no sigue (%)', new.operation_id, o.status; end if;\n", '', true],
+  [G, 'el pedido copia lo que manda el cliente', M2, 'new.business_cents := q.business_cents; new.customer_cents', 'new.business_cents := coalesce(new.business_cents, q.business_cents); new.customer_cents', true],
+  [G, 'el pedido se congela ya aceptado', M2, "  if o.status not in ('pending', 'change_proposed') then raise exception 'viaje: el pedido ya no está por aceptar (%)', o.status; end if;\n", '', true],
+  [G, 'el pedido se congela con una cotización vencida', M2, '  if q.expires_at < now() or q.purged_at is not null then raise exception', '  if q.purged_at is not null then raise exception', true],
+  [G, 'el pedido toma una cotización que no sale del negocio', M2, 'st_dwithin(b.geo, q.pickup, 200)', 'b.geo is not null', true],
+  [G, 'el libro del negocio toma el monto de quien llama', M2, "    new.amount_cents := s.business_cents;\n", '', true],
+  [G, 'el libro devuelve sin haber cubierto', M2, "    if c.id is null then raise exception 'viaje: no hay nada que devolverle al negocio en el pedido %', new.operation_id; end if;\n", '', true],
+  [G, 'el libro sin el candado del reparto (cubrir y devolver a la vez)', M2, 'where operation_id = new.operation_id for update;', 'where operation_id = new.operation_id;', true],
+  [G, 'el libro cubre un pedido cancelado', M2, "    if o.status in ('declined', 'expired', 'cancelled') then raise exception 'viaje: el pedido % ya no sigue (%)', new.operation_id, o.status; end if;\n", '', true],
   [G, 'dos «cover» del mismo pedido', M, 'create unique index if not exists business_trip_ledger_uno on business_trip_ledger (operation_id, kind);', 'create index if not exists business_trip_ledger_uno on business_trip_ledger (operation_id, kind);', true],
   [G, 'el libro del negocio se puede editar', M, 'create trigger business_trip_ledger_inmutable before update or delete on business_trip_ledger', 'create trigger business_trip_ledger_inmutable before delete on business_trip_ledger', true],
   [G, 'la regla se puede truncar', M, 'create trigger delivery_payer_rules_sin_truncate before truncate', 'create trigger delivery_payer_rules_sin_truncado before truncate', true],
@@ -51,8 +51,17 @@ const casos = [
   // (4) Cobros resta los viajes; la ayuda.
   [G, 'Cobros no resta los viajes del martes', C, 'const neto = k.cobrado - k.devuelto - k.comision - viajes.neto;', 'const neto = k.cobrado - k.devuelto - k.comision;', true],
   [G, 'la ayuda sin inglés', AY, '\n## English\n', '\n## Inglés\n', true],
+  // (5) 0313 · Las carreras, de quién es la cotización y la semana negativa.
+  [G, 'cubrir sin bloquear la fila del pedido (una cancelación se cruza)', M2, "    select * into o from operations where id = new.operation_id for no key update;\n", "    select * into o from operations where id = new.operation_id;\n", true],
+  [G, 'cubrir bloquea el reparto antes que el pedido (orden de candados al revés)', M2, "  if new.kind = 'cover' then\n    select * into o from operations where id = new.operation_id for no key update;\n  end if;\n", '', true],
+  [G, 'devolver mira si hubo «cover» antes del candado', L, ' from operation_trip_splits s where s.operation_id = $1::bigint for update`', ' from operation_trip_splits s where s.operation_id = $1::bigint`', true],
+  [G, 'devolver sin transacción (el candado se suelta enseguida)', L, 'return c ? hacer(c) : tx(hacer);', 'return hacer(c ?? (db() as unknown as PoolClient));', true],
+  [G, 'el pedido toma la cotización de otra persona', M2, "  if q.created_by is null or q.created_by <> o.user_id then raise exception 'viaje: la cotización no es de quien pide'; end if;\n", '', true],
+  [G, 'el pedido toma una cotización a otra dirección', M2, 'st_dwithin(a.geo, q.dropoff, 200)', 'a.geo is not null', true],
+  [G, 'Cobros pierde la semana negativa', C, 'neto: Math.max(0, queda), martes: k.martes', 'neto: Math.max(0, neto), martes: k.martes', true],
+  [G, 'el arrastre olvida lo que venía de antes', C, 'arrastre = Math.max(0, arrastre - x.neto);', 'arrastre = Math.max(0, -x.neto);', true],
   // Controles: no deben caer.
-  [G, 'control: otra palabra en un error de la base', M, "'viaje: la cotización no sale de este negocio'", "'viaje: la cotización no sale de ese negocio'", false],
+  [G, 'control: otra palabra en un error de la base', M2, "'viaje: la cotización no sale de este negocio'", "'viaje: la cotización no sale de ese negocio'", false],
   [G, 'control: otro texto en un mensaje de la app', L, '"Eso es lo que ya vale: no cambia nada."', '"Eso es lo que ya vale; no cambia nada."', false],
   [D, 'control: otra plantilla en la pantalla', T, 'E2("Promoción de delivery gratis", "Free delivery promotion")', 'E2("Promoción de envío gratis", "Free delivery promotion")', false],
 ];

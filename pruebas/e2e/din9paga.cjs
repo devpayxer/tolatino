@@ -13,9 +13,13 @@
 //   4. La liquidación del negocio: «cover» con el monto congelado, una vez; nada si no cubre; Cobros › la semana lo resta de lo que llega el martes.
 //   5. Cancelar / «Nadie lo tomó»: al negocio vuelve lo cubierto (una vez) y al cliente su parte (la que pagó); con el negocio hasta $1, a cada uno lo
 //      suyo; sin cubrir, nada al negocio; un pedido cancelado ya no se cubre.
+//   6. (0313) Una semana negativa no se pierde: lo cubierto de viajes que pasa lo cobrado se arrastra al martes siguiente (y al otro, si no alcanza).
+//   7. (0313) A la vez, con dos conexiones (prepararGuardado: lo confirmado se deshace al cerrar): cancelar y cubrir no se cruzan (el «cover» espera la
+//      fila del pedido y ve el pedido cancelado); devolver espera al que cubre y le devuelve lo cubierto.
+//   Además (0313): la cotización es de quien pide y lleva a la entrega del pedido; sin entrega no hay viaje.
 // Uso: DATABASE_URL=… node pruebas/e2e/din9paga.cjs
-require('../lib/entorno.cjs');
-const { preparar } = require('../lib/envios-prueba.cjs');
+const ENT = require('../lib/entorno.cjs');
+const { preparar, prepararGuardado } = require('../lib/envios-prueba.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
 
 let fallas = 0, checks = 0;
@@ -38,10 +42,15 @@ const t0 = Date.now();
     const vigente = async () => (await PG.reglaPaga('hzl')).id;
     const g = await v1(`select st_y(geo::geometry) as lat, st_x(geo::geometry) as lng from businesses where id = $1`, [NEG]);
     const NEGP = { lat: g.lat, lng: g.lng };
-    const cot = async (tipo = 'pedido', desde = NEGP) => { const r = await T.cotizar({ ciudad: 'hzl', tipo, recogida: desde, entrega: P.norte, subtotalCents: 3000 }); if (!r.ok) throw new Error(`cotizar: ${r.msg.es}`); return r.cot; };
+    // 0313 · La entrega del pedido es la dirección guardada de quien pide (details.to.addressId), y la cotización la hace esa persona hasta ahí.
+    const DIR = {};
+    for (const u of [pide, otroUsuario]) DIR[u] = (await v1(`insert into user_addresses (user_id, street, zip, state, city_id, geo, geo_quality) values ($1::uuid, '120 N Wyoming St', '18201', 'PA', 'hzl',
+      st_setsrid(st_makepoint($2, $3), 4326)::geography, 'puerta') returning id::text`, [u, P.norte.lng, P.norte.lat])).id;
+    const cot = async (tipo = 'pedido', desde = NEGP, o = {}) => { const r = await T.cotizar({ ciudad: 'hzl', tipo, recogida: desde, entrega: o.a ?? P.norte, subtotalCents: 3000, por: o.por ?? pide }); if (!r.ok) throw new Error(`cotizar: ${r.msg.es}`); return r.cot; };
     let nOp = 0;
-    const pedido = async (quien = pide) => (await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, details, subtotal_cents, total_cents, pay_mode, client_key, is_test)
-      values ($1, 'order', 'hzl', $2, $3::uuid, 'pending', '{}'::jsonb, 3000, 3000, 'app', gen_random_uuid(), true) returning id::text`, [`PAGA-${Date.now() % 1e7}-${++nOp}`, NEG, quien])).id;
+    const pedido = async (quien = pide, o = {}) => (await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, details, subtotal_cents, total_cents, pay_mode, client_key, is_test)
+      values ($1, 'order', 'hzl', $2, $3::uuid, 'pending', $4::jsonb, 3000, 3000, 'app', gen_random_uuid(), true) returning id::text`,
+      [`PAGA-${Date.now() % 1e7}-${++nOp}`, NEG, quien, JSON.stringify(o.sinEntrega ? {} : { to: { addressId: DIR[quien] } })])).id;
     const congelar = (op, q) => B.tx((c) => PG.congelarViaje(c, op, q)).then((r) => ({ ok: true, r }), (e) => ({ ok: false, msg: PG.viajeEnPalabras(e), crudo: String(e.message) }));
 
     console.log('\n1. Sin permiso no se cambia; con permiso, con motivo y auditoría');
@@ -133,6 +142,14 @@ const t0 = Date.now();
     ok(!cA.ok && /ya no está por aceptar/.test(cA.msg.es), 'un pedido ya aceptado: no');
     const cE = await congelar(await pedido(), qE.id);
     ok(!cE.ok, 'una cotización de Envío: no');
+    const cO = await congelar(await pedido(), (await cot('pedido', NEGP, { por: otroUsuario })).id);
+    ok(!cO.ok && /no es de quien pide/.test(cO.crudo), 'una cotización que hizo otra persona: no (0313)');
+    const cD = await congelar(await pedido(), (await cot('pedido', NEGP, { a: P.sur })).id);
+    ok(!cD.ok && /no lleva a la entrega del pedido/.test(cD.crudo), 'una cotización a otra dirección (otro viaje): no (0313)');
+    const cP = await congelar(await pedido(pide, { sinEntrega: true }), (await cot()).id);
+    ok(!cP.ok && /no es con entrega/.test(cP.crudo), 'un pedido sin entrega (pickup): no hay viaje que congelar (0313)');
+    const cU = await congelar(await pedido(otroUsuario), (await cot()).id);
+    ok(!cU.ok && /no es de quien pide/.test(cU.crudo), 'el pedido de otra persona con mi cotización: no (0313)');
 
     console.log('\n4. La liquidación del negocio');
     const s0 = await PG.viajesDeLaSemana(NEG);
@@ -147,7 +164,7 @@ const t0 = Date.now();
     const s1 = await PG.viajesDeLaSemana(NEG);
     ok(s1.cubierto - s0.cubierto === cub1 && s1.n - s0.n === 1 && s1.neto - s0.neto === cub1, `Cobros › la semana: «Viajes que cubres» +${s1.cubierto - s0.cubierto}`);
     const cp = await COB.cobrosPanel(NEG);
-    ok(cp.viajes.neto === s1.neto && cp.semana.neto === Math.max(0, cp.semana.cobrado - cp.semana.devuelto - cp.semana.comision - s1.neto), `lo que llega el martes ya lo resta (${cp.semana.neto})`);
+    ok(cp.viajes.neto === s1.neto && cp.semana.arrastre === 0 && cp.semana.neto === Math.max(0, cp.semana.cobrado - cp.semana.devuelto - cp.semana.comision - s1.neto), `lo que llega el martes ya lo resta (${cp.semana.neto}; sin semanas negativas antes, nada que arrastrar)`);
     ok(!!(await falla(`update business_trip_ledger set amount_cents = 1 where operation_id = $1::bigint`, [op1])) && !!(await falla(`delete from business_trip_ledger where operation_id = $1::bigint`, [op1])), 'el libro del negocio no se edita ni se borra');
 
     console.log('\n5. Cancelar o «Nadie lo tomó»: a cada uno lo suyo');
@@ -177,11 +194,108 @@ const t0 = Date.now();
     ok(!!(await falla(`insert into business_trip_ledger (operation_id, business_id, city_id, kind, amount_cents, idem_key) values ($1::bigint, '', '', 'return', 1, 'prueba-sin-cover')`, [opC])), 'la base no devuelve lo que no se cubrió');
     const s2 = await PG.viajesDeLaSemana(NEG);
     ok(s2.devuelto - s1.devuelto === cub1 + 100 && s2.neto === s1.neto - cub1 + 0, `la semana: devuelto +${s2.devuelto - s1.devuelto}, neto ${s2.neto}`);
+
+    console.log('\n6. Una semana negativa no se pierde: pasa al martes siguiente (0313)');
+    // Lo que le llegaba al negocio una semana (k semanas atrás), contado aparte (cada cobro, como Cobros), sin los viajes.
+    const semana = async (k) => Number((await v1(`with c as (select timezone as tz from cities where id = 'hzl'), w as (select date_trunc('week', now() at time zone c.tz) - ($2::int * interval '1 week') as ini from c)
+      select coalesce(sum(p.amount_cents - p.refunded_cents - p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / p.amount_cents), 0)::int as n from payments p, c, w
+       where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.transfer_group is null
+         and p.captured_at at time zone c.tz >= w.ini and p.captured_at at time zone c.tz < w.ini + interval '1 week'`, [NEG, k])).n);
+    // Un viaje cubierto que se fue a otra semana con un monto que pasa lo cobrado (lo mueve la prueba, con los triggers apagados en su savepoint).
+    const cubrirAtras = async (dias) => {
+      const op = await pedido(); await congelar(op, (await cot()).id); await PG.asentarViajeNegocio(op);
+      await atrasar(`update business_trip_ledger set amount_cents = 100000, created_at = now() - ($2::int * interval '1 day') where operation_id = $1::bigint`, [op, dias]);
+    };
+    const w1 = await semana(1);
+    ok(w1 < 100000, `la semana pasada el negocio cobró menos de lo que se le pone a cubrir (${w1} < 100000): la semana queda negativa`);
+    await cubrirAtras(7);
+    const a1 = await COB.arrastreDeViajes(NEG), e1 = Math.max(0, 100000 - w1);
+    ok(a1 === e1, `lo que faltó la semana pasada pasa a esta (${a1} = ${e1})`);
+    const cpA = await COB.cobrosPanel(NEG), crudo = cpA.semana.cobrado - cpA.semana.devuelto - cpA.semana.comision - cpA.viajes.neto;
+    ok(cpA.semana.arrastre === e1 && cpA.semana.neto === Math.max(0, crudo - e1) && cpA.semana.pasa === Math.max(0, e1 - crudo) && cpA.semana.neto - cpA.semana.pasa === crudo - e1,
+      `Cobros lo descuenta de este martes y lo que no alcanza pasa al siguiente: neto ${cpA.semana.neto}, pasa ${cpA.semana.pasa} (nada se pierde)`);
+    const w2 = await semana(2);
+    await cubrirAtras(14);
+    const e2 = Math.max(0, Math.max(0, 100000 - w2) - (w1 - 100000));
+    ok((await COB.arrastreDeViajes(NEG)) === e2, `dos semanas negativas seguidas: se suman (${e2})`);
   } catch (e) {
     fallas++; console.log(`  ✗ la prueba se cortó: ${e.stack ?? e}`);
   } finally {
-    if (X) await X.cerrar();
+    if (X) await X.cerrar().catch((e) => { fallas++; console.log(`  ✗ ${e.message}`); });
   }
+  await aLaVez();
   console.log(`\n${fallas ? '✗' : '✓'} din9paga: ${checks - fallas}/${checks} comprobaciones · ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   process.exit(fallas ? 1 : 0);
 })();
+
+// 7. A la vez, con dos conexiones propias (lo preparado se publica; lo que confirman c1 y c2 lo deshace el cerrar() de prepararGuardado).
+async function aLaVez() {
+  console.log('\n7. A la vez (dos conexiones): cancelar, cubrir y devolver no se cruzan (0313)');
+  let Y = null;
+  try {
+    Y = await prepararGuardado();
+    const { B, v1, T, NEG, P, pide, admin } = Y;
+    const PG = cargar('apps/web/lib/reparto-paga.ts', { './db': B, './admin': { auditar: async () => {} } });
+    const S = { id: admin, cities: [], puede: () => true };
+    const r = await PG.nuevaReglaPaga(S, 'hzl', 'business', 0, 'Prueba a la vez: lo paga el negocio', (await PG.reglaPaga('hzl')).id);
+    if (!r.ok && !/no cambia nada/.test(r.msg.es)) throw new Error(`regla: ${r.msg.es}`);
+    const g = await v1(`select st_y(geo::geometry) as lat, st_x(geo::geometry) as lng from businesses where id = $1`, [NEG]);
+    const dir = (await v1(`insert into user_addresses (user_id, street, zip, state, city_id, geo, geo_quality) values ($1::uuid, '120 N Wyoming St', '18201', 'PA', 'hzl',
+      st_setsrid(st_makepoint($2, $3), 4326)::geography, 'puerta') returning id::text`, [pide, P.norte.lng, P.norte.lat])).id;
+    let n = 0;
+    const pedido = async () => {
+      const op = (await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, details, subtotal_cents, total_cents, pay_mode, client_key, is_test)
+        values ($1, 'order', 'hzl', $2, $3::uuid, 'pending', $4::jsonb, 3000, 3000, 'app', gen_random_uuid(), true) returning id::text`, [`PAGAV-${Date.now() % 1e7}-${++n}`, NEG, pide, JSON.stringify({ to: { addressId: dir } })])).id;
+      const q = await T.cotizar({ ciudad: 'hzl', tipo: 'pedido', recogida: { lat: g.lat, lng: g.lng }, entrega: P.norte, subtotalCents: 3000, por: pide });
+      if (!q.ok) throw new Error(`cotizar: ${q.msg.es}`);
+      await B.tx((c) => PG.congelarViaje(c, op, q.cot.id));
+      return { op, cargo: q.cot.paga.negocioCents };
+    };
+    const A = await pedido(), Bq = await pedido();
+    await Y.publicar();
+    await cruzar(PG, A, Bq);
+  } catch (e) {
+    fallas++; console.log(`  ✗ la parte a la vez se cortó: ${e.stack ?? e}`);
+  } finally {
+    if (Y) await Y.cerrar().catch((e) => { fallas++; console.log(`  ✗ ${e.message}`); });
+  }
+}
+
+// Las dos conexiones propias de la prueba (lo preparado ya está publicado; lo que confirman lo deshace el cerrar() de prepararGuardado).
+async function cruzar(PG, A, Bq) {
+  const { Client } = require(require.resolve('pg', { paths: [ENT.RAIZ + '/apps/web'] }));
+  const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+  const c1 = new Client({ connectionString: ENT.DBURL }), c2 = new Client({ connectionString: ENT.DBURL });
+  try {
+    await c1.connect(); await c2.connect();
+    const libro = async (op) => (await c1.query(`select kind from business_trip_ledger where operation_id = $1::bigint order by id`, [op])).rows.map((x) => x.kind).join(',');
+
+    // (a) Se cancela (c1, sin confirmar) mientras otro cubre (c2): el «cover» espera la fila del pedido y, al soltarse, ve el pedido cancelado.
+    await c1.query('begin');
+    await c1.query(`update operations set status = 'cancelled', cancelled_at = now() where id = $1::bigint`, [A.op]);
+    let finA = null;
+    const pA = PG.asentarViajeNegocio(A.op, c2).then((x) => `cubrió ${x}`, (e) => String(e.message)).then((x) => { finA = x; return x; });
+    await dormir(600);
+    ok(finA === null, 'cubrir espera mientras el pedido se está cancelando (el candado de la fila del pedido)');
+    const dA = await PG.devolverViaje(A.op, 'Prueba a la vez: cancelado', c1);
+    await c1.query('commit');
+    const rA = await pA;
+    ok(/ya no sigue/.test(rA) && dA?.negocioCents === 0 && (await libro(A.op)) === '', `al soltarse, el pedido ya está cancelado: no se cubre y nada al negocio («${rA}»)`);
+
+    // (b) Se cubre (c1, sin confirmar) mientras otro devuelve (c2): devolver espera el candado del reparto y, al soltarse, devuelve lo cubierto.
+    await c1.query('begin');
+    const cub = await PG.asentarViajeNegocio(Bq.op, c1);
+    await c2.query('begin');
+    let finB = null;
+    const pB = PG.devolverViaje(Bq.op, 'Prueba a la vez: nadie lo tomó', c2).then((x) => x, (e) => ({ e: String(e.message) })).then((x) => { finB = x; return x; });
+    await dormir(600);
+    ok(finB === null, 'devolver espera mientras otro está cubriendo (el candado del reparto antes de mirar)');
+    await c1.query('commit');
+    const rB = await pB;
+    await c2.query('commit');
+    ok(cub > 0 && rB?.negocioCents === cub && (await libro(Bq.op)) === 'cover,return', `al soltarse, ve lo cubierto y lo devuelve (${rB?.negocioCents ?? rB?.e} de ${cub}): cover y return`);
+  } catch (e) {
+    fallas++; console.log(`  ✗ las dos conexiones: ${e.stack ?? e}`);
+    await c1.query('rollback').catch(() => {}); await c2.query('rollback').catch(() => {});
+  } finally { await c1.end().catch(() => {}); await c2.end().catch(() => {}); }
+}

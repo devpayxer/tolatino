@@ -12,6 +12,7 @@ _Pantallas: Panel › Pedidos (el pedido antes de aceptarlo) y Panel › Cobros 
 
 ## Cómo se cobra
 - Lo que cubres sale en **Cobros**, en la semana, como una línea propia («Viajes que cubres»), y se **resta de lo que te llega el martes**.
+- Si una semana lo que cubriste pasa lo que cobraste, esa semana no recibes nada y **lo que falta pasa al martes siguiente** (y al otro, si tampoco alcanza). Nunca se pierde ni se cobra dos veces: lo ves en Cobros como lo que viene de semanas anteriores.
 - Al cliente se le cobra **solo su parte**.
 
 ## Qué pasa en cada caso
@@ -45,6 +46,7 @@ _Pantallas: Panel › Pedidos (el pedido antes de aceptarlo) y Panel › Cobros 
 
 ### How it is charged
 - What you cover shows in **Payments**, in the week, as its own line ("Trips you cover"), and it **comes off what you get on Tuesday**.
+- If in a week what you covered is more than what you collected, you get nothing that week and **the rest carries over to the next Tuesday** (and the one after, if it still isn't enough). It is never lost or charged twice: you see it in Payments as what carries over from earlier weeks.
 - The customer is charged **only their part**.
 
 ### What happens in each case

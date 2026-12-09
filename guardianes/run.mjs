@@ -29494,6 +29494,13 @@ const guardianes = {
     for (const [re, m] of [[/from operation_trip_splits where operation_id = new\.operation_id for update;/, "toma el candado del reparto del pedido"], [/new\.amount_cents := s\.business_cents;/, "lo cubierto es lo congelado"],
       [/new\.amount_cents := c\.amount_cents;/, "lo devuelto es lo cubierto"], [/if c\.id is null then raise exception/, "sin cubrir no se devuelve nada"], [/if o\.status in \('declined', 'expired', 'cancelled'\) then raise exception/, "un pedido que ya no sigue no se cubre"]])
       if (!re.test(lb)) falla(G, MIG, 0, `business_trip_ledger_antes: ${m}`);
+    // 0313 (revisión de c3fefd21) · Las carreras: cubrir bloquea la fila del pedido (la que bloquea quien lo cancela) ANTES que el reparto y lee el estado ya
+    // bloqueado; la cotización es de quien pide y lleva a la entrega del pedido.
+    if (!/if new\.kind = 'cover' then select \* into o from operations where id = new\.operation_id for no key update; end if; select \* into s from operation_trip_splits where operation_id = new\.operation_id for update;/.test(ultimaFn("business_trip_ledger_antes").replace(/--.*$/gm, "").replace(/\s+/g, " ")))
+      falla(G, MIG, 0, "business_trip_ledger_antes: el «cover» bloquea primero la fila del pedido (for no key update) y después el reparto (pedido → reparto): cancelar y cubrir no se cruzan");
+    for (const [re, m] of [[/if q\.created_by is null or q\.created_by <> o\.user_id then raise exception/, "la cotización es de quien pide"],
+      [/a\.id = dir::uuid and a\.user_id = o\.user_id and a\.geo is not null and st_dwithin\(a\.geo, q\.dropoff, 200\)/, "la cotización lleva a la entrega del pedido (su dirección guardada)"]])
+      if (!re.test(sp)) falla(G, MIG, 0, `operation_trip_splits_antes: ${m}`);
     if (!/create unique index if not exists business_trip_ledger_uno on business_trip_ledger \(operation_id, kind\);/.test(todo)) falla(G, MIG, 0, "un asiento de cada clase por pedido (business_trip_ledger_uno)");
     for (const f of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(f) || f === L) continue;
@@ -29506,12 +29513,18 @@ const guardianes = {
     const ins = [...l.matchAll(/insert into business_trip_ledger \([^)]*\) values \(([^)]*)\)/g)].map((m) => m[1]);
     if (ins.length !== 2 || !ins.every((v) => /'(?:cover|return)', 1,/.test(v))) falla(G, L, 0, "el libro del negocio se escribe con monto de relleno (la base pone lo congelado), en dos lugares: cubrir y devolver");
     if (!/insert into operation_trip_splits \(operation_id, quote_id\) values/.test(cuerpoFn(l, "congelarViaje"))) falla(G, L, 0, "congelarViaje solo dice el pedido y la cotización (la base copia los montos)");
+    const dv = cuerpoFn(l, "devolverViaje");
+    if (!/from operation_trip_splits s where s\.operation_id = \$1::bigint for update`/.test(dv) || dv.indexOf(" for update`") > dv.indexOf("kind = 'cover'") || !/return c \? hacer\(c\) : tx\(hacer\);/.test(dv))
+      falla(G, L, 0, "devolverViaje toma el candado del reparto (for update, en una transacción: la de quien llama o una propia) ANTES de mirar si hubo «cover»");
     if (!/export const TOPE_PAGA_CENTS = 5000;/.test(l)) falla(G, L, 0, "el tope de la app es el de la base (5000 centavos)");
     const nr = cuerpoFn(l, "nuevaReglaPaga");
     if (!/if \(!Number\.isInteger\(tope\) \|\| tope < 0 \|\| tope > TOPE_PAGA_CENTS\)/.test(nr) || !/pg_advisory_xact_lock\(hashtext\('paga:' \|\| \$1\)\)/.test(nr) || !/if \(s\.cities\.length && !s\.cities\.includes\(ciudad\)\)/.test(nr))
       falla(G, L, 0, "nuevaReglaPaga: centavos enteros dentro del tope, la ciudad del rol y el candado de la ciudad");
     if (!/\["nuevaReglaPaga", "apps\/web\/lib\/reparto-paga\.ts", "motivo"\]/.test(readFileSync("guardianes/run.mjs", "utf8"))) falla(G, "guardianes/run.mjs", 0, "nuevaReglaPaga está en adminDineroConMotivo (permiso, motivo y auditoría)");
     const cp = cuerpoFn(sinComent(C), "cobrosPanel");
+    if (!/const queda = neto - arrastre;/.test(cp) || !/neto: Math\.max\(0, queda\), martes: k\.martes, arrastre, pasa: Math\.max\(0, -queda\) \}/.test(cp) || /Math\.max\(0, neto\)/.test(cp)
+      || !/for \(const x of r\) arrastre = Math\.max\(0, arrastre - x\.neto\);/.test(cuerpoFn(sinComent(C), "arrastreDeViajes")))
+      falla(G, C, 0, "una semana negativa no se pierde: lo que falta pasa al martes siguiente (arrastreDeViajes) y Cobros lo descuenta (neto = max(0, lo de la semana − arrastre); pasa = lo que no alcanza)");
     if (!/\(await import\("\.\/reparto-paga"\)\)\.viajesDeLaSemana\(negocio\)/.test(cp) || !/const neto = k\.cobrado - k\.devuelto - k\.comision - viajes\.neto;/.test(cp)) falla(G, C, 0, "Cobros resta de lo que llega el martes lo que el negocio cubrió de viajes (viajesDeLaSemana), como línea propia");
     const ay = readFileSync(AY, "utf8");
     for (const w of ["Lo paga el cliente", "Lo paga el negocio", "cubre hasta", "martes", "## English", "The business pays"]) if (!ay.includes(w)) falla(G, AY, 0, `la ayuda explica «${w}»`);

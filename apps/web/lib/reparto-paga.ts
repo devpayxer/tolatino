@@ -143,15 +143,18 @@ export async function asentarViajeNegocio(operacion: string, c?: PoolClient): Pr
 export async function devolverViaje(operacion: string, motivo: string, c?: PoolClient): Promise<{ negocioCents: number; clienteCents: number } | null> {
   if (!ID.test(String(operacion))) return null;
   const m = String(motivo ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
-  const q = c ?? db();
-  const s = (await q.query<{ cli: number; cubierto: boolean }>(
-    `select s.customer_cents as cli, exists (select 1 from business_trip_ledger x where x.operation_id = s.operation_id and x.kind = 'cover') as cubierto
-       from operation_trip_splits s where s.operation_id = $1::bigint`, [operacion])).rows[0];
-  if (!s) return null;
-  if (s.cubierto) await q.query(`insert into business_trip_ledger (operation_id, business_id, city_id, kind, amount_cents, idem_key, reason) values ($1::bigint, '', '', 'return', 1, $2, $3) on conflict do nothing`,
-    [operacion, `viaje:return:${operacion}`, m.length >= 3 ? m : null]);
-  const n = (await q.query<{ n: number }>(`select amount_cents as n from business_trip_ledger where operation_id = $1::bigint and kind = 'return'`, [operacion])).rows[0]?.n ?? 0;
-  return { negocioCents: n, clienteCents: s.cli };
+  // 0313 · Primero el candado del reparto (for update) y DESPUÉS se mira si hubo «cover»: un «cover» que entra a la vez espera o ya se ve; nunca se lee
+  // «sin cubrir» de un pedido que se está cubriendo. Sin la transacción de quien llama, una propia (el candado dura hasta el final de la devolución).
+  const hacer = async (q: PoolClient) => {
+    const s = (await q.query<{ cli: number }>(`select s.customer_cents as cli from operation_trip_splits s where s.operation_id = $1::bigint for update`, [operacion])).rows[0];
+    if (!s) return null;
+    const cubierto = (await q.query<{ n: number }>(`select count(*)::int as n from business_trip_ledger x where x.operation_id = $1::bigint and x.kind = 'cover'`, [operacion])).rows[0]!.n > 0;
+    if (cubierto) await q.query(`insert into business_trip_ledger (operation_id, business_id, city_id, kind, amount_cents, idem_key, reason) values ($1::bigint, '', '', 'return', 1, $2, $3) on conflict do nothing`,
+      [operacion, `viaje:return:${operacion}`, m.length >= 3 ? m : null]);
+    const n = (await q.query<{ n: number }>(`select amount_cents as n from business_trip_ledger where operation_id = $1::bigint and kind = 'return'`, [operacion])).rows[0]?.n ?? 0;
+    return { negocioCents: n, clienteCents: s.cli };
+  };
+  return c ? hacer(c) : tx(hacer);
 }
 
 /* La línea propia de Cobros: lo que el negocio cubrió de viajes esta semana (lunes a domingo, en la hora de su ciudad, la misma semana de Cobros), lo que
