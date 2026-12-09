@@ -576,7 +576,7 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 ## Lo que NO pude determinar
 
 1. El registrador de tolatino.com y si el dominio está a nombre de la empresa o del fundador. No está en el repo.
-2. Si To'Latino existe como empresa (LLC) y tiene D-U-N-S: fase8-apps.md:713 lo deja «pendiente saber». Define si Apple y Google se pueden pedir como organización.
+2. ~~Si To'Latino existe como empresa (LLC) y tiene D-U-N-S~~ — **Resuelto 9 dic (DECISIONES BJ):** la empresa es Tolatino LLC (Pennsylvania); el D-U-N-S se pide por developer.apple.com/enroll/duns-lookup con ese nombre legal. Banco de la plataforma: Novo, conectado a Stripe.
 3. Plazos de Meta, Stripe, SES, Anthropic ZDR, Copyright Office, Google Wallet, abogado y contador; precios de todo salvo Apple $99, Google $25 y el sandbox ≈ $12/mes.
 4. Documentos concretos que cada tercero pide (Stripe, Meta, 10DLC): el repo solo dice «verificación del negocio y del dueño».
 5. El nombre exacto de dónde se pegan los secretos en la interfaz («Network secrets» o «variable de entorno»), y si los secretos que van por la herramienta de credenciales (que el proxy inyecta) llegan como variable legible que `sellar.sh` pueda cifrar. `sellar.sh` pide «variable con su mismo nombre».
