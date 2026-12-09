@@ -211,10 +211,16 @@ async function parteB() {
       ok(await ver('/admin/repartidores/pagos', (t3) => /CORRIDA DE CADA LUNES/.test(t3) && /2099-W02/.test(t3) && /POR DÍA/.test(t3), 'pagos-corridas'), 'Pagos y costos: «Corrida de cada lunes» y «Cobrar ahora por día»');
       const tg = await txt();
       ok(/2099-W02 · \$65/.test(tg) && /2 pagos/.test(tg) && /1 pagados/.test(tg) && /1 fallidos/.test(tg) && /CON FALLIDOS/.test(tg), 'la semana: 2 pagos, $65, uno pagado y uno que el banco devolvió');
-      ok(/· \$30\b/.test(tg) && /2 cobros/.test(tg) && /cargo \$3\b/.test(tg), 'los «Cobrar ahora» de hoy: 2 cobros, $30.00 y $3.00 de cargo');
+      // conf6 (9 dic): la fila de hoy suma TODOS los «Cobrar ahora» del día (hora del este), también los de otras pruebas de la corrida barajada. Lo
+      // esperado se lee de la base (la misma suma que la pantalla) y debe incluir los dos de esta prueba ($20 + $10, cargo $1.50 + $1.50).
+      const [nHoy, montoHoy, cargoHoy] = sql(`select count(*) || '|' || coalesce(sum(amount_cents), 0) || '|' || coalesce(sum(fee_cents), 0) from driver_payouts
+        where kind = 'instant' and (created_at at time zone 'America/New_York')::date = (now() at time zone 'America/New_York')::date`).split('|').map(Number);
+      const dol = (c) => new RegExp(`\\$${Math.floor(c / 100).toLocaleString('en-US')}\\b`), cobrosHoy = new RegExp(`\\b${nHoy} cobros?\\b`);
+      ok(nHoy >= 2 && montoHoy >= 3000 && cargoHoy >= 300 && dol(montoHoy).test(tg) && cobrosHoy.test(tg) && new RegExp(`cargo ${dol(cargoHoy).source}`).test(tg),
+        `los «Cobrar ahora» de hoy: ${nHoy} cobros (con los 2 de esta prueba), su monto y su cargo`);
       // Solo sumas: entre «Corrida de cada lunes» y «Pagos que fallaron» (esa lista sí nombra a la persona) no sale nadie ni un id.
       const sumas = tg.slice(tg.indexOf('CORRIDA DE CADA LUNES'), tg.indexOf('PAGOS QUE FALLARON'));
-      ok(sumas.length > 40 && /2 cobros/.test(sumas) && !/Inés|Fito|Prueba|acct_|po_sim|tr_sim|[0-9a-f]{8}-[0-9a-f]{4}/.test(sumas), 'solo sumas por semana y por día: ni nombres ni ids');
+      ok(sumas.length > 40 && cobrosHoy.test(sumas) && !/Inés|Fito|Prueba|acct_|po_sim|tr_sim|[0-9a-f]{8}-[0-9a-f]{4}/.test(sumas), 'solo sumas por semana y por día: ni nombres ni ids');
       ok(await sinScroll() && await sinTelefonos(), 'sin scroll horizontal y sin teléfonos');
 
       // ── El detalle de un envío: la evidencia y los links ──
