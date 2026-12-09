@@ -97,7 +97,7 @@ async function prepararGuardado() {
 // Lo común de las dos (sin DDL y sin confirmar nada): la conexión C ya está en su transacción.
 async function armar(C, o) {
   let sp = 0;
-  const conSp = async (f) => { const n = `s${++sp}`; await C.query(`savepoint ${n}`); try { const r = await f(); await C.query(`release savepoint ${n}`); return r; } catch (e) { await C.query(`rollback to savepoint ${n}`); throw e; } };
+  const conSp = async (f) => { const n = `s${++sp}`; await C.query(`savepoint ${n}`); try { const r = await f(); await C.query(`release savepoint ${n}`); return r; } catch (e) { await C.query(`rollback to savepoint ${n}`).catch((e2) => { e.message += ` (y al deshacer el savepoint: ${e2.message})`; }); throw e; } };
   let cola = Promise.resolve();
   const enFila = (f) => { const p = cola.then(f); cola = p.catch(() => {}); return p; };
   const suelta = (...a) => enFila(() => conSp(() => C.query(...a)));
@@ -109,7 +109,9 @@ async function armar(C, o) {
   const v1 = async (q, p = []) => (await suelta(q, p)).rows[0];
   // El tiempo dentro de UNA transacción no corre (now() es fijo): para «5 minutos en la puerta» o «un link vencido» se mueven las horas guardadas con
   // los triggers apagados (session_replication_role = replica, solo en este savepoint). Solo en pruebas.
-  const atrasar = (q, p = []) => enFila(() => conSp(async () => { await C.query('set local session_replication_role = replica'); try { return await C.query(q, p); } finally { await C.query('set local session_replication_role = origin'); } }));
+  // rep12i1 · Sin «finally» que consulte: si la consulta falla, la transacción queda abortada y una consulta en el finally taparía el error de verdad
+  // con «current transaction is aborted» (CI 48274217972). El «rollback to savepoint» de conSp deshace también el «set local».
+  const atrasar = (q, p = []) => enFila(() => conSp(async () => { await C.query('set local session_replication_role = replica'); const r = await C.query(q, p); await C.query('set local session_replication_role = origin'); return r; }));
   const { T, CIF, E } = montar(B);
 
   // reparto.independientes lo crea 0272 (9w-5); si la base aún no lo tiene, nace aquí (en la transacción; la que se guarda lo devuelve al cerrar).

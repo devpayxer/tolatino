@@ -69,7 +69,8 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
   const sinVeneno = () => { veneno = null; rompe = null; falso = null; avisos.length = 0; vistas.length = 0; };
   // ¿Llegó a la base una consulta como `re` con `id` entre sus parámetros?
   const corrio = (re, id) => vistas.some(([t, p]) => re.test(t) && (id === undefined || p.map(String).includes(String(id))));
-  const replica = async (f) => { await c.query('set local session_replication_role = replica'); try { return await f(); } finally { await c.query('set local session_replication_role = origin'); } };
+  // rep12i1 · sin consulta en un finally: con la transacción abortada taparía el error de verdad (y la transacción ya no sirve).
+  const replica = async (f) => { await c.query('set local session_replication_role = replica'); const r = await f(); await c.query('set local session_replication_role = origin'); return r; };
 
   try {
     await c.query('begin');
