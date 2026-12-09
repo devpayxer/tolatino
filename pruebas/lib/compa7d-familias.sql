@@ -8,6 +8,10 @@ select distinct on (o.kind) o.kind, o.number, u.phone, o.status, b.name
    and o.kind in ('appointment','order','market_order','hold','party','trip','night','enrollment','visit','private_event','tickets')
    and u.phone not in ('+15705550199','+15705550677')
    and (o.kind <> 'order' or (o.ready_at is not null and o.respond_by is not null))
+   -- 9 dic (CI 48336587404) · Solo una operación que la pantalla sabe dibujar: din9v4 deja viajes cancelados de prueba sin su servicio (details->'svc': su
+   -- panel de dinero no lo usa) y /viaje/V-… se caía con «Cannot read properties of undefined (reading 'es')», así que la hoja de la familia nunca salía.
+   -- Si no hay un viaje así, `requiere` corre tra4y (el que lo hace completo).
+   and (o.kind <> 'trip' or (o.details ? 'svc' and jsonb_typeof(o.details->'svc') = 'object' and o.details->'svc' ? 'es'))
    and (o.kind <> 'tickets' or exists (select 1 from payments p where p.operation_id = o.id and p.status = 'captured'))
 -- 9b-3 · La cita es de Marisol: los pasos 2 y 3 (?de=compa, la conversación con fuente, cancelar con El Compa) entran como ella. En otro orden
 -- (barajada, 14 nov) salía la cita de otra cuenta de prueba y la pantalla de Marisol era un 404.
