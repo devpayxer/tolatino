@@ -89,6 +89,8 @@ Audiencia: equipo. Tema: equipo._
   en el minuto siguiente, igual que la purga normal (cada una con su corrida, que se ve en su Privacidad). No hay nada que hacer.
 - **Las fotos de una cuenta que se purga** salen del almacén **después** de que la purga queda guardada: la purga comprueba, con la cuenta bloqueada,
   que sigue vencida y solo entonces anota sus fotos (y las de sus cuentas fusionadas). Si alguien la restaura en el último momento, no se pierde
+  ninguna. Con cada foto pública que sale (la original y todos sus tamaños) se le pide también a Cloudflare que deje de guardarla: si no, la
+  seguiría dando a quien tenga la dirección hasta un año (Sistema › Salud › Borde de Cloudflare dice cuántas esperan).
   ninguna. Una foto que el almacén no deja borrar queda anotada y el barrido la reintenta sola; Privacidad dice cuántas esperan salir. Si a medio
   intento ya salió la foto original y faltan sus tamaños, el reintento los saca todos (la purga anota el ancho de la foto antes de borrarla); si el
   almacén no contesta al leerla, ese intento no borra nada. Cuando las fotos de una purga pasan de los intentos de Configuración › Retención (10 de
@@ -293,7 +295,9 @@ Audiencia: equipo. Tema: equipo._
   deployment or after a rollback) purged an account without its merged ones, the database flags them at that very moment and the purge sweep purges
   them on its own in the next minute, like the normal purge (each with its run, shown in its Privacy). Nothing to do.
 - **The photos of an account being purged** leave storage **after** the purge is saved: the purge checks, with the account locked, that it is still
-  due and only then records its photos (and those of its merged accounts). If someone restores it at the last moment, none is lost. A photo that
+  due and only then records its photos (and those of its merged accounts). If someone restores it at the last moment, none is lost.
+  With each public photo that leaves (the original and all its sizes) Cloudflare is also asked to stop keeping it: otherwise it would keep serving
+  it to anyone with the address for up to a year (System › Health › Cloudflare edge says how many are waiting). A photo that
   storage does not let us delete stays recorded and the sweep retries it on its own; Privacy says how many are waiting to leave. If an attempt
   already removed the original photo and some of its sizes are left, the retry removes them all (the purge records the photo’s width before
   deleting it); if storage does not answer when reading it, that attempt deletes nothing. When the photos of a purge go past the attempts in System › Settings ›

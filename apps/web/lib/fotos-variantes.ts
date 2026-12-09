@@ -2,6 +2,7 @@ import "server-only";
 import sharp from "sharp";
 import { db } from "./db";
 import { borrarObjeto, existeObjeto, guardarObjeto, leerObjeto, mediosListos } from "./medios";
+import { encolarBorde, purgarBordeYa } from "./borde";
 
 /* Fotos a la medida (decisión AI, 20 nov; docs/diseno/plan/fotos-a-la-medida.md, F1). De cada foto pública (la maestra JPEG n/<uuid>.jpg, que
    no cambia) salen variantes WebP con pérdida en anchos fijos, con nombre fijo: n/<uuid>.w<ancho>.webp → /medios/n/<uuid>.w<ancho>.webp. Quien
@@ -79,7 +80,10 @@ export async function guardarVariantes(uuid: string, maestra: Buffer, anchoMaest
   try {
     await Promise.all(vs.map((v) => guardarObjeto(claveVariante(uuid, v.width), v.buffer, "image/webp")));
     if (!(await existeObjeto(`n/${uuid}.jpg`))) {
+      // s1 · Recién guardadas pueden haberse pedido ya: salen también del borde de Cloudflare (lib/borde.ts).
+      const borde = await encolarBorde(vs.map((v) => claveVariante(uuid, v.width)), "variante");
       await Promise.all(vs.map((v) => borrarObjeto(claveVariante(uuid, v.width)).catch(() => undefined)));
+      purgarBordeYa(borde);
       return "sin_maestra";
     }
     await db().query(`update media set bytes = $2, var_widths = $3::smallint[], var_bytes = $4::int[], var_at = now() where id = any($1::uuid[])`,

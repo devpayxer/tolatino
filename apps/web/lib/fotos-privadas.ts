@@ -5,6 +5,7 @@ import { db } from "./db";
 import { ANCHOS, cifrasGuardadas, clavesVariantes, leerSiHay, variantesDe } from "./fotos-variantes";
 import { borrarObjeto, existeObjeto, guardarObjeto, leerObjeto, mediosListos } from "./medios";
 import { Fallos, porTandas } from "./barrido-uno";
+import { encolarBorde, purgarBordeYa } from "./borde";
 
 /* Fotos a la medida · F3 · Las fotos de destino PRIVADO (docs/diseno/plan/fotos-a-la-medida.md F3 y fotos-revision-automatica.md, «Fotos que van
    solo a un negocio o al equipo»): la de una cita, una visita, un viaje o una mudanza, un presupuesto, un pre-estimado, una emergencia, el recibo
@@ -72,6 +73,7 @@ export async function guardarVariantesEn(llave: string, maestra: Buffer, anchoMa
   try {
     await Promise.all(vs.map((v) => guardarObjeto(llaveVarianteDe(llave, v.width)!, v.buffer, "image/webp")));
     if (!(await existeObjeto(llave))) {
+      // borde: privado — las variantes de una llave privado/… (nunca se sirven por /medios/: el borde no las guarda).
       await Promise.all(vs.map((v) => borrarObjeto(llaveVarianteDe(llave, v.width)!).catch(() => undefined)));
       return "sin_maestra";
     }
@@ -96,8 +98,11 @@ export function llavesAEntregar(req: Request, llave: string, varWidths: number[]
    si guardarVariantesEn está generando en ese momento, al terminar ve que la maestra ya no está y saca las suyas. Un error del almacén se lanza
    (quien llama deja la foto para la próxima vuelta). */
 export async function borrarConVariantes(llave: string, ancho?: number | null, hechos?: number[] | null): Promise<void> {
+  // s1 · Si alguna vez llega una llave pública (n/…), también sale del borde de Cloudflare (lib/borde.ts); una privada no anota nada.
+  const borde = await encolarBorde([llave, ...clavesVariantes(llave, ancho, hechos)], "privada");
   await borrarObjeto(llave);
   for (const v of clavesVariantes(llave, ancho, hechos)) await borrarObjeto(v);
+  purgarBordeYa(borde);
 }
 
 /* ── El permiso ──
@@ -244,6 +249,7 @@ export async function barrerVariantesDeRuta(): Promise<{ variantes: number; sinA
     if (r === "fallo") throw new Error("el almacén no guardó sus variantes");
     if (r !== "ok") { await db().query(SIN_VARIANTES_RUTA, [f.id]); out.sinArchivo++; return; }
     const x = (await db().query<{ purgada: boolean; w: number | null; anchos: number[] | null }>(`select purged_at is not null as purgada, w, var_widths as anchos from media where id = $1::uuid`, [f.id])).rows[0];
+    // borde: privado — f.url es una maestra privado/[oamer]/… (MAESTRA_PRIVADA): sus variantes nunca se sirven por /medios/.
     if (!x || x.purgada) { for (const v of clavesVariantes(f.url, x?.w, x?.anchos)) await borrarObjeto(v); return; }
     out.variantes++;
   }, { tandas: TANDAS_RUTA });
@@ -279,9 +285,12 @@ export async function moverAPrivada(f: { id: string; url: string; status: string
           and jsonb_typeof(o.details->'preFotos') = 'array' and o.details->'preFotos' ? $2::text`, [f.id, vieja, nueva]);
     await c.query("commit");
   } catch (e) { await c.query("rollback").catch(() => undefined); throw e; } finally { c.release(); }
+  // s1 · La dirección pública vieja sale también del borde de Cloudflare (lib/borde.ts): anotada antes de borrar, pedida después.
+  const borde = publica ? await encolarBorde([publica, ...clavesVariantes(publica, f.w, f.var_widths)], "privada") : [];
   if (publica) {
     await borrarObjeto(publica);
     for (const v of clavesVariantes(publica, f.w, f.var_widths)) await borrarObjeto(v);
+    purgarBordeYa(borde);
   }
   if (hubo) { try { await guardarVariantesPrivadas(f.id, await leerObjeto(llavePrivada(f.id)), f.w); } catch { /* el paso 2 las completa */ } }
   return hubo || f.status !== "visible";

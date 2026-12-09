@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { avisar } from "./avisos";
+import { encolarBorde, purgarBordeYa } from "./borde";
 import { db, tx } from "./db";
 import { DE_URL_PRIVADA, guardarVariantesPrivadas, llavePrivada, urlPrivada } from "./fotos-privadas";
 import { clavesVariantes, guardarVariantes } from "./fotos-variantes";
@@ -475,8 +476,11 @@ async function quitarDeLoPublico(f: Pick<Fila, "url" | "w">, hechos: number[] | 
       const t = await tamanoObjeto(k);
       if (!t || (m !== null && t !== m)) return "sin_copia";
     }
+    // s1 · El borde de Cloudflare también la suelta: anotada ANTES de borrar, pedida DESPUÉS (lib/borde.ts; guardián bordeSueltaLoBorrado).
+    const borde = await encolarBorde([clave, ...clavesVariantes(clave, f.w, hechos)], "ocultar");
     await borrarObjeto(clave);
     for (const v of clavesVariantes(clave, f.w, hechos)) await borrarObjeto(v);
+    purgarBordeYa(borde);
     return "sacada";
   });
 }

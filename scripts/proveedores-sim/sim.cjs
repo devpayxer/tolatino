@@ -14,6 +14,8 @@
    - IA      GET /v1/models                       200 { data: [{ type: "model", id, display_name, created_at }], has_more, first_id, last_id }
              · 401 { type: "error", error: { type: "authentication_error" } } · sin anthropic-version: 400 · /v1/messages NO se simula: 404 (el motor de
              pruebas de El Compa es lib/compa/modelo-simulador.ts).
+   - Cloudflare POST /client/v4/zones/{zona}/purge_cache {files}  200 { success: true, result: { id } } · 403 code 10000 (otra llave) · 404 code 7003 (otra zona)
+             · 400 (sin «files» o más de 100) · fallarCf(n, 429|500). La usan la purga del borde y su «Probar» (lib/borde.ts; prueba fot-purga).
    - RSS     (AO 5b, las fuentes de noticias de los anfitriones; NOTICIAS_RSS_BASE) GET /__dns/<servidor> → { direcciones: [...] } de la tabla que la prueba
              le dio con `dns` (404 si no está: como un nombre que no existe) · GET /fuente/<servidor><ruta> → lo que la prueba le dio con `fuente` (estado,
              tipo, cuerpo, redirección, gzip, «bytes»: un cuerpo de ese tamaño, para el tope; o «reintentar»: la cabecera Retry-After, p. ej. estado 429
@@ -46,7 +48,7 @@ const credencial = (h) => { const m = /^AWS4-HMAC-SHA256 Credential=([A-Z0-9]+)\
 const llaveStripe = (h) => { const b = bearer(h); if (b) return b; const m = /^Basic\s+(\S+)$/i.exec(String(h ?? '')); return m ? Buffer.from(m[1], 'base64').toString('utf8').split(':')[0] || null : null; };
 
 async function iniciar(puertos, host = '127.0.0.1') {
-  const buenas = { stripe: new Set(), telnyx: new Set(), meta: new Set(), anthropic: new Set() }; // huellas de las llaves que sí sirven
+  const buenas = { stripe: new Set(), telnyx: new Set(), meta: new Set(), anthropic: new Set(), cloudflare: new Set() }; // huellas de las llaves que sí sirven
   const ses = new Map(); // huella del ID de la llave de acceso → su llave secreta (para RECALCULAR la firma; solo en la memoria de este proceso)
   const wabas = new Set(); // los ID de cuenta de negocio de Meta que existen
   const registro = []; // { prov, metodo, ruta, huella (de lo que llegó firmado, o null), estado }
@@ -102,6 +104,27 @@ async function iniciar(puertos, host = '127.0.0.1') {
     else { est = 200; cuerpo = { data: [{ type: 'model', id: 'modelo-del-simulador', display_name: 'Modelo del simulador', created_at: '2026-01-01T00:00:00Z' }], has_more: false, first_id: 'modelo-del-simulador', last_id: 'modelo-del-simulador' }; }
     anota('anthropic', req, k, est); fin(res, est, cuerpo);
   };
+  // s1 · Cloudflare: la purga por URL (POST /client/v4/zones/{zona}/purge_cache con «files»), con la forma de su API v4: { success, errors, messages, result }.
+  // Solo la llave que la prueba dio (Bearer) y la zona que dio sirven; más de 100 direcciones, una que no es http(s) o un cuerpo sin «files»: 400. `fallarCf`
+  // hace que los próximos n pedidos contesten ese estado (429 = el límite de la cuenta; 500 = una caída). Cada pedido bueno queda en `purgasCf` (las URL:
+  // son direcciones públicas, nunca una llave).
+  const zonasCf = new Set(), purgasCf = [], fallosCf = [];
+  const cfErr = (code, message) => ({ success: false, errors: [{ code, message }], messages: [], result: null });
+  const cloudflare = async (req, res) => {
+    const u = new URL(req.url, 'http://x'), k = bearer(req.headers.authorization), cuerpo = await cuerpoDe(req), m = /^\/client\/v4\/zones\/([0-9a-f]{32})\/purge_cache$/.exec(u.pathname);
+    let est, r;
+    if (req.method !== 'POST' || !m) { est = 404; r = cfErr(7003, 'Could not route to ' + u.pathname + ', perhaps your object identifier is invalid?'); }
+    else if (!k || !buenas.cloudflare.has(huella(k))) { est = 403; r = cfErr(10000, 'Authentication error'); }
+    else if (!zonasCf.has(m[1])) { est = 404; r = cfErr(7003, 'Could not route to /zones/' + m[1] + '/purge_cache, perhaps your object identifier is invalid?'); }
+    else if (fallosCf.length) { est = fallosCf.shift(); r = cfErr(est === 429 ? 10429 : 10001, est === 429 ? 'Too many requests' : 'Internal error'); }
+    else {
+      let j = null; try { j = JSON.parse(cuerpo.toString('utf8')); } catch { /* 400 abajo */ }
+      const f = j && Array.isArray(j.files) ? j.files : null;
+      if (!f || !f.length || f.length > 100 || f.some((x) => typeof x !== 'string' || !/^https?:\/\/[^/\s]+\/\S*$/.test(x))) { est = 400; r = cfErr(1012, 'Request must contain one of "purge_everything", "files", "tags", "hosts" or "prefixes"; at most 100 files'); }
+      else { est = 200; r = { success: true, errors: [], messages: [], result: { id: m[1] } }; purgasCf.push({ zona: m[1], files: f.slice() }); }
+    }
+    anota('cloudflare', req, k, est); fin(res, est, r);
+  };
   // AO 5b · Las fuentes de noticias de mentira y su DNS (solo lo que la prueba dio; lo demás, 404).
   const dnsTabla = new Map(), fuentes = new Map();
   const rss = (req, res) => {
@@ -120,20 +143,22 @@ async function iniciar(puertos, host = '127.0.0.1') {
     if (x.gzip) { res.writeHead(est, { 'content-type': x.tipo ?? 'application/rss+xml', 'content-encoding': 'gzip' }); return res.end(require('zlib').gzipSync(cuerpo)); }
     res.writeHead(est, { 'content-type': x.tipo ?? 'application/rss+xml; charset=utf-8', ...(x.reintentar !== undefined ? { 'retry-after': String(x.reintentar) } : {}) }); res.end(cuerpo);
   };
-  const servidores = Object.entries({ stripe, telnyx, meta, ses: sesSim, anthropic, rss }).filter(([p]) => puertos[p] !== undefined).map(([p, f]) => [p, http.createServer(f)]);
+  const servidores = Object.entries({ stripe, telnyx, meta, ses: sesSim, anthropic, cloudflare, rss }).filter(([p]) => puertos[p] !== undefined).map(([p, f]) => [p, http.createServer(f)]);
   await Promise.all(servidores.map(([p, s]) => new Promise((ok, mal) => { s.once('error', mal); s.listen(puertos[p], host, ok); })));
   return {
-    /* Esta llave sirve (prov: stripe | telnyx | meta | ses | anthropic). Para Meta, `extra.waba` es el ID de la cuenta de negocio que existe. Para SES, `valor`
+    /* Esta llave sirve (prov: stripe | telnyx | meta | ses | anthropic | cloudflare). Para Cloudflare, `extra.zona` es la zona que existe. Para Meta, `extra.waba` es el ID de la cuenta de negocio que existe. Para SES, `valor`
        es el ID de la llave de acceso y `extra.secreto` su llave secreta: la firma se recalcula con ella (sin secreto, el ID no se acepta). */
     aceptar(prov, valor, extra = {}) {
       if (prov === 'ses') { if (!extra.secreto) throw new Error('SES: aceptar(ID, { secreto })'); ses.set(huella(valor), String(extra.secreto)); return; }
-      buenas[prov].add(huella(valor)); if (prov === 'meta' && extra.waba) wabas.add(String(extra.waba));
+      buenas[prov].add(huella(valor)); if (prov === 'meta' && extra.waba) wabas.add(String(extra.waba)); if (prov === 'cloudflare' && extra.zona) zonasCf.add(String(extra.zona));
     },
     retirar(prov, valor) { if (prov === 'ses') ses.delete(huella(valor)); else buenas[prov].delete(huella(valor)); },
     /* AO 5b · RSS: `dns(servidor, [direcciones])` es lo que contesta su DNS; `fuente(servidor, ruta, { estado, tipo, cuerpo, ubicacion, gzip, bytes, reintentar })`
        lo que contesta esa ruta (devuelve la fila: `llamadas` cuenta cuántas veces se pidió; se puede cambiar después, p. ej. x.estado = 200). */
     dns(h, ips) { dnsTabla.set(String(h).toLowerCase(), ips.map(String)); },
     fuente(h, ruta, r) { const x = { ...r, llamadas: 0 }; fuentes.set(`${String(h).toLowerCase()}${ruta}`, x); return x; },
+    /* s1 · Cloudflare: las purgas que llegaron bien ({ zona, files }) y los próximos `n` pedidos que contestan `estado` (429, 500…). */
+    purgasCf, fallarCf(n, estado) { for (let i = 0; i < n; i++) fallosCf.push(estado); }, sinFallosCf() { fallosCf.length = 0; },
     registro,
     /* Las llamadas de un proveedor, de la más vieja a la más nueva; con `h` (huella sha256 hex), solo las firmadas con esa llave (en SES, la huella del ID que
        llegó en la credencial: el secreto nunca viaja). */

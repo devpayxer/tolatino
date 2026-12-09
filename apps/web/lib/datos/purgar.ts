@@ -120,9 +120,13 @@ export async function fotosFuera(F: FotoFuera[], anotarAncho?: (w: number) => Pr
   // F3 · media.url puede ser /medios/<llave>, una llave privado/… o la ruta con permiso de una foto de destino privado (/api/medios/privada/<uuid> →
   // privado/o/<uuid>.jpg, con sus variantes privadas): llaveDeUrl da la llave de cada una.
   const { llaveDeUrl } = await import("../fotos-privadas");
+  // s1 (0311) · Cloudflare guarda /medios/n/ un año: cada dirección pública (la maestra y TODAS sus variantes) queda anotada ANTES de borrar y se le
+  // pide al borde que la suelte DESPUÉS (lib/borde.ts; el barrido reintenta). Lo privado no se anota (nunca se sirve por /medios/). Guardián bordeSueltaLoBorrado.
+  const { encolarBorde, purgarBordeYa } = await import("../borde");
   for (const f of F) {
     const clave = llaveDeUrl(f.url);
     if (!clave) continue;
+    const borde = await encolarBorde([clave, ...clavesVariantes(clave, f.w, f.var_widths)], "cuenta");
     if (f.w == null && clavesVariantes(clave).length) {
       f.w = await anchoDeMaestra(clave);
       if (f.w != null && anotarAncho) await anotarAncho(f.w);
@@ -130,7 +134,10 @@ export async function fotosFuera(F: FotoFuera[], anotarAncho?: (w: number) => Pr
     await borrarObjeto(clave);
     for (const v of clavesVariantes(clave, f.w, f.var_widths)) await borrarObjeto(v);
     // Revisión automática (decisión AJ): una foto retenida, rechazada u oculta vive en la llave privada (privado/rev/<uuid>.jpg): sale también.
+    // borde: privado — f.rev_llave es la copia de revisión, en privado/rev/ (llaveRevision): nunca se sirve por /medios/.
     if (f.rev_llave) await borrarObjeto(f.rev_llave);
+    // La del ancho leído aquí (w nulo en la fila: la carrera con el barrido de variantes) se anota al final; las demás ya estaban (encolarBorde las reusa).
+    purgarBordeYa([...borde, ...(f.w != null ? await encolarBorde(clavesVariantes(clave, f.w, f.var_widths), "cuenta") : [])]);
   }
   return F.length;
 }

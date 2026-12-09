@@ -130,6 +130,7 @@ export async function sacarCopiaRevision(uuid: string, o: { sinFilaViva?: boolea
         if (!m || !m.bytes || m.bytes !== copia.bytes || !m.etag || m.etag !== copia.etag) return "sin_maestra";
       }
     }
+    // borde: privado — la copia de revisión vive en privado/rev/ (llaveRevision): nunca se sirve por /medios/.
     await borrarObjeto(llave);
     return "sacada";
   });

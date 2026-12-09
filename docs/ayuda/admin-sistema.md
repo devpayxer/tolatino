@@ -23,6 +23,16 @@ _Pantallas: **Super Admin › Sistema** con sus pestañas **Flags** (`/admin/sis
   archivos que ninguna fila explica; no se borran nunca y se avisa a los Admins una vez por pasada (REVISAR si hay alguno; debajo, los últimos con su
   nombre en el almacén y por qué). **Última vuelta:** cuántos revisó, por qué carpeta va la pasada o, si terminó, cuándo empieza la siguiente. El tope
   por vuelta y la edad mínima están en Configuración › Retención. Más detalle en «Privacidad y datos».
+- **Borde de Cloudflare · fotos borradas que hay que soltar (Salud):** Cloudflare guarda las fotos públicas hasta un año para servirlas rápido. Cuando
+  una foto sale del almacén (se borra una cuenta, una foto se oculta por reportes o pasa a privada, el barrido saca un archivo sin su foto), en el
+  mismo paso se le pide a Cloudflare que suelte su dirección y la de cada tamaño de esa foto. **Por soltar:** las que esperan; si falta la llave de
+  Cloudflare (el token y el ID de la zona, en Integraciones › Proveedores) dice SIN CONFIGURAR aunque no haya ninguna, y las que haya esperan aquí
+  sin perderse y salen solas cuando la pongas; si
+  Cloudflare falló, el barrido las pide otra vez cada minuto (EN CURSO, con el último error). **Agotadas:** Cloudflare no las soltó después de 8
+  intentos: quien tenga la dirección todavía puede verlas; se avisa a los Admins una vez (REVISAR: revisa la llave de Cloudflare). Al guardar una
+  llave de Cloudflare, o cuando su «Probar» sirve, las agotadas vuelven a la cola con los intentos en cero (queda en la auditoría). **Soltadas en
+  24 h:** cuántas salieron y en qué direcciones del sitio se piden (tolatino.com y www.tolatino.com). Esto saca la foto del borde de Cloudflare; una
+  copia que alguien ya guardó en su navegador no se puede retirar.
 - **Cambios al instante (Salud):** si este servidor está escuchando los cambios que se guardan en el Super Admin (Configuración, interruptores,
   ciudades, textos), desde cuándo, el último aviso que recibió y cuántos. **VIVA:** lo que cambias se ve al momento. **REVISAR:** el servidor se
   está reconectando (cada 5 segundos) y un cambio puede tardar hasta 15 segundos en verse (60 las ciudades).
@@ -94,6 +104,15 @@ producción (9t). Simbolizar los cierres nativos con los dSYM queda para cuando 
   files no row explains; they are never deleted and the Admins are alerted once per pass (CHECK if there is any; below, the latest with their name in
   storage and why). **Last run:** how many it checked, which folder the pass is at or, if it finished, when the next one starts. The cap per run and
   the minimum age are in Settings › Retention. More in «Privacy and data».
+- **Cloudflare edge · deleted photos to release (Health):** Cloudflare keeps public photos for up to a year to serve them fast. When a photo leaves
+  storage (an account is deleted, a photo is hidden by reports or made private, the sweep removes a file without its photo), in the same step
+  Cloudflare is asked to release its address and the address of each size of that photo. **To release:** the ones waiting; if the Cloudflare key is
+  missing (the token and the zone ID, in Integrations › Providers) it says NOT SET UP even when there are none, and any waiting stay here without
+  being lost and go out on their own once you set it; if Cloudflare failed, the sweep asks again every minute (IN PROGRESS, with the last error). **Exhausted:** Cloudflare did not release
+  them after 8 attempts: anyone with the address can still see them; the Admins are alerted once (CHECK: check the Cloudflare key). When a
+  Cloudflare key is saved, or its «Test» works, the exhausted ones go back to the queue with their attempts at zero (it is kept in the audit log).
+  **Released in 24 h:** how many went out and on which site addresses they are requested (tolatino.com and www.tolatino.com). This removes the photo
+  from the Cloudflare edge; a copy someone already saved in their browser cannot be withdrawn.
 - **Instant changes (Health):** whether this server is listening for changes saved in the Super Admin (Settings, flags, cities, texts), since when,
   the last notice it received and how many. **LIVE:** what you change shows at once. **CHECK:** the server is reconnecting (every 5 seconds) and a
   change can take up to 15 seconds to show (60 for cities).
