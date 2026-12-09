@@ -276,3 +276,34 @@ export async function repTerminos(id: string, acepta: boolean): Promise<R> {
   const r = await responderTerminos(u.id, String(id ?? ""), acepta === true);
   return r.ok ? { ok: true } : r;
 }
+
+/* ════════ 9w-con · El alta del independiente (pantallas de alta-bloques.ts conectadas) ════════
+   El servidor decide todo (lib/repartidor-papeles.ts, con el interruptor reparto.independientes de la ciudad): aquí solo se llama y se dice en palabras. */
+export async function repAltaVehiculo(v: { nombre: string; tipo: string; marca: string; modelo: string; anio: string; color: string; placa: string; bolsa: boolean }): Promise<R> {
+  const u = await quien();
+  if (!u) return NO;
+  const { ubicacion } = await import("@/lib/ubicacion");
+  const loc = await ubicacion(u);
+  const { empezarAlta } = await import("@/lib/repartidor-papeles");
+  const r = await empezarAlta(u.id, loc.c.id, { nombre: v?.nombre, tipo: v?.tipo, marca: v?.marca, modelo: v?.modelo, anio: v?.anio, color: v?.color, placa: v?.placa, bolsa: v?.bolsa });
+  return r.ok ? { ok: true } : r;
+}
+/* «Autorizo y seguir»: el consentimiento con la versión que leyó y, con él, la página del proveedor de la verificación (la base exige el consentimiento). */
+export async function repAntecedentesAutorizo(version: string): Promise<{ ok: true; enlace: string } | { ok: false; msg: Bi; sinSesion?: true }> {
+  const u = await quien();
+  if (!u) return NO as Extract<R, { ok: false }>;
+  const { consentirAntecedentes, pedirAntecedentes } = await import("@/lib/repartidor-papeles");
+  const c = await consentirAntecedentes(u.id, String(version ?? ""));
+  if (!c.ok) return c;
+  const r = await pedirAntecedentes(u.id, c.consentimiento);
+  return r.ok ? { ok: true, enlace: r.url } : r;
+}
+/* «Pedir una nueva» / «Seguir en la página del servicio»: sin aviso nuevo no hay consentimiento nuevo; con el vigente. */
+/* «Ver mi documento»: el enlace firmado de 5 minutos, solo de la persona dueña. */
+export async function repDocumentoVer(id: string): Promise<{ ok: true; enlace: string } | { ok: false; msg: Bi; sinSesion?: true }> {
+  const u = await quien();
+  if (!u) return NO as Extract<R, { ok: false }>;
+  const { enlaceDocumento } = await import("@/lib/repartidor-papeles");
+  const e = await enlaceDocumento(u.id, String(id ?? ""));
+  return e ? { ok: true, enlace: e.url } : { ok: false, msg: { es: "No pudimos abrir el documento.", en: "We could not open the document." } };
+}

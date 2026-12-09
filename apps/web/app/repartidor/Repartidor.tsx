@@ -18,7 +18,8 @@ import type { Terminos } from "@/lib/repartidor-terminos";
 import type { MiCalificacion } from "@/lib/repartidor-tramo";
 import { bloquesCobrar, bloquesCobros, bloquesCuenta, bloquesDocumentos, bloquesGanancias, bloquesMovimientos, bloquesTrabajo, bloquesViajes, textoTerminos } from "./cuenta-bloques";
 import { bloquesOferta, bloquesTurno, bloquesViaje, MOTIVOS_RECHAZO, ofertaDePedido, ofertaDeViaje, type OfertaVista, type PasoViaje } from "./turno-bloques";
-import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaso, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repPedidoLlamar, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar, repTramoNegarse } from "./acciones";
+import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaso, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repPedidoLlamar, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar, repTramoNegarse, repAltaVehiculo, repAntecedentesAutorizo, repDocumentoVer } from "./acciones";
+import { bloquesAlta, bloquesAntecedentes, bloquesAutorizo, bloquesAviso, bloquesBancoAlta, bloquesDocDetalle, bloquesDocsLista, bloquesImpuestos, bloquesSubir, bloquesUnirme, bloquesVehiculo, type SubirForm, type TipoDocA, type VehiculoForm } from "./alta-bloques";
 import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
 import { guardarTurno, leerCola, guardarCola, type Cola } from "./sin-conexion/local";
 import { alCambiarRed, sinRed } from "@/lib/nativo/senal";
@@ -46,14 +47,14 @@ const AT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: 
 // 9n · Lo que el repartidor le puede escribir al cliente (las mismas frases del servidor, lib/repartidor-ofertas.ts FRASES).
 const FRASE = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["afuera", E2("Llegué, estoy afuera.", "I'm here, I'm outside.")], ["puerta", E2("Estoy en la puerta, ¿me abres?", "I'm at the door, can you open?")], ["direccion", E2("No encuentro la dirección.", "I can't find the address.")], ["cinco", E2("Llego en unos 5 minutos.", "About 5 minutes out.")], ["texto", E2("Otro mensaje", "Another message")]]; };
 type RutaAbierta = { numero: string; negocio: string; desde: string; ultima: string | null };
-export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, viajesL = null, terminos = [], perfil = null, papeles = null, pagos = null, calif = null, p, nombre, tel, equipos, entregas, llamarPedidos = [], ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [] }: {
+export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, viajesL = null, terminos = [], perfil = null, papeles = null, altaOn = false, aviso = null, pagos = null, calif = null, p, nombre, tel, equipos, entregas, llamarPedidos = [], ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [] }: {
   es: boolean; t: Tab; p: string | null; nombre: string; tel: string; equipos: MiRep[]; entregas: EntregaRep[]; llamarPedidos?: string[]; ganancias: Gan[]; salidas: SalidaC[]; s: string | null; rutas?: RutaAbierta[];
   ofertas?: OfertaRep[]; sancion?: "suspension" | "baneo" | null;
   // 9w-7 · El turno (fuentes y conexión), el viaje en curso, las ofertas de viajes y lo acordado con cada negocio (todo del servidor).
   turno: Turno; viaje?: Viaje | null; ofertasViaje?: OfertaTramo[];
   // 9w-8 · Ganancias y Cuenta: el libro y lo de la persona, todo del servidor; `c` es la pantalla de dentro (cobrar, movimientos, dónde trabajo, documentos, cobros).
   c?: "cobrar" | "movs" | "viajes" | "trabajo" | "docs" | "cobros" | null; vuelta?: boolean; gan?: Ganancias | null; cobroAhora?: VistaCobro | null; movs?: { filas: Movimiento[]; siguiente: string | null } | null; viajesL?: { filas: ViajeG[]; siguiente: string | null } | null;
-  terminos?: Terminos[]; perfil?: PerfilRep | null; papeles?: MisPapeles | null; pagos?: Saldo | null; calif?: MiCalificacion | null;
+  terminos?: Terminos[]; perfil?: PerfilRep | null; papeles?: MisPapeles | null; altaOn?: boolean; aviso?: { version: string; texto: { es: string; en: string } } | null; pagos?: Saldo | null; calif?: MiCalificacion | null;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), [pend, start] = useTransition();
@@ -397,13 +398,66 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   // 8i · 9b-1 · Mi cuenta (idioma, privacidad y Borrar mi cuenta), «Reportar un problema de la app» e «Ir a To’Latino»: en Perfil y TAMBIÉN sin
   // equipo (quien todavía no entra a uno, o salió del último, no tiene barra de abajo ni Perfil; sin esto no llegaba a borrar su cuenta desde la
   // app: Apple 5.1.1(v), guardián borrarCuentaEnCadaApp).
+  // 9w-con · El alta del independiente (alta-bloques.ts, aprobada con «Ok todas»): el paso en que va, el vehículo, el archivo a subir. Todo lo decide el servidor
+  // (reparto.independientes de la ciudad, los papeles, el aviso y el banco); aquí solo se muestra y se llama.
+  const [pa, setPa] = useState<string | null>(null), [saltarAlta, setSaltarAlta] = useState(false);
+  const [vf, setVf] = useState<VehiculoForm>({ tipo: perfil?.vehiculo ?? "moto", marca: "", modelo: "", anio: "", color: "", placa: "", bolsa: false, nombre: perfil?.nombre ?? nombre });
+  const [sf, setSf] = useState<{ archivo: File | null; vence: string; hecho: boolean; error: { es: string; en: string } | null; subiendo: boolean }>({ archivo: null, vence: "", hecho: false, error: null, subiendo: false });
+  const archivoRef = useRef<HTMLInputElement>(null);
+  const irAlta = (x: string) => { setErr(""); setSf({ archivo: null, vence: "", hecho: false, error: null, subiendo: false }); if (x === "inicio") { setPa(null); ir(""); } else if (x === "soporte") router.push("/soporte"); else setPa(x); };
+  const abrirEnlace = (f: () => Promise<{ ok: true; enlace: string } | { ok: false; msg: { es: string; en: string } }>) => start(async () => {
+    setErr(""); const r = await f().catch(() => null);
+    if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
+    if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); return; }
+    window.location.assign(r.enlace);
+  });
+  const subirDoc = async (tipo: TipoDocA) => {
+    if (!sf.archivo) return;
+    setSf((x) => ({ ...x, subiendo: true, error: null }));
+    try {
+      const fd = new FormData(); fd.append("tipo", tipo); fd.append("vence", sf.vence); fd.append("documento", sf.archivo);
+      const r = await fetch("/api/repartidor/documento", { method: "POST", body: fd, credentials: "same-origin" });
+      const j = (await r.json().catch(() => null)) as { ok?: boolean; mensaje?: { es: string; en: string } } | null;
+      if (r.ok && j?.ok) { setSf((x) => ({ ...x, subiendo: false, hecho: true })); router.refresh(); return; }
+      setSf((x) => ({ ...x, subiendo: false, error: j?.mensaje ?? { es: "No se pudo subir. Revisa tu señal y prueba otra vez.", en: "Could not upload. Check your signal and try again." } }));
+    } catch { setSf((x) => ({ ...x, subiendo: false, error: { es: "No se pudo subir. Revisa tu señal y prueba otra vez.", en: "Could not upload. Check your signal and try again." } })); }
+  };
+  const estadoAlta = (perfil && perfil.estado !== "none" ? perfil.estado : perfil ? "applying" : "none") as "none" | "applying" | "review" | "active" | "paused" | "suspended";
+  const docDe = (k: string) => papeles?.documentos.find((d) => d.tipo === k);
+  const pantallaAlta = (): Bloque[] | null => {
+    if (!altaOn) return null;
+    const volver = () => setPa(null);
+    const dAlta = { estado: estadoAlta, papeles, pagos };
+    if (pa === "vehiculo") return bloquesVehiculo({ E2, v: vf, set: (x) => setVf((y) => ({ ...y, ...x })), volver, seguir: () => run(() => repAltaVehiculo(vf), "", () => { setPa(null); ir("?t=perfil&c=docs"); }) });
+    if (pa?.startsWith("subir:")) { const tipo = pa.slice(6) as TipoDocA;
+      return bloquesSubir({ E2, f: { tipo, archivo: sf.archivo?.name ?? null, vence: sf.vence } as SubirForm, error: sf.error, subiendo: sf.subiendo, hecho: sf.hecho, set: (x) => setSf((y) => ({ ...y, vence: x.vence ?? y.vence, error: null })), volver: () => irAlta(docDe(tipo) ? `doc:${tipo}` : "docs"),
+        elegir: () => archivoRef.current?.click(), subir: () => { void subirDoc(tipo); }, siguiente: () => { setPa(null); ir("?t=perfil&c=docs"); } }); }
+    if (pa?.startsWith("doc:")) { const d = docDe(pa.slice(4)); if (d) return bloquesDocDetalle({ E2, es, d, volver: () => { setPa(null); }, ver: () => abrirEnlace(() => repDocumentoVer(d.id)), subirNuevo: () => irAlta(`subir:${d.tipo}`) }); }
+    if (pa === "aviso" && aviso) return bloquesAviso({ E2, es, aviso, volver, seguir: () => setPa("autorizo") });
+    if (pa === "autorizo" && aviso) return bloquesAutorizo({ E2, version: aviso.version, pend, volver, leerOtraVez: () => setPa("aviso"), autorizo: () => abrirEnlace(() => repAntecedentesAutorizo(aviso.version)) });
+    if (pa === "antecedentes" && papeles?.antecedentes) return bloquesAntecedentes({ E2, es, b: papeles.antecedentes, volver, continuar: () => setPa("aviso"), soporte: () => router.push("/soporte") });
+    if (pa === "banco") return bloquesBancoAlta({ E2, pend, volver, conectar: () => abrirEnlace(repCuentaPagos) });
+    if (pa === "impuestos") return bloquesImpuestos({ E2, cuenta: !!pagos?.cuenta, volver, stripe: () => (pagos?.cuenta ? abrirEnlace(repCuentaPagos) : setPa("banco")), viajes: () => { setPa(null); ir("?t=ganancias&c=viajes"); }, soporte: () => router.push("/soporte") });
+    if (pa === "docs" && papeles) return bloquesDocsLista({ E2, es, p: papeles, volver, ir: irAlta });
+    if (pa) return null;
+    if (!conApp && !det && (saltarAlta || unir)) return bloquesUnirme({ E2, nombre, tel: tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3"), cod, veh, invit, textoTerminos: invit ? textoTerminos(E2, invit.terminos) : "", pend, setCod: (v) => setCod(v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)), setVeh,
+      volver: () => { setUnir(false); setSaltarAlta(false); }, entrar: () => run(() => repAceptar(cod, veh), E2("Listo: ya eres parte del equipo.", "Done: you are on the team."), () => setUnir(false)) });
+    if (!conApp && !det) return bloquesAlta({ E2, es, d: dAlta, ir: irAlta, volver: () => setSaltarAlta(true) });
+    if (t === "perfil" && c === "docs") return estadoAlta === "active" && papeles ? bloquesDocsLista({ E2, es, p: papeles, volver: () => ir("?t=perfil"), ir: irAlta }) : bloquesAlta({ E2, es, d: dAlta, ir: irAlta, volver: () => ir("?t=perfil") });
+    return null;
+  };
+  const altaB = pantallaAlta();
   const filasCuenta: Fila[] = [
     { icon: "language", t: E2("Idioma y cuenta", "Language and account"), s: E2("Mi cuenta de To’Latino: idioma, privacidad y borrar tu cuenta.", "My To’Latino account: language, privacy and deleting your account."), onClick: () => router.push("/cuenta/ajustes") },
     // 8f · Reportar un problema de la APP (no de una entrega: ese va al negocio desde el pedido). Lo ve el equipo de To’Latino.
     { icon: "warning", t: E2("Reportar un problema de la app", "Report an app problem"), s: E2("Algo no funciona en la app: lo ve el equipo de To’Latino.", "Something is not working in the app: the To’Latino team sees it."), onClick: () => router.push("/soporte/reportar") },
     { icon: "home", t: E2("Ir a To’Latino", "Go to To’Latino"), onClick: () => router.push("/") },
   ];
-  if (sal) {
+  if (altaOn && perfil) filasCuenta.unshift({ icon: "law", t: E2("Impuestos", "Taxes"), s: E2("Tus formularios y lo que te toca reportar.", "Your forms and what you have to report."), chev: true, onClick: () => setPa("impuestos") });
+  if (altaB) {
+    B.push(...altaB);
+    if (!conApp && !det && !pa) B.push({ type: "rows", items: filasCuenta });
+  } else if (sal) {
     // Chofer · la salida: pasajeros con Abordó / No llegó; Va tarde · Salió · Llegó (los mismos pasos del panel).
     const x = sal;
     B.push({ type: "head", eye: `${x.negocio.toUpperCase()} · ${E2("SALIDA", "DEPARTURE")}`, t: `${hora(x.m)} · ${nmB(x.svc)}`, s: [nmB(x.from), nmB(x.to)].filter(Boolean).join(" → "), onBack: () => ir("") });
@@ -617,6 +671,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       {hojaPermiso}
       <input ref={fotoRef} type="file" accept="image/*" capture="environment" hidden aria-hidden="true" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (p) tomarFoto(p, f); else tomarFotoViaje(f); }} />
 
+      {pa?.startsWith("subir:") && <input ref={archivoRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden aria-hidden="true" onChange={(e) => { const f = e.target.files?.[0] ?? null; e.target.value = ""; if (f) setSf((x) => ({ ...x, archivo: f, error: null })); }} />}
       {toast && <div role="status" className="fixed bottom-[104px] left-1/2 z-[90] w-[calc(100%-40px)] max-w-[380px] -translate-x-1/2 rounded-[14px] bg-ink px-4 py-3 text-center text-[13px] font-bold text-white">{toast}</div>}
       {conApp && <div className="fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur-[14px]">
         <BottomNav items={[{ id: "inicio", label: E2("INICIO", "HOME"), icon: "home" }, { id: "pedidos", label: E2("PEDIDOS", "ORDERS"), icon: "truck" }, { id: "ganancias", label: E2("GANANCIAS", "EARNINGS"), icon: "wallet" }, { id: "perfil", label: E2("PERFIL", "PROFILE"), icon: "users" }]}

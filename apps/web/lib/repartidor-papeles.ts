@@ -282,6 +282,38 @@ export async function misPapeles(userId: string): Promise<MisPapeles | null> {
   };
 }
 
+/* 9w-con · El alta del independiente, primera vez (plan §6.1 y §6.4): ¿el interruptor «reparto.independientes» está encendido en su ciudad? (la base decide, apagado de fábrica) */
+export async function altaEncendida(ciudadId: string | null): Promise<boolean> {
+  if (!ciudadId) return false;
+  return (await db().query<{ on: boolean }>(`select flag_en_ciudad('reparto.independientes', $1) as on`, [ciudadId])).rows[0]?.on === true;
+}
+/* Empezar el alta: crea (o actualiza) su perfil de repartidor con su nombre corto y su vehículo, con los mismos límites de la base (driver_profiles). Sin el
+   interruptor de su ciudad no crea nada. Nunca toca un perfil que ya reparte: si existe, solo cambia el nombre y el vehículo. La base pone el estado «ninguno». */
+export type VehiculoAlta = { nombre: unknown; tipo: unknown; marca?: unknown; modelo?: unknown; anio?: unknown; color?: unknown; placa?: unknown; bolsa?: unknown };
+export async function empezarAlta(userId: string, ciudadId: string, v: VehiculoAlta): Promise<{ ok: true } | No> {
+  if (!UUID.test(userId) || typeof ciudadId !== "string") return no("No encontramos tu perfil de repartidor.", "We could not find your driver profile.");
+  const t = (x: unknown, max: number) => typeof x === "string" ? x.replace(/\s+/g, " ").trim().slice(0, max) : "";
+  const nombre = t(v.nombre, 40);
+  if (nombre.length < 2) return no("Escribe tu nombre (de 2 a 40 letras).", "Write your name (2 to 40 characters).");
+  if (typeof v.tipo !== "string" || !["pie", "bici", "moto", "auto", "camioneta"].includes(v.tipo)) return no("Elige cómo repartes.", "Choose how you deliver.");
+  const motor = v.tipo === "moto" || v.tipo === "auto" || v.tipo === "camioneta";
+  const anioT = t(v.anio, 4), anio = motor && /^\d{4}$/.test(anioT) ? Number(anioT) : null;
+  if (motor && anioT !== "" && (anio == null || anio < 1980 || anio > 2100)) return no("El año del vehículo es de 1980 en adelante.", "The vehicle year is 1980 or later.");
+  if (!(await altaEncendida(ciudadId))) return no("Esto todavía no está disponible en tu ciudad.", "This is not available in your city yet.");
+  const m = (x: unknown, n: number) => motor ? (t(x, n) || null) : null;
+  try {
+    await db().query(
+      `insert into driver_profiles (user_id, city_id, display_name, vehicle_kind, vehicle_make, vehicle_model, vehicle_year, vehicle_color, vehicle_plate, thermal_bag)
+       values ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       on conflict (user_id) do update set display_name = excluded.display_name, vehicle_kind = excluded.vehicle_kind, vehicle_make = excluded.vehicle_make, vehicle_model = excluded.vehicle_model,
+         vehicle_year = excluded.vehicle_year, vehicle_color = excluded.vehicle_color, vehicle_plate = excluded.vehicle_plate, thermal_bag = excluded.thermal_bag`,
+      [userId, ciudadId, nombre, v.tipo, m(v.marca, 30), m(v.modelo, 30), anio, m(v.color, 20), motor ? (t(v.placa, 12).toUpperCase() || null) : null, v.bolsa === true]);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, msg: enPalabras(e) };
+  }
+}
+
 /* ════════════════════ Antecedentes ════════════════════ */
 /* El aviso vigente (la pantalla que SOLO dice eso, ES/EN), con su versión: el consentimiento se ata a ella. */
 export async function avisoAntecedentes(): Promise<{ version: string; texto: Bi } | null> {

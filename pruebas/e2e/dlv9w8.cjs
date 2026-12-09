@@ -357,6 +357,8 @@ const HOY = `(now() at time zone 'America/New_York')::date`, LUNES = `date_trunc
     const inv = await v1(`insert into delivery_drivers (business_id, display_name, phone, status, kind, invite_code, invite_expires_at) values ($1, 'Bruno Prueba', $2, 'invited', 'fixed', 'K9W8ZZ', now() + interval '1 day') returning id::text`, [NEG, telB]);
     ok((await TE.proponerTerminos(NEG, pide, inv.id, { turno: 'Fines de semana', pagoCents: 700, periodo: 'monthly' })).ok, 'el negocio invitó a Bruno con sus términos'); await publicar();
     const [cB, pB] = await ctx(); await entrar(pB, await tel10(bruno)); await pB.goto(B + '/repartidor');
+    // 9w-con · Con reparto.independientes encendido (esta prueba lo publica), quien no tiene equipo ve primero el alta aprobada («Reparte como independiente»); «Ahora no» lleva al código.
+    if (await visible(pB, 'Reparte como independiente', 12)) await boton(pB, 'Ahora no').click();
     ok(await visible(pB, 'CÓDIGO DEL NEGOCIO'), '3c · sin equipo: «Entrar con un código»');
     await pB.locator('input:not([type=file])').first().fill('K9W8ZZ');
     ok(await visible(pB, 'TE PROPONE'), '3c · con el código puesto, antes de entrar: lo que le propone el negocio');

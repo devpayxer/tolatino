@@ -31802,6 +31802,29 @@ const guardianes = {
     }
   },
 
+  /* 9 dic (9w-con, parte 1) · altaDetrasDelInterruptor: el alta del independiente conectada a la app (alta-bloques.ts en /repartidor) solo existe con
+     «reparto.independientes» encendido en la ciudad, y lo decide la BASE: (1) altaEncendida lee flag_en_ciudad('reparto.independientes', ciudad); (2) empezarAlta lo
+     mira ANTES de escribir driver_profiles (sin interruptor no crea ningún perfil) y su ciudad es la del servidor, nunca la que mande el teléfono; (3) la página solo
+     da altaOn con altaEncendida (o con un perfil que ya está en el alta) y la pantalla no pinta nada de alta con altaOn apagado; (4) la acción del vehículo y la de
+     «Autorizo» llaman a la lib (no escriben SQL en la acción) y la autorización pide el consentimiento ANTES de la verificación. Al revés: alrevesConAlta1. */
+  altaDetrasDelInterruptor() {
+    const G = "altaDetrasDelInterruptor", PA = "apps/web/lib/repartidor-papeles.ts", AC = "apps/web/app/repartidor/acciones.ts", PG = "apps/web/app/repartidor/page.tsx", RV = "apps/web/app/repartidor/Repartidor.tsx";
+    for (const x of [PA, AC, PG, RV]) if (!existsSync(x)) return falla(G, x, 0, "falta el archivo");
+    const pa = sinComent(PA);
+    if (!/export async function altaEncendida\([^)]*\)[^{]*\{[\s\S]*?flag_en_ciudad\('reparto\.independientes', \$1\)/.test(pa)) falla(G, PA, 0, "altaEncendida: lee flag_en_ciudad('reparto.independientes', ciudad) de la base");
+    const ea = cuerpoFn(pa, "empezarAlta"), i = ea.indexOf("altaEncendida("), j = ea.indexOf("insert into driver_profiles");
+    if (i < 0 || j < 0 || i > j) falla(G, PA, 0, "empezarAlta: altaEncendida ANTES de insert into driver_profiles (sin interruptor no se crea el perfil)");
+    if (/ciudadId\s*=\s*String\(v\./.test(ea) || /v\.ciudad/.test(ea)) falla(G, PA, 0, "empezarAlta: la ciudad no viene del teléfono");
+    const ac = sinComent(AC), av = cuerpoFn(ac, "repAltaVehiculo");
+    if (!/const u = await quien\(\);\s*if \(!u\) return NO;/.test(av) || !/await ubicacion\(u\)/.test(av) || !/empezarAlta\(u\.id, loc\.c\.id,/.test(av) || /\.query\(/.test(av)) falla(G, AC, 0, "repAltaVehiculo: la sesión (quien), la ciudad de ubicacion(u) y empezarAlta; sin SQL en la acción");
+    const au = cuerpoFn(ac, "repAntecedentesAutorizo"), k = au.indexOf("consentirAntecedentes(u.id"), l = au.indexOf("pedirAntecedentes(u.id");
+    if (!/const u = await quien\(\);/.test(au) || k < 0 || l < 0 || k > l || /\.query\(/.test(au)) falla(G, AC, 0, "repAntecedentesAutorizo: la sesión, el consentimiento ANTES de pedir la verificación, sin SQL en la acción");
+    const pg = sinComent(PG);
+    if (!/const altaOn = await altaEncendida\(\(await ubicacion\(u\)\)\.c\.id\);/.test(pg) || !/const conAlta = altaOn \|\| \(perfil0 != null && perfil0\.estado !== "none"\);/.test(pg) || !/altaOn=\{conAlta\}/.test(pg)) falla(G, PG, 0, "page.tsx: altaOn sale de altaEncendida (la base) o de un perfil que ya está en el alta");
+    const rv = sinComent(RV);
+    if (!/const pantallaAlta = \(\): Bloque\[\] \| null => \{\s*if \(!altaOn\) return null;/.test(rv)) falla(G, RV, 0, "Repartidor.tsx: pantallaAlta empieza con «if (!altaOn) return null» (apagado, no se pinta nada del alta)");
+  },
+
   /* 5 dic (9w-12k3; auditoría de 9w, B-2, plan §3.8) · repartidorSeNiegaARecoger: el repartidor que ya llegó a la recogida puede negarse a llevar algo prohibido o
      abierto («No puedo recogerlo», con su motivo). (1) La acción (repTramoNegarse) es del repartidor con su sesión y llama a negarseARecoger. (2) Esa función mueve
      SOLO por moverTramo (papel «driver», «cancelled»: la base lo deja solo desde «at_pickup» y del tramo suyo), exige el motivo, suelta lo retenido de TODOS los
