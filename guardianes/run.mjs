@@ -32023,6 +32023,45 @@ const guardianes = {
     if (!/await B\.uno\("huerfanos", async \(\) => \{ huerfanos = await huerfanosDeDocumentos\(B\); \}\);/.test(cuerpoFn(l, "barrerPapeles"))) falla(G, L, 0, "barrerPapeles corre huerfanosDeDocumentos");
   },
 
+  /* 10 dic (W1 · 9w-10) · antecedentesAvisanAntesDeVencer: la verificación de antecedentes avisa ANTES de vencer, como los documentos. (1) El barrido corre
+     avisosRenovacion; (2) toma SOLO la última verificación con resultado de la persona (si ya pidió la nueva, ya renueva) y de quien sigue en el alta, activo o
+     en pausa; (3) avisa por tramo (30, 7 y 0 = venció) con su llave «unaVez» y marca el tramo (aviso_dias) DESPUÉS de avisar, y no vuelve a tomar lo ya avisado;
+     (4) la migración trae la marca, su índice y las dos plantillas ES/EN. Al revés: alrevesAlta9w10. */
+  antecedentesAvisanAntesDeVencer() {
+    const G = "antecedentesAvisanAntesDeVencer", L = "apps/web/lib/repartidor-papeles.ts", MIG = "packages/db/migrations";
+    const l = sinComent(L), a = cuerpoFn(l, "avisosRenovacion"), b = cuerpoFn(l, "barrerPapeles");
+    if (!a) return falla(G, L, 0, "falta avisosRenovacion (el aviso de renovación de antecedentes)");
+    if (!/avisos \+= await avisosRenovacion\(B\);/.test(b)) falla(G, L, 0, "barrerPapeles corre avisosRenovacion");
+    if (!/not exists \(select 1 from driver_background_checks n where n\.user_id = c\.user_id and n\.id > c\.id\s+and not \(n\.status in \('expired', 'cancelled'\) and n\.completed_at is null\)\)/.test(a)) falla(G, L, 0, "avisosRenovacion: solo la última verificación de la persona (quien ya pidió la nueva no recibe el aviso), sin contar una más nueva que venció o se canceló sin completarse (el criterio de driver_antecedentes_vigentes)");
+    if (!/c\.renew_due <= \(now\(\) at time zone 'America\/New_York'\)::date \+ 31/.test(a)) falla(G, L, 0, "avisosRenovacion: acota por renew_due (hoy + 31, con zona) para usar el índice");
+    const pv = cuerpoFn(l, "avisosPorVencer");
+    for (const [n, cu] of [["avisosRenovacion", a], ["avisosPorVencer", pv]]) if (!/u\.status not in \('deleted', 'deleted_pending', 'banned', 'merged'\)/.test(cu)) falla(G, L, 0, `${n}: no avisa a cuentas borradas, vetadas o fusionadas (users.status)`);
+    if (!/c\.completed_at is not null and c\.renew_due is not null/.test(a) || !/p\.indep_status in \('applying', 'review', 'active', 'paused'\)/.test(a)) falla(G, L, 0, "avisosRenovacion: solo verificaciones con resultado y de quien sigue en el alta, activo o en pausa");
+    if (!/c\.renew_due <= hoy_en_ciudad\(c\.city_id\) \+ 30/.test(a) || !/<= 7 then 7 else 30 end/.test(a) || !/where coalesce\(x\.aviso_dias, 99\) > x\.tramo/.test(a)) falla(G, L, 0, "avisosRenovacion: los tramos 30, 7 y 0 con la fecha de la ciudad, y deja fuera lo ya avisado en su tramo");
+    if (!/limit 500/.test(a)) falla(G, L, 0, "avisosRenovacion: por tandas (limit 500)");
+    if (!/"drv_bgc_vencida", \{\}, `bgc-vencida:\$\{k\.id\}`/.test(a) || !/"drv_bgc_renueva", \{ fecha: f\.es, fecha_en: f\.en \}, `bgc-renueva:\$\{k\.id\}:\$\{k\.tramo\}`/.test(a)) falla(G, L, 0, "avisosRenovacion: cada aviso con su llave de una vez y la fecha en ES y EN");
+    if (a.search(/avisarA\(/) < 0 || a.indexOf("update driver_background_checks set aviso_dias") < a.lastIndexOf("avisarA(")) falla(G, L, 0, "avisosRenovacion: la marca del tramo se escribe DESPUÉS de avisar");
+    const m = readdirSync(MIG).filter((x) => x.endsWith(".sql")).map((x) => readFileSync(`${MIG}/${x}`, "utf8")).join("\n").replace(/--.*$/gm, "");
+    if (!/alter table driver_background_checks add column if not exists aviso_dias smallint/.test(m) || !/driver_background_checks_aviso_dias check \(aviso_dias is null or aviso_dias in \(0, 7, 30\)\)/.test(m)) falla(G, MIG, 0, "driver_background_checks.aviso_dias (0, 7 o 30)");
+    if (!/create index if not exists mandao_orders_calif on mandao_orders \(rated_driver\) include \(stars\) where rated_driver is not null and stars is not null/.test(m)) falla(G, MIG, 0, "el índice que cubre la calificación a la vista (rated_driver, stars)");
+    for (const k of ["drv_bgc_renueva", "drv_bgc_vencida"]) if (!new RegExp(`\\('${k}', 'tx'[\\s\\S]*?\\{"es":"[^"]+","en":"[^"]+"\\}',\\s*'\\{"es":"[^"]+","en":"[^"]+"\\}'\\)`).test(m)) falla(G, MIG, 0, `la plantilla ${k} existe con título y texto en ES y EN`);
+  },
+
+  /* 10 dic (W1 · 9w-10) · calificacionConMinimo: quien recibe ve la calificación del repartidor (plan §5.2) SOLO como promedio de estrellas con un mínimo de
+     calificaciones (el mismo de miCalificacion: pocas dan un número engañoso), nunca la nota escrita ni quién la dio, y solo del tramo en curso. Al revés: alrevesAlta9w10. */
+  calificacionConMinimo() {
+    const G = "calificacionConMinimo", E = "apps/web/lib/reparto-envios.ts", T = "apps/web/lib/repartidor-tramo.ts";
+    const e = sinComent(E), t = sinComent(T);
+    const mv = /export const MIN_CALIF_VISIBLE = (\d+);/.exec(e), mc = /export const MIN_CALIFICACIONES = (\d+);/.exec(t);
+    if (!mv || !mc || mv[1] !== mc[1]) falla(G, E, 0, "MIN_CALIF_VISIBLE es el mismo número que MIN_CALIFICACIONES (repartidor-tramo.ts)");
+    const q = /const CALIF_SQL = `([^`]*)`/.exec(e)?.[1] ?? "";
+    if (!/case when count\(\*\) >= \$\{MIN_CALIF_VISIBLE\} then round\(avg\(m\.stars\)::numeric, 1\)::float8 end/.test(q)) falla(G, E, 0, "CALIF_SQL: el promedio de estrellas solo con el mínimo de calificaciones");
+    if (/note|rated_leg_id|user_id\b(?!\s*=\s*d)/.test(q.replace(/m\.rated_driver = d\.user_id/g, ""))) falla(G, E, 0, "CALIF_SQL: solo estrellas del repartidor (ni la nota escrita ni quién calificó)");
+    if (!/'calif', \$\{CALIF_SQL\}\)\s*from delivery_drivers d left join driver_profiles dp on dp\.user_id = d\.user_id where d\.id = l\.driver_id\) end/.test(e)) falla(G, E, 0, "la calificación va dentro del repartidor del tramo (case when l.status in ACTIVO): solo con el tramo en curso");
+    const seg = e.slice(e.search(/LUGAR_SEGUIR\("l\.pickup_kind"/));
+    if (/CALIF_SQL/.test(seg.slice(0, seg.indexOf("order by l.seq")))) falla(G, E, 0, "el link de «Compartir» (vistaSeguir) no lleva la calificación: solo quien pide y quien recibe");
+  },
+
   /* 5 dic (9w-12d; revisión de 9w-5) · pdfDelRepartidor: el PDF que sube un repartidor se guarda tal cual, así que (1) guardarDocumento rechaza el que trae
      contenido activo (pdfActivo: JavaScript, acciones, adjuntos, XFA…) ANTES de guardarlo, y (2) la ruta lo entrega como DESCARGA y en caja de arena
      (Content-Security-Policy: sandbox), nunca como página nuestra. Al revés: alreves9w12d. */

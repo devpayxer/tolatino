@@ -48,14 +48,14 @@ const AT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: 
 // 9n · Lo que el repartidor le puede escribir al cliente (las mismas frases del servidor, lib/repartidor-ofertas.ts FRASES).
 const FRASE = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["afuera", E2("Llegué, estoy afuera.", "I'm here, I'm outside.")], ["puerta", E2("Estoy en la puerta, ¿me abres?", "I'm at the door, can you open?")], ["direccion", E2("No encuentro la dirección.", "I can't find the address.")], ["cinco", E2("Llego en unos 5 minutos.", "About 5 minutes out.")], ["texto", E2("Otro mensaje", "Another message")]]; };
 type RutaAbierta = { numero: string; negocio: string; desde: string; ultima: string | null };
-export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, viajesL = null, terminos = [], perfil = null, papeles = null, altaOn = false, aviso = null, pagos = null, calif = null, p, nombre, tel, equipos, entregas, llamarPedidos = [], ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [] }: {
+export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, viajesL = null, terminos = [], perfil = null, papeles = null, altaOn = false, aviso = null, simInv = null, pagos = null, calif = null, p, nombre, tel, equipos, entregas, llamarPedidos = [], ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [] }: {
   es: boolean; t: Tab; p: string | null; nombre: string; tel: string; equipos: MiRep[]; entregas: EntregaRep[]; llamarPedidos?: string[]; ganancias: Gan[]; salidas: SalidaC[]; s: string | null; rutas?: RutaAbierta[];
   ofertas?: OfertaRep[]; sancion?: "suspension" | "baneo" | null;
   // 9w-7 · El turno (fuentes y conexión), el viaje en curso, las ofertas de viajes y lo acordado con cada negocio (todo del servidor).
   turno: Turno; viaje?: Viaje | null; ofertasViaje?: OfertaTramo[];
   // 9w-8 · Ganancias y Cuenta: el libro y lo de la persona, todo del servidor; `c` es la pantalla de dentro (cobrar, movimientos, dónde trabajo, documentos, cobros).
   c?: "cobrar" | "movs" | "viajes" | "trabajo" | "docs" | "cobros" | null; vuelta?: boolean; gan?: Ganancias | null; cobroAhora?: VistaCobro | null; movs?: { filas: Movimiento[]; siguiente: string | null } | null; viajesL?: { filas: ViajeG[]; siguiente: string | null } | null;
-  terminos?: Terminos[]; perfil?: PerfilRep | null; papeles?: MisPapeles | null; altaOn?: boolean; aviso?: { version: string; texto: { es: string; en: string } } | null; pagos?: Saldo | null; calif?: MiCalificacion | null;
+  terminos?: Terminos[]; perfil?: PerfilRep | null; papeles?: MisPapeles | null; altaOn?: boolean; aviso?: { version: string; texto: { es: string; en: string } } | null; simInv?: string | null; pagos?: Saldo | null; calif?: MiCalificacion | null;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), [pend, start] = useTransition();
@@ -410,7 +410,15 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     setErr(""); const r = await f().catch(() => null);
     if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
     if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); return; }
+    // El simulador del sandbox (sin proveedor real) no tiene página: la dirección es de nuestra API y la pantalla ofrece sus botones (simularAntecedentes).
+    if (r.enlace.startsWith("/api/repartidor/antecedentes/simulador")) { setPa("antecedentes"); router.refresh(); return; }
     window.location.assign(r.enlace);
+  });
+  const simularAntecedentes = (res: "clear" | "consider") => start(async () => {
+    setErr(""); if (!simInv) return;
+    const r = await fetch(`/api/repartidor/antecedentes/simulador?inv=${encodeURIComponent(simInv)}&resultado=${res}`, { method: "POST", credentials: "same-origin" }).catch(() => null);
+    if (!r?.ok) { setErr(E2("No se pudo simular. Intenta otra vez.", "Could not simulate. Try again.")); return; }
+    router.refresh();
   });
   const subirDoc = async (tipo: TipoDocA) => {
     if (!sf.archivo) return;
@@ -436,7 +444,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     if (pa?.startsWith("doc:")) { const d = docDe(pa.slice(4)); if (d) return bloquesDocDetalle({ E2, es, d, volver: () => { setPa(null); }, ver: () => abrirEnlace(() => repDocumentoVer(d.id)), subirNuevo: () => irAlta(`subir:${d.tipo}`) }); }
     if (pa === "aviso" && aviso) return bloquesAviso({ E2, es, aviso, volver, seguir: () => setPa("autorizo") });
     if (pa === "autorizo" && aviso) return bloquesAutorizo({ E2, version: aviso.version, pend, volver, leerOtraVez: () => setPa("aviso"), autorizo: () => abrirEnlace(() => repAntecedentesAutorizo(aviso.version)) });
-    if (pa === "antecedentes" && papeles?.antecedentes) return bloquesAntecedentes({ E2, es, b: papeles.antecedentes, volver, continuar: () => (papeles.antecedentes?.estado === "invited" ? abrirEnlace(repAntecedentesEnlace) : setPa("aviso")), soporte: () => router.push("/soporte") });
+    if (pa === "antecedentes" && papeles?.antecedentes) return bloquesAntecedentes({ E2, es, b: papeles.antecedentes, volver, simulador: !!simInv, simular: simularAntecedentes, pend, continuar: () => (papeles.antecedentes?.estado === "invited" ? abrirEnlace(repAntecedentesEnlace) : setPa("aviso")), soporte: () => router.push("/soporte") });
     if (pa === "banco") return bloquesBancoAlta({ E2, pend, volver, conectar: () => abrirEnlace(repCuentaPagos) });
     if (pa === "impuestos") return bloquesImpuestos({ E2, cuenta: !!pagos?.cuenta, volver, stripe: () => (pagos?.cuenta ? abrirEnlace(repCuentaPagos) : setPa("banco")), viajes: () => { setPa(null); ir("?t=ganancias&c=viajes"); }, soporte: () => router.push("/soporte") });
     if (pa === "docs" && papeles) return bloquesDocsLista({ E2, es, p: papeles, volver, ir: irAlta });

@@ -260,17 +260,17 @@ const FALTA: Record<string, Bi> = {
 export type MisPapeles = {
   estado: string; falta: (Bi & { codigo: string }) | null;
   documentos: { id: string; tipo: TipoDoc; nombre: Bi; estado: string; vence: string; dias: number; rechazo: Bi | null }[];
-  antecedentes: { estado: string; renovar: string | null; espera: string | null } | null;
+  antecedentes: { estado: string; renovar: string | null; espera: string | null; dias: number | null } | null;
 };
 /* La pantalla de Cuenta › Documentos (9w-8): una consulta. Lista blanca: nunca la llave del archivo, quién revisó ni ids del proveedor. */
 export async function misPapeles(userId: string): Promise<MisPapeles | null> {
   if (!UUID.test(userId)) return null;
   const r = (await db().query<{ estado: string; falta: string | null; docs: { id: string; tipo: TipoDoc; estado: string; vence: string; dias: number; rechazo: string | null }[] | null;
-    bgc: { estado: string; renovar: string | null; espera: string | null } | null }>(
+    bgc: { estado: string; renovar: string | null; espera: string | null; dias: number | null } | null }>(
     `select p.indep_status as estado, driver_papeles_falta(p.user_id) as falta,
             (select json_agg(json_build_object('id', n.id::text, 'tipo', n.kind, 'estado', n.status, 'vence', n.expires_on::text,
                                                'dias', n.expires_on - hoy_en_ciudad(n.city_id), 'rechazo', n.reject_code) order by n.kind) from driver_documents_now n where n.user_id = p.user_id) as docs,
-            (select json_build_object('estado', c.status, 'renovar', c.renew_due::text, 'espera', ${ISO("c.adverse_wait_until")})
+            (select json_build_object('estado', c.status, 'renovar', c.renew_due::text, 'espera', ${ISO("c.adverse_wait_until")}, 'dias', c.renew_due - hoy_en_ciudad(c.city_id))
                from driver_background_checks c where c.user_id = p.user_id order by c.id desc limit 1) as bgc
        from driver_profiles p where p.user_id = $1::uuid`, [userId])).rows[0];
   if (!r) return null;
@@ -278,7 +278,7 @@ export async function misPapeles(userId: string): Promise<MisPapeles | null> {
     estado: r.estado,
     falta: r.falta ? { codigo: r.falta, ...(FALTA[r.falta] ?? FALTA.antecedentes!) } : null,
     documentos: (r.docs ?? []).map((d) => ({ id: d.id, tipo: d.tipo, nombre: NOMBRE_DOC[d.tipo], estado: d.estado, vence: d.vence, dias: d.dias, rechazo: d.rechazo && esRechazo(d.rechazo) ? RECHAZOS[d.rechazo] : null })),
-    antecedentes: r.bgc ? { estado: r.bgc.estado, renovar: r.bgc.renovar, espera: r.bgc.espera } : null,
+    antecedentes: r.bgc ? { estado: r.bgc.estado, renovar: r.bgc.renovar, espera: r.bgc.espera, dias: r.bgc.dias } : null,
   };
 }
 
@@ -530,6 +530,14 @@ export async function simCompletarAntecedentes(userId: string, invitacion: strin
   return true;
 }
 
+/* 9w-10 (W1) · El botón del simulador (solo sandbox): la invitación PROPIA que sigue por completar, para que la pantalla ofrezca «terminar» sin proveedor real.
+   Con proveedor real o en producción (modo «apagado») no hay nada que ofrecer: null. Solo el id de la invitación de la dueña (el simulador lo vuelve a exigir). */
+export async function miSimulador(userId: string): Promise<string | null> {
+  if (P.modoAntecedentes() !== "simulador" || !UUID.test(userId)) return null;
+  return (await db().query<{ i: string }>(
+    `select invitation_ref as i from driver_background_checks where user_id = $1::uuid and provider = 'simulador' and status = 'invited' and invitation_ref is not null order by id desc limit 1`, [userId])).rows[0]?.i ?? null;
+}
+
 /* ════════════════════ El barrido ════════════════════ */
 /* El tramo del aviso «por vencer» que toca hoy (30, 7 o 1 día; 0 = vencido): lo mismo en la consulta y aquí. */
 const TRAMO_SQL = `case when d.status = 'expired' or d.expires_on < hoy_en_ciudad(d.city_id) then 0 when d.expires_on - hoy_en_ciudad(d.city_id) <= 1 then 1
@@ -547,9 +555,9 @@ async function avisosPorVencer(B: InstanceType<(typeof import("./barrido-uno"))[
   const vencen = (await db().query<{ id: string; user_id: string; kind: TipoDoc; vence: string; tramo: number }>(
     `select x.id::text, x.user_id::text, x.kind, x.expires_on::text as vence, x.tramo from (
        select d.id, d.user_id, d.kind, d.expires_on, d.aviso_dias, ${TRAMO_SQL} as tramo
-         from driver_documents d join driver_profiles p on p.user_id = d.user_id
+         from driver_documents d join driver_profiles p on p.user_id = d.user_id join users u on u.id = d.user_id
         where ((d.status = 'approved' and d.expires_on <= hoy_en_ciudad(d.city_id) + 30) or (d.status = 'expired' and d.updated_at > now() - interval '1 day'))
-          and p.indep_status in ('applying', 'review', 'active', 'paused')) x
+          and p.indep_status in ('applying', 'review', 'active', 'paused') and u.status not in ('deleted', 'deleted_pending', 'banned', 'merged')) x
       where x.aviso_dias is null or x.aviso_dias > x.tramo
       order by x.expires_on, x.id limit 500`)).rows;
   let n = 0;
@@ -558,6 +566,32 @@ async function avisosPorVencer(B: InstanceType<(typeof import("./barrido-uno"))[
     else { const f = fechaBi(d.vence); await avisarA(d.user_id, "drv_doc_vence", { doc: NOMBRE_DOC[d.kind], fecha: f.es, fecha_en: f.en }, `doc-vence:${d.id}:${d.tramo}`); }
     // La marca, después del aviso (si se cae en medio, la llave «unaVez» del aviso evita el doble).
     await db().query(`update driver_documents set aviso_dias = $2 where id = $1::bigint and status in ('approved', 'expired') and (aviso_dias is null or aviso_dias > $2)`, [d.id, d.tramo]);
+    n++;
+  });
+  return n;
+}
+
+/* 9w-10 (W1) · Los avisos de RENOVACIÓN de la verificación de antecedentes (como los de los documentos): a 30 y a 7 días de renew_due («pide la nueva en la
+   app», con consentimiento nuevo) y, al vencer, el de «venció». Solo la última verificación con resultado de la persona (si ya pidió otra, ya renueva: no se
+   le avisa; una más nueva que venció o se canceló SIN completarse no cuenta, como en driver_antecedentes_vigentes), de quien sigue en el alta, activo o en pausa. Se marca por tramo (aviso_dias, 0350) después de avisar; la llave «unaVez» evita el doble. */
+async function avisosRenovacion(B: InstanceType<(typeof import("./barrido-uno"))["Fallos"]>): Promise<number> {
+  const filas = (await db().query<{ id: string; user_id: string; vence: string; tramo: number }>(
+    `select x.id::text, x.user_id::text, x.renew_due::text as vence, x.tramo from (
+       select c.id, c.user_id, c.renew_due, c.aviso_dias,
+              case when c.status = 'expired' or c.renew_due < hoy_en_ciudad(c.city_id) then 0 when c.renew_due - hoy_en_ciudad(c.city_id) <= 7 then 7 else 30 end as tramo
+         from driver_background_checks c join driver_profiles p on p.user_id = c.user_id join users u on u.id = c.user_id
+        where c.completed_at is not null and c.renew_due is not null and c.renew_due <= (now() at time zone 'America/New_York')::date + 31
+          and ((c.status = 'clear' and c.renew_due <= hoy_en_ciudad(c.city_id) + 30) or (c.status = 'expired' and c.updated_at > now() - interval '1 day'))
+          and p.indep_status in ('applying', 'review', 'active', 'paused') and u.status not in ('deleted', 'deleted_pending', 'banned', 'merged')
+          and not exists (select 1 from driver_background_checks n where n.user_id = c.user_id and n.id > c.id
+                             and not (n.status in ('expired', 'cancelled') and n.completed_at is null))) x
+      where coalesce(x.aviso_dias, 99) > x.tramo
+      order by x.renew_due, x.id limit 500`)).rows;
+  let n = 0;
+  await B.cada(filas, (k) => `bgc ${k.id}`, async (k) => {
+    if (k.tramo === 0) await avisarA(k.user_id, "drv_bgc_vencida", {}, `bgc-vencida:${k.id}`);
+    else { const f = fechaBi(k.vence); await avisarA(k.user_id, "drv_bgc_renueva", { fecha: f.es, fecha_en: f.en }, `bgc-renueva:${k.id}:${k.tramo}`); }
+    await db().query(`update driver_background_checks set aviso_dias = $2 where id = $1::bigint and status in ('clear', 'expired') and (aviso_dias is null or aviso_dias > $2)`, [k.id, k.tramo]);
     n++;
   });
   return n;
@@ -578,6 +612,7 @@ export async function barrerPapeles(): Promise<{ vencidos: number; avisos: numbe
     `select user_id::text as u, extract(epoch from indep_status_at)::bigint::text as t from driver_profiles where user_id = any($1::uuid[]) and indep_status = 'active'`, [v.activados])).rows : [];
   await B.cada(activados, (a) => a.u, async (a) => { await avisarA(a.u, "drv_indep_activo", {}, `indep-activo:${a.u}:${a.t}`); avisos++; });
   avisos += await avisosPorVencer(B);
+  avisos += await avisosRenovacion(B);
   // Paso 2 de la decisión adversa: el aviso final (lo manda el proveedor), y después la base (que vuelve a exigir la espera). Con una disputa, nunca el
   // barrido: lo decide una persona de Confianza (decidirAntecedentes, «adverse_final»). Con la fila bloqueada (la carta, una vez).
   const due = (await db().query<{ id: string; report_ref: string | null; user_id: string; city_id: string }>(

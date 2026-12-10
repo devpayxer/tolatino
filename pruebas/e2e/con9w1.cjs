@@ -34,6 +34,10 @@ const W = Number(process.env.ANCHO || 390), t0 = Date.now();
     await p.goto(B + '/repartidor'); ok(await visible(p, 'Para repartir, entra al equipo del negocio'), 'apagado: sale la pantalla del código de siempre');
     ok(!(await p.getByText('Reparte como independiente').first().isVisible().catch(() => false)), 'apagado: no se ve el alta del independiente');
     await shot(p, 'alta-apagado-390');
+    // 10 dic (W1) · La entrada: apagado, ni la fila «Reparte con To'Latino» en Mi cuenta ni nada en /repartir (pasa a la app, que dice lo de siempre).
+    await p.goto(B + '/cuenta'); await esp(1500);
+    ok(!(await p.getByText("Reparte con To'Latino").first().isVisible().catch(() => false)), 'apagado: Mi cuenta no ofrece «Reparte con To\'Latino»');
+    await p.goto(B + '/repartir'); ok(/\/repartidor/.test(p.url()) && await visible(p, 'Para repartir, entra al equipo del negocio'), 'apagado: /repartir pasa a la app del Repartidor y no hay alta');
     // El servidor rechaza aunque alguien llame a mano: con un perfil sin interruptor, la subida de un papel se niega.
     sql(`insert into driver_profiles (user_id, city_id, display_name, vehicle_kind) values ('${uid}', 'hzl', 'Luis P', 'moto')`);
     const sube = (u) => p.evaluate(async (d) => { const fd = new FormData(); fd.append('tipo', 'license'); fd.append('vence', d); fd.append('documento', new File([new Uint8Array([255, 216, 255, 224, 0, 16, 74, 70, 73, 70])], 'x.jpg', { type: 'image/jpeg' })); const r = await fetch('/api/repartidor/documento', { method: 'POST', body: fd }); return { s: r.status, j: await r.json().catch(() => null) }; }, u);
@@ -48,6 +52,11 @@ const W = Number(process.env.ANCHO || 390), t0 = Date.now();
     const uid2 = sql(`select id from users where phone = '${tel2}'`);
     // ── Encendido ──
     poner(true);
+    // 10 dic (W1) · Encendido: la entrada desde Mi cuenta (y /repartir) lleva al alta.
+    await q.goto(B + '/cuenta'); ok(await visible(q, "Reparte con To'Latino"), "encendido: Mi cuenta ofrece «Reparte con To'Latino»");
+    await shot(q, 'entrada-cuenta-390');
+    await q.getByText("Reparte con To'Latino").first().click(); ok(await visible(q, 'Reparte como independiente'), 'la fila lleva a «Reparte como independiente»');
+    await q.goto(B + '/repartir'); ok(/\/repartidor/.test(q.url()) && await visible(q, 'Reparte como independiente'), '/repartir lleva al mismo lugar');
     await q.goto(B + '/repartidor'); ok(await visible(q, 'Reparte como independiente'), 'encendido: sale «Reparte como independiente»');
     await shot(q, 'alta-1-empezar-390');
     ok(await visible(q, /lo que pedimos/i), 'encendido: los cinco pasos');
@@ -133,18 +142,36 @@ const W = Number(process.env.ANCHO || 390), t0 = Date.now();
     const vig = sql(`select version from driver_background_disclosures order by created_at desc, version desc limit 1`);
     ok(ver === vig && ver !== '', 'el consentimiento quedó con la versión vigente del aviso: ' + ver);
     ok(sql(`select count(*) from driver_background_checks where user_id = '${uid2}' and consent_id is not null`) === '1', 'la verificación se pidió con ESE consentimiento');
-    const url1 = q.url(); ok(/antecedentes\/simulador\?inv=inv_sim_/.test(url1), 'tras autorizar, la página del servicio: ' + url1.replace(B, ''));
-    // «Seguir en la página del servicio»: el enlace de SU verificación ya pedida (mismo que antes, sin otro consentimiento ni otra verificación).
-    await q.goto(B + '/repartidor?t=perfil&c=docs'); await q.getByText('4. Verificación de antecedentes').first().click();
-    ok(await visible(q, 'Falta que termines tus datos en la página del servicio'), 'estado «por autorizar»: dice qué falta'); await shot(q, 'alta-17b-antecedentes-por-autorizar-390');
-    await Promise.all([q.waitForNavigation({ timeout: 15000 }), boton(q, 'Seguir en la página del servicio').click()]);
-    ok(q.url() === url1, 'el enlace vigente de su verificación es el mismo');
+    // 10 dic (W1) · El sandbox no tiene página del proveedor: tras autorizar la pantalla enseña el botón del simulador (solo pruebas), no una dirección que no existe.
+    ok(await visible(q, 'Solo en pruebas'), 'tras autorizar, el sandbox enseña el simulador de antecedentes (no navega a una página que no existe)');
+    ok(!(await q.getByText('Seguir en la página del servicio').first().isVisible().catch(() => false)), 'con el simulador no sale «Seguir en la página del servicio»');
+    await shot(q, 'alta-18c-simulador-390');
     ok(sql(`select count(*) from driver_background_checks where user_id = '${uid2}'`) === '1' && sql(`select count(*) from driver_background_consents where user_id = '${uid2}'`) === '1', 'no se pidió otra verificación ni otro consentimiento');
+    // Volver a abrir el paso 4 desde la lista: la verificación pedida sigue por completar y el simulador sigue ahí.
+    await q.goto(B + '/repartidor?t=perfil&c=docs'); await q.getByText('4. Verificación de antecedentes').first().click();
+    ok(await visible(q, 'Falta que termines tus datos en la página del servicio') && await visible(q, 'Solo en pruebas'), 'estado «por completar»: dice qué falta y ofrece el simulador'); await shot(q, 'alta-17b-antecedentes-por-autorizar-390');
     // Banco e impuestos
     await q.goto(B + '/repartidor?t=perfil&c=docs'); await q.getByText('5. Cuenta de pagos').first().click(); ok(await visible(q, 'Conecta tu cuenta de pagos'), 'la cuenta de pagos explica lo que pide Stripe');
     await shot(q, 'alta-19-banco-390');
     await q.goto(B + '/repartidor?t=perfil'); await q.getByText('Impuestos').first().click(); ok(await visible(q, 'Mis ganancias por viaje'), 'Impuestos: formularios y ganancias');
     await shot(q, 'alta-20-impuestos-390');
+    // «Simular: sin hallazgos» lo deja al día y la persona queda activa (lo decide el servidor).
+    await q.goto(B + '/repartidor?t=perfil&c=docs'); await q.getByText('4. Verificación de antecedentes').first().click(); ok(await visible(q, 'Solo en pruebas'), 'de vuelta en el paso 4: el simulador sigue ahí');
+    await boton(q, 'Simular: sin hallazgos').click();
+    ok(await visible(q, 'Al día'), '«Simular: sin hallazgos»: la verificación queda al día');
+    ok(sql(`select status from driver_background_checks where user_id = '${uid2}' order by id desc limit 1`) === 'clear' && sql(`select indep_status from driver_profiles where user_id = '${uid2}'`) === 'active', 'en la base: «clear» y la persona activa');
+    ok(!(await q.getByText('Solo en pruebas').first().isVisible().catch(() => false)) && !(await q.getByText('Renovar ahora').first().isVisible().catch(() => false)), 'al día y lejos de su fecha: sin simulador y sin aviso de renovación');
+    // El aviso de renovación (a 30 días o menos): los días los da la base; «Renovar ahora» pide el aviso y un consentimiento nuevos.
+    const vid = sql(`select id from driver_background_checks where user_id = '${uid2}' order by id desc limit 1`);
+    sql(`set session_replication_role = replica; update driver_background_checks set renew_due = hoy_en_ciudad(city_id) + 20 where id = ${vid}; set session_replication_role = origin`);
+    await q.goto(B + '/repartidor?t=perfil&c=docs'); await q.getByText('Verificación de antecedentes').first().click();
+    ok(await visible(q, 'Tu verificación se renueva en 20 días'), 'a 20 días de renovar, la pantalla lo dice (los días salen de la base)');
+    await shot(q, 'alta-18b-antecedentes-renovar-390');
+    await boton(q, 'Renovar ahora').click(); ok(await visible(q, 'Aviso sobre la verificación de antecedentes'), '«Renovar ahora» abre el aviso otra vez');
+    await boton(q, 'Continuar').click(); await boton(q, 'Autorizo y seguir').click();
+    ok(await visible(q, 'Solo en pruebas'), 'con el consentimiento nuevo, la verificación nueva queda por completar (simulador)');
+    ok(sql(`select count(*) from driver_background_consents where user_id = '${uid2}'`) === '2' && sql(`select count(*) from driver_background_checks where user_id = '${uid2}'`) === '2', 'dos consentimientos y dos verificaciones: la anterior sigue');
+    ok(sql(`select indep_status from driver_profiles where user_id = '${uid2}'`) === 'active', 'renovar no pausa a quien sigue al día');
     if (W < 1000) {
       const tel3 = '+1570555' + String(Math.floor(1000 + Math.random() * 8999));
       const c3 = await br.newContext({ ...dev, locale: 'en-US' }); await c3.addCookies([{ name: 'tl_lang', value: 'en', url: B }]); const e3 = await c3.newPage();

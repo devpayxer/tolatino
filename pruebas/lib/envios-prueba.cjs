@@ -50,12 +50,15 @@ async function conectarBase() {
 }
 
 // La prueba que SE DESHACE (la de casi todas): una transacción que cerrar() revierte. Solo aquí, dentro de ella, los requisitos de 9w-5
-// (driver_indep_requisitos) se sustituyen por «todos menos los de tl.prueba_sin_papeles»: el cambio de la función nunca se confirma.
+// (driver_indep_requisitos) se sustituyen por «todos menos los de tl.prueba_sin_papeles»: el cambio de la función nunca se confirma. 10 dic (W1): quien
+// aparece en tl.prueba_papeles_reales se juzga con la función de verdad (driver_papeles_vigentes y su cuenta de cobro): alrevesDespacho A5b.
 async function preparar() {
   const C = await conectarBase();
   await C.query('begin');
   await C.query(`create or replace function driver_indep_requisitos(u uuid) returns boolean language sql stable as $f$
-    select u is not null and position(u::text in coalesce(current_setting('tl.prueba_sin_papeles', true), '')) = 0 $f$`);
+    select case when position(u::text in coalesce(current_setting('tl.prueba_papeles_reales', true), '')) > 0
+                then driver_papeles_vigentes(u) and exists (select 1 from driver_stripe_accounts a where a.user_id = u and a.status = 'enabled' and a.payouts_enabled and not a.payouts_paused)
+                else u is not null and position(u::text in coalesce(current_setting('tl.prueba_sin_papeles', true), '')) = 0 end $f$`);
   return armar(C, { papeles: 'prueba' });
 }
 

@@ -1,6 +1,6 @@
 # Repartidor independiente: tus documentos y tus antecedentes · Independent driver: your documents and background check
 
-_Pantallas: To'Latino Repartidor › Perfil › **Documentos** (el estado de cada papel y de la verificación de antecedentes) y los avisos que te llegan cuando uno vence. Solo para quien reparte como independiente. Teléfono. Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
+_Pantallas: To'Latino Repartidor › Perfil › **Documentos** (el estado de cada papel y de la verificación de antecedentes) y los avisos que te llegan cuando uno vence. Solo para quien reparte como independiente. Teléfono. Versión: 10 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 To'Latino pide tres documentos y una verificación de antecedentes a quien reparte **por su cuenta**. Los repartidores fijos de un negocio **no** los
@@ -41,7 +41,8 @@ necesitan: a ellos los invita su negocio.
 | El documento ya venció al subirlo | No se acepta: «Ese documento ya venció. Sube el vigente.» |
 | La verificación de antecedentes necesita revisión | La revisa una persona del equipo de Confianza. Mientras tanto dice **En revisión**. |
 | El resultado de antecedentes te puede perjudicar | Antes de decidir te mandamos un aviso previo con el reporte y un plazo (de fábrica, 7 días hábiles) para disputarlo. Solo después se manda el aviso final y se decide. |
-| Se vence la verificación | Dice **Vencida** y tienes que dar un consentimiento nuevo para renovarla. |
+| Tu verificación está por renovarse | A los **30 y 7 días** antes de su fecha te llega un aviso (app, SMS) y, en **Perfil › Documentos › Antecedentes**, ves cuántos días faltan y **Renovar ahora**. Pides la nueva con un aviso y un consentimiento nuevos; la que tienes sigue valiendo hasta su fecha. Si ya pediste la nueva, no te volvemos a avisar. |
+| Se vence la verificación | Dice **Vencida**, te avisamos, pasas a **En pausa** y tienes que dar un consentimiento nuevo para renovarla (**Pedir una nueva**). |
 | Documentos aprobados, pero sin cuenta de pagos | No eres **Activo** todavía: Documentos dice «Conecta tu cuenta de pagos.» Conéctala en Perfil › Cobros. |
 | Un documento queda reemplazado, rechazado o vencido, o cierras la cuenta | El archivo se borra del almacenamiento a los 90 días; queda solo el tipo y la fecha. |
 
@@ -59,6 +60,12 @@ decide en el equipo de Confianza y a ti se te manda tu copia si hay una decisió
 **¿Por qué estoy «En pausa»?** Porque un documento venció o dejó de valer. Documentos te dice cuál. Al aprobarse el nuevo, vuelves a **Activo** solo.
 
 **¿Puedo ver el motivo de un rechazo?** Sí, está en la fila del documento.
+
+**¿Cómo empiezo si todavía no reparto?** Si tu ciudad lo tiene encendido, en **Mi cuenta** ves **Reparte con To'Latino** (también la dirección `/repartir`): te lleva a la app del Repartidor, a **Reparte como independiente**. Si el interruptor de tu ciudad está apagado, no aparece.
+
+**¿Qué ve quien recibe de mí?** Tu nombre corto, tu vehículo y tu calificación (el promedio de estrellas, con una decimal) cuando ya tienes 5 calificaciones o más. Nunca la nota que te escribieron ni quién la dio.
+
+**En el servidor de pruebas** (nunca en producción) no hay servicio de verificación real: en Antecedentes aparecen **Simular: sin hallazgos** y **Simular: con algo por revisar** para terminar la verificación a mano.
 
 ## El alta paso a paso (cuando tu ciudad la tiene encendida)
 Si quien reparte aún no tiene su alta, en **Inicio** ve **Reparte como independiente** con **cinco pasos**: 1. licencia, 2. seguro, 3. registro, 4. verificación
@@ -113,7 +120,8 @@ their business invites them.
 | The document was already expired when uploaded | It is not accepted: "That document is already expired. Upload the current one." |
 | The background check needs review | A person on the Trust team reviews it. Meanwhile it says **In review**. |
 | The background result could count against you | Before deciding we send you a pre-adverse notice with the report and a period (by default 7 business days) to dispute it. Only then is the final notice sent and a decision made. |
-| The check expires | It says **Expired** and you give a new consent to renew it. |
+| Your check is about to renew | **30 and 7 days** before its date you get a notice (app, SMS) and, in **Profile › Documents › Background check**, you see how many days are left and **Renew now**. You request the new one with a new notice and consent; the one you have keeps counting until its date. If you already requested the new one, we do not warn you again. |
+| The check expires | It says **Expired**, we let you know, you become **Paused** and you give a new consent to renew it (**Request a new one**). |
 | Documents approved, but no payout account | You are not **Active** yet: Documents says "Connect your payout account." Connect it in Profile › Payouts. |
 | A document is replaced, rejected or expired, or you close the account | The file is deleted from storage after 90 days; only the type and date remain. |
 
@@ -129,6 +137,12 @@ their business invites them.
 **Why am I "Paused"?** Because a document expired or stopped being valid. Documents tells you which one. When the new one is approved you go back to **Active** by itself.
 
 **Can I see why a document was rejected?** Yes, it is in the document's row.
+
+**How do I start if I do not deliver yet?** If your city has it on, **My account** shows **Deliver with To'Latino** (also the address `/repartir`): it takes you to the Driver app, to **Deliver as an independent**. If your city's switch is off, it does not show.
+
+**What does the person receiving see about me?** Your short name, your vehicle and your rating (the star average, one decimal) once you have 5 ratings or more. Never the note written about you or who wrote it.
+
+**On the test server** (never in production) there is no real verification service: under Background check you see **Simulate: clear** and **Simulate: something to review** to finish the check by hand.
 
 ### The sign-up step by step (when your city has it on)
 If you have not started yet, **Home** shows **Deliver as an independent** with **five steps**: 1. license, 2. insurance, 3. registration, 4. background check

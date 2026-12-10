@@ -190,6 +190,36 @@ async function base() {
     ok(!(await candE2()), 'y deja de ser candidata');
     await suelta(`select set_config('tl.prueba_sin_papeles', '', true)`);
     ok(await candE2(), 'control: con los papeles al día vuelve a serlo');
+    // 9w-10 (W1; LAUNCH «El seguro vencido de verdad en el despacho») · A5b: lo mismo con los papeles de VERDAD. Dentro de esta transacción (que se deshace)
+    // driver_indep_requisitos vale lo de 0272 (driver_papeles_vigentes + la cuenta de cobro) SOLO para quien nombra tl.prueba_papeles_reales (envios-prueba.cjs); Inés
+    // pasa por: sin documentos → no, con los tres aprobados y la verificación «clear» → sí, el seguro vencido (la fecha de la ciudad, sin esperar al barrido)
+    // → no (no es candidata y aceptar se niega), los antecedentes pasados de su renovación → no, y con todo al día vuelve a ser candidata.
+    console.log('\nA5b. Papeles de verdad: el seguro vencido y los antecedentes pasados de su renovación');
+    await suelta(`select set_config('tl.prueba_papeles_reales', $1, true)`, [uIndep]);
+    ok(!(await candE2()), 'sin documentos de verdad (solo el simulador del hueco), Inés no es candidata');
+    const sinDocs = await D.aceptarTramo(uIndep, of2.id);
+    ok(!sinDocs.ok && /papeles/.test(sinDocs.msg.es), `ni acepta: «${msg(sinDocs)}»`);
+    const rev = await usuario('Ada de papeles');
+    for (const k of ['license', 'insurance', 'registration']) {
+      await atrasar(`insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on, status, reviewed_by, reviewed_at)
+        values ($1, 'hzl', $2, $3, 'image/jpeg', 2048, hoy_en_ciudad('hzl') + 200, 'approved', $4, now())`, [uIndep, k, `privado/docs/${require('crypto').randomUUID()}.jpg`, rev]);
+    }
+    const cons = (await atrasar(`insert into driver_background_consents (user_id, city_id, disclosure_version) select $1, 'hzl', version from driver_background_disclosures order by created_at desc limit 1 returning id::text`, [uIndep])).rows[0];
+    await atrasar(`insert into driver_background_checks (user_id, city_id, consent_id, provider, package, status, result, completed_at, renew_due)
+      values ($1, 'hzl', $2::bigint, 'simulador', 'basico', 'clear', 'clear', now(), hoy_en_ciudad('hzl') + 300)`, [uIndep, cons.id]);
+    ok(await candE2(), 'con los tres documentos aprobados y vigentes y la verificación «clear»: candidata');
+    await atrasar(`update driver_documents set expires_on = hoy_en_ciudad('hzl') - 1 where user_id = $1 and kind = 'insurance'`, [uIndep]);
+    ok(!(await candE2()), 'el seguro venció AYER (el barrido todavía no pasó): deja de ser candidata');
+    const seguroV = await D.aceptarTramo(uIndep, of2.id);
+    ok(!seguroV.ok && /papeles/.test(seguroV.msg.es) && /paperwork/.test(seguroV.msg.en), `y aceptar entre la oferta y el toque se niega: «${msg(seguroV)}»`);
+    ok((await v1(`select driver_papeles_falta($1::uuid) as f`, [uIndep])).f === 'papeles:insurance', 'la base dice qué falta: papeles:insurance');
+    await atrasar(`update driver_documents set expires_on = hoy_en_ciudad('hzl') + 200 where user_id = $1 and kind = 'insurance'`, [uIndep]);
+    ok(await candE2(), 'control: con el seguro vigente otra vez, candidata');
+    await atrasar(`update driver_background_checks set renew_due = hoy_en_ciudad('hzl') - 1 where user_id = $1`, [uIndep]);
+    ok(!(await candE2()) && !(await D.aceptarTramo(uIndep, of2.id)).ok, 'los antecedentes pasados de su renovación: ni candidata ni acepta');
+    await atrasar(`update driver_background_checks set renew_due = hoy_en_ciudad('hzl') + 300 where user_id = $1`, [uIndep]);
+    ok(await candE2(), 'control: renovados, candidata');
+    await suelta(`select set_config('tl.prueba_papeles_reales', '', true)`);
     ok((await D.aceptarTramo(uIndep, of2.id)).ok, 'control: con los papeles al día, acepta');
     const dos = await D.aceptarTramo(uIndep, of3.id);
     ok(!dos.ok && /ya llevas un viaje/i.test(dos.msg.es), `la segunda, llevando la primera: «${msg(dos)}»`);

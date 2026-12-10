@@ -9,7 +9,7 @@ import { misEntregas, misEquipos, misGanancias, sancionVigente } from "@/lib/rep
 import { miSaldo } from "@/lib/repartidor-dinero";
 import { miPerfilRep, misGananciasLibro, misMovimientos, viajesPagina, vistaCobrarAhora } from "@/lib/repartidor-ganancias";
 import { miCalificacion } from "@/lib/repartidor-tramo";
-import { altaEncendida, avisoAntecedentes, misPapeles } from "@/lib/repartidor-papeles";
+import { altaEncendida, avisoAntecedentes, miSimulador, misPapeles } from "@/lib/repartidor-papeles";
 import { ubicacion } from "@/lib/ubicacion";
 import { misTerminos } from "@/lib/repartidor-terminos";
 import { misOfertas, misOfertasTramo } from "@/lib/repartidor-ofertas";
@@ -49,10 +49,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const altaOn = await altaEncendida((await ubicacion(u)).c.id);
   const perfil0 = t === "perfil" || altaOn || t === "inicio" ? await miPerfilRep(u.id) : null;
   const conAlta = altaOn || (perfil0 != null && perfil0.estado !== "none");
-  const [perfil, papeles, aviso] = t === "perfil" || conAlta ? await Promise.all([Promise.resolve(perfil0), misPapeles(u.id), conAlta ? avisoAntecedentes() : Promise.resolve(null)]) : [null, null, null];
+  const [perfil, papeles, aviso, simInv] = t === "perfil" || conAlta ? await Promise.all([Promise.resolve(perfil0), misPapeles(u.id), conAlta ? avisoAntecedentes() : Promise.resolve(null), conAlta ? miSimulador(u.id) : Promise.resolve(null)]) : [null, null, null, null];
   const pagos = (t === "perfil" || conAlta) && perfil ? await miSaldo(u.id) : null;
   // 9w-12m2 (A-2) · Su calificación del Mandao (estrellas; nunca la nota escrita ni quién), en la cuenta.
   const calif = t === "perfil" && !dentro ? await miCalificacion(u.id) : null;
-  return <Repartidor es={lang === "es"} t={t} c={dentro ? c : null} vuelta={sp.vuelta === "1"} gan={gan} cobroAhora={cobroAhora} movs={movs} viajesL={viajesL} terminos={terminos} perfil={perfil} papeles={papeles} altaOn={conAlta} aviso={aviso} pagos={pagos} calif={calif} p={p} nombre={u.first_name} tel={u.phone} equipos={equipos} entregas={entregas} llamarPedidos={llamarPedidos} ganancias={ganancias} salidas={salidas} s={s} rutas={rutas} ofertas={ofertas} sancion={sancion} turno={turno} viaje={viaje} ofertasViaje={ofertasViaje} />;
+  return <Repartidor es={lang === "es"} t={t} c={dentro ? c : null} vuelta={sp.vuelta === "1"} gan={gan} cobroAhora={cobroAhora} movs={movs} viajesL={viajesL} terminos={terminos} perfil={perfil} papeles={papeles} altaOn={conAlta} aviso={aviso} simInv={simInv} pagos={pagos} calif={calif} p={p} nombre={u.first_name} tel={u.phone} equipos={equipos} entregas={entregas} llamarPedidos={llamarPedidos} ganancias={ganancias} salidas={salidas} s={s} rutas={rutas} ofertas={ofertas} sancion={sancion} turno={turno} viaje={viaje} ofertasViaje={ofertasViaje} />;
 
 }

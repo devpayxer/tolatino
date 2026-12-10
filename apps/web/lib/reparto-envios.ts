@@ -589,7 +589,7 @@ const SUYO_EN_CURSO_O_TERMINADO = `('accepted', 'at_pickup', 'picked_up', 'at_dr
 export type LugarVisto = { quien: "negocio" | "tu" | "otra" | "origen"; nombre: string | null; calle: string | null; completa: { calle: string; apto: string | null; zip: string; notas: string | null } | null };
 export type TramoVisto = {
   id: string; seq: number; estado: Estado; desde: string; recogida: LugarVisto; entrega: LugarVisto; codigo: string | null; precioCents: number | null; millas: number | null;
-  repartidor: { nombre: string; vehiculo: string | null } | null; pasos: { estado: Estado; at: string }[];
+  repartidor: { nombre: string; vehiculo: string | null; calif?: number | null } | null; pasos: { estado: Estado; at: string }[];
 };
 export type EnvioVisto = {
   numero: string; servicio: Servicio; tipo: TipoEnvio; vuelta: boolean; que: string; categoria: string; tamano: string; marcas: string[]; valorCents: number;
@@ -617,6 +617,11 @@ const LUGAR_LINK = (k: string, pid: string) => `case when ${k} = 'business' then
                'calle', case when p.id = k.party_id then ${CALLE("p.street")} end,
                'completa', case when p.id = k.party_id and p.street is not null then jsonb_build_object('calle', p.street, 'apto', p.apt, 'zip', p.zip, 'notas', p.instructions) end)
           from shipment_parties p where p.id = ${pid}) end`;
+/* 9w-10 · La calificación del repartidor a la vista de quien recibe (plan §5.2): el promedio de estrellas de sus Mandaos (una decimal), solo con MIN_CALIF_VISIBLE o
+   más (la misma regla que miCalificacion, lib/repartidor-tramo.ts › MIN_CALIFICACIONES: la prueba alt9w10 y el guardián calificacionConMinimo las comparan) y solo del tramo en curso. Nunca la nota
+   escrita ni quién la dio. Usa mandao_orders_calif (0350: rated_driver, con stars en el índice: solo índice). */
+export const MIN_CALIF_VISIBLE = 5;
+const CALIF_SQL = `(select case when count(*) >= ${MIN_CALIF_VISIBLE} then round(avg(m.stars)::numeric, 1)::float8 end from mandao_orders m where m.rated_driver = d.user_id and m.stars is not null)`;
 // Los tramos de una operación (una sola consulta, sin N+1). verCompleta(p): SQL sobre la persona p; codigo: quién recibe en este punto de vista.
 // Revisión de 9w-12h2 · El código es de la entrega (tramo_codigo: solo en at_dropoff): con «Nadie lo tomó» (no_driver) o de vuelta (returning) no hay a quién
 // dárselo y no se enseña, ni en la app de quien pide ni en el link. Si el tramo vuelve a buscarse, vuelve a salir.
@@ -626,7 +631,7 @@ const TRAMOS_DE = (recogida: string, entrega: string, codigo: string, precio: st
     'codigo', case when not tramo_terminado(l.status) and l.status not in ('no_driver', 'returning') and (${codigo}) then (select k.code from delivery_leg_codes k where k.leg_id = l.id and k.locked_at is null) end,
     'precioCents', case when ${precio} then q.customer_price_cents end, 'millas', q.trip_miles,
     'repartidor', case when l.status in ${ACTIVO} then (select jsonb_build_object('nombre', ${CORTO("coalesce(dp.display_name, d.display_name)")},
-        'vehiculo', nullif(concat_ws(' ', dp.vehicle_color, dp.vehicle_make, dp.vehicle_model), ''))
+        'vehiculo', nullif(concat_ws(' ', dp.vehicle_color, dp.vehicle_make, dp.vehicle_model), ''), 'calif', ${CALIF_SQL})
         from delivery_drivers d left join driver_profiles dp on dp.user_id = d.user_id where d.id = l.driver_id) end,
     'pasos', coalesce((select jsonb_agg(jsonb_build_object('estado', e.to_status, 'at', ${ISO("e.at")}) order by e.id) from delivery_leg_events e where e.leg_id = l.id), '[]'::jsonb))
     order by l.seq)

@@ -27,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
   const loc = await ubicacion(u);
   const n = typeof sp.n === "string" && /^MD-\d{1,12}$/.test(sp.n) ? sp.n : null;
   if (n) {
-    const [s, e] = await Promise.all([seguimientoMandao(u.id, n), envioDeQuienPide(u.id, n)]);
+    const e = await envioDeQuienPide(u.id, n), s = await seguimientoMandao(u.id, n, e);
     const tramoId = s && e ? e.tramos[s.tramo.seq - 1]?.id ?? null : null;
     const llamar = tramoId && s?.repartidor ? (await llamadaDisponible({ userId: u.id }, tramoId)).includes("driver") : false;
     // 9w-12k2 · Nadie lo tomó con ida y vuelta: la vuelta (tramo 2) sigue retenida hasta que el barrido la suelta (~2 min). El servidor lo mira; la pantalla solo lo dice.

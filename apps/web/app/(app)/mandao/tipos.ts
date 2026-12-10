@@ -37,7 +37,7 @@ export type Seguimiento = {
   numero: string; que: string; tipo: Tipo; fase: Fase; vuelta: boolean; tramo: number; creado: string; nota: string | null;
   paraQuien: Bi; deQuien: Bi; deDonde: Bi; haciaDonde: Bi; paraTi: boolean; cuando: Bi | null; pagado: string | null; propina: string | null;
   propinas: Bi | null;   // 9w-12c · tras calificar: la propina de al pedir y la de después, cada una por su nombre (la que no pasó no sale aquí)
-  codigo: { texto: string; mio: boolean } | null; repartidor: { nombre: string; vehiculo: string | null } | null; tramoId: string | null; llamar: boolean;
+  codigo: { texto: string; mio: boolean } | null; repartidor: { nombre: string; vehiculo: string | null; calif?: number | null } | null; tramoId: string | null; llamar: boolean;
   foto: string | null; calificado: { estrellas: number } | null; puedeCalificar: boolean; cancelar: { cargoCents: number; cargo: string | null } | null;
   semana: { id: string } | null; link: boolean; puedeSemana: boolean;
   soltando: boolean;   // 9w-12k2 · nadie lo tomó y la vuelta (tramo 2) todavía está retenida: el barrido la suelta en minutos («Estamos soltando lo retenido»)

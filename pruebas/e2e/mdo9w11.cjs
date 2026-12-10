@@ -116,6 +116,13 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     // Marta y Rosa ven lo mismo, al mismo tiempo: el repartidor asignado (nombre corto) y el estado.
     await m.reload(); await r.reload();
     ok(await ve(m, 'Inés') && await ve(r, 'Inés'), 'Marta y Rosa ven a Inés'); await shot(m, 'seguimiento-recogiendo'); await shot(r, 'link-recogiendo');
+    // 9w-10 (W1) · La calificación del repartidor a la vista de quien recibe, sobre lo servido: con menos de 5 calificaciones no sale en ninguna de las dos pantallas;
+    // con 5 sale el promedio (estrellas, sin nota) en el seguimiento de Marta y en el link de Rosa.
+    ok(await m.locator('[data-calif]').count() === 0 && await r.locator('[data-calif]').count() === 0, 'sin calificaciones suficientes, ni Marta ni Rosa ven calificación de Inés');
+    sql(`set session_replication_role = replica; insert into mandao_orders (operation_id, city_id, user_id, pm, seen_cents, stars, rated_leg_id, rated_driver, rated_at) select (select coalesce(max(operation_id), 0) + g from mandao_orders), 'hzl', '${uIndep}'::uuid, 'pm_sim_abc', 1000, 5, 1, '${uIndep}'::uuid, now() from generate_series(1, 5) g`);
+    await m.reload(); await r.reload();
+    ok(/5\.0/.test(await m.locator('[data-calif]').first().innerText().catch(() => '')) && /5\.0/.test(await r.locator('[data-calif]').first().innerText().catch(() => '')), 'con 5 calificaciones, Marta (seguimiento) y Rosa (link) ven 5.0 de Inés');
+    await shot(m, 'seguimiento-calif');
     ok(!(await r.locator('body').innerText()).match(/570555\d{4}/), 'el link no enseña teléfonos');
     await alLugar(pI, 'pickup');
     await boton(pI, 'Llegué al lugar').click(); ok(await espera(legSt, 'at_pickup') === 'at_pickup', 'llegó a recoger');

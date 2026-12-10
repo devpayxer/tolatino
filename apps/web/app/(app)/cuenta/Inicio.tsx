@@ -15,10 +15,10 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 
 import { usd as money } from "@/lib/dinero-comun";
 
-export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sanciones, borrar, com, soporte }: {
+export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sanciones, borrar, com, soporte, repartir = false }: {
   es: boolean; yo: Yo; r: Resumen; dirs: number; ciudad: string | null; nick: string | null; nombre: string; negocio: { id: string; name: string } | null;
   sanciones: { kind: string; reason: string; hasta: string | null }[]; borrar: string | null; com: { rango: number; nombre: { es: string; en: string }; monedas: number } | null;
-  soporte: { abiertos: number; horario: string; compa?: boolean };
+  soporte: { abiertos: number; horario: string; compa?: boolean }; repartir?: boolean;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi(), ir = (h: string) => router.push(h);
@@ -68,6 +68,8 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sancion
     { l: E2("Reseñas", "Reviews"), ic: "star", on: () => ir("/cuenta/resenas") }, { l: E2("Empleos", "Jobs"), ic: "brief", n: c.solicitudes, on: () => ir("/cuenta/empleos") },
     { l: E2("Direcciones", "Addresses"), ic: "home", on: () => ir("/cuenta/direcciones") },
   ] }] });
+  // 9w-10 · «Reparte con To'Latino»: la entrada al alta del repartidor independiente (solo con el interruptor de su ciudad encendido). Teléfono: con las demás filas de abajo; computadora: aparte.
+  const filaRepartir = { ic: "bag", ibg: "rgba(0,229,196,.16)", ifg: "var(--tl-open-text)", t: E2("Reparte con To'Latino", "Deliver with To'Latino"), s: E2("TÚ DECIDES CUÁNDO · LA PROPINA ES 100 % TUYA", "YOU CHOOSE WHEN · TIPS ARE 100% YOURS"), chev: true, on: () => ir("/repartidor") };
   const m = r.mes;
   B.push({ type: "stats", k: E2("TU APOYO AL BARRIO · ESTE MES", "YOUR LOCAL SUPPORT · THIS MONTH"),
     t: m.gasto ? E2(`Dejaste ${money(m.gasto)} en ${m.negocios} ${m.negocios === 1 ? "negocio latino" : "negocios latinos"}.`, `You spent ${money(m.gasto)} at ${m.negocios} Latino ${m.negocios === 1 ? "business" : "businesses"}.`) : E2("Este mes todavía no pides ni reservas.", "No orders or bookings yet this month."),
@@ -85,8 +87,10 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sancion
   ] }, { type: "rows", rows: [
     negocio ? { ic: "store", ibg: "rgba(0,229,196,.16)", ifg: "var(--tl-open-text)", t: negocio.name, s: E2("TU NEGOCIO · ABRIR MI PANEL", "YOUR BUSINESS · OPEN MY DASHBOARD"), chev: true, on: () => ir(`/panel/${negocio.id}/hoy`) }
       : { ic: "store", ibg: "rgba(0,229,196,.16)", ifg: "var(--tl-open-text)", t: E2("Publica tu negocio", "List your business"), s: E2("PRO 30 DÍAS GRATIS · SIN TARJETA", "PRO FREE FOR 30 DAYS · NO CARD"), chev: true, on: () => ir("/publica") },
+    ...(repartir ? [filaRepartir] : []),
     { ic: "close", ibg: "rgba(11,14,18,.05)", ifg: "rgba(11,14,18,.6)", t: E2("Cerrar sesión", "Sign out"), on: () => ui.setHoja({ title: E2("¿Cerrar sesión?", "Sign out?"), sub: E2("Para volver a entrar te pedimos tu teléfono.", "To sign back in we ask for your phone."), yes: E2("Cerrar sesión", "Sign out"), onYes: salir }) },
   ] }] });
+  if (repartir) B.push({ type: "desk", b: [{ type: "rows", rows: [filaRepartir] }] });
   return <Marco es={es} code="USR-HOME" home t={E2("Mi cuenta", "My account")} s={`${city}, PA${E2(" · MI CIUDAD", " · MY CITY")}`.toUpperCase()} blocks={B} yo={yo} ui={ui}
     act={{ l: E2("Mi perfil", "My profile"), ic: "users", on: () => ir("/cuenta/perfil") }}
     rcards={[{ label: "Mi cuenta · invita", k: E2("INVITA VECINOS", "INVITE NEIGHBORS"), t: E2("Tu enlace para invitar", "Your invite link"), s: E2("Comparte To’Latino con tus vecinos de " + city + ".", "Share To’Latino with your neighbors in " + city + "."), cta: E2("Invitar", "Invite"), onCta: () => ir("/cuenta/invitar") }]} />;

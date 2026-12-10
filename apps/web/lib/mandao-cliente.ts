@@ -606,7 +606,7 @@ export type SeguimientoMandao = {
   de: { quien: "tu" | "otra" | "origen"; primero: string; calle: string | null };     // recogida del tramo activo
   para: { quien: "tu" | "otra" | "origen"; primero: string; calle: string | null };   // entrega del tramo activo
   codigo: { tuyo: string } | { teEnsena: string } | null;   // «TU CÓDIGO» (recibes tú) o «EL REPARTIDOR TE ENSEÑA» el número del Mandao (entregas tú)
-  repartidor: { nombre: string; vehiculo: string | null } | null;   // solo con el tramo en curso
+  repartidor: { nombre: string; vehiculo: string | null; calif?: number | null } | null;   // solo con el tramo en curso
   pasos: { estado: string; at: string }[];
   fotoRecogida: boolean;     // hay foto al recoger (la pantalla la pide a su ruta con fotoRecogidaClave)
   esperaLink: boolean;       // falta que la otra persona ponga su dirección u hora (Reenviar link)
@@ -684,9 +684,9 @@ function cargoCancelar(opEstado: string, tramos: Extra["tramos"]): number | null
   return vivos.filter((t) => t.estado === "accepted" || t.estado === "at_pickup").reduce((a, t) => a + t.cancelCents, 0);
 }
 
-export async function seguimientoMandao(userId: string, numero: string): Promise<SeguimientoMandao | null> {
+export async function seguimientoMandao(userId: string, numero: string, visto?: Awaited<ReturnType<typeof envioDeQuienPide>>): Promise<SeguimientoMandao | null> {
   if (!UUIDRE.test(String(userId)) || !NUM.test(String(numero))) return null;
-  const v = await envioDeQuienPide(userId, numero);
+  const v = visto !== undefined ? visto : await envioDeQuienPide(userId, numero);   // la pantalla ya lo tiene: una sola consulta (con la calificación)
   const x = v ? await extraDe(userId, numero) : null;
   if (!v || !x || v.servicio !== "mandao") return null;
   const t = tramoActivo(v.tramos), xt = x.tramos.find((y) => y.seq === t.seq);

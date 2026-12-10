@@ -185,7 +185,7 @@ export function bloquesAutorizo(a: { E2: Tr; version: string; pend?: boolean; vo
   return B;
 }
 /* El estado de la verificación después de autorizar (misPapeles.antecedentes). `consider` y las decisiones adversas se dicen «en revisión»: las decide una persona, nunca una regla. */
-export function bloquesAntecedentes(a: { E2: Tr; es: boolean; b: NonNullable<MisPapeles["antecedentes"]>; volver?: Fn; continuar?: Fn; soporte?: Fn }): Bloque[] {
+export function bloquesAntecedentes(a: { E2: Tr; es: boolean; b: NonNullable<MisPapeles["antecedentes"]>; volver?: Fn; continuar?: Fn; soporte?: Fn; simulador?: boolean; simular?: (r: "clear" | "consider") => void; pend?: boolean }): Bloque[] {
   const { E2, es, b } = a, [tag, tone] = ESTADO_BGC(E2)[b.estado] ?? ["", "neutral"], B: Bloque[] = [];
   B.push({ type: "head", eye: E2("ANTECEDENTES", "BACKGROUND CHECK"), t: E2("Verificación de antecedentes", "Background check"), s: E2("La hace un servicio especializado. Nosotros solo vemos su estado.", "A specialized service runs it. We only see its status."), onBack: a.volver });
   B.push({ type: "rows", items: [{ key: "bgc", icon: "shield", t: E2("Verificación de antecedentes", "Background check"), tag, tone, chev: false,
@@ -197,7 +197,21 @@ export function bloquesAntecedentes(a: { E2: Tr; es: boolean; b: NonNullable<Mis
   if (b.estado === "adverse_pending" || b.estado === "adverse_final") B.push({ type: "note", tone: "warn", icon: "law", t: b.espera
     ? E2(`El servicio de verificación te mandó un aviso previo con una copia de tu informe y tus derechos. Tienes hasta el ${fechaDia(b.espera, es)} para disputarlo con ese servicio antes de que se decida. Texto pendiente del abogado.`, `The verification service sent you a pre-adverse notice with a copy of your report and your rights. You have until ${fechaDia(b.espera, es)} to dispute it with that service before a decision is made. Text pending from the lawyer.`)
     : E2("El servicio de verificación te mandó un aviso con una copia de tu informe y tus derechos. Texto pendiente del abogado.", "The verification service sent you a notice with a copy of your report and your rights. Text pending from the lawyer.") });
-  if (b.estado === "invited") B.push({ type: "acts", items: [{ l: E2("Seguir en la página del servicio", "Continue on the service's page"), v: "primary", icon: "shield", onClick: a.continuar ?? noop }] });
+  // 9w-10 · Aviso previo a la renovación: el servidor da los días (misPapeles › dias); a 30 o menos se avisa aquí (y por push/SMS a 30 y 7) y se pide la nueva
+  // con un consentimiento nuevo (la «clear» sigue valiendo hasta su fecha). Los días no se calculan en el teléfono.
+  const porRenovar = b.estado === "clear" && b.dias != null && b.dias <= 30;
+  if (porRenovar) {
+    B.push({ type: "note", tone: b.dias! <= 7 ? "danger" : "warn", icon: "clock", t: b.dias! <= 0 ? E2("Tu verificación se renueva hoy. Pide la nueva ya para no quedar en pausa.", "Your check renews today. Request the new one now so you are not paused.")
+      : E2(`Tu verificación se renueva en ${b.dias} ${b.dias === 1 ? "día" : "días"}${b.renovar ? ` (${fechaDia(b.renovar, es)})` : ""}. Si no pides la nueva antes, quedas en pausa y dejas de recibir pedidos de To'Latino.`,
+           `Your check renews in ${b.dias} ${b.dias === 1 ? "day" : "days"}${b.renovar ? ` (${fechaDia(b.renovar, es)})` : ""}. If you do not request the new one before then, you are paused and stop receiving To'Latino orders.`) });
+    B.push({ type: "acts", items: [{ l: E2("Renovar ahora", "Renew now"), v: "primary", icon: "shield", onClick: a.continuar ?? noop }] });
+  }
+  if (b.estado === "invited" && a.simulador) {
+    B.push({ type: "note", tone: "warn", icon: "warning", t: E2("Solo en pruebas: no hay servicio de verificación real. Elige cómo termina; en producción esto no aparece.", "Tests only: there is no real verification service. Choose how it ends; this does not appear in production.") });
+    B.push({ type: "acts", items: [{ l: a.pend ? E2("Simulando…", "Simulating…") : E2("Simular: sin hallazgos", "Simulate: clear"), v: "primary", icon: "check", off: !!a.pend, onClick: () => a.simular?.("clear") },
+      { l: E2("Simular: con algo por revisar", "Simulate: something to review"), v: "secondary", icon: "warning", off: !!a.pend, onClick: () => a.simular?.("consider") }] });
+  }
+  if (b.estado === "invited" && !a.simulador) B.push({ type: "acts", items: [{ l: E2("Seguir en la página del servicio", "Continue on the service's page"), v: "primary", icon: "shield", onClick: a.continuar ?? noop }] });
   if (b.estado === "expired" || b.estado === "cancelled") B.push({ type: "acts", items: [{ l: E2("Pedir una nueva", "Request a new one"), v: "primary", icon: "shield", onClick: a.continuar ?? noop }] });
   B.push({ type: "acts", items: [{ l: E2("Escribir a soporte", "Write to support"), v: "secondary", icon: "help", onClick: a.soporte ?? noop }] });
   B.push({ type: "note", tone: "ink", icon: "lock", t: E2("Lo que dice el informe se queda con el servicio de verificación: aquí no se guarda ni lo ve el equipo, solo el estado.", "What the report says stays with the verification service: it is not stored here and the team does not see it, only the status.") });
