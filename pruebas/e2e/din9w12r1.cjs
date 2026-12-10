@@ -25,9 +25,11 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
 const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
   [a.actor, a.action, a.targetKind ?? null, a.targetId ?? null, a.city ?? null, JSON.stringify(a.before ?? null), JSON.stringify(a.after ?? null), a.reason ?? null]);
 const llave = () => require('crypto').randomUUID();
-// 0337 · El umbral es fijo y la base lo exige (platform_config_fija): la prueba lo mueve con la marca de migración, en la misma sentencia.
-const UMBRAL = `insert into platform_config (key, value) select 'reparto_devolucion_firma_cents', to_jsonb($1::int) from (select set_config('tolatino.config_fija', 'migracion', true)) m
-  on conflict (key) do update set value = excluded.value`;
+// 0337 · El umbral es fijo y la base lo exige (platform_config_fija): la prueba lo mueve con la marca de migración y la quita en la MISMA sentencia
+// (set_config local dura lo que la transacción, y la prueba corre en una larga: si quedara puesta, la base dejaría pasar cualquier escritura).
+const UMBRAL = `with m as (select set_config('tolatino.config_fija', 'migracion', true)),
+  i as (insert into platform_config (key, value) select 'reparto_devolucion_firma_cents', to_jsonb($1::int) from m on conflict (key) do update set value = excluded.value returning 1)
+  select set_config('tolatino.config_fija', '', true) from i`;
 const sinUmbral = `delete from platform_config where key = 'reparto_devolucion_firma_cents'`;
 
 // Lo del viaje YA cobrado (como din9w12p2: lo capturó el repartidor que lo tenía) y su PaymentIntent capturado en el simulador.
