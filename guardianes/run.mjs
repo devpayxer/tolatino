@@ -6627,7 +6627,9 @@ const guardianes = {
       }
       // 7d · Fuera de su lugar solo se puede preguntar si El Compa está (lib/compa/hoja: lectura barata) y SIEMPRE con el camino de siempre si falla.
       if (/from "@\/lib\/compa\/hoja"/.test(t)) for (const m of t.matchAll(/\b(estadoVecino|hojaDe|opsVecino|vecinoDisponible|opVecino)\(/g))
-        if (!/^[^;]*?\.catch\(\(\) =>/.test(t.slice(m.index))) falla(G, x, 0, `${m[1]}() fuera de El Compa sin .catch(() => …): si falla, la pantalla sigue como siempre`);
+        // 10 dic (CI 48653165015): el .catch tiene que ser SUYO: la búsqueda para en el «;» o en el fin de su elemento de la lista («,» y salto de línea),
+        // para que el .catch de la línea siguiente de un Promise.all no lo cubra.
+        if (!/^(?:(?!,\s*\n)[^;])*?\.catch\(\(\) =>/.test(t.slice(m.index))) falla(G, x, 0, `${m[1]}() fuera de El Compa sin .catch(() => …): si falla, la pantalla sigue como siempre`);
       if (/hoja-ayuda/.test(t) && !/^apps\/web\/app\/\(app\)\/[a-z/]+\/\[num\]\/ayuda\/page\.tsx$/.test(x)) falla(G, x, 0, "la hoja de ayuda solo la abre la página «Ayuda con …» de una operación");
       // 7g · El copiloto: fuera de su acción (acciones-copiloto.ts), solo la ficha de Soporte y la de Colas PREGUNTAN si está (copilotoDisponible,
       // lectura barata) y siempre con .catch(() => false): apagado, al tope o con un error, la ficha es la de siempre. Responder, resolver y devolver
