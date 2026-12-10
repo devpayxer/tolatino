@@ -73,6 +73,13 @@ fi
 # ── Migraciones y semilla de pruebas (migrar.sh: cada una una sola vez; la semilla solo si cambió) ──
 bash "$RAIZ/packages/db/migrar.sh" "$RAIZ/pruebas/fakecompose.sh" x
 SEMILLA_DIR="$RAIZ/infra/pruebas/semilla" bash "$RAIZ/packages/db/migrar.sh" --semilla-pruebas "$RAIZ/pruebas/fakecompose.sh" x
+# E5 (BM) · El servidor de las pruebas entra con el rol de la app (tolatino_app: sin DDL, sin truncate, sin borrar la auditoría, con RLS), como el sandbox; las
+# pruebas preparan y miran datos con el dueño (DATABASE_URL). La clave nace aquí una vez (fuera del repo) y se le pone al rol en cada corrida (una base
+# recreada la recibe igual); DATABASE_URL_APP es la que usa servir.sh. Guardián rolesMinimoPrivilegio.
+for n in DB_APP_PASSWORD DB_LECTURA_PASSWORD; do grep -q "^$n=" "$SEC" || echo "$n=$(openssl rand -hex 24)" >> "$SEC"; done
+( set -a; . "$SEC"; set +a; bash "$RAIZ/packages/db/roles.sh" "$RAIZ/pruebas/fakecompose.sh" x )
+APP_CLAVE=$(sed -n 's/^DB_APP_PASSWORD=//p' "$SEC" | tail -1)
+sed -i '/^DATABASE_URL_APP=/d' "$SEC"; echo "DATABASE_URL_APP=postgres://tolatino_app:$APP_CLAVE@127.0.0.1:$PUERTO/tolatino" >> "$SEC"
 # 9b-1 · El Centro de ayuda (docs/ayuda → help_articles / help_chunks), como lo hace el despliegue del sandbox (infra/pruebas/deploy.sh, 3c-bis).
 # Sin esto, una base nueva no tenía ni un artículo y la ayuda, El Compa y sus pruebas (ayu7a, compa7c…) fallaban. Idempotente (sha256).
 node "$RAIZ/scripts/ayuda/indexar.mjs" | docker exec -i "$DB_CONT" psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -U tolatino -d tolatino -qAt > /dev/null

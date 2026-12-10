@@ -84,7 +84,8 @@ fi
 #   AUTH_SECRET · DATOS_SECRET (cifrado de columna op_private, 4j: perderla vuelve ilegibles las notas vivas) · BARRIDO_TOKEN (0078) ·
 #   QR_LLAVE_PRIVADA (6c: una por entorno; un QR del sandbox nunca vale en producción) · VAPID_PRIVADA (8c) · REVISION_CODIGO_* (8i: el código fijo de
 #   cada cuenta de revisión de Apple y Google; nunca en el repo ni en el chat).
-for n in AUTH_SECRET DATOS_SECRET BARRIDO_TOKEN QR_LLAVE_PRIVADA VAPID_PRIVADA \
+#   DB_APP_PASSWORD · DB_LECTURA_PASSWORD (E5, BM: la clave del rol de la app y la de lectura; 3c-roles se las pone a los roles).
+for n in AUTH_SECRET DATOS_SECRET BARRIDO_TOKEN QR_LLAVE_PRIVADA VAPID_PRIVADA DB_APP_PASSWORD DB_LECTURA_PASSWORD \
          REVISION_CODIGO_CLIENTE REVISION_CODIGO_NEGOCIO REVISION_CODIGO_REPARTIDOR REVISION_CODIGO_PUERTA; do
   secreto_nace "$ENV_FILE" "$n"
 done
@@ -171,6 +172,11 @@ fi
 tramo migraciones
 # 3c) Base de datos: migraciones pendientes, en orden, una sola vez cada una (con la app vieja sirviendo). Si una falla, se detiene aquí.
 bash "$REPO/packages/db/migrar.sh" "${COMPOSE[@]}"
+# 3c-roles) E5 (BM) · La app nueva entra con el rol de la app (tolatino_app: sin DDL, sin truncate, sin borrar la auditoría, con RLS; 0390), no como dueño.
+#     Su clave (nace en el servidor, paso 2) se le pone al rol aquí, con la app vieja sirviendo y ANTES de cambiarla: si falla, se detiene aquí y la app
+#     sigue con lo de antes (la vieja entra como tolatino). Guardián rolesMinimoPrivilegio.
+DB_APP_PASSWORD=$(grep -m1 '^DB_APP_PASSWORD=' "$ENV_FILE" | cut -d= -f2-) DB_LECTURA_PASSWORD=$(grep -m1 '^DB_LECTURA_PASSWORD=' "$ENV_FILE" | cut -d= -f2-) \
+  bash "$REPO/packages/db/roles.sh" "${COMPOSE[@]}"
 
 tramo semilla
 # 3c-semilla) Semilla del SANDBOX (decisión I: datos de ejemplo solo en pruebas). Se vuelve a aplicar si cambia. 22 nov · Si falla, se anota y la app

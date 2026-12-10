@@ -123,7 +123,7 @@ if [ "$FORZAR" = 1 ] || [ "$REINTENTAR" = 1 ] || [ "$LOCAL" != "$REMOTE" ] || [ 
   git clean -qfd
   echo "$(date -Is) actualizado a $(git rev-parse --short HEAD)" >>"$LOG"
   # Lo que deploy.sh corre o carga en el momento (lo de systemd-run va aparte y no tumba nada); el guardián sandboxSeArreglaSolo vigila la lista.
-  VALIDAR="infra/pruebas/deploy.sh infra/comun/lib.sh infra/comun/registro.sh infra/comun/sellado.sh infra/pruebas/medios.sh packages/db/migrar.sh"
+  VALIDAR="infra/pruebas/deploy.sh infra/comun/lib.sh infra/comun/registro.sh infra/comun/sellado.sh infra/pruebas/medios.sh packages/db/migrar.sh packages/db/roles.sh"
   MAL=""
   for f in $VALIDAR; do
     [ -f "$f" ] || continue

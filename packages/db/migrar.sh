@@ -31,7 +31,9 @@ COMPOSE=("$@")  # p. ej.: docker compose --env-file … -f …
 DIR="$(cd "$(dirname "$0")" && pwd)/migrations"
 psql() { "${COMPOSE[@]}" exec -T db psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -U tolatino -d tolatino -qAt "$@"; }
 # Derivados de búsqueda (vocabulario de «¿Quisiste decir…?»): se refrescan después de cualquier semilla.
-refrescar() { psql -c "do \$\$ begin if exists (select 1 from pg_proc where proname = 'refrescar_busqueda') then perform refrescar_busqueda(); end if; end \$\$;"; }
+# E5 (BM, 0390) · En la MISMA ida y vuelta, los permisos del rol de la app: tolatino_privilegios() le quita el delete en las tablas de solo inserción
+# (lo deriva de sus disparadores) y truncate/references/trigger en todas, también en las que acaba de crear una migración (guardián rolesMinimoPrivilegio).
+refrescar() { psql -c "do \$\$ begin if exists (select 1 from pg_proc where proname = 'refrescar_busqueda') then perform refrescar_busqueda(); end if; if exists (select 1 from pg_proc where proname = 'tolatino_privilegios') then perform tolatino_privilegios(); end if; end \$\$;"; }
 INICIO=$SECONDS
 # leer TABLA [PREFIJO]: nombre → huella de lo ya aplicado, en HECHAS (una sola consulta). Los nombres son de archivos (sin espacios).
 declare -A HECHAS=()

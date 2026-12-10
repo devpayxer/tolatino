@@ -85,8 +85,10 @@ cortas; lo segundo, con el guardián que impide `tolatino.acceso` fuera de `lib/
 
 - `rolesMinimoPrivilegio`: el sandbox y las pruebas sirven la app con `tolatino_app`; `migrar.sh` corre
   `tolatino_privilegios()`; ninguna migración da `bypassrls`, `superuser`, `create` en el esquema ni `truncate` al
-  rol de la app. Al revés: `pruebas/alreves/roles-base.cjs` se conecta como `tolatino_app` y comprueba que no puede
-  crear una tabla, truncar, borrar la auditoría ni apagar un disparador.
+  rol de la app (ni la hace miembro del dueño ni le pasa un objeto); `roles.sh` pone las claves sin registrarlas.
+  Al revés: `pruebas/alreves/alrevesRolesBase.cjs` (casos sembrados y, contra la base, como `tolatino_app`: no puede
+  crear una tabla, truncar, borrar la auditoría, apagar un disparador ni hacerse el dueño; sí lee, escribe filas y
+  crea las particiones por su función).
 - `rlsTablasDelicadas`: toda tabla de `packages/db/rls.json` con tanda hecha tiene `enable`+`force row level
   security` y su política en una migración; toda tabla nueva con columnas de esas clases (documentos, antecedentes,
   mensajes, tarjetas, cuentas de banco, niños) está en la lista; ningún archivo de la app consulta una tabla con RLS

@@ -58,6 +58,11 @@ fi
 tiene DATABASE_URL || { echo "✗ falta DATABASE_URL en $SEC: corre primero «bash pruebas/servir/base.sh» (crea la base local y lo anota)" >&2; exit 1; }
 # 4 dic (9w-7b) · La URL con la que arranca el servidor, con la regla de las pruebas (en un worktree: la de SU base y su puerto).
 DATABASE_URL="$(sed -n 's/^DATABASE_URL=//p' "$SEC" | tail -1)" node "$RAIZ/pruebas/lib/base-explicita.cjs" --url || exit 2
+# E5 (BM) · El servidor entra con el rol de la app (tolatino_app), como el sandbox: la URL la deja base.sh (DATABASE_URL_APP) con la clave que le puso al rol.
+# Sin ella (secretos de antes de E5) se detiene: el servidor nunca arranca como dueño de la base. Guardián rolesMinimoPrivilegio.
+tiene DATABASE_URL_APP || { echo "✗ falta DATABASE_URL_APP en $SEC: corre «bash pruebas/servir/base.sh» (pone la clave del rol de la app y la anota)" >&2; exit 1; }
+APP_URL="$(sed -n 's/^DATABASE_URL_APP=//p' "$SEC" | tail -1)"
+DATABASE_URL="$APP_URL" node "$RAIZ/pruebas/lib/base-explicita.cjs" --url || exit 2
 if ! tiene MEDIOS_KEY_ID && docker ps --format '{{.Names}}' | grep -qx "$MEDIOS_CONT"; then
   OUT=$(docker exec "$MEDIOS_CONT" /garage key create "pruebas-$(date +%s)")
   ID=$(echo "$OUT" | awk -F': *' '/Key ID/ {print $2; exit}' | tr -d '[:space:]'); SK=$(echo "$OUT" | awk -F': *' '/Secret key/ {print $2; exit}' | tr -d '[:space:]')
@@ -73,7 +78,7 @@ if [ "${SOLO:-}" != "servir" ]; then
 fi
 
 # ── El entorno del servidor: los secretos (de $SEC) + lo de cada perfil (solo direcciones locales; nada secreto) ──
-VARS=(PORT=$PUERTO MEDIOS_S3_URL=http://127.0.0.1:${PRUEBAS_S3_PUERTO:-3900} TOLATINO_ENTORNO=pruebas TOLATINO_SMS_MODO=pruebas)
+VARS=(PORT=$PUERTO DATABASE_URL="$APP_URL" MEDIOS_S3_URL=http://127.0.0.1:${PRUEBAS_S3_PUERTO:-3900} TOLATINO_ENTORNO=pruebas TOLATINO_SMS_MODO=pruebas)
 # 23 nov · Las lecturas de «Probar» (Integraciones › Proveedores) van al simulador de scripts/proveedores-sim (lo levanta prov9v); sin él, «Probar» dice «sin conexión».
 # Estas tres solo cambian A DÓNDE llama el servidor cuando hay una llave: el modo (cobro simulado, SMS de pruebas, WhatsApp simulado) lo deciden las llaves y
 # TOLATINO_SMS_MODO, no estas direcciones. PROHIBIDAS en producción (infra/comun/secretos.json; guardián proveedoresSimuladorAislado).

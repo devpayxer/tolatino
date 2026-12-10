@@ -64,7 +64,8 @@ const casos = [
   ['sandboxSeArreglaSolo', D, '  *) echo "tolatino-sync: el del commit $COMMIT no se pudo instalar (¿disco lleno?); sigue el anterior', '  *) echo "tolatino-sync: el del commit $COMMIT NO es bash válido; sigue el anterior', 'separa «no es bash válido» (1) de «no se pudo instalar»'],
   ['sandboxSeArreglaSolo', L, '  if ! err=$(bash -n "$src" 2>&1); then', '  if ! err=$(true 2>&1); then', 'bash -n primero'],
   ['sandboxSeArreglaSolo', L, '  if install -m "$modo" "$src" "$tmp" && mv -f "$tmp" "$dst"; then return 0; fi', '  if install -m "$modo" "$src" "$dst"; then return 0; fi', 'cambio atómico'],
-  ['sandboxSeArreglaSolo', S, ' infra/pruebas/medios.sh packages/db/migrar.sh"', ' infra/pruebas/medios.sh"', 'no comprueba con bash -n packages/db/migrar.sh'],
+  ['sandboxSeArreglaSolo', S, ' infra/pruebas/medios.sh packages/db/migrar.sh packages/db/roles.sh"', ' infra/pruebas/medios.sh packages/db/roles.sh"', 'no comprueba con bash -n packages/db/migrar.sh'],
+  ['sandboxSeArreglaSolo', S, ' infra/pruebas/medios.sh packages/db/migrar.sh packages/db/roles.sh"', ' infra/pruebas/medios.sh packages/db/migrar.sh"', 'no comprueba con bash -n packages/db/roles.sh'],
   ['sandboxSeArreglaSolo', S, '  elif [ -f infra/pruebas/deploy.sh ]; then', '  fi\n  if [ -f infra/pruebas/deploy.sh ]; then', 'tolatino-sync NO lo corre'],
   ['sandboxSeArreglaSolo', C, '  seccion "el sandbox se arregla solo (su tolatino-sync)"; bash pruebas/infra/sync-pruebas.test.sh || mal=1\n', '', 'no corren pruebas/infra/sync-pruebas.test.sh'],
   // 26 nov · Incidente «el sandbox no se actualiza»: un *.lock que quedó de una vuelta cortada, un fetch o un deploy.sh sin tope, una salida que no

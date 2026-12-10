@@ -30,6 +30,8 @@ instalar_si_valido() {
 secreto_receta() {
   case "$1" in
     POSTGRES_PASSWORD|MINIO_ROOT_PASSWORD|REPLICA_PASSWORD) openssl rand -hex 24 ;;
+    # E5 (BM) · Las claves de los roles de la base (0390): la app (tolatino_app) y la lectura (tolatino_lectura). Solo hex: packages/db/roles.sh las pone.
+    DB_APP_PASSWORD|DB_LECTURA_PASSWORD) openssl rand -hex 24 ;;
     AUTH_SECRET|DATOS_SECRET|BARRIDO_TOKEN|RESPALDO_LLAVE|LLAVERO_SECRET|ALERTA_TOKEN) openssl rand -hex 32 ;;
     # Llave Ed25519 que firma el QR de los boletos (6c): una por entorno; PKCS8 DER en base64.
     QR_LLAVE_PRIVADA) openssl genpkey -algorithm ed25519 -outform DER | base64 -w0 ;;

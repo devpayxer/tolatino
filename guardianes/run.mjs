@@ -34315,6 +34315,78 @@ const guardianes = {
       falla(G, F, 0, "el reintento de la subida cambió: revisa si «la misma foto» sigue teniendo dos formas (y este guardián con ella)");
   },
 
+
+  /* E5 (BM, 10 dic) · rolesMinimoPrivilegio: cada servicio entra a la base con su rol y el de la app no es el dueño. La 0390 crea tolatino_app (filas sí;
+     DDL, truncate, references, trigger y borrar en las tablas de solo inserción no; sin bypassrls ni superusuario), tolatino_lectura (solo select) y
+     tolatino_monitor (pg_monitor). Lo que la app hace en marcha y necesita ser dueño (particiones de app_events, refrescar la búsqueda) va por funciones
+     security definer. tolatino_privilegios() vuelve a quitar lo que no toca en las tablas que cree cualquier migración: migrar.sh la llama en su refresco.
+     El sandbox (compose + deploy.sh: roles.sh después de migrar.sh y antes de recrear la app) y el servidor de las pruebas (base.sh + servir.sh) entran como
+     tolatino_app. Ninguna migración le devuelve al rol de la app (ni a la lectura) un poder de dueño. Al revés: pruebas/alreves/alrevesRolesBase.cjs, que
+     también prueba contra la base que el rol de verdad no puede. Producción (compose-app, pg_hba, la réplica) es de E6: docs/diseno/plan/base-acceso.md. */
+  rolesMinimoPrivilegio() {
+    const G = "rolesMinimoPrivilegio", MD = "packages/db/migrations", M0 = `${MD}/0390_roles_minimo_privilegio.sql`, MI = "packages/db/migrar.sh", RO = "packages/db/roles.sh",
+      Y = "infra/pruebas/docker-compose.yml", D = "infra/pruebas/deploy.sh", B = "pruebas/servir/base.sh", S = "pruebas/servir/servir.sh";
+    for (const f of [M0, MI, RO, Y, D, B, S]) if (!existsSync(f)) return falla(G, f, 0, "falta (roles de la base por servicio, E5)");
+    const sinSql = (f) => readFileSync(f, "utf8").replace(/--.*$/gm, "");
+    const sinSh = (f) => readFileSync(f, "utf8").split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+    const m0 = sinSql(M0).toLowerCase();
+    for (const [re, msg] of [
+      [/create role tolatino_app\b/, "crea el rol de la app (tolatino_app)"],
+      [/alter role tolatino_app[^;]*\bnosuperuser\b[^;]*\bnocreatedb\b[^;]*\bnocreaterole\b[^;]*\bnoreplication\b[^;]*\bnobypassrls\b/, "tolatino_app es nosuperuser nocreatedb nocreaterole noreplication nobypassrls (RLS le aplica)"],
+      [/alter role tolatino_lectura[^;]*\bnosuperuser\b[^;]*\bnobypassrls\b/, "tolatino_lectura es nosuperuser y nobypassrls"],
+      [/revoke create on schema public from public/, "nadie más que el dueño crea en el esquema public"],
+      [/revoke all on database %i from public/, "la base no se abre a public (solo los roles que se nombran)"],
+      [/grant select, insert, update, delete on all tables in schema public to tolatino_app/, "la app lee y escribe filas (select, insert, update, delete), nada más"],
+      [/grant select on all tables in schema public to tolatino_lectura/, "la lectura solo select"],
+      [/alter default privileges (for role tolatino )?in schema public grant select, insert, update, delete on tables to tolatino_app/, "lo que cree una migración nace con los mismos permisos (default privileges)"],
+      [/create or replace function tolatino_privilegios\(\)/, "tolatino_privilegios() (quita truncate/references/trigger y el delete de las tablas de solo inserción) existe"],
+      [/revoke truncate, references, trigger on/, "tolatino_privilegios() quita truncate, references y trigger"],
+      [/revoke delete on[\s\S]*from tolatino_app/, "tolatino_privilegios() quita el delete en las tablas de solo inserción"],
+      [/raise\\s\+exception/, "las tablas de solo inserción se reconocen por su disparador BEFORE DELETE que solo lanza la excepción"],
+      [/select tolatino_privilegios\(\);/, "la 0390 aplica tolatino_privilegios() al terminar"],
+    ]) if (!re.test(m0)) falla(G, M0, 0, msg);
+    for (const fn of ["app_events_mes\\(date\\)", "app_events_al_dia\\(\\)", "refrescar_busqueda\\(\\)"])
+      if (!new RegExp(`alter function ${fn}[^;]*security definer[^;]*set search_path = public, pg_temp`).test(m0)) falla(G, M0, 0, `${fn.replace(/\\/g, "")} corre como su dueño (security definer, search_path fijo): la app no es dueña y la necesita en marcha`);
+    // Ninguna migración le devuelve al rol de la app (ni a la lectura ni al monitor) un poder de dueño.
+    const ROL = "tolatino_(?:app|lectura|monitor)";
+    for (const x of readdirSync(MD).filter((y) => y.endsWith(".sql")).sort()) {
+      const f = `${MD}/${x}`, t = sinSql(f).toLowerCase();
+      if (!t.includes("tolatino_")) continue;
+      const mal = [
+        [new RegExp(`alter role ${ROL}\\b[^;]*\\b(?<!no)(superuser|bypassrls|createrole|createdb|replication)\\b`), "le da superusuario, bypassrls, createrole, createdb o replication"],
+        [new RegExp(`grant[^;]*\\b(create|all|all privileges)\\b[^;]* on (schema|database)\\b[^;]* to [^;]*\\b${ROL}\\b`), "le da create (o all) en el esquema o la base: DDL"],
+        [new RegExp(`grant[^;]*\\b(truncate|references|trigger|all|all privileges)\\b[^;]* on [^;]* to [^;]*\\b${ROL}\\b`), "le da truncate, references, trigger o all en una tabla"],
+        [new RegExp(`grant (tolatino|pg_write_all_data|pg_read_server_files|pg_write_server_files|pg_execute_server_program|pg_signal_backend)\\b[^;]* to [^;]*\\b${ROL}\\b`), "lo hace miembro del dueño o de un rol de sistema con poder"],
+        [new RegExp(`alter (table|view|function|materialized view|sequence|schema)\\b[^;]* owner to ${ROL}\\b`), "le pasa la propiedad de un objeto (el dueño hace DDL)"],
+        [new RegExp(`grant[^;]*\\b(insert|update|delete)\\b[^;]* to [^;]*\\btolatino_(?:lectura|monitor)\\b`), "le da escritura a la lectura o al monitor"],
+      ];
+      for (const [re, msg] of mal) { const k = t.search(re); if (k >= 0) falla(G, f, t.slice(0, k).split("\n").length, `una migración ${msg} a un rol de servicio: el de la app nunca es dueño (BM)`); }
+    }
+    // migrar.sh: en la misma ida y vuelta del refresco, los permisos de lo que acaba de crear una migración.
+    const mi = sinSh(MI);
+    const rf = (/\nrefrescar\(\) \{([^\n]*)\}/.exec(mi) ?? [])[1] ?? "";
+    if (!/perform tolatino_privilegios\(\)/.test(rf)) falla(G, MI, 0, "migrar.sh no llama tolatino_privilegios() en su refresco: una tabla nueva de solo inserción quedaría borrable por la app");
+    if ((mi.match(/\n\s*(t=\$SECONDS; )?refrescar\n/g) ?? []).length < 2) falla(G, MI, 0, "migrar.sh refresca (y pone los permisos) después de las migraciones y después de la semilla de pruebas");
+    // roles.sh: la clave va por la entrada de psql, sin registro, sin imprimirse.
+    const ro = sinSh(RO);
+    if (!/set log_statement = none;/.test(ro) || !/\| psql >\/dev\/null/.test(ro)) falla(G, RO, 0, "roles.sh manda la clave por la entrada de psql, sin registrar la orden (log_statement = none) y sin imprimir lo que contesta");
+    if (/\becho\b[^\n]*\$(DB_APP_PASSWORD|DB_LECTURA_PASSWORD|DB_MONITOR_PASSWORD|v)\b/.test(ro) || /psql -c "[^"]*password/.test(ro)) falla(G, RO, 0, "roles.sh imprime una clave o la pone en la línea de órdenes");
+    if (!/\^\[0-9a-f\]\{32,128\}\$/.test(ro)) falla(G, RO, 0, "roles.sh solo acepta claves hex (nada que escapar dentro del SQL)");
+    // El sandbox: la app entra como tolatino_app; deploy.sh le pone la clave después de migrar y antes de recrear la app.
+    const y = readFileSync(Y, "utf8");
+    if (!/\n {6}DATABASE_URL: postgres:\/\/tolatino_app:\$\{DB_APP_PASSWORD\}@db:5432\/tolatino\n/.test(y)) falla(G, Y, 0, "la app del sandbox entra con DATABASE_URL de tolatino_app (no como dueño de la base)");
+    { const k = y.search(/postgres:\/\/tolatino:/); if (k >= 0) falla(G, Y, y.slice(0, k).split("\n").length, "un servicio del sandbox entra como el dueño de la base (tolatino): cada servicio con su rol"); }
+    const d = sinSh(D), iMig = d.indexOf('bash "$REPO/packages/db/migrar.sh" "${COMPOSE[@]}"'), iRol = d.search(/\n\s*bash "\$REPO\/packages\/db\/roles\.sh" "\$\{COMPOSE\[@\]\}"/), iUp = d.indexOf('"${COMPOSE[@]}" up -d --remove-orphans');
+    if (iMig < 0 || iRol < 0 || iUp < 0 || !(iMig < iRol && iRol < iUp)) falla(G, D, 0, "deploy.sh corre packages/db/roles.sh después de migrar.sh y ANTES de recrear la app (si falla, la app vieja sigue)");
+    if (!/for n in [^\n]*\bDB_APP_PASSWORD\b/.test(d)) falla(G, D, 0, "deploy.sh hace nacer DB_APP_PASSWORD en el servidor (secreto_nace)");
+    if (!/DB_APP_PASSWORD\|DB_LECTURA_PASSWORD\) openssl rand -hex 24 ;;/.test(readFileSync("infra/comun/lib.sh", "utf8"))) falla(G, "infra/comun/lib.sh", 0, "falta la receta (hex) de DB_APP_PASSWORD y DB_LECTURA_PASSWORD");
+    // El servidor de las pruebas: base.sh le pone la clave al rol y anota DATABASE_URL_APP; servir.sh arranca con ella y nunca como dueño.
+    const b = sinSh(B);
+    if (!/bash "\$RAIZ\/packages\/db\/roles\.sh" "\$RAIZ\/pruebas\/fakecompose\.sh" x/.test(b) || !/echo "DATABASE_URL_APP=postgres:\/\/tolatino_app:\$APP_CLAVE@127\.0\.0\.1:\$PUERTO\/tolatino"/.test(b)) falla(G, B, 0, "base.sh le pone la clave al rol de la app (roles.sh) y anota DATABASE_URL_APP con tolatino_app");
+    const s = sinSh(S);
+    if (!/tiene DATABASE_URL_APP \|\| \{[^\n]*exit 1; \}/.test(s)) falla(G, S, 0, "servir.sh se detiene sin DATABASE_URL_APP (nunca arranca el servidor como dueño de la base)");
+    if (!/\nVARS=\(PORT=\$PUERTO DATABASE_URL="\$APP_URL" /.test(s) || !/\nAPP_URL="\$\(sed -n 's\/\^DATABASE_URL_APP=\/\/p' "\$SEC" \| tail -1\)"\n/.test(s)) falla(G, S, 0, "el servidor de las pruebas arranca con DATABASE_URL = DATABASE_URL_APP (tolatino_app), como el sandbox");
+  },
 };
 
 /* 4 dic · `node --check` de cada archivo de la lista, de 4 en 4 en un solo proceso auxiliar (la pasada pide el resultado ya hecho, no una promesa). Devuelve

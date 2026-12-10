@@ -16,7 +16,9 @@ services:
       # 3 dic · Paquete 8-0: la dirección pública del sandbox (enlaces de los correos, SMS, El Compa, códigos). Siempre https y el dominio, nunca la IP
       # (guardián origenHttps). Las cookies salen Secure porque nginx (443) le dice a la app X-Forwarded-Proto: https (lib/cookie-segura.ts).
       TOLATINO_URL: ${TOLATINO_URL:-https://pruebas.tolatino.com}
-      DATABASE_URL: postgres://tolatino:${POSTGRES_PASSWORD}@db:5432/tolatino
+      # E5 (BM) · El rol de la app (tolatino_app, 0390): filas sí; DDL, truncate y borrar la auditoría no; RLS en las tablas delicadas. Nunca el dueño
+      # (tolatino, el de las migraciones). La clave nace en el servidor (deploy.sh) y packages/db/roles.sh se la pone al rol antes de cambiar la app.
+      DATABASE_URL: postgres://tolatino_app:${DB_APP_PASSWORD}@db:5432/tolatino
       # 9g · La base de análisis (réplica de lectura): vacía en el sandbox, Analítica lee de la misma base (lib/db-analisis.ts).
       DATABASE_URL_ANALISIS: ${DATABASE_URL_ANALISIS:-}
       AUTH_SECRET: ${AUTH_SECRET}
