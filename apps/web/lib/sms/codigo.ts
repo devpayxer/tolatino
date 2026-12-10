@@ -7,7 +7,7 @@ import { enviarSms, type EstadoSms } from "./index";
    reconoce para llenar el código solo (WebOTP / iOS: «@dominio #código»; no se edita). Sale por el único camino de los SMS (reintentos mientras el
    código no venza; el texto viaja cifrado). */
 const BASE = () => (process.env.TOLATINO_URL || "https://pruebas.tolatino.com").replace(/\/$/, "");
-export async function smsCodigo(tel: string, codigo: string, minutos: number, lang: "es" | "en"): Promise<{ id: string; estado: EstadoSms } | null> {
+export async function smsCodigo(tel: string, codigo: string, minutos: number, lang: "es" | "en"): Promise<{ id: string | null; estado: EstadoSms } | null> {
   const r = (await db().query<{ body: { es: string; en: string }; lang: string | null; city: string | null }>(
     `select t.body, (select u.lang from users u where u.phone = $1 and u.status not in ('deleted', 'merged') limit 1) as lang,
             (select u.home_city_id from users u where u.phone = $1 and u.status not in ('deleted', 'merged') limit 1) as city

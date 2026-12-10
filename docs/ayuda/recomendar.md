@@ -22,11 +22,12 @@ negocio diga que sí. Te avisamos cuando publique.
 | Es suyo | «Si es tuyo, publícalo tú mismo» y **Publica tu negocio** | Publicarlo. |
 | Muchas en un día (20) | «Ya mandaste muchas recomendaciones hoy. Prueba mañana.» | Esperar. |
 | Decirle que fuiste tú (apagado) | El mensaje dice «un vecino te recomendó» | — |
+| Por ahora To'Latino no manda mensajes de texto de promoción | La pantalla no promete el SMS: «Si lo dejas, solo lo ve el equipo de To'Latino». Al negocio no le llega un texto | — |
 
 ## Preguntas frecuentes
 **¿Le dan mi número al negocio?** No. Si lo dejas encendido, solo sabe tu nombre corto (p. ej. «Rosa M.»).
 
-**¿Le escriben muchas veces?** No: un solo mensaje, y solo si dejaste su teléfono.
+**¿Le escriben muchas veces?** No: un solo mensaje, y solo si dejaste su teléfono. Mientras To'Latino no mande textos de promoción, no se le escribe por SMS (más en «Mensajes de texto de promoción»).
 
 **¿Cuándo sale el negocio?** Cuando el negocio publique y lo revisemos. Te avisamos.
 
@@ -51,10 +52,11 @@ text it once on your behalf so it can list for free. Nothing is published unless
 | It is theirs | "If it is yours, list it yourself" and **List your business** | List it. |
 | Many in one day (20) | "You already sent many recommendations today. Try tomorrow." | Wait. |
 | Telling it that it was you (off) | The message says "a neighbor recommended you" | — |
+| For now To'Latino does not send promotional texts | The screen does not promise the text: "If you leave it, only the To'Latino team sees it". The business gets no text | — |
 
 ### FAQ
 **Do they give my number to the business?** No. If you leave it on, it only knows your short name (e.g. "Rosa M.").
 
-**Do they text it many times?** No: a single message, and only if you left its phone number.
+**Do they text it many times?** No: a single message, and only if you left its phone number. While To'Latino does not send promotional texts, it is not texted (more in "Promotional text messages").
 
 **When does the business appear?** When the business publishes and we review it. We notify you.

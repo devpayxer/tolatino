@@ -81,11 +81,12 @@ const VARS = { ultimos: '0123', enlace: 'https://pruebas.tolatino.com/soporte', 
         const [tituloT, cuerpoT] = sql(`select (title->>'${l}') || '¦' || (body->>'${l}') from notif_templates where key = '${k}'`).split('¦');
         const [t, cuerpo, st] = sql(`select title || '¦' || body || '¦' || sms_status from notifications where user_id = '${p.id}' and tpl = '${k}' order by id desc limit 1`).split('¦');
         if (t !== llenar(tituloT, VARS).slice(0, 120) || cuerpo !== llenar(cuerpoT, VARS).slice(0, 480)) malas.push(`${k}: «${cuerpo}»`);
-        const conSms = sql(`select sms_mode <> 'nunca' from notif_templates where key = '${k}'`) === 't';
-        if (conSms !== (st === 'pruebas')) malas.push(`${k}: SMS ${st}`);
+        // 10 dic (0320) · Con «SMS de promoción» apagado (de fábrica), el SMS de una plantilla de promoción (rec_negocio, pro_d20, pro_ultimo) no sale: «sin_promo».
+        const [conSms, promo] = sql(`select (sms_mode <> 'nunca')::text || '|' || (sms_promo and cfg_int('sms_promociones') = 0)::text from notif_templates where key = '${k}'`).split('|').map((x) => x === 'true');
+        if (promo ? st !== 'sin_promo' : conSms !== (st === 'pruebas')) malas.push(`${k}: SMS ${st}`);
       }
-      ok(!malas.length, `cada aviso dice su título y su texto en ${l === 'es' ? 'español' : 'inglés'} con sus datos, y lleva SMS solo si la plantilla lo lleva${malas.length ? ' — ' + malas.slice(0, 3).join(' · ') : ''}`);
-      const conSms = Number(sql(`select count(*) from notif_templates where key = any('{${NUEVAS.join(',')}}') and sms_mode <> 'nunca'`));
+      ok(!malas.length, `cada aviso dice su título y su texto en ${l === 'es' ? 'español' : 'inglés'} con sus datos, y lleva SMS solo si la plantilla lo lleva (y no es de promoción con el interruptor apagado)${malas.length ? ' — ' + malas.slice(0, 3).join(' · ') : ''}`);
+      const conSms = Number(sql(`select count(*) from notif_templates where key = any('{${NUEVAS.join(',')}}') and sms_mode <> 'nunca' and not (sms_promo and cfg_int('sms_promociones') = 0)`));
       ok(await espera(() => sql(`select count(*) from notifications n join sms_outbox s on s.id = n.sms_id where n.user_id = '${p.id}' and s.status = 'entregado' and s.provider = 'sim' and s.origin_kind = 'aviso'`) === String(conSms)),
         `los ${conSms} SMS salieron por el único camino y el simulador los entregó (sms_outbox · entregado)`);
     }

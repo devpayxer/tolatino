@@ -30,7 +30,7 @@ export async function datosNotif(s: Staff, tab: "tpl" | "log" | "rules" | "mail"
   const [k, T, L, M, K] = await Promise.all([
     db().query<{ hoy: number; sms: number; pruebas: number; frenados: number; fallos: number; leidos: number; push: number; ahorrados: number }>(
       `select count(*)::int as hoy, count(*) filter (where n.sms_status = 'enviado')::int as sms, count(*) filter (where n.sms_status in ('pruebas', 'pendiente'))::int as pruebas,
-              count(*) filter (where n.sms_status in ('apagado', 'silencio', 'baja'))::int as frenados, count(*) filter (where n.sms_status in ('fallo', 'sin_proveedor'))::int as fallos,
+              count(*) filter (where n.sms_status in ('apagado', 'silencio', 'baja', 'sin_promo'))::int as frenados, count(*) filter (where n.sms_status in ('fallo', 'sin_proveedor'))::int as fallos,
               count(*) filter (where n.read_at is not null)::int as leidos,
               count(*) filter (where n.push_status in ('enviado', 'pruebas'))::int as push, count(*) filter (where n.sms_status = 'ahorrado')::int as ahorrados
          from notifications n where n.created_at > now() - interval '1 day' and ${CIUD}`, [s.cities]),

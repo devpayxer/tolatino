@@ -228,6 +228,16 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
       {
         const SEM = sql(`select id from businesses where owner_user_id is null and status = 'active' and city_id = 'hzl' and phone is not null order by id limit 1`);
         const ya = sql(`select count(*) from audit_entries where action = 'negocio.invitar_reclamar' and target_id = '${SEM}' and at > now() - interval '30 days'`) !== '0';
+        // 10 dic (0320) · La invitación es un SMS de promoción: con «SMS de promoción» apagado (de fábrica) la acción lo dice y no anota nada; encendido, sale.
+        const INT0 = sql(`select coalesce((select value::text from platform_config where key = 'sms_promociones'), '-')`);
+        sql(`delete from platform_config where key = 'sms_promociones'`);
+        const sp0 = sql(`select coalesce(max(id), 0) from audit_entries`);
+        await a.goto(B + `/admin/negocios/${SEM}`); await clic(a.getByText('Invitar a reclamar', { exact: true }));
+        await confirmar(a, 'Semilla de la apertura', 'Enviar el SMS');
+        ok(await contiene(a, 'Los SMS de promoción están apagados'), '«Invitar a reclamar» con los SMS de promoción apagados: lo dice y no sale');
+        ok(sql(`select count(*) from audit_entries where id > ${sp0} and action = 'negocio.invitar_reclamar' and target_id = '${SEM}'`) === '0', 'y no anota la invitación (no gasta los 30 días)');
+        sql(`insert into platform_config (key, value, note, updated_by) values ('sms_promociones', '1'::jsonb, 'adm9n3', 'adm9n3') on conflict (key) do update set value = excluded.value`);
+        try {
         const s0 = sql(`select coalesce(max(id), 0) from audit_entries`);
         await a.goto(B + `/admin/negocios/${SEM}`); await clic(a.getByText('Invitar a reclamar', { exact: true }));
         await confirmar(a, 'Semilla de la apertura', 'Enviar el SMS');
@@ -239,6 +249,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
           await confirmar(a, 'Semilla de la apertura', 'Enviar el SMS');
           ok(await contiene(a, 'Ya se le invitó en los últimos 30 días'), 'la segunda vez el mismo mes no sale');
         }
+        } finally { if (INT0 === '-') sql(`delete from platform_config where key = 'sms_promociones'`); else sql(`update platform_config set value = '${INT0}'::jsonb where key = 'sms_promociones'`); }
       }
       // 9n-7 · «Destacar» desde el 360° = Crecimiento › Destacados › Fijar (se retira al final: nada se borra).
       sql(`update featured set retired_at = now(), retired_by = '${AU}', retired_reason = 'adm9n3 antes' where business_id = '${NEGM}' and retired_at is null`);

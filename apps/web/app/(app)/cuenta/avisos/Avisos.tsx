@@ -25,7 +25,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 const hora12 = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 type P = Awaited<ReturnType<typeof avisosDe>>;
 const fecha = (iso: string, es: boolean) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)).replace(/\./g, "").toUpperCase();
-export function Avisos({ p, es, yo, horaResumen, horaRecordatorio, horarioEquipo = null, disp = [], alertas = [], mesas = [] }: { alertas?: Alerta[]; mesas?: MesaEsperada[]; p: P; es: boolean; yo: Yo; horaResumen: number; horaRecordatorio: number; horarioEquipo?: string | null; disp?: Dispositivo[] }) {
+export function Avisos({ p, es, yo, horaResumen, horaRecordatorio, horarioEquipo = null, disp = [], alertas = [], mesas = [], smsPromo = false }: { alertas?: Alerta[]; mesas?: MesaEsperada[]; p: P; es: boolean; yo: Yo; horaResumen: number; horaRecordatorio: number; horarioEquipo?: string | null; disp?: Dispositivo[]; smsPromo?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const ui = useCuentaUi(), router = useRouter();
   const [v, setV] = useState(p);
@@ -59,7 +59,9 @@ export function Avisos({ p, es, yo, horaResumen, horaRecordatorio, horarioEquipo
     [E2("NEGOCIOS QUE GUARDAS", "SAVED BUSINESSES"), [["hoy", E2("Lo que traen hoy", "What they have today"), E2("SUS NOVEDADES", "THEIR UPDATES")], ["of", E2("Ofertas", "Deals"), E2("MÁXIMO 1 AL DÍA", "AT MOST 1 A DAY")]]],
     [E2("CORREO", "EMAIL"), [["mailR", E2("Recibos", "Receipts"), E2("DE CADA PEDIDO Y RESERVACIÓN", "FOR EVERY ORDER AND BOOKING")], ["mailW", E2("Resumen semanal del barrio", "Weekly neighborhood digest"), E2("LOS LUNES", "MONDAYS")]]],
     // 9h · Las campañas de Crecimiento: solo a quien lo enciende (apagado de fábrica), nunca de noche y con tope por semana.
-    [E2("DE TO'LATINO", "FROM TO'LATINO"), [["mkt", E2("Novedades de To'Latino", "To'Latino updates"), E2("APAGADO DE FÁBRICA · NUNCA DE NOCHE · CON TOPE POR SEMANA", "OFF BY DEFAULT · NEVER AT NIGHT · WEEKLY LIMIT")]]],
+    // 10 dic · Con «SMS de promoción» apagado en Configuración (sms_promociones, de fábrica), las Novedades no llegan por SMS: la fila lo dice (lo corta lib/sms).
+    [E2("DE TO'LATINO", "FROM TO'LATINO"), [["mkt", E2("Novedades de To'Latino", "To'Latino updates"), smsPromo ? E2("APAGADO DE FÁBRICA · NUNCA DE NOCHE · CON TOPE POR SEMANA", "OFF BY DEFAULT · NEVER AT NIGHT · WEEKLY LIMIT")
+      : E2("APAGADO DE FÁBRICA · SIN SMS · NUNCA DE NOCHE · CON TOPE POR SEMANA", "OFF BY DEFAULT · NO TEXTS · NEVER AT NIGHT · WEEKLY LIMIT")]]],
   ];
   const B: Bloque[] = [{ type: "sec", t: E2("EN ESTE TELÉFONO", "ON THIS PHONE"), fs: "14px", mt: "4px" }];
   if (est === "no_disponible") B.push({ type: "note", tone: "warn", ic: "bell", t: E2("Los avisos al teléfono no están disponibles aquí", "Phone notifications are not available here"), s: sinPush() });

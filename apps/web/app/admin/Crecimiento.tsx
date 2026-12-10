@@ -25,7 +25,7 @@ export type DatosCrec = {
   puede: { editar: boolean; aprobar: boolean; todas: boolean }; ver: string | null;
   seed: { recs: { id: string; nombre: string; cat: string | null; donde: string | null; at: string }[]; seeds: { id: string; nombre: string; cat: string | null; estado: string; at: string }[]; sinOferta: { q: string; cat: string | null; n: number }[] } | null;
   promo: PromotorAdm[] | null;
-  camp: { filas: CampanaAdm[]; mas: string | null } | null;
+  camp: { filas: CampanaAdm[]; mas: string | null; smsPromo?: boolean } | null;
   feat: { lista: DestacadoAdm[]; hoy: { id: string; nombre: string; abierto: boolean; suyo?: boolean }[]; tope: number; dias: number; fijados: number;
     /* 9t · Destacados de Eventos (featured 'eventos', 0183): los fijados de la ciudad, lo que sale hoy arriba de Eventos, el tope y las fechas de fábrica. */
     ev: { lista: DestacadoEvtAdm[]; hoy: { id: string; titulo: string; cuando: string }[]; tope: number; fijados: number; hoyCiudad: string; hastaDef: string } } | null;
@@ -176,6 +176,8 @@ function Campanas({ d, tr: E2, cuando, setConf, ir, nombreCiudad, l }: { d: Dato
       ] : []),
       { type: "note" as const, tone: "ok" as const, icon: "users", t: n === null ? E2("Contando…", "Counting…") : E2(`Llega a ${n} ${n === 1 ? "persona" : "personas"} que encendieron Novedades.`, `It reaches ${n} ${n === 1 ? "person" : "people"} who turned on Updates.`) },
       { type: "chips" as const, k: E2("CANAL", "CHANNEL"), items: CANALES.map((c) => ({ l: CANAL(E2)[c], v: f.canal === c ? "selected" : "filter", onClick: () => set({ canal: c }) })) },
+      // 10 dic · «SMS de promoción» apagado (Configuración › Avisos y canales; lo corta lib/sms): la campaña por SMS solo queda en la campana.
+      ...(sms && !C.smsPromo ? [{ type: "note" as const, tone: "warn" as const, icon: "phone", t: E2("Los SMS de promoción están apagados en Sistema › Configuración › Avisos y canales: esta campaña no sale como SMS, solo queda en la campana de cada persona. Para que salga por teléfono, elige Push.", "Promotional texts are off in System › Configuration › Notifications and channels: this campaign does not go out by text, it only stays in each person's bell. To reach their phone, choose Push.") }] : []),
       { type: "field" as const, k: E2("TÍTULO EN ESPAÑOL", "TITLE IN SPANISH"), val: f.tituloEs, onChange: (v: string) => set({ tituloEs: v }), max: 60, count: `${f.tituloEs.length}/60` },
       { type: "field" as const, k: E2("TÍTULO EN INGLÉS", "TITLE IN ENGLISH"), val: f.tituloEn, onChange: (v: string) => set({ tituloEn: v }), max: 60, count: `${f.tituloEn.length}/60` },
       { type: "field" as const, k: E2("TEXTO EN ESPAÑOL", "TEXT IN SPANISH"), val: f.textoEs, onChange: (v: string) => set({ textoEs: v }), area: true, rows: 3, max: maxT, count: `${f.textoEs.length}/${maxT}` },

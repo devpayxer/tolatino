@@ -95,6 +95,8 @@ export async function invitarReclamar(id: string, motivo: string): Promise<ResAd
     if (x?.owner) return E2("Este negocio ya tiene dueño.", "This business already has an owner.");
     const tel = normalizarTelefono(x?.phone ?? "");
     if (!tel) return E2("Este negocio no tiene un teléfono de EE. UU. en su página.", "This business has no US phone number on its page.");
+    // 10 dic · La invitación es un SMS de promoción (0320): con «SMS de promoción» apagado no saldría (lo corta lib/sms). Se dice antes de anotarla.
+    if ((await c.query<{ v: boolean }>(`select sms_promo_cortado('reclamar_invita') as v`)).rows[0]?.v !== false) return E2("Los SMS de promoción están apagados (Sistema › Configuración › Avisos y canales): la invitación no saldría. No se anotó nada.", "Promotional texts are off (System › Configuration › Notifications and channels): the invitation would not go out. Nothing was recorded.");
     if ((await c.query(`select 1 from audit_entries where action = 'negocio.invitar_reclamar' and target_id = $1 and at > now() - interval '30 days'`, [b.id])).rowCount) return E2("Ya se le invitó en los últimos 30 días.", "They were already invited in the last 30 days.");
     await auditar(c, { actor: s.id, action: "negocio.invitar_reclamar", targetKind: "business", targetId: b.id, city: b.city_id, after: { sms: `…${tel.slice(-4)}` }, reason: m });
     envio = { tel, nombre: b.name, ciudad: b.city_id };

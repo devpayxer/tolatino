@@ -16,6 +16,8 @@ const { Icon, Button, Chip, OrderTracker } = UI as unknown as Record<N, Componen
 export type VistaRec = {
   lang: "es" | "en"; ciudad: { id: string; n: string }; cat: string | null; q: string;
   cats: { id: string; l: string }[]; yo: { nombre: string; primero: string } | null;
+  /* 10 dic · ¿Sale el SMS al negocio? (Configuración › Avisos y canales › «SMS de promoción»; apagado de fábrica: lo corta lib/sms). Apagado, la pantalla no lo promete. */
+  sms?: boolean;
 };
 type F = { name: string; cat: string | null; where: string; casa: boolean; con: string; know: string | null; why: string; show: boolean };
 const F0: F = { name: "", cat: null, where: "", casa: false, con: "", know: null, why: "", show: true };
@@ -91,7 +93,8 @@ export function Recomendar({ v }: { v: VistaRec }) {
     `Hi, ${quien} recommended ${nm} on To'Latino${f.why.trim() ? `: "${f.why.trim()}"` : "."} Listing is free: tolatino.com/publica`);
   const how = [
     E2(`Lo buscamos y revisamos que exista y esté en ${city}.`, `We look it up and check it exists and is in ${city}.`),
-    E2("Si dejaste su teléfono, le mandamos un SMS de tu parte, una sola vez. Publicar es gratis para el negocio.", "If you left their phone, we text them once on your behalf. Listing is free for the business."),
+    v.sms ? E2("Si dejaste su teléfono, le mandamos un SMS de tu parte, una sola vez. Publicar es gratis para el negocio.", "If you left their phone, we text them once on your behalf. Listing is free for the business.")
+      : E2("Si dejaste su teléfono, solo lo ve el equipo de To'Latino. Publicar es gratis para el negocio.", "If you left their phone, only the To'Latino team sees it. Listing is free for the business."),
     E2("Nada se publica sin que el negocio diga que sí. Te avisamos cuando publique.", "Nothing goes live until the business says yes. We tell you when it does."),
   ];
   const catL = (id: string | null) => v.cats.find((c) => c.id === id)?.l ?? "—";
@@ -164,7 +167,7 @@ export function Recomendar({ v }: { v: VistaRec }) {
               <div data-screen-label="Recomendar · contacto" style={{ ...caja, gap: 10 }}>
                 <span style={K}>{E2("SU TELÉFONO O INSTAGRAM · OPCIONAL", "THEIR PHONE OR INSTAGRAM · OPTIONAL")}</span>
                 <input value={f.con} onChange={(e) => up({ con: e.target.value.slice(0, 60) })} placeholder={E2("(570) 555-0100 o @negocio", "(570) 555-0100 or @business")} aria-label={E2("Teléfono o Instagram del negocio", "Business phone or Instagram")} style={entrada} />
-                <span style={{ font: "500 12.5px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2("Si lo dejas, le mandamos un SMS de tu parte, una sola vez. Nunca lo mostramos.", "If you leave it, we text them once on your behalf. We never show it.")}</span>
+                <span style={{ font: "500 12.5px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{v.sms ? E2("Si lo dejas, le mandamos un SMS de tu parte, una sola vez. Nunca lo mostramos.", "If you leave it, we text them once on your behalf. We never show it.") : E2("Si lo dejas, solo lo ve el equipo de To'Latino. Nunca lo mostramos.", "If you leave it, only the To'Latino team sees it. We never show it.")}</span>
               </div>
 
               <div data-screen-label="Recomendar · tú" style={{ ...caja, gap: 14 }}>
@@ -186,7 +189,8 @@ export function Recomendar({ v }: { v: VistaRec }) {
                 <div role="switch" aria-checked={f.show} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); up({ show: !f.show }); } }} onClick={() => up({ show: !f.show })} style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
                   <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
                     <span style={{ font: "700 13.5px Manrope,sans-serif" }}>{E2("Decirle que fuiste tú", "Tell them it was you")}</span>
-                    <span style={{ font: "500 12px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{f.show ? E2(`El mensaje dice «${who} te recomendó».`, `The message says "${who} recommended you".`) : E2("El mensaje dice «un vecino te recomendó».", "The message says \"a neighbor recommended you\".")}</span>
+                    <span style={{ font: "500 12px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{v.sms ? (f.show ? E2(`El mensaje dice «${who} te recomendó».`, `The message says "${who} recommended you".`) : E2("El mensaje dice «un vecino te recomendó».", "The message says \"a neighbor recommended you\"."))
+                      : f.show ? E2(`Si le escribimos, le decimos «${who} te recomendó».`, `If we write to them, we say "${who} recommended you".`) : E2("Si le escribimos, le decimos «un vecino te recomendó».", "If we write to them, we say \"a neighbor recommended you\".")}</span>
                   </span>
                   <Interruptor on={f.show} />
                 </div>
@@ -210,7 +214,7 @@ export function Recomendar({ v }: { v: VistaRec }) {
               <div style={{ padding: "16px 18px", borderRadius: 18, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.07)" }}>
                 <OrderTracker steps={[
                   { label: E2("Enviada", "Sent"), time: sent.at, state: "done" },
-                  { label: sent.con ? E2("Le escribimos al negocio", "We text the business") : E2("Lo buscamos nosotros", "We look it up"), time: E2("Hoy", "Today"), state: "current" },
+                  { label: sent.con && v.sms ? E2("Le escribimos al negocio", "We text the business") : E2("Lo buscamos nosotros", "We look it up"), time: E2("Hoy", "Today"), state: "current" },
                   { label: E2("Publicó en To'Latino", "Joined To'Latino"), time: "", state: "next" },
                 ]} />
               </div>
@@ -233,11 +237,11 @@ export function Recomendar({ v }: { v: VistaRec }) {
         {D ? (
           <div style={{ alignSelf: "stretch" }}>
             <div style={{ position: "sticky", top: 172, display: "flex", flexDirection: "column", gap: 14 }}>
-              <div data-screen-label="Recomendar · lo que recibe" style={{ ...caja, gap: 10 }}>
+              {v.sms ? <div data-screen-label="Recomendar · lo que recibe" style={{ ...caja, gap: 10 }}>
                 <span style={K}>{E2("LO QUE RECIBE EL NEGOCIO", "WHAT THE BUSINESS GETS")}</span>
                 <div style={{ alignSelf: "flex-start", maxWidth: "100%", padding: "12px 14px", borderRadius: "16px 16px 16px 5px", background: "var(--tl-paper)", font: "500 13.5px/1.5 Manrope,sans-serif", textWrap: "pretty" } as CSSProperties}>{sms}</div>
                 <span style={{ font: "500 12px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2("Solo si dejaste su teléfono. Un solo mensaje.", "Only if you left their phone. One message only.")}</span>
-              </div>
+              </div> : null}
               {comoFunciona}
               {!sent ? <div style={{ display: "flex" }}>{boton}</div> : null}
             </div>

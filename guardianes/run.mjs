@@ -14050,6 +14050,66 @@ const guardianes = {
     }
   },
 
+  /* 10 dic · smsPromoConInterruptor (decisión del fundador: en la apertura no sale ningún SMS de promoción, aunque la persona encendiera Novedades; push,
+     campana y correo no cambian). Un solo interruptor (Configuración › Avisos y canales › «SMS de promoción», sms_promociones, 0 de fábrica, con motivo y
+     auditoría) y un solo punto que corta: el único camino de los SMS (lib/sms/index.ts). (1) La base: la clave apagada de fábrica, la lista de plantillas de
+     promoción (notif_templates.sms_promo: campañas, invitar a publicar o reclamar, pedir reseña, recordatorios de la prueba Pro), el check que obliga a todo el
+     grupo mkt con SMS a serlo y sms_promo_cortado que pregunta el interruptor. (2) enviarSms lo pregunta ANTES de encolar e intentar ANTES de reclamar (lo ya
+     encolado no sale); ante la duda, se corta. (3) Ninguna llamada a enviarSms sin su plantilla (sin ella no se sabría si es promoción), salvo El Compa (lo
+     contesta a quien escribió). (4) El aviso dice «sin_promo» (no «en modo pruebas»). (5) La campaña por SMS usa una plantilla de la lista. (6) Mi cuenta ›
+     Avisos no promete SMS de Novedades con el interruptor apagado. Al revés: alrevesSmsPromo. De punta a punta: sms9p. */
+  smsPromoConInterruptor() {
+    const G = "smsPromoConInterruptor", M = "packages/db/migrations/0320_sms_promociones.sql", S = "apps/web/lib/sms/index.ts", A = "apps/web/lib/avisos.ts",
+      CC = "apps/web/lib/crecimiento/comun.ts", UA = "apps/web/app/(app)/cuenta/avisos/Avisos.tsx", UP = "apps/web/app/(app)/cuenta/avisos/page.tsx", K = "apps/web/lib/compa/canales.ts";
+    for (const f of [M, S, A, CC, UA, UP]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del interruptor de los SMS de promoción");
+    // (1) La base.
+    const m = readFileSync(M, "utf8").replace(/--.*$/gm, "");
+    const k = catalogoConfig().filter((x) => x.k === "sms_promociones");
+    if (k.length !== 1 || k[0].a !== 0 || k[0].b !== 1 || k[0].d !== 0) falla(G, M, 0, "sms_promociones: una sola clave de Configuración, 0 o 1, APAGADA de fábrica (0)");
+    if (!/\('sms_promociones', 0, 1, 0, '[^']*', 'avisos',[\s\S]*?\btrue, null, null,/.test(m)) falla(G, M, 0, "sms_promociones vive en Configuración › Avisos y canales y se cambia ahí (editable, sin pantalla propia: con motivo y auditoría)");
+    const lista = /update notif_templates set sms_promo = true\s+where key in \(([^)]*)\)/.exec(m)?.[1] ?? "";
+    for (const t of ["mkt_campana_sms", "rec_negocio", "reclamar_invita", "resena_pedir", "pro_d20", "pro_d25", "pro_ultimo"]) if (!lista.includes(`'${t}'`)) falla(G, M, 0, `la plantilla «${t}» es de promoción por SMS (notif_templates.sms_promo)`);
+    if (!/update notif_templates set sms_promo = true where grp = 'mkt' and sms and not sms_promo;/.test(m)) falla(G, M, 0, "todo el grupo mkt con SMS queda de promoción");
+    if (!/add constraint notif_templates_mkt_sms_promo check \(grp <> 'mkt' or not sms or sms_promo\)/.test(m)) falla(G, M, 0, "la base no deja una plantilla mkt con SMS fuera del interruptor (check notif_templates_mkt_sms_promo)");
+    const fn = /create or replace function sms_promo_cortado\(p_tpl text\) returns boolean language sql stable as \$\$([\s\S]*?)\$\$;/.exec(m)?.[1] ?? "";
+    if (!/p_tpl is not null and cfg_int\('sms_promociones'\) = 0/.test(fn) || !/coalesce\(\(select t\.sms_promo or \(t\.grp = 'mkt' and t\.sms\) from notif_templates t where t\.key = p_tpl\), false\)/.test(fn))
+      falla(G, M, 0, "sms_promo_cortado: corta si la plantilla es de promoción (o mkt con SMS) y sms_promociones está en 0");
+    // (2) El único punto que corta.
+    const s = sinComent(S), pc = cuerpoFn(s, "promoCortada"), en = cuerpoFn(s, "enviarSms"), it = cuerpoFn(s, "intentar"), cp = cuerpoFn(s, "cortarPromo");
+    if (!/select sms_promo_cortado\(\$1\) as v`, \[tpl\]\)\)\.rows\[0\]\?\.v !== false; \} catch \{ return true; \}/.test(pc) || !/if \(!tpl\) return false;/.test(pc)) falla(G, S, 0, "promoCortada pregunta a la base (sms_promo_cortado) y, ante la duda, corta");
+    const iE = en.indexOf('if (await promoCortada(x.tpl ?? null)) return { id: null, estado: "sin_promo" };'), iI = en.indexOf("insert into sms_outbox");
+    if (iE < 0 || iI < 0 || iE > iI) falla(G, S, 0, "enviarSms pregunta el interruptor ANTES de encolar: un SMS de promoción apagado no deja fila en sms_outbox");
+    const iT = it.indexOf("if (pr?.tpl && (await promoCortada(pr.tpl))) return cortarPromo(id);"), iR = it.indexOf("update sms_outbox set attempts = attempts + 1");
+    if (iT < 0 || iR < 0 || iT > iR || !/select tpl from sms_outbox where id = \$1::bigint and status in \('pendiente', 'reintento', 'sin_proveedor'\)/.test(it)) falla(G, S, 0, "intentar pregunta el interruptor ANTES de reclamar: lo de promoción que ya estaba en la cola no sale");
+    if (!/update sms_outbox set status = 'fallo', next_at = null, error_code = 'promo_apagado'/.test(cp) || !/update notifications set sms_status = 'sin_promo' where sms_id = \$1::bigint/.test(cp) || !/update phone_messages set sms_status = 'sin_promo' where sms_id = \$1::bigint/.test(cp))
+      falla(G, S, 0, "cortarPromo cierra el SMS de la cola sin mandarlo y su aviso dice «sin_promo»");
+    // (3) Cada llamada a enviarSms lleva su plantilla (salvo El Compa, que contesta a quien escribió).
+    for (const f of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(f) || f === S || f === K) continue;
+      const t = sinComent(f);
+      for (const x of t.matchAll(/\benviarSms\(/g)) {
+        if (/import[^;]*$/.test(t.slice(Math.max(0, x.index - 80), x.index)) && !/\(\s*\{/.test(t.slice(x.index, x.index + 12))) continue;
+        const call = t.slice(x.index, t.indexOf(")", t.indexOf("})", x.index) + 1) + 1), antes = t.slice(Math.max(0, x.index - 400), x.index);
+        const conTpl = /\btpl\b/.test(call) || (/\.\.\.(\w+)/.test(call) && new RegExp(`const ${/\.\.\.(\w+)/.exec(call)[1]} = \\{[^}]*\\btpl: "[a-z_]+"`).test(antes));
+        if (!conTpl) falla(G, f, 0, `un SMS sin su plantilla (enviarSms sin tpl): sin ella el interruptor de los SMS de promoción no sabe si cortarlo («${call.slice(0, 80)}»)`);
+      }
+    }
+    // (4) El aviso dice «sin_promo», también en el sandbox.
+    const ss = cuerpoFn(sinComent(A), "salirSms");
+    if (!/const sinPromo = r\?\.estado === "sin_promo";/.test(ss) || !/const anotar = \(\) => pruebas && !sinPromo/.test(ss) || !/sin_promo: "sin_promo"/.test(sinComent(A))) falla(G, A, 0, "salirSms: el SMS de promoción cortado deja el aviso «sin_promo» (nunca «en modo pruebas»)");
+    // (5) La campaña por SMS usa una plantilla de la lista.
+    const pl = /sms: "([a-z_]+)"/.exec(/export const PLANTILLA[^\n]*/.exec(sinComent(CC))?.[0] ?? "")?.[1];
+    if (!pl || !lista.includes(`'${pl}'`)) falla(G, CC, 0, `la campaña por SMS (plantilla «${pl ?? "?"}») no está en la lista de promoción de ${M}`);
+    // (6) La pantalla de la persona dice la verdad.
+    const ua = sinComent(UA);
+    if (!/\["mkt", E2\("Novedades de To'Latino", "To'Latino updates"\), smsPromo \?/.test(ua) || !/SIN SMS/.test(ua) || !/NO TEXTS/.test(ua)) falla(G, UA, 0, "Mi cuenta › Avisos: con el interruptor apagado, «Novedades de To'Latino» dice que no llega por SMS");
+    // (7) «Pedir reseña» (panel › Pedidos) promete el SMS de resena_pedir (promoción): solo cuando el servidor dice que puede salir.
+    const RP = "apps/web/lib/resena-pedir.ts", PP = "apps/web/app/panel/Pedidos.tsx";
+    if (!existsSync(RP) || !/select not sms_promo_cortado\('resena_pedir'\) as sms/.test(sinComent(RP))) falla(G, RP, 0, "estadoPedirResena pregunta a la base si «resena_pedir» puede salir por SMS (sms_promo_cortado)");
+    if (existsSync(PP)) sinComent(PP).split("\n").forEach((l, i) => { if (/si no abre la app, por SMS/.test(l) && !/z\.sms \? E2\(/.test(l)) falla(G, PP, i + 1, "Pedir reseña: la promesa del SMS solo con el interruptor encendido (z.sms)"); });
+    if (!/valores\([^)]*"sms_promociones"[^)]*\)/.test(sinComent(UP)) || !/smsPromo=\{cfg\.sms_promociones === 1\}/.test(sinComent(UP))) falla(G, UP, 0, "Mi cuenta › Avisos lee el interruptor del servidor (Configuración), no lo supone");
+  },
+
   /* 9l · correoEntranteFirmado (L977, L1131, §6 #23): al correo de Soporte solo entra lo que Amazon firma y aprueba. La firma de SNS se revisa ANTES de leer el
      aviso de SES (401 si no), con el certificado bajado SOLO de sns.<región>.amazonaws.com por https (o de localhost fuera de producción) y del tema PROPIO
      (CORREO_SNS_TEMA; sin él, nada entra); la hora dentro de una hora; una vez por id. Los veredictos de SES: virus y spam PASS y SPF o DKIM PASS. Solo un

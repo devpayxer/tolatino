@@ -3,8 +3,8 @@
 _Pantallas: Panel › Hoy y Clientes › un pedido entregado (`?det=ped:{número}`), y Panel › Tu página › Reseñas (`?det=rev:{id}`), teléfono y escritorio. Versión: 14 nov 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
-- **Pedir reseña:** en un pedido **entregado**, el botón «Pedir reseña» le manda al cliente «¿Cómo estuvo tu pedido?». Le llega a su campana y, si no abre la app,
-  por SMS. Desde su pedido escribe su reseña.
+- **Pedir reseña:** en un pedido **entregado**, el botón «Pedir reseña» le manda al cliente «¿Cómo estuvo tu pedido?». Le llega a su campana. El SMS (si no abre la app)
+  solo sale cuando To'Latino tiene encendidos los SMS de promoción; hoy están apagados y el pedido lo dice. Desde su pedido escribe su reseña.
 - **Responder con «quiero arreglarlo»:** al responder una reseña de 3 estrellas o menos, puedes marcar «Quiero arreglarlo». Tu respuesta es una **propuesta**:
   el cliente la ve como «{negocio} quiere arreglarlo» y, si le convence, puede actualizar su reseña (no está obligado). En la página se ve igual.
 - **Editar tu respuesta:** hasta **3 veces** y dentro de **7 días** de publicada. Lo que había antes queda en el historial (nada se borra) y la respuesta se ve «editada».
@@ -36,8 +36,8 @@ _Pantallas: Panel › Hoy y Clientes › un pedido entregado (`?det=ped:{número
 ## English
 
 ### What it does
-- **Ask for a review:** on a **delivered** order, the «Ask for a review» button sends the client «How was your order?». It reaches their bell and, if they do not open
-  the app, by SMS. They write their review from their order.
+- **Ask for a review:** on a **delivered** order, the «Ask for a review» button sends the client «How was your order?». It reaches their bell. The text message (if they do not
+  open the app) only goes out when To'Latino has promotional texts turned on; today they are off and the order says so. They write their review from their order.
 - **Reply with «I want to make it right»:** when you reply to a review of 3 stars or fewer, you can mark «I want to make it right». Your reply is an **offer**: the
   client sees it as «{business} wants to make it right» and, if it works for them, can update their review (they do not have to). On the page it shows the same.
 - **Edit your reply:** up to **3 times** and within **7 days** of posting. What was there before stays in the history (nothing is deleted) and the reply shows «edited».
