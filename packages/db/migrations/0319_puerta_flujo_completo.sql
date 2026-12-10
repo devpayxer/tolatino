@@ -855,9 +855,11 @@ begin
     select inside_n into dentro from door_counts where event_date_id = s.event_date_id and door_name = s.door_name for no key update;
     select * into e from events where id = d.event_id;
     select * into rg from event_door_rules where event_id = e.id;
+    -- El freno (encendido si no hay reglas) usa EL aforo de la fecha (puerta_aforo: el del negocio, el del día, el de RSVP o, con boletos, lo que se puede
+    -- vender: boletos (las cortesías salen del mismo cupo) y asientos de mesas). Antes, un evento con boletos sin aforo puesto quedaba sin tope (cap 0)
+    -- mientras el panel decía que la puerta no deja entrar al 100 %.
     cap := case when not coalesce(rg.capacity_stop, true) then 0
-                when rg.capacity is not null then rg.capacity
-                when d.day_capacity > 0 then d.day_capacity when e.entry = 'rsvp' then e.rsvp_capacity else 0 end;
+                else coalesce(puerta_aforo(d.id), 0) end;
     dcap := coalesce((e.door_caps ->> s.door_name)::int, 0);
     if (cap > 0 and d.inside_n + k > cap) or (dcap > 0 and dentro + k > dcap) then r := 'over_capacity'; k := 0; f := 0; end if;
   end if;
@@ -1111,25 +1113,36 @@ begin
 end $$;
 
 -- ══ 12 · El aviso al dueño al llegar al % del aforo (una vez por fecha; push y campana, sin SMS) ══
--- door_capacity_alerts (SOLO INSERCIÓN): la marca de que el aviso de esa fecha ya salió. puerta_aviso_aforo la pone en una sola sentencia solo si el aviso
+-- door_capacity_alerts (nada se borra; solo se marca sent_at una vez): un aviso por fecha y aforo. puerta_aviso_aforo la pone en una sola sentencia solo si el aviso
 -- está encendido, hay aforo y adentro ya está en el % (on conflict: dos puertas a la vez → un aviso). El servidor manda el aviso con lo que devuelve.
 create table if not exists door_capacity_alerts (
-  event_date_id bigint primary key references event_dates (id),
+  event_date_id bigint not null references event_dates (id),
   event_id      bigint not null references events (id),
   business_id   text not null references businesses (id),
   city_id       text not null references cities (id),
   pct           smallint not null check (pct between 50 and 100),
   inside_n      integer not null check (inside_n >= 0),
   capacity      integer not null check (capacity >= 1),
-  at            timestamptz not null default now()
+  at            timestamptz not null default now(),
+  sent_at       timestamptz,                          -- cuando el aviso quedó mandado; sin él, la próxima entrada lo vuelve a intentar
+  primary key (event_date_id, capacity)               -- un aviso por fecha y aforo: si el dueño sube el aforo, el % del nuevo avisa otra vez
 );
 create or replace function door_capacity_alerts_antes() returns trigger language plpgsql as $$
 declare d event_dates; e events;
 begin
-  if tg_op <> 'INSERT' then raise exception 'el aviso de aforo queda como salió (solo inserción)'; end if;
+  if tg_op = 'DELETE' then raise exception 'el aviso de aforo no se borra'; end if;
+  if tg_op = 'UPDATE' then
+    -- Lo único que cambia: la marca de que el aviso salió (una vez). Lo demás queda como pasó.
+    if old.sent_at is null and new.sent_at is not null and (new.event_date_id, new.event_id, new.business_id, new.city_id, new.pct, new.inside_n, new.capacity, new.at)
+       is not distinct from (old.event_date_id, old.event_id, old.business_id, old.city_id, old.pct, old.inside_n, old.capacity, old.at) then
+      new.sent_at := now();
+      return new;
+    end if;
+    raise exception 'el aviso de aforo queda como salió (solo se marca una vez que se mandó)';
+  end if;
   select * into d from event_dates where id = new.event_date_id;
   select * into e from events where id = d.event_id;
-  new.event_id := e.id; new.business_id := e.business_id; new.city_id := d.city_id; new.at := now();
+  new.event_id := e.id; new.business_id := e.business_id; new.city_id := d.city_id; new.at := now(); new.sent_at := null;
   return new;
 end $$;
 drop trigger if exists door_capacity_alerts_antes on door_capacity_alerts;
@@ -1145,9 +1158,15 @@ begin
   p := coalesce(r.capacity_alert_pct, cfg_int('puerta_aforo_alerta_pct'));
   if a is null or a <= 0 or d.inside_n * 100 < a * p then return null; end if;
   insert into door_capacity_alerts (event_date_id, event_id, business_id, city_id, pct, inside_n, capacity)
-  values (p_fecha, d.event_id, '', d.city_id, p, d.inside_n, a) on conflict (event_date_id) do nothing returning * into x;
+  values (p_fecha, d.event_id, '', d.city_id, p, d.inside_n, a) on conflict (event_date_id, capacity) do nothing returning * into x;
+  -- Ya estaba: si su aviso no quedó mandado (falló la vez anterior), se intenta otra vez; el aviso al dueño no se repite (notif_once por fecha y aforo).
+  if x.event_date_id is null then select * into x from door_capacity_alerts where event_date_id = p_fecha and capacity = a and sent_at is null; end if;
   return x;
 end $$;
+-- El servidor marca que el aviso salió (solo esa columna, una vez: door_capacity_alerts_antes).
+create or replace function puerta_aviso_aforo_enviado(p_fecha bigint, p_cap integer) returns void language sql as $$
+  update door_capacity_alerts set sent_at = now() where event_date_id = p_fecha and capacity = p_cap and sent_at is null
+$$;
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, app, biz_pref, title, body) values
   ('puerta_aforo', 'biz', null, false, 'nunca', true, 'negocio', 'eventos', '{"es":"{evento} va en el {pct} % del aforo","en":"{evento} is at {pct}% of capacity"}',
    '{"es":"Adentro: {adentro} de {aforo}. Al 100 % la puerta no deja entrar a más. Si abriste otra zona, sube el aforo desde el panel con su motivo.","en":"Inside: {adentro} of {aforo}. At 100% the door lets no one else in. If you opened another area, raise the capacity from the dashboard with a reason."}')

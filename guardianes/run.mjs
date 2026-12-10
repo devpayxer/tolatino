@@ -4653,7 +4653,7 @@ const guardianes = {
       if (i < 0 || j < 0 || i > j || !/if h\.event_date_id <> p_fecha or h\.ticket_id <> p_ticket or h\.handout_type_id <> p_type then raise exception/.test(b)) falla(G, M, 0, "puerta_entrega: el permiso (puerta_quien) ANTES de devolver lo de un id repetido, y ese id tiene que ser de esa fecha, boleto y cosa"); }
     const reg = ultimaFn("puerta_registrar");
     if (!/select \* into d from event_dates where id = s\.event_date_id for no key update;\s+insert into door_counts \(event_date_id, door_name, city_id\) values \(s\.event_date_id, s\.door_name, s\.city_id\) on conflict do nothing;\s+select inside_n into dentro from door_counts where event_date_id = s\.event_date_id and door_name = s\.door_name for no key update;/.test(reg)) falla(G, M, 0, "puerta_registrar: la fecha y después el contador de la puerta se bloquean (for no key update: «for update» choca con el «key share» del mismo escaneo; y en el orden único event_dates → door_counts, o la subida de una cola y un escaneo en línea se abrazan) antes de comparar con el aforo");
-    if (!/cap := case when not coalesce\(rg\.capacity_stop, true\) then 0\s+when rg\.capacity is not null then rg\.capacity/.test(reg) || !/if \(cap > 0 and d\.inside_n \+ k > cap\)/.test(reg)) falla(G, M, 0, "puerta_registrar: con el freno (encendido si no hay reglas) nadie pasa del aforo");
+    if (!/cap := case when not coalesce\(rg\.capacity_stop, true\) then 0\s+else coalesce\(puerta_aforo\(d\.id\), 0\) end;/.test(reg) || !/if \(cap > 0 and d\.inside_n \+ k > cap\)/.test(reg)) falla(G, M, 0, "puerta_registrar: con el freno (encendido si no hay reglas) nadie pasa del aforo");
     if (/cap := case when p_kind|p_kind\s*(=|<>|in)\s*\(?'noche'[^;]*then 0/.test(reg)) falla(G, M, 0, "puerta_registrar: la Noche también cuenta para el aforo (el aforo nunca se pasa)");
     if (!/now\(\) > coalesce\(puerta_cierre_at\(s\.event_date_id\), 'infinity'::timestamptz\)/.test(ultimaFn("puerta_noche"))) falla(G, M, 0, "puerta_noche: después de la hora de cerrar (puerta_cierre_at) no entra nadie");
     if (!/select \* into s from door_sessions where id = p_session for share;/.test(ultimaFn("puerta_sesion"))) falla(G, M, 0, "puerta_sesion: la sesión se lee con «for share» (revocarla a la vez espera al escaneo, no se cuela)");
@@ -4734,8 +4734,9 @@ const guardianes = {
     const G = "puertaLibrosSoloInsercion", M = "packages/db/migrations/0319_puerta_flujo_completo.sql";
     if (!existsSync(M)) return falla(G, M, 0, "falta 0319");
     const m = readFileSync(M, "utf8");
-    // 9a (paso 7) · También la marca del aviso de aforo (una por fecha) y los reenvíos del código de un portero (cuentan para el tope del día).
-    for (const t of ["door_incident_events", "table_handouts", "door_exports", "table_notes", "door_capacity_alerts", "door_staff_resends"]) {
+    // 9a (paso 7) · También los reenvíos del código de un portero (cuentan para el tope del día). El aviso de aforo no se borra y de él solo se marca
+    // una vez que salió (sent_at): lo mira puertaAvisoAforoReal.
+    for (const t of ["door_incident_events", "table_handouts", "door_exports", "table_notes", "door_staff_resends"]) {
       if (!new RegExp(`create trigger ${t}_antes before insert or update or delete on ${t} for each row execute function ${t}_antes\\(\\);`).test(m)) falla(G, M, 0, `${t}: el trigger mira también update y delete`);
       if (!new RegExp(`^\\s*declare[^\\n]*\\n\\s*begin\\s*\\n\\s*if tg_op <> 'INSERT' then raise exception|^\\s*begin\\s*\\n\\s*if tg_op <> 'INSERT' then raise exception`).test(ultimaFn(`${t}_antes`))) falla(G, M, 0, `${t} es solo de inserción (lo primero del trigger)`);
     }
@@ -4768,6 +4769,16 @@ const guardianes = {
     if (!/if p_owner is not null and not puerta_puede_decidir\(p_owner, i\.city_id, i\.business_id\) then raise exception 'puerta_inc_dueno/.test(a)) falla(G, M, 0, "puerta_incidencia_admin: quien la recibe («Pasar a otra persona») también pasa puerta_puede_decidir");
     if (a.indexOf("puerta_puede_decidir(p_user") > a.indexOf("update door_incidents set") || a.indexOf("puerta_puede_decidir(p_owner") > a.indexOf("update door_incidents set")) falla(G, M, 0, "puerta_incidencia_admin: las reglas de quién decide van ANTES de cambiar la incidencia");
     if (!/if not puerta_puede_decidir\(p_user, i\.city_id, i\.business_id\) then raise exception 'puerta_inc_decide/.test(ultimaFn("puerta_incidencia_nota"))) falla(G, M, 0, "puerta_incidencia_nota: la nota interna y el mensaje al negocio solo de quien decide esa incidencia");
+    // Revisión del Super Admin · Quien es de ese negocio (es_su_negocio) ve la incidencia sin la nota interna: el filtro va en la consulta, no en la
+    // pantalla. Y no exporta las fechas de su propio negocio.
+    const L = "apps/web/lib/puerta-flujo.ts";
+    if (!existsSync(L)) return falla(G, L, 0, "falta lib/puerta-flujo.ts");
+    const lf = sinComent(L), ia = cuerpoFn(lf, "incidenciaAdmin"), ex = cuerpoFn(lf, "exportarAdmin");
+    if (!/es_su_negocio\(\$3::uuid, array\[i\.business_id\]\) as "deSuNegocio"/.test(ia) || !/from door_incident_events x where x\.incident_id = \$1::bigint and not \(\$3::boolean and x\.internal\) order by x\.id limit 200`, \[id, i\.tz, i\.deSuNegocio\]/.test(ia)) falla(G, L, 0, "incidenciaAdmin: a quien es de ese negocio la base no le da la nota interna");
+    if (!/es_su_negocio\(\$3::uuid, array\[e\.business_id\]\) as suyo from event_dates d join events e on e\.id = d\.event_id/.test(ex) || !/if \(d\.suyo\) return no\(/.test(ex)) falla(G, L, 0, "exportarAdmin: nadie del equipo exporta las fechas de su propio negocio");
+    // Cada cambio de una incidencia queda en la auditoría CON la ciudad de esa incidencia (regla 12). El id va como texto desde la fila (i.id::text): reusar
+    // $2 como texto y como bigint en la misma consulta rompe con 42P08 (lo cazó pta9d).
+    if (!/insert into audit_entries \(actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason\)\s+select 'staff', \$1, 'puerta\.incidencia', 'door_incident', i\.id::text, i\.city_id, \$3::jsonb, \$4 from door_incidents i where i\.id = \$2::bigint/.test(cuerpoFn(lf, "estadoIncidencia"))) falla(G, L, 0, "estadoIncidencia: la auditoría con la ciudad de la incidencia (i.city_id) y el id desde la fila");
   },
 
   /* 9a (paso 7, pantalla 36) · «Mandar el código otra vez» a un portero invitado: el teléfono cifrado se abre solo en lib/puerta-equipo › reenviarCodigo y solo
@@ -4796,10 +4807,20 @@ const guardianes = {
     for (const f of [M, L, P, Y]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo del aviso de aforo");
     const b = ultimaFn("puerta_aviso_aforo");
     if (!/if r\.event_id is not null and not r\.capacity_alert then return null; end if;/.test(b)) falla(G, M, 0, "puerta_aviso_aforo: con el aviso apagado no sale nada");
-    if (!/if a is null or a <= 0 or d\.inside_n \* 100 < a \* p then return null; end if;/.test(b) || !/on conflict \(event_date_id\) do nothing returning \* into x;/.test(b)) falla(G, M, 0, "puerta_aviso_aforo: solo con aforo y adentro en el %, y una vez por fecha (on conflict)");
+    if (!/if a is null or a <= 0 or d\.inside_n \* 100 < a \* p then return null; end if;/.test(b) || !/on conflict \(event_date_id, capacity\) do nothing returning \* into x;/.test(b)) falla(G, M, 0, "puerta_aviso_aforo: solo con aforo y adentro en el %, y una vez por fecha y aforo (on conflict)");
+    // Revisión del Super Admin · La marca se pone antes de mandar: si el aviso falla, queda sin sent_at y la próxima entrada lo vuelve a intentar; con
+    // otro aforo (el dueño lo sube) hay otro aviso. El trigger solo deja marcar sent_at una vez; nada se borra.
+    if (!/if x\.event_date_id is null then select \* into x from door_capacity_alerts where event_date_id = p_fecha and capacity = a and sent_at is null; end if;/.test(b)) falla(G, M, 0, "puerta_aviso_aforo: el aviso que no salió se vuelve a intentar (sent_at en null)");
+    const m = readFileSync(M, "utf8");
+    if (!/sent_at\s+timestamptz,[^\n]*\n\s*primary key \(event_date_id, capacity\)/.test(m)) falla(G, M, 0, "door_capacity_alerts: con sent_at y una fila por fecha y aforo");
+    const ta = ultimaFn("door_capacity_alerts_antes");
+    if (!/^\s*declare[^\n]*\n\s*begin\s*\n\s*if tg_op = 'DELETE' then raise exception/.test(ta) || !/if old\.sent_at is null and new\.sent_at is not null and \(new\.event_date_id, new\.event_id, new\.business_id, new\.city_id, new\.pct, new\.inside_n, new\.capacity, new\.at\)\s+is not distinct from \(old\.event_date_id, old\.event_id, old\.business_id, old\.city_id, old\.pct, old\.inside_n, old\.capacity, old\.at\) then/.test(ta)
+      || !/create trigger door_capacity_alerts_antes before insert or update or delete on door_capacity_alerts for each row execute function door_capacity_alerts_antes\(\);/.test(m)) falla(G, M, 0, "door_capacity_alerts: no se borra y solo se marca sent_at, una vez, sin cambiar lo demás");
     if (!/\('puerta_aforo', 'biz', null, false, 'nunca', true, 'negocio'/.test(readFileSync(M, "utf8"))) falla(G, M, 0, "la plantilla puerta_aforo: push y panel del negocio, sin SMS");
     const l = cuerpoFn(sinComent(L), "avisoAforo");
-    if (!/from puerta_aviso_aforo\(\$1::bigint\) a join events e on e\.id = a\.event_id where a\.event_date_id is not null/.test(l) || !/avisarNegocio\(x\.neg, "puerta_aforo",/.test(l) || !/unaVez: `puerta_aforo:\$\{fecha\}`/.test(l)) falla(G, L, 0, "avisoAforo: lo que decide la base, al dueño con su plantilla y una vez por fecha");
+    if (!/from puerta_aviso_aforo\(\$1::bigint\) a join events e on e\.id = a\.event_id where a\.event_date_id is not null/.test(l) || !/avisarNegocio\(x\.neg, "puerta_aforo",/.test(l) || !/unaVez: `puerta_aforo:\$\{fecha\}:\$\{x\.aforo\}`/.test(l)) falla(G, L, 0, "avisoAforo: lo que decide la base, al dueño con su plantilla y una vez por fecha y aforo");
+    const ia = l.indexOf("avisarNegocio("), ie = l.search(/if \(ok\) await db\(\)\.query\(`select puerta_aviso_aforo_enviado\(\$1::bigint, \$2::int\)`, \[fecha, x\.aforo\]\);/);
+    if (ia < 0 || ie < ia || !/const ok = await \(await import\("\.\/avisos"\)\)\.avisarNegocio\(/.test(l)) falla(G, L, 0, "avisoAforo: se marca que salió (puerta_aviso_aforo_enviado) solo DESPUÉS de mandarlo y si salió");
     const p = sinComent(P);
     for (const fn of ["escanearQR", "entradaManual", "marcarRsvp", "contar", "entradaNoche"]) if (!/await trasEntrar\(ctx\.fecha, /.test(cuerpoFn(p, fn))) falla(G, P, 0, `${fn}: después de dejar entrar, el aviso de aforo (trasEntrar)`);
     if (!/await \(await import\("\.\/puerta-flujo"\)\)\.avisoAforo\(fecha\);/.test(cuerpoFn(p, "trasEntrar"))) falla(G, P, 0, "trasEntrar pide el aviso de aforo");

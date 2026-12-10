@@ -124,6 +124,19 @@ const OUT = S + '/cap/';
     ok(await espera(async () => sql(`select capacity_alert || '|' || capacity_alert_pct from event_door_rules where event_id = ${EV}`) === 'true|90') && await contiene(pd, 'Push a ti y aviso ámbar en cada puerta'), '1 · encenderlo: vuelve al 90 % (push al dueño y ámbar en la puerta)');
     await clic(pd.locator('xpath=//*[@role="button" and normalize-space()="2 h después"]'));
     ok(await espera(async () => sql(`select door_close_after_min from events where id = ${EV}`) === '120') && sql(`select coalesce(door_close_at::text, 'nada') from event_door_rules where event_id = ${EV}`) === 'nada' && await contiene(pd, '2 h después · '), '1 · «2 h después»: la hora de cerrar vale 120 minutos y la pantalla dice la hora');
+    // Revisión del Super Admin · Guardar la reentrada (u otra regla que no es la hora de cerrar) CONSERVA la hora fija de cerrar (door_close_at, de las
+    // reglas de aforo); antes cada guardado la borraba.
+    sql(`select puerta_reglas_poner(r.event_id, r.business_id, (select user_id from business_members where business_id = '${NEG}' and kind = 'owner' and status = 'active' limit 1),
+      r.capacity, r.capacity_alert_pct, r.capacity_stop, '03:00'::time, 'cierre fijo de la prueba', r.capacity_alert) from event_door_rules r where r.event_id = ${EV}`);
+    const reent0 = sql(`select reentry from events where id = ${EV}`);
+    await pd.reload(); await contiene(pd, 'Se puede salir y volver a entrar', 25000);
+    await pd.getByRole('switch', { name: 'Se puede salir y volver a entrar' }).click();
+    ok(await espera(async () => sql(`select reentry from events where id = ${EV}`) !== reent0) && sql(`select coalesce(door_close_at::text, 'nada') from event_door_rules where event_id = ${EV}`) === '03:00:00',
+      '1 · guardar la reentrada conserva la hora fija de cerrar (door_close_at)');
+    await pd.getByRole('switch', { name: 'Se puede salir y volver a entrar' }).click();
+    ok(await espera(async () => sql(`select reentry from events where id = ${EV}`) === reent0) && sql(`select coalesce(door_close_at::text, 'nada') from event_door_rules where event_id = ${EV}`) === '03:00:00', '1 · y volver a dejarla como estaba, también');
+    sql(`select puerta_reglas_poner(r.event_id, r.business_id, (select user_id from business_members where business_id = '${NEG}' and kind = 'owner' and status = 'active' limit 1),
+      r.capacity, r.capacity_alert_pct, r.capacity_stop, null, 'sin cierre fijo', r.capacity_alert) from event_door_rules r where r.event_id = ${EV}`);
     await clic(pd.locator('xpath=//span[normalize-space()="MESAS · LO QUE SE ENTREGA EN LA PUERTA"]/following-sibling::span[@role="button"]'));
     await (await vis(pd.getByLabel('NOMBRE EN ESPAÑOL'))).fill('Pulsera VIP');
     await (await vis(pd.getByLabel('NOMBRE EN INGLÉS · OPCIONAL'))).fill('VIP wristband');

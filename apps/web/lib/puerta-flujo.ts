@@ -120,9 +120,11 @@ export async function avisoAforo(fecha: string): Promise<boolean> {
       `select a.business_id as neg, a.event_id::text as ev, e.title as titulo, a.pct, a.inside_n as adentro, a.capacity as aforo
          from puerta_aviso_aforo($1::bigint) a join events e on e.id = a.event_id where a.event_date_id is not null`, [fecha])).rows[0];
     if (!x) return false;
-    await (await import("./avisos")).avisarNegocio(x.neg, "puerta_aforo", { evento: x.titulo, pct: String(x.pct), adentro: String(x.adentro), aforo: String(x.aforo) },
-      { href: `/panel/${x.neg}/eventos?det=door:${x.ev}@${fecha}.vivo`, ref: ["event_date", String(fecha)], unaVez: `puerta_aforo:${fecha}` });
-    return true;
+    // Una vez por fecha y aforo (notif_once); solo si salió se marca (sent_at): si falla, la próxima entrada lo vuelve a intentar.
+    const ok = await (await import("./avisos")).avisarNegocio(x.neg, "puerta_aforo", { evento: x.titulo, pct: String(x.pct), adentro: String(x.adentro), aforo: String(x.aforo) },
+      { href: `/panel/${x.neg}/eventos?det=door:${x.ev}@${fecha}.vivo`, ref: ["event_date", String(fecha)], unaVez: `puerta_aforo:${fecha}:${x.aforo}` });
+    if (ok) await db().query(`select puerta_aviso_aforo_enviado($1::bigint, $2::int)`, [fecha, x.aforo]);
+    return ok;
   } catch (e) { console.error(`[puerta] aviso de aforo ${fecha}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return false; }
 }
 /* «Subir el aforo» desde el monitor: lo demás de las reglas queda igual; el cambio y su motivo quedan en el registro del negocio. */
@@ -191,7 +193,8 @@ export async function colaIncidencias(s: Staff, estado: string | null, cursor: s
 }
 /* El detalle en el Super Admin (pantalla 43): con la nota interna (el negocio nunca la ve), los escaneos del boleto relacionados, la línea de tiempo y, en la
    MISMA consulta, la ciudad, quién la tiene, quién la escaló, la puerta y el portero, el plazo exacto, lo que se dijo al resolverla y si es de un negocio de
-   quien mira (la base: es_su_negocio). Solo de una incidencia escalada de las ciudades del equipo. */
+   quien mira (la base: es_su_negocio). Solo de una incidencia escalada de las ciudades del equipo. Si es de un negocio de quien mira (dueño o de su equipo),
+   la línea de tiempo sale SIN la nota interna, filtrada en la consulta: lo que el equipo escribe sobre ese negocio no lo lee su propia gente (clase de la 0260). */
 export async function incidenciaAdmin(s: Staff, id: string) {
   if (!s.puede("evt", "ver") || !ID.test(String(id ?? ""))) return null;
   const i = (await db().query<{ id: string; kind: string; nota: string; st: string; estado: string; prioridad: string; vence: string; negocio: string; evento: Bi; tz: string; code4: string | null; tid: string | null; fecha: string;
@@ -210,7 +213,7 @@ export async function incidenciaAdmin(s: Staff, id: string) {
   const [L, S] = await Promise.all([
     db().query<Linea & { interna: boolean }>(
       `select x.kind, x.from_state as de, x.to_state as a, x.body as texto, x.by_role as quien, to_char(x.at at time zone $2, 'HH24:MI') as hora, x.internal as interna
-         from door_incident_events x where x.incident_id = $1::bigint order by x.id limit 200`, [id, i.tz]),
+         from door_incident_events x where x.incident_id = $1::bigint and not ($3::boolean and x.internal) order by x.id limit 200`, [id, i.tz, i.deSuNegocio]),
     i.tid ? db().query<{ res: Resultado; puerta: string; hora: string; offline: boolean; primero: boolean }>(
       `select x.result as res, x.door_name as puerta, to_char(x.at_eff at time zone $3, 'HH24:MI') as hora, x.offline, x.first_scan_id is null and x.resolution = 'accepted' as primero
          from ticket_scans_ef x where x.ticket_id = $1::bigint and x.event_date_id = $2::bigint order by x.at_eff, x.at_server, x.id limit 50`, [i.tid, i.fecha, i.tz]) : Promise.resolve({ rows: [] }),
@@ -230,7 +233,8 @@ export async function estadoIncidencia(s: Staff, id: string, estado: string | nu
   try {
     await enTx(cx, async (c) => {
       await c.query(`select puerta_incidencia_admin($1::bigint, $2, $3, $4::uuid, $5)`, [id, s.id, estado, dueno, limpio(motivo, 300)]);
-      await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, after, reason) values ('staff', $1, 'puerta.incidencia', 'door_incident', $2, $3::jsonb, $4)`,
+      await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason)
+                     select 'staff', $1, 'puerta.incidencia', 'door_incident', i.id::text, i.city_id, $3::jsonb, $4 from door_incidents i where i.id = $2::bigint`,
         [s.id, id, JSON.stringify({ estado, dueno }), limpio(motivo, 300) || null]);
     });
     return { ok: true };
@@ -509,8 +513,12 @@ export async function exportarAdmin(s: Staff, fecha: string, tipo: TipoExport, m
   if (!ID.test(String(fecha ?? ""))) return no("Esa fecha no existe.", "That date does not exist.");
   try {
     return await tx(async (c) => {
-      const d = (await c.query<{ ev: string; city: string }>(`select d.event_id::text as ev, d.city_id as city from event_dates d where d.id = $2::bigint and (cardinality($1::text[]) = 0 or d.city_id = any($1::text[]))`, [s.cities, fecha])).rows[0];
+      const d = (await c.query<{ ev: string; city: string; suyo: boolean }>(
+        `select d.event_id::text as ev, d.city_id as city, es_su_negocio($3::uuid, array[e.business_id]) as suyo from event_dates d join events e on e.id = d.event_id
+          where d.id = $2::bigint and (cardinality($1::text[]) = 0 or d.city_id = any($1::text[]))`, [s.cities, fecha, s.id])).rows[0];
       if (!d) return no("Esa fecha no existe.", "That date does not exist.");
+      // Lo de un negocio de quien exporta (dueño o de su equipo) lo exporta otra persona del equipo (clase de la 0260): ni lista, ni auditoría, ni lo que hizo el negocio.
+      if (d.suyo) return no("Esa fecha es de un negocio tuyo: la exporta otra persona del equipo.", "That date belongs to a business of yours: another team member exports it.");
       const x = await armarCsv(c, tipo, d.ev, fecha);
       await c.query(`insert into door_exports (event_id, event_date_id, business_id, city_id, kind, by_user, by_role, reason, rows_n, capped) values ($1::bigint, $2::bigint, '', '', $3, $4, 'admin', $5, $6, $7)`,
         [d.ev, fecha, tipo, s.id, m, x.filas.length, x.tope]);

@@ -201,6 +201,10 @@ const SECRETO = `SECRETO-INTERNO-${RUN}`, MENSAJE = `¿Tienen video de la fila? 
     await clic(btn(pa, 'Guardar nota'));
     ok(await espera(() => sql(`select count(*) from door_incident_events where incident_id = ${incM} and kind = 'nota_interna' and internal and by_role = 'admin' and body = '${SECRETO}'`) === '1'), '2 · la nota interna se guarda (interna, del equipo)');
     ok(await contiene(pa, SECRETO, 20000) && await contiene(pa, 'Nota interna · solo el equipo'), '2 · y el equipo la ve en la línea de tiempo, marcada «solo el equipo»');
+    // Revisión del Super Admin · Quien es del equipo Y de ese negocio (Mía) ve la incidencia, pero la base no le da la nota interna (el filtro va en la consulta).
+    const vMia = await PF.incidenciaAdmin(MIAS, incM), jMia = JSON.stringify(vMia);
+    ok(vMia && vMia.deSuNegocio === true && !jMia.includes(SECRETO) && !vMia.linea.some((x) => x.kind === 'nota_interna' || x.interna) && vMia.linea.some((x) => x.kind === 'escalada'),
+      '2 · quien es del equipo y de ese negocio ve la incidencia SIN la nota interna (la consulta no la trae)');
     await clic(btn(pa, 'Escribir al negocio'));
     await pa.locator('textarea').first().fill(MENSAJE);
     await clic(btn(pa, 'Enviar al negocio'));
@@ -238,8 +242,8 @@ const SECRETO = `SECRETO-INTERNO-${RUN}`, MENSAJE = `¿Tienen video de la fila? 
     ok(await contiene(pa, 'Es final') && !(await texto(pa)).includes('Resolver con motivo') && !(await texto(pa)).includes('Guardar nota') && !(await texto(pa)).includes('Pasar a otra persona'), '2 · «resuelta» es final en la pantalla: sin botones y lo dice');
     ok(!(await PF.estadoIncidencia(STAFF, incM, 'en_revision', null, 'reabrir', undefined)).ok && /resuelta|no cambia/.test(sqlErr(`select set_config('tl.puerta_inc', 'si', true); update door_incidents set admin_state = 'en_revision', resolved_at = null, resolved_by = null, resolution_reason = null where id = ${incM}`)) && sql(`select admin_state from door_incidents where id = ${incM}`) === 'resuelta',
       '2 · «resuelta» es final: ni la lib ni la base la reabren');
-    ok(sql(`select string_agg(kind || coalesce(':' || to_state, ''), ',' order by id) from door_incident_events where incident_id = ${incM}`) === 'creada,escalada:nueva,estado:en_revision,dueno,nota_interna,mensaje_negocio,respuesta_negocio,estado:esperando_negocio,estado:resuelta' && sql(`select count(*) from audit_entries where action = 'puerta.incidencia' and target_id = '${incM}'`) === '3',
-      '2 · la línea de tiempo lo cuenta todo en orden y cada cambio del Super Admin quedó en la auditoría (3)');
+    ok(sql(`select string_agg(kind || coalesce(':' || to_state, ''), ',' order by id) from door_incident_events where incident_id = ${incM}`) === 'creada,escalada:nueva,estado:en_revision,dueno,nota_interna,mensaje_negocio,respuesta_negocio,estado:esperando_negocio,estado:resuelta' && sql(`select count(*) from audit_entries where action = 'puerta.incidencia' and target_id = '${incM}' and city_id = 'hzl'`) === '3',
+      '2 · la línea de tiempo lo cuenta todo en orden y cada cambio del Super Admin quedó en la auditoría (3), con la ciudad de la incidencia');
 
     // «Pasar a otra persona» (con la segunda Admin de las pruebas) y la que solo mira.
     const B1 = bulk[1], segunda = uid(GINA);
@@ -292,6 +296,8 @@ const SECRETO = `SECRETO-INTERNO-${RUN}`, MENSAJE = `¿Tienen video de la fila? 
       const r = await PF.exportarAdmin(quien, F, 'auditoria_escaneos', motivo);
       ok(!r.ok, `5 · exportar → no: ${x}${r.msg ? ` («${r.msg.es}»)` : ''}`);
     }
+    const rMiaX = await PF.exportarAdmin({ ...MIAS, puede: () => true }, F, 'auditoria_escaneos', 'motivo de prueba p9d');
+    ok(!rMiaX.ok && /negocio tuyo/.test(rMiaX.msg.es), `5 · exportar → no: del equipo con permiso de exportar pero de ese negocio (Mía) («${rMiaX.msg?.es}»)`);
     ok(!(await PF.exportarAdmin(STAFF, F, 'no_existe', 'motivo de prueba p9d')).ok && exportes() === antes && Number(sql(`select count(*) from audit_entries where action = 'puerta.exportar' and target_id = '${F}'`)) === nAudit, '5 · un tipo que no existe tampoco; nada de eso dejó fila en door_exports ni en la auditoría');
     const plec = await nueva(1280, 900, LECTURA);
     await plec.goto(B + `/admin/eventos/puerta/auditoria?fecha=${F}`);

@@ -34,6 +34,7 @@ _Pantallas: **Super Admin › Eventos y boletos › Modo puerta** (`/admin/event
 | La fecha es de una ciudad que no es tuya | No sale. |
 | Un boleto entró dos veces sin señal | En ESCANEOS: VÁLIDO en una puerta y REPETIDO · SIN CONEXIÓN en la otra; gana el primero por la hora (corregida). |
 | Quieres un CSV y tu rol no exporta | La pantalla dice «Tu rol no puede exportar»; pide el permiso a un Admin. Nada se descarga. |
+| La fecha es de un negocio tuyo (eres dueño o de su equipo) | No se descarga: «Esa fecha es de un negocio tuyo: la exporta otra persona del equipo». |
 | Exportas sin escribir el motivo | No se descarga: el motivo es obligatorio y queda en la auditoría. |
 | El archivo llega al tope de filas | Se descarga con las primeras 50,000 y sale el aviso; filtra por fecha o puerta para ver el resto. |
 
@@ -77,6 +78,7 @@ _Pantallas: **Super Admin › Eventos y boletos › Modo puerta** (`/admin/event
 | The date is in a city that is not yours | It does not show. |
 | A ticket got in twice with no signal | In SCANS: VALID at one door and REPEATED · OFFLINE at the other; the first one wins by time (corrected). |
 | You want a CSV and your role cannot export | The screen says «Your role cannot export»; ask an Admin for the permission. Nothing is downloaded. |
+| The date belongs to a business of yours (you own it or are on its team) | Nothing is downloaded: «That date belongs to a business of yours: another team member exports it». |
 | You export without writing the reason | It does not download: the reason is required and goes in the audit. |
 | The file reaches the row limit | It downloads with the first 50,000 and the notice shows; filter by date or door to see the rest. |
 

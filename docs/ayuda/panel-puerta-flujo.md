@@ -36,11 +36,11 @@ Teléfono y escritorio. Versión: 10 dic 2026. Audiencia: negocio. Tema: panel._
 | Caso | Qué pasa |
 |---|---|
 | Subes el aforo (o lo bajas) | Pide el **motivo**. Queda en el registro del negocio: quién, cuándo, el aforo de antes y el de ahora, y el motivo. Lo ve To'Latino. |
-| El aforo llega al aviso (90 % si no lo cambias) | Te llega **un push** (y queda en la campana del panel) una sola vez esa noche, aunque entren por varias puertas a la vez; nota ámbar en el monitor y en cada puerta, con «Subir el aforo». Nunca por SMS. |
+| El aforo llega al aviso (90 % si no lo cambias) | Te llega **un push** (y queda en la campana del panel) una sola vez esa noche por aforo, aunque entren por varias puertas a la vez (si subes el aforo, al llegar al 90 % del nuevo te avisa otra vez; si el aviso no pudo salir, la siguiente entrada lo vuelve a intentar); nota ámbar en el monitor y en cada puerta, con «Subir el aforo». Nunca por SMS. |
 | Apagas «Avisarme al 90 %» | No sale ningún aviso (ni push ni ámbar). El % queda guardado para cuando lo vuelvas a encender. Queda en el registro del negocio. |
 | Mandas el código otra vez | Le llega por SMS al teléfono con que lo invitaste (tú no ves el teléfono, solo los últimos 4). Si el código venció, recibe uno nuevo y el viejo deja de servir. Queda en el registro del negocio. |
 | Mandas el código más de 3 veces en un día | «Ya le mandaste el código varias veces hoy. Prueba mañana.» No sale ningún SMS más. |
-| El aforo llega al 100 % con el freno encendido | La puerta no deja entrar a nadie hasta que salga alguien; dos escaneos a la vez nunca pasan del aforo. |
+| El aforo llega al 100 % con el freno encendido | La puerta no deja entrar a nadie hasta que salga alguien; dos escaneos a la vez nunca pasan del aforo. Si no pusiste aforo, frena en el del evento (con boletos: lo que se puede vender, mesas incluidas; las cortesías salen de ese cupo). |
 | Apagas el freno | La puerta deja pasar aunque se llene. Queda anotado en el registro del negocio. |
 | Cambias la hora de cerrar | Vale desde ese momento en todas las puertas; el portero ve «La puerta ya cerró» después de esa hora. |
 | Escalas una incidencia a To'Latino | Pide un motivo. Pasa a la cola de To'Latino (seguridad, 4 horas; lo demás, 24). Ves su estado, su plazo y lo que To'Latino te escriba; puedes **responder**. Una vez escalada no se puede cerrar desde aquí. **Nunca ves la nota interna** del equipo de To'Latino. |
@@ -87,11 +87,11 @@ Teléfono y escritorio. Versión: 10 dic 2026. Audiencia: negocio. Tema: panel._
 | Case | What happens |
 |---|---|
 | You raise (or lower) the capacity | It asks for the **reason**. It goes in the business log: who, when, the old and new capacity, and the reason. To'Latino can see it. |
-| Capacity reaches the alert level (90% unless you change it) | You get **one push** (and it stays in the dashboard bell) only once that night, even if people come in through several doors at once; amber note on the monitor and at each door, with «Raise capacity». Never by text. |
+| Capacity reaches the alert level (90% unless you change it) | You get **one push** (and it stays in the dashboard bell) only once that night per capacity, even if people come in through several doors at once (if you raise the capacity, you get it again at 90% of the new one; if the alert could not go out, the next entry tries again); amber note on the monitor and at each door, with «Raise capacity». Never by text. |
 | You turn off «Alert me at 90%» | No alert goes out (no push, no amber). The % is kept for when you turn it back on. It goes in the business log. |
 | You send the code again | It arrives by text at the phone you invited (you do not see the phone, only the last 4). If the code expired, they get a new one and the old one stops working. It goes in the business log. |
 | You send the code more than 3 times in a day | «You already sent the code several times today. Try tomorrow.» No more texts go out. |
-| Capacity reaches 100% with the stop on | The door lets no one in until someone leaves; two simultaneous scans never go over capacity. |
+| Capacity reaches 100% with the stop on | The door lets no one in until someone leaves; two simultaneous scans never go over capacity. If you set no capacity, it stops at the event's own (with tickets: what can be sold, tables included; comps come out of that stock). |
 | You turn the stop off | The door lets people in even when full. It is noted in the business log. |
 | You change the closing time | It applies from that moment on every door; door staff see «The door already closed» after that time. |
 | You escalate an incident to To'Latino | It asks for a reason. It goes to To'Latino's queue (security, 4 hours; the rest, 24). You see its status, its deadline and what To'Latino writes you; you can **reply**. Once escalated it cannot be closed from here. **You never see the internal note** from To'Latino's team. |

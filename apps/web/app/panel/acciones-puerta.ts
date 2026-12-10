@@ -87,16 +87,24 @@ export async function evtPuertaReglas(negocio: string, evento: string, reglas: R
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   const x = (reglas ?? {}) as Partial<ReglasIn>;
+  // Lo de aforo que falle deshace también lo demás (la transacción entera); su mensaje sale tal cual, no se traga.
+  let fallo: { ok: false; msg: { es: string; en: string } } | null = null;
   const r = await tx(async (c) => {
     const r = await reglasPuerta(a.negocio.id, String(evento ?? ""), { reentrada: x.reentrada === true, pideId: x.pideId === true, cierre: x.cierre == null ? null : Number(x.cierre), caps: (x.caps && typeof x.caps === "object" ? x.caps : {}) as Record<string, number> }, c);
     if (!r.ok) return r;
     await auditar(c, a, "puerta.reglas", { evento: String(evento), reentrada: x.reentrada === true, pideId: x.pideId === true, cierre: x.cierre ?? null, caps: x.caps ?? {} }, r.antes ?? null);
-    // Las reglas de aforo (0319) pueden traer su propia hora de cerrar (door_close_at) y esa manda sobre «N minutos después»: al elegir aquí la hora
-    // de cerrar, la otra se quita (queda registrado por puerta_reglas_poner) para que lo que se ve en los chips sea lo que cumple la puerta.
-    const ag = await reglasAforo(negocio, String(evento));
-    if (ag?.cierre) await ponerReglasAforo(negocio, a.yo.id, String(evento), { ...ag, cierre: null }, null, c);
+    // Las reglas de aforo (0319) pueden traer su propia hora de cerrar (door_close_at) y esa manda sobre «N minutos después». Solo cuando el negocio
+    // ELIGE otra hora de cerrar aquí (el chip cambió) se quita la otra (queda registrado por puerta_reglas_poner); guardar la reentrada o el ID la conserva.
+    const antes = (r.antes ?? {}) as { cierre?: number | null }, ahora = x.cierre == null ? null : Number(x.cierre);
+    if ((antes.cierre ?? null) !== ahora) {
+      const ag = await reglasAforo(negocio, String(evento));
+      if (ag?.cierre) {
+        const p = await ponerReglasAforo(negocio, a.yo.id, String(evento), { ...ag, cierre: null }, null, c);
+        if (!p.ok) { fallo = p; throw new Error("puerta_reglas_aforo"); }
+      }
+    }
     return r;
-  });
+  }).catch((e) => { if (fallo) return fallo; throw e; });
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
 }

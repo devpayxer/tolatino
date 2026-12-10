@@ -31,7 +31,7 @@ arriba). Escritorio y teléfono. Versión: 10 dic 2026. Audiencia: equipo. Tema:
 | Dos personas la quieren | La tiene quien la tomó; la otra la ve con su nombre. Se puede pasar a otra persona con motivo. |
 | La pasas a alguien de otra ciudad, sin permiso para decidir o del mismo negocio | No se puede: «Esa persona no puede tenerla». Lo revisa la base, no solo la pantalla. |
 | Es de un negocio tuyo | La ves con el aviso «es de un negocio tuyo», sin botones: ni la tomas, ni la resuelves, ni le escribes. |
-| Escribes una nota interna | La ves tú y el equipo. El negocio no la ve. |
+| Escribes una nota interna | La ves tú y el equipo. El negocio no la ve, ni quien del equipo sea también de ese negocio. |
 | Escribes al negocio | Lo ve el negocio en su incidencia; si contesta, su respuesta sale en la línea de tiempo. |
 | La resuelves | Pide motivo; queda **Resuelta** y ya no cambia. Si hay algo nuevo, se habla con el negocio por otro caso. |
 | La incidencia es de una ciudad que no ves | No sale (ni por su número). |
@@ -72,7 +72,7 @@ arriba). Escritorio y teléfono. Versión: 10 dic 2026. Audiencia: equipo. Tema:
 | Two people want it | Whoever took it has it; the other sees their name. It can be handed to someone else with a reason. |
 | You hand it to someone from another city, without the permission to decide, or from that business | It is not allowed: «That person cannot take it». The database checks it, not just the screen. |
 | It is about a business of yours | You see it with the «business of yours» note and no buttons: you cannot take, resolve or write on it. |
-| You write an internal note | You and the team see it. The business does not. |
+| You write an internal note | You and the team see it. The business does not, nor does a team member who also belongs to that business. |
 | You write to the business | The business sees it on its incident; if it replies, the reply shows in the timeline. |
 | You resolve it | It asks for a reason; it becomes **Resolved** and does not change again. If something new comes up, talk to the business in a new case. |
 | The incident is in a city you do not see | It does not show (not even by its number). |

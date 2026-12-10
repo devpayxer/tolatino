@@ -170,13 +170,16 @@ const sqlAsync = (q) => new Promise((ok2) => exec(`docker exec ${ENT.DB} psql -U
     // El aviso al dueño al % del aforo (pantalla 37): al llenarse por la puerta salió UNA vez para esta fecha (la marca en la base, solo inserción) y el aviso
     // del panel (push y campana; nunca SMS) a cada dueño activo, con la plantilla del repo.
     const duenos = sql(`select count(*) from business_members where business_id = '${NEG}' and kind = 'owner' and status = 'active'`);
-    ok(sql(`select count(*) || '|' || min(pct) || '|' || min(capacity) || '|' || min(business_id) from door_capacity_alerts where event_date_id = ${F}`) === `1|90|${dentro0 + 3}|${NEG}`,
-      '2 · al llegar al 90 % la base marca el aviso de esa fecha UNA vez (door_capacity_alerts: % y aforo de ese momento), aunque entraron por dos puertas a la vez');
-    ok(sql(`select count(*) from notifications where tpl = 'puerta_aforo' and ref_kind = 'event_date' and ref_id = '${F}'`) === duenos && sql(`select count(*) from notifications where tpl = 'puerta_aforo' and ref_id = '${F}' and (sms_status <> 'no' or sms_to is not null)`) === '0'
-      && sql(`select count(*) from notifications where tpl = 'puerta_aforo' and ref_id = '${F}' and title like '%90 \% del aforo' and href like '/panel/${NEG}/eventos?det=door:${EV}@${F}%'`) === duenos,
-      `2 · y el aviso al dueño salió una sola vez (${duenos} dueño/s): «va en el 90 % del aforo», abre el monitor de esa fecha, sin SMS`);
-    ok(sql(`select count(*) from puerta_aviso_aforo(${F}) a where a.event_date_id is not null`) === '0' && sqlErr(`update door_capacity_alerts set pct = 50 where event_date_id = ${F}`).length > 0 && sqlErr(`delete from door_capacity_alerts where event_date_id = ${F}`).length > 0,
-      '2 · otra vez en la misma fecha no vuelve a avisar, y la marca no se cambia ni se borra');
+    // Una marca por fecha Y aforo: la del primer aforo (adentro + 3) y, al subirlo a adentro + 5 y volver a pasar el 90 % (la entrada sin freno), la del nuevo.
+    ok(sql(`select string_agg(pct || '|' || capacity || '|' || business_id || '|' || (sent_at is not null), ',' order by capacity) from door_capacity_alerts where event_date_id = ${F}`) === `90|${dentro0 + 3}|${NEG}|true,90|${dentro0 + 5}|${NEG}|true`,
+      '2 · al llegar al 90 % la base marca el aviso UNA vez por fecha y aforo (aunque entraron por dos puertas a la vez); con el aforo subido, el 90 % del nuevo avisa otra vez; los dos quedan mandados (sent_at)');
+    const dosVeces = String(2 * Number(duenos));
+    ok(sql(`select count(*) from notifications where tpl = 'puerta_aforo' and ref_kind = 'event_date' and ref_id = '${F}'`) === dosVeces && sql(`select count(*) from notifications where tpl = 'puerta_aforo' and ref_id = '${F}' and (sms_status <> 'no' or sms_to is not null)`) === '0'
+      && sql(`select count(*) from notifications where tpl = 'puerta_aforo' and ref_id = '${F}' and title like '%90 \% del aforo' and href like '/panel/${NEG}/eventos?det=door:${EV}@${F}%'`) === dosVeces,
+      `2 · y el aviso al dueño salió una vez por aforo (${duenos} dueño/s, dos aforos): «va en el 90 % del aforo», abre el monitor de esa fecha, sin SMS`);
+    ok(sql(`select count(*) from puerta_aviso_aforo(${F}) a where a.event_date_id is not null`) === '0' && sqlErr(`update door_capacity_alerts set pct = 50 where event_date_id = ${F}`).length > 0 && sqlErr(`delete from door_capacity_alerts where event_date_id = ${F}`).length > 0
+      && sqlErr(`update door_capacity_alerts set sent_at = now() where event_date_id = ${F}`).length > 0,
+      '2 · otra vez en la misma fecha no vuelve a avisar, y la marca no se cambia ni se borra (ni se vuelve a marcar como mandada)');
     // «Apagar» el aviso es apagarlo (antes la base solo admitía 50–100): queda el %, pero ni push ni ámbar.
     r = await PF.ponerReglasAforo(NEG, TERID, String(EV), { aforo: 200, avisoPct: 80, aviso: false, freno: true, cierre: null }, 'sin aviso', undefined);
     const rgOff = await PF.reglasAforo(NEG, String(EV));
@@ -184,6 +187,29 @@ const sqlAsync = (q) => new Promise((ok2) => exec(`docker exec ${ENT.DB} psql -U
       && sql(`select count(*) from audit_entries where action = 'puerta.reglas' and target_id = '${EV}' and reason = 'sin aviso' and after->>'aviso' is null`) === '1', '2 · apagar el aviso lo apaga en la base (capacity_alert = false, el % queda guardado) y queda en el registro');
     r = await PF.ponerReglasAforo(NEG, TERID, String(EV), { aforo: 200, avisoPct: 90, aviso: true, freno: true, cierre: null }, 'aviso otra vez', undefined);
     ok(r.ok && (await PF.reglasAforo(NEG, String(EV))).aviso === true, '2 · y se vuelve a encender');
+    // El freno con boletos y SIN aforo puesto (revisión del Super Admin): antes el tope era 0 (sin freno) aunque el panel decía que frena al 100 %. Ahora
+    // frena en el aforo de la fecha (puerta_aforo: lo que se puede vender; las cortesías salen del mismo cupo). Un boleto fuera del cupo no pasa.
+    const EV4 = evento(NEG, 'Boletos sin aforo'), F4 = fecha(EV4);
+    sql(`update ticket_stock set quantity = 2 where event_date_id = ${F4}`);
+    const T4 = [boleto(EV4, F4, C1), boleto(EV4, F4, C2)];
+    T4.push(sql(`insert into tickets (event_date_id, event_id, city_id, ticket_type_id, operation_id, holder_user_id, holder_name, admits, kind, price_cents, fee_cents)
+      select event_date_id, event_id, city_id, ticket_type_id, operation_id, holder_user_id, holder_name, admits, kind, price_cents, fee_cents from tickets where id = ${T4[1]} returning id`).split('\n')[0]);
+    const S4 = sesion(F4, ST1, U1, 'Principal');
+    const r4 = [];
+    for (const t of T4) r4.push(sql(`select result from puerta_entrada('${uuid()}', ${S4}, '${U1}', ${t}, ${sql(`select qr_ver from tickets where id = ${t}`)}, '${sha(RUN + 'f4')}', 'in', null, null, now(), false)`));
+    ok(sql(`select count(*) from event_door_rules where event_id = ${EV4}`) === '0' && sql(`select puerta_aforo(${F4})`) === '2' && r4.join(',') === 'valid,valid,over_capacity' && sql(`select inside_n from event_dates where id = ${F4}`) === '2',
+      '2 · con boletos y sin aforo puesto, el freno (de fábrica) frena en lo que se puede vender: 2 entran, el tercero «aforo lleno»');
+    // El aviso que no sale se vuelve a intentar: la marca queda sin sent_at hasta que el aviso sale (antes se perdía para siempre).
+    const sinAviso = await PF.avisoAforo(F4);
+    ok(sinAviso === false && sql(`select count(*) || '|' || count(sent_at) || '|' || min(capacity) from door_capacity_alerts where event_date_id = ${F4}`) === '1|0|2' && sql(`select count(*) from notifications where tpl = 'puerta_aforo' and ref_id = '${F4}'`) === '0',
+      '2 · si el aviso al dueño falla, la marca queda sin «mandado» (sent_at) y no hay aviso');
+    const llamadas = [];
+    const PF2 = cargar('apps/web/lib/puerta-flujo.ts', { './db': D, './csv': cargar('apps/web/lib/csv.ts'), './puerta-comun': cargar('apps/web/lib/puerta-comun.ts'), './avisos': { avisarNegocio: async (...a) => { llamadas.push(a); return true; } } });
+    const conAviso = await PF2.avisoAforo(F4);
+    ok(conAviso === true && llamadas.length === 1 && llamadas[0][0] === NEG && llamadas[0][1] === 'puerta_aforo' && llamadas[0][3]?.unaVez === `puerta_aforo:${F4}:2`
+      && sql(`select count(*) || '|' || count(sent_at) from door_capacity_alerts where event_date_id = ${F4}`) === '1|1',
+      '2 · la entrada siguiente lo vuelve a intentar: sale (una vez por fecha y aforo: puerta_aforo:fecha:aforo) y queda marcado como mandado');
+    ok((await PF2.avisoAforo(F4)) === false && llamadas.length === 1, '2 · ya mandado, no se repite');
 
     // ── 3 · Sin conexión: el mismo boleto en dos teléfonos → duplicado con su primer escaneo e incidencia ESCALADA sola ──
     const tOff = T[25], qOff = qrDe(tOff), idA = uuid(), idB = uuid(), ahora = Date.now();
