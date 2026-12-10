@@ -99,6 +99,7 @@ export function PuertaAuditoria({ d, hist, siguiente, conteo, res, puerta, accio
   const ACC: Record<string, [string, string]> = {
     "puerta.aforo": ["Cambió el aforo", "Changed the capacity"], "puerta.reglas": ["Cambió las reglas de la puerta", "Changed the door rules"], "puerta.invitar": ["Invitó a un portero", "Invited door staff"],
     "puerta.revocar_telefono": ["Revocó el teléfono de un portero", "Revoked a door staff phone"], "puerta.reenviar": ["Mandó otra vez el código a un portero", "Sent the code again to door staff"], "puerta.entregas": ["Configuró las entregas de mesa", "Set up the table handouts"],
+    "puerta.quitar": ["Quitó a un portero", "Removed door staff"], "puerta.aceptar": ["Aceptó la invitación de portero", "Accepted the door staff invitation"],
     "incidencia.escalada": ["Escaló una incidencia a To’Latino", "Escalated an incident to To’Latino"], "incidencia.respuesta_negocio": ["Respondió a To’Latino sobre una incidencia", "Replied to To’Latino about an incident"], "incidencia.cerrada": ["Cerró una incidencia", "Closed an incident"] };
   const SEC: Record<string, [string, string]> = { event: ["reglas del evento", "event rules"], business: ["porteros del negocio", "business door staff"] };
   const log = acciones.length
