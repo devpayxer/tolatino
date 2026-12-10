@@ -160,7 +160,7 @@ export function bloquesInvitar(a: { E2: Tr; nombre: string; tel: string; f: Term
 }
 export function bloquesRepartidorDetalle(a: { E2: Tr; r: RepFila; f: TerminosForm; error?: { es: string; en: string } | null; confirmaQuitar?: boolean; set?: (p: Partial<TerminosForm>) => void; volver?: Fn; proponer?: Fn; quitar?: Fn; confirmar?: Fn; no?: Fn }): Bloque[] {
   const { E2, r, f } = a, P = PERIODOS(E2), t = r.terminos;
-  const B: Bloque[] = [{ type: "head", eye: E2("REPARTIDOR", "DRIVER"), t: r.nombre, s: `${r.vehiculo ?? "—"} · ${r.tel}`, onBack: a.volver ?? noop }];
+  const B: Bloque[] = [{ type: "head", eye: E2("REPARTIDOR", "DRIVER"), t: r.nombre, s: [r.vehiculo, r.tel].filter(Boolean).join(" · ") || "—", onBack: a.volver ?? noop }];
   if (t) B.push({ type: "group", k: E2("TÉRMINOS ACTUALES", "CURRENT TERMS"), first: true }, { type: "kv", items: [{ k: E2("TURNO", "SHIFT"), v: t.turno }, { k: E2("PAGO POR ENTREGA", "PAY PER DELIVERY"), v: usd(t.pagoCents) }, { k: E2("SE PAGA", "PAID"), v: P[t.periodo] }, { k: E2("ESTADO", "STATUS"), v: t.estado === "vigente" ? E2("Vigentes", "In force") : t.estado === "propuesta" ? E2("Esperando respuesta", "Waiting for reply") : t.estado === "rechazada" ? E2("Rechazados", "Declined") : E2("Terminados", "Ended") }] });
   B.push({ type: "group", k: E2("CAMBIAR LOS TÉRMINOS", "CHANGE THE TERMS"), first: !t },
     { type: "field", k: E2("TURNO", "SHIFT"), val: f.turno, onChange: (v) => a.set?.({ turno: v }), max: 80, count: `${f.turno.length}/80` },

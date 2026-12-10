@@ -35,6 +35,14 @@ hasta 2 horas, o que tu cliente escoja la hora). Si tu cliente paga, en su link 
 | Envíos no aparece en tu panel | Se enciende ciudad por ciudad. |
 | Nadie lo tomó | Sale «Nadie lo tomó» y no se te cobró nada. Tocas **«Intentar de nuevo»** (en un pedido, **«Volver a buscar»**): se ofrece otra vez a los independientes cercanos. Cada envío se puede buscar otra vez **2 veces** más; después, cancelarlo o pedirlo de nuevo. |
 | Quieres copiar el link de tu cliente | Por seguridad el link se muestra una sola vez, al crearlo. Para copiarlo otra vez, **«Crear link nuevo»**: el anterior deja de servir. |
+| Cancelas un envío que nadie tomó o que todavía busca repartidor | **«Cancelar el envío»** (o «Cancelar · gratis») pide confirmar con **«Sí, cancelar y devolver todo»**. Si ya se había cobrado algo, se **devuelve completo** a quien pagó (te dice cuánto). Si nada se cobró, dice «No se cobró nada». Una devolución de más de $150 la revisa primero el equipo de To'Latino: la pantalla lo dice y no promete el monto hasta entonces. |
+| Cancelas con el repartidor ya en camino | Es **«Cancelar · $3 para el repartidor»**: ese cargo va entero al repartidor. Ya recogido, no se cancela. |
+| Quieres ver cómo va la búsqueda | El detalle dice cuántos minutos quedan y a cuántos repartidores se les ofreció (nunca quiénes). |
+| Quieres dárselo a alguien de tu equipo | En «Nadie lo tomó» o mientras busca, **«Asignar a mi equipo»** elige a uno de tus repartidores: le llega la oferta. |
+| Quieres hablar con el repartidor | **«Llamar al repartidor»** (con el envío en camino): se marca un número de To'Latino y se te da el PIN de esa llamada. Nunca ves su teléfono ni él el tuyo. Solo lo ve quien tiene «Entrega» en su panel. |
+| Quieres que alguien siga el envío | **«Compartir el seguimiento»** copia un link que solo muestra los pasos (no la dirección ni el código). Hay un tope de veces por día. |
+| Tu equipo no puede con un pedido | En Envíos, **«Si no hay repartidor»**: mandarlo a independientes (solo si están encendidos en tu ciudad) o esperar a tu equipo. Los independientes cobran solo si alguien lo toma. |
+| Quieres cambiar el turno o el pago de tu repartidor | En Entrega, toca al repartidor y **«Proponer los nuevos»** (turno de 2 a 80 letras, pago por entrega de $0 a $100, cada cuánto). La persona los ve y acepta o no; proponer reemplaza la propuesta sin respuesta. |
 
 ## Preguntas frecuentes
 **¿Uso mis propios repartidores?** Sí: tus repartidores fijos llevan los envíos de tu negocio; los independientes de To'Latino también pueden.
@@ -44,9 +52,8 @@ hasta 2 horas, o que tu cliente escoja la hora). Si tu cliente paga, en su link 
 ## Notas para el equipo: lo que todavía no está (5 dic)
 <!-- solo-equipo -->
 - **Panel › Envíos (9 dic, 9w-con):** con el interruptor `reparto.envios` encendido hay lista (Todos, Activos, Historial), el detalle de cada envío (tramos, «Ya está listo», link de tu cliente nuevo o quitado, «Intentar de nuevo» con tope de 2, cancelar) y, en solo lectura, lo que costaron los independientes en 30 días. **Falta: «Nuevo envío»** (pide cotizar y cobrar; sin botón hasta que el dinero esté cerrado) y ver las fotos desde el panel.
-- **«Compartir» (el link que solo sigue el envío) del negocio** tampoco tiene botón (LAUNCH 9w-12, 5 dic): el servidor ya lo deja (`nuevoLink` con el negocio,
-  con el tope de `envio_compartir_dia`), pero no hay pantalla del negocio donde ponerlo: Entrega existe solo para comida y mercado, y los Envíos son de
-  cualquier negocio (lavandería, costura). Espera el diseño de Panel › Envíos.
+- **W2 (10 dic):** hecho en el panel: cancelar con devolución completa (`lib/envios-cancelar.ts`), «Asignar a mi equipo», la búsqueda en vivo, «Llamar al repartidor», «Compartir el seguimiento», «Si no hay repartidor» y proponer términos al fijo. Falta: «Nuevo envío» desde el panel (cotizar y cobrar: dinero) y ver las fotos del envío desde el panel; «Si no hay repartidor» no enseña el costo por milla (necesita una función de `lib/reparto-tarifas.ts`).
+- **Límite conocido (5800):** un pedido de comida o de mercado con repartidor independiente todavía no cobra el viaje (ni al negocio ni al cliente): la regla «quién paga» por ciudad, el reparto congelado y el libro del negocio existen, pero ningún pedido los llama (LAUNCH, «Quién paga el viaje del independiente»). Por eso «Si no hay repartidor › independientes» solo se puede elegir donde el interruptor `reparto.independientes` está encendido, y apagado de fábrica.
 
 ## English
 
@@ -83,6 +90,14 @@ a window of up to 2 hours, or let your customer choose). If your customer pays, 
 | Deliveries doesn't show in your dashboard | It is turned on city by city. |
 | No one took it | It shows «No one took it» and you were not charged. Tap **«Try again»** (on an order, **«Search again»**): it is offered again to nearby independent drivers. Each delivery can be searched again **2 more times**; after that, cancel it or request it again. |
 | You want to copy your customer's link | For security the link is shown only once, when created. To copy it again, **«Create new link»**: the old one stops working. |
+| You cancel a delivery nobody took or that is still looking for a driver | **«Cancel the shipment»** (or «Cancel · free») asks you to confirm with **«Yes, cancel and refund in full»**. If anything had been charged, it is **refunded in full** to whoever paid (it tells you how much). If nothing was charged, it says «Nothing was charged». A refund over $150 is first reviewed by the To'Latino team: the screen says so and does not promise the amount until then. |
+| You cancel with the driver already on the way | It is **«Cancel · $3 goes to the driver»**: that fee goes entirely to the driver. Once picked up, it can't be canceled. |
+| You want to see how the search is going | The detail shows how many minutes are left and how many drivers were offered the delivery (never who). |
+| You want to give it to someone on your team | On «No one took it» or while searching, **«Assign to my team»** picks one of your drivers: they get the offer. |
+| You want to talk to the driver | **«Call the driver»** (while the delivery is on the way): a To'Latino number is dialed and you get the PIN for that call. You never see their phone and they never see yours. Only people with «Delivery» in their dashboard see it. |
+| You want someone to follow the delivery | **«Share tracking»** copies a link that only shows the steps (not the address or the code). There is a daily limit. |
+| Your team can't take an order | In Deliveries, **«If there is no driver»**: send it to independent drivers (only if they are turned on in your city) or wait for your team. Independents are charged only if someone takes it. |
+| You want to change your driver's shift or pay | In Delivery, tap the driver and **«Propose the new terms»** (shift 2 to 80 characters, pay per delivery $0 to $100, how often). The person sees them and accepts or not; proposing replaces the unanswered proposal. |
 
 ### FAQ
 **Can I use my own drivers?** Yes: your fixed drivers carry your business's deliveries; To'Latino independent drivers can too.
