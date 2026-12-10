@@ -2,14 +2,14 @@
 /* 6e · Panel › Eventos › la ficha: cambios del evento y su dinero (Panel negocio v2.dc.html evView L2940: VENTA «Vendiendo / Venta pausada»,
    «Cambiar fecha u hora», «Cancelar evento» con QUÉ CANCELAS · ¿POR QUÉ? LO VEN LOS QUE IBAN · «Devolvemos $X completo a los N que
    compraron…» · «Sí, cancelar el evento» / «No cancelar», AVISOS A LOS QUE VAN con IDEAS y «Enviar a N personas», el aviso «Cambiaste la
-   fecha (antes: …)», DINERO «Te llega · A tu banco el martes después del evento») y Panel › Cobros › PAGOS DE EVENTOS (por fecha: próxima ·
-   pendiente · retenida con su motivo · en camino · pagada el martes). Compuesto con los bloques del panel (rows, chips, note, field, step,
+   fecha (antes: …)», DINERO «Te llega · A tu banco el martes de la semana siguiente al evento») y Panel › Cobros › PAGOS DE EVENTOS (por fecha:
+   próxima · pendiente · retenida con su motivo · en camino · pagada; se transfiere el lunes y llega al banco el martes, LAUNCH 877). Compuesto con los bloques del panel (rows, chips, note, field, step,
    cal, acts, kv). Los montos son los del servidor (lib/evt-liquidacion.ts): esta pantalla no calcula dinero. */
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { bi, diaCorto, dinero, hora, type BorradorEvt } from "@/lib/evt-comun";
 import type { EvtPanel } from "@/lib/evt";
 import type { FilaLiq, LiqPanel } from "@/lib/evt-liquidacion";
-import { diaSemanaTxt } from "@/lib/plazo-txt";
+import { diaSemana, diaSemanaTxt } from "@/lib/plazo-txt";
 import { evtAvisar, evtCancelar, evtMover, evtPausar } from "./acciones-eventos";
 import { calendario } from "./EventosPanel";
 import type { Ctx } from "./Panel";
@@ -26,8 +26,8 @@ const cuando = (c: Ctx, iso: string) => new Date(iso).toLocaleString(c.es ? "es-
 export function filaLiq(c: Ctx, x: FilaLiq, conEvento: boolean): Fila {
   const { E2, es } = c;
   const ST: Record<FilaLiq["st"], [string, string, string]> = {
-    proxima: [E2("PRÓXIMA", "UPCOMING"), "neutral", E2(`Se paga el ${fechaPago(x.payOn, es)}`, `Paid on ${fechaPago(x.payOn, es)}`)],
-    pendiente: [E2("PENDIENTE", "PENDING"), "action", E2(`Se paga el ${fechaPago(x.payOn, es)}`, `Paid on ${fechaPago(x.payOn, es)}`)],
+    proxima: [E2("PRÓXIMA", "UPCOMING"), "neutral", E2(`Se transfiere el ${fechaPago(x.payOn, es)}`, `Transferred on ${fechaPago(x.payOn, es)}`)],
+    pendiente: [E2("PENDIENTE", "PENDING"), "action", E2(`Se transfiere el ${fechaPago(x.payOn, es)}`, `Transferred on ${fechaPago(x.payOn, es)}`)],
     retenida: [E2("RETENIDA", "HELD"), "danger", x.motivo ? bi(x.motivo, es) : E2("Retenida", "Held")],
     pagando: [E2("EN CAMINO", "ON ITS WAY"), "action", E2("La transferencia va en camino a tu banco.", "The transfer is on its way to your bank.")],
     pagada: [E2("PAGADA", "PAID"), "signal", x.pagada ? E2(`Pagada el ${cuando(c, x.pagada)}`, `Paid on ${cuando(c, x.pagada)}`) : E2("Pagada", "Paid")],
@@ -46,8 +46,8 @@ function dineroBloques(c: Ctx): Bloque[] {
   if (!L || !L.filas.length) return [];
   return [
     { type: "rows", k: E2("DINERO DEL EVENTO · POR FECHA", "EVENT MONEY · BY DATE"), link: E2("Cobros", "Payouts"), onLink: () => c.go("pay"), items: L.filas.map((x) => filaLiq(c, x, false)) },
-    { type: "note", tone: "ink", icon: "wallet", t: E2(`Te llega a tu banco ${diaSemanaTxt(L.pagoDia, true)} después de cada fecha: lo cobrado menos la comisión de To’Latino y lo devuelto. Con una disputa abierta, esa fecha espera a que se cierre.${L.deuda ? ` Se descuentan ${dinero(L.deuda)} de devoluciones de fechas ya pagadas.` : ""}`,
-      `It reaches your bank the ${diaSemanaTxt(L.pagoDia, false)} after each date: what was charged minus To’Latino’s fee and refunds. With an open dispute, that date waits until it closes.${L.deuda ? ` ${dinero(L.deuda)} from refunds on dates already paid is deducted.` : ""}`) },
+    { type: "note", tone: "ink", icon: "wallet", t: E2(`Se te transfiere ${diaSemanaTxt(L.pagoDia, true)} después de cada fecha y te llega a tu banco al día siguiente (${diaSemana(L.bancoDia, true)}): lo cobrado menos la comisión de To’Latino y lo devuelto. Con una disputa abierta, esa fecha espera a que se cierre.${L.deuda ? ` Se descuentan ${dinero(L.deuda)} de devoluciones de fechas ya pagadas.` : ""}`,
+      `It is transferred to you on the ${diaSemanaTxt(L.pagoDia, false)} after each date and reaches your bank the next day (${diaSemana(L.bancoDia, false)}): what was charged minus To’Latino’s fee and refunds. With an open dispute, that date waits until it closes.${L.deuda ? ` ${dinero(L.deuda)} from refunds on dates already paid is deducted.` : ""}`) },
   ];
 }
 

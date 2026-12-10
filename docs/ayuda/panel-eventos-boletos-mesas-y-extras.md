@@ -9,7 +9,7 @@ _Pantallas: **Panel › Eventos › tu evento** (`/panel/{negocio}/eventos?det=e
   cargos incluidos.**
 - Con el evento publicado, la ficha dice **VENDIENDO** y muestra **VENDIDO · MESAS · ÓRDENES**, **BOLETOS** con **QUEDAN N** o **AGOTADO**,
   **MESAS · QUIÉN LAS TIENE** (nombre e inicial), **DINERO** (bruto, depósitos de mesa, extras, descuentos, **Comisión To'Latino 5 % + $1 por
-  boleto** y **Te llega · a tu banco el martes después del evento**) y **COMPRADORES** (Todos · Con mesa · Con extras, buscar, **Reenviar
+  boleto** y **Te llega · a tu banco el martes de la semana siguiente al evento**) y **COMPRADORES** (Todos · Con mesa · Con extras, buscar, **Reenviar
   boletos**).
 - En la lista de Eventos, cada evento con boletos lleva su barra de venta: **N de M vendidos**.
 - **Reenviar boletos** le manda a la persona un aviso en su cuenta con sus boletos. Tú nunca ves su teléfono ni su correo.
@@ -24,11 +24,11 @@ _Pantallas: **Panel › Eventos › tu evento** (`/panel/{negocio}/eventos?det=e
 | Quieres pasar de boletos a gratis con boletos vendidos | No se puede: para cancelar con devolución, usa Cancelar (devuelve todo a cada comprador). |
 | Un cambio de boletos en un evento publicado (organizador sin verificar) | Vuelve a revisión; la versión anterior sigue a la venta hasta que To'Latino decide. |
 
-**Los plazos de esta página** (el día de pago: el martes después de cada fecha) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
+**Los plazos de esta página** (el día de pago: se transfiere el lunes después de cada fecha y llega a tu banco el martes) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
-- **¿Cuándo me pagan?** El cobro queda en To'Latino y se transfiere a tu cuenta el martes después del evento, menos la comisión y los
-  descuentos (así, si se cancela, siempre se devuelve todo). La transferencia sale el martes después del evento (ver `panel-eventos-cobros.md`).
+- **¿Cuándo me pagan?** El cobro queda en To'Latino y se transfiere a tu cuenta el lunes después del evento, menos la comisión y los
+  descuentos (así, si se cancela, siempre se devuelve todo), y llega a tu banco al día siguiente, el martes (ver `panel-eventos-cobros.md`).
 - **¿Se vende en la puerta?** No. En la puerta no se venden boletos: el portero solo escanea.
 
 ## English
@@ -39,7 +39,7 @@ _Pantallas: **Panel › Eventos › tu evento** (`/panel/{negocio}/eventos?det=e
   included.**
 - Once the event is published, the event page says **SELLING** and shows **SOLD · TABLES · ORDERS**, **TICKETS** with **ONLY N LEFT** or **SOLD
   OUT**, **TABLES · WHO HAS THEM** (name and initial), **MONEY** (gross, table deposits, extras, discounts, **To'Latino commission 5 % + $1 per
-  ticket** and **You get · to your bank the Tuesday after the event**) and **BUYERS** (All · With a table · With extras, search, **Resend
+  ticket** and **You get · to your bank on Tuesday of the week after the event**) and **BUYERS** (All · With a table · With extras, search, **Resend
   tickets**).
 - In the Events list, each event with tickets carries its sales bar: **N of M sold**.
 - **Resend tickets** sends the person a notice in their account with their tickets. You never see their phone or their email.
@@ -54,11 +54,11 @@ _Pantallas: **Panel › Eventos › tu evento** (`/panel/{negocio}/eventos?det=e
 | You want to switch from tickets to free with tickets sold | Not possible: to cancel with refunds, use Cancel (it refunds everything to each buyer). |
 | A change to tickets on a published event (unverified organizer) | It goes back to review; the previous version stays on sale until To'Latino decides. |
 
-**The time limits on this page** (the payout day: the Tuesday after each date) are today's: To'Latino sets them in its Configuration and the
+**The time limits on this page** (payout day: transferred on the Monday after each date, in your bank on Tuesday) are today's: To'Latino sets them in its Configuration and the
 screen always shows the one in force at that moment.
 
 ### FAQ
-- **When do I get paid?** The charge stays with To'Latino and is transferred to your account the Tuesday after the event, minus the commission and
-  the discounts (this way, if it is cancelled, everything is always refunded). The transfer goes out the Tuesday after the event (see
+- **When do I get paid?** The charge stays with To'Latino and is transferred to your account the Monday after the event, minus the commission and
+  the discounts (this way, if it is cancelled, everything is always refunded), and reaches your bank the next day, Tuesday (see
   `panel-eventos-cobros.md`).
 - **Are tickets sold at the door?** No. No tickets are sold at the door: the door staff only scans.

@@ -47,11 +47,11 @@ Solo negocios de tus ciudades. Todo pide motivo y queda en el Historial.
 **¿Se borra algo al anular?** No. Lo Pro se duerme y vuelve igual si el negocio regresa a Pro.
 
 ## Pagos de eventos
-- Los boletos se cobran en To'Latino y se pagan **por fecha, el martes después**, con una transferencia de Stripe a la cuenta del organizador
+- Los boletos se cobran en To'Latino y se pagan **por fecha**: una transferencia de Stripe a la cuenta del organizador **el lunes después** (llega a su banco el martes)
   (Super Admin › Eventos y boletos › **Liquidaciones**). **Pausar pagos** aquí también retiene los pagos de eventos («RETENIDA · cuenta») hasta
   reanudarlos. Ver «admin-eventos-y-boletos» (Liquidaciones).
 
-**English:** ticket sales are paid per date the Tuesday after through a Stripe transfer; pausing payouts here also holds event payouts until resumed.
+**English:** ticket sales are paid per date through a Stripe transfer the Monday after (in the bank on Tuesday); pausing payouts here also holds event payouts until resumed.
 
 ## English
 
@@ -97,8 +97,8 @@ Only businesses in your cities. Everything asks for a reason and goes into the H
 **Is anything deleted when you cancel?** No. What is Pro goes to sleep and comes back the same if the business returns to Pro.
 
 ### Event payouts
-- Tickets are charged in To'Latino and paid **per date, the Tuesday after**, with a Stripe transfer to the organizer's account
+- Tickets are charged in To'Latino and paid **per date**: a Stripe transfer to the organizer's account **the Monday after** (in their bank on Tuesday)
   (Super Admin › Events and tickets › **Settlements**). **Pause payouts** here also holds event payouts («HELD · account») until you
   resume them. See «admin-eventos-y-boletos» (Settlements).
 
-**English:** ticket sales are paid per date the Tuesday after through a Stripe transfer; pausing payouts here also holds event payouts until resumed.
+**English:** ticket sales are paid per date through a Stripe transfer the Monday after (in the bank on Tuesday); pausing payouts here also holds event payouts until resumed.

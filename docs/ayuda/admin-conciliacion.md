@@ -24,7 +24,7 @@ preguntar a Stripe ahora, elegir cuál vale, devolver otra vez, devuelta por fue
   cobró Pro mientras el plan cambiaba, por ejemplo una cortesía puesta en ese momento: el cambio se respeta y tú decides si se devuelve). Una devolución
   (de un cobro, de boletos o de un patrocinio) que lleva **23 horas** sin respuesta de Stripe ya no se le vuelve a pedir con la misma llave (Stripe la
   olvida a las 24 h y podría devolver dos veces): llega como devolución atascada para mirarla en Stripe. Cada una llega una sola vez.
-- Lo mismo con el resto del dinero que sale: la **transferencia al organizador** (la liquidación del martes) y su **reversión**, y el **cobro de Pro**.
+- Lo mismo con el resto del dinero que sale: la **transferencia al organizador** (la liquidación del lunes) y su **reversión**, y el **cobro de Pro**.
   Si a las **23 horas** Stripe no dijo que sí, no se le vuelve a pedir: llega **transferencia al organizador sin respuesta**, **transferencia sin saldo
   para revertir** o **cobro de Pro sin respuesta**, una vez, para mirarlo en Stripe. Un cobro de Pro en camino no cuenta como «cobro fallido» (el plan no
   cambia) y, mientras siga en camino, a ese negocio no se le cobra otra cosa.
@@ -211,14 +211,14 @@ antes del 21 nov no tiene el dato: su alerta dice mirarla en Stripe y resolverla
 | Marcar a mano una fallida que ya se devolvió otra vez | No deja: «Ya no está pendiente: se devolvió otra vez desde su alerta o Stripe la cerró.» |
 | Los boletos son tuyos (los pagó tu cuenta o una que To'Latino juntó con la tuya, o el pedido es tuyo) | No se devuelve nada: «Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.» |
 
-### El martes espera una devolución de boletos fallida, y «Devuelta por fuera» (desde el 2 dic)
-- **El pago del martes espera:** mientras una fecha tenga una devolución de boletos que Stripe dio por fallida y nadie resolvió, su liquidación no se le
+### La liquidación del lunes espera una devolución de boletos fallida, y «Devuelta por fuera» (desde el 2 dic)
+- **La liquidación del lunes espera:** mientras una fecha tenga una devolución de boletos que Stripe dio por fallida y nadie resolvió, su liquidación no se le
   paga al organizador: queda **RETENIDA** con el motivo «Una devolución de boletos falló y no se ha resuelto» (el organizador ve «La devolución de un
   comprador no se completó y la estamos resolviendo», sin culpa). Antes se pagaba el neto entero aunque la fecha se hubiera cancelado. Sale sola en
   cuanto la devolución queda resuelta: **Devolver otra vez** (y sale) o **Devuelta por fuera**. La base tampoco deja pagarla mientras tanto.
 - **Devuelta por fuera · $X** (en la misma alerta): cuando ya le pagaste a la persona por otro medio (cheque, transferencia). No manda nada a Stripe; la
   devolución sigue «fallida» en Stripe pero queda anotada con la fecha, tu nombre y tu nota (en la auditoría; no se borra ni cambia). Cuenta para el
-  organizador como devuelta (también la comisión que To'Latino le cede): si su martes ya se pagó con ese dinero, queda debiéndolo y
+  organizador como devuelta (también la comisión que To'Latino le cede): si su liquidación ya se pagó con ese dinero, queda debiéndolo y
   se le revierte (una sola vez). La alerta queda resuelta. Permiso: el mismo de Devolver.
 
 | Caso | Qué pasa |
@@ -348,7 +348,7 @@ Míralo en Stripe por el negocio y la fecha y anótalo con «Me hago cargo».
   (Pro was charged while the plan was changing, for example a courtesy given at that moment: the change is kept and you decide whether to refund it). A
   refund (of a charge, of tickets or of a sponsorship) with **23 hours** and no answer from Stripe is no longer requested again with the same key (Stripe
   forgets it after 24 h and could refund twice): it arrives as a stuck refund to check in Stripe. Each one arrives only once.
-- The same for the rest of the money that goes out: the **transfer to the organizer** (Tuesday's settlement) and its **reversal**, and the **Pro charge**.
+- The same for the rest of the money that goes out: the **transfer to the organizer** (Monday's settlement) and its **reversal**, and the **Pro charge**.
   If after **23 hours** Stripe has not said yes, it is not requested again: **organizer transfer with no answer**, **transfer with no balance to reverse**
   or **Pro charge with no answer** arrives once, to check in Stripe. A Pro charge on its way does not count as a «failed charge» (the plan does not change)
   and, while it is on its way, that business is not charged anything else.
@@ -538,14 +538,14 @@ has no tag: its alert says to check it in Stripe and resolve it manually.
 | Marking as manual a failed refund that was already refunded again | Not allowed: it is no longer pending. |
 | The tickets are yours (paid by your account or one To'Latino merged into yours, or the order is yours) | Nothing is refunded: «That money goes to your account, or one merged with yours: another team member makes the refund.» |
 
-### Tuesday waits for a failed ticket refund, and «Refunded outside» (since 2 Dec)
-- **Tuesday's payout waits:** while a date has a ticket refund that Stripe marked as failed and nobody resolved, its payout isn't paid to the organizer: it
+### Monday's settlement waits for a failed ticket refund, and «Refunded outside» (since 2 Dec)
+- **Monday's settlement waits:** while a date has a ticket refund that Stripe marked as failed and nobody resolved, its payout isn't paid to the organizer: it
   is left **HELD** with the reason «A ticket refund failed and isn’t resolved» (the organizer sees «A buyer's refund didn't go through and we're sorting it
   out», with no blame). Before, the whole net was paid even if the date had been canceled. It releases on its own once the refund is resolved: **Refund
   again** (and it goes out) or **Refunded outside**. The database doesn't let it be paid in the meantime either.
 - **Refunded outside · $X** (on the same alert): when you already paid the person another way (check, transfer). Nothing is sent to Stripe; the refund stays
   «failed» in Stripe but is recorded with the date, your name and your note (in the audit log; never deleted or changed). It counts as refunded for the
-  organizer (including the commission To'Latino waives): if their Tuesday was already paid with that money, they owe it and
+  organizer (including the commission To'Latino waives): if their settlement was already paid with that money, they owe it and
   it's reversed (once). The alert is resolved. Permission: the same as Refund.
 
 | Case | What happens |

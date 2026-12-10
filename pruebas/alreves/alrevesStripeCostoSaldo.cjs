@@ -8,6 +8,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'stripeCostoSaldoCalendario';
+const M2 = 'packages/db/migrations/0322_transferencia_el_lunes.sql', EP = 'apps/web/app/panel/EventosPanel.tsx', EVC = 'apps/web/app/panel/EventosCambios.tsx';
 const PA = 'apps/web/lib/pagos/pasarela.ts', CT = 'apps/web/lib/costo-tarjeta.ts', CO = 'apps/web/lib/conciliacion.ts', EC = 'apps/web/lib/evt-cambios.ts',
   SC = 'apps/web/lib/saldo-conectadas.ts', PB = 'apps/web/lib/pagos-banco.ts', BA = 'apps/web/lib/barrido.ts', M = 'packages/db/migrations/0321_stripe_costo_saldo_calendario.sql',
   DA = 'apps/web/lib/dinero-alertas.ts';
@@ -27,7 +28,7 @@ const casos = [
   ['costoTarjeta sin expandir el balance_transaction', PA, '{ expand: ["latest_charge.balance_transaction"] }', '{ expand: ["latest_charge"] }'],
   ['guardarCostos pisa un costo ya guardado', CT, 'where p.stripe_payment_intent = v.pi and p.stripe_fee_cents is null and', 'where p.stripe_payment_intent = v.pi and'],
   ['la cancelación con la fórmula a mano', EC, 'await CT.costoAbsorbido(c, op, d.total)', '{ centavos: Math.round(d.total * 0.029) + 30, real: false }'],
-  ['la cancelación pregunta el costo dentro de su transacción', EC, '    await CT.leerCostoDeOperacion(op);\n    const r = await tx(async (c) => {\n', '    const r = await tx(async (c) => {\n    await CT.leerCostoDeOperacion(op);\n'],
+  ['la cancelación pregunta el costo dentro de su transacción', EC, 'try { CT = await import("./costo-tarjeta"); await CT.leerCostoDeOperacion(op); }', 'try { CT = await import("./costo-tarjeta"); }'],
   ['el estimado calculado aparte en otro archivo', DA, 'import { usd as money } from "./dinero-comun";', 'import { usd as money } from "./dinero-comun";\nexport const costoAparte = (x: number) => Math.round(x * 0.029) + 30;'],
   ['el costo guardado se puede cambiar', M, 'create trigger payments_costo_fijo before update of stripe_fee_cents on payments', 'create trigger payments_costo_otro before update of stripe_fee_cents on payments'],
   ['el barrido sin vigilar el saldo', BA, '["saldoConectadas", async () => (await import("./saldo-conectadas")).vigilarSaldos()],', ''],
@@ -48,6 +49,13 @@ const casos = [
   ['las disputas recientes sin su índice', M, 'create index if not exists disputes_creado_idx on disputes (created_at);\n', ''],
   ['stripe_fee_cents con su CHECK en la columna', M, 'alter table payments add column if not exists stripe_fee_cents integer;', 'alter table payments add column if not exists stripe_fee_cents integer check (stripe_fee_cents >= 0);'],
   ['el costo de la tarjeta tumba la conciliación si su módulo no carga', CO, 'try { await (await import("./costo-tarjeta")).guardarCostos(st.intents); }\n    catch (e) {', 'await (await import("./costo-tarjeta")).guardarCostos(st.intents).catch((e) => {'],
+  ['la cancelación sin su try en el import del costo', EC, '    try { CT = await import("./costo-tarjeta"); await CT.leerCostoDeOperacion(op); }\n    catch (e) {', '    CT = await import("./costo-tarjeta"); await CT.leerCostoDeOperacion(op);\n    if (CT === null) {'],
+  ['877: la transferencia vuelve al martes (el mismo día que el banco)', M2, 'set def = 1, editable = false,', 'set def = 2, editable = false,'],
+  ['877: evt_pago_dia vuelve a editarse', M2, 'set def = 1, editable = false,', 'set def = 1, editable = true,'],
+  ['877: la base ya no impone la regla', M2, 'if t <> ((b + 5) % 7) + 1 then', 'if false then'],
+  ['877: platform_config sin la regla', M2, 'create trigger platform_config_transferencia_antes_del_banco after insert or update or delete on platform_config for each statement', 'create trigger platform_config_transferencia_antes_del_banco after insert on platform_config for each statement'],
+  ['877: «a tu banco» con el día de la transferencia', EP, 'A TU BANCO ${diaSemanaTxt(X.cfg.bancoDia, true).toUpperCase()}', 'A TU BANCO ${diaSemanaTxt(X.cfg.pagoDia, true).toUpperCase()}'],
+  ['877: «te llega a tu banco» con el día de la transferencia', EVC, 'te llega a tu banco al día siguiente (${diaSemana(L.bancoDia, true)})', 'te llega a tu banco al día siguiente (${diaSemana(L.pagoDia, true)})'],
   ['las lecturas del saldo se pueden cambiar', M, 'create trigger connected_balance_checks_no_cambia before update or delete on connected_balance_checks', 'create trigger connected_balance_checks_no_cambia before delete on connected_balance_checks'],
 ];
 let bien = 0, total = 0;

@@ -1,15 +1,15 @@
-# Panel › Cobros de eventos: lo que te llega el martes · Event payouts: what you get on Tuesday
+# Panel › Cobros de eventos: se transfiere el lunes, llega a tu banco el martes · Event payouts: transferred Monday, in your bank Tuesday
 
 _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta › PAGOS DE EVENTOS · POR FECHA** y **Panel › Eventos › la ficha › DINERO DEL EVENTO**. Solo
 el dueño o quien maneja Cobros. Versión: 2 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
-- Los boletos se cobran **en To'Latino** (no en tu cuenta) y se te **transfieren el martes después de cada fecha** (Configuración: día de pago).
+- Los boletos se cobran **en To'Latino** (no en tu cuenta) y se te **transfieren el lunes después de cada fecha** (Configuración: día de pago) y te llegan a tu banco **al día siguiente, el martes** (los pagos al banco de To'Latino).
   Así, si un evento se cancela, cada comprador siempre recibe el 100 %.
 - Por cada fecha ves: **Bruto** (lo cobrado) − **comisión** de To'Latino (5 % + $1 por boleto) − **devuelto** − **disputas** perdidas − **ajuste
   anterior** (si te devolvimos algo de una fecha ya pagada) = **lo que te llega**. El monto lo calcula To'Latino de lo cobrado y lo devuelto; no
   se escribe a mano.
-- Estados: **PRÓXIMA** (la fecha no ha pasado; dice qué martes se paga) · **PENDIENTE** · **RETENIDA** con su motivo · **EN CAMINO** · **PAGADA**
+- Estados: **PRÓXIMA** (la fecha no ha pasado; dice qué lunes se transfiere) · **PENDIENTE** · **RETENIDA** con su motivo · **EN CAMINO** · **PAGADA**
   (con la fecha) · **AJUSTADA** (se revirtió por una devolución después de pagar).
 
 ## Qué pasa en cada caso
@@ -24,22 +24,22 @@ el dueño o quien maneja Cobros. Versión: 2 dic 2026. Audiencia: negocio. Tema:
 | Hay devoluciones en camino | El pago de esa fecha espera a que terminen. |
 | La devolución de un comprador no se completó (su banco no la recibió) | Esa fecha queda **RETENIDA** con el motivo «La devolución de un comprador no se completó y la estamos resolviendo». To'Latino se la hace llegar al comprador y entonces tu pago sale solo, sin ese monto (es dinero del comprador). No tienes que hacer nada. |
 
-**Los plazos de esta página** (el día de pago: el martes después de cada fecha) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
+**Los plazos de esta página** (el día de pago: se transfiere el lunes después de cada fecha y llega a tu banco el martes) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
-- **¿Cuándo lo veo en mi banco?** La transferencia sale el martes a tu cuenta de Stripe y de ahí a tu banco con el calendario de pagos (cada martes).
+- **¿Cuándo lo veo en mi banco?** La transferencia sale el lunes a tu cuenta de Stripe y de ahí a tu banco con el calendario de pagos, al día siguiente (cada martes). Sale el lunes justo para que el pago al banco del martes la incluya y no espere una semana.
 - **¿Me pueden pagar dos veces una fecha?** No: cada fecha tiene una sola transferencia.
-- **¿Y los extras y las mesas?** Entran igual (el depósito de mesa se transfiere el martes; lo descuentas de la cuenta esa noche).
+- **¿Y los extras y las mesas?** Entran igual (el depósito de mesa se transfiere el lunes; lo descuentas de la cuenta esa noche).
 
 ## English
 
 ### What it does
-- Tickets are charged **at To'Latino** (not in your account) and are **transferred to you on the Tuesday after each date** (Configuration: payout day). That way,
+- Tickets are charged **at To'Latino** (not in your account) and are **transferred to you on the Monday after each date** (Configuration: payout day) and reach your bank **the next day, Tuesday** (To'Latino's bank payouts). That way,
   if an event is canceled, every buyer always receives 100 %.
 - For each date you see: **Gross** (what was charged) − To'Latino's **commission** (5 % + $1 per ticket) − **refunded** − lost **disputes** − **previous
   adjustment** (if we refunded something from a date already paid) = **what reaches you**. The amount is calculated by To'Latino from what was charged and
   refunded; it is not typed by hand.
-- Statuses: **UPCOMING** (the date has not passed; it says which Tuesday it is paid) · **PENDING** · **HELD** with its reason · **ON ITS WAY** · **PAID** (with
+- Statuses: **UPCOMING** (the date has not passed; it says which Monday it is transferred) · **PENDING** · **HELD** with its reason · **ON ITS WAY** · **PAID** (with
   the date) · **ADJUSTED** (reversed because of a refund after payment).
 
 ### What happens in each case
@@ -54,10 +54,10 @@ el dueño o quien maneja Cobros. Versión: 2 dic 2026. Audiencia: negocio. Tema:
 | There are refunds on their way | That date's payout waits until they finish. |
 | A buyer's refund didn't go through (their bank didn't receive it) | That date is left **HELD** with the reason «A buyer's refund didn't go through and we're sorting it out». To'Latino gets it to the buyer and then your payout goes out on its own, without that amount (it is the buyer's money). You don't need to do anything. |
 
-**The deadlines on this page** (payout day: the Tuesday after each date) are today's: To'Latino sets them in its Configuration and the screen always says the
+**The deadlines on this page** (payout day: transferred on the Monday after each date, in your bank on Tuesday) are today's: To'Latino sets them in its Configuration and the screen always says the
 one that applies at that moment.
 
 ### FAQ
-- **When do I see it in my bank?** The transfer goes out on Tuesday to your Stripe account and from there to your bank on the payout calendar (every Tuesday).
+- **When do I see it in my bank?** The transfer goes out on Monday to your Stripe account and from there to your bank on the payout calendar, the next day (every Tuesday). It goes out on Monday precisely so Tuesday's bank payout includes it and it does not wait a week.
 - **Can they pay me twice for one date?** No: each date has a single transfer.
-- **What about extras and tables?** They enter the same way (the table deposit is transferred on Tuesday; you deduct it from the account that night).
+- **What about extras and tables?** They enter the same way (the table deposit is transferred on Monday; you deduct it from the account that night).

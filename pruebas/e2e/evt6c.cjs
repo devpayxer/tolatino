@@ -227,7 +227,7 @@ const firmaBuena = (t) => { const m = /^TL1\.([a-f0-9]{8})\.(\d+)\.(\d+)\.(\d+)\
     for (const [w, h, s] of [[390, 844, 'm'], [1360, 900, 'd']]) {
       const cp = await ctx(w, h, s === 'm'), pp = await cp.newPage();
       await entrar(pp, TERRAZA); await pp.goto(B + `/panel/${NEG}/eventos?det=evt:${EV}`);
-      ok(await contiene(pp, 'VENDIDO') && await contiene(pp, 'COMPRADORES') && await contiene(pp, 'Marisol P') && await contiene(pp, 'A TU BANCO EL MARTES DESPUÉS DEL EVENTO'), `panel (${s}): VENDIDO, compradores con nombre + inicial y «Te llega · el martes después del evento»`);
+      ok(await contiene(pp, 'VENDIDO') && await contiene(pp, 'COMPRADORES') && await contiene(pp, 'Marisol P') && await contiene(pp, 'A TU BANCO EL MARTES DE LA SEMANA SIGUIENTE AL EVENTO'), `panel (${s}): VENDIDO, compradores con nombre + inicial y «Te llega · el martes después del evento»`);
       ok(!(await texto(pp)).includes('5705550122') && !(await texto(pp)).includes('570-555-0122'), `panel (${s}): sin teléfonos de compradores`);
       if (s === 'm') {
         await pp.fill('input[aria-label="CÓDIGO"]', 'PANEL20'); await clic(pp.locator('button, [role="button"]', { hasText: 'Crear código' }));

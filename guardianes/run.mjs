@@ -33685,6 +33685,28 @@ const guardianes = {
     if (!/create index if not exists disputes_creado_idx on disputes \(created_at\);/.test(m)) falla(G, M, 0, "la selección del saldo busca las disputas recientes por fecha: falta su índice (disputes_creado_idx)");
     if (/add column if not exists stripe_fee_cents integer check/.test(m) || !/alter table payments validate constraint payments_costo_no_negativo;/.test(m))
       falla(G, M, 0, "stripe_fee_cents: la columna sin CHECK (recorrería payments bajo el candado); el check aparte con not valid y validate");
+    // El paso del costo en la cancelación de un evento: el import en su try (como en conciliarDia); sin el módulo, la devolución sigue.
+    if (!/try \{ CT = await import\("\.\/costo-tarjeta"\); await CT\.leerCostoDeOperacion\(op\); \}\s*catch \(e\) \{ console\.error\("\[evt-cambios\] costo de la tarjeta:"/.test(ec) || !ec.includes("CT ? await CT.costoAbsorbido(c, op, d.total) : { centavos: 0, real: false }"))
+      falla(G, EC, 0, "la cancelación de un evento: el import de ./costo-tarjeta y la pregunta del costo van en su propio try; si no carga, la devolución sigue");
+    // (4) LAUNCH 877 (decisión del fundador, 10 dic) · La transferencia al organizador sale el día ANTES del pago al banco (lunes → martes): el mismo día,
+    // con delay_days, el pago al banco podía esperar una semana. 0322 la fija (evt_pago_dia = 1, no editable) y la base la impone (disparador por sentencia
+    // en config_keys y platform_config); ninguna migración posterior la quita; el organizador lee el día de su BANCO (pagos_banco_dia) donde dice «a tu banco».
+    const M2 = "packages/db/migrations/0322_transferencia_el_lunes.sql";
+    if (!existsSync(M2)) return falla(G, M2, 0, "falta 0322: la transferencia al organizador el día antes del pago al banco (LAUNCH 877)");
+    const m2 = readFileSync(M2, "utf8");
+    if (!/update config_keys\s+set def = 1, editable = false,[\s\S]*?where key = 'evt_pago_dia';/.test(m2)) falla(G, M2, 0, "evt_pago_dia: el lunes (def = 1) y fijo (editable = false), el día antes del pago al banco");
+    if (!/if t <> \(\(b \+ 5\) % 7\) \+ 1 then/.test(m2) || !/create trigger config_keys_transferencia_antes_del_banco after insert or update or delete on config_keys for each statement/.test(m2)
+        || !/create trigger platform_config_transferencia_antes_del_banco after insert or update or delete on platform_config for each statement/.test(m2))
+      falla(G, M2, 0, "la base impone la regla: la transferencia (evt_pago_dia) el día anterior al pago al banco (pagos_banco_dia), en config_keys y en platform_config");
+    for (const f of archivos.filter((x) => /^packages\/db\/migrations\/\d{4}_[^/]+\.sql$/.test(x) && x > M2)) {
+      const t = readFileSync(f, "utf8");
+      if (/drop trigger[^;]*transferencia_antes_del_banco/.test(t) && !/create trigger (config_keys|platform_config)_transferencia_antes_del_banco/.test(t)) falla(G, f, 0, "quita la regla de la transferencia el día antes del pago al banco (LAUNCH 877; decisión del fundador)");
+      if (/create or replace function config_transferencia_antes_del_banco/.test(t) && !/\(\(b \+ 5\) % 7\) \+ 1/.test(t)) falla(G, f, 0, "cambia la regla de la transferencia el día antes del pago al banco (LAUNCH 877; decisión del fundador)");
+      if (/where key = 'evt_pago_dia'/.test(t) && /editable = true/.test(t)) falla(G, f, 0, "evt_pago_dia vuelve a editarse: el día de la transferencia lo dicta el del banco (LAUNCH 877)");
+    }
+    const EP = "apps/web/app/panel/EventosPanel.tsx", EVC = "apps/web/app/panel/EventosCambios.tsx", ep = sinComent(EP), evc = sinComent(EVC);
+    if (!ep.includes("A TU BANCO ${diaSemanaTxt(X.cfg.bancoDia, true).toUpperCase()}") || /A TU BANCO \$\{diaSemanaTxt\(X\.cfg\.pagoDia/.test(ep)) falla(G, EP, 0, "«a tu banco» dice el día del BANCO (pagos_banco_dia), no el de la transferencia");
+    if (!evc.includes("te llega a tu banco al día siguiente (${diaSemana(L.bancoDia, true)})") || /Te llega a tu banco \$\{diaSemanaTxt\(L\.pagoDia/.test(evc)) falla(G, EVC, 0, "«te llega a tu banco» dice el día del BANCO (pagos_banco_dia), no el de la transferencia");
   },
 
   /* 9 dic (modo por cuenta) · modoPorCuenta: con las llaves de PRUEBA de Stripe en el llavero del sandbox, modoPago() dice «stripe» y los negocios de ejemplo

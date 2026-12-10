@@ -30,7 +30,7 @@ boletos. Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: negocio. Tema
 - **Lo que ve el cliente**: la lista muestra la serie **una vez** (su próxima fecha) con «CADA JUEVES · +7 FECHAS»; la página dice **FECHAS ·
   CADA JUEVES** con las fechas y «Cada fecha tiene sus boletos.»; un evento de varios días dice «VIE 20 NOV – DOM 22 NOV · 3 DÍAS», **DÍAS Y
   HORARIO** y en cada boleto «Vale solo el sáb 21 nov» o «Vale los 3 días».
-- **Tu dinero**: se paga **por fecha**, el martes después de cada fecha. En varios días, todo se paga el martes después del **último día**.
+- **Tu dinero**: se paga **por fecha**: se transfiere el lunes después de cada fecha y llega a tu banco el martes. En varios días, todo se transfiere el lunes después del **último día**.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -46,7 +46,7 @@ boletos. Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: negocio. Tema
 | Un boleto de un día ya se vendió | El día para el que vale ya no cambia. |
 | Pasa una fecha de la serie | Queda como «pasó»; las siguientes siguen saliendo. |
 
-**Los plazos de esta página** (el día de pago: el martes después de cada fecha) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
+**Los plazos de esta página** (el día de pago: se transfiere el lunes después de cada fecha y llega a tu banco el martes) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
 - **¿Hasta cuántas fechas?** Las que pone Configuración › Eventos (hoy 52). Si no caben en los días que se pueden publicar, las demás se crean
@@ -84,8 +84,8 @@ boletos. Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: negocio. Tema
 - **What the customer sees**: the list shows the series **once** (its next date) with «EVERY THURSDAY · +7 DATES»; the page says **DATES · EVERY
   THURSDAY** with the dates and «Each date has its own tickets.»; a multi-day event says «FRI NOV 20 – SUN NOV 22 · 3 DAYS», **DAYS AND HOURS**
   and on each ticket «Valid only Sat Nov 21» or «Valid all 3 days».
-- **Your money**: it is paid **per date**, on the Tuesday after each date. For multi-day events, everything is paid on the Tuesday after the
-  **last day**.
+- **Your money**: it is paid **per date**: transferred on the Monday after each date and in your bank on Tuesday. For multi-day events, everything is
+  transferred on the Monday after the **last day**.
 
 ### What happens in each case
 | Case | What happens |
@@ -101,7 +101,7 @@ boletos. Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: negocio. Tema
 | A one-day ticket was already sold | The day it is valid for no longer changes. |
 | A date of the series passes | It stays as «happened»; the following ones keep appearing. |
 
-**The deadlines on this page** (the payout day: the Tuesday after each date) are today's: To'Latino sets them in its Settings and the screen
+**The deadlines on this page** (payout day: transferred on the Monday after each date, in your bank on Tuesday) are today's: To'Latino sets them in its Settings and the screen
 always shows the one in force at that moment.
 
 ### FAQ

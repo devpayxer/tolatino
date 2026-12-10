@@ -56,7 +56,7 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
 
 ## Cambios del evento y Liquidaciones
 - **La ficha del evento** suma **CAMBIOS DEL EVENTO** (pausas, cambios de fecha u hora, cancelaciones, congelados; quién y cuándo), el aviso de
-  **CANCELADO** con su progreso (órdenes devueltas, lo que falta) y **DINERO POR FECHA · LIQUIDACIÓN DEL MARTES** (Finanzas).
+  **CANCELADO** con su progreso (órdenes devueltas, lo que falta) y **DINERO POR FECHA · LIQUIDACIÓN DEL LUNES** (Finanzas).
 - **Congelar ventas** (Eventos · editar): la venta en línea se detiene, los que compraron entran igual y el organizador no la reabre; recibe el
   motivo. **Descongelar** la abre otra vez.
 - **Cancelar y devolver todo** (Eventos · retirar, Admin): regla del módulo, cancela el evento → **devolución total** a cada comprador (boletos,
@@ -69,7 +69,7 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
 - **Colas**: **Organizadores que cancelan** (2 cancelaciones con boletos en 90 días, Configuración): cada cancelación con lo devuelto y el costo
   de la tarjeta; **Bloquear publicación** o **Revisado, sin cambios**. **Pagos de eventos retenidos** (primer evento sobre $2,000): **Soltar el
   pago** (el organizador queda revisado) o **Mantener retenido** con motivo.
-- **Configuración › Eventos**: avisos del organizador por fecha (3), día de pago (2 = martes), retener el primer evento desde ($2,000),
+- **Configuración › Eventos**: avisos del organizador por fecha (3), día de pago (1 = lunes, fijo: el día antes del pago al banco del martes), retener el primer evento desde ($2,000),
   cancelaciones que abren un caso (2) y su plazo (90 días), esperar otra liquidación para un ajuste (14 días), devoluciones al momento al
   cancelar (25 órdenes).
 
@@ -85,10 +85,10 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
 | Reemites un boleto | Sube la versión del QR: el anterior sale «QR viejo» y no entra (en línea y sin conexión). |
 | Anulas un boleto | Queda **ANULADO** con el motivo; el dinero no se devuelve solo (devolver: el comprador cancela, el organizador devuelve o una ayuda B-; o cancelar el evento). |
 | Alguien intenta publicar sin revisión | La base no deja un evento en vivo sin aprobación (ni sin persona que apruebe, salvo organizador verificado). |
-| La transferencia del martes (o su reversión) lleva 23 h sin respuesta de Stripe | Ya no se le pide otra vez con la misma llave (podría salir dos veces): la liquidación se queda «pagando» y llega la alerta del dinero, una vez, para mirarla en Stripe. |
+| La transferencia del lunes (o su reversión) lleva 23 h sin respuesta de Stripe | Ya no se le pide otra vez con la misma llave (podría salir dos veces): la liquidación se queda «pagando» y llega la alerta del dinero, una vez, para mirarla en Stripe. |
 | Stripe da por fallida la devolución de unos boletos | Los boletos siguen devueltos (no entran), la cancelación del evento deja de contarla como devuelta y la alerta dice qué boletos y de quién: decides con la persona. |
 
-**Los plazos de esta página** (el día de pago: el martes después de cada fecha) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
+**Los plazos de esta página** (el día de pago: se transfiere el lunes después de cada fecha y llega al banco el martes) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
 - **¿Se cambia el plazo de 24 h?** Sí, en Configuración › Eventos (con límites y auditoría).
@@ -212,7 +212,7 @@ adds payouts by status and cancellations.
 
 ### Event changes and Payouts
 - **The event page** adds **EVENT CHANGES** (pauses, date or time changes, cancellations, freezes; who and when), the **CANCELED** notice with its progress
-  (orders refunded, what is left) and **MONEY BY DATE · TUESDAY PAYOUT** (Finance).
+  (orders refunded, what is left) and **MONEY BY DATE · MONDAY PAYOUT** (Finance).
 - **Freeze sales** (Events · edit): online sales stop, those who already bought still get in and the organizer cannot reopen them; the organizer receives the
   reason. **Unfreeze** opens them again.
 - **Cancel and refund everything** (Events · remove, Admin): module rule, it cancels the event → **full refund** to every buyer (tickets, table and extras; the
@@ -224,7 +224,7 @@ adds payouts by status and cancellations.
 - **Queues**: **Organizers who cancel** (2 cancellations with tickets in 90 days, Configuration): each cancellation with what was refunded and the card cost;
   **Block publishing** or **Reviewed, no changes**. **Held event payouts** (first event over $2,000): **Release the payout** (the organizer is marked
   reviewed) or **Keep held** with a reason.
-- **Configuration › Events**: organizer notices per date (3), payout day (2 = Tuesday), hold the first event from ($2,000), cancellations that open a case (2)
+- **Configuration › Events**: organizer notices per date (3), payout day (1 = Monday, fixed: the day before Tuesday's bank payout), hold the first event from ($2,000), cancellations that open a case (2)
   and their window (90 days), wait for another payout for an adjustment (14 days), instant refunds on cancellation (25 orders).
 
 ### What happens in each case
@@ -239,10 +239,10 @@ adds payouts by status and cancellations.
 | You reissue a ticket | The QR version goes up: the old one shows as «old QR» and does not get in (online and offline). |
 | You void a ticket | It is left as **VOIDED** with the reason; the money is not refunded on its own (to refund: the buyer cancels, the organizer refunds or a B- help request; or cancel the event). |
 | Someone tries to publish without review | The database does not allow a live event without approval (or without a person who approves, except a verified organizer). |
-| Tuesday's transfer (or its reversal) has had no answer from Stripe for 23 h | It is not requested again with the same key (it could go out twice): the settlement stays «paying» and the money alert arrives once, to check it in Stripe. |
+| Monday's transfer (or its reversal) has had no answer from Stripe for 23 h | It is not requested again with the same key (it could go out twice): the settlement stays «paying» and the money alert arrives once, to check it in Stripe. |
 | Stripe marks a ticket refund as failed | The tickets stay refunded (no entry), the event cancellation stops counting it as refunded and the alert names the tickets and who they belong to: you decide with the person. |
 
-**The deadlines on this page** (payout day: the Tuesday after each date) are today's: To'Latino sets them in its Configuration and the screen always says the
+**The deadlines on this page** (payout day: transferred on the Monday after each date, in the bank on Tuesday) are today's: To'Latino sets them in its Configuration and the screen always says the
 one that applies at that moment.
 
 ### FAQ

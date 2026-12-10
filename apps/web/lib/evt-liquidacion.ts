@@ -10,7 +10,7 @@ import { bi, cuandoBi, diaCorto, dinero, hora, type Bi } from "./evt-comun";
 import { pasarela } from "./pagos/pasarela";
 
 /* 6e · La liquidación del martes (fase6-eventos.md §3 «Dónde vive el dinero», §6 #2 y #16). El cobro de boletos queda en la plataforma
-   (transfer_group = el evento) y al organizador se le transfiere, POR FECHA, el martes (evt_pago_dia) después de que termina:
+   (transfer_group = el evento) y al organizador se le transfiere, POR FECHA, el lunes (evt_pago_dia; LAUNCH 877: el día antes del pago al banco del martes) después de que termina:
      lo del organizador = cobrado − devuelto − perdido en disputas − comisión de To'Latino (la que no cedió).
    - Los montos NO salen de este archivo ni de una pantalla: al pasar la liquidación a 'paying' la base los calcula del libro (evt_liq_calc
      sobre payments, refunds, ticket_refund_lines y disputes), descuenta la deuda de ajustes posteriores (evt_liq_deuda) y SOLO deja pasar
@@ -488,8 +488,10 @@ export type FilaLiq = {
   id: string | null; fecha: string; evento: Bi; eid: string; dia: string; h0: number; st: "proxima" | "pendiente" | "retenida" | "pagando" | "pagada" | "revertida";
   motivo: Bi | null; payOn: string; bruto: number; comision: number; devuelto: number; disputa: number; base: number; descontado: number; neto: number; pagada: string | null; cancelada: boolean;
 };
-/* 9n-6 · pagoDia: el día de la semana en que se paga (evt_pago_dia, ISO 1 = lunes); las pantallas lo dicen con diaSemanaTxt (lib/plazo-txt.ts). */
-export type LiqPanel = { filas: FilaLiq[]; deuda: number; pagoDia: number };
+/* 9n-6 · pagoDia: el día de la semana en que se TRANSFIERE (evt_pago_dia, ISO 1 = lunes); las pantallas lo dicen con diaSemanaTxt (lib/plazo-txt.ts).
+   E1 (LAUNCH 877, decisión del fundador 10 dic) · bancoDia: el día en que eso llega al banco del organizador (pagos_banco_dia, el martes): la transferencia
+   sale el día ANTES (0322 lo impone en la base), así el pago semanal al banco nunca espera una semana. */
+export type LiqPanel = { filas: FilaLiq[]; deuda: number; pagoDia: number; bancoDia: number };
 export async function liquidacionesPanel(negocio: string, eventoId: string | null): Promise<LiqPanel> {
   const r = (await db().query<{ id: string | null; fid: string; t: Bi; eid: string; dia: string; h0: number; st: string | null; hk: string | null; hn: string | null; pay_on: string; gross: number; fee: number; refunded: number; disputed: number; base: number; carry: number; net: number; paid: string | null; cx: boolean;
     kg: number; kf: number; kr: number; kd: number; kb: number }>(
@@ -508,7 +510,7 @@ export async function liquidacionesPanel(negocio: string, eventoId: string | nul
       order by (d.starts_at > now()), d.starts_at desc limit 60`, [negocio, eventoId])).rows;
   const deuda = (await db().query<{ d: number }>(`select evt_liq_deuda($1) as d`, [negocio])).rows[0]?.d ?? 0;
   return {
-    deuda, pagoDia: await valor("evt_pago_dia"),
+    deuda, pagoDia: await valor("evt_pago_dia"), bancoDia: await valor("pagos_banco_dia"),
     filas: r.map((x): FilaLiq => {
       const fijo = x.st === "paying" || x.st === "paid" || x.st === "reversed";
       const st: FilaLiq["st"] = !x.st ? "proxima" : x.st === "pending" ? "pendiente" : x.st === "held" ? "retenida" : x.st === "paying" ? "pagando" : x.st === "paid" ? "pagada" : "revertida";

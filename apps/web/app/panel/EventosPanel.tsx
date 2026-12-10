@@ -4,7 +4,7 @@
    campos y sus palabras), «Así lo ve el cliente», «Para guardar falta», enviar a revisión (o publicar si el organizador está
    verificado), «Repetir otro día» y la ficha con el estado de la revisión (en revisión · cambios pedidos · no aprobado · oculto por
    To'Latino · cambio en revisión con la versión anterior en vivo). 6c: lo vendido (evView: VENDIDO · MESAS · ÓRDENES, BOLETOS con QUEDAN,
-   MESAS · QUIÉN LAS TIENE, DINERO con la comisión de fee_rules y «Te llega · A tu banco el martes después del evento», CÓDIGOS DE DESCUENTO
+   MESAS · QUIÉN LAS TIENE, DINERO con la comisión de fee_rules y «Te llega · A tu banco el martes de la semana siguiente al evento», CÓDIGOS DE DESCUENTO
    y COMPRADORES con nombre + inicial y «Reenviar boletos»), y la barra de venta de cada evento en la lista. Series y varios días llegan en
    6f; la puerta, en 6g. El servidor decide todo (lib/evt.ts, lib/boletos.ts). */
 import { ctaPro } from "./pro-cta";
@@ -34,7 +34,7 @@ import { patEvtBloques } from "./PatrocinioEvento";
 
 export type EvtData = {
   lista: FilaPanelEvt[]; masPasados?: boolean; formatos: FormatoEvt[]; generos: { key: string; label: Bi }[]; org: { verificado: boolean; bloqueado: string | null };
-  det: EvtPanel | null; cfg: { revisionH: number; fotosMax: number; diasAdelante: number; fechasMax: number; diasMax: number; pagoDia: number }; fee: { bp: number; fixed: number } | null; hoy: string; dir: string | null;
+  det: EvtPanel | null; cfg: { revisionH: number; fotosMax: number; diasAdelante: number; fechasMax: number; diasMax: number; pagoDia: number; bancoDia: number }; fee: { bp: number; fixed: number } | null; hoy: string; dir: string | null;
   /* 6b · El módulo Eventos (interruptor del negocio y pausa de To'Latino) y QUIÉN VA del evento abierto (nombre + inicial). */
   mod: { aplica: boolean; on: boolean; pausa: string | null }; quien: { nombre: string; party: number; st: string; at: string; dia: string }[];
   /* 6c · Lo vendido del evento abierto, sus códigos y lo vendido de cada evento (barra de la lista). */
@@ -216,7 +216,7 @@ function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
     { k: E2("BRUTO", "GROSS"), v: dinero(k.bruto) }, { k: E2("DEPÓSITOS DE MESA", "TABLE DEPOSITS"), v: dinero(k.depositos) }, { k: E2("EXTRAS", "EXTRAS"), v: dinero(k.extras) },
     { k: E2("DESCUENTOS (CÓDIGOS)", "DISCOUNTS (CODES)"), v: k.descuentos ? `−${dinero(k.descuentos)}` : dinero(0) },
     { k: E2(`COMISIÓN TO'LATINO ${feeL} POR BOLETO`, `TO'LATINO FEE ${feeL} PER TICKET`), v: `−${dinero(k.comision)}` },
-    { k: E2(`TE LLEGA · A TU BANCO ${diaSemanaTxt(X.cfg.pagoDia, true).toUpperCase()} DESPUÉS DEL EVENTO`, `YOU GET · TO YOUR BANK THE ${diaSemanaTxt(X.cfg.pagoDia, false).toUpperCase()} AFTER THE EVENT`), v: dinero(k.neto), fg: "var(--tl-open-text)" }] });
+    { k: E2(`TE LLEGA · A TU BANCO ${diaSemanaTxt(X.cfg.bancoDia, true).toUpperCase()} DE LA SEMANA SIGUIENTE AL EVENTO`, `YOU GET · TO YOUR BANK ON ${diaSemanaTxt(X.cfg.bancoDia, false).toUpperCase()} OF THE WEEK AFTER THE EVENT`), v: dinero(k.neto), fg: "var(--tl-open-text)" }] });
   // Códigos de descuento.
   const Fc = c.form<{ code: string; kind: "pct" | "amount"; value: string; usos: string }>(`det:evcod:${e.id}`, { code: "", kind: "pct", value: "10", usos: "20" });
   out.push({ type: "group", k: E2("CÓDIGOS DE DESCUENTO", "DISCOUNT CODES") });

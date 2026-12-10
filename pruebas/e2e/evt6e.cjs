@@ -98,7 +98,7 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
     // ── 2 · VENTA: pausar y reanudar desde el panel ──
     await pn.goto(B + `/panel/${NEG}/eventos?det=evt:${A.id}`);
     ok(await contiene(pn, 'VENTA') && await contiene(pn, 'Vendiendo') && await contiene(pn, 'AVISOS A LOS QUE VAN') && await contiene(pn, 'DINERO DEL EVENTO'), 'panel › la ficha: VENTA (Vendiendo), AVISOS A LOS QUE VAN y DINERO DEL EVENTO · POR FECHA');
-    ok(await contiene(pn, 'PRÓXIMA') && await contiene(pn, 'Se paga el mar'), 'el dinero de la fecha: PRÓXIMA · «Se paga el mar …» (el martes después)');
+    ok(await contiene(pn, 'PRÓXIMA') && await contiene(pn, 'Se transfiere el lun'), 'el dinero de la fecha: PRÓXIMA · «Se transfiere el lun …» (el lunes después; al banco el martes, LAUNCH 877)');
     await pn.screenshot({ path: OUT + 'e6e-panel-ficha-d.png', fullPage: true });
     await clic(pn.locator('[role="switch"][aria-label="Vendiendo"]'));
     ok(await espera(() => sql(`select status from events where id = ${A.id}`) === 'paused'), 'pausar: el evento queda «paused»');
