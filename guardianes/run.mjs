@@ -14055,7 +14055,7 @@ const guardianes = {
      auditoría) y un solo punto que corta: el único camino de los SMS (lib/sms/index.ts). (1) La base: la clave apagada de fábrica, la lista de plantillas de
      promoción (notif_templates.sms_promo: campañas, invitar a publicar o reclamar, pedir reseña, recordatorios de la prueba Pro), el check que obliga a todo el
      grupo mkt con SMS a serlo y sms_promo_cortado que pregunta el interruptor. (2) enviarSms lo pregunta ANTES de encolar e intentar ANTES de reclamar (lo ya
-     encolado no sale); ante la duda, se corta. (3) Ninguna llamada a enviarSms sin su plantilla (sin ella no se sabría si es promoción), salvo El Compa (lo
+     encolado no sale); si la base no contesta, corta solo la lista fija (el código para entrar y lo crítico salen siempre). (3) Ninguna llamada a enviarSms sin su plantilla (sin ella no se sabría si es promoción), salvo El Compa (lo
      contesta a quien escribió). (4) El aviso dice «sin_promo» (no «en modo pruebas»). (5) La campaña por SMS usa una plantilla de la lista. (6) Mi cuenta ›
      Avisos no promete SMS de Novedades con el interruptor apagado. Al revés: alrevesSmsPromo. De punta a punta: sms9p. */
   smsPromoConInterruptor() {
@@ -14071,12 +14071,28 @@ const guardianes = {
     for (const t of ["mkt_campana_sms", "rec_negocio", "reclamar_invita", "resena_pedir", "pro_d20", "pro_d25", "pro_ultimo"]) if (!lista.includes(`'${t}'`)) falla(G, M, 0, `la plantilla «${t}» es de promoción por SMS (notif_templates.sms_promo)`);
     if (!/update notif_templates set sms_promo = true where grp = 'mkt' and sms and not sms_promo;/.test(m)) falla(G, M, 0, "todo el grupo mkt con SMS queda de promoción");
     if (!/add constraint notif_templates_mkt_sms_promo check \(grp <> 'mkt' or not sms or sms_promo\)/.test(m)) falla(G, M, 0, "la base no deja una plantilla mkt con SMS fuera del interruptor (check notif_templates_mkt_sms_promo)");
-    const fn = /create or replace function sms_promo_cortado\(p_tpl text\) returns boolean language sql stable as \$\$([\s\S]*?)\$\$;/.exec(m)?.[1] ?? "";
-    if (!/p_tpl is not null and cfg_int\('sms_promociones'\) = 0/.test(fn) || !/coalesce\(\(select t\.sms_promo or \(t\.grp = 'mkt' and t\.sms\) from notif_templates t where t\.key = p_tpl\), false\)/.test(fn))
-      falla(G, M, 0, "sms_promo_cortado: corta si la plantilla es de promoción (o mkt con SMS) y sms_promociones está en 0");
+    const fn = /create or replace function sms_promo_cortado\(p_tpl text\) returns boolean language plpgsql stable as \$\$([\s\S]*?)\$\$;/.exec(m)?.[1] ?? "";
+    if (!/select coalesce\(cfg_int\('sms_promociones'\), 0\) = 0/.test(fn) || !/coalesce\(\(select \(t\.sms_promo or \(t\.grp = 'mkt' and t\.sms\)\) and t\.grp <> 'crit' from notif_templates t where t\.key = p_tpl\), false\)/.test(fn))
+      falla(G, M, 0, "sms_promo_cortado: corta si la plantilla es de promoción (o mkt con SMS), nunca lo crítico, y sms_promociones está en 0");
+    // Nunca lanza ni corta el código para entrar: ante un error, solo la lista fija; y nunca null.
+    const fijaSql = /exception when others then\s+v := p_tpl in \(([^)]*)\) or p_tpl like 'mkt\\_%';\s+end;/.exec(fn)?.[1] ?? "";
+    if (!/if p_tpl is null or p_tpl = 'cuenta_codigo' then return false; end if;/.test(fn) || !fijaSql || !/return coalesce\(v, false\);/.test(fn))
+      falla(G, M, 0, "sms_promo_cortado no lanza: ante un error corta solo la lista fija (y «mkt_»), nunca el código para entrar, y nunca devuelve null");
+    for (const t of ["mkt_campana_sms", "rec_negocio", "reclamar_invita", "resena_pedir", "pro_d20", "pro_d25", "pro_ultimo"]) if (fijaSql && !fijaSql.includes(`'${t}'`)) falla(G, M, 0, `sms_promo_cortado: la lista de respaldo lleva «${t}»`);
     // (2) El único punto que corta.
     const s = sinComent(S), pc = cuerpoFn(s, "promoCortada"), en = cuerpoFn(s, "enviarSms"), it = cuerpoFn(s, "intentar"), cp = cuerpoFn(s, "cortarPromo");
-    if (!/select sms_promo_cortado\(\$1\) as v`, \[tpl\]\)\)\.rows\[0\]\?\.v !== false; \} catch \{ return true; \}/.test(pc) || !/if \(!tpl\) return false;/.test(pc)) falla(G, S, 0, "promoCortada pregunta a la base (sms_promo_cortado) y, ante la duda, corta");
+    // Pregunta a la base; si la base no contesta (error o null), corta SOLO la lista fija (nunca todo: el código para entrar y lo crítico salen).
+    if (!/if \(!tpl \|\| NUNCA_PROMO\.has\(tpl\)\) return false;/.test(pc) || !/select sms_promo_cortado\(\$1\) as v`, \[tpl\]\)\)\.rows\[0\]\?\.v;\s+if \(v === true \|\| v === false\) return v;/.test(pc)
+      || !/\} catch \{\s*\}\s+return promoFija\(tpl\);\s*\}\s*$/.test(pc)
+      || /catch\s*\{\s*return true/.test(pc) || /\?\.v !== false/.test(pc) || /return true;/.test(pc))
+      falla(G, S, 0, "promoCortada pregunta a la base (sms_promo_cortado) y, si la base no contesta, corta solo la lista fija (nunca todo: el código para entrar sale)");
+    const fijaTs = /const PROMO_FIJA = new Set\(\[([^\]]*)\]\);/.exec(s)?.[1] ?? "", nunca = /const NUNCA_PROMO = new Set\(\[([^\]]*)\]\);/.exec(s)?.[1] ?? "";
+    if (!/const promoFija = \(tpl: string\): boolean => PROMO_FIJA\.has\(tpl\) \|\| tpl\.startsWith\("mkt_"\);/.test(s) || !/"cuenta_codigo"/.test(nunca)
+      || ["rec_negocio", "reclamar_invita", "resena_pedir", "pro_d20", "pro_d25", "pro_ultimo"].some((t) => !fijaTs.includes(`"${t}"`)) || /"cuenta_codigo"/.test(fijaTs))
+      falla(G, S, 0, "la lista fija de respaldo (PROMO_FIJA + «mkt_») es la de 0320, y el código para entrar nunca se corta (NUNCA_PROMO)");
+    // Una fila que no se puede leer no tumba el barrido.
+    if (!/try \{ pr = \(await db\(\)\.query/.test(cuerpoFn(s, "intentar")) || !/for \(const x of L\) \{ try \{ await intentar\(x\.id\); \} catch \{\s*\} intentos\+\+; \}/.test(sinComent(S)))
+      falla(G, S, 0, "intentar lee la plantilla dentro de try y reintentarSms sigue con las demás filas si una falla");
     const iE = en.indexOf('if (await promoCortada(x.tpl ?? null)) return { id: null, estado: "sin_promo" };'), iI = en.indexOf("insert into sms_outbox");
     if (iE < 0 || iI < 0 || iE > iI) falla(G, S, 0, "enviarSms pregunta el interruptor ANTES de encolar: un SMS de promoción apagado no deja fila en sms_outbox");
     const iT = it.indexOf("if (pr?.tpl && (await promoCortada(pr.tpl))) return cortarPromo(id);"), iR = it.indexOf("update sms_outbox set attempts = attempts + 1");

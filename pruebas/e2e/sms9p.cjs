@@ -121,6 +121,28 @@ const PROMO = "('mkt_campana_sms', 'rec_negocio', 'reclamar_invita', 'resena_ped
     ok(await espera(() => sql(`select status || '|' || error_code || '|' || attempts from sms_outbox where id = ${SQ}`) === 'fallo|promo_apagado|1'), 'el barrido lo cierra «fallo · promo_apagado» sin otro intento');
     ok(sql(`select count(*) from sms_attempts where sms_id = ${SQ}`) === '0', 'no se habló con el proveedor (ningún intento anotado)');
     ok(sql(`select sms_status from notifications where id = ${NQ}`) === 'sin_promo', 'su aviso dice «sin_promo»');
+    // Si la base no contesta (la función falta, la clave falta): se corta SOLO lo que se sabe promoción; el código para entrar y el aviso de pedido salen.
+    const sinClave = uno(`begin; delete from platform_config where key = 'sms_promociones'; delete from config_keys where key = 'sms_promociones';
+      select sms_promo_cortado('cuenta_codigo') || '|' || sms_promo_cortado('ord_tarde') || '|' || sms_promo_cortado('mkt_campana_sms') || '|' || sms_promo_cortado('resena_pedir') || '|' || sms_promo_cortado('mkt_otra'); rollback;`);
+    ok(sinClave === 'false|false|true|true|true', `sin la clave, sms_promo_cortado no lanza ni devuelve null: corta solo la promoción (${sinClave})`);
+    ok(sql(`select count(*) from config_keys where key = 'sms_promociones'`) === '1', 'y la clave sigue ahí (la transacción de prueba se deshizo)');
+    sql(`alter function sms_promo_cortado(text) rename to sms_promo_cortado_s9p`);
+    try {
+      const t2 = sql(`select now()`), NUEVO2 = telLibre();
+      await pd.goto(B + '/entrar');
+      const cod2 = await api(pd, '/api/cuenta/codigo', { telefono: NUEVO2 });
+      ok(!!cod2.codigoPrueba && await espera(() => sql(`select count(*) from sms_outbox where tpl = 'cuenta_codigo' and to_last4 = '${NUEVO2.slice(-4)}' and status = 'entregado' and created_at >= '${t2}'::timestamptz`) === '1'),
+        'sin la función en la base: el código para entrar sale igual');
+      sql(`delete from otp_codes where phone = '+1${NUEVO2}'`);
+      await interno({ op: 'probar', tpl: 'ord_tarde', tel: `+1${BB.t}`, vars: { negocio: 'Sabor Dominicano', num: '1043', hora: '7:45 PM' } });
+      ok(await espera(() => sql(`select coalesce((select s.status from notifications n join sms_outbox s on s.id = n.sms_id where n.user_id = '${BB.id}' and n.tpl = 'ord_tarde' and n.created_at >= '${t2}'::timestamptz order by n.id desc limit 1), 'nada')`) === 'entregado'),
+        'y el aviso de su pedido también');
+      const SC3 = telLibre();
+      await interno({ op: 'probar', tpl: 'rec_negocio', tel: `+1${SC3}`, vars: { quien: 'Marisol', negocio: 'Sabor Dominicano', enlace: 'https://pruebas.tolatino.com/publica' } });
+      ok(await espera(() => sql(`select coalesce((select sms_status from phone_messages where tpl = 'rec_negocio' and created_at >= '${t2}'::timestamptz order by id desc limit 1), 'nada')`) === 'sin_promo') && smsDe({ t: SC3 }, t2) === 0,
+        'la promoción de la lista fija sigue cortada (sin_promo, sin SMS)');
+    } finally { sql(`alter function sms_promo_cortado_s9p(text) rename to sms_promo_cortado`); }
+    ok(sql(`select sms_promo_cortado('mkt_campana_sms')::text`) === 'true', 'la función vuelve a su nombre');
     // Las pantallas dicen la verdad.
     const tl = await ctxTel(b), pt = await tl.newPage();
     await entrar(pt, A.t); await pt.goto(B + '/cuenta/avisos');
@@ -178,5 +200,6 @@ const PROMO = "('mkt_campana_sms', 'rec_negocio', 'reclamar_invita', 'resena_ped
     try { if (INT0 === '-') sql(`delete from platform_config where key = 'sms_promociones'`); else sql(`update platform_config set value = '${INT0}'::jsonb where key = 'sms_promociones'`); } catch { /* */ }
     try { sql(`update cities set timezone = '${TZ0}' where id = '${CIU}'`); } catch { /* */ }
     try { sql(`update cities set timezone = '${TZH}' where id = 'hzl'`); } catch { /* */ }
+    try { if (sql(`select count(*) from pg_proc where proname = 'sms_promo_cortado_s9p'`) !== '0') sql(`alter function sms_promo_cortado_s9p(text) rename to sms_promo_cortado`); } catch { /* */ }
   }
 })().catch((e) => { console.error(e); process.exit(1); });

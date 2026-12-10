@@ -44,17 +44,28 @@ export async function enviarSms(x: { tel: string; texto: string; tpl?: string | 
   } catch { return null; }
 }
 
-/* ¿El SMS de esta plantilla es de promoción y el interruptor está apagado? (sms_promo_cortado, 0320). Ante la duda (la base falla), se corta: mejor un
-   SMS de promoción de menos. Sin plantilla (El Compa, una prueba) nunca es promoción. */
+/* ¿El SMS de esta plantilla es de promoción y el interruptor está apagado? Lo decide la base (sms_promo_cortado, 0320). Si la base no contesta (la
+   función falta, la clave falta, lanza o devuelve null), se corta SOLO lo que se sabe promoción por esta lista fija (la de 0320; la campaña por SMS entra por «mkt_», como todo el grupo):
+   el código para entrar y lo demás salen. Sin plantilla (El Compa, una prueba) nunca es promoción; el código para entrar, nunca (ni lo pregunta). */
+const PROMO_FIJA = new Set(["rec_negocio", "reclamar_invita", "resena_pedir", "pro_d20", "pro_d25", "pro_ultimo"]);
+const NUNCA_PROMO = new Set(["cuenta_codigo"]);
+const promoFija = (tpl: string): boolean => PROMO_FIJA.has(tpl) || tpl.startsWith("mkt_");
 async function promoCortada(tpl: string | null): Promise<boolean> {
-  if (!tpl) return false;
-  try { return (await db().query<{ v: boolean }>(`select sms_promo_cortado($1) as v`, [tpl])).rows[0]?.v !== false; } catch { return true; }
+  if (!tpl || NUNCA_PROMO.has(tpl)) return false;
+  try {
+    const v = (await db().query<{ v: boolean | null }>(`select sms_promo_cortado($1) as v`, [tpl])).rows[0]?.v;
+    if (v === true || v === false) return v;
+  } catch { /* la base no contestó: decide la lista fija */ }
+  return promoFija(tpl);
 }
 
 /* Un intento: reclamarlo (una vez), hablar con el proveedor, anotarlo. */
 export async function intentar(id: string): Promise<EstadoSms> {
   // Lo que ya estaba en la cola y es de promoción no sale con el interruptor apagado: se cierra sin gastar un intento y su aviso queda «sin_promo».
-  const pr = (await db().query<{ tpl: string | null }>(`select tpl from sms_outbox where id = $1::bigint and status in ('pendiente', 'reintento', 'sin_proveedor')`, [id])).rows[0];
+  // Si no se puede leer, esta fila se salta (queda como estaba y el barrido la retoma); las demás siguen.
+  let pr: { tpl: string | null } | undefined;
+  try { pr = (await db().query<{ tpl: string | null }>(`select tpl from sms_outbox where id = $1::bigint and status in ('pendiente', 'reintento', 'sin_proveedor')`, [id])).rows[0]; }
+  catch { return "pendiente"; }
   if (pr?.tpl && (await promoCortada(pr.tpl))) return cortarPromo(id);
   // Sin llaves de Telnyx no se gasta un intento: queda «sin proveedor» y el barrido lo retoma cuando lleguen.
   if (proveedor() === "telnyx" && !hayLlaves("telnyx")) {
@@ -167,7 +178,8 @@ export async function reintentarSms(): Promise<{ intentos: number; purgados: num
     `select id::text from sms_outbox where (status = 'reintento' and next_at <= now()) or (status = 'pendiente' and created_at < now() - interval '2 minutes')
         or (status = 'sin_proveedor' and created_at > now() - interval '3 days' and $1) order by sms_outbox.id limit 100`, [proveedor() === "telnyx" && hayLlaves("telnyx")])).rows;
   let intentos = 0;
-  for (const x of L) { await intentar(x.id); intentos++; }
+  // Una fila que falla no corta el barrido: se salta y siguen las demás.
+  for (const x of L) { try { await intentar(x.id); } catch { /* se salta */ } intentos++; }
   const a = (await db().query(
     `update sms_outbox set to_enc = null, body_enc = null, purged_at = now() where id in (select id from sms_outbox where purged_at is null and created_at < now() - make_interval(days => cfg_int('retener_sms_dias'))
         and status in ('entregado', 'fallo', 'vencido', 'sin_proveedor') order by id limit 5000)`)).rowCount ?? 0;

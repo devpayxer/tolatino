@@ -10,7 +10,8 @@
 --   intentar no manda lo que ya estaba en la cola. Guardián smsPromoConInterruptor.
 -- · notifications / phone_messages: sms_status «sin_promo» (el SMS no salió porque los SMS de promoción están apagados; el aviso sigue en la campana).
 -- compatible: columna nueva con valor por omisión (la app anterior nunca la escribe ni la lee), función nueva, clave nueva y checks que solo se ensanchan;
--- el check nuevo de notif_templates entra «not valid» y lo que ya hay lo cumple. La app anterior (vuelta atrás) no pregunta el interruptor: con ella, una
+-- los checks (el nuevo de notif_templates y los dos que se ensanchan) entran «not valid» y lo que ya hay los cumple; validarlos queda para un
+-- despliegue posterior. La app anterior (vuelta atrás) no pregunta el interruptor: con ella, una
 -- promoción por SMS saldría como antes.
 begin;
 set local lock_timeout = '5s';
@@ -25,8 +26,9 @@ begin
     if position(quote_literal(v) in d) = 0 then nuevo := nuevo || quote_literal(v) || '::text, '; end if;
   end loop;
   if nuevo = '' then return; end if;
+  -- «not valid»: sin recorrer la tabla bajo el candado exclusivo (lo que ya hay cumple el check viejo, que es más estrecho; lo nuevo se comprueba igual).
   execute format('alter table %s drop constraint %I', t, nombre);
-  execute format('alter table %s add constraint %I %s', t, nombre, replace(d, 'ARRAY[', 'ARRAY[' || nuevo));
+  execute format('alter table %s add constraint %I %s not valid', t, nombre, replace(replace(d, ' NOT VALID', ''), 'ARRAY[', 'ARRAY[' || nuevo));
 end $$;
 
 -- ── Configuración › Avisos y canales ──
@@ -49,10 +51,20 @@ do $$ begin
 end $$;
 
 -- ── ¿Se corta el SMS de esta plantilla? (lo pregunta lib/sms/index.ts: enviarSms e intentar) ──
-create or replace function sms_promo_cortado(p_tpl text) returns boolean language sql stable as $$
-  select p_tpl is not null and cfg_int('sms_promociones') = 0
-     and coalesce((select t.sms_promo or (t.grp = 'mkt' and t.sms) from notif_templates t where t.key = p_tpl), false)
-$$;
+-- Nunca lanza: si la clave o la tabla fallan, corta solo lo que se sabe promoción (la misma lista + todo «mkt_»), y el código para entrar y lo
+-- crítico nunca se cortan (ni aquí ni en lib/sms, que ante un error o un null hace lo mismo con su lista fija).
+create or replace function sms_promo_cortado(p_tpl text) returns boolean language plpgsql stable as $$
+declare v boolean;
+begin
+  if p_tpl is null or p_tpl = 'cuenta_codigo' then return false; end if;
+  begin
+    select coalesce(cfg_int('sms_promociones'), 0) = 0
+       and coalesce((select (t.sms_promo or (t.grp = 'mkt' and t.sms)) and t.grp <> 'crit' from notif_templates t where t.key = p_tpl), false) into v;
+  exception when others then
+    v := p_tpl in ('mkt_campana_sms', 'rec_negocio', 'reclamar_invita', 'resena_pedir', 'pro_d20', 'pro_d25', 'pro_ultimo') or p_tpl like 'mkt\_%';
+  end;
+  return coalesce(v, false);
+end $$;
 
 -- ── El estado del SMS en su aviso ──
 do $$ begin perform pg_temp.ampliar_check('notifications', 'notifications_sms_status_check', array['sin_promo']); end $$;
