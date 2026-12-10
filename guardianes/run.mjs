@@ -28193,7 +28193,10 @@ const guardianes = {
       if (fn === "nuevaTarifa" && (!/await c\.query\(`select pg_advisory_xact_lock\(hashtext\('tarifa:' \|\| \$1\)\)`, \[ciudad\]\);\n\s+const antes = [^\n]*order by r\.id desc limit 1`/.test(c) || !/if \(\(antes\?\.id \?\? null\) !== \(vista \?\? null\)\) return no\(/.test(c)))
         falla(G, L, 0, "nuevaTarifa: con el candado de la ciudad y la versión que vio quien la cambia (la última, también una programada): dos cambios a la vez no se pisan");
       // Revisión 2 de 9w-1 · Bajo el candado: una tarifa nueva no empieza antes que una ya programada (la taparía sin avisar).
-      if (fn === "nuevaTarifa" && !/if \(desde && desde\.getTime\(\) > Date\.now\(\) \+ TOPE_DIAS \* 86_400_000 - 60_000\)/.test(c)) falla(G, L, 0, "nuevaTarifa: la fecha de inicio, como mucho a 90 días (TOPE_DIAS), dicho en palabras");
+      // 10 dic (W4) · La fecha de inicio (ni pasada ni a más de 90 días) se mide con el reloj de la BASE (clock_timestamp()) dentro de la transacción, nunca con el de Node.
+      if (fn === "nuevaTarifa" && (!/\$1::timestamptz < clock_timestamp\(\) as pasada, \$1::timestamptz > clock_timestamp\(\) \+ make_interval\(days => \$2::int\)/.test(c) || !/if \(f\.pasada\) return no\(/.test(c) || !/if \(f\.lejos\) return no\(`La fecha de inicio puede ser como mucho en \$\{TOPE_DIAS\} días\./.test(c)))
+        falla(G, L, 0, "nuevaTarifa: la fecha de inicio, ni pasada ni a más de 90 días (TOPE_DIAS), con el reloj de la base y dicho en palabras");
+      if (/\bDate\.now\(\)|new Date\(\)/.test(c)) falla(G, L, 0, `${fn}: usa el reloj de Node (Date.now / new Date()): el tiempo lo da la base (clock_timestamp / now)`);
       if (fn === "anularTarifa" && (!/await c\.query\(`select pg_advisory_xact_lock\(hashtext\('tarifa:' \|\| \$1\)\)`, \[ciudad\]\);/.test(c) || !/if \(r\.vigor\) return no\(/.test(c)))
         falla(G, L, 0, "anularTarifa: con el candado de la ciudad, y solo una que todavía no entró en vigor");
       if (fn === "nuevaTarifa" && (!/having coalesce\(\(select r2\.effective_from from delivery_rates r2 where r2\.id = \$3::bigint and r2\.city_id = \$1\), \$2::timestamptz, now\(\)\) < max\(r\.effective_from\)`/.test(c) || !/if \(prog\?\.cuando\) return no\(`Hay una tarifa programada para el /.test(c)
@@ -28668,13 +28671,13 @@ const guardianes = {
     // su persona, y un reclamo solo de un tramo que esa persona cobró y hasta lo que ganó (candado del tramo). (9) Los Costos son de toda la plataforma: solo un rol
     // de todas las ciudades. (10) Las lecturas sin N+1 (ningún await dentro de un for) y la pantalla sin nada crudo: ni códigos con «_» cambiados por espacios, ni
     // la ciudad por su id, ni «1 cuentas».
-    const PERMISO = { repDevolver: '"tx", "aprobar"', repAjuste: '"tx", "aprobar"', repAjusteDecidir: '"tx", "aprobar"', repReclamo: '"tx", "aprobar"', tramoQuitar: '"tx", "aprobar"', papelEnlace: '"dlv", "aprobar"', papelRevisar: '"dlv", "aprobar"', antDecidir: '"conf", "aprobar"', lkRevocar: '"tx", "aprobar"', repRevertirVarios: '"tx", "aprobar"', repDevolucionDecidir: '"tx", "aprobar"' };
+    const PERMISO = { repDevolver: '"tx", "aprobar"', repAjuste: '"tx", "aprobar"', repAjusteDecidir: '"tx", "aprobar"', repReclamo: '"tx", "aprobar"', tramoQuitar: '"tx", "aprobar"', papelEnlace: '"dlv", "aprobar"', papelRevisar: '"dlv", "aprobar"', antDecidir: '"conf", "aprobar"', antRetirar: '"conf", "retirar"', lkRevocar: '"tx", "aprobar"', repRevertirVarios: '"tx", "aprobar"', repDevolucionDecidir: '"tx", "aprobar"' };
     for (const c of trozos) {
       const n = /^(\w+)/.exec(c)?.[1] ?? "?", cuerpo = c.slice(0, c.search(/\n}\n/) > 0 ? c.search(/\n}\n/) : c.length);
       const pide = /s\.puede\(([^)]*)\)/.exec(cuerpo)?.[1];
       if (!PERMISO[n]) falla(G, A, 0, `${n}: acción nueva sin su permiso en la tabla PERMISO del guardián (qué pide: ver, editar o aprobar)`);
       else if (pide !== PERMISO[n]) falla(G, A, 0, `${n}: pide s.puede(${pide ?? "—"}) y lo que hace pide s.puede(${PERMISO[n]})`);
-      if ((n === "papelRevisar" || n === "antDecidir") && !(cuerpo.indexOf("notaValida(motivo)") > 0 && cuerpo.indexOf("notaValida(motivo)") < cuerpo.search(/revisarDocumento\(|decidirAntecedentes\(/))) falla(G, A, 0, `${n}: la nota de quien revisa no se exige (notaValida) antes de actuar`);
+      if ((n === "papelRevisar" || n === "antDecidir" || n === "antRetirar") && !(cuerpo.indexOf("notaValida(motivo)") > 0 && cuerpo.indexOf("notaValida(motivo)") < cuerpo.search(/revisarDocumento\(|decidirAntecedentes\(|retirarAntecedentes\(/))) falla(G, A, 0, `${n}: la nota de quien revisa no se exige (notaValida) antes de actuar`);
     }
     const quitables = /PASOS_QUITABLES = new Set\(\[([^\]]*)\]\)/.exec(lib)?.[1] ?? "";
     if (!quitables || /searching|offered|picked_up|at_dropoff/.test(quitables)) falla(G, L, 0, `PASOS_QUITABLES (${quitables || "—"}): solo «accepted» y «at_pickup» (con repartidor y antes de recoger)`);
@@ -29999,6 +30002,22 @@ const guardianes = {
       if ("([{".includes(ch)) { d++; continue; }
       if (")]}".includes(ch)) { if (d === 0) return t.slice(i, k).trim(); d--; continue; }
       if (ch === "," && d === 0) return t.slice(i, k).trim(); } return t.slice(i).trim(); };
+    // 10 dic (W4) · Lo que sigue al «if (!p[k])» dentro de la flecha «() => { if (…) <cuerpo> }»: el cuerpo (un bloque, o una sentencia hasta su «;» de primer
+    // nivel), con las cadenas y los paréntesis respetados, y SOLO el cierre de la flecha después. null si hay algo más.
+    const cuerpoDelIf = (s) => {
+      const lee = (i, parar) => { let d = 0, q = null; for (let k = i; k < s.length; k++) { const ch = s[k];
+        if (q) { if (ch === "\\") { k++; continue; } if (ch === q) q = null; continue; }
+        if (ch === '"' || ch === "'" || ch === "`") { q = ch; continue; }
+        if ("([{".includes(ch)) { d++; continue; }
+        if (")]}".includes(ch)) { d--; if (parar(ch, d, k)) return k; continue; }
+        if (ch === ";" && d === 0 && parar(ch, d, k)) return k; } return -1; };
+      const i = s.search(/\S/);
+      if (i < 0) return null;
+      let fin, cuerpo;
+      if (s[i] === "{") { fin = lee(i, (ch, d) => ch === "}" && d === 0); if (fin < 0) return null; cuerpo = s.slice(i + 1, fin); fin += 1; }
+      else { fin = lee(i, (ch, d) => ch === ";" && d === 0); if (fin < 0) return null; cuerpo = s.slice(i, fin + 1); fin += 1; }
+      return /^\s*\}\s*$/.test(s.slice(fin)) ? cuerpo : null;
+    };
     for (const f of codigo.filter((x) => x.startsWith(D + "/") && /\.tsx?$/.test(x))) {
       const t = sinComent(f);
       for (const m of t.matchAll(/\bonTg:\s*/g)) {
@@ -30007,8 +30026,10 @@ const guardianes = {
         const g = /^\(\)\s*=>\s*\{\s*if\s*\(\s*!\s*([\w.]+)\[([^\]]+)\]\s*\)/.exec(v);
         if (!g) { falla(G, f, linea, `onTg sin esperar a que termine SU acción (${corto}): empieza con «if (!<pendientes>[<clave>])» (un pendiente por interruptor)`); continue; }
         // 4 dic (revisión 3 de 9w-8, m7) · La acción va DENTRO de ese if y no hay nada más: «if (!p[k]) {} accion()» (el if vacío) no protege.
-        const resto = /^\s*(?:\{([^{}]*)\}|([^;{}]+;))\s*\}$/.exec(v.slice(g[0].length)), cuerpo = (resto?.[1] ?? resto?.[2] ?? "").trim();
-        if (!resto || !/\w\s*\(/.test(cuerpo)) { falla(G, f, linea, `onTg con la acción fuera de su if (${corto}): «() => { if (!<pendientes>[<clave>]) <acción>; }», sin nada después del if`); continue; }
+        // 10 dic (W4, LAUNCH «interruptorEsperaSuAccion marca como malas dos formas legítimas») · El cuerpo se lee con sus cadenas y sus paréntesis (un argumento con
+        // «{}» o un texto con «;» ya no lo parten): o un bloque «{ … }» o UNA sentencia que acaba en «;» (el primer «;» de primer nivel), y después solo el cierre de la flecha.
+        const resto = cuerpoDelIf(v.slice(g[0].length)), cuerpo = (resto ?? "").trim();
+        if (resto === null || !/\w\s*\(/.test(cuerpo)) { falla(G, f, linea, `onTg con la acción fuera de su if (${corto}): «() => { if (!<pendientes>[<clave>]) <acción>; }», sin nada después del if`); continue; }
         const fila = t.slice(Math.max(0, t.lastIndexOf("({", m.index)), m.index);
         const b = /\btgBusy:\s*!!\s*([\w.]+)\[([^\]]+)\]/.exec(fila);
         if (!b || b[1] !== g[1] || b[2].trim() !== g[2].trim()) falla(G, f, linea, `el interruptor no se ve ocupado mientras su acción corre: su fila lleva «tgBusy: !!${g[1]}[${g[2].trim()}]» (el mismo pendiente que espera onTg)`);
@@ -30023,9 +30044,20 @@ const guardianes = {
         || !/if \(!r \|\| !r\.ok\) \{ setFuenteOpt\(\(o\) => \{ const n = \{ \.\.\.o \}; delete n\[id\]; return n; \}\);/.test(fu))
       falla(G, RP, 0, "el interruptor de las fuentes muestra lo que la persona acaba de tocar (fuenteOpt) hasta que llega el turno del servidor (que no borra lo que sigue en camino), y lo deshace si la acción falla");
     if (!existsSync(UI)) return falla(G, UI, 0, "falta el bloque rows del sistema");
-    const sw = /<span role="switch"[^\n]*/.exec(sinComent(UI))?.[0] ?? "";
-    if (!/aria-busy=\{x\.tgBusy \|\| undefined\}/.test(sw) || !/onClick=\{\(e\) => \{ para\(e\); if \(!x\.tgBusy\) x\.onTg\?\.\(\); \}\}/.test(sw) || !/e\.preventDefault\(\); if \(!x\.tgBusy\) x\.onTg\?\.\(\);/.test(sw))
-      falla(G, UI, 0, "el interruptor del sistema (rows) con tgBusy dice aria-busy y no llama a onTg (ni con el dedo ni con el teclado)");
+    // 10 dic (W4) · El interruptor del sistema (packages/ui, Bloques.tsx) es UN componente, Interruptor, y todos los de rows, horas y áreas lo usan: (a) con tgBusy no llama a
+    // onTg y dice aria-busy; (b) tiene su candado síncrono (llave.current) que se suelta al cambiar el valor mostrado o 1,5 s después de la acción; (c) no queda ningún
+    // role="switch" suelto en el archivo; (d) la fila pasa su tgBusy. El panel del negocio y el Super Admin ya no necesitan un pendiente por interruptor: el componente lo trae.
+    const u = sinComent(UI), comp = cuerpoFn(u, "Interruptor");
+    if (!comp) return falla(G, UI, 0, "falta el componente Interruptor del sistema");
+    const sw = /<span role="switch"[\s\S]*$/.exec(comp)?.[0] ?? "";
+    if (!/aria-busy=\{ocupado \|\| undefined\}/.test(sw) || !/const ocupado = !!busy \|\| espera;/.test(comp) || !/if \(busy \|\| llave\.current \|\| !onTg\) return;\s*llave\.current = true;/.test(comp)
+        || !/onClick=\{\(e\) => \{ if \(stop\) para\(e\); toca\(\); \}\}/.test(sw) || !/e\.preventDefault\(\); toca\(\);/.test(sw))
+      falla(G, UI, 0, "el interruptor del sistema con tgBusy dice aria-busy y no llama a onTg (ni con el dedo ni con el teclado), y pone su candado síncrono antes de llamarlo");
+    if (!/useEffect\(\(\) => \{ soltar\(\); \}, \[on\]\);/.test(comp) || !/setTimeout\(soltar, 1500\)/.test(comp) || !/\.then\(luego, luego\)/.test(comp))
+      falla(G, UI, 0, "el candado del interruptor se suelta al cambiar el valor mostrado o 1,5 s después de que su acción terminó (si devolvió una promesa) o de que se tocó");
+    if ((u.match(/role="switch"/g) ?? []).length !== 1) falla(G, UI, 0, "Bloques.tsx tiene un role=\"switch\" fuera del componente Interruptor: todos los interruptores del sistema esperan su acción");
+    for (const m of u.matchAll(/<Interruptor\b[^>]*>/g)) if (/\bonTg=\{[^}]*\}/.test(m[0]) && !/\bonTg=\{(?:x|b)\.onTg\}/.test(m[0])) falla(G, UI, 0, `Interruptor con un onTg propio (${m[0].slice(0, 60)}): pasa el de la fila`);
+    if (!/<Interruptor on=\{!!x\.tgOn\} label=\{x\.t\} busy=\{x\.tgBusy\} onTg=\{x\.onTg\} \/>/.test(u)) falla(G, UI, 0, "la fila de rows pinta el Interruptor con su tgBusy y su onTg");
   },
 
   /* 3 dic (9w-3) · telefonoNuncaSale: el teléfono de la otra persona (y del origen) de un Envío o un Mandao se guarda CIFRADO (shipment_parties.phone_enc

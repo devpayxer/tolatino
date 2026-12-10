@@ -124,6 +124,32 @@ const bolita = (on: boolean): CSSProperties => ({ position: "absolute", top: 3, 
 const NOTA = { info: ["rgba(75,55,245,.07)", "var(--tl-action-ink)", "info"], ok: ["rgba(0,229,196,.12)", "var(--tl-open-text)", "check"], warn: ["rgba(255,176,32,.14)", "var(--tl-pro-ink)", "warning"], danger: ["rgba(192,57,43,.08)", "var(--tl-danger)", "warning"], ink: ["var(--tl-ink)", "var(--tl-white)", "bolt"] } as const;
 const para = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
+/* 10 dic (W4, LAUNCH «Interruptores con el mismo patrón en el panel y el admin») · El interruptor del sistema ESPERA SU ACCIÓN. Decenas de `onTg: () => run(… !x.on …)`
+   del panel del negocio y del Super Admin mandan lo CONTRARIO de las props que ven; dos toques rápidos, antes de que la pantalla se refresque, mandaban el mismo
+   valor dos veces (o lo dejaban al revés). Ahora, por interruptor: un toque pone un candado SÍNCRONO (una referencia: dos toques en el mismo cuadro no pasan los
+   dos) que se suelta cuando cambia el valor que se muestra (llegó la respuesta), o 1,5 s después de que la acción terminó (si devolvió una promesa) o de que se
+   tocó (si no); mientras tanto se ve ocupado (aria-busy, media opacidad) y no llama a onTg. `busy` (tgBusy) sigue siendo el pendiente de quien lo pasa.
+   Guardián interruptorEsperaSuAccion. */
+export function Interruptor({ on, label, busy, onTg, stop = true }: { on: boolean; label: string; busy?: boolean; onTg?: () => unknown; stop?: boolean }) {
+  const [espera, setEspera] = useState(false);
+  const llave = useRef(false), timer = useRef<ReturnType<typeof setTimeout> | null>(null), vivo = useRef(true);
+  const soltar = () => { llave.current = false; if (timer.current) { clearTimeout(timer.current); timer.current = null; } if (vivo.current) setEspera(false); };
+  useEffect(() => { soltar(); }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { vivo.current = true; return () => { vivo.current = false; if (timer.current) clearTimeout(timer.current); }; }, []);
+  const ocupado = !!busy || espera;
+  const toca = () => {
+    if (busy || llave.current || !onTg) return;
+    llave.current = true; setEspera(true);
+    const luego = () => { if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(soltar, 1500); };
+    let r: unknown;
+    try { r = onTg(); } catch (e) { soltar(); throw e; }
+    if (r && typeof (r as { then?: unknown }).then === "function") (r as Promise<unknown>).then(luego, luego); else luego();
+  };
+  return <span role="switch" aria-checked={on} aria-label={label} aria-busy={ocupado || undefined} aria-disabled={ocupado || undefined} tabIndex={0}
+    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toca(); } }} onClick={(e) => { if (stop) para(e); toca(); }}
+    style={ocupado ? { ...toque(on), opacity: .5, cursor: "progress" } : toque(on)}><span style={bolita(on)} /></span>;
+}
+
 /* 21 nov · El paso (− valor +). Sin srv es el de siempre. Con srv: `want` es el último valor pedido (lo que se ve y de donde sale el siguiente
    toque); se manda al servidor de uno en uno y, al terminar, lo último pedido; `known` es lo que se supone que ya tiene el servidor. Se suelta
    `want` cuando la pantalla ya trae el valor del servidor, si el servidor dijo que no, o a los 4 s por si nunca cambia (el servidor lo ajustó).
@@ -326,7 +352,7 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
                 {x.tag ? <Tag tone={x.tone ?? "neutral"}>{x.tag}</Tag> : null}
                 {x.r ? <span style={{ font: "800 15px/1 Sora,sans-serif", flex: "none", textAlign: "right" }}>{x.r}</span> : null}
                 {x.qv !== undefined ? <span onClick={para} style={{ flex: "none" }}><QtyStepper value={x.qv} size="sm" onDec={x.onQm} onInc={x.onQp} /></span> : null}
-                {tg ? <span role="switch" aria-checked={!!x.tgOn} aria-label={x.t} aria-busy={x.tgBusy || undefined} aria-disabled={x.tgBusy || undefined} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!x.tgBusy) x.onTg?.(); } }} onClick={(e) => { para(e); if (!x.tgBusy) x.onTg?.(); }} style={x.tgBusy ? { ...toque(!!x.tgOn), opacity: .5, cursor: "progress" } : toque(!!x.tgOn)}><span style={bolita(!!x.tgOn)} /></span> : null}
+                {tg ? <Interruptor on={!!x.tgOn} label={x.t} busy={x.tgBusy} onTg={x.onTg} /> : null}
                 {chev ? <Icon name="chevronRight" size={15} color="rgba(11,14,18,.35)" /> : null}
                 {x.lock ? <Chip variant="pro">PRO</Chip> : null}
               </div>
@@ -386,7 +412,7 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
             <div role="button" onClick={x.onOpen} tabIndex={0} onKeyDown={tecla(x.onOpen)} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", cursor: "pointer" }}>
               <span style={{ width: 92, flex: "none", display: "flex", alignItems: "center", gap: 6, font: "700 13.5px Manrope,sans-serif" }}>{x.d}{x.today ? <span style={{ font: `800 8.5px ${MONO}`, letterSpacing: ".1em", color: "var(--tl-action)" }}>{b.todayL}</span> : null}</span>
               <span style={{ flex: 1, minWidth: 0, font: "600 13px Manrope,sans-serif", color: x.hFg ?? "var(--tl-ink)" }}>{x.h}</span>
-              <span role="switch" aria-checked={x.on} aria-label={x.d} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); x.onTg?.(); } }} onClick={(e) => { para(e); x.onTg?.(); }} style={toque(x.on)}><span style={bolita(x.on)} /></span>
+              <Interruptor on={x.on} label={x.d} onTg={x.onTg} />
             </div>
             {x.open ? (
               <div style={{ padding: "2px 14px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
@@ -424,7 +450,7 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
             <span style={{ width: 40, height: 40, flex: "none", borderRadius: 12, background: "rgba(75,55,245,.08)", display: "grid", placeItems: "center" }}><Icon name={b.icon} size={18} color="var(--tl-action)" /></span>
             <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "700 14px/1.3 Manrope,sans-serif", color: "var(--tl-ink)" }}>{b.t}</span><span style={{ display: "block", marginTop: 2, font: "500 12px/1.4 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{b.s}</span></span>
           </span>
-          <span role="switch" aria-checked={b.on} aria-label={b.t} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); b.onTg(); } }} onClick={b.onTg} style={toque(b.on)}><span style={bolita(b.on)} /></span>
+          <Interruptor on={b.on} label={b.t} onTg={b.onTg} stop={false} />
         </div>
         {b.on && (b.chips.length > 0 || !b.open) ? (
           <div role="button" onClick={b.onClick} tabIndex={0} onKeyDown={tecla(b.onClick)} style={{ display: "flex", flexWrap: "wrap", gap: 6, cursor: "pointer" }}>

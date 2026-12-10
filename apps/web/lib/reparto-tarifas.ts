@@ -122,14 +122,14 @@ export async function nuevaTarifa(s: Staff, ciudad: string, v: ValoresTarifa, mo
     const cerrada = await ciudadCerrada(c, ciudad);
     if (cerrada) return cerrada;
     await c.query(`select pg_advisory_xact_lock(hashtext('tarifa:' || $1))`, [ciudad]);
+    const antes = (await c.query<{ id: string } & Record<string, number>>(`select r.id::text, r.cashout_fixed_cents, r.cashout_threshold_cents, r.cashout_bp, r.cashout_min_cents, r.cashout_per_day from delivery_rates r where r.city_id = $1 and not exists (select 1 from delivery_rate_voids v where v.rate_id = r.id) order by r.id desc limit 1`, [ciudad])).rows[0] ?? null;
+    if ((antes?.id ?? null) !== (vista ?? null)) return no("Alguien cambió esta tarifa mientras la editabas. Vuelve a abrirla para ver la nueva.", "Someone changed this rate while you were editing it. Open it again to see the new one.");
     // Con el reloj de la base: ni pasada, ni a más de 90 días (lo mismo exige la base: delivery_rates_tope; una fecha tecleada mal congelaría la ciudad). Guardián tarifaConRelojDeLaBase.
     if (desde) {
       const f = (await c.query<{ pasada: boolean; lejos: boolean }>(`select $1::timestamptz < clock_timestamp() as pasada, $1::timestamptz > clock_timestamp() + make_interval(days => $2::int) - interval '1 minute' as lejos`, [desde.toISOString(), TOPE_DIAS])).rows[0]!;
       if (f.pasada) return no("La fecha de inicio no puede ser pasada.", "The start date can't be in the past.");
       if (f.lejos) return no(`La fecha de inicio puede ser como mucho en ${TOPE_DIAS} días.`, `The start date can be at most ${TOPE_DIAS} days ahead.`);
     }
-    const antes = (await c.query<{ id: string } & Record<string, number>>(`select r.id::text, r.cashout_fixed_cents, r.cashout_threshold_cents, r.cashout_bp, r.cashout_min_cents, r.cashout_per_day from delivery_rates r where r.city_id = $1 and not exists (select 1 from delivery_rate_voids v where v.rate_id = r.id) order by r.id desc limit 1`, [ciudad])).rows[0] ?? null;
-    if ((antes?.id ?? null) !== (vista ?? null)) return no("Alguien cambió esta tarifa mientras la editabas. Vuelve a abrirla para ver la nueva.", "Someone changed this rate while you were editing it. Open it again to see the new one.");
     // Una tarifa nueva nunca empieza antes que una ya programada (la vigente es la de effective_from más reciente: quedaría tapada sin avisar).
     const prog = (await c.query<{ cuando: string | null }>(
       `select to_char(max(r.effective_from) at time zone coalesce(min(ci.timezone), 'America/New_York'), 'YYYY-MM-DD HH24:MI') as cuando

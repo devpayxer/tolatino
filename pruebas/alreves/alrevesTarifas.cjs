@@ -394,7 +394,9 @@ const casos = [
   ['tarifaConMotivo', 'una tarifa nueva que tapa una programada (N2)', LT, '    if (prog?.cuando) return no(', '    if (false) return no(', true],
   // Revisión 3 de 9w-1.
   ['tarifaConMotivo', 'una tarifa programada sin tope en la base (X1)', MIG, "  constraint delivery_rates_tope check (effective_from <= created_at + interval '90 days')", "  constraint delivery_rates_tope check (effective_from is not null)", true],
-  ['tarifaConMotivo', 'una tarifa programada sin tope en la lib (X1)', LT, '  if (desde && desde.getTime() > Date.now() + TOPE_DIAS * 86_400_000 - 60_000)', '  if (false)', true],
+  ['tarifaConMotivo', 'una tarifa programada sin tope en la lib (X1)', LT, '      if (f.lejos) return no(', '      if (false) return no(', true],
+  ['tarifaConMotivo', 'la fecha de inicio con el reloj de Node (W4)', LT, 'select $1::timestamptz < clock_timestamp() as pasada', 'select $1::timestamptz < now() as pasada', true],
+  ['tarifaConMotivo', 'apagar el mal tiempo con el reloj de Node (W4)', LT, "    const cerrada = prender ? await ciudadCerrada(c, ciudad) : null;", "    const cerrada = prender ? await ciudadCerrada(c, ciudad) : (Date.now() > 0 ? null : null);", true],
   ['tarifaConMotivo', 'anular una tarifa ya vigente (X1)', MIG, "  if r.effective_from <= clock_timestamp() + interval '1 minute' then", '  if false then', true],
   ['tarifaConMotivo', 'anular sin margen (M1)', MIG, "  if r.effective_from <= clock_timestamp() + interval '1 minute' then", '  if r.effective_from <= clock_timestamp() then', true],
   ['millasDelServidor', 'una cotización con hora futura (M2)', MIG, "  if p_at is null or p_at <> now() then raise exception", "  if p_at is null or p_at < now() then raise exception", true],

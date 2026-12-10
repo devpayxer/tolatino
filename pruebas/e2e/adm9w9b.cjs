@@ -147,6 +147,27 @@ async function parteA() {
     await PAP.barrerPapeles();
     const g30 = (await doc(seg.id)).status;
     ok(g90 === 'rejected' && g30 === 'purged', `docs_rep_retener_dias: con 90 días el rechazado de hace 40 se guarda (${g90}); con 30 se purga (${g30})`);
+
+    // 10 dic (W4) · «Retirar la verificación» (Confianza › retirar): la nota antes de nada, sin permiso / su propia persona / otra ciudad nada, y la auditoría con el motivo.
+    console.log('\n5. Retirar la verificación (Confianza › retirar)');
+    const gus = await repartidor('Gus');
+    await papelesListos(gus);
+    const pg = await pedir(gus);
+    await PAP.simCompletarAntecedentes(gus, pg.inv, 'consider');
+    como(rafa);
+    ok(!(await ACC.antRetirar(pg.verificacion, 'ab')).ok && (await verif(pg.verificacion)).status === 'consider', 'sin la nota (o de dos letras) no se retira');
+    como(sole);
+    ok(!sole.puede('conf', 'retirar') && !(await ACC.antRetirar(pg.verificacion, 'Sin permiso de Confianza')).ok && (await verif(pg.verificacion)).status === 'consider', 'sin «Confianza › retirar» no se retira');
+    como(cris);
+    ok(!(await ACC.antRetirar(pg.verificacion, 'Otra ciudad')).ok && (await verif(pg.verificacion)).status === 'consider', 'otra ciudad no la retira');
+    como({ ...rafa, id: gus });
+    ok(!(await ACC.antRetirar(pg.verificacion, 'Mi propia verificación')).ok && (await verif(pg.verificacion)).status === 'consider', 'el equipo no retira la verificación de su propia persona');
+    como(rafa);
+    ok(!(await ACC.antRetirar('abc', 'Un id que no existe')).ok && !(await ACC.antRetirar('999999999', 'Una que no existe')).ok, 'una verificación que no existe no se retira');
+    const rr = await ACC.antRetirar(pg.verificacion, 'Se cargó a la persona equivocada');
+    ok(rr.ok && (await verif(pg.verificacion)).status === 'cancelled', 'con la nota y el permiso, la verificación queda cancelada');
+    ok((await nota('repartidor.antecedentes.retirar', gus)) === 'Se cargó a la persona equivocada', 'la nota de quien retira queda en la auditoría (su reason, en la misma transacción)');
+    ok(!(await ACC.antRetirar(pg.verificacion, 'Otra vez la misma')).ok, 'una verificación que ya terminó no se retira otra vez');
   } finally { await X.cerrar(); }
 }
 
