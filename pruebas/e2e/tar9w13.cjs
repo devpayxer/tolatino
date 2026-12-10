@@ -78,6 +78,9 @@ async function parteA() {
     let todasNada = true;
     for (const x of [null, '', 'mañana', '2026-12-20', '20-12-2026 14:30', "2026-12-20 14:30'; drop table x", '2026-13-40 25:61']) if ((await T.fechaDeLaCiudad('hzl', x)) !== null) todasNada = false;
     ok(todasNada && (await T.fechaDeLaCiudad('xxx', '2026-12-20 14:30')) === null, 'lo que no es una fecha y hora de verdad, o una ciudad que no existe, da nada');
+    ok((await T.fechaDeLaCiudad('hzl', '2027-03-14 02:30')) === null, 'una hora que no existe (salto de primavera, 02:30 del 14 de marzo) se rechaza');
+    ok((await T.fechaDeLaCiudad('hzl', '2027-11-07 01:30')) === null, 'una hora que se repite (cambio de otoño, 01:30 del 7 de noviembre) se rechaza');
+    ok((await T.fechaDeLaCiudad('hzl', '2027-03-14 03:30')) === '2027-03-14T07:30:00Z' && (await T.fechaDeLaCiudad('hzl', '2027-11-07 02:30')) === '2027-11-07T07:30:00Z', 'las horas vecinas, normales, sí valen');
 
     console.log('\n3. Apagar el mal tiempo se puede siempre');
     ok((await T.malTiempo(SES.staff, 'hzl', true, 3, 'Nieve en la tarde')).ok && (await T.tarifaParaEditar(SES.staff, 'hzl')).malTiempo.prendido, 'prenderlo con la ciudad abierta');
@@ -89,6 +92,11 @@ async function parteA() {
     ok(ap.ok && (await T.tarifaParaEditar(SES.staff, 'hzl')).malTiempo.prendido === false, 'apagarlo con la ciudad cerrada: queda apagado');
     ok(!(await T.malTiempo({ ...SES.staff, puede: () => false }, 'hzl', false, 0, 'Sin permiso')).ok && !(await T.malTiempo({ ...SES.staff, cities: ['rdg'] }, 'hzl', false, 0, 'Otra ciudad')).ok && !(await T.malTiempo(SES.staff, 'hzl', false, 0, 'ab')).ok, 'apagar sigue pidiendo permiso, su ciudad y el motivo');
     ok(auditados.some((a) => a.action === 'reparto.mal_tiempo.apagar' && a.reason === 'Se cerró la ciudad con el extra puesto' && a.city === 'hzl'), 'apagarlo deja su auditoría con el motivo');
+    const nW = (await C.query(`select count(*)::int as n from delivery_rate_weather where city_id = 'hzl'`)).rows[0].n, nAu = auditados.length;
+    const otra = await T.malTiempo(SES.staff, 'hzl', false, 0, 'Apagarlo otra vez');
+    ok(otra.ok && (await C.query(`select count(*)::int as n from delivery_rate_weather where city_id = 'hzl'`)).rows[0].n === nW && auditados.length === nAu, 'apagarlo cuando ya está apagado no inserta otra fila ni otra auditoría');
+    const sinCiudad = await T.malTiempo(SES.staff, 'xxx', false, 0, 'Ciudad que no existe');
+    ok(!sinCiudad.ok && /no existe/.test(sinCiudad.msg.es), 'apagarlo en una ciudad que no existe: «Esa ciudad no existe»');
     await C.query(`update cities set status = 'on' where id = 'hzl'`);
 
     console.log('\n4. La acción con las ventanas, las zonas y la fecha programada');
@@ -106,6 +114,11 @@ async function parteA() {
     ok(!malo.ok && /zona/i.test(malo.mensaje) && (await C.query(`select count(*)::int as n from delivery_rates where city_id = 'hzl'`)).rows[0].n === n0, 'una zona con un punto que no es un punto no se guarda (ni tarifa a medias)');
     const pisa = await ACC.tarifaGuardar('hzl', X.valores, null, 'Se pisan', X.ultima, null, null, [{ dias: [1], desde: '10:00', hasta: '14:00' }, { dias: [1], desde: '13:00', hasta: '16:00' }], null);
     ok(!pisa.ok && /pisan/.test(pisa.mensaje), 'dos ventanas que se pisan el mismo día no se guardan');
+    const cruzada = await ACC.tarifaGuardar('hzl', X.valores, null, 'Zona que se cruza', X.ultima, null, null, null, [{ nombre: 'Corbata', extraCents: 100, poligono: [{ lat: 40.9, lng: -75.9 }, { lat: 40.95, lng: -75.8 }, { lat: 40.95, lng: -75.9 }, { lat: 40.9, lng: -75.8 }] }]);
+    ok(!cruzada.ok && /zona/i.test(cruzada.mensaje) && (await C.query(`select count(*)::int as n from delivery_rates where city_id = 'hzl'`)).rows[0].n === n0, 'una zona que se cruza a sí misma no es válida: lo dice (no un 500) y no deja tarifa a medias');
+    const muchos = await ACC.tarifaGuardar('hzl', X.valores, null, 'Demasiadas ventanas', X.ultima, null, null, Array.from({ length: 21 }, (_, k) => ({ dias: [1], desde: '10:00', hasta: '10:30' })), null);
+    const muchasZ = await ACC.tarifaGuardar('hzl', X.valores, null, 'Demasiadas zonas', X.ultima, null, null, null, Array.from({ length: 9 }, () => zonas[0]));
+    ok(!muchos.ok && !muchasZ.ok && /Demasiad/.test(muchos.mensaje) && /Demasiad/.test(muchasZ.mensaje), 'más de 20 ventanas o de 8 zonas se rechaza (no se recorta en silencio)');
     const fechaMala = await ACC.tarifaGuardar('hzl', X.valores, null, 'Fecha mala', X.ultima, 'mañana por la tarde', null, picos, zonas);
     ok(!fechaMala.ok && /2026-12-20 14:30/.test(fechaMala.mensaje), 'una fecha mal escrita dice cómo se escribe');
     const g = await ACC.tarifaGuardar('hzl', X.valores, null, 'Más pico de fin de semana y dos zonas', X.ultima, null, null, picos, zonas);

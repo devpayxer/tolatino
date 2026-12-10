@@ -102,7 +102,7 @@ export async function nuevaTarifa(s: Staff, ciudad: string, v: ValoresTarifa, mo
   // 10 dic (W4, LAUNCH «a partir de con el reloj de Node») · Si la fecha es pasada o lejana lo dice el reloj de la BASE (now()), dentro de la transacción: el de Node
   // puede ir adelantado o atrasado y dejaría pasar una fecha pasada (o rechazar una buena). Aquí solo se mira que sea una fecha.
   const desde = o.desde ? new Date(o.desde) : null;
-  if (desde && Number.isNaN(desde.getTime())) return no("La fecha de inicio no puede ser pasada.", "The start date can't be in the past.");
+  if (desde && Number.isNaN(desde.getTime())) return no("La fecha de inicio no es una fecha válida.", "The start date is not a valid date.");
   if (o.aPartirDe != null && !/^\d{1,18}$/.test(String(o.aPartirDe))) return no("Esa tarifa programada no existe.", "That scheduled rate doesn't exist.");
   for (const z of o.zonas ?? []) {
     const n = String(z?.nombre ?? "").trim();
@@ -111,7 +111,7 @@ export async function nuevaTarifa(s: Staff, ciudad: string, v: ValoresTarifa, mo
   }
   const picos = o.picos ? o.picos.flatMap(partirPico) : null;
   for (const p of picos ?? []) {
-    if (!Array.isArray(p?.dias) || !p.dias.length || !p.dias.every((d) => Number.isInteger(d) && d >= 0 && d <= 6) || !HORA_PICO.test(String(p?.desde)) || !HORA_PICO.test(String(p?.hasta)) || p.hasta <= p.desde)
+    if (!Array.isArray(p?.dias) || !p.dias.length || p.dias.length > 7 || !p.dias.every((d) => Number.isInteger(d) && d >= 0 && d <= 6) || !HORA_PICO.test(String(p?.desde)) || !HORA_PICO.test(String(p?.hasta)) || p.hasta <= p.desde)
       return no("Una hora pico no es válida.", "A peak window is not valid.");
   }
   // Dos ventanas del mismo día que se pisan se enseñarían mal (unirPicos las emparejaría con la noche equivocada): no se guardan.
@@ -124,9 +124,16 @@ export async function nuevaTarifa(s: Staff, ciudad: string, v: ValoresTarifa, mo
     await c.query(`select pg_advisory_xact_lock(hashtext('tarifa:' || $1))`, [ciudad]);
     const antes = (await c.query<{ id: string } & Record<string, number>>(`select r.id::text, r.cashout_fixed_cents, r.cashout_threshold_cents, r.cashout_bp, r.cashout_min_cents, r.cashout_per_day from delivery_rates r where r.city_id = $1 and not exists (select 1 from delivery_rate_voids v where v.rate_id = r.id) order by r.id desc limit 1`, [ciudad])).rows[0] ?? null;
     if ((antes?.id ?? null) !== (vista ?? null)) return no("Alguien cambió esta tarifa mientras la editabas. Vuelve a abrirla para ver la nueva.", "Someone changed this rate while you were editing it. Open it again to see the new one.");
-    // Con el reloj de la base: ni pasada, ni a más de 90 días (lo mismo exige la base: delivery_rates_tope; una fecha tecleada mal congelaría la ciudad). Guardián tarifaConRelojDeLaBase.
+    // Cada zona debe ser un polígono válido para PostGIS (sin cruzarse): se dice aquí, antes de escribir (la excepción de la base sería un 500).
+    for (const z of o.zonas ?? []) {
+      const anillo = [...z.poligono, z.poligono[0]!].map((p) => `${p.lng} ${p.lat}`).join(", ");
+      let valida = false;
+      try { valida = (await c.query<{ v: boolean }>(`select coalesce(st_isvalid(st_geomfromtext($1, 4326)), false) as v`, [`POLYGON((${anillo}))`])).rows[0]?.v === true; } catch { valida = false; }
+      if (!valida) return no("Una zona no es válida.", "A zone is not valid.");
+    }
+    // Con el reloj de la base: ni pasada, ni a más de 90 días (lo mismo exige la base: delivery_rates_tope; una fecha tecleada mal congelaría la ciudad). Guardián tarifaConMotivo (el reloj de la base, sin Date.now). «lejos» se compara con now(), como delivery_rates_tope (created_at = now()); «pasada» con clock_timestamp().
     if (desde) {
-      const f = (await c.query<{ pasada: boolean; lejos: boolean }>(`select $1::timestamptz < clock_timestamp() as pasada, $1::timestamptz > clock_timestamp() + make_interval(days => $2::int) - interval '1 minute' as lejos`, [desde.toISOString(), TOPE_DIAS])).rows[0]!;
+      const f = (await c.query<{ pasada: boolean; lejos: boolean }>(`select $1::timestamptz < clock_timestamp() as pasada, $1::timestamptz > now() + make_interval(days => $2::int) as lejos`, [desde.toISOString(), TOPE_DIAS])).rows[0]!;
       if (f.pasada) return no("La fecha de inicio no puede ser pasada.", "The start date can't be in the past.");
       if (f.lejos) return no(`La fecha de inicio puede ser como mucho en ${TOPE_DIAS} días.`, `The start date can be at most ${TOPE_DIAS} days ahead.`);
     }
@@ -269,6 +276,13 @@ export async function malTiempo(s: Staff, ciudad: string, prender: boolean, hora
     // 10 dic (W4) · APAGAR se puede siempre: con la ciudad cerrada después de prender el mal tiempo, el extra seguiría 24 h sin poder quitarse. Solo prender mira que esté abierta.
     const cerrada = prender ? await ciudadCerrada(c, ciudad) : null;
     if (cerrada) return cerrada;
+    if (!prender) {
+      if (!(await c.query(`select 1 from cities where id = $1`, [ciudad])).rowCount) return no("Esa ciudad no existe.", "That city doesn't exist.");
+      await c.query(`select pg_advisory_xact_lock(hashtext('maltiempo:' || $1))`, [ciudad]);
+      // Ya apagado (sin fila vigente, o la última ya apagó o venció): no se inserta otra fila ni otra línea de auditoría.
+      const on = (await c.query<{ on: boolean }>(`select mal_tiempo_en($1, now()) as on`, [ciudad])).rows[0]?.on === true;
+      if (!on) return { ok: true as const };
+    }
     const r = (await c.query<{ id: string }>(
       `insert into delivery_rate_weather (city_id, is_on, ends_at, created_by, reason) values ($1, $2, case when $2 then now() + make_interval(hours => $3) end, $4, $5) returning id::text`,
       [ciudad, prender, horas, s.id, m])).rows[0]!;
@@ -419,9 +433,14 @@ export async function fechaDeLaCiudad(ciudad: string, texto: string): Promise<st
   const x = String(texto ?? "").trim();
   if (!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}$/.test(x)) return null;
   try {
-    const r = (await db().query<{ t: string | null }>(
-      `select to_char((($2::timestamp) at time zone coalesce(ci.timezone, 'America/New_York')) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as t from cities ci where ci.id = $1`, [ciudad, x.replace(" ", "T")])).rows[0];
-    return r?.t ?? null;
+    // Se convierte a instante y se vuelve a la hora local: si no da lo mismo, esa hora no existe (salto de primavera) o se repite (cambio de otoño) y se rechaza.
+    const loc = x.replace(" ", "T");
+    const r = (await db().query<{ t: string | null; n: number }>(
+      `select to_char(i at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as t,
+              (select count(*)::int from generate_series(-1, 1) h where to_char((i + h * interval '1 hour') at time zone z, 'YYYY-MM-DD"T"HH24:MI') = $2::text) as n
+         from (select ($2::text::timestamp) at time zone coalesce(ci.timezone, 'America/New_York') as i, coalesce(ci.timezone, 'America/New_York') as z from cities ci where ci.id = $1) q`, [ciudad, loc])).rows[0];
+    // n = 0: esa hora no existe (salto de primavera); n > 1: se repite (cambio de otoño). Las dos se rechazan.
+    return r?.t && r.n === 1 ? r.t : null;
   } catch { return null; }
 }
 

@@ -33,9 +33,8 @@ _Pantallas: Super Admin › Repartidores › Tarifas (y el 360° de un repartido
 - **Ventanas de hora pico**: en la fila «Hora pico» toca **Ventanas**: eliges los días, escribes desde y hasta en 24 h (17:00) y puedes agregar o quitar ventanas (hasta 20). Una que cruza la medianoche se guarda partida y se ve unida.
 - **Zonas con su propio extra**: en «Zona» toca **Zonas**: nombre, extra en dólares y el contorno como líneas «lat, lng» (3 puntos o más; hasta 8 zonas). No hay mapa todavía.
 - **Programar**: al revisar, «Programarla» pide fecha y hora **de la ciudad** (2026-12-20 14:30). No puede ser pasada ni a más de 90 días; la base lo juzga con su propio reloj, no con el de tu equipo. «Desde ahora» la aplica al guardar.
-- **Apagar el mal tiempo** siempre se puede, aunque la ciudad no esté abierta (prenderlo sí exige ciudad abierta).
-- **Retirar la verificación** (Confianza › Antecedentes y el 360° del repartidor): con motivo; la persona vuelve a necesitar una verificación. Nunca sobre tu propia persona.
-- **Ver llamadas** (Transacciones, pedidos de comida o mercado): quién llamó a quién (por papel), cuándo, cómo terminó, duración y costo. Nunca números ni PIN.
+- **Apagar el mal tiempo** siempre se puede, aunque la ciudad no esté abierta (prenderlo sí exige ciudad abierta). Apagarlo cuando ya está apagado no escribe nada.
+- **Lo que se rechaza con su mensaje**: más de 20 ventanas, más de 8 zonas o más de 200 puntos por zona (no se recorta en silencio); una zona que se cruza a sí misma («Una zona no es válida»); una fecha que no existe o se repite en el cambio de horario (02:30 del salto de primavera, 01:30 del cambio de otoño).
 
 ## Preguntas frecuentes
 - **¿Por qué no cambió una oferta que ya estaba en camino?** Porque se paga como se ofreció.
@@ -78,7 +77,6 @@ _Pantallas: Super Admin › Repartidores › Tarifas (y el 360° de un repartido
 - **Peak windows**: tap **Windows** on the Peak row: pick days, type from/to in 24 h, add or remove windows (up to 20). A window crossing midnight is stored split and shown joined.
 - **Zones with their own extra**: tap **Zones**: name, extra in dollars and the outline as "lat, lng" lines (3 points or more; up to 8 zones). There is no map yet.
 - **Schedule**: when reviewing, "Schedule it" asks for the city's local date and time (2026-12-20 14:30). Not in the past, not beyond 90 days; the database judges it with its own clock.
+- **Rejected with a message**: more than 20 windows, 8 zones or 200 points per zone (nothing is silently trimmed); a self-crossing zone ("A zone is not valid"); a time that does not exist or repeats at the daylight-saving change.
 - **Turning bad weather off** is always possible, even if the city is not open (turning it on still needs an open city).
-- **Withdraw the verification** (Trust › Background checks and the driver 360): with a reason; the person needs a new check. Never on your own person.
-- **View calls** (Transactions, food or market orders): who called whom (by role), when, how it ended, duration and cost. Never numbers or PINs.
 

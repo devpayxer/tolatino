@@ -127,19 +127,22 @@ const para = (e: { stopPropagation: () => void }) => e.stopPropagation();
 /* 10 dic (W4, LAUNCH «Interruptores con el mismo patrón en el panel y el admin») · El interruptor del sistema ESPERA SU ACCIÓN. Decenas de `onTg: () => run(… !x.on …)`
    del panel del negocio y del Super Admin mandan lo CONTRARIO de las props que ven; dos toques rápidos, antes de que la pantalla se refresque, mandaban el mismo
    valor dos veces (o lo dejaban al revés). Ahora, por interruptor: un toque pone un candado SÍNCRONO (una referencia: dos toques en el mismo cuadro no pasan los
-   dos) que se suelta cuando cambia el valor que se muestra (llegó la respuesta), o 1,5 s después de que la acción terminó (si devolvió una promesa) o de que se
-   tocó (si no); mientras tanto se ve ocupado (aria-busy, media opacidad) y no llama a onTg. `busy` (tgBusy) sigue siendo el pendiente de quien lo pasa.
+   dos) que se suelta cuando cambia el valor que se muestra (llegó la respuesta), o 1,5 s después de que la acción terminó (si devolvió una promesa; mientras
+   la promesa sigue pendiente el candado sigue puesto) o de que se tocó (si no devolvió nada); tope de seguridad: a los 15 s se suelta de todos modos (una
+   promesa que nunca termina no deja el interruptor muerto). Mientras tanto se ve ocupado (aria-busy, media opacidad) y no llama a onTg. `busy` (tgBusy) sigue
+   siendo el pendiente de quien lo pasa. Con stop={false} el toque sigue subiendo a la fila (como antes el de «rvar»).
    Guardián interruptorEsperaSuAccion. */
 export function Interruptor({ on, label, busy, onTg, stop = true }: { on: boolean; label: string; busy?: boolean; onTg?: () => unknown; stop?: boolean }) {
   const [espera, setEspera] = useState(false);
-  const llave = useRef(false), timer = useRef<ReturnType<typeof setTimeout> | null>(null), vivo = useRef(true);
-  const soltar = () => { llave.current = false; if (timer.current) { clearTimeout(timer.current); timer.current = null; } if (vivo.current) setEspera(false); };
+  const llave = useRef(false), timer = useRef<ReturnType<typeof setTimeout> | null>(null), tope = useRef<ReturnType<typeof setTimeout> | null>(null), vivo = useRef(true);
+  const soltar = () => { llave.current = false; if (timer.current) { clearTimeout(timer.current); timer.current = null; } if (tope.current) { clearTimeout(tope.current); tope.current = null; } if (vivo.current) setEspera(false); };
   useEffect(() => { soltar(); }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { vivo.current = true; return () => { vivo.current = false; if (timer.current) clearTimeout(timer.current); }; }, []);
+  useEffect(() => { vivo.current = true; return () => { vivo.current = false; if (timer.current) clearTimeout(timer.current); if (tope.current) clearTimeout(tope.current); }; }, []);
   const ocupado = !!busy || espera;
   const toca = () => {
     if (busy || llave.current || !onTg) return;
     llave.current = true; setEspera(true);
+    tope.current = setTimeout(soltar, 15000); // tope de seguridad: una promesa que no termina no deja el interruptor muerto
     const luego = () => { if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(soltar, 1500); };
     let r: unknown;
     try { r = onTg(); } catch (e) { soltar(); throw e; }

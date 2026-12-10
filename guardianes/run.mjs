@@ -17331,9 +17331,10 @@ const guardianes = {
     for (const f of [F, AX, T]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
     const l = readFileSync(F, "utf8"), a = readFileSync(AX, "utf8"), t = readFileSync(T, "utf8");
     if ((l.match(/s\.puede\("tx", "ver"\)/g) || []).length < 2) falla(G, F, 0, "las dos funciones de llamadas de un pedido piden el permiso «Transacciones › ver»");
+    if ((l.match(/m\.city_id = any\(\$2::text\[\]\)/g) || []).length < 2 || !/o\.city_id = any\(\$2::text\[\]\)/.test(l)) falla(G, F, 0, "cada consulta filtra por las ciudades del rol (m.city_id / o.city_id = any(...))");
     if ((l.match(/s\.cities/g) || []).length < 3) falla(G, F, 0, "las ciudades del rol se aplican en cada consulta (s.cities)");
     if (/\b(insert|update|delete)\s+(into|from)?\s*masked_calls/i.test(l)) falla(G, F, 0, "solo lectura: no escribe en masked_calls");
-    if (/(caller_hash|callee_hash|pin_hash|pin_salt|\bphone\b)/i.test(l.replace(/\/\*[\s\S]*?\*\//g, ""))) falla(G, F, 0, "ni números, ni huellas, ni PIN salen de la consulta");
+    if (/(caller_hash|callee_hash|pin_hash|pin_salt|caller_user|call_ref|\bphone\b)/i.test(l.replace(/\/\*[\s\S]*?\*\//g, ""))) falla(G, F, 0, "ni números, ni huellas, ni PIN salen de la consulta");
     const fx = a.slice(Math.max(0, a.indexOf("export async function verLlamadasTx")), a.indexOf("export async function verLlamadasTx") + 700);
     if (!/await staff\(\)[\s\S]*llamadasDePedido\(/.test(fx)) falla(G, AX, 0, "verLlamadasTx pasa por staff() y llama a llamadasDePedido");
     if (!/Ver llamadas/.test(t) || !/market_order/.test(t)) falla(G, T, 0, "Transacciones ofrece «Ver llamadas» en los pedidos de comida y de mercado");
@@ -28207,8 +28208,11 @@ const guardianes = {
         falla(G, L, 0, "nuevaTarifa: con el candado de la ciudad y la versión que vio quien la cambia (la última, también una programada): dos cambios a la vez no se pisan");
       // Revisión 2 de 9w-1 · Bajo el candado: una tarifa nueva no empieza antes que una ya programada (la taparía sin avisar).
       // 10 dic (W4) · La fecha de inicio (ni pasada ni a más de 90 días) se mide con el reloj de la BASE (clock_timestamp()) dentro de la transacción, nunca con el de Node.
-      if (fn === "nuevaTarifa" && (!/\$1::timestamptz < clock_timestamp\(\) as pasada, \$1::timestamptz > clock_timestamp\(\) \+ make_interval\(days => \$2::int\)/.test(c) || !/if \(f\.pasada\) return no\(/.test(c) || !/if \(f\.lejos\) return no\(`La fecha de inicio puede ser como mucho en \$\{TOPE_DIAS\} días\./.test(c)))
+      if (fn === "nuevaTarifa" && (!/\$1::timestamptz < clock_timestamp\(\) as pasada, \$1::timestamptz > now\(\) \+ make_interval\(days => \$2::int\) as lejos/.test(c) || !/if \(f\.pasada\) return no\(/.test(c) || !/if \(f\.lejos\) return no\(`La fecha de inicio puede ser como mucho en \$\{TOPE_DIAS\} días\./.test(c)))
         falla(G, L, 0, "nuevaTarifa: la fecha de inicio, ni pasada ni a más de 90 días (TOPE_DIAS), con el reloj de la base y dicho en palabras");
+      // 10 dic (W4) · Apagar el mal tiempo siempre se puede: ciudadCerrada solo se mira al prender; apagar comprueba que la ciudad existe y no escribe nada si ya está apagado.
+      if (fn === "malTiempo" && (!/const cerrada = prender \? await ciudadCerrada\(c, ciudad\) : null;/.test(c) || (c.match(/ciudadCerrada\(/g) || []).length !== 1 || !/if \(!on\) return \{ ok: true as const \};/.test(c) || c.indexOf("if (!on) return") > c.indexOf("insert into delivery_rate_weather")))
+        falla(G, L, 0, "malTiempo: ciudadCerrada solo al prender (apagar siempre se puede); al apagar, la ciudad existe y, si ya está apagado, no inserta ni audita");
       if (/\bDate\.now\(\)|new Date\(\)/.test(c)) falla(G, L, 0, `${fn}: usa el reloj de Node (Date.now / new Date()): el tiempo lo da la base (clock_timestamp / now)`);
       if (fn === "anularTarifa" && (!/await c\.query\(`select pg_advisory_xact_lock\(hashtext\('tarifa:' \|\| \$1\)\)`, \[ciudad\]\);/.test(c) || !/if \(r\.vigor\) return no\(/.test(c)))
         falla(G, L, 0, "anularTarifa: con el candado de la ciudad, y solo una que todavía no entró en vigor");
@@ -30066,7 +30070,7 @@ const guardianes = {
     if (!/aria-busy=\{ocupado \|\| undefined\}/.test(sw) || !/const ocupado = !!busy \|\| espera;/.test(comp) || !/if \(busy \|\| llave\.current \|\| !onTg\) return;\s*llave\.current = true;/.test(comp)
         || !/onClick=\{\(e\) => \{ if \(stop\) para\(e\); toca\(\); \}\}/.test(sw) || !/e\.preventDefault\(\); toca\(\);/.test(sw))
       falla(G, UI, 0, "el interruptor del sistema con tgBusy dice aria-busy y no llama a onTg (ni con el dedo ni con el teclado), y pone su candado síncrono antes de llamarlo");
-    if (!/useEffect\(\(\) => \{ soltar\(\); \}, \[on\]\);/.test(comp) || !/setTimeout\(soltar, 1500\)/.test(comp) || !/\.then\(luego, luego\)/.test(comp))
+    if (!/useEffect\(\(\) => \{ soltar\(\); \}, \[on\]\);/.test(comp) || !/setTimeout\(soltar, 1500\)/.test(comp) || !/\.then\(luego, luego\)/.test(comp) || !/setTimeout\(soltar, 15000\)/.test(comp))
       falla(G, UI, 0, "el candado del interruptor se suelta al cambiar el valor mostrado o 1,5 s después de que su acción terminó (si devolvió una promesa) o de que se tocó");
     if ((u.match(/role="switch"/g) ?? []).length !== 1) falla(G, UI, 0, "Bloques.tsx tiene un role=\"switch\" fuera del componente Interruptor: todos los interruptores del sistema esperan su acción");
     for (const m of u.matchAll(/<Interruptor\b[^>]*>/g)) if (/\bonTg=\{[^}]*\}/.test(m[0]) && !/\bonTg=\{(?:x|b)\.onTg\}/.test(m[0])) falla(G, UI, 0, `Interruptor con un onTg propio (${m[0].slice(0, 60)}): pasa el de la fila`);

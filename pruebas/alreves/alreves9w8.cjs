@@ -113,6 +113,9 @@ const casos = [
   [G2, 'control: otro texto del interruptor', TB, 'E2("Pedidos independientes", "Independent orders")', 'E2("Pedidos de To\'Latino", "To\'Latino orders")', false],
   ['llamadasDePedidoEnElAdmin', 'las llamadas de un pedido sin pedir el permiso (W4)', 'apps/web/lib/llamada-pedidos-admin.ts', 'if (!s.puede("tx", "ver") || !NUM_REPARTO.test(String(numero ?? ""))) return null;', 'if (!NUM_REPARTO.test(String(numero ?? ""))) return null;', true],
   ['llamadasDePedidoEnElAdmin', 'la consulta de las llamadas deja salir la huella del que llama (W4)', 'apps/web/lib/llamada-pedidos-admin.ts', 'm.end_reason as motivo', 'm.end_reason as motivo, m.caller_hash as huella', true],
+  ['llamadasDePedidoEnElAdmin', 'las llamadas de un pedido sin el filtro de ciudades del rol (W4)', 'apps/web/lib/llamada-pedidos-admin.ts', 'from masked_calls m where m.order_id = $1::bigint and (cardinality($2::text[]) = 0 or m.city_id = any($2::text[]))', 'from masked_calls m where m.order_id = $1::bigint', true],
+  ['llamadasDePedidoEnElAdmin', 'la consulta deja salir quién llamó (caller_user) (W4)', 'apps/web/lib/llamada-pedidos-admin.ts', 'm.end_reason as motivo', 'm.end_reason as motivo, m.caller_user as quien', true],
+  ['interruptorEsperaSuAccion', 'el interruptor sin tope de seguridad de 15 s (W4)', UI, '    tope.current = setTimeout(soltar, 15000);', '    tope.current = null;', true],
 ];
 const correr = (G) => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }

@@ -31,8 +31,11 @@ export async function tarifaGuardar(ciudad: string, valores: ValoresTarifa, zona
     desde = await fechaDeLaCiudad(c, String(desdeLocal));
     if (!desde) return { ok: false, mensaje: E2("Escribe la fecha así: 2026-12-20 14:30 (hora de la ciudad).", "Write the date like this: 2026-12-20 14:30 (city time).") };
   }
-  const pl: Pico[] | null = Array.isArray(picos) ? picos.slice(0, 20).map((p) => ({ dias: Array.isArray(p?.dias) ? p.dias.slice(0, 7).map(Number) : [], desde: String(p?.desde ?? ""), hasta: String(p?.hasta ?? "") })) : null;
-  const zl: Zona[] | null = Array.isArray(zonas) ? zonas.slice(0, 8).map((z) => ({ nombre: String(z?.nombre ?? ""), extraCents: Number(z?.extraCents), poligono: Array.isArray(z?.poligono) ? z.poligono.slice(0, 200).map((p) => ({ lat: Number(p?.lat), lng: Number(p?.lng) })) : [] })) : null;
+  // Sin recortar en silencio: si llegan de más, se rechaza (la pantalla ya los limita).
+  if ((Array.isArray(picos) && picos.length > 20) || (Array.isArray(zonas) && (zonas.length > 8 || zonas.some((z) => Array.isArray(z?.poligono) && z.poligono.length > 200))))
+    return { ok: false, mensaje: E2("Demasiadas ventanas o zonas (hasta 20 ventanas, 8 zonas y 200 puntos por zona).", "Too many windows or zones (up to 20 windows, 8 zones and 200 points per zone).") };
+  const pl: Pico[] | null = Array.isArray(picos) ? picos.map((p) => ({ dias: Array.isArray(p?.dias) ? p.dias.map(Number) : [], desde: String(p?.desde ?? ""), hasta: String(p?.hasta ?? "") })) : null;
+  const zl: Zona[] | null = Array.isArray(zonas) ? zonas.map((z) => ({ nombre: String(z?.nombre ?? ""), extraCents: Number(z?.extraCents), poligono: Array.isArray(z?.poligono) ? z.poligono.map((p) => ({ lat: Number(p?.lat), lng: Number(p?.lng) })) : [] })) : null;
   const r = await nuevaTarifa(s, c, valores, String(motivo ?? ""), vista ? String(vista) : null, { desde, aPartirDe: aPartirDe ? String(aPartirDe) : null, zonaExtraCents: zl ? null : zonaExtraCents ?? null, picos: pl, zonas: zl });
   if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
   listo();
