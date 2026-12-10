@@ -33532,6 +33532,9 @@ const guardianes = {
       falla(G, PA, 0, "el costo real es solo «stripe_fee» del balance_transaction (sin la comisión de To'Latino)");
     if (!pa.includes('{ expand: ["latest_charge.balance_transaction"] }')) falla(G, PA, 0, "costoTarjeta pregunta el balance_transaction del cargo");
     if (!/await \(await import\("\.\/costo-tarjeta"\)\)\.guardarCostos\(st\.intents\)/.test(co)) falla(G, CO, 0, "conciliarDia guarda el costo de la tarjeta que vino con la lista (guardarCostos)");
+    // El paso del costo no tumba la conciliación: el import y la escritura en SU try (un .catch() en la promesa no cubre el import; din9w12o2 lo cazó en el CI).
+    if (!/try \{ await \(await import\("\.\/costo-tarjeta"\)\)\.guardarCostos\(st\.intents\); \}\s*catch \(e\) \{ console\.error\("\[conciliacion\] costo de la tarjeta:"/.test(co))
+      falla(G, CO, 0, "conciliarDia: el paso del costo de la tarjeta (import y escritura) va en su propio try; si falla, la conciliación sigue (no es una diferencia de dinero)");
     if (!/p\.stripe_fee_cents is null/.test(ct) || !/unnest\(\$1::text\[\], \$2::int\[\]\)/.test(ct)) falla(G, CT, 0, "guardarCostos: en una sentencia y sin pisar un costo ya guardado");
     const iLee = ec.indexOf("await CT.leerCostoDeOperacion(op);"), iTx = ec.indexOf("const r = await tx(async (c) => {", iLee);
     if (iLee < 0 || iTx < 0 || !ec.includes("await CT.costoAbsorbido(c, op, d.total)") || /0\.029/.test(ec))

@@ -226,7 +226,9 @@ export async function conciliarDia(dia: string, quien: { por: "barrido" } | { po
     diffs = comparar(st, L, enDia, stripeEnDia);
     // E1 (LAUNCH 875) · El costo real de la tarjeta de cada cobro vino en la misma lista (su balance_transaction expandido): al libro, una vez y en una
     // sentencia. Si eso falla, la corrida sigue (no es una diferencia de dinero) y lo dice en el registro; la de mañana lo vuelve a traer (ventana de 3 días).
-    await (await import("./costo-tarjeta")).guardarCostos(st.intents).catch((e) => { console.error("[conciliacion] costo de la tarjeta:", String((e as Error)?.message ?? e).slice(0, 200)); });
+    // Todo dentro de SU try (también el import): un fallo al cargar el módulo marcaba la conciliación entera como «fallo» (din9w12o2 en el CI lo cazó).
+    try { await (await import("./costo-tarjeta")).guardarCostos(st.intents); }
+    catch (e) { console.error("[conciliacion] costo de la tarjeta:", String((e as Error)?.message ?? e).slice(0, 200)); }
     const k = (n: string, s: number, l: number) => { counts[n] = { stripe: s, libro: l }; sN += s; lN += l; };
     k("payment_intent", hoy.intents.length, L.P.filter((x) => enDia(x.at)).length);
     k("refund", hoy.refunds.length, L.R.filter((x) => enDia(x.at)).length);

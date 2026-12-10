@@ -47,6 +47,7 @@ const casos = [
   ['un desglose sin stripe_fee cae en bt.fee', PA, '  if (det && !det.length) return undefined;\n', ''],
   ['las disputas recientes sin su índice', M, 'create index if not exists disputes_creado_idx on disputes (created_at);\n', ''],
   ['stripe_fee_cents con su CHECK en la columna', M, 'alter table payments add column if not exists stripe_fee_cents integer;', 'alter table payments add column if not exists stripe_fee_cents integer check (stripe_fee_cents >= 0);'],
+  ['el costo de la tarjeta tumba la conciliación si su módulo no carga', CO, 'try { await (await import("./costo-tarjeta")).guardarCostos(st.intents); }\n    catch (e) {', 'await (await import("./costo-tarjeta")).guardarCostos(st.intents).catch((e) => {'],
   ['las lecturas del saldo se pueden cambiar', M, 'create trigger connected_balance_checks_no_cambia before update or delete on connected_balance_checks', 'create trigger connected_balance_checks_no_cambia before delete on connected_balance_checks'],
 ];
 let bien = 0, total = 0;

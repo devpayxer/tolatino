@@ -141,6 +141,13 @@ const srv = http.createServer((req, res) => {
     ok(true, 'cambiar otra columna del cobro sigue igual (el disparador solo mira stripe_fee_cents)');
     ok((await CT.guardarCostos([{ id: 'no es un pi', costo: 1 }, { id: `pi_e1q_l2_${RUN}`, costo: -3 }, { id: `pi_e1q_l2_${RUN}`, costo: 1.5 }])) === 0, 'guardarCostos ignora ids y costos que no son de Stripe');
 
+    // La conciliación no cae por el paso del costo: ni si su módulo no carga (din9w12o2 en el CI: «fallo/fallo») ni si la escritura falla.
+    const conciliacion = (ct) => cargar('apps/web/lib/conciliacion.ts', { './db': D, './su-persona': cargar('apps/web/lib/su-persona.ts'), './pagos/pasarela': PA, './dinero-alertas': AL, ...ct });
+    const hoyET = (await q1(`select to_char((now() at time zone 'America/New_York')::date, 'YYYY-MM-DD') as d`)).d;
+    const cSin = await conciliacion({}).conciliarDia(hoyET).catch((e) => ({ estado: 'lanzó: ' + e.message }));
+    const cMal = await conciliacion({ './costo-tarjeta': { guardarCostos: async () => { throw new Error('boom'); } } }).conciliarDia(hoyET).catch((e) => ({ estado: 'lanzó: ' + e.message }));
+    ok(cSin.estado !== 'fallo' && !/^lanzó/.test(cSin.estado) && cMal.estado !== 'fallo' && !/^lanzó/.test(cMal.estado), `el costo de la tarjeta no tumba la conciliación (sin su módulo: ${cSin.estado}; con la escritura fallando: ${cMal.estado})`);
+
     console.log('3 · Al devolver todo: el real si está, el estimado si no');
     const C4 = await cobro(B1, `pi_e1q_fee_${RUN}`, 6000), C5 = await cobro(B1, `pi_e1q_sinbt_${RUN}`, 4000), C6 = await cobro(B1, `pi_e1q_500_${RUN}`, 4000);
     ok((await CT.leerCostoDeOperacion(C4.op)) === true && (await feeDe(C4.p)) === 175, 'leerCostoDeOperacion pregunta y guarda el real (175)');
