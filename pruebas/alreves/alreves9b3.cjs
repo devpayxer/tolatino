@@ -118,6 +118,8 @@ const casos = [
   ['smsFueraDeSilencio', 'pruebas/e2e/pan9n2.cjs', "'{\"quiet\": false}'::jsonb where phone = '+1${INV}'", "'{}'::jsonb where phone = '+1${INV}'"],
   ['telefonoAlAzarRespetaFijos', 'pruebas/lib/negocio-nuevo.cjs', "    if (!esFijo(t) && !TL.yaEntregado(t) && sql(", "    if (!TL.yaEntregado(t) && sql("],
   // textoQueExiste: una prueba busca en la pantalla un texto que ya no está en ningún lado (lo que le pasó a sis9j con 9o)
+  // mesaSinVecinas (10 dic, CI 48432377910): rsv9t vuelve a cancelar solo lo vivo a las 7:00 PM en punto, y la reservación de compa7c que cruza esa hora le quita la mesa a Bea
+  ['mesaSinVecinas', 'pruebas/e2e/rsv9t.cjs', "and scheduled_at > ${MANANA} - interval '3 hours' and scheduled_at < ${MANANA} + interval '3 hours'`);", "and scheduled_at = ${MANANA}`);"],
   ['textoQueExiste', 'pruebas/e2e/sis9j.cjs', "await contiene(a, 'DESPLIEGUES Y VUELTAS ATRÁS')", "await contiene(a, 'Llegan cuando se encienda producción')"],
 ];
 const crear = [

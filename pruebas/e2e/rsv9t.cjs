@@ -57,8 +57,13 @@ const avisos = (u) => Number(sql(`select count(*) from notifications where user_
     sql(`update businesses set modules_on = array(select distinct unnest(modules_on || '{rsv}'::text[])) where id in ('${OTRO}', '${PAUSA}')`);
     sql(`update businesses set modules_off = coalesce(modules_off, '{}'::jsonb) || '{"rsv":{"reason":"rsv9t"}}'::jsonb where id = '${PAUSA}'`);
     sql(`delete from reservation_holds where business_id = '${BIZ}'`);
-    // Lo que una corrida anterior dejó vivo a esa hora (de nadie de esta prueba) se cancela, para que la única mesa quede para Bea.
-    sql(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'system' where business_id = '${BIZ}' and kind = 'table' and status in ('pending', 'confirmed', 'change_proposed') and scheduled_at = ${MANANA}`);
+    // La fila de espera de este restaurante empieza vacía: una corrida anterior que se cayó a medias deja a sus «Ana» y «Carla» esperando y el barrido le da la mesa a la primera de TODA la fila.
+    sql(`update reservation_waitlist set status = 'left', ended_at = now() where business_id = '${BIZ}' and status in ('waiting', 'offered')`);
+    // Lo que otra prueba o una corrida anterior dejó vivo que CRUZA esa hora (de nadie de esta prueba) se cancela, para que la única mesa quede para Bea.
+    // No basta «a esa hora en punto»: una mesa ocupa 90 minutos y compa7c deja una pendiente a «ahora + 1 día» (reservaPendiente); entre las 5:31 y las 8:29 PM
+    // de Hazleton cae dentro de las 7:00 PM de mañana y la única mesa nunca se libera (CI 48432377910, 19:06 de Nueva York). Ventana de ±3 h: cabe toda duración.
+    sql(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'system' where business_id = '${BIZ}' and kind = 'table' and status in ('pending', 'confirmed', 'change_proposed')
+         and scheduled_at > ${MANANA} - interval '3 hours' and scheduled_at < ${MANANA} + interval '3 hours'`);
 
     // ── 1 · «No pudo»: otros restaurantes y «Avísame si se libera» ──
     console.log('1 · «No pudo»: otros restaurantes con mesa y «Avísame si se libera»');
