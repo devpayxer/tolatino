@@ -503,12 +503,12 @@ export async function retirarAntecedentes(s: Staff, checkId: string, motivo: unk
 }
 
 /* El estado de la verificación para el equipo (Repartidor 360°, 9w-9): solo el estado y sus fechas, y solo para Confianza (conf:ver). */
-export async function antecedentesDe(s: Staff, userId: string): Promise<{ estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null;
+export async function antecedentesDe(s: Staff, userId: string): Promise<{ id: string; estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null;
   disputa: string | null; disputaCerrada: string | null; revisado: string | null } | null> {
   if (!s.puede("conf", "ver") || !UUID.test(userId)) return null;
-  const r = (await db().query<{ estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null;
+  const r = (await db().query<{ id: string; estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null;
     disputa: string | null; disputaCerrada: string | null; revisado: string | null; city_id: string }>(
-    `select status as estado, result as resultado, ${ISO("pre_adverse_at")} as previo, ${ISO("adverse_wait_until")} as espera, ${ISO("final_adverse_at")} as final, renew_due::text as renovar,
+    `select id::text, status as estado, result as resultado, ${ISO("pre_adverse_at")} as previo, ${ISO("adverse_wait_until")} as espera, ${ISO("final_adverse_at")} as final, renew_due::text as renovar,
             ${ISO("disputed_at")} as disputa, ${ISO("dispute_closed_at")} as "disputaCerrada", revised_result as revisado, city_id
        from driver_background_checks where user_id = $1::uuid order by id desc limit 1`, [userId])).rows[0];
   if (!r || (s.cities.length && !s.cities.includes(r.city_id))) return null;

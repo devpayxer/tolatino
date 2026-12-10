@@ -99,12 +99,11 @@ export async function nuevaTarifa(s: Staff, ciudad: string, v: ValoresTarifa, mo
   if (m.length < 3 || m.length > 200) return no("Escribe por qué cambia la tarifa (de 3 a 200 letras).", "Write why the rate changes (3 to 200 characters).");
   const malo = valorMalo(v);
   if (malo) return malo;
+  // 10 dic (W4, LAUNCH «a partir de con el reloj de Node») · Si la fecha es pasada o lejana lo dice el reloj de la BASE (now()), dentro de la transacción: el de Node
+  // puede ir adelantado o atrasado y dejaría pasar una fecha pasada (o rechazar una buena). Aquí solo se mira que sea una fecha.
   const desde = o.desde ? new Date(o.desde) : null;
-  if (desde && (Number.isNaN(desde.getTime()) || desde.getTime() < Date.now())) return no("La fecha de inicio no puede ser pasada.", "The start date can't be in the past.");
+  if (desde && Number.isNaN(desde.getTime())) return no("La fecha de inicio no puede ser pasada.", "The start date can't be in the past.");
   if (o.aPartirDe != null && !/^\d{1,18}$/.test(String(o.aPartirDe))) return no("Esa tarifa programada no existe.", "That scheduled rate doesn't exist.");
-  // Como mucho a 90 días (lo mismo exige la base: delivery_rates_tope). Una fecha tecleada mal congelaría la ciudad.
-  if (desde && desde.getTime() > Date.now() + TOPE_DIAS * 86_400_000 - 60_000)
-    return no(`La fecha de inicio puede ser como mucho en ${TOPE_DIAS} días.`, `The start date can be at most ${TOPE_DIAS} days ahead.`);
   for (const z of o.zonas ?? []) {
     const n = String(z?.nombre ?? "").trim();
     if (n.length < 2 || n.length > 40 || !Number.isInteger(z?.extraCents) || z.extraCents < 0 || z.extraCents > 2000 || !Array.isArray(z?.poligono) || z.poligono.length < 3 || z.poligono.length > 200 || !z.poligono.every(puntoValido))
@@ -123,6 +122,12 @@ export async function nuevaTarifa(s: Staff, ciudad: string, v: ValoresTarifa, mo
     const cerrada = await ciudadCerrada(c, ciudad);
     if (cerrada) return cerrada;
     await c.query(`select pg_advisory_xact_lock(hashtext('tarifa:' || $1))`, [ciudad]);
+    // Con el reloj de la base: ni pasada, ni a más de 90 días (lo mismo exige la base: delivery_rates_tope; una fecha tecleada mal congelaría la ciudad). Guardián tarifaConRelojDeLaBase.
+    if (desde) {
+      const f = (await c.query<{ pasada: boolean; lejos: boolean }>(`select $1::timestamptz < clock_timestamp() as pasada, $1::timestamptz > clock_timestamp() + make_interval(days => $2::int) - interval '1 minute' as lejos`, [desde.toISOString(), TOPE_DIAS])).rows[0]!;
+      if (f.pasada) return no("La fecha de inicio no puede ser pasada.", "The start date can't be in the past.");
+      if (f.lejos) return no(`La fecha de inicio puede ser como mucho en ${TOPE_DIAS} días.`, `The start date can be at most ${TOPE_DIAS} days ahead.`);
+    }
     const antes = (await c.query<{ id: string } & Record<string, number>>(`select r.id::text, r.cashout_fixed_cents, r.cashout_threshold_cents, r.cashout_bp, r.cashout_min_cents, r.cashout_per_day from delivery_rates r where r.city_id = $1 and not exists (select 1 from delivery_rate_voids v where v.rate_id = r.id) order by r.id desc limit 1`, [ciudad])).rows[0] ?? null;
     if ((antes?.id ?? null) !== (vista ?? null)) return no("Alguien cambió esta tarifa mientras la editabas. Vuelve a abrirla para ver la nueva.", "Someone changed this rate while you were editing it. Open it again to see the new one.");
     // Una tarifa nueva nunca empieza antes que una ya programada (la vigente es la de effective_from más reciente: quedaría tapada sin avisar).
@@ -261,7 +266,8 @@ export async function malTiempo(s: Staff, ciudad: string, prender: boolean, hora
   if (m.length < 3 || m.length > 200) return no("Escribe el motivo (de 3 a 200 letras).", "Write the reason (3 to 200 characters).");
   if (prender && !(Number.isInteger(horas) && horas >= 1 && horas <= 24)) return no("Di hasta cuándo: de 1 a 24 horas.", "Say until when: 1 to 24 hours.");
   return tx(async (c) => {
-    const cerrada = await ciudadCerrada(c, ciudad);
+    // 10 dic (W4) · APAGAR se puede siempre: con la ciudad cerrada después de prender el mal tiempo, el extra seguiría 24 h sin poder quitarse. Solo prender mira que esté abierta.
+    const cerrada = prender ? await ciudadCerrada(c, ciudad) : null;
     if (cerrada) return cerrada;
     const r = (await c.query<{ id: string }>(
       `insert into delivery_rate_weather (city_id, is_on, ends_at, created_by, reason) values ($1, $2, case when $2 then now() + make_interval(hours => $3) end, $4, $5) returning id::text`,
@@ -356,10 +362,12 @@ export type VistaTarifa = {
   ciudad: { id: string; nombre: string; abierta: boolean };
   ultima: string | null; desde: string | null; valores: ValoresTarifa | null;
   programada: { id: string; cuando: string; desde: string } | null;
-  zonas: { nombre: string; extraCents: number }[]; picos: (Pico & { cruza: boolean })[];
+  zonas: { nombre: string; extraCents: number; poligono: Punto[] }[]; picos: (Pico & { cruza: boolean })[];
   malTiempo: { prendido: boolean; hasta: string | null };
   historial: EntradaHistorial[];
   puedeCambiar: boolean;
+  /* 10 dic (W4) · Apagar el mal tiempo no depende de que la ciudad siga abierta (solo del permiso y la ciudad del rol). */
+  puedeApagarMalTiempo: boolean;
 };
 export type CiudadTarifa = { id: string; nombre: string; abierta: boolean };
 export async function ciudadesDeTarifas(s: Staff): Promise<CiudadTarifa[]> {
@@ -384,7 +392,10 @@ export async function tarifaParaEditar(s: Staff, ciudad: string): Promise<VistaT
             coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, v.reason as motivo
        from delivery_rate_voids v join cities ci on ci.id = v.city_id left join users u on u.id = v.created_by where v.city_id = $1 order by v.id desc limit 5`, [ciudad])).rows;
   const ultima = filas[0] ?? null, prog = filas.find((f) => f.programada) ?? null;
-  const zonas = ultima ? (await db().query<{ nombre: string; extraCents: number }>(`select name as nombre, extra_cents as "extraCents" from delivery_rate_zones where rate_id = $1::bigint order by id`, [ultima.id])).rows : [];
+  // 10 dic (W4) · El polígono sale como puntos (sin repetir el que cierra el anillo) para que el editor de zonas pueda mostrarlo y cambiarlo.
+  const zonas = ultima ? (await db().query<{ nombre: string; extraCents: number; anillo: number[][] | null }>(
+    `select name as nombre, extra_cents as "extraCents", (st_asgeojson(area::geometry)::json->'coordinates'->0) as anillo from delivery_rate_zones where rate_id = $1::bigint order by id`, [ultima.id])).rows
+    .map((z) => ({ nombre: z.nombre, extraCents: z.extraCents, poligono: (z.anillo ?? []).slice(0, -1).map(([lng, lat]) => ({ lat: lat!, lng: lng! })) })) : [];
   const picos = ultima ? (await db().query<Pico>(
     `select days::int[] as dias, to_char(starts, 'HH24:MI') as desde, case when ends = time '24:00' then '24:00' else to_char(ends, 'HH24:MI') end as hasta from delivery_rate_peaks where rate_id = $1::bigint order by id`, [ultima.id])).rows : [];
   const mt = (await db().query<{ on: boolean; hasta: string | null }>(
@@ -399,7 +410,19 @@ export async function tarifaParaEditar(s: Staff, ciudad: string): Promise<VistaT
   const anul: EntradaHistorial[] = anuladas.map((x) => ({ id: `v${x.id}`, cuando: x.cuando, quien: x.quien, motivo: x.motivo, inicial: false, anulada: true, programada: false, cambios: [] }));
   const mal = mt.on ? { prendido: true, hasta: mt.hasta } : { prendido: false, hasta: null };
   return { ciudad: c, ultima: ultima?.id ?? null, desde: ultima?.desde ?? null, valores: ultima ? sacar(ultima) : null, programada: prog ? { id: prog.id, cuando: prog.cuando, desde: prog.desde } : null,
-    zonas, picos: unirPicos(picos), malTiempo: mal, historial: [...historial, ...anul].sort((x, y) => (x.cuando < y.cuando ? 1 : -1)), puedeCambiar: s.puede("plan", "aprobar") && c.abierta };
+    zonas, picos: unirPicos(picos), malTiempo: mal, historial: [...historial, ...anul].sort((x, y) => (x.cuando < y.cuando ? 1 : -1)), puedeCambiar: s.puede("plan", "aprobar") && c.abierta, puedeApagarMalTiempo: s.puede("plan", "aprobar") };
+}
+
+/* 10 dic (W4) · «2026-12-20 14:30» (la hora de la pared de la ciudad, como la escribe quien programa) a un instante: lo convierte la BASE con la zona
+   horaria de la ciudad (nunca el navegador ni Node). null si no es una fecha y hora de verdad o la ciudad no existe. */
+export async function fechaDeLaCiudad(ciudad: string, texto: string): Promise<string | null> {
+  const x = String(texto ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}$/.test(x)) return null;
+  try {
+    const r = (await db().query<{ t: string | null }>(
+      `select to_char((($2::timestamp) at time zone coalesce(ci.timezone, 'America/New_York')) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as t from cities ci where ci.id = $1`, [ciudad, x.replace(" ", "T")])).rows[0];
+    return r?.t ?? null;
+  } catch { return null; }
 }
 
 /* El simulador de un viaje: la cuenta es la de la base (cotizacion_calcular, la que usa cotizar_tramo). `nueva` = los valores que se están editando;

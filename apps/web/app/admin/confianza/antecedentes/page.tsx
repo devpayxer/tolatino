@@ -9,5 +9,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const s = await requerir("conf", "ver");
   const sp = await searchParams;
   const [l, ciu] = await Promise.all([antecedentesPorDecidir(s, sp.despues ?? null), nombresCiudades()]);
-  return <AntecedentesPorDecidir filas={l.filas} mas={l.mas} ciu={ciu} puedeDecidir={s.puede("conf", "aprobar")} dias={await valor("antecedentes_espera_dias")} />;
+  return <AntecedentesPorDecidir filas={l.filas} mas={l.mas} ciu={ciu} puedeDecidir={s.puede("conf", "aprobar")} puedeRetirar={s.puede("conf", "retirar")} dias={await valor("antecedentes_espera_dias")} />;
 }

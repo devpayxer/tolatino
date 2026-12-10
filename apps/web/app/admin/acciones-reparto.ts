@@ -9,7 +9,7 @@ import { PASOS_QUITABLES } from "@/lib/admin-reparto-9w";
 import { asientoDelEquipo, decidirAjuste, decidirDevolucionFirma, devolverTramo } from "@/lib/repartidor-dinero";
 import { reasignarTramo } from "@/lib/repartidor-ofertas";
 import { revocarLinkEquipo } from "@/lib/reparto-links-admin";
-import { decidirAntecedentes, enlaceDocumento, revisarDocumento, RECHAZOS, type Rechazo } from "@/lib/repartidor-papeles";
+import { decidirAntecedentes, enlaceDocumento, retirarAntecedentes, revisarDocumento, RECHAZOS, type Rechazo } from "@/lib/repartidor-papeles";
 import { db } from "@/lib/db";
 import { esSuPersona } from "@/lib/su-persona";
 import type { ResAdm } from "./acciones-colas";
@@ -162,6 +162,20 @@ export async function antDecidir(id: string, decision: string, motivo: string): 
   if (!r.ok) return no(es ? r.msg.es : r.msg.en);
   listo();
   return { ok: true, mensaje: E2("Decidido. Quedó en la auditoría.", "Decided. It’s in the audit log.") };
+}
+
+/* 10 dic (W4, LAUNCH «Retirar la verificación») · Retirar una verificación de antecedentes (Confianza › RETIRAR, 9w-12d): la persona vuelve a necesitar una para
+   recibir como independiente. Con la nota (3 a 300 letras) ANTES de nada; retirarAntecedentes vuelve a exigir el permiso, la ciudad del rol, «nunca su persona»
+   (esSuPersona) y deja la auditoría con el motivo en su misma transacción; el aviso a la persona sale de ahí. */
+export async function antRetirar(id: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("conf", "retirar")) return no(E2("Tu rol no retira verificaciones.", "Your role does not withdraw checks."));
+  if (!notaValida(motivo)) return no(E2("Escribe tu nota (de 3 a 300 letras): queda en la auditoría.", "Write your note (3 to 300 characters): it stays in the audit log."));
+  const r = await retirarAntecedentes(s, String(id ?? ""), String(motivo ?? ""));
+  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  listo();
+  return { ok: true, mensaje: E2("Verificación retirada. La persona vuelve a necesitar una y se le avisó. Quedó en la auditoría.", "Check withdrawn. The person needs a new one again and was notified. It’s in the audit log.") };
 }
 
 /* 9w-12n1 · «Revertir lo que sobra» de un pago a un repartidor con varias transferencias en Stripe (Repartidores › Pagos y costos). Mismo permiso que el

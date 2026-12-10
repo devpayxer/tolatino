@@ -5,7 +5,7 @@
    calcula: llama a simularViaje, que llama a cotizacion_calcular, la cuenta con la que cotiza de verdad (guardián simuladorEsLaCotizacion). */
 import { revalidatePath } from "next/cache";
 import { staff } from "@/lib/admin";
-import { anularTarifa, horasValidas, malTiempo, nuevaTarifa, simularViaje, type Simulado, type ValoresTarifa } from "@/lib/reparto-tarifas";
+import { anularTarifa, fechaDeLaCiudad, horasValidas, malTiempo, nuevaTarifa, simularViaje, type Pico, type Simulado, type ValoresTarifa, type Zona } from "@/lib/reparto-tarifas";
 import { nuevaListaProhibidos, type ItemProhibido } from "@/lib/reparto-prohibidos";
 import { nuevaReglaPaga, type ModoPaga } from "@/lib/reparto-paga";
 import type { ResAdm } from "./acciones-colas";
@@ -15,11 +15,25 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 const listo = () => revalidatePath("/admin/repartidores/tarifas");
 const sinSesion = (E2: (a: string, b: string) => string): ResAdm => ({ ok: false, mensaje: E2("Tu sesión no sirve para esto.", "Your session can't do this.") });
 
-export async function tarifaGuardar(ciudad: string, valores: ValoresTarifa, zonaExtraCents: number | null, motivo: string, vista: string | null, desde: string | null, aPartirDe: string | null = null): Promise<ResAdm> {
+/* 10 dic (W4) · Además de los valores: las ventanas de hora pico y las zonas EDITADAS (null = se copian las de la versión anterior) y «desde», la hora de la pared
+   de la ciudad («AAAA-MM-DD HH:MM»; vacío = desde ahora). Lo que llega se vuelve a forma aquí (nada se interpreta suelto); la validez de verdad, el permiso, la
+   ciudad del rol, el reloj de la base, el motivo y la auditoría los exige nuevaTarifa. */
+export type PicoIn = { dias: number[]; desde: string; hasta: string };
+export type ZonaIn = { nombre: string; extraCents: number; poligono: { lat: number; lng: number }[] };
+export async function tarifaGuardar(ciudad: string, valores: ValoresTarifa, zonaExtraCents: number | null, motivo: string, vista: string | null, desdeLocal: string | null, aPartirDe: string | null = null,
+  picos: PicoIn[] | null = null, zonas: ZonaIn[] | null = null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s) return sinSesion(E2);
-  const r = await nuevaTarifa(s, String(ciudad ?? ""), valores, String(motivo ?? ""), vista ? String(vista) : null, { desde: desde ? String(desde) : null, aPartirDe: aPartirDe ? String(aPartirDe) : null, zonaExtraCents: zonaExtraCents ?? null });
+  const c = String(ciudad ?? "");
+  let desde: string | null = null;
+  if (desdeLocal && String(desdeLocal).trim()) {
+    desde = await fechaDeLaCiudad(c, String(desdeLocal));
+    if (!desde) return { ok: false, mensaje: E2("Escribe la fecha así: 2026-12-20 14:30 (hora de la ciudad).", "Write the date like this: 2026-12-20 14:30 (city time).") };
+  }
+  const pl: Pico[] | null = Array.isArray(picos) ? picos.slice(0, 20).map((p) => ({ dias: Array.isArray(p?.dias) ? p.dias.slice(0, 7).map(Number) : [], desde: String(p?.desde ?? ""), hasta: String(p?.hasta ?? "") })) : null;
+  const zl: Zona[] | null = Array.isArray(zonas) ? zonas.slice(0, 8).map((z) => ({ nombre: String(z?.nombre ?? ""), extraCents: Number(z?.extraCents), poligono: Array.isArray(z?.poligono) ? z.poligono.slice(0, 200).map((p) => ({ lat: Number(p?.lat), lng: Number(p?.lng) })) : [] })) : null;
+  const r = await nuevaTarifa(s, c, valores, String(motivo ?? ""), vista ? String(vista) : null, { desde, aPartirDe: aPartirDe ? String(aPartirDe) : null, zonaExtraCents: zl ? null : zonaExtraCents ?? null, picos: pl, zonas: zl });
   if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
   listo();
   return { ok: true, mensaje: E2("Tarifa guardada · ya la ven los repartidores", "Rate saved · drivers see it now") };

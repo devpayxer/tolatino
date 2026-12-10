@@ -13,7 +13,7 @@ import { papelEnlace, papelRevisar } from "./acciones-reparto";
 import { NOMBRE_PAPEL, cuandoVence } from "./PapelesVencen";
 import { dlvAbrir, dlvLevantar, dlvPausarPagos, dlvResolver, dlvSancionar } from "./acciones-repartidores";
 import { repAjuste, repAjusteDecidir, repReclamo } from "./acciones-reparto";
-import { fechaCorta } from "./Reparto9w";
+import { fechaCorta, retirarConf } from "./Reparto9w";
 import { uuid } from "@/lib/uuid";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
@@ -31,13 +31,13 @@ const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 const tel = (p: string) => p.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3");
 
 /* 9w-9b · Lo que dice la verificación de antecedentes (solo estado y fechas, de antecedentesDe) y los tramos de un reclamo. */
-type Ant = { estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null; disputa: string | null; disputaCerrada: string | null; revisado: string | null };
+type Ant = { id: string; estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null; disputa: string | null; disputaCerrada: string | null; revisado: string | null };
 const ANT_E = (E2: EF): Record<string, string> => ({ pending: E2("PENDIENTE", "PENDING"), clear: E2("APROBADA", "CLEAR"), consider: E2("POR DECIDIR", "TO DECIDE"), adverse_pending: E2("DECISIÓN ADVERSA EN ESPERA", "ADVERSE DECISION WAITING"), adverse: E2("DECISIÓN ADVERSA", "ADVERSE DECISION"), expired: E2("VENCIDA", "EXPIRED"), canceled: E2("CANCELADA", "CANCELED") });
 
 const TERM_E = (E2: EF): Record<string, string> => ({ vigente: E2("VIGENTE", "CURRENT"), propuesta: E2("PROPUESTA", "PROPOSED"), rechazada: E2("RECHAZADA", "REJECTED"), terminada: E2("TERMINADA", "ENDED") });
 const PERIODO = (E2: EF): Record<string, string> => ({ weekly: E2("cada semana", "weekly"), biweekly: E2("cada 2 semanas", "every 2 weeks"), monthly: E2("cada mes", "monthly") });
 
-export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos = [], terminos = null, masTerminos = null, terminosDesde = false, porAprobar = [], papeles = null, rechazos = [], puede }: { r: Rep360; saldo?: Saldo | null; libro?: Movimiento[]; ant?: Ant | null; tramos?: { id: string; numero: string; en: string; monto: number }[]; terminos?: TerminoFijo[] | null; masTerminos?: string | null; terminosDesde?: boolean; porAprobar?: AjustePorAprobar[]; papeles?: PapelDe[] | null; rechazos?: { k: string; es: string; en: string }[]; puede: { editar: boolean; sancionar: boolean; banear: boolean; usuarios: boolean; pausar?: boolean; revisarPapeles?: boolean; envios?: boolean } }) {
+export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos = [], terminos = null, masTerminos = null, terminosDesde = false, porAprobar = [], papeles = null, rechazos = [], puede }: { r: Rep360; saldo?: Saldo | null; libro?: Movimiento[]; ant?: Ant | null; tramos?: { id: string; numero: string; en: string; monto: number }[]; terminos?: TerminoFijo[] | null; masTerminos?: string | null; terminosDesde?: boolean; porAprobar?: AjustePorAprobar[]; papeles?: PapelDe[] | null; rechazos?: { k: string; es: string; en: string }[]; puede: { editar: boolean; sancionar: boolean; banear: boolean; usuarios: boolean; pausar?: boolean; revisarPapeles?: boolean; envios?: boolean; retirarAnt?: boolean } }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", veh = VEH(E2), sk = SK(E2), pr = PR(E2), est = EST(E2);
   const cuandoDlv = (iso: string) => cuandoEs(iso, en);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
@@ -122,7 +122,9 @@ export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos 
     B.push({ type: "rows", k: E2("ANTECEDENTES", "BACKGROUND CHECK"), items: [{ key: "ant", icon: "shield", t: AE[ant.estado] ?? ant.estado.toUpperCase(),
       s: [ant.previo ? E2(`aviso previo ${cuandoDlv(ant.previo)}`, `pre-adverse ${cuandoDlv(ant.previo)}`) : null, ant.espera ? E2(`espera hasta ${cuandoDlv(ant.espera)}`, `waiting until ${cuandoDlv(ant.espera)}`) : null, ant.final ? E2(`aviso final ${cuandoDlv(ant.final)}`, `final notice ${cuandoDlv(ant.final)}`) : null,
         ant.disputa ? (ant.disputaCerrada ? E2("disputa cerrada", "dispute closed") : E2("disputa abierta", "dispute open")) : null, ant.revisado ? E2(`reporte revisado: ${ant.revisado === "clear" ? "sin nada que revisar" : "con algo que revisar"}`, `report reviewed: ${ant.revisado === "clear" ? "clear" : "something to review"}`) : null, ant.renovar ? E2(`se renueva ${fechaCorta(ant.renovar)}`, `renews ${fechaCorta(ant.renovar, true)}`) : null].filter(Boolean).join(" · ") || E2("Sin fechas todavía", "No dates yet"),
-      tag: ant.estado === "consider" || ant.estado === "adverse_pending" ? E2("DECIDIR", "DECIDE") : null, tone: ant.estado === "clear" ? "signal" : ant.estado === "consider" ? "action" : "neutral", chev: true, onClick: () => router.push("/admin/confianza/antecedentes") }] });
+      tag: ant.estado === "consider" || ant.estado === "adverse_pending" ? E2("DECIDIR", "DECIDE") : null, tone: ant.estado === "clear" ? "signal" : ant.estado === "consider" ? "action" : "neutral", chev: true, onClick: () => router.push("/admin/confianza/antecedentes"),
+      // 10 dic (W4) · «Retirar la verificación» (Confianza › retirar; no sobre su propia persona): solo mientras la verificación sigue viva o aprobada.
+      acts: puede.retirarAnt && ["invited", "pending", "consider", "adverse_pending", "clear"].includes(ant.estado) ? [{ l: E2("Retirar la verificación", "Withdraw the check"), v: "secondary", icon: "ban", onClick: () => setConf(retirarConf(E2, ant.id, r.nombre)) }] : undefined }] });
   }
   // 9w-12q2 · Sus papeles (licencia, seguro, registro): lo vigente de cada tipo con su estado y vencimiento; nunca el archivo (se abre con «Ver», solo quien revisa) ni
   // datos del documento. De los antecedentes, solo el estado (arriba). Aprobar y rechazar son los de la cola (papelRevisar: motivo y auditoría).

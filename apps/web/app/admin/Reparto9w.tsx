@@ -9,7 +9,7 @@ import { useState } from "react";
 import type { ExpedienteTramo as ExpedienteT } from "@/lib/admin-disputas";
 import type { AntecedenteFila, CadaSemana, CobroDia, CorridaSemana, Costos, Envio, FilaCadaSemana, FilaEnvio, FiltroEnvios, PagoFallido, TramoAdmin } from "@/lib/admin-reparto-9w";
 import type { DocPorRevisar } from "@/lib/repartidor-papeles";
-import { antDecidir, lkRevocar, papelEnlace, papelRevisar, repDevolver, repRevertirVarios, tramoQuitar } from "./acciones-reparto";
+import { antDecidir, antRetirar, lkRevocar, papelEnlace, papelRevisar, repDevolver, repRevertirVarios, tramoQuitar } from "./acciones-reparto";
 import type { PagoVarios, RevVarios } from "@/lib/revision-pasarela";
 import type { FilaAlerta } from "@/lib/dinero-alertas";
 import { alertaDecidir, alertaNota, alertaPreguntar } from "./acciones-conciliacion";
@@ -423,8 +423,13 @@ export function PapelesPorRevisar({ filas, mas, rechazos, puedeRevisar, ciu = {}
 }
 
 /* ════════════════════ Confianza › Antecedentes ════════════════════ */
+/* 10 dic (W4) · «Retirar la verificación»: la hoja con la nota (queda en la auditoría); la usan esta lista y el 360° del repartidor. */
+export const retirarConf = (E2: EF, id: string, persona: string): Confirmar => ({ titulo: E2(`Retirar la verificación · ${persona}`, `Withdraw the check · ${persona}`), cta: E2("Retirar", "Withdraw"), peligro: true,
+  sub: E2("Se cancela la verificación (también con el proveedor, si sigue abierta) y la persona vuelve a necesitar una para recibir como independiente: queda en pausa hasta que complete otra. Se le avisa. Tu nota queda en la auditoría.",
+    "The check is canceled (also with the provider, if still open) and the person needs a new one to receive as an independent: they stay paused until they complete another. They are notified. Your note stays in the audit log."),
+  plantillas: [E2("Se cargó a la persona equivocada", "It was run on the wrong person"), E2("La persona pidió que se retire", "The person asked for it to be withdrawn")], nota: "interna", hacer: (m) => antRetirar(id, m) });
 const ANT = (E2: EF): Record<string, string> => ({ consider: E2("POR DECIDIR", "TO DECIDE"), adverse_pending: E2("DISPUTADA", "DISPUTED") });
-export function AntecedentesPorDecidir({ filas, puedeDecidir, dias, mas = null, ciu = {} }: { filas: AntecedenteFila[]; puedeDecidir: boolean; dias: number; mas?: string | null; ciu?: Ciu }) {
+export function AntecedentesPorDecidir({ filas, puedeDecidir, puedeRetirar = false, dias, mas = null, ciu = {} }: { filas: AntecedenteFila[]; puedeDecidir: boolean; puedeRetirar?: boolean; dias: number; mas?: string | null; ciu?: Ciu }) {
   const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", A = ANT(E2), RA = RESULTADO_ANT(E2);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
@@ -435,6 +440,7 @@ export function AntecedentesPorDecidir({ filas, puedeDecidir, dias, mas = null, 
       : decision === "adverse" ? E2(`El proveedor le manda el aviso previo con la copia del reporte y el resumen de derechos. La persona tiene ${dias} días hábiles para disputar antes del aviso final. Tu nota queda en la auditoría.`, `The provider sends the pre-adverse notice with the report copy and the summary of rights. They have ${dias} business days to dispute before the final notice. Your note stays in the audit log.`)
       : E2("El proveedor manda el aviso final. Solo después de la espera y de cerrada la disputa. Tu nota queda en la auditoría.", "The provider sends the final notice. Only after the wait and once the dispute is closed. Your note stays in the audit log."),
     plantillas: [E2("Revisado el reporte con el aviso previo", "Report reviewed with the pre-adverse notice"), E2("El reporte no afecta el puesto", "The report does not affect the role")], nota: "interna", hacer: (m) => antDecidir(f.id, decision, m) });
+  const retirar = (id: string, persona: string) => setConf(retirarConf(E2, id, persona));
   const B: Bloque[] = [
     { type: "head", eye: E2("CONFIANZA", "TRUST"), t: E2("Antecedentes de repartidores", "Driver background checks"), s: E2("Solo el estado y las fechas: el reporte nunca se ve aquí. «Por decidir» lo decide una persona; una decisión adversa va en dos pasos, con la espera para que la persona dispute.", "Only the status and the dates: the report is never shown here. “To decide” is decided by a person; an adverse decision takes two steps, with a wait so the person can dispute."), onBack: () => router.push("/admin/confianza"), h1: desk ? 26 : 22 },
   ];
@@ -442,9 +448,10 @@ export function AntecedentesPorDecidir({ filas, puedeDecidir, dias, mas = null, 
     s: [ciudadDe(ciu, f.ciudad), f.previo ? E2(`aviso previo ${cuandoDlv(f.previo, en)}`, `pre-adverse ${cuandoDlv(f.previo, en)}`) : null, f.espera ? (f.esperaTermino ? E2("la espera terminó", "the wait is over") : E2(`espera hasta ${cuandoDlv(f.espera, en)}`, `waiting until ${cuandoDlv(f.espera, en)}`)) : null,
       f.disputa ? (f.disputaCerrada ? E2("disputa cerrada", "dispute closed") : E2("disputa abierta con el proveedor", "dispute open with the provider")) : null, f.revisado ? E2(`reporte revisado: ${RA[f.revisado] ?? E2("cambió", "changed")}`, `report reviewed: ${RA[f.revisado] ?? E2("cambió", "changed")}`) : null].filter(Boolean).join(" · "),
     tag: A[f.estado] ?? f.estado, tone: f.estado === "consider" ? "action" : "danger", chev: true, onClick: () => router.push(`/admin/repartidores/${f.personaId}`),
-    acts: !puedeDecidir || f.suya ? undefined : f.estado === "consider"
+    acts: f.suya ? undefined : [...(!puedeDecidir ? [] : f.estado === "consider"
       ? [{ l: E2("Aprobar", "Approve"), v: "secondary", icon: "check", onClick: () => decidir(f, "approve") }, { l: E2("Decisión adversa", "Adverse decision"), v: "danger", icon: "lock", onClick: () => decidir(f, "adverse") }]
-      : [{ l: E2("Aprobar", "Approve"), v: "secondary", icon: "check", onClick: () => decidir(f, "approve") }, ...(f.disputaCerrada && f.esperaTermino ? [{ l: E2("Aviso final", "Final notice"), v: "danger", icon: "lock", onClick: () => decidir(f, "adverse_final") }] : [])] })) }
+      : [{ l: E2("Aprobar", "Approve"), v: "secondary", icon: "check", onClick: () => decidir(f, "approve") }, ...(f.disputaCerrada && f.esperaTermino ? [{ l: E2("Aviso final", "Final notice"), v: "danger", icon: "lock", onClick: () => decidir(f, "adverse_final") }] : [])]),
+      ...(puedeRetirar ? [{ l: E2("Retirar la verificación", "Withdraw the check"), v: "secondary", icon: "ban", onClick: () => retirar(f.id, f.persona) }] : [])] })) }
     : { type: "empty", icon: "check", t: E2("Nada por decidir", "Nothing to decide"), s: E2("Cuando una verificación vuelva con algo que revisar, llega aquí.", "When a check comes back with something to review, it arrives here.") });
   if (mas) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => router.push(`/admin/confianza/antecedentes?despues=${encodeURIComponent(mas)}`) }] });
   if (filas.some((f) => f.suya)) B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Las verificaciones tuyas, o de una cuenta que se juntó con la tuya, salen sin acciones: las decide otra persona del equipo.", "Checks that are yours, or from an account merged with yours, show without actions: another team member decides them.") });
