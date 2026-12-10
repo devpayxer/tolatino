@@ -104,37 +104,7 @@ export function puertaDetalle(c: Ctx): Sec {
   if (e.kind === "span") out.push({ type: "chips", k: E2("ESTÁS EN LA PUERTA DEL", "YOU ARE AT THE DOOR ON"), items: e.fechas.filter((x) => x.st === "scheduled" || x.st === "done").map((x, i) => ({ l: `${E2("Día", "Day")} ${i + 1} · ${diaCorto(x.dia, es)}`, v: x.id === P.fecha ? "selected" : "filter", onClick: () => c.det(`door:${e.id}@${x.id}.vivo`) })) });
   if (v.edad > 0) out.push({ type: "note", tone: "ink", icon: "shield", t: `${P.reglas.pideId ? E2(`Pide ID: ${v.edad}+.`, `Check ID: ${v.edad}+.`) : E2(`Evento ${v.edad}+.`, `${v.edad}+ event.`)} ${P.reglas.reentrada ? E2("Pueden salir y volver a entrar.", "Re-entry allowed.") : E2("Sin reentrada.", "No re-entry.")}` });
   out.push(...vivoAlerta(c, e, P), ...vivoCifras(c, e, P));
-  if (ui.pRes) { const z = ui.pRes as { t: string; tone: "ok" | "danger" }; out.push({ type: "note", tone: z.tone, icon: z.tone === "ok" ? "check" : "warning", t: z.t }); }
-  if (P.miSesion) {
-    out.push({ type: "acts", items: [{ l: tix ? E2("Escanear boleto", "Scan ticket") : v.entrada === "free" ? E2("Contar en la puerta", "Count at the door") : E2("Escanear o marcar llegada", "Scan or mark arrival"), v: "primary", icon: "grid", onClick: () => c.setUi({ puertaCam: P.miSesion }) },
-      { l: E2("Abrir en To’Latino Puerta", "Open in To’Latino Door"), v: "secondary", icon: "key", onClick: () => c.nav(`/puerta/s/${P.miSesion}`) }] });
-    // Buscar por nombre o código (entrada a mano con motivo; RSVP: llegó).
-    const q = (ui.pQ as string) ?? "", L = (ui.pL as FilaPuerta[] | null) ?? null, man = ui.pMan as { x: FilaPuerta; motivo: string } | undefined;
-    const buscar = async (s: string) => { c.setUi({ pQ: s }); if (s.trim().length < 2) { c.setUi({ pL: null }); return; } const z = await puertaBuscar(P.miSesion!, s.trim()).catch(() => null); if (z?.ok) c.setUi({ pL: (z as unknown as { filas: FilaPuerta[] }).filas }); };
-    const entrar = async (x: FilaPuerta, n: number, motivo?: string) => {
-      const id = uuid(), z = await mandar(x.kind === "rsvp" ? { sesion: P.miSesion, tipo: "rsvp", rsvp: x.id, id, at: Date.now(), n } : { sesion: P.miSesion, tipo: "boleto", boleto: x.id, motivo, id, at: Date.now(), n, previo: false });
-      if (!z.ok) { c.setUi({ pRes: { t: es ? z.msg.es : z.msg.en, tone: "danger" }, pMan: undefined }); return; }
-      const res = "v" in z ? z.v.res : (z as unknown as { res: keyof typeof RESULTADO }).res, R0 = RESULTADO[res], h = QUE_HACER[res];
-      c.setUi({ pMan: undefined, pRes: { t: R0.tono === "ok" ? E2(`VÁLIDO · ${x.nombre} entró${n > 1 ? ` (${n})` : ""}.`, `VALID · ${x.nombre} is in${n > 1 ? ` (${n})` : ""}.`) : `${bi(R0.t, es)} · ${x.nombre}${"v" in z && z.v.ya ? E2(` · entró por ${z.v.ya.puerta} a las ${z.v.ya.hora}`, ` · in through ${z.v.ya.puerta} at ${z.v.ya.hora}`) : ""}${h ? ` · ${bi(h, es)}` : ""}`, tone: R0.tono === "ok" ? "ok" : "danger" } });
-      void buscar(q); c.nav(`/panel/${c.d.id}/eventos?det=door:${e.id}@${P.fecha}`);
-    };
-    out.push({ type: "search", val: q, ph: E2("Buscar por nombre o código", "Search by name or code"), onChange: (s: string) => void buscar(s), onClear: () => c.setUi({ pQ: "", pL: null }) });
-    if (man) {
-      out.push({ type: "chips", k: E2(`${man.x.nombre.toUpperCase()} · ¿POR QUÉ ENTRA SIN ESCANEAR?`, `${man.x.nombre.toUpperCase()} · WHY NO SCAN?`), items: MOTIVOS_MANUAL.map((o) => ({ l: bi(o.l, es), v: man.motivo === bi(o.l, es) ? "selected" : "filter", onClick: () => c.setUi({ pMan: { ...man, motivo: bi(o.l, es) } }) })) });
-      out.push({ type: "acts", items: [{ l: E2("Dejar entrar", "Let in"), v: "primary", icon: "check", off: !man.motivo, onClick: () => void entrar(man.x, man.x.de - man.x.entraron, man.motivo) }, { l: E2("Cancelar", "Cancel"), v: "secondary", onClick: () => c.setUi({ pMan: undefined }) }] });
-    }
-    if (L) out.push(L.length ? { type: "rows", items: L.map((x): Fila => {
-      const quedan = x.de - x.entraron, vivo = ["valid", "used", "going", "attended", "expired"].includes(x.estado);
-      return { key: `${x.kind}${x.id}`, icon: x.kind === "rsvp" ? "users" : "ticket", t: x.nombre, s: [x.tipo, x.code, x.de > 1 ? E2(`entraron ${x.entraron} de ${x.de}`, `${x.entraron} of ${x.de} in`) : null].filter(Boolean).join(" · "), compact: true, chev: false, dim: !vivo,
-        tag: !vivo ? E2("NO ENTRA", "NO ENTRY") : quedan <= 0 ? E2("ADENTRO", "INSIDE") : E2("DEJAR ENTRAR", "LET IN"), tone: !vivo ? "danger" : quedan <= 0 ? "neutral" : "action",
-        onClick: vivo && quedan > 0 ? () => (x.kind === "rsvp" ? void entrar(x, quedan) : c.setUi({ pMan: { x, motivo: "" } })) : undefined };
-    }) } : { type: "empty", icon: "ticket", t: E2("No hay nadie con eso", "Nobody matches"), s: "" });
-  } else if (P.abrible) {
-    out.push({ type: "acts", items: [{ l: E2("Empezar a escanear", "Start scanning"), v: "primary", icon: "grid", off: c.pending, onClick: () => c.run(() => evtPuertaAbrir(c.d.id, P.fecha!, E2("Panel", "Panel")), E2("Modo puerta abierto.", "Door mode open.")) }] });
-  } else out.push({ type: "note", tone: "info", icon: "clock", t: E2(`El modo puerta se activa el día del evento: ${P.ventanaH} ${P.ventanaH === 1 ? "hora" : "horas"} antes de abrir las puertas y hasta ${P.ventanaH} ${P.ventanaH === 1 ? "hora" : "horas"} después de terminar.`, `Door mode turns on the day of the event: ${P.ventanaH} ${P.ventanaH === 1 ? "hour" : "hours"} before doors open until ${P.ventanaH} ${P.ventanaH === 1 ? "hour" : "hours"} after it ends.`) });
-  if (P.ultimos.length) out.push({ type: "rows", k: E2("ÚLTIMOS EN LA PUERTA", "LATEST AT THE DOOR"), items: P.ultimos.map((x): Fila => ({ key: x.id, icon: RESULTADO[x.res].tono === "bad" ? "warning" : "check", t: x.nombre,
-    s: lineaUltimo(x, es), m: x.hora, compact: true, chev: false,
-    ibg: RESULTADO[x.res].tono === "bad" ? "rgba(192,57,43,.1)" : "rgba(0,229,196,.18)", ifg: RESULTADO[x.res].tono === "bad" ? "var(--tl-danger)" : "var(--tl-open-text)" })) });
+  const esc: Bloque[] = [];
   // MONITOR EN VIVO: por portero y puerta, incidencias.
   out.push({ type: "group", k: E2("MONITOR EN VIVO", "LIVE MONITOR") });
   // 6h · Cada puerta es un teléfono: lo que subió sin conexión, los repetidos, el reloj y «Revocar este teléfono» (lo que no subió ya no entra).
@@ -149,7 +119,41 @@ export function puertaDetalle(c: Ctx): Sec {
     ] })) }
     : { type: "note", tone: "info", icon: "key", t: E2("Ninguna puerta abierta todavía.", "No door open yet.") });
   out.push(...vivoIncidencias(c, P), ...vivoMesas(c, e, P));
+  // 9a · Como en la maqueta: escanear y buscar van al final, junto a «Ver el historial» (el monitor sube; los últimos escaneos viven en el historial).
+  if (ui.pRes) { const z = ui.pRes as { t: string; tone: "ok" | "danger" }; esc.push({ type: "note", tone: z.tone, icon: z.tone === "ok" ? "check" : "warning", t: z.t }); }
+  if (P.miSesion) {
+    esc.push({ type: "acts", items: [{ l: tix ? E2("Escanear boleto", "Scan ticket") : v.entrada === "free" ? E2("Contar en la puerta", "Count at the door") : E2("Escanear o marcar llegada", "Scan or mark arrival"), v: "primary", icon: "grid", onClick: () => c.setUi({ puertaCam: P.miSesion }) },
+      { l: E2("Abrir en To’Latino Puerta", "Open in To’Latino Door"), v: "secondary", icon: "key", onClick: () => c.nav(`/puerta/s/${P.miSesion}`) }] });
+    // Buscar por nombre o código (entrada a mano con motivo; RSVP: llegó).
+    const q = (ui.pQ as string) ?? "", L = (ui.pL as FilaPuerta[] | null) ?? null, man = ui.pMan as { x: FilaPuerta; motivo: string } | undefined;
+    const buscar = async (s: string) => { c.setUi({ pQ: s }); if (s.trim().length < 2) { c.setUi({ pL: null }); return; } const z = await puertaBuscar(P.miSesion!, s.trim()).catch(() => null); if (z?.ok) c.setUi({ pL: (z as unknown as { filas: FilaPuerta[] }).filas }); };
+    const entrar = async (x: FilaPuerta, n: number, motivo?: string) => {
+      const id = uuid(), z = await mandar(x.kind === "rsvp" ? { sesion: P.miSesion, tipo: "rsvp", rsvp: x.id, id, at: Date.now(), n } : { sesion: P.miSesion, tipo: "boleto", boleto: x.id, motivo, id, at: Date.now(), n, previo: false });
+      if (!z.ok) { c.setUi({ pRes: { t: es ? z.msg.es : z.msg.en, tone: "danger" }, pMan: undefined }); return; }
+      const res = "v" in z ? z.v.res : (z as unknown as { res: keyof typeof RESULTADO }).res, R0 = RESULTADO[res], h = QUE_HACER[res];
+      c.setUi({ pMan: undefined, pRes: { t: R0.tono === "ok" ? E2(`VÁLIDO · ${x.nombre} entró${n > 1 ? ` (${n})` : ""}.`, `VALID · ${x.nombre} is in${n > 1 ? ` (${n})` : ""}.`) : `${bi(R0.t, es)} · ${x.nombre}${"v" in z && z.v.ya ? E2(` · entró por ${z.v.ya.puerta} a las ${z.v.ya.hora}`, ` · in through ${z.v.ya.puerta} at ${z.v.ya.hora}`) : ""}${h ? ` · ${bi(h, es)}` : ""}`, tone: R0.tono === "ok" ? "ok" : "danger" } });
+      void buscar(q); c.nav(`/panel/${c.d.id}/eventos?det=door:${e.id}@${P.fecha}`);
+    };
+    esc.push({ type: "search", val: q, ph: E2("Buscar por nombre o código", "Search by name or code"), onChange: (s: string) => void buscar(s), onClear: () => c.setUi({ pQ: "", pL: null }) });
+    if (man) {
+      esc.push({ type: "chips", k: E2(`${man.x.nombre.toUpperCase()} · ¿POR QUÉ ENTRA SIN ESCANEAR?`, `${man.x.nombre.toUpperCase()} · WHY NO SCAN?`), items: MOTIVOS_MANUAL.map((o) => ({ l: bi(o.l, es), v: man.motivo === bi(o.l, es) ? "selected" : "filter", onClick: () => c.setUi({ pMan: { ...man, motivo: bi(o.l, es) } }) })) });
+      esc.push({ type: "acts", items: [{ l: E2("Dejar entrar", "Let in"), v: "primary", icon: "check", off: !man.motivo, onClick: () => void entrar(man.x, man.x.de - man.x.entraron, man.motivo) }, { l: E2("Cancelar", "Cancel"), v: "secondary", onClick: () => c.setUi({ pMan: undefined }) }] });
+    }
+    if (L) esc.push(L.length ? { type: "rows", items: L.map((x): Fila => {
+      const quedan = x.de - x.entraron, vivo = ["valid", "used", "going", "attended", "expired"].includes(x.estado);
+      return { key: `${x.kind}${x.id}`, icon: x.kind === "rsvp" ? "users" : "ticket", t: x.nombre, s: [x.tipo, x.code, x.de > 1 ? E2(`entraron ${x.entraron} de ${x.de}`, `${x.entraron} of ${x.de} in`) : null].filter(Boolean).join(" · "), compact: true, chev: false, dim: !vivo,
+        tag: !vivo ? E2("NO ENTRA", "NO ENTRY") : quedan <= 0 ? E2("ADENTRO", "INSIDE") : E2("DEJAR ENTRAR", "LET IN"), tone: !vivo ? "danger" : quedan <= 0 ? "neutral" : "action",
+        onClick: vivo && quedan > 0 ? () => (x.kind === "rsvp" ? void entrar(x, quedan) : c.setUi({ pMan: { x, motivo: "" } })) : undefined };
+    }) } : { type: "empty", icon: "ticket", t: E2("No hay nadie con eso", "Nobody matches"), s: "" });
+  } else if (P.abrible) {
+    esc.push({ type: "acts", items: [{ l: E2("Empezar a escanear", "Start scanning"), v: "primary", icon: "grid", off: c.pending, onClick: () => c.run(() => evtPuertaAbrir(c.d.id, P.fecha!, E2("Panel", "Panel")), E2("Modo puerta abierto.", "Door mode open.")) }] });
+  } else esc.push({ type: "note", tone: "info", icon: "clock", t: E2(`El modo puerta se activa el día del evento: ${P.ventanaH} ${P.ventanaH === 1 ? "hora" : "horas"} antes de abrir las puertas y hasta ${P.ventanaH} ${P.ventanaH === 1 ? "hora" : "horas"} después de terminar.`, `Door mode turns on the day of the event: ${P.ventanaH} ${P.ventanaH === 1 ? "hour" : "hours"} before doors open until ${P.ventanaH} ${P.ventanaH === 1 ? "hour" : "hours"} after it ends.`) });
+  out.push(...esc);
   out.push({ type: "acts", items: [{ l: E2("Ver el historial", "See the history"), v: "secondary", icon: "clock", onClick: () => c.det(`door:${e.id}@${P.fecha}.historial`) }] });
+  // La maqueta no los tiene; evt6h lee ahí el «REPETIDO · sin conexión». Van al final, bajo el escaneo, para no empujar el monitor.
+  if (P.ultimos.length) out.push({ type: "rows", k: E2("ÚLTIMOS EN LA PUERTA", "LATEST AT THE DOOR"), items: P.ultimos.map((x): Fila => ({ key: x.id, icon: RESULTADO[x.res].tono === "bad" ? "warning" : "check", t: x.nombre,
+    s: lineaUltimo(x, es), m: x.hora, compact: true, chev: false,
+    ibg: RESULTADO[x.res].tono === "bad" ? "rgba(192,57,43,.1)" : "rgba(0,229,196,.18)", ifg: RESULTADO[x.res].tono === "bad" ? "var(--tl-danger)" : "var(--tl-open-text)" })) });
   return { blocks: out, ed: null };
 }
 
