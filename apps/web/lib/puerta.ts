@@ -36,7 +36,7 @@ export async function accesoPuerta(userId: string, sesion: string): Promise<CtxP
             (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
             to_char(d.doors_at at time zone ci.timezone, 'HH24:MI') as puertas, e.entry, e.kind, e.reentry as reentrada, e.min_age as edad, e.id_required as "pideId",
             e.door_count as contar, b.category_id = 'NEG-NOCHE' as noche, e.tables_cfg <> '[]'::jsonb as mesas, d.day_index as "dayIndex",
-            case when e.door_close_after_min is not null then to_char((d.starts_at + make_interval(mins => e.door_close_after_min)) at time zone ci.timezone, 'HH24:MI') end as cierre
+            to_char(puerta_cierre_at(d.id) at time zone ci.timezone, 'HH24:MI') as cierre
        from door_sessions s join event_dates d on d.id = s.event_date_id join events e on e.id = s.event_id join businesses b on b.id = s.business_id join cities ci on ci.id = s.city_id
       where s.id = $1::bigint and s.user_id = $2 and puerta_acceso(s.id, $2)`, [sesion, userId])).rows[0];
   return r ?? null;
@@ -118,7 +118,7 @@ export async function resumenFecha(fecha: string): Promise<Resumen> {
               + coalesce((select sum(v.party) from rsvps v where v.event_date_id = d.id and v.status in ('going', 'attended')), 0)::int as esperados,
             coalesce((select sum(c.rejected_n) from door_counts c where c.event_date_id = d.id), 0)::int as rechazados,
             coalesce((select sum(c.dup_n) from door_counts c where c.event_date_id = d.id), 0)::int as repetidos,
-            puerta_aforo(d.id) as aforo, cfg_int('puerta_aforo_alerta_pct') as alerta
+            puerta_aforo(d.id) as aforo, coalesce((select r.capacity_alert_pct from event_door_rules r where r.event_id = e.id)::int, cfg_int('puerta_aforo_alerta_pct')) as alerta
        from event_dates d join events e on e.id = d.event_id where d.id = $1::bigint`, [fecha])).rows[0];
   if (!r) return { adentro: 0, entraron: 0, esperados: 0, faltan: 0, rechazados: 0, repetidos: 0, aforo: 0, pct: 0, alerta: false, lleno: false, alertaPct: 90 };
   const pct = r.aforo > 0 ? Math.round((r.adentro * 100) / r.aforo) : 0;
