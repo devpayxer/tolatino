@@ -15399,22 +15399,32 @@ const guardianes = {
      alrevesMigracionesEscala. */
   configFijaEnLaBase() {
     const G = "configFijaEnLaBase", DM = "packages/db/migrations", CF = "apps/web/lib/config.ts";
-    const todo = readdirSync(DM).filter((y) => y.endsWith(".sql")).sort().map((y) => readFileSync(`${DM}/${y}`, "utf8")).join("\n");
+    // Revisión de E7: el SQL se compara normalizado (sin comentarios -- y /* */, minúsculas, espacios colapsados, sin «public.»): una mayúscula, un
+    // salto de línea o el esquema no lo esconden.
+    const norm = (t) => t.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/--[^\n]*/g, " ").toLowerCase().replace(/\bpublic\./g, "").replace(/\s+/g, " ");
+    const todo = readdirSync(DM).filter((y) => y.endsWith(".sql")).sort().map((y) => norm(readFileSync(`${DM}/${y}`, "utf8"))).join(" ");
     const ultima = (fn) => { const i = todo.lastIndexOf(`create or replace function ${fn}(`); return i < 0 ? "" : todo.slice(i, todo.indexOf("$$;", todo.indexOf("$$", i) + 2) + 3); };
     const pf = ultima("platform_config_fija"), kf = ultima("config_keys_fija"), mg = ultima("config_fija_por_migracion");
-    if (!/select coalesce\(current_setting\('tolatino\.config_fija', true\), ''\) = 'migracion'\s*\$\$;$/.test(mg)) falla(G, DM, 0, "config_fija_por_migracion: la salida es solo la marca «tolatino.config_fija = 'migracion'»");
+    if (!/select coalesce\(current_setting\('tolatino\.config_fija', true\), ''\) = 'migracion' \$\$;$/.test(mg)) falla(G, DM, 0, "config_fija_por_migracion: la salida es solo la marca «tolatino.config_fija = 'migracion'»");
     if (!/if not found or c\.editable or config_fija_por_migracion\(\) then return new; end if;/.test(pf) || !/raise exception 'config %: es fija/.test(pf))
       falla(G, DM, 0, "platform_config_fija: una clave con editable = false no se inserta ni se cambia (salvo la marca de una migración)");
-    if (!/if old\.editable or config_fija_por_migracion\(\) then/.test(kf) || !/if tg_op = 'DELETE' or new\.editable or new\.key <> old\.key or new\.def <> old\.def or new\.min <> old\.min or new\.max <> old\.max then\s*raise exception/.test(kf))
+    if (!/if old\.editable or config_fija_por_migracion\(\) then/.test(kf) || !/if tg_op = 'delete' or new\.editable or new\.key <> old\.key or new\.def <> old\.def or new\.min <> old\.min or new\.max <> old\.max then raise exception/.test(kf))
       falla(G, DM, 0, "config_keys_fija: una clave fija no se vuelve editable, no se quita ni cambia su valor de fábrica o sus límites fuera de una migración");
-    const tr = [...todo.matchAll(/create trigger (platform_config_fija|config_keys_fija) before ([a-z ]+?) on (platform_config|config_keys) for each row/g)].map((m) => `${m[1]}:${m[2]}:${m[3]}`);
-    if (!tr.includes("platform_config_fija:insert or update:platform_config") || !tr.includes("config_keys_fija:update or delete:config_keys")) falla(G, DM, 0, "los triggers platform_config_fija (insert or update) y config_keys_fija (update or delete) están puestos");
-    for (const nm of ["platform_config_fija", "config_keys_fija"]) {
-      const d = todo.lastIndexOf(`drop trigger if exists ${nm} `), c = todo.lastIndexOf(`create trigger ${nm} `);
+    const TRIG = { platform_config_fija: ["insert or update", "platform_config"], config_keys_fija: ["update or delete", "config_keys"] };
+    for (const [nm, [ev, tb]] of Object.entries(TRIG)) {
+      const c = todo.lastIndexOf(`create trigger ${nm} before ${ev} on ${tb} for each row execute function ${nm}()`);
+      if (c < 0) { falla(G, DM, 0, `los triggers platform_config_fija (insert or update) y config_keys_fija (update or delete) están puestos (falta ${nm})`); continue; }
+      const d = Math.max(...[...todo.matchAll(new RegExp(`drop trigger (?:if exists )?"?${nm}"? on`, "g"))].map((m) => m.index), -1);
       if (d > c) falla(G, DM, 0, `una migración quita el trigger ${nm} sin volver a ponerlo`);
     }
-    for (const f of archivos.filter((y) => /^(apps|packages\/ui|scripts|services)\//.test(y) && /\.(tsx?|mjs|cjs|js)$/.test(y)))
-      if (readFileSync(f, "utf8").includes("tolatino.config_fija")) falla(G, f, 0, "la app escribe la marca de migración de las claves fijas (tolatino.config_fija): solo una migración la pone");
+    // Apagar el trigger, cambiarle la función (alter function: dueño, security, search_path, rename) o quitarla, después de 0337.
+    const desde = todo.indexOf("create or replace function config_fija_por_migracion(");
+    const despues = desde < 0 ? "" : todo.slice(desde);
+    if (/alter table (?:only )?(?:if exists )?"?(platform_config|config_keys)"? [^;]*\bdisable trigger\b/.test(despues)) falla(G, DM, 0, "una migración apaga un trigger de platform_config / config_keys (disable trigger): las claves fijas dejarían de cumplirse");
+    if (/\b(alter|drop) function (?:if exists )?"?(platform_config_fija|config_keys_fija|config_fija_por_migracion)\b/.test(despues)) falla(G, DM, 0, "una migración cambia o quita (alter / drop function) una función de las claves fijas: se redefine con create or replace, con el mismo cuerpo que exige este guardián");
+    // La marca, solo en migraciones y pruebas: en ningún otro archivo del repo (app, scripts, infra, semillas, .sql y .sh incluidos).
+    for (const f of archivos.filter((y) => !/^(packages\/db\/migrations|pruebas)\//.test(y) && y !== "guardianes/run.mjs" && /\.(tsx?|jsx?|mjs|cjs|sql|sh|ya?ml|json|py)$/.test(y)))
+      if (/tolatino\.config_fija/i.test(readFileSync(f, "utf8"))) falla(G, f, 0, "escribe la marca de migración de las claves fijas (tolatino.config_fija): solo una migración (o una prueba) la pone");
     if (!/if \(!x\.editable\) return \{ ok: false, msg: `Todavía no se cambia aquí:/.test(readFileSync(CF, "utf8"))) falla(G, CF, 0, "cambiarConfig sigue diciendo en palabras que una clave fija no se cambia (la base la niega igual)");
   },
 
@@ -15424,15 +15434,16 @@ const guardianes = {
      (fase9-apertura.md §3.5). Uno nuevo va con pg_advisory_xact_lock dentro de una transacción; uno de la lista no crece. Al revés: alrevesMigracionesEscala. */
   candadoDeSesionCerrado() {
     const G = "candadoDeSesionCerrado", F9 = "docs/diseno/plan/fase9-apertura.md";
+    // Revisión de E7: sin importar mayúsculas, y también en las migraciones (una función plpgsql que toma un candado de sesión tiene el mismo problema).
     const LISTA = { "apps/web/lib/barrido.ts": 1, "apps/web/lib/suscripcion.ts": 1, "apps/web/lib/repartidor-ofertas.ts": 1, "apps/web/lib/pagos/stripe-avisos.ts": 1 };
     const vistos = new Set();
-    for (const f of archivos.filter((y) => /^(apps|packages|services|scripts)\//.test(y) && /\.(tsx?|mjs|cjs|js|sql)$/.test(y) && !/^packages\/db\/migrations\//.test(y))) {
-      const t = readFileSync(f, "utf8"), n = (t.match(/\bpg_(?:try_)?advisory_lock(?:_shared)?\s*\(/g) ?? []).length;
+    for (const f of archivos.filter((y) => /^(apps|packages|services|scripts)\//.test(y) && /\.(tsx?|mjs|cjs|js|sql)$/.test(y))) {
+      const t = readFileSync(f, "utf8").replace(/--[^\n]*/g, (m) => (f.endsWith(".sql") ? " " : m)), n = (t.match(/\bpg_(?:try_)?advisory_lock(?:_shared)?\s*\(/gi) ?? []).length;
       if (!n) continue;
       vistos.add(f);
       if (!(f in LISTA)) falla(G, f, 0, `usa un candado de sesión (pg_advisory_lock / pg_try_advisory_lock, ${n}): detrás de un pooler en modo transacción no protege nada; usa pg_advisory_xact_lock dentro de una transacción`);
       else if (LISTA[f] !== n) falla(G, f, 0, `cambió el número de candados de sesión (${LISTA[f]} → ${n}): uno nuevo va con pg_advisory_xact_lock; si se quitó, baja la lista`);
-      else if (!/\bpg_advisory_unlock(?:_shared)?\s*\(/.test(t)) falla(G, f, 0, "un candado de sesión sin su pg_advisory_unlock: queda puesto en la conexión");
+      else if (!/\bpg_advisory_unlock(?:_shared)?\s*\(/i.test(t)) falla(G, f, 0, "un candado de sesión sin su pg_advisory_unlock: queda puesto en la conexión");
     }
     for (const f of Object.keys(LISTA)) if (!vistos.has(f)) falla(G, f, 0, "ya no usa candado de sesión (o no existe): sale de la lista de candadoDeSesionCerrado");
     const f9 = readFileSync(F9, "utf8");

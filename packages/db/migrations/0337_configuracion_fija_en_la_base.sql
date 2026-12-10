@@ -6,6 +6,8 @@
 -- · config_keys_fija: una clave fija no deja de serlo, no se quita ni cambia su valor de fábrica o sus límites desde fuera de una migración.
 -- La salida es SOLO de una migración (o de una prueba que lo dice): «set local tolatino.config_fija = 'migracion'» dentro de su transacción. La app nunca
 -- lo escribe (guardián configFijaEnLaBase).
+-- Es una protección contra ERRORES (una escritura directa por descuido, un script de soporte, una prueba), no contra una intrusión: quien tenga
+-- acceso de escritura a la base como su dueño puede poner la marca o quitar el trigger. Contra eso protegen los permisos de la base y la auditoría.
 -- compatible: la app anterior ya no escribía claves fijas (cambiarConfig las niega antes); nada de lo que lee cambia.
 begin;
 set local lock_timeout = '5s';

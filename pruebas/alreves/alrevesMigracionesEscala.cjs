@@ -3,8 +3,10 @@
 //   migracionGrandeSinBloqueo · dentro de una transacción, sobre una tabla grande: un índice sin concurrently, una restricción validada, una columna
 //   nueva con references, un «set not null».
 //   configFijaEnLaBase · el trigger deja pasar una clave fija, deja quitarla o volverla editable, una migración lo quita, la app escribe la marca de
-//   migración, cambiarConfig deja de decirlo.
-//   candadoDeSesionCerrado · un candado de sesión nuevo, uno más en un archivo de la lista, uno sin su unlock, el plan deja de decir «modo sesión».
+//   migración, cambiarConfig deja de decirlo; (revisión) con mayúsculas, esquema o comentarios, «disable trigger», «alter/drop function», la marca en un
+//   .sh o una semilla .sql.
+//   candadoDeSesionCerrado · un candado de sesión nuevo (también en mayúsculas o en una función de una migración), uno más en un archivo de la lista,
+//   uno sin su unlock, el plan deja de decir «modo sesión».
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
@@ -25,8 +27,19 @@ const casos = [
   ['configFijaEnLaBase', CFG, 'create trigger config_keys_fija before update or delete on', 'create trigger config_keys_fija before update on', 'los triggers platform_config_fija'],
   ['configFijaEnLaBase', CFG, "select coalesce(current_setting('tolatino.config_fija', true), '') = 'migracion'", "select true", 'la salida es solo la marca'],
   ['configFijaEnLaBase', NUEVA, null, TX('drop trigger if exists platform_config_fija on platform_config;'), 'quita el trigger platform_config_fija sin volver a ponerlo'],
-  ['configFijaEnLaBase', CF, '/* La única escritura de un valor del catálogo.', "/* set_config('tolatino.config_fija', 'migracion', true): la única escritura de un valor del catálogo.", 'la app escribe la marca de migración'],
+  ['configFijaEnLaBase', CF, '/* La única escritura de un valor del catálogo.', "/* set_config('tolatino.config_fija', 'migracion', true): la única escritura de un valor del catálogo.", 'escribe la marca de migración de las claves fijas'],
   ['configFijaEnLaBase', CF, '    if (!x.editable) return { ok: false, msg: `Todavía', '    if (x.editable === null) return { ok: false, msg: `Todavía', 'cambiarConfig sigue diciendo'],
+  // Revisión de E7: mayúsculas, esquema, comentarios y las otras formas de apagarlo no lo esconden; la marca fuera de la app también cuenta.
+  ['configFijaEnLaBase', NUEVA, null, TX('DROP TRIGGER IF EXISTS Platform_Config_Fija ON public.platform_config;'), 'quita el trigger platform_config_fija sin volver a ponerlo'],
+  ['configFijaEnLaBase', NUEVA, null, TX('alter table public.platform_config\n  disable trigger platform_config_fija;'), 'apaga un trigger de platform_config'],
+  ['configFijaEnLaBase', NUEVA, null, TX('alter table config_keys disable trigger all;'), 'apaga un trigger de platform_config'],
+  ['configFijaEnLaBase', NUEVA, null, TX('ALTER FUNCTION public.config_fija_por_migracion() OWNER TO tolatino;'), 'cambia o quita (alter / drop function)'],
+  ['configFijaEnLaBase', NUEVA, null, TX('drop function if exists config_keys_fija() cascade;'), 'cambia o quita (alter / drop function)'],
+  ['configFijaEnLaBase', CFG, 'if not found or c.editable or config_fija_por_migracion() then return new; end if;', 'if true then return new; end if;\n  -- if not found or c.editable or config_fija_por_migracion() then return new; end if;', 'platform_config_fija: una clave con editable = false'],
+  ['configFijaEnLaBase', 'scripts/zz-alreves-marca.sh', null, "#!/bin/bash\npsql -c \"set tolatino.config_fija = 'migracion'\" -c \"update platform_config set value = '1'\"\n", 'escribe la marca de migración'],
+  ['configFijaEnLaBase', 'packages/db/seeds/zz_alreves_marca.sql', null, "SET LOCAL TOLATINO.CONFIG_FIJA = 'migracion';\n", 'escribe la marca de migración'],
+  ['candadoDeSesionCerrado', ZZ, null, "export const tomar = (c: { query: (q: string) => unknown }) => c.query(`SELECT PG_TRY_ADVISORY_LOCK(42)`);\n", 'usa un candado de sesión'],
+  ['candadoDeSesionCerrado', NUEVA, null, TX("create or replace function alreves_candado() returns void language plpgsql as $$ begin perform Pg_Advisory_Lock(hashtext('x')); end $$;"), 'usa un candado de sesión'],
   ['candadoDeSesionCerrado', ZZ, null, "export const tomar = (c: { query: (q: string) => unknown }) => c.query(`select pg_try_advisory_lock(42)`);\n", 'usa un candado de sesión'],
   ['candadoDeSesionCerrado', 'apps/web/lib/suscripcion.ts', "pg_advisory_unlock(hashtext('sub:'", "pg_advisory_lock(hashtext('sub:'", 'cambió el número de candados de sesión (1 → 2)'],
   ['candadoDeSesionCerrado', 'apps/web/lib/barrido.ts', 'select pg_advisory_unlock($1)', 'select 1', 'un candado de sesión sin su pg_advisory_unlock'],
