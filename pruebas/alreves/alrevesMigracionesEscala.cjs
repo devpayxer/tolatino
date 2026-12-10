@@ -1,5 +1,8 @@
 // Prueba al revés de E7 (10 dic): migraciones a escala y candados. Cada caso rompe a propósito una migración, migrar.sh, su prueba, la app o el plan, y
 // el guardián tiene que fallar con SU mensaje (el texto de cada caso); después se restaura y los guardianes quedan limpios:
+//   migracionConTransaccion · el archivo «sin transacción» de un índice concurrente con dos órdenes, sin sus topes, sin «if not exists», antes de la
+//   0335; migrar.sh deja de quitar lo que queda a medias o de comprobar que el índice quedó válido; migrar.test.sh pierde sus casos.
+//   migracionConTope · un archivo sin transacción sobre una tabla grande sin «set lock_timeout» / «set statement_timeout».
 //   migracionGrandeSinBloqueo · dentro de una transacción, sobre una tabla grande: un índice sin concurrently, una restricción validada, una columna
 //   nueva con references, un «set not null».
 //   configFijaEnLaBase · el trigger deja pasar una clave fija, deja quitarla o volverla editable, una migración lo quita, la app escribe la marca de
@@ -10,12 +13,31 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
-const F9 = 'docs/diseno/plan/fase9-apertura.md';
-const NUEVA = 'packages/db/migrations/0999_alreves_escala.sql';
+const M = 'packages/db/migrar.sh', MT = 'pruebas/infra/migrar.test.sh', F9 = 'docs/diseno/plan/fase9-apertura.md';
+const NUEVA = 'packages/db/migrations/0999_alreves_escala.sql', VIEJA = 'packages/db/migrations/0300_alreves_escala.sql';
 const CFG = 'packages/db/migrations/0337_configuracion_fija_en_la_base.sql', CF = 'apps/web/lib/config.ts';
 const ZZ = 'apps/web/lib/zz-alreves-candado.ts';
+const MARCA = '-- migrar: sin transaccion, indice concurrente\n';
+const TOPES = "set lock_timeout = '5s';\nset statement_timeout = '5min';\n";
 const TX = (q) => `begin;\nset local lock_timeout = '5s';\nset local statement_timeout = '1min';\n${q}\ncommit;\n`;
 const casos = [
+  ['migracionConTransaccion', NUEVA, null, `${MARCA}${TOPES}create index concurrently if not exists alreves_i on cities (id);\nupdate cities set id = id where false;\n`, 'trae UNA sola orden'],
+  ['migracionConTransaccion', NUEVA, null, `${MARCA}${TOPES}create index concurrently if not exists alreves_i on cities (id);\ncreate index concurrently if not exists alreves_j on cities (id);\n`, 'trae UNA sola orden'],
+  ['migracionConTransaccion', NUEVA, null, `${MARCA}create index concurrently if not exists alreves_i on cities (id);\n`, 'empieza con «set lock_timeout = …;» y «set statement_timeout = …;»'],
+  ['migracionConTransaccion', NUEVA, null, `${MARCA}${TOPES}create index concurrently alreves_i on cities (id);\n`, 'trae UNA sola orden'],
+  ['migracionConTransaccion', NUEVA, null, `${MARCA}${TOPES}\\! touch /tmp/alreves\ncreate index concurrently if not exists alreves_i on cities (id);\n`, 'no lleva ningún «\\»'],
+  ['migracionConTransaccion', M, "    case \"$orden\" in create\\ *) crea=1 ;; esac\n", "    grep -qi create \"$f\" && crea=1\n", 'migrar.sh aplica el archivo sin transacción'],
+  ['migracionConTransaccion', M, 'if ! psql -v tl_m_nombre="$n" <<< "delete from $tabla where name = :\'tl_m_nombre\';" >/dev/null; then', 'if ! psql -v tl_m_nombre="$n" <<< "delete from $tabla where name = :\'tl_m_nombre\';" >/dev/null || true; then', 'migrar.sh aplica el archivo sin transacción'],
+  ['migracionConTransaccion', VIEJA, null, `${MARCA}${TOPES}create index concurrently if not exists alreves_i on cities (id);\n`, 'solo desde la 0335'],
+  ['migracionConTransaccion', M, '    if quitar_a_medias "$ix"; then echo "[migrar] $n: el índice $ix había quedado', '    if false; then echo "[migrar] $n: el índice $ix había quedado', 'migrar.sh aplica el archivo sin transacción'],
+  ['migracionConTransaccion', M, '    if [ -n "$ix" ] && a_medias "$ix"; then\n      echo "ERROR:', '    if false; then\n      echo "ERROR:', 'migrar.sh aplica el archivo sin transacción'],
+  ['migracionConTransaccion', M, '    if [ -n "$ix" ] && quitar_a_medias "$ix"; then echo "[migrar] $n: se quitó', '    if false; then echo "[migrar] $n: se quitó', 'migrar.sh aplica el archivo sin transacción'],
+  ['migracionConTransaccion', M, 'x.indisvalid and x.indisready;")" != "$crea" ]; then', 'x.indisready;")" = "x" ]; then', 'migrar.sh aplica el archivo sin transacción'],
+  ['migracionConTransaccion', M, '&& { en_transaccion "$f" || [ -n "$ix" ]; } && [ "$intento"', '&& en_transaccion "$f" && [ "$intento"', 'migrar.sh aplica el archivo sin transacción'],
+  ['migracionConTransaccion', MT, 'ok "falla (un unique con repetidos)', 'echo "falla (un unique con repetidos)', 'migrar.test.sh prueba contra Postgres 16 el índice concurrente'],
+  ['migracionConTransaccion', MT, 'ok "la app escribe en la tabla (30 s)', 'echo "la app escribe en la tabla (30 s)', 'migrar.test.sh prueba contra Postgres 16 el índice concurrente'],
+  ['migracionConTope', NUEVA, null, `${MARCA}create index concurrently if not exists alreves_i on media (id);\n`, 'toca la tabla grande «media»'],
+  ['migracionConTope', NUEVA, null, `${MARCA}set local lock_timeout = '5s';\nset local statement_timeout = '5min';\ncreate index concurrently if not exists alreves_i on media (id);\n`, 'toca la tabla grande «media»'],
   ['migracionGrandeSinBloqueo', NUEVA, null, TX('create index if not exists alreves_i on ticket_scans (id);'), 'un índice sobre la tabla grande «ticket_scans»'],
   ['migracionGrandeSinBloqueo', NUEVA, null, TX('create unique index alreves_i on notifications (id);'), 'un índice sobre la tabla grande «notifications»'],
   ['migracionGrandeSinBloqueo', NUEVA, null, TX("alter table media add constraint alreves_c check (id is not null);"), 'una restricción validada recorre la tabla grande'],

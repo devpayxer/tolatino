@@ -368,18 +368,22 @@ cuentas que crean las pruebas (LAUNCH L1239, L1265): se crean en la semilla mism
   app, falla en segundos **sin aplicar nada** en vez de dejar la app esperando detrás de su candado; `migrar.sh` la reintenta (3 veces, cada 20 s) y,
   si sigue ocupada, se detiene y lo dice (`lock_timeout`, con el archivo) en el registro del despliegue y en el incidente; un `statement_timeout` no se
   reintenta. Un índice sin `concurrently` deja las escrituras de su tabla esperando lo que tarde en construirse, como mucho su `statement_timeout`:
-  por eso, desde la 0335, un índice nuevo en una tabla grande no va dentro de la transacción (siguiente punto). **Las tablas grandes** (la lista del guardián manda): las que la carga de 1M (`scripts/carga`) llena con medio millón de filas
+  por eso, desde la 0335, en una tabla grande no se construye dentro de la transacción (siguiente punto). **Las tablas grandes** (la lista del guardián manda): las que la carga de 1M (`scripts/carga`) llena con medio millón de filas
   o más — `users`, `com_posts`, `com_comments`, `com_votes`, `follows`, `dm_threads`, `dm_messages`, `compa_conversations`, `compa_messages`,
   `notifications`, `app_events` (y sus particiones por mes), `event_dates`, `tickets`, `geo_names`, `geo_streets`, `geo_points` —; las dos medidas con
   2 M de filas en LAUNCH — `media`, `contact_taps` —; y los libros que crecen con cada pedido, cobro o acción — `operations`, `payments`,
   `audit_entries`.
 - **Índices y restricciones sobre tablas grandes, sin frenar escrituras (10 dic, E7; guardián `migracionGrandeSinBloqueo`, desde la 0335):** en una
-  migración con transacción, sobre una tabla grande (la lista de arriba más `ticket_scans`, `shipments` y `delivery_legs`) no va `create index`, ni
-  `add constraint` validado (check, llave, unique, primary key, exclude), ni una columna nueva con references / unique / check, ni `set not null` o
-  cambio de tipo. (1) Una restricción entra `not valid` (se exige a lo que se escribe, sin recorrer la tabla) y se valida en una migración posterior
-  con `alter table … validate constraint …`, que recorre la tabla sin frenar lecturas ni escrituras (0335 validó así las que quedaban). (2) **Un
-  índice nuevo sobre una tabla grande (y con él un unique o primary key) queda prohibido** mientras el fundador no apruebe la vía fuera de transacción
-  (`create index concurrently` en su propio archivo, opción 1 de `docs/REVISION.md`, 26 nov): es lo más estricto y se afloja solo con su OK. Las
+  migración con transacción, sobre una tabla grande (la lista de arriba más `ticket_scans`, `shipments` y `delivery_legs`) no va `create index` sin
+  `concurrently`, ni `add constraint` validado (check, llave, unique, primary key, exclude), ni una columna nueva con references / unique / check, ni
+  `set not null` o cambio de tipo. En su lugar: (1) el índice va en **su propio archivo sin transacción**: primera línea
+  `-- migrar: sin transaccion, indice concurrente`, después `set lock_timeout = '5s';`, `set statement_timeout = '5min';` y UNA orden
+  `create [unique] index concurrently if not exists <nombre> on <tabla> (…);` (o `drop index concurrently if exists <nombre>;`); `migrar.sh` lo aplica
+  fuera de begin/commit, quita con `drop index concurrently` lo que haya quedado a medias (no válido) antes, si falla y en la vuelta siguiente, lo
+  reintenta con `lock_timeout` como las demás y, al terminar, comprueba que el índice existe y es válido antes de darlo por anotado (forma cerrada:
+  `migracionConTransaccion`; prueba contra Postgres 16: `migrar.test.sh`). (2) Una restricción entra `not valid` (se exige a lo que se escribe, sin
+  recorrer la tabla) y se valida en una migración posterior con `alter table … validate constraint …`, que recorre la tabla sin frenar lecturas ni
+  escrituras (0335 validó así las que quedaban). (3) Un unique o primary key: su índice concurrente y después `add constraint … using index`. Las
   migraciones hasta la 0320 que crearon índices sobre `ticket_scans` (0319) o `shipments` / `delivery_legs` (0309) dentro de su transacción no
   cambian: en el sandbox ya están aplicadas y en producción corren sobre tablas vacías (decisión I: producción nace vacía).
 - **Candados de sesión y el pooler (10 dic, E7; guardián `candadoDeSesionCerrado`):** un `pg_advisory_lock` / `pg_try_advisory_lock` (de sesión) queda en

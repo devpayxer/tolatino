@@ -79,6 +79,9 @@ const sqlSinCuerpos = (t) => {
 const TABLAS_GRANDES = ["users", "com_posts", "com_comments", "com_votes", "follows", "dm_threads", "dm_messages", "compa_conversations", "compa_messages", "notifications",
   "app_events", "event_dates", "tickets", "geo_names", "geo_streets", "geo_points", "media", "contact_taps", "operations", "payments", "audit_entries"];
 const tablaGrande = (t) => TABLAS_GRANDES.includes(t) || /^app_events_\d{4}_\d{2}$/.test(t);
+// 10 dic (E7) · Una migración «sin transacción» (migrar.sh): su primera línea es esta marca y trae UNA sola orden create/drop index concurrently.
+const MARCA_CONCURRENTE = "-- migrar: sin transaccion, indice concurrente";
+const esConcurrente = (t) => (t.split("\n").find((l) => l.trim()) ?? "").replace(/\r$/, "") === MARCA_CONCURRENTE;
 // 26 nov · cadenaConLlave (familia «elegir idioma por índice»): las tablas de pares ES/EN que aún se eligen con [es ? 0 : 1] sin pasar por E2. Un trinquete: solo baja. Ver LAUNCH.
 const PENDIENTES_IDIOMA_IDX = new Set([]);
 // 26 nov (2) · Lo que la config de «Publica tu negocio» (lib/onb/datos.ts, GENERADO) saca con E2(x[0], x[1]) ya no se lista aquí: portar-onboarding.mjs emite
@@ -14713,10 +14716,35 @@ const guardianes = {
       const l = t.split("\n").map((y) => y.replace(/--.*$/, "").trim()).filter(Boolean);
       const con = /^begin;$/i.test(l[0] ?? "") && /^commit;$/i.test(l[l.length - 1] ?? "");
       if (VIEJAS.has(x)) { if (con) falla(G, f, 0, "ya trae su transacción: sale de la lista de las viejas sin begin/commit"); continue; }
+      /* 10 dic (E7) · La única excepción, desde la 0335: el archivo «sin transacción» de UN índice concurrente (migrar.sh lo aplica fuera de begin/commit,
+         quita lo que quede a medias y comprueba que quedó válido). Su forma es cerrada: la marca en la primera línea, «set lock_timeout», «set
+         statement_timeout» y UNA orden «create [unique] index concurrently if not exists <nombre> on <tabla> …» o «drop index concurrently if exists
+         <nombre>» (idempotente: un corte entre la orden y su anotación se rehace solo). Nada más: un update, un alter o dos índices en el mismo archivo
+         quedarían medio aplicados. Al revés: alrevesMigracionesEscala. */
+      if (esConcurrente(readFileSync(f, "utf8"))) {
+        if (Number(x.slice(0, 4)) < 335) { falla(G, f, 0, "un archivo «sin transacción» (índice concurrente) solo desde la 0335"); continue; }
+        // Revisión de E7: psql corre el archivo tal cual; un «\» (metacomando de psql: \!, \i, \c, \set…) correría fuera de toda regla.
+        if (readFileSync(f, "utf8").includes("\\")) falla(G, f, 0, "un archivo sin transacción no lleva ningún «\\» (un metacomando de psql correría fuera de la forma cerrada)");
+        const o = t.replace(/--.*$/gm, "").split(";").map((y) => y.replace(/\s+/g, " ").trim()).filter(Boolean);
+        const ord = o.filter((y) => !/^set (lock_timeout|statement_timeout) (=|to) '?\d+\s*[a-z]*'?$/i.test(y));
+        if (o.length - ord.length !== 2 || !/^set lock_timeout\b/i.test(o[0] ?? "") || !/^set statement_timeout\b/i.test(o[1] ?? "")) falla(G, f, 0, "un archivo sin transacción empieza con «set lock_timeout = …;» y «set statement_timeout = …;» (una vez cada uno) antes de su orden");
+        if (ord.length !== 1 || !/^(create (unique )?index concurrently if not exists [a-z_][a-z0-9_]* on (public\.)?[a-z_][a-z0-9_]* (using [a-z]+ ?)?\(.*|drop index concurrently if exists [a-z_][a-z0-9_]*)$/i.test(ord[0] ?? ""))
+          falla(G, f, 0, "un archivo sin transacción trae UNA sola orden: «create [unique] index concurrently if not exists <nombre> on <tabla> …» o «drop index concurrently if exists <nombre>» (nada más: lo demás quedaría medio aplicado)");
+        continue;
+      }
       if (!con) falla(G, f, 0, "una migración nueva empieza con «begin;» y termina con «commit;» (si falla a mitad se deshace entera; sin eso queda medio aplicada y sin anotar)");
       if (/\b(create|drop)\s+(unique\s+)?index\s+concurrently\b|\breindex\b[^;]*\bconcurrently\b/i.test(t.replace(/--.*$/gm, ""))) falla(G, f, 0, "«index concurrently» no puede ir dentro de begin/commit: el índice va sin concurrently (o en su propia migración, fuera de la lista)");
     }
     const m = readFileSync(M, "utf8");
+    // 10 dic (E7) · migrar.sh reconoce la marca y, para ese archivo, quita lo que quede a medias, reintenta con lock_timeout y comprueba que quedó válido.
+    const mc = m.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+    if (!mc.includes(`MARCA_CONCURRENTE='${MARCA_CONCURRENTE}'`) || !/\n  if sin_transaccion "\$f"; then\n    local norm orden; norm=\$\(normalizado "\$f"\)\n    orden=\$\(grep -oE '[^']*' <<< "\$norm" \| head -1 \|\| true\)\n    ix=\$\{orden##\* \}\n/.test(mc) || !/\n    case "\$orden" in create\\ \*\) crea=1 ;; esac\n/.test(mc)
+      || !/if ! psql -v tl_m_nombre="\$n" <<< "delete from \$tabla where name = :'tl_m_nombre';" >\/dev\/null; then/.test(mc) || !/if \[ -n "\$ix" \] && quitar_a_medias "\$ix"; then/.test(mc) || !/\n    if quitar_a_medias "\$ix"; then echo "\[migrar\] \$n: el índice \$ix había quedado a medias/.test(mc)
+      || !/\n    if \[ -n "\$ix" \] && a_medias "\$ix"; then\n      echo "ERROR:  canceling statement due to lock timeout/.test(mc)
+      || !/x\.indisvalid and x\.indisready;"\)" != "\$crea" \]; then/.test(mc) || !/\{ en_transaccion "\$f" \|\| \[ -n "\$ix" \]; \} && \[ "\$intento" -lt "\$INTENTOS" \]/.test(mc))
+      falla(G, M, 0, "migrar.sh aplica el archivo sin transacción de un índice concurrente quitando antes y después lo que quede a medias, lo reintenta con lock_timeout y comprueba que el índice quedó válido (o quitado) antes de darlo por anotado");
+    if (!/ok "falla \(un unique con repetidos\)/.test(readFileSync("pruebas/infra/migrar.test.sh", "utf8")) || !/ok "la app escribe en la tabla \(30 s\)/.test(readFileSync("pruebas/infra/migrar.test.sh", "utf8")))
+      falla(G, "pruebas/infra/migrar.test.sh", 0, "migrar.test.sh prueba contra Postgres 16 el índice concurrente: lo que queda a medias se quita, y la app escribiendo (lock_timeout) no lo deja anotado");
     if (/los \.sql traen begin\/commit/.test(m) || !m.includes(`SALVO ${VIEJAS.size} viejas que no lo traen`)) falla(G, M, 0, `el encabezado de migrar.sh dice la verdad: cada migración trae su begin/commit SALVO ${VIEJAS.size} viejas que no lo traen`);
   },
 
@@ -15338,7 +15366,9 @@ const guardianes = {
     ];
     const ms = (n, u) => Number(n) * ({ "": 1, ms: 1, s: 1000, min: 60000, h: 3600000, d: 86400000 }[u.toLowerCase()] ?? NaN);
     for (const x of readdirSync(DM).filter((y) => /^\d{4}_.*\.sql$/.test(y) && Number(y.slice(0, 4)) > ULTIMA).sort()) {
-      const f = `${DM}/${x}`, t = sqlSinCuerpos(readFileSync(f, "utf8").replace(/--.*$/gm, ""));
+      const f = `${DM}/${x}`, crudo = readFileSync(f, "utf8"), t = sqlSinCuerpos(crudo.replace(/--.*$/gm, ""));
+      // 10 dic (E7) · Un archivo «sin transacción» (índice concurrente) no tiene begin: sus topes son «set» de sesión (set local no valdría), mismos rangos.
+      const conc = esConcurrente(crudo), LOC = conc ? "" : "local\\s+";
       let primera = null;
       for (const re of PAT) for (const m of t.matchAll(re)) if (grande(m[1].toLowerCase()) && (!primera || m.index < primera.i)) primera = { i: m.index, tabla: m[1].toLowerCase(), orden: m[0].replace(/\s+/g, " ").slice(0, 60) };
       /* 6 dic (9w-12p1, revisión de Opus): «references <grande>» en un alter table / add column / add constraint también toma candado sobre la tabla referida
@@ -15346,16 +15376,16 @@ const guardianes = {
       for (const m of t.matchAll(/\breferences\s+(?:public\.)?([a-z_][a-z0-9_]*)/gi)) if (grande(m[1].toLowerCase()) && (!primera || m.index < primera.i)) primera = { i: m.index, tabla: m[1].toLowerCase(), orden: m[0].replace(/\s+/g, " ").slice(0, 60) };
       if (!primera) continue;
       const donde = `toca la tabla grande «${primera.tabla}» («${primera.orden}…»)`;
-      const lt = /\bset\s+local\s+lock_timeout\s*(?:=|\bto\b)\s*'?\s*(\d+)\s*([a-z]*)\s*'?/i.exec(t), st = /\bset\s+local\s+statement_timeout\s*(?:=|\bto\b)\s*'?\s*(\d+)\s*([a-z]*)\s*'?/i.exec(t);
+      const lt = new RegExp(`\\bset\\s+${LOC}lock_timeout\\s*(?:=|\\bto\\b)\\s*'?\\s*(\\d+)\\s*([a-z]*)\\s*'?`, "i").exec(t), st = new RegExp(`\\bset\\s+${LOC}statement_timeout\\s*(?:=|\\bto\\b)\\s*'?\\s*(\\d+)\\s*([a-z]*)\\s*'?`, "i").exec(t);
       if (!lt || !st) { falla(G, f, 0, `${donde}: lleva «set local lock_timeout = '5s'» y «set local statement_timeout = '1min'» al empezar (si choca con las escrituras de la app, falla rápido sin aplicar nada y el despliegue lo dice, en vez de dejar la app esperando detrás)${lt ? "; falta statement_timeout" : st ? "; falta lock_timeout" : ""}`); continue; }
       const vl = ms(lt[1], lt[2]), vs = ms(st[1], st[2]);
       if (!(vl >= 1 && vl <= 10000)) falla(G, f, 0, `${donde}: lock_timeout de ${lt[1]}${lt[2]} no es razonable (de 1 ms a 10 s; 0 lo apaga)`);
       if (!(vs >= 1 && vs <= 300000)) falla(G, f, 0, `${donde}: statement_timeout de ${st[1]}${st[2]} no es razonable (de 1 ms a 5 min: un índice deja las escrituras esperando hasta ese tope)`);
-      const iB = t.search(/\bbegin\s*;/i);
+      const iB = conc ? 0 : t.search(/\bbegin\s*;/i);
       if (iB < 0 || lt.index < iB || st.index < iB || lt.index > primera.i || st.index > primera.i) falla(G, f, 0, `${donde}: los dos «set local» van después de «begin;» (fuera de una transacción no valen) y antes de la primera orden que la toca`);
     }
     const m = readFileSync(M, "utf8").split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
-    if (!/grep -q 'canceling statement due to lock timeout' "\$err" && en_transaccion "\$f" && \[ "\$intento" -lt "\$INTENTOS" \]; then/.test(m) || !/sleep "\$PAUSA"; continue/.test(m) || !/canceling statement due to statement timeout/.test(m) || !/> "\$MIGRAR_MOTIVO"/.test(m))
+    if (!/grep -q 'canceling statement due to lock timeout' "\$err" && \{ en_transaccion "\$f" \|\| \[ -n "\$ix" \]; \} && \[ "\$intento" -lt "\$INTENTOS" \]; then/.test(m) || !/sleep "\$PAUSA"; continue/.test(m) || !/canceling statement due to statement timeout/.test(m) || !/> "\$MIGRAR_MOTIVO"/.test(m))
       falla(G, M, 0, "migrar.sh reintenta una migración que chocó con la app (lock_timeout; solo si es una transacción), no reintenta un statement_timeout y deja el motivo en MIGRAR_MOTIVO");
     const p = existsSync(P) ? readFileSync(P, "utf8") : "";
     if (!/ocupar 30;[^\n]*MIGRAR_INTENTOS=2/.test(p) || !/pasa su statement_timeout/.test(p)) falla(G, P, 0, "migrar.test.sh prueba contra Postgres 16 una tabla ocupada (falla rápido, reintenta, lo dice) y un statement_timeout");
@@ -15365,9 +15395,9 @@ const guardianes = {
 
   /* 10 dic (E7) · migracionGrandeSinBloqueo (la clase de LAUNCH 6295, 6284, 6296 y 3319): desde la 0335, una migración CON transacción no construye
      nada que recorra una tabla grande bajo su candado: (1) «create [unique] index» sin concurrently sobre ella (deja sus escrituras esperando lo que
-     tarde; mientras el fundador no apruebe la vía fuera de transacción, un índice nuevo sobre una tabla grande queda PROHIBIDO); (2) «add constraint» check / foreign key / unique /
+     tarde; va en su propio archivo sin transacción con «create index concurrently», ver migrar.sh); (2) «add constraint» check / foreign key / unique /
      primary key / exclude validado (va «not valid» y se valida en otra migración con «validate constraint», que no frena escrituras; un unique o primary
-     key sobre una tabla grande espera esa misma vía); (3) una columna nueva con references / unique / primary key / check dentro;
+     key, con su índice concurrente y «add constraint … using index»); (3) una columna nueva con references / unique / primary key / check dentro;
      (4) «alter column … set not null» o «… type» (recorre o reescribe la tabla entera con el candado exclusivo). Las tablas: las grandes de
      migracionConTope más las que crecen con cada escaneo o envío (ticket_scans, shipments, delivery_legs). Lo armado con «execute format(…)» no se ve
      aquí (como en migracionConTope): se revisa a mano. Al revés: alrevesMigracionesEscala. */
@@ -15377,16 +15407,17 @@ const guardianes = {
     const partes = (q) => { const r = []; let n = 0, a = ""; for (const ch of q) { if (ch === "(") n++; if (ch === ")") n--; if (ch === "," && n === 0) { r.push(a); a = ""; } else a += ch; } r.push(a); return r.map((y) => y.trim()); };
     for (const x of readdirSync(DM).filter((y) => /^\d{4}_.*\.sql$/.test(y) && Number(y.slice(0, 4)) > ULTIMA).sort()) {
       const f = `${DM}/${x}`, crudo = readFileSync(f, "utf8");
+      if (esConcurrente(crudo)) continue;   // su forma la cierra migracionConTransaccion
       const t = sqlSinCuerpos(crudo.replace(/--.*$/gm, ""));
       for (const st of t.split(";").map((y) => y.replace(/\s+/g, " ").trim()).filter(Boolean)) {
         const ci = /\bcreate (?:unique )?index (?!concurrently\b)(?:if not exists )?(?:[a-z_][a-z0-9_]* )?on (?:only )?(?:public\.)?([a-z_][a-z0-9_]*)/i.exec(st);
-        if (ci && grande(ci[1].toLowerCase())) falla(G, f, 0, `«${st.slice(0, 70)}…»: un índice sobre la tabla grande «${ci[1]}» no se construye dentro de la transacción (deja sus escrituras esperando); la vía fuera de transacción («create index concurrently») espera la decisión del fundador: hasta entonces no va`);
+        if (ci && grande(ci[1].toLowerCase())) falla(G, f, 0, `«${st.slice(0, 70)}…»: un índice sobre la tabla grande «${ci[1]}» no se construye dentro de la transacción (deja sus escrituras esperando): va en su propio archivo sin transacción con «create index concurrently» (migrar.sh)`);
         const at = /\balter table (?:if exists )?(?:only )?(?:public\.)?([a-z_][a-z0-9_]*) ([\s\S]*)$/i.exec(st);
         if (!at || !grande(at[1].toLowerCase())) continue;
         for (const c of partes(at[2])) {
           const que = `«alter table ${at[1]} ${c.slice(0, 60)}…»`;
           if (/^add (?:constraint [a-z_][a-z0-9_"]* )?(check|foreign key|unique|primary key|exclude)\b/i.test(c) && !/\bnot valid\s*$/i.test(c) && !/\busing index\b/i.test(c))
-            falla(G, f, 0, `${que}: una restricción validada recorre la tabla grande con su candado exclusivo: va «not valid» y se valida aparte con «validate constraint» (un unique / primary key sobre una tabla grande espera la vía concurrente)`);
+            falla(G, f, 0, `${que}: una restricción validada recorre la tabla grande con su candado exclusivo: va «not valid» y se valida aparte con «validate constraint» (un unique / primary key: índice concurrente y «using index»)`);
           else if (/^add (?:column )?(?:if not exists )?[a-z_][a-z0-9_]* [\s\S]*\b(references|unique|primary key|check)\b/i.test(c) && !/^add (?:constraint|check|foreign key|unique|primary key|exclude)\b/i.test(c))
             falla(G, f, 0, `${que}: una columna nueva con references / unique / primary key / check en una tabla grande la recorre (o construye un índice) con su candado: la columna sola, y la restricción «not valid» aparte`);
           else if (/^alter (?:column )?[a-z_][a-z0-9_]* (set not null|(?:set data )?type)\b/i.test(c))

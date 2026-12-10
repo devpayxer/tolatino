@@ -4,6 +4,7 @@
 # detiene todo, las semillas se vuelven a aplicar cuando cambian (también las de pruebas, como hace el CI con «sha256 = 'cambiada'»), --verificar no
 # cambia nada. Y lo nuevo: sin nada nuevo son unas pocas idas y vueltas (no una por archivo), y un archivo con begin sin su commit no queda anotado.
 # 26 nov · El tope de candados: una tabla ocupada falla rápido sin aplicar nada, se reintenta, y si sigue ocupada se detiene con su motivo.
+# 10 dic · El índice concurrente (archivo sin transacción): válido, lo que queda a medias se quita, reintento con lock_timeout.
 # Necesita Postgres 16 (/usr/lib/postgresql/16/bin); corre como root (la base la levanta el usuario postgres, en una carpeta aparte y otro puerto).
 # Uso (root): bash pruebas/infra/migrar.test.sh   → «N/N casos».
 set -uo pipefail
@@ -85,5 +86,44 @@ ocupar 1.5; MIGRAR_INTENTOS=3 MIGRAR_PAUSA=2 M; r=$?; soltar
 ok "ocupada un momento: el reintento entra (y la de después también)" "$r:$(grep -c 'intento 2 de 3 en 2 s' "$T/salida"):$(Q "select count(*) from schema_migrations where name in ('0046_t.sql', '0047_t.sql')"):$(Q "select count(*) from orden where n = '0046'")" "0:1:2:1"
 printf "begin;\nset local lock_timeout = '1s';\nset local statement_timeout = '200ms';\nselect pg_sleep(1);\ncommit;\n" > "$T/db/migrations/0048_t.sql"
 MIGRAR_INTENTOS=3 MIGRAR_PAUSA=1 M; ok "pasa su statement_timeout: falla, lo dice y NO se reintenta" "$?:$(grep -c 'pasó su statement_timeout' "$T/salida"):$(grep -c 'intento 2' "$T/salida"):$(Q "select count(*) from schema_migrations where name = '0048_t.sql'")" "3:1:0:0"
+# 10 dic (E7) · El índice concurrente (archivo «sin transacción»): se construye fuera de la transacción y sin frenar escrituras; lo que queda a medias
+# (un unique con repetidos, un intento cortado por lock_timeout) se quita y no queda anotado; la vuelta siguiente lo rehace; al final, válido.
+echo "un índice concurrente (archivo sin transacción):"
+mig 0048
+conc() { printf -- "-- migrar: sin transaccion, indice concurrente\n-- prueba\nset lock_timeout = '300ms';\nset statement_timeout = '30s';\n%s\n" "$2" > "$T/db/migrations/$1_c.sql"; }
+ix() { Q "select coalesce(string_agg(case when x.indisvalid then 'valido' else 'a medias' end, ','), 'no') from pg_index x join pg_class c on c.oid = x.indexrelid where c.relname = '$1'"; }
+anotada() { Q "select count(*) from schema_migrations where name = '$1'"; }
+Q "create table tc (x int)" >/dev/null; Q "insert into tc select g from generate_series(1, 1000) g" >/dev/null
+conc 0049 "create index concurrently if not exists tc_x on tc (x);"
+M; ok "se construye (concurrently no puede ir en una transacción), válido y anotado" "$?:$(ix tc_x):$(anotada 0049_c.sql)" "0:valido:1"
+M; ok "… y no se vuelve a aplicar" "$?:$(grep -c 0049 "$T/salida")" "0:0"
+Q "insert into tc values (1)" >/dev/null
+conc 0050 "create unique index concurrently if not exists tc_u on tc (x);"; mig 0051
+M; ok "falla (un unique con repetidos): no deja el índice a medias, no queda anotada y no siguen las de después" "$?:$(ix tc_u):$(anotada 0050_c.sql):$(anotada 0051_t.sql):$(grep -c 'se quitó el índice tc_u que quedó a medias' "$T/salida")" "3:no:0:0:1"
+Q "create unique index concurrently tc_u on tc (x)" >/dev/null 2>&1
+ok "(un intento cortado a mano deja tc_u a medias)" "$(ix tc_u)" "a medias"
+Q "delete from tc where ctid = (select max(ctid) from tc where x = 1)" >/dev/null
+M; ok "arreglados los datos: el que quedó a medias se quita, se reconstruye válido y siguen las de después" "$?:$(grep -c 'había quedado a medias' "$T/salida"):$(ix tc_u):$(anotada 0050_c.sql):$(anotada 0051_t.sql)" "0:1:valido:1:1"
+ocupar_tc() { # ocupar_tc SEGUNDOS: la app con una escritura larga en tc (row exclusive, como un insert en una transacción abierta)
+  psql -h /tmp -p "$P" -U tolatino -d tolatino -qc "begin; insert into tc values (5000); select pg_sleep($1); commit;" >/dev/null 2>&1 &
+  OCUPA=$!
+  for _ in $(seq 1 100); do [ "$(Q "select count(*) from pg_locks l join pg_class c on c.oid = l.relation where c.relname = 'tc' and l.mode = 'RowExclusiveLock' and l.granted")" -ge 1 ] && return 0; sleep 0.1; done
+  echo "  (no se pudo ocupar tc)"; return 1
+}
+soltar_tc() { Q "select count(pg_terminate_backend(pid)) from pg_stat_activity where query like '%insert into tc values (5000)%' and pid <> pg_backend_pid()" >/dev/null; wait "$OCUPA" 2>/dev/null; true; }
+conc 0052 "create index concurrently if not exists tc_y on tc ((x + 1));"; mig 0053
+ocupar_tc 30; t0=$SECONDS; MIGRAR_INTENTOS=2 MIGRAR_PAUSA=1 MIGRAR_QUITAR_TOPE=300ms MIGRAR_MOTIVO="$T/motivo" M; r=$?; dur=$((SECONDS - t0)); soltar_tc
+ok "la app escribe en la tabla (30 s): falla en segundos, 2 intentos, y lo dice" "$r:$([ "$dur" -lt 10 ] && echo rapido || echo "${dur} s"):$(grep -c 'intento 2 de 2 en 1 s' "$T/salida"):$(grep -c '^0052_c.sql: .*lock_timeout.*no se aplicó nada' "$T/motivo")" "3:rapido:1:1"
+ok "… sin anotarla ni seguir con la de después; el índice a medias (no se usa) se queda y lo dice" "$(anotada 0052_c.sql):$(anotada 0053_t.sql):$(ix tc_y):$(grep -c 'queda el índice tc_y a medias' "$T/motivo")" "0:0:a medias:1"
+ocupar_tc 1.5; MIGRAR_INTENTOS=3 MIGRAR_PAUSA=2 M; r=$?; soltar_tc
+ok "la app escribe un momento: la vuelta siguiente quita el de a medias, el reintento entra, válido, y sigue la de después" "$r:$(grep -c 'había quedado a medias' "$T/salida"):$(ix tc_y):$(anotada 0052_c.sql):$(anotada 0053_t.sql)" "0:1:valido:1:1"
+conc 0054 "drop index concurrently if exists tc_x;"
+M; ok "quitar un índice también va concurrente: ya no está y queda anotada" "$?:$(ix tc_x):$(anotada 0054_c.sql)" "0:no:1"
+# Revisión de E7: el índice y si se crea o se quita salen del SQL normalizado (sin comentarios, espacios colapsados, minúsculas).
+conc 0055 "$(printf -- "-- create unique index concurrently if not exists otro_ix on tc (x);\nCREATE INDEX CONCURRENTLY\n\tIF NOT EXISTS tc_n\n  ON tc (x);")"
+M; ok "con salto de línea, tabulación, mayúsculas y un comentario con la frase: crea tc_n (no el del comentario), válido y anotado" "$?:$(ix tc_n):$(ix otro_ix):$(anotada 0055_c.sql)" "0:valido:no:1"
+conc 0056 "$(printf -- "/* create index concurrently if not exists tc_n on tc (x); */\ndrop index concurrently\n  if exists tc_n;")"
+M; ok "un drop con un comentario que dice create: lo quita (no espera que quede creado) y queda anotada" "$?:$(ix tc_n):$(anotada 0056_c.sql)" "0:no:1"
+M --verificar; ok "--verificar con los concurrentes" "$?:$(grep -c 'verificado: 56 migraciones' "$T/salida")" "0:1"
 echo "$bien/$total casos"
 [ "$bien" = "$total" ]
