@@ -14,9 +14,9 @@ const NOMBRE_GRUPO: Record<string, string> = {
   core: "Base", navigation: "Navegación", layout: "Estructura", cards: "Tarjetas", listing: "Página del negocio",
   menu: "Menú", order: "Pedido", booking: "Citas y reservas", search: "Buscar", city: "Ciudad", account: "Cuenta",
   onboarding: "Onboarding", community: "Comunidad", compa: "El Compa", panel: "Panel", admin: "Super Admin",
-  patterns: "Patrones", home: "Inicio", rides: "Transporte",
+  patterns: "Patrones", puerta: "Puerta (portero)", home: "Inicio", rides: "Transporte",
 };
-const ORDEN = ["core", "navigation", "layout", "cards", "listing", "menu", "order", "booking", "search", "city", "account", "onboarding", "community", "compa", "panel", "admin", "patterns", "home", "rides"];
+const ORDEN = ["core", "navigation", "layout", "cards", "listing", "menu", "order", "booking", "search", "city", "account", "onboarding", "community", "compa", "panel", "admin", "patterns", "puerta", "home", "rides"];
 
 class Aislado extends Component<{ nombre: string; children: ReactNode }, { error: string | null }> {
   state = { error: null as string | null };
