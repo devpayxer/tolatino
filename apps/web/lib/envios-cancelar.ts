@@ -6,15 +6,16 @@ import { usd } from "./dinero-comun";
 
 /* 9w-con (W2, LAUNCH «Envío de un negocio que nadie tomó, en el panel» §3.6) · «Cancelar con devolución completa», desde el panel del negocio.
    El plan (repartidor-envios-mandao.md §3.6): un Envío que nadie toma vuelve al panel y, si se cancela, la devolución es completa. Aquí NO hay un cobro
-   nuevo ni un camino de devolución nuevo: se usa el que ya existe (la misma tabla `leg_charge_refunds`, la misma ejecución a Stripe,
-   `ejecutarDevolucionTramo`, y la misma regla de la base: nunca más de lo cobrado, y la segunda firma de 0310 sobre lo grande).
+   nuevo ni un camino de devolución nuevo: cada devolución nace por intencionDevolucionTramo (repartidor-dinero.ts › devolucionDelNegocio: el cobro
+   bloqueado, lo que falta lo decide el servidor, la misma llave = la misma devolución, su auditoría), va a Stripe por `ejecutarDevolucionTramo`, y la base
+   pone su regla: nunca más de lo cobrado, y la segunda firma de 0310 sobre lo grande. Este archivo no escribe leg_charge_refunds.
    · Quién: una persona del negocio con el panel «Entrega»; el envío es de SU negocio (la consulta lo pone, nunca el teléfono) y el interruptor
      «reparto.envios» de su ciudad está encendido (si no, se niega).
    · Cuándo: mientras ningún repartidor va en camino ni recogió (PASOS_CANCELABLES, sin PASOS_EN_CAMINO). Con un repartidor en camino el negocio cancela por
      el camino de siempre («Cancelar · $3 para el repartidor», que va entero al repartidor): aquí no se le quita nada.
    · Qué: todos los tramos en pie pasan a «cancelled» (tramo_mover, papel «business»: la base decide si el paso existe) y, en la MISMA transacción, por cada
-     cobro ya capturado de esos tramos se escribe la devolución de lo que falta por devolver (lo decide el servidor con el cobro bloqueado; lo devuelto o en
-     camino no se vuelve a devolver), con su llave `dev-env-<llave>-c<cobro>` (la misma llave = la misma devolución), y la auditoría. Se cancela y se devuelve
+     cobro ya capturado de esos tramos se pide la devolución de lo que falta por devolver (devolucionDelNegocio; lo devuelto o en camino no se vuelve a
+     devolver), con su llave `dev-env-<llave>-c<cobro>` (la misma llave = la misma devolución), y la auditoría (con los ids de las devoluciones). Se cancela y se devuelve
      todo, o nada. Después, lo retenido (aún sin capturar) se suelta con el candado del tramo (la MISMA función de quien cancela un Mandao y del barrido) y
      cada devolución va a Stripe (ejecutarDevolucionTramo).
    · Idempotente: `llave` la pone la pantalla al abrir la confirmación; la misma llave otra vez (doble toque, red cortada) no cancela ni devuelve dos veces:
@@ -55,18 +56,24 @@ export async function cancelarEnvioConDevolucion(quien: { userId: string; negoci
   // La misma llave otra vez: ya se canceló con ella. Se contesta lo que pasó, sin cancelar ni devolver otra vez (y sin tocar a Stripe más que para terminar
   // lo que esa misma llave dejó en camino).
   const yaConLlave = async (): Promise<Cancelado | null> => {
-    const ya = (await db().query<{ ids: string[] | null }>(
-      `select array(select x from jsonb_array_elements_text(a.after->'tramos') x) as ids from audit_entries a
+    // Las devoluciones de ESA cancelación salen de su auditoría (sus ids exactos, de este negocio): nunca de un «like» sobre la llave (un «_» de la llave
+    // casaría con las de otro negocio).
+    const ya = (await db().query<{ ids: string[] | null; devs: string[] | null }>(
+      `select array(select x from jsonb_array_elements_text(a.after->'tramos') x) as ids, array(select x from jsonb_array_elements_text(coalesce(a.after->'devoluciones', '[]'::jsonb)) x) as devs
+         from audit_entries a
         where a.action = 'envio.cancelar_devolucion' and a.target_kind = 'business' and a.target_id = $1 and a.after->>'envio' = $2 and a.after->>'llave' = $3 order by a.id desc limit 1`,
       [quien.negocio, numero, llave])).rows[0];
     if (!ya) return null;
-    const dv = (await db().query<{ id: string }>(`select r.id::text from leg_charge_refunds r where r.idem_key like $1`, [`dev-env-${llave}-c%`])).rows.map((x) => x.id);
+    const dv = (ya.devs ?? []).filter((x) => /^\d{1,18}$/.test(x));
     const d = await mandar(dv);
     return { ok: true, ya: true, cancelados: (ya.ids ?? []).length, devuelto: dv.length ? d : null, quedan: 0 };
   };
   const antes = await yaConLlave();
   if (antes) return antes;
   type R = { ok: true; ids: string[]; devs: string[]; ciudad: string } | { ok: false; msg: Bi };
+  // Si una devolución no se puede, no se cancela nada: se deshace la transacción entera y se contesta por qué.
+  class NoDevuelve extends Error { constructor(readonly x: { ok: false; msg: Bi }) { super("no devuelve"); } }
+  const RD = await import("./repartidor-dinero");
   let r: R;
   try {
     r = await tx(async (c): Promise<R> => {
@@ -85,28 +92,22 @@ export async function cancelarEnvioConDevolucion(quien: { userId: string; negoci
       }
       const ids = enPie.map((t) => t.id), devs: string[] = [];
       let total = 0;
-      // Lo YA capturado de esos tramos (el cobro bloqueado: lo decide el servidor, no la pantalla): todo lo que falta por devolver, ni un centavo más.
-      const C = (await c.query<{ id: string; resto: number }>(
-        `select k.id::text, (k.amount_cents - coalesce((select sum(x.amount_cents) from leg_charge_refunds x where x.charge_id = k.id and x.status not in ('failed', 'rejected')), 0))::int as resto
-           from leg_charges k where k.leg_id = any($1::bigint[]) and k.status in ('captured', 'partially_refunded') order by k.id for update`, [ids])).rows;
+      // Lo YA capturado de esos tramos, con el cobro bloqueado (en orden): por cada uno, lo que falta por devolver lo decide intencionDevolucionTramo.
+      const C = (await c.query<{ id: string }>(
+        `select k.id::text from leg_charges k where k.leg_id = any($1::bigint[]) and k.status in ('captured', 'partially_refunded') order by k.id for update`, [ids])).rows;
       for (const k of C) {
-        if (k.resto < 1) continue;
-        const idem = `dev-env-${llave}-c${k.id}`;
-        const ins = (await c.query<{ id: string }>(
-          `insert into leg_charge_refunds (charge_id, city_id, amount_cents, reason, idem_key, created_by) values ($1::bigint, null, $2, $3, $4, $5::uuid)
-           on conflict (idem_key) do nothing returning id::text`, [k.id, k.resto, MOTIVO, idem, quien.userId])).rows[0];
-        const fila = ins ?? (await c.query<{ id: string }>(`select id::text from leg_charge_refunds where idem_key = $1 and charge_id = $2::bigint`, [idem, k.id])).rows[0];
-        if (!fila) continue;
-        devs.push(fila.id); total += k.resto;
-        if (ins) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('user', $1, 'envio.devolver_tramo', 'leg_charge', $2, $3, null, $4::jsonb, $5)`,
-          [quien.userId, k.id, e.ciudad, JSON.stringify({ monto: usd(k.resto), envio: numero }), MOTIVO]);
+        const x = await RD.devolucionDelNegocio(c, quien, k.id, MOTIVO, `dev-env-${llave}-c${k.id}`);
+        if (x && "ok" in x) throw new NoDevuelve(x);
+        if (!x) continue;
+        devs.push(x.id); total += Number(x.monto);
       }
       // La auditoría va en la misma transacción que el cambio: entran juntos o ninguno.
       await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, 'envio.cancelar_devolucion', 'business', $2, $3, $4::jsonb, $5::jsonb)`,
-        [quien.userId, quien.negocio, e.ciudad, JSON.stringify({ tramos: enPie.map((t) => t.s) }), JSON.stringify({ envio: numero, llave, tramos: ids, devolver: usd(total) })]);
+        [quien.userId, quien.negocio, e.ciudad, JSON.stringify({ tramos: enPie.map((t) => t.s) }), JSON.stringify({ envio: numero, llave, tramos: ids, devoluciones: devs, devolver: usd(total) })]);
       return { ok: true, ids, devs, ciudad: e.ciudad };
     });
   } catch (x) {
+    if (x instanceof NoDevuelve) return x.x;
     const t = String((x as Error)?.message ?? x);
     if (/más de lo cobrado/.test(t)) return no("Lo cobrado cambió mientras tanto: míralo otra vez. No se canceló nada.", "What was charged changed in the meantime: look at it again. Nothing was canceled.");
     console.error(`[envios] cancelar ${e.op}: ${t.slice(0, 200)}`);

@@ -384,18 +384,37 @@ export async function cobrarAlRepartidor(x: { tramo: string | number; clase: "ca
    vuelve a imponer que nunca pase de lo cobrado (leg_charge_refunds_antes).
    9w-12r1 · Y la segunda firma (0310): si lo devuelto por el equipo del envío sin segunda firma pasa de reparto_devolucion_firma_cents, la BASE la deja
    «por aprobar» ('awaiting'; también las de esta misma transacción que todavía no salieron). Quien llama la lee después de su transacción y no la manda:
-   la aprueba otra persona (decidirDevolucionFirma). Una rechazada no cuenta en lo devuelto. */
-export async function intencionDevolucionTramo(c: PoolClient, s: Staff, cobro: string, centavos: number | "resto", m: string, idem: string): Promise<{ id: string; pi: string; estado: string; ciudad: string; monto: number } | No | null> {
-  if (!s.puede("tx", "aprobar")) return no("No tienes permiso para devolver dinero.", "You do not have permission to refund money.");
-  const t = (await c.query<{ ciudad: string; pide: string | null; usuario: string | null; cobra: string | null; negocio: string | null; estado: string; resto: number }>(
+   la aprueba otra persona (decidirDevolucionFirma). Una rechazada no cuenta en lo devuelto.
+   10 dic (W2; LAUNCH «Envío de un negocio que nadie tomó, en el panel», plan §3.6) · Y el negocio que pagó y cancela SU Envío desde el panel
+   (devolucionDelNegocio › lib/envios-cancelar.ts): el MISMO camino (el cobro bloqueado, lo que falta lo decide el servidor, la misma llave = la misma
+   devolución, la base con su tope de lo cobrado y su segunda firma de 0310, la auditoría en la transacción de quien llama), con SUS reglas en vez de las
+   del equipo: solo «resto» (nunca un monto), el cobro es de un tramo YA cancelado de un Envío de ESE negocio, quien lo pide es persona activa del
+   negocio con la parte «Entrega» del panel, y el interruptor reparto.envios de la ciudad está encendido. Guardianes cancelarDevuelveMismoCamino y
+   cancelarEnvioNegocioDevuelve. */
+export type DevuelveNegocio = { readonly devuelveNegocio: string; readonly id: string };
+export async function intencionDevolucionTramo(c: PoolClient, s: Staff | DevuelveNegocio, cobro: string, centavos: number | "resto", m: string, idem: string): Promise<{ id: string; pi: string; estado: string; ciudad: string; monto: number } | No | null> {
+  if ("devuelveNegocio" in s) { if (centavos !== "resto") return no("Lo que se devuelve lo decide el servidor.", "The server decides what is refunded."); }
+  else if (!s.puede("tx", "aprobar")) return no("No tienes permiso para devolver dinero.", "You do not have permission to refund money.");
+  const t = (await c.query<{ ciudad: string; pide: string | null; usuario: string | null; cobra: string | null; negocio: string | null; estado: string; resto: number; servicio: string | null; paso: string | null }>(
     `select c.city_id as ciudad, sh.requested_by::text as pide, dr.user_id::text as usuario, c.driver_user::text as cobra, sh.business_id as negocio, c.status as estado,
-            c.amount_cents - coalesce((select sum(r.amount_cents) from leg_charge_refunds r where r.charge_id = c.id and r.status not in ('failed', 'rejected')), 0)::int as resto
+            c.amount_cents - coalesce((select sum(r.amount_cents) from leg_charge_refunds r where r.charge_id = c.id and r.status not in ('failed', 'rejected')), 0)::int as resto,
+            sh.service as servicio, l.status as paso
        from leg_charges c left join delivery_legs l on l.id = c.leg_id left join shipments sh on sh.operation_id = l.operation_id
        left join delivery_drivers dr on dr.id = l.driver_id and (dr.business_id is not null or dr.kind = 'independent')
       where c.id = $1::bigint for update of c`, [cobro])).rows[0];
-  if (!t || (s.cities.length && !s.cities.includes(t.ciudad))) return no("Ese cobro ya no está.", "That charge is no longer there.");
-  if (await esSuPersona(c, s.id, t.pide, t.usuario, t.cobra)) return no("En ese viaje está tu cuenta (lo pidió o lo lleva): lo decide otra persona del equipo.", "Your account is part of that trip (it requested it or delivers it): another team member decides it.");
-  if (await esSuNegocio(c, s.id, t.negocio)) return no("Ese viaje es de un negocio tuyo: lo decide otra persona del equipo.", "That trip belongs to a business of yours: another team member decides it.");
+  if ("devuelveNegocio" in s) {
+    // El negocio que pagó: su Envío, su tramo ya cancelado (en esta misma transacción), su persona activa con «Entrega» y el interruptor de su ciudad.
+    if (!t || t.negocio !== s.devuelveNegocio || t.servicio !== "envio" || t.paso !== "cancelled") return no("Ese cobro ya no está.", "That charge is no longer there.");
+    const puede = (await c.query<{ ok: boolean }>(
+      `select flag_en_ciudad('reparto.envios', $3) and exists (select 1 from business_members bm join businesses b on b.id = bm.business_id
+          where bm.business_id = $1 and bm.user_id = $2::uuid and bm.status = 'active' and bm.panel_off_at is null and b.status <> 'merged'
+            and (bm.kind = 'owner' or 'all' = any(coalesce(bm.panel_access, '{}')) or 'dlv' = any(coalesce(bm.panel_access, '{}')))) as ok`, [s.devuelveNegocio, s.id, t.ciudad])).rows[0]?.ok;
+    if (!puede) return no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
+  } else {
+    if (!t || (s.cities.length && !s.cities.includes(t.ciudad))) return no("Ese cobro ya no está.", "That charge is no longer there.");
+    if (await esSuPersona(c, s.id, t.pide, t.usuario, t.cobra)) return no("En ese viaje está tu cuenta (lo pidió o lo lleva): lo decide otra persona del equipo.", "Your account is part of that trip (it requested it or delivers it): another team member decides it.");
+    if (await esSuNegocio(c, s.id, t.negocio)) return no("Ese viaje es de un negocio tuyo: lo decide otra persona del equipo.", "That trip belongs to a business of yours: another team member decides it.");
+  }
   const ya = (await c.query<{ id: string; pi: string; estado: string; ciudad: string; monto: number }>(
     `select r.id::text, c.pi, r.status as estado, r.city_id as ciudad, r.amount_cents as monto from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.idem_key = $1 and r.charge_id = $2::bigint`, [idem, cobro])).rows[0];
   if (ya) return ya;
@@ -404,9 +423,24 @@ export async function intencionDevolucionTramo(c: PoolClient, s: Staff, cobro: s
   const ins = (await c.query<{ id: string; ciudad: string }>(
     `insert into leg_charge_refunds (charge_id, city_id, amount_cents, reason, idem_key, created_by) values ($1::bigint, null, $2, $3, $4, $5::uuid)
      on conflict (idem_key) do nothing returning id::text, city_id as ciudad`, [cobro, monto, m, idem, s.id])).rows[0];
-  if (ins) await auditar(c, { actor: s.id, action: "repartidor.devolver_tramo", targetKind: "leg_charge", targetId: cobro, city: ins.ciudad, after: { monto: usd(monto) }, reason: m });
+  // La auditoría, en la transacción de quien llama: el equipo como «staff» (auditar); el negocio como «user», con su negocio.
+  if ("devuelveNegocio" in s) {
+    if (ins) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('user', $1, 'repartidor.devolver_tramo', 'leg_charge', $2, $3, null, $4::jsonb, $5)`,
+      [s.id, cobro, ins.ciudad, JSON.stringify({ monto: usd(monto), negocio: s.devuelveNegocio }), m]);
+  } else {
+    if (ins) await auditar(c, { actor: s.id, action: "repartidor.devolver_tramo", targetKind: "leg_charge", targetId: cobro, city: ins.ciudad, after: { monto: usd(monto) }, reason: m });
+  }
   return (await c.query<{ id: string; pi: string; estado: string; ciudad: string; monto: number }>(
     `select r.id::text, c.pi, r.status as estado, r.city_id as ciudad, r.amount_cents as monto from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.idem_key = $1 and r.charge_id = $2::bigint`, [idem, cobro])).rows[0] ?? null;
+}
+
+/* 10 dic (W2) · La devolución que pide el negocio que pagó, al cancelar SU Envío que nadie tomó (lib/envios-cancelar.ts › cancelarEnvioConDevolucion), DENTRO de
+   su transacción y después de cancelar el tramo: todo lo que falta por devolver de ese cobro, por intencionDevolucionTramo (las mismas reglas, el mismo tope,
+   la misma segunda firma y la misma llave). Quien llama la manda a Stripe después de su commit (ejecutarDevolucionTramo). */
+export async function devolucionDelNegocio(c: PoolClient, quien: { userId: string; negocio: string }, cobro: string, motivo: string, idem: string): Promise<{ id: string; pi: string; estado: string; ciudad: string; monto: number } | No | null> {
+  const m = String(motivo ?? "").replace(/\s+/g, " ").trim();
+  if (m.length < 3 || m.length > 200 || !ID.test(String(cobro)) || !/^[A-Za-z0-9_-]{3,120}$/.test(String(idem))) return no("No se pudo devolver.", "It could not be refunded.");
+  return intencionDevolucionTramo(c, { devuelveNegocio: String(quien.negocio), id: String(quien.userId) }, String(cobro), "resto", m, String(idem));
 }
 
 /* Devolver al cliente (todo o parte) de un cobro de tramo: desde la plataforma (es un cargo separado), con su intención y su llave antes de Stripe (la

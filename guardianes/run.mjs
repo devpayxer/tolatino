@@ -33543,8 +33543,6 @@ const guardianes = {
       const t = sinComent(f);
       for (const m of t.matchAll(/insert into leg_charge_refunds\b/g)) {
         const linea = t.slice(0, m.index).split("\n").length;
-        // W2 · La única otra: el negocio que cancela SU Envío (lib/envios-cancelar.ts › cancelarEnvioConDevolucion), vigilada por cancelarEnvioNegocioDevuelve.
-        if (f === "apps/web/lib/envios-cancelar.ts") { const cu = cuerpoFn(t, "cancelarEnvioConDevolucion"), i0 = cu ? t.indexOf(cu) : -1; if (i0 >= 0 && m.index >= i0 && m.index < i0 + cu.length) continue; }
         if (f !== RD || !cuerpoFn(t, "intencionDevolucionTramo").includes("insert into leg_charge_refunds")) falla(G, f, linea, "una devolución de un cobro de tramo nace solo en intencionDevolucionTramo (el mismo candado, las mismas reglas y la misma auditoría)");
       }
     }
@@ -33577,35 +33575,53 @@ const guardianes = {
   },
 
   /* 10 dic (W2; LAUNCH «Envío de un negocio que nadie tomó, en el panel», plan §3.6) · cancelarEnvioNegocioDevuelve: el negocio cancela SU Envío con
-     «devolución completa» (lib/envios-cancelar.ts). Es la ÚNICA devolución de un cobro de tramo que no pasa por intencionDevolucionTramo (esa exige «Transacciones ›
-     aprobar» y rechaza a quien pidió el envío: el negocio ES quien lo pidió), así que lo que aquella vigila se vigila aquí. Lo que se teme: (1) que el monto lo
-     mande la pantalla o que se devuelva más de lo que falta (el servidor lo decide con el cobro bloqueado, sin contar lo fallido o rechazado); (2) que la
-     devolución salga de la transacción que cancela, o después de su auditoría (cancelado sin devolver o devuelto sin cancelar); (3) que el envío no sea del
-     negocio de quien llama o que se cancele con el interruptor apagado; (4) que se cancele con un repartidor en camino o ya recogido (le quitaría lo suyo);
-     (5) que la misma llave cancele o devuelva dos veces; (6) que lo retenido se suelte sin el candado del tramo; (7) que la devolución no vaya a Stripe por la
-     función de siempre (y con ella, la segunda firma de 0310); (8) que la acción del panel mande monto o no mande la llave de la pantalla.
+     «devolución completa» (lib/envios-cancelar.ts). La devolución nace por el MISMO camino que todas (intencionDevolucionTramo, por devolucionDelNegocio de
+     lib/repartidor-dinero.ts; cancelarDevuelveMismoCamino lo exige), con las reglas del negocio que pagó en vez de las del equipo. Lo que se teme: (1) que el
+     monto lo mande la pantalla o que se devuelva más de lo que falta (solo «resto»: lo decide el servidor con el cobro bloqueado); (2) que la devolución salga
+     de la transacción que cancela, o después de su auditoría (cancelado sin devolver o devuelto sin cancelar), o que una devolución que no se puede deje el envío
+     cancelado; (3) que el envío no sea del negocio de quien llama o que se cancele con el interruptor apagado (en la consulta del envío Y en
+     intencionDevolucionTramo: el cobro de un tramo YA cancelado de un Envío de ese negocio, persona activa con «Entrega»); (4) que se cancele con un repartidor
+     en camino o ya recogido (le quitaría lo suyo); (5) que la misma llave cancele o devuelva dos veces, o que «la misma llave» lea devoluciones de otro negocio
+     (un like sobre la llave); (6) que lo retenido se suelte sin el candado del tramo; (7) que la devolución no vaya a Stripe por la función de siempre (y con
+     ella, la segunda firma de 0310); (8) que la acción del panel mande monto o no mande la llave de la pantalla; (9) que el negocio quede auditado como «staff».
      Al revés: alreves9w2c; de punta a punta: cnl9w2 (la librería) y pan9w2 (la pantalla). */
   cancelarEnvioNegocioDevuelve() {
-    const G = "cancelarEnvioNegocioDevuelve", EC = "apps/web/lib/envios-cancelar.ts", AC = "apps/web/app/panel/acciones-envios.ts", UI = "apps/web/app/panel/Envios.tsx";
+    const G = "cancelarEnvioNegocioDevuelve", EC = "apps/web/lib/envios-cancelar.ts", AC = "apps/web/app/panel/acciones-envios.ts", UI = "apps/web/app/panel/Envios.tsx", RD = "apps/web/lib/repartidor-dinero.ts";
     const t = sinComent(EC), f = cuerpoFn(t, "cancelarEnvioConDevolucion");
     if (!f) { falla(G, EC, 0, "falta cancelarEnvioConDevolucion"); return; }
     if (!/export async function cancelarEnvioConDevolucion\(quien: \{ userId: string; negocio: string \}, numero: string, llave: string\)/.test(t))
       falla(G, EC, 0, "cancelarEnvioConDevolucion no recibe monto: solo quién, el número y la llave (el servidor decide lo que se devuelve)");
-    if ((t.match(/insert into leg_charge_refunds/g) ?? []).length !== 1 || !f.includes("insert into leg_charge_refunds")) falla(G, EC, 0, "una sola sentencia escribe la devolución, dentro de cancelarEnvioConDevolucion");
-    const iTx = f.indexOf("r = await tx(async (c)"), iMov = f.indexOf("tramo_mover("), iIns = f.indexOf("insert into leg_charge_refunds"), iAud = f.lastIndexOf("'envio.cancelar_devolucion'"), iRet = f.indexOf("return { ok: true, ids, devs");
-    if (iTx < 0 || !(iTx < iMov && iMov < iIns && iIns < iAud && iAud < iRet)) falla(G, EC, 0, "cancelar, devolver y la auditoría, en este orden y en la MISMA transacción (juntos o ninguno)");
+    if (/leg_charge_refunds \(|into leg_charge_refunds|update leg_charge_refunds/.test(t)) falla(G, EC, 0, "envios-cancelar.ts no escribe devoluciones: nacen por devolucionDelNegocio (intencionDevolucionTramo)");
+    const iTx = f.indexOf("r = await tx(async (c)"), iMov = f.indexOf("tramo_mover("), iDev = f.indexOf("await RD.devolucionDelNegocio(c, quien, k.id, MOTIVO, `dev-env-${llave}-c${k.id}`)"), iAud = f.lastIndexOf("'envio.cancelar_devolucion'"), iRet = f.indexOf("return { ok: true, ids, devs");
+    if (iTx < 0 || !(iTx < iMov && iMov < iDev && iDev < iAud && iAud < iRet)) falla(G, EC, 0, "cancelar, devolver (devolucionDelNegocio, con su llave por cobro) y la auditoría, en este orden y en la MISMA transacción (juntos o ninguno)");
+    if (!/if \(x && "ok" in x\) throw new NoDevuelve\(x\);/.test(f) || !/if \(x instanceof NoDevuelve\) return x\.x;/.test(f)) falla(G, EC, 0, "si una devolución no se puede, no se cancela nada (se deshace la transacción)");
     if (!/from leg_charges k where k\.leg_id = any\(\$1::bigint\[\]\) and k\.status in \('captured', 'partially_refunded'\) order by k\.id for update/.test(f))
       falla(G, EC, 0, "solo lo cobrado de los tramos que ESTA acción cancela, con el cobro bloqueado (for update)");
-    if (!/k\.amount_cents - coalesce\(\(select sum\(x\.amount_cents\) from leg_charge_refunds x where x\.charge_id = k\.id and x\.status not in \('failed', 'rejected'\)\), 0\)/.test(f) || !/if \(k\.resto < 1\) continue;/.test(f))
-      falla(G, EC, 0, "lo que se devuelve es lo que falta (lo cobrado menos lo devuelto o en camino; una fallida o rechazada no cuenta), nunca más");
     if (!/where o\.number = \$1 and s\.business_id = \$2 and s\.service = 'envio'/.test(f) || !/flag_en_ciudad\('reparto\.envios', s\.city_id\)/.test(f) || !/if \(!e\.en\) return no\(/.test(f))
       falla(G, EC, 0, "el envío es del negocio de quien llama (lo dice la consulta) y el interruptor reparto.envios está encendido");
     if (!/PASOS_EN_CAMINO\.has\(t\.s\)/.test(f) || !/!PASOS_CANCELABLES\.has\(t\.s\)/.test(f) || !/for update`/.test(f)) falla(G, EC, 0, "con un repartidor en camino o ya recogido no se cancela por aquí (bajo el candado de los tramos)");
-    if (!/LLAVE\.test\(String\(llave \?\? ""\)\)/.test(f) || !/`dev-env-\$\{llave\}-c\$\{k\.id\}`/.test(f) || !/a\.after->>'llave' = \$3 order by a\.id desc limit 1/.test(f) || !/if \(!r\.ok\) return \(await yaConLlave\(\)\) \?\? r;/.test(f))
-      falla(G, EC, 0, "la misma llave otra vez contesta lo que pasó (ni cancela ni devuelve dos veces), también si llega a la vez");
+    if (!/LLAVE\.test\(String\(llave \?\? ""\)\)/.test(f) || !/a\.after->>'llave' = \$3 order by a\.id desc limit 1/.test(f) || !/if \(!r\.ok\) return \(await yaConLlave\(\)\) \?\? r;/.test(f)
+        || !/devoluciones: devs/.test(f) || !/a\.after->'devoluciones'/.test(f) || /idem_key like/.test(f))
+      falla(G, EC, 0, "la misma llave otra vez contesta lo que pasó (ni cancela ni devuelve dos veces), también si llega a la vez, con las devoluciones de SU auditoría (nunca un like)");
     if (/\bsinRepartidorDetalle\b/.test(f) || !/soltarTramoConCandado\(id, \{ esperaMs: SOLTAR_ESPERA_WEB_MS \}\)/.test(f)) falla(G, EC, 0, "lo retenido se suelta solo por soltarTramoConCandado");
     if (!/RD\.ejecutarDevolucionTramo\(id\)/.test(cuerpoFn(t, "mandar")) || !/devs\.length \? await mandar\(r\.devs\)/.test(f)) falla(G, EC, 0, "cada devolución va a Stripe por ejecutarDevolucionTramo (la de siempre, con su segunda firma)");
-    if (/\bdb\(\)\.query(?:<[^`]*?>)?\(\s*`[^`]*insert into (leg_charge_refunds|audit_entries)/.test(f)) falla(G, EC, 0, "la devolución y la auditoría usan la transacción (c), nunca db()");
+    if (/\bdb\(\)\.query(?:<[^`]*?>)?\(\s*`[^`]*insert into audit_entries/.test(f)) falla(G, EC, 0, "la auditoría usa la transacción (c), nunca db()");
+    // El camino del negocio en repartidor-dinero.ts: solo «resto», su Envío, su tramo ya cancelado, su persona con «Entrega», el interruptor, y auditado como «user».
+    const rd = sinComent(RD), dn = cuerpoFn(rd, "devolucionDelNegocio"), it = cuerpoFn(rd, "intencionDevolucionTramo");
+    // (cancelarDevuelveMismoCamino deja pasar otra sentencia en OTRA función de repartidor-dinero.ts mientras intencionDevolucionTramo tenga la suya; aquí no.)
+    if ((rd.match(/insert into leg_charge_refunds/g) ?? []).length !== 1 || !it.includes("insert into leg_charge_refunds")) falla(G, RD, 0, "repartidor-dinero.ts: una sola sentencia escribe leg_charge_refunds, en intencionDevolucionTramo (el negocio no tiene otra)");
+    if (!/return intencionDevolucionTramo\(c, \{ devuelveNegocio: String\(quien\.negocio\), id: String\(quien\.userId\) \}, String\(cobro\), "resto", m, String\(idem\)\);/.test(dn))
+      falla(G, RD, 0, "devolucionDelNegocio: por intencionDevolucionTramo, con «resto» (nunca un monto)");
+    if (!/if \("devuelveNegocio" in s\) \{ if \(centavos !== "resto"\) return no\(/.test(it)
+        || !/if \(!t \|\| t\.negocio !== s\.devuelveNegocio \|\| t\.servicio !== "envio" \|\| t\.paso !== "cancelled"\) return no\(/.test(it)
+        || !/flag_en_ciudad\('reparto\.envios', \$3\) and exists \(select 1 from business_members bm join businesses b on b\.id = bm\.business_id/.test(it)
+        || !/bm\.status = 'active' and bm\.panel_off_at is null and b\.status <> 'merged'/.test(it) || !/'dlv' = any\(coalesce\(bm\.panel_access, '\{\}'\)\)/.test(it)
+        || !/if \(!puede\) return no\(/.test(it))
+      falla(G, RD, 0, "intencionDevolucionTramo (el negocio): solo «resto», el cobro de un tramo YA cancelado de un Envío de ESE negocio, persona activa con «Entrega» y el interruptor de la ciudad");
+    const iNeg = it.indexOf('if (!t || t.negocio !== s.devuelveNegocio'), iIns = it.indexOf("insert into leg_charge_refunds");
+    if (iNeg < 0 || iNeg > iIns) falla(G, RD, 0, "intencionDevolucionTramo (el negocio): sus reglas ANTES de escribir la devolución");
+    if (!/if \(ins\) await c\.query\(`insert into audit_entries \(actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason\) values \('user', \$1, 'repartidor\.devolver_tramo'/.test(it))
+      falla(G, RD, 0, "intencionDevolucionTramo (el negocio): auditado como «user» (no «staff»), en la transacción de quien llama");
     const ac = sinComent(AC), ce = cuerpoFn(ac, "envCancelar");
     if (!/cancelarEnvioConDevolucion\(quien\(a\), String\(numero \?\? ""\), String\(llave\)\)/.test(ce) || /cents|centavos|monto/i.test(ce)) falla(G, AC, 0, "envCancelar manda solo el envío y la llave (nunca un monto) y el negocio sale de la sesión (quien(a))");
     if (!/c\.setUi\(\{ envCanc: \{ n, llave: nuevaLlave\(\) \} \}\)/.test(sinComent(UI)) || !/envCancelar\(id, n, canc\.llave\)/.test(sinComent(UI))) falla(G, UI, 0, "la pantalla pone UNA llave al abrir la confirmación y la manda al confirmar");

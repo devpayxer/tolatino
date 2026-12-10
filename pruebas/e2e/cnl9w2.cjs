@@ -23,10 +23,14 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     const { B, E, D, suelta, v1, atrasar, nuevo, tramos, abrir, retener, estado, pide, admin, uIndep, fijo, P, lugar, NEG, OTRO_NEG, SUELTOS } = X;
     const RDM = require('../lib/repartidor-dinero.cjs').montar(B).RD;
     const AV = [];
-    const RD = { ...X.RD, ejecutarDevolucionTramo: RDM.ejecutarDevolucionTramo, devolverTramo: RDM.devolverTramo, intencionDevolucionTramo: RDM.intencionDevolucionTramo,
+    const RD = { ...X.RD, ejecutarDevolucionTramo: RDM.ejecutarDevolucionTramo, devolverTramo: RDM.devolverTramo, intencionDevolucionTramo: RDM.intencionDevolucionTramo, devolucionDelNegocio: RDM.devolucionDelNegocio,
       avisarDevolucionPorAprobar: async (...a) => { AV.push(a); } };
     const EC = cargarApp('apps/web/lib/envios-cancelar.ts', { 'apps/web/lib/db.ts': B, 'apps/web/lib/repartidor-ofertas.ts': D, 'apps/web/lib/repartidor-dinero.ts': RD });
     const neg = { userId: pide, negocio: NEG };
+    // Quien cancela es persona activa del negocio con la parte «Entrega» del panel (como lo pide accesoPanel(id, "dlv"); intencionDevolucionTramo lo vuelve a mirar).
+    await suelta(`insert into business_members (business_id, user_id, kind, display_name, role, status, show_on_page, panel_access, since_year, sort, same_as_business_hours)
+      select $1, $2::uuid, 'staff', 'Marta', '{"es":"Prueba","en":"Test"}'::jsonb, 'active', false, '{dlv}', 2020, 9, true
+       where not exists (select 1 from business_members m where m.business_id = $1 and m.user_id = $2::uuid)`, [NEG, pide]);
     const S = { id: admin, role: 'admin', cities: [], ciudadesRol: [], puede: () => true };
     const llave = () => randomUUID();
 
@@ -72,14 +76,40 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     const cb = (await cobros(Bq.t.id)).find((c) => c.id === kb.id);
     ok(cb.status === 'refunded' && cb.dev === kb.monto, `el cobro quedó devuelto (${cb.status}, ${cb.dev} ¢)`);
     ok(/Se devolvieron \$/.test(EC.textoCancelado(r1).es) && /was refunded/.test(EC.textoCancelado(r1).en), 'el texto dice cuánto se devolvió, ES y EN');
-    ok((await audits('envio.cancelar_devolucion', NEG)).length === 2 && (await audits('envio.devolver_tramo', kb.id)).length === 1, 'dos auditorías de cancelar y una de la devolución');
-    ok((await audits('envio.devolver_tramo', kb.id))[0].after.monto === `$${(kb.monto / 100).toFixed(2)}`, 'la de la devolución lleva el monto');
+    const aDev = await audits('repartidor.devolver_tramo', kb.id);
+    ok((await audits('envio.cancelar_devolucion', NEG)).length === 2 && aDev.length === 1, 'dos auditorías de cancelar y una de la devolución (la de siempre, repartidor.devolver_tramo)');
+    ok(aDev[0]?.after.monto === `$${(kb.monto / 100).toFixed(2)}` && aDev[0]?.actor_kind === 'user' && aDev[0]?.actor_id === pide && aDev[0]?.after.negocio === NEG, 'la de la devolución lleva el monto, quién (como «user», no «staff») y el negocio');
+    ok(JSON.stringify((await audits('envio.cancelar_devolucion', NEG))[1].after.devoluciones) === JSON.stringify([d1[0].id]), 'la auditoría de cancelar guarda los ids de SUS devoluciones');
 
     console.log('\n3. La misma llave otra vez');
     const r1b = await EC.cancelarEnvioConDevolucion(neg, Bq.numero, k1);
     ok(r1b.ok && r1b.ya === true && (await devs(kb.id)).length === 1 && (await audits('envio.cancelar_devolucion', NEG)).length === 2, 'contesta lo que pasó: sin cancelar ni devolver otra vez');
     const r1c = await EC.cancelarEnvioConDevolucion(neg, Bq.numero, llave());
     ok(!r1c.ok && /ya terminó/.test(r1c.msg.es) && (await devs(kb.id)).length === 1, 'con otra llave: «ya terminó», nada más');
+
+    // Una llave con «_» (comodín de like) no lee devoluciones de otra cancelación: solo las de SU auditoría.
+    const Fq = await mk('Sobre');
+    const kf = (await cobros(Fq.t.id)).find((c) => c.kind === 'leg'); await capturar(kf.id);
+    const kComodin = k1.replace(/[0-9a-f]/g, '_');
+    const rF = await EC.cancelarEnvioConDevolucion(neg, Fq.numero, kComodin);
+    const rF2 = await EC.cancelarEnvioConDevolucion(neg, Fq.numero, kComodin);
+    ok(rF.ok && rF2.ok && rF2.ya === true && rF2.devuelto?.hechas === 1 && rF2.devuelto?.centavos === kf.monto, `la misma llave con «_» contesta solo lo suyo (${rF2.devuelto?.centavos} ¢ de ${kf.monto}), nunca lo de otra llave`);
+
+    console.log('\n3b. El camino del negocio en repartidor-dinero.ts no se deja usar para otra cosa');
+    const Gq = await mk('Caja chica');
+    const kg = (await cobros(Gq.t.id)).find((c) => c.kind === 'leg'); await capturar(kg.id);
+    const directo = async (q, idem) => B.tx((c) => RDM.devolucionDelNegocio(c, q, kg.id, 'Prueba: directo', idem));
+    const n1 = await directo(neg, `w2-d1-${Date.now()}`);
+    ok(n1 && n1.ok === false && (await devs(kg.id)).length === 0, `un tramo que NO está cancelado: no (${n1?.msg?.es})`);
+    await E.moverTramo({ ...neg, papel: 'business' }, Gq.t.id, 'cancelled');
+    const n2 = await directo({ userId: pide, negocio: OTRO_NEG }, `w2-d2-${Date.now()}`);
+    ok(n2 && n2.ok === false && (await devs(kg.id)).length === 0, `el cobro de un envío de OTRO negocio: no (${n2?.msg?.es})`);
+    const n3 = await directo({ userId: uIndep, negocio: NEG }, `w2-d3-${Date.now()}`);
+    ok(n3 && n3.ok === false && /acceso/.test(n3.msg?.es ?? '') && (await devs(kg.id)).length === 0, `alguien que no es del negocio: no (${n3?.msg?.es})`);
+    const n4 = await B.tx((c) => RDM.intencionDevolucionTramo(c, { devuelveNegocio: NEG, id: pide }, kg.id, 1, 'Prueba: monto', `w2-d4-${Date.now()}`));
+    ok(n4 && n4.ok === false && (await devs(kg.id)).length === 0, `el negocio con un monto (no «resto»): no (${n4?.msg?.es})`);
+    const n5 = await directo(neg, `w2-d5-${Date.now()}`);
+    ok(n5 && !n5.ok && n5.monto === kg.monto && (await devs(kg.id)).length === 1, `ya cancelado y suyo: devuelve lo que falta (${n5?.monto} ¢)`);
 
     console.log('\n4. Lo ya devuelto o en camino no se vuelve a devolver');
     const Cq = await mk('Vestido');
