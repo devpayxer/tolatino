@@ -918,6 +918,7 @@ async function tel() {
     const re9 = `re_fake_0266_sq_${hex()}`;
     const c9 = await cobros.cerrarDevolucionPago(r9, re9);
     await db.query(`update help_requests set refunded_cents = 2000 where id = $1::bigint`, [h9]); // lo que suma el paso 3 de Colas
+    await db.query(`insert into help_queue_refunds (refund_id, help_request_id, city_id, amount_cents) values ($1::bigint, $2::bigint, 'hzl', 2000)`, [r9, h9]); // y su marca (E2, 0380)
     ok(c9?.ok === true && (await refund(r9)).st === 'done', `(m2) una devolución de la cola de Soporte (sop-q${q9}) hecha, con lo devuelto en su solicitud`);
     const f9 = await conCasoTomado(CASO_AY, h9, O9.p, () => cobros.devolucionFallidaEnStripe(re9, 'expired_or_canceled_card', 2000));
     ok(f9.espera && f9.libre === '' && f9.t.x === 'anotada' && (await refund(r9)).st === 'failed' && Number((await q1(`select refunded_cents from help_requests where id = $1::bigint`, [h9])).refunded_cents) === 0,

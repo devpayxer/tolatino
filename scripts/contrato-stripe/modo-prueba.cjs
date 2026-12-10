@@ -5,6 +5,7 @@
    nace con los martes y debit_negative_balances y se puede leer su saldo, y que los dos endpoints del webhook escuchan exactamente lo que el código maneja.
    Mueve solo dinero de PRUEBA: crea cobros de prueba (uno se devuelve en parte, otro se cancela) y UNA cuenta Express de prueba por corrida.
    Se niega con una llave real o con STRIPE_API_BASE (esto no es el simulador). Nunca imprime la llave.
+   E2 (10 dic) · 5: la tarjeta del Mandao queda adjunta a su cliente y cobra después fuera de sesión (LAUNCH 9w «Mandao: la tarjeta guardada en Stripe»).
    Uso (donde esté la llave de prueba y salida a api.stripe.com: el sandbox):  STRIPE_SECRET_KEY=sk_test_… bash scripts/contrato-stripe/correr.sh --modo-prueba
    Opcional: TOLATINO_URL=https://pruebas.tolatino.com para comparar la dirección de los endpoints del webhook. */
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -86,6 +87,29 @@ const conj = (nm) => { const t = fs.readFileSync(path.join(RAIZ, 'apps/web/lib/s
   const igual = (a2, b2) => a2.length === b2.length && [...a2].sort().every((x, i) => x === b2[i]);
   ok(p1.length === 1 && igual(p1[0].enabled_events, DP), `el de la cuenta (${DP.length} eventos: ${DP.join(', ')})`, p1.map((e) => ({ url: e.url, ev: e.enabled_events })));
   ok(p2.length === 1 && igual(p2[0].enabled_events, DC), `el de las cuentas conectadas (${DC.length} eventos: ${DC.join(', ')})`, p2.map((e) => ({ url: e.url, ev: e.enabled_events })));
+  // E2 (10 dic, LAUNCH 9w «Mandao: la tarjeta guardada en Stripe») · Lo que stripe-mock no puede decir: que el primer cobro del Mandao, con la persona en
+  // la app (guardar: setup_future_usage «off_session», con su cliente), deja la tarjeta ADJUNTA a su cliente, y que los cobros después, sin ella (fuera:
+  // off_session, la vuelta y el Mandao de cada semana: mandao-cliente › cobrarYAbrir), pasan con esa misma tarjeta. Y al revés: la que se usó sin guardar
+  // no sirve para cobrar fuera de sesión (por eso pedirMandao exige guardar). El cliente se crea como lo crea pasarela.cliente (POST /v1/customers).
+  console.log('5 · Mandao: la tarjeta queda guardada en su cliente y cobra después sin la persona (9w-12)');
+  const cus = (await stripe('POST', '/v1/customers', { metadata: { prueba: 'e2-mandao' } }, { idem: `e2v-cus-${RUN}` })).id;
+  ok(/^cus_/.test(cus), 'crear el cliente de la persona');
+  const g1 = await pasarela.retenerPlataforma({ centavos: 1200, pm: 'pm_card_visa', cliente: cus, idem: `e2v-mandao-1-${RUN}`, grupo: `e2v-${RUN}`, meta: { prueba: 'e2-mandao' }, guardar: true });
+  ok(g1.ok && g1.estado === 'retenido', 'el primer tramo, con la persona (guardar)', g1);
+  const pm1 = g1.ok ? (await stripe('GET', `/v1/payment_intents/${g1.pi}`)).payment_method : null;
+  const pmo = pm1 ? await stripe('GET', `/v1/payment_methods/${pm1}`) : null;
+  ok(!!pmo && pmo.customer === cus, 'la tarjeta queda adjunta a su cliente (pm attach por setup_future_usage)', pmo && { customer: pmo.customer });
+  const g2 = pm1 ? await pasarela.retenerPlataforma({ centavos: 900, pm: pm1, cliente: cus, idem: `e2v-mandao-2-${RUN}`, grupo: `e2v-${RUN}`, meta: { prueba: 'e2-mandao' }, fuera: true }) : { ok: false, codigo: 'sin pm' };
+  ok(g2.ok && g2.estado === 'retenido', 'el cobro después, sin la persona (fuera), con esa tarjeta: retenido sin pedir nada', g2);
+  const s1 = await pasarela.retenerPlataforma({ centavos: 800, pm: 'pm_card_visa', cliente: cus, idem: `e2v-mandao-3-${RUN}`, grupo: `e2v-${RUN}`, meta: { prueba: 'e2-mandao' } });
+  const pm3 = s1.ok ? (await stripe('GET', `/v1/payment_intents/${s1.pi}`)).payment_method : null;
+  const s2 = pm3 ? await pasarela.retenerPlataforma({ centavos: 700, pm: pm3, cliente: cus, idem: `e2v-mandao-4-${RUN}`, grupo: `e2v-${RUN}`, meta: { prueba: 'e2-mandao' }, fuera: true }) : { ok: false, codigo: 'sin pm' };
+  // Revisión independiente (7) · El «no» que se espera, no cualquiera: Stripe contesta que esa tarjeta se usó sin adjuntarla a un cliente y ya no sirve
+  // (payment_method_unexpected_state) o, según la versión de la API, que no es de ese cliente (resource_missing).
+  // Un «no» de red, de llave o de tarjeta (card_declined) no cuenta como al revés.
+  const NO_ADJUNTA = /^(payment_method_unexpected_state|resource_missing)$/;
+  ok(s1.ok && !!pm3 && !s2.ok && NO_ADJUNTA.test(String(s2.codigo)), `al revés: la tarjeta usada sin guardar no cobra fuera de sesión, con el código esperado (${s2.ok ? s2.estado : s2.codigo})`, { s1: s1.ok, s2: s2.ok ? s2.estado : s2.codigo });
+  for (const x of [g1, g2, s1, s2]) if (x && x.ok) await pasarela.liberar(x.pi);
   console.log(`\n${mal ? '✗' : '✓'} modo prueba: ${n - mal}/${n} · cuenta de prueba creada: ${acct}`);
   process.exit(mal ? 1 : 0);
 })().catch((e) => { console.error('✗ se cortó:', e && e.message ? e.message : e); process.exit(1); });

@@ -80,6 +80,7 @@ let NUM = Number(String(Date.now()).slice(-8)) * 10 + 9;
     const h = uno(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, amount_cents, status, refunded_cents) values ('H-9U${NUM}', ${c.op}, '${BIZ}', 'hzl', '${U}', 'cobro', 'devolver', 1500, 'answered', 1500) returning id`);
     const q = uno(`insert into queue_items (queue, subject_kind, subject_id, status, city_id, business_id) values ('sop', 'help_request', '${h}', 'decided', 'hzl', '${BIZ}') returning id`);
     const d = devHecha(c, 1500, `sop-q${q}`);
+    sql(`insert into help_queue_refunds (refund_id, help_request_id, city_id, amount_cents) values (${d.id}, ${h}, 'hzl', 1500)`); // la marca del paso 3 de Colas (E2, 0380)
     ok(pago(c) === '1500|partially_refunded|partially_refunded', `una devolución hecha de $15 de una ayuda resuelta en Colas (llave sop-q${q})`);
     const w = await webhook(fallida(d, 1500, c.pi));
     ok(w.st === 200 && w.j?.ok, 'el webhook firmado se acepta');

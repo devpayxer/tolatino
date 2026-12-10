@@ -38,28 +38,43 @@ export async function registrarDisputaEn(c: PoolClient, x: DatosDisputa): Promis
     const p = (await c.query<{ id: string; op: string; biz: string; city: string | null }>(
       `select id::text, operation_id::text as op, business_id as biz, city_id as city from payments where stripe_payment_intent = $1`, [x.pi])).rows[0];
     const st = ESTADO_STRIPE[x.status ?? "needs_response"] ?? "needs_response";
+    // E2 (revisión independiente, 1) · El orden es siempre «el candado del intento → la fila de la disputa», como payments_une_disputas (0380): si esto
+    // bloqueaba primero la disputa y después el disparador de su insert tomaba el candado, un cobro del mismo intento a la vez (que tiene el candado y
+    // espera la fila) cerraba un deadlock. Guardián disputaSinCobro.
+    const piD = x.pi && x.pi.length >= 3 ? x.pi.slice(0, 200) : null;
+    if (piD) await c.query(`select disputa_candado_pi($1)`, [piD]);
     // m1 · El estado de antes (para la auditoría del cierre, si este evento la deja ganada, perdida o devuelta).
     const antes = (await c.query<{ st: string }>(`select status as st from disputes where stripe_dispute_id = $1 for update`, [x.stripeId])).rows[0]?.st ?? null;
-    const dq = await c.query<{ id: string; nuevo: boolean; st: string; city: string | null }>(
-      `insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, reason, status, evidence_due_by, simulated, leg_charge_id)
-       values ($1, $2, $3, $4, coalesce($5, (select l.city_id from leg_charges l where l.pi = $11::text)), $6, $7, $8, $9, $10, (select l.id from leg_charges l where l.pi = $11::text))
+    // E2 (0380, LAUNCH 9t «una disputa sin cobro no frena "Devuelta por fuera"») · $12: el intento de la disputa (payment_intent). Sin cobro todavía (llegó
+    // antes, o es de otra cuenta), la BASE la une a él: al insertarla (disputes_une_cobro, con el candado del intento) o cuando el cobro reciba ese intento
+    // (payments_une_disputas). Lo que se usa después (el cobro, el negocio, la ciudad) es lo que la base dejó en la fila (returning), nunca solo lo leído
+    // arriba sin candado. La que sigue sin cobro abre dispute_unlinked al equipo de dinero (dinero-alertas › barrerAlertasDinero). Guardián disputaSinCobro.
+    const dq = await c.query<{ id: string; nuevo: boolean; st: string; city: string | null; pid: string | null; op: string | null; biz: string | null }>(
+      `insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, reason, status, evidence_due_by, simulated, leg_charge_id, payment_intent)
+       values ($1, $2, $3, $4, coalesce($5, (select l.city_id from leg_charges l where l.pi = $11::text)), $6, $7, $8, $9, $10, (select l.id from leg_charges l where l.pi = $11::text), $12)
        on conflict (stripe_dispute_id) do update set status = case when disputes.status in ('won', 'lost', 'accepted') then disputes.status else excluded.status end, updated_at = now()
-       returning id::text, (xmax = 0) as nuevo, status as st, city_id as city`,
+       returning id::text, (xmax = 0) as nuevo, status as st, city_id as city, payment_id::text as pid, operation_id::text as op, business_id as biz`,
       // 9w-2 · $11: el intento; si es el cobro de un tramo (leg_charges), la disputa queda atada a él (su dinero no se cobra mientras siga abierta).
-      [x.stripeId, p?.id ?? null, p?.op ?? null, p?.biz ?? null, p?.city ?? null, Math.max(0, Math.round(x.amount)), MOTIVO[x.reason] ? x.reason : "general", st, x.dueBy, !!x.simulated, x.pi]);
+      [x.stripeId, p?.id ?? null, p?.op ?? null, p?.biz ?? null, p?.city ?? null, Math.max(0, Math.round(x.amount)), MOTIVO[x.reason] ? x.reason : "general", st, x.dueBy, !!x.simulated, x.pi,
+        piD]);
     const d = dq.rows[0]!;
     if (d.nuevo) {
-      if (p) await c.query(`update payments set failure_code = 'dispute', updated_at = now() where id = $1::bigint`, [p.id]);
-      await abrirCaso(c, d.id, p?.biz ?? null, p?.city ?? null);
+      if (d.pid) await c.query(`update payments set failure_code = 'dispute', updated_at = now() where id = $1::bigint`, [d.pid]);
+      await abrirCaso(c, d.id, d.biz, d.city);
       await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('system', null, 'pago.disputa', 'dispute', $1, $2, $3::jsonb)`,
-        [d.id, p?.city ?? null, JSON.stringify({ monto: money(x.amount), motivo: (MOTIVO[x.reason] ?? MOTIVO.general!).es })]);
+        [d.id, d.city, JSON.stringify({ monto: money(x.amount), motivo: (MOTIVO[x.reason] ?? MOTIVO.general!).es })]);
     }
     // m1 (revisión de Fable de c4a281c) · Un charge.dispute.updated que ya trae el estado final (o la disputa que nace así) deja los efectos del cierre
     // en la misma transacción: si no, el closed que llega después la encuentra «ya en ese estado» (o queda «superado») y nadie los escribía.
     await efectosCierreEn(c, { id: d.id, city: d.city, antes: antes ?? "needs_response" }, d.st);
     // m4 (quinta revisión de Fable) · escrito: la fila que la base dice que escribió (rowCount del insert / update), para el «aplicado» del webhook.
-    return { id: d.id, nuevo: d.nuevo, biz: p?.biz ?? null, op: p?.op ?? null, escrito: (dq.rowCount ?? 0) > 0 };
+    return { id: d.id, nuevo: d.nuevo, biz: d.biz, op: d.op, escrito: (dq.rowCount ?? 0) > 0 };
   }
+}
+/* E2 (revisión independiente, 1) · Antes de bloquear una disputa que todavía espera su cobro: el candado de su intento (el orden de payments_une_disputas:
+   candado → fila). Las unidas (o sin intento) no lo necesitan: el disparador del cobro no las toca. */
+export async function candadoDeDisputa(c: Pick<PoolClient, "query">, stripeId: string): Promise<void> {
+  await c.query(`select disputa_candado_pi(d.payment_intent) from disputes d where d.stripe_dispute_id = $1 and d.payment_intent is not null and d.payment_id is null and d.leg_charge_id is null`, [stripeId]);
 }
 // 3 dic (revisión de Fable de e59d2ad, M4) · El aviso al negocio sale después del commit: si se cortaba (o no quedaba), el reintento del webhook ya no
   // la veía nueva y el negocio no se enteraba nunca. Ahora va con su llave (unaVez: una vez por disputa y dueño) cada vez que llega un evento de la
@@ -89,6 +104,7 @@ export async function cerrarDisputa(stripeId: string, status: string) {
 }
 export async function cerrarDisputaEn(c: PoolClient, stripeId: string, status: string): Promise<Cierre | null> {
   {
+    await candadoDeDisputa(c, stripeId);
     const x = (await c.query<{ id: string; biz: string | null; op: string | null; antes: string; city: string | null }>(
       `select id::text, business_id as biz, operation_id::text as op, status as antes, city_id as city from disputes where stripe_dispute_id = $1 for update`, [stripeId])).rows[0];
     if (!x) throw new Error("la disputa todavía no está en el libro (el cierre llegó antes)");

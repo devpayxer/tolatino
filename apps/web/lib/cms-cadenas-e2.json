@@ -4551,6 +4551,7 @@
   {"id":"ADM-PLANES.e2-d53bcf2b6fbb","es":"Llamadas con número oculto cerca del tope del mes","en":"Masked calls near the monthly cap","max_len":80,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-d563df9157cc","es":"Transferencia sin saldo para revertir","en":"Transfer with no balance to reverse","max_len":60,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-d6830fd546c1","es":"libro","en":"ledger","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
+  {"id":"ADM-PLANES.e2-d84c86ebf35f","es":"Disputa sin su cobro en el libro","en":"Dispute without its charge in the ledger","max_len":60,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-d84e0f2a28ac","es":"El repartidor devolvió el dinero por transferencia; comprobante en el caso.","en":"The driver returned the money by transfer; receipt in the case.","max_len":120,"locked":false,"n":2,"donde":["app/admin/Planes.tsx","app/admin/Reparto9w.tsx"]},
   {"id":"ADM-PLANES.e2-d8fe3653b13c","es":"DIFERENCIAS DEL","en":"DIFFERENCES FOR","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-d988ec2d69f4","es":"Reviso la alerta de hoy.","en":"I’m reviewing today’s alert.","max_len":50,"locked":false,"n":2,"donde":["app/admin/Planes.tsx","app/admin/Reparto9w.tsx"]},

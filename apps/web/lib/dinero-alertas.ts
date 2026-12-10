@@ -44,7 +44,11 @@ export type TipoAlerta = "refund_stuck" | "transfer_reversal_stuck" | "dispute_d
   | "voz_cost"
   /* E1 (0321, LAUNCH 966) · connected_negative: una cuenta conectada quedó con saldo negativo en Stripe (lib/saldo-conectadas.ts; sujeto saldo:<cuenta>:<día>,
      uno por episodio); se cierra sola cuando el saldo vuelve a cero o más. */
-  | "connected_negative";
+  | "connected_negative"
+  /* E2 (0380, LAUNCH 9t «una disputa sin cobro no frena "Devuelta por fuera"») · dispute_unlinked: una disputa que pasados DISPUTA_SIN_COBRO_MIN sigue sin
+     su cobro en el libro (llegó antes que él, o es de otra cuenta): «Devuelta por fuera», «Devolver otra vez» y el martes del organizador no la ven. Sujeto
+     el id de la disputa; se cierra sola cuando la base la une a su cobro (payments_une_disputas). */
+  | "dispute_unlinked";
 type Bi = { es: string; en: string };
 const QUE: Record<TipoAlerta, Bi> = {
   refund_stuck: { es: "una devolución atascada", en: "a stuck refund" }, transfer_reversal_stuck: { es: "una transferencia sin saldo para revertir", en: "a transfer that cannot be reversed" },
@@ -64,7 +68,13 @@ const QUE: Record<TipoAlerta, Bi> = {
   connect_cost: { es: "el costo de Connect del mes pasó su aviso", en: "this month's Connect cost went over its alert" },
   voz_cost: { es: "las llamadas con número oculto llegaron al 80 % del tope del mes", en: "masked calls reached 80% of the monthly cap" },
   connected_negative: { es: "una cuenta de cobro quedó con saldo negativo en Stripe", en: "a payout account has a negative Stripe balance" },
+  dispute_unlinked: { es: "una disputa sin su cobro en el libro", en: "a dispute without its charge in the ledger" },
 };
+/* E2 (0380) · Los minutos que una disputa puede esperar a su cobro antes de alertar (el cobro y la disputa llegan por webhooks distintos). */
+export const DISPUTA_SIN_COBRO_MIN = 15;
+/* E2 (revisión independiente, 3 y 4) · Solo las que guardaron su intento (las de antes de 0380 no lo tienen: no hay cómo unirlas) y de los últimos 30 días:
+   el barrido no crece con el histórico (índice parcial disputes_sin_cobro_creado_idx). Una más vieja que siga sin cobro ya tuvo su alerta. */
+export const DISPUTA_SIN_COBRO_DIAS = 30;
 import { usd as money } from "./dinero-comun";
 
 /* Anota la alerta (una vez) y, si es nueva, avisa al equipo de dinero. */
@@ -100,6 +110,15 @@ export async function alertarEnTx(c: Pick<import("pg").PoolClient, "query">, kin
   if (ult === "resuelta_a_mano") return false;
   await c.query(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'reabierta_sola', null, $2)`, [a.id, `${x.detalle.es} · ${x.detalle.en}`.slice(0, 500)]);
   return true;
+}
+/* E2 (LAUNCH 9q «0249: lo que queda» (6)) · Como alertarEnTx, sin reabrir: anota la alerta de ese sujeto si no existe y dice si es nueva; si ya existe
+   (abierta o cerrada) no la toca. Para quien decide «¿hay una abierta?» bajo su propio candado en la misma transacción (planes › avisosPlan, una
+   account_missing por negocio). El aviso al equipo, con avisarAlEquipo, después del commit. */
+export async function anotarNuevaEnTx(c: Pick<import("pg").PoolClient, "query">, kind: TipoAlerta, sujeto: string, x: { monto: number; detalle: Bi; negocio?: string | null; ciudad?: string | null }): Promise<boolean> {
+  return !!(await c.query(
+    `insert into money_alerts (kind, subject_id, business_id, city_id, amount_cents, detail)
+     values ($1::text, $2::text, (select id from businesses where id = $3::text), (select id from cities where id = $4::text), $5::bigint, $6::jsonb)
+     on conflict (kind, subject_id) do nothing`, [kind, sujeto.slice(0, 200), x.negocio ?? null, x.ciudad ?? null, Math.round(x.monto), JSON.stringify(x.detalle)])).rowCount;
 }
 /* El aviso al equipo de dinero de una alerta anotada con alertarEnTx (después del commit). */
 export async function avisarAlEquipo(kind: TipoAlerta, x: { detalle: Bi; ciudad?: string | null }): Promise<void> { await avisarEquipo(kind, x); }
@@ -169,6 +188,20 @@ export async function barrerAlertasDinero(): Promise<number> {
      returning d.id::text, d.amount_cents as amt, d.business_id as biz, d.city_id as city, to_char(d.evidence_due_by at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI') as due,
                (select o.number from operations o where o.id = d.operation_id) as num`)).rows;
   await B.cada(D, (d) => `disputa ${d.id}`, async (d) => { if (await alertar("dispute_due", d.id, { monto: d.amt, negocio: d.biz, ciudad: d.city, detalle: { es: `Disputa ${d.num ? `del pedido ${d.num}` : d.id} (${money(d.amt)}) sin responder: el banco cierra el ${d.due}`, en: `Dispute ${d.num ? `for order ${d.num}` : d.id} (${money(d.amt)}) unanswered: the bank closes on ${d.due}` } })) n++; });
+  // E2 (0380) · La disputa que sigue sin su cobro (una vez por disputa; se cierra sola al unirse) y la que la base unió tarde: el aviso al negocio que no
+  // pudo salir al registrarla (no se sabía de quién era), con su llave (unaVez: si ya salió, no sale otra vez). Las dos por su índice parcial.
+  const SC = (await db().query<{ id: string; amt: number; city: string | null; pi: string | null; st: string }>(
+    `select d.id::text, d.amount_cents as amt, d.city_id as city, d.payment_intent as pi, d.status as st from disputes d
+      where d.payment_id is null and d.leg_charge_id is null and d.payment_intent is not null
+        and d.created_at < now() - make_interval(mins => $1::int) and d.created_at > now() - make_interval(days => $2::int)
+        and not exists (select 1 from money_alerts a where a.kind = 'dispute_unlinked' and a.subject_id = d.id::text) order by d.created_at, d.id limit 100`, [DISPUTA_SIN_COBRO_MIN, DISPUTA_SIN_COBRO_DIAS])).rows;
+  await B.cada(SC, (d) => `disputa sin cobro ${d.id}`, async (d) => { if (await alertar("dispute_unlinked", d.id, { monto: d.amt, ciudad: d.city, detalle: {
+    es: `Disputa ${d.id} de ${money(d.amt)} sin su cobro en el libro (intento ${d.pi ?? "sin anotar"}): «Devuelta por fuera», «Devolver otra vez» y el pago del organizador no la ven. Búscala en Stripe; si es de un cobro nuestro, se une sola cuando el cobro llegue.`,
+    en: `Dispute ${d.id} of ${money(d.amt)} without its charge in the ledger (intent ${d.pi ?? "not recorded"}): "Refunded outside", "Refund again" and the organizer payout do not see it. Look it up in Stripe; if it is one of our charges, it links by itself when the charge arrives.` } })) n++; });
+  const UT = (await db().query<{ id: string; biz: string | null; op: string | null; amt: number }>(
+    `select d.id::text, d.business_id as biz, d.operation_id::text as op, d.amount_cents as amt from disputes d
+      where d.linked_at > now() - interval '1 day' and d.business_id is not null and d.operation_id is not null order by d.linked_at, d.id limit 50`)).rows;
+  await B.cada(UT, (d) => `disputa unida tarde ${d.id}`, async (d) => { await (await import("./disputas")).avisarDisputa(d, d.amt); });
   const P = (await db().query<{ id: string; amt: number; biz: string | null; city: string | null; code: string | null }>(
     `select p.stripe_payout_id as id, p.amount_cents as amt, p.business_id as biz, p.city_id as city, p.failure_code as code from payouts p
       where p.status = 'failed' and not exists (select 1 from money_alerts a where a.kind = 'payout_failed' and a.subject_id = p.stripe_payout_id) order by p.created_at, p.id limit 100`)).rows;
@@ -495,7 +528,7 @@ export async function notaEnTx(c: Pick<import("pg").PoolClient, "query">, alerta
    la misma transacción que anotaría. Antes lo miraba quien llamaba, antes del candado: si el equipo la resolvía en esos milisegundos, quedaba una nota
    «resuelta_sola» detrás de la suya. */
 export type KindSola = "charge_stuck" | "offsession_stuck" | "transfer_stuck" | "hold_stuck" | "extra_refund_stuck" | "gateway_review" | "refund_stuck" | "transfer_reversal_stuck" | "refund_failed"
-  | "notice_stuck" | "account_missing" | "connected_negative" | "webhook_stuck";
+  | "notice_stuck" | "account_missing" | "connected_negative" | "dispute_unlinked" | "webhook_stuck";
 export async function cerrarAlertaSola(kind: KindSola, sujeto: string, nota: Bi): Promise<boolean> {
   return tx(async (c) => {
     // El candado de la alerta primero; la última nota, después, en otra sentencia (ve lo que otro cerró mientras esperaba): una sola vez, y nunca detrás de
@@ -548,6 +581,8 @@ export async function cerrarAlertasResueltas(): Promise<number> {
                      union all select case when z.status = 'done' then 'refund_done' else 'pending' end from refunds z where a.kind = 'refund_failed' and a.subject_id ~ '^[0-9]{1,18}$' and z.retry_of = a.subject_id::bigint
                      -- (Revisión de Fable de 4481db6, 3) La que el banco ya le devolvió a la persona (disputa perdida o aceptada, 0266): se cierra sola, diciendo eso.
                      union all select 'banco' from refunds z where a.kind = 'refund_failed' and a.subject_id ~ '^[0-9]{1,18}$' and z.id = a.subject_id::bigint and z.chargeback_at is not null
+                     -- E2 (0380) · La disputa sin su cobro (dispute_unlinked): cuando la base la unió a él (payments_une_disputas).
+                     union all select case when z.payment_id is not null or z.leg_charge_id is not null then 'disputa_unida' else 'pending' end from disputes z where a.kind = 'dispute_unlinked' and a.subject_id ~ '^[0-9]{1,18}$' and z.id = a.subject_id::bigint
                      -- 26 nov (revisión de efe56b9, d) · La cancelación tarde que el barrido ya no repara (reparar:<cobro>) o no pudo completar (completar:<cobro>,
                      -- cobros › barrerCobradasTarde): solo cuando ya está todo lo que piden, hecho por la app: la regla aplicada (reglaCobradaAt; viaje: lo que
                      -- queda cobrado no pasa de la mitad del total; evento privado: perdio), su alerta cobrada:<cobro> y el aviso a quien pagó y al negocio
@@ -580,7 +615,7 @@ export async function cerrarAlertasResueltas(): Promise<number> {
                      -- (m2) · La misma regla que el cierre en el acto: aplicado si escribió su estado (applied_at, también en una entrega anterior que quedó
                      -- «superada» al reintentarse) o si no tiene nota.
                      union all select case when e.processed_at is not null and (e.applied_at is not null or e.error is null) then 'evento_aplicado' when e.processed_at is not null then 'evento_sin_aplicar' else 'pending' end from stripe_events e where a.kind = 'webhook_stuck' and e.id = a.subject_id) o on true
-      where a.kind in ('charge_stuck', 'offsession_stuck', 'transfer_stuck', 'hold_stuck', 'extra_refund_stuck', 'gateway_review', 'refund_stuck', 'transfer_reversal_stuck', 'refund_failed', 'webhook_stuck', 'notice_stuck', 'account_missing')
+      where a.kind in ('dispute_unlinked', 'charge_stuck', 'offsession_stuck', 'transfer_stuck', 'hold_stuck', 'extra_refund_stuck', 'gateway_review', 'refund_stuck', 'transfer_reversal_stuck', 'refund_failed', 'webhook_stuck', 'notice_stuck', 'account_missing')
         and o.st not in ('pending', 'paying')
         and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano')
       order by a.id limit 100`)).rows;
@@ -727,6 +762,9 @@ const CERRADA: Record<string, Bi> = {
   evento_sin_aplicar: { es: "Cerrada sola: el evento de Stripe se procesó en un reintento SIN aplicarse (ya había uno más nuevo del mismo objeto, o no tenía nada que escribir en el libro).",
     en: "Closed by itself: the Stripe event was processed on a retry WITHOUT being applied (a newer one for the same object was already in, or it had nothing to write to the ledger)." },
   // 29 nov (0249) · account_missing.
+  // E2 (0380) · dispute_unlinked.
+  disputa_unida: { es: "Cerrada sola: la disputa ya está unida a su cobro (llegó el cobro de su intento). «Devuelta por fuera» y el pago del organizador ya la ven.",
+    en: "Closed by itself: the dispute is now linked to its charge (the charge for its intent arrived). \"Refunded outside\" and the organizer payout now see it." },
   cuenta_lista: { es: "Cerrada sola: ningún plan del negocio espera ya su cuenta de cobro (la conectó y siguieron, o se cancelaron).", en: "Closed by itself: none of the business's plans is waiting for its payout account anymore (it connected it and they continued, or they were cancelled)." },
   failed: { es: "Cerrada sola: la intención quedó fallida (no se cobró).", en: "Closed by itself: the intent failed (nothing was charged)." },
   action: { es: "Cerrada sola: el banco pidió confirmar y el cobro siguió por la verificación.", en: "Closed by itself: the bank asked to confirm and the charge went on through verification." },

@@ -706,16 +706,22 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     const q = (await c.query<{ subject_id: string; business_id: string | null; city_id: string }>(
       `select q.subject_id, q.business_id, q.city_id from queue_items q where q.id = $1::bigint and ${COLA} for update`, [id, s.cities])).rows[0];
     if (!q) return no(E2("Este caso ya se decidió.", "This case has already been decided."));
+    // E2 (0380, LAUNCH 9t «la devolución de la cola de Soporte que Stripe da por fallida…») · La solicitud tomada ANTES de leer la devolución (el orden de
+    // cobros › devolucionFallidaEnStripe: la solicitud, el cobro, la devolución): si Stripe la da por fallida a la vez, o la ve fallida aquí y no la suma, o
+    // espera a que esto termine y resta lo que se sumó. Lo sumado queda marcado (help_queue_refunds, en esta transacción): el webhook resta solo eso.
+    await c.query(`select 1 from help_requests where id = $1::bigint for update`, [q.subject_id]);
     const devuelto = a.rf ? (await c.query<{ amt: number }>(`select amount_cents as amt from refunds where id = $1::bigint and (status = 'done' or manual_at is not null)`, [a.rf])).rows[0]?.amt ?? -1 : 0;
     if (devuelto < 0) return no(E2("La devolución de este caso todavía no terminó. Inténtalo en un momento.", "The refund for this case has not finished yet. Try again in a moment."));
     const h = await c.query(`update help_requests set status = 'resolved', resolution = $2, resolved_at = now(), resolved_by = $3, closed_by = 'admin', refunded_cents = refunded_cents + $4, updated_at = now()
                               where id = $1::bigint and status in ('open', 'answered', 'escalated') returning number`, [q.subject_id, m, s.id, devuelto]);
     if (!h.rowCount) {
       if (!devuelto) return no(E2("Esta solicitud ya se resolvió.", "This request has already been resolved."));
-      // La solicitud se cerró por otro lado, pero el dinero de este caso salió: queda sumado (una vez: este paso cierra el caso de la cola).
+      // La solicitud se cerró por otro lado, pero el dinero de este caso salió: queda sumado (una vez: este paso cierra el caso de la cola), con su marca.
       await c.query(`update help_requests set refunded_cents = refunded_cents + $2, updated_at = now() where id = $1::bigint`, [q.subject_id, devuelto]);
       h.rows.push((await c.query<{ number: string }>(`select number from help_requests where id = $1::bigint`, [q.subject_id])).rows[0]!);
     }
+    // E2 (0380) · Lo sumado, marcado en la misma transacción (help_queue_refunds): el webhook que la dé por fallida resta solo esto.
+    if (devuelto > 0 && a.rf) await c.query(`insert into help_queue_refunds (refund_id, help_request_id, city_id, amount_cents) values ($1::bigint, $2::bigint, $3, $4)`, [a.rf, q.subject_id, q.city_id, devuelto]);
     await c.query(`update queue_items set status = 'decided', decision = 'resuelta', reason = $2, decided_by = $3, decided_at = now() where id = $1::bigint`, [id, m, s.id]);
     // 7g · El mensaje salió de un borrador del copiloto (de ESTA ayuda, de ESTA persona del equipo, sin usar): se anota una vez si tal cual o editado.
     if (borrador && /^[0-9a-f-]{36}$/.test(String(borrador)))

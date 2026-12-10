@@ -2498,6 +2498,40 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       for (const x of [L, L2]) await db.query(`update plan_subscriptions set status = 'cancelled', cancelled_at = now(), next_charge_on = null where id = $1::bigint`, [x.id]);
     }
     {
+      // (9b) E2 (10 dic, LAUNCH 9q «0249: lo que queda» (6) y (7)) · Dos planes del mismo negocio sin cuenta que empiezan a esperar A LA VEZ: UNA alerta al
+      // equipo (el candado del negocio en avisosPlan; antes, «¿hay una abierta?» y anotarla iban separados y abrían dos). Y un plan cancelado con avisos
+      // debidos los pierde en la misma sentencia (0381).
+      const SC = await datos('NEG-HOGAR');
+      await db.query(`update stripe_accounts set charges_enabled = false where business_id = $1`, [SC.b]);
+      const abiertas = () => n1(`select count(*)::int as n from money_alerts a where a.kind = 'account_missing' and a.business_id = $1
+                                   and coalesce((select m.action from money_alert_notes m where m.alert_id = a.id order by m.at desc, m.id desc limit 1), '') not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano')`, [SC.b]);
+      const L3 = await plan(SC), L4 = await plan(SC), equipo0 = alEquipo.length;
+      for (const x of [L3, L4]) await db.query(`update operations set details = details || '{"svcId":"1","casa":{"dir":"Calle 9q","tenure":"own"}}'::jsonb where id = $1::bigint`, [x.op]);
+      // El otro plan, a medio anotar: su transacción tiene el candado del negocio y su alerta escrita sin confirmar. El barrido de L3 espera el candado y,
+      // al soltarse, ve la abierta (sin candado no esperaba, no la veía y abría la suya: dos).
+      const k = await db.connect();
+      await k.query('begin');
+      await k.query(`select pg_advisory_xact_lock(hashtextextended('account_missing:' || $1::text, 0))`, [SC.b]);
+      await k.query(`insert into money_alerts (kind, subject_id, business_id, city_id, amount_cents, detail) values ('account_missing', $1, $2, 'hzl', 14900, '{"es":"otro plan","en":"other plan"}'::jsonb)`, [`cuenta:${SC.b}:${L4.id}:9b`, SC.b]);
+      const va = PL.barrerPlanes({ numero: L3.num });
+      await new Promise((r) => setTimeout(r, 800));
+      const esperaba = await n1(`select count(*)::int as n from pg_locks where locktype = 'advisory' and not granted`);
+      await k.query('commit'); k.release();
+      await va;
+      const nAl = await abiertas(), nEq = alEquipo.slice(equipo0).filter((x) => x[0] === 'din_alerta' && /sin su cuenta de cobro/.test(x[1].es.que)).length;
+      ok((await sub(L3.id)).st === 'paused' && esperaba >= 1 && nAl === 1 && nEq === 0,
+        `dos planes del mismo negocio empiezan a esperar a la vez: el segundo espera el candado del negocio (${esperaba}) y no abre otra alerta (${nAl}) ni avisa otra vez (${nEq})`);
+      await PL.barrerPlanes({ numero: L4.num });
+      ok((await sub(L4.id)).st === 'paused' && await abiertas() === 1, 'y el otro plan, después, tampoco');
+      await db.query(`update plan_subscriptions set notice_owed = '{"avisos":[],"desde":"2026-12-10T00:00:00Z"}'::jsonb where id = $1::bigint`, [L3.id]);
+      await db.query(`update plan_subscriptions set status = 'cancelled', cancelled_at = now(), next_charge_on = null where id = $1::bigint`, [L3.id]);
+      const c3 = await q1(`select notice_owed is null as nada, notice_tries as t, notice_next_at is null as sin from plan_subscriptions where id = $1::bigint`, [L3.id]);
+      ok(c3.nada && c3.t === 0 && c3.sin, 'el plan que se cancela con avisos debidos los pierde (y su turno) en la misma sentencia: la base (0381)');
+      await db.query(`update stripe_accounts set charges_enabled = true where business_id = $1`, [SC.b]);
+      await db.query(`update plan_subscriptions set status = 'cancelled', cancelled_at = now(), next_charge_on = null where id = $1::bigint`, [L4.id]);
+      await alertas.cerrarAlertasResueltas();
+    }
+    {
       // (10) Revisión de Fable de 7e9b28f (0251) · El aviso sale DESPUÉS de decidir, con el plan tomado. El cliente cambia la tarjeta mientras el «no» se
       // está aplicando (su transacción tiene el plan): falloPlan espera el candado, ve la tarjeta nueva y se salta; el aviso no sale (antes salía primero,
       // con lo leído sin candado, y prometía un reintento que no se aplicaba).

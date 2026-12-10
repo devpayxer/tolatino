@@ -14,7 +14,7 @@ const correr = (G) => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return []; }
   catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); }
 };
-const CO = 'apps/web/lib/cobro-fuera.ts', PL = 'apps/web/lib/planes.ts', RE = 'apps/web/lib/rentas.ts', M = 'packages/db/migrations/0249_plan_fallo_una_vez_y_sin_cuenta.sql', M50 = 'packages/db/migrations/0251_fallo_avisa_despues.sql', M53 = 'packages/db/migrations/0253_aviso_fallo_espaciado.sql';
+const CO = 'apps/web/lib/cobro-fuera.ts', PL = 'apps/web/lib/planes.ts', RE = 'apps/web/lib/rentas.ts', M = 'packages/db/migrations/0249_plan_fallo_una_vez_y_sin_cuenta.sql', M50 = 'packages/db/migrations/0251_fallo_avisa_despues.sql', M53 = 'packages/db/migrations/0253_aviso_fallo_espaciado.sql', M81 = 'packages/db/migrations/0381_plan_cancelado_sin_avisos_debidos.sql';
 const UI = 'apps/web/app/(app)/plan/[num]/PlanEstado.tsx', PN = 'apps/web/app/panel/Citas.tsx', AT = 'apps/web/lib/admin-tx.ts', DA = 'apps/web/lib/dinero-alertas.ts';
 const NO = 'rechaza una intención por un «no» sin dejar lo que se debe', DB = 'la base no impone lo debido de un «no»', FP = 'falloPlan: el fallo del mes se cuenta UNA vez';
 // [guardián, archivo, texto bueno que se cambia, el defecto, mensaje que debe salir (null = el guardián NO debe fallar), qué es]
@@ -74,6 +74,14 @@ const casos = [
   [F2, AT, "select 'plan:sin_cuenta' from plan_subscriptions ps", "select null from plan_subscriptions ps", 'Super Admin › Transacciones no dice', 'el Super Admin no lo dice'],
   [F2, DA, "then 'pending' else 'cuenta_lista' end where a.kind = 'account_missing'", "then 'pending' else 'pending' end where a.kind = 'account_missing'", 'la alerta account_missing', 'la alerta del equipo no se cierra sola'],
   [F2, M, "('plan_sigue', ", "('plan_sigue_x', ", 'la migración 0249 no trae las plantillas', 'falta la plantilla «tu plan sigue»'],
+  // E2 (10 dic, LAUNCH 9q «0249: lo que queda» (6) y (7)) · Como estaba: «¿hay una abierta?» y anotarla sin el candado del negocio (dos planes a la vez,
+  // dos account_missing); la alerta que se reabre o se anuncia aunque ya estuviera; y el plan cancelado que se queda con avisos debidos.
+  [F2, PL, "      await c.query(`select pg_advisory_xact_lock(hashtextextended('account_missing:' || $1::text, 0))`, [al.negocio]);\n", '', 'esperaCuenta: el plan espera la cuenta del negocio SIN contar un fallo', 'la alerta del negocio sin su candado (dos planes a la vez abren dos)'],
+  [F2, PL, 'return AL.anotarNuevaEnTx(c, "account_missing"', 'return AL.alertarEnTx(c, "account_missing"', 'esperaCuenta: el plan espera la cuenta del negocio SIN contar un fallo', 'la alerta del plan y mes ya resuelta se reabre (alertarEnTx)'],
+  [F2, PL, '      if (abierta) return false;\n', '', 'esperaCuenta: el plan espera la cuenta del negocio SIN contar un fallo', 'anota la alerta aunque ya haya una abierta'],
+  [F2, PL, 'if (nueva) await AL.avisarAlEquipo("account_missing"', 'await AL.avisarAlEquipo("account_missing"', 'esperaCuenta: el plan espera la cuenta del negocio SIN contar un fallo', 'avisa al equipo aunque la alerta no fuera nueva'],
+  [F2, M81, "    new.notice_owed := null; new.notice_tries := 0; new.notice_next_at := null;\n", '', 'un plan que se cancela vacía sus avisos debidos', 'el plan cancelado se queda con sus avisos debidos'],
+  [F2, M81, 'create trigger plan_subscriptions_cancelado_sin_avisos before update of status', '-- create trigger plan_subscriptions_cancelado_sin_avisos before update of status', 'un plan que se cancela vacía sus avisos debidos', 'el disparador del cancelado no queda'],
   // Control: un comentario que cuenta el defecto no es el defecto.
   [F2, PL, 'async function esperaCuenta(', '// antes: if (!destino) { await rechazoPlan(subId, s.op, s.num, s.uid); return; }\nasync function esperaCuenta(', null, 'control: un comentario con el defecto no es el defecto'],
   // ── avisoFalloEspaciado (0253): el aviso debido que no queda espera su turno, cada vez más espaciado, hasta las 24 h ──

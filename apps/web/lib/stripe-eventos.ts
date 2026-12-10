@@ -10,7 +10,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
-import { avisarCierreDisputa, avisarDisputa, cerrarDisputaEn, efectosCierreEn, registrarDisputaEn } from "@/lib/disputas";
+import { avisarCierreDisputa, avisarDisputa, candadoDeDisputa, cerrarDisputaEn, efectosCierreEn, registrarDisputaEn } from "@/lib/disputas";
 
 /* Los eventos de Stripe (webhook: app/api/stripe/webhook/route.ts, que solo verifica la firma y llama aquí). Cada evento se guarda una vez y se aplica al
    libro propio: la cuenta del negocio, cobros cancelados o capturados fuera de la app, devoluciones (también la que Stripe da por fallida después:
@@ -352,6 +352,7 @@ async function avisoDeEstado(c: PoolClient, ev: Ev): Promise<(() => Promise<void
   // n2 · El cierre «superado» (llegó otro evento de la disputa después) también vuelve a pedir el aviso de su resultado, leído del libro.
   // m1 (revisión de Fable de c4a281c) · Y los efectos del cierre de su estado real (idempotentes): si un updated más nuevo la dejó final, quedan aquí.
   if (ev.type === "charge.dispute.closed") {
+    await candadoDeDisputa(c, String(ev.data.object.id)); // E2 · candado del intento → fila (disputas › candadoDeDisputa)
     const x = (await c.query<{ id: string; biz: string | null; op: string | null; st: string; city: string | null }>(`select id::text, business_id as biz, operation_id::text as op, status as st, city_id as city from disputes where stripe_dispute_id = $1 for update`, [String(ev.data.object.id)])).rows[0];
     if (!x) return null;
     await efectosCierreEn(c, { id: x.id, city: x.city, antes: x.st }, x.st);

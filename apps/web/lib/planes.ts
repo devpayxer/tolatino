@@ -491,9 +491,18 @@ export async function avisosPlan(subId: string): Promise<void> {
   const ok = await CF.mandarAvisos(x.n.avisos ?? []);
   const al = x.n.alerta;
   if (al) {
-    const abierta = (await db().query(`select 1 from money_alerts a where a.kind = 'account_missing' and a.business_id = $1
-                                          and coalesce((select m.action from money_alert_notes m where m.alert_id = a.id order by m.at desc, m.id desc limit 1), '') not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano') limit 1`, [al.negocio])).rowCount;
-    if (!abierta) await AL.alertar("account_missing", al.sujeto, { monto: al.monto, negocio: al.negocio, ciudad: al.ciudad, detalle: al.detalle });
+    // E2 (LAUNCH 9q «0249: lo que queda» (6)) · «¿Hay una abierta?» y anotarla, juntas y con el candado del negocio (de transacción): dos planes del mismo
+    // negocio que empiezan a esperar a la vez abrían dos account_missing (cada una con su sujeto). El aviso al equipo, después del commit. Guardián
+    // planSinCuentaNoEsDelBanco.
+    const nueva = await tx(async (c) => {
+      await c.query(`select pg_advisory_xact_lock(hashtextextended('account_missing:' || $1::text, 0))`, [al.negocio]);
+      const abierta = (await c.query(`select 1 from money_alerts a where a.kind = 'account_missing' and a.business_id = $1
+                                         and coalesce((select m.action from money_alert_notes m where m.alert_id = a.id order by m.at desc, m.id desc limit 1), '') not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano') limit 1`, [al.negocio])).rowCount;
+      if (abierta) return false;
+      // Una por sujeto (la de este plan y mes, si ya existe, no se abre otra ni se reabre), dentro de la transacción del candado.
+      return AL.anotarNuevaEnTx(c, "account_missing", al.sujeto, { monto: al.monto, detalle: al.detalle, negocio: al.negocio, ciudad: al.ciudad });
+    });
+    if (nueva) await AL.avisarAlEquipo("account_missing", { detalle: al.detalle, ciudad: al.ciudad });
   }
   if (!ok && !x.viejo) {
     await db().query(`update plan_subscriptions set notice_tries = notice_tries + 1,

@@ -258,6 +258,26 @@ antes del 21 nov no tiene el dato: su alerta dice mirarla en Stripe y resolverla
 | La resolviste, el saldo volvió a cero o más y después cayó otra vez | Es un episodio nuevo: llega una alerta nueva, aunque sea por menos. |
 | Una cuenta en pausa | Su calendario queda «manual» (pausa) y también le deja a Stripe recuperar un saldo negativo de su banco. |
 
+### Una disputa que llega antes que su cobro, y la devolución de Soporte que Stripe da por fallida (desde el 10 dic)
+- **La disputa sin su cobro:** a veces el aviso de una disputa llega antes que el del cobro (son avisos distintos de Stripe), o es de un cobro que no está en
+  el libro. Queda anotada con su intento de pago y, en cuanto el cobro de ese intento llega, la base la une sola: su pedido, su negocio, su caso en Colas,
+  la auditoría y el aviso al negocio (una vez). Si pasados **15 minutos** sigue sin su cobro, llega la alerta **«Disputa sin su cobro en el libro»**
+  con su monto y su intento: búscala en Stripe. Mientras tanto «Devuelta por fuera», «Devolver otra vez» y el pago del organizador no la ven. La alerta
+  se cierra sola cuando la disputa queda unida.
+- **La devolución de Soporte que Stripe da por fallida:** cuando Colas › Soporte devuelve dinero, la solicitud suma lo devuelto y deja una marca de esa
+  devolución (no se borra). Si después Stripe la da por fallida, se resta de la solicitud **solo si se había sumado** (con su marca), y una vez. Antes,
+  si el proceso se cortaba antes de sumar, la fallida restaba lo de otra devolución.
+
+| Caso | Qué pasa |
+|---|---|
+| La disputa y el cobro llegan a la vez | Siempre queda unida: la base los pone en fila por el intento. |
+| La disputa ya estaba perdida o aceptada cuando se une | El cobro queda marcado así y sus devoluciones fallidas se resuelven solas (lo devolvió el banco), como si hubiera llegado después. |
+| Una disputa ya unida | No cambia de cobro. |
+| La disputa nunca encuentra su cobro (no es de To'Latino) | La alerta sigue abierta hasta que alguien la resuelve. |
+| La base no pudo unirla (un error al unirla) | El cobro se guarda igual; la disputa queda sin cobro y la alerta sale enseguida diciendo el error: revísala a mano. |
+| Una disputa de antes del 10 dic sin cobro | No alerta: esas no guardaron su intento y no hay cómo unirlas solas. Se ven en Colas › Disputas como siempre. |
+| Una disputa sin cobro de hace más de 30 días | No vuelve a alertar: ya tuvo su alerta (el barrido mira solo los últimos 30 días). |
+
 ## Los eventos del webhook
 El libro se pone al día con lo que Stripe avisa por el webhook (firmado). Al conectar Stripe se crean **dos endpoints** en Stripe (Developers ›
 Webhooks), los dos con la misma dirección (`https://pruebas.tolatino.com/api/stripe/webhook` en el sandbox; la de producción, al encenderla), y cada
@@ -584,6 +604,26 @@ has no tag: its alert says to check it in Stripe and resolve it manually.
 | You resolved it and the balance gets worse (more negative than when you resolved it) | A new alert arrives right away, even before the 7 days (also the same day). |
 | You resolved it, the balance went back to zero or more and then dropped again | It is a new episode: a new alert arrives, even for less. |
 | A paused account | Its schedule stays «manual» (paused) and it also lets Stripe recover a negative balance from its bank. |
+
+### A dispute that arrives before its charge, and a Support refund Stripe marks as failed (since Dec 10)
+- **A dispute without its charge:** sometimes Stripe's dispute notice arrives before the charge's (they are separate notices), or it belongs to a charge
+  that is not in the ledger. It is recorded with its payment intent and, as soon as the charge for that intent arrives, the database links it by itself:
+  its order, its business, its case in Queues, the audit log and the notice to the business (once). If after **15 minutes** it still has no charge, the
+  alert **«Dispute without its charge in the ledger»** arrives with its amount and intent: look it up in Stripe. Until then «Refunded outside», «Refund
+  again» and the organizer payout do not see it. The alert closes by itself once the dispute is linked.
+- **A Support refund Stripe marks as failed:** when Queues › Support refunds money, the request adds what was refunded and keeps a mark of that refund
+  (never deleted). If Stripe later marks it as failed, it is subtracted from the request **only if it had been added** (with its mark), and once.
+  Before, if the process stopped before adding it, the failed refund subtracted another refund's money.
+
+| Case | What happens |
+|---|---|
+| The dispute and the charge arrive at the same time | It always ends up linked: the database queues them by intent. |
+| The dispute was already lost or accepted when linked | The charge is marked that way and its failed refunds resolve by themselves (the bank returned it), as if it had arrived later. |
+| A dispute already linked | It does not change charge. |
+| The dispute never finds its charge (not To'Latino's) | The alert stays open until someone resolves it. |
+| The database could not link it (an error while linking) | The charge is saved anyway; the dispute stays without a charge and the alert arrives right away with the error: check it by hand. |
+| A dispute from before Dec 10 without a charge | No alert: those did not store their intent and cannot link by themselves. They show in Queues › Disputes as always. |
+| A dispute without a charge from more than 30 days ago | It does not alert again: it already had its alert (the sweep only looks at the last 30 days). |
 
 ### Webhook events
 The ledger catches up with what Stripe reports through the (signed) webhook. Connecting Stripe means creating **two endpoints** in Stripe (Developers ›

@@ -9503,6 +9503,11 @@ const guardianes = {
      cambiar su tarjeta lo saca; (4) espejo y triángulo: el plan del cliente, la fila del panel y el Super Admin lo dicen con su texto, y la alerta se
      cierra sola cuando ningún plan del negocio espera. Con la base: din9t4 (11). Al revés: alrevesFalloUnaVez. */
   planSinCuentaNoEsDelBanco() {
+    // E2 (0381, LAUNCH 9q «0249: lo que queda» (7)) · Un plan cancelado no se queda con avisos debidos de su espera: la base los vacía al cancelar.
+    { const M81 = "packages/db/migrations/0381_plan_cancelado_sin_avisos_debidos.sql", f81 = ultimaFn("plan_subscriptions_cancelado_sin_avisos");
+      if (!existsSync(M81) || !/create trigger plan_subscriptions_cancelado_sin_avisos before update of status on plan_subscriptions for each row/.test(readFileSync(M81, "utf8").replace(/--.*$/gm, ""))
+          || !/if new\.status = 'cancelled' and old\.status is distinct from 'cancelled' and new\.notice_owed is not null then\s*new\.notice_owed := null; new\.notice_tries := 0; new\.notice_next_at := null;/.test(f81))
+        falla("planSinCuentaNoEsDelBanco", M81, 0, "un plan que se cancela vacía sus avisos debidos y su turno (la base, al cancelar, lo cancele quien lo cancele)"); }
     const G = "planSinCuentaNoEsDelBanco", PL = "apps/web/lib/planes.ts", UI = "apps/web/app/(app)/plan/[num]/PlanEstado.tsx", PN = "apps/web/app/panel/Citas.tsx",
       AT = "apps/web/lib/admin-tx.ts", AU = "apps/web/app/admin/Transacciones.tsx", DA = "apps/web/lib/dinero-alertas.ts", M = "packages/db/migrations/0249_plan_fallo_una_vez_y_sin_cuenta.sql";
     const pl = existsSync(PL) ? sinComent(PL) : "", cp = cuerpoFn(pl, "cobrarPeriodo"), ec = cuerpoFn(pl, "esperaCuenta"), sc = cuerpoFn(pl, "siguePorCuenta"), pc = cuerpoFn(pl, "planCliente");
@@ -9515,8 +9520,9 @@ const guardianes = {
       || !ec.includes('if (pasarela.modo() === "apagado") return;') || !/\{ a: "u", quien: s\.uid, tpl: "plan_espera_negocio", [^\n]*unaVez: llave \}/.test(ec) || !/\{ a: "b", quien: s\.biz, tpl: "biz_plan_sin_cuenta", [^\n]*href: `\/panel\/\$\{s\.biz\}\/cobros`[^\n]*unaVez: llave \}/.test(ec)
       || !ec.includes("llave = `plan_sin_cuenta:${subId}:${s.next}`") || !/alerta: \{ sujeto: `cuenta:\$\{s\.biz\}:\$\{subId\}:\$\{s\.next\}`/.test(ec)
       || /\bavisar(?:Negocio)?\(|alertar\(/.test(ec) || !/\n  \}\);\n  if \(hecho\) await avisosPlan\(subId\);\n\}$/.test(ec)
-      || !/if \(!abierta\) await AL\.alertar\("account_missing", al\.sujeto,/.test(ap) || !/update plan_subscriptions set notice_owed = null where id = \$1::bigint and notice_owed = \$2::jsonb`/.test(ap) || !/\n  if \(!ok && !x\.viejo\) \{\n[\s\S]*?\n    return;\n  \}\n/.test(ap) || !ec.includes("cancel_reason = 'plan_sin_cuenta' where kind = 'appointment' and details->>'plan' = $1 and status = 'confirmed' and scheduled_at > now()`, [s.num]);"))
-      falla(G, PL, 0, "esperaCuenta: el plan espera la cuenta del negocio SIN contar un fallo (en pausa con account_wait_at, sin visitas), con el aviso al cliente y al negocio (una vez por plan y mes) y la alerta account_missing, anotados en la transacción que decide la espera y mandados DESPUÉS (avisosPlan); con la tarjeta de la plataforma apagada no hace nada");
+      || !/await c\.query\(`select pg_advisory_xact_lock\(hashtextextended\('account_missing:' \|\| \$1::text, 0\)\)`, \[al\.negocio\]\);\s*const abierta = [\s\S]*?if \(abierta\) return false;(?:\s*\/\/[^\n]*)?\s*return AL\.anotarNuevaEnTx\(c, "account_missing", al\.sujeto, \{ monto: al\.monto, detalle: al\.detalle, negocio: al\.negocio, ciudad: al\.ciudad \}\);\n\s*\}\);/.test(ap)
+      || !/export async function anotarNuevaEnTx\([^\n]*\): Promise<boolean> \{\s*return !!\(await c\.query\(\s*`insert into money_alerts [^`]*on conflict \(kind, subject_id\) do nothing`/.test(readFileSync("apps/web/lib/dinero-alertas.ts", "utf8")) || !ap.includes('if (nueva) await AL.avisarAlEquipo("account_missing", { detalle: al.detalle, ciudad: al.ciudad });') || !/update plan_subscriptions set notice_owed = null where id = \$1::bigint and notice_owed = \$2::jsonb`/.test(ap) || !/\n  if \(!ok && !x\.viejo\) \{\n[\s\S]*?\n    return;\n  \}\n/.test(ap) || !ec.includes("cancel_reason = 'plan_sin_cuenta' where kind = 'appointment' and details->>'plan' = $1 and status = 'confirmed' and scheduled_at > now()`, [s.num]);"))
+      falla(G, PL, 0, "esperaCuenta: el plan espera la cuenta del negocio SIN contar un fallo (en pausa con account_wait_at, sin visitas), con el aviso al cliente y al negocio (una vez por plan y mes) y la alerta account_missing (una por negocio: «¿hay una abierta?» y anotarla bajo el candado del negocio, E2), anotados en la transacción que decide la espera y mandados DESPUÉS (avisosPlan); con la tarjeta de la plataforma apagada no hace nada");
     // 29 nov (revisión de Fable de 7e9b28f, 0251) · «Ya la tiene» en TOCA_PLAN es lo mismo que mira cuentaDe (el modo de la pasarela: $2), y TOCA_PLAN toma
     // también el plan con avisos debidos (notice_owed); unPlan los manda primero.
     if (!sc || !sc.includes("if (!w || !(await cuentaDe(db(), w.biz))) return;") || !/where id = \$1::bigint and status = 'paused' and account_wait_at is not null`/.test(sc) || !/unaVez: `plan_sigue:\$\{x\.id\}:\$\{w\.desde\}`/.test(sc)
@@ -33892,6 +33898,92 @@ const guardianes = {
     const EP = "apps/web/app/panel/EventosPanel.tsx", EVC = "apps/web/app/panel/EventosCambios.tsx", ep = sinComent(EP), evc = sinComent(EVC);
     if (!ep.includes("A TU BANCO CON EL PAGO DEL ${diaSemana(X.cfg.bancoDia, true).toUpperCase()}") || /A TU BANCO[^`]*\$\{diaSemana(Txt)?\(X\.cfg\.pagoDia/.test(ep)) falla(G, EP, 0, "«a tu banco» dice el día del BANCO (pagos_banco_dia), no el de la transferencia");
     if (!evc.includes("sale a tu banco con el pago del día siguiente (${diaSemana(L.bancoDia, true)};") || /a tu banco[^`]*\$\{diaSemana(Txt)?\(L\.pagoDia/.test(evc)) falla(G, EVC, 0, "«te llega a tu banco» dice el día del BANCO (pagos_banco_dia), no el de la transferencia");
+  },
+
+  /* E2 (10 dic, 0380; LAUNCH 9t «una disputa sin cobro no frena "Devuelta por fuera"» y «la devolución de la cola de Soporte (sop-q) que Stripe da por
+     fallida…») · disputaSinCobro. Lo que se teme, por clases:
+     (1) una disputa que se queda sin su cobro en el libro (llegó antes que él): «Devuelta por fuera», «Devolver otra vez», refunds_al_banco y el martes del
+     organizador miran disputes.payment_id y no la ven (a la persona le llega dos veces). La base la une en los DOS órdenes (al insertarla y cuando un cobro
+     recibe su intento), con el candado de transacción del intento en los dos (sin él, dos transacciones a la vez la dejan sin unir); al unirla tarde, si ya
+     estaba perdida o aceptada, refunds_al_banco; una unida no cambia de cobro; registrarDisputaEn guarda el intento y usa lo que la base dejó en la fila
+     (no lo leído sin candado); la que sigue sin cobro alerta (dispute_unlinked) y se cierra sola al unirse; la unida tarde avisa al negocio con su llave.
+     Ninguna migración posterior quita sus triggers, y la ÚLTIMA definición de cada función conserva el candado.
+     (2) lo que el webhook resta de un caso sin que nadie lo hubiera sumado: en devolucionFallidaEnStripe, la resta de la cola de Soporte (sop-q) va atada a
+     la marca del paso 3 (help_queue_refunds, insertada por decidirSop en la transacción que suma, con la solicitud tomada antes de leer la devolución).
+     Al revés: pruebas/alreves/alrevesDisputaSinCobro.cjs; con la base: pruebas/e2e/din9e2.cjs. */
+  disputaSinCobro() {
+    const G = "disputaSinCobro", M = "packages/db/migrations/0380_disputa_sin_cobro_y_devolucion_cola.sql", DI = "apps/web/lib/disputas.ts", DA = "apps/web/lib/dinero-alertas.ts",
+      CO = "apps/web/lib/cobros.ts", AC = "apps/web/app/admin/acciones-colas.ts", E2E = "pruebas/e2e/din9e2.cjs";
+    for (const f of [M, DI, DA, CO, AC, E2E]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de la disputa sin cobro o de la devolución de la cola");
+    const m = readFileSync(M, "utf8"), di = sinComent(DI), da = sinComent(DA), co = sinComent(CO), ac = sinComent(AC);
+    // (1) La base une la disputa a su cobro, en los dos órdenes y con el candado del intento (la ÚLTIMA definición de cada función).
+    if (!/pg_advisory_xact_lock\(hashtextextended\('disputa-pi:' \|\| pi, 0\)\)/.test(ultimaFn("disputa_candado_pi")))
+      falla(G, M, 0, "disputa_candado_pi: el candado de TRANSACCIÓN del intento (pg_advisory_xact_lock; uno de sesión no sirve detrás de un pooler)");
+    const une = ultimaFn("disputes_une_cobro"), pag = ultimaFn("payments_une_disputas");
+    if (!/perform disputa_candado_pi\(new\.payment_intent\);[\s\S]*from payments y where y\.stripe_payment_intent = new\.payment_intent/.test(une))
+      falla(G, M, 0, "disputes_une_cobro: al insertar una disputa sin cobro toma el candado de su intento ANTES de buscar el cobro");
+    if (!/perform disputa_candado_pi\(new\.stripe_payment_intent\);\s*for v in select [^;]*from disputes x\s+where x\.payment_intent = new\.stripe_payment_intent and x\.payment_id is null and x\.leg_charge_id is null order by x\.id for update loop[\s\S]*update disputes x set payment_id = new\.id/.test(pag))
+      falla(G, M, 0, "payments_une_disputas: cuando un cobro recibe su intento toma el candado ANTES de unir las disputas que lo esperaban");
+    // Revisión independiente (2) · Cada disputa en su subtransacción: si unirla falla, el cobro se escribe igual y la disputa queda con su alerta.
+    if (!/loop\s+begin\s+update disputes x set payment_id = new\.id[\s\S]*?exception when others then[\s\S]*?insert into money_alerts \(kind, subject_id, city_id, amount_cents, detail\)\s+values \('dispute_unlinked', v\.id::text[\s\S]*?on conflict \(kind, subject_id\) do nothing;\s+end;\s+end loop;/.test(pag))
+      falla(G, M, 0, "payments_une_disputas: cada disputa en su bloque con excepción (si unirla falla, el INSERT del cobro no se cae: la disputa queda sin cobro y con su alerta dispute_unlinked)");
+    if (!/if d\.status in \('lost', 'accepted'\) then perform refunds_al_banco\(new\.id\); end if;/.test(pag))
+      falla(G, M, 0, "payments_une_disputas: la que se une ya perdida o aceptada resuelve las fallidas de ese cobro (refunds_al_banco), como al cerrarse");
+    if (!/update payments set failure_code = case d\.status/.test(pag) || !/update queue_items set business_id = coalesce\(business_id, d\.business_id\)/.test(pag) || !pag.includes("'pago.disputa.unida'"))
+      falla(G, M, 0, "payments_une_disputas: al unirla tarde, el cobro con su failure_code, el caso de Colas con su negocio y la auditoría de sistema");
+    if (!/create trigger disputes_une_cobro before insert on disputes for each row/.test(m) || !/create trigger payments_une_disputas after insert or update of stripe_payment_intent on payments for each row when \(new\.stripe_payment_intent is not null\)/.test(m))
+      falla(G, M, 0, "los dos triggers que unen la disputa a su cobro (al insertarla y cuando el cobro recibe su intento)");
+    if (!/old\.payment_id is not null and new\.payment_id is distinct from old\.payment_id/.test(ultimaFn("disputes_cobro_fijo")) || !/create trigger disputes_cobro_fijo before update on disputes for each row/.test(m))
+      falla(G, M, 0, "una disputa unida a su cobro no cambia de cobro (disputes_cobro_fijo)");
+    for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql") && y > "0380")) {
+      const t = readFileSync(`packages/db/migrations/${x}`, "utf8"), f = `packages/db/migrations/${x}`;
+      if (/drop trigger[^;]*\b(disputes_une_cobro|payments_une_disputas|disputes_cobro_fijo)\b/.test(t) && !/create trigger (disputes_une_cobro|payments_une_disputas|disputes_cobro_fijo)\b/.test(t))
+        falla(G, f, 0, "quita un trigger que une la disputa a su cobro (0380): una disputa que llega antes que su cobro dejaría de verse");
+    }
+    if (!di.includes("simulated, leg_charge_id, payment_intent)") || !di.includes("(select l.id from leg_charges l where l.pi = $11::text), $12)") || !di.includes("x.pi && x.pi.length >= 3 ? x.pi.slice(0, 200) : null"))
+      falla(G, DI, 0, "registrarDisputaEn guarda el intento de la disputa (payment_intent): sin él, la base no la puede unir a su cobro");
+    if (!di.includes("returning id::text, (xmax = 0) as nuevo, status as st, city_id as city, payment_id::text as pid, operation_id::text as op, business_id as biz") || !di.includes("await abrirCaso(c, d.id, d.biz, d.city);")
+        || !di.includes("return { id: d.id, nuevo: d.nuevo, biz: d.biz, op: d.op,"))
+      falla(G, DI, 0, "registrarDisputaEn usa el cobro, el negocio y la ciudad que la base dejó en la fila (returning), no lo leído antes sin candado");
+    if (!da.includes("a.kind = 'dispute_unlinked' and a.subject_id = d.id::text") || !/where d\.payment_id is null and d\.leg_charge_id is null and d\.payment_intent is not null\s+and d\.created_at < now\(\) - make_interval\(mins => \$1::int\) and d\.created_at > now\(\) - make_interval\(days => \$2::int\)/.test(da) || !/export const DISPUTA_SIN_COBRO_DIAS = 30;/.test(da) || !da.includes('alertar("dispute_unlinked", d.id,'))
+      falla(G, DA, 0, "barrerAlertasDinero: la disputa que sigue sin cobro pasados DISPUTA_SIN_COBRO_MIN abre dispute_unlinked, una vez; solo las que tienen intento (sin falsas alarmas de las de antes de 0380) y de los últimos DISPUTA_SIN_COBRO_DIAS (el barrido no crece con el histórico)");
+    if (!/create index if not exists disputes_sin_cobro_creado_idx on disputes \(created_at\) where payment_id is null and leg_charge_id is null and payment_intent is not null;/.test(m))
+      falla(G, M, 0, "el índice parcial de la alerta de la disputa sin cobro (con intento)");
+    // Revisión independiente (1) · El orden de los candados, en todos los que bloquean una disputa: el candado del intento y DESPUÉS la fila (como
+    // payments_une_disputas). Al revés, un cobro del mismo intento a la vez cerraba un deadlock.
+    { const EV = "apps/web/lib/stripe-eventos.ts", ev = sinComent(EV);
+      const antesDe = (txt, a, b) => { const i = txt.indexOf(a), j = txt.indexOf(b); return i >= 0 && j >= 0 && i < j; };
+      const reg = cuerpoFn(di, "registrarDisputaEn"), cer = cuerpoFn(di, "cerrarDisputaEn");
+      if (!antesDe(reg, "if (piD) await c.query(`select disputa_candado_pi($1)`, [piD]);", "from disputes where stripe_dispute_id = $1 for update") || !reg.includes("x.pi && x.pi.length >= 3 ? x.pi.slice(0, 200) : null"))
+        falla(G, DI, 0, "registrarDisputaEn: el candado del intento ANTES de bloquear la disputa (el orden de payments_une_disputas; al revés, deadlock con el cobro del mismo intento)");
+      if (!antesDe(cer, "await candadoDeDisputa(c, stripeId);", "from disputes where stripe_dispute_id = $1 for update"))
+        falla(G, DI, 0, "cerrarDisputaEn: candadoDeDisputa ANTES de bloquear la disputa");
+      if (!/export async function candadoDeDisputa\([^\n]*\{\s*await c\.query\(`select disputa_candado_pi\(d\.payment_intent\) from disputes d where d\.stripe_dispute_id = \$1 and d\.payment_intent is not null and d\.payment_id is null and d\.leg_charge_id is null`/.test(di))
+        falla(G, DI, 0, "candadoDeDisputa: el candado del intento de la disputa que espera su cobro");
+      const ia = ev.indexOf('if (ev.type === "charge.dispute.closed") {'), av = ia < 0 ? "" : ev.slice(ia, ia + 900);
+      if (!antesDe(av, "await candadoDeDisputa(c, String(ev.data.object.id));", "from disputes where stripe_dispute_id = $1 for update"))
+        falla(G, EV, 0, "avisoDeEstado (charge.dispute.closed): candadoDeDisputa ANTES de bloquear la disputa");
+      for (const f of archivos.filter((y) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(y) && y !== DI && y !== EV)) {
+        const t = sinComent(f);
+        if (/from disputes(?:\s+\w+)?\s+where[^`()]*\bfor update/.test(t)) falla(G, f, 0, "bloquea una disputa fuera de disputas.ts y stripe-eventos.ts: el candado del intento primero (candadoDeDisputa)");
+      }
+    }
+    if (!da.includes("then 'disputa_unida' else 'pending' end from disputes z where a.kind = 'dispute_unlinked'") || !da.includes("where a.kind in ('dispute_unlinked', 'charge_stuck',"))
+      falla(G, DA, 0, "cerrarAlertasResueltas: dispute_unlinked se cierra sola cuando la base la une a su cobro");
+    if (!da.includes("where d.linked_at > now() - interval '1 day'") || !da.includes(".avisarDisputa(d, d.amt)"))
+      falla(G, DA, 0, "la disputa unida tarde avisa al negocio (avisarDisputa, con su llave unaVez): al registrarla no se sabía de quién era");
+    // (2) La resta de la cola de Soporte, atada a la marca del paso 3.
+    const iF = co.indexOf("export async function devolucionFallidaEnStripe("), fin = co.indexOf("\nexport ", iF + 10), fx = iF < 0 ? "" : co.slice(iF, fin < 0 ? undefined : fin);
+    if (!/if \(sq\) await c\.query\(`update help_requests set refunded_cents = greatest\(0, refunded_cents - \$2\)[^`]*and exists \(select 1 from help_queue_refunds z where z\.refund_id = \$3::bigint\)`/.test(fx))
+      falla(G, CO, 0, "devolucionFallidaEnStripe: la devolución de la cola (sop-q) resta de la solicitud SOLO lo que el paso 3 sumó (su marca en help_queue_refunds)");
+    const iD = ac.indexOf("export async function decidirSop("), finD = ac.indexOf("\nexport ", iD + 10), dx = iD < 0 ? "" : ac.slice(iD, finD < 0 ? undefined : finD);
+    const iLock = dx.indexOf("select 1 from help_requests where id = $1::bigint for update"), iLee = dx.indexOf("select amount_cents as amt from refunds where id = $1::bigint and (status = 'done' or manual_at is not null)");
+    if (iLock < 0 || iLee < 0 || iLock > iLee)
+      falla(G, AC, 0, "decidirSop (paso 3): la solicitud tomada ANTES de leer la devolución (el orden del webhook que la da por fallida: la solicitud, el cobro, la devolución)");
+    if (!/if \(devuelto > 0 && a\.rf\) await c\.query\(`insert into help_queue_refunds \(refund_id, help_request_id, city_id, amount_cents\)/.test(dx))
+      falla(G, AC, 0, "decidirSop (paso 3): lo que suma a la solicitud queda marcado en help_queue_refunds en la misma transacción");
+    if (!/create trigger help_queue_refunds_no_cambia before update or delete on help_queue_refunds for each row execute function dinero_solo_insercion\(\)/.test(m))
+      falla(G, M, 0, "help_queue_refunds es solo de inserción");
   },
 
   /* 9 dic (modo por cuenta) · modoPorCuenta: con las llaves de PRUEBA de Stripe en el llavero del sandbox, modoPago() dice «stripe» y los negocios de ejemplo
