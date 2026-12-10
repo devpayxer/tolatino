@@ -8891,7 +8891,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen)$/;
+    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno)$/;
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -15417,6 +15417,129 @@ const guardianes = {
     if (!/! sellado_permitido "\$n" "\$lista"/.test(s)) falla(G, S, 0, "el servidor abre sobres fuera de la lista cerrada");
     if (!/NO ABRE con la llave de este servidor/.test(s)) falla(G, S, 0, "un sobre que no abre tiene que decirse (y dejar el valor de antes)");
     if (/echo "\$v"|printf '%s\\n' "\$v"|log [^\n]*\$v\b/.test(s)) falla(G, S, 0, "el valor de un sobre se imprime");
+  },
+
+  /* 10 dic (LAUNCH «TOLATINO_ENTORNO sin valor cae a "local"», revisión 9w-6) · entornoUnaLectura: LA lectura de TOLATINO_ENTORNO es lib/entorno.ts y falla
+     CERRADA. (1) En apps/, packages/ y services/ nadie más lee la variable, salvo la comparación que falla cerrada («=== "pruebas"» / «!== "pruebas"» /
+     esSandbox(…), que es «=== "pruebas"») en los tres archivos que no pueden importar lib/entorno.ts (origen-pruebas.ts y db.ts, cargados sin
+     importaciones por las pruebas; el middleware, en el borde). Nada de «?? "pruebas"», «|| "local"» ni «=== "produccion"» a mano: sin la variable, eso
+     era «no es producción» (registros marcados de prueba, la llave de datos del sandbox, sin tope por IP). (2) entornoDe, ejecutado: un valor de
+     servidor es ese (ensayo = producción); sin valor o «local» solo es local fuera de un servidor construido; en un servidor construido sin valor, con
+     «local» o con uno raro es producción CON problema; mientras next build arma, local. (3) ENTORNO sale de entornoActual() y exigirEntorno lanza con
+     problema. (4) instrumentation.ts › register empieza por el candado y, si falla, el proceso sale (process.exit(1)). (5) La app de producción y del
+     ensayo recibe el entorno «produccion» escrito en el compose. Al revés: pruebas/alreves/alrevesEntorno.cjs; prueba segent9b (el servidor construido sin entorno no arranca). */
+  entornoUnaLectura() {
+    const G = "entornoUnaLectura", EN = "apps/web/lib/entorno.ts", INS = "apps/web/instrumentation.ts", CSP = "apps/web/lib/csp.ts", CA = "infra/produccion/compose-app.yml";
+    const CERRADAS = { "apps/web/lib/origen-pruebas.ts": 'process.env.TOLATINO_ENTORNO !== "pruebas"', "apps/web/lib/db.ts": 'process.env.TOLATINO_ENTORNO === "pruebas"', "apps/web/middleware.ts": "esSandbox(process.env.TOLATINO_ENTORNO)" };
+    for (const f of codigo) {
+      if (!/^(apps|packages|services)\/.*\.(tsx?|jsx?|mjs|cjs)$/.test(f) || f.includes("node_modules") || f === EN) continue;
+      const t = sinComent(f), todas = (t.match(/TOLATINO_ENTORNO/g) ?? []).length;
+      if (!todas) continue;
+      const bien = CERRADAS[f] ? t.split(CERRADAS[f]).length - 1 : 0;
+      if (bien !== todas) falla(G, f, 0, `lee TOLATINO_ENTORNO a mano (${todas - bien} vez/veces): el entorno sale de lib/entorno.ts (ENTORNO o entornoActual()); a mano, sin la variable, un servidor sería «no producción»`);
+    }
+    if (!/export const esSandbox = \(entorno: string \| undefined\) => entorno === "pruebas";/.test(existsSync(CSP) ? sinComent(CSP) : "")) falla(G, CSP, 0, "esSandbox es «=== \"pruebas\"» (falla cerrada: sin la variable no es el sandbox)");
+    if (!existsSync(EN)) return falla(G, EN, 0, "falta lib/entorno.ts");
+    const e = sinComent(EN);
+    if ((e.match(/process\.env\.TOLATINO_ENTORNO|\[\s*["'`]TOLATINO_ENTORNO/g) ?? []).length !== 1 || !e.includes("entornoDe(process.env.TOLATINO_ENTORNO, process.env.NODE_ENV, process.env.NEXT_PHASE)")) falla(G, EN, 0, "lib/entorno.ts lee la variable UNA vez, por entornoDe(valor, NODE_ENV, NEXT_PHASE)");
+    if (!/^export const ENTORNO: Entorno = entornoActual\(\);$/m.test(e)) falla(G, EN, 0, "ENTORNO sale de entornoActual() (la misma regla, sin valor por omisión aparte)");
+    if (!/^import "server-only";$/m.test(e) || (e.match(/^import /gm) ?? []).length !== 1) falla(G, EN, 0, "lib/entorno.ts no importa nada (solo server-only): las pruebas de Node lo cargan real (pruebas/lib/ts-servidor.cjs)");
+    try {
+      const ts = createRequire(import.meta.url)("typescript");
+      const js = ts.transpileModule(readFileSync(EN, "utf8").replace(/^import "server-only";\n/m, ""), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+      const mod = { exports: {} };
+      new Function("module", "exports", "require", "process", js)(mod, mod.exports, () => { throw new Error("sin importaciones"); }, { env: { TOLATINO_ENTORNO: "pruebas", TOLATINO_SMS_MODO: "pruebas" } });
+      const D = mod.exports.entornoDe;
+      for (const [v, n, fase, ent, nom, prob] of [
+        ["pruebas", "production", undefined, "pruebas", "pruebas", false], [" pruebas ", "production", undefined, "pruebas", "pruebas", false],
+        ["produccion", "production", undefined, "produccion", "produccion", false], ["ensayo", "production", undefined, "produccion", "ensayo", false],
+        [undefined, "production", undefined, "produccion", "produccion", true], ["", "production", undefined, "produccion", "produccion", true],
+        ["local", "production", undefined, "produccion", "produccion", true], ["prueba", "production", undefined, "produccion", "produccion", true],
+        ["Produccion", "development", undefined, "produccion", "produccion", true], ["constructor", "development", undefined, "produccion", "produccion", true],
+        [undefined, "development", undefined, "local", "local", false], [undefined, undefined, undefined, "local", "local", false], ["local", "test", undefined, "local", "local", false],
+        [undefined, "production", "phase-production-build", "local", "local", false], ["produccion", "production", "phase-production-build", "produccion", "produccion", false]]) {
+        const r = D(v, n, fase);
+        if (r?.entorno !== ent || r?.nombre !== nom || !!r?.problema !== prob) falla(G, EN, 0, `entornoDe(${JSON.stringify(v)}, NODE_ENV=${n ?? "(sin)"}${fase ? `, ${fase}` : ""}) da ${JSON.stringify(r)} y debe dar ${ent}/${nom}${prob ? " con problema" : ""}`);
+      }
+      const conEnt = (v, sms) => ({ NODE_ENV: "production", TOLATINO_SMS_MODO: sms, ...(v === undefined ? {} : { ["TOLATINO_" + "ENTORNO"]: v }) });
+      for (const [env, lanza] of [[conEnt(undefined, "telnyx"), true], [conEnt("pruebas", "pruebas"), false], [conEnt("loca", "telnyx"), true], [conEnt("produc" + "cion", "telnyx"), false]]) {
+        const m2 = { exports: {} }; let cayo = false;
+        try { new Function("module", "exports", "require", "process", js)(m2, m2.exports, () => { throw new Error("sin importaciones"); }, { env }); m2.exports.exigirEntorno(); } catch { cayo = true; }
+        if (cayo !== lanza) falla(G, EN, 0, `con ${JSON.stringify(env)} el arranque ${lanza ? "tiene que negarse" : "tiene que seguir"}`);
+      }
+    } catch (x) { falla(G, EN, 0, `no pude ejecutar lib/entorno.ts: ${String(x?.message ?? x).slice(0, 120)}`); }
+    const ins = existsSync(INS) ? sinComent(INS) : "";
+    if (!/export async function register\(\) \{\s+if \(process\.env\.NEXT_RUNTIME === "nodejs" && process\.env\.NEXT_PHASE !== "phase-production-build"\) \{\s+try \{ \(await import\("\.\/lib\/entorno"\)\)\.exigirEntorno\(\); \} catch \(e\) \{ console\.error\([^\n]*\); process\.exit\(1\); \}\s+\}/.test(ins))
+      falla(G, INS, 0, "register() empieza por el candado del entorno (exigirEntorno) y, si se niega, el proceso sale (process.exit(1)): un servidor sin entorno conocido no arranca");
+    // La batería de El Compa (scripts/compa/bateria/correr.mjs) también falla cerrada: solo corre con «pruebas»/«local» o sin valor fuera de un servidor.
+    const BAT = "scripts/compa/bateria/correr.mjs", bt = existsSync(BAT) ? sinComent(BAT) : "";
+    if ((bt.match(/\.TOLATINO_ENTORNO|\[\s*["'`]TOLATINO_ENTORNO/g) ?? []).length !== 1 || !/^  if \(!entornoPermite\(process\.env\)\) salir\(SALIDA\.PRODUCCION,/m.test(bt)) falla(G, BAT, 0, "la batería lee el entorno solo en entornoPermite y se niega si no permite");
+    else {
+      const cuerpo = (/export function entornoPermite\(env = process\.env\) \{([\s\S]*?)\n\}/.exec(bt) ?? [])[1] ?? "";
+      try {
+        const f = new Function("env", cuerpo);
+        for (const [v, n, esp] of [["pruebas", "production", true], ["local", undefined, true], [undefined, undefined, true], [undefined, "production", false], ["produc" + "cion", undefined, false], ["ensayo", undefined, false], ["prueba", undefined, false], ["", "production", false]])
+          if (f({ ...(v === undefined ? {} : { ["TOLATINO_" + "ENTORNO"]: v }), ...(n ? { NODE_ENV: n } : {}) }) !== esp) falla(G, BAT, 0, `entornoPermite(${JSON.stringify(v)}, NODE_ENV=${n ?? "(sin)"}) debe dar ${esp}`);
+      } catch (x) { falla(G, BAT, 0, `no pude ejecutar entornoPermite: ${String(x?.message ?? x).slice(0, 100)}`); }
+    }
+    if (!new RegExp("^\\s+TOLATINO_ENTORNO: produc" + "cion$", "m").test(existsSync(CA) ? readFileSync(CA, "utf8") : "")) falla(G, CA, 0, "la app de producción (y del ensayo) recibe el entorno «produccion» escrito en el compose");
+  },
+
+  /* 10 dic (LAUNCH «Código de arranque del primer Admin») · arranqueConHuellaDelEntorno: cada entorno tiene SU huella del código de arranque. (1) Solo
+     lib/arranque.ts tiene la huella del sandbox y lee ADMIN_ARRANQUE_HUELLA; lib/admin.ts › arrancar pregunta codigoDeArranqueValido antes de todo, sin
+     comparar huellas por su cuenta. (2) Ejecutado: en producción la del repo NUNCA sirve (sin la del entorno no hay arranque; la del entorno igual a la
+     del sandbox tampoco); con la del entorno, ese código sí y otro no; en el sandbox, la del repo. (3) La huella llega sellada (secretos.json: origen
+     «sellado», máquina app, sin recuperación) y el compose de la app la pasa. (4) scripts/produccion/arranque-admin.mjs la saca de lib/arranque.ts (no de
+     una copia), la sella con sellar.sh y no escribe el código en ningún archivo. Al revés: pruebas/alreves/alrevesArranqueAdmin.cjs; prueba segent9b. */
+  arranqueConHuellaDelEntorno() {
+    const G = "arranqueConHuellaDelEntorno", AR = "apps/web/lib/arranque.ts", AD = "apps/web/lib/admin.ts", SJ = "infra/comun/secretos.json", CA = "infra/produccion/compose-app.yml", SC = "scripts/produccion/arranque-admin.mjs";
+    for (const f of [AR, AD, SJ, CA, SC]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del arranque");
+    const ar = sinComent(AR), ad = sinComent(AD);
+    const sandbox = (/^export const HUELLA_SANDBOX = "([0-9a-f]{64})";$/m.exec(ar) ?? [])[1];
+    if (!sandbox) falla(G, AR, 0, "HUELLA_SANDBOX (la del repo, solo sandbox y local) vive en lib/arranque.ts");
+    for (const f of codigo) {
+      if (!/^(apps|packages|services)\/.*\.(tsx?|jsx?|mjs|cjs)$/.test(f) || f.includes("node_modules") || f === AR) continue;
+      const t = sinComent(f);
+      if (sandbox && t.includes(sandbox)) falla(G, f, 0, "otra copia de la huella de arranque: vive SOLO en lib/arranque.ts");
+      if (/ADMIN_ARRANQUE_HUELLA/.test(t)) falla(G, f, 0, "lee ADMIN_ARRANQUE_HUELLA: solo lib/arranque.ts");
+    }
+    if ((ar.match(/ADMIN_ARRANQUE_HUELLA/g) ?? []).length !== 1) falla(G, AR, 0, "ADMIN_ARRANQUE_HUELLA se lee una vez (huellaVigente)");
+    const arr = (/export async function arrancar\(codigo: string\): Promise<Arranque> \{([\s\S]*?)\n\}/.exec(ad) ?? [])[1] ?? "";
+    const fal = (/async function arranqueFallido\(uid: string, ip: string, motivo: "codigo" \| "tope" \| "ya_hay_admin"\): Promise<void> \{([\s\S]*?)\n\}/.exec(ad) ?? [])[1] ?? "";
+    const iTope = arr.search(/if \(\(await T\.cuentaTope\("arranque_usuario", u\.id, ARRANQUE_VENTANA_S\)\) >= ARRANQUE_TOPE_USUARIO \|\| \(await T\.cuentaTope\("arranque_ip", ip, ARRANQUE_VENTANA_S\)\) >= ARRANQUE_TOPE_IP\) \{\s+await arranqueFallido\(u\.id, ip, "tope"\);\s+return "espera";/);
+    const iCod = arr.indexOf('if (!codigoDeArranqueValido(codigo)) { await arranqueFallido(u.id, ip, "codigo"); return "no"; }'), iTx = arr.indexOf("await tx(");
+    if (!/^\s+if \(!u \|\| !u\.first_name\) return "no";/m.test(arr) || iTope < 0 || iCod < iTope || iTx < iCod) falla(G, AD, 0, "arrancar: primero el tope de intentos fallidos (persona y conexión; lleno = «espera», sin mirar el código), luego codigoDeArranqueValido (un fallo cuenta y se audita), y solo después la transacción");
+    if (!/if \(!r\) \{ await arranqueFallido\(u\.id, ip, "ya_hay_admin"\); return "no"; \}/.test(arr)) falla(G, AD, 0, "arrancar: un código bueno con un Admin ya puesto también es un intento fallido (cuenta y se audita)");
+    if (!/await T\.sumarTope\("arranque_usuario", uid, \{ ventanaS: ARRANQUE_VENTANA_S \}\)/.test(fal) || !/await T\.sumarTope\("arranque_ip", ip, \{ ventanaS: ARRANQUE_VENTANA_S \}\)/.test(fal)) falla(G, AD, 0, "arranqueFallido suma el fallo a la persona y a la conexión (rate_counters)");
+    if (!/await auditar\(db\(\), \{ actor: uid, action: "equipo\.arranque_fallido", targetKind: "staff", targetId: uid, after: \{ motivo \}, reason: "[^"]+" \}\)/.test(fal) || /codigo\b(?!")/.test(fal.replace(/"codigo"/g, ""))) falla(G, AD, 0, "arranqueFallido deja su fila de auditoría (equipo.arranque_fallido, solo el motivo; nunca el código)");
+    const mt = /export const ARRANQUE_TOPE_USUARIO = (\d+), ARRANQUE_TOPE_IP = (\d+), ARRANQUE_VENTANA_S = (\d+);/.exec(ad);
+    if (!mt || +mt[1] < 1 || +mt[1] > 10 || +mt[2] < 1 || +mt[2] > 50 || +mt[3] < 300) falla(G, AD, 0, `topes del arranque: por persona 1–10 y por conexión 1–50 en ventanas de 5 minutos o más (${mt ? mt.slice(1).join("/") : "no los leo"})`);
+    if (!/return \(await sumarTope\(scope, k, \{ ventanaS \}\)\) <= tope;/.test(sinComent("apps/web/lib/topes.ts")) || !/export async function cuentaTope\(scope: Scope, k: string, ventanaS = 60\): Promise<number> \{\s+try \{[\s\S]*?\} catch \{\s+return Number\.MAX_SAFE_INTEGER;/.test(sinComent("apps/web/lib/topes.ts"))) falla(G, "apps/web/lib/topes.ts", 0, "cuentaTope: si la base no responde, el tope está lleno (cerrado)");
+    if (/createHash|timingSafeEqual|HUELLA/.test(arr)) falla(G, AD, 0, "arrancar no compara huellas por su cuenta: lo decide lib/arranque.ts");
+    try {
+      const ts = createRequire(import.meta.url)("typescript"), cr = createRequire(import.meta.url)("node:crypto");
+      const js = ts.transpileModule(readFileSync(AR, "utf8").replace(/^import "server-only";\n/m, ""), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+      const carga = (ent, h) => { const m = { exports: {} }; new Function("module", "exports", "require", "process", js)(m, m.exports, (x) => (x === "./entorno" ? { entornoActual: () => ent } : x === "node:crypto" ? cr : (() => { throw new Error(x); })()), { env: h === undefined ? {} : { ADMIN_ARRANQUE_HUELLA: h } }); return m.exports; };
+      const C = "ABCD-EFGH-JKLM-NPQR-STUV", OTRO = "ABCD-EFGH-JKLM-NPQR-STUW", h = carga("produccion").huellaDeCodigo(C);
+      const casos = [
+        ["produccion", undefined, () => carga("produccion").huellaVigente() === null, "en producción sin la huella del entorno no hay arranque (la del repo no sirve)"],
+        ["produccion", sandbox, () => carga("produccion", sandbox).huellaVigente() === null, "en producción, la del entorno igual a la del sandbox no sirve"],
+        ["produccion", "no-es-hex", () => carga("produccion", "no-es-hex").huellaVigente() === null, "en producción, una huella del entorno que no es hex de 64 no sirve"],
+        ["produccion", h, () => carga("produccion", h).codigoDeArranqueValido(C) && carga("produccion", h).codigoDeArranqueValido(" abcd efgh jklm npqr stuv ") && !carga("produccion", h).codigoDeArranqueValido(OTRO), "en producción, con su huella: ese código sí (escrito como sea) y otro no"],
+        ["produccion", h, () => !carga("produccion", h).codigoDeArranqueValido("ABCD"), "un código corto no sirve"],
+        ["pruebas", undefined, () => carga("pruebas").huellaVigente() === sandbox, "en el sandbox, la del repo"],
+        ["local", undefined, () => carga("local").huellaVigente() === sandbox, "en local, la del repo"],
+        ["pruebas", h, () => carga("pruebas", h).huellaVigente() === h, "en el sandbox con la del entorno, la del entorno"]];
+      for (const [, , f, que] of casos) { let r = false; try { r = !!f(); } catch { r = false; } if (!r) falla(G, AR, 0, que); }
+    } catch (x) { falla(G, AR, 0, `no pude ejecutar lib/arranque.ts: ${String(x?.message ?? x).slice(0, 120)}`); }
+    let lista = {}; try { lista = JSON.parse(readFileSync(SJ, "utf8")); } catch { /* secretoConDueno lo dice */ }
+    const v = lista.ADMIN_ARRANQUE_HUELLA;
+    if (!v || v.origen !== "sellado" || v.maquina !== "app" || v.recuperacion !== false) falla(G, SJ, 0, "ADMIN_ARRANQUE_HUELLA: origen «sellado», máquina «app», sin recuperación (llega de los secretos del entorno, nunca del repo)");
+    if (!/^\s+ADMIN_ARRANQUE_HUELLA: \$\{ADMIN_ARRANQUE_HUELLA:-\}$/m.test(readFileSync(CA, "utf8"))) falla(G, CA, 0, "el compose de la app pasa ADMIN_ARRANQUE_HUELLA (sin ella, producción no tiene arranque)");
+    const sc = sinComent(SC);
+    if (!/readFileSync\(join\(RAIZ, "apps\/web\/lib\/arranque\.ts"\), "utf8"\)/.test(sc) || /createHash/.test(sc)) falla(G, SC, 0, "arranque-admin.mjs saca la huella de lib/arranque.ts (la misma función que la app), no de una copia");
+    if (!/"scripts\/produccion\/sellar\.sh"\), "sellar", ent, "app", "ADMIN_ARRANQUE_HUELLA"\]/.test(sc)) falla(G, SC, 0, "arranque-admin.mjs sella la huella para la máquina app con sellar.sh");
+    if (/writeFileSync|appendFileSync|createWriteStream/.test(sc)) falla(G, SC, 0, "arranque-admin.mjs no escribe el código en ningún archivo");
   },
 
   /* 9o · secretoConDueno (secretoConDueño): cada variable del entorno de producción está en la lista cerrada infra/comun/secretos.json con su origen (nace
@@ -32573,7 +32696,7 @@ const guardianes = {
     const G = "linkTopePorConexion", LI = "apps/web/lib/link-ip.ts", K = "apps/web/app/envio/[token]/acciones.ts", PG = "apps/web/app/envio/[token]/page.tsx", BA = "apps/web/lib/barrido.ts", MIG = "packages/db/migrations";
     for (const f of [LI, K, PG, BA]) if (!existsSync(f)) return falla(G, f, 0, "falta");
     const li = sinComent(LI), cx = cuerpoFn(li, "conexionLink");
-    if (!/const ip = await ipReal\(\), red = ip \? redDeIp\(ip\) : null;\s+if \(!red && process\.env\.TOLATINO_ENTORNO === "produccion"\) return huella\("link-ip:sin-ip"\);\s+return red \? huella\(`link-ip:\$\{red\}`\) : null;/.test(cx)) falla(G, LI, 0, "conexionLink: la IP de ipReal (X-Real-IP), su red y a la base solo su huella (huella(`link-ip:…`)); en producción, sin IP no queda sin tope (la huella compartida «sin-ip»)");
+    if (!/const ip = await ipReal\(\), red = ip \? redDeIp\(ip\) : null;\s+if \(!red && entornoActual\(\) === "produccion"\) return huella\("link-ip:sin-ip"\);\s+return red \? huella\(`link-ip:\$\{red\}`\) : null;/.test(cx)) falla(G, LI, 0, "conexionLink: la IP de ipReal (X-Real-IP), su red y a la base solo su huella (huella(`link-ip:…`)); en producción, sin IP no queda sin tope (la huella compartida «sin-ip»)");
     // 9w-12k1 (LAUNCH «ipCliente cae a X-Forwarded-For si falta X-Real-IP») · La IP del tope sale SOLO de X-Real-IP (la pone nginx): nunca de X-Forwarded-For
     // (su primer valor lo escribe quien pide) ni de ipCliente (que cae a él).
     if (!/const ip = \(\(await headers\(\)\)\.get\("x-real-ip"\) \?\? ""\)\.trim\(\);/.test(cuerpoFn(li, "ipReal")) || /x-forwarded-for|\bipCliente\b|forwarded/i.test(li))
@@ -33107,7 +33230,7 @@ const guardianes = {
     }
     if (!existsSync(C)) return falla(G, C, 0, "falta");
     const ic = cuerpoFn(sinComent(C), "ipCliente");
-    if (!/const ip = \(\(await headers\(\)\)\.get\("x-real-ip"\) \?\? ""\)\.trim\(\);\s+if \(isIP\(ip\)\) return ip;\s+return process\.env\.TOLATINO_ENTORNO === "produccion" \? SIN_IP : null;/.test(ic))
+    if (!/const ip = \(\(await headers\(\)\)\.get\("x-real-ip"\) \?\? ""\)\.trim\(\);\s+if \(isIP\(ip\)\) return ip;\s+return entornoActual\(\) === "produccion" \? SIN_IP : null;/.test(ic))
       falla(G, C, 0, "ipCliente: solo X-Real-IP (una IP válida); sin ella en producción, SIN_IP");
     for (const f of ["apps/web/app/(app)/viaje/[num]/acciones.ts", "apps/web/app/(app)/privado/[num]/acciones.ts"])
       if (existsSync(f) && !/const ip = await ipCliente\(\);/.test(sinComent(f))) falla(G, f, 0, "la IP de aceptación sale de ipCliente (X-Real-IP)");

@@ -25,6 +25,7 @@ const no = (es: string, en: string, x: { tarjeta?: boolean } = {}): { ok: false;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, YMD = /^\d{4}-\d{2}-\d{2}$/, NUM = /^PL-\d{1,10}$/;
 const TEL = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/;
 import { usd as money } from "./dinero-comun";
+import { ENTORNO } from "./entorno";
 
 /* ── Fechas (en días locales del negocio; las horas van aparte en minutos) ── */
 const d2s = (d: Date) => d.toISOString().slice(0, 10);
@@ -203,7 +204,7 @@ const TOCA_PLAN = `with h as (select max((now() at time zone timezone)::date) as
                              and (v.scheduled_at at time zone ci.timezone)::date = s.next_visit_on)))
    order by least(case when s.status = 'paused' then s.paused_until end, s.next_charge_on, s.next_visit_on) nulls last, s.id
    limit 50`;
-export async function barrerPlanes(f: { negocio?: string; userId?: string; numero?: string } = {}, entorno = process.env.TOLATINO_ENTORNO ?? "pruebas"): Promise<void> {
+export async function barrerPlanes(f: { negocio?: string; userId?: string; numero?: string } = {}, entorno: string = ENTORNO): Promise<void> {
   const U = await import("./barrido-uno"), B = new U.Fallos("planes");
   type P = { id: string; numero: string; city: string };
   // La app al abrir una página (un plan, un negocio, una persona): todos los suyos, como siempre. El barrido central: solo lo que toca, por tandas.

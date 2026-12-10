@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Pool } from "pg";
+import { ENTORNO_NOMBRE } from "@/lib/entorno";
 
 /* Salud del servidor: app, base de datos y commit servido. Lo leen la puerta de salud del despliegue (azul/verde), la vigilancia de la vuelta atrás,
    el monitoreo de la réplica (blackbox de Prometheus) y el segundo testigo de GitHub Actions. 9o: también cuántos segundos hace que corrió el barrido
@@ -47,7 +48,7 @@ export async function GET() {
   const cuerpo = {
     ok: base.ok,
     app: "tolatino-web",
-    entorno: process.env.TOLATINO_ENTORNO ?? "desconocido",
+    entorno: ENTORNO_NOMBRE,
     commit: process.env.TOLATINO_COMMIT ?? "desconocido",
     hora: new Date().toISOString(),
     base,

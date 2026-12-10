@@ -4,6 +4,7 @@
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { avisarCitaNueva } from "@/lib/citas";
 import { enviarVisita, horasVisita, type PedidoVisita, type VisitaIn } from "@/lib/visitas";
+import { ENTORNO } from "@/lib/entorno";
 
 // solo lectura
 export async function horasDeVisita(negocio: string, q: PedidoVisita, i: number, tam: string | null) {
@@ -13,7 +14,7 @@ export async function pedirVisita(negocio: string, f: VisitaIn) {
   if (!(await mismoOrigen())) return { ok: false as const, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
   const u = await yo();
   if (!u) return { ok: false as const, msg: { es: "Entra para enviar.", en: "Sign in to send." }, entrar: true as const };
-  const r = await enviarVisita(u.id, String(negocio ?? ""), f, process.env.TOLATINO_ENTORNO ?? "pruebas");
+  const r = await enviarVisita(u.id, String(negocio ?? ""), f, ENTORNO);
   if (r.ok) await avisarCitaNueva(r.numero, u.first_name ?? "").catch(() => undefined);
   return r;
 }

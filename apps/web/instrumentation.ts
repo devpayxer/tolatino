@@ -1,6 +1,11 @@
 /* 9f-3 · Al arrancar el proceso, lo editado de los textos de las pantallas (lib/cms.ts › edicionesE2) queda cargado antes de la primera página: dosIdiomas
    (lib/dos-idiomas.ts) lo ve desde la primera respuesta, en cualquier capa. Espera 3 s como mucho: sin base, la app arranca igual con el texto del código. */
 export async function register() {
+  /* 10 dic (LAUNCH «TOLATINO_ENTORNO sin valor cae a "local"») · El candado de arranque, ANTES que nada: un servidor sin un entorno
+     conocido (pruebas, produccion o ensayo) no arranca; el proceso sale con el motivo (lib/entorno.ts › exigirEntorno). Guardián entornoUnaLectura. */
+  if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NEXT_PHASE !== "phase-production-build") {
+    try { (await import("./lib/entorno")).exigirEntorno(); } catch (e) { console.error(String((e as Error)?.message ?? e)); process.exit(1); }
+  }
   // Misma forma que onRequestError: la condición con NEXT_RUNTIME la resuelve Next al compilar y el borde no arrastra la base.
   if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NEXT_PHASE !== "phase-production-build" && !!process.env.DATABASE_URL) {
     try {

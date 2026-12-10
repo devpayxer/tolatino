@@ -12,8 +12,8 @@ const casos = [
   // El tope por conexión.
   ['linkTopePorConexion', LI, '  return red ? huella(`link-ip:${red}`) : null;', '  return red;', 'a la base va la red en claro, no su huella', true],
   ['linkTopePorConexion', LI, '  return red ? huella(`link-ip:${red}`) : null;', '  return ip;', 'a la base va la IP en claro', true],
-  ['linkTopePorConexion', LI, '  if (!red && process.env.TOLATINO_ENTORNO === "produccion") return huella("link-ip:sin-ip");\n', '', 'en producción, una petición sin IP queda sin tope por conexión', true],
-  ['linkTopePorConexion', LI, '  if (!red && process.env.TOLATINO_ENTORNO === "produccion") return huella("link-ip:sin-ip");', '  if (!red && process.env.TOLATINO_ENTORNO === "produccion") return "sin-ip";', 'sin IP, a la base va un texto que no es una huella', true],
+  ['linkTopePorConexion', LI, '  if (!red && entornoActual() === "produccion") return huella("link-ip:sin-ip");\n', '', 'en producción, una petición sin IP queda sin tope por conexión', true],
+  ['linkTopePorConexion', LI, '  if (!red && entornoActual() === "produccion") return huella("link-ip:sin-ip");', '  if (!red && entornoActual() === "produccion") return "sin-ip";', 'sin IP, a la base va un texto que no es una huella', true],
   ['linkTopePorConexion', LI, '  return `v6:${g.slice(0, 4)', '  return `v6:${g.slice(0, 8)', 'de IPv6 la dirección entera (se esquiva cambiando el final)', true],
   ['linkTopePorConexion', LI, '    return r === "ok" || r === "acciones" ? r : "fallos";\n  } catch {\n    return "fallos";', '    return r === "ok" || r === "acciones" ? r : "fallos";\n  } catch {\n    return "ok";', 'sin base, el tope se abre', true],
   ['linkTopePorConexion', LK, '  const ip = await conexionLink(), paso = await conexionPasa(ip, true);\n  if (paso !== "ok") return { ok: false, espera: ESPERA_CONEXION[paso] };\n', '  const ip = await conexionLink();\n', 'abrir el link sin el tope de la conexión', true],

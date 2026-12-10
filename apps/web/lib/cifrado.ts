@@ -1,5 +1,6 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes } from "node:crypto";
+import { entornoActual } from "./entorno";
 
 /* Cifrado de columna para lo sensible (op_private.note_enc · fase4-salud-pro.md §3): AES-256-GCM con la llave de los secretos
    del entorno (DATOS_SECRET, la crea infra/pruebas/deploy.sh en el servidor; nunca pasa por el chat). Formato:
@@ -8,7 +9,7 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, ran
 function llave(): Buffer {
   const d = process.env.DATOS_SECRET;
   if (d && d.length >= 32) return createHash("sha256").update(`op_private:${d}`).digest();
-  if (process.env.TOLATINO_ENTORNO === "produccion") throw new Error("Falta DATOS_SECRET en los secretos del entorno");
+  if (entornoActual() === "produccion") throw new Error("Falta DATOS_SECRET en los secretos del entorno");
   const a = process.env.AUTH_SECRET ?? "sandbox-sin-secreto";
   return createHash("sha256").update(`op_private:sandbox:${a}`).digest();
 }

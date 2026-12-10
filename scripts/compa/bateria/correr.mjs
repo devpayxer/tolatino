@@ -40,9 +40,17 @@ export function motorPedido(env = process.env, o = null) {
   return { motor: v };
 }
 
+/* 10 dic (E4) · ¿Puede correr aquí? Falla CERRADA, con la misma regla que apps/web/lib/entorno.ts: solo «pruebas» o «local», o sin valor fuera de un
+   servidor construido (NODE_ENV=production). «produccion», «ensayo», un valor raro o sin valor en un servidor: no. Guardián entornoUnaLectura. */
+export function entornoPermite(env = process.env) {
+  const v = String(env.TOLATINO_ENTORNO ?? "").trim();
+  if (v === "pruebas" || v === "local") return true;
+  return v === "" && env.NODE_ENV !== "production";
+}
+
 async function main() {
   if (flag("--casos")) { const { correrCasos } = await import("./revision-casos.mjs"); process.exit(correrCasos() ? 0 : 1); }
-  if (String(process.env.TOLATINO_ENTORNO ?? "") === "produccion") salir(SALIDA.PRODUCCION, "La batería no corre en el entorno de producción (el simulador no existe allí y el motor real se mide en el sandbox).");
+  if (!entornoPermite(process.env)) salir(SALIDA.PRODUCCION, "La batería solo corre en el sandbox o en local (TOLATINO_ENTORNO=pruebas o local; sin valor, fuera de un servidor construido): el simulador no existe en producción y el motor real se mide en el sandbox.");
   const mp = motorPedido(process.env, opt("--motor"));
   if (mp.error) salir(SALIDA.MAL_USO, mp.error);
   const nombre = mp.motor;

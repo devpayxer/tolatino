@@ -27,6 +27,9 @@ services:
       MEDIOS_KEY_ID: ${MEDIOS_KEY_ID:-}
       MEDIOS_SECRET: ${MEDIOS_SECRET:-}
       BARRIDO_TOKEN: ${BARRIDO_TOKEN:-}
+      # 10 dic · El mismo paquete que producción: la huella del código de arranque del primer Admin, si llega sellada; vacía, el sandbox usa la del repo
+      # (lib/arranque.ts › HUELLA_SANDBOX). Guardián arranqueConHuellaDelEntorno.
+      ADMIN_ARRANQUE_HUELLA: ${ADMIN_ARRANQUE_HUELLA:-}
       # 8c · Web Push: la llave VAPID del entorno (la crea deploy.sh). Sin ella la app la deriva de DATOS_SECRET. APNs y FCM leen sus llaves del
       # llavero de las tiendas (Sistema › Integraciones), nunca de aquí.
       VAPID_PRIVADA: ${VAPID_PRIVADA:-}

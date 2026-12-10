@@ -3,13 +3,14 @@
    todo (grupo con cupo con candado, datos del niño, matrícula retenida antes de guardar, plan por escrito). */
 import { ipCliente, mismoOrigen, yo } from "@/lib/cuenta";
 import { anotarmeEspera, avisarInscNueva, inscribirme, salirEspera, type InscIn } from "@/lib/inscripciones";
+import { ENTORNO } from "@/lib/entorno";
 
 const NO = { ok: false as const, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
 export async function inscribirmeAccion(negocio: string, f: InscIn) {
   if (!(await mismoOrigen())) return NO;
   const u = await yo();
   if (!u) return { ok: false as const, msg: { es: "Entra para enviar.", en: "Sign in to send." }, entrar: true as const };
-  const r = await inscribirme(u.id, String(negocio ?? ""), f, process.env.TOLATINO_ENTORNO ?? "pruebas", await ipCliente());
+  const r = await inscribirme(u.id, String(negocio ?? ""), f, ENTORNO, await ipCliente());
   if (r.ok) await avisarInscNueva(r.numero).catch(() => undefined);
   return r;
 }

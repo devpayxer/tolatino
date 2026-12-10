@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "../db";
+import { entornoActual } from "../entorno";
 
 /* 9o · Lo que manda Alertmanager desde la réplica (infra/comun/monitoreo/reglas.yml) a /api/interno/alerta. Cada alerta dice su caso del manual
    (docs/incidentes/<caso>.md) y su severidad:
@@ -11,7 +12,7 @@ import { db } from "../db";
 export type AlertaAM = { status: "firing" | "resolved"; labels: Record<string, string>; annotations?: Record<string, string>; startsAt?: string };
 const CASO = /^[a-z][a-z0-9-]{2,40}$/;
 const SEV: Record<string, "critica" | "alta" | "media" | "baja"> = { critica: "critica", alta: "alta", media: "media", baja: "baja" };
-const ENT = () => (process.env.TOLATINO_ENTORNO === "produccion" ? "produccion" : "pruebas");
+const ENT = () => (entornoActual() === "produccion" ? "produccion" : "pruebas");
 
 export async function recibirAlertas(alertas: AlertaAM[], entorno: string = ENT()): Promise<{ latidos: number; abiertos: number; cerrados: number }> {
   let latidos = 0, abiertos = 0, cerrados = 0;

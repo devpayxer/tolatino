@@ -12,6 +12,8 @@ Admin (todo) · Ciudad manager · Verificador · Moderador de contenido · Sopor
 
 ## Cómo se usa
 - **Primer Admin:** la primera vez, sin nadie en el equipo, `/admin` pide el **código de arranque**. Sirve una sola vez.
+  Cada entorno tiene el suyo: el de producción es nuevo, te lo da Claude el día de la apertura y no es el del sandbox (el del sandbox
+  no sirve en producción). Si en producción no se preparó el código, `/admin` no deja entrar a nadie hasta prepararlo.
 - **Agregar a alguien:** Sistema › Agregar al equipo → su teléfono (ya debe tener cuenta) + rol + motivo.
 - **Quitar a alguien:** Sistema › Quitar del equipo → motivo. Pierde el acceso al instante; su cuenta de vecino sigue.
 - **Cambiar un permiso:** Sistema › Permisos → elige el rol → toca la casilla → motivo. (El Admin no puede perder
@@ -45,6 +47,8 @@ Admin (everything) · City manager · Verifier · Content moderator · Support �
 
 ### How to use it
 - **First Admin:** the very first time, with nobody on the team, `/admin` asks for the **bootstrap code**. It works once.
+  Each environment has its own: production gets a new one, which Claude gives you on opening day; the sandbox code does not work
+  in production. If the production code was not prepared, `/admin` lets nobody in until it is.
 - **Add someone:** System › Add to team → their phone (they must already have an account) + role + reason.
 - **Remove someone:** System › Remove from team → reason. They lose access at once; their neighbor account stays.
 - **Change a permission:** System › Permissions → pick the role → tap the box → reason. (The Admin cannot lose System, so it

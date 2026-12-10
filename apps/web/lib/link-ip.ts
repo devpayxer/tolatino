@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { huella } from "./cifrado";
 import { db } from "./db";
+import { entornoActual } from "./entorno";
 
 /* 9w-12j3 (LAUNCH «Límite por IP para abrir y actuar sobre links de Envíos y Mandao») · El tope por CONEXIÓN de los links /envio/<token> (sin cuenta),
    además del tope por link y por dispositivo. Lo cuenta la base (0295 › link_ip_pasa, link_ip_fallo; link_ip_counts):
@@ -44,7 +45,7 @@ export async function ipReal(): Promise<string | null> {
 /* La huella de la conexión de esta petición (sin IP: null fuera de producción; en producción, la huella compartida «sin-ip»). */
 export async function conexionLink(): Promise<string | null> {
   const ip = await ipReal(), red = ip ? redDeIp(ip) : null;
-  if (!red && process.env.TOLATINO_ENTORNO === "produccion") return huella("link-ip:sin-ip");
+  if (!red && entornoActual() === "produccion") return huella("link-ip:sin-ip");
   return red ? huella(`link-ip:${red}`) : null;
 }
 

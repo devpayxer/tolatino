@@ -12,7 +12,9 @@ import { db, tx } from "./db";
 
 export type Scope = "errores" | "errores_dev" | "errores_ip" | "errores_descartados" | "errores_servidor" | "pase_ws" | "ruta_pos" | "qr" | "lista" | "dir" | "vivo" | "vitales" | "vitales_ip" | "vitales_descartados" | "ayuda_ediciones"
   // 9w-12h2 · cotizar un Mandao (por persona) y confirmar el link de la otra persona (por link): cada vez el servidor mide la ruta y deja una cotización
-  | "mandao_cotizar" | "link_confirmar";
+  | "mandao_cotizar" | "link_confirmar"
+  // 10 dic (E4) · intentos FALLIDOS del código de arranque del primer Admin, por persona y por conexión (lib/admin.ts › arrancar)
+  | "arranque_usuario" | "arranque_ip";
 const clave = (k: string) => huella(`tope:${k}`).slice(0, 40);
 
 /* Suma uno (o n) a la ventana de este minuto (o de ventanaS segundos) y devuelve la cuenta. */
@@ -27,6 +29,16 @@ export async function dentroDelTope(scope: Scope, k: string, tope: number, venta
     return (await sumarTope(scope, k, { ventanaS })) <= tope;
   } catch {
     return false;
+  }
+}
+
+/* La cuenta de la ventana actual SIN sumar (para los topes que solo cuentan los fallos). Si la base no responde, «lleno» (cerrado). */
+export async function cuentaTope(scope: Scope, k: string, ventanaS = 60): Promise<number> {
+  try {
+    const r = await db().query<{ n: number }>(`select tope_cuenta($1, $2, $3::int) as n`, [scope, clave(k), ventanaS]);
+    return r.rows[0]?.n ?? Number.MAX_SAFE_INTEGER;
+  } catch {
+    return Number.MAX_SAFE_INTEGER;
   }
 }
 

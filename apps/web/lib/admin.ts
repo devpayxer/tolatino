@@ -1,9 +1,9 @@
 import "server-only";
-import { createHash, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
-import { yo, type Yo } from "./cuenta";
+import { codigoDeArranqueValido } from "./arranque";
+import { ipCliente, yo, type Yo } from "./cuenta";
 import { db, tx } from "./db";
 import { estadoDosPasos, type Dos } from "./equipo/dos-pasos";
 
@@ -81,7 +81,7 @@ export async function requerir(seccion: string, accion: Accion = "ver"): Promise
 
 /* Auditoría: solo se agrega (la tabla lo impone con un trigger). */
 export async function auditar(
-  c: PoolClient,
+  c: Pick<PoolClient, "query">,
   a: { actor: string; action: string; targetKind: string; targetId?: string | null; city?: string | null; before?: unknown; after?: unknown; reason?: string | null },
 ) {
   await c.query(
@@ -92,22 +92,39 @@ export async function auditar(
 }
 
 /* Código de arranque: convierte en Admin a la persona que lo escribe, SOLO si todavía no hay ningún Admin.
-   El repo guarda la huella (sha256); el código se entrega una vez al fundador y queda inútil al usarse. */
-const HUELLA_ARRANQUE = "f5afe06efbcc098a146c9b3d4f0edb2055f181e0dd1cb43bf11dde06eeab332e";
+   Solo su huella (sha256), y la de CADA entorno (lib/arranque.ts: en producción, la sellada de los secretos; nunca la del repo); el código se entrega
+   una vez al fundador y queda inútil al usarse. */
 
 export async function hayAdmin(): Promise<boolean> {
   const r = await db().query("select 1 from staff_members where role = 'admin' and status = 'active' limit 1");
   return (r.rowCount ?? 0) > 0;
 }
 
-export async function arrancar(codigo: string): Promise<boolean> {
+/* 10 dic (E4, revisión) · Los intentos FALLIDOS tienen tope, por persona (ARRANQUE_TOPE_USUARIO) y por conexión (ARRANQUE_TOPE_IP), en ventanas de 10
+   minutos compartidas entre procesos (lib/topes.ts, rate_counters; la clave es la huella, nunca la IP ni el id). Con el tope lleno no se mira el código.
+   Cada intento fallido deja su fila de auditoría (equipo.arranque_fallido, con el motivo: código, tope o ya hay Admin; NUNCA el código). Si la base no
+   responde, el tope cuenta como lleno (cerrado). Guardián arranqueConHuellaDelEntorno; prueba segent9b. */
+export const ARRANQUE_TOPE_USUARIO = 5, ARRANQUE_TOPE_IP = 20, ARRANQUE_VENTANA_S = 600;
+export type Arranque = "ok" | "no" | "espera";
+async function arranqueFallido(uid: string, ip: string, motivo: "codigo" | "tope" | "ya_hay_admin"): Promise<void> {
+  const T = await import("./topes");
+  if (motivo !== "tope") {
+    await T.sumarTope("arranque_usuario", uid, { ventanaS: ARRANQUE_VENTANA_S }).catch(() => undefined);
+    await T.sumarTope("arranque_ip", ip, { ventanaS: ARRANQUE_VENTANA_S }).catch(() => undefined);
+  }
+  await auditar(db(), { actor: uid, action: "equipo.arranque_fallido", targetKind: "staff", targetId: uid, after: { motivo }, reason: "Intento fallido del código de arranque" }).catch(() => undefined);
+}
+
+export async function arrancar(codigo: string): Promise<Arranque> {
   const u = await yo();
-  if (!u || !u.first_name) return false;
-  const limpio = codigo.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/(.{4})(?=.)/g, "$1-");
-  const a = Buffer.from(createHash("sha256").update(limpio).digest("hex"), "hex");
-  const b = Buffer.from(HUELLA_ARRANQUE, "hex");
-  if (!timingSafeEqual(a, b)) return false;
-  return tx(async (c) => {
+  if (!u || !u.first_name) return "no";
+  const T = await import("./topes"), ip = (await ipCliente()) ?? "sin-ip";
+  if ((await T.cuentaTope("arranque_usuario", u.id, ARRANQUE_VENTANA_S)) >= ARRANQUE_TOPE_USUARIO || (await T.cuentaTope("arranque_ip", ip, ARRANQUE_VENTANA_S)) >= ARRANQUE_TOPE_IP) {
+    await arranqueFallido(u.id, ip, "tope");
+    return "espera";
+  }
+  if (!codigoDeArranqueValido(codigo)) { await arranqueFallido(u.id, ip, "codigo"); return "no"; }
+  const r = await tx(async (c) => {
     await c.query("lock table staff_members in exclusive mode");
     const ya = await c.query("select 1 from staff_members where role = 'admin' and status = 'active' limit 1");
     if ((ya.rowCount ?? 0) > 0) return false;
@@ -118,4 +135,6 @@ export async function arrancar(codigo: string): Promise<boolean> {
     await auditar(c, { actor: u.id, action: "equipo.arranque", targetKind: "staff", targetId: u.id, after: { role: "admin" }, reason: "Primer Admin con el código de arranque" });
     return true;
   });
+  if (!r) { await arranqueFallido(u.id, ip, "ya_hay_admin"); return "no"; }
+  return "ok";
 }

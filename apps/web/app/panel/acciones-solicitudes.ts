@@ -3,6 +3,7 @@ import { mismoOrigen } from "@/lib/cuenta";
 import { accesoPanel } from "@/lib/panel";
 import { aceptarEm, responderSolicitud, type RespIn } from "@/lib/solicitudes";
 import type { Res } from "./acciones";
+import { ENTORNO } from "@/lib/entorno";
 
 /* Pre-estimados y presupuestos (4e) desde el panel: mandar un rango, «hay que verlo» o «no lo hacemos». Pide «Hoy y
    pedidos» (ord). Queda en la auditoría. */
@@ -23,7 +24,7 @@ export async function emergenciaAceptar(id: string, numero: string): Promise<Res
   if (!(await mismoOrigen())) return { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
   const a = typeof id === "string" ? await accesoPanel(id, "ord") : null;
   if (!a) return { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
-  const r = await aceptarEm(a.negocio.id, String(numero ?? ""), a.yo.id, process.env.TOLATINO_ENTORNO ?? "pruebas", (c, x) => c.query(
+  const r = await aceptarEm(a.negocio.id, String(numero ?? ""), a.yo.id, ENTORNO, (c, x) => c.query(
     `insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, 'emergencia.aceptar', 'business', $2, $3, null, $4::jsonb)`,
     [a.yo.id, a.negocio.id, a.negocio.city_id, JSON.stringify({ emergencia: numero, cita: x.cita })]));
   if (!r.ok) return { ok: false, mensaje: r.msg };

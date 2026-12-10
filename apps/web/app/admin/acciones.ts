@@ -17,8 +17,9 @@ const motivoOk = (m: unknown) => (typeof m === "string" ? m.trim().slice(0, 500)
 
 export async function accionArranque(_: Resultado | null, f: FormData): Promise<Resultado> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const ok = await arrancar(String(f.get("codigo") ?? ""));
-  if (!ok) return { ok: false, mensaje: E2("Ese código no sirve, o ya hay un Admin.", "That code does not work, or there is already an Admin.") };
+  const r = await arrancar(String(f.get("codigo") ?? ""));
+  if (r === "espera") return { ok: false, mensaje: E2("Demasiados intentos. Espera 10 minutos e intenta otra vez.", "Too many tries. Wait 10 minutes and try again.") };
+  if (r !== "ok") return { ok: false, mensaje: E2("Ese código no sirve, o ya hay un Admin.", "That code does not work, or there is already an Admin.") };
   redirect("/admin");
 }
 
