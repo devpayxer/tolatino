@@ -305,9 +305,18 @@ const srv = http.createServer((req, res) => {
     await q(`update event_settlements set pay_on = $2::date + 1 where event_date_id = $1::bigint`, [F1, LUN]);
     ok((await payOn(F1)) === LUN, 'y vuelven a reponer pay_on en una pendiente');
     ok((await q1(`select position('(el día de pago después de la fecha)' in pg_get_functiondef('event_settlements_antes()'::regprocedure)) > 0 and position('(el martes después de la fecha)' in pg_get_functiondef('event_settlements_antes()'::regprocedure)) = 0 as m`)).m, 'el aviso de «todavía no» dice el día de pago, no «el martes»');
-    let r877 = ''; try { await q(`update config_keys set def = 2 where key = 'evt_pago_dia'`); } catch (e) { r877 = String(e.message); }
+    // Con 0337 la clave es fija: fuera de una migración la niega antes «config_fija»; dentro de una (set local) la regla de 0322 sigue mandando.
+    let rFija = ''; try { await q(`update config_keys set def = 2 where key = 'evt_pago_dia'`); } catch (e) { rFija = String(e.message); }
+    ok(/es fija/.test(rFija), 'fuera de una migración, evt_pago_dia es fija (0337)');
+    const comoMigracion = async (sql) => {
+      const c = await D.db().connect();
+      try { await c.query('begin'); await c.query(`set local tolatino.config_fija = 'migracion'`); await c.query(sql); await c.query('rollback'); return ''; }
+      catch (e) { await c.query('rollback').catch(() => undefined); return String(e.message); }
+      finally { c.release(); }
+    };
+    const r877 = await comoMigracion(`update config_keys set def = 2 where key = 'evt_pago_dia'`);
     ok(/va el día ANTES del pago al banco/.test(r877) && /UNA misma sentencia/.test(r877), 'la base no deja la transferencia el mismo día que el banco, y dice cómo mover las dos');
-    let r877b = ''; try { await q(`insert into platform_config (key, value) values ('evt_pago_dia', '3'::jsonb)`); } catch (e) { r877b = String(e.message); }
+    const r877b = await comoMigracion(`insert into platform_config (key, value) values ('evt_pago_dia', '3'::jsonb)`);
     ok(/va el día ANTES del pago al banco/.test(r877b), 'ni por el valor guardado (platform_config)');
     const cfg = await q1(`select cfg_int('evt_pago_dia') as t, cfg_int('pagos_banco_dia') as b`);
     ok(cfg.t === 1 && cfg.b === 2, 'lunes (1) la transferencia, martes (2) el banco');
