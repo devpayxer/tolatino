@@ -206,7 +206,8 @@ async function base() {
     ok(!r11.ok && /tu propio teléfono/.test(r11.msg.es), `agregarte a ti: «${msg(r11)}»`);
     const r11b = await falla(`delete from mandao_contacts where id = $1::bigint`, [rosa]);
     ok(/nada se borra/.test(r11b ?? ''), `borrar a alguien: «${corto(r11b)}»`);
-    const r11c = await falla(`update mandao_contacts set phone_last2 = '00' where id = $1::bigint`, [rosa]);
+    // CI 48621551411: el teléfono de Rosa sale al azar; si ya acababa en 00, «= '00'» no cambiaba nada y el disparador no tenía qué negar (1 de cada 100).
+    const r11c = await falla(`update mandao_contacts set phone_last2 = case when phone_last2 = '00' then '01' else '00' end where id = $1::bigint`, [rosa]);
     ok(/la persona no se edita/.test(r11c ?? ''), `cambiarle el teléfono: «${corto(r11c)}»`);
     const yaHay = (await v1(`select count(*)::int as n from mandao_contacts where user_id = $1::uuid and status = 'active'`, [pide])).n;
     await X.suelta(`insert into mandao_contacts (user_id, city_id, name, phone_enc, phone_hash, phone_last2)
