@@ -367,13 +367,27 @@ cuentas que crean las pruebas (LAUNCH L1239, L1265): se crean en la semilla mism
   `set local lock_timeout = '5s';` (de 1 ms a 10 s) y `set local statement_timeout = '1min';` (de 1 ms a 5 min). Si choca con las escrituras de la
   app, falla en segundos **sin aplicar nada** en vez de dejar la app esperando detrás de su candado; `migrar.sh` la reintenta (3 veces, cada 20 s) y,
   si sigue ocupada, se detiene y lo dice (`lock_timeout`, con el archivo) en el registro del despliegue y en el incidente; un `statement_timeout` no se
-  reintenta. Un índice sin `concurrently` deja las escrituras de su tabla esperando lo que tarde en construirse, como mucho su `statement_timeout`: con
-  más de ~1 min hace falta la vía fuera de transacción (`create index concurrently`), que es decisión del fundador (aflojar `migracionConTransaccion`;
-  `docs/REVISION.md`). **Las tablas grandes** (la lista del guardián manda): las que la carga de 1M (`scripts/carga`) llena con medio millón de filas
+  reintenta. Un índice sin `concurrently` deja las escrituras de su tabla esperando lo que tarde en construirse, como mucho su `statement_timeout`:
+  por eso, desde la 0335, un índice nuevo en una tabla grande no va dentro de la transacción (siguiente punto). **Las tablas grandes** (la lista del guardián manda): las que la carga de 1M (`scripts/carga`) llena con medio millón de filas
   o más — `users`, `com_posts`, `com_comments`, `com_votes`, `follows`, `dm_threads`, `dm_messages`, `compa_conversations`, `compa_messages`,
   `notifications`, `app_events` (y sus particiones por mes), `event_dates`, `tickets`, `geo_names`, `geo_streets`, `geo_points` —; las dos medidas con
   2 M de filas en LAUNCH — `media`, `contact_taps` —; y los libros que crecen con cada pedido, cobro o acción — `operations`, `payments`,
   `audit_entries`.
+- **Índices y restricciones sobre tablas grandes, sin frenar escrituras (10 dic, E7; guardián `migracionGrandeSinBloqueo`, desde la 0335):** en una
+  migración con transacción, sobre una tabla grande (la lista de arriba más `ticket_scans`, `shipments` y `delivery_legs`) no va `create index`, ni
+  `add constraint` validado (check, llave, unique, primary key, exclude), ni una columna nueva con references / unique / check, ni `set not null` o
+  cambio de tipo. (1) Una restricción entra `not valid` (se exige a lo que se escribe, sin recorrer la tabla) y se valida en una migración posterior
+  con `alter table … validate constraint …`, que recorre la tabla sin frenar lecturas ni escrituras (0335 validó así las que quedaban). (2) **Un
+  índice nuevo sobre una tabla grande (y con él un unique o primary key) queda prohibido** mientras el fundador no apruebe la vía fuera de transacción
+  (`create index concurrently` en su propio archivo, opción 1 de `docs/REVISION.md`, 26 nov): es lo más estricto y se afloja solo con su OK. Las
+  migraciones hasta la 0320 que crearon índices sobre `ticket_scans` (0319) o `shipments` / `delivery_legs` (0309) dentro de su transacción no
+  cambian: en el sandbox ya están aplicadas y en producción corren sobre tablas vacías (decisión I: producción nace vacía).
+- **Candados de sesión y el pooler (10 dic, E7; guardián `candadoDeSesionCerrado`):** un `pg_advisory_lock` / `pg_try_advisory_lock` (de sesión) queda en
+  la conexión; detrás de un pooler en modo transacción esa conexión pasa a otra petición y el candado no protege nada o queda puesto. Hoy los usan
+  cuatro archivos (el barrido central, el cobro de Pro, la oferta del repartidor y la conexión de avisos de Stripe), cada uno con su unlock. Por eso
+  **la app de producción va a Postgres directo (su propio pool de `pg`) o con el pooler en modo sesión**, nunca en modo transacción; la lista es
+  cerrada y un candado nuevo va con `pg_advisory_xact_lock` dentro de una transacción (ese sí funciona con cualquier pooler). Si algún día se pone un
+  pooler en modo transacción, antes se pasan esos cuatro a `_xact_`.
 - **Apps de tienda:** no se pueden volver atrás; un pico en una versión pausa el **lanzamiento por fases** por la API (8f, 9u) y la web servida vuelve
   atrás como siempre.
 - **Monitoreo propio (HERRAMIENTAS #4, #14):** **Uptime Kuma** (MIT) en la réplica vigila desde fuera de la app (`tolatino.com`, `/api/salud`, la base,
