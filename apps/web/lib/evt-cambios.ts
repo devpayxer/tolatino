@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import { anotarDevolucionTotal, dineroDevolucion, ejecutarDevolucion, estadoDevolucion, mandarDevolucion, type EstadoDev } from "./boletos-despues";
 import { cfgSql, valores } from "./config";
 import { db, tx, type AlGuardar } from "./db";
+import { costoSim } from "./pagos/pasarela";
 import { bi, cuandoBi, diaCorto, dinero, hora, type Bi } from "./evt-comun";
 
 /* 6e · Cambios del evento (fase6-eventos.md §3 «Devoluciones», §4 6e, §6 #7, #21, #24). El servidor decide TODO:
@@ -300,7 +301,8 @@ export async function procesarCancelacion(cxId: string, lim: { ordenes: number; 
     // E1 (LAUNCH 875) · El costo REAL de la tarjeta de su cobro (lo que Stripe se quedó), si la conciliación todavía no lo trajo: una pregunta, fuera de la
     // transacción. Si no contesta, queda el estimado.
     // El import en SU try (como en conciliacion): si el módulo del costo no carga, la devolución al comprador sigue igual (el dinero del cliente
-    // primero) y el costo queda en 0 estimado, dicho en el registro. Guardián stripeCostoSaldoCalendario.
+    // primero) y el costo queda ESTIMADO con la tarifa de siempre (pasarela › costoSim, la misma de costo-tarjeta › estimado), dicho en el registro.
+    // Guardián stripeCostoSaldoCalendario.
     let CT: typeof import("./costo-tarjeta") | null = null;
     try { CT = await import("./costo-tarjeta"); await CT.leerCostoDeOperacion(op); }
     catch (e) { console.error("[evt-cambios] costo de la tarjeta:", String((e as Error)?.message ?? e).slice(0, 200)); }
@@ -308,7 +310,7 @@ export async function procesarCancelacion(cxId: string, lim: { ordenes: number; 
       const d = await anotarDevolucionTotal(c, { op, por: "event_cancelled", actor: cx.by, byKind: cx.kind === "admin" ? "staff" : "business", idem: `evtcx-${cx.id}-${op}`, motivo: `Evento cancelado: ${MOTIVOS_CX[cx.reason].es}`, usados: true });
       // El costo de la tarjeta de lo devuelto lo absorbe To'Latino (§6 #24); queda para Confianza. E1 · El real de Stripe (balance_transaction.fee) en
       // proporción a lo devuelto; sin él, el estimado (2.9 % + 30 ¢), y la parte estimada queda aparte (card_cost_est_cents, 0321).
-      const k = d.ya ? { centavos: 0, real: true } : CT ? await CT.costoAbsorbido(c, op, d.total) : { centavos: 0, real: false };
+      const k = d.ya ? { centavos: 0, real: true } : CT ? await CT.costoAbsorbido(c, op, d.total) : { centavos: costoSim(d.total), real: false };
       await c.query(`update event_cancellations set orders_n = orders_n + 1, refunded_cents = refunded_cents + $2, card_cost_cents = card_cost_cents + $3, card_cost_est_cents = card_cost_est_cents + $4
                       where id = $1::bigint`, [cx.id, d.ya ? 0 : d.total, k.centavos, k.real ? 0 : k.centavos]);
       return d;

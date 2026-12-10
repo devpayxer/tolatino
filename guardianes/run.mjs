@@ -13982,7 +13982,7 @@ const guardianes = {
     const p = sinComent(P);
     // E1 (10 dic) · El calendario vive en UN sitio (CALENDARIO, con debit_negative_balances; guardián stripeCostoSaldoCalendario): la cuenta nace con él sin
     // pausa y reanudar vuelve a él; CALENDARIO sin pausa es semanal los martes.
-    if (!/schedule: pausar \? \{ interval: "manual" \} : \{ interval: "weekly", weekly_anchor: "tuesday" \}/.test(p)) falla(G, P, 0, "el calendario de las cuentas de cobro (CALENDARIO) es semanal los martes fuera de la pausa");
+    if (!/schedule: pausar \? \{ interval: "manual" \} : \{ interval: "weekly", weekly_anchor: "tuesday", delay_days: "minimum" \}/.test(p)) falla(G, P, 0, "el calendario de las cuentas de cobro (CALENDARIO) es semanal los martes fuera de la pausa");
     if (!/settings: \{ payouts: CALENDARIO\(false\) \}/.test(p.slice(p.indexOf("async cuentaCrear("), p.indexOf("async cuentaEnlace(")))) falla(G, P, 0, "la cuenta de cobro nace con los pagos al banco los martes");
     if (!/\{ settings: \{ payouts: CALENDARIO\(pausar\) \} \}/.test(p.slice(p.indexOf("async cuentaPagos(")))) falla(G, P, 0, "reanudar los pagos vuelve al martes");
     if (existsSync(M)) {
@@ -33638,8 +33638,8 @@ const guardianes = {
     for (const f of [PA, CT, CO, EC, SC, PB, BA, M, E2E, CON]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del costo, el saldo o el calendario de Stripe");
     const pa = sinComent(PA), ct = sinComent(CT), co = sinComent(CO), ec = sinComent(EC), sc = sinComent(SC), pb = sinComent(PB), ba = sinComent(BA), m = readFileSync(M, "utf8");
     // (1) El calendario.
-    if (!/export const CALENDARIO = \(pausar: boolean\) => \(\{ schedule: pausar \? \{ interval: "manual" \} : \{ interval: "weekly", weekly_anchor: "tuesday" \}, debit_negative_balances: true \}\);/.test(pa))
-      falla(G, PA, 0, "CALENDARIO: semanal los martes (o manual en pausa) y siempre debit_negative_balances: true");
+    if (!/export const CALENDARIO = \(pausar: boolean\) => \(\{ schedule: pausar \? \{ interval: "manual" \} : \{ interval: "weekly", weekly_anchor: "tuesday", delay_days: "minimum" \}, debit_negative_balances: true \}\);/.test(pa))
+      falla(G, PA, 0, "CALENDARIO: semanal los martes con delay_days «minimum» (o manual en pausa) y siempre debit_negative_balances: true (LAUNCH 877 y 966)");
     if (!pa.includes("settings: { payouts: CALENDARIO(false) },") || !pa.includes("{ settings: { payouts: CALENDARIO(pausar) } }"))
       falla(G, PA, 0, "cuentaCrear y cuentaPagos fijan el calendario con CALENDARIO (no a mano)");
     if ((pa.match(/weekly_anchor/g) ?? []).length !== 1 || (pa.match(/debit_negative_balances/g) ?? []).length !== 1)
@@ -33686,7 +33686,7 @@ const guardianes = {
     if (/add column if not exists stripe_fee_cents integer check/.test(m) || !/alter table payments validate constraint payments_costo_no_negativo;/.test(m))
       falla(G, M, 0, "stripe_fee_cents: la columna sin CHECK (recorrería payments bajo el candado); el check aparte con not valid y validate");
     // El paso del costo en la cancelación de un evento: el import en su try (como en conciliarDia); sin el módulo, la devolución sigue.
-    if (!/try \{ CT = await import\("\.\/costo-tarjeta"\); await CT\.leerCostoDeOperacion\(op\); \}\s*catch \(e\) \{ console\.error\("\[evt-cambios\] costo de la tarjeta:"/.test(ec) || !ec.includes("CT ? await CT.costoAbsorbido(c, op, d.total) : { centavos: 0, real: false }"))
+    if (!/try \{ CT = await import\("\.\/costo-tarjeta"\); await CT\.leerCostoDeOperacion\(op\); \}\s*catch \(e\) \{ console\.error\("\[evt-cambios\] costo de la tarjeta:"/.test(ec) || !ec.includes("CT ? await CT.costoAbsorbido(c, op, d.total) : { centavos: costoSim(d.total), real: false }"))
       falla(G, EC, 0, "la cancelación de un evento: el import de ./costo-tarjeta y la pregunta del costo van en su propio try; si no carga, la devolución sigue");
     // (4) LAUNCH 877 (decisión del fundador, 10 dic) · La transferencia al organizador sale el día ANTES del pago al banco (lunes → martes): el mismo día,
     // con delay_days, el pago al banco podía esperar una semana. 0322 la fija (evt_pago_dia = 1, no editable) y la base la impone (disparador por sentencia
@@ -33698,6 +33698,11 @@ const guardianes = {
     if (!/if t <> \(\(b \+ 5\) % 7\) \+ 1 then/.test(m2) || !/create trigger config_keys_transferencia_antes_del_banco after insert or update or delete on config_keys for each statement/.test(m2)
         || !/create trigger platform_config_transferencia_antes_del_banco after insert or update or delete on platform_config for each statement/.test(m2))
       falla(G, M2, 0, "la base impone la regla: la transferencia (evt_pago_dia) el día anterior al pago al banco (pagos_banco_dia), en config_keys y en platform_config");
+    // Las pendientes que no llegaron a su día pasan a su lunes: el disparador de la tabla repone pay_on, así que la corrección va con él apagado y encendido
+    // en la misma transacción (la revisión cazó un update que no hacía nada; la prueba stripe9q aplica la migración real y lo mira en la base).
+    if (!/alter table event_settlements disable trigger user;\nupdate event_settlements s set pay_on = evt_pago_dia\([\s\S]*?;\nalter table event_settlements enable trigger user;/.test(m2))
+      falla(G, M2, 0, "0322 mueve pay_on con el disparador de event_settlements apagado y lo vuelve a encender (si no, el update no hace nada)");
+    if (!readFileSync(E2E, "utf8").includes("packages/db/migrations/0322_transferencia_el_lunes.sql")) falla(G, E2E, 0, "stripe9q aplica 0322 de verdad y mira que la pendiente quedó en su lunes");
     for (const f of archivos.filter((x) => /^packages\/db\/migrations\/\d{4}_[^/]+\.sql$/.test(x) && x > M2)) {
       const t = readFileSync(f, "utf8");
       if (/drop trigger[^;]*transferencia_antes_del_banco/.test(t) && !/create trigger (config_keys|platform_config)_transferencia_antes_del_banco/.test(t)) falla(G, f, 0, "quita la regla de la transferencia el día antes del pago al banco (LAUNCH 877; decisión del fundador)");
@@ -33705,8 +33710,8 @@ const guardianes = {
       if (/where key = 'evt_pago_dia'/.test(t) && /editable = true/.test(t)) falla(G, f, 0, "evt_pago_dia vuelve a editarse: el día de la transferencia lo dicta el del banco (LAUNCH 877)");
     }
     const EP = "apps/web/app/panel/EventosPanel.tsx", EVC = "apps/web/app/panel/EventosCambios.tsx", ep = sinComent(EP), evc = sinComent(EVC);
-    if (!ep.includes("A TU BANCO ${diaSemanaTxt(X.cfg.bancoDia, true).toUpperCase()}") || /A TU BANCO \$\{diaSemanaTxt\(X\.cfg\.pagoDia/.test(ep)) falla(G, EP, 0, "«a tu banco» dice el día del BANCO (pagos_banco_dia), no el de la transferencia");
-    if (!evc.includes("te llega a tu banco al día siguiente (${diaSemana(L.bancoDia, true)})") || /Te llega a tu banco \$\{diaSemanaTxt\(L\.pagoDia/.test(evc)) falla(G, EVC, 0, "«te llega a tu banco» dice el día del BANCO (pagos_banco_dia), no el de la transferencia");
+    if (!ep.includes("A TU BANCO CON EL PAGO DEL ${diaSemana(X.cfg.bancoDia, true).toUpperCase()}") || /A TU BANCO[^`]*\$\{diaSemana(Txt)?\(X\.cfg\.pagoDia/.test(ep)) falla(G, EP, 0, "«a tu banco» dice el día del BANCO (pagos_banco_dia), no el de la transferencia");
+    if (!evc.includes("sale a tu banco con el pago del día siguiente (${diaSemana(L.bancoDia, true)};") || /a tu banco[^`]*\$\{diaSemana(Txt)?\(L\.pagoDia/.test(evc)) falla(G, EVC, 0, "«te llega a tu banco» dice el día del BANCO (pagos_banco_dia), no el de la transferencia");
   },
 
   /* 9 dic (modo por cuenta) · modoPorCuenta: con las llaves de PRUEBA de Stripe en el llavero del sandbox, modoPago() dice «stripe» y los negocios de ejemplo

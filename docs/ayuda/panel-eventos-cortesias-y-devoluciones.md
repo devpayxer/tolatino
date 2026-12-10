@@ -16,7 +16,7 @@ la parte «Cobros»). Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: 
 - **TRANSFERIDOS** y **EN CAMINO A OTRA PERSONA**: cuántos boletos pasaron de una persona a otra (nunca ves teléfonos).
 - **LISTA DE ESPERA · N** con **Avisar a la lista** cuando hay lugar (ver «Lista de espera»).
 - **AYUDA CON ÓRDENES**: los problemas con el pago que abrieron tus compradores; los revisa To'Latino.
-- **DINERO**: lo devuelto se resta del bruto; la comisión que To'Latino no cobra en tus devoluciones no se cuenta. Se transfiere el lunes después del evento y llega a tu banco el martes.
+- **DINERO**: lo devuelto se resta del bruto; la comisión que To'Latino no cobra en tus devoluciones no se cuenta. Se transfiere el lunes después del evento y sale a tu banco con el pago del martes.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -27,7 +27,7 @@ la parte «Cobros»). Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: 
 | Alguien del equipo sin «Cobros» toca Devolver | «Solo quien maneja Cobros puede devolver dinero». |
 | El comprador cancela | Te llega «Volvieron boletos a la venta»; ese boleto no se te paga (el cargo de servicio se lo queda To'Latino). |
 
-**Los plazos de esta página** (el día de pago: se transfiere el lunes después de cada fecha y llega a tu banco el martes) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
+**Los plazos de esta página** (el día de pago: se transfiere el lunes después de cada fecha y sale a tu banco con el pago del martes) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
 - **¿Puedo vender cortesías a promotores?** No: las cortesías no se venden. Para promotores, usa códigos de descuento.
@@ -49,7 +49,7 @@ la parte «Cobros»). Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: 
 - **WAITLIST · N** with **Notify the list** when there is room (see "Waitlist").
 - **ORDER HELP**: the payment problems your buyers opened; To'Latino reviews them.
 - **MONEY**: what is refunded is subtracted from the gross; the commission that To'Latino does not charge on your refunds is not counted. It is
-  transferred the Monday after the event and reaches your bank on Tuesday.
+  transferred the Monday after the event and goes to your bank with Tuesday's payout.
 
 ### What happens in each case
 | Case | What happens |
@@ -60,7 +60,7 @@ la parte «Cobros»). Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: 
 | Someone on the team without "Payouts" taps Refund | "Only whoever manages Payouts can refund money." |
 | The buyer cancels | You get "Tickets went back on sale"; that ticket is not paid to you (the service fee stays with To'Latino). |
 
-**The time limits on this page** (payout day: transferred on the Monday after each date, in your bank on Tuesday) are today's: To'Latino sets them in its Configuration and the
+**The time limits on this page** (payout day: transferred on the Monday after each date, to your bank with Tuesday's payout) are today's: To'Latino sets them in its Configuration and the
 screen always shows the one in force at that moment.
 
 ### FAQ

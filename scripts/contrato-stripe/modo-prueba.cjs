@@ -55,11 +55,26 @@ const conj = (nm) => { const t = fs.readFileSync(path.join(RAIZ, 'apps/web/lib/s
   const pay = ac.settings && ac.settings.payouts;
   ok(pay && pay.schedule && pay.schedule.interval === 'weekly' && pay.schedule.weekly_anchor === 'tuesday', 'nace con los pagos al banco los martes', pay && pay.schedule);
   ok(pay && pay.debit_negative_balances === true, 'y con debit_negative_balances (Stripe recupera un saldo negativo de su banco)', pay);
-  ok(pay && pay.schedule && Number.isInteger(pay.schedule.delay_days), `los días que Stripe retiene antes del pago: ${pay && pay.schedule && pay.schedule.delay_days} (877: con dinero real, confirmar que la transferencia del martes no espera otra semana)`);
+  ok(pay && pay.schedule && Number.isInteger(pay.schedule.delay_days) && pay.schedule.delay_days <= 7, `delay_days «minimum» queda en el mínimo del país: ${pay && pay.schedule && pay.schedule.delay_days} días (877: solo afecta a lo cobrado, no a lo transferido)`);
   ok(await pasarela.cuentaPagos(acct, true) && (await stripe('GET', `/v1/accounts/${acct}`)).settings.payouts.schedule.interval === 'manual', 'pausar: calendario manual');
   ok(await pasarela.cuentaPagos(acct, false) && (await stripe('GET', `/v1/accounts/${acct}`)).settings.payouts.schedule.weekly_anchor === 'tuesday', 'reanudar: vuelve al martes');
   const s = await pasarela.saldoCuenta(acct);
   ok(s.ok && Number.isInteger(s.disponible) && Number.isInteger(s.pendiente), 'leer su saldo con su Stripe-Account', s);
+  // 877 · Lo transferido el lunes queda DISPONIBLE en la cuenta (entra en el pago del martes). Una cuenta Express recién creada no recibe transferencias
+  // hasta terminar su alta: hace falta una de prueba ya dada de alta (STRIPE_CUENTA_PRUEBA, acct_… del modo prueba). Sin ella, se dice que se saltó.
+  const CP = (process.env.STRIPE_CUENTA_PRUEBA || '').trim();
+  if (/^acct_/.test(CP)) {
+    // Saldo disponible en la plataforma: un cobro con la tarjeta de prueba que entra disponible al instante (4000 0000 0000 0077).
+    const pi0 = await stripe('POST', '/v1/payment_intents', { amount: 500, currency: 'usd', payment_method: 'pm_card_bypassPending', confirm: true, automatic_payment_methods: { enabled: true, allow_redirects: 'never' }, metadata: { prueba: 'e1-877' } }, { idem: `e1v-877-pi-${RUN}` });
+    const antes = await pasarela.saldoCuenta(CP);
+    const tr = await pasarela.transferir({ centavos: 300, destino: CP, grupo: `e1v-877-${RUN}`, idem: `e1v-877-${RUN}`, meta: { prueba: 'e1-877' } });
+    const despues = await pasarela.saldoCuenta(CP);
+    ok(pi0 && pi0.status === 'succeeded' && tr.ok && antes.ok && despues.ok && despues.disponible - antes.disponible === 300,
+      'una transferencia de la plataforma llega DISPONIBLE a la cuenta (no pendiente): entra en el pago del martes', { pi: pi0 && pi0.status, tr: tr.ok ? 'ok' : tr.codigo, antes: antes.ok && antes.disponible, despues: despues.ok && despues.disponible, pendiente: despues.ok && despues.pendiente - (antes.ok ? antes.pendiente : 0) });
+    const tx = tr.ok ? await stripe('GET', `/v1/transfers/${tr.id}`, { expand: ['destination_payment.balance_transaction'] }) : null;
+    const btd = tx && tx.destination_payment && tx.destination_payment.balance_transaction;
+    ok(!!btd && btd.status === 'available', 'y su movimiento en la cuenta está «available» desde el principio', btd && { status: btd.status, available_on: btd.available_on, created: btd.created });
+  } else console.log('  · saltada: la transferencia → saldo disponible (877) necesita STRIPE_CUENTA_PRUEBA (una cuenta de prueba ya dada de alta)');
   const po = await pasarela.delDia(new Date(Date.now() - 86400_000), new Date(Date.now() + 600_000), [acct]);
   ok(Array.isArray(po.payouts), 'la conciliación lista sus payouts con su Stripe-Account');
   console.log('4 · Los dos endpoints del webhook escuchan lo que el código maneja (1957, 2675 e, 6294)');

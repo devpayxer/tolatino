@@ -13,6 +13,8 @@
 //      nada; una cuenta sin dinero que volvió no se mira.
 //   4b. Las esperas (un intento sin respuesta se repite a los 15 min, una lectura con respuesta a las 6 h), lo que el equipo resolvió con el saldo aún
 //      negativo (7 días sin alertar salvo que empeore o haya vuelto a cero antes) y el tope de la vuelta (un lote de 5 a la vez; el resto en la próxima).
+//   6. 0322 (LAUNCH 877): aplica la migración real y mira que una liquidación pendiente sembrada en su martes queda en su lunes (el disparador de la tabla
+//      se apaga solo para esa corrección y vuelve a encenderse), que la del día ya pasado no se toca, el aviso nuevo y la regla de la base.
 //   5. El calendario en las cuentas que ya existían (1957): la marca de 0321 hace que el barrido de las pausas le pida a Stripe el martes y
 //      debit_negative_balances, también a las sillas; si Stripe no contesta, la marca sigue.
 // Uso: node pruebas/correr.mjs --servir stripe9q   (o DATABASE_URL de su base: node pruebas/e2e/stripe9q.cjs)
@@ -258,9 +260,9 @@ const srv = http.createServer((req, res) => {
     await PB.sincronizarPausas();
     const pedido = (acct) => llegadas.slice(n3).filter((x) => x.metodo === 'POST' && x.ruta === `/v1/accounts/${acct}`).map((x) => decodeURIComponent(x.cuerpo)).at(-1) ?? '';
     const ps = pedido(SI), pa = pedido(AC), pb = pedido(AC2);
-    ok(ps.includes('settings[payouts][schedule][interval]=weekly') && ps.includes('settings[payouts][schedule][weekly_anchor]=tuesday') && ps.includes('settings[payouts][debit_negative_balances]=true'), `la silla recibe el martes y debit_negative_balances: ${ps}`);
-    ok(pa.includes('weekly_anchor]=tuesday') && pa.includes('debit_negative_balances]=true'), 'la cuenta del negocio, igual');
-    ok(pb.includes('settings[payouts][schedule][interval]=manual') && pb.includes('debit_negative_balances]=true') && !pb.includes('weekly_anchor'), 'la cuenta en pausa recibe manual (y debit_negative_balances), no el martes');
+    ok(ps.includes('settings[payouts][schedule][interval]=weekly') && ps.includes('settings[payouts][schedule][weekly_anchor]=tuesday') && ps.includes('settings[payouts][schedule][delay_days]=minimum') && ps.includes('settings[payouts][debit_negative_balances]=true'), `la silla recibe el martes y debit_negative_balances: ${ps}`);
+    ok(pa.includes('weekly_anchor]=tuesday') && pa.includes('delay_days]=minimum') && pa.includes('debit_negative_balances]=true'), 'la cuenta del negocio, igual (con delay_days «minimum»: LAUNCH 877)');
+    ok(pb.includes('settings[payouts][schedule][interval]=manual') && pb.includes('debit_negative_balances]=true') && !pb.includes('weekly_anchor') && !pb.includes('delay_days'), 'la cuenta en pausa recibe manual (y debit_negative_balances), no el martes');
     const marcas = await q1(`select (select payouts_sync_at is null from member_payout_accounts where member_id = $1::uuid) as s, (select bool_and(payouts_sync_at is null) from stripe_accounts where business_id in ($2, $3)) as b`, [mem, B1, B2]);
     ok(marcas.s && marcas.b, 'Stripe contestó: las marcas se limpian');
     ST.cuentas500.add(SI);
@@ -270,6 +272,45 @@ const srv = http.createServer((req, res) => {
     ST.cuentas500.delete(SI);
     await q(`update member_payout_accounts set payouts_sync_at = null where member_id = $1::uuid`, [mem]);
     await q(`update stripe_accounts set payouts_paused = false, payouts_sync_at = null where business_id in ($1, $2)`, [B1, B2]);
+
+    console.log('6 · 0322 (LAUNCH 877): las liquidaciones que no llegaron a su día pasan a su lunes; la regla de la transferencia vive en la base');
+    // Dos fechas del negocio: una que termina mañana (su liquidación, pendiente, con pay_on puesto en el MARTES como antes de 0322) y otra cuyo día ya
+    // pasó (pay_on de ayer: no se toca). El disparador de la tabla repone pay_on en una pendiente: la migración lo apaga solo para su corrección.
+    const crudo = async (fn) => { const k = await D.db().connect(); try { await k.query('set session_replication_role = replica'); return await fn(k); } finally { await k.query('set session_replication_role = default').catch(() => undefined); k.release(); } };
+    const fecha = (dias) => crudo(async (k) => {
+      const e = (await k.query(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at)
+                                 values ($1, 'hzl', $2, 'noche', '{"es":"Prueba 9q","en":"Test 9q"}'::jsonb, current_date + $3::int, 1200, 1320, 'tickets', 'live', now()) returning id::text`, [`s9q-${RUN}-${dias < 0 ? "p" : "f"}${Math.abs(dias)}`, B1, dias])).rows[0].id;
+      const f = (await k.query(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date) values ($1::bigint, 'hzl', now() + make_interval(days => $2::int), now() + make_interval(days => $2::int) + interval '2 hours', now() + make_interval(days => $2::int), current_date + $2::int) returning id::text`, [e, dias])).rows[0].id;
+      return f;
+    });
+    const F1 = await fecha(1), F2 = await fecha(-9);
+    await q(`insert into event_settlements (event_date_id) values ($1::bigint), ($2::bigint)`, [F1, F2]);
+    const lunes = (f) => q1(`select evt_pago_dia(((d.ends_at) at time zone 'America/New_York')::date)::text as l from event_dates d where d.id = $1::bigint`, [f]);
+    const LUN = (await lunes(F1)).l;
+    ok((await q1(`select extract(isodow from $1::date)::int as d`, [LUN])).d === 1, `con 0322 la regla da lunes (${LUN})`);
+    await crudo((k) => k.query(`update event_settlements set pay_on = $2::date + 1 where event_date_id = $1::bigint`, [F1, LUN]));
+    await crudo((k) => k.query(`update event_settlements set pay_on = current_date - 1 where event_date_id = $1::bigint`, [F2]));
+    const payOn = async (f) => (await q1(`select pay_on::text as p from event_settlements where event_date_id = $1::bigint`, [f])).p;
+    const p2antes = await payOn(F2);
+    ok((await q1(`select extract(isodow from pay_on)::int as d from event_settlements where event_date_id = $1::bigint`, [F1])).d === 2, 'sembrada como antes de 0322: pendiente con pay_on en su martes');
+    await q(`update event_settlements set pay_on = $2::date where event_date_id = $1::bigint`, [F1, LUN]);
+    ok((await q1(`select extract(isodow from pay_on)::int as d from event_settlements where event_date_id = $1::bigint`, [F1])).d === 2, 'un update normal no la mueve (el disparador repone pay_on): por eso la migración lo apaga');
+    // La migración real, entera (es idempotente: lo demás ya está).
+    const sql0322 = require('fs').readFileSync(require('path').join(ENT.RAIZ, 'packages/db/migrations/0322_transferencia_el_lunes.sql'), 'utf8');
+    await D.db().query(sql0322);
+    ok((await payOn(F1)) === LUN, `aplicada 0322: la pendiente quedó en su lunes (${await payOn(F1)})`);
+    ok((await payOn(F2)) === p2antes, 'la que ya llegó a su día no se toca');
+    const trg = await q1(`select bool_and(tgenabled = 'O') as on, count(*)::int as n from pg_trigger where tgrelid = 'event_settlements'::regclass and not tgisinternal`);
+    ok(trg.on && trg.n >= 3, `los disparadores de event_settlements quedan encendidos (${trg.n})`);
+    await q(`update event_settlements set pay_on = $2::date + 1 where event_date_id = $1::bigint`, [F1, LUN]);
+    ok((await payOn(F1)) === LUN, 'y vuelven a reponer pay_on en una pendiente');
+    ok((await q1(`select position('(el día de pago después de la fecha)' in pg_get_functiondef('event_settlements_antes()'::regprocedure)) > 0 and position('(el martes después de la fecha)' in pg_get_functiondef('event_settlements_antes()'::regprocedure)) = 0 as m`)).m, 'el aviso de «todavía no» dice el día de pago, no «el martes»');
+    let r877 = ''; try { await q(`update config_keys set def = 2 where key = 'evt_pago_dia'`); } catch (e) { r877 = String(e.message); }
+    ok(/va el día ANTES del pago al banco/.test(r877) && /UNA misma sentencia/.test(r877), 'la base no deja la transferencia el mismo día que el banco, y dice cómo mover las dos');
+    let r877b = ''; try { await q(`insert into platform_config (key, value) values ('evt_pago_dia', '3'::jsonb)`); } catch (e) { r877b = String(e.message); }
+    ok(/va el día ANTES del pago al banco/.test(r877b), 'ni por el valor guardado (platform_config)');
+    const cfg = await q1(`select cfg_int('evt_pago_dia') as t, cfg_int('pagos_banco_dia') as b`);
+    ok(cfg.t === 1 && cfg.b === 2, 'lunes (1) la transferencia, martes (2) el banco');
   } catch (e) {
     fallas++; console.log('  ✗ la prueba se cortó:', e && e.stack || e);
   } finally {

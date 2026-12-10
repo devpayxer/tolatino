@@ -85,7 +85,7 @@ recordatorios** (hora del recordatorio del día antes, 10 AM; aviso de vendido a
 valor (por ejemplo «te guardamos boletos y mesa por 8 minutos», «se activa 2 horas antes»). **Día de pago de eventos** (el día en
 que se transfiere al organizador) queda **fijo el lunes** desde el 10 dic (decisión del fundador): el día antes del pago al banco del martes, para
 que ese pago nunca espere una semana; la base no deja ponerlo otro día. El panel (Eventos y Cobros), Liquidaciones y la ayuda dicen el día de la
-clave («se transfiere el lunes… y llega a tu banco el martes»). **Pagos al banco · el día** sigue fijo (los martes, decisión del fundador).
+clave («se transfiere el lunes… y sale a tu banco con el pago del martes»). **Pagos al banco · el día** sigue fijo (los martes, decisión del fundador).
 
 **English:** the **Events** section is grouped (publish and review, RSVP and sales, after purchase, changes and organizer payouts, notices and
 reminders, the door, private events, trust). Every customer-facing text reads the value. **Event payout day** (the day the organizer is
@@ -235,7 +235,7 @@ date, payout day, holding the first event from $2,000, cancellations that open a
 **Trust** (orders from one device and in how many minutes; tickets received and passed on to someone else). Each text the person sees reads
 the value (for example «we hold tickets and a table for 8 minutes», «it turns on 2 hours before»). **Event payout day** (the day the organizer
 is transferred) is **fixed on Monday** since Dec 10 (founder decision), the day before Tuesday's bank payout; the dashboard (Events and Payouts),
-Settlements and the help state the day of the key («transferred on Monday… in your bank on Tuesday»). **Bank payouts · the day** stays fixed (Tuesdays, a founder decision). The Education, Kids and
+Settlements and the help state the day of the key («transferred on Monday… to your bank with Tuesday's payout»). **Bank payouts · the day** stays fixed (Tuesdays, a founder decision). The Education, Kids and
 Sports limits (reply, waitlist offer, membership cancellation, deleting a child's data) and the Visits and Churches limits (reply, «It
 happened», deleting private data) can now be changed here too: their screens and notices show this value.
 

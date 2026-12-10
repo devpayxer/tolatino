@@ -2,7 +2,7 @@
    la especificación oficial de la API (rutas, parámetros y tipos). Si mandamos un parámetro que Stripe no acepta, falla. */
 process.env.STRIPE_SECRET_KEY = 'sk_test_123';
 process.env.STRIPE_API_BASE = process.env.STRIPE_API_BASE || 'http://127.0.0.1:12111';
-const { pasarela, evidenciaStripe } = require(process.env.CONTRATO_OUT + '/pagos/pasarela.js');
+const { pasarela, evidenciaStripe, CALENDARIO } = require(process.env.CONTRATO_OUT + '/pagos/pasarela.js');
 const { formulario, firmaValida } = require(process.env.CONTRATO_OUT + '/pagos/stripe.js');
 const crypto = require('crypto');
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
@@ -15,6 +15,11 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
   const e = await pasarela.cuentaLeer(acct); ok(e && typeof e.cargos === 'boolean' && Array.isArray(e.pide), 'leer estado de la cuenta');
   ok(await pasarela.cuentaPagos(acct, true), 'pausar pagos al banco: calendario manual (accounts)');
   ok(await pasarela.cuentaPagos(acct, false), 'reanudar pagos: semanal los martes (accounts)');
+  // LAUNCH 877 · delay_days «minimum» va en el calendario semanal (la especificación lo acepta como cadena; un valor inventado lo rechaza): lo de arriba ya
+  // lo mandó en cuentaCrear y cuentaPagos; aquí, que de verdad va y que la especificación no lo deja pasar con otra palabra.
+  ok(formulario({ settings: { payouts: CALENDARIO(false) } }).includes('settings%5Bpayouts%5D%5Bschedule%5D%5Bdelay_days%5D=minimum'), 'el calendario semanal lleva delay_days=minimum');
+  let malo = ''; try { await require(process.env.CONTRATO_OUT + '/pagos/stripe.js').stripe('POST', `/v1/accounts/${acct}`, { settings: { payouts: { schedule: { interval: 'weekly', weekly_anchor: 'tuesday', delay_days: 'pronto' } } } }); } catch (x) { malo = String(x && x.message); }
+  ok(/delay_days/.test(malo), 'y la especificación rechaza otra palabra en delay_days (el contrato de verdad la mira)');
   // 9w-2 · El repartidor independiente: su cuenta Express de PERSONA (solo transfers, pagos manuales), su estado (con el pago al momento) y el payout que
   // To'Latino manda desde su cuenta (Stripe-Account): el del lunes (standard) y «Cobrar ahora» (instant).
   const dacct = await pasarela.cuentaRepartidorCrear('00000000-0000-4000-8000-000000000002', 'Pedro R'); ok(/^acct_/.test(dacct), 'repartidor: cuenta Express de persona, solo transfers, pagos manuales (accounts)');

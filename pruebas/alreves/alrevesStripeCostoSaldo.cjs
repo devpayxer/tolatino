@@ -15,7 +15,8 @@ const PA = 'apps/web/lib/pagos/pasarela.ts', CT = 'apps/web/lib/costo-tarjeta.ts
 // [qué, archivo, buscar, poner]
 const casos = [
   ['el calendario sin debit_negative_balances', PA, ', debit_negative_balances: true });', ' });'],
-  ['el calendario los lunes', PA, 'weekly_anchor: "tuesday" }, debit_negative_balances', 'weekly_anchor: "monday" }, debit_negative_balances'],
+  ['877: el calendario sin delay_days mínimo', PA, 'weekly_anchor: "tuesday", delay_days: "minimum" }', 'weekly_anchor: "tuesday" }'],
+  ['el calendario los lunes', PA, 'weekly_anchor: "tuesday", delay_days: "minimum" }, debit_negative_balances', 'weekly_anchor: "monday", delay_days: "minimum" }, debit_negative_balances'],
   ['la cuenta nueva con su calendario a mano', PA, 'settings: { payouts: CALENDARIO(false) },', 'settings: { payouts: { schedule: { interval: "weekly", weekly_anchor: "tuesday" } } },'],
   ['reanudar con su calendario a mano', PA, '{ settings: { payouts: CALENDARIO(pausar) } }', '{ settings: { payouts: { ...CALENDARIO(pausar), debit_negative_balances: false } } }'],
   ['las cuentas viejas de los negocios sin marca', M, 'update stripe_accounts set payouts_sync_at = now() where not simulated and payouts_sync_at is null;\n', ''],
@@ -52,10 +53,12 @@ const casos = [
   ['la cancelación sin su try en el import del costo', EC, '    try { CT = await import("./costo-tarjeta"); await CT.leerCostoDeOperacion(op); }\n    catch (e) {', '    CT = await import("./costo-tarjeta"); await CT.leerCostoDeOperacion(op);\n    if (CT === null) {'],
   ['877: la transferencia vuelve al martes (el mismo día que el banco)', M2, 'set def = 1, editable = false,', 'set def = 2, editable = false,'],
   ['877: evt_pago_dia vuelve a editarse', M2, 'set def = 1, editable = false,', 'set def = 1, editable = true,'],
+  ['877: pay_on se mueve con el disparador encendido (el update no hace nada)', M2, 'alter table event_settlements disable trigger user;\n', ''],
+  ['877: el disparador no se vuelve a encender', M2, 'alter table event_settlements enable trigger user;\n', ''],
   ['877: la base ya no impone la regla', M2, 'if t <> ((b + 5) % 7) + 1 then', 'if false then'],
   ['877: platform_config sin la regla', M2, 'create trigger platform_config_transferencia_antes_del_banco after insert or update or delete on platform_config for each statement', 'create trigger platform_config_transferencia_antes_del_banco after insert on platform_config for each statement'],
-  ['877: «a tu banco» con el día de la transferencia', EP, 'A TU BANCO ${diaSemanaTxt(X.cfg.bancoDia, true).toUpperCase()}', 'A TU BANCO ${diaSemanaTxt(X.cfg.pagoDia, true).toUpperCase()}'],
-  ['877: «te llega a tu banco» con el día de la transferencia', EVC, 'te llega a tu banco al día siguiente (${diaSemana(L.bancoDia, true)})', 'te llega a tu banco al día siguiente (${diaSemana(L.pagoDia, true)})'],
+  ['877: «a tu banco» con el día de la transferencia', EP, 'A TU BANCO CON EL PAGO DEL ${diaSemana(X.cfg.bancoDia, true).toUpperCase()}', 'A TU BANCO CON EL PAGO DEL ${diaSemana(X.cfg.pagoDia, true).toUpperCase()}'],
+  ['877: «te llega a tu banco» con el día de la transferencia', EVC, 'sale a tu banco con el pago del día siguiente (${diaSemana(L.bancoDia, true)};', 'sale a tu banco con el pago del día siguiente (${diaSemana(L.pagoDia, true)};'],
   ['las lecturas del saldo se pueden cambiar', M, 'create trigger connected_balance_checks_no_cambia before update or delete on connected_balance_checks', 'create trigger connected_balance_checks_no_cambia before delete on connected_balance_checks'],
 ];
 let bien = 0, total = 0;

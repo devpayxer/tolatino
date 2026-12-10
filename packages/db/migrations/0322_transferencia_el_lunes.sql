@@ -6,13 +6,17 @@
 --   disparador por sentencia en config_keys y platform_config rechaza cualquier cambio que deje la transferencia otro día que el anterior al del banco
 --   (guardián transferenciaAntesDelBanco).
 -- · Las liquidaciones que todavía no llegaron a su día (pendientes o retenidas, pay_on futuro) pasan a su lunes: la misma regla (evt_pago_dia) que la
---   base usa al crearlas. Las que ya llegaron, se pagaron o están en camino no se tocan.
+--   base usa al crearlas. Las que ya llegaron, se pagaron o están en camino no se tocan. Va con el disparador de la tabla apagado solo para esa sentencia
+--   (event_settlements_antes repone pay_on en una pendiente o retenida); la prueba stripe9q aplica esta migración y mira la fila en la base.
+-- · El aviso de la base «evt_liq_antes: se paga el … (el martes después de la fecha)» pasa a decir «el día de pago»: la misma función, solo ese texto.
 -- compatible: la app anterior lee evt_pago_dia con cfg_int (cualquier día) y pagaba lo que llegó a su pay_on: con el lunes paga un día antes, igual que
 -- la nueva. El disparador solo impide cambios futuros de configuración que la app anterior no hace.
 -- Volver atrás: la app anterior funciona igual con el lunes; volver al martes es otra migración (y el guardián lo impide sin decisión del fundador).
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
+-- Si en alguna base ya existe el candado de las claves fijas (otra rama: 0337), esta migración lo dice; inocuo si no existe.
+set local tolatino.config_fija = 'migracion';
 
 update config_keys
    set def = 1, editable = false,
@@ -28,7 +32,7 @@ create or replace function config_transferencia_antes_del_banco() returns trigge
 declare t int := cfg_int('evt_pago_dia'); b int := cfg_int('pagos_banco_dia');
 begin
   if t <> ((b + 5) % 7) + 1 then
-    raise exception 'config: la transferencia al organizador (evt_pago_dia = %) va el día ANTES del pago al banco (pagos_banco_dia = %): el mismo día o después, el pago al banco espera una semana (LAUNCH 877)', t, b;
+    raise exception 'config: la transferencia al organizador (evt_pago_dia = %) va el día ANTES del pago al banco (pagos_banco_dia = %): el mismo día o después, el pago al banco espera una semana (LAUNCH 877). Para mover el día del banco, mueve las dos claves en UNA misma sentencia (update config_keys … where key in (''evt_pago_dia'', ''pagos_banco_dia'')): la regla se mira al final de cada sentencia', t, b;
   end if;
   return null;
 end $$;
@@ -37,12 +41,25 @@ create trigger config_keys_transferencia_antes_del_banco after insert or update 
 drop trigger if exists platform_config_transferencia_antes_del_banco on platform_config;
 create trigger platform_config_transferencia_antes_del_banco after insert or update or delete on platform_config for each statement execute function config_transferencia_antes_del_banco();
 
--- Las liquidaciones que todavía no llegaron a su día, a su lunes.
+-- Las liquidaciones que todavía no llegaron a su día, a su lunes. El disparador de la tabla (event_settlements_antes, 0318) repone pay_on en una
+-- pendiente o retenida (la app nunca lo cambia): se apaga SOLO para esta sentencia, dentro de la transacción (el patrón de 0203), y se vuelve a encender.
+alter table event_settlements disable trigger user;
 update event_settlements s set pay_on = evt_pago_dia((d.ends_at at time zone ci.timezone)::date)
   from event_dates d, cities ci
  where d.id = s.event_date_id and ci.id = s.city_id and s.status in ('pending', 'held')
    and s.pay_on > (now() at time zone ci.timezone)::date
    and s.pay_on <> evt_pago_dia((d.ends_at at time zone ci.timezone)::date);
+alter table event_settlements enable trigger user;
+
+-- El mensaje de «todavía no» ya no dice «el martes» (dice el día de pago): la misma función de 0318, con ese texto cambiado y nada más. Si el texto no
+-- está (alguien ya la cambió), no se toca.
+do $$
+declare f text := pg_get_functiondef('event_settlements_antes()'::regprocedure);
+begin
+  if position('(el martes después de la fecha)' in f) > 0 then
+    execute replace(f, '(el martes después de la fecha)', '(el día de pago después de la fecha)');
+  end if;
+end $$;
 
 -- Comprobación: con lo de hoy, la regla se cumple (si no, nada de esto se aplica).
 do $$ begin

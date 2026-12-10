@@ -2,7 +2,7 @@
 /* 6e · Panel › Eventos › la ficha: cambios del evento y su dinero (Panel negocio v2.dc.html evView L2940: VENTA «Vendiendo / Venta pausada»,
    «Cambiar fecha u hora», «Cancelar evento» con QUÉ CANCELAS · ¿POR QUÉ? LO VEN LOS QUE IBAN · «Devolvemos $X completo a los N que
    compraron…» · «Sí, cancelar el evento» / «No cancelar», AVISOS A LOS QUE VAN con IDEAS y «Enviar a N personas», el aviso «Cambiaste la
-   fecha (antes: …)», DINERO «Te llega · A tu banco el martes de la semana siguiente al evento») y Panel › Cobros › PAGOS DE EVENTOS (por fecha:
+   fecha (antes: …)», DINERO «Te llega · A tu banco con el pago del martes de la semana siguiente al evento») y Panel › Cobros › PAGOS DE EVENTOS (por fecha:
    próxima · pendiente · retenida con su motivo · en camino · pagada; se transfiere el lunes y llega al banco el martes, LAUNCH 877). Compuesto con los bloques del panel (rows, chips, note, field, step,
    cal, acts, kv). Los montos son los del servidor (lib/evt-liquidacion.ts): esta pantalla no calcula dinero. */
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
@@ -46,8 +46,8 @@ function dineroBloques(c: Ctx): Bloque[] {
   if (!L || !L.filas.length) return [];
   return [
     { type: "rows", k: E2("DINERO DEL EVENTO · POR FECHA", "EVENT MONEY · BY DATE"), link: E2("Cobros", "Payouts"), onLink: () => c.go("pay"), items: L.filas.map((x) => filaLiq(c, x, false)) },
-    { type: "note", tone: "ink", icon: "wallet", t: E2(`Se te transfiere ${diaSemanaTxt(L.pagoDia, true)} después de cada fecha y te llega a tu banco al día siguiente (${diaSemana(L.bancoDia, true)}): lo cobrado menos la comisión de To’Latino y lo devuelto. Con una disputa abierta, esa fecha espera a que se cierre.${L.deuda ? ` Se descuentan ${dinero(L.deuda)} de devoluciones de fechas ya pagadas.` : ""}`,
-      `It is transferred to you on the ${diaSemanaTxt(L.pagoDia, false)} after each date and reaches your bank the next day (${diaSemana(L.bancoDia, false)}): what was charged minus To’Latino’s fee and refunds. With an open dispute, that date waits until it closes.${L.deuda ? ` ${dinero(L.deuda)} from refunds on dates already paid is deducted.` : ""}`) },
+    { type: "note", tone: "ink", icon: "wallet", t: E2(`Se te transfiere ${diaSemanaTxt(L.pagoDia, true)} después de cada fecha y sale a tu banco con el pago del día siguiente (${diaSemana(L.bancoDia, true)}; si Stripe todavía no lo tuviera disponible, con el siguiente pago): lo cobrado menos la comisión de To’Latino y lo devuelto. Con una disputa abierta, esa fecha espera a que se cierre.${L.deuda ? ` Se descuentan ${dinero(L.deuda)} de devoluciones de fechas ya pagadas.` : ""}`,
+      `It is transferred to you on the ${diaSemanaTxt(L.pagoDia, false)} after each date and goes to your bank with the next day's payout (${diaSemana(L.bancoDia, false)}; if Stripe did not have it available yet, with the next payout): what was charged minus To’Latino’s fee and refunds. With an open dispute, that date waits until it closes.${L.deuda ? ` ${dinero(L.deuda)} from refunds on dates already paid is deducted.` : ""}`) },
   ];
 }
 

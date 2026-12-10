@@ -156,8 +156,12 @@ export function evidenciaStripe(e: { texto: string; producto: string; cliente: s
 /* E1 · El calendario de los pagos al banco de una cuenta conectada (de un negocio o de una silla): semanal los martes (decisión del fundador; Configuración ›
    Dinero «pagos_banco_dia», fija), o manual mientras el Super Admin los pausa; y siempre debit_negative_balances (LAUNCH 966: un saldo negativo se recupera
    de su banco). Lo fijan cuentaCrear y cuentaPagos; las cuentas que ya existían lo reciben por el barrido de las pausas (0321 las marca; pagos-banco ›
-   sincronizarPausas). Guardián calendarioDeCuentas. */
-export const CALENDARIO = (pausar: boolean) => ({ schedule: pausar ? { interval: "manual" } : { interval: "weekly", weekly_anchor: "tuesday" }, debit_negative_balances: true });
+   sincronizarPausas). Guardián calendarioDeCuentas.
+   LAUNCH 877 · delay_days «minimum» (la especificación de Stripe: «the number of days CHARGE funds are held before being paid out… default is minimum»):
+   lo de los cobros con destino nunca espera más de lo mínimo del país. La transferencia del lunes al organizador sale del saldo DISPONIBLE de la plataforma
+   (sin source_transaction: la especificación dice que solo con source_transaction lo transferido espera a que el cobro esté disponible), así que llega
+   disponible y entra en el pago del martes. modo-prueba.cjs lo comprueba en Stripe (transferencia → saldo disponible de la cuenta). */
+export const CALENDARIO = (pausar: boolean) => ({ schedule: pausar ? { interval: "manual" } : { interval: "weekly", weekly_anchor: "tuesday", delay_days: "minimum" }, debit_negative_balances: true });
 /* E1 (LAUNCH 875) · El costo de la tarjeta en el simulador: la tarifa estándar de Stripe en EE. UU. (2.9 % + 30 ¢). El mismo número es el estimado del
    libro cuando Stripe todavía no lo dijo (lib/costo-tarjeta.ts › estimado). */
 export const costoSim = (capturado: number) => (capturado > 0 ? Math.round(capturado * 0.029) + 30 : 0);

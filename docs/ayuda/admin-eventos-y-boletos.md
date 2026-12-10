@@ -88,7 +88,7 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
 | La transferencia del lunes (o su reversión) lleva 23 h sin respuesta de Stripe | Ya no se le pide otra vez con la misma llave (podría salir dos veces): la liquidación se queda «pagando» y llega la alerta del dinero, una vez, para mirarla en Stripe. |
 | Stripe da por fallida la devolución de unos boletos | Los boletos siguen devueltos (no entran), la cancelación del evento deja de contarla como devuelta y la alerta dice qué boletos y de quién: decides con la persona. |
 
-**Los plazos de esta página** (el día de pago: se transfiere el lunes después de cada fecha y llega al banco el martes) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
+**Los plazos de esta página** (el día de pago: se transfiere el lunes después de cada fecha y sale al banco con el pago del martes) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
 - **¿Se cambia el plazo de 24 h?** Sí, en Configuración › Eventos (con límites y auditoría).
@@ -242,7 +242,7 @@ adds payouts by status and cancellations.
 | Monday's transfer (or its reversal) has had no answer from Stripe for 23 h | It is not requested again with the same key (it could go out twice): the settlement stays «paying» and the money alert arrives once, to check it in Stripe. |
 | Stripe marks a ticket refund as failed | The tickets stay refunded (no entry), the event cancellation stops counting it as refunded and the alert names the tickets and who they belong to: you decide with the person. |
 
-**The deadlines on this page** (payout day: transferred on the Monday after each date, in the bank on Tuesday) are today's: To'Latino sets them in its Configuration and the screen always says the
+**The deadlines on this page** (payout day: transferred on the Monday after each date, to the bank with Tuesday's payout) are today's: To'Latino sets them in its Configuration and the screen always says the
 one that applies at that moment.
 
 ### FAQ
