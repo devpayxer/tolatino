@@ -1,0 +1,95 @@
+# La base: mínimo privilegio por servicio y RLS en las tablas delicadas (BM, E5)
+
+Decisión BM (10 dic): no RLS por cada tabla. **Mínimo privilegio por servicio** (la app sin DDL ni borrado de
+auditoría, migraciones con otro rol, réplica de solo lectura) y **RLS solo en las tablas de datos delicados**
+(documentos y antecedentes del repartidor, mensajes, datos de pago, niños). Corrige PLAN §3.3 «Acceso» y §Seguridad.
+
+La regla de siempre no cambia: **el servidor decide**. Ningún cliente toca la base; los permisos se comprueban en
+el servidor (`lib/admin.ts › puede`, la sesión, el dueño del negocio). La base es la segunda capa: si una consulta
+del servidor se equivoca (o una inyección llega a correr), la base no la deja borrar la auditoría, cambiar el
+esquema ni leer datos delicados de otra persona.
+
+## 1. Roles
+
+| Rol | Para qué | Puede | No puede |
+|---|---|---|---|
+| `tolatino` | dueño del esquema: migraciones (`packages/db/migrar.sh`), semillas, índices de ayuda/legal/cadenas, respaldos, restauración, diagnóstico | todo (es el usuario del contenedor de Postgres) | nunca lo usa la app |
+| `tolatino_app` | la app web (Next) y todo lo que corre dentro de ella: barrido, push, webhooks, purga, fusión, exportación | leer y escribir filas (select/insert/update/delete) en las tablas; usar secuencias; ejecutar funciones | DDL (crear, cambiar o borrar tablas, índices, funciones); `truncate`; `delete` en las tablas de solo inserción (auditoría y libros); apagar disparadores; saltarse RLS (`nobypassrls`); crear roles o bases |
+| `tolatino_lectura` | Analítica en la réplica (`DATABASE_URL_ANALISIS`), consultas de diagnóstico | `select` en las tablas (RLS aplica: sin identidad no ve filas delicadas) | escribir |
+| `tolatino_monitor` | el exportador de métricas de Postgres (producción) | `pg_monitor` (estadísticas del servidor) | leer tablas |
+
+- **Equipo de soporte:** no tiene rol de base propio. Entra por el Super Admin (la app) y la app comprueba su
+  permiso por sección y ciudad; en las tablas delicadas la app declara «equipo:<id>» (ver §3).
+- **Barridos y servicios:** `barrido` y `push` no se conectan a la base: llaman a la app por la red interna
+  (`/api/interno/*`). Corren con `tolatino_app` y en las tablas delicadas declaran «sistema:<proceso>».
+- **Lo que hace DDL en marcha** (el barrido crea el mes de `app_events`, suelta los viejos y refresca el
+  vocabulario de búsqueda) va por funciones del dueño con `security definer` y `search_path` fijo:
+  `app_events_mes`, `app_events_al_dia`, `refrescar_busqueda`. La app solo puede ejecutarlas.
+- **Solo inserción:** cada tabla cuyo disparador rechaza siempre el `delete` (las `*_solo_insercion`,
+  `*_inmutable`, `*_no_cambia`, `*_no_borra`) pierde también el permiso `delete` del rol de la app. Lo deriva la
+  función `tolatino_privilegios()` desde los disparadores (no hay una lista a mano que se olvide): la corre la
+  migración 0390 y `migrar.sh` después de cada despliegue, así una tabla nueva de solo inserción queda igual.
+  El `update` lo sigue frenando el disparador (el rol no es dueño: no puede apagarlo ni quitarlo); se conserva el
+  permiso para que `select … for update` y `on conflict` sigan funcionando.
+- **Tablas nuevas:** `alter default privileges` del dueño da a `tolatino_app` las filas y a `tolatino_lectura` el
+  `select` de toda tabla que cree una migración.
+
+### Cómo se conecta cada servicio
+
+| Servicio | Hoy (antes de E5) | Con E5 |
+|---|---|---|
+| App del sandbox (`infra/pruebas/docker-compose.yml › web`) | `tolatino` | `tolatino_app` con `DB_APP_PASSWORD` (nace en el servidor, `secreto_nace`; `deploy.sh` le pone la clave al rol con `packages/db/roles.sh` antes de cambiar la app) |
+| `migrar.sh`, semilla, ayuda/legal/cadenas, respaldos, diagnóstico | `tolatino` | `tolatino` (sin cambio) |
+| Pruebas locales y CI (`pruebas/servir/base.sh` + `servir.sh`) | `tolatino` | el servidor con `tolatino_app` (`DATABASE_URL_APP` en los secretos de la corrida); las pruebas preparan datos con `tolatino` (`DATABASE_URL`) |
+| Producción (`infra/produccion/*`) | `tolatino` | **pendiente (E6)**: `DB_APP_PASSWORD` en `secretos.json` (origen base, para app), línea de `pg_hba` para `tolatino_app` desde la red de la app, `compose-app.yml` con `tolatino_app`, Analítica con `tolatino_lectura` y el exportador con `tolatino_monitor`. Producción aún no existe; lo hace el encargo de producción. |
+
+## 2. Tablas delicadas
+
+| Clase | Tablas | RLS |
+|---|---|---|
+| Documentos y antecedentes del repartidor | `driver_documents` (+ vista `driver_documents_now`), `driver_background_checks`, `driver_background_consents`, `driver_background_events` | tanda 1 (0391) |
+| Niños, salud, consejería, destinatario y dirección de casa (cifrado) | `op_private` | tanda 1 (0391) |
+| Mensajes | `dm_threads`, `dm_messages`, `chat_threads`, `chat_messages`, `delivery_messages`, `support_messages`, `compa_messages` | tanda 2 |
+| Datos de pago y cuentas | `payment_methods`, `stripe_accounts`, `driver_stripe_accounts`, `member_payout_accounts`, `user_insurances` | tanda 2 (después de E2: lo escribe `lib/pagos/*`) |
+
+`driver_background_disclosures` no lleva RLS: es el texto público del aviso FCRA por versión, sin datos de nadie.
+La lista viva (con el motivo de cada tabla que espera) está en `packages/db/rls.json`; el guardián `rlsTablasDelicadas`
+la hace cumplir.
+
+## 3. Cómo sabe la base quién pide
+
+Cada transacción que toca una tabla con RLS declara primero quién pide, con
+`select set_config('tolatino.acceso', '<quién>', true)` (dura lo que la transacción). Solo lo pone el servidor,
+con `apps/web/lib/acceso-db.ts` (`txAcceso`, `ponerAcceso`), después de haber comprobado el permiso como siempre:
+
+| Quién | Cuándo | Ve |
+|---|---|---|
+| `usuario:<uuid>` | la persona con su sesión (el repartidor sus papeles, el cliente su cita) | solo sus filas |
+| `negocio:<id>` | el panel del negocio, después de comprobar que la persona es del negocio | las filas de las operaciones de ese negocio |
+| `equipo:<uuid>` | el Super Admin, después de `puede(sección, acción)` | todas (el permiso y la ciudad ya los filtró la app) |
+| `sistema:<proceso>` | barrido, webhook verificado por firma, purga, fusión, exportación | todas |
+
+Sin `tolatino.acceso` (una consulta suelta con `db().query`, la réplica, un error) la política no deja ver ni
+escribir ninguna fila: falla cerrada. Las funciones de la base que deciden reglas sobre esas tablas para otra
+persona (p. ej. si un repartidor tiene los papeles al día cuando se le ofrece un envío) son del dueño con
+`security definer` y `search_path` fijo: dan un sí o un no, nunca las filas. Las vistas sobre esas tablas llevan
+`security_invoker` (si no, una vista del dueño se saltaría la política).
+
+Límite conocido (como PostgREST/Supabase, que también confían en una variable puesta por su servidor): una
+inyección SQL dentro de una transacción ya declarada hereda esa identidad, y una inyección fuera de ella podría
+llamar a `set_config` ella misma. Lo primero se acota con consultas con parámetros (semgrep) y transacciones
+cortas; lo segundo, con el guardián que impide `tolatino.acceso` fuera de `lib/acceso-db.ts`. Firmar la identidad
+(HMAC con una llave que el rol de la app no lee) queda propuesto en LAUNCH.
+
+## 4. Guardianes
+
+- `rolesMinimoPrivilegio`: el sandbox y las pruebas sirven la app con `tolatino_app`; `migrar.sh` corre
+  `tolatino_privilegios()`; ninguna migración da `bypassrls`, `superuser`, `create` en el esquema ni `truncate` al
+  rol de la app. Al revés: `pruebas/alreves/roles-base.cjs` se conecta como `tolatino_app` y comprueba que no puede
+  crear una tabla, truncar, borrar la auditoría ni apagar un disparador.
+- `rlsTablasDelicadas`: toda tabla de `packages/db/rls.json` con tanda hecha tiene `enable`+`force row level
+  security` y su política en una migración; toda tabla nueva con columnas de esas clases (documentos, antecedentes,
+  mensajes, tarjetas, cuentas de banco, niños) está en la lista; ningún archivo de la app consulta una tabla con RLS
+  con `db().query` (va por `txAcceso`/`ponerAcceso`); `tolatino.acceso` solo se pone en `lib/acceso-db.ts`. Al revés:
+  el mismo `roles-base.cjs` comprueba que sin identidad no se ve nada, que un usuario no ve lo de otro y que
+  `equipo`/`sistema` sí.

@@ -136,7 +136,7 @@ Cada pantalla declara su código (`APP-NEG-LISTING-PRO`), su patrón y su acceso
 | Pieza | Elección |
 |---|---|
 | Base de datos | **Postgres + PostGIS** (geo nativa, GIST), full-text + sinónimos, réplica de lectura. |
-| Acceso | Propio: teléfono verificado una vez (SMS/WhatsApp), **sesión persistente + passkeys**, correo de recuperación (E). Permisos en el servidor; en la base, mínimo privilegio por servicio y RLS en las tablas de datos delicados (BM); el cliente nunca decide. |
+| Acceso | Propio: teléfono verificado una vez (SMS/WhatsApp), **sesión persistente + passkeys**, correo de recuperación (E). Permisos en el servidor; en la base, mínimo privilegio por servicio y RLS en las tablas de datos delicados (BM; roles, tablas e identidad en `docs/diseno/plan/base-acceso.md`); el cliente nunca decide. |
 | Archivos e imágenes | MinIO (S3 propio), redimensión al subir (960 px), WebP/AVIF, CDN de Cloudflare. Pexels para catálogo (Y). |
 | Tiempo real | Servidor propio de WebSockets (pedidos/citas en vivo, chat, avisos). |
 | Mapas y geo | MapLibre + teselas propias de OpenStreetMap (extracto de Pennsylvania), Nominatim/Photon propio para direcciones, OSRM propio para rutas del repartidor. |
