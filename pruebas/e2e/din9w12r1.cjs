@@ -25,7 +25,9 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
 const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
   [a.actor, a.action, a.targetKind ?? null, a.targetId ?? null, a.city ?? null, JSON.stringify(a.before ?? null), JSON.stringify(a.after ?? null), a.reason ?? null]);
 const llave = () => require('crypto').randomUUID();
-const UMBRAL = `insert into platform_config (key, value) values ('reparto_devolucion_firma_cents', to_jsonb($1::int)) on conflict (key) do update set value = excluded.value`;
+// 0337 · El umbral es fijo y la base lo exige (platform_config_fija): la prueba lo mueve con la marca de migración, en la misma sentencia.
+const UMBRAL = `insert into platform_config (key, value) select 'reparto_devolucion_firma_cents', to_jsonb($1::int) from (select set_config('tolatino.config_fija', 'migracion', true)) m
+  on conflict (key) do update set value = excluded.value`;
 const sinUmbral = `delete from platform_config where key = 'reparto_devolucion_firma_cents'`;
 
 // Lo del viaje YA cobrado (como din9w12p2: lo capturó el repartidor que lo tenía) y su PaymentIntent capturado en el simulador.
@@ -111,6 +113,9 @@ async function parteA() {
     const RDG = (await v1(`select user_id::text as id from staff_members where status = 'active' and cities = '{rdg}'::text[] order by user_id limit 1`))?.id;
     ok(!!RDG && /leg_charge_refunds_firma/.test(await falla(`update leg_charge_refunds set status = 'pending', second_by = $2::uuid, second_note = 'Prueba R1 otra ciudad' where id = $1::bigint`, [bId, RDG]) ?? ''), 'la base: alguien del equipo de otra ciudad tampoco');
     ok((await v1(`select editable from config_keys where key = 'reparto_devolucion_firma_cents'`)).editable === false, 'el umbral no se edita desde Configuración (solo por migración)');
+    // 0337 · Y lo cumple la base: una escritura directa no lo cambia (ni poniéndolo editable); quitar su fila vuelve al fijo.
+    ok(/config_fija|es fija/.test(await falla(`insert into platform_config (key, value) values ('reparto_devolucion_firma_cents', '99') on conflict (key) do update set value = excluded.value`) ?? ''), 'la base: el umbral fijo no se cambia con una escritura directa');
+    ok(/es fija/.test(await falla(`update config_keys set editable = true where key = 'reparto_devolucion_firma_cents'`) ?? ''), 'la base: ni se vuelve editable desde fuera de una migración');
     ok(/una por aprobar no se manda/.test(await falla(`update leg_charge_refunds set sent_at = now(), gateway_ref = 'leg_charge_refunds:' || id where id = $1::bigint`, [bId]) ?? ''), 'la base: una por aprobar no se manda');
     ok(/una devolución nace pendiente/.test(await falla(`insert into leg_charge_refunds (charge_id, city_id, amount_cents, reason, idem_key, created_by, status) values ($1::bigint, null, 1, 'Prueba R1', 'dev-r1-directa', $2::uuid, 'done')`, [m1.cobro, admin]) ?? ''), 'la base: nadie la escribe aprobada de entrada');
     ok(await sigue() && !(await firmas(bId)), 'y nada cambió: por aprobar, sin auditoría de firma');
