@@ -34322,7 +34322,11 @@ const guardianes = {
      security definer. tolatino_privilegios() vuelve a quitar lo que no toca en las tablas que cree cualquier migración: migrar.sh la llama en su refresco.
      El sandbox (compose + deploy.sh: roles.sh después de migrar.sh y antes de recrear la app) y el servidor de las pruebas (base.sh + servir.sh) entran como
      tolatino_app. Ninguna migración le devuelve al rol de la app (ni a la lectura) un poder de dueño. Al revés: pruebas/alreves/alrevesRolesBase.cjs, que
-     también prueba contra la base que el rol de verdad no puede. Producción (compose-app, pg_hba, la réplica) es de E6: docs/diseno/plan/base-acceso.md. */
+     también prueba contra la base que el rol de verdad no puede. Producción (compose-app, pg_hba, la réplica) es de E6: docs/diseno/plan/base-acceso.md.
+     Arreglos de la revisión: las tablas del esquema solo se leen; sin update en las de solo inserción (salvo las que el código bloquea con for update, y
+     el guardián lo comprueba); ninguna security definer con execute de PUBLIC; app_events_mes acotada; una migración nueva que crea tablas o
+     disparadores aplica tolatino_privilegios() ella misma; roles.sh sin registrar ni el error; la puerta de apertura (TOLATINO_FASE=9) exige que
+     producción no entre como el dueño. */
   rolesMinimoPrivilegio() {
     const G = "rolesMinimoPrivilegio", MD = "packages/db/migrations", M0 = `${MD}/0390_roles_minimo_privilegio.sql`, MI = "packages/db/migrar.sh", RO = "packages/db/roles.sh",
       Y = "infra/pruebas/docker-compose.yml", D = "infra/pruebas/deploy.sh", B = "pruebas/servir/base.sh", S = "pruebas/servir/servir.sh";
@@ -34344,7 +34348,59 @@ const guardianes = {
       [/revoke delete on[\s\S]*from tolatino_app/, "tolatino_privilegios() quita el delete en las tablas de solo inserción"],
       [/raise\\s\+exception/, "las tablas de solo inserción se reconocen por su disparador BEFORE DELETE que solo lanza la excepción"],
       [/select tolatino_privilegios\(\);/, "la 0390 aplica tolatino_privilegios() al terminar"],
+      [/c\.relname in \('schema_migrations', 'schema_seeds', 'spatial_ref_sys'\)[\s\S]*?revoke insert, update, delete on %s from tolatino_app/, "tolatino_privilegios() deja de solo lectura para la app schema_migrations, schema_seeds y spatial_ref_sys"],
+      [/\(g\.tgtype & 16\) <> 0[\s\S]*?revoke update on %s from tolatino_app/, "tolatino_privilegios() quita el update en las tablas de solo inserción cuyo disparador también lo rechaza"],
+      [/p\.prosecdef and has_function_privilege\('public', p\.oid, 'execute'\)[\s\S]*?revoke execute on function %s from public/, "tolatino_privilegios() le quita a PUBLIC el execute de toda función security definer (la red)"],
+      [/raise exception 'app_events_mes: % fuera de hoy ± 3 meses'/, "app_events_mes (crea tablas como el dueño) rechaza un mes fuera de hoy ± 3 para quien no es superusuario"],
+      [/revoke execute on function app_events_mes\(date\) from tolatino_app;/, "la app no ejecuta app_events_mes directo (app_events_al_dia sí, como el dueño)"],
     ]) if (!re.test(m0)) falla(G, M0, 0, msg);
+    // Ninguna función security definer conserva el execute de PUBLIC: después de su ÚLTIMA definición (create, o alter … security definer) hay un
+    // «revoke execute on function …nombre(…) … from public». create or replace la vuelve a dar a PUBLIC.
+    {
+      const migs = readdirSync(MD).filter((y) => y.endsWith(".sql")).sort();
+      let todo = ""; const corte = [];
+      for (const x of migs) { corte.push([todo.length, `${MD}/${x}`]); todo += sinSql(`${MD}/${x}`).toLowerCase() + "\n"; }
+      const deArchivo = (k) => { let f = corte[0][1]; for (const [i, g] of corte) if (i <= k) f = g; return f; };
+      const def = new Map(), ult = new Map(), cuerpo = new Map();
+      for (const m of todo.matchAll(/create (?:or replace )?function\s+(?:public\.)?(\w+)\s*\(([^)]*)\)([\s\S]*?)\$(\w*)\$([\s\S]*?)\$\4\$([^;]*);/g)) {
+        ult.set(m[1], m.index); cuerpo.set(m[1], m[5]);
+        m[5] = m[6];
+        if (/security definer/.test(m[3] + m[5])) def.set(m[1], m.index); else def.delete(m[1]);
+      }
+      for (const m of todo.matchAll(/alter function\s+(?:public\.)?(\w+)\s*\([^)]*\)[^;]*\bsecurity definer\b[^;]*;/g)) if ((ult.get(m[1]) ?? -1) < m.index) { def.set(m[1], m.index); }
+      for (const [n, k] of def) {
+        const re = new RegExp(`revoke (?:execute|all)[^;]* on function [^;]*\\b${n}\\s*\\([^;]*\\bfrom public\\b`, "g");
+        let ok = false; for (const r of todo.matchAll(re)) if (r.index > k) ok = true;
+        if (!ok) falla(G, deArchivo(k), 0, `${n}() es security definer (corre como el dueño) y PUBLIC la puede ejecutar: «revoke execute on function ${n}(…) from public» después de su última definición, y grant solo a quien la llama`);
+      }
+      // Una migración posterior a la 0390 que crea tablas o disparadores aplica los permisos ella misma (sin ventana hasta el refresco de migrar.sh).
+      for (const x of migs.filter((y) => y > "0390")) {
+        const t = sinSql(`${MD}/${x}`).toLowerCase();
+        const ultimaCrea = Math.max(t.lastIndexOf("create table"), t.lastIndexOf("create trigger"), t.lastIndexOf("create unlogged table"));
+        if (ultimaCrea >= 0 && !(t.lastIndexOf("select tolatino_privilegios();") > ultimaCrea)) falla(G, `${MD}/${x}`, t.slice(0, ultimaCrea).split("\n").length, "crea una tabla o un disparador y no termina con «select tolatino_privilegios();»: hasta el refresco de migrar.sh la app tendría delete/update en una tabla de solo inserción");
+      }
+      // Lo que el código bloquea (for update / for share / on conflict do update) en una tabla de solo inserción pide update: tiene que estar en la
+      // lista de excepciones de tolatino_privilegios(); si no, la app recibe «permission denied».
+      const exc = new Set(((/c\.relname <> all \(array\[([^\]]*)\]\)/.exec(m0) ?? [])[1] ?? "").match(/[a-z0-9_]+/g) ?? []);
+      // Las mismas que tolatino_privilegios(): disparador BEFORE UPDATE OR DELETE cuya función solo lanza la excepción.
+      const soloRaise = (n) => /^\s*begin\s+raise\s+exception[^;]*;\s*end;?\s*$/.test(cuerpo.get(n) ?? "x");
+      const disp = new Map(); // «disparador@tabla» → [tabla, función] de su última definición (create trigger la reemplaza tras drop trigger)
+      for (const m of todo.matchAll(/create trigger (\w+)\s+before (?:update or delete|delete or update) on (?:public\.)?(\w+)[^;]*?execute (?:function|procedure) (?:public\.)?(\w+)\s*\(/g)) disp.set(`${m[1]}@${m[2]}`, [m[2], m[3]]);
+      const soloIns = new Set([...disp.values()].filter(([, fn]) => soloRaise(fn)).map(([tb]) => tb));
+      const LOCK = /\bfor\s+(?:update|share|no\s+key\s+update|key\s+share)\b|\bdo\s+update\b/gi;
+      const fuentes = [...codigo.filter((f) => /^(apps\/[^/]+\/.*\.tsx?|scripts\/.*\.mjs)$/.test(f) && !f.includes("/node_modules/")), ...migs.map((x) => `${MD}/${x}`)];
+      for (const f of fuentes) {
+        if (!existsSync(f)) continue;
+        const t = readFileSync(f, "utf8");
+        if (!LOCK.test(t)) continue; LOCK.lastIndex = 0;
+        for (const m of t.matchAll(LOCK)) {
+          const ctx = t.slice(Math.max(0, m.index - 4000), m.index), k = Math.max(ctx.lastIndexOf(";"), ctx.lastIndexOf("`"), ctx.lastIndexOf("$$"));
+          const st = ctx.slice(k + 1).toLowerCase();
+          for (const tb of soloIns) if (!exc.has(tb) && new RegExp(`\\b(?:from|join|into|update|,)\\s*${tb}\\b`).test(st))
+            falla(G, f, t.slice(0, m.index).split("\n").length, `bloquea filas de ${tb} (${m[0].toLowerCase()}), de solo inserción, y ${tb} no está en la lista de excepciones de tolatino_privilegios() (0390): la app no tiene update ahí`);
+        }
+      }
+    }
     for (const fn of ["app_events_mes\\(date\\)", "app_events_al_dia\\(\\)", "refrescar_busqueda\\(\\)"])
       if (!new RegExp(`alter function ${fn}[^;]*security definer[^;]*set search_path = public, pg_temp`).test(m0)) falla(G, M0, 0, `${fn.replace(/\\/g, "")} corre como su dueño (security definer, search_path fijo): la app no es dueña y la necesita en marcha`);
     // Ninguna migración le devuelve al rol de la app (ni a la lectura ni al monitor) un poder de dueño.
@@ -34369,6 +34425,7 @@ const guardianes = {
     if ((mi.match(/\n\s*(t=\$SECONDS; )?refrescar\n/g) ?? []).length < 2) falla(G, MI, 0, "migrar.sh refresca (y pone los permisos) después de las migraciones y después de la semilla de pruebas");
     // roles.sh: la clave va por la entrada de psql, sin registro, sin imprimirse.
     const ro = sinSh(RO);
+    if (!/set log_min_error_statement = panic;/.test(ro)) falla(G, RO, 0, "roles.sh no registra la orden ni cuando falla (set log_min_error_statement = panic): un error la escribiría con la clave en el registro");
     if (!/set log_statement = none;/.test(ro) || !/\| psql >\/dev\/null/.test(ro)) falla(G, RO, 0, "roles.sh manda la clave por la entrada de psql, sin registrar la orden (log_statement = none) y sin imprimir lo que contesta");
     if (/\becho\b[^\n]*\$(DB_APP_PASSWORD|DB_LECTURA_PASSWORD|DB_MONITOR_PASSWORD|v)\b/.test(ro) || /psql -c "[^"]*password/.test(ro)) falla(G, RO, 0, "roles.sh imprime una clave o la pone en la línea de órdenes");
     if (!/\^\[0-9a-f\]\{32,128\}\$/.test(ro)) falla(G, RO, 0, "roles.sh solo acepta claves hex (nada que escapar dentro del SQL)");
@@ -34380,6 +34437,16 @@ const guardianes = {
     if (iMig < 0 || iRol < 0 || iUp < 0 || !(iMig < iRol && iRol < iUp)) falla(G, D, 0, "deploy.sh corre packages/db/roles.sh después de migrar.sh y ANTES de recrear la app (si falla, la app vieja sigue)");
     if (!/for n in [^\n]*\bDB_APP_PASSWORD\b/.test(d)) falla(G, D, 0, "deploy.sh hace nacer DB_APP_PASSWORD en el servidor (secreto_nace)");
     if (!/DB_APP_PASSWORD\|DB_LECTURA_PASSWORD\) openssl rand -hex 24 ;;/.test(readFileSync("infra/comun/lib.sh", "utf8"))) falla(G, "infra/comun/lib.sh", 0, "falta la receta (hex) de DB_APP_PASSWORD y DB_LECTURA_PASSWORD");
+    // Puerta de apertura (TOLATINO_FASE=9): ningún servicio de producción entra como el dueño de la base. El cambio es de E6 (compose-app, réplica):
+    // hasta entonces, solo aviso.
+    for (const f of codigo.filter((x) => x.startsWith("infra/produccion/"))) {
+      if (!existsSync(f)) continue;
+      const t = readFileSync(f, "utf8").split("\n").map((l) => (/^\s*#/.test(l) ? "" : l)).join("\n");
+      for (const m of t.matchAll(/(\w*DATABASE_URL\w*)\s*[:=]\s*["']?postgres(?:ql)?:\/\/tolatino(?::|@)/g)) {
+        const msg = `${m[1]} de producción entra como el dueño de la base (tolatino): cada servicio con su rol (tolatino_app, tolatino_lectura; E6)`;
+        if (process.env.TOLATINO_FASE === "9") falla(G, f, t.slice(0, m.index).split("\n").length, msg); else avisos.push(`[${G}] ${f} — ${msg} (solo aviso hasta TOLATINO_FASE=9)`);
+      }
+    }
     // El servidor de las pruebas: base.sh le pone la clave al rol y anota DATABASE_URL_APP; servir.sh arranca con ella y nunca como dueño.
     const b = sinSh(B);
     if (!/bash "\$RAIZ\/packages\/db\/roles\.sh" "\$RAIZ\/pruebas\/fakecompose\.sh" x/.test(b) || !/echo "DATABASE_URL_APP=postgres:\/\/tolatino_app:\$APP_CLAVE@127\.0\.0\.1:\$PUERTO\/tolatino"/.test(b)) falla(G, B, 0, "base.sh le pone la clave al rol de la app (roles.sh) y anota DATABASE_URL_APP con tolatino_app");

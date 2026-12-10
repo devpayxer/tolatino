@@ -20,6 +20,13 @@ const casos = [
   [B, '( set -a; . "$SEC"; set +a; bash "$RAIZ/packages/db/roles.sh" "$RAIZ/pruebas/fakecompose.sh" x )', 'true'],
   [S, 'VARS=(PORT=$PUERTO DATABASE_URL="$APP_URL" ', 'VARS=(PORT=$PUERTO '],
   [S, 'tiene DATABASE_URL_APP || {', 'tiene DATABASE_URL_APP || true || {'],
+  [M0, "c.relname in ('schema_migrations', 'schema_seeds', 'spatial_ref_sys')", "c.relname in ('schema_migrations')"],
+  [M0, "    execute format('revoke update on %s from tolatino_app', r.t);", "    null;"],
+  [M0, "and c.relname <> all (array['delivery_rates', 'event_changes', 'money_alerts',", "and c.relname <> all (array['delivery_rates', 'event_changes',"],
+  [M0, "    execute format('revoke execute on function %s from public', r.f);", "    null;"],
+  [M0, "    raise exception 'app_events_mes: % fuera de hoy ± 3 meses', p using errcode = '22008';", "    null;"],
+  [M0, 'revoke execute on function app_events_mes(date) from tolatino_app;\n', ''],
+  [RO, 'set log_min_error_statement = panic;\\n', ''],
 ];
 // Migraciones nuevas que le devuelven un poder de dueño a un rol de servicio (se crean y se borran).
 const nuevas = [
@@ -29,6 +36,8 @@ const nuevas = [
   'grant tolatino to tolatino_app;',
   'alter table users owner to tolatino_app;',
   'grant insert on users to tolatino_lectura;',
+  'create or replace function zz_alreves_definer() returns int language sql security definer set search_path = public, pg_temp as $$ select 1 $$;',
+  'create table zz_alreves_sin_permisos (id bigint primary key);',
 ];
 let bien = 0, total = 0;
 const guardian = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return { falla: false, out: '' }; } catch (e) { return { falla: true, out: String(e.stderr).split('\n').find((l) => l.includes('[')) || '' }; } };
@@ -50,6 +59,13 @@ for (const sql of nuevas) {
   let r; try { r = guardian(); } finally { fs.unlinkSync(ruta); }
   console.log(`  ${r.falla ? '✓' : '✗'} ${G} al revés (migración nueva: ${sql})${r.out ? ' → ' + r.out.trim().slice(0, 150) : ''}`); if (r.falla) bien++;
 }
+// Puerta de apertura: con TOLATINO_FASE=9, una DATABASE_URL de infra/produccion que entra como el dueño (hoy compose-app; lo cambia E6) hace fallar.
+{
+  total++;
+  let r; try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe', env: { ...process.env, TOLATINO_FASE: '9' } }); r = { falla: false, out: '' }; } catch (e) { r = { falla: true, out: String(e.stderr).split('\n').find((l) => l.includes('infra/produccion')) || '' }; }
+  const ok = r.falla && /entra como el dueño de la base/.test(r.out);
+  console.log(`  ${ok ? '✓' : '✗'} ${G} al revés (TOLATINO_FASE=9 con producción entrando como tolatino)${r.out ? ' → ' + r.out.trim().slice(0, 150) : ''}`); if (ok) bien++;
+}
 
 // (2) Contra la base: el rol de verdad no puede. Cada orden va sola (una transacción que se deshace) y se espera el error de permisos.
 let base = null; try { base = ENT.DB; } catch (e) { base = null; }
@@ -62,6 +78,11 @@ else {
     ['tolatino_app', 'create temp table zz_alreves_roles (a int);', 'crear una tabla temporal'],
     ['tolatino_app', 'truncate audit_entries;', 'vaciar la auditoría (truncate)'],
     ['tolatino_app', 'delete from audit_entries where false;', 'borrar de la auditoría (solo inserción)'],
+    ['tolatino_app', 'update audit_entries set reason = reason where false;', 'cambiar la auditoría (solo inserción, ni siquiera sin filas)'],
+    ['tolatino_app', "insert into schema_migrations select * from schema_migrations where false;", 'escribir en schema_migrations'],
+    ['tolatino_app', 'delete from schema_seeds where false;', 'borrar de schema_seeds'],
+    ['tolatino_app', 'update spatial_ref_sys set srid = srid where false;', 'cambiar spatial_ref_sys'],
+    ['tolatino_app', 'select app_events_mes(current_date);', 'llamar app_events_mes directo (crea tablas como el dueño)'],
     ['tolatino_app', 'alter table audit_entries disable trigger user;', 'apagar los disparadores de la auditoría'],
     ['tolatino_app', 'alter table users add column zz_alreves int;', 'cambiar una tabla'],
     ['tolatino_app', 'drop table if exists help_chunks;', 'soltar una tabla'],
@@ -90,6 +111,40 @@ else {
     total++;
     const r = como(rol, sql);
     console.log(`  ${r.status === 0 ? '✓' : '✗'} base: ${rol} sí puede ${que}${r.status === 0 ? '' : ' → ' + String(r.stderr).trim().slice(0, 160)}`); if (r.status === 0) bien++;
+  }
+  // app_events_mes acotada: con execute y sin ser superusuario (session authorization), un mes lejano se rechaza y el de hoy no.
+  {
+    total++;
+    const r = spawnSync('docker', ['exec', '-i', base, 'psql', '-U', 'tolatino', '-d', 'tolatino', '-qAt'], { encoding: 'utf8', input: `begin;
+grant execute on function app_events_mes(date) to tolatino_app;
+set local session authorization tolatino_app;
+select 'hoy:' || (app_events_mes(current_date) is not null);
+savepoint s;
+select app_events_mes(date '2000-01-01');
+rollback to savepoint s;
+select app_events_mes(current_date + 200);
+rollback;
+` });
+    const out = `${r.stdout}\n${r.stderr}`;
+    const lejos = (out.match(/fuera de hoy ± 3 meses/g) ?? []).length;
+    const ok = /hoy:true/.test(out) && lejos === 2;
+    console.log(`  ${ok ? '✓' : '✗'} base: app_events_mes rechaza un mes fuera de hoy ± 3 (2000-01 y +200 días) y acepta el de hoy (sin ser superusuario)${ok ? '' : ' → ' + out.trim().slice(0, 200)}`); if (ok) bien++;
+  }
+  // Ninguna función security definer la ejecuta PUBLIC; ninguna tabla de solo inserción con disparador de update le da update a la app (salvo la lista).
+  {
+    total++;
+    const q = spawnSync('docker', ['exec', '-i', base, 'psql', '-U', 'tolatino', '-d', 'tolatino', '-qAt'], { encoding: 'utf8', input: `
+    select (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef and has_function_privilege('public', p.oid, 'EXECUTE')) || ' ' ||
+           (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef) || ' ' ||
+           (select count(distinct c.oid) from pg_trigger tg join pg_class c on c.oid = tg.tgrelid join pg_namespace n on n.oid = c.relnamespace join pg_proc p on p.oid = tg.tgfoid
+             where n.nspname = 'public' and not tg.tgisinternal and tg.tgenabled <> 'D' and (tg.tgtype & 27) = 27
+               and p.prosrc ~* '^\\s*begin\\s+raise\\s+exception[^;]*;\\s*end;?\\s*$'
+               and c.relname <> all (array['delivery_rates', 'event_changes', 'money_alerts', 'operation_trip_splits', 'purge_runs', 'subscription_events', 'tax_rules'])
+               and has_table_privilege('tolatino_app', c.oid, 'UPDATE')) || ' ' ||
+           (select count(*) from pg_class c where c.relname in ('schema_migrations', 'schema_seeds', 'spatial_ref_sys') and (has_table_privilege('tolatino_app', c.oid, 'INSERT') or has_table_privilege('tolatino_app', c.oid, 'UPDATE') or has_table_privilege('tolatino_app', c.oid, 'DELETE')));` });
+    const [pub, defs, upd, esq] = String(q.stdout).trim().split(' ').map(Number);
+    const ok = q.status === 0 && pub === 0 && defs >= 3 && upd === 0 && esq === 0;
+    console.log(`  ${ok ? '✓' : '✗'} base: ${defs} funciones security definer, ${pub} con execute de PUBLIC; ${upd} tablas de solo inserción con update para la app; ${esq} tablas del esquema escribibles${q.status === 0 ? '' : ' → ' + String(q.stderr).slice(0, 160)}`); if (ok) bien++;
   }
   // Ninguna tabla de solo inserción (disparador BEFORE DELETE que solo lanza) queda borrable por la app, y ninguna tabla le da truncate.
   total++;

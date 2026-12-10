@@ -29,8 +29,21 @@ esquema ni leer datos delicados de otra persona.
   `*_inmutable`, `*_no_cambia`, `*_no_borra`) pierde también el permiso `delete` del rol de la app. Lo deriva la
   función `tolatino_privilegios()` desde los disparadores (no hay una lista a mano que se olvide): la corre la
   migración 0390 y `migrar.sh` después de cada despliegue, así una tabla nueva de solo inserción queda igual.
-  El `update` lo sigue frenando el disparador (el rol no es dueño: no puede apagarlo ni quitarlo); se conserva el
-  permiso para que `select … for update` y `on conflict` sigan funcionando.
+  Si su disparador rechaza también el `update`, el rol pierde además el permiso `update` (ni `update … where false`
+  pasa), salvo las tablas que el código bloquea con `for update` / `on conflict do update`, que lo necesitan: una
+  lista corta en `tolatino_privilegios()` (`delivery_rates`, `event_changes`, `money_alerts`,
+  `operation_trip_splits`, `purge_runs`, `subscription_events`, `tax_rules`). El guardián falla si el código bloquea
+  una tabla de solo inserción que no está en la lista.
+- **Tablas del esquema:** `schema_migrations`, `schema_seeds` y `spatial_ref_sys` son de solo lectura para la app.
+- **Funciones `security definer`:** corren como el dueño. Ninguna la ejecuta `PUBLIC`: cada migración hace
+  `revoke execute … from public` y la da a quien la llama (guardián), y `tolatino_privilegios()` lo vuelve a
+  quitar como red. `app_events_mes` acepta solo meses de hoy ± 3 para quien no es superusuario y la app no la
+  ejecuta directo (`app_events_al_dia` sí, como el dueño).
+- **Sin ventana:** una migración posterior a la 0390 que crea tablas o disparadores termina con
+  `select tolatino_privilegios();` (guardián): los permisos quedan bien en la misma transacción, no en el refresco
+  de `migrar.sh`.
+- **Puerta de apertura:** con `TOLATINO_FASE=9` el guardián falla si alguna `DATABASE_URL` de `infra/produccion`
+  entra como `tolatino` (hasta entonces, aviso; el cambio es de E6).
 - **Tablas nuevas:** `alter default privileges` del dueño da a `tolatino_app` las filas y a `tolatino_lectura` el
   `select` de toda tabla que cree una migración.
 
