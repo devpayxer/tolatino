@@ -30,6 +30,8 @@
   --tl-dark-2: #14181F;
   --tl-dark-3: #1C222B;
   --tl-dark-line: rgba(255,255,255,.14);
+  --tl-dark-text-2: rgba(255,255,255,.78);   /* texto secundario sobre oscuro */
+  --tl-dark-text-3: rgba(255,255,255,.66);   /* texto terciario e íconos apagados sobre oscuro */
 
   /* Texto sobre claro (ink con alfa) */
   --tl-text: #0B0E12;
@@ -48,6 +50,8 @@
   --tl-action-tint: rgba(75,55,245,.09);
   --tl-signal-tint: rgba(0,229,196,.2);
   --tl-danger-tint: rgba(192,57,43,.1);
+  --tl-ink-tint: rgba(11,14,18,.1);          /* velo de tinta sobre un color pleno (Signal, Pro) */
+  --tl-white-tint: rgba(255,255,255,.16);    /* velo blanco sobre un color pleno (Danger) */
 
   /* Neutros de imagen y apoyo (usados en pantallas) */
   --tl-photo-bg: #E4E1DA;       /* fondo de foto mientras carga */

@@ -7,7 +7,7 @@ import { BottomNav, PanelBloques, type PanelBloqueT as Bloque, type PanelFila as
 import { useEffect, useState } from "react";
 import { MOTIVOS_MANUAL, QUE_HACER, RESULTADO } from "@/lib/puerta-comun";
 import { Escanear } from "../Escanear";
-import { Cabeza, Hoja } from "../Marco";
+import { Cabeza, Hoja, SinAcceso } from "../Marco";
 import { avisoSinSenal, EstadoPuerta, horaLista } from "./Estado";
 import * as L from "./local";
 import { usePuertaLocal } from "./usePuertaLocal";
@@ -18,7 +18,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 type Guardada = { s: string; titulo: string; puerta: string; negocio: string; n: number; lista: string; tz: string; reentrada: boolean; libre: boolean };
 
 export function SinSenal() {
-  const [es, setEs] = useState(true), [G, setG] = useState<Guardada[] | null>(null), [sel, setSel] = useState<string | null>(null), [cerro, setCerro] = useState(false);
+  const [es, setEs] = useState(true), [G, setG] = useState<Guardada[] | null>(null), [sel, setSel] = useState<string | null>(null), [cerro, setCerro] = useState<"" | "cerrada" | "revocada">("");
   useEffect(() => {
     void (async () => {
       const lang = await L.meta<boolean>("es").catch(() => null);
@@ -36,7 +36,9 @@ export function SinSenal() {
   }, []);
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const g = G?.find((x) => x.s === sel) ?? null;
-  if (g) return <PuertaGuardada g={g} es={es} onOtra={G && G.length > 1 ? () => setSel(null) : undefined} onCerrada={() => { setG((x) => (x ?? []).filter((y) => y.s !== g.s)); setSel(null); setCerro(true); }} />;
+  if (g) return <PuertaGuardada g={g} es={es} onOtra={G && G.length > 1 ? () => setSel(null) : undefined} onCerrada={(rev) => { setG((x) => (x ?? []).filter((y) => y.s !== g.s)); setSel(null); setCerro(rev ? "revocada" : "cerrada"); }} />;
+  // 35 · El negocio revocó este teléfono: la misma pantalla que con señal (la lista y la cola ya se borraron; lo que no subió no cuenta).
+  if (cerro === "revocada") return <SinAcceso es={es} volver={() => { setCerro(""); void irAlServidor("/puerta"); }} ayuda={() => { void irAlServidor("/ayuda?t=puerta"); }} />;
   return (
     <div data-pantalla="CHK-SIN-SENAL" style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
       <Cabeza eye={E2("TO’LATINO PUERTA · SIN CONEXIÓN", "TO’LATINO DOOR · OFFLINE")} t={G === null ? E2("Abriendo…", "Opening…") : G.length ? E2("Tus puertas en este teléfono", "Your doors on this phone") : E2("No hay puertas guardadas", "No saved doors")}
@@ -50,7 +52,7 @@ export function SinSenal() {
     </div>);
 }
 
-function PuertaGuardada({ g, es, onOtra, onCerrada }: { g: Guardada; es: boolean; onOtra?: () => void; onCerrada: () => void }) {
+function PuertaGuardada({ g, es, onOtra, onCerrada }: { g: Guardada; es: boolean; onOtra?: () => void; onCerrada: (revocada: boolean) => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const sc = usePuertaLocal(g.s, es, { puerta: g.puerta, onCerrada });
   const [t, setT] = useState<"escanear" | "buscar">(g.libre ? "buscar" : "escanear"), [q, setQ] = useState(""), [res, setRes] = useState<Awaited<ReturnType<typeof sc.buscar>> | null>(null);
@@ -95,7 +97,7 @@ function PuertaGuardada({ g, es, onOtra, onCerrada }: { g: Guardada; es: boolean
     <div data-pantalla="CHK-SIN-SENAL" style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
       <Cabeza eye={`${E2("PUERTA", "DOOR")} ${g.puerta.toUpperCase()} · ${g.negocio.toUpperCase()}`} t={g.titulo} s={E2("Sin conexión: decide este teléfono con su lista firmada.", "Offline: this phone decides with its signed list.")}>
         <EstadoPuerta x={sc} es={es} />
-        {t === "escanear" && !man ? <Escanear sesion={g.s} es={es} reentrada={g.reentrada} libre={g.libre} local={sc} onBuscar={() => setT("buscar")} onCerrada={onCerrada} /> : null}
+        {t === "escanear" && !man ? <Escanear sesion={g.s} es={es} reentrada={g.reentrada} libre={g.libre} local={sc} onBuscar={() => setT("buscar")} onCerrada={() => onCerrada(true)} /> : null}
       </Cabeza>
       {B.length ? <Hoja pb={110}><PanelBloques bloques={B} h1={22} /></Hoja> : <span style={{ flex: 1, minHeight: 90 }} />}
       <div style={{ position: "fixed", insetInline: 0, bottom: 0, zIndex: 40 }}>

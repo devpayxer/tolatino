@@ -2,6 +2,8 @@
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
+const { archivoUltimaFn } = require('../lib/ultima-fn.cjs'); // 9a · 0319 redefine puerta_rehacer
+const MR = archivoUltimaFn('puerta_rehacer');
 const M = 'packages/db/migrations/0113_puerta_sin_conexion.sql', L = 'apps/web/lib/puerta-paquete.ts', RP = 'apps/web/app/api/puerta/paquete/route.ts',
   C = 'apps/web/app/(puerta)/puerta/sin-conexion/local.ts', H = 'apps/web/app/(puerta)/puerta/sin-conexion/usePuertaLocal.ts', BR = 'apps/web/lib/barrido.ts', Y = 'apps/web/lib/puerta-sync.ts',
   P = 'apps/web/lib/puerta.ts', PA = 'apps/web/lib/puerta-admin.ts', SW = 'apps/web/public/puerta/sw.js', SB = 'apps/web/public/sw-boletos.js', K1 = 'apps/web/app/(puerta)/puerta/sin-conexion/page.tsx',
@@ -25,11 +27,11 @@ const casos = [
   ['paqueteMinimo', H, 'if (r.j.cerrada) await olvidar(!!r.j.revocada); return false;', 'return false;'],
   ['paqueteMinimo', BR, '["puertaPaquetes", () => paq.vencerPaquetes()],', ''],
   // choqueDePuertaDeterminista
-  ['choqueDePuertaDeterminista', M, ') q order by q.eff, q.srv, q.id', ') q order by q.srv, q.id'],
-  ['choqueDePuertaDeterminista', M, "  select * into x from ticket_entries where ticket_id = t.id and event_date_id = d.id for update;\n  for c in", "  select * into x from ticket_entries where ticket_id = t.id and event_date_id = d.id;\n  for c in"],
-  ['choqueDePuertaDeterminista', M, "      insert into ticket_scan_fixes (scan_id, event_date_id, city_id, ticket_id, result, resolution, admits_n, first_n, sync_id) values (c.id, d.id, d.city_id, t.id, res, resl, k, f, p_sync);", "      update ticket_scans set resolution = resl where id = c.id;"],
+  ['choqueDePuertaDeterminista', MR, ') q order by q.eff, q.srv, q.id', ') q order by q.srv, q.id'],
+  ['choqueDePuertaDeterminista', MR, "  select * into x from ticket_entries where ticket_id = t.id and event_date_id = d.id for update;\n  for c in", "  select * into x from ticket_entries where ticket_id = t.id and event_date_id = d.id;\n  for c in"],
+  ['choqueDePuertaDeterminista', MR, "      insert into ticket_scan_fixes (scan_id, event_date_id, city_id, ticket_id, result, resolution, admits_n, first_n, sync_id, first_scan_id)\n      values (c.id, d.id, d.city_id, t.id, res, resl, k, f, p_sync, case when resl = 'duplicate' then gana end);", "      update ticket_scans set resolution = resl where id = c.id;"],
   ['choqueDePuertaDeterminista', M, "  if tg_op <> 'INSERT' then raise exception 'ticket_scan_fixes es solo de inserción'; end if;\n", ''],
-  ['choqueDePuertaDeterminista', M, "    select d.id, e.id, e.business_id, d.city_id, x2.session_id, t.id, 'duplicado', '', s.user_id, z, gana, true from ticket_scans x2 where x2.id = z\n    on conflict (scan_id, kind) where auto do nothing;", "    select 1;"],
+  ['choqueDePuertaDeterminista', MR, "    select d.id, e.id, e.business_id, d.city_id, x2.session_id, t.id, 'duplicado', '', s.user_id, z, gana, true from ticket_scans x2 where x2.id = z\n    on conflict (scan_id, kind) where auto do nothing;", "    select 1;"],
   ['choqueDePuertaDeterminista', M, "  eff := p_at_device + make_interval(secs => coalesce(p_offset_ms, 0) / 1000.0);", "  eff := p_at_device;"],
   ['choqueDePuertaDeterminista', M, "  eff := least(greatest(coalesce(eff, now()), s.started_at), coalesce(s.ended_at, now()), now());", "  eff := coalesce(eff, now());"],
   ['choqueDePuertaDeterminista', Y, 'Math.round(Date.now() - tel)', '0'],

@@ -4,7 +4,8 @@ import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { abrirPuerta } from "@/lib/puerta";
-import { asignarPortero, avisarInvitacion, cerrarIncidencia, cerrarSesionPanel, desasignarPortero, invitarPortero, quitarPortero, reglasPuerta, revocarTelefono, type ReglasIn } from "@/lib/puerta-equipo";
+import { asignarPortero, avisarInvitacion, cerrarIncidencia, cerrarSesionPanel, desasignarPortero, invitarPortero, quitarPortero, reenviarCodigo, reglasPuerta, type ReglasIn } from "@/lib/puerta-equipo";
+import { ponerReglasAforo, reglasAforo, revocarSesion } from "@/lib/puerta-flujo";
 import type { Res } from "./acciones";
 
 /* 6g · Panel › Eventos › PUERTA (PORTEROS · ESCANEAN EN LA PUERTA, REGLAS DE PUERTA, «Abrir modo puerta» y el Monitor). Todo pide la parte
@@ -33,6 +34,19 @@ export async function evtPorteroInvitar(negocio: string, nombre: string, tel: st
   });
   if (!r.ok) return { ok: false, mensaje: r.msg };
   await avisarInvitacion(a.negocio.id, r.id, t, r.codigo);
+  return { ok: true, codigo: r.codigo };
+}
+/* «Mandar el código otra vez» (pantalla 36): solo a un portero invitado, con tope diario; el teléfono no sale del servidor (en la auditoría, solo «··1234»). */
+export async function evtPorteroReenviar(negocio: string, id: string): Promise<Res & { codigo?: string }> {
+  const a = await entrar(negocio);
+  if (!a) return SIN_ACCESO;
+  const r = await tx(async (c) => {
+    const r = await reenviarCodigo(a.negocio.id, a.yo.id, String(id ?? ""), c);
+    if (r.ok) await auditar(c, a, "puerta.reenviar", { portero: String(id), telefono: `··${r.tel4}`, codigoNuevo: r.nuevo });
+    return r;
+  });
+  if (!r.ok) return { ok: false, mensaje: r.msg };
+  await avisarInvitacion(a.negocio.id, String(id), r.tel, r.codigo);
   return { ok: true, codigo: r.codigo };
 }
 export async function evtPorteroQuitar(negocio: string, id: string, motivo: string): Promise<Res> {
@@ -73,11 +87,24 @@ export async function evtPuertaReglas(negocio: string, evento: string, reglas: R
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   const x = (reglas ?? {}) as Partial<ReglasIn>;
+  // Lo de aforo que falle deshace también lo demás (la transacción entera); su mensaje sale tal cual, no se traga.
+  let fallo: { ok: false; msg: { es: string; en: string } } | null = null;
   const r = await tx(async (c) => {
     const r = await reglasPuerta(a.negocio.id, String(evento ?? ""), { reentrada: x.reentrada === true, pideId: x.pideId === true, cierre: x.cierre == null ? null : Number(x.cierre), caps: (x.caps && typeof x.caps === "object" ? x.caps : {}) as Record<string, number> }, c);
-    if (r.ok) await auditar(c, a, "puerta.reglas", { evento: String(evento), reentrada: x.reentrada === true, pideId: x.pideId === true, cierre: x.cierre ?? null, caps: x.caps ?? {} }, r.antes ?? null);
+    if (!r.ok) return r;
+    await auditar(c, a, "puerta.reglas", { evento: String(evento), reentrada: x.reentrada === true, pideId: x.pideId === true, cierre: x.cierre ?? null, caps: x.caps ?? {} }, r.antes ?? null);
+    // Las reglas de aforo (0319) pueden traer su propia hora de cerrar (door_close_at) y esa manda sobre «N minutos después». Solo cuando el negocio
+    // ELIGE otra hora de cerrar aquí (el chip cambió) se quita la otra (queda registrado por puerta_reglas_poner); guardar la reentrada o el ID la conserva.
+    const antes = (r.antes ?? {}) as { cierre?: number | null }, ahora = x.cierre == null ? null : Number(x.cierre);
+    if ((antes.cierre ?? null) !== ahora) {
+      const ag = await reglasAforo(negocio, String(evento));
+      if (ag?.cierre) {
+        const p = await ponerReglasAforo(negocio, a.yo.id, String(evento), { ...ag, cierre: null }, null, c);
+        if (!p.ok) { fallo = p; throw new Error("puerta_reglas_aforo"); }
+      }
+    }
     return r;
-  });
+  }).catch((e) => { if (fallo) return fallo; throw e; });
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
 }
@@ -101,13 +128,14 @@ export async function evtPuertaCerrarSesion(negocio: string, sesion: string): Pr
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
 }
-/* 6h · «Revocar este teléfono» (Monitor: cada puerta es un teléfono). Con auditoría. */
-export async function evtPuertaRevocar(negocio: string, sesion: string): Promise<Res> {
+/* 6h · «Revocar este teléfono» (Monitor: cada puerta es un teléfono). 9a: puerta_revocar deja quién y por qué (revoked_by, revoke_reason); además, la auditoría. */
+export async function evtPuertaRevocar(negocio: string, sesion: string, motivo?: string): Promise<Res> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
+  const por = String(motivo ?? "").trim().slice(0, 200) || "Revocado desde el panel";
   const r = await tx(async (c) => {
-    const r = await revocarTelefono(a.negocio.id, String(sesion ?? ""), c);
-    if (r.ok) await auditar(c, a, "puerta.revocar_telefono", { sesion: String(sesion) });
+    const r = await revocarSesion(negocio, a.yo.id, String(sesion ?? ""), por, c);
+    if (r.ok) await auditar(c, a, "puerta.revocar_telefono", { sesion: String(sesion), motivo: por });
     return r;
   });
   if (!r.ok) return { ok: false, mensaje: r.msg };

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { db } from "./db";
 import { valores } from "./config";
 import { verificarFirma } from "./boletos-qr";
-import type { Bi, Resultado } from "./puerta-comun";
+import { hora12, nombreCorto, type Bi, type Choque, type Resultado } from "./puerta-comun";
 
 /* 6h · La cola de escaneos sin conexión (fase6-eventos.md §3 «Sin conexión y varios porteros», pasos 1–5).
    - El teléfono manda su cola EN ORDEN, de a puerta_sync_lote, con la hora del teléfono de ahora (`ahora`): el servidor mide el desfase de
@@ -22,7 +22,8 @@ const sha = (t: string) => createHash("sha256").update(t).digest("hex");
 
 export type EscaneoCola = { id: string; at: number; tipo: "qr" | "boleto" | "rsvp" | "contar"; qr?: string; boleto?: string; rsvp?: string; motivo?: string; dir?: "in" | "out"; n?: number; entro: boolean; res: string };
 export type Hecho = { id: string; estado: "ok" | "repetido" | "ajeno" | "cerrada" | "malo"; res?: Resultado; resolucion?: "accepted" | "duplicate" | "rejected"; k?: number };
-export type ResCola = { ok: true; hechos: Hecho[]; sync: string; desfaseMs: number | null; desviado: boolean; quedan: number } | { ok: false; msg: Bi; cerrada?: boolean; revocada?: boolean; vencida?: boolean };
+/* choques: lo que chocó (pantalla 24), ver Choque en puerta-comun. */
+export type ResCola = { ok: true; hechos: Hecho[]; choques: Choque[]; sync: string; desfaseMs: number | null; desviado: boolean; quedan: number } | { ok: false; msg: Bi; cerrada?: boolean; revocada?: boolean; vencida?: boolean };
 const no = (es: string, en: string, x: Record<string, unknown> = {}) => ({ ok: false as const, msg: { es, en }, ...x });
 
 function limpiar(x: unknown): EscaneoCola | null {
@@ -122,5 +123,32 @@ export async function aplicarCola(userId: string, sesion: string, device: string
     await (await import("./avisos")).avisarNegocio(inc.neg, "puerta_incidencia", { quien: "To'Latino", puerta: inc.puerta, evento: inc.t ?? "", tipo: inc.n === 1 ? { es: "boleto que entró sin conexión y no valía o ya había entrado", en: "ticket that got in offline and was not valid or had already been used" } : { es: `${inc.n} boletos que entraron sin conexión y no valían o ya habían entrado`, en: `${inc.n} tickets that got in offline and were not valid or had already been used` }, nota: "" },
       { href: `/panel/${inc.neg}/eventos?det=door:${inc.eid}@${inc.fid}`, ref: ["event_date", inc.fid] }).catch(() => undefined);
   }
-  return { ok: true, hechos, sync: syncId, desfaseMs: desfase, desviado, quedan: Math.max(0, todos.length - L.length) };
+  // Lo que entró sin señal también cuenta para el aviso del % del aforo (una vez por fecha: la base).
+  if (nuevos.some((h) => h.resolucion === "accepted")) {
+    const f = (await db().query<{ f: string }>(`select event_date_id::text as f from door_sessions where id = $1::bigint`, [sesion])).rows[0]?.f;
+    if (f) await (await import("./puerta-flujo")).avisoAforo(f);
+  }
+  return { ok: true, hechos, choques: await choquesDe(sesion, nuevos.map((h) => h.id)), sync: syncId, desfaseMs: desfase, desviado, quedan: Math.max(0, todos.length - L.length) };
+}
+
+/* Los choques de lo que acaba de subir: sus escaneos que quedaron repetidos y los de otra puerta que quedaron repetidos por ellos (la base los
+   corrigió con la hora). Siempre de ESTA sesión (los ids son de su cola) y de su fecha. */
+async function choquesDe(sesion: string, ids: string[]): Promise<Choque[]> {
+  const mios = ids.filter((x) => UUID.test(x));
+  if (!mios.length) return [];
+  const r = (await db().query<{ id: string; hn: string | null; fn: string | null; ln: string | null; cn: string | null; comp: boolean; c4: string;
+    fp: string; fh: string; ffn: string | null; fln: string | null; fs: string; fo: boolean; dp: string; dh: string; dfn: string | null; dln: string | null; ds: string; dof: boolean }>(
+    `select d.id::text, t.holder_name as hn, h.first_name as fn, h.last_name as ln, t.comp_name as cn, t.kind = 'comp' as comp, right(t.code, 4) as c4,
+            f.door_name as fp, to_char(f.at_eff at time zone c.timezone, 'HH24:MI') as fh, fu.first_name as ffn, fu.last_name as fln, f.session_id::text as fs, f.offline as fo,
+            d.door_name as dp, to_char(d.at_eff at time zone c.timezone, 'HH24:MI') as dh, du.first_name as dfn, du.last_name as dln, d.session_id::text as ds, d.offline as dof
+       from door_sessions s
+       join ticket_scans_ef d on d.event_date_id = s.event_date_id and d.resolution = 'duplicate'
+       join ticket_scans_ef f on f.id = d.first_scan_id
+       join tickets t on t.id = d.ticket_id join cities c on c.id = d.city_id
+       left join users h on h.id = t.holder_user_id left join users fu on fu.id = f.user_id left join users du on du.id = d.user_id
+      where s.id = $1::bigint and ((d.id = any($2::uuid[]) and d.session_id = s.id) or (f.id = any($2::uuid[]) and f.session_id = s.id))
+      order by d.at_eff, d.id limit 20`, [sesion, mios])).rows;
+  return r.map((x) => ({ id: x.id, nombre: x.comp ? String(x.cn ?? "—") : x.hn ? nombreCorto(x.hn) : nombreCorto(x.fn, x.ln), c4: x.c4,
+    primero: { puerta: x.fp, hora: hora12(x.fh), quien: x.ffn ? nombreCorto(x.ffn, x.fln) : null, aqui: x.fs === String(sesion), sinSenal: x.fo },
+    repetido: { puerta: x.dp, hora: hora12(x.dh), quien: x.dfn ? nombreCorto(x.dfn, x.dln) : null, aqui: x.ds === String(sesion), sinSenal: x.dof } }));
 }

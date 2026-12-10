@@ -3,6 +3,7 @@
    los bloques del sistema (listas legibles). Compuesto con tokens y PanelBloques (hueco #1 del plan, anotado en REVISION). */
 import { Icon, PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { ReactNode } from "react";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export function Cabeza({ eye, t, s, kpis, onBack, children }: { eye: string; t: string; s?: string; kpis?: Extract<Bloque, { type: "kpis" }>["items"]; onBack?: () => void; children?: ReactNode }) {
   return (
@@ -28,3 +29,19 @@ export function Hoja({ children, pb = 40 }: { children: ReactNode; pb?: number }
 /* Una cifra de la cabecera oscura (kpis del sistema con el fondo oscuro). */
 export const kpiOscuro = (k: string, v: string, s?: string, alerta?: "warn" | "bad") => ({ k, v, s,
   bg: alerta === "bad" ? "var(--tl-danger)" : alerta === "warn" ? "var(--tl-pro)" : "var(--tl-dark-2)", fg: alerta === "warn" ? "var(--tl-ink)" : "var(--tl-white)", bd: "1px solid var(--tl-dark-line)" });
+
+/* 35 · Sin acceso a esta puerta (el negocio quitó el teléfono, la puerta se cerró o venció): la lista de este teléfono ya se borró; lo que había
+   subido sigue contando. La misma pantalla en la puerta con señal (PuertaCerrada) y en la app abierta en frío sin señal (SinSenal). */
+export function SinAcceso({ es, volver, ayuda }: { es: boolean; volver: () => void; ayuda: () => void }) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  return (
+    <div style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
+      <Cabeza eye="TO’LATINO PUERTA" t={E2("Ya no tienes acceso a esta puerta", "You no longer have access to this door")}
+        s={E2("La puerta se cerró, ya pasó la hora del evento o el negocio te quitó de sus porteros. Si es un error, habla con el negocio.", "The door was closed, the event time is over, or the business removed you from its door staff. If this is a mistake, talk to the business.")} />
+      <Hoja><PanelBloques bloques={[
+        { type: "note", tone: "danger", icon: "lock", t: E2("Se borró la lista de este teléfono. Los escaneos que ya habían subido siguen contando.", "The list was wiped from this phone. Scans that had already uploaded still count.") },
+        { type: "acts", items: [{ l: E2("Volver a tus puertas", "Back to your doors"), v: "primary", icon: "key", onClick: volver }] },
+        { type: "rows", k: E2("AYUDA", "HELP"), items: [{ key: "a", icon: "help", t: E2("Cómo funciona la puerta", "How the door works"), s: E2("Escanear, sin señal y qué hacer en cada caso.", "Scanning, offline and what to do in each case."), chev: true, onClick: ayuda }] },
+      ]} /></Hoja>
+    </div>);
+}

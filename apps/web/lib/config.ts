@@ -44,6 +44,8 @@ export type ClaveConfig =
   | "puerta_porteros_max" | "puerta_ventana_h" | "puerta_aforo_alerta_pct" | "puerta_buscar_min" | "puerta_invitar_dia_max"
   // 6h · la puerta sin conexión (0113)
   | "puerta_paquete_h" | "puerta_sync_seg" | "puerta_offline_aviso_min" | "puerta_sync_lote" | "puerta_reloj_desvio_seg"
+  // 9a · la puerta, flujo completo: intentos en serie y plazos de incidencias escaladas (0319)
+  | "puerta_serie_n" | "puerta_serie_min" | "puerta_inc_plazo_h" | "puerta_inc_plazo_seg_h" | "puerta_reenvio_dia_max"
   // 6i · evento privado (0114)
   | "evp_deposito_pct" | "evp_cancelar_h" | "evp_responder_h" | "evp_propuesta_h" | "evp_anticipacion_dias" | "evp_dias_adelante" | "evp_pendientes_max" | "evp_propuestas_max" | "evp_cambios_max"
   // 7a · El Compa: la ayuda como base (0116; las lee El Compa desde 7c)

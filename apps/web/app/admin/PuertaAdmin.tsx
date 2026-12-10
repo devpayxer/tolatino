@@ -9,18 +9,20 @@ import { diaCorto } from "@/lib/evt-comun";
 import { lineaUltimo, RESULTADO, textoIncidencia } from "@/lib/puerta-comun";
 import type { puertaAdmin, PuertaAdm } from "@/lib/puerta-admin";
 import { useAncho } from "./Colas";
+import { useE2 } from "./idioma-admin";
+import { pestanasPuerta } from "./puerta-pestanas";
 
 export function PuertaAdmin({ lista, d }: { lista: { ahora: PuertaAdm[]; recientes: PuertaAdm[] }; d: Awaited<ReturnType<typeof puertaAdmin>> }) {
-  const router = useRouter(), path = usePathname(), w = useAncho(), desk = w >= 1024;
+  const router = useRouter(), path = usePathname(), w = useAncho(), desk = w >= 1024, { E2 } = useE2();
   useEffect(() => { const x = setInterval(() => router.refresh(), 10000); return () => clearInterval(x); }, [router]);
   const B: Bloque[] = [
     { type: "head", eye: "CONTENIDO Y OFERTA · EVENTOS Y BOLETOS", t: "Modo puerta", s: "Solo lectura: lo que pasa en cada puerta, para revisar un «me cobraron y no entré». Nadie vende en la puerta.", h1: desk ? 26 : 22 },
-    { type: "tabs", items: [{ l: "Eventos", on: false, onClick: () => router.push("/admin/eventos") }, { l: "Buscar boleto", on: false, onClick: () => router.push("/admin/eventos?tab=bol") }, { l: "Modo puerta", on: true, onClick: () => router.push(path) }, { l: "Organizadores", on: false, onClick: () => router.push("/admin/eventos?tab=org") }] },
+    pestanasPuerta(E2, "puerta", (h) => router.push(h)),
   ];
   const fila = (x: PuertaAdm): Fila => ({ key: x.fecha, icon: "key", t: x.titulo.es, s: `${x.negocio} · ${x.ciudad} · ${diaCorto(x.dia, true)} · ${x.h0} · adentro ${x.r.adentro} · faltan ${x.r.faltan} · rechazados ${x.r.rechazados} · repetidos ${x.r.repetidos}`,
     tag: x.abiertas ? `${x.abiertas} ${x.abiertas === 1 ? "PUERTA ABIERTA" : "PUERTAS ABIERTAS"}` : x.ahora ? "SIN PUERTA ABIERTA" : "CERRADA", tone: x.abiertas ? "signal" : "neutral", chev: true, onClick: () => router.push(`${path}?fecha=${x.fecha}`) });
   if (d) {
-    B.push({ type: "head", eye: `${d.negocio.toUpperCase()} · ${d.ciudad.toUpperCase()} · ${diaCorto(d.dia, true).toUpperCase()} · ${d.h0}`, t: d.titulo.es, onBack: () => router.push(path) });
+    B.push({ type: "head", eye: `${d.negocio.toUpperCase()} · ${d.ciudad.toUpperCase()} · ${diaCorto(d.dia, true).toUpperCase()} · ${d.h0}`, t: d.titulo.es, onBack: () => router.push(path), act: { l: E2("Auditoría y exportar", "Audit and export"), icon: "clock", onClick: () => router.push(`/admin/eventos/puerta/auditoria?fecha=${d.fecha}`) } });
     B.push({ type: "kpis", cols: desk ? "repeat(4,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [
       { k: "ADENTRO", v: String(d.r.adentro), s: d.r.aforo ? `de ${d.r.aforo} · ${d.r.pct} %` : "sin aforo", bg: "var(--tl-ink)", fg: "var(--tl-white)" }, { k: "FALTAN", v: String(d.r.faltan), s: `de ${d.r.esperados}` },
       { k: "RECHAZADOS", v: String(d.r.rechazados) }, { k: "REPETIDOS", v: String(d.r.repetidos), s: "ya habían entrado" }] });

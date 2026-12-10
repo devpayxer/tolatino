@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
-import { accesoPuerta, contar, entradaManual, escanearQR, idAjeno, llegadaNoche, marcarRsvp } from "@/lib/puerta";
+import { accesoPuerta, contar, entradaManual, escanearQR, idAjeno, entradaNoche, marcarRsvp } from "@/lib/puerta";
 import { aplicarCola } from "@/lib/puerta-sync";
 
 /* 6g · POST /api/puerta/escanear: un escaneo de To'Latino Puerta (o del modo puerta del panel). Cada llamada trae el id del escaneo (uuid
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   const r = b.tipo === "qr" ? await escanearQR(ctx, String(b.qr ?? ""), b, es)
     : b.tipo === "boleto" ? await entradaManual(ctx, String(b.boleto ?? ""), String(b.motivo ?? ""), b, es)
     : b.tipo === "rsvp" ? await marcarRsvp(ctx, String(b.rsvp ?? ""), b)
-    : b.tipo === "noche" ? await llegadaNoche(ctx, String(b.noche ?? ""), Number(b.n ?? 1), b)
+    : b.tipo === "noche" ? await entradaNoche(ctx, String(b.noche ?? ""), Number(b.n ?? 1), b)
     : b.tipo === "contar" ? await contar(ctx, b)
     : null;
   if (!r) return NO("Ese tipo de escaneo no existe.", "That scan type does not exist.", 400);

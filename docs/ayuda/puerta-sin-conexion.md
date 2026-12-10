@@ -2,7 +2,7 @@
 
 _Pantallas: **la puerta abierta** (`/puerta/s/…`: la línea **EN LÍNEA / SIN CONEXIÓN · N POR SUBIR · lista de las …** arriba) y **la puerta sin
 señal** (`/puerta/sin-conexion`: se abre sola si abres la app sin señal). Para porteros y para quien tiene «Eventos» en el negocio. Hecha para el
-teléfono. Versión: 10 nov 2026. Audiencia: portero. Tema: puerta._
+teléfono. Versión: 10 dic 2026. Audiencia: portero. Tema: puerta._
 
 ## Qué hace
 - **Al abrir tu puerta con señal**, el teléfono baja **la lista de esa fecha** («Preparando la puerta · N boletos»): cada boleto con su versión, sus
@@ -25,6 +25,9 @@ teléfono. Versión: 10 nov 2026. Audiencia: portero. Tema: puerta._
   - Si dejaste entrar un boleto que **ya no valía** (se devolvió o se transfirió mientras no había señal), queda **rechazado** y se abre la
     incidencia **«Entró sin conexión con un boleto que ya no valía»**.
   - Subir lo mismo dos veces no cuenta dos veces.
+  - La cola sube **sola** y sale **Volvió la señal**: cuántos **SUBIDOS**, **ACEPTADOS** y **REPETIDOS**; en **LO QUE CHOCÓ**, quién entró dos veces
+    («Puerta VIP 10:46 PM (Kelvin B.) y aquí 10:48 PM sin conexión. Cuenta la primera.»), y en **LO QUE CAMBIÓ MIENTRAS TANTO**, los boletos
+    devueltos, transferidos y vendidos que tu lista ya sabe. **Seguir escaneando** vuelve a la cámara.
 - **Cerrar mi puerta** primero sube todo y después **borra la lista, la llave y la cola** del teléfono. Sin señal no se cierra (se perdería lo
   escaneado).
 
@@ -38,7 +41,7 @@ teléfono. Versión: 10 nov 2026. Audiencia: portero. Tema: puerta._
 | El reloj del teléfono está mal | Se corrige al subir (se mide en cada subida) y el portero/panel ve «reloj desviado». |
 | Un boleto que se vendió después de la última lista | Si su QR es de To'Latino, la puerta pregunta: si lo dejas entrar, se revisa al volver la señal. |
 | El negocio cierra tu puerta | Lo que escaneaste sin señal antes del cierre todavía sube; después se borra todo del teléfono. |
-| El negocio **revoca tu teléfono** (por ejemplo, se perdió) | En la próxima señal el teléfono borra todo. Lo que no se subió **ya no cuenta**. |
+| El negocio **revoca tu teléfono** (por ejemplo, se perdió) | En la próxima señal el teléfono borra todo y sale **Ya no tienes acceso a esta puerta**. Lo que no se subió **ya no cuenta** (no se sube). |
 | Sales de tu cuenta | Se borra todo lo de la puerta guardado en el teléfono. |
 | Pasan 6 horas después del final (Configuración) | La lista vence: el teléfono la borra y ya no se puede subir nada de esa fecha. |
 | Otro teléfono con tu misma cuenta | No recibe la lista de tu puerta: abre su propia puerta. |
@@ -79,6 +82,9 @@ teléfono. Versión: 10 nov 2026. Audiencia: portero. Tema: puerta._
   - If you let in a ticket that **was no longer valid** (it was refunded or transferred while there was no signal), it is **rejected** and the
     incident **«Got in offline with a ticket that was no longer valid»** is opened.
   - Uploading the same thing twice does not count twice.
+  - The queue uploads **by itself** and **The signal is back** shows: how many **UPLOADED**, **ACCEPTED** and **REPEATED**; under **WHAT CLASHED**,
+    who got in twice («VIP door 10:46 PM (Kelvin B.) and here 10:48 PM offline. The first one counts.»), and under **WHAT CHANGED MEANWHILE**,
+    the refunded, transferred and sold tickets your list now knows. **Keep scanning** goes back to the camera.
 - **Close my door** first uploads everything and then **erases the list, the key and the queue** from the phone. Without a signal it does not
   close (what was scanned would be lost).
 
@@ -92,7 +98,7 @@ teléfono. Versión: 10 nov 2026. Audiencia: portero. Tema: puerta._
 | The phone's clock is wrong | It is corrected on upload (it is measured on every upload) and the door staff/dashboard sees «clock off». |
 | A ticket sold after the last list | If its QR is from To'Latino, the door asks: if you let it in, it is checked when the signal comes back. |
 | The business closes your door | What you scanned without a signal before the closing still uploads; after that, everything is erased from the phone. |
-| The business **revokes your phone** (for example, it was lost) | On the next signal the phone erases everything. What was not uploaded **no longer counts**. |
+| The business **revokes your phone** (for example, it was lost) | On the next signal the phone erases everything and **You no longer have access to this door** shows. What was not uploaded **no longer counts** (it is not uploaded). |
 | You sign out of your account | Everything about the door stored on the phone is erased. |
 | 6 hours pass after the end (Settings) | The list expires: the phone erases it and nothing more can be uploaded for that date. |
 | Another phone with your same account | It does not receive your door's list: it opens its own door. |

@@ -2,7 +2,7 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import type { PoolClient } from "pg";
 import { db, enTx, tx } from "./db";
-import { cifrar, huella } from "./cifrado";
+import { cifrar, descifrar, huella } from "./cifrado";
 import { cfgSql } from "./config";
 import { cuandoBi } from "./evt-comun";
 import { equipo, incidencias, resumenFecha, ultimos } from "./puerta";
@@ -70,6 +70,41 @@ export async function avisarInvitacion(negocio: string, id: string, tel: string,
   if (!b) return;
   const { avisarTelefono } = await import("./avisos"), base = (await import("./correo")).BASE_URL();
   await avisarTelefono(tel, "puerta_invitado", { negocio: b.name, codigo, enlace: `${base}/puerta` }, { href: "/puerta", ref: ["door_staff", id], city: b.city });
+}
+
+/* «Mandar el código otra vez» a un portero INVITADO: el mismo código si sigue vigente; si venció, uno nuevo por 7 días. Tope por portero y día (Configuración ›
+   puerta_reenvio_dia_max) que pone la base al anotar el reenvío (door_staff_resends, solo inserción, con el portero bloqueado). El teléfono lo descifra el
+   servidor y nunca sale de aquí: quien llama solo lo pasa a avisarInvitacion (el mismo canal y plantilla de la invitación). */
+export async function reenviarCodigo(negocio: string, actorId: string, id: string, cx?: PoolClient): Promise<{ ok: true; tel: string; codigo: string; tel4: string; nuevo: boolean } | { ok: false; msg: Bi }> {
+  if (!ID.test(String(id ?? ""))) return no("Ese portero no existe.", "That door staffer does not exist.");
+  try {
+    return await enTx(cx, async (c) => {
+      const f = (await c.query<{ enc: Buffer; tel4: string; codigo: string | null; vencido: boolean }>(
+        `select phone_enc as enc, phone_last4 as tel4, invite_code as codigo, invite_expires_at <= now() as vencido from door_staff where id = $1::bigint and business_id = $2 and status = 'invited' for update`, [id, negocio])).rows[0];
+      if (!f) return no("Ese portero ya no está invitado.", "That door staffer is no longer invited.");
+      const tel = descifrar(f.enc);
+      if (!tel) return no("No se pudo leer su teléfono. Quítalo e invítalo otra vez.", "Their phone could not be read. Remove them and invite them again.");
+      let codigo = f.codigo ?? "", nuevo = false;
+      if (f.vencido || !codigo) {
+        for (let i = 0; i < 5 && !nuevo; i++) {
+          const k = Array.from({ length: 6 }, () => ALFA[randomInt(ALFA.length)]).join("");
+          await c.query("savepoint portero_reenvio");
+          try {
+            await c.query(`update door_staff set invite_code = $2, invite_expires_at = now() + interval '7 days' where id = $1::bigint`, [id, k]);
+            await c.query("release savepoint portero_reenvio"); codigo = k; nuevo = true;
+          } catch (e) { await c.query("rollback to savepoint portero_reenvio"); if ((e as { code?: string }).code !== "23505") throw e; }
+        }
+        if (!nuevo) return no("No se pudo crear el código. Prueba de nuevo.", "Could not create the code. Try again.");
+      }
+      await c.query(`insert into door_staff_resends (door_staff_id, business_id, city_id, renewed, by_user) values ($1::bigint, $2, '', $3, $4)`, [id, negocio, nuevo, actorId]);
+      return { ok: true as const, tel, codigo, tel4: f.tel4, nuevo };
+    });
+  } catch (e) {
+    const m = String((e as { message?: string })?.message ?? "");
+    if (/puerta_reenvio_tope/.test(m)) return no("Ya le mandaste el código varias veces hoy. Prueba mañana.", "You already sent the code several times today. Try tomorrow.");
+    if (/puerta_reenvio/.test(m)) return no("Ese portero ya no está invitado.", "That door staffer is no longer invited.");
+    throw e;
+  }
 }
 
 /* Quitar con motivo: no vuelve; la base cierra sus sesiones abiertas en el acto (door_staff_despues). */

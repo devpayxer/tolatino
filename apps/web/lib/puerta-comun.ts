@@ -49,18 +49,30 @@ export type VistaEscaneo = {
   k: number; de: number; entraron: number;
   nombre: string | null; tipo: string | null; code: string | null; cortesia: boolean; transferido: boolean;
   mesa: { zona: string; numero: number | null } | null; edad: number; pideId: boolean;
-  /* YA ENTRÓ: por qué puerta y a qué hora (la última entrada). */
-  ya: { puerta: string; hora: string } | null;
+  /* YA ENTRÓ: por qué puerta y a qué hora (la última entrada), y quién lo escaneó (nombre + inicial) y hace cuántos minutos (la pantalla de la puerta). */
+  ya: { puerta: string; hora: string; quien?: string | null; hace?: number | null } | null;
   /* ES DE OTRO DÍA: los días en que sí vale. */
   vale: string | null;
   reentrada: boolean;
+  /* DEVUELTO: el día en que se devolvió («jue 10 dic»), para «Ese boleto se devolvió el …». */
+  devuelto?: string | null;
+  /* Encargo «app del portero»: el boleto (para marcar la llegada de su mesa) y lo que se le entrega a esa mesa (nombre y cuántos); nunca montos. */
+  tid?: string | null; entregas?: { nombre: string; de: number }[];
   /* 6h · Lo decidió el teléfono sin señal (se sube con la cola al volver la señal; el servidor tiene la última palabra). */
   sinSenal?: boolean;
 };
-export type Pregunta = { id: string; quedan: number; de: number; entraron: number; nombre: string | null; tipo: string | null; mesa: string | null; edad: number; pideId: boolean; cortesia: boolean; transferido: boolean; reentrada: boolean;
+export type Pregunta = { id: string; quedan: number; de: number; entraron: number; nombre: string | null; tipo: string | null; mesa: string | null;
+  /* Los últimos 4 del código (nunca el código entero): «VIP · ··8841». */
+  code?: string | null; edad: number; pideId: boolean; cortesia: boolean; transferido: boolean; reentrada: boolean;
   /* 6h · Sin señal: un QR firmado por To'Latino que no está en la lista de este teléfono (se vendió después de la última lista). */
   fuera?: boolean };
 export type ResEscaneo = { ok: true; v: VistaEscaneo } | { ok: true; pregunta: Pregunta } | { ok: false; msg: Bi; cerrada?: boolean };
+
+/* Por qué se deshace la llegada de una mesa: se guarda la CLAVE (undo_reason), el texto sale de aquí en ES/EN. */
+export const MOTIVOS_DESHACER: { k: string; l: Bi }[] = [
+  { k: "error", l: { es: "La marqué por error", en: "I marked it by mistake" } },
+  { k: "no_llego", l: { es: "Esa mesa todavía no llega", en: "That table has not arrived yet" } },
+];
 
 /* La cabecera viva (SSE): adentro, entraron, los que se esperan, rechazados y repetidos, aforo. */
 export type Resumen = { adentro: number; entraron: number; esperados: number; faltan: number; rechazados: number; repetidos: number; aforo: number; pct: number; alerta: boolean; lleno: boolean; alertaPct: number };
@@ -69,6 +81,8 @@ export type FilaPuerta = {
   kind: "ticket" | "rsvp"; id: string; nombre: string; tipo: string; code: string | null; de: number; entraron: number; adentro: number;
   estado: "valid" | "used" | "void" | "refunded" | "replaced" | "going" | "attended" | "expired" | "cancelled" | "pending";
   mesa: string | null; cortesia: boolean; otroDia: string | null;
+  /* El número de mesa que ya le dio la puerta (solo los boletos de mesa). */
+  numero?: number | null;
   /* El cursor de «Ver más» (orden|t|id). */
   cursor?: string;
 };
@@ -93,11 +107,22 @@ export const MOTIVOS_MANUAL: { k: string; l: Bi }[] = [
 ];
 export const PUERTAS_SUGERIDAS: Bi[] = [{ es: "Principal", en: "Main" }, { es: "VIP", en: "VIP" }, { es: "Terraza", en: "Terrace" }, { es: "Lateral", en: "Side" }];
 
+/* 6h · Lo que chocó al subir la cola (pantalla 24 «Volvió la señal»): un boleto que entró dos veces; la primera cuenta. `aqui` = la de este
+   teléfono. De la persona, nombre + inicial y los últimos 4 del código. */
+export type LadoChoque = { puerta: string; hora: string; quien: string | null; aqui: boolean; sinSenal: boolean };
+export type Choque = { id: string; nombre: string; c4: string; primero: LadoChoque; repetido: LadoChoque };
+
 /* Hora corta 12 h desde «HH:MM» (la de la ciudad, ya convertida en el servidor). */
 export function hora12(hhmm: string | null | undefined): string {
   if (!hhmm || !/^\d{1,2}:\d{2}$/.test(hhmm)) return "";
   const [h = 0, m = 0] = hhmm.split(":").map(Number);
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+/* La hora con segundos (la auditoría del Super Admin: «11:23:41 PM»). */
+export function hora12s(hhmmss: string | null | undefined): string {
+  if (!hhmmss || !/^\d{1,2}:\d{2}:\d{2}$/.test(hhmmss)) return "";
+  const [h = 0, m = 0, x = 0] = hhmmss.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 /* Nombre + inicial (lo único que ve la puerta de una persona). Una cortesía muestra el nombre que puso el organizador. */
 export function nombreCorto(nombre: string | null | undefined, apellido?: string | null): string {

@@ -21,6 +21,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 const no = (es: string, en: string, cerrada?: boolean) => ({ ok: false as const, msg: { es, en } as Bi, ...(cerrada ? { cerrada: true } : {}) });
 const bi = (x: Bi | null | undefined, es: boolean) => (x ? (es ? x.es : x.en || x.es) : "");
 const sha = (t: string) => createHash("sha256").update(t).digest("hex");
+/* 9a · Un escaneo en línea reintenta si la base lo aborta por un choque de candados (40P01 abrazo mortal, 40001 serialización), como la subida de la
+   cola (lib/puerta-sync.ts): la base deshizo todo y el id del escaneo hace que repetir no cuente dos veces. Guardián puertaCandadosEnOrden. */
+async function conReintento<T>(fn: () => Promise<T>): Promise<T> {
+  for (let intento = 0; ; intento++) {
+    try { return await fn(); }
+    catch (e) { const code = (e as { code?: string }).code; if ((code === "40P01" || code === "40001") && intento < 3) continue; throw e; }
+  }
+}
 
 export type CtxPuerta = {
   sesion: string; userId: string; fecha: string; evento: string; negocio: string; negocioNombre: string; city: string; tz: string; puerta: string; staff: string | null;
@@ -36,7 +44,7 @@ export async function accesoPuerta(userId: string, sesion: string): Promise<CtxP
             (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
             to_char(d.doors_at at time zone ci.timezone, 'HH24:MI') as puertas, e.entry, e.kind, e.reentry as reentrada, e.min_age as edad, e.id_required as "pideId",
             e.door_count as contar, b.category_id = 'NEG-NOCHE' as noche, e.tables_cfg <> '[]'::jsonb as mesas, d.day_index as "dayIndex",
-            case when e.door_close_after_min is not null then to_char((d.starts_at + make_interval(mins => e.door_close_after_min)) at time zone ci.timezone, 'HH24:MI') end as cierre
+            to_char(puerta_cierre_at(d.id) at time zone ci.timezone, 'HH24:MI') as cierre
        from door_sessions s join event_dates d on d.id = s.event_date_id join events e on e.id = s.event_id join businesses b on b.id = s.business_id join cities ci on ci.id = s.city_id
       where s.id = $1::bigint and s.user_id = $2 and puerta_acceso(s.id, $2)`, [sesion, userId])).rows[0];
   return r ?? null;
@@ -109,8 +117,14 @@ export async function cerrarPuerta(ctx: CtxPuerta): Promise<{ ok: true }> {
 
 /* ── La cabecera viva: adentro / faltan / rechazados / repetidos / aforo (la usan la puerta, el SSE, el panel y el admin) ── */
 export async function resumenFecha(fecha: string): Promise<Resumen> {
-  const r = (await db().query<{ adentro: number; entraron: number; llegaron: number; esperados: number; rechazados: number; repetidos: number; aforo: number; alerta: number }>(
-    `select d.inside_n as adentro, d.entered_n as entraron,
+  return (await resumenFechas([fecha]))[String(fecha)] ?? { adentro: 0, entraron: 0, esperados: 0, faltan: 0, rechazados: 0, repetidos: 0, aforo: 0, pct: 0, alerta: false, lleno: false, alertaPct: 90 };
+}
+/* Lo mismo de varias fechas en UNA consulta (el Super Admin lista hasta 60: sin N+1). Con el aviso apagado en las reglas no hay ámbar. */
+export async function resumenFechas(fechas: string[]): Promise<Record<string, Resumen>> {
+  const L = [...new Set(fechas.map(String))].filter((x) => /^\d{1,18}$/.test(x)).slice(0, 200);
+  if (!L.length) return {};
+  const R = (await db().query<{ id: string; adentro: number; entraron: number; llegaron: number; esperados: number; rechazados: number; repetidos: number; aforo: number; aviso: boolean; alerta: number }>(
+    `select d.id::text, d.inside_n as adentro, d.entered_n as entraron,
             coalesce((select sum(x.entered_n) from ticket_entries x where x.event_date_id = d.id), 0)::int
               + coalesce((select sum(v.arrived_n) from rsvps v where v.event_date_id = d.id), 0)::int as llegaron,
             coalesce((select sum(t.admits) from tickets t where t.event_id = e.id and t.status in ('valid', 'used')
@@ -118,20 +132,23 @@ export async function resumenFecha(fecha: string): Promise<Resumen> {
               + coalesce((select sum(v.party) from rsvps v where v.event_date_id = d.id and v.status in ('going', 'attended')), 0)::int as esperados,
             coalesce((select sum(c.rejected_n) from door_counts c where c.event_date_id = d.id), 0)::int as rechazados,
             coalesce((select sum(c.dup_n) from door_counts c where c.event_date_id = d.id), 0)::int as repetidos,
-            puerta_aforo(d.id) as aforo, cfg_int('puerta_aforo_alerta_pct') as alerta
-       from event_dates d join events e on e.id = d.event_id where d.id = $1::bigint`, [fecha])).rows[0];
-  if (!r) return { adentro: 0, entraron: 0, esperados: 0, faltan: 0, rechazados: 0, repetidos: 0, aforo: 0, pct: 0, alerta: false, lleno: false, alertaPct: 90 };
-  const pct = r.aforo > 0 ? Math.round((r.adentro * 100) / r.aforo) : 0;
-  return { adentro: r.adentro, entraron: r.entraron, esperados: r.esperados, faltan: Math.max(0, r.esperados - r.llegaron), rechazados: r.rechazados, repetidos: r.repetidos, aforo: r.aforo,
-    pct, alerta: r.aforo > 0 && pct >= r.alerta, lleno: r.aforo > 0 && r.adentro >= r.aforo, alertaPct: r.alerta };
+            puerta_aforo(d.id) as aforo, coalesce(r.capacity_alert, true) as aviso, coalesce(r.capacity_alert_pct::int, cfg_int('puerta_aforo_alerta_pct')) as alerta
+       from event_dates d join events e on e.id = d.event_id left join event_door_rules r on r.event_id = e.id where d.id = any($1::bigint[])`, [L])).rows;
+  return Object.fromEntries(R.map((r) => {
+    const pct = r.aforo > 0 ? Math.round((r.adentro * 100) / r.aforo) : 0;
+    return [r.id, { adentro: r.adentro, entraron: r.entraron, esperados: r.esperados, faltan: Math.max(0, r.esperados - r.llegaron), rechazados: r.rechazados, repetidos: r.repetidos, aforo: r.aforo,
+      pct, alerta: r.aviso && r.aforo > 0 && pct >= r.alerta, lleno: r.aforo > 0 && r.adentro >= r.aforo, alertaPct: r.alerta } satisfies Resumen];
+  }));
 }
 
-/* ── Lo que la puerta muestra de un boleto (SOLO de este evento: nombre + inicial, tipo, mesa, entradas; nunca montos ni teléfono) ── */
-type InfoB = { code: string; admits: number; comp: boolean; nombre: string; tipo: Bi | null; mesa: Bi | null; numero: number | null; entraron: number; adentro: number; ultima: string | null; puertaU: string | null;
+/* ── Lo que la puerta muestra de un boleto (SOLO de este evento: nombre + inicial, tipo, mesa, entradas; nunca montos ni teléfono). Del código, solo
+   los últimos 4 (plan §10): el código entero nunca sale de la base hacia el teléfono del portero (guardián porteroSoloSuEvento). ── */
+type InfoB = { code: string; devuelto: string | null; admits: number; comp: boolean; nombre: string; tipo: Bi | null; mesa: Bi | null; numero: number | null; entraron: number; adentro: number; ultima: string | null; puertaU: string | null;
   transferido: boolean; dias: string[] };
 async function infoBoleto(q: PoolClient | ReturnType<typeof db>, ctx: CtxPuerta, tid: string): Promise<InfoB | null> {
   const r = (await q.query<InfoB & { hn: string | null; fn: string | null; ln: string | null; cn: string | null }>(
-    `select t.code, t.admits, t.kind = 'comp' as comp, t.holder_name as hn, t.comp_name as cn, u.first_name as fn, u.last_name as ln, tt.name as tipo, et.zone as mesa,
+    `select right(t.code, 4) as code, t.admits, t.kind = 'comp' as comp,
+            case when t.status = 'refunded' then (select to_char(max(l.at) at time zone ci.timezone, 'YYYY-MM-DD') from ticket_log l where l.ticket_id = t.id and l.kind = 'devuelto') end as devuelto, t.holder_name as hn, t.comp_name as cn, u.first_name as fn, u.last_name as ln, tt.name as tipo, et.zone as mesa,
             n.table_no as numero, coalesce(x.entered_n, 0) as entraron, coalesce(x.inside_n, 0) as adentro,
             to_char(x.last_at at time zone ci.timezone, 'HH24:MI') as ultima, x.last_door as "puertaU",
             exists (select 1 from ticket_transfers z where z.new_ticket_id = t.id and z.status = 'claimed') as transferido,
@@ -144,29 +161,55 @@ async function infoBoleto(q: PoolClient | ReturnType<typeof db>, ctx: CtxPuerta,
   if (!r) return null;
   return { ...r, nombre: r.comp ? String(r.cn ?? "—") : r.hn ? nombreCorto(r.hn) : nombreCorto(r.fn, r.ln) };
 }
-async function vista(ctx: CtxPuerta, sc: { id: string; result: Resultado; ticket_id: string | null; admits_n: number; direction: "in" | "out" }, es: boolean): Promise<VistaEscaneo> {
+async function vista(ctx: CtxPuerta, sc: { id: string; result: Resultado; ticket_id: string | null; admits_n: number; direction: "in" | "out" }, es: boolean, confirmado = false): Promise<VistaEscaneo> {
   const b = sc.ticket_id ? await infoBoleto(db(), ctx, sc.ticket_id) : null;
   const base = RESULTADO[sc.result];
-  // Ámbar: entró, pero el boleto se recibió de otra persona (revisa que el QR sea el de su teléfono).
-  const tono = sc.result === "valid" && b?.transferido ? "warn" : base.tono;
+  // Ámbar: entró, pero el boleto se recibió de otra persona (revisa que el QR sea el de su teléfono). Si la puerta ya lo revisó en la pregunta previa
+  // («Entró» de la pantalla 11), el veredicto es verde: no se pregunta dos veces.
+  const tono = sc.result === "valid" && b?.transferido && !confirmado ? "warn" : base.tono;
+  // La pantalla de la puerta dice QUIÉN lo escaneó (nombre + inicial) y hace cuántos minutos: el último escaneo aceptado de ese boleto, en esta fecha.
+  let ya: VistaEscaneo["ya"] = null;
+  if (sc.result === "already_used" && b?.puertaU) {
+    const q = sc.ticket_id ? (await db().query<{ fn: string | null; ln: string | null; hace: number | null }>(
+      `select u.first_name as fn, u.last_name as ln, floor(extract(epoch from now() - s.at_eff) / 60)::int as hace
+         from ticket_scans_ef s join users u on u.id = s.user_id
+        where s.ticket_id = $1::bigint and s.event_date_id = $2::bigint and s.direction = 'in' and s.resolution = 'accepted' and s.result in ('valid', 'manual')
+        order by s.at_eff desc, s.id desc limit 1`, [sc.ticket_id, ctx.fecha])).rows[0] : undefined;
+    ya = { puerta: b.puertaU, hora: hora12(b.ultima), quien: q ? nombreCorto(q.fn, q.ln) : null, hace: q?.hace ?? null };
+  }
+  // Un boleto de mesa que entra: lo que hay que entregarle (nombre y cuántos); lo marca la puerta con «Marcar llegada de la mesa».
+  const entregas = b?.mesa && sc.ticket_id && sc.direction === "in" && (sc.result === "valid" || sc.result === "manual")
+    ? (await db().query<{ nombre: Bi; de: number }>(
+      `select h.name as nombre, puerta_entrega_esperada(h.id, $1::bigint) as de from event_handout_types h
+        where h.event_id = $2::bigint and h.status = 'active' and puerta_entrega_esperada(h.id, $1::bigint) > 0 order by h.sort, h.id`, [sc.ticket_id, ctx.evento])).rows.map((x) => ({ nombre: bi(x.nombre, es), de: x.de }))
+    : [];
   return {
     id: sc.id, res: sc.result, tono, dir: sc.direction, k: sc.admits_n, de: b?.admits ?? 0, entraron: b?.entraron ?? 0,
     nombre: b?.nombre ?? null, tipo: b ? (b.comp ? (es ? "Cortesía" : "Comp") : bi(b.tipo ?? b.mesa, es)) : null, code: b?.code ?? null, cortesia: !!b?.comp, transferido: !!b?.transferido,
     mesa: b?.mesa ? { zona: bi(b.mesa, es), numero: b.numero } : null, edad: ctx.edad, pideId: ctx.pideId,
-    ya: sc.result === "already_used" && b?.puertaU ? { puerta: b.puertaU, hora: hora12(b.ultima) } : null,
+    ya, tid: sc.ticket_id, entregas,
     vale: sc.result === "wrong_day" && b ? b.dias.map((d) => diaCorto(d, es)).join(" · ") : null, reentrada: ctx.reentrada,
+    devuelto: sc.result === "refunded" && b?.devuelto ? diaCorto(b.devuelto, es) : null,
   };
 }
 type FilaScan = { id: string; result: Resultado; ticket_id: string | null; admits_n: number; direction: "in" | "out" };
+/* Después de una entrada que dejó pasar a alguien: el aviso al dueño al llegar al % del aforo (lib/puerta-flujo › avisoAforo; la base decide y lo da una vez). */
+const ENTRA: Resultado[] = ["valid", "manual", "count"];
+async function trasEntrar(fecha: string, res: Resultado | string, dir: string | undefined, k: number) {
+  if (dir === "out" || k < 1 || !(ENTRA as string[]).includes(String(res))) return;
+  await (await import("./puerta-flujo")).avisoAforo(fecha);
+}
 const SCAN = `id::text, result, ticket_id::text, admits_n, direction`;
 
 /* ── CHK-SCAN · El QR: la firma Ed25519 se verifica con la llave PÚBLICA; la base decide con la fila del boleto bloqueada ── */
-export type EntradaIn = { id: string; at: number | null; n: number | null; dir: "in" | "out"; previo: boolean };
-function limpiarIn(x: { id?: unknown; at?: unknown; n?: unknown; dir?: unknown; previo?: unknown }): EntradaIn | null {
+/* previo: la pantalla pide primero la pregunta (grupo, ID, transferido) sin marcar nada; revisado: es el «Entró» de esa pregunta (mismo id), así el
+   veredicto de un transferido ya revisado sale verde. Una app que no pregunta (revisado falso) lo sigue viendo en ámbar. */
+export type EntradaIn = { id: string; at: number | null; n: number | null; dir: "in" | "out"; previo: boolean; revisado: boolean };
+function limpiarIn(x: { id?: unknown; at?: unknown; n?: unknown; dir?: unknown; previo?: unknown; revisado?: unknown }): EntradaIn | null {
   const id = String(x.id ?? "");
   if (!UUID.test(id)) return null;
   const at = Number(x.at), n = x.n == null ? null : Math.floor(Number(x.n));
-  return { id: id.toLowerCase(), at: Number.isFinite(at) && at > 1.6e12 && at < 4.1e12 ? at : null, n: n != null && n >= 1 && n <= 20 ? n : null, dir: x.dir === "out" ? "out" : "in", previo: x.previo === true };
+  return { id: id.toLowerCase(), at: Number.isFinite(at) && at > 1.6e12 && at < 4.1e12 ? at : null, n: n != null && n >= 1 && n <= 20 ? n : null, dir: x.dir === "out" ? "out" : "in", previo: x.previo === true, revisado: x.revisado === true && x.previo !== true };
 }
 export async function escanearQR(ctx: CtxPuerta, texto: string, raw: Record<string, unknown>, es: boolean): Promise<ResEscaneo> {
   const e = limpiarIn(raw);
@@ -176,32 +219,42 @@ export async function escanearQR(ctx: CtxPuerta, texto: string, raw: Record<stri
   try {
     if (!v.ok) {
       // Un QR que no es un boleto (formato) = NO ENCONTRADO; con la forma de un boleto pero firma mala o llave de otro entorno = QR NO VÁLIDO.
-      const sc = (await db().query<FilaScan>(`select ${SCAN} from puerta_entrada($1::uuid, $2::bigint, $3, null, null, $4, $5, null, null, to_timestamp($6::double precision / 1000), false, $7)`,
-        [e.id, ctx.sesion, ctx.userId, sha(t), e.dir, e.at, v.motivo !== "formato"])).rows[0]!;
+      const sc = (await conReintento(() => db().query<FilaScan>(`select ${SCAN} from puerta_entrada($1::uuid, $2::bigint, $3, null, null, $4, $5, null, null, to_timestamp($6::double precision / 1000), false, $7)`,
+        [e.id, ctx.sesion, ctx.userId, sha(t), e.dir, e.at, v.motivo !== "formato"]))).rows[0]!;
       return { ok: true, v: await vista(ctx, sc, es) };
     }
     if (e.previo && e.dir === "in") {
       const p = await pregunta(ctx, v.d.id, v.d.ver, e.id, es);
       if (p) return { ok: true, pregunta: p };
     }
-    const sc = (await db().query<FilaScan>(`select ${SCAN} from puerta_entrada($1::uuid, $2::bigint, $3, $4::bigint, $5, $6, $7, $8, null, to_timestamp($9::double precision / 1000), false)`,
-      [e.id, ctx.sesion, ctx.userId, v.d.id, v.d.ver, sha(t), e.dir, e.n, e.at])).rows[0]!;
-    return { ok: true, v: await vista(ctx, sc, es) };
+    const sc = (await conReintento(() => db().query<FilaScan>(`select ${SCAN} from puerta_entrada($1::uuid, $2::bigint, $3, $4::bigint, $5, $6, $7, $8, null, to_timestamp($9::double precision / 1000), false)`,
+      [e.id, ctx.sesion, ctx.userId, v.d.id, v.d.ver, sha(t), e.dir, e.n, e.at]))).rows[0]!;
+    await trasEntrar(ctx.fecha, sc.result, sc.direction, sc.admits_n);
+    return { ok: true, v: await vista(ctx, sc, es, e.revisado) };
   } catch (x) { return errPuerta(x); }
 }
-/* Antes de marcar, un grupo (entran N de M) o un evento que pide ID se confirma con «Entró». Solo si el boleto entraría: si no, la base
+/* Antes de marcar, un grupo (entran N de M), un evento que pide ID o un boleto TRANSFERIDO (pantalla 11: «Entró / No entra», revisa que el QR esté
+   en su teléfono) se confirma con «Entró» (con el mismo id del escaneo: repetir no cuenta dos veces). Solo si el boleto entraría: si no, la base
    lo decide y lo registra de una vez (rechazos al instante). No escribe nada. */
 async function pregunta(ctx: CtxPuerta, tid: string, ver: number | null, id: string, es: boolean): Promise<Pregunta | null> {
-  const r = (await db().query<{ ok: boolean; quedan: number }>(
+  const r = (await db().query<{ ok: boolean; quedan: number; tr: boolean }>(
     `select t.event_id = $2::bigint and t.status in ('valid', 'used') and ($3::int is null or t.qr_ver = $3) and bol_vale_en(t.id, $4::bigint)
             and not exists (select 1 from ticket_transfers z where z.ticket_id = t.id and z.status = 'pending' and z.kind = 'transfer') as ok,
-            t.admits - coalesce(x.entered_n, 0) as quedan
+            t.admits - coalesce(x.entered_n, 0) as quedan,
+            exists (select 1 from ticket_transfers z where z.new_ticket_id = t.id and z.status = 'claimed') as tr
        from tickets t left join ticket_entries x on x.ticket_id = t.id and x.event_date_id = $4::bigint where t.id = $1::bigint`, [tid, ctx.evento, ver, ctx.fecha])).rows[0];
-  if (!r?.ok || r.quedan < 1 || (r.quedan === 1 && !(ctx.pideId && ctx.edad > 0))) return null;
+  if (!r?.ok || r.quedan < 1 || (r.quedan === 1 && !(ctx.pideId && ctx.edad > 0) && !r.tr)) return null;
   const b = await infoBoleto(db(), ctx, tid);
   if (!b) return null;
-  return { id, quedan: r.quedan, de: b.admits, entraron: b.entraron, nombre: b.nombre, tipo: b.comp ? (es ? "Cortesía" : "Comp") : bi(b.tipo ?? b.mesa, es), mesa: b.mesa ? bi(b.mesa, es) : null,
+  return { id, quedan: r.quedan, de: b.admits, entraron: b.entraron, nombre: b.nombre, code: b.code, tipo: b.comp ? (es ? "Cortesía" : "Comp") : bi(b.tipo ?? b.mesa, es), mesa: b.mesa ? bi(b.mesa, es) : null,
     edad: ctx.edad, pideId: ctx.pideId && ctx.edad > 0, cortesia: b.comp, transferido: b.transferido, reentrada: ctx.reentrada };
+}
+
+/* La lista de la noche desde la puerta: marcar la llegada (llegadaNoche, su transacción con reintento) y, ya confirmada, el aviso al dueño al % del aforo. */
+export async function entradaNoche(ctx: CtxPuerta, numero: string, n: number, raw: Record<string, unknown>): ReturnType<typeof llegadaNoche> {
+  const out = await llegadaNoche(ctx, numero, n, raw);
+  if (out.ok) await trasEntrar(ctx.fecha, "valid", "in", 1);
+  return out;
 }
 
 /* ── CHK-BUSCAR · Entrada manual (no trajo QR): el boleto que se encontró por nombre o código, con motivo ── */
@@ -211,9 +264,10 @@ export async function entradaManual(ctx: CtxPuerta, ticketId: string, motivo: st
   if (m.length < 2) return no("Elige por qué entra sin escanear.", "Choose why they get in without scanning.");
   try {
     if (e.previo && e.dir === "in") { const p = await pregunta(ctx, ticketId, null, e.id, es); if (p) return { ok: true, pregunta: p }; }
-    const sc = (await db().query<FilaScan>(`select ${SCAN} from puerta_entrada($1::uuid, $2::bigint, $3, $4::bigint, null, null, $5, $6, $7, to_timestamp($8::double precision / 1000), false)`,
-      [e.id, ctx.sesion, ctx.userId, ticketId, e.dir, e.n, m, e.at])).rows[0]!;
-    return { ok: true, v: await vista(ctx, sc, es) };
+    const sc = (await conReintento(() => db().query<FilaScan>(`select ${SCAN} from puerta_entrada($1::uuid, $2::bigint, $3, $4::bigint, null, null, $5, $6, $7, to_timestamp($8::double precision / 1000), false)`,
+      [e.id, ctx.sesion, ctx.userId, ticketId, e.dir, e.n, m, e.at]))).rows[0]!;
+    await trasEntrar(ctx.fecha, sc.result, sc.direction, sc.admits_n);
+    return { ok: true, v: await vista(ctx, sc, es, e.revisado) };
   } catch (x) { return errPuerta(x); }
 }
 
@@ -222,9 +276,10 @@ export async function marcarRsvp(ctx: CtxPuerta, rsvpId: string, raw: Record<str
   const e = limpiarIn(raw);
   if (!e || !ID.test(String(rsvpId ?? ""))) return no("Ese RSVP no existe.", "That RSVP does not exist.");
   try {
-    const sc = (await db().query<FilaScan & { rsvp_id: string | null }>(`select ${SCAN}, rsvp_id::text from puerta_rsvp($1::uuid, $2::bigint, $3, $4::bigint, $5, to_timestamp($6::double precision / 1000), false)`,
-      [e.id, ctx.sesion, ctx.userId, rsvpId, e.n, e.at])).rows[0]!;
+    const sc = (await conReintento(() => db().query<FilaScan & { rsvp_id: string | null }>(`select ${SCAN}, rsvp_id::text from puerta_rsvp($1::uuid, $2::bigint, $3, $4::bigint, $5, to_timestamp($6::double precision / 1000), false)`,
+      [e.id, ctx.sesion, ctx.userId, rsvpId, e.n, e.at]))).rows[0]!;
     const v = (await db().query<{ a: number; p: number }>(`select arrived_n as a, party as p from rsvps where id = $1::bigint and event_id = $2::bigint`, [rsvpId, ctx.evento])).rows[0];
+    await trasEntrar(ctx.fecha, sc.result, sc.direction, sc.admits_n);
     return { ok: true, res: sc.result, k: sc.admits_n, llegaron: v?.a ?? 0, de: v?.p ?? 0 };
   } catch (x) { return errPuerta(x); }
 }
@@ -234,7 +289,8 @@ export async function contar(ctx: CtxPuerta, raw: Record<string, unknown>): Prom
   const e = limpiarIn(raw);
   if (!e) return no("Conteo sin identificador. Actualiza la app.", "Count without an id. Update the app.");
   try {
-    const sc = (await db().query<FilaScan>(`select ${SCAN} from puerta_contar($1::uuid, $2::bigint, $3, $4, $5, to_timestamp($6::double precision / 1000), false)`, [e.id, ctx.sesion, ctx.userId, e.n ?? 1, e.dir, e.at])).rows[0]!;
+    const sc = (await conReintento(() => db().query<FilaScan>(`select ${SCAN} from puerta_contar($1::uuid, $2::bigint, $3, $4, $5, to_timestamp($6::double precision / 1000), false)`, [e.id, ctx.sesion, ctx.userId, e.n ?? 1, e.dir, e.at]))).rows[0]!;
+    await trasEntrar(ctx.fecha, sc.result, sc.direction, sc.admits_n);
     return { ok: true, res: sc.result, k: sc.admits_n };
   } catch (x) { return errPuerta(x); }
 }
@@ -249,7 +305,7 @@ export async function llegadaNoche(ctx: CtxPuerta, numero: string, n: number, ra
   if (!e || !ctx.noche) return no("Esa reserva no existe.", "That booking does not exist.");
   const { marcarLlegada } = await import("./noche-reservas");
   try {
-    return await tx(async (c) => {
+    return await conReintento(() => tx(async (c) => {
       // El mismo escaneo dos veces (o a la vez) no cuenta dos veces: el candado del id primero, después la reserva.
       const ya = !!(await c.query<{ id: string | null }>(`select (puerta_repetido($1::uuid)).id::text as id`, [e.id])).rows[0]!.id;
       const r = await marcarLlegada(c, ctx.negocio, String(numero ?? ""), ya ? 0 : Math.max(1, Math.min(20, Math.floor(Number(n) || 1))), ctx.userId);
@@ -259,9 +315,10 @@ export async function llegadaNoche(ctx: CtxPuerta, numero: string, n: number, ra
       if (sc.res === "already_used") return no(`Ya entraron los ${r.de}.`, `All ${r.de} are already in.`);
       if (sc.res !== "valid") throw Object.assign(new Error("puerta_noche"), { res: sc.res });
       return { ok: true as const, entraron: r.entraron, de: r.de };
-    });
+    }));
   } catch (x) {
     if ((x as { res?: string }).res === "over_capacity") return no("Esta puerta está llena. Deja entrar cuando salgan.", "This door is full. Let them in as others leave.");
+    if ((x as { res?: string }).res === "door_closed") return no("La puerta ya cerró: no entra nadie más.", "The door is closed: no one else gets in.");
     return errPuerta(x);
   }
 }
@@ -309,24 +366,26 @@ async function filas(ctx: CtxPuerta, f: FiltroF, es: boolean): Promise<FilaPuert
   const r = (await db().query<FilaPuerta & { orden: string; fn: string | null; ln: string | null; hn: string | null; cn: string | null; tipoB: Bi | null; mesaB: Bi | null; otro: string | null }>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — wT/wR solo llevan condiciones fijas con p() ($n); el límite es un número
     `select * from (
-       select 'ticket' as kind, t.id::text as id, t.code, t.admits as de, coalesce(x.entered_n, 0) as entraron, coalesce(x.inside_n, 0) as adentro,
+       select 'ticket' as kind, t.id::text as id, right(t.code, 4) as code, t.admits as de, coalesce(x.entered_n, 0) as entraron, coalesce(x.inside_n, 0) as adentro,
               case when exists (select 1 from ticket_transfers z where z.ticket_id = t.id and z.status = 'pending' and z.kind = 'transfer') then 'pending' else t.status end as estado,
               t.kind = 'comp' as cortesia, u.first_name as fn, u.last_name as ln, t.holder_name as hn, t.comp_name as cn, tt.name as "tipoB", et.zone as "mesaB",
-              lower(coalesce(t.comp_name, t.holder_name, u.first_name, '')) as orden, null::text as otro
+              lower(coalesce(t.comp_name, t.holder_name, u.first_name, '')) as orden, null::text as otro, n.table_no as numero
          from tickets t ${f.orden ? "join operations o on o.id = t.operation_id" : ""} left join users u on u.id = t.holder_user_id
          left join ticket_types tt on tt.id = t.ticket_type_id left join event_tables et on et.id = t.table_id
          left join ticket_entries x on x.ticket_id = t.id and x.event_date_id = $2::bigint
+         left join door_table_numbers n on n.ticket_id = t.id and n.event_date_id = $2::bigint and n.released_at is null
         where t.event_id = $1::bigint and t.status in ('valid', 'used', 'void', 'refunded')
           and (t.event_date_id = $2::bigint or ($3::int = any(t.valid_days) and exists (select 1 from events e where e.id = t.event_id and e.kind = 'span')))
           ${wT.map((w) => `and ${w}`).join(" ")}
        union all
        select 'rsvp', v.id::text, null, v.party, v.arrived_n, v.arrived_n, v.status, false, u.first_name, u.last_name, null, null, null, null,
-              lower(coalesce(u.first_name, '')), null
+              lower(coalesce(u.first_name, '')), null, null::smallint
          from rsvps v join users u on u.id = v.user_id
         where v.event_id = $1::bigint and v.event_date_id = $2::bigint and v.status in ('going', 'attended', 'expired')
           ${wR.map((w) => `and ${w}`).join(" ")}
      ) z ${curW} order by z.orden, z.kind, z.id::bigint limit ${Math.min(100, f.limite)}`, a)).rows;
-  return r.map((x) => ({ kind: x.kind, id: x.id, code: x.code, de: x.de, entraron: x.entraron, adentro: x.adentro, estado: x.estado, cortesia: x.cortesia,
+  // El portero ve los últimos 4 del código, nunca el código entero (plan §10): el cliente solo muestra lo que el servidor le manda.
+  return r.map((x) => ({ kind: x.kind, id: x.id, code: x.code ? `··${x.code}` : null, numero: x.numero ?? null, de: x.de, entraron: x.entraron, adentro: x.adentro, estado: x.estado, cortesia: x.cortesia,
     nombre: x.cortesia ? String(x.cn ?? "—") : x.hn ? nombreCorto(x.hn) : nombreCorto(x.fn, x.ln),
     tipo: x.kind === "rsvp" ? "RSVP" : x.cortesia ? (es ? "Cortesía" : "Comp") : bi(x.tipoB ?? x.mesaB, es), mesa: x.mesaB ? bi(x.mesaB, es) : null, otroDia: x.otro,
     cursor: `${x.orden}|${x.kind === "ticket" ? "t" : "r"}|${x.id}` }));
@@ -371,7 +430,7 @@ export async function mesas(ctx: CtxPuerta, es: boolean) {
          from tickets t join event_tables et on et.id = t.table_id left join users u on u.id = t.holder_user_id
          left join ticket_entries x on x.ticket_id = t.id and x.event_date_id = $2::bigint
          left join door_table_numbers n on n.ticket_id = t.id and n.event_date_id = $2::bigint and n.released_at is null
-        where t.event_id = $1::bigint and t.event_date_id = $2::bigint and t.status in ('valid', 'used') order by (n.table_no is null) desc, coalesce(x.entered_n, 0) desc, t.id limit 200`, [ctx.evento, ctx.fecha]),
+        where t.event_id = $1::bigint and bol_vale_en(t.id, $2::bigint) and t.status in ('valid', 'used') order by (n.table_no is null) desc, coalesce(x.entered_n, 0) desc, t.id limit 200`, [ctx.evento, ctx.fecha]),
   ]);
   return { zonas: Z.rows.map((z) => ({ ...z, zona: bi(z.zona, es) })), grupos: G.rows.map((g) => ({ id: g.id, mesa: g.mesa, zona: bi(g.zona, es), de: g.de, entraron: g.entraron, numero: g.numero, nombre: g.hn ? nombreCorto(g.hn) : nombreCorto(g.fn, g.ln) })) };
 }
@@ -396,14 +455,16 @@ export async function darMesa(ctx: CtxPuerta, ticketId: string, numero: number):
 }
 
 /* ── CHK-INCID · duplicado · edad · seguridad (911) · pide devolución · otro → aviso al organizador ── */
-export async function incidencia(ctx: CtxPuerta, kind: string, nota: string, code: string | null): Promise<{ ok: true } | { ok: false; msg: Bi; cerrada?: boolean }> {
+export async function incidencia(ctx: CtxPuerta, kind: string, nota: string, code: string | null, boleto: string | null = null): Promise<{ ok: true } | { ok: false; msg: Bi; cerrada?: boolean }> {
   const K = ["duplicado", "edad", "seguridad", "devolucion", "otro"];
   if (!K.includes(kind)) return no("Elige qué pasó.", "Choose what happened.");
   const n = String(nota ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
   if (kind === "otro" && n.length < 3) return no("Cuenta qué pasó en una línea.", "Say what happened in one line.");
   if (!(await accesoPuerta(ctx.userId, ctx.sesion))) return no("Ya no tienes acceso a esta puerta.", "You no longer have access to this door.", true);
   const c = code && /^TL-[A-HJ-NP-Z2-9]{3}-[2-9]{4}$/.test(code) ? code : null;
-  const tid = c ? (await db().query<{ id: string }>(`select id::text from tickets where code = $1 and event_id = $2::bigint`, [c, ctx.evento])).rows[0]?.id ?? null : null;
+  // El boleto: por su id (lo trae el veredicto, que solo muestra los últimos 4) o por el código entero que el portero escribió; siempre de ESTE evento.
+  const tid = boleto && ID.test(String(boleto)) ? (await db().query<{ id: string }>(`select id::text from tickets where id = $1::bigint and event_id = $2::bigint`, [boleto, ctx.evento])).rows[0]?.id ?? null
+    : c ? (await db().query<{ id: string }>(`select id::text from tickets where code = $1 and event_id = $2::bigint`, [c, ctx.evento])).rows[0]?.id ?? null : null;
   await db().query(`insert into door_incidents (event_date_id, event_id, business_id, city_id, session_id, ticket_id, kind, note, by_user) values ($1::bigint, $2::bigint, $3, $4, $5::bigint, $6::bigint, $7, $8, $9)`,
     [ctx.fecha, ctx.evento, ctx.negocio, ctx.city, ctx.sesion, tid, kind, n, ctx.userId]);
   const L: Record<string, Bi> = { duplicado: { es: "boleto duplicado", en: "duplicate ticket" }, edad: { es: "edad o identificación", en: "age or ID" }, seguridad: { es: "seguridad", en: "security" }, devolucion: { es: "pide devolución", en: "asks for a refund" }, otro: { es: "otra cosa", en: "something else" } };
@@ -416,10 +477,10 @@ export async function incidencia(ctx: CtxPuerta, kind: string, nota: string, cod
 /* 6h · Las automáticas (duplicado sin conexión, entró con un boleto que ya no valía) traen las dos puertas y horas: la del escaneo de más
    (o sin valor) y la de quien ganó AHORA (la primera entrada vigente por la hora que cuenta). */
 export async function incidencias(fecha: string, tz: string) {
-  return (await db().query<{ id: string; kind: string; nota: string; st: string; hora: string; puerta: string | null; quien: string; code: string | null; auto: boolean;
+  return (await db().query<{ id: string; kind: string; nota: string; st: string; escalada: boolean; hora: string; puerta: string | null; quien: string; code: string | null; auto: boolean;
     aPuerta: string | null; aHora: string | null; gPuerta: string | null; gHora: string | null; res: Resultado | null }>(
-    `select i.id::text, i.kind, i.note as nota, i.status as st, to_char(i.at at time zone $2, 'HH24:MI') as hora, s.door_name as puerta,
-            coalesce(nullif(u.first_name, ''), '—') as quien, t.code, i.auto, a.door_name as "aPuerta", to_char(a.at_eff at time zone $2, 'HH24:MI') as "aHora", a.result as res,
+    `select i.id::text, i.kind, i.note as nota, i.status as st, i.escalated_at is not null as escalada, to_char(i.at at time zone $2, 'HH24:MI') as hora, s.door_name as puerta,
+            coalesce(nullif(u.first_name, ''), '—') as quien, '··' || right(t.code, 4) as code, i.auto, a.door_name as "aPuerta", to_char(a.at_eff at time zone $2, 'HH24:MI') as "aHora", a.result as res,
             g.door_name as "gPuerta", to_char(g.at_eff at time zone $2, 'HH24:MI') as "gHora"
        from door_incidents i left join door_sessions s on s.id = i.session_id left join users u on u.id = i.by_user left join tickets t on t.id = i.ticket_id
        left join ticket_scans_ef a on a.id = i.scan_id
