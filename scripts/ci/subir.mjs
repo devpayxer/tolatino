@@ -226,6 +226,8 @@ export const HERRAMIENTAS = Object.freeze([/^\.github\//, /^scripts\/ci\//, /^pr
 export const DESPLIEGUE = Object.freeze([
   /^infra\//, /^packages\/db\/migrar\.sh$/, /^\.dockerignore$/, /(^|\/)Dockerfile[^/]*$/, /(^|\/)docker-compose[^/]*$/, /(^|\/)nginx[^/]*$/,
   /^services\/[^/]+\//, /^scripts\/semilla\/demos\//, /^pruebas\/infra\//,
+  // 10 dic: lo lee el trabajo «imagenes» (age para los sobres sellados).
+  /^scripts\/ci\/instalar-age\.sh$/,
 ]);
 export const SENSIBLE = Object.freeze([
   /^packages\/db\//, /^infra\//, /^scripts\/(produccion|sandbox|semilla|datos)\//, /^services\//, /^semgrep\//,

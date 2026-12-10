@@ -217,7 +217,9 @@ jobs:
           # tiene candidato, se vuelve a pedir el índice (hasta tres veces).
           for i in 1 2 3; do apt-cache policy age | grep -q 'Candidate: [0-9]' && break; echo "::warning::el índice de apt llegó incompleto (sin age): se pide otra vez ($i)"; sleep 10; sudo apt-get update -q >/dev/null; done
           if ! apt-cache policy age | grep -q 'Candidate: [0-9]'; then echo "::warning::sin age tras 3 vueltas: se usa archive.ubuntu.com"; sudo sed -i 's#http://azure.archive.ubuntu.com#http://archive.ubuntu.com#g' /etc/apt/sources.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true; sudo add-apt-repository -y -n universe > /dev/null 2>&1 || true; sudo apt-get update -q >/dev/null; fi
-          sudo apt-get install -y -q age shellcheck pgbackrest postgresql-16 >/dev/null
+          sudo apt-get install -y -q shellcheck pgbackrest postgresql-16 >/dev/null
+          # 10 dic: age aparte, con su vuelta a la versión oficial fijada por huella si el espejo no lo trae.
+          bash scripts/ci/instalar-age.sh
           echo "pgbackrest: $(command -v pgbackrest || echo falta) · Postgres 16: $(test -x /usr/lib/postgresql/16/bin/initdb && echo sí || echo falta)"
           sudo -E env "PATH=$PATH" CI=true bash pruebas/infra/correr.sh
 
@@ -490,7 +492,7 @@ jobs:
       - uses: ./.github/actions/entorno-pruebas
       # alreves9o arma sobres de verdad (age-keygen) para el caso del sobre que no es para su servidor.
       - name: age para las pruebas al revés de 9o
-        run: sudo apt-get install -y -q age >/dev/null
+        run: bash scripts/ci/instalar-age.sh
       - name: Regresión de al revés en base nueva
         run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/12
       - name: Subidas que llegaron sin archivo (si hubo; el servidor dice qué recibió)

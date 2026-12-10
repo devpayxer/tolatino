@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - name: Herramientas (age)
-        run: sudo apt-get install -y -q age
+        run: bash scripts/ci/instalar-age.sh
       - name: Ensayo completo
         env:
           PROVEEDOR: ${{ inputs.proveedor }}

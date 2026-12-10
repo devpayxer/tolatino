@@ -14,7 +14,7 @@ const casos = [
   [Y, '          bash packages/db/migrar.sh $C\n          bash packages/db/migrar.sh $C\n', '          bash packages/db/migrar.sh $C\n'],
   [Y, '          node scripts/cms/extraer.mjs --verificar\n', ''],
   [Y, '        run: docker build -f infra/pruebas/Dockerfile -t tolatino/web:ci .\n', '        run: echo imagen\n'],
-  [Y, '          sudo apt-get install -y -q age shellcheck pgbackrest postgresql-16 >/dev/null\n', '          sudo apt-get install -y -q age shellcheck >/dev/null\n'],
+  [Y, '          sudo apt-get install -y -q shellcheck pgbackrest postgresql-16 >/dev/null\n', '          sudo apt-get install -y -q shellcheck >/dev/null\n'],
   [Y, "        run: test -z \"$(find apps/web/.next/static -name '*.map' -print -quit)\" && test -n \"$(find apps/web/.next/standalone/apps/web/.next/mapas -name '*.map' -print -quit)\"\n", ''],
   // La historia de la señal rápida (migracionReversible la necesita).
   [Y, '      - uses: actions/checkout@v4\n        with: { fetch-depth: 2 }\n', '      - uses: actions/checkout@v4\n'],
