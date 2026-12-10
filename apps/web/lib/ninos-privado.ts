@@ -2,7 +2,7 @@ import "server-only";
 import { cfgSql } from "./config";
 import type { PoolClient } from "pg";
 import { cifrar, descifrar } from "./cifrado";
-import { db } from "./db";
+import { qAcceso } from "./acceso-db";
 import { soloLectura } from "./vista-equipo";
 
 /* Los datos de un niño en una inscripción (Fase 4 · 4eb · fase4-edu-ninos-deporte.md §3, Preguntas #6). ÚNICO lugar que los toca
@@ -37,7 +37,7 @@ export function limpiarNino(p: unknown): R<DatosNino> {
   return { ok: true, v: { nombre, edad, grado, escuela, nota } };
 }
 
-/* Guardar (al inscribir; 4ee). Dentro de la transacción de la inscripción. */
+/* Guardar (al inscribir; 4ee). Dentro de la transacción de la inscripción, que ya declaró quién pide (E5: ponerAcceso con la persona que inscribe). */
 export async function guardarNino(c: PoolClient, operacion: string, p: unknown): Promise<R<true>> {
   const r = limpiarNino(p);
   if (!r.ok) return r;
@@ -47,11 +47,12 @@ export async function guardarNino(c: PoolClient, operacion: string, p: unknown):
 }
 
 /* Leer: solo quien inscribió o un miembro activo del negocio de esa inscripción (lo comprueba la consulta, no quien llama). */
-export async function leerNino(operacion: string, quien: { usuario: string } | { negocio: string } | { cola: string }): Promise<DatosNino | null> {
-  // { cola }: To'Latino desde un caso abierto de «Cuidado de niños» de esa misma inscripción (lo comprueba la consulta).
+export async function leerNino(operacion: string, quien: { usuario: string } | { negocio: string } | { cola: string; equipo: string }): Promise<DatosNino | null> {
+  // { cola }: To'Latino desde un caso abierto de «Cuidado de niños» de esa misma inscripción (lo comprueba la consulta), por la persona del equipo que lo abre.
   const por = "usuario" in quien ? `o.user_id = $2::uuid` : "negocio" in quien ? `o.business_id = $2`
     : `exists (select 1 from queue_items q join help_requests h on h.id = entero_o_nulo(q.subject_id) where q.id = $2::bigint and q.queue = 'cuidado' and q.status = 'open' and h.operation_id = o.id)`;
-  const r = (await db().query<{ enc: Buffer | null }>(
+  // E5 (BM) · Y la base lo vuelve a exigir (RLS de op_private): la persona, el negocio o el equipo, declarados.
+  const r = (await qAcceso<{ enc: Buffer | null }>("usuario" in quien ? { usuario: quien.usuario } : "negocio" in quien ? { negocio: quien.negocio } : { equipo: quien.equipo },
     `select p.note_enc as enc from op_private p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.reason = 'nino' and ${por}`,
     [operacion, "usuario" in quien ? quien.usuario : "negocio" in quien ? quien.negocio : quien.cola])).rows[0];
   // 9n-23 · En la vista del equipo (solo lectura) no se abre: el Super Admin no muestra los datos del niño (solo desde un caso abierto de Cuidado).
@@ -68,14 +69,14 @@ export async function guardarNotaFe(c: PoolClient, operacion: string, nota: stri
   await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, 'fe', $2) on conflict (operation_id) do nothing`, [operacion, cifrar(t)]);
 }
 export async function leerNotaFe(operacion: string, negocio: string): Promise<string | null> {
-  const r = (await db().query<{ enc: Buffer | null }>(
+  const r = (await qAcceso<{ enc: Buffer | null }>({ negocio },
     `select p.note_enc as enc from op_private p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.reason = 'fe' and o.business_id = $2 and o.kind = 'enrollment'`, [operacion, negocio])).rows[0];
   return r && !soloLectura() ? descifrar(r.enc) : null; // 9n-23 · la nota de consejería no se abre en la vista del equipo
 }
 
 /* El barrido: a los 30 días de que la inscripción terminó, se canceló, venció o no se dio, los datos del niño se borran. */
 export async function purgarNinos(): Promise<number> {
-  const r = await db().query(
+  const r = await qAcceso({ sistema: "barrido-ninos" },
     `update op_private p set note_enc = null, purge_at = now() from operations o
       where o.id = p.operation_id and p.reason in ('nino', 'fe') and p.note_enc is not null
         and o.status in ('done', 'cancelled', 'expired', 'declined')

@@ -7,6 +7,7 @@
     "apps/web/app/panel/acciones-menu.ts": 9,
     "apps/web/app/panel/acciones-oficios.ts": 1,
     "apps/web/app/panel/acciones-salud-pro.ts": 1,
+    "apps/web/lib/acceso-db.ts": 1,
     "apps/web/lib/admin-analitica.ts": 2,
     "apps/web/lib/admin-colas.ts": 5,
     "apps/web/lib/admin-confianza.ts": 1,

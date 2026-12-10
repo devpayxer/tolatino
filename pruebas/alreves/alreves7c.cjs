@@ -58,7 +58,7 @@ const casos = [
   // compaSinDatosSensibles
   ['compaSinDatosSensibles', X, "          and o.kind not in ('enrollment')\n", ''],
   ['compaSinDatosSensibles', X, "          and not (o.kind = 'appointment' and coalesce(o.details->>'rubro', '') in ('salud', 'pro'))\n", ''],
-  ['compaSinDatosSensibles', X, "          and not exists (select 1 from op_private p where p.operation_id = o.id)\n", "          and (select note_enc from op_private p where p.operation_id = o.id limit 1) is null\n"],
+  ['compaSinDatosSensibles', X, "          and not op_tiene_privado(o.id)\n", "          and (select note_enc from op_private p where p.operation_id = o.id limit 1) is null\n"],
   ['compaSinDatosSensibles', X, "o.total_cents as total\n", "o.total_cents as total, o.door_code\n"],
   // compaTapaEnElMotor
   ['compaTapaEnElMotor', C, '[conv.id, ciudad, q.userId, t.texto]', '[conv.id, ciudad, q.userId, crudo]'],

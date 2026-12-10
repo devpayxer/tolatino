@@ -61,6 +61,9 @@ function cargar(rel, stubs = {}) {
     // 10 dic · LA lectura del entorno (lib/entorno.ts: solo server-only) se carga la real, sin stub: lee TOLATINO_ENTORNO al llamarla (entornoActual) y un
     // doble podría decir «local» donde el servidor diría «produccion». Quien necesite otro entorno lo pasa en stubs o cambia la variable.
     if (/(^|\/)entorno$/.test(m)) return cargar('apps/web/lib/entorno.ts');
+    // 10 dic (E5) · Quién pide en la base (lib/acceso-db.ts): su doble (pruebas/lib/acceso-doble.cjs), con la base de mentira que la prueba pasó como './db' o
+    // '../db'. Exige la forma de quién pide como el servidor; lo que RLS deja ver lo prueba pruebas/alreves/alrevesRls.cjs contra la base.
+    if (/(^|\/)acceso-db$/.test(m)) return require('./acceso-doble.cjs')(stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? null);
     if (m.startsWith('.')) throw new Error(`${rel} importa ${m}: pásalo en stubs`);
     return require(require.resolve(m, { paths: [WEB] }));
   };

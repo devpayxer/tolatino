@@ -1,6 +1,7 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
+import { qAcceso } from "./acceso-db";
 import { motivoIndep, type MotivoIndep } from "./repartidor-admin";
 import type { TipoDoc } from "./repartidor-papeles";
 
@@ -16,7 +17,7 @@ const ciudades = (s: Staff) => (s.cities.length ? s.cities : null);
 export type PapelDe = { id: string; tipo: TipoDoc; estado: string; vence: string; dias: number; rechazo: string | null; subido: string; revisado: string | null; hayArchivo: boolean };
 export async function papelesDe(s: Staff, userId: string): Promise<PapelDe[]> {
   if (!s.puede("dlv", "ver") || !UUID.test(String(userId))) return [];
-  return (await db().query<PapelDe>(
+  return (await qAcceso<PapelDe>({ equipo: s.id },
     `select distinct on (d.kind) d.id::text, d.kind as tipo, d.status as estado, d.expires_on::text as vence, (d.expires_on - hoy_en_ciudad(d.city_id))::int as dias, d.reject_code as rechazo,
             ${ISO("d.created_at")} as subido, ${ISO("d.reviewed_at")} as revisado, (d.purged_at is null) as "hayArchivo"
        from driver_documents d where d.user_id = $1::uuid and d.status not in ('replaced', 'purged') and ($2::text[] is null or d.city_id = any($2::text[]))
@@ -35,7 +36,7 @@ export async function papelesPorVencer(s: Staff, despues: string | null = null, 
   if (!s.puede("dlv", "ver")) return { filas: [], mas: null };
   const [fe, ci] = despues && /^\d{4}-\d\d-\d\d\|\d{1,18}$/.test(despues) ? despues.split("|") : [null, null];
   const L = Math.max(1, Math.min(100, n));
-  const r = await db().query<PapelPorVencer>(SQL_POR_VENCER, [ciudades(s), fe, ci, L + 1]);
+  const r = await qAcceso<PapelPorVencer>({ equipo: s.id }, SQL_POR_VENCER, [ciudades(s), fe, ci, L + 1]);
   const filas = r.rows.slice(0, L);
   return { filas, mas: r.rows.length > L ? filas[filas.length - 1]!.cursor : null };
 }

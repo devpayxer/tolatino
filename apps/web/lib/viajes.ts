@@ -5,6 +5,7 @@ import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, de
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, pideSoltarSi, sinDevoluciones, soltadaO, usdTxt, vistaSoltada, type DevCancelar, type DevCuenta, type ReglaTarde, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { cifrar } from "./cifrado";
 import { db, tx } from "./db";
+import { ponerAcceso } from "./acceso-db";
 import { valor } from "./config";
 import { destinatarioDe, fotosDe, precioDe, type Precio } from "./envios";
 import { pasarela } from "./pagos/pasarela";
@@ -207,6 +208,7 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
                $12, $12, $13, least(now() + case when $5::date = (now() at time zone $7)::date then interval '2 hours' else interval '24 hours' end, ($5::date + make_interval(mins => $6::int)) at time zone $7),
                null, $14, $15) returning id::text`,
       [numero, x.city, x.id, userId, f.day, m, x.tz, Math.min(600, Math.max(15, s.dur)), nota, JSON.stringify(det), Math.min(500, Math.max(1, people)), tot, enApp || (s.k === "cotiza" && !!x.cuenta) ? "app" : "local", f.clave, entorno !== "produccion"])).rows[0]!.id;
+    if (dest) await ponerAcceso(c, { usuario: userId }); // E5 · op_private tiene RLS: el cliente guarda su destinatario
     if (dest) await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, 'destinatario', $2)`, [op, cifrar(JSON.stringify(dest))]);
     if (fotos.length) {
       const u = await c.query(`update media set owner_kind = 'trip', owner_id = $1, sort = array_position($3::uuid[], id) where id = any($3::uuid[]) and uploaded_by = $2 and owner_kind = 'user' and status = 'visible'`, [op, userId, fotos]);
@@ -618,7 +620,7 @@ export async function viajeVista(userId: string, numero: string): Promise<ViajeV
     tot: o.tot, pago: { st: o.pay, monto: o.amount ?? o.tot, devuelto: o.refunded ?? 0, marca: b?.marca ?? null, l4: b?.l4 ?? null }, horasFaltan: o.hours_to, cobroMitad: Number(d.cobroMitad ?? 0), motivoNeg: (d.motivoNeg as string | undefined) ?? null,
     alt: P.rows[0] ?? null, tarde: R.rows[0]?.m ?? null, linea: E.rows,
     devolucion: await devolucionesDe(o.id),
-    boxes: Number(d.boxes ?? 0), dest: d.k === "caja" ? await destinatarioDe(o.id) : null, rastreo: ((d.tracking as { code?: string } | undefined)?.code) ?? null,
+    boxes: Number(d.boxes ?? 0), dest: d.k === "caja" ? await destinatarioDe(o.id, { usuario: userId }) : null, rastreo: ((d.tracking as { code?: string } | undefined)?.code) ?? null,
     fotos: d.k === "cotiza" ? await fotosDe(o.id) : [], drop: (d.drop as string | undefined) ?? null, precio: d.k === "cotiza" ? await precioDe(o.id) : null,
   };
 }
@@ -678,7 +680,7 @@ export async function viajePanel(negocio: string, numero: string): Promise<Viaje
   return { numero, st: o.status, who: o.cliente ?? "Cliente", svc: d.svc as Bi, k: String(d.k), ymd: o.ymd, m: o.m, adults: Number(d.adults ?? 1), kids: Number(d.kids ?? 0), childSeat: !!d.childSeat, bagsExtra: Number(d.bagsExtra ?? 0),
     tot: o.tot, resp: N.rows[0]?.resp ?? null, detalle: o.detail, run: (d.run as string | null) ?? null, abordo: null, pickup: (d.pickup as { t: string } | null)?.t ?? null, nota: N.rows[0]?.nota ?? null, pay: o.pay,
     alt: P.rows[0] ?? null, otras, eventos: E.rows,
-    boxes: Number(d.boxes ?? 0), dest: d.k === "caja" ? await destinatarioDe(o.id) : null, rastreo: ((d.tracking as { code?: string } | undefined)?.code) ?? null,
+    boxes: Number(d.boxes ?? 0), dest: d.k === "caja" ? await destinatarioDe(o.id, { negocio }) : null, rastreo: ((d.tracking as { code?: string } | undefined)?.code) ?? null,
     fotos: d.k === "cotiza" ? await fotosDe(o.id) : [], drop: (d.drop as string | undefined) ?? null, precio: d.k === "cotiza" ? await precioDe(o.id) : null,
     destDias: await valor("sp_notas_purga_dias") };
 }

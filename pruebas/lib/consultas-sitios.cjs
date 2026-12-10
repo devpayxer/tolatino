@@ -250,14 +250,19 @@ function sitios(raiz) {
   const res = [];
   for (const f of archivos) {
     const t = texto(f);
-    const re = /\.query\b/g; let m;
+    // 10 dic (E5) · qAcceso(quién, `sql`, valores) (lib/acceso-db.ts) es una consulta como .query: su segundo argumento es el SQL.
+    const re = /\.query\b|\bqAcceso\b/g; let m;
     while ((m = re.exec(t))) {
+      const qa = m[0] === 'qAcceso';
+      if (qa && /function\s*$/.test(t.slice(Math.max(0, m.index - 12), m.index))) continue; // su definición
       const linea = t.slice(0, m.index).split('\n').length, sitio = (estado, x = {}) => res.push({ f, linea, estado, ...x });
       // Tras `.query` puede venir el tipo (`<{ id: string; n: number }>`, con `;`, comillas y `=>` dentro): se salta contando < y >.
       let j = re.lastIndex;
       if (t[j] === '<') { let prof = 0; for (; j < t.length; j++) { if (t[j] === '<') prof++; else if (t[j] === '>' && t[j - 1] !== '=') { prof--; if (!prof) { j++; break; } } } }
-      if (t[j] !== '(') { sitio('ajena', { motivo: 'no es una llamada' }); continue; }
-      const a = saltar(t, j + 1), c0 = t[a];
+      if (t[j] !== '(') { if (!qa) sitio('ajena', { motivo: 'no es una llamada' }); continue; }
+      let a = saltar(t, j + 1);
+      if (qa) { const e1 = hastaNivel0(t, a, /[,)]/); if (e1 < 0 || t[e1] !== ',') { sitio('ajena', { motivo: 'qAcceso sin consulta' }); continue; } a = saltar(t, e1 + 1); }
+      const c0 = t[a];
       if (c0 === ')' || c0 === undefined) { sitio('ajena', { motivo: 'sin argumentos' }); continue; }
       const e = hastaNivel0(t, a, /[,)]/), arg = e < 0 ? '' : t.slice(a, e).replace(/\/\/[^\n]*/g, '').trim();
       const alts = arg ? ev(f, arg, new Map(), 0) : null;

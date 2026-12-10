@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { ident, mapa } from "./mapa";
+import { ponerAcceso } from "../acceso-db";
 
 /* 9d · Fusionar cuentas (L186; fase9-apertura.md §2 0134 account_merges, §4 9d). Una persona con dos cuentas (cambió de número y creó otra):
    lo pide una persona del equipo en Usuarios 360° › Privacidad (Cambios sensibles, tipo mergeUser) y lo aplica OTRA (decidirCambio; la base lo
@@ -171,6 +172,8 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // nada: la misma transacción en dos sentencias seguidas (fuera de una, cada sentencia es su propia transacción).
   const xa = (await c.query<{ x: string }>(`select pg_current_xact_id()::text as x`)).rows[0]?.x, xb = (await c.query<{ x: string }>(`select pg_current_xact_id()::text as x`)).rows[0]?.x;
   if (!xa || xa !== xb) throw new Error("fusionar: va dentro de una transacción (tx); fuera de una, cada paso se confirmaría solo y la fusión podría quedar a medias. No se movió nada.");
+  // E5 · La fusión mueve también lo de las tablas con RLS (papeles y antecedentes del repartidor): declara al sistema en ESTA transacción.
+  await ponerAcceso(c, { sistema: "fusion" });
   if (o.pidio === o.aprobo) return { ok: false, msg: "Lo pidió esa misma persona: lo aprueba otra persona del equipo." };
   if (o.desde === o.hacia) return { ok: false, msg: "Es la misma cuenta." };
   // 29 nov · «sancion»: una sanción activa, con el criterio que ya usa la app: el estado de la cuenta (cuenta_estado, como Usuarios 360° y

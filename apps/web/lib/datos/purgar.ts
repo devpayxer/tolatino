@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db, tx } from "../db";
+import { ponerAcceso } from "../acceso-db";
 import { ident, mapa, type FilaMapa } from "./mapa";
 import { MENSAJES_DE } from "../mensajes-vecinos";
 
@@ -315,6 +316,7 @@ export async function purgarCuenta(cuenta: string): Promise<ResPurga> {
   const inicio = new Date();
   const r = await tx(async (c): Promise<ResPurga & { cola: string[] }> => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`purga:${cuenta}`]);
+    await ponerAcceso(c, { sistema: "purga" }); // E5 · la purga recorre también las tablas con RLS (papeles y antecedentes del repartidor)
     // La cuenta sigue vencida (nadie la restauró en el último momento) y sin purga completa.
     const v = (await c.query(`select 1 from users where id = $1::uuid and delete_at <= now() and status <> 'merged'
                                 and not exists (select 1 from purge_runs p where p.user_id = $1::uuid and p.ok) for update`, [cuenta])).rowCount;
@@ -493,6 +495,7 @@ export async function purgarFusionadasDe(raiz: string): Promise<{ raiz: string; 
   const inicio = new Date();
   const r = await tx(async (c) => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`purga:${raiz}`]);
+    await ponerAcceso(c, { sistema: "purga" }); // E5 · también las tablas con RLS
     const v = (await c.query(`select 1 from users where id = $1::uuid and purged_at is not null and merged_into is null for update`, [raiz])).rowCount;
     if (!v) return { fusionadas: 0, pendientes: 0, fotos: 0, cola: [] as string[] };
     await c.query(`select set_config('tl.purga', 'si', true)`);

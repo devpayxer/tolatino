@@ -67,8 +67,8 @@ esquema ni leer datos delicados de otra persona.
 |---|---|---|
 | Documentos y antecedentes del repartidor | `driver_documents` (+ vista `driver_documents_now`), `driver_background_checks`, `driver_background_consents`, `driver_background_events` | tanda 1 (0391) |
 | Niños, salud, consejería, destinatario y dirección de casa (cifrado) | `op_private` | tanda 1 (0391) |
-| Mensajes | `dm_threads`, `dm_messages`, `chat_threads`, `chat_messages`, `delivery_messages`, `support_messages`, `compa_messages` | tanda 2 |
-| Datos de pago y cuentas | `payment_methods`, `stripe_accounts`, `driver_stripe_accounts`, `member_payout_accounts`, `user_insurances` | tanda 2 (después de E2: lo escribe `lib/pagos/*`) |
+| Mensajes | `dm_threads`, `dm_messages`, `chat_threads`, `chat_messages`, `delivery_messages`, `support_messages`, `compa_messages`, `admin_messages`, `phone_messages` | tanda 2 |
+| Datos de pago y cuentas | `payment_methods`, `payments`, `stripe_accounts`, `driver_stripe_accounts`, `member_payout_accounts`, `user_insurances` | tanda 2 (después de E2: lo escribe `lib/pagos/*`) |
 
 `driver_background_disclosures` no lleva RLS: es el texto público del aviso FCRA por versión, sin datos de nadie.
 La lista viva (con el motivo de cada tabla que espera) está en `packages/db/rls.json`; el guardián `rlsTablasDelicadas`
@@ -78,7 +78,7 @@ la hace cumplir.
 
 Cada transacción que toca una tabla con RLS declara primero quién pide, con
 `select set_config('tolatino.acceso', '<quién>', true)` (dura lo que la transacción). Solo lo pone el servidor,
-con `apps/web/lib/acceso-db.ts` (`txAcceso`, `ponerAcceso`), después de haber comprobado el permiso como siempre:
+con `apps/web/lib/acceso-db.ts` (`qAcceso`, `txAcceso`, `ponerAcceso`), después de haber comprobado el permiso como siempre:
 
 | Quién | Cuándo | Ve |
 |---|---|---|
@@ -110,6 +110,12 @@ cortas; lo segundo, con el guardián que impide `tolatino.acceso` fuera de `lib/
 - `rlsTablasDelicadas`: toda tabla de `packages/db/rls.json` con tanda hecha tiene `enable`+`force row level
   security` y su política en una migración; toda tabla nueva con columnas de esas clases (documentos, antecedentes,
   mensajes, tarjetas, cuentas de banco, niños) está en la lista; ningún archivo de la app consulta una tabla con RLS
-  con `db().query` (va por `txAcceso`/`ponerAcceso`); `tolatino.acceso` solo se pone en `lib/acceso-db.ts`. Al revés:
-  el mismo `roles-base.cjs` comprueba que sin identidad no se ve nada, que un usuario no ve lo de otro y que
-  `equipo`/`sistema` sí.
+  con `db().query` (va por `qAcceso`, `txAcceso` o `ponerAcceso`; una función que recibe la transacción de quien llama,
+  solo si todos sus llamadores declaran); toda función que toca una de esas tablas es `security definer` después de su
+  última definición y toda vista sobre ellas `security_invoker`; la purga, la fusión, la exportación y «ver como»
+  declaran al sistema o al equipo; `tolatino.acceso` solo se pone en `lib/acceso-db.ts`. Al revés:
+  `pruebas/alreves/alrevesRls.cjs` (casos sembrados y, contra la base, como `tolatino_app` en una transacción que se
+  deshace: sin identidad no se ve nada, la persona solo lo suyo, el negocio lo de sus operaciones, `equipo`/`sistema`
+  todo, un id mal armado nada, no se escribe la fila de otra persona y la lectura no ve nada).
+- Las pruebas que cargan un módulo con su base de mentira (`pruebas/lib/ts-servidor.cjs`) reciben solo el doble de
+  `acceso-db` (`pruebas/lib/acceso-doble.cjs`): exige la forma de quién pide; lo que RLS deja ver lo prueba `alrevesRls`.

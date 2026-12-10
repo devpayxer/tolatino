@@ -1,6 +1,7 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
+import { qAcceso } from "./acceso-db";
 import { costoLlamadas, llamadasDeTramos, type LlamadaVista } from "./llamada";
 import { PASOS_CANCELABLES, PASOS_EN_CAMINO } from "./reparto-comun";
 import { costoConnect } from "./repartidor-dinero";
@@ -347,7 +348,7 @@ export async function costosDelMes(s: Staff): Promise<Costos | null> {
 /* Cuántos papeles esperan revisión (la pestaña de Colas): un conteo con tope sobre su índice (driver_documents_por_revisar), sin traer las filas. */
 export async function papelesPorRevisarN(s: Staff, tope = 99): Promise<number | null> {
   if (!s.puede("dlv", "ver")) return null;
-  return (await db().query<{ n: number }>(
+  return (await qAcceso<{ n: number }>({ equipo: s.id },
     `select count(*)::int as n from (select 1 from driver_documents d where d.status = 'pending' and ($1::text[] is null or d.city_id = any($1::text[])) limit $2) x`, [ciudades(s), tope + 1])).rows[0]!.n;
 }
 
@@ -376,7 +377,7 @@ export async function antecedentesPorDecidir(s: Staff, despues: string | null = 
   const [ct, ci] = despues && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z\|\d{1,18}$/.test(despues) ? despues.split("|") : [null, null];
   // «suya» en la misma consulta (la comparación de esSuPersona: cuenta_que_queda), sin una consulta por fila. Solo para mostrar: antDecidir y
   // decidirAntecedentes lo vuelven a preguntar con esSuPersona antes de escribir.
-  const r = await db().query<AntecedenteFila>(
+  const r = await qAcceso<AntecedenteFila>({ equipo: s.id },
     `select c.id::text, c.user_id::text as "personaId", p.display_name as persona, c.city_id as ciudad, c.status as estado, c.result as resultado, ${ISO("c.pre_adverse_at")} as previo,
             ${ISO("c.adverse_wait_until")} as espera, coalesce(c.adverse_wait_until <= now(), false) as "esperaTermino", ${ISO("c.disputed_at")} as disputa,
             ${ISO("c.dispute_closed_at")} as "disputaCerrada", c.revised_result as revisado,

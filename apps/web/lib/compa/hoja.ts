@@ -67,7 +67,7 @@ const SQL_OPS = (extra: string) => `
    where o.user_id = $1 and o.kind <> 'plan' and o.kind <> 'quote'
      and not (o.kind = 'appointment' and (coalesce(o.details->>'rubro', '') in ('salud', 'pro') or b.category_id in ('NEG-SALUD', 'NEG-PRO')))
      and not (o.kind = 'enrollment' and b.category_id = 'NEG-NINOS')
-     and not exists (select 1 from op_private p where p.operation_id = o.id)
+     and not op_tiene_privado(o.id)
      ${extra}`;
 
 function vista(x: Fila): OpHoja {

@@ -3,6 +3,7 @@ import { cfgSql } from "./config";
 import type { Pool, PoolClient } from "pg";
 import { cifrar, descifrar } from "./cifrado";
 import { db, tx } from "./db";
+import { ponerAcceso, qAcceso } from "./acceso-db";
 import { soloLectura } from "./vista-equipo";
 import { kindAutosDe, lineaAutos, type Bhph, type Pago, type Puerta, type Titulo } from "./autos-comun";
 import { kindInmDe, lineaInm, soloZona, type KindProp } from "./inmuebles-comun";
@@ -236,6 +237,7 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
       const up = await c.query(`update class_groups set seats_booked = seats_booked + 1, updated_at = now() where id = $1::bigint and status = 'open' and seats_total - seats_outside - seats_booked >= 1`, [grupo]);
       if (!up.rowCount) { await c.query("rollback"); return no("Esa hora ya la tomó otra persona. Elige otra.", "Someone else just took that time. Pick another.", { hora: true }); }
     }
+    if (enCasa) await ponerAcceso(c, { usuario: userId }); // E5 (BM) · op_private tiene RLS: la escribe quien pide la visita
     if (enCasa) await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, 'casa', $2)`, [op, cifrar(JSON.stringify({ calle, zip }))]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'vis_sent', 'user', $2)`, [op, userId]);
     await c.query("commit");
@@ -559,7 +561,7 @@ export async function barrerVisitas(f: { negocio?: string; userId?: string; nume
   // 6. Lo privado se borra a los 30 días de cerrar: la nota y la dirección de la prueba en casa.
   await db().query(`update operations set customer_note = null, updated_at = now() where kind = 'visit' and customer_note is not null and status in ('done', 'cancelled', 'expired', 'declined')
                       and coalesce(done_at, cancelled_at, updated_at) < now() - make_interval(days => ${cfgSql("vis_purga_dias")})`);
-  await db().query(`update op_private p set note_enc = null, purge_at = now() from operations o where o.id = p.operation_id and o.kind = 'visit' and p.reason = 'casa' and p.note_enc is not null
+  await qAcceso({ sistema: "barrido-visitas" }, `update op_private p set note_enc = null, purge_at = now() from operations o where o.id = p.operation_id and o.kind = 'visit' and p.reason = 'casa' and p.note_enc is not null
                       and o.status in ('done', 'cancelled', 'expired', 'declined') and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${cfgSql("vis_purga_dias")})`);
   return n;
 }
@@ -633,7 +635,7 @@ export async function visDetalle(negocio: string, numero: string, actorId: strin
   let casa: VisDetalle["casa"] = null;
   const confirmada = o.status === "confirmed" || o.status === "done";
   if (o.det.at_home && confirmada) {
-    const r = (await db().query<{ enc: Buffer | null }>(
+    const r = (await qAcceso<{ enc: Buffer | null }>({ negocio },
       `select p.note_enc as enc from op_private p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.reason = 'casa' and o.business_id = $2 and o.kind = 'visit' and o.status in ('confirmed', 'done')`, [o.id, negocio])).rows[0];
     const t = r && !soloLectura() ? descifrar(r.enc) : null; // 9n-23 · la dirección de la casa no se abre en la vista del equipo
     if (t) {

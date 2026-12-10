@@ -3,6 +3,7 @@ import { cifrar } from "./cifrado";
 import { fecha, huecos } from "./citas";
 import { DIAS_S, filtroHoy, prepararSP } from "./citas-salud";
 import { db } from "./db";
+import { ponerAcceso } from "./acceso-db";
 import { precioPro } from "./pro-comun";
 import { herramientaSP } from "./salud-pro";
 
@@ -76,6 +77,7 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
                case when $6 = 'confirmed' then now() end, case when $6 = 'confirmed' then now() end, $14, $15, $16) returning id::text`,
       [numero, x.city, x.id, userId, h.who, auto ? "confirmed" : "pending", ymd, m, x.tz, dur, JSON.stringify(det), total, x.pol.exp, x.plan === "pro" ? null : x.mes, f.clave, entorno !== "produccion"])).rows[0]!.id;
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, 1, $4, $4, 0, '[]'::jsonb)`, [op, s.id, JSON.stringify(s.name), total]);
+    await ponerAcceso(c, { usuario: userId }); // E5 (BM) · op_private tiene RLS: la escribe quien pide la consulta
     await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, $2, $3)`, [op, sit, nota ? cifrar(nota) : null]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
     if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [op, JSON.stringify({ es: "Confirmada al instante", en: "Confirmed instantly" })]);

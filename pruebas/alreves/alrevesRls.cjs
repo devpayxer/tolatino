@@ -1,0 +1,138 @@
+// E5 (BM) · Prueba al revés de rlsTablasDelicadas: (1) se siembra cada defecto (una tabla de la tanda 1 sin RLS o sin force, una política que deja ver
+// todo, la vista que lee como su dueño, una función que toca una tabla con RLS y vuelve a correr como quien la llama, una tabla delicada nueva fuera de
+// la lista, una consulta por db() suelto, quién pide declarado a mano o fuera de una transacción, la purga/fusión/exportación sin declarar) y el guardián
+// tiene que fallar; se restaura. (2) Contra la base de la corrida, en UNA transacción que se deshace, como tolatino_app (set local role): sin declarar no
+// ve ninguna fila; la persona solo las suyas; el negocio las de sus operaciones; el equipo y el sistema todas; un id mal armado nada; no puede escribir
+// la fila de otra persona; la lectura no ve nada aunque declare; op_tiene_privado responde sin abrir la fila.
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync, spawnSync } = require('child_process');
+const R = ENT.RAIZ;
+const G = 'rlsTablasDelicadas';
+const J = 'packages/db/rls.json', M1 = 'packages/db/migrations/0391_rls_tablas_delicadas.sql', AC = 'apps/web/lib/acceso-db.ts', RP = 'apps/web/lib/repartidor-papeles.ts',
+  PA = 'apps/web/lib/papeles-admin.ts', PU = 'apps/web/lib/datos/purgar.ts', FU = 'apps/web/lib/datos/fusionar.ts', EX = 'apps/web/lib/datos/exportar.ts', IN = 'apps/web/lib/inscripciones.ts',
+  CF = 'apps/web/lib/citas-flujo.ts', AU = 'apps/web/app/admin/acciones-usuarios.ts', NUEVA = 'packages/db/migrations/0399_zz_alreves_rls.sql';
+const casos = [
+  [J, '    "op_private": {', '    "zz_op_private": {'],
+  [J, '"driver_background_events": { "clase": "antecedentes", "politica": "sistema"', '"driver_background_events": { "clase": "antecedentes", "politica": "persona"'],
+  [J, '    "payments": { "clase": "pago", "tanda": 2,', '    "payments": { "clase": "pago", "tanda": 1,'],
+  [M1, 'alter table op_private force row level security;\n', ''],
+  [M1, 'alter table driver_background_events enable row level security;\n', ''],
+  [M1, 'create policy acceso on driver_documents to tolatino_app\n  using (acceso_ve_todo() or user_id = acceso_usuario())', 'create policy acceso on driver_documents to tolatino_app\n  using (true)'],
+  [M1, 'create policy acceso on driver_background_checks to tolatino_app', 'create policy acceso on driver_background_checks'],
+  [M1, '|sistema:[a-z0-9][a-z0-9_.-]{0,59})$\' $$;', '|sistema:[a-z0-9][a-z0-9_.-]{0,59}|usuario:.*)$\' $$;'],
+  [M1, 'alter view driver_documents_now set (security_invoker = true);\n', ''],
+  [M1, 'alter function papeles_barrido(integer) security definer set search_path = public, pg_temp;\n', ''],
+  [M1, 'alter function driver_documents_antes() security definer set search_path = public, pg_temp;\n', ''],
+  [M1, 'returns boolean language sql stable security definer set search_path = public, pg_temp\n  as $$ select exists (select 1 from op_private', 'returns boolean language sql stable\n  as $$ select exists (select 1 from op_private'],
+  [AC, "select set_config('tolatino.acceso', $1, true) is not null", "select set_config('tolatino.acceso', $1, false) is not null"],
+  [AC, 'if (r.rows[0]?.en_tx !== true) throw ', 'if (r.rows[0]?.en_tx === null) throw '],
+  [AC, 'const ETIQUETA = /^[a-z0-9][a-z0-9_.-]{0,59}$/;', 'const ETIQUETA = /^.{1,60}$/;'],
+  [RP, 'await qAcceso(BARRIDO, `update driver_documents set aviso_dias = $2', 'await db().query(`update driver_documents set aviso_dias = $2'],
+  [RP, 'const conFila = new Set(viejos.length ? (await qAcceso<{ k: string }>(BARRIDO, `select object_key', 'const conFila = new Set(viejos.length ? (await db().query<{ k: string }>(`select object_key'],
+  [PA, 'qAcceso<', 'db().query<'],
+  [PA, 'qAcceso<PapelPorVencer>({ equipo: s.id }, SQL_POR_VENCER,', 'db().query<PapelPorVencer>(SQL_POR_VENCER,'],
+  [PU, '    await ponerAcceso(c, { sistema: "purga" }); // E5 · también las tablas con RLS\n', ''],
+  [FU, '  await ponerAcceso(c, { sistema: "fusion" });', '  await Promise.resolve();'],
+  [EX, ' await ponerAcceso(t, { sistema: "exportar" }); return hacer(t);', ' return hacer(t);'],
+  [AU, '    await ponerAcceso(c, { equipo: s.id }); //', '    //'],
+  [IN, 'await ponerAcceso(c, { usuario: userId });', 'await Promise.resolve();'],
+  [CF, 'async function borrarNotas() {\n', 'async function borrarNotas() {\n  await db().query(`select set_config(\'tolatino.acceso\', \'sistema:x\', false)`);\n'],
+];
+const nuevas = [
+  'create table zz_alreves_kid_notes (id bigint primary key, note_enc bytea);',
+  'create table zz_alreves_messages (id bigint primary key, body text);',
+  'alter table businesses add column if not exists bank_last4 text;',
+  "create or replace function driver_papeles_falta(u uuid) returns text language sql stable as $$ select '' from driver_documents limit 0 $$;",
+  'create or replace view zz_alreves_docs as select user_id from driver_documents;',
+  'alter table op_private no force row level security;',
+  'drop policy if exists acceso on driver_documents;',
+];
+let bien = 0, total = 0;
+const guardian = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return { falla: false, out: '' }; } catch (e) { return { falla: true, out: String(e.stderr).split('\n').find((l) => l.includes('[')) || '' }; } };
+for (const [f, a, b] of casos) {
+  total++;
+  const ruta = path.join(R, f);
+  if (!fs.existsSync(ruta)) { console.log(`  ✗ ${G}: no existe ${f}`); continue; }
+  const orig = fs.readFileSync(ruta, 'utf8');
+  if (!orig.includes(a)) { console.log(`  ✗ ${G}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let r; try { r = guardian(); } finally { fs.writeFileSync(ruta, orig); }
+  console.log(`  ${r.falla ? '✓' : '✗'} ${G} al revés (${f.split('/').pop()}: ${a.trim().slice(0, 60)})${r.out ? ' → ' + r.out.trim().slice(0, 150) : ''}`); if (r.falla) bien++;
+}
+for (const sql of nuevas) {
+  total++;
+  const ruta = path.join(R, NUEVA);
+  if (fs.existsSync(ruta)) { console.log(`  ✗ ${G}: ${NUEVA} ya existe (no la piso)`); continue; }
+  fs.writeFileSync(ruta, `begin;\n${sql}\ncommit;\n`);
+  let r; try { r = guardian(); } finally { fs.unlinkSync(ruta); }
+  console.log(`  ${r.falla ? '✓' : '✗'} ${G} al revés (migración nueva: ${sql.slice(0, 90)})${r.out ? ' → ' + r.out.trim().slice(0, 150) : ''}`); if (r.falla) bien++;
+}
+
+// (2) Contra la base, en una transacción que se deshace (nada queda): el dueño siembra, y como tolatino_app (set local role) se mira qué ve cada quien.
+let base = null; try { base = ENT.DB; } catch { base = null; }
+if (!base) { total++; console.log(`  ✗ ${G}: sin base de la corrida (PRUEBAS_DB_CONT): la parte contra la base no corrió`); }
+else {
+  const [t1, t2] = require('../lib/telefono-libre.cjs').telefonosLibres('570555', 2).map((x) => '+1' + x); // dos libres (la transacción se deshace)
+  const sql = `\\set ON_ERROR_STOP 1
+begin;
+update feature_flags set enabled = true, scope = 'all' where key = 'reparto.independientes';
+with a as (insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('${t1}', now(), 'Uno', 'Rls', 'hzl', true), ('${t2}', now(), 'Dos', 'Rls', 'hzl', true) returning id, phone)
+select set_config('zz.u1', (select id::text from a where phone = '${t1}'), true) is not null and set_config('zz.u2', (select id::text from a where phone = '${t2}'), true) is not null as sembrado;
+insert into driver_profiles (user_id, city_id, display_name) values (current_setting('zz.u1')::uuid, 'hzl', 'Uno'), (current_setting('zz.u2')::uuid, 'hzl', 'Dos');
+insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on)
+  select u::uuid, 'hzl', 'license', 'privado/docs/' || gen_random_uuid() || '.jpg', 'image/jpeg', 2048, current_date + 200 from unnest(array[current_setting('zz.u1'), current_setting('zz.u2')]) u;
+select set_config('zz.op', (select o.id::text from operations o where o.user_id is not null and o.business_id is not null and not exists (select 1 from op_private p where p.operation_id = o.id) order by o.id limit 1), true) is not null as op;
+select set_config('zz.ou', (select user_id::text from operations where id = current_setting('zz.op')::bigint), true) is not null and set_config('zz.ob', (select business_id from operations where id = current_setting('zz.op')::bigint), true) is not null as op2;
+insert into op_private (operation_id, reason, note_enc) values (current_setting('zz.op')::bigint, 'destinatario', null);
+set local role tolatino_app;
+select 'sin:' || (select count(*) from driver_documents) || ':' || (select count(*) from op_private) || ':' || (select count(*) from driver_documents_now) || ':' || op_tiene_privado(current_setting('zz.op')::bigint);
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u1'), true) is not null;
+select 'u1:' || (select count(*) from driver_documents where user_id = current_setting('zz.u1')::uuid) || ':' || (select count(*) from driver_documents where user_id <> current_setting('zz.u1')::uuid) || ':' || (select count(*) from driver_documents_now where user_id = current_setting('zz.u2')::uuid);
+with x as (update driver_documents set aviso_dias = aviso_dias where user_id = current_setting('zz.u2')::uuid returning 1) select 'upd:' || count(*) from x;
+savepoint s1;
+\\set ON_ERROR_STOP 0
+insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on) values (current_setting('zz.u2')::uuid, 'hzl', 'insurance', 'privado/docs/' || gen_random_uuid() || '.jpg', 'image/jpeg', 2048, current_date + 200);
+\\set ON_ERROR_STOP 1
+rollback to savepoint s1;
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.ou'), true) is not null;
+select 'ou:' || (select count(*) from op_private where operation_id = current_setting('zz.op')::bigint) || ':' || (select count(*) from op_private p join operations o on o.id = p.operation_id where o.user_id <> current_setting('zz.ou')::uuid);
+select set_config('tolatino.acceso', 'negocio:' || current_setting('zz.ob'), true) is not null;
+select 'ob:' || (select count(*) from op_private where operation_id = current_setting('zz.op')::bigint) || ':' || (select count(*) from driver_documents) || ':' || (select count(*) from op_private p join operations o on o.id = p.operation_id where o.business_id is distinct from current_setting('zz.ob'));
+select set_config('tolatino.acceso', 'sistema:alreves', true) is not null;
+select 'sis:' || ((select count(*) from driver_documents where user_id in (current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid)) = 2) || ':' || ((select count(*) from op_private where operation_id = current_setting('zz.op')::bigint) = 1);
+select set_config('tolatino.acceso', 'equipo:' || gen_random_uuid(), true) is not null;
+select 'eq:' || ((select count(*) from driver_documents where user_id in (current_setting('zz.u1')::uuid, current_setting('zz.u2')::uuid)) = 2);
+select set_config('tolatino.acceso', 'equipo:no-es-uuid', true) is not null;
+select 'malo:' || (select count(*) from driver_documents) || ':' || (select count(*) from op_private);
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u1') || ' or true', true) is not null;
+select 'inyecta:' || (select count(*) from driver_documents);
+reset role;
+set local role tolatino_lectura;
+select set_config('tolatino.acceso', 'sistema:alreves', true) is not null;
+select 'lec:' || (select count(*) from driver_documents) || ':' || (select count(*) from op_private);
+rollback;
+`;
+  const r = spawnSync('docker', ['exec', '-i', base, 'psql', '-U', 'tolatino', '-d', 'tolatino', '-qAt'], { input: sql, encoding: 'utf8' });
+  const out = String(r.stdout), err = String(r.stderr);
+  const v = (k) => (new RegExp(`^${k}:(.*)$`, 'm').exec(out) ?? [])[1] ?? null;
+  const ver = [
+    ['sin', (x) => x === '0:0:0:true', 'sin declarar quién pide: ninguna fila (papeles, op_private, la vista); op_tiene_privado sí responde'],
+    ['u1', (x) => x === '1:0:0', 'la persona ve solo sus papeles (ni los de otra, ni por la vista)'],
+    ['upd', (x) => x === '0', 'la persona no puede tocar el papel de otra (update: 0 filas)'],
+    ['ou', (x) => x === '1:0', 'la persona ve lo privado de SU operación y nada de las de otros'],
+    ['ob', (x) => x === '1:0:0', 'el negocio ve lo privado de sus operaciones; ningún papel de repartidor; nada de otros negocios'],
+    ['sis', (x) => x === 'true:true', 'el sistema (barrido, webhook, purga) ve todo'],
+    ['eq', (x) => x === 'true', 'el equipo ve todo'],
+    ['malo', (x) => x === '0:0', 'un id mal armado no ve nada'],
+    ['inyecta', (x) => x === '0', 'un texto pegado al id no ve nada'],
+    ['lec', (x) => x === '0:0', 'la lectura no ve nada aunque declare al sistema'],
+  ];
+  if (r.status !== 0) { total++; console.log(`  ✗ base: la transacción de prueba no corrió (${r.status}): ${err.trim().slice(0, 300)}`); }
+  for (const [k, ok, que] of ver) { total++; const x = v(k); const si = x !== null && ok(x); console.log(`  ${si ? '✓' : '✗'} base: ${que}${si ? '' : ` → ${k}: ${x ?? '(sin salida)'}`}`); if (si) bien++; }
+  total++;
+  const negada = /new row violates row-level security policy/.test(err);
+  console.log(`  ${negada ? '✓' : '✗'} base: la persona no puede escribir una fila de otra (with check)${negada ? '' : ' → ' + err.trim().slice(0, 200)}`); if (negada) bien++;
+}
+console.log(`\n${bien}/${total} al revés`);
+require('../lib/alreves-fin.cjs')(R, { heredar: true });
+if (bien !== total) process.exit(1);

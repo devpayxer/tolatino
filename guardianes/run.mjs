@@ -6092,15 +6092,15 @@ const guardianes = {
   compaSinDatosSensibles() {
     const G = "compaSinDatosSensibles";
     for (const x of codigo.filter((f) => /^apps\/web\/lib\/compa\/contexto-[a-z]+\.ts$/.test(f))) {
-      const t = sinComent(x), sinExcl = t.replace(/not exists \(select 1 from op_private p where p\.operation_id = o\.id\)/g, "");
+      const t = sinComent(x), sinExcl = t;
       if (/\b(op_private|door_code|dm_threads|dm_messages|neighbor_messages|chat_messages|health_|salud_|ninos|kids_|staff_members|audit_entries|support_messages|media\b)/.test(sinExcl)) falla(G, x, 0, "el contexto de El Compa lee una tabla sensible");
       if (/ninos-privado|salud|citas-salud|mensajes-vecinos/.test(t.match(/from "[^"]+"/g)?.join(" ") ?? "")) falla(G, x, 0, "el contexto importa un módulo sensible");
       // 7g · El copiloto nunca lee Salud, Profesionales, inscripciones (Niños) ni datos privados (la base lo dice por la operación), nunca la cola de
       // Cuidado de niños, y quita teléfonos y correos antes del modelo.
-      if (/contexto-copiloto/.test(x) && (!/not \(o\.kind not in \('enrollment'\) and not \(coalesce\(o\.details->>'rubro', ''\) in \('salud', 'pro'\)\) and not exists \(select 1 from op_private p where p\.operation_id = o\.id\)\) as s/.test(t)
+      if (/contexto-copiloto/.test(x) && (!/not \(o\.kind not in \('enrollment'\) and not \(coalesce\(o\.details->>'rubro', ''\) in \('salud', 'pro'\)\) and not op_tiene_privado\(o\.id\)\) as s/.test(t)
         || !/if \(h\.k === "enrollment" \|\| h\.rub === "salud" \|\| h\.rub === "pro"\) return null;/.test(t) || !/if \(await sensible\(h\.num, h\.uid, null\)\) return null;/.test(t)
         || !/export const paraModelo = [^\n]*tapar\([^\n]*\.replace\(TEL, TAPADO\)\.replace\(CORREO, TAPADO\)/.test(t))) falla(G, x, 0, "el contexto del copiloto deja fuera Salud, Profesionales, inscripciones y datos privados, y tapa teléfonos y correos");
-      if (/contexto-vecino/.test(x) && (!/o\.kind not in \('enrollment'\)/.test(t) || !/coalesce\(o\.details->>'rubro', ''\) in \('salud', 'pro'\)/.test(t) || !/not exists \(select 1 from op_private p where p\.operation_id = o\.id\)/.test(t))) falla(G, x, 0, "el contexto del vecino deja fuera Salud, Profesionales, inscripciones (Niños) y lo que tiene datos privados");
+      if (/contexto-vecino/.test(x) && (!/o\.kind not in \('enrollment'\)/.test(t) || !/coalesce\(o\.details->>'rubro', ''\) in \('salud', 'pro'\)/.test(t) || !/not op_tiene_privado\(o\.id\)/.test(t))) falla(G, x, 0, "el contexto del vecino deja fuera Salud, Profesionales, inscripciones (Niños) y lo que tiene datos privados");
     }
   },
 
@@ -6714,7 +6714,7 @@ const guardianes = {
     const hd = cuerpoFn(l, "hojaDe"), vd = cuerpoFn(l, "vecinoDisponible"), ev = cuerpoFn(l, "estadoVecino");
     if (!/if \(!op \|\| op\.ayuda \|\| !kinds\.includes\(op\.kind\)\) return null;/.test(hd) || !/if \(!\(await vecinoDisponible\(userId, op\.negocioId, op\.ciudad\)\)\) return null;/.test(hd)) falla(G, L, 0, "hojaDe: suya, del tipo de la ruta, sin solicitud y con El Compa disponible en ese negocio");
     if (!/return e\.encendido && !e\.alTope;/.test(vd) || !/disponible\(\{ uso: "neighbor", canal: "app", ciudad, negocio: negocio \?\? null \}\)/.test(ev) || !/alTope\(\)/.test(ev)) falla(G, L, 0, "la hoja respeta nivel, canal, ciudad, negocio y el tope");
-    if (!/where o\.user_id = \$1/.test(l) || !/not exists \(select 1 from op_private p where p\.operation_id = o\.id\)/.test(l) || !/'NEG-SALUD', 'NEG-PRO'/.test(l) || !/b\.category_id = 'NEG-NINOS'/.test(l)) falla(G, L, 0, "la hoja solo toca operaciones de la persona y nunca Salud, Profesionales, Niños ni datos privados");
+    if (!/where o\.user_id = \$1/.test(l) || !/not op_tiene_privado\(o\.id\)/.test(l) || !/'NEG-SALUD', 'NEG-PRO'/.test(l) || !/b\.category_id = 'NEG-NINOS'/.test(l)) falla(G, L, 0, "la hoja solo toca operaciones de la persona y nunca Salud, Profesionales, Niños ni datos privados");
   },
 
   /* 7d. Lo que hablan los vecinos con El Compa lo lee solo el equipo con compa:editar y CADA apertura queda en compa_reads antes de leer el hilo;
@@ -8901,7 +8901,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno)$/;
+    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db)$/;
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -16846,7 +16846,7 @@ const guardianes = {
       const ts = createRequire(import.meta.url)("typescript");
       const js = ts.transpileModule(readFileSync(F, "utf8").replace(/^import "server-only";\n/m, ""), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
       const mod = { exports: {} };
-      new Function("module", "exports", "require", js)(mod, mod.exports, (m) => { if (m === "./mapa") return { ident: (x) => `"${x}"`, mapa: async () => [] }; throw new Error(`importa ${m}`); });
+      new Function("module", "exports", "require", js)(mod, mod.exports, (m) => { if (m === "./mapa") return { ident: (x) => `"${x}"`, mapa: async () => [] }; if (m === "../acceso-db") return { ponerAcceso: async () => {} }; throw new Error(`importa ${m}`); });
       CL = mod.exports.CON_LA_OTRA;
     } catch (e) { return falla(G, F, 0, `no pude leer CON_LA_OTRA: ${String(e.message).slice(0, 100)}`); }
     if (!CL || typeof CL !== "object") return falla(G, F, 0, "falta CON_LA_OTRA (lo que pasa con cada fila que apunta a la cuenta que queda)");
@@ -17097,7 +17097,7 @@ const guardianes = {
       const ts = createRequire(import.meta.url)("typescript");
       const js = ts.transpileModule(readFileSync(F, "utf8").replace(/^import "server-only";\n/m, ""), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
       const mod = { exports: {} };
-      new Function("module", "exports", "require", js)(mod, mod.exports, (m) => { if (m === "./mapa") return { ident: (x) => `"${x}"`, mapa: async () => [] }; throw new Error(`importa ${m}`); });
+      new Function("module", "exports", "require", js)(mod, mod.exports, (m) => { if (m === "./mapa") return { ident: (x) => `"${x}"`, mapa: async () => [] }; if (m === "../acceso-db") return { ponerAcceso: async () => {} }; throw new Error(`importa ${m}`); });
       CL56 = mod.exports.CON_LA_OTRA;
     } catch (e2) { falla(G, F, 0, `no pude leer CON_LA_OTRA: ${String(e2.message).slice(0, 100)}`); }
     for (const [k, n, col] of [["follows.follower_user_id", "target_id", "follower_user_id"], ["com_hidden_for.user_id", "target_id", "user_id"], ["reviews.user_id", "review_helpful", "user_id"],
@@ -34461,6 +34461,152 @@ const guardianes = {
     const s = sinSh(S);
     if (!/tiene DATABASE_URL_APP \|\| \{[^\n]*exit 1; \}/.test(s)) falla(G, S, 0, "servir.sh se detiene sin DATABASE_URL_APP (nunca arranca el servidor como dueño de la base)");
     if (!/\nVARS=\(PORT=\$PUERTO DATABASE_URL="\$APP_URL" /.test(s) || !/\nAPP_URL="\$\(sed -n 's\/\^DATABASE_URL_APP=\/\/p' "\$SEC" \| tail -1\)"\n/.test(s)) falla(G, S, 0, "el servidor de las pruebas arranca con DATABASE_URL = DATABASE_URL_APP (tolatino_app), como el sandbox");
+  },
+
+  /* E5 (BM, 10 dic) · rlsTablasDelicadas: RLS solo en las tablas de datos delicados (documentos y antecedentes del repartidor, mensajes, datos de pago,
+     niños), y nada que la base deje ver en silencio de más ni de menos. La lista es packages/db/rls.json: «activas» (con RLS hoy), «pendientes» (con su
+     tanda y su motivo) y «fuera» (con su motivo). (1) Cada activa: enable + force, una política solo para tolatino_app con using y with check, la que dice
+     su lista; nada después la apaga. (2) Una tabla nueva (o una columna nueva) de esas clases está en una de las tres listas. (3) Una vista sobre una
+     activa es security_invoker (si no, lee como su dueño: sin RLS). (4) Una función cuyo cuerpo toca una activa corre como su dueño (security definer
+     con search_path fijo) DESPUÉS de su última definición (create or replace la vuelve invoker). (5) «tolatino.acceso» solo lo pone lib/acceso-db.ts,
+     dentro de una transacción, y lo que acepta cada forma es lo mismo en el código y en la base. (6) Toda consulta del código a una activa declara quién
+     pide: nunca por db() suelto (sin declaración devuelve CERO filas: una comprobación «not exists» se invertiría y el barrido de huérfanos borraría
+     archivos vivos); por qAcceso, o en una función que llama ponerAcceso, o que recibe la transacción de quien llama y todos sus llamadores la declaran.
+     (7) Los caminos que recorren el mapa de datos (purga, fusión, exportación, «ver como») declaran al sistema o al equipo. Al revés:
+     pruebas/alreves/alrevesRls.cjs (casos sembrados y, contra la base, como tolatino_app: sin declarar no ve nada, cada quien lo suyo). */
+  rlsTablasDelicadas() {
+    const G = "rlsTablasDelicadas", J = "packages/db/rls.json", MD = "packages/db/migrations", AC = "apps/web/lib/acceso-db.ts", M1 = `${MD}/0391_rls_tablas_delicadas.sql`;
+    if (!existsSync(J)) return falla(G, J, 0, "falta la lista de las tablas con RLS (E5, decisión BM)");
+    let L = null; try { L = JSON.parse(readFileSync(J, "utf8")); } catch (e) { return falla(G, J, 0, `no se deja leer: ${String(e?.message ?? e).slice(0, 120)}`); }
+    const activas = Object.keys(L.activas ?? {}), pend = Object.keys(L.pendientes ?? {}), fuera = Object.keys(L.fuera ?? {});
+    for (const t of ["driver_documents", "driver_background_checks", "driver_background_consents", "driver_background_events", "op_private"]) if (!activas.includes(t)) falla(G, J, 0, `${t} sale de «activas»: la tanda 1 de BM no se afloja`);
+    const vistas = new Set();
+    for (const t of [...activas, ...pend, ...fuera]) { if (!/^[a-z_][a-z0-9_]*$/.test(t)) falla(G, J, 0, `«${t}» no es un nombre de tabla`); if (vistas.has(t)) falla(G, J, 0, `${t} está en dos listas`); vistas.add(t); }
+    for (const t of activas) { const x = L.activas[t]; if (!x?.motivo || !["persona", "operacion", "sistema"].includes(x?.politica)) falla(G, J, 0, `${t}: cada activa lleva su motivo y su política (persona, operacion o sistema)`); }
+    for (const t of pend) { const x = L.pendientes[t]; if (!x?.motivo || !Number.isInteger(x?.tanda) || x.tanda < 2) falla(G, J, 0, `${t}: cada pendiente lleva su tanda (2 o más) y su motivo`); }
+    for (const t of fuera) if (typeof L.fuera[t] !== "string" || L.fuera[t].length < 10) falla(G, J, 0, `${t}: lo que queda fuera lleva su motivo`);
+    if (!existsSync(M1)) falla(G, M1, 0, "falta la migración de RLS de la tanda 1");
+    const mig = readdirSync(MD).filter((x) => x.endsWith(".sql")).sort().map((x) => [`${MD}/${x}`, readFileSync(`${MD}/${x}`, "utf8").replace(/--.*$/gm, "").toLowerCase()]);
+    const todo = mig.map(([, t]) => t).join("\n;\n"), deArchivo = (k) => { let n = 0; for (const [f, t] of mig) { if (k <= n + t.length) return f; n += t.length + 3; } return MD; };
+    const ultimo = (re) => { let k = -1; for (const m of todo.matchAll(new RegExp(re, "g"))) k = m.index; return k; };
+    // (1) Cada activa: RLS forzada y su política, para el rol de la app, con using y with check; nada después la apaga.
+    const POL = { persona: /^\(acceso_ve_todo\(\) or user_id = acceso_usuario\(\)\)$/, sistema: /^\(acceso_ve_todo\(\)\)$/,
+      operacion: /^\(acceso_ve_todo\(\) or exists \(select 1 from operations o where o\.id = op_private\.operation_id and \(o\.user_id = acceso_usuario\(\) or o\.business_id = acceso_negocio\(\)\)\)\)$/ };
+    for (const t of activas) {
+      const en = ultimo(`alter table ${t} enable row level security`), fo = ultimo(`alter table ${t} force row level security`), no = ultimo(`alter table ${t} (?:disable|no force) row level security`);
+      if (en < 0 || fo < 0 || no > Math.min(en, fo)) falla(G, en < 0 ? J : deArchivo(Math.max(no, 0)), 0, `${t}: RLS encendida y forzada (enable + force; force: tampoco la salta el dueño de la tabla), y nada después la apaga`);
+      const re = new RegExp(`create policy (\\w+) on ${t} to tolatino_app\\s+using (\\([\\s\\S]*?\\))\\s+with check (\\([\\s\\S]*?\\));`, "g");
+      let pol = null; for (const m of todo.matchAll(re)) pol = m;
+      const quita = ultimo(`drop policy (?:if exists )?\\w+ on ${t}\\b`), otra = ultimo(`create policy \\w+ on ${t}\\b(?! to tolatino_app\\s)`);
+      if (!pol || quita > pol.index || otra >= 0) { falla(G, M1, 0, `${t}: una sola política, para tolatino_app, con using y with check (la lectura y el monitor no ven ninguna fila), y nada después la quita`); continue; }
+      const esp = POL[L.activas[t]?.politica];
+      const plano = (x) => x.replace(/\s+/g, " ").trim();
+      if (esp && (!esp.test(plano(pol[2])) || plano(pol[2]) !== plano(pol[3]))) falla(G, deArchivo(pol.index), 0, `${t}: la política no es la de su lista (${L.activas[t].politica}: ${L.politicas?.[L.activas[t].politica] ?? "?"}), o using y with check no dicen lo mismo`);
+    }
+    for (const f of ["acceso_texto", "acceso_ve_todo", "acceso_usuario", "acceso_negocio"]) if (!new RegExp(`create or replace function ${f}\\(\\) returns \\w+ language sql stable parallel safe`).test(todo)) falla(G, M1, 0, `falta ${f}() (lo que la base lee de quién pide)`);
+    { const vt = /create or replace function acceso_ve_todo\(\)[^$]*\$\$([\s\S]*?)\$\$/.exec(todo)?.[1] ?? "";
+      if (!/'\^\(equipo:\[0-9a-f\]\{8\}-[^']*\|sistema:\[a-z0-9\]\[a-z0-9_\.-\]\{0,59\}\)\$'/.test(vt) || /usuario:|negocio:/.test(vt)) falla(G, M1, 0, "acceso_ve_todo(): solo el equipo (uuid) y el sistema (etiqueta) ven todo, anclado de principio a fin; nunca la persona ni el negocio"); }
+    // (2) Una tabla (o columna) de las clases delicadas está en una lista.
+    const NOMBRE = /^driver_(documents|background_)|(^|_)messages$|^(dm|chat)_|(payment_methods|payout_accounts|stripe_accounts|insurances)$|nino|child|kid/, COL = /\b(bank_last4|card_fingerprint|stripe_pm_id|note_enc)\b/;
+    const listada = (t) => vistas.has(t);
+    for (const [f, t] of mig) {
+      for (const m of t.matchAll(/create table (?:if not exists )?(?:public\.)?(\w+)\s*\(/g)) {
+        let p = 0, k = m.index + m[0].length - 1; for (; k < t.length; k++) { if (t[k] === "(") p++; else if (t[k] === ")" && !--p) break; }
+        const nom = m[1], cuerpo = t.slice(m.index + m[0].length, k);
+        if (/(^|_)(part|p\d{4,})$|_\d{4}_\d{2}$/.test(nom) && / partition of /.test(t.slice(m.index, m.index + 200))) continue;
+        if ((NOMBRE.test(nom) || COL.test(cuerpo)) && !listada(nom)) falla(G, f, t.slice(0, m.index).split("\n").length, `la tabla ${nom} es de una clase delicada (documentos, antecedentes, mensajes, pago, niños o algo cifrado): va en packages/db/rls.json (activas con su RLS, pendientes con su tanda o fuera con su motivo)`);
+      }
+      for (const m of t.matchAll(/alter table (?:if exists )?(?:only )?(?:public\.)?(\w+)\s+add column (?:if not exists )?(\w+)/g))
+        if (COL.test(m[2]) && !listada(m[1])) falla(G, f, t.slice(0, m.index).split("\n").length, `${m[1]}.${m[2]} es un dato delicado: la tabla va en packages/db/rls.json`);
+    }
+    const reAct = new RegExp(`\\b(${activas.join("|")})\\b`);
+    // (3) Una vista sobre una activa lee con los derechos de quien consulta.
+    for (const m of todo.matchAll(/create (?:or replace )?view (\w+)(\s+with \([^)]*\))?\s+as\b([\s\S]*?);/g)) {
+      if (!reAct.test(m[3])) continue;
+      const inv = (m[2] && /security_invoker\s*=\s*(true|on)/.test(m[2])) || ultimo(`alter view ${m[1]} set \\(security_invoker = (?:true|on)\\)`) > m.index;
+      if (!inv) falla(G, deArchivo(m.index), 0, `la vista ${m[1]} lee una tabla con RLS y no es security_invoker (después de su última definición): leería como su dueño, sin RLS`);
+    }
+    // (4) Una función que toca una activa corre como su dueño después de su ÚLTIMA definición.
+    const defs = new Map();
+    for (const m of todo.matchAll(/create (?:or replace )?function\s+(?:public\.)?(\w+)\s*\(([^)]*)\)([\s\S]*?)\$(\w*)\$([\s\S]*?)\$\4\$([^;]*);/g))
+      defs.set(m[1], { k: m.index, toca: reAct.test(m[5]), def: /security definer/.test(m[3] + m[6]), ruta: /set search_path = public, pg_temp/.test(m[3] + m[6]) });
+    for (const [n, d] of defs) {
+      if (!d.toca) continue;
+      const alt = ultimo(`alter function ${n}\\([^)]*\\) security definer set search_path = public, pg_temp;`);
+      if (!((d.def && d.ruta) || alt > d.k)) falla(G, deArchivo(d.k), 0, `${n}() toca una tabla con RLS y no corre como su dueño después de su última definición (create or replace la vuelve invoker: «alter function ${n}(…) security definer set search_path = public, pg_temp» después): quien la llame vería solo lo suyo`);
+    }
+    if (!defs.get("op_tiene_privado")?.toca) falla(G, M1, 0, "falta op_tiene_privado(op) (El Compa sabe si una operación tiene algo privado sin abrir la fila)");
+    // (5) «tolatino.acceso» lo pone solo lib/acceso-db.ts, y solo dentro de una transacción.
+    if (!existsSync(AC)) return falla(G, AC, 0, "falta lib/acceso-db.ts (quién pide, para las tablas con RLS)");
+    for (const f of codigo) if (f !== AC && /\.(tsx?|jsx?|mjs|cjs|sh)$/.test(f) && !f.startsWith("guardianes/") && /tolatino\.acceso/.test(readFileSync(f, "utf8"))) falla(G, f, 0, "«tolatino.acceso» solo lo pone lib/acceso-db.ts (quién pide no se declara a mano)");
+    const ac = sinComent(AC);
+    if (!/set_config\('tolatino\.acceso', \$1, true\) is not null and now\(\) < statement_timestamp\(\) as en_tx/.test(ac) || !/if \(r\.rows\[0\]\?\.en_tx !== true\) throw /.test(ac))
+      falla(G, AC, 0, "ponerAcceso declara con set_config(…, true) (local a la transacción) y se niega fuera de una transacción");
+    if (!/const UUID = \/\^\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}\$\/i;/.test(ac) || !/const ETIQUETA = \/\^\[a-z0-9\]\[a-z0-9_\.-\]\{0,59\}\$\/;/.test(ac) || !/const NEGOCIO = \/\^\[A-Za-z0-9\]\[A-Za-z0-9_\.-\]\{0,79\}\$\/;/.test(ac) || !/throw new Error\("acceso: quién pide no tiene forma"\);/.test(ac))
+      falla(G, AC, 0, "textoAcceso solo declara ids con su forma (uuid, etiqueta, id de negocio; lo mismo que lee la base) y lanza si no");
+    // (6) Toda consulta del código a una activa declara quién pide.
+    const tablaSql = new RegExp(`\\b(from|join|into|update|exists \\(select 1 from)\\s+(${activas.join("|")}|driver_documents_now)\\b`);
+    const ACC = /\b(ponerAcceso|txAcceso)\(/;
+    const bloques = (t) => { const ix = [...t.matchAll(/^(?:export )?(?:async )?function (\w+)|^(?:export )?const (\w+) = (?:async )?(?:\(|function)|^(?:export )?const (\w+) = `/gm)].map((m) => ({ k: m.index, n: m[1] ?? m[2] ?? m[3], sql: !!m[3] })); return ix.map((b, i) => ({ ...b, t: t.slice(b.k, i + 1 < ix.length ? ix[i + 1].k : t.length) })); };
+    const deQuienLlama = new Map();
+    const COD = codigo.filter((f) => /^apps\/web\/.*\.tsx?$/.test(f) && f !== AC);
+    for (const f of COD) {
+      const t = sinComent(f);
+      if (!tablaSql.test(t)) continue;
+      for (const b of bloques(t)) {
+        // Una constante de SQL de módulo: cada uso (en apps/web) va como texto de qAcceso o en un bloque que declara quién pide.
+        if (b.sql) {
+          const lit = /^[^`]*(`[^`]*`)/.exec(b.t);
+          if (!lit || !tablaSql.test(lit[1])) continue;
+          const linea = t.slice(0, b.k).split("\n").length;
+          let usos = 0;
+          for (const f2 of COD) {
+            const t2 = sinComent(f2); if (!new RegExp(`\\b${b.n}\\b`).test(t2)) continue;
+            for (const b2 of bloques(t2)) {
+              if (b2.n === b.n && f2 === f) continue;
+              for (const u of b2.t.matchAll(new RegExp(`\\b${b.n}\\b`, "g"))) {
+                if (/^\s*(import|export)\b|\bimport\s*\{[^}]*$/.test(b2.t.slice(0, u.index).split("\n").pop())) continue;
+                usos++;
+                if (/\bqAcceso\s*(<[^()]*>)?\(\s*\{[^{}]*\}\s*,\s*$/.test(b2.t.slice(Math.max(0, u.index - 200), u.index)) || ACC.test(b2.t)) continue;
+                falla(G, f2, t2.slice(0, b2.k + u.index).split("\n").length, `${b2.n} usa ${b.n} (SQL de una tabla con RLS) sin declarar quién pide (qAcceso, txAcceso o ponerAcceso en su transacción)`);
+              }
+            }
+          }
+          if (!usos) avisos.push(`[${G}] ${f}:${linea} — ${b.n} (SQL de una tabla con RLS) no se usa en apps/web`);
+          continue;
+        }
+        for (const m of b.t.matchAll(/`[^`]*`/g)) {
+          if (!tablaSql.test(m[0])) continue;
+          const linea = t.slice(0, b.k + m.index).split("\n").length, antes = b.t.slice(Math.max(0, m.index - 400), m.index);
+          if (/\bdb\(\)\s*\.query\s*(<[^()]*>)?\(\s*$/.test(antes)) { falla(G, f, linea, `consulta a una tabla con RLS por db() suelto: sin declarar quién pide devuelve CERO filas (qAcceso, o en una transacción con ponerAcceso; lib/acceso-db.ts)`); continue; }
+          if (/\bqAcceso\s*(<[^()]*>)?\(\s*[^`]*,\s*$/.test(antes) || ACC.test(b.t)) continue;
+          if (/\(\s*c\s*:\s*(PoolClient|Q|Cliente)\b/.test(b.t.slice(0, 400))) { deQuienLlama.set(b.n, f); continue; }
+          falla(G, f, linea, `consulta a una tabla con RLS sin declarar quién pide en ${b.n} (qAcceso, txAcceso o ponerAcceso en su transacción)`);
+        }
+      }
+    }
+    for (const [n, f0] of deQuienLlama) {
+      let usos = 0;
+      for (const f of COD) {
+        const t = sinComent(f); if (!new RegExp(`\\b${n}\\(`).test(t)) continue;
+        for (const b of bloques(t)) {
+          if (b.n === n && f === f0) continue;
+          if (!new RegExp(`\\b${n}\\(`).test(b.t)) continue;
+          usos++;
+          if (!ACC.test(b.t) && !deQuienLlama.has(b.n)) falla(G, f, t.slice(0, b.k).split("\n").length, `${b.n} llama ${n}() (toca una tabla con RLS con la transacción de quien llama) sin declarar quién pide (ponerAcceso en esa transacción)`);
+        }
+      }
+      if (!usos) avisos.push(`[${G}] ${f0} — ${n}() toca una tabla con RLS con la transacción de quien llama y nadie la llama`);
+    }
+    // (7) Los caminos del mapa de datos: si el mapa nombra una activa, cada uno declara quién pide.
+    const mapa = existsSync("packages/db/mapa-de-datos.json") ? readFileSync("packages/db/mapa-de-datos.json", "utf8") : "";
+    if (activas.some((t) => mapa.includes(`"${t}"`)))
+      for (const [f, re, n, que] of [
+        ["apps/web/lib/datos/purgar.ts", /await ponerAcceso\(c, \{ sistema: "purga" \}\);/g, 2, "la purga (purgarCuenta y purgarFusionadasDe)"],
+        ["apps/web/lib/datos/fusionar.ts", /await ponerAcceso\(c, \{ sistema: "fusion" \}\);/g, 1, "la fusión"],
+        ["apps/web/lib/datos/exportar.ts", /await ponerAcceso\(t, \{ sistema: "exportar" \}\);/g, 1, "la exportación (armarZip)"],
+        ["apps/web/app/admin/acciones-usuarios.ts", /await ponerAcceso\(c, \{ equipo: s\.id \}\);[^\n]*\n\s*partes = await vistaPrevia\(/g, 1, "«ver como» del Super Admin"],
+      ]) if (!existsSync(f) || (sinComent(f).match(re) ?? []).length < n) falla(G, f, 0, `${que} recorre el mapa de datos, que tiene tablas con RLS: declara quién pide en su transacción (si no, se saltaría esas filas en silencio)`);
   },
 };
 

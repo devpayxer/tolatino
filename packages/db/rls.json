@@ -1,0 +1,35 @@
+{
+  "$fuente": "E5, decisión BM (10 dic): RLS solo en las tablas de datos delicados (documentos y antecedentes del repartidor, mensajes, datos de pago, niños). Diseño: docs/diseno/plan/base-acceso.md §3. Guardián rlsTablasDelicadas.",
+  "politicas": {
+    "persona": "acceso_ve_todo() or user_id = acceso_usuario()",
+    "operacion": "acceso_ve_todo() or la operación es de la persona (operations.user_id) o de su negocio (operations.business_id)",
+    "sistema": "acceso_ve_todo()"
+  },
+  "activas": {
+    "driver_documents": { "clase": "documentos", "politica": "persona", "migracion": "0391", "motivo": "licencia, seguro y registro del repartidor (la foto en privado/docs/, la fecha de vencimiento, el rechazo)" },
+    "driver_background_checks": { "clase": "antecedentes", "politica": "persona", "migracion": "0391", "motivo": "la verificación de antecedentes (FCRA): resultado, decisión, aviso adverso" },
+    "driver_background_consents": { "clase": "antecedentes", "politica": "persona", "migracion": "0391", "motivo": "el consentimiento firmado para la verificación" },
+    "driver_background_events": { "clase": "antecedentes", "politica": "sistema", "migracion": "0391", "motivo": "los eventos del proveedor (informe y resultado): solo el webhook verificado, el barrido y el equipo" },
+    "op_private": { "clase": "ninos", "politica": "operacion", "migracion": "0391", "motivo": "lo cifrado de una operación: datos del niño y la nota de fe (Niños), la nota de salud o del trámite, la dirección de la casa, el destinatario del envío" }
+  },
+  "pendientes": {
+    "dm_messages": { "clase": "mensajes", "tanda": 2, "motivo": "mensajes entre vecinos; tanda 2 (LAUNCH): cada lectura del hilo declara quién pide" },
+    "dm_threads": { "clase": "mensajes", "tanda": 2, "motivo": "los hilos de los mensajes entre vecinos; tanda 2" },
+    "chat_messages": { "clase": "mensajes", "tanda": 2, "motivo": "el chat cliente-negocio; tanda 2" },
+    "chat_threads": { "clase": "mensajes", "tanda": 2, "motivo": "los hilos del chat cliente-negocio; tanda 2" },
+    "delivery_messages": { "clase": "mensajes", "tanda": 2, "motivo": "los mensajes del reparto; tanda 2" },
+    "support_messages": { "clase": "mensajes", "tanda": 2, "motivo": "Soporte; tanda 2" },
+    "compa_messages": { "clase": "mensajes", "tanda": 2, "motivo": "las conversaciones con El Compa; tanda 2" },
+    "admin_messages": { "clase": "mensajes", "tanda": 2, "motivo": "los mensajes del equipo a una persona; tanda 2" },
+    "phone_messages": { "clase": "mensajes", "tanda": 2, "motivo": "el registro de SMS (teléfono cifrado); tanda 2" },
+    "payment_methods": { "clase": "pago", "tanda": 2, "motivo": "tarjetas guardadas (marca, últimos 4); tanda 2, después de E2 (cobros)" },
+    "payments": { "clase": "pago", "tanda": 2, "motivo": "los cobros (tarjeta, huella de la tarjeta); tanda 2, después de E2" },
+    "stripe_accounts": { "clase": "pago", "tanda": 2, "motivo": "la cuenta de cobros del negocio (banco, últimos 4); tanda 2, después de E2" },
+    "driver_stripe_accounts": { "clase": "pago", "tanda": 2, "motivo": "la cuenta de pagos del repartidor; tanda 2, después de E2" },
+    "member_payout_accounts": { "clase": "pago", "tanda": 2, "motivo": "la cuenta de pagos de un miembro del negocio; tanda 2, después de E2" },
+    "user_insurances": { "clase": "pago", "tanda": 2, "motivo": "el seguro médico de la persona (últimos 4 del miembro); tanda 2" }
+  },
+  "fuera": {
+    "driver_background_disclosures": "el texto público del aviso FCRA (versionado): no tiene datos de nadie"
+  }
+}

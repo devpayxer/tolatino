@@ -59,7 +59,7 @@ const casos = [
   ['antecedentesEsperaYTope', 'control: otro texto de ayuda', M84, 'Renovar una aprobada no espera.","en"', 'Renovar una aprobada no tiene espera.","en"', false],
   // ── papelesBarridoAEscala ──
   ['papelesBarridoAEscala', 'siempre los mismos 500', L, '      where x.aviso_dias is null or x.aviso_dias > x.tramo\n', '', true],
-  ['papelesBarridoAEscala', 'sin la marca del tramo', L, "    await db().query(`update driver_documents set aviso_dias = $2 where id = $1::bigint and status in ('approved', 'expired') and (aviso_dias is null or aviso_dias > $2)`, [d.id, d.tramo]);\n", '', true],
+  ['papelesBarridoAEscala', 'sin la marca del tramo', L, "    await qAcceso(BARRIDO, `update driver_documents set aviso_dias = $2 where id = $1::bigint and status in ('approved', 'expired') and (aviso_dias is null or aviso_dias > $2)`, [d.id, d.tramo]);\n", '', true],
   ['papelesBarridoAEscala', 'el barrido sin los avisos', L, '  avisos += await avisosPorVencer(B);\n', '', true],
   // ── cuentaBorradaPapeles ──
   ['cuentaBorradaPapeles', 'cancela la de cualquier cuenta', M84, "  if not exists (select 1 from users u where u.id = k.user_id and u.status = 'deleted') then", '  if false then', true],

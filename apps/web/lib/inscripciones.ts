@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
+import { ponerAcceso } from "./acceso-db";
 import { etiquetaGrupo, fechaCorta, horaInsc, rubroInsc, sumarDiasI, usdI, type Bi, type KindInsc, type RubroInsc } from "./inscripciones-comun";
 import { esCuidado, kindNinosDe, type KindNinos } from "./ninos-comun";
 import { guardarNino, guardarNotaFe, limpiarNino } from "./ninos-privado";
@@ -285,6 +286,8 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     if (g?.mia || b?.mia) await c.query(`update waitlist_entries set status = 'accepted', operation_id = $2::bigint, updated_at = now() where user_id = $1 and status = 'offered' and ${g ? "group_id = $3::bigint" : "band_id = $3::bigint"}`, [userId, op, g?.id ?? b?.id]);
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, 1, $4, $4, 0, '[]'::jsonb)`, [op, s.id, JSON.stringify(s.name), s.cents]);
     // Consejería, capellanía, oración: la nota va cifrada (op_private 'fe') y se borra a los 30 días; nunca en operations.
+    // E5 (BM) · op_private tiene RLS: la escribe la persona que inscribe (su operación), declarada.
+    if ((x.rubro === "fe" && neutro && nota && para !== "hijo") || para === "hijo") await ponerAcceso(c, { usuario: userId });
     if (x.rubro === "fe" && neutro && nota && para !== "hijo") await guardarNotaFe(c, op, nota);
     if (para === "hijo") {
       const r = await guardarNino(c, op, f.nino);

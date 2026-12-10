@@ -11,6 +11,7 @@ import type { PoolClient } from "pg";
 import { auditar, staff, type Accion, type Staff } from "@/lib/admin";
 import { dispositivo } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
+import { ponerAcceso } from "@/lib/acceso-db";
 import { ORDEN_SANCIONES, SANCIONES, type Sancion } from "@/lib/sanciones";
 import { aplicarSancion, avisarSancion, textoSiNoAplica } from "@/lib/apelaciones";
 import type { ResAdm } from "./acciones-colas";
@@ -263,6 +264,7 @@ export async function verComo(id: string, motivo: string): Promise<ResAdm & { pa
   const r = await hacer(id, ["ver"], motivo, async (c, s, u, m) => {
     await auditar(c, { actor: s.id, action: "usuario.ver_como", targetKind: "user", targetId: u.id, city: u.city_id, after: { vista: "solo lectura" }, reason: m });
     const { datosDeCuenta, vistaPrevia } = await import("@/lib/datos/exportar");
+    await ponerAcceso(c, { equipo: s.id }); // E5 · las partes con RLS (papeles del repartidor) las lee el equipo, declarado
     partes = await vistaPrevia(await datosDeCuenta(u.id, c), c);
     return null;
   }, E2("Solo lectura. Quedó en la auditoría.", "Read only. It is in the audit log."), { borrada: true });

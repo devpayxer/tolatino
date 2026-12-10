@@ -2,6 +2,7 @@ import "server-only";
 import { cfgSql, valor } from "./config";
 import { horasTxt } from "./plazo-txt";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
+import { qAcceso } from "./acceso-db";
 import { cobrarOperacion, devolverAlCancelar, soltarRetencion } from "./cobros";
 import { dineroAlNegocio, soltadaO, vistaSoltada, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { cobrarLiquidacion, conEstimado, planLiquidar } from "./estimados";
@@ -161,7 +162,7 @@ export async function vencerCitas(f: { negocio?: string; userId?: string; numero
 /* §3: la nota cifrada de una cita (op_private) se borra a los sp_notas_purga_dias (Configuración) de que la cita termina (terminada, cancelada, vencida o
    no confirmada). Lo hace el barrido de citas; el guardián privacidadSalud vigila que nadie más la toque. */
 async function borrarNotas() {
-  await db().query(
+  await qAcceso({ sistema: "barrido-citas" },
     `update op_private p set note_enc = null, purge_at = now() from operations o
       where o.id = p.operation_id and p.note_enc is not null and o.status in ('done', 'cancelled', 'expired', 'declined')
         and p.reason not in ('nino', 'fe', 'casa') -- 9n-5 · esas tienen su plazo (ninos_purga_dias, vis_purga_dias) y su barrido; aquí, solo lo de Salud, Pro y el destinatario

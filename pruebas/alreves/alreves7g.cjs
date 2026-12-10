@@ -36,7 +36,7 @@ const casos = [
   ['compaSoloSusDatos', C, "where use = 'copilot' and user_id = $1 and closed_at is null\n          and (support_case_id = $2::bigint or help_request_id = $3::bigint)", "where use = 'copilot' and closed_at is null\n          and (support_case_id = $2::bigint or help_request_id = $3::bigint) and $1::uuid is not null"],
   // compaSinDatosSensibles (7g)
   ['compaSinDatosSensibles', CP, '  if (h.k === "enrollment" || h.rub === "salud" || h.rub === "pro") return null;\n', ''],
-  ['compaSinDatosSensibles', CP, "not (o.kind not in ('enrollment') and not (coalesce(o.details->>'rubro', '') in ('salud', 'pro')) and not exists", "not (not (coalesce(o.details->>'rubro', '') in ('salud', 'pro')) and not exists"],
+  ['compaSinDatosSensibles', CP, "not (o.kind not in ('enrollment') and not (coalesce(o.details->>'rubro', '') in ('salud', 'pro')) and not op_tiene_privado(o.id)", "not (not (coalesce(o.details->>'rubro', '') in ('salud', 'pro')) and not op_tiene_privado(o.id)"],
   ['compaSinDatosSensibles', CP, '.replace(TEL, TAPADO).replace(CORREO, TAPADO)', '.replace(CORREO, TAPADO)'],
   ['compaSinDatosSensibles', CP, '  if (await sensible(h.num, h.uid, null)) return null;\n', ''],
   // compaSalidaLimpia (7g): el copiloto verifica con verificarCopiloto (también las reglas) y su sistema es fijo

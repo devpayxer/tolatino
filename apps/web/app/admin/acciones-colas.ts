@@ -1012,7 +1012,7 @@ export async function verNinoCaso(id: string, texto: string): Promise<ResAdm> {
   if (!q) return no(E2("Ese caso ya no está abierto.", "That case is no longer open."));
   // 30 nov (0260) · Ni ver los datos del niño de una queja sobre un negocio suyo (el que cuidaba). Guardián equipoNoActuaSobreSuNegocio.
   if (await esSuNegocio(db(), s.id, q.biz)) return no(E2("Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This case is about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it."));
-  const n = await (await import("@/lib/ninos-privado")).leerNino(q.op, { cola: String(id) });
+  const n = await (await import("@/lib/ninos-privado")).leerNino(q.op, { cola: String(id), equipo: s.id });
   await tx((c) => auditar(c, { actor: s.id, action: "nino.ver", targetKind: "case", targetId: String(id), city: q.city, before: null, after: { datos: n ? "vistos" : "ya borrados" }, reason: m }));
   if (!n) return { ok: true, mensaje: E2(`Los datos de ese niño ya se borraron (${await (await import("@/lib/config")).valor("ninos_purga_dias")} días después de terminar).`, `That child's data was already deleted (${await (await import("@/lib/config")).valor("ninos_purga_dias")} days after it ended).`) };
   return { ok: true, mensaje: `${n.nombre} · ${n.edad != null ? `${n.edad} años` : n.grado ?? "—"}${n.escuela ? ` · escuela: ${n.escuela}` : ""}${n.nota ? ` · nota: «${n.nota}»` : ""}` };

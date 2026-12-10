@@ -47,7 +47,7 @@ export async function contextoVecino(userId: string, lang: Lang): Promise<Contex
         where o.user_id = $1
           and o.kind not in ('enrollment')
           and not (o.kind = 'appointment' and coalesce(o.details->>'rubro', '') in ('salud', 'pro'))
-          and not exists (select 1 from op_private p where p.operation_id = o.id)
+          and not op_tiene_privado(o.id)
         order by o.sent_at desc limit $2`, [userId, n]),
   ]);
   const p = P.rows[0], es = lang === "es";

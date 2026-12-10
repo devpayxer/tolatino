@@ -3,6 +3,7 @@ import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto
 import { abrirImagenSubida, esPdfDeVerdad } from "./formato-imagen";
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
+import { ponerAcceso, qAcceso, type Acceso } from "./acceso-db";
 import { open } from "node:fs/promises";
 import { borrarObjeto, guardarArchivo, guardarObjeto, listarObjetos, mediosListos } from "./medios";
 import { esSuPersona } from "./su-persona";
@@ -87,7 +88,7 @@ export async function guardarDocumento(userId: string, a: { tipo: unknown; vence
   if (!esTipo(a.tipo)) return no("Elige qué documento subes.", "Choose which document you are uploading.");
   if (typeof a.vence !== "string" || !FECHA.test(a.vence) || Number.isNaN(Date.parse(`${a.vence}T00:00:00Z`))) return no("Revisa la fecha de vencimiento.", "Check the expiration date.");
   if (!mediosListos()) return no("Los documentos no se pueden subir en este momento.", "Documents cannot be uploaded right now.");
-  const p = (await db().query<{ on: boolean; n: number }>(
+  const p = (await qAcceso<{ on: boolean; n: number }>({ usuario: userId },
     `select flag_en_ciudad('reparto.independientes', p.city_id) as on,
             (select count(*)::int from driver_documents d where d.user_id = p.user_id and d.created_at > now() - interval '1 hour') as n
        from driver_profiles p where p.user_id = $1::uuid`, [userId])).rows[0];
@@ -126,7 +127,7 @@ export async function guardarDocumento(userId: string, a: { tipo: unknown; vence
   if (foto) await guardarObjeto(clave, foto, mime);
   else await guardarArchivo(clave, a.ruta, mime);
   try {
-    const r = await db().query<{ id: string }>(
+    const r = await qAcceso<{ id: string }>({ usuario: userId },
       `insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on) values ($1::uuid, null, $2, $3, $4, $5, $6::date) returning id::text`,
       [userId, a.tipo, clave, mime, bytes, a.vence]);
     return { ok: true, id: r.rows[0]!.id };
@@ -161,12 +162,15 @@ const firmaDe = (doc: string, quien: string, hasta: number, s: string) => create
 const puedeVer = (doc: { user_id: string; city_id: string }, quien: string, equipo: Staff | null) =>
   doc.user_id === quien || (!!equipo && equipo.id === quien && equipo.puede("dlv", "aprobar") && (!equipo.cities.length || equipo.cities.includes(doc.city_id)));
 
+/* E5 (BM) · Quién pide en la base: el equipo (y después puedeVer exige su permiso y su ciudad) o la persona con su sesión (solo ve sus papeles). */
+const accesoDe = (quien: string, equipo: Staff | null): Acceso => (equipo ? { equipo: equipo.id } : { usuario: quien });
+
 /* Pedir el enlace (la pantalla lo pide al tocar «Ver»): null si no existe, ya se purgó o no le toca (lo mismo para los tres). */
 export async function enlaceDocumento(quien: string, docId: string, equipo: Staff | null = null, ahora = Date.now()): Promise<{ url: string; vence: number } | null> {
   if (!UUID.test(quien) || !ID.test(docId)) return null;
   const s = secretoEnlaces();
   if (!s) return null;
-  const d = (await db().query<{ user_id: string; city_id: string }>(
+  const d = (await qAcceso<{ user_id: string; city_id: string }>(accesoDe(quien, equipo),
     `select user_id::text, city_id from driver_documents where id = $1::bigint and status <> 'purged' and object_key is not null`, [docId])).rows[0];
   if (!d || !puedeVer(d, quien, equipo)) return null;
   const hasta = Math.floor(ahora / 1000) + ENLACE_SEG;
@@ -185,7 +189,7 @@ export async function documentoParaEntregar(docId: string, q: { h: string | null
   if (hasta < Math.floor(ahora / 1000) || hasta > Math.floor(ahora / 1000) + ENLACE_SEG) return NO;
   const a = Buffer.from(q.f, "hex"), b = Buffer.from(firmaDe(docId, quien, hasta, s), "hex");
   if (a.length !== b.length || !timingSafeEqual(a, b)) return NO;
-  const d = (await db().query<{ user_id: string; city_id: string; object_key: string | null; content_type: string }>(
+  const d = (await qAcceso<{ user_id: string; city_id: string; object_key: string | null; content_type: string }>(accesoDe(quien, equipo),
     `select user_id::text, city_id, object_key, content_type from driver_documents where id = $1::bigint and status <> 'purged'`, [docId])).rows[0];
   if (!d?.object_key || !d.object_key.startsWith("privado/docs/") || !puedeVer(d, quien, equipo)) return NO;
   return { ok: true, clave: d.object_key, tipo: d.content_type, ciudad: d.city_id, dueno: d.user_id, delEquipo: d.user_id !== quien };
@@ -205,7 +209,7 @@ export async function revisarDocumento(s: Staff, docId: string, x: { aprobar: bo
   const nota = notaDe(x.nota);
   if (!nota) return no("Escribe tu nota (de 3 a 300 letras): queda en la auditoría.", "Write your note (3 to 300 characters): it stays in the audit log.");
   try {
-    const r = await tx(async (c) => {
+    const r = await tx(async (c) => { await ponerAcceso(c, { equipo: s.id });
       const d = (await c.query<{ user_id: string; city_id: string; kind: TipoDoc; status: string; antes: string }>(
         `select d.user_id::text, d.city_id, d.kind, d.status, p.indep_status as antes from driver_documents d join driver_profiles p on p.user_id = d.user_id
           where d.id = $1::bigint for update of d`, [docId])).rows[0];
@@ -238,7 +242,7 @@ export async function documentosPorRevisar(s: Staff, despues: string | null = nu
   if (!s.puede("dlv", "ver")) return { filas: [], mas: null };
   const [ca, ci] = despues && /^\d{4}-\d\d-\d\dT[\d:.]+Z\|\d{1,18}$/.test(despues) ? despues.split("|") : [null, null];
   const L = Math.max(1, Math.min(100, n));
-  const r = await db().query<DocPorRevisar>(
+  const r = await qAcceso<DocPorRevisar>({ equipo: s.id },
     `select d.id::text, d.user_id::text as persona, p.display_name as nombre, d.kind as tipo, d.expires_on::text as vence, ${ISO("d.created_at")} as subido, d.city_id as ciudad,
             to_char(d.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' || d.id as cursor
        from driver_documents d join driver_profiles p on p.user_id = d.user_id
@@ -265,8 +269,8 @@ export type MisPapeles = {
 /* La pantalla de Cuenta › Documentos (9w-8): una consulta. Lista blanca: nunca la llave del archivo, quién revisó ni ids del proveedor. */
 export async function misPapeles(userId: string): Promise<MisPapeles | null> {
   if (!UUID.test(userId)) return null;
-  const r = (await db().query<{ estado: string; falta: string | null; docs: { id: string; tipo: TipoDoc; estado: string; vence: string; dias: number; rechazo: string | null }[] | null;
-    bgc: { estado: string; renovar: string | null; espera: string | null; dias: number | null } | null }>(
+  const r = (await qAcceso<{ estado: string; falta: string | null; docs: { id: string; tipo: TipoDoc; estado: string; vence: string; dias: number; rechazo: string | null }[] | null;
+    bgc: { estado: string; renovar: string | null; espera: string | null; dias: number | null } | null }>({ usuario: userId },
     `select p.indep_status as estado, driver_papeles_falta(p.user_id) as falta,
             (select json_agg(json_build_object('id', n.id::text, 'tipo', n.kind, 'estado', n.status, 'vence', n.expires_on::text,
                                                'dias', n.expires_on - hoy_en_ciudad(n.city_id), 'rechazo', n.reject_code) order by n.kind) from driver_documents_now n where n.user_id = p.user_id) as docs,
@@ -305,7 +309,7 @@ export async function empezarAlta(userId: string, ciudadId: string, v: VehiculoA
     // Cambiar de vehículo (tipo, marca, modelo, año o placa) invalida el seguro y el registro de ESE vehículo: pasan a «replaced» (como cuando sube uno nuevo; nada se
     // borra) y piden los del vehículo nuevo. La licencia es de la persona y sigue. Mientras no estén aprobados, driver_indep_requisitos no la deja recibir viajes.
     const marca = m(v.marca, 30), modelo = m(v.modelo, 30), placa = motor ? (t(v.placa, 12).toUpperCase() || null) : null;
-    await db().query(
+    await qAcceso({ usuario: userId },
       `update driver_documents set status = 'replaced' where user_id = $1::uuid and kind in ('insurance', 'registration') and status in ('approved', 'pending')
          and exists (select 1 from driver_profiles p where p.user_id = $1::uuid and (p.vehicle_kind, p.vehicle_make, p.vehicle_model, p.vehicle_year, p.vehicle_plate) is distinct from ($2, $3::text, $4::text, $5::int, $6::text))`,
       [userId, v.tipo, marca, modelo, anio, placa]);
@@ -333,7 +337,7 @@ export async function consentirAntecedentes(userId: string, version: unknown): P
   if (!UUID.test(userId)) return no("No encontramos tu perfil de repartidor.", "We could not find your driver profile.");
   if (typeof version !== "string" || !/^[a-z0-9-]{3,40}$/.test(version)) return no("Lee el aviso y da tu consentimiento otra vez.", "Read the disclosure and give your consent again.");
   try {
-    const r = await db().query<{ id: string }>(`insert into driver_background_consents (user_id, city_id, disclosure_version) values ($1::uuid, null, $2) returning id::text`, [userId, version]);
+    const r = await qAcceso<{ id: string }>({ usuario: userId }, `insert into driver_background_consents (user_id, city_id, disclosure_version) values ($1::uuid, null, $2) returning id::text`, [userId, version]);
     return { ok: true, consentimiento: r.rows[0]!.id };
   } catch (e) {
     return { ok: false, msg: /aviso vigente/.test(String((e as Error)?.message)) ? { es: "El aviso cambió. Léelo otra vez.", en: "The disclosure changed. Read it again." } : enPalabras(e) };
@@ -348,7 +352,7 @@ export async function pedirAntecedentes(userId: string, consentimiento: unknown)
   if (P.modoAntecedentes() === "apagado") return no("La verificación todavía no está disponible.", "The background check is not available yet.");
   let id: string;
   try {
-    id = (await db().query<{ id: string }>(
+    id = (await qAcceso<{ id: string }>({ usuario: userId },
       `insert into driver_background_checks (user_id, city_id, consent_id, provider, package) values ($1::uuid, null, $2::bigint, $3, $4) returning id::text`,
       [userId, consentimiento, P.modoAntecedentes(), P.PAQUETE])).rows[0]!.id;
   } catch (e) {
@@ -356,10 +360,10 @@ export async function pedirAntecedentes(userId: string, consentimiento: unknown)
   }
   try {
     const inv = await P.crearInvitacion(`bgc-${id}`);
-    await db().query(`update driver_background_checks set candidate_ref = $2, invitation_ref = $3 where id = $1::bigint and status = 'invited'`, [id, inv.candidato, inv.invitacion]);
+    await qAcceso({ usuario: userId }, `update driver_background_checks set candidate_ref = $2, invitation_ref = $3 where id = $1::bigint and status = 'invited'`, [id, inv.candidato, inv.invitacion]);
     return { ok: true, verificacion: id, url: inv.url };
   } catch {
-    await db().query(`select antecedentes_cancelar($1::bigint)`, [id]).catch(() => undefined);
+    await qAcceso({ usuario: userId }, `select antecedentes_cancelar($1::bigint)`, [id]).catch(() => undefined);
     return no("No pudimos abrir la verificación. Intenta otra vez.", "We could not start the check. Try again.");
   }
 }
@@ -369,7 +373,7 @@ export async function pedirAntecedentes(userId: string, consentimiento: unknown)
 export async function enlaceAntecedentes(userId: string): Promise<{ ok: true; url: string } | No> {
   if (!UUID.test(userId)) return no("No encontramos tu perfil de repartidor.", "We could not find your driver profile.");
   if (P.modoAntecedentes() === "apagado") return no("La verificación todavía no está disponible.", "The background check is not available yet.");
-  const c = (await db().query<{ id: string }>(`select c.id::text from driver_background_checks c where user_id = $1::uuid and status = 'invited' order by c.id desc limit 1`, [userId])).rows[0];
+  const c = (await qAcceso<{ id: string }>({ usuario: userId }, `select c.id::text from driver_background_checks c where user_id = $1::uuid and status = 'invited' order by c.id desc limit 1`, [userId])).rows[0];
   if (!c) return no("No tienes una verificación por completar.", "You have no check waiting to be completed.");
   try { return { ok: true, url: (await P.crearInvitacion(`bgc-${c.id}`)).url }; }
   catch { return no("No pudimos abrir la verificación. Intenta otra vez.", "We could not open the check. Try again."); }
@@ -385,7 +389,7 @@ export async function recibirEvento(cuerpo: string, firma: string | null): Promi
   const e = P.leerEvento(crudo);
   if (!e) return "json";
   const prov = P.modoAntecedentes();
-  const r = await tx(async (c) => {
+  const r = await tx(async (c) => { await ponerAcceso(c, { sistema: "antecedentes-webhook" });
     if ((await c.query(`select 1 from driver_background_events where provider = $1 and event_id = $2`, [prov, e.id])).rowCount) return { r: "repetido" as const };
     const k = (await c.query<{ id: string; city_id: string; user_id: string; antes: string }>(
       `select k.id::text, k.city_id, k.user_id::text, p.indep_status as antes from driver_background_checks k join driver_profiles p on p.user_id = k.user_id
@@ -417,11 +421,11 @@ export async function decidirAntecedentes(s: Staff, checkId: string, decision: u
   if (!ID.test(checkId) || (decision !== "approve" && decision !== "adverse" && decision !== "adverse_final")) return no("Esa verificación ya no está.", "That check is no longer there.");
   const m = notaDe(nota);
   if (!m) return no("Escribe tu nota (de 3 a 300 letras): queda en la auditoría.", "Write your note (3 to 300 characters): it stays in the audit log.");
-  const k = (await db().query<{ user_id: string; city_id: string }>(`select user_id::text, city_id from driver_background_checks where id = $1::bigint`, [checkId])).rows[0];
+  const k = (await qAcceso<{ user_id: string; city_id: string }>({ equipo: s.id }, `select user_id::text, city_id from driver_background_checks where id = $1::bigint`, [checkId])).rows[0];
   if (!k || (s.cities.length && !s.cities.includes(k.city_id))) return no("Esa verificación ya no está.", "That check is no longer there.");
   if (await esSuPersona(db(), s.id, k.user_id)) return no("Esa verificación es tuya, o de una cuenta que se juntó con la tuya: la decide otra persona del equipo.", "That check is yours, or from an account merged with yours: another team member decides it.");
   try {
-    const r = await tx(async (c) => {
+    const r = await tx(async (c) => { await ponerAcceso(c, { equipo: s.id });
       const v = (await c.query<{ status: string; report_ref: string | null; disputa: boolean; cerrada: boolean; espera: boolean }>(
         `select status, report_ref, disputed_at is not null as disputa, dispute_closed_at is not null as cerrada, coalesce(adverse_wait_until <= now(), false) as espera
            from driver_background_checks where id = $1::bigint for update`, [checkId])).rows[0];
@@ -474,13 +478,13 @@ export async function retirarAntecedentes(s: Staff, checkId: string, motivo: unk
   if (!ID.test(String(checkId))) return no("Esa verificación ya no está.", "That check is no longer there.");
   const m = typeof motivo === "string" ? motivo.replace(/\s+/g, " ").trim() : "";
   if (m.length < 3 || m.length > 300) return no("Escribe por qué se retira (de 3 a 300 letras).", "Write why it is withdrawn (3 to 300 characters).");
-  const k = (await db().query<{ user_id: string; city_id: string; status: string }>(
+  const k = (await qAcceso<{ user_id: string; city_id: string; status: string }>({ equipo: s.id },
     `select user_id::text, city_id, status from driver_background_checks where id = $1::bigint`, [checkId])).rows[0];
   if (!k || (s.cities.length && !s.cities.includes(k.city_id))) return no("Esa verificación ya no está.", "That check is no longer there.");
   if (await esSuPersona(db(), s.id, k.user_id)) return no("Esa verificación es tuya, o de una cuenta que se juntó con la tuya: la retira otra persona del equipo.", "That check is yours, or from an account merged with yours: another team member withdraws it.");
   if (!RETIRABLE[k.status]) return no("Esa verificación ya terminó: no hay nada que retirar.", "That check has already ended: there is nothing to withdraw.");
   try {
-    const r = await tx(async (c) => {
+    const r = await tx(async (c) => { await ponerAcceso(c, { equipo: s.id });
       const v = (await c.query<{ status: string; invitation_ref: string | null; report_ref: string | null }>(
         `select status, invitation_ref, report_ref from driver_background_checks where id = $1::bigint for update`, [checkId])).rows[0];
       const antes = v ? RETIRABLE[v.status] : undefined;
@@ -506,8 +510,8 @@ export async function retirarAntecedentes(s: Staff, checkId: string, motivo: unk
 export async function antecedentesDe(s: Staff, userId: string): Promise<{ id: string; estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null;
   disputa: string | null; disputaCerrada: string | null; revisado: string | null } | null> {
   if (!s.puede("conf", "ver") || !UUID.test(userId)) return null;
-  const r = (await db().query<{ id: string; estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null;
-    disputa: string | null; disputaCerrada: string | null; revisado: string | null; city_id: string }>(
+  const r = (await qAcceso<{ id: string; estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null;
+    disputa: string | null; disputaCerrada: string | null; revisado: string | null; city_id: string }>({ equipo: s.id },
     `select id::text, status as estado, result as resultado, ${ISO("pre_adverse_at")} as previo, ${ISO("adverse_wait_until")} as espera, ${ISO("final_adverse_at")} as final, renew_due::text as renovar,
             ${ISO("disputed_at")} as disputa, ${ISO("dispute_closed_at")} as "disputaCerrada", revised_result as revisado, city_id
        from driver_background_checks where user_id = $1::uuid order by driver_background_checks.id desc limit 1`, [userId])).rows[0];
@@ -521,7 +525,7 @@ export async function antecedentesDe(s: Staff, userId: string): Promise<{ id: st
    camino que un webhook de verdad. `resultado` lo elige quien prueba. */
 export async function simCompletarAntecedentes(userId: string, invitacion: string, resultado: "clear" | "consider"): Promise<boolean> {
   if (P.modoAntecedentes() !== "simulador" || !UUID.test(userId) || !/^inv_sim_[a-f0-9]{24}$/.test(invitacion)) return false;
-  const k = (await db().query<{ candidate_ref: string }>(
+  const k = (await qAcceso<{ candidate_ref: string }>({ usuario: userId },
     `select candidate_ref from driver_background_checks where provider = 'simulador' and invitation_ref = $1 and user_id = $2::uuid and status = 'invited'`, [invitacion, userId])).rows[0];
   if (!k) return false;
   const evs = P.eventosSimulados({ invitacion, candidato: k.candidate_ref, resultado });
@@ -547,12 +551,15 @@ const TRAMO_SQL = `case when d.status = 'expired' or d.expires_on < hoy_en_ciuda
 export const HUERFANO_MARGEN_MS = 60 * 60_000;
 const ARCHIVO_DOC = /^privado\/docs\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|pdf)$/;
 const VIVA = new Set(["invited", "pending", "consider", "adverse_pending"]);
+/* E5 (BM) · El barrido ve todos los papeles (RLS: sistema). Sin declararlo no vería ninguno: ni los que vencen, ni las filas de los archivos (los
+   huérfanos se borrarían todos). */
+const BARRIDO: Acceso = { sistema: "barrido-papeles" };
 
 /* Los avisos «por vencer» del barrido (aparte: solo avisa y marca su tramo, sin auditoría). Lo aprobado que vence en 30 días o menos (y lo que venció hoy), de
    quien sigue en el alta o activo, que todavía no tiene el aviso de su tramo (aviso_dias). */
 async function avisosPorVencer(B: InstanceType<(typeof import("./barrido-uno"))["Fallos"]>): Promise<number> {
   // Los avisos: lo aprobado que vence en 30 días o menos (y lo que venció hoy), de quien sigue en el alta o activo, que todavía no tiene el aviso de su tramo.
-  const vencen = (await db().query<{ id: string; user_id: string; kind: TipoDoc; vence: string; tramo: number }>(
+  const vencen = (await qAcceso<{ id: string; user_id: string; kind: TipoDoc; vence: string; tramo: number }>(BARRIDO,
     `select x.id::text, x.user_id::text, x.kind, x.expires_on::text as vence, x.tramo from (
        select d.id, d.user_id, d.kind, d.expires_on, d.aviso_dias, ${TRAMO_SQL} as tramo
          from driver_documents d join driver_profiles p on p.user_id = d.user_id join users u on u.id = d.user_id
@@ -565,7 +572,7 @@ async function avisosPorVencer(B: InstanceType<(typeof import("./barrido-uno"))[
     if (d.tramo === 0) await avisarA(d.user_id, "drv_doc_vencido", { doc: NOMBRE_DOC[d.kind] }, `doc-vencido:${d.id}`);
     else { const f = fechaBi(d.vence); await avisarA(d.user_id, "drv_doc_vence", { doc: NOMBRE_DOC[d.kind], fecha: f.es, fecha_en: f.en }, `doc-vence:${d.id}:${d.tramo}`); }
     // La marca, después del aviso (si se cae en medio, la llave «unaVez» del aviso evita el doble).
-    await db().query(`update driver_documents set aviso_dias = $2 where id = $1::bigint and status in ('approved', 'expired') and (aviso_dias is null or aviso_dias > $2)`, [d.id, d.tramo]);
+    await qAcceso(BARRIDO, `update driver_documents set aviso_dias = $2 where id = $1::bigint and status in ('approved', 'expired') and (aviso_dias is null or aviso_dias > $2)`, [d.id, d.tramo]);
     n++;
   });
   return n;
@@ -615,11 +622,11 @@ export async function barrerPapeles(): Promise<{ vencidos: number; avisos: numbe
   avisos += await avisosRenovacion(B);
   // Paso 2 de la decisión adversa: el aviso final (lo manda el proveedor), y después la base (que vuelve a exigir la espera). Con una disputa, nunca el
   // barrido: lo decide una persona de Confianza (decidirAntecedentes, «adverse_final»). Con la fila bloqueada (la carta, una vez).
-  const due = (await db().query<{ id: string; report_ref: string | null; user_id: string; city_id: string }>(
+  const due = (await qAcceso<{ id: string; report_ref: string | null; user_id: string; city_id: string }>(BARRIDO,
     `select k.id::text, k.report_ref, k.user_id::text, k.city_id from driver_background_checks k
       where k.status = 'adverse_pending' and k.adverse_wait_until <= now() and k.disputed_at is null order by k.adverse_wait_until, k.id limit 50`)).rows;
   await B.cada(due, (k) => k.id, async (k) => {
-    const hecho = await tx(async (c) => {
+    const hecho = await tx(async (c) => { await ponerAcceso(c, BARRIDO);
       const f = (await c.query<{ report_ref: string | null; toca: boolean }>(
         `select report_ref, status = 'adverse_pending' and adverse_wait_until <= now() and disputed_at is null as toca from driver_background_checks where id = $1::bigint for update skip locked`, [k.id])).rows[0];
       if (!f?.toca) return false;
@@ -634,11 +641,11 @@ export async function barrerPapeles(): Promise<{ vencidos: number; avisos: numbe
   // 5 dic (9w-12d; revisión de 9w-5) · La cuenta borrada (la purga de los 30 días la dejó «deleted») con su verificación viva: con la fila bloqueada, lo
   // que sigue abierto en el proveedor se cancela allá (llave cuenta-<verificación>) y después aquí (antecedentes_cuenta_borrada, que solo cancela la de
   // una cuenta borrada), con su renglón de auditoría. Sus papeles pendientes salen de la cola en la purga de abajo.
-  const borradas = (await db().query<{ id: string }>(
+  const borradas = (await qAcceso<{ id: string }>(BARRIDO,
     `select k.id::text from driver_background_checks k join users u on u.id = k.user_id
       where u.status = 'deleted' and k.status in ('invited', 'pending', 'consider', 'adverse_pending') order by k.id limit 50`)).rows;
   await B.cada(borradas, (k) => `cuenta ${k.id}`, async (k) => {
-    const hecho = await tx(async (c) => {
+    const hecho = await tx(async (c) => { await ponerAcceso(c, BARRIDO);
       const f = (await c.query<{ status: string; invitation_ref: string | null; report_ref: string | null; user_id: string; city_id: string }>(
         `select status, invitation_ref, report_ref, user_id::text, city_id from driver_background_checks where id = $1::bigint for update skip locked`, [k.id])).rows[0];
       if (!f || !VIVA.has(f.status)) return false;
@@ -654,7 +661,7 @@ export async function barrerPapeles(): Promise<{ vencidos: number; avisos: numbe
   // La purga: el archivo de lo que ya no vale (reemplazado, rechazado, vencido) pasado el plazo, lo de las cuentas borradas pasado el plazo y, sin esperar,
   // lo PENDIENTE de una cuenta borrada (sale de la cola del equipo: nadie revisa los papeles de una cuenta que ya no está); la fila queda «purged».
   if (mediosListos()) {
-    await U.porTandas(B, 200, async (vistos) => (await db().query<{ id: string; object_key: string }>(
+    await U.porTandas(B, 200, async (vistos) => (await qAcceso<{ id: string; object_key: string }>(BARRIDO,
       `(select d.id::text, d.object_key from driver_documents d
          where d.status in ('rejected', 'expired', 'replaced') and d.updated_at < now() - make_interval(days => coalesce(cfg_int('docs_rep_retener_dias'), 90))
            and not (d.id = any($1::bigint[])) order by d.updated_at, d.id limit 200)
@@ -667,7 +674,7 @@ export async function barrerPapeles(): Promise<{ vencidos: number; avisos: numbe
          where d.status = 'pending' and u.status = 'deleted' and not (d.id = any($1::bigint[])) order by d.id limit 200)`, [vistos])).rows, (d) => d.id, async (d) => {
       // borde: privado — los papeles del repartidor viven en privado/docs/.
       await borrarObjeto(d.object_key);
-      await tx(async (c) => {
+      await tx(async (c) => { await ponerAcceso(c, BARRIDO);
         const x = await c.query<{ user_id: string; city_id: string }>(`update driver_documents set status = 'purged' where id = $1::bigint and status <> 'purged' returning user_id::text, city_id`, [d.id]);
         const f = x.rows[0];
         if (f) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('system', null, 'repartidor.documento.purgar', 'user', $1, $2, $3)`,
@@ -697,7 +704,7 @@ export async function huerfanosDeDocumentos(B: { uno: <R>(id: string, f: () => P
   if (!m?.toca) return 0;
   const L = await listarObjetos({ prefijo: "privado/docs/", despuesDe: m.ultimo, max: 500 });
   const viejos = L.objetos.filter((o) => ARCHIVO_DOC.test(o.clave) && ahora - o.fecha.getTime() > HUERFANO_MARGEN_MS);
-  const conFila = new Set(viejos.length ? (await db().query<{ k: string }>(`select object_key as k from driver_documents where object_key = any($1::text[])`, [viejos.map((o) => o.clave)])).rows.map((r) => r.k) : []);
+  const conFila = new Set(viejos.length ? (await qAcceso<{ k: string }>(BARRIDO, `select object_key as k from driver_documents where object_key = any($1::text[])`, [viejos.map((o) => o.clave)])).rows.map((r) => r.k) : []);
   let n = 0;
   for (const o of viejos) {
     if (conFila.has(o.clave)) continue;

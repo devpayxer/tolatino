@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PoolClient } from "pg";
 import { db, tx } from "../db";
+import { ponerAcceso } from "../acceso-db";
 import { celda } from "../csv";
 import { zipPorPartes } from "../pases/zip";
 import { banderasDeNotas, columnaInterna, columnaSale, columnasDePersona, ident, mapa, notaSale, NUNCA_SE_EXPORTA } from "./mapa";
@@ -270,7 +271,8 @@ export async function armarZip(consultas: Consulta[], negocio: boolean, c?: Pool
     return { zip: z.cerrar(), secciones };
   };
   if (c) return hacer(c);
-  return tx(async (t) => { await t.query("set transaction isolation level repeatable read, read only"); return hacer(t); });
+  // E5 · El archivo lleva también lo de las tablas con RLS (papeles y antecedentes del repartidor): el armado declara quién lee.
+  return tx(async (t) => { await t.query("set transaction isolation level repeatable read, read only"); await ponerAcceso(t, { sistema: "exportar" }); return hacer(t); });
 }
 
 /* ── Pedir el archivo (la persona o el dueño del negocio) ── */

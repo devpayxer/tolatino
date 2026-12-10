@@ -61,7 +61,7 @@ const DECISION: Record<string, string> = { ok: "aceptó", alt: "propuso otra sol
 /* ¿La operación es de las que El Compa nunca lee? (Salud, Profesionales, inscripciones de Niños o con datos privados.) Lo dice la base. */
 async function sensible(numero: string, userId: string | null, negocio: string | null): Promise<boolean> {
   const r = (await db().query<{ s: boolean }>(
-    `select not (o.kind not in ('enrollment') and not (coalesce(o.details->>'rubro', '') in ('salud', 'pro')) and not exists (select 1 from op_private p where p.operation_id = o.id)) as s
+    `select not (o.kind not in ('enrollment') and not (coalesce(o.details->>'rubro', '') in ('salud', 'pro')) and not op_tiene_privado(o.id)) as s
        from operations o where o.number = $1 and (o.user_id = $2::uuid or ($3::text is not null and o.business_id = $3)) limit 1`, [numero, userId, negocio])).rows[0];
   return r?.s !== false;   // si no se encuentra, como sensible (no se lee)
 }

@@ -4,6 +4,7 @@ import { descifrar } from "./cifrado";
 import { soloLectura } from "./vista-equipo";
 import { cobrarOperacion, comision, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { db, tx } from "./db";
+import { qAcceso, type Acceso } from "./acceso-db";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import type { Bi } from "./transporte-comun";
@@ -44,8 +45,9 @@ async function avisar(numero: string, quien: "cliente" | "negocio", tpl: string,
 }
 
 /* ── Lo privado: el destinatario (descifrado) y las fotos de la mudanza. Solo para el cliente dueño y su negocio. ── */
-export async function destinatarioDe(opId: string): Promise<Destino | null> {
-  const r = (await db().query<{ e: Buffer | null }>(`select note_enc as e from op_private where operation_id = $1::bigint and reason = 'destinatario'`, [opId])).rows[0];
+export async function destinatarioDe(opId: string, quien: Acceso): Promise<Destino | null> {
+  // E5 · op_private tiene RLS: quien pide (el cliente o su negocio) va con la consulta (lib/acceso-db.ts).
+  const r = (await qAcceso<{ e: Buffer | null }>(quien, `select note_enc as e from op_private where operation_id = $1::bigint and reason = 'destinatario'`, [opId])).rows[0];
   const t = soloLectura() ? null : descifrar(r?.e ?? null); // 9n-23 · el destinatario cifrado no se abre en la vista del equipo
   try { return t ? (JSON.parse(t) as Destino) : null; } catch { return null; }
 }
