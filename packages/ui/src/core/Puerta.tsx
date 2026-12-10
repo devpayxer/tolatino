@@ -98,9 +98,11 @@ export type VisorP = {
   estado: "listo" | "poca_luz" | "sin_permiso"; ayuda: string; t?: string; s?: string; cta?: string; cta2?: string; onCta?: () => void; onCta2?: () => void;
   /* La pastilla sobre la cámara: poca luz, escaneando salidas, sin conexión. */
   pastilla?: { l: string; tono: "pro" | "danger" | "signal"; icon: string };
+  /* La cámara de verdad (el video de la app): ocupa todo el visor y reemplaza al boleto de ejemplo; la retícula, la pastilla y la ayuda van encima. */
+  fondo?: ReactNode;
 };
 /* 2 · La cámara. En la app real el fondo es el video (Escaner.tsx); aquí, un boleto de ejemplo delante. */
-export function Visor({ estado, ayuda, t, s, cta, cta2, onCta, onCta2, pastilla }: VisorP) {
+export function Visor({ estado, ayuda, t, s, cta, cta2, onCta, onCta2, pastilla, fondo }: VisorP) {
   const col = estado === "poca_luz" ? "var(--tl-pro)" : "var(--tl-signal)";
   const esquina = (pos: CSSProperties, bordes: CSSProperties): ReactNode => <span aria-hidden style={{ position: "absolute", width: 44, height: 44, ...pos, ...bordes }} />;
   const L = `5px solid ${col}`;
@@ -111,13 +113,14 @@ export function Visor({ estado, ayuda, t, s, cta, cta2, onCta, onCta2, pastilla 
           <span style={{ width: 64, height: 64, borderRadius: 999, background: "var(--tl-danger)", display: "grid", placeItems: "center" }}><Icon name="warning" size={32} color="var(--tl-white)" strokeWidth={2.4} /></span>
           <span style={{ font: "800 var(--size-h2)/1.2 Sora,sans-serif", letterSpacing: "-.02em" }}>{t}</span>
           <span style={{ font: "500 14.5px/1.5 Manrope,sans-serif", color: "var(--tl-dark-text-2)" }}>{s}</span>
-          <div style={{ display: "flex", alignSelf: "stretch" }}><Button variant="secondary" size="lg" block icon="right" onClick={onCta} style={{ ...GRANDE, height: 58, border: "none" }}>{cta}</Button></div>
-          <div style={{ display: "flex", alignSelf: "stretch" }}><Button variant="ghost" size="lg" block icon="search" onClick={onCta2} style={{ ...GRANDE, height: 56, color: "var(--tl-white)", border: "2px solid var(--tl-dark-line)" }}>{cta2}</Button></div>
+          {cta ? <div style={{ display: "flex", alignSelf: "stretch" }}><Button variant="secondary" size="lg" block icon="right" onClick={onCta} style={{ ...GRANDE, height: 58, border: "none" }}>{cta}</Button></div> : null}
+          {cta2 ? <div style={{ display: "flex", alignSelf: "stretch" }}><Button variant="ghost" size="lg" block icon="search" onClick={onCta2} style={{ ...GRANDE, height: 56, color: "var(--tl-white)", border: "2px solid var(--tl-dark-line)" }}>{cta2}</Button></div> : null}
         </div>
       ) : (
         <>
+          {fondo ? <span style={{ position: "absolute", inset: 0, display: "block" }}>{fondo}</span> : null}
           <div style={{ position: "relative", width: "min(70%, 264px)", aspectRatio: "1 / 1", display: "grid", placeItems: "center" }}>
-            <span style={{ padding: 10, borderRadius: 14, background: "var(--tl-white)", opacity: estado === "poca_luz" ? 0.16 : 0.92, lineHeight: 0, transform: "rotate(-3deg)" }}><QrCode matrix={QR_EJ} size={168} /></span>
+            {fondo ? null : <span style={{ padding: 10, borderRadius: 14, background: "var(--tl-white)", opacity: estado === "poca_luz" ? 0.16 : 0.92, lineHeight: 0, transform: "rotate(-3deg)" }}><QrCode matrix={QR_EJ} size={168} /></span>}
             {esquina({ top: 0, left: 0 }, { borderTop: L, borderLeft: L, borderTopLeftRadius: 18 })}
             {esquina({ top: 0, right: 0 }, { borderTop: L, borderRight: L, borderTopRightRadius: 18 })}
             {esquina({ bottom: 0, left: 0 }, { borderBottom: L, borderLeft: L, borderBottomLeftRadius: 18 })}
@@ -126,7 +129,7 @@ export function Visor({ estado, ayuda, t, s, cta, cta2, onCta, onCta2, pastilla 
           {pastilla ? <span style={{ position: "absolute", top: 14, left: 14, right: 14, display: "flex", justifyContent: "center" }}>
             <span style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 14px", borderRadius: 12, background: `var(--tl-${pastilla.tono})`, color: pastilla.tono === "danger" ? "var(--tl-white)" : "var(--tl-ink)", font: "800 var(--size-body)/1.25 Manrope,sans-serif" }}>
               <Icon name={pastilla.icon} size={17} color={pastilla.tono === "danger" ? "var(--tl-white)" : "var(--tl-ink)"} />{pastilla.l}</span></span> : null}
-          <span style={{ position: "absolute", left: 16, right: 16, bottom: 14, textAlign: "center", font: "700 var(--size-ui-xl)/1.35 Manrope,sans-serif", color: "var(--tl-dark-text-2)" }}>{ayuda}</span>
+          <span style={{ position: "absolute", left: 16, right: 16, bottom: 14, textAlign: "center", font: "700 var(--size-ui-xl)/1.35 Manrope,sans-serif", color: fondo ? "var(--tl-white)" : "var(--tl-dark-text-2)", textShadow: fondo ? "0 1px 6px rgba(0,0,0,.75)" : undefined }}>{ayuda}</span>
         </>)}
     </div>);
 }

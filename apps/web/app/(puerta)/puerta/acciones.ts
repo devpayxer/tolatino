@@ -3,6 +3,7 @@ import { dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { abrirPuerta, accesoPuerta, buscar, cerrarPuerta, darMesa, incidencia, listaNoche, type CtxPuerta } from "@/lib/puerta";
 import { aceptarPortero, salirPortero } from "@/lib/puerta-equipo";
+import { llegadaMesa } from "@/lib/puerta-flujo";
 
 /* To'Latino Puerta: cada acción la hace la persona con SU cuenta (§6 #11) y, si toca una puerta, con acceso a ESA puerta en ESE momento
    (accesoPuerta → puerta_acceso de la base: portero activo con ese evento o miembro con «evt», dentro de la ventana del día). Nada aquí
@@ -53,4 +54,11 @@ export async function puertaCerrar(sesion: string): Promise<R> {
   const c = await puerta(sesion);
   if (!c) return CERRADA;
   return cerrarPuerta(c);
+}
+/* El veredicto de un boleto de mesa → «Marcar llegada de la mesa»: la base decide con la sesión viva de esta puerta (lib/puerta-flujo.ts). */
+export async function puertaLlegadaMesa(sesion: string, boleto: string, numero: number | null): Promise<R> {
+  const c = await puerta(sesion);
+  if (!c) return CERRADA;
+  const r = await llegadaMesa({ puerta: c }, String(boleto ?? ""), numero == null ? null : Number(numero));
+  return r.ok ? { ok: true, numero: r.numero } : r;
 }

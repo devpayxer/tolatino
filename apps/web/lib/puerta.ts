@@ -149,11 +149,27 @@ async function vista(ctx: CtxPuerta, sc: { id: string; result: Resultado; ticket
   const base = RESULTADO[sc.result];
   // Ámbar: entró, pero el boleto se recibió de otra persona (revisa que el QR sea el de su teléfono).
   const tono = sc.result === "valid" && b?.transferido ? "warn" : base.tono;
+  // La pantalla de la puerta dice QUIÉN lo escaneó (nombre + inicial) y hace cuántos minutos: el último escaneo aceptado de ese boleto, en esta fecha.
+  let ya: VistaEscaneo["ya"] = null;
+  if (sc.result === "already_used" && b?.puertaU) {
+    const q = sc.ticket_id ? (await db().query<{ fn: string | null; ln: string | null; hace: number | null }>(
+      `select u.first_name as fn, u.last_name as ln, floor(extract(epoch from now() - s.at_eff) / 60)::int as hace
+         from ticket_scans_ef s join users u on u.id = s.user_id
+        where s.ticket_id = $1::bigint and s.event_date_id = $2::bigint and s.direction = 'in' and s.resolution = 'accepted' and s.result in ('valid', 'manual')
+        order by s.at_eff desc, s.id desc limit 1`, [sc.ticket_id, ctx.fecha])).rows[0] : undefined;
+    ya = { puerta: b.puertaU, hora: hora12(b.ultima), quien: q ? nombreCorto(q.fn, q.ln) : null, hace: q?.hace ?? null };
+  }
+  // Un boleto de mesa que entra: lo que hay que entregarle (nombre y cuántos); lo marca la puerta con «Marcar llegada de la mesa».
+  const entregas = b?.mesa && sc.ticket_id && sc.direction === "in" && (sc.result === "valid" || sc.result === "manual")
+    ? (await db().query<{ nombre: Bi; de: number }>(
+      `select h.name as nombre, puerta_entrega_esperada(h.id, $1::bigint) as de from event_handout_types h
+        where h.event_id = $2::bigint and h.status = 'active' and puerta_entrega_esperada(h.id, $1::bigint) > 0 order by h.sort, h.id`, [sc.ticket_id, ctx.evento])).rows.map((x) => ({ nombre: bi(x.nombre, es), de: x.de }))
+    : [];
   return {
     id: sc.id, res: sc.result, tono, dir: sc.direction, k: sc.admits_n, de: b?.admits ?? 0, entraron: b?.entraron ?? 0,
     nombre: b?.nombre ?? null, tipo: b ? (b.comp ? (es ? "Cortesía" : "Comp") : bi(b.tipo ?? b.mesa, es)) : null, code: b?.code ?? null, cortesia: !!b?.comp, transferido: !!b?.transferido,
     mesa: b?.mesa ? { zona: bi(b.mesa, es), numero: b.numero } : null, edad: ctx.edad, pideId: ctx.pideId,
-    ya: sc.result === "already_used" && b?.puertaU ? { puerta: b.puertaU, hora: hora12(b.ultima) } : null,
+    ya, tid: sc.ticket_id, entregas,
     vale: sc.result === "wrong_day" && b ? b.dias.map((d) => diaCorto(d, es)).join(" · ") : null, reentrada: ctx.reentrada,
   };
 }

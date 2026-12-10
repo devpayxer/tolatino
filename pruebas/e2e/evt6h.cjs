@@ -178,8 +178,8 @@ const crudo = (p) => p.evaluate(() => new Promise((ok) => {
     ok(/VÁLIDO/.test(r) && r.includes(NOM1) && r.includes('SIN CONEXIÓN'), `Dora escanea un pase sin señal → VÁLIDO (${NOM1}) · «SIN CONEXIÓN · lo decidió este teléfono»`);
     ok(await contiene(a1, '1 POR SUBIR'), 'arriba: «1 POR SUBIR»');
     await a1.screenshot({ path: OUT + 'e6h-puerta-sinconexion-valido-390.png' });
-    const t0 = performance.now(); r = await escanear(a1, qrDe(T.a)); const ms = Math.round(performance.now() - t0);
-    ok(/YA ENTRÓ/.test(r) && r.includes('Ya entró por Principal'), `el mismo QR otra vez en ese teléfono → YA ENTRÓ por Principal (lo sabe por su propia cola; ${ms} ms con la cámara)`);
+    await new Promise((z) => setTimeout(z, 4500)); /* el lector no manda el mismo QR dos veces en 3.5 s: se espera a que pase */ const t0 = performance.now(); r = await escanear(a1, qrDe(T.a)); const ms = Math.round(performance.now() - t0);
+    ok(/YA ENTRÓ/.test(r) && r.includes('Entró por Puerta Principal'), `el mismo QR otra vez en ese teléfono → YA ENTRÓ por Principal (lo sabe por su propia cola; ${ms} ms con la cámara)`);
     const QA = qrDe(T.a);
     ok(/QR NO VÁLIDO/.test(await escanear(a1, QA.replace(`.${T.a}.`, `.${Number(T.a) + 1}.`))), 'QR alterado → QR NO VÁLIDO (firma Ed25519 verificada en el teléfono)');
     ok(/QR NO VÁLIDO/.test(await escanear(a1, firmar(T.b, ANCLA, 1, 1, otraLlave))), 'QR firmado con la llave de otro entorno → QR NO VÁLIDO');

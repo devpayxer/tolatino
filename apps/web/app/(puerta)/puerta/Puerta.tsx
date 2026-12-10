@@ -280,6 +280,21 @@ export function Puerta({ es, t, f, ctx, r0, lista, aforo, mesas, incid, equipo, 
   const tabs = [...(ctx.entry !== "rsvp" ? [{ id: "escanear", label: libre ? E2("CONTAR", "COUNT") : E2("ESCANEAR", "SCAN"), icon: libre ? "plus" : "grid" }] : []), { id: "buscar", label: E2("BUSCAR", "SEARCH"), icon: "search" },
     { id: "lista", label: E2("LISTA", "LIST"), icon: "users" }, { id: "aforo", label: E2("AFORO", "CAPACITY"), icon: "building" }, { id: "mas", label: E2("MÁS", "MORE"), icon: "more" }];
   const activa = ["mesas", "incid", "equipo", "cierre", "noche"].includes(t) ? (t === "noche" ? "lista" : "mas") : t;
+  const nav = (
+    <div style={{ position: "fixed", insetInline: 0, bottom: 0, zIndex: 40 }}>
+      <BottomNav items={tabs} active={activa} onChange={(id: string) => { setManual(null); setErr(""); ir(`?t=${id}`); }} homeIndicator={false} translucent={false} />
+    </div>);
+  // «Reportar» / «Avisar al organizador» desde un veredicto rojo: la incidencia de ese tipo, con el código del boleto ya puesto.
+  const reportar = (kind: "duplicado" | "devolucion" | "otro", code: string | null) => { setInc({ k: kind, nota: "", code: code ?? "" }); ir("?t=incid"); };
+  const u0 = ultimos?.[0];
+  const ultimo0 = u0 ? { t: `${u0.nombre} · ${u0.dir === "out" && u0.res === "valid" ? E2("SALIÓ", "OUT") : es ? RESULTADO[u0.res].t.es : RESULTADO[u0.res].t.en}`, s: u0.hora, tono: u0.dir === "out" && u0.res === "valid" ? ("warn" as const) : RESULTADO[u0.res].tono } : null;
+  // Escanear: pantalla completa, oscura y sin desplazar (las pantallas aprobadas 06 a 21 de /diseno-puerta); la barra de abajo sigue siendo la de la puerta.
+  if (escanea && !libre) return (
+    <>
+      <Escanear sesion={ctx.sesion} es={es} reentrada={ctx.reentrada} libre={false} puerta={ctx.puerta} tz={ctx.tz} cierre={ctx.cierre} onCerrada={cerrada} onBuscar={() => ir("?t=buscar")} onReportar={reportar} local={sc}
+        marco={{ evento: bi(ctx.titulo), edad: ctx.edad, pideId: ctx.pideId, r, estado: <EstadoPuerta x={sc} es={es} />, ultimo0 }} />
+      {nav}
+    </>);
   const kp = [kpiOscuro(E2("ADENTRO", "INSIDE"), String(r.adentro), r.aforo ? E2(`de ${r.aforo}`, `of ${r.aforo}`) : E2("sin límite", "no limit"), r.lleno ? "bad" : r.alerta ? "warn" : undefined),
     kpiOscuro(E2("FALTAN", "TO COME"), String(r.faltan), E2(`de ${r.esperados}`, `of ${r.esperados}`)), kpiOscuro(E2("RECHAZADOS", "REJECTED"), String(r.rechazados), r.repetidos ? E2(`${r.repetidos} ya ${r.repetidos === 1 ? "había" : "habían"} entrado`, `${r.repetidos} already in`) : undefined)];
   return (
@@ -287,11 +302,9 @@ export function Puerta({ es, t, f, ctx, r0, lista, aforo, mesas, incid, equipo, 
       <Cabeza eye={`${E2("PUERTA", "DOOR")} ${ctx.puerta.toUpperCase()} · ${ctx.negocioNombre.toUpperCase()}`} t={bi(ctx.titulo)}
         s={`${diaCorto(ctx.dia, es)} · ${hora(ctx.h0)} · ${E2("puertas", "doors")} ${hora12(ctx.puertas)}${ctx.cierre ? E2(` · la puerta cierra ${hora12(ctx.cierre)}`, ` · door closes ${hora12(ctx.cierre)}`) : ""}`} kpis={kp}>
         <EstadoPuerta x={sc} es={es} />
-        {escanea ? <Escanear sesion={ctx.sesion} es={es} reentrada={ctx.reentrada} libre={libre} onCerrada={cerrada} onBuscar={() => ir("?t=buscar")} onCambio={() => { /* la cabecera llega por SSE */ }} local={sc} /> : null}
+        {escanea ? <Escanear sesion={ctx.sesion} es={es} reentrada={ctx.reentrada} libre={libre} puerta={ctx.puerta} tz={ctx.tz} cierre={ctx.cierre} onCerrada={cerrada} onCambio={() => { /* la cabecera llega por SSE */ }} local={sc} /> : null}
       </Cabeza>
       {B.length ? <Hoja pb={110}><PanelBloques bloques={B} h1={22} /></Hoja> : <span style={{ flex: 1, minHeight: 90 }} />}
-      <div style={{ position: "fixed", insetInline: 0, bottom: 0, zIndex: 40 }}>
-        <BottomNav items={tabs} active={activa} onChange={(id: string) => { setManual(null); setErr(""); ir(`?t=${id}`); }} homeIndicator={false} translucent={false} />
-      </div>
+      {nav}
     </div>);
 }
