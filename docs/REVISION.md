@@ -7401,6 +7401,6 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 
 ## Migraciones a escala, parte A (10 dic, E7)
 - 0335 valida las restricciones que quedaron pendientes (si una fila vieja no cumple, deja aviso y el despliegue sigue); 0336 quita un índice sin uso; 0337: la base misma impide cambiar una clave de Configuración marcada «Todavía no se cambia aquí».
-- Mientras sube la parte B, un índice nuevo sobre una tabla grande está prohibido. La parte B (índices sin frenar la app, DECISIONES BM) sube después.
+- Parte B (10 dic): un índice nuevo sobre una tabla grande se crea sin frenar la app (fuera de la transacción, `concurrently`); si queda a medias, la migración lo quita y para. Hecho por Opus; revisado por Sonnet.
 - **Para decidir (6297):** con los SMS de promoción apagados, una campaña por SMS cuenta igual para el tope semanal y mensual de cada persona, y la marca de «una sola vez» de `rec_negocio` se gasta aunque el SMS no salga. Decide antes de encender el interruptor si se cambia.
 - Hecho por Opus; revisado por Sonnet (sin bloqueos; arreglos aplicados).
