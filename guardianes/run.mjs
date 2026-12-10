@@ -74,6 +74,11 @@ const sqlSinCuerpos = (t) => {
   }
   return out + t.slice(i);
 };
+// 26 nov · Las tablas grandes (fase9-apertura.md §3.5 «Tope de candados»): las que la carga de 1M llena con medio millón de filas o más, las dos medidas
+// con 2 M y los libros que crecen con cada pedido, cobro o acción. La usan migracionConTope y (10 dic, E7) migracionGrandeSinBloqueo.
+const TABLAS_GRANDES = ["users", "com_posts", "com_comments", "com_votes", "follows", "dm_threads", "dm_messages", "compa_conversations", "compa_messages", "notifications",
+  "app_events", "event_dates", "tickets", "geo_names", "geo_streets", "geo_points", "media", "contact_taps", "operations", "payments", "audit_entries"];
+const tablaGrande = (t) => TABLAS_GRANDES.includes(t) || /^app_events_\d{4}_\d{2}$/.test(t);
 // 26 nov · cadenaConLlave (familia «elegir idioma por índice»): las tablas de pares ES/EN que aún se eligen con [es ? 0 : 1] sin pasar por E2. Un trinquete: solo baja. Ver LAUNCH.
 const PENDIENTES_IDIOMA_IDX = new Set([]);
 // 26 nov (2) · Lo que la config de «Publica tu negocio» (lib/onb/datos.ts, GENERADO) saca con E2(x[0], x[1]) ya no se lista aquí: portar-onboarding.mjs emite
@@ -15318,9 +15323,7 @@ const guardianes = {
      Al revés: alrevesDespliegue. */
   migracionConTope() {
     const G = "migracionConTope", DM = "packages/db/migrations", ULTIMA = 226, M = "packages/db/migrar.sh", P = "pruebas/infra/migrar.test.sh", F9 = "docs/diseno/plan/fase9-apertura.md";
-    const GRANDES = ["users", "com_posts", "com_comments", "com_votes", "follows", "dm_threads", "dm_messages", "compa_conversations", "compa_messages", "notifications",
-      "app_events", "event_dates", "tickets", "geo_names", "geo_streets", "geo_points", "media", "contact_taps", "operations", "payments", "audit_entries"];
-    const grande = (t) => GRANDES.includes(t) || /^app_events_\d{4}_\d{2}$/.test(t);
+    const GRANDES = TABLAS_GRANDES, grande = tablaGrande;
     const PAT = [
       /\balter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:public\.)?([a-z_][a-z0-9_]*)/gi,
       /\bcreate\s+(?:unique\s+)?index\s+(?:concurrently\s+)?(?:if\s+not\s+exists\s+)?(?:[a-z_][a-z0-9_]*\s+)?on\s+(?:only\s+)?(?:public\.)?([a-z_][a-z0-9_]*)/gi,
@@ -15355,6 +15358,85 @@ const guardianes = {
     if (!/ocupar 30;[^\n]*MIGRAR_INTENTOS=2/.test(p) || !/pasa su statement_timeout/.test(p)) falla(G, P, 0, "migrar.test.sh prueba contra Postgres 16 una tabla ocupada (falla rápido, reintenta, lo dice) y un statement_timeout");
     const f9 = readFileSync(F9, "utf8"), sec = (/\n- \*\*Tope de candados en las tablas grandes[\s\S]*?(?=\n- \*\*|\n### )/.exec(f9) ?? [""])[0];
     for (const g of GRANDES) if (!new RegExp(`\`${g}\``).test(sec)) falla(G, F9, 0, `la lista de tablas grandes de §3.5 («Tope de candados en las tablas grandes») no tiene \`${g}\` (la del guardián manda)`);
+  },
+
+  /* 10 dic (E7) · migracionGrandeSinBloqueo (la clase de LAUNCH 6295, 6284, 6296 y 3319): desde la 0335, una migración CON transacción no construye
+     nada que recorra una tabla grande bajo su candado: (1) «create [unique] index» sin concurrently sobre ella (deja sus escrituras esperando lo que
+     tarde; mientras el fundador no apruebe la vía fuera de transacción, un índice nuevo sobre una tabla grande queda PROHIBIDO); (2) «add constraint» check / foreign key / unique /
+     primary key / exclude validado (va «not valid» y se valida en otra migración con «validate constraint», que no frena escrituras; un unique o primary
+     key sobre una tabla grande espera esa misma vía); (3) una columna nueva con references / unique / primary key / check dentro;
+     (4) «alter column … set not null» o «… type» (recorre o reescribe la tabla entera con el candado exclusivo). Las tablas: las grandes de
+     migracionConTope más las que crecen con cada escaneo o envío (ticket_scans, shipments, delivery_legs). Lo armado con «execute format(…)» no se ve
+     aquí (como en migracionConTope): se revisa a mano. Al revés: alrevesMigracionesEscala. */
+  migracionGrandeSinBloqueo() {
+    const G = "migracionGrandeSinBloqueo", DM = "packages/db/migrations", ULTIMA = 334;
+    const ESCALA = [...TABLAS_GRANDES, "ticket_scans", "shipments", "delivery_legs"], grande = (t) => ESCALA.includes(t) || tablaGrande(t);
+    const partes = (q) => { const r = []; let n = 0, a = ""; for (const ch of q) { if (ch === "(") n++; if (ch === ")") n--; if (ch === "," && n === 0) { r.push(a); a = ""; } else a += ch; } r.push(a); return r.map((y) => y.trim()); };
+    for (const x of readdirSync(DM).filter((y) => /^\d{4}_.*\.sql$/.test(y) && Number(y.slice(0, 4)) > ULTIMA).sort()) {
+      const f = `${DM}/${x}`, crudo = readFileSync(f, "utf8");
+      const t = sqlSinCuerpos(crudo.replace(/--.*$/gm, ""));
+      for (const st of t.split(";").map((y) => y.replace(/\s+/g, " ").trim()).filter(Boolean)) {
+        const ci = /\bcreate (?:unique )?index (?!concurrently\b)(?:if not exists )?(?:[a-z_][a-z0-9_]* )?on (?:only )?(?:public\.)?([a-z_][a-z0-9_]*)/i.exec(st);
+        if (ci && grande(ci[1].toLowerCase())) falla(G, f, 0, `«${st.slice(0, 70)}…»: un índice sobre la tabla grande «${ci[1]}» no se construye dentro de la transacción (deja sus escrituras esperando); la vía fuera de transacción («create index concurrently») espera la decisión del fundador: hasta entonces no va`);
+        const at = /\balter table (?:if exists )?(?:only )?(?:public\.)?([a-z_][a-z0-9_]*) ([\s\S]*)$/i.exec(st);
+        if (!at || !grande(at[1].toLowerCase())) continue;
+        for (const c of partes(at[2])) {
+          const que = `«alter table ${at[1]} ${c.slice(0, 60)}…»`;
+          if (/^add (?:constraint [a-z_][a-z0-9_"]* )?(check|foreign key|unique|primary key|exclude)\b/i.test(c) && !/\bnot valid\s*$/i.test(c) && !/\busing index\b/i.test(c))
+            falla(G, f, 0, `${que}: una restricción validada recorre la tabla grande con su candado exclusivo: va «not valid» y se valida aparte con «validate constraint» (un unique / primary key sobre una tabla grande espera la vía concurrente)`);
+          else if (/^add (?:column )?(?:if not exists )?[a-z_][a-z0-9_]* [\s\S]*\b(references|unique|primary key|check)\b/i.test(c) && !/^add (?:constraint|check|foreign key|unique|primary key|exclude)\b/i.test(c))
+            falla(G, f, 0, `${que}: una columna nueva con references / unique / primary key / check en una tabla grande la recorre (o construye un índice) con su candado: la columna sola, y la restricción «not valid» aparte`);
+          else if (/^alter (?:column )?[a-z_][a-z0-9_]* (set not null|(?:set data )?type)\b/i.test(c))
+            falla(G, f, 0, `${que}: «set not null» o cambiar el tipo recorre o reescribe la tabla grande con su candado exclusivo (un check «not valid» validado aparte en su lugar)`);
+        }
+      }
+    }
+  },
+
+  /* 10 dic (E7) · configFijaEnLaBase (LAUNCH 6288): una clave fija de Configuración (config_keys.editable = false) la hace cumplir la BASE, no solo
+     cambiarConfig: platform_config_fija niega insertar o cambiar su valor, config_keys_fija niega volverla editable, quitarla o moverle el valor de fábrica
+     o los límites, y la única salida es la marca de una migración («set local tolatino.config_fija = 'migracion'»), que la app nunca escribe. Al revés:
+     alrevesMigracionesEscala. */
+  configFijaEnLaBase() {
+    const G = "configFijaEnLaBase", DM = "packages/db/migrations", CF = "apps/web/lib/config.ts";
+    const todo = readdirSync(DM).filter((y) => y.endsWith(".sql")).sort().map((y) => readFileSync(`${DM}/${y}`, "utf8")).join("\n");
+    const ultima = (fn) => { const i = todo.lastIndexOf(`create or replace function ${fn}(`); return i < 0 ? "" : todo.slice(i, todo.indexOf("$$;", todo.indexOf("$$", i) + 2) + 3); };
+    const pf = ultima("platform_config_fija"), kf = ultima("config_keys_fija"), mg = ultima("config_fija_por_migracion");
+    if (!/select coalesce\(current_setting\('tolatino\.config_fija', true\), ''\) = 'migracion'\s*\$\$;$/.test(mg)) falla(G, DM, 0, "config_fija_por_migracion: la salida es solo la marca «tolatino.config_fija = 'migracion'»");
+    if (!/if not found or c\.editable or config_fija_por_migracion\(\) then return new; end if;/.test(pf) || !/raise exception 'config %: es fija/.test(pf))
+      falla(G, DM, 0, "platform_config_fija: una clave con editable = false no se inserta ni se cambia (salvo la marca de una migración)");
+    if (!/if old\.editable or config_fija_por_migracion\(\) then/.test(kf) || !/if tg_op = 'DELETE' or new\.editable or new\.key <> old\.key or new\.def <> old\.def or new\.min <> old\.min or new\.max <> old\.max then\s*raise exception/.test(kf))
+      falla(G, DM, 0, "config_keys_fija: una clave fija no se vuelve editable, no se quita ni cambia su valor de fábrica o sus límites fuera de una migración");
+    const tr = [...todo.matchAll(/create trigger (platform_config_fija|config_keys_fija) before ([a-z ]+?) on (platform_config|config_keys) for each row/g)].map((m) => `${m[1]}:${m[2]}:${m[3]}`);
+    if (!tr.includes("platform_config_fija:insert or update:platform_config") || !tr.includes("config_keys_fija:update or delete:config_keys")) falla(G, DM, 0, "los triggers platform_config_fija (insert or update) y config_keys_fija (update or delete) están puestos");
+    for (const nm of ["platform_config_fija", "config_keys_fija"]) {
+      const d = todo.lastIndexOf(`drop trigger if exists ${nm} `), c = todo.lastIndexOf(`create trigger ${nm} `);
+      if (d > c) falla(G, DM, 0, `una migración quita el trigger ${nm} sin volver a ponerlo`);
+    }
+    for (const f of archivos.filter((y) => /^(apps|packages\/ui|scripts|services)\//.test(y) && /\.(tsx?|mjs|cjs|js)$/.test(y)))
+      if (readFileSync(f, "utf8").includes("tolatino.config_fija")) falla(G, f, 0, "la app escribe la marca de migración de las claves fijas (tolatino.config_fija): solo una migración la pone");
+    if (!/if \(!x\.editable\) return \{ ok: false, msg: `Todavía no se cambia aquí:/.test(readFileSync(CF, "utf8"))) falla(G, CF, 0, "cambiarConfig sigue diciendo en palabras que una clave fija no se cambia (la base la niega igual)");
+  },
+
+  /* 10 dic (E7) · candadoDeSesionCerrado (LAUNCH 2665): un candado de SESIÓN de Postgres (pg_advisory_lock / pg_try_advisory_lock, no el _xact_) queda en
+     la conexión: detrás de un pooler en modo transacción esa conexión pasa a otra petición y el candado no protege nada (o queda puesto). Los que hay
+     (lista cerrada, con su número) suponen conexiones de sesión: producción conecta la app a Postgres directo o con el pooler en modo sesión
+     (fase9-apertura.md §3.5). Uno nuevo va con pg_advisory_xact_lock dentro de una transacción; uno de la lista no crece. Al revés: alrevesMigracionesEscala. */
+  candadoDeSesionCerrado() {
+    const G = "candadoDeSesionCerrado", F9 = "docs/diseno/plan/fase9-apertura.md";
+    const LISTA = { "apps/web/lib/barrido.ts": 1, "apps/web/lib/suscripcion.ts": 1, "apps/web/lib/repartidor-ofertas.ts": 1, "apps/web/lib/pagos/stripe-avisos.ts": 1 };
+    const vistos = new Set();
+    for (const f of archivos.filter((y) => /^(apps|packages|services|scripts)\//.test(y) && /\.(tsx?|mjs|cjs|js|sql)$/.test(y) && !/^packages\/db\/migrations\//.test(y))) {
+      const t = readFileSync(f, "utf8"), n = (t.match(/\bpg_(?:try_)?advisory_lock(?:_shared)?\s*\(/g) ?? []).length;
+      if (!n) continue;
+      vistos.add(f);
+      if (!(f in LISTA)) falla(G, f, 0, `usa un candado de sesión (pg_advisory_lock / pg_try_advisory_lock, ${n}): detrás de un pooler en modo transacción no protege nada; usa pg_advisory_xact_lock dentro de una transacción`);
+      else if (LISTA[f] !== n) falla(G, f, 0, `cambió el número de candados de sesión (${LISTA[f]} → ${n}): uno nuevo va con pg_advisory_xact_lock; si se quitó, baja la lista`);
+      else if (!/\bpg_advisory_unlock(?:_shared)?\s*\(/.test(t)) falla(G, f, 0, "un candado de sesión sin su pg_advisory_unlock: queda puesto en la conexión");
+    }
+    for (const f of Object.keys(LISTA)) if (!vistos.has(f)) falla(G, f, 0, "ya no usa candado de sesión (o no existe): sale de la lista de candadoDeSesionCerrado");
+    const f9 = readFileSync(F9, "utf8");
+    if (!/pooler en modo sesión/.test(f9) || !/candadoDeSesionCerrado/.test(f9)) falla(G, F9, 0, "§3.5 dice que la app va a Postgres directo o con el pooler en modo sesión (los candados de sesión de candadoDeSesionCerrado)");
   },
 
   /* 26 nov · produccionMigraAntes (LAUNCH 9o «la app nueva corre unos segundos contra la base vieja»): en producción las migraciones TERMINAN antes de que
