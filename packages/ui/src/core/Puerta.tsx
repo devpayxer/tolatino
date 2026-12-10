@@ -18,11 +18,13 @@ const MONO = "'JetBrains Mono',ui-monospace,monospace";
 export type Tono = "ok" | "warn" | "bad";
 /* Los tres colores de la puerta (los de Escanear.tsx): fondo y tinta. Signal y Pro llevan tinta; Danger, blanco. */
 const TONO: Record<Tono, [string, string, string]> = {
-  ok: ["var(--tl-signal)", "var(--tl-ink)", "rgba(11,14,18,.1)"],
-  warn: ["var(--tl-pro)", "var(--tl-ink)", "rgba(11,14,18,.1)"],
-  bad: ["var(--tl-danger)", "var(--tl-white)", "rgba(255,255,255,.16)"],
+  ok: ["var(--tl-signal)", "var(--tl-ink)", "var(--tl-ink-tint)"],
+  warn: ["var(--tl-pro)", "var(--tl-ink)", "var(--tl-ink-tint)"],
+  bad: ["var(--tl-danger)", "var(--tl-white)", "var(--tl-white-tint)"],
 };
-const GRANDE: CSSProperties = { height: 64, borderRadius: 18, font: "800 17px Manrope,sans-serif" };
+/* Area tocable de 48 px con lo visible en 44: borde transparente de 2 px (el fondo no lo pinta) y margen negativo que devuelve el espacio. */
+const AREA: CSSProperties = { width: 48, height: 48, padding: 0, margin: -2, border: "2px solid transparent", backgroundClip: "padding-box", boxSizing: "border-box" };
+const GRANDE: CSSProperties = { height: 64, borderRadius: 18, font: "800 var(--size-title-md) Manrope,sans-serif" };
 
 export type AccionV = { l: string; icon?: string; v?: "lleno" | "linea"; onClick?: () => void };
 export type VeredictoP = {
@@ -40,21 +42,21 @@ export function Veredicto({ tono, icon, palabra, pie, nombre, linea, motivo, ayu
     <div role="status" aria-live="assertive" data-veredicto={tono} style={{ minHeight: "100dvh", background: bg, color: fg }}>
       <div style={{ minHeight: "100dvh", maxWidth: 560, margin: "0 auto", boxSizing: "border-box", padding: "calc(env(safe-area-inset-top, 0px) + 18px) 20px calc(env(safe-area-inset-bottom, 0px) + 20px)", display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-          <span style={{ font: `700 10.5px ${MONO}`, letterSpacing: ".12em" }}>{pie}</span>
-          {sinSenal ? <span style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 9px", borderRadius: 8, background: fg, color: bg, font: `800 9.5px ${MONO}`, letterSpacing: ".08em" }}><Icon name="wifi" size={13} color={bg} />{sinSenal}</span> : null}
+          <span style={{ font: `700 var(--size-ui-xs) ${MONO}`, letterSpacing: ".12em" }}>{pie}</span>
+          {sinSenal ? <span style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 9px", borderRadius: 8, background: fg, color: bg, font: `800 var(--size-mono-sm) ${MONO}`, letterSpacing: ".08em" }}><Icon name="wifi" size={13} color={bg} />{sinSenal}</span> : null}
         </div>
         <span aria-hidden style={{ width: 84, height: 84, borderRadius: 999, background: fg, display: "grid", placeItems: "center", marginTop: 6 }}><Icon name={icon} size={46} color={bg} strokeWidth={2.6} /></span>
         <span style={{ font: `800 ${tam}px/1 Sora,sans-serif`, letterSpacing: "-.04em", overflowWrap: "anywhere" }}>{palabra}</span>
         {nombre ? <span style={{ font: "800 30px/1.12 Sora,sans-serif", letterSpacing: "-.03em", overflowWrap: "anywhere" }}>{nombre}</span> : null}
-        {linea ? <span style={{ font: "700 16px/1.4 Manrope,sans-serif" }}>{linea}</span> : null}
+        {linea ? <span style={{ font: "700 var(--size-title)/1.4 Manrope,sans-serif" }}>{linea}</span> : null}
         {motivo ? <span style={{ padding: "14px 16px", borderRadius: 18, background: suave, font: "800 20px/1.3 Manrope,sans-serif" }}>{motivo}</span> : null}
         {grupo ? (
           <div style={{ padding: "14px 12px", borderRadius: 22, background: suave, display: "flex", alignItems: "center", gap: 10 }}>
             <Button variant="primary" size="lg" icon="minus" aria-label={grupo.menos} onClick={grupo.onMenos} style={{ width: 68, height: 68, padding: 0, borderRadius: 20, flex: "none" }}>{""}</Button>
             <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 2, textAlign: "center" }}>
               <span style={{ font: "800 60px/1 Sora,sans-serif", letterSpacing: "-.04em" }}>{grupo.n}</span>
-              <span style={{ font: "800 15px/1.25 Manrope,sans-serif" }}>{grupo.t}</span>
-              <span style={{ font: "600 12.5px/1.3 Manrope,sans-serif" }}>{grupo.s}</span>
+              <span style={{ font: "800 var(--size-title-sm)/1.25 Manrope,sans-serif" }}>{grupo.t}</span>
+              <span style={{ font: "600 var(--size-ui-md)/1.3 Manrope,sans-serif" }}>{grupo.s}</span>
             </span>
             <Button variant="primary" size="lg" icon="plus" aria-label={grupo.mas} onClick={grupo.onMas} style={{ width: 68, height: 68, padding: 0, borderRadius: 20, flex: "none" }}>{""}</Button>
           </div>) : null}
@@ -62,16 +64,16 @@ export function Veredicto({ tono, icon, palabra, pie, nombre, linea, motivo, ayu
           <div style={{ padding: "4px 16px", borderRadius: 18, background: suave, display: "flex", flexDirection: "column" }}>
             {datos.map((d, i) => (
               <div key={d.k} style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 14, padding: "11px 0", borderTop: i ? `1px solid ${suave}` : "none" }}>
-                <span style={{ font: `700 10px ${MONO}`, letterSpacing: ".12em", flex: "none" }}>{d.k}</span>
-                <span style={{ font: "800 16px/1.25 Manrope,sans-serif", textAlign: "right", overflowWrap: "anywhere" }}>{d.v}</span>
+                <span style={{ font: `700 var(--size-mono) ${MONO}`, letterSpacing: ".12em", flex: "none" }}>{d.k}</span>
+                <span style={{ font: "800 var(--size-title)/1.25 Manrope,sans-serif", textAlign: "right", overflowWrap: "anywhere" }}>{d.v}</span>
               </div>))}
           </div>) : null}
-        {ayuda ? <span style={{ font: "600 15px/1.45 Manrope,sans-serif" }}>{ayuda}</span> : null}
+        {ayuda ? <span style={{ font: "600 var(--size-title-sm)/1.45 Manrope,sans-serif" }}>{ayuda}</span> : null}
         <span style={{ flex: 1, minHeight: 8 }} />
         {auto ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
             <span aria-hidden style={{ height: 5, borderRadius: 99, background: suave, overflow: "hidden" }}><span style={{ display: "block", width: "62%", height: "100%", borderRadius: 99, background: fg }} /></span>
-            <span style={{ font: `700 10.5px ${MONO}`, letterSpacing: ".1em" }}>{auto}</span>
+            <span style={{ font: `700 var(--size-ui-xs) ${MONO}`, letterSpacing: ".1em" }}>{auto}</span>
           </div>) : null}
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {/* Button «block» es flex: 1 (pensado para una fila): cada uno va en su fila para conservar su alto. */}
@@ -107,8 +109,8 @@ export function Visor({ estado, ayuda, t, s, cta, cta2, onCta, onCta2, pastilla 
       {estado === "sin_permiso" ? (
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: 24, textAlign: "center", color: "var(--tl-white)", maxWidth: 340 }}>
           <span style={{ width: 64, height: 64, borderRadius: 999, background: "var(--tl-danger)", display: "grid", placeItems: "center" }}><Icon name="warning" size={32} color="var(--tl-white)" strokeWidth={2.4} /></span>
-          <span style={{ font: "800 22px/1.2 Sora,sans-serif", letterSpacing: "-.02em" }}>{t}</span>
-          <span style={{ font: "500 14.5px/1.5 Manrope,sans-serif", color: "rgba(255,255,255,.78)" }}>{s}</span>
+          <span style={{ font: "800 var(--size-h2)/1.2 Sora,sans-serif", letterSpacing: "-.02em" }}>{t}</span>
+          <span style={{ font: "500 14.5px/1.5 Manrope,sans-serif", color: "var(--tl-dark-text-2)" }}>{s}</span>
           <div style={{ display: "flex", alignSelf: "stretch" }}><Button variant="secondary" size="lg" block icon="right" onClick={onCta} style={{ ...GRANDE, height: 58, border: "none" }}>{cta}</Button></div>
           <div style={{ display: "flex", alignSelf: "stretch" }}><Button variant="ghost" size="lg" block icon="search" onClick={onCta2} style={{ ...GRANDE, height: 56, color: "var(--tl-white)", border: "2px solid var(--tl-dark-line)" }}>{cta2}</Button></div>
         </div>
@@ -122,9 +124,9 @@ export function Visor({ estado, ayuda, t, s, cta, cta2, onCta, onCta2, pastilla 
             {esquina({ bottom: 0, right: 0 }, { borderBottom: L, borderRight: L, borderBottomRightRadius: 18 })}
           </div>
           {pastilla ? <span style={{ position: "absolute", top: 14, left: 14, right: 14, display: "flex", justifyContent: "center" }}>
-            <span style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 14px", borderRadius: 12, background: `var(--tl-${pastilla.tono})`, color: pastilla.tono === "danger" ? "var(--tl-white)" : "var(--tl-ink)", font: "800 13.5px/1.25 Manrope,sans-serif" }}>
+            <span style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 14px", borderRadius: 12, background: `var(--tl-${pastilla.tono})`, color: pastilla.tono === "danger" ? "var(--tl-white)" : "var(--tl-ink)", font: "800 var(--size-body)/1.25 Manrope,sans-serif" }}>
               <Icon name={pastilla.icon} size={17} color={pastilla.tono === "danger" ? "var(--tl-white)" : "var(--tl-ink)"} />{pastilla.l}</span></span> : null}
-          <span style={{ position: "absolute", left: 16, right: 16, bottom: 14, textAlign: "center", font: "700 14px/1.35 Manrope,sans-serif", color: "rgba(255,255,255,.86)" }}>{ayuda}</span>
+          <span style={{ position: "absolute", left: 16, right: 16, bottom: 14, textAlign: "center", font: "700 var(--size-ui-xl)/1.35 Manrope,sans-serif", color: "var(--tl-dark-text-2)" }}>{ayuda}</span>
         </>)}
     </div>);
 }
@@ -139,7 +141,7 @@ export function Pulgar({ items }: { items: PulgarItem[] }) {
         return (
           <button key={x.l} type="button" aria-pressed={!!x.on} onClick={x.onClick} style={{ font: "inherit", margin: 0, minWidth: 0, height: 62, borderRadius: 18, background: bg, color: fg, border: x.on ? "none" : "1px solid var(--tl-dark-line)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, cursor: "pointer", padding: "0 6px", boxSizing: "border-box" }}>
             <Icon name={x.icon} size={20} color={fg} strokeWidth={2.2} />
-            <span style={{ font: `800 10px ${MONO}`, letterSpacing: ".06em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{x.l}</span>
+            <span style={{ font: `800 var(--size-mono) ${MONO}`, letterSpacing: ".06em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{x.l}</span>
           </button>);
       })}
     </div>);
@@ -153,9 +155,9 @@ export function Cifras({ items }: { items: { k: string; v: string; s?: string; p
         const bg = x.alerta === "bad" ? "var(--tl-danger)" : x.alerta === "warn" ? "var(--tl-pro)" : "var(--tl-dark-2)", fg = x.alerta === "warn" ? "var(--tl-ink)" : "var(--tl-white)";
         return (
           <div key={x.k} style={{ minWidth: 0, padding: "10px 12px", borderRadius: 16, background: bg, color: fg, border: "1px solid var(--tl-dark-line)", display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ font: `700 8.5px ${MONO}`, letterSpacing: ".12em", opacity: 0.72 }}>{x.k}</span>
-            <span style={{ display: "flex", alignItems: "baseline", gap: 6 }}><span style={{ font: "800 24px/1 Sora,sans-serif", letterSpacing: "-.03em" }}>{x.v}</span>{x.s ? <span style={{ font: "700 11px Manrope,sans-serif", opacity: 0.78, whiteSpace: "nowrap" }}>{x.s}</span> : null}</span>
-            {x.pct != null ? <Progreso pct={x.pct} color={x.alerta ? fg : "var(--tl-signal)"} riel={x.alerta ? "rgba(11,14,18,.18)" : "var(--tl-dark-line)"} alto={4} /> : null}
+            <span style={{ font: `700 var(--size-mono-xxs) ${MONO}`, letterSpacing: ".12em", opacity: 0.72 }}>{x.k}</span>
+            <span style={{ display: "flex", alignItems: "baseline", gap: 6 }}><span style={{ font: "800 var(--size-h1)/1 Sora,sans-serif", letterSpacing: "-.03em" }}>{x.v}</span>{x.s ? <span style={{ font: "700 11px Manrope,sans-serif", opacity: 0.78, whiteSpace: "nowrap" }}>{x.s}</span> : null}</span>
+            {x.pct != null ? <Progreso pct={x.pct} color={x.alerta ? fg : "var(--tl-signal)"} riel={x.alerta ? "var(--tl-ink-tint)" : "var(--tl-dark-line)"} alto={4} /> : null}
           </div>);
       })}
     </div>);
@@ -171,21 +173,21 @@ export function Descarga({ k, pct, t, s, filas, listo }: { k: string; pct: numbe
   return (
     <div style={{ padding: 18, borderRadius: 22, background: "var(--tl-dark-2)", border: "1px solid var(--tl-dark-line)", color: "var(--tl-white)", display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-        <span style={{ font: `700 9.5px ${MONO}`, letterSpacing: ".12em", color: "rgba(255,255,255,.7)" }}>{k}</span>
-        <span style={{ padding: "4px 8px", borderRadius: 7, background: listo ? "var(--tl-signal)" : "var(--tl-dark-line)", color: listo ? "var(--tl-ink)" : "var(--tl-white)", font: `800 11px ${MONO}`, letterSpacing: ".06em" }}>{`${pct} %`}</span>
+        <span style={{ font: `700 var(--size-mono-sm) ${MONO}`, letterSpacing: ".12em", color: "var(--tl-dark-text-2)" }}>{k}</span>
+        <span style={{ padding: "4px 8px", borderRadius: 7, background: listo ? "var(--tl-signal)" : "var(--tl-dark-line)", color: listo ? "var(--tl-ink)" : "var(--tl-white)", font: `800 var(--size-mono-md) ${MONO}`, letterSpacing: ".06em" }}>{`${pct} %`}</span>
       </div>
-      <span style={{ font: "800 24px/1.15 Sora,sans-serif", letterSpacing: "-.03em" }}>{t}</span>
+      <span style={{ font: "800 var(--size-h1)/1.15 Sora,sans-serif", letterSpacing: "-.03em" }}>{t}</span>
       <Progreso pct={pct} alto={10} />
       <div style={{ display: "flex", flexDirection: "column" }}>
         {filas.map((f, i) => (
           <div key={f.l} style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 0", borderTop: i ? "1px solid var(--tl-dark-line)" : "none" }}>
-            <Icon name={f.icon} size={19} color="rgba(255,255,255,.8)" />
+            <Icon name={f.icon} size={19} color="var(--tl-dark-text-2)" />
             <span style={{ flex: 1, minWidth: 0, font: "700 14.5px Manrope,sans-serif" }}>{f.l}</span>
-            <span style={{ font: `700 12px ${MONO}`, color: "rgba(255,255,255,.78)" }}>{f.v}</span>
-            <Icon name={f.ok ? "check" : "clock"} size={18} color={f.ok ? "var(--tl-signal)" : "rgba(255,255,255,.5)"} strokeWidth={2.4} />
+            <span style={{ font: `700 var(--size-mono-lg) ${MONO}`, color: "var(--tl-dark-text-2)" }}>{f.v}</span>
+            <Icon name={f.ok ? "check" : "clock"} size={18} color={f.ok ? "var(--tl-signal)" : "var(--tl-dark-text-3)"} strokeWidth={2.4} />
           </div>))}
       </div>
-      <span style={{ font: "500 13.5px/1.5 Manrope,sans-serif", color: "rgba(255,255,255,.76)" }}>{s}</span>
+      <span style={{ font: "500 var(--size-body)/1.5 Manrope,sans-serif", color: "var(--tl-dark-text-2)" }}>{s}</span>
     </div>);
 }
 
@@ -195,9 +197,9 @@ export function Ultimo({ k, t, s, tono }: { k: string; t: string; s: string; ton
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 14, background: "var(--tl-dark-2)", border: "1px solid var(--tl-dark-line)" }}>
       <span aria-hidden style={{ width: 10, height: 10, borderRadius: 99, background: c, flex: "none" }} />
-      <span style={{ font: `700 9px ${MONO}`, letterSpacing: ".12em", color: "rgba(255,255,255,.66)", flex: "none" }}>{k}</span>
-      <span style={{ flex: 1, minWidth: 0, font: "800 13.5px Manrope,sans-serif", color: "var(--tl-white)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t}</span>
-      <span style={{ font: `700 11px ${MONO}`, color: "rgba(255,255,255,.72)", flex: "none" }}>{s}</span>
+      <span style={{ font: `700 var(--size-mono-xs) ${MONO}`, letterSpacing: ".12em", color: "var(--tl-dark-text-3)", flex: "none" }}>{k}</span>
+      <span style={{ flex: 1, minWidth: 0, font: "800 var(--size-body) Manrope,sans-serif", color: "var(--tl-white)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t}</span>
+      <span style={{ font: `700 var(--size-mono-md) ${MONO}`, color: "var(--tl-dark-text-2)", flex: "none" }}>{s}</span>
     </div>);
 }
 
@@ -205,20 +207,20 @@ export function Ultimo({ k, t, s, tono }: { k: string; t: string; s: string; ton
 export function Entregas({ k, items, menos, mas, onMenos, onMas }: { k: string; items: { icon: string; t: string; s: string; n: number; de: number }[]; menos: string; mas: string; onMenos?: (i: number) => void; onMas?: (i: number) => void }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <span style={{ font: `700 9.5px ${MONO}`, letterSpacing: ".14em", color: "rgba(11,14,18,.6)", marginTop: 4 }}>{k}</span>
+      <span style={{ font: `700 var(--size-mono-sm) ${MONO}`, letterSpacing: ".14em", color: "var(--tl-text-3)", marginTop: 4 }}>{k}</span>
       {items.map((x, i) => {
         const todo = x.n >= x.de;
         return (
-          <div key={x.t} style={{ padding: "12px 14px", borderRadius: 16, background: "var(--tl-white)", border: todo ? "1.5px solid var(--tl-open)" : "1px solid rgba(11,14,18,.08)", display: "flex", alignItems: "center", gap: 12 }}>
-            <span style={{ width: 40, height: 40, borderRadius: 13, background: todo ? "rgba(0,229,196,.18)" : "rgba(11,14,18,.05)", display: "grid", placeItems: "center", flex: "none" }}><Icon name={todo ? "check" : x.icon} size={19} color={todo ? "var(--tl-open-text)" : "var(--tl-ink)"} /></span>
+          <div key={x.t} style={{ padding: "12px 14px", borderRadius: 16, background: "var(--tl-white)", border: todo ? "1.5px solid var(--tl-open)" : "1px solid var(--tl-line)", display: "flex", alignItems: "center", gap: 12 }}>
+            <span style={{ width: 40, height: 40, borderRadius: 13, background: todo ? "var(--tl-signal-tint)" : "var(--tl-fill)", display: "grid", placeItems: "center", flex: "none" }}><Icon name={todo ? "check" : x.icon} size={19} color={todo ? "var(--tl-open-text)" : "var(--tl-ink)"} /></span>
             <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
               <span style={{ font: "800 14.5px/1.25 Manrope,sans-serif", color: "var(--tl-ink)" }}>{x.t}</span>
-              <span style={{ font: "600 12px/1.35 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{x.s}</span>
+              <span style={{ font: "600 var(--size-ui)/1.35 Manrope,sans-serif", color: "var(--tl-text-3)" }}>{x.s}</span>
             </span>
             <span style={{ display: "flex", alignItems: "center", gap: 8, flex: "none" }}>
-              <Button variant="secondary" size="md" icon="minus" aria-label={`${menos} · ${x.t}`} onClick={() => onMenos?.(i)} style={{ width: 44, height: 44, padding: 0 }}>{""}</Button>
-              <span style={{ minWidth: 44, textAlign: "center", font: "800 17px Sora,sans-serif", color: "var(--tl-ink)" }}>{x.n}<span style={{ font: `700 11px ${MONO}`, color: "rgba(11,14,18,.6)" }}>{` / ${x.de}`}</span></span>
-              <Button variant="primary" size="md" icon="plus" aria-label={`${mas} · ${x.t}`} onClick={() => onMas?.(i)} style={{ width: 44, height: 44, padding: 0 }}>{""}</Button>
+              <Button variant="secondary" size="md" icon="minus" aria-label={`${menos} · ${x.t}`} onClick={() => onMenos?.(i)} style={{ ...AREA, boxShadow: "inset 0 0 0 1.5px var(--tl-line-strong)" }}>{""}</Button>
+              <span style={{ minWidth: 44, textAlign: "center", font: "800 var(--size-title-md) Sora,sans-serif", color: "var(--tl-ink)" }}>{x.n}<span style={{ font: `700 var(--size-mono-md) ${MONO}`, color: "var(--tl-text-3)" }}>{` / ${x.de}`}</span></span>
+              <Button variant="primary" size="md" icon="plus" aria-label={`${mas} · ${x.t}`} onClick={() => onMas?.(i)} style={{ ...AREA }}>{""}</Button>
             </span>
           </div>);
       })}
