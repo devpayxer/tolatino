@@ -41,7 +41,10 @@ export type TipoAlerta = "refund_stuck" | "transfer_reversal_stuck" | "dispute_d
   | "connect_cost"
   /* 4 dic (0273, 9w-6) · voz_cost: el costo estimado de las llamadas con número oculto del mes llegó al 80 % de llamada_tope_mes_cents (sujeto voz:<AAAA-MM>);
      al 100 % la base ya no deja llamar. */
-  | "voz_cost";
+  | "voz_cost"
+  /* E1 (0321, LAUNCH 966) · connected_negative: una cuenta conectada quedó con saldo negativo en Stripe (lib/saldo-conectadas.ts; sujeto saldo:<cuenta>:<día>,
+     uno por episodio); se cierra sola cuando el saldo vuelve a cero o más. */
+  | "connected_negative";
 type Bi = { es: string; en: string };
 const QUE: Record<TipoAlerta, Bi> = {
   refund_stuck: { es: "una devolución atascada", en: "a stuck refund" }, transfer_reversal_stuck: { es: "una transferencia sin saldo para revertir", en: "a transfer that cannot be reversed" },
@@ -60,6 +63,7 @@ const QUE: Record<TipoAlerta, Bi> = {
   webhook_stuck: { es: "un evento de Stripe que no se pudo aplicar", en: "a Stripe event that could not be applied" },
   connect_cost: { es: "el costo de Connect del mes pasó su aviso", en: "this month's Connect cost went over its alert" },
   voz_cost: { es: "las llamadas con número oculto llegaron al 80 % del tope del mes", en: "masked calls reached 80% of the monthly cap" },
+  connected_negative: { es: "una cuenta de cobro quedó con saldo negativo en Stripe", en: "a payout account has a negative Stripe balance" },
 };
 import { usd as money } from "./dinero-comun";
 
@@ -491,7 +495,7 @@ export async function notaEnTx(c: Pick<import("pg").PoolClient, "query">, alerta
    la misma transacción que anotaría. Antes lo miraba quien llamaba, antes del candado: si el equipo la resolvía en esos milisegundos, quedaba una nota
    «resuelta_sola» detrás de la suya. */
 export type KindSola = "charge_stuck" | "offsession_stuck" | "transfer_stuck" | "hold_stuck" | "extra_refund_stuck" | "gateway_review" | "refund_stuck" | "transfer_reversal_stuck" | "refund_failed"
-  | "notice_stuck" | "account_missing" | "webhook_stuck";
+  | "notice_stuck" | "account_missing" | "connected_negative" | "webhook_stuck";
 export async function cerrarAlertaSola(kind: KindSola, sujeto: string, nota: Bi): Promise<boolean> {
   return tx(async (c) => {
     // El candado de la alerta primero; la última nota, después, en otra sentencia (ve lo que otro cerró mientras esperaba): una sola vez, y nunca detrás de

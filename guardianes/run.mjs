@@ -13980,8 +13980,11 @@ const guardianes = {
   pagoAlBancoMartes() {
     const G = "pagoAlBancoMartes", P = "apps/web/lib/pagos/pasarela.ts", M = "packages/db/migrations/0141_conciliacion.sql", W = "apps/web/lib/stripe-eventos.ts";
     const p = sinComent(P);
-    if (!/settings: \{ payouts: \{ schedule: \{ interval: "weekly", weekly_anchor: "tuesday" \} \} \}/.test(p)) falla(G, P, 0, "la cuenta de cobro nace con los pagos al banco los martes");
-    if (!/\{ interval: "weekly", weekly_anchor: "tuesday" \}/.test(p.slice(p.indexOf("async cuentaPagos(")))) falla(G, P, 0, "reanudar los pagos vuelve al martes");
+    // E1 (10 dic) · El calendario vive en UN sitio (CALENDARIO, con debit_negative_balances; guardián stripeCostoSaldoCalendario): la cuenta nace con él sin
+    // pausa y reanudar vuelve a él; CALENDARIO sin pausa es semanal los martes.
+    if (!/schedule: pausar \? \{ interval: "manual" \} : \{ interval: "weekly", weekly_anchor: "tuesday" \}/.test(p)) falla(G, P, 0, "el calendario de las cuentas de cobro (CALENDARIO) es semanal los martes fuera de la pausa");
+    if (!/settings: \{ payouts: CALENDARIO\(false\) \}/.test(p.slice(p.indexOf("async cuentaCrear("), p.indexOf("async cuentaEnlace(")))) falla(G, P, 0, "la cuenta de cobro nace con los pagos al banco los martes");
+    if (!/\{ settings: \{ payouts: CALENDARIO\(pausar\) \} \}/.test(p.slice(p.indexOf("async cuentaPagos(")))) falla(G, P, 0, "reanudar los pagos vuelve al martes");
     if (existsSync(M)) {
       const m = readFileSync(M, "utf8");
       if (!/\('pagos_banco_dia', 1, 5, 2, [^\n]*\n[^\n]*\n\s*false,/.test(m)) falla(G, M, 0, "pagos_banco_dia nace en 2 (martes) y no se edita en Configuración");
@@ -33494,6 +33497,70 @@ const guardianes = {
     }
   },
 
+  /* E1 (10 dic, Stripe de punta a punta en modo prueba; LAUNCH 875, 966, 1957) · stripeCostoSaldoCalendario. Lo que se teme, por clases:
+     (1) el calendario de pagos de una cuenta conectada (negocio o silla) fijado a mano en un sitio distinto de CALENDARIO, sin los martes o sin
+     debit_negative_balances (un saldo negativo que Stripe no recupera del banco lo pone To'Latino); o las cuentas que ya existían sin recibirlo (0321 las
+     marca y sincronizarPausas, también las de las sillas, se lo pide a Stripe);
+     (2) el costo de la tarjeta que To'Latino absorbe calculado con el estimado cuando Stripe ya dijo el real: la conciliación deja de expandir el
+     balance_transaction o de guardarlo, la cancelación de un evento no pregunta el real o vuelve a la fórmula, el «real» suma la comisión de To'Latino
+     (fee_details sin filtrar «stripe_fee»), o el costo guardado se puede cambiar (trigger payments_costo_fijo);
+     (3) el saldo negativo de las cuentas conectadas sin vigilar: la tarea del barrido, la alerta connected_negative que se abre y se cierra sola, la lectura
+     con la cabecera de SU cuenta, una cuenta que no contesta tomada por buena, o la selección que recorre todas las cuentas en vez de las que tuvieron
+     dinero que volvió. Al revés: pruebas/alreves/alrevesStripeCostoSaldo.cjs; con la base: pruebas/e2e/stripe9q.cjs; contra la especificación de Stripe:
+     scripts/contrato-stripe/prueba.cjs. */
+  stripeCostoSaldoCalendario() {
+    const G = "stripeCostoSaldoCalendario", PA = "apps/web/lib/pagos/pasarela.ts", CT = "apps/web/lib/costo-tarjeta.ts", CO = "apps/web/lib/conciliacion.ts",
+      EC = "apps/web/lib/evt-cambios.ts", SC = "apps/web/lib/saldo-conectadas.ts", PB = "apps/web/lib/pagos-banco.ts", BA = "apps/web/lib/barrido.ts",
+      M = "packages/db/migrations/0321_stripe_costo_saldo_calendario.sql", E2E = "pruebas/e2e/stripe9q.cjs", CON = "scripts/contrato-stripe/prueba.cjs";
+    for (const f of [PA, CT, CO, EC, SC, PB, BA, M, E2E, CON]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del costo, el saldo o el calendario de Stripe");
+    const pa = sinComent(PA), ct = sinComent(CT), co = sinComent(CO), ec = sinComent(EC), sc = sinComent(SC), pb = sinComent(PB), ba = sinComent(BA), m = readFileSync(M, "utf8");
+    // (1) El calendario.
+    if (!/export const CALENDARIO = \(pausar: boolean\) => \(\{ schedule: pausar \? \{ interval: "manual" \} : \{ interval: "weekly", weekly_anchor: "tuesday" \}, debit_negative_balances: true \}\);/.test(pa))
+      falla(G, PA, 0, "CALENDARIO: semanal los martes (o manual en pausa) y siempre debit_negative_balances: true");
+    if (!pa.includes("settings: { payouts: CALENDARIO(false) },") || !pa.includes("{ settings: { payouts: CALENDARIO(pausar) } }"))
+      falla(G, PA, 0, "cuentaCrear y cuentaPagos fijan el calendario con CALENDARIO (no a mano)");
+    if ((pa.match(/weekly_anchor/g) ?? []).length !== 1 || (pa.match(/debit_negative_balances/g) ?? []).length !== 1)
+      falla(G, PA, 0, "el calendario de una cuenta conectada se escribe en un solo sitio (CALENDARIO): otro weekly_anchor o debit_negative_balances a mano");
+    if (!/update stripe_accounts set payouts_sync_at = now\(\) where not simulated/.test(m) || !/update member_payout_accounts set payouts_sync_at = now\(\) where not simulated/.test(m))
+      falla(G, M, 0, "las cuentas reales que ya existían (negocios y sillas) quedan marcadas para recibir su calendario");
+    if (!/from member_payout_accounts\s+where payouts_sync_at is not null/.test(pb) || !pb.includes("pasarela.cuentaPagos(x.acct, false)") || !/update member_payout_accounts set payouts_sync_at = null where member_id = \$1::uuid and payouts_sync_at = \$2::timestamptz/.test(pb))
+      falla(G, PB, 0, "sincronizarPausas también le pide a Stripe el calendario de las sillas marcadas y limpia la marca solo si sigue siendo la misma");
+    // (2) El costo real de la tarjeta.
+    if (!pa.includes('{ expand: ["data.latest_charge.balance_transaction"] }') || !/costo: typeof x\.latest_charge === "object" && x\.latest_charge \? feeDe\(x\.latest_charge\.balance_transaction\)/.test(pa))
+      falla(G, PA, 0, "la conciliación del día trae el costo de cada cobro en la misma lista (latest_charge.balance_transaction expandido → costo)");
+    if (!/bt\.fee_details!?\.filter\(\(d\) => d && d\.type === "stripe_fee"\)/.test(pa))
+      falla(G, PA, 0, "el costo real es solo «stripe_fee» del balance_transaction (sin la comisión de To'Latino)");
+    if (!pa.includes('{ expand: ["latest_charge.balance_transaction"] }')) falla(G, PA, 0, "costoTarjeta pregunta el balance_transaction del cargo");
+    if (!/await \(await import\("\.\/costo-tarjeta"\)\)\.guardarCostos\(st\.intents\)/.test(co)) falla(G, CO, 0, "conciliarDia guarda el costo de la tarjeta que vino con la lista (guardarCostos)");
+    if (!/p\.stripe_fee_cents is null/.test(ct) || !/unnest\(\$1::text\[\], \$2::int\[\]\)/.test(ct)) falla(G, CT, 0, "guardarCostos: en una sentencia y sin pisar un costo ya guardado");
+    const iLee = ec.indexOf("await CT.leerCostoDeOperacion(op);"), iTx = ec.indexOf("const r = await tx(async (c) => {", iLee);
+    if (iLee < 0 || iTx < 0 || !ec.includes("await CT.costoAbsorbido(c, op, d.total)") || /0\.029/.test(ec))
+      falla(G, EC, 0, "la cancelación pregunta el costo real ANTES de su transacción y lo usa (costoAbsorbido), sin la fórmula a mano");
+    for (const f of codigo.filter((x) => /^apps\/web\/lib\/.*\.ts$/.test(x) && x !== PA)) if (/\*\s*0\.029\b/.test(sinComent(f))) falla(G, f, 0, "el estimado del costo de la tarjeta se calcula aparte: usa costo-tarjeta › estimado (el real cuando Stripe lo dijo)");
+    if (!/create trigger payments_costo_fijo before update of stripe_fee_cents on payments/.test(m)) falla(G, M, 0, "el costo de la tarjeta guardado no cambia (trigger payments_costo_fijo)");
+    // (3) El saldo negativo de las cuentas conectadas.
+    if (!/\["saldoConectadas", async \(\) => \(await import\("\.\/saldo-conectadas"\)\)\.vigilarSaldos\(\)\]/.test(ba)) falla(G, BA, 0, "el barrido no vigila el saldo de las cuentas conectadas (saldoConectadas)");
+    if (!/stripe<[^>]*>\("GET", "\/v1\/balance", undefined, \{ cuenta \}\)/.test(pa)) falla(G, PA, 0, "saldoCuenta lee el saldo de ESA cuenta (Stripe-Account), no el de la plataforma");
+    if (!sc.includes('alertarEnTx(c, "connected_negative"') || !sc.includes('cerrarAlertaSola("connected_negative", abierta, NOTA_CIERRE)') || !/if \(!s\.ok\) return;/.test(sc) || !/total < 0 && !abierta/.test(sc))
+      falla(G, SC, 0, "vigilarSaldos: con saldo negativo abre connected_negative (una por episodio), al volver a cero la cierra sola, y una cuenta que no contestó no se da por buena");
+    // Abierta = su ÚLTIMA nota no la cierra (una reabierta_sola después de una resuelta_sola: la prueba stripe9q lo cazó, avisaba en cada vuelta).
+    if (!/order by n\.at desc, n\.id desc limit 1\), ''\) not in \('resuelta_sola', 'resuelta', 'resuelta_a_mano'\)/.test(sc) || (sc.match(/\$\{ABIERTA\("a?l?"\)\}/g) ?? []).length !== 2)
+      falla(G, SC, 0, "una alerta del saldo está abierta si su ÚLTIMA nota no la cierra (reabierta después de cerrada cuenta como abierta), en la selección y en el barrido");
+    if (!/refunds r join payments p on p\.id = r\.payment_id where r\.status = 'done' and r\.created_at > now\(\)/.test(sc) || !/limit \$\{TANDA\}/.test(sc) || !/connected_balance_checks k where k\.stripe_account_id = c\.acct\s+and k\.checked_at > coalesce\(\$5::timestamptz, now\(\)\) - case when k\.answered then make_interval\(hours => \$2::int\) else make_interval\(mins => \$6::int\) end/.test(sc))
+      falla(G, SC, 0, "cuentasAMirar: solo las cuentas con dinero que volvió hace poco (o con su alerta abierta), cada tanto y por tandas");
+    if (!/connected_balance_checks_no_cambia before update or delete on connected_balance_checks/.test(m)) falla(G, M, 0, "las lecturas del saldo son solo de inserción");
+    // Revisión de E1: un intento sin respuesta no cuenta como mirada (arriba: la espera depende de answered); la vuelta con tope y por lotes (no retrasa
+    // barridoCentral); lo que el equipo resolvió con el saldo aún negativo no se repite cada día (CALMA_DIAS, salvo que empeore o haya un episodio nuevo).
+    if (!/if \(i > 0 && Date\.now\(\) - t0 >= tope\) \{ res\.quedan = L\.length - i; break; \}/.test(sc) || !/await Promise\.all\(L\.slice\(i, i \+ LOTE\)\.map\(/.test(sc))
+      falla(G, SC, 0, "vigilarSaldos: cada vuelta con su tope de tiempo y de LOTE en LOTE cuentas a la vez; lo que no alcanzó sigue en la próxima");
+    if (!/if \(r\?\.calma && !r\.repuso && total >= alResolver\) \{ res\.calladas\+\+; return; \}/.test(sc) || !/n\.action in \('resuelta', 'resuelta_a_mano'\) and n\.at > coalesce\(\$2::timestamptz, now\(\)\) - make_interval\(days => \$3::int\)/.test(sc))
+      falla(G, SC, 0, "una alerta del saldo que el equipo resolvió no se repite a diario: CALMA_DIAS sin alertar esa cuenta, salvo que el saldo empeore o vuelva a cero y caiga otra vez");
+    if (!/if \(det && !det\.length\) return undefined;/.test(pa)) falla(G, PA, 0, "feeDe: un desglose sin «stripe_fee» no se entiende (no contestó), nunca bt.fee (traería la comisión de To'Latino)");
+    if (!/create index if not exists disputes_creado_idx on disputes \(created_at\);/.test(m)) falla(G, M, 0, "la selección del saldo busca las disputas recientes por fecha: falta su índice (disputes_creado_idx)");
+    if (/add column if not exists stripe_fee_cents integer check/.test(m) || !/alter table payments validate constraint payments_costo_no_negativo;/.test(m))
+      falla(G, M, 0, "stripe_fee_cents: la columna sin CHECK (recorrería payments bajo el candado); el check aparte con not valid y validate");
+  },
+
   /* 9 dic (modo por cuenta) · modoPorCuenta: con las llaves de PRUEBA de Stripe en el llavero del sandbox, modoPago() dice «stripe» y los negocios de ejemplo
      (acct_sim_) perdían la tarjeta. La regla: fuera de producción cada operación va al modo de SU id (lo simulado al simulador aunque haya clave; lo real a
      Stripe), nunca un id simulado hacia Stripe ni uno real hacia el simulador; en producción el simulador no existe (CANDADO). El guardián EJECUTA la pasarela
@@ -33559,6 +33626,9 @@ const guardianes = {
         buscarDevolucion: [true, (P, x) => P.buscarDevolucion("refunds:1", "refund", x.pi)],
         // La conciliación del día pregunta a los DOS lados (fuera de producción con clave): cada uno con lo suyo (las cuentas reales a Stripe, nunca una simulada).
         delDia: ["ambos", (P, x) => P.delDia(new Date("2026-12-08T00:00:00Z"), new Date("2026-12-09T00:00:00Z"), [x.acct, I(!x.file).acct])],
+        // E1 · Solo lectura, por su id: el costo real de la tarjeta de un cobro y el saldo de una cuenta conectada.
+        costoTarjeta: [false, (P, x) => P.costoTarjeta(x.pi)],
+        saldoCuenta: [false, (P, x) => P.saldoCuenta(x.acct)],
       };
       // Lo que no se decide por un id: lo nuevo (modoPago), las reglas mismas y lo que solo existe en el simulador sin id.
       const PAREJA = new Set(["retener", "cobrarFuera"]);

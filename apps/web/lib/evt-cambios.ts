@@ -297,11 +297,17 @@ export async function procesarCancelacion(cxId: string, lim: { ordenes: number; 
     const op = (await db().query<{ id: string }>(
       `select o.id::text from operations o where ${PEND} and not exists (select 1 from payments p where p.operation_id = o.id and p.status = 'held') and not (o.id = any($2::bigint[])) order by o.id limit 1`, [fechas, saltar])).rows[0]?.id;
     if (!op) break;
+    // E1 (LAUNCH 875) · El costo REAL de la tarjeta de su cobro (lo que Stripe se quedó), si la conciliación todavía no lo trajo: una pregunta, fuera de la
+    // transacción. Si no contesta, queda el estimado.
+    const CT = await import("./costo-tarjeta");
+    await CT.leerCostoDeOperacion(op);
     const r = await tx(async (c) => {
       const d = await anotarDevolucionTotal(c, { op, por: "event_cancelled", actor: cx.by, byKind: cx.kind === "admin" ? "staff" : "business", idem: `evtcx-${cx.id}-${op}`, motivo: `Evento cancelado: ${MOTIVOS_CX[cx.reason].es}`, usados: true });
-      // El costo de la tarjeta de lo devuelto (estimado: 2.9 % + 30 ¢ del cobro) lo absorbe To'Latino (§6 #24); queda para Confianza.
-      const costo = d.total > 0 ? Math.round(d.total * 0.029) + 30 : 0;
-      await c.query(`update event_cancellations set orders_n = orders_n + 1, refunded_cents = refunded_cents + $2, card_cost_cents = card_cost_cents + $3 where id = $1::bigint`, [cx.id, d.ya ? 0 : d.total, d.ya ? 0 : costo]);
+      // El costo de la tarjeta de lo devuelto lo absorbe To'Latino (§6 #24); queda para Confianza. E1 · El real de Stripe (balance_transaction.fee) en
+      // proporción a lo devuelto; sin él, el estimado (2.9 % + 30 ¢), y la parte estimada queda aparte (card_cost_est_cents, 0321).
+      const k = d.ya ? { centavos: 0, real: true } : await CT.costoAbsorbido(c, op, d.total);
+      await c.query(`update event_cancellations set orders_n = orders_n + 1, refunded_cents = refunded_cents + $2, card_cost_cents = card_cost_cents + $3, card_cost_est_cents = card_cost_est_cents + $4
+                      where id = $1::bigint`, [cx.id, d.ya ? 0 : d.total, k.centavos, k.real ? 0 : k.centavos]);
       return d;
     }).catch((e) => { console.error("[evt-cambios] cancelación", cx.id, op, String((e as Error)?.message ?? e).slice(0, 200)); return null; });
     if (!r) { saltar.push(op); continue; }

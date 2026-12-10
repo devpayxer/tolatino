@@ -4462,6 +4462,7 @@
   {"id":"ADM-PLANES.e2-5ea52879269d","es":"ALERTAS DEL DINERO · ABIERTAS","en":"MONEY ALERTS · OPEN","max_len":50,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-5f2ecd4d8ac6","es":"Me hago cargo de la alerta","en":"I’ll take this alert","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-628bc97f4eac","es":"Apartados y layaway","en":"Holds and layaway","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
+  {"id":"ADM-PLANES.e2-6358db955898","es":"Cuenta de cobro con saldo negativo en Stripe","en":"Payout account with a negative Stripe balance","max_len":70,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-63e3d5c7a67e","es":"Lo vi en Stripe: vale la de este monto.","en":"I checked Stripe: the one with this amount counts.","max_len":80,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-64578f4481c7","es":"Rentas","en":"Rentals","max_len":40,"locked":false,"n":2,"donde":["app/admin/Planes.tsx","app/admin/Transacciones.tsx"]},
   {"id":"ADM-PLANES.e2-654529dcd61b","es":"EN PRUEBA","en":"ON TRIAL","max_len":40,"locked":false,"n":3,"donde":["app/admin/Analitica.tsx","app/admin/Planes.tsx"]},

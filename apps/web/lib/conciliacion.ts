@@ -224,6 +224,9 @@ export async function conciliarDia(dia: string, quien: { por: "barrido" } | { po
       pi: st.intents.map((x) => x.id), re: st.refunds.map((x) => x.id), tr: st.transfers.map((x) => x.id), trr: st.reversals.map((x) => x.id), po: st.payouts.map((x) => x.id), dp: st.disputes.map((x) => x.id) });
     const enDia = (iso: string | null) => !!iso && iso >= ini.toISOString().slice(0, 19) && iso < fin.toISOString().slice(0, 19);
     diffs = comparar(st, L, enDia, stripeEnDia);
+    // E1 (LAUNCH 875) · El costo real de la tarjeta de cada cobro vino en la misma lista (su balance_transaction expandido): al libro, una vez y en una
+    // sentencia. Si eso falla, la corrida sigue (no es una diferencia de dinero) y lo dice en el registro; la de mañana lo vuelve a traer (ventana de 3 días).
+    await (await import("./costo-tarjeta")).guardarCostos(st.intents).catch((e) => { console.error("[conciliacion] costo de la tarjeta:", String((e as Error)?.message ?? e).slice(0, 200)); });
     const k = (n: string, s: number, l: number) => { counts[n] = { stripe: s, libro: l }; sN += s; lN += l; };
     k("payment_intent", hoy.intents.length, L.P.filter((x) => enDia(x.at)).length);
     k("refund", hoy.refunds.length, L.R.filter((x) => enDia(x.at)).length);

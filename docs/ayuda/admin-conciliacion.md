@@ -233,6 +233,31 @@ antes del 21 nov no tiene el dato: su alerta dice mirarla en Stripe y resolverla
 | Hay una disputa abierta con el banco sobre ese cobro | «Devuelta por fuera» no sale y la alerta dice por qué; el servidor también lo rechaza: «El cobro tiene una disputa abierta con el banco: si se pierde, el banco ya le devuelve a la persona. Espera a que se cierre.» Si se pierde, queda resuelta sola; si se gana, vuelve a salir. (Desde el 3 dic.) |
 | Lleva muchos días sin resolver | La alerta dice desde hace cuántos días retiene el pago del organizador; pasados los días de Configuración › Eventos («Avisar de un pago retenido por una devolución desde», 14 de fábrica) sale en rojo y en el Inicio del Super Admin. No sale sola: alguien tiene que resolverla. |
 
+### El costo real de la tarjeta, el saldo negativo de una cuenta de cobro y el calendario del martes (desde el 10 dic)
+- **El costo real de la tarjeta:** cada cobro guarda lo que Stripe de verdad se quedó de él (su comisión de procesamiento; la de To'Latino no cuenta).
+  Llega solo con la conciliación de cada día, sin preguntas de más. Cuando un organizador cancela un evento y To'Latino devuelve todo, el costo de la
+  tarjeta que se absorbe (Colas › «Organizadores que cancelan») es ese número real; si Stripe todavía no lo dijo, se le pregunta en ese momento y, si
+  no contesta, queda el estimado de siempre (2.9 % + 30 ¢), y la base anota qué parte es estimada. Una vez guardado, nadie lo cambia. En el sandbox el
+  simulador cobra justo la tarifa estándar, así que el real y el estimado coinciden.
+- **Una cuenta de cobro con saldo negativo:** si una devolución, una reversión o una disputa se lleva de la cuenta de un negocio más de lo que tenía
+  (porque ya se le pagó al banco el martes), su saldo en Stripe queda negativo. Cada pocas horas se mira el saldo de las cuentas que tuvieron dinero
+  de vuelta en los últimos 8 días; si es negativo, llega la alerta **«Cuenta de cobro con saldo negativo en Stripe»** con lo que debe. Stripe lo
+  recupera de lo próximo que le entre y, si no alcanza, de su banco; lo que no se recupere lo pone To'Latino. Si hace falta, pausa sus pagos al banco
+  (Negocio 360° › Dinero). La alerta se cierra sola cuando el saldo vuelve a cero o más; si vuelve a quedar negativo, se reabre.
+- **El calendario del martes en todas las cuentas:** las cuentas de cobro (de negocios y de sillas rentadas) cobran al banco los martes y le dejan a
+  Stripe recuperar un saldo negativo de su banco. Las que ya existían lo reciben solas (el mismo barrido que confirma las pausas): no hay que tocar nada.
+
+| Caso | Qué pasa |
+|---|---|
+| Stripe todavía no tiene el costo de un cobro (recién cobrado o retenido) | Queda sin costo real; la conciliación de los días siguientes lo trae. Si antes se cancela el evento, se usa el estimado y queda marcado como estimado. |
+| Stripe no contesta cuando se mira un saldo | Se anota el intento sin saldo y la alerta no cambia (ni se abre ni se cierra). Ese intento no cuenta como mirada: se vuelve a preguntar en la vuelta siguiente (unos 15 minutos), no a las 6 horas. |
+| Muchas cuentas que mirar a la vez | Se miran de 5 en 5 y cada vuelta tiene un tope de unos 20 segundos; las que no alcanzaron siguen en la vuelta siguiente. |
+| La cuenta sigue negativa | Una sola alerta por episodio: no se repite en cada vuelta. |
+| Resuelves la alerta (a mano o resuelta) y la cuenta sigue negativa | No vuelve a alertar esa cuenta durante **7 días** desde que la resolviste. Pasados los 7 días, si sigue negativa, llega una nueva. |
+| La resolviste y el saldo empeora (queda más negativo que cuando la resolviste) | Llega una alerta nueva enseguida, aunque no hayan pasado los 7 días (también el mismo día). |
+| La resolviste, el saldo volvió a cero o más y después cayó otra vez | Es un episodio nuevo: llega una alerta nueva, aunque sea por menos. |
+| Una cuenta en pausa | Su calendario queda «manual» (pausa) y también le deja a Stripe recuperar un saldo negativo de su banco. |
+
 ## Los eventos del webhook
 El libro se pone al día con lo que Stripe avisa por el webhook (firmado). Al conectar Stripe se crean **dos endpoints** en Stripe (Developers ›
 Webhooks), los dos con la misma dirección (`https://pruebas.tolatino.com/api/stripe/webhook` en el sandbox; la de producción, al encenderla), y cada
@@ -534,6 +559,31 @@ has no tag: its alert says to check it in Stripe and resolve it manually.
 | The bank already returned the money to the person (we lost or accepted a dispute on that charge) | It's resolved on its own, without marking it outside: the alert closes saying the bank returned it, it's in the audit log (To'Latino) and the organizer's payout stops waiting for it. It can't be refunded again or marked outside afterwards. What counts is the total of the lost or accepted disputes on that charge: failed refunds are resolved oldest first while it covers them (two failed $20 refunds and a $20 dispute: only one). The order doesn't matter (the dispute before or after the refund fails). A closed dispute no longer changes status. |
 | There's an open dispute with the bank on that charge | «Refunded outside» doesn't show and the alert says why; the server rejects it too: «The charge has an open dispute with the bank: if it’s lost, the bank already refunds the person. Wait until it closes.» If it's lost, it's resolved on its own; if it's won, it shows again. (Since 3 Dec.) |
 | It has gone unresolved for many days | The alert says how many days it has been holding the organizer's payout; after the days in Settings › Events («Flag a payout held by a refund after», 14 by default) it turns red and shows on the Super Admin Home. It doesn't release on its own: someone has to resolve it. |
+
+### Real card cost, a payout account with a negative balance and the Tuesday schedule (since Dec 10)
+- **Real card cost:** every charge stores what Stripe actually kept from it (its processing fee; To'Latino's fee does not count). It arrives with each
+  day's reconciliation, with no extra calls. When an organizer cancels an event and To'Latino refunds everything, the card cost it absorbs (Queues ›
+  «Organizers who cancel») is that real number; if Stripe has not said it yet, it is asked right then and, if it does not answer, the usual estimate
+  (2.9% + 30¢) is used and the database records which part is estimated. Once stored, nobody changes it. In the sandbox the simulator charges exactly
+  the standard rate, so the real cost and the estimate match.
+- **A payout account with a negative balance:** if a refund, a reversal or a dispute takes more from a business's account than it had (it was already
+  paid out on Tuesday), its Stripe balance goes negative. Every few hours the balance of the accounts that had money go back in the last 8 days is
+  checked; if it is negative, the alert **«Payout account with a negative Stripe balance»** arrives with what it owes. Stripe recovers it from its next
+  funds and, if that is not enough, from its bank; whatever is not recovered is covered by To'Latino. If needed, pause its bank payouts (Business 360° ›
+  Money). The alert closes by itself when the balance is back to zero or more; if it goes negative again, it reopens.
+- **The Tuesday schedule on every account:** payout accounts (businesses and rented chairs) pay out to the bank on Tuesdays and let Stripe recover a
+  negative balance from their bank. Accounts that already existed get it on their own (the same sweep that confirms pauses): nothing to do.
+
+| Case | What happens |
+|---|---|
+| Stripe does not have a charge's cost yet (just charged or on hold) | It stays without a real cost; the next days' reconciliation brings it. If the event is cancelled first, the estimate is used and marked as estimated. |
+| Stripe does not answer when a balance is checked | The attempt is recorded without a balance and the alert does not change (neither opens nor closes). That attempt does not count as a check: it is asked again next round (about 15 minutes), not 6 hours later. |
+| Many accounts to check at once | They are checked 5 at a time and each round is capped at about 20 seconds; those that did not fit go in the next round. |
+| The account stays negative | One alert per episode: it does not repeat every round. |
+| You resolve the alert (by hand or resolved) and the account is still negative | That account does not alert again for **7 days** from when you resolved it. After 7 days, if still negative, a new one arrives. |
+| You resolved it and the balance gets worse (more negative than when you resolved it) | A new alert arrives right away, even before the 7 days (also the same day). |
+| You resolved it, the balance went back to zero or more and then dropped again | It is a new episode: a new alert arrives, even for less. |
+| A paused account | Its schedule stays «manual» (paused) and it also lets Stripe recover a negative balance from its bank. |
 
 ### Webhook events
 The ledger catches up with what Stripe reports through the (signed) webhook. Connecting Stripe means creating **two endpoints** in Stripe (Developers ›

@@ -204,6 +204,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["verificaciones", async () => (await import("./pagos/verificacion")).vencerVerificaciones()], ["pagosAlBanco", async () => (await import("./pagos-banco")).pagarAlBanco()],
         // 9t2 · Pausar o reanudar los pagos al banco se anota antes de Stripe: lo que Stripe no confirmó se le vuelve a pedir (fijar un estado).
         ["pausasStripe", async () => (await import("./pagos-banco")).sincronizarPausas()],
+        // E1 (LAUNCH 966) · El saldo de las cuentas conectadas con dinero que volvió hace poco (cada 15 min como mucho; alerta connected_negative).
+        ["saldoConectadas", async () => (await import("./saldo-conectadas")).vigilarSaldos()],
         ["alertasDinero", async () => (await import("./dinero-alertas")).barrerAlertasDinero()], ["planPro", async () => (await import("./suscripcion")).procesar()],
         // 9t3 · Los cobros de Pro que quedaron en camino (Stripe no contestó o el proceso murió) se terminan con su llave; pasadas 23 h, la alerta.
         ["cobrosPro", async () => (await import("./suscripcion")).barrerCobrosPro()],

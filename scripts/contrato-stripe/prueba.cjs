@@ -81,6 +81,10 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
   const bpx = await pasarela.buscarPayout('refunds:1', 'acct_123'); ok(bpx.ok === false, 'consulta: buscarPayout solo pregunta por un pago a un repartidor (ok: false con otro dato)');
   const blr = await pasarela.buscarDevolucion('leg_charge_refunds:1', 'refund', 'pi_123'); ok(blr.ok === true && ('hallado' in blr || 'varios' in blr), 'consulta: la devolución de un tramo por su dato');
   const bdr = await pasarela.buscarDevolucion('driver_payout_reversals:1', 'reversal', 'tr_123'); ok(bdr.ok === true && ('hallado' in bdr || 'varios' in bdr), 'consulta: la reversión de un pago fallido de un repartidor por su dato');
+  // E1 (LAUNCH 875, 966) · El costo REAL de la tarjeta de un cobro (payment_intents/{id} con latest_charge.balance_transaction expandido; solo «stripe_fee») y el
+  // saldo de una cuenta conectada (balance con su Stripe-Account). La cuenta nueva y reanudar llevan debit_negative_balances (CALENDARIO, arriba).
+  const ct = await pasarela.costoTarjeta('pi_123'); ok(ct.ok === true && (ct.centavos === null || (Number.isInteger(ct.centavos) && ct.centavos >= 0)), 'costo de la tarjeta: payment_intents/{id} con expand latest_charge.balance_transaction');
+  const sc = await pasarela.saldoCuenta(acct); ok(sc.ok === true && Number.isInteger(sc.disponible) && Number.isInteger(sc.pendiente), 'saldo de una cuenta conectada: balance con Stripe-Account');
   // 9k · La huella de una tarjeta guardada (card.fingerprint): payment_methods/{id}.
   const hu = await pasarela.huella('pm_card_visa_123'); ok(hu === null || typeof hu === 'string', 'huella: payment_methods/{id} (card.fingerprint)');
   // 9k · La conciliación del día: payment_intents, refunds, transfers y disputes con created[gte|lt] y paginación, y payouts de una cuenta conectada.

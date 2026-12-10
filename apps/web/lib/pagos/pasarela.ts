@@ -153,6 +153,26 @@ export function evidenciaStripe(e: { texto: string; producto: string; cliente: s
   return { uncategorized_text: e.texto.slice(0, 20000), product_description: e.producto.slice(0, 20000), customer_name: e.cliente, service_date: e.fecha, ...(e.envio ? { shipping_address: e.envio.slice(0, 500) } : {}),
     ...(a.recibo ? { receipt: a.recibo } : {}), ...(a.conversacion ? { customer_communication: a.conversacion } : {}), ...(a.entrega ? { shipping_documentation: a.entrega } : {}), ...(a.otro ? { uncategorized_file: a.otro } : {}) };
 }
+/* E1 · El calendario de los pagos al banco de una cuenta conectada (de un negocio o de una silla): semanal los martes (decisión del fundador; Configuración ›
+   Dinero «pagos_banco_dia», fija), o manual mientras el Super Admin los pausa; y siempre debit_negative_balances (LAUNCH 966: un saldo negativo se recupera
+   de su banco). Lo fijan cuentaCrear y cuentaPagos; las cuentas que ya existían lo reciben por el barrido de las pausas (0321 las marca; pagos-banco ›
+   sincronizarPausas). Guardián calendarioDeCuentas. */
+export const CALENDARIO = (pausar: boolean) => ({ schedule: pausar ? { interval: "manual" } : { interval: "weekly", weekly_anchor: "tuesday" }, debit_negative_balances: true });
+/* E1 (LAUNCH 875) · El costo de la tarjeta en el simulador: la tarifa estándar de Stripe en EE. UU. (2.9 % + 30 ¢). El mismo número es el estimado del
+   libro cuando Stripe todavía no lo dijo (lib/costo-tarjeta.ts › estimado). */
+export const costoSim = (capturado: number) => (capturado > 0 ? Math.round(capturado * 0.029) + 30 : 0);
+type BalanceTx = { fee?: number; fee_details?: { type?: string; amount?: number }[] };
+/* Lo que Stripe se quedó de un cargo, de su balance_transaction expandido: la suma de «stripe_fee» (sin la comisión de To'Latino ni impuestos de terceros);
+   sin desglose, `fee`. null = todavía no hay balance_transaction (o no vino expandido); undefined = vino con una forma que no se entiende. */
+function feeDe(bt: BalanceTx | string | null | undefined): number | null | undefined {
+  if (!bt || typeof bt !== "object") return null;
+  // Con desglose, solo lo de Stripe; un desglose sin «stripe_fee» no se entiende (undefined: «no contestó»), nunca bt.fee (traería la comisión de To'Latino).
+  const conDesglose = Array.isArray(bt.fee_details) && bt.fee_details.length > 0;
+  const det = conDesglose ? bt.fee_details!.filter((d) => d && d.type === "stripe_fee") : null;
+  if (det && !det.length) return undefined;
+  const f = det ? det.reduce((s, d) => s + Number(d.amount), 0) : Number(bt.fee);
+  return Number.isFinite(f) && f >= 0 ? Math.round(f) : undefined;
+}
 export const pasarela = {
   modo: modoPago,
   /* 9 dic (modo por cuenta) · El modo de algo que ya tiene id (una cuenta, un cobro, una tarjeta), y si el simulador existe (fuera de producción). */
@@ -522,7 +542,9 @@ export const pasarela = {
       type: "express", country: "US", capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
       business_type: "individual", business_profile: { name: nombre, mcc: o.mcc ?? "5812" }, metadata: o.meta ?? { business_id: clave },
       // 9k · Los pagos al banco, fijos los martes (decisión del fundador; Configuración › Dinero «pagos_banco_dia»).
-      settings: { payouts: { schedule: { interval: "weekly", weekly_anchor: "tuesday" } } },
+      // E1 (LAUNCH 966) · Y si su saldo queda negativo (una devolución o una disputa se llevó más de lo que tenía), Stripe lo recupera de su banco
+      // (debit_negative_balances): con cobros con destino, lo que no se recupere lo pone To'Latino. Lo mismo en cuentaPagos (CALENDARIO).
+      settings: { payouts: CALENDARIO(false) },
     }, { idem: `acct-${clave}` });
     return a.id;
   },
@@ -566,9 +588,48 @@ export const pasarela = {
     if (modoDe(cuenta) === "apagado") return false;
     if (cuenta.startsWith("acct_sim_")) return true;
     try {
-      await stripe("POST", `/v1/accounts/${encodeURIComponent(cuenta)}`, { settings: { payouts: { schedule: pausar ? { interval: "manual" } : { interval: "weekly", weekly_anchor: "tuesday" } } } });
+      await stripe("POST", `/v1/accounts/${encodeURIComponent(cuenta)}`, { settings: { payouts: CALENDARIO(pausar) } });
       return true;
     } catch { return false; }
+  },
+  /* E1 (LAUNCH 966) · El saldo de una cuenta conectada (lo disponible y lo pendiente, en dólares): con cobros con destino, una devolución o una disputa
+     se lleva el dinero de SU saldo y puede dejarlo negativo (lib/saldo-conectadas.ts lo vigila). Con Stripe, GET /v1/balance con su Stripe-Account; en el
+     simulador, la misma cuenta que paga los martes (simPagarAlBanco: lo cobrado neto de devoluciones y comisión, más lo transferido, menos lo pagado al
+     banco), que sí puede quedar negativa. Solo lectura. { ok: false } = no contestó (nunca se concluye «está bien» sin respuesta). */
+  async saldoCuenta(cuenta: string): Promise<{ ok: true; disponible: number; pendiente: number } | { ok: false }> {
+    const m = modoDe(cuenta);
+    if (m === "apagado") return { ok: false };
+    if (m === "simulador") {
+      const r = (await db().query<{ saldo: string }>(
+        `select (coalesce((select sum((i.captured_cents - i.refunded_cents) - (i.fee_cents::bigint * (i.captured_cents - i.refunded_cents) / nullif(i.captured_cents, 0)))
+                             from sim_intents i where i.destination = $1 and i.status = 'succeeded' and i.captured_cents > 0), 0)
+                 + coalesce((select sum(t.amount_cents - t.reversed_cents) from sim_transfers t where t.destination = $1), 0)
+                 - coalesce((select sum(p.amount_cents) from sim_payouts p where p.destination = $1 and p.status <> 'failed'), 0))::text as saldo`, [cuenta])).rows[0];
+      return { ok: true, disponible: Number(r?.saldo ?? 0), pendiente: 0 };
+    }
+    try {
+      const b = await stripe<{ available?: { amount?: number; currency?: string }[]; pending?: { amount?: number; currency?: string }[] }>("GET", "/v1/balance", undefined, { cuenta });
+      const usd = (l?: { amount?: number; currency?: string }[]) => (l ?? []).filter((x) => x.currency === "usd").reduce((s, x) => s + (Number.isFinite(x.amount) ? Math.round(Number(x.amount)) : 0), 0);
+      if (!Array.isArray(b.available)) return { ok: false };
+      return { ok: true, disponible: usd(b.available), pendiente: usd(b.pending) };
+    } catch { return { ok: false }; }
+  },
+  /* E1 (LAUNCH 875) · El costo REAL de la tarjeta de un cobro: lo que Stripe se quedó de él (la parte «stripe_fee» del balance_transaction de su cargo; la
+     comisión de To'Latino no es costo). Stripe no devuelve ese costo al devolver el cobro: es lo que To'Latino absorbe cuando devuelve todo. centavos null =
+     todavía no se sabe (sin cargo capturado o sin su balance_transaction): se vuelve a preguntar. En el simulador, la tarifa estándar de Stripe en EE. UU.
+     (2.9 % + 30 ¢ de lo capturado). Solo lectura; nunca dentro de una transacción abierta. */
+  async costoTarjeta(pi: string): Promise<{ ok: true; centavos: number | null } | { ok: false }> {
+    const m = modoDe(pi);
+    if (m === "apagado") return { ok: false };
+    if (m === "simulador") {
+      const r = (await db().query<{ c: number; st: string }>(`select captured_cents as c, status as st from sim_intents where id = $1`, [pi])).rows[0];
+      return { ok: true, centavos: r && r.st === "succeeded" && r.c > 0 ? costoSim(r.c) : null };
+    }
+    try {
+      const x = await stripe<{ latest_charge?: { balance_transaction?: BalanceTx | string | null } | string | null }>("GET", `/v1/payment_intents/${encodeURIComponent(pi)}`, { expand: ["latest_charge.balance_transaction"] });
+      const c = typeof x.latest_charge === "object" && x.latest_charge ? feeDe(x.latest_charge.balance_transaction) : null;
+      return c === undefined ? { ok: false } : { ok: true, centavos: c };
+    } catch { return { ok: false }; }
   },
   async cuentaLeer(cuenta: string): Promise<EstadoCuenta | null> {
     if (cuenta.startsWith("acct_sim_") || modoDe(cuenta) !== "stripe") return null; // el simulador escribe el estado al completar el alta
@@ -914,7 +975,7 @@ async function simDelDia(desde: Date, hasta: Date): Promise<LadoStripe> {
         q<{ id: string; cuenta: string; monto: number; estado: string }>(`select id, destination as cuenta, amount_cents as monto, status as estado from sim_payouts where created_at >= $1::timestamptz and created_at < $2::timestamptz`),
         q<{ id: string; pi: string; monto: number; estado: string }>(`select id, payment_intent as pi, amount_cents as monto, status as estado from sim_disputes where created_at >= $1::timestamptz and created_at < $2::timestamptz`),
       ]);
-      return { intents: I, refunds: R, transfers: T, reversals: V, payouts: P, disputes: D };
+      return { intents: I.map((x) => ({ ...x, costo: x.estado === "succeeded" && x.capturado > 0 ? costoSim(x.capturado) : null })), refunds: R, transfers: T, reversals: V, payouts: P, disputes: D };
     }
 }
 /* El lado de Stripe de un día (solo con clave: lo llama delDia). */
@@ -932,7 +993,7 @@ async function stripeDelDia(desde: Date, hasta: Date, cuentas: string[]): Promis
       return out;
     };
     const [I, R, T, D] = await Promise.all([
-      todo<{ id: string; amount: number; amount_received: number; status: string; latest_charge?: { amount_refunded?: number } | string | null }>("/v1/payment_intents", { expand: ["data.latest_charge"] }),
+      todo<{ id: string; amount: number; amount_received: number; status: string; latest_charge?: { amount_refunded?: number; balance_transaction?: BalanceTx | string | null } | string | null }>("/v1/payment_intents", { expand: ["data.latest_charge.balance_transaction"] }),
       todo<{ id: string; payment_intent: string | null; amount: number; status: string }>("/v1/refunds"),
       todo<{ id: string; destination: string; amount: number; amount_reversed: number; reversals?: { data?: { id: string; amount: number; created: number }[] } }>("/v1/transfers"),
       todo<{ id: string; payment_intent: string | null; amount: number; status: string }>("/v1/disputes"),
@@ -940,7 +1001,8 @@ async function stripeDelDia(desde: Date, hasta: Date, cuentas: string[]): Promis
     const P: LadoStripe["payouts"] = [];
     for (const a of cuentas.filter((x) => /^acct_[A-Za-z0-9]+$/.test(x))) for (const p of await todo<{ id: string; amount: number; status: string }>("/v1/payouts", {}, a)) P.push({ id: p.id, cuenta: a, monto: p.amount, estado: p.status });
     return {
-      intents: I.map((x) => ({ id: x.id, monto: x.amount, capturado: x.amount_received, devuelto: typeof x.latest_charge === "object" && x.latest_charge ? x.latest_charge.amount_refunded ?? 0 : 0, estado: x.status })),
+      intents: I.map((x) => ({ id: x.id, monto: x.amount, capturado: x.amount_received, devuelto: typeof x.latest_charge === "object" && x.latest_charge ? x.latest_charge.amount_refunded ?? 0 : 0, estado: x.status,
+        costo: typeof x.latest_charge === "object" && x.latest_charge ? feeDe(x.latest_charge.balance_transaction) ?? null : null })),
       refunds: R.filter((x) => x.status !== "failed" && x.status !== "canceled").map((x) => ({ id: x.id, pi: x.payment_intent ?? "", monto: x.amount })),
       transfers: T.map((x) => ({ id: x.id, destino: x.destination, monto: x.amount, revertido: x.amount_reversed })),
       reversals: T.flatMap((x) => (x.reversals?.data ?? []).filter((v) => v.created >= rango.gte && v.created < rango.lt).map((v) => ({ id: v.id, transfer: x.id, monto: v.amount }))),
@@ -991,7 +1053,9 @@ function estadoDevolucion(st: string): Hallado["estado"] {
 }
 /* Lo que dice «Stripe» de un día, para la conciliación (lib/conciliacion.ts compara cada objeto con el libro propio). */
 export type LadoStripe = {
-  intents: { id: string; monto: number; capturado: number; devuelto: number; estado: string }[];
+  /* E1 (LAUNCH 875) · costo: lo que Stripe se quedó del cargo (balance_transaction.fee, solo «stripe_fee»), null si todavía no se sabe. La conciliación lo
+     guarda en payments.stripe_fee_cents (sin llamadas de más: viene en la misma lista, expandida). */
+  intents: { id: string; monto: number; capturado: number; devuelto: number; estado: string; costo?: number | null }[];
   refunds: { id: string; pi: string; monto: number }[];
   transfers: { id: string; destino: string; monto: number; revertido: number }[];
   reversals: { id: string; transfer: string; monto: number }[];

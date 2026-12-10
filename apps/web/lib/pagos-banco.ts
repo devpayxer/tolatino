@@ -83,6 +83,16 @@ export async function sincronizarPausas(): Promise<number> {
   await U.porTandas(B, 50, async (vistos) => (await db().query<{ b: string }>(
     `select business_id as b from stripe_accounts where payouts_sync_at is not null and payouts_sync_at < now() - interval '1 minute' and not (business_id = any($1::text[]))
       order by payouts_sync_at, business_id limit 50`, [vistos])).rows, (x) => x.b, async (x) => { if (await aplicarPausaEnStripe(x.b)) n++; });
+  // E1 (LAUNCH 1957, 0321) · Las cuentas propias de las sillas rentadas (member_payout_accounts) no se pausan, pero su calendario (martes) y
+  // debit_negative_balances también se fijan en Stripe: las que ya existían quedaron marcadas (payouts_sync_at) y aquí se le pide a Stripe hasta que conteste.
+  await U.porTandas(B, 50, async (vistos) => (await db().query<{ m: string; acct: string; marca: string }>(
+    `select member_id::text as m, stripe_account_id as acct, payouts_sync_at::text as marca from member_payout_accounts
+      where payouts_sync_at is not null and payouts_sync_at < now() - interval '1 minute' and not (member_id = any($1::uuid[]))
+      order by payouts_sync_at, member_id limit 50`, [vistos])).rows, (x) => x.m, async (x) => {
+    if (!(await pasarela.cuentaPagos(x.acct, false).catch(() => false))) return; // como las pausas: sigue marcada y se vuelve a pedir en la vuelta siguiente
+    await db().query(`update member_payout_accounts set payouts_sync_at = null where member_id = $1::uuid and payouts_sync_at = $2::timestamptz`, [x.m, x.marca]);
+    n++;
+  });
   B.fin();
   return n;
 }

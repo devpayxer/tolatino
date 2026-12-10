@@ -1,0 +1,76 @@
+/* E1 (10 dic) · La verificación con Stripe DE VERDAD en modo prueba (LAUNCH 1960, 2675 f, 875, 966, 1957 y 6294): el código real de la pasarela (compilado
+   igual que el contrato, por correr.sh --modo-prueba) contra api.stripe.com con la llave de PRUEBA del sandbox. Lo que stripe-mock no puede decir (no guarda
+   estado): que la tarjeta 4000 0027 6000 3184 pide verificar, que un cobro fuera de sesión vuelve con authentication_required, que una devolución de la
+   plataforma devuelve su metadata al buscarla, que el costo real de un cobro llega en su balance_transaction (y en la lista del día), que una cuenta Express
+   nace con los martes y debit_negative_balances y se puede leer su saldo, y que los dos endpoints del webhook escuchan exactamente lo que el código maneja.
+   Mueve solo dinero de PRUEBA: crea cobros de prueba (uno se devuelve en parte, otro se cancela) y UNA cuenta Express de prueba por corrida.
+   Se niega con una llave real o con STRIPE_API_BASE (esto no es el simulador). Nunca imprime la llave.
+   Uso (donde esté la llave de prueba y salida a api.stripe.com: el sandbox):  STRIPE_SECRET_KEY=sk_test_… bash scripts/contrato-stripe/correr.sh --modo-prueba
+   Opcional: TOLATINO_URL=https://pruebas.tolatino.com para comparar la dirección de los endpoints del webhook. */
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const key = (process.env.STRIPE_SECRET_KEY || '').trim();
+if (!/^(sk|rk)_test_/.test(key)) { console.error('✗ solo con una llave de PRUEBA de Stripe (sk_test_ / rk_test_) en STRIPE_SECRET_KEY'); process.exit(2); }
+if (process.env.STRIPE_API_BASE || process.env.STRIPE_FILES_BASE) { console.error('✗ sin STRIPE_API_BASE ni STRIPE_FILES_BASE: esto va contra Stripe de verdad, no contra un simulador'); process.exit(2); }
+const { pasarela } = require(process.env.CONTRATO_OUT + '/pagos/pasarela.js');
+const { stripe } = require(process.env.CONTRATO_OUT + '/pagos/stripe.js');
+const RAIZ = path.resolve(__dirname, '..', '..');
+let n = 0, mal = 0;
+// El detalle de un fallo nunca lleva un secreto (el client_secret de un cobro, una llave): esas claves salen tapadas.
+const TAPAR = /secret|secreto|llave|key|token/i;
+const ok = (c, m, det) => { n++; if (c) console.log('  ✓', m); else { mal++; console.log('  ✗', m, det === undefined ? '' : '· ' + JSON.stringify(det, (k, v) => (k && TAPAR.test(k) ? '[tapado]' : v)).slice(0, 300)); } };
+const RUN = Date.now().toString(36) + crypto.randomBytes(2).toString('hex');
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+const conj = (nm) => { const t = fs.readFileSync(path.join(RAIZ, 'apps/web/lib/stripe-eventos.ts'), 'utf8');
+  return [...((new RegExp(`export const ${nm}: ReadonlySet<string> = new Set\\(\\[([^\\]]*)\\]\\)`).exec(t) ?? [])[1] ?? '').matchAll(/"([a-z_.]+)"/g)].map((m) => m[1]).sort(); };
+(async () => {
+  ok(pasarela.modo() === 'stripe', 'con la llave de prueba: modo Stripe');
+  console.log('1 · 3-D Secure (1960)');
+  const a = await pasarela.retenerPlataforma({ centavos: 1500, pm: 'pm_card_authenticationRequired', cliente: null, idem: `e1v-3ds-${RUN}`, grupo: `e1v-${RUN}`, meta: { prueba: 'e1-modo-prueba' } });
+  ok(a.ok && a.estado === 'accion' && typeof a.secreto === 'string' && a.secreto.startsWith(a.pi + '_secret_'), 'la tarjeta 4000 0027 6000 3184 pide verificar: requires_action con su client_secret (la hoja llama a handleNextAction)', { ok: a.ok, estado: a.estado, codigo: a.codigo });
+  if (a.ok) ok((await pasarela.liberar(a.pi)).ok, 'y se puede cancelar sin cobrar');
+  const f = await pasarela.cobrarDirecto({ centavos: 1499, pm: 'pm_card_authenticationRequired', cliente: null, idem: `e1v-fuera-${RUN}`, meta: { prueba: 'e1-modo-prueba', kind: 'pro' } });
+  ok(!f.ok && /authentication_required|requires_action/.test(String(f.codigo)), 'un cobro fuera de sesión con esa tarjeta vuelve con authentication_required (la renovación trae al dueño a confirmar)', f);
+  console.log('2 · Cobro, costo real, devolución con metadata y la lista del día (875, 2675 f, 1960)');
+  const r = await pasarela.retenerPlataforma({ centavos: 5000, pm: 'pm_card_visa', cliente: null, idem: `e1v-cobro-${RUN}`, grupo: `e1v-${RUN}`, meta: { prueba: 'e1-modo-prueba' } });
+  ok(r.ok && r.estado === 'retenido', 'retener un cobro de la plataforma', r);
+  if (!r.ok) throw new Error('sin cobro no sigue');
+  ok((await pasarela.capturarPlataforma(r.pi, 5000)).ok, 'capturarlo');
+  let costo = null;
+  for (let i = 0; i < 10 && costo === null; i++) { const c = await pasarela.costoTarjeta(r.pi); if (c.ok) costo = c.centavos; if (costo === null) await dormir(1500); }
+  ok(Number.isInteger(costo) && costo > 0 && costo < 5000, `el costo real llega en su balance_transaction: ${costo} ¢ (la tarifa estándar daría ${Math.round(5000 * 0.029) + 30})`, costo);
+  const ref = `sponsorship_refunds:${Date.now()}`;
+  const d = await pasarela.devolver(r.pi, 700, `e1v-dev-${RUN}`, { plataforma: true, meta: { tl_intencion: ref } });
+  ok(d.ok && /^re_/.test(d.id), 'devolver parte, con su dato buscable (metadata tl_intencion)', d);
+  let b = null;
+  for (let i = 0; i < 10 && !(b && b.ok && b.hallado); i++) { b = await pasarela.buscarDevolucion(ref, 'refund', r.pi); if (!(b.ok && b.hallado)) await dormir(1500); }
+  ok(b && b.ok && b.hallado && b.hallado.id === d.id && b.hallado.centavos === 700, 'GET /v1/refunds?payment_intent= devuelve la metadata de la devolución de la plataforma (buscarDevolucion la encuentra)', b);
+  const hoy = await pasarela.delDia(new Date(Date.now() - 3600_000), new Date(Date.now() + 600_000), []);
+  const enLista = hoy.intents.find((x) => x.id === r.pi);
+  ok(!!enLista && enLista.costo === costo && enLista.devuelto === 700, 'la lista del día (conciliación) trae el cobro con su costo y lo devuelto', enLista);
+  ok(hoy.refunds.some((x) => x.id === d.id), 'y la devolución');
+  console.log('3 · Una cuenta Express de prueba: el martes, debit_negative_balances y su saldo (1957, 877, 966)');
+  const acct = await pasarela.cuentaCrear(`e1v-${RUN}`, `Verificacion E1 ${RUN}`);
+  ok(/^acct_/.test(acct), 'crear la cuenta Express (como «Conectar» del panel)');
+  const ac = await stripe('GET', `/v1/accounts/${acct}`);
+  const pay = ac.settings && ac.settings.payouts;
+  ok(pay && pay.schedule && pay.schedule.interval === 'weekly' && pay.schedule.weekly_anchor === 'tuesday', 'nace con los pagos al banco los martes', pay && pay.schedule);
+  ok(pay && pay.debit_negative_balances === true, 'y con debit_negative_balances (Stripe recupera un saldo negativo de su banco)', pay);
+  ok(pay && pay.schedule && Number.isInteger(pay.schedule.delay_days), `los días que Stripe retiene antes del pago: ${pay && pay.schedule && pay.schedule.delay_days} (877: con dinero real, confirmar que la transferencia del martes no espera otra semana)`);
+  ok(await pasarela.cuentaPagos(acct, true) && (await stripe('GET', `/v1/accounts/${acct}`)).settings.payouts.schedule.interval === 'manual', 'pausar: calendario manual');
+  ok(await pasarela.cuentaPagos(acct, false) && (await stripe('GET', `/v1/accounts/${acct}`)).settings.payouts.schedule.weekly_anchor === 'tuesday', 'reanudar: vuelve al martes');
+  const s = await pasarela.saldoCuenta(acct);
+  ok(s.ok && Number.isInteger(s.disponible) && Number.isInteger(s.pendiente), 'leer su saldo con su Stripe-Account', s);
+  const po = await pasarela.delDia(new Date(Date.now() - 86400_000), new Date(Date.now() + 600_000), [acct]);
+  ok(Array.isArray(po.payouts), 'la conciliación lista sus payouts con su Stripe-Account');
+  console.log('4 · Los dos endpoints del webhook escuchan lo que el código maneja (1957, 2675 e, 6294)');
+  const W = (await stripe('GET', '/v1/webhook_endpoints', { limit: 100 })).data || [];
+  const url = (process.env.TOLATINO_URL || '').replace(/\/$/, '');
+  const DP = conj('DE_PLATAFORMA'), DC = conj('DE_CONNECT');
+  const de = (tipo) => W.filter((e) => e.metadata && e.metadata.tolatino === tipo && e.status === 'enabled' && (!url || e.url === `${url}/api/stripe/webhook`));
+  const p1 = de('stripe_webhook_secret'), p2 = de('stripe_webhook_secret_connect');
+  const igual = (a2, b2) => a2.length === b2.length && [...a2].sort().every((x, i) => x === b2[i]);
+  ok(p1.length === 1 && igual(p1[0].enabled_events, DP), `el de la cuenta (${DP.length} eventos: ${DP.join(', ')})`, p1.map((e) => ({ url: e.url, ev: e.enabled_events })));
+  ok(p2.length === 1 && igual(p2[0].enabled_events, DC), `el de las cuentas conectadas (${DC.length} eventos: ${DC.join(', ')})`, p2.map((e) => ({ url: e.url, ev: e.enabled_events })));
+  console.log(`\n${mal ? '✗' : '✓'} modo prueba: ${n - mal}/${n} · cuenta de prueba creada: ${acct}`);
+  process.exit(mal ? 1 : 0);
+})().catch((e) => { console.error('✗ se cortó:', e && e.message ? e.message : e); process.exit(1); });

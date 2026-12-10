@@ -76,7 +76,8 @@ const casos = [
   ['disputaConEvidencia', DI, '      if (!up.ok) return { ok: false, msg: "Stripe no aceptó un archivo de la evidencia. No se envió nada; inténtalo otra vez." };\n', ''],
   ['disputaConEvidencia', M, "raise exception 'de la evidencia solo cambia, una vez, su archivo en Stripe y cuándo se envió';", 'return new;'],
   // pagoAlBancoMartes: la cuenta nueva sin el martes; el webhook sin payouts; la Configuración se puede cambiar
-  ['pagoAlBancoMartes', PA, '      settings: { payouts: { schedule: { interval: "weekly", weekly_anchor: "tuesday" } } },\n', ''],
+  ['pagoAlBancoMartes', PA, '      settings: { payouts: CALENDARIO(false) },\n', ''],
+  ['pagoAlBancoMartes', PA, 'weekly_anchor: "tuesday" }, debit_negative_balances', 'weekly_anchor: "monday" }, debit_negative_balances'],
   ['pagoAlBancoMartes', WH, '    case "payout.paid":\n', ''],
   ['pagoAlBancoMartes', M, `    false, '{"es":"Fijo los martes por decisión del fundador.","en":"Fixed on Tuesdays by founder decision."}', null, 950),`, `    true, null, null, 950),`],
   // devolverRepartido: una sola llave para todas las partes; Transacciones vuelve a devolver de un solo cobro
