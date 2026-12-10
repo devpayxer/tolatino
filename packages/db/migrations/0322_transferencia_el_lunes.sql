@@ -28,18 +28,26 @@ update platform_config set value = '1'::jsonb, note = 'LAUNCH 877: la transferen
  where key = 'evt_pago_dia' and value <> '1'::jsonb;
 
 -- La regla en la base: la transferencia de eventos, el día anterior al pago al banco (ISO: lunes = 1 … domingo = 7).
+-- Disparador de FILA que solo mira la regla cuando la fila tocada es una de sus dos claves: una escritura de cualquier otra clave no lee
+-- platform_config (cfg_int), así no espera un candado ajeno ni lo cruza (cfgcarrera9t: «lock table platform_config» mientras otra sesión
+-- cambia config_keys de otra clave). Los disparadores AFTER de fila corren al final de la sentencia y ven todo lo que cambió en ella: mover las
+-- dos claves en UNA misma sentencia sigue pasando.
 create or replace function config_transferencia_antes_del_banco() returns trigger language plpgsql as $$
-declare t int := cfg_int('evt_pago_dia'); b int := cfg_int('pagos_banco_dia');
+declare t int; b int;
 begin
+  if not ((tg_op <> 'DELETE' and new.key in ('evt_pago_dia', 'pagos_banco_dia')) or (tg_op <> 'INSERT' and old.key in ('evt_pago_dia', 'pagos_banco_dia'))) then
+    return null;
+  end if;
+  t := cfg_int('evt_pago_dia'); b := cfg_int('pagos_banco_dia');
   if t <> ((b + 5) % 7) + 1 then
     raise exception 'config: la transferencia al organizador (evt_pago_dia = %) va el día ANTES del pago al banco (pagos_banco_dia = %): el mismo día o después, el pago al banco espera una semana (LAUNCH 877). Para mover el día del banco, mueve las dos claves en UNA misma sentencia (update config_keys … where key in (''evt_pago_dia'', ''pagos_banco_dia'')): la regla se mira al final de cada sentencia', t, b;
   end if;
   return null;
 end $$;
 drop trigger if exists config_keys_transferencia_antes_del_banco on config_keys;
-create trigger config_keys_transferencia_antes_del_banco after insert or update or delete on config_keys for each statement execute function config_transferencia_antes_del_banco();
+create trigger config_keys_transferencia_antes_del_banco after insert or update or delete on config_keys for each row execute function config_transferencia_antes_del_banco();
 drop trigger if exists platform_config_transferencia_antes_del_banco on platform_config;
-create trigger platform_config_transferencia_antes_del_banco after insert or update or delete on platform_config for each statement execute function config_transferencia_antes_del_banco();
+create trigger platform_config_transferencia_antes_del_banco after insert or update or delete on platform_config for each row execute function config_transferencia_antes_del_banco();
 
 -- Las liquidaciones que todavía no llegaron a su día, a su lunes. El disparador de la tabla (event_settlements_antes, 0318) repone pay_on en una
 -- pendiente o retenida (la app nunca lo cambia): se apaga SOLO para esta sentencia, dentro de la transacción (el patrón de 0203), y se vuelve a encender.

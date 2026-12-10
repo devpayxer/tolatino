@@ -33689,15 +33689,29 @@ const guardianes = {
     if (!/try \{ CT = await import\("\.\/costo-tarjeta"\); await CT\.leerCostoDeOperacion\(op\); \}\s*catch \(e\) \{ console\.error\("\[evt-cambios\] costo de la tarjeta:"/.test(ec) || !ec.includes("CT ? await CT.costoAbsorbido(c, op, d.total) : { centavos: costoSim(d.total), real: false }"))
       falla(G, EC, 0, "la cancelación de un evento: el import de ./costo-tarjeta y la pregunta del costo van en su propio try; si no carga, la devolución sigue");
     // (4) LAUNCH 877 (decisión del fundador, 10 dic) · La transferencia al organizador sale el día ANTES del pago al banco (lunes → martes): el mismo día,
-    // con delay_days, el pago al banco podía esperar una semana. 0322 la fija (evt_pago_dia = 1, no editable) y la base la impone (disparador por sentencia
-    // en config_keys y platform_config); ninguna migración posterior la quita; el organizador lee el día de su BANCO (pagos_banco_dia) donde dice «a tu banco».
+    // con delay_days, el pago al banco podía esperar una semana. 0322 la fija (evt_pago_dia = 1, no editable) y la base la impone (disparador de FILA en
+    // config_keys y platform_config que solo lee la configuración cuando la fila es una de sus dos claves); ninguna migración posterior la quita; el
+    // organizador lee el día de su BANCO (pagos_banco_dia) donde dice «a tu banco».
     const M2 = "packages/db/migrations/0322_transferencia_el_lunes.sql";
     if (!existsSync(M2)) return falla(G, M2, 0, "falta 0322: la transferencia al organizador el día antes del pago al banco (LAUNCH 877)");
     const m2 = readFileSync(M2, "utf8");
     if (!/update config_keys\s+set def = 1, editable = false,[\s\S]*?where key = 'evt_pago_dia';/.test(m2)) falla(G, M2, 0, "evt_pago_dia: el lunes (def = 1) y fijo (editable = false), el día antes del pago al banco");
-    if (!/if t <> \(\(b \+ 5\) % 7\) \+ 1 then/.test(m2) || !/create trigger config_keys_transferencia_antes_del_banco after insert or update or delete on config_keys for each statement/.test(m2)
-        || !/create trigger platform_config_transferencia_antes_del_banco after insert or update or delete on platform_config for each statement/.test(m2))
+    if (!/if t <> \(\(b \+ 5\) % 7\) \+ 1 then/.test(m2) || !/create trigger config_keys_transferencia_antes_del_banco after insert or update or delete on config_keys for each row/.test(m2)
+        || !/create trigger platform_config_transferencia_antes_del_banco after insert or update or delete on platform_config for each row/.test(m2))
       falla(G, M2, 0, "la base impone la regla: la transferencia (evt_pago_dia) el día anterior al pago al banco (pagos_banco_dia), en config_keys y en platform_config");
+    // La regla solo lee la configuración cuando la fila tocada es evt_pago_dia o pagos_banco_dia: leerla en CADA escritura (disparador por sentencia)
+    // colgaba cfgcarrera9t (una sesión con «lock table platform_config» y otra que cambia config_keys de otra clave esperaban la una a la otra).
+    if (!/if not \(\(tg_op <> 'DELETE' and new\.key in \('evt_pago_dia', 'pagos_banco_dia'\)\) or \(tg_op <> 'INSERT' and old\.key in \('evt_pago_dia', 'pagos_banco_dia'\)\)\) then\n    return null;\n  end if;\n  t := cfg_int\('evt_pago_dia'\)/.test(m2))
+      falla(G, M2, 0, "la regla de la transferencia lee la configuración solo si la fila es evt_pago_dia o pagos_banco_dia (si no, una escritura de otra clave espera el candado de platform_config)");
+    // La clase: ningún disparador POR SENTENCIA de config_keys o platform_config lee la configuración (cfg_*, platform_config, config_keys); corre en cada
+    // escritura de cualquier clave y espera el candado de la tabla (cfgcarrera9t). Si tiene que leer, de fila y filtrado por clave.
+    {
+      const migsC = archivos.filter((x) => /^packages\/db\/migrations\/\d{4}_[^/]+\.sql$/.test(x)).map((f) => [f, readFileSync(f, "utf8")]);
+      const cuerpo = new Map();
+      for (const [, t] of migsC) for (const x of t.matchAll(/create or replace function (\w+)\(\) returns trigger[\s\S]*?\$\$([\s\S]*?)\$\$/g)) cuerpo.set(x[1], x[2]);
+      for (const [f, t] of migsC) for (const x of t.matchAll(/create trigger (\w+) (?:after|before) [\w ]+ on (config_keys|platform_config) for each statement execute function (\w+)\(\)/g))
+        if (/\bcfg_\w+\(|\b(?:from|join) (?:platform_config|config_keys)\b/.test(cuerpo.get(x[3]) ?? "")) falla(G, f, 0, `${x[1]}: disparador por sentencia en ${x[2]} que lee la configuración; corre en cada escritura de cualquier clave y espera el candado de la tabla (cfgcarrera9t): de fila y filtrado por clave`);
+    }
     // Las pendientes que no llegaron a su día pasan a su lunes: el disparador de la tabla repone pay_on, así que la corrección va con él apagado y encendido
     // en la misma transacción (la revisión cazó un update que no hacía nada; la prueba stripe9q aplica la migración real y lo mira en la base).
     if (!/alter table event_settlements disable trigger user;\nupdate event_settlements s set pay_on = evt_pago_dia\([\s\S]*?;\nalter table event_settlements enable trigger user;/.test(m2))
