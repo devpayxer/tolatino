@@ -19,6 +19,7 @@
 //   Además (0313): la cotización es de quien pide y lleva a la entrega del pedido; sin entrega no hay viaje.
 // Uso: DATABASE_URL=… node pruebas/e2e/din9paga.cjs
 const ENT = require('../lib/entorno.cjs');
+const { modosDelSandbox } = require('../lib/pasarela-mentira.cjs');
 const { preparar, prepararGuardado } = require('../lib/envios-prueba.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
 
@@ -33,7 +34,7 @@ const t0 = Date.now();
     const { B, v1, suelta, falla, atrasar, T, NEG, OTRO_NEG, P, pide, otroUsuario, admin } = X;
     const AUD = [];
     const PG = cargar('apps/web/lib/reparto-paga.ts', { './db': B, './admin': { auditar: async (_c, a) => { AUD.push(a); } } });
-    const COB = cargar('apps/web/lib/cobros.ts', { './db': B, './pagos/pasarela': { pasarela: { modo: () => 'simulador' } }, './vista-equipo': { soloLectura: () => false },
+    const COB = cargar('apps/web/lib/cobros.ts', { './db': B, './pagos/pasarela': { pasarela: { modo: () => 'simulador', ...modosDelSandbox() } }, './vista-equipo': { soloLectura: () => false },
       './reparto-paga': PG, './avisos': {}, './dinero-alertas': {}, './soporte-equipo': {}, './soporte': {}, './consulta-pasarela': {}, './devolucion-consulta': {},
       // Cobros repara los cobros a medias del negocio antes de contar (repararPagos): aquí no hay ninguno del mercado, de apartados ni de estimados.
       './mercado': { repararMercado: async () => {} }, './apartados': { repararApartados: async () => {} }, './estimados': { repararEstimados: async () => {} } });

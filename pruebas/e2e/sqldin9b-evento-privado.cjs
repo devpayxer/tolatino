@@ -16,6 +16,7 @@
 // Precondiciones propias (corre dos veces seguidas): su restaurante, su dueña, su cliente y su tarjeta; no toca nada de la semilla.
 // Uso: DATABASE_URL=… node pruebas/e2e/sqldin9b-evento-privado.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
+const { modosDelSandbox } = require('../lib/pasarela-mentira.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
 const crypto = require('crypto');
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
@@ -37,7 +38,7 @@ const config = { valores, valor: async (k) => (await valores(k))[k], cfgSql: (k)
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
 // La pasarela de mentira: retiene siempre; la captura contesta lo que diga `captura` («no» = el banco dijo que no); soltar, siempre.
 const P = {
-  modo: () => 'simulador', captura: 'ok', capturas: [], liberadas: [],
+  modo: () => 'simulador', ...modosDelSandbox(), captura: 'ok', capturas: [], liberadas: [],
   async retener() { return { ok: true, pi: `pi_fake_s9be_${hex()}`, estado: 'retenido', marca: 'visa', ultimos4: '4242' }; },
   async cobrar(pi, n) { this.capturas.push(pi); return this.captura === 'no' ? { ok: false, codigo: 'card_declined' } : { ok: true, cobrado: n }; },
   async liberar(pi) { this.liberadas.push(pi); return { ok: true }; },

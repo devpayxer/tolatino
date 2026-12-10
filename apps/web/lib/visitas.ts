@@ -152,7 +152,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
       if (!pm) { await c.query("rollback"); return no("Elige la tarjeta para el depósito.", "Choose the card for the deposit.", { tarjeta: true }); }
       fee = Math.min(await comision(c, "cita", dep), dep);
-      const cliente = await pasarela.cliente(userId).catch(() => null);
+      const cliente = await pasarela.cliente(userId, pm).catch(() => null);
       ret = await pasarela.retener({ centavos: dep, comision: fee, destino: quien.cuenta!, pm, cliente, idem: `visita-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { appointment: numero, business_id: x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Visita ${numero} (se retuvo el depósito y no se guardó)`, en: `Visit ${numero} (deposit held and not saved)` }, monto: dep, persona: userId, negocio: x.id, ciudad: x.city };

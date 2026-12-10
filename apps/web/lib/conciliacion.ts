@@ -187,7 +187,7 @@ export function comparar(st: LadoStripe, L: Awaited<ReturnType<typeof libro>>, e
     else if (est !== l.status && !(l.status === "accepted" && est === "lost")) dif({ kind: "dispute", problem: "estado", stripeId: d.id, ledgerRef: d.id, negocio: l.biz, ciudad: l.city, stripeCents: d.monto, ledgerCents: l.amount, stripeStatus: d.estado, ledgerStatus: l.status });
   }
   const SD = new Set(st.disputes.map((x) => x.id));
-  for (const l of L.D) if (enDia(l.at) && !SD.has(l.id) && (pasarela.modo() === "stripe" || l.id.startsWith("dp_sim_"))) dif({ kind: "dispute", problem: "falta_en_stripe", stripeId: null, ledgerRef: l.id, negocio: l.biz, ciudad: l.city, stripeCents: null, ledgerCents: l.amount, stripeStatus: null, ledgerStatus: l.status });
+  for (const l of L.D) if (enDia(l.at) && !SD.has(l.id) && pasarela.modoDe(l.id) !== "apagado") dif({ kind: "dispute", problem: "falta_en_stripe", stripeId: null, ledgerRef: l.id, negocio: l.biz, ciudad: l.city, stripeCents: null, ledgerCents: l.amount, stripeStatus: null, ledgerStatus: l.status });
   return out;
 }
 
@@ -211,8 +211,11 @@ export async function conciliarDia(dia: string, quien: { por: "barrido" } | { po
   const counts: Record<string, { stripe: number; libro: number }> = {};
   try {
     // 9w-2 · Y las cuentas de los repartidores independientes (sus payouts los manda To'Latino).
-    const cuentas = (await db().query<{ a: string }>(`select a from (select stripe_account_id as a from stripe_accounts where simulated = $1::boolean and payouts_enabled
-                                                        union select stripe_account_id from driver_stripe_accounts where simulated = $1::boolean and payouts_enabled) x order by a limit 20000`, [modo === "simulador"])).rows.map((x) => x.a);
+    // 9 dic (modo por cuenta) · Las de los lados que corren (fuera de producción con clave, las dos: delDia pregunta a cada lado por las suyas).
+    const L2 = pasarela.lados(), sims = L2 === "simulador" || L2 === "ambos", reales = L2 === "stripe" || L2 === "ambos";
+    const cuentas = (await db().query<{ a: string }>(`select a from (select stripe_account_id as a, simulated as s from stripe_accounts where payouts_enabled
+                                                        union select stripe_account_id, simulated from driver_stripe_accounts where payouts_enabled) x
+                                                      where (x.s and $1::boolean) or (not x.s and $2::boolean) order by a limit 20000`, [sims, reales])).rows.map((x) => x.a);
     const st = await pasarela.delDia(new Date(ini.getTime() - DIA), new Date(fin.getTime() + DIA), cuentas);
     // Qué objetos de Stripe son del día: se vuelve a pedir solo la ventana del día (barato en el simulador; con Stripe, la misma paginación).
     const hoy = await pasarela.delDia(ini, fin, cuentas);

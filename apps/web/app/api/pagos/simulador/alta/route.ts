@@ -5,11 +5,12 @@ import { accesoPanel } from "@/lib/panel";
 import { yo } from "@/lib/cuenta";
 import { simularAltaSilla } from "@/lib/sillas";
 
-/* Simulador del sandbox: «completar el alta en Stripe». Solo existe sin clave de Stripe y fuera de producción; solo el dueño
-   de esa cuenta simulada la completa. Deja la cuenta habilitada con un banco de prueba y vuelve al panel. */
+/* Simulador del sandbox: «completar el alta en Stripe». Solo existe fuera de producción y solo para una cuenta simulada (9 dic, modo por cuenta: también con
+   la clave de PRUEBA de Stripe en el llavero, la cuenta acct_sim_ de un negocio de ejemplo sigue en el simulador); solo el dueño de esa cuenta simulada la
+   completa. Deja la cuenta habilitada con un banco de prueba y vuelve al panel. */
 export async function GET(req: NextRequest) {
-  if (pasarela.modo() !== "simulador") return new NextResponse("No disponible", { status: 404 });
   const cuenta = req.nextUrl.searchParams.get("cuenta") ?? "", volver = req.nextUrl.searchParams.get("volver") ?? "";
+  if (!cuenta.startsWith("acct_sim_") || pasarela.modoDe(cuenta) !== "simulador") return new NextResponse("No disponible", { status: 404 });
   // La cuenta propia de una silla rentada (3d): solo el barbero de esa silla la completa.
   if (cuenta.startsWith("acct_sim_m-")) {
     const u = await yo();

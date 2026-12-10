@@ -3,8 +3,7 @@ import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { dirEnvio, opcionesApartar } from "@/lib/apartados";
-import { misTarjetas } from "@/lib/cobros";
-import { pasarela } from "@/lib/pagos/pasarela";
+import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { Apartar } from "./Apartar";
 import { llave } from "@/lib/llaves-proveedores";
 
@@ -18,8 +17,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const o = await opcionesApartar(id, u?.id ?? null);
   if (!o) redirect(`/n/${id}`);
   // Envío de la tienda (4q-2): la tarjeta y la dirección de la persona (solo si la tienda envía y cobra con tarjeta).
-  const modo = pasarela.modo();
-  const pago = (o.envio || o.plan) && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id) : [] } : null;
+  const modo = await modoDeNegocio(id); // 9 dic (modo por cuenta) · el de la cuenta del negocio
+  const pago = (o.envio || o.plan) && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id, modo) : [] } : null;
   const dir = o.envio && u ? await dirEnvio(u.id, id) : null;
   return <Apartar o={o} es={lang === "es"} yo={!!u} pago={pago} dir={dir} />;
 }

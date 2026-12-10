@@ -23,4 +23,15 @@ function completarPasarela(P, D) {
     },
   });
 }
-module.exports = { completarPasarela };
+/* 9 dic (modo por cuenta) · Las reglas del modo de la pasarela REAL (modoDe, cuentaUsable, haySimulador, lados) en el sandbox sin clave, para la mentira
+   que solo declara modo() 'simulador' y no pasa por completarPasarela: el código decide el modo de cada cuenta, cobro o tarjeta con ellas. Son las del código
+   (lib/pagos/pasarela.ts), nunca una copia; no tocan la base ni Stripe. */
+function modosDelSandbox() {
+  const no = () => { throw new Error('pasarela-mentira: las reglas del modo no tocan la base ni Stripe'); };
+  const real = cargar('apps/web/lib/pagos/pasarela.ts', {
+    '../db': { db: no, tx: no }, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': { llaveYa: () => null, llave: async () => null },
+    './stripe': { ErrorStripe: class extends Error {}, stripe: no, stripeArchivo: no }, '../tiendas/revision': { pagoBloqueado: async () => null },
+  }).pasarela;
+  return { modoDe: real.modoDe, haySimulador: real.haySimulador, cuentaUsable: real.cuentaUsable, lados: real.lados, mismoLado: real.mismoLado, mezcla: real.mezcla };
+}
+module.exports = { completarPasarela, modosDelSandbox };

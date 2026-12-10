@@ -106,7 +106,7 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
       const p = typeof pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(pm) ? pm : null;
       if (!p) { await c.query("rollback"); return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true }); }
       fee = Math.min(await comision(c, "viaje", t.cents), t.cents);
-      const cliente = await pasarela.cliente(userId).catch(() => null);
+      const cliente = await pasarela.cliente(userId, p).catch(() => null);
       const ret = await pasarela.retener({ centavos: t.cents, comision: fee, destino: x.cuenta, pm: p, cliente, idem: `precio-${numero}-v${t.v}-${clave}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { trip: numero, business_id: x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(`${ret.mensaje.es} No se cobró nada.`, `${ret.mensaje.en} Nothing was charged.`, { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Mudanza ${numero} (se retuvo el precio aceptado y no se guardó)`, en: `Move ${numero} (accepted price held and not saved)` }, monto: t.cents, persona: userId, negocio: x.id, ciudad: x.city };

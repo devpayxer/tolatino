@@ -3,8 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { citasPublica, citaVista } from "@/lib/citas";
-import { misTarjetas } from "@/lib/cobros";
-import { pasarela } from "@/lib/pagos/pasarela";
+import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { Booking } from "./Booking";
 import { llave } from "@/lib/llaves-proveedores";
 
@@ -31,8 +30,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const hacen = cp.gente.filter((p) => s.hacen.some((h) => h.id === p.id));
   const con = hacen.some((p) => p.id === sp.con) ? sp.con! : cp.model === "chair" ? null : "any";
   if (!con) redirect(`/n/${id}?tab=svc`);
-  const modo = pasarela.modo();
-  const pago = u && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id) } : modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: [] } : null;
+  const modo = await modoDeNegocio(id); // 9 dic (modo por cuenta) · el de la cuenta del negocio
+  const pago = u && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: [] } : null;
   return (
     <Booking cp={cp} svcId={s.id} inicial={{ opts, adds, con, ...(cambiar ? {} : diaHora(sp.i, sp.h)) }} es={lang === "es"} pago={pago}
       yo={u?.first_name ? { nombre: [u.first_name, u.last_name].filter(Boolean).join(" "), tel: u.phone } : null}

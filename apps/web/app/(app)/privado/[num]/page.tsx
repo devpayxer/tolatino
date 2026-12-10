@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
-import { misTarjetas } from "@/lib/cobros";
+import { misTarjetas, modoDeOperacion } from "@/lib/cobros";
 import { evpVista } from "@/lib/evento-privado";
-import { pasarela } from "@/lib/pagos/pasarela";
 import { EstadoEvp } from "./EstadoEvp";
 import { llave } from "@/lib/llaves-proveedores";
 
@@ -18,7 +17,7 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/privado/${num}`)}`);
   const x = await evpVista(u.id, num);
   if (!x) notFound();
-  const modo = pasarela.modo();
-  const pago = x.quote && x.quote.st === "sent" && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id) } : null;
+  const modo = await modoDeOperacion(num); // 9 dic (modo por cuenta) · el de la cuenta del negocio
+  const pago = x.quote && x.quote.st === "sent" && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
   return <EstadoEvp x={x} es={lang === "es"} pago={pago} />;
 }

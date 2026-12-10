@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { vistaMercado } from "@/lib/mercado";
-import { pasarela } from "@/lib/pagos/pasarela";
+import { modoDeOperacion } from "@/lib/cobros";
 import { clienteVeRuta } from "@/lib/ruta";
 import { llamadaDisponiblePedido } from "@/lib/llamada";
 import { hiloDelCliente } from "@/lib/chat-cliente";
@@ -20,7 +20,7 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   const v = await vistaMercado(num, { userId: u.id });
   if (!v) notFound();
   // 9n-4 · La hoja del banco (3-D Secure) del OK por más necesita el modo de la pasarela y la llave pública.
-  const modo = pasarela.modo();
+  const modo = await modoDeOperacion(num); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   // 9n · El mapa en vivo del repartidor del mercado: solo el cliente de ESTE pedido, desde «Recogí» (el SSE lo vuelve a revisar en cada cambio).
   const ruta = v.modo === "delivery" && v.st === "confirmed" && !!v.reparto?.rep ? await clienteVeRuta(u.id, num) : false;
   // 9w-12p1 · «Llamar al repartidor» (número oculto): solo si el servidor deja llamar en este pedido (entrega activa, interruptor, tope).

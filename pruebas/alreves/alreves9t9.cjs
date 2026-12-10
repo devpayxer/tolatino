@@ -28,7 +28,7 @@ const casos = [
   [H, '    vistos.push(...L.map(clave));\n', '', 'porTandas no repite en la corrida'],
   // barrerPlanes
   [PL, '    await B.cada(L, (x) => x.numero, (x) => unPlan(x, entorno));', '    for (const x of L) await unPlan(x, entorno);', 'bucle por elemento a mano'],
-  [PL, '    await U.porTandas(B, 50, async (vistos) => (await db().query<P>(TOCA_PLAN, [vistos, pasarela.modo()])).rows, (x) => x.numero, (x) => unPlan(x, entorno), { clave: (x) => x.id });',
+  [PL, '    await U.porTandas(B, 50, async (vistos) => (await db().query<P>(TOCA_PLAN, [vistos, pasarela.lados()])).rows, (x) => x.numero, (x) => unPlan(x, entorno), { clave: (x) => x.id });',
     '    for (const x of (await db().query<P>(TOCA_PLAN, [[], pasarela.modo()])).rows) await unPlan(x, entorno);', 'recorre TOCA_PLAN por tandas'],
   [PL, '   order by least(case when s.status = \'paused\' then s.paused_until end, s.next_charge_on, s.next_visit_on) nulls last, s.id\n', '', 'TOCA_PLAN elige lo que toca hoy en la ciudad'],
   [PL, 's.next_charge_on <= (now() at time zone ci.timezone)::date and (s.retry_on is null', 's.next_charge_on <= now()::date and (s.retry_on is null', 'TOCA_PLAN elige lo que toca hoy en la ciudad'],

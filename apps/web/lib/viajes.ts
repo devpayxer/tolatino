@@ -191,7 +191,7 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
       if (!pm) { await c.query("rollback"); return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true }); }
       fee = Math.min(await comision(c, "viaje", tot), tot);
-      const cliente = await pasarela.cliente(userId).catch(() => null);
+      const cliente = await pasarela.cliente(userId, pm).catch(() => null);
       ret = await pasarela.retener({ centavos: tot, comision: fee, destino: x.cuenta!, pm, cliente, idem: `viaje-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { trip: numero, business_id: x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(`${ret.mensaje.es} No se retuvo nada.`, `${ret.mensaje.en} Nothing was held.`, { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Viaje ${numero} (se retuvo el total y no se guardó)`, en: `Trip ${numero} (total held and not saved)` }, monto: tot, persona: userId, negocio: x.id, ciudad: x.city };

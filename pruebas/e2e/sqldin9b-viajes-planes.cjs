@@ -11,6 +11,7 @@
 // (las salidas de otras corridas no se tocan) y el de planes por SU número.
 // Uso: DATABASE_URL=… node pruebas/e2e/sqldin9b-viajes-planes.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
+const { modosDelSandbox } = require('../lib/pasarela-mentira.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
 const { hoyCiudad } = require('../lib/hoy-ciudad.cjs');
 const crypto = require('crypto');
@@ -29,7 +30,7 @@ const avisados = [];
 const avisos = { avisar: async (u, t, v) => { avisados.push(['u', u, t, v]); return true; }, avisarMuchos: async () => undefined, avisarNegocio: async (b, t, v) => { avisados.push(['b', b, t, v]); return true; } };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
 const P = {
-  modo: () => 'simulador', liberadas: [], cobros: [],
+  modo: () => 'simulador', ...modosDelSandbox(), liberadas: [], cobros: [],
   async liberar(pi) { this.liberadas.push(pi); return { ok: true }; },
   async cobrarFuera(x) { this.cobros.push(x.idem); return { ok: true, id: `pi_fake_s9bv_${hex()}`, marca: 'visa', ultimos4: '4242' }; },
   async cobrarDirecto(x) { return this.cobrarFuera(x); },

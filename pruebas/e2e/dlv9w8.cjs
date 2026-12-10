@@ -11,6 +11,7 @@
 // En un worktree exige su base (PRUEBAS_DB_CONT, la URL de su salida: pruebas/lib/base-explicita.cjs) y su servidor (PRUEBAS_URL).
 // Uso: PRUEBAS_URL=http://localhost:3150 … node pruebas/e2e/dlv9w8.cjs   (CAP9W8=carpeta para las capturas; por defecto <salida>/cap/9w8/)
 const ENT = require('../lib/entorno.cjs');
+const { modosDelSandbox } = require('../lib/pasarela-mentira.cjs');
 const path = require('path'), fs = require('fs'), { execSync } = require('child_process');
 const { chromium, devices } = require('playwright');
 const { prepararGuardado } = require('../lib/envios-prueba.cjs');
@@ -242,7 +243,7 @@ const HOY = `(now() at time zone 'America/New_York')::date`, LUNES = `date_trunc
     await D.conectar(uIndep, true); if (!(await D.miPunto(uIndep, P.sur)).ok) throw new Error('el punto de Inés'); await publicar();
     const STRIPE = {}, ALERTAS = [], CERRADAS = [];
     const RDp = cargar('apps/web/lib/repartidor-dinero.ts', { './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set() }, './pagos/verificacion': {},
-      './pagos/pasarela': { pasarela: { modo: () => 'simulador', capturarPlataforma: async (pi) => (STRIPE[pi] ?? []).shift() ?? { ok: true }, simPayoutsRepartidorQueLlegan: async () => [] } },
+      './pagos/pasarela': { pasarela: { modo: () => 'simulador', ...modosDelSandbox(), capturarPlataforma: async (pi) => (STRIPE[pi] ?? []).shift() ?? { ok: true }, simPayoutsRepartidorQueLlegan: async () => [] } },
       './cobros': { capturaSinRespuesta: (r) => !!r && !r.ok && r.codigo === 'red', soltarSuelta: async () => ({ e: 'liberada' }) },
       // 9w-12 · alertarAsiento usa alertarOReabrir (la que se cerró sola se reabre si vuelve a fallar): aquí, la misma anotación.
       './dinero-alertas': { alertar: async (k, sj, x) => { ALERTAS.push({ k, sj, x }); return true; }, alertarOReabrir: async (k, sj, x) => { ALERTAS.push({ k, sj, x }); return true; },

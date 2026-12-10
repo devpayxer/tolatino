@@ -4,7 +4,6 @@ import { yo } from "@/lib/cuenta";
 import { misTarjetas } from "@/lib/cobros";
 import { pantallaPago } from "@/lib/boletos";
 import { idioma } from "@/lib/idioma";
-import { pasarela } from "@/lib/pagos/pasarela";
 import { Pagar } from "./Pagar";
 import { llave } from "@/lib/llaves-proveedores";
 
@@ -18,7 +17,7 @@ export default async function Page({ params }: { params: Promise<{ apartado: str
   const p = await pantallaPago(u.id, apartado, lang === "es");
   if (!p) notFound();
   if (p.estado === "converted" && p.numero) redirect(`/eventos/orden/${p.numero}`);
-  const modo = pasarela.modo();
+  const modo = p.modo; // 9 dic (modo por cuenta) · el de la cuenta del organizador
   if (modo === "apagado") redirect(`/eventos/${p.evento.slug}?fecha=${p.fecha}`);
-  return <Pagar p={p} es={lang === "es"} pago={{ modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id) }} />;
+  return <Pagar p={p} es={lang === "es"} pago={{ modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) }} />;
 }

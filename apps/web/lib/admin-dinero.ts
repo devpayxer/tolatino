@@ -18,9 +18,9 @@ export async function datosDinero(s: Staff, negocio: string) {
               coalesce(sum(fee_cents::bigint * (amount_cents - refunded_cents) / amount_cents) filter (where status in ('captured', 'partially_refunded')), 0)::int as comision,
               count(*)::int as n
          from payments where business_id = $1 and created_at > now() - interval '90 days'`, [negocio]),
-    db().query<{ estado: string; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; desde: string | null; quien: string | null; sim: boolean }>(
+    db().query<{ estado: string; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; desde: string | null; quien: string | null; sim: boolean; acct: string }>(
       `select a.status as estado, a.bank_last4 as banco, a.requirements as pide, a.payouts_paused as pausado, a.paused_reason as motivo,
-              to_char(a.paused_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde, a.simulated as sim,
+              to_char(a.paused_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde, a.simulated as sim, a.stripe_account_id as acct,
               (select coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Equipo') from users u where u.id = a.paused_by) as quien
          from stripe_accounts a where a.business_id = $1`, [negocio]),
     /* Pagos semanales: lo cobrado de cada semana (lunes a domingo, hora de la ciudad) menos devoluciones y comisión sale al
@@ -57,7 +57,7 @@ export async function datosDinero(s: Staff, negocio: string) {
     return { martes: w.martes, monto: w.neto, n: w.n, st: c?.pausado && t > ahora - 7 * 86_400_000 ? "hold" : t > ahora ? "next" : "sent" } as const;
   });
   return {
-    modo: pasarela.modo(),
+    modo: c ? pasarela.modoDe(c.acct) : pasarela.modo(), // 9 dic (modo por cuenta) · el de SU cuenta
     kpi: k.rows[0]!,
     cuenta: c,
     pagos,

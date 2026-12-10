@@ -33,6 +33,7 @@
 // El barrido se acota a los eventos de esta prueba (barrerEventos({ solo })): no toca los pendientes de las demás.
 // Uso: DATABASE_URL=… node pruebas/e2e/webhook9t.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
+const { modosDelSandbox } = require('../lib/pasarela-mentira.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
 const { esFijo } = require('../lib/telefonos-fijos.cjs');
 const crypto = require('crypto');
@@ -73,7 +74,7 @@ const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, 
 const alertas = {};
 // La pasarela de mentira: devuelve una vez por llave.
 const P = {
-  modo: () => 'simulador', salio: new Map(),
+  modo: () => 'simulador', ...modosDelSandbox(), salio: new Map(),
   async devolver(pi, n, idem) {
     const ya = this.salio.get(idem);
     if (ya) return { ok: true, id: ya };

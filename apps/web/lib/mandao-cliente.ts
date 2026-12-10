@@ -278,7 +278,7 @@ export async function pedirMandao(userId: string, p: PedidoMandao): Promise<Pedi
     total += Q.reduce((a, q) => a + q.precio, 0);
     if (total !== p.totalVistoCents) return recotizar();
   }
-  const cliente = await clienteStripe(userId);
+  const cliente = await clienteStripe(userId, p.pm);
   const a: NuevoEnvio = {
     ciudad: r.ciudad, tipo: r.tipo, vuelta: r.vuelta, que: p.que, categoria: p.categoria, tamano: p.tamano, marcas: p.marcas ?? [], valorCents: p.valorCents ?? 0,
     cuando: p.cuando, ventana: p.ventana ?? null, direccionLaPone: r.laPone ? "counterpart" : "requester", acepto: p.acepto, lista: p.lista, fotoId: p.fotoId ?? null,
@@ -341,8 +341,8 @@ async function atarFoto(cx: { query: (q: string, v: unknown[]) => Promise<unknow
 }
 
 /* Stripe guarda la tarjeta en el cliente de la persona (en el sandbox, no hay cliente). */
-async function clienteStripe(userId: string): Promise<string | null> {
-  try { return await (await import("./pagos/pasarela")).pasarela.cliente(userId); } catch { return null; }
+async function clienteStripe(userId: string, pm: string): Promise<string | null> {
+  try { return await (await import("./pagos/pasarela")).pasarela.cliente(userId, pm); } catch { return null; } // 9 dic · con su tarjeta: la simulada no lleva cliente
 }
 
 /* Revisión de 9w-12e · ¿La persona pidió borrar su cuenta (users.delete_at; su status sigue 'active' los 30 días)? Su Mandao programado o de cada semana

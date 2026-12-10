@@ -28,7 +28,7 @@ const ev = (c: Q, op: string, kind: string, actor: "user" | "member" | "system",
    citas.ts: una simulada solo en el sandbox; una real, solo con la clave de Stripe). Sin cuenta, todo se paga en el local. */
 async function tarjetaDe(negocio: string): Promise<{ on: boolean; cuenta: string | null }> {
   const a = (await db().query<{ acct: string }>(`select stripe_account_id as acct from stripe_accounts where business_id = $1 and charges_enabled`, [negocio])).rows[0]?.acct ?? null;
-  const modo = pasarela.modo(), ok = !!a && modo !== "apagado" && a.startsWith("acct_sim_") === (modo === "simulador");
+  const ok = !!pasarela.cuentaUsable(a); // 9 dic (modo por cuenta)
   return { on: ok, cuenta: ok ? a : null };
 }
 
@@ -115,7 +115,7 @@ async function retenerFalta(c: PoolClient, o: Op, kind: "estimate" | "extra", se
   const own = (await c.query(`select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [o.uid, pm])).rowCount;
   if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
   const fee = Math.min(await comision(c, "cita", falta), falta);
-  const cliente = await pasarela.cliente(o.uid).catch(() => null);
+  const cliente = await pasarela.cliente(o.uid, pm).catch(() => null);
   const r = await pasarela.retener({ centavos: falta, comision: fee, destino: t.cuenta, pm, cliente, idem: `${kind}-${o.id}-${seq}-${pm.slice(-24)}`, usuario: { id: o.uid, negocio: o.biz, ciudad: o.city }, meta: { appointment: o.numero, business_id: o.biz, kind } });
   if (!r.ok) return no(r.mensaje.es, r.mensaje.en, { tarjeta: true });
   if (r.estado === "accion") return bancoPide(r, { que: { es: `Cita ${o.numero} (lo que falta del estimado pidió verificación del banco)`, en: `Appointment ${o.numero} (the rest of the estimate asked for bank verification)` }, monto: falta, persona: o.uid, negocio: o.biz, ciudad: o.city });

@@ -31,7 +31,7 @@ const ID = /^\d{1,18}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 export { NUM_B, CODIGO_BOL };
 class NoBol extends Error { constructor(public msg: Bi, public extra: Record<string, unknown> = {}) { super(msg.es); } }
 const no = (es: string, en: string, extra: Record<string, unknown> = {}) => new NoBol({ es, en }, extra);
-type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; vencido?: true; tarjeta?: true; agotado?: true; entrar?: true };
+type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; vencido?: true; tarjeta?: true; agotado?: true; entrar?: true; codigo?: "modo" };
 
 /* Lo que manda el teléfono: ids y cantidades. Nunca precios ni totales. */
 export type BoletosIn = { fecha: string; boletos: { id: string; q: number }[]; mesa: string | null; extras: string[]; codigo: string | null };
@@ -68,8 +68,7 @@ export function estadoDe(v: FilaVenta): EstadoVenta | null {
   if (v.est !== "live") return null;
   if (v.cerrada) return "cerrada";
   if (!v.pro) return "free";
-  const modo = pasarela.modo();
-  if (!v.cuenta || modo === "apagado" || v.cuenta.startsWith("acct_sim_") !== (modo === "simulador")) return "sin_cobros";
+  if (!pasarela.cuentaUsable(v.cuenta)) return "sin_cobros"; // 9 dic (modo por cuenta) · la simulada fuera de producción aunque haya clave
   return "abierta";
 }
 export function textoVenta(e: EstadoVenta, hasta: string, es: boolean): string {
@@ -382,6 +381,8 @@ export type PantallaPago = {
   evento: { slug: string; title: string; dia: string; h0: number; venue: string; edad: number; org: string; img: string | null; dark: boolean };
   lineas: { k: "t" | "m" | "a"; n: string; q: number; unit: number; seats?: number }[]; subtotal: number; descuento: number; total: number; boletos: number;
   espera: boolean; // 6d · una oferta de la lista de espera («SE LIBERÓ UN LUGAR»)
+  /* 9 dic (modo por cuenta) · El modo del cobro: el de la cuenta de cobro del organizador (la simulada al simulador aunque haya clave de Stripe). */
+  modo: import("./pagos/pasarela").ModoPago;
 };
 export async function pantallaPago(userId: string, holdId: string, es: boolean): Promise<PantallaPago | null> {
   if (!UUID.test(String(holdId))) return null;
@@ -397,6 +398,7 @@ export async function pantallaPago(userId: string, holdId: string, es: boolean):
     apartado: h.id, estado: vencido ? "expired" : (h.st as PantallaPago["estado"]), numero: h.num, segundos: h.seg, fecha: h.fid,
     evento: { slug: v.slug, title: bi(v.title, es), dia: v.ldate, h0: v.h0, venue: v.venue, edad: v.edad, org: v.bname, img: v.img, dark: v.dark },
     lineas: h.lines.map((l) => ({ k: l.k, n: bi(l.n, es), q: l.q, unit: l.unit, seats: l.seats })), subtotal: h.sub, descuento: h.desc, total: h.total, boletos: h.tn, espera: h.espera,
+    modo: pasarela.cuentaUsable(v.cuenta) ? pasarela.modoDe(v.cuenta) : "apagado",
   };
 }
 
@@ -430,6 +432,11 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
       await tx((x) => soltarEn(x, holdId, "released")).catch(() => undefined);
       throw no(`${v && est ? textoVenta(est, v.hasta, true) : "Esa fecha ya no está a la venta."} No se cobró nada.`, `${v && est ? textoVenta(est, v.hasta, false) : "That date is no longer on sale."} Nothing was charged.`, { vencido: true });
     }
+    // 9 dic (revisión de modo por cuenta) · El cobro es de la plataforma y después se le transfiere al organizador: la tarjeta tiene que ser del lado de SU
+    // cuenta (simulada con simulada, real con real), o la transferencia saldría de un saldo que nunca recibió el dinero. Antes de cobrar nada y antes de
+    // preguntarle nada a Stripe (ni la huella). Una tarjeta sin lado aquí (real en el sandbox sin clave, simulada en producción) sigue a la pasarela, que
+    // la rechaza como siempre («no es de prueba»).
+    if (pasarela.modoDe(pm) !== "apagado" && !pasarela.mismoLado(pm, v.cuenta)) throw no(`${pasarela.mezcla.es} No se cobró nada.`, `${pasarela.mezcla.en} Nothing was charged.`, { tarjeta: true, codigo: "modo" });
     // Mientras paga, el apartado no vence (2 min de margen); el contador de la pantalla es solo pantalla.
     if (h.st === "held" && h.vivo) await db().query(`update ticket_holds set expires_at = greatest(expires_at, now() + interval '2 minutes') where id = $1::uuid and status = 'held' and expires_at > now()`, [holdId]);
     // 6d · Una oferta de la lista de espera vencida no se vuelve a apartar: ya pasó a la siguiente persona.
@@ -448,7 +455,7 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
     const ya = await entradasDe(c, h.fid, userId, dev, pm, holdId, await pasarela.huella(pm)), maxP = Math.min(cfg.evt_boletos_persona_fecha_max, v.mpp ?? 1000);
     if (ya + h.admits > maxP) throw no(`Hasta ${maxP} entradas por persona para esta fecha. No se cobró nada.`, `Up to ${maxP} entries per person for this date. Nothing was charged.`);
     // 1) Autorizar la tarjeta (no cobra todavía).
-    const cliente = await pasarela.cliente(userId).catch(() => null);
+    const cliente = await pasarela.cliente(userId, pm).catch(() => null);
     const ret = await pasarela.retenerPlataforma({ centavos: h.total, pm, cliente, idem: `${holdId}-${pm.slice(-24)}-${h.intento}`, grupo: `evt-${h.eid}`, meta: { hold: holdId, event_id: h.eid, business_id: v.biz }, usuario: { id: userId, negocio: v.biz, ciudad: h.city } });
     if (!ret.ok) throw no(`No se cobró nada y tus boletos siguen guardados. ${ret.mensaje.es}`, `Nothing was charged and your tickets are still held. ${ret.mensaje.en}`, { tarjeta: true });
     pi = ret.pi;

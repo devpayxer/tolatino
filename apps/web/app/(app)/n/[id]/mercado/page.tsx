@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
-import { misTarjetas } from "@/lib/cobros";
+import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { opcionesMercado } from "@/lib/mercado";
-import { pasarela } from "@/lib/pagos/pasarela";
 import { PedidoMercado } from "./PedidoMercado";
 import { llave } from "@/lib/llaves-proveedores";
 
@@ -18,7 +17,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const [{ id }, lang, u] = await Promise.all([params, idioma(), yo()]);
   const o = await opcionesMercado(id, u?.id ?? null);
   if (!o) redirect(`/n/${id}`);
-  const modo = pasarela.modo();
-  const pago = modo !== "apagado" && o.tarjeta ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id) : [] } : null;
+  const modo = await modoDeNegocio(id); // 9 dic (modo por cuenta) · el de la cuenta del negocio
+  const pago = modo !== "apagado" && o.tarjeta ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id, modo) : [] } : null;
   return <PedidoMercado o={o} es={lang === "es"} yo={!!u} pago={pago} />;
 }

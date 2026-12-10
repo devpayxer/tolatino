@@ -5,6 +5,8 @@ const R = ENT.RAIZ;
 const M = 'packages/db/migrations/0110_eventos_cambios_dinero.sql', C = 'apps/web/lib/evt-cambios.ts', L = 'apps/web/lib/evt-liquidacion.ts', D = 'apps/web/lib/boletos-despues.ts',
   BA = 'apps/web/lib/barrido.ts', PA = 'apps/web/lib/pagos/pasarela.ts', CT = 'scripts/contrato-stripe/prueba.cjs', SE = 'scripts/prueba-firma-ses/prueba.mjs', TX = 'apps/web/lib/admin-tx.ts',
   AE = 'apps/web/app/panel/acciones-eventos.ts';
+// event_settlements_antes la redefine la última migración que la toca (hoy 0318, modo por cuenta): sus casos la rompen ahí.
+const MS = require('../lib/ultima-fn.cjs').archivoUltimaFn('event_settlements_antes');
 const casos = [
   // scriptsSeLeen (la falla del CI de 6d: una variable declarada dos veces)
   ['scriptsSeLeen', CT, "  const tr = await pasarela.transferir(", "  const tr = 1; const tr = await pasarela.transferir("],
@@ -25,14 +27,14 @@ const casos = [
   ['devolucionTotalAlCancelar', BA, '["evtCancelaciones", () => cxs.barrerCancelaciones()], ', ""],
   ['devolucionTotalAlCancelar', M, "create unique index if not exists event_cancellations_una_idx", "create index if not exists event_cancellations_una_idx"],
   // pagoDespuesDelEvento
-  ['pagoDespuesDelEvento', M, "  if d.ends_at > now() then raise exception 'evt_liq_antes: la fecha todavía no termina'; end if;\n", ""],
-  ['pagoDespuesDelEvento', M, "  if (now() at time zone tz)::date < old.pay_on then raise exception", "  if false then raise exception"],
-  ['pagoDespuesDelEvento', M, "  if k.abiertas > 0 then raise exception 'evt_liq_disputa: hay una disputa abierta en esta fecha'; end if;\n", ""],
-  ['pagoDespuesDelEvento', M, "  if k.pendientes > 0 then raise exception 'evt_liq_devolucion: hay devoluciones pendientes en esta fecha'; end if;\n", ""],
-  ['pagoDespuesDelEvento', M, "  if evt_liq_retener_nuevo(new.event_id, new.business_id) then raise exception 'evt_liq_nuevo: primer evento de un organizador nuevo sobre el tope: lo revisa Confianza'; end if;\n", ""],
-  ['pagoDespuesDelEvento', M, " or a.payouts_paused then raise exception 'evt_liq_cuenta", " then raise exception 'evt_liq_cuenta"],
-  ['pagoDespuesDelEvento', M, "new.base_cents := k.base;", "new.base_cents := coalesce(new.base_cents, k.base);"],
-  ['pagoDespuesDelEvento', M, "      raise exception 'evt_liq_fija: lo que se transfiere ya quedó fijo';", "      null;"],
+  ['pagoDespuesDelEvento', MS, "  if d.ends_at > now() then raise exception 'evt_liq_antes: la fecha todavía no termina'; end if;\n", ""],
+  ['pagoDespuesDelEvento', MS, "  if (now() at time zone tz)::date < old.pay_on then raise exception", "  if false then raise exception"],
+  ['pagoDespuesDelEvento', MS, "  if k.abiertas > 0 then raise exception 'evt_liq_disputa: hay una disputa abierta en esta fecha'; end if;\n", ""],
+  ['pagoDespuesDelEvento', MS, "  if k.pendientes > 0 then raise exception 'evt_liq_devolucion: hay devoluciones pendientes en esta fecha'; end if;\n", ""],
+  ['pagoDespuesDelEvento', MS, "  if evt_liq_retener_nuevo(new.event_id, new.business_id) then raise exception 'evt_liq_nuevo: primer evento de un organizador nuevo sobre el tope: lo revisa Confianza'; end if;\n", ""],
+  ['pagoDespuesDelEvento', MS, " or a.payouts_paused then raise exception 'evt_liq_cuenta", " then raise exception 'evt_liq_cuenta"],
+  ['pagoDespuesDelEvento', MS, "new.base_cents := k.base;", "new.base_cents := coalesce(new.base_cents, k.base);"],
+  ['pagoDespuesDelEvento', MS, "      raise exception 'evt_liq_fija: lo que se transfiere ya quedó fijo';", "      null;"],
   ['pagoDespuesDelEvento', M, "  idem_key       text not null unique check (idem_key ~ '^evt-liq-\\d{1,18}$'),", "  idem_key       text not null,"],
   ['pagoDespuesDelEvento', L, "idem: s.idem, meta:", "idem: `${s.idem}-${s.id}-${Date.now()}`, meta:"],
   ['pagoDespuesDelEvento', L, "and status = 'paying'`, [s.id, tr]);", "`, [s.id, tr]);"],
@@ -46,7 +48,7 @@ const casos = [
   // libroCambiosEvento
   ['libroCambiosEvento', M, "create trigger event_changes_no_cambia before update or delete on event_changes for each row execute function event_changes_inmutable();", "-- sin trigger"],
   ['libroCambiosEvento', M, "  if tg_op <> 'INSERT' then raise exception 'event_notices es solo de inserción'; end if;\n", ""],
-  ['libroCambiosEvento', M, "  if tg_op = 'DELETE' then raise exception 'una liquidación no se borra (estados)'; end if;\n", ""],
+  ['libroCambiosEvento', MS, "  if tg_op = 'DELETE' then raise exception 'una liquidación no se borra (estados)'; end if;\n", ""],
   ['libroCambiosEvento', C, "/* ── AVISOS A LOS QUE VAN", "export async function borrarAviso(id: string) { await db().query(`delete from event_notices where id = $1::bigint`, [id]); }\n/* ── AVISOS A LOS QUE VAN"],
   // devolverCoincide (ampliado: cancelar con devolución pide la parte de Cobros)
   ['devolverCoincide', AE, '  if (!(await accesoPanel(a.negocio.id, "pay"))) return no("Solo quien maneja Cobros puede cancelar con devolución.",', '  if (false) return no("Solo quien maneja Cobros puede cancelar con devolución.",'],

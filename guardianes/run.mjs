@@ -9241,9 +9241,11 @@ const guardianes = {
     if (!sc || !sc.includes("if (!w || !(await cuentaDe(db(), w.biz))) return;") || !/where id = \$1::bigint and status = 'paused' and account_wait_at is not null`/.test(sc) || !/unaVez: `plan_sigue:\$\{x\.id\}:\$\{w\.desde\}`/.test(sc)
       || /\bavisar\(/.test(sc) || !sc.includes("if (hecho) await avisosPlan(x.id);")
       || !cuerpoFn(pl, "unPlan").includes("await siguePorCuenta(x, hoy);") || !cuerpoFn(pl, "unPlan").includes("await avisosPlan(x.id);")
-      || !/or \(s\.status = 'paused' and s\.account_wait_at is not null and \$2::text <> 'apagado' and exists \(select 1 from stripe_accounts a where a\.business_id = s\.business_id and a\.charges_enabled\s+and \(left\(a\.stripe_account_id, 9\) = 'acct_sim_'\) = \(\$2::text = 'simulador'\)\)\)\s+or \(?s\.notice_owed is not null/.test(pl)
-      || !/union select id from plan_subscriptions where notice_owed is not null/.test(pl) || !pl.includes("(await db().query<P>(TOCA_PLAN, [vistos, pasarela.modo()])).rows")
-      || !/return a && modo !== "apagado" && a\.startsWith\("acct_sim_"\) === \(modo === "simulador"\) \? a : null;/.test(cuerpoFn(pl, "cuentaDe")))
+      || !/or \(s\.status = 'paused' and s\.account_wait_at is not null and \$2::text <> 'apagado' and exists \(select 1 from stripe_accounts a where a\.business_id = s\.business_id and a\.charges_enabled\s+and case when left\(a\.stripe_account_id, 9\) = 'acct_sim_' then \$2::text in \('simulador', 'ambos'\) else \$2::text in \('stripe', 'ambos'\) end\)\)\s+or \(?s\.notice_owed is not null/.test(pl)
+      || !/union select id from plan_subscriptions where notice_owed is not null/.test(pl) || !pl.includes("(await db().query<P>(TOCA_PLAN, [vistos, pasarela.lados()])).rows")
+      // 9 dic (modo por cuenta) · cuentaDe y TOCA_PLAN dicen lo mismo con la regla de la pasarela: la cuenta simulada cobra fuera de producción (aunque haya
+      // clave), la real con la clave (pasarela.cuentaUsable / pasarela.lados()).
+      || !/return pasarela\.cuentaUsable\(a\);/.test(cuerpoFn(pl, "cuentaDe")))
       falla(G, PL, 0, "el plan que espera la cuenta del negocio no sigue solo cuando el negocio la conecta (siguePorCuenta desde unPlan, una vez, con «tu plan sigue» anotado y mandado después; TOCA_PLAN lo toma con lo mismo que mira cuentaDe, y toma el plan con avisos debidos)");
     if (!pc.includes("if (s.espera) return no(PLAN_ESPERA_REANUDAR.es, PLAN_ESPERA_REANUDAR.en);") || !pc.includes("status = case when status = 'paused' and paused_until is null and account_wait_at is null then 'active' else status end"))
       falla(G, PL, 0, "planCliente: el plan que espera la cuenta del negocio no se reanuda a mano ni lo saca cambiar la tarjeta (no es su tarjeta: sigue solo cuando el negocio la conecta)");
@@ -12880,7 +12882,7 @@ const guardianes = {
       [/from leg_charge_refunds d where d\.status = 'done'/, "lo devuelto de un tramo (leg_charge_refunds)"],
       [/from driver_payouts\s+where transfer_id is not null/, "la transferencia de cada pago a un repartidor (driver_payouts)"],
       [/from driver_payout_reversals\s+where status = 'done' and stripe_reversal_id is not null/, "la reversión de un pago fallido a un repartidor (driver_payout_reversals)"],
-      [/union select stripe_account_id from driver_stripe_accounts where simulated = \$1::boolean and payouts_enabled/, "los payouts de las cuentas de los repartidores (driver_stripe_accounts)"]])
+      [/union select stripe_account_id, simulated from driver_stripe_accounts where payouts_enabled\) x\s+where \(x\.s and \$1::boolean\) or \(not x\.s and \$2::boolean\)/, "los payouts de las cuentas de los repartidores (driver_stripe_accounts)"]])
       if (!re.test(c)) falla(G, C, 0, `la conciliación no compara ${que}`);
   },
 
@@ -23833,7 +23835,7 @@ const guardianes = {
     const CG = "scripts/carga/planes-1m.mjs";
     if (!existsSync(CG) || !/const TOCA = \/const TOCA_PLAN = `/.test(readFileSync(CG, "utf8")) || !/"planes", "direcciones"\]/.test(readFileSync("scripts/carga/correr.mjs", "utf8")))
       falla(G, CG, 0, "la carga mide TOCA_PLAN tal cual está en lib/planes.ts con 1 M de planes (planes-1m en scripts/carga/correr.mjs)");
-    if (!/U\.porTandas\(B, 50, async \(vistos\) => \(await db\(\)\.query<P>\(TOCA_PLAN, \[vistos(?:, pasarela\.modo\(\))?\]\)\)\.rows/.test(bp)) falla(G, L("planes"), 0, "barrerPlanes (barrido central) recorre TOCA_PLAN por tandas (porTandas)");
+    if (!/U\.porTandas\(B, 50, async \(vistos\) => \(await db\(\)\.query<P>\(TOCA_PLAN, \[vistos(?:, pasarela\.(?:modo|lados)\(\))?\]\)\)\.rows/.test(bp)) falla(G, L("planes"), 0, "barrerPlanes (barrido central) recorre TOCA_PLAN por tandas (porTandas)");
     if (!/B\.cada\(L, \(x\) => x\.numero, \(x\) => unPlan\(x, entorno\)\)/.test(bp)) falla(G, L("planes"), 0, "barrerPlanes (al abrir una página: f.negocio / f.userId / f.numero) recorre cada plan con el ayudante");
     // La tarea «dinero» de barrido.ts y su selección.
     const b = sinComent(BA), din = /\["dinero", async \(\) => \{[\s\S]*?\}\],/.exec(b)?.[0] ?? "";
@@ -24864,7 +24866,7 @@ const guardianes = {
       const pas = existsSync("apps/web/lib/pagos/pasarela.ts") ? readFileSync("apps/web/lib/pagos/pasarela.ts", "utf8").split("\n") : [];
       // 28 nov (revisión de otro modelo) · La lista guarda NÚMEROS de línea de cuando se midió: comparar con las líneas de hoy de cliente() se rompía con
       // cualquier cambio más arriba en pasarela.ts. Se perdona a pasarela.ts tantas como consultas tiene cliente() hoy (2); una más sale.
-      const ini = pas.findIndex((l) => /^ {2}async cliente\(userId: string\)/.test(l)), fin = ini < 0 ? -1 : pas.findIndex((l, i) => i > ini && /^ {2}\},?$/.test(l));
+      const ini = pas.findIndex((l) => /^ {2}async cliente\(userId: string(?:, para\?: string \| null)?\)/.test(l)), fin = ini < 0 ? -1 : pas.findIndex((l, i) => i > ini && /^ {2}\},?$/.test(l));
       const nCliente = ini >= 0 && fin > ini ? pas.slice(ini, fin + 1).join("\n").split(".query").length - 1 : 0;
       const pasL = [];
       for (const m of ne.matchAll(/^ {2}(apps\/web\/\S+\.ts) \((\d+)\): ([\d, ]+)/gm)) {
@@ -32921,6 +32923,170 @@ const guardianes = {
       if (!l || /finally/.test(l) || !/conSp\(/.test(l)) falla(G, f, 0, `${fn}: dentro de un savepoint (conSp) y sin consulta en un finally (el error de verdad se ve)`);
       if (!/rollback to savepoint \$\{n\}`\)\.catch\(\(e2\) => \{ e\.message \+= /.test(t)) falla(G, f, 0, "conSp: si deshacer el savepoint falla, se suma al error de verdad en vez de taparlo");
     }
+  },
+
+  /* 9 dic (modo por cuenta) · modoPorCuenta: con las llaves de PRUEBA de Stripe en el llavero del sandbox, modoPago() dice «stripe» y los negocios de ejemplo
+     (acct_sim_) perdían la tarjeta. La regla: fuera de producción cada operación va al modo de SU id (lo simulado al simulador aunque haya clave; lo real a
+     Stripe), nunca un id simulado hacia Stripe ni uno real hacia el simulador; en producción el simulador no existe (CANDADO). El guardián EJECUTA la pasarela
+     real (transpilada, con una base y un Stripe que solo anotan) en los cuatro entornos (sandbox con y sin clave, producción con y sin clave), cada método con
+     ids de los dos lados: (1) producción: ninguna consulta a una tabla sim_ y ningún id simulado hacia Stripe; (2) fuera de producción, con id simulado: nada
+     a Stripe (y lo que mueve dinero, al simulador); (3) con clave, con id real: nada al simulador (y lo que mueve dinero, a Stripe). Cada método del objeto
+     pasarela tiene su caso (uno nuevo sin caso cae). Y lo de alrededor: tarjetaDe, las cuentas de los flujos y las pantallas de pago usan el modo de la cuenta
+     (no modoPago). Al revés: pruebas/alreves/alrevesModoPorCuenta.cjs; de punta a punta, pruebas/e2e/din9mc.cjs. */
+  modoPorCuenta() {
+    const G = "modoPorCuenta", PA = "apps/web/lib/pagos/pasarela.ts", CO = "apps/web/lib/cobros.ts";
+    const aux = String.raw`
+      const path = require("path"), fs = require("fs"), RAIZ = process.cwd(), ts = require(path.join(RAIZ, "node_modules", "typescript"));
+      const fuente = fs.readFileSync(path.join(RAIZ, "apps/web/lib/pagos/pasarela.ts"), "utf8").replace(/^import "server-only";\n/m, "");
+      const js = ts.transpileModule(fuente, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
+      const SIM = /\b(acct|pi|pm|tr|trr|re|po|dp|file|cus|seti)_sim_/;
+      class ErrorStripe extends Error { constructor(tipo, codigo) { super(String(codigo ?? tipo)); this.tipo = tipo; this.codigo = codigo; this.rechazo = null; this.estado = 0; this.intento = null; } }
+      function cargar(entorno, clave, A) {
+        const q = async (sql, v) => { A.sql.push(String(sql)); return { rows: [], rowCount: 0 }; };
+        const st = { ErrorStripe, stripe: async (...a) => { A.stripe.push(JSON.stringify(a)); throw new ErrorStripe("red", null); }, stripeArchivo: async (...a) => { A.stripe.push(JSON.stringify(a.map((x) => ({ ...x, cuerpo: null })))); throw new ErrorStripe("red", null); } };
+        const stubs = { "../db": { db: () => ({ query: q }), tx: async (fn) => fn({ query: q }) }, "../entorno": { ENTORNO: entorno }, "../llaves-proveedores": { llaveYa: () => (clave ? "sk_test_guardian" : null), llave: async () => (clave ? "sk_test_guardian" : null) },
+          "./stripe": st, "../tiendas/revision": { pagoBloqueado: async () => null } };
+        const mod = { exports: {} };
+        delete process.env.TOLATINO_PAGOS_SIMULADOR;
+        new Function("module", "exports", "require", js)(mod, mod.exports, (m) => { if (m in stubs) return stubs[m]; if (m === "node:crypto") return require("crypto"); throw new Error("sin " + m); });
+        return mod.exports.pasarela;
+      }
+      // «mezcla»: la cuenta real y la tarjeta simulada (nunca va la tarjeta simulada a Stripe); «inversa»: la cuenta simulada y la tarjeta real (nunca va
+      // la tarjeta real al simulador ni a Stripe por una cuenta simulada). Los dos se rechazan en los cobros con cuenta y tarjeta (PAREJA).
+      const I = (s) => s === "mezcla" ? { ...I(false), pm: "pm_sim_visa_4242" } : s === "inversa" ? { ...I(true), pm: "pm_1GmcRealCard" } : s ? { acct: "acct_sim_gmc", acctDrv: "acct_sim_drv-gmc", pi: "pi_sim_gmc", pm: "pm_sim_visa_4242", tr: "tr_sim_gmc", po: "po_sim_drvpo-7", dp: "dp_sim_gmc", file: true }
+                          : { acct: "acct_1GmcReal", acctDrv: "acct_1GmcDrv", pi: "pi_3GmcReal", pm: "pm_1GmcRealCard", tr: "tr_1GmcReal", po: "po_1GmcReal", dp: "dp_1GmcReal", file: false };
+      const meta = { prueba: "guardian" };
+      // [método, mueve dinero (debe llegar a su lado), llamada]. Los que no tienen id (lo nuevo) solo cuidan producción y los ids simulados hacia Stripe.
+      const C = {
+        retener: [true, (P, x) => P.retener({ centavos: 1000, comision: 100, destino: x.acct, pm: x.pm, idem: "g-ret", meta })],
+        retenerPlataforma: [true, (P, x) => P.retenerPlataforma({ centavos: 1000, pm: x.pm, idem: "g-rp", grupo: "evt-1", meta })],
+        capturarPlataforma: [true, (P, x) => P.capturarPlataforma(x.pi, 1000)],
+        transferir: [true, (P, x) => P.transferir({ centavos: 1000, destino: x.acct, grupo: "evt-1", idem: "g-tr", meta })],
+        revertirTransferencia: [true, (P, x) => P.revertirTransferencia(x.tr, 100, "g-rev")],
+        cobrarDirecto: [true, (P, x) => P.cobrarDirecto({ centavos: 1000, pm: x.pm, idem: "g-dir", meta })],
+        cobrarFuera: [true, (P, x) => P.cobrarFuera({ centavos: 1000, comision: 100, destino: x.acct, pm: x.pm, idem: "g-fue", meta })],
+        cobrar: [true, (P, x) => P.cobrar(x.pi, 1000, 100)],
+        liberar: [true, (P, x) => P.liberar(x.pi)],
+        devolver: [true, (P, x) => P.devolver(x.pi, 100, "g-dev")],
+        cuentaEnlace: [false, (P, x) => P.cuentaEnlace(x.acct, "/v", "/o")],
+        cuentaPanel: [false, (P, x) => P.cuentaPanel(x.acct)],
+        disputaResponder: [false, (P, x) => P.disputaResponder(x.dp, { texto: "t", producto: "p", cliente: "c", fecha: "2026-12-09" })],
+        disputaAceptar: [false, (P, x) => P.disputaAceptar(x.dp)],
+        cuentaPagos: [false, (P, x) => P.cuentaPagos(x.acct, true)],
+        cuentaLeer: [false, (P, x) => P.cuentaLeer(x.acct)],
+        cuentaRepartidorLeer: [false, (P, x) => P.cuentaRepartidorLeer(x.acctDrv)],
+        pagarCuentaRepartidor: [true, (P, x) => P.pagarCuentaRepartidor({ cuenta: x.acctDrv, centavos: 1000, instante: false, idem: "g-po", meta })],
+        simPayoutResultado: [false, (P, x) => P.simPayoutResultado(x.po, "paid")],
+        cliente: [false, (P, x) => P.cliente("00000000-0000-4000-8000-000000000001", x.pm)],
+        intento: [true, (P, x) => P.intento(x.pi)],
+        simBanco: [false, (P, x) => P.simBanco(x.pi, true)],
+        huella: [false, (P, x) => P.huella(x.pm)],
+        subirEvidencia: [false, (P, x) => P.subirEvidencia({ cuerpo: Buffer.from("x"), nombre: "a.pdf", tipo: "application/pdf", idem: "g-ev", sim: x.file })],
+        simDisputa: [false, (P, x) => P.simDisputa(x.dp, x.pi, 1000, "needs_response")],
+        simPagarAlBanco: [false, (P, x) => P.simPagarAlBanco([x.acct], "2026-12-08")],
+        buscarCobro: [true, (P, x) => P.buscarCobro("subscription_charges:1", { via: x.pm })],
+        buscarTransferencia: [true, (P, x) => P.buscarTransferencia("event_settlements:1", "evt-1", "1", x.acct)],
+        buscarPayout: [true, (P, x) => P.buscarPayout("driver_payouts:7", x.acctDrv)],
+        buscarDevolucion: [true, (P, x) => P.buscarDevolucion("refunds:1", "refund", x.pi)],
+        // La conciliación del día pregunta a los DOS lados (fuera de producción con clave): cada uno con lo suyo (las cuentas reales a Stripe, nunca una simulada).
+        delDia: ["ambos", (P, x) => P.delDia(new Date("2026-12-08T00:00:00Z"), new Date("2026-12-09T00:00:00Z"), [x.acct, I(!x.file).acct])],
+      };
+      // Lo que no se decide por un id: lo nuevo (modoPago), las reglas mismas y lo que solo existe en el simulador sin id.
+      const PAREJA = new Set(["retener", "cobrarFuera"]);
+      const SIN_ID = new Set(["modo", "modoDe", "haySimulador", "cuentaUsable", "mismoLado", "mezcla", "lados", "cuentaCrear", "cuentaRepartidorCrear", "simId", "verificacionPrevia", "simPayoutsRepartidorQueLlegan"]);
+      const out = [];
+      (async () => {
+        const nombres = Object.keys(cargar("pruebas", false, { sql: [], stripe: [] }));
+        for (const n of nombres) if (!(n in C) && !SIN_ID.has(n)) out.push("el método «" + n + "» de la pasarela no tiene su caso en modoPorCuenta: di cómo sabe a qué modo va (por su id) y añádelo");
+        for (const [ent, clave] of [["pruebas", true], ["pruebas", false], ["produccion", true], ["produccion", false]]) {
+          for (const [n, [dinero, f]] of Object.entries(C)) for (const s of [true, false, "mezcla", "inversa"]) {
+            const A = { sql: [], stripe: [] }, P = cargar(ent, clave, A);
+            let res = null;
+            try { res = await f(P, I(s)); } catch { /* lo que lanza (Stripe de mentira, sin base) no importa: importa a dónde fue */ }
+            const simSql = A.sql.filter((x) => /\bsim_[a-z_]+\b/.test(x)).length, aStripe = A.stripe.length, simAStripe = A.stripe.some((x) => SIM.test(x));
+            const donde = n + " (" + ent + (clave ? ", con clave" : ", sin clave") + ", id " + (s === "mezcla" ? "real con tarjeta simulada" : s === "inversa" ? "simulado con tarjeta real" : s ? "simulado" : "real") + ")";
+            if (simAStripe) out.push(donde + ": un id simulado fue a Stripe");
+            if (ent === "produccion" && simSql) out.push(donde + ": en producción tocó el simulador (" + simSql + " consulta(s) a tablas sim_)");
+            if (s === "inversa" && PAREJA.has(n) && aStripe) out.push(donde + ": una cuenta simulada llevó la tarjeta real a Stripe (" + aStripe + " llamada(s))");
+            if ((s === "mezcla" || s === "inversa") && PAREJA.has(n) && res && res.ok) out.push(donde + ": la tarjeta y la cuenta son de lados distintos y el cobro pasó (debe rechazarse con «modo»)");
+            if (s === "inversa" && ent === "pruebas" && !clave && PAREJA.has(n) && res && res.mensaje && res.mensaje.es === P.mezcla.es) out.push(donde + ": en el sandbox sin clave una tarjeta real dice el rechazo de siempre («no es de prueba»), no el de la mezcla");
+            if (s === "mezcla" || s === "inversa") continue; // con ids de los dos lados solo vale lo de arriba: nada simulado a Stripe, nada del simulador en producción
+            if (dinero === "ambos") {
+              if (ent === "pruebas" && !simSql) out.push(donde + ": fuera de producción no preguntó al simulador");
+              if (clave && !aStripe) out.push(donde + ": con clave no preguntó a Stripe");
+              if (!clave && aStripe) out.push(donde + ": sin clave fue a Stripe");
+              continue;
+            }
+            if (ent === "pruebas" && s && aStripe) out.push(donde + ": un id simulado fue a Stripe (" + aStripe + " llamada(s)): va al simulador aunque haya clave");
+            if (ent === "pruebas" && clave && !s && simSql) out.push(donde + ": un id real fue al simulador (" + simSql + " consulta(s) a tablas sim_)");
+            if (ent === "pruebas" && dinero && s && !simSql) out.push(donde + ": no llegó al simulador (sin ninguna consulta a sus tablas)");
+            if (ent === "pruebas" && clave && dinero && !s && !aStripe) out.push(donde + ": no llegó a Stripe");
+          }
+          // La regla misma: el modo de cada id.
+          const P = cargar(ent, clave, { sql: [], stripe: [] });
+          const esp = (s) => (s ? (ent === "produccion" ? "apagado" : "simulador") : clave ? "stripe" : "apagado");
+          for (const s of [true, false]) for (const id of ["acct", "pi", "pm", "tr", "po", "dp"]) { const v = P.modoDe(I(s)[id]); if (v !== esp(s)) out.push("modoDe(" + I(s)[id] + ") en " + ent + (clave ? " con clave" : " sin clave") + " = " + v + " (esperaba " + esp(s) + ")"); }
+          if (P.cuentaUsable(I(true).acct) !== (ent === "produccion" ? null : I(true).acct)) out.push("cuentaUsable(acct_sim_) en " + ent + (clave ? " con clave" : " sin clave") + ": la cuenta simulada cobra fuera de producción (aunque haya clave) y nunca en producción");
+          if (ent === "produccion" && P.haySimulador()) out.push("haySimulador() en producción");
+          // La pareja de un cobro de la plataforma que después se transfiere (boletos, tramos): tarjeta y cuenta del mismo lado, y ese lado existe aquí.
+          const ml = [[true, true, ent !== "produccion"], [false, false, clave], [true, false, false], [false, true, false]];
+          for (const [a, b, e] of ml) if (P.mismoLado(I(a).pm, I(b).acct) !== e) out.push("mismoLado(" + I(a).pm + ", " + I(b).acct + ") en " + ent + (clave ? " con clave" : " sin clave") + " = " + !e + " (esperaba " + e + ")");
+          if (P.mismoLado(null, I(true).acct) || P.mismoLado(I(true).pm, null)) out.push("mismoLado sin tarjeta o sin cuenta tiene que ser false");
+        }
+        process.stdout.write(JSON.stringify(out));
+      })().catch((e) => { process.stdout.write(JSON.stringify(["el guardián no pudo ejecutar la pasarela: " + String(e && e.message || e).slice(0, 200)])); });`;
+    const r = lanzar(process.execPath, ["-e", aux], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024, timeout: 60000, env: { ...process.env, TOLATINO_PAGOS_SIMULADOR: "" } });
+    let L; try { L = JSON.parse(r.stdout); } catch { L = [`no pude ejecutar la pasarela: ${String(r.stderr || r.error?.message || "sin salida").slice(0, 200)}`]; }
+    for (const m of L) falla(G, PA, 0, m);
+    // Lo de alrededor: la tarjeta de un negocio y las cuentas de los flujos usan la regla de la pasarela (nunca «modoPago() === simulador» contra el prefijo).
+    const co = readFileSync(CO, "utf8"), td = cuerpoFn(co, "tarjetaDe");
+    if (!/if \(!r \|\| !pasarela\.cuentaUsable\(r\.acct\)\) return \{ on: false, cuenta: null, modo: "apagado" \};/.test(td) || !/modo: pasarela\.modoDe\(r\.acct\)/.test(td))
+      falla(G, CO, 0, "tarjetaDe: la cuenta del negocio cobra si pasarela.cuentaUsable la deja (la simulada fuera de producción aunque haya clave) y su modo es el de ESA cuenta");
+    for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(x) && x !== PA)) {
+      const t = readFileSync(f, "utf8");
+      if (/startsWith\("acct_sim_"\)\s*(?:===|!==)\s*\(\s*(?:modo|pasarela\.modo\(\))\s*===\s*"simulador"\s*\)/.test(t) || /\(left\([a-z.]*stripe_account_id, 9\) = 'acct_sim_'\) = \(\$\d::text = 'simulador'\)/.test(t))
+        falla(G, f, 0, "decide si una cuenta cobra comparando su prefijo con modoPago(): con la clave de prueba en el sandbox apaga los negocios simulados (usa pasarela.cuentaUsable / pasarela.lados())");
+      if (/^apps\/web\/app\/\(app\)\/(n\/\[id\]\/[^/]+|[^/]+\/\[num\]|eventos\/pagar\/\[apartado\]|pago\/verificar)\/page\.tsx$/.test(f) && /pasarela\.modo\(\)/.test(t))
+        falla(G, f, 0, "la pantalla de pago toma el modo de lo nuevo (pasarela.modo()) en vez del de la cuenta del negocio (modoDeNegocio / modoDeOperacion / tarjetaDe › modo)");
+      // 9 dic (revisión) · «Esa tarjeta es tuya» se exige con clave también para las simuladas: el salto es solo del sandbox sin clave (lo nuevo al simulador).
+      if (/modoDe\([^)]*\)\s*!==\s*"simulador"\)\s*return no\("Esa tarjeta no es tuya/.test(t))
+        falla(G, f, 0, "se salta «esa tarjeta es tuya» por el modo de la tarjeta: con la clave de prueba cualquier pm_sim_ de otra persona pasaría (usa pasarela.modo() !== \"simulador\", como antes)");
+    }
+    // 9 dic (revisión) · La pareja cobro de la plataforma → transferencia, siempre del mismo lado.
+    const BO = "apps/web/lib/boletos.ts", EL = "apps/web/lib/evt-liquidacion.ts", RD = "apps/web/lib/repartidor-dinero.ts";
+    const pb = cuerpoFn(readFileSync(BO, "utf8"), "pagarBoletos"), iM = pb.search(/if \(pasarela\.modoDe\(pm\) !== "apagado" && !pasarela\.mismoLado\(pm, v\.cuenta\)\) throw no\(`\$\{pasarela\.mezcla\.es\}[^`]*`, `\$\{pasarela\.mezcla\.en\}[^`]*`, \{ tarjeta: true, codigo: "modo" \}\);/), iR = pb.indexOf("pasarela.retenerPlataforma(");
+    if (iM < 0 || iR < 0 || iM > iR) falla(G, BO, 0, "pagarBoletos: antes de retener, la tarjeta tiene que ser del lado de la cuenta del organizador (pasarela.mismoLado(pm, v.cuenta), código «modo»; una tarjeta sin lado aquí sigue a la pasarela, que la rechaza como siempre)");
+    const el = readFileSync(EL, "utf8"), lq = cuerpoFn(el, "liquidar");
+    if (!/exists \(select 1 from stripe_accounts a where a\.business_id = s\.business_id and evt_liq_otro_lado\(s\.event_date_id, a\.stripe_account_id\)\) as modo,/.test(lq)
+        || (lq.match(/when x\.fall > 0 then 'devolucion' when x\.modo then 'modo' when not x\.acc then 'cuenta' end/g) ?? []).length !== 2 || !/\(s\.hold_kind in \('disputa', 'cuenta', 'devolucion'\) or s\.hold_kind = 'modo'\)/.test(lq) || !/x\.fall = 0 and x\.acc and not x\.modo and/.test(lq)
+        || !/const hold = [^;]*s\.modo \? "modo" : !s\.acc \? "cuenta" : null;/.test(lq) || !/evt_liq_otro_lado\(e\.event_date_id, a\.stripe_account_id\)\) as x from event_settlements e where e\.id = \$1::bigint`, \[s\.id\]\)\)\.rows\[0\]\?\.x\) \{\s+modo = true;\s+return false;\s+\}\s+const u = await c\.query\(`update event_settlements set status = 'paying'/.test(lq) || !/if \(modo\) \{ await retenerAuto\(s\.id, "modo"\); retenidas\+\+; return; \}/.test(lq))
+      falla(G, EL, 0, "liquidar: una fecha con cobros del otro lado que la cuenta del organizador queda retenida por «modo» (evt_liq_otro_lado), sale sola, y la carrera con la base (evt_liq_modo) también la retiene");
+    const ra = cuerpoFn(el, "retenerAuto"), iSin = ra.indexOf('if (hold === "modo") return;'), iAv = ra.indexOf("avisarNegocio(");
+    if (iSin < 0 || iAv < 0 || iSin > iAv || !/modo: \{ es: "[^"]+", en: "[^"]+" \}/.test(el)) falla(G, EL, 0, "retenerAuto: «modo» tiene su motivo ES/EN y no le avisa al organizador (no lo puede arreglar)");
+    const pu = cuerpoFn(el, "pagarUna"), iO = pu.search(/if \(s\.nueva && s\.net > 0\) \{\s+const vuelta = await tx\(async \(c\) => \{\s+if \(!\(await c\.query<\{ x: boolean \}>\(`select evt_liq_otro_lado\(\$1::bigint, \$2::text\) as x`/), iV = pu.indexOf("if (s.vieja && s.net > 0) return pagarVieja(s);"), iT = pu.indexOf("pasarela.transferir(");
+    if (iO < 0 || iV < 0 || iT < 0 || iO > iV || iO > iT || !/status = 'held', hold_kind = 'modo'[^`]*where id = \$1::bigint and status = 'paying' and sent_at is null and transfer_id is null`/.test(pu.slice(iO, iV)) || !/await auditar\(c, \{ actor: null, action: "evento\.liquidacion\.retener"/.test(pu.slice(iO, iV)))
+      falla(G, EL, 0, "pagarUna: una en camino nunca mandada con cobros del otro lado vuelve a retenida por «modo» con su auditoría, en una transacción, antes de la llave vieja y de transferir");
+    const ult = "packages/db/migrations", ma = ultimaFn("event_settlements_antes");
+    if (!/if evt_liq_otro_lado\(new\.event_date_id, a\.stripe_account_id\) then raise exception 'evt_liq_modo:/.test(ma) || !/if old\.status = 'paying' and new\.status = 'held' and new\.hold_kind = 'modo' then\s+if old\.sent_at is not null or old\.transfer_id is not null then raise exception/.test(ma))
+      falla(G, ult, 0, "event_settlements_antes (la última que la define): no pasa a 'paying' con cobros del otro lado (evt_liq_modo) y solo una nunca mandada vuelve a retenida por «modo»");
+    const rd = readFileSync(RD, "utf8"), ep = cuerpoFn(rd, "ejecutarPago"), iL = ep.indexOf("if (!p.vieja && !p.tr && (await saldoDelOtroLado(id, p.u, p.acct))) return frenarPorModo(id, p);"), iS = ep.indexOf("sent_at = coalesce(sent_at, now())"), iP = ep.indexOf("pasarela.transferir(");
+    if (iL < 0 || iS < 0 || iP < 0 || iL > iS || iL > iP) falla(G, RD, 0, "ejecutarPago: el freno por «modo» va ANTES de anotar que se manda (sent_at) y de transferir: el pago queda creado sin enviar");
+    const sl = cuerpoFn(rd, "saldoDelOtroLado"), fm = cuerpoFn(rd, "frenarPorModo");
+    const dsc = ultimaFn("driver_sin_cubrir");
+    if (!/if \(!acct \|\| !pasarela\.haySimulador\(\)\) return false;/.test(sl) || !/select driver_sin_cubrir\(\$2::uuid, \$3::boolean, \$1::bigint\)::text as falta`, \[id, u, !acct\.startsWith\("acct_sim_"\)\]/.test(sl) || !/return Number\(r\?\.falta \?\? 0\) > 0;/.test(sl)
+        || !/c\.status <> 'refunded' and c\.simulated = sim\), 0\)\s+- coalesce\(\(select sum\(x\.amount_cents \+ x\.fee_cents\) from driver_payouts x/.test(dsc) || !/x\.status not in \('failed', 'reversed'\) and not \(x\.status = 'created' and x\.sent_at is null\)\s+and \(left\(x\.stripe_account_id, 9\) = 'acct_sim_'\) = sim/.test(dsc))
+      falla(G, RD, 0, "saldoDelOtroLado: frena si queda cualquier cobro del otro lado (sin los devueltos enteros) sin cubrir por los pagos de ese lado que salieron o están en camino (un «creado» sin enviar no cubre); en producción, nunca");
+    if (!/insert into audit_entries [^`]*'repartidor\.pago_frenado'/.test(fm) || !/where id = \$1::bigint and status = 'created' returning sent_at is not null as enviado`/.test(fm) || /sent_at = /.test(fm) || !/enviado \? `No se reintenta: \$\{MODO_PAGO\.es\}\. Ya se había mandado una vez/.test(fm) || !/alertar\("transfer_stuck"[^]*\$\{MODO_PAGO\.es\}[^]*\$\{MODO_PAGO\.en\}/.test(fm))
+      falla(G, RD, 0, "frenarPorModo: queda creado como estaba (nunca anota sent_at; si ya se mandó una vez, su auditoría dice por qué no se reintenta), con su auditoría y la alerta que dice «modo» en palabras (ES/EN)");
+    if (!/`tramo:\$\{x\.llave\}`, pasarela\.modoDe\(x\.pm\) === "simulador"/.test(cuerpoFn(rd, "retenerTramo"))) falla(G, RD, 0, "retenerTramo: el cobro del tramo anota su lado (simulated) por el de SU tarjeta");
+    if (!/if \(x\.hk === "modo"\) return E2\("[^"]+", "[^"]+"\);/.test(el)) falla(G, EL, 0, "soltar a mano una retenida por «modo»: el mensaje va en los dos idiomas (E2)");
+    // 9 dic (revisión 3) · Si aun así la pasarela dice «modo»: la auditoría (sistema) en los dos, y las alertas lo dicen en palabras.
+    if (!/if \(u\.rowCount && codigo === "modo"\) await auditar\(c, \{ actor: null, action: "evento\.liquidacion\.frenada"/.test(pu)) falla(G, EL, 0, "pagarUna: el «no» de la pasarela por «modo» deja su auditoría (evento.liquidacion.frenada) en la misma transacción que el intento");
+    if (!/s\.err === "modo"\s+\? `[^`]*lados distintos[^`]*`/.test(cuerpoFn(el, "alertaTransferenciaVieja")) || !/s\.err === "modo"\s+\? `[^`]*different sides[^`]*`/.test(cuerpoFn(el, "alertaTransferenciaVieja")))
+      falla(G, EL, 0, "alertaTransferenciaVieja: con «modo» la alerta transfer_stuck lo explica en palabras (ES/EN), no «sin respuesta de Stripe»");
+    const am = cuerpoFn(rd, "anotarModoPasarela");
+    if (!/if \(c === "modo"\) await anotarModoPasarela\(id, p\);/.test(ep) || !/await tx\(async \(c\) => \{\s+const u = await c\.query\(`update driver_payouts set attempts[^`]*`, \[id\]\);\s+if \(u\.rowCount\) await c\.query\(`insert into audit_entries [^`]*'repartidor\.pago_frenado'/.test(am) || !/detalle: c === "modo" \? \{\s+es: `[^`]*\$\{MODO_PAGO\.es\}[^`]*`,\s+en: `[^`]*\$\{MODO_PAGO\.en\}/.test(ep))
+      falla(G, RD, 0, "ejecutarPago: el «no» de la pasarela por «modo» deja su auditoría (repartidor.pago_frenado) y la alerta lo dice en palabras (ES/EN)");
   },
 
   /* 9 dic (conf3; confirmación completa 48298634315, barajada 8/8, dos veces) · pasarelaMentiraCompleta: una prueba que corre un barrido de TODA la base

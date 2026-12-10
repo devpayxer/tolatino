@@ -51,7 +51,7 @@ export async function conectarSilla(userId: string, miembro: string, origen: str
     acct = (await db().query<{ a: string }>(`select stripe_account_id as a from member_payout_accounts where member_id = $1`, [miembro])).rows[0]!.a;
   }
   // Con Stripe de verdad, direcciones completas; el simulador vuelve dentro del sandbox (relativas).
-  const base = pasarela.modo() === "stripe" ? origen : "";
+  const base = pasarela.modoDe(acct) === "stripe" ? origen : ""; // 9 dic (modo por cuenta) · el de SU cuenta
   const url = await pasarela.cuentaEnlace(acct, `${base}/cuenta/silla/${miembro}?vuelta=1`, `${base}/cuenta/silla/${miembro}?otra=1`);
   return { ok: true, url };
 }

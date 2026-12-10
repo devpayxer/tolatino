@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
-import { misTarjetas } from "@/lib/cobros";
+import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { bookingFiesta } from "@/lib/fiestas-reservas";
 import { tuFechaDe } from "@/lib/fiestas-publico";
-import { pasarela } from "@/lib/pagos/pasarela";
 import { BookingFiestaV } from "./Booking";
 import { llave } from "@/lib/llaves-proveedores";
 
@@ -21,8 +20,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!b) notFound();
   if (!b.booking) redirect(`/n/${id}?tab=svc`);
   const fe = u ? await tuFechaDe(u.id) : null;
-  const modo = pasarela.modo();
-  const pago = modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id) : [] } : null;
+  const modo = await modoDeNegocio(id); // 9 dic (modo por cuenta) · el de la cuenta del negocio
+  const pago = modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id, modo) : [] } : null;
   const dia = sp.d && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : fe?.day ?? null;
   return <BookingFiestaV b={b} es={lang === "es"} pago={pago} yo={!!u} inicial={{ dia, e: fe?.e ?? "", g: fe?.g ?? null }} />;
 }

@@ -10,6 +10,7 @@
 // Precondiciones propias (corre dos veces seguidas): su negocio, su dueño y su tarjeta; no toca nada de la semilla.
 // Uso: DATABASE_URL=… node pruebas/e2e/sqldin9b-suscripcion.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
+const { modosDelSandbox } = require('../lib/pasarela-mentira.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
 const crypto = require('crypto');
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
@@ -23,7 +24,7 @@ const avisos = { avisar: async () => undefined, avisarMuchos: async () => undefi
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos });
 // La pasarela de mentira: aquí NADA debe llegar a cobrarDirecto; si llega, se cuenta (y cobra, como Stripe, para que el fallo se vea en la base).
 const P = {
-  modo: () => 'simulador', cobros: [],
+  modo: () => 'simulador', ...modosDelSandbox(), cobros: [],
   async cobrarDirecto(x) { this.cobros.push(x.idem); return { ok: true, id: `pi_fake_pro_${crypto.randomBytes(6).toString('hex')}` }; },
   cliente: async () => null, intento: async () => null, liberar: async () => ({ ok: true }), buscarCobro: async () => ({ ok: false }),
 };

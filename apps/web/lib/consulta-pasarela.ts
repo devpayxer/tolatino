@@ -44,7 +44,9 @@ export const refDe = (t: Tabla, id: string) => `${t}:${id}`;
 
 /* Lo que se le pregunta a la pasarela de una intención: su dato buscable, el monto esperado y (transferencias) el grupo; (devolución de lo que sobró) el
    medio y el objeto de Stripe al que se devolvió. */
-export type Sujeto = { tabla: Tabla; id: string; monto: number; ciudad: string | null; negocio: string | null; grupo?: string; medio?: "refund" | "reversal" | "transfer" | "payout"; objeto?: string };
+/* 9 dic (modo por cuenta) · via: la tarjeta o la cuenta con la que salió (un cobro, una transferencia): su modo dice a qué lado se pregunta (el simulador o
+   Stripe). Sin ella, el simulador primero (fuera de producción) y, si ahí no está y hay clave, Stripe (pasarela › porLados). */
+export type Sujeto = { tabla: Tabla; id: string; monto: number; ciudad: string | null; negocio: string | null; grupo?: string; medio?: "refund" | "reversal" | "transfer" | "payout"; objeto?: string; via?: string | null };
 /* 9t6 · Lo que la consulta halló (para la decisión del equipo: el servidor la compara con lo que se eligió) y la fila que la anotó. */
 export type Detalle = { hallados: Hallado[]; check: string | null };
 
@@ -62,11 +64,11 @@ export async function tocaConsultar(t: Tabla, id: string): Promise<boolean> {
 /* La consulta: la pasarela primero (sin transacción abierta), después lo que dijo, anotado (con la auditoría de quien la pidió, en la misma transacción). */
 export async function consultar(x: Sujeto, o: Origen, detalle?: Detalle): Promise<Resultado> {
   const ref = refDe(x.tabla, x.id);
-  const r: Consulta = await (x.tabla === "event_settlements" ? pasarela.buscarTransferencia(ref, x.grupo ?? "", x.id)
-    : x.tabla === "driver_payouts" ? (x.medio === "payout" ? pasarela.buscarPayout(ref, x.objeto ?? "") : pasarela.buscarTransferencia(ref, x.grupo ?? "", x.id))
+  const r: Consulta = await (x.tabla === "event_settlements" ? pasarela.buscarTransferencia(ref, x.grupo ?? "", x.id, x.via)
+    : x.tabla === "driver_payouts" ? (x.medio === "payout" ? pasarela.buscarPayout(ref, x.objeto ?? "") : pasarela.buscarTransferencia(ref, x.grupo ?? "", x.id, x.objeto ?? x.via))
     : esDevolucion(x.tabla) || x.tabla === "leg_charge_refunds" || x.tabla === "driver_payout_reversals" || x.tabla === "driver_payout_extra_reversals"
       ? pasarela.buscarDevolucion(ref, x.medio === "reversal" || x.tabla === "event_settlement_reversals" || x.tabla === "driver_payout_reversals" || x.tabla === "driver_payout_extra_reversals" ? "reversal" : "refund", x.objeto ?? "")
-    : pasarela.buscarCobro(ref, { retencion: x.tabla === "hold_renewals" || x.tabla === "leg_charges" })).catch((): Consulta => ({ ok: false }));
+    : pasarela.buscarCobro(ref, { retencion: x.tabla === "hold_renewals" || x.tabla === "leg_charges", via: x.via })).catch((): Consulta => ({ ok: false }));
   let resultado: Resultado, h: Hallado | null = null, n = 0;
   if (!r.ok) resultado = "sin_respuesta";
   else if ("varios" in r) { resultado = "varios"; n = r.varios.length; }

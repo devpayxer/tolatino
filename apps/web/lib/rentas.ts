@@ -43,8 +43,7 @@ const mins = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 
 async function cuentaDe(c: PoolClient | ReturnType<typeof db>, negocio: string): Promise<string | null> {
   const a = (await c.query<{ acct: string }>(`select stripe_account_id as acct from stripe_accounts where business_id = $1 and charges_enabled`, [negocio])).rows[0]?.acct ?? null;
-  const modo = pasarela.modo();
-  return a && modo !== "apagado" && a.startsWith("acct_sim_") === (modo === "simulador") ? a : null;
+  return pasarela.cuentaUsable(a); // 9 dic (modo por cuenta) · la simulada fuera de producción aunque haya clave; la real, con la clave
 }
 const ahoraDe = async (city: string) => (await db().query<{ h: string; m: number }>(`select (now() at time zone timezone)::date::text as h, extract(hour from now() at time zone timezone)::int * 60 + extract(minute from now() at time zone timezone)::int as m from cities where id = $1`, [city])).rows[0]!;
 
@@ -693,7 +692,7 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
         dep = { ok: true, pi: V.pi, estado: "retenido", marca: s.marca, ultimos4: s.ultimos4 };
       } else if (V) return noVerifico(x, a, V.pi, d.dep!, desdeBarrido);
       else {
-        const destino = a.destino!, cliente = await pasarela.cliente(x.uid).catch(() => null);
+        const destino = a.destino!, cliente = await pasarela.cliente(x.uid, a.pm).catch(() => null);
         dep = await pasarela.retener({ centavos: d.dep!, comision: 0, destino, pm: a.pm, cliente, idem: `${a.idem}-dep`, meta: { rental: x.numero, business_id: x.biz, kind: "security" }, fuera: true,
           usuario: { id: x.uid, negocio: x.biz, ciudad: x.city }, verif: { kind: "renta", op: x.op } })
           .catch(() => ({ ok: false as const, codigo: "error", mensaje: CF.EN_CAMINO }));
