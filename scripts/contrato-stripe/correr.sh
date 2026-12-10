@@ -22,6 +22,9 @@ const q = async (sql: string, v: unknown[] = []): Promise<R> => {
     if (clientes.get(String(v[0]))) return { rows: [], rowCount: 0 };
     clientes.set(String(v[0]), String(v[1])); return { rows: [], rowCount: 1 };
   }
+  // 9 dic (modo por cuenta) · Fuera de producción la pasarela pregunta a los DOS lados (porLados, delDia): el del simulador lee sus tablas sim_*. En el
+  // contrato ese lado está vacío (cero filas) y lo que se valida es el lado Stripe; solo un select de una tabla sim_ y nada más.
+  if (/^select\b[^;]*\bfrom sim_[a-z_]+\b[^;]*$/s.test(sql.trim()) && !/\b(insert|update|delete)\b/i.test(sql)) return { rows: [], rowCount: 0 };
   throw new Error("sin base en el contrato: " + sql.slice(0, 80));
 };
 export const db = () => ({ query: q, connect: async () => ({ query: q, release: () => undefined }) });
