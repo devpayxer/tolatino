@@ -91,13 +91,20 @@ export function bloquesEnvioNuevo(a: { E2: Tr; f: NuevoForm; cot: CotPanel; erro
 
 /* Detalle de un envío del negocio: el estado de cada tramo (EnvioVisto), el repartidor sin teléfono, el link de la otra persona, «Ya está listo» (solo ida y vuelta,
    envioListo) y cancelar. */
-export function bloquesEnvioDetalle(a: { E2: Tr; e: EnvioVisto; listo: boolean; linkVigente: boolean; volver?: Fn; yaListo?: Fn; copiarLink?: Fn; nuevoLink?: Fn; revocarLink?: Fn; cancelar?: Fn; intentar?: Fn; msg?: { es: string; en: string } | null }): Bloque[] {
+/* W2 · Además: la búsqueda en vivo (minutos que faltan y a cuántos se les ofreció; nunca quiénes), «Asignar a mi equipo», «Llamar al repartidor», «Compartir» el
+   seguimiento y la confirmación de «Cancelar» con la devolución completa (lo decide el servidor; aquí solo se dice). */
+export type BusquedaEnvio = { minutosRestan: number; ofrecidos: number };
+export function bloquesEnvioDetalle(a: { E2: Tr; e: EnvioVisto; listo: boolean; linkVigente: boolean; volver?: Fn; yaListo?: Fn; copiarLink?: Fn; nuevoLink?: Fn; revocarLink?: Fn; cancelar?: Fn; intentar?: Fn; msg?: { es: string; en: string } | null;
+  busqueda?: BusquedaEnvio | null; equipo?: { id: string; nombre: string; enLinea: boolean }[]; asignar?: (rid: string) => void; llamar?: Fn; compartir?: Fn; confirmaCancelar?: boolean; confirmar?: Fn; no?: Fn; ocupado?: boolean }): Bloque[] {
   const { E2, e } = a, ET = ESTADO_TRAMO(E2), TT = TIPO_PANEL(E2);
   const sin = e.tramos.find((t) => t.estado === "no_driver"), vivo = e.tramos.find((t) => !["delivered", "returned", "cancelled", "no_driver"].includes(t.estado));
   const B: Bloque[] = [{ type: "head", eye: `${TT[e.tipo].toUpperCase()} · ${e.numero}`, t: e.que, s: E2(`Para ${e.otra.nombre}`, `For ${e.otra.nombre}`), onBack: a.volver ?? noop }];
-  if (sin) B.push({ type: "note", tone: "danger", icon: "warning", t: E2("Nadie lo tomó. No se te cobró nada. Puedes intentarlo otra vez, programarlo o cancelarlo.", "No one took it. You were not charged. You can try again, schedule it or cancel it.") });
+  if (sin) B.push({ type: "note", tone: "danger", icon: "warning", t: E2("Nadie lo tomó. No se te cobró nada. Puedes intentarlo otra vez o cancelarlo: si ya se había cobrado algo, se devuelve completo.", "No one took it. You were not charged. You can try again or cancel it: if anything had been charged, it is refunded in full.") });
   const hecho1 = e.tipo === "round" && !a.listo && ["at_dropoff", "delivered"].includes(e.tramos[0]?.estado ?? "") && !!e.tramos[1] && e.tramos[1].estado !== "cancelled";
   if (hecho1) B.push({ type: "note", tone: "warn", icon: "clock", t: E2("Cuando el trabajo esté hecho, marca «Ya está listo» y el repartidor lo trae de vuelta.", "When the work is done, mark “Ready” and the driver brings it back.") });
+  if (a.busqueda) B.push({ type: "note", tone: "info", icon: "clock", t: a.busqueda.ofrecidos
+    ? E2(`Buscando un repartidor independiente. Se ofreció a ${a.busqueda.ofrecidos} ${a.busqueda.ofrecidos === 1 ? "repartidor" : "repartidores"}; quedan unos ${a.busqueda.minutosRestan} min.`, `Finding an independent driver. Offered to ${a.busqueda.ofrecidos} ${a.busqueda.ofrecidos === 1 ? "driver" : "drivers"}; about ${a.busqueda.minutosRestan} min left.`)
+    : E2(`Buscando un repartidor independiente. Quedan unos ${a.busqueda.minutosRestan} min.`, `Finding an independent driver. About ${a.busqueda.minutosRestan} min left.`) });
   B.push({ type: "group", k: E2("TRAMOS", "LEGS"), first: true }, { type: "rows", items: e.tramos.map((t): Fila => { const [tag, tone] = ET[t.estado] ?? [t.estado, "neutral"];
     return { key: t.id, icon: t.seq === 2 ? "share" : "truck", t: t.seq === 2 ? E2("Vuelta", "Return") : E2("Ida", "Trip"), s: `${t.recogida.calle ?? "—"} → ${t.entrega.calle ?? "—"}${t.repartidor ? ` · ${t.repartidor.nombre}${t.repartidor.vehiculo ? `, ${t.repartidor.vehiculo}` : ""}` : ""}`, m: t.precioCents != null ? usd(t.precioCents) : undefined, tag, tone, compact: true }; }) },
     { type: "kv", items: [{ k: E2("QUÉ ES", "WHAT IT IS"), v: `${e.que} · ${(TAM(E2).find(([k]) => k === e.tamano) ?? [0, e.tamano])[1]}` }, { k: E2("QUIÉN PAGA", "WHO PAYS"), v: e.paga === "business" ? E2("Tu negocio", "Your business") : E2("El cliente, desde el link", "The customer, from the link") },
@@ -109,9 +116,16 @@ export function bloquesEnvioDetalle(a: { E2: Tr; e: EnvioVisto; listo: boolean; 
   if (sin) acts.push({ l: E2("Intentar de nuevo", "Try again"), v: "primary", onClick: a.intentar ?? noop });
   acts.push(a.linkVigente ? { l: E2("Copiar link", "Copy link"), v: "secondary", icon: "share", onClick: a.copiarLink ?? noop } : { l: E2("Crear link nuevo", "Create new link"), v: "secondary", icon: "share", onClick: a.nuevoLink ?? noop });
   if (a.linkVigente) acts.push({ l: E2("Quitar el link", "Revoke the link"), v: "secondary", onClick: a.revocarLink ?? noop });
+  if (a.llamar && vivo?.repartidor) acts.push({ l: E2("Llamar al repartidor", "Call the driver"), v: "secondary", icon: "phone", onClick: a.llamar });
+  if (a.compartir) acts.push({ l: E2("Compartir el seguimiento", "Share tracking"), v: "secondary", icon: "share", onClick: a.compartir });
   if (vivo && ["scheduled", "waiting_counterpart", "searching", "offered"].includes(vivo.estado)) acts.push({ l: E2("Cancelar · gratis", "Cancel · free"), v: "danger", onClick: a.cancelar ?? noop });
   else if (vivo && ["accepted"].includes(vivo.estado)) acts.push({ l: E2("Cancelar · $3 para el repartidor", "Cancel · $3 goes to the driver"), v: "danger", onClick: a.cancelar ?? noop });
+  else if (!vivo && sin) acts.push({ l: E2("Cancelar el envío", "Cancel the shipment"), v: "danger", onClick: a.cancelar ?? noop });
   B.push({ type: "acts", items: acts });
+  if (a.confirmaCancelar) B.push({ type: "note", tone: "warn", icon: "warning", t: E2("Se cancela el envío y, si ya se había cobrado algo, se devuelve completo a quien pagó. Si nada se cobró, no se cobra nada.", "The shipment is cancelled and, if anything had been charged, it is refunded in full to whoever paid. If nothing was charged, nothing is charged.") },
+    { type: "acts", items: [{ l: a.ocupado ? E2("Cancelando…", "Cancelling…") : E2("Sí, cancelar y devolver todo", "Yes, cancel and refund in full"), v: "danger", off: !!a.ocupado, onClick: a.confirmar ?? noop }, { l: E2("No, volver", "No, go back"), v: "secondary", onClick: a.no ?? noop }] });
+  if (a.equipo?.length && (sin || vivo?.estado === "searching" || vivo?.estado === "offered")) B.push({ type: "group", k: E2("ASIGNAR A MI EQUIPO", "ASSIGN TO MY TEAM") },
+    { type: "rows", items: a.equipo.map((r): Fila => ({ key: r.id, icon: "users", t: r.nombre, s: r.enLinea ? E2("En línea", "Online") : E2("Fuera de línea", "Offline"), tag: r.enLinea ? E2("EN LÍNEA", "ONLINE") : null, tone: "signal", chev: true, onClick: () => a.asignar?.(r.id) })) });
   if (a.msg) B.push({ type: "note", tone: "ok", icon: "check", t: E2(a.msg.es, a.msg.en) });
   B.push({ type: "group", k: E2("HISTORIAL", "HISTORY") }, { type: "timeline", items: e.tramos.flatMap((t) => t.pasos.map((p, i, arr) => ({ t: `${t.seq === 2 ? E2("Vuelta", "Return") : E2("Ida", "Trip")} · ${ET[p.estado]?.[0].toLowerCase() ?? p.estado}`, s: p.at, now: t === vivo && i === arr.length - 1 }))) });
   return B;
@@ -162,13 +176,13 @@ export function bloquesRepartidorDetalle(a: { E2: Tr; r: RepFila; f: TerminosFor
 
 /* ════════ Entrega › Si no hay repartidor ════════ */
 export type SinRepFondo = "independent" | "wait";
-export function bloquesSinRepartidor(a: { E2: Tr; fondo: SinRepFondo; costo: { entrega: number; millas: number; ejemplo: number }; interruptor: boolean; set?: (f: SinRepFondo) => void; volver?: Fn }): Bloque[] {
+export function bloquesSinRepartidor(a: { E2: Tr; fondo: SinRepFondo; costo?: { entrega: number; millas: number; ejemplo: number }; interruptor: boolean; set?: (f: SinRepFondo) => void; volver?: Fn }): Bloque[] {
   const { E2 } = a, B: Bloque[] = [{ type: "head", eye: E2("ENTREGA", "DELIVERY"), t: E2("Si no hay repartidor", "If there is no driver"), s: E2("Qué pasa con un pedido de delivery cuando ninguno de tu equipo está en línea.", "What happens to a delivery order when none of your team is online."), onBack: a.volver }];
   if (!a.interruptor) B.push({ type: "note", tone: "info", icon: "clock", t: E2("Los repartidores independientes todavía no están encendidos en tu ciudad. Mientras tanto el pedido espera a tu equipo.", "Independent drivers are not turned on in your city yet. For now the order waits for your team.") });
   B.push({ type: "group", k: E2("ELIGE", "CHOOSE"), first: true }, { type: "rows", items: [
     { key: "independent", icon: "truck", t: E2("Mandarlo a independientes", "Send it to independent drivers"), s: E2("Un repartidor independiente de To'Latino lo recoge. El cliente paga el cargo de delivery de la tarifa.", "An independent To'Latino driver picks it up. The customer pays the delivery charge from the rate."), chev: false, onClick: () => a.set?.("independent"), tgOn: a.fondo === "independent", onTg: () => a.set?.("independent") },
     { key: "wait", icon: "clock", t: E2("Esperar a mi equipo", "Wait for my team"), s: E2("El pedido queda esperando hasta que uno de tus repartidores se conecte, o lo entregas tú.", "The order waits until one of your drivers connects, or you deliver it yourself."), chev: false, onClick: () => a.set?.("wait"), tgOn: a.fondo === "wait", onTg: () => a.set?.("wait") }] });
-  if (a.fondo === "independent") B.push({ type: "group", k: E2("LO QUE CUESTA", "WHAT IT COSTS") }, { type: "kv", items: [{ k: E2("ENTREGA BASE", "BASE DELIVERY"), v: usd(a.costo.entrega) }, { k: E2("CADA MILLA EXTRA", "EACH EXTRA MILE"), v: usd(a.costo.millas) }, { k: E2("UN VIAJE DE 2 MI, POR EJEMPLO", "A 2 MI TRIP, FOR EXAMPLE"), v: usd(a.costo.ejemplo) }] },
+  if (a.fondo === "independent") B.push(...(a.costo ? [{ type: "group", k: E2("LO QUE CUESTA", "WHAT IT COSTS") } as Bloque, { type: "kv", items: [{ k: E2("ENTREGA BASE", "BASE DELIVERY"), v: usd(a.costo.entrega) }, { k: E2("CADA MILLA EXTRA", "EACH EXTRA MILE"), v: usd(a.costo.millas) }, { k: E2("UN VIAJE DE 2 MI, POR EJEMPLO", "A 2 MI TRIP, FOR EXAMPLE"), v: usd(a.costo.ejemplo) }] } as Bloque] : [{ type: "note", tone: "info", icon: "info", t: E2("El cargo es el de la tarifa de tu ciudad; lo ves en el precio de cada viaje.", "The charge is your city's rate; you see it in each trip's price.") } as Bloque]),
     { type: "note", tone: "info", icon: "info", t: E2("Solo se cobra cuando alguien lo toma. Si nadie lo toma, no se cobra nada y el pedido vuelve a ti.", "It is charged only when someone takes it. If no one does, nothing is charged and the order comes back to you.") });
   return B;
 }

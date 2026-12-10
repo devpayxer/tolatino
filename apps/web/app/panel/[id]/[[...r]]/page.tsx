@@ -30,6 +30,8 @@ import { db, tx } from "@/lib/db";
 import { actualizarCuenta, cobrosPanel } from "@/lib/cobros";
 import { repartidoresDe } from "@/lib/repartidor";
 import { cobrosIndependientes, enviosEncendido, enviosPanel, extrasDelEnvio } from "@/lib/envios-buscar";
+import { busquedaVivo, sinRepartidorDe } from "@/lib/envios-panel";
+import { terminosDeRepartidor } from "@/lib/repartidor-terminos";
 import { envioDelNegocio } from "@/lib/reparto-envios";
 import type { EnvPanel } from "../../Envios";
 import type { JobsData } from "../../JobsPanel";
@@ -50,7 +52,7 @@ import { ENTORNO } from "@/lib/entorno";
    solo aquí), con el aviso arriba y cada sección que abre en la auditoría. Las acciones siguen con accesoPanel: lo que se intente guardar, el
    servidor lo rechaza. Nada de lo que se lee aquí marca, cobra ni abre lo privado (lib/vista-equipo.ts). */
 const SUBS = new Set(["hor", "fotos", "about", "equipo", "ver", "lic", "resenas", "nov", "cup", "dir"]);   // 9m · «dir»: Dirección y mapa
-const DET = /^(stf:(new|[0-9a-f-]{36})|(item|mcat|mgrp):(new|\d{1,18})|ped:\d{1,12}|rsv:R-\d{1,10}|rev:\d{1,18}|nov:(new|(edit|dup):\d{1,18}|\d{1,18})|cup:(new|edit:\d{1,18})|vac:(new|(edit|dup):\d{1,18}|\d{1,18})|vap:\d{1,18}|msg:\d{1,18}|svc:(new|new:extra|\d{1,18})|svm|of:(new|new:\d{1,18}|\d{1,18})|cita:C-\d{1,10}|noche:N-\d{1,10}|insc:I-\d{1,10}|vis:D-\d{1,10}|grp:(new|list):\d{1,18}|fe:hor:new|inm:(new|\d{1,18})|auto:(new|\d{1,18})|sol:[PQE]-\d{1,10}|renta:T-\d{1,10}|art:(new|\d{1,18})|apt:A-\d{1,10}|merc:M-\d{1,10}|fiesta:F-\d{1,10}|evp:(aj|EP-\d{1,10})|env:E-\d{1,12}|viaje:V-\d{1,10}|salida:\d{1,18}|evt:(new(:[a-z]{2,12})?|(edit|pat):\d{1,18}|\d{1,18}(@\d{1,18})?)|door:\d{1,18}@\d{1,18}(\.(reglas|vivo|historial|mesas|cierre))?)$/;
+const DET = /^(stf:(new|[0-9a-f-]{36})|(item|mcat|mgrp):(new|\d{1,18})|ped:\d{1,12}|rsv:R-\d{1,10}|rev:\d{1,18}|nov:(new|(edit|dup):\d{1,18}|\d{1,18})|cup:(new|edit:\d{1,18})|vac:(new|(edit|dup):\d{1,18}|\d{1,18})|vap:\d{1,18}|msg:\d{1,18}|svc:(new|new:extra|\d{1,18})|svm|of:(new|new:\d{1,18}|\d{1,18})|cita:C-\d{1,10}|noche:N-\d{1,10}|insc:I-\d{1,10}|vis:D-\d{1,10}|grp:(new|list):\d{1,18}|fe:hor:new|inm:(new|\d{1,18})|auto:(new|\d{1,18})|sol:[PQE]-\d{1,10}|renta:T-\d{1,10}|art:(new|\d{1,18})|apt:A-\d{1,10}|merc:M-\d{1,10}|fiesta:F-\d{1,10}|evp:(aj|EP-\d{1,10})|env:E-\d{1,12}|envsr|rep:\d{1,18}|viaje:V-\d{1,10}|salida:\d{1,18}|evt:(new(:[a-z]{2,12})?|(edit|pat):\d{1,18}|\d{1,18}(@\d{1,18})?)|door:\d{1,18}@\d{1,18}(\.(reglas|vivo|historial|mesas|cierre))?)$/;
 const FILTROS = new Set(["all", "pend", "cur", "done", "no"]);
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string; r?: string[] }>; searchParams: Promise<{ det?: string; f?: string; q?: string; antes?: string; t?: string; vuelta?: string; equipo?: string }> }) {
@@ -193,7 +195,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   })() : undefined;
   // Repartidores: Entrega (Tus repartidores, cuadre) y el detalle de un pedido de delivery (despacho).
   // 9n · El mercado también: Entrega (sus repartidores) y el detalle de un envío del mercado (ofrecer, asignar).
-  const reps = (food && (ruta.sec === "dlv" || ruta.det?.startsWith("ped:"))) || (d.cat === "NEG-MERC" && (ruta.sec === "dlv" || ruta.det?.startsWith("merc:"))) ? await repartidoresDe(d.id) : undefined;
+  const repsBase = (food && (ruta.sec === "dlv" || ruta.det?.startsWith("ped:") || ruta.det?.startsWith("rep:"))) || (d.cat === "NEG-MERC" && (ruta.sec === "dlv" || ruta.det?.startsWith("merc:") || ruta.det?.startsWith("rep:"))) ? await repartidoresDe(d.id) : undefined;
+  // W2 · El detalle de un repartidor: sus términos (los más nuevos primero; el servidor solo da los de ESTE negocio).
+  const repTerm = ruta.det?.startsWith("rep:") && repsBase ? await terminosDeRepartidor(d.id, ruta.det.slice(4)) : null;
+  const reps = repsBase && repTerm ? repsBase.map((r) => (r.id === ruta.det!.slice(4) ? { ...r, terminos: repTerm } : r)) : repsBase;
   // Mensajes (2p): la lista, la conversación (marca leído) y «Mensajes sin responder» en Hoy. Piden acceso a Mensajes.
   const vMsg = acc.partes.includes("all") || acc.partes.includes("msg");
   // 7f · Respuestas automáticas de El Compa: Panel › El Compa (sus ajustes solo para quien lleva Mensajes: lo decide ajustesAuto) y Mensajes
@@ -360,12 +365,24 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // 9w-con · Envíos: solo con «reparto.envios» encendido en la ciudad del negocio y la parte «Entrega» del panel; apagado, la ruta no existe y la nav no sale.
   const envOn = !acc.soloVer && (d.kind === "owner" || d.partes.includes("all") || d.partes.includes("dlv")) && await enviosEncendido(d.city);
   if (ruta.sec === "env" && !envOn) notFound();
-  if (ruta.det?.startsWith("env:") && !envOn) ruta.det = null;
+  if ((ruta.det?.startsWith("env:") || ruta.det === "envsr") && !envOn) ruta.det = null;
   const env: EnvPanel | null = !envOn ? null : await (async () => {
     const e: EnvPanel = {};
     if (ruta.sec === "env" && ruta.sub === "cobros") e.cobros = await cobrosIndependientes(d.id);
     else if (ruta.sec === "env") { const l = await enviosPanel(d.id); e.filas = l.filas; e.siguiente = l.siguiente; }
-    if (ruta.det?.startsWith("env:")) { const n = ruta.det.slice(4), v = await envioDelNegocio(d.id, n), x = v ? await extrasDelEnvio(d.id, n) : null; e.det = v && x ? { e: v, linkVigente: x.linkVigente, buscarRestan: x.buscarRestan, listo: x.listo } : null; }
+    if (ruta.det?.startsWith("env:")) {
+      const n = ruta.det.slice(4), v = await envioDelNegocio(d.id, n), x = v ? await extrasDelEnvio(d.id, n) : null;
+      if (v && x) {
+        // W2 · La búsqueda en vivo, a quién puede llamar (el repartidor del tramo vivo) y el equipo al que se puede asignar. Todo lo decide el servidor.
+        const vivo = v.tramos.find((t) => t.repartidor) ?? null;
+        const { llamadaDisponible } = await import("@/lib/llamada");
+        const llamar = vivo && (await llamadaDisponible({ userId: acc.yo.id, negocio: d.id }, vivo.id)).includes("driver") ? vivo.id : null;
+        const sinTramo = v.tramos.some((t) => ["no_driver", "searching", "offered"].includes(t.estado));
+        const eq = sinTramo ? (await repartidoresDe(d.id)).filter((r) => r.estado === "active").map((r) => ({ id: r.id, nombre: r.nombre, enLinea: r.enLinea })) : [];
+        e.det = { e: v, linkVigente: x.linkVigente, buscarRestan: x.buscarRestan, listo: x.listo, busqueda: await busquedaVivo(d.id, n), llamarTramo: llamar, tramoSin: v.tramos.find((t) => ["no_driver", "searching", "offered"].includes(t.estado))?.id ?? null, equipo: eq };
+      } else e.det = null;
+    }
+    if (ruta.det === "envsr") e.sinRep = await sinRepartidorDe(d.id);
     return e;
   })();
   const arts = d.mods.includes("renta") && (ruta.sec === "mod" || ruta.det?.startsWith("art:")) ? await articulosRentaPanel(d.id) : undefined;

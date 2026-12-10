@@ -31,7 +31,7 @@ import { fiestaDetalle, hoyFiestas, type FiesPanel } from "./FiestasReservas";
 import { evpAjustes, evpDetalle, hoyEvp, type EvpData } from "./EventoPrivado";
 import { hoyViajes, salidaDetalle, viajeDetalle, type ViajesP } from "./ViajesPanel";
 import { entregaBloques, entregaMercado } from "./Entrega";
-import { enviosSeccion, envioDetalle, type EnvPanel } from "./Envios";
+import { enviosSeccion, envioDetalle, repartidorDetalle, sinRepartidorPantalla, type EnvPanel } from "./Envios";
 import { cobrosBloques } from "./Cobros";
 import { planBloques, type PlanPanel } from "./Plan";
 import { MetodoPago } from "../(app)/pago/MetodoPago";
@@ -482,6 +482,8 @@ function secciones(c: Ctx): Sec {
 function detalle(c: Ctx): Sec | null {
   const id = c.ruta.det ?? "";
   if (id.startsWith("env:")) return envioDetalle(c);
+  if (id === "envsr") return sinRepartidorPantalla(c);
+  if (id.startsWith("rep:")) return repartidorDetalle(c, id.slice(4));
   if (id.startsWith("stf:")) return equipoDetalle(c, id.slice(4));
   if (/^(item|mcat|mgrp):/.test(id)) return menuDetalle(c, id);
   if (id.startsWith("ped:")) return pedidoDetalle(c);
