@@ -7404,3 +7404,9 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - Parte B (10 dic): un índice nuevo sobre una tabla grande se crea sin frenar la app (fuera de la transacción, `concurrently`); si queda a medias, la migración lo quita y para. Hecho por Opus; revisado por Sonnet.
 - **Para decidir (6297):** con los SMS de promoción apagados, una campaña por SMS cuenta igual para el tope semanal y mensual de cada persona, y la marca de «una sola vez» de `rec_negocio` se gasta aunque el SMS no salga. Decide antes de encender el interruptor si se cambia.
 - Hecho por Opus; revisado por Sonnet (sin bloqueos; arreglos aplicados).
+
+## Alta del repartidor independiente, lo que faltaba (10 dic, W1)
+- **Qué mirar:** Cuenta › «Reparte con To'Latino» (y `/repartir`); el alta con los papeles de verdad y, en el sandbox, el botón «Simular el resultado» de los antecedentes; la calificación del repartidor solo aparece con 5 o más calificaciones.
+- Aviso de renovación de antecedentes a 30 y a 7 días; no le llega a quien ya tiene una verificación nueva en curso ni a una cuenta pausada o cerrada.
+- Faltan piezas del sistema de diseño (mapa con la parada, cuenta regresiva circular, teclado grande, interruptor de turno): se piden a diseño, no se inventaron.
+- Hecho por Sonnet; revisado por Opus (1 bloqueo arreglado: el aviso dejaba de salir tras una invitación vencida).
