@@ -211,7 +211,8 @@
    "altfin-mesas",
    "ciudad",
    "fic006",
-   "rec2"
+   "rec2",
+   "stripe9q"
   ],
   [
    "a11y9c",
@@ -718,6 +719,7 @@
   "sqlsq2-repartidor": 4,
   "sub-formatos": 16,
   "tarAK": 63,
-  "vid001": 14
+  "vid001": 14,
+  "stripe9q": 5
  }
 }
