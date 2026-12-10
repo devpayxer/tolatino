@@ -2602,11 +2602,12 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       SHARE): la disputa que entra a la vez espera, o la marca la ve y se rechaza. Si el banco llega mientras una marca espera su fila, la salta sin error.
       Guardián martesMiraFallidas; `din9t10` parte 10. Lo que no cambia: si la persona abre la disputa DESPUÉS de que se le pagó por fuera, el banco le
       devuelve otra vez y el equipo lo pelea en la respuesta a la disputa con la nota de por fuera.
-- [ ] **→ 9t** · **Dinero (después de abrir): una disputa sin cobro no frena «Devuelta por fuera» (3 dic, revisión de Fable de c6b39c6; anterior a 0266):**
+- [x] **→ 9t** · **Dinero (después de abrir): una disputa sin cobro no frena «Devuelta por fuera» (3 dic, revisión de Fable de c6b39c6; anterior a 0266):**
       `registrarDisputa` anota `payment_id` nulo cuando no encuentra el cobro por su `payment_intent` (llegó antes, o es de otra cuenta). Esa disputa no la
       ve `refunds_por_fuera` (0266, que mira `d.payment_id = old.payment_id`) ni `refunds_al_banco`: con una abierta así, «Devuelta por fuera» se deja y,
       si se pierde, a la persona le llega dos veces. Arreglo: unir la disputa a su cobro cuando aparece (por `stripe_payment_intent`) y que la alerta de
       disputas sin cobro salga al equipo de dinero. (3 dic)
+      _hecho 10 dic (E2, Opus; revisado dos veces por Sonnet): 0380 guarda el intento de la disputa y la base la une a su cobro en los dos órdenes (llegue antes o después) con el candado del intento; unida no cambia de cobro; si la unión falla, el cobro se escribe igual y queda la alerta `dispute_unlinked` (a los 15 min, solo con intento y de los últimos 30 días; se cierra sola al unirse). Guardián disputaSinCobro; din9e2 (con la carrera del deadlock), alrevesDisputaSinCobro._
 - [x] **→ 9t** · **Dinero (después de abrir): el webhook de Stripe que falla no se vuelve a procesar (3 dic, revisión de Fable de ce1ad99; anterior a 0266)
       — cerrado el 3 dic (0267, revisión de Fable de 546e024):** `app/api/stripe/webhook/route.ts` anotaba el evento con `on conflict (id) do nothing` y,
       si ya existía, respondía 200 «repetido» sin mirar `processed_at`: si aplicarlo fallaba (o el proceso moría entre anotarlo y aplicarlo), el
@@ -2670,11 +2671,12 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       transaction, el pooler de un proveedor gestionado) le da a otra petición: no protege nada y puede quedar puesto. Hoy el código no usa ninguno (el
       webhook pasó a `pg_advisory_xact_lock`); los de transacción (`pg_advisory_xact_lock`, en todo el dinero) sí funcionan. Si producción va detrás de un
       pooler en modo transacción, un guardián que prohíba `pg_advisory_lock(` fuera de las pruebas. (3 dic)
-- [ ] **→ 9t** · **Dinero (después de abrir): la devolución de la cola de Soporte (`sop-q`) que Stripe da por fallida resta lo que quizá nunca se sumó
+- [x] **→ 9t** · **Dinero (después de abrir): la devolución de la cola de Soporte (`sop-q`) que Stripe da por fallida resta lo que quizá nunca se sumó
       (3 dic, revisión de Fable de 546e024, m4):** en `sop-q<cola>` lo devuelto de la solicitud (`help_requests.refunded_cents`) lo suma el paso 3 de
       Colas, después de que la devolución sale, no quien la cierra. `devolucionFallidaEnStripe` resta su monto de la solicitud (con `greatest(0, …)`): si
       Stripe la da por fallida antes de que el paso 3 la sumara (o el paso 3 nunca corrió), resta lo de otra devolución de la misma solicitud. Arreglo:
       que quien la cierra la sume en su transacción (como `ayb-h`) o que el webhook reste solo lo que el paso 3 anotó. (3 dic)
+      _hecho 10 dic (E2): 0380 `help_queue_refunds` (solo inserción) marca la devolución que el paso 3 sumó; la que Stripe da por fallida solo resta si tiene su marca. din9t4 (9b)._
 - [ ] **→ 9q** · **Dinero por clase: lo que solo se comprueba con Stripe de verdad (de «lo que queda después de 9t8», 2 dic):** (e) suscribir el endpoint del _E1 (10 dic): (e) cubierto por los endpoints; (f) devolución con metadata + buscarDevolucion en modo-prueba.cjs. Falta correrlo._
       webhook a los 14 eventos, también de cuentas conectadas (es la línea «El webhook de Stripe de verdad», Paquete 9-1); (f) confirmar con la cuenta real
       que `GET /v1/refunds?payment_intent=` devuelve la metadata de una devolución de la plataforma (la del patrocinio): stripe-mock lo valida contra la
@@ -5493,6 +5495,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       ningún dinero; ya pasaba en 7e9b28f. (7) Un plan cancelado con `notice_owed` sin vaciar se queda así (`TOCA_PLAN` no toma cancelados): sus avisos de una
       espera que ya no importa no salen (bien), pero la fila sigue en el índice parcial. (8) La vuelta atrás a la app de la 0249 busca `owed` y no toma las
       `applied`: sus avisos pendientes no saldrían (lo dice el `-- compatible:` de la 0251).
+      _10 dic (E2): 0381, el plan cancelado pierde sus avisos debidos en la misma sentencia; `avisosPlan` decide «¿hay una abierta?» y anota `account_missing` bajo el candado del negocio (sin reabrir). planSinCuentaNoEsDelBanco al día._
 - [ ] **→ 9q** · **0253: lo que queda del aviso espaciado (29 nov, Opus; sube sin esto):** (1) la ventana del despliegue y una vuelta atrás: la app
       anterior no mira el turno y sigue reintentando cada minuto (lo dice el `-- compatible:` de la 0253); nada se rompe, solo vuelve el ruido. (2) Mientras
       un aviso de lo aplicado o de la espera no queda, el equipo no lo ve en ningún lado hasta la alerta de las 24 h (la tarea del barrido no sale roja,
@@ -5948,6 +5951,7 @@ hecha o apagada por su interruptor con la decisión del fundador._
 
 - [ ] **→ 9w-12** · **Mandao: la tarjeta guardada en Stripe (9w-11s):** adjuntar el método de pago al cliente (pm attach) para los cobros fuera de
       sesión (cancelación con cargo, propina de después, cobro de «que la ponga ella»); hoy probado contra el simulador.
+      _10 dic (E2): `modo-prueba.cjs` sección 5 escrita (la tarjeta queda adjunta a su cliente y cobra fuera de sesión; el al revés exige el código de Stripe); corre con la línea «Stripe modo prueba real en el sandbox»._
   - Parcial (5 dic, 9w-12c): lo hecho `pedirMandao` exige el método de pago, el cobro usa `setup_future_usage` y `off_session`, y la pantalla guarda la tarjeta · falta: probarlo contra Stripe en modo de prueba (faltan las llaves).
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12c)** · **Mandao «cada semana» (9w-11s):** la fila de repetición existe; falta el barrido que crea cada Mandao de la semana.
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12c)** · **Cancelación a medias (revisión de 9w-11s):** si el banco no contesta a mitad de una cancelación cobrada, el tramo queda congelado
@@ -6302,6 +6306,7 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
 - [ ] **→ 9w-12** · **barr9t9b cae en «fotosEntrega» (2 mal) sobre una base con datos de otras corridas (visto en conf3, 9 dic):** pasa igual en main; que no dependa de lo que dejen otras pruebas.
 - [ ] **→ Paquete 9-1** · **Avisos de Stripe en producción (whconn, 9 dic):** antes de abrir, en producción se toca «Conectar los avisos de Stripe» (Super Admin › Sistema › Integraciones › Proveedores) con la llave live y TOLATINO_URL en https. Si STRIPE_WEBHOOK_SECRET viene sellado en el entorno, el botón se niega a propósito: se quita del sobre y se deja que el botón cree los dos endpoints (plataforma y Connect). Un endpoint único viejo ya no sirve para Connect: account.updated y payout.* firmados con la plataforma y con cuenta dan 400. prov9v ahora exige un solo «Probar» en la fila de la firma de la plataforma (más estricta).
 - [ ] **→ 9q** · **Stripe modo prueba real en el sandbox (E1, 10 dic):** correr `bash scripts/contrato-stripe/correr.sh --modo-prueba` donde estén la llave sk_test_/rk_test_ y salida a api.stripe.com (este contenedor no tiene ni una ni otra). Cierra 377, 1957, 1960, 2675(f) y 6294 y confirma 875/966 en modo prueba. Cada corrida crea una cuenta Express de prueba.
+      _10 dic (E2): incluye la sección 5 (Mandao fuera de sesión); al correrla por primera vez, confirmar la expresión del código de error de Stripe que espera su al revés._
 - [x] **→ Paquete 9-1** · **0319 de la Puerta a escala (revisión, 10 dic):** los cuatro `create index` sobre `ticket_scans` no son concurrentes, y el relleno de `door_counts_hourly` y los `add constraint` validan toda la tabla dentro de la transacción (lock_timeout 5 s, statement_timeout 1 min). Con millones de escaneos puede abortar (se revierte entera) o frenar escaneos durante el despliegue: en producción, índices concurrentes fuera de la transacción y `not valid` + `validate` aparte. _hecho 10 dic (E7): producción nace vacía (decisión I): 0319 corre sobre ticket_scans vacía. Clase guardada: migracionGrandeSinBloqueo (desde 0335 no deja create index sin concurrently, restricciones validadas ni cambios de tipo/not null sobre tablas grandes, ticket_scans/shipments/delivery_legs incluidas)._
 - [x] **→ Paquete 9-1** · **0320 (SMS de promoción) a escala (revisión, 10 dic):** los tres checks de 0320 (`notifications`, `phone_messages`, `notif_templates`) quedan `not valid`; validarlos en un despliegue posterior, fuera de la transacción de la migración. Y una vuelta atrás de la app a una versión anterior a 0320 no preguntaría el interruptor: la base no impide el SMS de promoción en `sms_outbox`; en producción no se vuelve atrás de la app por debajo de 0320 sin apagar antes el canal SMS. _hecho 10 dic (E7): 0335 valida los tres checks de 0320 (cada validación con su propio tope; si una fila vieja no cumple, WARNING y sigue)._
 - [ ] **→ Paquete 9-1** · **SMS de promoción apagados: dos efectos a conocer (10 dic):** con el interruptor apagado, una campaña por SMS cuenta igual para el tope semanal/mensual de cada persona (le queda en la campana), y la marca de «una sola vez» de `rec_negocio` se gasta aunque el SMS no salga. Decidir antes de encender el interruptor si se cambia.

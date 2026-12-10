@@ -7410,3 +7410,9 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - Aviso de renovación de antecedentes a 30 y a 7 días; no le llega a quien ya tiene una verificación nueva en curso ni a una cuenta pausada o cerrada.
 - Faltan piezas del sistema de diseño (mapa con la parada, cuenta regresiva circular, teclado grande, interruptor de turno): se piden a diseño, no se inventaron.
 - Hecho por Sonnet; revisado por Opus (1 bloqueo arreglado: el aviso dejaba de salir tras una invitación vencida).
+
+## Disputas unidas a su cobro y devoluciones de la cola de Soporte (10 dic, E2)
+- **Qué mirar:** Super Admin › Dinero › Alertas: la alerta nueva «Disputa sin su cobro en el libro» (sale si a los 15 min una disputa sigue sin unirse a su cobro; se cierra sola al unirse). Ayuda: «Conciliación» del admin, ES/EN.
+- Una disputa de más de 30 días o sin intento de pago nunca da esta alerta (decisión para no alertar por historia vieja; se ve en la conciliación).
+- La devolución de la cola de Soporte que Stripe da por fallida solo se resta si antes se sumó. Un plan cancelado ya no manda sus avisos pendientes.
+- Hecho por Opus; revisado dos veces por Sonnet (sin bloqueos tras los arreglos).
