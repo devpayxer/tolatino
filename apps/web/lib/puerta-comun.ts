@@ -71,6 +71,8 @@ export type FilaPuerta = {
   kind: "ticket" | "rsvp"; id: string; nombre: string; tipo: string; code: string | null; de: number; entraron: number; adentro: number;
   estado: "valid" | "used" | "void" | "refunded" | "replaced" | "going" | "attended" | "expired" | "cancelled" | "pending";
   mesa: string | null; cortesia: boolean; otroDia: string | null;
+  /* El número de mesa que ya le dio la puerta (solo los boletos de mesa). */
+  numero?: number | null;
   /* El cursor de «Ver más» (orden|t|id). */
   cursor?: string;
 };

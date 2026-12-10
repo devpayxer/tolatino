@@ -328,21 +328,23 @@ async function filas(ctx: CtxPuerta, f: FiltroF, es: boolean): Promise<FilaPuert
        select 'ticket' as kind, t.id::text as id, t.code, t.admits as de, coalesce(x.entered_n, 0) as entraron, coalesce(x.inside_n, 0) as adentro,
               case when exists (select 1 from ticket_transfers z where z.ticket_id = t.id and z.status = 'pending' and z.kind = 'transfer') then 'pending' else t.status end as estado,
               t.kind = 'comp' as cortesia, u.first_name as fn, u.last_name as ln, t.holder_name as hn, t.comp_name as cn, tt.name as "tipoB", et.zone as "mesaB",
-              lower(coalesce(t.comp_name, t.holder_name, u.first_name, '')) as orden, null::text as otro
+              lower(coalesce(t.comp_name, t.holder_name, u.first_name, '')) as orden, null::text as otro, n.table_no as numero
          from tickets t ${f.orden ? "join operations o on o.id = t.operation_id" : ""} left join users u on u.id = t.holder_user_id
          left join ticket_types tt on tt.id = t.ticket_type_id left join event_tables et on et.id = t.table_id
          left join ticket_entries x on x.ticket_id = t.id and x.event_date_id = $2::bigint
+         left join door_table_numbers n on n.ticket_id = t.id and n.event_date_id = $2::bigint and n.released_at is null
         where t.event_id = $1::bigint and t.status in ('valid', 'used', 'void', 'refunded')
           and (t.event_date_id = $2::bigint or ($3::int = any(t.valid_days) and exists (select 1 from events e where e.id = t.event_id and e.kind = 'span')))
           ${wT.map((w) => `and ${w}`).join(" ")}
        union all
        select 'rsvp', v.id::text, null, v.party, v.arrived_n, v.arrived_n, v.status, false, u.first_name, u.last_name, null, null, null, null,
-              lower(coalesce(u.first_name, '')), null
+              lower(coalesce(u.first_name, '')), null, null::smallint
          from rsvps v join users u on u.id = v.user_id
         where v.event_id = $1::bigint and v.event_date_id = $2::bigint and v.status in ('going', 'attended', 'expired')
           ${wR.map((w) => `and ${w}`).join(" ")}
      ) z ${curW} order by z.orden, z.kind, z.id::bigint limit ${Math.min(100, f.limite)}`, a)).rows;
-  return r.map((x) => ({ kind: x.kind, id: x.id, code: x.code, de: x.de, entraron: x.entraron, adentro: x.adentro, estado: x.estado, cortesia: x.cortesia,
+  // El portero ve los últimos 4 del código, nunca el código entero (plan §10): el cliente solo muestra lo que el servidor le manda.
+  return r.map((x) => ({ kind: x.kind, id: x.id, code: x.code ? `··${x.code.slice(-4)}` : null, numero: x.numero ?? null, de: x.de, entraron: x.entraron, adentro: x.adentro, estado: x.estado, cortesia: x.cortesia,
     nombre: x.cortesia ? String(x.cn ?? "—") : x.hn ? nombreCorto(x.hn) : nombreCorto(x.fn, x.ln),
     tipo: x.kind === "rsvp" ? "RSVP" : x.cortesia ? (es ? "Cortesía" : "Comp") : bi(x.tipoB ?? x.mesaB, es), mesa: x.mesaB ? bi(x.mesaB, es) : null, otroDia: x.otro,
     cursor: `${x.orden}|${x.kind === "ticket" ? "t" : "r"}|${x.id}` }));
