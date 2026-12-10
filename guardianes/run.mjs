@@ -33592,10 +33592,11 @@ const guardianes = {
     if (!/export async function cancelarEnvioConDevolucion\(quien: \{ userId: string; negocio: string \}, numero: string, llave: string\)/.test(t))
       falla(G, EC, 0, "cancelarEnvioConDevolucion no recibe monto: solo quién, el número y la llave (el servidor decide lo que se devuelve)");
     if (/leg_charge_refunds \(|into leg_charge_refunds|update leg_charge_refunds/.test(t)) falla(G, EC, 0, "envios-cancelar.ts no escribe devoluciones: nacen por devolucionDelNegocio (intencionDevolucionTramo)");
-    const iTx = f.indexOf("r = await tx(async (c)"), iMov = f.indexOf("tramo_mover("), iDev = f.indexOf("await RD.devolucionDelNegocio(c, quien, k.id, MOTIVO, `dev-env-${llave}-c${k.id}`)"), iAud = f.lastIndexOf("'envio.cancelar_devolucion'"), iRet = f.indexOf("return { ok: true, ids, devs");
+    const iTx = f.indexOf("r = await tx(async (c)"), iMov = f.indexOf("tramo_mover("), iDev = f.indexOf("await RD.devolucionDelNegocio(c, quien, k.id, MOTIVO, `dev-env-${llave}-c${k.id}`, ids)"), iAud = f.lastIndexOf("'envio.cancelar_devolucion'"), iRet = f.indexOf("return { ok: true, ids, devs");
     if (iTx < 0 || !(iTx < iMov && iMov < iDev && iDev < iAud && iAud < iRet)) falla(G, EC, 0, "cancelar, devolver (devolucionDelNegocio, con su llave por cobro) y la auditoría, en este orden y en la MISMA transacción (juntos o ninguno)");
-    if (!/if \(x && "ok" in x\) throw new NoDevuelve\(x\);/.test(f) || !/if \(x instanceof NoDevuelve\) return x\.x;/.test(f)) falla(G, EC, 0, "si una devolución no se puede, no se cancela nada (se deshace la transacción)");
-    if (!/from leg_charges k where k\.leg_id = any\(\$1::bigint\[\]\) and k\.status in \('captured', 'partially_refunded'\) order by k\.id for update/.test(f))
+    if (!/if \(x && "ok" in x\) throw new NoDevuelve\(x\);/.test(f) || !/if \(x instanceof NoDevuelve\) return no\(`No se canceló nada: \$\{x\.x\.msg\.es\}`, `Nothing was canceled: \$\{x\.x\.msg\.en\}`\);/.test(f))
+      falla(G, EC, 0, "si una devolución no se puede, no se cancela nada (se deshace la transacción) y se dice así (ES/EN)");
+    if (!/from leg_charges k where k\.leg_id = any\(\$1::bigint\[\]\) and k\.kind in \('leg', 'tip'\) and k\.status in \('captured', 'partially_refunded'\) order by k\.id for update/.test(f))
       falla(G, EC, 0, "solo lo cobrado de los tramos que ESTA acción cancela, con el cobro bloqueado (for update)");
     if (!/where o\.number = \$1 and s\.business_id = \$2 and s\.service = 'envio'/.test(f) || !/flag_en_ciudad\('reparto\.envios', s\.city_id\)/.test(f) || !/if \(!e\.en\) return no\(/.test(f))
       falla(G, EC, 0, "el envío es del negocio de quien llama (lo dice la consulta) y el interruptor reparto.envios está encendido");
@@ -33610,10 +33611,12 @@ const guardianes = {
     const rd = sinComent(RD), dn = cuerpoFn(rd, "devolucionDelNegocio"), it = cuerpoFn(rd, "intencionDevolucionTramo");
     // (cancelarDevuelveMismoCamino deja pasar otra sentencia en OTRA función de repartidor-dinero.ts mientras intencionDevolucionTramo tenga la suya; aquí no.)
     if ((rd.match(/insert into leg_charge_refunds/g) ?? []).length !== 1 || !it.includes("insert into leg_charge_refunds")) falla(G, RD, 0, "repartidor-dinero.ts: una sola sentencia escribe leg_charge_refunds, en intencionDevolucionTramo (el negocio no tiene otra)");
-    if (!/return intencionDevolucionTramo\(c, \{ devuelveNegocio: String\(quien\.negocio\), id: String\(quien\.userId\) \}, String\(cobro\), "resto", m, String\(idem\)\);/.test(dn))
-      falla(G, RD, 0, "devolucionDelNegocio: por intencionDevolucionTramo, con «resto» (nunca un monto)");
+    if (!/return intencionDevolucionTramo\(c, \{ devuelveNegocio: String\(quien\.negocio\), id: String\(quien\.userId\), tramos: T \}, String\(cobro\), "resto", m, String\(idem\)\);/.test(dn)
+        || !/!T\.length \|\| !T\.every\(\(x\) => ID\.test\(x\)\)\) return no\(/.test(dn))
+      falla(G, RD, 0, "devolucionDelNegocio: por intencionDevolucionTramo, con «resto» (nunca un monto) y los tramos que canceló quien llama");
     if (!/if \("devuelveNegocio" in s\) \{ if \(centavos !== "resto"\) return no\(/.test(it)
-        || !/if \(!t \|\| t\.negocio !== s\.devuelveNegocio \|\| t\.servicio !== "envio" \|\| t\.paso !== "cancelled"\) return no\(/.test(it)
+        || !/if \(!t \|\| t\.negocio !== s\.devuelveNegocio \|\| t\.servicio !== "envio" \|\| t\.paso !== "cancelled" \|\| !\["leg", "tip"\]\.includes\(t\.clase\) \|\| !t\.tramo \|\| !s\.tramos\.includes\(t\.tramo\)\) return no\(/.test(it)
+        || !/c\.kind as clase, c\.leg_id::text as tramo/.test(it)
         || !/flag_en_ciudad\('reparto\.envios', \$3\) and exists \(select 1 from business_members bm join businesses b on b\.id = bm\.business_id/.test(it)
         || !/bm\.status = 'active' and bm\.panel_off_at is null and b\.status <> 'merged'/.test(it) || !/'dlv' = any\(coalesce\(bm\.panel_access, '\{\}'\)\)/.test(it)
         || !/if \(!puede\) return no\(/.test(it))

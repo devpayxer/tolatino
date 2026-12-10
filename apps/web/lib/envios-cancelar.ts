@@ -94,9 +94,9 @@ export async function cancelarEnvioConDevolucion(quien: { userId: string; negoci
       let total = 0;
       // Lo YA capturado de esos tramos, con el cobro bloqueado (en orden): por cada uno, lo que falta por devolver lo decide intencionDevolucionTramo.
       const C = (await c.query<{ id: string }>(
-        `select k.id::text from leg_charges k where k.leg_id = any($1::bigint[]) and k.status in ('captured', 'partially_refunded') order by k.id for update`, [ids])).rows;
+        `select k.id::text from leg_charges k where k.leg_id = any($1::bigint[]) and k.kind in ('leg', 'tip') and k.status in ('captured', 'partially_refunded') order by k.id for update`, [ids])).rows;
       for (const k of C) {
-        const x = await RD.devolucionDelNegocio(c, quien, k.id, MOTIVO, `dev-env-${llave}-c${k.id}`);
+        const x = await RD.devolucionDelNegocio(c, quien, k.id, MOTIVO, `dev-env-${llave}-c${k.id}`, ids);
         if (x && "ok" in x) throw new NoDevuelve(x);
         if (!x) continue;
         devs.push(x.id); total += Number(x.monto);
@@ -107,7 +107,8 @@ export async function cancelarEnvioConDevolucion(quien: { userId: string; negoci
       return { ok: true, ids, devs, ciudad: e.ciudad };
     });
   } catch (x) {
-    if (x instanceof NoDevuelve) return x.x;
+    // Se deshizo todo: el envío sigue como estaba. Se dice así, con el porqué.
+    if (x instanceof NoDevuelve) return no(`No se canceló nada: ${x.x.msg.es}`, `Nothing was canceled: ${x.x.msg.en}`);
     const t = String((x as Error)?.message ?? x);
     if (/más de lo cobrado/.test(t)) return no("Lo cobrado cambió mientras tanto: míralo otra vez. No se canceló nada.", "What was charged changed in the meantime: look at it again. Nothing was canceled.");
     console.error(`[envios] cancelar ${e.op}: ${t.slice(0, 200)}`);

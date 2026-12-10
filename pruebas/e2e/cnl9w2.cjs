@@ -98,7 +98,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     console.log('\n3b. El camino del negocio en repartidor-dinero.ts no se deja usar para otra cosa');
     const Gq = await mk('Caja chica');
     const kg = (await cobros(Gq.t.id)).find((c) => c.kind === 'leg'); await capturar(kg.id);
-    const directo = async (q, idem) => B.tx((c) => RDM.devolucionDelNegocio(c, q, kg.id, 'Prueba: directo', idem));
+    const directo = async (q, idem, tr = [String(Gq.t.id)], cobro = kg.id) => B.tx((c) => RDM.devolucionDelNegocio(c, q, cobro, 'Prueba: directo', idem, tr));
     const n1 = await directo(neg, `w2-d1-${Date.now()}`);
     ok(n1 && n1.ok === false && (await devs(kg.id)).length === 0, `un tramo que NO está cancelado: no (${n1?.msg?.es})`);
     await E.moverTramo({ ...neg, papel: 'business' }, Gq.t.id, 'cancelled');
@@ -106,8 +106,17 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     ok(n2 && n2.ok === false && (await devs(kg.id)).length === 0, `el cobro de un envío de OTRO negocio: no (${n2?.msg?.es})`);
     const n3 = await directo({ userId: uIndep, negocio: NEG }, `w2-d3-${Date.now()}`);
     ok(n3 && n3.ok === false && /acceso/.test(n3.msg?.es ?? '') && (await devs(kg.id)).length === 0, `alguien que no es del negocio: no (${n3?.msg?.es})`);
-    const n4 = await B.tx((c) => RDM.intencionDevolucionTramo(c, { devuelveNegocio: NEG, id: pide }, kg.id, 1, 'Prueba: monto', `w2-d4-${Date.now()}`));
+    const n4 = await B.tx((c) => RDM.intencionDevolucionTramo(c, { devuelveNegocio: NEG, id: pide, tramos: [String(Gq.t.id)] }, kg.id, 1, 'Prueba: monto', `w2-d4-${Date.now()}`));
     ok(n4 && n4.ok === false && (await devs(kg.id)).length === 0, `el negocio con un monto (no «resto»): no (${n4?.msg?.es})`);
+    const n6 = await directo(neg, `w2-d6-${Date.now()}`, [String(Bq.t.id)]);
+    ok(n6 && n6.ok === false && (await devs(kg.id)).length === 0, `un tramo que quien llama NO dice haber cancelado: no (${n6?.msg?.es})`);
+    const n7 = await directo(neg, `w2-d7-${Date.now()}`, []);
+    ok(n7 && n7.ok === false && (await devs(kg.id)).length === 0, `sin tramos: no (${n7?.msg?.es})`);
+    // El cobro de cancelación («$3 para el repartidor»), capturado y de un tramo ya cancelado: nunca por aquí.
+    const kc3 = (await atrasar(`insert into leg_charges (leg_id, kind, city_id, operation_id, payer_user, quote_id, amount_cents, driver_cents, platform_cents, transfer_group, idem_key, simulated, status, captured_at, pi, driver_user)
+       select c.leg_id, 'cancel', c.city_id, c.operation_id, c.payer_user, c.quote_id, 300, 300, 0, c.transfer_group, 'w2-cancel-' || c.id, true, 'captured', now(), c.pi || '-cancel', $2::uuid from leg_charges c where c.id = $1::bigint returning id::text`, [kg.id, uIndep])).rows[0]?.id;
+    const n8 = kc3 ? await directo(neg, `w2-d8-${Date.now()}`, [String(Gq.t.id)], kc3) : null;
+    ok(!!kc3 && n8 && n8.ok === false && (await devs(kc3)).length === 0, `el cobro de cancelación de un tramo ya cancelado: no (${!kc3 ? 'no se pudo sembrar el cobro' : n8?.msg?.es ?? 'SE DEVOLVIÓ'})`);
     const n5 = await directo(neg, `w2-d5-${Date.now()}`);
     ok(n5 && !n5.ok && n5.monto === kg.monto && (await devs(kg.id)).length === 1, `ya cancelado y suyo: devuelve lo que falta (${n5?.monto} ¢)`);
 
