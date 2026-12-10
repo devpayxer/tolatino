@@ -7393,3 +7393,8 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 
 ## Cuatro decisiones tomadas por la vara de los grandes (10 dic, DECISIONES BM)
 Índices en tablas grandes sin frenar la app (sí); transferencia al organizador el lunes; límite por IP 120 cada 10 s; RLS solo en tablas delicadas + mínimo privilegio por servicio. Si alguna no te convence, se cambia.
+
+## La transferencia al organizador sale el lunes (10 dic, DECISIONES BM)
+- **Qué mirar:** panel de un evento: «TE LLEGA · A TU BANCO CON EL PAGO DEL MARTES DE LA SEMANA SIGUIENTE AL EVENTO»; Cobros › Pagos de eventos: «Se transfiere el lun …»; Super Admin › Configuración › Eventos: «Día de pago de eventos» en solo lectura con su motivo.
+- Un evento de domingo se transfiere al día siguiente de terminar (antes 2 días).
+- Hecho por Opus; revisado por Sonnet (2 bloqueos arreglados: la migración no movía las pendientes; la promesa «llega el martes» dependía de Stripe).
