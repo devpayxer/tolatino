@@ -612,7 +612,7 @@ async function avisosRenovacion(B: InstanceType<(typeof import("./barrido-uno"))
    recién entonces se llama al proveedor (llave fin-<verificación>); dos barridos (o el barrido y una persona) no mandan dos cartas. */
 export async function barrerPapeles(): Promise<{ vencidos: number; avisos: number; finales: number; purgados: number; cancelados: number; huerfanos: number }> {
   const U = await import("./barrido-uno"), B = new U.Fallos("papeles");
-  const v = (await db().query<{ x: { documentos: number; verificaciones: number; pausados: number; activados: string[] } }>(`select papeles_barrido(500) as x`)).rows[0]!.x;
+  const v = (await qAcceso<{ x: { documentos: number; verificaciones: number; pausados: number; activados: string[] } }>(BARRIDO, `select papeles_barrido(500) as x`)).rows[0]!.x; // E5 · exige quién pide (sistema)
   let avisos = 0, finales = 0, purgados = 0, cancelados = 0, huerfanos = 0;
   // Quien el barrido activó (ya cumplía todo; lo último fue la cuenta de pagos): su aviso, una vez por activación (la hora en que quedó activa).
   const activados = v.activados?.length ? (await db().query<{ u: string; t: string }>(

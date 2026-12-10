@@ -21,6 +21,7 @@ const RS = 'apps/web/lib/reservas.ts', VE = 'apps/web/lib/vecinos.ts', AC = 'app
 const GU = 'guardianes/run.mjs', PA = 'apps/web/lib/repartidor-papeles.ts', RA = 'apps/web/lib/repartidor-admin.ts', CO = 'apps/web/lib/admin-colas.ts';
 const OF = 'apps/web/lib/repartidor-ofertas.ts', BR = 'apps/web/lib/barrido.ts';
 const M5 = 'packages/db/migrations/0275_antecedentes_retirar.sql', M84 = 'packages/db/migrations/0284_papeles_antecedentes_cierre.sql', M6 = 'packages/db/migrations/0276_posicion_indirecta_plazo.sql';
+const M91 = 'packages/db/migrations/0391_rls_tablas_delicadas.sql'; // E5 · su última definición (exige quién pide al empezar; el resto igual)
 const casos = [
   // ── sinRetornoTrasEscribir ──
   ['sinRetornoTrasEscribir', 'rsvRetener vuelve a devolver «no» tras soltar la retención', RS,
@@ -38,10 +39,10 @@ const casos = [
   ['sinRetornoTrasEscribir', 'control: un «no» ANTES de soltar la retención', RS,
     '    if (ii === 0 && hh < x.now + 60) return no(', '    if (pp > 40) return no("x", "x");\n    if (ii === 0 && hh < x.now + 60) return no(', false],
   // ── retirarAntecedentesConfianza ──
-  ['retirarAntecedentesConfianza', 'antecedentes_cancelar cancela cualquier verificación', M5, "  if k.status <> 'invited' or k.invitation_ref is not null then\n", '  if false then\n', true],
-  ['retirarAntecedentesConfianza', 'antecedentes_retirar sin «nunca su persona»', M84,
+  ['retirarAntecedentesConfianza', 'antecedentes_cancelar cancela cualquier verificación', M91, "  if k.status <> 'invited' or k.invitation_ref is not null then\n", '  if false then\n', true],
+  ['retirarAntecedentesConfianza', 'antecedentes_retirar sin «nunca su persona»', M91,
     "  if cuenta_que_queda(p_staff) = cuenta_que_queda(k.user_id) then raise exception 'antecedentes: nadie retira su propia verificación'; end if;\n", '', true],
-  ['retirarAntecedentesConfianza', 'antecedentes_retirar sin la ciudad', M84, '(cardinality(m.cities) = 0 or k.city_id = any(m.cities))', 'true', true],
+  ['retirarAntecedentesConfianza', 'antecedentes_retirar sin la ciudad', M91, '(cardinality(m.cities) = 0 or k.city_id = any(m.cities))', 'true', true],
   ['retirarAntecedentesConfianza', 'retirarAntecedentes sin auditoría', PA, 'await auditar(c, { actor: s.id, action: "repartidor.antecedentes.retirar"', 'void ({ actor: s.id, action: "repartidor.antecedentes.retirar"', true],
   ['retirarAntecedentesConfianza', 'retirarAntecedentes sin esSuPersona', PA,
     'if (await esSuPersona(db(), s.id, k.user_id)) return no("Esa verificación es tuya, o de una cuenta que se juntó con la tuya: la retira', 'if (false) return no("Esa verificación es tuya, o de una cuenta que se juntó con la tuya: la retira', true],
@@ -49,7 +50,7 @@ const casos = [
     'if (!s.puede("conf", "retirar")) return no("No tienes permiso para retirar verificaciones."', 'if (!s.puede("conf", "ver")) return no("No tienes permiso para retirar verificaciones."', true],
   ['retirarAntecedentesConfianza', 'retirarAntecedentes con Confianza › aprobar (no retirar)', PA,
     'if (!s.puede("conf", "retirar")) return no("No tienes permiso para retirar verificaciones."', 'if (!s.puede("conf", "aprobar")) return no("No tienes permiso para retirar verificaciones."', true],
-  ['retirarAntecedentesConfianza', 'antecedentes_retirar con Confianza › aprobar (no retirar)', M84, "not equipo_puede(p_staff, 'conf', 'retirar')", "not equipo_puede(p_staff, 'conf', 'aprobar')", true],
+  ['retirarAntecedentesConfianza', 'antecedentes_retirar con Confianza › aprobar (no retirar)', M91, "not equipo_puede(p_staff, 'conf', 'retirar')", "not equipo_puede(p_staff, 'conf', 'aprobar')", true],
   ['retirarAntecedentesConfianza', 'otro archivo llama antecedentes_retirar', RA, 'const ciudades = (s: Staff) =>', 'export const _sembrado = "select antecedentes_retirar($1, $2)";\nconst ciudades = (s: Staff) =>', true],
   ['retirarAntecedentesConfianza', 'control: un comentario nombra antecedentes_retirar', RA, 'const ciudades = (s: Staff) =>', '// antecedentes_retirar(…) es de Confianza\nconst ciudades = (s: Staff) =>', false],
   // ── motivoAntecedentesSoloConfianza ──

@@ -93,6 +93,22 @@ persona (p. ej. si un repartidor tiene los papeles al día cuando se le ofrece u
 `security definer` y `search_path` fijo: dan un sí o un no, nunca las filas. Las vistas sobre esas tablas llevan
 `security_invoker` (si no, una vista del dueño se saltaría la política).
 
+Las funciones del dueño que **escriben** (`antecedentes_aplicar/decidir/adversa_final/cancelar/retirar/cuenta_borrada`,
+`papeles_barrido`, `driver_indep_al_dia`) exigen quién pide como primera orden: `acceso_exigir_todo` (el webhook y el
+barrido), `acceso_exigir_equipo(p_staff)` (la persona de Confianza que decide, la misma que declaró) o
+`acceso_exigir_persona(u)` (la persona, lo suyo; el equipo y el sistema también). Si no, falla con 42501. El dueño
+(sesión de superusuario: migraciones, semilla, pruebas) pasa; se mira `session_user`, no `set role` ni lo declarado.
+Los disparadores no exigen: solo corren detrás de una escritura que ya pasó la política de su tabla o de una de esas
+funciones. Guardián: `rlsTablasDelicadas` (4b).
+
+**Qué protege la RLS y qué no.** Protege contra lo que el código olvida: una consulta que no declara quién pide
+(cero filas), un IDOR (un id ajeno en una consulta de la persona o del negocio: la política no deja ver ni escribir
+la fila de otro) y una función del dueño llamada sin declarar. **No protege contra una inyección SQL:** quien
+inyecta SQL en la conexión de la app puede fijar `tolatino.acceso` él mismo con `set_config` (el GUC lo puede poner
+cualquier sesión) y verse como el equipo o el sistema. Contra eso siguen las defensas de siempre (consultas con
+parámetros, semgrep, el guardián de `tolatino.acceso` solo en `lib/acceso-db.ts`); el refuerzo es firmar la
+identidad (HMAC con una llave que el rol de la app no lee, verificada en la base), que va a LAUNCH.
+
 Límite conocido (como PostgREST/Supabase, que también confían en una variable puesta por su servidor): una
 inyección SQL dentro de una transacción ya declarada hereda esa identidad, y una inyección fuera de ella podría
 llamar a `set_config` ella misma. Lo primero se acota con consultas con parámetros (semgrep) y transacciones

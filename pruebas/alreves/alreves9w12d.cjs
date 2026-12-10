@@ -28,6 +28,7 @@ let bien = 0, total = 0;
 const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } else console.log(`  ✗ ${m}`); };
 
 const PR = 'apps/web/lib/antecedentes-proveedor.ts', L = 'apps/web/lib/repartidor-papeles.ts', M84 = 'packages/db/migrations/0284_papeles_antecedentes_cierre.sql';
+const M91 = 'packages/db/migrations/0391_rls_tablas_delicadas.sql'; // E5 · su última definición (exige quién pide al empezar; el resto igual)
 const RA = 'apps/web/lib/repartidor-admin.ts', AR = 'apps/web/lib/admin-reparto-9w.ts', LL = 'apps/web/lib/llamada.ts', A = 'apps/web/app/admin/acciones-reparto.ts';
 const W = 'apps/web/app/api/repartidor/antecedentes/webhook/route.ts', PU = 'apps/web/app/api/push/renovar/route.ts', C = 'apps/web/lib/cuerpo-con-tope.ts';
 const RT = 'apps/web/app/api/repartidor/documento/[id]/route.ts', AY = 'apps/web/lib/ayuda.ts', GU = 'guardianes/run.mjs', D = 'apps/web/lib/repartidor-dinero.ts';
@@ -41,7 +42,7 @@ const casos = [
   ['checkrMapaDeEventos', 'report.resumed vuelve a cerrar la disputa', PR, '    case "report.disputed": return { estado: "dispute", resultado: null };',
     '    case "report.disputed": return { estado: "dispute", resultado: null };\n    case "report.resumed": return { estado: "dispute_closed", resultado: null };', true],
   ['checkrMapaDeEventos', 'la invitación vencida como cancelada', PR, 'case "invitation.expired": return { estado: "expired"', 'case "invitation.expired": return { estado: "cancelled"', true],
-  ['checkrMapaDeEventos', 'el reporte que vuelve en la disputa no la cierra', M84, 'revised_at = now(), dispute_closed_at = coalesce(dispute_closed_at, now()),', 'revised_at = now(),', true],
+  ['checkrMapaDeEventos', 'el reporte que vuelve en la disputa no la cierra', M91, 'revised_at = now(), dispute_closed_at = coalesce(dispute_closed_at, now()),', 'revised_at = now(),', true],
   ['checkrMapaDeEventos', 'control: un comentario en estadoDe', PR, '    default: return null;', '    // report.suspended: sigue en curso\n    default: return null;', false],
   // ── avisoProveedorConCandado ──
   ['avisoProveedorConCandado', 'decidir sin candado', L, 'coalesce(adverse_wait_until <= now(), false) as espera\n           from driver_background_checks where id = $1::bigint for update`',
@@ -62,7 +63,7 @@ const casos = [
   ['papelesBarridoAEscala', 'sin la marca del tramo', L, "    await qAcceso(BARRIDO, `update driver_documents set aviso_dias = $2 where id = $1::bigint and status in ('approved', 'expired') and (aviso_dias is null or aviso_dias > $2)`, [d.id, d.tramo]);\n", '', true],
   ['papelesBarridoAEscala', 'el barrido sin los avisos', L, '  avisos += await avisosPorVencer(B);\n', '', true],
   // ── cuentaBorradaPapeles ──
-  ['cuentaBorradaPapeles', 'cancela la de cualquier cuenta', M84, "  if not exists (select 1 from users u where u.id = k.user_id and u.status = 'deleted') then", '  if false then', true],
+  ['cuentaBorradaPapeles', 'cancela la de cualquier cuenta', M91, "  if not exists (select 1 from users u where u.id = k.user_id and u.status = 'deleted') then", '  if false then', true],
   ['cuentaBorradaPapeles', 'los pendientes de una borrada siguen en la cola', L,
     "       union all\n       (select d.id::text, d.object_key from driver_documents d join users u on u.id = d.user_id\n         where d.status = 'pending' and u.status = 'deleted' and not (d.id = any($1::bigint[])) order by d.id limit 200)", '', true],
   ['cuentaBorradaPapeles', 'sin auditoría', L, "'repartidor.antecedentes.cuenta_borrada'", "'repartidor.antecedentes.otra'", true],

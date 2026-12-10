@@ -21,7 +21,12 @@ const casos = [
   [M1, 'create policy acceso on driver_background_checks to tolatino_app', 'create policy acceso on driver_background_checks'],
   [M1, '|sistema:[a-z0-9][a-z0-9_.-]{0,59})$\' $$;', '|sistema:[a-z0-9][a-z0-9_.-]{0,59}|usuario:.*)$\' $$;'],
   [M1, 'alter view driver_documents_now set (security_invoker = true);\n', ''],
-  [M1, 'alter function papeles_barrido(integer) security definer set search_path = public, pg_temp;\n', ''],
+  [M1, 'create or replace function papeles_barrido(lim integer default 500) returns jsonb language plpgsql security definer set search_path', 'create or replace function papeles_barrido(lim integer default 500) returns jsonb language plpgsql set search_path'],
+  [M1, "  perform acceso_exigir_todo('papeles_barrido'); -- el barrido\n", ''],
+  [M1, "  perform acceso_exigir_persona(u, 'driver_indep_al_dia');", "  perform 1; perform acceso_exigir_persona(u, 'driver_indep_al_dia');"],
+  [M1, "where r.rolname = session_user), false) $$;", "where r.rolname = current_user), false) $$;"],
+  [PA, 'export async function papelesPorVencer(', 'export async function zzComillas() { return db().query("select 1 from driver_documents limit 1"); }\nexport async function papelesPorVencer('],
+  [PA, 'export async function papelesPorVencer(', "export async function zzSimples(c: { query: (s: string) => unknown }) { await Promise.resolve(); return c.query('select count(*) from op_private'); }\nexport async function papelesPorVencer("],
   [M1, 'alter function driver_documents_antes() security definer set search_path = public, pg_temp;\n', ''],
   [M1, 'returns boolean language sql stable security definer set search_path = public, pg_temp\n  as $$ select exists (select 1 from op_private', 'returns boolean language sql stable\n  as $$ select exists (select 1 from op_private'],
   [AC, "select set_config('tolatino.acceso', $1, true) is not null", "select set_config('tolatino.acceso', $1, false) is not null"],
@@ -42,6 +47,7 @@ const nuevas = [
   'create table zz_alreves_kid_notes (id bigint primary key, note_enc bytea);',
   'create table zz_alreves_messages (id bigint primary key, body text);',
   'alter table businesses add column if not exists bank_last4 text;',
+  'create or replace function zz_escribe_como_dueno() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin update driver_documents set aviso_dias = 0 where false; end $$;',
   "create or replace function driver_papeles_falta(u uuid) returns text language sql stable as $$ select '' from driver_documents limit 0 $$;",
   'create or replace view zz_alreves_docs as select user_id from driver_documents;',
   'alter table op_private no force row level security;',
@@ -107,9 +113,24 @@ select 'malo:' || (select count(*) from driver_documents) || ':' || (select coun
 select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u1') || ' or true', true) is not null;
 select 'inyecta:' || (select count(*) from driver_documents);
 reset role;
+-- Las funciones como su dueño que escriben exigen quién pide. Con la SESIÓN de la app (no set role: el dueño pasa por ser la sesión).
+set local session authorization tolatino_app;
+select set_config('tolatino.acceso', '', true) is not null;
+do $g$ begin perform papeles_barrido(1); perform set_config('zz.g1', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g1', 'negado', true); when others then perform set_config('zz.g1', 'otro:' || sqlstate, true); end $g$;
+do $g$ begin perform antecedentes_aplicar(0, 'clear', 'clear', null); perform set_config('zz.g2', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g2', 'negado', true); when others then perform set_config('zz.g2', 'otro:' || sqlstate, true); end $g$;
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u2'), true) is not null;
+do $g$ begin perform driver_indep_al_dia(current_setting('zz.u1')::uuid); perform set_config('zz.g3', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g3', 'negado', true); when others then perform set_config('zz.g3', 'otro:' || sqlstate, true); end $g$;
+select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u1'), true) is not null;
+do $g$ begin perform driver_indep_al_dia(current_setting('zz.u1')::uuid); perform set_config('zz.g4', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g4', 'negado', true); when others then perform set_config('zz.g4', 'otro:' || sqlstate, true); end $g$;
+select set_config('tolatino.acceso', 'equipo:' || gen_random_uuid(), true) is not null;
+do $g$ begin perform antecedentes_retirar(0, gen_random_uuid()); perform set_config('zz.g5', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g5', 'negado', true); when others then perform set_config('zz.g5', 'otro:' || sqlstate, true); end $g$;
+select set_config('tolatino.acceso', 'sistema:alreves', true) is not null;
+do $g$ begin perform papeles_barrido(1); perform set_config('zz.g6', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g6', 'negado', true); when others then perform set_config('zz.g6', 'otro:' || sqlstate, true); end $g$;
+select 'exige:' || current_setting('zz.g1', true) || ':' || current_setting('zz.g2', true) || ':' || current_setting('zz.g3', true) || ':' || current_setting('zz.g4', true) || ':' || current_setting('zz.g5', true) || ':' || current_setting('zz.g6', true);
+reset session authorization;
 set local role tolatino_lectura;
 select set_config('tolatino.acceso', 'sistema:alreves', true) is not null;
-select 'lec:' || (select count(*) from driver_documents) || ':' || (select count(*) from op_private);
+select 'lec:' || (select count(*) from driver_documents) || ':' || (select count(*) from op_private) || ':' || (select count(*) from driver_documents_now);
 rollback;
 `;
   const r = spawnSync('docker', ['exec', '-i', base, 'psql', '-U', 'tolatino', '-d', 'tolatino', '-qAt'], { input: sql, encoding: 'utf8' });
@@ -125,7 +146,8 @@ rollback;
     ['eq', (x) => x === 'true', 'el equipo ve todo'],
     ['malo', (x) => x === '0:0', 'un id mal armado no ve nada'],
     ['inyecta', (x) => x === '0', 'un texto pegado al id no ve nada'],
-    ['lec', (x) => x === '0:0', 'la lectura no ve nada aunque declare al sistema'],
+    ['exige', (x) => x === 'negado:negado:negado:paso:negado:paso', 'las funciones como su dueño que escriben exigen quién pide: sin declarar (barrido, webhook), otra persona, otro del equipo → 42501; la persona lo suyo y el sistema sí'],
+    ['lec', (x) => x === '0:0:0', 'la lectura no ve nada aunque declare al sistema (ni por la vista driver_documents_now)'],
   ];
   if (r.status !== 0) { total++; console.log(`  ✗ base: la transacción de prueba no corrió (${r.status}): ${err.trim().slice(0, 300)}`); }
   for (const [k, ok, que] of ver) { total++; const x = v(k); const si = x !== null && ok(x); console.log(`  ${si ? '✓' : '✗'} base: ${que}${si ? '' : ` → ${k}: ${x ?? '(sin salida)'}`}`); if (si) bien++; }

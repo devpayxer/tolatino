@@ -34536,6 +34536,24 @@ const guardianes = {
       if (!((d.def && d.ruta) || alt > d.k)) falla(G, deArchivo(d.k), 0, `${n}() toca una tabla con RLS y no corre como su dueño después de su última definición (create or replace la vuelve invoker: «alter function ${n}(…) security definer set search_path = public, pg_temp» después): quien la llame vería solo lo suyo`);
     }
     if (!defs.get("op_tiene_privado")?.toca) falla(G, M1, 0, "falta op_tiene_privado(op) (El Compa sabe si una operación tiene algo privado sin abrir la fila)");
+    // (4b) Una función security definer que ESCRIBE (y no es de disparador: esos solo corren detrás de una escritura que ya pasó la política) exige
+    // quién pide al empezar (acceso_exigir_todo / _equipo / _persona): llamada sin declarar o por otra persona, no escribe nada como el dueño.
+    // Libres, con su motivo: las de 0390 (particiones de app_events y el vocabulario de búsqueda: sin datos de personas, el barrido).
+    {
+      const LIBRES = new Set(["app_events_mes", "app_events_al_dia", "refrescar_busqueda"]);
+      for (const n of ["acceso_es_dueno", "acceso_exigir_todo", "acceso_exigir_equipo", "acceso_exigir_persona"]) if (!new RegExp(`create or replace function ${n}\\(`).test(todo)) falla(G, M1, 0, `falta ${n}() (las funciones como su dueño que escriben exigen quién pide)`);
+      if (!/create or replace function acceso_es_dueno\(\) returns boolean language sql stable\s+as \$\$ select coalesce\(\(select r\.rolsuper from pg_roles r where r\.rolname = session_user\), false\) \$\$;/.test(todo)) falla(G, M1, 0, "acceso_es_dueno(): solo la sesión del superusuario (session_user, no lo que se declara ni set role)");
+      const ult = new Map();
+      for (const m of todo.matchAll(/create (?:or replace )?function\s+(?:public\.)?(\w+)\s*\(([^)]*)\)([\s\S]*?)\$(\w*)\$([\s\S]*?)\$\4\$([^;]*);/g))
+        ult.set(m[1], { k: m.index, cab: m[3] + m[6], cuerpo: m[5] });
+      for (const m of todo.matchAll(/alter function\s+(?:public\.)?(\w+)\s*\([^)]*\)[^;]*\bsecurity definer\b[^;]*;/g)) { const d = ult.get(m[1]); if (d && d.k < m.index) d.alt = true; }
+      const escribe = (c) => /\b(insert\s+into|update\s+(?:only\s+)?[\w.]+(?:\s+(?:as\s+)?\w+)?\s+set|delete\s+from|merge\s+into)\b/.test(c);
+      const EXIGE = /^\s*(?:declare\b[\s\S]*?)?\bbegin\s+perform acceso_exigir_(?:todo|equipo|persona)\(/;
+      for (const [n, d] of ult) {
+        if (!(/security definer/.test(d.cab) || d.alt) || /returns trigger/.test(d.cab) || LIBRES.has(n) || !escribe(d.cuerpo)) continue;
+        if (!EXIGE.test(d.cuerpo)) falla(G, deArchivo(d.k), 0, `${n}() escribe como su dueño (security definer) y no exige quién pide al empezar («perform acceso_exigir_todo/_equipo/_persona(…)» como primera orden): llamada sin declarar escribiría igual`);
+      }
+    }
     // (5) «tolatino.acceso» lo pone solo lib/acceso-db.ts, y solo dentro de una transacción.
     if (!existsSync(AC)) return falla(G, AC, 0, "falta lib/acceso-db.ts (quién pide, para las tablas con RLS)");
     for (const f of codigo) if (f !== AC && /\.(tsx?|jsx?|mjs|cjs|sh)$/.test(f) && !f.startsWith("guardianes/") && /tolatino\.acceso/.test(readFileSync(f, "utf8"))) falla(G, f, 0, "«tolatino.acceso» solo lo pone lib/acceso-db.ts (quién pide no se declara a mano)");
@@ -34547,7 +34565,7 @@ const guardianes = {
     // (6) Toda consulta del código a una activa declara quién pide.
     const tablaSql = new RegExp(`\\b(from|join|into|update|exists \\(select 1 from)\\s+(${activas.join("|")}|driver_documents_now)\\b`);
     const ACC = /\b(ponerAcceso|txAcceso)\(/;
-    const bloques = (t) => { const ix = [...t.matchAll(/^(?:export )?(?:async )?function (\w+)|^(?:export )?const (\w+) = (?:async )?(?:\(|function)|^(?:export )?const (\w+) = `/gm)].map((m) => ({ k: m.index, n: m[1] ?? m[2] ?? m[3], sql: !!m[3] })); return ix.map((b, i) => ({ ...b, t: t.slice(b.k, i + 1 < ix.length ? ix[i + 1].k : t.length) })); };
+    const bloques = (t) => { const ix = [...t.matchAll(/^(?:export )?(?:async )?function (\w+)|^(?:export )?const (\w+) = (?:async )?(?:\(|function)|^(?:export )?const (\w+) = [`'"]/gm)].map((m) => ({ k: m.index, n: m[1] ?? m[2] ?? m[3], sql: !!m[3] })); return ix.map((b, i) => ({ ...b, t: t.slice(b.k, i + 1 < ix.length ? ix[i + 1].k : t.length) })); };
     const deQuienLlama = new Map();
     const COD = codigo.filter((f) => /^apps\/web\/.*\.tsx?$/.test(f) && f !== AC);
     for (const f of COD) {
@@ -34556,7 +34574,7 @@ const guardianes = {
       for (const b of bloques(t)) {
         // Una constante de SQL de módulo: cada uso (en apps/web) va como texto de qAcceso o en un bloque que declara quién pide.
         if (b.sql) {
-          const lit = /^[^`]*(`[^`]*`)/.exec(b.t);
+          const lit = /^[^`'"]*(`[^`]*`|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")/.exec(b.t);
           if (!lit || !tablaSql.test(lit[1])) continue;
           const linea = t.slice(0, b.k).split("\n").length;
           let usos = 0;
@@ -34575,7 +34593,8 @@ const guardianes = {
           if (!usos) avisos.push(`[${G}] ${f}:${linea} — ${b.n} (SQL de una tabla con RLS) no se usa en apps/web`);
           continue;
         }
-        for (const m of b.t.matchAll(/`[^`]*`/g)) {
+        // SQL en plantillas `…`, y también en comillas simples '…' y dobles "…" (una consulta corta puede ir en cualquiera).
+        for (const m of b.t.matchAll(/`[^`]*`|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g)) {
           if (!tablaSql.test(m[0])) continue;
           const linea = t.slice(0, b.k + m.index).split("\n").length, antes = b.t.slice(Math.max(0, m.index - 400), m.index);
           if (/\bdb\(\)\s*\.query\s*(<[^()]*>)?\(\s*$/.test(antes)) { falla(G, f, linea, `consulta a una tabla con RLS por db() suelto: sin declarar quién pide devuelve CERO filas (qAcceso, o en una transacción con ponerAcceso; lib/acceso-db.ts)`); continue; }

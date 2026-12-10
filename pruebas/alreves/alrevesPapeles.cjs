@@ -305,6 +305,7 @@ async function base() {
 }
 
 // ── B. Los guardianes ──
+const M91 = 'packages/db/migrations/0391_rls_tablas_delicadas.sql'; // E5 · su última definición (exige quién pide al empezar; el resto igual)
 const M84 = 'packages/db/migrations/0284_papeles_antecedentes_cierre.sql'; // 5 dic (9w-12d): papeles_barrido y antecedentes_aplicar, su última definición
 const MIG = 'packages/db/migrations/0272_repartidor_papeles.sql', L = 'apps/web/lib/repartidor-papeles.ts', PR = 'apps/web/lib/antecedentes-proveedor.ts',
   RT = 'apps/web/app/api/repartidor/documento/[id]/route.ts', W = 'apps/web/app/api/repartidor/antecedentes/webhook/route.ts', TE = 'apps/web/lib/repartidor-terminos.ts', BA = 'apps/web/lib/barrido.ts';
@@ -319,13 +320,13 @@ const casos = [
   ['documentoVencidoNoRecibe', 'el vencimiento con current_date (no la fecha de la ciudad)', MIG, "d.kind in ('license', 'insurance', 'registration') and d.expires_on >= hoy_en_ciudad(d.city_id)\n$$;", "d.kind in ('license', 'insurance', 'registration') and d.expires_on >= current_date\n$$;", true],
   ['documentoVencidoNoRecibe', 'los papeles sin los antecedentes', MIG, 'select driver_documentos_vigentes(u) and driver_antecedentes_vigentes(u)', 'select driver_documentos_vigentes(u)', true],
   ['documentoVencidoNoRecibe', 'lo que exige ser activo, sin los papeles', MIG, '  select driver_papeles_vigentes(u)\n     and exists', '  select true\n     and exists', true],
-  ['documentoVencidoNoRecibe', 'al vencer no se pausa', MIG, "    update driver_profiles set indep_status = 'paused', indep_status_reason = falta where user_id = u;\n    return 'paused';", "    return 'paused';", true],
-  ['documentoVencidoNoRecibe', 'el barrido sin la red de seguridad', M84, "    if not driver_papeles_vigentes(u) then perform driver_indep_al_dia(u); np := np + 1; end if;", "    if not driver_papeles_vigentes(u) then np := np + 1; end if;", true],
-  ['documentoVencidoNoRecibe', 'la red de seguridad sin tope (todos cada minuto)', M84, "tanda integer := least(greatest(coalesce(lim, 500), 1), 200);", "tanda integer := 1000000;", true],
-  ['documentoVencidoNoRecibe', 'la red de seguridad sin su cursor (siempre los mismos)', M84, "  update papeles_barrido_marca set ultimo = case when n < tanda then null else ult::text end where k = 'activos';\n", '', true],
+  ['documentoVencidoNoRecibe', 'al vencer no se pausa', M91, "    update driver_profiles set indep_status = 'paused', indep_status_reason = falta where user_id = u;\n    return 'paused';", "    return 'paused';", true],
+  ['documentoVencidoNoRecibe', 'el barrido sin la red de seguridad', M91, "    if not driver_papeles_vigentes(u) then perform driver_indep_al_dia(u); np := np + 1; end if;", "    if not driver_papeles_vigentes(u) then np := np + 1; end if;", true],
+  ['documentoVencidoNoRecibe', 'la red de seguridad sin tope (todos cada minuto)', M91, "tanda integer := least(greatest(coalesce(lim, 500), 1), 200);", "tanda integer := 1000000;", true],
+  ['documentoVencidoNoRecibe', 'la red de seguridad sin su cursor (siempre los mismos)', M91, "  update papeles_barrido_marca set ultimo = case when n < tanda then null else ult::text end where k = 'activos';\n", '', true],
   ['documentoVencidoNoRecibe', 'el despacho (9w-4) sin mirar los papeles', MIG, FIN_MIG, alFinalMig("create or replace function driver_puede_recibir_indep(u uuid) returns boolean language sql stable as $$\n  select exists (select 1 from driver_profiles p where p.user_id = u and p.indep_status = 'active')\n$$;"), true],
   ['documentoVencidoNoRecibe', 'pedir la renovación pausa al activo', MIG, 'where c.user_id = u and c.completed_at is not null order by c.id desc limit 1', 'where c.user_id = u order by c.id desc limit 1', true],
-  ['documentoVencidoNoRecibe', 'el barrido no activa a quien ya cumple', M84, "    if driver_indep_requisitos(u) and driver_indep_al_dia(u) = 'active' then act := act || u; end if;", "    if false then act := act || u; end if;", true],
+  ['documentoVencidoNoRecibe', 'el barrido no activa a quien ya cumple', M91, "    if driver_indep_requisitos(u) and driver_indep_al_dia(u) = 'active' then act := act || u; end if;", "    if false then act := act || u; end if;", true],
   ['documentoVencidoNoRecibe', 'el código activa a mano', L, ANCLA, extra("export const sembrado = () => `update driver_profiles set indep_status = 'active' where user_id = $1`;"), true],
   ['documentoVencidoNoRecibe', 'el barrido central sin los papeles', BA, '        ["papeles", async () => (await import("./repartidor-papeles")).barrerPapeles()],\n', '', true],
   ['documentoVencidoNoRecibe', 'control: el despacho que llama a driver_papeles_vigentes', MIG, FIN_MIG, alFinalMig("create or replace function driver_puede_recibir_indep(u uuid) returns boolean language sql stable as $$\n  select driver_papeles_vigentes(u) and exists (select 1 from driver_profiles p where p.user_id = u and p.indep_status = 'active')\n$$;"), false],
@@ -352,10 +353,10 @@ const casos = [
   ['adversaEnDosPasos', '«consider» aprobado por una regla', MIG, "if not equipo or quien is null or not equipo_puede(quien, 'conf', 'aprobar') or cuenta_que_queda(quien) = cuenta_que_queda(new.user_id) then\n      raise exception 'driver_background_checks: «consider»", "if quien is not null and not equipo_puede(quien, 'conf', 'aprobar') then\n      raise exception 'driver_background_checks: «consider»", true],
   ['adversaEnDosPasos', 'tras la disputa, el final sin persona', MIG, "    if old.disputed_at is not null then\n      if not equipo", "    if false then\n      if not equipo", true],
   ['adversaEnDosPasos', 'el barrido manda el final tras la disputa', L, 'and k.disputed_at is null order by k.adverse_wait_until', 'and (k.disputed_at is null or k.dispute_closed_at is not null) order by k.adverse_wait_until', true],
-  ['adversaEnDosPasos', 'la función del barrido cierra con disputa', MIG, "status = 'adverse_pending' and disputed_at is null;", "status = 'adverse_pending';", true],
-  ['adversaEnDosPasos', 'el reporte corregido mueve el estado', M84, 'update driver_background_checks set revised_result = p_status, revised_at = now()', 'update driver_background_checks set status = p_status, revised_at = now()', true],
+  ['adversaEnDosPasos', 'la función del barrido cierra con disputa', M91, "status = 'adverse_pending' and disputed_at is null;", "status = 'adverse_pending';", true],
+  ['adversaEnDosPasos', 'el reporte corregido mueve el estado', M91, 'update driver_background_checks set revised_result = p_status, revised_at = now()', 'update driver_background_checks set status = p_status, revised_at = now()', true],
   ['adversaEnDosPasos', 'Confianza manda el final con la disputa abierta', L, '        if (!v.cerrada) return no(', '        if (false) return no(', true],
-  ['adversaEnDosPasos', 'el proveedor aprueba un «consider»', M84, "  if p_status = 'clear' and k.status <> 'pending' then return 'ignorado'; end if;", "  if p_status = 'clear' and k.status not in ('pending', 'consider') then return 'ignorado'; end if;", true],
+  ['adversaEnDosPasos', 'el proveedor aprueba un «consider»', M91, "  if p_status = 'clear' and k.status <> 'pending' then return 'ignorado'; end if;", "  if p_status = 'clear' and k.status not in ('pending', 'consider') then return 'ignorado'; end if;", true],
   ['adversaEnDosPasos', 'la espera la escribe quien llama', MIG, 'new.pre_adverse_at := old.pre_adverse_at; new.adverse_wait_until := old.adverse_wait_until; ', '', true],
   ['adversaEnDosPasos', 'una espera de 2 días', MIG, "('antecedentes_espera_dias', 5, 30, 7,", "('antecedentes_espera_dias', 1, 30, 2,", true],
   ['adversaEnDosPasos', 'la decisión adversa sin el aviso previo del proveedor', L, 'const av = await P.avisoPrevio(v.report_ref, `pre-${checkId}`);', 'const av = { ok: true };', true],
