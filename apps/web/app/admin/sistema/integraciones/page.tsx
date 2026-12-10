@@ -4,6 +4,7 @@ import { Integraciones } from "../../Integraciones";
 import { IntegracionesProveedores } from "../../IntegracionesProveedores";
 import { IntegracionesPush } from "../../IntegracionesPush";
 import { IntegracionesWallet } from "../../IntegracionesWallet";
+import { ENTORNO } from "@/lib/entorno";
 
 /* 8a · Super Admin › Sistema › Integraciones › Llaves de las tiendas (hueco #7; §10 Paquete 8-2: el fundador sube aquí, una vez, los archivos
    que Apple y Google entregan solo al dueño de la cuenta). SOLO Admin (integ:ver; los demás roles no tienen la sección). Se ve la huella,
@@ -23,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     const [filas, orig, pruebas, { SE_PRUEBA }] = await Promise.all([listar(), (await import("@/lib/llaves-proveedores")).origenes(), (await import("@/lib/tiendas/llavero")).ultimasPruebas(), import("@/lib/llaves-probar")]);
     const tipos = Object.entries(PROVEEDORES).map(([k, v]) => ({ k, es: TIPOS[k as keyof typeof PROVEEDORES].es, en: TIPOS[k as keyof typeof PROVEEDORES].en, prov: v.prov, prueba: SE_PRUEBA.has(k as keyof typeof PROVEEDORES) }));
     return <IntegracionesProveedores filas={filas.filter((f) => esTipoProveedor(f.kind))} tipos={tipos} origenes={orig.map((o) => ({ tipo: o.tipo, origen: o.origen, huella: o.huella, sombra: o.sombra }))}
-      pruebas={pruebas} admin={admin} listo={llaveroListo()} produccion={process.env.TOLATINO_ENTORNO === "produccion"} />;
+      pruebas={pruebas} admin={admin} listo={llaveroListo()} produccion={ENTORNO === "produccion"} />;
   }
   // 8h · Cada lectura del CI (por OIDC, con su run) y cada intento contra la tubería, debajo de las llaves.
   const [filas, ci] = await Promise.all([listar(), (await import("@/lib/tiendas/tuberia")).lecturasCi()]);

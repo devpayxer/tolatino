@@ -1,6 +1,7 @@
 "use server";
 import { ipCliente, mismoOrigen, yo } from "@/lib/cuenta";
 import { apartar, type ApartarIn } from "@/lib/apartados";
+import { ENTORNO } from "@/lib/entorno";
 
 /* Mandar un apartado. El servidor revisa los artículos, las unidades, el día y la hora; apartar no cobra nada. */
 type Bi = { es: string; en: string };
@@ -9,5 +10,5 @@ export async function mandarApartado(f: ApartarIn): Promise<{ ok: true; numero: 
   const u = await yo();
   if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
   // La IP queda con el acuerdo del plan (layaway) que se acepta al enviar.
-  return apartar(u.id, f, process.env.TOLATINO_ENTORNO ?? "pruebas", await ipCliente());
+  return apartar(u.id, f, ENTORNO, await ipCliente());
 }

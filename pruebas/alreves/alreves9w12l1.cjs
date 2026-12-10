@@ -56,8 +56,8 @@ const casos = [
   ['linkFotoRecogida', FO, '  if ((await conexionPasa(ip, false)) !== "ok") return no();\n', '', 'la ruta de la foto sin el tope de la conexión'],
   ['linkFotoRecogida', EL, '!sigo && !esperando && (v.fotos ?? []).includes(tramo.seq)', '!esperando && (v.fotos ?? []).includes(tramo.seq)', 'el link de seguir enseña la foto'],
   // LAUNCH 6246/6247 · La IP, solo de nginx.
-  ['ipSoloDeNginx', CU, '  if (isIP(ip)) return ip;\n  return process.env.TOLATINO_ENTORNO === "produccion" ? SIN_IP : null;', '  if (isIP(ip)) return ip;\n  return (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || null;', 'ipCliente vuelve a caer a X-Forwarded-For'],
-  ['ipSoloDeNginx', CU, '  if (isIP(ip)) return ip;\n  return process.env.TOLATINO_ENTORNO === "produccion" ? SIN_IP : null;', '  if (ip) return ip;\n  return null;', 'ipCliente acepta cualquier texto y en producción da null (sin tope)'],
+  ['ipSoloDeNginx', CU, '  if (isIP(ip)) return ip;\n  return entornoActual() === "produccion" ? SIN_IP : null;', '  if (isIP(ip)) return ip;\n  return (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || null;', 'ipCliente vuelve a caer a X-Forwarded-For'],
+  ['ipSoloDeNginx', CU, '  if (isIP(ip)) return ip;\n  return entornoActual() === "produccion" ? SIN_IP : null;', '  if (ip) return ip;\n  return null;', 'ipCliente acepta cualquier texto y en producción da null (sin tope)'],
   ['ipSoloDeNginx', VJ, '  const ip = await ipCliente();', '  const ip = null as string | null;', 'la IP de aceptación del viaje no sale de X-Real-IP'],
   ['ipSoloDeNginx', QR, '  const ip = (req.headers.get("x-real-ip") || "")', '  const ip = (req.headers.get("x-forwarded-for") || "")', 'una ruta lee X-Forwarded-For'],
 ];

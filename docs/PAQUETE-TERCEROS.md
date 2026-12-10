@@ -500,7 +500,11 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 - El ensayo completo en máquinas desechables de Vultr (y, para comparar, de Hetzner): primer despliegue, vuelta atrás, PITR, RPO/RTO, Garage borra; con su cifra en `docs/incidentes/simulacros.md` (1797).
 - Carga de direcciones y mapa de EE. UU. (1836, 1840: ≈ 20 GB y ≥ 32 GB de RAM, 1–2 h).
 - Producción no se enciende hasta tu OK-1: `scripts/produccion/promover.sh COMMIT "frase del OK" "fecha"` (cabecera del script).
-- Código de arranque nuevo del primer Admin (39).
+- Código de arranque nuevo del primer Admin (39). Procedimiento (10 dic): con las máquinas de producción creadas y su llave anotada, Claude corre
+  `node scripts/produccion/arranque-admin.mjs sellar produccion`: genera un código nuevo, sella SOLO su huella para la máquina app
+  (`ADMIN_ARRANQUE_HUELLA`, `infra/produccion/sellado/`) y muestra el código una vez. La del sandbox nunca sirve en producción (`lib/arranque.ts`).
+  **Tu paso (teléfono), el día de la apertura:** entra a `/admin` con tu cuenta y escribe el código que te da Claude. Sirve una vez; después
+  agregas tú al equipo.
 
 **Lo que el ensayo en Vultr tiene que confirmar (por confirmar hasta que corra)**
 - **Puerta: la red privada.** Vultr no deja elegir la IP privada: reparte de la subred de la VPC (`RED_VPC_VULTR`, 10.240.0.0/24) y cada máquina se

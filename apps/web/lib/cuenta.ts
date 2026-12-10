@@ -4,7 +4,7 @@ import { isIP } from "node:net";
 import { cookies, headers } from "next/headers";
 import { leerRotulo } from "./app-nativa-comun";
 import { db, tx } from "./db";
-import { MODO_SMS, secretoAuth } from "./entorno";
+import { entornoActual, MODO_SMS, secretoAuth } from "./entorno";
 import { cookieSegura } from "@/lib/cookie-segura";
 
 /* Cuenta: teléfono verificado con código de 6 números, sesión persistente por dispositivo (decisión E).
@@ -62,7 +62,7 @@ export const SIN_IP = "0.0.0.0";
 export async function ipCliente(): Promise<string | null> {
   const ip = ((await headers()).get("x-real-ip") ?? "").trim();
   if (isIP(ip)) return ip;
-  return process.env.TOLATINO_ENTORNO === "produccion" ? SIN_IP : null;
+  return entornoActual() === "produccion" ? SIN_IP : null;
 }
 
 /* Paso 1: pedir el código. Devuelve el código solo en modo pruebas (sandbox). */

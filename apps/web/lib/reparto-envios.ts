@@ -9,6 +9,7 @@ import { puntoFinal } from "./direcciones";
 import { cotizar } from "./reparto-tarifas";
 import type { Punto } from "./ruta-servidor";
 import { esSuNegocio, esSuPersona } from "./su-persona";
+import { ENTORNO } from "./entorno";
 
 /* 9w-3 · Envíos y Mandao: la operación con tramos (decisiones AZ y BA; plan repartidor-envios-mandao.md §2.4, §3.6, §3.8 y §5; migración 0270).
    El servidor decide TODO lo que se ve y quién lo hace; la base impone las reglas (la máquina de estados, los prohibidos, el valor declarado, el link de
@@ -28,7 +29,6 @@ const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } })
 const ID = /^\d{1,18}$/, UUIDRE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, NUM_ENVIO = /^(?:E|MD)-\d{1,12}$/, TOKEN = /^[A-Za-z0-9_-]{22}$/;
 const sha = (t: string) => createHash("sha256").update(t).digest("hex");
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-const ENTORNO = process.env.TOLATINO_ENTORNO ?? "pruebas";
 
 export type Servicio = "envio" | "mandao";
 export type TipoEnvio = "deliver" | "collect" | "round" | "send" | "fetch" | "between";

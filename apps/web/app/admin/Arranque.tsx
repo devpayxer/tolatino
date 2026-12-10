@@ -33,7 +33,7 @@ export function Arranque({ nombre, lang = "es" }: { nombre: string; lang?: "es" 
             className="h-[52px] w-full rounded-input border-[1.5px] border-line-strong bg-white px-3.5 font-mono text-[15px] font-bold tracking-[0.08em] text-ink outline-none focus:border-ink"
           />
         </label>
-        {estado && !estado.ok && <A.AdminNote tone="bad">{E2(estado.mensaje ?? "", "That code doesn’t work, or there’s already an Admin.")}</A.AdminNote>}
+        {estado && !estado.ok && <A.AdminNote tone="bad">{estado.mensaje ?? E2("Ese código no sirve, o ya hay un Admin.", "That code doesn’t work, or there’s already an Admin.")}</A.AdminNote>}
         <button
           type="submit"
           disabled={codigo.replace(/[^A-Z0-9]/g, "").length < 20 || pendiente}

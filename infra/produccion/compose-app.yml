@@ -35,6 +35,8 @@ services:
       VIDEO_URL: http://video:8791
       TRADUCTOR_URL: http://traductor:5000
       PROMETHEUS_URL: http://${REPLICA_HOST}:9090
+      # 10 dic · La huella del código de arranque del primer Admin de ESTE entorno (lib/arranque.ts; sellada: scripts/produccion/arranque-admin.mjs).
+      ADMIN_ARRANQUE_HUELLA: ${ADMIN_ARRANQUE_HUELLA:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}

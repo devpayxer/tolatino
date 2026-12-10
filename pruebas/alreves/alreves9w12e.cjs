@@ -22,7 +22,7 @@ const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } el
 
 const M = 'packages/db/migrations/0286_retencion_envios_mandao.sql', MAPA = 'packages/db/mapa-de-datos.json', LE = 'apps/web/lib/reparto-envios.ts';
 const BAT = 'scripts/compa/bateria/servidor.mjs', CARGA = 'scripts/carga/lib/comun.mjs', SUBIR = 'scripts/ci/subir.mjs', DLV = 'pruebas/e2e/dlv9w7.cjs';
-const ANCLA = 'const ENTORNO = process.env.TOLATINO_ENTORNO ?? "pruebas";';
+const ANCLA = 'import { ENTORNO } from "./entorno";';
 const extra = (q) => `${ANCLA}\nexport const sembrado = () => \`${q}\`;`;
 // dlv9w7: sacar las fotos DESPUÉS de cerrar() (cuando sus filas de media ya no están).
 const DLV_ANTES = "        const q = await quitarFotosDe(sql, [X.pide, X.uIndep, X.uFijo, X.uOtroRep]);\n        console.log(`  ✓ las fotos de la prueba salieron del almacén: ${q.fotos} foto(s), ${q.archivos} archivo(s) con sus variantes`);\n      } catch (e) { console.error('✗ sacar del almacén las fotos de la prueba:', e.message); process.exitCode = 1; }\n      const r = await X.cerrar().catch((e) => { console.error('✗', e.message); process.exitCode = 1; return null; });\n";

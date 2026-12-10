@@ -390,7 +390,7 @@ const MIG = 'packages/db/migrations/0270_envios_mandao_tramos.sql', ATAR = requi
 // 9w-12e · delivery_legs_antes la redefine 0286 (la retención del viaje): los casos que la rompen van a su ÚLTIMA definición.
 const LA = require('../lib/ultima-fn.cjs').archivoUltimaFn('delivery_legs_antes');
 const MV = require('../lib/ultima-fn.cjs').archivoUltimaFn('tramo_mover');   // 9w-12i1: tramo_mover se redefine en 0290 (geocerca e intento)
-const ANCLA = 'const ENTORNO = process.env.TOLATINO_ENTORNO ?? "pruebas";';
+const ANCLA = 'import { ENTORNO } from "./entorno";';
 const extra = (q) => `${ANCLA}\nexport const sembrado = () => \`${q}\`;`;
 const FIN = '  return n ? { ok: true } : no("Eso ya no está.", "That\'s no longer there.");\n}\n';
 const alFinal = (q) => `${FIN}export const sembrado = () => \`${q}\`;\n`;
