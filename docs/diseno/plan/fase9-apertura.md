@@ -804,8 +804,8 @@ SES para el correo; Stripe en vivo si se quiere Connect en el acceso anticipado)
 **rama `produccion`** nace de `pruebas` y se despliega el mismo paquete (sin semilla; teselas, calles TIGER L273, barrios y catálogo); secretos que
 nacen allá + sobres sellados de terceros; **primer Admin** con su código de arranque nuevo y su segundo factor (L37); **modo acceso anticipado** (§3.1:
 landing, lista, Publica tu negocio y panel; lo demás apagado); el reporte diario empieza; **los simulacros del manual se repiten en producción** antes de
-abrir; Vercel y los proyectos viejos de Supabase se borran el día que `tolatino.com` apunta aquí (L7, L12, decisión D); el servidor de Hetzner de
-producción solo con este OK (L14).
+abrir; Vercel y los proyectos viejos de Supabase se borran el día que `tolatino.com` apunta aquí (L7, L12, decisión D); las máquinas de
+producción (Vultr, 9 dic) solo con este OK (L14).
 **Guardianes:** **todos** en el CI de `produccion` y como paso del despliegue; `semilla`, `modoPruebas`, `mismoPaquete`, `legalRevisado` (las páginas que
 se publiquen); punta a punta **`aa9t`** contra producción **sin escribir datos** (solo lectura: salud, landing, páginas legales, cabeceras, AASA si 9p)
 y una cuenta de prueba de producción que el equipo crea y borra (anotada).
@@ -863,12 +863,13 @@ visibles; ninguna «próximamente»).
 1. **Producción en dos tiempos.** La landing junta datos reales y no puede vivir en el sandbox (M, I). Default: **producción en acceso anticipado
    (OK-1) → beta cerrada en Hazleton con las cuentas de revisión (OK-2) → apertura de las cinco el mismo día (OK-3)**. Alternativa: la landing en una
    máquina mínima aparte (otro servidor, otro costo) y producción entera solo el día de la apertura.
-2. **Proveedor de producción** (C2). Default: **el más barato ese día entre Hetzner Ashburn, DigitalOcean NY y Vultr NJ por la misma capacidad; empate
-   = Hetzner** (misma API y cloud-init que el sandbox). El ensayo de 9o usa máquinas por horas del proyecto de pruebas (centavos).
+2. **Proveedor de producción** (C2). **Decidido el 9 dic: Vultr, región ewr (New Jersey), planes High Performance AMD** (app `vhp-4c-8gb-amd`;
+   base y réplica `vhp-2c-4gb-amd`; la base en un Block Storage de 100 GB aparte). Hetzner Ashburn costaba ~3,5 veces su precio de Europa. Los
+   scripts (`scripts/produccion/proveedor.sh`) sirven para los dos: el ensayo de 9o corre en Vultr o en Hetzner, por horas (centavos), para compararlos.
 3. **Máquinas.** Default: **tres** (app; base con disco propio; réplica de lectura que también vigila y hace la restauración de prueba). Alternativa
    más barata: dos (sin réplica: análisis y vigilancia en la app) — contradice T#33 y PLAN §3.2.
-4. **Dónde van los respaldos.** Default: **almacén de objetos del mismo proveedor en otra región** (unos dólares al mes; entra en «servidores» de §8).
-   Alternativa: otro proveedor (más resistente a perder la cuenta entera; otro contrato).
+4. **Dónde van los respaldos.** **Decidido el 9 dic: Cloudflare R2** (otro proveedor que el de las máquinas: resiste perder la cuenta entera; aprobado
+   por el fundador), no los respaldos pagados de Vultr.
 5. **Secretos de terceros.** Default: **sobre sellado con `age` para la llave pública de cada servidor, en el repo** (§3.3). Alternativa: endpoint con
    OIDC de GitHub si el fundador no quiere ni texto cifrado en un repo público.
 6. **Llave de recuperación** (abre el sobre de recuperación de un servidor perdido). Default: **solo en los secretos del entorno de Claude Code de
@@ -974,9 +975,9 @@ _Cada marca dice con qué se comprobó; lo que no se pudo comprobar queda sin ma
 | # | Qué decidir | Default que se construye (reversible) |
 |---|---|---|
 | 1 | Cómo se enciende producción | Dos tiempos: acceso anticipado (OK-1) → beta en Hazleton (OK-2) → apertura de las cinco (OK-3) |
-| 2 | Proveedor | El más barato ese día por la misma capacidad; empate = Hetzner Ashburn |
+| 2 | Proveedor | Vultr New Jersey (ewr), High Performance AMD (9 dic); Hetzner queda como el otro camino del ensayo |
 | 3 | Máquinas | Tres: app, base, réplica (que vigila y restaura) |
-| 4 | Respaldos | pgBackRest a un almacén del mismo proveedor en otra región; restauración probada cada semana |
+| 4 | Respaldos | pgBackRest a Cloudflare R2 (9 dic); restauración probada cada semana |
 | 5 | Llaves de terceros al servidor | Sobre sellado (`age`) para cada servidor, en el repo |
 | 6 | Llave de recuperación | Solo en los secretos del entorno de producción |
 | 8 | Segundo factor del equipo | Obligatorio; llave de acceso o TOTP propio |
@@ -1021,9 +1022,9 @@ producción. Costos: los de PLAN §8 (SMS, WhatsApp, correo, Stripe, IA con tope
 decisión del fundador); mandarles `docs/legal/para-el-abogado.md` y `para-el-contador.md` (Claude los arma; el fundador solo los reenvía desde el teléfono);
 registrar el **agente DMCA** en la Copyright Office (formulario en línea y pago). Las respuestas del abogado llegan como documento: Claude las aplica.
 
-**Paquete 9-3 · Producción (desbloquea 9t).** (1) Cuenta y proyecto en el proveedor elegido (Hetzner: proyecto «tolatino-real» aparte del de pruebas,
-decisión C) con forma de pago; token de la API del proyecto al formulario seguro. (2) El almacén de respaldos del mismo proveedor (se crea con el mismo
-token si el proveedor lo permite; si no, un toque). (3) Correo y teléfono donde llegan las alertas críticas y el reporte diario. (4) Borrar el proyecto de
+**Paquete 9-3 · Producción (desbloquea 9t).** (1) Cuenta de Vultr (9 dic) con forma de pago; la llave de la API (con su lista de IP permitidas abierta,
+porque las IP de GitHub y de Claude cambian): dos llaves, `VULTR_API_KEY_PRODUCCION` y `VULTR_API_KEY_ENSAYO` (un segundo usuario), en los secretos del entorno (docs/PAQUETE-TERCEROS.md §11). (2) Los respaldos en
+Cloudflare R2: el bucket lo crea Claude; la llave S3 de R2, un toque si el token de Cloudflare no puede crearla. (3) Correo y teléfono donde llegan las alertas críticas y el reporte diario. (4) Borrar el proyecto de
 Vercel y los dos de Supabase de la v1 el día que `tolatino.com` apunte a producción (dos toques cada uno; L7, L12).
 
 **Paquete 9-4 · Personas y contenido (va llegando durante el grupo A).** Quiénes entran al Super Admin y con qué rol (cada uno da de alta su segundo

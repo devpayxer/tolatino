@@ -199,7 +199,7 @@ if [ "$REINTENTAR" = 1 ] || [ ! -f "$STATE/last-deploy" ] || [ "$DESPLEGADO" != 
     if bash -n infra/produccion/tolatino-sync 2>>"$LOG"; then install -m 0755 infra/produccion/tolatino-sync /usr/local/bin/tolatino-sync
     else echo "$(date -Is) tolatino-sync del commit no es bash válido: sigue el instalado" >>"$LOG"; fi
     # Lo que deploy.sh corre o carga en el momento (lo de systemd-run va aparte y no tumba nada); el guardián produccionSeArreglaSola vigila la lista.
-    VALIDAR="infra/produccion/deploy.sh infra/$TOLATINO_ENTORNO/entorno.conf infra/comun/lib.sh infra/comun/registro.sh infra/comun/sellado.sh infra/comun/sobres-privados.sh infra/comun/recuperacion.sh infra/comun/azulverde.sh infra/comun/respaldos/pgbackrest.sh infra/pruebas/medios.sh packages/db/migrar.sh infra/comun/psql-remoto.sh infra/ensayo/estado.sh"
+    VALIDAR="infra/produccion/deploy.sh infra/$TOLATINO_ENTORNO/entorno.conf infra/comun/lib.sh infra/comun/registro.sh infra/comun/sellado.sh infra/comun/sobres-privados.sh infra/comun/recuperacion.sh infra/comun/azulverde.sh infra/comun/respaldos/pgbackrest.sh infra/pruebas/medios.sh packages/db/migrar.sh infra/comun/psql-remoto.sh infra/ensayo/estado.sh infra/produccion/red-privada.sh infra/produccion/disco-base.sh"
     MAL=""
     for f in $VALIDAR; do
       [ -f "$f" ] || continue

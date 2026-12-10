@@ -5,7 +5,7 @@
 > Apps › «Lo que te toca»; si algo difiere, manda el tablero.
 
 Resumen
-- 12 terceros: Cloudflare/dominio · Telnyx · Meta · Apple+Google+Firebase (LAUNCH no los separa) · abogado · contador · Copyright Office (agente DMCA) · Stripe · Amazon SES · Anthropic · proveedor de producción · GitHub (token de administración).
+- 12 terceros: Cloudflare/dominio · Telnyx · Meta · Apple+Google+Firebase (LAUNCH no los separa) · abogado · contador · Copyright Office (agente DMCA) · Stripe · Amazon SES · Anthropic · proveedor de producción (Vultr, 9 dic) · GitHub (token de administración).
 - **3 dic (decisión AZ):** se suma el bloque 13, «Paquete AZ» (repartidor independiente, Envíos y Mandao): Telnyx Voice, el servicio de antecedentes (Checkr, tercero nuevo), Stripe (Instant Payouts y 1099), las preguntas nuevas del abogado (A-52 a A-60) y del contador (C-13 a C-16), el seguro del reparto y los diseños que faltan.
 - Líneas abiertas de LAUNCH que esperan a terceros, recontadas hoy por su texto (las 181 de la Clase C de ayer siguen abiertas): Tiendas Apple/Google 53 · Abogado 36 (+1 línea DMCA que ayer no estaba en C) · Dominio/Cloudflare 22 · Telnyx 18 · Proveedor de producción 17 (+1, Supabase viejo) · Stripe 9 · Anthropic 9 · Contador 5 · Meta 1 · SES 1 · token GitHub 1. Más 9 líneas de «otro» (teléfono/iPad tuyo 5, revisor externo 2, servicios reales en el sandbox 2). Total 181, más 3 líneas sueltas que ayer no estaban en C (12 Supabase viejo, 1279 Grupo de Google, 1630 agente DMCA) = 184.
 - Hay líneas compartidas: 1150 y 1816 (SMS) también piden a Meta; 1816 también a SES; 1199 (tiendas) también al abogado; 1055, 1135 y 1175 (abogado) nombran a Anthropic, Telnyx y Meta. Cada una está contada una sola vez, en su tercero principal.
@@ -435,10 +435,14 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 
 ---
 
-## 11. Proveedor de producción — Paquete 9-3 (17 líneas + 1 Supabase)
+## 11. Proveedor de producción — Vultr (New Jersey) — Paquete 9-3 (17 líneas + 1 Supabase)
+
+> 9 dic · Elegiste **Vultr, región ewr (New Jersey), planes High Performance AMD**, en lugar de Hetzner Ashburn (allí cuesta unas 3,5 veces su precio
+> de Europa). Los respaldos van a **Cloudflare R2** (aprobado), no a los respaldos pagados de Vultr. El sandbox sigue en Hetzner Falkenstein. Los
+> scripts sirven para los dos: el ensayo puede correr en Vultr o en Hetzner para compararlos con la app de verdad (`PROVEEDOR=vultr|hetzner`).
 
 **Qué desbloquea**
-- «Servidor de producción en Hetzner: no se enciende hasta aprobarlo» (14) · «Código de arranque del primer Admin» (39)
+- «Servidor de producción en Hetzner: no se enciende hasta aprobarlo» (14; hoy: en Vultr) · «Código de arranque del primer Admin» (39)
 - «Fotos privadas de ayuda: confirmar en el servidor real que Garage borra el objeto» (511) · «5d · Imagen del servicio de fotos sin construir aquí» (658) · «5b · Velocidad del hilo con 1 M publicaciones» (630)
 - «Encender en producción (fase 9): TOLATINO_COMPA=encendido» (1051) · «7h · Fase 9: WhatsApp encendido y SMS apagado» (1155)
 - «Vuelta atrás por «Errores en vivo»» (1294) · «Mapas de fuente y CPU» (1302) · «Ritmo y carga: guardar una posición ≤ 30 ms» (1318) · «Lo de una sola vuelta varía en el runner de GitHub» (1561)
@@ -446,36 +450,70 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 - «Direcciones de todo EE. UU. en producción» (1836) · «Mapa base de todo EE. UU.» (1840)
 - Suelta: «Supabase viejo: borrar los dos proyectos de la v1» (12) y, ya contada en el bloque 1, «Vercel».
 
+**Qué cuesta (precios de la API pública de Vultr del 9 dic; confirmar el día de encender)**
+- App: `vhp-4c-8gb-amd` (4 vCPU, 8 GB) **$48/mes**. Base y réplica: `vhp-2c-4gb-amd` (2 vCPU, 4 GB) **$24/mes cada una**. Las tres: **$96/mes**.
+- El disco de la base: Block Storage NVMe de **100 GB**, aparte de la máquina (sobrevive si se pierde la máquina). Precio: verlo el día de encender.
+- El ensayo: las mismas máquinas más un «almacén» ($24/mes) por horas, unas horas y se destruyen (centavos).
+- Los respaldos de Cloudflare R2: por GB guardado. Precio: verlo el día de encender.
+
 **Qué necesitas a mano**
-- Tarjeta para el proveedor. Hetzner por defecto; DECISIONES C2 dice que el día de encender se elige el más barato entre Hetzner Ashburn, DigitalOcean (NY) y Vultr (NJ) y que el empate es Hetzner (fase9 §6 #2). El precio de ese día: verlo en el momento.
-- Una decisión tuya sobre los respaldos: Hetzner no tiene almacén de objetos en EE. UU.; elegir otra región del mismo proveedor en la UE u otro proveedor S3 en EE. UU. (LAUNCH 1799; REVISION 9o).
+- Tarjeta para Vultr.
 - Un correo y un teléfono para alertas críticas y reporte diario (paquete.ts 9-3.3).
-- Haber terminado el bloque 1 (dominio) y, al menos, Telnyx (para el código de entrada) y la revisión legal (fase9 §9t).
+- Haber terminado el bloque 1 (dominio, Cloudflare: R2 vive en la misma cuenta) y, al menos, Telnyx (para el código de entrada) y la revisión legal (fase9 §9t).
 
 **Pasos desde el teléfono**
-1. Dime qué proveedor (Hetzner Ashburn, DigitalOcean NY o Vultr NJ) o di «el más barato ese día». Claude te da los precios del día.
-2. Abre https://console.hetzner.cloud/ (o el que elijas) y crea el proyecto «tolatino-real», aparte del de pruebas, con forma de pago.
-3. Crea un token de API del proyecto con permisos de lectura y escritura.
-4. Guárdalo como HCLOUD_TOKEN_PRODUCCION en los secretos del entorno (sitio A). Claude lo pasa al entorno de GitHub «produccion» (con aprobación tuya) con `gh secret set` (LAUNCH 1799).
+1. Abre https://my.vultr.com/ y crea la cuenta de To'Latino con su forma de pago. Nada más: las máquinas las crea Claude.
+2. En la cuenta, activa la API y crea **dos llaves**: la de producción (la de tu usuario) y la del ensayo (un segundo usuario de la cuenta, solo
+   para el ensayo, con su propia llave). Así el ensayo nunca tiene en la mano la llave que puede tocar producción. El nombre exacto de los menús
+   está por confirmar.
+3. **Lista de IP permitidas de la llave (importante).** Vultr solo acepta la llave desde las IP que pongas en esa lista. La usan dos sitios cuyas IP
+   cambian solas: los trabajos de GitHub (reconstruir una máquina, el ensayo) y la sesión de Claude. Por eso hay que permitir **cualquier IPv4
+   (`0.0.0.0/0`) y cualquier IPv6 (`::/0`)** en las dos llaves; el nombre exacto de la opción está por confirmar. Lo que protege cada llave entonces es
+   dónde vive: la de producción solo en los secretos del entorno y en el entorno de GitHub «produccion», que pide tu aprobación antes de cada corrida
+   (`reconstruir.yml`, el único trabajo que la usa, corre en los runners de GitHub, por eso la lista no se puede cerrar hoy). Si un día tenemos una máquina fija que
+   corra esos trabajos, la lista se cierra a su IP (va a `docs/DESPUES-DE-ABRIR.md`).
+4. Guarda las llaves como **`VULTR_API_KEY_PRODUCCION`** y **`VULTR_API_KEY_ENSAYO`** en los secretos del entorno (sitio A, como variables de
+   entorno). Nunca en el chat. Claude pasa cada una SOLO a su entorno de GitHub (`gh secret set VULTR_API_KEY_PRODUCCION --env produccion`,
+   `gh secret set VULTR_API_KEY_ENSAYO --env ensayo`), sin verlas ni imprimirlas. El ensayo no corre si ve una llave de producción.
+   (Por qué variable y no «secreto de red»: el secreto de red lo pone el proxy solo en las llamadas de la sesión de Claude y nadie puede copiarlo a
+   GitHub; así está hoy el token de pruebas de Hetzner, y por eso el entorno «ensayo» de GitHub no lo tiene. Los trabajos de GitHub que reconstruyen
+   una máquina necesitan la llave en su entorno.)
 5. Dime el correo y el teléfono de las alertas (no son secretos).
-6. Decide dónde van los respaldos (ver arriba). Si el proveedor lo permite, Claude crea el almacén con el mismo token; si no, te pido un toque.
+6. Los respaldos en R2: Claude crea el bucket `tolatino-respaldos-produccion` por la API de Cloudflare, con la ubicación lejos de New Jersey (oeste de
+   Norteamérica; por confirmar). Si el token de Cloudflare no puede crear la llave S3 de R2, te pido un toque en el panel de R2 para crearla y la guardas
+   como `RESPALDO_S3_KEY_ID` y `RESPALDO_S3_SECRET` (sitio A).
 7. Cuando tolatino.com ya apunte a producción: borra el proyecto de Vercel y los dos proyectos de Supabase de la v1 (dos toques cada uno; LAUNCH 7 y 12; https://vercel.com/dashboard).
 
 **Qué sale de ahí y dónde se guarda**
-- HCLOUD_TOKEN_PRODUCCION → sitio A y entorno de GitHub «produccion» (sitio C). (El de pruebas, HCLOUD_TOKEN, ya está en los secretos del entorno, solo para pruebas: CLAUDE.md.)
-- RESPALDO_S3_KEY_ID y RESPALDO_S3_SECRET (almacén de respaldos) → «sellado», sitio A (infra/comun/secretos.json).
+- `VULTR_API_KEY_PRODUCCION` → sitio A y SOLO el entorno de GitHub «produccion»; `VULTR_API_KEY_ENSAYO` → sitio A y SOLO el entorno «ensayo» (sitio C).
+  Las dos son de la misma cuenta: además de la llave aparte, los scripts del ensayo solo borran lo que lleva la etiqueta y el nombre del ensayo, lo
+  vuelven a comprobar antes de cada borrado y nunca tocan algo con la etiqueta de producción (probado en `pruebas/infra/proveedor.test.sh`). Que el
+  segundo usuario pueda tener su propia llave se confirma al crearlo; si Vultr no lo deja, el ensayo va en una cuenta de Vultr aparte.
+- Hetzner (el otro camino, solo si un día se compara o se vuelve): `HCLOUD_TOKEN` del proyecto de pruebas ya está; `HCLOUD_TOKEN_PRODUCCION` solo si producción volviera a Hetzner.
+- `RESPALDO_S3_KEY_ID`, `RESPALDO_S3_SECRET` (R2) → «sellado», sitio A (infra/comun/secretos.json). El endpoint (`<cuenta>.r2.cloudflarestorage.com`) va a `infra/produccion/entorno.conf`.
 - ALERTA_CORREO, ALERTA_SMTP_USUARIO, ALERTA_SMTP_CLAVE (alertas desde la réplica) → «sellado», sitio A; el correo de destino no es secreto.
 - TOLATINO_DOMINIO_PRODUCCION (variable del repo, no secreto) para el testigo (LAUNCH 1799; `.github/workflows/testigo.yml`).
 - Las llaves de recuperación las crea Claude (`sellar.sh recuperacion produccion`); la privada va al entorno de GitHub, nunca a ti.
 
 **Qué hago yo después, solo**
-- `scripts/produccion/hetzner.sh`, `maquinas.sh`, `firewall.sh`, `ensayo.sh`, `reconstruir.sh`, `promover.sh`; `infra/produccion/deploy.sh` y los compose (`compose-app.yml`, `compose-base.yml`, `compose-replica.yml`); `.github/workflows/ensayo.yml`, `reconstruir.yml`, `testigo.yml`.
-- El ensayo completo en máquinas desechables (primer despliegue, vuelta atrás, PITR, RPO/RTO, Garage borra) con su cifra en `docs/incidentes/simulacros.md` (1797).
+- `scripts/produccion/proveedor.sh` (elige Vultr o Hetzner), `vultr.sh`, `hetzner.sh`, `maquinas.sh`, `firewall.sh`, `ensayo.sh`, `reconstruir.sh`, `promover.sh`; `infra/produccion/deploy.sh`, `red-privada.sh`, `disco-base.sh` y los compose; `.github/workflows/ensayo.yml`, `reconstruir.yml`, `testigo.yml`.
+- El ensayo completo en máquinas desechables de Vultr (y, para comparar, de Hetzner): primer despliegue, vuelta atrás, PITR, RPO/RTO, Garage borra; con su cifra en `docs/incidentes/simulacros.md` (1797).
 - Carga de direcciones y mapa de EE. UU. (1836, 1840: ≈ 20 GB y ≥ 32 GB de RAM, 1–2 h).
 - Producción no se enciende hasta tu OK-1: `scripts/produccion/promover.sh COMMIT "frase del OK" "fecha"` (cabecera del script).
 - Código de arranque nuevo del primer Admin (39).
 
+**Lo que el ensayo en Vultr tiene que confirmar (por confirmar hasta que corra)**
+- **Puerta: la red privada.** Vultr no deja elegir la IP privada: reparte de la subred de la VPC (`RED_VPC_VULTR`, 10.240.0.0/24) y cada máquina se
+  pone además su IP fija de OTRA subred (`RED_RED`, 10.40.0.x), que nunca se solapa (así Vultr no puede dar una fija repetida y el tráfico entre
+  máquinas sale con la fija). Falta ver que la VPC entregue el tráfico de una IP que ella no repartió. Si no: se pasa a las IP que da Vultr (leerlas
+  de la API después de crear y llevarlas a la configuración de los otros roles); hasta entonces producción no se enciende en Vultr.
+- Que el disco de la base llegue como un disco entero de 100 GB, en blanco (sin firmas y en ceros), y se monte solo (`disco-base.sh`); y el tamaño mínimo de high_perf.
+- Que el firewall de la app acepte sus 46 reglas (80 y 443 desde cada rango de Cloudflare, IPv4 e IPv6, más ICMP por IPv4 e IPv6); el script no
+  cambia nada si pasan de 50 (`VULTR_REGLAS_MAX`). Si el tope real es menor, se usa la opción «Cloudflare» de Vultr como origen.
+- Que el ICMP por IPv6 (descubrimiento de vecinos, tamaño de paquete) pase por el firewall de Vultr.
+
 **Qué puede salir mal**
+- La llave sin la lista de IP abierta: cada llamada desde GitHub o desde Claude contesta «no autorizado» (se ve en el registro del trabajo; no se crea nada a medias).
 - El ensayo en máquinas desechables cobra centavos y no ha corrido (1797). La base y la réplica se ensayan sobre producción en acceso anticipado, antes del OK-3 (1802).
 - Un sobre cifrado para otro servidor no abre: se dice en /estado/sobres.txt (infra/comun/sellado.sh).
 - Si sube el mapa a EE. UU. completo, la máquina necesita ≥ 32 GB de RAM (1840).
@@ -595,5 +633,5 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 5. LAUNCH-CHECKLIST.md:360 dice «Sin reintentos todavía: un SMS que falla queda «falló»…»; ya existe el camino con reintentos (`apps/web/lib/avisos.ts:18`, `lib/sms`, guardián smsConReintento). La línea sigue abierta por la clave real, no por el reintento.
 6. REVISION.md:19, fase9-apertura.md:978 y `paquete.ts` 9-2.1/9-2.2 dicen «reenviarles docs/legal/para-el-abogado.md y para-el-contador.md». Esos archivos no existen (`find` sin resultados; el bloque 9s los va a escribir).
 7. LAUNCH-CHECKLIST.md:1049, 1087, 1105, 1120, 1186 citan `scripts/compa/bateria/`. Ese directorio no existe en el repo.
-8. DECISIONES.md fila C (Hetzner Ashburn) vs fila C2 (pruebas en Alemania; producción «eligiendo ese día» entre Hetzner, DigitalOcean y Vultr). Pero `paquete.ts` 9-3.1 y fase9-apertura.md §10 («Paquete 9-3») ya dan por hecho Hetzner «tolatino-real». Manda C2.
+8. DECISIONES.md fila C (Hetzner Ashburn) vs fila C2 (pruebas en Alemania; producción «eligiendo ese día» entre Hetzner, DigitalOcean y Vultr). Pero `paquete.ts` 9-3.1 y fase9-apertura.md §10 («Paquete 9-3») ya dan por hecho Hetzner «tolatino-real». Manda C2. **Resuelta el 9 dic:** elegiste Vultr (ewr); `paquete.ts` 9-3.1 y 9-3.2, fase9-apertura.md y PLAN §3.2 ya dicen Vultr y R2.
 9. HERRAMIENTAS.md (#7) dice SMS «(Twilio)»; DECISIONES E/E2 dicen «Telnyx recomendado» y el código lee `TELNYX_*`. PLAN.md §9 lista además «Pexels (clave nueva)» como cuenta en persona (y DECISIONES Y), pero ningún LAUNCH abierto la pide y ningún código lee una variable de Pexels.

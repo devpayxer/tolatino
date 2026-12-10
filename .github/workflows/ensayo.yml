@@ -1,7 +1,10 @@
-# 9o · El ENSAYO de producción (scripts/produccion/ensayo.sh): cuatro máquinas desechables del proyecto de pruebas, desplegadas desde la rama «ensayo»
-# como sería produccion, con los simulacros del manual y sus cifras; al terminar se destruye todo (también si falla). SOLO a mano: crea máquinas que se
-# cobran por hora (centavos). El token del proveedor es el secreto HCLOUD_TOKEN del entorno de GitHub «ensayo» (lo pone Claude desde los secretos de
-# su entorno con «gh secret set … --env ensayo», sin verlo). Las cifras quedan como artefacto y en el resumen de la corrida.
+# 9o · El ENSAYO de producción (scripts/produccion/ensayo.sh): cuatro máquinas desechables, desplegadas desde la rama «ensayo» como sería produccion,
+# con los simulacros del manual y sus cifras; al terminar se destruye todo (también si falla). SOLO a mano: crea máquinas que se cobran por hora
+# (centavos). 9 dic · Corre en Vultr (el proveedor de producción, por omisión) o en Hetzner, para comparar los dos con la app de verdad. La llave del
+# proveedor elegido es un secreto del entorno de GitHub «ensayo» (VULTR_API_KEY_ENSAYO: una llave DISTINTA de la de producción; o HCLOUD_TOKEN, del
+# proyecto de pruebas de Hetzner); la pone Claude desde los secretos de su entorno con «gh secret set … --env ensayo», sin verla, y al trabajo solo
+# llega la del proveedor elegido. Si el trabajo puede ver una llave de producción (VULTR_API_KEY_PRODUCCION o HCLOUD_TOKEN_PRODUCCION, que solo
+# viven en el entorno «produccion»), no corre: estaría guardada donde no debe. Las cifras quedan como artefacto y en el resumen de la corrida.
 name: Ensayo de producción
 on:
   workflow_dispatch:
@@ -9,6 +12,11 @@ on:
       ref:
         description: Revisión a ensayar (por defecto, lo que hay en pruebas)
         default: origin/pruebas
+      proveedor:
+        description: Dónde corre (vultr = el de producción; hetzner = para comparar)
+        type: choice
+        options: [vultr, hetzner]
+        default: vultr
       conservar:
         description: "1 = no destruir al terminar (para mirar; se sigue pagando por hora)"
         default: "0"
@@ -23,13 +31,19 @@ jobs:
     environment: ensayo
     timeout-minutes: 360
     steps:
+      - name: Ninguna llave de producción a la vista
+        env:
+          A_LA_VISTA: ${{ secrets.VULTR_API_KEY_PRODUCCION != '' || secrets.HCLOUD_TOKEN_PRODUCCION != '' }}
+        run: '[ "$A_LA_VISTA" = false ] || { echo "::error::El ensayo ve una llave de producción (debe vivir solo en el entorno «produccion»): no corre"; exit 1; }'
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - name: Herramientas (age)
         run: sudo apt-get install -y -q age
       - name: Ensayo completo
         env:
-          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+          PROVEEDOR: ${{ inputs.proveedor }}
+          VULTR_API_KEY: ${{ inputs.proveedor == 'vultr' && secrets.VULTR_API_KEY_ENSAYO || '' }}
+          HCLOUD_TOKEN: ${{ inputs.proveedor == 'hetzner' && secrets.HCLOUD_TOKEN || '' }}
           ENSAYO_REF: ${{ inputs.ref }}
           ENSAYO_CONSERVAR: ${{ inputs.conservar }}
           ENSAYO_SALIDA: ${{ runner.temp }}/ensayo

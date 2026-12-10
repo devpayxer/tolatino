@@ -6,7 +6,7 @@
 #      SOLO para la llave provisional → rama «recuperacion» (recuperacion/para-<huella>.age). La llave de recuperación en claro solo existe en un
 #      archivo temporal 0600 que se borra al salir.
 #   3. La máquina abre su sobre, vuelve a tener sus llaves de siempre y sigue con su despliegue; se mide cuánto tardó hasta estar sana.
-# Variables: HCLOUD_TOKEN, TOLATINO_RECUPERACION_LLAVE (la privada de recuperación), RESPALDO_S3_KEY_ID / RESPALDO_S3_SECRET y RESPALDO_S3_ENDPOINT_PUBLICO
+# Variables: PROVEEDOR (si falta, el del entorno: Vultr en producción) y su llave (VULTR_API_KEY o HCLOUD_TOKEN), TOLATINO_RECUPERACION_LLAVE (la privada de recuperación), RESPALDO_S3_KEY_ID / RESPALDO_S3_SECRET y RESPALDO_S3_ENDPOINT_PUBLICO
 # (el almacén visto desde fuera), GH_TOKEN o credenciales de git que puedan empujar la rama de recuperación.
 # Uso: reconstruir.sh ENTORNO ROL
 set -euo pipefail
@@ -14,14 +14,16 @@ DIR=$(cd "$(dirname "$0")" && pwd); RAIZ=$(cd "$DIR/../.." && pwd)
 E="${1:?entorno}"; ROL="${2:?rol}"
 # shellcheck source=/dev/null
 . "$RAIZ/infra/$E/entorno.conf"
-# shellcheck source=hetzner.sh
-. "$DIR/hetzner.sh"
+# shellcheck source=proveedor.sh
+. "$DIR/proveedor.sh"
+proveedor_elegir "$E"
 T=$(mktemp -d); chmod 700 "$T"; trap 'find "$T" -type f -exec shred -u {} + 2>/dev/null; rm -rf "$T"' EXIT
 T0=$(date +%s)
 
 # 1) La máquina nueva.
 bash "$DIR/maquinas.sh" reconstruir "$E" "$ROL"
 APP_IP=$(for id in $(servidor_de "$E" app); do ip_publica "$id"; done | head -1)
+[ -n "$APP_IP" ] || { echo "✗ no se pudo leer la IP pública de la app (la API del proveedor)"; exit 1; }
 URL="http://$APP_IP/estado$([ "$ROL" = app ] || echo "/$ROL")"
 echo "· esperando la llave provisional en /estado$([ "$ROL" = app ] || echo "/$ROL")/llave.txt"
 for _ in $(seq 1 90); do curl -fsS -m 10 "$URL/llave.txt" -o "$T/llave.txt" 2>/dev/null && grep -q '^huella ' "$T/llave.txt" && break; sleep 20; done
