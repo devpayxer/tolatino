@@ -13081,8 +13081,8 @@ const guardianes = {
     if (cc.length !== 3 || cc.some((c) => { const m = /^starts_with\(http\.request\.uri\.path, "([^"]+)"\)$/.exec(c.expresion ?? ""); return !m || !(m[1] in CACHE) || CACHE[m[1]] !== c.errores || (c.edge_ttl === "origen") !== (m[1] === "/medios/n/"); }))
       falla(G, R, 0, "caché solo en /_next/static/ y /teselas/ (sin guardar errores: «errores: sin_cache») y /medios/n/ (lo que diga nginx)");
     const lim = r.limites ?? [];
-    if (lim.length !== 1 || lim[0].expresion !== '(http.request.method eq "POST" and not starts_with(http.request.uri.path, "/api/")) or http.request.uri.path eq "/api/errores"' || lim[0].accion !== "block" || lim[0].por_10s !== 40)
-      falla(G, R, 0, "límites: la única regla del plan gratis (POST fuera de /api/ o /api/errores, 40 cada 10 s, bloquear)");
+    if (lim.length !== 1 || lim[0].expresion !== '(http.request.method eq "POST" and not starts_with(http.request.uri.path, "/api/")) or http.request.uri.path eq "/api/errores"' || lim[0].accion !== "block" || lim[0].por_10s !== 120)
+      falla(G, R, 0, "límites: la única regla del plan gratis (POST fuera de /api/ o /api/errores, 120 cada 10 s, bloquear; DECISIONES BM)");
     if (r.robots_gestionado !== false) falla(G, R, 0, "robots_gestionado: false (el robots.txt gestionado de Cloudflare antepone «Allow: /» y el sandbox se rastrea)");
     const cs = existsSync("scripts/produccion/cloudflare.sh") ? readFileSync("scripts/produccion/cloudflare.sh", "utf8") : "";
     if (!/status_code_ttl": \[\{"status_code_range": \{"from": 400, "to": 599\}, "value": -1\}\]\} if c\.get\("errores"\) == "sin_cache"/.test(cs) || !/cf PUT "\/zones\/\$Z\/bot_management"/.test(cs))

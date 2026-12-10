@@ -93,7 +93,8 @@
    "ciudad2",
    "rsvadmin",
    "sqlsq2-novedades",
-   "sub-formatos"
+   "sub-formatos",
+   "segent9b"
   ],
   [
    "em4e",
@@ -720,6 +721,7 @@
   "sub-formatos": 16,
   "tarAK": 63,
   "vid001": 14,
-  "stripe9q": 5
+  "stripe9q": 5,
+  "segent9b": 8
  }
 }

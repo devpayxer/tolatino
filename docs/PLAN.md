@@ -109,7 +109,7 @@ tolatino/
   packages/taxonomy/   17 categorías, subcategorías, filtros, ALLOW, tesis, rótulos (datos)
   packages/i18n/       CmsString ES/EN
   packages/types/      tipos generados de la base + DTOs
-  packages/db/         migraciones SQL idempotentes, RLS, funciones, índices, semilla (solo pruebas)
+  packages/db/         migraciones SQL idempotentes, roles y RLS (BM), funciones, índices, semilla (solo pruebas)
   services/            tiempo real (WebSockets), trabajos programados, El Compa, geo (geocodificar, rutas), imágenes
   guardianes/          los guardianes (N) como código: qué vigilan, umbral, a quién avisan, qué corrigen
   infra/               pruebas/ y produccion/: compose, cloud-init, deploy.sh, respaldos, observabilidad
@@ -136,7 +136,7 @@ Cada pantalla declara su código (`APP-NEG-LISTING-PRO`), su patrón y su acceso
 | Pieza | Elección |
 |---|---|
 | Base de datos | **Postgres + PostGIS** (geo nativa, GIST), full-text + sinónimos, réplica de lectura. |
-| Acceso | Propio: teléfono verificado una vez (SMS/WhatsApp), **sesión persistente + passkeys**, correo de recuperación (E). Permisos en la base (RLS) + servidor; el cliente nunca decide. |
+| Acceso | Propio: teléfono verificado una vez (SMS/WhatsApp), **sesión persistente + passkeys**, correo de recuperación (E). Permisos en el servidor; en la base, mínimo privilegio por servicio y RLS en las tablas de datos delicados (BM); el cliente nunca decide. |
 | Archivos e imágenes | MinIO (S3 propio), redimensión al subir (960 px), WebP/AVIF, CDN de Cloudflare. Pexels para catálogo (Y). |
 | Tiempo real | Servidor propio de WebSockets (pedidos/citas en vivo, chat, avisos). |
 | Mapas y geo | MapLibre + teselas propias de OpenStreetMap (extracto de Pennsylvania), Nominatim/Photon propio para direcciones, OSRM propio para rutas del repartidor. |
@@ -179,7 +179,7 @@ paquete) → producción se actualiza; si suben los errores, **vuelve atrás sol
 | Pruebas | unitarias + punta a punta en 9 dispositivos | bloquea el despliegue |
 | Visual | capturas vs aprobadas | bloquea y pide aprobación |
 | Triángulo | opción del panel ↔ página ↔ admin | bloquea; reporte |
-| Seguridad | Semgrep, dependencias, cabeceras, RLS por tabla, permisos por ruta | bloquea; reporte |
+| Seguridad | Semgrep, dependencias, cabeceras, roles mínimos y RLS en tablas delicadas (BM), permisos por ruta | bloquea; reporte |
 | Accesibilidad | WCAG AA (axe) | bloquea |
 | Velocidad | presupuesto por pantalla (Web Vitals) y por consulta | bloquea si excede; reporte |
 | Errores en vivo | Sentry: nuevos errores, picos | agrupa, reporte, **propone la corrección**; vuelta atrás si es un despliegue |

@@ -59,7 +59,7 @@ const casos = [
   [RG, '"starts_with(http.request.uri.path, \\"/api/compa/entrada/\\")"', '"starts_with(http.request.uri.path, \\"/api/compa/canales/\\")"', 'sin_desafio: exactamente'],
   [RG, '"edge_ttl": 604800, "errores": "sin_cache",', '"edge_ttl": 604800,', 'caché solo en /_next/static/ y /teselas/'],
   [RG, '{"expresion": "starts_with(http.request.uri.path, \\"/teselas/\\")"', '{"expresion": "starts_with(http.request.uri.path, \\"/api/\\")", "edge_ttl": 60}, {"expresion": "starts_with(http.request.uri.path, \\"/teselas/\\")"', 'caché solo en /_next/static/ y /teselas/'],
-  [RG, '"por_10s": 40,', '"por_10s": 400,', 'límites: la única regla del plan gratis'],
+  [RG, '"por_10s": 120,', '"por_10s": 400,', 'límites: la única regla del plan gratis'],
   [RG, '  "robots_gestionado": false,', '  "robots_gestionado": true,', 'robots_gestionado: false'],
   [CS, ' if c.get("errores") == "sin_cache" else {})', ' if False else {})', 'cloudflare.sh aplica «errores: sin_cache»'],
   [CS, 'cf PUT "/zones/$Z/bot_management"', 'echo "/zones/$Z/bot_management"', 'cloudflare.sh aplica «errores: sin_cache»'],

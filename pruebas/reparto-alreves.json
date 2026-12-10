@@ -279,6 +279,8 @@
   "textos": 12,
   "tub9b": 1,
   "zip9tpartes": 6,
-  "alrevesStripeCostoSaldo": 14
+  "alrevesStripeCostoSaldo": 14,
+  "alrevesEntorno": 20,
+  "alrevesArranqueAdmin": 9
  }
 }

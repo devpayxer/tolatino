@@ -7383,3 +7383,13 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **Para decidir:** el pago al banco del organizador puede esperar una semana entera: la transferencia sale el martes 00:00 y el banco cobra semanal el martes con días de espera. Opción segura que queda puesta mientras tanto: como está. Elige: (1) transferir el lunes, o (2) pagar al banco el miércoles.
 - **Sin comprobar aún contra tu Stripe de prueba:** en esta máquina no hay llave de Stripe ni salida a Stripe. Todo se probó contra el simulador; la comprobación real está lista para correr en el sandbox.
 - Hecho por Opus; revisado por Sonnet (sin bloqueos; 7 menores arreglados).
+
+## Seguridad: el servidor no arranca sin saber dónde está; el primer Admin de producción (10 dic, E4)
+- Un servidor sin `TOLATINO_ENTORNO` (o con un valor raro) ya no arranca: antes, en producción, habría marcado operaciones como de prueba, cifrado con la llave del sandbox y quitado el límite por IP.
+- El código del primer Admin en producción se genera el día de la apertura (`scripts/produccion/arranque-admin.mjs`), te lo enseña una sola vez y no se guarda; 5 intentos fallidos por persona y 20 por IP cada 10 min.
+- Toca el despliegue: `ADMIN_ARRANQUE_HUELLA` en `infra/produccion/compose-app.yml` y en el sandbox (vacía, no cambia nada).
+- Límite por IP de Cloudflare a 120 cada 10 s (DECISIONES BM).
+- Hecho por Opus; revisado por Sonnet (sin bloqueos; 2 menores arreglados).
+
+## Cuatro decisiones tomadas por la vara de los grandes (10 dic, DECISIONES BM)
+Índices en tablas grandes sin frenar la app (sí); transferencia al organizador el lunes; límite por IP 120 cada 10 s; RLS solo en tablas delicadas + mínimo privilegio por servicio. Si alguna no te convence, se cambia.
