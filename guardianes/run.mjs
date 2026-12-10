@@ -27192,6 +27192,147 @@ const guardianes = {
     }
   },
 
+  /* 9 dic (encargo cobrarahora, decisión BJ; revisión del mismo día) · cobrarAhoraSinPerdida: «Cobrar ahora» del repartidor independiente NUNCA da
+     pérdida a To'Latino. El costo de un pago al momento es el de Costos › Connect: connect_pago_cents + max(mínimo de Stripe, ceil(monto ×
+     connect_instant_bp / 10000)); el cargo de la tarifa es fijo hasta el umbral y un % encima (driver_cobro_cargo, que vigila cobrarAhoraNoSobregira).
+     (1) connect_instant_min_cents (el mínimo de Stripe) no baja de 50. (2) cobrar_ahora_piso (la última) lee connect_instant_bp y connect_pago_cents de
+     la configuración y da fijo_min = P + greatest(S, ceil(umbral × c / 10000)) y bp_min con el cargo por pago y el mínimo desde el primer monto que paga el %.
+     (3) El trigger delivery_rates_sin_perdida (before insert) existe, nadie lo quita sin volver a ponerlo ni lo desactiva, y su función (la última) solo
+     deja pasar sin piso la tarifa con 0 veces al día y lanza si el fijo o el % quedan bajo el piso. En la migración que lo pone, el trigger va DESPUÉS
+     del bloque que sube las tarifas viejas, y ese bloque saca los valores de cobrar_ahora_piso (la migración no puede caer en el despliegue). (4) Los
+     valores de fábrica no dan pérdida con los costos de fábrica (25 ¢ + 1.5 %, mínimo 50 ¢). (5) connect_costo_mes aplica el mínimo a cada pago al
+     momento. (6) nuevaTarifa pregunta el piso a la base ANTES de insertar y lo dice en ES/EN, sin calcular el costo en TypeScript.
+     Revisión 2: (7) las tarifas vivas (cobrar_ahora_tarifas_vivas: la vigente y cada programada que otra no tapa; tapa solo la que empieza en el MISMO
+     instante) son las que la migración sube y las que miran los costos. (8) Subir connect_instant_bp o connect_pago_cents no deja ninguna bajo el piso:
+     el trigger platform_config_cobrar_ahora lo rechaza (también al borrar la fila) y cambiarConfig lo dice antes en ES/EN; los dos triggers toman el
+     mismo candado. (9) Los «no» de la base van en ES/EN. Revisión 3: (10) anular una programada no devuelve el mando a otra bajo el piso (trigger
+     delivery_rate_voids_sin_perdida after insert, con el candado; anularTarifa lo dice antes). (11) El «no» nombra TODAS las ciudades bajo el piso
+     (cobrar_ahora_bajo_piso_lista). (12) El candado: compartido en las tarifas y anulaciones (no se esperan entre sí), exclusivo en el cambio de costo; el servidor lo toma antes de preguntar el piso y, si el «no» de la base llega igual, lo dice con
+     las mismas palabras (esBajoPisoCobrarAhora). (13) connect_costo_mes multiplica en bigint. Al revés: alrevesCobrarAhoraSinPerdida; de punta a punta:
+     din9wcobro. */
+  cobrarAhoraSinPerdida() {
+    const G = "cobrarAhoraSinPerdida", MIG = "packages/db/migrations", L = "apps/web/lib/reparto-tarifas.ts";
+    const migs = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => [`${MIG}/${x}`, readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")]);
+    const todo = migs.map(([, t]) => t).join("\n");
+    const minS = /^\s*select (\d+)\s*$/.exec(ultimaFn("connect_instant_min_cents"));
+    if (!minS || Number(minS[1]) < 50) falla(G, MIG, 0, "connect_instant_min_cents: el mínimo de Stripe por pago al momento (50 ¢) no puede bajar");
+    const piso = ultimaFn("cobrar_ahora_piso_con");
+    if (!piso) return falla(G, MIG, 0, "falta cobrar_ahora_piso_con (el piso de «Cobrar ahora» contra el costo del pago al momento)");
+    if (!/^\s*select x\.fijo_min, x\.bp_min from cobrar_ahora_piso_con\(p_umbral, p_min, cfg_int\('connect_instant_bp'\), cfg_int\('connect_pago_cents'\)\) x\s*$/.test(ultimaFn("cobrar_ahora_piso"))
+        || !/costo_bp integer := coalesce\(p_costo_bp, 150\);/.test(piso) || !/costo_pago integer := coalesce\(p_costo_pago, 25\);/.test(piso) || !/minimo_stripe integer := connect_instant_min_cents\(\);/.test(piso))
+      falla(G, MIG, 0, "cobrar_ahora_piso: el costo sale de Configuración › Dinero (connect_instant_bp y connect_pago_cents) y del mínimo de Stripe, no de números fijos");
+    if (!/fijo_min := costo_pago \+ greatest\(minimo_stripe, ceil\(greatest\(p_umbral, 0\)::numeric \* costo_bp \/ 10000\)::integer\);/.test(piso))
+      falla(G, MIG, 0, "cobrar_ahora_piso: el fijo cubre el costo en el umbral (el monto más caro que paga el fijo): el cargo por pago más el % con su mínimo");
+    if (!/m0 := greatest\(coalesce\(p_umbral, 0\)::bigint \+ 1, coalesce\(p_min, 0\)::bigint, 1\);/.test(piso)
+        || !/bp_min := greatest\(costo_bp \+ ceil\(costo_pago::numeric \* 10000 \/ m0\)::integer, \(\(costo_pago \+ minimo_stripe - 1\)::bigint \* 10000 \/ m0\)::integer \+ 1\);/.test(piso))
+      falla(G, MIG, 0, "cobrar_ahora_piso: el % de encima cubre el % de Stripe más el cargo por pago y, en el primer monto que lo paga, el mínimo");
+    // (7) Las tarifas vivas.
+    const vivas = ultimaFn("cobrar_ahora_tarifas_vivas");
+    if (!/not exists \(select 1 from delivery_rate_voids x where x\.rate_id = r\.id\)/.test(vivas) || !/r\.id = \(reparto_tarifa_vigente\(r\.city_id\)\)\.id/.test(vivas)
+        || !/r\.effective_from > now\(\) and not exists \(select 1 from delivery_rates y where y\.city_id = r\.city_id and y\.id > r\.id and y\.effective_from = r\.effective_from\s/.test(vivas))
+      falla(G, MIG, 0, "cobrar_ahora_tarifas_vivas: la vigente y cada programada que otra no tapa (solo tapa una más nueva que empieza en el MISMO instante), sin las anuladas");
+    const bajo = ultimaFn("cobrar_ahora_bajo_piso");
+    if (!/from cobrar_ahora_tarifas_vivas\(\) r/.test(bajo) || !/cobrar_ahora_piso_con\(r\.cashout_threshold_cents, r\.cashout_min_cents, p_costo_bp, p_costo_pago\)/.test(bajo)
+        || !/where r\.cashout_per_day > 0 and \(r\.cashout_fixed_cents < p\.fijo_min or r\.cashout_bp < p\.bp_min\)/.test(bajo))
+      falla(G, MIG, 0, "cobrar_ahora_bajo_piso: las tarifas vivas con «Cobrar ahora» bajo el piso de esos costos");
+    // (8) Los costos de Configuración.
+    if (!todo.includes("create trigger platform_config_cobrar_ahora before insert or update or delete on platform_config for each row execute function platform_config_cobrar_ahora();"))
+      falla(G, MIG, 0, "platform_config: falta el trigger platform_config_cobrar_ahora (before insert or update or delete)");
+    for (const [f, t2] of migs) if ((t2.match(/drop trigger (?:if exists )?platform_config_cobrar_ahora on platform_config/g) ?? []).length > (t2.match(/create trigger platform_config_cobrar_ahora /g) ?? []).length || /alter table (?:if exists )?platform_config disable trigger/i.test(t2))
+      falla(G, f, 0, "quita o desactiva platform_config_cobrar_ahora");
+    const pc = ultimaFn("platform_config_cobrar_ahora");
+    if (!/if k not in \('connect_instant_bp', 'connect_pago_cents'\) then return/.test(pc) || !/if tg_op = 'DELETE' then v := c\.def;/.test(pc)
+        || !/b := case when k = 'connect_instant_bp' then v else cfg_int\('connect_instant_bp'\) end;/.test(pc) || !/g := case when k = 'connect_pago_cents' then v else cfg_int\('connect_pago_cents'\) end;/.test(pc)
+        || !/l := cobrar_ahora_bajo_piso_lista\(b, g\);(?:[ \t]*--[^\n]*)?\s+if l is not null then\s+raise exception 'config: con ese costo, «Cobrar ahora» daría pérdida en %[^']* \/ with that cost, «Cash out now» would lose money in %/.test(pc)
+        || !/perform pg_advisory_xact_lock\(hashtext\('cobrar_ahora_piso'\)\);/.test(pc))
+      falla(G, MIG, 0, "platform_config_cobrar_ahora: rechaza (ES/EN, también al borrar la fila) un costo de «Cobrar ahora» que deja una tarifa viva bajo el piso, con el candado compartido");
+    // (11) Todas las ciudades.
+    const lista = ultimaFn("cobrar_ahora_bajo_piso_lista");
+    if (!/string_agg\(format\('%s \(%s, %s\)', q\.nombre, q\.fmin, q\.bmin\), ', ' order by q\.ciudad\)/.test(lista) || !/from cobrar_ahora_bajo_piso\(p_costo_bp, p_costo_pago\) b\s+where p_ciudad is null or b\.ciudad = p_ciudad group by b\.ciudad, b\.nombre/.test(lista) || /\blimit\b/.test(lista))
+      falla(G, MIG, 0, "cobrar_ahora_bajo_piso_lista: el «no» nombra todas las ciudades bajo el piso (una por ciudad), no solo la primera");
+    // (10) Anular una programada.
+    const trgV = "create trigger delivery_rate_voids_sin_perdida after insert on delivery_rate_voids for each row execute function delivery_rate_voids_sin_perdida();";
+    if (!todo.includes(trgV)) falla(G, MIG, 0, "delivery_rate_voids: falta el trigger delivery_rate_voids_sin_perdida (after insert: anular no devuelve el mando a una tarifa con pérdida)");
+    for (const [f, t2] of migs) if ((t2.match(/drop trigger (?:if exists )?delivery_rate_voids_sin_perdida on delivery_rate_voids/g) ?? []).length > (t2.match(/create trigger delivery_rate_voids_sin_perdida /g) ?? []).length || /alter table (?:if exists )?delivery_rate_voids disable trigger/i.test(t2))
+      falla(G, f, 0, "quita o desactiva delivery_rate_voids_sin_perdida");
+    const vf = ultimaFn("delivery_rate_voids_sin_perdida");
+    if (!/perform pg_advisory_xact_lock_shared\(hashtext\('cobrar_ahora_piso'\)\);/.test(vf) || !/perform pg_advisory_xact_lock\(hashtext\('cobrar_ahora_anular:' \|\| new\.city_id\)\);/.test(vf) || !/l := cobrar_ahora_bajo_piso_lista\(cfg_int\('connect_instant_bp'\), cfg_int\('connect_pago_cents'\), new\.city_id\);\s+if l is not null then\s+raise exception 'delivery_rate_voids: si se anula[^']*«Cobrar ahora» daría pérdida[^']* \/ if it is canceled[^']*would lose money/.test(vf))
+      falla(G, MIG, 0, "delivery_rate_voids_sin_perdida: con el candado compartido, rechaza (ES/EN) la anulación que deja viva en su ciudad una tarifa bajo el piso");
+    const CF = "apps/web/lib/config.ts";
+    const cfb = existsSync(CF) ? sinComent(CF) : "", iC = cfb.indexOf("export async function cambiarConfig("), cc = iC < 0 ? "" : cfb.slice(iC, cfb.indexOf("\nexport ", iC + 10));
+    const iK = cc.indexOf("select pg_advisory_xact_lock(hashtext('cobrar_ahora_piso'))"), iB = cc.indexOf("const b = await bajoPisoConCosto(c, k, v);"), iIns = cc.indexOf("insert into platform_config");
+    const ayuda = cfb.slice(cfb.indexOf("async function bajoPisoConCosto("));
+    if (!/if \(esCostoCobrarAhora\(k\)\) \{/.test(cc) || iK < 0 || iB < iK || iIns < 0 || iB > iIns || !/if \(b\.length\) return noCostoBajoPiso\(b\);/.test(cc)
+        || !/const esCostoCobrarAhora = \(k: string\) => k === "connect_instant_bp" \|\| k === "connect_pago_cents";/.test(cfb)
+        || !/from cobrar_ahora_bajo_piso\(case when \$1 = 'connect_instant_bp' then \$2::integer else cfg_int\('connect_instant_bp'\) end,\s+case when \$1 = 'connect_pago_cents' then \$2::integer else cfg_int\('connect_pago_cents'\) end\)\s+group by ciudad, nombre/.test(ayuda) || /\blimit 1\b/.test(ayuda.slice(0, 600))
+        || !/msg: `Con ese costo, «Cobrar ahora» daría pérdida en \$\{nombres\}/.test(cfb) || !/en: `With that cost, “Cash out now” would lose money in \$\{nombres\}/.test(cfb))
+      falla(G, CF, 0, "cambiarConfig: con el candado compartido, antes de guardar connect_instant_bp o connect_pago_cents pregunta a la base qué ciudades quedarían bajo el piso (todas) y lo dice en ES/EN");
+    if (!/\}\)\.catch\(async \(e: unknown\): Promise<ResConfig> => \{[\s\S]{0,250}?if \(!esCostoCobrarAhora\(k\) \|\| !esBajoPisoCobrarAhora\(e\)\) throw e;/.test(cc)
+        || !/export const esBajoPisoCobrarAhora = \(e: unknown\) => \(e as \{ code\?: string; hint\?: string \} \| null\)\?\.code === "23514" && \(e as \{ hint\?: string \}\)\.hint === "cobrar_ahora_sin_perdida";/.test(existsSync("apps/web/lib/dinero-comun.ts") ? sinComent("apps/web/lib/dinero-comun.ts") : ""))
+      falla(G, CF, 0, "cambiarConfig: si el «no» de la base (platform_config_cobrar_ahora) llega igual, lo dice en ES/EN en vez de un error");
+    if (!/mensaje: r\.en \? E2\(r\.msg, r\.en\) : r\.msg/.test(existsSync("apps/web/app/admin/acciones-config.ts") ? sinComent("apps/web/app/admin/acciones-config.ts") : ""))
+      falla(G, "apps/web/app/admin/acciones-config.ts", 0, "Configuración muestra el «no» de los costos en el idioma de quien mira");
+    const trg = "create trigger delivery_rates_sin_perdida before insert on delivery_rates for each row execute function delivery_rates_sin_perdida();";
+    if (!todo.includes(trg)) falla(G, MIG, 0, "delivery_rates: falta el trigger delivery_rates_sin_perdida (before insert)");
+    for (const [f, t] of migs) {
+      const quita = (t.match(/drop trigger (?:if exists )?delivery_rates_sin_perdida on delivery_rates/g) ?? []).length, pone = (t.match(/create trigger delivery_rates_sin_perdida /g) ?? []).length;
+      if (quita > pone) falla(G, f, 0, "quita delivery_rates_sin_perdida y no lo vuelve a poner");
+      if (/alter table (?:if exists )?delivery_rates (?:disable trigger|alter column cashout_\w+ (?:drop default|set default (?:null|0)\b))/i.test(t)) falla(G, f, 0, "desactiva el piso de «Cobrar ahora» o deja sus valores de fábrica en nada");
+      const iT = t.indexOf(trg);
+      if (iT >= 0 && /\ndo \$\$[\s\S]*?insert into delivery_rates \(/.test(t)) {
+        const iD = t.search(/\ndo \$\$[\s\S]*?insert into delivery_rates \(/);
+        if (iD > iT) falla(G, f, 0, "el trigger delivery_rates_sin_perdida va DESPUÉS del bloque que sube las tarifas (si no, la migración puede caer en el despliegue)");
+        const bloque = t.slice(iD, t.indexOf("end $$;", iD));
+        if (!/select r\.\* from cobrar_ahora_tarifas_vivas\(\) r\s+where r\.cashout_per_day > 0\s/.test(bloque) || !/select \* into p from cobrar_ahora_piso\(v\.cashout_threshold_cents, v\.cashout_min_cents\);/.test(bloque) || !/fijo := greatest\(v\.cashout_fixed_cents, p\.fijo_min\); bp := greatest\(v\.cashout_bp, p\.bp_min\);/.test(bloque)
+            || !/veces := 0;/.test(bloque) || !/if p\.fijo_min <= 1000 and p\.bp_min <= 1000 then/.test(bloque))
+          falla(G, f, 0, "el bloque que sube las tarifas recorre las vivas (cobrar_ahora_tarifas_vivas), saca los valores de cobrar_ahora_piso (greatest con lo que había) y, si el piso no cabe, deja 0 veces al día");
+      }
+    }
+    const fn = ultimaFn("delivery_rates_sin_perdida");
+    if (!/^\s*declare p record;\s*begin\s*if new\.cashout_per_day = 0 then return new; end if;(?:[ \t]*--[^\n]*)?\s*(?:--[^\n]*\s*)*perform pg_advisory_xact_lock_shared\(hashtext\('cobrar_ahora_piso'\)\);\s*select \* into p from cobrar_ahora_piso\(new\.cashout_threshold_cents, new\.cashout_min_cents\);/.test(fn)
+        || (fn.match(/return new;/g) ?? []).length !== 2
+        || !/if new\.cashout_fixed_cents < p\.fijo_min then\s+raise exception 'delivery_rates: «Cobrar ahora» daría pérdida[^']* \/ «Cash out now» would lose money/.test(fn)
+        || !/if new\.cashout_bp < p\.bp_min then\s+raise exception 'delivery_rates: «Cobrar ahora» daría pérdida[^']* \/ «Cash out now» would lose money/.test(fn)
+        || !/perform pg_advisory_xact_lock_shared\(hashtext\('cobrar_ahora_piso'\)\);/.test(fn))
+      falla(G, MIG, 0, "delivery_rates_sin_perdida: con el piso de la base, lanza si el fijo o el % de «Cobrar ahora» quedan bajo el costo (solo pasa sin piso con 0 veces al día)");
+    // (4) Los valores de fábrica, con los costos de fábrica.
+    const def = (col) => {
+      let d = null;
+      const tabla = /create table if not exists delivery_rates \(([\s\S]*?)\n\);/.exec(todo);
+      const m0 = tabla && new RegExp(`\\n\\s+${col}\\s+integer not null default (\\d+)`).exec(tabla[1]);
+      if (m0) d = Number(m0[1]);
+      for (const m of todo.matchAll(new RegExp(`alter table (?:if exists )?delivery_rates alter column ${col} set default (\\d+);`, "g"))) d = Number(m[1]);
+      return d;
+    };
+    const F = def("cashout_fixed_cents"), U = def("cashout_threshold_cents"), B = def("cashout_bp"), Mn = def("cashout_min_cents"), P = 25, S = 50, C = 150;
+    const m0 = Math.max(U + 1, Mn, 1);
+    if ([F, U, B, Mn].some((x) => x === null)) falla(G, MIG, 0, "no encontré los valores de fábrica de «Cobrar ahora» en delivery_rates");
+    else if (F < P + Math.max(S, Math.ceil((U * C) / 10000)) || B < Math.max(C + Math.ceil((P * 10000) / m0), Math.floor(((P + S - 1) * 10000) / m0) + 1))
+      falla(G, MIG, 0, `los valores de fábrica de «Cobrar ahora» dan pérdida contra el costo del pago al momento (25 ¢ + 1.5 %, mínimo 50 ¢): fijo ${F} hasta ${U}, ${B} centésimas encima`);
+    // (5) Costos › Connect con el mínimo por pago.
+    if (!/coalesce\(sum\(greatest\(connect_instant_min_cents\(\), ceil\(p\.amount_cents::bigint \* coalesce\(cfg_int\('connect_instant_bp'\), 150\) \/ 10000\.0\)::bigint\)\) filter \(where p\.kind = 'instant'\), 0\)/.test(ultimaFn("connect_costo_mes")))
+      falla(G, MIG, 0, "connect_costo_mes: cada pago al momento cuesta al menos el mínimo de Stripe (connect_instant_min_cents), no un % de la suma, y multiplica en bigint");
+    // (6) La pantalla lo dice en palabras, con el piso de la base, antes de insertar.
+    if (!existsSync(L)) return falla(G, L, 0, "falta lib/reparto-tarifas.ts");
+    const t = sinComent(L), i = t.indexOf("export async function nuevaTarifa("), cuerpo = i < 0 ? "" : t.slice(i, t.indexOf("\nconst TOPE_DIAS", i));
+    const iP = cuerpo.search(/select fijo_min, bp_min from cobrar_ahora_piso\(\$1::integer, \$2::integer\)`, \[v\.cashout_threshold_cents, v\.cashout_min_cents\]/), iI = cuerpo.indexOf("insert into delivery_rates (");
+    const LOCK = "await c.query(`select pg_advisory_xact_lock_shared(hashtext('cobrar_ahora_piso'))`);", iK2 = cuerpo.indexOf(LOCK);
+    if (iP < 0 || iI < 0 || iP > iI || iK2 < 0 || iK2 > iP) falla(G, L, 0, "nuevaTarifa: con el candado compartido, pregunta el piso de «Cobrar ahora» a la base (cobrar_ahora_piso) ANTES de insertar la tarifa");
+    if (!/if \(v\.cashout_per_day > 0 && \(v\.cashout_fixed_cents < piso\.fijo_min \|\| v\.cashout_bp < piso\.bp_min\)\) return noTarifaBajoPiso\(piso\);/.test(cuerpo)
+        || !/function noTarifaBajoPiso\([^)]*\) \{[\s\S]{0,300}?return no\(`Con esos montos, «Cobrar ahora» le costaría a To'Latino más de lo que cobra[\s\S]{0,700}?`With these amounts, “Cash out now” would cost To'Latino more than it charges/.test(cuerpo)
+        || !/\}\)\.catch\(async \(e: unknown\) => \{[\s\S]{0,250}?if \(!esBajoPisoCobrarAhora\(e\)\) throw e;\s+return noTarifaBajoPiso\(/.test(cuerpo))
+      falla(G, L, 0, "nuevaTarifa: una tarifa con pérdida en «Cobrar ahora» se rechaza con su mensaje en español e inglés (también si el «no» llega de la base)");
+    // (10) anularTarifa lo dice antes de anular, con el candado, y si el «no» llega de la base lo dice igual.
+    const iA = t.indexOf("export async function anularTarifa("), an = iA < 0 ? "" : t.slice(iA, t.indexOf("\nexport ", iA + 10));
+    const iKa = an.indexOf(LOCK), iVa = an.indexOf("const vuelve = await vuelveBajoPiso(c, id);"), iIa = an.indexOf("insert into delivery_rate_voids (");
+    if (iKa < 0 || iVa < iKa || iIa < 0 || iVa > iIa || !/if \(vuelve\) return noAnularBajoPiso\(vuelve\);/.test(an)
+        || !/\}\)\.catch\(async \(e: unknown\) => \{\s+if \(!esBajoPisoCobrarAhora\(e\)\) throw e;/.test(an)
+        || !/y\.effective_from = r\.effective_from and y\.id < r\.id/.test(an) || !/cross join lateral cobrar_ahora_piso\(a\.cashout_threshold_cents, a\.cashout_min_cents\) p/.test(an)
+        || !/return no\(`Si se anula, vuelve a mandar otra tarifa de \$\{b\.nombre\}[^`]*«Cobrar ahora» daría pérdida[^`]*`,\s+`If it is canceled, another \$\{b\.nombre\}[^`]*would lose money/.test(an))
+      falla(G, L, 0, "anularTarifa: con el candado compartido, antes de anular mira si vuelve a mandar una tarifa bajo el piso y lo dice en ES/EN (también si el «no» llega de la base)");
+    if (/connect_instant_bp|connect_pago_cents|\b150\s*\/\s*10000|\/\s*10000\)\s*\*\s*150/.test(cuerpo)) falla(G, L, 0, "nuevaTarifa: el costo del pago al momento no se calcula en TypeScript (lo da cobrar_ahora_piso)");
+  },
+
   /* 3 dic (9w-1) · tarifaConMotivo: cada tarifa (y cada «mal tiempo») lleva quién y POR QUÉ, en la base y en el servidor. (1) delivery_rates.reason y
      delivery_rate_weather.reason son «not null» con su largo (3 a 200, sin contar espacios) y created_by apunta a users; ninguna migración lo afloja.
      (2) Lo único que inserta tarifas o mal tiempo en apps/ es lib/reparto-tarifas.ts (la semilla de pruebas aparte), y ahí nuevaTarifa y malTiempo

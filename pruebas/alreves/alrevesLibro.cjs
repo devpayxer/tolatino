@@ -212,11 +212,11 @@ async function base() {
     const F9 = await M.repartidor(v1, RD, 'Fer');
     await tramo(F9, cli, 9000); await tramo(F9, cli, 9000);
     const s9 = await RD.miSaldo(F9);
-    const x1 = await RD.cobrarAhora(F9, 600, `toque-${base}`), x2 = await RD.cobrarAhora(F9, 600, `toque-${base}`);
+    const x1 = await RD.cobrarAhora(F9, 500, `toque-${base}`), x2 = await RD.cobrarAhora(F9, 500, `toque-${base}`);   // $5 (el mínimo): cuatro con su cargo ($1.00, BJ) caben en el saldo
     ok(x1.ok && x2.ok && x1.pago === x2.pago && (await v1(`select count(*)::int as n from driver_payouts where user_id = $1`, [F9])).n === 1, `el mismo toque dos veces es UN pago (${x1.ok ? x1.pago : JSON.stringify(x1)})`);
     ok((await v1(`select count(*)::int as n from sim_transfers where id = $1`, [`tr_sim_drvpay-${x1.pago}`])).n === 1, 'y una transferencia');
-    ok((await RD.miSaldo(F9)).saldo === s9.saldo - 600 - x1.cargo, `el saldo baja una vez, con su cargo (${x1.cargo})`);
-    const x3 = await RD.cobrarAhora(F9, 600, `toque2-${base}`), x4 = await RD.cobrarAhora(F9, 600, `toque3-${base}`);
+    ok((await RD.miSaldo(F9)).saldo === s9.saldo - 500 - x1.cargo, `el saldo baja una vez, con su cargo (${x1.cargo})`);
+    const x3 = await RD.cobrarAhora(F9, 500, `toque2-${base}`), x4 = await RD.cobrarAhora(F9, 500, `toque3-${base}`);
     ok(x3.ok && !x4.ok && /veces/.test(x4.msg.es), `las veces del día tienen tope (la tarifa: 2) («${x4.ok ? 'pasó' : x4.msg.es}»)`);
     const x5 = await RD.cobrarAhora(F9, 100, `poco-${base}`);
     ok(!x5.ok, 'y lo que pasa del mínimo o de las veces no sale');
@@ -319,8 +319,8 @@ async function aLaVez() {
     const libDe = (c) => M.montar({ db: () => c, tx: async (f) => f(c) }).RD;
     const espera = () => new Promise((r) => setTimeout(r, 800));
     // Dos pedidos a la vez por todo lo disponible (llaves distintas).
-    const disp2 = (await libDe(S).miSaldo(G)).disponible, cargo = (k) => (k <= 5000 ? 50 : Math.ceil(k / 100));
-    const pide = (() => { let k = disp2 - 50; while (k > 0 && k + cargo(k) > disp2) k--; return k; })();
+    const disp2 = (await libDe(S).miSaldo(G)).disponible, cargo = (k) => (k <= 5000 ? 100 : Math.ceil(k / 50));   // la tarifa de fábrica (BJ, 0317): $1.00 hasta $50 y 2 % encima
+    const pide = (() => { let k = disp2 - 100; while (k > 0 && k + cargo(k) > disp2) k--; return k; })();
     const X2 = await conexion(), Y2 = await conexion();
     const q1 = await libDe(X2).cobrarAhora(G, pide, `todo1-${base}`);
     let listo2 = false;

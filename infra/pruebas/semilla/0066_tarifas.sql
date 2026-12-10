@@ -4,7 +4,7 @@
 --   por entrega $2.50 · por milla $0.75 · por minuto $0.15 (apagado) · mínimo garantizado $4.00 · hora pico +$1.50 (apagada; 11 AM–2 PM y 5–8 PM) ·
 --   zona Centro +$2.00 (prendida) · mal tiempo +$1.00 (sin prender) · el cliente paga $3.99 con 3 millas incluidas y $0.75 por milla extra ·
 --   servicio 10 % con mínimo $1.50 (BA 1: es la comisión del negocio) · hasta 8 millas · 40 s para aceptar · Envíos $1.99 y Mandao $2.49 por tramo ·
---   cancelar con el repartidor en camino $3 · «Cobrar ahora» $0.50 hasta $50 y 1 % encima, saldo mínimo $5, dos veces al día (BA 3).
+--   cancelar con el repartidor en camino $3 · «Cobrar ahora» $1.00 hasta $50 y 2 % encima (BJ, 0317), saldo mínimo $5, dos veces al día (BA 3).
 -- La zona Centro es un rectángulo del centro de Hazleton (Broad St y Wyoming St). Idempotente: si Hazleton ya tiene tarifa, no hace nada. Quién la
 -- puso (created_by, obligatorio): la cuenta Admin de pruebas de la semilla 0049 (+1 570-555-0199); sin ella, la semilla no pone tarifa y lo dice.
 begin;

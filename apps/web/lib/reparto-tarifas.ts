@@ -1,5 +1,6 @@
 import "server-only";
 import { auditar, type Staff } from "./admin";
+import { esBajoPisoCobrarAhora, pctBp, usd } from "./dinero-comun";
 import { db, tx } from "./db";
 import { puntoDelRepartidor } from "./ruta";
 import { rutaServidor, puntoValido, type Punto } from "./ruta-servidor";
@@ -132,6 +133,13 @@ export async function nuevaTarifa(s: Staff, ciudad: string, v: ValoresTarifa, mo
     if (prog?.cuando) return no(`Hay una tarifa programada para el ${prog.cuando}; cámbiala a partir de esa fecha.`, `There is a rate scheduled for ${prog.cuando}; change it from that date on.`);
     // Todo se comprueba ANTES de escribir: un `return no(...)` después del insert confirmaría media tarifa (tx solo deshace con una excepción). Guardián trianguloSinMediasTarifas.
     if (antes && !s.puede("tx", "aprobar") && CASHOUT.some((k) => Number(antes[k]) !== Number(v[k]))) return no("Los montos de «Cobrar ahora» también piden «Transacciones › aprobar».", "The “Cash out now” amounts also need “Transactions › approve”.");
+    // Decisión BJ (0317) · «Cobrar ahora» nunca da pérdida: el piso lo da la base (cobrar_ahora_piso, con el costo del pago al momento de Configuración ›
+    // Dinero) y su trigger delivery_rates_sin_perdida lo vuelve a exigir; aquí se dice en palabras. Con 0 veces al día no hay pago al momento: no hay piso.
+    // Guardián cobrarAhoraSinPerdida.
+    // El candado del piso, compartido (como el trigger): entre esta pregunta y el insert nadie cambia el costo en Configuración (lo toma exclusivo).
+    await c.query(`select pg_advisory_xact_lock_shared(hashtext('cobrar_ahora_piso'))`);
+    const piso = (await c.query<{ fijo_min: number; bp_min: number }>(`select fijo_min, bp_min from cobrar_ahora_piso($1::integer, $2::integer)`, [v.cashout_threshold_cents, v.cashout_min_cents])).rows[0]!;
+    if (v.cashout_per_day > 0 && (v.cashout_fixed_cents < piso.fijo_min || v.cashout_bp < piso.bp_min)) return noTarifaBajoPiso(piso);
     let aPartir: string | null = null;
     if (o.aPartirDe != null) {
       const pr = (await c.query<{ vigor: boolean }>(`select r.effective_from <= now() as vigor from delivery_rates r where r.id = $1::bigint and r.city_id = $2 and not exists (select 1 from delivery_rate_voids v where v.rate_id = r.id)`, [o.aPartirDe, ciudad])).rows[0];
@@ -164,7 +172,18 @@ export async function nuevaTarifa(s: Staff, ciudad: string, v: ValoresTarifa, mo
       after: { tarifa: id, ...v, desde: desde?.toISOString() ?? null, ...(aPartir ? { aPartirDe: aPartir } : {}),
         zonas: o.zonas ? o.zonas.map((z) => ({ nombre: z.nombre.trim(), extra: z.extraCents })) : zAntes.map((z) => ({ ...z, extra: o.zonaExtraCents ?? z.extra })), picos: picos ?? pAntes }, reason: m });
     return { ok: true as const, id };
+  }).catch(async (e: unknown) => {
+    // La base lo vuelve a exigir (delivery_rates_sin_perdida): si su «no» llega igual, se dice con las mismas palabras, no como un error.
+    if (!esBajoPisoCobrarAhora(e)) throw e;
+    return noTarifaBajoPiso((await db().query<{ fijo_min: number; bp_min: number }>(`select fijo_min, bp_min from cobrar_ahora_piso($1::integer, $2::integer)`, [v.cashout_threshold_cents, v.cashout_min_cents])).rows[0]!);
   });
+}
+
+/* BJ · El «no» de una tarifa con pérdida en «Cobrar ahora», con el piso que da la base (cobrar_ahora_piso). */
+function noTarifaBajoPiso(piso: { fijo_min: number; bp_min: number }) {
+  const fijo = usd(piso.fijo_min), pct = pctBp(piso.bp_min), noCabe = piso.fijo_min > 1000 || piso.bp_min > 1000;
+  return no(`Con esos montos, «Cobrar ahora» le costaría a To'Latino más de lo que cobra (cada pago al momento tiene su costo en Stripe). Con este umbral, el cargo fijo tiene que ser al menos ${fijo} y el cargo después del umbral al menos ${pct}.${noCabe ? " Eso no cabe en la tarifa: cambia el umbral o pon «Veces al día» en 0." : ""}`,
+    `With these amounts, “Cash out now” would cost To'Latino more than it charges (each instant payout has its cost in Stripe). With this threshold, the flat fee must be at least ${fijo} and the fee past the threshold at least ${pct}.${noCabe ? " That does not fit in the rate: change the threshold or set “Times per day” to 0." : ""}`);
 }
 
 const TOPE_DIAS = 90;
@@ -198,10 +217,40 @@ export async function anularTarifa(s: Staff, ciudad: string, id: string, motivo:
       [id, ciudad])).rows[0];
     if (!r || r.ya) return no("Esa tarifa no existe o ya estaba anulada.", "That rate doesn't exist or was already canceled.");
     if (r.vigor) return no("Esa tarifa ya entró en vigor o entra en menos de un minuto: no se anula, se cambia con una nueva.", "That rate is already in effect or starts in less than a minute: it can't be canceled, change it with a new one.");
+    // BJ (0317) · Si esta tapa a otra programada para el mismo instante, al anularla vuelve a mandar la otra: no puede quedar con pérdida en «Cobrar
+    // ahora». La base lo exige igual (delivery_rate_voids_sin_perdida, con el mismo candado). Guardián cobrarAhoraSinPerdida.
+    await c.query(`select pg_advisory_xact_lock_shared(hashtext('cobrar_ahora_piso'))`);
+    const vuelve = await vuelveBajoPiso(c, id);
+    if (vuelve) return noAnularBajoPiso(vuelve);
     await c.query(`insert into delivery_rate_voids (rate_id, city_id, created_by, reason) values ($1::bigint, $2, $3::uuid, $4)`, [id, ciudad, s.id, m]);
     await auditar(c, { actor: s.id, action: "reparto.tarifa.anulada", targetKind: "delivery_rate", targetId: id, city: ciudad, after: { anulada: id }, reason: m });
     return { ok: true as const };
+  }).catch(async (e: unknown) => {
+    if (!esBajoPisoCobrarAhora(e)) throw e;
+    const vuelve = await vuelveBajoPiso(db(), id);
+    return vuelve ? noAnularBajoPiso(vuelve)
+      : no("Si se anula, «Cobrar ahora» daría pérdida en una tarifa de esta ciudad. Vuelve a abrir la pantalla e inténtalo otra vez.", "If it is canceled, “Cash out now” would lose money on a rate in this city. Open the screen again and try again.");
   });
+}
+
+/* La tarifa que volvería a mandar al anular `id` (la anterior programada para el MISMO instante que ninguna otra tapa) si queda bajo el piso de hoy, con
+   ese piso. Null si no vuelve ninguna o la que vuelve cubre el costo (o no tiene «Cobrar ahora»). */
+async function vuelveBajoPiso(c: import("pg").Pool | import("pg").PoolClient, id: string): Promise<{ nombre: string; fijo_min: number; bp_min: number } | null> {
+  return (await c.query<{ nombre: string; fijo_min: number; bp_min: number }>(
+    `select ci.name as nombre, p.fijo_min, p.bp_min
+       from delivery_rates r
+       join lateral (select y.* from delivery_rates y where y.city_id = r.city_id and y.effective_from = r.effective_from and y.id < r.id
+                        and not exists (select 1 from delivery_rate_voids x where x.rate_id = y.id) order by y.id desc limit 1) a on true
+       join cities ci on ci.id = a.city_id
+       cross join lateral cobrar_ahora_piso(a.cashout_threshold_cents, a.cashout_min_cents) p
+      where r.id = $1::bigint and not exists (select 1 from delivery_rate_voids v where v.rate_id = r.id) and a.cashout_per_day > 0 and (a.cashout_fixed_cents < p.fijo_min or a.cashout_bp < p.bp_min)
+        and not exists (select 1 from delivery_rates z where z.city_id = r.city_id and z.effective_from = r.effective_from and z.id > r.id
+                           and not exists (select 1 from delivery_rate_voids x where x.rate_id = z.id))`, [id])).rows[0] ?? null;
+}
+function noAnularBajoPiso(b: { nombre: string; fijo_min: number; bp_min: number }) {
+  const fijo = usd(b.fijo_min), pct = pctBp(b.bp_min);
+  return no(`Si se anula, vuelve a mandar otra tarifa de ${b.nombre} programada para la misma hora, y con ella «Cobrar ahora» daría pérdida (el cargo fijo tiene que ser al menos ${fijo} y el cargo después del umbral al menos ${pct}). Deja esta tarifa o programa antes una nueva para esa hora.`,
+    `If it is canceled, another ${b.nombre} rate scheduled for the same time takes over again, and with it “Cash out now” would lose money (the flat fee must be at least ${fijo} and the fee past the threshold at least ${pct}). Keep this rate or first schedule a new one for that time.`);
 }
 
 /* «Mal tiempo» por ciudad: prenderlo exige hora de fin (hasta 24 h); apagarlo antes, una fila nueva. Con motivo y auditoría. */

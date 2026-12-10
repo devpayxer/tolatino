@@ -2,6 +2,7 @@ import "server-only";
 import { auditar } from "./admin";
 import { cacheConAviso } from "./cache-aviso";
 import { db, tx } from "./db";
+import { esBajoPisoCobrarAhora, pctBp, usd } from "./dinero-comun";
 
 /* 5i · Configuración global (fase5-comunidad.md §2 0105 y §4 5i; hueco #10). ÚNICO lugar de la app que lee o escribe un valor
    del catálogo `config_keys` (los plazos de la Comunidad y los diferidos de la Fase 4 viven en platform_config):
@@ -192,7 +193,7 @@ export async function catalogoConfig(): Promise<FilaConfig[]> {
 /* Lo que se dice del valor: «30 min», «$477.00». */
 export const conUnidad = (k: string, v: number, u: Bi) => (k.endsWith("_cents") ? `$${(v / 100).toFixed(2)}` : `${v.toLocaleString("en-US")} ${u.es}`); /* dinero fijo: super admin */
 
-export type ResConfig = { ok: true; antes: number; v: number } | { ok: false; msg: string };
+export type ResConfig = { ok: true; antes: number; v: number } | { ok: false; msg: string; en?: string };
 /* La única escritura de un valor del catálogo. `desde` = la pantalla que lo cambia (una clave con edit_in solo se cambia allí,
    porque esa pantalla hace algo más en la misma transacción: `tambien`). */
 export async function cambiarConfig(actor: string, k: string, valorTxt: string | number, motivo: string,
@@ -211,6 +212,15 @@ export async function cambiarConfig(actor: string, k: string, valorTxt: string |
     if (!txt || !Number.isFinite(v) || !Number.isInteger(v)) return { ok: false, msg: "Escribe un número entero." };
     if (v < x.min || v > x.max) return { ok: false, msg: `Entre ${conUnidad(k, x.min, x.unit)} y ${conUnidad(k, x.max, x.unit)}.` };
     if (v === x.antes) return { ok: false, msg: "Ya tiene ese valor." };
+    // BJ (0317) · Los costos del pago al momento son el piso de «Cobrar ahora»: subirlos no puede dejar con pérdida una tarifa vigente o programada.
+    // La base lo exige igual (platform_config_cobrar_ahora); aquí se dice en palabras qué ciudad subir primero. Guardián cobrarAhoraSinPerdida.
+    if (esCostoCobrarAhora(k)) {
+      // El candado del piso, EXCLUSIVO (como platform_config_cobrar_ahora): espera a las tarifas y anulaciones en curso (lo toman compartido) y, entre
+      // esta pregunta y el insert, nadie guarda una tarifa ni anula una programada.
+      await c.query(`select pg_advisory_xact_lock(hashtext('cobrar_ahora_piso'))`);
+      const b = await bajoPisoConCosto(c, k, v);
+      if (b.length) return noCostoBajoPiso(b);
+    }
     await c.query(
       `insert into platform_config (key, value, note, updated_by, updated_at) values ($1, to_jsonb($2::int), $3, $4, now())
        on conflict (key) do update set value = excluded.value, note = excluded.note, updated_by = excluded.updated_by, updated_at = now()`,
@@ -219,8 +229,33 @@ export async function cambiarConfig(actor: string, k: string, valorTxt: string |
       before: { [x.label.es]: conUnidad(k, x.antes, x.unit) }, after: { [x.label.es]: conUnidad(k, v, x.unit) }, reason: m });
     if (o.tambien) await o.tambien(c, x.antes, v);
     return { ok: true, antes: x.antes, v };
+  }).catch(async (e: unknown): Promise<ResConfig> => {
+    // La base lo vuelve a exigir (platform_config_cobrar_ahora): si su «no» llega igual, se dice con las mismas palabras, no como un error.
+    if (!esCostoCobrarAhora(k) || !esBajoPisoCobrarAhora(e)) throw e;
+    const b = await bajoPisoConCosto(db(), k, v);
+    return b.length ? noCostoBajoPiso(b)
+      : { ok: false, msg: "Con ese costo, «Cobrar ahora» daría pérdida en una tarifa. Vuelve a abrir la pantalla e inténtalo otra vez.", en: "With that cost, “Cash out now” would lose money on a rate. Open the screen again and try again." };
   });
   if (r.ok) olvidarConfig();
   return r;
+}
+
+/* BJ (0317) · «Cobrar ahora» sin pérdida en Configuración (esBajoPisoCobrarAhora y pctBp, en dinero-comun: también los usa Tarifas). */
+const esCostoCobrarAhora = (k: string) => k === "connect_instant_bp" || k === "connect_pago_cents";
+export type BajoPiso = { nombre: string; fijo_min: number; bp_min: number };
+/* Cada ciudad con una tarifa vigente o programada que quedaría bajo el piso con ese costo (todas, no solo la primera), con lo mínimo de cada cargo. */
+async function bajoPisoConCosto(c: import("pg").Pool | import("pg").PoolClient, k: string, v: number): Promise<BajoPiso[]> {
+  return (await c.query<BajoPiso>(
+    `select nombre, max(fijo_min)::int as fijo_min, max(bp_min)::int as bp_min
+       from cobrar_ahora_bajo_piso(case when $1 = 'connect_instant_bp' then $2::integer else cfg_int('connect_instant_bp') end,
+                                   case when $1 = 'connect_pago_cents' then $2::integer else cfg_int('connect_pago_cents') end)
+      group by ciudad, nombre order by ciudad`, [k, v])).rows;
+}
+function noCostoBajoPiso(b: BajoPiso[]): ResConfig {
+  const nombres = b.map((x) => x.nombre).join(", ");
+  const es = b.map((x) => `${x.nombre}: cargo fijo al menos ${usd(x.fijo_min)} y cargo después del umbral al menos ${pctBp(x.bp_min)}`).join("; ");
+  const en = b.map((x) => `${x.nombre}: flat fee at least ${usd(x.fijo_min)} and fee past the threshold at least ${pctBp(x.bp_min)}`).join("; ");
+  return { ok: false, msg: `Con ese costo, «Cobrar ahora» daría pérdida en ${nombres}. Sube primero su tarifa en Repartidores › Tarifas (${es}) y vuelve a cambiar el costo.`,
+    en: `With that cost, “Cash out now” would lose money in ${nombres}. Raise its rate first in Drivers › Rates (${en}) and change the cost again.` };
 }
 
