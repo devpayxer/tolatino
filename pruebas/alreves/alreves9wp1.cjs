@@ -1,10 +1,11 @@
 // Prueba al revés de maquetas9wSoloPruebas (9w-p1: las pantallas compuestas de 9w, /diseno-9w, solo en pruebas, con datos de ejemplo y funciones puras). Se inyecta cada
-// defecto, el guardián debe fallar con SU mensaje; se restaura.
+// defecto, el guardián debe fallar con SU mensaje; se restaura. 10 dic: también /diseno-puerta (las 44 pantallas de la Puerta, DECISIONES BK).
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const PG = 'apps/web/app/diseno-9w/page.tsx', AB = 'apps/web/app/repartidor/alta-bloques.ts', EB = 'apps/web/app/panel/envios-bloques.ts', RC = 'apps/web/app/_llamada/RepartidorContacto.tsx';
 const M = 'maquetas9wSoloPruebas';
+const PP = 'apps/web/app/diseno-puerta/page.tsx', PM = 'apps/web/app/diseno-puerta/Maqueta.tsx', PA = 'apps/web/app/diseno-puerta/pantallas-panel.tsx', PT = 'apps/web/app/panel/PuertaPestanas.tsx';
 const casos = [
   [PG, 'if (ENTORNO === "produccion") notFound();', '', 'la maqueta se sirve también en producción', M],
   [PG, 'if (ENTORNO === "produccion") notFound();', 'await searchParams; if (ENTORNO === "produccion") notFound();', 'la maqueta lee antes de comprobar el entorno', M],
@@ -14,6 +15,12 @@ const casos = [
   [EB, 'import type { Periodo } from "@/lib/repartidor-terminos";', 'import { proponerTerminos } from "@/lib/repartidor-terminos";', 'la pantalla de Envíos importa del servidor un valor', M],
   [RC, 'import { dosIdiomas } from "@/lib/dos-idiomas";', 'import { dosIdiomas } from "@/lib/dos-idiomas";\nimport { llamarAlRepartidor } from "./acciones";', 'el contacto con el repartidor llama a una acción', M],
   [EB, 'type Fn = () => void;', 'type Fn = () => void;\nconst x = () => fetch("/api/x");', 'la pantalla de Envíos llama al servidor', M],
+  // 10 dic · /diseno-puerta (DECISIONES BK)
+  [PP, 'if (ENTORNO === "produccion") notFound();', '', 'la maqueta de la Puerta se sirve también en producción', M],
+  [PP, 'if (ENTORNO === "produccion") notFound();', 'await searchParams; if (ENTORNO === "produccion") notFound();', 'la maqueta de la Puerta lee antes de comprobar el entorno', M],
+  [PM, 'import { dosIdiomas } from "@/lib/dos-idiomas";', 'import { dosIdiomas } from "@/lib/dos-idiomas";\nimport { monitorPuerta } from "@/lib/puerta-panel";', 'la maqueta de la Puerta lee el monitor real', M],
+  [PA, 'import type { Ctx, Pantalla } from "./tipos";', 'import type { Ctx, Pantalla } from "./tipos";\nconst x = () => fetch("/api/puerta/escanear");', 'una pantalla de la maqueta llama al servidor', M],
+  [PT, '"use client";', '"use client";\nimport { PANEL } from "@/app/diseno-puerta/pantallas-panel";', 'el panel real importa de la maqueta', M],
 ];
 let bien = 0, total = 0;
 const correr = (g) => { try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); return [false, '']; } catch (e) { const l = String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${g}]`)) || ''; return [true, l]; } };

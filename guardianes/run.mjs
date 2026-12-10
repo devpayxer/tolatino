@@ -33151,7 +33151,8 @@ const guardianes = {
   /* 9 dic (9w-p1) · maquetas9wSoloPruebas: las pantallas COMPUESTAS de 9w que esperan el OK del fundador (/diseno-9w, con datos de ejemplo) nunca existen en producción y no
      tocan datos reales. (1) La ruta /diseno-9w responde 404 en producción (ENTORNO === "produccion" → notFound()) ANTES de leer nada, y no lee la cuenta, el
      negocio ni una base que no sea el aviso y los motivos de rechazo de la plataforma. (2) Las funciones de pantalla (alta-bloques, envios-bloques, RepartidorContacto) son puras:
-     solo `import type` de lo del servidor, sin acciones ni fetch ni "use server". (3) Nada fuera de la maqueta importa de ella. Al revés: alreves9wp1. */
+     solo `import type` de lo del servidor, sin acciones ni fetch ni "use server". (3) Nada fuera de la maqueta importa de ella. 10 dic: lo mismo para /diseno-puerta (la Puerta,
+     DECISIONES BK). Al revés: alreves9wp1. */
   maquetas9wSoloPruebas() {
     const G = "maquetas9wSoloPruebas", D = "apps/web/app/diseno-9w", PG = `${D}/page.tsx`;
     if (!existsSync(PG)) return falla(G, PG, 0, "falta la ruta de la maqueta");
@@ -33172,6 +33173,24 @@ const guardianes = {
     }
     for (const f of codigo.filter((y) => /^apps\/web\/.+\.tsx?$/.test(y) && !y.startsWith(`${D}/`))) {
       sinComent(f).split("\n").forEach((x, i) => { if (/from "[^"]*diseno-9w[^"]*"/.test(x)) falla(G, f, i + 1, "algo fuera de la maqueta importa de /diseno-9w: la maqueta no es parte de la app"); });
+    }
+    // 10 dic (DECISIONES BK) · Lo mismo para /diseno-puerta, las 44 pantallas compuestas de la Puerta que aprobó el fundador: 404 en producción antes de leer nada;
+    // ningún archivo de la carpeta lee la cuenta, el negocio ni la base, llama al servidor ni importa de lib/ más que el entorno y los dos idiomas; nada fuera la importa.
+    const DP = "apps/web/app/diseno-puerta", PP = `${DP}/page.tsx`;
+    if (!existsSync(PP)) return falla(G, PP, 0, "falta la ruta de la maqueta de la Puerta");
+    const pp = sinComent(PP);
+    const jE = pp.search(/if \(ENTORNO === "produccion"\) notFound\(\);/), jL = pp.search(/await searchParams/);
+    if (jE < 0) falla(G, PP, 0, "la maqueta de la Puerta no responde 404 en producción (if (ENTORNO === \"produccion\") notFound();)");
+    else if (jL >= 0 && jL < jE) falla(G, PP, 0, "la maqueta de la Puerta lee algo antes de comprobar que no es producción");
+    for (const f of codigo.filter((y) => y.startsWith(`${DP}/`) && /\.tsx?$/.test(y))) {
+      sinComent(f).split("\n").forEach((x, i) => {
+        const m = /^import (?!type\b)[^;]*from "(@\/lib\/[^"]+)"/.exec(x);
+        if (m && !/^@\/lib\/(?:entorno|dos-idiomas)$/.test(m[1])) falla(G, f, i + 1, `la maqueta de la Puerta importa ${m[1]}: solo datos de ejemplo (el entorno y los dos idiomas)`);
+        if (/\bfetch\(|"use server"|\bdb\(\)|\bprocess\.env\b|\b(?:yo|sesionActual|usuarioActual|staff)\s*\(/.test(x)) falla(G, f, i + 1, "la maqueta de la Puerta lee una cuenta, un negocio o la base, o llama al servidor: solo datos de ejemplo");
+      });
+    }
+    for (const f of codigo.filter((y) => /^apps\/web\/.+\.tsx?$/.test(y) && !y.startsWith(`${DP}/`))) {
+      sinComent(f).split("\n").forEach((x, i) => { if (/from "[^"]*diseno-puerta[^"]*"/.test(x)) falla(G, f, i + 1, "algo fuera de la maqueta importa de /diseno-puerta: la maqueta no es parte de la app"); });
     }
   },
 
