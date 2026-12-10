@@ -510,7 +510,7 @@ export async function antecedentesDe(s: Staff, userId: string): Promise<{ id: st
     disputa: string | null; disputaCerrada: string | null; revisado: string | null; city_id: string }>(
     `select id::text, status as estado, result as resultado, ${ISO("pre_adverse_at")} as previo, ${ISO("adverse_wait_until")} as espera, ${ISO("final_adverse_at")} as final, renew_due::text as renovar,
             ${ISO("disputed_at")} as disputa, ${ISO("dispute_closed_at")} as "disputaCerrada", revised_result as revisado, city_id
-       from driver_background_checks where user_id = $1::uuid order by id desc limit 1`, [userId])).rows[0];
+       from driver_background_checks where user_id = $1::uuid order by driver_background_checks.id desc limit 1`, [userId])).rows[0];
   if (!r || (s.cities.length && !s.cities.includes(r.city_id))) return null;
   const { city_id: _c, ...x } = r;
   return x;

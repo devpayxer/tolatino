@@ -58,12 +58,23 @@ const FIN_LLAMADA = (E2: EF): Record<string, string> => ({
 });
 const RESULTADO_ANT = (E2: EF): Record<string, string> => ({ clear: E2("sin nada que revisar", "clear"), consider: E2("con algo que revisar", "something to review") });
 
+/* Las llamadas ocultas de un tramo o de un pedido, como filas (quién a quién por su papel, cuándo, cuánto duró, cuánto costó y cómo terminó). Nunca un número.
+   10 dic (W4) · La usan el detalle del envío y «Ver llamadas» de un pedido de comida o mercado (Transacciones). */
+export type LlamadaFila = { de: string; a: string; estado: string; creada: string; duracion: number | null; costoCents: number; motivo: string | null };
+export function filasLlamadas(E2: EF, en: boolean, llamadas: LlamadaFila[], clave: string, vacio: string): Bloque {
+  const P = PAPEL(E2), LL = LLAMADA(E2), FL = FIN_LLAMADA(E2);
+  return { type: "rows", k: E2("LLAMADAS", "CALLS"), items: llamadas.length ? llamadas.map((l, i): Fila => ({ key: `${clave}-${i}`, icon: "phone", t: E2(`${P[l.de] ?? l.de} a ${(P[l.a] ?? l.a).toLowerCase()}`, `${P[l.de] ?? l.de} to ${(P[l.a] ?? l.a).toLowerCase()}`),
+    s: [cuandoDlv(l.creada, en), l.duracion != null ? E2(`duró ${mins(l.duracion)}`, `lasted ${mins(l.duracion)}`) : null, l.costoCents ? money(l.costoCents) : null, l.motivo && l.estado !== "completed" ? FL[l.motivo] ?? null : null].filter(Boolean).join(" · "),
+    tag: LL[l.estado] ?? l.estado, tone: l.estado === "failed" || l.estado === "blocked" ? "danger" : "neutral", chev: false }))
+    : [{ icon: "phone", t: vacio, chev: false, compact: true }] };
+}
+
 const TRAMO = (E2: EF): Record<string, string> => ({
   scheduled: E2("PROGRAMADO", "SCHEDULED"), waiting_counterpart: E2("ESPERA A LA OTRA PERSONA", "WAITING FOR THE OTHER PERSON"), searching: E2("BUSCANDO REPARTIDOR", "LOOKING FOR A DRIVER"),
   offered: E2("OFRECIDO", "OFFERED"), accepted: E2("ACEPTADO", "ACCEPTED"), at_pickup: E2("EN LA RECOGIDA", "AT PICKUP"), picked_up: E2("RECOGIDO", "PICKED UP"), at_dropoff: E2("EN LA ENTREGA", "AT DROP-OFF"),
   delivered: E2("ENTREGADO", "DELIVERED"), returning: E2("VOLVIENDO", "RETURNING"), returned: E2("DEVUELTO", "RETURNED"), no_driver: E2("NADIE LO TOMÓ", "NO ONE TOOK IT"), cancelled: E2("CANCELADO", "CANCELLED"),
 });
-const PAPEL = (E2: EF): Record<string, string> => ({ driver: E2("Repartidor", "Driver"), requester: E2("Quien pidió", "Requester"), business: E2("Negocio", "Business"), counterpart: E2("La otra persona", "The other person"), origin: E2("Quien envía", "Sender"), admin: E2("Equipo", "Team"), system: E2("Sistema", "System") });
+const PAPEL = (E2: EF): Record<string, string> => ({ customer: E2("Cliente", "Customer"), driver: E2("Repartidor", "Driver"), requester: E2("Quien pidió", "Requester"), business: E2("Negocio", "Business"), counterpart: E2("La otra persona", "The other person"), origin: E2("Quien envía", "Sender"), admin: E2("Equipo", "Team"), system: E2("Sistema", "System") });
 const LLAMADA = (E2: EF): Record<string, string> => ({ intent: E2("PEDIDA", "REQUESTED"), expired: E2("VENCIÓ", "EXPIRED"), blocked: E2("BLOQUEADA", "BLOCKED"), pin: E2("ESPERA EL PIN", "WAITING FOR PIN"), bridging: E2("CONECTANDO", "CONNECTING"), connected: E2("EN LLAMADA", "ON CALL"), completed: E2("TERMINÓ", "COMPLETED"), missed: E2("NO CONTESTÓ", "MISSED"), failed: E2("FALLÓ", "FAILED") });
 const OFERTA = (E2: EF): Record<string, string> => ({ accepted: E2("ACEPTÓ", "ACCEPTED"), declined: E2("RECHAZÓ", "DECLINED"), expired: E2("DEJÓ VENCER", "LET IT EXPIRE"), lost: E2("LA TOMÓ OTRO", "TAKEN BY ANOTHER"), cancelled: E2("SE CANCELÓ", "CANCELLED") });
 const FASE = (E2: EF): Record<string, string> => ({ fijo: E2("equipo del negocio", "business team"), uno: E2("de uno en uno", "one by one"), tres: E2("a los más cercanos", "to the nearest"), directa: E2("directa del equipo", "direct from the team") });
@@ -220,10 +231,7 @@ export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
       s: [f.radio ? E2(`rige ${f.radio} m`, `${f.radio} m applies`) : null, f.repartidor && f.repartidor !== "—" ? f.repartidor : null, cuando(f.en)].filter(Boolean).join(" · "), tag: f.razon === "lejos" ? E2("LEJOS", "FAR") : E2("SIN UBICACIÓN", "NO LOCATION"), tone: "neutral", chev: false }))
       : [{ icon: "pin", t: E2("Ningún intento fuera del lugar en este tramo", "No attempts outside the place on this leg"), chev: false, compact: true }] });
     // Las llamadas: quién a quién (por papel), el estado, la duración y el costo. Nunca un número de teléfono.
-    B.push({ type: "rows", k: E2("LLAMADAS", "CALLS"), items: t.llamadas.length ? t.llamadas.map((l, i): Fila => ({ key: `l${t.id}-${i}`, icon: "phone", t: E2(`${P[l.de] ?? l.de} a ${(P[l.a] ?? l.a).toLowerCase()}`, `${P[l.de] ?? l.de} to ${(P[l.a] ?? l.a).toLowerCase()}`),
-      s: [cuando(l.creada), l.duracion != null ? E2(`duró ${mins(l.duracion)}`, `lasted ${mins(l.duracion)}`) : null, l.costoCents ? money(l.costoCents) : null, l.motivo && l.estado !== "completed" ? FL[l.motivo] ?? null : null].filter(Boolean).join(" · "),
-      tag: LL[l.estado] ?? l.estado, tone: l.estado === "failed" || l.estado === "blocked" ? "danger" : "neutral", chev: false }))
-      : [{ icon: "phone", t: E2("Sin llamadas en este tramo", "No calls on this leg"), chev: false, compact: true }] });
+    B.push(filasLlamadas(E2, en, t.llamadas, `l${t.id}`, E2("Sin llamadas en este tramo", "No calls on this leg")));
   }
   // 9w-12h3 · Los links del envío: quién, cuándo vence, si lo abrieron y si ya hicieron su parte. Nunca el link ni su huella. Revocar pide su motivo.
   B.push({ type: "group", k: E2("LINKS DEL ENVÍO", "DELIVERY LINKS") });

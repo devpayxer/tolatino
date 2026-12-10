@@ -17325,6 +17325,19 @@ const guardianes = {
       if (!d.includes(k)) falla(G, "pruebas/e2e/datos9d.cjs", 0, `la prueba de punta a punta de la purga no comprueba «${k}…»`);
   },
 
+  /* 10 dic (W4) · llamadasDePedidoEnElAdmin: el Super Admin ve las llamadas ocultas de un PEDIDO (masked_calls.order_id), solo lectura, sin números ni PIN. */
+  llamadasDePedidoEnElAdmin() {
+    const G = "llamadasDePedidoEnElAdmin", F = "apps/web/lib/llamada-pedidos-admin.ts", AX = "apps/web/app/admin/acciones-tx.ts", T = "apps/web/app/admin/Transacciones.tsx";
+    for (const f of [F, AX, T]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const l = readFileSync(F, "utf8"), a = readFileSync(AX, "utf8"), t = readFileSync(T, "utf8");
+    if ((l.match(/s\.puede\("tx", "ver"\)/g) || []).length < 2) falla(G, F, 0, "las dos funciones de llamadas de un pedido piden el permiso «Transacciones › ver»");
+    if ((l.match(/s\.cities/g) || []).length < 3) falla(G, F, 0, "las ciudades del rol se aplican en cada consulta (s.cities)");
+    if (/\b(insert|update|delete)\s+(into|from)?\s*masked_calls/i.test(l)) falla(G, F, 0, "solo lectura: no escribe en masked_calls");
+    if (/(caller_hash|callee_hash|pin_hash|pin_salt|\bphone\b)/i.test(l.replace(/\/\*[\s\S]*?\*\//g, ""))) falla(G, F, 0, "ni números, ni huellas, ni PIN salen de la consulta");
+    const fx = a.slice(Math.max(0, a.indexOf("export async function verLlamadasTx")), a.indexOf("export async function verLlamadasTx") + 700);
+    if (!/await staff\(\)[\s\S]*llamadasDePedido\(/.test(fx)) falla(G, AX, 0, "verLlamadasTx pasa por staff() y llama a llamadasDePedido");
+    if (!/Ver llamadas/.test(t) || !/market_order/.test(t)) falla(G, T, 0, "Transacciones ofrece «Ver llamadas» en los pedidos de comida y de mercado");
+  },
   /* 30 nov · equipoNoActuaSobreSuPersona (LAUNCH 9b «Fusión 0256: lo que queda», (1) y (6), y «Fusión 0258: lo que queda»; 0258; la DECISIÓN TOMADA de
      REVISION). La CLASE: «una regla de lo propio del equipo compara solo la misma cuenta, o no hay regla». Ningún miembro del equipo actúa sobre su propia
      persona: su cuenta, sus fusionadas en cadena y la cuenta en que terminó (cuenta_que_queda de las dos es la misma). Una cuenta del equipo no se fusiona,
@@ -17997,7 +18010,7 @@ const guardianes = {
       [ACP, ["compaInterruptor", "compaTope", "compaSimular", "compaMarcar", "compaDesmarcar", "compaNoSupo"], "interruptores y topes de toda la plataforma, el simulador del sandbox y las marcas de calidad de una respuesta (no cambian un negocio); pausar, levantar, la conversación y los números pasan por la regla"],
       [AGM, ["gamRenombrar", "gamCondicion", "gamRegla", "gamTope", "gamExcluir", "gamCerrarMes", "usrAjustarPuntos", "usrPisoRango", "gamMonedaRegla", "usrAjustarMonedas"], "reglas de puntos y rangos o lo de una persona (su persona: equipoNoActuaSobreSuPersona)"],
       [AH, ["oficialPublicar", "oficialFijar"], "la cuenta oficial de To'Latino: no es de un negocio"],
-      [ATX, ["exportarTx", "verRutaTx", "disputaSimular", "disputaSimularResultado"], "lectura con motivo, o el simulador del sandbox (en producción las disputas llegan de la pasarela)"],
+      [ATX, ["exportarTx", "verRutaTx", "verLlamadasTx", "disputaSimular", "disputaSimularResultado"], "lectura (con motivo, o las llamadas de un pedido sin números ni PIN), o el simulador del sandbox (en producción las disputas llegan de la pasarela)"],
       [A + "acciones-soporte.ts", ["sopMacroGuardar", "sopMacroEstado"], "las macros de Soporte: textos de todo el equipo, no de un caso ni de un negocio (cada caso pasa por abrirAjeno o resolverYDevolver)"],
       [AEV, ["evtBoleto", "liqCsv", "evtFormato", "evtFormatoCategoria", "evtGenero", "evtCasoSenal"], "el boleto es de quien lo compró (reenviar, reemitir o anular no mueve dinero), un CSV, el catálogo de formatos y géneros, o abrir un caso de una persona"],
       [A + "acciones-crecimiento.ts", ["enlaceCrear", "enlaceRetirar", "enlaceEscaneos", "campanaCrear", "campanaContar", "campanaAprobar", "campanaRetirar", "destacadoBuscar", "destacadoEvtBuscar", "promotorNombrar", "codigoRetirar", "landingFecha"],
@@ -18005,7 +18018,7 @@ const guardianes = {
       [A + "acciones-conciliacion.ts", ["conciliarOtraVez", "alertaPreguntar"], "conciliar otra vez un día entero o preguntar a la pasarela (la misma consulta del barrido, sin elegir nada); la nota de una diferencia pasa por notaDiferencia"],
       [A + "acciones-tarifas.ts", ["tarifaGuardar", "tarifaAnular", "tarifaMalTiempo", "tarifaSimular", "prohGuardar", "pagaGuardar"], "la tarifa de una ciudad y su simulador, la lista de lo que no se manda de toda la plataforma y quién paga el viaje en una ciudad: no son de un negocio ni de una persona (el dinero: adminDineroConMotivo)"],
       [A + "acciones-repartidores.ts", ["dlvAbrir", "dlvSancionar", "dlvLevantar", "dlvPausarPagos"], "lo de una persona repartidora (su persona: equipoNoActuaSobreSuPersona; pausarPagos lo pregunta con esSuPersona); abrir una incidencia no decide nada"],
-      [A + "acciones-reparto.ts", ["papelEnlace", "papelRevisar", "antDecidir"], "los papeles y los antecedentes de una persona repartidora (su persona: equipoNoActuaSobreSuPersona; revisarDocumento y decidirAntecedentes lo preguntan con esSuPersona antes de escribir); ver el archivo es un enlace de 5 minutos atado a la sesión"],
+      [A + "acciones-reparto.ts", ["papelEnlace", "papelRevisar", "antDecidir", "antRetirar"], "los papeles y los antecedentes de una persona repartidora (su persona: equipoNoActuaSobreSuPersona; revisarDocumento, decidirAntecedentes y retirarAntecedentes lo preguntan con esSuPersona antes de escribir); ver el archivo es un enlace de 5 minutos atado a la sesión"],
       [A + "acciones-reparto.ts", ["repRevertirVarios"], "el pago de una persona repartidora: no es de un negocio (su persona: revertirVarios lo pregunta con esSuPersona antes de preguntar a Stripe)"],
       [ACO, ["colaVisibilidad", "feriadoEquipo", "quitarFeriadoEquipo"], "quién ve cada cola y los feriados del equipo: no son de un caso"],
       [ACF, ["decidirRepUsr", "reglaCambiar", "reglaParams", "terminoAgregar", "terminoApagar", "limiteCambiar", "traduccionTope"], "una persona (su persona: equipoNoActuaSobreSuPersona) o las reglas de la auto-moderación"],

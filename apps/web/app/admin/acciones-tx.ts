@@ -7,6 +7,7 @@ import { devolverOperacion } from "@/lib/cobros";
 import { db, tx } from "@/lib/db";
 import type { ResAdm } from "./acciones-colas";
 import { rutaAdmin, type RutaAdmin } from "@/lib/ruta";
+import { llamadasDePedido } from "@/lib/llamada-pedidos-admin";
 import { hoyEn } from "../../lib/fecha-local";
 import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
@@ -96,6 +97,16 @@ export async function disputaSimularResultado(pago: string, gana: boolean, nota?
   const r = await (await import("@/lib/disputas")).simularResultado(String(pago ?? "").replace(/\D/g, "") || "0", !!gana);
   if (r.ok) await tx((c) => auditar(c, { actor: s.id, action: "disputa.simular_resultado", targetKind: "payment", targetId: String(pago ?? "").replace(/\D/g, "") || "0", after: { resultado: gana ? "gana el negocio (sandbox)" : "gana el cliente (sandbox)" }, reason: notaSim(nota) })).catch(() => undefined);
   return r.ok ? { ok: true, mensaje: gana ? E2("El banco dio la razón: el dinero se queda.", "The bank ruled in our favor: the money stays.") : E2("El banco dio la razón al cliente.", "The bank ruled for the customer.") } : { ok: false, mensaje: r.msg };
+}
+
+/* 10 dic (W4) · Transacciones › pedido › «Ver llamadas»: las llamadas ocultas del pedido (repartidor y cliente), sin números. Solo lectura: «Transacciones › ver»,
+   en tus ciudades (lib/llamada-pedidos-admin.ts lo vuelve a exigir). Nada que cambiar, así que no pide motivo (como las del envío en Envíos y Mandao). */
+export async function verLlamadasTx(numero: string): Promise<ResAdm & { llamadas?: Awaited<ReturnType<typeof llamadasDePedido>> }> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("tx", "ver")) return { ok: false, mensaje: E2("Tu rol no ve transacciones.", "Your role does not view transactions.") };
+  const r = await llamadasDePedido(s, String(numero ?? ""));
+  return r ? { ok: true, llamadas: r } : { ok: false, mensaje: E2("Ese pedido no existe o no es de tus ciudades.", "That order doesn't exist or isn't in your cities.") };
 }
 
 /* 8e · Transacciones › entrega › «Ver recorrido»: la ruta del repartidor (mientras no se purgue). Permiso tx:ver, en tus ciudades, con motivo que

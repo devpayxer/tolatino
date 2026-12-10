@@ -29,6 +29,14 @@ _Pantallas: Super Admin › Repartidores › Tarifas (y el 360° de un repartido
 - **Hay Mandaos de «cada semana»:** con la lista nueva terminan en su próxima vuelta (la persona recibe el aviso y lo pide otra vez aceptando la lista nueva). Lo que ya se pidió no cambia.
 - **«Cobrar ahora» daría pérdida** (decisión BJ): no se guarda. Cada pago al momento le cuesta a To'Latino lo mismo que cuenta Costos › Connect: el cargo por pago (Configuración › Dinero, «Costo de Connect · por pago al banco», 25 ¢ de fábrica) más el porcentaje de Stripe («Costo de Connect · pago al momento», 1.5 %) con un mínimo de $0.50. El cargo fijo tiene que cubrir ese costo en el umbral (con $50: 25 ¢ + 75 ¢ = al menos $1) y el cargo después del umbral, ese costo desde el primer centavo encima (con $50: al menos 2 %). El mensaje dice el mínimo de cada uno; la base lo exige igual. Si el mínimo no cabe en la tarifa, cambia el umbral o pon «Veces al día» en 0 (sin «Cobrar ahora» no hay costo). De fábrica: $1 hasta $50 y 2 % encima. Si alguien quiere subir uno de esos costos en Configuración y alguna tarifa vigente o programada quedaría con pérdida, no se guarda: el mensaje dice qué ciudades subir primero (todas las que quedarían con pérdida) y con cuánto. Tampoco se anula una tarifa programada si al anularla vuelve a mandar otra programada para la misma hora que daría pérdida (pasa, por ejemplo, con una tarifa que subió el sistema al piso: la copia tapa a la original): el mensaje dice el mínimo; deja esa tarifa o programa antes una nueva para esa hora.
 
+## Horas pico, zonas, programar y apagar el mal tiempo (W4)
+- **Ventanas de hora pico**: en la fila «Hora pico» toca **Ventanas**: eliges los días, escribes desde y hasta en 24 h (17:00) y puedes agregar o quitar ventanas (hasta 20). Una que cruza la medianoche se guarda partida y se ve unida.
+- **Zonas con su propio extra**: en «Zona» toca **Zonas**: nombre, extra en dólares y el contorno como líneas «lat, lng» (3 puntos o más; hasta 8 zonas). No hay mapa todavía.
+- **Programar**: al revisar, «Programarla» pide fecha y hora **de la ciudad** (2026-12-20 14:30). No puede ser pasada ni a más de 90 días; la base lo juzga con su propio reloj, no con el de tu equipo. «Desde ahora» la aplica al guardar.
+- **Apagar el mal tiempo** siempre se puede, aunque la ciudad no esté abierta (prenderlo sí exige ciudad abierta).
+- **Retirar la verificación** (Confianza › Antecedentes y el 360° del repartidor): con motivo; la persona vuelve a necesitar una verificación. Nunca sobre tu propia persona.
+- **Ver llamadas** (Transacciones, pedidos de comida o mercado): quién llamó a quién (por papel), cuándo, cómo terminó, duración y costo. Nunca números ni PIN.
+
 ## Preguntas frecuentes
 - **¿Por qué no cambió una oferta que ya estaba en camino?** Porque se paga como se ofreció.
 - **¿Puedo simular sin guardar?** Sí; el simulador no cambia nada.
@@ -65,3 +73,12 @@ _Pantallas: Super Admin › Repartidores › Tarifas (y el 360° de un repartido
 ### FAQ
 - **Why did an offer already on its way not change?** It is paid as it was offered.
 - **Can I simulate without saving?** Yes; the simulator changes nothing.
+
+### Peak windows, zones, scheduling and turning bad weather off (W4)
+- **Peak windows**: tap **Windows** on the Peak row: pick days, type from/to in 24 h, add or remove windows (up to 20). A window crossing midnight is stored split and shown joined.
+- **Zones with their own extra**: tap **Zones**: name, extra in dollars and the outline as "lat, lng" lines (3 points or more; up to 8 zones). There is no map yet.
+- **Schedule**: when reviewing, "Schedule it" asks for the city's local date and time (2026-12-20 14:30). Not in the past, not beyond 90 days; the database judges it with its own clock.
+- **Turning bad weather off** is always possible, even if the city is not open (turning it on still needs an open city).
+- **Withdraw the verification** (Trust › Background checks and the driver 360): with a reason; the person needs a new check. Never on your own person.
+- **View calls** (Transactions, food or market orders): who called whom (by role), when, how it ended, duration and cost. Never numbers or PINs.
+

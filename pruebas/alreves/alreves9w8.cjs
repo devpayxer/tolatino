@@ -111,6 +111,8 @@ const casos = [
   [G1, 'control: la pantalla formatea otro campo del servidor', CB, 'v: money(g.semana.total)', 'v: money(g.hoy.total)', false],
   [G1, 'control: un comentario con asentarEntrega( en la pantalla', RP, '  const llaveCobro = useRef(nuevaLlave());', '  // asentarEntrega( y cobrarAhora( solo en las acciones\n  const llaveCobro = useRef(nuevaLlave());', false],
   [G2, 'control: otro texto del interruptor', TB, 'E2("Pedidos independientes", "Independent orders")', 'E2("Pedidos de To\'Latino", "To\'Latino orders")', false],
+  ['llamadasDePedidoEnElAdmin', 'las llamadas de un pedido sin pedir el permiso (W4)', 'apps/web/lib/llamada-pedidos-admin.ts', 'if (!s.puede("tx", "ver") || !NUM_REPARTO.test(String(numero ?? ""))) return null;', 'if (!NUM_REPARTO.test(String(numero ?? ""))) return null;', true],
+  ['llamadasDePedidoEnElAdmin', 'la consulta de las llamadas deja salir la huella del que llama (W4)', 'apps/web/lib/llamada-pedidos-admin.ts', 'm.end_reason as motivo', 'm.end_reason as motivo, m.caller_hash as huella', true],
 ];
 const correr = (G) => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }

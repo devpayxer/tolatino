@@ -2,6 +2,7 @@ import { requerir } from "@/lib/admin";
 import { pasarela } from "@/lib/pagos/pasarela";
 import { leerFiltrosTx, listaTx, POR_PAGINA_TX } from "@/lib/admin-tx";
 import { conRuta } from "@/lib/ruta";
+import { conLlamadas } from "@/lib/llamada-pedidos-admin";
 import { Transacciones } from "../Transacciones";
 
 /* ADM-TX · Transacciones: pedidos y reservaciones de 90 días de tus ciudades, con filtros en la URL. */
@@ -11,5 +12,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const r = await listaTx(s, f);
   // 8e · Qué entregas de esta página tienen ruta (solo el número; el recorrido sale con motivo, verRutaTx).
   const rutas = [...(await conRuta(r.filas.filter((x) => (x.k === "order" || x.k === "market_order") && x.mode === "delivery").map((x) => x.num)))]; // 9n · y el envío del mercado
-  return <Transacciones d={r} f={f} rutas={rutas} porPagina={POR_PAGINA_TX} exportar={s.puede("tx", "exportar")} devolver={s.puede("tx", "aprobar")} sim={pasarela.haySimulador()} />;
+  const llamadas = [...(await conLlamadas(s, r.filas.filter((x) => (x.k === "order" || x.k === "market_order") && x.mode === "delivery").map((x) => x.num)))]; // 10 dic (W4) · y las llamadas del pedido
+  return <Transacciones d={r} f={f} rutas={rutas} llamadas={llamadas} porPagina={POR_PAGINA_TX} exportar={s.puede("tx", "exportar")} devolver={s.puede("tx", "aprobar")} sim={pasarela.haySimulador()} />;
 }

@@ -7,7 +7,9 @@ import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition, type ComponentType } from "react";
 import type { EstTx, FiltrosTx, ListaTx } from "@/lib/admin-tx";
-import { devolverTx, disputaSimular, disputaSimularResultado, exportarTx, verRutaTx } from "./acciones-tx";
+import { devolverTx, disputaSimular, disputaSimularResultado, exportarTx, verLlamadasTx, verRutaTx } from "./acciones-tx";
+import type { LlamadaPedido } from "@/lib/llamada-pedidos-admin";
+import { filasLlamadas } from "./Reparto9w";
 import type { RutaAdmin } from "@/lib/ruta";
 import { mapaRuta, zoomQueCabe } from "@/lib/mapa-ruta";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
@@ -64,10 +66,23 @@ function Recorrido({ r, desk, onBack }: { r: RutaAdmin; desk: boolean; onBack: (
   return <PanelBloques bloques={bloques.filter((b): b is Bloque => !!b)} h1={desk ? 26 : 22} />;
 }
 
-export function Transacciones({ d, f, porPagina, exportar, devolver, sim, rutas = [] }: { d: ListaTx; f: FiltrosTx; porPagina: number; exportar: boolean; devolver: boolean; sim?: boolean; rutas?: string[] }) {
+/* 10 dic (W4) · Las llamadas ocultas de un pedido de comida o mercado (repartidor y cliente): las mismas filas que el detalle del envío. Solo lectura, sin números. */
+function LlamadasPedido({ x, desk, onBack }: { x: { numero: string; negocio: string; ciudad: string; llamadas: LlamadaPedido[] }; desk: boolean; onBack: () => void }) {
+  const { E2 } = useE2(), en = E2("", "x") === "x";
+  const total = x.llamadas.reduce((a, l) => a + l.costoCents, 0);
+  return <PanelBloques h1={desk ? 26 : 22} bloques={[
+    { type: "head", eye: `${E2("TRANSACCIONES", "TRANSACTIONS")} · ${x.negocio.toUpperCase()}`, t: E2(`Llamadas · pedido ${numVisible(x.numero)}`, `Calls · order ${numVisible(x.numero)}`), onBack, h1: desk ? 26 : 22,
+      s: E2("Las llamadas entre el repartidor y el cliente pasan por un número de To’Latino: aquí solo se ve quién llamó a quién, cuánto duró y cuánto costó, nunca un teléfono.", "Calls between the driver and the customer go through a To’Latino number: here you only see who called whom, how long it lasted and what it cost, never a phone number.") },
+    ...(x.llamadas.length ? [{ type: "kv" as const, cols: 2, items: [{ k: E2("LLAMADAS", "CALLS"), v: String(x.llamadas.length) }, { k: E2("COSTO", "COST"), v: `$${(total / 100).toFixed(2)}` }] }] : []),
+    filasLlamadas(E2, en, x.llamadas, `p${x.numero}`, E2("Este pedido no tiene llamadas", "This order has no calls")),
+  ]} />;
+}
+
+export function Transacciones({ d, f, porPagina, exportar, devolver, sim, rutas = [], llamadas = [] }: { d: ListaTx; f: FiltrosTx; porPagina: number; exportar: boolean; devolver: boolean; sim?: boolean; rutas?: string[]; llamadas?: string[] }) {
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024;
   const [q, setQ] = useState(f.q), [toast, setToast] = useToast(), [pend, start] = useTransition(), [conf, setConf] = useState<Confirmar | null>(null);
   const [rec, setRec] = useState<RutaAdmin | null>(null), conRuta = new Set(rutas);
+  const [lla, setLla] = useState<{ numero: string; negocio: string; ciudad: string; llamadas: LlamadaPedido[] } | null>(null), conLlamadas = new Set(llamadas);
   const { E2 } = useE2(), en = E2("", "x") === "x", cuando = (iso: string) => cuandoL(iso, en), DSP = DISP(E2), stl = ST(E2), dup = E2("Cobro duplicado.", "Duplicate charge.");
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
   const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("pag" in p)) u.delete("pag"); router.push(`${path}${u.size ? `?${u}` : ""}`); };
@@ -79,6 +94,12 @@ export function Transacciones({ d, f, porPagina, exportar, devolver, sim, rutas 
     setToast(r.mensaje ?? E2("Descargado.", "Downloaded."));
   });
   const k = d.kpi;
+  if (lla) return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <LlamadasPedido x={lla} desk={desk} onBack={() => setLla(null)} />
+      <Toast t={toast} desk={desk} />
+    </div>
+  );
   if (rec) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <Recorrido r={rec} desk={desk} onBack={() => setRec(null)} />
@@ -157,6 +178,8 @@ export function Transacciones({ d, f, porPagina, exportar, devolver, sim, rutas 
               titulo: E2(`Ver el recorrido · pedido ${x.k === "order" ? "#" : ""}${x.num}`, `See the route · order ${x.k === "order" ? "#" : ""}${x.num}`), cta: E2("Ver recorrido", "See route"), sub: E2("La ubicación del repartidor es privada. Escribe por qué la necesitas: queda en la auditoría con tu nombre antes de abrirla.", "The driver’s location is private. Write why you need it: it goes into the audit log with your name before it opens."),
               plantillas: [E2("Disputa de entrega: el cliente dice que no llegó.", "Delivery dispute: the customer says it didn’t arrive."), E2("Reclamo del negocio sobre el tiempo de entrega.", "Business complaint about delivery time."), E2("Revisión de seguridad por un incidente reportado.", "Safety review of a reported incident.")],
               nota: "interna", hacer: async (m) => { const r = await verRutaTx(x.num, m); if (r.ok && r.ruta) setRec(r.ruta); return r; } }) }] : []),
+            // 10 dic (W4) · Las llamadas del pedido (el espejo de lo que ve el repartidor y el cliente): solo lectura, sin números.
+            ...((x.k === "order" || x.k === "market_order") && conLlamadas.has(x.num) ? [{ label: E2("Ver llamadas", "See calls"), variant: "secondary", onClick: async () => { const r = await verLlamadasTx(x.num); if (r.ok && r.llamadas) setLla(r.llamadas); else setToast(r.mensaje ?? E2("No se pudo.", "Couldn’t do it.")); } }] : []),
             ...(devolver && !x.suya && DEVUELVE.has(x.k) && !x.suyoNeg && (PERIODOS.has(x.k) ? x.cob > 0 : x.pago === "captured" || x.pago === "partially_refunded") ? [{ label: E2("Devolver", "Refund"), variant: "secondary", onClick: () => { const clave = uuid(); const resto = PERIODOS.has(x.k) ? x.cob : (x.k === "appointment" || x.k === "party" || x.k === "night" || x.k === "enrollment" || x.k === "private_event" ? x.dep : x.total) - x.devuelto; setConf({
               titulo: x.k === "plan" ? E2(`Devolver · plan ${x.num}`, `Refund · plan ${x.num}`) : x.k === "rental" ? E2(`Devolver · renta ${x.num}`, `Refund · rental ${x.num}`) : x.k === "private_event" ? E2(`Devolver depósito · evento privado ${x.num}`, `Refund deposit · private event ${x.num}`) : x.k === "enrollment" ? E2(`Devolver matrícula · inscripción ${x.num}`, `Refund registration fee · enrollment ${x.num}`) : x.k === "night" ? E2(`Devolver depósito · noche ${x.num}`, `Refund deposit · night ${x.num}`) : x.k === "party" ? E2(`Devolver depósito · fiesta ${x.num}`, `Refund deposit · party ${x.num}`) : x.k === "appointment" ? E2(`Devolver depósito · cita ${x.num}`, `Refund deposit · booking ${x.num}`) : x.k === "trip" ? E2(`Devolver dinero · viaje ${x.num}`, `Refund money · trip ${x.num}`) : E2(`Devolver dinero · pedido #${x.num}`, `Refund money · order #${x.num}`), cta: E2("Devolver", "Refund"), peligro: true, sub: E2(`Hasta ${money(resto)}. Vuelve a la tarjeta del cliente en 3 a 5 días hábiles; la comisión baja en proporción. Si hubo varios cobros, se reparte entre ellos. El motivo queda en la auditoría.`, `Up to ${money(resto)}. It goes back to the customer’s card in 3 to 5 business days; the commission drops proportionally. If there were several charges, it is split among them. The reason stays in the audit log.`),
               valor: { k: E2("MONTO EN DÓLARES", "AMOUNT IN DOLLARS"), ini: (resto / 100).toFixed(2), max: 8 }, plantillas: PERIODOS.has(x.k) ? [E2("Cobro de un período que no se dio.", "Charge for a period that didn’t happen."), E2("El negocio no cumplió el servicio.", "The business didn’t provide the service."), dup] : x.k === "private_event" ? [E2("El restaurante no cumplió lo acordado.", "The restaurant didn’t deliver what was agreed."), E2("El restaurante canceló el evento.", "The restaurant cancelled the event."), dup] : x.k === "enrollment" ? [E2("El grupo no abrió.", "The group didn’t open."), E2("No entregaron el certificado prometido.", "They didn’t deliver the promised certificate."), dup] : x.k === "night" ? [E2("El local no respetó la mesa.", "The venue didn’t honor the table."), E2("El local canceló la noche.", "The venue cancelled the night."), dup] : x.k === "trip" ? [E2("El negocio no salió.", "The business didn’t depart."), E2("El viaje no fue como se acordó.", "The trip wasn’t as agreed."), dup] : x.k === "party" ? [E2("El negocio canceló la fiesta.", "The business cancelled the party."), E2("No se cumplió el acuerdo.", "The agreement wasn’t kept."), dup] : x.k === "appointment" ? [E2("El negocio canceló la cita.", "The business cancelled the booking."), E2("No se devolvió el depósito a tiempo.", "The deposit wasn’t returned in time."), dup] : [E2("Falta un plato del pedido.", "An item is missing from the order."), E2("El pedido llegó mal.", "The order arrived wrong."), E2("El negocio no entregó el pedido.", "The business didn’t deliver the order."), dup],
