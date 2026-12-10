@@ -53,7 +53,7 @@ export function EventosAdmin({ f, filas, total, cab, siguiente, sla, orgs, puede
     ] },
     { type: "tabs", items: [{ l: E2("Eventos", "Events"), n: String(total || ""), on: f.tab === "list", onClick: () => ir({ tab: null, q: null }) }, { l: E2("Buscar boleto", "Find ticket"), on: f.tab === "bol", onClick: () => ir({ tab: "bol", f: null, q: null }) },
       // 6g · Modo puerta (solo lectura, para disputas de «me cobraron y no entré»).
-      { l: E2("Modo puerta", "Door mode"), on: false, onClick: () => router.push("/admin/eventos/puerta") }, { l: E2("Organizadores", "Organizers"), on: f.tab === "org", onClick: () => ir({ tab: "org", f: null, q: null }) },
+      { l: E2("Modo puerta", "Door mode"), on: false, onClick: () => router.push("/admin/eventos/puerta") }, { l: E2("Incidencias de puerta", "Door incidents"), on: false, onClick: () => router.push("/admin/eventos/puerta/incidencias") }, { l: E2("Organizadores", "Organizers"), on: f.tab === "org", onClick: () => ir({ tab: "org", f: null, q: null }) },
       // 6e · Liquidaciones de eventos (Finanzas): lo que se le paga a cada organizador por fecha.
       ...(liq ? [{ l: E2("Liquidaciones", "Payouts"), on: false, onClick: () => router.push("/admin/eventos/liquidaciones") }] : []),
       // 6j · Catálogo de formatos y géneros (hueco #8).
