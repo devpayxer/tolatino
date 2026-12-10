@@ -8,11 +8,13 @@
 import { BottomNav, PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { diaCorto, hora } from "@/lib/evt-comun";
-import { hora12, INCIDENCIAS, lineaUltimo, MOTIVOS_MANUAL, QUE_HACER, RESULTADO, textoIncidencia, type FilaPuerta, type Resumen } from "@/lib/puerta-comun";
-import type { aforo as Aforo, cierre as Cierre, CtxPuerta, equipo as Equipo, incidencias as Incid, mesas as Mesas, ultimos as Ultimos } from "@/lib/puerta";
+import { diaCorto } from "@/lib/evt-comun";
+import { INCIDENCIAS, lineaUltimo, MOTIVOS_MANUAL, QUE_HACER, RESULTADO, textoIncidencia, type FilaPuerta, type Resumen } from "@/lib/puerta-comun";
+import type { aforo as Aforo, cierre as Cierre, CtxPuerta, equipo as Equipo, incidencias as Incid, ultimos as Ultimos } from "@/lib/puerta";
+import type { cierreApp as CierreApp, MesasApp } from "@/lib/puerta-app";
 import type { FilaListaPuerta } from "@/lib/noche-reservas";
-import { puertaBuscar, puertaCerrar, puertaIncidencia, puertaMesa, puertaNoche } from "./acciones";
+import { puertaBuscar, puertaCerrar, puertaDeshacerLlegada, puertaEntregar, puertaIncidencia, puertaLlegadaMesa, puertaMesa, puertaNoche } from "./acciones";
+import { bloquesMesas, MOTIVOS_DESHACER } from "./Mesas";
 import { Escanear, mandar, mandarOLocal } from "./Escanear";
 import { Cabeza, Hoja, kpiOscuro } from "./Marco";
 import { avisoSinSenal, EstadoPuerta } from "./sin-conexion/Estado";
@@ -35,14 +37,20 @@ export function PuertaCerrada({ es, sesion }: { es: boolean; sesion?: string }) 
     <div style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
       <Cabeza eye="TO’LATINO PUERTA" t={E2("Ya no tienes acceso a esta puerta", "You no longer have access to this door")}
         s={E2("La puerta se cerró, ya pasó la hora del evento o el negocio te quitó de sus porteros. Si es un error, habla con el negocio.", "The door was closed, the event time is over, or the business removed you from its door staff. If this is a mistake, talk to the business.")} />
-      <Hoja><PanelBloques bloques={[{ type: "acts", items: [{ l: E2("Volver a tus puertas", "Back to your doors"), v: "primary", icon: "key", onClick: () => router.push("/puerta") }] }]} /></Hoja>
+      <Hoja><PanelBloques bloques={[
+        // 35 · Sesión quitada: la lista de este teléfono ya se borró (soltarSesion); lo que ya había subido sigue contando.
+        { type: "note", tone: "danger", icon: "lock", t: E2("Se borró la lista de este teléfono. Los escaneos que ya habían subido siguen contando.", "The list was wiped from this phone. Scans that had already uploaded still count.") },
+        { type: "acts", items: [{ l: E2("Volver a tus puertas", "Back to your doors"), v: "primary", icon: "key", onClick: () => router.push("/puerta") }] },
+        { type: "rows", k: E2("AYUDA", "HELP"), items: [{ key: "a", icon: "help", t: E2("Cómo funciona la puerta", "How the door works"), s: E2("Escanear, sin señal y qué hacer en cada caso.", "Scanning, offline and what to do in each case."), chev: true, onClick: () => router.push("/ayuda?t=puerta") }] },
+      ]} /></Hoja>
     </div>);
 }
 
-export function Puerta({ es, t, f, ctx, r0, lista, aforo, mesas, incid, equipo, cierre, noche, ultimos }: {
+export function Puerta({ es, t, f, ctx, r0, lista, conteos, mas, aforo, mesas, incid, equipo, cierre, mia, noche, ultimos }: {
   es: boolean; t: Tab; f: string; ctx: Ctx; r0: Resumen;
-  lista?: { filas: FilaPuerta[]; siguiente: string | null }; aforo?: Awaited<ReturnType<typeof Aforo>>; mesas?: Awaited<ReturnType<typeof Mesas>>; incid?: Awaited<ReturnType<typeof Incid>>;
-  equipo?: Awaited<ReturnType<typeof Equipo>>; cierre?: Awaited<ReturnType<typeof Cierre>>; noche?: FilaListaPuerta[]; ultimos?: Awaited<ReturnType<typeof Ultimos>>;
+  lista?: { filas: FilaPuerta[]; siguiente: string | null }; conteos?: { conMesa: number; cortesias: number }; mas?: { incidAbiertas: number; equipoActivo: number };
+  aforo?: Awaited<ReturnType<typeof Aforo>>; mesas?: MesasApp; incid?: Awaited<ReturnType<typeof Incid>>;
+  equipo?: Awaited<ReturnType<typeof Equipo>>; cierre?: Awaited<ReturnType<typeof Cierre>>; mia?: Awaited<ReturnType<typeof CierreApp>>; noche?: FilaListaPuerta[]; ultimos?: Awaited<ReturnType<typeof Ultimos>>;
 }) {
   const E2 = useCallback((a: string, b: string) => dosIdiomas(es, a, b), [es]), bi = (x: Bi) => (es ? x.es : x.en || x.es);
   const router = useRouter(), [pend, start] = useTransition();
@@ -50,6 +58,11 @@ export function Puerta({ es, t, f, ctx, r0, lista, aforo, mesas, incid, equipo, 
   const [q, setQ] = useState(""), [res, setRes] = useState<FilaPuerta[] | null>(null), [manual, setManual] = useState<{ x: FilaPuerta; motivo: string; n: number } | null>(null);
   const [nq, setNq] = useState(""), [nFilas, setNFilas] = useState<FilaListaPuerta[] | null>(null);
   const [inc, setInc] = useState({ k: "", nota: "", code: "" }), [grupo, setGrupo] = useState<string | null>(null);
+  // Mesas: lo que llegó del servidor, al día con cada marca (las entregas suben y bajan sin recargar la pantalla).
+  const [mz, setMz] = useState<MesasApp | null>(mesas ?? null), [fm, setFm] = useState("todas"), [des, setDes] = useState<{ id: string; motivo: string } | null>(null), [hh, setHh] = useState("");
+  useEffect(() => setMz(mesas ?? null), [mesas]);
+  // La hora de la ciudad (la de Hazleton, no la del teléfono) para las cabeceras de Aforo y Cierre; se pone al montar (el servidor no sabe la hora del cliente).
+  useEffect(() => { const x = () => { try { setHh(new Date().toLocaleTimeString("en-US", { timeZone: ctx.tz, hour: "numeric", minute: "2-digit" })); } catch { setHh(""); } }; x(); const i = setInterval(x, 30000); return () => clearInterval(i); }, [ctx.tz]);
   const base = `/puerta/s/${ctx.sesion}`, ir = (x: string) => router.push(base + x);
   useEffect(() => setR(r0), [r0]);
   // 8e · «Fijar la Puerta en esta pantalla» (kiosco sin MDM): en la app de Android, la fijación de pantalla del sistema (la persona confirma aquí y
@@ -138,7 +151,7 @@ export function Puerta({ es, t, f, ctx, r0, lista, aforo, mesas, incid, equipo, 
   const filaDe = (x: FilaPuerta): Fila => {
     const quedan = x.de - x.entraron, vivo = ["valid", "used", "going", "attended", "expired"].includes(x.estado), [a, b, tone] = quedan <= 0 && vivo ? ["ADENTRO", "INSIDE", "signal"] : ST[x.estado] ?? ["", "", "neutral"];
     return { key: `${x.kind}${x.id}`, icon: x.kind === "rsvp" ? "users" : x.mesa ? "drink" : "ticket", t: x.nombre, compact: true, chev: false, dim: !vivo,
-      s: [x.tipo, x.code, x.de > 1 ? E2(`entraron ${x.entraron} de ${x.de}`, `${x.entraron} of ${x.de} in`) : null].filter(Boolean).join(" · "), tag: es ? a : b, tone,
+      s: [x.numero ? E2(`${x.tipo} · Mesa ${x.numero}`, `${x.tipo} · Table ${x.numero}`) : x.tipo, x.code, x.de > 1 ? E2(`entraron ${x.entraron} de ${x.de}`, `${x.entraron} of ${x.de} in`) : null].filter(Boolean).join(" · "), tag: es ? a : b, tone,
       acts: vivo && quedan > 0 ? (x.kind === "rsvp"
         ? [{ l: E2("Llegó 1", "1 arrived"), v: "primary", icon: "check", onClick: () => entrar(x, 1) }, ...(quedan > 1 ? [{ l: E2(`Llegaron ${quedan}`, `${quedan} arrived`), v: "secondary", onClick: () => entrar(x, quedan) }] : [])]
         : [{ l: E2("Dejar entrar", "Let in"), v: "primary", icon: "check", onClick: () => setManual({ x, motivo: "", n: quedan }) }]) : undefined };
@@ -160,8 +173,6 @@ export function Puerta({ es, t, f, ctx, r0, lista, aforo, mesas, incid, equipo, 
   const B: Bloque[] = [...avisoSinSenal(sc, es, ahora)];
   if (err) B.push({ type: "note", tone: "danger", icon: "warning", t: err });
   if (toast) B.push({ type: "note", tone: "ok", icon: "check", t: toast });
-  if (r.lleno) B.push({ type: "note", tone: "danger", icon: "users", t: E2(`Llegaste al aforo de hoy (${r.aforo}). Deja entrar solo a medida que salgan.`, `You reached today’s capacity (${r.aforo}). Only let people in as others leave.`) });
-  else if (r.alerta) B.push({ type: "note", tone: "warn", icon: "users", t: E2(`Adentro ${r.pct} % del aforo (${r.adentro} de ${r.aforo}).`, `${r.pct}% of capacity inside (${r.adentro} of ${r.aforo}).`) });
   if (manual) B.push(...manualB(manual));
   else if (t === "escanear") {
     if (ctx.edad > 0) B.push({ type: "note", tone: "ink", icon: "shield", t: `${ctx.pideId ? E2(`Pide ID: ${ctx.edad}+.`, `Check ID: ${ctx.edad}+.`) : E2(`Evento ${ctx.edad}+.`, `${ctx.edad}+ event.`)} ${ctx.reentrada ? E2("Pueden salir y volver a entrar.", "Re-entry allowed.") : E2("Sin reentrada.", "No re-entry.")}` });
@@ -171,10 +182,15 @@ export function Puerta({ es, t, f, ctx, r0, lista, aforo, mesas, incid, equipo, 
   } else if (t === "buscar") {
     B.push({ type: "search", val: q, ph: E2("Nombre, código, orden B- o últimos 4 del teléfono", "Name, code, B- order or last 4 of the phone"), onChange: (v: string) => setQ(v), onClear: () => setQ("") });
     if (res === null) B.push({ type: "note", tone: "info", icon: "search", t: E2("Para quien no trae el QR: búscalo por nombre o por los últimos 4 números del código o del teléfono. Las cortesías salen por el nombre que puso el organizador.", "For anyone without the QR: search by name or by the last 4 digits of the code or phone. Comps show under the name the organizer gave.") });
-    else B.push(res.length ? { type: "rows", k: E2(`ENCONTRADOS · ${res.length}`, `FOUND · ${res.length}`), items: res.map(filaDe) } : { type: "empty", icon: "search", t: E2("No hay nadie con eso", "Nobody matches"), s: E2("Revisa cómo se escribe o busca por los últimos 4 números.", "Check the spelling or search by the last 4 digits.") });
+    else {
+      B.push(res.length ? { type: "rows", k: E2(`ENCONTRADOS · ${res.length}`, `FOUND · ${res.length}`), items: res.map(filaDe) } : { type: "empty", icon: "search", t: E2("No hay nadie con eso", "Nobody matches"), s: E2("Revisa cómo se escribe o busca por los últimos 4 números.", "Check the spelling or search by the last 4 digits.") });
+      if (res.length) B.push({ type: "note", tone: "info", icon: "search", t: E2("Las cortesías salen por el nombre que puso el organizador. Cada búsqueda queda anotada.", "Comps show under the name the organizer gave. Every search is logged.") });
+    }
   } else if (t === "lista" && lista) {
+    // Los números de cada filtro: personas esperadas, las que faltan, las que están adentro, con mesa y cortesías (la cabecera ya trae las tres primeras).
+    const N: Record<string, number | undefined> = { todos: r.esperados, faltan: r.faltan, adentro: r.adentro, mesa: conteos?.conMesa, cortesias: conteos?.cortesias };
     const F = [["todos", "Todos", "All"], ["faltan", "Faltan", "Missing"], ["adentro", "Adentro", "Inside"], ...(ctx.mesas ? [["mesa", "Con mesa", "With table"]] : []), ["cortesias", "Cortesías", "Comps"], ...(ctx.entry === "rsvp" ? [["rsvp", "RSVP", "RSVP"]] : [])];
-    B.push({ type: "chips", items: [...F.map(([k, a, b]) => ({ l: es ? a! : b!, v: f === k ? "selected" : "filter", onClick: () => ir(`?t=lista&f=${k}`) })), ...(ctx.noche ? [{ l: E2("Lista de la noche", "Tonight’s list"), v: "filter", onClick: () => ir("?t=noche") }] : [])] });
+    B.push({ type: "chips", items: [...F.map(([k, a, b]) => ({ l: `${es ? a! : b!}${N[k!] != null ? ` · ${N[k!]}` : ""}`, v: f === k ? "selected" : "filter", onClick: () => ir(`?t=lista&f=${k}`) })), ...(ctx.noche ? [{ l: E2("Lista de la noche", "Tonight’s list"), v: "filter", onClick: () => ir("?t=noche") }] : [])] });
     B.push(lista.filas.length ? { type: "rows", k: E2("LISTA", "LIST"), items: lista.filas.map(filaDe) } : { type: "empty", icon: "users", t: E2("Nadie en esta lista", "Nobody on this list"), s: E2("Cambia el filtro o espera a que lleguen.", "Change the filter or wait for people to arrive.") });
     if (lista.siguiente) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => ir(`?t=lista&f=${f}&c=${encodeURIComponent(lista.siguiente!)}`) }] });
   } else if (t === "noche") {
@@ -188,21 +204,34 @@ export function Puerta({ es, t, f, ctx, r0, lista, aforo, mesas, incid, equipo, 
         acts: quedan > 0 ? [{ l: E2("Entró 1", "1 in"), v: "primary", icon: "check", onClick: () => noch(x.numero, 1) }, ...(quedan > 1 ? [{ l: E2(`Entraron ${quedan}`, `${quedan} in`), v: "secondary", onClick: () => noch(x.numero, quedan) }] : [])] : undefined };
     }) } : { type: "empty", icon: "users", t: E2("Nadie en la lista de esta noche", "Nobody on tonight’s list"), s: E2("Las listas y mesas de Noche de esta noche salen aquí.", "Tonight’s Night lists and tables show here.") });
   } else if (t === "aforo" && aforo) {
+    // 28 · Aforo (en Más): adentro, entraron, salieron, entradas por hora, por puerta y por tipo; el aviso ámbar al 90 % y el rojo al llegar.
     const A = aforo, max = Math.max(1, ...A.horas.map((h) => h.n));
-    B.push({ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [{ k: E2("ADENTRO", "INSIDE"), v: String(A.r.adentro), bg: "var(--tl-ink)", fg: "var(--tl-white)" }, { k: E2("AFORO", "CAPACITY"), v: A.r.aforo ? String(A.r.aforo) : "—", s: A.r.aforo ? `${A.r.pct} %` : E2("sin límite", "no limit") },
-      { k: E2("ENTRARON", "CAME IN"), v: String(A.r.entraron), s: E2(`de ${A.r.esperados}`, `of ${A.r.esperados}`) }] });
-    if (A.tipos.length) B.push({ type: "rows", k: E2("POR TIPO", "BY TYPE"), items: A.tipos.map((x, i): Fila => ({ key: `t${i}`, icon: "ticket", t: x.tipo, r: `${x.entraron} / ${x.de}`, compact: true, chev: false })) });
+    B.push({ type: "head", eye: hh, t: E2("Aforo", "Capacity"), onBack: () => ir("?t=mas") });
+    if (A.r.lleno) B.push({ type: "note", tone: "danger", icon: "users", t: E2(`Llegaste al aforo de hoy (${A.r.aforo}). Deja entrar solo a medida que salgan.`, `You reached today’s capacity (${A.r.aforo}). Only let people in as others leave.`) });
+    else if (A.r.alerta) B.push({ type: "note", tone: "warn", icon: "users", t: E2(`Adentro ${A.r.pct} % del aforo (${A.r.adentro} de ${A.r.aforo}). Al llegar a ${A.r.aforo} la puerta deja de marcar entradas.`, `${A.r.pct}% of capacity inside (${A.r.adentro} of ${A.r.aforo}). At ${A.r.aforo} the door stops marking entries.`) });
+    B.push({ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [{ k: E2("ADENTRO", "INSIDE"), v: String(A.r.adentro), s: A.r.aforo ? `${A.r.pct} %` : E2("sin límite", "no limit"), bg: "var(--tl-ink)", fg: "var(--tl-white)" },
+      { k: E2("ENTRARON", "CAME IN"), v: String(A.r.entraron), s: E2(`de ${A.r.esperados}`, `of ${A.r.esperados}`) }, { k: E2("SALIERON", "LEFT"), v: String(Math.max(0, A.r.entraron - A.r.adentro)) }] });
+    if (A.horas.length) {
+      const tope = A.horas.reduce((m, h) => (h.n > m.n ? h : m), A.horas[0]!);
+      B.push({ type: "chart", k: E2("ENTRADAS POR HORA", "ENTRIES BY HOUR"), v: String(A.r.entraron), bars: A.horas.map((h, i) => ({ h: `${Math.max(6, Math.round((h.n * 100) / max))}%`, l: h.h.replace(/:00 /, " "), on: i === A.horas.length - 1 })),
+        s: E2(`La hora más fuerte: ${tope.h.replace(/:00 /, " ")} (${tope.n}).`, `Busiest hour: ${tope.h.replace(/:00 /, " ")} (${tope.n}).`) });
+    }
     B.push(A.puertas.length ? { type: "rows", k: E2("POR PUERTA", "BY DOOR"), items: A.puertas.map((x, i): Fila => ({ key: `p${i}`, icon: "key", t: x.puerta, s: E2(`adentro ${x.adentro}${x.cap ? ` de ${x.cap}` : ""} · rechazados ${x.rechazados}`, `inside ${x.adentro}${x.cap ? ` of ${x.cap}` : ""} · rejected ${x.rechazados}`), r: String(x.entraron), compact: true, chev: false,
-      tag: x.cap && x.adentro >= x.cap ? E2("LLENA", "FULL") : undefined, tone: "danger" })) } : { type: "note", tone: "info", icon: "key", t: E2("Todavía nadie entró.", "Nobody has come in yet.") });
-    if (A.horas.length) B.push({ type: "chart", k: E2("ENTRADAS POR HORA", "ENTRIES BY HOUR"), v: String(A.r.entraron), bars: A.horas.map((h, i) => ({ h: `${Math.max(6, Math.round((h.n * 100) / max))}%`, l: h.h.replace(/:00 /, " "), on: i === A.horas.length - 1 })) });
+      ...(x.cap && x.adentro >= x.cap ? { tag: E2("LLENA", "FULL"), tone: "danger" } : x.cap && x.adentro * 10 >= x.cap * 9 ? { tag: E2("CASI LLENA", "ALMOST FULL"), tone: "pro" } : {}) })) } : { type: "note", tone: "info", icon: "key", t: E2("Todavía nadie entró.", "Nobody has come in yet.") });
+    if (A.tipos.length) B.push({ type: "rows", k: E2("POR TIPO", "BY TYPE"), items: A.tipos.map((x, i): Fila => ({ key: `t${i}`, icon: "ticket", t: x.tipo, r: `${x.entraron} / ${x.de}`, compact: true, chev: false })) });
   } else if (t === "mas") {
+    // 31 · Más: lo que no es de todos los minutos (la barra trae Escanear, Buscar, Lista y Mesas; el aforo vive en la cabecera y aquí su detalle).
     B.push({ type: "rows", items: [
-      ...(ctx.mesas ? [{ key: "mesas", icon: "drink", t: E2("Mesas", "Tables"), s: E2("TIENE MESA · ¿CUÁL LE DAS?", "HAS A TABLE · WHICH ONE?"), chev: true, onClick: () => ir("?t=mesas") } as Fila] : []),
-      ...(ctx.noche ? [{ key: "noche", icon: "users", t: E2("Lista de la noche", "Tonight’s list"), s: E2("Listas y mesas de Noche", "Night lists and tables"), chev: true, onClick: () => ir("?t=noche") } as Fila] : []),
-      { key: "incid", icon: "warning", t: E2("Incidencias", "Incidents"), s: E2("Duplicado, edad, seguridad, pide devolución", "Duplicate, age, security, refund request"), chev: true, onClick: () => ir("?t=incid") },
-      { key: "equipo", icon: "users", t: E2("Equipo", "Team"), s: E2("Quién está en cada puerta", "Who is at each door"), chev: true, onClick: () => ir("?t=equipo") },
+      { key: "aforo", icon: "building", t: E2("Aforo", "Capacity"), s: r.aforo ? E2(`Adentro ${r.adentro} de ${r.aforo} · por puerta y por hora`, `${r.adentro} of ${r.aforo} inside · by door and by hour`) : E2(`Adentro ${r.adentro} · por puerta y por hora`, `${r.adentro} inside · by door and by hour`), chev: true, onClick: () => ir("?t=aforo") },
+      { key: "incid", icon: "warning", t: E2("Incidencias", "Incidents"), s: E2("Duplicado, edad, seguridad, pide devolución", "Duplicate, age, security, refund request"), ...(mas?.incidAbiertas ? { r: String(mas.incidAbiertas) } : {}), chev: true, onClick: () => ir("?t=incid") },
+      { key: "equipo", icon: "users", t: E2("Equipo", "Team"), s: E2("Quién está en cada puerta", "Who is at each door"), ...(mas ? { r: String(mas.equipoActivo) } : {}), chev: true, onClick: () => ir("?t=equipo") },
       { key: "cierre", icon: "check", t: E2("Cierre de la noche", "Close the night"), s: E2("Resumen y cerrar tu puerta", "Summary and close your door"), chev: true, onClick: () => ir("?t=cierre") },
+      ...(ctx.noche ? [{ key: "noche", icon: "users", t: E2("Lista de la noche", "Tonight’s list"), s: E2("Listas y mesas de Noche", "Night lists and tables"), chev: true, onClick: () => ir("?t=noche") } as Fila] : []),
       { key: "cambiar", icon: "key", t: E2("Cambiar de puerta", "Change door"), s: E2("Volver a tus puertas", "Back to your doors"), chev: true, onClick: () => router.push("/puerta") },
+      ...(fij ? [] : [(fijada
+      ? { key: "soltar", icon: "lock", t: E2("Soltar la pantalla", "Unpin the screen"), s: E2("La Puerta está fijada en esta pantalla", "The Door is pinned to this screen"), chev: true, onClick: () => { void soltarPantalla().then(() => { setFijada(false); setToast(E2("Pantalla suelta.", "Screen unpinned.")); }); } }
+      : { key: "fijar", icon: "lock", t: E2("Fijar la Puerta en esta pantalla", "Pin the Door to this screen"), s: donde === "android_app" ? E2("Nadie sale a otra app mientras escaneas", "Nobody leaves to another app while you scan") : donde === "ios" ? E2("Con Acceso guiado del iPhone", "With iPhone Guided Access") : E2("Cómo hacerlo con tu teléfono", "How to do it with your phone"),
+          chev: true, onClick: () => setFij(donde === "android_app" ? "pregunta" : "ayuda") }) as Fila]),
       // 8i · Mi cuenta (Borrar mi cuenta incluido) también desde la puerta abierta.
       { key: "cuenta", icon: "shield", t: E2("Mi cuenta y ajustes", "My account and settings"), s: E2("Tu teléfono, idioma, privacidad y borrar tu cuenta.", "Your phone, language, privacy and deleting your account."), chev: true, onClick: () => router.push("/cuenta/ajustes") },
     ] });
@@ -223,20 +252,19 @@ export function Puerta({ es, t, f, ctx, r0, lista, aforo, mesas, incid, equipo, 
       ]).map(([a, b], i): Fila => ({ key: `fj${i}`, icon: "check", t: a!, s: b, chev: false, compact: true })) });
       B.push({ type: "note", tone: "ink", icon: "info", t: donde === "ios" ? E2("Un iPhone no deja que una app se fije sola: Acceso guiado es la forma que trae el teléfono.", "An iPhone does not let an app pin itself: Guided Access is the way the phone offers.") : E2("Con la app To’Latino Puerta de Android, la Puerta se fija sola con un toque.", "With the To’Latino Puerta Android app, the Door pins itself with one tap.") });
       B.push({ type: "acts", items: [{ l: E2("Entendido", "Got it"), v: "secondary", onClick: () => setFij(null) }] });
-    } else B.push({ type: "rows", items: [fijada
-      ? { key: "soltar", icon: "lock", t: E2("Soltar la pantalla", "Unpin the screen"), s: E2("La Puerta está fijada en esta pantalla", "The Door is pinned to this screen"), chev: true, onClick: () => { void soltarPantalla().then(() => { setFijada(false); setToast(E2("Pantalla suelta.", "Screen unpinned.")); }); } }
-      : { key: "fijar", icon: "lock", t: E2("Fijar la Puerta en esta pantalla", "Pin the Door to this screen"), s: donde === "android_app" ? E2("Nadie sale a otra app mientras escaneas", "Nobody leaves to another app while you scan") : donde === "ios" ? E2("Con Acceso guiado del iPhone", "With iPhone Guided Access") : E2("Cómo hacerlo con tu teléfono", "How to do it with your phone"),
-          chev: true, onClick: () => setFij(donde === "android_app" ? "pregunta" : "ayuda") }] });
-  } else if (t === "mesas" && mesas) {
-    const g = grupo ? mesas.grupos.find((x) => x.id === grupo) ?? null : null, z = g ? mesas.zonas.find((x) => x.id === g.mesa) ?? null : null;
-    B.push({ type: "head", t: E2("Mesas", "Tables"), s: E2("Toca un grupo y dale su número de mesa. Dos grupos nunca tienen la misma.", "Tap a group and give it its table number. Two groups never get the same one."), onBack: () => ir("?t=mas") });
-    if (g && z) B.push({ type: "chips", k: E2(`TIENE MESA · ${z.zona.toUpperCase()}${g.numero ? ` · MESA ${g.numero}` : " · ¿CUÁL LE DAS?"}`, `HAS A TABLE · ${z.zona.toUpperCase()}${g.numero ? ` · TABLE ${g.numero}` : " · WHICH ONE?"}`),
-      help: `${E2("OCUPADAS", "TAKEN")}: ${z.ocupadas.filter((n) => n !== g.numero).join(", ") || E2("ninguna", "none")}`,
-      items: Array.from({ length: z.cantidad }, (_, i) => i + 1).map((n) => ({ l: String(n), v: g.numero === n ? "selected" : "filter",
-        onClick: () => { if (z.ocupadas.includes(n) && g.numero !== n) { setErr(E2(`La mesa ${n} ya la tiene otro grupo.`, `Table ${n} is already taken.`)); return; } run(() => puertaMesa(ctx.sesion, g.id, n), E2(`Mesa ${n}: ${g.nombre}`, `Table ${n}: ${g.nombre}`)); } })) });
-    B.push(mesas.grupos.length ? { type: "rows", k: E2("GRUPOS CON MESA", "GROUPS WITH A TABLE"), items: mesas.grupos.map((x): Fila => ({ key: x.id, icon: "drink", t: x.nombre, s: `${x.zona} · ${E2(`entraron ${x.entraron} de ${x.de}`, `${x.entraron} of ${x.de} in`)}`,
-      tag: x.numero ? E2(`MESA ${x.numero}`, `TABLE ${x.numero}`) : E2("SIN NÚMERO", "NO NUMBER"), tone: x.numero ? "signal" : "neutral", chev: true, compact: true, bd: grupo === x.id ? "1.5px solid var(--tl-ink)" : undefined, onClick: () => setGrupo(x.id) })) }
-      : { type: "empty", icon: "drink", t: E2("No hay mesas vendidas en esta fecha", "No tables sold for this date"), s: "" });
+    }
+  } else if (t === "mesas" && mz) {
+    // 29 y 30 · Mesas (bloques en Mesas.tsx): la lista de la noche y una mesa con su llegada, su número y lo entregado.
+    B.push(...bloquesMesas({ E2, es, M: mz, grupo, filtro: fm, ocupado: pend, deshacer: des, setGrupo, setFiltro: setFm, atras: () => { setGrupo(null); setDes(null); },
+      darNumero: (g, n) => {
+        const z = mz.zonas.find((x) => x.id === g.mesa);
+        if (z?.ocupadas.includes(n) && g.numero !== n) { setErr(E2(`La mesa ${n} ya la tiene otro grupo.`, `Table ${n} is already taken.`)); return; }
+        run(() => puertaMesa(ctx.sesion, g.id, n), E2(`Mesa ${n}: ${g.nombre}`, `Table ${n}: ${g.nombre}`));
+      },
+      llegada: (g) => run(() => puertaLlegadaMesa(ctx.sesion, g.id, g.numero), E2(`Llegó la mesa: ${g.nombre}`, `Table arrived: ${g.nombre}`)),
+      pedirDeshacer: (g) => setDes({ id: g.id, motivo: "" }), elegirMotivo: (m) => setDes((d) => (d ? { ...d, motivo: m } : d)), cancelarDeshacer: () => setDes(null),
+      confirmarDeshacer: () => { const m = MOTIVOS_DESHACER.find((o) => o.k === des?.motivo); if (des && m) run(() => puertaDeshacerLlegada(ctx.sesion, des.id, m.l.es), E2("Llegada deshecha.", "Arrival undone."), () => setDes(null)); },
+      entregar: (g, i, delta) => void entregarUno(g.id, i, delta) }));
   } else if (t === "incid") {
     B.push({ type: "head", t: E2("Incidencias", "Incidents"), s: E2("Le llega al organizador al momento.", "The organizer gets it right away."), onBack: () => ir("?t=mas") });
     B.push({ type: "chips", k: E2("¿QUÉ PASÓ?", "WHAT HAPPENED?"), items: INCIDENCIAS.map((o) => ({ l: bi(o.l), v: inc.k === o.k ? "selected" : "filter", onClick: () => setInc({ ...inc, k: o.k }) })) });
@@ -248,18 +276,26 @@ export function Puerta({ es, t, f, ctx, r0, lista, aforo, mesas, incid, equipo, 
     if (incid?.length) B.push({ type: "rows", k: E2("DE ESTA FECHA", "FOR THIS DATE"), items: incid.map((x): Fila => { const T = textoIncidencia(x, es); return { key: x.id, icon: T.icon, t: T.t,
       s: T.s, m: x.hora, tag: x.st === "open" ? E2("ABIERTA", "OPEN") : E2("CERRADA", "CLOSED"), tone: x.st === "open" ? "pro" : "neutral", compact: true, chev: false }; }) });
   } else if (t === "equipo") {
+    // 33 · Equipo: cada puerta es un teléfono (desde cuándo, cuántos dejó entrar, lo que subió sin conexión y si el negocio lo quitó). Sin chat (fuera de V1).
     B.push({ type: "head", t: E2("Equipo", "Team"), s: E2("Quién está en cada puerta y cuántos dejó entrar.", "Who is at each door and how many they let in."), onBack: () => ir("?t=mas") });
-    B.push(equipo?.length ? { type: "rows", items: equipo.map((x): Fila => ({ key: x.sesion, icon: "key", t: `${x.nombre}${x.sesion === ctx.sesion ? E2(" (tú)", " (you)") : ""}`, s: `${E2("Puerta", "Door")} ${x.puerta} · ${E2("desde", "since")} ${x.desde}${x.ultimo ? E2(` · último ${x.ultimo}`, ` · last ${x.ultimo}`) : ""}${x.sinConexion ? E2(` · ${x.sinConexion} sin conexión`, ` · ${x.sinConexion} offline`) : ""}${x.repetidos ? E2(` · ${x.repetidos} repetidos`, ` · ${x.repetidos} repeated`) : ""}`,
-      r: String(x.entradas), tag: x.activa ? E2("EN LA PUERTA", "AT THE DOOR") : E2("CERRÓ", "CLOSED"), tone: x.activa ? "signal" : "neutral", compact: true, chev: false })) } : { type: "empty", icon: "users", t: E2("Solo tú", "Just you"), s: "" });
+    B.push(equipo?.length ? { type: "rows", items: equipo.map((x): Fila => ({ key: x.sesion, icon: "key", t: `${x.nombre}${x.sesion === ctx.sesion ? E2(" (tú)", " (you)") : ""}`,
+      s: `${x.puerta} · ${E2("desde", "since")} ${x.desde}${x.ultimo ? E2(` · último ${x.ultimo}`, ` · last ${x.ultimo}`) : ""}${x.sinConexion ? E2(` · ${x.sinConexion} sin conexión`, ` · ${x.sinConexion} offline`) : ""}${x.repetidos ? E2(` · ${x.repetidos} repetidos`, ` · ${x.repetidos} repeated`) : ""}`,
+      r: String(x.entradas), tag: x.activa ? E2("EN LA PUERTA", "AT THE DOOR") : x.cerradaPor === "revoked" ? E2("REVOCADA", "REVOKED") : E2("CERRÓ", "CLOSED"), tone: x.activa ? "signal" : x.cerradaPor === "revoked" ? "danger" : "neutral", compact: true, chev: false })) } : { type: "empty", icon: "users", t: E2("Solo tú", "Just you"), s: "" });
+    B.push({ type: "note", tone: "info", icon: "users", t: E2("El chat entre porteros llega después de abrir. Por ahora, lo urgente va por «Incidencias».", "Chat between door staff comes after launch. For now, urgent things go through “Incidents”.") });
   } else if (t === "cierre" && cierre) {
-    const C = cierre;
-    B.push({ type: "head", t: E2("Cierre de la noche", "Close the night"), s: `${bi(ctx.titulo)} · ${diaCorto(ctx.dia, es)}`, onBack: () => ir("?t=mas") });
-    B.push({ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [{ k: E2("ENTRARON", "CAME IN"), v: String(C.entraron), bg: "var(--tl-ink)", fg: "var(--tl-white)" }, { k: E2("BOLETOS", "TICKETS"), v: String(C.boletos) }, { k: E2("NO VINIERON", "NO-SHOWS"), v: String(C.noVinieron) }] });
-    B.push({ type: "rows", items: [
-      { key: "c", icon: "ticket", t: E2("Cortesías", "Comps"), r: String(C.cortesias), compact: true, chev: false }, { key: "r", icon: "users", t: "RSVP", r: String(C.rsvp), compact: true, chev: false },
-      { key: "x", icon: "ban", t: E2("Rechazados", "Rejected"), r: String(C.rechazados), compact: true, chev: false }, { key: "d", icon: "warning", t: E2("Intentaron entrar otra vez", "Tried to get in again"), r: String(C.repetidos), compact: true, chev: false },
-      { key: "i", icon: "info", t: E2("Incidencias", "Incidents"), r: String(C.incid), compact: true, chev: false, onClick: () => ir("?t=incid") }, { key: "a", icon: "key", t: E2("Puertas abiertas", "Doors open"), r: String(C.abiertas), compact: true, chev: false }] });
+    // 34 · Cierre: el resumen de la noche, lo de SU puerta, y cerrar (sube todo lo que haya sin subir y borra la lista del teléfono).
+    const C = cierre, esperan = C.boletos + C.cortesias + C.rsvp, pct = esperan > 0 ? Math.round((C.llegaron * 100) / esperan) : 0;
+    B.push({ type: "head", eye: hh, t: E2("Cierre de la noche", "Close the night"), s: `${bi(ctx.titulo)} · ${diaCorto(ctx.dia, es)}`, onBack: () => ir("?t=mas") });
+    B.push({ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [{ k: E2("ENTRARON", "CAME IN"), v: String(C.entraron), s: esperan > 0 ? `${pct} %` : undefined, bg: "var(--tl-ink)", fg: "var(--tl-white)" }, { k: E2("BOLETOS", "TICKETS"), v: String(C.boletos + C.cortesias) }, { k: E2("NO VINIERON", "NO-SHOWS"), v: String(C.noVinieron) }] });
+    B.push({ type: "rows", k: E2(`TU PUERTA · ${ctx.puerta.toUpperCase()}`, `YOUR DOOR · ${ctx.puerta.toUpperCase()}`), items: [
+      { key: "t1", icon: "key", t: E2("Dejaste entrar", "You let in"), s: mia?.tuPuerta ? E2(`Desde las ${mia.tuPuerta.desde}`, `Since ${mia.tuPuerta.desde}`) : undefined, r: String(mia?.tuPuerta?.entradas ?? 0), compact: true, chev: false },
+      { key: "t2", icon: "wifi", t: E2("Escaneos sin conexión", "Offline scans"), s: sc.porSubir > 0 ? E2(`${sc.porSubir} por subir`, `${sc.porSubir} to upload`) : E2("Todos subidos", "All uploaded"), r: String(mia?.tuPuerta?.sinConexion ?? 0), compact: true, chev: false }] });
+    B.push({ type: "rows", k: E2("TODA LA NOCHE", "THE WHOLE NIGHT"), items: ([
+      [E2("Cortesías", "Comps"), String(C.cortesias), "heart"], ...(C.rsvp ? [["RSVP", String(C.rsvp), "users"]] : []), [E2("Entradas a mano", "Entries by hand"), String(mia?.aMano ?? 0), "edit"], [E2("Rechazados", "Rejected"), String(C.rechazados), "ban"],
+      [E2("Intentaron entrar otra vez", "Tried to get in again"), String(C.repetidos), "warning"], ...(mia && mia.mesas.total ? [[E2("Mesas que llegaron", "Tables that arrived"), `${mia.mesas.llegaron} / ${mia.mesas.total}`, "drink"]] : []),
+      [E2("Incidencias", "Incidents"), String(C.incid), "info"]] as [string, string, string][]).map(([t, r, icon]): Fila => ({ key: t, icon, t, r, compact: true, chev: false, ...(icon === "info" ? { onClick: () => ir("?t=incid"), chev: true } : {}) })) });
     if (sc.porSubir > 0) B.push({ type: "note", tone: "warn", icon: "wifi", t: E2(`Tienes ${sc.porSubir} escaneos sin subir. Al cerrar se suben primero; sin señal, la puerta no se cierra (se perderían).`, `You have ${sc.porSubir} scans not uploaded. Closing uploads them first; without signal the door does not close (they would be lost).`) });
+    else B.push({ type: "note", tone: "ok", icon: "check", t: E2("Todo subido: 0 escaneos por subir. Ya puedes cerrar.", "All uploaded: 0 scans left. You can close now.") });
     B.push({ type: "acts", items: [{ l: E2("Cerrar mi puerta", "Close my door"), v: "primary", icon: "check", off: pend, onClick: () => {
       if (!window.confirm(E2("¿Cerrar tu puerta? Ya no podrás escanear en esta sesión.", "Close your door? You will not be able to scan in this session."))) return;
       run(async () => {
@@ -268,6 +304,18 @@ export function Puerta({ es, t, f, ctx, r0, lista, aforo, mesas, incid, equipo, 
         return puertaCerrar(ctx.sesion);
       }, E2("Cerraste tu puerta.", "You closed your door."), () => router.push("/puerta"));
     } }] });
+    B.push({ type: "note", tone: "ink", icon: "lock", t: E2("Al cerrar se borra la lista de este teléfono. El reporte completo y la exportación los tiene el organizador en su panel.", "Closing wipes the list from this phone. The organizer has the full report and the export in their panel.") });
+  }
+  // Una entrega (+1) o su contramovimiento (−1): la base responde con lo que lleva y lo que le toca (nunca pasa del tope ni baja de 0); no recarga la pantalla.
+  async function entregarUno(boleto: string, i: number, delta: 1 | -1) {
+    const e = mz?.grupos.find((x) => x.id === boleto)?.entregas[i];
+    if (!e) return;
+    setErr("");
+    const z = await puertaEntregar(ctx.sesion, uuid(), boleto, e.tipo, delta).catch(() => null);
+    if (!z) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
+    if (!z.ok) { if (z.cerrada) { cerrada(); return; } setErr(bi(z.msg)); return; }
+    const { dados, de } = z as unknown as { dados: number; de: number };
+    setMz((m) => (m ? { ...m, grupos: m.grupos.map((g) => (g.id === boleto ? { ...g, entregas: g.entregas.map((y, j) => (j === i ? { ...y, dados, de } : y)) } : g)) } : m));
   }
   async function noch(numero: string, n: number) {
     setErr("");
@@ -278,20 +326,33 @@ export function Puerta({ es, t, f, ctx, r0, lista, aforo, mesas, incid, equipo, 
 
   const escanea = t === "escanear" && !manual, libre = ctx.entry === "free";
   const tabs = [...(ctx.entry !== "rsvp" ? [{ id: "escanear", label: libre ? E2("CONTAR", "COUNT") : E2("ESCANEAR", "SCAN"), icon: libre ? "plus" : "grid" }] : []), { id: "buscar", label: E2("BUSCAR", "SEARCH"), icon: "search" },
-    { id: "lista", label: E2("LISTA", "LIST"), icon: "users" }, { id: "aforo", label: E2("AFORO", "CAPACITY"), icon: "building" }, { id: "mas", label: E2("MÁS", "MORE"), icon: "more" }];
-  const activa = ["mesas", "incid", "equipo", "cierre", "noche"].includes(t) ? (t === "noche" ? "lista" : "mas") : t;
+    { id: "lista", label: E2("LISTA", "LIST"), icon: "users" }, { id: "mesas", label: E2("MESAS", "TABLES"), icon: "drink" }, { id: "mas", label: E2("MÁS", "MORE"), icon: "more" }];
+  // La barra aprobada (plan §10): Escanear · Buscar · Lista · Mesas · Más. El aforo va en la cabecera y su detalle, la lista de la noche y lo demás cuelgan de Más o de Lista.
+  const activa = ["aforo", "incid", "equipo", "cierre", "noche"].includes(t) ? (t === "noche" ? "lista" : "mas") : t;
+  const nav = (
+    <div style={{ position: "fixed", insetInline: 0, bottom: 0, zIndex: 40 }}>
+      <BottomNav items={tabs} active={activa} onChange={(id: string) => { setManual(null); setErr(""); ir(`?t=${id}`); }} homeIndicator={false} translucent={false} />
+    </div>);
+  // «Reportar» / «Avisar al organizador» desde un veredicto rojo: la incidencia de ese tipo, con el código del boleto ya puesto.
+  const reportar = (kind: "duplicado" | "devolucion" | "otro", code: string | null) => { setInc({ k: kind, nota: "", code: code ?? "" }); ir("?t=incid"); };
+  const u0 = ultimos?.[0];
+  const ultimo0 = u0 ? { t: `${u0.nombre} · ${u0.dir === "out" && u0.res === "valid" ? E2("SALIÓ", "OUT") : es ? RESULTADO[u0.res].t.es : RESULTADO[u0.res].t.en}`, s: u0.hora, tono: u0.dir === "out" && u0.res === "valid" ? ("warn" as const) : RESULTADO[u0.res].tono } : null;
+  // Escanear: pantalla completa, oscura y sin desplazar (las pantallas aprobadas 06 a 21 de /diseno-puerta); la barra de abajo sigue siendo la de la puerta.
+  if (escanea && !libre) return (
+    <>
+      <Escanear sesion={ctx.sesion} es={es} reentrada={ctx.reentrada} libre={false} puerta={ctx.puerta} tz={ctx.tz} cierre={ctx.cierre} onCerrada={cerrada} onBuscar={() => ir("?t=buscar")} onReportar={reportar} local={sc}
+        marco={{ evento: bi(ctx.titulo), edad: ctx.edad, pideId: ctx.pideId, r, estado: <EstadoPuerta x={sc} es={es} />, ultimo0 }} />
+      {nav}
+    </>);
   const kp = [kpiOscuro(E2("ADENTRO", "INSIDE"), String(r.adentro), r.aforo ? E2(`de ${r.aforo}`, `of ${r.aforo}`) : E2("sin límite", "no limit"), r.lleno ? "bad" : r.alerta ? "warn" : undefined),
     kpiOscuro(E2("FALTAN", "TO COME"), String(r.faltan), E2(`de ${r.esperados}`, `of ${r.esperados}`)), kpiOscuro(E2("RECHAZADOS", "REJECTED"), String(r.rechazados), r.repetidos ? E2(`${r.repetidos} ya ${r.repetidos === 1 ? "había" : "habían"} entrado`, `${r.repetidos} already in`) : undefined)];
   return (
     <div style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
-      <Cabeza eye={`${E2("PUERTA", "DOOR")} ${ctx.puerta.toUpperCase()} · ${ctx.negocioNombre.toUpperCase()}`} t={bi(ctx.titulo)}
-        s={`${diaCorto(ctx.dia, es)} · ${hora(ctx.h0)} · ${E2("puertas", "doors")} ${hora12(ctx.puertas)}${ctx.cierre ? E2(` · la puerta cierra ${hora12(ctx.cierre)}`, ` · door closes ${hora12(ctx.cierre)}`) : ""}`} kpis={kp}>
+      <Cabeza eye={`${E2("PUERTA", "DOOR")} ${ctx.puerta.toUpperCase()} · ${ctx.negocioNombre.toUpperCase()}`} t={bi(ctx.titulo)} kpis={kp}>
         <EstadoPuerta x={sc} es={es} />
-        {escanea ? <Escanear sesion={ctx.sesion} es={es} reentrada={ctx.reentrada} libre={libre} onCerrada={cerrada} onBuscar={() => ir("?t=buscar")} onCambio={() => { /* la cabecera llega por SSE */ }} local={sc} /> : null}
+        {escanea ? <Escanear sesion={ctx.sesion} es={es} reentrada={ctx.reentrada} libre={libre} puerta={ctx.puerta} tz={ctx.tz} cierre={ctx.cierre} onCerrada={cerrada} onCambio={() => { /* la cabecera llega por SSE */ }} local={sc} /> : null}
       </Cabeza>
       {B.length ? <Hoja pb={110}><PanelBloques bloques={B} h1={22} /></Hoja> : <span style={{ flex: 1, minHeight: 90 }} />}
-      <div style={{ position: "fixed", insetInline: 0, bottom: 0, zIndex: 40 }}>
-        <BottomNav items={tabs} active={activa} onChange={(id: string) => { setManual(null); setErr(""); ir(`?t=${id}`); }} homeIndicator={false} translucent={false} />
-      </div>
+      {nav}
     </div>);
 }

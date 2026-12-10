@@ -242,7 +242,7 @@ function videoQR(t, file) {
     await a1.screenshot({ path: OUT + 'e6g-puerta-valido-390.png' });
     ok(sql(`select status from tickets where id = ${T1}`) === 'used' && sql(`select entered_n || '|' || first_door from ticket_entries where ticket_id = ${T1}`) === '1|Principal', 'la base marca el boleto usado y la entrada por Principal');
     await a1.goto(B + `/puerta/s/${SA}?t=lista`);
-    ok(await contiene(a2, 'YA ENTRÓ', 25000) && await contiene(a2, 'Ya entró por Principal a las'), 'Beto escanea el MISMO QR en la VIP → YA ENTRÓ · «Ya entró por Principal a las …»');
+    ok(await contiene(a2, 'YA ENTRÓ', 25000) && await contiene(a2, 'Entró por Puerta Principal a las'), 'Beto escanea el MISMO QR en la VIP → YA ENTRÓ · «Entró por Puerta Principal a las …»');
     await a2.screenshot({ path: OUT + 'e6g-puerta-yaentro-390.png' });
     await a2.goto(B + `/puerta/s/${SB}?t=aforo`);
     ok(sql(`select count(*) from ticket_scans where ticket_id = ${T1} and resolution = 'accepted'`) === '1', 'una sola entrada aceptada de ese boleto');

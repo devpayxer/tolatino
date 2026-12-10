@@ -15,16 +15,19 @@ Buscar · Lista · Aforo · Más → Mesas · Incidencias · Equipo · Cierre; e
   **Abrir la puerta**.
 - **Escanear**: la cámara lee el QR del boleto (también sin la app del cliente abierta: el QR funciona sin señal en su teléfono). En menos de un
   segundo sale el resultado en grande, con color, palabra y sonido:
-  - **VÁLIDO** (verde): entra. Dice el nombre y el tipo.
+  - **VÁLIDO** (verde): entra. Dice el nombre, el tipo y los últimos 4 del código, y sigue solo a los 3 segundos (o toca **Siguiente**). Si es un boleto de
+    mesa, dice la mesa y lo que hay que entregarle (pulseras, paquete); se queda hasta que toques **Marcar llegada de la mesa** o **Siguiente**.
   - **ENTRA · REVISA** (ámbar): entró, pero el boleto lo recibió de otra persona: mira que el QR esté en su teléfono.
   - **PIDE ID · 21+** (ámbar): el evento pide identificación. Mírala y toca **Entró**; si no muestra ID, toca **No entra**.
   - **REVISA EL GRUPO** (ámbar): un boleto de mesa o de grupo. Elige **cuántos entran ahora** (por ejemplo 4 de 6) y toca **Entraron 4**; los
     otros 2 entran después con el mismo QR.
-  - **YA ENTRÓ** (rojo): «Ya entró por Principal a las 10:42». No lo dejes pasar otra vez.
+  - **YA ENTRÓ** (rojo): «Entró por Puerta Principal a las 10:42 PM», con quién lo escaneó y hace cuántos minutos. No lo dejes pasar otra vez; si
+    insiste en que no entró, toca **Reportar boleto duplicado**.
   - **QR ANULADO**, **ANULADO**, **DEVUELTO**, **SE ESTÁ TRANSFIRIENDO**, **ES DE OTRO DÍA** (dice qué día vale), **NO ES DE ESTE EVENTO**,
     **QR NO VÁLIDO** (el QR fue alterado o no es de To'Latino), **NO ENCONTRADO**: no entra.
   - **AFORO LLENO** / **LA PUERTA YA CERRÓ**: según lo que puso el organizador.
-- **Linterna** y, si el evento deja salir y volver a entrar, **Escaneando ENTRADAS / SALIDAS**.
+- **Linterna** y, si el evento deja salir y volver a entrar, **ENTRADAS / SALIDAS** (en salidas, la cámara lo dice y el resultado es **SALIÓ**). Con poca luz
+  la app lo avisa y te sugiere la linterna. Si la cámara está bloqueada, te dice cómo permitirla y puedes **Buscar por nombre** mientras.
 - **Buscar** (quien no trae el QR): por nombre, por los **últimos 4 números del código o del teléfono**, por el código completo (TL-XXX-0000) o
   por la orden (B-…). Las cortesías salen por su nombre. **Dejar entrar** pide **por qué** (no trajo el QR, el QR no se lee, teléfono sin batería,
   otro) y queda en la auditoría.
@@ -42,7 +45,7 @@ Buscar · Lista · Aforo · Más → Mesas · Incidencias · Equipo · Cierre; e
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Dos porteros escanean el mismo boleto al mismo tiempo | Entra una sola vez: uno ve VÁLIDO y el otro «Ya entró por … a las …». |
+| Dos porteros escanean el mismo boleto al mismo tiempo | Entra una sola vez: uno ve VÁLIDO y el otro «Entró por Puerta … a las …». |
 | Se va la señal | Sigues escaneando con la lista de tu teléfono (arriba: SIN CONEXIÓN · N POR SUBIR); al volver la señal se sube sola. Ver «To'Latino Puerta sin señal». |
 | El negocio te quita de sus porteros | Tu puerta se cierra al momento: «Ya no tienes acceso a esta puerta». |
 | Escaneas el boleto de otro evento o de otro negocio | NO ES DE ESTE EVENTO, sin ningún dato de esa persona. |
@@ -76,16 +79,19 @@ puerta desde el panel).
   hours after it ends (Configuration). You tap the event, choose **which door you are at** (Main, VIP, Terrace…) and **Open the door**.
 - **Scan**: the camera reads the ticket's QR (also without the client's app open: the QR works without signal on their phone). In under a second the result shows
   large, with color, word and sound:
-  - **VALID** (green): they get in. It says the name and the type.
+  - **VALID** (green): they get in. It says the name, the type and the last 4 of the code, and moves on by itself after 3 seconds (or tap **Next**). For a table
+    ticket it says the table and what to hand over (wristbands, package); it stays until you tap **Mark the table as arrived** or **Next**.
   - **ENTERS · CHECK** (amber): they got in, but they received the ticket from another person: check that the QR is on their phone.
   - **ASK FOR ID · 21+** (amber): the event asks for identification. Look at it and tap **Entered**; if they do not show ID, tap **Not entering**.
   - **CHECK THE GROUP** (amber): a table or group ticket. Choose **how many enter now** (for example 4 of 6) and tap **4 entered**; the other 2 enter later with
     the same QR.
-  - **ALREADY ENTERED** (red): «Already entered through Main at 10:42». Do not let them through again.
+  - **ALREADY ENTERED** (red): «In through the Main door at 10:42 PM», with who scanned it and how many minutes ago. Do not let them through again; if they
+    insist they did not get in, tap **Report duplicate ticket**.
   - **VOIDED QR**, **VOIDED**, **REFUNDED**, **BEING TRANSFERRED**, **IT IS FOR ANOTHER DAY** (it says which day it is valid), **NOT FOR THIS EVENT**, **INVALID
     QR** (the QR was altered or is not from To'Latino), **NOT FOUND**: they do not get in.
   - **AT CAPACITY** / **THE DOOR ALREADY CLOSED**: according to what the organizer set.
-- **Flashlight** and, if the event lets people leave and re-enter, **Scanning ENTRIES / EXITS**.
+- **Flashlight** and, if the event lets people leave and re-enter, **ENTRIES / EXITS** (in exits mode the camera says so and the result is **OUT**). In low
+  light the app warns you and suggests the flashlight. If the camera is blocked, it tells you how to allow it and you can **Search by name** meanwhile.
 - **Search** (for someone without the QR): by name, by the **last 4 digits of the code or of the phone**, by the full code (TL-XXX-0000) or by the order (B-…).
   Complimentary tickets show by their name. **Let in** asks **why** (they did not bring the QR, the QR does not read, phone out of battery, other) and it goes
   in the audit log.
@@ -103,7 +109,7 @@ puerta desde el panel).
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| Two doorkeepers scan the same ticket at the same time | It enters only once: one sees VALID and the other «Already entered through … at …». |
+| Two doorkeepers scan the same ticket at the same time | It enters only once: one sees VALID and the other «In through the … door at …». |
 | The signal drops | You keep scanning with your phone's list (at the top: OFFLINE · N TO UPLOAD); when the signal returns it uploads on its own. See «To'Latino Door without signal». |
 | The business removes you from its doorkeepers | Your door closes right away: «You no longer have access to this door». |
 | You scan the ticket of another event or another business | NOT FOR THIS EVENT, with no data about that person. |

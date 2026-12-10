@@ -3,6 +3,8 @@ import { dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { abrirPuerta, accesoPuerta, buscar, cerrarPuerta, darMesa, incidencia, listaNoche, type CtxPuerta } from "@/lib/puerta";
 import { aceptarPortero, salirPortero } from "@/lib/puerta-equipo";
+import { mesasApp } from "@/lib/puerta-app";
+import { deshacerLlegada, entregar, llegadaMesa } from "@/lib/puerta-flujo";
 
 /* To'Latino Puerta: cada acción la hace la persona con SU cuenta (§6 #11) y, si toca una puerta, con acceso a ESA puerta en ESE momento
    (accesoPuerta → puerta_acceso de la base: portero activo con ese evento o miembro con «evt», dentro de la ventana del día). Nada aquí
@@ -53,4 +55,35 @@ export async function puertaCerrar(sesion: string): Promise<R> {
   const c = await puerta(sesion);
   if (!c) return CERRADA;
   return cerrarPuerta(c);
+}
+/* El veredicto de un boleto de mesa → «Marcar llegada de la mesa»: la base decide con la sesión viva de esta puerta (lib/puerta-flujo.ts). */
+export async function puertaLlegadaMesa(sesion: string, boleto: string, numero: number | null): Promise<R> {
+  const c = await puerta(sesion);
+  if (!c) return CERRADA;
+  const r = await llegadaMesa({ puerta: c }, String(boleto ?? ""), numero == null ? null : Number(numero));
+  if (r.ok) return { ok: true, numero: r.numero };
+  return (await puerta(sesion)) ? r : CERRADA;
+}
+/* Las mesas de esta fecha al día (después de dar un número o marcar una llegada, sin recargar la pantalla entera). */
+export async function puertaMesas(sesion: string): Promise<R> {
+  const c = await puerta(sesion);
+  if (!c) return CERRADA;
+  return { ok: true, mesas: await mesasApp(c, (await idioma()) === "es") };
+}
+/* Una entrega (+1) o su contramovimiento (−1): el id de la operación lo genera el teléfono (repetirlo no cuenta dos veces) y la base nunca
+   deja pasar de lo que le toca a la mesa ni bajar de 0. Si la base dice «sin acceso», se revisa la sesión para cerrar la pantalla. */
+export async function puertaEntregar(sesion: string, op: string, boleto: string, tipo: string, delta: number): Promise<R> {
+  const c = await puerta(sesion);
+  if (!c) return CERRADA;
+  const r = await entregar({ puerta: c }, String(op ?? ""), String(boleto ?? ""), String(tipo ?? ""), Number(delta));
+  if (r.ok) return { ok: true, dados: r.dados, de: r.de };
+  return (await puerta(sesion)) ? r : CERRADA;
+}
+/* Deshacer la llegada de una mesa (pide un motivo corto; la llegada no se borra, queda deshecha). */
+export async function puertaDeshacerLlegada(sesion: string, boleto: string, motivo: string): Promise<R> {
+  const c = await puerta(sesion);
+  if (!c) return CERRADA;
+  const r = await deshacerLlegada({ puerta: c }, String(boleto ?? ""), String(motivo ?? ""));
+  if (r.ok) return { ok: true };
+  return (await puerta(sesion)) ? r : CERRADA;
 }

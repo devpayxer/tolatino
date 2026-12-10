@@ -49,11 +49,13 @@ export type VistaEscaneo = {
   k: number; de: number; entraron: number;
   nombre: string | null; tipo: string | null; code: string | null; cortesia: boolean; transferido: boolean;
   mesa: { zona: string; numero: number | null } | null; edad: number; pideId: boolean;
-  /* YA ENTRÓ: por qué puerta y a qué hora (la última entrada). */
-  ya: { puerta: string; hora: string } | null;
+  /* YA ENTRÓ: por qué puerta y a qué hora (la última entrada), y quién lo escaneó (nombre + inicial) y hace cuántos minutos (la pantalla de la puerta). */
+  ya: { puerta: string; hora: string; quien?: string | null; hace?: number | null } | null;
   /* ES DE OTRO DÍA: los días en que sí vale. */
   vale: string | null;
   reentrada: boolean;
+  /* Encargo «app del portero»: el boleto (para marcar la llegada de su mesa) y lo que se le entrega a esa mesa (nombre y cuántos); nunca montos. */
+  tid?: string | null; entregas?: { nombre: string; de: number }[];
   /* 6h · Lo decidió el teléfono sin señal (se sube con la cola al volver la señal; el servidor tiene la última palabra). */
   sinSenal?: boolean;
 };
@@ -69,6 +71,8 @@ export type FilaPuerta = {
   kind: "ticket" | "rsvp"; id: string; nombre: string; tipo: string; code: string | null; de: number; entraron: number; adentro: number;
   estado: "valid" | "used" | "void" | "refunded" | "replaced" | "going" | "attended" | "expired" | "cancelled" | "pending";
   mesa: string | null; cortesia: boolean; otroDia: string | null;
+  /* El número de mesa que ya le dio la puerta (solo los boletos de mesa). */
+  numero?: number | null;
   /* El cursor de «Ver más» (orden|t|id). */
   cursor?: string;
 };

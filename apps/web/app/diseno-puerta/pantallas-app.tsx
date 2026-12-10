@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { Cabeza, Hoja, kpiOscuro } from "@/app/(puerta)/puerta/Marco";
 import { EstadoPuerta } from "@/app/(puerta)/puerta/sin-conexion/Estado";
 import type { EstadoLocal } from "@/app/(puerta)/puerta/sin-conexion/usePuertaLocal";
-import { Cifras, Descarga, Entregas, Pulgar, Ultimo, Veredicto, Visor, type VeredictoP, type VisorP } from "./piezas";
+import { Cifras, Descarga, Entregas, Pulgar, Ultimo, Veredicto, Visor, type VeredictoProps as VeredictoP, type VisorProps as VisorP } from "@tolatino/ui";
 import type { Ctx, Pantalla } from "./tipos";
 
 const MONO = "'JetBrains Mono',ui-monospace,monospace";

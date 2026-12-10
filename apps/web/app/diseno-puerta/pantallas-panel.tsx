@@ -6,7 +6,7 @@
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import type { ComponentType } from "react";
-import { Entregas } from "./piezas";
+import { Entregas } from "@tolatino/ui";
 import type { Ctx, Pantalla } from "./tipos";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

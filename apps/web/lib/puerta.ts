@@ -157,11 +157,27 @@ async function vista(ctx: CtxPuerta, sc: { id: string; result: Resultado; ticket
   const base = RESULTADO[sc.result];
   // Ámbar: entró, pero el boleto se recibió de otra persona (revisa que el QR sea el de su teléfono).
   const tono = sc.result === "valid" && b?.transferido ? "warn" : base.tono;
+  // La pantalla de la puerta dice QUIÉN lo escaneó (nombre + inicial) y hace cuántos minutos: el último escaneo aceptado de ese boleto, en esta fecha.
+  let ya: VistaEscaneo["ya"] = null;
+  if (sc.result === "already_used" && b?.puertaU) {
+    const q = sc.ticket_id ? (await db().query<{ fn: string | null; ln: string | null; hace: number | null }>(
+      `select u.first_name as fn, u.last_name as ln, floor(extract(epoch from now() - s.at_eff) / 60)::int as hace
+         from ticket_scans_ef s join users u on u.id = s.user_id
+        where s.ticket_id = $1::bigint and s.event_date_id = $2::bigint and s.direction = 'in' and s.resolution = 'accepted' and s.result in ('valid', 'manual')
+        order by s.at_eff desc, s.id desc limit 1`, [sc.ticket_id, ctx.fecha])).rows[0] : undefined;
+    ya = { puerta: b.puertaU, hora: hora12(b.ultima), quien: q ? nombreCorto(q.fn, q.ln) : null, hace: q?.hace ?? null };
+  }
+  // Un boleto de mesa que entra: lo que hay que entregarle (nombre y cuántos); lo marca la puerta con «Marcar llegada de la mesa».
+  const entregas = b?.mesa && sc.ticket_id && sc.direction === "in" && (sc.result === "valid" || sc.result === "manual")
+    ? (await db().query<{ nombre: Bi; de: number }>(
+      `select h.name as nombre, puerta_entrega_esperada(h.id, $1::bigint) as de from event_handout_types h
+        where h.event_id = $2::bigint and h.status = 'active' and puerta_entrega_esperada(h.id, $1::bigint) > 0 order by h.sort, h.id`, [sc.ticket_id, ctx.evento])).rows.map((x) => ({ nombre: bi(x.nombre, es), de: x.de }))
+    : [];
   return {
     id: sc.id, res: sc.result, tono, dir: sc.direction, k: sc.admits_n, de: b?.admits ?? 0, entraron: b?.entraron ?? 0,
     nombre: b?.nombre ?? null, tipo: b ? (b.comp ? (es ? "Cortesía" : "Comp") : bi(b.tipo ?? b.mesa, es)) : null, code: b?.code ?? null, cortesia: !!b?.comp, transferido: !!b?.transferido,
     mesa: b?.mesa ? { zona: bi(b.mesa, es), numero: b.numero } : null, edad: ctx.edad, pideId: ctx.pideId,
-    ya: sc.result === "already_used" && b?.puertaU ? { puerta: b.puertaU, hora: hora12(b.ultima) } : null,
+    ya, tid: sc.ticket_id, entregas,
     vale: sc.result === "wrong_day" && b ? b.dias.map((d) => diaCorto(d, es)).join(" · ") : null, reentrada: ctx.reentrada,
   };
 }
@@ -321,21 +337,23 @@ async function filas(ctx: CtxPuerta, f: FiltroF, es: boolean): Promise<FilaPuert
        select 'ticket' as kind, t.id::text as id, t.code, t.admits as de, coalesce(x.entered_n, 0) as entraron, coalesce(x.inside_n, 0) as adentro,
               case when exists (select 1 from ticket_transfers z where z.ticket_id = t.id and z.status = 'pending' and z.kind = 'transfer') then 'pending' else t.status end as estado,
               t.kind = 'comp' as cortesia, u.first_name as fn, u.last_name as ln, t.holder_name as hn, t.comp_name as cn, tt.name as "tipoB", et.zone as "mesaB",
-              lower(coalesce(t.comp_name, t.holder_name, u.first_name, '')) as orden, null::text as otro
+              lower(coalesce(t.comp_name, t.holder_name, u.first_name, '')) as orden, null::text as otro, n.table_no as numero
          from tickets t ${f.orden ? "join operations o on o.id = t.operation_id" : ""} left join users u on u.id = t.holder_user_id
          left join ticket_types tt on tt.id = t.ticket_type_id left join event_tables et on et.id = t.table_id
          left join ticket_entries x on x.ticket_id = t.id and x.event_date_id = $2::bigint
+         left join door_table_numbers n on n.ticket_id = t.id and n.event_date_id = $2::bigint and n.released_at is null
         where t.event_id = $1::bigint and t.status in ('valid', 'used', 'void', 'refunded')
           and (t.event_date_id = $2::bigint or ($3::int = any(t.valid_days) and exists (select 1 from events e where e.id = t.event_id and e.kind = 'span')))
           ${wT.map((w) => `and ${w}`).join(" ")}
        union all
        select 'rsvp', v.id::text, null, v.party, v.arrived_n, v.arrived_n, v.status, false, u.first_name, u.last_name, null, null, null, null,
-              lower(coalesce(u.first_name, '')), null
+              lower(coalesce(u.first_name, '')), null, null::smallint
          from rsvps v join users u on u.id = v.user_id
         where v.event_id = $1::bigint and v.event_date_id = $2::bigint and v.status in ('going', 'attended', 'expired')
           ${wR.map((w) => `and ${w}`).join(" ")}
      ) z ${curW} order by z.orden, z.kind, z.id::bigint limit ${Math.min(100, f.limite)}`, a)).rows;
-  return r.map((x) => ({ kind: x.kind, id: x.id, code: x.code, de: x.de, entraron: x.entraron, adentro: x.adentro, estado: x.estado, cortesia: x.cortesia,
+  // El portero ve los últimos 4 del código, nunca el código entero (plan §10): el cliente solo muestra lo que el servidor le manda.
+  return r.map((x) => ({ kind: x.kind, id: x.id, code: x.code ? `··${x.code.slice(-4)}` : null, numero: x.numero ?? null, de: x.de, entraron: x.entraron, adentro: x.adentro, estado: x.estado, cortesia: x.cortesia,
     nombre: x.cortesia ? String(x.cn ?? "—") : x.hn ? nombreCorto(x.hn) : nombreCorto(x.fn, x.ln),
     tipo: x.kind === "rsvp" ? "RSVP" : x.cortesia ? (es ? "Cortesía" : "Comp") : bi(x.tipoB ?? x.mesaB, es), mesa: x.mesaB ? bi(x.mesaB, es) : null, otroDia: x.otro,
     cursor: `${x.orden}|${x.kind === "ticket" ? "t" : "r"}|${x.id}` }));

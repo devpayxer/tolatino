@@ -225,4 +225,4 @@ export function FilaFreeEsqueleto() {
 }
 
 /* Para el catálogo del sistema (/sistema): las piezas tipadas por grupo, que no pasan por el generador de scripts/portar-sistema.mjs. */
-export const CATALOGO_TIPADAS: Record<string, string[]> = { cards: ["TarjetaVitrina", "FilaFree", "TarjetaVitrinaEsqueleto", "FilaFreeEsqueleto"] };
+export const CATALOGO_TIPADAS: Record<string, string[]> = { cards: ["TarjetaVitrina", "FilaFree", "TarjetaVitrinaEsqueleto", "FilaFreeEsqueleto"], puerta: ["Veredicto", "Visor", "Cifras", "Pulgar", "Ultimo", "Progreso", "Descarga", "Entregas"] };
