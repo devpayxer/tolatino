@@ -15,6 +15,7 @@ const { execSync } = require('child_process');
 const crypto = require('crypto');
 const { telefonoLibre } = require('../lib/telefono-libre.cjs');
 const { negocioSinDueno } = require('../lib/negocio-nuevo.cjs');
+const { configLista } = require('../lib/config-lista.cjs');
 const OUT = ENT.OUT, B = ENT.B;
 const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At -v ON_ERROR_STOP=1`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
 const sqlFalla = (q) => { try { sql(q); return null; } catch (e) { return String(e.stderr || e.message); } };
@@ -177,10 +178,27 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     const REC = B + `/admin/negocios?vista=rec&cur=${encodeURIComponent(`tortilleria azteca ${ID}`)}`;
     await a.goto(REC);
     ok(await contiene(a, N2.nombre), 'el negocio sin dueño sale en «Sin reclamar» (página por cursor)');
-    await clic(fila(a, N2.nombre, 'Invitar a reclamar').last().getByText('Invitar a reclamar', { exact: true }));
-    await clic(a.getByText('Lo recomendaron vecinos', { exact: true }));
-    await clic(boton(a, 'Enviar el SMS').last());
-    ok(await contiene(a, 'Invitación enviada por SMS'), 'sale la invitación');
+    // 10 dic (0320) · La invitación es un SMS de promoción: con «SMS de promoción» apagado (de fábrica) se niega y no anota nada; encendido, sale.
+    const INT0 = sql(`select coalesce((select value::text from platform_config where key = 'sms_promociones'), '-')`);
+    const invitar = async () => {
+      await clic(fila(a, N2.nombre, 'Invitar a reclamar').last().getByText('Invitar a reclamar', { exact: true }));
+      await clic(a.getByText('Lo recomendaron vecinos', { exact: true }));
+      await clic(boton(a, 'Enviar el SMS').last());
+    };
+    try {
+      sql(`delete from platform_config where key = 'sms_promociones'`);
+      await configLista({ que: 'sms_promociones de fábrica (apagado)' });
+      await invitar();
+      ok(await contiene(a, 'Los SMS de promoción están apagados'), 'con los SMS de promoción apagados, la invitación se niega y lo dice');
+      ok(sql(`select count(*) from audit_entries where action = 'negocio.invitar_reclamar' and target_id = '${N2.id}'`) === '0', 'y no anota nada');
+      sql(`insert into platform_config (key, value, note, updated_by) values ('sms_promociones', '1'::jsonb, 'neg9n8: invitar a reclamar', 'semilla') on conflict (key) do update set value = excluded.value`);
+      await configLista({ que: 'sms_promociones = 1' });
+      await a.goto(REC);
+      await invitar();
+      ok(await contiene(a, 'Invitación enviada por SMS'), 'encendidos, sale la invitación');
+    } finally {
+      if (INT0 === '-') sql(`delete from platform_config where key = 'sms_promociones'`); else sql(`update platform_config set value = '${INT0}'::jsonb where key = 'sms_promociones'`);
+    }
     ok(sql(`select count(*) from audit_entries where action = 'negocio.invitar_reclamar' and target_id = '${N2.id}'`) === '1', 'queda en la auditoría');
     await a.goto(REC);
     ok(await contiene(a, 'invitación enviada hoy'), 'después dice «invitación enviada hoy» y no se repite');
