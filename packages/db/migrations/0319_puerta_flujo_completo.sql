@@ -632,6 +632,59 @@ begin
   return a;
 end $$;
 
+-- ══ 5b · Nota para el equipo por mesa (pantalla 30; SOLO INSERCIÓN: cada cambio es una fila nueva y la vigente es la última) ══
+-- Opcional, hasta 120 caracteres, sin teléfonos (la base rechaza 7 o más dígitos seguidos, con o sin separadores), con city_id, quién y desde qué
+-- puerta: la historia entera queda (auditada por diseño). La escribe la puerta (su sesión viva) o el negocio dueño (puerta_quien).
+create table if not exists table_notes (
+  id            bigint generated always as identity primary key,
+  event_date_id bigint not null references event_dates (id),
+  event_id      bigint not null references events (id),
+  business_id   text not null references businesses (id),
+  city_id       text not null references cities (id),
+  ticket_id     bigint not null references tickets (id),
+  body          text not null check (char_length(body) <= 120),
+  door_name     text check (char_length(door_name) <= 30),
+  session_id    bigint references door_sessions (id),
+  source        text not null check (source in ('puerta', 'panel')),
+  by_user       uuid not null references users (id),
+  at            timestamptz not null default now(),
+  check (body !~ '([0-9][ ().+-]*){7,}'),
+  check ((source = 'puerta') = (session_id is not null))
+);
+create index if not exists table_notes_boleto_idx on table_notes (event_date_id, ticket_id, id desc);
+create index if not exists table_notes_ciudad_idx on table_notes (city_id, at desc);
+create or replace function table_notes_antes() returns trigger language plpgsql as $$
+declare t tickets; d event_dates; e events;
+begin
+  if tg_op <> 'INSERT' then raise exception 'table_notes es solo de inserción (una nota nueva reemplaza a la anterior)'; end if;
+  if coalesce(current_setting('tl.puerta', true), '') <> 'si' then raise exception 'la nota de una mesa la escribe la base de la puerta (puerta_mesa_nota)'; end if;
+  select * into t from tickets where id = new.ticket_id;
+  select * into d from event_dates where id = new.event_date_id;
+  select * into e from events where id = d.event_id;
+  if t.id is null or d.id is null or t.event_id <> d.event_id or t.table_id is null or not bol_vale_en(t.id, d.id) then raise exception 'puerta_mesa: ese boleto no es de una mesa de esta fecha'; end if;
+  new.event_id := e.id; new.business_id := e.business_id; new.city_id := d.city_id; new.at := now();
+  return new;
+end $$;
+drop trigger if exists table_notes_antes on table_notes;
+create trigger table_notes_antes before insert or update or delete on table_notes for each row execute function table_notes_antes();
+create or replace function puerta_mesa_nota(p_fecha bigint, p_ticket bigint, p_user uuid, p_session bigint, p_business text, p_body text)
+returns table_notes language plpgsql as $$
+declare s door_sessions; n table_notes; m text := btrim(regexp_replace(coalesce(p_body, ''), '\s+', ' ', 'g'));
+begin
+  s := puerta_quien(p_fecha, p_session, p_user, p_business);
+  if char_length(m) > 120 then raise exception 'puerta_nota: la nota va hasta 120 caracteres'; end if;
+  if m ~ '([0-9][ ().+-]*){7,}' then raise exception 'puerta_nota_telefono: la nota no lleva teléfonos'; end if;
+  perform 1 from tickets where id = p_ticket for update;
+  select * into n from table_notes where event_date_id = p_fecha and ticket_id = p_ticket order by id desc limit 1;
+  if found and n.body = m then return n; end if;   -- la misma nota otra vez no deja otra fila
+  perform set_config('tl.puerta', 'si', true);
+  insert into table_notes (event_date_id, event_id, business_id, city_id, ticket_id, body, door_name, session_id, source, by_user)
+  values (p_fecha, 0, '', '', p_ticket, m, s.door_name, s.id, case when s.id is null then 'panel' else 'puerta' end, p_user)
+  returning * into n;
+  perform set_config('tl.puerta', '', true);
+  return n;
+end $$;
+
 -- ══ 6 · Entregas (SOLO INSERCIÓN, con contramovimiento) y su total (derivado cacheado, nunca editable) ══
 create table if not exists table_handouts (
   id              bigint generated always as identity primary key,

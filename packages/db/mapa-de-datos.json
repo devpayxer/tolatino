@@ -224,6 +224,7 @@
     "event_door_rules": { "equipo": ["updated_by"] },
     "event_handout_types": { "equipo": ["created_by"] },
     "table_arrivals": { "equipo": ["by_user", "undone_by"] },
+    "table_notes": { "equipo": ["by_user"] },
     "table_handouts": { "equipo": ["by_user"] },
     "door_exports": { "equipo": ["by_user"] },
     "door_table_numbers": { "equipo": ["by_user", "released_by"] },

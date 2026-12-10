@@ -317,7 +317,7 @@ const crudo = (p) => p.evaluate(() => new Promise((ok) => {
     await ca1.setOffline(false);
     ok(enCola >= 1 && await espera(async () => { const x = await crudo(a1).catch(() => null); return !!x && !x.paquetes.some((y) => y.s === SA) && !x.cola.length; }, 40000), `vuelve la señal: el teléfono de Dora se entera y borra el paquete, la llave y la cola (${enCola} sin subir)`);
     ok(sql(`select count(*) from ticket_scans where session_id = ${SA}`) === nAntes, 'lo que tenía sin subir NO entró (revocado)');
-    ok(await contiene(a1, 'nada de ella quedó en este teléfono', 20000), 'su pantalla: «Esta puerta se cerró o se revocó: nada de ella quedó en este teléfono»');
+    ok(await contiene(a1, 'Ya no tienes acceso a esta puerta', 20000) && await contiene(a1, 'Se borró la lista de este teléfono.'), 'su pantalla (la 35 aprobada): «Ya no tienes acceso a esta puerta · Se borró la lista de este teléfono»');
     ok(sql(`select count(*) from ticket_scans_ef where ticket_id = ${T.e} and resolution = 'accepted'`) === '0' && sql(`select status from tickets where id = ${T.e}`) === 'valid', 'el pase E sigue válido (esa entrada no cuenta)');
     const rv = await api(a1, '/api/puerta/escanear', { tipo: 'cola', sesion: SA, ahora: Date.now(), escaneos: [{ id: uuid(), at: Date.now(), tipo: 'qr', qr: qrDe(T.e), dir: 'in', n: 1, entro: true, res: 'valid' }] });
     ok(rv.ok === false && rv.revocada === true, 'una cola de un teléfono revocado → 403 «revocado»');

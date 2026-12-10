@@ -54,15 +54,25 @@ export type VistaEscaneo = {
   /* ES DE OTRO DÍA: los días en que sí vale. */
   vale: string | null;
   reentrada: boolean;
+  /* DEVUELTO: el día en que se devolvió («jue 10 dic»), para «Ese boleto se devolvió el …». */
+  devuelto?: string | null;
   /* Encargo «app del portero»: el boleto (para marcar la llegada de su mesa) y lo que se le entrega a esa mesa (nombre y cuántos); nunca montos. */
   tid?: string | null; entregas?: { nombre: string; de: number }[];
   /* 6h · Lo decidió el teléfono sin señal (se sube con la cola al volver la señal; el servidor tiene la última palabra). */
   sinSenal?: boolean;
 };
-export type Pregunta = { id: string; quedan: number; de: number; entraron: number; nombre: string | null; tipo: string | null; mesa: string | null; edad: number; pideId: boolean; cortesia: boolean; transferido: boolean; reentrada: boolean;
+export type Pregunta = { id: string; quedan: number; de: number; entraron: number; nombre: string | null; tipo: string | null; mesa: string | null;
+  /* Los últimos 4 del código (nunca el código entero): «VIP · ··8841». */
+  code?: string | null; edad: number; pideId: boolean; cortesia: boolean; transferido: boolean; reentrada: boolean;
   /* 6h · Sin señal: un QR firmado por To'Latino que no está en la lista de este teléfono (se vendió después de la última lista). */
   fuera?: boolean };
 export type ResEscaneo = { ok: true; v: VistaEscaneo } | { ok: true; pregunta: Pregunta } | { ok: false; msg: Bi; cerrada?: boolean };
+
+/* Por qué se deshace la llegada de una mesa: se guarda la CLAVE (undo_reason), el texto sale de aquí en ES/EN. */
+export const MOTIVOS_DESHACER: { k: string; l: Bi }[] = [
+  { k: "error", l: { es: "La marqué por error", en: "I marked it by mistake" } },
+  { k: "no_llego", l: { es: "Esa mesa todavía no llega", en: "That table has not arrived yet" } },
+];
 
 /* La cabecera viva (SSE): adentro, entraron, los que se esperan, rechazados y repetidos, aforo. */
 export type Resumen = { adentro: number; entraron: number; esperados: number; faltan: number; rechazados: number; repetidos: number; aforo: number; pct: number; alerta: boolean; lleno: boolean; alertaPct: number };
@@ -96,6 +106,11 @@ export const MOTIVOS_MANUAL: { k: string; l: Bi }[] = [
   { k: "otro", l: { es: "Otro motivo", en: "Other reason" } },
 ];
 export const PUERTAS_SUGERIDAS: Bi[] = [{ es: "Principal", en: "Main" }, { es: "VIP", en: "VIP" }, { es: "Terraza", en: "Terrace" }, { es: "Lateral", en: "Side" }];
+
+/* 6h · Lo que chocó al subir la cola (pantalla 24 «Volvió la señal»): un boleto que entró dos veces; la primera cuenta. `aqui` = la de este
+   teléfono. De la persona, nombre + inicial y los últimos 4 del código. */
+export type LadoChoque = { puerta: string; hora: string; quien: string | null; aqui: boolean; sinSenal: boolean };
+export type Choque = { id: string; nombre: string; c4: string; primero: LadoChoque; repetido: LadoChoque };
 
 /* Hora corta 12 h desde «HH:MM» (la de la ciudad, ya convertida en el servidor). */
 export function hora12(hhmm: string | null | undefined): string {

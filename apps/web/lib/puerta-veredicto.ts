@@ -96,7 +96,7 @@ export function veredictoDe(x: VistaEscaneo, c: CtxVeredicto, es: boolean, a: Ac
     case "void":
       return rojo(que("void"), undefined, aviso("otro"));
     case "refunded":
-      return rojo(que("refunded"), E2("El dinero ya volvió a su tarjeta. En la puerta no se venden boletos.", "The money already went back to their card. No tickets are sold at the door."), aviso("devolucion"));
+      return rojo(x.devuelto ? E2(`Ese boleto se devolvió el ${x.devuelto}. No entra.`, `That ticket was refunded on ${x.devuelto}. No entry.`) : que("refunded"), E2("El dinero ya volvió a su tarjeta. En la puerta no se venden boletos.", "The money already went back to their card. No tickets are sold at the door."), aviso("devolucion"));
     case "replaced":
     case "pending_transfer":
       return rojo(que(x.res), undefined, []);
@@ -118,19 +118,23 @@ export function veredictoDe(x: VistaEscaneo, c: CtxVeredicto, es: boolean, a: Ac
   }
 }
 
-/* Antes de marcar: un grupo («entran N de M») o un evento que pide ID se confirma con «Entró». */
+/* Antes de marcar: un grupo («entran N de M»), un evento que pide ID o un boleto transferido (pantalla 11) se confirma con «Entró». */
 export function preguntaDe(p: Pregunta, n: number, c: CtxVeredicto, es: boolean, a: { menos: () => void; mas: () => void; entro: () => void; noEntra: () => void }): VeredictoProps {
   const E2 = (s: string, t: string) => dosIdiomas(es, s, t);
-  const grupo = p.quedan > 1;
-  const linea = [p.tipo, p.mesa && p.mesa !== p.tipo ? p.mesa : null, p.de > 1 ? E2(`${p.de} entradas en un QR`, `${p.de} admissions on one QR`) : null, p.entraron > 0 ? E2(`ya entraron ${p.entraron}`, `${p.entraron} already in`) : null].filter(Boolean).join(" · ");
+  const grupo = p.quedan > 1, transf = p.transferido && !grupo && !p.pideId;
+  const MOT_T = E2("Boleto transferido: revisa que el QR esté en su teléfono, no en una captura.", "Transferred ticket: check the QR is on their phone, not a screenshot.");
+  // Uno solo (ID o transferido): tipo y los últimos 4 del código («VIP · ··8841»); un grupo: cuántas entradas trae y cuántos entraron.
+  const linea = grupo ? [p.tipo, p.mesa && p.mesa !== p.tipo ? p.mesa : null, p.de > 1 ? E2(`${p.de} entradas en un QR`, `${p.de} admissions on one QR`) : null, p.entraron > 0 ? E2(`ya entraron ${p.entraron}`, `${p.entraron} already in`) : null].filter(Boolean).join(" · ")
+    : [p.tipo, p.mesa && p.mesa !== p.tipo ? p.mesa : null, ult4(p.code ?? null)].filter(Boolean).join(" · ");
   return {
-    tono: "warn", icon: p.pideId ? "shield" : "users", palabra: p.pideId ? E2(`PIDE ID · ${p.edad}+`, `CHECK ID · ${p.edad}+`) : E2("REVISA EL GRUPO", "CHECK THE GROUP"),
+    tono: "warn", icon: p.pideId ? "shield" : transf ? "share" : "users", palabra: p.pideId ? E2(`PIDE ID · ${p.edad}+`, `CHECK ID · ${p.edad}+`) : transf ? E2("ENTRA · REVISA", "IN · CHECK") : E2("REVISA EL GRUPO", "CHECK THE GROUP"),
     pie: pieDe(c, es), nombre: p.nombre ?? undefined, linea: linea || undefined,
-    motivo: p.pideId ? E2(`Mira su identificación. Si no muestra que tiene ${p.edad} o más, no entra.`, `Check their ID. If they cannot show they are ${p.edad} or older, no entry.`) : undefined,
+    motivo: p.pideId ? E2(`Mira su identificación. Si no muestra que tiene ${p.edad} o más, no entra.`, `Check their ID. If they cannot show they are ${p.edad} or older, no entry.`) : transf ? MOT_T : undefined,
     grupo: grupo ? { n, t: E2("entran ahora", "getting in now"), s: E2(`de los ${p.quedan} que faltan`, `of the ${p.quedan} still to come`), menos: E2("Uno menos", "One fewer"), mas: E2("Uno más", "One more"), onMenos: a.menos, onMas: a.mas } : undefined,
     ayuda: p.fuera ? E2("SIN CONEXIÓN · El QR es de To’Latino pero no está en la lista de este teléfono (se vendió hace poco). Si lo dejas entrar, se revisa al volver la señal.", "OFFLINE · The QR is To’Latino’s but it is not on this phone’s list (sold recently). If you let them in, it is checked when the signal is back.")
-      : p.pideId ? E2("Se revisa en persona: To’Latino no guarda foto del ID ni fecha de nacimiento.", "Checked in person: To’Latino keeps no photo of the ID and no date of birth.")
-      : grupo ? E2("Cuenta a los que pasan contigo. Los demás entran después con el mismo QR.", "Count the ones walking in with you. The rest get in later with the same QR.") : undefined,
+      : p.pideId ? `${E2("Se revisa en persona: To’Latino no guarda foto del ID ni fecha de nacimiento.", "Checked in person: To’Latino keeps no photo of the ID and no date of birth.")}${p.transferido ? ` ${MOT_T}` : ""}`
+      : transf ? undefined
+      : grupo ? `${E2("Cuenta a los que pasan contigo. Los demás entran después con el mismo QR.", "Count the ones walking in with you. The rest get in later with the same QR.")}${p.transferido ? ` ${MOT_T}` : ""}` : undefined,
     acciones: [
       { l: grupo ? E2(`Entraron ${n}`, `${n} got in`) : p.pideId ? E2(`Tiene ${p.edad} o más · Entró`, `${p.edad} or older · Got in`) : E2("Entró", "Got in"), icon: "check", onClick: a.entro },
       { l: grupo && !p.pideId ? E2("No entra nadie", "Nobody gets in") : E2("No entra", "No entry"), v: "linea", onClick: a.noEntra },

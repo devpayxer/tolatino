@@ -2,7 +2,7 @@
 
 _Pantallas: **To'Latino Puerta** (`/puerta`: tus puertas, el código del negocio y abrir la puerta) y **la puerta abierta** (`/puerta/s/…`: Escanear ·
 Buscar · Lista · Aforo · Más → Mesas · Incidencias · Equipo · Cierre; en Noche, la Lista de la noche). Para porteros. Hecha para el teléfono. Versión:
-10 nov 2026. Audiencia: portero. Tema: puerta._
+10 dic 2026. Audiencia: portero. Tema: puerta._
 
 ## Qué hace
 - **Solo escaneas.** En la puerta no se venden boletos ni se cobra nada: la puerta deja entrar a quien ya tiene su boleto, su RSVP o su lugar en
@@ -17,13 +17,15 @@ Buscar · Lista · Aforo · Más → Mesas · Incidencias · Equipo · Cierre; e
   segundo sale el resultado en grande, con color, palabra y sonido:
   - **VÁLIDO** (verde): entra. Dice el nombre, el tipo y los últimos 4 del código, y sigue solo a los 3 segundos (o toca **Siguiente**). Si es un boleto de
     mesa, dice la mesa y lo que hay que entregarle (pulseras, paquete); se queda hasta que toques **Marcar llegada de la mesa** o **Siguiente**.
-  - **ENTRA · REVISA** (ámbar): entró, pero el boleto lo recibió de otra persona: mira que el QR esté en su teléfono.
+  - **ENTRA · REVISA** (ámbar): el boleto lo recibió de otra persona. **Antes de marcar la entrada** la app pregunta: mira que el QR esté en su
+    teléfono y toca **Entró** (marca la entrada y sale en verde) o **No entra** (no se marca nada).
   - **PIDE ID · 21+** (ámbar): el evento pide identificación. Mírala y toca **Entró**; si no muestra ID, toca **No entra**.
   - **REVISA EL GRUPO** (ámbar): un boleto de mesa o de grupo. Elige **cuántos entran ahora** (por ejemplo 4 de 6) y toca **Entraron 4**; los
     otros 2 entran después con el mismo QR.
   - **YA ENTRÓ** (rojo): «Entró por Puerta Principal a las 10:42 PM», con quién lo escaneó y hace cuántos minutos. No lo dejes pasar otra vez; si
     insiste en que no entró, toca **Reportar boleto duplicado**.
-  - **QR ANULADO**, **ANULADO**, **DEVUELTO**, **SE ESTÁ TRANSFIRIENDO**, **ES DE OTRO DÍA** (dice qué día vale), **NO ES DE ESTE EVENTO**,
+  - **DEVUELTO**: dice el día de la devolución («Ese boleto se devolvió el jue 10 dic»). No entra.
+  - **QR ANULADO**, **ANULADO**, **SE ESTÁ TRANSFIRIENDO**, **ES DE OTRO DÍA** (dice qué día vale), **NO ES DE ESTE EVENTO**,
     **QR NO VÁLIDO** (el QR fue alterado o no es de To'Latino), **NO ENCONTRADO**: no entra.
   - **AFORO LLENO** / **LA PUERTA YA CERRÓ**: según lo que puso el organizador.
 - **Linterna** y, si el evento deja salir y volver a entrar, **ENTRADAS / SALIDAS** (en salidas, la cámara lo dice y el resultado es **SALIÓ**). Con poca luz
@@ -81,13 +83,15 @@ puerta desde el panel).
   large, with color, word and sound:
   - **VALID** (green): they get in. It says the name, the type and the last 4 of the code, and moves on by itself after 3 seconds (or tap **Next**). For a table
     ticket it says the table and what to hand over (wristbands, package); it stays until you tap **Mark the table as arrived** or **Next**.
-  - **ENTERS · CHECK** (amber): they got in, but they received the ticket from another person: check that the QR is on their phone.
+  - **ENTERS · CHECK** (amber): they received the ticket from another person. **Before the entry is marked** the app asks: check that the QR is on their
+    phone and tap **Got in** (it marks the entry and shows green) or **No entry** (nothing is marked).
   - **ASK FOR ID · 21+** (amber): the event asks for identification. Look at it and tap **Entered**; if they do not show ID, tap **Not entering**.
   - **CHECK THE GROUP** (amber): a table or group ticket. Choose **how many enter now** (for example 4 of 6) and tap **4 entered**; the other 2 enter later with
     the same QR.
   - **ALREADY ENTERED** (red): «In through the Main door at 10:42 PM», with who scanned it and how many minutes ago. Do not let them through again; if they
     insist they did not get in, tap **Report duplicate ticket**.
-  - **VOIDED QR**, **VOIDED**, **REFUNDED**, **BEING TRANSFERRED**, **IT IS FOR ANOTHER DAY** (it says which day it is valid), **NOT FOR THIS EVENT**, **INVALID
+  - **REFUNDED**: it says the day of the refund («That ticket was refunded on Thu Dec 10. No entry.»).
+  - **VOIDED QR**, **VOIDED**, **BEING TRANSFERRED**, **IT IS FOR ANOTHER DAY** (it says which day it is valid), **NOT FOR THIS EVENT**, **INVALID
     QR** (the QR was altered or is not from To'Latino), **NOT FOUND**: they do not get in.
   - **AT CAPACITY** / **THE DOOR ALREADY CLOSED**: according to what the organizer set.
 - **Flashlight** and, if the event lets people leave and re-enter, **ENTRIES / EXITS** (in exits mode the camera says so and the result is **OUT**). In low

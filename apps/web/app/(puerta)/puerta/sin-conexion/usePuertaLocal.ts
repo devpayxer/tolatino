@@ -11,14 +11,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { enIsla } from "@/lib/nativo/puente";
 import { alCambiarRed, haySenal, sinRed } from "@/lib/nativo/senal";
-import type { Pregunta, ResEscaneo, VistaEscaneo } from "@/lib/puerta-comun";
+import type { Choque, Pregunta, ResEscaneo, VistaEscaneo } from "@/lib/puerta-comun";
 import * as L from "./local";
 
 type Bi = { es: string; en: string };
 export type EstadoLocal = {
   listo: boolean; preparando: boolean; n: number; lista: string | null; enLinea: boolean; desde: number | null; porSubir: number; avisoMin: number;
   sincronizado: number | null; error: Bi | null; tz: string; revocada: boolean;
+  /* Pantalla 24 · la puesta al día después de subir la cola: cuántos subieron, cuántos aceptó el servidor, los repetidos (con lo que chocó) y lo que
+     cambió mientras no había señal. Se queda hasta que el portero toca «Seguir escaneando». */
+  puesta?: Puesta | null;
 };
+export type Puesta = { hora: number; subidos: number; aceptados: number; repetidos: number; choques: Choque[]; cambios: L.Cambios | null };
 export type PuertaLocal = EstadoLocal & {
   escanear: (c: Record<string, unknown>) => Promise<ResEscaneo | { ok: true; res: string; k: number }>;
   notar: (c: Record<string, unknown>, r: ResEscaneo) => void;
@@ -26,6 +30,7 @@ export type PuertaLocal = EstadoLocal & {
   tipoDe: (i: number) => string;
   sincronizar: () => Promise<boolean>;
   cerrar: () => Promise<boolean>;
+  cerrarPuesta: () => void;
 };
 const hayDS = () => typeof DecompressionStream !== "undefined";
 const T_RED = 8000;
@@ -48,7 +53,7 @@ async function bajarPublicas() {
   try { const r = await fetch("/api/puerta/llaves", { cache: "no-store" }); const j = (await r.json()) as { llaves?: Record<string, string> }; if (j.llaves && Object.keys(j.llaves).length) await L.guardarPublicas(j.llaves); } catch { /* sin señal: las guardadas */ }
 }
 
-export function usePuertaLocal(sesion: string, es: boolean, o: { puerta: string; onCerrada: () => void; activo?: boolean }): PuertaLocal {
+export function usePuertaLocal(sesion: string, es: boolean, o: { puerta: string; onCerrada: (revocada: boolean) => void; activo?: boolean }): PuertaLocal {
   const [st, setSt] = useState<EstadoLocal>({ listo: false, preparando: true, n: 0, lista: null, enLinea: !enIsla(), desde: null, porSubir: 0, avisoMin: 10, sincronizado: null, error: null, tz: "America/New_York", revocada: false });
   const est = useRef<L.Estado | null>(null), ocupado = useRef(false), cerrada = useRef(o.onCerrada), vivo = useRef(true), seg = useRef(15);
   cerrada.current = o.onCerrada;
@@ -58,7 +63,7 @@ export function usePuertaLocal(sesion: string, es: boolean, o: { puerta: string;
   const sinSenal = useCallback(() => setSt((s) => (vivo.current ? { ...s, enLinea: false, desde: s.desde ?? Date.now() } : s)), []);
   const conSenal = useCallback(() => pon({ enLinea: true, desde: null }), [pon]);
   // Se cerró, se revocó o venció: nada de esta puerta queda en el teléfono.
-  const olvidar = useCallback(async (revocada: boolean) => { await L.borrarSesion(sesion).catch(() => undefined); est.current = null; pon({ listo: false, revocada, porSubir: 0 }); cerrada.current(); }, [pon, sesion]);
+  const olvidar = useCallback(async (revocada: boolean) => { await L.borrarSesion(sesion).catch(() => undefined); est.current = null; pon({ listo: false, revocada, porSubir: 0 }); cerrada.current(revocada); }, [pon, sesion]);
 
   // Bajar el paquete completo (con la llave de la sesión).
   const completo = useCallback(async (): Promise<boolean> => {
@@ -76,6 +81,8 @@ export function usePuertaLocal(sesion: string, es: boolean, o: { puerta: string;
   const sincronizar = useCallback(async (): Promise<boolean> => {
     if (ocupado.current) return false;
     ocupado.current = true;
+    const acum: Puesta = { hora: 0, subidos: 0, aceptados: 0, repetidos: 0, choques: [], cambios: null };
+    const publicar = () => { if (acum.subidos > 0) setSt((s) => (vivo.current ? { ...s, puesta: { ...acum, hora: Date.now() } } : s)); };
     try {
       for (let vuelta = 0; vuelta < 50; vuelta++) {
         const C = await L.cola(sesion);
@@ -85,7 +92,10 @@ export function usePuertaLocal(sesion: string, es: boolean, o: { puerta: string;
         if (!r) { sinSenal(); return false; }
         conSenal();
         if (!r.j.ok) { if (r.j.cerrada) await olvidar(!!r.j.revocada); return false; }
-        const hechos = (r.j.hechos as { id: string; estado: string }[]) ?? [];
+        const hechos = (r.j.hechos as { id: string; estado: string; resolucion?: string }[]) ?? [];
+        const nuevos = hechos.filter((h) => h.estado === "ok");
+        acum.subidos += nuevos.length; acum.aceptados += nuevos.filter((h) => h.resolucion === "accepted").length; acum.repetidos += nuevos.filter((h) => h.resolucion === "duplicate").length;
+        for (const ch of (r.j.choques as Choque[] | undefined) ?? []) if (!acum.choques.some((y) => y.id === ch.id)) acum.choques.push(ch);
         // Lo que el servidor ya tiene (decidido, repetido, ajeno o mal formado) sale de la cola; «cerrada» (RSVP o conteo con la puerta ya
         // cerrada) también: la puerta no lo puede marcar.
         await L.quitarDeCola(lote.map((x, i) => (hechos[i] ? x.id : "")).filter(Boolean));
@@ -99,10 +109,10 @@ export function usePuertaLocal(sesion: string, es: boolean, o: { puerta: string;
       if (!r) { sinSenal(); return false; }
       conSenal();
       if (!r.j.ok) { if (r.j.cerrada) { await olvidar(false); return false; } if (r.j.completo) return completo(); return false; }
-      reflejar(await L.recibir(sesion, { iv: String(r.j.iv), c: String(r.j.c), gz: !!r.j.gz, delta: true }, e));
+      reflejar(await L.recibir(sesion, { iv: String(r.j.iv), c: String(r.j.c), gz: !!r.j.gz, delta: true }, e, (c) => { acum.cambios = c; }));
       pon({ sincronizado: Date.now(), error: null });
       return true;
-    } catch { return false; } finally { ocupado.current = false; }
+    } catch { return false; } finally { ocupado.current = false; publicar(); }
   }, [sesion, sinSenal, conSenal, olvidar, contar, completo, reflejar, pon]);
 
   // Al abrir: lo guardado (si hay) y después el servidor.
@@ -188,7 +198,8 @@ export function usePuertaLocal(sesion: string, es: boolean, o: { puerta: string;
     est.current = null;
     return true;
   }, [sincronizar, sesion]);
-  return { ...st, escanear, notar, buscar, tipoDe, sincronizar, cerrar };
+  const cerrarPuesta = useCallback(() => pon({ puesta: null }), [pon]);
+  return { ...st, escanear, notar, buscar, tipoDe, sincronizar, cerrar, cerrarPuesta };
 }
 
 /* Una puerta que ya no está abierta para esta persona: lo que quedó en su cola se sube (la base lo acepta si se cerró por ella, el panel o

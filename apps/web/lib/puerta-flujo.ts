@@ -4,7 +4,7 @@ import type { Staff } from "./admin";
 import { csv } from "./csv";
 import { db, enTx, tx } from "./db";
 import type { CtxPuerta } from "./puerta";
-import { hora12, nombreCorto, type Bi, type Resultado } from "./puerta-comun";
+import { hora12, MOTIVOS_DESHACER, nombreCorto, type Bi, type Resultado } from "./puerta-comun";
 
 /* 9 dic · La Puerta, flujo completo: lo del servidor que usarán la app del portero, el panel del negocio y el Super Admin (docs/diseno/plan/
    puerta-flujo-completo.md §1–§5, §7; migración 0319). Las pantallas se conectan en otros encargos; aquí solo funciones del servidor.
@@ -257,11 +257,25 @@ export async function llegadaMesa(m: Marca, ticketId: string, numero: number | n
     return { ok: true, numero: r?.table_no ?? null };
   } catch (e) { return errBase(e); }
 }
+/* El motivo: la puerta manda la CLAVE (MOTIVOS_DESHACER; se guarda la clave y el texto sale en ES/EN al mostrarla); el negocio puede escribir el suyo. */
 export async function deshacerLlegada(m: Marca, ticketId: string, motivo: string): Promise<{ ok: true } | No> {
-  const q = marca(m);
+  const q = marca(m), k = MOTIVOS_DESHACER.find((x) => x.k === motivo)?.k ?? null;
   if (!ID.test(String(q.fecha ?? "")) || !ID.test(String(ticketId ?? ""))) return no("Esa mesa no existe.", "That table does not exist.");
-  try { await db().query(`select puerta_llegada_deshacer($1::bigint, $2::bigint, $3, $4::bigint, $5, $6)`, [q.fecha, ticketId, q.user, q.sesion, q.negocio, limpio(motivo, 200)]); return { ok: true }; }
+  if ("puerta" in m && !k) return no("Elige por qué se deshace.", "Choose why it is being undone.");
+  try { await db().query(`select puerta_llegada_deshacer($1::bigint, $2::bigint, $3, $4::bigint, $5, $6)`, [q.fecha, ticketId, q.user, q.sesion, q.negocio, k ?? limpio(motivo, 200)]); return { ok: true }; }
   catch (e) { return errBase(e); }
+}
+/* La nota para el equipo de una mesa (pantalla 30): opcional, hasta 120 caracteres, sin teléfonos (lo revisa la base); cada cambio queda (table_notes,
+   solo inserción, con quién, desde qué puerta y city_id). */
+export async function notaMesa(m: Marca, ticketId: string, texto: string): Promise<{ ok: true; nota: string } | No> {
+  const q = marca(m), t = String(texto ?? "").replace(/\s+/g, " ").trim();
+  if (!ID.test(String(q.fecha ?? "")) || !ID.test(String(ticketId ?? ""))) return no("Esa mesa no existe.", "That table does not exist.");
+  if (t.length > 120) return no("La nota va hasta 120 caracteres.", "The note is up to 120 characters.");
+  if (/([0-9][ ().+-]*){7,}/.test(t)) return no("La nota no lleva teléfonos.", "The note cannot include phone numbers.");
+  try {
+    const r = (await db().query<{ body: string }>(`select (n).body from (select puerta_mesa_nota($1::bigint, $2::bigint, $3, $4::bigint, $5, $6) as n) z`, [q.fecha, ticketId, q.user, q.sesion, q.negocio, t])).rows[0];
+    return { ok: true, nota: r?.body ?? t };
+  } catch (e) { return errBase(e); }
 }
 /* + o − (contramovimiento). opId lo genera quien marca (uuid): repetir no cuenta dos veces. Devuelve N de M. */
 export async function entregar(m: Marca, opId: string, ticketId: string, tipoId: string, delta: number): Promise<{ ok: true; dados: number; de: number } | No> {
@@ -278,18 +292,23 @@ export async function mesasEntregas(q: Quien, fecha: string, eventoId: string, e
   const neg = dueno(q, fecha, eventoId);
   if (!ID.test(String(fecha ?? "")) || !ID.test(String(eventoId ?? "")) || !neg) return [];
   const r = (await db().query<{ id: string; fn: string | null; ln: string | null; hn: string | null; zona: Bi; de: number; numero: number | null; llego: string | null; tz: string; c4: string;
+    afn: string | null; aln: string | null; apuerta: string | null; nota: string | null;
     entregas: { tipo: string; nombre: Bi; dados: number; de: number }[] | null }>(
     `select t.id::text, u.first_name as fn, u.last_name as ln, t.holder_name as hn, et.zone as zona, t.admits as de, coalesce(a.table_no, n.table_no) as numero,
             to_char(a.arrived_at at time zone c.timezone, 'HH24:MI') as llego, c.timezone as tz, right(t.code, 4) as c4,
+            ua.first_name as afn, ua.last_name as aln, a.door_name as apuerta,
+            (select tn.body from table_notes tn where tn.event_date_id = $1::bigint and tn.ticket_id = t.id order by tn.id desc limit 1) as nota,
             (select json_agg(json_build_object('tipo', h.id::text, 'nombre', h.name, 'dados', coalesce(x.given_n, 0), 'de', coalesce(x.expected_n, puerta_entrega_esperada(h.id, t.id))) order by h.sort, h.id)
                from event_handout_types h left join table_handout_totals x on x.handout_type_id = h.id and x.ticket_id = t.id and x.event_date_id = $1::bigint
               where h.event_id = t.event_id and h.status = 'active' and puerta_entrega_esperada(h.id, t.id) > 0) as entregas
        from tickets t join event_tables et on et.id = t.table_id join cities c on c.id = t.city_id left join users u on u.id = t.holder_user_id
-       left join table_arrivals a on a.ticket_id = t.id and a.event_date_id = $1::bigint and a.undone_at is null
+       left join table_arrivals a on a.ticket_id = t.id and a.event_date_id = $1::bigint and a.undone_at is null left join users ua on ua.id = a.by_user
        left join door_table_numbers n on n.ticket_id = t.id and n.event_date_id = $1::bigint and n.released_at is null
        join events ev on ev.id = t.event_id
       where t.event_id = $2::bigint and ev.business_id = $3 and bol_vale_en(t.id, $1::bigint) and t.status in ('valid', 'used') order by (a.id is null), t.id limit 200`, [fecha, eventoId, neg])).rows;
   return r.map((x) => ({ id: x.id, nombre: x.hn ? nombreCorto(x.hn) : nombreCorto(x.fn, x.ln), zona: es ? x.zona.es : x.zona.en || x.zona.es, de: x.de, numero: x.numero, llego: hora12(x.llego), c4: x.c4,
+    // Quién marcó la llegada (nombre + inicial) y en qué puerta («10:31 PM · la marcó Junior A. en Principal»); sin puerta = desde el panel.
+    llegoQuien: x.llego ? nombreCorto(x.afn, x.aln) : null, llegoPuerta: x.llego ? x.apuerta : null, nota: x.nota || "",
     entregas: (x.entregas ?? []).map((y) => ({ tipo: y.tipo, nombre: es ? y.nombre.es : y.nombre.en || y.nombre.es, dados: y.dados, de: y.de })) }));
 }
 

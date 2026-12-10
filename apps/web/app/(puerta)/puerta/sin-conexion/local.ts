@@ -79,7 +79,9 @@ async function abrirSobre(k: CryptoKey, iv: string, c: string, gz: boolean): Pro
   return JSON.parse(sobre.j) as Paquete;
 }
 /* El paquete que llegó del servidor (todo o los cambios): descifrar, verificar, mezclar y guardar cifrado. */
-export async function recibir(s: string, r: { iv: string; c: string; gz: boolean; delta: boolean }, previo: Estado | null): Promise<Estado> {
+/* Lo que cambió en una puesta al día (pantalla 24 «Lo que cambió mientras tanto»): boletos devueltos, recibidos por transferencia y nuevos. */
+export type Cambios = { devueltos: number; transferidos: number; vendidos: number };
+export async function recibir(s: string, r: { iv: string; c: string; gz: boolean; delta: boolean }, previo: Estado | null, alCambiar?: (c: Cambios) => void): Promise<Estado> {
   const k = await llaveDe(s);
   if (!k) throw new Error("sin_llave");
   const p = await abrirSobre(k, r.iv, r.c, r.gz);
@@ -91,7 +93,13 @@ export async function recibir(s: string, r: { iv: string; c: string; gz: boolean
     const B = new Map(previo.b.map((x) => [x[0], x])), R = new Map(previo.r.map((x) => [x[0], x]));
     const tipos = [...previo.tipos], idx = new Map(tipos.map((t, i) => [JSON.stringify(t), i]));
     const re = (i: number) => { if (i < 0) return -1; const t = p.tipos[i]!, kk = JSON.stringify(t); if (!idx.has(kk)) { idx.set(kk, tipos.length); tipos.push(t); } return idx.get(kk)!; };
-    for (const x of p.b) { const y = [...x] as FilaPaqB; y[8] = re(x[8]); B.set(x[0], y); }
+    const c: Cambios = { devueltos: 0, transferidos: 0, vendidos: 0 };
+    for (const x of p.b) {
+      const antes = B.get(x[0]);
+      if (!antes) { if (x[9] & 4) c.transferidos++; else c.vendidos++; } else if (antes[3] !== "refunded" && x[3] === "refunded") c.devueltos++;
+      const y = [...x] as FilaPaqB; y[8] = re(x[8]); B.set(x[0], y);
+    }
+    alCambiar?.(c);
     for (const x of p.r) R.set(x[0], x);
     e = { ...previo, emitido: p.emitido, cursor: p.cursor, vence: p.vence, reglas: p.reglas, ev: p.ev, fechas: p.fechas, sync: p.sync, tipos, b: [...B.values()], r: [...R.values()], recibido: Date.now() };
   }

@@ -22,7 +22,9 @@ export async function conteosLista(ctx: CtxPuerta): Promise<{ conMesa: number; c
 
 /* Mesas: cada grupo con su número, cuántos entraron, si llegó la mesa y lo entregado (N de M por cosa). */
 export type EntregaApp = { tipo: string; nombre: string; dados: number; de: number };
-export type GrupoMesa = { id: string; mesa: string; zona: string; nombre: string; de: number; entraron: number; numero: number | null; llego: string | null; entregas: EntregaApp[] };
+export type GrupoMesa = { id: string; mesa: string; zona: string; nombre: string; de: number; entraron: number; numero: number | null; llego: string | null;
+  /* Quién marcó la llegada (nombre + inicial) y en qué puerta (null = desde el panel), y la nota para el equipo (hasta 120, sin teléfonos). */
+  llegoQuien: string | null; llegoPuerta: string | null; nota: string; entregas: EntregaApp[] };
 export type MesasApp = {
   zonas: { id: string; zona: string; cantidad: number; seats: number; ocupadas: number[] }[];
   grupos: GrupoMesa[];
@@ -39,7 +41,7 @@ export async function mesasApp(ctx: CtxPuerta, es: boolean): Promise<MesasApp> {
   const por = new Map(E.map((x) => [x.id, x]));
   return {
     zonas: M.zonas,
-    grupos: M.grupos.map((g) => { const e = por.get(g.id); return { ...g, llego: e?.llego || null, entregas: e?.entregas ?? [] }; }),
+    grupos: M.grupos.map((g) => { const e = por.get(g.id); return { ...g, llego: e?.llego || null, llegoQuien: e?.llegoQuien ?? null, llegoPuerta: e?.llegoPuerta ?? null, nota: e?.nota ?? "", entregas: e?.entregas ?? [] }; }),
     tipos: T.rows.map((x) => ({ id: x.id, nombre: bi(x.nombre, es), por: x.por, cantidad: x.cantidad })),
   };
 }
@@ -61,7 +63,7 @@ export async function cierreApp(ctx: CtxPuerta) {
     db().query<{ llegaron: number; total: number }>(
       `select count(a.id)::int as llegaron, count(*)::int as total from tickets t
          left join table_arrivals a on a.ticket_id = t.id and a.event_date_id = $2::bigint and a.undone_at is null
-        where t.event_id = $1::bigint and t.event_date_id = $2::bigint and t.table_id is not null and t.status in ('valid', 'used')`, [ctx.evento, ctx.fecha]),
+        where t.event_id = $1::bigint and bol_vale_en(t.id, $2::bigint) and t.table_id is not null and t.status in ('valid', 'used')`, [ctx.evento, ctx.fecha]),
   ]);
   const yo = eq.find((x) => x.sesion === ctx.sesion);
   return { tuPuerta: yo ? { entradas: yo.entradas, desde: yo.desde, sinConexion: yo.sinConexion } : null, aMano: m.rows[0]?.n ?? 0, mesas: ma.rows[0] ?? { llegaron: 0, total: 0 } };

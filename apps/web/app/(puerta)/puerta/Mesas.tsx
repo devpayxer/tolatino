@@ -5,6 +5,7 @@
    El portero no ve lo que pagó la mesa: nombre + inicial, zona, cuántos entraron y cuánto se entregó. */
 import { Entregas, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import type { GrupoMesa, MesasApp } from "@/lib/puerta-app";
+import { MOTIVOS_DESHACER } from "@/lib/puerta-comun";
 
 type Dos = (a: string, b: string) => string;
 export type EstadoMesa = "sin" | "llegando" | "falta" | "completa";
@@ -20,14 +21,13 @@ export function estadoMesa(g: GrupoMesa): EstadoMesa {
 }
 const faltan = (g: GrupoMesa) => g.entregas.filter((x) => x.dados < x.de);
 
-export const MOTIVOS_DESHACER: { k: string; l: { es: string; en: string } }[] = [
-  { k: "error", l: { es: "La marqué por error", en: "I marked it by mistake" } },
-  { k: "no_llego", l: { es: "Esa mesa todavía no llega", en: "That table has not arrived yet" } },
-];
+export { MOTIVOS_DESHACER };
 
 export type MesasP = {
   E2: Dos; es: boolean; M: MesasApp; grupo: string | null; filtro: string; ocupado: boolean;
   deshacer: { id: string; motivo: string } | null;
+  /* La nota para el equipo mientras se escribe (de qué mesa y el texto); «Listo» la guarda si cambió. */
+  nota: { id: string; t: string } | null; setNota: (n: { id: string; t: string } | null) => void; guardarNota: (g: GrupoMesa, t: string) => void;
   setGrupo: (id: string | null) => void; setFiltro: (f: string) => void; atras: () => void;
   darNumero: (g: GrupoMesa, n: number) => void; llegada: (g: GrupoMesa) => void; pedirDeshacer: (g: GrupoMesa) => void;
   elegirMotivo: (m: string) => void; confirmarDeshacer: () => void; cancelarDeshacer: () => void;
@@ -66,7 +66,8 @@ function bloquesUna(p: MesasP, g: GrupoMesa): Bloque[] {
   B.push({ type: "head", eye: E2(`${g.zona.toUpperCase()} · ${g.de} ${g.de === 1 ? "PERSONA" : "PERSONAS"}`, `${g.zona.toUpperCase()} · ${g.de} ${g.de === 1 ? "PERSON" : "PEOPLE"}`), t: g.nombre,
     s: E2(`Entraron ${g.entraron} de ${g.de} · a nombre de ${g.nombre}`, `${g.entraron} of ${g.de} in · under ${g.nombre}`), onBack: p.atras });
   B.push({ type: "rows", items: [{ key: "ll", icon: "check", ...(g.llego ? { ibg: "rgba(0,229,196,.18)", ifg: "var(--tl-open-text)" } : {}), t: E2("Llegó la mesa", "The table arrived"),
-    s: g.llego ? E2(`${g.llego} · ya la marcaron`, `${g.llego} · already marked`) : E2("Márcala cuando llegue al lugar", "Mark it when it gets to its spot"), compact: true, tgOn: !!g.llego, tgBusy: p.ocupado,
+    s: g.llego ? (g.llegoPuerta ? E2(`${g.llego} · la marcó ${g.llegoQuien ?? "—"} en ${g.llegoPuerta}`, `${g.llego} · marked by ${g.llegoQuien ?? "—"} at ${g.llegoPuerta}`)
+      : E2(`${g.llego} · la marcó ${g.llegoQuien ?? "—"} desde el panel`, `${g.llego} · marked by ${g.llegoQuien ?? "—"} from the dashboard`)) : E2("Márcala cuando llegue al lugar", "Mark it when it gets to its spot"), compact: true, tgOn: !!g.llego, tgBusy: p.ocupado,
     onTg: () => (g.llego ? p.pedirDeshacer(g) : p.llegada(g)) }] });
   if (p.deshacer?.id === g.id) {
     B.push({ type: "chips", k: E2("¿POR QUÉ SE DESHACE?", "WHY IS IT BEING UNDONE?"), items: MOTIVOS_DESHACER.map((o) => ({ l: p.es ? o.l.es : o.l.en, v: p.deshacer!.motivo === o.k ? "selected" : "filter", onClick: () => p.elegirMotivo(o.k) })) });
@@ -80,7 +81,12 @@ function bloquesUna(p: MesasP, g: GrupoMesa): Bloque[] {
       s: t ? (t.por === "mesa" ? E2(t.cantidad === 1 ? "Uno por mesa" : `${t.cantidad} por mesa`, t.cantidad === 1 ? "One per table" : `${t.cantidad} per table`) : E2(t.cantidad === 1 ? "Una por persona" : `${t.cantidad} por persona`, t.cantidad === 1 ? "One per person" : `${t.cantidad} per person`)) : "", n: x.dados, de: x.de }; })}
     onMenos={(i) => p.entregar(g, i, -1)} onMas={(i) => p.entregar(g, i, 1)} /> });
   else B.push({ type: "note", tone: "info", icon: "info", t: E2("El negocio no puso nada para entregar a esta mesa.", "The business set nothing to hand out to this table.") });
-  B.push({ type: "acts", items: [{ l: E2("Listo", "Done"), v: "primary", icon: "check", onClick: p.atras }] });
+  // Nota para el equipo (opcional, hasta 120; sin teléfonos: lo revisa la base). Queda quién la escribió y desde qué puerta.
+  const nota = p.nota?.id === g.id ? p.nota.t : g.nota;
+  B.push({ type: "field", k: E2("NOTA PARA EL EQUIPO · OPCIONAL", "NOTE FOR THE TEAM · OPTIONAL"), val: nota, area: true, rows: 2, max: 120, count: `${nota.length}/120`,
+    onChange: (v: string) => p.setNota({ id: g.id, t: v.slice(0, 120) }) });
+  B.push({ type: "acts", items: [{ l: E2("Listo", "Done"), v: "primary", icon: "check", off: p.ocupado,
+    onClick: () => (p.nota?.id === g.id && p.nota.t.trim() !== g.nota ? p.guardarNota(g, p.nota.t) : p.atras()) }] });
   B.push({ type: "note", tone: "ink", icon: "lock", t: E2("Aquí no se cobra ni se ve lo que pagó la mesa. Queda anotado quién entregó cada cosa y a qué hora.", "Nothing is charged here and you do not see what the table paid. Who handed out each thing and when is logged.") });
   return B;
 }

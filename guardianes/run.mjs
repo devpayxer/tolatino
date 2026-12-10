@@ -4648,7 +4648,7 @@ const guardianes = {
     for (const fn of ["puerta_entrada", "puerta_rsvp", "puerta_contar", "puerta_noche"]) if (!/s := puerta_sesion\(p_session, p_user\);/.test(ultimaFn(fn))) falla(G, M, 0, `${fn}: sin sesión viva no hay escaneo (puerta_sesion)`);
     const q = ultimaFn("puerta_quien");
     if (!/if p_session is not null then\s+s := puerta_sesion\(p_session, p_user\);\s+if s\.event_date_id <> p_fecha then raise exception/.test(q) || !/e\.business_id = p_business\) then\s+raise exception 'puerta_evento_ajeno/.test(q)) falla(G, M, 0, "puerta_quien: la sesión viva de ESA fecha o el negocio dueño del evento");
-    for (const fn of ["puerta_llegada_mesa", "puerta_llegada_deshacer", "puerta_entrega"]) if (!/s := puerta_quien\(p_fecha, p_session, p_user, p_business\);/.test(ultimaFn(fn))) falla(G, M, 0, `${fn}: primero puerta_quien (sesión viva o negocio dueño)`);
+    for (const fn of ["puerta_llegada_mesa", "puerta_llegada_deshacer", "puerta_entrega", "puerta_mesa_nota"]) if (!/s := puerta_quien\(p_fecha, p_session, p_user, p_business\);/.test(ultimaFn(fn))) falla(G, M, 0, `${fn}: primero puerta_quien (sesión viva o negocio dueño)`);
     { const b = ultimaFn("puerta_entrega"), i = b.indexOf("s := puerta_quien(p_fecha, p_session, p_user, p_business);"), j = b.indexOf("from table_handouts where op_id = p_op");
       if (i < 0 || j < 0 || i > j || !/if h\.event_date_id <> p_fecha or h\.ticket_id <> p_ticket or h\.handout_type_id <> p_type then raise exception/.test(b)) falla(G, M, 0, "puerta_entrega: el permiso (puerta_quien) ANTES de devolver lo de un id repetido, y ese id tiene que ser de esa fecha, boleto y cosa"); }
     const reg = ultimaFn("puerta_registrar");
@@ -4708,6 +4708,17 @@ const guardianes = {
       const c = cuerpoFn(l, fn);
       if (!firma.test(c) || re.some((x) => !x.test(c))) falla(G, L, 0, `«${fn}» recibe quién lee (negocio o CtxPuerta) y filtra por el negocio dueño (events.business_id), no solo por la fecha`);
     }
+    // 9a (paso 4 y 6) · El portero ve los últimos 4 del código, nunca el código entero: ninguna consulta de lo que lee la puerta (lib/puerta.ts,
+    // lib/puerta-app.ts, lib/puerta-flujo.ts) saca t.code fuera de right(t.code, 4); solo se compara en el where (buscar por el código que escribió).
+    for (const f of ["apps/web/lib/puerta.ts", "apps/web/lib/puerta-app.ts", L]) {
+      if (!existsSync(f)) continue;
+      for (const q of sinComent(f).match(/`[^`]*`/g) ?? []) {
+        if (!/\bselect\b[\s\S]*\bfrom\b/i.test(q)) continue;
+        const sel = q.replace(/right\(t\.code, 4\)/g, "").replace(/\bt\.code = (\$\{[^}]*\}|\$\d+)/g, "");
+        if (/\bt\.code\b/.test(sel)) falla(G, f, 0, `la puerta solo saca los últimos 4 del código (right(t.code, 4)), nunca el código entero: «${q.slice(0, 80)}»`);
+      }
+    }
+    if (!/check \(body !~ '\(\[0-9\]\[ \(\)\.\+-\]\*\)\{7,\}'\)/.test(m)) falla(G, M, 0, "table_notes: la nota de una mesa no lleva teléfonos (check de la base)");
     const tipos = (/const TIPOS: TipoExport\[\] = \[([^\]]*)\]/.exec(l) ?? [])[1] ?? "";
     if (!/if \(!TIPOS\.includes\(tipo\)\) return no\("Esa exportación no existe\."/.test(ea) || tipos.split(",").length !== 6) falla(G, L, 0, "exportarAdmin: un tipo que no existe es «no existe» (no un 500)");
     if (!/filas: x\.filas\.slice\(0, TOPE\), tope: x\.filas\.length > TOPE/.test(cuerpoFn(l, "armarCsv")) || (cuerpoFn(l, "armarCsvTodo").match(/limit \$\{TOPE \+ 1\}/g) ?? []).length < 3) falla(G, L, 0, "los CSV: al llegar al tope se avisa (una fila de más para saberlo), no se corta en silencio");
@@ -4721,7 +4732,7 @@ const guardianes = {
     const G = "puertaLibrosSoloInsercion", M = "packages/db/migrations/0319_puerta_flujo_completo.sql";
     if (!existsSync(M)) return falla(G, M, 0, "falta 0319");
     const m = readFileSync(M, "utf8");
-    for (const t of ["door_incident_events", "table_handouts", "door_exports"]) {
+    for (const t of ["door_incident_events", "table_handouts", "door_exports", "table_notes"]) {
       if (!new RegExp(`create trigger ${t}_antes before insert or update or delete on ${t} for each row execute function ${t}_antes\\(\\);`).test(m)) falla(G, M, 0, `${t}: el trigger mira también update y delete`);
       if (!new RegExp(`^\\s*declare[^\\n]*\\n\\s*begin\\s*\\n\\s*if tg_op <> 'INSERT' then raise exception|^\\s*begin\\s*\\n\\s*if tg_op <> 'INSERT' then raise exception`).test(ultimaFn(`${t}_antes`))) falla(G, M, 0, `${t} es solo de inserción (lo primero del trigger)`);
     }
@@ -4734,7 +4745,7 @@ const guardianes = {
     if (!/if tg_op = 'UPDATE' and coalesce\(current_setting\('tl\.retencion', true\), ''\) = 'escaneos' and old\.purged_at is null and new\.purged_at is not null/.test(tsa) || !/new\.purged_at := null;/.test(tsa)) falla(G, M, 0, "ticket_scans_antes: la última definición conserva la retención de 0134 (el escaneo queda en cifras una vez) y nada más se cambia");
     for (const f of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(f)) continue;
-      if (/\b(update|delete from)\s+(door_incident_events|table_handouts|table_handout_totals|door_exports|door_counts_hourly|ticket_scans|ticket_scan_fixes)\b/i.test(sinComent(f))) falla(G, f, 0, "el historial, la línea de tiempo, las entregas y las exportaciones de la puerta no se cambian ni se borran");
+      if (/\b(update|delete from)\s+(door_incident_events|table_handouts|table_handout_totals|door_exports|door_counts_hourly|ticket_scans|ticket_scan_fixes|table_notes)\b/i.test(sinComent(f))) falla(G, f, 0, "el historial, la línea de tiempo, las entregas y las exportaciones de la puerta no se cambian ni se borran");
     }
   },
 
@@ -4786,7 +4797,7 @@ const guardianes = {
       const ls = cuerpoFn(l, fn).split("\n").filter((x) => x.trim()), k = ls.findIndex((x) => /\{\s*$/.test(x)), primera = k < 0 ? "" : ls[k + 1] ?? "";
       if (!/^\s*if \(!s\.puede\("evt", "(ver|aprobar|exportar)"\)/.test(primera)) falla(G, L, 0, `«${fn}» (Super Admin) pregunta s.puede("evt", …) en su primera línea`);
     }
-    const NEG = ["ponerReglasAforo", "subirAforo", "revocarSesion", "ponerEntrega", "responderIncidencia", "subirIncidenciaATolatino", "exportarNegocio", "incidenciaNegocio", "reglasAforo", "entregasDe", "monitorPuerta", "mesasEntregas", "historial", "llegadaMesa", "deshacerLlegada", "entregar"];
+    const NEG = ["ponerReglasAforo", "subirAforo", "revocarSesion", "ponerEntrega", "responderIncidencia", "subirIncidenciaATolatino", "exportarNegocio", "incidenciaNegocio", "reglasAforo", "entregasDe", "monitorPuerta", "mesasEntregas", "historial", "llegadaMesa", "deshacerLlegada", "entregar", "notaMesa"];
     for (const f of codigo) {
       if (!/^apps\/web\/app\/(panel|admin)\/.*\.tsx?$/.test(f)) continue;
       const t = sinComent(f);

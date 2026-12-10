@@ -182,7 +182,7 @@ const ADMID = uid(ADM);
     await clic(p.getByRole('switch', { name: 'Llegó la mesa' }));
     ok(await espera(() => sql(`select count(*) from table_arrivals where ticket_id = ${TM1} and undone_at is null`) === '1'), 'el interruptor «Llegó la mesa» marca la llegada en la base');
     ok(sql(`select table_no || '|' || source || '|' || session_id from table_arrivals where ticket_id = ${TM1} and undone_at is null`) === `7|puerta|${SA}`, 'la llegada lleva el número 7, viene de la puerta y de esta sesión');
-    ok(await contiene(p, 'ya la marcaron'), 'y la pantalla dice la hora de la llegada');
+    ok(await contiene(p, 'la marcó') && await contiene(p, ' en Principal'), 'y la pantalla dice la hora de la llegada, quién la marcó y en qué puerta');
     // Entregas: pulseras 0 → 4 (por persona: 4 personas) y el 5.º se frena; paquete 0 → 1
     const pulsera = p.locator('[role="button"][aria-label="Uno más · Pulsera VIP"]'), menosP = p.locator('[role="button"][aria-label="Uno menos · Pulsera VIP"]');
     for (let i = 0; i < 4; i++) { await clic(pulsera); await sleep(450); }
@@ -210,7 +210,7 @@ const ADMID = uid(ADM);
     ok(await contiene(p, '¿POR QUÉ SE DESHACE?') && sql(`select count(*) from table_arrivals where ticket_id = ${TM1} and undone_at is null`) === '1', 'apagar «Llegó la mesa» pide el motivo y todavía no deshace nada');
     await clic(p.locator('xpath=//span[normalize-space()="¿POR QUÉ SE DESHACE?"]/ancestor::div[1]//*[normalize-space()="La marqué por error"]'));
     await clic(btn(p, /^Deshacer la llegada$/));
-    ok(await espera(() => sql(`select count(*) from table_arrivals where ticket_id = ${TM1} and undone_at is null`) === '0') && sql(`select undo_reason from table_arrivals where ticket_id = ${TM1}`) === 'La marqué por error', 'la llegada se deshace con su motivo (y la fila queda: no se borra)');
+    ok(await espera(() => sql(`select count(*) from table_arrivals where ticket_id = ${TM1} and undone_at is null`) === '0') && sql(`select undo_reason from table_arrivals where ticket_id = ${TM1}`) === 'error', 'la llegada se deshace con su motivo (se guarda la clave «error»; la fila queda: no se borra)');
     await clic(p.getByRole('switch', { name: 'Llegó la mesa' }));
     ok(await espera(() => sql(`select count(*) from table_arrivals where ticket_id = ${TM1} and undone_at is null`) === '1'), 'se vuelve a marcar y queda una sola llegada viva');
     const llamCap = [...acciones].reverse().find((x) => x.body === `["${SA}","${TM1}",7]`);

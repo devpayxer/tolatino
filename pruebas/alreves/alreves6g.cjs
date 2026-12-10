@@ -10,7 +10,7 @@ const casos = [
   ['sinVentaEnLaPuerta', L, 'import { db, tx } from "./db";', 'import { db, tx } from "./db";\nimport { cobrarOperacion } from "./cobros";'],
   ['sinVentaEnLaPuerta', A, 'import { aceptarPortero, salirPortero } from "@/lib/puerta-equipo";', 'import { aceptarPortero, salirPortero } from "@/lib/puerta-equipo";\nimport { apartar } from "@/lib/boletos";'],
   ['sinVentaEnLaPuerta', L, '/* ── Barrido ── */', 'export async function vender() { await db().query(`insert into operations (number, kind) values (1, 2)`); }\n/* ── Barrido ── */'],
-  ['sinVentaEnLaPuerta', L, "t.code, t.admits, t.kind = 'comp' as comp, t.holder_name as hn", "t.code, t.price_cents, t.admits, t.kind = 'comp' as comp, t.holder_name as hn"],
+  ['sinVentaEnLaPuerta', L, "right(t.code, 4) as code, t.admits, t.kind = 'comp' as comp,", "right(t.code, 4) as code, t.price_cents, t.admits, t.kind = 'comp' as comp,"],
   ['sinVentaEnLaPuerta', archivoUltimaFn('puerta_noche'), "  return puerta_registrar(p_scan, s, 'noche', null, null, o.id, null, 'in', p_k, p_k, 'valid'", "  update operations set total_cents = 0 where id = o.id;\n  return puerta_registrar(p_scan, s, 'noche', null, null, o.id, null, 'in', p_k, p_k, 'valid'"],
   ['sinVentaEnLaPuerta', E, 'E2("Siguiente", "Next")', 'E2("Pagar en la puerta", "Pay at the door")'],
   ['sinVentaEnLaPuerta', M6, "check (entry in ('free', 'rsvp', 'tickets'))", "check (entry in ('free', 'rsvp', 'tickets', 'door'))"],

@@ -48,6 +48,10 @@ const sqlAsync = (q) => new Promise((ok2) => exec(`docker exec ${ENT.DB} psql -U
     sql(`update door_sessions set ended_at = now(), ended_by = 'system' where ended_at is null and event_id in (select id from events where title->>'es' like '%[p9a %')`);
     sql(`update tickets set status = 'void', void_reason = 'prueba' where status in ('valid', 'used') and event_id in (select id from events where title->>'es' like '%[p9a %')`);
     sql(`update events set status = 'cancelled', cancelled_at = now(), cancelled_by = 'admin', cancel_reason = 'prueba' where title->>'es' like '%[p9a %' and status <> 'cancelled'`);
+    // Higiene: las incidencias escaladas que deja la prueba pasan a «resuelta» con su motivo (un cambio de estado, nunca se borran), para que no se
+    // acumulen en la cola del Super Admin corrida tras corrida.
+    sql(`select count(puerta_incidencia_admin(i.id, '${ADMID}', 'resuelta', null, 'prueba pta9a: limpieza')) from door_incidents i join events e on e.id = i.event_id
+      where e.title->>'es' like '%[p9a %' and i.escalated_at is not null and i.admin_state <> 'resuelta'`);
   };
   limpiar();
   const portero = (tel, nombre, u, biz, eventos) => {
@@ -303,8 +307,8 @@ const sqlAsync = (q) => new Promise((ok2) => exec(`docker exec ${ENT.DB} psql -U
     const tMesa = boleto(EV, F, C2, { mesa: 'vip' });
     const ll1 = await PF.llegadaMesa({ puerta: { fecha: F, userId: U1, sesion: SA } }, tMesa, 4), ll2 = await PF.llegadaMesa({ puerta: { fecha: F, userId: U1, sesion: SA } }, tMesa, 4);
     ok(ll1.ok && ll2.ok && sql(`select count(*) from table_arrivals where ticket_id = ${tMesa} and undone_at is null`) === '1', '7 · la llegada de la mesa se marca una vez (repetir no duplica)');
-    ok(!(await PF.deshacerLlegada({ puerta: { fecha: F, userId: U1, sesion: SA } }, tMesa, '')).ok && (await PF.deshacerLlegada({ puerta: { fecha: F, userId: U1, sesion: SA } }, tMesa, 'se equivocó de mesa')).ok
-      && sql(`select undo_reason from table_arrivals where ticket_id = ${tMesa}`) === 'se equivocó de mesa', '7 · deshacer la llegada pide motivo y queda (no se borra)');
+    ok(!(await PF.deshacerLlegada(PSA, tMesa, '')).ok && !(await PF.deshacerLlegada(PSA, tMesa, 'se equivocó de mesa')).ok && (await PF.deshacerLlegada(PSA, tMesa, 'error')).ok
+      && sql(`select undo_reason from table_arrivals where ticket_id = ${tMesa}`) === 'error', '7 · deshacer la llegada pide motivo, la puerta solo manda la CLAVE del motivo (se guarda «error», el texto sale en ES/EN) y la fila queda (no se borra)');
     const QN = { negocio: NEG }, QP = { negocio: PAR };
     const CTX = (fecha, evento) => ({ puerta: { sesion: SA, userId: U1, fecha, evento, negocio: NEG } });
     const mesas = await PF.mesasEntregas(QN, F, String(EV), true);
@@ -333,6 +337,53 @@ const sqlAsync = (q) => new Promise((ok2) => exec(`docker exec ${ENT.DB} psql -U
     ok(sqlErr(`update door_exports set reason = 'x' where event_id = ${EV}`).length > 0 && sqlErr(`delete from door_exports where event_id = ${EV}`).length > 0, '7 · las exportaciones no se cambian ni se borran');
     const h = await PF.historial(QN, F, String(EV), { res: 'repetidos' }, true);
     ok(h.filas.length > 0 && h.filas.every((x) => x.resolucion === 'duplicate') && h.filas.some((x) => x.primero === idA), '7 · el historial filtra los repetidos y dice cuál fue el primero');
+    // ── 8 · Lo que piden las pantallas aprobadas (11, 30, rechazos) ──
+    // La llegada: quién la marcó y en qué puerta (pantalla 30: «10:31 PM · la marcó Fer P. en Principal»).
+    await PF.llegadaMesa(PSA, tMesa, 4);
+    let fm = (await PF.mesasEntregas(QN, F, String(EV), true)).find((x) => x.id === tMesa);
+    ok(fm && fm.llego && fm.llegoQuien === sql(`select first_name || ' ' || left(last_name, 1) || '.' from users where id = '${U1}'`) && fm.llegoPuerta === 'Principal' && fm.c4.length === 4, `8 · la mesa dice quién marcó la llegada y en qué puerta (${fm?.llego} · ${fm?.llegoQuien} en ${fm?.llegoPuerta})`);
+    // La nota para el equipo: opcional, hasta 120, sin teléfonos; cada cambio queda (solo inserción, con quién, puerta y ciudad).
+    ok(!(await PF.notaMesa(PSA, tMesa, 'x'.repeat(121))).ok && !(await PF.notaMesa(PSA, tMesa, 'Llamen al 570 555 0122')).ok
+      && sqlErr(`select puerta_mesa_nota(${F}, ${tMesa}, '${U1}', ${SA}, null, 'llamar al (570) 555-0122')`).includes('puerta_nota_telefono'), '8 · la nota de la mesa: más de 120 o con teléfono no se guarda (la lib y la base)');
+    const n1 = await PF.notaMesa(PSA, tMesa, 'Botella  sin hielo '), n1b = await PF.notaMesa(PSA, tMesa, 'Botella sin hielo'), n2 = await PF.notaMesa({ negocio: NEG, actorId: TERID, fecha: F }, tMesa, 'Cumpleaños de Ana');
+    ok(n1.ok && n1b.ok && n2.ok && sql(`select string_agg(body || '|' || source || '|' || coalesce(door_name, '-') || '|' || city_id || '|' || business_id, ',' order by id) from table_notes where ticket_id = ${tMesa}`)
+      === `Botella sin hielo|puerta|Principal|hzl|${NEG},Cumpleaños de Ana|panel|-|hzl|${NEG}`, '8 · la nota queda con quién, desde qué puerta (o el panel), ciudad y negocio; la misma nota otra vez no deja otra fila');
+    fm = (await PF.mesasEntregas(CTX(F, String(EV)), F, String(EV), true)).find((x) => x.id === tMesa);
+    ok(fm?.nota === 'Cumpleaños de Ana', '8 · la mesa muestra la última nota');
+    ok(!(await PF.notaMesa({ negocio: PAR, actorId: PARID, fecha: F }, tMesa, 'ajena')).ok && !(await PF.notaMesa({ puerta: { fecha: F2, userId: U3, sesion: SC } }, tMesa, 'ajena')).ok
+      && !(await PF.notaMesa(PSA, tGrupo, 'no es mesa')).ok, '8 · otro negocio, la puerta de otro evento o un boleto que no es de mesa no dejan nota');
+    ok(sqlErr(`update table_notes set body = 'x' where ticket_id = ${tMesa}`).length > 0 && sqlErr(`delete from table_notes where ticket_id = ${tMesa}`).length > 0
+      && sqlErr(`insert into table_notes (event_date_id, event_id, business_id, city_id, ticket_id, body, source, by_user) values (${F}, ${EV}, '${NEG}', 'hzl', ${tMesa}, 'a mano', 'panel', '${TERID}')`).length > 0, '8 · las notas no se cambian, no se borran ni se escriben fuera de la base de la puerta');
+    // Grupo: la pregunta previa trae solo los últimos 4 del código (pantalla «VIP · ··8841»).
+    const tG2 = boleto(EV, F, C3, { admits: 3 }), c4G = sql(`select right(code, 4) from tickets where id = ${tG2}`);
+    const pg = await api(a1, '/api/puerta/escanear', { sesion: SA, tipo: 'qr', qr: qrDe(tG2), id: uuid(), at: Date.now(), dir: 'in', previo: true });
+    ok(pg.pregunta && pg.pregunta.code === c4G && !JSON.stringify(pg).includes(sql(`select code from tickets where id = ${tG2}`)), `8 · la pregunta del grupo trae solo los últimos 4 (··${pg.pregunta?.code}), nunca el código entero`);
+    // Transferido: la puerta pregunta ANTES de marcar (pantalla 11 «Entró / No entra»); con el mismo id, «Entró» marca y el veredicto es verde.
+    const transferir = (de) => { const nuevo = boleto(EV, F, C2), opV = sql(`select operation_id from tickets where id = ${de}`);
+      sql(`insert into ticket_transfers (ticket_id, operation_id, event_date_id, city_id, from_user_id, to_phone_enc, to_phone_hash, to_last2, claim_hash, status, new_ticket_id, claimed_by, expires_at, claimed_at)
+        values (${de}, ${opV}, ${F}, 'hzl', '${uid(C1)}', '\\x00'::bytea, '${sha('to' + RUN + de)}', '99', '${sha('cl' + RUN + de)}', 'claimed', ${nuevo}, '${uid(C2)}', now() + interval '1 day', now())`);
+      // La base crea la transferencia «pendiente» (el disparador manda) y la reclama un cambio de estado, como en la app.
+      sql(`update ticket_transfers set status = 'claimed', new_ticket_id = ${nuevo}, claimed_by = '${uid(C2)}', claimed_at = now() where ticket_id = ${de} and status = 'pending'`);
+      return nuevo; };
+    const tX1 = transferir(T[31]), idX = uuid();
+    const px = await api(a1, '/api/puerta/escanear', { sesion: SA, tipo: 'qr', qr: qrDe(tX1), id: idX, at: Date.now(), dir: 'in', previo: true });
+    ok(px.pregunta && px.pregunta.transferido === true && px.pregunta.id === idX && px.pregunta.code?.length === 4 && sql(`select count(*) from ticket_scans where ticket_id = ${tX1}`) === '0',
+      '8 · un boleto transferido (de una persona) primero PREGUNTA «Entró / No entra» y no marca nada todavía');
+    const cx = await api(a1, '/api/puerta/escanear', { sesion: SA, tipo: 'qr', qr: qrDe(tX1), id: idX, at: Date.now(), dir: 'in', revisado: true });
+    const cx2 = await api(a1, '/api/puerta/escanear', { sesion: SA, tipo: 'qr', qr: qrDe(tX1), id: idX, at: Date.now(), dir: 'in', revisado: true });
+    ok(cx.v?.res === 'valid' && cx.v.tono !== 'warn' && cx.v.transferido === true && cx2.v?.res === 'valid' && sql(`select entered_n from ticket_entries where ticket_id = ${tX1} and event_date_id = ${F}`) === '1',
+      `8 · «Entró» (el mismo id) marca la entrada una vez y el veredicto ya no es ámbar (tono ${cx.v?.tono}); repetir el toque no cuenta dos veces`);
+    const tX2 = transferir(T[32]);
+    const dx = await qr(a1, SA, qrDe(tX2));
+    ok(dx.v?.res === 'valid' && dx.v.tono === 'warn', '8 · sin la pregunta previa (app vieja), el transferido sigue entrando en ámbar (revisa)');
+    // Devuelto: el rechazo dice el día de la devolución («se devolvió el jue 3 dic»).
+    const tD = boleto(EV, F, C1);
+    sql(`update tickets set status = 'refunded' where id = ${tD}`);
+    sql(`insert into ticket_log (ticket_id, city_id, kind, by_kind, reason, at) values (${tD}, 'hzl', 'devuelto', 'system', 'prueba', '2026-12-03 20:00 America/New_York')`);
+    const rd = await qr(a1, SA, qrDe(tD));
+    ok(rd.v?.res === 'refunded' && ['jue 3 dic', 'Thu Dec 3'].includes(rd.v.devuelto) && rd.v.code?.length === 4, `8 · un boleto devuelto: «se devolvió el ${rd.v?.devuelto}» y solo los últimos 4 (··${rd.v?.code})`);
+    const vv = await qr(a1, SA, qrDe(T[33]));
+    ok(vv.v?.res === 'valid' && vv.v.code === sql(`select right(code, 4) from tickets where id = ${T[33]}`), '8 · el veredicto de la puerta trae solo los últimos 4 del código');
     // Cierre de puerta por hora (door_close_at, hora local): la noche empezó hace 30 min y la hora de cerrar ya pasó → la puerta cierra.
     sql(`update event_dates set starts_at = now() - interval '30 minutes', doors_at = now() - interval '30 minutes' where id = ${F}`);
     const pasada = sql(`select to_char((now() - interval '2 minutes') at time zone 'America/New_York', 'HH24:MI')`);

@@ -56,7 +56,7 @@ export function Escanear({ sesion, es, reentrada, libre, onCambio, onCerrada, on
   sesion: string; es: boolean; reentrada: boolean; libre: boolean; onCambio?: () => void; onCerrada?: () => void; onBuscar?: () => void; local?: PuertaLocal | null;
   marco?: MarcoEscaneo; puerta?: string; tz?: string | null; cierre?: string | null;
   /* «Reportar» / «Avisar al organizador» de un veredicto rojo: abre la incidencia de ese tipo con el código del boleto. */
-  onReportar?: (kind: "duplicado" | "devolucion" | "otro", code: string | null) => void;
+  onReportar?: (kind: "duplicado" | "devolucion" | "otro", code: string | null, boleto: string | null) => void;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [v, setV] = useState<VistaEscaneo | null>(null), [preg, setPreg] = useState<{ p: Pregunta; qr: string; n: number } | null>(null);
@@ -116,7 +116,7 @@ export function Escanear({ sesion, es, reentrada, libre, onCambio, onCerrada, on
     siguiente: { l: E2("Siguiente", "Next"), onClick: limpiar },
     buscar: onBuscar ? () => { limpiar(); onBuscar(); } : undefined,
     salidas: reentrada ? () => { limpiar(); setDir("out"); } : undefined,
-    reportar: onReportar ? (kind) => { limpiar(); onReportar(kind, x.code); } : undefined,
+    reportar: onReportar ? (kind) => { limpiar(); onReportar(kind, x.code, x.tid ?? null); } : undefined,
     llegada: x.tid ? { hecha: llegada?.tid === x.tid && llegada.estado === "hecha", ocupado: llegada?.tid === x.tid && llegada.estado === "ocupado", marcar: () => void marcarLlegada(x) } : undefined,
   });
   /* El resultado va a pantalla completa, por encima de la barra de abajo. */
@@ -130,7 +130,7 @@ export function Escanear({ sesion, es, reentrada, libre, onCambio, onCerrada, on
   const overlay = err ? pantalla(errP(err))
     : preg ? pantalla(preguntaDe(preg.p, preg.n, cv, es, {
         menos: () => setPreg({ ...preg, n: Math.max(1, preg.n - 1) }), mas: () => setPreg({ ...preg, n: Math.min(preg.p.quedan, preg.n + 1) }),
-        entro: () => { const q = preg; void resolver({ sesion, tipo: "qr", qr: q.qr, id: q.p.id, at: Date.now(), dir: "in", n: q.n, previo: false }, q.qr); }, noEntra: limpiar }))
+        entro: () => { const q = preg; void resolver({ sesion, tipo: "qr", qr: q.qr, id: q.p.id, at: Date.now(), dir: "in", n: q.n, previo: false, revisado: true }, q.qr); }, noEntra: limpiar }))
     : v ? pantalla(veredictoDe(v, cv, es, acc(v))) : null;
 
   /* Entrada libre: «Contar en la puerta» (cuántos vinieron de verdad). */
