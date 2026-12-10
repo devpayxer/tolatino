@@ -8,9 +8,11 @@ Teléfono y escritorio. Versión: 10 dic 2026. Audiencia: negocio. Tema: panel._
 - **Porteros y reglas** (también está en la ficha del evento, es la misma pieza):
   - **Porteros**: **Agregar** → nombre, su teléfono y en qué eventos escanea (solo este o todos tus eventos) → **Invitar**. Le llega un **SMS con un código de 7 días**
     que solo sirve con ese teléfono (también lo ves en el panel para dictárselo). Entra a To'Latino Puerta con **su propia cuenta** y escribe el código. Cada portero dice
-    ACTIVO o INVITADO y los últimos 4 de su teléfono. **Quitar** pide el motivo y su puerta se cierra al momento.
-  - **Reglas de puerta**: **se puede salir y volver a entrar**; **pedir ID** (en eventos con edad mínima); **avisarme al 90 % del aforo** (aviso ámbar en tu monitor y en
-    cada puerta; apagado, el aviso solo sale cuando se llena); **detener la entrada al 100 %** (viene **encendido de fábrica**: la puerta deja de marcar hasta que salga
+    ACTIVO o INVITADO y los últimos 4 de su teléfono. A uno INVITADO le puedes **Mandar el código otra vez**: le llega por el mismo SMS (el mismo código si sigue
+    vigente; si venció, uno nuevo de 7 días), hasta 3 veces al día. **Quitar** pide el motivo y su puerta se cierra al momento.
+  - **Reglas de puerta**: **se puede salir y volver a entrar**; **pedir ID** (en eventos con edad mínima); **avisarme al 90 % del aforo** (un **push** a ti y en la campana
+    del panel, una vez por noche, y el aviso ámbar en tu monitor y en cada puerta; **apagado no hay aviso**: ni push ni ámbar; al 100 % la puerta igual dice que se llenó);
+    **detener la entrada al 100 %** (viene **encendido de fábrica**: la puerta deja de marcar hasta que salga
     alguien; apagado, deja pasar aunque se llene).
   - **Hora de cerrar la puerta**: sin hora o 1, 2 o 3 horas después de empezar; la elegida dice la hora (por ejemplo «3 h después · 12:00 AM»). Después de esa hora la puerta
     no deja entrar a nadie nuevo.
@@ -20,8 +22,10 @@ Teléfono y escritorio. Versión: 10 dic 2026. Audiencia: negocio. Tema: panel._
   faltan, rechazados); **entradas por hora**; **por puerta** (adentro de cuántos, rechazados, casi llena); **por portero** (cada puerta es un teléfono: lo que subió sin
   conexión, los repetidos, el reloj; **Cerrar su puerta** y **Revocar este teléfono**); **incidencias** (**Cerrar** o **Escalar a To'Latino** con motivo) y las **mesas**.
   También puedes **escanear desde aquí**.
-- **Historial**: cada escaneo con su hora, persona (nombre e inicial), boleto (tipo y últimos 4), resultado, puerta, portero y cómo (QR, a mano, sin conexión, grupo).
-  Filtros por lo que pasó y por puerta; el buscador revisa lo que ya cargaste. Del más nuevo al más viejo, de a 50 (en computadora, una tabla con páginas; en el teléfono,
+- **Historial**: cada escaneo con su hora, persona (nombre e inicial), boleto (tipo y últimos 4), resultado (también SALIÓ y A MANO), puerta, portero y cómo (QR, a mano
+  con su motivo, sin conexión, grupo; en un repetido, por qué puerta y a qué hora entró la primera vez). Filtros con su cifra: **Todo, Entradas, Salidas, Rechazados,
+  Repetidos, A mano, Sin conexión** (las mismas cifras que el monitor), y por **puerta y portero**. El **buscador** busca en toda la noche (nombre, los últimos 4 del código
+  o el portero), no solo en lo que ya cargaste. Del más nuevo al más viejo, de a 50 (en computadora, una tabla con páginas; en el teléfono,
   **Ver más**). **No se edita ni se borra.** **Exportar CSV** baja el historial.
 - **Mesas**: las mesas de la noche con quién llegó, su número, cuántos entraron y lo que se le entregó. Tú y tu equipo también pueden marcar aquí la **llegada** y las
   **entregas** (uno más, uno menos); lo que marca un portero aparece al momento y viceversa.
@@ -32,7 +36,10 @@ Teléfono y escritorio. Versión: 10 dic 2026. Audiencia: negocio. Tema: panel._
 | Caso | Qué pasa |
 |---|---|
 | Subes el aforo (o lo bajas) | Pide el **motivo**. Queda en el registro del negocio: quién, cuándo, el aforo de antes y el de ahora, y el motivo. Lo ve To'Latino. |
-| El aforo llega al aviso (90 % si no lo cambias) | Nota ámbar en el monitor y en cada puerta, con «Subir el aforo». |
+| El aforo llega al aviso (90 % si no lo cambias) | Te llega **un push** (y queda en la campana del panel) una sola vez esa noche, aunque entren por varias puertas a la vez; nota ámbar en el monitor y en cada puerta, con «Subir el aforo». Nunca por SMS. |
+| Apagas «Avisarme al 90 %» | No sale ningún aviso (ni push ni ámbar). El % queda guardado para cuando lo vuelvas a encender. Queda en el registro del negocio. |
+| Mandas el código otra vez | Le llega por SMS al teléfono con que lo invitaste (tú no ves el teléfono, solo los últimos 4). Si el código venció, recibe uno nuevo y el viejo deja de servir. Queda en el registro del negocio. |
+| Mandas el código más de 3 veces en un día | «Ya le mandaste el código varias veces hoy. Prueba mañana.» No sale ningún SMS más. |
 | El aforo llega al 100 % con el freno encendido | La puerta no deja entrar a nadie hasta que salga alguien; dos escaneos a la vez nunca pasan del aforo. |
 | Apagas el freno | La puerta deja pasar aunque se llene. Queda anotado en el registro del negocio. |
 | Cambias la hora de cerrar | Vale desde ese momento en todas las puertas; el portero ve «La puerta ya cerró» después de esa hora. |
@@ -46,9 +53,10 @@ Teléfono y escritorio. Versión: 10 dic 2026. Audiencia: negocio. Tema: panel._
 ## Preguntas frecuentes
 - **¿El portero ve lo que pagó cada quien?** No. Solo el nombre y la inicial, el tipo de boleto y los últimos 4 del código. Ni aquí ni en los CSV salen teléfonos, correos ni montos.
 - **¿Se puede borrar o corregir el historial?** No: cada escaneo queda como pasó. Si una decisión cambia (por ejemplo, un repetido sin conexión), se anota aparte.
-- **¿Por qué el aviso «al 90 %» tiene un interruptor?** Apagado, el aviso solo sale al llenarse (100 %). El aforo, el freno y el aviso son tuyos, y cada cambio queda en el registro.
+- **¿Por qué el aviso «al 90 %» tiene un interruptor?** Apagado, no te llega ningún aviso. Al 100 % la puerta igual dice que se llenó (y, con el freno, no deja pasar). El aforo, el freno y el aviso son tuyos, y cada cambio queda en el registro.
+- **¿El aviso me llega por SMS?** No: por push y en la campana del panel. Si en el panel apagaste los avisos del grupo Eventos, este tampoco llega.
 - **¿Qué aforo cuenta?** El que pongas con «Subir el aforo»; si no pones uno, el de lo vendido (boletos y mesas) o el del evento.
-- **¿Puedo mandar el código otra vez?** Si no lo recibió, quita la invitación y vuelve a invitarlo.
+- **¿Puedo mandar el código otra vez?** Sí: **Mandar el código otra vez** en el portero INVITADO, hasta 3 veces al día (To'Latino puede cambiar ese tope).
 
 ## English
 
@@ -56,17 +64,19 @@ Teléfono y escritorio. Versión: 10 dic 2026. Audiencia: negocio. Tema: panel._
 - **Staff and rules** (also in the event card, it is the same piece):
   - **Door staff**: **Add** → name, their phone and which events they scan (only this one or all your events) → **Invite**. They get a **text with a 7-day code** that only works
     with that phone (you also see it in the dashboard to read it out). They sign in to To'Latino Door with **their own account** and type the code. Each person shows ACTIVE or INVITED
-    and the last 4 of their phone. **Remove** asks for a reason and their door closes right away.
-  - **Door rules**: **re-entry allowed**; **check ID** (in events with a minimum age); **alert me at 90% of capacity** (an amber notice on your monitor and at each door; off, the notice
-    only shows when it is full); **stop entry at 100%** (**on from the start**: the door stops marking until someone leaves; off, it lets people in even when full).
+    and the last 4 of their phone. For someone INVITED you can **Send the code again**: it arrives by the same text (the same code if still valid; if it expired, a new 7-day one),
+    up to 3 times a day. **Remove** asks for a reason and their door closes right away.
+  - **Door rules**: **re-entry allowed**; **check ID** (in events with a minimum age); **alert me at 90% of capacity** (a **push** to you and in the dashboard bell, once a night, plus an amber
+    notice on your monitor and at each door; **off means no alert**: no push and no amber; at 100% the door still says it is full); **stop entry at 100%** (**on from the start**: the door stops marking until someone leaves; off, it lets people in even when full).
   - **Door closing time**: no time, or 1, 2 or 3 hours after the start; the chosen one shows the time (for example «3 h after · 12:00 AM»). After that time the door lets no new one in.
   - **Capacity by door**: a cap for each door (VIP, Terrace…). **Tables · what the door hands out**: wristband, bottle package… how many per person or per table and who gets them;
     turn them on and off (they are never deleted).
 - **Live**: the figures update by themselves. **Capacity alert** (amber at the alert level, red at 100%) with **Raise capacity**; four figures (inside, came in, to come, rejected);
   **entries by hour**; **by door** (inside of how many, rejected, almost full); **by door staff** (each door is a phone: what uploaded offline, the repeats, the clock; **Close their
   door** and **Revoke this phone**); **incidents** (**Close** or **Escalate to To'Latino** with a reason) and **tables**. You can also **scan from here**.
-- **History**: every scan with its time, person (name and initial), ticket (type and last 4), result, door, door staff and how (QR, by hand, offline, group). Filters by what happened and
-  by door; the search covers what you already loaded. Newest first, 50 at a time (on a computer, a table with pages; on the phone, **See more**). **It cannot be edited or deleted.**
+- **History**: every scan with its time, person (name and initial), ticket (type and last 4), result (also OUT and BY HAND), door, door staff and how (QR, by hand with its reason,
+  offline, group; for a repeat, which door and what time it first came in). Filters with their count: **All, Entries, Exits, Rejected, Repeated, By hand, Offline** (the same figures
+  as the monitor), and by **door and staff**. The **search** covers the whole night (name, the last 4 of the code or the staff member), not only what you already loaded. Newest first, 50 at a time (on a computer, a table with pages; on the phone, **See more**). **It cannot be edited or deleted.**
   **Export CSV** downloads the history.
 - **Tables**: tonight's tables with who arrived, their number, how many came in and what was handed out. You and your team can also mark the **arrival** and the **handouts** here (one more,
   one fewer); what door staff mark shows up right away and the other way around.
@@ -77,7 +87,10 @@ Teléfono y escritorio. Versión: 10 dic 2026. Audiencia: negocio. Tema: panel._
 | Case | What happens |
 |---|---|
 | You raise (or lower) the capacity | It asks for the **reason**. It goes in the business log: who, when, the old and new capacity, and the reason. To'Latino can see it. |
-| Capacity reaches the alert level (90% unless you change it) | Amber note on the monitor and at each door, with «Raise capacity». |
+| Capacity reaches the alert level (90% unless you change it) | You get **one push** (and it stays in the dashboard bell) only once that night, even if people come in through several doors at once; amber note on the monitor and at each door, with «Raise capacity». Never by text. |
+| You turn off «Alert me at 90%» | No alert goes out (no push, no amber). The % is kept for when you turn it back on. It goes in the business log. |
+| You send the code again | It arrives by text at the phone you invited (you do not see the phone, only the last 4). If the code expired, they get a new one and the old one stops working. It goes in the business log. |
+| You send the code more than 3 times in a day | «You already sent the code several times today. Try tomorrow.» No more texts go out. |
 | Capacity reaches 100% with the stop on | The door lets no one in until someone leaves; two simultaneous scans never go over capacity. |
 | You turn the stop off | The door lets people in even when full. It is noted in the business log. |
 | You change the closing time | It applies from that moment on every door; door staff see «The door already closed» after that time. |
@@ -91,6 +104,7 @@ Teléfono y escritorio. Versión: 10 dic 2026. Audiencia: negocio. Tema: panel._
 ### FAQ
 - **Does door staff see what each person paid?** No. Only the name and initial, the ticket type and the last 4 of the code. Neither here nor in the CSVs are phones, emails or amounts shown.
 - **Can the history be deleted or corrected?** No: every scan stays as it happened. If a decision changes (for example, an offline repeat), it is noted separately.
-- **Why does the «at 90%» alert have a switch?** Off, the alert only shows when full (100%). Capacity, the stop and the alert are yours, and every change is logged.
+- **Why does the «at 90%» alert have a switch?** Off, you get no alert. At 100% the door still says it is full (and, with the stop on, lets no one in). Capacity, the stop and the alert are yours, and every change is logged.
+- **Does the alert come by text?** No: by push and in the dashboard bell. If you turned off the Events group of notifications in the dashboard, this one does not arrive either.
 - **Which capacity counts?** The one you set with «Raise capacity»; if you set none, what was sold (tickets and tables) or the event's own.
-- **Can I send the code again?** If they did not get it, remove the invitation and invite them again.
+- **Can I send the code again?** Yes: **Send the code again** on the INVITED staff member, up to 3 times a day (To'Latino can change that limit).

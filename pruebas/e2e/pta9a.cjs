@@ -167,6 +167,23 @@ const sqlAsync = (q) => new Promise((ok2) => exec(`docker exec ${ENT.DB} psql -U
     ok(r.ok && sinFreno.v?.res === 'valid', '2 · con el freno apagado (decisión del negocio, registrada), el aforo avisa pero no frena: entra');
     r = await PF.ponerReglasAforo(NEG, TERID, String(EV), { aforo: 200, avisoPct: 90, freno: true, cierre: null }, 'aforo grande', undefined);
     ok(r.ok, '2 · el freno se vuelve a encender (aforo 200 para lo que sigue)');
+    // El aviso al dueño al % del aforo (pantalla 37): al llenarse por la puerta salió UNA vez para esta fecha (la marca en la base, solo inserción) y el aviso
+    // del panel (push y campana; nunca SMS) a cada dueño activo, con la plantilla del repo.
+    const duenos = sql(`select count(*) from business_members where business_id = '${NEG}' and kind = 'owner' and status = 'active'`);
+    ok(sql(`select count(*) || '|' || min(pct) || '|' || min(capacity) || '|' || min(business_id) from door_capacity_alerts where event_date_id = ${F}`) === `1|90|${dentro0 + 3}|${NEG}`,
+      '2 · al llegar al 90 % la base marca el aviso de esa fecha UNA vez (door_capacity_alerts: % y aforo de ese momento), aunque entraron por dos puertas a la vez');
+    ok(sql(`select count(*) from notifications where tpl = 'puerta_aforo' and ref_kind = 'event_date' and ref_id = '${F}'`) === duenos && sql(`select count(*) from notifications where tpl = 'puerta_aforo' and ref_id = '${F}' and (sms_status <> 'no' or sms_to is not null)`) === '0'
+      && sql(`select count(*) from notifications where tpl = 'puerta_aforo' and ref_id = '${F}' and title like '%90 \% del aforo' and href like '/panel/${NEG}/eventos?det=door:${EV}@${F}%'`) === duenos,
+      `2 · y el aviso al dueño salió una sola vez (${duenos} dueño/s): «va en el 90 % del aforo», abre el monitor de esa fecha, sin SMS`);
+    ok(sql(`select count(*) from puerta_aviso_aforo(${F}) a where a.event_date_id is not null`) === '0' && sqlErr(`update door_capacity_alerts set pct = 50 where event_date_id = ${F}`).length > 0 && sqlErr(`delete from door_capacity_alerts where event_date_id = ${F}`).length > 0,
+      '2 · otra vez en la misma fecha no vuelve a avisar, y la marca no se cambia ni se borra');
+    // «Apagar» el aviso es apagarlo (antes la base solo admitía 50–100): queda el %, pero ni push ni ámbar.
+    r = await PF.ponerReglasAforo(NEG, TERID, String(EV), { aforo: 200, avisoPct: 80, aviso: false, freno: true, cierre: null }, 'sin aviso', undefined);
+    const rgOff = await PF.reglasAforo(NEG, String(EV));
+    ok(r.ok && rgOff.aviso === false && rgOff.avisoPct === 80 && sql(`select capacity_alert || '|' || capacity_alert_pct from event_door_rules where event_id = ${EV}`) === 'false|80'
+      && sql(`select count(*) from audit_entries where action = 'puerta.reglas' and target_id = '${EV}' and reason = 'sin aviso' and after->>'aviso' is null`) === '1', '2 · apagar el aviso lo apaga en la base (capacity_alert = false, el % queda guardado) y queda en el registro');
+    r = await PF.ponerReglasAforo(NEG, TERID, String(EV), { aforo: 200, avisoPct: 90, aviso: true, freno: true, cierre: null }, 'aviso otra vez', undefined);
+    ok(r.ok && (await PF.reglasAforo(NEG, String(EV))).aviso === true, '2 · y se vuelve a encender');
 
     // ── 3 · Sin conexión: el mismo boleto en dos teléfonos → duplicado con su primer escaneo e incidencia ESCALADA sola ──
     const tOff = T[25], qOff = qrDe(tOff), idA = uuid(), idB = uuid(), ahora = Date.now();
@@ -336,7 +353,22 @@ const sqlAsync = (q) => new Promise((ok2) => exec(`docker exec ${ENT.DB} psql -U
     for (const k of ['cierre', 'historial']) { const x = await PF.exportarNegocio(NEG, TERID, String(EV), F, k); ok(x.ok && x.filas > 0, `7 · el negocio exporta «${k}» (${x.filas} filas)`); }
     ok(sqlErr(`update door_exports set reason = 'x' where event_id = ${EV}`).length > 0 && sqlErr(`delete from door_exports where event_id = ${EV}`).length > 0, '7 · las exportaciones no se cambian ni se borran');
     const h = await PF.historial(QN, F, String(EV), { res: 'repetidos' }, true);
-    ok(h.filas.length > 0 && h.filas.every((x) => x.resolucion === 'duplicate') && h.filas.some((x) => x.primero === idA), '7 · el historial filtra los repetidos y dice cuál fue el primero');
+    ok(h.filas.length > 0 && h.filas.every((x) => x.resolucion === 'duplicate' || x.res === 'already_used') && h.filas.some((x) => x.primero === idA), '7 · el historial filtra los repetidos (los de sin conexión y los «ya entró») y dice cuál fue el primero');
+    // Los chips y los KPI dicen lo mismo: «Repetidos» = dup_n y «Rechazados» = rejected_n de los contadores; cada chip cuenta lo que trae su filtro.
+    const kpi = sql(`select sum(dup_n) || '|' || sum(rejected_n) from door_counts where event_date_id = ${F}`).split('|').map(Number);
+    ok(h.conteo.repetidos === kpi[0] && h.conteo.rechazados === kpi[1], `7 · el chip «Repetidos» (${h.conteo.repetidos}) y «Rechazados» (${h.conteo.rechazados}) cuadran con los contadores del KPI (${kpi.join(' y ')})`);
+    const tot = async (res) => { let c = null, k = 0; for (let i = 0; i < 40; i++) { const p = await PF.historial(QN, F, String(EV), { res, antes: c }, true); k += p.filas.length; if (!p.siguiente) break; c = p.siguiente; } return k; };
+    const conteos = [];
+    for (const k of ['entradas', 'salidas', 'rechazados', 'repetidos', 'manual', 'offline']) conteos.push([k, h.conteo[k], await tot(k)]);
+    ok(conteos.every(([, a, b]) => a === b) && h.conteo.todos === await tot(null), `7 · cada chip cuenta lo que trae su filtro, por cursor: ${conteos.map(([k, a, b]) => `${k} ${a}/${b}`).join(' · ')}`);
+    const fila1 = (await PF.historial(QN, F, String(EV), {}, true)).filas[0];
+    ok(/^\d{1,2}:\d{2}:\d{2} (AM|PM)$/.test(fila1.seg) && ['in', 'out'].includes(fila1.dir), `7 · cada fila trae la hora del servidor con segundos (${fila1.seg}) y la dirección`);
+    const nombreT = sql(`select coalesce(t.holder_name, h.first_name) from tickets t left join users h on h.id = t.holder_user_id where t.id = ${T[0]}`), c4 = sql(`select right(code, 4) from tickets where id = ${T[0]}`);
+    const bq = await PF.historial(QN, F, String(EV), { q: nombreT.slice(0, 5) }, true), b4 = await PF.historial(QN, F, String(EV), { q: c4 }, true);
+    ok(bq.filas.length > 0 && bq.filas.some((x) => x.nombre.toLowerCase().startsWith(nombreT.slice(0, 5).toLowerCase())) && b4.filas.some((x) => x.c4 === c4) && bq.conteo.todos < h.conteo.todos,
+      `7 · la búsqueda va al servidor: por nombre («${nombreT.slice(0, 5)}» → ${bq.filas.length}) y por los últimos 4 del código (${c4} → ${b4.filas.length}); los chips cuentan dentro de la búsqueda`);
+    const porB = await PF.historial(QN, F, String(EV), { portero: h.porteros.find((x) => /Gus/.test(x.nombre))?.k }, true);
+    ok(h.porteros.length >= 2 && porB.filas.length > 0 && porB.filas.every((x) => /Gus/.test(x.portero)), `7 · el filtro por portero (${h.porteros.map((x) => x.nombre).join(', ')}): solo lo que escaneó Gus`);
     // ── 8 · Lo que piden las pantallas aprobadas (11, 30, rechazos) ──
     // La llegada: quién la marcó y en qué puerta (pantalla 30: «10:31 PM · la marcó Fer P. en Principal»).
     await PF.llegadaMesa(PSA, tMesa, 4);

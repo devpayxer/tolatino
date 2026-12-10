@@ -1,7 +1,7 @@
 "use server";
 import { mismoOrigen } from "@/lib/cuenta";
 import { accesoPanel, type Acceso } from "@/lib/panel";
-import { entregar, deshacerLlegada, historial, exportarNegocio, llegadaMesa, ponerEntrega, ponerReglasAforo, reglasAforo, responderIncidencia, subirAforo, subirIncidenciaATolatino, type FilaHistorial, type TipoEntrega, type TipoExport } from "@/lib/puerta-flujo";
+import { entregar, deshacerLlegada, historial, exportarNegocio, llegadaMesa, ponerEntrega, ponerReglasAforo, reglasAforo, responderIncidencia, subirAforo, subirIncidenciaATolatino, type ConteoHist, type FilaHistorial, type Porteros, type TipoEntrega, type TipoExport } from "@/lib/puerta-flujo";
 import { fechaPropia } from "@/lib/puerta-panel";
 import type { Res } from "./acciones";
 
@@ -18,13 +18,14 @@ async function entrar(id: unknown): Promise<Acceso | null> {
 }
 const bi = (m: { es: string; en: string }): Mal => ({ ok: false, mensaje: m });
 
-/* Aviso al X % y freno al 100 %: el aforo y la hora de cerrar quedan como están (cambiar el aforo pide motivo: evtPuertaSubirAforo). */
-export async function evtPuertaAvisoFreno(negocio: string, evento: string, x: { avisoPct: number; freno: boolean }): Promise<Res> {
+/* Aviso al X % (encendido o APAGADO: apagado no hay ámbar ni push) y freno al 100 %: el aforo y la hora de cerrar quedan como están (cambiar el aforo pide
+   motivo: evtPuertaSubirAforo). */
+export async function evtPuertaAvisoFreno(negocio: string, evento: string, x: { aviso: boolean; avisoPct: number; freno: boolean }): Promise<Res> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   const r0 = await reglasAforo(negocio, String(evento ?? ""));
   if (!r0) return no("Ese evento no es de tu negocio.", "That event is not yours.");
-  const r = await ponerReglasAforo(negocio, a.yo.id, String(evento), { ...r0, avisoPct: Math.floor(Number(x?.avisoPct)), freno: x?.freno === true }, null);
+  const r = await ponerReglasAforo(negocio, a.yo.id, String(evento), { ...r0, aviso: x?.aviso !== false, avisoPct: Math.floor(Number(x?.avisoPct)), freno: x?.freno === true }, null);
   return r.ok ? { ok: true } : bi(r.msg);
 }
 /* «Subir el aforo» (o bajarlo): pide motivo y queda en el registro del negocio con el antes y el después. */
@@ -56,13 +57,14 @@ export async function evtEntregaPoner(negocio: string, evento: string, x: TipoEn
   return r.ok ? { ok: true } : bi(r.msg);
 }
 
-/* El historial de check-ins: la página siguiente (cursor) o con otro filtro. Solo lectura; la fecha tiene que ser de este negocio. */
-export async function evtPuertaHistorial(negocio: string, evento: string, fecha: string, f: { res?: string | null; puerta?: string | null; antes?: string | null }, es: boolean):
-  Promise<{ ok: true; filas: FilaHistorial[]; siguiente: string | null } | { ok: false; mensaje: { es: string; en: string } }> {
+/* El historial de check-ins: la página siguiente (cursor) o con otro filtro (qué pasó, puerta, portero) o la búsqueda (en el servidor, sobre toda la fecha).
+   Solo lectura; la fecha tiene que ser de este negocio. Vuelven también las cifras de cada chip. */
+export async function evtPuertaHistorial(negocio: string, evento: string, fecha: string, f: { res?: string | null; puerta?: string | null; portero?: string | null; q?: string | null; antes?: string | null }, es: boolean):
+  Promise<{ ok: true; filas: FilaHistorial[]; siguiente: string | null; conteo: ConteoHist; porteros: Porteros } | { ok: false; mensaje: { es: string; en: string } }> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   if (!(await fechaPropia(negocio, String(evento ?? ""), String(fecha ?? "")))) return no("Esa fecha no es de tu negocio.", "That date is not yours.");
-  const r = await historial({ negocio: negocio }, String(fecha), String(evento), { res: f?.res ?? null, puerta: f?.puerta ?? null, antes: f?.antes ?? null }, es === true);
+  const r = await historial({ negocio: negocio }, String(fecha), String(evento), { res: f?.res ?? null, puerta: f?.puerta ?? null, portero: f?.portero ?? null, q: typeof f?.q === "string" ? f.q.slice(0, 60) : null, antes: f?.antes ?? null }, es === true);
   return { ok: true, ...r };
 }
 /* Exportar CSV (asistencia, cierre o historial): sin teléfonos, correos ni montos; la descarga queda en door_exports con quién y cuándo. */

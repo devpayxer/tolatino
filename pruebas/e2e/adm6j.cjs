@@ -75,7 +75,7 @@ const KEYS = ['evt_recordatorio_hora', 'evt_senal_ordenes_n'];
     ok(await contiene(ad, 'EVENTOS · AVISOS Y RECORDATORIOS') && await contiene(ad, 'EVENTOS · LA PUERTA') && await contiene(ad, 'EVENTOS · EVENTO PRIVADO') && await contiene(ad, 'EVENTOS · CONFIANZA'), 'Configuración › Eventos en subgrupos (publicar, venta, después de comprar, cambios y pago, puerta, evento privado, avisos, Confianza)');
     ok(await contiene(ad, 'Hora del recordatorio del día antes') && await contiene(ad, 'Señal: órdenes desde un mismo dispositivo') && await contiene(ad, 'Boletos guardados mientras pagas'), 'cada clave de la fase con su etiqueta');
     const filas = Number(sql(`select count(*) from config_keys where section = 'eventos'`));
-    ok(filas === 52, `las ${filas} claves de la sección eventos en config_keys (0106–0115, evt_devolucion_alerta_dias de la 0266 y las 4 de la puerta de la 0319)`);
+    ok(filas === 53, `las ${filas} claves de la sección eventos en config_keys (0106–0115, evt_devolucion_alerta_dias de la 0266 y las 5 de la puerta de la 0319)`);
     await clic(ad.getByText('Día de pago de eventos', { exact: true }));
     // 9n-6 (0150): evt_pago_dia ya se cambia aquí (el panel, Liquidaciones y la ayuda dicen el día de la clave).
     await vis(ad.locator('input[aria-label^="VALOR NUEVO"]'));

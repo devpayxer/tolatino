@@ -10,7 +10,7 @@ import { Entregas } from "@tolatino/ui";
 import { bi, diaCorto, hora } from "@/lib/evt-comun";
 import type { EvtPanel } from "@/lib/evt";
 import { RESULTADO, textoIncidencia } from "@/lib/puerta-comun";
-import type { FilaHistorial } from "@/lib/puerta-flujo";
+import type { ConteoHist, FilaHistorial, Porteros } from "@/lib/puerta-flujo";
 import type { MesaFila, PuertaPanelX, TabPuerta } from "@/lib/puerta-panel";
 import { uuid } from "@/lib/uuid";
 import { evtEntregaPoner, evtMesaEntregar, evtMesaLlegada, evtPuertaAvisoFreno, evtPuertaEscalar, evtPuertaExportar, evtPuertaHistorial, evtPuertaResponder, evtPuertaSubirAforo } from "./acciones-puerta-flujo";
@@ -70,14 +70,14 @@ function formAforo(c: Ctx, e: EvtPanel, aforoActual: number): Bloque[] {
 export function reglasAforoFilas(c: Ctx, e: EvtPanel, P: PuertaPanelX): Fila[] {
   const { E2 } = c, G = P.flujo?.reglas;
   if (!G) return [];
-  const aviso = G.avisoPct < 100, pct = aviso ? G.avisoPct : 90;
+  const aviso = G.aviso, pct = G.avisoPct;
   return [
     { key: "a9", icon: "bell", t: E2(`Avisarme al ${pct} % del aforo`, `Alert me at ${pct}% of capacity`),
-      s: aviso ? E2("Aviso ámbar en tu monitor y en cada puerta.", "An amber notice on your monitor and at each door.") : E2("Apagado: el aviso solo sale cuando se llena (100 %).", "Off: the notice only shows when it is full (100%)."), compact: true, tgOn: aviso,
-      onTg: () => void c.run(() => evtPuertaAvisoFreno(c.d.id, e.id, { avisoPct: aviso ? 100 : 90, freno: G.freno }), E2("Regla guardada.", "Rule saved.")) },
+      s: aviso ? E2("Push a ti y aviso ámbar en cada puerta.", "Push to you and an amber notice at each door.") : E2("Apagado: sin push ni aviso ámbar; al 100 % la puerta sigue diciendo que se llenó.", "Off: no push and no amber notice; at 100% the door still says it is full."), compact: true, tgOn: aviso,
+      onTg: () => void c.run(() => evtPuertaAvisoFreno(c.d.id, e.id, { aviso: !aviso, avisoPct: pct, freno: G.freno }), E2("Regla guardada.", "Rule saved.")) },
     { key: "a1", icon: "users", t: E2("Detener la entrada al 100 %", "Stop entry at 100%"),
       s: G.freno ? E2("La puerta deja de marcar hasta que salga alguien.", "The door stops marking until someone leaves.") : E2("Apagado: la puerta deja pasar aunque se llene el aforo.", "Off: the door lets people in even when capacity is full."), compact: true, tgOn: G.freno,
-      onTg: () => void c.run(() => evtPuertaAvisoFreno(c.d.id, e.id, { avisoPct: G.avisoPct, freno: !G.freno }), E2("Regla guardada.", "Rule saved.")) },
+      onTg: () => void c.run(() => evtPuertaAvisoFreno(c.d.id, e.id, { aviso: G.aviso, avisoPct: G.avisoPct, freno: !G.freno }), E2("Regla guardada.", "Rule saved.")) },
   ];
 }
 export function entregasBloques(c: Ctx, e: EvtPanel, P: PuertaPanelX): Bloque[] {
@@ -192,33 +192,47 @@ export function vivoMesas(c: Ctx, e: EvtPanel, P: PuertaPanelX): Bloque[] {
     compact: true, chev: true, onClick: () => c.det(`door:${e.id}@${P.fecha}.mesas`) }] }];
 }
 
-/* ── HISTORIAL: cada escaneo con su resultado (solo lectura), filtros, cursor y exportar ── */
-type Hist = { res: string | null; puerta: string | null; filas: FilaHistorial[]; siguiente: string | null; pila: (string | null)[]; actual: string | null; q: string; carga: boolean };
-async function cargarHist(c: Ctx, e: EvtPanel, P: PuertaPanelX, h: Hist, p: { res?: string | null; puerta?: string | null; antes: string | null; pila: (string | null)[]; juntar?: boolean }) {
-  const res = p.res === undefined ? h.res : p.res, puerta = p.puerta === undefined ? h.puerta : p.puerta;
-  c.setUi({ pHist: { ...h, res, puerta, carga: true } });
-  const r = await evtPuertaHistorial(c.d.id, e.id, P.fecha!, { res, puerta, antes: p.antes }, c.es).catch(() => null);
-  if (!r || !r.ok) { c.setUi({ pHist: { ...h, carga: false } }); c.toast(r && !r.ok ? r.mensaje[c.es ? "es" : "en"] : c.E2("No se pudo cargar. Revisa tu conexión.", "Couldn’t load. Check your connection.")); return; }
-  c.setUi({ pHist: { res, puerta, filas: p.juntar ? [...h.filas, ...r.filas] : r.filas, siguiente: r.siguiente, pila: p.pila, actual: p.antes, q: h.q, carga: false } });
+/* ── HISTORIAL: cada escaneo con su resultado (solo lectura), filtros con sus cifras (las del servidor), puerta y portero, búsqueda en el servidor, cursor y exportar ── */
+type Hist = { res: string | null; puerta: string | null; portero: string | null; filas: FilaHistorial[]; siguiente: string | null; conteo: ConteoHist | null; porteros: Porteros; pila: (string | null)[]; actual: string | null; q: string; carga: boolean };
+let buscarTimer: ReturnType<typeof setTimeout> | null = null;
+async function cargarHist(c: Ctx, e: EvtPanel, P: PuertaPanelX, h: Hist, p: { res?: string | null; puerta?: string | null; portero?: string | null; q?: string; antes: string | null; pila: (string | null)[]; juntar?: boolean }) {
+  const res = p.res === undefined ? h.res : p.res, puerta = p.puerta === undefined ? h.puerta : p.puerta, portero = p.portero === undefined ? h.portero : p.portero, q = p.q === undefined ? h.q : p.q;
+  c.setUi({ pHist: { ...h, res, puerta, portero, q, carga: true } });
+  const r = await evtPuertaHistorial(c.d.id, e.id, P.fecha!, { res, puerta, portero, q: q.trim() || null, antes: p.antes }, c.es).catch(() => null);
+  if (!r || !r.ok) { c.setUi({ pHist: { ...h, res, puerta, portero, q, carga: false } }); c.toast(r && !r.ok ? r.mensaje[c.es ? "es" : "en"] : c.E2("No se pudo cargar. Revisa tu conexión.", "Couldn’t load. Check your connection.")); return; }
+  c.setUi({ pHist: { res, puerta, portero, filas: p.juntar ? [...h.filas, ...r.filas] : r.filas, siguiente: r.siguiente, conteo: r.conteo, porteros: r.porteros, pila: p.pila, actual: p.antes, q, carga: false } });
 }
-const COMO = (c: Ctx, x: FilaHistorial) => x.como === "manual" ? c.E2("A mano", "By hand") : x.como === "offline" ? c.E2("Sin conexión", "Offline") : x.como === "grupo" ? c.E2(`Grupo · ${x.k}`, `Group · ${x.k}`) : "QR";
-const ETIQ = (c: Ctx, x: FilaHistorial) => (x.resolucion === "duplicate" ? c.E2("REPETIDO", "REPEATED") : bi(RESULTADO[x.res].t, c.es));
-const TONO = (x: FilaHistorial) => (x.resolucion === "duplicate" ? "danger" : RESULTADO[x.res].tono === "ok" ? "signal" : RESULTADO[x.res].tono === "warn" ? "pro" : "danger");
+const COMO = (c: Ctx, x: FilaHistorial) => {
+  const p = x.primeroPuerta ? `${x.primeroPuerta} ${x.primeroHora ?? ""}`.trim() : null;
+  if (x.como === "manual") return x.motivo ? x.motivo : c.E2("A mano", "By hand");
+  const base = x.como === "offline" ? c.E2("QR · sin conexión", "QR · offline") : x.k > 1 ? c.E2(`QR · grupo · ${x.k}`, `QR · group · ${x.k}`) : "QR";
+  return base + (p && (x.res === "already_used" || x.resolucion === "duplicate") ? c.E2(` · entró por ${p}`, ` · in through ${p}`) : "");
+};
+const ETIQ = (c: Ctx, x: FilaHistorial) => (x.resolucion === "duplicate" ? c.E2("REPETIDO", "REPEATED") : x.como === "manual" && x.resolucion === "accepted" ? c.E2("A MANO", "BY HAND") : x.dir === "out" && x.resolucion === "accepted" ? c.E2("SALIÓ", "OUT") : bi(RESULTADO[x.res].t, c.es));
+const TONO = (x: FilaHistorial) => (x.resolucion === "duplicate" ? "danger" : x.como === "manual" && x.resolucion === "accepted" ? "action" : x.dir === "out" && x.resolucion === "accepted" ? "neutral" : RESULTADO[x.res].tono === "ok" ? "signal" : RESULTADO[x.res].tono === "warn" ? "pro" : "danger");
 export function historialBloques(c: Ctx, e: EvtPanel, P: PuertaPanelX): Bloque[] {
-  const { E2, es, ui } = c, G = P.flujo;
-  const base: Hist = { res: null, puerta: null, filas: G?.historial?.filas ?? [], siguiente: G?.historial?.siguiente ?? null, pila: [], actual: null, q: "", carga: false };
-  const h = (ui.pHist as Hist | undefined) ?? base, q = h.q.trim().toLowerCase();
-  const filas = q ? h.filas.filter((x) => [x.nombre, x.portero, x.tipo, x.c4 ?? "", x.puerta].join(" ").toLowerCase().includes(q)) : h.filas;
+  const { E2, ui } = c, G = P.flujo;
+  const base: Hist = { res: null, puerta: null, portero: null, filas: G?.historial?.filas ?? [], siguiente: G?.historial?.siguiente ?? null, conteo: G?.historial?.conteo ?? null, porteros: G?.historial?.porteros ?? [], pila: [], actual: null, q: "", carga: false };
+  const h = (ui.pHist as Hist | undefined) ?? base, filas = h.filas, K = h.conteo;
   const puertas = G?.monitor?.puertas.map((p) => p.puerta) ?? [];
+  const n = (k: keyof ConteoHist) => (K ? ` · ${K[k]}` : "");
+  // La búsqueda va al servidor (toda la fecha, no solo lo cargado), medio segundo después de dejar de escribir.
+  const buscar = (x: string) => { c.setUi({ pHist: { ...h, q: x } }); if (buscarTimer) clearTimeout(buscarTimer); buscarTimer = setTimeout(() => void cargarHist(c, e, P, { ...h, q: x }, { q: x, antes: null, pila: [] }), 450); };
   const out: Bloque[] = [
-    { type: "search", val: h.q, ph: E2("Nombre, código del boleto o portero", "Name, ticket code or door staff"), onChange: (x: string) => c.setUi({ pHist: { ...h, q: x } }), onClear: () => c.setUi({ pHist: { ...h, q: "" } }) },
-    { type: "chips", k: E2("QUÉ PASÓ", "WHAT HAPPENED"), items: ([[null, E2("Todo", "All")], ["aceptados", E2("Entradas y salidas", "Entries and exits")], ["rechazados", E2("Rechazados", "Rejected")], ["repetidos", E2("Repetidos", "Repeated")]] as [string | null, string][])
+    { type: "search", val: h.q, ph: E2("Nombre, código del boleto o portero", "Name, ticket code or door staff"), onChange: buscar, onClear: () => void cargarHist(c, e, P, h, { q: "", antes: null, pila: [] }) },
+    { type: "chips", k: E2("QUÉ PASÓ", "WHAT HAPPENED"), items: ([[null, E2(`Todo${n("todos")}`, `All${n("todos")}`)], ["entradas", E2(`Entradas${n("entradas")}`, `Entries${n("entradas")}`)], ["salidas", E2(`Salidas${n("salidas")}`, `Exits${n("salidas")}`)],
+      ["rechazados", E2(`Rechazados${n("rechazados")}`, `Rejected${n("rechazados")}`)], ["repetidos", E2(`Repetidos${n("repetidos")}`, `Repeated${n("repetidos")}`)], ["manual", E2(`A mano${n("manual")}`, `By hand${n("manual")}`)],
+      ["offline", E2(`Sin conexión${n("offline")}`, `Offline${n("offline")}`)]] as [string | null, string][])
       .map(([k, l]) => ({ l, v: h.res === k ? "selected" : "filter", onClick: () => void cargarHist(c, e, P, h, { res: k, antes: null, pila: [] }) })) },
   ];
-  if (puertas.length) out.push({ type: "chips", k: E2("PUERTA", "DOOR"), items: [[null, E2("Todas las puertas", "All doors")] as [string | null, string], ...puertas.map((p) => [p, p] as [string | null, string])]
-    .map(([k, l]) => ({ l, v: h.puerta === k ? "selected" : "filter", onClick: () => void cargarHist(c, e, P, h, { puerta: k, antes: null, pila: [] }) })) });
+  if (puertas.length || h.porteros.length) out.push({ type: "chips", k: E2("PUERTA Y PORTERO", "DOOR AND STAFF"), items: [
+    { l: E2("Todas las puertas", "All doors"), v: !h.puerta && !h.portero ? "selected" : "filter", onClick: () => void cargarHist(c, e, P, h, { puerta: null, portero: null, antes: null, pila: [] }) },
+    ...puertas.map((p) => ({ l: p, v: h.puerta === p ? "selected" : "filter", onClick: () => void cargarHist(c, e, P, h, { puerta: h.puerta === p ? null : p, antes: null, pila: [] }) })),
+    ...h.porteros.map((p) => ({ l: p.nombre, v: h.portero === p.k ? "selected" : "filter", onClick: () => void cargarHist(c, e, P, h, { portero: h.portero === p.k ? null : p.k, antes: null, pila: [] }) }))] });
   const pagina = E2(`Página ${h.pila.length + 1}`, `Page ${h.pila.length + 1}`);
-  if (!filas.length) out.push({ type: "empty", icon: "clock", t: h.carga ? E2("Cargando…", "Loading…") : q ? E2("Nadie con eso en lo que ya cargaste", "Nobody matches in what you have loaded") : E2("Todavía no hay escaneos", "No scans yet"), s: q ? E2("Busca solo dentro de las páginas cargadas. Usa «Ver más» para traer más.", "Search only covers the pages loaded. Use “See more” to bring more.") : E2("Cada escaneo de tus porteros sale aquí, del más nuevo al más viejo.", "Every scan from your door staff shows here, newest first.") });
+  const buscando = h.q.trim().length >= 2;
+  if (!filas.length) out.push({ type: "empty", icon: "clock", t: h.carga ? E2("Cargando…", "Loading…") : buscando ? E2("Nadie con eso en esta fecha", "Nobody matches on this date") : E2("Todavía no hay escaneos", "No scans yet"),
+    s: buscando ? E2("Busca por nombre, los últimos 4 del código o el portero, en todos los escaneos de la fecha.", "Search by name, the last 4 of the code or the door staff, across every scan of the date.") : E2("Cada escaneo de tus porteros sale aquí, del más nuevo al más viejo.", "Every scan from your door staff shows here, newest first.") });
   else if (c.desk) out.push({ type: "pieza", el: <A.DenseTable columns="92px minmax(0,1.3fr) minmax(0,1.5fr) 150px 110px minmax(0,1.1fr) minmax(0,1.5fr)"
     head={[E2("HORA", "TIME"), E2("PERSONA", "PERSON"), E2("BOLETO", "TICKET"), E2("RESULTADO", "RESULT"), E2("PUERTA", "DOOR"), E2("PORTERO", "DOOR STAFF"), E2("CÓMO", "HOW")].map((label) => ({ label }))}
     rows={filas.map((x) => ({ key: x.id, cells: [{ text: x.hora }, { text: x.nombre, bold: true }, { text: [x.tipo, x.c4 ? `····${x.c4}` : ""].filter(Boolean).join(" · ") }, { tag: ETIQ(c, x), tone: TONO(x) }, { text: x.puerta }, { text: x.portero }, { text: COMO(c, x) }] }))}
@@ -226,9 +240,9 @@ export function historialBloques(c: Ctx, e: EvtPanel, P: PuertaPanelX): Bloque[]
       onPrev: () => { const p = h.pila.slice(0, -1), antes = h.pila.at(-1) ?? null; void cargarHist(c, e, P, h, { antes, pila: p }); },
       onNext: () => void cargarHist(c, e, P, h, { antes: h.siguiente, pila: [...h.pila, h.actual] }) }} /> });
   else {
-    out.push({ type: "rows", k: E2("ESCANEOS · DEL MÁS NUEVO", "SCANS · NEWEST FIRST"), items: filas.map((x): Fila => {
+    out.push({ type: "rows", k: K ? E2(`${K.todos} ESCANEOS · DEL MÁS NUEVO`, `${K.todos} SCANS · NEWEST FIRST`) : E2("ESCANEOS · DEL MÁS NUEVO", "SCANS · NEWEST FIRST"), items: filas.map((x): Fila => {
       const tono = TONO(x), tone = tono;
-      return { key: x.id, icon: tono === "danger" ? "warning" : "check", ibg: tono === "danger" ? "rgba(192,57,43,.1)" : tono === "signal" ? "rgba(0,229,196,.18)" : undefined, ifg: tono === "danger" ? "var(--tl-danger)" : tono === "signal" ? "var(--tl-open-text)" : undefined,
+      return { key: x.id, icon: tono === "danger" ? "warning" : tono === "neutral" ? "right" : "check", ibg: tono === "danger" ? "rgba(192,57,43,.1)" : tono === "signal" ? "rgba(0,229,196,.18)" : undefined, ifg: tono === "danger" ? "var(--tl-danger)" : tono === "signal" ? "var(--tl-open-text)" : undefined,
         t: x.nombre, s: `${[x.tipo, x.c4 ? `····${x.c4}` : ""].filter(Boolean).join(" · ")} · ${E2("Puerta", "Door")} ${x.puerta} · ${x.portero} · ${COMO(c, x)}`, m: x.hora, tag: ETIQ(c, x), tone, compact: true, chev: false };
     }) });
     if (h.siguiente) out.push({ type: "acts", items: [{ l: h.carga ? E2("Cargando…", "Loading…") : E2("Ver más", "See more"), v: "secondary", off: h.carga, onClick: () => void cargarHist(c, e, P, h, { antes: h.siguiente, pila: [...h.pila, h.actual], juntar: true }) }] });

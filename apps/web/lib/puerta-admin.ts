@@ -1,9 +1,8 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
-import { esSuNegocio } from "./su-persona";
-import { equipo, incidencias, resumenFecha, ultimos } from "./puerta";
-import { hora12, nombreCorto, type Bi, type Resultado, type Resumen } from "./puerta-comun";
+import { equipo, incidencias, resumenFecha, resumenFechas, ultimos } from "./puerta";
+import { hora12, type Bi, type Resultado, type Resumen } from "./puerta-comun";
 
 /* 6g · Super Admin › Eventos y boletos › Modo puerta (secEvt L1005–1056: «en solo lectura, para disputas de "me cobraron y no entré"»):
    las puertas abiertas ahora y las fechas recientes con escaneos (ADENTRO · FALTAN · RECHAZADOS · REPETIDOS), y de una fecha: los últimos
@@ -23,8 +22,8 @@ export async function puertasAdmin(s: Staff): Promise<{ ahora: PuertaAdm[]; reci
               and (exists (select 1 from door_sessions x where x.event_date_id = d.id) or e.entry <> 'free'))
           or (d.starts_at > now() - interval '7 days' and d.starts_at < now() and exists (select 1 from door_counts k where k.event_date_id = d.id)))
       order by d.starts_at desc limit 60`, [s.cities])).rows;
-  const R = await Promise.all(r.map((x) => resumenFecha(x.fecha)));
-  const L = r.map((x, i) => ({ ...x, h0: hora12(x.h0), r: R[i]! }));
+  const R = await resumenFechas(r.map((x) => x.fecha)); // una consulta para todas (sin N+1)
+  const L = r.map((x) => ({ ...x, h0: hora12(x.h0), r: R[x.fecha] ?? { adentro: 0, entraron: 0, esperados: 0, faltan: 0, rechazados: 0, repetidos: 0, aforo: 0, pct: 0, alerta: false, lleno: false, alertaPct: 90 } }));
   return { ahora: L.filter((x) => x.ahora), recientes: L.filter((x) => !x.ahora) };
 }
 export async function puertaAdmin(s: Staff, fecha: string) {
@@ -33,9 +32,13 @@ export async function puertaAdmin(s: Staff, fecha: string) {
     `select d.id::text as fecha, e.id::text as evento, e.title as titulo, b.name as negocio, b.id as nid, c.name as ciudad, c.timezone as tz, d.local_date::text as dia, to_char(d.starts_at at time zone c.timezone, 'HH24:MI') as h0
        from event_dates d join events e on e.id = d.event_id join businesses b on b.id = e.business_id join cities c on c.id = d.city_id where d.id = $2::bigint and ${CIUDAD}`, [s.cities, fecha])).rows[0];
   if (!x) return null;
-  const [r, ult, eq, inc, pu] = await Promise.all([resumenFecha(fecha), ultimos(fecha, x.tz, true, 30), equipo(fecha, x.tz), incidencias(fecha, x.tz),
-    db().query<{ puerta: string; adentro: number; entraron: number; rechazados: number; repetidos: number }>(`select door_name as puerta, inside_n as adentro, entered_n as entraron, rejected_n as rechazados, dup_n as repetidos from door_counts where event_date_id = $1::bigint order by entered_n desc`, [fecha])]);
-  return { ...x, h0: hora12(x.h0), r, ultimos: ult, equipo: eq, incidencias: inc, puertas: pu.rows };
+  const [r, ult, eq, inc, pu, k] = await Promise.all([resumenFecha(fecha), ultimos(fecha, x.tz, true, 30), equipo(fecha, x.tz), incidencias(fecha, x.tz),
+    db().query<{ puerta: string; adentro: number; entraron: number; rechazados: number; repetidos: number }>(`select door_name as puerta, inside_n as adentro, entered_n as entraron, rejected_n as rechazados, dup_n as repetidos from door_counts where event_date_id = $1::bigint order by entered_n desc`, [fecha]),
+    // Las cifras de la fecha entera que el contador no lleva (pantalla 44: A MANO · SIN CONEXIÓN · repetidos sin conexión): una pasada por los escaneos de ESA fecha.
+    db().query<{ manual: number; offline: number; dupOff: number; subidos: number }>(
+      `select count(*) filter (where manual_reason is not null)::int as manual, count(*) filter (where offline)::int as offline, count(*) filter (where offline and resolution = 'duplicate')::int as "dupOff",
+              count(*) filter (where offline and sync_id is not null)::int as subidos from ticket_scans_ef where event_date_id = $1::bigint`, [fecha])]);
+  return { ...x, h0: hora12(x.h0), r, ultimos: ult, equipo: eq, incidencias: inc, puertas: pu.rows, cifras: k.rows[0] ?? { manual: 0, offline: 0, dupOff: 0, subidos: 0 } };
 }
 /* Cada escaneo de un boleto (la ficha del boleto en el Super Admin): resultado VIGENTE, puerta, quién y cuándo. 6h: los de sin conexión con
    la hora del teléfono corregida, cuándo llegaron al servidor, el desfase del reloj (marcado si es grande) y si una subida posterior los
@@ -55,9 +58,10 @@ export async function escaneosBoleto(s: Staff, code: string) {
 /* 9a-adm · La cola de incidencias de puerta (Super Admin › Eventos y boletos › Incidencias de puerta) y la auditoría de una fecha: lo que las funciones de
    lib/puerta-flujo.ts no dan de una vez. Todo solo lectura, con las ciudades del equipo (s.cities: el selector del encabezado también) y evt:ver. Sin teléfonos,
    correos ni montos. Las cifras salen de UNA consulta que usa el índice de las abiertas (door_incidents_cola_idx): crece con lo abierto, no con la historia. */
-export type ResumenInc = { abiertas: number; nuevas: number; enRevision: number; esperando: number; vencidas: number; sinTomar: number; ciudades: number; masVieja: string | null; vencidaEn: string | null };
+export type ResumenInc = { abiertas: number; nuevas: number; enRevision: number; esperando: number; vencidas: number; sinTomar: number; ciudades: number; masVieja: string | null; vencidaEn: string | null;
+  resueltas7: number; mediana7h: number | null };
 export async function resumenIncidencias(s: Staff): Promise<ResumenInc> {
-  const vacio: ResumenInc = { abiertas: 0, nuevas: 0, enRevision: 0, esperando: 0, vencidas: 0, sinTomar: 0, ciudades: 0, masVieja: null, vencidaEn: null };
+  const vacio: ResumenInc = { abiertas: 0, nuevas: 0, enRevision: 0, esperando: 0, vencidas: 0, sinTomar: 0, ciudades: 0, masVieja: null, vencidaEn: null, resueltas7: 0, mediana7h: null };
   if (!s.puede("evt", "ver")) return vacio;
   const r = (await db().query<ResumenInc>(
     `select count(*)::int as abiertas, (count(*) filter (where i.admin_state = 'nueva'))::int as nuevas, (count(*) filter (where i.admin_state = 'en_revision'))::int as "enRevision",
@@ -67,7 +71,11 @@ export async function resumenIncidencias(s: Staff): Promise<ResumenInc> {
             (array_agg(c.name order by i.due_at) filter (where i.due_at < now()))[1] as "vencidaEn"
        from door_incidents i join cities c on c.id = i.city_id
       where i.escalated_at is not null and i.admin_state <> 'resuelta' and (cardinality($1::text[]) = 0 or i.city_id = any($1::text[]))`, [s.cities])).rows[0];
-  return r ?? vacio;
+  // «RESUELTAS · 7 DÍAS» y su mediana (de escalada a resuelta): el índice de las resueltas (door_incidents_resueltas_idx), solo la última semana.
+  const k = (await db().query<{ n: number; h: number | null }>(
+    `select count(*)::int as n, round((percentile_cont(0.5) within group (order by extract(epoch from i.resolved_at - i.escalated_at)) / 3600)::numeric, 1)::float8 as h
+       from door_incidents i where i.admin_state = 'resuelta' and i.resolved_at > now() - interval '7 days' and (cardinality($1::text[]) = 0 or i.city_id = any($1::text[]))`, [s.cities])).rows[0];
+  return { ...(r ?? vacio), resueltas7: k?.n ?? 0, mediana7h: k?.h ?? null };
 }
 /* A quién se le puede pasar una incidencia: el equipo con permiso para decidirla (evt:aprobar), con alcance sobre la ciudad de ESA incidencia y que no sea de su negocio
    (el equipo no decide lo suyo). */
@@ -101,30 +109,8 @@ export async function accionesNegocio(s: Staff, fecha: string): Promise<AccionNe
      ) z order by z.orden::numeric desc limit 60`, [s.cities, fecha])).rows;
   return r.map(({ orden: _o, ...x }) => ({ ...x, hora: hora12(x.hora) }));
 }
-/* Lo que el detalle de una incidencia escalada necesita y incidenciaAdmin (puerta-flujo) no trae: la ciudad, quién la tiene y quién la escaló (su nombre corto),
-   la puerta y el portero, el plazo exacto y lo que se dijo al resolverla. Una consulta, solo de una incidencia que ya es de las ciudades del equipo. */
-export type ExtraInc = { ciudad: string; dueno: string | null; duenoId: string | null; escalo: string | null; motivoEscala: string | null; puerta: string | null; portero: string | null; origen: string; dia: string; h0: string; venceIso: string; resolucion: string | null; fecha: string; suya: boolean };
-export async function extraIncidencia(s: Staff, id: string): Promise<ExtraInc | null> {
-  if (!s.puede("evt", "ver") || !ID.test(String(id ?? ""))) return null;
-  const r = (await db().query<Omit<ExtraInc, "suya"> & { neg: string; dn: string | null; dl: string | null; en: string | null; el: string | null; pn: string | null }>(
-    `select c.name as ciudad, ow.first_name as dn, ow.last_name as dl, i.admin_owner_id::text as "duenoId", esc.first_name as en, esc.last_name as el, i.escalation_reason as "motivoEscala",
-            ss.door_name as puerta, coalesce(f.display_name, nullif(pu.first_name, '')) as pn, i.source as origen, d.local_date::text as dia, to_char(d.starts_at at time zone c.timezone, 'HH24:MI') as h0,
-            to_char(i.due_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "venceIso", i.resolution_reason as resolucion, i.event_date_id::text as fecha, i.business_id as neg
-       from door_incidents i join cities c on c.id = i.city_id join event_dates d on d.id = i.event_date_id left join users ow on ow.id = i.admin_owner_id left join users esc on esc.id = i.escalated_by
-       left join door_sessions ss on ss.id = i.session_id left join door_staff f on f.id = ss.door_staff_id left join users pu on pu.id = ss.user_id
-      where i.id = $2::bigint and i.escalated_at is not null and (cardinality($1::text[]) = 0 or i.city_id = any($1::text[]))`, [s.cities, id])).rows[0];
-  if (!r) return null;
-  const { dn, dl, en, el, pn, neg, ...x } = r;
-  return { ...x, suya: await esSuNegocio(db(), s.id, neg), dueno: dn ? nombreCorto(dn, dl) : null, escalo: en ? nombreCorto(en, el) : null, portero: pn ?? null, h0: hora12(x.h0) };
-}
 /* El negocio de una incidencia escalada (para preguntar si es SU negocio antes de decidirla: el equipo no decide lo suyo). */
 export async function negocioDeIncidencia(id: string): Promise<string | null> {
   if (!ID.test(String(id ?? ""))) return null;
   return (await db().query<{ b: string }>(`select business_id as b from door_incidents where id = $1::bigint and escalated_at is not null`, [id])).rows[0]?.b ?? null;
-}
-/* Lo que escribió quien reportó cada incidencia de una página de la cola (una sola consulta por los ids de esa página; los ids ya salieron de la cola de las ciudades del equipo). */
-export async function notasDeIncidencias(ids: string[]): Promise<Record<string, string>> {
-  const L = ids.filter((x) => ID.test(x)).slice(0, 60);
-  if (!L.length) return {};
-  return Object.fromEntries((await db().query<{ id: string; note: string }>(`select id::text, note from door_incidents where id = any($1::bigint[])`, [L])).rows.map((x) => [x.id, x.note]));
 }

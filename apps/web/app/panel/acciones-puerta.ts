@@ -4,7 +4,7 @@ import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { abrirPuerta } from "@/lib/puerta";
-import { asignarPortero, avisarInvitacion, cerrarIncidencia, cerrarSesionPanel, desasignarPortero, invitarPortero, quitarPortero, reglasPuerta, type ReglasIn } from "@/lib/puerta-equipo";
+import { asignarPortero, avisarInvitacion, cerrarIncidencia, cerrarSesionPanel, desasignarPortero, invitarPortero, quitarPortero, reenviarCodigo, reglasPuerta, type ReglasIn } from "@/lib/puerta-equipo";
 import { ponerReglasAforo, reglasAforo, revocarSesion } from "@/lib/puerta-flujo";
 import type { Res } from "./acciones";
 
@@ -34,6 +34,19 @@ export async function evtPorteroInvitar(negocio: string, nombre: string, tel: st
   });
   if (!r.ok) return { ok: false, mensaje: r.msg };
   await avisarInvitacion(a.negocio.id, r.id, t, r.codigo);
+  return { ok: true, codigo: r.codigo };
+}
+/* «Mandar el código otra vez» (pantalla 36): solo a un portero invitado, con tope diario; el teléfono no sale del servidor (en la auditoría, solo «··1234»). */
+export async function evtPorteroReenviar(negocio: string, id: string): Promise<Res & { codigo?: string }> {
+  const a = await entrar(negocio);
+  if (!a) return SIN_ACCESO;
+  const r = await tx(async (c) => {
+    const r = await reenviarCodigo(a.negocio.id, a.yo.id, String(id ?? ""), c);
+    if (r.ok) await auditar(c, a, "puerta.reenviar", { portero: String(id), telefono: `··${r.tel4}`, codigoNuevo: r.nuevo });
+    return r;
+  });
+  if (!r.ok) return { ok: false, mensaje: r.msg };
+  await avisarInvitacion(a.negocio.id, String(id), r.tel, r.codigo);
   return { ok: true, codigo: r.codigo };
 }
 export async function evtPorteroQuitar(negocio: string, id: string, motivo: string): Promise<Res> {

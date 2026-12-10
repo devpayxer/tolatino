@@ -118,6 +118,12 @@ export function hora12(hhmm: string | null | undefined): string {
   const [h = 0, m = 0] = hhmm.split(":").map(Number);
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
+/* La hora con segundos (la auditoría del Super Admin: «11:23:41 PM»). */
+export function hora12s(hhmmss: string | null | undefined): string {
+  if (!hhmmss || !/^\d{1,2}:\d{2}:\d{2}$/.test(hhmmss)) return "";
+  const [h = 0, m = 0, x = 0] = hhmmss.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
 /* Nombre + inicial (lo único que ve la puerta de una persona). Una cortesía muestra el nombre que puso el organizador. */
 export function nombreCorto(nombre: string | null | undefined, apellido?: string | null): string {
   const p = String(nombre ?? "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);

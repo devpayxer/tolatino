@@ -117,8 +117,14 @@ export async function cerrarPuerta(ctx: CtxPuerta): Promise<{ ok: true }> {
 
 /* ── La cabecera viva: adentro / faltan / rechazados / repetidos / aforo (la usan la puerta, el SSE, el panel y el admin) ── */
 export async function resumenFecha(fecha: string): Promise<Resumen> {
-  const r = (await db().query<{ adentro: number; entraron: number; llegaron: number; esperados: number; rechazados: number; repetidos: number; aforo: number; alerta: number }>(
-    `select d.inside_n as adentro, d.entered_n as entraron,
+  return (await resumenFechas([fecha]))[String(fecha)] ?? { adentro: 0, entraron: 0, esperados: 0, faltan: 0, rechazados: 0, repetidos: 0, aforo: 0, pct: 0, alerta: false, lleno: false, alertaPct: 90 };
+}
+/* Lo mismo de varias fechas en UNA consulta (el Super Admin lista hasta 60: sin N+1). Con el aviso apagado en las reglas no hay ámbar. */
+export async function resumenFechas(fechas: string[]): Promise<Record<string, Resumen>> {
+  const L = [...new Set(fechas.map(String))].filter((x) => /^\d{1,18}$/.test(x)).slice(0, 200);
+  if (!L.length) return {};
+  const R = (await db().query<{ id: string; adentro: number; entraron: number; llegaron: number; esperados: number; rechazados: number; repetidos: number; aforo: number; aviso: boolean; alerta: number }>(
+    `select d.id::text, d.inside_n as adentro, d.entered_n as entraron,
             coalesce((select sum(x.entered_n) from ticket_entries x where x.event_date_id = d.id), 0)::int
               + coalesce((select sum(v.arrived_n) from rsvps v where v.event_date_id = d.id), 0)::int as llegaron,
             coalesce((select sum(t.admits) from tickets t where t.event_id = e.id and t.status in ('valid', 'used')
@@ -126,12 +132,13 @@ export async function resumenFecha(fecha: string): Promise<Resumen> {
               + coalesce((select sum(v.party) from rsvps v where v.event_date_id = d.id and v.status in ('going', 'attended')), 0)::int as esperados,
             coalesce((select sum(c.rejected_n) from door_counts c where c.event_date_id = d.id), 0)::int as rechazados,
             coalesce((select sum(c.dup_n) from door_counts c where c.event_date_id = d.id), 0)::int as repetidos,
-            puerta_aforo(d.id) as aforo, coalesce((select r.capacity_alert_pct from event_door_rules r where r.event_id = e.id)::int, cfg_int('puerta_aforo_alerta_pct')) as alerta
-       from event_dates d join events e on e.id = d.event_id where d.id = $1::bigint`, [fecha])).rows[0];
-  if (!r) return { adentro: 0, entraron: 0, esperados: 0, faltan: 0, rechazados: 0, repetidos: 0, aforo: 0, pct: 0, alerta: false, lleno: false, alertaPct: 90 };
-  const pct = r.aforo > 0 ? Math.round((r.adentro * 100) / r.aforo) : 0;
-  return { adentro: r.adentro, entraron: r.entraron, esperados: r.esperados, faltan: Math.max(0, r.esperados - r.llegaron), rechazados: r.rechazados, repetidos: r.repetidos, aforo: r.aforo,
-    pct, alerta: r.aforo > 0 && pct >= r.alerta, lleno: r.aforo > 0 && r.adentro >= r.aforo, alertaPct: r.alerta };
+            puerta_aforo(d.id) as aforo, coalesce(r.capacity_alert, true) as aviso, coalesce(r.capacity_alert_pct::int, cfg_int('puerta_aforo_alerta_pct')) as alerta
+       from event_dates d join events e on e.id = d.event_id left join event_door_rules r on r.event_id = e.id where d.id = any($1::bigint[])`, [L])).rows;
+  return Object.fromEntries(R.map((r) => {
+    const pct = r.aforo > 0 ? Math.round((r.adentro * 100) / r.aforo) : 0;
+    return [r.id, { adentro: r.adentro, entraron: r.entraron, esperados: r.esperados, faltan: Math.max(0, r.esperados - r.llegaron), rechazados: r.rechazados, repetidos: r.repetidos, aforo: r.aforo,
+      pct, alerta: r.aviso && r.aforo > 0 && pct >= r.alerta, lleno: r.aforo > 0 && r.adentro >= r.aforo, alertaPct: r.alerta } satisfies Resumen];
+  }));
 }
 
 /* ── Lo que la puerta muestra de un boleto (SOLO de este evento: nombre + inicial, tipo, mesa, entradas; nunca montos ni teléfono). Del código, solo
@@ -186,6 +193,12 @@ async function vista(ctx: CtxPuerta, sc: { id: string; result: Resultado; ticket
   };
 }
 type FilaScan = { id: string; result: Resultado; ticket_id: string | null; admits_n: number; direction: "in" | "out" };
+/* Después de una entrada que dejó pasar a alguien: el aviso al dueño al llegar al % del aforo (lib/puerta-flujo › avisoAforo; la base decide y lo da una vez). */
+const ENTRA: Resultado[] = ["valid", "manual", "count"];
+async function trasEntrar(fecha: string, res: Resultado | string, dir: string | undefined, k: number) {
+  if (dir === "out" || k < 1 || !(ENTRA as string[]).includes(String(res))) return;
+  await (await import("./puerta-flujo")).avisoAforo(fecha);
+}
 const SCAN = `id::text, result, ticket_id::text, admits_n, direction`;
 
 /* ── CHK-SCAN · El QR: la firma Ed25519 se verifica con la llave PÚBLICA; la base decide con la fila del boleto bloqueada ── */
@@ -216,6 +229,7 @@ export async function escanearQR(ctx: CtxPuerta, texto: string, raw: Record<stri
     }
     const sc = (await conReintento(() => db().query<FilaScan>(`select ${SCAN} from puerta_entrada($1::uuid, $2::bigint, $3, $4::bigint, $5, $6, $7, $8, null, to_timestamp($9::double precision / 1000), false)`,
       [e.id, ctx.sesion, ctx.userId, v.d.id, v.d.ver, sha(t), e.dir, e.n, e.at]))).rows[0]!;
+    await trasEntrar(ctx.fecha, sc.result, sc.direction, sc.admits_n);
     return { ok: true, v: await vista(ctx, sc, es, e.revisado) };
   } catch (x) { return errPuerta(x); }
 }
@@ -236,6 +250,13 @@ async function pregunta(ctx: CtxPuerta, tid: string, ver: number | null, id: str
     edad: ctx.edad, pideId: ctx.pideId && ctx.edad > 0, cortesia: b.comp, transferido: b.transferido, reentrada: ctx.reentrada };
 }
 
+/* La lista de la noche desde la puerta: marcar la llegada (llegadaNoche, su transacción con reintento) y, ya confirmada, el aviso al dueño al % del aforo. */
+export async function entradaNoche(ctx: CtxPuerta, numero: string, n: number, raw: Record<string, unknown>): ReturnType<typeof llegadaNoche> {
+  const out = await llegadaNoche(ctx, numero, n, raw);
+  if (out.ok) await trasEntrar(ctx.fecha, "valid", "in", 1);
+  return out;
+}
+
 /* ── CHK-BUSCAR · Entrada manual (no trajo QR): el boleto que se encontró por nombre o código, con motivo ── */
 export async function entradaManual(ctx: CtxPuerta, ticketId: string, motivo: string, raw: Record<string, unknown>, es: boolean): Promise<ResEscaneo> {
   const e = limpiarIn(raw), m = String(motivo ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
@@ -245,6 +266,7 @@ export async function entradaManual(ctx: CtxPuerta, ticketId: string, motivo: st
     if (e.previo && e.dir === "in") { const p = await pregunta(ctx, ticketId, null, e.id, es); if (p) return { ok: true, pregunta: p }; }
     const sc = (await conReintento(() => db().query<FilaScan>(`select ${SCAN} from puerta_entrada($1::uuid, $2::bigint, $3, $4::bigint, null, null, $5, $6, $7, to_timestamp($8::double precision / 1000), false)`,
       [e.id, ctx.sesion, ctx.userId, ticketId, e.dir, e.n, m, e.at]))).rows[0]!;
+    await trasEntrar(ctx.fecha, sc.result, sc.direction, sc.admits_n);
     return { ok: true, v: await vista(ctx, sc, es, e.revisado) };
   } catch (x) { return errPuerta(x); }
 }
@@ -257,6 +279,7 @@ export async function marcarRsvp(ctx: CtxPuerta, rsvpId: string, raw: Record<str
     const sc = (await conReintento(() => db().query<FilaScan & { rsvp_id: string | null }>(`select ${SCAN}, rsvp_id::text from puerta_rsvp($1::uuid, $2::bigint, $3, $4::bigint, $5, to_timestamp($6::double precision / 1000), false)`,
       [e.id, ctx.sesion, ctx.userId, rsvpId, e.n, e.at]))).rows[0]!;
     const v = (await db().query<{ a: number; p: number }>(`select arrived_n as a, party as p from rsvps where id = $1::bigint and event_id = $2::bigint`, [rsvpId, ctx.evento])).rows[0];
+    await trasEntrar(ctx.fecha, sc.result, sc.direction, sc.admits_n);
     return { ok: true, res: sc.result, k: sc.admits_n, llegaron: v?.a ?? 0, de: v?.p ?? 0 };
   } catch (x) { return errPuerta(x); }
 }
@@ -267,6 +290,7 @@ export async function contar(ctx: CtxPuerta, raw: Record<string, unknown>): Prom
   if (!e) return no("Conteo sin identificador. Actualiza la app.", "Count without an id. Update the app.");
   try {
     const sc = (await conReintento(() => db().query<FilaScan>(`select ${SCAN} from puerta_contar($1::uuid, $2::bigint, $3, $4, $5, to_timestamp($6::double precision / 1000), false)`, [e.id, ctx.sesion, ctx.userId, e.n ?? 1, e.dir, e.at]))).rows[0]!;
+    await trasEntrar(ctx.fecha, sc.result, sc.direction, sc.admits_n);
     return { ok: true, res: sc.result, k: sc.admits_n };
   } catch (x) { return errPuerta(x); }
 }
@@ -453,9 +477,9 @@ export async function incidencia(ctx: CtxPuerta, kind: string, nota: string, cod
 /* 6h · Las automáticas (duplicado sin conexión, entró con un boleto que ya no valía) traen las dos puertas y horas: la del escaneo de más
    (o sin valor) y la de quien ganó AHORA (la primera entrada vigente por la hora que cuenta). */
 export async function incidencias(fecha: string, tz: string) {
-  return (await db().query<{ id: string; kind: string; nota: string; st: string; hora: string; puerta: string | null; quien: string; code: string | null; auto: boolean;
+  return (await db().query<{ id: string; kind: string; nota: string; st: string; escalada: boolean; hora: string; puerta: string | null; quien: string; code: string | null; auto: boolean;
     aPuerta: string | null; aHora: string | null; gPuerta: string | null; gHora: string | null; res: Resultado | null }>(
-    `select i.id::text, i.kind, i.note as nota, i.status as st, to_char(i.at at time zone $2, 'HH24:MI') as hora, s.door_name as puerta,
+    `select i.id::text, i.kind, i.note as nota, i.status as st, i.escalated_at is not null as escalada, to_char(i.at at time zone $2, 'HH24:MI') as hora, s.door_name as puerta,
             coalesce(nullif(u.first_name, ''), '—') as quien, '··' || right(t.code, 4) as code, i.auto, a.door_name as "aPuerta", to_char(a.at_eff at time zone $2, 'HH24:MI') as "aHora", a.result as res,
             g.door_name as "gPuerta", to_char(g.at_eff at time zone $2, 'HH24:MI') as "gHora"
        from door_incidents i left join door_sessions s on s.id = i.session_id left join users u on u.id = i.by_user left join tickets t on t.id = i.ticket_id

@@ -123,6 +123,11 @@ export async function aplicarCola(userId: string, sesion: string, device: string
     await (await import("./avisos")).avisarNegocio(inc.neg, "puerta_incidencia", { quien: "To'Latino", puerta: inc.puerta, evento: inc.t ?? "", tipo: inc.n === 1 ? { es: "boleto que entró sin conexión y no valía o ya había entrado", en: "ticket that got in offline and was not valid or had already been used" } : { es: `${inc.n} boletos que entraron sin conexión y no valían o ya habían entrado`, en: `${inc.n} tickets that got in offline and were not valid or had already been used` }, nota: "" },
       { href: `/panel/${inc.neg}/eventos?det=door:${inc.eid}@${inc.fid}`, ref: ["event_date", inc.fid] }).catch(() => undefined);
   }
+  // Lo que entró sin señal también cuenta para el aviso del % del aforo (una vez por fecha: la base).
+  if (nuevos.some((h) => h.resolucion === "accepted")) {
+    const f = (await db().query<{ f: string }>(`select event_date_id::text as f from door_sessions where id = $1::bigint`, [sesion])).rows[0]?.f;
+    if (f) await (await import("./puerta-flujo")).avisoAforo(f);
+  }
   return { ok: true, hechos, choques: await choquesDe(sesion, nuevos.map((h) => h.id)), sync: syncId, desfaseMs: desfase, desviado, quedan: Math.max(0, todos.length - L.length) };
 }
 

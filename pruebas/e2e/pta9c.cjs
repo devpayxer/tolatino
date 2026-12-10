@@ -117,9 +117,11 @@ const OUT = S + '/cap/';
     await pd.getByRole('switch', { name: 'Detener la entrada al 100 %' }).click();
     ok(await espera(async () => sql(`select capacity_stop from event_door_rules where event_id = ${EV}`) === 't'), '1 · encender el freno otra vez');
     await pd.getByRole('switch', { name: /Avisarme al 90 %/ }).click();
-    ok(await espera(async () => sql(`select capacity_alert_pct from event_door_rules where event_id = ${EV}`) === '100') && await contiene(pd, 'Apagado: el aviso solo sale cuando se llena'), '1 · apagar «Avisarme al 90 %»: el aviso queda en 100 % y la pantalla lo dice');
+    ok(await espera(async () => sql(`select capacity_alert || '|' || capacity_alert_pct from event_door_rules where event_id = ${EV}`) === 'false|90') && await contiene(pd, 'Apagado: sin push ni aviso ámbar'),
+      '1 · apagar «Avisarme al 90 %» lo APAGA en la base (capacity_alert = false; el 90 % queda para cuando se encienda) y la pantalla lo dice');
+    ok(await espera(async () => sql(`select count(*) from audit_entries where action = 'puerta.reglas' and target_id = '${EV}' and after ? 'aviso' and after->>'aviso' is null`) === '1'), '1 · y queda en el registro (aviso: apagado)');
     await pd.getByRole('switch', { name: /Avisarme al 90 %/ }).click();
-    ok(await espera(async () => sql(`select capacity_alert_pct from event_door_rules where event_id = ${EV}`) === '90'), '1 · encenderlo: vuelve a 90 %');
+    ok(await espera(async () => sql(`select capacity_alert || '|' || capacity_alert_pct from event_door_rules where event_id = ${EV}`) === 'true|90') && await contiene(pd, 'Push a ti y aviso ámbar en cada puerta'), '1 · encenderlo: vuelve al 90 % (push al dueño y ámbar en la puerta)');
     await clic(pd.locator('xpath=//*[@role="button" and normalize-space()="2 h después"]'));
     ok(await espera(async () => sql(`select door_close_after_min from events where id = ${EV}`) === '120') && sql(`select coalesce(door_close_at::text, 'nada') from event_door_rules where event_id = ${EV}`) === 'nada' && await contiene(pd, '2 h después · '), '1 · «2 h después»: la hora de cerrar vale 120 minutos y la pantalla dice la hora');
     await clic(pd.locator('xpath=//span[normalize-space()="MESAS · LO QUE SE ENTREGA EN LA PUERTA"]/following-sibling::span[@role="button"]'));
@@ -142,6 +144,29 @@ const OUT = S + '/cap/';
     const K = /Código ([A-Z0-9]{6}): le llegó por SMS/.exec(await texto(pd))?.[1];
     ok(K && sql(`select status || '|' || scope || '|' || event_ids::text || '|' || phone_last4 from door_staff where invite_code = '${K}'`) === `invited|events|{${EV}}|${PINV.slice(-4)}`, `2 · la base: invitada solo a este evento, con «··${PINV.slice(-4)}» y el código ${K}`);
     ok(sql(`select count(*) from door_staff where invite_code = '${K}' and position('${PINV}' in encode(phone_enc, 'escape')) = 0`) === '1', '2 · el teléfono del portero no está en claro en la base');
+    // «Mandar el código otra vez» (pantalla 36): el mismo código si sigue vigente, uno nuevo si venció; por el mismo canal de la invitación, sin el teléfono en
+    // la pantalla ni en el registro, con tope por portero y día (la base).
+    const DS = sql(`select id from door_staff where invite_code = '${K}'`);
+    const reenviar = async () => clic(pd.locator(`xpath=//*[text()[contains(., "Daniela Reyes")]]/ancestor::*[.//*[normalize-space()="Mandar el código otra vez"]][1]//*[normalize-space()="Mandar el código otra vez"]`));
+    const sms = () => Number(sql(`select count(*) from phone_messages where tpl = 'puerta_invitado' and ref_kind = 'door_staff' and ref_id = '${DS}'`));
+    const sms0 = sms();
+    await reenviar();
+    ok(await espera(async () => sql(`select count(*) || '|' || bool_or(renewed) from door_staff_resends where door_staff_id = ${DS}`) === '1|false') && sql(`select invite_code from door_staff where id = ${DS}`) === K && await contiene(pd, `Código ${K}`) && sms() === sms0 + 1,
+      `2 · «Mandar el código otra vez»: el mismo código (${K}, sigue vigente) le llega otra vez por el canal de la invitación; el reenvío queda anotado`);
+    const audR = sql(`select after::text from audit_entries where action = 'puerta.reenviar' and target_id = '${NEG}' and after->>'portero' = '${DS}' order by id desc limit 1`);
+    ok(audR.includes(`··${PINV.slice(-4)}`) && !audR.includes(PINV) && !(await texto(pd)).includes(PINV) && !(await pd.content()).includes(PINV), '2 · el registro dice «··' + PINV.slice(-4) + '» y nunca el teléfono; tampoco la pantalla ni el HTML');
+    sql(`update door_staff set invite_expires_at = now() - interval '1 minute' where id = ${DS}`);
+    await reenviar();
+    ok(await espera(async () => sql(`select count(*) filter (where renewed) from door_staff_resends where door_staff_id = ${DS}`) === '1'), '2 · con el código vencido, el reenvío da uno NUEVO');
+    const K2 = sql(`select invite_code || '|' || (invite_expires_at > now() + interval '6 days') from door_staff where id = ${DS}`).split('|');
+    ok(K2[0] !== K && K2[1] === 'true' && await contiene(pd, `Código ${K2[0]}`) && sms() === sms0 + 2, `2 · el código nuevo (${K2[0]}) vale 7 días y es el que llega y el que muestra la pantalla`);
+    await reenviar();
+    ok(await espera(async () => sql(`select count(*) from door_staff_resends where door_staff_id = ${DS}`) === '3'), '2 · el tercer reenvío del día');
+    await reenviar();
+    ok(await contiene(pd, 'Ya le mandaste el código varias veces hoy') && sql(`select count(*) from door_staff_resends where door_staff_id = ${DS}`) === '3' && sms() === sms0 + 3, '2 · el cuarto choca con el tope del día (3, Configuración › Eventos): no sale ningún SMS más');
+    ok(sqlErr(`update door_staff_resends set renewed = true where door_staff_id = ${DS}`).length > 0 && sqlErr(`delete from door_staff_resends where door_staff_id = ${DS}`).length > 0, '2 · los reenvíos no se cambian ni se borran');
+    ok(/no está invitado/.test(sqlErr(`insert into door_staff_resends (door_staff_id, business_id, city_id, by_user) values (${ST1}, '${NEG}', '', '${TERID}')`)) && /no está invitado/.test(sqlErr(`insert into door_staff_resends (door_staff_id, business_id, city_id, by_user) values (${DS}, '${PAR}', '', '${PARID}')`)),
+      '2 · la base no anota un reenvío a un portero ya activo ni a uno de otro negocio');
     await pd.screenshot({ path: OUT + 'pt7-reglas-1360.png', fullPage: true });
 
     // ── Datos para el monitor: 56 entradas por las dos puertas, un QR falso (rechazado) y un repetido ──
@@ -171,6 +196,10 @@ const OUT = S + '/cap/';
     ok(await espera(async () => sql(`select (before->>'aforo') || '>' || (after->>'aforo') || '|' || reason || '|' || actor_id from audit_entries where action = 'puerta.aforo' and target_id = '${EV}' order by id desc limit 1`) === `56>60|abrimos la terraza|${TERID}`), '3 · el registro del negocio dice quién, el aforo de antes (56), el de ahora (60) y el motivo');
     const q2 = await qr(a1, SA, qrDe(tLleno));
     ok(q2.v?.res === 'valid', '3 · con el aforo en 60, el mismo boleto entra');
+    // 57 de 60 = 95 %: el aviso al dueño (pantalla 37) sale UNA vez para la fecha, por push y la campana del panel (nunca SMS).
+    ok(await espera(async () => sql(`select count(*) || '|' || min(inside_n) || '|' || min(capacity) from door_capacity_alerts where event_date_id = ${F}`) === '1|57|60'), '3 · al pasar del 90 % la base marca el aviso de la fecha (57 de 60)');
+    const nAv = sql(`select count(*) || '|' || count(*) filter (where sms_status = 'no' and sms_to is null) || '|' || min(title) from notifications where tpl = 'puerta_aforo' and ref_id = '${F}' and user_id = '${TERID}'`);
+    ok(nAv === `1|1|Puerta del panel ${TAG} va en el 90 % del aforo`, `3 · el aviso al dueño: «… va en el 90 % del aforo», una sola vez y sin SMS (${nAv})`);
 
     // ── 4 · Las cifras de la pantalla son las de la base ──
     await pd.goto(URL_(EV, F, 'vivo'));
@@ -223,9 +252,29 @@ const OUT = S + '/cap/';
     await clic(pd.locator('xpath=//*[normalize-space()="←"]'));
     ok(await contiene(pd, 'Página 1'), '6 · «←» vuelve a la página 1');
     ok(await espera(async () => ((await texto(pd)).match(/Z\d\d T\./g)?.join(',') ?? '') === filas1), '6 · con las mismas filas de antes');
-    await clic(pd.locator('xpath=//*[@role="button" and normalize-space()="Rechazados"]'));
+    await clic(pd.locator('xpath=//*[@role="button" and starts-with(normalize-space(), "Rechazados · ")]'));
     ok(await espera(async () => { const t = await texto(pd); return t.includes('NO ENCONTRADO') && t.includes('AFORO LLENO') && !/Z(?!00)\d\d T\./.test(t); }), '6 · filtro «Rechazados»: solo lo rechazado (QR que no existe, aforo lleno, repetido); ninguna entrada aceptada');
     ok(sqlErr(`update ticket_scans set result = 'valid' where id = (select id from ticket_scans where event_date_id = ${F} limit 1)`).length > 0 && sqlErr(`delete from ticket_scans where event_date_id = ${F}`).length > 0, '6 · el historial no se edita ni se borra (la base lo rechaza)');
+    // Los chips con sus cifras (las del servidor) dicen lo mismo que los KPI del monitor: «Repetidos» = dup_n, «Rechazados» = rejected_n.
+    const [kDup, kRech] = sql(`select sum(dup_n) || '|' || sum(rejected_n) from door_counts where event_date_id = ${F}`).split('|');
+    const tH = await texto(pd);
+    ok(tH.includes(`Todo · ${totalEsc}`) && tH.includes(`Repetidos · ${kDup}`) && tH.includes(`Rechazados · ${kRech}`), `6 · los chips cuentan como los KPI: Todo · ${totalEsc}, Rechazados · ${kRech}, Repetidos · ${kDup}`);
+    await clic(pd.locator('xpath=//*[@role="button" and starts-with(normalize-space(), "Repetidos · ")]'));
+    ok(await espera(async () => { const t = await texto(pd); return t.includes('Z00 T.') && !/Z(?!00)\d\d T\./.test(t) && (t.match(/YA ENTRÓ|REPETIDO/g) || []).length === Number(kDup); }), `6 · «Repetidos» trae los ${kDup} que cuenta el KPI (el boleto que ya había entrado)`);
+    // La búsqueda va al servidor: toda la fecha, no solo lo cargado (por nombre y por los últimos 4 del código), y los chips cuentan dentro de ella.
+    await clic(pd.locator('xpath=//*[@role="button" and starts-with(normalize-space(), "Todo · ")]'));
+    const buscarH = pd.getByPlaceholder('Nombre, código del boleto o portero');
+    await (await vis(buscarH)).fill('Z03');
+    ok(await espera(async () => { const t = await texto(pd); return t.includes('Z03 T.') && !/Z(?!03)\d\d T\./.test(t) && /Todo · 1\b/.test(t); }), '6 · buscar «Z03» (un escaneo que no está en la página 1): lo trae el servidor y «Todo · 1»');
+    const c4 = sql(`select right(code, 4) from tickets where id = ${T[9]}`);
+    await (await vis(buscarH)).fill(c4);
+    ok(await espera(async () => (await texto(pd)).includes('Z09 T.')), `6 · buscar por los últimos 4 del código (${c4}): trae ese boleto`);
+    await (await vis(buscarH)).fill('');
+    await espera(async () => (await texto(pd)).includes(`Todo · ${totalEsc}`));
+    await clic(pd.locator('xpath=//*[@role="button" and normalize-space()="Gus Portero"]'));
+    ok(await espera(async () => { const t = await texto(pd); return t.includes('Z01 T.') && !t.includes('Z02 T.') && !t.includes('Z04 T.'); }), '6 · el chip del portero («Gus Portero»): solo lo que escaneó él');
+    await clic(pd.locator('xpath=//*[@role="button" and normalize-space()="Todas las puertas"]'));
+    await espera(async () => (await texto(pd)).includes('Z02 T.'));
     await pd.screenshot({ path: OUT + 'pt7-historial-1360.png', fullPage: true });
     await pm.goto(URL_(EV, F, 'historial'));
     ok(await contiene(pm, 'ESCANEOS · DEL MÁS NUEVO', 25000) && await contiene(pm, 'Ver más'), '6 · en el teléfono: filas y «Ver más»');

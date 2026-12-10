@@ -21,7 +21,7 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
 const contiene = (p, t, ms) => espera(async () => (await texto(p)).includes(t), ms);
 const btn = (p, t) => p.locator('button, [role="button"]', { hasText: t });
 const RUN = Date.now().toString(36), TAG = `[p9d ${RUN}]`;
-const C1 = '5705550122', C2 = '5705550299', C3 = '5705550288', TERRAZA = '5705550366', ADM = '5705550199', LECTURA = '5705550931', GINA = '5705550932', CIUDAD_RDG = '5705559702';
+const C1 = '5705550122', C2 = '5705550299', C3 = '5705550288', TERRAZA = '5705550366', ADM = '5705550199', LECTURA = '5705550931', GINA = '5705550932', CIUDAD_RDG = '5705559702', MIA = '5705550933';
 const P1 = '5705550571', P2 = '5705550572';
 const NEG = 'la-terraza-night';
 const uuid = () => crypto.randomUUID();
@@ -37,6 +37,11 @@ const SECRETO = `SECRETO-INTERNO-${RUN}`, MENSAJE = `¿Tienen video de la fila? 
        insert into staff_mfa_pruebas (phone, note) values ('+1${LECTURA}', 'pta9d · Solo lectura propia de la corrida') on conflict do nothing`);
   sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id) values ('+1${GINA}', now(), 'Gina', 'Hazleton', 'hzl') on conflict (phone) do nothing`);
   const ADMID = uid(ADM), TERID = uid(TERRAZA);
+  // Mía: del equipo (Ciudad · Hazleton, decide incidencias) y ADEMÁS del panel de La Terraza (business_members): no decide ni recibe las de su negocio (la base).
+  sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id) values ('+1${MIA}', now(), 'Mía', 'Doble', 'hzl') on conflict (phone) do nothing`);
+  sql(`insert into staff_members (user_id, role, cities, status, added_by) values ('${uid(MIA)}', 'ciudad', '{hzl}', 'active', '${ADMID}') on conflict (user_id) do update set role = excluded.role, cities = excluded.cities, status = 'active'`);
+  if (sql(`select count(*) from business_members where business_id = '${NEG}' and user_id = '${uid(MIA)}' and status = 'active'`) === '0')
+    sql(`insert into business_members (business_id, user_id, kind, display_name, panel_access, status) values ('${NEG}', '${uid(MIA)}', 'staff', 'Mía D.', '{all}', 'active')`);
   sql(`insert into staff_members (user_id, role, cities, status, added_by) values ('${uid(LECTURA)}', 'lectura', '{}', 'active', '${ADMID}'), ('${uid(GINA)}', 'ciudad', '{hzl}', 'active', '${ADMID}') on conflict (user_id) do update set role = excluded.role, cities = excluded.cities, status = 'active'`);
   const permisosDe = (id) => new Set(sql(`select string_agg(p.section || ':' || p.action, ',') from staff_members m join role_permissions p on p.role = m.role where m.user_id = '${id}' and m.status = 'active' and p.allowed`).split(','));
   const staffDe = (tel, cities = []) => { const id = uid(tel), p = permisosDe(id); return { id, cities, puede: (s, a) => p.has(`${s}:${a}`) }; };
@@ -149,11 +154,28 @@ const SECRETO = `SECRETO-INTERNO-${RUN}`, MENSAJE = `¿Tienen video de la fila? 
       '1 · ciudad en todo: con la vista en Reading o el equipo de Reading, nada de Hazleton; Solo lectura (todas las ciudades) sí la ve');
     ok((await PF.incidenciaAdmin(RDG, incM)) === null && !(await PF.estadoIncidencia(RDG, incM, 'en_revision', null, 'no es mía', undefined)).ok && !(await PF.notaIncidencia(RDG, incM, 'nota_interna', 'no es mía', undefined)).ok && sql(`select admin_state from door_incidents where id = ${incM}`) === 'nueva',
       '1 · el equipo de otra ciudad no abre la incidencia por su número, ni cambia su estado, ni escribe');
+    // «Pasar a otra persona» y decidir: la BASE (puerta_puede_decidir) exige evt:aprobar, la ciudad de la incidencia y no ser de ese negocio, a quien decide y a quien la recibe.
+    const B2 = bulk[2], B3 = bulk[3], MIAID = uid(MIA), dueB2 = () => sql(`select coalesce(admin_owner_id::text, 'nadie') from door_incidents where id = ${B2}`);
+    ok(/puerta_inc_dueno/.test(sqlErr(`select puerta_incidencia_admin(${B2}, '${ADMID}', null, '${uid(LECTURA)}', 'pasarla')`)) && /puerta_inc_dueno/.test(sqlErr(`select puerta_incidencia_admin(${B2}, '${ADMID}', null, '${uid(CIUDAD_RDG)}', 'pasarla')`))
+      && /puerta_inc_dueno/.test(sqlErr(`select puerta_incidencia_admin(${B2}, '${ADMID}', null, '${MIAID}', 'pasarla')`)) && dueB2() === 'nadie',
+      '1 · la base no se la pasa a quien solo mira (sin evt:aprobar), a quien es de otra ciudad (Reading) ni a quien es de ese negocio');
+    const rDueno = await PF.estadoIncidencia(STAFF, B2, null, MIAID, 'pasarla', undefined);
+    ok(!rDueno.ok && /es de ese negocio/.test(rDueno.msg.es) && dueB2() === 'nadie', `1 · y la lib lo dice en palabras («${rDueno.msg?.es}»), sin la regla en la acción`);
+    ok((await PF.estadoIncidencia(STAFF, B2, null, uid(GINA), 'tiene más contexto', undefined)).ok && dueB2() === uid(GINA), '1 · a Gina (Ciudad · Hazleton, decide) sí');
+    const MIAS = staffDe(MIA, ['hzl']), rMia = await PF.estadoIncidencia(MIAS, B3, 'en_revision', null, 'la tomo', undefined), nMia = await PF.notaIncidencia(MIAS, B3, 'nota_interna', 'nota de la dueña', undefined);
+    ok(MIAS.puede('evt', 'aprobar') && !rMia.ok && !nMia.ok && /No decides/.test(rMia.msg.es) && sql(`select admin_state from door_incidents where id = ${B3}`) === 'nueva' && sql(`select count(*) from door_incident_events where incident_id = ${B3} and kind = 'nota_interna'`) === '0'
+      && /puerta_inc_decide/.test(sqlErr(`select puerta_incidencia_nota(${B3}, '${MIAID}', 'mensaje_negocio', 'hola')`)) && /puerta_inc_decide/.test(sqlErr(`select puerta_incidencia_admin(${B3}, '${uid(CIUDAD_RDG)}', 'en_revision', null, 'x')`)),
+      '1 · quien es del equipo y de ese negocio no la toma ni le escribe; el de Reading tampoco la decide (la base, aunque se salte la acción)');
+    // Los tipos de la cola (pantalla 42) y el título de cada tarjeta (lo que escribió quien la abrió).
+    const seg = await PF.colaIncidencias(STAFF, null, null, 'seguridad'), otras = await PF.colaIncidencias(STAFF, null, null, 'duplicado');
+    ok(seg.filas.some((x) => x.id === incM) && seg.filas.every((x) => x.kind === 'seguridad') && !otras.filas.some((x) => MINE.has(x.id)) && (await PF.colaIncidencias(STAFF, null, null, 'nada')).filas.length >= seg.filas.length,
+      '1 · el filtro por tipo: «Seguridad» trae la de seguridad y solo esas; «Duplicado o reventa» no trae las de esta prueba; un tipo que no existe no filtra');
+    ok(seg.filas.find((x) => x.id === incM).titulo === `pelea en la fila ${RUN}`, '1 · cada fila trae su título (lo que escribió el portero; nunca la nota interna)');
 
     // ── La pantalla de la cola (Super Admin, escritorio) ──
     const pa = await nueva(1280, 900, ADM);
     await pa.goto(B + '/admin/eventos/puerta/incidencias');
-    ok(await contiene(pa, 'Incidencias de puerta', 20000) && await contiene(pa, 'ABIERTAS') && await contiene(pa, 'VENCIDAS') && await contiene(pa, 'SIN TOMAR') && await contiene(pa, 'ESPERANDO AL NEGOCIO') && await contiene(pa, `PI-${VENC}`) && await contiene(pa, 'VENCIDO 2 H'), '1 · la pantalla: KPI (abiertas, vencidas, sin tomar, esperando al negocio) y la cola con la vencida arriba («VENCIDO 2 H»)');
+    ok(await contiene(pa, 'Incidencias de puerta', 20000) && await contiene(pa, 'ABIERTAS') && await contiene(pa, 'VENCIDAS') && await contiene(pa, 'SIN TOMAR') && await contiene(pa, 'RESUELTAS · 7 DÍAS') && await contiene(pa, `PI-${VENC}`) && await contiene(pa, 'VENCIDO 2 H'), '1 · la pantalla: KPI (abiertas, vencidas, sin tomar, resueltas · 7 días) y la cola con la vencida arriba («VENCIDO 2 H»)');
     const tq = await texto(pa);
     const abiertasUI = Number(/ABIERTAS (\d+)/.exec(tq)[1]);
     ok(abiertasUI === base + 53 && cuenta(tq, 'PI-') === 50, `1 · ABIERTAS = ${abiertasUI} (las de la base) y 50 tarjetas en la primera página`);
@@ -162,6 +184,10 @@ const SECRETO = `SECRETO-INTERNO-${RUN}`, MENSAJE = `¿Tienen video de la fila? 
     await pa.goto(B + '/admin/eventos/puerta/incidencias?estado=nueva');
     ok(await contiene(pa, 'Nuevas ·') && (await texto(pa)).includes('NUEVA'), '1 · el filtro «Nuevas» en la pantalla');
     ok((await pa.locator('body').innerText()).match(/\p{Extended_Pictographic}/u) === null, '1 · sin emoji en la pantalla');
+    await pa.goto(B + '/admin/eventos/puerta/incidencias?tipo=seguridad');
+    ok(await contiene(pa, `PI-${incM}`, 20000) && await espera(async () => (await texto(pa)).toLowerCase().includes(`seguridad · pelea en la fila ${RUN}`)) && !(await texto(pa)).includes(`PI-${bulk[5]}`) && await contiene(pa, 'Duplicado o reventa'), '1 · el chip de tipo «Seguridad» en la pantalla: la tarjeta con su título y sin las de otro tipo');
+    const r7 = sql(`select count(*) from door_incidents where admin_state = 'resuelta' and resolved_at > now() - interval '7 days'`);
+    ok(await contiene(pa, `RESUELTAS · 7 DÍAS ${r7}`) && await contiene(pa, `Resueltas · ${r7}`), `1 · «RESUELTAS · 7 DÍAS» (${r7}) y su chip dicen lo mismo que la base`);
 
     // ── 2 · Una incidencia: tomarla, nota interna, escribir al negocio, el negocio responde, esperando, resolver ──
     await pa.goto(B + `/admin/eventos/puerta/incidencias?id=${incM}`);
@@ -239,6 +265,12 @@ const SECRETO = `SECRETO-INTERNO-${RUN}`, MENSAJE = `¿Tienen video de la fila? 
     ok(await contiene(pa, 'Auditoría de la puerta', 20000) && await contiene(pa, 'ENTRARON') && await contiene(pa, 'REPETIDOS') && await contiene(pa, 'SESIONES DE PORTERO · CADA UNA ES UN TELÉFONO') && await contiene(pa, 'Fer Portera') && await contiene(pa, 'Gus Portero') && await contiene(pa, 'Puerta Lateral') && await contiene(pa, 'ESCANEOS'), '4 · la auditoría: cifras, sesiones de portero (cada teléfono) y escaneos');
     const ta = await texto(pa);
     ok(cuenta(ta, 'QR · en línea') === 50 && ta.includes('→'), '4 · los escaneos por cursor: 50 en la primera página');
+    // Pantalla 44: cada chip con su cifra (las del servidor, toda la fecha), los KPI «A MANO» y «SIN CONEXIÓN», y la hora del servidor con segundos.
+    const cA = sql(`select count(*) || '|' || count(*) filter (where resolution <> 'accepted') || '|' || count(*) filter (where manual_reason is not null) || '|' || count(*) filter (where offline) || '|' || count(*) filter (where direction = 'out' and resolution = 'accepted') from ticket_scans_ef where event_date_id = ${F}`).split('|');
+    ok(ta.includes(`ESCANEOS · ${cA[0]}`) && ta.includes(`Todos · ${cA[0]}`) && ta.includes(`Rechazados y repetidos · ${cA[1]}`) && ta.includes(`A mano · ${cA[2]}`) && ta.includes(`Sin conexión · ${cA[3]}`) && ta.includes(`Salidas · ${cA[4]}`),
+      `4 · los chips cuentan lo de la base: todos ${cA[0]}, rechazados y repetidos ${cA[1]}, a mano ${cA[2]}, sin conexión ${cA[3]}, salidas ${cA[4]}`);
+    ok(ta.includes('A MANO') && ta.includes('con motivo') && ta.includes('SIN CONEXIÓN') && ta.includes('INCIDENCIAS') && ta.includes('HORA DEL SERVIDOR') && ta.includes('CÓMO Y POR QUÉ') && /\d{1,2}:\d{2}:\d{2} (AM|PM)/.test(ta),
+      '4 · los KPI de la pantalla 44 (a mano con motivo, sin conexión, incidencias) y la tabla con la hora del servidor con segundos y «cómo y por qué»');
     await clic(pa.getByText('→', { exact: true })); await espera(async () => /antes=/.test(pa.url()));
     ok(await espera(async () => cuenta(await texto(pa), 'QR · en línea') === 6), '4 · «Siguiente»: los otros 6 (56 en total), sin repetir');
     await pa.goto(B + `/admin/eventos/puerta/auditoria?fecha=${F}&res=rechazados`);
@@ -292,7 +324,8 @@ const SECRETO = `SECRETO-INTERNO-${RUN}`, MENSAJE = `¿Tienen video de la fila? 
   } finally {
     limpiar();
     ok(sql(`select count(*) from door_incidents where escalated_at is not null and admin_state <> 'resuelta' and event_id in (select id from events where title->>'es' like '%[p9d %')`) === '0', 'al terminar: todas las incidencias de la prueba quedan en estado final (resueltas); nada se borró');
-    sql(`update staff_members set status = 'removed' where user_id in ('${uid(LECTURA)}', '${uid(GINA)}')`);
+    sql(`update staff_members set status = 'removed' where user_id in ('${uid(LECTURA)}', '${uid(GINA)}', '${uid(MIA)}')`);
+    sql(`update business_members set status = 'removed', removed_at = now(), removed_reason = 'owner' where business_id = '${NEG}' and user_id = '${uid(MIA)}' and status <> 'removed'`);
     await br.close();
     await D.cerrarDb?.().catch?.(() => {});
   }

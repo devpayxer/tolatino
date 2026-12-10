@@ -256,11 +256,11 @@ const ADMID = uid(ADM);
     const adentroBase = sql(`select inside_n from event_dates where id = ${F}`);
     ok((await pantalla()).includes(`ADENTRO ${adentroBase}`), `ADENTRO de la cabecera = lo que lleva la base (${adentroBase})`);
     // Al llegar al aforo (el negocio lo fija en lo que hay adentro) la cabecera se pone roja y el detalle avisa.
-    sql(`select puerta_reglas_poner(${EV}, '${NEG}', '${ADMID}', ${Number(adentroBase)}, 90, true, null, 'prueba pta9b')`);
+    sql(`select puerta_reglas_poner(${EV}, '${NEG}', '${ADMID}', ${Number(adentroBase)}, 90, true, null, 'prueba pta9b', true)`);
     await p.reload(); await sleep(800);
     ok(await contiene(p, `Llegaste al aforo de hoy (${adentroBase})`), 'con el aforo lleno el detalle avisa «Llegaste al aforo de hoy»');
     await p.screenshot({ path: OUT + 'p9b-28b-aforo-lleno-390.png', fullPage: true });
-    sql(`select puerta_reglas_poner(${EV}, '${NEG}', '${ADMID}', ${Number(adentroBase) + 20}, 90, true, null, 'prueba pta9b: volver')`);
+    sql(`select puerta_reglas_poner(${EV}, '${NEG}', '${ADMID}', ${Number(adentroBase) + 20}, 90, true, null, 'prueba pta9b: volver', true)`);
     await p.reload(); await sleep(600);
     ok(!(await pantalla()).includes('Llegaste al aforo de hoy'), 'y al subirlo, el aviso se quita');
 

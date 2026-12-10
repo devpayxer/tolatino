@@ -12,7 +12,7 @@ import { lineaUltimo, MOTIVOS_MANUAL, QUE_HACER, RESULTADO, textoIncidencia, typ
 import { accionCierre, accionHistorial, cabeceraPuerta, cierreBloques, entregasBloques, historialBloques, mesasBloques, pestanaDe, reglasAforoFilas, vivoAlerta, vivoCifras, vivoGraficos, vivoIncidencias, vivoMesas } from "./PuertaPestanas";
 import { puertaBuscar } from "../(puerta)/puerta/acciones";
 import { Escanear, mandar } from "../(puerta)/puerta/Escanear";
-import { evtIncidenciaCerrar, evtPorteroAsignar, evtPorteroDesasignar, evtPorteroInvitar, evtPorteroQuitar, evtPuertaAbrir, evtPuertaCerrarSesion, evtPuertaReglas, evtPuertaRevocar } from "./acciones-puerta";
+import { evtIncidenciaCerrar, evtPorteroAsignar, evtPorteroDesasignar, evtPorteroInvitar, evtPorteroQuitar, evtPorteroReenviar, evtPuertaAbrir, evtPuertaCerrarSesion, evtPuertaReglas, evtPuertaRevocar } from "./acciones-puerta";
 import type { Ctx, Sec } from "./Panel";
 import { uuid } from "@/lib/uuid";
 
@@ -49,6 +49,7 @@ export function puertaReglasBloques(c: Ctx, e: EvtPanel): Bloque[] {
         tag: p.estado === "active" ? E2("ACTIVO", "ACTIVE") : E2("INVITADO", "INVITED"), tone: p.estado === "active" ? "signal" : "pro",
         acts: [...(!aqui ? [{ l: E2("Poner en este evento", "Add to this event"), v: "secondary", onClick: () => c.run(() => evtPorteroAsignar(c.d.id, p.id, e.id), E2(`${p.nombre} ya escanea en este evento.`, `${p.nombre} now scans this event.`)) }]
           : !p.todos && p.eventos.length > 1 ? [{ l: E2("Quitar de este evento", "Remove from this event"), v: "secondary", onClick: () => c.run(() => evtPorteroDesasignar(c.d.id, p.id, e.id), E2("Listo.", "Done.")) }] : []),
+          ...(p.estado === "invited" ? [{ l: E2("Mandar el código otra vez", "Send the code again"), v: "secondary", onClick: () => c.run(() => evtPorteroReenviar(c.d.id, p.id), "", (r: { codigo?: string }) => c.setUi({ pCode: r.codigo ?? null })) }] : []),
           { l: E2("Quitar", "Remove"), v: "secondary", icon: "trash", onClick: () => c.setUi({ pQuitar: { id: p.id, m: "" } }) }] };
     }) : [{ key: "x", icon: "key", t: E2("Sin porteros", "No door staff"), s: E2("Tú puedes escanear desde aquí con «Abrir modo puerta».", "You can scan from here with “Open door mode”."), compact: true, chev: false }] });
   if (ui.pCode) out.push({ type: "note", tone: "ok", icon: "key", t: E2(`Código ${ui.pCode as string}: le llegó por SMS. Vale 7 días y solo con su teléfono. Entra a To’Latino Puerta con su cuenta y lo escribe.`, `Code ${ui.pCode as string}: sent by text. Valid 7 days and only with their phone. They open To’Latino Door with their account and type it.`) });

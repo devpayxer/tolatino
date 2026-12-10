@@ -8,7 +8,7 @@ import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } fro
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition, type ComponentType } from "react";
 import { useAhora } from "@/lib/ahora";
-import type { ExtraInc, ResumenInc } from "@/lib/puerta-admin";
+import type { ResumenInc } from "@/lib/puerta-admin";
 import { INCIDENCIAS, INCIDENCIAS_AUTO, RESULTADO, type Bi } from "@/lib/puerta-comun";
 import type { FilaCola, incidenciaAdmin } from "@/lib/puerta-flujo";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
@@ -42,8 +42,8 @@ function plazo(E2: E2F, iso: string, ahora: number, resuelta: boolean): { estado
   return ms < 0 ? { estado: "late", txt: E2(`VENCIDO ${t}`, `OVERDUE ${t}`) } : { estado: h <= 4 ? "soon" : "ok", txt: E2(`VENCE EN ${t}`, `DUE IN ${t}`) };
 }
 
-export function PuertaIncidencias({ filas, notas, siguiente, estado, res, detalle, extra, equipo, yo, puede, id, hayDetalle }: {
-  filas: FilaCola[]; notas: Record<string, string>; siguiente: string | null; estado: string | null; res: ResumenInc; detalle: Detalle | null; extra: ExtraInc | null; equipo: { id: string; nombre: string }[]; yo: string;
+export function PuertaIncidencias({ filas, siguiente, estado, tipo, res, detalle, equipo, yo, puede, id, hayDetalle }: {
+  filas: FilaCola[]; siguiente: string | null; estado: string | null; tipo: string | null; res: ResumenInc; detalle: Detalle | null; equipo: { id: string; nombre: string }[]; yo: string;
   puede: { aprobar: boolean }; id: string | null; hayDetalle: boolean;
 }) {
   const { E2 } = useE2(), en = E2("", "x") === "x", router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024, lado = w >= 1200, ahora = useAhora();
@@ -61,14 +61,16 @@ export function PuertaIncidencias({ filas, notas, siguiente, estado, res, detall
     { label: E2("ABIERTAS", "OPEN"), value: String(res.abiertas), sub: E2(`en ${res.ciudades} ${res.ciudades === 1 ? "ciudad" : "ciudades"}`, `in ${res.ciudades} ${res.ciudades === 1 ? "city" : "cities"}`), dark: true },
     { label: E2("VENCIDAS", "OVERDUE"), value: String(res.vencidas), sub: res.vencidas ? E2(`la más urgente: ${res.vencidaEn ?? "—"}`, `most urgent: ${res.vencidaEn ?? "—"}`) : E2("ninguna", "none"), subColor: res.vencidas ? "var(--tl-danger)" : undefined },
     { label: E2("SIN TOMAR", "UNASSIGNED"), value: String(res.sinTomar), sub: res.masVieja ? E2(`la más vieja: ${horas(res.masVieja)} h`, `oldest: ${horas(res.masVieja)} h`) : "—" },
-    { label: E2("ESPERANDO AL NEGOCIO", "WAITING ON THE BUSINESS"), value: String(res.esperando), sub: E2(`${res.enRevision} en revisión`, `${res.enRevision} in review`) }]} />;
+    { label: E2("RESUELTAS · 7 DÍAS", "RESOLVED · 7 DAYS"), value: String(res.resueltas7), sub: res.mediana7h != null ? E2(`mediana ${res.mediana7h < 1 ? `${Math.max(1, Math.round(res.mediana7h * 60))} min` : `${Math.round(res.mediana7h)} h`}`, `median ${res.mediana7h < 1 ? `${Math.max(1, Math.round(res.mediana7h * 60))} min` : `${Math.round(res.mediana7h)} h`}`) : "—" }]} />;
   const filtros: Bloque = { type: "chips", items: ([[null, E2(`Abiertas · ${res.abiertas}`, `Open · ${res.abiertas}`)], ["nueva", E2(`Nuevas · ${res.nuevas}`, `New · ${res.nuevas}`)], ["en_revision", E2(`En revisión · ${res.enRevision}`, `In review · ${res.enRevision}`)],
-    ["esperando_negocio", E2(`Esperando al negocio · ${res.esperando}`, `Waiting on the business · ${res.esperando}`)], ["resuelta", E2("Resueltas", "Resolved")]] as [string | null, string][]).map(([k, l]) => ({ l, v: estado === k ? "selected" : "filter", onClick: () => ir({ estado: k, id: null }) })) };
+    ["esperando_negocio", E2(`Esperando al negocio · ${res.esperando}`, `Waiting on the business · ${res.esperando}`)], ["resuelta", E2(`Resueltas · ${res.resueltas7}`, `Resolved · ${res.resueltas7}`)]] as [string | null, string][]).map(([k, l]) => ({ l, v: estado === k ? "selected" : "filter", onClick: () => ir({ estado: k, id: null }) })) };
+  const tipos: Bloque = { type: "chips", k: E2("TIPO", "KIND"), items: ([[null, E2("Todas", "All")], ["seguridad", E2("Seguridad", "Security")], ["duplicado", E2("Duplicado o reventa", "Duplicate or resale")], ["sin_conexion", E2("Sin conexión", "Offline")],
+    ["devolucion", E2("Devolución", "Refund")], ["edad", E2("Edad", "Age")]] as [string | null, string][]).map(([k, l]) => ({ l, v: tipo === k ? "selected" : "filter", onClick: () => ir({ tipo: k, id: null }) })) };
 
   const ancho = !(lado && id);
   const tarjetas = filas.map((x) => {
     const T = tipoInc(E2, x.kind, en), p = plazo(E2, x.vence, ahora, x.estado === "resuelta");
-    return <A.QueueCard key={x.id} icon={T.icon} state={p.estado} title={notas[x.id] ? `${T.t} · ${notas[x.id]}` : T.t} sub={`PI-${x.id} · ${x.negocio} · ${x.ciudad} · ${txtBi(x.evento, en)}`} meta={estadoTxt(E2, x.estado).toUpperCase()} priority={x.prioridad === "alta" ? E2("ALTA", "HIGH") : undefined}
+    return <A.QueueCard key={x.id} icon={T.icon} state={p.estado} title={x.titulo ? `${T.t} · ${x.titulo}` : T.t} sub={`PI-${x.id} · ${x.negocio} · ${x.ciudad} · ${txtBi(x.evento, en)}`} meta={estadoTxt(E2, x.estado).toUpperCase()} priority={x.prioridad === "alta" ? E2("ALTA", "HIGH") : undefined}
       who={x.origen === "sistema" ? E2("Lo marcó el sistema", "Flagged by the system") : E2("Escaló el negocio", "Escalated by the business")} sla={p.txt} assignee={x.dueno ? { name: x.dueno } : undefined}
       wide={ancho && desk} columns={ancho && desk ? "40px minmax(0,1.6fr) minmax(0,1fr) auto" : "40px minmax(0,1fr) auto"} active={x.id === id} onClick={() => ir({ id: x.id })} />;
   });
@@ -79,8 +81,8 @@ export function PuertaIncidencias({ filas, notas, siguiente, estado, res, detall
 
   /* ── El detalle ── */
   const cuerpo = (volver: boolean) => {
-    if (!detalle || !extra) return <PanelBloques bloques={[{ type: "head", onBack: volver ? () => ir({ id: null }) : undefined, eye: `PI-${id}`, t: E2("Esa incidencia no está en tus ciudades", "That incident is not in your cities") }, { type: "empty", icon: "lock", t: E2("No la encontramos", "We could not find it"), s: E2("Puede que sea de una ciudad que no ves ahora o que ya no esté escalada.", "It may belong to a city you are not viewing now, or it may no longer be escalated.") }]} />;
-    const T = tipoInc(E2, detalle.kind, en), final = detalle.estado === "resuelta" || extra.suya, mia = extra.duenoId === yo, h = detalle.linea;
+    if (!detalle) return <PanelBloques bloques={[{ type: "head", onBack: volver ? () => ir({ id: null }) : undefined, eye: `PI-${id}`, t: E2("Esa incidencia no está en tus ciudades", "That incident is not in your cities") }, { type: "empty", icon: "lock", t: E2("No la encontramos", "We could not find it"), s: E2("Puede que sea de una ciudad que no ves ahora o que ya no esté escalada.", "It may belong to a city you are not viewing now, or it may no longer be escalated.") }]} />;
+    const T = tipoInc(E2, detalle.kind, en), final = detalle.estado === "resuelta" || detalle.deSuNegocio, mia = detalle.duenoId === yo, h = detalle.linea;
     const abrirEstado = (e: "en_revision" | "esperando_negocio" | "resuelta") => setConf({
       titulo: e === "resuelta" ? E2("¿Cómo se resolvió?", "How was it resolved?") : e === "en_revision" ? E2("¿Por qué pasa a revisión?", "Why does it go into review?") : E2("¿Qué le pides al negocio?", "What are you asking the business?"),
       sub: e === "resuelta" ? E2("Resuelta es final: no se reabre. El motivo queda en la auditoría y lo ve el negocio.", "Resolved is final: it does not reopen. The reason stays in the audit log and the business sees it.") : E2("El motivo queda en la auditoría con tu nombre.", "The reason stays in the audit log under your name."),
@@ -89,13 +91,13 @@ export function PuertaIncidencias({ filas, notas, siguiente, estado, res, detall
       nota: e === "resuelta" ? "persona" : "interna",
       hacer: (m) => puertaIncEstado(detalle.id, e, null, m) });
     const B: Bloque[] = [
-      { type: "head", onBack: volver ? () => ir({ id: null }) : undefined, eye: `PI-${detalle.id} · ${T.t.toUpperCase()} · ${extra.ciudad.toUpperCase()}${detalle.prioridad === "alta" ? E2(" · PRIORIDAD ALTA", " · HIGH PRIORITY") : ""}`, t: detalle.nota ? detalle.nota : T.t, h1: 20 },
+      { type: "head", onBack: volver ? () => ir({ id: null }) : undefined, eye: `PI-${detalle.id} · ${T.t.toUpperCase()} · ${detalle.ciudad.toUpperCase()}${detalle.prioridad === "alta" ? E2(" · PRIORIDAD ALTA", " · HIGH PRIORITY") : ""}`, t: detalle.nota ? detalle.nota : T.t, h1: 20 },
       { type: "chips", k: E2("ESTADO", "STATUS"), items: ESTADOS.map((k) => ({ l: estadoTxt(E2, k), v: detalle.estado === k ? "selected" : "filter",
         onClick: () => { if (final || !puede.aprobar || k === "nueva" || detalle.estado === k) return; abrirEstado(k); } })) },
       { type: "kv", cols: 2, items: [
         { k: E2("EVENTO", "EVENT"), v: txtBi(detalle.evento, en) }, { k: E2("NEGOCIO", "BUSINESS"), v: detalle.negocio },
-        { k: E2("PUERTA Y PORTERO", "DOOR AND STAFF"), v: [extra.puerta, extra.portero].filter(Boolean).join(" · ") || "—" }, { k: E2("PLAZO", "DEADLINE"), v: plazo(E2, extra.venceIso, ahora, final).txt },
-        { k: E2("LA ESCALÓ", "ESCALATED BY"), v: extra.origen === "sistema" ? E2("El sistema", "The system") : extra.escalo ?? E2("El negocio", "The business") }, { k: E2("LA TIENE", "ASSIGNED TO"), v: extra.dueno ?? E2("Nadie todavía", "No one yet") }] },
+        { k: E2("PUERTA Y PORTERO", "DOOR AND STAFF"), v: [detalle.puerta, detalle.portero].filter(Boolean).join(" · ") || "—" }, { k: E2("PLAZO", "DEADLINE"), v: plazo(E2, detalle.venceIso, ahora, final).txt },
+        { k: E2("LA ESCALÓ", "ESCALATED BY"), v: detalle.origen === "sistema" ? E2("El sistema", "The system") : detalle.escalo ?? E2("El negocio", "The business") }, { k: E2("LA TIENE", "ASSIGNED TO"), v: detalle.dueno ?? E2("Nadie todavía", "No one yet") }] },
       { type: "timeline", k: E2("LO QUE PASÓ", "WHAT HAPPENED"), items: [
         ...h.map((x, i) => {
           const q = quien(E2, x.quien);
@@ -109,8 +111,8 @@ export function PuertaIncidencias({ filas, notas, siguiente, estado, res, detall
         ...detalle.escaneos.map((x, i): Fila => ({ key: `e${i}`, icon: RESULTADO[x.res].tono === "bad" ? "warning" : "check", ibg: RESULTADO[x.res].tono === "bad" ? "rgba(192,57,43,.1)" : "rgba(0,229,196,.18)", ifg: RESULTADO[x.res].tono === "bad" ? "var(--tl-danger)" : "var(--tl-open-text)",
           t: `${en ? RESULTADO[x.res].t.en : RESULTADO[x.res].t.es}${detalle.code4 ? ` · TL-···-${detalle.code4}` : ""}`, s: `${E2("Puerta", "Door")} ${x.puerta}${x.offline ? E2(" · sin conexión", " · offline") : ""}${x.primero ? E2(" · primera entrada", " · first entry") : ""}`, m: x.hora, compact: true, chev: false })),
         { key: "aud", icon: "clock", t: E2("Auditoría de esta fecha", "Audit of this date"), s: E2("Sesiones de portero, escaneos con hora del servidor y lo que hizo el negocio.", "Door sessions, scans with server time and what the business did."), compact: true, chev: true, onClick: () => router.push(`/admin/eventos/puerta/auditoria?fecha=${detalle.fecha}`) }] }];
-    if (extra.suya && detalle.estado !== "resuelta") B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Esta incidencia es de un negocio tuyo (eres su dueño o de su equipo): la decide otra persona del equipo.", "This incident is about a business of yours (you own it or are on its team): another team member decides it.") });
-    else if (final) B.push({ type: "note", tone: "ink", icon: "lock", t: E2(`Resuelta${extra.resolucion ? `: «${extra.resolucion}»` : ""}. Es final: no cambia más y queda en la auditoría.`, `Resolved${extra.resolucion ? `: “${extra.resolucion}”` : ""}. It is final: it does not change anymore and stays in the audit log.`) });
+    if (detalle.deSuNegocio && detalle.estado !== "resuelta") B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Esta incidencia es de un negocio tuyo (eres su dueño o de su equipo): la decide otra persona del equipo.", "This incident is about a business of yours (you own it or are on its team): another team member decides it.") });
+    else if (final) B.push({ type: "note", tone: "ink", icon: "lock", t: E2(`Resuelta${detalle.resolucion ? `: «${detalle.resolucion}»` : ""}. Es final: no cambia más y queda en la auditoría.`, `Resolved${detalle.resolucion ? `: “${detalle.resolucion}”` : ""}. It is final: it does not change anymore and stays in the audit log.`) });
     else if (puede.aprobar) {
       if (msg !== null) B.push({ type: "field", k: E2("MENSAJE AL NEGOCIO · LO VE EL NEGOCIO", "MESSAGE TO THE BUSINESS · THE BUSINESS SEES IT"), val: msg, area: true, rows: 3, max: 1000, count: `${msg.length}/1000`, onChange: setMsg },
         { type: "acts", items: [{ l: pend ? E2("Enviando…", "Sending…") : E2("Enviar al negocio", "Send to the business"), v: "primary", icon: "chat", off: pend || msg.trim().length < 2, onClick: () => run(() => puertaIncNota(detalle.id, "mensaje_negocio", msg), () => setMsg(null)) }, { l: E2("Cancelar", "Cancel"), v: "secondary", onClick: () => setMsg(null) }] });
@@ -122,7 +124,7 @@ export function PuertaIncidencias({ filas, notas, siguiente, estado, res, detall
           ...(nota.trim().length >= 2 ? [{ l: E2("Guardar nota", "Save note"), v: "secondary", icon: "lock", off: pend, onClick: () => run(() => puertaIncNota(detalle.id, "nota_interna", nota), () => setNota("")) }] : []),
           ...(mia ? [] : [{ l: E2("Tomarla", "Take it"), v: "secondary", onClick: () => run(() => puertaIncEstado(detalle.id, detalle.estado === "nueva" ? "en_revision" : null, yo, E2("La tomó para revisarla", "Took it to review it"))) }]),
           { l: E2("Pasar a otra persona", "Hand to someone else"), v: "secondary", onClick: () => setConf({ titulo: E2("¿A quién se la pasas?", "Who are you handing it to?"), sub: E2("Queda en la auditoría con tu nombre y el de quien la recibe.", "It stays in the audit log with your name and the name of the person who gets it."),
-            elegir: { label: E2("PERSONA DEL EQUIPO", "TEAM MEMBER"), items: equipo.filter((e) => e.id !== extra.duenoId).map((e) => ({ k: e.id, l: e.nombre })) }, plantillas: [E2("Es de su ciudad", "It is in their city"), E2("Tiene más contexto", "They have more context")], cta: E2("Pasarla", "Hand it over"),
+            elegir: { label: E2("PERSONA DEL EQUIPO", "TEAM MEMBER"), items: equipo.filter((e) => e.id !== detalle.duenoId).map((e) => ({ k: e.id, l: e.nombre })) }, plantillas: [E2("Es de su ciudad", "It is in their city"), E2("Tiene más contexto", "They have more context")], cta: E2("Pasarla", "Hand it over"),
             nota: "interna",
             hacer: (m, el) => puertaIncEstado(detalle.id, null, el, m) }) }] });
       }
@@ -143,7 +145,7 @@ export function PuertaIncidencias({ filas, notas, siguiente, estado, res, detall
         id && !lado ? panelDetalle(true) : (<>
           <PanelBloques bloques={cab} h1={desk ? 26 : 22} />
           {kpis}
-          <PanelBloques bloques={[filtros]} />
+          <PanelBloques bloques={[filtros, tipos]} />
           {lado && id
             ? <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 440px", gap: 20, alignItems: "start" }}>
                 {lista}

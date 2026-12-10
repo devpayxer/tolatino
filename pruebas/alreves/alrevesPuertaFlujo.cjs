@@ -17,6 +17,8 @@ const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } el
 
 const M = 'packages/db/migrations/0319_puerta_flujo_completo.sql', L = 'apps/web/lib/puerta-flujo.ts', AP = 'apps/web/app/panel/acciones-puerta.ts';
 const F = (fn) => archivoUltimaFn(fn); // el defecto va donde hoy vive la función (alrevesSinDefinicionVieja)
+const E = 'apps/web/lib/puerta-equipo.ts', P = 'apps/web/lib/puerta.ts', Y = 'apps/web/lib/puerta-sync.ts';
+const DB = 'puertaIncidenciaDecideLaBase', RS = 'puertaReenvioSinTelefono', AV = 'puertaAvisoAforoReal';
 const RV = 'puertaRevocadaNoEscanea', SD = 'puertaFlujoSinDatos', LI = 'puertaLibrosSoloInsercion', CO = 'puertaCandadosEnOrden', PP = 'puertaPanelConPermiso';
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
@@ -65,8 +67,9 @@ const casos = [
   [SD, 'el negocio exporta otra fecha', L, 'and e.id = $2::bigint and e.business_id = $3`, [fecha, eventoId, negocio]', 'and e.id = $2::bigint and $3::text is not null`, [fecha, eventoId, negocio]', true],
   [SD, 'las mesas sin el negocio dueño (IDOR: basta el id de la fecha)', L, 'where t.event_id = $2::bigint and ev.business_id = $3 and bol_vale_en(t.id, $1::bigint)', 'where t.event_id = $2::bigint and $3::text is not null and bol_vale_en(t.id, $1::bigint)', true],
   [SD, 'las mesas con solo la fecha y el evento (firma vieja)', L, 'export async function mesasEntregas(q: Quien, fecha: string, eventoId: string, es: boolean) {', 'export async function mesasEntregas(fecha: string, eventoId: string, es: boolean, q: Quien = { negocio: "" }) {', true],
-  [SD, 'el historial sin el negocio dueño', L, 'where x.event_id = $1::bigint and ev.business_id = $7 and x.event_date_id = $2::bigint', 'where x.event_id = $1::bigint and $7::text is not null and x.event_date_id = $2::bigint', true],
-  [SD, 'el historial sin el evento', L, 'where x.event_id = $1::bigint and ev.business_id = $7 and x.event_date_id = $2::bigint', 'where $1::bigint is not null and ev.business_id = $7 and x.event_date_id = $2::bigint', true],
+  [SD, 'el historial sin el negocio dueño', L, 'const DONDE = `x.event_id = $1::bigint and ev.business_id = $2 and x.event_date_id = $3::bigint and ', 'const DONDE = `x.event_id = $1::bigint and $2::text is not null and x.event_date_id = $3::bigint and ', true],
+  [SD, 'el historial sin el evento', L, 'const DONDE = `x.event_id = $1::bigint and ev.business_id = $2 and x.event_date_id = $3::bigint and ', 'const DONDE = `$1::bigint is not null and ev.business_id = $2 and x.event_date_id = $3::bigint and ', true],
+  [SD, 'las cifras por chip del historial sin lo común (otro negocio u otra fecha)', L, '${DE} where ${DONDE}`, P)', '${DE} where true`, P)', true],
   [SD, 'el monitor solo por la fecha', L, 'where d.id = $1::bigint and e.business_id = $2`, [fecha, neg]', 'where d.id = $1::bigint and $2::text is not null`, [fecha, neg]', true],
   [SD, 'el monitor por puerta sin el negocio dueño', L, 'from door_counts where event_date_id = $1::bigint and ${DE_NEG}', 'from door_counts where event_date_id = $1::bigint and true', true],
   [SD, 'la puerta lee otra fecha que la suya', L, 'if ("puerta" in q) return q.puerta.fecha === String(fecha) && (evento', 'if ("puerta" in q) return (evento', true],
@@ -108,7 +111,29 @@ const casos = [
   [RV, 'la nota de una mesa sin puerta_quien', F('puerta_mesa_nota'), "  s := puerta_quien(p_fecha, p_session, p_user, p_business);\n  if char_length(m) > 120", "  s := null;\n  if char_length(m) > 120", true],
   [PP, 'una nota de mesa desde el panel sin accesoPanel', AP, 'import type { Res } from "./acciones";', 'import type { Res } from "./acciones";\nimport { notaMesa } from "@/lib/puerta-flujo";\nexport async function notaX(negocio: string, f: string, t: string) { return notaMesa({ negocio, actorId: "", fecha: f }, t, "x"); }', true],
   [PP, 'la lib cambia el estado de una incidencia sin s.puede', L, '  if (!s.puede("evt", "aprobar")) return no("No tienes permiso para esto.", "You are not allowed to do this.");\n', '', true],
+  // (6) Paso 7 y 9 · Quién decide una incidencia lo dice la base; el reenvío del código sin el teléfono; el aviso de aforo real, una vez y en cada entrada.
+  [DB, 'pasar la incidencia a cualquiera del equipo (sin mirar a quién)', F('puerta_incidencia_admin'), "  if p_owner is not null and not puerta_puede_decidir(p_owner, i.city_id, i.business_id) then raise exception 'puerta_inc_dueno: esa persona no decide incidencias de esa ciudad o de ese negocio'; end if;\n", '', true],
+  [DB, 'cambiar una incidencia sin ser quien la decide', F('puerta_incidencia_admin'), "  if not puerta_puede_decidir(p_user, i.city_id, i.business_id) then raise exception 'puerta_inc_decide: no decides incidencias de esa ciudad o de ese negocio'; end if;\n", '', true],
+  [DB, 'decidir una incidencia de su propio negocio', F('puerta_puede_decidir'), '\n     and not es_su_negocio(p_user, array[p_business])', '', true],
+  [DB, 'decidir sin evt:aprobar', F('puerta_puede_decidir'), "p.action = 'aprobar' and p.allowed", "p.action = 'ver' and p.allowed", true],
+  [DB, 'decidir una incidencia de otra ciudad', F('puerta_puede_decidir'), '(cardinality(m.cities) = 0 or p_city = any(m.cities))', 'true', true],
+  [DB, 'la nota de quien no decide esa incidencia', F('puerta_incidencia_nota'), "  if not puerta_puede_decidir(p_user, i.city_id, i.business_id) then raise exception 'puerta_inc_decide: no decides incidencias de esa ciudad o de ese negocio'; end if;\n", '', true],
+  [RS, 'la acción devuelve el teléfono del portero', AP, 'r.tel, r.codigo);\n  return { ok: true, codigo: r.codigo };', 'r.tel, r.codigo);\n  return { ok: true, codigo: r.codigo, tel: r.tel };', true],
+  [RS, 'el registro anota el teléfono entero', AP, 'telefono: `··${r.tel4}`', 'telefono: r.tel', true],
+  [RS, 'reenviar con otro negocio que el del permiso', AP, 'const r = await reenviarCodigo(a.negocio.id, a.yo.id,', 'const r = await reenviarCodigo(negocio, a.yo.id,', true],
+  [RS, 'descifrar el teléfono en otra función', E, 'export async function avisarInvitacion(', 'export function telDe(x: Buffer) { return descifrar(x); }\nexport async function avisarInvitacion(', true],
+  [RS, 'reenviar a un portero ya activo', E, "and status = 'invited' for update", "and status in ('invited', 'active') for update", true],
+  [RS, 'reenviar sin tope del día', F('door_staff_resends_antes'), "  if n >= cfg_int('puerta_reenvio_dia_max') then raise exception 'puerta_reenvio_tope: ya se mandó % veces hoy', n; end if;\n", '', true],
+  [AV, 'el aviso apagado sale igual', F('puerta_aviso_aforo'), '  if r.event_id is not null and not r.capacity_alert then return null; end if;\n', '', true],
+  [AV, 'el aviso de aforo en cada escaneo (sin una vez por fecha)', F('puerta_aviso_aforo'), 'on conflict (event_date_id) do nothing returning * into x;', 'returning * into x;', true],
+  [AV, 'el aviso de aforo por SMS', M, "('puerta_aforo', 'biz', null, false, 'nunca', true, 'negocio'", "('puerta_aforo', 'biz', null, true, 'siempre', true, 'negocio'", true],
+  [AV, 'la entrada a mano no avisa del aforo', P, '[e.id, ctx.sesion, ctx.userId, ticketId, e.dir, e.n, m, e.at]))).rows[0]!;\n    await trasEntrar(ctx.fecha, sc.result, sc.direction, sc.admits_n);', '[e.id, ctx.sesion, ctx.userId, ticketId, e.dir, e.n, m, e.at]))).rows[0]!;', true],
+  [AV, 'la cola sin conexión no avisa del aforo', Y, '    if (f) await (await import("./puerta-flujo")).avisoAforo(f);\n', '', true],
+  [AV, 'el aviso al dueño sin la marca de una vez', L, 'unaVez: `puerta_aforo:${fecha}`', 'unaVez: undefined', true],
   // Controles: no deben caer.
+  [DB, 'control: otro texto del error de quien la recibe', F('puerta_incidencia_admin'), 'puerta_inc_dueno: esa persona no decide incidencias', 'puerta_inc_dueno: esa persona no puede decidir incidencias', false],
+  [RS, 'control: otro texto del aviso del tope', E, 'Ya le mandaste el código varias veces hoy. Prueba mañana.', 'Ya le mandaste el código varias veces hoy. Prueba otra vez mañana.', false],
+  [AV, 'control: otro comentario en la subida de la cola', Y, '// Lo que entró sin señal también cuenta para el aviso', '// Lo que entró sin conexión también cuenta para el aviso', false],
   [PP, 'control: la acción del panel pasa por entrar() y usa ESE negocio', AP, 'import type { Res } from "./acciones";', 'import type { Res } from "./acciones";\nimport { ponerReglasAforo } from "@/lib/puerta-flujo";\nexport async function aforoX(negocio: string, ev: string) { const a = await entrar(negocio); if (!a) return null; return ponerReglasAforo(negocio, "", ev, { aforo: 1, avisoPct: 90, freno: true, cierre: null }, null); }', false],
   [PP, 'control: la acción del Super Admin con requerir("evt", …)', 'apps/web/app/admin/acciones-eventos.ts', 'import { idioma } from "@/lib/idioma";', 'import { idioma } from "@/lib/idioma";\nimport { exportarAdmin } from "@/lib/puerta-flujo";\nexport async function expX(f: string) { const s = await requerir("evt", "exportar"); return exportarAdmin(s, f, "asistencia", "motivo"); }', false],
   [CO, 'control: una función que solo lee el contador (sin bloquear)', M, '-- ══ Concurrencia del escaneo ══', "create or replace function puerta_x(f bigint) returns int language sql stable as $$ select inside_n from door_counts where event_date_id = f limit 1 $$;\n-- ══ Concurrencia del escaneo ══", false],

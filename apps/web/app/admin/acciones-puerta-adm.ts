@@ -8,7 +8,7 @@ import { mismoOrigen } from "@/lib/cuenta";
 import { db } from "@/lib/db";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { idioma } from "@/lib/idioma";
-import { equipoPuerta, negocioDeIncidencia } from "@/lib/puerta-admin";
+import { negocioDeIncidencia } from "@/lib/puerta-admin";
 import { esSuNegocio } from "@/lib/su-persona";
 import { estadoIncidencia, exportarAdmin, notaIncidencia, type TipoExport } from "@/lib/puerta-flujo";
 import type { ResAdm } from "./acciones-colas";
@@ -26,8 +26,7 @@ export async function puertaIncEstado(id: string, estado: "en_revision" | "esper
   if (!ID.test(String(id))) return { ok: false, mensaje: E2("Esa incidencia no existe.", "That incident does not exist.") };
   if (estado !== null && !["en_revision", "esperando_negocio", "resuelta"].includes(String(estado))) return { ok: false, mensaje: E2("Ese estado no existe.", "That status does not exist.") };
   if (await esSuNegocio(db(), s.id, await negocioDeIncidencia(String(id)))) return { ok: false, mensaje: E2("Esta incidencia es de un negocio tuyo: la decide otra persona del equipo.", "This incident is about a business of yours: another team member decides it.") };
-  // A quién se la pasa: alguien del equipo que decide (evt:aprobar), de esa ciudad y que no sea de ese negocio (la lib solo mira que sea del equipo).
-  if (dueno !== null && !(await equipoPuerta(s, String(id))).some((x) => x.id === String(dueno))) return { ok: false, mensaje: E2("Esa persona no puede tenerla: no decide incidencias de esa ciudad.", "That person cannot take it: they do not handle incidents in that city.") };
+  // A quién se la pasa (evt:aprobar, de esa ciudad y que no sea de ese negocio) y quién la decide: lo exige la base (puerta_puede_decidir en puerta_incidencia_admin).
   const r = await estadoIncidencia(s, String(id), estado, dueno === null ? null : String(dueno), quitaControl(motivo, 300));
   if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
   listo(String(id));

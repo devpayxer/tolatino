@@ -13,10 +13,12 @@ _Pantallas: **Super Admin › Eventos y boletos › Modo puerta** (`/admin/event
   PUERTA** (resultado, puerta y hora) e **INCIDENCIAS**. Se pone al día cada 10 segundos.
 - **La ficha de un boleto** suma **ESCANEOS EN LA PUERTA**: cada vez que pasó por la puerta, con el resultado (VÁLIDO, YA ENTRÓ, QR ANULADO…), la
   puerta, quién lo escaneó, la fecha y la hora, y si entró **a mano** con su motivo. Sirve de evidencia en una disputa.
-- **Auditoría y exportar** (el botón de arriba en una fecha): las cifras (ENTRARON, RECHAZADOS, REPETIDOS, SIN CONEXIÓN, SESIONES, INCIDENCIAS), las
-  **sesiones de portero** (cada una es un teléfono: abierta, cerrada o revocada, con su reloj), **ESCANEOS** uno por uno (hora que cuenta, persona con nombre
-  corto, boleto con los últimos 4 del código, resultado, puerta, portero y cómo entró), con filtros por resultado y por puerta y páginas por cursor, y **LO QUE
-  HIZO EL NEGOCIO EN LA PUERTA** (cambios de aforo y reglas, porteros invitados o revocados, lo que escaló), con quién y por qué.
+- **Auditoría y exportar** (el botón de arriba en una fecha): las cifras (ENTRARON, RECHAZADOS, REPETIDOS con cuántos fueron sin conexión, SIN CONEXIÓN, A MANO con
+  motivo, INCIDENCIAS con cuántas se escalaron), las **sesiones de portero** (cada una es un teléfono: abierta, cerrada o revocada, con su reloj), **ESCANEOS · N** uno
+  por uno (**hora del servidor con segundos**, persona con nombre corto, boleto con los últimos 4 del código, resultado, puerta, portero y **cómo y por qué**: a mano con su
+  motivo; sin conexión con cuándo subió y cómo quedó; un repetido con su primera entrada), con filtros con su cifra (Todos · Rechazados y repetidos · A mano · Sin conexión ·
+  Salidas) y por puerta, y páginas por cursor, y **LO QUE HIZO EL NEGOCIO EN LA PUERTA** (cambios de aforo y reglas, porteros invitados, códigos reenviados o revocados,
+  lo que escaló), con quién y por qué.
 - **Exportar CSV** (cinco: lista de asistencia, cierre de la noche, todos los escaneos, sesiones de portero y lo que hizo el negocio): pide el permiso
   **Eventos (exportar)** (el rol Admin lo tiene; Ciudad y los demás no) y un **motivo**. Cada exportación queda en el registro de exportaciones y en la
   auditoría del equipo con tu nombre, el motivo y cuántas filas. Los archivos **no llevan teléfonos ni correos**: solo nombre corto y los últimos 4 del código.
@@ -55,10 +57,11 @@ _Pantallas: **Super Admin › Eventos y boletos › Modo puerta** (`/admin/event
   (result, door and time) and **INCIDENTS**. It refreshes every 10 seconds.
 - **A ticket's page** adds **DOOR SCANS**: every time it went through the door, with the result (VALID, ALREADY IN, QR VOIDED…), the door, who
   scanned it, the date and time, and whether it came in **by hand** with its reason. It serves as evidence in a dispute.
-- **Audit and export** (the button at the top of a date): the figures (CAME IN, REJECTED, REPEATED, OFFLINE, SESSIONS, INCIDENTS), the **door
-  sessions** (each one is a phone: open, closed or revoked, with its clock), every **SCAN** one by one (counted time, person with a short name, ticket
-  with the last 4 of the code, result, door, door staff and how it came in), with filters by result and by door and cursor pages, and **WHAT THE
-  BUSINESS DID AT THE DOOR** (capacity and rule changes, door staff invited or revoked, what it escalated), with who and why.
+- **Audit and export** (the button at the top of a date): the figures (CAME IN, REJECTED, REPEATED with how many were offline, OFFLINE, BY HAND with a reason,
+  INCIDENTS with how many were escalated), the **door sessions** (each one is a phone: open, closed or revoked, with its clock), **SCANS · N** one by one (**server time
+  with seconds**, person with a short name, ticket with the last 4 of the code, result, door, door staff and **how and why**: by hand with its reason; offline with when it
+  uploaded and how it ended; a repeat with its first entry), with filters with their count (All · Rejected and repeated · By hand · Offline · Exits) and by door, and cursor
+  pages, and **WHAT THE BUSINESS DID AT THE DOOR** (capacity and rule changes, door staff invited, codes resent or revoked, what it escalated), with who and why.
 - **Export CSV** (five: attendance list, night close-out, every scan, door sessions and what the business did): needs the **Events (export)**
   permission (the Admin role has it; City and the others do not) and a **reason**. Every export is kept in the export log and in the team audit
   with your name, the reason and how many rows. The files **carry no phones or emails**: only a short name and the last 4 of the code. If the file

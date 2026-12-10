@@ -227,6 +227,7 @@
     "table_notes": { "equipo": ["by_user"] },
     "table_handouts": { "equipo": ["by_user"] },
     "door_exports": { "equipo": ["by_user"] },
+    "door_staff_resends": { "equipo": ["by_user"] },
     "door_table_numbers": { "equipo": ["by_user", "released_by"] },
     "event_cancellations": { "equipo": ["by_user"] },
     "event_changes": { "equipo": ["by_user"] },

@@ -46,7 +46,9 @@ insert into config_keys (key, min, max, def, unit, section, label, help, editabl
   ('puerta_inc_plazo_h', 1, 168, 24, '{"es":"h","en":"h"}', 'eventos', '{"es":"Plazo de una incidencia escalada","en":"Escalated incident deadline"}',
     '{"es":"Horas que tiene el equipo de To''Latino para resolver una incidencia de la puerta escalada.","en":"Hours the To''Latino team has to resolve an escalated door incident."}', true, null, null, 122),
   ('puerta_inc_plazo_seg_h', 1, 24, 4, '{"es":"h","en":"h"}', 'eventos', '{"es":"Plazo de una incidencia de seguridad","en":"Security incident deadline"}',
-    '{"es":"Horas para resolver una incidencia de seguridad escalada.","en":"Hours to resolve an escalated security incident."}', true, null, null, 123)
+    '{"es":"Horas para resolver una incidencia de seguridad escalada.","en":"Hours to resolve an escalated security incident."}', true, null, null, 123),
+  ('puerta_reenvio_dia_max', 1, 10, 3, '{"es":"envíos","en":"sends"}', 'eventos', '{"es":"Reenvíos del código de un portero al día","en":"Door staff code resends per day"}',
+    '{"es":"Cuántas veces al día el negocio puede mandar otra vez el código a un portero invitado. Cada envío es un SMS.","en":"How many times a day the business can send the code again to an invited door staffer. Each send is a text."}', true, null, null, 124)
 on conflict (key) do update set min = excluded.min, max = excluded.max, def = excluded.def, unit = excluded.unit, section = excluded.section, label = excluded.label,
   help = excluded.help, editable = excluded.editable, bloqueo = excluded.bloqueo, edit_in = excluded.edit_in, sort = excluded.sort;
 
@@ -57,11 +59,13 @@ create table if not exists event_door_rules (
   city_id            text not null references cities (id),
   capacity           integer check (capacity is null or capacity between 1 and 100000),
   capacity_alert_pct smallint not null default 90 check (capacity_alert_pct between 50 and 100),
+  capacity_alert     boolean not null default true,   -- apagado = no hay aviso (ni ámbar en la puerta ni push al dueño); el % queda para cuando se encienda
   capacity_stop      boolean not null default true,
   door_close_at      time,
   updated_at         timestamptz not null default now(),
   updated_by         uuid references users (id)
 );
+alter table event_door_rules add column if not exists capacity_alert boolean not null default true;
 create or replace function event_door_rules_antes() returns trigger language plpgsql as $$
 declare e events;
 begin
@@ -76,7 +80,7 @@ drop trigger if exists event_door_rules_antes on event_door_rules;
 create trigger event_door_rules_antes before insert or update or delete on event_door_rules for each row execute function event_door_rules_antes();
 
 -- Poner las reglas (el negocio, con su motivo): antes y después en audit_entries en la MISMA transacción. Subir o bajar el aforo es «puerta.aforo».
-create or replace function puerta_reglas_poner(p_event bigint, p_business text, p_user uuid, p_capacity integer, p_alert integer, p_stop boolean, p_close time, p_reason text)
+create or replace function puerta_reglas_poner(p_event bigint, p_business text, p_user uuid, p_capacity integer, p_alert integer, p_stop boolean, p_close time, p_reason text, p_alert_on boolean)
 returns event_door_rules language plpgsql as $$
 declare e events; a event_door_rules; n event_door_rules; m text := nullif(btrim(regexp_replace(coalesce(p_reason, ''), '\s+', ' ', 'g')), '');
 begin
@@ -85,16 +89,16 @@ begin
   select * into a from event_door_rules where event_id = p_event;
   if p_capacity is distinct from a.capacity and (m is null or char_length(m) < 3) then raise exception 'puerta_motivo: cambiar el aforo pide un motivo'; end if;
   perform set_config('tl.puerta_reglas', 'si', true);
-  insert into event_door_rules (event_id, business_id, city_id, capacity, capacity_alert_pct, capacity_stop, door_close_at, updated_by)
-  values (p_event, e.business_id, e.city_id, p_capacity, coalesce(p_alert, 90), coalesce(p_stop, true), p_close, p_user)
-  on conflict (event_id) do update set capacity = excluded.capacity, capacity_alert_pct = excluded.capacity_alert_pct, capacity_stop = excluded.capacity_stop,
+  insert into event_door_rules (event_id, business_id, city_id, capacity, capacity_alert_pct, capacity_alert, capacity_stop, door_close_at, updated_by)
+  values (p_event, e.business_id, e.city_id, p_capacity, coalesce(p_alert, 90), coalesce(p_alert_on, true), coalesce(p_stop, true), p_close, p_user)
+  on conflict (event_id) do update set capacity = excluded.capacity, capacity_alert_pct = excluded.capacity_alert_pct, capacity_alert = excluded.capacity_alert, capacity_stop = excluded.capacity_stop,
     door_close_at = excluded.door_close_at, updated_by = excluded.updated_by
   returning * into n;
   perform set_config('tl.puerta_reglas', '', true);
   insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason)
   values ('user', p_user::text, case when n.capacity is distinct from a.capacity then 'puerta.aforo' else 'puerta.reglas' end, 'event', p_event::text, e.city_id,
-          case when a.event_id is null then null else jsonb_build_object('aforo', a.capacity, 'aviso', a.capacity_alert_pct, 'freno', a.capacity_stop, 'cierre', a.door_close_at) end,
-          jsonb_build_object('aforo', n.capacity, 'aviso', n.capacity_alert_pct, 'freno', n.capacity_stop, 'cierre', n.door_close_at), left(m, 300));
+          case when a.event_id is null then null else jsonb_build_object('aforo', a.capacity, 'aviso', case when a.capacity_alert then a.capacity_alert_pct end, 'freno', a.capacity_stop, 'cierre', a.door_close_at) end,
+          jsonb_build_object('aforo', n.capacity, 'aviso', case when n.capacity_alert then n.capacity_alert_pct end, 'freno', n.capacity_stop, 'cierre', n.door_close_at), left(m, 300));
   return n;
 end $$;
 
@@ -218,6 +222,7 @@ alter table door_incidents drop constraint if exists door_incidents_auto_check;
 alter table door_incidents add constraint door_incidents_auto_check check (not auto or (scan_id is not null and kind in ('duplicado', 'sin_valor', 'serie')));
 create index if not exists door_incidents_cola_idx on door_incidents (due_at, id) where escalated_at is not null and admin_state <> 'resuelta';
 create index if not exists door_incidents_cola_estado_idx on door_incidents (admin_state, due_at, id) where escalated_at is not null;
+create index if not exists door_incidents_resueltas_idx on door_incidents (resolved_at) where admin_state = 'resuelta';
 create index if not exists door_incidents_negocio_escaladas_idx on door_incidents (business_id, escalated_at desc) where escalated_at is not null;
 create unique index if not exists door_incidents_serie_idx on door_incidents (event_date_id, coalesce(ticket_id::text, code_hash)) where kind = 'serie';
 
@@ -367,6 +372,15 @@ create or replace function puerta_es_equipo(p_user uuid) returns boolean languag
   select exists (select 1 from staff_members m where m.user_id = p_user and m.status = 'active')
 $$;
 
+-- Quién decide una incidencia escalada (y a quién se le pasa): un miembro activo del equipo con evt:aprobar, con alcance sobre la ciudad de la incidencia
+-- (sus ciudades; vacío = todas) y que no sea de ese negocio (es_su_negocio, 0260: el equipo no decide lo suyo). La base lo exige al que actúa y al nuevo dueño.
+create or replace function puerta_puede_decidir(p_user uuid, p_city text, p_business text) returns boolean language sql stable as $$
+  select p_user is not null
+     and exists (select 1 from staff_members m where m.user_id = p_user and m.status = 'active' and (cardinality(m.cities) = 0 or p_city = any(m.cities))
+                    and exists (select 1 from role_permissions p where p.role = m.role and p.section = 'evt' and p.action = 'aprobar' and p.allowed))
+     and not es_su_negocio(p_user, array[p_business])
+$$;
+
 -- El Super Admin cambia el estado y/o el dueño de una incidencia escalada. Resolver pide motivo; resuelta no cambia más.
 create or replace function puerta_incidencia_admin(p_inc bigint, p_user uuid, p_state text, p_owner uuid, p_reason text) returns door_incidents language plpgsql as $$
 declare i door_incidents; m text := btrim(regexp_replace(coalesce(p_reason, ''), '\s+', ' ', 'g'));
@@ -377,7 +391,8 @@ begin
   if i.admin_state = 'resuelta' then raise exception 'puerta_inc_resuelta: esa incidencia ya se resolvió'; end if;
   if p_state is not null and p_state not in ('en_revision', 'esperando_negocio', 'resuelta') then raise exception 'puerta_estado: ese estado no existe'; end if;
   if p_state = 'resuelta' and char_length(m) < 3 then raise exception 'puerta_motivo: resolver pide un motivo'; end if;
-  if p_owner is not null and not puerta_es_equipo(p_owner) then raise exception 'puerta_no_equipo: el dueño es del equipo'; end if;
+  if not puerta_puede_decidir(p_user, i.city_id, i.business_id) then raise exception 'puerta_inc_decide: no decides incidencias de esa ciudad o de ese negocio'; end if;
+  if p_owner is not null and not puerta_puede_decidir(p_owner, i.city_id, i.business_id) then raise exception 'puerta_inc_dueno: esa persona no decide incidencias de esa ciudad o de ese negocio'; end if;
   perform set_config('tl.puerta_inc', 'si', true);
   perform set_config('tl.puerta_quien', p_user::text, true);
   update door_incidents set admin_state = coalesce(p_state, admin_state), admin_owner_id = coalesce(p_owner, admin_owner_id),
@@ -397,6 +412,7 @@ begin
   if p_kind not in ('nota_interna', 'mensaje_negocio') then raise exception 'puerta_nota: ese tipo no existe'; end if;
   select * into i from door_incidents where id = p_inc;
   if not found or i.escalated_at is null then raise exception 'puerta_inc_no_escalada: esa incidencia no está escalada'; end if;
+  if not puerta_puede_decidir(p_user, i.city_id, i.business_id) then raise exception 'puerta_inc_decide: no decides incidencias de esa ciudad o de ese negocio'; end if;
   if char_length(m) < 2 then raise exception 'puerta_nota: escribe algo'; end if;
   perform puerta_inc_evento(p_inc, p_kind, null, null, left(m, 1000), p_user, 'admin');
 end $$;
@@ -1093,6 +1109,75 @@ begin
   perform set_config('tl.puerta', '', true);
   return nsc;
 end $$;
+
+-- ══ 12 · El aviso al dueño al llegar al % del aforo (una vez por fecha; push y campana, sin SMS) ══
+-- door_capacity_alerts (SOLO INSERCIÓN): la marca de que el aviso de esa fecha ya salió. puerta_aviso_aforo la pone en una sola sentencia solo si el aviso
+-- está encendido, hay aforo y adentro ya está en el % (on conflict: dos puertas a la vez → un aviso). El servidor manda el aviso con lo que devuelve.
+create table if not exists door_capacity_alerts (
+  event_date_id bigint primary key references event_dates (id),
+  event_id      bigint not null references events (id),
+  business_id   text not null references businesses (id),
+  city_id       text not null references cities (id),
+  pct           smallint not null check (pct between 50 and 100),
+  inside_n      integer not null check (inside_n >= 0),
+  capacity      integer not null check (capacity >= 1),
+  at            timestamptz not null default now()
+);
+create or replace function door_capacity_alerts_antes() returns trigger language plpgsql as $$
+declare d event_dates; e events;
+begin
+  if tg_op <> 'INSERT' then raise exception 'el aviso de aforo queda como salió (solo inserción)'; end if;
+  select * into d from event_dates where id = new.event_date_id;
+  select * into e from events where id = d.event_id;
+  new.event_id := e.id; new.business_id := e.business_id; new.city_id := d.city_id; new.at := now();
+  return new;
+end $$;
+drop trigger if exists door_capacity_alerts_antes on door_capacity_alerts;
+create trigger door_capacity_alerts_antes before insert or update or delete on door_capacity_alerts for each row execute function door_capacity_alerts_antes();
+create or replace function puerta_aviso_aforo(p_fecha bigint) returns door_capacity_alerts language plpgsql as $$
+declare d event_dates; r event_door_rules; a int; p int; x door_capacity_alerts;
+begin
+  select * into d from event_dates where id = p_fecha;
+  if not found then return null; end if;
+  select * into r from event_door_rules where event_id = d.event_id;
+  if r.event_id is not null and not r.capacity_alert then return null; end if;
+  a := puerta_aforo(p_fecha);
+  p := coalesce(r.capacity_alert_pct, cfg_int('puerta_aforo_alerta_pct'));
+  if a is null or a <= 0 or d.inside_n * 100 < a * p then return null; end if;
+  insert into door_capacity_alerts (event_date_id, event_id, business_id, city_id, pct, inside_n, capacity)
+  values (p_fecha, d.event_id, '', d.city_id, p, d.inside_n, a) on conflict (event_date_id) do nothing returning * into x;
+  return x;
+end $$;
+insert into notif_templates (key, grp, pref, sms, sms_mode, push, app, biz_pref, title, body) values
+  ('puerta_aforo', 'biz', null, false, 'nunca', true, 'negocio', 'eventos', '{"es":"{evento} va en el {pct} % del aforo","en":"{evento} is at {pct}% of capacity"}',
+   '{"es":"Adentro: {adentro} de {aforo}. Al 100 % la puerta no deja entrar a más. Si abriste otra zona, sube el aforo desde el panel con su motivo.","en":"Inside: {adentro} of {aforo}. At 100% the door lets no one else in. If you opened another area, raise the capacity from the dashboard with a reason."}')
+on conflict (key) do update set grp = excluded.grp, pref = excluded.pref, sms = excluded.sms, sms_mode = excluded.sms_mode, push = excluded.push, app = excluded.app, biz_pref = excluded.biz_pref, title = excluded.title, body = excluded.body;
+
+-- ══ 13 · «Mandar el código otra vez» a un portero invitado (con tope diario por portero; SOLO INSERCIÓN) ══
+-- El teléfono nunca sale: lo descifra el servidor y el aviso va por el mismo canal de la invitación (puerta_invitado). Un código vencido se renueva (7 días).
+create table if not exists door_staff_resends (
+  id            bigint generated always as identity primary key,
+  door_staff_id bigint not null references door_staff (id),
+  business_id   text not null references businesses (id),
+  city_id       text not null references cities (id),
+  renewed       boolean not null default false,     -- el código estaba vencido y se dio uno nuevo
+  by_user       uuid not null references users (id),
+  at            timestamptz not null default now()
+);
+create index if not exists door_staff_resends_portero_idx on door_staff_resends (door_staff_id, at desc);
+create or replace function door_staff_resends_antes() returns trigger language plpgsql as $$
+declare f door_staff; n int;
+begin
+  if tg_op <> 'INSERT' then raise exception 'un reenvío queda como pasó (solo inserción)'; end if;
+  select * into f from door_staff where id = new.door_staff_id for update;
+  if not found or f.business_id is distinct from new.business_id or f.status <> 'invited' then raise exception 'puerta_reenvio: ese portero no está invitado en tu negocio'; end if;
+  select count(*) into n from door_staff_resends where door_staff_id = new.door_staff_id and at > now() - interval '1 day';
+  if n >= cfg_int('puerta_reenvio_dia_max') then raise exception 'puerta_reenvio_tope: ya se mandó % veces hoy', n; end if;
+  new.city_id := f.city_id; new.at := now();
+  return new;
+end $$;
+drop trigger if exists door_staff_resends_antes on door_staff_resends;
+create trigger door_staff_resends_antes before insert or update or delete on door_staff_resends for each row execute function door_staff_resends_antes();
 
 -- Los contadores por hora de lo que ya se escaneó (una vez; las corrientes los lleva el trigger).
 select set_config('tl.puerta', 'si', true);

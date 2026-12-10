@@ -3,7 +3,7 @@ import { db } from "./db";
 import { cierre } from "./puerta";
 import { hora12, type Bi } from "./puerta-comun";
 import type { PuertaPanel } from "./puerta-equipo";
-import { entregasDe, historial, incidenciaNegocio, mesasEntregas, monitorPuerta, reglasAforo, type FilaHistorial, type Monitor, type ReglasAforo, type TipoEntrega } from "./puerta-flujo";
+import { entregasDe, historial, mesasEntregas, monitorPuerta, reglasAforo, type ConteoHist, type FilaHistorial, type FiltrosHist, type Monitor, type Porteros, type ReglasAforo, type TipoEntrega } from "./puerta-flujo";
 
 /* 9a · Panel › Eventos › PUERTA (pasos 7 y 8 del plan, pantallas 36 a 41 de /diseno-puerta): lo que las cinco pestañas leen de lib/puerta-flujo.ts.
    El negocio del panel se resuelve UNA vez (accesoPanel en la página o en la acción) y llega aquí ya revisado. Esta capa hace dos cosas:
@@ -22,7 +22,7 @@ export const lecturas = (negocio: string) => {
   return {
     monitor: (fecha: string) => monitorPuerta(q, fecha),
     mesas: (fecha: string, evento: string, es: boolean) => mesasEntregas(q, fecha, evento, es),
-    historial: (fecha: string, evento: string, f: { res?: string | null; puerta?: string | null; antes?: string | null }, es: boolean) => historial(q, fecha, evento, f, es),
+    historial: (fecha: string, evento: string, f: FiltrosHist, es: boolean) => historial(q, fecha, evento, f, es),
   };
 };
 
@@ -42,7 +42,7 @@ export type PuertaFlujo = {
   tab: TabPuerta; reglas: ReglasAforo | null; entregas: (TipoEntrega & { id: string })[];
   opciones: { tipos: { id: string; nombre: Bi }[]; mesas: { id: string; nombre: Bi }[] };
   escaladas: Record<string, Escalada>; monitor: Monitor | null; mesas: MesaFila[] | null;
-  historial: { filas: FilaHistorial[]; siguiente: string | null } | null; cierre: Cierre | null;
+  historial: { filas: FilaHistorial[]; siguiente: string | null; conteo: ConteoHist; porteros: Porteros } | null; cierre: Cierre | null;
 };
 
 /* Lo que lee la página del panel: lo de siempre (puerta-equipo) + lo del flujo completo. */
@@ -62,13 +62,13 @@ export async function flujoPanel(negocio: string, eventoId: string, fecha: strin
   if (!fecha || !propia) return out;
   if (tab === "vivo" || tab === "historial" || tab === "cierre") out.monitor = await L.monitor(fecha);
   if (tab === "vivo") {
-    // Lo escalado: estado, plazo y el último mensaje DE To'Latino (la línea sale de la vista del negocio: nunca la nota interna).
-    const inc = (await db().query<{ id: string; estado: string | null }>(`select i.id::text, i.admin_state as estado from door_incidents i where i.event_date_id = $1::bigint and i.business_id = $2 and i.escalated_at is not null order by i.at desc limit 10`, [fecha, negocio])).rows;
-    for (const i of inc) {
-      const x = await incidenciaNegocio(negocio, i.id);
-      const m = x?.linea.filter((l) => l.kind === "mensaje_negocio").at(-1);
-      out.escaladas[i.id] = { estado: x?.estado ?? i.estado, vence: x?.vence || null, mensaje: m?.texto ?? null, quienes: x?.linea.length ?? 0 };
-    }
+    // Lo escalado: estado, plazo y el último mensaje DE To'Latino, en UNA consulta (sin N+1); la línea sale de la vista del negocio: nunca la nota interna.
+    const inc = (await db().query<{ id: string; estado: string | null; vence: string | null; mensaje: string | null; quienes: number }>(
+      `select i.id::text, i.admin_state as estado, to_char(i.due_at at time zone c.timezone, 'HH24:MI') as vence,
+              (select x.body from door_incident_events_negocio x where x.incident_id = i.id and x.business_id = $2 and x.kind = 'mensaje_negocio' order by x.id desc limit 1) as mensaje,
+              (select count(*)::int from door_incident_events_negocio x where x.incident_id = i.id and x.business_id = $2) as quienes
+         from door_incidents i join cities c on c.id = i.city_id where i.event_date_id = $1::bigint and i.business_id = $2 and i.escalated_at is not null order by i.at desc limit 10`, [fecha, negocio])).rows;
+    for (const i of inc) out.escaladas[i.id] = { estado: i.estado, vence: hora12(i.vence) || null, mensaje: i.mensaje, quienes: i.quienes };
   }
   if (tab === "historial") out.historial = await L.historial(fecha, eventoId, {}, es);
   if (tab === "mesas" || tab === "vivo" || tab === "cierre") {
