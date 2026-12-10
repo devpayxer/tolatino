@@ -49,7 +49,7 @@ import { llave } from "@/lib/llaves-proveedores";
    solo aquí), con el aviso arriba y cada sección que abre en la auditoría. Las acciones siguen con accesoPanel: lo que se intente guardar, el
    servidor lo rechaza. Nada de lo que se lee aquí marca, cobra ni abre lo privado (lib/vista-equipo.ts). */
 const SUBS = new Set(["hor", "fotos", "about", "equipo", "ver", "lic", "resenas", "nov", "cup", "dir"]);   // 9m · «dir»: Dirección y mapa
-const DET = /^(stf:(new|[0-9a-f-]{36})|(item|mcat|mgrp):(new|\d{1,18})|ped:\d{1,12}|rsv:R-\d{1,10}|rev:\d{1,18}|nov:(new|(edit|dup):\d{1,18}|\d{1,18})|cup:(new|edit:\d{1,18})|vac:(new|(edit|dup):\d{1,18}|\d{1,18})|vap:\d{1,18}|msg:\d{1,18}|svc:(new|new:extra|\d{1,18})|svm|of:(new|new:\d{1,18}|\d{1,18})|cita:C-\d{1,10}|noche:N-\d{1,10}|insc:I-\d{1,10}|vis:D-\d{1,10}|grp:(new|list):\d{1,18}|fe:hor:new|inm:(new|\d{1,18})|auto:(new|\d{1,18})|sol:[PQE]-\d{1,10}|renta:T-\d{1,10}|art:(new|\d{1,18})|apt:A-\d{1,10}|merc:M-\d{1,10}|fiesta:F-\d{1,10}|evp:(aj|EP-\d{1,10})|env:E-\d{1,12}|viaje:V-\d{1,10}|salida:\d{1,18}|evt:(new(:[a-z]{2,12})?|(edit|pat):\d{1,18}|\d{1,18}(@\d{1,18})?)|door:\d{1,18}@\d{1,18})$/;
+const DET = /^(stf:(new|[0-9a-f-]{36})|(item|mcat|mgrp):(new|\d{1,18})|ped:\d{1,12}|rsv:R-\d{1,10}|rev:\d{1,18}|nov:(new|(edit|dup):\d{1,18}|\d{1,18})|cup:(new|edit:\d{1,18})|vac:(new|(edit|dup):\d{1,18}|\d{1,18})|vap:\d{1,18}|msg:\d{1,18}|svc:(new|new:extra|\d{1,18})|svm|of:(new|new:\d{1,18}|\d{1,18})|cita:C-\d{1,10}|noche:N-\d{1,10}|insc:I-\d{1,10}|vis:D-\d{1,10}|grp:(new|list):\d{1,18}|fe:hor:new|inm:(new|\d{1,18})|auto:(new|\d{1,18})|sol:[PQE]-\d{1,10}|renta:T-\d{1,10}|art:(new|\d{1,18})|apt:A-\d{1,10}|merc:M-\d{1,10}|fiesta:F-\d{1,10}|evp:(aj|EP-\d{1,10})|env:E-\d{1,12}|viaje:V-\d{1,10}|salida:\d{1,18}|evt:(new(:[a-z]{2,12})?|(edit|pat):\d{1,18}|\d{1,18}(@\d{1,18})?)|door:\d{1,18}@\d{1,18}(\.(reglas|vivo|historial|mesas|cierre))?)$/;
 const FILTROS = new Set(["all", "pend", "cur", "done", "no"]);
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string; r?: string[] }>; searchParams: Promise<{ det?: string; f?: string; q?: string; antes?: string; t?: string; vuelta?: string; equipo?: string }> }) {
@@ -315,7 +315,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const E = await import("@/lib/evt"), { valores } = await import("@/lib/config");
     // 6f · evt:{evento}@{fecha} = la FECHA QUE ESTÁS VIENDO de una serie (todo lo de la ficha es de esa fecha).
     // 6g · door:{evento}@{fecha} = el modo puerta del panel y el Monitor de esa fecha.
-    const [eid = "", fver = null] = ruta.det?.startsWith("evt:") ? ruta.det.slice(4).replace(/^(edit|pat):/, "").split("@") : ruta.det?.startsWith("door:") ? ruta.det.slice(5).split("@") : [""];
+    const [eid = "", fver = null] = ruta.det?.startsWith("evt:") ? ruta.det.slice(4).replace(/^(edit|pat):/, "").split("@") : ruta.det?.startsWith("door:") ? ruta.det.slice(5).replace(/\.(reglas|vivo|historial|mesas|cierre)$/, "").split("@") : [""];
     const [lista0, formatos, generos, org, cfg, fee, b, mod, quien] = await Promise.all([
       E.eventosDelNegocio(d.id), E.formatosDe(d.cat, d.id), E.generos(), E.organizadorDe(d.id), valores("evt_revision_h", "evt_fotos_max", "evt_dias_adelante", "evt_fechas_max", "evt_dias_seguidos_max", "evt_pago_dia"),
       db().query<{ bp: number; fixed: number }>(`select rate_bp as bp, fixed_cents as fixed from fee_rules where kind = 'bol' and effective_from <= now() order by effective_from desc, id desc limit 1`),
@@ -341,7 +341,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const fv6 = det6 ? (det6.fechas.find((x) => x.id === fver) ?? det6.fechas.find((x) => x.st === "scheduled" && !x.pasada) ?? null)?.id ?? null : null;
     const chart = det6 && fv6 ? await (await import("@/lib/evt-series")).ventasPorDia(d.id, det6.kind === "span" ? det6.fechas.filter((x) => x.st === "scheduled").at(-1)?.id ?? fv6 : fv6) : null;
     // 6g · La puerta: porteros, reglas, la sesión del modo puerta de esta persona y el Monitor de la fecha (la del modo puerta o la que se ve).
-    const puerta = det6 ? await (await import("@/lib/puerta-equipo")).puertaPanel(d.id, eid, ruta.det?.startsWith("door:") && fver ? fver : fv6, acc.yo.id, lang === "es") : null;
+    const puerta0 = det6 ? await (await import("@/lib/puerta-equipo")).puertaPanel(d.id, eid, ruta.det?.startsWith("door:") && fver ? fver : fv6, acc.yo.id, lang === "es") : null;
+    // 9a · El flujo completo (pantallas 36 a 41): reglas de aforo, entregas y, según la pestaña, monitor, historial, mesas o cierre. El negocio sale de accesoPanel (acc).
+    const PP = await import("@/lib/puerta-panel"), tabP = /@\d+\.(reglas|vivo|historial|mesas|cierre)$/.exec(ruta.det ?? "")?.[1] as import("@/lib/puerta-panel").TabPuerta | undefined;
+    const puerta = puerta0 ? { ...puerta0, flujo: await PP.flujoPanel(d.id, eid, puerta0.fecha, ruta.det?.startsWith("door:") ? tabP ?? "vivo" : "reglas", lang === "es") } : null;
     // C-003 · Patrocinar el evento (evt:pat:{evento}): solo quien maneja los cobros (además de Eventos); y en la ficha, si ya tiene uno vivo.
     const PE = await import("@/lib/patrocinio-evento"), cobra = acc.partes.includes("all") || acc.partes.includes("pay");
     const pat = ruta.det?.startsWith("evt:pat:") && /^\d+$/.test(eid) && cobra ? await PE.patEvtPanel(d.id, eid, acc.yo.id, lang) : null;

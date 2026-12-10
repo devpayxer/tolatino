@@ -24,7 +24,7 @@ import type { LiqPanel } from "@/lib/evt-liquidacion";
 import { diaSemanaTxt } from "@/lib/plazo-txt";
 import { cambiosBloques } from "./EventosCambios";
 import { puertaFicha } from "./EventosPuerta";
-import type { PuertaPanel } from "@/lib/puerta-equipo";
+import type { PuertaPanelX } from "@/lib/puerta-panel";
 import { chipsFechas, crearPorDia, duracionBloques, fechaVista, horarioBloques, modoDe, seriesBloques, valePara } from "./EventosSeries";
 import { evtAvisarLista, evtBoletosOrden, evtCodigoCambiar, evtCodigoCrear, evtCortesia, evtDevolver, evtEnviar, evtGuardar, evtModulo, evtPasadosMas, evtQuitarCortesia, evtReenviar, evtRepetir, evtTraducir } from "./acciones-eventos";
 import type { Ctx, Editor, Form, Sec } from "./Panel";
@@ -46,7 +46,7 @@ export type EvtData = {
   /* 6f · La FECHA QUE ESTÁS VIENDO de una serie (evt:{id}@{fecha}) y lo vendido (o apuntado) por día de esa fecha. */
   fver: string | null; chart: { dias: string[]; n: number[] } | null;
   /* 6g · La puerta: porteros, reglas, la sesión del modo puerta de esta persona y el Monitor de la fecha. */
-  puerta: PuertaPanel | null;
+  puerta: PuertaPanelX | null;
   /* C-003 · Patrocinar el evento abierto (evt:pat:{id}; solo con Cobros), si ya tiene un patrocinio vivo y si quien mira maneja los cobros. */
   pat?: PatEvtPanel | null; patVivo?: boolean; cobra?: boolean;
 };

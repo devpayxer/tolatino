@@ -22,7 +22,7 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
 const contiene = (p, t, ms) => espera(async () => (await texto(p)).includes(t), ms);
 const btn = (p, t) => p.locator('button, [role="button"]', { hasText: t });
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
-const RUN = Date.now().toString(36), TAG = `[p9c ${RUN}]`;
+const RUN = Date.now().toString(36), TAG = `[p9e ${RUN}]`;
 const C1 = '5705550122', C2 = '5705550299', C3 = '5705550288', TERRAZA = '5705550366', ADM = '5705550199';
 const P1 = '5705550571', P2 = '5705550572';
 const NEG = 'la-terraza-night';
@@ -44,11 +44,11 @@ const guardado = (p, s) => p.evaluate((ses) => new Promise((ok2) => {
   const nom = (tel) => { const [a, b] = sql(`select first_name || '|' || coalesce(last_name, '') from users where phone = '+1${tel}'`).split('|'); return b ? `${a.split(' ')[0]} ${b.slice(0, 1).toUpperCase()}.` : a; };
   const limpiar = () => {
     sql(`update door_staff set status = 'removed', removed_at = now(), removed_reason = 'prueba', invite_code = null where status <> 'removed' and phone_last4 in ('${P1.slice(-4)}', '${P2.slice(-4)}')`);
-    sql(`update door_sessions set ended_at = now(), ended_by = 'system' where ended_at is null and event_id in (select id from events where title->>'es' like '%[p9c %')`);
-    sql(`update tickets set status = 'void', void_reason = 'prueba' where status in ('valid', 'used') and event_id in (select id from events where title->>'es' like '%[p9c %')`);
-    sql(`update events set status = 'cancelled', cancelled_at = now(), cancelled_by = 'admin', cancel_reason = 'prueba' where title->>'es' like '%[p9c %' and status <> 'cancelled'`);
-    sql(`select count(puerta_incidencia_admin(i.id, '${ADMID}', 'resuelta', null, 'prueba pta9c: limpieza')) from door_incidents i join events e on e.id = i.event_id
-      where e.title->>'es' like '%[p9c %' and i.escalated_at is not null and i.admin_state <> 'resuelta'`);
+    sql(`update door_sessions set ended_at = now(), ended_by = 'system' where ended_at is null and event_id in (select id from events where title->>'es' like '%[p9e %')`);
+    sql(`update tickets set status = 'void', void_reason = 'prueba' where status in ('valid', 'used') and event_id in (select id from events where title->>'es' like '%[p9e %')`);
+    sql(`update events set status = 'cancelled', cancelled_at = now(), cancelled_by = 'admin', cancel_reason = 'prueba' where title->>'es' like '%[p9e %' and status <> 'cancelled'`);
+    sql(`select count(puerta_incidencia_admin(i.id, '${ADMID}', 'resuelta', null, 'prueba pta9e: limpieza')) from door_incidents i join events e on e.id = i.event_id
+      where e.title->>'es' like '%[p9e %' and i.escalated_at is not null and i.admin_state <> 'resuelta'`);
   };
   limpiar();
   const portero = (tel, nombre, u) => {
@@ -96,9 +96,9 @@ const guardado = (p, s) => p.evaluate((ses) => new Promise((ok2) => {
   };
   // Teléfono (390) y computadora (1280) de la misma pantalla, sin recargar.
   const foto = async (p, nombre) => {
-    await p.screenshot({ path: OUT + `p9c-${nombre}-390.png` });
+    await p.screenshot({ path: OUT + `p9e-${nombre}-390.png` });
     await p.setViewportSize({ width: 1280, height: 800 }); await dormir(400);
-    await p.screenshot({ path: OUT + `p9c-${nombre}-1280.png` });
+    await p.screenshot({ path: OUT + `p9e-${nombre}-1280.png` });
     await p.setViewportSize({ width: 390, height: 844 }); await dormir(300);
   };
   const abrir = async (p, puerta) => {
