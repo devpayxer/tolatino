@@ -11070,6 +11070,20 @@ const guardianes = {
     }
   },
 
+  /* 10 dic (CI 48432377910, confirmación 8, 19:06 de Nueva York) · Una mesa ocupa su duración, no solo su hora en punto: rsv9t dejaba «la única mesa para
+     Bea» cancelando solo lo vivo a las 7:00 PM EXACTAS de mañana, y compa7c deja una reservación pendiente de Sabor Dominicano a «ahora + 1 día»
+     (reservaPendiente): entre las 5:31 y las 8:29 PM esa mesa cruza las 7:00 PM, la mesa nunca se libera y Ana no pasa a «offered» (verde de día, roja
+     de noche, en las seis partes, dos veces seguidas). Una prueba que cancela reservaciones de mesa vivas para dejar libre una hora lo hace con una
+     VENTANA (scheduled_at > … and scheduled_at < …), nunca con scheduled_at = hora. Al revés: alreves9b3. */
+  mesaSinVecinas() {
+    const G = "mesaSinVecinas";
+    for (const f of readdirSync("pruebas/e2e").filter((y) => y.endsWith(".cjs")).map((y) => `pruebas/e2e/${y}`)) {
+      const t = readFileSync(f, "utf8");
+      for (const m of t.matchAll(/update operations set status = 'cancelled'[^`]*?kind = 'table'[^`]*?\bscheduled_at = /g))
+        falla(G, f, t.slice(0, m.index).split("\n").length, "cancela las reservaciones de mesa vivas de una hora con scheduled_at = hora: una mesa ocupa su duración y otra prueba (compa7c: «ahora + 1 día») puede dejar una que la cruza; cancela una ventana (scheduled_at > hora - interval '3 hours' and scheduled_at < hora + interval '3 hours')");
+    }
+  },
+
   /* 9b-3 · Lo que la prueba comprueba de un ajuste de la persona lo pone ella: compa7h comprobaba que una respuesta tardía de noche NO sale
      («silencio») dando por hecho que las horas de silencio de Marisol estaban encendidas; barajada, beta8f (que las apaga) corría antes y salía.
      Una prueba que espera «silencio» pone notif_prefs.quiet de fábrica (le quita «quiet») o en true. Al revés: alreves9b3. */
