@@ -19,6 +19,15 @@ const FOTO_M = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' 
 const { TarjetaVitrina, FilaFree, TarjetaVitrinaEsqueleto, FilaFreeEsqueleto } = UI as unknown as Record<"TarjetaVitrina" | "FilaFree" | "TarjetaVitrinaEsqueleto" | "FilaFreeEsqueleto", ComponentType<any>>;
 
 export const EJEMPLOS: Record<string, () => ReactNode> = {
+  /* Puerta (portero): piezas tipadas; textos de muestra. */
+  Veredicto: () => <div style={{ borderRadius: 18, overflow: "hidden" }}><UI.Veredicto tono="ok" icon="check" palabra="ENTRA" pie="PUERTA 1 · NOCHE LATINA" nombre="María Pérez" linea="General · 1 persona" acciones={[{ l: "Siguiente", icon: "right" }]} /></div>,
+  Visor: () => <div style={{ display: "flex", minHeight: 300 }}><UI.Visor estado="poca_luz" ayuda="Apunta al código" pastilla={{ l: "Poca luz", tono: "pro", icon: "bolt" }} /></div>,
+  Cifras: () => <UI.Cifras items={[{ k: "ADENTRO", v: "182", s: "de 300", pct: 61 }, { k: "FALTAN", v: "118" }, { k: "RECHAZADOS", v: "3", alerta: "bad" }]} />,
+  Pulgar: () => <UI.Pulgar items={[{ l: "LINTERNA", icon: "bolt", on: true }, { l: "ENTRADAS", icon: "ticket" }, { l: "BUSCAR", icon: "search" }]} />,
+  Ultimo: () => <UI.Ultimo k="ÚLTIMO" t="María Pérez · General" s="hace 4 s" tono="ok" />,
+  Progreso: () => <div style={{ background: "var(--tl-dark-2)", padding: 16, borderRadius: 16 }}><UI.Progreso pct={62} /></div>,
+  Descarga: () => <UI.Descarga k="LISTA DE LA PUERTA" pct={62} t="Descargando la lista" s="Sirve sin señal cuando termina." listo={false} filas={[{ icon: "ticket", l: "Boletos", v: "186", ok: true }, { icon: "users", l: "Mesas", v: "24", ok: false }]} />,
+  Entregas: () => <UI.Entregas k="ENTREGAS" menos="Quitar uno" mas="Agregar uno" items={[{ icon: "ticket", t: "Pulseras", s: "Mesa 4", n: 2, de: 6 }, { icon: "bag", t: "Paquete", s: "Mesa 4", n: 1, de: 1 }]} />,
   TarjetaVitrina: () => (
     <Col>
       <TarjetaVitrina nombre="Sabor Dominicano" verificado verificadoEtiqueta="Verificado" calificacion="4.8" resenas={212} dato="DOMINICANA · CATERING · 0.3 MI" estado="Abierto · hasta 9 PM" abierto

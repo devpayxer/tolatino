@@ -5,6 +5,7 @@ export { Esq, EsqTexto, EsqCirculo, EsqZona } from "./core/Esqueleto";
 export { Foto, type FotoProps } from "./core/Foto";
 export { PestanasFicha, type PestanasFichaProps, type PestanaFicha } from "./core/PestanasFicha";
 export { TarjetaVitrina, FilaFree, TarjetaVitrinaEsqueleto, FilaFreeEsqueleto, CATALOGO_TIPADAS, type TarjetaVitrinaProps, type FilaFreeProps, type VitrinaChip } from "./core/Vitrina";
+export { Veredicto, Visor, Cifras, Pulgar, Ultimo, Progreso, Descarga, Entregas, CATALOGO_PUERTA, type Tono as TonoPuerta, type AccionV as AccionVeredicto, type VeredictoP as VeredictoProps, type VisorP as VisorProps, type PulgarItem } from "./core/Puerta";
 export { ANCHOS_FOTO, fotoSrc, fotoFondo, fotoCss, fotoSrcSet } from "./foto";
 export * from "./ds/index";
 export { CATALOGO } from "./ds/catalogo";
