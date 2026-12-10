@@ -11,7 +11,11 @@
 //   5. La migración ENTERA (el archivo 0317), con connect_instant_bp en 4 % antes de migrar y tarifas viejas: no cae; sube al piso lo que queda debajo
 //      (vigente y programada, con zonas, motivo y auditoría), deja la que ya lo cubre y apaga «Cobrar ahora» donde el piso no cabe; otra pasada no hace nada.
 //   6. Subir un costo en Configuración (connect_instant_bp, connect_pago_cents, o borrar su fila) que deje una tarifa viva bajo el piso: la base lo
-//      rechaza y cambiarConfig lo dice antes (ciudad y qué subir, ES/EN); tras subir la tarifa, sí pasa. Una programada a +2 días con otra a +5 se sube.
+//      rechaza y cambiarConfig lo dice antes (TODAS las ciudades y qué subir, ES/EN); tras subir las tarifas, sí pasa. Una programada a +2 días con otra
+//      a +5 se sube. Si el «no» llega de la base (otra tarifa entró entre la pregunta y el guardado), cambiarConfig lo dice igual, no como un error.
+//   7. Anular una programada que tapa a otra del mismo instante (revisión 3): si la que vuelve a mandar queda bajo el piso, la base lo rechaza
+//      (delivery_rate_voids_sin_perdida) y anularTarifa lo dice antes (ES/EN; también si el «no» llega de la base); si la que vuelve cubre el piso, se
+//      anula. Y en la 5: anular la copia que hizo la migración (tapa a su original) también se rechaza.
 // Guardián cobrarAhoraSinPerdida; al revés alrevesCobrarAhoraSinPerdida.
 // Uso: PRUEBAS_DB_CONT=… DATABASE_URL=… node pruebas/e2e/din9wcobro.cjs
 const ENT = require('../lib/entorno.cjs');
@@ -36,6 +40,9 @@ async function main() {
   const costo = (k) => 25 + Math.max(50, Math.ceil((k * 150) / 10000));   // lo que cuesta a To'Latino un pago al momento de k centavos (connect_pago_cents + % con mínimo)
   const config = (k, n) => suelta(`insert into platform_config (key, value) values ($1, to_jsonb($2::int)) on conflict (key) do update set value = excluded.value`, [k, n]);
   const base = { db: () => ({ query: suelta }), tx: async (f) => { const n = `s${++sp}`; await C.query(`savepoint ${n}`); try { const r = await f(C); await C.query(`release savepoint ${n}`); return r; } catch (e) { await C.query(`rollback to savepoint ${n}`); throw e; } } };
+  // La misma base, pero dentro de tx la pregunta del servidor (la que casa con `patron`) no ve nada: así se prueba la ventana entre la pregunta y el
+  // guardado, cuando el «no» llega de la base (el trigger) y el servidor lo tiene que decir igual.
+  const baseCiega = (patron, vacio) => ({ db: base.db, tx: (f) => base.tx(() => f({ query: (q, p) => (patron.test(q) ? Promise.resolve(vacio) : C.query(q, p)) })) });
   try {
     // Los costos de fábrica (por si otra prueba los dejó en otro valor).
     await config('connect_instant_bp', 150); await config('connect_pago_cents', 25);
@@ -111,9 +118,13 @@ async function main() {
 
     // 6 · Los costos de Configuración no dejan una tarifa viva bajo el piso (va antes de la 5, que cambia los costos sin trigger)
     console.log('\n6. Configuración › Dinero: subir un costo no deja una tarifa con pérdida (platform_config_cobrar_ahora y cambiarConfig)');
-    const NO_CFG = /config: con ese costo, «Cobrar ahora» de Hazleton daría pérdida[\s\S]*with that cost, «Cash out now» in Hazleton would lose money/;
+    const NO_CFG = /config: con ese costo, «Cobrar ahora» daría pérdida en [^/]*Hazleton \(\d+, \d+\)[\s\S]*with that cost, «Cash out now» would lose money in [^:]*Hazleton/;
     const cfgFalla = async (k, n) => { try { await config(k, n); return null; } catch (e) { return String(e.message); } };
-    ok(NO_CFG.test((await cfgFalla('connect_instant_bp', 300)) ?? ''), 'subir el % de Stripe a 3 % con la tarifa de Hazleton en $1.20 y 2 %: la base no lo deja (dice la ciudad, ES/EN)');
+    // Allentown también, con la de fábrica: el «no» tiene que nombrar las dos ciudades, no solo la primera.
+    await insertar('alw', DEF);
+    const dos = (await cfgFalla('connect_instant_bp', 300)) ?? '';
+    ok(NO_CFG.test(dos) && /Allentown \(175, 350\), Hazleton \(175, 350\)[\s\S]*\/ with that cost[\s\S]*in Allentown \(175, 350\), Hazleton \(175, 350\)/.test(dos),
+      `subir el % de Stripe a 3 % con Hazleton en $1.20 y Allentown en $1.00: la base no lo deja y nombra las dos ciudades con lo mínimo, ES/EN («${dos.slice(0, 120)}»)`);
     ok(NO_CFG.test((await cfgFalla('connect_pago_cents', 50)) ?? ''), 'subir el cargo por pago a 50 ¢ ($1.20 < 50 ¢ + 75 ¢): tampoco');
     ok((await v1(`select cfg_int('connect_instant_bp') as b, cfg_int('connect_pago_cents') as g`)).b === 150 && (await v1(`select cfg_int('connect_pago_cents') as g`)).g === 25, 'y los costos siguen como estaban');
     ok((await cfgFalla('connect_pago_cents', 20)) === null && (await cfgFalla('connect_instant_bp', 100)) === null, 'bajar un costo siempre se deja (20 ¢ por pago; 1 %)');
@@ -121,12 +132,24 @@ async function main() {
     await config('connect_pago_cents', 25);
     const CF = cargar('apps/web/lib/config.ts', { './db': base, './admin': { auditar: async () => {} }, './cache-aviso': { cacheConAviso: () => ({ olvidar() {}, leer: async () => new Map() }) } });
     const rc = await CF.cambiarConfig(ADM, 'connect_instant_bp', '300', 'Prueba: Stripe sube');
-    ok(!rc.ok && /«Cobrar ahora» de Hazleton daría pérdida\. Sube primero su tarifa \(Repartidores › Tarifas: cargo fijo al menos \$1\.75 y cargo después del umbral al menos 3\.5 %\)/.test(rc.msg) && /“Cash out now” in Hazleton would lose money\. Raise its rate first/.test(rc.en ?? ''),
-      `Super Admin › Configuración lo dice antes, con la ciudad y lo que hay que subir: «${rc.ok ? '' : rc.msg}»`);
+    ok(!rc.ok && /«Cobrar ahora» daría pérdida en Allentown, Hazleton\. Sube primero su tarifa en Repartidores › Tarifas \(Allentown: cargo fijo al menos \$1\.75 y cargo después del umbral al menos 3\.5 %; Hazleton: cargo fijo al menos \$1\.75 y cargo después del umbral al menos 3\.5 %\)/.test(rc.msg)
+        && /“Cash out now” would lose money in Allentown, Hazleton\. Raise its rate first in Drivers › Rates \(Allentown: flat fee at least \$1\.75/.test(rc.en ?? ''),
+      `Super Admin › Configuración lo dice antes, con TODAS las ciudades y lo que hay que subir: «${rc.ok ? '' : rc.msg}»`);
+    // La ventana: el servidor no ve la tarifa (como si entrara justo después de su pregunta); la base la ve y lo rechaza; cambiarConfig lo dice igual.
+    const CFc = cargar('apps/web/lib/config.ts', { './db': baseCiega(/from cobrar_ahora_bajo_piso\(/, { rows: [] }), './admin': { auditar: async () => {} }, './cache-aviso': { cacheConAviso: () => ({ olvidar() {}, leer: async () => new Map() }) } });
+    let rcc; try { rcc = await CFc.cambiarConfig(ADM, 'connect_instant_bp', '300', 'Prueba: la ventana'); } catch (e) { rcc = { ok: false, msg: `ERROR ${e.message}` }; }
+    ok(!rcc.ok && /^Con ese costo, «Cobrar ahora» daría pérdida en Allentown, Hazleton\./.test(rcc.msg) && /^With that cost/.test(rcc.en ?? '') && (await v1(`select cfg_int('connect_instant_bp') as b`)).b === 150,
+      `si el «no» llega de la base (platform_config_cobrar_ahora), cambiarConfig lo dice con las mismas palabras y no cambia nada: «${rcc.ok ? '' : rcc.msg.slice(0, 90)}»`);
+    await insertar('alw', { ...DEF, cashout_fixed_cents: 175, cashout_bp: 350 });   // Allentown sube su tarifa (en la base: en pruebas todavía no está abierta)
     const subida = await T.nuevaTarifa(S1, 'hzl', { ...V.valores, ...DEF, cashout_fixed_cents: 175, cashout_bp: 350 }, 'Prueba: sube antes que Stripe', (await T.tarifaParaEditar(S1, 'hzl')).ultima);
     ok(subida.ok, 'Hazleton sube primero su tarifa ($1.75 y 3.5 %)');
     const rc2 = await CF.cambiarConfig(ADM, 'connect_instant_bp', '300', 'Prueba: Stripe sube');
-    ok(rc2.ok && (await v1(`select cfg_int('connect_instant_bp') as b`)).b === 300, 'y después el costo sí cambia a 3 %');
+    ok(rc2.ok && (await v1(`select cfg_int('connect_instant_bp') as b`)).b === 300, 'y con las dos ciudades arriba, el costo sí cambia a 3 %');
+    // La ventana en Tarifas: el servidor ve un piso de 0 (como si el costo subiera justo después de su pregunta); la base no deja la tarifa de fábrica.
+    const Tp = cargar('apps/web/lib/reparto-tarifas.ts', { './db': baseCiega(/from cobrar_ahora_piso\(\$1::integer, \$2::integer\)/, { rows: [{ fijo_min: 0, bp_min: 0 }] }), './ruta-servidor': { rutaServidor: async () => null, puntoValido: () => true }, './ruta': { puntoDelRepartidor: async () => null }, './admin': { auditar: async () => {} } });
+    let rnc; try { rnc = await Tp.nuevaTarifa(S1, 'hzl', { ...(await T.tarifaParaEditar(S1, 'hzl')).valores, ...DEF }, 'Prueba: la ventana', (await T.tarifaParaEditar(S1, 'hzl')).ultima); } catch (e) { rnc = { ok: false, msg: { es: `ERROR ${e.message}`, en: '' } }; }
+    ok(!rnc.ok && /^Con esos montos, «Cobrar ahora» le costaría a To'Latino más de lo que cobra[\s\S]*al menos \$1\.75 y el cargo después del umbral al menos 3\.5 %\.$/.test(rnc.msg.es) && /^With these amounts/.test(rnc.msg.en),
+      `nuevaTarifa con el costo en 3 %: si el «no» llega de la base (delivery_rates_sin_perdida), lo dice con las mismas palabras: «${rnc.ok ? '' : rnc.msg.es.slice(0, 90)}»`);
     await config('connect_instant_bp', 150);
     await config('connect_pago_cents', 10);
     const barata = (await insertar('hzl', { ...DEF, cashout_fixed_cents: 90 })).rows[0].id;
@@ -135,10 +158,36 @@ async function main() {
     await insertar('hzl', DEF);
     ok((await suelta(`delete from platform_config where key = 'connect_pago_cents'`)).rowCount === 1 && (await v1(`select cfg_int('connect_pago_cents') as g`)).g === 25, 'con la tarifa de fábrica otra vez vigente, sí');
 
+    // 7 · Anular una programada que tapa a otra (todo en un punto de guardado que se deshace: la 5 cuenta las tarifas de Hazleton)
+    console.log('\n7. Anular una programada no devuelve el mando a una tarifa con pérdida (delivery_rate_voids_sin_perdida y anularTarifa)');
+    await C.query('savepoint siete');
+    await insertar('hzl', { ...DEF, cashout_fixed_cents: 175, cashout_bp: 350 });   // la vigente de Hazleton, ya cubre 3 %
+    const EN3 = `now() + interval '3 days'`;
+    const A = (await insertar('hzl', { ...DEF, cashout_fixed_cents: 120 }, EN3)).rows[0].id;                  // cubre 1.5 %, no 3 %
+    const B = (await insertar('hzl', { ...DEF, cashout_fixed_cents: 175, cashout_bp: 350 }, EN3)).rows[0].id;  // el mismo instante: tapa a A
+    ok((await cfgFalla('connect_instant_bp', 300)) === null, `con A (tarifa ${A}, $1.20) tapada por B (tarifa ${B}, $1.75 y 3.5 %) para el mismo instante, subir el % a 3 % se deja (A no manda)`);
+    const NO_VOID = /delivery_rate_voids: si se anula, vuelve a mandar una tarifa de Hazleton \(175, 350\)[\s\S]*\/ if it is canceled, a rate in Hazleton \(175, 350\) comes back/;
+    const voidFalla = async (id) => { try { await suelta(`insert into delivery_rate_voids (rate_id, city_id, created_by, reason) values ($1::bigint, 'hzl', $2::uuid, 'Prueba din9wcobro: anular')`, [id, ADM]); return null; } catch (e) { return String(e.message); } };
+    const nv = (await voidFalla(B)) ?? '';
+    ok(NO_VOID.test(nv), `anular B en la base: la rechaza (A volvería a mandar con pérdida), ES/EN con la ciudad y lo mínimo («${nv.slice(0, 110)}»)`);
+    const NO_ANULAR_ES = /^Si se anula, vuelve a mandar otra tarifa de Hazleton programada para la misma hora, y con ella «Cobrar ahora» daría pérdida \(el cargo fijo tiene que ser al menos \$1\.75 y el cargo después del umbral al menos 3\.5 %\)/;
+    const NO_ANULAR_EN = /^If it is canceled, another Hazleton rate scheduled for the same time takes over again, and with it “Cash out now” would lose money \(the flat fee must be at least \$1\.75/;
+    const ra = await T.anularTarifa(S1, 'hzl', B, 'Prueba: anular B');
+    ok(!ra.ok && NO_ANULAR_ES.test(ra.msg.es) && NO_ANULAR_EN.test(ra.msg.en), `Super Admin › Tarifas lo dice antes, ES/EN: «${ra.ok ? '' : ra.msg.es}»`);
+    const Tc = cargar('apps/web/lib/reparto-tarifas.ts', { './db': baseCiega(/join lateral \(select y\.\* from delivery_rates y/, { rows: [] }), './ruta-servidor': { rutaServidor: async () => null, puntoValido: () => true }, './ruta': { puntoDelRepartidor: async () => null }, './admin': { auditar: async () => {} } });
+    let rac; try { rac = await Tc.anularTarifa(S1, 'hzl', B, 'Prueba: la ventana'); } catch (e) { rac = { ok: false, msg: { es: `ERROR ${e.message}`, en: '' } }; }
+    ok(!rac.ok && NO_ANULAR_ES.test(rac.msg.es) && NO_ANULAR_EN.test(rac.msg.en), `si el «no» llega de la base, anularTarifa lo dice con las mismas palabras: «${rac.ok ? '' : rac.msg.es.slice(0, 90)}»`);
+    ok((await v1(`select count(*)::int as n from delivery_rate_voids where rate_id = $1::bigint`, [B])).n === 0, 'y B sigue sin anular');
+    await config('connect_instant_bp', 150);
+    const rb = await T.anularTarifa(S1, 'hzl', B, 'Prueba: anular B');
+    ok(rb.ok && (await v1(`select count(*)::int as n from cobrar_ahora_tarifas_vivas() r where r.id = $1::bigint`, [A])).n === 1, 'con el % de vuelta en 1.5 %, A cubre el piso: B se anula y A vuelve a mandar');
+    await C.query('rollback to savepoint siete');
+
     // 5 · La migración entera, con el % de Stripe en 4 % antes de migrar
     console.log('\n5. La migración 0317 entera sobre tarifas viejas, con connect_instant_bp en 4 % (no cae)');
-    // La base como antes de la 0317 (en esta transacción, que se deshace): sin sus dos triggers, se siembran tarifas viejas y el costo en 4 %.
+    // La base como antes de la 0317 (en esta transacción, que se deshace): sin sus tres triggers, se siembran tarifas viejas y el costo en 4 %.
     await suelta(`drop trigger delivery_rates_sin_perdida on delivery_rates`); await suelta(`drop trigger platform_config_cobrar_ahora on platform_config`);
+    await suelta(`drop trigger delivery_rate_voids_sin_perdida on delivery_rate_voids`);
     const VIEJOS = { cashout_fixed_cents: 50, cashout_threshold_cents: 5000, cashout_bp: 100, cashout_min_cents: 500, cashout_per_day: 2 };
     const vieja = (await insertar('hzl', VIEJOS)).rows[0].id;
     const prog = (await insertar('hzl', VIEJOS, `now() + interval '2 days'`)).rows[0].id;
@@ -172,9 +221,13 @@ async function main() {
     const aud = (await C.query(`select actor_kind, before->>'tarifa' as antes from audit_entries where action = 'reparto.tarifa.nueva' and target_id = any($1::text[]) order by id`, [nuevas.map((x) => x.id)])).rows;
     ok(aud.length === 4 && aud.every((a) => a.actor_kind === 'system') && aud.map((a) => a.antes).sort().join() === [vieja, prog, despues, noCabe].sort().join(), 'cada versión nueva con su auditoría (sistema; antes → después)');
     ok(aud.some((a) => a.antes === prog), 'la programada de +2 días se sube aunque haya otra a +5 (la de +5 no la tapa: manda del día 2 al 5)');
-    ok((await v1(`select count(*)::int as n from pg_trigger where tgname in ('delivery_rates_sin_perdida', 'platform_config_cobrar_ahora') and not tgisinternal`)).n === 2, 'y los dos triggers quedan puestos');
+    ok((await v1(`select count(*)::int as n from pg_trigger where tgname in ('delivery_rates_sin_perdida', 'platform_config_cobrar_ahora', 'delivery_rate_voids_sin_perdida') and not tgisinternal`)).n === 3, 'y los tres triggers quedan puestos');
     try { await suelta(SQL); cayo = null; } catch (e) { cayo = String(e.message); }
     ok(cayo === null && (await v1(`select count(*)::int as n from delivery_rates where id > $1::bigint`, [n0])).n === 4, 'otra pasada de la migración no cae ni hace nada (ya nada queda bajo el piso)');
+    // La copia de la programada conserva su fecha y tapa a su original (50 ¢ y 1 %): anularla le devolvería el mando con pérdida.
+    const nc = (await voidFalla(hz[1]?.id)) ?? '';
+    ok(/delivery_rate_voids: si se anula, vuelve a mandar una tarifa de Hazleton \(225, 450\)/.test(nc) && (await v1(`select count(*)::int as n from delivery_rate_voids where rate_id = $1::bigint`, [hz[1]?.id ?? 0])).n === 0,
+      `anular la copia de la programada (tarifa ${hz[1]?.id}) que hizo la migración: la base lo rechaza (su original volvería con pérdida)`);
   } finally {
     await C.query('rollback').catch(() => {});
     await C.end();
