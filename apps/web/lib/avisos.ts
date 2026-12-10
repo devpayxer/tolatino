@@ -21,13 +21,16 @@ const porIdioma = (v: Vars, es: boolean): Vars => Object.fromEntries(Object.entr
    arma el texto («To'Latino: …» y, si la plantilla lo pide, el enlace de seguimiento) y se anota el SMS en su aviso. En el sandbox el aviso sigue
    «en modo pruebas» (el simulador lleva el recorrido en sms_outbox). */
 const BASE_URL = () => (process.env.TOLATINO_URL || "https://pruebas.tolatino.com").replace(/\/$/, "");
-const DE_SMS: Record<string, string> = { entregado: "entregado", enviado: "enviado", reintento: "enviado", pendiente: "enviado", fallo: "fallo", vencido: "fallo", sin_proveedor: "sin_proveedor" };
+const DE_SMS: Record<string, string> = { entregado: "entregado", enviado: "enviado", reintento: "enviado", pendiente: "enviado", fallo: "fallo", vencido: "fallo", sin_proveedor: "sin_proveedor", sin_promo: "sin_promo" };
 async function salirSms(tabla: "notifications" | "phone_messages", id: string, tel: string, body: string, tpl: string, ciudad: string | null, pruebas: boolean, href?: string | null): Promise<void> {
   const texto = `To'Latino: ${body}${href && /^\/[A-Za-z0-9/_?=&.%-]*$/.test(href) ? ` ${BASE_URL()}${href}` : ""}`;
   const r = await enviarSms({ tel, texto, tpl, origen: { kind: tabla === "notifications" ? "aviso" : "telefono", id }, ciudad });
   // 25 nov (revisión de 90170a1) · Anotar el SMS en su aviso se intenta DOS veces: si falla, el aviso quedaría «pendiente» sin su sms_id (lib/sms solo lo
   // refleja por sms_id) aunque el SMS haya salido. Si fallan las dos, lanza (avisar lo deja en el registro; LAUNCH).
-  const anotar = () => pruebas
+  // 10 dic · Un SMS de promoción con el interruptor apagado no se encoló (lib/sms › enviarSms, el único punto que lo corta): el aviso dice «sin_promo»,
+  // también en el sandbox (no es «en modo pruebas»: no salió).
+  const sinPromo = r?.estado === "sin_promo";
+  const anotar = () => pruebas && !sinPromo
     // nosemgrep: tolatino-sql-con-texto-interpolado — tabla es «notifications» o «phone_messages»: función privada, las llamadas pasan el nombre fijo
     ? db().query(`update ${tabla} set sms_id = $2::bigint where id = $1::bigint`, [id, r?.id ?? null])
     // nosemgrep: tolatino-sql-con-texto-interpolado — tabla es «notifications» o «phone_messages»: función privada, las llamadas pasan el nombre fijo

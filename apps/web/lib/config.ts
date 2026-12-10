@@ -100,6 +100,8 @@ export type ClaveConfig =
   | "repartidor_pago_dia" | "connect_cuenta_mes_cents" | "connect_pago_cents" | "connect_instant_bp" | "connect_tope_mes_cents"
   // 9l · Avisos y canales: reintentos del SMS, el tope global de remitentes, STOP, Soporte por WhatsApp, pedido tarde y las retenciones de SMS y correo (0142)
   | "sms_reintentos" | "sms_reintento_min" | "canal_remitentes_min" | "canal_stop_propia" | "soporte_whatsapp" | "pedido_tarde_min" | "retener_sms_dias" | "retener_correo_entrante_dias"
+  // 10 dic · los SMS de promoción salen o no (0320; lo decide la base: sms_promo_cortado, en el único camino de los SMS)
+  | "sms_promociones"
   // 9i · Ciudades: el aviso de apertura a la lista de espera, por partes (0139; Configuración › Ciudades)
   | "ciudad_aviso_lote"
   // 9o · Despliegues: la vigilancia de 10 minutos y sus umbrales de la vuelta atrás, y el aviso del mantenimiento a los vecinos (0145; Configuración › Despliegues)

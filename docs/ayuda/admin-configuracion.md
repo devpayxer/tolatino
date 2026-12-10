@@ -153,6 +153,12 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
   siempre al momento, sin desplegar nada. Los negocios Free siempre tienen la de siempre. Pedidos, citas, reservas y apartados funcionan igual
   con las dos. El cambio pide motivo y queda en la auditoría.
 
+## Avisos y canales: los SMS de promoción
+- **Avisos y canales › SMS de promoción** (`sms_promociones`, 0; 0–1): con **0** (de fábrica) no sale ningún SMS de promoción (campañas por SMS,
+  invitar a publicar o reclamar un negocio, pedir reseña, recordatorios de la prueba Pro), aunque la persona haya encendido Novedades; lo que ya
+  estaba en la cola tampoco sale. Con **1**, salen a quien las encendió. El código para entrar y los avisos de pedidos, citas, boletos, reservas,
+  envíos, Mandao y la puerta salen siempre. Push, campana y correo no cambian. Más en «Super Admin: SMS de promoción».
+
 ## English
 
 ### What it does
@@ -290,3 +296,9 @@ notices show the value from here.
   (tabs on the phone; one page with the card on the right on a computer). With **0**, every Pro goes back to the usual page right away, with no
   deploy. Free businesses always have the usual one. Orders, appointments, reservations and holds work the same with both. The change asks
   for a reason and stays in the audit log.
+
+### Notifications and channels: promotional texts
+- **Notifications and channels › Promotional texts** (`sms_promociones`, 0; 0–1): with **0** (the default) no promotional text goes out (campaigns by
+  text, inviting a business to publish or claim its page, asking for a review, Pro trial reminders), even if the person turned on Updates; what was
+  already queued does not go out either. With **1**, they go out to people who turned them on. The sign-in code and order, appointment, ticket,
+  booking, delivery, Mandao and door notices always go out. Push, bell and email do not change. More in «Super Admin: Promotional texts».

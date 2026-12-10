@@ -30,7 +30,7 @@ _Pantallas: la campana del encabezado, `/avisos` (APP-NOTIF, la bandeja), Mi cue
 | Son entre las 10 PM y las 7 AM (hora de tu ciudad) | El mensaje de texto no sale; el aviso queda en la bandeja. Puedes quitar las horas de silencio en Mi cuenta › Avisos. |
 | Un pedido no aceptado o la respuesta a tu ayuda | No tienen interruptor: llegan siempre. |
 | El negocio recibe un pedido nuevo de noche | Le llega igual: solo recibe pedidos mientras está abierto. |
-| Encendiste «Novedades de To'Latino» en Mi cuenta › Avisos | Te llegan las campañas de To'Latino de tu ciudad: nunca de 10 PM a 7 AM y con tope por semana. Apagado de fábrica. |
+| Encendiste «Novedades de To'Latino» en Mi cuenta › Avisos | Te llegan las campañas de To'Latino de tu ciudad: nunca de 10 PM a 7 AM y con tope por semana. Apagado de fábrica. Por ahora no llegan por mensaje de texto (la fila dice «SIN SMS»): en la campana, por push y por correo. Más en «Mensajes de texto de promoción». |
 | Sandbox (pruebas) | Ningún mensaje de texto sale: queda «en modo pruebas» y se ve en Super Admin › Notificaciones › Envíos. |
 | Sin proveedor de mensajes | Queda «sin proveedor» en Envíos; la bandeja funciona igual. |
 
@@ -124,7 +124,7 @@ motivo. En **Reglas**: «Soporte: lo del caso siempre llega».
 | It is between 10 PM and 7 AM (your city's time) | The text message does not go out; the notice stays in the inbox. You can remove quiet hours in My account › Notifications. |
 | An order that was not accepted, or the reply to your help request | They have no switch: they always arrive. |
 | The business receives a new order at night | It arrives anyway: it only receives orders while open. |
-| You turned on "To'Latino updates" in My account › Notifications | You get To'Latino campaigns for your city: never from 10 PM to 7 AM and with a weekly cap. Off by default. |
+| You turned on "To'Latino updates" in My account › Notifications | You get To'Latino campaigns for your city: never from 10 PM to 7 AM and with a weekly cap. Off by default. For now they do not come by text message (the row says «NO TEXTS»): in the bell, by push and by email. More in «Promotional text messages». |
 | Sandbox (testing) | No text message goes out: it stays "in test mode" and shows in Super Admin › Notifications › Sends. |
 | No message provider | It stays "no provider" in Sends; the inbox works the same. |
 

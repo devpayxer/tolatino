@@ -4,6 +4,7 @@ import { campanasAdmin } from "@/lib/crecimiento/campanas";
 import { destacadosAdmin } from "@/lib/crecimiento/destacados";
 import { enlacesAdmin } from "@/lib/crecimiento/enlaces";
 import { promotoresAdmin } from "@/lib/crecimiento/promotores";
+import { valores } from "@/lib/config";
 import { db } from "@/lib/db";
 import { susNegocios } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
@@ -32,7 +33,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     puede: { editar: s.puede("mkt", "editar"), aprobar: s.puede("mkt", "aprobar"), todas: !s.cities.length },
     seed: t === "seed" ? await semilla(s, c) : null,
     promo: t === "promo" ? await promotoresAdmin(s, c) : null,
-    camp: t === "camp" ? await campanasAdmin(s, c, desde) : null,
+    // 10 dic · y si los SMS de promoción salen (Configuración › Avisos y canales: sms_promociones), para decirlo al elegir el canal SMS.
+    camp: t === "camp" ? { ...(await campanasAdmin(s, c, desde)), smsPromo: (await valores("sms_promociones")).sms_promociones === 1 } : null,
     feat: t === "feat" ? await destacadosAdmin(s, cf, l === "es") : null,
     links: t === "links" ? await enlacesAdmin(s, c, desde) : null,
     // C-002 · Patrocinios: lo vivo primero (o lo terminado, o todo), por ciudad, con cursor; puestos y precios de Configuración › Crecimiento.

@@ -136,7 +136,8 @@ export function pedidoDetalle(c: Ctx): Sec {
     out.push({ type: "rows", k: E2("RESEÑA", "REVIEW"), items: [{ icon: "star",
       t: z.hecha ? E2("Ya escribió su reseña", "They already wrote their review") : z.pedida ? E2("Reseña pedida", "Review requested") : E2("Pedir reseña", "Ask for a review"),
       s: z.hecha ? E2("La ves en Tu página › Reseñas.", "You see it in Your page › Reviews.") : z.pedida ? E2(`${n1} recibió «¿Cómo estuvo?». Solo se pide una vez por pedido.`, `${n1} got “How was it?”. It is asked once per order.`)
-        : z.motivo ? (es ? z.motivo.es : z.motivo.en) : E2(`${n1} recibe «¿Cómo estuvo?» en su campana y, si no abre la app, por SMS.`, `${n1} gets “How was it?” in their bell and, if they don’t open the app, by SMS.`),
+        : z.motivo ? (es ? z.motivo.es : z.motivo.en) : z.sms ? E2(`${n1} recibe «¿Cómo estuvo?» en su campana y, si no abre la app, por SMS.`, `${n1} gets “How was it?” in their bell and, if they don’t open the app, by SMS.`)
+          : E2(`${n1} recibe «¿Cómo estuvo?» en su campana.`, `${n1} gets “How was it?” in their bell.`),
       compact: true, chev: false,
       acts: z.puede ? [{ l: E2("Pedir reseña", "Ask for a review"), v: "secondary", icon: "star", off: c.pending, onClick: () => c.run(() => pedidoPedirResena(c.d.id, x.numero), E2(`Listo: le pedimos la reseña a ${n1}.`, `Done: we asked ${n1} for the review.`)) }] : undefined }] });
   }
