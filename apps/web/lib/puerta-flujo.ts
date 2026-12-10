@@ -46,24 +46,34 @@ function errBase(e: unknown): No {
   throw e;
 }
 
+/* Quién lee una fecha: el negocio dueño (su id: la consulta pide events.business_id) o la puerta (CtxPuerta: SU fecha y SU evento, nunca los que mande
+   el cliente). Sin esto, conocer el id de una fecha bastaba para leer el monitor, las mesas o el historial de otro negocio (IDOR). */
+export type Quien = { negocio: string } | { puerta: CtxPuerta };
+const DE_NEG = `exists (select 1 from event_dates dn join events en on en.id = dn.event_id where dn.id = $1::bigint and en.business_id = $2)`;
+function dueno(q: Quien, fecha: string, evento?: string): string | null {
+  if ("puerta" in q) return q.puerta.fecha === String(fecha) && (evento === undefined || q.puerta.evento === String(evento)) ? q.puerta.negocio : null;
+  return q.negocio || null;
+}
+
 /* ── §7.10 · El monitor en vivo: cuatro cifras, por puerta, por hora y el aforo vigente (solo contadores de la base) ── */
 export type Monitor = {
   adentro: number; entraron: number; rechazados: number; repetidos: number; aforo: number; pct: number; alertaPct: number; alerta: boolean; lleno: boolean; freno: boolean;
   puertas: { puerta: string; adentro: number; entraron: number; rechazados: number; repetidos: number; cap: number }[];
   horas: { h: string; entraron: number; salieron: number; rechazados: number }[];
 };
-export async function monitorPuerta(fecha: string): Promise<Monitor | null> {
-  if (!ID.test(String(fecha ?? ""))) return null;
+export async function monitorPuerta(q: Quien, fecha: string): Promise<Monitor | null> {
+  const neg = dueno(q, fecha);
+  if (!ID.test(String(fecha ?? "")) || !neg) return null;
   const [F, P, H] = await Promise.all([
     db().query<{ adentro: number; entraron: number; aforo: number; alerta: number; freno: boolean; caps: Record<string, number> }>(
       `select d.inside_n as adentro, d.entered_n as entraron, puerta_aforo(d.id) as aforo, coalesce(r.capacity_alert_pct, 90)::int as alerta,
               coalesce(r.capacity_stop, true) as freno, e.door_caps as caps
-         from event_dates d join events e on e.id = d.event_id left join event_door_rules r on r.event_id = e.id where d.id = $1::bigint`, [fecha]),
+         from event_dates d join events e on e.id = d.event_id left join event_door_rules r on r.event_id = e.id where d.id = $1::bigint and e.business_id = $2`, [fecha, neg]),
     db().query<{ puerta: string; adentro: number; entraron: number; rechazados: number; repetidos: number }>(
-      `select door_name as puerta, inside_n as adentro, entered_n as entraron, rejected_n as rechazados, dup_n as repetidos from door_counts where event_date_id = $1::bigint order by entered_n desc, door_name limit 12`, [fecha]),
+      `select door_name as puerta, inside_n as adentro, entered_n as entraron, rejected_n as rechazados, dup_n as repetidos from door_counts where event_date_id = $1::bigint and ${DE_NEG} order by entered_n desc, door_name limit 12`, [fecha, neg]),
     db().query<{ h: string; entraron: number; salieron: number; rechazados: number }>(
       `select to_char(h.hour_at at time zone c.timezone, 'HH24:MI') as h, sum(h.entered_n)::int as entraron, sum(h.exited_n)::int as salieron, sum(h.rejected_n)::int as rechazados
-         from door_counts_hourly h join cities c on c.id = h.city_id where h.event_date_id = $1::bigint group by h.hour_at, c.timezone order by h.hour_at limit 48`, [fecha]),
+         from door_counts_hourly h join cities c on c.id = h.city_id where h.event_date_id = $1::bigint and ${DE_NEG} group by h.hour_at, c.timezone order by h.hour_at limit 48`, [fecha, neg]),
   ]);
   const f = F.rows[0];
   if (!f) return null;
@@ -132,19 +142,20 @@ export async function incidenciaNegocio(negocio: string, id: string) {
 
 export type FilaCola = { id: string; kind: string; estado: string; prioridad: string; vence: string; vencida: boolean; negocio: string; evento: Bi; ciudad: string; origen: string; dueno: string | null; cursor: string };
 const CIUDAD = `(cardinality($1::text[]) = 0 or i.city_id = any($1::text[]))`;
-/* El Super Admin · cola de incidencias escaladas de todas sus ciudades: por plazo (la que vence antes primero), con cursor (due_at|id). */
+/* El Super Admin · cola de incidencias escaladas de todas sus ciudades: por plazo (la que vence antes primero), con cursor (due_at en µs|id). Usa los
+   índices de 0319 (door_incidents_cola_idx: abiertas por (due_at, id); door_incidents_cola_estado_idx: por estado), sin ordenar por una expresión. */
 export async function colaIncidencias(s: Staff, estado: string | null, cursor: string | null): Promise<{ filas: FilaCola[]; siguiente: string | null }> {
   if (!s.puede("evt", "ver")) return { filas: [], siguiente: null };
   const E = ["nueva", "en_revision", "esperando_negocio", "resuelta"];
   const est = estado && E.includes(estado) ? estado : null;
-  const cur = cursor && /^\d{10,16}\|\d{1,18}$/.test(cursor) ? cursor.split("|") : null;
+  const cur = cursor && /^\d{13,17}\|\d{1,18}$/.test(cursor) ? cursor.split("|") : null;
   const r = (await db().query<FilaCola & { ms: string }>(
     `select i.id::text, i.kind, i.admin_state as estado, i.priority as prioridad, to_char(i.due_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence, i.due_at < now() as vencida,
-            b.name as negocio, e.title as evento, c.name as ciudad, i.source as origen, f.first_name as dueno, (extract(epoch from i.due_at) * 1000)::bigint::text as ms
+            b.name as negocio, e.title as evento, c.name as ciudad, i.source as origen, f.first_name as dueno, (extract(epoch from i.due_at) * 1000000)::bigint::text as ms
        from door_incidents i join businesses b on b.id = i.business_id join events e on e.id = i.event_id join cities c on c.id = i.city_id left join users f on f.id = i.admin_owner_id
-      where i.escalated_at is not null and ${CIUDAD} and ($2::text is null and i.admin_state <> 'resuelta' or i.admin_state = $2)
-        and ($3::bigint is null or ((extract(epoch from i.due_at) * 1000)::bigint, i.id) > ($3::bigint, $4::bigint))
-      order by (extract(epoch from i.due_at) * 1000)::bigint, i.id limit 51`, [s.cities, est, cur?.[0] ?? null, cur?.[1] ?? null])).rows;
+      where i.escalated_at is not null and ${CIUDAD} and ${est ? "i.admin_state = $2" : "i.admin_state <> 'resuelta' and $2::text is null"}
+        and ($3::bigint is null or (i.due_at, i.id) > (timestamptz 'epoch' + $3::bigint * interval '1 microsecond', $4::bigint))
+      order by i.due_at, i.id limit 51`, [s.cities, est, cur?.[0] ?? null, cur?.[1] ?? null])).rows;
   const L = r.slice(0, 50).map(({ ms, ...x }) => ({ ...x, cursor: `${ms}|${x.id}` }));
   return { filas: L, siguiente: r.length > 50 ? L.at(-1)!.cursor : null };
 }
@@ -263,8 +274,9 @@ export async function entregar(m: Marca, opId: string, ticketId: string, tipoId:
   } catch (e) { return errBase(e); }
 }
 /* Las mesas de una fecha con su llegada y lo entregado (N de M por cosa): todo de los totales derivados, sin sumar movimientos. */
-export async function mesasEntregas(fecha: string, eventoId: string, es: boolean) {
-  if (!ID.test(String(fecha ?? "")) || !ID.test(String(eventoId ?? ""))) return [];
+export async function mesasEntregas(q: Quien, fecha: string, eventoId: string, es: boolean) {
+  const neg = dueno(q, fecha, eventoId);
+  if (!ID.test(String(fecha ?? "")) || !ID.test(String(eventoId ?? "")) || !neg) return [];
   const r = (await db().query<{ id: string; fn: string | null; ln: string | null; hn: string | null; zona: Bi; de: number; numero: number | null; llego: string | null; tz: string; c4: string;
     entregas: { tipo: string; nombre: Bi; dados: number; de: number }[] | null }>(
     `select t.id::text, u.first_name as fn, u.last_name as ln, t.holder_name as hn, et.zone as zona, t.admits as de, coalesce(a.table_no, n.table_no) as numero,
@@ -275,15 +287,17 @@ export async function mesasEntregas(fecha: string, eventoId: string, es: boolean
        from tickets t join event_tables et on et.id = t.table_id join cities c on c.id = t.city_id left join users u on u.id = t.holder_user_id
        left join table_arrivals a on a.ticket_id = t.id and a.event_date_id = $1::bigint and a.undone_at is null
        left join door_table_numbers n on n.ticket_id = t.id and n.event_date_id = $1::bigint and n.released_at is null
-      where t.event_id = $2::bigint and t.event_date_id = $1::bigint and t.status in ('valid', 'used') order by (a.id is null), t.id limit 200`, [fecha, eventoId])).rows;
+       join events ev on ev.id = t.event_id
+      where t.event_id = $2::bigint and ev.business_id = $3 and bol_vale_en(t.id, $1::bigint) and t.status in ('valid', 'used') order by (a.id is null), t.id limit 200`, [fecha, eventoId, neg])).rows;
   return r.map((x) => ({ id: x.id, nombre: x.hn ? nombreCorto(x.hn) : nombreCorto(x.fn, x.ln), zona: es ? x.zona.es : x.zona.en || x.zona.es, de: x.de, numero: x.numero, llego: hora12(x.llego), c4: x.c4,
     entregas: (x.entregas ?? []).map((y) => ({ tipo: y.tipo, nombre: es ? y.nombre.es : y.nombre.en || y.nombre.es, dados: y.dados, de: y.de })) }));
 }
 
 /* ── §3 pan-historial · Quién escaneó qué, cuándo, en qué puerta y cómo (resolución vigente). Cursor por (at_server, id): índice 0319. ── */
 export type FilaHistorial = { id: string; hora: string; puerta: string; portero: string; res: Resultado; resolucion: string; como: "qr" | "manual" | "offline" | "grupo"; nombre: string; tipo: string; c4: string | null; k: number; primero: string | null; cursor: string };
-export async function historial(fecha: string, eventoId: string, f: { res?: string | null; puerta?: string | null; antes?: string | null }, es: boolean): Promise<{ filas: FilaHistorial[]; siguiente: string | null }> {
-  if (!ID.test(String(fecha ?? "")) || !ID.test(String(eventoId ?? ""))) return { filas: [], siguiente: null };
+export async function historial(q: Quien, fecha: string, eventoId: string, f: { res?: string | null; puerta?: string | null; antes?: string | null }, es: boolean): Promise<{ filas: FilaHistorial[]; siguiente: string | null }> {
+  const neg = dueno(q, fecha, eventoId);
+  if (!ID.test(String(fecha ?? "")) || !ID.test(String(eventoId ?? "")) || !neg) return { filas: [], siguiente: null };
   const cur = f.antes && /^\d{10,17}\|[0-9a-f-]{36}$/i.test(f.antes) ? f.antes.split("|") : null;
   const grupo = f.res === "aceptados" ? "accepted" : f.res === "rechazados" ? "rejected" : f.res === "repetidos" ? "duplicate" : null;
   const r = (await db().query<Omit<FilaHistorial, "nombre" | "tipo" | "cursor"> & { fn: string | null; ln: string | null; hn: string | null; cn: string | null; comp: boolean | null; tipoB: Bi | null; mesaB: Bi | null; asked: number | null; manual: string | null; offline: boolean; us: string }>(
@@ -293,9 +307,10 @@ export async function historial(fecha: string, eventoId: string, f: { res?: stri
             (extract(epoch from x.at_server) * 1000000)::bigint::text as us
        from ticket_scans_ef x join cities c on c.id = x.city_id join door_sessions s on s.id = x.session_id left join door_staff f on f.id = s.door_staff_id left join users u on u.id = x.user_id
        left join tickets t on t.id = x.ticket_id left join users h on h.id = t.holder_user_id left join ticket_types tt on tt.id = t.ticket_type_id left join event_tables et on et.id = t.table_id
-      where x.event_id = $1::bigint and x.event_date_id = $2::bigint and ($3::text is null or x.resolution = $3) and ($4::text is null or x.door_name = $4)
+       join events ev on ev.id = x.event_id
+      where x.event_id = $1::bigint and ev.business_id = $7 and x.event_date_id = $2::bigint and ($3::text is null or x.resolution = $3) and ($4::text is null or x.door_name = $4)
         and ($5::bigint is null or (x.at_server, x.id) < (timestamptz 'epoch' + $5::bigint * interval '1 microsecond', $6::uuid))
-      order by x.at_server desc, x.id desc limit 51`, [eventoId, fecha, grupo, f.puerta ? limpio(f.puerta, 30) : null, cur?.[0] ?? null, cur?.[1] ?? null])).rows;
+      order by x.at_server desc, x.id desc limit 51`, [eventoId, fecha, grupo, f.puerta ? limpio(f.puerta, 30) : null, cur?.[0] ?? null, cur?.[1] ?? null, neg])).rows;
   const L = r.slice(0, 50).map((x) => ({ id: x.id, hora: hora12(x.hora), puerta: x.puerta, portero: x.portero, res: x.res, resolucion: x.resolucion, k: x.k, c4: x.c4, primero: x.primero,
     como: (x.offline ? "offline" : x.manual ? "manual" : (x.asked ?? 1) > 1 || x.k > 1 ? "grupo" : "qr") as FilaHistorial["como"],
     nombre: x.comp ? String(x.cn ?? "—") : x.hn ? nombreCorto(x.hn) : x.fn ? nombreCorto(x.fn, x.ln) : "—",
@@ -307,7 +322,14 @@ export async function historial(fecha: string, eventoId: string, f: { res?: stri
    también la auditoría: escaneos, sesiones y lo que hizo el negocio). Cada exportación queda en door_exports EN LA MISMA transacción. ── */
 export type TipoExport = "asistencia" | "cierre" | "historial" | "auditoria_escaneos" | "auditoria_sesiones" | "auditoria_negocio";
 const TOPE = 50000;
-async function armarCsv(c: PoolClient, tipo: TipoExport, eventoId: string, fecha: string): Promise<{ cab: string[]; filas: unknown[][] }> {
+const TIPOS: TipoExport[] = ["asistencia", "cierre", "historial", "auditoria_escaneos", "auditoria_sesiones", "auditoria_negocio"];
+/* Cada consulta pide TOPE + 1: si llega, el CSV va con las primeras TOPE, la persona recibe el aviso y door_exports lo dice (capped). Nunca en silencio. */
+async function armarCsv(c: PoolClient, tipo: TipoExport, eventoId: string, fecha: string): Promise<{ cab: string[]; filas: unknown[][]; tope: boolean }> {
+  const x = await armarCsvTodo(c, tipo, eventoId, fecha);
+  return { cab: x.cab, filas: x.filas.slice(0, TOPE), tope: x.filas.length > TOPE };
+}
+const AVISO_TOPE: Bi = { es: `El archivo llegó al tope de ${TOPE.toLocaleString("en-US")} filas: filtra por fecha o puerta para ver el resto.`, en: `The file reached the ${TOPE.toLocaleString("en-US")}-row limit: filter by date or door to see the rest.` };
+async function armarCsvTodo(c: PoolClient, tipo: TipoExport, eventoId: string, fecha: string): Promise<{ cab: string[]; filas: unknown[][] }> {
   if (tipo === "asistencia") {
     const r = (await c.query<{ fn: string | null; ln: string | null; hn: string | null; cn: string | null; comp: boolean; tipo: string; c4: string; de: number; entraron: number; adentro: number; puerta: string | null; hora: string | null; mesa: number | null }>(
       `select u.first_name as fn, u.last_name as ln, t.holder_name as hn, t.comp_name as cn, t.kind = 'comp' as comp, coalesce(tt.name->>'es', et.zone->>'es', '') as tipo, right(t.code, 4) as c4,
@@ -317,7 +339,7 @@ async function armarCsv(c: PoolClient, tipo: TipoExport, eventoId: string, fecha
          left join ticket_types tt on tt.id = t.ticket_type_id left join event_tables et on et.id = t.table_id
          left join ticket_entries x on x.ticket_id = t.id and x.event_date_id = d.id left join table_arrivals a on a.ticket_id = t.id and a.event_date_id = d.id and a.undone_at is null
         where t.event_id = $1::bigint and t.status in ('valid', 'used') and (t.event_date_id = d.id or (e.kind = 'span' and d.day_index = any(t.valid_days)))
-        order by lower(coalesce(t.comp_name, t.holder_name, u.first_name, '')), t.id limit ${TOPE}`, [eventoId, fecha])).rows;
+        order by lower(coalesce(t.comp_name, t.holder_name, u.first_name, '')), t.id limit ${TOPE + 1}`, [eventoId, fecha])).rows;
     return { cab: ["nombre", "tipo", "codigo_ultimos4", "entradas", "entraron", "adentro", "primera_puerta", "primera_hora", "mesa"],
       filas: r.map((x) => [x.comp ? x.cn ?? "—" : x.hn ? nombreCorto(x.hn) : nombreCorto(x.fn, x.ln), x.comp ? "Cortesía" : x.tipo, x.c4, x.de, x.entraron, x.adentro, x.puerta ?? "", hora12(x.hora), x.mesa ?? ""]) };
   }
@@ -344,7 +366,7 @@ async function armarCsv(c: PoolClient, tipo: TipoExport, eventoId: string, fecha
               h.first_name as fn, h.last_name as ln, t.holder_name as hn, t.comp_name as cn, t.kind = 'comp' as comp, right(t.code, 4) as c4
          from ticket_scans_ef x join cities ci on ci.id = x.city_id join door_sessions s on s.id = x.session_id left join door_staff f on f.id = s.door_staff_id left join users u on u.id = x.user_id
          left join tickets t on t.id = x.ticket_id left join users h on h.id = t.holder_user_id
-        where x.event_id = $1::bigint and x.event_date_id = $2::bigint order by x.at_server, x.id limit ${TOPE}`, [eventoId, fecha])).rows;
+        where x.event_id = $1::bigint and x.event_date_id = $2::bigint order by x.at_server, x.id limit ${TOPE + 1}`, [eventoId, fecha])).rows;
     const nom = (x: (typeof r)[number]) => (x.comp ? x.cn ?? "—" : x.hn ? nombreCorto(x.hn) : x.fn ? nombreCorto(x.fn, x.ln) : "—");
     if (tipo === "historial") return { cab: ["hora", "puerta", "portero", "resultado", "resolucion", "entraron", "como", "nombre", "codigo_ultimos4"],
       filas: r.map((x) => [x.hora, x.puerta, x.portero, x.res, x.resolucion, x.k, x.offline ? "sin conexión" : x.manual ? `a mano: ${x.manual}` : "QR", nom(x), x.c4 ?? ""]) };
@@ -357,7 +379,7 @@ async function armarCsv(c: PoolClient, tipo: TipoExport, eventoId: string, fecha
               to_char(s.ended_at at time zone ci.timezone, 'YYYY-MM-DD HH24:MI') as hasta, s.ended_by as por, to_char(s.revoked_at at time zone ci.timezone, 'YYYY-MM-DD HH24:MI') as revocada,
               s.revoke_reason as motivo, s.clock_offset_ms as desfase, (select count(*)::int from ticket_scans x where x.session_id = s.id) as escaneos
          from door_sessions s join cities ci on ci.id = s.city_id left join door_staff f on f.id = s.door_staff_id left join users u on u.id = s.user_id
-        where s.event_id = $1::bigint and s.event_date_id = $2::bigint order by s.started_at limit ${TOPE}`, [eventoId, fecha])).rows;
+        where s.event_id = $1::bigint and s.event_date_id = $2::bigint order by s.started_at limit ${TOPE + 1}`, [eventoId, fecha])).rows;
     return { cab: ["sesion", "portero", "puerta", "desde", "hasta", "cerrada_por", "revocada", "motivo", "desfase_ms", "escaneos"],
       filas: r.map((x) => [x.id, x.portero, x.puerta, x.desde, x.hasta ?? "", x.por ?? "", x.revocada ?? "", x.motivo ?? "", x.desfase ?? "", x.escaneos]) };
   }
@@ -365,10 +387,11 @@ async function armarCsv(c: PoolClient, tipo: TipoExport, eventoId: string, fecha
     `select to_char(a.at at time zone ci.timezone, 'YYYY-MM-DD HH24:MI:SS') as at, a.action as accion, a.before as antes, a.after as despues, a.reason as motivo
        from audit_entries a join events e on e.id = $1::bigint join cities ci on ci.id = e.city_id
       where a.action like 'puerta.%' and ((a.target_kind = 'event' and a.target_id = $1::text) or (a.target_kind = 'business' and a.target_id = e.business_id))
-      order by a.at limit ${TOPE}`, [eventoId])).rows;
+      order by a.at limit ${TOPE + 1}`, [eventoId])).rows;
   return { cab: ["hora", "accion", "antes", "despues", "motivo"], filas: r.map((x) => [x.at, x.accion, x.antes ?? "", x.despues ?? "", x.motivo ?? ""]) };
 }
-export async function exportarNegocio(negocio: string, actorId: string, eventoId: string, fecha: string, tipo: TipoExport): Promise<{ ok: true; csv: string; filas: number } | No> {
+export type Exportado = { ok: true; csv: string; filas: number; tope: boolean; aviso: Bi | null };
+export async function exportarNegocio(negocio: string, actorId: string, eventoId: string, fecha: string, tipo: TipoExport): Promise<Exportado | No> {
   if (!["asistencia", "cierre", "historial"].includes(tipo)) return no("Esa exportación no existe.", "That export does not exist.");
   if (!ID.test(String(eventoId ?? "")) || !ID.test(String(fecha ?? ""))) return no("Esa fecha no existe.", "That date does not exist.");
   try {
@@ -376,14 +399,15 @@ export async function exportarNegocio(negocio: string, actorId: string, eventoId
       if (!(await c.query(`select 1 from event_dates d join events e on e.id = d.event_id where d.id = $1::bigint and e.id = $2::bigint and e.business_id = $3`, [fecha, eventoId, negocio])).rowCount)
         return no("Esa fecha no es de tu negocio.", "That date is not yours.");
       const x = await armarCsv(c, tipo, eventoId, fecha);
-      await c.query(`insert into door_exports (event_id, event_date_id, business_id, city_id, kind, by_user, by_role, rows_n) values ($1::bigint, $2::bigint, '', '', $3, $4, 'negocio', $5)`,
-        [eventoId, fecha, tipo, actorId, x.filas.length]);
-      return { ok: true as const, csv: csv(x.cab, x.filas), filas: x.filas.length };
+      await c.query(`insert into door_exports (event_id, event_date_id, business_id, city_id, kind, by_user, by_role, rows_n, capped) values ($1::bigint, $2::bigint, '', '', $3, $4, 'negocio', $5, $6)`,
+        [eventoId, fecha, tipo, actorId, x.filas.length, x.tope]);
+      return { ok: true as const, csv: csv(x.cab, x.filas), filas: x.filas.length, tope: x.tope, aviso: x.tope ? AVISO_TOPE : null };
     });
   } catch (e) { return errBase(e); }
 }
-export async function exportarAdmin(s: Staff, fecha: string, tipo: TipoExport, motivo: string): Promise<{ ok: true; csv: string; filas: number } | No> {
+export async function exportarAdmin(s: Staff, fecha: string, tipo: TipoExport, motivo: string): Promise<Exportado | No> {
   if (!s.puede("evt", "exportar")) return no("No tienes permiso para exportar.", "You are not allowed to export.");
+  if (!TIPOS.includes(tipo)) return no("Esa exportación no existe.", "That export does not exist.");
   const m = limpio(motivo, 300);
   if (m.length < 5) return no("Escribe el motivo de la exportación.", "Write the reason for the export.");
   if (!ID.test(String(fecha ?? ""))) return no("Esa fecha no existe.", "That date does not exist.");
@@ -392,11 +416,11 @@ export async function exportarAdmin(s: Staff, fecha: string, tipo: TipoExport, m
       const d = (await c.query<{ ev: string; city: string }>(`select d.event_id::text as ev, d.city_id as city from event_dates d where d.id = $2::bigint and (cardinality($1::text[]) = 0 or d.city_id = any($1::text[]))`, [s.cities, fecha])).rows[0];
       if (!d) return no("Esa fecha no existe.", "That date does not exist.");
       const x = await armarCsv(c, tipo, d.ev, fecha);
-      await c.query(`insert into door_exports (event_id, event_date_id, business_id, city_id, kind, by_user, by_role, reason, rows_n) values ($1::bigint, $2::bigint, '', '', $3, $4, 'admin', $5, $6)`,
-        [d.ev, fecha, tipo, s.id, m, x.filas.length]);
+      await c.query(`insert into door_exports (event_id, event_date_id, business_id, city_id, kind, by_user, by_role, reason, rows_n, capped) values ($1::bigint, $2::bigint, '', '', $3, $4, 'admin', $5, $6, $7)`,
+        [d.ev, fecha, tipo, s.id, m, x.filas.length, x.tope]);
       await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason) values ('staff', $1, 'puerta.exportar', 'event_date', $2, $3, $4::jsonb, $5)`,
-        [s.id, fecha, d.city, JSON.stringify({ tipo, filas: x.filas.length }), m]);
-      return { ok: true as const, csv: csv(x.cab, x.filas), filas: x.filas.length };
+        [s.id, fecha, d.city, JSON.stringify({ tipo, filas: x.filas.length, tope: x.tope }), m]);
+      return { ok: true as const, csv: csv(x.cab, x.filas), filas: x.filas.length, tope: x.tope, aviso: x.tope ? AVISO_TOPE : null };
     });
   } catch (e) { return errBase(e); }
 }

@@ -21,6 +21,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 const no = (es: string, en: string, cerrada?: boolean) => ({ ok: false as const, msg: { es, en } as Bi, ...(cerrada ? { cerrada: true } : {}) });
 const bi = (x: Bi | null | undefined, es: boolean) => (x ? (es ? x.es : x.en || x.es) : "");
 const sha = (t: string) => createHash("sha256").update(t).digest("hex");
+/* 9a · Un escaneo en línea reintenta si la base lo aborta por un choque de candados (40P01 abrazo mortal, 40001 serialización), como la subida de la
+   cola (lib/puerta-sync.ts): la base deshizo todo y el id del escaneo hace que repetir no cuente dos veces. Guardián puertaCandadosEnOrden. */
+async function conReintento<T>(fn: () => Promise<T>): Promise<T> {
+  for (let intento = 0; ; intento++) {
+    try { return await fn(); }
+    catch (e) { const code = (e as { code?: string }).code; if ((code === "40P01" || code === "40001") && intento < 3) continue; throw e; }
+  }
+}
 
 export type CtxPuerta = {
   sesion: string; userId: string; fecha: string; evento: string; negocio: string; negocioNombre: string; city: string; tz: string; puerta: string; staff: string | null;
@@ -176,16 +184,16 @@ export async function escanearQR(ctx: CtxPuerta, texto: string, raw: Record<stri
   try {
     if (!v.ok) {
       // Un QR que no es un boleto (formato) = NO ENCONTRADO; con la forma de un boleto pero firma mala o llave de otro entorno = QR NO VÁLIDO.
-      const sc = (await db().query<FilaScan>(`select ${SCAN} from puerta_entrada($1::uuid, $2::bigint, $3, null, null, $4, $5, null, null, to_timestamp($6::double precision / 1000), false, $7)`,
-        [e.id, ctx.sesion, ctx.userId, sha(t), e.dir, e.at, v.motivo !== "formato"])).rows[0]!;
+      const sc = (await conReintento(() => db().query<FilaScan>(`select ${SCAN} from puerta_entrada($1::uuid, $2::bigint, $3, null, null, $4, $5, null, null, to_timestamp($6::double precision / 1000), false, $7)`,
+        [e.id, ctx.sesion, ctx.userId, sha(t), e.dir, e.at, v.motivo !== "formato"]))).rows[0]!;
       return { ok: true, v: await vista(ctx, sc, es) };
     }
     if (e.previo && e.dir === "in") {
       const p = await pregunta(ctx, v.d.id, v.d.ver, e.id, es);
       if (p) return { ok: true, pregunta: p };
     }
-    const sc = (await db().query<FilaScan>(`select ${SCAN} from puerta_entrada($1::uuid, $2::bigint, $3, $4::bigint, $5, $6, $7, $8, null, to_timestamp($9::double precision / 1000), false)`,
-      [e.id, ctx.sesion, ctx.userId, v.d.id, v.d.ver, sha(t), e.dir, e.n, e.at])).rows[0]!;
+    const sc = (await conReintento(() => db().query<FilaScan>(`select ${SCAN} from puerta_entrada($1::uuid, $2::bigint, $3, $4::bigint, $5, $6, $7, $8, null, to_timestamp($9::double precision / 1000), false)`,
+      [e.id, ctx.sesion, ctx.userId, v.d.id, v.d.ver, sha(t), e.dir, e.n, e.at]))).rows[0]!;
     return { ok: true, v: await vista(ctx, sc, es) };
   } catch (x) { return errPuerta(x); }
 }
@@ -211,8 +219,8 @@ export async function entradaManual(ctx: CtxPuerta, ticketId: string, motivo: st
   if (m.length < 2) return no("Elige por qué entra sin escanear.", "Choose why they get in without scanning.");
   try {
     if (e.previo && e.dir === "in") { const p = await pregunta(ctx, ticketId, null, e.id, es); if (p) return { ok: true, pregunta: p }; }
-    const sc = (await db().query<FilaScan>(`select ${SCAN} from puerta_entrada($1::uuid, $2::bigint, $3, $4::bigint, null, null, $5, $6, $7, to_timestamp($8::double precision / 1000), false)`,
-      [e.id, ctx.sesion, ctx.userId, ticketId, e.dir, e.n, m, e.at])).rows[0]!;
+    const sc = (await conReintento(() => db().query<FilaScan>(`select ${SCAN} from puerta_entrada($1::uuid, $2::bigint, $3, $4::bigint, null, null, $5, $6, $7, to_timestamp($8::double precision / 1000), false)`,
+      [e.id, ctx.sesion, ctx.userId, ticketId, e.dir, e.n, m, e.at]))).rows[0]!;
     return { ok: true, v: await vista(ctx, sc, es) };
   } catch (x) { return errPuerta(x); }
 }
@@ -222,8 +230,8 @@ export async function marcarRsvp(ctx: CtxPuerta, rsvpId: string, raw: Record<str
   const e = limpiarIn(raw);
   if (!e || !ID.test(String(rsvpId ?? ""))) return no("Ese RSVP no existe.", "That RSVP does not exist.");
   try {
-    const sc = (await db().query<FilaScan & { rsvp_id: string | null }>(`select ${SCAN}, rsvp_id::text from puerta_rsvp($1::uuid, $2::bigint, $3, $4::bigint, $5, to_timestamp($6::double precision / 1000), false)`,
-      [e.id, ctx.sesion, ctx.userId, rsvpId, e.n, e.at])).rows[0]!;
+    const sc = (await conReintento(() => db().query<FilaScan & { rsvp_id: string | null }>(`select ${SCAN}, rsvp_id::text from puerta_rsvp($1::uuid, $2::bigint, $3, $4::bigint, $5, to_timestamp($6::double precision / 1000), false)`,
+      [e.id, ctx.sesion, ctx.userId, rsvpId, e.n, e.at]))).rows[0]!;
     const v = (await db().query<{ a: number; p: number }>(`select arrived_n as a, party as p from rsvps where id = $1::bigint and event_id = $2::bigint`, [rsvpId, ctx.evento])).rows[0];
     return { ok: true, res: sc.result, k: sc.admits_n, llegaron: v?.a ?? 0, de: v?.p ?? 0 };
   } catch (x) { return errPuerta(x); }
@@ -234,7 +242,7 @@ export async function contar(ctx: CtxPuerta, raw: Record<string, unknown>): Prom
   const e = limpiarIn(raw);
   if (!e) return no("Conteo sin identificador. Actualiza la app.", "Count without an id. Update the app.");
   try {
-    const sc = (await db().query<FilaScan>(`select ${SCAN} from puerta_contar($1::uuid, $2::bigint, $3, $4, $5, to_timestamp($6::double precision / 1000), false)`, [e.id, ctx.sesion, ctx.userId, e.n ?? 1, e.dir, e.at])).rows[0]!;
+    const sc = (await conReintento(() => db().query<FilaScan>(`select ${SCAN} from puerta_contar($1::uuid, $2::bigint, $3, $4, $5, to_timestamp($6::double precision / 1000), false)`, [e.id, ctx.sesion, ctx.userId, e.n ?? 1, e.dir, e.at]))).rows[0]!;
     return { ok: true, res: sc.result, k: sc.admits_n };
   } catch (x) { return errPuerta(x); }
 }
@@ -249,7 +257,7 @@ export async function llegadaNoche(ctx: CtxPuerta, numero: string, n: number, ra
   if (!e || !ctx.noche) return no("Esa reserva no existe.", "That booking does not exist.");
   const { marcarLlegada } = await import("./noche-reservas");
   try {
-    return await tx(async (c) => {
+    return await conReintento(() => tx(async (c) => {
       // El mismo escaneo dos veces (o a la vez) no cuenta dos veces: el candado del id primero, después la reserva.
       const ya = !!(await c.query<{ id: string | null }>(`select (puerta_repetido($1::uuid)).id::text as id`, [e.id])).rows[0]!.id;
       const r = await marcarLlegada(c, ctx.negocio, String(numero ?? ""), ya ? 0 : Math.max(1, Math.min(20, Math.floor(Number(n) || 1))), ctx.userId);
@@ -259,9 +267,10 @@ export async function llegadaNoche(ctx: CtxPuerta, numero: string, n: number, ra
       if (sc.res === "already_used") return no(`Ya entraron los ${r.de}.`, `All ${r.de} are already in.`);
       if (sc.res !== "valid") throw Object.assign(new Error("puerta_noche"), { res: sc.res });
       return { ok: true as const, entraron: r.entraron, de: r.de };
-    });
+    }));
   } catch (x) {
     if ((x as { res?: string }).res === "over_capacity") return no("Esta puerta está llena. Deja entrar cuando salgan.", "This door is full. Let them in as others leave.");
+    if ((x as { res?: string }).res === "door_closed") return no("La puerta ya cerró: no entra nadie más.", "The door is closed: no one else gets in.");
     return errPuerta(x);
   }
 }

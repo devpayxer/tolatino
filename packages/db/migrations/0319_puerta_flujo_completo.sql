@@ -216,7 +216,8 @@ alter table door_incidents drop constraint if exists door_incidents_kind_check;
 alter table door_incidents add constraint door_incidents_kind_check check (kind in ('duplicado', 'edad', 'seguridad', 'devolucion', 'otro', 'sin_valor', 'serie'));
 alter table door_incidents drop constraint if exists door_incidents_auto_check;
 alter table door_incidents add constraint door_incidents_auto_check check (not auto or (scan_id is not null and kind in ('duplicado', 'sin_valor', 'serie')));
-create index if not exists door_incidents_cola_idx on door_incidents (admin_state, due_at) where escalated_at is not null;
+create index if not exists door_incidents_cola_idx on door_incidents (due_at, id) where escalated_at is not null and admin_state <> 'resuelta';
+create index if not exists door_incidents_cola_estado_idx on door_incidents (admin_state, due_at, id) where escalated_at is not null;
 create index if not exists door_incidents_negocio_escaladas_idx on door_incidents (business_id, escalated_at desc) where escalated_at is not null;
 create unique index if not exists door_incidents_serie_idx on door_incidents (event_date_id, coalesce(ticket_id::text, code_hash)) where kind = 'serie';
 
@@ -551,7 +552,8 @@ begin
   select * into t from tickets where id = new.ticket_id;
   select * into d from event_dates where id = new.event_date_id;
   select * into e from events where id = d.event_id;
-  if t.table_id is null or t.event_id <> e.id or t.event_date_id <> d.id or t.status not in ('valid', 'used') then raise exception 'puerta_mesa: ese boleto no es una mesa de esta fecha'; end if;
+  -- La misma regla que la entrada (bol_vale_en): en un evento de varios días, la mesa vale en las fechas que cubre su boleto.
+  if t.table_id is null or t.event_id <> e.id or not bol_vale_en(t.id, d.id) or t.status not in ('valid', 'used') then raise exception 'puerta_mesa: ese boleto no es una mesa de esta fecha'; end if;
   new.event_id := e.id; new.business_id := e.business_id; new.city_id := d.city_id; new.table_id := t.table_id; new.arrived_at := now(); new.undone_at := null; new.undone_by := null; new.undo_reason := null;
   if new.table_no is null then select n.table_no into new.table_no from door_table_numbers n where n.ticket_id = t.id and n.event_date_id = d.id and n.released_at is null; end if;
   return new;
@@ -560,6 +562,34 @@ drop trigger if exists table_arrivals_antes on table_arrivals;
 create trigger table_arrivals_antes before insert or update or delete on table_arrivals for each row execute function table_arrivals_antes();
 
 -- Quién marca: la puerta (su sesión viva: puerta_sesion) o el negocio (p_business = el del evento). Devuelve la llegada viva (marcar dos veces = la misma).
+-- puerta_sesion (0112) con la sesión leída «for share»: es el PRIMER candado de cada escaneo (antes del boleto, la fecha y los contadores), así que no
+-- arma ciclos; revocar o cerrar la sesión (update de door_sessions) espera a que terminen los escaneos que ya la tomaron y ninguno pasa después.
+create or replace function puerta_sesion(p_session bigint, p_user uuid) returns door_sessions language plpgsql as $$
+declare s door_sessions;
+begin
+  select * into s from door_sessions where id = p_session for share;
+  if not found or s.user_id <> p_user or s.ended_at is not null then raise exception 'puerta_cerrada: esta puerta ya no está abierta para ti'; end if;
+  if not puerta_acceso(p_session, p_user) then raise exception 'puerta_sin_acceso: ya no tienes acceso a esta puerta'; end if;
+  return s;
+end $$;
+
+-- puerta_noche (0112) con la hora de cerrar la puerta (puerta_cierre_at): la lista de la Noche tampoco entra después del cierre.
+create or replace function puerta_noche(p_scan uuid, p_session bigint, p_user uuid, p_op bigint, p_k int, p_at_device timestamptz default null, p_offline boolean default false)
+returns ticket_scans language plpgsql as $$
+declare sc ticket_scans; s door_sessions; o operations;
+begin
+  sc := puerta_repetido(p_scan);
+  if sc.id is not null then return sc; end if;
+  s := puerta_sesion(p_session, p_user);
+  select * into o from operations where id = p_op and kind = 'night';
+  if not found or o.business_id <> s.business_id then return puerta_registrar(p_scan, s, 'unknown', null, null, null, null, 'in', 0, 0, 'not_found', null, p_at_device, p_offline); end if;
+  if coalesce(p_k, 0) < 1 then return puerta_registrar(p_scan, s, 'noche', null, null, o.id, null, 'in', 0, 0, 'already_used', null, p_at_device, p_offline); end if;
+  if now() > coalesce(puerta_cierre_at(s.event_date_id), 'infinity'::timestamptz) then
+    return puerta_registrar(p_scan, s, 'noche', null, null, o.id, null, 'in', 0, 0, 'door_closed', null, p_at_device, p_offline);
+  end if;
+  return puerta_registrar(p_scan, s, 'noche', null, null, o.id, null, 'in', p_k, p_k, 'valid', null, p_at_device, p_offline);
+end $$;
+
 create or replace function puerta_quien(p_fecha bigint, p_session bigint, p_user uuid, p_business text) returns door_sessions language plpgsql as $$
 declare s door_sessions;
 begin
@@ -663,21 +693,28 @@ create or replace function puerta_entrega(p_op uuid, p_fecha bigint, p_ticket bi
 returns table_handout_totals language plpgsql as $$
 declare s door_sessions; x table_handout_totals; t tickets; esp int; h table_handouts;
 begin
+  -- Primero quién marca (sesión viva de ESA fecha o negocio dueño): ni la respuesta de un op repetido sale sin permiso.
+  s := puerta_quien(p_fecha, p_session, p_user, p_business);
   perform pg_advisory_xact_lock(hashtextextended('puerta-entrega:' || p_op::text, 0));
   select * into h from table_handouts where op_id = p_op;
   if found then
+    if h.event_date_id <> p_fecha or h.ticket_id <> p_ticket or h.handout_type_id <> p_type then raise exception 'puerta_entrega: ese id de entrega es de otra'; end if;
     select * into x from table_handout_totals where event_date_id = h.event_date_id and ticket_id = h.ticket_id and handout_type_id = h.handout_type_id;
     return x;
   end if;
-  s := puerta_quien(p_fecha, p_session, p_user, p_business);
   if p_delta is null or p_delta = 0 or p_delta not between -50 and 50 then raise exception 'puerta_entrega: cantidad no válida'; end if;
   select * into t from tickets where id = p_ticket;
-  if not found or t.event_date_id is distinct from p_fecha or t.status not in ('valid', 'used') then raise exception 'puerta_mesa: ese boleto no es de esta fecha'; end if;
+  -- La misma regla que la entrada (bol_vale_en): en un evento de varios días, el boleto vale en las fechas que cubre.
+  if not found or not bol_vale_en(t.id, p_fecha) or t.status not in ('valid', 'used') then raise exception 'puerta_mesa: ese boleto no es de esta fecha'; end if;
   esp := coalesce(puerta_entrega_esperada(p_type, p_ticket), 0);
   if esp = 0 then raise exception 'puerta_entrega_no_aplica: eso no se le entrega a este boleto'; end if;
   perform set_config('tl.puerta', 'si', true);
   insert into table_handout_totals (event_date_id, ticket_id, handout_type_id, city_id, expected_n) values (p_fecha, p_ticket, p_type, t.city_id, esp) on conflict do nothing;
   select * into x from table_handout_totals where event_date_id = p_fecha and ticket_id = p_ticket and handout_type_id = p_type for update;
+  -- Lo esperado se refresca (el negocio cambió la cantidad o el boleto): nunca por debajo de lo ya entregado.
+  if x.expected_n <> greatest(esp, x.given_n) then
+    update table_handout_totals set expected_n = greatest(esp, x.given_n) where event_date_id = p_fecha and ticket_id = p_ticket and handout_type_id = p_type returning * into x;
+  end if;
   if x.given_n + p_delta < 0 or x.given_n + p_delta > x.expected_n then
     perform set_config('tl.puerta', '', true);
     raise exception 'puerta_entrega_tope: lleva % de %', x.given_n, x.expected_n;
@@ -701,6 +738,7 @@ create table if not exists door_exports (
   by_role       text not null check (by_role in ('negocio', 'admin')),
   reason        text check (char_length(reason) <= 300),
   rows_n        integer not null check (rows_n >= 0),
+  capped        boolean not null default false,            -- se llegó al tope de filas (el CSV lo dice; nunca se recorta en silencio)
   filters       jsonb not null default '{}'::jsonb,
   at            timestamptz not null default now(),
   check (by_role <> 'admin' or char_length(btrim(coalesce(reason, ''))) >= 5),
@@ -730,21 +768,25 @@ create trigger door_exports_antes before insert or update or delete on door_expo
 
 -- ══ Concurrencia del escaneo ══
 -- puerta_registrar (0112) + las reglas del negocio: con el freno al 100 % (capacity_stop, encendido si no hay reglas) el aforo que manda es el del
--- negocio (capacity) o el de 0112 (del día / cupo del RSVP). El contador de la puerta y la fila de la fecha se bloquean (for no key update) ANTES de comparar:
--- dos escaneos a la vez con un lugar libre → uno entra, el otro «aforo lleno». Sin freno, solo frena el aforo por puerta (door_caps).
+-- negocio (capacity) o el de 0112 (del día / cupo del RSVP). La fila de la fecha y después el contador de la puerta se bloquean (for no key update)
+-- ANTES de comparar: dos escaneos a la vez con un lugar libre → uno entra, el otro «aforo lleno». Sin freno, solo frena el aforo por puerta (door_caps).
+-- ORDEN ÚNICO DE CANDADOS en todos los caminos de la puerta: event_dates → door_counts → door_counts_hourly (aquí, en ticket_scans_despues y en
+-- ticket_scan_fixes_despues). Con el orden al revés, subir una cola (puerta_rehacer: la corrección toma el contador de OTRA puerta y la fecha, y el
+-- escaneo nuevo el de la suya) y un escaneo en línea en esa puerta se abrazaban (guardián puertaCandadosEnOrden).
+-- La Noche (lista de reservas) también cuenta para el aforo: el aforo nunca se pasa. Lo de SIN CONEXIÓN (puerta_registrar_offline) no frena: la persona
+-- ya entró cuando el teléfono lo decidió sin señal; se registra tal cual y se ve en el monitor.
 create or replace function puerta_registrar(p_scan uuid, s door_sessions, p_kind text, p_ticket bigint, p_rsvp bigint, p_noche bigint, p_code_hash text, p_dir text,
                                             p_k int, p_first int, p_result text, p_manual text, p_at_device timestamptz, p_offline boolean) returns ticket_scans language plpgsql as $$
 declare sc ticket_scans; d event_dates; e events; rg event_door_rules; cap int; dcap int; dentro int; r text := p_result; k int := coalesce(p_k, 0); f int := coalesce(p_first, 0);
 begin
   if r in ('valid', 'manual', 'count') and p_dir = 'in' and k > 0 then
     perform set_config('tl.puerta', 'si', true);
+    select * into d from event_dates where id = s.event_date_id for no key update;
     insert into door_counts (event_date_id, door_name, city_id) values (s.event_date_id, s.door_name, s.city_id) on conflict do nothing;
     select inside_n into dentro from door_counts where event_date_id = s.event_date_id and door_name = s.door_name for no key update;
-    select * into d from event_dates where id = s.event_date_id for no key update;
     select * into e from events where id = d.event_id;
     select * into rg from event_door_rules where event_id = e.id;
-    cap := case when p_kind = 'noche' then 0
-                when not coalesce(rg.capacity_stop, true) then 0
+    cap := case when not coalesce(rg.capacity_stop, true) then 0
                 when rg.capacity is not null then rg.capacity
                 when d.day_capacity > 0 then d.day_capacity when e.entry = 'rsvp' then e.rsvp_capacity else 0 end;
     dcap := coalesce((e.door_caps ->> s.door_name)::int, 0);
@@ -879,6 +921,7 @@ create or replace function ticket_scans_despues() returns trigger language plpgs
 declare dentro int := case when new.resolution <> 'accepted' then 0 when new.direction = 'in' then new.admits_n else -new.admits_n end;
         clave text; n int;
 begin
+  perform 1 from event_dates where id = new.event_date_id for no key update;   -- orden único: la fecha, después el contador de la puerta y el de la hora
   insert into door_counts (event_date_id, door_name, city_id) values (new.event_date_id, new.door_name, new.city_id) on conflict do nothing;
   update door_counts set inside_n = greatest(0, inside_n + dentro), entered_n = entered_n + new.first_n, scans_n = scans_n + 1,
                          rejected_n = rejected_n + case when new.resolution = 'rejected' then 1 else 0 end,
@@ -922,6 +965,7 @@ begin
   select * into sc from ticket_scans where id = new.scan_id;
   select x.result, x.resolution, x.admits_n, x.first_n into p from ticket_scan_fixes x where x.scan_id = new.scan_id and x.id < new.id order by x.id desc limit 1;
   if not found then select sc.result, sc.resolution, sc.admits_n, sc.first_n into p; end if;
+  perform 1 from event_dates where id = sc.event_date_id for no key update;   -- orden único: la fecha, después el contador de la puerta y el de la hora
   dd := (case when new.resolution = 'accepted' then case when sc.direction = 'in' then new.admits_n else -new.admits_n end else 0 end)
       - (case when p.resolution = 'accepted' then case when sc.direction = 'in' then p.admits_n else -p.admits_n end else 0 end);
   df := new.first_n - p.first_n;

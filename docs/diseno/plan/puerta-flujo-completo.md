@@ -80,6 +80,12 @@
 | Poca luz | `pta-poca-luz` (linterna sugerida) | — | — |
 | Repetido al subir | `pta-sync` | «1 repetido» por portero | «Repetidos 4 · 1 sin conexión»; incidencia automática |
 
+**Aforo (decidido en la revisión de 964cd51b):** el aforo nunca se pasa. Con el freno al 100 % encendido, cuenta todo lo que entra en línea:
+boletos, RSVP, conteo **y la Noche** (lista de reservas); la Noche también respeta la hora de cerrar la puerta. Lo que llega **sin conexión**
+(`puerta_registrar_offline`) **no frena**: la persona ya entró cuando el teléfono lo decidió sin señal; se registra tal cual, se ve en el
+monitor (puede quedar por encima del aforo) y, si no valía, deja su incidencia. Los candados van siempre en el mismo orden (fecha → contador de
+la puerta → contador por hora), para que subir una cola y escanear en línea a la vez no se traben.
+
 ## 3. Panel del negocio (Eventos → evento → Puerta)
 
 Cinco pestañas: **Porteros y reglas · En vivo · Historial · Mesas · Cierre.**

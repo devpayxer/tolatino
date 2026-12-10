@@ -69,10 +69,11 @@ export async function armarPaquete(ctx: CtxPuerta, device: string | null, desde:
   if (delta && (!ISO.test(String(desde)) || !s.pk)) return no("Hace falta bajar la lista completa.", "The full list is needed.", { completo: true });
   const cfg = await valores("puerta_sync_seg", "puerta_offline_aviso_min", "puerta_sync_lote");
   return tx(async (c) => {
+    // 9a · La hora de cerrar es la de la base (puerta_cierre_at: door_close_at del negocio o door_close_after_min), la misma que decide en línea.
     const h = (await c.query<{ ahora: string; vence: string; cierre: string | null; fechas: string[] }>(
       `select to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as ahora,
               to_char((d.ends_at + make_interval(hours => cfg_int('puerta_paquete_h'))) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as vence,
-              case when e.door_close_after_min is not null then to_char((d.starts_at + make_interval(mins => e.door_close_after_min)) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') end as cierre,
+              to_char(puerta_cierre_at(d.id) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as cierre,
               (select coalesce(array_agg(z.id::text order by z.starts_at), '{}') from event_dates z where z.event_id = e.id) as fechas
          from event_dates d join events e on e.id = d.event_id where d.id = $1::bigint`, [ctx.fecha])).rows[0]!;
     // Cambios: con 15 s de margen sobre el cursor (lo que se confirmó tarde no se pierde; repetir una fila no cambia nada en el teléfono).

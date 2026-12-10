@@ -7,12 +7,16 @@
 //       pide motivo y queda en el registro; sin freno, entra.
 //   3 · Sin conexión: el mismo boleto en dos teléfonos → al subir, un duplicado con su primer escaneo y una incidencia ESCALADA sola (sistema).
 //       Intentos en serie con el mismo QR → incidencia «serie» escalada, una sola.
+//   3b · Subir una cola (la base corrige un escaneo de OTRA puerta) y escanear en línea en la misma puerta a la vez, 8 rondas: sin abrazo mortal
+//       (pg_stat_database.deadlocks no sube), sin errores y las cifras cuadran (un solo orden de candados: fecha → puerta → hora).
 //   4 · Revocar el teléfono (el negocio): ya no escanea ni sube su cola; sin sesión no hay escaneo; un portero de otro evento no lee la lista
 //       (paquete) ni marca boletos de otro evento.
 //   5 · El historial, la línea de tiempo, las entregas y las exportaciones no se cambian ni se borran.
 //   6 · Incidencias: el negocio escala y responde; el Super Admin cambia estado, dueño y escribe; la nota interna nunca llega al panel.
-//   7 · Entregas (+/−, idempotentes, tope con 6 a la vez) y llegada de mesa; monitor por hora; exportar CSV sin teléfonos ni montos, con
-//       auditoría (door_exports y audit_entries); cierre de puerta por hora.
+//   7 · Entregas (+/−, idempotentes, tope con 6 a la vez; lo esperado se pone al día y nunca baja de lo entregado; con el id de otra entrega,
+//       primero el permiso) y llegada de mesa; monitor por hora; exportar CSV sin teléfonos ni montos, con auditoría (door_exports con el tope y
+//       audit_entries; un tipo que no existe es «no existe»); el monitor, las mesas y el historial solo para el negocio dueño o SU puerta (IDOR);
+//       cierre de puerta por hora (también la Noche). En un evento de varios días, la entrega usa la misma regla que la entrada (bol_vale_en).
 // Deja los datos como estaban (eventos cancelados, boletos anulados, sesiones cerradas, porteros quitados; lo de solo inserción queda).
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright'); const { exec } = require('child_process'); const crypto = require('crypto');
@@ -56,7 +60,7 @@ const sqlAsync = (q) => new Promise((ok2) => exec(`docker exec ${ENT.DB} psql -U
   const HNY = Number(sql(`select extract(hour from now() at time zone 'America/New_York')::int * 60 + extract(minute from now() at time zone 'America/New_York')::int`));
   const H0 = Math.min(1320, HNY + 60);
   const evento = (biz, titulo, o = {}) => {
-    const tk = JSON.stringify([{ id: 'gen', n: { es: 'General', en: 'General' }, s: { es: '', en: '' }, p: 1500, cap: 60, off: false }]);
+    const tk = JSON.stringify([{ id: 'gen', n: { es: 'General', en: 'General' }, s: { es: '', en: '' }, p: 1500, cap: 150, off: false }]);
     const mt = JSON.stringify(o.mesas ?? []);
     const id = sql(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, submitted_at, approved_at, approved_by, doors_before_min, created_by, min_age, tickets_cfg, tables_cfg, rsvp_capacity, party_max, kind, span_days, day_cap)
       values ('', 'hzl', '${biz}', 'noche', '{"es":"${titulo} ${TAG}","en":"${titulo} ${TAG}"}', (now() at time zone 'America/New_York')::date, ${H0}, ${H0 + 180}, 'tickets', 'live', now(), now(), '${ADMID}', 0, '${ADMID}', 0,
@@ -81,6 +85,16 @@ const sqlAsync = (q) => new Promise((ok2) => exec(`docker exec ${ENT.DB} psql -U
     sql(`update ticket_stock set sold_n = sold_n + 1 where ticket_type_id = ${tt} and event_date_id = ${fid}`);
     return sql(`insert into tickets (event_date_id, event_id, city_id, ticket_type_id, operation_id, holder_user_id, holder_name, admits, kind, price_cents, fee_cents)
       values (${fid}, ${eid}, 'hzl', ${tt}, ${op}, '${u}', ${o.nombre ? `'${o.nombre}'` : 'null'}, ${o.admits ?? 1}, 'paid', 1500, 175) returning id`).split('\n')[0];
+  };
+  // Muchos boletos de una vez (una sola consulta): para la prueba de concurrencia.
+  const boletos = (eid, fid, tel, n) => {
+    const u = uid(tel), tt = sql(`select id from ticket_types where event_id = ${eid} and cfg_key = 'gen'`);
+    sql(`update ticket_stock set sold_n = sold_n + ${n} where ticket_type_id = ${tt} and event_date_id = ${fid}`);
+    return sql(`with o as (insert into operations (number, kind, city_id, business_id, user_id, status, details, subtotal_cents, total_cents, pay_mode, confirmed_at, client_key, is_test, pay_status)
+        select 'B-' || nextval('ticket_order_seq'), 'tickets', e.city_id, e.business_id, '${u}', 'confirmed', jsonb_build_object('event_id', e.id::text, 'event_date_id', '${fid}'), 1500, 1500, 'app', now(), gen_random_uuid(), true, 'captured'
+          from events e, generate_series(1, ${n}) where e.id = ${eid} returning id)
+      insert into tickets (event_date_id, event_id, city_id, ticket_type_id, operation_id, holder_user_id, admits, kind, price_cents, fee_cents)
+      select ${fid}, ${eid}, 'hzl', ${tt}, o.id, '${u}', 1, 'paid', 1500, 175 from o returning id`).split('\n').filter((x) => /^\d+$/.test(x));
   };
   const qrDe = (tid) => { const [f, v, a] = sql(`select event_date_id || '|' || qr_ver || '|' || admits from tickets where id = ${tid}`).split('|'); return firmar(tid, f, Number(v), Number(a)); };
   const sesion = (fid, staff, u, puerta) => sql(`insert into door_sessions (event_date_id, event_id, business_id, city_id, door_staff_id, user_id, door_name) select d.id, d.event_id, e.business_id, d.city_id, ${staff}, '${u}', '${puerta}'
@@ -139,6 +153,11 @@ const sqlAsync = (q) => new Promise((ok2) => exec(`docker exec ${ENT.DB} psql -U
     const diez = await Promise.all(T.slice(14, 24).map((t, i) => sqlAsync(`select result from puerta_entrada('${uuid()}', ${i % 2 ? SB : SA}, '${i % 2 ? U2 : U1}', ${t}, ${verB(t)}, '${sha(RUN + t)}', 'in', null, null, now(), false)`)));
     ok(diez.filter((x) => x.out === 'valid').length === 2 && diez.filter((x) => x.out === 'over_capacity').length === 8 && Number(sql(`select inside_n from event_dates where id = ${F}`)) === dentro0 + 5,
       '2 · 10 boletos a la vez directo en la base (10 conexiones, dos puertas) con 2 lugares: entran 2, 8 «aforo lleno»; nunca se pasa');
+    // La Noche (lista de reservas) también cuenta para el aforo: con la puerta llena, una reserva de 2 no entra (revisión de 964cd51b).
+    const NOCHE = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, details, subtotal_cents, total_cents, pay_mode, confirmed_at, client_key, is_test, pay_status)
+      values ('N-' || nextval('ticket_order_seq'), 'night', 'hzl', '${NEG}', '${uid(C1)}', 'confirmed', '{}'::jsonb, 0, 0, 'app', now(), gen_random_uuid(), true, 'captured') returning id`).split('\n')[0];
+    ok(sql(`select result from puerta_noche('${uuid()}', ${SA}, '${U1}', ${NOCHE}, 2)`) === 'over_capacity' && Number(sql(`select inside_n from event_dates where id = ${F}`)) === dentro0 + 5,
+      '2 · la Noche también cuenta: con el aforo lleno, una reserva de la lista no entra («aforo lleno»); adentro sigue en el aforo');
     r = await PF.ponerReglasAforo(NEG, TERID, String(EV), { aforo: dentro0 + 5, avisoPct: 90, freno: false, cierre: null }, 'sin freno un rato', undefined);
     const sinFreno = await qr(a1, SA, qrDe(T[24]));
     ok(r.ok && sinFreno.v?.res === 'valid', '2 · con el freno apagado (decisión del negocio, registrada), el aforo avisa pero no frena: entra');
@@ -164,6 +183,36 @@ const sqlAsync = (q) => new Promise((ok2) => exec(`docker exec ${ENT.DB} psql -U
     for (let i = 0; i < 4; i++) await qr(i % 2 ? a2 : a1, i % 2 ? SB : SA, qSer);
     const ser = sql(`select count(*) || '|' || min(source) || '|' || bool_and(escalated_at is not null) || '|' || min(priority) from door_incidents where kind = 'serie' and ticket_id = ${tSer} and event_date_id = ${F}`).split('|');
     ok(ser[0] === '1' && ser[1] === 'sistema' && ser[2] === 'true' && ser[3] === 'alta', '3 · intentos en serie con el mismo QR ya usado: una sola incidencia «serie», sola, escalada y de prioridad alta');
+
+    // ── 3b · Subir una cola y escanear en línea en la MISMA puerta a la vez (revisión de 964cd51b) ──
+    // Cada ronda: 3 boletos entran en línea por la Principal; después, A LA VEZ, la Lateral sube su cola con esos 3 (escaneados antes, sin señal:
+    // la base rehace y corrige el de la Principal → toma la fecha y el contador de la Principal) y escanea en línea 6 boletos nuevos (su contador y
+    // la fecha). Con el orden de 964cd51b (contador antes que la fecha en el escaneo en línea) esto se abrazaba (40P01). Directo en la base
+    // (psql, sin reintento): cualquier abrazo sale como error y lo cuenta pg_stat_database.
+    const abrazos = () => Number(sql(`select deadlocks from pg_stat_database where datname = current_database()`));
+    const ab0 = abrazos(), ent0 = sql(`select entered_n from event_dates where id = ${F}`), entP0 = sql(`select coalesce(sum(entered_n), 0) from door_counts where event_date_id = ${F}`);
+    const malos = [], XS = [];
+    const t3b = Date.now();
+    const BX = boletos(EV, F, C1, 24), BN = boletos(EV, F, C2, 48);
+    const ver = (x) => `(select qr_ver from tickets where id = ${x})`;
+    for (let ronda = 0; ronda < 8; ronda++) {
+      const X = BX.slice(ronda * 3, ronda * 3 + 3), N = BN.slice(ronda * 6, ronda * 6 + 6);
+      XS.push(...X);
+      const antes = await Promise.all(X.map((x) => sqlAsync(`select result from puerta_entrada('${uuid()}', ${SA}, '${U1}', ${x}, ${ver(x)}, null, 'in', null, null, now(), false)`)));
+      antes.forEach((o) => { if (o.err || o.out !== 'valid') malos.push(`previo: ${o.out} ${o.err.split('\n')[0]}`); });
+      const res = await Promise.all([
+        ...X.map((x) => sqlAsync(`select resolution from puerta_offline('${uuid()}', ${SB}, '${U2}', ${x}, ${ver(x)}, null, 'in', 1, null, now() - interval '10 minutes', 0, false, true, 'valid', null)`)),
+        ...N.map((x) => sqlAsync(`select result from puerta_entrada('${uuid()}', ${SB}, '${U2}', ${x}, ${ver(x)}, null, 'in', null, null, now(), false)`)),
+      ]);
+      res.forEach((o, i) => { if (o.err) malos.push(o.err.split('\n')[0]); else if (o.out !== (i < 3 ? 'accepted' : 'valid')) malos.push(`resultado ${o.out}`); });
+    }
+    await new Promise((r) => setTimeout(r, 1500)); // las estadísticas de cada conexión (psql ya salió) llegan al cerrar
+    const ab = abrazos() - ab0;
+    ok(BX.length === 24 && BN.length === 48 && malos.length === 0 && ab === 0, `3b · 8 rondas de cola + escaneo en línea en la misma puerta a la vez (72 boletos, ${((Date.now() - t3b) / 1000).toFixed(1)} s): sin abrazo mortal (deadlocks +${ab}) ni errores${malos.length ? ': ' + [...new Set(malos)].slice(0, 3).join(' · ') : ''}`);
+    ok(sql(`select count(*) from ticket_scans_ef where ticket_id in (${XS.join(',')}) and resolution = 'duplicate' and door_name = 'Principal'`) === String(XS.length) && sql(`select count(*) from ticket_entries where ticket_id in (${XS.join(',')}) and entered_n = 1`) === String(XS.length),
+      '3b · cada boleto de la cola quedó con una sola entrada (gana la Lateral, que escaneó antes; la Principal queda «duplicate»)');
+    const ent1 = sql(`select entered_n from event_dates where id = ${F}`), entP1 = sql(`select coalesce(sum(entered_n), 0) from door_counts where event_date_id = ${F}`);
+    ok(Number(ent1) - Number(ent0) === 72 && Number(entP1) - Number(entP0) === 72, `3b · las cifras cuadran: entraron +${Number(ent1) - Number(ent0)} en la fecha y +${Number(entP1) - Number(entP0)} sumando las puertas (72)`);
 
     // ── 4 · Revocado no escanea; sin sesión no hay escaneo; portero de otro evento no lee la lista ──
     ok(!(await PF.revocarSesion(PAR, PARID, SB, 'no es mío', undefined)).ok, '4 · otro negocio no revoca esta puerta');
@@ -209,7 +258,9 @@ const sqlAsync = (q) => new Promise((ok2) => exec(`docker exec ${ENT.DB} psql -U
     r = await PF.subirIncidenciaATolatino(NEG, TERID, incM, 'necesitamos ayuda', undefined);
     ok(r.ok && sql(`select admin_state || '|' || priority || '|' || (due_at between now() + interval '3 hours' and now() + interval '5 hours') || '|' || escalated_by from door_incidents where id = ${incM}`) === `nueva|alta|true|${TERID}`, '6 · el negocio la escala con motivo: «nueva», prioridad alta y plazo de 4 h (seguridad)');
     ok(!(await PF.subirIncidenciaATolatino(NEG, TERID, incM, 'otra vez', undefined)).ok, '6 · no se escala dos veces');
-    const cola = await PF.colaIncidencias(STAFF, null, null);
+    // La cola entera por páginas (cursor): las corridas anteriores dejan sus duplicados escalados (3b crea 24 por corrida).
+    const cola = { filas: [] };
+    for (let cur = null, i = 0; i < 40; i++) { const pg = await PF.colaIncidencias(STAFF, null, cur); cola.filas.push(...pg.filas); if (!pg.siguiente || (cola.filas.some((x) => x.id === incM) && cola.filas.some((x) => x.id === inc[0]))) break; cur = pg.siguiente; }
     ok(cola.filas.some((x) => x.id === incM) && cola.filas.some((x) => x.id === inc[0]) && cola.filas.findIndex((x) => x.id === incM) < cola.filas.findIndex((x) => x.id === inc[0]), '6 · el Super Admin ve la cola por plazo: la de seguridad (4 h) antes que el duplicado (24 h)');
     ok((await PF.colaIncidencias(SIN, null, null)).filas.length === 0 && !(await PF.estadoIncidencia(SIN, incM, 'en_revision', null, '', undefined)).ok, '6 · sin permiso no ve la cola ni cambia el estado');
     r = await PF.estadoIncidencia(STAFF, incM, 'en_revision', ADMID, '', undefined);
@@ -240,21 +291,39 @@ const sqlAsync = (q) => new Promise((ok2) => exec(`docker exec ${ENT.DB} psql -U
     ok(m1.ok && m2.ok && m2.dados === 2 && sql(`select count(*) from table_handouts where op_id = '${op}'`) === '1', '7 · un contramovimiento (−1) desde el panel, repetido con el mismo id: cuenta una vez (2/3)');
     ok(sqlErr(`update table_handouts set delta = 5 where op_id = '${op}'`).length > 0 && sqlErr(`delete from table_handouts where op_id = '${op}'`).length > 0 && sqlErr(`update table_handout_totals set given_n = 3 where ticket_id = ${tGrupo}`).length > 0, '7 · las entregas no se cambian ni se borran, y el total lo lleva solo la base');
     ok(!(await PF.entregar({ negocio: PAR, actorId: PARID, fecha: F }, uuid(), tGrupo, e.id, 1)).ok, '7 · otro negocio no marca entregas de este evento');
+    const ajeno = await PF.entregar({ negocio: PAR, actorId: PARID, fecha: F }, op, tGrupo, e.id, -1);
+    ok(!ajeno.ok && !('dados' in ajeno), '7 · con el id de una entrega ya hecha, otro negocio no recibe los totales (primero el permiso, después lo repetido)');
+    const PSA = { puerta: { fecha: F, userId: U1, sesion: SA } };
+    let e2 = await PF.ponerEntrega(NEG, TERID, String(EV), { id: e.id, nombre: { es: 'Pulsera', en: 'Wristband' }, por: 'persona', cantidad: 2, mesas: [], tipos: [tt], activo: true }, undefined);
+    const m3 = await PF.entregar(PSA, uuid(), tGrupo, e.id, 1), m4 = await PF.entregar(PSA, uuid(), tGrupo, e.id, 1);
+    ok(e2.ok && m3.ok && m3.de === 6 && m4.ok && sql(`select given_n || '/' || expected_n from table_handout_totals where ticket_id = ${tGrupo} and handout_type_id = ${e.id}`) === '4/6', '7 · el negocio sube a 2 por persona: lo esperado se pone al día al marcar (4/6)');
+    e2 = await PF.ponerEntrega(NEG, TERID, String(EV), { id: e.id, nombre: { es: 'Pulsera', en: 'Wristband' }, por: 'persona', cantidad: 1, mesas: [], tipos: [tt], activo: true }, undefined);
+    const m5 = await PF.entregar(PSA, uuid(), tGrupo, e.id, -1);
+    ok(e2.ok && m5.ok && m5.dados === 3 && m5.de === 4, `7 · y baja a 1 por persona (3 esperadas) con 4 ya entregadas: lo esperado nunca queda por debajo de lo entregado (${m5.ok ? m5.dados + '/' + m5.de : 'error'})`);
     const tMesa = boleto(EV, F, C2, { mesa: 'vip' });
     const ll1 = await PF.llegadaMesa({ puerta: { fecha: F, userId: U1, sesion: SA } }, tMesa, 4), ll2 = await PF.llegadaMesa({ puerta: { fecha: F, userId: U1, sesion: SA } }, tMesa, 4);
     ok(ll1.ok && ll2.ok && sql(`select count(*) from table_arrivals where ticket_id = ${tMesa} and undone_at is null`) === '1', '7 · la llegada de la mesa se marca una vez (repetir no duplica)');
     ok(!(await PF.deshacerLlegada({ puerta: { fecha: F, userId: U1, sesion: SA } }, tMesa, '')).ok && (await PF.deshacerLlegada({ puerta: { fecha: F, userId: U1, sesion: SA } }, tMesa, 'se equivocó de mesa')).ok
       && sql(`select undo_reason from table_arrivals where ticket_id = ${tMesa}`) === 'se equivocó de mesa', '7 · deshacer la llegada pide motivo y queda (no se borra)');
-    const mesas = await PF.mesasEntregas(F, String(EV), true);
+    const QN = { negocio: NEG }, QP = { negocio: PAR };
+    const CTX = (fecha, evento) => ({ puerta: { sesion: SA, userId: U1, fecha, evento, negocio: NEG } });
+    const mesas = await PF.mesasEntregas(QN, F, String(EV), true);
     ok(mesas.some((x) => x.id === tMesa) && !JSON.stringify(mesas).match(/\+1|570555|_cents/), '7 · la lista de mesas de la fecha sin teléfonos ni montos');
-    const mon = await PF.monitorPuerta(F);
+    ok((await PF.mesasEntregas(CTX(F, String(EV)), F, String(EV), true)).some((x) => x.id === tMesa), '7 · la puerta de esa fecha también ve sus mesas');
+    ok((await PF.mesasEntregas(QP, F, String(EV), true)).length === 0 && (await PF.mesasEntregas(CTX(F2, String(EV2)), F, String(EV), true)).length === 0,
+      '7 · IDOR: otro negocio, o la puerta de otra fecha, con el id de esta fecha y evento no ve las mesas');
+    ok((await PF.monitorPuerta(QP, F)) === null && (await PF.monitorPuerta(CTX(F2, String(EV2)), F)) === null && (await PF.historial(QP, F, String(EV), {}, true)).filas.length === 0
+      && (await PF.historial(CTX(F2, String(EV2)), F, String(EV), {}, true)).filas.length === 0, '7 · IDOR: ni el monitor ni el historial de esta fecha para otro negocio u otra puerta');
+    const mon = await PF.monitorPuerta(QN, F);
     const db = sql(`select inside_n || '|' || entered_n from event_dates where id = ${F}`), hs = sql(`select coalesce(sum(entered_n), 0) || '|' || coalesce(sum(rejected_n), 0) from door_counts_hourly where event_date_id = ${F}`),
       dc = sql(`select sum(entered_n) || '|' || sum(rejected_n) from door_counts where event_date_id = ${F}`);
     ok(mon && `${mon.adentro}|${mon.entraron}` === db && hs === dc, `7 · el monitor dice lo de la base (adentro|entraron ${db}) y la suma por hora cuadra con los contadores por puerta (${dc})`);
     sql(`update tickets set holder_name = '=HYPERLINK(1)' where id = ${T[2]}`);
     const ex = await PF.exportarNegocio(NEG, TERID, String(EV), F, 'asistencia');
     ok(ex.ok && ex.filas >= 40 && !/570555|\+1\d{10}|@|1500|_cents/.test(ex.csv) && ex.csv.includes("'=HYPERLINK(1)"), `7 · el negocio exporta la asistencia (${ex.filas} filas): sin teléfonos, correos ni montos, y la fórmula neutralizada`);
-    ok(sql(`select count(*) from door_exports where event_id = ${EV} and kind = 'asistencia' and by_role = 'negocio' and by_user = '${TERID}' and rows_n = ${ex.filas}`) === '1', '7 · la exportación queda (door_exports)');
+    ok(ex.ok && ex.tope === false && ex.aviso === null && sql(`select count(*) from door_exports where event_id = ${EV} and kind = 'asistencia' and by_role = 'negocio' and by_user = '${TERID}' and rows_n = ${ex.filas} and not capped`) === '1', '7 · la exportación queda (door_exports, sin tope)');
+    const exNo = await PF.exportarAdmin(STAFF, F, 'nada', 'revisión del caso');
+    ok(!exNo.ok && /no existe/.test(exNo.msg.es), '7 · el Super Admin pide un tipo de exportación que no existe: «no existe» (no un error 500)');
     ok(!(await PF.exportarNegocio(NEG, TERID, String(EV), F, 'auditoria_escaneos')).ok && !(await PF.exportarNegocio(PAR, PARID, String(EV), F, 'asistencia')).ok, '7 · el negocio no exporta la auditoría, y otro negocio no exporta este evento');
     ok(!(await PF.exportarAdmin(STAFF, F, 'auditoria_escaneos', '')).ok && !(await PF.exportarAdmin(SIN, F, 'auditoria_escaneos', 'revisión del caso')).ok, '7 · el Super Admin exporta solo con evt:exportar y motivo');
     const exa = await PF.exportarAdmin(STAFF, F, 'auditoria_escaneos', 'revisión del duplicado');
@@ -262,7 +331,7 @@ const sqlAsync = (q) => new Promise((ok2) => exec(`docker exec ${ENT.DB} psql -U
       '7 · el Super Admin exporta la auditoría de escaneos (con el primer escaneo del duplicado), sin teléfonos, y queda en la auditoría');
     for (const k of ['cierre', 'historial']) { const x = await PF.exportarNegocio(NEG, TERID, String(EV), F, k); ok(x.ok && x.filas > 0, `7 · el negocio exporta «${k}» (${x.filas} filas)`); }
     ok(sqlErr(`update door_exports set reason = 'x' where event_id = ${EV}`).length > 0 && sqlErr(`delete from door_exports where event_id = ${EV}`).length > 0, '7 · las exportaciones no se cambian ni se borran');
-    const h = await PF.historial(F, String(EV), { res: 'repetidos' }, true);
+    const h = await PF.historial(QN, F, String(EV), { res: 'repetidos' }, true);
     ok(h.filas.length > 0 && h.filas.every((x) => x.resolucion === 'duplicate') && h.filas.some((x) => x.primero === idA), '7 · el historial filtra los repetidos y dice cuál fue el primero');
     // Cierre de puerta por hora (door_close_at, hora local): la noche empezó hace 30 min y la hora de cerrar ya pasó → la puerta cierra.
     sql(`update event_dates set starts_at = now() - interval '30 minutes', doors_at = now() - interval '30 minutes' where id = ${F}`);
@@ -270,6 +339,21 @@ const sqlAsync = (q) => new Promise((ok2) => exec(`docker exec ${ENT.DB} psql -U
     r = await PF.ponerReglasAforo(NEG, TERID, String(EV), { aforo: 200, avisoPct: 90, freno: true, cierre: pasada }, 'cerramos temprano', undefined);
     const cerrado = await qr(a1, SA, qrDe(T[30]));
     ok(r.ok && cerrado.v?.res === 'door_closed' && sql(`select coalesce(sum(entered_n), 0) from ticket_entries where ticket_id = ${T[30]}`) === '0', `7 · con la hora de cerrar la puerta (${pasada}) ya pasada, no entra nadie más («puerta cerrada»)`);
+    ok(sql(`select result from puerta_noche('${uuid()}', ${SA}, '${U1}', ${NOCHE}, 1)`) === 'door_closed', '7 · tampoco la Noche: después de la hora de cerrar, la lista no entra («puerta cerrada»)');
+    // Varios días (kind span): un pase de los dos días, comprado para el día 1, recibe su entrega el día 2 (la misma regla que la entrada).
+    const EVS = sql(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, submitted_at, approved_at, approved_by, doors_before_min, created_by, min_age, tickets_cfg, tables_cfg, rsvp_capacity, party_max, kind, span_days, day_cap)
+      values ('', 'hzl', '${NEG}', 'noche', '{"es":"Festival ${TAG}","en":"Festival ${TAG}"}', (now() at time zone 'America/New_York')::date, ${H0}, ${H0 + 180}, 'tickets', 'live', now(), now(), '${ADMID}', 0, '${ADMID}', 0,
+              '${JSON.stringify([{ id: 'gen', n: { es: 'Pase', en: 'Pass' }, s: { es: '', en: '' }, p: 1500, cap: 20, off: false }])}'::jsonb, '[]'::jsonb, 0, 1, 'span', 2, 0) returning id`).split('\n')[0];
+    sql(`select evt_sincronizar_fechas(${EVS})`);
+    const [FS0, FS1] = sql(`select string_agg(id::text, ',' order by day_index) from event_dates where event_id = ${EVS}`).split(',');
+    const ttS = sql(`select id from ticket_types where event_id = ${EVS} and cfg_key = 'gen'`);
+    const opS = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, details, subtotal_cents, total_cents, pay_mode, confirmed_at, client_key, is_test, pay_status)
+      values ('B-' || nextval('ticket_order_seq'), 'tickets', 'hzl', '${NEG}', '${uid(C3)}', 'confirmed', jsonb_build_object('event_id', '${EVS}', 'event_date_id', '${FS0}'), 1500, 1500, 'app', now(), gen_random_uuid(), true, 'captured') returning id`).split('\n')[0];
+    const tPase = sql(`insert into tickets (event_date_id, event_id, city_id, ticket_type_id, operation_id, holder_user_id, admits, kind, price_cents, fee_cents, valid_days)
+      values (${FS0}, ${EVS}, 'hzl', ${ttS}, ${opS}, '${uid(C3)}', 1, 'paid', 1500, 175, '{0,1}') returning id`).split('\n')[0];
+    const eS = await PF.ponerEntrega(NEG, TERID, String(EVS), { nombre: { es: 'Pulsera del día', en: 'Day wristband' }, por: 'persona', cantidad: 1, mesas: [], tipos: [ttS], activo: true }, undefined);
+    const dia2 = eS.ok ? await PF.entregar({ negocio: NEG, actorId: TERID, fecha: FS1 }, uuid(), tPase, eS.id, 1) : eS;
+    ok(FS1 && sql(`select bol_vale_en(${tPase}, ${FS1})`) === 't' && dia2.ok && dia2.dados === 1, `7 · varios días: el pase de los dos días recibe su entrega el día 2 (la regla de la entrada, bol_vale_en)${dia2.ok ? '' : ': ' + JSON.stringify(dia2)}`);
     ok(err.length === 0, 'sin errores de página' + (err.length ? ': ' + err.join(' | ') : ''));
   } finally {
     limpiar();
