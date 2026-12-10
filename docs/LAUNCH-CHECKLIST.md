@@ -5647,14 +5647,16 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [x] **→ 9w-9** · **Super Admin: las llamadas de un tramo y su costo (9w-6):** `llamadasDelTramo(staff, tramo)` (quién a quién, estado, duración y
       costo; sin números) en el detalle del envío, y el costo del mes (`costoLlamadas`) en Costos. La alerta `voz_cost` y el renglón del reporte
       diario ya salen. (hecho el 5 dic en 9w-9b, pantallas, y 9w-9c, servidor; lo que quedó, en «9w-9b y 9w-9c» abajo)
-- [ ] **→ 9w-10** · **Tarifas del Super Admin: piezas que el diseño `Tarifas-Admin.dc.html` no trae (9w-9):** (1) editor de las ventanas de hora pico (hoy se muestran y se copian de la
+- [x] **→ 9w-10** · **Tarifas del Super Admin: piezas que el diseño `Tarifas-Admin.dc.html` no trae (9w-9):** (1) editor de las ventanas de hora pico (hoy se muestran y se copian de la
       versión vigente; un pico que cruza la medianoche ya se guarda partido en dos ventanas con `24:00`, sin migración, y se lee unido: falta la pantalla para crearlas);
       (2) editor del polígono de una zona y varias zonas con precio propio (hoy solo se cambia el extra de una); (3) selector de fecha y hora para programar una tarifa (hoy
       `desde` se escribe en texto). Nada se inventó: se compone cuando el diseño las traiga. Con su caso al revés en `alrevesTarifasAdmin`.
+      _hecho 10 dic (W4, Sonnet; revisado por Opus): editor de ventanas de hora pico (hasta 20; la que cruza medianoche se parte y se ve unida), zonas con extra propio (hasta 8, contorno «lat, lng» hasta 200 puntos, `st_isvalid`), «Programarla» con fecha y hora de la ciudad (`cities.timezone`, rechaza horas que no existen o se repiten en el cambio de horario). Mapa para dibujar la zona y selectores de fecha y hora: línea nueva (piezas del sistema de diseño)._
 - [ ] **→ 9w-10** · **Decisión del fundador, ciudad en «beta» y tarifas (9w-9):** la pantalla deja editar la tarifa de una ciudad `on` o `beta` (en beta ya entran sus invitados y la tarifa
       se afina antes de abrir) y no la de `soon` ni `off`. Si prefiere que solo se edite al abrir, es una línea en `nuevaTarifa` y en `tarifaParaEditar`.
-- [ ] **→ 9w-10** · **Reparto de CI de `tar9w9` y `alrevesTarifasAdmin` (9w-9):** las dos suites nuevas quedan «sin asignar» en `pruebas/reparto*.json` (el guardián solo avisa);
+- [x] **→ 9w-10** · **Reparto de CI de `tar9w9` y `alrevesTarifasAdmin` (9w-9):** las dos suites nuevas quedan «sin asignar» en `pruebas/reparto*.json` (el guardián solo avisa);
       se asignan al regenerar con `scripts/ci/repartir.mjs` desde una corrida medida (no se regeneró a mano).
+      _hecho 10 dic: tar9w9, tar9w13 y alrevesTarifasAdmin con su tiempo en `pruebas/reparto*.json`._
 - [x] **→ 9w-9** · **Auditar los 23 «return no(…) tras escribir» (revisión de Opus, 9w-9):** el guardián `sinRetornoTrasEscribir` (dentro de `tx()` ningún `return no(` después del primer insert/update;
       `tx` solo deshace con una excepción) encontró 23 funciones con ese patrón (lista en `ACEPTADOS` del guardián: `acciones-colas` decidirSop y reponerSop, `ayuda`, `comunidad-hilo`, `jobs`,
       `mensajes`, `pases`, `platos-guardados`, `puerta-equipo`, `repartidor-ofertas` aceptarOferta, `repartidor` ×2, `resenas` ×2, `reservas` ×3, `soporte-equipo` ×2, `suscripcion` ×2, `vecinos`).
@@ -5917,15 +5919,17 @@ hecha o apagada por su interruptor con la decisión del fundador._
       helpers ni salidas de error que no sean `return no(`; (3) `pruebaSinDesempate` no ve `created_at desc limit 1` (33 en pruebas/), otras
       columnas que empatan ni apps/; (4) `trianguloReparto` aún acepta `ok(x === x, …)` y un interruptor solo nombrado; (5) la línea final del
       resumen del arnés no dice «CORTADA».
-- [ ] **→ 9w-9** · **Tarifas, lo que quedó a medias (revisión de 9w-9):** «a partir de» se compara con el reloj de Node (debe ser el de la base);
+- [x] **→ 9w-9** · **Tarifas, lo que quedó a medias (revisión de 9w-9):** «a partir de» se compara con el reloj de Node (debe ser el de la base);
       la regla de «Cobrar ahora» no corre en la primera tarifa de una ciudad; con la ciudad cerrada y el mal tiempo prendido ya no se puede apagar
       hasta que venza (24 h como mucho): apagar debe poder siempre.
+      _hecho 10 dic (W4): «a partir de» con `clock_timestamp()` y el tope de 90 días con `now()` (como `delivery_rates_tope`) dentro de la transacción, sin `Date.now`; apagar el mal tiempo siempre se puede aunque la ciudad esté cerrada (prender exige ciudad abierta; si ya está apagado no escribe nada). Guardián tarifaConMotivo y su al revés. «Cobrar ahora» queda por la decisión BI._
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12a)** · **Propina retenida, lo que dejó la revisión 4 de 9w-8 (Fable, 5 dic):** los 5 minutos del barrido se miden sobre la propina,
       que «Entregado» no toca: el barrido puede coincidir con el toque y dejar una alerta `cobro-tramo:` falsa (no cobra dos veces). Medir sobre
       `l.status_at` y tratar `captured` como cobrada en `cobrarPropina`. El guardián no ve «el repartidor de la propina sacado de cualquier cobro
       del tramo» (lo paran `cobrarTramo` y la base).
-- [ ] **→ 9w-10** · **Guardián `interruptorEsperaSuAccion` (m7):** marca como malas dos formas legítimas (un argumento con `{}` y un texto con `;`);
+- [x] **→ 9w-10** · **Guardián `interruptorEsperaSuAccion` (m7):** marca como malas dos formas legítimas (un argumento con `{}` y un texto con `;`);
       arreglarlo antes de extenderlo a los interruptores del panel y del admin.
+      _hecho 10 dic (W4): el ayudante respeta comillas (`{}` y `;` dentro de un texto ya no dan falso positivo) y revisa el componente Interruptor._
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12d)** · **Revisar un papel y decidir antecedentes: la nota en la misma transacción (revisión de Opus a 9w-9b):** `revisarDocumento` y
       `decidirAntecedentes` (lib/repartidor-papeles.ts) deben recibir la nota de quien decide (3 a 300) y escribirla como `reason` en su propio `auditar`,
       dentro de su transacción; hoy la pantalla la anota en otra transacción después y, si se cae en medio, la decisión queda sin su porqué.
@@ -5944,6 +5948,7 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-10** · **Pantallas que faltan del admin del reparto (9w-9b; sin pieza de diseño, no se inventaron):** el 360° con `indep` (estado y motivo ya
       enmascarado) y el botón «Retirar la verificación» (Confianza › aprobar, con motivo); elegir el repartidor destino al reasignar; la lista de
       documentos por persona; un buscador de envíos por negocio o estado; reintentar un pago fallido.
+      _10 dic (W4): hecho «Retirar la verificación» (Confianza › Antecedentes y 360°: motivo 3–300, permiso conf:retirar, auditoría en la misma transacción, nunca sobre su persona; adm9w9b). Sigue abierta por: reintentar un pago fallido (decisión y dueño de repartidor-dinero.ts) y reasignar eligiendo el repartidor destino (repartidor-ofertas.ts)._
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12d)** · **Permiso de «retirar la verificación» (9w-9c):** hoy usa `conf:aprobar` (lo pidió el encargo); en los roles ya existe `conf:retirar`.
       Decidir cuál y dejar uno.
 - [x] **→ 9w-12 (hecho 5 dic: --rebalancear, las 12 partes a 588–589 s)** · **El reparto de la punta a punta (5 dic):** con adm9w9b la parte más larga queda 14 % sobre la media (688 s contra 602 s); pasado el
@@ -6059,11 +6064,12 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
       reconoce el nombre de la función escrito literal en el guardián; los que lo arman (`ultimaFn(\`${tb}_antes\`)`, p. ej. `libroRepartidorSoloInsercion`)
       quedan fuera, y otros guardianes pueden seguir leyendo una migración a mano con `readFileSync(MIG + "/NNNN…")` donde la función ya se redefinió. Dar al
       guardián los nombres armados con plantilla (expandir las listas de `for`) y un guardián para `readFileSync` de una migración con una función redefinida.
-- [ ] **→ 9w-10** · **Interruptores con el mismo patrón en el panel y el admin (9w-8, A4 y B2):** el de las fuentes de la app del Repartidor tiene su
+- [x] **→ 9w-10** · **Interruptores con el mismo patrón en el panel y el admin (9w-8, A4 y B2):** el de las fuentes de la app del Repartidor tiene su
       pendiente por interruptor y se ve ocupado mientras su acción corre (`tgBusy` del bloque `rows` de `packages/ui`: `aria-busy`, media opacidad y no
       llama a `onTg`; guardián `interruptorEsperaSuAccion`, solo `apps/web/app/repartidor`). Decenas de `onTg: () => run(… !x.on …)` del panel del negocio y
       del Super Admin mandan lo contrario de las props sin esperar: dos toques rápidos pueden dejarlos al revés. No se revisaron (fuera de este encargo); si
       el patrón es real allí, darles su pendiente y `tgBusy` y extender el guardián a esas carpetas.
+      _hecho 10 dic (W4): componente Interruptor de `packages/ui` con candado propio (espera la acción si devuelve promesa; se suelta 1,5 s después o con el valor nuevo; tope de 15 s), `aria-busy`; cubre todos los interruptores del panel y del admin. Guardián interruptorEsperaSuAccion con sus al revés._
 - [x] **→ 9w-8** · **INESTABLE `dlv9w7` «prenderla otra vez la deja recibir» (arreglada en 9w-8):** era un fallo real de la pantalla (dos toques mandaban el
       mismo valor sobre props viejas). Arreglo en la pantalla (`fuenteOpt` + un pendiente por interruptor que se ve ocupado; segunda revisión, B2: el
       pendiente de toda la pantalla podía ignorar en silencio un toque con el interruptor libre a la vista) y en la prueba (cuenta las peticiones de la acción
@@ -6282,7 +6288,13 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
 - [x] **→ 9w-12 (hecho 6 dic, 9w-12p2)** · **din9w12n1 atrasa el pago 26 h sin atrasar su created_at (9w-12o2):** y la hora de Stripe queda null en esa prueba.
 - [x] **→ 9w-12** · **Índice `money_alerts_del_repartidor` de 0300 sin uso (9w-12n2):** borrarlo en una migración posterior. _hecho 10 dic (E7): 0336 lo quita; el índice _12n2 de 0303 cubre la consulta._
 - [ ] **→ 9w-12** · **`payout_failed` sobre `driver_payouts:<id>` no entra en el filtro «repartidor» (9w-12n2):** lo decide el producto.
-- [ ] **→ 9w-12** · **Las llamadas de pedidos de comida o mercado no salen en el Super Admin (9w-12p1):** no hay ficha de pedido; hoy solo están en `masked_calls` por `order_id` y en el costo del mes (regla 8: falta el espejo).
+- [x] **→ 9w-12** · **Las llamadas de pedidos de comida o mercado no salen en el Super Admin (9w-12p1):** no hay ficha de pedido; hoy solo están en `masked_calls` por `order_id` y en el costo del mes (regla 8: falta el espejo).
+      _hecho 10 dic (W4): Transacciones › «Ver llamadas» en pedidos de comida y mercado (papel, cuándo, estado, duración, costo; nunca números, huellas ni PIN; permiso tx:ver y ciudades del rol). Guardián llamadasDePedidoEnElAdmin (sin caller_user ni call_ref, con el filtro de ciudades) y sus al revés. Falta su prueba servida: línea nueva._
+- [ ] **→ 9w-12** · **«Ver llamadas» sin prueba servida (W4, 10 dic):** falta el e2e que pulse «Ver llamadas» en la fila de Transacciones y la prueba de `conLlamadas`/`llamadasDePedido` contra la base (ciudades del rol, sin permiso, sin números); y el flujo real de un pedido de mercado con llamada por la interfaz (hoy `lla9w12p1` usa un pedido mínimo insertado).
+- [ ] **→ 9w-10** · **Piezas del sistema de diseño para Tarifas (W4, 10 dic):** mapa para dibujar el contorno de una zona, selector de hora y selector de fecha y hora (hoy campos de texto). Pedir a diseño.
+- [ ] **→ 9w-10** · **App del Repartidor, lo que quedó de la revisión 3 de 9w-8 (W4, 10 dic):** m5 (un refresco viejo con versión de turno en Repartidor.tsx) y m6 (dlv9w7 filtrar por el id de next-action) siguen sin hacer.
+- [ ] **→ 9t** · **Guardián `cancelarDevuelveMismoCamino` con un hueco (revisión de W2, 10 dic):** deja pasar un segundo `insert into leg_charge_refunds` en otra función de `repartidor-dinero.ts` mientras `intencionDevolucionTramo` tenga el suyo; hoy lo cubre `cancelarEnvioNegocioDevuelve` (una sola sentencia en el archivo). Endurecerlo con su al revés.
+- [ ] **→ 9b** · **CI: el espejo de Ubuntu sin `age` (10 dic):** _hecho 10 dic: `scripts/ci/instalar-age.sh` (apt o la versión oficial v1.2.1 fijada por huella)._ Revisar la huella al subir de versión.
 - [x] **→ 9w-12** · **Devolución de tramo grande sin tope con segunda firma (9w-12p2):** «Cancelar y devolver $X» no tiene un monto a partir del cual pida una segunda persona del equipo. — **✓ 9w-12r (7 dic):** migración 0310, guardián `devolucionGrandeSegundaFirma`, e2e `din9w12r1`, al revés `alreves9w12r1`.
 - [x] **→ 9w-12** · **Con «varias» en Stripe y una ya hecha, la reversión o devolución del dinero del repartidor queda retenida sin salida (9w-12p2):** falta «Elegir cuál vale» para ese dinero. — **✓ 9w-12r (7 dic):** «Elegir cuál vale» para ese dinero (migración 0310, `din9w12r1`, `alreves9w12r1`).
 - [x] **→ 9w-12** · **`rep9w12j4` «cobros con cursor: lee driver_payouts_instante_dia» cayó una vez (9w-12p2):** el plan eligió otro camino; sola pasa. Posible inestable (en la integración pasó 80 ✓). — **✓ 9w-12r (7 dic):** estabilizada: siembra 30000 cobros y ANALYZE antes del EXPLAIN (`rep9w12j4`, `alreves9w12r2`).

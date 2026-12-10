@@ -7416,3 +7416,10 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - Una disputa de más de 30 días o sin intento de pago nunca da esta alerta (decisión para no alertar por historia vieja; se ve en la conciliación).
 - La devolución de la cola de Soporte que Stripe da por fallida solo se resta si antes se sumó. Un plan cancelado ya no manda sus avisos pendientes.
 - Hecho por Opus; revisado dos veces por Sonnet (sin bloqueos tras los arreglos).
+
+## Tarifas y administración del reparto (10 dic, W4)
+- **Qué mirar (teléfono y escritorio):** Super Admin › Reparto › Tarifas: editor de «Horas pico» y de «Zonas» (el contorno se escribe como puntos «lat, lng» hasta que exista la pieza de mapa), «Programarla» con fecha y hora de la ciudad, y apagar el mal tiempo con la ciudad cerrada. Transacciones › un pedido de comida o mercado › «Ver llamadas». Confianza › Antecedentes › «Retirar la verificación» (pide motivo).
+- Probar a mano que ningún interruptor del panel ni del admin pierde un toque normal: ahora cada uno espera su respuesta antes de aceptar otro toque (máximo 15 s).
+- Fechas en el cambio de horario: una hora que no existe (2:30 de la mañana en marzo) o que se repite (1:30 en noviembre) se rechaza con su mensaje.
+- El guardián que impide que un miembro del equipo actúe sobre su propio negocio ahora también vigila «Retirar la verificación» y «Ver llamadas».
+- Hecho por Sonnet; revisado por Opus (sin bloqueos; 10 arreglos aplicados).
