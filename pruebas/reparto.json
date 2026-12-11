@@ -101,7 +101,8 @@
    "qa2-panel-sin-red",
    "mdo9w12cod",
    "qa6-dinero-estricto",
-   "dlv9dd3"
+   "dlv9dd3",
+   "pan-hoy"
   ],
   [
    "em4e",
@@ -780,6 +781,7 @@
   "qa6-dinero-estricto": 3,
   "din9dd2": 15,
   "dlv9dd3": 5,
-  "ped9dd7": 130
+  "ped9dd7": 130,
+  "pan-hoy": 48
  }
 }

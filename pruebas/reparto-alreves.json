@@ -303,6 +303,7 @@
   "alrevesDriveDinero": 40,
   "alrevesDriveWebhook": 44,
   "alrevesDriveIdem": 3,
-  "alrevesDriveConsentimiento": 6
+  "alrevesDriveConsentimiento": 6,
+  "alrevesHoyPermiso": 4
  }
 }
