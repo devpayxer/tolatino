@@ -396,6 +396,11 @@ export type DevuelveNegocio = { readonly devuelveNegocio: string; readonly id: s
 export async function intencionDevolucionTramo(c: PoolClient, s: Staff | DevuelveNegocio, cobro: string, centavos: number | "resto", m: string, idem: string): Promise<{ id: string; pi: string; estado: string; ciudad: string; monto: number } | No | null> {
   if ("devuelveNegocio" in s) { if (centavos !== "resto") return no("Lo que se devuelve lo decide el servidor.", "The server decides what is refunded."); }
   else if (!s.puede("tx", "aprobar")) return no("No tienes permiso para devolver dinero.", "You do not have permission to refund money.");
+  // 11 dic (l3fix) · El cobro se toma PRIMERO, en su propia sentencia. Con «for update of c» en la misma consulta que suma lo devuelto, quien esperaba el
+  // candado (otra devolución a la vez) recibía la fila nueva del cobro pero la suma con la foto de ANTES de esperar (read committed): un «resto» viejo que
+  // la base rechaza (más de lo cobrado) y «Cancelar y devolver» contestaba «Lo cobrado cambió» en vez de cancelar sin nada que devolver. Ya con el candado,
+  // la consulta de abajo empieza con foto nueva y ve lo que la otra confirmó.
+  await c.query(`select 1 from leg_charges where id = $1::bigint for update`, [cobro]);
   const t = (await c.query<{ ciudad: string; pide: string | null; usuario: string | null; cobra: string | null; negocio: string | null; estado: string; resto: number; servicio: string | null; paso: string | null; clase: string; tramo: string | null }>(
     `select c.city_id as ciudad, sh.requested_by::text as pide, dr.user_id::text as usuario, c.driver_user::text as cobra, sh.business_id as negocio, c.status as estado,
             c.amount_cents - coalesce((select sum(r.amount_cents) from leg_charge_refunds r where r.charge_id = c.id and r.status not in ('failed', 'rejected')), 0)::int as resto,
