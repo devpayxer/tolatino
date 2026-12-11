@@ -26,6 +26,7 @@ function traducir(e: unknown): { ok: false; msg: Bi; lleno?: boolean } | null {
   if (/^evt_rsvp_cerrado/.test(m)) return no("El RSVP de esta fecha ya cerró.", "RSVP for this date is closed.");
   const p = /^evt_rsvp_personas: hasta (\d+)/.exec(m);
   if (p) return no(`Hasta ${p[1]} personas por RSVP.`, `Up to ${p[1]} people per RSVP.`);
+  if (/^evt_fecha_no_existe/.test(m)) return no("Esa fecha no existe.", "That date does not exist.");
   if (/^evt_no_rsvp/.test(m)) return no("Este evento no recibe RSVP.", "This event does not take RSVPs.");
   if (/rsvps_vivo/.test(m)) return no("Ya tienes un RSVP para esta fecha.", "You already RSVP’d for this date.");
   return null;
@@ -59,7 +60,11 @@ export async function rsvp(userId: string, fechaId: string, personas: number): P
     r = await tx(async (c) => {
       const ya = (await c.query<{ id: string; party: number }>(`select id::text, party from rsvps where user_id = $1 and event_date_id = $2::bigint and status = 'going' for update`, [userId, fechaId])).rows[0];
       if (ya) { if (ya.party !== party) await c.query(`update rsvps set party = $2 where id = $1::bigint`, [ya.id, party]); }
-      else await c.query(`insert into rsvps (event_date_id, event_id, city_id, user_id, party, hold_until) select $1::bigint, d.event_id, d.city_id, $2, $3, now() from event_dates d where d.id = $1::bigint`, [fechaId, userId, party]);
+      else {
+        const ins = await c.query(`insert into rsvps (event_date_id, event_id, city_id, user_id, party, hold_until) select $1::bigint, d.event_id, d.city_id, $2, $3, now() from event_dates d where d.id = $1::bigint`, [fechaId, userId, party]);
+        // QA3 · Una fecha que no existe no inserta nada: antes contestaba «ok» sin guardar ningún RSVP.
+        if (!ins.rowCount) throw new Error("evt_fecha_no_existe");
+      }
       const q = (await c.query<{ quedan: number | null }>(`select case when e.rsvp_capacity > 0 then greatest(0, e.rsvp_capacity - d.rsvp_n) end as quedan from event_dates d join events e on e.id = d.event_id where d.id = $1::bigint`, [fechaId])).rows[0];
       return { party, quedan: q?.quedan ?? null, nuevo: !ya };
     });

@@ -52,6 +52,8 @@ export function Orden({ o, es, cambio = null }: { o: OrdenVista; es: boolean; ca
   const [hoja, setHoja] = useState<"tr" | "ayuda" | "cx" | "nombre" | null>(null), { toast, el } = useToast();
   const listo = (m: string) => { setHoja(null); toast(m); router.refresh(); };
   const cancelada = o.estado === "cancelled", ev = o.evento;
+  // QA3 · Un evento cancelado por el organizador: la orden no dice «¡Listo, vas!» ni lleva a la puerta (el dinero vuelve solo; lo dice el aviso de abajo).
+  const cx = !!cambio?.cancelada;
   // 8e · En la app: con los boletos a la vista, el brillo al máximo (se devuelve al salir).
   useBrilloQr(!cancelada && !ev.pasado);
   const cuando = ev.rango ? ev.rango.toUpperCase() : `${diaCorto(ev.dia, es).toUpperCase()} · ${hora(ev.h0)}`;
@@ -86,7 +88,7 @@ export function Orden({ o, es, cambio = null }: { o: OrdenVista; es: boolean; ca
   const cab = (d: boolean) => (
     <div data-screen-label="Orden · estado" className={d ? "" : "px-4 pt-4"}>
       <div className="font-mono text-[10.5px] font-bold tracking-[0.16em] text-ink/60">{`${E2("ORDEN", "ORDER")} ${o.numero}`}</div>
-      <h1 className="m-0 mt-1.5 font-display font-extrabold leading-[1.05] tracking-[-0.045em]" style={{ fontSize: d ? 32 : 26 }}>{cancelada ? E2("No se completó", "Not completed") : E2("¡Listo, vas!", "You are going!")}</h1>
+      <h1 className="m-0 mt-1.5 font-display font-extrabold leading-[1.05] tracking-[-0.045em]" style={{ fontSize: d ? 32 : 26 }}>{cancelada ? E2("No se completó", "Not completed") : cx ? E2("Evento cancelado", "Event cancelled") : E2("¡Listo, vas!", "You are going!")}</h1>
       <div className="mt-2 text-[13.5px] font-semibold text-ink/70">{`${ev.title} · ${cuando} · ${ev.venue}`}</div>
       {(devuelto > 0 || fallidas > 0) && <div role="status" data-screen-label="Orden · devolución" className="mt-3 rounded-[14px] bg-signal/[.14] px-3.5 py-3 text-[12.5px] font-semibold leading-[1.5] text-open-text">
         {(() => { const de = (k: string) => vivas.filter((d) => d.por === k).reduce((x, d) => x + d.monto, 0), cx = de("buyer"), bz = de("business"), ec = de("event_cancelled"), em = de("event_moved"), ot = devuelto - cx - bz - ec - em;
@@ -118,7 +120,7 @@ export function Orden({ o, es, cambio = null }: { o: OrdenVista; es: boolean; ca
   const boletos = (d: boolean) => (cancelada ? null : (
     <div data-screen-label="Orden · boletos">
       <div className={`flex items-baseline justify-between gap-2 ${d ? "" : "px-4"}`}>
-        <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{ev.pasado ? E2("TUS BOLETOS", "YOUR TICKETS") : E2("MUÉSTRALO EN LA PUERTA · SUBE EL BRILLO", "SHOW IT AT THE DOOR · TURN UP THE BRIGHTNESS")}</span>
+        <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{ev.pasado || cx ? E2("TUS BOLETOS", "YOUR TICKETS") : E2("MUÉSTRALO EN LA PUERTA · SUBE EL BRILLO", "SHOW IT AT THE DOOR · TURN UP THE BRIGHTNESS")}</span>
         <span className="font-mono text-[10px] font-bold tracking-[0.1em] text-ink/60">{`${vivos}/${o.boletos.filter((b) => !b.envio).length}`}</span>
       </div>
       <div className={d ? "mt-3 grid grid-cols-2 gap-4" : "hs mt-3 flex gap-3 overflow-x-auto px-4 pb-1"}>
@@ -144,8 +146,8 @@ export function Orden({ o, es, cambio = null }: { o: OrdenVista; es: boolean; ca
     <div className="flex flex-wrap gap-2">
       {!cancelada && !ev.pasado && V.transferir && libres.length > 0 && <Button variant="secondary" icon="share" onClick={() => setHoja("tr")}>{E2("Transferir boletos", "Transfer tickets")}</Button>}
       {!cancelada && <Button variant="secondary" icon="help" onClick={() => setHoja("ayuda")}>{E2("Ayuda con esta orden", "Help with this order")}</Button>}
-      <Button variant="secondary" onClick={calendario}>{E2("Calendario", "Calendar")}</Button>
-      {llegar && <Button variant="secondary" onClick={() => abrirComoLlegar(llegar)}>{E2("Cómo llegar", "Directions")}</Button>}
+      {!cx && <Button variant="secondary" onClick={calendario}>{E2("Calendario", "Calendar")}</Button>}
+      {llegar && !cx && <Button variant="secondary" onClick={() => abrirComoLlegar(llegar)}>{E2("Cómo llegar", "Directions")}</Button>}
       <Button variant="secondary" onClick={() => setRecibo(!recibo)}>{E2("Recibo", "Receipt")}</Button>
     </div>
   );
@@ -175,14 +177,14 @@ export function Orden({ o, es, cambio = null }: { o: OrdenVista; es: boolean; ca
     <div data-pantalla="APP-EVT-ORDEN" className="min-h-[100dvh] bg-paper">
       <div data-screen-label="APP-EVT-ORDEN · móvil" className="flex flex-col gap-4 pb-10 lg:hidden">
         {cab(false)}{boletos(false)}
-        <div className="flex flex-col gap-3 px-4">{!cancelada && <OrderTracker steps={pasos} />}{acciones}{plazos}{recibo && reciboB}
+        <div className="flex flex-col gap-3 px-4">{!cancelada && !cx && <OrderTracker steps={pasos} />}{acciones}{plazos}{recibo && reciboB}
           <button type="button" onClick={() => router.push("/cuenta/boletos")} className="inline-flex min-h-11 items-center self-start text-[13px] font-bold text-action">{E2("Mis boletos", "My tickets")}</button></div>
       </div>
       <div data-screen-label="APP-EVT-ORDEN · desktop" className="mx-auto hidden max-w-[1180px] px-[30px] pb-[60px] pt-[22px] lg:block">
         <button type="button" onClick={() => router.push("/cuenta/boletos")} className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-action"><Icon name="chevronLeft" size={16} strokeWidth={2} />{E2("Mis boletos", "My tickets")}</button>
         <div className="mt-3.5 grid grid-cols-[minmax(0,1fr)_400px] items-start gap-x-12">
           <div className="flex min-w-0 flex-col gap-5">{cab(true)}{boletos(true)}</div>
-          <aside className={`sticky top-[96px] flex flex-col gap-3 p-4 ${caja}`}>{!cancelada && <OrderTracker steps={pasos} />}{acciones}{plazos}{reciboB}</aside>
+          <aside className={`sticky top-[96px] flex flex-col gap-3 p-4 ${caja}`}>{!cancelada && !cx && <OrderTracker steps={pasos} />}{acciones}{plazos}{reciboB}</aside>
         </div>
       </div>
       {hoja === "tr" && <HojaTransferir es={es} boletos={libres.map((b) => ({ code: b.code, tipo: b.tipo }))} horas={V.horasTransferir} hasta={V.transferirHasta} tz={ev.tz} onClose={() => setHoja(null)} onDone={listo} />}

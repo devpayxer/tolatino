@@ -12,7 +12,8 @@ export const metadata: Metadata = { title: "Boletos · To'Latino", robots: { ind
    cuenta; continuar sí (vuelve aquí con lo elegido). Lo que se vende y cuánto queda lo dice el servidor. */
 export default async function Page({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ fecha?: string; t?: string; m?: string; a?: string }> }) {
   const [{ slug }, sp, lang, u] = await Promise.all([params, searchParams, idioma(), yo()]);
-  if (!sp.fecha || !/^\d{1,18}$/.test(sp.fecha)) notFound();
+  // QA3 · Sin fecha (un enlace viejo o escrito a mano) vuelve a la ficha, que elige la próxima; antes era un 404.
+  if (!sp.fecha || !/^\d{1,18}$/.test(sp.fecha)) redirect(`/eventos/${slug}`);
   const p = await pantallaBoletos(sp.fecha, u?.id ?? null, lang === "es");
   if (!p || p.evento.slug !== slug) notFound();
   if (p.estado !== "abierta") redirect(`/eventos/${slug}?fecha=${sp.fecha}`);

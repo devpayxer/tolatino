@@ -356,7 +356,7 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
 
   out.push({ type: "head", eye: e0 ? bi(F.label, es).toUpperCase() : E2("EVENTO NUEVO", "NEW EVENT"), t: e0 ? E2("Editar evento", "Edit event") : E2("Crear evento", "Create event"), s: E2("Solo ves lo que sirve para este tipo de evento.", "You only see what fits this kind of event."),
     onBack: () => (e0 ? c.det(`evt:${e0.id}`) : c.closeDet()) });
-  if (vivo && !X.org.verificado) out.push({ type: "note", tone: "ink", icon: "shield", t: E2("Está publicado. Si cambias el día, la hora, las puertas, el lugar, la edad, la entrada o cómo se repite, To’Latino revisa el cambio y mientras sigue en vivo la versión de ahora. Lo demás se aplica al guardar. Un cambio de hora de la serie no mueve las fechas que ya tienen gente: esas se cambian una por una, con aviso.", "It is live. If you change the day, time, doors, place, age, entry or how it repeats, To’Latino reviews the change and meanwhile the current version stays live. Everything else applies on save. A series time change does not move dates that already have people: those change one by one, with notice.") });
+  if (vivo && !X.org.verificado) out.push({ type: "note", tone: "ink", icon: "shield", t: E2("Está publicado. Si cambias el día, la hora, las puertas, el lugar, la edad, la entrada, los boletos, las mesas, los extras o cómo se repite, To’Latino revisa el cambio y mientras sigue en vivo la versión de ahora. Lo demás se aplica al guardar. Un cambio de hora de la serie no mueve las fechas que ya tienen gente: esas se cambian una por una, con aviso.", "It is live. If you change the day, time, doors, place, age, entry, tickets, tables, extras or how it repeats, To’Latino reviews the change and meanwhile the current version stays live. Everything else applies on save. A series time change does not move dates that already have people: those change one by one, with notice.") });
   if (e0?.st === "changes" && e0.nota) out.push({ type: "note", tone: "warn", icon: "edit", t: E2(`To’Latino pide: ${e0.nota}`, `To’Latino asks: ${e0.nota}`) });
   if (e0?.pending === "changes" && e0.pendingNota) out.push({ type: "note", tone: "warn", icon: "edit", t: E2(`To’Latino pide sobre tu cambio: ${e0.pendingNota}`, `To’Latino asks about your change: ${e0.pendingNota}`) });
   if (Fs.length > 1 && !vivo) out.push({ type: "chips", k: E2("QUÉ TIPO DE EVENTO", "WHAT KIND OF EVENT"), items: Fs.map((f) => ({ l: bi(f.label, es), v: d.fmt === f.key ? "selected" : "filter", onClick: () => {
@@ -432,7 +432,7 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
       { type: "group", k: `${bi(F.f.tk1, es).toUpperCase()} ${i + 1}`, link: d.boletos.length > 1 ? E2("Quitar", "Remove") : undefined, onLink: () => delA("boletos", i) },
       txt(E2("NOMBRE", "NAME"), t.n.es, (v) => upA("boletos", i, { n: { ...t.n, es: v } }), LIM.boletoN, { ph: `${E2("Ej. ", "e.g. ")}${bi(F.f.tk0, es)}` }),
       txt(E2("QUÉ INCLUYE · OPCIONAL", "WHAT IT INCLUDES · OPTIONAL"), t.s.es, (v) => upA("boletos", i, { s: { ...t.s, es: v } }), LIM.boletoS, { ph: F.dark ? E2("Ej. Antes de las 11 PM", "e.g. Before 11 PM") : E2("Ej. Incluye almuerzo", "e.g. Lunch included") }),
-      txt(E2("PRECIO · CARGOS INCLUIDOS", "PRICE · FEES INCLUDED"), usd(t.p), (v) => upA("boletos", i, { p: centavos(v) }), 7, { pre: "$", im: "decimal", help: E2("Lo que paga el cliente: el precio que ve es el que paga.", "What the client pays: the price they see is what they pay.") }),
+      txt(E2("PRECIO · CARGOS INCLUIDOS", "PRICE · FEES INCLUDED"), usd(t.p), (v) => upA("boletos", i, { p: Math.min(50000, centavos(v)) }), 7, { pre: "$", im: "decimal", help: E2("Lo que paga el cliente: el precio que ve es el que paga. Hasta $500 por boleto.", "What the client pays: the price they see is what they pay. Up to $500 per ticket.") }),
       txt(E2("CUÁNTOS", "HOW MANY"), String(t.cap), (v) => upA("boletos", i, { cap: N(v, 5000) }), 4, { im: "numeric" }),
       valePara(c, Fm, i, (X.ventas?.tipos.find((z) => e0 && z.n === t.n.es)?.vendidos ?? 0) > 0)));
     { const pp = d.maxP, cus = pp > 0 && ![2, 4, 6].includes(pp);
@@ -451,8 +451,8 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
         { type: "group", k: `${E2("MESA ", "TABLE ")}${i + 1}`, link: E2("Quitar", "Remove"), onLink: () => delA("mesas", i) },
         txt(E2("ZONA", "AREA"), m.z.es, (v) => upA("mesas", i, { z: { ...m.z, es: v } }), LIM.mesaZ, { ph: E2("Ej. Mesa VIP · Balcón", "e.g. VIP table · Balcony") }),
         { type: "step", t: E2("Personas", "People"), s: E2("Incluye sus entradas.", "Includes their entry."), v: String(m.seats), onM: () => upA("mesas", i, { seats: Math.max(2, m.seats - 1) }), onP: () => upA("mesas", i, { seats: Math.min(20, m.seats + 1) }) },
-        txt(E2("CONSUMO MÍNIMO", "MINIMUM SPEND"), usd(m.min), (v) => { const x = centavos(v); upA("mesas", i, { min: x, dep: Math.min(m.dep, x) }); }, 7, { pre: "$", im: "decimal" }),
-        txt(E2("DEPÓSITO AL RESERVAR", "DEPOSIT TO BOOK"), usd(m.dep), (v) => upA("mesas", i, { dep: Math.min(centavos(v), m.min) }), 7, { pre: "$", im: "decimal", help: E2("Se descuenta del consumo esa noche.", "Deducted from the spend that night.") }),
+        txt(E2("CONSUMO MÍNIMO", "MINIMUM SPEND"), usd(m.min), (v) => { const x = Math.min(300000, centavos(v)); upA("mesas", i, { min: x, dep: Math.min(m.dep, x) }); }, 7, { pre: "$", im: "decimal" }),
+        txt(E2("DEPÓSITO AL RESERVAR", "DEPOSIT TO BOOK"), usd(m.dep), (v) => upA("mesas", i, { dep: Math.min(centavos(v), m.min, 300000) }), 7, { pre: "$", im: "decimal", help: E2("Se descuenta del consumo esa noche.", "Deducted from the spend that night.") }),
         { type: "step", t: E2("Cuántas", "How many"), v: String(m.cap), onM: () => upA("mesas", i, { cap: Math.max(1, m.cap - 1) }), onP: () => upA("mesas", i, { cap: Math.min(60, m.cap + 1) }) }));
     }
     if (F.f.adds) {
@@ -462,7 +462,7 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
         { type: "group", k: `EXTRA ${i + 1}`, link: E2("Quitar", "Remove"), onLink: () => delA("extras", i) },
         txt(E2("NOMBRE", "NAME"), a.n.es, (v) => upA("extras", i, { n: { ...a.n, es: v } }), LIM.extraN, { ph: F.f.mesas ? E2("Ej. Detalle de cumpleaños", "e.g. Birthday setup") : d.fmt === "clase" ? E2("Ej. Materiales", "e.g. Materials") : E2("Ej. Delantal", "e.g. Apron") }),
         { type: "chips", k: E2("QUÉ ES", "WHAT IT IS"), items: EXTRA_KINDS.map((k) => ({ l: bi(EXTRA_KIND_L[k], es), v: a.kind === k ? "selected" : "filter", onClick: () => upA("extras", i, { kind: k }) })) },
-        txt(E2("PRECIO", "PRICE"), usd(a.p), (v) => upA("extras", i, { p: centavos(v) }), 7, { pre: "$", im: "decimal" }));
+        txt(E2("PRECIO", "PRICE"), usd(a.p), (v) => upA("extras", i, { p: Math.min(100000, centavos(v)) }), 7, { pre: "$", im: "decimal" }));
         if (esAlcohol(a)) out.push({ type: "note", tone: "danger", icon: "ban", t: E2("Este extra no se puede guardar: To’Latino no vende alcohol, botellas ni hookah.", "This extra cannot be saved: To’Latino does not sell alcohol, bottles or hookah.") });
         if (F.f.mesas) out.push(tog("drink", E2("Solo con mesa", "Table only"), E2("Se pide junto a una mesa.", "Ordered together with a table."), a.mesa, () => upA("extras", i, { mesa: !a.mesa }))); });
     }

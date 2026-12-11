@@ -16,6 +16,8 @@ import type { Ctx } from "./Panel";
 
 // 25 nov · Cada texto va como E2("…", "…") dentro de la lista (la recibe de la pantalla): así el extractor del CMS lo ve y se edita en Super Admin › Cadenas.
 // Con E2 de la pantalla da el texto del idioma; con `par` da los dos (para buscar el inglés del que quedó guardado en español).
+/* QA3 · «1 persona» / «N personas» (antes decía «a las 1 personas» y «Avisamos a 1 personas»). */
+const pn = (n: number, es: boolean) => (es ? (n === 1 ? "1 persona" : `${n} personas`) : n === 1 ? "1 person" : `${n} people`);
 const par = (a: string, b: string): [string, string] => [a, b];
 const MOTIVOS = <T,>(E2: (a: string, b: string) => T): [string, T][] => [["clima", E2("Mal tiempo", "Bad weather")], ["artista", E2("El artista no puede venir", "The artist cannot come")], ["local", E2("Problema en el local", "Problem at the venue")], ["planes", E2("Cambio de planes", "Change of plans")]];
 const IDEAS = <T,>(E2: (a: string, b: string) => T): T[] => [E2("Abrimos puertas 30 min antes.", "Doors open 30 min early."), E2("Estacionamiento gratis detrás del local.", "Free parking behind the venue."), E2("Esta noche hay artista invitado.", "Special guest tonight.")];
@@ -80,12 +82,12 @@ export function cambiosBloques(c: Ctx, e: EvtPanel, v: BorradorEvt): (Bloque | n
   const op = ui.evMsg === e.id, T0 = String(ui.evMsgT ?? ""), quedan = Math.max(0, K.avisoMax - K.avisos.length);
   out.push({ type: "rows", k: E2(`AVISOS A LOS QUE VAN · ${K.avisos.length} DE ${K.avisoMax}`, `NOTICES TO ATTENDEES · ${K.avisos.length} OF ${K.avisoMax}`), link: quedan ? (op ? E2("Cerrar", "Close") : E2("Escribir aviso", "Write a notice")) : undefined,
     onLink: () => c.setUi({ evMsg: op ? null : e.id, evMsgT: "" }),
-    items: K.avisos.length ? K.avisos.map((m, i) => ({ key: `av${i}`, icon: "bell", t: m.t, s: E2(`A ${m.n} personas · ${cuando(c, m.at)}`, `To ${m.n} people · ${cuando(c, m.at)}`), compact: true, chev: false }))
+    items: K.avisos.length ? K.avisos.map((m, i) => ({ key: `av${i}`, icon: "bell", t: m.t, s: E2(`A ${pn(m.n, true)} · ${cuando(c, m.at)}`, `To ${pn(m.n, false)} · ${cuando(c, m.at)}`), compact: true, chev: false }))
       : [{ key: "av", icon: "bell", t: E2("Sin avisos", "No notices"), s: E2("Cambio de hora, artista invitado, estacionamiento: les llega en la app y sale primero en «Antes de ir».", "Time change, guest artist, parking: they get it in the app and it shows first in “Before you go”."), compact: true, chev: false }] });
   if (op) out.push({ type: "chips", k: E2("IDEAS", "IDEAS"), items: IDEAS(E2).map((t) => ({ l: t, v: T0 === t ? "selected" : "filter", onClick: () => c.setUi({ evMsgT: t }) })) },
     { type: "field", k: E2("EL AVISO", "THE NOTICE"), area: true, rows: 3, val: T0, ph: E2("En pocas palabras.", "Keep it short."), count: `${T0.length}/160`, onChange: (x) => c.setUi({ evMsgT: x.slice(0, 160) }) },
-    { type: "acts", items: [{ l: K.van ? E2(`Enviar a ${K.van} personas`, `Send to ${K.van} people`) : E2("Aún no va nadie", "Nobody is going yet"), v: "primary", icon: "bubble", off: c.pending || T0.trim().length < 5 || !K.van,
-      onClick: () => c.run(() => evtAvisar(c.d.id, e.id, T0), (r) => E2(`Aviso enviado a ${r?.n ?? 0} personas en la app. También sale en la página del evento.`, `Notice sent to ${r?.n ?? 0} people in the app. It also shows on the event page.`), () => c.setUi({ evMsg: null, evMsgT: "" })) }] });
+    { type: "acts", items: [{ l: K.van ? E2(`Enviar a ${pn(K.van, true)}`, `Send to ${pn(K.van, false)}`) : E2("Aún no va nadie", "Nobody is going yet"), v: "primary", icon: "bubble", off: c.pending || T0.trim().length < 5 || !K.van,
+      onClick: () => c.run(() => evtAvisar(c.d.id, e.id, T0), (r) => E2(`Aviso enviado a ${pn(r?.n ?? 0, true)} en la app. También sale en la página del evento.`, `Notice sent to ${pn(r?.n ?? 0, false)} in the app. It also shows on the event page.`), () => c.setUi({ evMsg: null, evMsgT: "" })) }] });
 
   // VENTA (solo con boletos): pausar / reanudar.
   if (tix) out.push({ type: "rows", k: E2("VENTA", "SALES"), items: [{ key: "venta", icon: "ticket", t: e.st === "paused" ? E2("Venta pausada", "Sales paused") : E2("Vendiendo", "Selling"),
@@ -99,9 +101,9 @@ export function cambiosBloques(c: Ctx, e: EvtPanel, v: BorradorEvt): (Bloque | n
     const igual = d.dia === proxima.dia && d.h0 === proxima.h0 && d.h1 === proxima.h1;
     out.push({ type: "group", k: E2("CAMBIAR FECHA U HORA", "CHANGE DATE OR TIME") }, calendario(c, Fm, e),
       step(E2("Empieza", "Starts"), d.h0, (x) => Fm.set({ h0: x, h1: Math.max(x + 30, Math.min(x + 720, d.h1 + (x - d.h0))) }), 360, 1410), step(E2("Termina", "Ends"), d.h1, (x) => Fm.set({ h1: x }), d.h0 + 30, d.h0 + 720),
-      { type: "note", tone: "warn", icon: "calendar", t: E2(`Antes: ${diaCorto(proxima.dia, true)} · ${hora(proxima.h0)}. Les avisamos a las ${proxima.personas} personas que van${tix ? "; quien compró puede quedarse con la nueva fecha o pedir la devolución total hasta que empiece" : ""}.`,
-        `Was: ${diaCorto(proxima.dia, false)} · ${hora(proxima.h0)}. We notify the ${proxima.personas} people going${tix ? "; buyers can keep the new date or ask for a full refund until it starts" : ""}.`) },
-      { type: "acts", items: [{ l: E2("Cambiar la fecha", "Change the date"), v: "primary", icon: "check", off: c.pending || igual, onClick: () => c.run(() => evtMover(c.d.id, proxima.id, { dia: d.dia, h0: d.h0, h1: d.h1 }), (r) => E2(`Listo. Avisamos a ${r?.avisados ?? 0} personas.`, `Done. We notified ${r?.avisados ?? 0} people.`), () => c.setUi({ evMv: null })) },
+      { type: "note", tone: "warn", icon: "calendar", t: E2(`Antes: ${diaCorto(proxima.dia, true)} · ${hora(proxima.h0)}. ${proxima.personas === 1 ? "Le avisamos a la persona que va" : `Les avisamos a las ${proxima.personas} personas que van`}${tix ? "; quien compró puede quedarse con la nueva fecha o pedir la devolución total hasta que empiece" : ""}.`,
+        `Was: ${diaCorto(proxima.dia, false)} · ${hora(proxima.h0)}. We notify the ${pn(proxima.personas, false)} going${tix ? "; buyers can keep the new date or ask for a full refund until it starts" : ""}.`) },
+      { type: "acts", items: [{ l: E2("Cambiar la fecha", "Change the date"), v: "primary", icon: "check", off: c.pending || igual, onClick: () => c.run(() => evtMover(c.d.id, proxima.id, { dia: d.dia, h0: d.h0, h1: d.h1 }), (r) => E2(`Listo. Avisamos a ${pn(r?.avisados ?? 0, true)}.`, `Done. We notified ${pn(r?.avisados ?? 0, false)}.`), () => c.setUi({ evMv: null })) },
         { l: E2("No cambiar", "Keep it"), v: "secondary", onClick: () => c.setUi({ evMv: null }) }] });
     return out;
   }
@@ -112,7 +114,7 @@ export function cambiosBloques(c: Ctx, e: EvtPanel, v: BorradorEvt): (Bloque | n
     if (ser) out.push({ type: "chips", k: E2("QUÉ CANCELAS", "WHAT YOU CANCEL"), items: [["date", E2(`Solo el ${diaCorto(proxima!.dia, true)}`, `Only ${diaCorto(proxima!.dia, false)}`)], ["event", E2("Toda la serie", "The whole series")]].map(([k2, l]) => ({ l: l!, v: sc === k2 ? "selected" : "filter", onClick: () => c.setUi({ evCxS: k2 }) })) });
     out.push({ type: "chips", k: E2("¿POR QUÉ? LO VEN LOS QUE IBAN", "WHY? ATTENDEES SEE IT"), items: MOTIVOS(E2).map(([k2, l]) => ({ l, v: why === k2 ? "selected" : "filter", onClick: () => c.setUi({ evCxW: k2 }) })) },
       { type: "note", tone: "danger", icon: "warning", t: tix && nB ? E2(`Devolvemos ${dinero(gB)} completo a los ${nB} que compraron, en 3–5 días hábiles, y les avisamos. La comisión no se cobra y el costo de la tarjeta lo pone To’Latino. No se puede deshacer.`, `We refund the full ${dinero(gB)} to the ${nB} who bought, in 3–5 business days, and notify them. No fee is charged and To’Latino covers the card cost. This cannot be undone.`)
-        : E2(`Avisamos a las ${nP} personas que iban. No se puede deshacer.`, `We notify the ${nP} people going. This cannot be undone.`) },
+        : E2(nP === 1 ? "Avisamos a la persona que iba. No se puede deshacer." : `Avisamos a las ${nP} personas que iban. No se puede deshacer.`, `We notify the ${pn(nP, false)} going. This cannot be undone.`) },
       { type: "acts", items: [{ l: sc === "date" && ser ? E2(`Sí, cancelar el ${diaCorto(proxima!.dia, true)}`, `Yes, cancel ${diaCorto(proxima!.dia, false)}`) : E2("Sí, cancelar el evento", "Yes, cancel the event"), v: "danger", icon: "ban", off: c.pending || !why,
         onClick: () => c.run(() => evtCancelar(c.d.id, e.id, sc === "date" ? "date" : "event", sc === "date" ? proxima!.id : null, why ?? "", ""), (r) => (tix && (r?.devueltas || r?.pendientes) ? E2("Cancelado. Devolvemos todo a los compradores.", "Cancelled. Buyers get everything back.") : E2("Cancelado. Avisamos a los que iban.", "Cancelled. We notified everyone going.")), () => c.setUi({ evCx: null, evCxW: null, evCxS: null })) },
         { l: E2("No cancelar", "Keep it"), v: "secondary", onClick: () => c.setUi({ evCx: null, evCxW: null, evCxS: null }) }] });

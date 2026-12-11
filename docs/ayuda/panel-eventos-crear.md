@@ -42,10 +42,11 @@ teléfono está en «Más»; en el escritorio, en el menú. Versión: 19 nov 202
 | To'Latino pide un cambio | CAMBIOS PEDIDOS con el motivo. Edítalo y envíalo otra vez. |
 | To'Latino lo aprueba | PUBLICADO. Te llega el aviso (también por SMS). |
 | To'Latino no lo aprueba | NO APROBADO con el motivo. Puedes **apelar** una vez (lo revisa otra persona del equipo) o «Repetir otro día» y corregirlo. |
-| Cambias el día, la hora, las puertas, el lugar, la edad o la entrada de un evento publicado | Si no eres verificado, el cambio va a revisión y **sigue en vivo la versión anterior** hasta que se decida («CAMBIO EN REVISIÓN»). Lo demás (texto, fotos, programa, antes de ir) se aplica al guardar. |
+| Cambias el día, la hora, las puertas, el lugar, la edad, la entrada, los boletos, las mesas o los extras (precio o cupo) de un evento publicado | Si no eres verificado, el cambio va a revisión y **sigue en vivo la versión anterior** hasta que se decida («CAMBIO EN REVISIÓN»). Lo demás (texto, fotos, programa, antes de ir) se aplica al guardar. |
 | To'Latino lo oculta | OCULTO POR TO'LATINO con el motivo: no sale en Eventos ni en tu página. Puedes apelar. |
 | To'Latino bloquea tus eventos | No puedes enviar ni publicar; el panel lo dice con el motivo y puedes apelar. |
 | Un extra es alcohol, botellas o hookah | No se guarda: la app no vende alcohol. La mesa con consumo mínimo sí (el consumo se paga en el local). |
+| Escribes un precio por encima del tope (boleto $500, mesa $3,000, extra $1,000) | El campo se queda en el tope y «Así lo ve el cliente» dice lo mismo que se guarda: ya no se corta en silencio al guardar. |
 | El día ya pasó o está muy lejos | «Ese día ya pasó» / «Se publica con hasta N días de anticipación». |
 | Tu negocio está en Free | Se ve el candado; Eventos es parte de Pro. |
 | To'Latino destacó tu evento | La ficha dice DESTACADO POR TO'LATINO con hasta cuándo. No cambia nada más (ni el precio ni la venta). |
@@ -98,10 +99,11 @@ teléfono está en «Más»; en el escritorio, en el menú. Versión: 19 nov 202
 | To'Latino asks for a change | CHANGES REQUESTED with the reason. Edit it and send it again. |
 | To'Latino approves it | LIVE. You get the notice (also by SMS). |
 | To'Latino doesn't approve it | NOT APPROVED with the reason. You can **appeal** once (another team member reviews it) or «Repeat another day» and fix it. |
-| You change the day, time, doors, place, age or entry of a live event | If you are not verified, the change goes to review and **the previous version stays live** until it is decided («CHANGE UNDER REVIEW»). The rest (text, photos, program, before you go) applies on save. |
+| You change the day, time, doors, place, age, entry, tickets, tables or extras (price or quantity) of a live event | If you are not verified, the change goes to review and **the previous version stays live** until it is decided («CHANGE UNDER REVIEW»). The rest (text, photos, program, before you go) applies on save. |
 | To'Latino hides it | HIDDEN BY TO'LATINO with the reason: it doesn't show in Events or on your page. You can appeal. |
 | To'Latino blocks your events | You can't send or publish; the dashboard says so with the reason and you can appeal. |
 | An extra is alcohol, bottles or hookah | It isn't saved: the app doesn't sell alcohol. A table with a minimum spend is fine (the spend is paid at the venue). |
+| You type a price above the cap (ticket $500, table $3,000, extra $1,000) | The field stays at the cap and «How the customer sees it» shows what is saved: it is no longer cut silently on save. |
 | The day has already passed or is too far away | «That day has already passed» / «It is published up to N days ahead». |
 | Your business is on Free | The lock shows; Events is part of Pro. |
 | To'Latino featured your event | The page says FEATURED BY TO'LATINO with until when. Nothing else changes (not the price or the sales). |

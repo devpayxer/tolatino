@@ -21,6 +21,7 @@ eventos._
 | Abriste una disputa con tu banco por ese cobro | El banco ya lleva tu devolución; no se devuelve dos veces. |
 | Compraste después del cambio de fecha | Compraste para la fecha nueva: no hay elección; aplica la política normal. |
 | La fecha nueva ya empezó | Ya no se pide la devolución total desde la orden. |
+| El organizador cancela el evento | Tu orden deja de decir «¡Listo, vas!»: dice **Evento cancelado**, sus boletos salen **DEVUELTO**, ya no aparecen el paso «Muestra tu QR», Calendario ni Cómo llegar, y el aviso dice cuánto vuelve a tu tarjeta. |
 
 ## Preguntas frecuentes
 - **¿Cuánto tarda la devolución?** 3–5 días hábiles en verse en tu tarjeta.
@@ -46,6 +47,7 @@ eventos._
 | You opened a dispute with your bank over that charge | The bank already carries your refund; it isn't refunded twice. |
 | You bought after the date change | You bought for the new date: there is no choice; the normal policy applies. |
 | The new date has already started | The full refund can no longer be requested from the order. |
+| The organizer cancels the event | Your order no longer says "You are going!": it says **Event cancelled**, its tickets show **REFUNDED**, the "Show your QR" step, Calendar and Directions disappear, and the notice says how much goes back to your card. |
 
 ### FAQ
 - **How long does the refund take?** 3–5 business days to show on your card.
