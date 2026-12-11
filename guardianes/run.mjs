@@ -8856,18 +8856,19 @@ const guardianes = {
      o un destino que no existe rompen el CI. Lo que salió de la apertura está marcado «- [x] **→ después de abrir (DA-NN)**» y su DA-NN está en
      docs/DESPUES-DE-ABRIR.md (y al revés). Con TOLATINO_FASE=9 (el despliegue de la apertura, OK-3) NO puede quedar ninguna pendiente.
      Al revés (alreves9a): una casilla sin destino, un destino 9z, 9x o 9w-13, una viñeta suelta, un DA que falta, una pendiente con
-     TOLATINO_FASE=9; y que «→ 9w-3» sí pasa. */
+     TOLATINO_FASE=9, un 9dd-12 o un 9ddx; y que «→ 9w-3», «→ 9dd» y «→ 9dd-3» sí pasan (9dd = DoorDash Drive de respaldo, BN 11 dic,
+     partes 9dd-0…9dd-11 de docs/diseno/plan/doordash-drive.md §9). */
   launchConDestino() {
     const G = "launchConDestino", LC = "docs/LAUNCH-CHECKLIST.md", DA = "docs/DESPUES-DE-ABRIR.md";
     if (!existsSync(LC)) return falla(G, LC, 0, "falta la LAUNCH-CHECKLIST");
     const lineas = readFileSync(LC, "utf8").split("\n"), da = existsSync(DA) ? readFileSync(DA, "utf8") : "";
-    const DEST = /^- \[ \] \*\*→ (?:9[b-v]|9w(?:-(?:1[0-2]|\d))?|Paquete (?:8-[0-3]|9-[1-5]))\*\* · \S/;
+    const DEST = /^- \[ \] \*\*→ (?:9[b-v]|9dd(?:-(?:1[01]|\d))?|9w(?:-(?:1[0-2]|\d))?|Paquete (?:8-[0-3]|9-[1-5]))\*\* · \S/;
     const enLaunch = new Set();
     let pend = 0;
     lineas.forEach((l, i) => {
       if (/^- \[ \]/.test(l)) {
         pend++;
-        if (!DEST.test(l)) falla(G, LC, i + 1, /^- \[ \] \*\*→ 9a\*\*/.test(l) ? "destino 9a: 9a ya cerró; elige el bloque que lo hace" : "pendiente sin destino válido: empieza con «- [ ] **→ 9x** · » (9b…9v, 9w o 9w-0…9w-12) o «- [ ] **→ Paquete N-M** · »");
+        if (!DEST.test(l)) falla(G, LC, i + 1, /^- \[ \] \*\*→ 9a\*\*/.test(l) ? "destino 9a: 9a ya cerró; elige el bloque que lo hace" : "pendiente sin destino válido: empieza con «- [ ] **→ 9x** · » (9b…9v, 9dd o 9dd-0…9dd-11, 9w o 9w-0…9w-12) o «- [ ] **→ Paquete N-M** · »");
         if (process.env.TOLATINO_FASE === "9") falla(G, LC, i + 1, "con TOLATINO_FASE=9 (apertura) no puede quedar ninguna línea pendiente en LAUNCH");
       } else if (/^- (?!\[[ xX]\])/.test(l)) falla(G, LC, i + 1, "viñeta pendiente sin casilla: cada pendiente es «- [ ] **→ 9x** · …»");
       for (const m of l.matchAll(/→ después de abrir \((DA-\d{2})\)/g)) { enLaunch.add(m[1]); if (!/^- \[x\]/.test(l)) falla(G, LC, i + 1, `${m[1]}: lo que pasa a «después de abrir» se marca hecho ([x]) en LAUNCH`); }
@@ -16074,6 +16075,78 @@ const guardianes = {
     // Las cabeceras firmadas, en orden y sin repetir (como AWS): si no, una app que firma en otro orden «sirve» en el simulador y en AWS da 403.
     if (!/&& f\.firmados === \[\.\.\.new Set\(firmados\)\]\.sort\(\)\.join\(';'\)/.test(sim)) falla(G, SIM, 0, "el simulador de SES exige las cabeceras firmadas en orden y sin repetir (SignedHeaders), como AWS");
     if (!/else if \(!k \|\| !buenas\.anthropic\.has\(huella\(k\)\)\) \{ est = 401;/.test(sim) || !/u\.pathname !== '\/v1\/models'\) \{ est = 404;/.test(sim)) falla(G, SIM, 0, "el simulador del modelo contesta 401 a una llave que no se le dio y solo simula GET /v1/models (los mensajes: modelo-simulador.ts)");
+  },
+
+  /* 9dd-1 (BN, 11 dic; plan doordash-drive.md §3 y §6.2) · driveSimuladorAislado: DoorDash Drive tiene UN adaptador (apps/web/lib/drive-proveedor.ts) y su
+     simulador solo existe en las pruebas. (1) Solo el adaptador toca sim_drive (la tabla del simulador del sandbox llega en 9dd-3). (2) El CANDADO: en
+     producción TOLATINO_DRIVE_SIMULADOR=1 lanza. (3) DOORDASH_API_BASE está PROHIBIDA en secretos.json y solo la lee el adaptador, siempre DENTRO de
+     origenDePruebas (salvo la regla de «simulador» de paquete.ts); API_DD() es esa dirección o la real. (4) servir.sh la pasa con su puerto (provDoordash).
+     (5) Nadie más en apps/, packages/, services/ ni infra/ nombra openapi.doordash.com, y cada fetch del adaptador va a API_DD(). (6) Las cuatro llaves en el
+     llavero y en secretos.json; «Probar» prueba las tres de la llave juntas (probarDoordash). (7) Datos mínimos (BO): el cuerpo que sale (cuerpoEntrega) es
+     exactamente la lista blanca; nada de correo, ids de usuario, apellido ni platos. (8) El aviso se compara en tiempo constante y entero. (9) El simulador
+     RECALCULA la firma del JWT, no devuelve la misma entrega al aceptar dos veces y no deja cancelar después del Dasher; la prueba drv9dd1 lo usa. Al revés:
+     pruebas/alreves/alrevesDriveSimulador.cjs. */
+  driveSimuladorAislado() {
+    const G = "driveSimuladorAislado", DP = "apps/web/lib/drive-proveedor.ts", PQ = "apps/web/lib/tiendas/paquete.ts", SJ = "infra/comun/secretos.json", SV = "pruebas/servir/servir.sh",
+      PU = "pruebas/lib/puertos.cjs", LV = "apps/web/lib/tiendas/llavero.ts", LP = "apps/web/lib/llaves-probar.ts", SIM = "scripts/proveedores-sim/sim.cjs", E2E = "pruebas/e2e/drv9dd1.cjs";
+    for (const f of [DP, PQ, SJ, SV, PU, LV, LP, SIM, E2E]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del adaptador de DoorDash Drive o de su simulador");
+    const d = sinComent(DP);
+    // (1)
+    for (const f of codigo) {
+      if (!/^(apps|packages|services)\/.*\.(tsx?|jsx?|mjs|cjs)$/.test(f) || f.includes("node_modules") || f === DP) continue;
+      const t = sinComent(f);
+      if (/\bsim_drive\b/.test(t)) falla(G, f, 0, "toca sim_drive: solo el adaptador (lib/drive-proveedor.ts) habla con el simulador de Drive");
+      // (3) y (5)
+      if (/openapi\.doordash\.com/.test(t)) falla(G, f, 0, "nombra openapi.doordash.com: solo lib/drive-proveedor.ts habla con DoorDash Drive");
+      if (/\bDOORDASH_API_BASE\b/.test(t) && f !== PQ) falla(G, f, 0, "lee DOORDASH_API_BASE: solo lib/drive-proveedor.ts, por origenDePruebas (y la regla de «simulador» de paquete.ts)");
+    }
+    for (const f of archivos) if (/^infra\//.test(f) && f !== SJ && /openapi\.doordash\.com|DOORDASH_API_BASE/.test(readFileSync(f, "utf8"))) falla(G, f, 0, "la infraestructura no nombra la dirección de DoorDash ni la del simulador");
+    // (2)
+    if (!/^if \(ENTORNO === "produccion" && process\.env\.TOLATINO_DRIVE_SIMULADOR === "1"\) throw new Error\("CANDADO: [^"]+"\);$/m.test(d)) falla(G, DP, 0, "falta el CANDADO: en producción el simulador de DoorDash Drive no puede existir (TOLATINO_DRIVE_SIMULADOR=1 lanza)");
+    // (3)
+    let lista = {}; try { lista = JSON.parse(readFileSync(SJ, "utf8")); } catch { return falla(G, SJ, 0, "no se lee"); }
+    if (lista.DOORDASH_API_BASE?.origen !== "prohibida") falla(G, SJ, 0, "DOORDASH_API_BASE tiene que estar «prohibida» (la dirección de un simulador no puede existir en producción)");
+    const todas = (d.match(/\bDOORDASH_API_BASE\b/g) ?? []).length, dentro = (d.match(/origenDePruebas\(process\.env\.DOORDASH_API_BASE\)/g) ?? []).length;
+    if (!dentro || todas !== dentro) falla(G, DP, 0, `DOORDASH_API_BASE se lee sin pasar por origenDePruebas (${dentro} de ${todas})`);
+    if (!/^const API_DD = \(\) => origenDePruebas\(process\.env\.DOORDASH_API_BASE\)\?\.origin \?\? "https:\/\/openapi\.doordash\.com";$/m.test(d)) falla(G, DP, 0, "API_DD() es la dirección de pruebas (solo su origen) o la real de DoorDash, nada más");
+    if (!/^import \{ origenDePruebas \} from "\.\/origen-pruebas";$/m.test(d)) falla(G, DP, 0, "el adaptador usa LA regla de lib/origen-pruebas.ts");
+    if (!/^    doordash: !!e\.DOORDASH_API_BASE,$/m.test(readFileSync(PQ, "utf8"))) falla(G, PQ, 0, "«Lo que te toca» tiene que saber que DoorDash usa el simulador cuando su dirección de pruebas está puesta");
+    // (4)
+    if (!/^VARS\+=\(DOORDASH_API_BASE=http:\/\/127\.0\.0\.1:\$P_PROVDOORDASH\)$/m.test(readFileSync(SV, "utf8"))) falla(G, SV, 0, "servir.sh le pasa DOORDASH_API_BASE (el simulador) al servidor de pruebas");
+    if (!/\bprovDoordash: \d{4},/.test(readFileSync(PU, "utf8"))) falla(G, PU, 0, "falta el puerto «provDoordash» en la tabla NOMINAL de puertos.cjs");
+    // (5)
+    const llamadas = [...d.matchAll(/\bfetch\(/g)].map((m) => d.slice(m.index, m.index + 40));
+    if (!llamadas.length || llamadas.some((c) => !/^fetch\(`\$\{API_DD\(\)\}(?:\/|\$\{ruta\}`)/.test(c))) falla(G, DP, 0, `toda llamada del adaptador va a API_DD(): ${llamadas.find((c) => !/^fetch\(`\$\{API_DD\(\)\}(?:\/|\$\{ruta\}`)/.test(c)) ?? "ninguna"}`);
+    if ((d.match(/https:\/\/openapi\.doordash\.com/g) ?? []).length !== 1) falla(G, DP, 0, "una dirección de DoorDash escrita a mano fuera de API_DD()");
+    // (6)
+    const lv = readFileSync(LV, "utf8");
+    for (const k of ["doordash_developer_id", "doordash_key_id", "doordash_signing_secret", "doordash_webhook_auth"]) {
+      if (!new RegExp(`^  ${k}: \\{ prov: "doordash" \\},$`, "m").test(lv)) falla(G, LV, 0, `la llave «${k}» de DoorDash no está en el llavero de los proveedores`);
+      if (lista[k.toUpperCase()]?.llavero !== k) falla(G, SJ, 0, `${k.toUpperCase()} no está en la lista cerrada con su llavero «${k}»`);
+    }
+    if (!/case "doordash_developer_id": case "doordash_key_id": case "doordash_signing_secret": return \(await import\("\.\/drive-proveedor"\)\)\.probarDoordash\(\);/.test(readFileSync(LP, "utf8"))) falla(G, LP, 0, "«Probar» de DoorDash prueba las tres de la llave juntas (lib/drive-proveedor.ts probarDoordash)");
+    // (7)
+    const BLANCA = ["external_delivery_id", "locale", "pickup_address", "pickup_business_name", "pickup_phone_number", "pickup_instructions", "pickup_reference_tag", "dropoff_address",
+      "dropoff_address_components", "street_address", "sub_premise", "city", "state", "zip_code", "country", "dropoff_contact_given_name", "dropoff_phone_number", "dropoff_instructions",
+      "dropoff_contact_send_notifications", "contactless_dropoff", "action_if_undeliverable", "order_value", "tip", "items", "name", "quantity", "pickup_time"];
+    const ce = (/export function cuerpoEntrega\(p: PedidoDrive\): Record<string, unknown> \| null \{([\s\S]*?)\n\}/.exec(d) ?? [])[1] ?? "";
+    const ret = ce.slice(ce.indexOf("return {"));
+    if (!ce || !ret.startsWith("return {")) falla(G, DP, 0, "falta cuerpoEntrega (el cuerpo que sale a DoorDash, en una lista blanca)");
+    else {
+      const claves = [...ret.matchAll(/(?:^|[{,]\s*|\n\s*)([a-z_]+):/g)].map((m) => m[1]).filter((k) => !/^(es|en)$/.test(k));
+      for (const k of claves) if (!BLANCA.includes(k)) falla(G, DP, 0, `cuerpoEntrega manda «${k}» a DoorDash: fuera de la lista blanca (BO: nombre de pila, teléfono, dirección, «N artículos», número del pedido)`);
+      if (/\.\.\.p\b|\.\.\.p\.|\bemail\b|\bcorreo\b|user_?id|apellido|last_name|platos|\.items\b/i.test(ret)) falla(G, DP, 0, "cuerpoEntrega no copia el pedido entero ni manda correo, ids de usuario, apellido o platos");
+      if (!/dropoff_contact_given_name: nombre,/.test(ret) || !/const nombre = nombrePila\(p\.cliente\.nombre\);/.test(ce)) falla(G, DP, 0, "del cliente sale solo el nombre de pila (nombrePila)");
+    }
+    // (8)
+    const au = (/export async function autorizacionDrive\(h: string \| null\): Promise<boolean> \{([\s\S]*?)\n\}/.exec(d) ?? [])[1] ?? "";
+    if (!/if \(!k \|\| !h\) return false;/.test(au) || !/return timingSafeEqual\(a, b\);/.test(au) || /===|startsWith|includes/.test(au)) falla(G, DP, 0, "el «Authorization» del aviso se compara entero y en tiempo constante; sin la clave, nada entra");
+    // (9)
+    const sim = readFileSync(SIM, "utf8");
+    if (!/return \{ kid, ok: igual\(firma, p\[2\]\), cuenta: c \};/.test(sim) || !/cue\.exp - cue\.iat > 1800/.test(sim)) falla(G, SIM, 0, "el simulador de Drive RECALCULA la firma del JWT con el secreto esperado (y la vida ≤ 30 min)");
+    if (!/else if \(e\.estado !== 'quote'\) \{ est = 409; r = ddErr\('duplicate_delivery_id'/.test(sim) || !/else if \(e\.estado !== 'created'\) \{ est = 409; r = ddErr\('cancel_not_allowed'/.test(sim)) falla(G, SIM, 0, "el simulador de Drive contesta como la API: 409 al aceptar dos veces y no deja cancelar después del Dasher");
+    const e2e = readFileSync(E2E, "utf8");
+    if (!/proveedores-sim\/sim\.cjs/.test(e2e) || !/^const \{ cargar \} = require\('\.\.\/lib\/ts-servidor\.cjs'\);$/m.test(e2e) || !/cargar\('apps\/web\/lib\/drive-proveedor\.ts'[,)]/.test(e2e)) falla(G, E2E, 0, "drv9dd1 ya no prueba el adaptador real contra el simulador");
   },
 
   /* 23 nov · llaveProveedorUnSoloLector: las llaves de los proveedores (cada tipo de PROVEEDORES en apps/web/lib/tiendas/llavero.ts, en MAYÚSCULAS: la
@@ -25721,7 +25794,7 @@ const guardianes = {
     const nom = [...(/const NOMINAL = \{([\s\S]*?)\n\};/.exec(pu)?.[1] ?? "").matchAll(/\b([A-Za-z]+): (\d{4})\b/g)].filter((m) => m[1] !== "servidor").map((m) => m[2]);
     // 5 dic (9w-11): la cuenta es EXACTA. Con «< 20», un puerto nuevo (osrm) dejaba que perder otro pasara sin que nadie lo viera (alreves9vc lo cazó en el CI).
     // Quien añade un puerto a la tabla sube este número en el mismo commit.
-    if (nom.length !== 22) falla(G, "pruebas/lib/puertos.cjs", 0, `la tabla NOMINAL de puertos de simuladores tiene ${nom.length} entradas y este guardián espera 22: si perdió entradas, sin ellas no puede vigilar los puertos escritos a mano; si sumaste un puerto, sube aquí la cuenta en el mismo commit`);
+    if (nom.length !== 23) falla(G, "pruebas/lib/puertos.cjs", 0, `la tabla NOMINAL de puertos de simuladores tiene ${nom.length} entradas y este guardián espera 23: si perdió entradas, sin ellas no puede vigilar los puertos escritos a mano; si sumaste un puerto, sube aquí la cuenta en el mismo commit`);
     else {
       const N = nom.join("|"), PS = [`(127\\.0\\.0\\.1|localhost|0\\.0\\.0\\.0):(${N})\\b`, `(puerto|Puerto|PUERTO|PORT)\\s*[:=,(]\\s*['"]?(${N})\\b`, `listen\\(\\s*(${N})\\b`, `['"](${N})['"]`, `\\|\\|\\s*(${N})\\b`].map((x) => new RegExp(x));
       for (const f of archivos) {

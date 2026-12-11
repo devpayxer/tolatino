@@ -9,7 +9,8 @@ const LP = 'apps/web/lib/llaves-proveedores.ts', LV = 'apps/web/lib/tiendas/llav
   WH = 'apps/web/app/api/stripe/webhook/route.ts', MC = 'apps/web/lib/compa/modelo-claude.ts', SES = 'apps/web/lib/correo/ses.ts', RT = 'apps/web/app/api/admin/llavero/route.ts',
   UIF = 'apps/web/app/admin/IntegracionesProveedores.tsx', PG = 'apps/web/app/admin/sistema/integraciones/page.tsx', BQ = 'packages/ui/src/panel/Bloques.tsx',
   SV = 'pruebas/servir/servir.sh', PU = 'pruebas/lib/puertos.cjs', SIM = 'scripts/proveedores-sim/sim.cjs', E2E = 'pruebas/e2e/prov9v.cjs',
-  INS = 'apps/web/instrumentation.ts', OP = 'apps/web/lib/origen-pruebas.ts', MIG = 'packages/db/migrations/0213_llavero_proveedores.sql', SJ = 'infra/comun/secretos.json', PQ = 'apps/web/lib/tiendas/paquete.ts';
+  INS = 'apps/web/instrumentation.ts', OP = 'apps/web/lib/origen-pruebas.ts', MIG = 'packages/db/migrations/0213_llavero_proveedores.sql', SJ = 'infra/comun/secretos.json', PQ = 'apps/web/lib/tiendas/paquete.ts',
+  DD = 'apps/web/lib/drive-proveedor.ts';
 const CHK = require('../lib/ultima-fn.cjs').archivoUltimaRestriccion('store_secrets_kind_check');
 // [guardián, archivo, [[buscar, poner], …]]
 const casos = [
@@ -97,6 +98,15 @@ const casos = [
   ['accionDeLlavePorFila', E2E, [["await enFila(pa, 'Stripe · llave pública', 'Poner la llave').click();", "await pa.getByText('Poner la llave', { exact: true }).nth(4).click();"]]],
   ['accionDeLlavePorFila', 'pruebas/e2e/app8a.cjs', [["await enFila(pa, APNS, 'Retirar').click();", "await pa.getByText('Retirar', { exact: true }).first().click();"]]],
   ['accionDeLlavePorFila', E2E, [["await enFila(pa, 'Telnyx · llave de la API', 'Probar').click();", "await pa.getByText(\"Probar\").last().click();"]]],
+  // 11 dic · DoorDash Drive (9dd-1): sus cuatro llaves siguen las mismas reglas que las de los demás proveedores; su dirección de pruebas la guarda
+  // driveSimuladorAislado (el guardián propio del simulador de Drive), que cae igual que proveedoresSimuladorAislado con las demás.
+  ['llaveProveedorUnSoloLector', DD, [['sec = await llave("DOORDASH_SIGNING_SECRET");\n  if (!dev', 'sec = process.env.DOORDASH_SIGNING_SECRET;\n  if (!dev']]],
+  ['llaveProveedorSinFuga', DD, [['  const k = await llave("DOORDASH_WEBHOOK_AUTH");\n  if (!k || !h) return false;', '  const k = await llave("DOORDASH_WEBHOOK_AUTH");\n  console.log("doordash", k);\n  if (!k || !h) return false;']]],
+  ['secretoConDueno', SJ, [[', "llavero": "doordash_signing_secret" }', ' }']]],
+  ['secretoConDueno', CHK, [["'doordash_signing_secret', 'doordash_webhook_auth',", "'doordash_signing_secret',"]]],
+  ['driveSimuladorAislado', SV, [['VARS+=(DOORDASH_API_BASE=http://127.0.0.1:$P_PROVDOORDASH)', '']]],
+  ['driveSimuladorAislado', SJ, [['"DOORDASH_API_BASE": { "origen": "prohibida" }', '"DOORDASH_API_BASE": { "origen": "config" }']]],
+  ['driveSimuladorAislado', PQ, [['doordash: !!e.DOORDASH_API_BASE,', 'doordash: false,']]],
 ];
 const crear = [
   // proveedoresSimuladorAislado: la app nombrando el simulador de las pruebas
@@ -122,7 +132,7 @@ const informe = (g, que, [falla, out]) => { total++; console.log(`  ${falla ? '�
 const ok = (x, m) => { total++; if (x) bien++; console.log(`  ${x ? '✓' : '✗'} ${m}`); };
 
 // Antes de inyectar: los tres guardianes pasan limpios (si no, «falla» no probaría nada).
-for (const g of ['llaveProveedorUnSoloLector', 'llaveProveedorSinFuga', 'secretoConDueno', 'proveedoresSimuladorAislado', 'accionDeLlavePorFila']) ok(!correr(g)[0], `${g} pasa limpio antes de inyectar`);
+for (const g of ['llaveProveedorUnSoloLector', 'llaveProveedorSinFuga', 'secretoConDueno', 'proveedoresSimuladorAislado', 'driveSimuladorAislado', 'accionDeLlavePorFila']) ok(!correr(g)[0], `${g} pasa limpio antes de inyectar`);
 
 for (const [g, f, cambios] of casos) {
   const ruta = path.join(R, f);

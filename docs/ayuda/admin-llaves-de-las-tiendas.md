@@ -2,7 +2,7 @@
 
 _Pantallas: **Super Admin › Sistema › Integraciones** (`/admin/sistema/integraciones`; la lista «Llaves de las tiendas»; subir, reemplazar,
 comprobar y retirar) y su pestaña **Proveedores** (`/admin/sistema/integraciones?tab=proveedores`; poner, rotar, probar y retirar las llaves de
-Stripe, Telnyx, WhatsApp, Amazon SES, Anthropic y Cloudflare). Teléfono y escritorio. Ver y cambiar: **solo un Admin**. Versión: 23 nov 2026. Audiencia:
+Stripe, Telnyx, WhatsApp, Amazon SES, Anthropic, Cloudflare y DoorDash Drive). Teléfono y escritorio. Ver y cambiar: **solo un Admin**. Versión: 11 dic 2026. Audiencia:
 equipo. Tema: equipo._
 
 ## Qué hace
@@ -54,17 +54,20 @@ equipo. Tema: equipo._
 - **Qué son:** las llaves con las que el servidor cobra con tarjeta (Stripe), manda los SMS y el código para entrar (Telnyx), habla por WhatsApp
   (Meta), manda y recibe correo (Amazon SES y su tema de SNS), usa El Compa (Anthropic) y le pide a Cloudflare que suelte las fotos borradas
   (Cloudflare: el token con solo el permiso «Cache Purge» de la zona y el ID de la zona; sin ellos las fotos borradas esperan en Sistema › Salud).
-  Dieciocho, agrupadas por proveedor. **No son archivos: se pegan.** Las pones tú, desde tu teléfono; nunca pasan por el chat ni por Claude.
+  DoorDash Drive (entregas de respaldo, BN): el ID del desarrollador, el ID de la llave y el secreto de firma, que firman juntos cada llamada,
+  y la clave de los avisos (el texto que DoorDash manda con cada aviso de una entrega; lo eliges tú y lo pones igual en el portal de DoorDash).
+  Veintidós, agrupadas por proveedor. **No son archivos: se pegan.** Las pones tú, desde tu teléfono; nunca pasan por el chat ni por Claude.
 - **Cómo se pone una:** en su fila, **Poner la llave** (o **Rotar** si ya hay una) → **Mandar el código** (6 números a tu teléfono) → escribe el
   código → **pega la llave** (el campo no muestra lo que pegas; abajo dice cuántos caracteres llegaron) → el **motivo** → **Guardar en el llavero**.
   Sale «… versión N guardada · SHA-256 …». La llave se cifra en el servidor y **no se vuelve a mostrar**: solo su huella corta, la versión, quién y
   cuándo. En Stripe se ve además si es **real** o **de prueba**.
 - **Probar:** llama al proveedor con la lectura más barata que no manda nada (Stripe: el saldo; Telnyx: el saldo; WhatsApp: la cuenta de negocio
   con el token; Amazon SES: la cuenta, con las dos llaves; Anthropic: la lista de modelos; Cloudflare: el token y la zona juntos, pidiéndole soltar
-  una dirección que no existe) y dice si sirve. Queda anotado (qué llave por su huella,
+  una dirección que no existe; DoorDash: las tres de la llave juntas, leyendo una entrega que no existe, sin crear ni cobrar nada) y dice si sirve.
+  En DoorDash una sola pulsación anota a las tres, cada una con su huella; si falta alguna, dice que hacen falta las tres de la llave. Queda anotado (qué llave por su huella,
   si sirvió, quién y cuándo; nunca la llave). Las dos firmas de los avisos de Stripe: su endpoint en Stripe (existe, encendido, sus eventos). Las que **no se prueban** con una llamada: la llave pública de Stripe, la
-  llave pública de los avisos de Telnyx, el número que manda los SMS, el secreto de la app y la palabra de verificación de WhatsApp, y el tema de
-  SNS: se comprueban solas con el primer aviso firmado que llega.
+  llave pública de los avisos de Telnyx, el número que manda los SMS, el secreto de la app y la palabra de verificación de WhatsApp, el tema de
+  SNS y la clave de los avisos de DoorDash: se comprueban solas con el primer aviso que llega.
 - **Rotar:** pon la nueva; la anterior queda retirada sola («Reemplazada por la versión N») y el registro de las dos queda. El servidor usa la nueva
   **al instante**, en todos sus procesos.
 - **Retirar:** con motivo. El servidor deja de usarla al instante. Si era la única de ese proveedor, lo que la usa se apaga con cuidado: la tarjeta
@@ -178,7 +181,9 @@ maneje el llavero, o déjala como está. Todo esto se mira antes de gastar el c�
 ### The provider keys (Providers tab)
 - **What they are:** the keys the server uses to charge cards (Stripe), send texts and the sign-in code (Telnyx), talk on WhatsApp (Meta), send and
   receive email (Amazon SES and its SNS topic), run El Compa (Anthropic) and ask Cloudflare to release deleted photos (Cloudflare: the token with
-  only the zone's «Cache Purge» permission and the zone ID; without them deleted photos wait in System › Health). Eighteen, grouped by provider.
+  only the zone's «Cache Purge» permission and the zone ID; without them deleted photos wait in System › Health). DoorDash Drive (backup
+  deliveries, BN): the developer ID, the key ID and the signing secret, which sign each call together, and the webhook key (the text DoorDash
+  sends with each delivery notice; you choose it and set the same one in DoorDash's portal). Twenty-two, grouped by provider.
   **They are not files: you paste them.**
   You set them yourself, from your phone; they never go through the chat or through Claude.
 - **How to set one:** on its row, **Set the key** (or **Rotate** if there is one) → **Send the code** (6 digits to your phone) → type the code →
@@ -187,8 +192,9 @@ maneje el llavero, o déjala como está. Todo esto se mira antes de gastar el c�
   version, who and when. For Stripe you also see whether it is **live** or **test**.
 - **Test:** calls the provider with the cheapest read that sends nothing (Stripe: the balance; Telnyx: the balance; WhatsApp: the business account
   with the token; Amazon SES: the account, with both keys; Anthropic: the model list; Cloudflare: the token and the zone together, asking it to
-  release an address that does not exist) and says whether it works. It is logged (which key by its
-  fingerprint, whether it worked, who and when; never the key). Stripe's two webhook signing secrets: their endpoint in Stripe (exists, on, its events). The ones **not tested** with a call: Stripe's publishable key, Telnyx's webhook public key, the sending number, WhatsApp's app secret and verify token, and the SNS topic: they prove themselves with the
+  release an address that does not exist; DoorDash: the key's three values together, reading a delivery that does not exist, creating or
+  charging nothing) and says whether it works. For DoorDash a single press logs all three, each with its fingerprint; if one is missing, it says so. It is logged (which key by its
+  fingerprint, whether it worked, who and when; never the key). Stripe's two webhook signing secrets: their endpoint in Stripe (exists, on, its events). The ones **not tested** with a call: Stripe's publishable key, Telnyx's webhook public key, the sending number, WhatsApp's app secret and verify token, the SNS topic and DoorDash's webhook key: they prove themselves with the
   first signed notice that arrives.
 - **Rotate:** set the new one; the old one is retired on its own («Replaced by version N») and the record of both stays. The server uses the new
   one **at once**, in all its processes.

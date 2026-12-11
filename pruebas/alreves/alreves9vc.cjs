@@ -31,7 +31,7 @@ const casos = [
   [CO, '.resolver(process.env)', '.resolver({})', 'el corredor pregunta la salud', 'el corredor sin la cuenta de puertos.cjs'],
   [PU, 'traductorDm: 5098, ', '', 'perdió entradas', 'puertos.cjs sin una entrada de la tabla de simuladores'],
   // 5 dic (9w-11) · la cuenta es exacta: un puerto nuevo sin subir la cuenta del guardián se ve (con «< 20» dejaba pasar perder otro).
-  [PU, '  osrm: 5611,', '  osrm: 5611, otroSim: 5612,', 'espera 22', 'puertos.cjs con un puerto nuevo sin subir la cuenta del guardián'],
+  [PU, '  osrm: 5611,', '  osrm: 5611, otroSim: 5612,', 'espera 23', 'puertos.cjs con un puerto nuevo sin subir la cuenta del guardián'],
   ['pruebas/e2e/beta8f.cjs', '{ puerto: ENT.P.asc, publica', '{ puerto: ' + (44 * 100 + 4) + ', publica', MSP, 'App Store Connect con el puerto escrito'],
   ['pruebas/e2e/vid001.cjs', 'PUERTO: String(ENT.P.video)', "PUERTO: '" + (87 * 100 + 91) + "'", MSP, 'el servicio de video con el puerto escrito'],
   ['pruebas/e2e/com5d.cjs', 'localhost:${ENT.P.moderacion}/salud', 'localhost:' + (87 * 100 + 90) + '/salud', MSP, 'la salud de la moderación en localhost:puerto'],

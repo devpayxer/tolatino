@@ -51,6 +51,12 @@ export const TIPOS = {
   // Encargo s1 (0311) · La purga del borde (lib/borde.ts): el token de Cloudflare con SOLO el permiso «Cache Purge» de la zona, y el ID de la zona.
   cloudflare_purga_token: { es: "Cloudflare · token de la purga de la caché", en: "Cloudflare · cache purge token", ext: [], forma: "texto" },
   cloudflare_zona_id: { es: "Cloudflare · ID de la zona", en: "Cloudflare · zone ID", ext: [], forma: "texto" },
+  // 9dd-1 (0420) · DoorDash Drive (lib/drive-proveedor.ts): las tres de la llave de acceso del portal (firman el JWT) y el texto que DoorDash manda en
+  // «Authorization» con cada aviso (Basic Auth del portal; no hay firma del cuerpo). Sandbox en pruebas, producción solo en producción.
+  doordash_developer_id: { es: "DoorDash Drive · developer ID", en: "DoorDash Drive · developer ID", ext: [], forma: "texto" },
+  doordash_key_id: { es: "DoorDash Drive · key ID", en: "DoorDash Drive · key ID", ext: [], forma: "texto" },
+  doordash_signing_secret: { es: "DoorDash Drive · signing secret", en: "DoorDash Drive · signing secret", ext: [], forma: "texto" },
+  doordash_webhook_auth: { es: "DoorDash Drive · clave de los avisos (webhook)", en: "DoorDash Drive · webhook key", ext: [], forma: "texto" },
 } as const;
 export type TipoLlave = keyof typeof TIPOS;
 export const esTipo = (k: unknown): k is TipoLlave => typeof k === "string" && Object.hasOwn(TIPOS, k);
@@ -60,7 +66,7 @@ export const MAX_BYTES = 64 * 1024;
    entorno (el tipo en MAYÚSCULAS: stripe_secret_key → STRIPE_SECRET_KEY; la que el sobre sellado sigue pudiendo traer, de respaldo) y su proveedor. El fundador las pega en Integraciones › Llaves; el
    valor se cifra aquí como cualquier llave y solo lib/llaves-proveedores.ts lo vuelve a abrir (en la memoria del proceso). La lista cerrada de
    infra/comun/secretos.json dice lo mismo («llavero»: el tipo) y el guardián secretoConDueno comprueba que coincidan. */
-export type Proveedor = "stripe" | "telnyx" | "whatsapp" | "ses" | "anthropic" | "cloudflare";
+export type Proveedor = "stripe" | "telnyx" | "whatsapp" | "ses" | "anthropic" | "cloudflare" | "doordash";
 export const PROVEEDORES = {
   stripe_secret_key: { prov: "stripe" },
   stripe_publishable_key: { prov: "stripe" },
@@ -80,6 +86,10 @@ export const PROVEEDORES = {
   anthropic_api_key: { prov: "anthropic" },
   cloudflare_purga_token: { prov: "cloudflare" },
   cloudflare_zona_id: { prov: "cloudflare" },
+  doordash_developer_id: { prov: "doordash" },
+  doordash_key_id: { prov: "doordash" },
+  doordash_signing_secret: { prov: "doordash" },
+  doordash_webhook_auth: { prov: "doordash" },
 } as const satisfies Partial<Record<TipoLlave, { prov: Proveedor }>>;
 export type TipoProveedor = keyof typeof PROVEEDORES;
 export const esTipoProveedor = (k: unknown): k is TipoProveedor => typeof k === "string" && Object.hasOwn(PROVEEDORES, k);
@@ -126,6 +136,9 @@ export function revisarTexto(tipo: TipoProveedor, crudo: string, entorno: string
     case "anthropic_api_key": if (!/^sk-ant-[A-Za-z0-9_-]{20,300}$/.test(v)) e = mal("No es una llave de la API de Anthropic (empieza con sk-ant-).", "It is not an Anthropic API key (it starts with sk-ant-)."); break;
     case "cloudflare_purga_token": if (!/^[A-Za-z0-9_-]{32,200}$/.test(v)) e = mal("No es un token de la API de Cloudflare (letras, números, guion y guion bajo; el de «Cache Purge» de la zona).", "It is not a Cloudflare API token (letters, numbers, dash and underscore; the zone's «Cache Purge» one)."); break;
     case "cloudflare_zona_id": if (!/^[0-9a-f]{32}$/.test(v)) e = mal("El ID de la zona son 32 letras y números (a-f, 0-9), en la página de la zona en Cloudflare.", "The zone ID is 32 letters and numbers (a-f, 0-9), on the zone page in Cloudflare."); break;
+    case "doordash_developer_id": case "doordash_key_id": if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)) e = mal("No es un ID de DoorDash (36 caracteres con guiones, como en Credentials del portal).", "It is not a DoorDash ID (36 characters with dashes, as in the portal's Credentials)."); break;
+    case "doordash_signing_secret": if (!/^[A-Za-z0-9_-]{32,128}={0,2}$/.test(v)) e = mal("No es el signing secret de DoorDash (letras, números, guion y guion bajo; se copia de la ventana de la llave nueva).", "It is not the DoorDash signing secret (letters, numbers, dash and underscore; copy it from the new key window)."); break;
+    case "doordash_webhook_auth": if (!/^[A-Za-z0-9._~+/=-]{32,256}$/.test(v)) e = mal("La clave de los avisos lleva de 32 a 256 letras, números o . _ ~ + / = - (la misma que se escribe en Webhooks del portal).", "The webhook key takes 32 to 256 letters, numbers or . _ ~ + / = - (the same one typed in the portal's Webhooks)."); break;
   }
   return e ?? { ok: true, valor: v, meta };
 }

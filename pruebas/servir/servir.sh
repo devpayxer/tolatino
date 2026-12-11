@@ -88,6 +88,8 @@ VARS+=(STRIPE_API_BASE=http://127.0.0.1:$P_PROVSTRIPE TELNYX_API_BASE=http://127
 VARS+=(SES_API_BASE=http://127.0.0.1:$P_PROVSES ANTHROPIC_API_BASE=http://127.0.0.1:$P_PROVANTHROPIC)
 # s1 · La purga del borde (lib/borde.ts) y su «Probar» van al simulador de la API de Cloudflare (lo levanta fot-purga). PROHIBIDA en producción.
 VARS+=(CLOUDFLARE_API_BASE=http://127.0.0.1:$P_PROVCLOUDFLARE)
+# 9dd-1 · DoorDash Drive (lib/drive-proveedor.ts) y su «Probar» van al simulador de la API de Drive (lo levanta prov9v). PROHIBIDA en producción.
+VARS+=(DOORDASH_API_BASE=http://127.0.0.1:$P_PROVDOORDASH)
 # AO 5b · Las fuentes de noticias de los anfitriones (lib/noticias-lector.ts): en pruebas, el DNS y la descarga van al simulador; nunca sale a internet.
 VARS+=(NOTICIAS_RSS_BASE=http://127.0.0.1:$P_PROVRSS)
 # 3 dic · «Lo que te toca» pregunta si el dominio del sandbox contesta por HTTPS: en las pruebas, un puerto local donde nadie escucha (nunca internet; CI

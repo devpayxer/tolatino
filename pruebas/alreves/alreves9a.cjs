@@ -32,6 +32,8 @@ const casos = [
   ['launchConDestino', LC, '## Infraestructura\n', '## Infraestructura\n- [ ] **→ 9x** · un bloque que no existe.\n'],
   ['launchConDestino', LC, '## Infraestructura\n', '## Infraestructura\n- [ ] **→ 9w-13** · una parte de 9w que no está en el plan.\n'],
   ['launchConDestino', LC, '## Infraestructura\n', '## Infraestructura\n- [ ] **→ 9w-inventado** · un destino inventado.\n'],
+  ['launchConDestino', LC, '## Infraestructura\n', '## Infraestructura\n- [ ] **→ 9dd-12** · una parte de 9dd que no está en el plan.\n'],
+  ['launchConDestino', LC, '## Infraestructura\n', '## Infraestructura\n- [ ] **→ 9ddx** · un destino inventado.\n'],
   ['launchConDestino', LC, '## Infraestructura\n', '## Infraestructura\n- **Una viñeta suelta** sin casilla.\n'],
   ['launchConDestino', LC, '## Infraestructura\n', '## Infraestructura\n- [x] **→ después de abrir (DA-99)** · algo que no está en DESPUES.\n'],
   ['launchConDestino', DA, '## Desde LAUNCH-CHECKLIST (9a)\n', '## Desde LAUNCH-CHECKLIST (9a)\n\n- **DA-98** · algo que no está en LAUNCH.\n'],
@@ -76,9 +78,10 @@ for (const [g, f, c] of crear) {
 // e2eEnElRepo: quitar una prueba que PROGRESS nombra
 { const f = path.join(R, 'pruebas/e2e/evt6c.cjs'), x = f + '.zz9a'; fs.renameSync(f, x); let r; try { r = correr('e2eEnElRepo'); } finally { fs.renameSync(x, f); } informe('e2eEnElRepo', 'sin evt6c en el repo', r); }
 // launchConDestino al derecho: «→ 9w-3» (una parte del plan de 9w, AZ) es un destino válido y no rompe nada.
-{ const f = path.join(R, LC), orig = fs.readFileSync(f, 'utf8'); fs.writeFileSync(f, orig.replace('## Infraestructura\n', () => '## Infraestructura\n- [ ] **→ 9w-3** · una parte del plan de 9w.\n'));
+// Y «→ 9dd» / «→ 9dd-3» (DoorDash Drive de respaldo, BN; partes 9dd-0…9dd-11 del plan).
+for (const d of ['9w-3', '9dd', '9dd-3']) { const f = path.join(R, LC), orig = fs.readFileSync(f, 'utf8'); fs.writeFileSync(f, orig.replace('## Infraestructura\n', () => `## Infraestructura\n- [ ] **→ ${d}** · una parte del plan.\n`));
   let r; try { r = correr('launchConDestino'); } finally { fs.writeFileSync(f, orig); }
-  total++; const pasa = !r[0] && orig.includes('## Infraestructura\n'); console.log(`  ${pasa ? '✓' : '✗'} launchConDestino al derecho (→ 9w-3 pasa)${r[1] ? ' → ' + r[1].trim().slice(0, 170) : ''}`); if (pasa) bien++; }
+  total++; const pasa = !r[0] && orig.includes('## Infraestructura\n'); console.log(`  ${pasa ? '✓' : '✗'} launchConDestino al derecho (→ ${d} pasa)${r[1] ? ' → ' + r[1].trim().slice(0, 170) : ''}`); if (pasa) bien++; }
 // Y sin defectos, todos limpios (sinEnConstruccion y launchConDestino solo AVISAN fuera de la Fase 9).
 let limpio = require('../lib/alreves-fin.cjs')(R, { mostrar: true });
 console.log(`\n${bien}/${total} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);

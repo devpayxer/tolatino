@@ -51,7 +51,7 @@ export async function sumaReciente(scope: Scope, k: string, horas = 24): Promise
 /* ── Corta-circuito compartido ──
    cerrado = se llama · abierto = no se llama (responde al instante sin servicio) · prueba = pasó el corte y ESTE proceso prueba una vez (los
    demás siguen viendo abierto mientras tanto). Si la base no responde, se llama igual (el servicio tiene su propio límite de tiempo). */
-export type Corte = "traductor" | "moderacion_img";
+export type Corte = "traductor" | "moderacion_img" | "doordash";
 export async function estadoCorte(nombre: Corte, corteMs: number): Promise<"cerrado" | "abierto" | "prueba"> {
   const r = await db().query<{ e: "cerrado" | "abierto" | "prueba" }>(`select corte_estado($1, $2::int) as e`, [nombre, Math.ceil(corteMs / 1000)]).catch(() => null);
   return r?.rows[0]?.e ?? "cerrado";

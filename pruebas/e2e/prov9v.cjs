@@ -28,7 +28,7 @@ const nombreDe = (tipo) => { const m = new RegExp(`^\\s+${tipo}: \\{ es: "([^"]+
 const ADM = '5705550199', DAYANA = '5705550677', V = 'van-express-nyc';
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15';
 const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
-const KINDS = "('stripe_secret_key','stripe_publishable_key','stripe_webhook_secret','stripe_webhook_secret_connect','telnyx_api_key','telnyx_public_key','telnyx_from','whatsapp_app_secret','whatsapp_verify_token','whatsapp_token','whatsapp_waba_id','ses_access_key_id','ses_secret_access_key','correo_sns_tema','anthropic_api_key')";
+const KINDS = "('stripe_secret_key','stripe_publishable_key','stripe_webhook_secret','stripe_webhook_secret_connect','telnyx_api_key','telnyx_public_key','telnyx_from','whatsapp_app_secret','whatsapp_verify_token','whatsapp_token','whatsapp_waba_id','ses_access_key_id','ses_secret_access_key','correo_sns_tema','anthropic_api_key','doordash_developer_id','doordash_key_id','doordash_signing_secret','doordash_webhook_auth')";
 const limpiar = () => sql(`set session_replication_role = replica; delete from store_secret_reads where secret_id in (select id from store_secrets where kind in ${KINDS}); delete from store_secrets where kind in ${KINDS}; delete from store_secret_checks; select pg_notify('tl_config', 'prueba prov9v')`);
 // 28 nov · Con session_replication_role = replica el disparador de store_secrets no avisa (NOTIFY tl_config): sin este aviso a mano, el lector del
 // servidor seguía con las llaves de una corrida que se cortó a medias y la repetición fallaba en su primera comprobación («1 DE 3»).
@@ -44,7 +44,7 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
   limpiar();
   process.on('exit', () => { try { limpiar(); } catch { /* sin base */ } });
   // Las contrapartes de «Probar» (el servidor las llama por las tres direcciones de servir.sh). Sin llaves aceptadas: todo lo que llegue es 401.
-  const SIM = await SIMPROV.iniciar({ stripe: ENT.P.provStripe, telnyx: ENT.P.provTelnyx, meta: ENT.P.provMeta, ses: ENT.P.provSes, anthropic: ENT.P.provAnthropic });
+  const SIM = await SIMPROV.iniciar({ stripe: ENT.P.provStripe, telnyx: ENT.P.provTelnyx, meta: ENT.P.provMeta, ses: ENT.P.provSes, anthropic: ENT.P.provAnthropic, doordash: ENT.P.provDoordash });
   const SVC = sql(`select id from items where business_id = '${V}' and name->>'es' = 'Hazleton → Washington Heights' and removed_at is null order by id limit 1`);
   ok(/^\d+$/.test(SVC), `el viaje de ${V} para ver la llave pública en el pago (${SVC})`);
   const br = await chromium.launch(), errs = [];
@@ -207,8 +207,9 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
   const ultima = (kind) => sql(`select fingerprint || '|' || source || '|' || ok::text || '|' || result from store_secret_checks where kind = '${kind}' order by id desc limit 1`).split('|');
   const claves = [];
   // tambien / vTambien / nTambien: la compañera que se prueba con la misma llamada (el ID de la cuenta de WhatsApp; la llave secreta de SES), su valor y su nombre.
-  // rechazo: lo que contesta el proveedor a una llave que no conoce (401; SES, 403).
-  const ciclo = async ({ prov, nombre, paso: pk, fila, tipos, clave, faltan, otra, tambien, vTambien, nTambien, rechazo = 401 }) => {
+  // rechazo: lo que contesta el proveedor a una llave que no conoce (401; SES, 403). bueno: lo que contesta a una buena (200; DoorDash, 404: «Probar» lee
+  // una entrega que no existe, sin crear nada).
+  const ciclo = async ({ prov, nombre, paso: pk, fila, tipos, clave, faltan, otra, tambien, vTambien, nTambien, rechazo = 401, bueno = 200 }) => {
     const nK1 = tambien ? 2 : 1; // en WhatsApp y SES la prueba pulsa «Probar» en una y también en su compañera: dos llamadas al simulador
     const K1 = clave(), K2 = clave(), n0 = SIM.llamadas(prov).length;
     claves.push(K1, K2);
@@ -224,7 +225,7 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
     if (tambien) { await probarUI(pa, tambien, SIRVE); ok(ultima(tambien).join('|') === `${sha(vTambien)}|llavero|true|sirve` && ultima(fila).join('|') === `${sha(K1)}|llavero|true|sirve`, `${nombre}: ${nTambien} también se prueba aparte, sirve y anota a su compañera`); }
     await pa.screenshot({ path: `${OUT}q-${prov}-sirve-1360.png`, fullPage: true });
     ok(ultima(fila).join('|') === `${sha(K1)}|llavero|true|sirve`, `${nombre}: la pantalla dijo «La llave sirve» y quedó anotado: huella de la llave en uso, de dónde vino, sirvió, «sirve»`);
-    ok(SIM.llamadas(prov, sha(K1)).length === nK1 && SIM.llamadas(prov, sha(K1)).every((x) => x.estado === 200) && SIM.llamadas(prov).length === n0 + nK1, `${nombre}: el simulador recibió ${nK1} llamada(s), firmadas con la llave pegada (misma huella), y contestó 200`);
+    ok(SIM.llamadas(prov, sha(K1)).length === nK1 && SIM.llamadas(prov, sha(K1)).every((x) => x.estado === bueno) && SIM.llamadas(prov).length === n0 + nK1, `${nombre}: el simulador recibió ${nK1} llamada(s), firmadas con la llave pegada (misma huella), y contestó ${bueno}`);
     // 28 nov · La fila cambia a «probada» cuando la pantalla se refresca después de «Probar»: se espera (hasta 10 s) en vez de leerla al instante.
     ok(await pa.waitForFunction(() => document.body.innerText.includes('probada'), null, { timeout: 10000 }).then(() => true, () => false), `${nombre}: la fila dice «probada»`);
     let S = await salud();
@@ -283,6 +284,15 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
   // El modelo: GET /v1/models con la cabecera de la llave; la llave mala → 401.
   await ciclo({ prov: 'anthropic', nombre: 'Anthropic', paso: '9-1.5', fila: 'anthropic_api_key', tipos: [], clave: () => 'sk-' + 'ant-' + al(48), faltan: 'Faltan 1 de 1 llaves' });
   retirarTodo(['anthropic_api_key']);
+  // 11 dic · DoorDash Drive (9dd-1): el ID del desarrollador, el ID de la llave y el secreto de firma firman juntos un JWT; el simulador lo RECALCULA
+  // (aceptar con el secreto y el desarrollador) y anota la huella del ID de la llave. «Probar» lee una entrega que no existe: 404 = la llave sirve. El
+  // texto del aviso (webhook) no se prueba, pero «Lo que te toca» lo pide (faltan 4 de 4). Una pulsación anota a las tres con SU huella.
+  const DEV = crypto.randomUUID(), DSEC = al(43), DWH = al(48);
+  claves.push(DEV, DSEC, DWH);
+  await ciclo({ prov: 'doordash', nombre: 'DoorDash', paso: '9-1.6', fila: 'doordash_key_id', tipos: [['doordash_developer_id', DEV], ['doordash_signing_secret', DSEC], ['doordash_webhook_auth', DWH]], clave: () => crypto.randomUUID(),
+    faltan: `Faltan 4 de ${deProv('doordash')} llaves`, otra: { secreto: DSEC, developer: DEV }, tambien: 'doordash_signing_secret', vTambien: DSEC, nTambien: 'el secreto de firma', bueno: 404 });
+  ok(ultima('doordash_developer_id').join('|') === `${sha(DEV)}|llavero|false|rechazada`, 'DoorDash: la prueba con el ID de la llave NUEVO anotó también al ID del desarrollador, con SU huella');
+  retirarTodo(['doordash_developer_id', 'doordash_key_id', 'doordash_signing_secret', 'doordash_webhook_auth']);
 
   console.log('   · Nada se escapó: ni una llave de la sección en la pantalla, las respuestas, el registro del servidor ni lo que anotó el simulador');
   const todas = [...claves, TK, WABA];

@@ -148,7 +148,7 @@ export async function saludAdmin(): Promise<DatosSalud> {
     db().query<{ n: number }>(`select count(*)::int as n from audit_entries where target_kind = 'stripe_event' and action = 'stripe.webhook.rechazado' and at > now() - interval '7 days'`),
   ]);
   const cruzados = cr.rows[0]?.n ?? 0;
-  const proveedores = (["stripe", "telnyx", "whatsapp", "ses", "anthropic", "cloudflare"] as const).map((prov) => {
+  const proveedores = (["stripe", "telnyx", "whatsapp", "ses", "anthropic", "cloudflare", "doordash"] as const).map((prov) => {
     const L = orig.filter((o) => o.prov === prov), P = pru.filter((x) => L.some((o) => o.tipo === x.kind && o.huella === x.huella)).sort((a, b) => b.at.localeCompare(a.at))[0];
     return { prov, total: L.length, llavero: L.filter((o) => o.origen === "llavero").length, entorno: L.filter((o) => o.origen === "entorno").length, sombra: L.filter((o) => o.sombra).length,
       faltan: L.filter((o) => !o.origen).map((o) => o.tipo), prueba: P ? { ok: P.ok, resultado: P.resultado, at: P.at } : null,

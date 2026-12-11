@@ -113,12 +113,14 @@ export async function loQueTeToca(): Promise<Paquete[]> {
     ] },
     // 9j · Los paquetes de la Fase 9 (fase9-apertura.md §10): cada uno con su paso a paso; el sistema marca lo que puede ver (la llave real de cada
     // proveedor en los secretos del entorno, sin mostrarla; el equipo con su segundo factor). Lo demás lo marca el fundador.
-    { k: "9-1", t: { es: "Paquete 9-1 · Pagos y mensajes", en: "Package 9-1 · Payments and messages" }, s: { es: "Stripe, Telnyx, WhatsApp, Amazon SES y Anthropic. Cada llave la pegas tú en Sistema › Integraciones › Llaves y tocas «Probar»: se cifra en el servidor y nunca pasa por el chat. Telnyx va primero en producción (el código para entrar sale por SMS).", en: "Stripe, Telnyx, WhatsApp, Amazon SES and Anthropic. You paste each key in System › Integrations › Keys and tap «Test»: it is encrypted on the server and never goes through the chat. Telnyx goes first in production (the sign-in code is sent by SMS)." }, pasos: [
+    { k: "9-1", t: { es: "Paquete 9-1 · Pagos y mensajes", en: "Package 9-1 · Payments and messages" }, s: { es: "Stripe, Telnyx, WhatsApp, Amazon SES, Anthropic y DoorDash Drive. Cada llave la pegas tú en Sistema › Integraciones › Llaves y tocas «Probar»: se cifra en el servidor y nunca pasa por el chat. Telnyx va primero en producción (el código para entrar sale por SMS).", en: "Stripe, Telnyx, WhatsApp, Amazon SES, Anthropic and DoorDash Drive. You paste each key in System › Integrations › Keys and tap «Test»: it is encrypted on the server and never goes through the chat. Telnyx goes first in production (the sign-in code is sent by SMS)." }, pasos: [
       P("9-1.1", { es: "Stripe: cuenta de la empresa y Connect", en: "Stripe: company account and Connect" }, { es: "Verificación del negocio y del dueño, banco de la plataforma, perfil de Connect (mercado, Express); primero en modo prueba, después en vivo.", en: "Business and owner verification, platform bank, Connect profile (marketplace, Express); test mode first, then live." }, "https://dashboard.stripe.com/register", proveedor("stripe")),
       P("9-1.2", { es: "Telnyx: número y registro 10DLC", en: "Telnyx: number and 10DLC registration" }, { es: "La cuenta, el número de To'Latino y el registro de la marca y las campañas (los textos los dejamos listos para tocar «Enviar»).", en: "The account, To'Latino's number and the brand and campaign registration (we leave the texts ready to tap «Submit»)." }, "https://portal.telnyx.com/", proveedor("telnyx")),
       P("9-1.3", { es: "Meta: WhatsApp Business verificado", en: "Meta: verified WhatsApp Business" }, { es: "El número, la app y el token permanente. Las plantillas las manda Claude por la API.", en: "The number, the app and the permanent token. Claude submits the templates through the API." }, "https://business.facebook.com/", proveedor("whatsapp")),
       P("9-1.4", { es: "Amazon SES: salir del modo de prueba", en: "Amazon SES: leave the sandbox" }, { es: "La cuenta y el formulario de AWS (el texto del uso lo dejamos listo). El DNS lo pone Claude por Cloudflare.", en: "The account and the AWS form (we leave the use-case text ready). Claude sets the DNS through Cloudflare." }, "https://console.aws.amazon.com/ses/", proveedor("ses")),
       P("9-1.5", { es: "Anthropic: cuenta, facturación y retención cero", en: "Anthropic: account, billing and zero retention" }, { es: "Para El Compa en producción, con el tope de gasto de PLAN §8.", en: "For El Compa in production, with the spending cap in PLAN §8." }, "https://console.anthropic.com/", proveedor("anthropic")),
+      // 9dd-1 · DoorDash Drive de respaldo (BN): la cuenta de desarrollador (sandbox en pruebas; producción tras la demo) y sus llaves en el llavero.
+      P("9-1.6", { es: "DoorDash Drive: cuenta, acceso y llaves", en: "DoorDash Drive: account, access and keys" }, { es: "Pedir el acceso a Drive en el portal, crear la llave (sandbox en pruebas, producción después de la demo) y pegar sus tres datos y la clave de los avisos en DoorDash. Plan doordash-drive §10.", en: "Request Drive access in the portal, create the key (sandbox in testing, production after the demo) and paste its three values and the webhook key under DoorDash. Plan doordash-drive §10." }, "https://developer.doordash.com/portal", proveedor("doordash")),
     ] },
     { k: "9-2", t: { es: "Paquete 9-2 · Abogado y contador", en: "Package 9-2 · Lawyer and accountant" }, s: { es: "Sin su revisión no se publica nada legal en producción ni se abre (su costo es decisión tuya: no está en PLAN §8).", en: "Without their review nothing legal is published in production and nothing opens (their cost is your decision: it is not in PLAN §8)." }, pasos: [
       P("9-2.1", { es: "Contratar un abogado de Pennsylvania", en: "Hire a Pennsylvania lawyer" }, { es: "Una consulta con la lista que generamos (docs/legal/para-el-abogado.md).", en: "One consultation with the list we generate (docs/legal/para-el-abogado.md)." }, null),
@@ -154,7 +156,7 @@ export async function loQueTeToca(): Promise<Paquete[]> {
 
 /* 9j · 23 nov · Lo que el sistema puede ver de los proveedores del Paquete 9-1: cada llave que el proveedor necesita está (en el llavero o en el entorno,
    por el lector: nunca cuál es), la última «Probar» de ESA huella salió bien (las que se prueban) y nada apunta a un simulador. Sin valores. */
-type Prov = "stripe" | "telnyx" | "whatsapp" | "ses" | "anthropic";
+type Prov = "stripe" | "telnyx" | "whatsapp" | "ses" | "anthropic" | "doordash";
 const NECESITA: Record<Prov, TipoProveedor[]> = {
   // whconn · Las dos firmas de los avisos: la de la cuenta de la plataforma y la del endpoint «Connected accounts» (sin ella, los avisos de las cuentas
   // conectadas se rechazan).
@@ -163,14 +165,17 @@ const NECESITA: Record<Prov, TipoProveedor[]> = {
   whatsapp: ["whatsapp_token", "whatsapp_waba_id", "whatsapp_app_secret", "whatsapp_verify_token"],
   ses: ["ses_access_key_id", "ses_secret_access_key", "correo_sns_tema"],
   anthropic: ["anthropic_api_key"],
+  doordash: ["doordash_developer_id", "doordash_key_id", "doordash_signing_secret", "doordash_webhook_auth"],
 };
-const PROBADAS: TipoProveedor[] = ["stripe_secret_key", "telnyx_api_key", "whatsapp_token", "whatsapp_waba_id", "ses_access_key_id", "anthropic_api_key"];
+const PROBADAS: TipoProveedor[] = ["stripe_secret_key", "telnyx_api_key", "whatsapp_token", "whatsapp_waba_id", "ses_access_key_id", "anthropic_api_key",
+  "doordash_developer_id", "doordash_key_id", "doordash_signing_secret"];
 function estadoProveedor(orig: Awaited<ReturnType<typeof origenes>>, pruebas: Awaited<ReturnType<typeof ultimasPruebas>>) {
   const e = process.env;
   // El correo: fuera de producción el modo de fábrica YA es «pruebas» (lib/correo modoCorreo), aunque nadie ponga la variable: el sandbox no manda correos.
   const simulador: Record<Prov, boolean> = {
     stripe: !!e.STRIPE_API_BASE || !!e.TOLATINO_PAGOS_SIMULADOR, telnyx: e.TOLATINO_SMS_MODO !== "telnyx" || !!e.TELNYX_API_BASE,
     whatsapp: !!e.WHATSAPP_API_BASE, ses: modoCorreo() === "pruebas" || !!e.SES_API_BASE, anthropic: !!e.ANTHROPIC_API_BASE,
+    doordash: !!e.DOORDASH_API_BASE,
   };
   return (k: Prov): { ok: boolean; por: Bi } => {
     const faltan = NECESITA[k].filter((t) => !orig.find((o) => o.tipo === t)?.origen);

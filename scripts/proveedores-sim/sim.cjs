@@ -19,6 +19,8 @@
              pruebas de El Compa es lib/compa/modelo-simulador.ts).
    - Cloudflare POST /client/v4/zones/{zona}/purge_cache {files}  200 { success: true, result: { id } } · 403 code 10000 (otra llave) · 404 code 7003 (otra zona)
              · 400 (sin «files» o más de 100) · fallarCf(n, 429|500). La usan la purga del borde y su «Probar» (lib/borde.ts; prueba fot-purga).
+   - DoorDash Drive v2 (9dd-1; DOORDASH_API_BASE) · JWT HS256 verificado, cotizar / aceptar / leer / cambiar la propina / cancelar con los códigos de su
+             especificación, estados, avisos con su «Authorization». El detalle, junto al código (doordash).
    - RSS     (AO 5b, las fuentes de noticias de los anfitriones; NOTICIAS_RSS_BASE) GET /__dns/<servidor> → { direcciones: [...] } de la tabla que la prueba
              le dio con `dns` (404 si no está: como un nombre que no existe) · GET /fuente/<servidor><ruta> → lo que la prueba le dio con `fuente` (estado,
              tipo, cuerpo, redirección, gzip, «bytes»: un cuerpo de ese tamaño, para el tope; o «reintentar»: la cabecera Retry-After, p. ej. estado 429
@@ -151,6 +153,88 @@ async function iniciar(puertos, host = '127.0.0.1') {
     }
     anota('cloudflare', req, k, est); fin(res, est, r);
   };
+  // 9dd-1 · DoorDash Drive v2 (la referencia oficial leída el 11 dic: OpenAPI 2.1.59, guías y términos v2). Lo que se imita:
+  //   · JWT HS256 en «Authorization: Bearer»: cabecera { alg: HS256, typ: JWT, dd-ver: DD-JWT-V1 }, cuerpo { aud: doordash, iss: developer_id, kid: key_id,
+  //     iat, exp }; la firma se RECALCULA con el signing_secret (base64url) que la prueba dio para ESE key_id; exp - iat ≤ 30 min; iat no en el futuro;
+  //     vencido u otra cuenta → 401 authentication_error. Se anota la huella del key_id (nunca el JWT ni el secreto).
+  //   · POST /drive/v2/quotes: 400 validation_error (sin external_delivery_id con su patrón o sin dropoff_address) · 409 duplicate_delivery_id · 422
+  //     invalid_delivery_parameters (reason) · 200 con delivery_status «quote», fee, fee_components (suman fee), tax, currency, horas estimadas. Sin
+  //     expires_at (la API no lo da): vale 5 min, con el reloj del simulador (adelantarDd).
+  //     Tarifa pública (pricing + términos v2 §2.3.2): $9.75 hasta 5 mi + $0.75 por milla entera de más hasta 15; > 15 → 422 distance_too_long. Con la
+  //     propina confirmada en la cuenta (aceptar con descuentoPropina: términos v2 «Tips»), $2.75 menos en cada entrega. La distancia y la cobertura salen
+  //     del código postal de entrega (zonaDd; sin dato, 3 mi).
+  //   · POST /drive/v2/quotes/{id}/accept: 404 unknown_delivery_id · 409 duplicate_delivery_id (ya aceptada: NO devuelve la misma) · 400 validation_error
+  //     (la cotización pasó de 5 min) · 200 «created» con tip, tracking_url y support_reference.
+  //   · GET /drive/v2/deliveries/{id}: 404 unknown_delivery_id o la entrega.
+  //   · PATCH /drive/v2/deliveries/{id} (tip): 409 update_not_allowed con reason (delivery_picked_up / delivery_completed / delivery_cancelled).
+  //   · PUT /drive/v2/deliveries/{id}/cancel: solo en «created» (antes del Dasher); después 409 cancel_not_allowed (cancellation_window_closed /
+  //     delivery_picked_up / delivery_completed / delivery_cancelled).
+  //   · avanzarDd(id, estado): mueve la entrega (incluido el retroceso a «created» si el Dasher se desasigna antes de recoger, como la API).
+  //   · avisarDd(url, autorizacion, avisos, { repetir, desordenar }): manda los avisos con el «Authorization» que la prueba da (Basic Auth del portal: no
+  //     hay firma del cuerpo), cada uno hasta `repetir` veces y, si se pide, en otro orden.
+  //   · fallarDd(n, estado): los próximos n pedidos contestan ese estado (429 / 500) antes de mirar nada más.
+  const ddCuentas = new Map(), ddEntregas = new Map(), ddZonas = new Map(), ddFallos = [];
+  let ddReloj = 0;
+  const ahoraDd = () => Date.now() + ddReloj;
+  const ddErr = (code, message, extra = {}) => ({ code, message, ...extra });
+  const ID_DD = /^[a-zA-Z0-9-._~]+$/;
+  const jwtDd = (h) => {
+    const t = bearer(h), p = t ? t.split('.') : [];
+    if (p.length !== 3) return { kid: null, ok: false };
+    let cab, cue; try { cab = JSON.parse(Buffer.from(p[0], 'base64url').toString('utf8')); cue = JSON.parse(Buffer.from(p[1], 'base64url').toString('utf8')); } catch { return { kid: null, ok: false }; }
+    const kid = typeof cue?.kid === 'string' ? cue.kid : null, c = kid ? ddCuentas.get(huella(kid)) : null, s = Math.floor(Date.now() / 1000);
+    if (!c || cab?.alg !== 'HS256' || cab?.typ !== 'JWT' || cab?.['dd-ver'] !== 'DD-JWT-V1' || cue.aud !== 'doordash' || cue.iss !== c.developer) return { kid, ok: false };
+    if (!Number.isInteger(cue.iat) || !Number.isInteger(cue.exp) || cue.iat > s + 5 || cue.exp <= s || cue.exp - cue.iat > 1800) return { kid, ok: false };
+    const firma = crypto.createHmac('sha256', Buffer.from(c.secreto.replace(/=+$/, ''), 'base64url')).update(`${p[0]}.${p[1]}`).digest('base64url');
+    return { kid, ok: igual(firma, p[2]), cuenta: c };
+  };
+  const vistaDd = (e) => ({ external_delivery_id: e.id, delivery_status: e.estado, currency: 'USD', fee: e.fee, fee_components: [{ type: 'distance_based_fee', amount: e.fee }], tax: 0, tax_components: [],
+    order_value: e.order_value, tip: e.tip, pickup_time_estimated: new Date(e.creada + 15 * 60_000).toISOString(), dropoff_time_estimated: new Date(e.creada + 35 * 60_000).toISOString(),
+    tracking_url: e.estado === 'quote' ? undefined : `https://doordash.com/drive/portal/track/${e.ref}`, support_reference: e.estado === 'quote' ? undefined : e.soporte,
+    dasher_name: e.dasher ?? undefined, cancellation_reason: e.motivo ?? undefined, pickup_address: e.pickup_address, dropoff_address: e.dropoff_address });
+  const DESPUES = { picked_up: 1, enroute_to_dropoff: 1, arrived_at_dropoff: 1, enroute_to_return: 1, arrived_at_return: 1 };
+  const yaNo = (e) => (e.estado === 'delivered' || e.estado === 'returned' ? 'delivery_completed' : e.estado === 'cancelled' ? 'delivery_cancelled' : DESPUES[e.estado] ? 'delivery_picked_up' : null);
+  const doordash = async (req, res) => {
+    const u = new URL(req.url, 'http://x'), cuerpo = await cuerpoDe(req), a = jwtDd(req.headers.authorization);
+    const q = /^\/drive\/v2\/quotes(?:\/([^/]+)\/accept)?$/.exec(u.pathname), d = /^\/drive\/v2\/deliveries\/([^/]+?)(\/cancel)?$/.exec(u.pathname);
+    let est, r;
+    let j = null; if (cuerpo.length) { try { j = JSON.parse(cuerpo.toString('utf8')); } catch { j = undefined; } }
+    if (!a.ok) { est = 401; r = ddErr('authentication_error', 'The [iss] claim in the JWT is not valid or the signature does not match'); }
+    else if (ddFallos.length) { est = ddFallos.shift(); r = est === 429 ? ddErr('too_many_requests', 'Too many requests') : ddErr('service_fault', 'Internal error'); }
+    else if (j === undefined) { est = 400; r = ddErr('validation_error', 'The request body is not valid JSON', { field_errors: [] }); }
+    else if (q && !q[1] && req.method === 'POST') {
+      const id = j?.external_delivery_id, zip = j?.dropoff_address_components?.zip_code, z = ddZonas.get(String(zip ?? '')) ?? { millas: 3, cobertura: true };
+      if (typeof id !== 'string' || !ID_DD.test(id) || typeof j?.dropoff_address !== 'string' || !j.dropoff_address) { est = 400; r = ddErr('validation_error', 'Validation failed', { field_errors: [{ field: typeof id === 'string' && ID_DD.test(id) ? 'dropoff_address' : 'external_delivery_id', error: 'is required' }] }); }
+      else if (ddEntregas.has(id)) { est = 409; r = ddErr('duplicate_delivery_id', 'A delivery with this external_delivery_id already exists'); }
+      else if (!z.cobertura) { est = 422; r = ddErr('invalid_delivery_parameters', 'Dropoff address is not in coverage', { reason: 'delivery_address_not_in_coverage' }); }
+      else if (z.millas > 15) { est = 422; r = ddErr('invalid_delivery_parameters', 'Distance between pickup and dropoff is too long', { reason: 'distance_too_long' }); }
+      else {
+        const fee = 975 + 75 * Math.max(0, Math.ceil(z.millas - 5)) - (a.cuenta.descuentoPropina ? 275 : 0);
+        const e = { id, estado: 'quote', fee, tip: Number.isInteger(j.tip) ? j.tip : 0, order_value: Number.isInteger(j.order_value) ? j.order_value : 0, creada: ahoraDd(), cotizada: ahoraDd(),
+          ref: crypto.randomBytes(8).toString('hex'), soporte: String(100000000 + ddEntregas.size), pickup_address: String(j.pickup_address ?? ''), dropoff_address: j.dropoff_address, cuerpo: j };
+        ddEntregas.set(id, e); est = 200; r = vistaDd(e);
+      }
+    } else if (q && q[1] && req.method === 'POST') {
+      const e = ddEntregas.get(q[1]);
+      if (!e) { est = 404; r = ddErr('unknown_delivery_id', 'Delivery not found'); }
+      else if (e.estado !== 'quote') { est = 409; r = ddErr('duplicate_delivery_id', 'This quote was already accepted'); }
+      else if (ahoraDd() - e.cotizada > 5 * 60_000) { est = 400; r = ddErr('validation_error', 'The quote has expired; request a new one', { field_errors: [] }); }
+      else { if (Number.isInteger(j?.tip) && j.tip >= 0) e.tip = j.tip; e.estado = 'created'; est = 200; r = vistaDd(e); }
+    } else if (d && !d[2] && (req.method === 'GET' || req.method === 'PATCH')) {
+      const e = ddEntregas.get(d[1]);
+      if (!e) { est = 404; r = ddErr('unknown_delivery_id', 'Delivery not found'); }
+      else if (req.method === 'GET') { est = 200; r = vistaDd(e); }
+      else if (yaNo(e)) { est = 409; r = ddErr('update_not_allowed', 'This delivery can no longer be updated', { reason: yaNo(e) }); }
+      else { if (Number.isInteger(j?.tip) && j.tip >= 0) e.tip = j.tip; est = 200; r = vistaDd(e); }
+    } else if (d && d[2] && req.method === 'PUT') {
+      const e = ddEntregas.get(d[1]);
+      if (!e || e.estado === 'quote') { est = 404; r = ddErr('unknown_delivery_id', 'Delivery not found'); }
+      else if (e.estado !== 'created') { est = 409; r = ddErr('cancel_not_allowed', 'Deliveries can\'t be cancelled after a Dasher is assigned', { reason: yaNo(e) ?? 'cancellation_window_closed' }); }
+      else { e.estado = 'cancelled'; e.motivo = 'cancelled_by_creator'; est = 200; r = vistaDd(e); }
+    } else { est = 404; r = ddErr('not_found', 'Not found'); }
+    anota('doordash', req, a.kid, est); fin(res, est, r);
+  };
+  const ESTADOS_DD = ['created', 'confirmed', 'enroute_to_pickup', 'arrived_at_pickup', 'picked_up', 'enroute_to_dropoff', 'arrived_at_dropoff', 'delivered', 'enroute_to_return', 'arrived_at_return', 'returned', 'cancelled'];
   // AO 5b · Las fuentes de noticias de mentira y su DNS (solo lo que la prueba dio; lo demás, 404).
   const dnsTabla = new Map(), fuentes = new Map();
   const rss = (req, res) => {
@@ -169,16 +253,37 @@ async function iniciar(puertos, host = '127.0.0.1') {
     if (x.gzip) { res.writeHead(est, { 'content-type': x.tipo ?? 'application/rss+xml', 'content-encoding': 'gzip' }); return res.end(require('zlib').gzipSync(cuerpo)); }
     res.writeHead(est, { 'content-type': x.tipo ?? 'application/rss+xml; charset=utf-8', ...(x.reintentar !== undefined ? { 'retry-after': String(x.reintentar) } : {}) }); res.end(cuerpo);
   };
-  const servidores = Object.entries({ stripe, telnyx, meta, ses: sesSim, anthropic, cloudflare, rss }).filter(([p]) => puertos[p] !== undefined).map(([p, f]) => [p, http.createServer(f)]);
+  const servidores = Object.entries({ stripe, telnyx, meta, ses: sesSim, anthropic, cloudflare, doordash, rss }).filter(([p]) => puertos[p] !== undefined).map(([p, f]) => [p, http.createServer(f)]);
   await Promise.all(servidores.map(([p, s]) => new Promise((ok, mal) => { s.once('error', mal); s.listen(puertos[p], host, ok); })));
   return {
     /* Esta llave sirve (prov: stripe | telnyx | meta | ses | anthropic | cloudflare). Para Cloudflare, `extra.zona` es la zona que existe. Para Meta, `extra.waba` es el ID de la cuenta de negocio que existe. Para SES, `valor`
        es el ID de la llave de acceso y `extra.secreto` su llave secreta: la firma se recalcula con ella (sin secreto, el ID no se acepta). */
     aceptar(prov, valor, extra = {}) {
       if (prov === 'ses') { if (!extra.secreto) throw new Error('SES: aceptar(ID, { secreto })'); ses.set(huella(valor), String(extra.secreto)); return; }
+      if (prov === 'doordash') { if (!extra.secreto || !extra.developer) throw new Error('DoorDash: aceptar(key_id, { secreto, developer, descuentoPropina })'); ddCuentas.set(huella(valor), { secreto: String(extra.secreto), developer: String(extra.developer), descuentoPropina: !!extra.descuentoPropina }); return; }
       buenas[prov].add(huella(valor)); if (prov === 'meta' && extra.waba) wabas.add(String(extra.waba)); if (prov === 'cloudflare' && extra.zona) zonasCf.add(String(extra.zona));
     },
-    retirar(prov, valor) { if (prov === 'ses') ses.delete(huella(valor)); else buenas[prov].delete(huella(valor)); },
+    retirar(prov, valor) { if (prov === 'ses') ses.delete(huella(valor)); else if (prov === 'doordash') ddCuentas.delete(huella(valor)); else buenas[prov].delete(huella(valor)); },
+    /* 9dd-1 · DoorDash Drive: la zona de un código postal ({ millas, cobertura }), el reloj (adelantar ms: vence cotizaciones), mover una entrega, los
+       fallos de los próximos pedidos, las entregas (para mirar lo que llegó: el cuerpo tal como lo mandó la app) y los avisos al webhook. */
+    zonaDd(zip, z) { ddZonas.set(String(zip), { millas: Number(z.millas ?? 3), cobertura: z.cobertura !== false }); },
+    adelantarDd(ms) { ddReloj += ms; },
+    avanzarDd(id, estado, extra = {}) {
+      const e = ddEntregas.get(id); if (!e || !ESTADOS_DD.includes(estado)) throw new Error(`DoorDash: no puedo mover ${id} a ${estado}`);
+      e.estado = estado; if (estado !== 'created' && estado !== 'cancelled' && !e.dasher) e.dasher = extra.dasher ?? 'Ana R.'; if (estado === 'created') e.dasher = null;
+      if (estado === 'cancelled') e.motivo = extra.motivo ?? 'cancelled_by_creator'; return vistaDd(e);
+    },
+    entregasDd: ddEntregas, fallarDd(n, estado) { for (let i = 0; i < n; i++) ddFallos.push(estado); }, sinFallosDd() { ddFallos.length = 0; },
+    async avisarDd(url, autorizacion, avisos, o = {}) {
+      const envios = avisos.flatMap((x) => Array.from({ length: Math.max(1, o.repetir ?? 1) }, () => x));
+      if (o.desordenar) envios.reverse();
+      const out = [];
+      for (const x of envios) {
+        const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...(autorizacion ? { authorization: autorizacion } : {}) }, body: JSON.stringify(x) }).catch(() => null);
+        out.push(r ? r.status : 0);
+      }
+      return out;
+    },
     /* AO 5b · RSS: `dns(servidor, [direcciones])` es lo que contesta su DNS; `fuente(servidor, ruta, { estado, tipo, cuerpo, ubicacion, gzip, bytes, reintentar })`
        lo que contesta esa ruta (devuelve la fila: `llamadas` cuenta cuántas veces se pidió; se puede cambiar después, p. ej. x.estado = 200). */
     dns(h, ips) { dnsTabla.set(String(h).toLowerCase(), ips.map(String)); },

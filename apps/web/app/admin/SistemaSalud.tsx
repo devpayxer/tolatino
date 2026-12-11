@@ -114,7 +114,7 @@ export function SistemaSalud({ d, l, editar }: { d: DatosSalud; l: L; editar: bo
   ] });
   // 23 nov · Las llaves de cada proveedor: cuántas están, de dónde las toma el servidor (el llavero de Integraciones › Llaves o el entorno) y la última
   // prueba de la que se usa hoy. Nunca un valor. El detalle y «Probar», en Integraciones › Llaves.
-  const NOM_PROV: Record<string, string> = { stripe: "Stripe", telnyx: E2("Telnyx (SMS)", "Telnyx (SMS)"), whatsapp: "WhatsApp (Meta)", ses: E2("Amazon SES (correo)", "Amazon SES (email)"), anthropic: E2("Anthropic (El Compa)", "Anthropic (El Compa)"), cloudflare: E2("Cloudflare (el borde)", "Cloudflare (the edge)") };
+  const NOM_PROV: Record<string, string> = { stripe: "Stripe", telnyx: E2("Telnyx (SMS)", "Telnyx (SMS)"), whatsapp: "WhatsApp (Meta)", ses: E2("Amazon SES (correo)", "Amazon SES (email)"), anthropic: E2("Anthropic (El Compa)", "Anthropic (El Compa)"), cloudflare: E2("Cloudflare (el borde)", "Cloudflare (the edge)"), doordash: E2("DoorDash Drive (entregas de respaldo)", "DoorDash Drive (backup deliveries)") };
   B.push({ type: "rows", k: E2("PROVEEDORES · SUS LLAVES (SIN VALORES)", "PROVIDERS · THEIR KEYS (NO VALUES)"), cols: desk ? "repeat(auto-fill,minmax(320px,1fr))" : undefined, items: d.proveedores.map((p) => {
     // whconn · Stripe está completo solo con las DOS firmas de los avisos (la de la plataforma y la de «Connected accounts») y distintas.
     const f = p.firmas, tiene = p.total - p.faltan.length, completo = !p.faltan.length && !f?.iguales;
