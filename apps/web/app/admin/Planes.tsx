@@ -29,6 +29,8 @@ export const CONSULTA = (E2: EF): Record<string, string> => ({ hecho: E2("sí sa
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import type { ResAdm } from "./acciones-colas";
 import { useE2 } from "./idioma-admin";
+import { Margenes } from "./Margenes";
+import type { VistaMargenes } from "@/lib/margenes";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"AdminList" | "BarChart" | "HBars", ComponentType<any>>;
@@ -37,7 +39,7 @@ const EST = (E2: EF): Record<string, [string, string, string]> => ({ trial: [E2(
 const KIND = (E2: EF): Record<string, string> => ({ ped: E2("Pedidos de comida", "Food orders"), merc: E2("Pedidos del mercado", "Market orders"), cita: E2("Citas y solicitudes", "Appointments and requests"), bol: E2("Boletos", "Tickets"), apt: E2("Apartados y layaway", "Holds and layaway"), rsv: E2("Reservaciones de mesa", "Table reservations"), plan: E2("Planes del hogar", "Home plans"), renta: E2("Rentas", "Rentals"), fiesta: E2("Depósitos de fiestas", "Party deposits"), viaje: E2("Viajes, envíos y mudanzas", "Trips, shipping and moving") });
 const fecha = (iso: string | null, en = false) => (iso ? new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short" }).format(new Date(iso)).replace(/\./g, "") : "—");
 
-export function Planes({ d, ing, imp = null, conc = null, tab, est, editar, aprobar, exportar, dinero = false }: { d: DatosPlanes; ing?: Ingresos | null; imp?: ReglaImpuesto[] | null; conc?: Conc; tab: TabPlan; est: string | null; editar: boolean; aprobar: boolean; exportar?: boolean; dinero?: boolean }) {
+export function Planes({ d, ing, imp = null, conc = null, mar = null, tab, est, editar, aprobar, exportar, dinero = false }: { d: DatosPlanes; ing?: Ingresos | null; imp?: ReglaImpuesto[] | null; conc?: Conc; mar?: VistaMargenes | null; tab: TabPlan; est: string | null; editar: boolean; aprobar: boolean; exportar?: boolean; dinero?: boolean }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2();
   const en = E2("", "x") === "x", loc = en ? "en-US" : "es-US", KD = KIND_DIF(E2), PD = PROB_DIF(E2), ED = EST_DIA(E2), AL = ALERTA(E2), CO = CONSULTA(E2), ES = EST(E2), KI = KIND(E2);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
@@ -148,7 +150,7 @@ export function Planes({ d, ing, imp = null, conc = null, tab, est, editar, apro
       { k: E2("COBRO FALLIDO", "FAILED CHARGE"), v: String(k.fallidos), s: E2("3 intentos en 7 días", "3 attempts in 7 days"), onClick: () => ir("subs", "past_due") },
       { k: E2("FREE AL TECHO", "FREE AT CAP"), v: String(k.techo), s: E2(`${d.cfg.tope} en línea este mes · solo Llamar`, `${d.cfg.tope} online this month · Call only`) },
     ] },
-    { type: "tabs", items: ([["res", E2("Planes", "Plans")], ["subs", E2("Suscripciones", "Subscriptions")], ["fees", E2("Comisiones", "Fees")], ["ing", E2("Ingresos", "Revenue")], ["tax", E2("Impuestos", "Taxes")]] as const).map(([t, l]) => ({ l, on: tab === t, onClick: () => ir(t) })) },
+    { type: "tabs", items: ([["res", E2("Planes", "Plans")], ["subs", E2("Suscripciones", "Subscriptions")], ["fees", E2("Comisiones", "Fees")], ["ing", E2("Ingresos", "Revenue")], ["tax", E2("Impuestos", "Taxes")], ["mar", E2("Márgenes", "Margins")]] as const).map(([t, l]) => ({ l, on: tab === t, onClick: () => ir(t) })) },
   ];
   if (tab === "res") {
     B.push({ type: "group", k: "FREE" }, { type: "kv", items: [{ k: E2("TECHO MENSUAL EN LÍNEA", "MONTHLY ONLINE CAP"), v: E2(`${d.cfg.tope} pedidos o citas · después, Llamar`, `${d.cfg.tope} orders or appointments · then, Call`) }, { k: E2("PÁGINA", "PAGE"), v: E2("Una sola página, pocas fotos y 5 ítems; reseñas sin respuesta", "A single page, few photos and 5 items; no review replies") }] });
@@ -167,7 +169,7 @@ export function Planes({ d, ing, imp = null, conc = null, tab, est, editar, apro
     ...(editar && x.estado === "past_due" ? [{ label: E2("Reintentar cobro", "Retry charge"), variant: "secondary", onClick: () => setConf({ titulo: E2(`Reintentar el cobro · ${x.nombre}`, `Retry the charge · ${x.nombre}`), cta: E2("Reintentar", "Retry"), sub: E2("Se cobra ya con la tarjeta guardada del dueño.", "Charges now with the owner’s saved card."), plantillas: [E2("El dueño cambió su tarjeta.", "The owner changed their card."), E2("El banco ya lo autorizó.", "The bank already authorized it.")], nota: "interna", hacer: (m) => planReintentar(x.negocio, m) }) }] : []),
   ];
   if (tab === "fees") {
-    B.push({ type: "note", tone: "info", icon: "info", t: E2("Comisión solo sobre lo cobrado con tarjeta en la app; el cargo de la tarjeta lo absorbe la comisión. Un cambio aplica en 30 días y los negocios reciben el aviso; lo ya vendido no cambia.", "Fee only on what’s charged by card in the app; the fee covers the card processing cost. A change applies in 30 days and businesses get notified; past sales don’t change.") });
+    B.push({ type: "note", tone: "info", icon: "info", t: E2("Comisión solo sobre lo cobrado con tarjeta en la app; el cargo de la tarjeta lo absorbe la comisión. Un cambio aplica en 30 días y los negocios reciben el aviso; lo ya vendido no cambia. En una ciudad con Márgenes propios, la comisión de pedidos (comida y mercado) es la de Márgenes.", "Fee only on what’s charged by card in the app; the fee covers the card processing cost. A change applies in 30 days and businesses get notified; past sales don’t change. In a city with its own Margins, the order commission (food and market) is the one in Margins.") });
     B.push({ type: "rows", items: d.fees.map((f) => ({ key: f.id, icon: "dollar", t: KI[f.kind] ?? f.kind, s: f.vigente ? (f.reason ?? E2("Vigente", "Current")) : `${E2("Programada desde el", "Scheduled from")} ${fecha(f.desde, en)} · ${f.reason ?? ""}`,
       r: `${f.rate_bp / 100} %${f.fixed_cents ? ` + ${money(f.fixed_cents)}` : ""}`, tag: f.vigente ? null : E2("PROGRAMADO", "SCHEDULED"), tone: "action", chev: false,
       acts: aprobar && f.vigente && f.kind !== "rsv" ? [{ l: E2("Programar cambio", "Schedule change"), v: "secondary", onClick: () => setConf({ titulo: `${E2("Nueva comisión", "New fee")} · ${KI[f.kind]}`, cta: E2("Programar", "Schedule"), sub: E2(`Ahora: ${f.rate_bp / 100} %. Aplica en 30 días; lo ya vendido no cambia.`, `Now: ${f.rate_bp / 100}%. Applies in 30 days; past sales don’t change.`), valor: { k: E2("PORCENTAJE (0 A 30)", "PERCENT (0 TO 30)"), ini: String(f.rate_bp / 100), max: 5 }, nota: "interna", hacer: (m, _e, v) => comisionProgramar(f.kind, v, m) }) }] : undefined })) });
@@ -194,6 +196,8 @@ export function Planes({ d, ing, imp = null, conc = null, tab, est, editar, apro
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <PanelBloques bloques={B} h1={desk ? 26 : 22} />
+      {/* BO · Márgenes por ciudad (comisión, cargo de servicio, pedido pequeño, tope de DoorDash): lib/margenes.ts */}
+      {tab === "mar" ? (mar ? <Margenes v={mar} desk={desk} aprobarDinero={aprobar && dinero} /> : <PanelBloques bloques={[{ type: "empty", icon: "dollar", t: E2("Sin ciudades", "No cities"), s: E2("Las de tu rol salen aquí.", "Your role’s cities show here.") }]} />) : null}
       {tab === "ing" && ing ? (() => {
         // Ingresos (diseño «ing»): comisiones de 8 semanas (la actual resaltada), Pro de 8 semanas, comisión por categoría.
         const dia = (ymd: string) => new Intl.DateTimeFormat(loc, { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${ymd}T12:00:00Z`)).replace(/\./g, "");

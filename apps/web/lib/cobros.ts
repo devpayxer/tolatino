@@ -20,6 +20,17 @@ export async function comision(c: Q, kind: "ped" | "cita" | "bol" | "apt" | "rsv
   return Math.max(0, Math.round((subtotal * r.rate_bp) / 10000) + r.fixed_cents * n);
 }
 
+/* BO (11 dic) · La comisión al negocio de un pedido (comida o mercado) con la regla de Márgenes que el pedido congeló (operations.margin_rule_id); sin
+   regla de la ciudad, la de fee_rules por tipo (comision, lo de siempre). Leer la regla no la cambia: la escribe solo lib/margenes.ts. */
+const ID_REGLA = /^\d{1,18}$/;
+export async function comisionDeRegla(c: Q, kind: "ped" | "merc", subtotal: number, reglaId: string | null): Promise<number> {
+  if (reglaId && ID_REGLA.test(reglaId)) {
+    const r = (await c.query<{ bp: number }>(`select commission_bp as bp from margin_rules where id = $1::bigint`, [reglaId])).rows[0];
+    if (r) return Math.max(0, Math.floor((Math.round(subtotal) * r.bp + 5000) / 10000));
+  }
+  return comision(c, kind, subtotal);
+}
+
 /* ¿Este negocio cobra con tarjeta ahora? Cuenta de cobro habilitada + interruptor del panel + pasarela disponible. */
 export async function tarjetaDe(negocio: string): Promise<{ on: boolean; cuenta: string | null; modo: ModoPago }> {
   const r = (await db().query<{ acct: string; on: boolean }>(
@@ -44,19 +55,24 @@ export async function modoDeOperacion(numero: string): Promise<ModoPago> {
 }
 
 /* Dentro de la transacción del pedido: retiene el total en la tarjeta. Idempotente por la clave del pedido. */
-export async function retenerPedido(x: { negocio: string; cuenta: string; clave: string; total: number; subtotal: number; pm: string; userId: string; numero: string; tipo?: "ped" | "merc" | "apt" }, c: Q): Promise<Retencion & { comision: number }> {
-  const fee = Math.min(await comision(c, x.tipo ?? "ped", x.subtotal), x.total);
+/* BO (11 dic) · Pedidos (comida y mercado): la comisión sale de la regla de márgenes que el pedido congela (comisionDeRegla, aquí arriba; sin regla de
+   la ciudad, fee_rules como siempre) y el application_fee lleva ADEMÁS el cargo de servicio + pedido pequeño del cliente (`cargos`, ya calculado y
+   congelado por el servidor): va entero a To'Latino. `servicio` = esa parte (payments.service_cents), para que nadie la cuente como comisión del negocio. */
+export async function retenerPedido(x: { negocio: string; cuenta: string; clave: string; total: number; subtotal: number; pm: string; userId: string; numero: string; tipo?: "ped" | "merc" | "apt"; regla?: string | null; cargos?: number }, c: Q): Promise<Retencion & { comision: number; servicio: number }> {
+  const tipo = x.tipo ?? "ped", cargos = Math.max(0, Math.round(x.cargos ?? 0));
+  const com = tipo === "apt" ? await comision(c, tipo, x.subtotal) : await comisionDeRegla(c, tipo, x.subtotal, x.regla ?? null);
+  const fee = Math.min(com + cargos, x.total), servicio = Math.min(cargos, fee);
   const cliente = await pasarela.cliente(x.userId, x.pm).catch(() => null);
   // 9k · Con quien paga: si el banco pide 3-D Secure, la verificación queda a su nombre y la pantalla la completa en la hoja (lib/pagos/verificacion.ts).
   const r = await pasarela.retener({ centavos: x.total, comision: fee, destino: x.cuenta, pm: x.pm, cliente, idem: `ord-${x.clave}-${x.pm.slice(-24)}` /* otra tarjeta = otro intento; la misma = idempotente */, meta: { order: x.numero, business_id: x.negocio }, usuario: { id: x.userId, negocio: x.negocio } });
-  return { ...r, comision: fee };
+  return { ...r, comision: fee, servicio };
 }
-export async function registrarRetencion(c: Q, x: { opId: string; userId: string; negocio: string; city: string | null; total: number; comision: number; r: Extract<Retencion, { ok: true }>; pm?: string; kind?: "full" | "deposit" | "extra" }) {
+export async function registrarRetencion(c: Q, x: { opId: string; userId: string; negocio: string; city: string | null; total: number; comision: number; r: Extract<Retencion, { ok: true }>; pm?: string; kind?: "full" | "deposit" | "extra"; servicio?: number }) {
   await c.query(
-    `insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method, card_fingerprint)
-     values ($1::bigint, $2, $3, $4, $11, 'card', $5, $6, $6, $7, 'held', $8, $9, now(), $10, $12, $13)`,
+    `insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method, service_cents, card_fingerprint)
+     values ($1::bigint, $2, $3, $4, $11, 'card', $5, $6, $6, $7, 'held', $8, $9, now(), $10, $12, $14, $13)`,
     [x.opId, x.userId, x.negocio, x.city, x.r.pi, x.total, x.comision, x.r.marca, x.r.ultimos4, x.r.pi.startsWith("pi_sim_"), x.kind ?? "full", x.pm && /^pm_[A-Za-z0-9_]{3,200}$/.test(x.pm) ? x.pm : null,
-     x.r.huella && /^[A-Za-z0-9_]{6,64}$/.test(x.r.huella) ? x.r.huella : null]);
+     x.r.huella && /^[A-Za-z0-9_]{6,64}$/.test(x.r.huella) ? x.r.huella : null, Math.max(0, Math.min(x.servicio ?? 0, x.comision))]);
   await c.query(`update operations set pay_status = 'held' where id = $1::bigint`, [x.opId]);
   // La última tarjeta guardada que pagó queda como predeterminada (la que se rechazó deja de serlo).
   if (x.pm) await c.query(`update payment_methods set is_default = (stripe_pm_id = $2) where user_id = $1 and status = 'active' and exists (select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2)`, [x.userId, x.pm]);
@@ -1239,8 +1255,10 @@ export type CobrosPanel = {
   cuenta: { estado: "none" | "pending" | "enabled" | "restricted"; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; simulado: boolean };
   /* 0313 · arrastre: lo que quedó debiendo de semanas anteriores (lo cubierto de viajes pasó lo cobrado) y se descuenta este martes; pasa: lo que esta
      semana todavía no alcanza a pagar y se descuenta el martes siguiente. Nunca se pierde: neto = max(0, lo de la semana − arrastre). */
-  semana: { n: number; cobrado: number; comision: number; devuelto: number; neto: number; martes: string; arrastre: number; pasa: number };
-  cobros: { num: string; quien: string; monto: number; comision: number; devuelto: number; estado: string; at: string; tarjeta: string | null; disputa: string | null }[];
+  /* BO · servicio: el cargo de servicio + pedido pequeño que pagaron los clientes con tarjeta (de To'Latino, no del negocio, no es comisión): va dentro de lo
+     cobrado y no llega el martes. comision = solo la comisión del negocio. neto = cobrado − devuelto − comisión − servicio − viajes. */
+  semana: { n: number; cobrado: number; comision: number; servicio: number; devuelto: number; neto: number; martes: string; arrastre: number; pasa: number };
+  cobros: { num: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; tarjeta: string | null; disputa: string | null }[];
   tasa: number;
   /* 6e · Los pagos de eventos por fecha (lib/evt-liquidacion.ts); los pone la página del panel. */
   eventos?: import("./evt-liquidacion").LiqPanel;
@@ -1274,30 +1292,32 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
   const [a, s, L, f, viajes, arrastre] = await Promise.all([
     db().query<{ status: string; bank: string | null; req: string[]; paused: boolean; why: string | null; sim: boolean; acct: string }>(
       `select status, bank_last4 as bank, requirements as req, payouts_paused as paused, paused_reason as why, simulated as sim, stripe_account_id as acct from stripe_accounts where business_id = $1`, [negocio]),
-    db().query<{ n: number; cobrado: number; comision: number; devuelto: number; martes: string }>(
+    db().query<{ n: number; cobrado: number; comision: number; servicio: number; devuelto: number; martes: string }>(
       `with c as (select timezone as tz from cities where id = (select city_id from businesses where id = $1)),
             w as (select date_trunc('week', now() at time zone c.tz) as ini from c)
        select count(*)::int as n, coalesce(sum(p.amount_cents), 0)::int as cobrado, coalesce(sum(p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / p.amount_cents), 0)::int as comision,
+              coalesce(sum(p.service_cents::bigint * (p.amount_cents - p.refunded_cents) / p.amount_cents), 0)::int as servicio,
               coalesce(sum(p.refunded_cents), 0)::int as devuelto, to_char((select ini from w) + interval '8 days', 'YYYY-MM-DD') as martes
          from payments p, c, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at at time zone c.tz >= w.ini and p.transfer_group is null`, [negocio]),
-    db().query<{ num: string; quien: string; monto: number; comision: number; devuelto: number; estado: string; at: string; brand: string | null; l4: string | null; disputa: string | null }>(
-      `select o.number as num, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, p.amount_cents as monto, p.fee_cents as comision,
+    db().query<{ num: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; brand: string | null; l4: string | null; disputa: string | null }>(
+      `select o.number as num, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, p.amount_cents as monto, p.fee_cents - p.service_cents as comision, p.service_cents as servicio,
               p.refunded_cents as devuelto, p.status as estado, to_char(p.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, p.card_brand as brand, p.card_last4 as l4,
               (select d.status from disputes d where d.payment_id = p.id order by d.id desc limit 1) as disputa
          from payments p join operations o on o.id = p.operation_id join users u on u.id = p.user_id
         where p.business_id = $1 and p.transfer_group is null order by p.id desc limit 30`, [negocio]), // 6e: los boletos (cobro de la plataforma) van en PAGOS DE EVENTOS
-    db().query<{ r: number }>(`select rate_bp as r from fee_rules where kind = 'ped' and effective_from <= now() order by effective_from desc, id desc limit 1`),
+    // BO · La comisión de pedidos que rige en SU ciudad (Márgenes; sin regla de la ciudad, la de fee_rules).
+    db().query<{ r: number }>(`select margen_comision_hoy((select city_id from businesses where id = $1)) as r`, [negocio]),
     (await import("./reparto-paga")).viajesDeLaSemana(negocio),
     arrastreDeViajes(negocio),
   ]);
   const x = a.rows[0], k = s.rows[0]!;
-  const neto = k.cobrado - k.devuelto - k.comision - viajes.neto;
+  const neto = k.cobrado - k.devuelto - k.comision - viajes.neto; // k.comision = todo el application_fee (comisión + cargo de servicio del cliente)
   const queda = neto - arrastre;
   return {
     modo: x ? pasarela.modoDe(x.acct) : pasarela.modo(), // 9 dic (modo por cuenta) · el de SU cuenta; sin cuenta, el de lo nuevo
     cuenta: x ? { estado: x.status as CobrosPanel["cuenta"]["estado"], banco: x.bank, pide: x.req ?? [], pausado: x.paused, motivo: x.why, simulado: x.sim } : { estado: "none", banco: null, pide: [], pausado: false, motivo: null, simulado: false },
-    semana: { n: k.n, cobrado: k.cobrado, comision: k.comision, devuelto: k.devuelto, neto: Math.max(0, queda), martes: k.martes, arrastre, pasa: Math.max(0, -queda) },
-    cobros: L.rows.map((r) => ({ num: r.num, quien: r.quien, monto: r.monto, comision: r.comision, devuelto: r.devuelto, estado: r.estado, at: r.at, tarjeta: r.brand && r.l4 ? `${r.brand.toUpperCase()} ·· ${r.l4}` : null, disputa: r.disputa })),
+    semana: { n: k.n, cobrado: k.cobrado, comision: k.comision - k.servicio, servicio: k.servicio, devuelto: k.devuelto, neto: Math.max(0, queda), martes: k.martes, arrastre, pasa: Math.max(0, -queda) },
+    cobros: L.rows.map((r) => ({ num: r.num, quien: r.quien, monto: r.monto, comision: r.comision, servicio: r.servicio, devuelto: r.devuelto, estado: r.estado, at: r.at, tarjeta: r.brand && r.l4 ? `${r.brand.toUpperCase()} ·· ${r.l4}` : null, disputa: r.disputa })),
     tasa: f.rows[0]?.r ?? 1000,
     viajes,
   };

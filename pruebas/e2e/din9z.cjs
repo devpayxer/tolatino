@@ -67,7 +67,8 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
   const PAT = cargar('apps/web/lib/patrocinio.ts', { './config': {}, './db': D, './cobros': cobros, './cobro-fuera': {}, './pagos/pasarela': PX, './categoria': {}, './punto': {}, './tarjeta': {} });
   const VER = cargar('apps/web/lib/pagos/verificacion.ts', { '../db': D, './pasarela': PX, '../cobros': cobros });
   const MER = cargar('apps/web/lib/mercado.ts', { './dias-especiales': {}, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': {},
-    './pagos/pasarela': PX, './pagos/verificacion': VER, './pedir': {}, './avisos': avisos, './dinero-alertas': alertasM });
+    './pagos/pasarela': PX, './pagos/verificacion': VER, './pedir': {}, './avisos': avisos, './dinero-alertas': alertasM,
+    './margenes': cargar('apps/web/lib/margenes.ts', { './db': D, './admin': { auditar: async () => undefined }, './pagos/pasarela': PS }) });
   const TOPE = cobros.SUELTA_INTENTOS;
   // §4 · La renovación real (renovar-retencion) con rentas y estimados reales, la misma pasarela del sandbox (PX) y las alertas reales.
   const DC = cargar('apps/web/lib/devolucion-cancelar.ts');

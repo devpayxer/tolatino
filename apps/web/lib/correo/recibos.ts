@@ -28,6 +28,10 @@ export async function reciboPedido(opId: string) {
     const filas: Fila[] = [...p.lineas.map((l): Fila => [`${l.q} × ${l.name}${l.sum ? ` · ${l.sum}` : ""}`, l.price]), ["Subtotal", p.sub], [p.taxL, p.tax]];
     if (p.envio) filas.push([es ? "Envío" : "Delivery", p.envio]);
     if (p.propina) filas.push([es ? "Propina" : "Tip", p.propina]);
+    // BO · El cargo de servicio y el de pedido pequeño de un PEDIDO de comida (de To'Latino; solo con tarjeta), en su propia línea como en la pantalla, con
+    // el nombre que trae el pedido (pedir.ts). Los boletos siguen con sus cargos «Incluidos» (precioConCargos): esto no es un boleto.
+    if (p.servicio) filas.push([p.servicioL, p.servicio]);
+    if (p.pequeno) filas.push([p.pequenoL, p.pequeno]);
     filas.push(["Total", p.total, true]);
     if (p.pago?.devuelto) filas.push([es ? "Devuelto" : "Refunded", p.pago.devuelto]);
     const pago = p.pago?.tarjeta ? (es ? `Pagado con ${p.pago.tarjeta}.` : `Paid with ${p.pago.tarjeta}.`) : es ? "Pagado en el local o al recibir." : "Paid at the store or on delivery.";

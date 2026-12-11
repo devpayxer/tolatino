@@ -5224,7 +5224,7 @@ const guardianes = {
       if (!re.test(q)) falla(G, L, 0, `cuponDe revisa ${que}`);
     const c = cuerpoFn(sinComent(P), "crearPedido");
     if (!/const r = await cuponDe\(c, b\.id, p\.cupon, userId, sub\);/.test(c) || !/cup = r; desc = r\.off;/.test(c)) falla(G, P, 0, "crearPedido toma el descuento de cuponDe (con su transacción y el candado del negocio)");
-    if (!/const total = sub - desc \+ tax \+ envio \+ propina;/.test(c)) falla(G, P, 0, "el total resta el descuento del cupón");
+    if (!/const total = sub - desc \+ tax \+ envio \+ propina(?: \+ K\.servicio \+ K\.pequeno)?;/.test(c)) falla(G, P, 0, "el total resta el descuento del cupón");
     if (!/subtotal: sub - desc,/.test(c)) falla(G, P, 0, "la comisión se calcula sobre lo que paga el cliente (subtotal menos el cupón)");
     if (!/if \(cup\) await c\.query\(`insert into follower_coupon_uses/.test(c)) falla(G, P, 0, "el uso del cupón queda en follower_coupon_uses en la misma transacción");
     { const t = existsSync(C) ? sinComent(C) : "", i = t.indexOf("await enviarPedido({"), blk = i < 0 ? "" : t.slice(i, t.indexOf("});", i));
@@ -8924,7 +8924,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db)$/;
+    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo)$/; // margenes-calculo: la carga ts-servidor.cjs (pura, sin importaciones)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -18240,7 +18240,7 @@ const guardianes = {
     };
     const SIN_NEGOCIO = [
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],
-      [PL, ["comisionProgramar", "impuestoProgramar", "ingresosCsv"], "reglas de toda la ciudad o un CSV: no son de un negocio"],
+      [PL, ["comisionProgramar", "impuestoProgramar", "ingresosCsv", "margenGuardar", "margenAnular", "margenSimular"], "reglas de toda la ciudad (comisiones, impuestos y Márgenes, con su simulador) o un CSV: no son de un negocio"],
       [ACP, ["compaInterruptor", "compaTope", "compaSimular", "compaMarcar", "compaDesmarcar", "compaNoSupo"], "interruptores y topes de toda la plataforma, el simulador del sandbox y las marcas de calidad de una respuesta (no cambian un negocio); pausar, levantar, la conversación y los números pasan por la regla"],
       [AGM, ["gamRenombrar", "gamCondicion", "gamRegla", "gamTope", "gamExcluir", "gamCerrarMes", "usrAjustarPuntos", "usrPisoRango", "gamMonedaRegla", "usrAjustarMonedas"], "reglas de puntos y rangos o lo de una persona (su persona: equipoNoActuaSobreSuPersona)"],
       [AH, ["oficialPublicar", "oficialFijar"], "la cuenta oficial de To'Latino: no es de un negocio"],
@@ -28797,7 +28797,7 @@ const guardianes = {
     const G = "adminDineroConMotivo";
     const DINERO = [["nuevaTarifa", "apps/web/lib/reparto-tarifas.ts", "motivo"], ["anularTarifa", "apps/web/lib/reparto-tarifas.ts", "motivo"], ["malTiempo", "apps/web/lib/reparto-tarifas.ts", "motivo"],
       ["devolverTramo", "apps/web/lib/repartidor-dinero.ts", "motivo"], ["asientoDelEquipo", "apps/web/lib/repartidor-dinero.ts", "nota"], ["pausarPagos", "apps/web/lib/repartidor-dinero.ts", "motivo"],
-      ["nuevaReglaPaga", "apps/web/lib/reparto-paga.ts", "motivo"]];
+      ["nuevaReglaPaga", "apps/web/lib/reparto-paga.ts", "motivo"], ["nuevoMargen", "apps/web/lib/margenes.ts", "motivo"], ["anularMargen", "apps/web/lib/margenes.ts", "motivo"]];
     for (const [fn, f, p] of DINERO) {
       if (!existsSync(f)) { falla(G, f, 0, "no existe"); continue; }
       const t = sinComent(f), i = t.indexOf(`export async function ${fn}(`), j = t.indexOf("\nexport ", i + 10), c = i < 0 ? "" : t.slice(i, j < 0 ? undefined : j);
@@ -28809,7 +28809,7 @@ const guardianes = {
       if (!aud(c) && !(fn === "devolverTramo" && /intencionDevolucionTramo\(c, s, cobro, centavos, m, /.test(c) && aud(cuerpoFn(t, "intencionDevolucionTramo")))) falla(G, f, 0, `${fn}: la auditoría lleva el ${p} (reason: m)`);
     }
     const nombres = DINERO.map(([n]) => n), RE = new RegExp(`\\b(${nombres.join("|")})\\(`, "g");
-    for (const f of archivos.filter((x) => /^apps\/web\/(app|lib)\/.+\.tsx?$/.test(x) && !/^apps\/web\/lib\/(reparto-tarifas|repartidor-dinero|reparto-paga)\.ts$/.test(x))) {
+    for (const f of archivos.filter((x) => /^apps\/web\/(app|lib)\/.+\.tsx?$/.test(x) && !/^apps\/web\/lib\/(reparto-tarifas|repartidor-dinero|reparto-paga|margenes)\.ts$/.test(x))) {
       const t = sinComent(f);
       if (!RE.test(t)) continue;
       RE.lastIndex = 0;
@@ -31107,6 +31107,117 @@ const guardianes = {
     if (!/\(await import\("\.\/reparto-paga"\)\)\.viajesDeLaSemana\(negocio\)/.test(cp) || !/const neto = k\.cobrado - k\.devuelto - k\.comision - viajes\.neto;/.test(cp)) falla(G, C, 0, "Cobros resta de lo que llega el martes lo que el negocio cubrió de viajes (viajesDeLaSemana), como línea propia");
     const ay = readFileSync(AY, "utf8");
     for (const w of ["Lo paga el cliente", "Lo paga el negocio", "cubre hasta", "martes", "## English", "The business pays"]) if (!ay.includes(w)) falla(G, AY, 0, `la ayuda explica «${w}»`);
+  },
+
+  /* 11 dic (encargo «sf», decisión BO) · cargoServicioDelServidor: el cargo de servicio al cliente (8 %, mín $0.99, máx $4.99) y el de pedido pequeño ($2 bajo
+     $12) son DINERO y salen de los Márgenes de la ciudad (Super Admin › Planes › Márgenes). (1) La base: margin_rules y margin_rule_voids solo de inserción,
+     con sus límites duros (comisión 0–30 %, cargo 0–15 %, mínimo ≤ máximo, tope de DoorDash 0–$15); una comisión nueva rige a 30 días; con un cambio
+     programado no entra otro; LA cuenta (margen_cargos: solo con tarjeta, redondeo entero a la mitad hacia arriba); el pedido congela los cargos al
+     insertarse y la base los comprueba (operations_cargos_antes: solo comida o mercado, 0 sin tarjeta, la regla que rige en SU ciudad y la cuenta exacta) y
+     nunca cambian (operations_cargos_fijos). (2) La app: la misma cuenta en lib/margenes-calculo.ts; pedir.ts y mercado.ts la hacen en el servidor con la regla
+     de la ciudad (reglaCargos), la suman al total, la meten en el application_fee (retenerPedido) y la congelan; del cliente solo llega qué regla vio, ningún
+     monto. (3) Solo lib/margenes.ts escribe los márgenes (nuevoMargen/anularMargen están en adminDineroConMotivo), con el candado de la ciudad, la ciudad del
+     rol y los límites de la app = los de la base. (4) payments.service_cents solo lo escriben retener (cobros.ts) y la captura del mercado. (5) La lectura de
+     porcentajes del admin es estricta (centesimasDeTexto: «-5» no es 5 %), también en comisionProgramar e impuestoProgramar. (6) La ayuda, en los dos idiomas.
+     Al revés: alrevesCargoServicio; de punta a punta: din9sf-cargos. */
+  cargoServicioDelServidor() {
+    const G = "cargoServicioDelServidor", MIG = "packages/db/migrations", K = "apps/web/lib/margenes-calculo.ts", L = "apps/web/lib/margenes.ts", P = "apps/web/lib/pedir.ts",
+      M = "apps/web/lib/mercado.ts", C = "apps/web/lib/cobros.ts", A = "apps/web/app/admin/acciones-planes.ts";
+    const AY = ["docs/ayuda/cliente-cargo-de-servicio.md", "docs/ayuda/panel-cargo-de-servicio.md", "docs/ayuda/admin-margenes.md"];
+    for (const f of [K, L, P, M, C, A, ...AY]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del cargo de servicio");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const sp = (x) => x.replace(/\s+/g, " ");
+    // (1) La base.
+    for (const tb of ["margin_rules", "margin_rule_voids"]) {
+      if (!new RegExp(`create trigger ${tb}_inmutable before update or delete on ${tb} for each row execute function reparto_solo_insercion\\(\\);`).test(todo)) falla(G, MIG, 0, `${tb} es solo de inserción (before update or delete → reparto_solo_insercion)`);
+      if (!new RegExp(`create trigger ${tb}_sin_truncate before truncate on ${tb} for each statement execute function reparto_solo_insercion\\(\\);`).test(todo)) falla(G, MIG, 0, `${tb}: sin truncate`);
+      if (new RegExp(`alter table (?:if exists )?${tb} disable trigger|drop trigger (?:if exists )?${tb}_inmutable on ${tb};(?![\\s\\S]*create trigger ${tb}_inmutable )`, "i").test(todo)) falla(G, MIG, 0, `${tb}: alguien le quita el trigger de solo inserción`);
+    }
+    const LIM_SQL = { comisionBp: "commission_bp", servicioBp: "service_bp", servicioMin: "service_min_cents", servicioMax: "service_max_cents", pequenoBajo: "small_under_cents", pequenoCargo: "small_fee_cents", driveTope: "drive_cap_cents" };
+    const lib = sinComent(L), limTs = /export const LIMITES_MARGEN[^=]*= \{([\s\S]*?)\n\};/.exec(lib)?.[1] ?? "";
+    const tabla = /create table if not exists margin_rules \(([\s\S]*?)\n\);/.exec(todo)?.[1] ?? "";
+    for (const [k, col] of Object.entries(LIM_SQL)) {
+      const s = new RegExp(`\\b${col}\\s+integer not null (?:default \\d+ )?check \\(${col} between (\\d+) and (\\d+)\\)`).exec(tabla), t = new RegExp(`\\b${k}: \\{ min: (\\d+), max: (\\d+) \\}`).exec(limTs);
+      if (!s) { falla(G, MIG, 0, `margin_rules.${col}: con su límite duro en la base (check between)`); continue; }
+      if (!t || t[1] !== s[1] || t[2] !== s[2]) falla(G, L, 0, `LIMITES_MARGEN.${k} es el de la base (${s[1]} a ${s[2]})`);
+    }
+    if (!/\bcommission_bp\s+integer not null check \(commission_bp between 0 and 3000\)/.test(tabla) || !/\bservice_bp\s+integer not null check \(service_bp between 0 and 1500\)/.test(tabla) || !/\bdrive_cap_cents\s+integer not null default 800 check \(drive_cap_cents between 0 and 1500\)/.test(tabla))
+      falla(G, MIG, 0, "límites duros de BO: comisión 0–30 %, cargo 0–15 %, tope de DoorDash $0–$15 (de fábrica $8)");
+    if (!/constraint margin_rules_min_max check \(service_min_cents <= service_max_cents\)/.test(todo)) falla(G, MIG, 0, "margin_rules: el mínimo no pasa del máximo");
+    const mc = sp(ultimaFn("margen_cargos"));
+    if (!/select case when not coalesce\(p_tarjeta, false\) or coalesce\(p_base, 0\) <= 0 then 0 else least\(p_max, greatest\(p_min, \(\(p_base::bigint \* p_bp \+ 5000\) \/ 10000\)::integer\)\) end, case when not coalesce\(p_tarjeta, false\) or coalesce\(p_base, 0\) <= 0 or p_base >= p_bajo then 0 else p_pequeno end/.test(mc))
+      falla(G, MIG, 0, "margen_cargos: solo con tarjeta; servicio = mín(máx(redondeo(base × %), mínimo), máximo); pequeño si la base es menor que el umbral");
+    const ra = sp(ultimaFn("margin_rules_antes"));
+    if (!/if new\.effective_from is null or new\.effective_from < now\(\) then new\.effective_from := now\(\); end if;/.test(ra)) falla(G, MIG, 0, "margin_rules_antes: nunca con fecha pasada");
+    if (!/r\.effective_from > now\(\) and not exists \(select 1 from margin_rule_voids v where v\.rule_id = r\.id\)\) then raise exception/.test(ra)) falla(G, MIG, 0, "margin_rules_antes: con un cambio programado sin anular, no entra otro");
+    if (!/if new\.commission_bp is distinct from margen_comision_hoy\(new\.city_id\) and new\.effective_from < now\(\) \+ interval '30 days' - interval '5 minutes' then raise exception/.test(ra)) falla(G, MIG, 0, "margin_rules_antes: un cambio de la comisión rige a 30 días como pronto");
+    if (!/create trigger margin_rules_antes before insert on margin_rules for each row execute function margin_rules_antes\(\);/.test(todo)) falla(G, MIG, 0, "margin_rules: la base revisa cada regla al insertarse");
+    if (!/if r\.effective_from <= now\(\) then raise exception/.test(sp(ultimaFn("margin_rule_voids_antes")))) falla(G, MIG, 0, "margin_rule_voids_antes: solo se anula lo que todavía no rige");
+    const oc = sp(ultimaFn("operations_cargos_antes"));
+    for (const [re, m] of [[/if new\.kind not in \('order', 'market_order'\) then if new\.service_fee_cents <> 0 or new\.small_order_fee_cents <> 0 or new\.margin_rule_id is not null then raise exception/, "solo en pedidos de comida o del mercado"],
+      [/if coalesce\(new\.pay_mode, ''\) <> 'app' then if new\.service_fee_cents <> 0 or new\.small_order_fee_cents <> 0 then raise exception/, "sin tarjeta, 0 siempre"],
+      [/select \* into v from margen_vigente\(new\.city_id\); if new\.margin_rule_id is distinct from v\.regla_id then raise exception/, "la regla es la que rige en la ciudad del pedido"],
+      [/margen_cargos\(v\.servicio_bp, v\.servicio_min, v\.servicio_max, v\.pequeno_bajo, v\.pequeno_cargo, coalesce\(new\.subtotal_cents, 0\) - coalesce\(new\.discount_cents, 0\), true\); if new\.service_fee_cents <> k\.servicio or new\.small_order_fee_cents <> k\.pequeno then raise exception/, "los montos son los de LA cuenta con esa regla"]])
+      if (!re.test(oc)) falla(G, MIG, 0, `operations_cargos_antes: ${m}`);
+    if (!/create trigger operations_cargos_antes before insert on operations for each row execute function operations_cargos_antes\(\);/.test(todo)) falla(G, MIG, 0, "operations: la base comprueba los cargos al insertar (operations_cargos_antes)");
+    if (!/create trigger operations_cargos_fijos before update of service_fee_cents, small_order_fee_cents, margin_rule_id on operations for each row execute function operations_cargos_fijos\(\);/.test(todo)) falla(G, MIG, 0, "operations: los cargos se congelan al pedir (operations_cargos_fijos)");
+    if (/drop trigger (?:if exists )?operations_cargos_(?:antes|fijos) on operations;(?![\s\S]*create trigger operations_cargos_(?:antes|fijos) )/.test(todo)) falla(G, MIG, 0, "alguien le quita a operations la comprobación de los cargos");
+    // (2) La misma cuenta en la app, hecha en el servidor.
+    const k = sinComent(K);
+    if (!/if \(!tarjeta \|\| !\(base > 0\)\) return \{ servicio: 0, pequeno: 0 \};/.test(k) || !/const servicio = Math\.min\(r\.max, Math\.max\(r\.min, Math\.floor\(\(b \* r\.bp \+ 5000\) \/ 10000\)\)\);/.test(k) || !/return \{ servicio, pequeno: b < r\.bajo \? r\.pequeno : 0 \};/.test(k))
+      falla(G, K, 0, "cargosDe es la cuenta de la base (margen_cargos): solo con tarjeta, redondeo entero a la mitad hacia arriba, mínimo, máximo y pequeño bajo el umbral");
+    for (const [f, base, tot] of [[P, "sub - desc", /const total = sub - desc \+ tax \+ envio \+ propina \+ K\.servicio \+ K\.pequeno;/], [M, "subt", /const est = subt \+ tax \+ envio \+ K\.servicio \+ K\.pequeno,/]]) {
+      const t = sinComent(f);
+      if (!/const RC = await reglaCargos\(c, b\.city\);/.test(t) || !t.includes(`const K = cargosDe(RC, ${base}, conTarjeta);`) || !tot.test(t)) falla(G, f, 0, `el servidor calcula los cargos con la regla de la ciudad del negocio (reglaCargos + cargosDe sobre ${base}) y los suma al total`);
+      if (!/if \(conTarjeta && p\.regla !== undefined && \(p\.regla \?\? null\) !== RC\.regla\)/.test(t)) falla(G, f, 0, "si la regla que vio el cliente ya no rige, no se envía (nunca se cobra un total que no vio)");
+      if (!/retenerPedido\(\{[^}]*regla: RC\.regla, cargos: K\.servicio \+ K\.pequeno \}/.test(t)) falla(G, f, 0, "los cargos van en el application_fee (retenerPedido con regla y cargos)");
+      if (!/ret\?\.ok \? K\.servicio : 0, ret\?\.ok \? K\.pequeno : 0, ret\?\.ok \? RC\.regla : null/.test(t)) falla(G, f, 0, "el pedido congela los cargos y la regla (solo si se retuvo con tarjeta)");
+      if (!/registrarRetencion\(c, \{[^}]*servicio: ret\.servicio,/.test(t)) falla(G, f, 0, "el cobro guarda qué parte es del cliente para To'Latino (servicio: ret.servicio)");
+      if (/\bp\.(?:servicio|cargo|cargos|pequeno|service\w*|small\w*)\b/.test(t)) falla(G, f, 0, "ningún monto de cargo llega del cliente: solo qué regla vio (p.regla)");
+    }
+    const ret = cuerpoFn(sinComent(C), "retenerPedido");
+    if (!/const fee = Math\.min\(com \+ cargos, x\.total\), servicio = Math\.min\(cargos, fee\);/.test(ret) || !/comisionDeRegla\(c, tipo, x\.subtotal, x\.regla \?\? null\)/.test(ret)) falla(G, C, 0, "retenerPedido: application_fee = comisión (de la regla congelada) + cargos del cliente, nunca más que el total");
+    if (!/least\(\$3::int, \$2::int\), service_cents = least\(service_cents, \$3::int, \$2::int\)/.test(sinComent(M)) || !/feeTot = Math\.min\(await comisionDeRegla\(db\(\), "merc", Math\.min\(t\.sub, resto\), t\.regla\) \+ cargos, resto\);/.test(sinComent(M)))
+      falla(G, M, 0, "el mercado cobra al final la comisión de la regla congelada + los cargos congelados (y el servicio nunca pasa del application_fee)");
+    for (const f of ["apps/web/app/(app)/n/[id]/pagar/Pagar.tsx", "apps/web/app/(app)/n/[id]/mercado/PedidoMercado.tsx"]) {
+      if (!existsSync(f)) { falla(G, f, 0, "no existe"); continue; }
+      const t = sinComent(f);
+      if (!/cargosDe\([mo]\.cargos, /.test(t) || !/regla: [mo]\.cargos\.regla/.test(t)) falla(G, f, 0, "la pantalla MUESTRA la cuenta con la regla que le dio el servidor y solo manda qué regla vio");
+      if (!/data-cargo-servicio|E2\("Cargo de servicio", "Service fee"\), money\(KC\.servicio\)/.test(t) || !/data-cargos-info/.test(t)) falla(G, f, 0, "el resumen antes de pagar enseña el cargo de servicio y su explicación");
+    }
+    // (3) y (4) Quién escribe.
+    for (const f of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(f)) continue;
+      const t = sinComent(f);
+      if (f !== L && /\b(?:insert into|update|delete from) (?:margin_rules|margin_rule_voids)\b/.test(t)) falla(G, f, 0, "solo lib/margenes.ts escribe los márgenes (nuevoMargen / anularMargen)");
+      if (f !== K && /\bmargen_cargos\(/.test(t)) falla(G, f, 0, "nadie en la app llama a margen_cargos: la cuenta es cargosDe (y la base la comprueba)");
+      if (/\bupdate operations set[^`]*\b(?:service_fee_cents|small_order_fee_cents|margin_rule_id)\s*=/.test(t)) falla(G, f, 0, "los cargos del pedido no se cambian después de pedir");
+      if (f !== C && f !== M && (/insert into payments \([^)]*\bservice_cents\b/.test(t) || /update payments set[^`]*\bservice_cents\s*=/.test(t))) falla(G, f, 0, "payments.service_cents lo escriben solo retener (cobros.ts) y la captura del mercado");
+    }
+    if (/\b(?:update|delete from) (?:margin_rules|margin_rule_voids)\b/.test(lib)) falla(G, L, 0, "los márgenes no se cambian ni se borran: una regla nueva o anular la programada");
+    const nm = cuerpoFn(lib, "nuevoMargen"), am = cuerpoFn(lib, "anularMargen");
+    for (const [n, b] of [["nuevoMargen", nm], ["anularMargen", am]]) {
+      if (!/if \(!s\.puede\("plan", "aprobar"\) \|\| !s\.puede\("tx", "aprobar"\)\)/.test(b)) falla(G, L, 0, `${n}: el permiso de dinero del admin (Planes y Transacciones › aprobar)`);
+      if (!/if \(s\.ciudadesRol\.length && !s\.ciudadesRol\.includes\(ciudad\)\)/.test(b)) falla(G, L, 0, `${n}: solo una ciudad del rol`);
+      if (!/pg_advisory_xact_lock\(hashtext\('margen:' \|\| \$1\)\)/.test(b)) falla(G, L, 0, `${n}: el candado de la ciudad (dos cambios a la vez no se pisan)`);
+    }
+    if (!/const e = validar\(v\);\s*if \(e\) return e;/.test(nm) || !/if \(\(a\.regla_id \?\? null\) !== \(vista \?\? null\)\)/.test(nm)) falla(G, L, 0, "nuevoMargen: valida los límites y no pisa un cambio de otro (vista)");
+    if (!/!Number\.isSafeInteger\(x\) \|\| x < L\.min \|\| x > L\.max/.test(cuerpoFn(lib, "validar")) || !/v\.servicioMin > v\.servicioMax/.test(cuerpoFn(lib, "validar"))) falla(G, L, 0, "validar: enteros dentro de LIMITES_MARGEN y el mínimo no pasa del máximo");
+    const g = readFileSync("guardianes/run.mjs", "utf8");
+    for (const n of ["nuevoMargen", "anularMargen"]) if (!g.includes(`["${n}", "apps/web/lib/margenes.ts", "motivo"]`)) falla(G, "guardianes/run.mjs", 0, `${n} está en adminDineroConMotivo (permiso, motivo y auditoría)`);
+    // (5) Lectura estricta.
+    if (!/const m = \/\^\(\\d\{1,6\}\)\(\?:\\\.\(\\d\{1,2\}\)\)\?\$\/\.exec\(x\);/.test(k)) falla(G, K, 0, "centesimasDeTexto: solo dígitos y hasta dos decimales (nunca quita un signo ni letras)");
+    const ac = sinComent(A);
+    for (const [fn, tope] of [["comisionProgramar", 3000], ["impuestoProgramar", 2000]]) {
+      const b = cuerpoFn(ac, fn);
+      if (!/bp = centesimasDeTexto\(pct\);/.test(b) || !new RegExp(`if \\(bp === null \\|\\| bp > ${tope}\\)`).test(b) || /replace\(\/\[\^0-9\.\]\/g/.test(b)) falla(G, A, 0, `${fn}: lectura estricta del porcentaje (centesimasDeTexto, hasta ${tope / 100} %): «-5» no es 5 %`);
+    }
+    if (!/const n = centesimasDeTexto\(t\?\.\[k\], \{ dinero: !PORC\.includes\(k\) \}\);/.test(cuerpoFn(ac, "leerMargen"))) falla(G, A, 0, "Márgenes: cada valor se lee estricto en el servidor (centesimasDeTexto)");
+    // (6) La ayuda.
+    for (const [f, ws] of [[AY[0], ["8 %", "$0.99", "$4.99", "$12", "efectivo", "## English"]], [AY[1], ["no es tuyo", "comisión", "## English"]], [AY[2], ["30 días", "motivo", "$21.19", "## English"]]]) {
+      const t = readFileSync(f, "utf8");
+      for (const w of ws) if (!t.includes(w)) falla(G, f, 0, `la ayuda explica «${w}»`);
+    }
   },
 
   /* 5 dic (9w-12) · consultaDineroRepartidor: el dinero del repartidor que pasa la llave (HORAS_LLAVE_STRIPE) no se vuelve a mandar con ella: se le pregunta a

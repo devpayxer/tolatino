@@ -1,7 +1,7 @@
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
-import { comision, registrarRetencion, retenerPedido, soltarRetencion, soltarSuelta, SWEEP, tarjetaDe, type Retenida } from "./cobros";
+import { comision, comisionDeRegla, registrarRetencion, retenerPedido, soltarRetencion, soltarSuelta, SWEEP, tarjetaDe, type Retenida } from "./cobros";
 import { sinSoltarCliente, soltadaO, vistaSoltada, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
 import { usd } from "./dinero-comun";
@@ -9,6 +9,8 @@ import { AGOTADO_SQL } from "./menu";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { base, dirEntrega, topeFree } from "./pedir";
+import { reglaCargos } from "./margenes";
+import { cargosDe, type ReglaCargos } from "./margenes-calculo";
 
 /* Pedido del mercado (4p · fase4-mercados-tiendas.md §3 y §4p; prototipo neg-merc-flow.js). Reglas del servidor:
    - Al enviar con tarjeta se RETIENE el estimado + 10 % de lo que va por peso + el envío. Pagar en el mercado (EBT, efectivo): $0
@@ -74,6 +76,7 @@ async function franjas(c: Q, negocio: string, cap: number): Promise<DiaMerc[]> {
 export type OpcionesMerc = {
   negocio: { id: string; nombre: string; dir: string; foto: string | null; tel: string | null };
   pk: boolean; env: boolean; fee: number; free: number; min: number; zona: number; sub: "call" | "similar" | "no"; ebt: boolean; tarjeta: boolean;
+  cargos: ReglaCargos; // BO · la regla del cargo de servicio y del pedido pequeño de la ciudad (solo con tarjeta; la pantalla solo la muestra)
   dias: DiaMerc[]; prods: { id: string; name: Bi; cents: number; k: string; tax: number; foto: string | null; opc: { t: Bi; o: Bi[] } | null; puede: boolean }[];
   dir: { id: string; label: string; street: string; mi: number | null; dentro: boolean } | null;
 };
@@ -93,6 +96,7 @@ export async function opcionesMercado(negocio: string, userId: string | null): P
   return {
     negocio: { id: b.id, nombre: b.name, dir: b.address ?? "", foto: null, tel: b.phone ?? null },
     pk: b.pickup, env: b.delivery, fee: b.fee_cents, free: b.free_over_cents, min: b.min_order_cents, zona: b.zone_mi, sub: r?.sub_default ?? "call", ebt: !!r?.ebt, tarjeta: T.on,
+    cargos: await reglaCargos(c, b.city).then(({ comisionBp: _c, ...x }) => x),
     dias: await franjas(c, negocio, r?.slot_cap ?? 6),
     prods: P.map(({ g, ...x }) => ({ ...x, opc: g ? { t: g.name, o: g.options.filter((o) => o.on).map((o) => ({ es: o.es, en: o.en || o.es })) } : null })),
     dir: d ? { id: d.id, label: d.label, street: d.street, mi: d.mi, dentro: d.dentro } : null,
@@ -101,7 +105,8 @@ export async function opcionesMercado(negocio: string, userId: string | null): P
 
 /* ── Enviar el pedido ── */
 export type MercLineaIn = { item: string; q: number; o: number | null };
-export type MercIn = { negocio: string; clave: string; lineas: MercLineaIn[]; modo: string; sub: string; nota?: string; dia: string; hora: string; pago: { tipo: string; pm?: string }; direccion?: string | null };
+export type MercIn = { negocio: string; clave: string; lineas: MercLineaIn[]; modo: string; sub: string; nota?: string; dia: string; hora: string; pago: { tipo: string; pm?: string }; direccion?: string | null;
+  regla?: string | null }; // BO · qué regla de cargos vio en pantalla (null = la de fábrica); ningún monto
 export async function crearPedidoMercado(userId: string, p: MercIn, entorno: string): Promise<ResM> {
   if (!p || typeof p.negocio !== "string" || !/^[a-z0-9-]{1,80}$/.test(p.negocio)) return no("Ese mercado no existe.", "That market does not exist.");
   if (typeof p.clave !== "string" || !UUID.test(p.clave)) return no("No se pudo enviar. Prueba de nuevo.", "Could not send. Try again.");
@@ -174,11 +179,16 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
       envio = b.free_over_cents && subt >= b.free_over_cents ? 0 : b.fee_cents;
       to = { label: dir.label, street: dir.street, apt: dir.apt, zip: dir.zip, mi: dir.mi, addressId: dir.id };
     }
-    const est = subt + tax + envio, retener = est + Math.round(pesoT * 0.1);
+    // BO · Cargo de servicio y pedido pequeño: solo con tarjeta, sobre el subtotal estimado, con la regla que rige en la ciudad; se congelan al pedir (el peso
+    // real no los mueve; si al final no se vende nada, no se cobran: totales). Van enteros a To'Latino dentro del application_fee.
+    const RC = await reglaCargos(c, b.city);
+    if (conTarjeta && p.regla !== undefined && (p.regla ?? null) !== RC.regla) { await c.query("rollback"); return no("El cargo de servicio cambió. Revisa el total antes de enviar.", "The service fee changed. Check the total before you place the order."); }
+    const K = cargosDe(RC, subt, conTarjeta);
+    const est = subt + tax + envio + K.servicio + K.pequeno, retener = est + Math.round(pesoT * 0.1);
     const num = `M-${(await c.query<{ n: string }>(`select nextval('market_seq')::text as n`)).rows[0]!.n}`;
     let ret: Awaited<ReturnType<typeof retenerPedido>> | null = null;
     if (conTarjeta && T?.cuenta && pm) {
-      ret = await retenerPedido({ negocio: b.id, cuenta: T.cuenta, clave: p.clave, total: retener, subtotal: subt, pm, userId, numero: num, tipo: "merc" }, c);
+      ret = await retenerPedido({ negocio: b.id, cuenta: T.cuenta, clave: p.clave, total: retener, subtotal: subt, pm, userId, numero: num, tipo: "merc", regla: RC.regla, cargos: K.servicio + K.pequeno }, c);
       if (!ret.ok) { await c.query("rollback"); return { ...no(ret.mensaje.es, ret.mensaje.en), tarjeta: true }; }
       retenido = { pi: ret.pi, que: { es: `Pedido del mercado ${num} (se retuvo y no se guardó)`, en: `Market order ${num} (held and not saved)` }, monto: retener, persona: userId, negocio: b.id, ciudad: b.city };
       if (ret.estado === "accion") {
@@ -192,12 +202,13 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     const fecha = d.f, min = Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, customer_note, subtotal_cents, tax_cents, total_cents,
-                               pay_mode, respond_by, free_quota_month, client_key, is_test, details, delivery_cents)
+                               pay_mode, respond_by, free_quota_month, client_key, is_test, details, delivery_cents, service_fee_cents, small_order_fee_cents, margin_rule_id)
        values ($1, 'market_order', $2, $3, $4, 'pending', 'sent', $5, ($6::date + make_interval(mins => $7::int)) at time zone $8, ($6::date + make_interval(mins => $7::int)) at time zone $8,
-               nullif($9, ''), $10, $11, $12, $13, now() + interval '10 minutes', $14, $15, $16, $17::jsonb, $18) returning id::text`,
+               nullif($9, ''), $10, $11, $12, $13, now() + interval '10 minutes', $14, $15, $16, $17::jsonb, $18, $19, $20, $21::bigint) returning id::text`,
       [num, b.city, b.id, userId, modo, fecha, min, b.tz, nota, subt, tax, est, ret?.ok ? "app" : "local", b.plan === "pro" ? null : b.mes, p.clave, entorno !== "produccion",
-        JSON.stringify({ sub, est_cents: est, hold_est_cents: ret?.ok ? retener : 0, ...(modo === "delivery" ? { to, window_end: hm(min + 60) } : { address: b.address }) }), envio])).rows[0]!;
-    if (ret?.ok) await registrarRetencion(c, { opId: op.id, userId, negocio: b.id, city: b.city, total: retener, comision: ret.comision, r: ret, pm: pm ?? undefined });
+        JSON.stringify({ sub, est_cents: est, hold_est_cents: ret?.ok ? retener : 0, ...(modo === "delivery" ? { to, window_end: hm(min + 60) } : { address: b.address }) }), envio,
+        ret?.ok ? K.servicio : 0, ret?.ok ? K.pequeno : 0, ret?.ok ? RC.regla : null])).rows[0]!;
+    if (ret?.ok) await registrarRetencion(c, { opId: op.id, userId, negocio: b.id, city: b.city, total: retener, comision: ret.comision, servicio: ret.servicio, r: ret, pm: pm ?? undefined });
     for (const x of L) {
       await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options, weight_est) values ($1, $2, $3::jsonb, $4, $5, $6, $7, $8::jsonb, $9)`,
         [op.id, x.it.id, JSON.stringify({ es: x.it.name.es, en: x.it.name.en || x.it.name.es }), x.peso ? 1 : x.q, x.it.cents, x.tot, x.it.tax, JSON.stringify(x.ops), x.peso ? x.q : null]);
@@ -218,13 +229,15 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
 
 /* ── Totales (siempre de la base) ── */
 /* 9n-4 · mas: lo que el peso real pasa lo retenido (sin el OK del cliente no se cobra ni se marca listo); extra: lo que se retuvo con ese OK. */
-export type Totales = { est: number; real: number; sub: number; tax: number; envio: number; ret: number; cobrado: number; liberado: number; tarjeta: string | null; pendiente: boolean; extra: number; mas: number;
+export type Totales = { est: number; real: number; sub: number; tax: number; envio: number; ret: number;
+  /* BO · El cargo de servicio y el de pedido pequeño congelados al pedir (solo con tarjeta). Se cobran solo si se vendió algo (sub real > 0). */
+  servicio: number; pequeno: number; regla: string | null; cobrado: number; liberado: number; tarjeta: string | null; pendiente: boolean; extra: number; mas: number;
   /* 9v (sexta tanda) · Lo que sigue retenido en la tarjeta y lo devuelto de lo cobrado (la pantalla de un pedido que no se dio dice lo que pasó). */
   retenido: number; devuelto: number };
 async function totales(c: Q, opId: string): Promise<Totales> {
-  const r = (await c.query<{ est: number; sub: number; tax: number; envio: number; ret: number; xtra: number; cob: number; lib: number; tarjeta: string | null; pend: boolean; sigue: number; dev: number }>(
+  const r = (await c.query<{ svc: number; peq: number; regla: string | null; est: number; sub: number; tax: number; envio: number; ret: number; xtra: number; cob: number; lib: number; tarjeta: string | null; pend: boolean; sigue: number; dev: number }>(
     `select coalesce((o.details->>'est_cents')::int, o.total_cents) as est, coalesce(sum(l.final_cents), 0)::int as sub, coalesce(sum(round(l.final_cents * l.tax_pct / 100)), 0)::int as tax,
-            coalesce(o.delivery_cents, 0) as envio,
+            coalesce(o.delivery_cents, 0) as envio, o.service_fee_cents as svc, o.small_order_fee_cents as peq, o.margin_rule_id::text as regla,
             (select coalesce(sum(p.held_cents), 0)::int from payments p where p.operation_id = o.id and p.kind in ('full', 'extra')) as ret,
             (select coalesce(sum(p.held_cents), 0)::int from payments p where p.operation_id = o.id and p.kind = 'extra') as xtra,
             (select coalesce(sum(p.amount_cents), 0)::int from payments p where p.operation_id = o.id and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded', 'refunded')) as cob,
@@ -234,8 +247,9 @@ async function totales(c: Q, opId: string): Promise<Totales> {
             (select coalesce(sum(p.held_cents), 0)::int from payments p where p.operation_id = o.id and p.kind in ('full', 'extra') and p.status = 'held') as sigue,
             (select coalesce(sum(p.refunded_cents), 0)::int from payments p where p.operation_id = o.id and p.kind in ('full', 'extra')) as dev
        from operations o left join operation_lines l on l.operation_id = o.id where o.id = $1::bigint group by o.id`, [opId])).rows[0]!;
-  const real = r.sub + r.tax + r.envio;
-  return { est: r.est, real, sub: r.sub, tax: r.tax, envio: r.envio, ret: r.ret, cobrado: r.cob, liberado: r.lib, tarjeta: r.tarjeta, pendiente: r.pend, extra: r.xtra, mas: r.ret > 0 ? Math.max(0, real - r.ret) : 0, retenido: r.sigue, devuelto: r.dev };
+  const servicio = r.sub > 0 ? r.svc : 0, pequeno = r.sub > 0 ? r.peq : 0;
+  const real = r.sub + r.tax + r.envio + servicio + pequeno;
+  return { est: r.est, real, sub: r.sub, tax: r.tax, envio: r.envio, servicio, pequeno, regla: r.regla, ret: r.ret, cobrado: r.cob, liberado: r.lib, tarjeta: r.tarjeta, pendiente: r.pend, extra: r.xtra, mas: r.ret > 0 ? Math.max(0, real - r.ret) : 0, retenido: r.sigue, devuelto: r.dev };
 }
 
 /* ── Cobrar lo real y liberar el resto (idempotente; repararMercado reintenta si la pasarela falla) ──
@@ -249,7 +263,9 @@ export async function liquidarMercado(opId: string): Promise<{ cobrado: number; 
   const t = await totales(db(), opId), retenido = P.reduce((n, p) => n + p.held, 0);
   // Lo ya cobrado de esta orden (un reintento después de una captura a medias) cuenta: nunca se cobra dos veces lo mismo.
   let resto = Math.max(0, Math.min(t.real, t.ret) - t.cobrado);
-  const feeTot = Math.min(await comision(db(), "merc", Math.min(t.sub, resto)), resto);
+  // BO · La comisión con la regla que el pedido congeló (comisionDeRegla) + el cargo de servicio y el pequeño del cliente (enteros a To'Latino).
+  const cargos = t.servicio + t.pequeno;
+  const feeTot = Math.min(await comisionDeRegla(db(), "merc", Math.min(t.sub, resto), t.regla) + cargos, resto);
   let cobrado = 0, liberado = 0, feeResto = feeTot, falla = false;
   for (const p of P) {
     const monto = Math.min(resto, p.held);
@@ -270,7 +286,7 @@ export async function liquidarMercado(opId: string): Promise<{ cobrado: number; 
     if (!r.ok) { await db().query(`update payments set failure_code = $2, updated_at = now() where id = $1::bigint`, [p.id, r.codigo ?? "error"]); falla = true; break; }
     // 25 nov · Ya capturado (reintento o respuesta perdida): se anota lo que Stripe capturó de verdad (r.cobrado), no lo pedido.
     const real = r.cobrado ?? monto;
-    const u = await db().query<{ amt: number; fee: number }>(`update payments set status = 'captured', amount_cents = $2, fee_cents = least($3::int, $2::int), captured_at = now(), failure_code = null, updated_at = now() where id = $1::bigint and status = 'held' returning amount_cents as amt, fee_cents as fee`, [p.id, real, fee]);
+    const u = await db().query<{ amt: number; fee: number }>(`update payments set status = 'captured', amount_cents = $2, fee_cents = least($3::int, $2::int), service_cents = least(service_cents, $3::int, $2::int), captured_at = now(), failure_code = null, updated_at = now() where id = $1::bigint and status = 'held' returning amount_cents as amt, fee_cents as fee`, [p.id, real, fee]);
     if (u.rowCount) { cobrado += real; liberado += Math.max(0, p.held - real); }
     // 25 nov (revisión de 621f214) · Otro monto que el pedido (Stripe ya lo había capturado): el equipo de dinero lo sabe (dinero-alertas › alertarOtroMonto).
     if (u.rowCount) await (await import("./dinero-alertas")).alertarOtroMontoPago(p.id, monto, r.cobrado);

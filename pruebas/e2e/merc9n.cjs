@@ -118,7 +118,8 @@ const money = require('../lib/usd.cjs'); // la regla real del dinero (lib/dinero
     await pesar('Pierna de cerdo', 2.82); await pesar('Bistec de res', 2.18);
     await clic(Dt.getByRole('button', { name: 'Mandar al cliente' }));
     ok(await espera(() => sql(`select status_detail from operations where id = ${OA}`), 'pesado') === 'pesado', 'mandado al cliente (el cliente no toca «Está bien, cobrar»: se cobra al entregar)');
-    const real = Number(sql(`select coalesce(sum(l.final_cents), 0) + coalesce(sum(round(l.final_cents * l.tax_pct / 100)), 0) + max(o.delivery_cents) from operation_lines l join operations o on o.id = l.operation_id where o.id = ${OA}`));
+    const real = Number(sql(`select coalesce(sum(l.final_cents), 0) + coalesce(sum(round(l.final_cents * l.tax_pct / 100)), 0) + max(o.delivery_cents)
+      + max(o.service_fee_cents) + max(o.small_order_fee_cents) from operation_lines l join operations o on o.id = l.operation_id where o.id = ${OA}`)); // BO · y el cargo de servicio del cliente (congelado al pedir)
     ok(real > 0 && real <= held, `total real ${money(real)} (lo calcula la base) de ${money(held)} retenidos`);
     // «Está listo · para el repartidor» y la oferta.
     await h.goto(B + P + `/hoy?det=merc:${NA}`); await clic(Dt.getByRole('button', { name: 'Está listo · para el repartidor' }));

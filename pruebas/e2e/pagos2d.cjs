@@ -65,7 +65,10 @@ const restaurar = () => { try { sql(`update business_hours set ranges='[["11:00"
   await agregar('4242424242424242');
   await m.locator('[data-screen-label="Checkout · barra"]').getByText(/Enviar pedido/).click(); await m.waitForURL(/\/pedido\/\d+$/);
   const n1 = m.url().split('/').pop(); const tot = sql(`select total_cents from operations where number = '${n1}'`), sub = sql(`select subtotal_cents from operations where number = '${n1}'`);
-  ok(pago(n1) === `held|${tot}|${Math.round(sub * 0.1)}|0`, `pedido #${n1}: retenido el total, comisión 10 % del subtotal`);
+  // BO (11 dic) · El application_fee lleva la comisión (10 % del subtotal) y el cargo de servicio + pedido pequeño que pagó el cliente (de To'Latino).
+  const cargos = Number(sql(`select service_fee_cents + small_order_fee_cents from operations where number = '${n1}'`));
+  ok(cargos > 0, `pedido #${n1}: con tarjeta lleva cargo de servicio (${cargos}¢)`);
+  ok(pago(n1) === `held|${tot}|${Math.round(sub * 0.1) + cargos}|0`, `pedido #${n1}: retenido el total, comisión 10 % del subtotal + el cargo de servicio`);
   await m.getByText(/RETENIDO/).first().waitFor(); await m.screenshot({ path: OUT + 'd5-pedido-retenido-m.png', fullPage: true });
   // 4 · El negocio acepta → se cobra
   await d.goto(B + P + '/hoy?det=ped:' + n1); await d.getByText(/Pagó con tarjeta/).first().waitFor();
@@ -80,7 +83,7 @@ const restaurar = () => { try { sql(`update business_hours set ranges='[["11:00"
   await campos.nth(0).fill('2.00'); await campos.nth(1).fill('Faltó la salsa');
   await d.screenshot({ path: OUT + 'd7-devolver-d.png' });
   await clic(detalle(d).getByText('Devolver $2', { exact: true })); await d.getByText(/Devuelto\. El cliente ya lo sabe/).first().waitFor();
-  ok(pago(n1) === `partially_refunded|${tot}|${Math.round(sub * 0.1)}|200`, 'devolución parcial de $2.00');
+  ok(pago(n1) === `partially_refunded|${tot}|${Math.round(sub * 0.1) + cargos}|200`, 'devolución parcial de $2.00');
   ok(sql(`select count(*) from notifications where user_id = ${MARISOL} and tpl = 'pay_refund' and created_at >= '${T0}'`) === '1', 'el cliente recibe «Te devolvimos dinero»');
   ok(sql(`select count(*) from audit_entries where action = 'pedido.devolver' and at > now() - interval '1 minute'`) !== '0', 'auditado');
   // 6 · Super Admin devuelve el resto

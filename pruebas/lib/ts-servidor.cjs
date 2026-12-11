@@ -55,6 +55,9 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)llaves-proveedores$/.test(m)) return DOBLE_LLAVES;
     // 9w-12h1 · Leer el cuerpo con tope (lib/cuerpo-con-tope.ts) no tiene importaciones: se carga la real (el webhook de Stripe la usa).
     if (/(^|\/)cuerpo-con-tope$/.test(m)) return cargar('apps/web/lib/cuerpo-con-tope.ts');
+    // 11 dic (BO) · LA cuenta del cargo de servicio y del pedido pequeño (lib/margenes-calculo.ts) no tiene importaciones: se carga la real, sin stub (un
+    // doble cobraría otra cosa que la base comprueba).
+    if (/(^|\/)margenes-calculo$/.test(m)) return cargar('apps/web/lib/margenes-calculo.ts');
     if (/(^|\/)borde$/.test(m)) return DOBLE_BORDE;
     // 9 dic · La lista blanca de formatos de las subidas (lib/formato-imagen.ts: solo sharp) se carga la real, sin stub: un doble la dejaría pasar todo.
     if (/(^|\/)formato-imagen$/.test(m)) return cargar('apps/web/lib/formato-imagen.ts');

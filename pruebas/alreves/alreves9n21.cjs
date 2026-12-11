@@ -10,7 +10,7 @@ const casos = [
   ['cuponDelServidor', L, "exists (select 1 from follows f where f.follower_user_id = $3 and f.target_kind = 'business' and f.target_id = p.business_id and f.ended_at is null) as sigue", "true as sigue"],
   ['cuponDelServidor', L, 'and p.publish_at <= now() and p.ends_at > now()', 'and p.publish_at <= now()'],
   ['cuponDelServidor', L, '  if (sub < p.min) return', '  if (false) return'],
-  ['cuponDelServidor', P, '    const total = sub - desc + tax + envio + propina;', '    const total = sub + tax + envio + propina;'],
+  ['cuponDelServidor', P, '    const total = sub - desc + tax + envio + propina + K.servicio + K.pequeno;', '    const total = sub + tax + envio + propina + K.servicio + K.pequeno;'],
   ['cuponDelServidor', P, 'subtotal: sub - desc, pm, userId', 'subtotal: sub, pm, userId'],
   ['cuponDelServidor', P, '    if (cup) await c.query(`insert into follower_coupon_uses', '    if (false) await c.query(`insert into follower_coupon_uses'],
   ['cuponDelServidor', C, '...(cup ? { cupon: cup.code } : {}),', '...(cup ? { cupon: cup.code, descuento: cupOff } : {}),'],

@@ -153,6 +153,7 @@ export type EntregaPed = {
 export type DetallePed = Fila & {
   lineas: { q: number; name: Bi; opts: Bi[]; nota: string | null; cents: number }[]; nota: string | null; listo: string; sub: number; tax: number;
   envio: number; propina: number; entrega: EntregaPed | null; telCliente: string | null;
+  servicio: number; // BO · cargo de servicio + pedido pequeño que pagó el cliente: es de To'Latino, no del negocio (no llega en el pago del martes)
   cupon: { code: string; cents: number } | null; // 9n-21 · el cupón para seguidores que usó el cliente (lo pone el negocio)
   tl: { t: Bi; at: string }[];
   pago: PagoVista | null; // tarjeta en la app (retenido, cobrado, liberado, devuelto)
@@ -164,9 +165,9 @@ export type DetallePed = Fila & {
 export async function pedidoNegocio(negocio: string, numero: string): Promise<DetallePed | null> {
   if (!/^\d{1,12}$/.test(numero)) return null;
   await vencer({ negocio, numero });
-  const r = await db().query<FilaDb & { id: string; customer_note: string | null; subtotal_cents: number; tax_cents: number; delivery_cents: number; tip_cents: number; discount_cents: number; cupon: string | null;
+  const r = await db().query<FilaDb & { id: string; customer_note: string | null; subtotal_cents: number; tax_cents: number; delivery_cents: number; tip_cents: number; discount_cents: number; service_fee_cents: number; small_order_fee_cents: number; cupon: string | null;
     details: { to?: EntregaPed["to"]; drop?: EntregaPed["drop"]; ext?: string | null; tracking?: string | null; eta?: { d1: number; d2: number } }; phone: string; rid: string | null; rnombre: string | null; equipo: boolean }>(
-    `select ${COLS}, o.id::text, o.customer_note, o.subtotal_cents, o.tax_cents, o.delivery_cents, o.tip_cents, o.discount_cents, (select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id) as cupon, o.details, u.phone,
+    `select ${COLS}, o.id::text, o.customer_note, o.subtotal_cents, o.tax_cents, o.delivery_cents, o.tip_cents, o.discount_cents, o.service_fee_cents, o.small_order_fee_cents, (select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id) as cupon, o.details, u.phone,
             o.driver_id::text as rid, (select display_name from delivery_drivers where id = o.driver_id) as rnombre,
             coalesce((select who from delivery_settings where business_id = o.business_id), 'team') = 'team' as equipo
        from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id
@@ -208,7 +209,7 @@ export async function pedidoNegocio(negocio: string, numero: string): Promise<De
     cancelled: () => ({ es: "Lo canceló el cliente", en: "Cancelled by the client" }),
   };
   return {
-    ...fila(o), nota: o.customer_note, listo: (o.programado ?? o.listo) ? hora(hm2m((o.programado ?? o.listo)!)) : "—", sub: o.subtotal_cents, tax: o.tax_cents, envio: o.delivery_cents, propina: o.tip_cents, cupon: o.discount_cents > 0 ? { code: o.cupon ?? "", cents: o.discount_cents } : null,
+    ...fila(o), nota: o.customer_note, listo: (o.programado ?? o.listo) ? hora(hm2m((o.programado ?? o.listo)!)) : "—", sub: o.subtotal_cents, tax: o.tax_cents, envio: o.delivery_cents, propina: o.tip_cents, servicio: o.service_fee_cents + o.small_order_fee_cents, cupon: o.discount_cents > 0 ? { code: o.cupon ?? "", cents: o.discount_cents } : null,
     // El teléfono del cliente solo en delivery (para avisar al llegar).
     telCliente: o.mode === "delivery" ? o.phone : null,
     entrega: o.mode === "delivery" ? { to: o.details?.to ?? null, drop: o.details?.drop ?? null, ext: o.details?.ext ?? null, seguimiento: o.details?.tracking ?? null,

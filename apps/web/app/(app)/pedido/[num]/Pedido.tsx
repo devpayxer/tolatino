@@ -4,7 +4,7 @@
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import type { PedidoVista } from "@/lib/pedir";
 import type { Ayuda } from "@/lib/ayuda";
 import { AyudaEstado } from "./AyudaEstado";
@@ -29,6 +29,7 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const pendiente = (p.status === "pending" && !p.sinRespuesta) || p.status === "confirmed"; // en curso: se actualiza sola
+  const [verCargos, setVerCargos] = useState(false); // BO · la explicación del cargo de servicio (ⓘ)
   useEffect(() => { window.scrollTo(0, 0); }, []);
   useEffect(() => {
     if (!pendiente) return;
@@ -156,6 +157,14 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
         {p.propina && <div className="flex justify-between"><span>{E2("Propina", "Tip")}</span><span className="font-mono text-ink">{p.propina}</span></div>}
         {p.cupon && <div className="flex justify-between" data-cupon-linea><span>{E2(`Cupón ${p.cupon.code}`, `Coupon ${p.cupon.code}`)}</span><span className="font-mono text-open-text">−{p.cupon.monto}</span></div>}
         <div className="flex justify-between"><span>{p.taxL}</span><span className="font-mono text-ink">{p.tax}</span></div>
+        {p.servicio && <div className="flex justify-between" data-cargo-servicio><button type="button" onClick={() => setVerCargos((x) => !x)} aria-expanded={verCargos} className="flex items-center gap-1.5 text-left">
+          <span>{E2("Cargo de servicio", "Service fee")}</span><Icon name="info" size={13} color="rgba(11,14,18,.6)" /></button><span className="font-mono text-ink">{p.servicio}</span></div>}
+        {p.pequeno && <div className="flex justify-between" data-pedido-pequeno><button type="button" onClick={() => setVerCargos((x) => !x)} aria-expanded={verCargos} className="flex items-center gap-1.5 text-left">
+          <span>{E2("Pedido pequeño", "Small order fee")}</span><Icon name="info" size={13} color="rgba(11,14,18,.6)" /></button><span className="font-mono text-ink">{p.pequeno}</span></div>}
+        {verCargos && (p.servicio || p.pequeno) && <div className="text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60" data-cargos-info>
+          {E2("El cargo de servicio y el de pedido pequeño son de To’Latino (no del negocio): pagan el cobro seguro con tarjeta, la app y la ayuda. Solo se cobran con tarjeta. Si te devolvemos todo el pedido, también se devuelven.",
+            "The service fee and the small order fee are To’Latino’s (not the business’s): they pay for secure card payments, the app and support. They are only charged when you pay by card. If we refund the whole order, they are refunded too.")}
+        </div>}
         <div className="h-px bg-line" />
         <div className="flex items-baseline justify-between"><span className="text-[13.5px] font-bold text-ink">Total</span><span className="font-display text-[20px] font-extrabold leading-none tracking-[-0.02em] text-ink">{p.total}</span></div>
       </div>

@@ -11,6 +11,7 @@ import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../p
 import { useVerificacion } from "../../../pago/Verificacion";
 import { guardarCarritoMerc, leerCarritoMerc, type CarritoMerc } from "../Mercado";
 import { enviarMercado } from "./acciones";
+import { cargosDe } from "@/lib/margenes-calculo";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
@@ -39,9 +40,11 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
   const est = (p: OpcionesMerc["prods"][number], q: number) => p.cents * q;
   const sub0 = lineas.reduce((a, x) => a + est(x.p, x.l.q), 0), tax = lineas.reduce((a, x) => a + Math.round((est(x.p, x.l.q) * x.p.tax) / 100), 0);
   const pesoT = lineas.filter((x) => x.p.k === "peso").reduce((a, x) => a + est(x.p, x.l.q) + Math.round((est(x.p, x.l.q) * x.p.tax) / 100), 0);
-  const envio = modo === "delivery" ? (o.free && sub0 >= o.free ? 0 : o.fee) : 0, extra = Math.round(pesoT * 0.1), total = sub0 + tax + envio, retener = total + extra;
-  const faltaMin = modo === "delivery" && o.min > sub0 ? o.min - sub0 : 0;
   const local = enMercado || !pago;
+  // BO · Cargo de servicio y pedido pequeño (solo con tarjeta; la regla la dio el servidor y aquí solo se muestra: lib/margenes-calculo.ts).
+  const KC = cargosDe(o.cargos, sub0, !local);
+  const envio = modo === "delivery" ? (o.free && sub0 >= o.free ? 0 : o.fee) : 0, extra = Math.round(pesoT * 0.1), total = sub0 + tax + envio + KC.servicio + KC.pequeno, retener = total + extra;
+  const faltaMin = modo === "delivery" && o.min > sub0 ? o.min - sub0 : 0;
   const quitar = (i: number) => { if (!cart) return; const n = { ...cart, lines: cart.lines.filter((_, j) => j !== i) }; guardarCarritoMerc(n.lines.length ? n : null); setCart(n.lines.length ? n : null); };
   const fr = (o.dias.find((d) => d.k === dia)?.[modo === "pickup" ? "pk" : "dl"] ?? []);
   const miss = [!lineas.length ? E2("Agrega productos", "Add products") : null, !hora ? E2("Elige la hora", "Pick the time") : null, faltaMin ? E2(`Te faltan ${money(faltaMin)} para el envío`, `Add ${money(faltaMin)} for delivery`) : null,
@@ -53,7 +56,7 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
     if (!yo) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${o.negocio.id}/mercado`)}`); return; }
     if (miss.length || ocupado || !hora) return;
     setOcupado(true); setError(null);
-    const r = await enviarMercado({ negocio: o.negocio.id, clave: clave.current, lineas: lineas.map((x) => ({ item: x.l.item, q: x.l.q, o: x.l.o })), modo, sub, nota, dia, hora, pago: local ? { tipo: "local" } : { tipo: "tarjeta", pm: tarjeta?.pm }, direccion: o.dir?.id ?? null })
+    const r = await enviarMercado({ negocio: o.negocio.id, clave: clave.current, lineas: lineas.map((x) => ({ item: x.l.item, q: x.l.q, o: x.l.o })), modo, sub, nota, dia, hora, pago: local ? { tipo: "local" } : { tipo: "tarjeta", pm: tarjeta?.pm }, direccion: o.dir?.id ?? null, regla: o.cargos.regla })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo enviar. Revisa tu conexión.", en: "Could not send. Check your connection." } }));
     if (r.ok) { guardarCarritoMerc(null); router.push(`/mercado/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${o.negocio.id}/mercado`)}`); return; }
@@ -107,12 +110,16 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
         : <div className="mt-3 text-[13px] font-semibold text-ink/60">{dia === "hoy" ? E2("Ya no hay horas hoy. Elige mañana.", "No more times today. Choose tomorrow.") : E2("Mañana no abre.", "Closed tomorrow.")}</div>}
     </div>);
 
-  const filas: [string, string, boolean?][] = [[E2("Estimado de los productos", "Products estimate"), money(sub0 + tax)], ...(extra ? [[E2("Extra retenido por peso (10 %)", "Extra held for weight (10%)"), money(extra)] as [string, string]] : []), ...(modo === "delivery" ? [[E2("Envío", "Delivery"), envio ? money(envio) : E2("Gratis", "Free")] as [string, string]] : [])];
+  const filas: [string, string, boolean?][] = [[E2("Estimado de los productos", "Products estimate"), money(sub0 + tax)], ...(extra ? [[E2("Extra retenido por peso (10 %)", "Extra held for weight (10%)"), money(extra)] as [string, string]] : []), ...(modo === "delivery" ? [[E2("Envío", "Delivery"), envio ? money(envio) : E2("Gratis", "Free")] as [string, string]] : []),
+    ...(KC.servicio ? [[E2("Cargo de servicio", "Service fee"), money(KC.servicio)] as [string, string]] : []), ...(KC.pequeno ? [[E2("Pedido pequeño", "Small order fee"), money(KC.pequeno)] as [string, string]] : [])];
   const revisa = (
     <div data-screen-label="Pedido del mercado · revisa" className={`${caja} flex flex-col gap-3.5`}>
       <div className={T17}>{E2("3 · Revisa y envía", "3 · Review and send")}</div>
       <div className="flex flex-col">{filas.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-ink/[.06] py-2.5 text-[13px] font-semibold"><span className="text-ink/70">{k}</span><span>{v}</span></div>)}
         <div className="flex justify-between gap-3 py-3 text-[15px] font-extrabold"><span>{local ? E2("Pagas en el mercado", "You pay at the market") : E2("Hoy se retiene", "Held today")}</span><span>{local ? money(total) : money(retener)}</span></div></div>
+      {(KC.servicio > 0 || KC.pequeno > 0) && <div className="flex items-start gap-2 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60" data-cargos-info><span className="grid flex-none pt-0.5"><Icon name="info" size={13} color="rgba(11,14,18,.6)" /></span>
+        {E2(`El cargo de servicio es de To’Latino (no del mercado): paga el cobro seguro con tarjeta, la app y la ayuda. Es ${o.cargos.bp / 100} % del pedido, entre ${money(o.cargos.min)} y ${money(o.cargos.max)}, solo con tarjeta.${KC.pequeno ? ` Menos de ${money(o.cargos.bajo)} lleva ${money(o.cargos.pequeno)} de pedido pequeño.` : ""} Si no se vende nada o te devolvemos todo, también se devuelve.`,
+          `The service fee is To’Latino’s (not the market’s): it pays for secure card payments, the app and support. It is ${o.cargos.bp / 100}% of the order, between ${money(o.cargos.min)} and ${money(o.cargos.max)}, card only.${KC.pequeno ? ` Under ${money(o.cargos.bajo)} carries a ${money(o.cargos.pequeno)} small order fee.` : ""} If nothing is sold or we refund it all, it is refunded too.`)}</div>}
       {pago && <div><div className={K}>{E2("CÓMO PAGAS", "HOW YOU PAY")}</div>
         <div role="radiogroup" aria-label={E2("Cómo pagas", "How you pay")} className="mt-2 flex flex-col gap-2">
           <button type="button" role="radio" aria-checked={!enMercado} onClick={() => setEnMercado(false)} className={opcion(!enMercado)}><span className={radio(!enMercado)} /><span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{E2("Tarjeta", "Card")}</span><span className="block text-[12px] font-medium text-ink/60">{tarjeta ? tarjetaL(tarjeta) : E2("Agrega una tarjeta", "Add a card")}</span></span>{!enMercado && <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); setHoja(true); }} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-action">{E2("Cambiar", "Change")}</span>}</button>

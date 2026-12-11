@@ -132,6 +132,9 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
         </div>))}</div>
     </div>);
   const filas: [string, string][] = [[E2("Estimado", "Estimate"), money(t.est)], ...(pesado ? [[E2("Peso real", "Real total"), money(t.real)] as [string, string]] : []), ...(t.envio ? [[E2("Incluye envío", "Includes delivery"), money(t.envio)] as [string, string]] : []),
+    // BO · El cargo de servicio y el de pedido pequeño (de To’Latino, no del mercado; congelados al pedir; solo si se vendió algo).
+    ...(t.servicio ? [[E2("Incluye cargo de servicio (de To’Latino)", "Includes service fee (To’Latino’s)"), money(t.servicio)] as [string, string]] : []),
+    ...(t.pequeno ? [[E2("Incluye pedido pequeño (de To’Latino)", "Includes small order fee (To’Latino’s)"), money(t.pequeno)] as [string, string]] : []),
     ...(!v.local ? [[E2("Retenido", "Held"), money(t.ret)] as [string, string]] : []), ...(t.cobrado ? [[E2("Cobrado", "Charged"), money(t.cobrado)] as [string, string]] : []), ...(t.liberado ? [[E2("Liberado · 3–5 días hábiles", "Released · 3–5 business days"), money(t.liberado)] as [string, string]] : [])];
   const dinero = vivo && (
     <div data-screen-label="Pedido del mercado · dinero" className={caja}>

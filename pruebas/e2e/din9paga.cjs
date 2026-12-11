@@ -165,7 +165,7 @@ const t0 = Date.now();
     const s1 = await PG.viajesDeLaSemana(NEG);
     ok(s1.cubierto - s0.cubierto === cub1 && s1.n - s0.n === 1 && s1.neto - s0.neto === cub1, `Cobros › la semana: «Viajes que cubres» +${s1.cubierto - s0.cubierto}`);
     const cp = await COB.cobrosPanel(NEG);
-    ok(cp.viajes.neto === s1.neto && cp.semana.arrastre === 0 && cp.semana.neto === Math.max(0, cp.semana.cobrado - cp.semana.devuelto - cp.semana.comision - s1.neto), `lo que llega el martes ya lo resta (${cp.semana.neto}; sin semanas negativas antes, nada que arrastrar)`);
+    ok(cp.viajes.neto === s1.neto && cp.semana.arrastre === 0 && cp.semana.neto === Math.max(0, cp.semana.cobrado - cp.semana.devuelto - cp.semana.comision - cp.semana.servicio - s1.neto), `lo que llega el martes ya lo resta (${cp.semana.neto}; sin semanas negativas antes, nada que arrastrar)`);
     ok(!!(await falla(`update business_trip_ledger set amount_cents = 1 where operation_id = $1::bigint`, [op1])) && !!(await falla(`delete from business_trip_ledger where operation_id = $1::bigint`, [op1])), 'el libro del negocio no se edita ni se borra');
 
     console.log('\n5. Cancelar o «Nadie lo tomó»: a cada uno lo suyo');
@@ -212,7 +212,7 @@ const t0 = Date.now();
     await cubrirAtras(7);
     const a1 = await COB.arrastreDeViajes(NEG), e1 = Math.max(0, 100000 - w1);
     ok(a1 === e1, `lo que faltó la semana pasada pasa a esta (${a1} = ${e1})`);
-    const cpA = await COB.cobrosPanel(NEG), crudo = cpA.semana.cobrado - cpA.semana.devuelto - cpA.semana.comision - cpA.viajes.neto;
+    const cpA = await COB.cobrosPanel(NEG), crudo = cpA.semana.cobrado - cpA.semana.devuelto - cpA.semana.comision - cpA.semana.servicio - cpA.viajes.neto; // BO · el cargo de servicio del cliente tampoco llega el martes (de To'Latino)
     ok(cpA.semana.arrastre === e1 && cpA.semana.neto === Math.max(0, crudo - e1) && cpA.semana.pasa === Math.max(0, e1 - crudo) && cpA.semana.neto - cpA.semana.pasa === crudo - e1,
       `Cobros lo descuenta de este martes y lo que no alcanza pasa al siguiente: neto ${cpA.semana.neto}, pasa ${cpA.semana.pasa} (nada se pierde)`);
     const w2 = await semana(2);

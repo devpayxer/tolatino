@@ -4,6 +4,7 @@
    en el local) y el resumen. El servidor vuelve a calcular todo al enviar: precios, zona, mínimo, envío y propina. */
 import { flechas } from "@/lib/tec";
 import { vibrar } from "@/lib/nativo/haptica";
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ComponentType } from "react";
@@ -20,6 +21,7 @@ type N = "Icon" | "Button" | "Chip";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip } = UI as unknown as Record<N, ComponentType<any>>;
 import { usd as money } from "@/lib/dinero-comun";
+import { cargosDe } from "@/lib/margenes-calculo";
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const hm2m = (v: string) => { const [h = 0, m = 0] = v.split(":").map(Number); return h * 60 + m; };
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
@@ -46,6 +48,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
   const [nota, setNota] = useState(dp0.note);
   const [guardar, setGuardar] = useState(true);
   const [tip, setTip] = useState("p18");
+  const [verCargos, setVerCargos] = useState(false); // BO · la explicación del cargo de servicio (ⓘ)
   const [tipAmt, setTipAmt] = useState("");
   // Cómo pagas: tarjeta (si el negocio cobra con tarjeta) o efectivo / en el local. La tarjeta se retiene al enviar.
   const [payK, setPayK] = useState<"card" | "cash">(pago ? "card" : "cash");
@@ -67,7 +70,10 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
   const tipC = !tipOn ? 0 : tip === "otro" ? Math.max(0, Math.min(10000, Math.round((parseFloat(tipAmt) || 0) * 100))) : tip === "p0" ? 0 : Math.round((C.sub * Number(tip.slice(1))) / 100);
   // Con cupón: el descuento sale del subtotal y el impuesto va sobre lo que queda (como en el servidor: lib/cupon-seguidores.ts).
   const cupOff = cup ? Math.min(cup.off, C.sub) : 0, taxCup = cupOff && C.sub > 0 ? Math.round((C.tax * (C.sub - cupOff)) / C.sub) : C.tax;
-  const total = ENT.total - cupOff - (C.tax - taxCup) + tipC;
+  // BO · Cargo de servicio y pedido pequeño: solo con tarjeta, con la regla que el servidor dio (m.cargos). Aquí solo se MUESTRA lo que el servidor va a
+  // cobrar (la misma cuenta: lib/margenes-calculo.ts); al enviar, el servidor lo calcula y congela, y si la regla cambió no envía y pide revisar.
+  const KC = cargosDe(m.cargos, C.sub - cupOff, conTarjeta);
+  const total = ENT.total - cupOff - (C.tax - taxCup) + tipC + KC.servicio + KC.pequeno;
   const volver = () => router.push(`/n/${biz}?tab=menu`);
   const aqui = encodeURIComponent(`/n/${biz}/pagar`);
   // Platos con horario propio (p. ej. almuerzo hasta las 4): se programa hasta media hora antes.
@@ -130,7 +136,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
     try {
       const r = await enviarPedido({
         negocio: biz, cuando, clave, modo, lineas: lines.map((l) => ({ item: l.id, ch: l.ch, k: l.k, q: l.q, nota: l.nt })),
-        pago: conTarjeta && tarjeta ? { tipo: "tarjeta", pm: tarjeta.pm } : { tipo: "efectivo" }, ...(cup ? { cupon: cup.code } : {}),
+        pago: conTarjeta && tarjeta ? { tipo: "tarjeta", pm: tarjeta.pm } : { tipo: "efectivo" }, ...(cup ? { cupon: cup.code } : {}), regla: m.cargos.regla,
         ...(dl ? { direccion: dir?.id, propina: tipOn ? { k: tip, monto: tipC } : undefined, entrega: { drop, at, note: nota.trim(), guardar } } : {}),
       });
       if (r.ok) { vibrar("hecho"); guardarCarrito(biz, []); router.push(`/pedido/${r.numero}`); return; }
@@ -138,6 +144,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
       if (V.pide(r, () => { void enviar(); })) { setEnviando(false); return; }
       if (r.tarjeta && tarjeta) setDeclinada(tarjeta.pm);
       if (r.cupon) { setCup(null); setCupErr(es ? r.msg.es : r.msg.en); }
+      if (r.cargos) refrescar(router); // la regla de cargos cambió: la pantalla trae la nueva y la persona ve el total antes de enviar otra vez
       setError({ msg: es ? r.msg.es : r.msg.en, menu: !!r.menu }); window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       setError({ msg: E2("No se pudo enviar. Revisa tu conexión y prueba de nuevo.", "Could not send. Check your connection and try again."), menu: false });
@@ -171,6 +178,14 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
         {tipOn && <div className="flex justify-between"><span>{E2("Propina", "Tip")}</span><span className="font-mono text-ink">{money(tipC)}</span></div>}
         {cup && <div className="flex justify-between" data-cupon-linea><span>{E2(`Cupón ${cup.code}`, `Coupon ${cup.code}`)}</span><span className="font-mono text-open-text">−{money(cupOff)}</span></div>}
         <div className="flex justify-between"><span>{taxL}</span><span className="font-mono text-ink">{money(taxCup)}</span></div>
+        {KC.servicio > 0 && <div className="flex justify-between" data-cargo-servicio><button type="button" onClick={() => setVerCargos((x) => !x)} aria-expanded={verCargos} className="flex items-center gap-1.5 text-left">
+          <span>{E2("Cargo de servicio", "Service fee")}</span><Icon name="info" size={13} color="rgba(11,14,18,.6)" /></button><span className="font-mono text-ink">{money(KC.servicio)}</span></div>}
+        {KC.pequeno > 0 && <div className="flex justify-between" data-pedido-pequeno><button type="button" onClick={() => setVerCargos((x) => !x)} aria-expanded={verCargos} className="flex items-center gap-1.5 text-left">
+          <span>{E2("Pedido pequeño", "Small order fee")}</span><Icon name="info" size={13} color="rgba(11,14,18,.6)" /></button><span className="font-mono text-ink">{money(KC.pequeno)}</span></div>}
+        {verCargos && (KC.servicio > 0 || KC.pequeno > 0) && <div className="text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60" data-cargos-info>
+          {E2(`El cargo de servicio es de To’Latino (no del negocio): paga el cobro seguro con tarjeta, la app y la ayuda. Es ${m.cargos.bp / 100} % del pedido, entre ${money(m.cargos.min)} y ${money(m.cargos.max)}, y solo se cobra con tarjeta.${KC.pequeno ? ` Los pedidos de menos de ${money(m.cargos.bajo)} llevan ${money(m.cargos.pequeno)} de pedido pequeño.` : ""} Si te devolvemos todo el pedido, también se devuelve.`,
+            `The service fee is To’Latino’s (not the business’s): it pays for secure card payments, the app and support. It is ${m.cargos.bp / 100}% of the order, between ${money(m.cargos.min)} and ${money(m.cargos.max)}, and is only charged when you pay by card.${KC.pequeno ? ` Orders under ${money(m.cargos.bajo)} carry a ${money(m.cargos.pequeno)} small order fee.` : ""} If we refund the whole order, it is refunded too.`)}
+        </div>}
         <div className="h-px bg-line" />
         <div className="flex items-baseline justify-between"><span className="text-[13.5px] font-bold text-ink">Total</span><span className="font-display text-[20px] font-extrabold leading-none tracking-[-0.02em] text-ink">{money(total)}</span></div>
       </div>

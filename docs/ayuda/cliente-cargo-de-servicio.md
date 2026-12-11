@@ -1,0 +1,65 @@
+# Cargo de servicio y pedido pequeño · Service fee and small order fee
+
+_Pantallas: Finalizar pedido (`/n/{negocio}/pagar`), el pedido del mercado (`/n/{negocio}/mercado`), Tu pedido (`/pedido/{número}`), el pedido del mercado (`/mercado/{número}`) y el recibo por correo. Teléfono y escritorio. Versión: 11 dic 2026. Audiencia: vecino. Tema: pedidos._
+
+## Qué hace
+- Cuando pides comida o al mercado y **pagas con tarjeta en la app**, el total lleva un **cargo de servicio** de To'Latino: el **8 %** de lo que pagas por la comida o la compra, como mínimo **$0.99** y como máximo **$4.99**.
+- Si tu pedido es de menos de **$12**, lleva además un cargo de **pedido pequeño** de **$2**.
+- Los dos son de To'Latino (pagan la app, el pago seguro y el soporte), no del negocio. La comisión que paga el negocio es aparte y no la pagas tú.
+- Pagando en **efectivo** o en el local **no hay cargo de servicio ni de pedido pequeño**.
+- Los montos pueden ser otros en tu ciudad: siempre ves los de tu pedido antes de pagar.
+
+## Cómo se ve
+- En **Finalizar pedido**, el resumen enseña cada línea: Subtotal, Cargo de servicio, Pedido pequeño (si aplica), delivery, propina e impuesto, y el **Total**. El botón de información junto al cargo explica de qué es.
+- El cargo se calcula sobre lo que pagas por la comida: si usas un cupón del negocio, sobre el subtotal con el descuento.
+- En **Tu pedido** y en el recibo por correo salen las mismas líneas, con lo que se cobró.
+
+## Ejemplos
+- Pedido de **$21.19** con tarjeta: cargo de servicio **$1.70** (8 %). Sin pedido pequeño.
+- Pedido de **$5.00** con tarjeta: cargo de servicio **$0.99** (el mínimo) y pedido pequeño **$2.00**.
+- Pedido de **$80.00** con tarjeta: cargo de servicio **$4.99** (el máximo).
+- Cualquier pedido en efectivo: **$0**.
+
+## Qué pasa en cada caso
+- **To'Latino cambia los montos mientras pides:** no se envía un total que no viste. Te pedimos revisar el total y volver a enviar.
+- **El negocio declina o el pedido se cancela y se devuelve todo:** se devuelve también el cargo de servicio y el de pedido pequeño.
+- **Devolución de una parte:** el cargo de servicio se devuelve en la misma proporción que el pedido (si se te devuelve la mitad, vuelve la mitad del cargo).
+- **Mercado con productos por peso:** el cargo se fija al pedir, con el subtotal estimado; el peso real no lo cambia. Si al final el negocio no tiene nada de lo que pediste, no se cobra.
+- **Propina:** es aparte y entera del repartidor. El cargo de servicio no es propina.
+
+## Preguntas frecuentes
+- **¿El negocio recibe el cargo de servicio?** No. Es de To'Latino.
+- **¿Por qué pago pedido pequeño?** Porque un pedido chico cuesta casi lo mismo de procesar que uno grande. Si tu pedido llega a $12, no se cobra.
+- **¿Se cobra impuesto sobre el cargo?** Hoy el impuesto se calcula solo sobre los productos; lo que pagas de impuesto sale en su propia línea.
+
+## English
+
+### What it does
+- When you order food or from a market and **pay by card in the app**, the total includes a To'Latino **service fee**: **8%** of what you pay for the food or groceries, at least **$0.99** and at most **$4.99**.
+- If your order is under **$12**, it also has a **small order fee** of **$2**.
+- Both go to To'Latino (they pay for the app, secure payment and support), not to the business. The commission the business pays is separate and you don't pay it.
+- Paying **cash** or at the store, **there is no service fee and no small order fee**.
+- Amounts may differ in your city: you always see the ones for your order before paying.
+
+### How it looks
+- At **Checkout**, the summary shows each line: Subtotal, Service fee, Small order (if it applies), delivery, tip and tax, and the **Total**. The info button next to the fee explains what it is for.
+- The fee is calculated on what you pay for the food: if you use a business coupon, on the subtotal after the discount.
+- **Your order** and the email receipt show the same lines, with what was charged.
+
+### Examples
+- **$21.19** order by card: service fee **$1.70** (8%). No small order fee.
+- **$5.00** order by card: service fee **$0.99** (the minimum) and small order fee **$2.00**.
+- **$80.00** order by card: service fee **$4.99** (the maximum).
+- Any cash order: **$0**.
+
+### What happens in each case
+- **To'Latino changes the amounts while you order:** a total you didn't see is never sent. We ask you to check the total and send again.
+- **The business declines or the order is cancelled and fully refunded:** the service fee and the small order fee are refunded too.
+- **Partial refund:** the service fee is refunded in the same proportion as the order (if half is refunded, half the fee comes back).
+- **Market with items by weight:** the fee is set when you order, on the estimated subtotal; the real weight does not change it. If in the end the business has nothing you asked for, it is not charged.
+- **Tip:** it is separate and goes entirely to the driver. The service fee is not a tip.
+
+### Frequently asked questions
+- **Does the business get the service fee?** No. It is To'Latino's.
+- **Why do I pay a small order fee?** Because a small order costs almost the same to process as a big one. If your order reaches $12, it isn't charged.
+- **Is tax charged on the fee?** Today tax is calculated only on the products; the tax you pay shows on its own line.

@@ -42,10 +42,12 @@ const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela':
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': {}, './devolucion-consulta': {} });
 const DE = cargar('apps/web/lib/dias-especiales.ts'), MV = cargar('apps/web/lib/menu-ventas.ts'), VP = cargar('apps/web/lib/visible-publico.ts');
 const MENU = cargar('apps/web/lib/menu.ts', { './db': D, './menu-ventas': MV });
+// BO · La regla de los cargos de la ciudad (lib/margenes.ts real, con esta base): pedir y el mercado la congelan al pedir.
+const MARG = cargar('apps/web/lib/margenes.ts', { './db': D, './admin': { auditar: async () => undefined }, './pagos/pasarela': { pasarela: P } });
 const PEDIR = cargar('apps/web/lib/pedir.ts', { './dias-especiales': DE, './menu-ventas': MV, './visible-publico': VP, './platos-guardados': {}, './config': config, './db': D, './menu': MENU,
-  './pedidos': {}, './cobros': cobros, './cupon-seguidores': {}, '@/lib/dos-idiomas': cargar('apps/web/lib/dos-idiomas.ts') });
+  './pedidos': {}, './cobros': cobros, './cupon-seguidores': {}, '@/lib/dos-idiomas': cargar('apps/web/lib/dos-idiomas.ts'), './margenes': MARG });
 const MER = cargar('apps/web/lib/mercado.ts', { './dias-especiales': DE, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': MENU,
-  './pagos/pasarela': { pasarela: P }, './pagos/verificacion': { bancoPide: () => null, pideVerificar: () => null }, './pedir': PEDIR, './avisos': avisos, './dinero-alertas': alertas });
+  './pagos/pasarela': { pasarela: P }, './pagos/verificacion': { bancoPide: () => null, pideVerificar: () => null }, './pedir': PEDIR, './avisos': avisos, './dinero-alertas': alertas, './margenes': MARG });
 const APT = cargar('apps/web/lib/apartados.ts', { './dias-especiales': DE, './config': config, './db': D, './menu-ventas': MV, './punto': {}, './visible-publico': VP, './cobros': cobros,
   './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas, './avisos': avisos });
 

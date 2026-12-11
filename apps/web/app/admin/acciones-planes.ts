@@ -9,6 +9,8 @@ import { hoyEn } from "../../lib/fecha-local";
 import { esSuNegocio } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { centesimasDeTexto } from "@/lib/margenes-calculo";
+import { anularMargen, nuevoMargen, simularMargen, type EjemploMargen, type ValoresMargen } from "@/lib/margenes";
 
 async function negocioMio(s: Staff, negocio: string) {
   const r = (await db().query<{ city: string }>(`select city_id as city from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[]))`, [String(negocio ?? ""), s.cities])).rows[0];
@@ -62,10 +64,11 @@ export async function comisionProgramar(kind: string, pct: string, motivo: strin
   if (!s || !s.puede("plan", "aprobar")) return { ok: false, mensaje: E2("Tu rol no cambia comisiones.", "Your role does not change fees.") };
   // Las comisiones que existen salen de la base (antes era una lista a mano y Planes, Rentas y Mercado no se podían cambiar).
   if (!/^[a-z]{2,8}$/.test(String(kind)) || !(await db().query(`select 1 from fee_rules where kind = $1 limit 1`, [String(kind)])).rowCount) return { ok: false, mensaje: E2("Esa comisión no existe.", "That fee does not exist.") };
-  const m = String(motivo ?? "").trim(), p = Number(String(pct ?? "").replace(",", ".").replace(/[^0-9.]/g, ""));
+  // BO (11 dic) · Estricto: «-5» ya no se lee como 5 % ni «5.001» se redondea (antes se quitaban el signo y las letras). Centésimas enteras de 0 a 3000.
+  const m = String(motivo ?? "").trim(), bp = centesimasDeTexto(pct);
   if (m.length < 3) return { ok: false, mensaje: E2("Escribe el motivo: queda en la auditoría.", "Write the reason: it goes in the audit log.") };
-  if (!(p >= 0 && p <= 30)) return { ok: false, mensaje: E2("La comisión va de 0 a 30 %.", "The fee ranges from 0 to 30 %.") };
-  const bp = Math.round(p * 100);
+  if (bp === null || bp > 3000) return { ok: false, mensaje: E2("La comisión va de 0 a 30 %, con dos decimales como mucho (por ejemplo 10 o 9.5).", "The fee ranges from 0 to 30 %, with at most two decimals (for example 10 or 9.5).") };
+  const p = bp / 100;
   await tx(async (c) => {
     const actual = (await c.query<{ fixed_cents: number; rate_bp: number }>(`select fixed_cents, rate_bp from fee_rules where kind = $1 and effective_from <= now() order by effective_from desc, id desc limit 1`, [kind])).rows[0];
     await c.query(`insert into fee_rules (kind, rate_bp, fixed_cents, effective_from, created_by, reason) values ($1, $2, $3, now() + interval '30 days', $4, $5)`, [kind, bp, actual?.fixed_cents ?? 0, s.id, m]);
@@ -84,11 +87,12 @@ export async function impuestoProgramar(ciudad: string, cat: string, eleccion: s
   const [que, cuando] = String(eleccion ?? "").split(":");
   if (!(que === "partes" || que === "mano") || !(cuando === "ahora" || cuando === "mes" || cuando === "enero")) return { ok: false, mensaje: E2("Elige qué cambia y desde cuándo.", "Pick what changes and from when.") };
   if (s.ciudadesRol.length && !s.ciudadesRol.includes(String(ciudad))) return { ok: false, mensaje: E2("Esa ciudad no es de tu rol.", "That city is not in your role's scope.") };
-  const m = String(motivo ?? "").trim(), p = Number(String(pct ?? "").replace(",", ".").replace(/[^0-9.]/g, ""));
+  // BO (11 dic) · Estricto, como la comisión: «-5», «5.001», «5 %» o vacío se rechazan (antes «-5» se leía 5 %).
+  const m = String(motivo ?? "").trim(), bp = centesimasDeTexto(pct);
   if (m.length < 3) return { ok: false, mensaje: E2("Escribe el motivo: queda en la auditoría.", "Write the reason: it goes in the audit log.") };
   if (m.length > 300) return { ok: false, mensaje: E2("El motivo va hasta 300 letras.", "The reason can be up to 300 characters.") };
-  if (!(String(pct ?? "").trim() !== "" && p >= 0 && p <= 20)) return { ok: false, mensaje: E2("El impuesto va de 0 a 20 %.", "The tax ranges from 0 to 20 %.") };
-  const bp = Math.round(p * 100);
+  if (bp === null || bp > 2000) return { ok: false, mensaje: E2("El impuesto va de 0 a 20 %, con dos decimales como mucho (por ejemplo 6 o 6.25).", "The tax ranges from 0 to 20 %, with at most two decimals (for example 6 or 6.25).") };
+  const p = bp / 100;
   const desde = cuando === "ahora" ? "now()" : cuando === "mes"
     ? "(date_trunc('month', now() at time zone 'America/New_York') + interval '1 month') at time zone 'America/New_York'"
     : "(date_trunc('year', now() at time zone 'America/New_York') + interval '1 year') at time zone 'America/New_York'";
@@ -119,4 +123,52 @@ export async function ingresosCsv(): Promise<ResAdm & { archivo?: string; nombre
     [], ["Categoría (90 días)", "Comisiones", "", ""], ...d.categorias.map((k) => [k.cat, m(k.fee), "", ""])];
   await tx((c) => auditar(c, { actor: s.id, action: "plan.ingresos_exportar", targetKind: "report", targetId: "ingresos", after: { filas: filas.length }, reason: "Exportar ingresos" }));
   return { ok: true, mensaje: E2("Descargado. Quedó en la auditoría.", "Downloaded. It's in the audit log."), archivo: csv(["Periodo", "Comisiones (USD)", "Pro (USD)", "Cobros con tarjeta"], filas), nombre: `tolatino-ingresos-${hoyEn()}.csv` };
+}
+
+/* BO (11 dic) · Super Admin › Planes › Márgenes. Lo que escribe el equipo llega como TEXTO y se pasa a centésimas enteras AQUÍ, en el servidor, con la regla
+   estricta (centesimasDeTexto: dos decimales como mucho; nunca se quita un signo ni letras). El permiso de dinero, la ciudad del rol, los límites duros, el
+   motivo, la auditoría y desde cuándo rige los vuelve a exigir lib/margenes.ts › nuevoMargen (y la base). El ejemplo lo calcula el servidor. */
+export type MargenTexto = Record<keyof ValoresMargen, string>;
+const PORC: (keyof ValoresMargen)[] = ["comisionBp", "servicioBp"];
+function leerMargen(t: MargenTexto): ValoresMargen | (keyof ValoresMargen) {
+  const v = {} as ValoresMargen;
+  for (const k of ["comisionBp", "servicioBp", "servicioMin", "servicioMax", "pequenoBajo", "pequenoCargo", "driveTope"] as (keyof ValoresMargen)[]) {
+    const n = centesimasDeTexto(t?.[k], { dinero: !PORC.includes(k) });
+    if (n === null) return k;
+    v[k] = n;
+  }
+  return v;
+}
+const malCampo = (E2: (a: string, b: string) => string, k: keyof ValoresMargen) => {
+  const N: Record<keyof ValoresMargen, [string, string]> = { comisionBp: ["la comisión", "the commission"], servicioBp: ["el cargo de servicio", "the service fee"], servicioMin: ["el mínimo", "the minimum"],
+    servicioMax: ["el máximo", "the maximum"], pequenoBajo: ["el umbral del pedido pequeño", "the small order threshold"], pequenoCargo: ["el cargo de pedido pequeño", "the small order fee"], driveTope: ["el tope de DoorDash", "the DoorDash cap"] };
+  return E2(`Revisa ${N[k][0]}: un número de 0 en adelante con dos decimales como mucho (por ejemplo 8 o 0.99), sin signos ni letras.`, `Check ${N[k][1]}: a number from 0 up with at most two decimals (for example 8 or 0.99), no signs or letters.`);
+};
+export async function margenGuardar(ciudad: string, valores: MargenTexto, motivo: string, vista: string | null): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s) return { ok: false, mensaje: E2("Tu sesión no sirve para esto.", "Your session can't do this.") };
+  const v = leerMargen(valores);
+  if (typeof v === "string") return { ok: false, mensaje: malCampo(E2, v) };
+  const r = await nuevoMargen(s, String(ciudad ?? ""), v, String(motivo ?? ""), vista ? String(vista) : null);
+  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+  return { ok: true, mensaje: r.programada ? E2(`Programado: rige desde el ${r.desde} (la comisión cambia a 30 días). Los pedidos de antes no cambian.`, `Scheduled: it takes effect on ${r.desde} (the commission changes in 30 days). Earlier orders don’t change.`)
+    : E2(`Guardado: rige desde ${r.desde} para los pedidos nuevos. Los pedidos de antes no cambian.`, `Saved: it applies from ${r.desde} to new orders. Earlier orders don’t change.`) };
+}
+export async function margenAnular(ciudad: string, id: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s) return { ok: false, mensaje: E2("Tu sesión no sirve para esto.", "Your session can't do this.") };
+  const r = await anularMargen(s, String(ciudad ?? ""), String(id ?? ""), String(motivo ?? ""));
+  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+  return { ok: true, mensaje: E2("Cambio programado anulado. Sigue lo que rige.", "Scheduled change canceled. What applies stays.") };
+}
+export async function margenSimular(valores: MargenTexto): Promise<{ ok: true; ejemplo: EjemploMargen } | { ok: false; mensaje: string }> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s) return { ok: false, mensaje: E2("Tu sesión no sirve para esto.", "Your session can't do this.") };
+  const v = leerMargen(valores);
+  if (typeof v === "string") return { ok: false, mensaje: malCampo(E2, v) };
+  const r = simularMargen(s, v);
+  return r.ok ? r : { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
 }
