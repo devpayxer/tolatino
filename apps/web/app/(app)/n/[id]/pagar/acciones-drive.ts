@@ -1,0 +1,13 @@
+"use server";
+import { mismoOrigen, yo } from "@/lib/cuenta";
+import { ofertaDriveCliente, type OfertaDrive } from "@/lib/drive-cliente";
+
+/* 9dd-7 · En el pago: ¿este pedido iría por la regla de DoorDash Drive? Solo LEE (no aparta ni cobra nada): devuelve el cargo de entrega que el servidor
+   cobraría y la clave de la regla que la persona está viendo (al enviar, pedir.ts exige que siga siendo esa). Sin Drive para este pedido: null y la
+   pantalla queda como siempre. */
+export async function ofertaDrive(negocio: string, direccion: string | null, sub: number, conTarjeta: boolean): Promise<OfertaDrive | null> {
+  if (!(await mismoOrigen())) return null;
+  const u = await yo();
+  if (!u) return null;
+  return ofertaDriveCliente(u.id, negocio, direccion, sub, conTarjeta).catch(() => null);
+}

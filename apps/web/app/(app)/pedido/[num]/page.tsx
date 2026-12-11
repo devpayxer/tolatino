@@ -8,6 +8,7 @@ import { pedidoDe } from "@/lib/pedir";
 import { clienteVeRuta } from "@/lib/ruta";
 import { llamadaDisponiblePedido } from "@/lib/llamada";
 import { hiloDelCliente } from "@/lib/chat-cliente";
+import { driveDelPedido } from "@/lib/drive-cliente";
 import { Pedido } from "./Pedido";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,8 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   const llamarRep = p.delivery && p.status === "confirmed" && !!p.repartidor ? (await llamadaDisponiblePedido(u.id, num)).includes("driver") : false;
   // 9w-con · «Chat» con el repartidor (pantallas 46-47): solo con «reparto.chat_cliente» encendido y la entrega activa con repartidor; sin él, como estaba.
   const chatRep = p.delivery && p.status === "confirmed" && !!p.repartidor && (await hiloDelCliente(u.id, num)) ? (p.repartidor.nombre ?? "") : null;
+  // 9dd-7 · Si lo lleva DoorDash Drive (la entrega de SU pedido; sin entregas de Drive, null y la pantalla es la de siempre).
+  const drive = p.delivery ? await driveDelPedido(u.id, num).catch(() => null) : null;
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
-  return <><Pedido p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede } : null} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Pedido p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede } : null} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} /><MomentoAvisos es={lang === "es"} /></>;
 }

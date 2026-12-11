@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState, type ComponentType } from "react";
 import type { DropPref, MenuPublico } from "@/lib/pedir";
 import { calc, carritoGuardado, entrega, EnvioGratis, guardarCarrito, guardarModo, limpiar, modoDe, modoGuardado, Modos, type Linea, type Modo } from "../MenuCliente";
 import { cuponPago, enviarPedido } from "../acciones-pedido";
+import { ofertaDrive } from "./acciones-drive";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { useVerificacion } from "../../../pago/Verificacion";
 import { uuid } from "@/lib/uuid";
@@ -49,6 +50,8 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
   const [guardar, setGuardar] = useState(true);
   const [tip, setTip] = useState("p18");
   const [verCargos, setVerCargos] = useState(false); // BO · la explicación del cargo de servicio (ⓘ)
+  const [driveR, setDriveR] = useState<{ k: string; o: { clave: string; cargo: number } | null } | null>(null); // 9dd-7 · lo que el servidor dice de DoorDash para ESTE pedido
+  const [avisosDD, setAvisosDD] = useState(false);              // 9dd-7 · aceptó los avisos de DoorDash (TCPA)
   const [tipAmt, setTipAmt] = useState("");
   // Cómo pagas: tarjeta (si el negocio cobra con tarjeta) o efectivo / en el local. La tarjeta se retiene al enviar.
   const [payK, setPayK] = useState<"card" | "cash">(pago ? "card" : "cash");
@@ -61,6 +64,15 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
   const V = useVerificacion(es, pago?.modo, pago?.pk);
   const conTarjeta = !!pago && payK === "card";
   const clave = useMemo(() => (uuid()), []);
+  // 9dd-7 · ¿Este pedido iría por la regla de DoorDash Drive? Lo dice el servidor (apagado de fábrica: null y la pantalla queda como siempre). Solo con delivery
+  // y tarjeta; el cargo de entrega que se muestra es el que el servidor cobraría, venga quien venga a llevarlo.
+  const kDrive = `${modo}|${conTarjeta}|${dir?.id ?? ""}|${m.negocio.id}|${modo === "delivery" ? calc(m, cart ?? []).sub : 0}`;
+  useEffect(() => {
+    if (modo !== "delivery" || !conTarjeta || !dir || !cart?.length) { setDriveR(null); return; }
+    let vivo = true;
+    ofertaDrive(biz, dir.id, calc(m, cart).sub, true).then((o) => { if (vivo) setDriveR({ k: kDrive, o }); }).catch(() => { if (vivo) setDriveR({ k: kDrive, o: null }); });
+    return () => { vivo = false; };
+  }, [kDrive]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setCart(limpiar(m, carritoGuardado(biz))); setModoG(modoGuardado(biz)); window.scrollTo(0, 0); }, [m, biz]);
   useEffect(() => { setCuando(est.later ? slotsAll[0]?.v ?? "asap" : "asap"); setVerHoras(false); }, [dl]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -73,7 +85,11 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
   // BO · Cargo de servicio y pedido pequeño: solo con tarjeta, con la regla que el servidor dio (m.cargos). Aquí solo se MUESTRA lo que el servidor va a
   // cobrar (la misma cuenta: lib/margenes-calculo.ts); al enviar, el servidor lo calcula y congela, y si la regla cambió no envía y pide revisar.
   const KC = cargosDe(m.cargos, C.sub - cupOff, conTarjeta);
-  const total = ENT.total - cupOff - (C.tax - taxCup) + tipC + KC.servicio + KC.pequeno;
+  // 9dd-7 · Con la regla de DoorDash (la dice el servidor para ESTE pedido), el cargo de entrega es el suyo, el mismo venga quien venga a llevarlo.
+  const OD = dl && conTarjeta && driveR && driveR.k === kDrive ? driveR.o : null;
+  const buscaDrive = dl && conTarjeta && !!dir && !!cart?.length && (!driveR || driveR.k !== kDrive); // todavía no se sabe: no se envía con un cargo que puede cambiar
+  const envioC = OD ? OD.cargo : ENT.fee;
+  const total = ENT.total - ENT.fee + envioC - cupOff - (C.tax - taxCup) + tipC + KC.servicio + KC.pequeno;
   const volver = () => router.push(`/n/${biz}?tab=menu`);
   const aqui = encodeURIComponent(`/n/${biz}/pagar`);
   // Platos con horario propio (p. ej. almuerzo hasta las 4): se programa hasta media hora antes.
@@ -131,12 +147,15 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
     if (cupIn && !cup) { await aplicarCupon(true); document.querySelector("[data-cupon]")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
     if (sinDir) { router.push(`/cuenta/direcciones/nueva?volver=${aqui}`); return; }
     if (bloqueo) { setError({ msg: bloqueo, menu: !!ENT.blk && !ENT.blk.includes(" mi ") }); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if (buscaDrive) return;
+    if (OD && !avisosDD) { setError({ msg: E2("Marca que aceptas los avisos de DoorDash para seguir.", "Check that you accept DoorDash's messages to continue."), menu: false }); document.querySelector("[data-avisos-drive]")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
     if (conTarjeta && !tarjeta) { setHoja(true); return; }
     setEnviando(true); setError(null);
     try {
       const r = await enviarPedido({
         negocio: biz, cuando, clave, modo, lineas: lines.map((l) => ({ item: l.id, ch: l.ch, k: l.k, q: l.q, nota: l.nt })),
         pago: conTarjeta && tarjeta ? { tipo: "tarjeta", pm: tarjeta.pm } : { tipo: "efectivo" }, ...(cup ? { cupon: cup.code } : {}), regla: m.cargos.regla,
+        ...(dl ? { reglaEntrega: OD?.clave ?? null, ...(OD ? { avisosDrive: true } : {}) } : {}),
         ...(dl ? { direccion: dir?.id, propina: tipOn ? { k: tip, monto: tipC } : undefined, entrega: { drop, at, note: nota.trim(), guardar } } : {}),
       });
       if (r.ok) { vibrar("hecho"); guardarCarrito(biz, []); router.push(`/pedido/${r.numero}`); return; }
@@ -174,7 +193,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
       </div>
       <div className="mt-1.5 flex flex-col gap-[9px] border-t border-line pt-3 text-[12.5px] font-medium text-ink/60">
         <div className="flex justify-between"><span>Subtotal</span><span className="font-mono text-ink">{money(C.sub)}</span></div>
-        {dl && <div className="flex justify-between"><span>{E2("Envío", "Delivery")}</span><span className="font-mono text-ink">{ENT.fee ? money(ENT.fee) : E2("Gratis", "Free")}</span></div>}
+        {dl && <div className="flex justify-between" data-envio-linea><span>{E2("Envío", "Delivery")}</span><span className="font-mono text-ink">{envioC ? money(envioC) : E2("Gratis", "Free")}</span></div>}
         {tipOn && <div className="flex justify-between"><span>{E2("Propina", "Tip")}</span><span className="font-mono text-ink">{money(tipC)}</span></div>}
         {cup && <div className="flex justify-between" data-cupon-linea><span>{E2(`Cupón ${cup.code}`, `Coupon ${cup.code}`)}</span><span className="font-mono text-open-text">−{money(cupOff)}</span></div>}
         <div className="flex justify-between"><span>{taxL}</span><span className="font-mono text-ink">{money(taxCup)}</span></div>
@@ -203,7 +222,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
       {E2("Al enviar el pedido aceptas los ", "By placing the order you accept To'Latino's ")}<a href="/terminos" target="_blank" rel="noopener" className="font-bold text-action">{E2("Términos", "Terms")}</a>
       {E2(" y la ", " and ")}<a href="/privacidad" target="_blank" rel="noopener" className="font-bold text-action">{E2("Privacidad", "Privacy policy")}</a>{E2(" de To'Latino.", ".")}
     </p>) : null;
-  const boton = <Button variant="action" block disabled={enviando || sinPedidos} onClick={enviar}>{enviando ? E2("Enviando…", "Sending…") : cta}</Button>;
+  const boton = <Button variant="action" block disabled={enviando || sinPedidos || buscaDrive} onClick={enviar}>{enviando ? E2("Enviando…", "Sending…") : cta}</Button>;
 
   return (
     <div data-pantalla="APP-NEG-CHECKOUT" className="min-h-dvh bg-paper pb-[130px] lg:px-[30px] lg:pb-[60px] lg:pt-[22px]">
@@ -246,7 +265,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
                 {(error?.menu || sinPedidos) && <div className="mt-3 flex"><Button variant="secondary" size="md" onClick={volver}>{E2("Volver al menú", "Back to menu")}</Button></div>}
               </div>
             )}
-            {(ENT.hasFree && dl) && <EnvioGratis e={ENT} />}
+            {(ENT.hasFree && dl && !OD) && <EnvioGratis e={ENT} />}
             <div className={caja}>
               {est.modes.length > 0 && <Modos modes={est.modes.map((k) => ({ k, l: k === "delivery" ? "Delivery" : "Pickup", icon: k === "delivery" ? "truck" : "bag", on: k === modo, onClick: () => cambiaModo(k) }))} />}
               <div className={`mt-3.5 ${K}`}>{dl ? E2("ENTREGA", "DELIVER TO") : "PICKUP"}</div>
@@ -321,7 +340,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
             )}
             {tipOn && (
               <div className={caja}>
-                <div className={K}>{E2("PROPINA AL REPARTIDOR", "DRIVER TIP")}</div>
+                <div className={K}>{OD ? E2("PROPINA PARA QUIEN TE LO LLEVA", "TIP FOR WHOEVER DELIVERS IT") : E2("PROPINA AL REPARTIDOR", "DRIVER TIP")}</div>
                 <div className="mt-[11px] grid grid-cols-4 gap-2">
                   {([["p15", "15%"], ["p18", "18%"], ["p20", "20%"], ["otro", E2("Otro", "Other")]] as const).map(([k, l]) => {
                     const on = tip === k;
@@ -339,7 +358,18 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
                     <input value={tipAmt} onChange={(e) => setTipAmt(e.target.value.replace(/[^0-9.]/g, "").slice(0, 6))} placeholder={E2("Monto en dólares", "Amount in dollars")} inputMode="decimal" aria-label={E2("Monto de la propina", "Tip amount")} className="min-w-0 flex-1 border-0 bg-transparent text-[14px] font-bold text-ink outline-none" />
                   </div>
                 )}
-                <div className="mt-2.5 text-[11.5px] font-medium text-ink/60">{E2("La propina va completa al repartidor.", "The full tip goes to the driver.")}</div>
+                <div className="mt-2.5 text-[11.5px] font-medium text-ink/60">{OD ? E2("100 % para quien te lo lleva. La eliges ahora: después de la entrega no se puede dar propina.", "100% goes to whoever delivers it. You choose it now: a tip cannot be added after delivery.") : E2("La propina va completa al repartidor.", "The full tip goes to the driver.")}</div>
+              </div>
+            )}
+            {OD && (
+              <div className={caja} data-avisos-drive>
+                <div className={K}>{E2("ENTREGA POR DOORDASH", "DOORDASH DELIVERY")}</div>
+                <p className="m-0 mt-2 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/70">{E2("Si lo lleva DoorDash, recibe tu nombre, teléfono y dirección solo para entregarlo.", "If DoorDash delivers it, it receives your name, phone and address only to deliver it.")}</p>
+                <button type="button" role="checkbox" aria-checked={avisosDD} onClick={() => { setAvisosDD(!avisosDD); setError(null); }} className="mt-3 flex w-full items-start gap-2.5 border-t border-ink/[.07] pt-3 text-left">
+                  <span className={`mt-px grid size-5 flex-none place-items-center rounded-md ${avisosDD ? "bg-ink" : "border-[1.5px] border-ink/20 bg-white"}`}>{avisosDD && <Icon name="check" size={12} color="var(--tl-white)" strokeWidth={2.8} />}</span>
+                  <span className="text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/75">{E2("Acepto recibir por mensaje de texto los avisos de DoorDash y de quien lleve mi pedido sobre esta entrega.", "I agree to receive text messages from DoorDash and whoever delivers my order about this delivery.")}</span>
+                </button>
+                <a href="/privacidad" target="_blank" rel="noopener" className="mt-2 inline-flex min-h-11 items-center text-[12px] font-bold text-action">{E2("Cómo usamos tus datos", "How we use your data")}</a>
               </div>
             )}
             <div className={caja}>

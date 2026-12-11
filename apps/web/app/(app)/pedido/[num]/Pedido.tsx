@@ -6,6 +6,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import type { PedidoVista } from "@/lib/pedir";
+import type { DriveVista } from "@/lib/drive-cliente";
 import type { Ayuda } from "@/lib/ayuda";
 import { AyudaEstado } from "./AyudaEstado";
 import { guardarCarrito } from "../../n/[id]/MenuCliente";
@@ -25,7 +26,7 @@ const ETAPAS = ["sent", "accepted", "preparing", "ready", "picked_up"];
 // Delivery (prototipo ordVals · dl): enviado → preparando → en camino → entregado.
 const ETAPAS_D = ["sent", "preparing", "on_the_way", "delivered"];
 
-export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep = null }: { p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null }) {
+export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null }: { p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const pendiente = (p.status === "pending" && !p.sinRespuesta) || p.status === "confirmed"; // en curso: se actualiza sola
@@ -37,7 +38,9 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
     return () => clearInterval(t);
   }, [pendiente, router]);
 
-  const dl = p.delivery, ENT = p.entrega;
+  // 9dd-7 · Si lo lleva DoorDash: la misma tarjeta de «app externa» (enlace + línea de tiempo), solo con el texto «DoorDash» (sin su logo ni colores; decisión BS).
+  const dl = p.delivery, DD = dl ? drive : null, falloDD = DD?.fase === "fallo";
+  const ENT = DD && p.entrega ? { ...p.entrega, ext: "DoorDash", seguimiento: DD.seguimiento, llega: DD.llega ?? p.entrega.llega } : p.entrega;
   const nombres = dl ? (es ? ["Pedido enviado", "Preparando", "En camino", "Entregado"] : ["Order sent", "Preparing", "On the way", "Delivered"])
     : es ? ["Pedido enviado", "Aceptado", "En la cocina", "Listo para recoger", "Recogido"] : ["Order sent", "Accepted", "In the kitchen", "Ready for pickup", "Picked up"];
   const stage = dl && (p.stage === "accepted" || p.stage === "ready") ? "preparing" : p.stage ?? "sent";
@@ -50,7 +53,8 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
   const HD = [
     [E2("Pedido enviado", "Order sent"), (p.respondeHasta ? E2(`${p.negocio.nombre} lo confirma antes de las ${p.respondeHasta}.`, `${p.negocio.nombre} confirms it before ${p.respondeHasta}.`) : E2(`${p.negocio.nombre} lo confirma en unos minutos.`, `${p.negocio.nombre} will confirm it in a few minutes.`))],
     [E2("Preparando tu pedido", "Preparing your order"), (p.listo ? E2(`${p.negocio.nombre} lo aceptó. Sale hacia tu casa a las ${p.listo}.`, `${p.negocio.nombre} accepted it. Leaves for your place at ${p.listo}.`) : E2(`${p.negocio.nombre} lo aceptó y lo está preparando.`, `${p.negocio.nombre} accepted it and is preparing it.`))],
-    [E2("En camino", "On the way"), ENT?.ext ? E2(`Lo lleva un repartidor de ${ENT.ext}.${ENT.seguimiento ? " Síguelo con el enlace." : ""}`, `A ${ENT.ext} driver has it.${ENT.seguimiento ? " Follow it with the link." : ""}`)
+    [E2("En camino", "On the way"), DD ? E2(`Lo lleva DoorDash${DD.dasher ? `: ${DD.dasher.replace(/\.$/, "")}` : ""}.${ENT?.seguimiento ? " Síguelo en el mapa." : ""}`, `DoorDash has it${DD.dasher ? `: ${DD.dasher.replace(/\.$/, "")}` : ""}.${ENT?.seguimiento ? " Follow it on the map." : ""}`)
+      : ENT?.ext ? E2(`Lo lleva un repartidor de ${ENT.ext}.${ENT.seguimiento ? " Síguelo con el enlace." : ""}`, `A ${ENT.ext} driver has it.${ENT.seguimiento ? " Follow it with the link." : ""}`)
       : p.repartidor?.llego ? E2(`${p.repartidor.nombre} llegó con tu pedido.`, `${p.repartidor.nombre} is here with your order.`)
       : `${p.repartidor ? E2(`Te lo lleva ${p.repartidor.nombre}. `, `${p.repartidor.nombre} is bringing it. `) : ""}${ENT?.drop?.drop === "puerta" ? E2("Te lo dejan en tu puerta.", "It will be left at your door.") : E2("Te lo entregan en la mano.", "It will be handed to you.")}`],
     [E2("Entregado", "Delivered"), E2("Buen provecho.", "Enjoy your meal.")],
@@ -67,7 +71,7 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
   const sinCobro = p.pago?.estado === "held" ? E2(`No se cobró nada, pero la retención de ${p.pago.monto} todavía no se soltó de tu tarjeta: la seguimos soltando sola.`, `Nothing was charged, but the ${p.pago.monto} hold has not come off your card yet: we keep releasing it automatically.`)
     : p.pago && ["captured", "partially_refunded", "refunded"].includes(p.pago.estado) ? (p.pago.devuelto ? E2(`Se cobraron ${p.pago.monto}; te devolvimos ${p.pago.devuelto}.`, `${p.pago.monto} was charged; we refunded ${p.pago.devuelto}.`) : E2(`Se cobraron ${p.pago.monto}.`, `${p.pago.monto} was charged.`))
       : E2("No se cobró nada.", "Nothing was charged.");
-  const V = cerrado
+  const V0 = cerrado
     ? { eyebrow: p.sinRespuesta || p.status === "expired" ? E2("SIN RESPUESTA", "NO REPLY") : p.status === "declined" ? E2("NO PUDO", "COULD NOT") : E2("CANCELADO", "CANCELLED"),
         title: p.sinRespuesta || p.status === "expired" ? E2("No contestaron a tiempo", "They did not reply in time") : p.status === "declined" ? E2("No pudieron tomar tu pedido", "They could not take your order") : E2("Pedido cancelado", "Order cancelled"),
         cxAt: p.tiempos.cancelled ?? "",
@@ -75,8 +79,13 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
         hero: "bg-ink/5", ic: "close", fg: "var(--tl-ink)" }
     : { eyebrow: st === 0 ? E2("GRACIAS POR TU PEDIDO", "THANKS FOR YOUR ORDER") : fin ? E2("LISTO", "DONE") : E2("EN CURSO", "IN PROGRESS"), title: H[st]![0], sub: H[st]![1],
         hero: st === 0 ? "bg-signal/[.16]" : "bg-ink/5", ic: fin || st === 0 ? "check" : st === 3 ? "bag" : "clock", fg: st === 0 || fin ? "var(--tl-open-text)" : "var(--tl-ink)", cxAt: "" };
-  const etaK = cerrado ? (p.status === "cancelled" ? E2("CANCELADO A LAS", "CANCELLED AT") : "") : fin ? (dl ? E2("ENTREGADO", "DELIVERED") : E2("RECOGIDO", "PICKED UP")) : dl ? E2("LLEGA", "ARRIVES") : E2("LISTO A LAS", "READY AT");
-  const eta = (cerrado ? V.cxAt : fin ? (dl ? p.tiempos.delivered : p.tiempos.picked_up) ?? p.listo : dl ? ENT?.llega ?? p.listo : p.programado ?? p.listo) ?? "";
+  // 9dd-7 · «DoorDash no pudo entregarlo»: lo que pasa, sin culpar a nadie antes de revisarlo (plan §4.8). El pedido sigue abierto hasta que el equipo lo cierre.
+  const V = falloDD ? { ...V0, eyebrow: E2("NO SE ENTREGÓ", "NOT DELIVERED"), title: E2("DoorDash no pudo entregarlo", "DoorDash could not deliver it"), cxAt: "",
+    sub: E2("Tu pedido no llegó a ti. To’Latino lo está revisando: si el problema no fue tuyo, te devolvemos lo que corresponda. Si necesitas algo ya, escribe al negocio.",
+      "Your order did not reach you. To’Latino is reviewing it: if the problem was not yours, we refund what applies. If you need something now, message the business."),
+    hero: "bg-signal/[.16]", ic: "close", fg: "var(--tl-ink)" } : V0;
+  const etaK = falloDD ? "" : cerrado ? (p.status === "cancelled" ? E2("CANCELADO A LAS", "CANCELLED AT") : "") : fin ? (dl ? E2("ENTREGADO", "DELIVERED") : E2("RECOGIDO", "PICKED UP")) : dl ? E2("LLEGA", "ARRIVES") : E2("LISTO A LAS", "READY AT");
+  const eta = (falloDD ? "" : cerrado ? V.cxAt : fin ? (dl ? p.tiempos.delivered : p.tiempos.picked_up) ?? p.listo : dl ? ENT?.llega ?? p.listo : p.programado ?? p.listo) ?? "";
   const g = p.pago, tj = g?.tarjeta ? ` · ${g.tarjeta.toUpperCase()}` : "";
   const money = g ? ({
     held: cerrado ? E2(`RETENIDO ${g.monto}${tj} · SIN SOLTAR TODAVÍA`, `HELD ${g.monto}${tj} · NOT RELEASED YET`) : E2(`RETENIDO ${g.monto}${tj} · SE COBRA AL ACEPTAR`, `HELD ${g.monto}${tj} · CHARGED WHEN ACCEPTED`),
@@ -122,8 +131,15 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
         {p.rep9n.mensajes.map((m, i) => <div key={i} className="text-[12.5px] font-semibold leading-[1.45]">{p.repartidor?.nombre ? `${p.repartidor.nombre}: ` : ""}{m.t}</div>)}
       </div>}
       {p.rep9n?.foto && <div className="mt-3 flex"><Button variant="secondary" size="md" icon="image" onClick={() => window.open(`/api/entrega/foto/${p.rep9n!.foto}`, "_blank", "noopener")}>{E2("Ver la foto de la entrega", "See the delivery photo")}</Button></div>}
+      {DD && !falloDD && <div data-drive-lleva className="mt-3 rounded-[14px] bg-paper px-3.5 py-3">
+        <div className={K}>{E2("LO LLEVA DOORDASH", "DOORDASH HAS IT")}</div>
+        <div className="mt-1.5 text-[13.5px] font-bold">{DD.fase === "entregado" ? E2("Entregado", "Delivered") : DD.dasher ? E2(`${DD.dasher} lleva tu pedido`, `${DD.dasher} has your order`) : E2("Ya hay quien lo lleve", "Someone has it")}</div>
+        {(DD.vehiculo || (DD.fase !== "entregado" && DD.llega)) && <div className="mt-1 text-[12px] font-medium leading-[1.45] text-ink/60">{[DD.vehiculo, DD.fase !== "entregado" && DD.llega ? E2(`Llega a las ${DD.llega}`, `Arrives at ${DD.llega}`) : ""].filter(Boolean).join(" · ")}</div>}
+        <div className="mt-1 text-[12px] font-medium leading-[1.45] text-ink/60">{E2("El contacto es por el enlace de DoorDash: no se comparte su teléfono.", "Contact goes through the DoorDash link: their phone number is not shared.")}</div>
+        {DD.fase === "entregado" && DD.foto && <div className="mt-3 flex"><Button variant="secondary" size="md" icon="image" onClick={() => window.open(DD.foto!, "_blank", "noopener,noreferrer")}>{E2("Ver la foto de la entrega", "See the delivery photo")}</Button></div>}
+      </div>}
       {ENT?.seguimiento && !cerrado && !fin &&
- <div className="mt-3 flex"><Button variant="secondary" size="md" icon="truck" onClick={() => window.open(ENT.seguimiento!, "_blank", "noopener,noreferrer")}>{E2(`Seguir en ${ENT.ext ?? "la app"}`, `Track on ${ENT.ext ?? "the app"}`)}</Button></div>}
+ <div className="mt-3 flex"><Button variant="secondary" size="md" icon="truck" onClick={() => window.open(ENT.seguimiento!, "_blank", "noopener,noreferrer")}>{DD ? E2("Seguir en el mapa", "Follow on the map") : E2(`Seguir en ${ENT.ext ?? "la app"}`, `Track on ${ENT.ext ?? "the app"}`)}</Button></div>}
     </div>
   ) : (
     <div className={`${caja} px-4 py-3.5`}>
@@ -213,8 +229,8 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
       <div className="mx-auto flex max-w-[1180px] flex-col gap-3 px-4 pt-4 lg:mt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_372px] lg:items-start lg:gap-x-12 lg:gap-y-4 lg:px-0 lg:pt-0">
         <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
           {hero}
-          {!cerrado && <div className="grid lg:hidden"><OrderTracker steps={steps} /></div>}
-          {!cerrado && <div className="hidden lg:grid"><OrderTracker steps={steps} horizontal /></div>}
+          {!cerrado && !falloDD && <div className="grid lg:hidden"><OrderTracker steps={steps} /></div>}
+          {!cerrado && !falloDD && <div className="hidden lg:grid"><OrderTracker steps={steps} horizontal /></div>}
           {/* 8e · El repartidor en el mapa, desde «Recogí» hasta que entrega (el servidor decide si se ve). */}
           {ruta && dl && !cerrado && !fin ? <MapaVivo pedido={p.numero} es={es} repartidor={p.repartidor?.nombre ?? null} /> : null}
           {donde}
