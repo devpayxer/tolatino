@@ -25,6 +25,8 @@ services:
       DATOS_SECRET: ${DATOS_SECRET:-}
       QR_LLAVE_PRIVADA: ${QR_LLAVE_PRIVADA:-}
       TOLATINO_SMS_MODO: pruebas
+      # 9dd-3 · DoorDash Drive del sandbox sin cuenta: el simulador DENTRO de la app (tabla sim_drive). Apagado tras «reparto.drive» como todo Drive.
+      TOLATINO_DRIVE_SIMULADOR: "1"
       MEDIOS_S3_URL: http://medios:3900
       MEDIOS_KEY_ID: ${MEDIOS_KEY_ID:-}
       MEDIOS_SECRET: ${MEDIOS_SECRET:-}

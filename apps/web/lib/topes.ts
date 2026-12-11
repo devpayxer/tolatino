@@ -14,7 +14,9 @@ export type Scope = "errores" | "errores_dev" | "errores_ip" | "errores_descarta
   // 9w-12h2 · cotizar un Mandao (por persona) y confirmar el link de la otra persona (por link): cada vez el servidor mide la ruta y deja una cotización
   | "mandao_cotizar" | "link_confirmar"
   // 10 dic (E4) · intentos FALLIDOS del código de arranque del primer Admin, por persona y por conexión (lib/admin.ts › arrancar)
-  | "arranque_usuario" | "arranque_ip";
+  | "arranque_usuario" | "arranque_ip"
+  // 9dd-3 · «Probar» la llave de DoorDash (pocas por minuto: no gasta el límite de la cuenta que usan las entregas)
+  | "drive_probar";
 const clave = (k: string) => huella(`tope:${k}`).slice(0, 40);
 
 /* Suma uno (o n) a la ventana de este minuto (o de ventanaS segundos) y devuelve la cuenta. */

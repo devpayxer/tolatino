@@ -189,7 +189,9 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
   const pegarApi = async (tipo, valor, motivo) => { // lo mismo que la pantalla (código al teléfono + la llave + el motivo), sin pasar por los campos
     sql(`delete from otp_codes where purpose in ('login', 'llavero')`);
     const c = await pa.evaluate(async () => (await fetch('/api/admin/llavero/codigo', { method: 'POST' })).json());
-    const r = await pa.evaluate(async ([tipo, codigo, motivo, valor]) => { const f = new FormData(); f.set('tipo', tipo); f.set('codigo', codigo); f.set('motivo', motivo); f.set('valor', valor); return (await fetch('/api/admin/llavero', { method: 'POST', body: f })).json(); }, [tipo, c.codigoPrueba, motivo, valor]);
+    // 9dd-3 · Las tres de la llave de DoorDash llevan su modo declarado: en pruebas, el sandbox (la pantalla lo elige con sus chips).
+    const modo = /^doordash_(developer_id|key_id|signing_secret)$/.test(tipo) ? 'sandbox' : '';
+    const r = await pa.evaluate(async ([tipo, codigo, motivo, valor, modo]) => { const f = new FormData(); f.set('tipo', tipo); f.set('codigo', codigo); f.set('motivo', motivo); f.set('valor', valor); if (modo) f.set('modo', modo); return (await fetch('/api/admin/llavero', { method: 'POST', body: f })).json(); }, [tipo, c.codigoPrueba, motivo, valor, modo]);
     ok(r.ok === true && r.huella === sha(valor), `${tipo}: guardada, la huella que vuelve es la de lo pegado`);
   };
   const probarUI = async (pg, tipo, esperado) => {
@@ -289,6 +291,14 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
   // texto del aviso (webhook) no se prueba, pero «Lo que te toca» lo pide (faltan 4 de 4). Una pulsación anota a las tres con SU huella.
   const DEV = crypto.randomUUID(), DSEC = al(43), DWH = al(48);
   claves.push(DEV, DSEC, DWH);
+  // 9dd-3 · El llavero no sabe por la forma si una llave de DoorDash es del sandbox o de producción: se declara, y en pruebas solo entra la del sandbox.
+  {
+    const intento = async (modo) => { sql(`delete from otp_codes where purpose in ('login', 'llavero')`); const c = await pa.evaluate(async () => (await fetch('/api/admin/llavero/codigo', { method: 'POST' })).json());
+      return pa.evaluate(async ([codigo, valor, modo]) => { const f = new FormData(); f.set('tipo', 'doordash_developer_id'); f.set('codigo', codigo); f.set('motivo', 'modo 9dd-3'); f.set('valor', valor); if (modo) f.set('modo', modo); const r = await fetch('/api/admin/llavero', { method: 'POST', body: f }); return { s: r.status, j: await r.json() }; }, [c.codigoPrueba, DEV, modo]); };
+    const sinModo = await intento(''), prod = await intento('produccion');
+    ok(sinModo.s === 400 && /sandbox de DoorDash o de producción/.test(sinModo.j.msg) && prod.s === 400 && /PRODUCCIÓN de DoorDash/.test(prod.j.msg) && sql(`select count(*) from store_secrets where kind = 'doordash_developer_id' and retired_at is null`) === '0',
+      'DoorDash (9dd-3): sin decir el modo, o con una de PRODUCCIÓN en pruebas → 400 y no se guarda nada');
+  }
   await ciclo({ prov: 'doordash', nombre: 'DoorDash', paso: '9-1.6', fila: 'doordash_key_id', tipos: [['doordash_developer_id', DEV], ['doordash_signing_secret', DSEC], ['doordash_webhook_auth', DWH]], clave: () => crypto.randomUUID(),
     faltan: `Faltan 4 de ${deProv('doordash')} llaves`, otra: { secreto: DSEC, developer: DEV }, tambien: 'doordash_signing_secret', vTambien: DSEC, nTambien: 'el secreto de firma', bueno: 404 });
   ok(ultima('doordash_developer_id').join('|') === `${sha(DEV)}|llavero|false|rechazada`, 'DoorDash: la prueba con el ID de la llave NUEVO anotó también al ID del desarrollador, con SU huella');

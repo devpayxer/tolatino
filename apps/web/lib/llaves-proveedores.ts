@@ -56,6 +56,17 @@ export async function llave(n: NombreLlave): Promise<string | null> {
   return E.valores.get(tipoDe(n))?.valor ?? null;
 }
 
+/* 9dd-3 · El MODO declarado de una llave («real» = producción del proveedor, «prueba» = su sandbox), sin el valor. Del llavero, el que se declaró al
+   pegarla (meta.modo); del entorno, DOORDASH_LLAVES_MODO (sandbox|produccion) para las de DoorDash. Sin modo declarado: null (quien la usa no la usa). */
+export function modoLlave(n: NombreLlave): "real" | "prueba" | null {
+  if (delEntorno(n)) {
+    if (!n.startsWith("DOORDASH_")) return null;
+    const m = (process.env.DOORDASH_LLAVES_MODO ?? "").trim();
+    return m === "produccion" ? "real" : m === "sandbox" ? "prueba" : null;
+  }
+  return E.valores.get(tipoDe(n))?.modo ?? null;
+}
+
 /* Al arrancar el proceso (instrumentation.ts): las llaves del llavero quedan en memoria antes de la primera petición. Nunca lanza. */
 export async function prepararLlaves(): Promise<void> {
   if (sinBase()) return;

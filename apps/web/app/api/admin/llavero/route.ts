@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   const f = lf.fd;
   const tipo = f.get("tipo"), codigo = limpio(f.get("codigo"), 6), motivo = limpio(f.get("motivo"), 300), vence = limpio(f.get("vence"), 10), archivo = f.get("archivo");
   if (!esTipo(tipo)) return no("Ese tipo de llave no existe.", 400);
-  if (esTipoProveedor(tipo)) return texto(s, tipo, f.get("valor"), codigo, motivo);
+  if (esTipoProveedor(tipo)) return texto(s, tipo, f.get("valor"), codigo, motivo, f.get("modo"));
   if (!(archivo instanceof File)) return no("Elige el archivo de la llave.", 400);
   if (motivo.length < 3) return no("Escribe el motivo: queda en la auditoría.", 400);
   if (vence && !/^\d{4}-\d{2}-\d{2}$/.test(vence)) return no("La fecha de vencimiento es AAAA-MM-DD.", 400);
@@ -56,10 +56,11 @@ export async function POST(req: Request) {
 }
 
 /* Una llave de texto de un proveedor: la forma (y el entorno) se revisan ANTES de pedir el código; el valor no vuelve en ninguna respuesta. */
-async function texto(s: NonNullable<Awaited<ReturnType<typeof staff>>>, tipo: Parameters<typeof revisarTexto>[0], crudo: FormDataEntryValue | null, codigo: string, motivo: string) {
+async function texto(s: NonNullable<Awaited<ReturnType<typeof staff>>>, tipo: Parameters<typeof revisarTexto>[0], crudo: FormDataEntryValue | null, codigo: string, motivo: string, modo: FormDataEntryValue | null) {
   if (typeof crudo !== "string") return no("Pega la llave.", 400, "Paste the key.");
   if (motivo.length < 3) return no("Escribe el motivo: queda en la auditoría.", 400, "Write the reason: it is kept in the audit log.");
-  const rev = revisarTexto(tipo, crudo, ENTORNO);
+  // 9dd-3 · Las tres de la llave de DoorDash llevan su modo declarado (sandbox|produccion): solo entra el del entorno.
+  const rev = revisarTexto(tipo, crudo, ENTORNO, modo);
   if (!rev.ok) return no(rev.msg.es, 400, rev.msg.en);
   // whconn · Las dos firmas de los avisos de Stripe no pueden ser el mismo secreto: se dice ANTES de gastar el código (y guardarTexto lo vuelve a mirar).
   const repetida = ["La firma de los avisos de la plataforma y la de las cuentas conectadas tienen que ser distintas (cada endpoint de Stripe da la suya): esta ya está puesta en la otra.",

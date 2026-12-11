@@ -1,0 +1,275 @@
+// 9dd-3 (11 dic; BN, BO, BP y BQ; plan docs/diseno/plan/doordash-drive.md §1, §2.2, §3, §4.7 y §4.8) · El DESPACHO de DoorDash Drive, con los archivos
+// REALES (drive-despacho, drive-proveedor, drive-dinero, cobros, la pasarela, repartidor-ofertas, repartidor-auto y la ruta del webhook) transpilados por
+// pruebas/lib/ts-servidor.cjs, contra la base de la corrida, el simulador de pagos y el simulador de la API de Drive (scripts/proveedores-sim):
+//   0. Quién lleva (quienLleva) y el llavero: las llaves de DoorDash con su modo (sandbox en pruebas; producción solo en producción), sin modo no firman.
+//   1. El equipo acepta: la oferta sola sale al equipo en línea y DoorDash no se llama; con el repartidor puesto, la base no deja crear un Drive.
+//   2. Nadie en línea → DoorDash (desde la oferta sola: el respaldo; sin aviso «nadie»). Nadie acepta (agotó los intentos) → DoorDash.
+//   3. Sin cobertura → panel (aviso «nadie»). Tope superado → panel. Cocina de casa con «reparto.drive_sin_cocinas_casa» → no va (ni la base lo deja).
+//      Alcohol → nunca (la base lo rechaza con drive_alcohol). Con Drive vivo el equipo no lo toma (ni ofrecer, ni la base).
+//   4. Idempotencia: 50 «Mandar» a la vez → UNA entrega y UNA cotización en DoorDash.
+//   5. El webhook (la ruta real): sin llave 401, cuerpo grande 413, estado inventado 400, desconocida 200 sin nada, repetido ×3 una vez, desordenado no
+//      retrocede (lo que manda es la lectura de la API); hasta entregado: el pedido entregado y el dinero cerrado (drive_closures «delivered»).
+//   6. Cancelar: antes del Dasher se cancela y se cierra («cancela_negocio», con devolución si cancela el pedido); después, 409 y a soporte.
+// Precondiciones propias (corre dos veces seguidas): sus negocios, su cliente y sus pedidos; enciende «reparto.drive» en hzl solo mientras corre y lo deja
+// como estaba. Guardianes driveWebhookConLlave, driveIdempotente, driveDineroConPermiso, driveLlaveDelEntorno; al revés: alrevesDriveWebhook, alrevesDriveIdem.
+const ENT = require('../lib/entorno.cjs');
+const { cargar } = require('../lib/ts-servidor.cjs');
+const SIMPROV = require('../../scripts/proveedores-sim/sim.cjs');
+const crypto = require('crypto');
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+
+let fallas = 0, checks = 0;
+const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
+const hex = () => crypto.randomBytes(6).toString('hex');
+const RUN = hex().slice(0, 8), CIU = 'hzl';
+const PUERTO = ENT.P.provDoordash;
+process.env.TOLATINO_ENTORNO = 'pruebas';
+process.env.DOORDASH_API_BASE = `http://127.0.0.1:${PUERTO}`;
+delete process.env.TOLATINO_DRIVE_SIMULADOR;
+const DEV = crypto.randomUUID(), KID = crypto.randomUUID(), SEC = crypto.randomBytes(32).toString('base64url'), WH = crypto.randomBytes(36).toString('base64url');
+process.env.DOORDASH_DEVELOPER_ID = DEV; process.env.DOORDASH_KEY_ID = KID; process.env.DOORDASH_SIGNING_SECRET = SEC; process.env.DOORDASH_WEBHOOK_AUTH = WH;
+
+const D = cargar('apps/web/lib/db.ts');
+const db = D.db();
+const q = async (s, v = []) => (await db.query(s, v)).rows;
+const q1 = async (s, v = []) => (await q(s, v))[0];
+const pista = async (f) => { try { await f(); return null; } catch (e) { return e.hint || e.code || String(e.message).slice(0, 80); } };
+const enTx = async (f) => { const c = await db.connect(); try { await c.query('begin'); const r = await f(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback').catch(() => {}); throw e; } finally { c.release(); } };
+
+class ErrorStripe extends Error {}
+const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
+  '../tiendas/revision': { pagoBloqueado: async () => null } }).pasarela;
+const avisados = [];
+const avisos = { avisar: async (u, t) => { avisados.push(t); return true; }, avisarMuchos: async () => undefined, avisarNegocio: async (_b, t, v) => { avisados.push(`${t}:${v?.num ?? ''}`); return true; },
+  avisarPedido: async (_n, t) => { avisados.push(t); }, avisarEntregado: async () => { avisados.push('entregado'); } };
+const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
+const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+  './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {} });
+const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './admin': { auditar: async () => undefined } });
+const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
+const TOP = cargar('apps/web/lib/topes.ts', { './db': D, './cifrado': { huella: (s) => crypto.createHash('sha256').update(String(s)).digest('hex') } });
+const cargarProv = () => cargar('apps/web/lib/drive-proveedor.ts', { './db': D, './topes': TOP, './entorno': { ENTORNO: 'pruebas' } });
+const DP = cargarProv();
+const RC = cargar('apps/web/lib/reparto-comun.ts');
+const MERC = { entregadoPorDoorDash: async () => false };
+const DD = cargar('apps/web/lib/drive-despacho.ts', { './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': RC, './avisos': avisos,
+  './cobros': cobros, './mercado': MERC, './correo/recibos': { reciboPedido: async () => undefined } });
+const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './config': { valor: async () => 30 }, './db': D, './reparto-comun': RC, './admin': { auditar: async () => undefined }, './ruta': {}, './ruta-servidor': {},
+  './drive-despacho': DD });
+const AUTO = cargar('apps/web/lib/repartidor-auto.ts', { './config': { valor: async (k) => (k === 'rep_auto_intentos' ? 2 : 30) }, './db': D, './reparto-comun': RC, './repartidor-ofertas': OF, './avisos': avisos,
+  './drive-despacho': DD });
+// La ruta del webhook, real, con un NextResponse mínimo.
+class NR { constructor(b, i = {}) { this.status = i.status ?? 200; this.cuerpo = b; } static json(b, i = {}) { return new NR(JSON.stringify(b), i); } }
+const WEB = cargar('apps/web/app/api/doordash/webhook/route.ts', { 'next/server': { NextResponse: NR }, '@/lib/db': D, '@/lib/drive-proveedor': DP, '@/lib/drive-despacho': DD });
+const aviso = (cuerpo, auth = WH) => WEB.POST(new Request('http://x/api/doordash/webhook', { method: 'POST', headers: { 'content-type': 'application/json', ...(auth ? { authorization: auth } : {}) }, body: typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo) }));
+
+const telNuevo = () => require('../lib/telefono-libre.cjs').telNuevo(q1);
+async function negocio(sufijo, o = {}) {
+  const id = `d9dd3-${RUN}-${sufijo}`;
+  await q(`insert into businesses (id, city_id, category_id, name, status, modules_on, phone, address, works_from_home) values ($1, $2, $3, $4, 'active', '{pedidos}', '+15705550142', '12 N Wyoming St, Hazleton PA 18201', $5)`,
+    [id, CIU, o.cat ?? 'NEG-FOOD', `Prueba dd3 ${sufijo} ${RUN}`, !!o.casa]);
+  const acct = `acct_sim_dd3${RUN}${sufijo}`.replace(/[^A-Za-z0-9_]/g, '');
+  await q(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ($1, $2, 'enabled', true, true, true)`, [id, acct]);
+  await q(`insert into delivery_settings (business_id, auto_offer) values ($1, $2) on conflict (business_id) do update set auto_offer = excluded.auto_offer`, [id, o.autoOffer ?? true]);
+  return { id, acct, city: CIU };
+}
+async function regla(biz, u, o = {}) {
+  const x = await DR.guardarReglaDrive(biz, u, { modo: 'fallback', cliente: 'fixed', cargo: 300, desde: 0, rebajado: 0, tope: 800, ...o }, (await q1(`select (drive_regla_negocio($1)).id::text as id`, [biz])).id);
+  if (!x.ok) throw new Error('regla: ' + x.msg.es);
+}
+async function repartidor(biz, online) {
+  const u = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Rep', 'Dd3') returning id::text`, [await telNuevo()])).id;
+  return (await q1(`insert into delivery_drivers (business_id, user_id, display_name, phone, vehicle, status, online, online_at, accepted_at) values ($1, $2, 'Rep Dd3', $3, 'auto', 'active', $4, now(), now()) returning id::text`,
+    [biz, u, await telNuevo(), online])).id;
+}
+// El pedido como lo deja pedir.ts con Drive: con tarjeta, el reparto congelado en la MISMA transacción, retenido y cobrado (la comida se cobra al aceptar).
+const SUB = 2119, TAX = 127, TIP = 300, PM = 'pm_sim_visa_4242';
+async function pedido(B, u, o = {}) {
+  const v = await q1(`select v.regla_id::text as regla, (margen_cargos(v.servicio_bp, v.servicio_min, v.servicio_max, v.pequeno_bajo, v.pequeno_cargo, $1, true)).* from margen_vigente($2) v`, [SUB, B.city]);
+  const R = await DR.reglaDriveDe(db, B.id, B.city);
+  const envio = R ? K.cargoDrive(R, SUB) : 300;
+  const total = SUB + TAX + envio + TIP + v.servicio + v.pequeno;
+  const num = String(1e11 + crypto.randomInt(0, 8e11));
+  const addr = (await q1(`insert into user_addresses (user_id, label, street, zip, city_id) values ($1, 'casa', '450 Alter St', $2, $3) returning id::text`, [u, o.zip ?? '18201', CIU])).id;
+  const op = await enTx(async (c) => {
+    const id = (await c.query(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, subtotal_cents, tax_cents, total_cents, pay_mode, client_key, is_test,
+                                 delivery_cents, tip_cents, discount_cents, service_fee_cents, small_order_fee_cents, margin_rule_id, details, confirmed_at)
+                               values ($1, 'order', $2, $3, $4, 'confirmed', 'accepted', 'delivery', $5, $6, $7, 'app', $8, true, $9, $10, 0, $11, $12, $13::bigint, $14::jsonb, now()) returning id::text`,
+      [num, B.city, B.id, u, SUB, TAX, total, crypto.randomUUID(), envio, TIP, v.servicio, v.pequeno, v.regla, JSON.stringify({ to: { label: 'Casa', street: '450 Alter St', apt: null, zip: o.zip ?? '18201', mi: 1.2, addressId: addr }, drop: { drop: 'mano', at: [], note: 'Tocar el timbre' } })])).rows[0].id;
+    if (R) await DR.congelarDrive(c, id, R);
+    for (const it of o.items ?? []) await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct) values ($1, $2, '{"es":"x","en":"x"}', 1, 100, 100, 0)`, [id, it]);
+    return id;
+  });
+  const ret = await cobros.retenerPedido({ negocio: B.id, cuenta: B.acct, clave: crypto.randomUUID(), total, subtotal: SUB, pm: PM, userId: u, numero: num, regla: v.regla, cargos: v.servicio + v.pequeno }, db);
+  if (!ret.ok) throw new Error('retener: ' + ret.codigo);
+  await cobros.registrarRetencion(db, { opId: op, userId: u, negocio: B.id, city: B.city, total, comision: ret.comision, servicio: ret.servicio, r: ret, pm: PM });
+  const cob = await cobros.cobrarOperacion(op);
+  if (!cob?.ok) throw new Error('cobrar');
+  return { op, num, total };
+}
+const vivas = async (op) => (await q(`select id::text, status, external_delivery_id as ext, dispatch_reason as razon, support_at is not null as soporte from drive_deliveries where operation_id = $1::bigint order by drive_deliveries.id`, [op]));
+const nadie = (num) => avisados.includes(`biz_reparto_nadie:${num}`);
+const cotizaciones = (ext) => SIM.registro.filter((r) => r.prov === 'doordash' && r.metodo === 'POST' && r.ruta === '/drive/v2/quotes').length;
+let SIM;
+
+async function main() {
+  const t0 = Date.now();
+  SIM = await SIMPROV.iniciar({ doordash: PUERTO });
+  SIM.aceptar('doordash', KID, { secreto: SEC, developer: DEV });
+  SIM.zonaDd('18299', { cobertura: false }); SIM.zonaDd('18298', { millas: 14 });
+  const flag0 = await q1(`select enabled, scope, cities from feature_flags where key = 'reparto.drive'`);
+  const fc = await q1(`select enabled, scope, cities from feature_flags where key = 'reparto.drive_sin_cocinas_casa'`);
+  await q("delete from rate_counters where scope in ('corte', 'corte_fallas', 'drive_probar') and key_hash = 'doordash' or scope = 'drive_probar'");
+  const u = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'María', 'Dd3') returning id::text`, [await telNuevo()])).id;
+  const adm = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Equipo', 'Dd3') returning id::text`, [await telNuevo()])).id;
+  try {
+    console.log('0 · Quién lleva y el llavero (sandbox / producción)');
+    const L = (x) => DD.quienLleva({ modo: 'fallback', drivePuede: true, equipoEnLinea: true, equipoAgoto: false, cotizacion: null, ...x });
+    ok(L({}) === 'equipo' && L({ equipoEnLinea: false }) === 'drive' && L({ equipoAgoto: true }) === 'drive' && L({ modo: 'always' }) === 'drive', 'el equipo primero; nadie en línea o nadie acepta → DoorDash; «always» → DoorDash');
+    ok(L({ equipoEnLinea: false, cotizacion: { cobertura: false, dentroDelTope: true } }) === 'panel' && L({ equipoEnLinea: false, cotizacion: { cobertura: true, dentroDelTope: false } }) === 'panel', 'sin cobertura o con el tope superado → panel');
+    ok(L({ equipoEnLinea: false, drivePuede: false }) === 'panel' && L({ modo: 'off', equipoEnLinea: false }) === 'panel' && L({ modo: 'always', drivePuede: false }) === 'equipo', 'DoorDash no se puede (cocina de casa, alcohol, apagado) → equipo o panel');
+    const LV = cargar('apps/web/lib/tiendas/llavero.ts', { '../db': D, '../admin': { auditar: async () => undefined } });
+    const dev = crypto.randomUUID();
+    const r1 = LV.revisarTexto('doordash_developer_id', dev, 'pruebas'), r2 = LV.revisarTexto('doordash_developer_id', dev, 'pruebas', 'produccion'), r3 = LV.revisarTexto('doordash_developer_id', dev, 'pruebas', 'sandbox');
+    const r4 = LV.revisarTexto('doordash_key_id', dev, 'produccion', 'sandbox'), r5 = LV.revisarTexto('doordash_key_id', dev, 'produccion', 'produccion'), r6 = LV.revisarTexto('doordash_webhook_auth', WH, 'pruebas');
+    ok(!r1.ok && !r2.ok && r3.ok && r3.meta.modo === 'prueba' && !r4.ok && r5.ok && r5.meta.modo === 'real' && r6.ok && !r6.meta.modo,
+      'llavero: sin modo no entra; en pruebas solo la del sandbox («prueba»), en producción solo la de producción («real»); la clave de los avisos no lleva modo');
+    process.env.DOORDASH_LLAVES_MODO = 'produccion';
+    ok(DP.modoDrive() === 'apagado' && !DP.llavesDelEntorno() && (await DP.probarDoordash()).resultado === 'otro_entorno', 'llaves del entorno declaradas de PRODUCCIÓN en pruebas: apagado, nada firma y «Probar» dice otro_entorno');
+    let r = await DP.cotizarDrive({ idEntrega: 'tl-hzl-x-1', numeroPedido: '1', negocio: { nombre: 'x', telefono: '+15705550142', direccion: { calle: '1 A St', apto: null, ciudad: 'Hazleton', estado: 'PA', zip: '18201' }, instrucciones: null },
+      cliente: { nombre: 'María', telefono: '+15705550143', direccion: { calle: '2 B St', apto: null, ciudad: 'Hazleton', estado: 'PA', zip: '18201' }, instrucciones: null }, articulos: 1, subtotalCentavos: 100, propinaCentavos: 0, sinContacto: false, siNoSeEntrega: 'dispose', recogerEn: null });
+    ok(!r.ok && r.codigo === 'sin_llaves', 'con el modo de producción en pruebas, cotizar no llama a DoorDash (sin_llaves)');
+    delete process.env.DOORDASH_LLAVES_MODO;
+    ok(DP.modoDrive() === 'apagado', 'sin modo declarado: apagado');
+    process.env.DOORDASH_LLAVES_MODO = 'sandbox';
+    ok(DP.modoDrive() === 'drive' && DP.llavesDelEntorno(), 'con el modo del sandbox: drive');
+    await q("delete from rate_counters where scope = 'drive_probar'");
+    const pr = [];
+    for (let i = 0; i < 7; i++) pr.push((await DP.probarDoordash()).resultado);
+    ok(pr.slice(0, 5).every((x) => x === 'sirve') && pr.slice(5).every((x) => x === 'demasiadas'), `«Probar» con tope propio: 5 por minuto y después «demasiadas» (${pr.join(',')})`);
+    await q("delete from rate_counters where scope = 'drive_probar'");
+
+    await q(`update feature_flags set enabled = true, scope = 'city', cities = array(select distinct unnest(coalesce(cities, '{}') || array[$1]::text[])) where key = 'reparto.drive'`, [CIU]);
+
+    console.log('1 · El equipo acepta: DoorDash no se llama');
+    const B1 = await negocio('eq'); await regla(B1.id, adm); const rep1 = await repartidor(B1.id, true);
+    const P1 = await pedido(B1, u);
+    const c0 = cotizaciones();
+    await AUTO.asignarSolos({ negocio: B1.id, numero: P1.num });
+    ok((await q1(`select count(*)::int as n from delivery_offers where operation_id = $1::bigint and status = 'open'`, [P1.op])).n === 1 && (await vivas(P1.op)).length === 0 && cotizaciones() === c0,
+      'con alguien en línea sale la oferta al equipo y DoorDash no se llama');
+    await q(`update delivery_offers set status = 'expired' where operation_id = $1::bigint and status = 'open'`, [P1.op]);
+    await q(`update operations set driver_id = $2::bigint where id = $1::bigint`, [P1.op, rep1]);
+    ok(await pista(() => q(`insert into drive_deliveries (operation_id, status) values ($1::bigint, 'requesting')`, [P1.op])) === 'drive_equipo', 'con el repartidor del equipo puesto, la base no deja crear un DoorDash (drive_equipo)');
+    const m1 = await DD.mandarDrive(P1.op, 'a_mano');
+    ok(!m1.ok && m1.motivo === 'equipo', 'y «Mandar» dice que ya lo lleva el equipo');
+
+    console.log('2 · Nadie en línea → DoorDash; nadie acepta → DoorDash');
+    const B2 = await negocio('nl'); await regla(B2.id, adm); await repartidor(B2.id, false);
+    const P2 = await pedido(B2, u);
+    await AUTO.asignarSolos({ negocio: B2.id, numero: P2.num });
+    let V = await vivas(P2.op);
+    ok(V.length === 1 && V[0].status === 'created' && V[0].razon === 'nadie_en_linea' && !nadie(P2.num), `nadie en línea: DoorDash lo tomó (created, nadie_en_linea) y no salió el aviso «nadie» (${JSON.stringify(V)})`);
+    const ext2 = V[0].ext, cuerpo2 = SIM.entregasDd.get(ext2)?.cuerpo ?? {};
+    ok(cuerpo2.action_if_undeliverable === 'dispose' && cuerpo2.dropoff_contact_given_name === 'María' && cuerpo2.tip === TIP && !JSON.stringify(cuerpo2).includes('Dd3'), 'a DoorDash: comida = dispose, nombre de pila, la propina entera, nada del apellido');
+    ok((await q1(`select string_agg(kind || ':' || amount_cents, ' ' order by id) as l from drive_ledger where delivery_id = $1::bigint`, [V[0].id])).l === `fee:-975 tip:-${TIP}`, 'al aceptar, el libro anotó el costo y la propina en la misma transacción (anotarAceptada)');
+    ok(await pista(() => q(`update operations set driver_id = $2::bigint where id = $1::bigint`, [P2.op, rep1])) === 'drive_vivo', 'con DoorDash vivo, la base no deja poner un repartidor del equipo (drive_vivo)');
+    const of2 = await OF.ofrecer(B2.id, P2.num, null, null);
+    ok(!of2.ok && /DoorDash/.test(of2.msg.es), 'y la oferta al equipo no sale');
+    const B3 = await negocio('na'); await regla(B3.id, adm); await repartidor(B3.id, true);
+    const P3 = await pedido(B3, u);
+    for (let i = 0; i < 2; i++) { await AUTO.asignarSolos({ negocio: B3.id, numero: P3.num }); await q(`update delivery_offers set status = 'expired' where operation_id = $1::bigint and status = 'open'`, [P3.op]); }
+    await AUTO.asignarSolos({ negocio: B3.id, numero: P3.num });
+    V = await vivas(P3.op);
+    ok(V.length === 1 && V[0].status === 'created' && V[0].razon === 'nadie_acepta' && !nadie(P3.num), 'nadie aceptó las 2 ofertas: DoorDash lo tomó (nadie_acepta)');
+
+    console.log('3 · Al panel: sin cobertura, tope superado, cocina de casa, alcohol');
+    const B4 = await negocio('sc'); await regla(B4.id, adm); await repartidor(B4.id, false);
+    const P4 = await pedido(B4, u, { zip: '18299' });
+    await AUTO.asignarSolos({ negocio: B4.id, numero: P4.num });
+    V = await vivas(P4.op);
+    ok(V.length === 1 && V[0].status === 'quote_rejected' && nadie(P4.num), 'sin cobertura (422): la entrega queda rechazada y el pedido va al panel con el aviso «nadie»');
+    const B5 = await negocio('tp'); await regla(B5.id, adm, { tope: 100 }); await repartidor(B5.id, false);
+    const P5 = await pedido(B5, u, { zip: '18298' });
+    await AUTO.asignarSolos({ negocio: B5.id, numero: P5.num });
+    V = await vivas(P5.op);
+    ok(V.length === 1 && V[0].status === 'quote_rejected' && nadie(P5.num) && SIM.entregasDd.get(V[0].ext)?.estado === 'quote', 'tope superado ($16.50 − $3 > $1): no se acepta en DoorDash y va al panel');
+    const B6 = await negocio('cc', { casa: true }); await regla(B6.id, adm); await repartidor(B6.id, false);
+    const P6 = await pedido(B6, u);
+    await q(`update feature_flags set enabled = true, scope = 'city', cities = $1 where key = 'reparto.drive_sin_cocinas_casa'`, [[CIU]]);
+    try {
+      const c6 = cotizaciones();
+      await AUTO.asignarSolos({ negocio: B6.id, numero: P6.num });
+      ok((await vivas(P6.op)).length === 0 && nadie(P6.num) && cotizaciones() === c6, 'cocina de casa con la clave de su ciudad: no va a DoorDash (ni se cotiza) y queda en el panel');
+      ok(await pista(() => q(`insert into drive_deliveries (operation_id, status) values ($1::bigint, 'requesting')`, [P6.op])) === 'drive_apagado', 'y la base tampoco lo deja (drive_apagado)');
+    } finally {
+      await q(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'reparto.drive_sin_cocinas_casa'`, [fc?.enabled ?? false, fc?.scope ?? 'all', fc?.cities ?? []]);
+    }
+    const B7 = await negocio('al'); await regla(B7.id, adm);
+    const it = (await q1(`insert into items (business_id, module, name, price_cents, age_min, in_store_only, status) values ($1, 'menu', '{"es":"Cerveza","en":"Beer"}', 500, 21, true, 'live') returning id::text`, [B7.id])).id;
+    const P7 = await pedido(B7, u, { items: [it] });
+    ok(await pista(() => q(`insert into drive_deliveries (operation_id, status) values ($1::bigint, 'requesting')`, [P7.op])) === 'drive_alcohol', 'alcohol: la base nunca lo deja ir por DoorDash (drive_alcohol)');
+    const m7 = await DD.mandarDrive(P7.op, 'a_mano');
+    ok(!m7.ok && m7.motivo === 'alcohol', '«Mandar» lo dice antes de llamar');
+
+    console.log('4 · 50 «Mandar» a la vez → una entrega');
+    const B8 = await negocio('id'); await regla(B8.id, adm);
+    const P8 = await pedido(B8, u);
+    const c8 = cotizaciones();
+    const R8 = await Promise.all(Array.from({ length: 50 }, () => DD.mandarDrive(P8.op, 'a_mano').catch((e) => ({ ok: false, motivo: 'lanzo:' + e.message }))));
+    V = await vivas(P8.op);
+    ok(V.length === 1 && cotizaciones() === c8 + 1 && R8.every((x) => x.ok) && R8.filter((x) => !x.ya).length === 1, `50 a la vez: UNA fila, UNA cotización en DoorDash, una la creó y 49 devolvieron la misma (${V.length} filas, ${cotizaciones() - c8} cotizaciones)`);
+
+    console.log('5 · El webhook (la ruta real) hasta entregado, y el dinero');
+    const d2 = (await vivas(P2.op))[0];
+    const base = { created_at: '2026-12-11T18:20:00.123Z', event_name: 'DASHER_CONFIRMED', external_delivery_id: d2.ext };
+    ok((await aviso(base, null)).status === 401 && (await aviso(base, WH + 'x')).status === 401 && (await aviso(base, `Basic ${WH}`)).status === 401, 'sin llave, otra o con prefijo: 401');
+    ok((await aviso('x'.repeat(70 * 1024))).status === 413, 'un cuerpo de más de 64 KB: 413 (con tope por partes)');
+    ok((await aviso({ ...base, external_delivery_id: 'otro id' })).status === 400 && (await aviso('{no json')).status === 400, 'un aviso que no se lee: 400');
+    const desc = await aviso({ ...base, external_delivery_id: 'tl-hzl-nadie-1' });
+    ok(desc.status === 200 && JSON.parse(desc.cuerpo).desconocida === true, 'una entrega que no es nuestra: 200 y nada');
+    const ev0 = (await q1(`select count(*)::int as n from drive_events where delivery_id = $1::bigint and source = 'webhook'`, [d2.id])).n;
+    SIM.avanzarDd(d2.ext, 'confirmed');
+    const tres = [await aviso(base), await aviso(base), await aviso(base)].map((x) => JSON.parse(x.cuerpo));
+    ok((await q1(`select count(*)::int as n from drive_events where delivery_id = $1::bigint and source = 'webhook'`, [d2.id])).n === ev0 + 1 && tres.filter((x) => x.repetido).length === 2, 'el mismo aviso ×3: se anota y se lee UNA vez');
+    ok((await vivas(P2.op))[0].status === 'confirmed', 'y la entrega avanzó a confirmed (por la lectura de la API)');
+    SIM.avanzarDd(d2.ext, 'picked_up');
+    await aviso({ ...base, event_name: 'DASHER_PICKED_UP', created_at: '2026-12-11T18:30:00.000Z' });
+    ok((await vivas(P2.op))[0].status === 'picked_up' && (await q1(`select stage from operations where id = $1::bigint`, [P2.op])).stage === 'on_the_way', 'recogido: la entrega en picked_up y el pedido «en camino»');
+    await aviso({ ...base, event_name: 'DASHER_CONFIRMED_PICKUP_ARRIVAL', created_at: '2026-12-11T18:25:00.000Z' });
+    ok((await vivas(P2.op))[0].status === 'picked_up', 'un aviso viejo que llega después (desordenado) no retrocede nada');
+    ok(await pista(() => q(`update drive_deliveries set status = 'confirmed' where id = $1::bigint`, [d2.id])) === 'drive_estado', 'y la base tampoco deja retroceder (drive_estado)');
+    SIM.avanzarDd(d2.ext, 'delivered');
+    await aviso({ ...base, event_name: 'DASHER_DROPPED_OFF', created_at: '2026-12-11T18:45:00.000Z' });
+    const op2 = await q1(`select status, stage from operations where id = $1::bigint`, [P2.op]);
+    const k2 = await q1(`select closing from drive_closures where delivery_id = $1::bigint`, [d2.id]);
+    ok((await vivas(P2.op))[0].status === 'delivered' && op2.status === 'done' && op2.stage === 'delivered' && k2?.closing === 'delivered' && avisados.includes('entregado'),
+      `entregado: el pedido entregado, el aviso al cliente y el dinero cerrado («delivered»: ${JSON.stringify(k2)})`);
+    ok((await q1(`select count(*)::int as n from drive_recoveries where operation_id = $1::bigint and kind = 'reverse'`, [P2.op])).n === 1, 'el recobro al negocio por el ÚNICO camino (un reverso)');
+    const falso = await aviso({ ...base, event_name: 'DASHER_DROPPED_OFF', created_at: '2026-12-11T18:46:00.000Z', delivery_status: 'perdida' });
+    ok(falso.status === 200 && (await vivas(P2.op))[0].status === 'delivered', 'un estado inventado dentro del aviso no se usa (manda la lectura de la API)');
+
+    console.log('6 · Cancelar: antes del Dasher se cancela y se cierra; después, soporte');
+    const d3 = (await vivas(P3.op))[0];
+    const k3 = await DD.cancelarEntregaDrive({ opId: P3.op, por: 'business', actorId: adm, cancelaPedido: true, motivo: 'El negocio cerró' });
+    const cl3 = await q1(`select closing, order_cancelled from drive_closures where delivery_id = $1::bigint`, [d3.id]);
+    const dev3 = Number((await q1(`select coalesce(sum(r.amount_cents), 0) as n from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint and r.status = 'done'`, [P3.op])).n);
+    ok(k3.ok && (await vivas(P3.op))[0].status === 'cancelled' && cl3?.closing === 'business_cancel' && cl3.order_cancelled && dev3 === P3.total, `antes del Dasher: cancelada en DoorDash, cerrada (${cl3?.closing}) y el cliente devuelto entero por el cierre (${dev3} de ${P3.total})`);
+    const d8 = (await vivas(P8.op))[0];
+    SIM.avanzarDd(d8.ext, 'enroute_to_pickup');
+    await DD.sincronizarDrive(d8.id, 'api');
+    const k8 = await DD.cancelarEntregaDrive({ opId: P8.op, por: 'business', actorId: adm, cancelaPedido: true, motivo: 'El cliente ya no lo quiere' });
+    V = await vivas(P8.op);
+    ok(!k8.ok && k8.soporte && V[0].status === 'enroute_to_pickup' && V[0].soporte, 'con Dasher asignado: 409 cancel_not_allowed y la entrega queda en SOPORTE (sigue viva)');
+
+    console.log(`   · ${checks} comprobaciones en ${Math.round((Date.now() - t0) / 1000)} s`);
+  } finally {
+    await q(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'reparto.drive'`, [flag0?.enabled ?? false, flag0?.scope ?? 'all', flag0?.cities ?? []]).catch((e) => console.log('  ✗ no pude dejar reparto.drive como estaba: ' + e.message));
+    await q("delete from rate_counters where scope in ('corte', 'corte_fallas', 'drive_probar')").catch(() => undefined);
+    await SIM?.cerrar?.();
+    await db.end().catch(() => undefined);
+  }
+  console.log(fallas ? `✗ dlv9dd3: ${fallas} de ${checks} fallaron` : `✓ dlv9dd3: ${checks} comprobaciones`);
+  process.exit(fallas ? 1 : 0);
+}
+main().catch((e) => { console.error('✗ dlv9dd3:', e); process.exit(1); });

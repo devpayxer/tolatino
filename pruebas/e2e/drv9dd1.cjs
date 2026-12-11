@@ -26,6 +26,8 @@ const t0 = Date.now();
 const PUERTO = ENT.P.provDoordash;
 process.env.TOLATINO_ENTORNO = 'pruebas';
 process.env.DOORDASH_API_BASE = `http://127.0.0.1:${PUERTO}`;
+// 9dd-3 · Las llaves del entorno declaran su modo: en pruebas, el sandbox de DoorDash (sin él, el adaptador no las usa).
+process.env.DOORDASH_LLAVES_MODO = 'sandbox';
 const NOMBRES = ['DOORDASH_DEVELOPER_ID', 'DOORDASH_KEY_ID', 'DOORDASH_SIGNING_SECRET', 'DOORDASH_WEBHOOK_AUTH'];
 for (const n of NOMBRES) delete process.env[n];
 delete process.env.TOLATINO_DRIVE_SIMULADOR;
@@ -46,7 +48,7 @@ const pedido = (id, o = {}) => ({
     const BD = cargar('apps/web/lib/db.ts');
     const TOP = cargar('apps/web/lib/topes.ts', { './db': BD, './cifrado': { huella: (s) => crypto.createHash('sha256').update(String(s)).digest('hex') } });
     const sinCorte = () => BD.db().query("delete from rate_counters where scope in ('corte', 'corte_fallas') and key_hash = 'doordash'");
-    const cargarDrive = () => cargar('apps/web/lib/drive-proveedor.ts', { './topes': TOP });
+    const cargarDrive = () => cargar('apps/web/lib/drive-proveedor.ts', { './topes': TOP, './db': BD });
     limpiar = sinCorte; await sinCorte();
     let D = cargarDrive();
     const n0 = () => SIM.llamadas('doordash').length;

@@ -7,7 +7,9 @@ const RAIZ = path.resolve(__dirname, '..', '..');
 const ts = require(path.join(RAIZ, 'node_modules', 'typescript'));
 const WEB = path.join(RAIZ, 'apps', 'web');
 const delEntorno = (n) => (process.env[n] ?? '').trim() || null;
-const DOBLE_LLAVES = { llaveYa: delEntorno, llave: async (n) => delEntorno(n), olvidarLlaves() {}, prepararLlaves: async () => {} };
+// 9dd-3 · modoLlave: el modo declarado de las llaves del entorno (DOORDASH_LLAVES_MODO para las de DoorDash), como el lector real.
+const modoDelEntorno = (n) => (!delEntorno(n) || !String(n).startsWith('DOORDASH_') ? null : ({ produccion: 'real', sandbox: 'prueba' })[(process.env.DOORDASH_LLAVES_MODO ?? '').trim()] ?? null);
+const DOBLE_LLAVES = { llaveYa: delEntorno, llave: async (n) => delEntorno(n), modoLlave: modoDelEntorno, olvidarLlaves() {}, prepararLlaves: async () => {} };
 // s1 · La purga del borde (lib/borde.ts) toca la base y la API de Cloudflare: sin stub, este doble no anota nada y deja pasar el borrado (las pruebas de
 // las fotos de antes siguen igual). La que la mira (pruebas/e2e/fot-purga.cjs) carga la REAL en stubs ({ './borde': … } o { '../borde': … }).
 const DOBLE_DRIVE = { reglaDriveDe: async () => null, congelarDrive: async () => { throw new Error('drive-dinero sin stub: pásala en stubs para pedir con DoorDash'); } };

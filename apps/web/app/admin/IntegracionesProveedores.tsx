@@ -39,6 +39,8 @@ export function textoPrueba(E2: EF, r: string): string {
     falta_waba: E2("Para probar el token hace falta el ID de la cuenta de negocio de WhatsApp.", "Testing the token needs the WhatsApp business account ID."),
     falta_par: E2("Para probar SES hacen falta las dos: el ID y la llave secreta.", "Testing SES needs both: the ID and the secret key."),
     falta_par_cf: E2("Para probar Cloudflare hacen falta las dos: el token y el ID de la zona.", "Testing Cloudflare needs both: the token and the zone ID."),
+    otro_entorno: E2("La llave de DoorDash es del otro entorno (sandbox o producción): aquí no se usa. Pega la de este entorno.", "The DoorDash key is from the other environment (sandbox or production): it is not used here. Paste the one for this environment."),
+    demasiadas: E2("Demasiadas pruebas seguidas: espera un minuto.", "Too many tests in a row: wait a minute."),
     falta_trio_dd: E2("Para probar DoorDash hacen falta las tres de la llave: developer ID, key ID y signing secret.", "Testing DoorDash needs the three of the key: developer ID, key ID and signing secret."),
     zona_no_existe: E2("Cloudflare no encuentra esa zona con ese token: revisa el ID de la zona.", "Cloudflare does not find that zone with that token: check the zone ID."),
     sin_servidor: E2("El servidor no sabe su propia dirección (TOLATINO_URL): no hay qué purgar.", "The server does not know its own address (TOLATINO_URL): there is nothing to purge."),
@@ -58,7 +60,7 @@ export function textoPrueba(E2: EF, r: string): string {
 
 export function IntegracionesProveedores({ filas, tipos, origenes, pruebas, admin, listo, produccion }: { filas: FilaLlave[]; tipos: Tipo[]; origenes: Origen[]; pruebas: UltimaPrueba[]; admin: boolean; listo: boolean; produccion: boolean }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), cuando = cuandoE(E2), nomT = (t: Tipo) => E2(t.es, t.en);
-  const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast(), [pegar, setPegar] = useState<Tipo | null>(null), [probando, setProbando] = useState<string | null>(null), [conectar, setConectar] = useState(false);
+  const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast(), [pegar, setPegar] = useState<Tipo | null>(null), [probando, setProbando] = useState<string | null>(null), [conectar, setConectar] = useState(false), [generar, setGenerar] = useState(false);
   const hecho = (m: string) => { setToast(m); setConf(null); refrescar(router); };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
@@ -67,6 +69,7 @@ export function IntegracionesProveedores({ filas, tipos, origenes, pruebas, admi
       <Toast t={toast} desk={desk} />
     </div>);
   if (conectar) return <Conectar desk={desk} onBack={() => setConectar(false)} onHecho={(m) => { setConectar(false); setToast(m); refrescar(router); }} />;
+  if (generar) return <GenerarAvisosDd desk={desk} onBack={() => { setGenerar(false); refrescar(router); }} />;
   if (pegar) return <Pegar t={pegar} desk={desk} produccion={produccion} onBack={() => setPegar(null)} onHecho={(m) => { setPegar(null); setToast(m); refrescar(router); }} />;
 
   const vivas = new Map(filas.filter((f) => !f.retirada).map((f) => [f.kind as string, f]));
@@ -117,6 +120,9 @@ export function IntegracionesProveedores({ filas, tipos, origenes, pruebas, admi
       ? E2("Los avisos de Stripe llegan por dos endpoints, cada uno con su firma. «Conectar» los crea en Stripe (o los reusa) con la llave secreta y guarda las dos firmas aquí, sin que copies nada.", "Stripe notices arrive through two endpoints, each with its own signing secret. «Connect» creates them in Stripe (or reuses them) with the secret key and saves both secrets here, with nothing to copy.")
       : E2("Para conectar los avisos de Stripe, primero pon la llave secreta.", "To connect the Stripe notices, set the secret key first."),
       ...(origen.get("stripe_secret_key")?.origen ? { cta: E2("Conectar los avisos de Stripe", "Connect the Stripe notices"), onCta: () => setConectar(true) } : {}) });
+    // 9dd-3 · La clave de los avisos de DoorDash: la genera el servidor (ya no se inventa ni se pega a mano).
+    if (prov === "doordash" && admin && listo) B.push({ type: "note", tone: "info", icon: "info", t: E2("DoorDash manda con cada aviso una clave que se escribe en su portal (Webhooks). «Generar» la crea aquí, la guarda en el llavero y te la muestra una sola vez para escribirla allí.", "DoorDash sends with each notice a key typed in its portal (Webhooks). «Generate» creates it here, saves it in the keychain and shows it to you once to type it there."),
+      cta: E2("Generar la clave de los avisos", "Generate the notice key"), onCta: () => setGenerar(true) });
   }
   B.push({ type: "note", tone: "info", icon: "info", t: E2(`${con} de ${origenes.length} llaves puestas. En producción, Telnyx va primero: el código para entrar sale por SMS.`, `${con} of ${origenes.length} keys set. In production, Telnyx goes first: the sign-in code is sent by SMS.`) });
   const retiradas = filas.filter((f) => f.retirada);
@@ -130,6 +136,9 @@ function Pegar({ t, desk, produccion, onBack, onHecho }: { t: Tipo; desk: boolea
   const { E2 } = useE2(), nomT = E2(t.es, t.en);
   const [codigo, setCodigo] = useState(""), [prueba, setPrueba] = useState<string | null>(null), [pedido, setPedido] = useState(false);
   const [valor, setValor] = useState(""), [motivo, setMotivo] = useState(""), [err, setErr] = useState<string | null>(null), [enviando, setEnviando] = useState(false);
+  // 9dd-3 · Las tres de la llave de DoorDash: quien la pega dice si es del sandbox de DoorDash o de producción (el servidor solo acepta la de su entorno).
+  const conModo = t.k === "doordash_developer_id" || t.k === "doordash_key_id" || t.k === "doordash_signing_secret";
+  const [modo, setModo] = useState<"sandbox" | "produccion" | null>(null);
   const pedir = async () => {
     setErr(null);
     const r = await fetch("/api/admin/llavero/codigo", { method: "POST" }).then((x) => x.json()).catch(() => ({ ok: false, msg: E2("Sin conexión.", "No connection.") })) as { ok: boolean; msg?: string; codigoPrueba?: string };
@@ -140,6 +149,7 @@ function Pegar({ t, desk, produccion, onBack, onHecho }: { t: Tipo; desk: boolea
     setEnviando(true); setErr(null);
     const f = new FormData();
     f.set("tipo", t.k); f.set("codigo", codigo.trim()); f.set("motivo", motivo); f.set("valor", valor);
+    if (conModo && modo) f.set("modo", modo);
     const r = await fetch("/api/admin/llavero", { method: "POST", body: f }).then((x) => x.json()).catch(() => ({ ok: false, msg: E2("Sin conexión.", "No connection.") })) as { ok: boolean; msg?: string; en?: string; huella?: string };
     setEnviando(false);
     if (!r.ok) { setErr(E2(r.msg ?? "No se pudo.", r.en ?? r.msg ?? "It didn’t work.")); return; }
@@ -152,6 +162,10 @@ function Pegar({ t, desk, produccion, onBack, onHecho }: { t: Tipo; desk: boolea
   if (t.prov === "stripe" && (t.k === "stripe_secret_key" || t.k === "stripe_publishable_key")) B.push({ type: "note", tone: "info", icon: "info", t: produccion ? E2("Aquí va la llave REAL (live). Una de prueba no se acepta.", "The LIVE key goes here. A test key is not accepted.") : E2("Aquí va la llave de PRUEBA (test). Una real no se acepta en este entorno.", "The TEST key goes here. A live key is not accepted in this environment.") });
   // whconn · Las dos firmas de los avisos de Stripe: cada una es la de SU endpoint (docs/ayuda/admin-llaves-de-las-tiendas.md › «Los dos endpoints de Stripe»).
   if (t.k === "stripe_webhook_secret") B.push({ type: "note", tone: "info", icon: "info", t: E2("Es la firma del endpoint de tu cuenta en Stripe (Developers › Webhooks, «Your account»): la de los cobros, devoluciones y disputas.", "It is the signing secret of your account endpoint in Stripe (Developers › Webhooks, «Your account»): the one for charges, refunds and disputes.") });
+  if (conModo) {
+    B.push({ type: "note", tone: "info", icon: "info", t: produccion ? E2("Aquí va la llave de PRODUCCIÓN de DoorDash. Una del sandbox no se acepta.", "The DoorDash PRODUCTION key goes here. A sandbox key is not accepted.") : E2("Aquí va la llave del SANDBOX de DoorDash. Una de producción no se acepta en este entorno.", "The DoorDash SANDBOX key goes here. A production key is not accepted in this environment.") });
+    B.push({ type: "chips", k: E2("¿DE DÓNDE ES LA LLAVE?", "WHERE IS THE KEY FROM?"), items: ([["sandbox", E2("Sandbox de DoorDash", "DoorDash sandbox")], ["produccion", E2("Producción de DoorDash", "DoorDash production")]] as const).map(([v, l]) => ({ l, v: modo === v ? "selected" : "filter", onClick: () => setModo(v) })) });
+  }
   if (t.k === "stripe_webhook_secret_connect") B.push({ type: "note", tone: "info", icon: "info", t: E2("Es la firma del endpoint «Connected accounts» en Stripe (Developers › Webhooks): la de las cuentas de los negocios y repartidores y sus pagos al banco. Es distinta de la de tu cuenta. Lo más fácil: «Conectar los avisos de Stripe» la crea y la guarda sola.", "It is the signing secret of the «Connected accounts» endpoint in Stripe (Developers › Webhooks): the one for the businesses' and drivers' accounts and their bank payouts. It is different from your account's. Easiest: «Connect the Stripe notices» creates and saves it for you.") });
   if (!pedido) B.push({ type: "note", tone: "info", icon: "lock", t: E2("Primero te mandamos un código a tu teléfono (el de tu cuenta de Admin).", "First we send a code to your phone (the one on your Admin account)."), cta: E2("Mandar el código", "Send the code"), onCta: () => { void pedir(); } });
   else {
@@ -165,7 +179,7 @@ function Pegar({ t, desk, produccion, onBack, onHecho }: { t: Tipo; desk: boolea
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
       <PanelBloques bloques={B} h1={desk ? 26 : 22} />
-      <div style={{ display: "flex" }}><Button variant="primary" block disabled={!pedido || codigo.length !== 6 || !valor.trim() || motivo.trim().length < 3 || enviando} onClick={() => { void enviar(); }}>{enviando ? E2("Guardando…", "Saving…") : E2("Guardar en el llavero", "Save to the keychain")}</Button></div>
+      <div style={{ display: "flex" }}><Button variant="primary" block disabled={!pedido || codigo.length !== 6 || !valor.trim() || motivo.trim().length < 3 || (conModo && !modo) || enviando} onClick={() => { void enviar(); }}>{enviando ? E2("Guardando…", "Saving…") : E2("Guardar en el llavero", "Save to the keychain")}</Button></div>
     </div>);
 }
 
@@ -207,5 +221,47 @@ function Conectar({ desk, onBack, onHecho }: { desk: boolean; onBack: () => void
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
       <PanelBloques bloques={B} h1={desk ? 26 : 22} />
       <div style={{ display: "flex" }}><Button variant="primary" block disabled={!pedido || codigo.length !== 6 || enviando} onClick={() => { void enviar(); }}>{enviando ? E2("Conectando…", "Connecting…") : E2("Conectar", "Connect")}</Button></div>
+    </div>);
+}
+
+/* 9dd-3 · «Generar la clave de los avisos de DoorDash»: el código al teléfono del Admin (como pegar una llave) y el servidor la crea y la guarda
+   (app/api/admin/llavero/doordash-avisos). Se muestra UNA vez, para escribirla en el portal de DoorDash; al volver, solo queda su huella. */
+function GenerarAvisosDd({ desk, onBack }: { desk: boolean; onBack: () => void }) {
+  const { E2 } = useE2();
+  const [codigo, setCodigo] = useState(""), [prueba, setPrueba] = useState<string | null>(null), [pedido, setPedido] = useState(false), [err, setErr] = useState<string | null>(null), [enviando, setEnviando] = useState(false);
+  const [clave, setClave] = useState<{ v: string; huella: string } | null>(null);
+  const pedir = async () => {
+    setErr(null);
+    const r = await fetch("/api/admin/llavero/codigo", { method: "POST" }).then((x) => x.json()).catch(() => ({ ok: false, msg: E2("Sin conexión.", "No connection.") })) as { ok: boolean; msg?: string; codigoPrueba?: string };
+    if (!r.ok) { setErr(r.msg ?? E2("No se pudo.", "It didn’t work.")); return; }
+    setPedido(true); setPrueba(r.codigoPrueba ?? null);
+  };
+  const enviar = async () => {
+    setEnviando(true); setErr(null);
+    const r = await fetch("/api/admin/llavero/doordash-avisos", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ codigo: codigo.trim() }) }).then((x) => x.json()).catch(() => ({ ok: false, msg: E2("Sin conexión.", "No connection.") })) as
+      { ok: boolean; msg?: string; en?: string; clave?: string; huella?: string };
+    setEnviando(false);
+    if (!r.ok || !r.clave) { setErr(E2(r.msg ?? "No se pudo.", r.en ?? r.msg ?? "It didn’t work.")); return; }
+    setClave({ v: r.clave, huella: r.huella ?? "" });
+  };
+  const B: Bloque[] = [
+    { type: "head", eye: E2("INTEGRACIONES · PROVEEDORES", "INTEGRATIONS · PROVIDERS"), t: E2("La clave de los avisos de DoorDash", "The DoorDash notice key"), s: E2("El servidor la crea al azar y la guarda cifrada en el llavero. Si ya había una, queda retirada: los avisos no entran hasta que escribas la nueva en el portal de DoorDash.", "The server creates it at random and saves it encrypted in the keychain. If there was one, it is withdrawn: notices are refused until you type the new one in the DoorDash portal."), onBack, h1: desk ? 26 : 22 },
+  ];
+  if (clave) {
+    B.push({ type: "note", tone: "warn", icon: "lock", t: E2(`Escríbela ahora en el portal de DoorDash (Developer › Webhooks › Authorization). No se vuelve a mostrar: ${clave.v}`, `Type it now in the DoorDash portal (Developer › Webhooks › Authorization). It is not shown again: ${clave.v}`) });
+    B.push({ type: "note", tone: "info", icon: "info", t: `SHA-256 ${huellaCorta(clave.huella)}` });
+  } else {
+    if (!pedido) B.push({ type: "note", tone: "info", icon: "lock", t: E2("Primero te mandamos un código a tu teléfono (el de tu cuenta de Admin).", "First we send a code to your phone (the one on your Admin account)."), cta: E2("Mandar el código", "Send the code"), onCta: () => { void pedir(); } });
+    else {
+      if (prueba) B.push({ type: "note", tone: "warn", icon: "info", t: E2(`MODO PRUEBAS · tu código es ${prueba}`, `TEST MODE · your code is ${prueba}`) });
+      B.push({ type: "field", k: E2("CÓDIGO DE 6 NÚMEROS", "6-DIGIT CODE"), val: codigo, onChange: (v) => setCodigo(v.replace(/\D/g, "").slice(0, 6)), ph: "000000", im: "numeric", max: 6 });
+    }
+  }
+  if (err) B.push({ type: "note", tone: "danger", icon: "warning", t: err });
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
+      <PanelBloques bloques={B} h1={desk ? 26 : 22} />
+      {clave ? <div style={{ display: "flex" }}><Button variant="primary" block onClick={() => { setClave(null); onBack(); }}>{E2("Ya la escribí en DoorDash", "I typed it in DoorDash")}</Button></div>
+        : <div style={{ display: "flex" }}><Button variant="primary" block disabled={!pedido || codigo.length !== 6 || enviando} onClick={() => { void enviar(); }}>{enviando ? E2("Generando…", "Generating…") : E2("Generar", "Generate")}</Button></div>}
     </div>);
 }

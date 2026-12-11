@@ -55,7 +55,12 @@ equipo. Tema: equipo._
   (Meta), manda y recibe correo (Amazon SES y su tema de SNS), usa El Compa (Anthropic) y le pide a Cloudflare que suelte las fotos borradas
   (Cloudflare: el token con solo el permiso «Cache Purge» de la zona y el ID de la zona; sin ellos las fotos borradas esperan en Sistema › Salud).
   DoorDash Drive (entregas de respaldo, BN): el ID del desarrollador, el ID de la llave y el secreto de firma, que firman juntos cada llamada,
-  y la clave de los avisos (el texto que DoorDash manda con cada aviso de una entrega; lo eliges tú y lo pones igual en el portal de DoorDash).
+  y la clave de los avisos (el texto que DoorDash manda con cada aviso de una entrega). **La clave de los avisos no se pega:** en el grupo de
+  DoorDash, **Generar la clave de los avisos** → el código a tu teléfono → el servidor la crea al azar, la guarda y te la enseña **una sola vez**
+  para que la pongas igual en el portal de DoorDash (Webhooks › Authorization). Generar otra reemplaza la anterior al instante.
+  **Las tres de la llave de DoorDash llevan su modo:** al pegarlas eliges **¿De dónde es la llave?** (Sandbox o Producción). DoorDash no las
+  distingue por la forma, así que lo declaras tú: en el sandbox de To'Latino solo entra la del **sandbox** de DoorDash y en producción solo la de
+  **producción**; sin elegir, no se guarda. Si las del servidor son del otro entorno, DoorDash queda apagado y **Probar** dice «La llave de DoorDash es del otro entorno».
   Veintidós, agrupadas por proveedor. **No son archivos: se pegan.** Las pones tú, desde tu teléfono; nunca pasan por el chat ni por Claude.
 - **Cómo se pone una:** en su fila, **Poner la llave** (o **Rotar** si ya hay una) → **Mandar el código** (6 números a tu teléfono) → escribe el
   código → **pega la llave** (el campo no muestra lo que pegas; abajo dice cuántos caracteres llegaron) → el **motivo** → **Guardar en el llavero**.
@@ -63,8 +68,9 @@ equipo. Tema: equipo._
   cuándo. En Stripe se ve además si es **real** o **de prueba**.
 - **Probar:** llama al proveedor con la lectura más barata que no manda nada (Stripe: el saldo; Telnyx: el saldo; WhatsApp: la cuenta de negocio
   con el token; Amazon SES: la cuenta, con las dos llaves; Anthropic: la lista de modelos; Cloudflare: el token y la zona juntos, pidiéndole soltar
-  una dirección que no existe; DoorDash: las tres de la llave juntas, leyendo una entrega que no existe, sin crear ni cobrar nada) y dice si sirve.
-  En DoorDash una sola pulsación anota a las tres, cada una con su huella; si falta alguna, dice que hacen falta las tres de la llave. Queda anotado (qué llave por su huella,
+  una dirección que no existe; DoorDash: las tres de la llave juntas, leyendo una entrega que no existe, sin crear ni cobrar nada) y dice si sirve
+  (DoorDash tiene su tope propio: 5 pruebas por minuto y después «Demasiadas pruebas seguidas: espera un minuto»; si DoorDash contesta «demasiadas», las entregas
+  también esperan un minuto). En DoorDash una sola pulsación anota a las tres, cada una con su huella; si falta alguna, dice que hacen falta las tres de la llave. Queda anotado (qué llave por su huella,
   si sirvió, quién y cuándo; nunca la llave). Las dos firmas de los avisos de Stripe: su endpoint en Stripe (existe, encendido, sus eventos). Las que **no se prueban** con una llamada: la llave pública de Stripe, la
   llave pública de los avisos de Telnyx, el número que manda los SMS, el secreto de la app y la palabra de verificación de WhatsApp, el tema de
   SNS y la clave de los avisos de DoorDash: se comprueban solas con el primer aviso que llega.
@@ -183,7 +189,12 @@ maneje el llavero, o déjala como está. Todo esto se mira antes de gastar el c�
   receive email (Amazon SES and its SNS topic), run El Compa (Anthropic) and ask Cloudflare to release deleted photos (Cloudflare: the token with
   only the zone's «Cache Purge» permission and the zone ID; without them deleted photos wait in System › Health). DoorDash Drive (backup
   deliveries, BN): the developer ID, the key ID and the signing secret, which sign each call together, and the webhook key (the text DoorDash
-  sends with each delivery notice; you choose it and set the same one in DoorDash's portal). Twenty-two, grouped by provider.
+  sends with each delivery notice). **The webhook key is not pasted:** in the DoorDash group, **Generate the notice key** → the code to your phone
+  → the server creates it at random, stores it and shows it to you **only once** so you set the same one in DoorDash's portal (Webhooks ›
+  Authorization). Generating another replaces the old one at once. **DoorDash's three key values carry their mode:** when pasting them you choose
+  **Where is the key from?** (Sandbox or Production). DoorDash does not tell them apart by shape, so you declare it: To'Latino's sandbox only takes
+  DoorDash's **sandbox** key and production only the **production** one; without choosing, nothing is saved. If the server's keys are from the
+  other environment, DoorDash stays off and **Test** says «The DoorDash key is from the other environment». Twenty-two, grouped by provider.
   **They are not files: you paste them.**
   You set them yourself, from your phone; they never go through the chat or through Claude.
 - **How to set one:** on its row, **Set the key** (or **Rotate** if there is one) → **Send the code** (6 digits to your phone) → type the code →
@@ -193,7 +204,8 @@ maneje el llavero, o déjala como está. Todo esto se mira antes de gastar el c�
 - **Test:** calls the provider with the cheapest read that sends nothing (Stripe: the balance; Telnyx: the balance; WhatsApp: the business account
   with the token; Amazon SES: the account, with both keys; Anthropic: the model list; Cloudflare: the token and the zone together, asking it to
   release an address that does not exist; DoorDash: the key's three values together, reading a delivery that does not exist, creating or
-  charging nothing) and says whether it works. For DoorDash a single press logs all three, each with its fingerprint; if one is missing, it says so. It is logged (which key by its
+  charging nothing) and says whether it works (DoorDash has its own limit: 5 tests a minute, then «Too many tests in a row: wait a minute»; if DoorDash answers «too
+  many» the deliveries pause for a minute too). For DoorDash a single press logs all three, each with its fingerprint; if one is missing, it says so. It is logged (which key by its
   fingerprint, whether it worked, who and when; never the key). Stripe's two webhook signing secrets: their endpoint in Stripe (exists, on, its events). The ones **not tested** with a call: Stripe's publishable key, Telnyx's webhook public key, the sending number, WhatsApp's app secret and verify token, the SNS topic and DoorDash's webhook key: they prove themselves with the
   first signed notice that arrives.
 - **Rotate:** set the new one; the old one is retired on its own («Replaced by version N») and the record of both stays. The server uses the new

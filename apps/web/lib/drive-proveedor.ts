@@ -1,9 +1,10 @@
 import "server-only";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { ENTORNO } from "./entorno";
-import { llave, llaveYa } from "./llaves-proveedores";
+import { db } from "./db";
+import { llave, llaveYa, modoLlave, type NombreLlave } from "./llaves-proveedores";
 import { origenDePruebas } from "./origen-pruebas";
-import { estadoCorte, resultadoCorte } from "./topes";
+import { dentroDelTope, estadoCorte, resultadoCorte } from "./topes";
 
 /* 9dd-1 (BN, 11 dic; plan docs/diseno/plan/doordash-drive.md §2 y §3) · EL ÚNICO archivo que habla con DoorDash Drive (API v2, leída en su referencia
    oficial el 11 dic). Solo servidor. El resto de la app no arma cuerpos ni lee respuestas de DoorDash: llama a estas funciones.
@@ -22,8 +23,13 @@ import { estadoCorte, resultadoCorte } from "./topes";
      lo abren 60 s (no se llama; el despacho va al panel); pasado el minuto, un proceso prueba una vez.
    · Avisos (webhooks): DoorDash no firma el cuerpo; manda en «Authorization» el texto que se escribió en el portal (Basic Auth). autorizacionDrive lo
      compara entero con DOORDASH_WEBHOOK_AUTH en tiempo constante; sin llave, nada entra. El aviso nunca mueve nada por sí solo (9dd-3: se vuelve a
-     leer la entrega por la API). */
-export type ModoDrive = "drive" | "apagado";
+     leer la entrega por la API).
+   9dd-3 · Las llaves del ENTORNO: DoorDash no distingue en la forma una llave del sandbox de una de producción. Se declara al pegarla (meta.modo del
+   llavero; DOORDASH_LLAVES_MODO para las del entorno) y aquí solo se usan si su modo es el del entorno (producción → «real»; pruebas y local →
+   «prueba»). Una llave sin modo o del otro modo no firma nada (modoDrive «apagado»; «Probar» dice «otro_entorno»). Guardián driveLlaveDelEntorno.
+   · «simulador» (solo fuera de producción, TOLATINO_DRIVE_SIMULADOR=1): el sandbox sin cuenta de DoorDash. Las mismas funciones, contra la tabla
+     sim_drive (0429) en vez de la red; «Avanzar entrega» (avanzarSimDrive) mueve una entrega como lo haría el Dasher. Solo este archivo la toca. */
+export type ModoDrive = "drive" | "simulador" | "apagado";
 if (ENTORNO === "produccion" && process.env.TOLATINO_DRIVE_SIMULADOR === "1") throw new Error("CANDADO: el simulador de DoorDash Drive no puede existir en producción.");
 const API_DD = () => origenDePruebas(process.env.DOORDASH_API_BASE)?.origin ?? "https://openapi.doordash.com";
 
@@ -36,8 +42,14 @@ export const ESPERA_MS = 8_000;
 export const CIRCUITO_MS = 60_000;
 export const FALLAS_PARA_CORTAR = 3;
 
+const TRIO: readonly NombreLlave[] = ["DOORDASH_DEVELOPER_ID", "DOORDASH_KEY_ID", "DOORDASH_SIGNING_SECRET"];
+/* El modo que tienen que declarar las llaves en ESTE entorno: producción usa las de producción de DoorDash; todo lo demás, las de su sandbox. */
+export const MODO_LLAVE_ENTORNO: "real" | "prueba" = ENTORNO === "produccion" ? "real" : "prueba";
+export const llavesDelEntorno = () => TRIO.every((n) => modoLlave(n) === MODO_LLAVE_ENTORNO);
+const simulador = () => ENTORNO !== "produccion" && process.env.TOLATINO_DRIVE_SIMULADOR === "1";
 export function modoDrive(): ModoDrive {
-  return llaveYa("DOORDASH_DEVELOPER_ID") && llaveYa("DOORDASH_KEY_ID") && llaveYa("DOORDASH_SIGNING_SECRET") ? "drive" : "apagado";
+  if (simulador()) return "simulador";
+  return TRIO.every((n) => llaveYa(n)) && llavesDelEntorno() ? "drive" : "apagado";
 }
 
 /* ── JWT ── */
@@ -58,7 +70,7 @@ export function firmarJwt(dev: string, kid: string, secreto: string, ahoraS: num
 }
 async function jwt(): Promise<string | null> {
   const dev = await llave("DOORDASH_DEVELOPER_ID"), kid = await llave("DOORDASH_KEY_ID"), sec = await llave("DOORDASH_SIGNING_SECRET");
-  if (!dev || !kid || !sec) return null;
+  if (!dev || !kid || !sec || !llavesDelEntorno()) return null;
   const h = createHash("sha256").update(`${dev}\n${kid}\n${sec}`).digest("hex"), ahora = Date.now();
   if (E.firma && E.firma.huella === h && E.firma.vence - 60_000 > ahora) return E.firma.jwt;
   const t = firmarJwt(dev, kid, sec, Math.floor(ahora / 1000));
@@ -79,6 +91,7 @@ function falloDe(estado: number, j: unknown): FalloDrive {
   return { ok: false, estado, codigo, motivo };
 }
 async function pedir(metodo: "GET" | "POST" | "PATCH" | "PUT", ruta: string, cuerpo?: Record<string, unknown>, o: { reintentar?: boolean } = {}): Promise<Respuesta> {
+  if (simulador()) return simular(metodo, ruta, cuerpo);
   const t = await jwt();
   if (!t) return { ok: false, estado: 0, codigo: "sin_llaves", motivo: null };
   if ((await estadoCorte("doordash", CIRCUITO_MS)) === "abierto") return { ok: false, estado: 0, codigo: "circuito", motivo: null };
@@ -120,8 +133,10 @@ export type PedidoDrive = {
   sinContacto: boolean;
   siNoSeEntrega: "dispose" | "return_to_pickup";
   recogerEn: string | null;          // ISO; null = cuanto antes
+  tienda?: { negocio: string; tienda: string } | null;  // 9dd-3 · el negocio dado de alta como Business/Store en DoorDash (§2.2)
 };
 export const ID_ENTREGA = /^tl-(?:q-)?[a-z0-9-]{3,80}$/;
+export const ID_TIENDA = /^tl-[a-z0-9-]{3,80}$/;
 export const idEntrega = (ciudad: string, pedido: string | number, intento: number, prueba = false) =>
   `tl-${prueba ? "q-" : ""}${String(ciudad).toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${String(pedido).toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Math.trunc(intento)}`;
 const TEL = /^\+1\d{10}$/;
@@ -158,6 +173,7 @@ export function cuerpoEntrega(p: PedidoDrive): Record<string, unknown> | null {
     tip,
     items: [{ name: `${n} ${n === 1 ? "artículo" : "artículos"}`, quantity: n }],
     ...(p.recogerEn ? { pickup_time: p.recogerEn } : {}),
+    ...(p.tienda && ID_TIENDA.test(p.tienda.negocio) && ID_TIENDA.test(p.tienda.tienda) ? { pickup_external_business_id: p.tienda.negocio, pickup_external_store_id: p.tienda.tienda } : {}),
   };
 }
 
@@ -273,7 +289,13 @@ export function leerWebhookDrive(crudo: unknown): AvisoDrive | null {
 
 /* ── «Probar» (Integraciones › Proveedores › DoorDash): las tres de la llave juntas, con la lectura de una entrega que no existe (no crea ni cuesta).
    404 = la llave sirve (DoorDash la aceptó y no encontró la entrega); 401 = rechazada; 403 = sin permiso. Un solo intento, sin circuito. */
+export const PRUEBAS_POR_MINUTO = 5;
 export async function probarDoordash(): Promise<{ ok: boolean; resultado: string }> {
+  // 9dd-3 · Una llave declarada para el otro entorno no se manda (ni a probar).
+  const tres = TRIO.every((n) => llaveYa(n));
+  if (tres && !llavesDelEntorno()) return { ok: false, resultado: "otro_entorno" };
+  // Con tope propio: «Probar» pulsado sin parar no gasta el límite de la cuenta de DoorDash (~300 por minuto) que usan las entregas.
+  if (!(await dentroDelTope("drive_probar", "doordash", PRUEBAS_POR_MINUTO, 60))) return { ok: false, resultado: "demasiadas" };
   const t = await jwt();
   if (!t) {
     // Las tres están pero el secreto no firma (no es base64url): rechazada; si falta alguna, se dice.
@@ -285,6 +307,71 @@ export async function probarDoordash(): Promise<{ ok: boolean; resultado: string
     if (r.status === 404) return { ok: true, resultado: "sirve" };
     if (r.status === 401) return { ok: false, resultado: "rechazada" };
     if (r.status === 403) return { ok: false, resultado: "sin_permiso" };
+    // El límite de la cuenta: abre el corte compartido como cualquier 429 (las entregas tampoco llaman durante el minuto).
+    if (r.status === 429) { await resultadoCorte("doordash", false, 1); return { ok: false, resultado: "demasiadas" }; }
     return { ok: r.ok, resultado: r.ok ? "sirve" : `http_${r.status}` };
   } catch { return { ok: false, resultado: "sin_conexion" }; }
+}
+
+/* ── 9dd-3 · El negocio como Business/Store de DoorDash (§2.2) ──
+   Al activar Drive: el negocio (business) y su local (store) con su dirección y teléfono públicos. Ids externos formados por el servidor (ID_TIENDA).
+   409 = ya existía (se dio de alta antes): cuenta como hecho. Nada personal va aquí: solo lo público del negocio. */
+export async function altaTiendaDrive(x: { negocio: string; tienda: string; nombre: string; telefono: string; direccion: DireccionDrive }): Promise<{ ok: true } | FalloDrive> {
+  if (!ID_TIENDA.test(x.negocio) || !ID_TIENDA.test(x.tienda) || !TEL.test(x.telefono)) return { ok: false, estado: 0, codigo: "pedido_incompleto", motivo: null };
+  const nombre = texto(x.nombre, 80);
+  if (!nombre) return { ok: false, estado: 0, codigo: "pedido_incompleto", motivo: null };
+  const b = await pedir("POST", "/developer/v1/businesses", { external_business_id: x.negocio, name: nombre });
+  if (!b.ok && b.estado !== 409) return b;
+  const t = await pedir("POST", `/developer/v1/businesses/${x.negocio}/stores`, { external_store_id: x.tienda, name: nombre, phone_number: x.telefono, address: linea(x.direccion) });
+  if (!t.ok && t.estado !== 409) return t;
+  return { ok: true };
+}
+
+/* ── 9dd-3 · El simulador DENTRO de la app (solo fuera de producción; el CANDADO de arriba lo impide allí) ──
+   Contesta como la API (los mismos códigos que el simulador de las pruebas e2e) sobre la tabla sim_drive. */
+const SIM_CARGO = 975, SIM_IMPUESTO = 0;
+type FilaSim = { id: string; status: string; fee: number; tax: number; tip: number; quoted_at: string; cancel_reason: string | null; dasher: string | null };
+const json = (estado: number, cuerpo: unknown): Respuesta => (estado < 300 ? { ok: true, estado, cuerpo } : falloDe(estado, cuerpo));
+const filaApi = (f: FilaSim) => ({ external_delivery_id: f.id, delivery_status: f.status, fee: f.fee, tax: f.tax, tip: f.tip, currency: "USD",
+  dasher_name: f.dasher, cancellation_reason: f.cancel_reason, support_reference: "sim-" + f.id.slice(-12).replace(/[^A-Za-z0-9-]/g, "") });
+async function simular(metodo: string, ruta: string, cuerpo?: Record<string, unknown>): Promise<Respuesta> {
+  const q = db();
+  const leer = async (id: string) => (await q.query<FilaSim>(`select id, status, fee, tax, tip, quoted_at::text, cancel_reason, dasher from sim_drive where id = $1`, [id])).rows[0];
+  if (metodo === "POST" && ruta.startsWith("/developer/v1/businesses")) return json(200, {});
+  if (metodo === "POST" && ruta === "/drive/v2/quotes") {
+    const id = String(cuerpo?.external_delivery_id ?? "");
+    const zip = String((cuerpo?.dropoff_address_components as { zip_code?: unknown } | undefined)?.zip_code ?? "");
+    // Sin cobertura en el sandbox: el código postal 00000 (para probar el «nadie lleva» sin cuenta).
+    if (zip === "00000") return json(422, { code: "validation_error", reason: "delivery_address_not_in_coverage" });
+    const ya = await leer(id);
+    if (ya && ya.status !== "quote") return json(409, { code: "duplicate_delivery_id" });
+    await q.query(`insert into sim_drive (id, status, fee, tax, tip, quoted_at) values ($1, 'quote', $2, $3, $4, now())
+                   on conflict (id) do update set fee = excluded.fee, tax = excluded.tax, tip = excluded.tip, quoted_at = now() where sim_drive.status = 'quote'`,
+      [id, SIM_CARGO, SIM_IMPUESTO, Number(cuerpo?.tip ?? 0) || 0]);
+    return json(200, filaApi((await leer(id))!));
+  }
+  const m = /^\/drive\/v2\/(quotes|deliveries)\/([^/]+)(\/accept|\/cancel)?$/.exec(ruta);
+  if (!m) return json(404, { code: "not_found" });
+  const id = m[2]!, f = await leer(id);
+  if (!f) return json(404, { code: "unknown_delivery_id" });
+  if (m[1] === "quotes" && m[3] === "/accept") {
+    if (f.status !== "quote") return json(409, { code: "duplicate_delivery_id" });
+    if (Date.now() - Date.parse(f.quoted_at) > VALIDEZ_COTIZACION_MS) return json(400, { code: "quote_expired" });
+    await q.query(`update sim_drive set status = 'created', tip = $2, updated_at = now() where id = $1`, [id, Number(cuerpo?.tip ?? f.tip) || 0]);
+  } else if (m[3] === "/cancel") {
+    if (f.status !== "created") return json(409, { code: "cancel_not_allowed", reason: "cancellation_window_closed" });
+    await q.query(`update sim_drive set status = 'cancelled', cancel_reason = 'cancelled_by_creator', updated_at = now() where id = $1`, [id]);
+  } else if (metodo === "PATCH") {
+    if (!["quote", "created", "confirmed", "enroute_to_pickup", "arrived_at_pickup"].includes(f.status)) return json(409, { code: "update_not_allowed", reason: "delivery_picked_up" });
+    await q.query(`update sim_drive set tip = $2, updated_at = now() where id = $1`, [id, Number(cuerpo?.tip ?? f.tip) || 0]);
+  } else if (metodo !== "GET") return json(404, { code: "not_found" });
+  return json(200, filaApi((await leer(id))!));
+}
+/* «Avanzar entrega» (pruebas, sin cuenta): lo que haría el Dasher. Solo hacia adelante por la lista de la API; un estado fuera de ella no se acepta. */
+export async function avanzarSimDrive(id: string, estado: EstadoDrive, o: { motivo?: string } = {}): Promise<boolean> {
+  if (!simulador() || !ID_ENTREGA.test(id) || !(ESTADOS_DRIVE as readonly string[]).includes(estado) || estado === "quote") return false;
+  const r = await db().query(`update sim_drive set status = $2, dasher = case when $2 in ('created', 'cancelled') then dasher else coalesce(dasher, 'Dasher S.') end,
+                                     cancel_reason = case when $2 = 'cancelled' then $3 else cancel_reason end, updated_at = now()
+                               where id = $1 and status not in ('quote', 'delivered', 'returned', 'cancelled')`, [id, estado, o.motivo && CODIGO.test(o.motivo) ? o.motivo : "dasher_cancelled"]);
+  return (r.rowCount ?? 0) > 0;
 }

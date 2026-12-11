@@ -16230,7 +16230,9 @@ const guardianes = {
     // (7)
     const BLANCA = ["external_delivery_id", "locale", "pickup_address", "pickup_business_name", "pickup_phone_number", "pickup_instructions", "pickup_reference_tag", "dropoff_address",
       "dropoff_address_components", "street_address", "sub_premise", "city", "state", "zip_code", "country", "dropoff_contact_given_name", "dropoff_phone_number", "dropoff_instructions",
-      "dropoff_contact_send_notifications", "contactless_dropoff", "action_if_undeliverable", "order_value", "tip", "items", "name", "quantity", "pickup_time"];
+      "dropoff_contact_send_notifications", "contactless_dropoff", "action_if_undeliverable", "order_value", "tip", "items", "name", "quantity", "pickup_time",
+      // 9dd-3 · el negocio dado de alta como Business/Store (§2.2): sus ids externos, formados por la base (tl-b-/tl-s-<negocio>); nada del cliente
+      "pickup_external_business_id", "pickup_external_store_id"];
     const ce = (/export function cuerpoEntrega\(p: PedidoDrive\): Record<string, unknown> \| null \{([\s\S]*?)\n\}/.exec(d) ?? [])[1] ?? "";
     const ret = ce.slice(ce.indexOf("return {"));
     if (!ce || !ret.startsWith("return {")) falla(G, DP, 0, "falta cuerpoEntrega (el cuerpo que sale a DoorDash, en una lista blanca)");
@@ -16249,6 +16251,119 @@ const guardianes = {
     if (!/else if \(e\.estado !== 'quote'\) \{ est = 409; r = ddErr\('duplicate_delivery_id'/.test(sim) || !/else if \(e\.estado !== 'created'\) \{ est = 409; r = ddErr\('cancel_not_allowed'/.test(sim)) falla(G, SIM, 0, "el simulador de Drive contesta como la API: 409 al aceptar dos veces y no deja cancelar después del Dasher");
     const e2e = readFileSync(E2E, "utf8");
     if (!/proveedores-sim\/sim\.cjs/.test(e2e) || !/^const \{ cargar \} = require\('\.\.\/lib\/ts-servidor\.cjs'\);$/m.test(e2e) || !/cargar\('apps\/web\/lib\/drive-proveedor\.ts'[,)]/.test(e2e)) falla(G, E2E, 0, "drv9dd1 ya no prueba el adaptador real contra el simulador");
+  },
+
+  /* 9dd-3 (BN y BO, 11 dic; plan doordash-drive.md §3) · driveWebhookConLlave: el aviso de DoorDash (POST /api/doordash/webhook) entra por UN orden fijo:
+     (1) el cuerpo con tope POR PARTES (leerTexto, 64 KB → 413) antes que nada; (2) la llave (autorizacionDrive: entera, en tiempo constante, sin clave
+     nada entra → 401) ANTES de leer el JSON; (3) el aviso en su lista blanca (leerWebhookDrive → 400); (4) una vez por aviso: drive_events con
+     «on conflict (idem_key) do nothing» y el repetido no hace nada; (5) el aviso nunca escribe el estado de la entrega: solo despierta sincronizarDrive
+     (la lectura de la API, que solo avanza). Y la clave de los avisos la genera el servidor («Generar», 36 bytes al azar, se muestra una vez) con el
+     permiso de integraciones y el código al teléfono. Al revés: pruebas/alreves/alrevesDriveWebhook.cjs; de punta a punta: dlv9dd3. */
+  driveWebhookConLlave() {
+    const G = "driveWebhookConLlave", RO = "apps/web/app/api/doordash/webhook/route.ts", DP = "apps/web/lib/drive-proveedor.ts", GEN = "apps/web/app/api/admin/llavero/doordash-avisos/route.ts";
+    for (const f of [RO, DP, GEN]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del aviso de DoorDash Drive");
+    const r = sinComent(RO), post = cuerpoFn(r, "POST");
+    const i = (re) => { const m = re.exec(post); return m ? m.index : -1; };
+    const tope = i(/const cuerpo = await leerTexto\(req, MAX\);\n\s+if \(cuerpo === null\) return new NextResponse\("[^"]*", \{ status: 413 \}\);/);
+    const llave = i(/if \(!\(await autorizacionDrive\(req\.headers\.get\("authorization"\)\)\)\) return new NextResponse\("[^"]*", \{ status: 401 \}\);/);
+    const json = i(/JSON\.parse\(cuerpo\)/), lee = i(/const a = leerWebhookDrive\(crudo\);\n\s+if \(!a\) return new NextResponse\("[^"]*", \{ status: 400 \}\);/);
+    if (!/^const MAX = 64 \* 1024;$/m.test(r)) falla(G, RO, 0, "el cuerpo del aviso tiene tope de 64 KB (MAX)");
+    if (tope < 0) falla(G, RO, 0, "el cuerpo se lee con tope por partes (leerTexto) y pasado el tope es 413, antes que nada");
+    if (llave < 0) falla(G, RO, 0, "sin la llave del aviso (autorizacionDrive) es 401");
+    if (json < 0 || lee < 0) falla(G, RO, 0, "el aviso se lee por su lista blanca (leerWebhookDrive) y lo que no se lee es 400");
+    if (tope >= 0 && llave >= 0 && json >= 0 && !(tope < llave && llave < json && json < lee)) falla(G, RO, 0, "el orden es tope → llave → JSON → lista blanca (nada del cuerpo se lee antes de la llave)");
+    if (/req\.(?:json|text|arrayBuffer|formData)\(|req\.body\b/.test(r)) falla(G, RO, 0, "el cuerpo se lee solo con leerTexto (con tope), nunca entero de una vez");
+    if (!/on conflict \(idem_key\) do nothing returning id/.test(post) || !/if \(!nuevo\) return NextResponse\.json\(\{ ok: true, repetido: true \}\);/.test(post)) falla(G, RO, 0, "una vez por aviso: drive_events con on conflict (idem_key) do nothing y el repetido no hace nada");
+    if (/update\s+drive_deliveries|insert\s+into\s+drive_deliveries|\bstatus\s*=/.test(r) || !/\.sincronizarDrive\(d\.id, "webhook"\)/.test(post)) falla(G, RO, 0, "el aviso nunca escribe el estado de la entrega: solo despierta sincronizarDrive (la lectura de la API)");
+    const d = sinComent(DP);
+    const au = (/export async function autorizacionDrive\(h: string \| null\): Promise<boolean> \{([\s\S]*?)\n\}/.exec(d) ?? [])[1] ?? "";
+    if (!/const k = await llave\("DOORDASH_WEBHOOK_AUTH"\);/.test(au) || !/if \(!k \|\| !h\) return false;/.test(au) || !/return timingSafeEqual\(a, b\);/.test(au) || /===|startsWith|includes|indexOf/.test(au)) falla(G, DP, 0, "autorizacionDrive: la clave del llavero, entera y en tiempo constante (timingSafeEqual); sin clave o sin cabecera, false");
+    const lw = (/export function leerWebhookDrive\(crudo: unknown\): AvisoDrive \| null \{([\s\S]*?)\n\}/.exec(d) ?? [])[1] ?? "";
+    if (!/ID_ENTREGA\.test\(o\.external_delivery_id\)/.test(lw) || !/createHash\("sha256"\)/.test(lw)) falla(G, DP, 0, "leerWebhookDrive: el id de la entrega con su forma (ID_ENTREGA) y la llave del aviso es sha256");
+    const g = sinComent(GEN);
+    if (!/randomBytes\(36\)\.toString\("base64url"\)/.test(g) || !/puede\("integ", "editar"\)/.test(g) || !/mismoOrigen\(/.test(g) || !/codigo|código|telefono|teléfono|verificar/i.test(g)) falla(G, GEN, 0, "«Generar» la clave de los avisos: 36 bytes al azar, con el permiso de integraciones, mismo origen y el código al teléfono");
+  },
+
+  /* 9dd-3 (plan doordash-drive.md §3) · driveIdempotente: «Mandar» a DoorDash (mandarDrive) es idempotente: 50 a la vez dan UNA entrega y UNA cotización.
+     (1) Una transacción que bloquea el pedido (select … for update) ANTES de buscar la viva; (2) si hay una viva, se devuelve ESA (ya: true) sin insertar ni
+     llamar; (3) la base tiene el índice único drive_deliveries_un_vivo (una viva por pedido) y su lista de finales es la misma que VIVO del despacho;
+     (4) la cotización solo sale desde cotizarYAceptar, después de la transacción; (5) el external_delivery_id lo forma la base (el despacho no lo
+     inventa). Al revés: pruebas/alreves/alrevesDriveIdem.cjs; de punta a punta: dlv9dd3 (sección 4). */
+  driveIdempotente() {
+    const G = "driveIdempotente", DD = "apps/web/lib/drive-despacho.ts", MIG = "packages/db/migrations";
+    if (!existsSync(DD)) return falla(G, DD, 0, "falta el despacho de DoorDash Drive");
+    const t = sinComent(DD), m = cuerpoFn(t, "mandarDrive");
+    if (!m) return falla(G, DD, 0, "falta mandarDrive");
+    const bloqueo = m.search(/await c\.query\(`select id from operations where id = \$1::bigint for update`, \[opId\]\);/);
+    const viva = m.search(/const viva = \(await c\.query<[^>]*>\(`select id::text, status from drive_deliveries where operation_id = \$1::bigint and \$\{VIVO\}`/);
+    const vuelve = m.search(/if \(viva\) return \{ ya: true as const, id: viva\.id, status: viva\.status \};/);
+    const inserta = m.search(/insert into drive_deliveries/);
+    if (!/const p = await tx\(async \(c\) => \{/.test(m)) falla(G, DD, 0, "mandarDrive: buscar la viva e insertar van en UNA transacción");
+    if (bloqueo < 0) falla(G, DD, 0, "mandarDrive: el pedido se bloquea (for update) antes de buscar la entrega viva");
+    if (viva < 0 || vuelve < 0) falla(G, DD, 0, "mandarDrive: si ya hay una entrega viva, devuelve ESA (ya: true)");
+    if (bloqueo >= 0 && viva >= 0 && vuelve >= 0 && inserta >= 0 && !(bloqueo < viva && viva < vuelve && vuelve < inserta)) falla(G, DD, 0, "mandarDrive: bloquear → buscar la viva → devolverla → insertar, en ese orden");
+    if (/cotizarDrive\(|aceptarDrive\(/.test(m)) falla(G, DD, 0, "mandarDrive no cotiza dentro: la cotización sale de cotizarYAceptar, después de la transacción");
+    if (/external_delivery_id/.test((/insert into drive_deliveries \(([^)]*)\)/.exec(m) ?? [])[1] ?? "")) falla(G, DD, 0, "el external_delivery_id lo forma la base (drive_deliveries_antes), no el despacho");
+    const vivo = (/^const VIVO = `status not in \(([^)]*)\)`;$/m.exec(t) ?? [])[1];
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const idx = (/create unique index if not exists drive_deliveries_un_vivo on drive_deliveries \(operation_id\) where status not in \(([^)]*)\);/.exec(todo) ?? [])[1];
+    if (!idx) falla(G, MIG, 0, "falta el índice único drive_deliveries_un_vivo (una entrega viva por pedido)");
+    if (/drop index (?:if exists )?drive_deliveries_un_vivo/.test(todo)) falla(G, MIG, 0, "una migración quita drive_deliveries_un_vivo");
+    const L = (s) => [...(s ?? "").matchAll(/'(\w+)'/g)].map((x) => x[1]).sort().join(",");
+    if (!vivo || L(vivo) !== L(idx)) falla(G, DD, 0, `VIVO del despacho (${L(vivo) || "—"}) tiene que ser la lista del índice único (${L(idx) || "—"})`);
+  },
+
+  /* 9dd-3 (BO; plan doordash-drive.md §4.7) · driveDineroConPermiso: el dinero de Drive que mueve una PERSONA del equipo pasa por UNA puerta
+     (lib/drive-staff.ts), que exige el permiso de dinero (tx:aprobar) y la ciudad de la entrega dentro de las de su rol ANTES de mover nada, y audita
+     después. Las funciones crudas de lib/drive-dinero.ts (cerrarDrive, creditoDoorDash, devolverCulpaDoorDash) solo las importan el despacho y esa
+     puerta: nada de app/ ni otro lib/. Y el despacho, al cerrar, nunca llama además devolverAlCancelar (el cierre ya devuelve). Al revés: alrevesDriveWebhook
+     (sus casos del dinero). */
+  driveDineroConPermiso() {
+    const G = "driveDineroConPermiso", ST = "apps/web/lib/drive-staff.ts", DD = "apps/web/lib/drive-despacho.ts";
+    for (const f of [ST, DD]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del dinero de Drive");
+    const CRUDAS = /\b(?:cerrarDrive|creditoDoorDash|devolverCulpaDoorDash)\b/;
+    for (const f of codigo) {
+      if (!/^apps\/web\/.*\.(tsx?|jsx?|mjs)$/.test(f) || f.includes("node_modules") || f.includes("/.next/") || [ST, DD, "apps/web/lib/drive-dinero.ts"].includes(f)) continue;
+      const t = sinComent(f);
+      for (const m of t.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*["']([^"']*drive-dinero)["']/g)) if (CRUDAS.test(m[1])) falla(G, f, 0, `importa ${CRUDAS.exec(m[1])[0]} de drive-dinero: el dinero de Drive de una persona pasa por lib/drive-staff.ts (permiso y ciudad)`);
+      if (/import\(["'][^"']*drive-dinero["']\)\)?\s*\.?\s*(?:cerrarDrive|creditoDoorDash|devolverCulpaDoorDash)|\{[^}]*\b(?:cerrarDrive|creditoDoorDash|devolverCulpaDoorDash)\b[^}]*\}\s*=\s*await import\(["'][^"']*drive-dinero["']\)/.test(t)) falla(G, f, 0, "llama una función cruda de drive-dinero por import dinámico: pasa por lib/drive-staff.ts");
+    }
+    const s = sinComent(ST), pu = cuerpoFn(s, "puede");
+    if (!/if \(!s\.puede\("tx", "aprobar"\)\) return no\(/.test(pu)) falla(G, ST, 0, "la puerta exige el permiso de dinero (tx:aprobar)");
+    if (!/if \(s\.ciudadesRol\.length && !s\.ciudadesRol\.includes\(c\.ciudad\)\) return no\(/.test(pu) || !/select city_id as ciudad from drive_deliveries where id = \$1::bigint/.test(pu)) falla(G, ST, 0, "la puerta exige que la ciudad de la entrega sea de su rol");
+    for (const [fn, cruda, acc] of [["cerrarDriveStaff", "cerrarDrive", "drive.cerrar"], ["creditoDoorDashStaff", "creditoDoorDash", "drive.credito"], ["devolverCulpaDoorDashStaff", "devolverCulpaDoorDash", "drive.culpa_doordash"]]) {
+      const b = cuerpoFn(s, fn);
+      const p = b.search(/const p = await puede\(s, x\.entrega\);\n\s+if \(!p\.ok\) return p;/), c = b.search(new RegExp(`await ${cruda}\\(`)), a = b.search(new RegExp(`anotar\\(s, "${acc.replace(".", "\\.")}"`));
+      if (p < 0 || c < 0 || a < 0 || !(p < c && c < a)) falla(G, ST, 0, `${fn}: primero el permiso y la ciudad (puede), después ${cruda} y después la auditoría (${acc})`);
+    }
+    if (/\bdevolverAlCancelar\b/.test(sinComent(DD))) falla(G, DD, 0, "el despacho cierra con cerrarDrive (que ya devuelve): nunca además devolverAlCancelar");
+  },
+
+  /* 9dd-3 (BLOQUEA; plan doordash-drive.md §6.2) · driveLlaveDelEntorno: DoorDash no distingue por la forma una llave del sandbox de una de producción. (1) El
+     llavero exige el modo al pegar las tres de la firma (revisarTexto: sin modo no entra; en producción solo «produccion», fuera solo «sandbox») y lo guarda
+     en meta.modo; (2) del entorno, DOORDASH_LLAVES_MODO (en secretos.json, de configuración); modoLlave lo lee; (3) el adaptador solo firma con las del
+     modo de SU entorno: llavesDelEntorno() en modoDrive, jwt y «Probar» (otro_entorno); (4) «Probar» tiene tope propio (drive_probar) y un 429 abre el
+     corte compartido. Al revés: pruebas/alreves/alrevesDriveWebhook.cjs (casos del llavero); de punta a punta: dlv9dd3 (sección 0) y prov9v. */
+  driveLlaveDelEntorno() {
+    const G = "driveLlaveDelEntorno", LV = "apps/web/lib/tiendas/llavero.ts", LP = "apps/web/lib/llaves-proveedores.ts", DP = "apps/web/lib/drive-proveedor.ts", SJ = "infra/comun/secretos.json", RT = "apps/web/app/api/admin/llavero/route.ts";
+    for (const f of [LV, LP, DP, SJ, RT]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del llavero de DoorDash");
+    const lv = sinComent(LV), rv = cuerpoFn(lv, "revisarTexto");
+    if (!/^export const LLAVES_DD_MODO: readonly TipoProveedor\[\] = \["doordash_developer_id", "doordash_key_id", "doordash_signing_secret"\];$/m.test(lv)) falla(G, LV, 0, "LLAVES_DD_MODO: las tres llaves de la firma de DoorDash");
+    const a = rv.search(/if \(!esModoDoordash\(modoDoordash\)\) return mal\(/), b = rv.search(/if \(prod && modoDoordash !== "produccion"\) return mal\(/), c = rv.search(/if \(!prod && modoDoordash !== "sandbox"\) return mal\(/), m = rv.search(/meta\.modo = modoDoordash === "produccion" \? "real" : "prueba";/);
+    if (!/if \(LLAVES_DD_MODO\.includes\(tipo\)\) \{/.test(rv) || a < 0 || b < 0 || c < 0 || m < 0 || !(a < m && b < m && c < m)) falla(G, LV, 0, "revisarTexto: las llaves de DoorDash exigen su modo (sin modo no entra; en producción solo la de producción, fuera solo la del sandbox) y lo guardan en meta.modo");
+    const rt = sinComent(RT);
+    if (!/return texto\(s, tipo, f\.get\("valor"\), codigo, motivo, f\.get\("modo"\)\);/.test(rt) || !/const rev = revisarTexto\(tipo, crudo, ENTORNO, modo\);/.test(rt)) falla(G, RT, 0, "la ruta del llavero pasa el modo que eligió quien pega");
+    const lp = cuerpoFn(sinComent(LP), "modoLlave");
+    if (!/const m = \(process\.env\.DOORDASH_LLAVES_MODO \?\? ""\)\.trim\(\);/.test(lp) || !/return m === "produccion" \? "real" : m === "sandbox" \? "prueba" : null;/.test(lp)) falla(G, LP, 0, "modoLlave: del entorno, DOORDASH_LLAVES_MODO (sin él, ningún modo)");
+    let lista = {}; try { lista = JSON.parse(readFileSync(SJ, "utf8")); } catch { return falla(G, SJ, 0, "no se lee"); }
+    if (lista.DOORDASH_LLAVES_MODO?.origen !== "config") falla(G, SJ, 0, "DOORDASH_LLAVES_MODO va en la lista cerrada como configuración");
+    const d = sinComent(DP);
+    if (!/^export const MODO_LLAVE_ENTORNO: "real" \| "prueba" = ENTORNO === "produccion" \? "real" : "prueba";$/m.test(d)) falla(G, DP, 0, "MODO_LLAVE_ENTORNO: producción usa las de producción; todo lo demás, las del sandbox");
+    if (!/^export const llavesDelEntorno = \(\) => TRIO\.every\(\(n\) => modoLlave\(n\) === MODO_LLAVE_ENTORNO\);$/m.test(d)) falla(G, DP, 0, "llavesDelEntorno: las tres del modo de este entorno");
+    if (!/&& llavesDelEntorno\(\) \? "drive" : "apagado"/.test(cuerpoFn(d, "modoDrive"))) falla(G, DP, 0, "modoDrive: sin las llaves de este entorno, apagado");
+    if (!/if \(!dev \|\| !kid \|\| !sec \|\| !llavesDelEntorno\(\)\) return null;/.test(cuerpoFn(d, "jwt"))) falla(G, DP, 0, "jwt: con llaves de otro entorno no se firma nada");
+    const pr = cuerpoFn(d, "probarDoordash");
+    if (!/return \{ ok: false, resultado: "otro_entorno" \}/.test(pr) || !/dentroDelTope\("drive_probar", "doordash", PRUEBAS_POR_MINUTO, 60\)/.test(pr) || !/if \(r\.status === 429\) \{ await resultadoCorte\("doordash", false, 1\); return \{ ok: false, resultado: "demasiadas" \}; \}/.test(pr)) falla(G, DP, 0, "probarDoordash: otro_entorno, su tope propio (drive_probar) y un 429 abre el corte");
   },
 
   /* 23 nov · llaveProveedorUnSoloLector: las llaves de los proveedores (cada tipo de PROVEEDORES en apps/web/lib/tiendas/llavero.ts, en MAYÚSCULAS: la

@@ -12,6 +12,8 @@ import { base, dirEntrega, topeFree } from "./pedir";
 import { reglaCargos } from "./margenes";
 import { reglaVistaVale } from "./margenes-calculo";
 import { cargosDe, type ReglaCargos } from "./margenes-calculo";
+import { congelarDrive, reglaDriveDe } from "./drive-dinero";
+import { cargoDrive, claveDrive, pedidoParaDrive, reglaDriveVistaVale } from "./drive-dinero-calculo";
 
 /* Pedido del mercado (4p · fase4-mercados-tiendas.md §3 y §4p; prototipo neg-merc-flow.js). Reglas del servidor:
    - Al enviar con tarjeta se RETIENE el estimado + 10 % de lo que va por peso + el envío. Pagar en el mercado (EBT, efectivo): $0
@@ -107,6 +109,7 @@ export async function opcionesMercado(negocio: string, userId: string | null): P
 /* ── Enviar el pedido ── */
 export type MercLineaIn = { item: string; q: number; o: number | null };
 export type MercIn = { negocio: string; clave: string; lineas: MercLineaIn[]; modo: string; sub: string; nota?: string; dia: string; hora: string; pago: { tipo: string; pm?: string }; direccion?: string | null;
+  reglaEntrega?: string | null; // 9dd-3 · qué regla de DoorDash vio (claveDrive); null o sin ella = el envío del mercado. Ningún monto
   regla: string | null }; // BO · qué regla de cargos vio en pantalla (null = la de fábrica); ningún monto. Con tarjeta es obligatoria (falta = no se cobra)
 export async function crearPedidoMercado(userId: string, p: MercIn, entorno: string): Promise<ResM> {
   if (!p || typeof p.negocio !== "string" || !/^[a-z0-9-]{1,80}$/.test(p.negocio)) return no("Ese mercado no existe.", "That market does not exist.");
@@ -171,6 +174,7 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     const subt = L.reduce((a, x) => a + x.tot, 0), tax = L.reduce((a, x) => a + Math.round((x.tot * x.it.tax) / 100), 0);
     const pesoT = L.filter((x) => x.peso).reduce((a, x) => a + x.tot + Math.round((x.tot * x.it.tax) / 100), 0);
     let envio = 0, to: Record<string, unknown> | null = null;
+    let RD: Awaited<ReturnType<typeof reglaDriveDe>> = null;
     if (modo === "delivery") {
       const dir = await dirEntrega(c, userId, b.id, b.zone_mi, typeof p.direccion === "string" && UUID.test(p.direccion) ? p.direccion : null);
       if (!dir) { await c.query("rollback"); return no("Agrega la dirección a donde te lo llevan.", "Add the address to deliver to."); }
@@ -178,6 +182,9 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
       if (!dir.dentro) { await c.query("rollback"); return no(`Tu dirección queda a ${dir.mi} mi y el mercado lleva hasta ${b.zone_mi} mi. Elige pickup.`, `Your address is ${dir.mi} mi away and the market delivers up to ${b.zone_mi} mi. Choose pickup.`); }
       if (b.min_order_cents && subt < b.min_order_cents) { await c.query("rollback"); return no(`El envío pide un mínimo de ${money(b.min_order_cents)}: te faltan ${money(b.min_order_cents - subt)}.`, `Delivery needs a ${money(b.min_order_cents)} minimum: add ${money(b.min_order_cents - subt)}.`); }
       envio = b.free_over_cents && subt >= b.free_over_cents ? 0 : b.fee_cents;
+      // 9dd-3 · Con DoorDash Drive encendido para este mercado (regla del negocio, «reparto.drive» en su ciudad), el envío es el de la regla, congelado.
+      const R0 = await reglaDriveDe(c, b.id, b.city);
+      if (pedidoParaDrive(R0, subt, dir.mi, conTarjeta && !!T?.cuenta && !!pm)) { RD = R0; envio = cargoDrive(RD, subt); }
       to = { label: dir.label, street: dir.street, apt: dir.apt, zip: dir.zip, mi: dir.mi, addressId: dir.id };
     }
     // BO · Cargo de servicio y pedido pequeño: solo con tarjeta, sobre el subtotal estimado, con la regla que rige en la ciudad; se congelan al pedir (el peso
@@ -185,6 +192,7 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     const RC = await reglaCargos(c, b.city);
     // Con tarjeta, la regla que vio es OBLIGATORIA: sin ella (pantalla vieja en caché, otro cliente) no se sabe qué total vio y no se cobra (BO · B1).
     if (conTarjeta && !reglaVistaVale(p.regla, RC.regla)) { await c.query("rollback"); return { ...no("El cargo de servicio cambió. Revisa el total antes de enviar.", "The service fee changed. Check the total before you place the order."), cargos: true }; }
+    if (!reglaDriveVistaVale(p.reglaEntrega, RD ? claveDrive(RD) : null)) { await c.query("rollback"); return { ...no("El cargo de entrega cambió. Revisa el total antes de enviar.", "The delivery fee changed. Check the total before you place the order."), cargos: true }; }
     const K = cargosDe(RC, subt, conTarjeta);
     const est = subt + tax + envio + K.servicio + K.pequeno, retener = est + Math.round(pesoT * 0.1);
     const num = `M-${(await c.query<{ n: string }>(`select nextval('market_seq')::text as n`)).rows[0]!.n}`;
@@ -210,6 +218,7 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
       [num, b.city, b.id, userId, modo, fecha, min, b.tz, nota, subt, tax, est, ret?.ok ? "app" : "local", b.plan === "pro" ? null : b.mes, p.clave, entorno !== "produccion",
         JSON.stringify({ sub, est_cents: est, hold_est_cents: ret?.ok ? retener : 0, ...(modo === "delivery" ? { to, window_end: hm(min + 60) } : { address: b.address }) }), envio,
         ret?.ok ? K.servicio : 0, ret?.ok ? K.pequeno : 0, ret?.ok ? RC.regla : null])).rows[0]!;
+    if (RD && ret?.ok) await congelarDrive(c, op.id, RD);
     if (ret?.ok) await registrarRetencion(c, { opId: op.id, userId, negocio: b.id, city: b.city, total: retener, comision: ret.comision, servicio: ret.servicio, r: ret, pm: pm ?? undefined });
     for (const x of L) {
       await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options, weight_est) values ($1, $2, $3::jsonb, $4, $5, $6, $7, $8::jsonb, $9)`,
@@ -227,6 +236,19 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     if (retenido) await soltarSuelta(retenido.pi, retenido);
     throw e;
   } finally { c.release(); }
+}
+
+/* 9dd-3 · DoorDash ENTREGÓ un envío del mercado (lib/drive-despacho.ts, al leer «delivered» de la API): se cierra el pedido y se cobra lo real aquí, como al
+   «Entregado» del repartidor (nunca más de lo retenido; idempotente: un pedido ya cerrado no se vuelve a cerrar ni a cobrar; si la pasarela falla,
+   repararMercado lo reintenta). true = lo cerró esta llamada. */
+export async function entregadoPorDoorDash(opId: string): Promise<boolean> {
+  const u = await db().query(`update operations set status = 'done', stage = 'delivered', status_detail = 'done', done_at = now(), updated_at = now()
+                               where id = $1::bigint and kind = 'market_order' and mode = 'delivery' and status = 'confirmed' and driver_id is null
+                                 and exists (select 1 from drive_deliveries d where d.operation_id = $1::bigint and d.status = 'delivered')`, [opId]);
+  if (!u.rowCount) return false;
+  await db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'delivered', 'system', $2::jsonb)`, [opId, JSON.stringify({ es: "Entregado por DoorDash", en: "Delivered by DoorDash" })]);
+  await liquidarMercado(opId).catch(() => undefined);
+  return true;
 }
 
 /* ── Totales (siempre de la base) ── */
@@ -594,16 +616,21 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
       const rep = o.mode === "delivery" && !!(await c.query(
         `select 1 from delivery_drivers x left join delivery_settings s on s.business_id = x.business_id
           where x.business_id = $1 and x.status = 'active' and x.user_id is not null and coalesce(s.who, 'team') <> 'external' limit 1`, [negocio])).rowCount;
-      const d = o.mode === "delivery" && !rep ? "camino" : "listo";
+      // 9dd-3 · Con el respaldo de DoorDash para este envío (regla del mercado, ciudad encendida, todo lo que exige), también queda «listo»: lo lleva DoorDash.
+      const drv = o.mode === "delivery" && !rep && (await (await import("./drive-despacho")).driveSePuede(c, o.id)).ok;
+      const d = o.mode === "delivery" && !rep && !drv ? "camino" : "listo";
       await c.query(`update operations set status_detail = $2, stage = $3, ready_at = now(), updated_at = now() where id = $1::bigint`, [o.id, d, d === "camino" ? "on_the_way" : "ready"]);
       await ev(c, o.id, d === "camino" ? "on_the_way" : "ready", "member", actorId, d === "camino" ? { es: "Va en camino", en: "On the way" } : rep ? { es: "Listo · sale con el repartidor", en: "Ready · goes out with the driver" } : { es: "Listo para recoger", en: "Ready for pickup" });
-      despues = rep ? async () => { await (await import("./repartidor-auto")).asignarSolos({ negocio, numero }).catch(() => 0); } : () => avisar(numero, d === "camino" ? "merc_camino" : "merc_listo", {});
+      despues = rep ? async () => { await (await import("./repartidor-auto")).asignarSolos({ negocio, numero }).catch(() => 0); }
+        : drv ? async () => { if (!(await (await import("./drive-despacho")).respaldoDrive(negocio, numero, "nadie_en_linea").catch(() => false))) await avisar(numero, "merc_listo", {}); }
+        : () => avisar(numero, d === "camino" ? "merc_camino" : "merc_listo", {});
       return { ok: true };
     }
     // 9n · El envío listo para el repartidor lo lleva el mercado mismo (nadie lo tomó, o prefiere llevarlo): «Va en camino», como antes.
     if (paso === "camino") {
       if (o.mode !== "delivery" || o.detail !== "listo") return cambio;
       if (o.driver) return no("Ya lo tiene un repartidor: quítaselo primero si lo vas a llevar tú.", "A driver already has it: remove them first if you will take it yourself.");
+      if (await (await import("./drive-despacho")).driveVivo(c, o.id)) return no("Lo lleva DoorDash: si lo vas a llevar tú, cancela primero la entrega de DoorDash.", "DoorDash has it: if you will take it yourself, cancel the DoorDash delivery first.");
       await c.query(`update delivery_offers set status = 'cancelled' where operation_id = $1::bigint and status = 'open'`, [o.id]);
       await c.query(`update operations set status_detail = 'camino', stage = 'on_the_way', updated_at = now() where id = $1::bigint`, [o.id]);
       await ev(c, o.id, "on_the_way", "member", actorId, { es: "Va en camino · lo lleva el mercado", en: "On the way · the market delivers it" });
@@ -614,6 +641,8 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
     // 9n · Lo lleva el repartidor: «Entregado» es suyo (con la prueba) y ahí se cobra lo real. El mercado no lo cierra mientras lo tiene (guardián
     // mercadoConRepartidor; la base tampoco lo deja sin la prueba del repartidor: operations_prueba).
     if (o.mode === "delivery" && o.driver) return no("Lo lleva el repartidor: él marca «Entregado» con la prueba. Si no puede terminarlo, quítale el pedido y márcalo tú.", "The driver has it: they mark it “Delivered” with proof. If they cannot finish it, remove them from the order and mark it yourself.");
+    // 9dd-3 · Lo lleva DoorDash: «Entregado» lo dice DoorDash (y ahí se cobra lo real: entregadoPorDoorDash).
+    if (o.mode === "delivery" && (await (await import("./drive-despacho")).driveVivo(c, o.id))) return no("Lo lleva DoorDash: se marca entregado solo cuando DoorDash lo entrega.", "DoorDash has it: it is marked delivered only when DoorDash delivers it.");
     if (o.mode === "delivery" && o.detail === "listo") return no("Primero «Va en camino» (o dáselo a un repartidor).", "First “On the way” (or give it to a driver).");
     await c.query(`update operations set status = 'done', status_detail = 'done', stage = $2, done_at = now(), updated_at = now() where id = $1::bigint`, [o.id, o.mode === "delivery" ? "delivered" : "picked_up"]);
     await ev(c, o.id, o.mode === "delivery" ? "delivered" : "picked_up", "member", actorId, o.mode === "delivery" ? { es: "Entregado", en: "Delivered" } : { es: "Lo recogió", en: "Picked up" });

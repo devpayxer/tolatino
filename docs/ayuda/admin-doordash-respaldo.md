@@ -1,0 +1,75 @@
+# Super Admin › DoorDash de respaldo · Super Admin › DoorDash as backup
+
+_Pantallas: Sistema › Flags («reparto.drive» y «reparto.drive_sin_cocinas_casa», por ciudad), Sistema › Integraciones › Proveedores (las llaves de DoorDash y «Generar la clave de los avisos»). Las pantallas de soporte de una entrega (cancelar, cerrar, crédito) llegan después. Teléfono y escritorio. Permisos: las llaves, solo un Admin; mover dinero de una entrega, el permiso de dinero y que la ciudad sea de tu rol. Versión: 11 dic 2026. Audiencia: equipo. Tema: equipo._
+
+## Qué hace
+- **DoorDash es el respaldo del repartidor del negocio, no lo reemplaza.** Primero se le ofrece el pedido al equipo del negocio. Si nadie del equipo está en línea, o nadie acepta después de los intentos, el servidor pide un repartidor a DoorDash (si el negocio lo tiene en «de respaldo»). Si el negocio lo tiene en «siempre», va a DoorDash sin ofrecerlo antes.
+- **Cuándo NO va a DoorDash:** si la ciudad tiene «reparto.drive» apagado; si el negocio no tiene DoorDash; si el pedido lleva alcohol (nunca); si es una cocina de casa y la ciudad tiene «reparto.drive_sin_cocinas_casa» encendido; si ya tiene repartidor del equipo; si DoorDash no llega a esa dirección; o si cuesta más que el tope que cubre el negocio. En esos casos el pedido queda en el panel del negocio con el aviso «nadie lo tomó».
+- **Un solo repartidor por pedido.** Con DoorDash en camino, la base no deja poner un repartidor del equipo, y con uno del equipo puesto no deja pedir DoorDash.
+- **Una sola entrega aunque se pulse muchas veces.** Si «Mandar» llega 50 veces a la vez, sale una sola entrega y una sola cotización.
+- **Los avisos de DoorDash** (llegó el repartidor, recogió, entregó, canceló) entran solo con la clave de los avisos. Un aviso repetido se anota una vez, uno viejo no hace retroceder nada y el estado siempre se vuelve a leer en DoorDash: lo que diga un aviso por sí solo no cambia nada.
+- **El dinero se cierra solo:** al aceptar, se anota lo que cobra DoorDash y la propina; al entregar, se cierra la entrega y se cobra al negocio lo que le toca, por un solo camino. Si DoorDash cancela antes de recoger, se vuelve a pedir (hasta 3 intentos) o el pedido vuelve al panel.
+- **Cancelar:** se puede solo antes de que DoorDash asigne un repartidor. Después, DoorDash no deja; la entrega queda marcada «a soporte» y sigue su curso.
+- **Comida que no se puede entregar** se desecha (no se devuelve al negocio).
+- **El barrido** rescata lo que quedó a medias: entregas que no se aceptaron, avisos que no llegaron (vuelve a leer cada 5 minutos), cierres que faltan y altas del negocio en DoorDash.
+
+## Cómo se usa
+1. Pon las tres llaves de DoorDash en **Integraciones › Proveedores** eligiendo **¿De dónde es la llave?** (en este sandbox, la del sandbox de DoorDash).
+2. Pulsa **Generar la clave de los avisos**, copia la clave que sale una sola vez y pégala en el portal de DoorDash (Webhooks › Authorization), con la dirección `/api/doordash/webhook`.
+3. Pulsa **Probar** en DoorDash: tiene que decir que sirve.
+4. Enciende **reparto.drive** solo en la ciudad que toca, desde **Flags**.
+5. En el sandbox sin cuenta de DoorDash, el servidor usa su simulador y una entrega se mueve con «Avanzar entrega» (solo en pruebas; su botón llega con las pantallas de soporte).
+
+## Qué pasa en cada caso
+- **Nadie del equipo en línea:** sale a DoorDash sin avisar «nadie lo tomó».
+- **DoorDash no llega a la dirección:** la entrega queda rechazada y el pedido va al panel con el aviso.
+- **Cuesta más que el tope:** no se acepta en DoorDash; va al panel.
+- **Pedido con alcohol:** nunca va a DoorDash, ni aunque alguien lo intente a mano: la base lo rechaza.
+- **El negocio cancela antes del repartidor de DoorDash:** se cancela en DoorDash, se cierra la entrega y, si se cancela el pedido, el cliente recibe su dinero.
+- **Cancelar con el repartidor ya asignado:** DoorDash no deja; queda «a soporte».
+- **Llaves del otro entorno:** DoorDash queda apagado y nada se firma.
+- **DoorDash contesta «demasiadas»:** las llamadas esperan un minuto (y «Probar» también).
+
+## Preguntas frecuentes
+**¿El cliente ve que lo lleva DoorDash?** El pedido avanza igual («en camino», «entregado»).
+
+**¿Qué ve DoorDash del cliente?** Solo el nombre de pila, el teléfono, la dirección, el número del pedido y cuántos artículos; nunca el apellido, el correo ni los platos.
+
+**¿Se puede usar en producción hoy?** No: todo está apagado tras «reparto.drive» hasta que se encienda por ciudad.
+
+## English
+
+### What it does
+- **DoorDash backs up the business's own driver; it does not replace it.** The order is offered to the business's team first. If nobody on the team is online, or nobody accepts after the tries, the server asks DoorDash for a driver (when the business has it «as backup»). If the business has it «always», it goes to DoorDash without offering it first.
+- **When it does NOT go to DoorDash:** if the city has «reparto.drive» off; if the business has no DoorDash; if the order has alcohol (never); if it is a home kitchen and the city has «reparto.drive_sin_cocinas_casa» on; if it already has a team driver; if DoorDash does not reach that address; or if it costs more than the cap the business covers. In those cases the order stays in the business dashboard with the «nobody took it» notice.
+- **One driver per order.** With DoorDash on the way, the database does not let anyone set a team driver, and with a team driver set it does not let anyone ask DoorDash.
+- **One delivery even if pressed many times.** If «Send» arrives 50 times at once, one delivery and one quote go out.
+- **DoorDash's notices** (driver arrived, picked up, delivered, cancelled) only get in with the notice key. A repeated notice is logged once, an old one never moves anything back, and the state is always read again from DoorDash: what a notice says on its own changes nothing.
+- **The money closes on its own:** on accept, what DoorDash charges and the tip are recorded; on delivery, the delivery is closed and the business is charged its share, through one single path. If DoorDash cancels before pickup, it is requested again (up to 3 tries) or the order goes back to the dashboard.
+- **Cancel:** only before DoorDash assigns a driver. After that, DoorDash does not allow it; the delivery is marked «to support» and carries on.
+- **Food that cannot be delivered** is disposed of (not returned to the business).
+- **The sweep** rescues what was left halfway: deliveries not accepted, notices that never arrived (it reads again every 5 minutes), missing closings and the business's DoorDash sign-up.
+
+### How to use it
+1. Set DoorDash's three keys in **Integrations › Providers**, choosing **Where is the key from?** (in this sandbox, DoorDash's sandbox one).
+2. Press **Generate the notice key**, copy the key shown only once and paste it in DoorDash's portal (Webhooks › Authorization), with the address `/api/doordash/webhook`.
+3. Press **Test** on DoorDash: it must say it works.
+4. Turn **reparto.drive** on only in the right city, from **Flags**.
+5. In the sandbox without a DoorDash account, the server uses its simulator and a delivery is moved with «Advance delivery» (tests only; its button arrives with the support screens).
+
+### What happens in each case
+- **Nobody on the team online:** it goes to DoorDash without the «nobody took it» notice.
+- **DoorDash does not reach the address:** the delivery is rejected and the order goes to the dashboard with the notice.
+- **It costs more than the cap:** it is not accepted on DoorDash; it goes to the dashboard.
+- **Order with alcohol:** never goes to DoorDash, even if someone tries by hand: the database rejects it.
+- **The business cancels before DoorDash's driver:** it is cancelled on DoorDash, the delivery is closed and, if the order is cancelled, the customer gets their money back.
+- **Cancel with the driver already assigned:** DoorDash does not allow it; it goes «to support».
+- **Keys from the other environment:** DoorDash stays off and nothing is signed.
+- **DoorDash answers «too many»:** calls wait a minute (and «Test» too).
+
+### FAQ
+**Does the customer see that DoorDash is delivering?** The order moves the same way («on the way», «delivered»).
+
+**What does DoorDash see about the customer?** Only the first name, phone, address, order number and how many items; never the last name, email or dishes.
+
+**Can it be used in production today?** No: everything is off behind «reparto.drive» until it is turned on by city.

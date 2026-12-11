@@ -38,6 +38,8 @@ export async function ofrecer(negocio: string, numero: string, actorId: string |
     if (!o.listo) return no("El pedido del mercado se ofrece cuando está listo: pesado y con el OK del cliente si hacía falta.", "A market order is offered once it is ready: weighed and with the customer's OK if needed.");
     if (o.who === "external") return no("Este negocio entrega con una app externa.", "This business delivers with an external app.");
     if (o.driver) return no("Ese pedido ya tiene repartidor.", "That order already has a driver.");
+    // 9dd-3 · Un solo reparto: el pedido que ya va por el respaldo (con el pedido bloqueado, como lo bloquea quien lo manda) no se ofrece al equipo.
+    if (await (await import("./drive-despacho")).driveVivo(c, o.id)) return no("Este pedido ya lo lleva DoorDash.", "DoorDash is already delivering this order.");
     if ((await c.query(`select 1 from delivery_offers where operation_id = $1::bigint and leg_id is null and status = 'open' and expires_at > now()`, [o.id])).rowCount) return no("Ya hay una oferta abierta para ese pedido.", "There is already an open offer for that order.");
     // Una oferta vencida que el barrido todavía no cerró se cierra aquí (una abierta por pedido).
     await c.query(`update delivery_offers set status = 'expired' where operation_id = $1::bigint and leg_id is null and status = 'open'`, [o.id]);

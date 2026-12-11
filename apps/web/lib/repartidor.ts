@@ -92,6 +92,8 @@ export async function asignarRepartidor(negocio: string, numero: string, driverI
     if (!o) return no("Ese pedido no existe.", "That order does not exist.");
     if (o.mode !== "delivery" || o.status !== "confirmed" || o.stage === "delivered") return no("Solo se asigna un delivery aceptado que no se ha entregado.", "Only an accepted, undelivered delivery can be assigned.");
     if (o.who === "external") return no("Este negocio entrega con una app externa.", "This business delivers with an external app.");
+    // 9dd-3 · Un solo reparto: el pedido que va por DoorDash no se asigna al equipo (la base también lo impide: operations_un_solo_reparto).
+    if (driverId !== null && (await (await import("./drive-despacho")).driveVivo(c, o.id))) return no("Este pedido ya lo lleva DoorDash.", "DoorDash is already delivering this order.");
     if (driverId !== null && o.kind === "market_order" && o.detail !== "listo") return no("El pedido del mercado se asigna cuando está listo: pesado y con el OK del cliente si hacía falta.", "A market order is assigned once it is ready: weighed and with the customer's OK if needed.");
     if (driverId === null) {
       await c.query(`update operations set driver_id = null, updated_at = now() where id = $1::bigint`, [o.id]);

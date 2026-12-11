@@ -265,6 +265,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // 9n-4 · «Me lo devolvieron» sin respuesta: recordatorio a la mitad y cierre a los ayuda_devuelto_dias (4if). El Repartidor: la oferta sola a los que
         // están en línea (rep_auto_intentos) y el recordatorio de los programados (rep_programado_min antes de estar listos).
         ["ayudaDevuelto", async () => (await import("./ayuda-cita")).cerrarDevueltosSinRespuesta()], ["repartoSolo", async () => (await import("./repartidor-auto")).asignarSolos()],
+        // 9dd-3 · El respaldo de DoorDash Drive: atascadas, lecturas perdidas, cierres, «always», «fallback» sin oferta sola, altas y recobros.
+        ["drive", async () => (await import("./drive-despacho")).barridoDrive()],
         // 3 dic (0267) · Los eventos de Stripe que siguen sin aplicar (una entrega que falló, un proceso que murió en medio): se aplican con su reclamo; el que
         // pasa de su tope de intentos alerta al equipo de dinero (webhook_stuck). lib/stripe-eventos.ts; guardián webhookSeReprocesa.
         ["stripeEventos", async () => { await (await import("./stripe-eventos")).barrerEventos(); }],

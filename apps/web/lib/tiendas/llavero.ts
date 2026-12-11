@@ -52,7 +52,9 @@ export const TIPOS = {
   cloudflare_purga_token: { es: "Cloudflare · token de la purga de la caché", en: "Cloudflare · cache purge token", ext: [], forma: "texto" },
   cloudflare_zona_id: { es: "Cloudflare · ID de la zona", en: "Cloudflare · zone ID", ext: [], forma: "texto" },
   // 9dd-1 (0420) · DoorDash Drive (lib/drive-proveedor.ts): las tres de la llave de acceso del portal (firman el JWT) y el texto que DoorDash manda en
-  // «Authorization» con cada aviso (Basic Auth del portal; no hay firma del cuerpo). Sandbox en pruebas, producción solo en producción.
+  // «Authorization» con cada aviso (Basic Auth del portal; no hay firma del cuerpo). Las tres de la llave de acceso NO dicen en su forma si son del
+  // sandbox de DoorDash o de producción: quien las pega lo declara (modoDoordash) y se guarda en su meta («prueba»/«real», como Stripe). El servidor solo
+  // acepta las del modo de su entorno (revisarTexto) y drive-proveedor.ts no las usa si su modo no es el de su entorno (9dd-3; guardián driveLlaveDelEntorno).
   doordash_developer_id: { es: "DoorDash Drive · developer ID", en: "DoorDash Drive · developer ID", ext: [], forma: "texto" },
   doordash_key_id: { es: "DoorDash Drive · key ID", en: "DoorDash Drive · key ID", ext: [], forma: "texto" },
   doordash_signing_secret: { es: "DoorDash Drive · signing secret", en: "DoorDash Drive · signing secret", ext: [], forma: "texto" },
@@ -99,7 +101,12 @@ const mal = (es: string, en: string) => ({ ok: false as const, msg: { es, en } }
 
 /* La forma de una llave de texto, revisada en el SERVIDOR antes de cifrarla. Las de Stripe dicen si son de prueba o reales: en producción no entra una
    de prueba y en pruebas (o local) no entra una real. Nada de la respuesta repite el valor. */
-export function revisarTexto(tipo: TipoProveedor, crudo: string, entorno: string): { ok: true; valor: string; meta: Meta } | { ok: false; msg: Bi } {
+/* 9dd-3 · Las tres de la llave de acceso de DoorDash (las que firman): su modo se declara al pegarlas. Las demás de DoorDash (la clave de los avisos) no
+   llaman a DoorDash: no llevan modo. */
+export const LLAVES_DD_MODO: readonly TipoProveedor[] = ["doordash_developer_id", "doordash_key_id", "doordash_signing_secret"];
+export type ModoDoordash = "sandbox" | "produccion";
+export const esModoDoordash = (x: unknown): x is ModoDoordash => x === "sandbox" || x === "produccion";
+export function revisarTexto(tipo: TipoProveedor, crudo: string, entorno: string, modoDoordash?: unknown): { ok: true; valor: string; meta: Meta } | { ok: false; msg: Bi } {
   const v = String(crudo ?? "").trim();
   if (!v) return mal("Pega la llave.", "Paste the key.");
   if (v.length > MAX_TEXTO) return mal("Es demasiado larga para ser esa llave.", "It is too long to be that key.");
@@ -114,6 +121,14 @@ export function revisarTexto(tipo: TipoProveedor, crudo: string, entorno: string
     return null;
   };
   let e: { ok: false; msg: Bi } | null = null;
+  if (LLAVES_DD_MODO.includes(tipo)) {
+    // DoorDash no distingue el sandbox de producción en la forma de la llave: se declara. En producción solo entra la de producción; en el sandbox (o
+    // local), solo la del sandbox de DoorDash (una real crearía entregas de verdad con Dashers de verdad).
+    if (!esModoDoordash(modoDoordash)) return mal("Elige si la llave es del sandbox de DoorDash o de producción.", "Choose whether the key is from the DoorDash sandbox or production.");
+    if (prod && modoDoordash !== "produccion") return mal("Es una llave del SANDBOX de DoorDash: en producción va la de producción.", "It is a DoorDash SANDBOX key: production needs the production one.");
+    if (!prod && modoDoordash !== "sandbox") return mal("Es una llave de PRODUCCIÓN de DoorDash: aquí va la del sandbox.", "It is a DoorDash PRODUCTION key: this environment needs the sandbox one.");
+    meta.modo = modoDoordash === "produccion" ? "real" : "prueba";
+  }
   switch (tipo) {
     case "stripe_secret_key": e = stripe("sk|rk", { es: "llave secreta", en: "secret key" }); break;
     case "stripe_publishable_key": e = stripe("pk", { es: "llave pública", en: "publishable key" }); break;
@@ -290,15 +305,15 @@ export async function listar(): Promise<FilaLlave[]> {
 /* 23 nov · Las llaves vivas de los PROVEEDORES, abiertas para lib/llaves-proveedores.ts (el ÚNICO que las pide; guardián llaveProveedorUnSoloLector).
    Una consulta para todas; cada sobre se abre y su huella se comprueba. La lectura se anota (store_secret_reads, solo inserción) la PRIMERA vez que
    ESTE proceso abre esa versión (`vistas`, que guarda quien llama): volver a cargar la misma versión tras un aviso no llena la tabla. */
-export type LlaveAbierta = { valor: string; huella: string; version: number; id: string };
+export type LlaveAbierta = { valor: string; huella: string; version: number; id: string; modo: "real" | "prueba" | null };
 export async function leerProveedores(vistas: Set<string>): Promise<Map<TipoProveedor, LlaveAbierta>> {
-  const filas = (await db().query<{ id: string; kind: TipoProveedor; version: number; blob_enc: Buffer; fingerprint: string }>(
-    `select id::text, kind, version, blob_enc, fingerprint from store_secrets where kind = any($1::text[]) and retired_at is null`, [Object.keys(PROVEEDORES)])).rows;
+  const filas = (await db().query<{ id: string; kind: TipoProveedor; version: number; blob_enc: Buffer; fingerprint: string; modo: string | null }>(
+    `select id::text, kind, version, blob_enc, fingerprint, meta->>'modo' as modo from store_secrets where kind = any($1::text[]) and retired_at is null`, [Object.keys(PROVEEDORES)])).rows;
   const out = new Map<TipoProveedor, LlaveAbierta>(), nuevas: { id: string; ok: boolean }[] = [];
   for (const f of filas) {
     if (!esTipoProveedor(f.kind)) continue;
     const b = abrir(f.kind, f.blob_enc), ok = !!b && huellaDe(b) === f.fingerprint;
-    if (ok && b) out.set(f.kind, { valor: b.toString("utf8"), huella: f.fingerprint, version: f.version, id: f.id });
+    if (ok && b) out.set(f.kind, { valor: b.toString("utf8"), huella: f.fingerprint, version: f.version, id: f.id, modo: f.modo === "real" || f.modo === "prueba" ? f.modo : null });
     b?.fill(0);
     if (!vistas.has(f.id)) nuevas.push({ id: f.id, ok });
   }

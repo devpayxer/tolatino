@@ -1,0 +1,421 @@
+import "server-only";
+import type { PoolClient } from "pg";
+import { db, tx } from "./db";
+import { anotarAceptada, cerrarDrive, ejecutarRecobrosDrive, reintentarRecobrosDrive } from "./drive-dinero";
+import { dentroDelTope as cubreElTope, type Cierre } from "./drive-dinero-calculo";
+import {
+  aceptarDrive, altaTiendaDrive, cancelarDrive, cotizarDrive, cotizacionVigente, leerEntregaDrive, modoDrive, type DireccionDrive, type EntregaDrive, type EstadoDrive,
+  type PedidoDrive,
+} from "./drive-proveedor";
+import { detPanel, KIND_REPARTO } from "./reparto-comun";
+
+/* 9dd-3 (BN, BO, BP y BQ, 11 dic; plan docs/diseno/plan/doordash-drive.md §1, §2.2, §3, §4.7 y §4.8) · El DESPACHO de DoorDash Drive: el RESPALDO del
+   repartidor del negocio. Todo apagado tras «reparto.drive» (por ciudad) y la regla del negocio (drive_mode). Lo escribe un modelo y lo revisa otro.
+   · Quién lleva (quienLleva, pura): primero el equipo del negocio; si nadie está en línea o nadie acepta, DoorDash (regla «fallback»); con «always», DoorDash
+     directo. Sin cobertura de DoorDash, con el costo por encima del tope que cubre el negocio, o si DoorDash no se puede (cocina de casa con la clave de su
+     ciudad, alcohol —BQ: NUNCA—, ciudad apagada), el pedido vuelve al PANEL del negocio (el aviso «Nadie tomó el pedido», como hoy).
+   · Mandar (mandarDrive): idempotente. La operación se bloquea (FOR UPDATE) y, si ya tiene una entrega viva, se devuelve ESA (50 «Mandar» a la vez dan
+     una; además la base tiene un índice único de una viva por pedido). El external_delivery_id lo forma la base. Cotizar → el tope → aceptar con la propina
+     del pedido, entera → en la MISMA transacción, la entrega «created» con su precio y el libro (anotarAceptada). Cotización vencida: un intento nuevo
+     (dos como mucho). Un 409 de DoorDash nunca inventa otro id: se lee la que existe.
+   · Lo que mueve el estado es la LECTURA de la API (sincronizarDrive), nunca el aviso: el webhook solo la despierta. La máquina de la base solo avanza
+     (con el único retroceso a «created» cuando DoorDash reasigna el Dasher). Entregado: el pedido se marca entregado, el mercado se cobra (al entregar,
+     como con el equipo) y el dinero se cierra (cerrarDrive «entregado»). DoorDash cancela antes de recoger: otro intento o el panel. Después de recoger,
+     sin entrega: soporte (lo cierra el equipo: «perdido» o «culpa del cliente»).
+   · Cancelar (cancelarEntregaDrive): solo antes de que DoorDash asigne Dasher. Después: 409 cancel_not_allowed y la entrega queda en SOPORTE (§4.7).
+     Si la cancelación cancela el pedido, la devolución al cliente la hace cerrarDrive (no se llama además a devolverAlCancelar).
+   · El barrido (barridoDrive, cada minuto): las entregas atascadas pidiendo, las activas sin leer en 5 min, las terminadas sin cierre, los «always»
+     listos, los «fallback» sin oferta sola pasada la espera de la ciudad, las altas de negocio pendientes y los recobros. Con el corte de DoorDash abierto
+     (lib/topes.ts «doordash») no se llama: el pedido sigue en el panel. */
+
+type Q = Pick<PoolClient, "query">;
+type Bi = { es: string; en: string };
+export type Razon = "nadie_en_linea" | "nadie_acepta" | "siempre" | "a_mano";
+// Intentos por pedido: el primero, uno más si la cotización vence o DoorDash cancela antes de recoger, y uno de reserva. Nunca más.
+export const MAX_INTENTOS = 3;
+const VIVO = `status not in ('delivered', 'returned', 'cancelled', 'quote_rejected')`;
+
+/* ── Quién lleva (pura) ── */
+export type Lleva = "equipo" | "drive" | "panel";
+export type EntradaLleva = {
+  modo: "off" | "fallback" | "always";   // la regla de Drive del negocio (off = sin Drive)
+  drivePuede: boolean;                    // ciudad encendida, negocio que puede, sin alcohol, con tarjeta y reparto congelado
+  equipoEnLinea: boolean;                 // algún repartidor del equipo en línea
+  equipoAgoto: boolean;                   // se ofreció y nadie aceptó (rep_auto_intentos) o pasó la espera sin repartidor
+  cotizacion?: { cobertura: boolean; dentroDelTope: boolean } | null;  // lo que dijo DoorDash (si ya se cotizó)
+};
+export function quienLleva(x: EntradaLleva): Lleva {
+  const conDrive = x.modo !== "off" && x.drivePuede;
+  if (x.cotizacion && (!x.cotizacion.cobertura || !x.cotizacion.dentroDelTope)) return "panel";
+  if (conDrive && x.modo === "always") return "drive";
+  if (x.equipoEnLinea && !x.equipoAgoto) return "equipo";
+  return conDrive ? "drive" : "panel";
+}
+
+/* ¿Puede este pedido ir por DoorDash ahora? Lo mismo que exige la base al crear la entrega (0427), dicho antes para no intentar en vano. */
+export type Puede = { ok: true; modo: "fallback" | "always"; espera: number } | { ok: false; motivo: string };
+export async function driveSePuede(c: Q, opId: string): Promise<Puede> {
+  const r = (await c.query<{ modo: "off" | "fallback" | "always" | null; flag: boolean; puede: boolean; split: boolean; pay: string; alcohol: boolean; equipo: boolean; status: string; mode: string | null; espera: number }>(
+    `select (drive_regla_negocio(o.business_id)).drive_mode as modo, flag_en_ciudad('reparto.drive', o.city_id) as flag, drive_puede_negocio(o.business_id) as puede,
+            exists (select 1 from operation_drive_splits s where s.operation_id = o.id) as split, o.pay_mode as pay, o.status, o.mode, o.driver_id is not null as equipo,
+            exists (select 1 from operation_lines l join items i on i.id = l.item_id where l.operation_id = o.id and i.age_min > 0) as alcohol,
+            (select l.espera_min from drive_limites(o.city_id) l) as espera
+       from operations o where o.id = $1::bigint and o.kind in ('order', 'market_order')`, [opId])).rows[0];
+  if (!r) return { ok: false, motivo: "no_existe" };
+  if (!r.flag) return { ok: false, motivo: "apagado" };
+  if (!r.modo || r.modo === "off" || !r.split) return { ok: false, motivo: "sin_regla" };
+  if (!r.puede) return { ok: false, motivo: "negocio" };
+  if (r.alcohol) return { ok: false, motivo: "alcohol" };
+  if (r.pay !== "app") return { ok: false, motivo: "sin_tarjeta" };
+  if (r.mode !== "delivery" || r.status !== "confirmed") return { ok: false, motivo: "estado" };
+  if (r.equipo) return { ok: false, motivo: "equipo" };
+  return { ok: true, modo: r.modo, espera: r.espera ?? 0 };
+}
+
+/* ── El pedido que va a DoorDash (BO: lo mínimo) ── */
+const zipDe = (t: string | null) => /\b(\d{5})(?:-\d{4})?\b/.exec(t ?? "")?.[1] ?? null;
+async function pedidoDe(c: Q, entrega: string): Promise<PedidoDrive | null> {
+  const r = (await c.query<{ ext: string; numero: string; kind: string; ready: string | null; sub: number; tip: number; n: number; bnombre: string; btel: string | null; bdir: string | null;
+    ciudad: string; estado: string; czip: string | null; nombre: string | null; tel: string | null; calle: string | null; apto: string | null; zip: string | null; lugar: string | null; uest: string | null;
+    drop: { drop?: string; note?: string } | null; tn: string | null; ts: string | null }>(
+    `select d.external_delivery_id as ext, o.number as numero, o.kind, case when o.ready_at > now() + interval '10 minutes' then to_char(o.ready_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end as ready,
+            o.subtotal_cents as sub, s.tip_cents as tip, coalesce((select sum(case when l.weight_est is not null then 1 else l.qty end) from operation_lines l where l.operation_id = o.id), 1)::int as n,
+            b.name as bnombre, b.phone as btel, b.address as bdir, ci.name as ciudad, ci.state as estado, ci.zips[1] as czip,
+            u.first_name as nombre, u.phone as tel, o.details->'to'->>'street' as calle, nullif(o.details->'to'->>'apt', '') as apto, o.details->'to'->>'zip' as zip,
+            a.place as lugar, a.state as uest, o.details->'drop' as drop, t.external_business_id as tn, t.external_store_id as ts
+       from drive_deliveries d join operations o on o.id = d.operation_id join operation_drive_splits s on s.operation_id = o.id
+       join businesses b on b.id = o.business_id join cities ci on ci.id = o.city_id join users u on u.id = o.user_id
+       left join user_addresses a on a.id = uuid_o_nulo(o.details->'to'->>'addressId') and a.user_id = o.user_id
+       left join drive_stores t on t.business_id = o.business_id and t.status = 'ok'
+      where d.id = $1::bigint`, [entrega])).rows[0];
+  if (!r || !r.calle || !r.zip || !r.tel || !r.btel || !r.nombre) return null;
+  const bcalle = (r.bdir ?? "").split(",")[0]!.trim();
+  if (!bcalle) return null;
+  const negocio: DireccionDrive = { calle: bcalle, apto: null, ciudad: r.ciudad, estado: r.estado, zip: zipDe(r.bdir) ?? r.czip ?? r.zip };
+  const cliente: DireccionDrive = { calle: r.calle, apto: r.apto, ciudad: r.lugar || r.ciudad, estado: r.uest || r.estado, zip: r.zip };
+  return {
+    idEntrega: r.ext, numeroPedido: r.numero,
+    negocio: { nombre: r.bnombre, telefono: r.btel, direccion: negocio, instrucciones: null },
+    cliente: { nombre: r.nombre, telefono: r.tel, direccion: cliente, instrucciones: r.drop?.note ? String(r.drop.note) : null },
+    articulos: Math.max(1, Math.min(500, r.n)), subtotalCentavos: r.sub, propinaCentavos: r.tip, sinContacto: r.drop?.drop === "puerta",
+    // §4.8: la comida que no se entrega se desecha (no vuelve); el mercado vuelve a la tienda.
+    siNoSeEntrega: r.kind === "order" ? "dispose" : "return_to_pickup",
+    recogerEn: r.ready, tienda: r.tn && r.ts ? { negocio: r.tn, tienda: r.ts } : null,
+  };
+}
+
+/* ── Al panel: el aviso de siempre («Nadie tomó el pedido») y la asignación automática para con ese pedido ── */
+export async function alPanel(opId: string): Promise<void> {
+  const u = (await db().query<{ biz: string; numero: string }>(
+    `update operations set details = details || jsonb_build_object('rep_nadie', now()), updated_at = now() where id = $1::bigint and kind in ${KIND_REPARTO} and not (details ? 'rep_nadie')
+     returning business_id as biz, number as numero`, [opId])).rows[0];
+  if (u) await (await import("./avisos")).avisarNegocio(u.biz, "biz_reparto_nadie", { num: u.numero }, { href: `/panel/${u.biz}/hoy?det=${detPanel(u.numero)}`, ref: ["order", u.numero] }).catch(() => undefined);
+}
+
+/* ── Mandar ── */
+export type Mandado = { ok: true; entrega: string; estado: string; ya: boolean } | { ok: false; motivo: string; msg: Bi; panel: boolean };
+const NO: Record<string, Bi> = {
+  apagado: { es: "DoorDash no está encendido en esta ciudad.", en: "DoorDash is not on in this city." },
+  sin_regla: { es: "Este negocio no tiene DoorDash de respaldo.", en: "This business has no DoorDash backup." },
+  negocio: { es: "Este negocio no puede usar DoorDash.", en: "This business can't use DoorDash." },
+  alcohol: { es: "Un pedido con alcohol nunca va por DoorDash.", en: "An order with alcohol never goes through DoorDash." },
+  sin_tarjeta: { es: "Solo los pedidos pagados con tarjeta van por DoorDash.", en: "Only card-paid orders go through DoorDash." },
+  estado: { es: "El pedido no está listo para salir.", en: "The order isn't ready to go out." },
+  equipo: { es: "El pedido ya lo lleva tu equipo.", en: "Your team already has this order." },
+  no_existe: { es: "Ese pedido no existe.", en: "That order does not exist." },
+  sin_cobertura: { es: "DoorDash no llega a esa dirección ahora.", en: "DoorDash doesn't reach that address right now." },
+  tope: { es: "La entrega de DoorDash cuesta más de lo que cubre el negocio.", en: "The DoorDash delivery costs more than the business covers." },
+  sin_proveedor: { es: "DoorDash no contestó. El pedido sigue en tu panel.", en: "DoorDash did not answer. The order stays on your dashboard." },
+  datos: { es: "Faltan datos del pedido para DoorDash (teléfono o dirección).", en: "The order is missing data for DoorDash (phone or address)." },
+  intentos: { es: "DoorDash ya lo intentó dos veces con este pedido.", en: "DoorDash already tried twice with this order." },
+};
+const falla = (motivo: string, panel: boolean): Mandado => ({ ok: false, motivo, msg: NO[motivo] ?? NO.sin_proveedor!, panel });
+
+export async function mandarDrive(opId: string, razon: Razon, actorId: string | null = null): Promise<Mandado> {
+  if (!/^\d{1,18}$/.test(opId)) return falla("no_existe", false);
+  if (modoDrive() === "apagado") return falla("sin_proveedor", true);
+  // 1 · La fila (idempotente): el pedido bloqueado; si ya hay una viva, ESA.
+  const p = await tx(async (c) => {
+    await c.query(`select id from operations where id = $1::bigint for update`, [opId]);
+    const viva = (await c.query<{ id: string; status: string }>(`select id::text, status from drive_deliveries where operation_id = $1::bigint and ${VIVO}`, [opId])).rows[0];
+    if (viva) return { ya: true as const, id: viva.id, status: viva.status };
+    const n = (await c.query<{ n: number }>(`select count(*)::int as n from drive_deliveries where operation_id = $1::bigint`, [opId])).rows[0]!.n;
+    if (n >= MAX_INTENTOS) return { no: "intentos" as const };
+    const ok = await driveSePuede(c, opId);
+    if (!ok.ok) return { no: ok.motivo };
+    // La ciudad, el negocio, el intento y el external_delivery_id los pone la base (drive_deliveries_antes), que vuelve a exigir todo lo de driveSePuede.
+    const id = (await c.query<{ id: string }>(`insert into drive_deliveries (operation_id, status, dispatch_reason, created_by) values ($1::bigint, 'requesting', $2, $3::uuid) returning id::text`,
+      [opId, razon, actorId])).rows[0]!.id;
+    return { ya: false as const, id, status: "requesting" };
+  });
+  if ("no" in p) return falla(p.no!, p.no === "intentos" || p.no === "alcohol" || p.no === "negocio" || p.no === "apagado");
+  if (p.ya) return { ok: true, entrega: p.id, estado: p.status, ya: true };
+  return cotizarYAceptar(p.id, opId);
+}
+
+/* Cotizar y aceptar UNA entrega que está pidiendo (la que acaba de nacer o la que el barrido rescata). */
+async function cotizarYAceptar(entrega: string, opId: string): Promise<Mandado> {
+  const P = await pedidoDe(db(), entrega);
+  if (!P) { await rechazar(entrega, "datos"); await alPanel(opId); return falla("datos", true); }
+  const neg = (await db().query<{ b: string }>(`select business_id as b from operations where id = $1::bigint and kind in ('order', 'market_order')`, [opId])).rows[0]?.b;
+  if (neg) await asegurarTienda(neg).catch(() => undefined);
+  const q = await cotizarDrive(P);
+  if (!q.ok) {
+    if (q.estado === 422) { await rechazar(entrega, q.motivo ?? "sin_cobertura"); await alPanel(opId); return falla("sin_cobertura", true); }
+    if (q.estado === 409) return sincronizarDrive(entrega, "api").then((s) => (s ? { ok: true as const, entrega, estado: s, ya: true } : falla("sin_proveedor", true)));
+    if (q.estado >= 400 && q.estado < 500 && q.estado !== 429) { await rechazar(entrega, q.codigo); await alPanel(opId); return falla("sin_proveedor", true); }
+    // Red, 5xx, 429 o el corte abierto: queda pidiendo; el barrido lo reintenta (y, pasado el tiempo, al panel).
+    return falla("sin_proveedor", false);
+  }
+  const s = (await db().query<{ cliente: number; tope: number; tip: number }>(`select customer_cents as cliente, business_cap_cents as tope, tip_cents as tip from operation_drive_splits where operation_id = $1::bigint`, [opId])).rows[0]!;
+  const fee = q.dato.cargoCentavos, tax = q.dato.impuestoCentavos ?? 0;
+  await db().query(`update drive_deliveries set status = 'quote', quote_fee_cents = $2, quote_tax_cents = $3, quoted_at = now() where id = $1::bigint and status in ('requesting', 'quote')`, [entrega, fee, tax]);
+  if (fee == null) { await rechazar(entrega, "respuesta_ilegible"); await alPanel(opId); return falla("sin_proveedor", true); }
+  // El tope (lo que cubre el negocio, BO): pasarlo nunca se acepta solo (el equipo puede aceptar con cap_override_by; 9dd-6).
+  if (!cubreElTope(fee + tax, s.cliente, s.tope)) { await rechazar(entrega, "tope"); await alPanel(opId); return falla("tope", true); }
+  if (!cotizacionVigente(q.dato)) { await rechazar(entrega, "cotizacion_vencida"); return mandarDrive(opId, "a_mano"); }
+  const a = await aceptarDrive(P.idEntrega, { propinaCentavos: s.tip });
+  if (!a.ok) {
+    if (a.estado === 409) return sincronizarDrive(entrega, "api").then((x) => (x ? { ok: true as const, entrega, estado: x, ya: true } : falla("sin_proveedor", true)));
+    // Vencida (o cualquier «no» de DoorDash al aceptar): este intento termina; uno nuevo (como mucho MAX_INTENTOS).
+    if (a.estado >= 400 && a.estado < 500 && a.estado !== 429) { await rechazar(entrega, "cotizacion_vencida"); return mandarDrive(opId, "a_mano"); }
+    return falla("sin_proveedor", false);
+  }
+  return aceptada(entrega, opId, a.dato);
+}
+
+async function rechazar(entrega: string, motivo: string) {
+  await db().query(`update drive_deliveries set status = 'quote_rejected', cancel_reason = left($2, 60) where id = $1::bigint and status in ('requesting', 'quote')`, [entrega, motivo]);
+}
+
+/* DoorDash aceptó: en UNA transacción la entrega pasa a «created» con su precio y el libro anota el costo y la propina. Si la base no lo deja (el precio
+   aceptado pasa el tope, la propina no es la del pedido), DoorDash ya la tiene: se cancela allí (antes del Dasher se puede) y el pedido vuelve al panel. */
+async function aceptada(entrega: string, opId: string, e: EntregaDrive): Promise<Mandado> {
+  try {
+    await tx(async (c) => {
+      await c.query(`update drive_deliveries set (status, fee_cents, tax_cents, tip_cents, tracking_url, support_reference, synced_at) = ($2, $3, $4, $5, $6, $7, now())
+                      where id = $1::bigint`, [entrega, e.estado === "quote" ? "created" : e.estado, e.cargoCentavos, e.impuestoCentavos ?? 0, e.propinaCentavos, e.seguimiento, e.referenciaSoporte]);
+      await anotarAceptada(c, entrega);
+    });
+  } catch (x) {
+    const h = (x as { hint?: string })?.hint;
+    if (!h?.startsWith("drive_")) throw x;
+    await cancelarDrive(e.idEntrega).catch(() => undefined);
+    await db().query(`update drive_deliveries set status = 'cancelled', cancelled_by = 'tolatino', cancel_reason = left($2, 60) where id = $1::bigint and status in ('requesting', 'quote')`, [entrega, h]);
+    await alPanel(opId);
+    return falla(h === "drive_tope" ? "tope" : "sin_proveedor", true);
+  }
+  await db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'drive_sent', 'system', $2::jsonb)`,
+    [opId, JSON.stringify({ es: "Lo lleva DoorDash", en: "DoorDash is delivering it" })]).catch(() => undefined);
+  return { ok: true, entrega, estado: "created", ya: false };
+}
+
+/* ── El negocio en DoorDash (§2.2): una vez por negocio; si falla, el barrido lo reintenta (sin él la entrega sale igual, con la dirección). ── */
+export async function asegurarTienda(negocio: string): Promise<boolean> {
+  const b = (await db().query<{ id: string; nombre: string; tel: string | null; dir: string | null; ciudad: string; estado: string; czip: string | null }>(
+    `select b.id, b.name as nombre, b.phone as tel, b.address as dir, ci.name as ciudad, ci.state as estado, ci.zips[1] as czip
+       from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0];
+  if (!b || !b.tel || !b.dir) return false;
+  await db().query(`insert into drive_stores (business_id) values ($1) on conflict (business_id) do nothing`, [b.id]);
+  const t = (await db().query<{ n: string; s: string; status: string; tries: number }>(`select external_business_id as n, external_store_id as s, status, tries from drive_stores where business_id = $1`, [b.id])).rows[0]!;
+  if (t.status === "ok") return true;
+  const r = await altaTiendaDrive({ negocio: t.n, tienda: t.s, nombre: b.nombre, telefono: b.tel,
+    direccion: { calle: b.dir.split(",")[0]!.trim(), apto: null, ciudad: b.ciudad, estado: b.estado, zip: zipDe(b.dir) ?? b.czip ?? "00000" } });
+  await db().query(`update drive_stores set status = $2, last_code = $3, tries = least(tries + 1, 100) where business_id = $1`, [b.id, r.ok ? "ok" : "failed", r.ok ? null : r.codigo]);
+  return r.ok;
+}
+
+/* ── Leer y mover (lo único que cambia el estado) ── */
+const ANTES_DEL_DASHER = new Set(["requesting", "quote", "created"]);
+export async function sincronizarDrive(entrega: string, fuente: "webhook" | "api" | "sweep" = "api"): Promise<string | null> {
+  const d0 = (await db().query<{ ext: string; status: string; op: string }>(`select external_delivery_id as ext, status, operation_id::text as op from drive_deliveries where id = $1::bigint`, [entrega])).rows[0];
+  if (!d0) return null;
+  if (["delivered", "returned", "cancelled", "quote_rejected"].includes(d0.status)) { await cerrarSiFalta(entrega); return d0.status; }
+  const r = await leerEntregaDrive(d0.ext);
+  if (!r.ok) { if (r.estado === 404 && ANTES_DEL_DASHER.has(d0.status) && d0.status !== "created") await rechazar(entrega, "unknown_delivery_id"); return null; }
+  const e = r.dato;
+  const antes = await tx(async (c) => {
+    const d = (await c.query<{ status: string; aceptada: boolean; cancelled_by: string | null }>(`select status, accepted_at is not null as aceptada, cancelled_by from drive_deliveries where id = $1::bigint for update`, [entrega])).rows[0]!;
+    if (!d.aceptada && e.estado !== "quote" && e.estado !== "cancelled") {
+      // DoorDash la tiene aceptada y aquí no quedó (un corte entre aceptar y anotar): se anota ahora, con lo que dice la API.
+      await c.query(`update drive_deliveries set (status, fee_cents, tax_cents, tip_cents) = ('created', $2, $3, $4) where id = $1::bigint`, [entrega, e.cargoCentavos, e.impuestoCentavos ?? 0, e.propinaCentavos]);
+      await anotarAceptada(c, entrega);
+    }
+    const nuevo = e.estado === "quote" ? null : e.estado;
+    // Solo hacia adelante (la base lo vuelve a exigir): un estado viejo o desordenado no mueve nada, solo anota la lectura.
+    const avanza = nuevo && nuevo !== d.status && (nuevo === "cancelled" || nuevo === "created" || ordenDe(nuevo) > ordenDe(d.status));
+    await c.query(`savepoint mover`);
+    try {
+      await c.query(`update drive_deliveries set status = case when $2::text is null then status else $2 end, dasher_name = coalesce($3, dasher_name), tracking_url = coalesce($4, tracking_url),
+                            support_reference = coalesce($5, support_reference), pickup_eta = coalesce($6::timestamptz, pickup_eta), dropoff_eta = coalesce($7::timestamptz, dropoff_eta),
+                            cancelled_by = case when $2 = 'cancelled' then coalesce(cancelled_by, 'doordash') else cancelled_by end,
+                            cancel_reason = case when $2 = 'cancelled' then coalesce(cancel_reason, $8) else cancel_reason end, synced_at = now()
+                      where id = $1::bigint`, [entrega, avanza ? nuevo : null, e.dasher, e.seguimiento, e.referenciaSoporte, e.recogidaEstimada, e.entregaEstimada, e.motivoCancelacion]);
+    } catch (x) {
+      if ((x as { hint?: string })?.hint !== "drive_estado") throw x;
+      await c.query(`rollback to savepoint mover`);
+      await c.query(`update drive_deliveries set synced_at = now() where id = $1::bigint`, [entrega]);
+    }
+    await c.query(`insert into drive_events (city_id, delivery_id, external_delivery_id, event_name, idem_key, source, body)
+                   select city_id, id, external_delivery_id, 'API_' || upper(status), encode(sha256(convert_to(id::text || '|' || status || '|' || coalesce(dasher_name, ''), 'UTF8')), 'hex'), $2, '{}'::jsonb
+                     from drive_deliveries where id = $1::bigint on conflict (idem_key) do nothing`, [entrega, fuente === "sweep" ? "sweep" : "api"]);
+    return d;
+  });
+  const ahora = (await db().query<{ status: string; picked: boolean; cancelled_by: string | null }>(`select status, picked_up_at is not null as picked, cancelled_by from drive_deliveries where id = $1::bigint`, [entrega])).rows[0]!;
+  if (ahora.status !== antes.status) await efectos(entrega, d0.op, antes.status, ahora.status, ahora.picked, ahora.cancelled_by);
+  return ahora.status;
+}
+const ORDEN: Record<string, number> = { requesting: 0, quote: 0, created: 1, confirmed: 2, enroute_to_pickup: 3, arrived_at_pickup: 4, picked_up: 5, enroute_to_dropoff: 6,
+  arrived_at_dropoff: 7, delivered: 8, enroute_to_return: 9, arrived_at_return: 10, returned: 11 };
+const ordenDe = (s: string) => ORDEN[s] ?? -1;
+
+/* Lo que pasa en el pedido cuando la entrega cambia (idempotente: cada paso mira si ya está hecho). */
+async function efectos(entrega: string, opId: string, antes: string, ahora: string, recogido: boolean, por: string | null): Promise<void> {
+  const ev = (kind: string, note: Bi) => db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, $2, 'system', $3::jsonb)`, [opId, kind, JSON.stringify(note)]).catch(() => undefined);
+  if (ahora === "picked_up" || (ordenDe(ahora) >= 5 && ordenDe(antes) < 5 && ahora !== "cancelled")) {
+    const u = await db().query<{ numero: string; merc: boolean }>(`update operations set stage = 'on_the_way', status_detail = case when kind = 'market_order' then 'camino' else status_detail end, updated_at = now()
+                                    where id = $1::bigint and status = 'confirmed' and coalesce(stage, '') not in ('on_the_way', 'delivered') returning number as numero, kind = 'market_order' as merc`, [opId]);
+    if (u.rows[0]) { await ev("on_the_way", { es: "El Dasher de DoorDash recogió el pedido", en: "The DoorDash Dasher picked up the order" }); await avisarCamino(u.rows[0].numero, u.rows[0].merc); }
+  }
+  if (ahora === "delivered") {
+    const k = (await db().query<{ kind: string }>(`select kind from operations where id = $1::bigint and kind in ('order', 'market_order')`, [opId])).rows[0]?.kind;
+    let cerro = false;
+    if (k === "market_order") {
+      // El mercado se cobra al ENTREGAR, en lib/mercado.ts (como al «Entregado» del repartidor).
+      cerro = await (await import("./mercado")).entregadoPorDoorDash(opId);
+    } else if (k === "order") {
+      cerro = !!(await db().query(`update operations set status = 'done', stage = 'delivered', done_at = now(), updated_at = now() where id = $1::bigint and kind = 'order' and status = 'confirmed'`, [opId])).rowCount;
+      if (cerro) {
+        await ev("delivered", { es: "Entregado por DoorDash", en: "Delivered by DoorDash" });
+        // La comida ya se cobró al aceptar: esto solo repara.
+        await (await import("./cobros")).cobrarOperacion(opId).catch(() => undefined);
+        await (await import("./correo/recibos")).reciboPedido(opId).catch(() => undefined);
+      }
+    }
+    if (cerro) await (await import("./avisos")).avisarEntregado(opId).catch(() => undefined);
+    await cerrarSiFalta(entrega);
+    return;
+  }
+  if (ahora === "returned") { await cerrarSiFalta(entrega); return; }
+  if (ahora === "cancelled") {
+    if (recogido) {
+      // Después de recoger, sin entrega: lo resuelve el equipo («perdido» o «culpa del cliente»), nunca solo.
+      await db().query(`update drive_deliveries set support_at = coalesce(support_at, now()), support_reason = coalesce(support_reason, 'cancelada_tras_recoger') where id = $1::bigint`, [entrega]);
+      return;
+    }
+    if (por === "doordash") {
+      // DoorDash la canceló antes de recoger: su cierre (DoorDash no cobra) y otro intento; si no se puede, el panel.
+      await cerrarSiFalta(entrega);
+      const m = await mandarDrive(opId, "nadie_acepta");
+      if (!m.ok && !m.panel) await alPanel(opId);
+    }
+  }
+}
+async function avisarCamino(numero: string, merc: boolean) {
+  const A = await import("./avisos");
+  if (!merc) { await A.avisarPedido(numero, "ord_way").catch(() => undefined); return; }
+  const o = (await db().query<{ uid: string; negocio: string }>(`select o.user_id::text as uid, b.name as negocio from operations o join businesses b on b.id = o.business_id where o.number = $1 and o.kind = 'market_order'`, [numero])).rows[0];
+  if (o) await A.avisar(o.uid, "merc_camino", { negocio: o.negocio, num: numero }, { ref: ["order", numero] }).catch(() => undefined);
+}
+
+/* El cierre del dinero de una entrega terminada, si falta (cerrarDrive no hace nada dos veces). Entregada: «entregado»; devuelta: «culpa_cliente»;
+   cancelada por DoorDash antes de recoger: «cancela_doordash». Las demás (cancelada por el negocio o To'Latino) las cierra quien cancela; las de soporte,
+   el equipo. Sin cobro capturado todavía (el mercado se cobra al entregar), queda para el barrido. */
+async function cerrarSiFalta(entrega: string): Promise<void> {
+  const d = (await db().query<{ status: string; cancelled_by: string | null; aceptada: boolean; soporte: boolean; cerrada: boolean }>(
+    `select d.status, d.cancelled_by, d.accepted_at is not null as aceptada, d.support_at is not null as soporte, exists (select 1 from drive_closures k where k.delivery_id = d.id) as cerrada
+       from drive_deliveries d where d.id = $1::bigint`, [entrega])).rows[0];
+  if (!d || d.cerrada || !d.aceptada || d.soporte) return;
+  const cierre: Cierre | null = d.status === "delivered" ? "entregado" : d.status === "returned" ? "culpa_cliente" : d.status === "cancelled" && d.cancelled_by === "doordash" ? "cancela_doordash" : null;
+  if (!cierre) return;
+  await cerrarDrive({ entrega, cierre, cobroDoorDash: 0, actorId: null, motivo: `DoorDash: ${cierre}` }).catch(() => undefined);
+}
+
+/* ── Cancelar (el negocio o To'Latino) ── */
+export type Cancelada = { ok: true; soporte: false } | { ok: false; soporte: boolean; msg: Bi };
+export async function cancelarEntregaDrive(x: { opId: string; por: "business" | "tolatino"; actorId: string; cancelaPedido: boolean; motivo: string }): Promise<Cancelada> {
+  const d = (await db().query<{ id: string; ext: string; status: string; dasher: boolean }>(
+    `select id::text, external_delivery_id as ext, status, dasher_at is not null as dasher from drive_deliveries where operation_id = $1::bigint and ${VIVO}`, [x.opId])).rows[0];
+  if (!d) return { ok: true, soporte: false };
+  if (d.status === "requesting" || d.status === "quote") {
+    await db().query(`update drive_deliveries set status = 'cancelled', cancelled_by = $2, cancel_reason = 'antes_de_aceptar' where id = $1::bigint and status in ('requesting', 'quote')`, [d.id, x.por]);
+    return { ok: true, soporte: false };
+  }
+  const r = await cancelarDrive(d.ext);
+  if (!r.ok) {
+    if (r.estado === 409) {
+      // §4.7: con Dasher asignado DoorDash no deja cancelar por la API: queda en SOPORTE (lo ve el equipo) y el pedido sigue.
+      await db().query(`update drive_deliveries set support_at = coalesce(support_at, now()), support_reason = left($2, 60) where id = $1::bigint`, [d.id, r.motivo ?? r.codigo]);
+      return { ok: false, soporte: true, msg: { es: "DoorDash ya asignó un Dasher: la cancelación pasa a soporte.", en: "DoorDash already assigned a Dasher: the cancellation goes to support." } };
+    }
+    return { ok: false, soporte: false, msg: { es: "DoorDash no contestó. Prueba otra vez en un momento.", en: "DoorDash did not answer. Try again in a moment." } };
+  }
+  await db().query(`update drive_deliveries set status = 'cancelled', cancelled_by = $2, cancel_reason = 'cancelled_by_creator', synced_at = now() where id = $1::bigint and status not in ('delivered', 'returned', 'cancelled')`, [d.id, x.por]);
+  // El cierre hace la devolución al cliente si el pedido se cancela (cancelaPedido): quien llama NO llama además a devolverAlCancelar.
+  const k = await cerrarDrive({ entrega: d.id, cierre: x.por === "business" ? "cancela_negocio" : "cancela_tolatino", cobroDoorDash: 0, cancelaPedido: x.cancelaPedido, actorId: x.actorId, motivo: x.motivo });
+  if (!k.ok) return { ok: false, soporte: false, msg: k.msg };
+  return { ok: true, soporte: false };
+}
+
+/* ── ¿Tiene el pedido un DoorDash vivo? (el equipo no lo toma; la oferta no sale) ── */
+export async function driveVivo(c: Q, opId: string): Promise<boolean> {
+  return !!(await c.query(`select 1 from drive_deliveries where operation_id = $1::bigint and ${VIVO}`, [opId])).rowCount;
+}
+
+/* ── «Nadie»: el respaldo. Lo llama el despacho del equipo (repartidor-auto) cuando nadie está en línea o nadie acepta. true = DoorDash lo tomó o lo
+   está pidiendo (no se avisa «nadie»); false = sigue lo de siempre (el panel). ── */
+export async function respaldoDrive(negocio: string, numero: string, razon: "nadie_en_linea" | "nadie_acepta"): Promise<boolean> {
+  const op = (await db().query<{ id: string }>(`select id::text from operations where business_id = $1 and number = $2 and kind in ('order', 'market_order')`, [negocio, numero])).rows[0];
+  if (!op) return false;
+  const p = await driveSePuede(db(), op.id);
+  if (!p.ok) return false;
+  const m = await mandarDrive(op.id, razon);
+  return m.ok || !m.panel;
+}
+
+/* ── El barrido (cada minuto; lib/barrido.ts «drive») ── */
+export async function barridoDrive(): Promise<number> {
+  if (modoDrive() === "apagado") return reintentarRecobrosDrive();
+  let n = 0;
+  // 1 · Atascadas pidiendo: menos de 10 min, se reintenta; más, al panel.
+  const P = (await db().query<{ id: string; op: string; viejo: boolean }>(
+    `select id::text, operation_id::text as op, created_at < now() - interval '10 minutes' as viejo from drive_deliveries where status in ('requesting', 'quote') and updated_at < now() - interval '1 minute' order by drive_deliveries.id limit 50`)).rows;
+  for (const x of P) {
+    if (x.viejo) { await rechazar(x.id, "sin_respuesta"); await alPanel(x.op); n++; continue; }
+    await cotizarYAceptar(x.id, x.op).catch(() => undefined); n++;
+  }
+  // 2 · Activas sin leer en 5 min (un aviso perdido): se leen.
+  const A = (await db().query<{ id: string }>(
+    `select id::text from drive_deliveries where status not in ('requesting', 'quote', 'quote_rejected', 'delivered', 'returned', 'cancelled') and coalesce(synced_at, created_at) < now() - interval '5 minutes' order by synced_at nulls first limit 50`)).rows;
+  for (const x of A) { await sincronizarDrive(x.id, "sweep").catch(() => undefined); n++; }
+  // 3 · Terminadas sin cierre (el mercado: el cobro llega al entregar).
+  const C = (await db().query<{ id: string }>(
+    `select d.id::text from drive_deliveries d where d.status in ('delivered', 'returned', 'cancelled') and d.accepted_at is not null and d.support_at is null
+        and not exists (select 1 from drive_closures k where k.delivery_id = d.id) and d.updated_at > now() - interval '7 days' order by d.id limit 50`)).rows;
+  for (const x of C) { await cerrarSiFalta(x.id).catch(() => undefined); n++; }
+  // 4 · Los que tocan DoorDash: «always» listos y «fallback» sin oferta sola pasada la espera de la ciudad; sin repartidor, sin Drive vivo, sin «nadie».
+  const D = (await db().query<{ id: string; modo: string }>(
+    `select o.id::text, (drive_regla_negocio(o.business_id)).drive_mode as modo
+       from operations o join operation_drive_splits s on s.operation_id = o.id left join delivery_settings ds on ds.business_id = o.business_id
+      where o.kind in ('order', 'market_order') and o.mode = 'delivery' and o.status = 'confirmed' and o.driver_id is null and coalesce(o.stage, '') <> 'delivered'
+        and not (o.details ? 'rep_nadie') and flag_en_ciudad('reparto.drive', o.city_id)
+        and not exists (select 1 from drive_deliveries d where d.operation_id = o.id and (${VIVO.replace("status", "d.status")} or d.status = 'delivered'))
+        and (o.kind = 'order' or o.status_detail = 'listo')
+        and not exists (select 1 from delivery_offers f where f.operation_id = o.id and f.status = 'open' and f.expires_at > now())
+        and ((drive_regla_negocio(o.business_id)).drive_mode = 'always'
+             or ((drive_regla_negocio(o.business_id)).drive_mode = 'fallback' and not coalesce(ds.auto_offer, false)
+                 and coalesce(o.confirmed_at, o.sent_at) < now() - make_interval(mins => (select l.espera_min from drive_limites(o.city_id) l))))
+        and (o.scheduled_at is null or o.ready_at <= now() + interval '20 minutes')
+      order by o.id limit 50`)).rows;
+  for (const x of D) { const m = await mandarDrive(x.id, x.modo === "always" ? "siempre" : "nadie_acepta").catch(() => null); if (m && !m.ok && m.panel) await alPanel(x.id); n++; }
+  // 5 · Altas de negocio pendientes (cada 10 min como mucho, 20 intentos).
+  const T = (await db().query<{ b: string }>(`select business_id as b from drive_stores where status <> 'ok' and tries < 20 and updated_at < now() - interval '10 minutes' limit 20`)).rows;
+  for (const x of T) await asegurarTienda(x.b).catch(() => undefined);
+  // 6 · Los recobros pendientes (lib/drive-dinero.ts).
+  n += await reintentarRecobrosDrive();
+  return n;
+}
+
+/* Un cierre manual (el equipo; lib/drive-staff.ts exige el permiso): lo que DoorDash no cerró solo. */
+export async function recobrosDe(opId: string) { return ejecutarRecobrosDrive(opId); }
+export type { EstadoDrive };

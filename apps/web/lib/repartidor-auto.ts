@@ -43,6 +43,9 @@ export async function asignarSolos(solo: { negocio: string; numero: string } | n
        from operations o join delivery_settings d on d.business_id = o.business_id
       where d.auto_offer and coalesce(d.who, 'team') <> 'external' and o.kind in ${KIND_REPARTO} and coalesce(o.mode, 'pickup') = 'delivery' and o.status = 'confirmed'
         and o.driver_id is null and coalesce(o.stage, '') <> 'delivered' and not (o.details ? 'rep_nadie')
+        and not exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and not drive_estado_final(dd.status))
+        and not (coalesce((drive_regla_negocio(o.business_id)).drive_mode, 'off') = 'always' and flag_en_ciudad('reparto.drive', o.city_id)
+                 and exists (select 1 from operation_drive_splits s where s.operation_id = o.id))
         and (o.kind = 'order' and (o.scheduled_at is null or o.ready_at <= now() + make_interval(mins => $1::int))
              or o.kind = 'market_order' and o.status_detail = 'listo' and o.scheduled_at <= now() + make_interval(mins => $1::int))
         and not exists (select 1 from delivery_offers f where f.operation_id = o.id and f.status = 'open' and f.expires_at > now())
@@ -50,9 +53,9 @@ export async function asignarSolos(solo: { negocio: string; numero: string } | n
       order by o.ready_at, o.id limit 50`, [antes, solo?.negocio ?? null, solo?.numero ?? null])).rows;
   let n = 0;
   await B.cada(L, (x) => `${x.biz}:${x.numero}`, async (x) => {
-    if (x.n >= intentos) { await nadie(x.biz, x.numero, avisarNegocio); return; }
+    if (x.n >= intentos) { await nadie(x.biz, x.numero, avisarNegocio, "nadie_acepta"); return; }
     const r = await ofrecer(x.biz, x.numero, null, null);
-    if (!r.ok) { if (/en línea/.test(r.msg.es)) await nadie(x.biz, x.numero, avisarNegocio); return; }
+    if (!r.ok) { if (/en línea/.test(r.msg.es)) await nadie(x.biz, x.numero, avisarNegocio, "nadie_en_linea"); return; }
     n++;
     for (const a of ("avisos" in r ? r.avisos ?? [] : [])) await avisar(a.uid, "drv_oferta", a.vars, { href: "/repartidor", ref: ["order", x.numero] }).catch(() => undefined);
   });
@@ -60,8 +63,10 @@ export async function asignarSolos(solo: { negocio: string; numero: string } | n
   return n + P.length;
 }
 
-/* Nadie lo tomó (o nadie estaba en línea): un solo aviso al negocio y la asignación automática para con ese pedido. */
-async function nadie(biz: string, numero: string, avisarNegocio: (typeof import("./avisos"))["avisarNegocio"]) {
+/* Nadie lo tomó (o nadie estaba en línea): 9dd-3 · primero el RESPALDO (con su regla «fallback» y todo lo que exige; si lo tomó o lo está pidiendo, no
+   se avisa «nadie»); si no, un solo aviso al negocio y la asignación automática para con ese pedido. */
+async function nadie(biz: string, numero: string, avisarNegocio: (typeof import("./avisos"))["avisarNegocio"], razon: "nadie_en_linea" | "nadie_acepta") {
+  if (await (await import("./drive-despacho")).respaldoDrive(biz, numero, razon).catch(() => false)) return;
   const u = await db().query(`update operations set details = details || jsonb_build_object('rep_nadie', now()), updated_at = now() where business_id = $1 and number = $2 and kind in ${KIND_REPARTO} and not (details ? 'rep_nadie')`, [biz, numero]);
   if (u.rowCount) await avisarNegocio(biz, "biz_reparto_nadie", { num: numero }, { href: `/panel/${biz}/hoy?det=${detPanel(numero)}`, ref: ["order", numero] }).catch(() => undefined);
 }
