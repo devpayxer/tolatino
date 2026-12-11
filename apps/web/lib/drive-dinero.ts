@@ -280,8 +280,9 @@ export async function devolverCulpaDoorDash(x: { entrega: string; centavos: numb
 }
 
 /* Un crédito de DoorDash por una entrega ya cerrada (su reporte o soporte; 9dd-3/9dd-6 lo conectan): al libro, con su referencia. Si la entrega llegó y
-   To'Latino ya devolvió al cliente por culpa del Dasher, lo que el negocio cubrió de su bolsillo se le devuelve (una transferencia, devolverAlNegocio).
-   En lo demás (perdido, vuelta) el crédito se queda con To'Latino, que fue quien pagó. */
+   To'Latino ya devolvió al cliente por culpa del Dasher, o si el Dasher la PERDIÓ (§4.8, M7: el negocio pagó la entrega y To'Latino devolvió al
+   cliente), lo que el negocio cubrió de su bolsillo se le devuelve (una transferencia, devolverAlNegocio: N menos lo ya devuelto). En lo demás (vuelta,
+   cancelaciones) el crédito se queda con To'Latino, que fue quien pagó. */
 export async function creditoDoorDash(x: { entrega: string; centavos: number; ref: string; actorId: string | null }): Promise<{ ok: true; alNegocio: number } | { ok: false; msg: Bi }> {
   const n = Math.round(Number(x.centavos));
   if (!ID.test(String(x.entrega)) || !(n > 0) || typeof x.ref !== "string" || !/^[A-Za-z0-9-]{3,80}$/.test(x.ref)) return no("Revisa el crédito.", "Check the credit.");
@@ -301,7 +302,7 @@ export async function creditoDoorDash(x: { entrega: string; centavos: number; re
       const nuevo = (await c.query(`insert into drive_ledger (delivery_id, city_id, kind, amount_cents, idem_key, source, created_by, note) select d.id, d.city_id, 'credit', $2, $3, 'report', $4::uuid, $5 from drive_deliveries d where d.id = $1::bigint returning id`,
         [x.entrega, n, `drive-dd-credit-${x.ref}`, x.actorId, `DoorDash ${x.ref}`])).rowCount;
       // El mismo crédito otra vez (su llave ya estaba): ya se hizo; no se devuelve ni se dice que se devolvió.
-      if (nuevo && k.closing === "delivered" && k.ayuda > 0) {
+      if (nuevo && ((k.closing === "delivered" && k.ayuda > 0) || k.closing === "lost")) {
         alNegocio = devolverAlNegocio(n, k.costo, k.cliente, k.tomado, k.devuelto);
         if (alNegocio > 0) await c.query(`insert into drive_recoveries (delivery_id, city_id, business_id, operation_id, kind, amount_cents, idem_key, reason, created_by) select d.id, d.city_id, d.business_id, d.operation_id, 'return', $2, $3, $4, $5::uuid from drive_deliveries d where d.id = $1::bigint`,
           [x.entrega, alNegocio, `drive-dd-ret-${x.ref}`, `Crédito de DoorDash ${x.ref}`, x.actorId]);

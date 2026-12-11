@@ -38,7 +38,8 @@ const casos = [
   [U, 'M2: el «hecho» de la segunda corrida revienta con 23505', D, "values ($1::bigint, 'done', $2)`, [id, sid]).catch(yaHecho);", "values ($1::bigint, 'done', $2)`, [id, sid]);", true],
   [U, 'M2: la nota de Ayuda revienta con 23505 después de devolver', D, "[x.entrega, n, `drive-ayuda-${x.idem}`, x.actorId, m]).catch(yaHecho);", "[x.entrega, n, `drive-ayuda-${x.idem}`, x.actorId, m]);", true],
   [U, 'M2: «ya hecho» se traga cualquier error', D, 'const yaHecho = (e: unknown) => { if ((e as { code?: string })?.code !== "23505") throw e; };', 'const yaHecho = (e: unknown) => { void e; };', true],
-  [U, 'M2: el mismo crédito otra vez dice que devolvió', D, '      if (nuevo && k.closing ===', '      if (k.closing ===', true],
+  [U, 'M2: el mismo crédito otra vez dice que devolvió', D, '      if (nuevo && ((k.closing', '      if (((k.closing', true],
+  [U, 'M7: el crédito por una entrega perdida se queda con To\'Latino (el negocio pagó y no recibe lo que cubrió)', D, ' || k.closing === "lost")) {', ')) {', true],
   // M5: lo menor del recobro.
   [U, 'M5: los resultados del recobro sin ciudad', M3, "  new.city_id := r.city_id; new.created_at := now();", "  new.created_at := now();", true],
   [U, 'M5: el barrido sin su índice', M3, "create index if not exists drive_recoveries_por_mandar on drive_recoveries (created_at) where kind in ('reverse', 'return');", "", true],

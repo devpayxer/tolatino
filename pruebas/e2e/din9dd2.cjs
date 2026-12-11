@@ -315,7 +315,12 @@ async function main() {
       const d = await entrega(P0.op); await aceptar(d, C); await mover(d, 'confirmed', 'picked_up', 'cancelled');
       ok((await DR.cerrarDrive({ entrega: d, cierre: 'perdido', actorId: null, motivo: 'El Dasher lo perdió' })).ok, 'cierre hecho');
       ok((await q1(`select bool_and(r.keep_transfer) as k from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint`, [P0.op])).k === true, 'la devolución la paga To\'Latino (keep_transfer)');
-    }, ({ T, fee, tr }) => ({ negocio: tr - 1275, doordash: 1275, tolatino: fee - T, cliente: T, libro: `fee:-${C} tip:-300 absorbed:${T}`, recobro: 'reverse:1275:done' }));
+      // M7 (§4.8): DoorDash acredita la entrega perdida: al negocio vuelve lo que cubrió ($6.75), como en la culpa del Dasher; lo demás queda con To'Latino.
+      const k = await DR.creditoDoorDash({ entrega: d, centavos: 1275, ref: `DD9-${RUN}`, actorId: adm });
+      ok(k.ok && k.alNegocio === 675, `DoorDash acredita la entrega perdida ($12.75): al negocio vuelve lo que cubrió ($6.75: ${k.alNegocio})`);
+      const k2 = await DR.creditoDoorDash({ entrega: d, centavos: 500, ref: `DD9b-${RUN}`, actorId: adm });
+      ok(k2.ok && k2.alNegocio === 0, `otro crédito después: ya se le devolvió todo lo que cubrió (${k2.alNegocio})`);
+    }, ({ T, fee, tr }) => ({ negocio: tr - 1275 + 675, doordash: 1275 - 1775, tolatino: fee - T + 1775 - 675, cliente: T, libro: `fee:-${C} tip:-300 absorbed:${T} credit:1275 credit:500`, recobro: 'reverse:1275:done return:675:done' }));
     // 10 · Varios créditos de DoorDash con referencia distinta (B1): sumados, al negocio vuelve como mucho lo que cubrió ($6.75), nunca $6.75 por crédito.
     await caso(10, 'tres créditos con referencia distinta', async (P0) => {
       const d = await entrega(P0.op); await aceptar(d, C); await mover(d, 'confirmed', 'picked_up', 'delivered');
