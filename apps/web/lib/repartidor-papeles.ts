@@ -538,7 +538,7 @@ export async function simCompletarAntecedentes(userId: string, invitacion: strin
    Con proveedor real o en producción (modo «apagado») no hay nada que ofrecer: null. Solo el id de la invitación de la dueña (el simulador lo vuelve a exigir). */
 export async function miSimulador(userId: string): Promise<string | null> {
   if (P.modoAntecedentes() !== "simulador" || !UUID.test(userId)) return null;
-  return (await db().query<{ i: string }>(
+  return (await qAcceso<{ i: string }>({ usuario: userId },
     `select invitation_ref as i from driver_background_checks where user_id = $1::uuid and provider = 'simulador' and status = 'invited' and invitation_ref is not null order by id desc limit 1`, [userId])).rows[0]?.i ?? null;
 }
 
