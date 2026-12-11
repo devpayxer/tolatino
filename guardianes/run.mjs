@@ -16321,21 +16321,39 @@ const guardianes = {
   driveDineroConPermiso() {
     const G = "driveDineroConPermiso", ST = "apps/web/lib/drive-staff.ts", DD = "apps/web/lib/drive-despacho.ts";
     for (const f of [ST, DD]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del dinero de Drive");
-    // (1) Las crudas de drive-dinero: solo la puerta; el despacho (sin persona) solo cerrarDrive. (2) Las del despacho que mueven dinero con una persona
-    // detrás (mandarDrive con actor, cancelarEntregaDrive, recobrosDe): solo la puerta; dentro del despacho, mandarDrive sin actor y las otras dos nunca.
-    const CRUDAS = /\b(?:cerrarDrive|creditoDoorDash|devolverCulpaDoorDash)\b/, CRUDAS_DD = /\b(?:creditoDoorDash|devolverCulpaDoorDash)\b/, DESP = /\b(?:mandarDrive|cancelarEntregaDrive|recobrosDe)\b/;
+    // (1) Las crudas de drive-dinero (las que mueven dinero o lo anotan): solo la puerta y el despacho; el despacho (sin persona) nunca creditoDoorDash ni
+    // devolverCulpaDoorDash. (2) Las del despacho que mueven dinero con una persona detrás (mandarDrive con actor, cancelarEntregaDrive, recobrosDe):
+    // solo la puerta. Se ven todas las formas: import {…} from, export {…} from, import * as / export * from, import() directo o guardado en una variable.
+    const CRUDAS = /\b(?:cerrarDrive|creditoDoorDash|devolverCulpaDoorDash|ejecutarRecobrosDrive|reintentarRecobrosDrive|anotarAceptada)\b/, CRUDAS_DD = /\b(?:creditoDoorDash|devolverCulpaDoorDash)\b/,
+      DESP = /\b(?:mandarDrive|cancelarEntregaDrive|recobrosDe)\b/;
+    const usos = (t, mod, R) => {
+      const out = [], M = `["'][^"']*${mod}["']`;
+      for (const m of t.matchAll(new RegExp(`(?:import|export)\\s*(?:type\\s*)?\\{([^}]*)\\}\\s*from\\s*${M}`, "g"))) { const x = R.exec(m[1]); if (x) out.push(`${x[0]} (${m[0].startsWith("export") ? "export" : "import"} {…} from)`); }
+      if (new RegExp(`import\\s*\\*\\s*as\\s+\\w+\\s+from\\s*${M}|export\\s*\\*\\s*(?:as\\s+\\w+\\s+)?from\\s*${M}`).test(t)) out.push("el módulo entero (import * / export *)");
+      for (const m of t.matchAll(new RegExp(`import\\(\\s*${M}\\s*\\)`, "g"))) {
+        const x = R.exec(t.slice(m.index, m.index + 200)); if (x) out.push(`${x[0]} (import dinámico)`);
+        const v = /(?:const|let|var)\s+(\w+)\s*=\s*(?:await\s+)?$/.exec(t.slice(Math.max(0, m.index - 80), m.index));
+        if (v && new RegExp(`\\b${v[1]}\\s*(?:\\.|\\[\\s*["'\`])\\s*${R.source}`).test(t)) out.push(`${v[1]}.… (import dinámico guardado en una variable)`);
+      }
+      return out;
+    };
     for (const f of codigo) {
       if (!/^apps\/web\/.*\.(tsx?|jsx?|mjs)$/.test(f) || f.includes("node_modules") || f.includes("/.next/") || [ST, "apps/web/lib/drive-dinero.ts"].includes(f)) continue;
-      const t = sinComent(f), C = f === DD ? CRUDAS_DD : CRUDAS;
-      for (const m of t.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*["']([^"']*drive-dinero)["']/g)) if (C.test(m[1])) falla(G, f, 0, `importa ${C.exec(m[1])[0]} de drive-dinero: el dinero de Drive de una persona pasa por lib/drive-staff.ts (permiso y ciudad)`);
-      if (new RegExp(`import\\(["'][^"']*drive-dinero["']\\)\\)?\\s*\\.?\\s*${C.source}|\\{[^}]*${C.source}[^}]*\\}\\s*=\\s*await import\\(["'][^"']*drive-dinero["']\\)`).test(t)) falla(G, f, 0, "llama una función cruda de drive-dinero por import dinámico: pasa por lib/drive-staff.ts");
+      const t = sinComent(f);
+      for (const u of usos(t, "drive-dinero", f === DD ? CRUDAS_DD : CRUDAS)) falla(G, f, 0, `usa de drive-dinero ${u}: el dinero de Drive de una persona pasa por lib/drive-staff.ts (permiso y ciudad)`);
       if (f === DD) continue;
-      for (const m of t.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*["']([^"']*drive-despacho)["']/g)) if (DESP.test(m[1])) falla(G, f, 0, `importa ${DESP.exec(m[1])[0]} de drive-despacho: con una persona detrás pasa por lib/drive-staff.ts (permiso y ciudad)`);
-      if (new RegExp(`import\\(["'][^"']*drive-despacho["']\\)\\)?\\s*\\.?\\s*${DESP.source}|\\{[^}]*${DESP.source}[^}]*\\}\\s*=\\s*await import\\(["'][^"']*drive-despacho["']\\)`).test(t)) falla(G, f, 0, "llama mandarDrive, cancelarEntregaDrive o recobrosDe del despacho por import dinámico: pasa por lib/drive-staff.ts");
+      for (const u of usos(t, "drive-despacho", DESP)) falla(G, f, 0, `usa del despacho ${u}: mandarDrive, cancelarEntregaDrive o recobrosDe con una persona detrás pasan por lib/drive-staff.ts`);
     }
     const dd = sinComent(DD);
-    for (const m of dd.matchAll(/(?<!function )\bmandarDrive\(([^()]*)\)/g)) if (m[1].split(",").length > 2) falla(G, DD, dd.slice(0, m.index).split("\n").length, "dentro del despacho, mandarDrive va sin persona (el actor solo lo pone lib/drive-staff.ts)");
+    const argumentos = (t, i) => { let n = 1, h = 0, vacio = true; for (let k = i; k < t.length; k++) { const ch = t[k]; if ("([{".includes(ch)) h++; else if (")]}".includes(ch)) { if (h === 0) return vacio ? 0 : n; h--; } else if (ch === "," && h === 0) n++; else if (!/\s/.test(ch)) vacio = false; } return n; };
+    for (const m of dd.matchAll(/(?<!function )\bmandarDrive\(/g)) if (argumentos(dd, m.index + m[0].length) > 2) falla(G, DD, dd.slice(0, m.index).split("\n").length, "dentro del despacho, mandarDrive va sin persona (el actor solo lo pone lib/drive-staff.ts)");
     for (const m of dd.matchAll(/(?<!function )\b(cancelarEntregaDrive|recobrosDe)\(/g)) falla(G, DD, dd.slice(0, m.index).split("\n").length, `el despacho no llama ${m[1]} por su cuenta: es de una persona, por lib/drive-staff.ts`);
+    // (4) Revisión de 9dd-3 · Cancelar en DoorDash una entrega que la base no dejó anotar: el resultado se MIRA. Si no salió, la fila no se cancela ni el
+    // pedido va al panel (doble entrega): queda en soporte (deshacerAceptada).
+    if (/cancelarDrive\([^()]*\)\.catch\(\(\) => undefined\)/.test(dd)) falla(G, DD, 0, "el resultado de cancelarDrive no se tira: si DoorDash no canceló, la entrega sigue viva allá");
+    const da = cuerpoFn(dd, "deshacerAceptada"), ko = da.search(/if \(!r\.ok\) \{[\s\S]*?support_at = coalesce\(support_at, now\(\)\)[\s\S]*?return false;\n\s+\}/), ca = da.search(/set status = 'cancelled'/), pa = da.search(/await alPanel\(opId\);/);
+    if (ko < 0 || ca < 0 || pa < 0 || !(ko < ca && ca < pa)) falla(G, DD, 0, "deshacerAceptada: si DoorDash no canceló, a soporte y nada más; solo después de cancelar allí, «cancelled» y el panel");
+    for (const fn of ["aceptada", "sincronizarDrive"]) if (!/deshacerAceptada\(/.test(cuerpoFn(dd, fn))) falla(G, DD, 0, `${fn}: lo que la base no deja anotar se deshace por deshacerAceptada`);
     const s = sinComent(ST), pu = cuerpoFn(s, "puede");
     if (!/if \(!s\.puede\("tx", "aprobar"\)\) return no\(/.test(pu)) falla(G, ST, 0, "la puerta exige el permiso de dinero (tx:aprobar)");
     if (!/if \(s\.ciudadesRol\.length && !s\.ciudadesRol\.includes\(c\.ciudad\)\) return no\(/.test(pu) || !/select city_id as ciudad from drive_deliveries where id = \$1::bigint/.test(pu)) falla(G, ST, 0, "la puerta exige que la ciudad de la entrega sea de su rol");

@@ -276,6 +276,22 @@ async function main() {
       && (await q1(`select count(*)::int as n from drive_ledger where delivery_id = $1::bigint`, [d9.id])).n === 0,
       `la lectura no la deja a medias: se cancela en DoorDash, queda cancelada (drive_propina), nada en el libro y el pedido al panel (${JSON.stringify(r9)})`);
 
+    console.log('8 · Lo mismo, pero DoorDash ya asignó un Dasher y no deja cancelar (409): ni «cancelada» aquí ni al panel (sería doble entrega)');
+    const B10 = await negocio('rs'); await regla(B10.id, adm);
+    const P10 = await pedido(B10, u);
+    const d10 = await q1(`insert into drive_deliveries (operation_id, status, dispatch_reason) values ($1::bigint, 'requesting', 'a_mano') returning id::text, external_delivery_id as ext`, [P10.op]);
+    const q10 = await DP.cotizarDrive({ idEntrega: d10.ext, numeroPedido: P10.num, negocio: { nombre: 'Prueba', telefono: '+15705550142', direccion: { ...dir9, calle: '12 N Wyoming St' }, instrucciones: null },
+      cliente: { nombre: 'María', telefono: '+15705550143', direccion: dir9, instrucciones: null }, articulos: 1, subtotalCentavos: SUB, propinaCentavos: TIP, sinContacto: false, siNoSeEntrega: 'dispose', recogerEn: null });
+    const a10 = q10.ok ? await DP.aceptarDrive(d10.ext, { propinaCentavos: TIP + 100 }) : q10;
+    SIM.avanzarDd(d10.ext, 'enroute_to_pickup');
+    const s10 = await DD.sincronizarDrive(d10.id, 'api');
+    const r10 = await q1(`select status, support_at is not null as soporte, support_reason from drive_deliveries where id = $1::bigint`, [d10.id]);
+    ok(a10.ok && s10 !== 'cancelled' && r10.status === 'requesting' && r10.soporte && /^drive_propina:cancel_not_allowed/.test(r10.support_reason ?? '') && SIM.entregasDd.get(d10.ext)?.estado === 'enroute_to_pickup' && !nadie(P10.num)
+      && (await q1(`select details ? 'rep_nadie' as x from operations where id = $1::bigint`, [P10.op])).x === false,
+      `409 al cancelar: la entrega sigue viva aquí (requesting), en SOPORTE, y el pedido NO va al panel (${JSON.stringify(r10)})`);
+    const of10 = await OF.ofrecer(B10.id, P10.num, null, null);
+    ok(!of10.ok && /DoorDash/.test(of10.msg.es), 'y el equipo no la puede tomar mientras DoorDash la tiene');
+
     console.log(`   · ${checks} comprobaciones en ${Math.round((Date.now() - t0) / 1000)} s`);
   } finally {
     await q(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'reparto.drive'`, [flag0?.enabled ?? false, flag0?.scope ?? 'all', flag0?.cities ?? []]).catch((e) => console.log('  ✗ no pude dejar reparto.drive como estaba: ' + e.message));

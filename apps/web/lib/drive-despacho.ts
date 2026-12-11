@@ -128,6 +128,7 @@ const NO: Record<string, Bi> = {
   sin_proveedor: { es: "DoorDash no contestó. El pedido sigue en tu panel.", en: "DoorDash did not answer. The order stays on your dashboard." },
   datos: { es: "Faltan datos del pedido para DoorDash (teléfono o dirección).", en: "The order is missing data for DoorDash (phone or address)." },
   intentos: { es: "DoorDash ya lo intentó dos veces con este pedido.", en: "DoorDash already tried twice with this order." },
+  soporte: { es: "DoorDash ya la tiene y no deja cancelarla: pasó a soporte.", en: "DoorDash already has it and won't let it be cancelled: it went to support." },
 };
 const falla = (motivo: string, panel: boolean): Mandado => ({ ok: false, motivo, msg: NO[motivo] ?? NO.sin_proveedor!, panel });
 
@@ -200,14 +201,26 @@ async function aceptada(entrega: string, opId: string, e: EntregaDrive): Promise
   } catch (x) {
     const h = (x as { hint?: string })?.hint;
     if (!h?.startsWith("drive_")) throw x;
-    await cancelarDrive(e.idEntrega).catch(() => undefined);
-    await db().query(`update drive_deliveries set status = 'cancelled', cancelled_by = 'tolatino', cancel_reason = left($2, 60) where id = $1::bigint and status in ('requesting', 'quote')`, [entrega, h]);
-    await alPanel(opId);
+    if (!(await deshacerAceptada(entrega, opId, e.idEntrega, h))) return falla("soporte", false);
     return falla(h === "drive_tope" ? "tope" : "sin_proveedor", true);
   }
   await db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'drive_sent', 'system', $2::jsonb)`,
     [opId, JSON.stringify({ es: "Lo lleva DoorDash", en: "DoorDash is delivering it" })]).catch(() => undefined);
   return { ok: true, entrega, estado: "created", ya: false };
+}
+
+/* DoorDash la aceptó y aquí la base no la deja anotar: se cancela allí. SOLO si DoorDash la canceló de verdad, la fila queda «cancelled» y el pedido
+   vuelve al panel; si no (409: ya hay Dasher; red o 5xx), DoorDash la sigue teniendo viva: la fila NO se cancela ni el pedido va al panel (sería una
+   doble entrega): queda en SOPORTE y el barrido la vuelve a leer (y a intentar cancelar). */
+async function deshacerAceptada(entrega: string, opId: string, ext: string, motivo: string): Promise<boolean> {
+  const r = await cancelarDrive(ext).catch(() => ({ ok: false as const, estado: 0, codigo: "red", motivo: null }));
+  if (!r.ok) {
+    await db().query(`update drive_deliveries set support_at = coalesce(support_at, now()), support_reason = left($2, 60), synced_at = now() where id = $1::bigint`, [entrega, `${motivo}:${r.estado === 409 ? "cancel_not_allowed" : r.codigo}`]);
+    return false;
+  }
+  await db().query(`update drive_deliveries set status = 'cancelled', cancelled_by = 'tolatino', cancel_reason = left($2, 60), synced_at = now() where id = $1::bigint and status in ('requesting', 'quote')`, [entrega, motivo]);
+  await alPanel(opId);
+  return true;
 }
 
 /* ── El negocio en DoorDash (§2.2): una vez por negocio; si falla, el barrido lo reintenta (sin él la entrega sale igual, con la dirección). ── */
@@ -270,12 +283,7 @@ export async function sincronizarDrive(entrega: string, fuente: "webhook" | "api
                      from drive_deliveries where id = $1::bigint on conflict (idem_key) do nothing`, [entrega, fuente === "sweep" ? "sweep" : "api"]);
     return d;
   });
-  if ("rechazo" in antes) {
-    await cancelarDrive(d0.ext).catch(() => undefined);
-    await db().query(`update drive_deliveries set status = 'cancelled', cancelled_by = 'tolatino', cancel_reason = left($2, 60), synced_at = now() where id = $1::bigint and status in ('requesting', 'quote')`, [entrega, antes.rechazo]);
-    await alPanel(d0.op);
-    return "cancelled";
-  }
+  if ("rechazo" in antes) return (await deshacerAceptada(entrega, d0.op, d0.ext, antes.rechazo)) ? "cancelled" : d0.status;
   const ahora = (await db().query<{ status: string; picked: boolean; cancelled_by: string | null }>(`select status, picked_up_at is not null as picked, cancelled_by from drive_deliveries where id = $1::bigint`, [entrega])).rows[0]!;
   if (ahora.status !== antes.status) await efectos(entrega, d0.op, antes.status, ahora.status, ahora.picked, ahora.cancelled_by);
   return ahora.status;
@@ -392,16 +400,17 @@ export async function respaldoDrive(negocio: string, numero: string, razon: "nad
 export async function barridoDrive(): Promise<number> {
   if (modoDrive() === "apagado") return reintentarRecobrosDrive();
   let n = 0;
-  // 1 · Atascadas pidiendo: menos de 10 min, se reintenta; más, al panel.
+  // 1 · Atascadas pidiendo: menos de 10 min, se reintenta; más, al panel. Las de SOPORTE no (DoorDash la tiene viva y no se dejó cancelar): van en 2.
   const P = (await db().query<{ id: string; op: string; viejo: boolean }>(
-    `select id::text, operation_id::text as op, created_at < now() - interval '10 minutes' as viejo from drive_deliveries where status in ('requesting', 'quote') and updated_at < now() - interval '1 minute' order by drive_deliveries.id limit 50`)).rows;
+    `select id::text, operation_id::text as op, created_at < now() - interval '10 minutes' as viejo from drive_deliveries where status in ('requesting', 'quote') and support_at is null and updated_at < now() - interval '1 minute' order by drive_deliveries.id limit 50`)).rows;
   for (const x of P) {
     if (x.viejo) { await rechazar(x.id, "sin_respuesta"); await alPanel(x.op); n++; continue; }
     await cotizarYAceptar(x.id, x.op).catch(() => undefined); n++;
   }
   // 2 · Activas sin leer en 5 min (un aviso perdido): se leen.
   const A = (await db().query<{ id: string }>(
-    `select id::text from drive_deliveries where status not in ('requesting', 'quote', 'quote_rejected', 'delivered', 'returned', 'cancelled') and coalesce(synced_at, created_at) < now() - interval '5 minutes' order by synced_at nulls first limit 50`)).rows;
+    `select id::text from drive_deliveries where (status not in ('requesting', 'quote', 'quote_rejected', 'delivered', 'returned', 'cancelled') or (status in ('requesting', 'quote') and support_at is not null))
+        and coalesce(synced_at, created_at) < now() - interval '5 minutes' order by synced_at nulls first limit 50`)).rows;
   for (const x of A) { await sincronizarDrive(x.id, "sweep").catch(() => undefined); n++; }
   // 3 · Terminadas sin cierre (el mercado: el cobro llega al entregar).
   const C = (await db().query<{ id: string }>(
