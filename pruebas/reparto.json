@@ -185,7 +185,8 @@
    "adm9w12i4",
    "altfin-insc",
    "publica",
-   "tarAK"
+   "tarAK",
+   "qa4-mandao"
   ],
   [
    "menu2a-f",
@@ -289,7 +290,8 @@
    "alt9w10",
    "din9e2",
    "qa2-fiesta-decimal",
-   "qa2-chat-y-horas"
+   "qa2-chat-y-horas",
+   "qa4-gente"
   ],
   [
    "menu2a",
@@ -748,6 +750,8 @@
   "qa2-panel-sin-red": 12,
   "qa2-pedido-dia": 2,
   "qa2-sin-red-pedido": 27,
-  "qa2-chat-y-horas": 3
+  "qa2-chat-y-horas": 3,
+  "qa4-mandao": 84,
+  "qa4-gente": 106
  }
 }
