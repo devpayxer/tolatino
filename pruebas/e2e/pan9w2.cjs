@@ -43,7 +43,15 @@ const boton = (p, t) => p.getByRole('button', { name: t }).first();
     sql(`update feature_flags set enabled = false where key = 'reparto.independientes'`);
     const dev = W >= 1000 ? { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, locale: 'es-US' } : { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'es-US' };
     br = await chromium.launch();
-    const c = await br.newContext({ ...dev, permissions: ['clipboard-read', 'clipboard-write'] }); const p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message));
+    // Los permisos de portapapeles solo existen en Chromium (WebKit: «Unknown permission: clipboard-write»). En WebKit se comprueba lo mismo por otra vía:
+    // un registro delante de navigator.clipboard.writeText guarda lo que la app mandó copiar (y lo sigue mandando al portapapeles real).
+    const esWebkit = br.browserType().name() === 'webkit';
+    const c = await br.newContext(esWebkit ? { ...dev } : { ...dev, permissions: ['clipboard-read', 'clipboard-write'] });
+    // Lo mismo con «Llamar al repartidor»: la app muestra el PIN y luego asigna location.href = «tel:…»; en Chromium eso no navega, pero el WebKit de Playwright (sin app de
+    // llamadas) recarga la página y se lleva el aviso. Un observador anota en sessionStorage (sobrevive a la recarga) todo aviso [role=status] que pase por la pantalla.
+    if (esWebkit) await c.addInitScript(() => { const vi = () => { try { const t = [...document.querySelectorAll('[role=status]')].map((e) => e.textContent).join(' | '); if (t) sessionStorage.setItem('tl_aviso', (sessionStorage.getItem('tl_aviso') || '') + ' | ' + t); } catch { /* sin storage */ } }; new MutationObserver(vi).observe(document, { childList: true, subtree: true, characterData: true }); });
+    if (esWebkit) await c.addInitScript(() => { const cb = navigator.clipboard; if (!cb) return; const w = cb.writeText.bind(cb); window.__copiado = ''; cb.writeText = (t) => { window.__copiado = String(t); return w(t).catch(() => {}); }; });
+    const p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message));
     await entrar(p, dueno);
 
     console.log('\nA. «Nadie lo tomó»: cancelar con confirmación');
@@ -79,7 +87,7 @@ const boton = (p, t) => p.getByRole('button', { name: t }).first();
     await shot(p, 'buscando-detalle');
     await boton(p, 'Compartir el seguimiento').click(); ok(await visible(p, 'Link de seguimiento copiado'), 'compartir avisa');
     await esp(600); ok(sql(`select count(*) from shipment_links where operation_id = ${Cq.s.id} and role = 'follow' and revoked_at is null`) === '1', 'en la base hay 1 link de seguimiento');
-    const copiado = await p.evaluate(() => navigator.clipboard.readText().catch(() => ''));
+    const copiado = await p.evaluate(() => (window.__copiado !== undefined ? window.__copiado : navigator.clipboard.readText().catch(() => '')));
     ok(/\/envio\/[A-Za-z0-9_-]{16,}$/.test(copiado), 'quedó copiado un link /envio/…');
     ok(await visible(p, 'ASIGNAR A MI EQUIPO'), 'ofrece asignar a alguien de su equipo');
     const otro = sql(`insert into delivery_drivers (business_id, user_id, display_name, status, accepted_at, online) values ('${NEG}', '${X.otroUsuario}', 'Nora Fija', 'active', now(), true) returning id`).split('\n')[0]; await p.reload(); await visible(p, 'ASIGNAR A MI EQUIPO');
@@ -117,7 +125,8 @@ const boton = (p, t) => p.getByRole('button', { name: t }).first();
     await p.goto(B + `/panel/${NEG}/envios?det=env:${Fq.num}`); ok(await visible(p, 'Llamar al repartidor'), 'con su repartidor en camino: «Llamar al repartidor»');
     await shot(p, 'llamar');
     await p.route('**/tel:*', (r) => r.abort()).catch(() => {});
-    await boton(p, 'Llamar al repartidor').click(); ok(await visible(p, 'PIN de esta llamada'), 'da el PIN de ese intento');
+    await boton(p, 'Llamar al repartidor').click();
+    ok(esWebkit ? await (async () => { for (let i = 0; i < 40; i++) { if (/PIN de esta llamada: \d+/.test(await p.evaluate(() => sessionStorage.getItem('tl_aviso') || '').catch(() => ''))) return true; await esp(250); } return false; })() : await visible(p, 'PIN de esta llamada'), 'da el PIN de ese intento');
     await esp(500); ok(Number(sql(`select count(*) from masked_calls where leg_id = ${Fq.t.id}`)) === 1, 'queda su intento de llamada');
     { const h = await p.content(); const tel = sql(`select u.phone from users u join delivery_drivers d on d.user_id = u.id where d.id = ${fijo}`).replace(/\D/g, '').slice(-10); ok(tel.length === 10 && !h.includes(tel) && !h.includes(`(${tel.slice(0, 3)}) ${tel.slice(3, 6)}-${tel.slice(6)}`), 'el teléfono del repartidor no está en la página'); }
     ok(!err.length, 'sin errores de página' + (err.length ? ': ' + err[0] : ''));

@@ -31,6 +31,19 @@ const contiene = (p, t, ms) => espera(async () => (t instanceof RegExp ? t.test(
 const boton = (p, t) => p.locator('button, [role=button]').filter({ hasText: t instanceof RegExp ? t : new RegExp(`^${t}$`) });
 // La fila (AdminRow) que tiene el texto y su acción: los botones del sistema de diseño son [role=button], no <button>.
 const fila = (p, t, accion) => p.locator('div').filter({ hasText: t }).filter({ has: p.locator('[role=button]').filter({ hasText: new RegExp(`^${accion}$`) }) });
+// La lista de duplicados va de 30 en 30 (open primero, luego el resto por id): en una base compartida (el CI corre decenas de pruebas antes, con pares
+// fusionados y decididos) el par de esta prueba puede caer en la página 2 (le pasó al «FUSIÓN EN LA COLA»: pasa de «POR REVISAR» al grupo de los demás).
+// Se pasa de página con «→» hasta que sale el texto, como lo haría quien administra; ninguna comprobación se afloja.
+const irAlPar = async (p, t) => {
+  await p.goto(B + '/admin/negocios?vista=dup');
+  await contiene(p, 'Negocios con nombre casi igual', 25000);
+  for (let i = 0; i < 40; i++) {
+    if ((await texto(p)).includes(t)) return true;
+    const sig = await vis(p.getByText('→', { exact: true })); if (!sig) return false;
+    const antes = await texto(p); await sig.click(); await espera(async () => (await texto(p)) !== antes, 8000);
+  }
+  return false;
+};
 const ID = crypto.randomBytes(3).toString('hex');
 const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'es-US' }, D = { viewport: { width: 1360, height: 900 }, locale: 'es-US' };
 
@@ -69,7 +82,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     const [a1, a2] = [F1.id, F2.id].sort();
     ok(sql(`select count(*) from business_dup_pairs where a_id = '${a1}' and b_id = '${a2}'`) === '1', 'la base escribió el par al crear el segundo negocio (business_dup_pairs, derivado)');
     const a = await nueva(D, ADM);
-    await a.goto(B + '/admin/negocios?vista=dup');
+    await irAlPar(a, F1.nombre);
     ok(await contiene(a, 'Posibles duplicados') && await contiene(a, F1.nombre) && await contiene(a, F2.nombre), 'la pestaña «Posibles duplicados» lista el par');
     ok(await contiene(a, 'POR REVISAR') && await contiene(a, 'Nombre casi igual'), 'por qué sale y su estado («POR REVISAR»)');
     await a.screenshot({ path: `${OUT}/n8-duplicados-d.png` });
@@ -84,7 +97,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     await clic(boton(a, 'Enviar a la cola').last());
     ok(await contiene(a, 'En la cola de Cambios sensibles'), 'queda en la cola (aviso)');
     ok(sql(`select payload->>'dup' || '|' || requested_by from sensitive_changes where type = 'mergeBiz' and target_id = '${F1.id}' and status = 'pending'`) === `${F2.id}|${AU}`, 'sensitive_changes mergeBiz: queda F1, se cierra F2, lo pidió Ana');
-    await a.goto(B + '/admin/negocios?vista=dup');
+    await irAlPar(a, F1.nombre);
     ok(await contiene(a, 'FUSIÓN EN LA COLA'), 'el par dice «FUSIÓN EN LA COLA»');
     const QF = casoDe('mergeBiz', F1.id);
     await a.goto(B + `/admin/colas?cola=cambio&caso=${QF}`);
@@ -108,7 +121,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
 
     // ── 3 · No es duplicado ──
     console.log('3 · No es duplicado');
-    await a.goto(B + '/admin/negocios?vista=dup');
+    await irAlPar(a, N2.nombre);
     const fN = fila(a, N2.nombre, 'No es duplicado').filter({ hasText: N1.nombre }).last();
     await clic(fN.getByText('No es duplicado', { exact: true }));
     await clic(a.getByText('Son negocios distintos', { exact: true }));

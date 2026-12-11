@@ -252,10 +252,13 @@ const OUT = S + '/cap/';
     const totalEsc = Number(sql(`select count(*) from ticket_scans_ef where event_date_id = ${F}`));
     ok(totalEsc > 50, `6 · hay ${totalEsc} escaneos (más de una página)`);
     await pd.goto(URL_(EV, F, 'historial'));
-    ok(await contiene(pd, 'Página 1', 25000), '6 · «Historial» en escritorio: tabla densa con página 1');
+    ok(await contiene(pd, 'Página 1', 25000), '6 · «Historial» en escritorio: filas con página 1 y ← → (no la tabla de 7 columnas, que no cabe en el panel de detalle)');
     const contar = async (p) => ((await texto(p)).match(/Z\d\d T\./g) || []).length;
     const p1 = await contar(pd);
     ok(p1 >= 44 && p1 <= 50, `6 · la primera página trae hasta 50 escaneos (${p1} con nombre de prueba; el resto son el QR falso, el repetido y los nombres sin patrón)`);
+    // Que el nombre se VEA (no solo que esté en el texto: un celda de ancho 0 con overflow oculto sigue en el DOM, y WebKit no la cuenta en innerText): la caja del primer nombre y de su fila.
+    const cajaN = await pd.getByText(/^Z\d\d T\.$/).first().boundingBox();
+    ok(!!cajaN && cajaN.width > 40 && cajaN.height > 8, `6 · el nombre se ve en la fila (caja de ${Math.round(cajaN?.width ?? 0)} × ${Math.round(cajaN?.height ?? 0)} px, no una columna caída a 0)`);
     const filas1 = (await texto(pd)).match(/Z\d\d T\./g)?.join(',') ?? '';
     await clic(pd.locator('xpath=//*[normalize-space()="→"]'));
     ok(await contiene(pd, 'Página 2'), '6 · «→»: la página 2 (por cursor)');

@@ -18,7 +18,7 @@ import { evtIncidenciaCerrar } from "./acciones-puerta";
 import type { Ctx } from "./Panel";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const A = UI as unknown as Record<"DenseTable", ComponentType<any>>;
+const A = UI as unknown as Record<"Pager", ComponentType<any>>;
 type Bi = { es: string; en: string };
 export const TABS: [TabPuerta, string, string][] = [["reglas", "Porteros y reglas", "Staff and rules"], ["vivo", "En vivo", "Live"], ["historial", "Historial", "History"], ["mesas", "Mesas", "Tables"], ["cierre", "Cierre", "Close-out"]];
 const ESTADO: Record<string, Bi> = { nueva: { es: "Nueva", en: "New" }, en_revision: { es: "En revisión", en: "In review" }, esperando_negocio: { es: "Esperando al negocio", en: "Waiting for you" }, resuelta: { es: "Resuelta", en: "Resolved" } };
@@ -233,19 +233,18 @@ export function historialBloques(c: Ctx, e: EvtPanel, P: PuertaPanelX): Bloque[]
   const buscando = h.q.trim().length >= 2;
   if (!filas.length) out.push({ type: "empty", icon: "clock", t: h.carga ? E2("Cargando…", "Loading…") : buscando ? E2("Nadie con eso en esta fecha", "Nobody matches on this date") : E2("Todavía no hay escaneos", "No scans yet"),
     s: buscando ? E2("Busca por nombre, los últimos 4 del código o el portero, en todos los escaneos de la fecha.", "Search by name, the last 4 of the code or the door staff, across every scan of the date.") : E2("Cada escaneo de tus porteros sale aquí, del más nuevo al más viejo.", "Every scan from your door staff shows here, newest first.") });
-  else if (c.desk) out.push({ type: "pieza", el: <A.DenseTable columns="92px minmax(0,1.3fr) minmax(0,1.5fr) 150px 110px minmax(0,1.1fr) minmax(0,1.5fr)"
-    head={[E2("HORA", "TIME"), E2("PERSONA", "PERSON"), E2("BOLETO", "TICKET"), E2("RESULTADO", "RESULT"), E2("PUERTA", "DOOR"), E2("PORTERO", "DOOR STAFF"), E2("CÓMO", "HOW")].map((label) => ({ label }))}
-    rows={filas.map((x) => ({ key: x.id, cells: [{ text: x.hora }, { text: x.nombre, bold: true }, { text: [x.tipo, x.c4 ? `····${x.c4}` : ""].filter(Boolean).join(" · ") }, { tag: ETIQ(c, x), tone: TONO(x) }, { text: x.puerta }, { text: x.portero }, { text: COMO(c, x) }] }))}
-    page={{ label: `${pagina}${h.carga ? "…" : ""}`, hasPrev: h.pila.length > 0 && !h.carga, hasNext: !!h.siguiente && !h.carga,
-      onPrev: () => { const p = h.pila.slice(0, -1), antes = h.pila.at(-1) ?? null; void cargarHist(c, e, P, h, { antes, pila: p }); },
-      onNext: () => void cargarHist(c, e, P, h, { antes: h.siguiente, pila: [...h.pila, h.actual] }) }} /> });
   else {
+    // 11 dic (DISP) · Siempre filas, nunca la tabla de 7 columnas: el historial vive en el panel de detalle (420 px a partir de 1200, 560 en la ventana de 1024), donde las
+    // columnas «fr» de la tabla se caían a 0 y NOMBRE, BOLETO, PORTERO y CÓMO desaparecían (o quedaban en «Z…»). En escritorio, ← → por página (el Pager del sistema); en teléfono, «Ver más».
     out.push({ type: "rows", k: K ? E2(`${K.todos} ESCANEOS · DEL MÁS NUEVO`, `${K.todos} SCANS · NEWEST FIRST`) : E2("ESCANEOS · DEL MÁS NUEVO", "SCANS · NEWEST FIRST"), items: filas.map((x): Fila => {
       const tono = TONO(x), tone = tono;
       return { key: x.id, icon: tono === "danger" ? "warning" : tono === "neutral" ? "right" : "check", ibg: tono === "danger" ? "rgba(192,57,43,.1)" : tono === "signal" ? "rgba(0,229,196,.18)" : undefined, ifg: tono === "danger" ? "var(--tl-danger)" : tono === "signal" ? "var(--tl-open-text)" : undefined,
         t: x.nombre, s: `${[x.tipo, x.c4 ? `····${x.c4}` : ""].filter(Boolean).join(" · ")} · ${E2("Puerta", "Door")} ${x.puerta} · ${x.portero} · ${COMO(c, x)}`, m: x.hora, tag: ETIQ(c, x), tone, compact: true, chev: false };
     }) });
-    if (h.siguiente) out.push({ type: "acts", items: [{ l: h.carga ? E2("Cargando…", "Loading…") : E2("Ver más", "See more"), v: "secondary", off: h.carga, onClick: () => void cargarHist(c, e, P, h, { antes: h.siguiente, pila: [...h.pila, h.actual], juntar: true }) }] });
+    if (c.desk) out.push({ type: "pieza", el: <A.Pager label={`${pagina}${h.carga ? "…" : ""}`} hasPrev={h.pila.length > 0 && !h.carga} hasNext={!!h.siguiente && !h.carga}
+      onPrev={() => { const p = h.pila.slice(0, -1), antes = h.pila.at(-1) ?? null; void cargarHist(c, e, P, h, { antes, pila: p }); }}
+      onNext={() => void cargarHist(c, e, P, h, { antes: h.siguiente, pila: [...h.pila, h.actual] })} /> });
+    else if (h.siguiente) out.push({ type: "acts", items: [{ l: h.carga ? E2("Cargando…", "Loading…") : E2("Ver más", "See more"), v: "secondary", off: h.carga, onClick: () => void cargarHist(c, e, P, h, { antes: h.siguiente, pila: [...h.pila, h.actual], juntar: true }) }] });
   }
   out.push({ type: "note", tone: "ink", icon: "lock", t: E2("El historial no se edita ni se borra: cada escaneo queda como pasó, con su puerta, su portero y su hora.", "The history cannot be edited or deleted: every scan stays as it happened, with its door, its staff and its time.") });
   return out;

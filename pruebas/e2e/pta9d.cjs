@@ -287,7 +287,12 @@ const SECRETO = `SECRETO-INTERNO-${RUN}`, MENSAJE = `¿Tienen video de la fila? 
     await pe.goto(B + `/admin/eventos/puerta/auditoria?fecha=${F}`);
     ok(await contiene(pe, 'Door audit', 20000) && await contiene(pe, 'DOOR SESSIONS') && await contiene(pe, 'EXPORT · CSV') && await contiene(pe, 'WHAT THE BUSINESS DID AT THE DOOR') && await contiene(pe, 'Changed the capacity'), '4 · en inglés (cookie tl_lang=en): la auditoría sale en inglés');
     await pe.goto(B + `/admin/eventos/puerta/incidencias?id=${B1}`);
-    ok(await contiene(pe, 'Door incidents', 20000) && await contiene(pe, 'INTERNAL NOTE · TEAM ONLY') && await contiene(pe, 'Resolve with a reason') && await contiene(pe, 'OPEN'), '4 · y la cola con su detalle también');
+    // La cola y el detalle van lado a lado desde 1200 px; por debajo (1024, el iPad en horizontal: 1194) el detalle ocupa la pantalla y la cola está una pantalla atrás
+    // (con su «←»): es el diseño (PuertaIncidencias: lado = w >= 1200). Se comprueban las MISMAS cuatro cosas, cada una donde de verdad se ve.
+    const anchoE = await pe.evaluate(() => window.innerWidth);
+    ok(await contiene(pe, 'INTERNAL NOTE · TEAM ONLY', 20000) && await contiene(pe, 'Resolve with a reason'), '4 · el detalle de la incidencia, en inglés');
+    if (anchoE >= 1200) ok(await contiene(pe, 'Door incidents') && await contiene(pe, 'OPEN'), '4 · y la cola con su detalle también (lado a lado)');
+    else { await pe.goto(B + '/admin/eventos/puerta/incidencias'); ok(await contiene(pe, 'Door incidents', 20000) && await contiene(pe, 'OPEN'), `4 · y la cola, una pantalla atrás (a ${anchoE} px el detalle ocupa la pantalla)`); }
 
     // ── 5 · Exportar ──
     const antes = exportes(), nAudit = Number(sql(`select count(*) from audit_entries where action = 'puerta.exportar' and target_id = '${F}'`));
