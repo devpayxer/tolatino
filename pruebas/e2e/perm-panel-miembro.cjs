@@ -13,7 +13,7 @@
 //  4c · Un negocio que NO vende (solo servicios, sin pedidos, citas, reservaciones ni cotizaciones): quien tiene solo Hoy y pedidos ({ord}) y
 //      escribe /hoy o /clientes a mano va a su primera sección (Más), como la barra, que no enseña Hoy ni Clientes.
 //  5 · El dueño, sin cambios: aterriza en Tu página, con sus cifras, Tu página / Horario / Fotos / Hoy / Clientes en la barra.
-// Precondiciones propias: los dos miembros son teléfonos 555 libres de esta corrida (cuentas is_test); la cifra de vistas que se agrega a Sabor
+// Precondiciones propias: el pedido es suyo (sembrado y cancelado al final); los miembros son teléfonos 555 libres de esta corrida (cuentas is_test); la cifra de vistas que se agrega a Sabor
 // Dominicano (ayer) y los miembros se devuelven en finally. El dueño es el de siempre (+1 570 555 0133).
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
@@ -45,8 +45,16 @@ const sinAcceso = async (p, ruta) => { await p.goto(B + ruta); await p.waitForLo
   const U5 = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ('+1${T5}', now(), 'Nora', 'NoVende${ID}', 'hzl', 'es', true) returning id`);
   const NV = 'perm-no-vende-' + ID, PNV = '/panel/' + NV; // un negocio propio de esta corrida, oculto (no sale en listas), que no vende
   const CODIGO = 'QZ' + ID, EFECTIVO = 4321; // un código de invitación y un efectivo del día que no salen por casualidad en el HTML
-  const PED = sql(`select number from operations where business_id = '${BIZ}' and kind = 'order' and driver_id is null and cash_collected_cents is null order by id desc limit 1`);
-  const PED_ID = sql(`select id from operations where business_id = '${BIZ}' and number = '${PED}'`);
+  // Precondición propia (CI 48742983118, parte 11/12): antes tomaba «el último pedido sin repartidor» de Sabor Dominicano, y pat002 (antes en la misma
+  // parte) deja uno con número «PAT…», que ?det=ped: no acepta (solo números): el detalle no abría y el despacho no salía. Ahora siembra el suyo: un
+  // pedido a domicilio, aceptado y listo, de una persona nueva de esta corrida (se cancela en finally).
+  const TP = telefonoLibre('5705552'), KP = require('crypto').randomUUID();
+  const UP = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ('+1${TP}', now(), 'Clara', 'Cliente${ID}', 'hzl', 'es', true) returning id`);
+  const PED = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, pay_mode, subtotal_cents, tax_cents, total_cents, sent_at, ready_at, client_key, is_test)
+    values (nextval('operations_order_seq')::text, 'order', 'hzl', '${BIZ}', '${UP}', 'confirmed', 'ready', 'delivery', 'local', 650, 39, 689, now() - interval '20 minutes', now(), '${KP}', true) returning number`);
+  sql(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct) select o.id, x.id, x.name, 1, x.price_cents, x.price_cents, 6 from operations o, items x where o.client_key = '${KP}' and x.business_id = '${BIZ}' and x.removed_at is null order by x.id limit 1`);
+  const PED_ID = sql(`select id from operations where client_key = '${KP}'`);
+  if (!/^\d{1,12}$/.test(PED)) throw new Error(`precondición: el pedido sembrado tiene un número que ?det=ped: no abre (${PED})`);
   const REP_ACT = sql(`select id from delivery_drivers where business_id = '${BIZ}' and status = 'active' order by id limit 1`);
   const REP_TEL = sql(`select phone from delivery_drivers where id = ${REP_ACT}`).replace(/^\+1/, '');
   let REP_INV = '';
@@ -213,7 +221,7 @@ const sinAcceso = async (p, ruta) => { await p.goto(B + ruta); await p.waitForLo
     sql(`update business_members set status = 'removed', removed_reason = 'owner', removed_at = now(), panel_access = '{}' where business_id = '${NV}'`);
     sql(`update businesses set status = 'closed' where id = '${NV}'`);
     if (REP_INV) sql(`update delivery_drivers set status = 'removed', removed_at = now(), removed_reason = 'prueba', invite_code = null where id = ${REP_INV}`);
-    if (PED_ID) sql(`update operations set driver_id = null, cash_collected_cents = null, cash_collected_at = null where id = ${PED_ID}`);
+    if (PED_ID) sql(`update operations set driver_id = null, cash_collected_cents = null, cash_collected_at = null, status = 'cancelled', cancelled_at = now(), updated_at = now() where id = ${PED_ID}`);
     if (antes) { const [an, au] = antes.split(','); sql(`update business_views_daily set n = ${an}, unicos = ${au} where business_id = '${BIZ}' and day = '${ayer}'`); }
     else sql(`update business_views_daily set n = greatest(n - ${EXTRA}, 0), unicos = greatest(unicos - ${EXTRA}, 0) where business_id = '${BIZ}' and day = '${ayer}'`);
   }
