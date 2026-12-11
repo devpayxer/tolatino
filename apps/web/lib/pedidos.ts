@@ -61,7 +61,7 @@ export const enCurso = (s: Est) => s === "ok" || s === "ready" || s === "out";
 export type Fila = { numero: string; who: string; modo: string; count: number; amt: number; st: Est; s: Bi; programado: string | null; responde: string | null };
 type FilaDb = {
   number: string; first_name: string | null; last_name: string | null; mode: string | null; n: number; total_cents: number; status: string; stage: string | null;
-  sent: string; mins: number; listo: string | null; programado: string | null; responde: string | null; hecho: string | null; cancelado: string | null; cancelled_by: string | null;
+  sent: string; mins: number; listo: string | null; programado: string | null; responde: string | null; hecho: string | null; dias_hecho: number | null; cancelado: string | null; cancelled_by: string | null;
 };
 const estado = (x: { status: string; stage: string | null }): Est =>
   x.status === "pending" ? "pend" : x.status === "confirmed" ? (x.stage === "ready" ? "ready" : x.stage === "on_the_way" ? "out" : "ok") : x.status === "done" ? "done"
@@ -77,7 +77,11 @@ function sub(x: FilaDb, st: Est): Bi {
       return x.mode === "delivery" ? { es: `En cocina · sale ${hora(hm2m(x.listo))}`, en: `Cooking · leaves ${hora(hm2m(x.listo))}` } : { es: `En cocina · listo ${hora(hm2m(x.listo))}`, en: `Cooking · ready ${hora(hm2m(x.listo))}` };
     case "out": return { es: `En camino · ${art.es}`, en: `On the way · ${art.en}` };
     case "ready": return { es: `Listo para recoger · ${art.es}`, en: `Ready for pickup · ${art.en}` };
-    case "done": return { es: `Entregado ${x.hecho ? hora(hm2m(x.hecho)) : ""}`.trim(), en: `Delivered ${x.hecho ? hora(hm2m(x.hecho)) : ""}`.trim() };
+    case "done": { // QA2 · un pedido de otro día decía solo la hora («Entregado 8:19 PM»): parecía de hoy (y a veces del futuro). Con el día cuando no es de hoy.
+      const h = x.hecho ? hora(hm2m(x.hecho)) : "", d = x.dias_hecho ?? 0;
+      const es = d <= 0 ? h : d === 1 ? `ayer ${h}` : `hace ${d} días · ${h}`, en = d <= 0 ? h : d === 1 ? `yesterday ${h}` : `${d} days ago · ${h}`;
+      return { es: `Entregado ${es}`.trim(), en: `Delivered ${en}`.trim() };
+    }
     case "no": return { es: `No se pudo · ${art.es}`, en: `Declined · ${art.en}` };
     case "exp": return { es: `Nadie contestó a tiempo · ${art.es}`, en: `No reply in time · ${art.en}` };
     default: return { es: `${x.cancelled_by === "user" ? "Lo canceló el cliente" : "Cancelado"}${x.cancelado ? ` a las ${hora(hm2m(x.cancelado))}` : ""}`, en: `${x.cancelled_by === "user" ? "Cancelled by the client" : "Cancelled"}${x.cancelado ? ` at ${hora(hm2m(x.cancelado))}` : ""}` };
@@ -87,6 +91,7 @@ const COLS = `o.number, u.first_name, u.last_name, o.mode, (select coalesce(sum(
   to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as sent, greatest(0, floor(extract(epoch from now() - o.sent_at) / 60))::int as mins,
   to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as listo, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as programado,
   to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde, to_char(o.done_at at time zone c.timezone, 'HH24:MI') as hecho,
+  ((now() at time zone c.timezone)::date - (o.done_at at time zone c.timezone)::date)::int as dias_hecho,
   to_char(o.cancelled_at at time zone c.timezone, 'HH24:MI') as cancelado, o.cancelled_by`;
 const fila = (x: FilaDb): Fila => {
   const st = estado(x);

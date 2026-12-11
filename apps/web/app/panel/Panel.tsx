@@ -16,6 +16,7 @@ import { aBase, fmtHora, type DiaPanel } from "@/lib/panel-reglas";
 import { PRECIO_PRO, dinero } from "@/lib/plan";
 import { subirFoto } from "@/lib/subir-foto";
 import { estado } from "@/lib/tarjeta";
+import { sinRed } from "@/lib/nativo/senal";
 import { aboutGuardar, avisoNegocio, cerrarPorHoy, especialAgregar, especialQuitar, feriadoMarcar, fotoQuitar, fotosAgregar, fotosOrden, horarioGuardar, licenciaAgregar, licenciaNumero, licenciaQuitar, logoPoner, noHago, selloCancelar, selloPedir, videoQuitar, type Res } from "./acciones";
 import { LIC_LEGAL, NO_HAGO } from "@/lib/no-hago";
 import { equipoBloques, equipoDetalle } from "./Equipo";
@@ -179,6 +180,8 @@ function PanelBase({ cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, 
   // 21 nov · Devuelve si se guardó (true) o no (false), para el paso que guarda en el servidor en cada toque (pasoSrv en packages/ui): manda el
   // siguiente toque cuando este terminó y vuelve al valor del servidor si dijo que no. Quien no lo espera lo ignora, como antes.
   const run = useCallback((f: () => Promise<Res>, ok?: string | ((r: any) => string | undefined), after?: (r: any) => void): Promise<boolean> => new Promise<boolean>((fin) => {
+    // QA2 · Sin red, una acción del servidor hacía que Next recargara la página entera (se pierde lo escrito y queda en blanco): se avisa antes de llamarla.
+    if (sinRed()) { toast(dosIdiomas(lang === "es", "Sin conexión. No se guardó nada: lo que escribiste sigue aquí.", "No connection. Nothing was saved: what you typed is still here.")); fin(false); return; }
     start(async () => {
       let bien = false;
       try {
