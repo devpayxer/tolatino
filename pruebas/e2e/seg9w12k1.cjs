@@ -50,7 +50,8 @@ const t0 = Date.now();
     await config(suelta, 'envio_compartir_dia', 10);
     let disp = null; H = new Map();   // sin IP: aquí se prueba el tope por link (el de la conexión, en seg9w12j3)
     const TOP = cargar('apps/web/lib/topes.ts', { './db': B, './cifrado': CIF });
-    const LK = cargar('apps/web/app/envio/[token]/acciones.ts', { '@/lib/cuenta': { dispositivo: async () => disp }, '@/lib/llamada': {}, '@/lib/mandao-vista': { ventanaISO: () => null },
+    const LK = cargar('apps/web/app/envio/[token]/acciones.ts', { '@/lib/reparto-etapa': cargar('apps/web/lib/reparto-etapa.ts', { './db': B }),   // 9dd-5 · la etapa la dice la base (la semilla de pruebas: 2)
+      '@/lib/cuenta': { dispositivo: async () => disp }, '@/lib/llamada': {}, '@/lib/mandao-vista': { ventanaISO: () => null },
       '@/lib/topes': TOP, 'next/headers': { headers: async () => new Map([['user-agent', 'Mozilla/5.0 (iPhone)']]) }, '@/lib/reparto-envios': E, '@/lib/link-ip': LIP });
     // Un Envío del negocio en que la dirección la pone la otra persona: «Confirmar» sin dirección no actúa (actuarLink dice que falta) y el link sigue vivo.
     const c = await nuevo(negocio, { tipo: 'collect', paga: 'counterpart', direccionLaPone: 'counterpart', otra: { nombre: 'Luis Pérez', telefono: '570 555 0142' }, cobroCents: 1800, cobroRotulo: 'Arreglo' });

@@ -34,7 +34,8 @@ async function parteA() {
     let ip = null, disp = null;
     const LIP = cargar('apps/web/lib/link-ip.ts', { './db': B, './cifrado': CIF, 'next/headers': { headers: async () => new Map([['x-real-ip', ip]]) } });   // 9w-12k1: la IP sale solo de X-Real-IP
     const TOP = cargar('apps/web/lib/topes.ts', { './db': B, './cifrado': CIF });
-    const LK = cargar('apps/web/app/envio/[token]/acciones.ts', { '@/lib/cuenta': { dispositivo: async () => disp },
+    const LK = cargar('apps/web/app/envio/[token]/acciones.ts', { '@/lib/reparto-etapa': cargar('apps/web/lib/reparto-etapa.ts', { './db': B }),   // 9dd-5 · la etapa la dice la base (la semilla de pruebas: 2)
+      '@/lib/cuenta': { dispositivo: async () => disp },
       '@/lib/llamada': { pedirLlamadaDesdeLink: async () => ({ ok: true, numero: '+15705550100' }) }, '@/lib/mandao-vista': { ventanaISO: () => null },
       '@/lib/topes': TOP, 'next/headers': { headers: async () => new Map([['user-agent', 'Mozilla/5.0 (iPhone)']]) }, '@/lib/reparto-envios': E, '@/lib/link-ip': LIP });
     const huellaDe = async (x) => { ip = x; return LIP.conexionLink(); };

@@ -72,7 +72,8 @@ async function parteA() {
     console.log('\n3. «Confirmar» cuenta el tope solo con un link vivo y suyo');
     let disp = null;
     const TOP = cargar('apps/web/lib/topes.ts', { './db': B, './cifrado': CIF });
-    const LK = cargar('apps/web/app/envio/[token]/acciones.ts', { '@/lib/cuenta': { dispositivo: async () => disp }, '@/lib/llamada': {}, '@/lib/mandao-vista': { ventanaISO: () => null },
+    const LK = cargar('apps/web/app/envio/[token]/acciones.ts', { '@/lib/reparto-etapa': cargar('apps/web/lib/reparto-etapa.ts', { './db': B }),   // 9dd-5 · la etapa la dice la base (la semilla de pruebas: 2)
+      '@/lib/cuenta': { dispositivo: async () => disp }, '@/lib/llamada': {}, '@/lib/mandao-vista': { ventanaISO: () => null },
       '@/lib/topes': TOP, 'next/headers': { headers: async () => new Map([['user-agent', 'Mozilla/5.0 (iPhone)']]) }, '@/lib/reparto-envios': E,
       // 9w-12j3 · El tope por conexión (lib/link-ip.ts, el real): sin IP, como sin nginx delante (aquí se prueba el tope por link; el de la conexión, en seg9w12j3).
       '@/lib/link-ip': cargar('apps/web/lib/link-ip.ts', { './db': B, './cifrado': CIF, 'next/headers': { headers: async () => new Map() } }) });

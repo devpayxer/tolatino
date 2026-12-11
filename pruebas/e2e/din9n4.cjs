@@ -327,7 +327,8 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       await m.reload(); await m.getByText(/THEY ASK YOUR OK FOR/).first().waitFor();
       ok(sql(`select count(*) from notifications where tpl = 'merc_rec10' and ref_id = '${N}'`) === '1', 'el recordatorio sale una sola vez');
       // «Looks good, charge»: la hoja del banco → se retiene lo que falta → se cobra lo real una vez.
-      const real = Number(sql(`select coalesce(sum(final_cents + round(final_cents * tax_pct / 100)), 0)::int + coalesce((select delivery_cents from operations where id = ${O}), 0) from operation_lines where operation_id = ${O}`));
+      const real = Number(sql(`select coalesce(sum(final_cents + round(final_cents * tax_pct / 100)), 0)::int + coalesce((select delivery_cents + service_fee_cents + small_order_fee_cents from operations where id = ${O}), 0) from operation_lines where operation_id = ${O}`));
+      // BO (11 dic) · Lo real del mercado lleva el cargo de servicio y el de pedido pequeño congelados al pedir (mercado.ts › totales: hay algo vendido).
       await clic(m.locator('[data-screen-label="Pedido del mercado · OK por más"]').getByRole('button', { name: /^Looks good, charge/ }));
       await hoja(m).first().waitFor({ timeout: 20000 });
       ok(usd.sinMas(`3-D SECURE · ${usd(mas)}`).test(await texto(m)), `la hoja del banco por lo que falta (${usd(mas)})`);

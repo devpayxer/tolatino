@@ -289,6 +289,9 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     const opsLibres = async (k) => (await qs(`select o.id::text, o.number as num, o.business_id as biz, o.city_id as city, o.user_id::text as uid from operations o
         where o.user_id is not null and o.business_id is not null and not exists (select 1 from help_requests h where h.operation_id = o.id) and not exists (select 1 from rentals r where r.operation_id = o.id)
           and not exists (select 1 from delivery_offers f where f.operation_id = o.id and f.status = 'open')
+          -- 11 dic (l3fix) · Ni uno con disputa abierta (purgarFotosEntrega guarda su foto como evidencia: la de 29 no salía si otra prueba de la misma
+          -- base dejó una disputa en ese pedido, p. ej. din9t10 con «needs_response»).
+          and not exists (select 1 from disputes d where d.operation_id = o.id and d.status not in ('won', 'lost', 'closed', 'accepted'))
         order by o.id desc offset 5 limit $1`, [k]));
     const foto = async (o) => { const id = randomUUID(); await replica(() => c.query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private, rev_sin_c2, created_at)
         values ($1::uuid, $2, $3, $4, $5::uuid, $6, $7, $8, $9)`, [id, o.kind, o.owner, (o.url ?? '').replace('ID', id), o.by, o.status ?? 'visible', o.privada ?? true, o.sinC2 ?? false, o.at ?? '2000-01-01'])); return id; };
