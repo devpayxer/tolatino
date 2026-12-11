@@ -50,6 +50,7 @@ Nunca te avisamos de lo tuyo, y nunca de alguien con quien hay un bloqueo (en cu
 |---|---|
 | Escribes un teléfono, correo, número de seguro social, tarjeta o dirección exacta | No se publica; el motivo sale al momento (las mismas reglas que al publicar). |
 | Lo escondes: números de ancho completo (５７０…), de otro alfabeto (٥٧٠…), en círculo o de teclado (5️⃣), con espacios invisibles entre los números, con «·», «/», «_» o «—» en medio, o «＠» en vez de «@» | Lo mismo: se lee como lo leería una persona y no se publica. La base también lo rechaza. |
+| Abres por su enlace una publicación de **otra ciudad** (ni la de tu perfil ni la que estás viendo) | La lees entera, con sus comentarios y votos, y la puedes compartir. No sale la caja de comentar, ni «Responder», ni los votos para tocar; abajo dice «Solo comentas y votas en la Comunidad de tu ciudad. Esta publicación es de otra ciudad: la puedes leer y compartir.» Si la llamada llega igual, el servidor contesta lo mismo con el nombre de la ciudad y no guarda nada. |
 | Recomiendas tu propio negocio (o donde trabajas) | «No puedes recomendar tu propio negocio. Tu negocio publica en sus Novedades.» |
 | Los comentarios están cerrados | «Los comentarios de esta publicación están cerrados.» Lo que ya estaba se queda. |
 | Votas lo tuyo | «Lo tuyo lo votan los demás.» |
@@ -76,6 +77,8 @@ Nunca te avisamos de lo tuyo, y nunca de alguien con quien hay un bloqueo (en cu
 **¿Los puntos?** Los votos y «Me sirvió» cuentan para el orden y dan puntos (ver `comunidad-puntos-rangos-y-tabla.md`).
 
 **¿Puedo cambiar mi voto de la encuesta?** No: un voto por persona y no se cambia.
+
+**¿Dónde puedo comentar y votar?** En la Comunidad de la ciudad de tu perfil y en la que estás viendo (ahí sales como «Invitado · de {tu ciudad}»). Una publicación de otra ciudad que te llega por un enlace se lee y se comparte, pero no se comenta ni se vota: así cada ciudad la ordenan sus vecinos.
 
 ## English
 
@@ -124,6 +127,7 @@ We never notify you about your own content, and never about someone you have a b
 |---|---|
 | You write a phone number, email, Social Security number, card or exact address | It is not posted; the reason shows right away (the same rules as when posting). |
 | You hide it: full-width digits (５７０…), digits from another script (٥٧٠…), circled or keycap digits (5️⃣), invisible spaces between the digits, «·», «/», «_» or «—» in between, or «＠» instead of «@» | Same thing: it is read the way a person would read it and it is not posted. The database rejects it too. |
+| You open a post from **another city** by its link (neither your profile's city nor the one you are viewing) | You read all of it, with its comments and votes, and you can share it. The comment box, «Reply» and the vote buttons do not show; at the bottom it says "You only comment and vote in your own city's Community. This post is from another city: you can read and share it." If the request arrives anyway, the server answers the same, with the city's name, and saves nothing. |
 | You recommend your own business (or where you work) | "You cannot recommend your own business. Your business posts in its Updates." |
 | Comments are closed | "Comments on this post are closed." What was already there stays. |
 | You vote on your own content | "Others vote on yours." |
@@ -150,3 +154,5 @@ We never notify you about your own content, and never about someone you have a b
 **What about points?** Votes and "Helped me" count toward the order and give points (see `comunidad-puntos-rangos-y-tabla.md`).
 
 **Can I change my poll vote?** No: one vote per person and it cannot be changed.
+
+**Where can I comment and vote?** In the Community of your profile's city and in the one you are viewing (there you show as «Visitor · from {your city}»). A post from another city that reaches you by a link can be read and shared, but not commented on or voted on: that way each city is ordered by its own neighbors.

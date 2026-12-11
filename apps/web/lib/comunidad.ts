@@ -128,7 +128,7 @@ export async function armar(filas: Fila[], viewer: string): Promise<Pub[]> {
     return {
       id: f.id, kind: f.kind, topic: f.topic, body: f.body, lang: f.lang, at: f.at, editada: f.editada, mia, editarHasta: mia && f.editable && f.status === "visible" ? f.editar_hasta : null,
       fijada: f.fijada, salud: f.salud, resuelta: f.resuelta, cerrados: f.cerrados, estado: f.status, motivo: mia ? f.hidden_reason : null,
-      autor: a, lugar, invitado: !!f.invitado, mi: f.mi,
+      autor: a, lugar, invitado: !!f.invitado, mi: f.mi, ciudad: f.city_id,
       negocio: f.biz_id ? { id: f.biz_id, nombre: f.biz_name!, meta: { es: meta("es"), en: meta("en") }, foto: f.biz_foto, verificado: f.biz_ver, para: f.para ?? [] } : null,
       fotos: f.fotos ?? [], revision: mia ? f.revision ?? 0 : 0,
       fuente: f.fuente_url && f.fuente_medio ? { url: f.fuente_url, medio: f.fuente_medio, dominio: dominioDe(f.fuente_url) } : null,

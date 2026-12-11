@@ -43,7 +43,7 @@ export function Publicacion({ es, yo, ciudad, d, h, orden, nueva, editada, crisi
         </div>
       </Marco>);
   }
-  const a = pub.autor;
+  const a = pub.autor, puede = yo.participa.includes(pub.ciudad); // 11 dic (OP1 · D) · de otra ciudad: se lee, no se comenta ni se vota
   return (
     <Marco es={es} yo={yo} ui={ui} code="APP-COM-POST" titulo={E2("Publicación", "Post")} sub={`${ciudad.toUpperCase()} · ${hace(pub.at, es, ahora).toUpperCase()}`} back="/comunidad"
       aside={<>
@@ -66,7 +66,7 @@ export function Publicacion({ es, yo, ciudad, d, h, orden, nueva, editada, crisi
           </div>
         )}
         <div style={{ background: "var(--tl-white)", overflow: "hidden" }} className="lg:rounded-[20px] lg:border lg:border-ink/[.08]">
-          <Tarjeta p={pub} es={es} tr={tr} full onMenu={() => acc.menu(pub)} onAuthor={a.id && !a.oficial ? () => router.push(`/comunidad/v/${a.id}`) : undefined} onVote={(v) => void acc.votar(pub, v)} onPoll={(i) => void acc.encuesta(pub, i)} onSave={() => void acc.guardar(pub)} onShare={() => void acc.compartir(pub)} onBiz={(id) => router.push(`/n/${id}`)} />
+          <Tarjeta p={pub} es={es} tr={tr} full onMenu={() => acc.menu(pub)} onAuthor={a.id && !a.oficial ? () => router.push(`/comunidad/v/${a.id}`) : undefined} onVote={puede ? (v) => void acc.votar(pub, v) : undefined} onPoll={puede ? (i) => void acc.encuesta(pub, i) : undefined} onSave={() => void acc.guardar(pub)} onShare={() => void acc.compartir(pub)} onBiz={(id) => router.push(`/n/${id}`)} />
         </div>
         {pub.estado === "visible" && <Hilo es={es} yo={yo} pub={pub} h0={h} orden={orden} ui={ui} D={D} tr={tr} />}
       </div>

@@ -60,7 +60,8 @@ base de datos: no hay manera de saltárselo.
 | Caso | Qué pasa |
 |---|---|
 | Sin cuenta | Ves el muro de registro: qué es, cifras de la ciudad (vecinos verificados, preguntas de la semana, negocios recomendados) y qué tipo de cosas se publicaron hace poco, **sin nombres ni textos**. «Entrar con mi teléfono». Publicar y abrir una publicación llevan a Entrar y luego de vuelta. |
-| Vives en otra ciudad | Puedes leer y publicar en la que estás viendo; sales como **«Invitado · de {tu ciudad}»**. |
+| Vives en otra ciudad | Puedes leer, publicar, comentar y votar en la que estás viendo; sales como **«Invitado · de {tu ciudad}»**. |
+| Te llega por un enlace una publicación de una tercera ciudad (ni la tuya ni la que estás viendo) | La lees y la compartes; comentar y votar, solo en tu ciudad o en la que estás viendo (los votos se ven, pero no se tocan). |
 | La ciudad todavía no abre | El muro sale vacío y Publicar dice que la Comunidad abre cuando abra la ciudad. |
 | Tu cuenta está silenciada | Lees todo; Publicar dice hasta cuándo y por qué. |
 | Editar después del plazo (30 min de fábrica) | «Ya no se puede editar»: bórrala y publica otra. La versión anterior de lo editado queda guardada para moderación. |
@@ -146,7 +147,8 @@ no way around it.
 | Case | What happens |
 |---|---|
 | No account | You see the sign-up wall: what it is, the city's numbers (verified neighbors, the week's questions, recommended businesses) and what kind of things were posted recently, **without names or texts**. «Sign in with my phone». Posting and opening a post lead to Sign in and then back. |
-| You live in another city | You can read and post in the one you are viewing; you show as **«Visitor · from {your city}»**. |
+| You live in another city | You can read, post, comment and vote in the one you are viewing; you show as **«Visitor · from {your city}»**. |
+| A post from a third city reaches you by a link (neither yours nor the one you are viewing) | You read it and share it; commenting and voting only in your city or the one you are viewing (the votes show, but cannot be tapped). |
 | The city hasn't opened yet | The feed is empty and Post says the Community opens when the city opens. |
 | Your account is muted | You read everything; Post says until when and why. |
 | Editing after the deadline (30 min by default) | «It can no longer be edited»: delete it and post another. The earlier version of what was edited is kept for moderation. |

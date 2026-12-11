@@ -43,6 +43,9 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: Y
   const [resp, setResp] = useState<Record<string, Resp>>({});
   const [dest, setDest] = useState<Destino>(null), [txt, setTxt] = useState(""), [rTxt, setRTxt] = useState(""), [att, setAtt] = useState<Adjunto>(null);
   const [busy, setBusy] = useState(false);
+  // 11 dic (OP1 · D) · De otra ciudad (ni la de su perfil ni la que está viendo): se lee; sin caja de comentar, sin responder, sin votos (el servidor
+  // tampoco lo deja: lib/comunidad-hilo.ts › fueraDeSuCiudad).
+  const puede = yo.participa.includes(pub.ciudad);
   const area = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => { setH(h0); setExtra([]); setMas(h0.mas); }, [h0]);
   const red: R = { ok: false, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not do it. Check your connection." } };
@@ -161,9 +164,9 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: Y
     // AO · La marca de una voz de la casa en el lugar del rango (nunca su rango).
     rank: c.autor.anfitrion ? { label: marcaAnfitrion(c.autor.anfitrion, es)!.toUpperCase(), tone: "ink" } : c.autor.rango >= 4 ? { label: (es ? rango(c.autor.rango).es : rango(c.autor.rango).en).toUpperCase(), tone: c.autor.rango >= 9 ? "ink" : "neutral" } : null,
   });
-  const voto = (c: Cm) => ({ score: String(c.score), onUp: () => void votar(c, 1), onDown: () => void votar(c, -1), upColor: c.miVoto === 1 ? "var(--tl-action)" : undefined, downColor: c.miVoto === -1 ? "var(--tl-danger)" : undefined, scoreColor: c.miVoto ? "var(--tl-action)" : "var(--tl-ink)" });
+  const voto = (c: Cm) => ({ score: String(c.score), onUp: puede ? () => void votar(c, 1) : undefined, onDown: puede ? () => void votar(c, -1) : undefined, upColor: c.miVoto === 1 ? "var(--tl-action)" : undefined, downColor: c.miVoto === -1 ? "var(--tl-danger)" : undefined, scoreColor: c.miVoto ? "var(--tl-action)" : "var(--tl-ink)" });
   const acciones = (c: Cm) => ({
-    lang: es ? "ES" : "EN", vote: voto(c), replyLabel: E2("Responder", "Reply"), onReply: h.cerrados ? undefined : () => responder(c, null),
+    lang: es ? "ES" : "EN", vote: voto(c), replyLabel: E2("Responder", "Reply"), onReply: h.cerrados || !puede ? undefined : () => responder(c, null),
     solve: h.puedeMarcar && !h.resuelta && !c.mia && c.estado === "visible" ? { label: E2("Me sirvió", "Helped me"), onClick: () => void sirvio(c) } : null,
     onMenu: c.estado === "visible" || c.mia ? () => menu(c, true) : undefined, menuLabel: E2("Opciones del comentario", "Comment options"),
   });
@@ -172,8 +175,8 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: Y
     return {
       key: r.id, ...quien(r), time: hace(r.at, es, ahora), hasText: !!r.body.trim() || !!r.replyTo, at: m ? m[1] : r.replyTo ? `@${primero(r.replyTo.nombre)}` : "", text: m ? m[2] : t.body, translate: t.translate,
       business: r.negocio ? { name: r.negocio.nombre, meta: es ? r.negocio.meta.es : r.negocio.meta.en, verified: r.negocio.verificado, image: r.negocio.foto ?? undefined, onClick: () => router.push(`/n/${r.negocio!.id}`) } : null,
-      vote: { score: String(r.up), onUp: () => void votar(r, 1), upColor: r.miVoto === 1 ? "var(--tl-action)" : undefined, scoreColor: r.miVoto === 1 ? "var(--tl-action)" : undefined },
-      replyLabel: E2("Responder", "Reply"), onReply: h.cerrados ? undefined : () => responder(root, r), onMenu: () => menu(r, false), menuLabel: E2("Opciones de la respuesta", "Reply options"),
+      vote: { score: String(r.up), onUp: puede ? () => void votar(r, 1) : undefined, upColor: r.miVoto === 1 ? "var(--tl-action)" : undefined, scoreColor: r.miVoto === 1 ? "var(--tl-action)" : undefined },
+      replyLabel: E2("Responder", "Reply"), onReply: h.cerrados || !puede ? undefined : () => responder(root, r), onMenu: () => menu(r, false), menuLabel: E2("Opciones de la respuesta", "Reply options"),
       line: !!kids?.length, cont: !!cont, kids: (kids ?? []).map((k, j) => respuesta(root, k, undefined, j < (kids?.length ?? 0) - 1)),
     };
   };
@@ -257,7 +260,7 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: Y
         <AlsoRecommended lang={es ? "ES" : "EN"} screenLabel="Publicación · recomendados" title={T?.negocio ? E2("También recomiendan", "Also recommended") : E2("Recomendados en este hilo", "Recommended in this thread")}
           sub={E2("POR VOTOS DE VECINOS · VOTA SI TÚ TAMBIÉN LO RECOMIENDAS", "BY NEIGHBOR VOTES · VOTE IF YOU RECOMMEND IT TOO")}
           items={h.recs.map((b) => ({ name: b.negocio.nombre, meta: (es ? b.negocio.meta.es : b.negocio.meta.en) || E2(`${b.recomiendan} ${b.recomiendan === 1 ? "VECINO LO RECOMIENDA" : "VECINOS LO RECOMIENDAN"}`, `${b.recomiendan} ${b.recomiendan === 1 ? "NEIGHBOR RECOMMENDS IT" : "NEIGHBORS RECOMMEND IT"}`), image: fondo(b.negocio.foto, 36), pct: `${b.pct}%`, count: String(b.votos),
-            border: b.miVoto === 1 ? "var(--tl-action)" : undefined, color: b.miVoto === 1 || b.mia ? "var(--tl-action)" : "var(--tl-ink)", onOpen: () => router.push(`/n/${b.negocio.id}`), onVote: () => void votarRec(b) }))} />
+            border: b.miVoto === 1 ? "var(--tl-action)" : undefined, color: b.miVoto === 1 || b.mia ? "var(--tl-action)" : "var(--tl-ink)", onOpen: () => router.push(`/n/${b.negocio.id}`), onVote: puede ? () => void votarRec(b) : undefined }))} />
       )}
       <div data-screen-label="Publicación · comentarios" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 4px 2px" }}>
@@ -269,7 +272,7 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: Y
           </div>
         </div>
         {D && !h.cerrados && san && <div role="alert" style={{ padding: "12px 14px", borderRadius: 14, background: "rgba(192,57,43,.08)", font: "600 13px/1.5 Manrope,sans-serif", color: "var(--tl-danger)" }}>{es ? san.es : san.en} <a href="/cuenta/moderacion" style={{ font: "800 13px Manrope,sans-serif", color: "var(--tl-action)", textDecoration: "none" }}>{E2("Ver y apelar", "View and appeal")}</a></div>}
-        {D && !h.cerrados && !san && (
+        {D && !h.cerrados && !san && puede && (
           <div data-screen-label="Publicación · comentar desktop" style={{ borderRadius: 18, background: "var(--tl-white)", border: `1.5px solid ${txt.trim() || (att && !dest) ? "var(--tl-action)" : "rgba(11,14,18,.08)"}`, padding: "14px 16px" }}>
             <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
               <span style={{ width: 36, height: 36, borderRadius: 99, background: fondo(yo.foto, 36), backgroundSize: "cover", backgroundColor: "var(--tl-desk)", display: "grid", placeItems: "center", font: "800 12px Sora,sans-serif", flex: "none" }}>{yo.foto ? "" : yo.ini}</span>
@@ -284,6 +287,7 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: Y
             </div>
           </div>
         )}
+        {!h.cerrados && !puede && <div role="note" data-screen-label="Publicación · de otra ciudad" style={{ padding: "12px 14px", borderRadius: 14, background: "var(--tl-paper)", font: "600 13px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.62)" }}>{E2("Solo comentas y votas en la Comunidad de tu ciudad. Esta publicación es de otra ciudad: la puedes leer y compartir.", "You only comment and vote in your own city's Community. This post is from another city: you can read and share it.")}</div>}
         {h.cerrados && <div role="note" style={{ padding: "12px 14px", borderRadius: 14, background: "var(--tl-paper)", font: "600 13px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.62)" }}>{E2("Los comentarios de esta publicación están cerrados.", "Comments on this post are closed.")}</div>}
         {!raices.length && !T ? (
           <div style={{ padding: "8px 4px" }}>
@@ -294,7 +298,7 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: Y
         {mas && <div style={{ display: "flex", justifyContent: "center", padding: "4px 0 8px" }}><Button variant="secondary" size="md" disabled={busy} onClick={() => void masRaices()}>{E2("Ver más comentarios", "See more comments")}</Button></div>}
       </div>
       {!D && !h.cerrados && san && <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 40, background: "rgba(247,246,243,.96)", borderTop: "1px solid rgba(11,14,18,.08)", padding: "10px 14px 26px" }}><div role="alert" style={{ padding: "12px 14px", borderRadius: 14, background: "rgba(192,57,43,.08)", font: "600 13px/1.5 Manrope,sans-serif", color: "var(--tl-danger)" }}>{es ? san.es : san.en} <a href="/cuenta/moderacion" style={{ font: "800 13px Manrope,sans-serif", color: "var(--tl-action)", textDecoration: "none" }}>{E2("Ver y apelar", "View and appeal")}</a></div></div>}
-      {!D && !h.cerrados && !san && (
+      {!D && !h.cerrados && !san && puede && (
         <div data-screen-label="Publicación · comentar" style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 40, background: "rgba(247,246,243,.96)", backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)", borderTop: "1px solid rgba(11,14,18,.08)", padding: "10px 14px 26px" }}>
           {dest && <div style={{ marginBottom: 8, display: "flex", alignItems: "center", gap: 8, font: "600 12px Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}><span style={{ flex: 1, minWidth: 0 }}>{E2(`Respondiendo a ${dest.nombre}`, `Replying to ${dest.nombre}`)}</span><span role="button" aria-label={E2("No responder", "Don't reply")} onClick={() => { setDest(null); setTxt(""); }} {...tec(() => { setDest(null); setTxt(""); })} style={{ display: "grid", cursor: "pointer" }}><Icon name="close" size={14} /></span></div>}
           {adjunto(() => setAtt(null))}

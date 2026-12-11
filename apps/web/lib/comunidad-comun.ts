@@ -51,7 +51,7 @@ export type Autor = { id: string | null; nombre: string; ini: string; foto: stri
 export type Pub = {
   id: string; kind: keyof typeof TIPO; topic: string | null; body: string; lang: "es" | "en"; at: string; editada: boolean; mia: boolean; editarHasta: string | null;
   fijada: boolean; salud: boolean; resuelta: boolean; cerrados: boolean; estado: "visible" | "hidden" | "deleted"; motivo: string | null;
-  autor: Autor; lugar: Bi; invitado: boolean; mi: number | null;
+  autor: Autor; lugar: Bi; invitado: boolean; mi: number | null; ciudad: string; // 11 dic (OP1 · D): la ciudad de la publicación (YoCom.participa)
   negocio: { id: string; nombre: string; meta: Bi; foto: string | null; verificado: boolean; para: string[] } | null;
   fotos: string[]; revision: number;
   // AO 5b · La fuente de una nota de una voz de la casa (Yadira, Rafelito): el medio, el enlace https y su dominio (lo que se pinta).

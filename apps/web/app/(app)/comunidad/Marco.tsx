@@ -40,7 +40,9 @@ export function useAncho() {
 
 type Bi = { es: string; en: string };
 /* 5f: los nombres vigentes de los rangos, los puntos, cuánto falta para el siguiente y la Tabla del mes (columna de escritorio). */
-export type YoCom = { nombre: string; primer: string; ini: string; foto: string | null; rango: number; ciudad: string; invitado: string | null; sinLeer: number; sancion?: AvisoSancion | null;
+/* 11 dic (OP1 · D) · participa: las ciudades donde comenta y vota (la de su perfil y la que está viendo; lo decide el servidor: sesion.ts y
+   lib/comunidad-hilo.ts). En otra, la publicación se lee sin la caja de comentar ni los votos. */
+export type YoCom = { nombre: string; primer: string; ini: string; foto: string | null; rango: number; ciudad: string; invitado: string | null; sinLeer: number; sancion?: AvisoSancion | null; participa: string[];
   rangos?: Bi[]; puntos?: number; prog?: { l: Bi; req: Bi; cur: number; tot: number } | null;
   tabla5?: { mes: string; filas: { pos: number; id: string; nombre: string; ini: string; foto: string | null; rango: number; v: number; yo: boolean }[]; yo: { pos: number; v: number } | null } | null };
 export type FilaHoja = { t: string; s?: string; ic?: string; ring?: boolean; on: Fn; peligro?: boolean; off?: boolean; sep?: boolean };

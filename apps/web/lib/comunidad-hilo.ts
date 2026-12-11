@@ -91,12 +91,24 @@ async function postPara(c: Pick<PoolClient, "query">, viewer: string, id: string
         and ${soloVisible ? "p.status = 'visible'" : "(p.status = 'visible' or (p.status = 'hidden' and p.author_user_id = $1))"}
         and not exists (select 1 from com_hidden_for h where h.user_id = $1 and h.target_kind = 'post' and h.target_id = p.id)`, [viewer, id])).rows[0] ?? null;
 }
+/* 11 dic (OP1 · D) · Comentar y votar (publicación, comentario, encuesta), solo en la Comunidad de su ciudad: la de su perfil o la que está viendo
+   (ahí sale como «Invitado · de …»; flujos-transversales §1). Una publicación de otra ciudad abierta por su enlace se LEE, nada más. `donde` = la
+   ciudad que está viendo, de la cookie del servidor (lib/ubicacion.ts), nunca del cliente; la voz de la casa pasa su ciudad. Guardián comunidadSoloSuCiudad. */
+export const SOLO_SU_CIUDAD = { es: "Solo comentas y votas en la Comunidad de tu ciudad.", en: "You only comment and vote in your own city's Community." } as const;
+async function fueraDeSuCiudad(c: Pick<PoolClient, "query">, userId: string, ciudadPost: string, donde: string | null) {
+  const r = (await c.query<{ ok: boolean; nombre: string | null }>(
+    `select coalesce(u.home_city_id = $2 or $3::text = $2, false) as ok, (select ci.name || ', ' || ci.state from cities ci where ci.id = $2) as nombre from users u where u.id = $1`,
+    [userId, ciudadPost, donde])).rows[0];
+  if (r?.ok) return null;
+  const n = r?.nombre ?? ciudadPost;
+  return no(`${SOLO_SU_CIUDAD.es} Esta publicación es de ${n}: la puedes leer y compartir.`, `${SOLO_SU_CIUDAD.en} This post is from ${n}: you can read and share it.`);
+}
 /* Lo que se puede tocar (votar, comentar, encuesta, guardar): visible y sin bloqueos entre los dos. */
 const tocable = (c: PoolClient, viewer: string, id: string) => postPara(c, viewer, id, true);
 /* Un comentario que se puede tocar: visible, en una publicación visible, sin bloqueo con su autor ni con quien publicó. */
 async function comentarioTocable(c: PoolClient, viewer: string, id: string) {
-  return (await c.query<{ id: string; autor: string; post: string; parent: string | null; body: string }>(
-    `select cm.id::text, cm.author_user_id::text as autor, cm.post_id::text as post, cm.parent_id::text as parent, cm.body
+  return (await c.query<{ id: string; autor: string; post: string; parent: string | null; body: string; city_id: string }>(
+    `select cm.id::text, cm.author_user_id::text as autor, cm.post_id::text as post, cm.parent_id::text as parent, cm.body, p.city_id
        from com_comments cm join com_posts p on p.id = cm.post_id
       where cm.id = $2::bigint and cm.status = 'visible' and p.status = 'visible' and p.publish_at <= now()
         and ${sinBloqueos("cm.author_user_id", "$1")} and ${sinBloqueos("p.author_user_id", "$1")}
@@ -194,7 +206,7 @@ async function aQuienAvisar(c: PoolClient, yo: string, p: PostH, parentAutor: st
 }
 
 /* Comentar o responder (un nivel: la respuesta va bajo la raíz; si contestas a una respuesta, «@Nombre» y reply_to). */
-export async function comentar(userId: string, postId: string, e: EntradaCm): Promise<Res<{ id: string; crisis: boolean }>> {
+export async function comentar(userId: string, postId: string, e: EntradaCm, donde: string | null): Promise<Res<{ id: string; crisis: boolean }>> {
   const f = revisarComentario({ body: e.body, business: e.business });
   if (f) return { ok: false, msg: f.msg, campo: f.campo };
   if (!ID.test(postId) || (e.parent && !ID.test(e.parent)) || (e.replyTo && !ID.test(e.replyTo))) return no("Esa publicación ya no está.", "That post is gone.");
@@ -203,6 +215,8 @@ export async function comentar(userId: string, postId: string, e: EntradaCm): Pr
     const p = await tocable(c, userId, postId);
     if (!p) return no("Esa publicación ya no está.", "That post is gone.");
     if (p.cerrados) return no("Los comentarios de esta publicación están cerrados.", "Comments on this post are closed.");
+    const fuera = await fueraDeSuCiudad(c, userId, p.city_id, donde);
+    if (fuera) return fuera;
     const u = await quien(c, userId, p.city_id);
     if (!u) return no("Entra para comentar.", "Sign in to comment.");
     // 5d · La sanción viva decide (silencio: no comenta; «bloquear publicación»: sí comenta) y el límite del día (los borrados cuentan).
@@ -257,11 +271,13 @@ export async function borrarComentario(userId: string, id: string): Promise<Res>
 
 /* Voto + / − en una publicación o un comentario: uno por persona; el mismo toque lo quita; el otro signo lo cambia; lo propio no
    se vota; si otra cuenta del mismo dispositivo ya votó, el voto queda callado (no mueve nada). Lo decide la base (com_votar). */
-export async function votar(userId: string, kind: "post" | "comment", id: string, v: 1 | -1, device: string | null): Promise<Res<{ score: number; up: number; miVoto: number }>> {
+export async function votar(userId: string, kind: "post" | "comment", id: string, v: 1 | -1, device: string | null, donde: string | null): Promise<Res<{ score: number; up: number; miVoto: number }>> {
   if (!ID.test(id) || (v !== 1 && v !== -1) || (kind !== "post" && kind !== "comment")) return no("Eso ya no está.", "That is gone.");
   const r = await tx(async (c) => {
     const t = kind === "post" ? await tocable(c, userId, id) : await comentarioTocable(c, userId, id);
     if (!t) return kind === "post" ? no("Esa publicación ya no está.", "That post is gone.") : no("Ese comentario ya no está.", "That comment is gone.");
+    const fuera = await fueraDeSuCiudad(c, userId, t.city_id, donde);
+    if (fuera) return fuera;
     if (t.autor === userId) return no("Lo tuyo lo votan los demás.", "Others vote on your posts.");
     // 29 nov (0254) · Lo de su otra cuenta (la que To'Latino juntó con esta, en cadena) también es suyo: un voto NUEVO no entra (la base tampoco lo deja:
     // com_votes_antes compara la cuenta en que terminó cada una). Quitar o cambiar el que ya tenía, sí: la fusión lo dejó sin contar y así sigue (cambiar
@@ -331,11 +347,13 @@ export async function meSirvio(userId: string, postId: string, commentId: string
 }
 
 /* Encuesta: un voto por persona, no se cambia; abierta hasta su cierre (la base también lo impone). Devuelve los % del servidor. */
-export async function votarEncuesta(userId: string, id: string, opt: number): Promise<Res<{ encuesta: NonNullable<Pub["encuesta"]> }>> {
+export async function votarEncuesta(userId: string, id: string, opt: number, donde: string | null): Promise<Res<{ encuesta: NonNullable<Pub["encuesta"]> }>> {
   if (!ID.test(id) || !Number.isInteger(opt) || opt < 0 || opt > 3) return no("Esa encuesta ya no está.", "That poll is gone.");
   return tx(async (c) => {
     const p = await tocable(c, userId, id);
     if (!p || p.kind !== "encuesta" || opt >= p.opts) return no("Esa encuesta ya no está.", "That poll is gone.");
+    const fuera = await fueraDeSuCiudad(c, userId, p.city_id, donde);
+    if (fuera) return fuera;
     if (!p.abierta) return no("Esta encuesta ya cerró.", "This poll is closed.");
     const r = await c.query(`insert into com_poll_votes (post_id, user_id, opt) values ($1::bigint, $2, $3) on conflict do nothing`, [id, userId, opt]);
     if (!r.rowCount) return no("Ya votaste: tu voto no se cambia.", "You already voted: your vote is final.");

@@ -2779,6 +2779,32 @@ const guardianes = {
     }
   },
 
+  /* 11 dic (OP1 · D) · comunidadSoloSuCiudad: una publicación de otra ciudad se LEE por su enlace; comentar, responder y votar (la publicación, un
+     comentario, una encuesta) solo en la Comunidad de su ciudad: la de su perfil o la que está viendo (cookie del servidor, nunca del cliente). Lo decide
+     lib/comunidad-hilo.ts › fueraDeSuCiudad ANTES de escribir; las acciones le pasan dondeEsta() (lib/ubicacion.ts); la pantalla no muestra la caja de
+     comentar ni los votos (Hilo.tsx, Publicacion.tsx, Tarjeta sin onVote/onPoll). Al revés: alrevesComunidadCiudad. */
+  comunidadSoloSuCiudad() {
+    const G = "comunidadSoloSuCiudad", H = "apps/web/lib/comunidad-hilo.ts", A = "apps/web/app/(app)/comunidad/acciones.ts", HI = "apps/web/app/(app)/comunidad/p/[id]/Hilo.tsx";
+    const P = "apps/web/app/(app)/comunidad/p/[id]/Publicacion.tsx", S = "apps/web/app/(app)/comunidad/sesion.ts";
+    if (!existsSync(H) || !existsSync(A)) return;
+    const h = sinComent(H), fd = cuerpoFn(h, "fueraDeSuCiudad");
+    if (!/coalesce\(u\.home_city_id = \$2 or \$3::text = \$2, false\) as ok/.test(fd) || !/if \(r\?\.ok\) return null;/.test(fd)) falla(G, H, 0, "fueraDeSuCiudad debe dejar solo la ciudad de su perfil o la que está viendo");
+    for (const [fn, escribe] of [["comentar", /insert into com_comments/], ["votar", /com_votar\(/], ["votarEncuesta", /insert into com_poll_votes/]]) {
+      const c = cuerpoFn(h, fn), i = c.search(/const fuera = await fueraDeSuCiudad\(c, userId, \w+\.city_id, donde\);\s*if \(fuera\) return fuera;/), j = c.search(escribe);
+      if (i < 0 || j < 0 || i > j) falla(G, H, 0, `«${fn}» escribe sin mirar antes que la publicación sea de su ciudad (fueraDeSuCiudad)`);
+    }
+    const a = sinComent(A);
+    if (!/const dondeEsta = async \(u: \{ id: string \}\) => \(await ubicacion\(u\)\)\.c\.id;/.test(a)) falla(G, A, 0, "dondeEsta() debe salir de ubicacion() (la cookie del servidor), nunca de lo que manda el cliente");
+    for (const fn of ["comVotar", "comVotarCm", "comComentar", "comEncuesta"]) if (!/await dondeEsta\(q\.u\)\)/.test(cuerpoFn(a, fn))) falla(G, A, 0, `«${fn}» no le pasa a la Comunidad la ciudad que la persona está viendo (dondeEsta)`);
+    if (existsSync(S) && !/participa: \[\.\.\.new Set\(\[p\.ciudad, loc\.c\.id\]/.test(sinComent(S))) falla(G, S, 0, "YoCom.participa debe ser la ciudad de su perfil y la que está viendo (la misma regla del servidor)");
+    if (existsSync(HI)) {
+      const t = sinComent(HI);
+      if (!/const puede = yo\.participa\.includes\(pub\.ciudad\);/.test(t) || !/\{D && !h\.cerrados && puede && \(/.test(t) || !/\{!D && !h\.cerrados && puede && \(/.test(t) || !/onUp: puede \? \(\) => void votar\(c, 1\)/.test(t) || !/onReply: h\.cerrados \|\| !puede \? undefined/.test(t))
+        falla(G, HI, 0, "el hilo de una publicación de otra ciudad muestra la caja de comentar, responder o votos activos");
+    }
+    if (existsSync(P) && !/onVote=\{puede \? /.test(sinComent(P))) falla(G, P, 0, "la publicación de otra ciudad muestra los votos activos");
+  },
+
   /* 11 dic (OP1 · B) · cancelarDosVecesNoHaceNada: cancelar otra vez lo que ya está cancelado (el evento, por el organizador o To'Latino; una orden, por
      quien compró, con otra llave) contesta «Ya está cancelado.» / «Already canceled.» y no hace nada más: ni otra cancelación, ni otra devolución, ni otro
      aviso. Lo decide la base con su candado: cancelarEvento lee el evento «for update» y corta en «cancelled» antes de escribir; cancelarBoletos corta si

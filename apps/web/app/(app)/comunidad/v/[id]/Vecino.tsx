@@ -146,7 +146,7 @@ export function Vecino({ es, yo, ciudad, v, bloqueado }: { es: boolean; yo: YoCo
         <div data-screen-label="APP-COM-VECINO · publicaciones" style={{ background: "var(--tl-white)", overflow: "hidden" }} className="lg:rounded-[20px] lg:border lg:border-ink/[.08]">
           <div style={{ padding: "14px 20px", borderBottom: LINE, font: `700 10px ${MONO}`, letterSpacing: ".2em", color: "rgba(11,14,18,.6)" }}>{v.yo ? E2("LO QUE PUBLICASTE", "WHAT YOU POSTED") : E2("LO QUE PUBLICÓ", "WHAT THEY POSTED")}</div>
           {pubs.map((p) => (
-            <Tarjeta key={p.id} p={p} es={es} tr={tr} onOpen={() => router.push(`/comunidad/p/${p.id}`)} onMenu={() => acc.menu(p)} onVote={(x) => void acc.votar(p, x)} onPoll={(i) => void acc.encuesta(p, i)}
+            <Tarjeta key={p.id} p={p} es={es} tr={tr} onOpen={() => router.push(`/comunidad/p/${p.id}`)} onMenu={() => acc.menu(p)} onVote={yo.participa.includes(p.ciudad) ? (x) => void acc.votar(p, x) : undefined} onPoll={yo.participa.includes(p.ciudad) ? (i) => void acc.encuesta(p, i) : undefined}
               onSave={() => void acc.guardar(p)} onShare={() => void acc.compartir(p)} onBiz={(id) => router.push(`/n/${id}`)} />
           ))}
           {!pubs.length && (

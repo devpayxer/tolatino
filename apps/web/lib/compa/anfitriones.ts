@@ -203,7 +203,7 @@ export async function responderUno(c: Ciudad, x: Cand, V: Map<string, Voz>, porS
   const f = filtroAnfitrion(s.texto, { negocioDeLaApp: !!s.negocio });
   if (f) return anotar({ ...base, ...caro, motivo: "filtro", detalle: f }).then(() => false);
   // La MISMA puerta que un vecino (filtro, sanción, límites, moderación al escribir y avisos).
-  const r = await comentar(voz.id, x.post, { body: s.texto, business: s.negocio, parent: x.parent, replyTo: x.replyTo }).catch((e) => ({ ok: false as const, msg: { es: String(e?.message ?? e).slice(0, 200), en: "" } }));
+  const r = await comentar(voz.id, x.post, { body: s.texto, business: s.negocio, parent: x.parent, replyTo: x.replyTo }, c.id).catch((e) => ({ ok: false as const, msg: { es: String(e?.message ?? e).slice(0, 200), en: "" } }));
   if (!r.ok) return anotar({ ...base, ...caro, motivo: /Llegaste a/.test(r.msg.es) ? "limite" : "moderacion", detalle: r.msg.es }).then(() => false);
   return anotar({ ...base, ...caro, comment: r.id });
 }

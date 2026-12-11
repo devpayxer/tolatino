@@ -27,7 +27,7 @@ const dias = (iso: string, es: boolean) => {
 };
 
 export function Tarjeta({ p, es, full, tr, onOpen, onMenu, onVote, onPoll, onSave, onShare, onBiz, onAuthor }: {
-  p: Pub; es: boolean; full?: boolean; tr?: Tr; onOpen?: Fn; onMenu?: Fn; onVote: (v: 1 | -1) => void; onPoll: (i: number) => void; onSave: Fn; onShare: Fn; onBiz: (id: string) => void; onAuthor?: Fn;
+  p: Pub; es: boolean; full?: boolean; tr?: Tr; onOpen?: Fn; onMenu?: Fn; onVote?: (v: 1 | -1) => void; onPoll?: (i: number) => void; onSave: Fn; onShare: Fn; onBiz: (id: string) => void; onAuthor?: Fn;
 }) {
   const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -46,7 +46,7 @@ export function Tarjeta({ p, es, full, tr, onOpen, onMenu, onVote, onPoll, onSav
       name={p.mia ? `${a.nombre}${E2(" · tú", " · you")}` : a.nombre} rank={rk} time={hace(p.at, es, ahora)} place={lugar} placeColor={p.invitado ? "var(--tl-pro-ink)" : undefined}
       solved={p.kind === "pregunta" && p.resuelta ? E2("Resuelta", "Solved") : undefined} edited={p.editada && !p.resuelta ? E2("Editada", "Edited") : undefined}
       onMenu={onMenu} menuLabel={E2("Opciones", "Options")} body={t.body} translate={t.translate} bodyFont={full ? "500 16px/1.55" : "500 15px/1.5"} onOpen={onOpen}
-      vote={{ score: p.score, voted: p.miVoto !== 0, onUp: () => onVote(1), onDown: () => onVote(-1), upColor: p.miVoto === 1 ? "var(--tl-action)" : undefined, downColor: p.miVoto === -1 ? "var(--tl-danger)" : undefined,
+      vote={{ score: p.score, voted: p.miVoto !== 0, onUp: onVote ? () => onVote(1) : undefined, onDown: onVote ? () => onVote(-1) : undefined, // sin onVote (otra ciudad): los votos se ven, no se tocan upColor: p.miVoto === 1 ? "var(--tl-action)" : undefined, downColor: p.miVoto === -1 ? "var(--tl-danger)" : undefined,
         scoreColor: p.miVoto ? "var(--tl-action)" : "var(--tl-ink)", labels: { up: E2("Votar a favor", "Upvote"), down: E2("Votar en contra", "Downvote"), comments: E2("Comentarios", "Comments"), save: E2("Guardar", "Save"), share: E2("Compartir", "Share") } }}
       comments={p.comentarios ? String(p.comentarios) : E2("Comentar", "Comment")} onComments={onOpen}
       onSave={onSave} saveColor={p.guardada ? "var(--tl-action)" : undefined} saveFill={p.guardada ? "var(--tl-action)" : "none"} onShare={onShare}>
@@ -102,8 +102,8 @@ export function Tarjeta({ p, es, full, tr, onOpen, onMenu, onVote, onPoll, onSav
           {enc.opts.map((o, i) => {
             const pc = o.pc, mia = enc.mio === i;
             return (
-              <button key={i} type="button" disabled={enc.mio != null || enc.cerrada} onClick={() => onPoll(i)} aria-pressed={mia || undefined}
-                style={{ position: "relative", overflow: "hidden", minHeight: 46, boxSizing: "border-box", padding: "0 14px", borderRadius: 12, background: "var(--tl-paper)", display: "flex", alignItems: "center", gap: 10, cursor: enc.mio != null || enc.cerrada ? "default" : "pointer", border: "none", textAlign: "left", color: "var(--tl-ink)" }}>
+              <button key={i} type="button" disabled={enc.mio != null || enc.cerrada || !onPoll} onClick={() => onPoll?.(i)} aria-pressed={mia || undefined}
+                style={{ position: "relative", overflow: "hidden", minHeight: 46, boxSizing: "border-box", padding: "0 14px", borderRadius: 12, background: "var(--tl-paper)", display: "flex", alignItems: "center", gap: 10, cursor: enc.mio != null || enc.cerrada || !onPoll ? "default" : "pointer", border: "none", textAlign: "left", color: "var(--tl-ink)" }}>
                 <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: ver ? `${pc}%` : "0%", background: mia ? "rgba(75,55,245,.14)" : "rgba(11,14,18,.05)", transition: "width .4s" }} />
                 <span style={{ position: "relative", flex: 1, minWidth: 0, padding: "12px 0", font: `${mia ? 800 : 600} 14px/1.3 Manrope,sans-serif` }}>{o.l}</span>
                 {mia && <span style={{ position: "relative", display: "grid" }}><Icon name="check" size={14} color="var(--tl-action)" strokeWidth={2.2} /></span>}

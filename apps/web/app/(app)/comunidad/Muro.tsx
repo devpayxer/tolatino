@@ -152,7 +152,7 @@ export function Muro({ es, yo, ciudad, abierta, filtros, inicial, hoy = [] }: { 
         {pubs.map((p, i) => (<Fragment key={p.id}>
           {/* 5e · Hoy en el barrio dentro del muro, después de la segunda publicación (prototipo feedV rows.splice(2, 0, hoy)). */}
           {i === 2 && hoyFila}
-          <Tarjeta p={p} es={es} tr={tr} onOpen={() => router.push(`/comunidad/p/${p.id}`)} onMenu={() => acc.menu(p)} onAuthor={p.autor.id && !p.autor.oficial ? () => router.push(`/comunidad/v/${p.autor.id}`) : undefined} onVote={(v) => void acc.votar(p, v)} onPoll={(i) => void acc.encuesta(p, i)}
+          <Tarjeta p={p} es={es} tr={tr} onOpen={() => router.push(`/comunidad/p/${p.id}`)} onMenu={() => acc.menu(p)} onAuthor={p.autor.id && !p.autor.oficial ? () => router.push(`/comunidad/v/${p.autor.id}`) : undefined} onVote={yo.participa.includes(p.ciudad) ? (v) => void acc.votar(p, v) : undefined} onPoll={yo.participa.includes(p.ciudad) ? (i) => void acc.encuesta(p, i) : undefined}
             onSave={() => void acc.guardar(p)} onShare={() => void acc.compartir(p)} onBiz={(id) => router.push(`/n/${id}`)} />
         </Fragment>))}
         {pubs.length > 0 && pubs.length <= 2 && hoyFila}

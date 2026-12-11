@@ -28,6 +28,8 @@ async function quien() {
   return c.ok ? { u } : { e: { ok: false as const, msg: c.menor ? MENOR : BIENVENIDA } };
 }
 const texto = (x: unknown, n: number) => String(x ?? "").slice(0, n);
+/* 11 dic (OP1 · D) · La ciudad que la persona está viendo (cookie del servidor): comentar y votar solo ahí o en la de su perfil (lib/comunidad-hilo.ts). */
+const dondeEsta = async (u: { id: string }) => (await ubicacion(u)).c.id;
 const lista = (x: unknown, n: number, largo: number) => (Array.isArray(x) ? x.slice(0, n + 1).map((y) => texto(y, largo + 1)) : []);
 function entrada(p: Partial<Entrada>): Entrada {
   return {
@@ -53,21 +55,21 @@ export async function comDeshacer(id: string) { const q = await quien(); return 
 export async function comVotar(id: string, v: number) {
   const q = await quien();
   if (q.e) return q.e;
-  return votar(q.u.id, "post", texto(id, 20), v === 1 ? 1 : -1, await dispositivo(false));
+  return votar(q.u.id, "post", texto(id, 20), v === 1 ? 1 : -1, await dispositivo(false), await dondeEsta(q.u));
 }
 export async function comVotarCm(id: string, v: number) {
   const q = await quien();
   if (q.e) return q.e;
-  return votar(q.u.id, "comment", texto(id, 20), v === 1 ? 1 : -1, await dispositivo(false));
+  return votar(q.u.id, "comment", texto(id, 20), v === 1 ? 1 : -1, await dispositivo(false), await dondeEsta(q.u));
 }
 export async function comComentar(post: string, p: { body?: unknown; business?: unknown; parent?: unknown; replyTo?: unknown }) {
   const q = await quien();
   if (q.e) return q.e;
-  return comentar(q.u.id, texto(post, 20), { body: texto(p?.body, 601), business: p?.business ? texto(p.business, 80) : null, parent: p?.parent ? texto(p.parent, 20) : null, replyTo: p?.replyTo ? texto(p.replyTo, 20) : null });
+  return comentar(q.u.id, texto(post, 20), { body: texto(p?.body, 601), business: p?.business ? texto(p.business, 80) : null, parent: p?.parent ? texto(p.parent, 20) : null, replyTo: p?.replyTo ? texto(p.replyTo, 20) : null }, await dondeEsta(q.u));
 }
 export async function comBorrarCm(id: string) { const q = await quien(); return q.e ?? borrarComentario(q.u.id, texto(id, 20)); }
 export async function comMeSirvio(post: string, cm: string) { const q = await quien(); return q.e ?? meSirvio(q.u.id, texto(post, 20), texto(cm, 20)); }
-export async function comEncuesta(id: string, opt: number) { const q = await quien(); return q.e ?? votarEncuesta(q.u.id, texto(id, 20), Number(opt)); }
+export async function comEncuesta(id: string, opt: number) { const q = await quien(); return q.e ?? votarEncuesta(q.u.id, texto(id, 20), Number(opt), await dondeEsta(q.u)); }
 export async function comGuardar(id: string) { const q = await quien(); return q.e ?? guardar(q.u.id, texto(id, 20)); }
 
 // solo lectura (con sesión): la página siguiente del muro.
