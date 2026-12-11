@@ -16,6 +16,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   const [u, lang, sp] = await Promise.all([yo(), idioma(), searchParams]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent("/cuenta/guardados")}`);
   const [d, me, ev] = await Promise.all([misGuardados(u.id), yoMarco(u, lang === "es"), misEventos(u.id, lang === "es")]);
-  const f = sp.f === "items" || sp.f === "vac" || sp.f === "nov" || sp.f === "evt" ? sp.f : "biz";
+  const f = sp.f === "items" || sp.f === "vac" || sp.f === "nov" || sp.f === "evt" || sp.f === "pub" ? sp.f : "biz";
   return <Guardados d={d} ev={ev} f={f} es={lang === "es"} yo={me} />;
 }

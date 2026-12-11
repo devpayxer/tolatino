@@ -13,12 +13,13 @@ import { vacGuardar } from "../../n/[id]/acciones-jobs";
 import { novGuardar, seguir } from "../../n/[id]/acciones-novedades";
 import { evtGuardar, evtQuitarRsvp } from "../../eventos/acciones";
 import { platoGuardar } from "../../n/[id]/acciones-platos";
+import { comGuardar } from "../../comunidad/acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 type MisEventos = { vas: { fid: string; href: string; t: string; s: string; party: number; foto: string | null }[]; guardados: { eid: string; href: string; t: string; s: string; foto: string | null }[] };
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
 import { usd } from "@/lib/dinero-comun";
 
-export function Guardados({ d, ev, f, es, yo }: { d: MisGuardados; ev: MisEventos; f: "biz" | "items" | "vac" | "nov" | "evt"; es: boolean; yo: Yo }) {
+export function Guardados({ d, ev, f, es, yo }: { d: MisGuardados; ev: MisEventos; f: "biz" | "items" | "vac" | "nov" | "evt" | "pub"; es: boolean; yo: Yo }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
   const [ed, setEd] = useState(false), [busy, setBusy] = useState(false);
@@ -28,7 +29,7 @@ export function Guardados({ d, ev, f, es, yo }: { d: MisGuardados; ev: MisEvento
     setBusy(false);
     if (r?.ok) { ui.toast(msg); router.refresh(); } else ui.toast(E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."));
   };
-  const B: Bloque[] = [{ type: "chips", items: ([["biz", E2("Negocios", "Businesses"), d.negocios.length], ["items", E2("Platos y productos", "Dishes & products"), d.platos.length], ["vac", E2("Vacantes", "Jobs"), d.vacantes.length], ["nov", E2("Novedades", "Updates"), d.novedades.length], ["evt", E2("Eventos", "Events"), ev.vas.length + ev.guardados.length]] as const)
+  const B: Bloque[] = [{ type: "chips", items: ([["biz", E2("Negocios", "Businesses"), d.negocios.length], ["items", E2("Platos y productos", "Dishes & products"), d.platos.length], ["vac", E2("Vacantes", "Jobs"), d.vacantes.length], ["nov", E2("Novedades", "Updates"), d.novedades.length], ["pub", E2("Comunidad", "Community"), d.publicaciones.length], ["evt", E2("Eventos", "Events"), ev.vas.length + ev.guardados.length]] as const)
     .map(([k, l, n]) => ({ l: `${l} · ${n}`, on: f === k, onClick: () => router.push(k === "biz" ? "/cuenta/guardados" : `/cuenta/guardados?f=${k}`) })) }];
   if (f === "biz") {
     if (!d.negocios.length) B.push({ type: "empty", ic: "heart", t: E2("Todavía no guardas negocios", "No saved businesses yet"), s: E2("Toca el corazón en un negocio, o síguelo desde sus novedades, y aquí lo tienes a mano.", "Tap the heart on a business, or follow it from its updates, and keep it handy here."), cta: E2("Explorar negocios", "Explore businesses"), onCta: () => router.push("/negocios") });
@@ -73,6 +74,11 @@ export function Guardados({ d, ev, f, es, yo }: { d: MisGuardados; ev: MisEvento
     key: x.id, ph: x.foto, ini: x.bname.slice(0, 1), t: x.title, s: x.bname.toUpperCase(), chev: true, on: () => router.push(`/n/${x.biz}?tab=nov`),
     acts: [[E2("Quitar", "Remove"), "secondary", () => quitar(() => novGuardar(x.id), E2("Novedad quitada de guardados.", "Update removed from saved."))]],
   })) } : { type: "empty", ic: "news", t: E2("Sin novedades guardadas", "No saved updates"), s: E2("Guarda las ofertas que te gustan en las novedades de cada negocio.", "Save the deals you like in each business’s updates.") });
+  // 11 dic (QA1) · Las publicaciones de la Comunidad que guardas con «Guardar»: abren la publicación; «Quitar» la saca de guardados (comGuardar alterna).
+  if (f === "pub") B.push(d.publicaciones.length ? { type: "rows", rows: d.publicaciones.map((x) => ({
+    key: x.id, ini: x.autor.slice(0, 1), t: x.body.length > 90 ? `${x.body.slice(0, 90).trimEnd()}…` : x.body, s: x.autor.toUpperCase(), chev: true, on: () => router.push(`/comunidad/p/${x.id}`),
+    acts: [[E2("Quitar", "Remove"), "secondary", () => quitar(() => comGuardar(x.id), E2("Publicación quitada de guardados.", "Post removed from saved."))]],
+  })) } : { type: "empty", ic: "heart", t: E2("Sin publicaciones guardadas", "No saved posts"), s: E2("Guarda una publicación de la Comunidad desde su menú y aquí la tienes a mano.", "Save a Community post from its menu and keep it handy here."), cta: E2("Ir a la Comunidad", "Go to the Community"), onCta: () => router.push("/comunidad") });
   if (f === "evt") {
     if (!ev.vas.length && !ev.guardados.length) B.push({ type: "empty", ic: "ticket", t: E2("Sin eventos todavía", "No events yet"), s: E2("Toca «Voy» en un evento o guárdalo con el corazón, y aquí lo tienes a mano.", "Tap “I’m going” on an event or save it with the heart, and keep it handy here."), cta: E2("Ver eventos", "See events"), onCta: () => router.push("/eventos") });
     if (ev.vas.length) {
@@ -86,5 +92,5 @@ export function Guardados({ d, ev, f, es, yo }: { d: MisGuardados; ev: MisEvento
         acts: [[E2("Quitar", "Remove"), "secondary", () => quitar(() => evtGuardar(x.eid), E2("Evento quitado de guardados.", "Event removed from saved."))]] as [string, string, () => void][] })) });
     }
   }
-  return <Marco es={es} code="USR-FAVORITOS" t={E2("Guardados", "Saved")} s={`${d.negocios.length}${E2(" NEGOCIOS · ", " BUSINESSES · ")}${d.platos.length}${E2(" PLATOS Y PRODUCTOS · ", " DISHES & PRODUCTS · ")}${d.vacantes.length}${E2(" VACANTES · ", " JOBS · ")}${d.novedades.length}${E2(" NOVEDADES · ", " UPDATES · ")}${ev.vas.length + ev.guardados.length}${E2(" EVENTOS", " EVENTS")}`} blocks={B} yo={yo} ui={ui} />;
+  return <Marco es={es} code="USR-FAVORITOS" t={E2("Guardados", "Saved")} s={`${d.negocios.length}${E2(" NEGOCIOS · ", " BUSINESSES · ")}${d.platos.length}${E2(" PLATOS Y PRODUCTOS · ", " DISHES & PRODUCTS · ")}${d.vacantes.length}${E2(" VACANTES · ", " JOBS · ")}${d.novedades.length}${E2(" NOVEDADES · ", " UPDATES · ")}${d.publicaciones.length}${E2(" PUBLICACIONES · ", " POSTS · ")}${ev.vas.length + ev.guardados.length}${E2(" EVENTOS", " EVENTS")}`} blocks={B} yo={yo} ui={ui} />;
 }

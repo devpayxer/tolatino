@@ -7,7 +7,7 @@
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
-import { EMERGENCIA911, MAX_FOTOS, MIN_TEXTO, RANGO_ENCUESTA, TEMAS, pareceEmergencia, reglas, revisarPublicacion, type Borrador, type Tipo } from "@/lib/comunidad-filtro";
+import { EMERGENCIA911, MAX_FOTOS, MAX_TEXTO, MIN_TEXTO, RANGO_ENCUESTA, TEMAS, pareceEmergencia, reglas, revisarPublicacion, type Borrador, type Tipo } from "@/lib/comunidad-filtro";
 import { TIPO, rango } from "@/lib/comunidad-comun";
 import { subirFoto } from "@/lib/subir-foto";
 import type { NegocioRec } from "@/lib/comunidad";
@@ -182,8 +182,8 @@ export function Nuevo({ es, yo, ciudad, abierta, silenciado, k, texto, editar, d
                 </div>
               )}
               <div>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><label htmlFor="com-texto" style={K("")}>{TX[kind][0]}</label><span style={{ font: `600 9.5px ${MONO}`, color: n >= MIN_TEXTO ? "var(--tl-open-text)" : "rgba(11,14,18,.6)" }}>{`${n} / ${MIN_TEXTO}+`}</span></div>
-                <textarea id="com-texto" value={body} onChange={(e) => { setBody(e.target.value.slice(0, 1000)); setErr(null); }} placeholder={TX[kind][1]} rows={4} aria-invalid={!!err || undefined}
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><label htmlFor="com-texto" style={K("")}>{TX[kind][0]}</label><span style={{ font: `600 9.5px ${MONO}`, color: n >= MIN_TEXTO ? "var(--tl-open-text)" : "rgba(11,14,18,.6)" }}>{n >= MIN_TEXTO ? `${n} / ${MAX_TEXTO}` : `${n} / ${MIN_TEXTO}+`}</span></div>
+                <textarea id="com-texto" value={body} onChange={(e) => { setBody(e.target.value.slice(0, MAX_TEXTO)); setErr(null); }} placeholder={TX[kind][1]} rows={4} aria-invalid={!!err || undefined}
                   style={{ marginTop: 8, width: "100%", boxSizing: "border-box", minHeight: 108, padding: "12px 14px", borderRadius: 14, border: `1px solid ${err ? "var(--tl-danger)" : "rgba(11,14,18,.12)"}`, outline: "none", resize: "vertical", font: "500 14.5px/1.5 Manrope,sans-serif", color: "var(--tl-ink)", background: "var(--tl-white)" }} />
                 {err && <div role="alert" style={{ marginTop: 8, padding: "11px 13px", borderRadius: 13, background: "rgba(192,57,43,.08)", display: "flex", gap: 9, alignItems: "flex-start" }}><span style={{ display: "grid", flex: "none", paddingTop: 1 }}><Icon name="warning" size={15} color="var(--tl-danger)" /></span><span style={{ font: "600 12.5px/1.45 Manrope,sans-serif", color: "var(--tl-danger)" }}>{es ? err.es : err.en}</span></div>}
                 {emergencia && <div role="note" style={{ marginTop: 8, padding: "11px 13px", borderRadius: 13, background: "rgba(192,57,43,.08)", display: "flex", gap: 9, alignItems: "flex-start" }}><span style={{ display: "grid", flex: "none", paddingTop: 1 }}><Icon name="emergency" size={15} color="var(--tl-danger)" /></span><span style={{ font: "700 12.5px/1.45 Manrope,sans-serif", color: "var(--tl-danger)" }}>{es ? EMERGENCIA911.es : EMERGENCIA911.en}</span></div>}

@@ -23,9 +23,10 @@ vecino. Tema: comunidad._
     recomiendas (de sus categorías) y cuentas qué te hicieron, cuánto pagaste y cómo te trataron.
   - **Encuesta** (se abre en **Cabo**, rango 3): de 2 a 4 opciones y dura **1, 3 o 7 días** (lo más largo lo fija To'Latino en Configuración; de fábrica 7). Votas una vez y ves los %.
   - **Publicación**: un aviso, algo que viste, una foto del barrio.
-  - Hasta **4 fotos** (no en encuestas); les quitamos la ubicación de la cámara. Texto de 10 a 1,000 letras.
+  - Hasta **4 fotos** (no en encuestas); les quitamos la ubicación de la cámara. Texto de 10 a 1,000 letras (el contador dice cuántas llevas de 1,000; lo que no se ve, como espacios invisibles, no cuenta).
   - Ves a quién le sale («Lo ven tus vecinos de Hazleton · sale con tu nombre y tu barrio, nunca tu dirección») y las reglas.
     En escritorio, la vista previa a la derecha.
+- **Guardar:** el menú (···) de una publicación deja **Guardar**. Lo guardado está en **Mi cuenta › Guardados › Comunidad**, donde lo abres o lo quitas con **Quitar**. No salen las que el equipo ocultó, las borradas ni las de personas que bloqueaste.
 - **Tu publicación:** el menú (···) deja **Editar** en los primeros **30 minutos** (de fábrica; To'Latino lo ajusta en Configuración y el menú dice hasta qué hora) y **Borrar** (con **Deshacer** 10 segundos).
 - **De otra persona:** el menú (···) también deja **ver su perfil**, **silenciarla** o **bloquearla** (con Deshacer); tocar su
   nombre abre su perfil. Arriba, **Mensajes** (con un punto si hay algo sin leer) y la pastilla de tu rango abren tus mensajes y tu
@@ -107,9 +108,10 @@ precios. Así nadie publica el teléfono de una persona.
   - **Poll** (opens at **Corporal**, rank 3): from 2 to 4 options and it lasts **1, 3 or 7 days** (the longest is set by To'Latino in Settings;
     7 by default). You vote once and see the percentages.
   - **Post**: a notice, something you saw, a photo of the neighborhood.
-  - Up to **4 photos** (not in polls); we remove the camera's location from them. Text of 10 to 1,000 characters.
+  - Up to **4 photos** (not in polls); we remove the camera's location from them. Text of 10 to 1,000 characters (the counter shows how many you have of 1,000; things you can't see, like invisible spaces, don't count).
   - You see who it shows to («Your Hazleton neighbors see it · it shows with your name and your neighborhood, never your address») and the
     rules. On desktop, the preview is on the right.
+- **Save:** a post's menu (···) has **Save**. What you saved is in **My account › Saved › Community**, where you open it or remove it with **Remove**. Posts the team hid, deleted ones and posts by people you blocked don't show.
 - **Your post:** the menu (···) lets you **Edit** in the first **30 minutes** (default; To'Latino adjusts it in Settings and the menu says
   until what time) and **Delete** (with **Undo** for 10 seconds).
 - **Someone else's post:** the menu (···) also lets you **view their profile**, **mute them** or **block them** (with Undo); tapping their name

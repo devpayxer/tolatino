@@ -52,6 +52,9 @@ export const EMERGENCIA = /\b(emergencia|incendio|se est[aá] quemando|disparos?
 
 export type Falla = { campo: "texto" | "negocio" | "opciones" | "para" | "tema" | "tipo" | "fotos" | "dias"; msg: Bi };
 export const MAX_COMENTARIO = 600;
+/* 11 dic (QA1) · Lo que de verdad se ve de un texto: sin espacios ni caracteres invisibles (ancho cero, joiners, marcas de dirección). Doce «espacios de ancho
+   cero» no son «al menos 10 letras»: la publicación salía en blanco. Solo cuenta para el mínimo y lo vacío; lo que se guarda y lo que revisa el filtro no cambia. */
+export const visible = (t: unknown) => String(t ?? "").replace(/[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFE00-\uFE0F\uFEFF\uFFA0]/g, "").trim();
 const falla = (campo: Falla["campo"], es: string, en: string): Falla => ({ campo, msg: { es, en } });
 
 /* Un texto que escribe un vecino (publicación, opción de encuesta, «para…»; luego comentario, bio y mensaje). */
@@ -70,7 +73,7 @@ export function revisarPublicacion(p: Borrador, dias?: number[]): Falla | null {
   if (!TIPOS.includes(p.kind)) return falla("tipo", "Elige qué quieres publicar.", "Choose what you want to post.");
   const t = String(p.body ?? "").trim();
   if (p.kind === "recomendacion" && !p.business) return falla("negocio", "Elige el negocio que recomiendas.", "Pick the business you recommend.");
-  if (t.length < MIN_TEXTO) return falla("texto", `Escribe al menos ${MIN_TEXTO} letras.`, `Write at least ${MIN_TEXTO} characters.`);
+  if (visible(t).length < MIN_TEXTO) return falla("texto", `Escribe al menos ${MIN_TEXTO} letras.`, `Write at least ${MIN_TEXTO} characters.`);
   if (t.length > MAX_TEXTO) return falla("texto", `Máximo ${MAX_TEXTO} letras.`, `${MAX_TEXTO} characters at most.`);
   const f = revisarTexto(t);
   if (f) return f;
@@ -98,7 +101,7 @@ export function revisarPublicacion(p: Borrador, dias?: number[]): Falla | null {
 /* Un comentario o una respuesta (5b): texto de hasta 600 letras, o solo el negocio que recomienda; mismas reglas que una publicación. */
 export function revisarComentario(c: { body: string; business?: string | null }): Falla | null {
   const t = String(c.body ?? "").trim();
-  if (!t && !c.business) return falla("texto", "Escribe algo o recomienda un negocio.", "Write something or recommend a business.");
+  if (!visible(t) && !c.business) return falla("texto", "Escribe algo o recomienda un negocio.", "Write something or recommend a business.");
   if (t.length > MAX_COMENTARIO) return falla("texto", `Máximo ${MAX_COMENTARIO} letras.`, `${MAX_COMENTARIO} characters at most.`);
   return t ? revisarTexto(t) : null;
 }
@@ -108,7 +111,7 @@ export function revisarComentario(c: { body: string; business?: string | null })
 export const MAX_MENSAJE = 1000;
 export function revisarMensaje(texto: string): Falla | null {
   const t = String(texto ?? "").trim();
-  if (!t) return falla("texto", "Escribe tu mensaje.", "Type your message.");
+  if (!visible(t)) return falla("texto", "Escribe tu mensaje.", "Type your message.");
   if (t.length > MAX_MENSAJE) return falla("texto", `Máximo ${MAX_MENSAJE} letras.`, `${MAX_MENSAJE} characters at most.`);
   const f = revisarTexto(t);
   if (f && TEL.test(t)) return falla("texto", "Por seguridad, sin teléfonos en los mensajes.", "For your safety, no phone numbers in messages.");

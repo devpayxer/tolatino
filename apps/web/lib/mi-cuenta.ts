@@ -1,6 +1,7 @@
 import "server-only";
 import { vencerCitas } from "./citas-flujo";
 import { db } from "./db";
+import { sinBloqueos } from "./comunidad";
 import { misPlatosGuardados } from "./platos-guardados";
 import { vencer } from "./pedidos";
 import { vencerMesas } from "./reservas";
@@ -154,7 +155,7 @@ export type { Bi };
 
 /* ── Guardados (USR-FAVORITOS, diseño favV): negocios que guardas o sigues, platos (9t: lib/platos-guardados.ts), vacantes y novedades guardadas ── */
 export async function misGuardados(userId: string) {
-  const [N, V, P, I] = await Promise.all([
+  const [N, V, P, I, C] = await Promise.all([
     db().query<{ id: string; name: string; foto: string | null; subs: string | null; rating: number | null; reviews: number; verified: boolean; open: boolean | null; saved: boolean; sigue: boolean }>(
       `with ids as (select target_id as id, created_at from favorites where user_id = $1 and kind = 'business'
                     union select target_id, created_at from follows where follower_user_id = $1 and target_kind = 'business' and ended_at is null)
@@ -176,8 +177,16 @@ export async function misGuardados(userId: string) {
          from post_saves s join business_posts p on p.id = s.post_id join businesses b on b.id = p.business_id
         where s.user_id = $1 and post_en_vivo(p) order by s.created_at desc limit 100`, [userId]),
     misPlatosGuardados(userId),
+    // 11 dic (QA1) · Las publicaciones de la Comunidad que guardaste («Guardada en Mi cuenta.» tiene que llevar a algún lado): solo las que siguen visibles y
+    // de personas que no bloqueaste ni te bloquearon, con las mismas reglas del muro (sinBloqueos).
+    db().query<{ id: string; kind: string; body: string; autor: string; ciudad: string }>(
+      `select p.id::text, p.kind, p.body, case when p.author_kind = 'official' then 'To''Latino' else coalesce(nullif(trim(coalesce(u.first_name, '') || coalesce(' ' || left(u.last_name, 1) || '.', '')), ''), 'Vecino') end as autor, p.city_id as ciudad
+         from com_saves s join com_posts p on p.id = s.post_id left join users u on u.id = p.author_user_id
+        where s.user_id = $1 and p.status = 'visible' and p.publish_at <= now() and ${sinBloqueos("p.author_user_id", "$1")}
+          and not exists (select 1 from com_hidden_for h where h.user_id = $1 and h.target_kind = 'post' and h.target_id = p.id)
+        order by s.created_at desc limit 100`, [userId]),
   ]);
-  return { negocios: N.rows, vacantes: V.rows, novedades: P.rows, platos: I };
+  return { negocios: N.rows, vacantes: V.rows, novedades: P.rows, platos: I, publicaciones: C.rows };
 }
 export type MisGuardados = Awaited<ReturnType<typeof misGuardados>>;
 
