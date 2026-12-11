@@ -16375,6 +16375,50 @@ const guardianes = {
     if (!/if \(OD && !avisosDD\) \{/.test(p)) falla(G, PAG, 0, "sin marcar los avisos de DoorDash, el pago no envía");
   },
 
+  /* 9dd-3 · driveLiberarDosFirmas: la ÚNICA salida a mano de una entrega de DoorDash en SOPORTE que DoorDash nunca resolvió (lib/drive-liberar.ts ›
+     liberarSoporteDrive, «DoorDash confirmó que no la tiene»). La puerta: dos personas DISTINTAS (la misma dos veces, no), las dos del equipo activo con
+     el permiso del dinero (tx:aprobar) y la ciudad de la entrega, ninguna el cliente ni su negocio; motivo obligatorio (MOTIVO_MIN ≥ 10). La primera firma
+     solo se anota (auditoría); libera la de la OTRA persona que la nombra, posterior a la entrada en soporte. Solo una fila en soporte, viva y sin recoger,
+     con la fila bloqueada (for update) y la condición repetida en el update; nunca si la lectura de DoorDash la muestra viva. La auditoría (las dos firmas)
+     y el rastro en el pedido en la MISMA transacción. El cierre, el de DoorDash cancela antes de recoger (cancela_doordash, sin cobro, sin cancelar el
+     pedido). Y en app/, quien la llama pasa la persona de su sesión (actorId: <staff>.id, con requerir/staff en el archivo). Al revés: alrevesDriveWebhook. */
+  driveLiberarDosFirmas() {
+    const G = "driveLiberarDosFirmas", LI = "apps/web/lib/drive-liberar.ts";
+    if (!existsSync(LI)) return falla(G, LI, 0, "falta la salida de soporte con dos firmas (liberarSoporteDrive)");
+    const t = sinComent(LI), f = cuerpoFn(t, "liberarSoporteDrive"), fi = cuerpoFn(t, "firmante");
+    if (!f) return falla(G, LI, 0, "falta liberarSoporteDrive");
+    const pos = (re) => f.search(re);
+    const mismo = pos(/\n\s+if \(x\.actorId === x\.segundaFirmaId\) return no\(/), tx0 = pos(/await tx\(async \(c\)/);
+    if (mismo < 0 || tx0 < 0 || mismo > tx0) falla(G, LI, 0, "la segunda firma es de OTRA persona: actorId === segundaFirmaId se rechaza antes de nada");
+    if (!/x = \{ \.\.\.x, actorId: x\.actorId\.toLowerCase\(\), segundaFirmaId: x\.segundaFirmaId\.toLowerCase\(\) \};/.test(f)) falla(G, LI, 0, "las dos personas se comparan normalizadas (minúsculas): la misma con otra forma no cuenta como dos");
+    const mm = Number((/export const MOTIVO_MIN = (\d+);/.exec(t) ?? [])[1] ?? 0);
+    if (mm < 10 || !/const mo = motivoDinero\(x\.motivo, \{ min: MOTIVO_MIN, max: 200 \}\);\n\s+if \(!mo\.ok\) return/.test(f)) falla(G, LI, 0, "motivo obligatorio (motivoDinero con MOTIVO_MIN ≥ 10)");
+    if (!/p\.section = 'tx' and p\.action = 'aprobar' and p\.allowed/.test(fi) || !/m\.status = 'active'/.test(fi) || !/\(cardinality\(coalesce\(m\.cities, '\{\}'::text\[\]\)\) = 0 or \$2::text = any\(m\.cities\)\)/.test(fi))
+      falla(G, LI, 0, "firmante: del equipo activo, con tx:aprobar y la ciudad de la entrega en su rol");
+    const lock = pos(/where d\.id = \$1::bigint for update of d`/), lazo = pos(/for \(const p of \[x\.actorId, x\.segundaFirmaId\]\) \{\n\s+if \(!\(await firmante\(c, p, d\.ciudad\)\)\) return/),
+      per = pos(/if \(await esSuPersona\(c, p, d\.cliente\)\) return/), neg = pos(/if \(await esSuNegocio\(c, p, d\.negocio\)\) return/);
+    if (lock < 0 || lazo < 0 || per < 0 || neg < 0 || !(lock < lazo && lazo < per && per < neg)) falla(G, LI, 0, "las DOS firmas pasan la puerta (firmante, ni su persona ni su negocio) con la fila bloqueada, antes de mover nada");
+    const viv = pos(/if \(!d\.vivo\) return \{ r: "no"/), sop = pos(/if \(!d\.soporte\) return \{ r: "no"/), rec = pos(/if \(d\.recogida\) return \{ r: "no"/);
+    const otra = pos(/actor_id = \$2 and after->>'segunda' = \$3 and at >= \$4::timestamptz and at > now\(\) - make_interval\(hours => \$5::int\)[^`]*`,\n\s+\[x\.entrega, x\.segundaFirmaId, x\.actorId, d\.soporte, FIRMA_HORAS\]/);
+    const espera = pos(/if \(!otra\) \{[\s\S]*?return \{ r: "espera"/), up1 = pos(/set status = 'cancelled', cancelled_by = 'doordash', cancel_reason = \$2, support_at = null[^`]*where id = \$1::bigint and \$\{VIVO\} and support_at is not null and picked_up_at is null`/),
+      up2 = pos(/set status = 'quote_rejected', cancel_reason = \$2, support_at = null[^`]*where id = \$1::bigint and status in \('requesting', 'quote'\) and support_at is not null`/);
+    if (viv < 0 || sop < 0 || rec < 0 || up1 < 0 || up2 < 0 || ![viv, sop, rec].every((i) => i > neg && i < up1 && i < up2)) falla(G, LI, 0, "solo filas EN SOPORTE, vivas y sin recoger (y el update lo repite: support_at is not null)");
+    if (otra < 0 || espera < 0 || !(otra < espera && espera < up1 && espera < up2)) falla(G, LI, 0, "libera solo la firma de la OTRA persona que nombra a esta (posterior al soporte); sin ella, solo se anota y espera");
+    const aud = pos(/await auditar\(c, \{ actor: x\.actorId, action: "drive\.soltar_soporte", [^\n]*\n[^\n]*firmas, primera: \{ quien: x\.segundaFirmaId, motivo: otra\.motivo \}/), ev = pos(/insert into operation_events \(operation_id, kind, actor, actor_id, note\) values \(\$1::bigint, 'drive_liberada'/),
+      fin = pos(/return \{ r: "liberada"/);
+    if (aud < 0 || ev < 0 || fin < 0 || !(up2 < aud && aud < fin && ev < fin)) falla(G, LI, 0, "la auditoría con las dos firmas y el rastro en el pedido, en la MISMA transacción que libera");
+    if (!/auditar\(c, \{ actor: x\.actorId, action: "drive\.soltar_soporte_firma"/.test(f)) falla(G, LI, 0, "la primera firma queda en la auditoría (drive.soltar_soporte_firma)");
+    if (!/const g = await leerEntregaDrive\(d0\.ext\)\.catch\(\(\) => null\);\n\s+if \(g\?\.ok && g\.dato\.estado !== "quote" && g\.dato\.estado !== "cancelled"\)\n\s+return no\(/.test(f)) falla(G, LI, 0, "si la lectura de DoorDash la muestra viva, no se libera");
+    if (!/await cerrarDrive\(\{ entrega: x\.entrega, cierre: "cancela_doordash", cobroDoorDash: 0, cancelaPedido: false, actorId: x\.actorId,/.test(f) || /cerrarDrive\(/.test(f.slice(0, tx0)))
+      falla(G, LI, 0, "el cierre de una liberada es el de DoorDash cancela antes de recoger (cancela_doordash, sin cobro, sin cancelar el pedido), después de liberar");
+    // En app/: la persona de la sesión, nunca un id que llega del cliente.
+    for (const a of codigo) {
+      if (!/^apps\/web\/app\/.*\.(tsx?|mjs)$/.test(a) || !/liberarSoporteDrive/.test(readFileSync(a, "utf8"))) continue;
+      const u = sinComent(a);
+      for (const m of u.matchAll(/liberarSoporteDrive\(\{([^}]*)\}/g)) if (!/actorId: \w+\.id\b/.test(m[1]) || !/\b(?:requerir\(|staff\(\))/.test(u)) falla(G, a, u.slice(0, m.index).split("\n").length, "liberarSoporteDrive desde app/: actorId es la persona de la sesión (requerir/staff → <staff>.id)");
+    }
+  },
+
   /* 9dd-3 (BO; plan doordash-drive.md §4.7) · driveDineroConPermiso: el dinero de Drive que mueve una PERSONA del equipo pasa por UNA puerta
      (lib/drive-staff.ts), que exige el permiso de dinero (tx:aprobar) y la ciudad de la entrega dentro de las de su rol ANTES de mover nada, y audita
      después. Las funciones crudas de lib/drive-dinero.ts (cerrarDrive, creditoDoorDash, devolverCulpaDoorDash) solo las importan el despacho y esa
@@ -16387,7 +16431,7 @@ const guardianes = {
     // devolverCulpaDoorDash. (2) Las del despacho que mueven dinero con una persona detrás (mandarDrive con actor, cancelarEntregaDrive, recobrosDe):
     // solo la puerta. Se ven todas las formas: import {…} from, export {…} from, import * as / export * from, import() directo o guardado en una variable.
     const CRUDAS = /\b(?:cerrarDrive|creditoDoorDash|devolverCulpaDoorDash|ejecutarRecobrosDrive|reintentarRecobrosDrive|anotarAceptada)\b/, CRUDAS_DD = /\b(?:creditoDoorDash|devolverCulpaDoorDash)\b/,
-      DESP = /\b(?:mandarDrive|cancelarEntregaDrive|recobrosDe)\b/;
+      DESP = /\b(?:mandarDrive|cancelarEntregaDrive|recobrosDe)\b/, LIB = "apps/web/lib/drive-liberar.ts", CRUDAS_LIB = /\b(?:creditoDoorDash|devolverCulpaDoorDash|ejecutarRecobrosDrive|reintentarRecobrosDrive|anotarAceptada)\b/;
     const usos = (t, mod, R) => {
       const out = [], M = `["'][^"']*${mod}["']`;
       for (const m of t.matchAll(new RegExp(`(?:import|export)\\s*(?:type\\s*)?\\{([^}]*)\\}\\s*from\\s*${M}`, "g"))) { const x = R.exec(m[1]); if (x) out.push(`${x[0]} (${m[0].startsWith("export") ? "export" : "import"} {…} from)`); }
@@ -16402,7 +16446,8 @@ const guardianes = {
     for (const f of codigo) {
       if (!/^apps\/web\/.*\.(tsx?|jsx?|mjs)$/.test(f) || f.includes("node_modules") || f.includes("/.next/") || [ST, "apps/web/lib/drive-dinero.ts"].includes(f)) continue;
       const t = sinComent(f);
-      for (const u of usos(t, "drive-dinero", f === DD ? CRUDAS_DD : CRUDAS)) falla(G, f, 0, `usa de drive-dinero ${u}: el dinero de Drive de una persona pasa por lib/drive-staff.ts (permiso y ciudad)`);
+      // drive-liberar.ts (la salida de soporte con dos firmas, guardián driveLiberarDosFirmas) solo cierra: cerrarDrive, nada más de lo crudo.
+      for (const u of usos(t, "drive-dinero", f === DD ? CRUDAS_DD : f === LIB ? CRUDAS_LIB : CRUDAS)) falla(G, f, 0, `usa de drive-dinero ${u}: el dinero de Drive de una persona pasa por lib/drive-staff.ts (permiso y ciudad)`);
       if (f === DD) continue;
       for (const u of usos(t, "drive-despacho", DESP)) falla(G, f, 0, `usa del despacho ${u}: mandarDrive, cancelarEntregaDrive o recobrosDe con una persona detrás pasan por lib/drive-staff.ts`);
     }

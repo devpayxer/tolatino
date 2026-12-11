@@ -21,8 +21,10 @@
 //      con su guarda; D la atascada del barrido y el 404 de la lectura; E la huérfana ya cancelada allá y su marca propia; F la que canceló el negocio.
 //   13. (revisión 6) La atascada sin respuesta (o con Drive apagado) pasa a soporte con aviso a los SIN_RESPUESTA_MIN; rechazar sin tocar la fila no manda
 //      al panel; la cuenta de DoorDash se anota al aceptar y un 404 de otra cuenta va a soporte.
+//   14. Liberar a mano la que quedó en soporte y DoorDash nunca resolvió (lib/drive-liberar.ts): dos firmas de personas distintas con permiso y ciudad;
+//      la misma dos veces, otra ciudad, sin soporte o viva en DoorDash → no; doble llamada → «ya»; liberada → panel y driveVivo false.
 // Precondiciones propias (corre dos veces seguidas): sus negocios, su cliente y sus pedidos; enciende «reparto.drive» en hzl solo mientras corre y lo deja
-// como estaba. Guardianes driveWebhookConLlave, driveIdempotente, driveDineroConPermiso, driveLlaveDelEntorno; al revés: alrevesDriveWebhook, alrevesDriveIdem.
+// como estaba. Guardianes driveWebhookConLlave, driveIdempotente, driveDineroConPermiso, driveLiberarDosFirmas, driveLlaveDelEntorno; al revés: alrevesDriveWebhook, alrevesDriveIdem.
 const ENT = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
 const SIMPROV = require('../../scripts/proveedores-sim/sim.cjs');
@@ -595,9 +597,66 @@ async function main() {
     await DD.sincronizarDrive(d22.id, 'api');
     const f22 = await fila(d22.id);
     ok(f22.status === 'requesting' && f22.soporte && f22.motivo === 'otra_cuenta', `1 · la lectura con 404 de otra cuenta tampoco la rechaza: soporte «otra_cuenta» (${JSON.stringify(f22)})`);
+    console.log('14 · Liberar a mano una entrega en soporte que DoorDash nunca resolvió (dos firmas)');
+    // La auditoría REAL (la misma consulta de lib/admin.ts › auditar): la primera firma vive ahí.
+    const auditarReal = async (c, x) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
+      [x.actor, x.action, x.targetKind, x.targetId ?? null, x.city ?? null, x.before === undefined ? null : JSON.stringify(x.before), x.after === undefined ? null : JSON.stringify(x.after), x.reason ?? null]);
+    const LIB = cargar('apps/web/lib/drive-liberar.ts', { './db': D, './admin': { auditar: auditarReal }, './drive-despacho': DD, './drive-dinero': DR, './drive-proveedor': DP });
+    const adm2 = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Segunda', 'Dd3') returning id::text`, [await telNuevo()])).id;
+    await q(`insert into staff_members (user_id, role, cities) values ($1::uuid, 'finanzas', array[$2]::text[]) on conflict (user_id) do update set status = 'active', role = 'finanzas', cities = excluded.cities`, [adm2, CIU]);
+    const MOT = 'DoorDash confirmó por teléfono que no la tiene';
+    const lib = (d, a, b, motivo = MOT) => LIB.liberarSoporteDrive({ entrega: d.id, actorId: a, segundaFirmaId: b, motivo });
+    const enSoporte = async (suf, aceptada, razon) => {
+      const Q = await cotizada(suf, { aceptada });
+      if (aceptada) await DD.sincronizarDrive(Q.d.id, 'api');
+      await q(`update drive_deliveries set support_at = now() - interval '1 hour', support_reason = $2 where id = $1::bigint`, [Q.d.id, razon]);
+      return Q;
+    };
+    const firmasDe = async (id, accion) => (await q1(`select count(*)::int as n from audit_entries where target_kind = 'drive_delivery' and target_id = $1 and action = $2`, [id, accion])).n;
+    const cierres = async (id) => (await q(`select closing from drive_closures where delivery_id = $1::bigint`, [id])).map((x) => x.closing);
+    // Aceptada (el 409 de cancelar con Dasher la dejó en soporte) y DoorDash ya no la tiene: su lectura da 404.
+    const L1 = await enSoporte('v7a', true, 'cancel_not_allowed');
+    SIM.entregasDd.delete(L1.d.ext);
+    const f0 = await fila(L1.d.id);
+    ok(L1.listo && f0.status === 'created' && f0.soporte && await ledger(L1.d.id) === 2 && await DD.driveVivo(db, L1.P.op), `preparada: aceptada, en soporte y VIVA (el equipo no la puede tomar) (${JSON.stringify(f0)})`);
+    const n1 = await lib(L1.d, adm, adm), n1b = await lib(L1.d, adm, adm.toUpperCase());
+    ok(!n1.ok && !n1b.ok && /otra persona/.test(n1.msg.es) && await firmasDe(L1.d.id, 'drive.soltar_soporte_firma') === 0, 'la misma persona firma dos veces (también con otra forma del id) → no, sin anotar nada');
+    const n2 = await lib(L1.d, adm, adm2, 'no');
+    ok(!n2.ok && /motivo/i.test(n2.msg.es), 'sin motivo (menos de 10 letras) → no');
+    const n3 = await lib(L1.d, adm, admOtra), n3b = await lib(L1.d, admOtra, adm);
+    ok(!n3.ok && /segunda firma/.test(n3.msg.es) && !n3b.ok && /permiso/.test(n3b.msg.es) && await firmasDe(L1.d.id, 'drive.soltar_soporte_firma') === 0, 'una firma de OTRA ciudad (Admin de alw) → no, sea la primera o la segunda');
+    const p1 = await lib(L1.d, adm, adm2), p1b = await lib(L1.d, adm, adm2);
+    const fp = await fila(L1.d.id);
+    ok(p1.ok && p1.estado === 'espera_firma' && p1b.ok && p1b.estado === 'espera_firma' && fp.status === 'created' && fp.soporte && await DD.driveVivo(db, L1.P.op) && await firmasDe(L1.d.id, 'drive.soltar_soporte_firma') === 1,
+      `la primera firma (dos veces) solo se anota UNA vez y espera: sigue en soporte y viva (${JSON.stringify(fp)})`);
+    const p2 = await lib(L1.d, adm2, adm);
+    const fL = await q1(`select status, cancelled_by, cancel_reason, support_at is not null as soporte from drive_deliveries where id = $1::bigint`, [L1.d.id]);
+    const audL = await q1(`select actor_id, after, reason from audit_entries where target_kind = 'drive_delivery' and target_id = $1 and action = 'drive.soltar_soporte'`, [L1.d.id]);
+    const credito = (await q1(`select count(*)::int as n from drive_ledger where delivery_id = $1::bigint and kind = 'credit'`, [L1.d.id])).n;
+    ok(p2.ok && p2.estado === 'liberada' && fL.status === 'cancelled' && fL.cancelled_by === 'doordash' && fL.cancel_reason === 'liberada_soporte' && !fL.soporte && !(await DD.driveVivo(db, L1.P.op)) && nadie(L1.P.num),
+      `la segunda firma de OTRA persona libera: «cancelled» por DoorDash, fuera de soporte, driveVivo false y el pedido al panel (${JSON.stringify(fL)})`);
+    ok(JSON.stringify(await cierres(L1.d.id)) === '["doordash_cancel"]' && credito === 1, 'el cierre es el de DoorDash cancela antes de recoger (doordash_cancel, crédito de lo anotado), sin devolución al cliente');
+    ok(audL && audL.actor_id === adm2 && audL.after.firmas.includes(adm) && audL.after.firmas.includes(adm2) && audL.reason === MOT && audL.after.primera.motivo === MOT && await ev(L1.P.op, 'drive_liberada') === 1,
+      'la auditoría con las dos personas y los dos motivos, y el rastro en el pedido (drive_liberada)');
+    const p3 = await lib(L1.d, adm2, adm), p4 = await lib(L1.d, adm, adm2);
+    ok(p3.ok && p3.estado === 'ya' && p4.ok && p4.estado === 'ya' && (await cierres(L1.d.id)).length === 1 && await firmasDe(L1.d.id, 'drive.soltar_soporte') === 1 && await ev(L1.P.op, 'drive_liberada') === 1,
+      'otra llamada (la misma o la de la otra persona) → «ya», idempotente: un cierre, un asiento, un rastro');
+    // Sin aceptar (sin respuesta): «quote_rejected», nada en el libro ni cierre.
+    const L2 = await enSoporte('v7b', false, 'sin_respuesta');
+    SIM.entregasDd.delete(L2.d.ext);
+    const q1a = await lib(L2.d, adm2, adm), q1b = await lib(L2.d, adm, adm2), fL2 = await fila(L2.d.id);
+    ok(q1a.ok && q1a.estado === 'espera_firma' && q1b.ok && q1b.estado === 'liberada' && fL2.status === 'quote_rejected' && !fL2.soporte && await ledger(L2.d.id) === 0 && (await cierres(L2.d.id)).length === 0
+      && !(await DD.driveVivo(db, L2.P.op)) && nadie(L2.P.num), `sin aceptar: «quote_rejected», sin libro ni cierre, y el pedido al panel (${JSON.stringify(fL2)})`);
+    // Fuera de soporte → no; DoorDash la muestra viva → no.
+    const L3 = await cotizada('v7c');
+    const rL3 = await lib(L3.d, adm, adm2);
+    ok(!rL3.ok && /no está en soporte/.test(rL3.msg.es) && (await fila(L3.d.id)).status === 'quote' && await firmasDe(L3.d.id, 'drive.soltar_soporte_firma') === 0, 'una fila que no está en soporte → no (ni firma anotada)');
+    const L4 = await enSoporte('v7d', true, 'cancel_not_allowed');
+    const rL4 = await lib(L4.d, adm, adm2);
+    ok(L4.listo && !rL4.ok && /viva/.test(rL4.msg.es) && (await fila(L4.d.id)).soporte && await DD.driveVivo(db, L4.P.op), 'la lectura de DoorDash la muestra viva → no se libera (sigue en soporte)');
     // Las de esta corrida quedan con su aviso real (la siguiente corrida no las arrastra).
     await DDn.avisarSoporteAtascado();
-    await q(`update staff_members set status = 'removed' where user_id = any($1::uuid[])`, [[adm, admOtra]]);
+    await q(`update staff_members set status = 'removed' where user_id = any($1::uuid[])`, [[adm, admOtra, adm2]]);
 
     console.log(`   · ${checks} comprobaciones en ${Math.round((Date.now() - t0) / 1000)} s`);
   } finally {

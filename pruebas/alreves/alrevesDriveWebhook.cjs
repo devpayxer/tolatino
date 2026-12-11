@@ -8,7 +8,7 @@ const R = ENT.RAIZ;
 const W = 'driveWebhookConLlave', DN = 'driveDineroConPermiso', LL = 'driveLlaveDelEntorno';
 const RO = 'apps/web/app/api/doordash/webhook/route.ts', DP = 'apps/web/lib/drive-proveedor.ts', GEN = 'apps/web/app/api/admin/llavero/doordash-avisos/route.ts', ST = 'apps/web/lib/drive-staff.ts',
   DD = 'apps/web/lib/drive-despacho.ts', LV = 'apps/web/lib/tiendas/llavero.ts', LP = 'apps/web/lib/llaves-proveedores.ts', SJ = 'infra/comun/secretos.json', RT = 'apps/web/app/api/admin/llavero/route.ts',
-  NUEVO = 'apps/web/lib/zz-alreves-drive.ts';
+  NUEVO = 'apps/web/lib/zz-alreves-drive.ts', LG = 'driveLiberarDosFirmas', LI = 'apps/web/lib/drive-liberar.ts', NUEVO_APP = 'apps/web/app/admin/zz-alreves-liberar.ts';
 let bien = 0, total = 0;
 const caso = (ok, que, extra = '') => { total++; if (ok) bien++; console.log(`  ${ok ? '✓' : '✗'} ${que}${extra ? ' → ' + extra : ''}`); };
 const casos = [
@@ -113,6 +113,27 @@ const casos = [
   [DN, DD, '  await anotarCuenta(entrega);\n', '', 'la cuenta de DoorDash se anota antes de aceptar'],
   [DN, DD, '    if (r.estado === 404 && r.codigo === "unknown_delivery_id" && (await otraCuenta(d0.ext))) await soporteOtraCuenta(d0.ext);\n    else if', '    if', 'la cuenta de DoorDash se anota antes de aceptar'],
   [DN, DD, "and ($2::text is null or body->>'cuenta' is distinct from $2) limit 1", "and $2::text is null limit 1", 'la cuenta de DoorDash se anota antes de aceptar'],
+  // 9dd-3 · Liberar una entrega en SOPORTE con dos firmas (lib/drive-liberar.ts): la misma persona dos veces, sin normalizar, sin motivo, la puerta de una
+  // sola firma o sin permiso/ciudad, sin candado, fuera de soporte, sin la firma de la otra persona, sin auditoría, sin mirar a DoorDash, con otro cierre;
+  // drive-liberar con otra función cruda del dinero; y una pantalla que pasa la persona que llega del cliente.
+  [LG, LI, '  if (x.actorId === x.segundaFirmaId) return no(', '  if (false) return no(', 'la segunda firma es de OTRA persona'],
+  [LG, LI, '  x = { ...x, actorId: x.actorId.toLowerCase(), segundaFirmaId: x.segundaFirmaId.toLowerCase() };\n', '', 'las dos personas se comparan normalizadas'],
+  [LG, LI, 'export const MOTIVO_MIN = 10;', 'export const MOTIVO_MIN = 3;', 'motivo obligatorio'],
+  [LG, LI, "p.section = 'tx' and p.action = 'aprobar' and p.allowed", 'p.allowed', 'firmante: del equipo activo'],
+  [LG, LI, "(cardinality(coalesce(m.cities, '{}'::text[])) = 0 or $2::text = any(m.cities))", '$2::text is not null', 'firmante: del equipo activo'],
+  [LG, LI, '    for (const p of [x.actorId, x.segundaFirmaId]) {', '    for (const p of [x.actorId]) {', 'las DOS firmas pasan la puerta'],
+  [LG, LI, ' where d.id = $1::bigint for update of d`', ' where d.id = $1::bigint`', 'las DOS firmas pasan la puerta'],
+  [LG, LI, '      if (await esSuNegocio(c, p, d.negocio)) return', '      if (false) return', 'las DOS firmas pasan la puerta'],
+  [LG, LI, '    if (!d.soporte) return { r: "no",', '    if (false) return { r: "no",', 'solo filas EN SOPORTE'],
+  [LG, LI, "where id = $1::bigint and status in ('requesting', 'quote') and support_at is not null`", "where id = $1::bigint and status in ('requesting', 'quote')`", 'solo filas EN SOPORTE'],
+  [LG, LI, '[x.entrega, x.segundaFirmaId, x.actorId, d.soporte, FIRMA_HORAS]', '[x.entrega, x.actorId, x.segundaFirmaId, d.soporte, FIRMA_HORAS]', 'libera solo la firma de la OTRA persona'],
+  [LG, LI, '    if (!otra) {', '    if (false) {', 'libera solo la firma de la OTRA persona'],
+  [LG, LI, '    await auditar(c, { actor: x.actorId, action: "drive.soltar_soporte", targetKind', '    void ({ actor: x.actorId, action: "drive.soltar_soporte", targetKind', 'la auditoría con las dos firmas'],
+  [LG, LI, '      if (!ya.rowCount) await auditar(c, { actor: x.actorId, action: "drive.soltar_soporte_firma"', '      if (!ya.rowCount) void ({ actor: x.actorId, action: "drive.soltar_soporte_firma"', 'la primera firma queda en la auditoría'],
+  [LG, LI, '    if (g?.ok && g.dato.estado !== "quote" && g.dato.estado !== "cancelled")', '    if (false)', 'si la lectura de DoorDash la muestra viva'],
+  [LG, LI, 'cierre: "cancela_doordash", cobroDoorDash: 0, cancelaPedido: false', 'cierre: "cancela_tolatino", cobroDoorDash: 0, cancelaPedido: true', 'el cierre de una liberada'],
+  [DN, LI, 'import { cerrarDrive } from "./drive-dinero";', 'import { cerrarDrive, creditoDoorDash } from "./drive-dinero";', 'usa de drive-dinero creditoDoorDash (import {…} from)'],
+  [LG, NUEVO_APP, null, 'import { liberarSoporteDrive } from "@/lib/drive-liberar";\nexport async function x(f: { a: string; b: string }) { return liberarSoporteDrive({ entrega: "1", actorId: f.a, motivo: "DoorDash dijo que no", segundaFirmaId: f.b }); }\n', 'liberarSoporteDrive desde app/'],
   // Las llaves de DoorDash y su modo.
   [LL, LV, '    if (!esModoDoordash(modoDoordash)) return mal(', '    if (false) return mal(', 'revisarTexto: las llaves de DoorDash exigen su modo'],
   [LL, LV, '    if (prod && modoDoordash !== "produccion") return mal(', '    if (false) return mal(', 'revisarTexto: las llaves de DoorDash exigen su modo'],
