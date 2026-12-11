@@ -31314,6 +31314,12 @@ const guardianes = {
     if (!/or \(new\.closing in \('customer_fault', 'lost'\) and \(d\.picked_up_at is null or d\.status not in \('cancelled', 'returned'\)\)\) then raise exception/.test(sp(ultimaFn("drive_closures_antes")))) falla(G, MIG, 0, "M5: culpa del cliente y perdido solo con la entrega recogida y terminada sin entregar (cancelled o returned)");
     if (!/`drive-dd-credit-\$\{x\.ref\}`/.test(d) || !/`drive-dd-ret-\$\{x\.ref\}`/.test(d) || /`drive-(credit|ret)-\$\{x\.ref\}`/.test(d)) falla(G, D, 0, "M5: las llaves de un crédito de DoorDash van aparte (drive-dd-…): nunca chocan con las del cierre (drive-<asiento>-<entrega>)");
     if (!/if \(cierre === "cancela_doordash" && !d\.cancelaPedido\) \{ if \(queda\) \{ plan\.absorbe = queda; plan\.libro\.push\(\{ kind: "absorbed", centavos: queda \}\); \} return plan; \}/.test(kc)) falla(G, "apps/web/lib/drive-dinero-calculo.ts", 0, "M5: lo que DoorDash se quedó de una cancelación suya con el pedido vivo lo pone To'Latino (nunca sin dueño)");
+    // M6 (BO #4) · La vuelta la pone To'Latino solo los primeros 60 días con DoorDash en la ciudad; el día de inicio lo dice la base, nunca el código.
+    if (!/if \(d\.vueltaAbsorbe\) \{ plan\.libro\.push\(\{ kind: "absorbed", centavos: F \}\); plan\.absorbe = F; F = 0; \} \} recobrar\(R \+ F, d\.restante\);/.test(kc)) falla(G, "apps/web/lib/drive-dinero-calculo.ts", 0, "M6: pasados los 60 días, la vuelta (60 %) se le recobra al negocio con la entrega");
+    if (!/drive_vuelta_absorbe\(d\.city_id, coalesce\(d\.returned_at, now\(\)\)\) as absorbe/.test(d) || !/vueltaAbsorbe: d\.absorbe,/.test(d)) falla(G, D, 0, "M6: cerrarDrive pregunta a la base si la vuelta la pone To'Latino (drive_vuelta_absorbe, por la ciudad y el día de la vuelta)");
+    if (!/select coalesce\(\(select p_at < s\.started_at \+ interval '60 days' from drive_city_starts s where s\.city_id = p_city\), true\)/.test(sp(ultimaFn("drive_vuelta_absorbe")))
+      || !/new\.started_at := now\(\);/.test(sp(ultimaFn("drive_city_starts_antes")))
+      || !/create trigger feature_flags_drive_inicio after insert or update on feature_flags for each row when \(new\.key = 'reparto\.drive'\) execute function drive_inicio_ciudades\(\);/.test(todo)) falla(G, MIG, 0, "M6: el día en que se encendió DoorDash en cada ciudad lo anota la base (drive_city_starts, con su hora) y los 60 días salen de ahí");
     if (!/async buscarRecobroDrive\(ref: string, x: \{ pi: string \} \| \{ grupo: string; cuenta: string \}\): Promise<Consulta>/.test(p) || !/metadata->>'tl_drive' = \$2/.test(p) || !/y\.metadata\?\.tl_drive === ref/.test(p)) falla(G, P, 0, "M1: pasarela.buscarRecobroDrive busca el reverso y la devolución por su metadata tl_drive");
     if (/application_fee|revertirTransferencia\(|pasarela\.devolver\(|pasarela\.cobrar\(/.test(d)) falla(G, D, 0, "el recobro de Drive no va por application_fee, ni por otra reversión ni por una devolución directa: un solo camino (revertirCobro)");
     for (const f of codigo) {
@@ -31341,7 +31347,7 @@ const guardianes = {
   driveLibroSoloInsercion() {
     const G = "driveLibroSoloInsercion", MIG = "packages/db/migrations";
     const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
-    const T = ["drive_city_rules", "business_drive_rules", "operation_drive_splits", "drive_events", "drive_ledger", "drive_closures", "drive_recoveries", "drive_recovery_results"];
+    const T = ["drive_city_rules", "drive_city_starts", "business_drive_rules", "operation_drive_splits", "drive_events", "drive_ledger", "drive_closures", "drive_recoveries", "drive_recovery_results"];
     for (const tb of T) {
       if (!new RegExp(`create trigger ${tb}_inmutable before update or delete on ${tb} for each row execute function reparto_solo_insercion\\(\\);`).test(todo)) falla(G, MIG, 0, `${tb} es solo de inserción`);
       if (!new RegExp(`create trigger ${tb}_sin_truncate before truncate on ${tb} for each statement execute function reparto_solo_insercion\\(\\);`).test(todo)) falla(G, MIG, 0, `${tb}: sin truncate`);

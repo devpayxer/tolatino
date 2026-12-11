@@ -36,7 +36,8 @@ export const parteDelNegocio = (devuelto: number, total: number, fee: number) =>
    cierre:
    · entregado          DoorDash la entregó: el negocio paga R.
    · culpa_cliente      no se entregó por el cliente (no contesta, dirección mal): sin devolución al cliente; el negocio paga R; la vuelta, si la hubo, la
-                        pone To'Latino (BO #4).
+                        pone To'Latino los primeros 60 días con DoorDash en la ciudad (BO #4; la base lo dice: drive_vuelta_absorbe → vueltaAbsorbe);
+                        después, el negocio (se suma a lo que se le recobra).
    · perdido            el Dasher la perdió (o se perdió en la vuelta, failed_to_return): To'Latino devuelve al cliente y el negocio cobra su comida sin
                         esperar a DoorDash (BO #5); la devolución no toca la transferencia del negocio (conserva) y To'Latino lo reclama.
    · cancela_negocio    el negocio canceló: devolución completa al cliente; lo que DoorDash cobró lo paga el negocio (antes del Dasher, la matriz de
@@ -49,7 +50,7 @@ export const parteDelNegocio = (devuelto: number, total: number, fee: number) =>
 export type Cierre = "entregado" | "culpa_cliente" | "perdido" | "cancela_negocio" | "cancela_tolatino" | "cancela_doordash";
 export type DatosCierre = {
   total: number; fee: number; restante: number; costo: number; propina: number; tarifa: number; devuelto: number; vuelta: boolean;
-  cobroDoorDash: number; cancelaPedido: boolean;
+  cobroDoorDash: number; cancelaPedido: boolean; vueltaAbsorbe: boolean;
 };
 export type Asiento = { kind: "cancel_fee" | "return_fee" | "credit" | "absorbed"; centavos: number };
 export type PlanCierre = {
@@ -66,8 +67,12 @@ export function planCierre(cierre: Cierre, d: DatosCierre): PlanCierre {
   // Lo que se le recobra al negocio: de su transferencia hasta donde alcance; el resto, deuda.
   const recobrar = (x: number, restante: number) => { plan.reverso = Math.max(0, Math.min(x, restante)); plan.deuda = x - plan.reverso; };
   if (cierre === "entregado" || cierre === "culpa_cliente") {
-    if (cierre === "culpa_cliente" && d.vuelta) { const F = cargoVuelta(d.tarifa); plan.libro.push({ kind: "return_fee", centavos: -F }, { kind: "absorbed", centavos: F }); plan.absorbe = F; }
-    recobrar(R, d.restante);
+    let F = 0;
+    if (cierre === "culpa_cliente" && d.vuelta) {
+      F = cargoVuelta(d.tarifa); plan.libro.push({ kind: "return_fee", centavos: -F });
+      if (d.vueltaAbsorbe) { plan.libro.push({ kind: "absorbed", centavos: F }); plan.absorbe = F; F = 0; }
+    }
+    recobrar(R + F, d.restante);
   } else if (cierre === "perdido") {
     recobrar(R, d.restante);
     plan.cliente = completa; plan.conserva = true; plan.absorbe = completa;

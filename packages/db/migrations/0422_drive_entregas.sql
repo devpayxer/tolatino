@@ -64,6 +64,8 @@ begin
   new.base_cents := o.subtotal_cents; new.customer_cents := cargo; new.tip_cents := o.tip_cents;
   new.business_cap_cents := least(r.business_cap_cents, l.tope_max);   -- un límite de la ciudad bajado después también manda
   new.quote_cost_cents := null; new.created_at := now();
+  -- Por si acaso: la ciudad empieza su cuenta de DoorDash con su primer pedido si el encendido no la anotó (0423, drive_city_starts; M6).
+  insert into drive_city_starts (city_id) values (o.city_id) on conflict (city_id) do nothing;
   return new;
 end $$;
 drop trigger if exists operation_drive_splits_antes on operation_drive_splits;

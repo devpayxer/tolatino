@@ -46,6 +46,12 @@ const casos = [
   [U, 'M5: un pedido entregado se cierra como perdido', M3, "(d.picked_up_at is null or d.status not in ('cancelled', 'returned'))", "d.picked_up_at is null", true],
   [U, 'M5: el crédito de DoorDash con la llave del cierre (choca con drive-credit-<entrega>)', D, "`drive-dd-credit-${x.ref}`", "`drive-credit-${x.ref}`", true],
   [U, 'M5: lo que DoorDash se quedó con el pedido vivo queda sin dueño', K, '{ if (queda) { plan.absorbe = queda; plan.libro.push({ kind: "absorbed", centavos: queda }); } return plan; }', '{ return plan; }', true],
+  // M6: la vuelta, los primeros 60 días.
+  [U, 'M6: la vuelta la pone To\'Latino para siempre', K, 'if (d.vueltaAbsorbe) { plan.libro.push', 'if (true) { plan.libro.push', true],
+  [U, 'M6: los 60 días escritos en el código en vez de salir de la base', D, 'drive_vuelta_absorbe(d.city_id, coalesce(d.returned_at, now())) as absorbe', 'true as absorbe', true],
+  [U, 'M6: el día de inicio lo pone quien escribe (se puede atrasar)', M3, "  new.started_at := now(); new.created_at := now();", "  new.created_at := now();", true],
+  [U, 'M6: 90 días en vez de 60', M3, "p_at < s.started_at + interval '60 days'", "p_at < s.started_at + interval '90 days'", true],
+  [L, 'M6: el inicio de la ciudad se puede editar', M3, 'create trigger drive_city_starts_inmutable before update or delete on drive_city_starts', 'create trigger drive_city_starts_inmutable before delete on drive_city_starts', true],
   // Propina con comisión.
   [T, 'la propina paga comisión (subtotal + propina)', P, 'total, subtotal: sub - desc, pm, userId', 'total, subtotal: sub - desc + propina, pm, userId', true],
   [T, 'el recobro sin la propina entera', K, 'export const recobroDe = (costo: number, propina: number) => costo + propina;', 'export const recobroDe = (costo: number, propina: number) => costo + Math.floor(propina * 0.9);', true],
