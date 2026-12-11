@@ -99,7 +99,7 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: Y
   const cancelar = () => { setDest(null); setRTxt(""); setAtt(null); };
   const enviar = async (modo: "main" | "inline") => {
     const t = (modo === "inline" ? rTxt : txt).trim(), d = modo === "main" && D ? null : dest;
-    if (!t && !att) return;
+    if ((!t && !att) || san) return;
     const r = await correr(() => comComentar(pub.id, { body: t, business: att?.id ?? null, parent: d?.root ?? null, replyTo: d?.to ?? null })); if (!r) return;
     if (!r.ok) return fallo(r);
     if (modo === "inline") setRTxt(""); else setTxt("");
@@ -239,7 +239,8 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: Y
   const T = h.destacada, raices = [...h.raices, ...extra], n = pub.comentarios;
   const kick = T ? `${h.kicker === "mejor" ? E2(`LE SIRVIÓ A ${primero(pub.autor.nombre).toUpperCase()}`, `HELPED ${primero(pub.autor.nombre).toUpperCase()}`) : E2("MÁS VOTADA", "TOP VOTED")} · ${T.up} ${E2(T.up === 1 ? "VOTO" : "VOTOS", T.up === 1 ? "VOTE" : "VOTES")}` : "";
   const ph = pub.kind === "pregunta" ? E2("¿Conoces a alguien? Recomiéndalo o cuenta tu experiencia…", "Know someone? Recommend them or share your experience…") : E2("Escribe un comentario…", "Write a comment…");
-  const puedeEnviar = !!(txt.trim() || att);
+  const san = yo.sancion && !yo.sancion.puedeComentar ? yo.sancion : null; // 11 dic (QA1) · con silencio no se comenta: el aviso con su fecha y la caja apagada (el servidor niega igual)
+  const puedeEnviar = !san && !!(txt.trim() || att);
   return (
     <div data-screen-label="Publicación · hilo" style={{ display: "flex", flexDirection: "column", gap: 12, padding: D ? 0 : "12px 16px 0" }}>
       {T && (
@@ -266,7 +267,8 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: Y
                 style={{ padding: "5px 10px", borderRadius: 8, background: orden === k ? "var(--tl-white)" : "transparent", color: orden === k ? "var(--tl-ink)" : "rgba(11,14,18,.6)", font: "700 11px Manrope,sans-serif", cursor: "pointer", whiteSpace: "nowrap" }}>{es ? a : b}</span>))}
           </div>
         </div>
-        {D && !h.cerrados && (
+        {D && !h.cerrados && san && <div role="alert" style={{ padding: "12px 14px", borderRadius: 14, background: "rgba(192,57,43,.08)", font: "600 13px/1.5 Manrope,sans-serif", color: "var(--tl-danger)" }}>{es ? san.es : san.en} <a href="/cuenta/moderacion" style={{ font: "800 13px Manrope,sans-serif", color: "var(--tl-action)", textDecoration: "none" }}>{E2("Ver y apelar", "View and appeal")}</a></div>}
+        {D && !h.cerrados && !san && (
           <div data-screen-label="Publicación · comentar desktop" style={{ borderRadius: 18, background: "var(--tl-white)", border: `1.5px solid ${txt.trim() || (att && !dest) ? "var(--tl-action)" : "rgba(11,14,18,.08)"}`, padding: "14px 16px" }}>
             <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
               <span style={{ width: 36, height: 36, borderRadius: 99, background: fondo(yo.foto, 36), backgroundSize: "cover", backgroundColor: "var(--tl-desk)", display: "grid", placeItems: "center", font: "800 12px Sora,sans-serif", flex: "none" }}>{yo.foto ? "" : yo.ini}</span>
@@ -290,7 +292,8 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: Y
         ) : raices.map(tarjeta)}
         {mas && <div style={{ display: "flex", justifyContent: "center", padding: "4px 0 8px" }}><Button variant="secondary" size="md" disabled={busy} onClick={() => void masRaices()}>{E2("Ver más comentarios", "See more comments")}</Button></div>}
       </div>
-      {!D && !h.cerrados && (
+      {!D && !h.cerrados && san && <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 40, background: "rgba(247,246,243,.96)", borderTop: "1px solid rgba(11,14,18,.08)", padding: "10px 14px 26px" }}><div role="alert" style={{ padding: "12px 14px", borderRadius: 14, background: "rgba(192,57,43,.08)", font: "600 13px/1.5 Manrope,sans-serif", color: "var(--tl-danger)" }}>{es ? san.es : san.en} <a href="/cuenta/moderacion" style={{ font: "800 13px Manrope,sans-serif", color: "var(--tl-action)", textDecoration: "none" }}>{E2("Ver y apelar", "View and appeal")}</a></div></div>}
+      {!D && !h.cerrados && !san && (
         <div data-screen-label="Publicación · comentar" style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 40, background: "rgba(247,246,243,.96)", backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)", borderTop: "1px solid rgba(11,14,18,.08)", padding: "10px 14px 26px" }}>
           {dest && <div style={{ marginBottom: 8, display: "flex", alignItems: "center", gap: 8, font: "600 12px Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}><span style={{ flex: 1, minWidth: 0 }}>{E2(`Respondiendo a ${dest.nombre}`, `Replying to ${dest.nombre}`)}</span><span role="button" aria-label={E2("No responder", "Don't reply")} onClick={() => { setDest(null); setTxt(""); }} {...tec(() => { setDest(null); setTxt(""); })} style={{ display: "grid", cursor: "pointer" }}><Icon name="close" size={14} /></span></div>}
           {adjunto(() => setAtt(null))}

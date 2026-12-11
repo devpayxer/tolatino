@@ -17,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
   const [ed, maxDias] = await Promise.all([sp.editar ? paraEditar(s.u.id, String(sp.editar)) : null, valor("com_encuesta_dias_max")]);
   const k = (["pregunta", "recomendacion", "encuesta", "publicacion"] as const).find((x) => x === sp.k) ?? "pregunta";
   return (
-    <Nuevo es={s.es} yo={s.me} ciudad={s.ciudad} abierta={s.loc.c.status === "on"} silenciado={s.perfil.silenciado} k={k} texto={typeof sp.q === "string" ? sp.q.slice(0, 300) : ""} diasEnc={diasEncuesta(maxDias)}
+    <Nuevo es={s.es} yo={s.me} ciudad={s.ciudad} abierta={s.loc.c.status === "on"} k={k} texto={typeof sp.q === "string" ? sp.q.slice(0, 300) : ""} diasEnc={diasEncuesta(maxDias)}
       editar={sp.editar ? (ed ? { id: String(sp.editar), ...ed } : { id: String(sp.editar), noEsta: true }) : null} />
   );
 }

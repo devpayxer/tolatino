@@ -5,7 +5,7 @@ import { centroSQL, type Punto } from "./punto";
 import { DESHACER_S, RANGO_ENCUESTA, MAX_FOTOS, diasEncuesta, pareceEmergencia, revisarPublicacion, type Borrador, type Falla } from "./comunidad-filtro";
 import { cfgSql, valor } from "./config";
 import { dominioDe, porcentajes, type Anf, type Autor, type Filtros, type Pub } from "./comunidad-comun";
-import { efectoSancion, limiteDia, noPuede, revisarAlEscribir, revisarFotosCom } from "./moderacion";
+import { avisoSancion, efectoSancion, limiteDia, noPuede, revisarAlEscribir, revisarFotosCom } from "./moderacion";
 import { detectarIdioma, idiomaTexto } from "./traductor";
 
 /* Comunidad · el muro, publicar y la publicación (APP-COM-FEED, APP-COM-NUEVO, APP-COM-POST; fase5-comunidad.md §4 5a).
@@ -141,12 +141,13 @@ export async function armar(filas: Fila[], viewer: string): Promise<Pub[]> {
 /* Perfil de la Comunidad de quien mira (se crea al entrar por primera vez). */
 export async function miPerfil(userId: string) {
   await db().query(`insert into community_profiles (user_id) values ($1) on conflict (user_id) do nothing`, [userId]);
-  const r = (await db().query<{ rango: number; first_name: string | null; last_name: string | null; photo_url: string | null; ciudad: string | null; estado: string; hasta: string | null; motivo: string | null }>(
-    `select cp.rank_level as rango, u.first_name, u.last_name, u.photo_url, u.home_city_id as ciudad, cuenta_estado(u.status, u.status_until) as estado,
-            ${ISO("u.status_until")} as hasta, u.status_reason as motivo
+  const r = (await db().query<{ rango: number; first_name: string | null; last_name: string | null; photo_url: string | null; ciudad: string | null }>(
+    `select cp.rank_level as rango, u.first_name, u.last_name, u.photo_url, u.home_city_id as ciudad
        from users u join community_profiles cp on cp.user_id = u.id where u.id = $1`, [userId])).rows[0]!;
+  // 11 dic (QA1) · La sanción viva con su aviso ya escrito (fecha en la zona de la ciudad, motivo y lo que sí puede): el mismo en Publicar y en el hilo.
+  const sancion = avisoSancion(await efectoSancion(db(), userId));
   const n = corto(r.first_name, r.last_name);
-  return { rango: r.rango, nombre: n, primer: (r.first_name ?? "").trim() || n, ini: ini(n), foto: r.photo_url, ciudad: r.ciudad, silenciado: r.estado === "muted" ? { hasta: r.hasta, motivo: r.motivo } : null };
+  return { rango: r.rango, nombre: n, primer: (r.first_name ?? "").trim() || n, ini: ini(n), foto: r.photo_url, ciudad: r.ciudad, sancion };
 }
 export type MiPerfil = Awaited<ReturnType<typeof miPerfil>>;
 

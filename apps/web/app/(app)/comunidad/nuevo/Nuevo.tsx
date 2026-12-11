@@ -25,8 +25,8 @@ type Editar = { id: string; noEsta: true } | { id: string; kind: Tipo; body: str
 type Foto = { id: string; url: string };
 const K = (s: string) => ({ font: `700 10px ${MONO}`, letterSpacing: ".2em", color: "rgba(11,14,18,.6)", ...(s ? {} : {}) });
 
-export function Nuevo({ es, yo, ciudad, abierta, silenciado, k, texto, editar, diasEnc }: {
-  es: boolean; yo: YoCom; ciudad: string; abierta: boolean; silenciado: { hasta: string | null; motivo: string | null } | null; k: Tipo; texto: string; editar: Editar | null; diasEnc: number[];
+export function Nuevo({ es, yo, ciudad, abierta, k, texto, editar, diasEnc }: {
+  es: boolean; yo: YoCom; ciudad: string; abierta: boolean; k: Tipo; texto: string; editar: Editar | null; diasEnc: number[];
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useComUi(yo), D = useAncho() >= 1024;
@@ -97,7 +97,7 @@ export function Nuevo({ es, yo, ciudad, abierta, silenciado, k, texto, editar, d
   };
   const n = body.trim().length, caja = { borderRadius: 18, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.08)", padding: 16 } as const;
   const nota = local ? (es ? local.msg.es : local.msg.en).toUpperCase() : E2("LOS PUNTOS LLEGAN CUANDO OTROS VOTAN", "POINTS COME WHEN OTHERS VOTE");
-  const puede = abierta && !silenciado && !bloqueada && !subiendo;
+  const silenciado = yo.sancion ?? null, puede = abierta && !silenciado && !bloqueada && !subiendo;
   const preview = (
     <div data-screen-label="Publicar · vista previa" style={caja}>
       <div style={K("")}>{E2("ASÍ SE VE EN LA CONVERSACIÓN", "HOW IT LOOKS IN THE FEED")}</div>
@@ -112,7 +112,7 @@ export function Nuevo({ es, yo, ciudad, abierta, silenciado, k, texto, editar, d
     <Marco es={es} yo={yo} ui={ui} code="APP-COM-NUEVO" titulo={ed ? E2("Editar publicación", "Edit post") : E2("Nueva publicación", "New post")} sub={`${ciudad.toUpperCase()} · ${E2("MI CIUDAD", "MY CITY")}`} back={ed ? `/comunidad/p/${ed.id}` : "/comunidad"}
       aside={<>{preview}<Reglas es={es} R={R} /></>}>
       <div data-screen-label="APP-COM-NUEVO · publicar" style={{ padding: D ? 0 : "14px 16px", display: "flex", flexDirection: "column", gap: 12, maxWidth: 720 }}>
-        {silenciado && <div role="alert" style={{ padding: "12px 14px", borderRadius: 14, background: "rgba(192,57,43,.08)", font: "600 13px/1.5 Manrope,sans-serif", color: "var(--tl-danger)" }}>{E2(`No puedes publicar hasta el ${silenciado.hasta ? new Date(silenciado.hasta).toLocaleDateString("es-US", { day: "numeric", month: "long" }) : "aviso"}`, `You can't post until ${silenciado.hasta ? new Date(silenciado.hasta).toLocaleDateString("en-US", { month: "long", day: "numeric" }) : "further notice"}`)}{silenciado.motivo ? `: ${silenciado.motivo}` : "."} {E2("Puedes seguir leyendo.", "You can keep reading.")} <a href="/cuenta/moderacion" style={{ font: "800 13px Manrope,sans-serif", color: "var(--tl-action)", textDecoration: "none" }}>{E2("Ver y apelar", "View and appeal")}</a></div>}
+        {silenciado && <div role="alert" style={{ padding: "12px 14px", borderRadius: 14, background: "rgba(192,57,43,.08)", font: "600 13px/1.5 Manrope,sans-serif", color: "var(--tl-danger)" }}>{es ? silenciado.es : silenciado.en} <a href="/cuenta/moderacion" style={{ font: "800 13px Manrope,sans-serif", color: "var(--tl-action)", textDecoration: "none" }}>{E2("Ver y apelar", "View and appeal")}</a></div>}
         {!abierta && <div role="note" style={{ padding: "12px 14px", borderRadius: 14, background: "rgba(75,55,245,.07)", font: "600 13px/1.5 Manrope,sans-serif", color: "var(--tl-action-ink)" }}>{E2("La Comunidad de esta ciudad abre cuando abra la ciudad.", "This city's Community opens when the city opens.")}</div>}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8 }}>
           {(["pregunta", "recomendacion", "encuesta", "publicacion"] as Tipo[]).map((x) => {

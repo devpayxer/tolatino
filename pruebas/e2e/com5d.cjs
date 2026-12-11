@@ -310,10 +310,11 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
   sql(`update com_posts set pinned_until = null where city_id = 'hzl' and pinned_until > now() and position('[c5' in body) > 0`);
   sql(`update com_posts set pinned_until = now() + interval '5 days' where author_kind = 'official' and city_id = 'hzl' and body like 'Pregunta de la semana:%'`);
   await mp.goto(B + '/comunidad'); ok(await contiene(mp, 'Pregunta de la semana'), 'silenciado: el muro se lee');
-  await mp.goto(B + '/comunidad/nuevo'); ok(await contiene(mp, 'No puedes publicar hasta el') && await contiene(mp, 'Primera vez') && await contiene(mp, 'Ver y apelar'), 'Publicar dice hasta cuándo y por qué (y «Ver y apelar»)');
+  await mp.goto(B + '/comunidad/nuevo'); ok(await contiene(mp, 'No puedes publicar ni comentar hasta el') && await contiene(mp, 'Primera vez') && await contiene(mp, 'Ver y apelar'), 'Publicar dice hasta cuándo y por qué (y «Ver y apelar»)');
   await mp.screenshot({ path: OUT + 'c5d-silenciado-m.png' });
-  await mp.goto(B + '/comunidad/p/' + P3); await mp.getByLabel('Tu comentario').fill(`Yo también ayudo ${TAG}`); await clic(mp.getByRole('button', { name: 'Comentar', exact: true }));
-  ok(await contiene(mp, 'No puedes comentar hasta el'), 'silencio 7 días: tampoco comenta (lo decide el servidor)');
+  // 11 dic (QA1) · Con silencio el hilo dice hasta cuándo y apaga la caja de comentar (que el servidor niegue igual lo prueba qa1-comunidad).
+  await mp.goto(B + '/comunidad/p/' + P3); await mp.getByRole('alert').first().waitFor();
+  ok(await contiene(mp, 'No puedes publicar ni comentar hasta el') && (await mp.getByLabel('Tu comentario').count()) === 0, 'silencio 7 días: el hilo lo dice y no deja comentar')
   await mp.goto(B + '/cuenta/moderacion'); ok(await contiene(mp, 'Silencio 7 días') && await contiene(mp, 'APELA HASTA EL'), 'Mi cuenta › Avisos de moderación: la sanción con su apelación');
 
   // ── 13 · Fotos: el modelo propio responde → se ve; caído → revisión manual (nunca publicada sin revisar); regla apagada dice por qué ──

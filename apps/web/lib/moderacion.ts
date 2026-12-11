@@ -29,7 +29,9 @@ type Q = Pick<PoolClient, "query">;
 export type ResMod<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi };
 const no = (es: string, en: string): { ok: false; msg: Bi } => ({ ok: false, msg: { es, en } });
 const ID = /^\d{1,18}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const fecha = (iso: string | null, es: boolean) => iso ? new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: "America/New_York" }) : "";
+/* 11 dic (QA1) · Toda fecha de una sanción se escribe en el servidor con la zona de la ciudad de la persona (cities.timezone; sin ciudad, Nueva York): la misma en Publicar,
+   en el hilo y en Mensajes, sin depender de la zona del navegador. */
+const fecha = (iso: string | null, es: boolean, tz = "America/New_York") => iso ? new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: tz }) : "";
 
 /* ── Reglas ── */
 export type Reglas = Record<ReglaKey, { on: boolean; p: Record<string, number> }>;
@@ -70,26 +72,40 @@ export async function limiteDia(c: Q, userId: string, que: Limite): Promise<{ ok
 }
 
 /* ── Sanción viva: qué deja hacer en la Comunidad ── */
-export type Efecto = { kind: Sancion | null; hasta: string | null; motivo: string | null; sancionId: string | null } & (typeof SANCIONES)["adv"]["puede"];
+export type Efecto = { kind: Sancion | null; hasta: string | null; motivo: string | null; sancionId: string | null; tz: string } & (typeof SANCIONES)["adv"]["puede"];
 export async function efectoSancion(c: Q, userId: string): Promise<Efecto> {
-  const r = (await c.query<{ estado: string; hasta: string | null; motivo: string | null; kind: Sancion | null; sid: string | null; s_hasta: string | null; s_motivo: string | null }>(
-    `select cuenta_estado(u.status, u.status_until) as estado, u.status_until as hasta, u.status_reason as motivo, s.kind, s.id::text as sid, s.ends_at as s_hasta, s.reason as s_motivo
-       from users u left join lateral (select x.kind, x.id, x.ends_at, x.reason from sanctions x where x.target_kind = 'user' and x.target_id = u.id::text and x.lifted_at is null
+  const r = (await c.query<{ estado: string; hasta: string | null; motivo: string | null; kind: Sancion | null; sid: string | null; s_hasta: string | null; s_motivo: string | null; tz: string }>(
+    `select cuenta_estado(u.status, u.status_until) as estado, u.status_until as hasta, u.status_reason as motivo, s.kind, s.id::text as sid, s.ends_at as s_hasta, s.reason as s_motivo,
+            coalesce(ci.timezone, 'America/New_York') as tz
+       from users u left join cities ci on ci.id = u.home_city_id left join lateral (select x.kind, x.id, x.ends_at, x.reason from sanctions x where x.target_kind = 'user' and x.target_id = u.id::text and x.lifted_at is null
                                           and (x.ends_at is null or x.ends_at > now()) and x.kind in ('mute7', 'nopub', 'susp14', 'ban') order by x.starts_at desc limit 1) s on true
       where u.id = $1`, [userId])).rows[0];
   const todo = SANCIONES.adv.puede, nada = SANCIONES.ban.puede;
-  if (!r) return { kind: null, hasta: null, motivo: null, sancionId: null, ...nada };
-  if (r.estado === "active") return { kind: null, hasta: null, motivo: null, sancionId: null, ...todo };
+  if (!r) return { kind: null, hasta: null, motivo: null, sancionId: null, tz: "America/New_York", ...nada };
+  if (r.estado === "active") return { kind: null, hasta: null, motivo: null, sancionId: null, tz: r.tz, ...todo };
   if (r.estado === "muted") {
     const k: Sancion = r.kind === "nopub" ? "nopub" : "mute7";
-    return { kind: k, hasta: r.s_hasta ?? r.hasta, motivo: r.s_motivo ?? r.motivo, sancionId: r.sid, ...SANCIONES[k].puede };
+    return { kind: k, hasta: r.s_hasta ?? r.hasta, motivo: r.s_motivo ?? r.motivo, sancionId: r.sid, tz: r.tz, ...SANCIONES[k].puede };
   }
-  return { kind: r.kind === "ban" ? "ban" : "susp14", hasta: r.hasta, motivo: r.motivo, sancionId: r.sid, ...nada };
+  return { kind: r.kind === "ban" ? "ban" : "susp14", hasta: r.hasta, motivo: r.motivo, sancionId: r.sid, tz: r.tz, ...nada };
 }
 /* El mensaje de «no puedes … hasta …: motivo» (Publicar, el hilo y Mensajes dicen hasta cuándo y por qué). */
 export function noPuede(e: Efecto, que: { es: string; en: string }): { ok: false; msg: Bi } {
   if (e.kind === "susp14" || e.kind === "ban" || !e.kind) return no("Tu cuenta no puede hacer esto ahora.", "Your account can't do this right now.");
-  return no(`No puedes ${que.es} hasta el ${fecha(e.hasta, true)}${e.motivo ? `: ${e.motivo}` : "."}`, `You can't ${que.en} until ${fecha(e.hasta, false)}${e.motivo ? `: ${e.motivo}` : "."}`);
+  return no(`No puedes ${que.es} hasta el ${fecha(e.hasta, true, e.tz)}${e.motivo ? `: ${e.motivo}` : "."}`, `You can't ${que.en} until ${fecha(e.hasta, false, e.tz)}${e.motivo ? `: ${e.motivo}` : "."}`);
+}
+
+/* El aviso que ve quien tiene silencio o «bloquear publicación» (banner de Publicar y del hilo): qué no puede, hasta cuándo (zona de su ciudad), por qué y lo que SÍ puede
+   según SANCIONES[kind].puede. Lo arma el servidor; la pantalla solo lo muestra. */
+export type AvisoSancion = { kind: "mute7" | "nopub"; hasta: string | null; es: string; en: string; puedeComentar: boolean };
+export function avisoSancion(e: Efecto): AvisoSancion | null {
+  if (e.kind !== "mute7" && e.kind !== "nopub") return null;
+  const m = e.kind === "mute7";
+  const quees = m ? "publicar ni comentar" : "publicar", quen = m ? "post or comment" : "post";
+  const hasta = e.hasta ? ` hasta el ${fecha(e.hasta, true, e.tz)}` : " por ahora", hastaEn = e.hasta ? ` until ${fecha(e.hasta, false, e.tz)}` : " for now";
+  const mot = e.motivo ? `: ${e.motivo}.` : ".";
+  const si = m ? ["Puedes leer, votar y reportar.", "You can read, vote and report."] : ["Puedes leer, comentar, votar, escribir mensajes y reportar.", "You can read, comment, vote, message and report."];
+  return { kind: e.kind, hasta: e.hasta, puedeComentar: e.comentar, es: `No puedes ${quees}${hasta}${mot} ${si[0]}`, en: `You can't ${quen}${hastaEn}${mot} ${si[1]}` };
 }
 
 /* ── Marcar: mod_flags (solo inserción) + el caso en su cola ── */

@@ -10,6 +10,7 @@ import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import type { AvisoSancion } from "@/lib/moderacion";
 import { LINEA_FIJA, reglas } from "@/lib/comunidad-filtro";
 import { fijarRangos, rango } from "@/lib/comunidad-comun";
 import { nombreMes } from "@/lib/puntos-comun";
@@ -39,7 +40,7 @@ export function useAncho() {
 
 type Bi = { es: string; en: string };
 /* 5f: los nombres vigentes de los rangos, los puntos, cuánto falta para el siguiente y la Tabla del mes (columna de escritorio). */
-export type YoCom = { nombre: string; primer: string; ini: string; foto: string | null; rango: number; ciudad: string; invitado: string | null; sinLeer: number;
+export type YoCom = { nombre: string; primer: string; ini: string; foto: string | null; rango: number; ciudad: string; invitado: string | null; sinLeer: number; sancion?: AvisoSancion | null;
   rangos?: Bi[]; puntos?: number; prog?: { l: Bi; req: Bi; cur: number; tot: number } | null;
   tabla5?: { mes: string; filas: { pos: number; id: string; nombre: string; ini: string; foto: string | null; rango: number; v: number; yo: boolean }[]; yo: { pos: number; v: number } | null } | null };
 export type FilaHoja = { t: string; s?: string; ic?: string; ring?: boolean; on: Fn; peligro?: boolean; off?: boolean; sep?: boolean };

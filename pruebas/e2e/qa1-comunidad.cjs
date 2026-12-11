@@ -3,6 +3,7 @@
 // 2 · el contador dice el máximo (n / 1000), no solo el mínimo, y pegar de más no deja pasar de 1000
 // 3 · «Puedes editarla hasta las 12:48 a.m.» sin doble punto (ES y EN)
 // 4 · lo que se guarda con «Guardar» se ve en Mi cuenta › Guardados › Comunidad, se quita desde ahí, y lo oculto, borrado o de alguien bloqueado no sale
+// 6 · con silencio o «bloquear publicación»: el aviso dice lo que sí puede, la fecha va en la zona de la ciudad y la caja de comentar se apaga
 // 5 · lo ajeno no se edita ni se borra llamando la acción del servidor directamente (ni sin sesión)
 // Crea sus propios datos (marcados [qa1]) y los deja borrados al terminar, así que se puede volver a correr.
 const ENT = require('../lib/entorno.cjs');
@@ -143,6 +144,43 @@ const ZW = '​'.repeat(12);
   const g = await (await b.newContext()).newPage(); await g.goto(B + '/comunidad');
   const rg = await repetir(g, bo, bo.body);
   ok(/"entrar":true/.test(rg) && sql(`select status from com_posts where id = ${P2}`) === 'visible', 'sin sesión: «Entra para seguir.» y nada cambia');
+
+  // ── 6 · Con silencio o «bloquear publicación»: el aviso dice lo que SÍ puede, la fecha va en la zona de la ciudad (no la del navegador) y la caja de comentar se apaga ──
+  const Y = '5705550433', RY = uid(Y);
+  sql(`insert into community_profiles (user_id) values ('${RY}') on conflict do nothing`);
+  sql(`update community_profiles set rules_version = 1, rules_ok_at = coalesce(rules_ok_at, now()), adult = true, adult_ok_at = coalesce(adult_ok_at, now()), welcome_at = coalesce(welcome_at, now()) where user_id = '${RY}'`);
+  const fin = new Date(Date.now() + 5 * 86400000); fin.setUTCHours(2, 30, 0, 0); // 02:30 UTC = la noche anterior en Nueva York: en el navegador de Auckland ya es el día siguiente
+  const diaNY = fin.toLocaleDateString('es-US', { day: 'numeric', month: 'long', timeZone: 'America/New_York' });
+  const sancionar = (kind) => { sql(`update sanctions set lifted_at = now() where target_id = '${RY}' and lifted_at is null`);
+    sql(`insert into sanctions (target_kind, target_id, city_id, kind, reason, by_staff, ends_at) values ('user', '${RY}', 'hzl', '${kind}', 'Prueba QA1', (select id from users where phone = '+15705550199'), '${fin.toISOString()}')`);
+    sql(`update users set status = 'muted', status_until = '${fin.toISOString()}' where id = '${RY}'`); };
+  const libre = () => { sql(`update sanctions set lifted_at = now() where target_id = '${RY}' and lifted_at is null`); sql(`update users set status = 'active', status_until = null where id = '${RY}'`); };
+  const P6 = post('Publicación para ver las sanciones');
+  for (const [kind, quedice, si] of [['mute7', 'No puedes publicar ni comentar', 'Puedes leer, votar y reportar.'], ['nopub', 'No puedes publicar', 'Puedes leer, comentar, votar, escribir mensajes y reportar.']]) {
+    sancionar(kind);
+    for (const movil of [true, false]) {
+      const y = await (await b.newContext(movil ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, timezoneId: 'Pacific/Auckland' } : { viewport: { width: 1280, height: 800 }, timezoneId: 'Pacific/Auckland' })).newPage();
+      y.on('pageerror', (e) => err.push(e.message)); await entrar(y, Y);
+      await y.goto(B + '/comunidad/nuevo?k=publicacion'); await y.getByRole('alert').first().waitFor();
+      const aviso = await texto(y);
+      ok(aviso.includes(`${quedice} hasta el ${diaNY}: Prueba QA1.`) && aviso.includes(si), `${kind} ${movil ? 'teléfono' : 'escritorio'}, Publicar: «${quedice} hasta el ${diaNY}: Prueba QA1. ${si}» (fecha de Nueva York aunque el navegador esté en Auckland)`);
+      ok(await y.getByRole('button', { name: 'Publicar', exact: true }).last().isDisabled(), `${kind}: Publicar apagado`);
+      await y.goto(B + '/comunidad/p/' + P6); await y.waitForTimeout(800);
+      const h = await texto(y);
+      if (kind === 'mute7') {
+        ok(h.includes(`${quedice} hasta el ${diaNY}: Prueba QA1.`) && h.includes(si) && await y.getByLabel('Tu comentario').count() === 0, `mute7 ${movil ? 'teléfono' : 'escritorio'}, hilo: el mismo aviso con la misma fecha y sin caja de comentar`);
+        if (movil) await y.screenshot({ path: ENT.S + '/cap/qa1-silencio-hilo-m.png' }); else await y.screenshot({ path: ENT.S + '/cap/qa1-silencio-hilo-d.png' });
+      } else {
+        ok(await y.getByLabel('Tu comentario').count() > 0 && !h.includes('No puedes publicar'), `nopub ${movil ? 'teléfono' : 'escritorio'}, hilo: puede comentar y no hay aviso`);
+      }
+    }
+  }
+  // El servidor sigue negando igual, con la misma fecha (la acción de comentar llamada directamente)
+  sancionar('mute7');
+  const y2 = await (await b.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Pacific/Auckland' })).newPage(); await entrar(y2, Y); await y2.goto(B + '/comunidad');
+  const rs = await repetir(y2, cm, cm.body.replace(/"\d+"/, `"${P6}"`).replace(/Comentario normal de prueba \[qa1\]/, 'Comentario que no debe pasar ' + TAG));
+  ok(/"ok":false/.test(rs) && rs.includes(`hasta el ${diaNY}`) && sql(`select count(*) from com_comments where post_id = ${P6}`) === '0', `el servidor niega comentar con silencio y dice «hasta el ${diaNY}»`);
+  libre();
 
   // ── Deja todo como estaba ──
   sql(`update com_posts set status = 'deleted', deleted_at = coalesce(deleted_at, now()) where body like '%${TAG}%' and status <> 'deleted'`);
