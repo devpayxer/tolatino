@@ -127,7 +127,8 @@
    "fot-purga",
    "rev1",
    "sqlsq2-autos",
-   "sqlsq2-puerta"
+   "sqlsq2-puerta",
+   "qa5-repartidor"
   ],
   [
    "ing2s",
@@ -754,6 +755,7 @@
   "qa2-chat-y-horas": 3,
   "qa4-mandao": 84,
   "qa4-gente": 106,
-  "mdo9w12cod": 25
+  "mdo9w12cod": 25,
+  "qa5-repartidor": 13
  }
 }
