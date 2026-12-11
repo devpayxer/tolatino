@@ -11617,10 +11617,12 @@ const guardianes = {
      - lib/panel.ts: una regla (puedeParte) y datosPanel consulta cada dato de una parte solo con esa parte: las cifras (vistas de 7 días,
        contactos, lo de la prueba), la fuerza (y su escritura en business_stats_cache), reseñas, novedades, cupones, equipo con sus teléfonos,
        el teléfono y el correo del dueño (ver), licencias, video, días especiales, uso del plan, avisos del negocio y casos de Soporte. Además,
-       toda consulta de datosPanel a una tabla de una parte (reviews, business_posts, faqs, special_hours, holiday_catalog, contact_taps,
-       business_views_daily, business_notif_prefs, support_cases, license_kinds, business_members) lleva su condición en la misma sentencia.
-     - lib/panel.ts primeraSeccion y la página: /panel/{negocio} (y Hoy) sin esa parte aterrizan en la primera parte permitida; las demás rutas
-       siguen negadas; ?det= de otra parte (stf:, rep:, art:) no se abre ni se lee.
+       con LISTA PERMITIDA: toda tabla que datosPanel lee (from/join) es neutra (negocio, ciudad, categoría, plan, horario, anuncios, dueño) o
+       lleva la condición de su parte en la misma sentencia; una tabla nueva (coupons, operations, chat_threads…) sin ella falla.
+     - lib/panel.ts primeraSeccion y la página: /panel/{negocio} (y Hoy) sin esa parte aterrizan en la primera parte permitida (Hoy solo si el
+       negocio vende, como la barra); las demás rutas siguen negadas; cada ?det= está en DET_PARTE con su parte y sin ella no se abre ni se lee;
+       lo que se carga para un detalle y viene de otra parte (los repartidores del despacho, Noche sin Lo que vendes) va recortado.
+     - acciones.ts: las licencias (Tu página › Tus licencias) se cambian con «page».
      - Panel.tsx: las cifras de arriba solo con «Tu página»; cada enlace de la barra (escritorio y teléfono) y la campana, con la condición de su parte.
      - pruebas/e2e/perm-panel-miembro.cjs lo mira sobre lo servido (HTML con el flujo de React) a 390 y 1280. Al revés: alrevesPermPanel. */
   panelPartesSinFuga() {
@@ -11665,22 +11667,39 @@ const guardianes = {
       [/lic: !pag \? null :/, "las licencias viajan solo con «Tu página»"],
     ];
     for (const [re, msg] of gated) if (!re.test(dp)) falla(G, PN, lineaDe(pn, i0), `datosPanel: ${msg}`);
-    // Toda consulta a una tabla de una parte lleva su condición en la misma sentencia (desde donde empieza hasta la tabla).
-    const TABLAS = /\bfrom (reviews|business_posts|faqs|special_hours|holiday_catalog|contact_taps|business_views_daily|business_notif_prefs|support_cases|license_kinds|business_members)\b/g;
-    const COND = /!pag\b|\bpag &&|\bpag \?|!todo\b|\$5::boolean/;
+    // Lista PERMITIDA: toda tabla que datosPanel lee («from» o «join») es neutra (lo que el marco del panel necesita para cualquier miembro: el
+    // negocio, su ciudad y categoría, el plan, el horario público, los anuncios a negocios, el nombre del dueño) o lleva la condición de su parte:
+    // en su sentencia (pag, todo, !(ord || cat || pay)…) o en un «case when $N::boolean then (…» justo delante en la misma línea. Dos consultas
+    // a media, nombradas: la galería pública y lo que subió quien mira. Una tabla nueva (coupons, operations, chat_threads…) sin nada de eso falla.
+    const NEUTRAS = new Set(["businesses", "cities", "categories", "business_stats_cache", "subscriptions", "feature_flags", "business_hours", "amenities", "announcements", "users"]);
+    const MEDIA_OK = [/from media where owner_kind = 'business' and owner_id = \$1 and status = 'visible'/, /from media where uploaded_by = \$1 /];
+    const COND = /!pag\b|\bpag &&|\bpag \?|!todo\b|\btodo \?|!\(ord \|\| cat \|\| pay\)/;
     const L = dp.split("\n");
     L.forEach((l, k) => {
-      for (const m of l.matchAll(TABLAS)) {
+      for (const m of l.matchAll(/\b(from|join) ([a-z_][a-z0-9_]*)\b(?![.(])/g)) {
+        const t = m[2];
+        if (NEUTRAS.has(t)) continue;
+        if (t === "media" && MEDIA_OK.some((re) => re.test(l.slice(m.index)))) {
+          // La de quien mira: con su condición de solo lectura (vista del equipo) en la sentencia, como hoy.
+          continue;
+        }
+        if (/case when \$\d+::boolean then \(select\b(?:(?! end as ).)*$/.test(l.slice(0, m.index))) continue;
         // El principio de la sentencia: una línea con 2 espacios, o un elemento de Promise.all (4 espacios, después de «,» o «[»).
         let j = k; while (j > 0 && !(/^ {2}\S/.test(L[j]) || (/^ {4}\S/.test(L[j]) && /[,[]\s*$/.test(L[j - 1])))) j--;
         const tramo = [...L.slice(j, k), l.slice(0, m.index)].join("\n");
-        if (!COND.test(tramo)) falla(G, PN, lineaDe(pn, i0) + k, `datosPanel consulta ${m[1]} sin la condición de su parte (puedeParte: pag, todo…) en la misma sentencia`);
+        if (!COND.test(tramo)) falla(G, PN, lineaDe(pn, i0) + k, `datosPanel consulta ${t} sin la condición de su parte (puedeParte: pag, todo…) en la misma sentencia`);
       }
     });
+    // Lo que trae la consulta del negocio y es de «Verificación y sello» o del dueño, condicionado en la misma consulta.
+    for (const [re, msg] of [
+      [/case when \$2::boolean then u\.phone end as owner_phone, case when \$2::boolean then u\.email end as email,/, "el teléfono y el correo del dueño se leen solo con «Tu página» ($2)"],
+      [/where b\.id = \$1`, \[id, pag, acc\.kind === "owner"\]\)\)\.rows\[0\];/, "la consulta del negocio recibe pag ($2) y si es el dueño ($3)"],
+    ]) if (!re.test(dp)) falla(G, PN, lineaDe(pn, i0), `datosPanel: ${msg}`);
     const ip = pn.indexOf("export async function primeraSeccion(");
     const ps = ip < 0 ? "" : pn.slice(ip, pn.indexOf("\n}\n", ip));
-    if (!/if \(puedeParte\(p, "page"\)\) return "";\s*if \(puedeParte\(p, "ord"\)\) return "\/hoy";\s*if \(puedeParte\(p, "msg"\)\) return "\/mensajes";\s*if \(puedeParte\(p, "cat"\)\) return "\/vendes";[\s\S]*return "\/mas";$/.test(ps.trim()))
-      falla(G, PN, ip < 0 ? 0 : lineaDe(pn, ip), "primeraSeccion: Tu página, Hoy, Mensajes, Lo que vendes, … y Más al final (lo que todo miembro abre)");
+    if (!/if \(puedeParte\(p, "page"\)\) return "";[\s\S]*b\.modules_on && \$2::text\[\] as vende[\s\S]*\[acc\.negocio\.id, VENDE\]\)\)\.rows\[0\];\s*if \(puedeParte\(p, "ord"\) && b\?\.vende\) return "\/hoy";\s*if \(puedeParte\(p, "msg"\)\) return "\/mensajes";\s*if \(puedeParte\(p, "cat"\)\) return "\/vendes";[\s\S]*return "\/mas";$/.test(ps.trim()))
+      falla(G, PN, ip < 0 ? 0 : lineaDe(pn, ip), "primeraSeccion: Tu página, Hoy (solo si el negocio vende, como la barra: VENDE), Mensajes, Lo que vendes, … y Más al final (lo que todo miembro abre)");
+    if (!/const sells = b\.mods\.some\(\(m\) => VENDE\.includes\(m\)\);/.test(dp)) falla(G, PN, lineaDe(pn, i0), "d.sells sale de VENDE (la misma lista que usa primeraSeccion)");
     // ── La página ──
     if (!/if \(!acc\) \{[\s\S]{0,700}\(r\.length === 0 \|\| \(r\.length === 1 && r\[0\] === "hoy"\)\)[\s\S]{0,300}const miembro = await accesoPanel\(id\);[\s\S]{0,200}primeraSeccion\(miembro\)[\s\S]{0,200}redirect\(/.test(pg))
       falla(G, PG, 0, "el aterrizaje: /panel/{negocio} y Hoy sin esa parte van a primeraSeccion (no a «Sin acceso»); solo esas dos rutas");
@@ -11690,6 +11709,33 @@ const guardianes = {
       [/if \(ruta\.det\?\.startsWith\("art:"\) && !catOk\) ruta\.det = null;\s*const arts = d\.mods\.includes\("renta"\) && catOk && /, "?det=art: (lo que se renta) solo con Lo que vendes"],
       [/if \(ruta\.det\?\.startsWith\("stf:"\) && !pag\) ruta\.det = null;/, "?det=stf: (una persona del equipo) solo con «Tu página»"],
     ]) if (!re.test(pg)) falla(G, PG, 0, msg);
+    // Cada sección pide su parte (la línea de accesoPanel), y cada detalle (?det=) está en DET_PARTE con una parte que existe y se aplica.
+    if (!/const dueno = await accesoPanel\(id, ruta\.sec === "hoy" \|\| ruta\.sec === "cli" \? "ord" : ruta\.sec === "msg" \? "msg" : ruta\.sec === "mod" \? "cat" : ruta\.sec === "dlv" \|\| ruta\.sec === "env" \? "dlv" : ruta\.sec === "pay" \? "pay" : ruta\.sec === "evt" \? "evt" : ruta\.sec === "mas" \|\| ruta\.sec === "cpa" \? undefined : "page"\);/.test(pg))
+      falla(G, PG, 0, "cada sección pide su parte a accesoPanel (hoy/cli → ord, msg, mod → cat, dlv/env → dlv, pay, evt; solo Más y El Compa sin parte; lo demás, page)");
+    const dt = /const DET = \/\^\((.*)\)\$\/;/.exec(pg), tb = /const DET_PARTE: Record<string, string> = \{([\s\S]*?)\};/.exec(pg);
+    if (!dt || !tb) falla(G, PG, 0, "no encuentro DET o DET_PARTE (la parte de cada detalle)");
+    else {
+      const PARTES = new Set(["page", "ord", "msg", "cat", "dlv", "pay", "evt"]), tabla = new Map([...tb[1].matchAll(/"?([a-z:]+)"?: "([a-z]+)"/g)].map((x) => [x[1], x[2]]));
+      let prof = 0, cur = "", alts = [];
+      for (const ch of dt[1]) { if (ch === "(") prof++; if (ch === ")") prof--; if (ch === "|" && prof === 0) { alts.push(cur); cur = ""; } else cur += ch; }
+      alts.push(cur);
+      const prefijos = new Set();
+      for (const a of alts) { const g = /^\(([a-z|]+)\):/.exec(a); if (g) g[1].split("|").forEach((x) => prefijos.add(x)); else { const w = /^([a-z]+)/.exec(a); if (w) prefijos.add(w[1]); } }
+      for (const pfx of prefijos) if (!tabla.has(pfx)) falla(G, PG, 0, `el detalle «${pfx}» (DET) no tiene su parte en DET_PARTE: se abriría desde cualquier sección`);
+      for (const [k, v] of tabla) if (!PARTES.has(v)) falla(G, PG, 0, `DET_PARTE: «${k}» pide «${v}», que no es una parte del panel`);
+      if (!/if \(ruta\.det\) \{ const p = DET_PARTE\[ruta\.det === "evp:aj" \? "evp:aj" : ruta\.det\.split\(":"\)\[0\]!\]; if \(!p \|\| !puedeParte\(acc\.partes, p\)\) ruta\.det = null; \}\s*if \(equipo\) \{/.test(pg))
+        falla(G, PG, 0, "DET_PARTE se aplica antes de leer nada: un detalle sin su parte (o sin parte) se cierra");
+    }
+    // Lo que se carga para una parte y se usa desde otra: solo lo que esa otra usa.
+    if (!/const repsVis = repsBase && !puedeParte\(acc\.partes, "dlv"\) \? repsBase\.map\(\(r\) => \(\{ id: r\.id, nombre: r\.nombre, tel: "", vehiculo: null, estado: r\.estado, enLinea: r\.enLinea, codigo: null, vence: null, hoy: \{ entregas: 0, efectivo: 0, activos: r\.hoy\.activos \} \}\)\) : repsBase;/.test(pg) || !/const reps = repsVis && repTerm \? repsVis\.map/.test(pg))
+      falla(G, PG, 0, "sin Entrega, los repartidores del despacho van sin teléfono, código, vencimiento, entregas ni efectivo (repsVis)");
+    if (!/const svcVis: typeof svc = svc && !catOk \? \{ rubro: null, model: svc\.model, rent: null, comm: null, secciones: \[\], servicios: \[\], gente: \[\],/.test(pg) || !/ svc=\{svcVis\} /.test(pg))
+      falla(G, PG, 0, "sin Lo que vendes, Hoy de Noche recibe solo «Esta noche» (svcVis): ni servicios, ni equipo, ni renta o comisión");
+    const AC = "apps/web/app/panel/acciones.ts", ac = existsSync(AC) ? sinComent(AC) : "";
+    for (const fn of ["licenciaAgregar", "licenciaNumero", "licenciaQuitar"]) {
+      const ia = ac.indexOf(`export async function ${fn}(`), cu = ia < 0 ? "" : ac.slice(ia, ac.indexOf("\nexport ", ia + 10));
+      if (!/const a = await entrar\(id, "page"\);/.test(cu)) falla(G, AC, ia < 0 ? 0 : lineaDe(ac, ia), `${fn}: las licencias son de «Tu página» (entrar(id, "page"))`);
+    }
     // ── Panel.tsx (la barra y las cifras) ──
     const b0 = px.indexOf("function PanelBase("), b1 = px.indexOf("export function Panel(", b0);
     if (b0 < 0 || b1 < 0) { falla(G, PX, 0, "no encuentro PanelBase"); return; }
@@ -11709,7 +11755,8 @@ const guardianes = {
         if (!new RegExp(`\\b${g} \\? `).test(l.slice(0, m.index)) && !new RegExp(`\\b${g} \\? (\\(|<div)`).test(bloque)) falla(G, PX, base + k + 1, `un enlace de la barra a «${m[1]}» sin su condición (${g} ? …): llevaría a una parte que no abre`);
       }
       if (/PARTS\.filter\(\(p\) => p\.k === "hor" \|\| p\.k === "fotos"\)/.test(l) && !/\bpagina \? /.test(PL.slice(Math.max(0, k - 4), k + 1).join("\n"))) falla(G, PX, base + k + 1, "Horario y Fotos en el menú sin la condición de «Tu página» (pagina ? …)");
-      if (/aria-label=\{E2\("Avisos", "Alerts"\)\}/.test(l) && !/\{hoyP \? <span/.test(l)) falla(G, PX, base + k + 1, "la campana lleva a Hoy: solo con hoyP");
+      // La campana (y cualquier otro atajo a Hoy fuera de navIt y de la barra) lleva a Hoy: con hoyP en la misma línea.
+      if (/go\("hoy"\)/.test(l) && !/navIt\(sec === "hoy"/.test(l) && !/\{hoyP \? <span/.test(l)) falla(G, PX, base + k + 1, "la campana (un atajo a Hoy) solo con hoyP");
     });
     const mn = /const mnav = \[([\s\S]*?)\];\n/.exec(pb);
     if (!mn) falla(G, PX, base, "no encuentro la barra del teléfono (mnav)");

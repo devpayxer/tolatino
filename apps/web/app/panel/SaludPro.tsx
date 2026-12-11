@@ -71,7 +71,8 @@ function pro(c: Ctx, S: HerrPro, head: Bloque, licencias: (c: Ctx) => Sec): Sec 
     }
   }
   // Las licencias (las de Tu página › Licencias): un profesional sin licencias y sin oficio legal no las ve aquí.
-  const L = licencias(c), conLic = (c.d.lic?.filas.length ?? 0) > 0;
+  // PERM · Son de «Tu página»: quien solo tiene «Lo que vendes» no las recibe (d.lic llega null) ni las cambia (licenciaAgregar/Numero/Quitar piden «page»).
+  const L: Sec = c.d.lic ? licencias(c) : { blocks: [], ed: null }, conLic = (c.d.lic?.filas.length ?? 0) > 0;
   if (S.legal || conLic) out.push(...L.blocks.filter((b) => !(b && b.type === "note")));
   out.push({ type: "rows", k: E2("CÓMO ATIENDES", "HOW YOU WORK"), items: [
     { icon: "calendar", t: E2("Plan de pagos", "Payment plan"), s: E2("Sale el filtro «Plan de pagos» en Buscar. Lo acuerdas por escrito con cada cliente.", "Shows under “Payment plan” in Search. You agree on it in writing with each client."), tgOn: S.plan, onTg: () => save({ plan: !S.plan }) },

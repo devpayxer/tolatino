@@ -9,6 +9,8 @@ del Super Admin. Trámites y profesionales (NEG-PRO). Versión: 5 nov 2026. Audi
   «Nadie te garantiza un resultado».
 - **Para el negocio:** al publicar marca sus licencias; en el panel (Tu página › Tus licencias) agrega otras, escribe el
   número y elige «lo que no hace» (si es abogado, representante acreditado o notario).
+  Del equipo del negocio, las ve y las cambia quien tiene la parte **Tu página** del panel (el dueño siempre); con solo «Lo que vendes» no
+  salen en Tu herramienta.
 - **Para el equipo:** cada licencia nueva o con número nuevo entra a la cola «Licencias» (72 h); se busca en el registro
   oficial y se marca **Verificada**, **Vencida** o **No aparece**. También desde el 360° › Lo que vende.
 
@@ -42,6 +44,8 @@ vencida sin mirarla: el sello sigue mientras una persona la revisa en el registr
   to the **official registry** so you can verify it yourself. At the top, always: «No one can guarantee you a result.»
 - **For the business:** when publishing, it marks its licenses; in the panel (Your page › Your licenses) it adds others, types the number and chooses «what it
   does not do» (if it is a lawyer, accredited representative or notary).
+  On the business's team, whoever has the **Your page** part of the dashboard sees and changes them (the owner always); with only «What you sell»
+  they do not show in Your tool.
 - **For the team:** each new license, or one with a new number, enters the «Licenses» queue (72 h); it is looked up in the official registry and marked
   **Verified**, **Expired** or **Not found**. Also from the 360° › What it sells.
 

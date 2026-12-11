@@ -15,16 +15,18 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 ## Cómo se usa
 - **Quien entra con una invitación** empieza sin partes: abre Más (El Compa, Ayuda, Mi cuenta). Elegir las partes de cada persona desde
   Tu página › Equipo todavía no está en el panel; cuando se le dan, el cambio vale en su próxima pantalla.
-- **Qué parte abre primero:** la primera que tenga, en este orden: Tu página, Hoy, Mensajes, Lo que vendes, Eventos, Entrega, Cobros y plan.
+- **Qué parte abre primero:** la primera que tenga, en este orden: Tu página, Hoy (si el negocio recibe pedidos, citas, reservaciones o cotizaciones), Mensajes, Lo que vendes, Eventos, Entrega, Cobros y plan.
   Sin ninguna, abre Más.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
 | Solo lleva Mensajes y abre el panel | Entra a Mensajes. Abajo ve Mensajes y Más. No ve Tu página, Hoy ni Clientes, ni las cifras. |
-| Lleva Hoy y pedidos y Mensajes | Entra a Hoy. Ve Hoy, Clientes y Mensajes. En Hoy ve las vistas de HOY; las de 7 días y la fuerza no. |
+| Lleva Hoy y pedidos y Mensajes (el negocio recibe pedidos, citas, reservaciones o cotizaciones) | Entra a Hoy. Ve Hoy, Clientes y Mensajes. En Hoy ve las vistas de HOY; las de 7 días y la fuerza no. |
 | Abre a mano la dirección de una parte que no lleva | «Sin acceso a esta área». El servidor lo decide en cada pantalla y en cada cambio. |
 | Abre un enlace a algo de otra parte (una persona del equipo, un repartidor) | No se abre: la pantalla sigue en su sección. |
+| Despacha un pedido sin la parte Entrega | Ve el nombre de cada repartidor, si está en línea y cuántos lleva; su teléfono, su código de invitación y el efectivo del día, no. |
+| Abre Lo que vendes › Tu herramienta sin Tu página | Las licencias no salen: son de Tu página. |
 | Más › Lo que te avisamos y los casos de Soporte del negocio | Solo el dueño los ve. |
 | El dueño | Ve todo como siempre: sus cifras arriba del menú y todas las secciones. |
 
@@ -50,16 +52,18 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 ### How to use it
 - **Whoever joins with an invite** starts with no parts: More opens (El Compa, Help, My account). Choosing each person’s parts from Your page ›
   Team is not in the dashboard yet; when parts are given, the change applies on their next screen.
-- **Which part opens first:** the first one they have, in this order: Your page, Today, Messages, What you sell, Events, Delivery, Payouts and
+- **Which part opens first:** the first one they have, in this order: Your page, Today (if the business takes orders, bookings, reservations or quotes), Messages, What you sell, Events, Delivery, Payouts and
   plan. With none, More opens.
 
 ### What happens in each case
 | Case | What happens |
 |---|---|
 | Only handles Messages and opens the dashboard | Lands on Messages. The bar shows Messages and More. No Your page, Today or Clients, and no numbers. |
-| Handles Today and orders and Messages | Lands on Today. Sees Today, Clients and Messages. Today shows TODAY’s views; 7-day views and strength do not. |
+| Handles Today and orders and Messages (the business takes orders, bookings, reservations or quotes) | Lands on Today. Sees Today, Clients and Messages. Today shows TODAY’s views; 7-day views and strength do not. |
 | Types the address of a part they do not have | «No access to this area». The server decides on every screen and every change. |
 | Opens a link to something from another part (a team member, a driver) | It does not open: the screen stays on their section. |
+| Dispatches an order without the Delivery part | Sees each driver’s name, whether they are online and how many they carry; not their phone, invite code or the day’s cash. |
+| Opens What you sell › Your tool without Your page | Licenses do not show: they belong to Your page. |
 | More › What we notify you about, and the business’s Support cases | Only the owner sees them. |
 | The owner | Sees everything as always: their numbers above the menu and every section. |
 

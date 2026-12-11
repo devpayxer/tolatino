@@ -309,7 +309,7 @@ export async function selloCancelar(id: string): Promise<Res> {
 /* ── Tus licencias (Trámites y profesionales) ── Agregar una del catálogo (en revisión + caso en la cola Licencias),
    ponerle el número (vuelve a revisión), quitarla (retirada, nada se borra; queda al menos una) y «lo que no hago». */
 export async function licenciaAgregar(id: string, kind: string, miembro?: string | null, numero?: string | null): Promise<Res> {
-  const a = await entrar(id, "cat");
+  const a = await entrar(id, "page"); // PERM · las licencias son de Tu página › Tus licencias (y de la hoja de cada persona del equipo)
   if (!a) return SIN_ACCESO;
   if (typeof kind !== "string" || !/^[a-z][a-z0-9_]{1,23}$/.test(kind)) return no("Esa licencia no existe.", "That license doesn’t exist.");
   // 4h-3: la licencia de una persona del equipo (Doctores y Profesionales) lleva su número desde el principio.
@@ -338,7 +338,7 @@ export async function licenciaAgregar(id: string, kind: string, miembro?: string
   return { ok: true };
 }
 export async function licenciaNumero(id: string, licId: string, numero: string): Promise<Res> {
-  const a = await entrar(id, "cat");
+  const a = await entrar(id, "page"); // PERM · las licencias son de Tu página › Tus licencias (y de la hoja de cada persona del equipo)
   if (!a) return SIN_ACCESO;
   const n = typeof numero === "string" ? numero.trim().slice(0, 40) : "";
   if (!/^\d{1,18}$/.test(String(licId))) return no("Esa licencia no existe.", "That license doesn’t exist.");
@@ -359,7 +359,7 @@ export async function licenciaNumero(id: string, licId: string, numero: string):
   return { ok: true };
 }
 export async function licenciaQuitar(id: string, licId: string): Promise<Res> {
-  const a = await entrar(id, "cat");
+  const a = await entrar(id, "page"); // PERM · las licencias son de Tu página › Tus licencias (y de la hoja de cada persona del equipo)
   if (!a) return SIN_ACCESO;
   if (!/^\d{1,18}$/.test(String(licId))) return no("Esa licencia no existe.", "That license doesn’t exist.");
   const r = await tx(async (c) => {

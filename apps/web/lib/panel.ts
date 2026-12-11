@@ -35,18 +35,20 @@ export async function accesoPanel(negocioId: string, parte?: string): Promise<Ac
    barra y lo que datosPanel consulta (guardián panelPartesSinFuga). */
 export const puedeParte = (partes: readonly string[], parte: string) => partes.includes("all") || partes.includes(parte);
 
-/* PERM · La primera sección que esta persona sí puede abrir (aterrizaje de /panel/{negocio} y de Hoy para quien no tiene esa parte). El orden es el
-   de la barra: Tu página, Hoy, Mensajes, Lo que vendes, Eventos (si su categoría lo admite), Entrega (Comida o Mercado con pedidos), Cobros y
-   plan; si no tiene ninguna, Más (El Compa, Ayuda, Mi cuenta), que abre todo miembro activo. Devuelve el sufijo de la ruta («» = Tu página). */
+/* PERM · La primera sección que esta persona sí puede abrir (aterrizaje de /panel/{negocio} y de Hoy para quien no tiene esa parte), con las MISMAS
+   condiciones que la barra (Panel.tsx): Tu página; Hoy solo si el negocio vende (pedidos, citas, reservaciones o cotizaciones: d.sells) y tiene
+   «Hoy y pedidos»; Mensajes; Lo que vendes; Eventos (si su categoría lo admite); Entrega (Comida o Mercado con pedidos); Cobros y plan; si no tiene
+   ninguna, Más (El Compa, Ayuda, Mi cuenta), que abre todo miembro activo. Devuelve el sufijo de la ruta («» = Tu página). */
 export async function primeraSeccion(acc: Acceso): Promise<string> {
   const p = acc.partes;
   if (puedeParte(p, "page")) return "";
-  if (puedeParte(p, "ord")) return "/hoy";
+  const b = (await db().query<{ vende: boolean; evt: boolean; dlv: boolean }>(
+    `select b.modules_on && $2::text[] as vende, coalesce(c.allowed_modules ? 'eventos', false) as evt,
+            (b.category_id in ('NEG-FOOD', 'NEG-MERC') and 'pedidos' = any(b.modules_on)) as dlv
+       from businesses b left join categories c on c.id = b.category_id where b.id = $1`, [acc.negocio.id, VENDE])).rows[0];
+  if (puedeParte(p, "ord") && b?.vende) return "/hoy";
   if (puedeParte(p, "msg")) return "/mensajes";
   if (puedeParte(p, "cat")) return "/vendes";
-  const b = (await db().query<{ evt: boolean; dlv: boolean }>(
-    `select coalesce(c.allowed_modules ? 'eventos', false) as evt, (b.category_id in ('NEG-FOOD', 'NEG-MERC') and 'pedidos' = any(b.modules_on)) as dlv
-       from businesses b left join categories c on c.id = b.category_id where b.id = $1`, [acc.negocio.id])).rows[0];
   if (puedeParte(p, "evt") && b?.evt) return "/eventos";
   if (puedeParte(p, "dlv") && b?.dlv) return "/entrega";
   if (puedeParte(p, "pay")) return "/cobros";
@@ -126,17 +128,18 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
             -- cierre temporal vigente. Con la página activa (o el cierre vencido) el motivo que quedó en la columna no sale.
             case when b.status in ('hidden', 'suspended', 'closed') then b.status_reason end as status_reason,
             case when b.temp_closed_until > now() then b.temp_closed_until end as temp_until, case when b.temp_closed_until > now() then b.temp_closed_reason end as temp_reason, b.admin_edits,
-            b.phone, u.phone as owner_phone, u.email,
-            (select v.status from verification_requests v where v.business_id = b.id order by v.created_at desc limit 1) as sello,
+            -- PERM · Lo de «Verificación y sello» (Tu página) solo se lee con esa parte ($2); el aviso del reclamo, solo para el dueño ($3).
+            b.phone, case when $2::boolean then u.phone end as owner_phone, case when $2::boolean then u.email end as email,
+            case when $2::boolean then (select v.status from verification_requests v where v.business_id = b.id order by v.created_at desc limit 1) end as sello,
             -- 9u-2 · La nota del equipo sobre el sello viaja SOLO cuando la pantalla la pinta («falta un dato» / «no aprobado»: Panel.tsx sello).
-            (select case when v.status in ('info', 'no') then v.note end from verification_requests v where v.business_id = b.id order by v.created_at desc limit 1) as sello_note,
-            (select cl.owner_notified_at from claims cl where cl.business_id = b.id and cl.status = 'pending' and cl.had_owner_id = b.owner_user_id order by cl.created_at limit 1) as reclamo_aviso,
+            case when $2::boolean then (select case when v.status in ('info', 'no') then v.note end from verification_requests v where v.business_id = b.id order by v.created_at desc limit 1) end as sello_note,
+            case when $3::boolean then (select cl.owner_notified_at from claims cl where cl.business_id = b.id and cl.status = 'pending' and cl.had_owner_id = b.owner_user_id order by cl.created_at limit 1) end as reclamo_aviso,
             (select to_char(x.trial_ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from subscriptions x where x.business_id = b.id and x.status = 'trial') as sub_until,
             (select round(extract(epoch from x.trial_ends_at - x.trial_started_at) / 86400)::int from subscriptions x where x.business_id = b.id and x.status = 'trial') as sub_days,
             exists (select 1 from subscriptions x where x.business_id = b.id and x.trial_started_at is not null) as sub_used
        from businesses b join cities c on c.id = b.city_id left join business_stats_cache s on s.business_id = b.id
        left join users u on u.id = b.owner_user_id
-      where b.id = $1`, [id])).rows[0];
+      where b.id = $1`, [id, pag, acc.kind === "owner"])).rows[0];
   if (!b) return null;
   const tr = prueba(b.sub_until, b.sub_days);
   const desde = tr ? tr.start : new Date(0).toISOString();

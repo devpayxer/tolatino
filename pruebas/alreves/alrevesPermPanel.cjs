@@ -29,15 +29,33 @@ const casos = [
   [PN, 'const tope = !(ord || cat || pay) ? { cap: 0, usados: 0 } : pro', 'const tope = pro', 'el uso del plan Free solo con Hoy, Lo que vendes o Cobros'],
   // Una consulta NUEVA a una tabla de una parte, sin su condición (la clase, no solo las de hoy).
   [PN, '  const f0 = fuerza({', '  const faqsN = (await db().query<{ n: number }>(`select count(*)::int as n from faqs where business_id = $1`, [id])).rows[0]?.n ?? 0; void faqsN;\n  const f0 = fuerza({', 'datosPanel consulta faqs sin la condición de su parte'],
+  // Lista permitida: tablas que el guardián no nombra (operations, coupons, chat_threads) y por «join», también caen.
+  [PN, '  const f0 = fuerza({', '  const ops = (await db().query<{ n: number }>(`select count(*)::int as n from operations where business_id = $1`, [id])).rows[0]?.n ?? 0; void ops;\n  const f0 = fuerza({', 'datosPanel consulta operations sin la condición de su parte'],
+  [PN, 'const cu = !pag && !ord ? { vivos: 0, pend: 0 } : (await', 'const cu = (await', 'datosPanel consulta coupons sin la condición de su parte'],
+  [PN, '  const f0 = fuerza({', '  const hilos = (await db().query(`select t.id from businesses b2 join chat_threads t on t.business_id = b2.id where b2.id = $1 limit 3`, [id])).rows; void hilos;\n  const f0 = fuerza({', 'datosPanel consulta chat_threads sin la condición de su parte'],
+  [PN, 'b.phone, case when $2::boolean then u.phone end as owner_phone, case when $2::boolean then u.email end as email,', 'b.phone, u.phone as owner_phone, u.email as email,', 'el teléfono y el correo del dueño se leen solo con «Tu página»'],
+  [PN, 'case when $3::boolean then (select cl.owner_notified_at from claims cl', '(select cl.owner_notified_at from claims cl', 'datosPanel consulta claims sin la condición de su parte'],
+  [PN, 'case when $2::boolean then (select v.status from verification_requests v', '(select v.status from verification_requests v', 'datosPanel consulta verification_requests sin la condición de su parte'],
   [PN, '  const f0 = fuerza({', '  const ultimas = (await db().query(`select stars from reviews where business_id = $1 order by created_at desc limit 3`, [id])).rows; void ultimas;\n  const f0 = fuerza({', 'datosPanel consulta reviews sin la condición de su parte'],
   // primeraSeccion: el orden (y Más al final)
-  [PN, '  if (puedeParte(p, "msg")) return "/mensajes";\n', '', 'primeraSeccion: Tu página, Hoy, Mensajes'],
+  [PN, '  if (puedeParte(p, "msg")) return "/mensajes";\n', '', 'primeraSeccion: Tu página, Hoy'],
+  [PN, 'if (puedeParte(p, "ord") && b?.vende) return "/hoy";', 'if (puedeParte(p, "ord")) return "/hoy";', 'primeraSeccion: Tu página, Hoy (solo si el negocio vende'],
   // La página: aterrizaje y ?det= de otra parte
   [PG, 'const s = miembro ? await primeraSeccion(miembro) : null;', 'const s = miembro ? "" : null;', 'el aterrizaje: /panel/{negocio} y Hoy sin esa parte van a primeraSeccion'],
   [PG, 'if (sp.equipo !== "1" && (r.length === 0 || (r.length === 1 && r[0] === "hoy"))) {', 'if (sp.equipo !== "1") {', 'el aterrizaje: /panel/{negocio} y Hoy sin esa parte van a primeraSeccion'],
   [PG, '  if (ruta.det?.startsWith("rep:") && !puedeParte(acc.partes, "dlv")) ruta.det = null;\n', '', '?det=rep: (un repartidor) solo con Entrega'],
   [PG, '  if (ruta.det?.startsWith("art:") && !catOk) ruta.det = null;\n', '', '?det=art: (lo que se renta) solo con Lo que vendes'],
   [PG, '  if (ruta.det?.startsWith("stf:") && !pag) ruta.det = null;\n', '', '?det=stf: (una persona del equipo) solo con «Tu página»'],
+  // La página: cada detalle con su parte, y lo que viene de otra parte, recortado
+  [PG, 'msg: "msg", rep: "dlv",', 'msg: "msg",', 'el detalle «rep» (DET) no tiene su parte en DET_PARTE'],
+  [PG, 'ped: "ord", rsv: "ord",', 'ped: "ord", rsv: "ordenes",', 'DET_PARTE: «rsv» pide «ordenes»'],
+  [PG, '  if (ruta.det) { const p = DET_PARTE[', '  if (ruta.det && false) { const p = DET_PARTE[', 'DET_PARTE se aplica antes de leer nada'],
+  [PG, 'tel: "", vehiculo: null, estado: r.estado, enLinea: r.enLinea, codigo: null,', 'tel: r.tel, vehiculo: null, estado: r.estado, enLinea: r.enLinea, codigo: null,', 'sin Entrega, los repartidores del despacho van sin teléfono'],
+  [PG, 'const reps = repsVis && repTerm ? repsVis.map', 'const reps = repsBase && repTerm ? repsBase.map', 'sin Entrega, los repartidores del despacho van sin teléfono'],
+  [PG, ' svc={svcVis} ', ' svc={svc} ', 'sin Lo que vendes, Hoy de Noche recibe solo «Esta noche»'],
+  [PG, 'ruta.sec === "msg" ? "msg" : ruta.sec === "mod" ? "cat"', 'ruta.sec === "msg" ? "msg" : ruta.sec === "mod" ? "ord"', 'cada sección pide su parte a accesoPanel'],
+  // acciones.ts: las licencias son de «Tu página»
+  ['apps/web/app/panel/acciones.ts', 'const a = await entrar(id, "page"); // PERM · las licencias', 'const a = await entrar(id, "cat"); // PERM · las licencias', 'licenciaAgregar: las licencias son de «Tu página»'],
   // Panel.tsx: las cifras y la barra
   [PX, 'const kpis = !pagina ? [] : [', 'const kpis = [', 'las cifras de arriba del menú (VISTAS · 7 D, CONTACTOS, FUERZA) solo con «Tu página»'],
   [PX, 'const pagina = tiene("page"), hoyP = d.sells && tiene("ord");', 'const pagina = true, hoyP = d.sells;', 'la barra: pagina = tiene("page")'],
@@ -46,7 +64,7 @@ const casos = [
   [PX, '{pagina ? <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>\n                  {navIt(sec === "pag"', '{true ? <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>\n                  {navIt(sec === "pag"', 'un enlace de la barra a «pag» sin su condición'],
   [PX, 'const mnav = [...(pagina ? [{ k: "pag"', 'const mnav = [...(d.sells || vende ? [{ k: "pag"', 'la barra del teléfono enseña «pag» sin su condición'],
   [PX, '...(hoyP ? [{ k: "hoy"', '...(d.sells ? [{ k: "hoy"', 'la barra del teléfono enseña «hoy» sin su condición'],
-  [PX, '{hoyP ? <span role="button" aria-label={E2("Avisos", "Alerts")}', '{d.sells ? <span role="button" aria-label={E2("Avisos", "Alerts")}', 'la campana lleva a Hoy: solo con hoyP'],
+  [PX, '{hoyP ? <span role="button" aria-label=', '{d.sells ? <span role="button" aria-label=', 'la campana (un atajo a Hoy) solo con hoyP'],
   [PX, `...(d.evtAplica && (d.kind === "owner" || d.partes.includes("all") || d.partes.includes("evt")) ? [{ icon: "ticket", t: "To'Latino Puerta"`, `...(d.evtAplica ? [{ icon: "ticket", t: "To'Latino Puerta"`, 'Más › To’Latino Puerta lleva a Eventos: solo con la parte «evt»'],
   // La prueba sobre lo servido
   [E, "'{msg}'", "'{page}'", 'la prueba un miembro solo con Mensajes'],
