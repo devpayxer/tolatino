@@ -2,10 +2,10 @@
 
 > **Estado: PLAN, sin construir.** Manda `docs/DECISIONES.md` BN (que cambia AZ en dos puntos). Este documento dice qué se construye, cómo, en
 > qué orden y cómo se comprueba. Nada de lo que sigue existe todavía en el código, salvo lo que se cita con su archivo y se **reusa**.
-> **Fuentes de la API:** la sesión no llega a `developer.doordash.com` (la red del entorno no lo permite). Lo que dice §2 sale de búsquedas sobre
-> la documentación pública y de memoria: todo lo marcado **[verificar]** se confirma leyendo la referencia oficial (Drive API v2) el día del
-> bloque 9dd-1, y el simulador (§3) se ajusta a lo leído **antes** de escribir el adaptador. Para leerla hay que permitir
-> `developer.doordash.com` en la red del entorno (lo propone quien abra 9dd-1, con su aprobación).
+> **Fuentes de la API:** §2 se reescribió en 9dd-1 (11 dic) leyendo la referencia **oficial** (`developer.doordash.com`, especificación OpenAPI
+> 2.1.59, guías y términos Drive v2; lista en «Fuentes»). Lo que cambió respecto del borrador va marcado **[cambió]**. No se pudieron leer: la
+> «Refunds Matrix» (enlace a un documento privado de Google) ni las páginas de `help.doordash.com` (Drive Addendum, artículos prohibidos), que
+> la red del entorno no permite; lo que dependa de ellas sigue **[verificar]**.
 > Nombre del bloque: **9dd** (DoorDash Drive). Las líneas de LAUNCH llevan destino `9dd-N` (el guardián `launchConDestino` se amplía en 9dd-0).
 
 ---
@@ -40,7 +40,8 @@ servidor, el reparto del costo por negocio con límites del admin, el libro de D
 DoorDash, el bloqueo de lo que Drive no lleva, el espejo en panel / cliente / Super Admin, y el apagado formal de la segunda etapa.
 
 **Lo que puede mover la fecha de apertura**, por riesgo: (1) la cuenta de Drive **de producción** (DoorDash revisa la integración antes de dar
-llaves de producción: demo, requisitos de integración) [verificar plazo]; (2) que el abogado y el contador confirmen §4.10 (To'Latino como
+llaves de producción: Drive está en **acceso limitado** —primero se pide el acceso—, luego solicitud de producción, demo por Zoom de
+30–60 min y respuesta «en 5–10 días» según su FAQ; §10); (2) que el abogado y el contador confirmen §4.10 (To'Latino como
 comprador de la entrega y revendedor al negocio); (3) dos piezas de diseño que faltan (§1.5).
 
 ---
@@ -86,10 +87,11 @@ ve **antes de aceptar** cuánto le costaría si cae a Drive.
 ### 1.4 Qué ve el cliente
 - **Al pagar:** el **mismo** cargo de entrega que el negocio configuró, venga quien venga a llevarlo (no sabe todavía quién lo lleva; así lo hace
   Toast). Si la dirección está fuera de la cobertura de DoorDash **y** el negocio no tiene equipo: «Este negocio no llega a tu dirección. Pide
-  pickup» (el mensaje de zona de hoy). La propina, igual que hoy (15/18/20 % u otra); el texto dice «100 % para quien te lo lleva».
+  pickup» (el mensaje de zona de hoy). La propina **se elige aquí, antes de pagar**, igual que hoy (15/18/20 % u otra); el texto dice «100 % para quien te lo lleva» (con Drive
+  es requisito del descuento de DoorDash y no hay propina después, §4.6).
 - **En el seguimiento** (`app/(app)/pedido/[num]`): «Lo lleva DoorDash» + nombre corto del Dasher y su carro (si DoorDash lo da) + hora estimada +
   botón «Seguir en el mapa» (el `tracking_url` de DoorDash, abre fuera) + pasos de la línea de tiempo + foto de entrega si DoorDash la manda
-  [verificar campo]. Sin teléfono del Dasher: el contacto es por la página de DoorDash.
+  (`dropoff_verification_image_url`, confirmado). Sin teléfono del Dasher: el contacto es por la página de DoorDash.
 - **Si falla:** «DoorDash no pudo entregarlo» con lo que pasa (devuelto al negocio, reembolso o no según §4.8) y «Ayuda con este pedido» (lo de hoy).
 - **Aviso honesto (privacidad):** al pagar, una línea corta «Si lo lleva DoorDash, recibe tu nombre, teléfono y dirección solo para entregarlo» y la
   entrada en Privacidad (§6.6 `tercerosDeclarados`).
@@ -119,69 +121,108 @@ Ninguna pantalla se conecta sin su captura en teléfono y computadora y el OK.
 
 ## 2. La API de Drive (v2) — todo en el servidor
 
-### 2.1 Autenticación [verificar en la referencia]
-- Credenciales del portal de desarrolladores: **`developer_id`**, **`key_id`**, **`signing_secret`** (base64url). Se firma un **JWT HS256** con el
-  secreto decodificado; cabecera `{ alg: "HS256", typ: "JWT", "dd-ver": "DD-JWT-V1" }` (+ `kid` = key_id); cuerpo `{ aud: "doordash", iss:
-  developer_id, kid: key_id, iat, exp }` con `exp` corto (5 min). Se manda como `Authorization: Bearer <jwt>`. Un JWT por proceso y se renueva antes
-  de vencer; nunca se registra.
-- **Dónde viven:** `DOORDASH_DEVELOPER_ID`, `DOORDASH_KEY_ID`, `DOORDASH_SIGNING_SECRET`, `DOORDASH_WEBHOOK_AUTH` en `infra/comun/secretos.json`
-  con origen «sellado» y «llavero» (el fundador las pega en Super Admin › Sistema › Integraciones › Proveedores; el valor nunca pasa por Claude ni
-  por el chat). `DOORDASH_API_BASE` es «prohibida» (solo la dirección del simulador en pruebas, por `origenDePruebas`). Guardianes existentes que
-  ya lo vigilan al sumarlas: `secretoConDueno`, `llavesFueraDelRepo`, `llaveProveedorUnSoloLector`, `llaveProveedorSinFuga`, `proveedoresSimuladorAislado`.
-- **Dos juegos de llaves:** sandbox de Drive (las del entorno de pruebas) y producción (solo en el sobre de producción). El modo lo decide el
-  adaptador por las llaves, como `modoVoz()`: `drive` · `simulador` · `apagado` (producción sin llaves = apagado, **nunca** simulador).
+> **Leída el 11 dic en la referencia oficial** (9dd-1): especificación OpenAPI 2.1.59 de `developer.doordash.com/en-US/api/drive` y las guías
+> enlazadas en «Fuentes». Lo que cambió respecto del borrador va marcado **[cambió]**; lo que la documentación no dice queda **[no lo dice la doc]**.
 
-### 2.2 Llamadas (base `https://openapi.doordash.com`) [verificar rutas y campos]
+### 2.1 Autenticación (confirmado)
+- Credenciales del portal de desarrolladores: **`developer_id`**, **`key_id`**, **`signing_secret`** (base64url). Se firma un **JWT HS256** con el
+  secreto **decodificado de base64url**; cabecera `{ alg: "HS256", typ: "JWT", "dd-ver": "DD-JWT-V1" }`; cuerpo `{ aud: "doordash", iss:
+  developer_id, kid: key_id, iat, exp }`. `exp` **como mucho 30 min** después de `iat` (los ejemplos usan 5 min; el adaptador usa 5 min) e `iat`
+  no puede ir en el futuro. Se manda como `Authorization: Bearer <jwt>`. Un JWT por proceso, renovado antes de vencer; nunca se registra.
+- El portal **no vuelve a enseñar** el `signing_secret` después de crearlo: si se pierde, se crea otra llave (el fundador la pega en el llavero).
+- **Dónde viven:** `DOORDASH_DEVELOPER_ID`, `DOORDASH_KEY_ID`, `DOORDASH_SIGNING_SECRET`, `DOORDASH_WEBHOOK_AUTH` en `infra/comun/secretos.json`
+  con origen «sellado» y «llavero» (tipos `doordash_developer_id`, `doordash_key_id`, `doordash_signing_secret`, `doordash_webhook_auth`; el
+  fundador las pega en Super Admin › Sistema › Integraciones › Proveedores; el valor nunca pasa por Claude ni por el chat). `DOORDASH_API_BASE` es
+  «prohibida» (solo la dirección del simulador en pruebas, por `origenDePruebas`). Guardianes que lo vigilan: `secretoConDueno`,
+  `llavesFueraDelRepo`, `llaveProveedorUnSoloLector`, `llaveProveedorSinFuga`, `proveedoresSimuladorAislado` y el nuevo `driveSimuladorAislado`.
+- **Sandbox y producción usan la misma base** (`https://openapi.doordash.com`); lo que decide el entorno es **la llave** (llave de sandbox o de
+  producción, creadas por separado en el portal). Dos juegos: sandbox en el llavero de pruebas, producción solo en el de producción. **[cambió]**
+- **Modo** (como `modoVoz()`): `drive` (las tres llaves de la API) · `apagado` (falta alguna). En pruebas el adaptador habla con el simulador del CI
+  por `DOORDASH_API_BASE`; en producción `TOLATINO_DRIVE_SIMULADOR=1` lanza error y `DOORDASH_API_BASE` no se lee. **[cambió]** El modo
+  `simulador` *dentro* de la app (tabla `sim_drive` + «Avanzar entrega» para el sandbox sin cuenta) pasa a **9dd-3** (necesita migración y pantalla);
+  con la cuenta de sandbox de DoorDash (Paquete §10 #1) el sandbox usa el **Delivery Simulator del portal**, que es lo oficial.
+- **«Probar» en Integraciones:** `GET /drive/v2/deliveries/<id que no existe>` firmado: `404 unknown_delivery_id` = la llave sirve; `401` =
+  rechazada; `403` = sin permiso. No crea nada ni cuesta. El secreto del webhook no se prueba con una llamada (lo prueba DoorDash al mandar).
+
+### 2.2 Llamadas (base `https://openapi.doordash.com`, confirmadas)
 | Paso | Llamada | Qué se manda / qué vuelve |
 |---|---|---|
-| Cotizar | `POST /drive/v2/quotes` | `external_delivery_id`, recogida (dirección, nombre del negocio, teléfono público del negocio, instrucciones), entrega (dirección, nombre y apellido corto, teléfono, instrucciones), `order_value`, `pickup_time` o `dropoff_time`, `items` [opcional], `action_if_undeliverable: return_to_pickup`, `contactless_dropoff` según la preferencia del cliente. Vuelve `fee` (centavos), `currency`, estimados de recogida y entrega, `expires_at`/validez |
-| Aceptar | `POST /drive/v2/quotes/{external_delivery_id}/accept` | Solo se pueden cambiar `tip` y el teléfono de entrega. **La cotización vale 5 minutos**; aceptar después da error. Aceptar dos veces devuelve la misma entrega (idempotente) |
-| Crear directo | `POST /drive/v2/deliveries` | Sin cotización previa (se usa solo si la cotización venció y el precio nuevo pasa el control de §4.5; por defecto se recotiza) |
-| Leer | `GET /drive/v2/deliveries/{external_delivery_id}` | Estado, `fee`, `tip`, `tracking_url`, `support_reference`, Dasher (nombre, vehículo), horas estimadas y reales, motivo de cancelación, `dropoff_verification`/foto [verificar] |
-| Cambiar | `PATCH /drive/v2/deliveries/{id}` | Propina después de entregar (si DoorDash lo permite y hasta cuándo [verificar]); instrucciones |
-| Cancelar | `PUT /drive/v2/deliveries/{id}/cancel` | Gratis antes de que se asigne un Dasher; después DoorDash cobra la entrega (addendum de Drive EE. UU.: «no reembolsable una vez despachado») [verificar en contrato] |
-| Negocios y tiendas | `/developer/v1/businesses`, `/stores` | **No se usa en la apertura** (recogida por dirección en cada llamada). Duda §11 #8 |
+| Cotizar | `POST /drive/v2/quotes` | Obligatorios: `external_delivery_id` (patrón `[a-zA-Z0-9-._~]+`) y `dropoff_address`. Para restaurantes la guía de requisitos pide además `dropoff_address_components` y `dropoff_contact_given_name`; `pickup_*` (dirección, nombre, teléfono, instrucciones), `dropoff_phone_number`, `order_value`, `tip`, `pickup_time` **o** `dropoff_time`, `items` (recomendado), `action_if_undeliverable`, `contactless_dropoff`, `dropoff_contact_send_notifications` (por defecto **true**: DoorDash manda SMS al cliente), `locale` (`es-US` existe). Vuelve `delivery_status: "quote"`, `fee` (centavos), `fee_components[]` (suman `fee`), `tax` y `tax_components`, `currency`, `pickup_time_estimated`, `dropoff_time_estimated`, `tracking_url`, `support_reference`. **No trae `expires_at`** **[cambió]**: la validez es fija, **5 minutos** desde que se pidió (lo guarda el servidor al recibirla). Errores: 400 · 401 · 403 · **409** (id repetido) · **422** `invalid_delivery_parameters` con motivo `distance_too_long` · `pickup_address_not_in_coverage` · `delivery_address_not_in_coverage` · `outside_of_delivery_time` · 500 |
+| Aceptar | `POST /drive/v2/quotes/{external_delivery_id}/accept` | Se pueden mandar `tip` y `dropoff_phone_number` (la especificación admite además `order_value`, teléfonos, instrucciones, nombres, `contactless_dropoff`, `action_if_undeliverable` e `items`). Pasados 5 min da error. **Aceptar dos veces da 409 `duplicate_delivery_id`; no devuelve la misma entrega** **[cambió]**: un 409 al aceptar se resuelve con `GET` del mismo id, nunca con otro intento |
+| Crear directo | `POST /drive/v2/deliveries` | Sin cotización previa. No se usa (se recotiza siempre) |
+| Leer | `GET /drive/v2/deliveries/{external_delivery_id}` | Estado, `fee`, `tip`, `tracking_url`, `support_reference`, `dasher_name` («John D.»), vehículo, horas estimadas y reales, `cancellation_reason`, `dropoff_verification_image_url`. 404 `unknown_delivery_id` si no existe |
+| Cambiar | `PATCH /drive/v2/deliveries/{external_delivery_id}` | `tip` y otros campos **solo mientras se pueda**: responde 409/`UpdateNotAllowedError` con `delivery_picked_up`, `delivery_completed`, `delivery_cancelled`, `delivery_abandoned`, `delivery_creation_in_progress` o `update_window_closed`. **La propina no se puede subir después de entregar** **[cambió]** (§4.6) |
+| Cancelar | `PUT /drive/v2/deliveries/{external_delivery_id}/cancel` | Cuerpo opcional `{ reason_code, should_create_return_delivery }`. **No se puede cancelar por API una vez asignado el Dasher** **[cambió]**: 409 `cancel_not_allowed` con `cancellation_window_closed`, `delivery_picked_up`, `delivery_completed`, `delivery_cancelled`, `delivery_abandoned`, `delivery_creation_in_progress` o `duplicate_request`. Después solo por el Merchant Portal o soporte de DoorDash (855-973-1040). Lo que cobra DoorDash al cancelar **[no lo dice la doc]**: lo fija la «Refunds Matrix» de los términos (no publicada; se pide al abrir la cuenta, §11) |
+| Negocios y tiendas | `/developer/v1/businesses`, `/developer/v1/businesses/{id}/stores` | **[cambió]** La guía de requisitos lo pide **obligatorio para organizaciones con más de un local**: To'Latino (muchos negocios) debe dar de alta cada negocio como *store* y mandar `pickup_external_business_id` + `pickup_external_store_id`. Se suma a 9dd-3 (alta del negocio al activar Drive) y a §11 #8 |
+| Otras | `POST /drive/v2/serviceability`, autocompletar dirección | Cobertura sin cotizar; útil al pedir (9dd-3) |
 
-**Estados de la entrega** que se guardan (lista cerrada, del adaptador): `quote · created · confirmed · enroute_to_pickup · arrived_at_pickup ·
-picked_up · enroute_to_dropoff · arrived_at_dropoff · delivered · enroute_to_return · arrived_at_return · returned · cancelled` [verificar nombres].
+**Estados de la entrega** (enum de la API, confirmados): `quote · created · confirmed · enroute_to_pickup · arrived_at_pickup · picked_up ·
+enroute_to_dropoff · arrived_at_dropoff · delivered · enroute_to_return · arrived_at_return · returned · cancelled`. **[cambió]** Una entrega
+**puede volver a `created`** si el Dasher se desasigna antes de recoger: la máquina de estados admite ese único retroceso (`confirmed`,
+`enroute_to_pickup` o `arrived_at_pickup` → `created`). `cancellation_reason` de la API: `cancelled_by_creator`, `failed_to_process_payment`,
+`failed_to_assign_and_refunded`, `failed_to_pickup`, `failed_to_deliver`, `failed_to_return`; los webhooks traen una lista más larga
+(`no_available_dashers`, `store_closed`, `too_late`, `cancel_by_dispatch`, `fraudulent_order`, …). Uno desconocido se guarda tal cual.
 
 ### 2.3 Cuándo se cotiza
 1. **Al pedir (checkout), cotización de prueba** si el negocio tiene Drive (`fallback` o `always`): confirma cobertura y da el costo estimado. No
    se acepta (no cuesta). Sirve para: (a) decirle al cliente «no llega» si DoorDash no cubre y el negocio no tiene equipo; (b) congelar en el pedido
-   **el reparto estimado** (lo que paga el cliente ya está fijo por la regla del negocio; lo que cubriría el negocio se enseña antes de aceptar). El
-   `external_delivery_id` de prueba es distinto del real (`tl-q-<pedido>-<n>`).
-2. **Al despachar, cotización real + aceptar** en la misma acción del servidor, con `external_delivery_id = tl-<ciudad>-<pedido>-<intento>`.
-   Si el precio nuevo pasa el tope del negocio (§4.4), no se acepta: vuelve al panel.
-3. Una cotización vencida **nunca** se acepta; se recotiza (máx. 2 veces por intento; luego, panel).
+   **el reparto estimado**. El `external_delivery_id` de prueba es distinto del real (`tl-q-<pedido>-<n>`). (Alternativa sin cotización:
+   `POST /drive/v2/serviceability`, decide 9dd-3.)
+2. **Al despachar, cotización real + aceptar** en la misma acción del servidor, con `external_delivery_id = tl-<ciudad>-<pedido>-<intento>` y la
+   **propina que el cliente dejó al pagar** en `tip` (§4.6). Si el precio nuevo pasa el tope del negocio (§4.4), no se acepta: vuelve al panel.
+3. Una cotización de más de 5 min **nunca** se acepta (el servidor cuenta desde que la recibió, con margen de 30 s); se recotiza (máx. 2 veces por
+   intento; luego, panel).
 
-### 2.4 Webhooks
-- Endpoint `POST /api/doordash/webhook` (ruta nueva, `apps/web/app/api/doordash/webhook/route.ts`), cuerpo con tope (`lib/cuerpo-con-tope.ts`).
-- **DoorDash no firma el cuerpo (no hay HMAC):** el portal manda un encabezado `Authorization` con el valor que uno escribe al configurar el
-  endpoint (o, desde 2025, OAuth) [verificar]. Por eso la regla de To'Latino es **más estricta que «webhook firmado»**:
-  1. Se compara el encabezado completo con `DOORDASH_WEBHOOK_AUTH` (llavero) **en tiempo constante**; sin llave o distinto → 401 y nada se lee.
+### 2.4 Webhooks (confirmado, con cambios)
+- Endpoint `POST /api/doordash/webhook` (ruta nueva, 9dd-3), HTTPS, cuerpo con tope (`lib/cuerpo-con-tope.ts`). Un endpoint por entorno del
+  portal (Sandbox y Producción; el de Producción solo tras el acceso de producción).
+- **DoorDash no firma el cuerpo (no hay HMAC):** se elige **Basic Auth** —DoorDash manda en `Authorization` **exactamente** el texto que uno
+  escribe en el portal— u **OAuth** (client id, secret, URL del token y scope). Confirmado. Se usa **Basic Auth** con un valor largo al azar que
+  genera el servidor (`DOORDASH_WEBHOOK_AUTH`, llavero). La regla de To'Latino es **más estricta que «webhook firmado»**:
+  1. Se compara el encabezado completo con `DOORDASH_WEBHOOK_AUTH` **en tiempo constante**; sin llave o distinto → 401 y nada se lee.
   2. **El webhook nunca mueve dinero ni estado por sí solo:** es un aviso. El servidor lee el `external_delivery_id` (lista blanca), comprueba que
-     existe en `drive_deliveries`, y **vuelve a pedir el estado a la API** (`GET /deliveries/{id}`, con el JWT). Lo que mueve el pedido y el libro es
-     la respuesta de la API, no el cuerpo del webhook. Así una repetición o un cuerpo falso no hace nada.
-  3. Se guarda el evento en `drive_events` (solo inserción) con una llave de idempotencia = sha256(`external_delivery_id|event_name|created_at`):
-     DoorDash manda cada evento **hasta 3 veces** y sin id propio. Un repetido se ignora.
-  4. Los eventos llegan **desordenados**: el estado solo avanza por la máquina de estados de la base (`drive_delivery_mover`), nunca retrocede
-     (salvo `returned`/`cancelled`, que son finales por su camino).
-  5. Respuesta 200 en menos de 3 s (el trabajo pesado va a la cola del barrido). Eventos de **reembolso** (`event_data` con motivo y monto; solo para
-     integraciones aprobadas) [verificar] van a §4.9.
-- **Eventos que se atienden** [verificar lista]: `DASHER_CONFIRMED`, `DASHER_CONFIRMED_PICKUP_ARRIVAL`, `DASHER_PICKED_UP`,
-  `DASHER_CONFIRMED_DROPOFF_ARRIVAL`, `DASHER_DROPPED_OFF`, `DELIVERY_CANCELLED` (con `cancellation_reason`, p. ej. `failed_to_return`),
-  `DASHER_ENROUTE_TO_RETURN`, `DELIVERY_RETURNED`/`DASHER_CONFIRMED_RETURN_ARRIVAL`, `DELIVERY_ATTEMPTED`. Uno desconocido se guarda y no mueve nada.
-- **Red de seguridad:** el barrido (cada minuto) lee de la API las entregas activas sin evento en 5 min. Un webhook perdido no deja un pedido colgado.
+     existe en `drive_deliveries`, y **vuelve a pedir el estado a la API** (`GET`, con el JWT). Lo que mueve el pedido y el libro es la respuesta de
+     la API. Una repetición o un cuerpo falso no hace nada.
+  3. Se guarda el evento en `drive_events` (solo inserción) con `idem_key` = sha256(`external_delivery_id|event_name|created_at`): DoorDash manda
+     cada evento **hasta 3 veces** (si no recibe 200) y **sin id propio** (confirmado). Un repetido se ignora.
+  4. Llegan **desordenados**: el estado solo avanza por la máquina de la base, con el único retroceso que la API admite (→ `created`, §2.2).
+  5. Respuesta 200 rápida (el trabajo pesado va al barrido). Los webhooks de **reembolso** existen pero **piden aprobación de DoorDash** y la API de
+     reembolsos está **obsoleta**: los reembolsos se piden por soporte o correo dentro de 14 días **[cambió]** (§4.9).
+- **Eventos que se atienden** (lista oficial de Drive): `DASHER_CONFIRMED`, `DASHER_CONFIRMED_PICKUP_ARRIVAL`, `DASHER_PICKED_UP`,
+  `DASHER_CONFIRMED_DROPOFF_ARRIVAL`, `DASHER_DROPPED_OFF`, `DELIVERY_CANCELLED`; vuelta: `DELIVERY_RETURN_INITIALIZED`,
+  `DASHER_CONFIRMED_RETURN_ARRIVAL`, `DELIVERY_RETURNED` (y `DELIVERY_CANCELLED` con `failed_to_return`); `DELIVERY_BATCHED`. Ubicación
+  (`dasher_enroute_to_pickup/dropoff/return`, cada 30 s) **solo si se pide a DoorDash; no se pide**. **[cambió]** `DELIVERY_ATTEMPTED` y
+  `DASHER_ENROUTE_TO_RETURN` **no son de Drive** (son de Parcel) y salen de la lista. Uno desconocido se guarda y no mueve nada.
+- Campos útiles del cuerpo: `created_at`, `event_name`, `external_delivery_id`, `dasher_name`, vehículo, `tracking_url`, `support_reference`,
+  `fee`, `tip`, `dropoff_verification_image_url`, `cancellation_reason`. La lectura es en lista blanca (el adaptador ya la trae: `leerWebhookDrive`).
+- **Red de seguridad:** el barrido (cada minuto) lee de la API las entregas activas sin evento en 5 min.
 
-### 2.5 Idempotencia, reintentos y límites
-- **`external_delivery_id` único por intento** (índice único en `drive_deliveries`), formado por el servidor. Crear/aceptar con el mismo id dos veces
-  devuelve lo mismo: un doble toque, un reintento de red o dos barridos a la vez **no crean dos entregas** (guardián `driveIdempotente`).
-- Antes de llamar, se escribe la fila `drive_deliveries` en estado `requesting` en su propia transacción; después se llama; luego se anota la
-  respuesta. Si el proceso cae a la mitad, el barrido pregunta a la API por ese id antes de reintentar (nunca reintenta a ciegas).
-- Reintentos: solo en 429 / 5xx / red, con espera creciente y tope (3), con el mismo id. 4xx de validación no se reintenta: va al panel con motivo.
-- Límites de la API [verificar cifra]: el adaptador lleva su propio contador (`rate_counters`, como lo demás) y el despacho no pide más de N por
-  minuto por ciudad; un 429 abre «circuito» 60 s y el despacho usa el camino de siempre (panel).
+### 2.5 Idempotencia, reintentos y límites (confirmado, con cifras)
+- **`external_delivery_id` único por intento**, formado por el servidor. DoorDash responde **409** si se repite al cotizar, crear o aceptar: el
+  adaptador lo trata como «ya existe» y hace `GET` del mismo id (nunca un id nuevo a ciegas). Guardián `driveIdempotente` (9dd-3).
+- Antes de llamar, se escribe la fila `drive_deliveries` en `requesting` en su propia transacción; si el proceso cae, el barrido pregunta por ese
+  id antes de reintentar.
+- **Reintentos (patrón oficial):** 4xx **no** se reintenta (salvo 429); 429 → esperar ≥ 1 s; 5xx o red → espera exponencial con jitter, **3
+  intentos entre 1 y 5 s**, nunca más de un reintento inmediato. Con el mismo id. Forma del error: `{ code, message, field_errors[] }`. Algunos
+  errores llegan **después**, como estado (p. ej. `failed_to_process_payment`).
+- **Límite: ~300 llamadas por 60 s** por cuenta (FAQ oficial). Una prueba de carga contra DoorDash se avisa a su soporte **3 días antes** (si no,
+  pueden apagar la llave): el CI nunca prueba carga contra DoorDash, solo contra el simulador. El adaptador abre un circuito de 60 s ante un 429 o
+  3 fallos 5xx seguidos y el despacho usa el camino de siempre (panel).
+- Tiempo de espera por llamada: 8 s (AbortSignal).
 - **Interruptor de emergencia:** apagar `reparto.drive` corta todo lo nuevo al instante; lo que ya está en DoorDash sigue hasta terminar.
+
+### 2.6 Lo que los términos (Drive v2) y la guía de requisitos añaden (nuevo; va al abogado, §4.10)
+- **Derecho de preferencia:** solo se ofrece una entrega a otro proveedor si la API dice que DoorDash no puede. Choca con la segunda etapa
+  «independientes antes que Drive» (§7): lo decide el abogado/fundador antes de encender la segunda etapa.
+- Los negocios deben aceptar los **Merchant Terms of Service** de DoorDash (por nuestros términos con ellos).
+- Negocio y cliente deben **consentir** las notificaciones de DoorDash y del Dasher antes de pedir (TCPA): una línea en el checkout (9dd-7).
+- **Seguros** exigidos a To'Latino: responsabilidad general $1M, umbrella $2M, Tech E&O/Cyber $3M, con DoorDash como asegurado adicional.
+- DoorDash no puede usar los datos recibidos para marketing. Plazo 6 meses con renovación automática. Sin marca DoorDash en entregas de otra flota.
+- La app debe enseñar al cliente `tracking_url`, estado, hora estimada, número de pedido y teléfono del negocio (si los SMS de DoorDash están
+  apagados), y al negocio `support_reference`, `external_delivery_id`, horas e items. Flujo de cancelación visible. **Demo por Zoom** (30–60 min)
+  antes del acceso de producción.
+- **Reporting API** (`POST /dataexchange/v1/reports`: `DRIVE_INVOICE_TRANSACTIONS`, `DRIVE_OPS_DELIVERIES`, `DRIVE_SALES`) con acceso por ticket;
+  la factura queda final el día hábil 1 del mes siguiente. Es la fuente de la conciliación (§4.9).
 
 ---
 
@@ -192,16 +233,19 @@ picked_up · enroute_to_dropoff · arrived_at_dropoff · delivered · enroute_to
   producción el simulador no existe (`throw` si `TOLATINO_DRIVE_SIMULADOR=1`).
 - **Simulador de pruebas:** se suma Drive a `scripts/proveedores-sim/sim.cjs` (escucha solo en 127.0.0.1, no lee el entorno, registra solo huellas)
   con puerto `provDoordash` en `pruebas/lib/puertos.cjs`, y `DOORDASH_API_BASE=http://127.0.0.1:$P_PROVDOORDASH` en `pruebas/servir/servir.sh`.
-  Imita la API leída en 9dd-1: valida el JWT (mismo algoritmo, llave de prueba), cotiza con una fórmula fija (base + por milla, para que las
-  pruebas den números exactos), vence cotizaciones a los 5 min, devuelve la misma entrega al aceptar dos veces, cobra la cancelación según el estado,
-  y **dispara webhooks** con el `Authorization` de prueba, **repetidos y desordenados a propósito** (modo «caos» en las pruebas al revés).
-  Escenarios por dirección mágica: «sin cobertura», «sin Dasher» (cancela a los N min), «devuelto», «retorno fallido», «precio sube al recotizar»,
-  «429», «500 dos veces y luego bien», «reembolso de DoorDash».
-- **Para el sandbox del servidor** (`tolatino-pruebas-1`), mientras no haya cuenta de Drive: el adaptador en modo `simulador` corre **dentro** de la
-  app con una tabla `sim_drive` (como `sim_intents`) y un «Avanzar entrega» en Super Admin › DoorDash (solo sandbox) para que el fundador vea el
+  **Hecho en 9dd-1**, imitando la API leída: valida el JWT HS256 (cabecera `dd-ver`, `aud`, `iss`, `kid`, `exp` ≤ 30 min, secreto en base64url),
+  cotiza con la tarifa pública (**$9.75 hasta 5 mi + $0.75 por milla hasta 15; −$2.75 si la cuenta tiene la propina confirmada**, §4.6), vence
+  cotizaciones a los 5 min (reloj que la prueba adelanta), da **409 al aceptar dos veces**, no deja cancelar después de `confirmed` (409
+  `cancel_not_allowed`), no deja subir la propina después de recoger, avanza estados (incluido el retroceso a `created`) y **dispara webhooks** con
+  el `Authorization` de prueba, **repetidos y desordenados** a pedido. Escenarios por dirección mágica: «sin cobertura» (422), «muy lejos» (422),
+  «429», «500 dos veces y luego bien». Faltan para 9dd-3 (cuando exista el despacho que los usa): «sin Dasher», «devuelto», «retorno fallido»,
+  «precio sube al recotizar».
+- **Para el sandbox del servidor** (`tolatino-pruebas-1`), mientras no haya cuenta de Drive (**pasa a 9dd-3**: necesita migración y pantalla): el
+  adaptador en modo `simulador` corre **dentro** de la app con una tabla `sim_drive` (como `sim_intents`) y un «Avanzar entrega» en Super Admin › DoorDash (solo sandbox) para que el fundador vea el
   flujo en el teléfono. Con la cuenta **sandbox de DoorDash** (Paquete §10 #1), el sandbox pasa a `drive` contra el sandbox real de DoorDash
   (que simula Dashers) y el simulador queda solo para el CI.
-- **Guardián `driveSimuladorAislado`** (con su al revés): (1) solo `lib/drive-proveedor.ts` toca `sim_drive`; (2) el candado de producción está;
+- **Guardián `driveSimuladorAislado`** (hecho en 9dd-1 con (2)–(5) y su al revés `alrevesDriveSimulador`; (1) llega con `sim_drive` en 9dd-3):
+  (1) solo `lib/drive-proveedor.ts` toca `sim_drive`; (2) el candado de producción está;
   (3) `DOORDASH_API_BASE` es «prohibida» en `secretos.json` y solo se lee por `origenDePruebas`; (4) nada fuera de `pruebas/` y `scripts/` nombra
   `proveedores-sim`; (5) ningún `fetch` a `openapi.doordash.com` fuera de `drive-proveedor.ts`. Se suma a `proveedoresSimuladorAislado` y
   `simuladorDeDinero` (la tabla del simulador entra en su lista).
@@ -212,7 +256,9 @@ picked_up · enroute_to_dropoff · arrived_at_dropoff · delivered · enroute_to
 
 ### 4.1 Quién paga a DoorDash
 - **To'Latino** (Tolatino LLC) es el cliente de Drive: DoorDash le cobra por entrega aceptada (tarifa + propina + lo que corresponda) con su forma de
-  pago del portal (tarjeta o factura semanal por ACH [verificar opciones]). Banco de la plataforma: Novo (BJ).
+  pago del portal. **[cambió]** Términos v2: DoorDash **cobra la tarjeta del portal al crear cada entrega** (si la tarjeta falla, rechaza la
+  entrega) o, **si DoorDash lo habilita**, factura **mensual** (entregas + propinas) con pago a 14 días; la página de precios dice que Drive se
+  factura mensualmente al correo de facturas que se da al pedir producción. Recomendado: pedir factura mensual. Banco de la plataforma: Novo (BJ).
 - To'Latino **lo recupera del pedido**, nunca de una cuenta aparte del negocio: el pedido ya es un cargo «destino» con `application_fee`
   (`lib/cobros.ts › retenerPedido/cobrarOperacion`). Por eso **no hace falta una cuenta de DoorDash por negocio** (duda §11 #8).
 
@@ -239,7 +285,9 @@ picked_up · enroute_to_dropoff · arrived_at_dropoff · delivered · enroute_to
 - **El cliente nunca paga más de lo que vio**, pase lo que pase después con DoorDash. Las variaciones son entre DoorDash, To'Latino y el negocio.
 
 ### 4.4 Al despachar: cotización real, tope y aceptar
-1. Cotización real. **Costo real** `C = fee + impuestos/cargos de DoorDash` [verificar si `fee` ya los incluye].
+1. Cotización real. **Costo real** `C = fee + tax` **[cambió]**: `fee` ya trae sus componentes (`fee_components[]` suman `fee`: distancia,
+   cargo regulatorio —$2 en los estados que lo tienen, CA hoy—, pedido pequeño…) y `tax` viene aparte. La tarifa pública: **$9.75 hasta 5 mi +
+   $0.75 por milla hasta 15**, menos **$2.75** con la propina confirmada (§4.6).
 2. Lo que cubre el negocio `N = C − cliente` (puede ser 0 o negativo: si el cliente paga más de lo que cuesta —modo fijo alto— el sobrante es del
    negocio, se le suma en el mismo pedido; así lo hace Toast [verificar]).
 3. Si `N > tope del negocio` → **no se acepta**; el pedido vuelve al panel: «DoorDash cuesta $X (tú cubres $Y, tu tope es $Z): ¿lo mandas igual,
@@ -262,11 +310,21 @@ puede decidirse **después** de cobrar (fallback). Por eso, **un solo camino**, 
 - **Efectivo:** un pedido con pago en efectivo al entregar **nunca** va por Drive (`pay_cash_delivery` ya se apaga con app externa; aquí igual). En
   efectivo al recoger no hay entrega. Drive solo con tarjeta.
 
-### 4.6 Propina 100 % al Dasher
-- La propina del pedido (`operations.tip_cents`) va **entera** en el campo `tip` de la aceptación. To'Latino la recobra en `R` y la paga a DoorDash;
-  ninguna comisión la toca; el costo de la tarjeta sobre la propina lo absorbe To'Latino (como en 9w). Guardián `drivePropinaIntegra`.
-- Propina después de entregar (pantalla de calificar): solo si DoorDash permite subir la propina por `PATCH` y en su ventana [verificar]; si no, el
-  botón no aparece en pedidos con Drive (nunca se cobra una propina que no llegue al Dasher).
+### 4.6 Propina 100 % al Dasher — **se pide al pagar** [cambió en 9dd-1]
+- **Lo que dice la documentación oficial** (pricing, guía de propinas y términos v2 §2.3 «Tips»): si la app **deja al cliente dar propina** y pasa
+  **el 100 %** a DoorDash por el campo `tip`, **y DoorDash lo confirma** (lo revisan en la demo de producción, o por soporte si ya se está en
+  vivo), la tarifa baja **$2.75 por entrega**: **$9.75 → $7.00** hasta 5 millas (y $2.75 menos también pasadas las 5: el descuento es sobre la
+  tarifa base de cada entrega, no solo las cortas). Condiciones: (a) hay que **mandar la propina real y el subtotal del pedido** (`tip` y
+  `order_value`); (b) DoorDash **cobra las propinas** a To'Latino; (c) si se deja de ofrecer, **aviso por escrito 30 días antes**. **El descuento
+  es de la cuenta (una vez confirmada), no de cada pedido**: la doc no dice que un pedido con propina $0 pierda el descuento [verificar con
+  DoorDash en la demo]. La guía dice expresamente que la propina **se pide en el checkout, al pagar**.
+- **Por eso:** la propina para el Dasher se ofrece **antes de pagar, en el checkout**, en todo pedido con delivery de un negocio con Drive
+  (no se sabe al pagar si lo llevará el equipo o DoorDash: es la misma propina para quien lo lleve, como hoy). Si lo lleva DoorDash, va
+  **entera** en `tip` al cotizar/aceptar. To'Latino la recobra en `R` y la paga a DoorDash; ninguna comisión la toca; el costo de la tarjeta sobre
+  la propina lo absorbe To'Latino (como en 9w). Guardián `drivePropinaIntegra`.
+- **Propina después de entregar: no existe con Drive.** `PATCH` no deja tocar `tip` después de recoger (`delivery_picked_up`,
+  `delivery_completed`, `update_window_closed`). En pedidos que lleva DoorDash la pantalla de calificar **no ofrece propina** (nunca se cobra una
+  propina que no llegue al Dasher). Antes de recoger sí se puede cambiar por `PATCH` (no se ofrece en la apertura).
 - Si el pedido cae a Drive **después** de que la propina se iba a dar al repartidor del negocio, va a Drive: el repartidor que no lo llevó no la
   recibe.
 
@@ -274,15 +332,16 @@ puede decidirse **después** de cobrar (fallback). Por eso, **un solo camino**, 
 | Quién cancela | Estado en DoorDash | DoorDash cobra | Quién lo absorbe | El cliente |
 |---|---|---|---|---|
 | Cliente (solo mientras el negocio no aceptó: regla de hoy) | No se pidió aún | Nada | — | Se le suelta la retención |
-| Negocio («no tengo eso», cierre) | Antes de Dasher asignado | Nada [verificar] | — | Devolución completa (lo de hoy) |
-| Negocio | Dasher asignado o en camino | La entrega completa (addendum) [verificar] | **El negocio** (ya está en `R`; no se le devuelve) | Devolución completa |
+| Negocio («no tengo eso», cierre) | Antes de Dasher asignado (`created`) | Se cancela por API (`PUT …/cancel`). Lo que cobra: Refunds Matrix [verificar, no publicada] | — | Devolución completa (lo de hoy) |
+| Negocio | Dasher asignado o en camino | **[cambió]** La API **no deja cancelar** (409 `cancel_not_allowed`): solo por el Merchant Portal o soporte de DoorDash, por el equipo de To'Latino (cola de soporte); cobra la entrega completa [verificar en la matrix] | **El negocio** (ya está en `R`; no se le devuelve) | Devolución completa |
 | To'Latino (admin, fraude, error nuestro) | Cualquiera | Lo que cobre | **To'Latino** (asiento `absorbed`) | Devolución completa |
 | DoorDash (sin Dasher, `cancellation_reason` suyo) | — | Nada | — | Se intenta **una vez más** (nuevo intento) si quedan minutos de la ventana; si no, vuelve al panel «Nadie lo tomó» y, si el negocio cancela, devolución completa; a `N` y propina se les hace el reverso del reverso (se devuelven al negocio) |
 | Cliente después de que el negocio aceptó | — | — | No se permite desde la app (como hoy); va a Ayuda | Según Ayuda |
 
 ### 4.8 Entrega fallida o devuelta
-- `action_if_undeliverable = return_to_pickup`: si el Dasher no puede entregar, lo regresa al negocio. DoorDash cobra la entrega **y la vuelta**
-  [verificar monto].
+- **[cambió]** Términos v2: la vuelta cuesta **60 % de la tarifa** de esa entrega y **los perecederos no se devuelven**; sin
+  `action_if_undeliverable`, el Dasher desecha el pedido. Para comida (Restaurantes) se manda `action_if_undeliverable = dispose` (no se paga una
+  vuelta de comida que no se puede revender); `return_to_pickup` solo para Mercados no perecederos (lo decide 9dd-3 por categoría).
 - **Culpa del cliente** (no contesta tras los intentos registrados por DoorDash, dirección mal): no se le devuelve la comida ni la entrega (como el
   líder); el costo de la vuelta lo absorbe **To'Latino** de su reserva de riesgo (duda §11 #4; alternativa: el negocio). Evidencia: los eventos de
   DoorDash con hora.
@@ -300,7 +359,8 @@ puede decidirse **después** de cobrar (fallback). Por eso, **un solo camino**, 
 - **`drive_recoveries`**: cada reverso/devolución con el negocio (id de Stripe, monto, estado). **Saldo con DoorDash = suma del libro**; con cada
   negocio = suma de recobros; ninguna columna escribible de saldo (guardián `driveLibroSoloInsercion`, como `saldoEsElLibro`).
 - **Conciliación diaria** (barrido, como la de 0141 y la de Stripe): (1) libro ↔ reporte/factura de DoorDash por `external_delivery_id` (por API de
-  reportes si existe; si no, CSV del portal que el equipo sube en Dinero › DoorDash) [verificar]; (2) libro ↔ reversos de Stripe; (3) cada pedido
+  reportes —**existe**: Reporting API `DRIVE_INVOICE_TRANSACTIONS`, acceso por ticket, §2.6—; mientras no la den, CSV del portal que el equipo sube
+  en Dinero › DoorDash); los reembolsos se piden por soporte dentro de **14 días** (la API de reembolsos está obsoleta); (2) libro ↔ reversos de Stripe; (3) cada pedido
   entregado por Drive tiene exactamente un `fee`, una `tip` y un recobro. Las diferencias abren una alerta en Dinero (como `dinero-alertas.ts`) y no
   se «arreglan» solas: un asiento `adjustment` con motivo y quién.
 - **Disputas (contracargos):** el cliente disputa con su banco → camino de `disputas.ts` de siempre; la evidencia suma los eventos de DoorDash y la
@@ -479,16 +539,16 @@ sola; quien escribe no se revisa a sí mismo (regla 14); el CI/guardián de `sin
 | # | Bloque | Modelo / esfuerzo | Depende de | Pruebas e2e | Al revés | BLOQUEA apertura |
 |---|---|---|---|---|---|---|
 | 9dd-0 | Documentos: BN en PLAN §8 y §9, notas en `repartidor-envios-mandao.md` §1.2 y `apps-delivery-checkin.md`, DA-02 a LAUNCH con destino `9dd`, `launchConDestino` admite `9dd`, preguntas a `docs/legal/`, `terceros.json` + Privacidad ES/EN | Haiku / bajo (el guardián: Opus) | — | — | `alrevesTercerosLegales` (existente) | **Sí** |
-| 9dd-1 | Leer la referencia oficial de Drive v2 (permitir el host) → ajustar §2; adaptador `drive-proveedor.ts` + simulador en `proveedores-sim` + llaves en `secretos.json`/llavero + «Probar» en Integraciones | **Opus / alto** | 9dd-0 | `prov9v` suma DoorDash | `alrevesllaves` suma DoorDash; `alrevesDriveSimulador` | **Sí** |
+| 9dd-1 | Leer la referencia oficial de Drive v2 → ajustar §2; adaptador `drive-proveedor.ts` + simulador en `proveedores-sim` (tarifa con y sin descuento de propina) + llaves en `secretos.json`/llavero (migración de tipos del llavero) + «Probar» en Integraciones | **Opus / alto** | 9dd-0 | `prov9v` suma DoorDash | `alrevesllaves` suma DoorDash; `alrevesDriveSimulador` | **Sí** |
 | 9dd-2 | Migraciones 0420–0422 + dinero: reglas, reparto congelado, libro, recobro por Stripe (decidir reverso vs. `application_fee`), propina, cancelaciones | **Opus / alto** (revisa Fable) | 9dd-1 | `din9dd2`: los 9 casos de §4.7–§4.8 con sus montos exactos | `alrevesDriveDinero` (doble reverso, propina con comisión, cliente paga distinto a lo visto, regla nueva mueve pedido viejo) | **Sí** |
-| 9dd-3 | Despacho: `quienLleva`, cotizar/aceptar/cancelar, webhooks, barrido de rescate, reintentos, circuito, `sinFlotaExterna` ajustado (va solo) | **Opus / alto** | 9dd-2 | `dlv9dd3`: equipo acepta / nadie en línea → Drive / nadie acepta → Drive / sin cobertura → panel / tope superado → panel | `alrevesDriveWebhook` (sin llave, repetido ×3, desordenado, estado falso), `alrevesDriveIdem` (50 «Mandar» a la vez → 1) | **Sí** |
+| 9dd-3 | Despacho: `quienLleva`, cotizar/aceptar/cancelar (cancelar tras asignar = soporte, §4.7), webhooks, barrido de rescate, reintentos, circuito, alta del negocio como *store* (Business/Store API, §2.2), `dispose` para comida (§4.8), `sim_drive` + «Avanzar entrega» del sandbox, `sinFlotaExterna` ajustado (va solo) | **Opus / alto** | 9dd-2 | `dlv9dd3`: equipo acepta / nadie en línea → Drive / nadie acepta → Drive / sin cobertura → panel / tope superado → panel | `alrevesDriveWebhook` (sin llave, repetido ×3, desordenado, estado falso), `alrevesDriveIdem` (50 «Mandar» a la vez → 1) | **Sí** |
 | 9dd-4 | Prohibidos y límites (0423) | Opus / medio | 9dd-3 | `dlv9dd4` | `alrevesDriveProhibidos` | **Sí** |
 | 9dd-5 | Segunda etapa: `reparto_etapa`, rechazo en las acciones, rutas a «Pronto», guardián `segundaEtapaApagada`, prueba `etapa1` | Sonnet / medio (el guardián: Opus) | 9dd-0 | `etapa1` | `alrevesSegundaEtapa` | **Sí** |
 | 9dd-6 | Panel: Entrega (DoorDash de respaldo, lo que paga el cliente, ejemplo del servidor), Pedidos (estado, cancelar), Cobros (línea DoorDash) | Sonnet / medio | 9dd-3, **OK de §1.6** | `pan9dd6` con capturas teléfono y computadora | — (BH: pantalla) | **Sí** |
-| 9dd-7 | Cliente: checkout (mismo cargo, aviso de privacidad, «no llega»), seguimiento «Lo lleva DoorDash», propina posterior según §4.6 | Sonnet / medio | 9dd-3, **OK de §1.6** | `ped9dd7` | — | **Sí** |
+| 9dd-7 | Cliente: checkout (mismo cargo, aviso de privacidad y consentimiento de avisos de DoorDash, «no llega», **propina al Dasher antes de pagar**, §4.6), seguimiento «Lo lleva DoorDash» (`tracking_url`, estado, hora, número de pedido), **sin propina posterior** en pedidos con Drive | Sonnet / medio | 9dd-3, **OK de §1.6** | `ped9dd7` | — | **Sí** |
 | 9dd-8 | Super Admin: DoorDash (límites versionados, «Probar»), operación en vivo, N360 dinero, Dinero › DoorDash, pausar Drive a un negocio | Sonnet / medio (lo que mueve dinero: Opus revisa) | 9dd-2, 9dd-3 | `adm9dd8` | `alrevesDriveAdmin` (cambiar límite sin motivo, otra ciudad) | **Sí** |
 | 9dd-9 | Conciliación diaria (0424) y alertas | Opus / medio | 9dd-2 | `din9dd9`: una semana simulada con 200 entregas cuadra a cero | `alrevesDriveConciliacion` | **Sí** |
-| 9dd-10 | Cierre: triángulo en las tres puntas, casos límite, `docs/ayuda/` ES/EN (`doordash-respaldo`, `panel-doordash-respaldo`, `admin-doordash`, cambios en `panel-entrega` y `pedido-delivery`), REVISION, confirmación completa, prueba contra el **sandbox real de DoorDash** con la cuenta del Paquete #1 | Fable | todos | Corrida completa | Todos | **Sí** |
+| 9dd-10 | Cierre: triángulo en las tres puntas, casos límite, demo de la propina en el checkout para el descuento de $2.75 (§4.6), `docs/ayuda/` ES/EN (`doordash-respaldo`, `panel-doordash-respaldo`, `admin-doordash`, cambios en `panel-entrega` y `pedido-delivery`), REVISION, confirmación completa, prueba contra el **sandbox real de DoorDash** con la cuenta del Paquete #1 | Fable | todos | Corrida completa | Todos | **Sí** |
 | 9dd-11 | Índices concurrentes (0425) | Opus / bajo | 9dd-2 | — | — | No (antes de cargar volumen) |
 
 **En paralelo:** 9dd-0 y 9dd-5 a la vez; 9dd-1 solo; 9dd-2 y 9dd-4 después de 9dd-1; 9dd-3 después de 9dd-2; 9dd-6, 9dd-7 y 9dd-8 a la vez tras 9dd-3;
@@ -499,21 +559,34 @@ sola; quien escribe no se revisa a sí mismo (regla 14); el CI/guardián de `sin
 
 ## 10. Paquete de pasos del fundador («Paquete BN», para el teléfono; nunca por chat)
 
-1. **Cuenta de desarrollador de DoorDash** (developer.doordash.com, con el correo de Tolatino LLC): crearla y aceptar los términos. Claude la
-   necesita en modo **sandbox** para 9dd-10. En el portal: *Credentials* → crear llave de **sandbox** → copiar `developer_id`, `key_id` y
-   `signing_secret` **directamente** en Super Admin › Sistema › Integraciones › Proveedores › DoorDash (el formulario seguro del llavero). Nunca en
-   el chat ni en un correo.
-2. **Webhook del sandbox:** en el portal, *Webhooks* → URL `https://<sandbox>/api/doordash/webhook`, autenticación con el valor que enseña el Super
-   Admin (lo genera el servidor y solo se ve una vez en el llavero). Dos toques.
-3. **Cuenta de producción (Drive para empresas):** cuando 9dd-10 pase, pedir el acceso de producción en el portal (DoorDash revisa la integración:
-   puede pedir una demo o una lista de requisitos) [verificar pasos]; firmar Merchant Terms + Drive Addendum como Tolatino LLC (después del OK del
-   abogado); poner la forma de pago (Novo, ACH o tarjeta de la empresa) y el correo de facturas.
-4. **Llaves de producción:** igual que el #1 pero en el llavero de **producción** (solo cuando se encienda la fase 9).
-5. **Abogado y contador:** reenviar §4.10 (Claude las deja en `docs/legal/` en 9dd-0).
-6. **Stripe:** nada nuevo que activar si los reversos de transferencias ya funcionan en la cuenta (se comprueba en 9dd-2 en modo prueba).
-7. **Red del entorno:** aprobar el host `developer.doordash.com` (lectura de la documentación) y `openapi.doordash.com` (el sandbox real) cuando
-   Claude lo pida con la aprobación de la herramienta.
-Tiempo del fundador estimado: 15 minutos para #1–#2; #3 depende de DoorDash.
+Reescrito en 9dd-1 con los pasos oficiales del portal (guías «Get started», «Create and manage credentials», «Webhooks», «Get production
+access»). Las llaves solo se pegan en el formulario seguro del llavero; nunca en el chat ni en un correo.
+
+**A. Sandbox (para construir y probar; no manda Dashers ni cobra)**
+1. En el teléfono, abrir `developer.doordash.com` → *Sign up* con el correo de Tolatino LLC → confirmar el correo.
+2. Drive está en **acceso limitado**: en el portal, pestaña *Integrations* → **Drive** → mandar la solicitud de acceso (nombre de la empresa,
+   web, qué se entrega: comida de restaurantes y mercado, sin alcohol). DoorDash responde por correo.
+3. Con el acceso: *Credentials* → **Create access key** → nombre «To'Latino sandbox», entorno **Sandbox** → se abre una ventana con
+   `developer_id`, `key_id` y `signing_secret`. **Sin cerrar esa ventana** (el secreto no se vuelve a ver), abrir en otra pestaña Super Admin ›
+   Sistema › Integraciones › Proveedores › **DoorDash**, pegar las tres en sus casillas y tocar **Probar**: debe decir «Sirve». Si se cerró la
+   ventana antes de pegar, se borra esa llave y se crea otra.
+4. Webhook del sandbox (cuando exista la ruta, 9dd-3; Claude avisa): en Super Admin › Integraciones › DoorDash, **Generar** el secreto del
+   webhook (lo genera el servidor; se copia una vez). En el portal: *Webhooks* → **+** en **Sandbox** → URL `https://<sandbox>/api/doordash/webhook`
+   → autenticación **Basic Auth** → pegar ese valor → *Configure Endpoint*.
+Tiempo estimado: 10 minutos (más la espera de la aprobación del acceso).
+
+**B. Producción (solo cuando 9dd-10 pase y el abogado dé el OK a los términos)**
+5. En el portal, **Request Production Access**: confirmar los datos del negocio (Tolatino LLC), poner la **forma de pago** (tarjeta de la empresa;
+   pedir factura mensual) y el **correo de facturas**, leer y marcar la aceptación de los **términos de Drive** (los revisa antes el abogado, §4.10).
+6. DoorDash manda un correo para agendar la **demo por Zoom (30–60 min)**: se comparte la pantalla y se hace una entrega de prueba de punta a punta
+   (registros de la API, pantallas del cliente y del negocio, qué se entrega, plan de lanzamiento). **En la demo se enseña la propina al pagar**
+   para que confirmen el descuento de $2.75 (§4.6). Claude prepara el guion y la entrega de prueba; el fundador comparte la pantalla.
+7. Con la aprobación (correo): *Credentials* → **Create access key** → entorno **Production** → pegar las tres en el llavero de **producción**
+   (Super Admin de producción, solo cuando se encienda la fase 9) → **Probar**.
+8. Webhook de producción: igual que el #4, con **+** en **Production** y la URL de producción.
+9. Pedir por soporte el acceso a la **Reporting API** (conciliación, §4.9) y, si hace falta, la factura mensual.
+10. **Abogado y contador:** reenviar §4.10 (ya está en `docs/legal/`).
+11. **Stripe:** nada nuevo si los reversos de transferencias ya funcionan (se comprueba en 9dd-2 en modo prueba).
 
 ---
 
@@ -552,8 +625,13 @@ Tiempo del fundador estimado: 15 minutos para #1–#2; #3 depende de DoorDash.
 
 ---
 
-## Fuentes consultadas (búsqueda web; el sitio de DoorDash no fue accesible desde la sesión)
-- [Accept Quote (Drive)](https://developer.doordash.com/docs/drive/how_to/Parcel/api_accept_quote) · [Validate coverage & pricing: quotes](https://developer.doordash.com/en-US/docs/drive/how_to/quote_deliveries) · [Drive API reference](https://developer.doordash.com/api/drive)
-- [Webhooks for deliveries](https://developer.doordash.com/docs/drive/reference/webhooks) · [Webhooks for refunds](https://developer.doordash.com/docs/drive/reference/webhooks-refunds) · [Authenticate to the API: JWTs](https://developer.doordash.com/docs/drive/how_to/JWTs) · [Integration requirements](https://developer.doordash.com/en-US/docs/drive/overview/integration_requirements) · [Return to pickup, OAuth, invoicing (blog)](https://developer.doordash.com/blog/return-to-pickup-oauth-invoicing)
-- [Hookdeck: verify DoorDash Drive webhooks](https://hookdeck.com/webhooks/doordash-drive/verify) · [Hookdeck: duplicates, ordering, retries](https://hookdeck.com/webhooks/doordash-drive/guide-duplicates-ordering-retries-timeouts)
-- [DoorDash US Drive Addendum](https://help.doordash.com/merchants/s/us-addendum-drive) · [Toast Delivery Services Billing FAQ](https://support.toasttab.com/article/Toast-Delivery-Services-Billing-FAQ)
+## Fuentes consultadas
+**Oficiales, leídas el 11 dic en 9dd-1** (todas respondieron 200; base `https://developer.doordash.com/en-US/docs/drive/`):
+- [Drive API reference (OpenAPI 2.1.59)](https://developer.doordash.com/en-US/api/drive) · [JWTs (how-to)](https://developer.doordash.com/en-US/docs/drive/how_to/JWTs) · [JWTs (reference)](https://developer.doordash.com/en-US/docs/drive/reference/JWTs) · [Credentials](https://developer.doordash.com/en-US/docs/drive/how_to/manage_credentials)
+- [Quotes](https://developer.doordash.com/en-US/docs/drive/how_to/quote_deliveries) · [Tips](https://developer.doordash.com/en-US/docs/drive/how_to/deliveries_with_tips) · [Pricing & payment](https://developer.doordash.com/en-US/docs/drive/overview/pricing_payment) · [Return to pickup](https://developer.doordash.com/en-US/docs/drive/how_to/return_to_pickup) · [Schedule](https://developer.doordash.com/en-US/docs/drive/how_to/schedule_deliveries) · [Pickup/dropoff info](https://developer.doordash.com/en-US/docs/drive/how_to/pickup_dropoff_info) · [Item details](https://developer.doordash.com/en-US/docs/drive/how_to/include_item_details)
+- [Webhooks (how-to)](https://developer.doordash.com/en-US/docs/drive/how_to/webhooks) · [Webhooks (reference)](https://developer.doordash.com/en-US/docs/drive/reference/webhooks) · [Refund webhooks](https://developer.doordash.com/en-US/docs/drive/reference/webhooks-refunds) · [Refunds](https://developer.doordash.com/en-US/docs/drive/how_to/request_refunds_api) · [Delivery statuses](https://developer.doordash.com/en-US/docs/drive/reference/delivery_statuses)
+- [Errors](https://developer.doordash.com/en-US/docs/drive/reference/errors) · [Retry pattern](https://developer.doordash.com/en-US/docs/drive/reference/retry_pattern) · [FAQ (límite ~300/60 s)](https://developer.doordash.com/en-US/docs/drive/overview/faqs) · [Delivery Simulator](https://developer.doordash.com/en-US/docs/drive/how_to/use_delivery_simulator) · [Production access](https://developer.doordash.com/en-US/docs/drive/how_to/get_production_access)
+- [Integration requirements](https://developer.doordash.com/en-US/docs/drive/overview/integration_requirements) · [Build for restaurants](https://developer.doordash.com/en-US/docs/drive/how_to/build_for_restaurants) · [SMS](https://developer.doordash.com/en-US/docs/drive/how_to/configure_sms) · [Reporting](https://developer.doordash.com/en-US/docs/drive/reporting) · [Términos Drive v2](https://developer.doordash.com/terms/v2/2/)
+**No leídas:** la «Refunds Matrix» (enlace a un documento privado de Google) y `help.doordash.com` (Drive Addendum, artículos prohibidos): la
+red del entorno no las permite. **Anteriores (búsqueda web, borrador):** Hookdeck (verificación y reintentos de webhooks de Drive), Toast
+Delivery Services Billing FAQ.
