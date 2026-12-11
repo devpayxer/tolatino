@@ -104,7 +104,10 @@ aplica las migraciones ES el superusuario: `POSTGRES_USER: tolatino` en `infra/p
 compose del sandbox (la imagen oficial crea ese rol como superusuario) y `migrar.sh` entra con `-U tolatino`. El guardián
 lo comprueba en estático siempre (también en la apertura, `TOLATINO_FASE=9`); si un día el dueño dejara de ser
 superusuario (una base gestionada), hay que cambiar `acceso_es_dueno()` antes, no aflojar la exigencia. «Escribe»
-cuenta también `execute` (SQL dinámico), `truncate`, `copy … from` y los nombres entre comillas dobles.
+cuenta también `execute` (SQL dinámico), `truncate`, `copy … from`, `drop`, `alter`, `call` y los nombres entre comillas dobles
+(los comentarios se quitan solo fuera de las cadenas). Lo transitivo (una función del dueño que solo hace `perform` de otra que
+escribe, o una `language sql` sin `begin`) no se sigue todavía: la exigencia la lleva la que escribe. `acceso_texto` y los
+`acceso_exigir_*` corren con `search_path` fijo (0392).
 Los disparadores no exigen: solo corren detrás de una escritura que ya pasó la política de su tabla o de una de esas
 funciones. Guardián: `rlsTablasDelicadas` (4b).
 

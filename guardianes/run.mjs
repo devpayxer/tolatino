@@ -34376,14 +34376,15 @@ const guardianes = {
       // Una migración posterior a la 0390 que crea tablas o disparadores aplica los permisos ella misma (sin ventana hasta el refresco de migrar.sh).
       // Cuenta: create [or replace] [constraint] trigger, create [unlogged|temp] table (también dentro de un do $$…$$), y una función que queda en
       // «solo raise» (begin raise exception …; end): su tabla pasa a ser de solo inserción. El cierre «select tolatino_privilegios();» cuenta solo
-      // fuera de un cuerpo $$…$$ (dentro de una función no corre al migrar) y después de lo último que crea.
+      // fuera de un cuerpo $$…$$ (dentro de una función no corre al migrar), de un comentario y de una cadena '…', y después de lo último que crea.
       const SOLO_RAISE = /^\s*begin\s+raise\s+exception[^;]*;\s*end;?\s*$/;
       for (const x of migs.filter((y) => y > "0390")) {
         const t = sinSql(`${MD}/${x}`).toLowerCase();
         let ultimaCrea = -1;
         for (const m of t.matchAll(/\bcreate\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\b|\bcreate\s+(?:(?:unlogged|temp|temporary)\s+)?table\b/g)) ultimaCrea = Math.max(ultimaCrea, m.index);
         for (const m of t.matchAll(/create (?:or replace )?function\s+(?:public\.)?\w+\s*\([^)]*\)[\s\S]*?\$(\w*)\$([\s\S]*?)\$\1\$[^;]*;/g)) if (SOLO_RAISE.test(m[2])) ultimaCrea = Math.max(ultimaCrea, m.index);
-        const fuera = t.replace(/\$(\w*)\$[\s\S]*?\$\1\$/g, (z) => " ".repeat(z.length));
+        // Fuera de los cuerpos $$…$$, de los comentarios /* … */ y -- y de las cadenas '…' (un «select 'select tolatino_privilegios();'» no cierra nada).
+        const fuera = t.replace(/\$(\w*)\$[\s\S]*?\$\1\$/g, (z) => " ".repeat(z.length)).replace(/\/\*[\s\S]*?\*\/|--[^\n]*|'(?:[^']|'')*'/g, (z) => " ".repeat(z.length));
         if (ultimaCrea >= 0 && !(fuera.lastIndexOf("select tolatino_privilegios();") > ultimaCrea)) falla(G, `${MD}/${x}`, t.slice(0, ultimaCrea).split("\n").length, "crea una tabla o un disparador (o deja una función de disparador en solo raise: su tabla pasa a solo inserción) y no termina con «select tolatino_privilegios();» fuera de un cuerpo $$…$$: hasta el refresco de migrar.sh la app tendría delete/update en una tabla de solo inserción");
       }
       // Lo que el código bloquea (for update / for share / on conflict do update) en una tabla de solo inserción pide update: tiene que estar en la
@@ -34432,6 +34433,8 @@ const guardianes = {
     if ((mi.match(/\n\s*(t=\$SECONDS; )?refrescar\n/g) ?? []).length < 2) falla(G, MI, 0, "migrar.sh refresca (y pone los permisos) después de las migraciones y después de la semilla de pruebas");
     // roles.sh: la clave va por la entrada de psql, sin registro, sin imprimirse.
     const ro = sinSh(RO);
+    if (!/\nprintf '[^\n]*set pg_stat_statements\.track = (?:'|'"'"')none(?:'|'"'"');\\n[^\n]*%s\\n' "\$sql" \| psql >\/dev\/null/.test(ro) || (ro.match(/\| psql\b/g) ?? []).length !== 1)
+      falla(G, RO, 0, "roles.sh: el set de pg_stat_statements va en la MISMA entrada de psql y ANTES de la orden con la clave (printf '…set pg_stat_statements.track = none;…%s' \"$sql\" | psql), y es la única orden que llega a psql");
     if (!/set pg_stat_statements\.track = (?:'|'"'"')none(?:'|'"'"');/.test(ro)) falla(G, RO, 0, "roles.sh no apaga pg_stat_statements en su sesión (set pg_stat_statements.track = 'none'): la orden con la clave quedaría en la vista que lee tolatino_monitor");
     if (!/set log_min_error_statement = panic;/.test(ro)) falla(G, RO, 0, "roles.sh no registra la orden ni cuando falla (set log_min_error_statement = panic): un error la escribiría con la clave en el registro");
     if (!/set log_statement = none;/.test(ro) || !/\| psql >\/dev\/null/.test(ro)) falla(G, RO, 0, "roles.sh manda la clave por la entrada de psql, sin registrar la orden (log_statement = none) y sin imprimir lo que contesta");
@@ -34544,6 +34547,11 @@ const guardianes = {
     // superusuario) y migrar.sh entra con -U tolatino. Se comprueba aquí, en estático, siempre (también con TOLATINO_FASE=9, la apertura).
     {
       const LIBRES = new Set(["app_events_mes", "app_events_al_dia", "refrescar_busqueda"]);
+      const sinCom = (c) => c.replace(/'(?:[^']|'')*'|"[^"]*"|\/\*[\s\S]*?\*\/|--[^\n]*/g, (z) => (z[0] === "'" || z[0] === '"' ? z : " "));
+      // Su propio texto de las migraciones: el «todo» de arriba quita «--…» a ciegas (también dentro de una cadena: '--'; update … se comería la escritura).
+      const mig4 = mig.map(([f]) => [f, sinCom(readFileSync(f, "utf8").toLowerCase())]);
+      const todo4 = mig4.map(([, t]) => t).join("\n;\n"), deArchivo4 = (k) => { let n = 0; for (const [f, t] of mig4) { if (k <= n + t.length) return f; n += t.length + 3; } return MD; };
+      const ultimo4 = (re) => { let k = -1; for (const m of todo4.matchAll(new RegExp(re, "g"))) k = m.index; return k; };
       for (const n of ["acceso_es_dueno", "acceso_exigir_sistema", "acceso_exigir_equipo", "acceso_exigir_persona"]) if (!new RegExp(`create or replace function ${n}\\(`).test(todo)) falla(G, M1, 0, `falta ${n}() (las funciones como su dueño que escriben exigen quién pide)`);
       if (!/create or replace function acceso_es_dueno\(\) returns boolean language sql stable set search_path = pg_catalog, pg_temp\s+as \$\$ select coalesce\(\(select r\.rolsuper from pg_catalog\.pg_roles r where r\.rolname = session_user\), false\) \$\$;/.test(todo)) falla(G, M1, 0, "acceso_es_dueno(): solo la sesión del superusuario (session_user, no lo que se declara ni set role), con search_path = pg_catalog, pg_temp y pg_catalog.pg_roles");
       if (!/create or replace function acceso_exigir_sistema\(p_que text\)[^$]*\$\$\s*begin\s+if not \(acceso_es_dueno\(\) or acceso_texto\(\) ~ '\^sistema:\[a-z0-9\]\[a-z0-9_\.-\]\{0,59\}\$'\) then\s+raise exception [^;]*errcode = '42501';/.test(todo)) falla(G, M1, 0, "acceso_exigir_sistema(): pasa solo el dueño o «sistema:<etiqueta>» (ni el equipo ni la persona), si no 42501");
@@ -34556,17 +34564,25 @@ const guardianes = {
         if (!re.test(t)) falla(G, f, 0, `${que}: si el dueño no fuera superusuario, acceso_es_dueno() negaría las migraciones y el barrido (o habría que relajarla)`);
       }
       const ult = new Map();
-      for (const m of todo.matchAll(/create (?:or replace )?function\s+(?:public\.)?(\w+)\s*\(([^)]*)\)([\s\S]*?)\$(\w*)\$([\s\S]*?)\$\4\$([^;]*);/g))
+      for (const m of todo4.matchAll(/create (?:or replace )?function\s+(?:public\.)?(\w+)\s*\(([^)]*)\)([\s\S]*?)\$(\w*)\$([\s\S]*?)\$\4\$([^;]*);/g))
         ult.set(m[1], { k: m.index, cab: m[3] + m[6], cuerpo: m[5] });
-      for (const m of todo.matchAll(/alter function\s+(?:public\.)?(\w+)\s*\([^)]*\)[^;]*\bsecurity definer\b[^;]*;/g)) { const d = ult.get(m[1]); if (d && d.k < m.index) d.alt = true; }
+      for (const m of todo4.matchAll(/alter function\s+(?:public\.)?(\w+)\s*\([^)]*\)[^;]*\bsecurity definer\b[^;]*;/g)) { const d = ult.get(m[1]); if (d && d.k < m.index) d.alt = true; }
       const ID = String.raw`(?:"[^"]+"|\w+)`;
-      const ESCRIBE = new RegExp(String.raw`\b(?:insert\s+into|update\s+(?:only\s+)?(?:${ID}\.)?${ID}(?:\s+(?:as\s+)?\w+)?\s+set|delete\s+from|merge\s+into|truncate|copy\s+(?:${ID}\.)?${ID}[^;]*?\bfrom|execute)\b`, "i");
-      const sinCom = (c) => c.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/--[^\n]*/g, " ");
+      // drop, alter y call también escriben (DDL como el dueño, o un procedimiento). Pendiente, anotado: lo transitivo (una definer que solo hace
+      // «perform otra_que_escribe()», y las language sql sin begin) no se sigue: la exigencia la lleva la que escribe.
+      const ESCRIBE = new RegExp(String.raw`\b(?:insert\s+into|update\s+(?:only\s+)?(?:${ID}\.)?${ID}(?:\s+(?:as\s+)?\w+)?\s+set|delete\s+from|merge\s+into|truncate|copy\s+(?:${ID}\.)?${ID}[^;]*?\bfrom|execute|drop|alter|call)\b`, "i");
+      // Comentarios fuera, pero solo FUERA de las cadenas '…' y de los nombres "…" (un '--' dentro de una cadena no se come el resto de la línea).
       // La exigencia: quitado el declare (hasta el PRIMER begin), lo primero es «begin perform acceso_exigir_…(». Ni después de otra orden ni en un bloque anidado.
       const exige = (c) => /^\s*begin\s+perform\s+acceso_exigir_(?:sistema|equipo|persona)\s*\(/i.test(sinCom(c).replace(/^\s*declare\b(?:(?!\bbegin\b)[\s\S])*/i, ""));
       for (const [n, d] of ult) {
         if (!(/security definer/.test(d.cab) || d.alt) || /returns trigger/.test(d.cab) || LIBRES.has(n) || !ESCRIBE.test(sinCom(d.cuerpo))) continue;
-        if (!exige(d.cuerpo)) falla(G, deArchivo(d.k), 0, `${n}() escribe como su dueño (security definer) y no exige quién pide al empezar («perform acceso_exigir_sistema/_equipo/_persona(…)» como primera orden del begin de nivel superior): llamada sin declarar escribiría igual`);
+        if (!exige(d.cuerpo)) falla(G, deArchivo4(d.k), 0, `${n}() escribe como su dueño (security definer) y no exige quién pide al empezar («perform acceso_exigir_sistema/_equipo/_persona(…)» como primera orden del begin de nivel superior): llamada sin declarar escribiría igual`);
+      }
+      // Las que deciden quién pide resuelven nombres con ruta fija después de su última definición (create … set search_path, o alter … set search_path).
+      for (const [n, ruta] of [["acceso_texto", "pg_catalog, pg_temp"], ["acceso_exigir_sistema", "public, pg_temp"], ["acceso_exigir_equipo", "public, pg_temp"], ["acceso_exigir_persona", "public, pg_temp"]]) {
+        const d = ult.get(n); if (!d) { falla(G, M1, 0, `falta ${n}()`); continue; }
+        if (!d.cab.includes(`set search_path = ${ruta}`) && !(ultimo4(`alter function ${n}\\([^)]*\\) set search_path = ${ruta.replace(/,/g, ",")};`) > d.k))
+          falla(G, deArchivo4(d.k), 0, `${n}() sin search_path fijo (${ruta}) después de su última definición: resolvería nombres con la ruta de quien llama (acceso_exigir / quién pide)`);
       }
       // Y cada una con la exigencia que le toca: lo del webhook y el barrido, solo el sistema; lo que decide Confianza, la persona del equipo que declaró.
       for (const [n, q] of [["antecedentes_aplicar", "sistema"], ["antecedentes_adversa_final", "sistema"], ["antecedentes_cuenta_borrada", "sistema"], ["papeles_barrido", "sistema"],
@@ -34574,7 +34590,7 @@ const guardianes = {
         const d = ult.get(n);
         if (!d) { falla(G, M1, 0, `falta ${n}()`); continue; }
         if (!new RegExp(String.raw`^\s*begin\s+perform\s+acceso_exigir_${q}\s*\(${q === "equipo" ? "p_staff," : ""}`, "i").test(sinCom(d.cuerpo).replace(/^\s*declare\b(?:(?!\bbegin\b)[\s\S])*/i, "")))
-          falla(G, deArchivo(d.k), 0, `${n}() exige quién pide con acceso_exigir_${q}(${q === "equipo" ? "p_staff, …" : "…"}) (${q === "sistema" ? "solo el webhook verificado o el barrido: ni el equipo ni la persona" : q === "equipo" ? "la persona del equipo que decide, la misma que declaró" : "la persona, lo suyo"})`);
+          falla(G, deArchivo4(d.k), 0, `${n}() exige quién pide con acceso_exigir_${q}(${q === "equipo" ? "p_staff, …" : "…"}) (${q === "sistema" ? "solo el webhook verificado o el barrido: ni el equipo ni la persona" : q === "equipo" ? "la persona del equipo que decide, la misma que declaró" : "la persona, lo suyo"})`);
       }
     }
     // (5) «tolatino.acceso» lo pone solo lib/acceso-db.ts, y solo dentro de una transacción.

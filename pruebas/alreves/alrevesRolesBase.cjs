@@ -28,22 +28,26 @@ const casos = [
   [M0, 'revoke execute on function app_events_mes(date) from tolatino_app;\n', ''],
   [RO, 'set log_min_error_statement = panic;\\n', ''],
   [RO, "set pg_stat_statements.track = '\"'\"'none'\"'\"';\\n", ''],
+  [RO, "set pg_stat_statements.track = '\"'\"'none'\"'\"';\\n%s\\n' \"$sql\" | psql", "%s\\nset pg_stat_statements.track = '\"'\"'none'\"'\"';\\n' \"$sql\" | psql"],
 ];
 // Migraciones nuevas que le devuelven un poder de dueño a un rol de servicio (se crean y se borran).
+// Cada una con lo que el guardián tiene que nombrar (no basta con que falle: tiene que fallar por ESO).
 const nuevas = [
-  'grant truncate on audit_entries to tolatino_app;',
-  'alter role tolatino_app bypassrls;',
-  'grant create on schema public to tolatino_app;',
-  'grant tolatino to tolatino_app;',
-  'alter table users owner to tolatino_app;',
-  'grant insert on users to tolatino_lectura;',
-  'create or replace function zz_alreves_definer() returns int language sql security definer set search_path = public, pg_temp as $$ select 1 $$;',
-  'create table zz_alreves_sin_permisos (id bigint primary key);',
-  'create or replace trigger zz_alreves_t before insert on users for each row execute function hoy_en_ciudad();',
-  'create unlogged table zz_alreves_sin_permisos (id bigint primary key);',
-  "create table zz_alreves_sin_permisos (id bigint primary key);\ncreate or replace function zz_alreves_cierre() returns void language plpgsql as $$ begin perform 1; end $$;\ndo $$ begin raise notice '%', 'select tolatino_privilegios();'; end $$;",
-  "create or replace function zz_alreves_inmutable() returns trigger language plpgsql as $$ begin raise exception 'solo inserción'; end $$;",
-  'create or replace function zz_alreves_bloquea() returns void language sql as $$ select 1 from public.audit_entries where false for update $$;',
+  ['grant truncate on audit_entries to tolatino_app;', /truncate, references/],
+  ['alter role tolatino_app bypassrls;', /bypassrls/],
+  ['grant create on schema public to tolatino_app;', /create \(o all\) en el esquema/],
+  ['grant tolatino to tolatino_app;', /miembro del dueño/],
+  ['alter table users owner to tolatino_app;', /propiedad de un objeto/],
+  ['grant insert on users to tolatino_lectura;', /escritura a la lectura/],
+  ['create or replace function zz_alreves_definer() returns int language sql security definer set search_path = public, pg_temp as $$ select 1 $$;', /PUBLIC la puede ejecutar/],
+  ['create table zz_alreves_sin_permisos (id bigint primary key);', /no termina con «select tolatino_privilegios\(\);»/],
+  ['create or replace trigger zz_alreves_t before insert on users for each row execute function hoy_en_ciudad();', /no termina con «select tolatino_privilegios\(\);»/],
+  ['create unlogged table zz_alreves_sin_permisos (id bigint primary key);', /no termina con «select tolatino_privilegios\(\);»/],
+  ["create table zz_alreves_sin_permisos (id bigint primary key);\ncreate or replace function zz_alreves_cierre() returns void language plpgsql as $$ begin perform 1; end $$;\ndo $$ begin raise notice '%', 'select tolatino_privilegios();'; end $$;", /no termina con «select tolatino_privilegios\(\);»/],
+  ["create or replace function zz_alreves_inmutable() returns trigger language plpgsql as $$ begin raise exception 'solo inserción'; end $$;", /no termina con «select tolatino_privilegios\(\);»/],
+  ['create or replace function zz_alreves_bloquea() returns void language sql as $$ select 1 from public.audit_entries where false for update $$;', /lista de excepciones de tolatino_privilegios/],
+  ["create table zz_alreves_sin_permisos (id bigint primary key);\nselect 'select tolatino_privilegios();';", /no termina con «select tolatino_privilegios\(\);»/],
+  ["create table zz_alreves_sin_permisos (id bigint primary key);\n/* fin:\nselect tolatino_privilegios(); */", /no termina con «select tolatino_privilegios\(\);»/],
 ];
 // Archivos nuevos (fuera de las migraciones) que bloquean una tabla de solo inserción que no está en la lista: el guardián mira packages/** y .js/.cjs/.mjs.
 const archivosNuevos = [
@@ -51,7 +55,7 @@ const archivosNuevos = [
   ['apps/web/lib/zz-alreves-bloquea.cjs', 'module.exports = "insert into public.audit_entries (action) values ($1) on conflict (id) do update set action = excluded.action";\n'],
 ];
 let bien = 0, total = 0;
-const guardian = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return { falla: false, out: '' }; } catch (e) { const ls = String(e.stderr).split('\n'); return { falla: true, out: ls.find((l) => l.includes(`[${G}]`) && !l.startsWith('⚠')) || ls.find((l) => l.includes('[')) || '' }; } };
+const guardian = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return { falla: false, out: '', lineas: [] }; } catch (e) { const ls = String(e.stderr).split('\n'); return { falla: true, out: ls.find((l) => l.includes(`[${G}]`) && !l.startsWith('⚠')) || ls.find((l) => l.includes('[')) || '', lineas: ls.filter((l) => l.includes(`[${G}]`) && !l.startsWith('⚠')) }; } };
 for (const [f, a, b] of casos) {
   total++;
   const ruta = path.join(R, f);
@@ -62,13 +66,14 @@ for (const [f, a, b] of casos) {
   let r; try { r = guardian(); } finally { fs.writeFileSync(ruta, orig); }
   console.log(`  ${r.falla ? '✓' : '✗'} ${G} al revés (${f.split('/').pop()}: ${a.trim().slice(0, 60)})${r.out ? ' → ' + r.out.trim().slice(0, 150) : ''}`); if (r.falla) bien++;
 }
-for (const sql of nuevas) {
+for (const [sql, esperado] of nuevas) {
   total++;
   const ruta = path.join(R, NUEVA);
   if (fs.existsSync(ruta)) { console.log(`  ✗ ${G}: ${NUEVA} ya existe (no la piso)`); continue; }
   fs.writeFileSync(ruta, `begin;\n${sql}\ncommit;\n`);
   let r; try { r = guardian(); } finally { fs.unlinkSync(ruta); }
-  console.log(`  ${r.falla ? '✓' : '✗'} ${G} al revés (migración nueva: ${sql})${r.out ? ' → ' + r.out.trim().slice(0, 150) : ''}`); if (r.falla) bien++;
+  const linea = r.lineas.find((l) => esperado.test(l)), ok = r.falla && !!linea;
+  console.log(`  ${ok ? '✓' : '✗'} ${G} al revés (migración nueva: ${sql})${ok ? ' → ' + linea.trim().slice(0, 150) : ` → no nombra ${esperado}: ${r.out.trim().slice(0, 150)}`}`); if (ok) bien++;
 }
 for (const [f, txt] of archivosNuevos) {
   total++;

@@ -32,6 +32,9 @@ const casos = [
   [M1, "returns boolean language sql stable set search_path = pg_catalog, pg_temp\n  as $$ select coalesce((select r.rolsuper from pg_catalog.pg_roles r", "returns boolean language sql stable\n  as $$ select coalesce((select r.rolsuper from pg_roles r"],
   ['infra/produccion/compose-base.yml', '      POSTGRES_USER: tolatino\n', '      POSTGRES_USER: tolatino_migra\n'],
   ['packages/db/migrar.sh', '-U tolatino -d tolatino -qAt', '-U tolatino_migra -d tolatino -qAt'],
+  ['infra/pruebas/docker-compose.yml', '      POSTGRES_USER: tolatino\n', '      POSTGRES_USER: tolatino_migra\n'],
+  ['packages/db/migrations/0392_acceso_ruta_fija.sql', 'alter function acceso_texto() set search_path = pg_catalog, pg_temp;\n', ''],
+  ['packages/db/migrations/0392_acceso_ruta_fija.sql', 'alter function acceso_exigir_equipo(uuid, text) set search_path = public, pg_temp;', 'alter function acceso_exigir_equipo(uuid, text) set search_path = pg_temp, public;'],
   [PA, 'export async function papelesPorVencer(', 'export async function zzComillas() { return db().query("select 1 from driver_documents limit 1"); }\nexport async function papelesPorVencer('],
   [PA, 'export async function papelesPorVencer(', "export async function zzSimples(c: { query: (s: string) => unknown }) { await Promise.resolve(); return c.query('select count(*) from op_private'); }\nexport async function papelesPorVencer("],
   [M1, 'alter function driver_documents_antes() security definer set search_path = public, pg_temp;\n', ''],
@@ -50,23 +53,29 @@ const casos = [
   [IN, 'await ponerAcceso(c, { usuario: userId });', 'await Promise.resolve();'],
   [CF, 'async function borrarNotas() {\n', 'async function borrarNotas() {\n  await db().query(`select set_config(\'tolatino.acceso\', \'sistema:x\', false)`);\n'],
 ];
+// Cada una con lo que el guardián tiene que nombrar (no basta con que falle: tiene que fallar por ESO).
 const nuevas = [
-  'create table zz_alreves_kid_notes (id bigint primary key, note_enc bytea);',
-  'create table zz_alreves_messages (id bigint primary key, body text);',
-  'alter table businesses add column if not exists bank_last4 text;',
-  'create or replace function zz_escribe_como_dueno() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin update driver_documents set aviso_dias = 0 where false; end $$;',
-  "create or replace function zz_dinamico() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin execute format('update %I set aviso_dias = 0 where false', 'driver_documents'); end $$;",
-  'create or replace function zz_vacia() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin truncate zz_algo; end $$;',
-  'create or replace function zz_comillas() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin update "driver_documents" set aviso_dias = 0 where false; end $$;',
-  "create or replace function zz_copia() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin copy driver_documents (aviso_dias) from '/tmp/x'; end $$;",
-  "create or replace function zz_tarde() returns void language plpgsql security definer set search_path = public, pg_temp as $$ declare x int; begin x := 1; begin perform acceso_exigir_sistema('zz'); end; delete from driver_documents where false; end $$;",
-  "create or replace function driver_papeles_falta(u uuid) returns text language sql stable as $$ select '' from driver_documents limit 0 $$;",
-  'create or replace view zz_alreves_docs as select user_id from driver_documents;',
-  'alter table op_private no force row level security;',
-  'drop policy if exists acceso on driver_documents;',
+  ['create table zz_alreves_kid_notes (id bigint primary key, note_enc bytea);', /clase delicada/],
+  ['create table zz_alreves_messages (id bigint primary key, body text);', /clase delicada/],
+  ['alter table businesses add column if not exists bank_last4 text;', /dato delicado/],
+  ['create or replace function zz_escribe_como_dueno() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin update driver_documents set aviso_dias = 0 where false; end $$;', /acceso_exigir/],
+  ["create or replace function zz_dinamico() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin execute format('update %I set aviso_dias = 0 where false', 'driver_documents'); end $$;", /acceso_exigir/],
+  ['create or replace function zz_vacia() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin truncate zz_algo; end $$;', /acceso_exigir/],
+  ['create or replace function zz_comillas() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin update "driver_documents" set aviso_dias = 0 where false; end $$;', /acceso_exigir/],
+  ["create or replace function zz_copia() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin copy driver_documents (aviso_dias) from '/tmp/x'; end $$;", /acceso_exigir/],
+  ["create or replace function zz_tarde() returns void language plpgsql security definer set search_path = public, pg_temp as $$ declare x int; begin x := 1; begin perform acceso_exigir_sistema('zz'); end; delete from driver_documents where false; end $$;", /acceso_exigir/],
+  ["create or replace function driver_papeles_falta(u uuid) returns text language sql stable as $$ select '' from driver_documents limit 0 $$;", /no corre como su dueño/],
+  ['create or replace view zz_alreves_docs as select user_id from driver_documents;', /security_invoker/],
+  ['alter table op_private no force row level security;', /RLS encendida y forzada/],
+  ['drop policy if exists acceso on driver_documents;', /una sola política/],
+  ["create or replace function zz_cadena() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin raise notice '--'; update driver_documents set aviso_dias = 0 where false; end $$;", /acceso_exigir/],
+  ['create or replace function zz_borra() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin drop table if exists zz_x; end $$;', /acceso_exigir/],
+  ['create or replace function zz_altera() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin alter table driver_documents disable trigger all; end $$;', /acceso_exigir/],
+  ['create or replace function zz_llama() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin call zz_proc(); end $$;', /acceso_exigir/],
+  ["create or replace function acceso_exigir_sistema(p_que text) returns void language plpgsql stable as $$\nbegin\n  if not (acceso_es_dueno() or acceso_texto() ~ '^sistema:[a-z0-9][a-z0-9_.-]{0,59}$') then\n    raise exception 'acceso: % sistema', p_que using errcode = '42501';\n  end if;\nend $$;", /acceso_exigir_sistema\(\) sin search_path fijo/],
 ];
 let bien = 0, total = 0;
-const guardian = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return { falla: false, out: '' }; } catch (e) { return { falla: true, out: String(e.stderr).split('\n').find((l) => l.includes('[')) || '' }; } };
+const guardian = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return { falla: false, out: '', lineas: [] }; } catch (e) { const lineas = String(e.stderr).split('\n').filter((l) => l.includes(`[${G}]`) && !l.startsWith('⚠')); return { falla: true, out: lineas[0] || String(e.stderr).split('\n').find((l) => l.includes('[')) || '', lineas }; } };
 for (const [f, a, b] of casos) {
   total++;
   const ruta = path.join(R, f);
@@ -77,13 +86,14 @@ for (const [f, a, b] of casos) {
   let r; try { r = guardian(); } finally { fs.writeFileSync(ruta, orig); }
   console.log(`  ${r.falla ? '✓' : '✗'} ${G} al revés (${f.split('/').pop()}: ${a.trim().slice(0, 60)})${r.out ? ' → ' + r.out.trim().slice(0, 150) : ''}`); if (r.falla) bien++;
 }
-for (const sql of nuevas) {
+for (const [sql, esperado] of nuevas) {
   total++;
   const ruta = path.join(R, NUEVA);
   if (fs.existsSync(ruta)) { console.log(`  ✗ ${G}: ${NUEVA} ya existe (no la piso)`); continue; }
   fs.writeFileSync(ruta, `begin;\n${sql}\ncommit;\n`);
   let r; try { r = guardian(); } finally { fs.unlinkSync(ruta); }
-  console.log(`  ${r.falla ? '✓' : '✗'} ${G} al revés (migración nueva: ${sql.slice(0, 90)})${r.out ? ' → ' + r.out.trim().slice(0, 150) : ''}`); if (r.falla) bien++;
+  const linea = r.lineas.find((l) => esperado.test(l)), ok = r.falla && !!linea;
+  console.log(`  ${ok ? '✓' : '✗'} ${G} al revés (migración nueva: ${sql.slice(0, 90)})${ok ? ' → ' + linea.trim().slice(0, 150) : ` → no nombra ${esperado}: ${r.out.trim().slice(0, 150)}`}`); if (ok) bien++;
 }
 
 // (2) Contra la base, en una transacción que se deshace (nada queda): el dueño siembra, y como tolatino_app (set local role) se mira qué ve cada quien.
