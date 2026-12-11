@@ -11610,6 +11610,120 @@ const guardianes = {
     for (const f of codigo) if (/^apps\/web\/.*\.tsx?$/.test(f) && f !== X && /privado\/exportes\//.test(sinComent(f))) falla(G, f, 0, "solo lib/datos/exportar.ts toca los archivos de las exportaciones");
   },
 
+  /* PERM (11 dic) · panelPartesSinFuga: un miembro del equipo con acceso PARCIAL al panel (business_members.panel_access, p. ej. {msg}) caía en
+     «Sin acceso» al entrar (/panel aterrizaba en Tu página) y, ya en Mensajes, veía en la barra todas las secciones y las cifras del negocio
+     (VISTAS · 7 D, CONTACTOS, FUERZA): el servidor las consultaba y las mandaba al navegador sin mirar sus partes. Lo que se teme (la clase):
+     que el panel CONSULTE o MANDE datos de una parte a quien no la tiene, o que la barra ENLACE a una parte que no abre.
+     - lib/panel.ts: una regla (puedeParte) y datosPanel consulta cada dato de una parte solo con esa parte: las cifras (vistas de 7 días,
+       contactos, lo de la prueba), la fuerza (y su escritura en business_stats_cache), reseñas, novedades, cupones, equipo con sus teléfonos,
+       el teléfono y el correo del dueño (ver), licencias, video, días especiales, uso del plan, avisos del negocio y casos de Soporte. Además,
+       toda consulta de datosPanel a una tabla de una parte (reviews, business_posts, faqs, special_hours, holiday_catalog, contact_taps,
+       business_views_daily, business_notif_prefs, support_cases, license_kinds, business_members) lleva su condición en la misma sentencia.
+     - lib/panel.ts primeraSeccion y la página: /panel/{negocio} (y Hoy) sin esa parte aterrizan en la primera parte permitida; las demás rutas
+       siguen negadas; ?det= de otra parte (stf:, rep:, art:) no se abre ni se lee.
+     - Panel.tsx: las cifras de arriba solo con «Tu página»; cada enlace de la barra (escritorio y teléfono) y la campana, con la condición de su parte.
+     - pruebas/e2e/perm-panel-miembro.cjs lo mira sobre lo servido (HTML con el flujo de React) a 390 y 1280. Al revés: alrevesPermPanel. */
+  panelPartesSinFuga() {
+    const G = "panelPartesSinFuga", PN = "apps/web/lib/panel.ts", PX = "apps/web/app/panel/Panel.tsx", PG = "apps/web/app/panel/[id]/[[...r]]/page.tsx", E = "pruebas/e2e/perm-panel-miembro.cjs";
+    for (const f of [PN, PX, PG]) if (!existsSync(f)) { falla(G, f, 0, "no existe"); return; }
+    const pn = sinComent(PN), px = sinComent(PX), pg = sinComent(PG);
+    const lineaDe = (s, i) => s.slice(0, i).split("\n").length;
+    // ── lib/panel.ts ──
+    if (!/export const puedeParte = \(partes: readonly string\[\], parte: string\) => partes\.includes\("all"\) \|\| partes\.includes\(parte\);/.test(pn)) falla(G, PN, 0, "puedeParte: «all» o la parte, y nada más");
+    const i0 = pn.indexOf("export async function datosPanel("), i1 = pn.indexOf("export type EspecialPanel", i0);
+    if (i0 < 0 || i1 < 0) { falla(G, PN, 0, "no encuentro datosPanel"); return; }
+    const dp = pn.slice(i0, i1);
+    if (!/const pag = puedeParte\(acc\.partes, "page"\), ord = puedeParte\(acc\.partes, "ord"\), cat = puedeParte\(acc\.partes, "cat"\), pay = puedeParte\(acc\.partes, "pay"\), todo = puedeParte\(acc\.partes, "all"\);/.test(dp))
+      falla(G, PN, lineaDe(pn, i0), "datosPanel: las partes de quien mira (pag, ord, cat, pay, todo) salen de puedeParte(acc.partes, …)");
+    const gated = [
+      [/!pag \? nada : db\(\)\.query<\{\s*id: string; user_id/, "el equipo (con sus teléfonos) se consulta solo con «Tu página»"],
+      [/!pag && !ord \? nada : db\(\)\.query<\{ v7/, "las cifras (vistas y contactos) se consultan solo con «Tu página» o Hoy"],
+      [/case when \$5::boolean then \(select coalesce\(sum[^\n]*day > \$2::date - 7\) else 0 end as v7/, "las vistas de 7 días, solo con «Tu página» ($5)"],
+      [/case when \$5::boolean then \(select count\(\*\)::int from contact_taps[^\n]*interval '7 days'\) else 0 end as c7/, "los contactos de 7 días, solo con «Tu página» ($5)"],
+      [/case when \$5::boolean then \(select coalesce\(sum[^\n]*day >= \$3::timestamptz::date\) else 0 end as vprueba/, "las vistas de la prueba, solo con «Tu página» ($5)"],
+      [/case when \$5::boolean then \(select count\(\*\)::int from contact_taps[^\n]*\$3::timestamptz\) else 0 end as cprueba/, "los contactos de la prueba, solo con «Tu página» ($5)"],
+      [/as e`\)\)\.rows\[0\]\?\.e === true, pag\]\)/, "la consulta de las cifras recibe pag como $5"],
+      [/const k = pag \? k0 : \{ v7: 0, vhoy: k0\.vhoy, vprueba: 0, c7: 0, cprueba: 0 \};/, "sin «Tu página» solo viajan las vistas de hoy"],
+      [/if \(pag\) await db\(\)\.query\(`update business_stats_cache set profile_strength/, "la fuerza se escribe en business_stats_cache solo con «Tu página» (sin ella no se leyó lo que la calcula)"],
+      [/const f: typeof f0 = pag \? f0 : \{ sc: 0, tasks: \[\], todas: \[\] \};/, "la fuerza (y sus tareas) viaja solo con «Tu página»"],
+      [/const rs = !pag \?/, "las reseñas se consultan solo con «Tu página»"],
+      [/const nv = !pag \?/, "las novedades se consultan solo con «Tu página»"],
+      [/const cu = !pag && !ord \?/, "los cupones se consultan solo con «Tu página» o Hoy (validar un código)"],
+      [/const esp = !pag \?/, "los días especiales se consultan solo con «Tu página»"],
+      [/const fer = !pag \?/, "los feriados se consultan solo con «Tu página»"],
+      [/const quitadas = !pag \?/, "las fotos que quitó To’Latino se consultan solo con «Tu página»"],
+      [/const avOff = !todo \?/, "los avisos del negocio (Más › Lo que te avisamos) solo para el dueño"],
+      [/!todo \? null : db\(\)\.query<\{ n: number \}>\(`select count\(\*\)::int as n from support_cases/, "los casos de Soporte del negocio solo para el dueño"],
+      [/pag && \(b\.cat === "NEG-PRO"[^\n]*\? licenciasDe\(id\)/, "las licencias se consultan solo con «Tu página»"],
+      [/const licEq = pag && /, "las licencias del equipo se consultan solo con «Tu página»"],
+      [/const tope = !\(ord \|\| cat \|\| pay\) \?/, "el uso del plan Free solo con Hoy, Lo que vendes o Cobros"],
+      [/ver: pag \? \{ phone: telefonoBonito/, "el teléfono y el correo del dueño (ver) viajan solo con «Tu página»"],
+      [/video: pag \? await videoPanel/, "el video se consulta solo con «Tu página»"],
+      [/trial: pag && tr && tr\.on/, "la prueba Pro (con sus cifras) viaja solo con «Tu página»"],
+      [/about: pag \? b\.about : null, amen: pag \? b\.amen : \[\]/, "Quiénes somos viaja solo con «Tu página»"],
+      [/duerme: pag \|\| pay \? seDuerme/, "«Se duerme» solo con «Tu página» o Cobros"],
+      [/lic: !pag \? null :/, "las licencias viajan solo con «Tu página»"],
+    ];
+    for (const [re, msg] of gated) if (!re.test(dp)) falla(G, PN, lineaDe(pn, i0), `datosPanel: ${msg}`);
+    // Toda consulta a una tabla de una parte lleva su condición en la misma sentencia (desde donde empieza hasta la tabla).
+    const TABLAS = /\bfrom (reviews|business_posts|faqs|special_hours|holiday_catalog|contact_taps|business_views_daily|business_notif_prefs|support_cases|license_kinds|business_members)\b/g;
+    const COND = /!pag\b|\bpag &&|\bpag \?|!todo\b|\$5::boolean/;
+    const L = dp.split("\n");
+    L.forEach((l, k) => {
+      for (const m of l.matchAll(TABLAS)) {
+        // El principio de la sentencia: una línea con 2 espacios, o un elemento de Promise.all (4 espacios, después de «,» o «[»).
+        let j = k; while (j > 0 && !(/^ {2}\S/.test(L[j]) || (/^ {4}\S/.test(L[j]) && /[,[]\s*$/.test(L[j - 1])))) j--;
+        const tramo = [...L.slice(j, k), l.slice(0, m.index)].join("\n");
+        if (!COND.test(tramo)) falla(G, PN, lineaDe(pn, i0) + k, `datosPanel consulta ${m[1]} sin la condición de su parte (puedeParte: pag, todo…) en la misma sentencia`);
+      }
+    });
+    const ip = pn.indexOf("export async function primeraSeccion(");
+    const ps = ip < 0 ? "" : pn.slice(ip, pn.indexOf("\n}\n", ip));
+    if (!/if \(puedeParte\(p, "page"\)\) return "";\s*if \(puedeParte\(p, "ord"\)\) return "\/hoy";\s*if \(puedeParte\(p, "msg"\)\) return "\/mensajes";\s*if \(puedeParte\(p, "cat"\)\) return "\/vendes";[\s\S]*return "\/mas";$/.test(ps.trim()))
+      falla(G, PN, ip < 0 ? 0 : lineaDe(pn, ip), "primeraSeccion: Tu página, Hoy, Mensajes, Lo que vendes, … y Más al final (lo que todo miembro abre)");
+    // ── La página ──
+    if (!/if \(!acc\) \{[\s\S]{0,700}\(r\.length === 0 \|\| \(r\.length === 1 && r\[0\] === "hoy"\)\)[\s\S]{0,300}const miembro = await accesoPanel\(id\);[\s\S]{0,200}primeraSeccion\(miembro\)[\s\S]{0,200}redirect\(/.test(pg))
+      falla(G, PG, 0, "el aterrizaje: /panel/{negocio} y Hoy sin esa parte van a primeraSeccion (no a «Sin acceso»); solo esas dos rutas");
+    if ((pg.match(/accesoPanel\(id\)/g) ?? []).length !== 1) falla(G, PG, 0, "accesoPanel(id) sin parte solo para el aterrizaje (cada sección pide la suya)");
+    for (const [re, msg] of [
+      [/if \(ruta\.det\?\.startsWith\("rep:"\) && !puedeParte\(acc\.partes, "dlv"\)\) ruta\.det = null;\s*const repsBase/, "?det=rep: (un repartidor) solo con Entrega"],
+      [/if \(ruta\.det\?\.startsWith\("art:"\) && !catOk\) ruta\.det = null;\s*const arts = d\.mods\.includes\("renta"\) && catOk && /, "?det=art: (lo que se renta) solo con Lo que vendes"],
+      [/if \(ruta\.det\?\.startsWith\("stf:"\) && !pag\) ruta\.det = null;/, "?det=stf: (una persona del equipo) solo con «Tu página»"],
+    ]) if (!re.test(pg)) falla(G, PG, 0, msg);
+    // ── Panel.tsx (la barra y las cifras) ──
+    const b0 = px.indexOf("function PanelBase("), b1 = px.indexOf("export function Panel(", b0);
+    if (b0 < 0 || b1 < 0) { falla(G, PX, 0, "no encuentro PanelBase"); return; }
+    const pb = px.slice(b0, b1), base = lineaDe(px, b0) - 1;
+    if (!/const tiene = \(p: string\) => d\.kind === "owner" \|\| d\.partes\.includes\("all"\) \|\| d\.partes\.includes\(p\);\s*const pagina = tiene\("page"\), hoyP = d\.sells && tiene\("ord"\);/.test(pb))
+      falla(G, PX, base, "la barra: pagina = tiene(\"page\") y hoyP = d.sells && tiene(\"ord\")");
+    const k0 = pb.indexOf("const kpis = !pagina ? [] : ["), k1 = k0 < 0 ? -1 : pb.indexOf("];", k0);
+    if (k0 < 0) falla(G, PX, base, "las cifras de arriba del menú (VISTAS · 7 D, CONTACTOS, FUERZA) solo con «Tu página»: const kpis = !pagina ? [] : […]");
+    for (const m of pb.matchAll(/\bd\.(kpis|fuerza)\./g)) if (k0 < 0 || m.index < k0 || m.index > k1) falla(G, PX, base + lineaDe(pb, m.index), `d.${m[1]} fuera de las cifras con su condición (const kpis = !pagina ? [] : […])`);
+    const GUARDA = { pag: "pagina", hoy: "hoyP", cli: "hoyP", msg: "msgs", mod: "vende", dlv: "entrega", env: "env", evt: "evts", pay: "cobra" };
+    const PL = pb.split("\n");
+    PL.forEach((l, k) => {
+      for (const m of l.matchAll(/navIt\(sec === "(\w+)"/g)) {
+        const g = GUARDA[m[1]]; if (!g) continue;
+        // Su condición en la misma línea, o la del bloque que la contiene (hasta 4 líneas arriba: «{pagina ? <div», «) : vende ? (»).
+        const bloque = PL.slice(Math.max(0, k - 4), k).join("\n");
+        if (!new RegExp(`\\b${g} \\? `).test(l.slice(0, m.index)) && !new RegExp(`\\b${g} \\? (\\(|<div)`).test(bloque)) falla(G, PX, base + k + 1, `un enlace de la barra a «${m[1]}» sin su condición (${g} ? …): llevaría a una parte que no abre`);
+      }
+      if (/PARTS\.filter\(\(p\) => p\.k === "hor" \|\| p\.k === "fotos"\)/.test(l) && !/\bpagina \? /.test(PL.slice(Math.max(0, k - 4), k + 1).join("\n"))) falla(G, PX, base + k + 1, "Horario y Fotos en el menú sin la condición de «Tu página» (pagina ? …)");
+      if (/aria-label=\{E2\("Avisos", "Alerts"\)\}/.test(l) && !/\{hoyP \? <span/.test(l)) falla(G, PX, base + k + 1, "la campana lleva a Hoy: solo con hoyP");
+    });
+    const mn = /const mnav = \[([\s\S]*?)\];\n/.exec(pb);
+    if (!mn) falla(G, PX, base, "no encuentro la barra del teléfono (mnav)");
+    else {
+      const vistos = new Set();
+      for (const m of mn[1].matchAll(/\.\.\.\(([^?]*)\? \[\{ k: "(\w+)"/g)) { vistos.add(m[2]); const g = GUARDA[m[2]]; if (g && !new RegExp(`\\b${g}\\b`).test(m[1])) falla(G, PX, base + lineaDe(pb, mn.index), `la barra del teléfono enseña «${m[2]}» sin su condición (${g})`); }
+      for (const k of ["pag", "hoy", "msg"]) if (!vistos.has(k)) falla(G, PX, base + lineaDe(pb, mn.index), `la barra del teléfono: «${k}» tiene que salir con su condición (...(${GUARDA[k]} ? [{ k: "${k}" …)`);
+    }
+    if (!/\.\.\.\(d\.evtAplica && \(d\.kind === "owner" \|\| d\.partes\.includes\("all"\) \|\| d\.partes\.includes\("evt"\)\) \? \[\{ icon: "ticket", t: "To'Latino Puerta"/.test(px)) falla(G, PX, 0, "Más › To’Latino Puerta lleva a Eventos: solo con la parte «evt»");
+    // ── La prueba sobre lo servido ──
+    if (!existsSync(E)) falla(G, E, 0, "falta la prueba de punta a punta del miembro con acceso parcial");
+    else { const e = readFileSync(E, "utf8"); for (const [t, msg] of [["servido(", "mira el HTML servido"], ["fugas(", "busca las cifras en el HTML servido"], ["width: 390", "a 390"], ["width: 1280", "a 1280"], ["'{msg}'", "un miembro solo con Mensajes"], ["'{ord,msg}'", "un miembro con varias partes"], ["sinAcceso(", "las rutas de otras partes siguen negadas"], ["DUENO", "el dueño sin cambios"]]) if (!e.includes(t)) falla(G, E, 0, `la prueba ${msg}`); }
+  },
+
   /* 9u-2 · notaInternaFueraDelArchivo: lo que el equipo escribe como interno no sale en «Descargar mis datos» ni viaja al navegador sin pintarse.
      - UNA fuente: «notas» de packages/db/mapa-de-datos.json clasifica cada nota o motivo de lo que se exporta (sale: true / false / la condición por
        fila, «ve»: dónde la ve la persona). La lee lib/datos/mapa.ts (notaSale); una nota sin clasificar no sale (falla cerrada).

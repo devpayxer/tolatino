@@ -228,7 +228,12 @@ function PanelBase({ cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, 
 
   const st = d.st, stFg = st.open ? "var(--tl-open-text)" : "var(--tl-danger)", stDot = st.open ? "var(--tl-open)" : "var(--tl-danger)";
   const bz = { ph: d.ph ? `url("${d.ph}")` : "", ini: d.ph ? "" : d.name.slice(0, 1), stL: st.text.toUpperCase() };
-  const kpis = [
+  // PERM · Lo que esta persona abre (el servidor ya decidió d.partes; el dueño tiene «all»). Las cifras de arriba y los enlaces de cada parte salen
+  // solo con su parte: sin «Tu página» ni las cifras ni Tu página / Horario / Fotos; sin «Hoy y pedidos» ni Hoy, ni Clientes, ni la campana
+  // (guardián panelPartesSinFuga). El servidor tampoco las manda (lib/panel.ts, datosPanel).
+  const tiene = (p: string) => d.kind === "owner" || d.partes.includes("all") || d.partes.includes(p);
+  const pagina = tiene("page"), hoyP = d.sells && tiene("ord");
+  const kpis = !pagina ? [] : [
     { v: d.kpis.views7.toLocaleString("en-US"), k: E2("VISTAS · 7 D", "VIEWS · 7 D") },
     { v: String(d.kpis.contacts7), k: E2("CONTACTOS", "CONTACTS") },
     { v: String(d.fuerza.sc), k: E2("FUERZA", "STRENGTH"), onClick: () => go("pag") },
@@ -239,7 +244,7 @@ function PanelBase({ cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, 
       <Icon name={icon} size={side ? 15 : 16} color={on ? "var(--tl-ink)" : side ? "rgba(11,14,18,.7)" : "rgba(11,14,18,.66)"} />
       <span style={{ flex: 1, minWidth: 0, font: `${on ? 800 : side ? 600 : 700} ${side ? 12.5 : 13}px Manrope,sans-serif`, color: on ? "var(--tl-ink)" : side ? "rgba(11,14,18,.7)" : "rgba(11,14,18,.66)" }}>{l}</span>
     </span>);
-  const vende = d.kind === "owner" || d.partes.includes("all") || d.partes.includes("cat");
+  const vende = tiene("cat");
   // Cobros y plan (DASH-COBROS): solo el dueño (toca dinero). Comida: cobros con tarjeta y plan; el resto: su plan.
   const cobra = d.kind === "owner" || d.partes.includes("all") || d.partes.includes("pay");
   // Entrega (Panel v2 · hasDlv): con Pedidos en línea encendido y permiso de Entrega.
@@ -249,7 +254,7 @@ function PanelBase({ cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, 
   // Eventos (DASH-EVENTOS, 6a): el dueño o quien tenga la parte «evt» del equipo. 6b: solo donde el módulo aplica (su categoría admite
   // Eventos en el Catálogo del Super Admin); el interruptor del negocio y la pausa de To'Latino deciden si sus eventos salen.
   const evts = d.evtAplica && (d.kind === "owner" || d.partes.includes("all") || d.partes.includes("evt"));
-  const mnav = [...(d.sells || vende ? [{ k: "pag", l: E2("Tu página", "Your page"), icon: "store" }] : []), ...(d.sells ? [{ k: "hoy", l: E2("Hoy", "Today"), icon: "home" }, { k: "cli", l: E2("Clientes", "Clients"), icon: "users" }] : []), ...(msgs ? [{ k: "msg", l: E2("Mensajes", "Messages"), icon: "chat" }] : []), ...(vende && !d.sells ? [{ k: "mod", l: E2("Lo que vendes", "What you sell"), icon: "grid" }] : []), ...(evts && !(d.sells && vende) ? [{ k: "evt", l: E2("Eventos", "Events"), icon: "ticket" }] : []),
+  const mnav = [...(pagina ? [{ k: "pag", l: E2("Tu página", "Your page"), icon: "store" }] : []), ...(hoyP ? [{ k: "hoy", l: E2("Hoy", "Today"), icon: "home" }, { k: "cli", l: E2("Clientes", "Clients"), icon: "users" }] : []), ...(msgs ? [{ k: "msg", l: E2("Mensajes", "Messages"), icon: "chat" }] : []), ...(vende && !d.sells ? [{ k: "mod", l: E2("Lo que vendes", "What you sell"), icon: "grid" }] : []), ...(evts && !(d.sells && vende) ? [{ k: "evt", l: E2("Eventos", "Events"), icon: "ticket" }] : []),
     // 7e · Más (El Compa, Ayuda, Ayuda y Soporte) para todo miembro del panel, también sin «Lo que vendes».
     { k: "mas", l: E2("Más", "More"), icon: "grid" }];
   const mtabs = new Set(mnav.map((n) => n.k));
@@ -285,7 +290,7 @@ function PanelBase({ cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, 
               {estadoL(9, ".12em")}
             </span>
           </div>
-          {d.sells ? <span role="button" aria-label={E2("Avisos", "Alerts")} onClick={() => go("hoy")} {...tec(() => go("hoy"))} style={{ position: "relative", width: 38, height: 38, borderRadius: 12, background: "rgba(11,14,18,.05)", display: "grid", placeItems: "center", cursor: "pointer", flex: "none" }}><Icon name="bell" size={18} /></span> : null}
+          {hoyP ? <span role="button" aria-label={E2("Avisos", "Alerts")} onClick={() => go("hoy")} {...tec(() => go("hoy"))} style={{ position: "relative", width: 38, height: 38, borderRadius: 12, background: "rgba(11,14,18,.05)", display: "grid", placeItems: "center", cursor: "pointer", flex: "none" }}><Icon name="bell" size={18} /></span> : null}
         </div>
       ) : null}
       <div style={{ flex: 1, display: "grid", gridTemplateColumns: desk ? (detCol ? "264px minmax(0,1fr) 420px" : "264px minmax(0,1fr)") : "minmax(0,1fr)", gap: desk ? 28 : 0, maxWidth: desk ? 1440 : "none", width: "100%", margin: "0 auto", padding: desk ? "28px 32px 64px" : "16px 16px 24px", alignItems: "start", boxSizing: "border-box" }}>
@@ -300,19 +305,19 @@ function PanelBase({ cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, 
                     <span style={{ display: "block", marginTop: 3 }}>{estadoL(9, ".08em")}</span>
                   </span>
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 6 }}>
+                {kpis.length ? <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 6 }}>
                   {kpis.map((k) => <span key={k.k} role={k.onClick ? "button" : undefined} onClick={k.onClick} {...tec(k.onClick)} style={{ padding: "7px 6px", borderRadius: 10, background: "var(--tl-paper)", display: "flex", flexDirection: "column", gap: 2, alignItems: "center", cursor: k.onClick ? "pointer" : "default" }}><span style={{ font: "800 14px Sora,sans-serif" }}>{k.v}</span><span style={{ font: `700 7.5px ${MONO}`, letterSpacing: ".08em", color: "rgba(11,14,18,.6)", textAlign: "center" }}>{k.k}</span></span>)}
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                </div> : null}
+                {pagina ? <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
                   {navIt(sec === "pag" && !ruta.sub, "store", E2("Tu página", "Your page"), () => go("pag"), true)}
                   {PARTS.filter((p) => p.k === "hor" || p.k === "fotos").map((p) => <span key={p.k}>{navIt(sec === "pag" && ruta.sub === p.k, p.icon, E2(...p.l), () => go("pag", p.k), true)}</span>)}
-                </div>
+                </div> : null}
               </div>
               {d.sells ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 1, padding: "0 2px" }}>
                   <span style={{ padding: "6px 10px", font: `700 9px ${MONO}`, letterSpacing: ".16em", color: "rgba(11,14,18,.6)" }}>{E2("CADA DÍA", "EVERY DAY")}</span>
-                  {navIt(sec === "hoy", "home", E2("Hoy", "Today"), () => go("hoy"))}
-                  {navIt(sec === "cli", "users", E2("Clientes", "Clients"), () => go("cli"))}
+                  {hoyP ? navIt(sec === "hoy", "home", E2("Hoy", "Today"), () => go("hoy")) : null}
+                  {hoyP ? navIt(sec === "cli", "users", E2("Clientes", "Clients"), () => go("cli")) : null}
                   {msgs ? navIt(sec === "msg", "chat", msj?.n ? E2(`Mensajes · ${msj.n}`, `Messages · ${msj.n}`) : E2("Mensajes", "Messages"), () => go("msg")) : null}
                   {vende ? navIt(sec === "mod", "grid", E2("Lo que vendes", "What you sell"), () => go("mod")) : null}
                   {entrega ? navIt(sec === "dlv", "truck", E2("Entrega", "Delivery"), () => go("dlv")) : null}
@@ -941,7 +946,7 @@ function masBloques(c: Ctx): Bloque[] {
             : E2("Apagados. Una solicitud nueva tiene minutos para contestarse: enciéndelos para enterarte al momento.", "Off. A new request has minutes to be answered: turn them on to know right away."),
           tgOn: c.tel.aqui, onTg: c.tel.tg },
       ...(entrega ? [{ icon: "truck", t: "To'Latino Repartidor", s: E2("Tus repartidores entran con el código que les das en Entrega › Tus repartidores.", "Your drivers join with the code you give them in Delivery › Your drivers."), onClick: () => c.go("dlv") }] : []),
-      ...(d.evtAplica ? [{ icon: "ticket", t: "To'Latino Puerta", s: E2("Tus porteros entran con el código de la puerta de cada evento, en Eventos.", "Your door staff join with each event's door code, in Events."), onClick: () => c.go("evt") }] : []),
+      ...(d.evtAplica && (d.kind === "owner" || d.partes.includes("all") || d.partes.includes("evt")) ? [{ icon: "ticket", t: "To'Latino Puerta", s: E2("Tus porteros entran con el código de la puerta de cada evento, en Eventos.", "Your door staff join with each event's door code, in Events."), onClick: () => c.go("evt") }] : []),
     ] },
     // 9n · Panel › Ajustes › Avisos (L934, DASH-AJUSTES «LO QUE TE AVISAMOS»): qué grupos de avisos del negocio le llegan al dueño. Dinero, disputas y
     // sanciones no se apagan.

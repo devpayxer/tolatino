@@ -16,7 +16,7 @@ import { ayudaCitaPanel, ayudasCitasNegocio } from "@/lib/ayuda-cita";
 import { pedidosPendientes } from "@/lib/pedidos";
 import { ayudaPanel, ayudasNegocio } from "@/lib/ayuda";
 import type { RsvPanel } from "../../Reservas";
-import { accesoPanel, accesoPanelSoloLectura, datosPanel } from "@/lib/panel";
+import { accesoPanel, accesoPanelSoloLectura, datosPanel, primeraSeccion, puedeParte } from "@/lib/panel";
 import { marcarSoloLectura } from "@/lib/vista-equipo";
 import { auditar } from "@/lib/admin";
 import { resenaPanel, resenasPanel, resenasSinResponder, type FiltroPanel } from "@/lib/resenas";
@@ -82,6 +82,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const equipo = !dueno && sp.equipo === "1" ? await accesoPanelSoloLectura(id) : null;
   const acc = dueno ?? equipo;
   if (!acc) {
+    // PERM · Aterrizaje: quien es del equipo con acceso parcial y entra a /panel/{negocio} (o a Hoy, la pantalla de inicio de la app Negocios) sin
+    // esa parte va a la primera sección que SÍ puede abrir (Mensajes, Lo que vendes…), no a «Sin acceso». Las demás rutas siguen negadas.
+    if (sp.equipo !== "1" && (r.length === 0 || (r.length === 1 && r[0] === "hoy"))) {
+      const miembro = await accesoPanel(id);
+      const s = miembro ? await primeraSeccion(miembro) : null;
+      if (miembro && s !== null && s !== (r.length ? "/hoy" : "")) redirect(`/panel/${miembro.negocio.id}${s}${ruta.det ? `?det=${encodeURIComponent(ruta.det)}` : ""}`);
+    }
     const es = lang === "es";
     return (
       <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col justify-center gap-2 px-5">
@@ -146,6 +153,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   } : undefined;
   // Reseñas (Tu página › Reseñas, su detalle y «Reseñas sin responder» en Hoy). Ver y responder piden acceso a Tu página.
   const pag = acc.partes.includes("all") || acc.partes.includes("page");
+  // PERM · La hoja de una persona del equipo (?det=stf:) es de «Tu página › Equipo»: sin esa parte no se abre (y d.equipo llega vacío).
+  if (ruta.det?.startsWith("stf:") && !pag) ruta.det = null;
   const fRes = (["all", "norep", "5", "low"].includes(sp.f ?? "") ? sp.f : "all") as FiltroPanel;
   const res: ResPanel = {
     lista: ruta.sec === "pag" && ruta.sub === "resenas" ? await resenasPanel(d.id, fRes) : undefined, f: fRes,
@@ -195,6 +204,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   })() : undefined;
   // Repartidores: Entrega (Tus repartidores, cuadre) y el detalle de un pedido de delivery (despacho).
   // 9n · El mercado también: Entrega (sus repartidores) y el detalle de un envío del mercado (ofrecer, asignar).
+  // PERM · El detalle de un repartidor (?det=rep:) es de Entrega: sin la parte «dlv» no se abre en ninguna sección (ni se leen sus términos).
+  if (ruta.det?.startsWith("rep:") && !puedeParte(acc.partes, "dlv")) ruta.det = null;
   const repsBase = (food && (ruta.sec === "dlv" || ruta.det?.startsWith("ped:") || ruta.det?.startsWith("rep:"))) || (d.cat === "NEG-MERC" && (ruta.sec === "dlv" || ruta.det?.startsWith("merc:") || ruta.det?.startsWith("rep:"))) ? await repartidoresDe(d.id) : undefined;
   // W2 · El detalle de un repartidor: sus términos (los más nuevos primero; el servidor solo da los de ESTE negocio).
   const repTerm = ruta.det?.startsWith("rep:") && repsBase ? await terminosDeRepartidor(d.id, ruta.det.slice(4)) : null;
@@ -385,7 +396,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     if (ruta.det === "envsr") e.sinRep = await sinRepartidorDe(d.id);
     return e;
   })();
-  const arts = d.mods.includes("renta") && (ruta.sec === "mod" || ruta.det?.startsWith("art:")) ? await articulosRentaPanel(d.id) : undefined;
+  // PERM · Lo que se renta es de «Lo que vendes»: ?det=art: desde otra sección no lo abre sin esa parte.
+  if (ruta.det?.startsWith("art:") && !catOk) ruta.det = null;
+  const arts = d.mods.includes("renta") && catOk && (ruta.sec === "mod" || ruta.det?.startsWith("art:")) ? await articulosRentaPanel(d.id) : undefined;
   const evp = food ? await (async () => {
     const E = await import("@/lib/evento-privado"), { valores } = await import("@/lib/config"), { tarjetaDe } = await import("@/lib/cobros");
     const ajOn = catOk && ((ruta.sec === "mod" && ruta.sub === "reservaciones") || ruta.det === "evp:aj");

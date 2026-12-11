@@ -31,6 +31,28 @@ export async function accesoPanel(negocioId: string, parte?: string): Promise<Ac
   return { yo: me, negocio, kind, partes };
 }
 
+/* PERM · ¿Esta persona abre esta parte del panel? El dueño (y la vista del equipo) tiene «all». Una sola regla para la página, el aterrizaje, la
+   barra y lo que datosPanel consulta (guardián panelPartesSinFuga). */
+export const puedeParte = (partes: readonly string[], parte: string) => partes.includes("all") || partes.includes(parte);
+
+/* PERM · La primera sección que esta persona sí puede abrir (aterrizaje de /panel/{negocio} y de Hoy para quien no tiene esa parte). El orden es el
+   de la barra: Tu página, Hoy, Mensajes, Lo que vendes, Eventos (si su categoría lo admite), Entrega (Comida o Mercado con pedidos), Cobros y
+   plan; si no tiene ninguna, Más (El Compa, Ayuda, Mi cuenta), que abre todo miembro activo. Devuelve el sufijo de la ruta («» = Tu página). */
+export async function primeraSeccion(acc: Acceso): Promise<string> {
+  const p = acc.partes;
+  if (puedeParte(p, "page")) return "";
+  if (puedeParte(p, "ord")) return "/hoy";
+  if (puedeParte(p, "msg")) return "/mensajes";
+  if (puedeParte(p, "cat")) return "/vendes";
+  const b = (await db().query<{ evt: boolean; dlv: boolean }>(
+    `select coalesce(c.allowed_modules ? 'eventos', false) as evt, (b.category_id in ('NEG-FOOD', 'NEG-MERC') and 'pedidos' = any(b.modules_on)) as dlv
+       from businesses b left join categories c on c.id = b.category_id where b.id = $1`, [acc.negocio.id])).rows[0];
+  if (puedeParte(p, "evt") && b?.evt) return "/eventos";
+  if (puedeParte(p, "dlv") && b?.dlv) return "/entrega";
+  if (puedeParte(p, "pay")) return "/cobros";
+  return "/mas";
+}
+
 /* 9n-23 · «Panel del dueño» (Super Admin › Negocio 360°): alguien del equipo con neg:ver (y el segundo factor: staff()) abre el panel de un negocio
    en SOLO LECTURA, dentro de las ciudades de su rol (como el 360°). Devuelve el acceso del dueño (todas las partes, para que cada sección se dibuje)
    con la marca soloVer. Lo llama SOLO la página del panel (app/panel/[id]/[[...r]]/page.tsx) con ?equipo=1, y la página lo audita. Ninguna acción
@@ -72,9 +94,14 @@ export type Persona = {
 };
 
 /* Todo lo que el panel necesita del negocio, calculado en el servidor (fuerza, prueba, estado, cifras). Consultas
-   fijas en paralelo, sin N+1. */
+   fijas en paralelo, sin N+1.
+   PERM · Cada dato de una parte se consulta SOLO si quien mira tiene esa parte (puedeParte): las cifras y lo de «Tu página» (vistas, contactos,
+   fuerza, reseñas, novedades, equipo con sus teléfonos, el teléfono y el correo del dueño, licencias, video, días especiales), lo de Hoy (vistas
+   de hoy), el uso del plan (Hoy, Lo que vendes, Cobros), los avisos del negocio y los casos de Soporte (dueño). A quien no la tiene le llega el
+   mismo objeto vacío (cero, [] o null): ni se consulta ni viaja al navegador (guardián panelPartesSinFuga; prueba perm-panel-miembro). */
 export async function datosPanel(acc: Acceso, lang: Lang) {
   const id = acc.negocio.id, es = lang === "es";
+  const pag = puedeParte(acc.partes, "page"), ord = puedeParte(acc.partes, "ord"), cat = puedeParte(acc.partes, "cat"), pay = puedeParte(acc.partes, "pay"), todo = puedeParte(acc.partes, "all");
   // La prueba Pro y el plan viven en subscriptions (lib/suscripcion.ts): lo vencido se procesa antes de mostrar.
   // 9n-23 · En la vista del equipo (solo lectura) no: procesar puede cobrar la tarjeta del dueño; lo hace el barrido de cada minuto.
   if (!acc.soloVer) await (await import("./suscripcion")).procesar(id).catch(() => undefined);
@@ -113,10 +140,11 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   if (!b) return null;
   const tr = prueba(b.sub_until, b.sub_days);
   const desde = tr ? tr.start : new Date(0).toISOString();
+  const nada = Promise.resolve({ rows: [] as never[] });
   const [fotos, horas, miembros, cifras, faqs, amen, negocios, lic, licCat] = await Promise.all([
     db().query<{ id: string; url: string }>(`select id, url from media where owner_kind = 'business' and owner_id = $1 and status = 'visible' order by sort, created_at`, [id]),
     db().query<{ weekday: number; open: boolean; ranges: [string, string][] }>(`select weekday, open, ranges from business_hours where business_id = $1 and module = '' order by weekday`, [id]),
-    db().query<{
+    !pag ? nada : db().query<{
       id: string; user_id: string | null; kind: Persona["kind"]; status: string; display_name: string; role: Bi | null; photo_url: string | null; languages: string[];
       specialties: Bi[]; bio: Bi | null; weekly_schedule: ([number, number] | null)[] | null; same_as_business_hours: boolean; show_on_page: boolean;
       since_year: number | null; phone: string | null; invited_at: string | null; invite_expires_at: string | null; invite_sends: number; join_message: Bi | null; hidden_reason: string | null; hidden: boolean;
@@ -124,20 +152,20 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
                since_year, phone, invited_at, invite_expires_at, invite_sends, join_message, hidden_reason, hidden_by_admin is not null as hidden
           from business_members where business_id = $1 and (status <> 'removed' or hidden_by_admin is not null)
          order by (kind = 'owner') desc, sort, invited_at nulls first, id`, [id]),
-    db().query<{ v7: number; vhoy: number; vprueba: number; c7: number; cprueba: number }>(
-      `select (select coalesce(sum(case when $4::boolean then unicos else n end), 0)::int from business_views_daily where business_id = $1 and day > $2::date - 7) as v7,
+    !pag && !ord ? nada : db().query<{ v7: number; vhoy: number; vprueba: number; c7: number; cprueba: number }>(
+      `select case when $5::boolean then (select coalesce(sum(case when $4::boolean then unicos else n end), 0)::int from business_views_daily where business_id = $1 and day > $2::date - 7) else 0 end as v7,
               (select coalesce(sum(case when $4::boolean then unicos else n end), 0)::int from business_views_daily where business_id = $1 and day = $2::date) as vhoy,
-              (select coalesce(sum(case when $4::boolean then unicos else n end), 0)::int from business_views_daily where business_id = $1 and day >= $3::timestamptz::date) as vprueba,
-              (select count(*)::int from contact_taps where business_id = $1 and at > now() - interval '7 days') as c7,
-              (select count(*)::int from contact_taps where business_id = $1 and at >= $3::timestamptz) as cprueba`, [id, b.hoy, desde, (await db().query<{ e: boolean }>(`select coalesce((select enabled from feature_flags where key = 'panel.vistas_unicas'), false) as e`)).rows[0]?.e === true]),
-    db().query<{ n: number }>(`select count(*)::int as n from faqs where business_id = $1`, [id]),
-    db().query<{ key: string; icon: string; label: Bi }>(`select key, icon, label from amenities where categories = '{}' or $1 = any(categories) order by (categories = '{}'), sort`, [b.cat]),
+              case when $5::boolean then (select coalesce(sum(case when $4::boolean then unicos else n end), 0)::int from business_views_daily where business_id = $1 and day >= $3::timestamptz::date) else 0 end as vprueba,
+              case when $5::boolean then (select count(*)::int from contact_taps where business_id = $1 and at > now() - interval '7 days') else 0 end as c7,
+              case when $5::boolean then (select count(*)::int from contact_taps where business_id = $1 and at >= $3::timestamptz) else 0 end as cprueba`, [id, b.hoy, desde, (await db().query<{ e: boolean }>(`select coalesce((select enabled from feature_flags where key = 'panel.vistas_unicas'), false) as e`)).rows[0]?.e === true, pag]),  // PERM · sin «Tu página», solo las vistas de hoy
+    !pag ? nada : db().query<{ n: number }>(`select count(*)::int as n from faqs where business_id = $1`, [id]),
+    !pag ? nada : db().query<{ key: string; icon: string; label: Bi }>(`select key, icon, label from amenities where categories = '{}' or $1 = any(categories) order by (categories = '{}'), sort`, [b.cat]),
     // 9n-23 · En la vista del equipo, «Tus negocios» es solo este (los de la persona del equipo no tienen nada que hacer aquí).
     acc.soloVer ? Promise.resolve([]) : misNegocios(acc.yo.id),
-    b.cat === "NEG-PRO" || b.cat === "NEG-FE" || b.cat === "NEG-INMUEBLE" || b.cat === "NEG-DEALER" ? licenciasDe(id) : Promise.resolve([]),
-    db().query<{ key: string; title: Bi }>(`select key, title from license_kinds where category_id = $1 order by sort`, [b.cat]),
+    pag && (b.cat === "NEG-PRO" || b.cat === "NEG-FE" || b.cat === "NEG-INMUEBLE" || b.cat === "NEG-DEALER") ? licenciasDe(id) : Promise.resolve([]),
+    !pag ? nada : db().query<{ key: string; title: Bi }>(`select key, title from license_kinds where category_id = $1 order by sort`, [b.cat]),
   ]);
-  const licEq = b.cat === "NEG-SALUD" || b.cat === "NEG-PRO" ? await licenciasEquipo(id) : [];
+  const licEq = pag && (b.cat === "NEG-SALUD" || b.cat === "NEG-PRO") ? await licenciasEquipo(id) : [];
 
   const pro = b.plan === "pro", c = cfg(b.cat), itemsW = (c.items ?? ["servicios", "services"]) as [string, string];
   const items = Array.isArray(b.attrs?.items) ? b.attrs.items.length : 0;
@@ -149,49 +177,56 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     msg: m.join_message, hidden: m.hidden ? m.hidden_reason ?? "" : null, me: m.user_id === acc.yo.id,
   }));
   const okEquipo = equipo.filter((p) => p.st === "ok" && p.kind !== "owner");
+  // PERM · «Se duerme» (Cobros y plan) solo necesita cuántos del equipo hay, no quiénes: sin «Tu página», el número y nada más.
+  const nEquipo = pag ? okEquipo.length : pay ? (await db().query<{ n: number }>(`select count(*)::int as n from business_members where business_id = $1 and status = 'active' and kind <> 'owner'`, [id])).rows[0]?.n ?? 0 : 0;
   const dias: DiaPanel[] = aPanel(horas.rows);
   const st = estado(horas.rows, { dow: b.dow, hm: b.hm }, b.open, lang, null, b.closed_today, !!b.temp_until);
   // Fotos que quitó To'Latino (con su motivo): el dueño lo ve en Fotos y portada.
-  const quitadas = (await db().query<{ note: string | null }>(`select removed_note as note from media where owner_kind = 'business' and owner_id = $1 and status = 'removed' and removed_reason = 'admin' order by removed_at desc limit 10`, [id])).rows;
+  const quitadas = !pag ? [] : (await db().query<{ note: string | null }>(`select removed_note as note from media where owner_kind = 'business' and owner_id = $1 and status = 'removed' and removed_reason = 'admin' order by removed_at desc limit 10`, [id])).rows;
   // R3 · Revisión automática de las fotos (AJ): cuántas fotos de QUIEN MIRA no se publicaron (retenidas, rechazadas u ocultas por reportes; el mismo criterio
   // de Mi cuenta › Avisos de moderación). Una foto retenida no pertenece al negocio hasta que se publica: aquí solo se avisa con el número y el enlace.
   const sinPublicar = acc.soloVer ? 0 : (await db().query<{ n: number }>(
     `select count(*)::int as n from media where uploaded_by = $1 and rev_llave is not null and rev_at is not null and purged_at is null
         and (status = 'review' or (status = 'removed' and removed_reason = 'revision')) and rev_at > now() - interval '90 days'`, [acc.yo.id])).rows[0]?.n ?? 0;
   // Reseñas (2g): cifras para «Tu página › Reseñas» y la regla «Responde tus reseñas críticas» (≤ 3 ★ sin respuesta).
-  const rs = (await db().query<{ n: number; avg: number | null; norep: number; crit: number }>(
+  const rs = !pag ? { n: 0, avg: null, norep: 0, crit: 0 } : (await db().query<{ n: number; avg: number | null; norep: number; crit: number }>(
     `select count(*)::int as n, round(avg(stars)::numeric, 1)::float as avg, count(*) filter (where reply is null)::int as norep,
             count(*) filter (where reply is null and stars <= 3)::int as crit from reviews where business_id = $1 and status = 'visible'`, [id])).rows[0]!;
-  const f = fuerza({
+  const f0 = fuerza({
     items, itemsW, galeria: fotos.rows.length, about: !!b.about?.es, logo: !!b.logo, sello: b.verified, correo: b.email_ok, faqs: faqs.rows[0]?.n ?? 0,
     resenasSinResponder: rs.crit, equipo: okEquipo.length, aDomicilio: b.op === "casa", diasAbiertos: dias.filter((d) => d.on).length, amenidades: b.amen.length, pro,
   });
   // Derivado cacheado (lo leen las listas del Super Admin): se guarda solo si cambió. 9n-23 · También en la vista del equipo: es un derivado (nunca
   // editable) que queda igual a como lo calcula la base; mirar no cambia nada del negocio.
-  await db().query(`update business_stats_cache set profile_strength = $2, updated_at = now() where business_id = $1 and profile_strength <> $2`, [id, f.sc]);
-  const k = cifras.rows[0] ?? { v7: 0, vhoy: 0, vprueba: 0, c7: 0, cprueba: 0 };
+  // PERM · Solo con «Tu página»: sin ella no se leyó lo que la calcula (y la cifra no viaja).
+  if (pag) await db().query(`update business_stats_cache set profile_strength = $2, updated_at = now() where business_id = $1 and profile_strength <> $2`, [id, f0.sc]);
+  const f: typeof f0 = pag ? f0 : { sc: 0, tasks: [], todas: [] };
+  const k0 = cifras.rows[0] ?? { v7: 0, vhoy: 0, vprueba: 0, c7: 0, cprueba: 0 };
+  // PERM · Las vistas de hoy salen en Hoy (Hoy y pedidos); las de 7 días, los contactos y lo de la prueba, solo en Tu página.
+  const k = pag ? k0 : { v7: 0, vhoy: k0.vhoy, vprueba: 0, c7: 0, cprueba: 0 };
   const onb = !!b.attrs?.onb && Date.now() - Date.parse(b.created) < 45 * D;
   const ahoraHora = b.hora;
-  const tope = pro ? { cap: await valor("free_ops_cap"), usados: 0 } : await topeFreeDe(id);
+  // PERM · El uso del plan Free sale en Hoy, Lo que vendes y Cobros y plan; a quien no tiene ninguna de esas partes no le llega.
+  const tope = !(ord || cat || pay) ? { cap: 0, usados: 0 } : pro ? { cap: await valor("free_ops_cap"), usados: 0 } : await topeFreeDe(id);
   // 9n · Los límites del plan (Configuración; Super Admin › Catálogo › Módulos y Free/Pro): los textos del panel dicen las cifras de verdad.
   const lim = await valores("free_items", "free_fotos", "free_equipo");
   // Novedades (2g): cuántas en vivo y programadas, para «Tu página › Novedades».
-  const nv = (await db().query<{ vivas: number; prog: number }>(
+  const nv = !pag ? { vivas: 0, prog: 0 } : (await db().query<{ vivas: number; prog: number }>(
     `select count(*) filter (where p.status = 'live' and p.hidden_at is null and p.publish_at <= now() and (p.ends_at is null or p.ends_at > now()))::int as vivas,
             count(*) filter (where p.status = 'live' and p.hidden_at is null and p.publish_at > now())::int as prog
        from business_posts p where p.business_id = $1`, [id])).rows[0]!;
   // Cupones por monedas (5g): cuántos en la Comunidad y por aprobar, para «Tu página › Cupones por monedas».
-  const cu = (await db().query<{ vivos: number; pend: number }>(
+  const cu = !pag && !ord ? { vivos: 0, pend: 0 } : (await db().query<{ vivos: number; pend: number }>(
     `select count(*) filter (where status = 'live')::int as vivos, count(*) filter (where status = 'pending')::int as pend from coupons where business_id = $1`, [id])).rows[0]!;
   // 9n · Días especiales (feriados que cierra, vacaciones, días propios con otro horario) y «Abro por temporada»; el catálogo de feriados del año.
-  const esp = (await db().query<EspecialPanel>(
+  const esp = !pag ? [] : (await db().query<EspecialPanel>(
     `select s.id::text, s.kind, s.date_from::text as desde, s.date_to::text as hasta, s.closed as cerrado, s.ranges, s.label, s.holiday_key as feriado
        from special_hours s join businesses b on b.id = s.business_id join cities ci on ci.id = b.city_id
       where s.business_id = $1 and s.status = 'active' and (s.kind = 'season' or s.date_to >= (now() at time zone ci.timezone)::date) order by s.date_from limit 60`, [id])).rows;
-  const fer = (await db().query<{ key: string; dia: string; name: { es: string; en: string } }>(
+  const fer = !pag ? [] : (await db().query<{ key: string; dia: string; name: { es: string; en: string } }>(
     `select key, day::text as dia, name from holiday_catalog where day >= (now() at time zone 'America/New_York')::date and day <= (now() at time zone 'America/New_York')::date + 365 order by day limit 16`)).rows;
   // 9n · Panel › Más › Lo que te avisamos (business_notif_prefs): los grupos apagados.
-  const avOff = (await db().query<{ pref: string }>(`select pref from business_notif_prefs where business_id = $1 and off`, [id])).rows.map((x) => x.pref);
+  const avOff = !todo ? [] : (await db().query<{ pref: string }>(`select pref from business_notif_prefs where business_id = $1 and off`, [id])).rows.map((x) => x.pref);
   // 9n-2 · Los anuncios del Super Admin para negocios (announcements.audience = 'negocios'; vivos, de su ciudad): un aviso en Hoy (L1606). No los ven los vecinos.
   const anuncios = (await db().query<{ id: string; text: Bi }>(
     `select a.id::text, a.text from announcements a where a.city_id = $1 and a.audience = 'negocios' and a.retired_at is null and a.from_at <= now() and a.to_at > now() order by a.from_at desc, a.id desc limit 2`, [b.city])).rows
@@ -204,31 +239,33 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     // 9n-23 · Vista del equipo (solo lectura): el aviso arriba, «Guardar» apagado y la dirección leída aquí (la pantalla de Dirección y mapa la pide
     // con una acción que exige ser miembro del negocio).
     soloVer: !!acc.soloVer, dirEquipo: acc.soloVer ? await (await import("./direccion-negocio")).direccionNegocio(id) : null,
-    trial: tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells, mods: b.mods, evtAplica: b.evt_aplica,
+    trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells, mods: b.mods, evtAplica: b.evt_aplica,
     // 9n · Cotizaciones y Staff en pausa de To’Latino (el motivo que ve el dueño; null = no están en pausa; el motivo siempre se escribe).
     pausas: { cot: b.pausa_cot, staff: b.pausa_staff }, op: b.op, itemsW, items,
     st: { open: st.open, text: st.text, closedToday: b.closed_today },
     // Lo que hizo To'Latino (triángulo): el dueño siempre ve qué pasó y por qué.
     adm: { status: b.status, reason: b.status_reason, tempUntil: b.temp_until, tempReason: b.temp_reason, nombre: !!b.admin_edits?.name, about: !!b.admin_edits?.about, fotos: quitadas.map((x) => x.note ?? ""), reclamo: acc.kind === "owner" && b.reclamo_aviso ? b.reclamo_aviso : null },
-    ver: { phone: telefonoBonito(b.phone), phoneOk: !!b.phone && b.phone === b.owner_phone, email: b.email_ok ? b.email : null, sello: b.verified ? "ok" : (b.sello as string | null) ?? "none", selloNote: b.sello_note },
+    ver: pag ? { phone: telefonoBonito(b.phone), phoneOk: !!b.phone && b.phone === b.owner_phone, email: b.email_ok ? b.email : null, sello: b.verified ? "ok" : (b.sello as string | null) ?? "none", selloNote: b.sello_note }
+      : { phone: "", phoneOk: false, email: null, sello: "none", selloNote: null },
     ph: fotos.rows[0]?.url ?? null, logo: b.logo,
     kpis: { views7: k.v7, contacts7: k.c7, viewsToday: k.vhoy, viewsTrial: k.vprueba, contactsTrial: k.cprueba },
-    fuerza: f, duerme: seDuerme({ galeria: fotos.rows.length, equipo: okEquipo.length, items, itemsW, itemsFree: lim.free_items, fotosFree: lim.free_fotos }, es),
+    fuerza: f, duerme: pag || pay ? seDuerme({ galeria: fotos.rows.length, equipo: nEquipo, items, itemsW, itemsFree: lim.free_items, fotosFree: lim.free_fotos }, es) : "",
     itemsFree: lim.free_items, fotosFree: lim.free_fotos,
-    video: await videoPanel(b.id), // C-001 · Video de presentación (Pro)
-    fotos: fotos.rows, horas: dias, about: b.about, amen: b.amen, amenAll: amen.rows.map((a) => ({ key: a.key, l: a.label[lang] })),
+    video: pag ? await videoPanel(b.id) : { aprobado: null, revision: null, rechazado: null }, // C-001 · Video de presentación (Pro)
+    fotos: fotos.rows, horas: dias, about: pag ? b.about : null, amen: pag ? b.amen : [], amenAll: amen.rows.map((a) => ({ key: a.key, l: a.label[lang] })),
     owner: b.owner, equipo, equipoFree: lim.free_equipo, tope: tope.cap, usadosMes: tope.usados,
     hoy: { fecha: b.hoy, tz: b.tz, dow: b.dow, hm: b.hm, saludo: ahoraHora < 12 ? (es ? "Buenos días" : "Good morning") : ahoraHora < 19 ? (es ? "Buenas tardes" : "Good afternoon") : es ? "Buenas noches" : "Good evening" },
     // Tus licencias (Trámites y profesionales): las del negocio con su estado y las del catálogo que puede agregar.
-    lic: b.cat === "NEG-PRO" || b.cat === "NEG-FE" || b.cat === "NEG-INMUEBLE" || b.cat === "NEG-DEALER" ? { filas: lic, catalogo: licCat.rows.map((k) => ({ key: k.key, l: k.title[lang] })), cant: Array.isArray(b.attrs?.cant) ? (b.attrs.cant as string[])[es ? 0 : 1] ?? null : null } : null,
+    lic: !pag ? null : b.cat === "NEG-PRO" || b.cat === "NEG-FE" || b.cat === "NEG-INMUEBLE" || b.cat === "NEG-DEALER" ? { filas: lic, catalogo: licCat.rows.map((k) => ({ key: k.key, l: k.title[lang] })), cant: Array.isArray(b.attrs?.cant) ? (b.attrs.cant as string[])[es ? 0 : 1] ?? null : null } : null,
     // Licencias de cada persona del equipo (Doctores y Profesionales, 4h-3): solo quien la tiene verificada atiende citas.
-    licEq: b.cat === "NEG-SALUD" || b.cat === "NEG-PRO" ? { filas: licEq, catalogo: licCat.rows.map((k) => ({ key: k.key, l: k.title[lang] })) } : null,
+    licEq: pag && (b.cat === "NEG-SALUD" || b.cat === "NEG-PRO") ? { filas: licEq, catalogo: licCat.rows.map((k) => ({ key: k.key, l: k.title[lang] })) } : null,
     negocios: acc.soloVer ? [{ id: b.id, name: b.name, plan: b.plan, foto: fotos.rows[0]?.url ?? null, trial: tr }] : negocios.map((n) => ({ id: n.id, name: n.name, plan: n.plan, foto: n.foto, trial: prueba(n.until, n.days) })),
     // 7b · Más › Ayuda y Soporte: el horario del equipo (Configuración) y los casos abiertos del negocio.
     sop: await (async () => {
       const [{ horario }, { horarioCorto }] = await Promise.all([import("./soporte"), import("./soporte-comun")]);
-      const [h, n] = await Promise.all([horario(), db().query<{ n: number }>(`select count(*)::int as n from support_cases where business_id = $1 and status not in ('resolved', 'merged')`, [id])]);
-      return { horario: horarioCorto(h, es), abiertos: n.rows[0]?.n ?? 0 };
+      // PERM · Los casos del negocio con Soporte los ve el dueño (lib/soporte.ts): a los demás no les llega cuántos hay.
+      const [h, n] = await Promise.all([horario(), !todo ? null : db().query<{ n: number }>(`select count(*)::int as n from support_cases where business_id = $1 and status not in ('resolved', 'merged')`, [id])]);
+      return { horario: horarioCorto(h, es), abiertos: n?.rows[0]?.n ?? 0 };
     })(),
   };
 }
