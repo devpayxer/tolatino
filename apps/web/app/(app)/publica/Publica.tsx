@@ -8,7 +8,7 @@ import * as UI from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { empezarDeNuevo, guardarBorrador, leerBorrador, negocioIgual, probarPromo, publicar, publicarOtro } from "./acciones";
-import { cap, catalogoVivo, plantillasVivas, D0, dig, F, Fl, fmtPh, items, ok, opOf, own, SEQ, subL, X, zoneOf, type Borrador, type CatalogoPublica, type Paso, type SubsVivas } from "./logica";
+import { cap, catalogoVivo, cocinaCasa, plantillasVivas, D0, dig, F, Fl, fmtPh, items, ok, opOf, own, SEQ, subL, X, zoneOf, type Borrador, type CatalogoPublica, type Paso, type SubsVivas } from "./logica";
 import { K, PasoB1, PasoC1, type UiB } from "./PasosBC";
 import { PasoD1, PasoE1 } from "./PasosDE";
 import { fechasPrueba, foto, PasoF1, PasoH1, type Publicado } from "./PasosFH";
@@ -201,7 +201,7 @@ export function Publica({ v }: { v: VistaPublica }) {
   if (st === "D1" && f) { const who = (f.sell.whoF && f.sell.whoF(d.subs)) || f.sell.who, on = its.length; H.t = sellT; H.s = E2(`La lista de ${who[0]} de ${v.ciudad}. Marca lo que haces y ajusta tu precio.`, `The list from ${who[1]} in ${v.ciudad}. Check what you do and set your price.`);
     if (!on) note = E2("MARCA AL MENOS UNO", "CHECK AT LEAST ONE"); else goB.label = on === 1 ? E2("Seguir · 1 marcado", "Continue · 1 checked") : `${E2("Seguir · ", "Continue · ")}${on} ${iw}`; }
   if (st === "E1") { H.t = E2("¿Dónde y cuándo?", "Where and when?"); H.s = E2("Así saben dónde estás y si estás abierto ahora.", "So people know where you are and whether you are open now.");
-    if (!ok("E1", d)) note = op === "rento" && !(d.join || d.joinName) ? E2("ELIGE EL NEGOCIO", "PICK THE BUSINESS") : d.addr.trim().length < 4 && op !== "casa" ? E2("FALTA LA DIRECCIÓN", "ADDRESS MISSING") : E2("MARCA AL MENOS UN DÍA", "TURN ON AT LEAST ONE DAY"); }
+    if (!ok("E1", d)) note = cocinaCasa(d) && d.leyes !== true ? E2("ACEPTA LA LÍNEA DE LEYES DE COMIDA", "ACCEPT THE FOOD LAWS LINE") : op === "rento" && !(d.join || d.joinName) ? E2("ELIGE EL NEGOCIO", "PICK THE BUSINESS") : d.addr.trim().length < 4 && op !== "casa" ? E2("FALTA LA DIRECCIÓN", "ADDRESS MISSING") : E2("MARCA AL MENOS UN DÍA", "TURN ON AT LEAST ONE DAY"); }
   if (flow && !ok(st, d, dupPend)) goB.disabled = true;
 
   // F1 (tu foto y tu página) y H1 (publicada): textos del diseño; publicar lo hace el servidor.

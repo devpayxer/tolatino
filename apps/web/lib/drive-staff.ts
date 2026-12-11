@@ -83,3 +83,25 @@ export async function recobrosDeStaff(s: Staff, x: { opId: string; motivo: strin
   await anotarPedido(s, "drive.recobros", x.opId, r, x.motivo);
   return r;
 }
+
+/* 9dd-6 · El NEGOCIO cancela la entrega de DoorDash de su pedido (Panel › Pedidos › «Cancelar DoorDash»). Es la puerta del dueño (no del equipo de To'Latino): quien llama
+   (app/panel/acciones-drive.ts) ya comprobó su acceso al panel de ESE negocio y que es el dueño; aquí se comprueba que el pedido es de ese negocio ANTES de mover
+   nada, se cancela con el cierre «cancela_negocio» (devolución completa al cliente; lo que DoorDash cobre lo paga el negocio, planCierre), el pedido pasa a
+   cancelado por el negocio y queda la auditoría. Con Dasher asignado DoorDash no deja cancelar por la API: la entrega queda en soporte y el pedido sigue. */
+export async function cancelarEntregaDriveNegocio(x: { negocio: string; numero: string; userId: string; motivo: string }): Promise<{ ok: true; opId: string } | { ok: false; msg: Bi; soporte?: boolean }> {
+  if (!/^\d{1,12}$/.test(String(x.numero))) return no("Ese pedido no existe.", "That order does not exist.");
+  const o = (await db().query<{ id: string; ciudad: string }>(
+    `select id::text, city_id as ciudad from operations where business_id = $1 and number = $2 and kind in ('order', 'market_order')`, [x.negocio, String(x.numero)])).rows[0];
+  if (!o) return no("Ese pedido no existe.", "That order does not exist.");
+  const r = await cancelarEntregaDrive({ opId: o.id, por: "business", actorId: x.userId, cancelaPedido: true, motivo: x.motivo });
+  await tx(async (c) => {
+    await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('user', $1, 'drive.cancelar_negocio', 'operation', $2, $3, null, $4::jsonb, $5)`,
+      [x.userId, o.id, o.ciudad, JSON.stringify({ pedido: `#${x.numero}`, ok: r.ok, soporte: r.ok ? false : r.soporte }), x.motivo]);
+    // El cierre ya devolvió todo al cliente: el pedido deja de estar «en cocina». Solo si esta cancelación salió y el pedido seguía aceptado.
+    if (r.ok) {
+      const u = await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'business', updated_at = now() where id = $1::bigint and status = 'confirmed'`, [o.id]);
+      if (u.rowCount) await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'cancelled', 'member', $2)`, [o.id, x.userId]);
+    }
+  });
+  return r.ok ? { ok: true, opId: o.id } : { ok: false, msg: r.msg, soporte: r.soporte };
+}

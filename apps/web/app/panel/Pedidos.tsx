@@ -9,6 +9,8 @@ import type { Ayuda } from "@/lib/ayuda";
 import { horasTxt } from "@/lib/plazo-txt";
 import { repAsignar, repOfertaCancelar, repOfrecer, repRecogido } from "./acciones-repartidores";
 import { rutaBloque, type RutaUi } from "./RutaPanel";
+import { driveCancelar } from "./acciones-drive";
+import type { DriveVista } from "@/lib/drive-panel";
 import { ayudaReponer, ayudaResponder, pedidoDevolver, pedidoPaso, pedidoPedirResena, pedidoSeguimiento, pedidosAjustes, pedidosModulo } from "./acciones-pedidos";
 import type { Ctx, Editor } from "./Panel";
 import { clientesTabs, hoyMesas } from "./Reservas";
@@ -20,6 +22,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 export type PedPanel = {
   hoy?: Awaited<ReturnType<typeof pedidosHoy>>; lista?: Awaited<ReturnType<typeof pedidosLista>>; f?: FiltroPed; q?: string;
   det?: DetallePed | null; aj?: AjustesPed;
+  drv?: import("@/lib/drive-panel").DriveAjustes | null; // 9dd-6 · DoorDash de respaldo en Entrega (null = «reparto.drive» apagado en la ciudad)
   // Ayuda con el pedido: la solicitud del pedido abierto y las que esperan respuesta (Hoy).
   ayuda?: Ayuda | null; ayudas?: (Ayuda & { num: string; quien: string })[];
 };
@@ -48,7 +51,7 @@ export function reqRow(c: Ctx, x: FilaPed, conActs = true): Fila {
   const { E2, es } = c, tg = TG(E2)[x.st];
   return {
     icon: x.modo === "Delivery" ? "truck" : "bag", t: `${E2("Pedido", "Order")} #${x.numero} · ${x.modo}`, s: `${nombreVisible(x.who, es)} · ${es ? x.s.es : x.s.en}`, r: money(x.amt),
-    tag: tg ? tg[0] : null, tone: tg ? tg[1] : "neutral", chev: !conActs, onClick: () => c.det(`ped:${x.numero}`),
+    tag: x.viaDrive ? "DOORDASH" : tg ? tg[0] : null, tone: x.viaDrive ? "signal" : tg ? tg[1] : "neutral", chev: !conActs, onClick: () => c.det(`ped:${x.numero}`),
     acts: conActs && x.st === "pend" ? [{ l: E2("Aceptar", "Accept"), v: "primary", icon: "check", onClick: () => paso(c, x, "aceptar") }, { l: E2("Rechazar", "Decline"), v: "secondary", icon: null, onClick: () => paso(c, x, "rechazar") }] : undefined,
     bd: x.st === "pend" ? "1.5px solid var(--tl-ink)" : undefined,
   };
@@ -101,6 +104,44 @@ function ayudaBloques(c: Ctx, numero: string): (Bloque | null)[] {
   return out;
 }
 
+/* 9dd-6 · «Lo lleva DoorDash» en el detalle del pedido (plan doordash-drive.md §1.3): estado en vivo, Dasher, horas, enlace, costo y lo que cubres, línea de tiempo
+   y «Cancelar DoorDash» con lo que cuesta según el estado. Los montos y sus textos los pone el servidor (lib/drive-panel.ts). */
+const ESTADO_DD = (E2: Ctx["E2"]): Record<string, [string, string]> => ({
+  requesting: [E2("Pidiendo el viaje", "Requesting the trip"), "action"], quote: [E2("Pidiendo el viaje", "Requesting the trip"), "action"], created: [E2("Buscando Dasher", "Finding a Dasher"), "action"],
+  confirmed: [E2("Dasher asignado", "Dasher assigned"), "signal"], enroute_to_pickup: [E2("Va al local", "Heading to you"), "signal"], arrived_at_pickup: [E2("Llegó al local", "At your place"), "signal"],
+  picked_up: [E2("En camino al cliente", "On the way to the customer"), "signal"], enroute_to_dropoff: [E2("En camino al cliente", "On the way to the customer"), "signal"], arrived_at_dropoff: [E2("Llegó con el cliente", "At the customer's door"), "signal"],
+  delivered: [E2("Entregado", "Delivered"), "neutral"], enroute_to_return: [E2("Regresando tu pedido", "Bringing your order back"), "danger"], arrived_at_return: [E2("Regresando tu pedido", "Bringing your order back"), "danger"],
+  returned: [E2("Devuelto al local", "Returned to your place"), "danger"], cancelled: [E2("Cancelado", "Cancelled"), "neutral"],
+});
+function driveDetalle(c: Ctx, x: DetallePed, DR: DriveVista): (Bloque | null)[] {
+  const { E2, es } = c, st = ESTADO_DD(E2)[DR.estado] ?? [DR.estado, "neutral"];
+  const POR: Record<string, [string, string]> = { nadie_en_linea: ["Nadie de tu equipo estaba en línea", "Nobody on your team was online"], nadie_acepta: ["Nadie de tu equipo aceptó a tiempo", "Nobody on your team accepted in time"],
+    siempre: ["Elegiste «Siempre» DoorDash", "You chose “Always” DoorDash"], a_mano: ["Lo mandaste a DoorDash", "It was sent to DoorDash"] };
+  const dasher = DR.dasher ? `${DR.dasher}${DR.vehiculo ? ` · ${DR.vehiculo}` : ""}` : null;
+  const out: (Bloque | null)[] = [{ type: "group", k: E2("LO LLEVA DOORDASH", "DOORDASH IS DELIVERING IT") },
+    { type: "rows", items: [{ icon: "truck", t: st[0], s: dasher ?? E2("Todavía sin Dasher", "No Dasher yet"), tag: DR.vivo ? E2("EN VIVO", "LIVE") : null, tone: st[1], chev: false, compact: true,
+      acts: DR.seguimiento ? [{ l: E2("Seguir en el mapa", "Follow on the map"), v: "secondary", icon: "pin", onClick: () => window.open(DR.seguimiento!, "_blank", "noopener,noreferrer") }] : undefined }] },
+    { type: "kv", items: [
+      ...(DR.llegaLocal ? [{ k: E2("LLEGA A TU LOCAL", "ARRIVES AT YOUR PLACE"), v: DR.llegaLocal }] : []),
+      ...(DR.llegaCliente ? [{ k: E2("LLEGA CON EL CLIENTE", "ARRIVES AT THE CUSTOMER"), v: DR.llegaCliente }] : []),
+      { k: DR.costoReal ? E2("COSTO DEL VIAJE", "TRIP COST") : E2("COSTO ESTIMADO", "ESTIMATED COST"), v: money(DR.costo) },
+      { k: E2("EL CLIENTE PAGÓ", "THE CUSTOMER PAID"), v: money(DR.cliente) },
+      { k: E2("TÚ CUBRES", "YOU COVER"), v: money(DR.cubres) },
+      ...(DR.propina ? [{ k: E2("PROPINA", "TIP"), v: `${money(DR.propina)} · ${E2("100 % para el Dasher", "100 % to the Dasher")}` }] : []),
+      ...(DR.porQue && POR[DR.porQue] ? [{ k: E2("POR QUÉ", "WHY"), v: es ? POR[DR.porQue]![0] : POR[DR.porQue]![1] }] : []),
+    ] }];
+  if (DR.pasos.length) out.push({ type: "timeline", k: E2("EL VIAJE", "THE TRIP"), items: DR.pasos.map((p) => ({ t: es ? p.t.es : p.t.en, s: p.at, now: !!p.now })) });
+  if (DR.cancelar.soporte && DR.vivo) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("La cancelación está con el equipo de soporte: DoorDash ya tenía un Dasher. Te avisamos cuando se resuelva.", "The cancellation is with the support team: DoorDash already had a Dasher. We will let you know when it is resolved.") });
+  if (DR.cancelar.puede) {
+    const dueno = c.d.kind === "owner" || c.d.partes.includes("all"), cost = es ? DR.cancelar.costo.es : DR.cancelar.costo.en;
+    out.push({ type: "note", tone: "warn", icon: "warning", t: `${cost} ${E2("El pedido se cancela.", "The order is cancelled.")}` });
+    if (dueno) out.push({ type: "acts", items: [{ l: E2("Cancelar DoorDash", "Cancel DoorDash"), v: "secondary", icon: "close", off: c.pending,
+      onClick: () => { if (window.confirm(`${E2("¿Cancelar DoorDash?", "Cancel DoorDash?")}\n\n${cost}`)) c.run(() => driveCancelar(c.d.id, x.numero), E2("DoorDash cancelado. El cliente ya lo sabe y recibe todo su dinero.", "DoorDash cancelled. The customer already knows and gets all their money back.")); } }] });
+    else out.push({ type: "note", tone: "ink", t: E2("Solo el dueño cancela el viaje: lo que DoorDash cobre lo paga el negocio.", "Only the owner cancels the trip: what DoorDash charges is paid by the business.") });
+  }
+  return out;
+}
+
 export function pedidoDetalle(c: Ctx): Sec {
   const { E2, es } = c, x = c.ped?.det;
   if (!x) return { blocks: [{ type: "head", t: E2("Pedido no encontrado", "Order not found"), onBack: c.closeDet }, { type: "empty", icon: "bag", t: E2("Ese pedido no existe", "That order does not exist"), s: E2("Puede ser de otro negocio.", "It may belong to another business.") }], ed: null };
@@ -121,7 +162,8 @@ export function pedidoDetalle(c: Ctx): Sec {
     ] });
   }
   // 8e · Entrega › Despacho: el repartidor en el mapa mientras dura la entrega (lo trae el SSE; RutaPanel.tsx).
-  if (ENT && !ENT.ext) out.push(rutaBloque(c.ui.ruta as RutaUi | undefined, x.numero, es, x.repartidor?.nombre ?? null));
+  if (x.drive) out.push(...driveDetalle(c, x, x.drive));
+  if (ENT && !ENT.ext && !x.drive?.vivo) out.push(rutaBloque(c.ui.ruta as RutaUi | undefined, x.numero, es, x.repartidor?.nombre ?? null));
   if (x.nota) out.push({ type: "note", tone: "warn", icon: "edit", t: `${E2("Nota del cliente: ", "Client note: ")}${x.nota}` });
   out.push({ type: "rows", k: E2("DETALLE", "DETAIL"), items: [
     ...x.lineas.map((l): Fila => ({ icon: "check", ibg: "var(--tl-paper)", ifg: "rgba(11,14,18,.6)", t: `${l.q} × ${es ? l.name.es : l.name.en || l.name.es}`,
@@ -146,6 +188,8 @@ export function pedidoDetalle(c: Ctx): Sec {
   if (row.acts?.length) out.push({ type: "acts", pt: "4px", items: row.acts.map((a) => ({ ...a, off: c.pending })) });
   // 9a · Un pedido sin hora de respuesta (respond_by vacío: viejo o de la semilla) decía «antes de las null»: la frase del plazo solo sale con la hora.
   const plazo = x.responde;
+  // 9dd-6 · Antes de aceptar: lo que costaría si el pedido cae a DoorDash (la cuenta la hizo el servidor con lo que el cliente ya pagó).
+  if (x.st === "pend" && x.driveAntes) out.push({ type: "note", tone: "info", icon: "truck", t: `${es ? x.driveAntes.nota.es : x.driveAntes.nota.en}${x.driveAntes.siempre ? E2(" Lo lleva DoorDash en cuanto lo aceptes.", " DoorDash delivers it as soon as you accept.") : ""}` });
   if (x.st === "pend" && x.pago) out.push({ type: "note", tone: "info", t: plazo
     ? E2(`Pagó con tarjeta: ${money(x.pago.monto)} retenidos. Se cobran cuando aceptas; si no respondes antes de las ${plazo}, se liberan y el pedido se cancela solo.`, `Paid by card: ${money(x.pago.monto)} held. Charged when you accept; if you do not reply by ${plazo}, it is released and the order cancels on its own.`)
     : E2(`Pagó con tarjeta: ${money(x.pago.monto)} retenidos. Se cobran cuando aceptas.`, `Paid by card: ${money(x.pago.monto)} held. Charged when you accept.`) });
@@ -154,7 +198,7 @@ export function pedidoDetalle(c: Ctx): Sec {
     out.push({ type: "note", tone: "info", t: (ENT ? E2("Pagan en efectivo al recibir.", "They pay cash on delivery.") : E2("Pagan en el local al recoger.", "They pay at the store at pickup.")) + corte });
   }
   // Despacho (delivery con tu equipo): quién lo lleva. Se asigna a un repartidor activo; el repartidor recibe el aviso.
-  if (ENT && x.equipo && !ENT.ext && (x.st === "ok" || x.st === "ready" || x.st === "out")) {
+  if (ENT && x.equipo && !ENT.ext && !x.drive?.vivo && (x.st === "ok" || x.st === "ready" || x.st === "out")) {
     const R = (c.reps ?? []).filter((r) => r.estado === "active").sort((p, q) => Number(q.enLinea) - Number(p.enLinea));
     const k9 = x.rep9n;
     if (x.repartidor) out.push({ type: "rows", k: E2("REPARTIDOR", "DRIVER"), items: [{ icon: "truck", t: x.repartidor.nombre, s: x.st === "out" ? E2("Va en camino", "On the way") : E2("Asignado · lo ve en su app", "Assigned · they see it in their app"), chev: false, compact: true,
@@ -202,9 +246,10 @@ export function pedidoDetalle(c: Ctx): Sec {
       { l: E2("Cancelar", "Cancel"), v: "secondary", onClick: () => c.setUi({ dev: null }) }] });
   }
   // Panel v2 · detBlocks: pickup → Listo para recoger → Entregado; delivery → Salió en camino → Entregado.
-  if (x.st === "ok") out.push({ type: "acts", items: [ENT ? { l: E2("Salió en camino", "Out for delivery"), v: "primary", icon: "truck", off: c.pending, onClick: () => paso(c, x, "encamino") }
+  if (x.drive?.vivo && (x.st === "ok" || x.st === "ready" || x.st === "out")) out.push({ type: "note", tone: "ink", icon: "truck", t: E2("DoorDash marca «En camino» y «Entregado» solo, con lo que hace el Dasher.", "DoorDash marks “On the way” and “Delivered” on its own, as the Dasher moves.") });
+  else if (x.st === "ok") out.push({ type: "acts", items: [ENT ? { l: E2("Salió en camino", "Out for delivery"), v: "primary", icon: "truck", off: c.pending, onClick: () => paso(c, x, "encamino") }
     : { l: E2("Listo para recoger", "Ready for pickup"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "listo") }] });
-  if (x.st === "ready" || x.st === "out") out.push({ type: "acts", items: [{ l: E2("Entregado", "Delivered"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "entregado") }] });
+  if (!x.drive?.vivo && (x.st === "ready" || x.st === "out")) out.push({ type: "acts", items: [{ l: E2("Entregado", "Delivered"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "entregado") }] });
   // Con una app externa: el enlace de seguimiento que ve el cliente.
   if (ENT?.ext && (x.st === "ok" || x.st === "out")) {
     const key = `seg:${x.numero}`, val = (c.ui[key] as string | undefined) ?? ENT.seguimiento ?? "";

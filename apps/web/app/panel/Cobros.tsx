@@ -15,7 +15,7 @@ const fecha = (c: Ctx, ymd: string) => { const d = new Date(`${ymd}T12:00:00Z`),
 const cuando = (c: Ctx, iso: string) => new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
 
 const DSP = (E2: (a: string, b: string) => string): Record<string, [string, string]> => ({ needs_response: [E2("EN DISPUTA", "DISPUTED"), "danger"], under_review: [E2("EN DISPUTA", "DISPUTED"), "danger"], won: [E2("GANADA", "WON"), "signal"], lost: [E2("PERDIDA", "LOST"), "danger"], accepted: [E2("DEVUELTO", "REFUNDED"), "danger"] });
-export function cobrosBloques(c: Ctx, x: CobrosPanel | undefined): Bloque[] {
+export function cobrosBloques(c: Ctx, x: (CobrosPanel & { drive?: import("@/lib/drive-panel").DriveSemana | null }) | undefined): Bloque[] {
   const { E2, d } = c;
   if (!x) return [{ type: "head", t: E2("Cobros", "Payouts") }, { type: "empty", icon: "card", t: E2("Sin acceso", "No access"), s: E2("Solo el dueño maneja los cobros.", "Only the owner manages payouts.") }];
   const st = x.cuenta.estado, done = st === "enabled" || st === "restricted";
@@ -54,6 +54,14 @@ export function cobrosBloques(c: Ctx, x: CobrosPanel | undefined): Bloque[] {
       { k: E2("DEVUELTO", "REFUNDED"), v: `−${money(x.semana.devuelto)}` },
       { k: E2("TE LLEGA", "YOU GET"), v: money(x.semana.neto), s: E2(`el ${fecha(c, x.semana.martes)}`, `on ${fecha(c, x.semana.martes)}`) },
     ] });
+    // 9dd-6 · La línea propia de DoorDash de la semana (lo que el negocio cubrió de viajes y lo que le devolvimos). Sale del libro; el detalle por pedido está en cada pedido.
+    if (x.drive) out.push({ type: "group", k: E2("ENTREGAS DOORDASH · ESTA SEMANA", "DOORDASH DELIVERIES · THIS WEEK") }, { type: "kv", items: [
+      { k: E2("VIAJES", "TRIPS"), v: String(x.drive.n) },
+      { k: E2("CUBRISTE", "YOU COVERED"), v: money(x.drive.cubierto) },
+      { k: E2("TE DEVOLVIMOS", "WE RETURNED"), v: money(x.drive.devuelto) },
+      ...(x.drive.propina ? [{ k: E2("PROPINA AL DASHER", "TIP TO THE DASHER"), v: money(x.drive.propina) }] : []),
+      ...(x.drive.deuda > 0 ? [{ k: E2("PENDIENTE", "PENDING"), v: money(x.drive.deuda) }] : []),
+    ] }, { type: "note", tone: "ink", icon: "truck", t: E2("Lo que DoorDash cobra por cada viaje sale de ese pedido, con la propina entera. El detalle de cada viaje está en su pedido.", "What DoorDash charges for each trip comes out of that order, with the full tip. The detail of each trip is on its order.") });
     const TG: Record<string, [string, string]> = { held: [E2("RETENIDO", "HELD"), "neutral"], captured: [E2("COBRADO", "CHARGED"), "signal"], released: [E2("LIBERADO", "RELEASED"), "neutral"], refunded: [E2("DEVUELTO", "REFUNDED"), "danger"], partially_refunded: [E2("DEVUELTO EN PARTE", "PARTLY REFUNDED"), "action"], failed: [E2("FALLÓ", "FAILED"), "danger"] };
     // Disputas (2r): el cliente reclamó el cobro con su banco. To'Latino responde con la evidencia del pedido.
     const enDisputa = x.cobros.filter((p) => p.disputa === "needs_response" || p.disputa === "under_review");

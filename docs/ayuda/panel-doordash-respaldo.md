@@ -1,0 +1,96 @@
+# Panel: DoorDash de respaldo · Dashboard: DoorDash as backup
+
+_Pantallas: Panel › Entrega (bloque **DoorDash de respaldo**), Panel › Pedidos (la etiqueta **DoorDash**, el detalle **Lo lleva DoorDash** y **Cancelar DoorDash**), Panel › Cobros (**Entregas DoorDash · esta semana**) y el alta del negocio (**Cocino en mi casa** y **Cumplo las leyes de comida de mi estado**). Teléfono y escritorio. Solo se ve en las ciudades donde To'Latino encendió DoorDash. Permisos: configurar, quien tenga Entrega; cancelar una entrega de DoorDash, solo el dueño. Versión: 11 dic 2026. Audiencia: negocio. Tema: panel._
+
+## Qué hace
+- **DoorDash es el respaldo de tu repartidor, no lo reemplaza.** Tú decides cuándo entra:
+  - **Apagado:** tus pedidos los lleva tu equipo, como hoy.
+  - **Si mi equipo no puede:** primero se le ofrece el pedido a tu equipo. Si nadie está en línea o nadie acepta a tiempo, lo lleva DoorDash.
+  - **Siempre:** cada pedido con delivery lo lleva DoorDash en cuanto lo aceptas.
+- **Solo pedidos pagados con tarjeta.** Nunca lleva alcohol. Si cocinas en casa, tu estado y tu ciudad pueden no permitirlo (ver abajo).
+- **Lo que paga el cliente por DoorDash:** cargo fijo, gratis desde cierto monto, rebajado desde cierto monto, o todo el viaje. Lo que el viaje cueste de más lo cubres tú, hasta el **tope que cubres por pedido**. Si pasa de ese tope, el pedido vuelve a tu panel (no se manda).
+- **El ejemplo.** Debajo de tus opciones ves una línea **EJEMPLO** con un viaje de muestra: lo que costaría hoy, lo que paga el cliente y lo que cubres tú. La calcula el servidor con tu configuración guardada o la que estás editando (dice «Calculando…» un momento); nunca la calcula tu teléfono. El costo es el de la tarifa pública de DoorDash (unos $9.75 hasta 5 millas, más $0.75 por milla extra): el costo real del viaje sale de la cotización de DoorDash al despachar.
+- **La propina del cliente va entera al Dasher.** No entra en tu tope ni en lo que cubres.
+- **El cliente solo ve «DoorDash»**, en el mismo cuadro de «app externa» que ya existe: sin logotipo ni colores de la marca.
+
+## Cómo se usa
+1. Abre **Entrega** (en el teléfono, **Más › Entrega**). Con **Delivery** encendido y **Quién entrega: Mi equipo** aparece **DoorDash de respaldo**.
+2. Elige **Apagado**, **Si mi equipo no puede** o **Siempre**.
+3. Elige **Cómo se cobra** al cliente y, si pide un monto, cuánto. Elige el **tope que cubres por pedido** (la ciudad pone un máximo).
+4. Mira la línea **EJEMPLO** y pulsa **Guardar**. Cada cambio queda en la auditoría.
+5. **En Pedidos**, un pedido que lleva DoorDash trae la etiqueta **DOORDASH** en la lista. Al abrirlo ves **LO LLEVA DOORDASH**: el estado en vivo (se refresca solo cada 15 segundos), el nombre del Dasher y su vehículo, la hora a la que llega a tu local y la del cliente, **Seguir en el mapa**, el costo del viaje, lo que pagó el cliente, lo que cubres tú y la propina.
+6. **Antes de aceptar** un pedido que irá por DoorDash, una nota te dice cuánto costaría el viaje, cuánto paga el cliente y cuánto cubres tú.
+7. **En Cobros**, la sección **Entregas DoorDash · esta semana** cuenta los viajes, lo que cubriste, lo que te devolvimos y lo que sigue pendiente.
+
+## Cancelar DoorDash
+Solo el dueño ve **Cancelar DoorDash**. Debajo dice lo que cuesta según el estado de la entrega:
+| Estado | Qué pasa |
+|---|---|
+| Buscando Dasher (todavía sin Dasher) | Se cancela sin costo para ti. |
+| Con Dasher asignado | DoorDash no deja cancelar por su sistema: la cancelación pasa a soporte y DoorDash puede cobrar el viaje completo, que pagas tú. |
+| Ya recogió el pedido | No se puede cancelar. |
+Cancelar una entrega cancela también el pedido: **el cliente recibe su dinero completo** y se le avisa.
+
+## Cocina en casa y las leyes de comida
+- En el alta, si eliges **Comida** y **Cocino en mi casa**, tienes que marcar **Cumplo las leyes de comida de mi estado** para publicar.
+- Si eres cocina de casa y quieres encender DoorDash en **Entrega**, también tienes que marcarlo ahí. Queda anotado con la fecha y quién lo aceptó.
+- Si To'Latino apagó DoorDash para cocinas de casa en tu ciudad, el bloque dice por qué no está disponible.
+
+## Qué pasa en cada caso
+| Caso | Qué pasa |
+|---|---|
+| DoorDash apagado en tu ciudad | No ves nada de esto: Entrega, Pedidos y Cobros se ven como siempre. |
+| Nadie de tu equipo en línea | El pedido va a DoorDash (con «Si mi equipo no puede») sin avisarte «nadie lo tomó». |
+| El viaje pasa de tu tope | No se manda: vuelve a tu panel con el aviso. |
+| Pedido con DoorDash vivo | Los botones **En camino** y **Entregado** y el reparto de tu equipo no aparecen: DoorDash avisa solo. |
+| Cancelas con el Dasher ya asignado | Pasa a soporte; el pedido sigue hasta que soporte resuelva. |
+| Otra persona del equipo (no el dueño) abre el pedido | Ve el estado, pero no el botón; una nota dice que solo el dueño cancela. |
+
+## Preguntas frecuentes
+- **¿Puedo elegir el Dasher?** No. DoorDash lo asigna.
+- **¿Qué ve mi cliente?** Una tarjeta de seguimiento que dice «DoorDash» y su enlace.
+- **¿Por qué el ejemplo cambia al mover el tope?** Porque lo vuelve a calcular el servidor con lo que tienes en pantalla.
+- **¿Se descuenta de «Te llega»?** Lo que cubres se cobra al cerrar la entrega; la sección de Cobros te lo muestra aparte, para que lo veas.
+
+---
+
+## English
+
+### What it does
+- **DoorDash is the backup for your own drivers, not a replacement.** You decide when it steps in: **Off** (your team delivers, as today), **If my team can't** (your team is offered the order first; if nobody is online or nobody accepts in time, DoorDash delivers it) or **Always** (every delivery order goes to DoorDash as soon as you accept it).
+- **Card orders only.** Never alcohol. Home kitchens may be blocked by your state or city (see below).
+- **What the customer pays for DoorDash:** a flat fee, free from an amount, reduced from an amount, or the whole trip. Whatever the trip costs above that, you cover, up to **the most you cover per order**. Above that limit the order returns to your dashboard (it is not sent).
+- **The example.** Under your options, the **EXAMPLE** line shows a sample trip: what it would cost today, what the customer pays and what you cover. The server calculates it, with your saved or in-edit settings (it says "Calculating…" for a moment); your phone never does. The cost is DoorDash's public rate (about $9.75 up to 5 miles, plus $0.75 per extra mile); the real cost comes from DoorDash's quote at dispatch.
+- **The customer's tip goes in full to the Dasher.** It does not count toward your limit.
+- **The customer only sees "DoorDash"** in the existing "external app" card: no logo, no brand colors.
+
+### How to use it
+1. Open **Delivery** (on the phone, **More › Delivery**). With **Delivery** on and **Who delivers: My team**, **DoorDash as backup** appears.
+2. Pick **Off**, **If my team can't** or **Always**. Pick **How it's charged** and the amounts, and the **most you cover per order** (the city sets a maximum).
+3. Check the **EXAMPLE** line and tap **Save**. Every change is audited.
+4. In **Orders**, an order carried by DoorDash shows a **DOORDASH** tag in the list. Open it to see **DOORDASH IS DELIVERING IT**: live status (refreshes every 15 seconds), Dasher name and vehicle, arrival time at your venue and at the customer, **Follow on the map**, trip cost, what the customer paid, what you cover and the tip.
+5. **Before you accept** an order that will go by DoorDash, a note tells you what the trip would cost, what the customer pays and what you cover.
+6. In **Payouts**, **DoorDash deliveries · this week** counts trips, what you covered, what we returned and what is still pending.
+
+### Cancel DoorDash
+Only the owner sees **Cancel DoorDash**, with its cost by state: **searching for a Dasher** is free; **Dasher assigned**, DoorDash does not allow cancelling through its system, the request goes to support and DoorDash may charge the full trip, paid by you; **already picked up**, it cannot be cancelled. Cancelling a delivery also cancels the order: **the customer is refunded in full** and notified.
+
+### Home kitchens and food laws
+- In sign-up, choosing **Food** and **I cook at home** requires ticking **I comply with my state's food laws** to publish.
+- A home kitchen turning DoorDash on in **Delivery** must tick it there too. It is recorded with the date and who accepted it.
+- If To'Latino turned DoorDash off for home kitchens in your city, the block says why it is unavailable.
+
+### What happens in each case
+| Case | What happens |
+|---|---|
+| DoorDash off in your city | You see none of this: Delivery, Orders and Payouts look as always. |
+| Nobody on your team online | The order goes to DoorDash (with "If my team can't") without the "nobody took it" alert. |
+| The trip goes over your limit | It is not sent: it comes back to your dashboard with a notice. |
+| Order with live DoorDash | The **On the way** and **Delivered** buttons and your team's dispatch are hidden: DoorDash reports on its own. |
+| You cancel with the Dasher assigned | It goes to support; the order stays until support resolves it. |
+| A team member (not the owner) opens the order | They see the status but not the button; a note says only the owner cancels. |
+
+### FAQ
+- **Can I pick the Dasher?** No. DoorDash assigns one.
+- **What does my customer see?** A tracking card that says "DoorDash" and its link.
+- **Why does the example change when I move the limit?** The server recalculates it with what is on screen.
