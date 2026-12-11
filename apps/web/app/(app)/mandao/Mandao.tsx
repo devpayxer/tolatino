@@ -3,7 +3,7 @@
    sistema (Icon, Button, Chip, Tag, OrderTracker). La pantalla NUNCA calcula el precio ni el total: enseña la cotización que dice el servidor
    (guardián mandaoPrecioDelServidor); El Compa solo prellena el asistente (guardián compaSoloPrellena): quien paga es la persona, en el último paso.
    Una pieza del tablero sin equivalente en el sistema (el mapa dibujado del seguimiento, el chat con el repartidor) no se inventa: queda en LAUNCH. */
-import { refrescar } from "@/lib/nativo/senal";
+import { refrescar, sinRed } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition, type ComponentType, type CSSProperties, type ReactNode } from "react";
@@ -15,8 +15,17 @@ import { uuid } from "@/lib/uuid";
 import { usd } from "@/lib/dinero-comun";
 import { MetodoPago, tarjetaL, type Tarjeta } from "../pago/MetodoPago";
 import { useVerificacion } from "../pago/Verificacion";
-import { mAgregarGente, mCalificar, mCancelar, mCompartir, mCotizar, mLlamar, mPedir, mProgramar, mQuitarSemana, mReenviar, mReintentar, mRepetir, mRepetirSemana, mRevocarLink } from "./acciones";
+import * as ACC from "./acciones";
 import type { Bi, Cot, Entrada, FilaMandao, Fase, Gente, Inicio, Seguimiento, Tipo } from "./tipos";
+
+/* QA4 · Sin conexión (o un fallo del servidor) una acción del servidor LANZA: sin atrapar, la pantalla entera caía en «Application error» y se perdía lo escrito.
+   Cada acción pasa por `sin`: si lanza, devuelve el «no» de siempre ({ ok: false, msg }) con palabras claras, y la pantalla lo dice donde ya dice los demás. Pedir
+   sigue siendo seguro: al volver a tocar sale la MISMA clave (el mismo Mandao, nunca dos cobros). */
+const SIN_RED = { ok: false as const, msg: { es: "No hay conexión. Revisa tu internet y vuelve a intentarlo.", en: "No connection. Check your internet and try again." } };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const sin = <A extends any[], R>(f: (...a: A) => Promise<R>) => async (...a: A): Promise<R> => { try { return await f(...a); } catch { return SIN_RED as unknown as R; } };
+const mAgregarGente = sin(ACC.mAgregarGente), mCalificar = sin(ACC.mCalificar), mCancelar = sin(ACC.mCancelar), mCompartir = sin(ACC.mCompartir), mCotizar = sin(ACC.mCotizar), mLlamar = sin(ACC.mLlamar), mPedir = sin(ACC.mPedir), mProgramar = sin(ACC.mProgramar),
+  mQuitarSemana = sin(ACC.mQuitarSemana), mReenviar = sin(ACC.mReenviar), mReintentar = sin(ACC.mReintentar), mRepetir = sin(ACC.mRepetir), mRepetirSemana = sin(ACC.mRepetirSemana), mRevocarLink = sin(ACC.mRevocarLink);
 
 type N = "Icon" | "Button" | "Chip" | "Tag" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -68,9 +77,10 @@ const Opcion = ({ on, icon, t, s, click }: { on: boolean; icon: string; t: strin
     <span aria-hidden style={{ width: 20, height: 20, borderRadius: 99, flex: "none", border: on ? "6px solid var(--tl-ink)" : "1.5px solid var(--tl-line-strong)" }} /></button>
 );
 const Interruptor = ({ t, s, on, click }: { t: string; s: string; on: boolean; click: () => void }) => (
-  <div style={{ ...card(), cursor: "default", padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
+  // QA4 · Toda la fila enciende o apaga (antes solo el interruptor de 52 px: tocar el texto no hacía nada y parecía roto).
+  <div role="presentation" onClick={click} style={{ ...card(), cursor: "pointer", padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
     <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "700 14px Manrope,sans-serif" }}>{t}</span><span style={{ display: "block", marginTop: 2, font: "600 12px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{s}</span></span>
-    <button type="button" role="switch" aria-checked={on} aria-label={t} onClick={click} style={{ width: 52, height: 44, border: 0, background: "transparent", padding: 0, cursor: "pointer", flex: "none", display: "grid", placeItems: "center" }}>
+    <button type="button" role="switch" aria-checked={on} aria-label={t} onClick={(e) => { e.stopPropagation(); click(); }} style={{ width: 52, height: 44, border: 0, background: "transparent", padding: 0, cursor: "pointer", flex: "none", display: "grid", placeItems: "center" }}>
       <span style={{ width: 42, height: 24, borderRadius: 99, background: on ? "var(--tl-open)" : "var(--tl-line-strong)", position: "relative", display: "block" }}><span style={{ position: "absolute", top: 3, left: on ? 21 : 3, width: 18, height: 18, borderRadius: 99, background: "var(--tl-white)", transition: "left .2s" }} /></span></button></div>
 );
 const PersonaFila = ({ g, on, click, off, sub }: { g: Gente; on: boolean; click: () => void; off?: boolean; sub: string }) => (
@@ -208,6 +218,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
           <button type="submit" aria-label={E2("Preparar", "Prepare")} style={{ width: 46, height: 46, borderRadius: 13, border: 0, background: "var(--tl-white)", display: "grid", placeItems: "center", cursor: "pointer", flex: "none" }}><Icon name="right" size={18} color="var(--tl-ink)" stroke-width={2.2} /></button></form>
         <div style={{ font: "600 12px/1.4 Manrope,sans-serif", color: "rgba(255,255,255,.7)" }}>{E2("El Compa solo lo prepara: tú revisas y pagas.", "El Compa only gets it ready: you review and pay.")}</div>
       </div>
+      {noExiste ? <Nota tono="danger">{E2("No encontramos ese Mandao. Puede que ya no esté o que no sea tuyo.", "We couldn't find that Mandao. It may be gone, or it isn't yours.")}</Nota> : null}
       {!inicio.encendido ? <Nota>{E2(`Mandao todavía no está disponible en ${inicio.ciudad}.`, `Mandao isn't available in ${inicio.ciudad} yet.`)}</Nota> : null}
       {TIPOS.map((t) => { const L = { send: [E2("Mandar algo", "Send something"), E2("Comida, llaves, papeles… a quien quieras", "Food, keys, papers… to anyone you like")], fetch: [E2("Que me traigan algo", "Have something brought to me"), E2("De casa de alguien a la tuya", "From someone's home to yours")], between: [E2("De una persona a otra", "From one person to another"), E2("Ej. de casa de Mami a la de Tía Rosa", "E.g. from Mom's home to Aunt Rosa's")] }[t.k];
         return (
@@ -241,6 +252,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
     if (!w) return null;
     const dias = Array.from({ length: DIAS }, (_, i) => { const d = new Date(Date.now() + i * 86400000); return { i, iso: isoNY(d), l: fmtDia(d, es, i) }; });
     const hoyIso = dias[0]!.iso, ahora = horaNY();
+    // QA4 · Solo ventanas que todavía no pasaron: hoy, las de después de ahora; si hoy ya no queda ninguna, «Programar» empieza mañana (antes proponía «hoy 12–2 PM» ya pasada).
+    const validas = (iso: string) => VENTANAS.filter((h) => iso !== hoyIso || h > ahora);
     const gentePara = gente.filter((g) => g.id !== (w.tipo === "between" ? w.de : null));
     return (
       <>
@@ -260,14 +273,14 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
               {gente.map((g) => <PersonaFila key={g.id} g={g} on={w.para === g.id && !w.nuevoOn} sub={subG(g)} click={() => al({ para: g.id, nuevo: null, nuevoOn: false, direccion: g.conDireccion ? "guardada" : "laPone" })} />)}
               <button type="button" aria-pressed={w.nuevoOn} onClick={() => al({ nuevoOn: true, para: null, nuevo: w.nuevo ?? { nombre: "", telefono: "" }, direccion: "laPone" })} style={{ ...card(w.nuevoOn), padding: "12px 14px", display: "flex", gap: 12, alignItems: "center" }}>
                 <span style={{ width: 40, height: 40, borderRadius: 13, background: "var(--tl-ink)", color: "var(--tl-white)", display: "grid", placeItems: "center", flex: "none", font: `800 18px ${SORA}` }}>+</span>
-                <span style={{ flex: 1 }}><span style={{ display: "block", font: "700 14px Manrope,sans-serif" }}>{E2("Contacto nuevo", "New contact")}</span><span style={{ display: "block", marginTop: 2, font: "600 12px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("Nombre y WhatsApp", "Name and WhatsApp")}</span></span></button>
+                <span style={{ flex: 1 }}><span style={{ display: "block", font: "700 14px Manrope,sans-serif" }}>{E2("Contacto nuevo", "New contact")}</span><span style={{ display: "block", marginTop: 2, font: "600 12px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("Nombre y teléfono", "Name and phone")}</span></span></button>
               {w.nuevoOn && w.nuevo ? <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <input style={input} aria-label={E2("Nombre", "Name")} placeholder={E2("Nombre", "Name")} value={w.nuevo.nombre} onChange={(e) => al({ nuevo: { ...w.nuevo!, nombre: e.target.value } })} />
-                <input style={input} aria-label="WhatsApp" placeholder="WhatsApp" inputMode="tel" value={w.nuevo.telefono} onChange={(e) => al({ nuevo: { ...w.nuevo!, telefono: e.target.value } })} /></div> : null}
+                <input style={input} aria-label={E2("Teléfono", "Phone")} placeholder={E2("Teléfono", "Phone")} inputMode="tel" value={w.nuevo.telefono} onChange={(e) => al({ nuevo: { ...w.nuevo!, telefono: e.target.value } })} /></div> : null}
               {(w.para && !w.nuevoOn) || w.nuevoOn ? <>
                 <div style={K}>{w.tipo === "fetch" ? E2("¿DÓNDE LO RECOGEMOS?", "WHERE DO WE PICK IT UP?") : E2("¿DÓNDE SE LO LLEVAMOS?", "WHERE DO WE TAKE IT?")}</div>
                 {otro?.conDireccion ? <Opcion on={w.direccion === "guardada"} icon="home" t={otro.calle ?? ""} s={E2("Su dirección guardada", "Their saved address")} click={() => al({ direccion: "guardada" })} /> : null}
-                <Opcion on={w.direccion === "laPone"} icon="share" t={E2(`Que ${f} la ponga`, `Have ${f} add it`)} s={E2("Le mandamos un link por WhatsApp", "We send them a link on WhatsApp")} click={() => al({ direccion: "laPone" })} />
+                <Opcion on={w.direccion === "laPone"} icon="share" t={E2(`Que ${f} la ponga`, `Have ${f} add it`)} s={E2("Le mandamos un link por mensaje de texto", "We text them a link")} click={() => al({ direccion: "laPone" })} />
                 <Opcion on={w.direccion === "otra"} icon="pin" t={E2("Escribir otra dirección", "Enter another address")} click={() => al({ direccion: "otra" })} />
                 {w.direccion === "otra" ? <DireccionCampo es={es} v={w.dirVal} onV={(v) => al({ dirVal: v })} etiqueta={E2("Calle, número y apartamento", "Street, number and apartment")} /> : null}
               </> : null}
@@ -298,11 +311,11 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
         {w.paso === 3 ? (
           <>
             <Opcion on={w.cuando === "asap"} icon="bolt" t={E2("Ahora", "Now")} s={E2("Un repartidor llega en unos 15 min", "A driver arrives in about 15 min")} click={() => al({ cuando: "asap", semana: false })} />
-            <Opcion on={w.cuando === "later"} icon="calendar" t={E2("Programar", "Schedule")} s={E2("Escoge el día y la hora", "Pick the day and time")} click={() => al({ cuando: "later", dia: w.dia || dias[0]!.iso })} />
+            <Opcion on={w.cuando === "later"} icon="calendar" t={E2("Programar", "Schedule")} s={E2("Escoge el día y la hora", "Pick the day and time")} click={() => { const d = w.dia && validas(w.dia).length ? w.dia : dias.find((x) => validas(x.iso).length)?.iso ?? dias[0]!.iso; al({ cuando: "later", dia: d, hora: validas(d).includes(w.hora) ? w.hora : validas(d)[0] ?? 0 }); }} />
             {w.tipo !== "send" || w.direccion !== "guardada" || true ? <Opcion on={w.cuando === "counterpart"} icon="share" t={E2(`Que ${f} escoja la hora`, `Have ${f} pick the time`)} s={E2("En el link que le mandamos", "In the link we send them")} click={() => al({ cuando: "counterpart", semana: false })} /> : null}
             {w.cuando === "later" ? <>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{dias.map((d) => <Chip key={d.iso} variant={w.dia === d.iso ? "selected" : "filter"} onClick={() => al({ dia: d.iso })}>{d.l}</Chip>)}</div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{VENTANAS.map((h) => <Chip key={h} variant={w.hora === h ? "selected" : "filter"} onClick={() => (w.dia !== hoyIso || h > ahora) && al({ hora: h })}>{ventana(h)}</Chip>)}</div></> : null}
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{dias.filter((d) => validas(d.iso).length).map((d) => <Chip key={d.iso} variant={w.dia === d.iso ? "selected" : "filter"} onClick={() => al({ dia: d.iso, hora: validas(d.iso).includes(w.hora) ? w.hora : 0 })}>{d.l}</Chip>)}</div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{VENTANAS.filter((h) => !w.dia || validas(w.dia).includes(h)).map((h) => <Chip key={h} variant={w.hora === h ? "selected" : "filter"} onClick={() => al({ hora: h })}>{ventana(h)}</Chip>)}</div></> : null}
             <Interruptor t={E2("Que traigan algo de vuelta", "Have something brought back")} s={w.categoria === "comida" ? E2("El táper · se cobra la vuelta", "The container · the return trip is charged") : E2("Se cobra la vuelta", "The return trip is charged")} on={w.vuelta} click={() => al({ vuelta: !w.vuelta })} />
             {w.cuando === "later" ? <Interruptor t={E2("Repetir cada semana", "Repeat every week")} s={`${E2("Cada semana el mismo día", "Every week on the same day")} · ${ventana(w.hora)}`} on={w.semana} click={() => al({ semana: !w.semana })} /> : null}
           </>) : null}
@@ -321,8 +334,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
             <div style={K}>{E2("PROPINA PARA EL REPARTIDOR · 100% SUYA", "TIP FOR THE DRIVER · 100% THEIRS")}</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 8 }}>{TIPS.map((v) => <button key={v} type="button" aria-pressed={w.propinaCents === v} onClick={() => al({ propinaCents: v })} style={{ minHeight: 44, borderRadius: 14, cursor: "pointer", font: "800 14px Manrope,sans-serif", border: w.propinaCents === v ? "1.5px solid var(--tl-ink)" : "1px solid var(--tl-line-strong)", background: w.propinaCents === v ? "var(--tl-ink)" : "var(--tl-white)", color: w.propinaCents === v ? "var(--tl-white)" : "var(--tl-ink)" }}>{v ? usd(v) : "No"}</button>)}</div>
             <button type="button" onClick={() => setHojaPago(true)} aria-label={E2("Cambiar la tarjeta", "Change the card")} style={{ ...card(true), padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", font: "700 13px Manrope,sans-serif" }}><Icon name="card" size={15} /><span style={{ flex: 1 }}>{pm ? tarjetaL(pm) : E2("Agregar una tarjeta", "Add a card")}</span><span style={{ color: "var(--tl-action)" }}>{E2("Cambiar", "Change")}</span></button>
-            <Nota>{inicio.cancelGratisMin > 0 ? E2(`Cubrimos hasta $100 si algo se pierde o se daña. Cancelar es gratis hasta ${inicio.cancelGratisMin} min después de que un repartidor acepta, y mientras no vaya hacia la recogida.`, `We cover up to $100 if something is lost or damaged. Cancelling is free until ${inicio.cancelGratisMin} min after a driver accepts, and while they aren't heading to the pickup.`)
-              : E2("Cubrimos hasta $100 si algo se pierde o se daña. Cancelar es gratis hasta que un repartidor acepta y mientras no vaya hacia la recogida.", "We cover up to $100 if something is lost or damaged. Cancelling is free until a driver accepts and while they aren't heading to the pickup.")}</Nota>
+            <Nota>{inicio.cancelGratisMin > 0 ? E2(`Cubrimos hasta $100 si algo se pierde o se daña. Cancelar es gratis hasta ${inicio.cancelGratisMin} min después de que un repartidor acepta, y mientras no vaya hacia la recogida.`, `We cover up to $100 if something is lost or damaged. Canceling is free until ${inicio.cancelGratisMin} min after a driver accepts, and while they aren't heading to the pickup.`)
+              : E2("Cubrimos hasta $100 si algo se pierde o se daña. Cancelar es gratis hasta que un repartidor acepta y mientras no vaya hacia la recogida.", "We cover up to $100 if something is lost or damaged. Canceling is free until a driver accepts and while they aren't heading to the pickup.")}</Nota>
             {errPedido ? <Nota tono="danger">{errPedido}</Nota> : null}
           </>) : null}
       </>
@@ -370,7 +383,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
       sin_repartidor: s.soltando && !s.retenido ? E2("No encontramos repartidor. Estamos soltando lo que se retuvo en tu tarjeta: en unos minutos queda libre.", "We could not find a driver. We are releasing the hold on your card: it will be free in a few minutes.")
         : s.retenido ? E2("No encontramos repartidor. Lo que se retuvo en tu tarjeta todavía no se soltó: nuestro equipo ya lo está revisando.", "We could not find a driver. The hold on your card has not been released yet: our team is already looking into it.")
         : E2("No encontramos repartidor. No te cobramos: lo que se retuvo se soltó.", "We could not find a driver. You were not charged: the hold was released."),
-      entregado: "", cancelado: E2("Mira abajo lo que se cobró", "See below what was charged") };
+      entregado: "", cancelado: s.pagado ? E2("Mira abajo lo que se cobró", "See below what was charged") : E2("No se te cobró nada.", "You weren't charged.") };
     const cur = { esperando: 0, programado: 1, buscando: 1, sin_repartidor: 1, recogiendo: 2, en_camino: 3, volviendo: 3, entregado: 4, devuelto: 4, cancelado: -1 }[s.fase];
     const volvio = s.fase === "volviendo" || s.fase === "devuelto";
     const pasos = [s.link ? E2(`${ql} confirma`, `${ql} confirms`) : E2("Pagado", "Paid"), s.fase === "buscando" ? E2("Buscando repartidor", "Finding a driver") : E2("Repartidor", "Driver"), E2(`Recogido en ${dd}`, `Picked up at ${dd}`), volvio ? E2(`Devuelto a ${dd}`, `Returned to ${dd}`) : E2(`Entregado a ${hd}`, `Delivered to ${hd}`)].map((label, j) => ({ label, time: "", state: j < cur ? "done" : j === cur ? "current" : "todo" }));
@@ -392,7 +405,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
     if (s.puedeSemana) acciones.push({ l: E2("Repetir cada semana", "Repeat every week"), ic: "calendar", v: "secondary", on: () => start(async () => { const r = await mRepetirSemana(s.numero); toast(r.ok ? E2("Quedó cada semana", "Set for every week") : es ? r.msg.es : r.msg.en); refrescar(router); }) });
     return (
       <>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Tag tone={tono}>{tag[s.fase]}</Tag>{s.vuelta ? <Tag tone="neutral">{s.tramo === 1 ? E2("IDA · 1 DE 2", "OUT · 1 OF 2") : E2("VUELTA · 2 DE 2", "RETURN · 2 OF 2")}</Tag> : null}</div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Tag tone={tono}>{tag[s.fase]}</Tag>{s.vuelta && s.fase !== "cancelado" ? <Tag tone="neutral">{s.tramo === 1 ? E2("IDA · 1 DE 2", "OUT · 1 OF 2") : E2("VUELTA · 2 DE 2", "RETURN · 2 OF 2")}</Tag> : null}</div>
         <div><div style={{ font: `800 22px/1.2 ${SORA}`, letterSpacing: "-.03em" }}>{titulo[s.fase]}</div>{sub[s.fase] ? <div style={{ marginTop: 4, font: "600 13px/1.45 Manrope,sans-serif", color: "var(--tl-text-3)" }}>{sub[s.fase]}</div> : null}</div>
         {s.codigo ? <div style={{ padding: "14px 16px", borderRadius: 18, background: "var(--tl-ink)", color: "var(--tl-white)", display: "flex", alignItems: "center", gap: 12 }} data-codigo="mandao">
           <span style={{ flex: 1 }}><span style={{ display: "block", ...K, color: "rgba(255,255,255,.7)" }}>{s.codigo.mio ? E2("TU CÓDIGO", "YOUR CODE") : E2("EL REPARTIDOR TE ENSEÑA", "THE DRIVER SHOWS YOU")}</span><span style={{ display: "block", marginTop: 4, font: `800 30px ${MONO}`, letterSpacing: ".12em" }}>{s.codigo.texto}</span></span>
@@ -462,8 +475,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
           <div style={{ font: `800 18px ${SORA}` }}>{E2("Agregar a tu gente", "Add to your people")}</div>
           <input style={input} aria-label={E2("Nombre", "Name")} placeholder={E2("Nombre completo", "Full name")} value={ag.nombre} onChange={(e) => setAg({ ...ag, nombre: e.target.value })} />
           <input style={input} aria-label={E2("Cómo le dices", "What you call them")} placeholder={E2("Cómo le dices (Mami, Abuela…)", "What you call them (Mom, Grandma…)")} value={ag.apodo} onChange={(e) => setAg({ ...ag, apodo: e.target.value })} />
-          <input style={input} aria-label="WhatsApp" placeholder="WhatsApp" inputMode="tel" value={ag.telefono} onChange={(e) => setAg({ ...ag, telefono: e.target.value })} />
-          <div style={{ display: "flex" }}><Button variant="primary" size="lg" block disabled={pend || ag.nombre.trim().length < 2 || ag.telefono.replace(/\D/g, "").length < 10} onClick={() => start(async () => { const r = await mAgregarGente(ag.nombre, ag.apodo, ag.telefono); if (r.ok) { setAg({ nombre: "", telefono: "", apodo: "" }); setAgregando(false); toast(E2("Agregado a tu gente", "Added to your people")); refrescar(router); } else toast(es ? r.msg.es : r.msg.en); })}>{E2("Agregar", "Add")}</Button></div>
+          <input style={input} aria-label={E2("Teléfono", "Phone")} placeholder={E2("Teléfono", "Phone")} inputMode="tel" value={ag.telefono} onChange={(e) => setAg({ ...ag, telefono: e.target.value })} />
+          <div style={{ display: "flex" }}><Button variant="primary" size="lg" block disabled={pend || ag.nombre.trim().length < 2 || ag.telefono.replace(/\D/g, "").length < 10} onClick={() => start(async () => { const r = await mAgregarGente(ag.nombre, ag.apodo, ag.telefono); if (r.ok) { setAg({ nombre: "", telefono: "", apodo: "" }); setAgregando(false); toast(r.yaEstaba ? E2("Ya estaba en tu gente (mismo teléfono)", "Already in your people (same phone)") : E2("Agregado a tu gente", "Added to your people")); refrescar(router); } else toast(es ? r.msg.es : r.msg.en); })}>{E2("Agregar", "Add")}</Button></div>
           <div style={{ display: "flex" }}><Button variant="secondary" size="lg" block onClick={() => setAgregando(false)}>{E2("Cancelar", "Cancel")}</Button></div></div></div> : null}
       {reglas && lista ? <div role="dialog" aria-modal="true" aria-label={E2("Lo que no se puede mandar", "What can't be sent")} style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(11,14,18,.5)", display: "grid", placeItems: desk ? "center" : "end center" }} onClick={() => setReglas(false)}>
         <div onClick={(e) => e.stopPropagation()} style={{ width: "min(440px,100%)", background: "var(--tl-white)", borderRadius: desk ? 22 : "22px 22px 0 0", padding: 20, display: "flex", flexDirection: "column", gap: 4 }}>

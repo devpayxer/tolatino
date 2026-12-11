@@ -3,7 +3,7 @@
    dejaron, el código, el repartidor (nombre corto y carro, solo con el tramo en curso), el estado y, al final de un Mandao, invitar a bajar la app. No
    muestra teléfonos, ni la dirección del otro, ni el precio si no le toca pagar (todo eso lo recorta el servidor, lib/reparto-envios.ts › vistaLink). Se
    pone al día solo mientras el viaje sigue. Compuesto con las piezas del sistema (Icon, Button, Chip, Tag, OrderTracker). */
-import { refrescar } from "@/lib/nativo/senal";
+import { refrescar, sinRed } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ComponentType, type CSSProperties } from "react";
@@ -11,7 +11,9 @@ import { DireccionCampo, type ValorDir } from "@/app/_dir/DireccionCampo";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { usd } from "@/lib/dinero-comun";
 import type { Estado, VistaLink } from "@/lib/reparto-envios";
-import { lkAbrir, lkConfirmar, lkLlamar } from "./acciones";
+import { lkAbrir, lkConfirmar, lkLlamar as lkLlamarSinRed } from "./acciones";
+// QA4 · Sin conexión una acción del servidor lanza y la pantalla caía: «Llamar» devuelve el «no» de siempre con palabras claras.
+const lkLlamar = async (...a: Parameters<typeof lkLlamarSinRed>): ReturnType<typeof lkLlamarSinRed> => { try { return await lkLlamarSinRed(...a); } catch { return { ok: false, msg: { es: "No hay conexión. Intenta otra vez.", en: "No connection. Try again." } }; } };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, Tag, OrderTracker } = UI as unknown as Record<"Icon" | "Button" | "Chip" | "Tag" | "OrderTracker", ComponentType<any>>;
@@ -121,13 +123,18 @@ export function EnvioLink({ es, token, v, porAbrir = false, llamarEn, espera = n
   const dias = Array.from({ length: 4 }, (_, i) => { const d = new Date(Date.now() + i * 86400000); return { iso: isoNY(d), l: i === 0 ? E2("Hoy", "Today") : i === 1 ? E2("Mañana", "Tomorrow") : new Intl.DateTimeFormat(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", timeZone: "America/New_York" }).format(d) }; })
     .filter((d) => !topeDia || d.iso <= topeDia);
   const ahora = horaNY();
+  // QA4 · Solo ventanas que todavía se pueden escoger (hoy, las de después de ahora; el último día, las de antes del tope): un día sin ninguna no se ofrece
+  // (antes «Hoy» a las 10 PM dejaba cuatro horas que no hacían nada al tocarlas).
+  const hoyIso = isoNY(new Date()), horas = (iso: string) => VENTANAS.filter((h) => (iso !== hoyIso || h > ahora) && (iso !== topeDia || h < topeH)), diasOk = dias.filter((d) => horas(d.iso).length);
   const lugarOk = !faltaDir || (!!dir.calle && !!(dir.pin ?? dir.origen));
   const listo = lugarOk && (!faltaHora || (!!dia && !!hora));
   const confirmar = () => {
     setErr("");
     start(async () => {
       const p = dir.pin ?? dir.origen;
-      const r = await lkConfirmar(token, { ...(faltaDir && p ? { calle: dir.calle, apto, zip: dir.zip, notas, lat: p[0], lng: p[1] } : {}), ...(faltaHora ? { dia, hora } : {}) });
+      // QA4 · Sin conexión (o un fallo del servidor) la acción lanza: se dice, no se cae la pantalla.
+      const r = await lkConfirmar(token, { ...(faltaDir && p ? { calle: dir.calle, apto, zip: dir.zip, notas, lat: p[0], lng: p[1] } : {}), ...(faltaHora ? { dia, hora } : {}) }).catch(() => null);
+      if (!r) { setErr(sinRed() ? E2("No hay conexión. Revisa tu internet y vuelve a tocar Confirmar.", "No connection. Check your internet and tap Confirm again.") : E2("No se pudo. Prueba de nuevo.", "That didn't work. Try again.")); return; }
       if (r.ok) { toast(E2("¡Listo! Te avisamos", "All set! We'll let you know")); refrescar(router); } else setErr(es ? r.msg.es : r.msg.en);
     });
   };
@@ -152,9 +159,9 @@ export function EnvioLink({ es, token, v, porAbrir = false, llamarEn, espera = n
           <input style={input} aria-label={E2("Para el repartidor", "For the driver")} placeholder={E2("Para el repartidor: timbre, portón…", "For the driver: doorbell, gate…")} value={notas} maxLength={160} onChange={(x) => setNotas(x.target.value)} /></> : null}
         {faltaHora ? <>
           <div style={K}>{E2("¿CUÁNDO TE QUEDA BIEN?", "WHEN WORKS FOR YOU?")}</div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{dias.map((d) => <Chip key={d.iso} variant={dia === d.iso ? "selected" : "filter"} onClick={() => setDia(d.iso)}>{d.l}</Chip>)}</div>
-          {!dias.length ? <div role="alert" style={{ padding: "12px 14px", borderRadius: 14, background: "var(--tl-danger-tint)", color: "var(--tl-danger)", font: "700 13px Manrope,sans-serif" }}>{E2("Ya pasó el tiempo para escoger la hora. Pide que te manden el Mandao otra vez.", "The time to pick a time has passed. Ask them to send you the Mandao again.")}</div> : null}
-          {dia ? <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{VENTANAS.map((h) => <Chip key={h} variant={hora === h ? "selected" : "filter"} onClick={() => (dia !== dias[0]!.iso || h > ahora) && (dia !== topeDia || h < topeH) && setHora(h)}>{ventana(h)}</Chip>)}</div> : null}</> : null}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{diasOk.map((d) => <Chip key={d.iso} variant={dia === d.iso ? "selected" : "filter"} onClick={() => { setDia(d.iso); if (!horas(d.iso).includes(hora)) setHora(0); }}>{d.l}</Chip>)}</div>
+          {!diasOk.length ? <div role="alert" style={{ padding: "12px 14px", borderRadius: 14, background: "var(--tl-danger-tint)", color: "var(--tl-danger)", font: "700 13px Manrope,sans-serif" }}>{E2("Ya pasó el tiempo para escoger la hora. Pide que te manden el Mandao otra vez.", "The time to pick a time has passed. Ask them to send you the Mandao again.")}</div> : null}
+          {dia ? <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{horas(dia).map((h) => <Chip key={h} variant={hora === h ? "selected" : "filter"} onClick={() => setHora(h)}>{ventana(h)}</Chip>)}</div> : null}</> : null}
         {!faltaDir && !faltaHora ? <div style={{ ...caja, padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", font: "700 13.5px Manrope,sans-serif" }}><Icon name="pin" size={16} />{propio.completa ? `${propio.completa.calle}${propio.completa.apto ? `, ${propio.completa.apto}` : ""}` : propio.calle}</div> : null}
         {v.soyQuienPaga && tramo.precioCents != null ? <div style={{ ...caja, display: "flex", justifyContent: "space-between", padding: "12px 14px", font: "700 14px Manrope,sans-serif" }}><span>{E2("Envío", "Delivery")}</span><span style={{ fontFamily: MONO }}>{usd(tramo.precioCents)}</span></div> : null}
         {err ? <div role="alert" style={{ padding: "12px 14px", borderRadius: 14, background: "var(--tl-danger-tint)", color: "var(--tl-danger)", font: "700 13px Manrope,sans-serif" }}>{err}</div> : null}

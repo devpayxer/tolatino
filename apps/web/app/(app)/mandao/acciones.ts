@@ -43,11 +43,11 @@ async function borrador(userId: string, e: Entrada): Promise<{ ok: true; b: Borr
   return { ok: true, b: { ciudad, tipo: e.tipo, vuelta: !!e.vuelta, miDireccion, para: e.para, de: e.tipo === "between" ? e.de : null, direccion, propinaCents: PROP(e.propinaCents) } };
 }
 
-export async function mAgregarGente(nombre: string, apodo: string, telefono: string): Promise<{ ok: true; id: string } | { ok: false; msg: Bi }> {
+export async function mAgregarGente(nombre: string, apodo: string, telefono: string): Promise<{ ok: true; id: string; yaEstaba: boolean } | { ok: false; msg: Bi }> {
   const u = await quien();
   if (!u) return SIN;
   const r = await agregarContacto(u.id, { nombre: String(nombre ?? ""), comoLeDices: String(apodo ?? "").trim() || null, telefono: String(telefono ?? ""), ciudad: (await ubicacion(u)).c.id });
-  return r.ok ? { ok: true, id: r.id } : r;
+  return r.ok ? { ok: true, id: r.id, yaEstaba: r.yaEstaba } : r;
 }
 /* 9w-12h2 (M6) · Cada cotización mide la ruta en el servidor y deja su fila: hasta COTIZAR_MIN por persona en un minuto (compartido entre procesos). */
 const COTIZAR_MIN = 30;
@@ -88,7 +88,7 @@ export async function mCancelar(numero: string, cargoVistoCents: number): Promis
   if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
   const r = await cancelarMandao(u.id, numero, Number(cargoVistoCents) || 0, uuid());
   if (!r.ok) return { ok: false, msg: r.cargoCents != null ? { es: "El cargo cambió: míralo y vuelve a tocar.", en: "The charge changed: take a look and tap again." } : r.msg };
-  return { ok: true, msg: r.cargoCents ? { es: "Cancelado. Parte del pago se queda para el repartidor.", en: "Cancelled. Part of the payment goes to the driver." } : { es: "Cancelado. Te devolvemos todo.", en: "Cancelled. We refund everything." } };
+  return { ok: true, msg: r.cargoCents ? { es: "Cancelado. Parte del pago se queda para el repartidor.", en: "Canceled. Part of the payment goes to the driver." } : { es: "Cancelado. Te devolvemos todo.", en: "Canceled. We refund everything." } };
 }
 export async function mCalificar(numero: string, estrellas: number, propinaCents: number): Promise<{ ok: true; aviso?: Bi } | { ok: false; msg: Bi }> {
   const u = await quien();

@@ -54,13 +54,16 @@ mismos lugares, lo mismo, el mismo detalle, la misma propina y la misma tarjeta,
 | La tarjeta no pasa al cobrar esa vuelta | No se cobra nada solo y To'Latino lo revisa con el repartidor. |
 | Pediste con vuelta y la ida no se entregó | La vuelta se cancela sola y lo que se apartó en tu tarjeta para ella se libera. |
 | El código se escribe mal 5 veces | Se bloquea y soporte confirma la entrega. |
-| Mandao no está en tu ciudad | No aparece en tu app: se enciende ciudad por ciudad. |
+| Mandao no está en tu ciudad | Ves «Mandao todavía no está disponible en tu ciudad» y las tres formas de pedir quedan apagadas: se enciende ciudad por ciudad. |
 | La otra persona tiene que poner su dirección y la hora, y pone solo una | No se guarda nada y le decimos qué falta; su link sigue sirviendo para ponerlas juntas. |
 | Tu cuenta está suspendida o la borraste | Mientras está suspendida, tu «cada semana» no sale (te avisamos). Si la borras, termina. |
 | Subiste 20 fotos en la última hora | La siguiente no sube: espera un rato y vuelve a intentarlo. |
 | El precio de una semana pasa de lo que pagaste | Esa semana no sale, no se cobra nada y te avisamos; las semanas siguientes siguen (sale cuando el precio vuelve). |
 | Quitaste a la persona de tu gente, quitaste la tarjeta, la foto ya no está o cambió la lista de lo que no se manda | El «cada semana» termina y te decimos por qué. Para seguir, pide el Mandao otra vez y marca «Repetir cada semana». |
 | Ya era muy tarde para preparar la semana | Esa semana no sale y te avisamos; la siguiente sigue. |
+| Se va el internet al pedir, al confirmar o mientras sigues el Mandao | La pantalla no se cae: dice «No hay conexión» y no se pide ni se cobra nada. Al volver, toca el mismo botón: sale **un solo** Mandao. El seguimiento deja de ponerse al día solo mientras no hay internet y sigue cuando vuelve. |
+| Programas de noche, cuando ya no queda ninguna ventana de hoy | «Hoy» no aparece: el día empieza mañana. Solo se ofrecen ventanas que todavía no pasaron (en tu pantalla y en el link de la otra persona). |
+| Cancelas y no se cobró nada | El Mandao cancelado dice «No se te cobró nada.» Si se cobró algo (cancelación con el repartidor en camino), ves la cifra abajo. |
 
 - **Le llegó el link a quien entrega (9w-12m2):** en el seguimiento, cuando el proveedor confirma que el mensaje con el link de quien entrega le llegó, ves «Le llegó el link a quien entrega». Si no se confirma, no se dice.
 - **Tu «Cada semana» pausado o terminado por el equipo:** te llega un aviso con un texto fijo; no se te cobra por él mientras esté en pausa o después de terminado.
@@ -132,13 +135,16 @@ places, the same item, note, tip and card, at that day's price. We tell you if a
 | The card doesn't go through for that trip back | Nothing is charged on its own and To'Latino reviews it with the driver. |
 | You ordered a return and the first trip wasn't delivered | The return is canceled on its own and what was set aside on your card for it is released. |
 | The code is typed wrong 5 times | It locks and support confirms the delivery. |
-| Mandao isn't in your city | It doesn't show in your app: it is turned on city by city. |
+| Mandao isn't in your city | You see «Mandao isn't available in your city yet» and the three ways to order are turned off: it is turned on city by city. |
 | The other person has to add their address and the time, and adds only one | Nothing is saved and we tell them what's missing; their link still works to add both together. |
 | Your account is suspended or you deleted it | While it is suspended, your weekly Mandao doesn't go out (we tell you). If you delete it, it ends. |
 | You uploaded 20 photos in the last hour | The next one doesn't upload: wait a while and try again. |
 | A week's price is more than what you paid | That week doesn't go out, nothing is charged and we tell you; the next weeks go on (it goes out when the price comes back). |
 | You removed the person from your people, removed the card, the photo is gone or the list of items that can't be sent changed | The weekly Mandao ends and we tell you why. To keep it, order the Mandao again and check «Repeat every week». |
 | It was too late to set up the week | That week doesn't go out and we tell you; the next one goes on. |
+| The internet drops while you order, confirm or follow the Mandao | The screen doesn't crash: it says «No connection» and nothing is ordered or charged. When it is back, tap the same button: **one** Mandao goes out. Tracking stops refreshing on its own while there is no internet and goes on when it returns. |
+| You schedule at night, when no window is left today | «Today» doesn't show: the day starts tomorrow. Only windows that haven't passed are offered (on your screen and in the other person's link). |
+| You cancel and nothing was charged | The canceled Mandao says «You weren't charged.» If something was charged (cancelling with the driver on the way), you see the amount below. |
 
 - **The link reached the person handing it over (9w-12m2):** in tracking, when the provider confirms the text with their link arrived, you see «The link reached the person handing it over». If it isn't confirmed, it isn't said.
 - **Your «Weekly» errand paused or ended by the team:** you get a notice with fixed text; you are not charged for it while paused or after it ended.

@@ -16,7 +16,7 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 1. En **Tu gente**, toca **Agregar**: escribe su nombre y su teléfono de EE. UU. (de los 48 estados y DC; no de Puerto Rico, el Caribe, Canadá,
    Alaska ni Hawái: el link le llega por SMS). La dirección es opcional; si no la tienes, ella la puede poner con su link.
 2. Pide el Mandao: elige a la persona, la dirección (la guardada, otra o «que la ponga ella») y cuándo. Revisa el precio y la propina (No, $2, $3,
-   $5 u otro monto) y toca **Pagar**.
+   $5) y toca **Pagar**.
 3. Para quitar a alguien de tu gente, ábrelo y toca **Quitar**. Los Mandaos que ya pediste no cambian.
 4. Para dejar de repetir un Mandao semanal, en **Tus Mandaos › Cada semana** toca **Quitar**.
 
@@ -87,7 +87,7 @@ de después, cada semana). Para eso tu banco tiene que tener la tarjeta guardada
 1. In **Your people**, tap **Add**: write their name and U.S. phone (from the 48 states and DC; not Puerto Rico, the Caribbean, Canada, Alaska or
    Hawaii: the link reaches them by SMS). The address is optional; if you don't have it, they can add it with their link.
 2. Order the Mandao: choose the person, the address (the saved one, another or «let them add it») and when. Check the price and the tip (No, $2, $3,
-   $5 or another amount) and tap **Pay**.
+   $5) and tap **Pay**.
 3. To remove someone from your people, open them and tap **Remove**. Mandaos you already ordered don't change.
 4. To stop a weekly Mandao, in **Your Mandaos › Every week** tap **Remove**.
 

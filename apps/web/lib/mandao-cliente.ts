@@ -535,9 +535,10 @@ const MAPA: Record<Estado, EstadoMandao> = {
   picked_up: "en_camino", at_dropoff: "en_camino", returning: "volviendo", delivered: "entregado", returned: "devuelto", no_driver: "sin_repartidor", cancelled: "cancelado",
 };
 const TERMINADO = (e: Estado) => e === "delivered" || e === "returned" || e === "cancelled";
-/* El tramo que se enseña: el primero sin terminar; si todos terminaron, el último entregado o devuelto (o el último). */
+/* El tramo que se enseña: el primero sin terminar; si todos terminaron, el último entregado o devuelto (o el último). QA4 · Si todos se cancelaron, el primero (la ida):
+   un Mandao con vuelta cancelado decía «VUELTA · 2 DE 2» y «De Rosa para Tú», al revés de lo que se pidió. */
 function tramoActivo<T extends { seq: number; estado: Estado }>(ls: T[]): T {
-  return ls.find((l) => !TERMINADO(l.estado)) ?? [...ls].reverse().find((l) => l.estado === "delivered" || l.estado === "returned") ?? ls[ls.length - 1]!;
+  return ls.find((l) => !TERMINADO(l.estado)) ?? [...ls].reverse().find((l) => l.estado === "delivered" || l.estado === "returned") ?? (ls.every((l) => l.estado === "cancelled") ? ls[0]! : ls[ls.length - 1]!);
 }
 const PERSONA = (x: string) => `jsonb_build_object('primero', split_part(btrim(${x}), ' ', 1),
   'iniciales', upper(left(split_part(btrim(${x}), ' ', 1), 1) || coalesce(left(nullif(split_part(btrim(${x}), ' ', 2), ''), 1), '')))`;
