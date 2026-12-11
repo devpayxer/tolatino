@@ -27084,7 +27084,7 @@ const guardianes = {
       if (!dac) falla(G, CO, 0, "falta devolverAlCancelar (lo que pasó con el dinero cuando el negocio cancela)");
       else {
         // (cuarta tanda) por: el negocio por defecto; "policy" cuando cancela quien pagó. Siempre con nadieMira: true.
-        if (!/const por = x\.por \?\? "business"/.test(dac) || !/devolverPago\(\{[^\n]*\bpor, [^\n]*nadieMira: true/.test(dac)) falla(G, CO, 0, "devolverAlCancelar no manda con nadieMira: true: un «no» de Stripe no alertaría a nadie (el negocio no la repite)");
+        if (!/const por = x\.por \?\? "business"/.test(dac) || !/devolverPago\(\{[^\n]*\bpor, [^\n]*nadieMira: true/.test(dac) || [...dac.matchAll(/devolverPago\(\{[^\n]*/g)].some((m) => !/nadieMira: true/.test(m[0]))) falla(G, CO, 0, "devolverAlCancelar no manda con nadieMira: true: un «no» de Stripe no alertaría a nadie (el negocio no la repite)");
         if (!/if \(r\.ok\) return \{ e: "hecha"/.test(dac)) falla(G, CO, 0, "devolverAlCancelar no dice «hecha» solo cuando devolverPago la hizo");
         if (!/split_part\(idem_key, '~fallida-', 1\) = \$2/.test(dac) || !/f\?\.st === "pending"\) return \{ e: "en_camino"/.test(dac)) falla(G, CO, 0, "devolverAlCancelar no lee de la base lo que quedó con su llave (en camino · fallida)");
         if (!/if \(!f\) \{[\s\S]*alertar\("refund_stuck"/.test(dac)) falla(G, CO, 0, "devolverAlCancelar no alerta al equipo cuando la devolución ni siquiera se pudo anotar");
@@ -31732,6 +31732,39 @@ const guardianes = {
       falla(G, PA, 0, "publicar: el servidor revisa cada paso (okPaso, con locOk) y solo anota «negocio.leyes_comida» a quien cocina en casa");
     if (!/if new\.drive_mode <> 'off' and drive_cocina_casa\(b\.id\) and flag_en_ciudad\('reparto\.drive_sin_cocinas_casa', b\.city_id\) then raise exception/.test(sp(ultimaFn("business_drive_rules_antes"))))
       falla(G, MIG, 0, "business_drive_rules_antes: con reparto.drive_sin_cocinas_casa, una cocina de casa no enciende DoorDash");
+  },
+
+  /* 9dd-6 (revisión de 2186245e, A y B) · driveTeLlegaConserva: «Te llega» igual a lo que Stripe le deja al negocio cuando hay devoluciones que paga
+     To'Latino. (A) Las devoluciones con keep_transfer (pedido perdido, culpa de DoorDash, lo que no cabe tras un recobro) NO salen de la transferencia del
+     negocio: Cobros (la semana) y arrastreDeViajes (semana por semana) cuentan como devuelto solo refunded_cents menos lo hecho con keep_transfer, y la
+     comisión en proporción con eso mismo (Stripe no devuelve el application_fee de esas). (B) Cancelar el viaje (recobro) y DESPUÉS el pedido: Stripe no
+     revierte de la transferencia más de lo que le queda; el simulador lo topa igual (pasarela.devolver) y devolverAlCancelar manda por la estándar solo lo
+     que cabe (cabeEstandarTrasDrive) y el resto con keep_transfer (llave «<idem>-dd»): el cliente recibe todo y Cobros no resta dos veces.
+     Al revés: alrevesPagaViaje (casos «keep_transfer» y «tope»). De punta a punta: din9dd2 (50 + 40 + perdido 30 → 100; viaje y luego pedido). */
+  driveTeLlegaConserva() {
+    const G = "driveTeLlegaConserva", C = "apps/web/lib/cobros.ts", P = "apps/web/lib/pagos/pasarela.ts";
+    for (const f of [C, P]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de «Te llega» con DoorDash");
+    const c = sinComent(C), p = sinComent(P);
+    const KT = "cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt";
+    for (const [fn, n] of [["cobrosPanel", 2], ["arrastreDeViajes", 1]]) {
+      const b = cuerpoFn(c, fn);
+      if (!b.includes(`from payments p ${KT}, c, `)) falla(G, C, 0, `${fn}: lo devuelto que cuenta es refunded_cents menos lo hecho con keep_transfer (lo paga To'Latino, no sale de la transferencia)`);
+      if (/\(p\.amount_cents - p\.refunded_cents\)|sum\(p\.refunded_cents\)/.test(b)) falla(G, C, 0, `${fn}: ni lo devuelto ni la comisión en proporción usan refunded_cents entero (incluye lo que pagó To'Latino)`);
+      if ((b.match(/\* \(p\.amount_cents - kt\.dev\) \/ p\.amount_cents\)/g) ?? []).length !== n || !/sum\(kt\.dev\)/.test(b)) falla(G, C, 0, `${fn}: la comisión (y el servicio) en proporción y lo devuelto salen de kt.dev`);
+    }
+    if (!/and \(\$3::boolean or transfer_reversed_cents \+ \(\(refunded_cents - platform_refunded_cents \+ \$2\)::bigint \* \(captured_cents - fee_cents\) \/ captured_cents\) <= captured_cents - fee_cents\)`, \[pi, centavos, !!o\.plataforma\]\);/.test(p))
+      falla(G, P, 0, "el simulador topa la devolución estándar como Stripe: no revierte de la transferencia más de lo que le queda tras un recobro");
+    const dv = cuerpoFn(c, "devolverAlCancelar"), cb = cuerpoFn(c, "cabeEstandarTrasDrive");
+    if (!/const cabe = await cabeEstandarTrasDrive\(o\.pid\);\s+const std = cabe === null \? falta : Math\.min\(falta, cabe\);/.test(dv)
+      || !/let r: ResDevolucion = \{ ok: true \};\s+if \(std > 0\) r = await devolverPago\(\{ paymentId: o\.pid, centavos: std, por, actorId: x\.actorId, motivo: x\.motivo, idem: x\.idem, nadieMira: true \}\);/.test(dv)
+      || !/if \(r\.ok && falta > std\) \{\s+llave = `\$\{x\.idem\}-dd`;\s+r = await devolverPago\(\{ paymentId: o\.pid, centavos: falta - std, por, actorId: x\.actorId, motivo: x\.motivo, idem: llave, nadieMira: true, conservar: true \}\);/.test(dv)
+      || /centavos: falta,/.test(dv) || !/split_part\(idem_key, '~fallida-', 1\) = \$2 order by id desc limit 1`, \[o\.pid, llave\]\)/.test(dv))
+      falla(G, C, 0, "devolverAlCancelar: tras un recobro de Drive, por la estándar solo lo que cabe y el resto con keep_transfer (<idem>-dd); lo que pasó se lee de la llave que falló");
+    if (!/and k\.status in \('pending', 'done'\) and not k\.keep_transfer\), 0\)::int as est/.test(cb) || !/from drive_recoveries x where x\.operation_id = p\.operation_id and x\.kind = 'reverse'\), 0\)::int as rev/.test(cb)
+      || !/return Math\.max\(0, Math\.floor\(\(\(neto - Math\.min\(neto, r\.rev\)\) \* r\.t\) \/ neto\) - r\.est\);/.test(cb))
+      falla(G, C, 0, "cabeEstandarTrasDrive: lo que cabe = (neto − revertido) · total / neto − lo devuelto estándar (pendiente y hecho)");
+    if (!/const a = await una\(idem\), b = await una\(`\$\{idem\}-dd`\);\s+if \(!a \|\| !b\) return a \?\? b;\s+return a\.e === "hecha" && b\.e === "hecha" \? \{ e: "hecha", monto: a\.monto \+ b\.monto \} : a\.e !== "hecha" \? a : b;/.test(cuerpoFn(c, "devDeLaLlave")))
+      falla(G, C, 0, "devDeLaLlave: lo de una llave incluye su parte de To'Latino (<idem>-dd): «hecha» solo con las dos y por la suma");
   },
 
   /* 11 dic (encargo «sf», decisión BO) · cargoServicioDelServidor: el cargo de servicio al cliente (8 %, mín $0.99, máx $4.99) y el de pedido pequeño ($2 bajo

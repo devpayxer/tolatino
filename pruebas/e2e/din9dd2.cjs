@@ -9,6 +9,8 @@
 //   4. La base: sin recobro sin entrega aceptada ni antes del cierre; un solo reverso por pedido; nunca más de lo que DoorDash cobró; la propina entera (al
 //      aceptar, en el libro y sin propina después); el tope del negocio (y «Mandar igual»); cerrar dos veces no hace nada dos veces; keep_transfer solo
 //      después del reverso; todo solo de inserción.
+//   5. 9dd-6 (revisión A) · «Te llega» con lo que paga To'Latino (keep_transfer): $50 + $40 + perdido $30 (recobro $8) → $100, igual que Stripe.
+//   6. 9dd-6 (revisión B) · Cancelar el viaje (recobro) y después el pedido: el simulador topa como Stripe; la devolución va partida y Cobros = Stripe.
 // Precondiciones propias (corre dos veces seguidas): sus negocios, su cliente y sus pedidos; enciende «reparto.drive» en hzl solo mientras corre y lo deja
 // como estaba. Guardianes driveRecobroUnCamino, drivePropinaIntegra, driveLibroSoloInsercion y drivePrecioDelServidor; al revés: alrevesDriveDinero.
 const ENT = require('../lib/entorno.cjs');
@@ -36,6 +38,11 @@ const avisos = { avisar: async () => true, avisarMuchos: async () => undefined, 
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
 const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {} });
+// 9dd-6 (revisión, A) · Cobros del panel (cobrosPanel) con la base y el simulador reales; sin viajes de repartidores propios ni cobros a medias que reparar.
+const COBP = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+  './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {},
+  './reparto-paga': { viajesDeLaSemana: async () => ({ n: 0, cubierto: 0, devuelto: 0, neto: 0 }) },
+  './mercado': { repararMercado: async () => {} }, './apartados': { repararApartados: async () => {} }, './estimados': { repararEstimados: async () => {} } });
 const auditados = [];
 // La pasarela que ve drive-dinero: la real (simulador), salvo cuando la prueba pierde la respuesta de un reverso (M1): «perdida» = Stripe lo hizo y la
 // respuesta no llegó; «caida» = no salió y no hubo respuesta.
@@ -85,6 +92,27 @@ async function pedido(B, u, o = {}) {
   const cob = await cobros.cobrarOperacion(op);
   if (!cob?.ok) throw new Error('cobrar');
   return { op, num, total, fee: ret.comision, envio, tip, servicio: v.servicio, pi: ret.pi };
+}
+// 9dd-6 (revisión, A) · Un pedido con el total y la comisión exactos de un caso: el subtotal sale de la cuenta de cargos de la ciudad (la misma de pedido());
+// la comisión se fija después del cobro en el pago y en el simulador a la vez (solo en la base de pruebas, sin disparadores), así el caso es el de la revisión.
+async function pedidoDe(B, u, total, fee, o = {}) {
+  const R = await DR.reglaDriveDe(db, B.id, B.city), tip = o.tip ?? TIP;
+  const envioDe = (s) => (o.sinDrive ? 0 : K.cargoDrive(R, s));
+  const est = Math.round((total - TAX - tip - envioDe(1000)) / 1.08);
+  let sub = null;
+  for (let s = est + 80; s > est - 80 && sub === null; s--) {
+    const v = await q1(`select (margen_cargos(v.servicio_bp, v.servicio_min, v.servicio_max, v.pequeno_bajo, v.pequeno_cargo, $1, true)).* from margen_vigente($2) v`, [s, B.city]);
+    if (s + TAX + envioDe(s) + tip + v.servicio + v.pequeno === total) sub = s;
+  }
+  if (sub === null) throw new Error(`pedidoDe: no hay subtotal que dé ${total}`);
+  const P0 = await pedido(B, u, { sub, tip, envio: envioDe(sub), sinDrive: !!o.sinDrive, R });
+  await enTx(async (c) => {
+    await c.query(`set local session_replication_role = replica`);
+    await c.query(`update payments set fee_cents = $2, service_cents = least(service_cents, $2) where operation_id = $1::bigint and kind = 'full'`, [P0.op, fee]);
+    await c.query(`update sim_intents set fee_cents = $2 where id = $1`, [P0.pi, fee]);
+  });
+  if (P0.total !== total) throw new Error(`pedidoDe: total ${P0.total} ≠ ${total}`);
+  return { ...P0, fee };
 }
 // Una entrega: nace pidiendo; se acepta con su precio (y el libro anota costo y propina en esa transacción); luego avanza por los estados dados.
 async function entrega(op, o = {}) {
@@ -507,6 +535,53 @@ async function main() {
       const k = await DR.creditoDoorDash({ entrega: d, centavos: 1275, ref: `DD18-${RUN}`, actorId: adm });
       ok(k.ok && k.alNegocio === 200, `al negocio no vuelve más de lo que Ayuda devolvió al cliente ($2: ${k.alNegocio})`);
     }, ({ fee, tr }) => ({ negocio: tr - 1275 + 200, doordash: 0, tolatino: fee - 200 + 1275 - 200, cliente: 200, recobro: 'reverse:1275:done return:200:done' }));
+
+    // ── 5. «Te llega» con lo que paga To'Latino (revisión de 2186245e, A) ──
+    console.log("5 · «Te llega» con lo que paga To'Latino: pedidos de $50 (comisión $5) y $40 ($4) y uno perdido de $30 ($3; DoorDash $5 + propina $3)");
+    {
+      const B = await negocio('ka'); await regla(B.id, u);
+      await pedidoDe(B, u, 5000, 500, { sinDrive: true });
+      await pedidoDe(B, u, 4000, 400, { sinDrive: true });
+      const P3 = await pedidoDe(B, u, 3000, 300);
+      const d = await entrega(P3.op); await aceptar(d, 500); await mover(d, 'confirmed', 'picked_up', 'cancelled');
+      const x = await DR.cerrarDrive({ entrega: d, cierre: 'perdido', actorId: null, motivo: 'El Dasher lo perdió' });
+      ok(x.ok && x.plan.reverso === 800 && x.plan.conserva && x.plan.cliente === 3000, "perdido: el cliente recibe sus $30 de To'Latino (keep_transfer) y al negocio se le recobran $8");
+      const sim = (await P.saldoCuenta(B.acct)).disponible;
+      ok(sim === 10000, `Stripe (simulador) le deja al negocio $100.00: 45 + 36 + 27 − 8 (${sim})`);
+      const cp = await COBP.cobrosPanel(B.id);
+      const w = cp.semana;
+      ok(w.cobrado === 12000 && w.devuelto === 0 && w.comision + w.servicio === 1200 && w.drive === 800 && w.neto === 10000 && w.pasa === 0,
+        `Cobros dice lo mismo: cobrado ${w.cobrado}, devuelto ${w.devuelto} (lo de To'Latino no cuenta), comisión ${w.comision + w.servicio} (entera), DoorDash ${w.drive}, te llega ${w.neto} (antes: 12000 − 3000 − 900 − 800 = 7300)`);
+      ok((await COBP.arrastreDeViajes(B.id)) === 0, 'y el arrastre no inventa una semana negativa');
+    }
+
+    // ── 6. Cancelar el viaje y DESPUÉS el pedido (revisión de 2186245e, B) ──
+    console.log('6 · El negocio cancela el viaje con Dasher (recobro) y después cancela el pedido');
+    {
+      const B = await negocio('kb'); await regla(B.id, u);
+      const P0 = await pedido(B, u), tr = P0.total - P0.fee;
+      const d = await entrega(P0.op); await aceptar(d, C); await mover(d, 'confirmed', 'cancelled');
+      const x = await DR.cerrarDrive({ entrega: d, cierre: 'cancela_negocio', cobroDoorDash: C, cancelaPedido: false, actorId: null, motivo: 'El negocio canceló el viaje' });
+      ok(x.ok && x.plan.reverso === C && x.plan.cliente === 0, `cancelar el viaje: se le recobra al negocio lo que DoorDash se quedó ($9.75) y el cliente no recibe nada (el pedido sigue)`);
+      ok((await P.saldoCuenta(B.acct)).disponible === tr - C, 'al negocio le queda su transferencia menos el recobro');
+      const crudo = await P.devolver(P0.pi, P0.total, `dd2-tope-${RUN}`);
+      ok(!crudo.ok && crudo.codigo === 'amount_too_large', `como Stripe, el simulador rechaza una devolución estándar de todo ($${P0.total / 100}): revertiría más de lo que queda de la transferencia (${crudo.codigo})`);
+      const pg = await q1(`select id::text as pid, status as pst, amount_cents as amt, refunded_cents as ref from payments where operation_id = $1::bigint and kind = 'full'`, [P0.op]);
+      const dv = await cobros.devolverAlCancelar({ id: P0.op, pay: pg.pst, pid: pg.pid, amount: pg.amt, refunded: pg.ref }, { actorId: null, motivo: 'El negocio canceló el pedido', idem: `dd2-cxb-${RUN}` });
+      const R = await q(`select amount_cents as n, keep_transfer as k, status as st from refunds where payment_id = $1::bigint order by id`, [pg.pid]);
+      const std = Math.floor(((tr - C) * P0.total) / tr);
+      ok(dv.e === 'hecha' && dv.monto === P0.total && R.length === 2 && R[0].n === std && !R[0].k && R[1].n === P0.total - std && R[1].k && R.every((r) => r.st === 'done'),
+        `cancelar el pedido después: el cliente recibe todo (${dv.e} ${dv.monto}): ${std} por la estándar (lo que cabe) y ${P0.total - std} de To'Latino (keep_transfer)`);
+      const pg2 = await q1(`select status as pst, refunded_cents as ref from payments where id = $1::bigint`, [pg.pid]);
+      const otra = await cobros.devolverAlCancelar({ id: P0.op, pay: pg2.pst, pid: pg.pid, amount: pg.amt, refunded: pg2.ref }, { actorId: null, motivo: 'El negocio canceló el pedido', idem: `dd2-cxb-${RUN}` });
+      ok(otra.e === 'hecha' && otra.monto === P0.total && (await q1(`select count(*)::int as n from refunds where payment_id = $1::bigint`, [pg.pid])).n === 2, `otra vez con la misma llave: «hecha» por todo (${otra.monto}), sin devolver de nuevo`);
+      const c = await cuentas(B, P0), cp = await COBP.cobrosPanel(B.id);
+      ok(c.negocio >= 0 && c.negocio <= 2, `en Stripe el negocio queda en cero por este pedido (${c.negocio} centavos de redondeo)`);
+      ok(cp.semana.neto - cp.semana.pasa === c.negocio && cp.semana.drive === C,
+        `Cobros dice lo mismo que Stripe, sin restar dos veces: devuelto ${cp.semana.devuelto} + DoorDash ${cp.semana.drive} → te llega ${cp.semana.neto} (pasa ${cp.semana.pasa}); Stripe ${c.negocio}`);
+      ok(c.cliente === P0.total && c.doordash === C && c.tolatino === -C - c.negocio,
+        `hoy lo que DoorDash se quedó ($9.75) lo pone To'Latino (${c.tolatino}): la deuda del negocio pide cambiar la base (LAUNCH)`);
+    }
 
     console.log('\n  La tabla (centavos; T = lo que pagó el cliente, fee = comisión + cargo de servicio):');
     for (const t of tabla) console.log(`  ${t.n} · ${t.nombre.padEnd(40)} T ${t.T} fee ${t.fee} · cliente ${t.cliente} · negocio ${t.negocio} · DoorDash ${t.doordash} · To'Latino ${t.tolatino}${t.deuda ? ` (deuda ${t.deuda})` : ''}`);

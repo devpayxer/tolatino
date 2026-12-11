@@ -1021,11 +1021,21 @@ export async function devolverAlCancelar(o: { id: string; pay: string | null; pi
   // cancelación, la devolución de su llave (la pidió otro intento de la misma cancelación), nunca refunded_cents del cobro entero (incluye lo devuelto antes por
   // otro motivo). Sin ella no se puede saber cuánto fue por esta: «hecha» sin cifra (monto 0: devolucion-cancelar dice «ya se había devuelto todo lo cobrado»).
   if (falta <= 0) return (await devDeLaLlave(o.pid, x.idem)) ?? (x.seQueda ? { e: "nada", monto: 0 } : { e: "hecha", monto: 0 });
-  const r = await devolverPago({ paymentId: o.pid, centavos: falta, por, actorId: x.actorId, motivo: x.motivo, idem: x.idem, nadieMira: true });
+  // 9dd-6 (revisión, B) · Si Drive ya revirtió parte de la transferencia (el negocio canceló el viaje y después se cancela el pedido), la estándar lleva solo
+  // lo que cabe (Stripe no revierte más de lo que queda) y el resto sale de To'Latino sin tocar la transferencia (keep_transfer, llave «<idem>-dd»).
+  const cabe = await cabeEstandarTrasDrive(o.pid);
+  const std = cabe === null ? falta : Math.min(falta, cabe);
+  let llave = x.idem;
+  let r: ResDevolucion = { ok: true };
+  if (std > 0) r = await devolverPago({ paymentId: o.pid, centavos: std, por, actorId: x.actorId, motivo: x.motivo, idem: x.idem, nadieMira: true });
+  if (r.ok && falta > std) {
+    llave = `${x.idem}-dd`;
+    r = await devolverPago({ paymentId: o.pid, centavos: falta - std, por, actorId: x.actorId, motivo: x.motivo, idem: llave, nadieMira: true, conservar: true });
+  }
   if (r.ok) return { e: "hecha", monto: falta };
   // Lo que quedó en la base con esa llave (una fallida guarda la suya con «~fallida-<id>»).
   const f = (await db().query<{ st: string; amt: number; mano: boolean }>(
-    `select status as st, amount_cents as amt, manual_at is not null as mano from refunds where payment_id = $1::bigint and split_part(idem_key, '~fallida-', 1) = $2 order by id desc limit 1`, [o.pid, x.idem])).rows[0];
+    `select status as st, amount_cents as amt, manual_at is not null as mano from refunds where payment_id = $1::bigint and split_part(idem_key, '~fallida-', 1) = $2 order by id desc limit 1`, [o.pid, llave])).rows[0];
   if (f && (f.st === "done" || f.mano)) return { e: "hecha", monto: f.amt };
   if (f?.st === "pending") return { e: "en_camino", monto: f.amt };
   if (!f) {
@@ -1040,10 +1050,32 @@ export async function devolverAlCancelar(o: { id: string; pay: string | null; pi
 /* 25 nov (revisión de 621f214) · Lo que pasó con la devolución de una llave de este cobro (una fallida guarda la suya con «~fallida-<id>»): hecha (o resuelta
    a mano) · en camino · fallida; sin fila, null. */
 async function devDeLaLlave(pid: string, idem: string): Promise<import("./devolucion-cancelar").DevCancelar | null> {
-  const f = (await db().query<{ st: string; amt: number; mano: boolean }>(
-    `select status as st, amount_cents as amt, manual_at is not null as mano from refunds where payment_id = $1::bigint and split_part(idem_key, '~fallida-', 1) = $2 order by id desc limit 1`, [pid, idem])).rows[0];
-  if (!f) return null;
-  return f.st === "done" || f.mano ? { e: "hecha", monto: f.amt } : f.st === "pending" ? { e: "en_camino", monto: f.amt } : { e: "fallida", monto: f.amt };
+  const una = async (k: string): Promise<import("./devolucion-cancelar").DevCancelar | null> => {
+    const f = (await db().query<{ st: string; amt: number; mano: boolean }>(
+      `select status as st, amount_cents as amt, manual_at is not null as mano from refunds where payment_id = $1::bigint and split_part(idem_key, '~fallida-', 1) = $2 order by id desc limit 1`, [pid, k])).rows[0];
+    if (!f) return null;
+    return f.st === "done" || f.mano ? { e: "hecha", monto: f.amt } : f.st === "pending" ? { e: "en_camino", monto: f.amt } : { e: "fallida", monto: f.amt };
+  };
+  // 9dd-6 (revisión, B) · Con su parte de To'Latino («<idem>-dd», devolverAlCancelar tras un recobro de Drive): hechas las dos, el monto es la suma (nunca
+  // solo una parte); si una no está hecha, se dice esa.
+  const a = await una(idem), b = await una(`${idem}-dd`);
+  if (!a || !b) return a ?? b;
+  return a.e === "hecha" && b.e === "hecha" ? { e: "hecha", monto: a.monto + b.monto } : a.e !== "hecha" ? a : b;
+}
+
+/* 9dd-6 (revisión, B) · Lo que una devolución ESTÁNDAR (reverse_transfer) de este cobro todavía puede llevar cuando Drive ya revirtió parte de la
+   transferencia (el negocio canceló SOLO el viaje, se le recobró lo que DoorDash se quedó, y después se cancela el pedido). Stripe revierte la transferencia
+   en proporción y nunca más de lo que le queda: lo que cabe = (neto − revertido) · total / neto − lo ya devuelto estándar. Lo que no cabe lo paga To'Latino
+   (keep_transfer): el negocio queda en cero por este cobro, Cobros lo cuenta igual que Stripe (sin doble resta). null = sin reverso de Drive (lo de siempre). */
+async function cabeEstandarTrasDrive(pid: string): Promise<number | null> {
+  const r = (await db().query<{ t: number; f: number; est: number; rev: number }>(
+    `select p.amount_cents as t, p.fee_cents as f,
+            coalesce((select sum(k.amount_cents) from refunds k where k.payment_id = p.id and k.status in ('pending', 'done') and not k.keep_transfer), 0)::int as est,
+            coalesce((select sum(x.amount_cents) from drive_recoveries x where x.operation_id = p.operation_id and x.kind = 'reverse'), 0)::int as rev
+       from payments p where p.id = $1::bigint and p.transfer_group is null`, [pid])).rows[0];
+  if (!r || r.rev <= 0 || !(r.t - r.f > 0)) return null;
+  const neto = r.t - r.f;
+  return Math.max(0, Math.floor(((neto - Math.min(neto, r.rev)) * r.t) / neto) - r.est);
 }
 
 /* Barrido: las devoluciones de un cobro (no de boletos: esas las termina barrerDevolucionesBoletos) que quedaron pendientes (el proceso murió
@@ -1259,7 +1291,9 @@ export type CobrosPanel = {
   /* 0313 · arrastre: lo que quedó debiendo de semanas anteriores (lo cubierto de viajes pasó lo cobrado) y se descuenta este martes; pasa: lo que esta
      semana todavía no alcanza a pagar y se descuenta el martes siguiente. Nunca se pierde: neto = max(0, lo de la semana − arrastre). */
   /* BO · servicio: el cargo de servicio + pedido pequeño que pagaron los clientes con tarjeta (de To'Latino, no del negocio, no es comisión): va dentro de lo
-     cobrado y no llega el martes. comision = solo la comisión del negocio. neto = cobrado − devuelto − comisión − servicio − viajes. */
+     cobrado y no llega el martes. comision = solo la comisión del negocio. neto = cobrado − devuelto − comisión − servicio − viajes.
+     9dd-6 (revisión, A) · devuelto y la comisión en proporción cuentan SOLO las devoluciones que salen de la transferencia del negocio: las de keep_transfer
+     (pedido perdido, culpa de DoorDash, lo que no cabe tras un recobro) las paga To'Latino; el negocio conserva su transferencia y su comisión se cobró entera. */
   semana: { n: number; cobrado: number; comision: number; servicio: number; devuelto: number; neto: number; martes: string; arrastre: number; pasa: number;
     /* 9dd-6 (BV) · DoorDash: lo que se le recobró al negocio esta semana (reverso de su transferencia: costo del viaje + propina entera, R = C + P) menos lo
        que se le devolvió (transferencia nueva). Sale de su transferencia en Stripe, así que «Te llega» lo resta (como el resumen de pago de Square/DoorDash). */
@@ -1283,9 +1317,9 @@ export async function arrastreDeViajes(negocio: string): Promise<number> {
           p0 as (select date_trunc('week', least((select min(l.created_at) from business_trip_ledger l where l.business_id = $1),
                                                  (select min(r.created_at) from drive_recoveries r where r.business_id = $1 and r.kind in ('reverse', 'return'))) at time zone c.tz) as ini from c),
           sem as (select g as ini from p0, w, generate_series(p0.ini, w.ini - interval '1 week', interval '1 week') g where p0.ini is not null),
-          pg as (select date_trunc('week', p.captured_at at time zone c.tz) as ini, sum(p.amount_cents)::bigint as cob, sum(p.refunded_cents)::bigint as dev,
-                        sum(p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / p.amount_cents)::bigint as com
-                   from payments p, c, p0, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.transfer_group is null
+          pg as (select date_trunc('week', p.captured_at at time zone c.tz) as ini, sum(p.amount_cents)::bigint as cob, sum(kt.dev)::bigint as dev,
+                        sum(p.fee_cents::bigint * (p.amount_cents - kt.dev) / p.amount_cents)::bigint as com
+                   from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, p0, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.transfer_group is null
                     and p.captured_at at time zone c.tz >= p0.ini and p.captured_at at time zone c.tz < w.ini group by 1),
           lv as (select date_trunc('week', l.created_at at time zone c.tz) as ini, sum(case when l.kind = 'cover' then l.amount_cents else -l.amount_cents end)::bigint as via
                    from business_trip_ledger l, c, w where l.business_id = $1 and l.created_at at time zone c.tz < w.ini group by 1),
@@ -1305,10 +1339,10 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
     db().query<{ n: number; cobrado: number; comision: number; servicio: number; devuelto: number; martes: string }>(
       `with c as (select timezone as tz from cities where id = (select city_id from businesses where id = $1)),
             w as (select date_trunc('week', now() at time zone c.tz) as ini from c)
-       select count(*)::int as n, coalesce(sum(p.amount_cents), 0)::int as cobrado, coalesce(sum(p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / p.amount_cents), 0)::int as comision,
-              coalesce(sum(p.service_cents::bigint * (p.amount_cents - p.refunded_cents) / p.amount_cents), 0)::int as servicio,
-              coalesce(sum(p.refunded_cents), 0)::int as devuelto, to_char((select ini from w) + interval '8 days', 'YYYY-MM-DD') as martes
-         from payments p, c, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at at time zone c.tz >= w.ini and p.transfer_group is null`, [negocio]),
+       select count(*)::int as n, coalesce(sum(p.amount_cents), 0)::int as cobrado, coalesce(sum(p.fee_cents::bigint * (p.amount_cents - kt.dev) / p.amount_cents), 0)::int as comision,
+              coalesce(sum(p.service_cents::bigint * (p.amount_cents - kt.dev) / p.amount_cents), 0)::int as servicio,
+              coalesce(sum(kt.dev), 0)::int as devuelto, to_char((select ini from w) + interval '8 days', 'YYYY-MM-DD') as martes
+         from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at at time zone c.tz >= w.ini and p.transfer_group is null`, [negocio]),
     db().query<{ num: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; brand: string | null; l4: string | null; disputa: string | null }>(
       `select o.number as num, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, p.amount_cents as monto, p.fee_cents - p.service_cents as comision, p.service_cents as servicio,
               p.refunded_cents as devuelto, p.status as estado, to_char(p.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, p.card_brand as brand, p.card_last4 as l4,

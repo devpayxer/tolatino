@@ -3,7 +3,8 @@
 // se congela ya aceptado, el libro del negocio con el monto de quien llama o sin candado, un libro que se puede editar, otro archivo que escribe las tablas
 // o hace la cuenta, el tope de la app distinto del de la base, el cambio sin permiso, sin motivo o con uno fijo, Cobros sin restar los viajes y la ayuda
 // sin inglés) y su guardián lo caza ([guardián] en la salida); los controles no caen; cada archivo se restaura siempre y los guardianes quedan limpios.
-// Lo que pasa con el dinero, de punta a punta en pruebas/e2e/din9paga.cjs.
+// Lo que pasa con el dinero, de punta a punta en pruebas/e2e/din9paga.cjs. 9dd-6 · también driveTeLlegaConserva (keep_transfer en «Te llega» y el tope
+// de la devolución tras un recobro de Drive; de punta a punta en din9dd2).
 // Uso: node pruebas/alreves/alrevesPagaViaje.cjs
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
@@ -13,7 +14,7 @@ const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } el
 
 const M = 'packages/db/migrations/0312_quien_paga_el_viaje.sql', M2 = 'packages/db/migrations/0313_quien_paga_carreras.sql', L = 'apps/web/lib/reparto-paga.ts', C = 'apps/web/lib/cobros.ts', A = 'apps/web/app/admin/acciones-tarifas.ts';
 const T = 'apps/web/app/admin/Tarifas.tsx', AY = 'docs/ayuda/panel-quien-paga-el-viaje.md';
-const G = 'pagaViajeCongelado', D = 'adminDineroConMotivo';
+const G = 'pagaViajeCongelado', D = 'adminDineroConMotivo', K = 'driveTeLlegaConserva', P = 'apps/web/lib/pagos/pasarela.ts';
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
   // (1) La base decide y congela.
@@ -55,6 +56,20 @@ const casos = [
   [G, 'Cobros resta DoorDash dos veces', C, 'const neto = k.cobrado - k.devuelto - k.comision - viajes.neto - drive;', 'const neto = k.cobrado - k.devuelto - k.comision - viajes.neto - drive - drive;', true],
   [G, 'Cobros resta también la deuda de DoorDash (no sale de la transferencia)', C, "from drive_recoveries r, c, w where r.business_id = $1 and r.kind in ('reverse', 'return') and r.created_at at time zone c.tz >= w.ini`", "from drive_recoveries r, c, w where r.business_id = $1 and r.created_at at time zone c.tz >= w.ini`", true],
   [G, 'el arrastre semanal sin DoorDash', C, ' - coalesce(lv.via, 0) - coalesce(dd.dd, 0))::int as neto', ' - coalesce(lv.via, 0))::int as neto', true],
+  // 9dd-6 (revisión de 2186245e, A) · Lo que paga To'Latino (keep_transfer) no sale de la transferencia: ni devuelto ni comisión en proporción lo cuentan.
+  [K, 'Cobros cuenta como devuelto lo que pagó To\'Latino (keep_transfer)', C, 'coalesce(sum(kt.dev), 0)::int as devuelto', 'coalesce(sum(p.refunded_cents), 0)::int as devuelto', true],
+  [K, 'la comisión de la semana se prorratea con todo lo devuelto', C, 'coalesce(sum(p.fee_cents::bigint * (p.amount_cents - kt.dev) / p.amount_cents), 0)::int as comision', 'coalesce(sum(p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / p.amount_cents), 0)::int as comision', true],
+  [K, 'el arrastre semanal cuenta lo que pagó To\'Latino', C, 'sum(kt.dev)::bigint as dev', 'sum(p.refunded_cents)::bigint as dev', true],
+  [K, 'lo que se descuenta deja de mirar keep_transfer', C, "and k.keep_transfer and k.status = 'done') kt", "and k.status = 'done') kt", true],
+  // (B) Cancelar el viaje y después el pedido: el simulador topa como Stripe y la devolución va partida.
+  [K, 'el simulador revierte más de lo que queda de la transferencia', P, "\n                                    and ($3::boolean or transfer_reversed_cents + ((refunded_cents - platform_refunded_cents + $2)::bigint * (captured_cents - fee_cents) / captured_cents) <= captured_cents - fee_cents)`", '`', true],
+  [K, 'tras un recobro, todo por la estándar (Stripe la rechaza)', C, 'const std = cabe === null ? falta : Math.min(falta, cabe);', 'const std = falta;', true],
+  [K, 'la parte que no cabe sale de la transferencia del negocio', C, 'idem: llave, nadieMira: true, conservar: true });', 'idem: llave, nadieMira: true });', true],
+  [K, 'lo que cabe no mira lo ya revertido', C, '(neto - Math.min(neto, r.rev))', '(neto)', true],
+  [K, 'lo que cabe cuenta como estándar lo que pagó To\'Latino', C, "and not k.keep_transfer), 0)::int as est", "), 0)::int as est", true],
+  [K, 'lo de una llave olvida su parte de To\'Latino (-dd)', C, '  if (!a || !b) return a ?? b;', '  if (!a || !b) return a;', true],
+  [K, 'tras un recobro, la parte estándar sin nadieMira', C, 'idem: x.idem, nadieMira: true });\n  if (r.ok && falta > std)', 'idem: x.idem });\n  if (r.ok && falta > std)', true],
+  [K, 'control: otra forma de decir «sin reverso»', C, 'if (!r || r.rev <= 0 || !(r.t - r.f > 0)) return null;', 'if (!r || !(r.rev > 0) || !(r.t - r.f > 0)) return null;', false],
   [G, 'la ayuda sin inglés', AY, '\n## English\n', '\n## Inglés\n', true],
   // (5) 0313 · Las carreras, de quién es la cotización y la semana negativa.
   [G, 'cubrir sin bloquear la fila del pedido (una cancelación se cruza)', M2, "    select * into o from operations where id = new.operation_id for no key update;\n", "    select * into o from operations where id = new.operation_id;\n", true],
