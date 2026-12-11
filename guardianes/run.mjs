@@ -14353,7 +14353,7 @@ const guardianes = {
     const G = "devolverRepartido", C = "apps/web/lib/cobros.ts";
     const f = cuerpoFn(sinComent(C), "devolverOperacion");
     if (!f) return falla(G, C, 0, "falta devolverOperacion");
-    if (!/idem: `\$\{x\.idem\}-p\$\{p\.id\}`/.test(f) || !/if \(conLlave\.has\(`\$\{x\.idem\}-p\$\{p\.id\}`\) \|\| p\.resto <= 0\) continue;/.test(f)) falla(G, C, 0, "cada parte con su propia llave, y las partes hechas se saltan (no se devuelven dos veces)");
+    if (!/devolverPago\(\{[^}]*idem: `\$\{x\.idem\}-p\$\{p\.id\}`/.test(f) || !/if \(conLlave\.has\(`\$\{x\.idem\}-p\$\{p\.id\}`\) \|\| p\.resto <= 0\) continue;/.test(f)) falla(G, C, 0, "cada parte con su propia llave, y las partes hechas se saltan (no se devuelven dos veces)");
     if (!/if \(falta > libre\) return \{ ok: false/.test(f)) falla(G, C, 0, "el tope es lo que queda por devolver en esos cobros");
     for (const x of ["apps/web/app/admin/acciones-tx.ts", "apps/web/lib/ayuda-cita.ts"]) if (existsSync(x) && (/devolverPago\(/.test(sinComent(x)) || !/devolverOperacion\(/.test(sinComent(x)))) falla(G, x, 0, "devuelve repartiendo entre los cobros (devolverOperacion), no de uno solo");
   },
