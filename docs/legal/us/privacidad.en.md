@@ -7,7 +7,7 @@ What data To'Latino keeps, why, who it is shared with, how long it is kept and w
 ## What changed
 - First version: it comes from the data inventory and the map of what is exported and deleted.
 - Corrected: doubtful photos go downsized to Anthropic; Pexels, Cloudflare and what goes to Stripe are named.
-- Corrected (23 Nov): category covers no longer come from Pexels; they are To'Latino photos. Pexels no longer receives data.
+- Corrected (23 Nov): covers are To'Latino photos; Pexels no longer receives data. Added (11 Dec): DoorDash, backup deliveries.
 
 ## What we do not do
 - We do not track you across apps or websites. We do not use the phone's advertising ID.
@@ -61,6 +61,9 @@ The full list, item by item, is below in «The data we use and why».
     «You have a new notice in To'Latino»), tickets in Wallet (the event's name, place and date and the ticket's code, without your name or phone)
     and, on the web, your browser's notification service.
   - Cloudflare: [pending: the production site will sit behind Cloudflare, which everything you send and receive passes through; to be confirmed when it goes live.]
+  - DoorDash (DoorDash Drive, backup deliveries): if the business asks for DoorDash delivery, your first name, your phone and the delivery
+    address, only to deliver that order, with the order number, "N items" (without the dish names), the order value and the tip for the
+    driver. A short line says so at checkout. [pending: turned on with DoorDash deliveries.]
   - [pending: the production server provider, chosen before opening.]
 - **What is not sent to another company:** the «See translation» translator, the first photo review, maps, address lookup and analytics run on
   To'Latino's servers. Your photos are stored on To'Latino's servers.

@@ -1,6 +1,6 @@
 # Para el contador · For the accountant
 
-_Documento para el contador. Versión: 23 nov 2026; preguntas C-13 a C-16 sumadas el 3 dic 2026 (decisión AZ). Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
+_Documento para el contador. Versión: 23 nov 2026; preguntas C-13 a C-16 sumadas el 3 dic 2026 (decisión AZ). C-17 a C-20 sumadas el 11 dic 2026 (decisión BN). Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
 
 ## Qué es To'Latino
 
@@ -32,7 +32,8 @@ Bloquea abrir: «sí» = sin su respuesta no abrimos con esa parte encendida y a
 | Dinero de otros que pasa por To'Latino | 4 (C-08 – C-11) | 3 |
 | Libros y reportes | 1 (C-12) | 0 |
 | Repartidores independientes, Envíos y Mandao (decisión AZ) | 4 (C-13 – C-16) | 0 |
-| **Total** | **16** | **9** |
+| DoorDash Drive de respaldo (decisión BN) | 4 (C-17 – C-20) | 0 |
+| **Total** | **20** | **9** |
 
 ## Las preguntas
 
@@ -272,6 +273,64 @@ _Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Dinero del indepe
 
 _Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)»._
 
+### DoorDash Drive de respaldo (decisión BN)
+
+#### C-17 · Ingreso de To'Latino en las entregas de DoorDash
+
+**La pregunta.** To'Latino paga a DoorDash cada entrega (unos $7 a $10) y la cobra dentro del pedido: una parte al cliente (el cargo de entrega que fije el negocio) y el resto al negocio. ¿Se registra como ingreso el total de la entrega (bruto, con DoorDash como gasto) o solo el neto?
+
+**Qué hace hoy To'Latino.** Construido el 11 dic en el entorno de pruebas solo el conector, probado contra un simulador propio; no hay cuenta de DoorDash ni nada encendido. Si el negocio no tiene repartidor propio, el pedido lo lleva un repartidor de DoorDash (Dasher) que To'Latino pide por la API de DoorDash Drive y paga To'Latino.
+
+**Qué asumimos.** Que es ingreso bruto con DoorDash como gasto, porque To'Latino compra y revende la entrega.
+
+**Qué cambiaría según la respuesta.** Cómo registramos el ingreso y el recibo del negocio.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: plan docs/diseno/plan/doordash-drive.md §4.10 y §2.6; sin línea en LAUNCH todavía (destino 9dd)._
+
+#### C-18 · Impuesto de ventas de PA sobre el cargo de entrega y el cargo de servicio
+
+**La pregunta.** ¿Lleva impuesto de ventas de Pennsylvania el cargo de entrega que paga el cliente cuando la entrega la hace DoorDash? ¿Y el cargo de servicio al cliente (8 % del subtotal, mínimo $0.99, máximo $4.99, decisión BO)?
+
+**Qué hace hoy To'Latino.** Construido el 11 dic en el entorno de pruebas solo el conector, probado contra un simulador propio; no hay cuenta de DoorDash ni nada encendido. Si el negocio no tiene repartidor propio, el pedido lo lleva un repartidor de DoorDash (Dasher) que To'Latino pide por la API de DoorDash Drive y paga To'Latino. El impuesto del cargo de entrega de un repartidor propio ya se pregunta en C-15; el cargo de servicio se calcula en el servidor y todavía no está encendido.
+
+**Qué asumimos.** Que ninguno de los dos lleva impuesto cuando se cobra aparte y separado en el recibo.
+
+**Qué cambiaría según la respuesta.** Las reglas de impuesto y el recibo.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: plan docs/diseno/plan/doordash-drive.md §4.10 y §2.6; sin línea en LAUNCH todavía (destino 9dd)._
+
+#### C-19 · Formularios 1099 con DoorDash Drive
+
+**La pregunta.** Al repartidor de DoorDash lo reporta DoorDash. ¿Cambia algo en los 1099-K o 1099-NEC del negocio o de To'Latino por la parte de la entrega que el negocio cubre?
+
+**Qué hace hoy To'Latino.** Construido el 11 dic en el entorno de pruebas solo el conector, probado contra un simulador propio; no hay cuenta de DoorDash ni nada encendido. Si el negocio no tiene repartidor propio, el pedido lo lleva un repartidor de DoorDash (Dasher) que To'Latino pide por la API de DoorDash Drive y paga To'Latino.
+
+**Qué asumimos.** Que no hay nada nuevo que reportar.
+
+**Qué cambiaría según la respuesta.** Los reportes de fin de año.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: plan docs/diseno/plan/doordash-drive.md §4.10 y §2.6; sin línea en LAUNCH todavía (destino 9dd)._
+
+#### C-20 · La factura de DoorDash y su deducción
+
+**La pregunta.** DoorDash cobra cada entrega a la tarjeta de la cuenta (o con factura mensual si la habilita) y la factura queda final el primer día hábil del mes siguiente. ¿Qué necesita usted cada mes para deducirla y cuadrarla con los pedidos (por ejemplo, el informe de DoorDash por entrega con nuestro número de pedido)?
+
+**Qué hace hoy To'Latino.** Construido el 11 dic en el entorno de pruebas solo el conector, probado contra un simulador propio; no hay cuenta de DoorDash ni nada encendido. Si el negocio no tiene repartidor propio, el pedido lo lleva un repartidor de DoorDash (Dasher) que To'Latino pide por la API de DoorDash Drive y paga To'Latino.
+
+**Qué asumimos.** Que basta el informe mensual de DoorDash con nuestro número de pedido en cada entrega.
+
+**Qué cambiaría según la respuesta.** Qué reporte de conciliación se construye.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: plan docs/diseno/plan/doordash-drive.md §4.10 y §2.6; sin línea en LAUNCH todavía (destino 9dd)._
+
 ## Lo que ya decidió el fundador y no se pregunta
 
 Lo siguiente ya está decidido; no hace falta que lo cuestione, salvo que su respuesta a alguna pregunta lo contradiga (entonces dígalo).
@@ -281,6 +340,7 @@ Lo siguiente ya está decidido; no hace falta que lo cuestione, salvo que su res
 - **Decisión O.** Se construye lo propio y se paga solo lo que no se puede replicar; la lista de lo que se paga está en el plan y solo crece por decisión del fundador.
 - **Decisión G.** El Patio queda fuera; cuando se haga, los premios serán solo en monedas (sin valor en dinero).
 - **Decisión AZ.** Antes de abrir entran el repartidor independiente de To'Latino (le paga To'Latino; la propina es 100 % suya), los Envíos de los negocios y Mandao (de persona a persona, paga quien lo pide); lo que se pregunta en C-13 a C-16 es cómo se reporta, no si se hace.
+- **Decisión BN (11 dic).** Si el negocio no tiene repartidor propio, el pedido lo lleva DoorDash Drive (To'Latino paga cada entrega a DoorDash); el repartidor independiente y Mandao pasan a una segunda etapa. Lo que se pregunta en C-17 a C-20 es cómo se reporta, no si se hace.
 - **Otras decisiones (sin letra: están en el plan y en la lista de pendientes).** Los pagos con tarjeta se hacen con Stripe (cuenta de la plataforma y cuentas conectadas de cada negocio); Pro cuesta $14.99 al mes; la comisión de cada operación es un valor de Configuración que el fundador puede cambiar.
 
 ## De qué línea sale cada pregunta
@@ -305,6 +365,10 @@ Para nosotros: cuando lleguen las respuestas, cada línea de la lista de pendien
 | C-14 · Umbrales del año fiscal 2026 y propinas | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
 | C-15 · Ingreso de To'Latino en Envíos, Mandao y entregas de independientes; impuesto de ventas de la entrega | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
 | C-16 · Retención de respaldo si falta el número fiscal | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
+| C-17 · Ingreso de To'Latino en las entregas de DoorDash | (sin línea: pregunta nueva; plan doordash-drive.md §4.10) |
+| C-18 · Impuesto de ventas de PA sobre el cargo de entrega y el cargo de servicio | (sin línea: pregunta nueva; plan doordash-drive.md §4.10) |
+| C-19 · Formularios 1099 con DoorDash Drive | (sin línea: pregunta nueva; plan doordash-drive.md §4.10) |
+| C-20 · La factura de DoorDash y su deducción | (sin línea: pregunta nueva; plan doordash-drive.md §4.10) |
 
 
 ## English
@@ -339,7 +403,8 @@ Blocks opening: "yes" = without your answer we do not open with that part turned
 | Other people's money that passes through To'Latino | 4 (C-08 – C-11) | 3 |
 | Books and reports | 1 (C-12) | 0 |
 | Independent drivers, Shipments and Mandao (decision AZ) | 4 (C-13 – C-16) | 0 |
-| **Total** | **16** | **9** |
+| DoorDash Drive backup (decision BN) | 4 (C-17 – C-20) | 0 |
+| **Total** | **20** | **9** |
 
 ### The questions
 
@@ -579,6 +644,64 @@ _For us: LAUNCH «Abogado y contador del bloque 9w»; «Dinero del independiente
 
 _For us: LAUNCH «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)»._
 
+#### DoorDash Drive backup (decision BN)
+
+##### C-17 · To'Latino's revenue on DoorDash deliveries
+
+**The question.** To'Latino pays DoorDash for each delivery (about $7 to $10) and collects it within the order: part from the customer (the delivery charge the business sets) and the rest from the business. Is the full delivery amount recorded as revenue (gross, with DoorDash as an expense) or only the net?
+
+**What To'Latino does today.** Only the connector was built on Dec 11 in the test environment, tested against our own simulator; there is no DoorDash account and nothing is turned on. If the business has no driver of its own, the order is carried by a DoorDash driver (Dasher) that To'Latino requests through the DoorDash Drive API and To'Latino pays for.
+
+**What we assume.** That it is gross revenue with DoorDash as an expense, because To'Latino buys and resells the delivery.
+
+**What would change depending on the answer.** How we record revenue and the business's receipt.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: plan docs/diseno/plan/doordash-drive.md §4.10 and §2.6; no LAUNCH line yet (destination 9dd)._
+
+##### C-18 · PA sales tax on the delivery charge and the service charge
+
+**The question.** Does Pennsylvania sales tax apply to the delivery charge the customer pays when DoorDash makes the delivery? And to the customer service charge (8% of the subtotal, minimum $0.99, maximum $4.99, decision BO)?
+
+**What To'Latino does today.** Only the connector was built on Dec 11 in the test environment, tested against our own simulator; there is no DoorDash account and nothing is turned on. If the business has no driver of its own, the order is carried by a DoorDash driver (Dasher) that To'Latino requests through the DoorDash Drive API and To'Latino pays for. The tax on the delivery charge of a business's own driver is already asked in C-15; the service charge is computed on the server and is not turned on yet.
+
+**What we assume.** That neither carries tax when charged separately and shown separately on the receipt.
+
+**What would change depending on the answer.** The tax rules and the receipt.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: plan docs/diseno/plan/doordash-drive.md §4.10 and §2.6; no LAUNCH line yet (destination 9dd)._
+
+##### C-19 · 1099 forms with DoorDash Drive
+
+**The question.** DoorDash reports its driver. Does anything change in the business's or To'Latino's 1099-K or 1099-NEC because of the part of the delivery the business covers?
+
+**What To'Latino does today.** Only the connector was built on Dec 11 in the test environment, tested against our own simulator; there is no DoorDash account and nothing is turned on. If the business has no driver of its own, the order is carried by a DoorDash driver (Dasher) that To'Latino requests through the DoorDash Drive API and To'Latino pays for.
+
+**What we assume.** That there is nothing new to report.
+
+**What would change depending on the answer.** The year-end reports.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: plan docs/diseno/plan/doordash-drive.md §4.10 and §2.6; no LAUNCH line yet (destination 9dd)._
+
+##### C-20 · The DoorDash invoice and its deduction
+
+**The question.** DoorDash charges each delivery to the account's card (or by monthly invoice if it enables one) and the invoice becomes final on the first business day of the following month. What do you need each month to deduct it and reconcile it with the orders (for example, DoorDash's per-delivery report with our order number)?
+
+**What To'Latino does today.** Only the connector was built on Dec 11 in the test environment, tested against our own simulator; there is no DoorDash account and nothing is turned on. If the business has no driver of its own, the order is carried by a DoorDash driver (Dasher) that To'Latino requests through the DoorDash Drive API and To'Latino pays for.
+
+**What we assume.** That DoorDash's monthly report with our order number on each delivery is enough.
+
+**What would change depending on the answer.** Which reconciliation report is built.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: plan docs/diseno/plan/doordash-drive.md §4.10 and §2.6; no LAUNCH line yet (destination 9dd)._
+
 ### What the founder has already decided and is not asked
 
 The following is already decided; you need not question it, unless your answer to a question contradicts it (then please say so).
@@ -588,6 +711,7 @@ The following is already decided; you need not question it, unless your answer t
 - **Decision O.** We build our own and pay only for what cannot be replicated; the list of paid services is in the plan and only grows by the founder's decision.
 - **Decision G.** El Patio is outside; when built, prizes will be coins only (no cash value).
 - **Decision AZ.** Before opening, To'Latino's independent delivery driver (paid by To'Latino; the tip is 100% theirs), businesses' Shipments and Mandao (person to person, paid by the requester) are added; C-13 to C-16 ask how to report it, not whether to do it.
+- **Decision BN (Dec 11).** If the business has no driver of its own, the order is carried by DoorDash Drive (To'Latino pays DoorDash for each delivery); the independent driver and Mandao move to a second stage. C-17 to C-20 ask how to report it, not whether to do it.
 - **Other decisions (no letter: they are in the plan and the checklist).** Card payments are made with Stripe (the platform account and each business's connected account); Pro costs $14.99 per month; each operation's commission is a Settings value the founder can change.
 
 ### Which line each question comes from
@@ -612,3 +736,7 @@ For us: when the answers arrive, each line of our pending list (LAUNCH) is close
 | C-14 · Thresholds for tax year 2026 and tips | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
 | C-15 · To'Latino's revenue on Shipments, Mandao and independent deliveries; sales tax on delivery | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
 | C-16 · Backup withholding when the tax number is missing | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
+| C-17 · To'Latino's revenue on DoorDash deliveries | (no line: new question; plan doordash-drive.md §4.10) |
+| C-18 · PA sales tax on the delivery charge and the service charge | (no line: new question; plan doordash-drive.md §4.10) |
+| C-19 · 1099 forms with DoorDash Drive | (no line: new question; plan doordash-drive.md §4.10) |
+| C-20 · The DoorDash invoice and its deduction | (no line: new question; plan doordash-drive.md §4.10) |

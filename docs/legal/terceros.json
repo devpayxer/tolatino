@@ -111,6 +111,14 @@
       "senales": ["cloudflare\\.com"],
       "recibe": { "es": ["En producción, todo lo que la persona envía y recibe del sitio pasa por Cloudflare (DNS, CDN, protección). Todavía no encendido."], "en": ["In production, everything the person sends to and receives from the site passes through Cloudflare (DNS, CDN, protection). Not turned on yet."] },
       "privacidad": { "es": ["Cloudflare"], "en": ["Cloudflare"] }
+    },
+    {
+      "id": "doordash",
+      "nombre": "DoorDash Drive",
+      "hosts": ["doordash.com"],
+      "senales": ["openapi\\.doordash\\.com", "drive-proveedor"],
+      "recibe": { "es": ["Si el negocio pide entrega por DoorDash (respaldo de su repartidor): el nombre de pila del cliente, su teléfono y la dirección de entrega, solo para llevar ese pedido; además el número del pedido, la dirección del local, «N artículos» (sin nombres de platos), el valor del pedido y la propina para el repartidor. Todavía no encendido."], "en": ["If the business asks for DoorDash delivery (backup for its own driver): the customer's first name, phone and delivery address, only to deliver that order; also the order number, the store address, \"N items\" (no dish names), the order value and the tip for the driver. Not turned on yet."] },
+      "privacidad": { "es": ["DoorDash"], "en": ["DoorDash"] }
     }
   ],
   "sinDatos": [

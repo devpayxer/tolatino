@@ -1,6 +1,6 @@
 # Para el abogado · For the lawyer
 
-_Documento para el abogado de Pennsylvania. Versión: 23 nov 2026; preguntas A-52 a A-60 sumadas el 3 dic 2026 (decisión AZ), A-61 el 4 dic 2026 y A-62 y A-63 el 5 dic 2026. Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
+_Documento para el abogado de Pennsylvania. Versión: 23 nov 2026; preguntas A-52 a A-60 sumadas el 3 dic 2026 (decisión AZ), A-61 el 4 dic 2026 y A-62 y A-63 el 5 dic 2026. A-64 a A-69 sumadas el 11 dic 2026 (decisión BN). Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
 
 ## Qué es To'Latino
 
@@ -39,7 +39,8 @@ Bloquea abrir: «sí» = sin su respuesta no abrimos con esa parte encendida y a
 | Inteligencia artificial | 3 (A-45 – A-47) | 1 |
 | Licencias de software y propiedad intelectual | 4 (A-48 – A-51) | 2 |
 | Repartidores independientes, Envíos y Mandao (decisión AZ) | 12 (A-52 – A-63) | 0 |
-| **Total** | **63** | **34** |
+| DoorDash Drive de respaldo (decisión BN) | 6 (A-64 – A-69) | 0 |
+| **Total** | **69** | **34** |
 
 ## Las preguntas
 
@@ -951,6 +952,92 @@ _Para nosotros: pregunta nueva de este documento, sin línea en LAUNCH todavía.
 
 _Para nosotros: pregunta nueva de este documento, sin línea en LAUNCH todavía._
 
+### DoorDash Drive de respaldo (decisión BN)
+
+#### A-64 · DoorDash Drive: el contrato y la reventa de la entrega al negocio
+
+**La pregunta.** To'Latino firmaría (como Tolatino LLC) los términos de DoorDash Drive y compraría cada entrega a DoorDash para «revenderla» al negocio dentro del pedido. ¿Qué deben decir nuestros términos con el negocio (aviso de que la entrega la hace un tercero, responsabilidad por daño o pérdida)? Los términos de Drive piden además: que cada negocio acepte los Merchant Terms of Service de DoorDash; un derecho de preferencia (solo ofrecer una entrega a otro proveedor si la API dice que DoorDash no puede); seguros a nombre de To'Latino (responsabilidad general $1M, umbrella $2M, Tech E&O/Cyber $3M, con DoorDash como asegurado adicional); plazo de 6 meses con renovación automática. ¿Podemos aceptarlos así? ¿Qué cambia por el derecho de preferencia el día que vuelva nuestro repartidor independiente (que iría antes que DoorDash)?
+
+**Qué hace hoy To'Latino.** Construido el 11 dic en el entorno de pruebas solo el conector, probado contra un simulador propio; no hay cuenta de DoorDash ni nada encendido. Si el negocio no tiene repartidor propio, el pedido lo lleva un repartidor de DoorDash (Dasher) que To'Latino pide por la API de DoorDash Drive y paga To'Latino. El contrato todavía no se firmó; los términos se leyeron en developer.doordash.com/terms/v2/2/.
+
+**Qué asumimos.** Que el negocio acepta en su panel un anexo nuestro que dice que la entrega de respaldo la hace DoorDash, y que los seguros se contratan antes de la cuenta de producción.
+
+**Qué cambiaría según la respuesta.** El anexo del negocio, los seguros que hay que contratar antes de encender y el orden de los repartidores en la segunda etapa.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: plan docs/diseno/plan/doordash-drive.md §4.10 y §2.6; sin línea en LAUNCH todavía (destino 9dd)._
+
+#### A-65 · Datos del cliente a DoorDash y mensajes de texto (TCPA)
+
+**La pregunta.** Para cada entrega mandamos a DoorDash el nombre de pila del cliente, su teléfono y la dirección de entrega (nada más del cliente: ni platos ni historial). Los términos de Drive piden que el negocio y el cliente consientan, antes de pedir, las notificaciones de DoorDash y del repartidor. ¿Basta una línea corta en la pantalla de pagar? ¿Qué debe decir la Privacidad? ¿Puede DoorDash mandarle mensajes de texto al cliente (hoy los dejamos apagados y avisamos nosotros) y qué consentimiento hace falta si se encienden?
+
+**Qué hace hoy To'Latino.** Construido el 11 dic en el entorno de pruebas solo el conector, probado contra un simulador propio; no hay cuenta de DoorDash ni nada encendido. Si el negocio no tiene repartidor propio, el pedido lo lleva un repartidor de DoorDash (Dasher) que To'Latino pide por la API de DoorDash Drive y paga To'Latino. El borrador de Privacidad ya nombra a DoorDash con lo que recibe; los mensajes de DoorDash al cliente van apagados.
+
+**Qué asumimos.** Que una línea en la pantalla de pagar y la viñeta de Privacidad bastan, y que con los mensajes de DoorDash apagados no hace falta otro consentimiento.
+
+**Qué cambiaría según la respuesta.** El texto de la pantalla de pagar, la Privacidad y si se encienden los mensajes de DoorDash.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: plan docs/diseno/plan/doordash-drive.md §4.10 y §2.6; sin línea en LAUNCH todavía (destino 9dd)._
+
+#### A-66 · Alcohol (PLCB) y lo prohibido en DoorDash Drive
+
+**La pregunta.** ¿Puede un negocio con licencia de licor mandar alcohol por DoorDash Drive en Pennsylvania? ¿Qué verificación de edad hace falta y quién la hace? ¿Qué más no se puede mandar (la lista de DoorDash no la pudimos leer)?
+
+**Qué hace hoy To'Latino.** Construido el 11 dic en el entorno de pruebas solo el conector, probado contra un simulador propio; no hay cuenta de DoorDash ni nada encendido. Si el negocio no tiene repartidor propio, el pedido lo lleva un repartidor de DoorDash (Dasher) que To'Latino pide por la API de DoorDash Drive y paga To'Latino. El plan es no mandar por DoorDash pedidos con alcohol mientras usted no lo confirme.
+
+**Qué asumimos.** Que, hasta su respuesta, un pedido con alcohol no se manda por DoorDash.
+
+**Qué cambiaría según la respuesta.** Si un pedido con alcohol puede ir por DoorDash y con qué verificación.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: plan docs/diseno/plan/doordash-drive.md §4.10 y §2.6; sin línea en LAUNCH todavía (destino 9dd)._
+
+#### A-67 · Quién responde ante el cliente si el repartidor de DoorDash falla
+
+**La pregunta.** Si el repartidor de DoorDash no llega, entrega mal o daña el pedido, ¿quién responde ante el cliente: el negocio, To'Latino o DoorDash? DoorDash reembolsa a To'Latino según su tabla de reembolsos y no deja cancelar una entrega cuando ya tiene repartidor asignado. ¿Qué debe decir el cliente en nuestros términos y en la ayuda?
+
+**Qué hace hoy To'Latino.** Construido el 11 dic en el entorno de pruebas solo el conector, probado contra un simulador propio; no hay cuenta de DoorDash ni nada encendido. Si el negocio no tiene repartidor propio, el pedido lo lleva un repartidor de DoorDash (Dasher) que To'Latino pide por la API de DoorDash Drive y paga To'Latino. El plan es que el cliente reclame en To'Latino como en cualquier pedido, To'Latino le devuelva lo que toque y luego se lo reclame a DoorDash.
+
+**Qué asumimos.** Que el cliente siempre trata con To'Latino y el negocio, nunca directamente con DoorDash.
+
+**Qué cambiaría según la respuesta.** Los términos del cliente y del negocio, la ayuda de reclamos y quién absorbe una pérdida que DoorDash no reembolsa.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: plan docs/diseno/plan/doordash-drive.md §4.10 y §2.6; sin línea en LAUNCH todavía (destino 9dd)._
+
+#### A-68 · La propina al repartidor de DoorDash se pide al pagar
+
+**La pregunta.** DoorDash baja $2.75 cada entrega si el cliente puede dejar propina al pagar y el 100 % pasa a DoorDash, que se la da al repartidor. Para eso la propina se pide antes de pagar (no después de entregar) y no se puede subir después. Dejar de ofrecerla exige avisar a DoorDash con 30 días. ¿Qué hay que decirle al cliente (a quién va, que es entera del repartidor, que no se cambia después)? ¿Cambia algo frente a la propina que hoy se da después a nuestro repartidor?
+
+**Qué hace hoy To'Latino.** Construido el 11 dic en el entorno de pruebas solo el conector, probado contra un simulador propio; no hay cuenta de DoorDash ni nada encendido. Si el negocio no tiene repartidor propio, el pedido lo lleva un repartidor de DoorDash (Dasher) que To'Latino pide por la API de DoorDash Drive y paga To'Latino. La propina se manda a DoorDash en su campo «tip», entera.
+
+**Qué asumimos.** Que basta decir al pagar «La propina es 100 % para el repartidor de DoorDash» y que no hace falta permitir cambiarla después.
+
+**Qué cambiaría según la respuesta.** El texto de la pantalla de pagar y la ayuda de propinas.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: plan docs/diseno/plan/doordash-drive.md §4.10 y §2.6; sin línea en LAUNCH todavía (destino 9dd)._
+
+#### A-69 · DoorDash Drive y la figura de transmisor de dinero
+
+**La pregunta.** Con DoorDash, To'Latino cobra al cliente el cargo de entrega y la propina dentro del pedido, paga a DoorDash, y si una entrega falla devuelve al cliente o le descuenta al negocio lo que toque (reversos con Stripe). ¿Sigue To'Latino fuera de la figura de transmisor de dinero (money transmitter)?
+
+**Qué hace hoy To'Latino.** Construido el 11 dic en el entorno de pruebas solo el conector, probado contra un simulador propio; no hay cuenta de DoorDash ni nada encendido. Si el negocio no tiene repartidor propio, el pedido lo lleva un repartidor de DoorDash (Dasher) que To'Latino pide por la API de DoorDash Drive y paga To'Latino. Los cobros siguen siendo de la cuenta conectada de cada negocio en Stripe; To'Latino cobra su parte y paga a DoorDash desde su propia cuenta.
+
+**Qué asumimos.** Que, como en A-59, cobrar por un servicio que To'Latino compra y revende no lo vuelve transmisor de dinero.
+
+**Qué cambiaría según la respuesta.** Cómo se cobra el cargo de entrega y la propina, y a qué cuenta van.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: plan docs/diseno/plan/doordash-drive.md §4.10 y §2.6; sin línea en LAUNCH todavía (destino 9dd)._
+
 ## Lo que ya decidió el fundador y no se pregunta
 
 Lo siguiente ya está decidido; no hace falta que lo cuestione, salvo que su respuesta a alguna pregunta lo contradiga (entonces dígalo).
@@ -965,6 +1052,7 @@ Lo siguiente ya está decidido; no hace falta que lo cuestione, salvo que su res
 - **Decisión O.** Se construye lo propio y se paga solo lo que no se puede replicar (por eso el traductor y la revisión de fotos corren en servidores propios y la analítica es propia).
 - **Decisión AJ.** Las fotos públicas se revisan solas, en cuatro capas; al fundador solo llegan las apelaciones. Las fotos privadas (mensajes, ayuda, entrega, reclamo) nunca salen de casa. Lo que se pregunta en A-11 es si es legal, no si se hace.
 - **Decisión AZ.** Antes de abrir entran el repartidor independiente de To'Latino (además del repartidor de cada negocio), los Envíos de los negocios, Mandao (de persona a persona) y la llamada con número oculto; lo que se pregunta en A-52 a A-63 es cómo se hace legalmente, no si se hace. No se usa una flota externa (Uber Direct).
+- **Decisión BN (11 dic).** Se abre con el repartidor de cada negocio y DoorDash Drive de respaldo cuando el negocio no tiene repartidor propio; el repartidor independiente de To'Latino y Mandao pasan a una segunda etapa (lo construido queda apagado). Lo que se pregunta en A-64 a A-69 es cómo se hace legalmente, no si se hace.
 - **Decisión C2.** Los servidores de producción estarán en EE. UU. con el proveedor más barato el día que se encienda; el entorno de pruebas (solo datos de ejemplo) está en Alemania.
 - **Otras decisiones (sin letra: están en el plan y en la lista de pendientes).** Hogar: el fundador decidió no mostrar la ley HIC; el servidor topa el depósito (ver A-15). Iglesias: diezmo y donativo en línea no se construyen. Eventos: no hay venta en la puerta ni promotores que vendan cortesías. Salud y Profesionales: nada se cobra en la app.
 
@@ -1037,6 +1125,12 @@ Para nosotros: cuando lleguen las respuestas, cada línea de la lista de pendien
 | A-61 · Copias de la licencia, el seguro y el registro del repartidor | «Abogado y contador del bloque 9w»; «Papeles del independiente (§0 #5)» |
 | A-62 · Datos de la otra persona de un envío cuando quien pidió borra su cuenta | (sin línea: pregunta nueva) |
 | A-63 · Mandao de una cuenta con borrado pendiente | (sin línea: pregunta nueva) |
+| A-64 · DoorDash Drive: el contrato y la reventa de la entrega al negocio | (sin línea: pregunta nueva; plan doordash-drive.md §4.10) |
+| A-65 · Datos del cliente a DoorDash y mensajes de texto (TCPA) | (sin línea: pregunta nueva; plan doordash-drive.md §4.10) |
+| A-66 · Alcohol (PLCB) y lo prohibido en DoorDash Drive | (sin línea: pregunta nueva; plan doordash-drive.md §4.10) |
+| A-67 · Quién responde ante el cliente si el repartidor de DoorDash falla | (sin línea: pregunta nueva; plan doordash-drive.md §4.10) |
+| A-68 · La propina al repartidor de DoorDash se pide al pagar | (sin línea: pregunta nueva; plan doordash-drive.md §4.10) |
+| A-69 · DoorDash Drive y la figura de transmisor de dinero | (sin línea: pregunta nueva; plan doordash-drive.md §4.10) |
 
 
 ## English
@@ -1078,7 +1172,8 @@ Blocks opening: "yes" = without your answer we do not open with that part turned
 | Artificial intelligence | 3 (A-45 – A-47) | 1 |
 | Software licenses and intellectual property | 4 (A-48 – A-51) | 2 |
 | Independent drivers, Shipments and Mandao (decision AZ) | 12 (A-52 – A-63) | 0 |
-| **Total** | **63** | **34** |
+| DoorDash Drive backup (decision BN) | 6 (A-64 – A-69) | 0 |
+| **Total** | **69** | **34** |
 
 ### The questions
 
@@ -1990,6 +2085,92 @@ _For us: new question in this document, no LAUNCH line yet._
 
 _For us: new question in this document, no LAUNCH line yet._
 
+#### DoorDash Drive backup (decision BN)
+
+##### A-64 · DoorDash Drive: the contract and reselling the delivery to the business
+
+**The question.** To'Latino would sign (as Tolatino LLC) the DoorDash Drive terms and buy each delivery from DoorDash to "resell" it to the business within the order. What must our terms with the business say (notice that a third party makes the delivery, liability for damage or loss)? The Drive terms also require: that each business accept DoorDash's Merchant Terms of Service; a right of first refusal (only offer a delivery to another provider if the API says DoorDash cannot); insurance in To'Latino's name (general liability $1M, umbrella $2M, Tech E&O/Cyber $3M, with DoorDash as additional insured); a 6-month term with automatic renewal. Can we accept them as written? What does the right of first refusal change the day our independent driver returns (who would go before DoorDash)?
+
+**What To'Latino does today.** Only the connector was built on Dec 11 in the test environment, tested against our own simulator; there is no DoorDash account and nothing is turned on. If the business has no driver of its own, the order is carried by a DoorDash driver (Dasher) that To'Latino requests through the DoorDash Drive API and To'Latino pays for. The contract is not signed yet; the terms were read at developer.doordash.com/terms/v2/2/.
+
+**What we assume.** That the business accepts an addendum of ours in its panel saying the backup delivery is made by DoorDash, and that the insurance is bought before the production account.
+
+**What would change depending on the answer.** The business addendum, the insurance to buy before turning it on, and the order of drivers in the second stage.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: plan docs/diseno/plan/doordash-drive.md §4.10 and §2.6; no LAUNCH line yet (destination 9dd)._
+
+##### A-65 · Customer data to DoorDash and text messages (TCPA)
+
+**The question.** For each delivery we send DoorDash the customer's first name, phone and delivery address (nothing else about the customer: no dishes, no history). The Drive terms require the business and the customer to consent, before ordering, to notifications from DoorDash and the driver. Is a short line on the checkout screen enough? What must Privacy say? May DoorDash text the customer (today we leave it off and notify them ourselves), and what consent is needed if it is turned on?
+
+**What To'Latino does today.** Only the connector was built on Dec 11 in the test environment, tested against our own simulator; there is no DoorDash account and nothing is turned on. If the business has no driver of its own, the order is carried by a DoorDash driver (Dasher) that To'Latino requests through the DoorDash Drive API and To'Latino pays for. The Privacy draft already names DoorDash and what it receives; DoorDash's messages to the customer are off.
+
+**What we assume.** That a line on the checkout screen and the Privacy bullet are enough, and that with DoorDash's messages off no other consent is needed.
+
+**What would change depending on the answer.** The checkout text, Privacy, and whether DoorDash's messages are turned on.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: plan docs/diseno/plan/doordash-drive.md §4.10 and §2.6; no LAUNCH line yet (destination 9dd)._
+
+##### A-66 · Alcohol (PLCB) and what is prohibited on DoorDash Drive
+
+**The question.** May a business with a liquor license send alcohol through DoorDash Drive in Pennsylvania? What age check is needed and who does it? What else cannot be sent (we could not read DoorDash's list)?
+
+**What To'Latino does today.** Only the connector was built on Dec 11 in the test environment, tested against our own simulator; there is no DoorDash account and nothing is turned on. If the business has no driver of its own, the order is carried by a DoorDash driver (Dasher) that To'Latino requests through the DoorDash Drive API and To'Latino pays for. The plan is not to send orders with alcohol through DoorDash until you confirm.
+
+**What we assume.** That, until your answer, an order with alcohol is not sent through DoorDash.
+
+**What would change depending on the answer.** Whether an order with alcohol may go through DoorDash and with what check.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: plan docs/diseno/plan/doordash-drive.md §4.10 and §2.6; no LAUNCH line yet (destination 9dd)._
+
+##### A-67 · Who answers to the customer if the DoorDash driver fails
+
+**The question.** If the DoorDash driver does not arrive, delivers wrong or damages the order, who answers to the customer: the business, To'Latino or DoorDash? DoorDash refunds To'Latino according to its refund table and does not allow cancelling a delivery once a driver is assigned. What must our terms and help say to the customer?
+
+**What To'Latino does today.** Only the connector was built on Dec 11 in the test environment, tested against our own simulator; there is no DoorDash account and nothing is turned on. If the business has no driver of its own, the order is carried by a DoorDash driver (Dasher) that To'Latino requests through the DoorDash Drive API and To'Latino pays for. The plan is that the customer complains in To'Latino as with any order, To'Latino refunds what is due and then claims it from DoorDash.
+
+**What we assume.** That the customer always deals with To'Latino and the business, never directly with DoorDash.
+
+**What would change depending on the answer.** The customer and business terms, the claims help, and who absorbs a loss DoorDash does not refund.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: plan docs/diseno/plan/doordash-drive.md §4.10 and §2.6; no LAUNCH line yet (destination 9dd)._
+
+##### A-68 · The tip for the DoorDash driver is asked at checkout
+
+**The question.** DoorDash lowers each delivery by $2.75 if the customer can tip at checkout and 100% goes to DoorDash, which gives it to the driver. For that the tip is asked before paying (not after delivery) and cannot be raised later. Stopping offering it requires 30 days' notice to DoorDash. What must the customer be told (who it goes to, that it is entirely the driver's, that it cannot be changed later)? Does anything change compared with the tip given afterwards to our own driver today?
+
+**What To'Latino does today.** Only the connector was built on Dec 11 in the test environment, tested against our own simulator; there is no DoorDash account and nothing is turned on. If the business has no driver of its own, the order is carried by a DoorDash driver (Dasher) that To'Latino requests through the DoorDash Drive API and To'Latino pays for. The tip is sent to DoorDash in its "tip" field, in full.
+
+**What we assume.** That saying at checkout "The tip is 100% for the DoorDash driver" is enough, and that changing it later need not be allowed.
+
+**What would change depending on the answer.** The checkout text and the tips help.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: plan docs/diseno/plan/doordash-drive.md §4.10 and §2.6; no LAUNCH line yet (destination 9dd)._
+
+##### A-69 · DoorDash Drive and the money-transmitter role
+
+**The question.** With DoorDash, To'Latino charges the customer the delivery charge and the tip within the order, pays DoorDash, and if a delivery fails refunds the customer or deducts from the business what is due (reversals through Stripe). Does To'Latino stay outside the money-transmitter role?
+
+**What To'Latino does today.** Only the connector was built on Dec 11 in the test environment, tested against our own simulator; there is no DoorDash account and nothing is turned on. If the business has no driver of its own, the order is carried by a DoorDash driver (Dasher) that To'Latino requests through the DoorDash Drive API and To'Latino pays for. Charges still go to each business's connected Stripe account; To'Latino collects its part and pays DoorDash from its own account.
+
+**What we assume.** That, as in A-59, charging for a service To'Latino buys and resells does not make it a money transmitter.
+
+**What would change depending on the answer.** How the delivery charge and the tip are collected, and which account they go to.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: plan docs/diseno/plan/doordash-drive.md §4.10 and §2.6; no LAUNCH line yet (destination 9dd)._
+
 ### What the founder has already decided and is not asked
 
 The following is already decided; you need not question it, unless your answer to a question contradicts it (then please say so).
@@ -2004,6 +2185,7 @@ The following is already decided; you need not question it, unless your answer t
 - **Decision O.** We build our own and pay only for what cannot be replicated (hence the translator and photo review run on our own servers and analytics are our own).
 - **Decision AJ.** Public photos are reviewed automatically in four layers; only appeals reach the founder. Private photos (messages, help, delivery, claims) never leave our servers. What A-11 asks is whether it is lawful, not whether to do it.
 - **Decision AZ.** Before opening, To'Latino's independent delivery driver (in addition to each business's own driver), businesses' Shipments, Mandao (person to person) and masked calling are added; A-52 to A-63 ask how to do it lawfully, not whether to do it. No external fleet (Uber Direct) is used.
+- **Decision BN (Dec 11).** The platform opens with each business's own driver and DoorDash Drive as backup when the business has no driver of its own; To'Latino's independent driver and Mandao move to a second stage (what was built stays switched off). A-64 to A-69 ask how to do it lawfully, not whether to do it.
 - **Decision C2.** Production servers will be in the U.S. with the cheapest provider on the day they are turned on; the test environment (sample data only) is in Germany.
 - **Other decisions (no letter: they are in the plan and the checklist).** Home: the founder decided not to display the HIC law; the server caps the deposit (see A-15). Churches: online tithes and donations are not built. Events: no door sales and no promoters selling comps. Health and Professionals: nothing is charged in the app.
 
@@ -2076,3 +2258,9 @@ For us: when the answers arrive, each line of our pending list (LAUNCH) is close
 | A-61 · Copies of the driver's license, insurance and registration | «Abogado y contador del bloque 9w»; «Papeles del independiente (§0 #5)» |
 | A-62 · Data of the other person in a shipment when the requester deletes their account | (no line: new question) |
 | A-63 · Mandao from an account with a pending deletion | (no line: new question) |
+| A-64 · DoorDash Drive: the contract and reselling the delivery to the business | (no line: new question; plan doordash-drive.md §4.10) |
+| A-65 · Customer data to DoorDash and text messages (TCPA) | (no line: new question; plan doordash-drive.md §4.10) |
+| A-66 · Alcohol (PLCB) and what is prohibited on DoorDash Drive | (no line: new question; plan doordash-drive.md §4.10) |
+| A-67 · Who answers to the customer if the DoorDash driver fails | (no line: new question; plan doordash-drive.md §4.10) |
+| A-68 · The tip for the DoorDash driver is asked at checkout | (no line: new question; plan doordash-drive.md §4.10) |
+| A-69 · DoorDash Drive and the money-transmitter role | (no line: new question; plan doordash-drive.md §4.10) |

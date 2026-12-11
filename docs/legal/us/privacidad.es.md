@@ -7,7 +7,7 @@ Qué datos guarda To'Latino, para qué, con quién se comparten, cuánto tiempo 
 ## Lo que cambió
 - Primera versión: sale del inventario de datos y del mapa de lo que se exporta y se borra.
 - Corregido: las fotos dudosas se mandan reducidas a Anthropic; se nombran Pexels, Cloudflare y lo que va a Stripe.
-- Corregido (23 nov): las portadas de las categorías ya no vienen de Pexels; son fotos de To'Latino. Pexels ya no recibe datos.
+- Corregido (23 nov): las portadas son fotos de To'Latino; Pexels ya no recibe datos. Añadido (11 dic): DoorDash, entregas de respaldo.
 
 ## Lo que no hacemos
 - No te rastreamos entre apps ni sitios. No usamos el identificador de publicidad del teléfono.
@@ -61,6 +61,9 @@ La lista completa, dato por dato, está abajo en «Los datos que usamos y para q
     nuevo en To'Latino»), los boletos en Wallet (el nombre, el lugar y la fecha del evento y el código del boleto, sin tu nombre ni tu teléfono) y,
     en la web, el servicio de avisos de tu navegador.
   - Cloudflare: [pendiente: el sitio de producción irá detrás de Cloudflare, por donde pasa lo que envías y recibes; se confirma al encenderlo.]
+  - DoorDash (DoorDash Drive, entregas de respaldo): si el negocio pide entrega por DoorDash, tu nombre de pila, tu teléfono y la dirección de
+    entrega, solo para llevar ese pedido, con el número del pedido, «N artículos» (sin los nombres de los platos), el valor del pedido y la
+    propina para el repartidor. Al pagar se muestra una línea corta con esto. [pendiente: se enciende con las entregas de DoorDash.]
   - [pendiente: el proveedor de los servidores de producción, que se elige antes de abrir.]
 - **Lo que no se manda a otra empresa:** el traductor de «Ver traducción», la primera revisión de las fotos, los mapas, la ubicación de las
   direcciones y la analítica corren en servidores de To'Latino. Tus fotos se guardan en servidores de To'Latino.
