@@ -15,6 +15,7 @@ import { responderTerminos } from "@/lib/repartidor-terminos";
 import type { Movimiento } from "@/lib/repartidor-dinero";
 import { anotarFueraDeZona, enPalabrasTramo, escribirTramo, esPorDistancia, nadieEnOrigen, negarseARecoger } from "@/lib/repartidor-tramo";
 import { pedirLlamada, pedirLlamadaPedido } from "@/lib/llamada";
+import { ETAPA1_MSG, segundaEtapaAbierta } from "@/lib/reparto-etapa";
 import { dentroDelTope } from "@/lib/topes";
 
 /* App To'Latino Repartidor: cada acción la hace el repartidor con su cuenta, sobre lo que el negocio le asignó. */
@@ -23,6 +24,9 @@ type Bi = { es: string; en: string };
 type R = { ok: true; negocio?: string; ruta?: RutaToken | null; tramo?: string } | { ok: false; msg: Bi; sinSesion?: true; reintentar?: true };
 const NO: R = { ok: false, sinSesion: true, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
 async function quien() { if (!(await mismoOrigen())) return null; return yo(); }
+/* 9dd-5 · Lo de la segunda etapa (el alta del independiente, «Cobrar ahora» y la llamada con número oculto) no hace nada con la etapa 1, aunque alguien llame la acción
+   directo: cada una lo pregunta ANTES de tocar nada. Lo del repartidor fijo del negocio no pasa por aquí. Guardián segundaEtapaApagada. */
+const ETAPA1 = { ok: false as const, msg: ETAPA1_MSG };
 
 export async function repAceptar(codigo: string, vehiculo: string): Promise<R> {
   const u = await quien();
@@ -212,6 +216,7 @@ export async function repTramoEscribir(tramo: string, frase: string): Promise<R>
 export async function repTramoLlamar(tramo: string, a: string): Promise<{ ok: true; numero: string; pin: string } | { ok: false; msg: Bi; sinSesion?: true }> {
   const u = await quien();
   if (!u) return NO as Extract<R, { ok: false }>;
+  if (!(await segundaEtapaAbierta())) return ETAPA1;
   const r = await pedirLlamada({ userId: u.id }, String(tramo ?? ""), String(a ?? ""));
   return r.ok ? { ok: true, numero: r.numero, pin: r.pin } : r;
 }
@@ -220,6 +225,7 @@ export async function repTramoLlamar(tramo: string, a: string): Promise<{ ok: tr
 export async function repPedidoLlamar(numero: string): Promise<{ ok: true; numero: string; pin: string } | { ok: false; msg: Bi; sinSesion?: true }> {
   const u = await quien();
   if (!u) return NO as Extract<R, { ok: false }>;
+  if (!(await segundaEtapaAbierta())) return ETAPA1;
   const r = await pedirLlamadaPedido(u.id, String(numero ?? ""));
   return r.ok ? { ok: true, numero: r.numero, pin: r.pin } : r;
 }
@@ -245,6 +251,7 @@ type Mal = Extract<R, { ok: false }>;
 export async function repCobrarAhora(centavos: number, token: string, cargoVisto: number): Promise<{ ok: true; monto: number; cargo: number; estado: string } | { ok: false; msg: Bi; sinSesion?: true }> {
   const u = await quien();
   if (!u) return NO as Mal;
+  if (!(await segundaEtapaAbierta())) return ETAPA1;
   const r = await cobrarAhora(u.id, Number(centavos), String(token ?? ""), Number(cargoVisto));
   return r.ok ? { ok: true, monto: r.monto, cargo: r.cargo, estado: r.estado } : r;
 }
@@ -282,6 +289,7 @@ export async function repTerminos(id: string, acepta: boolean): Promise<R> {
 export async function repAltaVehiculo(v: { nombre: string; tipo: string; marca: string; modelo: string; anio: string; color: string; placa: string; bolsa: boolean }): Promise<R> {
   const u = await quien();
   if (!u) return NO;
+  if (!(await segundaEtapaAbierta())) return ETAPA1;
   const { ubicacion } = await import("@/lib/ubicacion");
   const loc = await ubicacion(u);
   const { empezarAlta } = await import("@/lib/repartidor-papeles");
@@ -292,6 +300,7 @@ export async function repAltaVehiculo(v: { nombre: string; tipo: string; marca: 
 export async function repAntecedentesAutorizo(version: string): Promise<{ ok: true; enlace: string } | { ok: false; msg: Bi; sinSesion?: true }> {
   const u = await quien();
   if (!u) return NO as Extract<R, { ok: false }>;
+  if (!(await segundaEtapaAbierta())) return ETAPA1;
   const { consentirAntecedentes, pedirAntecedentes } = await import("@/lib/repartidor-papeles");
   const c = await consentirAntecedentes(u.id, String(version ?? ""));
   if (!c.ok) return c;
@@ -302,6 +311,7 @@ export async function repAntecedentesAutorizo(version: string): Promise<{ ok: tr
 export async function repAntecedentesEnlace(): Promise<{ ok: true; enlace: string } | { ok: false; msg: Bi; sinSesion?: true }> {
   const u = await quien();
   if (!u) return NO as Extract<R, { ok: false }>;
+  if (!(await segundaEtapaAbierta())) return ETAPA1;
   const { enlaceAntecedentes } = await import("@/lib/repartidor-papeles");
   const r = await enlaceAntecedentes(u.id);
   return r.ok ? { ok: true, enlace: r.url } : r;
@@ -310,6 +320,7 @@ export async function repAntecedentesEnlace(): Promise<{ ok: true; enlace: strin
 export async function repDocumentoVer(id: string): Promise<{ ok: true; enlace: string } | { ok: false; msg: Bi; sinSesion?: true }> {
   const u = await quien();
   if (!u) return NO as Extract<R, { ok: false }>;
+  if (!(await segundaEtapaAbierta())) return ETAPA1;
   const { enlaceDocumento } = await import("@/lib/repartidor-papeles");
   const e = await enlaceDocumento(u.id, String(id ?? ""));
   return e ? { ok: true, enlace: e.url } : { ok: false, msg: { es: "No pudimos abrir el documento.", en: "We could not open the document." } };

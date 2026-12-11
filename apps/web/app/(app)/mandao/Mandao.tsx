@@ -212,7 +212,10 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
 
   /* ───────── Inicio ───────── */
   const iniciar = (t: Tipo | null, g: string | null) => { clave.current = uuid(); setCot(null); setErrPedido(""); setW(w0(t, g)); };
-  const home = () => (
+  const home = () => inicio.pronto ? (
+    // 9dd-5 · Mandao es de la segunda etapa del reparto: con la etapa 1 solo se dice que llega pronto (el servidor ni lee tu gente ni tus Mandaos).
+    <Nota>{E2("Mandao llega pronto. Todavía no está disponible.", "Mandao is coming soon. It is not available yet.")}</Nota>
+  ) : (
     <>
       <div style={{ padding: 16, borderRadius: 22, background: "var(--tl-ink)", color: "var(--tl-white)", display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}><span aria-hidden style={{ width: 30, height: 30, borderRadius: 10, background: "var(--tl-brand)", display: "grid", placeItems: "center", font: `800 11px ${SORA}` }}>C</span><span style={{ font: `800 15px ${SORA}`, letterSpacing: "-.02em" }}>{E2("Dile al Compa", "Tell El Compa")}</span></div>

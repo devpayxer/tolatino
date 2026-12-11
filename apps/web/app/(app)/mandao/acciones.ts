@@ -4,6 +4,7 @@ import { misDirecciones } from "@/lib/direcciones";
 import { llamadaDisponible, pedirLlamada } from "@/lib/llamada";
 import { agregarContacto, cancelarMandao, editarContacto, quitarContacto, calificarMandao, cotizarMandao, linkParaCompartir, pedirMandao, programarMandao, quitarCadaSemana, reenviarLink, reintentarMandao, repetirCadaSemana, repetirMandao, revocarLinkMandao, ventanaProgramarMin, type BorradorMandao, type OtraVez, type PedidoMandao } from "@/lib/mandao-cliente";
 import { vistaCot, ventanaISO } from "@/lib/mandao-vista";
+import { segundaEtapaAbierta } from "@/lib/reparto-etapa";
 import { dentroDelTope } from "@/lib/topes";
 import { ubicacion } from "@/lib/ubicacion";
 import { uuid } from "@/lib/uuid";
@@ -13,11 +14,15 @@ import type { Bi, Cot, Entrada, Pedido } from "./tipos";
    devuelve lo que enseña la pantalla. Aquí no se calcula ningún precio: lo dice la cotización del servidor (guardián mandaoPrecioDelServidor). */
 const no = (es: string, en: string): { ok: false; msg: Bi } => ({ ok: false, msg: { es, en } });
 const NUM = /^MD-\d{1,12}$/, ID = /^\d{1,18}$/, UU = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/* 9dd-5 · Mandao es de la segunda etapa del reparto: con la etapa 1 NINGUNA acción de este archivo hace nada, aunque alguien la llame directo (quien() lo mira
+   primero y, cerrada, devuelve null: el mismo «no» de quien no tiene sesión). Guardián segundaEtapaApagada. */
 async function quien() {
   if (!(await mismoOrigen())) return null;
+  if (!(await segundaEtapaAbierta())) return null;
   return yo();
 }
 const SIN = no("Entra para seguir.", "Sign in to continue.");
+
 /* 9w-12l1 (C-9) · Las acciones que tocan la tarjeta, el SMS o el Mandao («Intentar de nuevo», «Programarlo», «Cancelar», «Calificar», «Reenviar link»):
    hasta ACCION_MIN por persona en un minuto, compartido entre procesos (topes.ts; la clave es la huella, nunca el dato). El tope de fondo de «otra vez» lo
    cuenta la base (0299 › mandao_otra_vez_anotar). Guardián mandaoOtraVezConTope. */

@@ -5,6 +5,7 @@ import { accesoPanel, type Acceso } from "@/lib/panel";
 import { cancelarEnvio, enviosEncendido, volverABuscar } from "@/lib/envios-buscar";
 import { envioDelNegocio, envioListo, nuevoLink, revocarLink } from "@/lib/reparto-envios";
 import { ponerSinRepartidor } from "@/lib/envios-panel";
+import { segundaEtapaAbierta } from "@/lib/reparto-etapa";
 import { cancelarEnvioConDevolucion, textoCancelado } from "@/lib/envios-cancelar";
 import type { Res } from "./acciones";
 
@@ -14,6 +15,7 @@ const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } })
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
 async function entrar(id: unknown): Promise<Acceso | null> {
   if (!(await mismoOrigen()) || typeof id !== "string") return null;
+  if (!(await segundaEtapaAbierta())) return null; // 9dd-5 · Envíos es de la segunda etapa: con la etapa 1 ninguna acción de este archivo hace nada (guardián segundaEtapaApagada)
   const a = await accesoPanel(id, "dlv");
   return a && (await enviosEncendido(a.negocio.city_id)) ? a : null;
 }
@@ -93,7 +95,7 @@ export async function envAsignar(id: string, numero: string, tramo: string, rid:
 }
 /* Entrega › «Si no hay repartidor»: independientes o esperar a mi equipo. */
 export async function envSinRepartidor(id: string, fondo: string): Promise<Res> {
-  if (!(await mismoOrigen()) || typeof id !== "string") return SIN_ACCESO;
+  if (!(await mismoOrigen()) || typeof id !== "string" || !(await segundaEtapaAbierta())) return SIN_ACCESO; // 9dd-5 · segunda etapa
   const a = await accesoPanel(id, "dlv"); if (!a) return SIN_ACCESO;
   const r = await ponerSinRepartidor(quien(a), String(fondo ?? ""));
   return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };

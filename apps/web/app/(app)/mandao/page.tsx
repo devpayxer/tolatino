@@ -12,6 +12,7 @@ import { vueltaRetenida } from "@/lib/mandao-vuelta";
 import { vistaFila, vistaGente, vistaSeg, vistaSemana } from "@/lib/mandao-vista";
 import { pasarela } from "@/lib/pagos/pasarela";
 import { envioDeQuienPide } from "@/lib/reparto-envios";
+import { segundaEtapaAbierta } from "@/lib/reparto-etapa";
 import { ubicacion } from "@/lib/ubicacion";
 import { Mandao } from "./Mandao";
 import type { Inicio, Lista } from "./tipos";
@@ -25,6 +26,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
   const [u, lang, sp] = await Promise.all([yo(), idioma(), searchParams]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent("/mandao")}`);
   const loc = await ubicacion(u);
+  // 9dd-5 · Mandao es de la segunda etapa del reparto (decisión BN): con la etapa 1 la ruta responde «llega pronto» y no lee nada de Mandao (ni tu gente ni tus Mandaos).
+  if (!(await segundaEtapaAbierta())) {
+    const sin: Inicio = { gente: [], enCurso: [], anteriores: [], siguiente: null, semanas: [], lista: null, miDireccion: null, ciudad: loc.c.name, ciudadId: loc.c.id, encendido: false, pronto: true, pago: null, cancelGratisMin: 0 };
+    return <Mandao es={lang === "es"} nombre={u.first_name} inicio={sin} seguir={null} noExiste={false} />;
+  }
   const n = typeof sp.n === "string" && /^MD-\d{1,12}$/.test(sp.n) ? sp.n : null;
   if (n) {
     const e = await envioDeQuienPide(u.id, n), s = await seguimientoMandao(u.id, n, e);

@@ -1,6 +1,7 @@
 import "server-only";
 import { auditar, type Staff } from "../admin";
 import { db, tx } from "../db";
+import { esClaveSegundaEtapa, ETAPA1_MSG, segundaEtapaAbierta } from "../reparto-etapa";
 
 /* 9j · Super Admin › Sistema › Flags (prototipo secSys «flags»; ADM-SYS «activar funciones por ciudad o por porcentaje»; FeatureFlag de
    modelo-datos.md). Cada interruptor de la plataforma con su estado, su alcance, quién lo cambió y por qué.
@@ -11,7 +12,8 @@ import { db, tx } from "../db";
      uno que se lee todo o nada. El porcentaje es estable: la misma persona cae siempre en la misma cubeta de esa clave (flag_cubeta). */
 type Bi = { es: string; en: string };
 export type Alcance = "all" | "city" | "percent";
-export type FlagAdm = { key: string; enabled: boolean; scope: Alcance; cities: string[]; percent: number; scopable: boolean; note: string | null; at: string; por: string | null; duenio: { t: Bi; href: string } | null };
+export type FlagAdm = { key: string; enabled: boolean; scope: Alcance; cities: string[]; percent: number; scopable: boolean; note: string | null; at: string; por: string | null; duenio: { t: Bi; href: string } | null;
+  /* 9dd-5 · true: es de la segunda etapa del reparto y la etapa vigente no la deja encender (se ve, no se enciende). */ segundaEtapa: boolean };
 export type CiudadFlag = { id: string; name: string; status: string };
 
 const DUENIOS: [RegExp, Bi, string][] = [
@@ -25,15 +27,16 @@ const duenio = (k: string) => { const d = DUENIOS.find(([re]) => re.test(k)); re
 const ISO = (c: string) => `to_char((${c}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 
 export async function flagsAdmin(): Promise<{ flags: FlagAdm[]; ciudades: CiudadFlag[] }> {
-  const [f, c] = await Promise.all([
-    db().query<Omit<FlagAdm, "duenio">>(
+  const [f, c, abierta] = await Promise.all([
+    db().query<Omit<FlagAdm, "duenio" | "segundaEtapa">>(
       `select f.key, f.enabled, f.scope, f.cities, f.percent, f.scopable, f.note, ${ISO("f.updated_at")} as at,
               coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), case when f.updated_by is null then null else 'Sistema' end) as por
          from feature_flags f left join users u on u.id = uuid_o_nulo(f.updated_by)
         order by f.key limit 200`),
     db().query<CiudadFlag>(`select id, name, status from cities order by (status = 'on') desc, name`),
+    segundaEtapaAbierta(),
   ]);
-  return { flags: f.rows.map((x) => ({ ...x, duenio: duenio(x.key) })), ciudades: c.rows };
+  return { flags: f.rows.map((x) => ({ ...x, duenio: duenio(x.key), segundaEtapa: esClaveSegundaEtapa(x.key) && !abierta })), ciudades: c.rows };
 }
 
 export type Cambio = { enabled: boolean; scope: Alcance; cities: string[]; percent: number };
@@ -46,6 +49,8 @@ export async function cambiarFlag(s: Staff, key: string, c: Cambio, motivo: stri
   const m = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 300);
   if (m.length < 3) return mal("Escribe el motivo.", "Write the reason.");
   if (duenio(key)) return mal("Este interruptor se cambia en su sección.", "This flag is changed in its own section.");
+  // 9dd-5 · La segunda etapa del reparto no se enciende con la etapa 1 (la base lo niega igual: feature_flags_segunda_etapa). Apagar siempre se puede.
+  if (c.enabled && esClaveSegundaEtapa(key) && !(await segundaEtapaAbierta())) return mal(ETAPA1_MSG.es, ETAPA1_MSG.en);
   if (!["all", "city", "percent"].includes(c.scope)) return mal("Ese alcance no existe.", "That scope does not exist.");
   const pct = Math.round(Number(c.percent));
   const ciudades = [...new Set((Array.isArray(c.cities) ? c.cities : []).map(String))].slice(0, 20);

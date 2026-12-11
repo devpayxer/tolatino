@@ -20,6 +20,7 @@ const REPARTO = (E2: (a: string, b: string) => string): Record<string, { t: stri
   "reparto.mandao": { t: E2("Mandao", "Mandao"), n: E2("Mandar algo de persona a persona.", "Send something person to person.") },
   "reparto.chat_cliente": { t: E2("Chat del cliente con su repartidor", "Customer chat with their driver"), n: E2("El cliente le escribe a su repartidor, con la entrega activa.", "The customer writes to their driver while the delivery is active.") },
   "reparto.llamada_oculta": { t: E2("Llamada con número oculto", "Hidden-number call"), n: E2("Llamar al repartidor o a la otra persona sin ver su número.", "Call the driver or the other person without seeing their number.") },
+  "repartidor.cobrar_ahora": { t: E2("Cobrar ahora del independiente", "Independent «Cash out now»"), n: E2("El pago al momento del repartidor independiente, con su cargo.", "The independent driver's instant payout, with its fee.") },
 });
 export function SistemaFlags({ flags, ciudades, l, editar }: { flags: FlagAdm[]; ciudades: CiudadFlag[]; l: L; editar: boolean }) {
   const { E2 } = par(l), cuando = cuandoL(l), router = useRouter(), w = useAncho(), desk = w >= 1024;
@@ -72,13 +73,14 @@ export function SistemaFlags({ flags, ciudades, l, editar }: { flags: FlagAdm[];
         { type: "note", tone: "info", icon: "info", t: E2("Los que tienen su pantalla (El Compa, las apps, Push, las fichas, el pie de la web) se cambian ahí. Por ciudad o por porcentaje solo los que el código lee persona por persona.", "Those with their own screen (El Compa, the apps, Push, the listings, the web footer) are changed there. By city or percentage only those the code reads person by person.") },
         ...grupos.map((g, gi) => ({ type: "rows" as const, k: gi === 0 && reparto.length ? E2("REPARTIDOR INDEPENDIENTE, ENVÍOS Y MANDAO", "INDEPENDENT DRIVERS, SHIPMENTS AND MANDAO") : E2(`${g.length} INTERRUPTORES`, `${g.length} FLAGS`), cols: desk ? "repeat(auto-fill,minmax(360px,1fr))" : undefined, items: g.map((f) => ({
           key: f.key, icon: "bolt", t: RP[f.key] ? `${RP[f.key]!.t} · ${f.key}` : f.key,
-          s: `${RP[f.key] ? RP[f.key]!.n : f.note ?? ""}${RP[f.key] || f.note ? " · " : ""}${f.duenio ? `${E2("Se cambia en", "Changed in")} ${E2(f.duenio.t.es, f.duenio.t.en)}` : alcance(f)}${f.por ? ` · ${f.por} · ${cuando(f.at)}` : ""}`,
-          tag: !f.enabled ? E2("APAGADO", "OFF") : f.scope === "all" ? E2("ENCENDIDO", "ON") : f.scope === "city" ? E2("POR CIUDAD", "BY CITY") : `${f.percent} %`,
+          s: f.segundaEtapa ? `${RP[f.key] ? RP[f.key]!.n + " · " : ""}${E2("Segunda etapa: no se enciende mientras el reparto esté en la etapa 1 (repartidor del negocio y DoorDash Drive). Lo cambia una migración con la decisión del fundador.", "Second stage: it cannot be turned on while delivery is in stage 1 (the business's own driver and DoorDash Drive). A migration changes it, on the founder's decision.")}` : `${RP[f.key] ? RP[f.key]!.n : f.note ?? ""}${RP[f.key] || f.note ? " · " : ""}${f.duenio ? `${E2("Se cambia en", "Changed in")} ${E2(f.duenio.t.es, f.duenio.t.en)}` : alcance(f)}${f.por ? ` · ${f.por} · ${cuando(f.at)}` : ""}`,
+          tag: f.segundaEtapa ? E2("SEGUNDA ETAPA", "SECOND STAGE") : !f.enabled ? E2("APAGADO", "OFF") : f.scope === "all" ? E2("ENCENDIDO", "ON") : f.scope === "city" ? E2("POR CIUDAD", "BY CITY") : `${f.percent} %`,
           tone: !f.enabled ? "neutral" : f.scope === "all" ? "signal" : "action",
-          tgOn: f.duenio || f.scopable ? undefined : f.enabled,
-          onTg: editar && !f.duenio && !f.scopable ? () => { setSel(f); guardar(f, { enabled: !f.enabled, scope: "all", cities: [], percent: 100 }, f.enabled ? E2(`Apagar ${f.key}`, `Turn off ${f.key}`) : E2(`Encender ${f.key}`, `Turn on ${f.key}`)); } : undefined,
-          chev: !!f.duenio || (editar && f.scopable),
-          onClick: f.duenio ? () => router.push(f.duenio!.href) : editar && f.scopable ? () => abrir(f) : undefined,
+          dim: f.segundaEtapa || undefined,
+          tgOn: f.duenio || f.scopable || f.segundaEtapa ? undefined : f.enabled,
+          onTg: editar && !f.duenio && !f.scopable && !f.segundaEtapa ? () => { setSel(f); guardar(f, { enabled: !f.enabled, scope: "all", cities: [], percent: 100 }, f.enabled ? E2(`Apagar ${f.key}`, `Turn off ${f.key}`) : E2(`Encender ${f.key}`, `Turn on ${f.key}`)); } : undefined,
+          chev: !!f.duenio || (editar && f.scopable && !f.segundaEtapa),
+          onClick: f.duenio ? () => router.push(f.duenio!.href) : editar && f.scopable && !f.segundaEtapa ? () => abrir(f) : undefined,
         })) })),
       ]} />
       <Toast t={toast} desk={desk} />

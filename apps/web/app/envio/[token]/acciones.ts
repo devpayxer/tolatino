@@ -2,6 +2,7 @@
 import { dispositivo } from "@/lib/cuenta";
 import { pedirLlamadaDesdeLink } from "@/lib/llamada";
 import { ventanaISO } from "@/lib/mandao-vista";
+import { segundaEtapaAbierta } from "@/lib/reparto-etapa";
 import { dentroDelTope } from "@/lib/topes";
 import { conexionFallo, conexionLink, conexionPasa, ESPERA_CONEXION, ESPERA_DIA, linkConfirmarPasa } from "@/lib/link-ip";
 import { headers } from "next/headers";
@@ -22,6 +23,7 @@ const ROBOT = /bot\b|bot\/|crawl|spider|slurp|facebookexternalhit|facebot|whatsa
    9w-12j3 · Cada acción de un link pasa ANTES por el tope de su conexión (lib/link-ip.ts: intentos fallidos en la hora y acciones por minuto) y un link
    que no abre suma un intento fallido a esa conexión. Guardián linkTopePorConexion. */
 export async function lkAbrir(token: string): Promise<{ ok: boolean; espera?: Bi }> {
+  if (!(await segundaEtapaAbierta())) return { ok: false }; // 9dd-5 · Envíos y Mandao son de la segunda etapa: con la etapa 1 un link no abre (guardián segundaEtapaApagada)
   const disp = await dispositivo(false);
   if (!disp || !TOKEN.test(String(token ?? ""))) return { ok: false };
   if (ROBOT.test((await headers()).get("user-agent") ?? "")) return { ok: false };
@@ -40,6 +42,7 @@ export async function lkAbrir(token: string): Promise<{ ok: boolean; espera?: Bi
    9w-12k1 · Además, hasta link_confirmar_dia «Confirmar» por link en el día (lo cuenta la base, no se purga): guardián linkConfirmarTopeDia. */
 const CONFIRMAR_MIN = 10;
 export async function lkConfirmar(token: string, d: { calle?: string; apto?: string; zip?: string; notas?: string; lat?: number; lng?: number; dia?: string; hora?: number }): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  if (!(await segundaEtapaAbierta())) return FIN; // 9dd-5 · segunda etapa
   const disp = await dispositivo(false);
   if (!disp || !TOKEN.test(String(token ?? ""))) return FIN;
   const ip = await conexionLink(), paso = await conexionPasa(ip, true);
@@ -58,6 +61,7 @@ export async function lkConfirmar(token: string, d: { calle?: string; apto?: str
 }
 /* «Llamar» con el número oculto: el teléfono marca el de To'Latino, nunca el del repartidor ni el de quien pidió. */
 export async function lkLlamar(token: string, tramo: string): Promise<{ ok: true; numero: string; pin: string } | { ok: false; msg: Bi }> {
+  if (!(await segundaEtapaAbierta())) return FIN; // 9dd-5 · segunda etapa
   const disp = await dispositivo(false);
   if (!disp || !TOKEN.test(String(token ?? "")) || !/^\d{1,18}$/.test(String(tramo ?? ""))) return FIN;
   const ip = await conexionLink(), paso = await conexionPasa(ip, true);

@@ -1,3 +1,4 @@
+import { segundaEtapaAbierta } from "@/lib/reparto-etapa";
 import { NextResponse, type NextRequest } from "next/server";
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { llamadaDisponible, llamadaDisponiblePedido, pedirLlamada, pedirLlamadaPedido } from "@/lib/llamada";
@@ -33,6 +34,7 @@ export async function POST(req: NextRequest) {
   if (!(await mismoOrigen())) return err(403, "No permitido.", "Not allowed.");
   const me = await yo();
   if (!me) return err(401, "Entra para llamar.", "Sign in to call.");
+  if (!(await segundaEtapaAbierta())) return err(403, "Esto llega en la segunda etapa. Todavía no está disponible.", "This arrives in the second stage. It is not available yet."); // 9dd-5 · la llamada con número oculto es de la segunda etapa
   const b = (await req.json().catch(() => null)) as { tramo?: unknown; a?: unknown; negocio?: unknown; pedido?: unknown } | null;
   // 9w-12p1 · Con «pedido»: el repartidor del pedido de comida o del mercado, o su cliente (sin negocio: el negocio llama a su repartidor por el panel de Envíos).
   if (b?.pedido != null) { const q = await pedirLlamadaPedido(me.id, String(b.pedido)); return q.ok ? NextResponse.json({ ok: true, numero: q.numero, vence: q.vence, pin: q.pin }) : NextResponse.json({ ok: false, mensaje: q.msg }, { status: 400 }); }

@@ -14,6 +14,7 @@ export type Tarjeta = { pm: string; marca: string; ultimos4: string; vence: stri
 export type Inicio = {
   gente: Gente[]; enCurso: FilaMandao[]; anteriores: FilaMandao[]; siguiente: string | null; semanas: Semana[]; lista: Lista | null;
   miDireccion: { id: string; calle: string } | null; ciudad: string; ciudadId: string; encendido: boolean;
+  pronto?: boolean;   // 9dd-5 · la etapa del reparto no abre Mandao: la pantalla dice «llega pronto» y nada más
   pago: { modo: "stripe" | "simulador"; pk: string | null; tarjetas: Tarjeta[] } | null;
   cancelGratisMin: number;   // 9w-12i2 · Configuración › Repartidor (mandao_cancelar_gratis_min): los minutos gratis para cancelar tras aceptar
 };

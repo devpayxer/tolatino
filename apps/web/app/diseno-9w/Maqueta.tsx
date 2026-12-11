@@ -85,12 +85,12 @@ function Seguimiento({ es, estado }: { es: boolean; estado: EstadoContacto }) {
 }
 
 const FLAGS: FlagAdm[] = [
-  { key: "reparto.envios", enabled: false, scope: "all", cities: [], percent: 100, scopable: true, note: "9w-3 · Envíos de los negocios (llevar, recoger, ida y vuelta). Apagado de fábrica; por ciudad.", at: "2026-12-01T15:00:00Z", por: null, duenio: null },
-  { key: "reparto.independientes", enabled: true, scope: "city", cities: ["hazleton"], percent: 100, scopable: true, note: "9w-5 · Alta del repartidor independiente.", at: "2026-12-05T15:00:00Z", por: "Fundador", duenio: null },
-  { key: "reparto.llamada_oculta", enabled: false, scope: "all", cities: [], percent: 100, scopable: true, note: "9w-6 · Llamar con número oculto (Telnyx Voice).", at: "2026-12-01T15:00:00Z", por: null, duenio: null },
-  { key: "reparto.mandao", enabled: false, scope: "all", cities: [], percent: 100, scopable: true, note: "9w-3 · Mandao de persona a persona.", at: "2026-12-01T15:00:00Z", por: null, duenio: null },
-  { key: "compa.activo", enabled: true, scope: "all", cities: [], percent: 100, scopable: false, note: null, at: "2026-11-20T15:00:00Z", por: "Fundador", duenio: { t: { es: "El Compa", en: "El Compa" }, href: "/admin/compa" } },
-  { key: "web.pie_todas", enabled: true, scope: "all", cities: [], percent: 100, scopable: false, note: null, at: "2026-11-20T15:00:00Z", por: null, duenio: { t: { es: "Textos y páginas", en: "Copy and pages" }, href: "/admin/textos" } },
+  { key: "reparto.envios", enabled: false, scope: "all", cities: [], percent: 100, scopable: true, note: "9w-3 · Envíos de los negocios (llevar, recoger, ida y vuelta). Apagado de fábrica; por ciudad.", at: "2026-12-01T15:00:00Z", por: null, duenio: null, segundaEtapa: false },
+  { key: "reparto.independientes", enabled: true, scope: "city", cities: ["hazleton"], percent: 100, scopable: true, note: "9w-5 · Alta del repartidor independiente.", at: "2026-12-05T15:00:00Z", por: "Fundador", duenio: null, segundaEtapa: false },
+  { key: "reparto.llamada_oculta", enabled: false, scope: "all", cities: [], percent: 100, scopable: true, note: "9w-6 · Llamar con número oculto (Telnyx Voice).", at: "2026-12-01T15:00:00Z", por: null, duenio: null, segundaEtapa: false },
+  { key: "reparto.mandao", enabled: false, scope: "all", cities: [], percent: 100, scopable: true, note: "9w-3 · Mandao de persona a persona.", at: "2026-12-01T15:00:00Z", por: null, duenio: null, segundaEtapa: false },
+  { key: "compa.activo", enabled: true, scope: "all", cities: [], percent: 100, scopable: false, note: null, at: "2026-11-20T15:00:00Z", por: "Fundador", duenio: { t: { es: "El Compa", en: "El Compa" }, href: "/admin/compa" }, segundaEtapa: false },
+  { key: "web.pie_todas", enabled: true, scope: "all", cities: [], percent: 100, scopable: false, note: null, at: "2026-11-20T15:00:00Z", por: null, duenio: { t: { es: "Textos y páginas", en: "Copy and pages" }, href: "/admin/textos" }, segundaEtapa: false },
 ];
 export function Maqueta({ id, es, aviso, rechazos }: { id: string; es: boolean; aviso: Ctx["aviso"]; rechazos: Ctx["rechazos"] }) {
   const p = POR_ID[id];

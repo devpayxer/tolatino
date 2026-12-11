@@ -4,6 +4,7 @@ import { idioma } from "@/lib/idioma";
 import { tramosParaLlamarDesdeLink } from "@/lib/llamada";
 import { conexionFallo, conexionLink, conexionPasa, ESPERA_CONEXION } from "@/lib/link-ip";
 import { mirarLink, verLink } from "@/lib/reparto-envios";
+import { segundaEtapaAbierta } from "@/lib/reparto-etapa";
 import { EnvioLink } from "./EnvioLink";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,8 @@ export const metadata: Metadata = { title: "To'Latino", robots: { index: false, 
    su conexión (lib/link-ip.ts; guardián linkTopePorConexion). Mirar no suma una acción: abrir, confirmar y llamar sí. */
 export default async function Page({ params }: { params: Promise<{ token: string }> }) {
   const [{ token }, lang, disp] = await Promise.all([params, idioma(), dispositivo(false)]);
+  // 9dd-5 · Envíos y Mandao son de la segunda etapa: con la etapa 1 ningún link abre (sale el mismo «Este link ya no abre»), ni uno viejo de pruebas.
+  if (!(await segundaEtapaAbierta())) return <EnvioLink es={lang === "es"} token={token} v={null} porAbrir={false} llamarEn={[]} espera={null} />;
   const ip = await conexionLink(), espera = (await conexionPasa(ip, false)) === "fallos";
   const m = espera ? "no" : await mirarLink(token, disp);
   if (!espera && m === "no") await conexionFallo(ip);

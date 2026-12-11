@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { mismoOrigen, yo } from "@/lib/cuenta";
+import { segundaEtapaAbierta } from "@/lib/reparto-etapa";
 import { mediosListos } from "@/lib/medios";
 import { guardarDocumento, MAX_DOC } from "@/lib/repartidor-papeles";
 import { conFotoSubida } from "@/lib/subida";
@@ -14,6 +15,7 @@ export async function POST(req: NextRequest) {
   if (!(await mismoOrigen())) return err(403, "No permitido.", "Not allowed.");
   const me = await yo();
   if (!me) return err(401, "Entra para subir tu documento.", "Sign in to upload your document.");
+  if (!(await segundaEtapaAbierta())) return err(403, "Esto llega en la segunda etapa. Todavía no está disponible.", "This arrives in the second stage. It is not available yet."); // 9dd-5
   if (!mediosListos()) return err(503, "Los documentos no se pueden subir en este momento.", "Documents cannot be uploaded right now.");
   if (Number(req.headers.get("content-length") ?? 0) > MAX_DOC + 8192) return err(413, "El archivo pesa demasiado (máximo 10 MB).", "The file is too large (10 MB max).");
   // La subida llega al disco y se abre con turno (lib/subida.ts conFotoSubida: lugar antes de leer, turno para sharp; 503 si está lleno).

@@ -1,3 +1,4 @@
+import { segundaEtapaAbierta } from "@/lib/reparto-etapa";
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { mismoOrigen, yo } from "@/lib/cuenta";
@@ -16,6 +17,7 @@ import { ubicacion } from "@/lib/ubicacion";
 export const dynamic = "force-dynamic";
 const no = () => new NextResponse(null, { status: 404, headers: { "cache-control": "private, no-store" } });
 export async function GET(req: NextRequest) {
+  if (!(await segundaEtapaAbierta())) return no(); // 9dd-5 · segunda etapa
   const me = await yo();
   const numero = String(req.nextUrl.searchParams.get("numero") ?? ""), seq = Number(req.nextUrl.searchParams.get("tramo") ?? "");
   if (!me || !/^MD-\d{1,12}$/.test(numero) || !Number.isInteger(seq) || seq < 1 || seq > 2) return no();
@@ -39,6 +41,7 @@ export async function POST(req: NextRequest) {
   if (!(await mismoOrigen())) return err(403, "No permitido.", "Not allowed.");
   const me = await yo();
   if (!me) return err(401, "Entra para subir la foto.", "Sign in to upload the photo.");
+  if (!(await segundaEtapaAbierta())) return err(403, "Mandao llega pronto. Todavía no está disponible.", "Mandao is coming soon. It is not available yet."); // 9dd-5 · segunda etapa
   if (!mediosListos()) return err(503, "Las fotos no están disponibles en este momento.", "Photos are not available right now.");
   // 9w-12k3 (C-12) · Solo se sube la foto de un Mandao donde el Mandao está encendido: la ciudad es la de quien pide (la misma con la que se arma el pedido,
   // app/(app)/mandao/acciones.ts › borrador) y la base la mira con el interruptor por ciudad (flag_en_ciudad). Apagado: nada se lee ni se guarda.
