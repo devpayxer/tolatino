@@ -117,6 +117,16 @@ Se compone con lo que ya existe: bloques del panel (`group`, `chips`, `field`, `
 3. **El ejemplo de costo** en Entrega (una fila `kv` calculada): ¿así, o una mini-tabla con 1, 3 y 5 millas?
 Ninguna pantalla se conecta sin su captura en teléfono y computadora y el OK.
 
+### 1.7 Cocinas de casa (decisión BP, 11 dic)
+El fundador pidió que **todos los negocios usen la entrega disponible**, también quien cocina en casa. Cinco puntos:
+1. **El código no filtra DoorDash por tipo de cocina.** `driveSePuede(pedido)` (§1.2, §5) no mira si el negocio cocina en casa; esa condición no es un motivo de rechazo.
+2. **El negocio acepta en los términos que cumple las leyes de comida de su estado**, al activar la entrega. El texto de esa línea lo revisa el abogado (A-70).
+3. **Interruptor del Super Admin «DoorDash para cocinas de casa»** (`reparto.drive_cocinas_casa`, por ciudad), **encendido de fábrica**. Si DoorDash o el abogado dicen que no, se apaga y esos negocios pasan a la siguiente entrega disponible: su repartidor; independientes y Mandao en la segunda etapa (§7).
+4. **El negocio declara si cocina en casa** (dato del alta, con la pregunta «¿cocinas en casa?»; nunca las palabras «informal» ni «sin papeles»). Solo sirve para el interruptor y para los términos; no cambia cómo se ve el negocio en la página.
+5. **Primera pregunta de la demo con DoorDash** (§10, paso 6): «¿aceptan vendedores de comida hecha en casa?». Al abogado, la ley de Pennsylvania (registro de la casa con el Departamento de Agricultura; comida con carne o que pide frío) y la línea de los términos (A-70).
+
+Choque dicho al fundador antes de actuar: en Pennsylvania la comida con carne o que pide frío normalmente exige una cocina con licencia, y DoorDash puede no aceptarlo. Por eso el interruptor, y por eso nada se enciende en producción antes de la fase 9. Aparte, también el 11 dic: preguntar a DoorDash y al abogado si Drive sirve para **Mandao** (mandados entre personas, A-71); Mandao sigue en la segunda etapa (BN).
+
 ---
 
 ## 2. La API de Drive (v2) — todo en el servidor
@@ -437,6 +447,7 @@ tocar código. **(b2) y (c) no**, antes de abrir: cobran dos veces y rompen el �
   3. Por **valor** y **distancia**: los límites del admin.
   4. La función `driveSePuede(pedido)` devuelve el motivo; la usan el checkout, el despacho y el panel (una sola). Guardián `driveNoLlevaProhibidos`
      con su al revés (un pedido con un artículo marcado, con valor alto o de una licorería no llega a `drive-proveedor.ts`).
+- **Las cocinas de casa no entran en lo prohibido (BP, §1.7).** Las gobierna el interruptor `reparto.drive_cocinas_casa`, por ciudad, encendido de fábrica; no una categoría bloqueada ni una marca `restricted`.
 
 ---
 
@@ -542,14 +553,14 @@ sola; quien escribe no se revisa a sí mismo (regla 14); el CI/guardián de `sin
 | 9dd-0 | Documentos: BN en PLAN §8 y §9, notas en `repartidor-envios-mandao.md` §1.2 y `apps-delivery-checkin.md`, DA-02 a LAUNCH con destino `9dd`, `launchConDestino` admite `9dd`, preguntas a `docs/legal/`, `terceros.json` + Privacidad ES/EN | Haiku / bajo (el guardián: Opus) | — | — | `alrevesTercerosLegales` (existente) | **Sí** |
 | 9dd-1 | Leer la referencia oficial de Drive v2 → ajustar §2; adaptador `drive-proveedor.ts` + simulador en `proveedores-sim` (tarifa con y sin descuento de propina) + llaves en `secretos.json`/llavero (migración de tipos del llavero) + «Probar» en Integraciones | **Opus / alto** | 9dd-0 | `prov9v` suma DoorDash | `alrevesllaves` suma DoorDash; `alrevesDriveSimulador` | **Sí** |
 | 9dd-2 | Migraciones 0421–0423 + dinero: reglas, reparto congelado, libro, recobro por Stripe (decidir reverso vs. `application_fee`), propina, cancelaciones | **Opus / alto** (revisa Fable) | 9dd-1 | `din9dd2`: los 9 casos de §4.7–§4.8 con sus montos exactos | `alrevesDriveDinero` (doble reverso, propina con comisión, cliente paga distinto a lo visto, regla nueva mueve pedido viejo) | **Sí** |
-| 9dd-3 | Despacho: `quienLleva`, cotizar/aceptar/cancelar (cancelar tras asignar = soporte, §4.7), webhooks, barrido de rescate, reintentos, circuito, alta del negocio como *store* (Business/Store API, §2.2), `dispose` para comida (§4.8), `sim_drive` + «Avanzar entrega» del sandbox, `sinFlotaExterna` ajustado (va solo) | **Opus / alto** | 9dd-2 | `dlv9dd3`: equipo acepta / nadie en línea → Drive / nadie acepta → Drive / sin cobertura → panel / tope superado → panel | `alrevesDriveWebhook` (sin llave, repetido ×3, desordenado, estado falso), `alrevesDriveIdem` (50 «Mandar» a la vez → 1) | **Sí** |
+| 9dd-3 | Despacho: `quienLleva`, cotizar/aceptar/cancelar (cancelar tras asignar = soporte, §4.7), webhooks, barrido de rescate, reintentos, circuito, alta del negocio como *store* (Business/Store API, §2.2), `dispose` para comida (§4.8), `sim_drive` + «Avanzar entrega» del sandbox, `sinFlotaExterna` ajustado (va solo); el despacho mira `reparto.drive_cocinas_casa` y, si está apagado y el negocio es cocina de casa, pasa a la siguiente entrega disponible (BP) | **Opus / alto** | 9dd-2 | `dlv9dd3`: equipo acepta / nadie en línea → Drive / nadie acepta → Drive / sin cobertura → panel / tope superado → panel | `alrevesDriveWebhook` (sin llave, repetido ×3, desordenado, estado falso), `alrevesDriveIdem` (50 «Mandar» a la vez → 1) | **Sí** |
 | 9dd-4 | Prohibidos y límites (0424) | Opus / medio | 9dd-3 | `dlv9dd4` | `alrevesDriveProhibidos` | **Sí** |
 | 9dd-5 | Segunda etapa: `reparto_etapa`, rechazo en las acciones, rutas a «Pronto», guardián `segundaEtapaApagada`, prueba `etapa1` | Sonnet / medio (el guardián: Opus) | 9dd-0 | `etapa1` | `alrevesSegundaEtapa` | **Sí** |
-| 9dd-6 | Panel: Entrega (DoorDash de respaldo, lo que paga el cliente, ejemplo del servidor), Pedidos (estado, cancelar), Cobros (línea DoorDash) | Sonnet / medio | 9dd-3, **OK de §1.6** | `pan9dd6` con capturas teléfono y computadora | — (BH: pantalla) | **Sí** |
+| 9dd-6 | Panel: Entrega (DoorDash de respaldo, lo que paga el cliente, ejemplo del servidor), Pedidos (estado, cancelar), Cobros (línea DoorDash); el alta del negocio declara «cocino en casa» y acepta la línea de cumplimiento de leyes de comida (BP) | Sonnet / medio | 9dd-3, **OK de §1.6** | `pan9dd6` con capturas teléfono y computadora | — (BH: pantalla) | **Sí** |
 | 9dd-7 | Cliente: checkout (mismo cargo, aviso de privacidad y consentimiento de avisos de DoorDash, «no llega», **propina al Dasher antes de pagar**, §4.6), seguimiento «Lo lleva DoorDash» (`tracking_url`, estado, hora, número de pedido), **sin propina posterior** en pedidos con Drive | Sonnet / medio | 9dd-3, **OK de §1.6** | `ped9dd7` | — | **Sí** |
-| 9dd-8 | Super Admin: DoorDash (límites versionados, «Probar»), operación en vivo, N360 dinero, Dinero › DoorDash, pausar Drive a un negocio | Sonnet / medio (lo que mueve dinero: Opus revisa) | 9dd-2, 9dd-3 | `adm9dd8` | `alrevesDriveAdmin` (cambiar límite sin motivo, otra ciudad) | **Sí** |
+| 9dd-8 | Super Admin: DoorDash (límites versionados, «Probar»), operación en vivo, N360 dinero, Dinero › DoorDash, pausar Drive a un negocio; interruptor «DoorDash para cocinas de casa» (BP) | Sonnet / medio (lo que mueve dinero: Opus revisa) | 9dd-2, 9dd-3 | `adm9dd8` | `alrevesDriveAdmin` (cambiar límite sin motivo, otra ciudad) | **Sí** |
 | 9dd-9 | Conciliación diaria (0425) y alertas | Opus / medio | 9dd-2 | `din9dd9`: una semana simulada con 200 entregas cuadra a cero | `alrevesDriveConciliacion` | **Sí** |
-| 9dd-10 | Cierre: triángulo en las tres puntas, casos límite, demo de la propina en el checkout para el descuento de $2.75 (§4.6), `docs/ayuda/` ES/EN (`doordash-respaldo`, `panel-doordash-respaldo`, `admin-doordash`, cambios en `panel-entrega` y `pedido-delivery`), REVISION, confirmación completa, prueba contra el **sandbox real de DoorDash** con la cuenta del Paquete #1 | Fable | todos | Corrida completa | Todos | **Sí** |
+| 9dd-10 | Cierre: triángulo en las tres puntas, casos límite, demo de la propina en el checkout para el descuento de $2.75 (§4.6), `docs/ayuda/` ES/EN (`doordash-respaldo`, `panel-doordash-respaldo`, `admin-doordash`, cambios en `panel-entrega` y `pedido-delivery`), REVISION, confirmación completa, prueba contra el **sandbox real de DoorDash** con la cuenta del Paquete #1; guion de la demo con DoorDash, con las dos preguntas nuevas del §10 (BP) | Fable | todos | Corrida completa | Todos | **Sí** |
 | 9dd-11 | Índices concurrentes (0426) | Opus / bajo | 9dd-2 | — | — | No (antes de cargar volumen) |
 
 **En paralelo:** 9dd-0 y 9dd-5 a la vez; 9dd-1 solo; 9dd-2 y 9dd-4 después de 9dd-1; 9dd-3 después de 9dd-2; 9dd-6, 9dd-7 y 9dd-8 a la vez tras 9dd-3;
@@ -582,6 +593,8 @@ Tiempo estimado: 10 minutos (más la espera de la aprobación del acceso).
 6. DoorDash manda un correo para agendar la **demo por Zoom (30–60 min)**: se comparte la pantalla y se hace una entrega de prueba de punta a punta
    (registros de la API, pantallas del cliente y del negocio, qué se entrega, plan de lanzamiento). **En la demo se enseña la propina al pagar**
    para que confirmen el descuento de $2.75 (§4.6). Claude prepara el guion y la entrega de prueba; el fundador comparte la pantalla.
+   **Dos preguntas más para DoorDash (BP, §1.7):** «¿aceptan vendedores de comida hecha en casa (registro de PA)?» (la primera) y «¿se puede usar
+   Drive para mandados entre personas (Mandao), con qué límites?». Lo que respondan se anota y se pasa al abogado (A-70, A-71).
 7. Con la aprobación (correo): *Credentials* → **Create access key** → entorno **Production** → pegar las tres en el llavero de **producción**
    (Super Admin de producción, solo cuando se encienda la fase 9) → **Probar**.
 8. Webhook de producción: igual que el #4, con **+** en **Production** y la URL de producción.

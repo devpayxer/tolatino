@@ -1,6 +1,6 @@
 # Para el abogado · For the lawyer
 
-_Documento para el abogado de Pennsylvania. Versión: 23 nov 2026; preguntas A-52 a A-60 sumadas el 3 dic 2026 (decisión AZ), A-61 el 4 dic 2026 y A-62 y A-63 el 5 dic 2026. A-64 a A-69 sumadas el 11 dic 2026 (decisión BN). Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
+_Documento para el abogado de Pennsylvania. Versión: 23 nov 2026; preguntas A-52 a A-60 sumadas el 3 dic 2026 (decisión AZ), A-61 el 4 dic 2026 y A-62 y A-63 el 5 dic 2026. A-64 a A-69 sumadas el 11 dic 2026 (decisión BN) y A-70 y A-71 el 11 dic 2026 (decisión BP). Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
 
 ## Qué es To'Latino
 
@@ -39,8 +39,8 @@ Bloquea abrir: «sí» = sin su respuesta no abrimos con esa parte encendida y a
 | Inteligencia artificial | 3 (A-45 – A-47) | 1 |
 | Licencias de software y propiedad intelectual | 4 (A-48 – A-51) | 2 |
 | Repartidores independientes, Envíos y Mandao (decisión AZ) | 12 (A-52 – A-63) | 0 |
-| DoorDash Drive de respaldo (decisión BN) | 6 (A-64 – A-69) | 0 |
-| **Total** | **69** | **34** |
+| DoorDash Drive de respaldo (decisiones BN y BP) | 8 (A-64 – A-71) | 0 |
+| **Total** | **71** | **34** |
 
 ## Las preguntas
 
@@ -1038,6 +1038,34 @@ _Para nosotros: plan docs/diseno/plan/doordash-drive.md §4.10 y §2.6; sin lín
 
 _Para nosotros: plan docs/diseno/plan/doordash-drive.md §4.10 y §2.6; sin línea en LAUNCH todavía (destino 9dd)._
 
+#### A-70 · Cocinas de casa en la app y con DoorDash Drive
+
+**La pregunta.** Algunos negocios cocinan en su casa y venden comida hecha por la app, y el fundador decidió que usen la misma entrega que los demás, DoorDash Drive incluido. ¿Qué exige Pennsylvania para vender comida hecha en casa por internet (por ejemplo, un registro con el Departamento de Agricultura; y si la comida lleva carne o pide frío)? ¿Qué responsabilidad tiene To'Latino por mostrar esa comida y entregarla? ¿Qué texto debe llevar la línea «cumplo las leyes de comida de mi estado» en los términos del negocio?
+
+**Qué hace hoy To'Latino.** Construido el 11 dic en el entorno de pruebas, con simuladores; no hay cuenta de DoorDash ni nada encendido. El negocio declara en el alta si cocina en casa (el dato no se muestra al público). Al activar la entrega acepta una línea de cumplimiento de las leyes de comida de su estado. El código no filtra DoorDash por tipo de cocina; un interruptor del Super Admin («DoorDash para cocinas de casa», por ciudad, encendido de fábrica) lo apaga y esos pedidos pasan a la siguiente entrega disponible. To'Latino no pide el registro ni lo verifica.
+
+**Qué asumimos.** Que basta con que el negocio declare y acepte que cumple las leyes de comida de su estado, y que To'Latino, como plataforma, no es quien vende ni prepara la comida. También asumimos, sin ser abogados, que en Pennsylvania la comida con carne o que pide frío normalmente exige una cocina con licencia y que DoorDash puede no aceptarla.
+
+**Qué cambiaría según la respuesta.** El texto de la línea en los términos del negocio, si pedimos el número de registro en el alta, si el interruptor se apaga o se limita a cierta comida, y lo que mostramos al cliente.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: plan docs/diseno/plan/doordash-drive.md §1.7 y §10; sin línea en LAUNCH todavía (destino 9dd)._
+
+#### A-71 · DoorDash Drive para Mandao (mandados entre personas)
+
+**La pregunta.** Mandao es el servicio de mandados de persona a persona, que está en la segunda etapa. ¿Permiten los términos de DoorDash Drive usarlo para esos mandados? ¿Quién responde por lo que se pierde o se rompe? ¿Qué valor se declara por el paquete?
+
+**Qué hace hoy To'Latino.** Nada: Mandao queda construido pero apagado, y Drive se usa solo para pedidos de negocios. Esta pregunta (y la que se hace a DoorDash en la demo) es para decidir si Mandao puede usar Drive cuando se encienda.
+
+**Qué asumimos.** Que no se puede hasta que DoorDash y usted lo confirmen; por eso no se construye nada con Drive para Mandao.
+
+**Qué cambiaría según la respuesta.** Si Mandao, en la segunda etapa, usa Drive o solo repartidores propios, y el texto de responsabilidad y de valor declarado.
+
+**Bloquea abrir: no (Mandao está en la segunda etapa).**
+
+_Para nosotros: plan docs/diseno/plan/doordash-drive.md §1.7 y §10; sin línea en LAUNCH todavía (destino 9dd)._
+
 ## Lo que ya decidió el fundador y no se pregunta
 
 Lo siguiente ya está decidido; no hace falta que lo cuestione, salvo que su respuesta a alguna pregunta lo contradiga (entonces dígalo).
@@ -1053,6 +1081,7 @@ Lo siguiente ya está decidido; no hace falta que lo cuestione, salvo que su res
 - **Decisión AJ.** Las fotos públicas se revisan solas, en cuatro capas; al fundador solo llegan las apelaciones. Las fotos privadas (mensajes, ayuda, entrega, reclamo) nunca salen de casa. Lo que se pregunta en A-11 es si es legal, no si se hace.
 - **Decisión AZ.** Antes de abrir entran el repartidor independiente de To'Latino (además del repartidor de cada negocio), los Envíos de los negocios, Mandao (de persona a persona) y la llamada con número oculto; lo que se pregunta en A-52 a A-63 es cómo se hace legalmente, no si se hace. No se usa una flota externa (Uber Direct).
 - **Decisión BN (11 dic).** Se abre con el repartidor de cada negocio y DoorDash Drive de respaldo cuando el negocio no tiene repartidor propio; el repartidor independiente de To'Latino y Mandao pasan a una segunda etapa (lo construido queda apagado). Lo que se pregunta en A-64 a A-69 es cómo se hace legalmente, no si se hace.
+- **Decisión BP (11 dic).** Todos los negocios usan la entrega disponible, también las cocinas de casa, DoorDash Drive incluido: el código no filtra por tipo de cocina; el negocio declara si cocina en casa y acepta en sus términos que cumple las leyes de comida de su estado; y un interruptor del Super Admin («DoorDash para cocinas de casa», encendido de fábrica) lo apaga si DoorDash o usted dicen que no. Nada se enciende en producción antes de la fase 9. Lo que se pregunta en A-70 y A-71 es cómo se hace legalmente, no si se hace.
 - **Decisión C2.** Los servidores de producción estarán en EE. UU. con el proveedor más barato el día que se encienda; el entorno de pruebas (solo datos de ejemplo) está en Alemania.
 - **Otras decisiones (sin letra: están en el plan y en la lista de pendientes).** Hogar: el fundador decidió no mostrar la ley HIC; el servidor topa el depósito (ver A-15). Iglesias: diezmo y donativo en línea no se construyen. Eventos: no hay venta en la puerta ni promotores que vendan cortesías. Salud y Profesionales: nada se cobra en la app.
 
@@ -1131,6 +1160,8 @@ Para nosotros: cuando lleguen las respuestas, cada línea de la lista de pendien
 | A-67 · Quién responde ante el cliente si el repartidor de DoorDash falla | (sin línea: pregunta nueva; plan doordash-drive.md §4.10) |
 | A-68 · La propina al repartidor de DoorDash se pide al pagar | (sin línea: pregunta nueva; plan doordash-drive.md §4.10) |
 | A-69 · DoorDash Drive y la figura de transmisor de dinero | (sin línea: pregunta nueva; plan doordash-drive.md §4.10) |
+| A-70 · Cocinas de casa en la app y con DoorDash Drive | (sin línea: pregunta nueva; plan doordash-drive.md §1.7) |
+| A-71 · DoorDash Drive para Mandao (mandados entre personas) | (sin línea: pregunta nueva; plan doordash-drive.md §1.7) |
 
 
 ## English
@@ -1172,8 +1203,8 @@ Blocks opening: "yes" = without your answer we do not open with that part turned
 | Artificial intelligence | 3 (A-45 – A-47) | 1 |
 | Software licenses and intellectual property | 4 (A-48 – A-51) | 2 |
 | Independent drivers, Shipments and Mandao (decision AZ) | 12 (A-52 – A-63) | 0 |
-| DoorDash Drive backup (decision BN) | 6 (A-64 – A-69) | 0 |
-| **Total** | **69** | **34** |
+| DoorDash Drive backup (decisions BN and BP) | 8 (A-64 – A-71) | 0 |
+| **Total** | **71** | **34** |
 
 ### The questions
 
@@ -2171,6 +2202,34 @@ _For us: plan docs/diseno/plan/doordash-drive.md §4.10 and §2.6; no LAUNCH lin
 
 _For us: plan docs/diseno/plan/doordash-drive.md §4.10 and §2.6; no LAUNCH line yet (destination 9dd)._
 
+##### A-70 · Home kitchens in the app and with DoorDash Drive
+
+**The question.** Some businesses cook at home and sell prepared food through the app, and the founder decided they use the same delivery as everyone else, DoorDash Drive included. What does Pennsylvania require to sell home-made food online (for example, a registration with the Department of Agriculture; and whether the food contains meat or needs refrigeration)? What responsibility does To'Latino have for showing that food and delivering it? What text should the line "I comply with my state's food laws" carry in the business terms?
+
+**What To'Latino does today.** Built on Dec 11 in the test environment, with simulators; there is no DoorDash account and nothing is turned on. At sign-up the business declares whether it cooks at home (the data is not shown to the public). When turning on delivery it accepts a line stating that it complies with its state's food laws. The code does not filter DoorDash by type of kitchen; a Super Admin switch ("DoorDash for home kitchens", per city, on by default) turns it off and those orders move to the next available delivery. To'Latino does not ask for the registration or verify it.
+
+**What we assume.** That it is enough for the business to declare and accept that it complies with its state's food laws, and that To'Latino, as a platform, is not the one who sells or prepares the food. We also assume, without being lawyers, that in Pennsylvania food with meat or that needs refrigeration normally requires a licensed kitchen and that DoorDash may not accept it.
+
+**What would change depending on the answer.** The text of the line in the business terms, whether we ask for the registration number at sign-up, whether the switch is turned off or limited to certain food, and what we show the customer.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: plan docs/diseno/plan/doordash-drive.md §1.7 and §10; no LAUNCH line yet (destination 9dd)._
+
+##### A-71 · DoorDash Drive for Mandao (person-to-person errands)
+
+**The question.** Mandao is the person-to-person errand service, which is in the second stage. Do the DoorDash Drive terms allow using it for those errands? Who answers for what is lost or broken? What value is declared for the package?
+
+**What To'Latino does today.** Nothing: Mandao is built but switched off, and Drive is used only for business orders. This question (and the one asked to DoorDash in the demo) is to decide whether Mandao can use Drive when it is turned on.
+
+**What we assume.** That it cannot be done until DoorDash and you confirm it; therefore nothing is built with Drive for Mandao.
+
+**What would change depending on the answer.** Whether Mandao, in the second stage, uses Drive or only its own drivers, and the liability and declared-value text.
+
+**Blocks opening: no (Mandao is in the second stage).**
+
+_For us: plan docs/diseno/plan/doordash-drive.md §1.7 and §10; no LAUNCH line yet (destination 9dd)._
+
 ### What the founder has already decided and is not asked
 
 The following is already decided; you need not question it, unless your answer to a question contradicts it (then please say so).
@@ -2186,6 +2245,7 @@ The following is already decided; you need not question it, unless your answer t
 - **Decision AJ.** Public photos are reviewed automatically in four layers; only appeals reach the founder. Private photos (messages, help, delivery, claims) never leave our servers. What A-11 asks is whether it is lawful, not whether to do it.
 - **Decision AZ.** Before opening, To'Latino's independent delivery driver (in addition to each business's own driver), businesses' Shipments, Mandao (person to person) and masked calling are added; A-52 to A-63 ask how to do it lawfully, not whether to do it. No external fleet (Uber Direct) is used.
 - **Decision BN (Dec 11).** The platform opens with each business's own driver and DoorDash Drive as backup when the business has no driver of its own; To'Latino's independent driver and Mandao move to a second stage (what was built stays switched off). A-64 to A-69 ask how to do it lawfully, not whether to do it.
+- **Decision BP (Dec 11).** All businesses use the available delivery, home kitchens too, DoorDash Drive included: the code does not filter by type of kitchen; the business declares whether it cooks at home and accepts in its terms that it complies with its state's food laws; and a Super Admin switch ("DoorDash for home kitchens", on by default) turns it off if DoorDash or you say no. Nothing is turned on in production before phase 9. What A-70 and A-71 ask is how to do it lawfully, not whether to do it.
 - **Decision C2.** Production servers will be in the U.S. with the cheapest provider on the day they are turned on; the test environment (sample data only) is in Germany.
 - **Other decisions (no letter: they are in the plan and the checklist).** Home: the founder decided not to display the HIC law; the server caps the deposit (see A-15). Churches: online tithes and donations are not built. Events: no door sales and no promoters selling comps. Health and Professionals: nothing is charged in the app.
 
@@ -2264,3 +2324,5 @@ For us: when the answers arrive, each line of our pending list (LAUNCH) is close
 | A-67 · Who answers to the customer if the DoorDash driver fails | (no line: new question; plan doordash-drive.md §4.10) |
 | A-68 · The tip for the DoorDash driver is asked at checkout | (no line: new question; plan doordash-drive.md §4.10) |
 | A-69 · DoorDash Drive and the money-transmitter role | (no line: new question; plan doordash-drive.md §4.10) |
+| A-70 · Home kitchens in the app and with DoorDash Drive | (no line: new question; plan doordash-drive.md §1.7) |
+| A-71 · DoorDash Drive for Mandao (person-to-person errands) | (no line: new question; plan doordash-drive.md §1.7) |
