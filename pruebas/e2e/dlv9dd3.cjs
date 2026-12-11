@@ -10,6 +10,9 @@
 //   5. El webhook (la ruta real): sin llave 401, cuerpo grande 413, estado inventado 400, desconocida 200 sin nada, repetido ×3 una vez, desordenado no
 //      retrocede (lo que manda es la lectura de la API); hasta entregado: el pedido entregado y el dinero cerrado (drive_closures «delivered»).
 //   6. Cancelar: antes del Dasher se cancela y se cierra («cancela_negocio», con devolución si cancela el pedido); después, 409 y a soporte.
+//   7-8. Lo que la base no deja anotar se deshace en DoorDash; si DoorDash no deja (409), en soporte y el pedido NO va al panel.
+//   9. (revisión, BLOQUEA) Cancelar desde el panel la que quedó en soporte pidiendo: si DoorDash no deja, sigue viva (ni el equipo la toma ni el barrido la
+//      manda otra vez); si deja, cancelada. 10. Soporte atascado más de SOPORTE_HORAS: un aviso al equipo de dinero, una vez.
 // Precondiciones propias (corre dos veces seguidas): sus negocios, su cliente y sus pedidos; enciende «reparto.drive» en hzl solo mientras corre y lo deja
 // como estaba. Guardianes driveWebhookConLlave, driveIdempotente, driveDineroConPermiso, driveLlaveDelEntorno; al revés: alrevesDriveWebhook, alrevesDriveIdem.
 const ENT = require('../lib/entorno.cjs');
@@ -39,8 +42,8 @@ const enTx = async (f) => { const c = await db.connect(); try { await c.query('b
 class ErrorStripe extends Error {}
 const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
   '../tiendas/revision': { pagoBloqueado: async () => null } }).pasarela;
-const avisados = [];
-const avisos = { avisar: async (u, t) => { avisados.push(t); return true; }, avisarMuchos: async () => undefined, avisarNegocio: async (_b, t, v) => { avisados.push(`${t}:${v?.num ?? ''}`); return true; },
+const avisados = [], muchos = [];
+const avisos = { avisar: async (u, t) => { avisados.push(t); return true; }, avisarMuchos: async (ids, t, v, o) => { muchos.push({ ids, t, v, o }); }, avisarNegocio: async (_b, t, v) => { avisados.push(`${t}:${v?.num ?? ''}`); return true; },
   avisarPedido: async (_n, t) => { avisados.push(t); }, avisarEntregado: async () => { avisados.push('entregado'); } };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
 const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
@@ -291,6 +294,50 @@ async function main() {
       `409 al cancelar: la entrega sigue viva aquí (requesting), en SOPORTE, y el pedido NO va al panel (${JSON.stringify(r10)})`);
     const of10 = await OF.ofrecer(B10.id, P10.num, null, null);
     ok(!of10.ok && /DoorDash/.test(of10.msg.es), 'y el equipo no la puede tomar mientras DoorDash la tiene');
+
+    console.log('9 · Cancelar desde el panel la que quedó en SOPORTE pidiendo: si DoorDash no deja, sigue viva (ni el equipo ni el barrido); si deja, cancelada');
+    const cot10 = cotizaciones(), cl10 = async () => (await q1(`select count(*)::int as n from drive_closures where delivery_id = $1::bigint`, [d10.id])).n;
+    const k10 = await DD.cancelarEntregaDrive({ opId: P10.op, por: 'business', actorId: adm, cancelaPedido: true, motivo: 'El cliente ya no lo quiere' });
+    const V10 = await vivas(P10.op);
+    ok(!k10.ok && k10.soporte && V10.length === 1 && V10[0].status === 'requesting' && V10[0].soporte && await DD.driveVivo(db, P10.op) && SIM.entregasDd.get(d10.ext)?.estado === 'enroute_to_pickup' && await cl10() === 0,
+      `DoorDash no deja cancelar (409): NO queda «cancelada» aquí, sigue viva y en soporte, sin cierre (${JSON.stringify(V10)}, ${JSON.stringify(k10)})`);
+    const of10b = await OF.ofrecer(B10.id, P10.num, null, null);
+    ok(!of10b.ok && /DoorDash/.test(of10b.msg.es), 'después de intentar cancelar, el equipo sigue sin poder tomarla');
+    const m10 = await DD.mandarDrive(P10.op, 'nadie_acepta');
+    ok(m10.ok && m10.ya && m10.entrega === d10.id && (await vivas(P10.op)).length === 1 && cotizaciones() === cot10, 'y el paso 4 del barrido (mandarDrive) no la manda otra vez: devuelve la misma, sin cotizar');
+    const k10b = await DD.cancelarEntregaDrive({ opId: P10.op, por: 'tolatino', actorId: adm, cancelaPedido: false, motivo: 'Otra vez' });
+    ok(!k10b.ok && k10b.soporte && (await vivas(P10.op))[0].status === 'requesting', 'un segundo intento tampoco la suelta');
+
+    const B11 = await negocio('rk'); await regla(B11.id, adm);
+    const P11 = await pedido(B11, u);
+    const d11 = await q1(`insert into drive_deliveries (operation_id, status, dispatch_reason) values ($1::bigint, 'requesting', 'a_mano') returning id::text, external_delivery_id as ext`, [P11.op]);
+    const q11 = await DP.cotizarDrive({ idEntrega: d11.ext, numeroPedido: P11.num, negocio: { nombre: 'Prueba', telefono: '+15705550142', direccion: { ...dir9, calle: '12 N Wyoming St' }, instrucciones: null },
+      cliente: { nombre: 'María', telefono: '+15705550143', direccion: dir9, instrucciones: null }, articulos: 1, subtotalCentavos: SUB, propinaCentavos: TIP, sinContacto: false, siNoSeEntrega: 'dispose', recogerEn: null });
+    const a11 = q11.ok ? await DP.aceptarDrive(d11.ext, { propinaCentavos: TIP + 100 }) : q11;
+    // Lo que deja deshacerAceptada cuando la cancelación en DoorDash no contestó (red): en soporte, pidiendo; DoorDash la tiene «created» (antes del Dasher).
+    await q(`update drive_deliveries set support_at = now(), support_reason = 'drive_propina:red' where id = $1::bigint`, [d11.id]);
+    const k11 = await DD.cancelarEntregaDrive({ opId: P11.op, por: 'business', actorId: adm, cancelaPedido: false, motivo: 'El negocio cerró' });
+    const r11 = await q1(`select status, cancelled_by, cancel_reason from drive_deliveries where id = $1::bigint`, [d11.id]);
+    ok(a11.ok && k11.ok && r11.status === 'cancelled' && r11.cancelled_by === 'business' && SIM.entregasDd.get(d11.ext)?.estado === 'cancelled' && !(await DD.driveVivo(db, P11.op))
+      && (await q1(`select count(*)::int as n from drive_ledger where delivery_id = $1::bigint`, [d11.id])).n === 0,
+      `DoorDash deja cancelar: se cancela allá y solo entonces «cancelada» aquí, nada en el libro (${JSON.stringify(r11)})`);
+
+    console.log('10 · Soporte atascado más de SOPORTE_HORAS: un aviso al equipo de dinero de la ciudad, una vez');
+    await q(`insert into staff_members (user_id, role, cities) values ($1::uuid, 'finanzas', array[$2]::text[]) on conflict (user_id) do update set status = 'active', role = 'finanzas', cities = excluded.cities`, [adm, CIU]);
+    await q(`update drive_deliveries set support_at = now() - interval '25 hours' where id = any($1::bigint[])`, [[d10.id, d11.id, d8.id]]);
+    muchos.length = 0;
+    await DD.avisarSoporteAtascado();
+    const de = (id) => muchos.filter((m) => m.t === 'din_alerta' && m.o?.ref?.[0] === 'drive_soporte' && m.o.ref[1] === id);
+    ok(de(d10.id).length === 1 && de(d10.id)[0].ids.includes(adm) && de(d10.id)[0].v.es.detalle.includes(P10.num) && de(d10.id)[0].o.href.includes(P10.num), 'la viva en soporte pasado el tope: aviso al equipo (din_alerta, con el número del pedido)');
+    ok(de(d8.id).length === 1, 'también la que pasó a soporte con Dasher asignado (409 al cancelar)');
+    ok(de(d11.id).length === 0, 'la que DoorDash ya canceló (resuelta, sin aceptar) no avisa');
+    await q(`insert into notifications (user_id, tpl, title, body, ref_kind, ref_id) values ($1::uuid, 'din_alerta', 'x', 'x', 'drive_soporte', $2)`, [adm, d10.id]);
+    muchos.length = 0;
+    await DD.avisarSoporteAtascado();
+    ok(de(d10.id).length === 0, 'con su aviso ya dado, el barrido no la vuelve a avisar');
+    // Las de esta corrida quedan con su aviso (la siguiente corrida sobre la misma base no las arrastra).
+    await q(`insert into notifications (user_id, tpl, title, body, ref_kind, ref_id) values ($1::uuid, 'din_alerta', 'x', 'x', 'drive_soporte', $2)`, [adm, d8.id]);
+    await q(`update staff_members set status = 'removed' where user_id = $1::uuid`, [adm]);
 
     console.log(`   · ${checks} comprobaciones en ${Math.round((Date.now() - t0) / 1000)} s`);
   } finally {

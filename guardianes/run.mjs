@@ -16354,6 +16354,17 @@ const guardianes = {
     const da = cuerpoFn(dd, "deshacerAceptada"), ko = da.search(/if \(!r\.ok\) \{[\s\S]*?support_at = coalesce\(support_at, now\(\)\)[\s\S]*?return false;\n\s+\}/), ca = da.search(/set status = 'cancelled'/), pa = da.search(/await alPanel\(opId\);/);
     if (ko < 0 || ca < 0 || pa < 0 || !(ko < ca && ca < pa)) falla(G, DD, 0, "deshacerAceptada: si DoorDash no canceló, a soporte y nada más; solo después de cancelar allí, «cancelled» y el panel");
     for (const fn of ["aceptada", "sincronizarDrive"]) if (!/deshacerAceptada\(/.test(cuerpoFn(dd, fn))) falla(G, DD, 0, `${fn}: lo que la base no deja anotar se deshace por deshacerAceptada`);
+    // (5) Revisión de 9dd-3 (BLOQUEA) · Una en SOPORTE que sigue pidiendo (requesting/quote: DoorDash la aceptó y no dejó cancelar) está VIVA allá. Cancelarla
+    // desde el panel la vuelve a cancelar en DoorDash y SOLO con su «sí» queda «cancelled» aquí (si no, sale de VIVO: el equipo la toma y el barrido la manda
+    // otra vez: doble entrega). rechazar tampoco la suelta. Y el barrido avisa al equipo de la que pasa de SOPORTE_HORAS (avisarSoporteAtascado).
+    const ce = cuerpoFn(dd, "cancelarEntregaDrive"), rq = ce.search(/if \(d\.status === "requesting" \|\| d\.status === "quote"\) \{/), rqFin = rq < 0 ? -1 : ce.indexOf("\n  }\n", rq);
+    const rama = rq < 0 || rqFin < 0 ? "" : ce.slice(rq, rqFin);
+    const sop = rama.search(/if \(d\.soporte\) \{\n\s+const r = await cancelarDrive\(d\.ext\)[^\n]*\n\s+if \(!r\.ok\) \{[\s\S]*?return \{ ok: false, soporte: true, msg: [^}]*\};\n\s+\}\n\s+\}/), can = rama.search(/set status = 'cancelled'[^`]*where id = \$1::bigint and status in \('requesting', 'quote'\) and \(support_at is null or \$3\)`, \[d\.id, x\.por, d\.soporte\]/);
+    if (!/support_at is not null as soporte from drive_deliveries where operation_id = \$1::bigint and \$\{VIVO\}/.test(ce) || sop < 0 || can < 0 || !(sop < can))
+      falla(G, DD, 0, "cancelarEntregaDrive: una que pide (requesting/quote) en SOPORTE mira support_at: la vuelve a cancelar en DoorDash y solo con su «sí» queda «cancelled»; si no, sigue en soporte");
+    if (!/where id = \$1::bigint and status in \('requesting', 'quote'\) and support_at is null`/.test(cuerpoFn(dd, "rechazar"))) falla(G, DD, 0, "rechazar: una en SOPORTE no se suelta (and support_at is null)");
+    if (!/\n\s+await avisarSoporteAtascado\(\)/.test(cuerpoFn(dd, "barridoDrive")) || !/not exists \(select 1 from notifications n where n\.ref_kind = 'drive_soporte' and n\.ref_id = d\.id::text\)/.test(cuerpoFn(dd, "avisarSoporteAtascado")))
+      falla(G, DD, 0, "barridoDrive: la que pasa de SOPORTE_HORAS en soporte avisa al equipo, una vez (avisarSoporteAtascado)");
     const s = sinComent(ST), pu = cuerpoFn(s, "puede");
     if (!/if \(!s\.puede\("tx", "aprobar"\)\) return no\(/.test(pu)) falla(G, ST, 0, "la puerta exige el permiso de dinero (tx:aprobar)");
     if (!/if \(s\.ciudadesRol\.length && !s\.ciudadesRol\.includes\(c\.ciudad\)\) return no\(/.test(pu) || !/select city_id as ciudad from drive_deliveries where id = \$1::bigint/.test(pu)) falla(G, ST, 0, "la puerta exige que la ciudad de la entrega sea de su rol");

@@ -50,6 +50,14 @@ const casos = [
   [DN, DD, '  const r = await cancelarDrive(ext).catch(() => ({ ok: false as const, estado: 0, codigo: "red", motivo: null }));\n  if (!r.ok) {', '  await cancelarDrive(ext).catch(() => undefined);\n  const r = { ok: true as const };\n  if (!r.ok) {', 'el resultado de cancelarDrive no se tira'],
   [DN, DD, '    return false;\n  }\n  await db().query(`update drive_deliveries set status = \'cancelled\'', '  }\n  await db().query(`update drive_deliveries set status = \'cancelled\'', 'deshacerAceptada: si DoorDash no canceló'],
   [DN, DD, '  if ("rechazo" in antes) return (await deshacerAceptada(entrega, d0.op, d0.ext, antes.rechazo)) ? "cancelled" : d0.status;', '  if ("rechazo" in antes) { await alPanel(d0.op); return "cancelled"; }', 'sincronizarDrive: lo que la base no deja anotar se deshace'],
+  // Revisión de 9dd-3 (BLOQUEA) · Cancelar desde el panel una que pide y está en SOPORTE: el defecto tal como se halló (no mira support_at), sin el «no» de
+  // DoorDash, sin la condición en el update; rechazar que la suelta; el barrido sin el aviso del soporte atascado o avisando cada minuto.
+  [DN, DD, '    if (d.soporte) {\n      const r = await cancelarDrive(d.ext)', '    if (false) {\n      const r = await cancelarDrive(d.ext)', 'cancelarEntregaDrive: una que pide (requesting/quote) en SOPORTE mira support_at'],
+  [DN, DD, '        return { ok: false, soporte: true, msg: NO.soporte! };\n', '', 'cancelarEntregaDrive: una que pide (requesting/quote) en SOPORTE mira support_at'],
+  [DN, DD, " and (support_at is null or $3)`, [d.id, x.por, d.soporte]", "`, [d.id, x.por]", 'cancelarEntregaDrive: una que pide (requesting/quote) en SOPORTE mira support_at'],
+  [DN, DD, "where id = $1::bigint and status in ('requesting', 'quote') and support_at is null`, [entrega, motivo]", "where id = $1::bigint and status in ('requesting', 'quote')`, [entrega, motivo]", 'rechazar: una en SOPORTE no se suelta'],
+  [DN, DD, '  await avisarSoporteAtascado().catch(() => undefined);\n', '', 'barridoDrive: la que pasa de SOPORTE_HORAS en soporte avisa al equipo'],
+  [DN, DD, "        and not exists (select 1 from notifications n where n.ref_kind = 'drive_soporte' and n.ref_id = d.id::text)\n", '', 'barridoDrive: la que pasa de SOPORTE_HORAS en soporte avisa al equipo'],
   // Las llaves de DoorDash y su modo.
   [LL, LV, '    if (!esModoDoordash(modoDoordash)) return mal(', '    if (false) return mal(', 'revisarTexto: las llaves de DoorDash exigen su modo'],
   [LL, LV, '    if (prod && modoDoordash !== "produccion") return mal(', '    if (false) return mal(', 'revisarTexto: las llaves de DoorDash exigen su modo'],

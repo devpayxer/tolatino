@@ -27,6 +27,8 @@ _Pantallas: Sistema › Flags («reparto.drive» y «reparto.drive_sin_cocinas_c
 - **Pedido con alcohol:** nunca va a DoorDash, ni aunque alguien lo intente a mano: la base lo rechaza.
 - **El negocio cancela antes del repartidor de DoorDash:** se cancela en DoorDash, se cierra la entrega y, si se cancela el pedido, el cliente recibe su dinero.
 - **Cancelar con el repartidor ya asignado:** DoorDash no deja; queda «a soporte».
+- **Cancelar una entrega que ya está «a soporte»:** se vuelve a pedir la cancelación a DoorDash. Solo si DoorDash la cancela queda cancelada aquí; si no, sigue «a soporte» y viva: el equipo no puede tomar el pedido ni se vuelve a mandar a DoorDash (serían dos entregas).
+- **Una entrega lleva más de 24 h «a soporte»:** el equipo de dinero de esa ciudad (Admin y Finanzas) recibe un aviso, una sola vez, con el número del pedido. Hay que revisarla con DoorDash antes de mover el pedido.
 - **Llaves del otro entorno:** DoorDash queda apagado y nada se firma.
 - **DoorDash contesta «demasiadas»:** las llamadas esperan un minuto (y «Probar» también).
 
@@ -64,6 +66,8 @@ _Pantallas: Sistema › Flags («reparto.drive» y «reparto.drive_sin_cocinas_c
 - **Order with alcohol:** never goes to DoorDash, even if someone tries by hand: the database rejects it.
 - **The business cancels before DoorDash's driver:** it is cancelled on DoorDash, the delivery is closed and, if the order is cancelled, the customer gets their money back.
 - **Cancel with the driver already assigned:** DoorDash does not allow it; it goes «to support».
+- **Cancelling a delivery that is already «to support»:** the cancellation is asked of DoorDash again. Only if DoorDash cancels it is it cancelled here; if not, it stays «to support» and live: the team cannot take the order and it is not sent to DoorDash again (that would be two deliveries).
+- **A delivery has been «to support» for more than 24 h:** the city's money team (Admin and Finance) gets a notice, only once, with the order number. Check it with DoorDash before moving the order.
 - **Keys from the other environment:** DoorDash stays off and nothing is signed.
 - **DoorDash answers «too many»:** calls wait a minute (and «Test» too).
 
