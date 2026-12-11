@@ -31400,6 +31400,11 @@ const guardianes = {
       [/if not flag_en_ciudad\('reparto\.drive', o\.city_id\) then raise exception/, "solo con reparto.drive encendido en la ciudad"]])
       if (!re.test(sa)) falla(G, MIG, 0, `operation_drive_splits_antes: ${m}`);
     if (!/create trigger operations_drive_fijo before update of delivery_cents, tip_cents on operations for each row execute function operations_drive_fijo\(\);/.test(todo) || /drop trigger (?:if exists )?operations_drive_fijo on operations;(?![\s\S]*create trigger operations_drive_fijo )/.test(todo)) falla(G, MIG, 0, "una regla nueva no mueve un pedido hecho (operations_drive_fijo)");
+    // BP · Encienden Drive los que venden productos con pedido en la app (por capacidad: la categoría admite pedidos y el negocio los tiene); los de solo
+    // servicios, nunca. Y el interruptor de las cocinas de casa existe, por ciudad.
+    if (!/if new\.drive_mode <> 'off' and not drive_puede_negocio\(b\.id\) then raise exception/.test(sp(ultimaFn("business_drive_rules_antes")))
+      || !/where b\.id = p_business and c\.allowed_modules \? 'pedidos' and 'pedidos' = any \(b\.modules_on\)/.test(sp(ultimaFn("drive_puede_negocio")))) falla(G, MIG, 0, "BP: solo los negocios que venden productos con pedido en la app (su categoría admite pedidos y los tienen encendidos) encienden DoorDash; los de servicios no");
+    if (!/\('reparto\.drive_cocinas_casa', false, true,/.test(todo)) falla(G, MIG, 0, "BP: el interruptor reparto.drive_cocinas_casa existe y se acota por ciudad");
     const cierre = cuerpoFn(d, "cerrarDrive");
     if (!cierre || /drive_regla_negocio|reglaDriveDe\(/.test(cierre) || !/join operation_drive_splits s on s\.operation_id = d\.operation_id/.test(cierre)) falla(G, D, 0, "el cierre usa lo congelado con el pedido (operation_drive_splits), nunca la regla de hoy");
   },

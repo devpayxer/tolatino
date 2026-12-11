@@ -13,7 +13,7 @@ const R = ENT.RAIZ;
 let bien = 0, total = 0;
 const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } else console.log(`  ✗ ${m}`); };
 
-const M2 = 'packages/db/migrations/0422_drive_entregas.sql', M3 = 'packages/db/migrations/0423_drive_dinero.sql';
+const M1 = 'packages/db/migrations/0421_drive_reglas.sql', M2 = 'packages/db/migrations/0422_drive_entregas.sql', M3 = 'packages/db/migrations/0423_drive_dinero.sql';
 const D = 'apps/web/lib/drive-dinero.ts', K = 'apps/web/lib/drive-dinero-calculo.ts', P = 'apps/web/lib/pedir.ts', C = 'apps/web/lib/cobros.ts';
 const U = 'driveRecobroUnCamino', T = 'drivePropinaIntegra', L = 'driveLibroSoloInsercion', S = 'drivePrecioDelServidor';
 const casos = [
@@ -52,6 +52,9 @@ const casos = [
   [U, 'M6: el día de inicio lo pone quien escribe (se puede atrasar)', M3, "  new.started_at := now(); new.created_at := now();", "  new.created_at := now();", true],
   [U, 'M6: 90 días en vez de 60', M3, "p_at < s.started_at + interval '60 days'", "p_at < s.started_at + interval '90 days'", true],
   [L, 'M6: el inicio de la ciudad se puede editar', M3, 'create trigger drive_city_starts_inmutable before update or delete on drive_city_starts', 'create trigger drive_city_starts_inmutable before delete on drive_city_starts', true],
+  // BP: los de solo servicios no encienden DoorDash.
+  [S, 'BP: un negocio de servicios con «pedidos» encendido enciende DoorDash (la categoría no se mira)', M1, "where b.id = p_business and c.allowed_modules ? 'pedidos' and 'pedidos' = any (b.modules_on)", "where b.id = p_business and 'pedidos' = any (b.modules_on)", true],
+  [S, 'BP: cualquier negocio enciende DoorDash', M1, "  if new.drive_mode <> 'off' and not drive_puede_negocio(b.id) then", "  if false then", true],
   // Propina con comisión.
   [T, 'la propina paga comisión (subtotal + propina)', P, 'total, subtotal: sub - desc, pm, userId', 'total, subtotal: sub - desc + propina, pm, userId', true],
   [T, 'el recobro sin la propina entera', K, 'export const recobroDe = (costo: number, propina: number) => costo + propina;', 'export const recobroDe = (costo: number, propina: number) => costo + Math.floor(propina * 0.9);', true],

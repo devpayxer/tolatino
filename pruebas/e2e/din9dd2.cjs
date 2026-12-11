@@ -140,7 +140,23 @@ async function main() {
     const B0 = await negocio('r');
     const BX = await negocio('x', 'NEG-AUTO');
     let r = await DR.guardarReglaDrive(BX.id, u, { modo: 'always', cliente: 'fixed', cargo: 300, desde: 0, rebajado: 0, tope: 800 }, null);
-    ok(!r.ok && /restaurantes y mercados/.test(r.msg.es) && /restaurants and markets/.test(r.msg.en), 'solo restaurantes y mercados encienden DoorDash (ES/EN)');
+    ok(!r.ok && /venden productos con pedidos/.test(r.msg.es) && /sell products with in-app orders/.test(r.msg.en), 'BP: un negocio de servicios (Auto) no enciende DoorDash aunque tenga «pedidos» marcado: su categoría no vende con pedido (ES/EN)');
+    // BP · Una tienda (floristería, regalos) con pedidos en la app sí; la misma sin pedidos encendidos, no (por capacidad, no por lista de familias).
+    const BT = await negocio('t', 'NEG-TIENDA');
+    r = await DR.guardarReglaDrive(BT.id, u, { modo: 'fallback', cliente: 'fixed', cargo: 300, desde: 0, rebajado: 0, tope: 800 }, null);
+    ok(r.ok, 'BP: una tienda o floristería (NEG-TIENDA) con pedidos en la app enciende DoorDash' + (r.ok ? '' : ' · ' + r.msg.es));
+    const BT2 = await negocio('t2', 'NEG-TIENDA');
+    await q(`update businesses set modules_on = '{shop}' where id = $1`, [BT2.id]);
+    r = await DR.guardarReglaDrive(BT2.id, u, { modo: 'fallback', cliente: 'fixed', cargo: 300, desde: 0, rebajado: 0, tope: 800 }, null);
+    ok(!r.ok && /Pedidos/.test(r.msg.es), 'BP: la misma tienda sin pedidos encendidos, no (no tiene qué entregar por la app)');
+    const BS = await negocio('s', 'NEG-BELL');
+    await q(`update businesses set modules_on = '{svc,citas}' where id = $1`, [BS.id]);
+    ok(!(await DR.guardarReglaDrive(BS.id, u, { modo: 'always', cliente: 'fixed', cargo: 300, desde: 0, rebajado: 0, tope: 800 }, null)).ok, 'BP: un negocio de solo servicios (Belleza) no enciende DoorDash');
+    const fc = await q1(`select enabled, scopable from feature_flags where key = 'reparto.drive_cocinas_casa'`);
+    ok(fc && fc.scopable === true && fc.enabled === false, 'BP: reparto.drive_cocinas_casa existe, por ciudad (nace apagado como todo interruptor del reparto)');
+    const BK = await negocio('k');
+    await q(`update businesses set works_from_home = true where id = $1`, [BK.id]);
+    ok((await q1(`select drive_cocina_casa($1) as a, drive_cocina_casa($2) as b`, [BK.id, BT.id])).a === true && (await q1(`select drive_cocina_casa($1) as b`, [BT.id])).b === false, 'BP: la cocina de casa sale del dato del alta (Comida que trabaja desde casa); una tienda no lo es');
     r = await DR.guardarReglaDrive(B0.id, u, { modo: 'always', cliente: 'fixed', cargo: 300, desde: 0, rebajado: 0, tope: 1600 }, null);
     ok(!r.ok && /\$15/.test(r.msg.es), 'el tope del negocio va de $0 a $15');
     const R1 = await regla(B0.id, u);

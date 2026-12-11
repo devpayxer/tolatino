@@ -9,7 +9,14 @@
 -- (3) business_drive_rules: lo que el NEGOCIO elige (Panel › Entrega), versionado y SOLO DE INSERCIÓN: drive_mode (off · fallback · always), lo que paga
 --     el cliente (fixed · free_over · reduced_over · full, con su cargo, su monto «desde» y su cargo rebajado) y el tope que cubre por pedido. La BASE la
 --     revisa al insertar contra los límites VIGENTES de su ciudad (nunca la pantalla): fuera de ellos no entra. La ciudad la pone la base (la del
---     negocio); solo Restaurantes (NEG-FOOD) y Mercados (NEG-MERC) pueden encender Drive (BO #10). Congela qué límites rigieron (limits_rule_id).
+--     negocio). Encienden Drive los negocios que VENDEN PRODUCTOS CON PEDIDO EN LA APP (BP, «todos usan la entrega disponible»; antes BO #10 lo limitaba
+--     a Restaurantes y Mercados): por CAPACIDAD, no por lista de familias (drive_puede_negocio): su categoría admite el módulo de pedidos
+--     (categories.allowed_modules ? 'pedidos': hoy Comida, Mercados y Tiendas, con panaderías, florerías y tiendas de regalos dentro) y el negocio lo
+--     tiene encendido. Los de solo servicios (citas, cotizaciones) no tienen nada que entregar. Una familia a la que el Catálogo le dé pedidos entra sola.
+--     Congela qué límites rigieron (limits_rule_id).
+-- (1b) feature_flags «reparto.drive_cocinas_casa»: si las cocinas de casa (comida que se hace en casa: categoría Comida con works_from_home, el dato del
+--     alta; drive_cocina_casa) pueden usar Drive en la ciudad. Solo existe en la base: la regla del negocio lo respeta cuando 9dd-3/9dd-6 lo cableen.
+--     Nace APAGADO como todo interruptor del reparto (guardián trianguloReparto: nada del reparto nace prendido, tampoco en producción).
 -- (4) drive_cargo_cliente(...): LA cuenta de lo que paga el cliente por la entrega con la regla del negocio (centavos enteros). La misma, en
 --     apps/web/lib/drive-dinero-calculo.ts › cargoClienteDrive; el servidor congela con ella al pedir y la base la comprueba (0423, operation_drive_splits).
 --     · fixed: el cargo · free_over: 0 desde el monto, el cargo debajo · reduced_over: el rebajado desde el monto · full: el costo de la cotización de
@@ -24,6 +31,9 @@ set local statement_timeout = '1min';
 -- ════════════════════ (1) El interruptor ════════════════════
 insert into feature_flags (key, enabled, scopable, note) values
   ('reparto.drive', false, true, '9dd · DoorDash Drive de respaldo (BN): el pedido que el equipo del negocio no puede llevar lo lleva DoorDash. Apagado de fábrica; por ciudad.')
+on conflict (key) do nothing;
+insert into feature_flags (key, enabled, scopable, note) values
+  ('reparto.drive_cocinas_casa', false, true, '9dd (BP) · Las cocinas de casa (comida hecha en casa, works_from_home) pueden pedir DoorDash Drive en la ciudad. Por ciudad; lo cablean 9dd-3/9dd-6.')
 on conflict (key) do nothing;
 
 -- ════════════════════ (2) Los límites de la ciudad ════════════════════
@@ -86,6 +96,17 @@ create table if not exists business_drive_rules (
 );
 create index if not exists business_drive_rules_vigente on business_drive_rules (business_id, id desc);
 
+-- ¿Este negocio puede llevar DoorDash? Vende productos con pedido en la app: su categoría admite el módulo de pedidos y el negocio lo tiene encendido.
+create or replace function drive_puede_negocio(p_business text) returns boolean language sql stable as $$
+  select exists (select 1 from businesses b join categories c on c.id = b.category_id
+                  where b.id = p_business and c.allowed_modules ? 'pedidos' and 'pedidos' = any (b.modules_on))
+$$;
+-- ¿Es una cocina de casa? Comida hecha en casa: la categoría Comida y el «trabaja desde casa» del alta (businesses.works_from_home). Para 9dd-3/9dd-6
+-- (reparto.drive_cocinas_casa).
+create or replace function drive_cocina_casa(p_business text) returns boolean language sql stable as $$
+  select coalesce((select b.category_id = 'NEG-FOOD' and b.works_from_home from businesses b where b.id = p_business), false)
+$$;
+
 create or replace function business_drive_rules_antes() returns trigger language plpgsql as $$
 declare b businesses; l record;
 begin
@@ -93,8 +114,8 @@ begin
   select * into b from businesses where id = new.business_id;
   if b.id is null then raise exception 'drive: ese negocio no existe' using errcode = '23514', hint = 'drive_regla'; end if;
   new.city_id := b.city_id; new.created_at := now();
-  if new.drive_mode <> 'off' and b.category_id not in ('NEG-FOOD', 'NEG-MERC') then
-    raise exception 'drive: solo Restaurantes y Mercados llevan DoorDash' using errcode = '23514', hint = 'drive_categoria';
+  if new.drive_mode <> 'off' and not drive_puede_negocio(b.id) then
+    raise exception 'drive: solo los negocios que venden productos con pedido en la app llevan DoorDash' using errcode = '23514', hint = 'drive_categoria';
   end if;
   select * into l from drive_limites(new.city_id);
   new.limits_rule_id := l.regla_id;

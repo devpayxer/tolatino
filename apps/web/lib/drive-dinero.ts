@@ -86,7 +86,7 @@ export async function guardarReglaDrive(negocio: string, userId: string, v: Valo
     });
   } catch (x) {
     const h = (x as { hint?: string })?.hint;
-    if (h === "drive_categoria") return no("DoorDash es solo para restaurantes y mercados.", "DoorDash is only for restaurants and markets.");
+    if (h === "drive_categoria") return no("DoorDash es para negocios que venden productos con pedidos en la app (enciende Pedidos primero).", "DoorDash is for businesses that sell products with in-app orders (turn on Orders first).");
     if (h === "drive_minimo") return no("En tu ciudad el cliente paga un mínimo por la entrega con DoorDash: sube el cargo.", "In your city the customer pays a minimum for DoorDash delivery: raise the fee.");
     if (h === "drive_tope") return no("Lo que cubres por pedido pasa el máximo de tu ciudad: bájalo.", "What you cover per order is over your city's maximum: lower it.");
     throw x;
