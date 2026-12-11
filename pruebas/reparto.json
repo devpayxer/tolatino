@@ -100,7 +100,8 @@
    "segent9b",
    "qa2-panel-sin-red",
    "mdo9w12cod",
-   "qa6-dinero-estricto"
+   "qa6-dinero-estricto",
+   "dlv9dd3"
   ],
   [
    "em4e",
@@ -776,6 +777,7 @@
   "evt6noche": 20,
   "qa6-admin-inicio-colas": 4,
   "qa6-dinero-estricto": 3,
-  "din9dd2": 15
+  "din9dd2": 15,
+  "dlv9dd3": 5
  }
 }
