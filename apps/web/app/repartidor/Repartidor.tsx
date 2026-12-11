@@ -232,7 +232,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   };
 
   const B: Bloque[] = [];
-  const cuenta = { nombre, tel, equipos, terminos, perfil, papeles, pagos, calif };
+  const cuenta = { nombre, tel, equipos, terminos, perfil, papeles, pagos, calif, altaOn };
   // 9w-7 · Quien reparte solo como independiente de To'Latino no tiene equipo de negocio, pero sí turno: con un equipo O con una fuente hay app (la barra de
   // abajo y el inicio). Con «Unirme a un negocio con un código» abierto, no: sale el formulario del código. (9w-7b, M8: ya no se arma un equipo falso con
   // id «»; nada manda el id de una fila que no existe.)
@@ -503,7 +503,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     const x = det, cash = x.efectivo != null, vivo = x.status === "confirmed";
     B.push({ type: "head", eye: `${x.negocio.nombre.toUpperCase()} · ${x.mercado ? E2("PEDIDO DEL MERCADO", "MARKET ORDER") : E2("PEDIDO", "ORDER")} ${numVisible(x.numero)}`, t: x.calle ?? E2("Entrega", "Delivery"), s: [x.apto, x.zip, x.mi != null ? `${x.mi} mi` : null].filter(Boolean).join(" · "), onBack: () => ir(t === "inicio" ? "" : `?t=${t}`) });
     B.push({ type: "kv", items: [{ k: E2("CLIENTE", "CUSTOMER"), v: x.cliente }, { k: E2("LLEGA", "ARRIVES"), v: x.llega ?? x.listo ?? "—" },
-      { k: E2("COBRO", "PAYMENT"), v: cash ? E2(`Cobrar ${money(x.efectivo!)} en efectivo`, `Collect ${money(x.efectivo!)} cash`) : x.pagado ? E2("Pagado con tarjeta", "Paid by card") : E2("Pagado", "Paid") },
+      { k: E2("COBRO", "PAYMENT"), v: cash ? (x.status !== "done" ? E2(`Cobrar ${money(x.efectivo!)} en efectivo`, `Collect ${money(x.efectivo!)} cash`) : E2(`Cobrados ${money(x.efectivo!)} en efectivo`, `${money(x.efectivo!)} cash collected`)) : x.pagado ? E2("Pagado con tarjeta", "Paid by card") : E2("Pagado", "Paid") },
       { k: E2("PROPINA", "TIP"), v: x.propina ? money(x.propina) : "—" }] });
     // 9n · El envío del mercado: ya está pesado y pagado con tarjeta (no se cobra nada al entregar) y siempre lleva prueba.
     if (x.mercado && vivo) B.push({ type: "note", tone: "info", icon: "bag", t: E2("Pedido del mercado: ya está pesado y pagado con tarjeta, no cobras nada. Al entregar, toma la foto o escribe el código que te dice el cliente: es obligatorio.", "Market order: it is already weighed and paid by card, you collect nothing. On delivery, take the photo or type the code the customer tells you: it is required.") });

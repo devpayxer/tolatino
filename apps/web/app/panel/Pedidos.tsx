@@ -171,7 +171,9 @@ export function pedidoDetalle(c: Ctx): Sec {
     // 9n · El código de recogida (solo lo ves tú): díselo al repartidor al darle el pedido.
     if (k9?.recogida && x.repartidor && !k9.recogido && x.st !== "out") out.push({ type: "rows", k: E2("CÓDIGO DE RECOGIDA", "PICKUP CODE"), items: [{ icon: "lock", t: k9.recogida, s: E2("Díselo al repartidor cuando le des el pedido. El cliente no lo ve.", "Tell it to the driver when you hand over the order. The customer does not see it."), chev: false, compact: true,
       acts: [{ l: E2("Ya se lo di", "Already handed over"), v: "secondary", off: c.pending, onClick: () => c.run(() => repRecogido(c.d.id, x.numero), E2("Listo: puede marcar «Recogí».", "Done: they can mark “Picked up”.")) }] }] });
-    else out.push({ type: "note", tone: "info", icon: "truck", t: E2("Sin repartidores en la app: invítalos en Entrega, o marca tú «Salió en camino» y «Entregado».", "No drivers in the app: invite them in Delivery, or mark “Out for delivery” and “Delivered” yourself."), cta: E2("Entrega", "Delivery"), onCta: () => c.go("dlv") });
+    // QA5 · Este aviso era el «else» del código de recogida: salía también con un repartidor asignado y en camino («Sin repartidores en la app» junto a «Juan va en camino»).
+    // Solo corresponde cuando no hay repartidor, ni oferta abierta, ni nadie activo del equipo.
+    if (!x.repartidor && !k9?.oferta && !R.length) out.push({ type: "note", tone: "info", icon: "truck", t: E2("Sin repartidores en la app: invítalos en Entrega, o marca tú «Salió en camino» y «Entregado».", "No drivers in the app: invite them in Delivery, or mark “Out for delivery” and “Delivered” yourself."), cta: E2("Entrega", "Delivery"), onCta: () => c.go("dlv") });
   }
   // 9n · La prueba de la entrega (foto privada o el código del cliente) y los mensajes del repartidor al cliente.
   if (x.rep9n && (x.rep9n.prueba.length || x.rep9n.mensajes)) {

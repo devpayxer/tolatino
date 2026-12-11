@@ -33,6 +33,7 @@ cobra de To'Latino. Esta ayuda cuenta de dónde sale cada cosa; el detalle está
 | Caso | Qué pasa |
 |---|---|
 | Todavía no estás **Activo** | **To'Latino** no sale para recibir pedidos en Inicio. Perfil › Documentos dice qué falta. |
+| Guardaste tu vehículo pero aún no subes ningún papel | En Perfil sale **Termina tu alta**: te lleva a los pasos que faltan. Cuando ya subiste los tres papeles y solo falta tu cuenta de pagos o la verificación, la pantalla dice **Te faltan pasos de tu parte** (no «Estamos revisando»). |
 | Se te vence un papel | Recibes avisos a los 30, 7 y 1 día. Si vence, pasas a **En pausa** y no recibes ofertas hasta subir el vigente. |
 | Tu estado es **Suspendido** | **Conectarme** no se puede tocar. Te mandamos el motivo y, si es temporal, hasta cuándo. |
 | Rechazas una oferta | No pasa nada: no pierdes puntos ni se te desconecta. |
@@ -98,6 +99,7 @@ To'Latino and are paid by To'Latino. This help says where each thing comes from;
 | Case | What happens |
 |---|---|
 | You are not **Active** yet | **To'Latino** does not show up to receive orders on Home. Profile › Documents says what is missing. |
+| You saved your vehicle but have not uploaded any paper yet | Profile shows **Finish your sign-up**: it takes you to the steps still missing. When you have uploaded all three papers and only your payout account or the background check is missing, the screen says **You still have steps to do** (not «We are reviewing»). |
 | A paper is about to expire | You get notices at 30, 7 and 1 day. If it expires, you become **Paused** and receive no offers until you upload the current one. |
 | Your status is **Suspended** | **Connect** cannot be tapped. We send you the reason and, if temporary, until when. |
 | You reject an offer | Nothing happens: you lose no points and are not disconnected. |

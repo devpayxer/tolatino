@@ -46,7 +46,7 @@ export async function listaRepartidores(s: Staff, f: FiltroDlv): Promise<{ filas
   const r = await db().query<FilaDlv & { desde_ts: string }>(
     `/* pantalla */ with p as (
        select d.user_id, min(coalesce(d.accepted_at, d.created_at)) as desde, bool_or(d.online and d.status = 'active') as en_linea,
-              array_agg(distinct b.name) filter (where d.status = 'active' and b.name is not null) as equipos,
+              array_agg(distinct case when d.kind = 'independent' then 'To''Latino' else b.name end) filter (where d.status = 'active' and (b.name is not null or d.kind = 'independent')) as equipos,
               (array_agg(coalesce(b.city_id, d.city_id) order by coalesce(d.accepted_at, d.created_at) desc))[1] as ciudad
          from delivery_drivers d left join businesses b on b.id = d.business_id
         where d.user_id is not null and (d.accepted_at is not null or d.kind = 'independent') and ($1::text[] is null or coalesce(b.city_id, d.city_id) = any($1::text[]))

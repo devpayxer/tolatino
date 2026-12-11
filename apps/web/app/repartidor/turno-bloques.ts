@@ -60,7 +60,7 @@ export function bloquesTurno(a: { E2: Tr; t: Turno; nombre: string; pend: boolea
   conectar: Fn; desconectar: Fn; fuente: (id: string, on: boolean) => void; ocupadas: Record<string, true>; unirme: Fn }): Bloque[] {
   const { E2, t } = a, B: Bloque[] = [];
   const fnom = (f: Turno["fuentes"][number]) => (f.kind === "independent" ? "To'Latino" : f.nombre ?? "—");
-  const fsub = (f: Turno["fuentes"][number]) => (f.kind === "independent" ? (f.puede ? E2("Pedidos independientes", "Independent orders") : E2("Tus papeles siguen en revisión", "Your paperwork is still in review")) : E2("Tu equipo", "Your team"));
+  const fsub = (f: Turno["fuentes"][number]) => (f.kind === "independent" ? (f.puede ? E2("Pedidos independientes", "Independent orders") : f.estado === "paused" ? E2("En pausa: revisa tus documentos en Perfil", "Paused: check your documents in Profile") : f.estado === "suspended" ? E2("Tu cuenta de independiente está suspendida", "Your independent account is suspended") : E2("Tus papeles siguen en revisión", "Your paperwork is still in review")) : E2("Tu equipo", "Your team"));
   const on = t.enLinea, hay = t.fuentes.some((f) => f.receiving && f.puede);
   B.push({ type: "head", eye: "TO'LATINO REPARTIDOR", t: on ? E2("Buscando pedidos", "Looking for orders") : E2("Desconectado", "Offline"),
     s: on ? E2("Te avisamos en cuanto llegue uno. Deja la app abierta.", "We tell you as soon as one arrives. Keep the app open.") : E2("Elige de dónde recibir pedidos y conéctate.", "Choose where to receive orders from and go online.") });

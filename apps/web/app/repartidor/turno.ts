@@ -15,7 +15,7 @@ const no = (es: string, en: string): Res => ({ ok: false, msg: { es, en } });
 const UUIDT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ID = /^\d{1,18}$/;
 
-export type Fuente = { id: string; kind: "fixed" | "independent"; nombre: string | null; receiving: boolean; puede: boolean };
+export type Fuente = { id: string; kind: "fixed" | "independent"; nombre: string | null; receiving: boolean; puede: boolean; estado?: string | null };
 export type Turno = { perfil: boolean; enLinea: boolean; fuentes: Fuente[]; suspendido: boolean };
 
 export async function miTurno(userId: string): Promise<Turno> {
@@ -28,7 +28,7 @@ export async function miTurno(userId: string): Promise<Turno> {
   ]);
   const p = perfil.rows[0] ?? null;
   const fuentes = filas.rows.map((f): Fuente => f.kind === "independent"
-    ? { id: f.id, kind: f.kind, nombre: null, receiving: !!p?.recibe, puede: p?.indep === "active" }
+    ? { id: f.id, kind: f.kind, nombre: null, receiving: !!p?.recibe, puede: p?.indep === "active", estado: p?.indep ?? null }
     : { id: f.id, kind: f.kind, nombre: f.nombre, receiving: f.receiving, puede: true });
   const enLinea = !!p?.online || filas.rows.some((f) => f.kind === "fixed" && f.online);
   return { perfil: !!p, enLinea, fuentes, suspendido: !!sancion };

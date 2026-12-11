@@ -82,7 +82,9 @@ export function bloquesGanancias(a: { E2: Tr; es: boolean; g: Ganancias; cobro: 
     s: `${n.entregas} ${n.entregas === 1 ? E2("entrega", "delivery") : E2("entregas", "deliveries")} ${E2("esta semana", "this week")} · ${E2("propinas", "tips")} ${money(n.propinas)} · ${n.acordadoCents != null ? `${E2("acordado", "agreed")} ${money(n.acordadoCents)} ${E2("por entrega", "per delivery")}${n.periodo ? ` · ${PERIODO(E2)[n.periodo]}` : ""} · ${E2("esta semana", "this week")} ${money(n.acordadoSemanaCents)}${n.sinAcuerdoSemana > 0 ? ` (${n.sinAcuerdoSemana} ${E2("sin acordado", "with no agreement")})` : ""}` : E2("lo acordado con tu negocio", "what you agreed with your business")}`,
     tag: E2("TE PAGA EL NEGOCIO", "YOUR BUSINESS PAYS"), tone: "neutral", chev: false });
   if (por.length) B.push({ type: "rows", k: E2("POR NEGOCIO", "BY BUSINESS"), items: por });
-  B.push(g.viajes.length ? { type: "rows", k: `${E2("VIAJES", "TRIPS")} · ${g.viajesTotal}`, ...(g.viajesTotal > g.viajes.length ? { link: E2("Ver todos", "See all"), onLink: a.verViajes } : {}), items: g.viajes.map((v) => filaViaje(E2, es, v)) }
+  // QA5 · «Viajes» son los tramos (Envío y Mandao): un repartidor FIJO que ya entregó pedidos de su negocio no tiene ninguno, y «Todavía no hay viajes» junto a «2 entregas esta semana» se contradecía.
+  const soloNegocio = !g.conLibro && g.negocios.some((n) => n.entregas > 0);
+  if (!(soloNegocio && !g.viajes.length)) B.push(g.viajes.length ? { type: "rows", k: `${E2("VIAJES", "TRIPS")} · ${g.viajesTotal}`, ...(g.viajesTotal > g.viajes.length ? { link: E2("Ver todos", "See all"), onLink: a.verViajes } : {}), items: g.viajes.map((v) => filaViaje(E2, es, v)) }
     : { type: "empty", icon: "truck", t: E2("Todavía no hay viajes", "No trips yet"), s: E2("Aquí ves cada viaje que llevas y lo que ganaste por él.", "Here you see each trip you carry and what you earned for it.") });
   if (g.conLibro) B.push(g.movs.filas.length ? { type: "rows", k: E2("MOVIMIENTOS", "ACTIVITY"), link: E2("Ver todos", "See all"), onLink: a.verMovs, items: g.movs.filas.map((m) => filaMov(E2, es, m)) }
     : { type: "empty", icon: "wallet", t: E2("Sin movimientos todavía", "No activity yet"), s: E2("Cada entrega, propina y pago aparece aquí y nunca se borra.", "Every delivery, tip and payout shows here and is never deleted.") });
@@ -124,7 +126,7 @@ export function bloquesMovimientos(a: { E2: Tr; es: boolean; filas: Movimiento[]
 }
 
 /* ════════ Cuenta (3b) ════════ */
-export type CuentaDatos = { nombre: string; tel: string; equipos: MiRep[]; terminos: Terminos[]; perfil: PerfilRep | null; papeles: MisPapeles | null; pagos: Saldo | null; calif?: MiCalificacion | null };
+export type CuentaDatos = { nombre: string; tel: string; equipos: MiRep[]; terminos: Terminos[]; perfil: PerfilRep | null; papeles: MisPapeles | null; pagos: Saldo | null; calif?: MiCalificacion | null; altaOn?: boolean };
 const ESTADO_INDEP = (E2: Tr): Record<string, [string, string]> => ({ applying: [E2("EN TRÁMITE", "IN PROGRESS"), "neutral"], review: [E2("EN REVISIÓN", "IN REVIEW"), "neutral"], active: [E2("ACTIVO", "ACTIVE"), "signal"], paused: [E2("EN PAUSA", "PAUSED"), "action"], suspended: [E2("SUSPENDIDO", "SUSPENDED"), "danger"], ended: [E2("TERMINADO", "ENDED"), "neutral"] });
 const propuestas = (t: Terminos[]) => t.filter((x) => x.estado === "propuesta");
 const nombreNegocio = (eq: MiRep[], id: string, E2: Tr) => eq.find((e) => e.negocio.id === id)?.negocio.nombre ?? E2("Tu negocio", "Your business");
@@ -140,6 +142,10 @@ export function bloquesCuenta(a: { E2: Tr; es: boolean; d: CuentaDatos; verTraba
     filas.push({ key: "docs", icon: "folder", t: E2("Documentos", "Documents"), s: d.papeles.falta ? E2(d.papeles.falta.es, d.papeles.falta.en) : E2("Licencia, seguro y registro del vehículo", "License, insurance and vehicle registration"),
       tag: mal ? E2("REVISAR", "CHECK") : d.papeles.estado === "active" ? E2("AL DÍA", "UP TO DATE") : undefined, tone: mal ? "action" : "signal", chev: true, onClick: a.verDocs });
   }
+  // QA5 · Quien empezó el alta (guardó su vehículo) pero aún no sube el primer papel sigue en «none» (la base lo pasa a «applying» con el primero): sin esta fila no
+  // había cómo volver a «Tu alta» desde Cuenta, y Inicio le dice «termina tu alta en Cuenta».
+  if (!indep && d.altaOn && d.perfil != null && d.perfil.estado === "none" && d.equipos.length === 0) filas.push({ key: "docs", icon: "folder", t: E2("Termina tu alta", "Finish your sign-up"), s: E2("Tus papeles y tu cuenta de pagos para repartir como independiente.", "Your documents and payout account to deliver as an independent."),
+    tag: E2("FALTA", "MISSING"), tone: "action", chev: true, onClick: a.verDocs });
   if (indep) filas.push({ key: "cobros", icon: "wallet", t: E2("Cobros", "Payouts"), s: d.pagos?.cuenta?.estado === "enabled" ? E2(`Cuenta conectada${d.pagos.cuenta.banco ? ` · banco ${d.pagos.cuenta.banco}` : ""}`, `Account connected${d.pagos.cuenta.banco ? ` · bank ${d.pagos.cuenta.banco}` : ""}`) : E2("Conecta tu cuenta de pagos para cobrar", "Connect your payout account to get paid"),
     tag: d.pagos?.cuenta?.pausada ? E2("EN PAUSA", "PAUSED") : d.pagos?.cuenta?.estado === "enabled" ? E2("LISTA", "READY") : E2("FALTA", "MISSING"), tone: d.pagos?.cuenta?.estado === "enabled" && !d.pagos.cuenta.pausada ? "signal" : "action", chev: true, onClick: a.verCobros });
   B.push({ type: "rows", k: E2("TU CUENTA", "YOUR ACCOUNT"), items: filas });

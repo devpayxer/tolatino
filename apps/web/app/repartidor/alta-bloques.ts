@@ -36,6 +36,8 @@ const venceTxt = (E2: Tr, es: boolean, d: Doc) => d.dias < 0 ? E2(`Venció el ${
 function etiquetaDoc(E2: Tr, d: Doc | undefined): [string, string] {
   if (!d) return [E2("FALTA", "MISSING"), "action"];
   if (d.estado === "approved" && d.dias >= 0 && d.dias <= 30) return [E2("POR VENCER", "EXPIRING"), "action"];
+  // QA5 · Aprobado pero con la fecha ya pasada (el barrido tarda en marcarlo «vencido»): la base ya no lo deja repartir, la pantalla no puede decir «APROBADO».
+  if (d.estado === "approved" && d.dias < 0) return ESTADO_DOC(E2).expired ?? [E2("VENCIDO", "EXPIRED"), "danger"];
   return ESTADO_DOC(E2)[d.estado] ?? [d.estado.toUpperCase(), "neutral"];
 }
 
@@ -56,7 +58,7 @@ export function bloquesAlta(a: { E2: Tr; es: boolean; d: AltaDatos; ir: (paso: s
     { key: "pagos", icon: "wallet", t: E2("5. Cuenta de pagos", "5. Payout account"), s: banco ? E2(`Conectada${d.pagos?.cuenta?.banco ? ` · banco ${d.pagos.cuenta.banco}` : ""}`, `Connected${d.pagos?.cuenta?.banco ? ` · bank ${d.pagos.cuenta.banco}` : ""}`) : E2("Con Stripe: tus datos y tu banco. Ahí te mandamos lo que ganas.", "With Stripe: your details and your bank. That is where we send what you earn."),
       tag: banco ? E2("LISTA", "READY") : d.pagos?.cuenta ? E2("FALTA INFORMACIÓN", "INFORMATION NEEDED") : E2("FALTA", "MISSING"), tone: banco ? "signal" : "action", chev: true, onClick: () => a.ir("banco") }];
   const hechos = [docDe(p, "license"), docDe(p, "insurance"), docDe(p, "registration")].filter((x) => x && (x.estado === "approved" || x.estado === "pending")).length + (bgc && bgc.estado !== "invited" ? 1 : 0) + (banco ? 1 : 0);
-  const rechazado = p?.documentos.find((x) => x.estado === "rejected"), vencido = p?.documentos.find((x) => x.estado === "expired");
+  const rechazado = p?.documentos.find((x) => x.estado === "rejected"), vencido = p?.documentos.find((x) => x.estado === "expired" || (x.estado === "approved" && x.dias < 0));
   if (d.estado === "active") {
     B.push({ type: "head", eye: "TO'LATINO REPARTIDOR", t: E2("Estás activo", "You are active"), s: E2("Ya puedes recibir pedidos de To'Latino. Elige de dónde en Inicio.", "You can now receive To'Latino orders. Choose where from in Home."), onBack: a.volver });
     B.push({ type: "note", tone: "ok", icon: "check", t: E2("Tus papeles están al día. Te avisamos 30, 7 y 1 día antes de que venza alguno.", "Your papers are up to date. We warn you 30, 7 and 1 day before one expires.") });
@@ -64,8 +66,16 @@ export function bloquesAlta(a: { E2: Tr; es: boolean; d: AltaDatos; ir: (paso: s
     B.push({ type: "head", eye: "TO'LATINO REPARTIDOR", t: E2("Tu cuenta está en pausa", "Your account is paused"), s: E2("Mientras falte algo no recibes pedidos de To'Latino. Los de tu negocio siguen igual.", "While something is missing you do not receive To'Latino orders. Your business orders continue as usual."), onBack: a.volver });
     if (p?.falta) B.push({ type: "note", tone: "danger", icon: "warning", t: E2(p.falta.es, p.falta.en) });
   } else if (d.estado === "review") {
-    B.push({ type: "head", eye: "TO'LATINO REPARTIDOR", t: E2("Estamos revisando tus papeles", "We are reviewing your papers"), s: E2("Una persona del equipo de To'Latino los revisa. Te avisamos cuando haya respuesta.", "A person on the To'Latino team reviews them. We will let you know when there is an answer."), onBack: a.volver });
-    B.push({ type: "note", tone: "info", icon: "clock", t: E2("Mientras tanto no hace falta que hagas nada. Si algo no se lee o no coincide, te decimos qué subir otra vez.", "In the meantime you do not need to do anything. If something is unreadable or does not match, we tell you what to upload again.") });
+    // QA5 · «review» dura hasta que los antecedentes salen limpios: con los papeles ya aprobados y la verificación o la cuenta de pagos por hacer, decir «no hace falta que
+    // hagas nada» dejaba a la persona esperando algo que solo ella podía mover.
+    const porHacer = !banco || !bgc || bgc.estado === "invited", enRevision = [docDe(p, "license"), docDe(p, "insurance"), docDe(p, "registration")].some((x) => x?.estado === "pending");
+    if (porHacer && !enRevision) {
+      B.push({ type: "head", eye: "TO'LATINO REPARTIDOR", t: E2("Te faltan pasos de tu parte", "You still have steps to do"), s: E2("Tus papeles ya están aprobados. Termina los pasos que faltan, abajo.", "Your papers are approved. Finish the steps still missing, below."), onBack: a.volver });
+      B.push({ type: "note", tone: "warn", icon: "clock", t: !banco ? E2("Falta conectar tu cuenta de pagos.", "Your payout account still needs to be connected.") : E2("Falta tu verificación de antecedentes.", "Your background check is still missing.") });
+    } else {
+      B.push({ type: "head", eye: "TO'LATINO REPARTIDOR", t: E2("Estamos revisando tus papeles", "We are reviewing your papers"), s: E2("Una persona del equipo de To'Latino los revisa. Te avisamos cuando haya respuesta.", "A person on the To'Latino team reviews them. We will let you know when there is an answer."), onBack: a.volver });
+      B.push({ type: "note", tone: "info", icon: "clock", t: porHacer ? E2("Mientras revisamos, puedes avanzar con los pasos que faltan, abajo.", "While we review, you can move ahead with the steps still missing, below.") : E2("Mientras tanto no hace falta que hagas nada. Si algo no se lee o no coincide, te decimos qué subir otra vez.", "In the meantime you do not need to do anything. If something is unreadable or does not match, we tell you what to upload again.") });
+    }
   } else {
     B.push({ type: "head", eye: "TO'LATINO REPARTIDOR", t: d.estado === "none" ? E2("Reparte como independiente", "Deliver as an independent") : E2("Tu alta", "Your application"), onBack: a.volver,
       s: d.estado === "none" ? E2("Tú decides cuándo conectarte y de dónde recibir pedidos. Lo que ganas va a tu saldo y se paga a tu banco. La propina es 100 % tuya.", "You decide when to go online and where to receive orders from. What you earn goes to your balance and is paid to your bank. The tip is 100% yours.")
