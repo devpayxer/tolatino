@@ -16520,6 +16520,59 @@ const guardianes = {
     if (!/^export const puedeDrive = \(s: Staff, entrega: string\) => puede\(s, entrega\);$/m.test(s)) falla(G, ST, 0, "puedeDrive es la misma puerta (puede)");
   },
 
+  /* 11 dic (9dd-8; plan doordash-drive.md §1.5 y §9) · driveAdminConMotivo: lo que el Super Admin cambia de DoorDash (los límites de la ciudad, pausar o reanudar
+     Drive a un negocio, el interruptor de las cocinas de casa, cancelar y volver a pedir) lleva SIEMPRE motivo (3 a 200), el permiso de dinero (o el de editar
+     Sistema para el interruptor), la ciudad dentro de las del rol y, en lo de un negocio, que no sea el de quien lo cambia; y queda en la auditoría. (1) Las
+     acciones (app/admin/acciones-drive.ts) no tocan la base ni importan del despacho ni de drive-dinero más que los límites: todo pasa por lib/drive-admin.ts y las
+     puertas de lib/drive-staff.ts; cada una pide la sesión del equipo. (2) lib/drive-admin.ts: pausar y reanudar pasan por puedeNegocio (tx:aprobar, ciudad del rol,
+     su propio negocio) y por motivoDe, y auditan; el interruptor pasa por cambiarFlag con motivo y ciudad del rol; los límites NUNCA se escriben desde aquí (solo
+     nuevosLimitesDrive, que exige motivo, ciudad y versión); las reglas del negocio solo por guardarReglaDrive. (3) Las lecturas se acotan a las ciudades que ve
+     quien mira. (4) Las dos pantallas piden permiso antes de leer. Al revés: pruebas/alreves/alrevesDriveAdmin.cjs; de punta a punta: adm9dd8. */
+  driveAdminConMotivo() {
+    const G = "driveAdminConMotivo", AC = "apps/web/app/admin/acciones-drive.ts", LB = "apps/web/lib/drive-admin.ts",
+      P1 = "apps/web/app/admin/repartidores/doordash/page.tsx", P2 = "apps/web/app/admin/transacciones/doordash/page.tsx";
+    for (const f of [AC, LB, P1, P2]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del Super Admin de DoorDash");
+    const ac = sinComent(AC), lb = sinComent(LB);
+    if (!/^\s*"use server"/.test(ac)) falla(G, AC, 1, "las acciones del servidor empiezan con \"use server\"");
+    if (/@\/lib\/db|from "pg"|\bdb\(\)|\btx\(|\b(?:insert\s+into|update\s+\w+\s+set|delete\s+from)\b/i.test(ac)) falla(G, AC, 0, "las acciones no tocan la base: todo pasa por lib/drive-admin.ts y las puertas de lib/drive-staff.ts");
+    for (const m of ac.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*"@\/lib\/(drive-dinero|drive-despacho)"/g)) {
+      const n = m[1].split(",").map((x) => x.replace(/^\s*type\s+/, "").trim()).filter(Boolean);
+      if (m[2] === "drive-despacho" || n.some((x) => !["nuevosLimitesDrive", "LimitesDrive"].includes(x))) falla(G, AC, 0, `las acciones importan de ${m[2]} ${n.join(", ")}: solo nuevosLimitesDrive (con su motivo, ciudad y versión)`);
+    }
+    const acciones = [...ac.matchAll(/\nexport async function (\w+)\(/g)].map((m) => m[1]);
+    if (acciones.length < 6) falla(G, AC, 0, `faltan acciones (hay ${acciones.length}: límites, cocinas de casa, pausar, cancelar, volver a pedir, recobros)`);
+    for (const n of acciones) if (!/const s = await staff\(\);\n\s*if \(!s\) return/.test(cuerpoFn(ac, n))) falla(G, AC, 0, `${n}: pide la sesión del equipo (staff) y sin ella no sigue`);
+    for (const [n, pieza] of [["driveCancelar", "cancelarEntregaDriveStaff"], ["driveVolverAPedir", "mandarDriveStaff"], ["driveRecobros", "recobrosDeStaff"]]) {
+      const c = cuerpoFn(ac, n);
+      if (!c.includes(pieza + "(s,")) falla(G, AC, 0, `${n} va por la puerta ${pieza} (permiso de dinero, ciudad del rol, auditoría)`);
+      if (!/m\.length < 3/.test(c)) falla(G, AC, 0, `${n}: sin motivo no se llama a la puerta`);
+    }
+    // El motivo que escribió quien cambia llega tal cual a la función que lo exige (nunca uno puesto aquí).
+    if (!/nuevosLimitesDrive\(s, String\(ciudad \?\? ""\)\.slice\(0, 40\), v, String\(motivo \?\? ""\),/.test(cuerpoFn(ac, "driveLimitesGuardar"))) falla(G, AC, 0, "driveLimitesGuardar va por nuevosLimitesDrive con la ciudad que se pidió y el motivo que se escribió");
+    if (!/cambiarCocinasCasa\(s, String\(ciudad \?\? ""\)\.slice\(0, 40\), permitir === true, String\(motivo \?\? ""\)\)/.test(cuerpoFn(ac, "driveCocinasCasa"))) falla(G, AC, 0, "driveCocinasCasa va por cambiarCocinasCasa con la ciudad que se pidió y el motivo que se escribió");
+    for (const f2 of ["pausarDriveNegocio", "reanudarDriveNegocio"]) if (!new RegExp(`${f2}\\(s, String\\(negocio \\?\\? ""\\), String\\(motivo \\?\\? ""\\)\\)`).test(cuerpoFn(ac, "drivePausar"))) falla(G, AC, 0, `drivePausar va por ${f2} con el negocio que se pidió y el motivo que se escribió`);
+    // (2) lib/drive-admin.ts
+    if (/\b(?:insert\s+into|update|delete\s+from)\s+(?:drive_city_rules|business_drive_rules|drive_ledger|drive_recoveries|drive_deliveries|feature_flags)\b/i.test(lb)) falla(G, LB, 0, "drive-admin no escribe las tablas de Drive ni las flags: los límites por nuevosLimitesDrive, la regla del negocio por guardarReglaDrive y el interruptor por cambiarFlag");
+    const pn = cuerpoFn(lb, "puedeNegocio");
+    if (!/s\.puede\("tx", "aprobar"\)/.test(pn) || !/enRol\(s, b\.ciudad\)/.test(pn) || !/esSuNegocio\(/.test(pn)) falla(G, LB, 0, "puedeNegocio exige el permiso de dinero (tx:aprobar), la ciudad del rol y que no sea el negocio de quien lo cambia");
+    for (const n of ["pausarDriveNegocio", "reanudarDriveNegocio"]) {
+      const c = cuerpoFn(lb, n);
+      const iP = c.indexOf("puedeNegocio(s,"), iM = c.indexOf("motivoDe("), iW = c.search(/guardarReglaDrive\(|insert into|auditar\(/);
+      if (iP < 0 || iM < 0 || iW < 0 || !(iP < iW && iM < iW)) falla(G, LB, 0, `${n}: el permiso y el motivo se piden ANTES de escribir`);
+      if (!/const m = motivoDe\(motivo\);\n\s*if \(!m\) return no\(/.test(c)) falla(G, LB, 0, `${n}: sin motivo (de 3 a 200 letras) no sigue`);
+      if (!/auditar\(/.test(c) || !/reason: m/.test(c)) falla(G, LB, 0, `${n} deja su auditoría con el motivo`);
+    }
+    if (!/m\.length >= 3 && m\.length <= 200/.test(lb.replace(/\s+/g, " ")) && !/m\.length >= 3 && m\.length <= 200/.test(lb)) falla(G, LB, 0, "motivoDe exige de 3 a 200 letras");
+    const cc = cuerpoFn(lb, "cambiarCocinasCasa");
+    if (!/const m = motivoDe\(motivo\);\n\s*if \(!m\) return no\(/.test(cc)) falla(G, LB, 0, "cambiarCocinasCasa: sin motivo (de 3 a 200 letras) no sigue");
+    if (!/s\.puede\("sys", "editar"\)/.test(cc) || !/enRol\(s, ciudad\)/.test(cc) || !/motivoDe\(/.test(cc) || !/cambiarFlag\(s,/.test(cc)) falla(G, LB, 0, "cambiarCocinasCasa exige «editar Sistema», la ciudad del rol y el motivo, y cambia por cambiarFlag (que audita)");
+    // (3) las lecturas se acotan a lo que ve quien mira
+    for (const n of ["vistaDriveCiudad", "operacionVivoDrive", "libroDrive", "driveDeNegocio", "ciudadesDrive"]) if (!/s\.cities|enAlcance\(s,/.test(cuerpoFn(lb, n))) falla(G, LB, 0, `${n} se acota a las ciudades que ve quien mira (s.cities)`);
+    // (4) las pantallas
+    if (!/requerir\("plan", "ver"\)/.test(sinComent(P1))) falla(G, P1, 0, "la pantalla de límites pide el permiso de ver Repartidores › Planes antes de leer");
+    if (!/requerir\("tx", "ver"\)/.test(sinComent(P2))) falla(G, P2, 0, "la pantalla de Dinero › DoorDash pide el permiso de ver Transacciones antes de leer");
+  },
+
   /* 9dd-3 (BLOQUEA; plan doordash-drive.md §6.2) · driveLlaveDelEntorno: DoorDash no distingue por la forma una llave del sandbox de una de producción. (1) El
      llavero exige el modo al pegar las tres de la firma (revisarTexto: sin modo no entra; en producción solo «produccion», fuera solo «sandbox») y lo guarda
      en meta.modo; (2) del entorno, DOORDASH_LLAVES_MODO (en secretos.json, de configuración); modoLlave lo lee; (3) el adaptador solo firma con las del
@@ -18418,7 +18471,7 @@ const guardianes = {
       ATX = A + "acciones-tx.ts", AEV = A + "acciones-eventos.ts", ACO = A + "acciones-colas.ts", ACF = A + "acciones-confianza.ts", ACM = A + "acciones-comunidad.ts", ACT = A + "acciones-contenido.ts",
       ACC = A + "acciones.ts", SE = L + "soporte-equipo.ts", ER = L + "evt-revision.ts", EA = L + "evt-admin.ts", EL = L + "evt-liquidacion.ts", DS = L + "crecimiento/destacados.ts",
       PA = L + "patrocinio.ts", PE = L + "patrocinio-evento.ts", RA = L + "repartidor-admin.ts", RV = L + "revision-pasarela.ts", DA = L + "dinero-alertas.ts", E = "pruebas/e2e/equipo9b2.cjs",
-      CI = L + "compa/interruptores.ts", CN = L + "compa/canales.ts", CO = L + "conciliacion.ts", ACG = A + "acciones-catalogo.ts";
+      CI = L + "compa/interruptores.ts", CN = L + "compa/canales.ts", CO = L + "conciliacion.ts", ACG = A + "acciones-catalogo.ts", ADR = A + "acciones-drive.ts", LDA = L + "drive-admin.ts";
     const sp = (t) => t.replace(/--.*$/gm, "").replace(/\s+/g, " ");
     const antes = (t, a, b) => { const i = typeof a === "string" ? t.indexOf(a) : t.search(a), j = t.search(b); return i >= 0 && j >= 0 && i < j; };
     for (const f of [SP, CO, AN, PL, AD, ACP, AGM, AH, ATX, AEV, ACO, ACF, ACM, ACT, ACC, SE, ER, EA, EL, DS, PA, PE, RA, RV, DA, E, CI, CN, ACG]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
@@ -18517,6 +18570,7 @@ const guardianes = {
       [AH, "hoyRetirar", N, String.raw`c, s\.id, p\.biz`, /update business_posts/], [ATX, "devolverTx", N, String.raw`db\(\), s\.id, o\.negocio`, /devolverOperacion\(/],
       [A + "acciones-puerta-adm.ts", "puertaIncEstado", N, String.raw`db\(\), s\.id, await negocioDeIncidencia\(String\(id\)\)`, /estadoIncidencia\(/],
       [A + "acciones-puerta-adm.ts", "puertaIncNota", N, String.raw`db\(\), s\.id, await negocioDeIncidencia\(String\(id\)\)`, /notaIncidencia\(/],
+      [LDA, "puedeNegocio", N, String.raw`db\(\), s\.id, negocio`, /return \{ ok: true, ciudad/], [LDA, "pedidoDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/],
       // Revisión de Fable (M1, M3, M4, M12b): El Compa por sus rutas, «resuelta a mano», la apelación de su negocio, la portada de una categoría.
       [CI, "pausarEn", N, String.raw`c, s\.id, neg`, /insert into compa_pauses/], [CI, "levantarPausa", N, String.raw`c, s\.id, p\.negocio`, /update compa_pauses/],
       [CI, "apagarEnHilo", N, String.raw`c, s\.id, t\.bid`, /update chat_threads/], [CN, "agregarNumero", N, String.raw`c, s\.id, b\?\.id`, /insert into compa_channel_numbers/],
@@ -18708,6 +18762,7 @@ const guardianes = {
       [ACF]: { decidirRepCom: [], decidirFotoCom: [], decidirApel: [] }, [ACM]: { pubOcultar: ["hacer"], pubFijar: ["hacer"], pubComentarios: ["hacer"], cmComOcultar: [] },
       [ACT]: { loteOcultarUno: [], pubMoverCiudad: [] }, [ACC]: { agregarMiembro: [], cambiarPermiso: [] },
       [A + "acciones-puerta-adm.ts"]: { puertaIncEstado: [], puertaIncNota: [] },
+      [ADR]: { drivePausar: ["pausarDriveNegocio", "reanudarDriveNegocio"], driveCancelar: ["pedidoDeSuNegocio"], driveVolverAPedir: ["pedidoDeSuNegocio"], driveRecobros: ["pedidoDeSuNegocio"] },
     };
     const SIN_NEGOCIO = [
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],
@@ -18746,6 +18801,7 @@ const guardianes = {
       [A + "acciones-config.ts", ["configCambiar", "configModelo"], "Configuración"],
       [A + "acciones-notif.ts", ["plantillaEditar", "plantillaProbar", "plantillaPush"], "plantillas de avisos"],
       [A + "acciones-sistema.ts", ["flagGuardar", "mantenimientoProgramar", "mantenimientoCancelar", "verFotosSalud", "incidenteCerrar"], "Sistema: interruptores, mantenimiento y salud"],
+      [ADR, ["driveLimitesGuardar", "driveCocinasCasa"], "los límites de DoorDash de una ciudad y su interruptor de cocinas de casa: de toda la ciudad, no de un negocio ni de una persona (con motivo, ciudad del rol y auditoría)"],
       [A + "acciones-textos.ts", ["idiomaAdmin", "ayudaPausar", "ayudaVolver", "ayudaEditar", "ayudaDeshacer", "legalRevisada", "legalPublicar", "legalRetirar", "cadenaEditar", "cadenaVolver", "cadenaEstado", "cadenaIngles",
         "rotuloEditar", "homeGuardar", "anuncioCrear", "anuncioRetirar", "pieFijar"], "textos, ayuda y páginas legales"],
     ];

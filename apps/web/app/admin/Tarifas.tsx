@@ -115,7 +115,7 @@ export function Tarifas({ ciudades, vista, limites, paga }: { ciudades: CiudadTa
   const cab: Bloque[] = [
     { type: "head", eye: E2("SUPER ADMIN · REPARTIDORES", "SUPER ADMIN · DRIVERS"), t: E2("Tarifas de repartidores", "Driver rates"), h1: desk ? 26 : 22,
       s: E2("Lo que gana el repartidor independiente, lo que paga el cliente y lo que queda para To’Latino, por ciudad. Cada cambio pide su motivo y queda en el historial.", "What the independent driver earns, what the customer pays and what is left for To’Latino, by city. Every change asks for a reason and goes in the history.") },
-    { type: "tabs", items: [tab(E2("Repartidores", "Drivers"), "/admin/repartidores"), tab(E2("Incidencias", "Incidents"), "/admin/repartidores?tab=incid"), tab(E2("Tarifas", "Rates"), "/admin/repartidores/tarifas", true), tab(E2("Lo que no se manda", "What can't be sent"), "/admin/repartidores/prohibidos")] },
+    { type: "tabs", items: [tab(E2("Repartidores", "Drivers"), "/admin/repartidores"), tab(E2("Incidencias", "Incidents"), "/admin/repartidores?tab=incid"), tab(E2("Tarifas", "Rates"), "/admin/repartidores/tarifas", true), tab(E2("Lo que no se manda", "What can't be sent"), "/admin/repartidores/prohibidos"), tab("DoorDash", "/admin/repartidores/doordash")] },
     { type: "chips", items: ciudades.map((c) => ({ l: c.abierta ? c.nombre : E2(`${c.nombre} · pronto`, `${c.nombre} · soon`), v: c.id === vista.ciudad.id ? "selected" : "filter",
       onClick: () => (c.abierta ? router.push(`/admin/repartidores/tarifas?ciudad=${c.id}`) : setToast(E2(`${c.nombre} todavía no está abierta`, `${c.nombre} isn't open yet`))) })) },
   ];

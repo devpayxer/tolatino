@@ -1,0 +1,107 @@
+"use server";
+/* 9dd-8 · Super Admin › DoorDash: las acciones de sus pantallas. Cada una comprueba la sesión del equipo y le pasa a la función el motivo que recibió; la
+   función (lib/drive-staff.ts, lib/drive-dinero.ts, lib/drive-admin.ts) vuelve a pedir el permiso, mira la ciudad del rol y deja la auditoría. Aquí no se
+   decide nada de dinero: el servidor manda y la pantalla solo muestra (regla 5). */
+import { revalidatePath } from "next/cache";
+import { staff } from "@/lib/admin";
+import { cambiarCocinasCasa, pausarDriveNegocio, pedidoDeSuNegocio, reanudarDriveNegocio } from "@/lib/drive-admin";
+import { nuevosLimitesDrive, type LimitesDrive } from "@/lib/drive-dinero";
+import { cancelarEntregaDriveStaff, mandarDriveStaff, recobrosDeStaff } from "@/lib/drive-staff";
+import { dosIdiomas } from "@/lib/dos-idiomas";
+import { idioma } from "@/lib/idioma";
+import type { ResAdm } from "./acciones-colas";
+
+const listo = () => { revalidatePath("/admin/repartidores/doordash"); revalidatePath("/admin/transacciones/doordash"); revalidatePath("/admin/negocios"); };
+async function lang() {
+  const es = (await idioma()) !== "en";
+  return { es, E2: (a: string, b: string) => dosIdiomas(es, a, b) };
+}
+const num = (x: unknown, max = 18) => (typeof x === "string" && new RegExp(`^\\d{1,${max}}$`).test(x) ? x : null);
+
+/* Los límites de la ciudad: una versión nueva con su motivo (3 a 200). `vista` = la versión que se estaba editando (si alguien cambió antes, no se pisa). */
+export async function driveLimitesGuardar(ciudad: string, v: LimitesDrive, motivo: string, vista: string | null): Promise<ResAdm> {
+  const { es, E2 } = await lang();
+  const s = await staff();
+  if (!s) return { ok: false, mensaje: E2("Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again.") };
+  const r = await nuevosLimitesDrive(s, String(ciudad ?? "").slice(0, 40), v, String(motivo ?? ""), vista === null || vista === undefined ? null : String(vista));
+  if (!r.ok) return { ok: false, mensaje: es ? r.msg.es : r.msg.en };
+  listo();
+  return { ok: true, mensaje: E2("Límites guardados. Ya rigen para los pedidos nuevos. Quedó en el historial.", "Limits saved. They apply to new orders now. It's in the history.") };
+}
+
+/* «DoorDash para cocinas de casa», por ciudad. */
+export async function driveCocinasCasa(ciudad: string, permitir: boolean, motivo: string): Promise<ResAdm> {
+  const { es, E2 } = await lang();
+  const s = await staff();
+  if (!s) return { ok: false, mensaje: E2("Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again.") };
+  const r = await cambiarCocinasCasa(s, String(ciudad ?? "").slice(0, 40), permitir === true, String(motivo ?? ""));
+  if (!r.ok) return { ok: false, mensaje: es ? r.msg.es : r.msg.en };
+  listo(); revalidatePath("/admin/sistema/flags");
+  return { ok: true, mensaje: es ? r.msg.es : r.msg.en };
+}
+
+/* Pausar o reanudar Drive a un negocio (motivo obligatorio). */
+export async function drivePausar(negocio: string, pausar: boolean, motivo: string): Promise<ResAdm> {
+  const { es, E2 } = await lang();
+  const s = await staff();
+  if (!s) return { ok: false, mensaje: E2("Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again.") };
+  const r = pausar === true ? await pausarDriveNegocio(s, String(negocio ?? ""), String(motivo ?? "")) : await reanudarDriveNegocio(s, String(negocio ?? ""), String(motivo ?? ""));
+  if (!r.ok) return { ok: false, mensaje: es ? r.msg.es : r.msg.en };
+  listo();
+  return { ok: true, mensaje: pausar === true ? E2("DoorDash quedó en pausa para este negocio. Quedó en la auditoría.", "DoorDash is paused for this business. It's in the audit log.")
+    : E2("DoorDash se reanudó para este negocio con lo que tenía antes. Quedó en la auditoría.", "DoorDash is resumed for this business with what it had before. It's in the audit log.") };
+}
+
+/* «Cancelar en DoorDash»: la puerta del equipo (permiso de dinero, ciudad del rol, auditoría). `conPedido`: además se cancela el pedido y se devuelve al cliente. */
+export async function driveCancelar(opId: string, conPedido: boolean, motivo: string): Promise<ResAdm> {
+  const { es, E2 } = await lang();
+  const s = await staff();
+  if (!s) return { ok: false, mensaje: E2("Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again.") };
+  const op = num(opId);
+  if (!op) return { ok: false, mensaje: E2("Ese pedido no existe.", "That order does not exist.") };
+  const m = String(motivo ?? "").trim();
+  if (m.length < 3) return { ok: false, mensaje: E2("Escribe el motivo.", "Write the reason.") };
+  const ajeno = await pedidoDeSuNegocio(s, op);
+  if (ajeno) return { ok: false, mensaje: E2(ajeno.es, ajeno.en) };
+  const r = await cancelarEntregaDriveStaff(s, { opId: op, cancelaPedido: conPedido === true, motivo: m.slice(0, 200) });
+  listo();
+  if (!r.ok) return { ok: false, mensaje: es ? r.msg.es : r.msg.en };
+  return { ok: true, mensaje: conPedido === true ? E2("Cancelada en DoorDash y el pedido también. Se devuelve al cliente. Quedó en la auditoría.", "Canceled at DoorDash and the order too. The customer is refunded. It's in the audit log.")
+    : E2("Cancelada en DoorDash. Quedó en la auditoría.", "Canceled at DoorDash. It's in the audit log.") };
+}
+
+/* «Volver a pedir Dasher»: manda el pedido otra vez a DoorDash (la misma función del despacho, a mano). */
+export async function driveVolverAPedir(opId: string, motivo: string): Promise<ResAdm> {
+  const { es, E2 } = await lang();
+  const s = await staff();
+  if (!s) return { ok: false, mensaje: E2("Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again.") };
+  const op = num(opId);
+  if (!op) return { ok: false, mensaje: E2("Ese pedido no existe.", "That order does not exist.") };
+  const m = String(motivo ?? "").trim();
+  if (m.length < 3) return { ok: false, mensaje: E2("Escribe el motivo.", "Write the reason.") };
+  const ajeno = await pedidoDeSuNegocio(s, op);
+  if (ajeno) return { ok: false, mensaje: E2(ajeno.es, ajeno.en) };
+  const r = await mandarDriveStaff(s, { opId: op, motivo: m.slice(0, 200) });
+  listo();
+  if (!r.ok) return { ok: false, mensaje: es ? r.msg.es : r.msg.en };
+  return { ok: true, mensaje: E2("Pedido otra vez a DoorDash: buscando Dasher. Quedó en la auditoría.", "Order sent to DoorDash again: looking for a Dasher. It's in the audit log.") };
+}
+
+/* Volver a correr los recobros pendientes de un pedido (Stripe). */
+export async function driveRecobros(opId: string, motivo: string): Promise<ResAdm> {
+  const { es, E2 } = await lang();
+  const s = await staff();
+  if (!s) return { ok: false, mensaje: E2("Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again.") };
+  const op = num(opId);
+  if (!op) return { ok: false, mensaje: E2("Ese pedido no existe.", "That order does not exist.") };
+  const m = String(motivo ?? "").trim();
+  if (m.length < 3) return { ok: false, mensaje: E2("Escribe el motivo.", "Write the reason.") };
+  const ajeno = await pedidoDeSuNegocio(s, op);
+  if (ajeno) return { ok: false, mensaje: E2(ajeno.es, ajeno.en) };
+  const r = await recobrosDeStaff(s, { opId: op, motivo: m.slice(0, 200) });
+  listo();
+  if ("ok" in r && r.ok === false) return { ok: false, mensaje: E2((r as { msg: { es: string } }).msg.es, (r as { msg: { en: string } }).msg.en) };
+  const x = r as { hechos: number; pendientes: number };
+  return { ok: true, mensaje: x.pendientes ? E2(`Se mandaron ${x.hechos}; quedan ${x.pendientes} sin respuesta de Stripe. Se vuelven a intentar solos.`, `${x.hechos} sent; ${x.pendientes} still without an answer from Stripe. They are retried on their own.`)
+    : E2(`Listo: se mandaron ${x.hechos}.`, `Done: ${x.hechos} sent.`) };
+}

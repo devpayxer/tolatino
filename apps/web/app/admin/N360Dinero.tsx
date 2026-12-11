@@ -10,6 +10,7 @@ import type { Dinero } from "@/lib/admin-dinero";
 import { pagosPausar } from "./acciones-dinero";
 import { planAnular, planCortesia, planExtender, planQuitarCortesia, planReintentar } from "./acciones-planes";
 import type { Confirmar } from "./Colas";
+import { driveBloques } from "./DriveAdmin";
 import { useE2 } from "./idioma-admin";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -81,7 +82,7 @@ export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: st
   const cobros: Bloque[] = [{ type: "group", k: E2("COBROS CON TARJETA", "CARD CHARGES"), link: d.cobros.length ? E2("Ver en Transacciones", "See in Transactions") : undefined, onLink: () => router.push(`/admin/transacciones?q=${encodeURIComponent(id)}`) }];
   return (
     <>
-      <PanelBloques bloques={[...B, pagos, ...L, ...plan, ...cobros]} />
+      <PanelBloques bloques={[...B, pagos, ...L, ...plan, ...(d.drive ? driveBloques(E2, d.drive, id, nombre, setConf, EN, desk) : []), ...cobros]} />
       {d.cobros.length ? <A.AdminList rows={d.cobros.map((x) => ({ icon: "card", title: `${x.num} · ${money(x.monto)}`, sub: `${x.quien} · ${dia(x.at)}${x.tarjeta ? ` · ${x.tarjeta}` : ""} · ${E2("comisión", "fee")} ${money(x.comision)}${x.devuelto ? ` · ${E2("devuelto", "refunded")} ${money(x.devuelto)}` : ""}`,
         tag: x.disputa ? DS[x.disputa] ?? E2("DISPUTA", "DISPUTE") : PG[x.estado]?.[0] ?? x.estado, tone: x.disputa ? (x.disputa === "won" ? "signal" : "danger") : PG[x.estado]?.[1] ?? "neutral" }))} />
         : <A.AdminNote tone="info" icon="card">{E2("Sin cobros con tarjeta todavía.", "No card charges yet.")}</A.AdminNote>}

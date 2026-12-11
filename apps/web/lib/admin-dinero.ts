@@ -56,8 +56,11 @@ export async function datosDinero(s: Staff, negocio: string) {
     const t = new Date(w.martes).getTime();
     return { martes: w.martes, monto: w.neto, n: w.n, st: c?.pausado && t > ahora - 7 * 86_400_000 ? "hold" : t > ahora ? "next" : "sent" } as const;
   });
+  // 9dd-8 · Lo de DoorDash de este negocio (costo, cubierto, recobrado, pendiente y la pausa); null = sin Drive en su ciudad ni pedidos con Drive: la pestaña queda como era.
+  const drive = await (await import("./drive-admin")).driveDeNegocio(s, negocio);
   return {
     modo: c ? pasarela.modoDe(c.acct) : pasarela.modo(), // 9 dic (modo por cuenta) · el de SU cuenta
+    drive,
     kpi: k.rows[0]!,
     cuenta: c,
     pagos,

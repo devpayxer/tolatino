@@ -1,0 +1,320 @@
+import "server-only";
+import { auditar, type Staff } from "./admin";
+import { db } from "./db";
+import { guardarReglaDrive, limitesDrive, type LimitesDrive, type ValoresDrive } from "./drive-dinero";
+import { modoDrive } from "./drive-proveedor";
+import { cambiarFlag, type Cambio } from "./sistema/flags";
+import { esSuNegocio, susNegocios } from "./su-persona";
+
+/* 9dd-8 · Super Admin › DoorDash (plan docs/diseno/plan/doordash-drive.md §1.5 y §9). LO QUE LEE y las dos acciones que no tienen puerta propia en
+   lib/drive-staff.ts (pausar o reanudar Drive a un negocio y el interruptor «DoorDash para cocinas de casa»). Los límites de la ciudad los guarda
+   nuevosLimitesDrive (lib/drive-dinero.ts: permiso de dinero, ciudad del rol, motivo de 3 a 200 y auditoría en la misma transacción); cancelar, volver a
+   pedir y los recobros, la puerta de lib/drive-staff.ts. Aquí no se mueve dinero ni se toca el despacho: leer, y dos cambios de configuración con motivo.
+   · Todo lo que se lee se acota a las ciudades que ve quien mira (s.cities); lo que se cambia, a las de su rol (s.ciudadesRol, como las puertas de Drive).
+   · Pausar Drive a un negocio: SIN migración nueva (9dd-8 no las toca) se hace con lo que ya hay y se ve en la auditoría: una regla nueva del negocio en
+     «off» (business_drive_rules, solo inserción, la base revisa sus límites) y la auditoría «drive.pausar» con su motivo y la regla anterior; reanudar
+     vuelve a poner la regla de antes. Está pausado mientras la última regla sea la de la pausa; si el negocio vuelve a encender Drive en su panel, la
+     pausa deja de valer (anotado en el reporte: un candado de verdad pide una columna y cambiar drive_puede_negocio, que es del despacho). */
+type Bi = { es: string; en: string };
+const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
+const ID = /^\d{1,18}$/;
+const CONTROL = new RegExp("[\\u0000-\\u001F\\u007F-\\u009F\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u2069\\uFEFF]", "g");
+const limpiar = (t: unknown) => (typeof t === "string" ? t : "").replace(CONTROL, " ").replace(/\s+/g, " ").trim();
+const ISO = (c: string) => `to_char((${c}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+const QUIEN = (u: string) => `coalesce(nullif(trim(coalesce(${u}.first_name, '') || ' ' || left(coalesce(${u}.last_name, ''), 1)), ''), '—')`;
+const FINAL = `('delivered', 'returned', 'cancelled', 'quote_rejected')`;
+export const POR_PAGINA_DRIVE = 30;
+
+/* ── Las ciudades ── */
+export type CiudadDrive = { id: string; nombre: string; abierta: boolean; drive: boolean };
+export async function ciudadesDrive(s: Staff): Promise<CiudadDrive[]> {
+  return (await db().query<CiudadDrive>(
+    `select c.id, c.name as nombre, c.status in ('on', 'beta') as abierta, flag_en_ciudad('reparto.drive', c.id) as drive
+       from cities c where $1::text[] = '{}' or c.id = any ($1::text[]) order by c.sort, c.name`, [s.cities])).rows;
+}
+const enAlcance = (s: Staff, ciudad: string) => !s.cities.length || s.cities.includes(ciudad);
+const enRol = (s: Staff, ciudad: string) => !s.ciudadesRol.length || s.ciudadesRol.includes(ciudad);
+
+/* ── Repartidores › DoorDash (por ciudad) ── */
+export type Pausado = { negocio: string; nombre: string; desde: string; quien: string; motivo: string };
+export type VistaDriveCiudad = {
+  ciudad: { id: string; nombre: string; abierta: boolean };
+  limites: LimitesDrive & { id: string | null };
+  techos: { clienteMin: [number, number]; topeMax: [number, number]; pedidoMin: [number, number]; pedidoMax: [number, number]; millasMax: [number, number]; esperaMin: [number, number] };
+  historial: { id: string; cuando: string; quien: string; motivo: string; v: LimitesDrive }[];
+  drive: boolean;            // «reparto.drive» en esta ciudad (el interruptor vive en Sistema › Flags)
+  cocinasCasa: boolean;      // en POSITIVO: true = DoorDash lleva las cocinas de casa (el interruptor de la base, «sin_cocinas_casa», está apagado)
+  conexion: { modo: "drive" | "simulador" | "apagado"; prueba: { ok: boolean; resultado: string; at: string } | null; negocios: { ok: number; pendientes: number; fallidos: number } };
+  pausados: Pausado[];
+  puede: { limites: boolean; cocinas: boolean; pausar: boolean; probar: boolean };
+};
+export const TECHOS_DRIVE: VistaDriveCiudad["techos"] = { clienteMin: [0, 2000], topeMax: [0, 1500], pedidoMin: [0, 50000], pedidoMax: [1000, 100000], millasMax: [1, 15], esperaMin: [0, 30] };
+
+export async function vistaDriveCiudad(s: Staff, ciudad: string): Promise<VistaDriveCiudad | null> {
+  if (!s.puede("plan", "ver") || !enAlcance(s, ciudad)) return null;
+  const c = (await db().query<{ id: string; nombre: string; abierta: boolean; drive: boolean; sin: boolean }>(
+    `select id, name as nombre, status in ('on', 'beta') as abierta, flag_en_ciudad('reparto.drive', id) as drive, flag_en_ciudad('reparto.drive_sin_cocinas_casa', id) as sin
+       from cities where id = $1`, [ciudad])).rows[0];
+  if (!c) return null;
+  const [lim, hist, prueba, tiendas, pausados] = await Promise.all([
+    limitesDrive(db(), ciudad),
+    db().query<{ id: string; cuando: string; quien: string; motivo: string; a: number; b: number; d: number; e: number; f: number; g: number }>(
+      `select r.id::text, ${ISO("r.created_at")} as cuando, ${QUIEN("u")} as quien, r.reason as motivo, r.customer_min_cents as a, r.business_cap_max_cents as b,
+              r.order_min_cents as d, r.order_max_cents as e, r.max_miles as f, r.team_wait_min as g
+         from drive_city_rules r left join users u on u.id = r.created_by where r.city_id = $1 order by r.id desc limit 12`, [ciudad]),
+    db().query<{ ok: boolean; resultado: string; at: string }>(
+      `select ok, result as resultado, ${ISO("at")} as at from store_secret_checks where kind = 'doordash_developer_id' order by at desc limit 1`).catch(() => ({ rows: [] as { ok: boolean; resultado: string; at: string }[] })),
+    db().query<{ ok: number; pendientes: number; fallidos: number }>(
+      `select count(*) filter (where status = 'ok')::int as ok, count(*) filter (where status = 'pending')::int as pendientes, count(*) filter (where status = 'failed')::int as fallidos
+         from drive_stores where city_id = $1`, [ciudad]),
+    pausadosDe(ciudad),
+  ]);
+  return {
+    ciudad: { id: c.id, nombre: c.nombre, abierta: c.abierta }, limites: lim, techos: TECHOS_DRIVE,
+    historial: hist.rows.map((h) => ({ id: h.id, cuando: h.cuando, quien: h.quien, motivo: h.motivo, v: { clienteMin: h.a, topeMax: h.b, pedidoMin: h.d, pedidoMax: h.e, millasMax: h.f, esperaMin: h.g } })),
+    drive: c.drive, cocinasCasa: !c.sin,
+    conexion: { modo: modoDrive(), prueba: prueba.rows[0] ?? null, negocios: tiendas.rows[0] ?? { ok: 0, pendientes: 0, fallidos: 0 } },
+    pausados,
+    puede: { limites: s.puede("plan", "aprobar") && s.puede("tx", "aprobar") && enRol(s, ciudad), cocinas: s.puede("sys", "editar") && enRol(s, ciudad),
+      pausar: s.puede("tx", "aprobar") && enRol(s, ciudad), probar: s.role === "admin" && s.puede("integ", "ver") },
+  };
+}
+
+/* ── Pausar o reanudar Drive a un negocio ── */
+type ReglaFila = { id: string; modo: "off" | "fallback" | "always"; cliente: ValoresDrive["cliente"]; cargo: number; desde: number; rebajado: number; tope: number };
+const REGLA = `r.id::text as id, r.drive_mode as modo, r.customer_mode as cliente, r.customer_fee_cents as cargo, r.over_cents as desde, r.reduced_fee_cents as rebajado, r.business_cap_cents as tope`;
+const valores = (r: ReglaFila): ValoresDrive => ({ modo: r.modo, cliente: r.cliente, cargo: r.cargo, desde: r.desde, rebajado: r.rebajado, tope: r.tope });
+
+/* Los valores de una regla vieja puestos dentro de los límites de HOY (la base los vuelve a exigir al insertar): el cargo y el rebajado nunca bajo el
+   mínimo de la ciudad, «gratis desde» no existe si el mínimo no es cero, y lo que cubre el negocio nunca pasa del máximo. Pura: se prueba sin base. */
+export function dentroDeLosLimites(v: ValoresDrive, l: Pick<LimitesDrive, "clienteMin" | "topeMax">): ValoresDrive {
+  const o = { ...v, cargo: Math.max(v.cargo, l.clienteMin), rebajado: Math.max(v.rebajado, l.clienteMin), tope: Math.min(v.tope, l.topeMax) };
+  if (o.cliente === "free_over" && l.clienteMin > 0) return { ...o, cliente: "fixed", desde: 0, rebajado: 0 };
+  if (o.cliente === "reduced_over" && o.rebajado >= o.cargo) return { ...o, cliente: "fixed", desde: 0, rebajado: 0 };
+  return o;
+}
+
+/* Los negocios de la ciudad cuya ÚLTIMA regla es la que dejó una pausa (la auditoría «drive.pausar» cita la regla que puso). */
+async function pausadosDe(ciudad: string): Promise<Pausado[]> {
+  return (await db().query<Pausado>(
+    `select b.id as negocio, b.name as nombre, ${ISO("a.at")} as desde, ${QUIEN("u")} as quien, coalesce(a.reason, '—') as motivo
+       from businesses b
+       join lateral (select e.* from audit_entries e where e.action = 'drive.pausar' and e.target_kind = 'business' and e.target_id = b.id order by e.id desc limit 1) a on true
+       join lateral (select r.id, r.drive_mode from business_drive_rules r where r.business_id = b.id order by r.id desc limit 1) r on r.drive_mode = 'off' and r.id = entero_o_nulo(a.after ->> 'regla')
+       left join users u on u.id = uuid_o_nulo(a.actor_id)
+      where b.city_id = $1 order by a.at desc limit 50`, [ciudad])).rows;
+}
+export async function pausaDe(negocio: string): Promise<{ desde: string; quien: string; motivo: string } | null> {
+  const r = (await db().query<{ desde: string; quien: string; motivo: string }>(
+    `select ${ISO("a.at")} as desde, ${QUIEN("u")} as quien, coalesce(a.reason, '—') as motivo
+       from audit_entries a join lateral (select r.id, r.drive_mode from business_drive_rules r where r.business_id = $1 order by r.id desc limit 1) r on r.drive_mode = 'off' and r.id = entero_o_nulo(a.after ->> 'regla')
+       left join users u on u.id = uuid_o_nulo(a.actor_id)
+      where a.action = 'drive.pausar' and a.target_kind = 'business' and a.target_id = $1 order by a.id desc limit 1`, [negocio])).rows[0];
+  return r ?? null;
+}
+
+async function puedeNegocio(s: Staff, negocio: string): Promise<{ ok: true; ciudad: string } | { ok: false; msg: Bi }> {
+  if (!s.puede("tx", "aprobar")) return no("No tienes permiso para pausar DoorDash (es el permiso de dinero).", "You don't have permission to pause DoorDash (it's the money permission).");
+  const b = (await db().query<{ ciudad: string }>(`select city_id as ciudad from businesses where id = $1`, [String(negocio ?? "").slice(0, 80)])).rows[0];
+  if (!b) return no("Ese negocio no existe.", "That business does not exist.");
+  if (!enRol(s, b.ciudad)) return no("Esa ciudad no es de tu rol.", "That city isn't in your role.");
+  // Nadie del equipo cambia lo de su propio negocio (guardián equipoNoActuaSobreSuNegocio).
+  if (await esSuNegocio(db(), s.id, negocio)) return no("Ese negocio es tuyo: lo cambia otra persona del equipo.", "That business is yours: someone else on the team changes it.");
+  return { ok: true, ciudad: b.ciudad };
+}
+/* Cancelar, volver a pedir y reintentar el recobro de un pedido de SU propio negocio los decide otra persona del equipo (guardián equipoNoActuaSobreSuNegocio):
+   se pregunta por el negocio del pedido ANTES de llamar a la puerta de lib/drive-staff.ts. null = no es suyo, sigue. */
+export async function pedidoDeSuNegocio(s: Staff, opId: string): Promise<Bi | null> {
+  const negocio = (await db().query<{ negocio: string }>(`select business_id as negocio from operations where id = entero_o_nulo($1)`, [String(opId ?? "").slice(0, 20)])).rows[0]?.negocio;
+  if (!negocio) return null;
+  if (await esSuNegocio(db(), s.id, negocio)) return { es: "Ese pedido es de un negocio tuyo: lo cambia otra persona del equipo.", en: "That order belongs to a business of yours: someone else on the team changes it." };
+  return null;
+}
+const motivoDe = (t: unknown) => { const m = limpiar(t); return m.length >= 3 && m.length <= 200 ? m : null; };
+
+export async function pausarDriveNegocio(s: Staff, negocio: string, motivo: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  const p = await puedeNegocio(s, negocio);
+  if (!p.ok) return p;
+  const m = motivoDe(motivo);
+  if (!m) return no("Escribe por qué se pausa (de 3 a 200 letras).", "Write why it is paused (3 to 200 characters).");
+  const r = (await db().query<ReglaFila>(`select ${REGLA} from drive_regla_negocio($1) r where r.id is not null`, [negocio])).rows[0];
+  if (!r || r.modo === "off") return no("Este negocio no tiene DoorDash encendido: no hay qué pausar.", "This business does not have DoorDash turned on: there is nothing to pause.");
+  const lim = await limitesDrive(db(), p.ciudad);
+  const g = await guardarReglaDrive(negocio, s.id, { ...dentroDeLosLimites(valores(r), lim), modo: "off" }, r.id,
+    (c, id) => auditar(c, { actor: s.id, action: "drive.pausar", targetKind: "business", targetId: negocio, city: p.ciudad, before: { regla: r.id, modo: r.modo }, after: { regla: id, antes: r.id }, reason: m }));
+  return g.ok ? { ok: true } : g;
+}
+
+export async function reanudarDriveNegocio(s: Staff, negocio: string, motivo: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  const p = await puedeNegocio(s, negocio);
+  if (!p.ok) return p;
+  const m = motivoDe(motivo);
+  if (!m) return no("Escribe por qué se reanuda (de 3 a 200 letras).", "Write why it is resumed (3 to 200 characters).");
+  const a = (await db().query<{ regla: string | null; antes: string | null }>(
+    `select a.after ->> 'regla' as regla, a.after ->> 'antes' as antes from audit_entries a where a.action = 'drive.pausar' and a.target_kind = 'business' and a.target_id = $1 order by a.id desc limit 1`, [negocio])).rows[0];
+  const ahora = (await db().query<{ id: string }>(`select r.id::text from drive_regla_negocio($1) r where r.id is not null`, [negocio])).rows[0];
+  if (!a?.regla || !a.antes || !ID.test(a.antes) || ahora?.id !== a.regla) return no("Este negocio no está pausado por el equipo.", "This business is not paused by the team.");
+  const antes = (await db().query<ReglaFila>(`select ${REGLA} from business_drive_rules r where r.id = $1::bigint and r.business_id = $2`, [a.antes, negocio])).rows[0];
+  if (!antes) return no("No se encontró la regla de antes de la pausa.", "The rule from before the pause was not found.");
+  const lim = await limitesDrive(db(), p.ciudad);
+  const g = await guardarReglaDrive(negocio, s.id, dentroDeLosLimites(valores(antes), lim), ahora.id,
+    (c, id) => auditar(c, { actor: s.id, action: "drive.reanudar", targetKind: "business", targetId: negocio, city: p.ciudad, before: { regla: ahora.id }, after: { regla: id, de: antes.id }, reason: m }));
+  return g.ok ? { ok: true } : g;
+}
+
+/* ── «DoorDash para cocinas de casa» (por ciudad) ──
+   La clave de la base está al revés: «reparto.drive_sin_cocinas_casa» ENCENDIDA en una ciudad = DoorDash NO lleva cocinas de casa ahí (apagada de fábrica,
+   como todo interruptor del reparto). El Super Admin lo ve en POSITIVO («DoorDash lleva cocinas de casa»: encendido = la clave apagada para esa ciudad).
+   Lo que se calcula aquí es el alcance nuevo de la clave para que SOLO esa ciudad cambie y las demás queden como estaban. */
+export const CLAVE_SIN_COCINAS = "reparto.drive_sin_cocinas_casa";
+export function alcanceSinCocinas(a: { enabled: boolean; scope: "all" | "city" | "percent"; cities: string[] }, ciudad: string, bloquear: boolean, todas: string[]): Cambio | null {
+  // Solo «todas» o «por ciudad» encendido bloquean a alguien (por porcentaje la base no la lee: flag_en_ciudad).
+  const hoy = a.enabled && (a.scope === "all" || (a.scope === "city" && a.cities.includes(ciudad)));
+  if (hoy === bloquear) return null;
+  const bloqueadas = new Set(a.enabled ? (a.scope === "all" ? todas : a.scope === "city" ? a.cities : []) : []);
+  if (bloquear) bloqueadas.add(ciudad); else bloqueadas.delete(ciudad);
+  const lista = todas.filter((x) => bloqueadas.has(x));
+  if (!lista.length) return { enabled: false, scope: "all", cities: [], percent: 100 };
+  return lista.length === todas.length ? { enabled: true, scope: "all", cities: [], percent: 100 } : { enabled: true, scope: "city", cities: lista, percent: 100 };
+}
+export async function cambiarCocinasCasa(s: Staff, ciudad: string, permitir: boolean, motivo: string): Promise<{ ok: true; msg: Bi } | { ok: false; msg: Bi }> {
+  if (!s.puede("sys", "editar")) return no("Tu rol no cambia los interruptores.", "Your role cannot change flags.");
+  if (!enRol(s, ciudad)) return no("Esa ciudad no es de tu rol.", "That city isn't in your role.");
+  const m = motivoDe(motivo);
+  if (!m) return no("Escribe el motivo (de 3 a 200 letras).", "Write the reason (3 to 200 characters).");
+  const f = (await db().query<{ enabled: boolean; scope: "all" | "city" | "percent"; cities: string[] }>(`select enabled, scope, cities from feature_flags where key = $1`, [CLAVE_SIN_COCINAS])).rows[0];
+  if (!f) return no("Ese interruptor no existe.", "That flag does not exist.");
+  const todas = (await db().query<{ id: string }>(`select id from cities order by id`)).rows.map((x) => x.id);
+  if (!todas.includes(ciudad)) return no("Esa ciudad no existe.", "That city doesn't exist.");
+  const c = alcanceSinCocinas(f, ciudad, !permitir, todas);
+  if (!c) return { ok: true, msg: { es: "Ya estaba así.", en: "It was already like that." } };
+  const r = await cambiarFlag(s, CLAVE_SIN_COCINAS, c, `${ciudad}: ${permitir ? "DoorDash lleva cocinas de casa" : "DoorDash no lleva cocinas de casa"}. ${m}`.slice(0, 300));
+  return r.ok ? { ok: true, msg: { es: permitir ? "DoorDash lleva las cocinas de casa en esta ciudad." : "DoorDash ya no lleva cocinas de casa en esta ciudad.", en: permitir ? "DoorDash carries home kitchens in this city." : "DoorDash no longer carries home kitchens in this city." } } : r;
+}
+
+/* ── Operación en vivo ── */
+export type EstadoVivo = "activas" | "soporte" | "terminadas" | "todas";
+export type FilaVivo = {
+  id: string; opId: string; numero: string; negocio: string; negocioId: string; ciudad: string; estado: string; intento: number; dasher: string | null; vehiculo: string | null; seguir: string | null;
+  recoge: string | null; entrega: string | null; soporte: string | null; soporteDesde: string | null; cancelo: string | null; motivoCancel: string | null; costo: number | null; propina: number | null;
+  creada: string; cambio: string; puedeCancelar: boolean; puedeVolver: boolean;
+};
+export type VivoDrive = { filas: FilaVivo[]; mas: string | null; cuentas: Record<string, number>; soporte: number };
+const FILTRO_VIVO: Record<EstadoVivo, string> = {
+  activas: `d.status not in ${FINAL}`,
+  soporte: `d.support_at is not null and d.support_reason is distinct from 'huerfana_cancelada' and (d.status not in ${FINAL} or d.support_reason like 'huerfana:%' or (d.accepted_at is not null and not exists (select 1 from drive_closures k where k.delivery_id = d.id)))`,
+  terminadas: `d.status in ${FINAL}`,
+  todas: `true`,
+};
+export const leerEstadoVivo = (x: unknown): EstadoVivo => (x === "soporte" || x === "terminadas" || x === "todas" ? x : "activas");
+export async function operacionVivoDrive(s: Staff, f: { ciudad: string | null; estado: EstadoVivo; despues: string | null }): Promise<VivoDrive | null> {
+  if (!s.puede("tx", "ver")) return null;
+  const cs = f.ciudad ? (enAlcance(s, f.ciudad) ? [f.ciudad] : []) : s.cities;
+  if (f.ciudad && !cs.length) return null;
+  const despues = f.despues && ID.test(f.despues) ? f.despues : null;
+  const [L, C] = await Promise.all([
+    db().query<Omit<FilaVivo, "puedeCancelar" | "puedeVolver"> & { vivoOtro: boolean; opEstado: string; ultimo: boolean }>(
+      `select d.id::text, d.operation_id::text as "opId", o.number as numero, b.name as negocio, d.business_id as "negocioId", d.city_id as ciudad, d.status as estado, d.attempt as intento,
+              d.dasher_name as dasher, d.dasher_vehicle as vehiculo, d.tracking_url as seguir, ${ISO("d.pickup_eta")} as recoge, ${ISO("d.dropoff_eta")} as entrega,
+              d.support_reason as soporte, ${ISO("d.support_at")} as "soporteDesde", d.cancelled_by as cancelo, d.cancel_reason as "motivoCancel",
+              case when d.accepted_at is not null then d.fee_cents + d.tax_cents end as costo, d.tip_cents as propina, ${ISO("d.created_at")} as creada, ${ISO("d.updated_at")} as cambio,
+              o.status as "opEstado", d.id = (select max(x.id) from drive_deliveries x where x.operation_id = d.operation_id) as ultimo,
+              exists (select 1 from drive_deliveries x where x.operation_id = d.operation_id and x.status not in ${FINAL}) as "vivoOtro"
+         from drive_deliveries d join operations o on o.id = d.operation_id join businesses b on b.id = d.business_id
+        where ($1::text[] = '{}' or d.city_id = any ($1::text[])) and ${FILTRO_VIVO[f.estado]} and ($2::bigint is null or d.id < $2::bigint)
+        order by d.id desc limit ${POR_PAGINA_DRIVE + 1}`, [cs, despues]),
+    db().query<{ estado: string; n: number; soporte: number }>(
+      `select d.status as estado, count(*)::int as n, count(*) filter (where ${FILTRO_VIVO.soporte})::int as soporte from drive_deliveries d
+        where ($1::text[] = '{}' or d.city_id = any ($1::text[])) and (d.status not in ${FINAL} or d.updated_at > now() - interval '1 day') group by 1`, [cs]),
+  ]);
+  const puede = s.puede("tx", "aprobar"), mios = puede ? await susNegocios(db(), s.id) : new Set<string>();
+  const filas = L.rows.slice(0, POR_PAGINA_DRIVE).map(({ vivoOtro, opEstado, ultimo, ...x }): FilaVivo => ({
+    ...x, puedeCancelar: puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && !["delivered", "returned", "cancelled", "quote_rejected"].includes(x.estado),
+    // «Volver a pedir Dasher»: la última entrega del pedido terminó sin Dasher (cancelada o rechazada) y el pedido sigue abierto en el panel.
+    puedeVolver: puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && ultimo && !vivoOtro && ["cancelled", "quote_rejected"].includes(x.estado) && opEstado === "confirmed",
+  }));
+  return { filas, mas: L.rows.length > POR_PAGINA_DRIVE ? filas[filas.length - 1]!.id : null, cuentas: Object.fromEntries(C.rows.map((r) => [r.estado, r.n])), soporte: C.rows.reduce((a, r) => a + r.soporte, 0) };
+}
+
+/* ── Dinero › DoorDash ── */
+export type TabLibro = "libro" | "recobros" | "creditos" | "soporte";
+export const leerTabLibro = (x: unknown): TabLibro => (x === "recobros" || x === "creditos" || x === "soporte" ? x : "libro");
+export type FilaLibro = { id: string; kind: string; centavos: number; fuente: string; nota: string | null; cuando: string; numero: string | null; opId: string | null; negocio: string | null; quien: string | null; ciudad: string };
+export type FilaRecobro = { id: string; kind: string; centavos: number; motivo: string; cuando: string; numero: string; opId: string; negocio: string; ciudad: string; estado: "hecho" | "fallo" | "espera"; codigo: string | null };
+export type LibroDrive = {
+  saldo: { saldo: number; absorbido: number }; pendientesRecobro: number; deuda: number; soporte: number;
+  libro: FilaLibro[]; recobros: FilaRecobro[]; soporteFilas: FilaVivo[]; mas: string | null;
+};
+export async function libroDrive(s: Staff, f: { ciudad: string | null; tab: TabLibro; despues: string | null }): Promise<LibroDrive | null> {
+  if (!s.puede("tx", "ver")) return null;
+  const cs = f.ciudad ? (enAlcance(s, f.ciudad) ? [f.ciudad] : []) : s.cities;
+  if (f.ciudad && !cs.length) return null;
+  const despues = f.despues && ID.test(f.despues) ? f.despues : null, N = POR_PAGINA_DRIVE + 1;
+  const [sa, rc, sp] = await Promise.all([
+    db().query<{ saldo: number; absorbido: number }>(`select coalesce(sum(saldo_cents), 0)::int as saldo, coalesce(sum(absorbido_cents), 0)::int as absorbido from drive_saldo_doordash where $1::text[] = '{}' or city_id = any ($1::text[])`, [cs]),
+    db().query<{ pend: number; deuda: number }>(
+      `select count(*) filter (where r.kind in ('reverse', 'return') and not exists (select 1 from drive_recovery_results x where x.recovery_id = r.id and x.outcome = 'done'))::int as pend,
+              coalesce(sum(case r.kind when 'carry' then r.amount_cents when 'carry_settled' then -r.amount_cents else 0 end), 0)::int as deuda
+         from drive_recoveries r where $1::text[] = '{}' or r.city_id = any ($1::text[])`, [cs]),
+    db().query<{ n: number }>(`select count(*)::int as n from drive_deliveries d where ($1::text[] = '{}' or d.city_id = any ($1::text[])) and ${FILTRO_VIVO.soporte}`, [cs]),
+  ]);
+  const base = { saldo: { saldo: sa.rows[0]?.saldo ?? 0, absorbido: sa.rows[0]?.absorbido ?? 0 }, pendientesRecobro: rc.rows[0]?.pend ?? 0, deuda: rc.rows[0]?.deuda ?? 0, soporte: sp.rows[0]?.n ?? 0 };
+  if (f.tab === "soporte") {
+    const v = await operacionVivoDrive(s, { ciudad: f.ciudad, estado: "soporte", despues });
+    return { ...base, libro: [], recobros: [], soporteFilas: v?.filas ?? [], mas: v?.mas ?? null };
+  }
+  if (f.tab === "recobros") {
+    const R = (await db().query<FilaRecobro & { ultimo: string | null; hecho: boolean }>(
+      `select r.id::text, r.kind, r.amount_cents as centavos, r.reason as motivo, ${ISO("r.created_at")} as cuando, o.number as numero, r.operation_id::text as "opId", b.name as negocio, r.city_id as ciudad,
+              exists (select 1 from drive_recovery_results x where x.recovery_id = r.id and x.outcome = 'done') as hecho,
+              (select x.code from drive_recovery_results x where x.recovery_id = r.id and x.outcome = 'failed' order by x.id desc limit 1) as ultimo
+         from drive_recoveries r join operations o on o.id = r.operation_id join businesses b on b.id = r.business_id
+        where ($1::text[] = '{}' or r.city_id = any ($1::text[])) and ($2::bigint is null or r.id < $2::bigint) order by r.id desc limit $3::int`, [cs, despues, N])).rows;
+    const filas = R.slice(0, POR_PAGINA_DRIVE).map(({ ultimo, hecho, ...x }): FilaRecobro => ({ ...x, codigo: ultimo,
+      // Los asientos «carry» son deuda anotada, no un movimiento con Stripe: se ven «en espera» hasta que se salden.
+      estado: x.kind === "carry" || x.kind === "carry_settled" ? "hecho" : hecho ? "hecho" : ultimo ? "fallo" : "espera" }));
+    return { ...base, libro: [], recobros: filas, soporteFilas: [], mas: R.length > POR_PAGINA_DRIVE ? filas[filas.length - 1]!.id : null };
+  }
+  const L = (await db().query<FilaLibro>(
+    `select l.id::text, l.kind, l.amount_cents as centavos, l.source as fuente, l.note as nota, ${ISO("l.created_at")} as cuando, o.number as numero, l.operation_id::text as "opId", b.name as negocio,
+            ${QUIEN("u")} as quien, l.city_id as ciudad
+       from drive_ledger l left join operations o on o.id = l.operation_id left join businesses b on b.id = l.business_id left join users u on u.id = l.created_by
+      where ($1::text[] = '{}' or l.city_id = any ($1::text[])) and ($2::text is null or l.kind = $2) and ($3::bigint is null or l.id < $3::bigint) order by l.id desc limit $4::int`,
+    [cs, f.tab === "creditos" ? "credit" : null, despues, N])).rows;
+  const filas = L.slice(0, POR_PAGINA_DRIVE);
+  return { ...base, libro: filas, recobros: [], soporteFilas: [], mas: L.length > POR_PAGINA_DRIVE ? filas[filas.length - 1]!.id : null };
+}
+
+/* ── Negocio 360 › Dinero: lo de Drive de ese negocio ── */
+export type DriveNegocio = {
+  activo: boolean; modo: "off" | "fallback" | "always" | null; pausa: { desde: string; quien: string; motivo: string } | null;
+  total: { entregas: number; costo: number; cliente: number; cubierto: number; recobrado: number; pendiente: number };
+  filas: { numero: string; estado: string; costo: number; cliente: number; cubierto: number; recobrado: number; pendiente: number; cuando: string }[];
+  puedePausar: boolean;
+};
+export async function driveDeNegocio(s: Staff, negocio: string): Promise<DriveNegocio | null> {
+  const b = (await db().query<{ ciudad: string; on: boolean; modo: "off" | "fallback" | "always" | null; hay: boolean }>(
+    `select b.city_id as ciudad, flag_en_ciudad('reparto.drive', b.city_id) as on, (drive_regla_negocio(b.id)).drive_mode as modo,
+            exists (select 1 from operation_drive_splits x where x.business_id = b.id) as hay from businesses b where b.id = $1`, [negocio])).rows[0];
+  // Sin Drive en su ciudad, sin regla y sin pedidos con Drive: la pestaña queda como era.
+  if (!b || !enAlcance(s, b.ciudad) || (!b.on && !b.hay && (!b.modo || b.modo === "off"))) return null;
+  const F = (await db().query<{ numero: string; estado: string; costo: number; cliente: number; cubierto: number; recobrado: number; pendiente: number; cuando: string; hay: boolean }>(
+    `select o.number as numero, d.status as estado, d.fee_cents + d.tax_cents as costo, sp.customer_cents as cliente, greatest(0, d.fee_cents + d.tax_cents - sp.customer_cents) as cubierto,
+            coalesce(r.hecho, 0)::int as recobrado, coalesce(r.pend, 0)::int as pendiente, ${ISO("d.accepted_at")} as cuando, true as hay
+       from drive_deliveries d join operations o on o.id = d.operation_id join operation_drive_splits sp on sp.operation_id = d.operation_id
+       left join lateral (select coalesce(sum(case when x.kind = 'reverse' and ok.id is not null then x.amount_cents when x.kind = 'return' and ok.id is not null then -x.amount_cents else 0 end), 0) as hecho,
+                                 coalesce(sum(case when x.kind = 'reverse' and ok.id is null then x.amount_cents when x.kind = 'carry' then x.amount_cents when x.kind = 'carry_settled' then -x.amount_cents else 0 end), 0) as pend
+                            from drive_recoveries x left join lateral (select y.id from drive_recovery_results y where y.recovery_id = x.id and y.outcome = 'done' limit 1) ok on true
+                           where x.delivery_id = d.id) r on true
+      where d.business_id = $1 and d.accepted_at is not null and d.accepted_at > now() - interval '90 days' order by d.id desc limit 200`, [negocio])).rows;
+  const suma = (k: "costo" | "cliente" | "cubierto" | "recobrado" | "pendiente") => F.reduce((a, x) => a + x[k], 0);
+  const pausa = await pausaDe(negocio);
+  const suyo = await esSuNegocio(db(), s.id, negocio);
+  return {
+    activo: b.on, modo: b.modo, pausa,
+    total: { entregas: F.length, costo: suma("costo"), cliente: suma("cliente"), cubierto: suma("cubierto"), recobrado: suma("recobrado"), pendiente: suma("pendiente") },
+    filas: F.slice(0, 10).map(({ hay, ...x }) => x),
+    // Pausar si tiene Drive encendido; reanudar si la pausa es del equipo. Nunca su propio negocio (la acción lo vuelve a negar).
+    puedePausar: s.puede("tx", "aprobar") && enRol(s, b.ciudad) && !suyo && ((!!b.modo && b.modo !== "off") || !!pausa),
+  };
+}

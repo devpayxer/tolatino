@@ -1,0 +1,85 @@
+# Super Admin › DoorDash: límites, operación en vivo y dinero · Super Admin › DoorDash: limits, live operation and money
+
+_Pantallas: Repartidores › DoorDash (conexión con «Probar», límites de la ciudad con su historial, «DoorDash para cocinas de casa», negocios en pausa); Transacciones › DoorDash (pedidos con DoorDash por estado, «Cancelar en DoorDash», «Volver a pedir Dasher») y sus pestañas Libro, Recobros, Créditos y En soporte; Negocios › su 360° › Dinero (costo de DoorDash por pedido, cubierto, recobrado, pendiente, «Pausar DoorDash»). Teléfono y escritorio. Permisos: ver, el que ya tienes en Repartidores y Transacciones; cambiar, el permiso de dinero (y el de planes para los límites) con la ciudad dentro de las de tu rol; el interruptor de cocinas de casa, «editar Sistema». Todo esto aparece solo con «reparto.drive» encendido en la ciudad. Versión: 11 dic 2026. Audiencia: equipo. Tema: equipo._
+
+## Qué hace
+- **Límites de la ciudad (Repartidores › DoorDash).** Seis topes dentro de los que cada negocio elige en su panel: el mínimo que paga el cliente por la entrega, lo máximo que puede cubrir el negocio, el pedido mínimo y máximo, las millas y la espera del equipo. Cada cambio es una **versión nueva con su motivo (de 3 a 200 letras)**: la anterior queda en el historial y nada se borra. Rige para los pedidos nuevos; lo que ya se pidió se queda como se vio. Lo que un negocio ya eligió se recorta al usarse si pasa de lo nuevo.
+- **Conexión y «Probar».** Dice si DoorDash está conectado con las llaves de este entorno, en el simulador de pruebas o sin llaves, cuándo fue la última prueba y cuántos negocios están dados de alta o con error. «Probar» llama a DoorDash con la llave del entorno y deja el resultado.
+- **«DoorDash para cocinas de casa».** Encendido: DoorDash lleva los pedidos de quien cocina en casa, como a los demás. Apagado: en esa ciudad esos pedidos siguen con el repartidor del negocio o van al panel. Se cambia **solo en esa ciudad**, con motivo; las demás no se mueven. Detrás está la clave «reparto.drive_sin_cocinas_casa», que está al revés (encendida = no las lleva); la pantalla la muestra en positivo.
+- **Negocios en pausa.** La lista de quienes el equipo pausó, con quién, cuándo y por qué, y el botón «Reanudar».
+- **Operación en vivo (Transacciones › DoorDash).** Los pedidos con DoorDash por estado: pidiendo, buscando Dasher, Dasher asignado, en el negocio, en camino al cliente, entregado, cancelado, devuelto. Cada fila abre su detalle (Dasher, vehículo, horas estimadas, costo y propina, enlace de seguimiento).
+  - **Cancelar en DoorDash:** pide el motivo y pregunta qué se cancela: solo la entrega (el pedido sigue en el panel) o la entrega y el pedido (se le devuelve todo al cliente).
+  - **Volver a pedir Dasher:** manda el pedido otra vez a DoorDash con un intento nuevo, con motivo. El precio que vio el cliente no cambia.
+- **Dinero › DoorDash.** **Libro** (cada costo, propina y ajuste; solo se agrega, nunca se corrige), **Recobros** (lo que se recupera de cada negocio y su estado con Stripe, con «Reintentar»), **Créditos** (lo que DoorDash acredita) y **En soporte** (entregas que no se resolvieron solas, cada una con su motivo).
+- **Negocio 360° › Dinero.** Los últimos 90 días de DoorDash de ese negocio: entregas, costo, lo que pagó el cliente, lo que cubrió el negocio, lo recobrado y lo pendiente, más las últimas entregas. Ahí está **Pausar DoorDash** (motivo obligatorio) o **Reanudar**.
+
+## Cómo se usa
+1. Entra a **Repartidores › DoorDash**, elige la ciudad y mira la conexión; pulsa **Probar** si quieres comprobarla.
+2. Para cambiar un límite, toca **+** o **−** en el valor, pulsa **Revisar y guardar**, elige o escribe el motivo y **Guardar**. Rige desde ese momento para los pedidos nuevos.
+3. Para el interruptor de cocinas de casa, toca la fila, escribe el motivo y confirma.
+4. Para pausar a un negocio: Negocios › su 360° › **Dinero** › **Pausar DoorDash** › motivo. Para quitar la pausa, **Reanudar DoorDash** (o desde la lista de pausados).
+5. Para una entrega: **Transacciones › DoorDash**, toca la fila y usa **Cancelar en DoorDash** o **Volver a pedir Dasher**.
+6. Lo que DoorDash tiene y no se resolvió solo está en **En soporte**: abre la fila para ver el motivo.
+
+## Qué pasa en cada caso
+- **Sin motivo (o de menos de 3 letras):** no se guarda nada; el botón sigue apagado o la pantalla dice por qué.
+- **Una ciudad que no es de tu rol:** se ve (si tu rol la ve) pero no se cambia: el servidor lo rechaza aunque alguien lo intente por fuera de la pantalla.
+- **Alguien más cambió los límites mientras los editabas:** «Alguien cambió los límites mientras los editabas. Vuelve a abrirlos»: no se pisa su versión.
+- **Un negocio tuyo:** nadie del equipo pausa, cancela, vuelve a pedir ni recobra lo de un negocio suyo; lo hace otra persona. La pantalla ni lo ofrece.
+- **Pausar:** los pedidos nuevos de ese negocio ya no van a DoorDash (siguen con su repartidor o van al panel); lo que DoorDash ya lleva se termina. Queda en la auditoría con el motivo. **Límite:** la pausa se hace con la regla del negocio en «apagado»; si el propio negocio vuelve a encender DoorDash desde su panel, la pausa deja de valer y la pantalla ya no la muestra.
+- **Cancelar con Dasher ya asignado:** DoorDash no deja; la entrega queda «En soporte» y viva allá.
+- **«Volver a pedir Dasher»:** solo si la última entrega terminó sin Dasher (cancelada o rechazada) y el pedido sigue abierto en el panel.
+- **Una entrega en soporte por «sin respuesta», «de otra cuenta» o huérfana:** cada una dice su motivo con palabras («DoorDash no contesta sobre esta entrega…», «Se aceptó con otra cuenta o llave de DoorDash…», «Se intentó cancelar antes de que la aceptara…»). Se resuelve con el soporte de DoorDash; **el botón «DoorDash confirmó que no la tiene» llega con otro encargo** y todavía no está.
+- **«reparto.drive» apagado en la ciudad:** la pantalla de límites lo dice y manda a Flags; Negocio 360° › Dinero queda como siempre, sin sección de DoorDash (salvo que el negocio ya haya tenido pedidos con DoorDash: su historial se conserva).
+- **Faltan:** la lista de categorías que no se mandan por ciudad y la factura semanal con la conciliación diaria de DoorDash llegan con sus encargos.
+
+## Preguntas frecuentes
+**¿Cambiar un límite cambia lo que ya pidieron los clientes?** No. Rige para pedidos nuevos; lo ya pedido conserva el precio que vio el cliente.
+
+**¿Dónde veo quién cambió un límite y por qué?** En «Historial de límites», en la misma pantalla, y en la auditoría.
+
+**¿Puedo borrar una versión vieja de los límites?** No: solo se agregan versiones nuevas.
+
+**¿Por qué no veo «Cancelar en DoorDash»?** Tu rol necesita el permiso de dinero en esa ciudad, la entrega no puede estar ya terminada y el negocio no puede ser uno tuyo.
+
+## English
+
+### What it does
+- **City limits (Drivers › DoorDash).** Six caps inside which each business chooses in its dashboard: the minimum the customer pays for delivery, the most a business can cover, the minimum and maximum order, the miles and the team's wait. Each change is a **new version with its reason (3 to 200 characters)**: the previous one stays in the history and nothing is deleted. It applies to new orders; what was already ordered stays as seen. What a business already chose is trimmed on use if it goes over the new limit.
+- **Connection and «Test».** It says whether DoorDash is connected with this environment's keys, in the testing simulator or without keys, when the last test was and how many businesses are set up or have errors. «Test» calls DoorDash with the environment's key and leaves the result.
+- **«DoorDash for home kitchens».** On: DoorDash carries orders from people who cook at home, like everyone else. Off: in that city those orders stay with the business's driver or go to the dashboard. It changes **only in that city**, with a reason; the others do not move. Behind it is the «reparto.drive_sin_cocinas_casa» flag, which works backwards (on = it does not carry them); the screen shows it the positive way.
+- **Paused businesses.** The list of businesses the team paused, with who, when and why, and the «Resume» button.
+- **Live operation (Transactions › DoorDash).** Orders with DoorDash by state: requesting, looking for a Dasher, Dasher assigned, at the business, on the way to the customer, delivered, canceled, returned. Each row opens its detail (Dasher, vehicle, estimated times, cost and tip, tracking link).
+  - **Cancel at DoorDash:** asks for the reason and what is canceled: only the delivery (the order stays in the dashboard) or the delivery and the order (the customer is refunded in full).
+  - **Request a Dasher again:** sends the order to DoorDash again with a new attempt, with a reason. The price the customer saw does not change.
+- **Money › DoorDash.** **Ledger** (every cost, tip and adjustment; entries are only added, never corrected), **Recoveries** (what is recovered from each business and its Stripe state, with «Retry»), **Credits** (what DoorDash credits) and **In support** (deliveries that did not resolve on their own, each with its reason).
+- **Business 360° › Money.** That business's last 90 days of DoorDash: deliveries, cost, what the customer paid, what the business covered, what was recovered and what is pending, plus the latest deliveries. **Pause DoorDash** (reason required) or **Resume** is there.
+
+### How to use it
+1. Open **Drivers › DoorDash**, pick the city and look at the connection; press **Test** to check it.
+2. To change a limit, tap **+** or **−** on the value, press **Review and save**, pick or write the reason and **Save**. It applies from that moment to new orders.
+3. For the home-kitchens switch, tap the row, write the reason and confirm.
+4. To pause a business: Businesses › its 360° › **Money** › **Pause DoorDash** › reason. To lift the pause, **Resume DoorDash** (or from the paused list).
+5. For a delivery: **Transactions › DoorDash**, tap the row and use **Cancel at DoorDash** or **Request a Dasher again**.
+6. What DoorDash has and did not resolve on its own is in **In support**: open the row to see the reason.
+
+### What happens in each case
+- **No reason (or fewer than 3 letters):** nothing is saved; the button stays off or the screen says why.
+- **A city that is not in your role:** it can be seen (if your role sees it) but not changed: the server refuses it even if someone tries outside the screen.
+- **Someone else changed the limits while you were editing:** «Someone changed the limits while you were editing them. Open them again»: their version is not overwritten.
+- **A business of yours:** nobody on the team pauses, cancels, re-requests or recovers anything for their own business; someone else does. The screen does not even offer it.
+- **Pausing:** that business's new orders no longer go to DoorDash (they stay with its driver or go to the dashboard); what DoorDash already carries finishes. It is in the audit log with the reason. **Limit:** the pause is done by setting the business's rule to «off»; if the business itself turns DoorDash back on from its dashboard, the pause stops applying and the screen no longer shows it.
+- **Cancel with a Dasher already assigned:** DoorDash does not allow it; the delivery stays «In support» and alive there.
+- **«Request a Dasher again»:** only if the last delivery ended without a Dasher (canceled or rejected) and the order is still open in the dashboard.
+- **A delivery in support for «no answer», «other account» or orphan:** each one states its reason in words. It is resolved with DoorDash's support; **the «DoorDash confirmed it does not have it» button arrives with another task** and is not there yet.
+- **«reparto.drive» off in the city:** the limits screen says so and points to Flags; Business 360° › Money stays as always, with no DoorDash section (unless the business already had DoorDash orders: its history is kept).
+- **Still missing:** the per-city list of categories that are not sent and the weekly invoice with DoorDash's daily reconciliation arrive with their own tasks.
+
+### FAQ
+**Does changing a limit change what customers already ordered?** No. It applies to new orders; what was already ordered keeps the price the customer saw.
+
+**Where do I see who changed a limit and why?** In «Limits history», on the same screen, and in the audit log.
+
+**Can I delete an old version of the limits?** No: only new versions are added.
+
+**Why don't I see «Cancel at DoorDash»?** Your role needs the money permission in that city, the delivery cannot already be finished and the business cannot be one of yours.

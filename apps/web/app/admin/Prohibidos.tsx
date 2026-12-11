@@ -32,7 +32,7 @@ export function Prohibidos({ vista }: { vista: VistaProhibidos }) {
   const cab: Bloque[] = [
     { type: "head", eye: E2("SUPER ADMIN · REPARTIDORES", "SUPER ADMIN · DRIVERS"), t: E2("Lo que no se manda", "What can't be sent"), h1: desk ? 26 : 22,
       s: E2("La lista que quien pide un Envío o un Mandao tiene que aceptar, y lo más que puede declarar de valor. Cada cambio es una versión nueva, con su motivo; quien pida desde ahí la acepta otra vez.", "The list that whoever requests a delivery or an errand has to accept, and the most they can declare as value. Every change is a new version, with its reason; whoever requests from then on accepts it again.") },
-    { type: "tabs", items: [tab(E2("Repartidores", "Drivers"), "/admin/repartidores"), tab(E2("Incidencias", "Incidents"), "/admin/repartidores?tab=incid"), tab(E2("Tarifas", "Rates"), "/admin/repartidores/tarifas"), tab(E2("Lo que no se manda", "What can't be sent"), "/admin/repartidores/prohibidos", true)] },
+    { type: "tabs", items: [tab(E2("Repartidores", "Drivers"), "/admin/repartidores"), tab(E2("Incidencias", "Incidents"), "/admin/repartidores?tab=incid"), tab(E2("Tarifas", "Rates"), "/admin/repartidores/tarifas"), tab(E2("Lo que no se manda", "What can't be sent"), "/admin/repartidores/prohibidos", true), tab("DoorDash", "/admin/repartidores/doordash")] },
   ];
   const cm = <PanelBloques bloques={[{ type: "head", eye: E2("LO QUE NO SE MANDA", "WHAT CAN'T BE SENT"), t: E2("Nueva versión", "New version"), onBack: () => { setConf(null); setRevisar(false); }, h1: desk ? 26 : 22 }]} />;
   const hecho = (m: string) => { setToast(m); setConf(null); setRevisar(false); refrescar(router); };
