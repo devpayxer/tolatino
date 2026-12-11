@@ -234,12 +234,21 @@ export async function sincronizarDrive(entrega: string, fuente: "webhook" | "api
   const r = await leerEntregaDrive(d0.ext);
   if (!r.ok) { if (r.estado === 404 && ANTES_DEL_DASHER.has(d0.status) && d0.status !== "created") await rechazar(entrega, "unknown_delivery_id"); return null; }
   const e = r.dato;
-  const antes = await tx(async (c) => {
+  const antes = await tx(async (c): Promise<{ status: string; aceptada: boolean; cancelled_by: string | null } | { rechazo: string }> => {
     const d = (await c.query<{ status: string; aceptada: boolean; cancelled_by: string | null }>(`select status, accepted_at is not null as aceptada, cancelled_by from drive_deliveries where id = $1::bigint for update`, [entrega])).rows[0]!;
     if (!d.aceptada && e.estado !== "quote" && e.estado !== "cancelled") {
-      // DoorDash la tiene aceptada y aquí no quedó (un corte entre aceptar y anotar): se anota ahora, con lo que dice la API.
-      await c.query(`update drive_deliveries set (status, fee_cents, tax_cents, tip_cents) = ('created', $2, $3, $4) where id = $1::bigint`, [entrega, e.cargoCentavos, e.impuestoCentavos ?? 0, e.propinaCentavos]);
-      await anotarAceptada(c, entrega);
+      // DoorDash la tiene aceptada y aquí no quedó (un corte entre aceptar y anotar): se anota ahora, con lo que dice la API. Si la base no lo deja (el
+      // precio pasa el tope, la propina no es la del pedido), lo mismo que aceptada(): se cancela en DoorDash y el pedido vuelve al panel.
+      await c.query(`savepoint anotar`);
+      try {
+        await c.query(`update drive_deliveries set (status, fee_cents, tax_cents, tip_cents) = ('created', $2, $3, $4) where id = $1::bigint`, [entrega, e.cargoCentavos, e.impuestoCentavos ?? 0, e.propinaCentavos]);
+        await anotarAceptada(c, entrega);
+      } catch (x) {
+        const h = (x as { hint?: string })?.hint;
+        if (!h?.startsWith("drive_")) throw x;
+        await c.query(`rollback to savepoint anotar`);
+        return { rechazo: h };
+      }
     }
     const nuevo = e.estado === "quote" ? null : e.estado;
     // Solo hacia adelante (la base lo vuelve a exigir): un estado viejo o desordenado no mueve nada, solo anota la lectura.
@@ -261,6 +270,12 @@ export async function sincronizarDrive(entrega: string, fuente: "webhook" | "api
                      from drive_deliveries where id = $1::bigint on conflict (idem_key) do nothing`, [entrega, fuente === "sweep" ? "sweep" : "api"]);
     return d;
   });
+  if ("rechazo" in antes) {
+    await cancelarDrive(d0.ext).catch(() => undefined);
+    await db().query(`update drive_deliveries set status = 'cancelled', cancelled_by = 'tolatino', cancel_reason = left($2, 60), synced_at = now() where id = $1::bigint and status in ('requesting', 'quote')`, [entrega, antes.rechazo]);
+    await alPanel(d0.op);
+    return "cancelled";
+  }
   const ahora = (await db().query<{ status: string; picked: boolean; cancelled_by: string | null }>(`select status, picked_up_at is not null as picked, cancelled_by from drive_deliveries where id = $1::bigint`, [entrega])).rows[0]!;
   if (ahora.status !== antes.status) await efectos(entrega, d0.op, antes.status, ahora.status, ahora.picked, ahora.cancelled_by);
   return ahora.status;

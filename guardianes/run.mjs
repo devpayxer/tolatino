@@ -16321,22 +16321,40 @@ const guardianes = {
   driveDineroConPermiso() {
     const G = "driveDineroConPermiso", ST = "apps/web/lib/drive-staff.ts", DD = "apps/web/lib/drive-despacho.ts";
     for (const f of [ST, DD]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del dinero de Drive");
-    const CRUDAS = /\b(?:cerrarDrive|creditoDoorDash|devolverCulpaDoorDash)\b/;
+    // (1) Las crudas de drive-dinero: solo la puerta; el despacho (sin persona) solo cerrarDrive. (2) Las del despacho que mueven dinero con una persona
+    // detrás (mandarDrive con actor, cancelarEntregaDrive, recobrosDe): solo la puerta; dentro del despacho, mandarDrive sin actor y las otras dos nunca.
+    const CRUDAS = /\b(?:cerrarDrive|creditoDoorDash|devolverCulpaDoorDash)\b/, CRUDAS_DD = /\b(?:creditoDoorDash|devolverCulpaDoorDash)\b/, DESP = /\b(?:mandarDrive|cancelarEntregaDrive|recobrosDe)\b/;
     for (const f of codigo) {
-      if (!/^apps\/web\/.*\.(tsx?|jsx?|mjs)$/.test(f) || f.includes("node_modules") || f.includes("/.next/") || [ST, DD, "apps/web/lib/drive-dinero.ts"].includes(f)) continue;
-      const t = sinComent(f);
-      for (const m of t.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*["']([^"']*drive-dinero)["']/g)) if (CRUDAS.test(m[1])) falla(G, f, 0, `importa ${CRUDAS.exec(m[1])[0]} de drive-dinero: el dinero de Drive de una persona pasa por lib/drive-staff.ts (permiso y ciudad)`);
-      if (/import\(["'][^"']*drive-dinero["']\)\)?\s*\.?\s*(?:cerrarDrive|creditoDoorDash|devolverCulpaDoorDash)|\{[^}]*\b(?:cerrarDrive|creditoDoorDash|devolverCulpaDoorDash)\b[^}]*\}\s*=\s*await import\(["'][^"']*drive-dinero["']\)/.test(t)) falla(G, f, 0, "llama una función cruda de drive-dinero por import dinámico: pasa por lib/drive-staff.ts");
+      if (!/^apps\/web\/.*\.(tsx?|jsx?|mjs)$/.test(f) || f.includes("node_modules") || f.includes("/.next/") || [ST, "apps/web/lib/drive-dinero.ts"].includes(f)) continue;
+      const t = sinComent(f), C = f === DD ? CRUDAS_DD : CRUDAS;
+      for (const m of t.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*["']([^"']*drive-dinero)["']/g)) if (C.test(m[1])) falla(G, f, 0, `importa ${C.exec(m[1])[0]} de drive-dinero: el dinero de Drive de una persona pasa por lib/drive-staff.ts (permiso y ciudad)`);
+      if (new RegExp(`import\\(["'][^"']*drive-dinero["']\\)\\)?\\s*\\.?\\s*${C.source}|\\{[^}]*${C.source}[^}]*\\}\\s*=\\s*await import\\(["'][^"']*drive-dinero["']\\)`).test(t)) falla(G, f, 0, "llama una función cruda de drive-dinero por import dinámico: pasa por lib/drive-staff.ts");
+      if (f === DD) continue;
+      for (const m of t.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*["']([^"']*drive-despacho)["']/g)) if (DESP.test(m[1])) falla(G, f, 0, `importa ${DESP.exec(m[1])[0]} de drive-despacho: con una persona detrás pasa por lib/drive-staff.ts (permiso y ciudad)`);
+      if (new RegExp(`import\\(["'][^"']*drive-despacho["']\\)\\)?\\s*\\.?\\s*${DESP.source}|\\{[^}]*${DESP.source}[^}]*\\}\\s*=\\s*await import\\(["'][^"']*drive-despacho["']\\)`).test(t)) falla(G, f, 0, "llama mandarDrive, cancelarEntregaDrive o recobrosDe del despacho por import dinámico: pasa por lib/drive-staff.ts");
     }
+    const dd = sinComent(DD);
+    for (const m of dd.matchAll(/(?<!function )\bmandarDrive\(([^()]*)\)/g)) if (m[1].split(",").length > 2) falla(G, DD, dd.slice(0, m.index).split("\n").length, "dentro del despacho, mandarDrive va sin persona (el actor solo lo pone lib/drive-staff.ts)");
+    for (const m of dd.matchAll(/(?<!function )\b(cancelarEntregaDrive|recobrosDe)\(/g)) falla(G, DD, dd.slice(0, m.index).split("\n").length, `el despacho no llama ${m[1]} por su cuenta: es de una persona, por lib/drive-staff.ts`);
     const s = sinComent(ST), pu = cuerpoFn(s, "puede");
     if (!/if \(!s\.puede\("tx", "aprobar"\)\) return no\(/.test(pu)) falla(G, ST, 0, "la puerta exige el permiso de dinero (tx:aprobar)");
     if (!/if \(s\.ciudadesRol\.length && !s\.ciudadesRol\.includes\(c\.ciudad\)\) return no\(/.test(pu) || !/select city_id as ciudad from drive_deliveries where id = \$1::bigint/.test(pu)) falla(G, ST, 0, "la puerta exige que la ciudad de la entrega sea de su rol");
-    for (const [fn, cruda, acc] of [["cerrarDriveStaff", "cerrarDrive", "drive.cerrar"], ["creditoDoorDashStaff", "creditoDoorDash", "drive.credito"], ["devolverCulpaDoorDashStaff", "devolverCulpaDoorDash", "drive.culpa_doordash"]]) {
+    const pp = cuerpoFn(s, "puedePedido");
+    if (!/if \(!s\.puede\("tx", "aprobar"\)\) return no\(/.test(pp) || !/if \(s\.ciudadesRol\.length && !s\.ciudadesRol\.includes\(c\.ciudad\)\) return no\(/.test(pp) || !/select city_id as ciudad from operations where id = \$1::bigint/.test(pp)) falla(G, ST, 0, "la puerta de un pedido (puedePedido) exige el permiso de dinero y que la ciudad del pedido sea de su rol");
+    for (const [fn, cruda, acc, pu, an] of [["cerrarDriveStaff", "cerrarDrive", "drive.cerrar", "puede", "anotar"], ["creditoDoorDashStaff", "creditoDoorDash", "drive.credito", "puede", "anotar"], ["devolverCulpaDoorDashStaff", "devolverCulpaDoorDash", "drive.culpa_doordash", "puede", "anotar"],
+      ["mandarDriveStaff", "mandarDrive", "drive.mandar", "puedePedido", "anotarPedido"], ["cancelarEntregaDriveStaff", "cancelarEntregaDrive", "drive.cancelar", "puedePedido", "anotarPedido"], ["recobrosDeStaff", "recobrosDe", "drive.recobros", "puedePedido", "anotarPedido"]]) {
       const b = cuerpoFn(s, fn);
-      const p = b.search(/const p = await puede\(s, x\.entrega\);\n\s+if \(!p\.ok\) return p;/), c = b.search(new RegExp(`await ${cruda}\\(`)), a = b.search(new RegExp(`anotar\\(s, "${acc.replace(".", "\\.")}"`));
+      const p = b.search(new RegExp(`const p = await ${pu}\\(s, x\\.(?:entrega|opId)\\);\\n\\s+if \\(!p\\.ok\\) return p;`)), c = b.search(new RegExp(`await ${cruda}\\(`)), a = b.search(new RegExp(`${an}\\(s, "${acc.replace(".", "\\.")}"`));
       if (p < 0 || c < 0 || a < 0 || !(p < c && c < a)) falla(G, ST, 0, `${fn}: primero el permiso y la ciudad (puede), después ${cruda} y después la auditoría (${acc})`);
     }
     if (/\bdevolverAlCancelar\b/.test(sinComent(DD))) falla(G, DD, 0, "el despacho cierra con cerrarDrive (que ya devuelve): nunca además devolverAlCancelar");
+    // (3) «Avanzar entrega» del simulador llega hasta «entregado» (cierra el dinero): la misma puerta (puedeDrive) antes de mover nada.
+    const AV = "apps/web/app/api/admin/drive/avanzar/route.ts";
+    if (existsSync(AV)) {
+      const av = sinComent(AV), pa = av.search(/const p = await \(await import\("@\/lib\/drive-staff"\)\)\.puedeDrive\(s, entrega\);\n\s+if \(!p\.ok\) return no\(/), mv = av.search(/avanzarSimDrive\(d\.ext/);
+      if (pa < 0 || mv < 0 || pa > mv) falla(G, AV, 0, "«Avanzar entrega» pasa por la puerta del dinero de Drive (puedeDrive: permiso de dinero y la ciudad de su rol) antes de mover la entrega");
+    }
+    if (!/^export const puedeDrive = \(s: Staff, entrega: string\) => puede\(s, entrega\);$/m.test(s)) falla(G, ST, 0, "puedeDrive es la misma puerta (puede)");
   },
 
   /* 9dd-3 (BLOQUEA; plan doordash-drive.md §6.2) · driveLlaveDelEntorno: DoorDash no distingue por la forma una llave del sandbox de una de producción. (1) El

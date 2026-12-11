@@ -22,6 +22,9 @@ export async function POST(req: Request) {
   let entrega = "", estado = "";
   try { const j = JSON.parse(crudo ?? "") as { entrega?: unknown; estado?: unknown }; entrega = String(j.entrega ?? ""); estado = String(j.estado ?? ""); } catch { return no("No llegó la entrega.", "The delivery did not arrive.", 400); }
   if (!/^\d{1,18}$/.test(entrega) || !(ESTADOS_DRIVE as readonly string[]).includes(estado)) return no("Esa entrega o ese estado no existen.", "That delivery or status does not exist.", 400);
+  // La misma puerta del dinero de Drive (lib/drive-staff.ts): avanzar hasta «entregado» cierra el dinero. Permiso de dinero y la ciudad de su rol.
+  const p = await (await import("@/lib/drive-staff")).puedeDrive(s, entrega);
+  if (!p.ok) return no(p.msg.es, p.msg.en, 403);
   const d = (await db().query<{ ext: string }>(`select external_delivery_id as ext from drive_deliveries where id = $1::bigint`, [entrega])).rows[0];
   if (!d) return no("Esa entrega no existe.", "That delivery does not exist.", 404);
   if (!(await avanzarSimDrive(d.ext, estado as EstadoDrive))) return no("Esa entrega ya terminó o todavía no se aceptó.", "That delivery already ended or was not accepted yet.", 409);

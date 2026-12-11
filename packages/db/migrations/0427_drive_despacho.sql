@@ -81,6 +81,7 @@ create table if not exists drive_stores (
   updated_at            timestamptz not null default now()
 );
 create index if not exists drive_stores_pendientes on drive_stores (updated_at) where status <> 'ok';
+create index if not exists drive_stores_ciudad on drive_stores (city_id);
 create or replace function drive_stores_antes() returns trigger language plpgsql as $$
 begin
   if tg_op = 'INSERT' then

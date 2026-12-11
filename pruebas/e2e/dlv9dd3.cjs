@@ -262,6 +262,20 @@ async function main() {
     V = await vivas(P8.op);
     ok(!k8.ok && k8.soporte && V[0].status === 'enroute_to_pickup' && V[0].soporte, 'con Dasher asignado: 409 cancel_not_allowed y la entrega queda en SOPORTE (sigue viva)');
 
+    console.log('7 · DoorDash la tiene aceptada y aquí no quedó, y la base no la deja anotar (la propina no es la del pedido)');
+    const B9 = await negocio('rc'); await regla(B9.id, adm);
+    const P9 = await pedido(B9, u);
+    const d9 = await q1(`insert into drive_deliveries (operation_id, status, dispatch_reason) values ($1::bigint, 'requesting', 'a_mano') returning id::text, external_delivery_id as ext`, [P9.op]);
+    const dir9 = { calle: '450 Alter St', apto: null, ciudad: 'Hazleton', estado: 'PA', zip: '18201' };
+    const q9 = await DP.cotizarDrive({ idEntrega: d9.ext, numeroPedido: P9.num, negocio: { nombre: 'Prueba', telefono: '+15705550142', direccion: { ...dir9, calle: '12 N Wyoming St' }, instrucciones: null },
+      cliente: { nombre: 'María', telefono: '+15705550143', direccion: dir9, instrucciones: null }, articulos: 1, subtotalCentavos: SUB, propinaCentavos: TIP, sinContacto: false, siNoSeEntrega: 'dispose', recogerEn: null });
+    const a9 = q9.ok ? await DP.aceptarDrive(d9.ext, { propinaCentavos: TIP + 100 }) : q9;
+    const s9 = await DD.sincronizarDrive(d9.id, 'api');
+    const r9 = await q1(`select status, cancelled_by, cancel_reason from drive_deliveries where id = $1::bigint`, [d9.id]);
+    ok(a9.ok && s9 === 'cancelled' && r9.status === 'cancelled' && r9.cancelled_by === 'tolatino' && r9.cancel_reason === 'drive_propina' && SIM.entregasDd.get(d9.ext)?.estado === 'cancelled' && nadie(P9.num)
+      && (await q1(`select count(*)::int as n from drive_ledger where delivery_id = $1::bigint`, [d9.id])).n === 0,
+      `la lectura no la deja a medias: se cancela en DoorDash, queda cancelada (drive_propina), nada en el libro y el pedido al panel (${JSON.stringify(r9)})`);
+
     console.log(`   · ${checks} comprobaciones en ${Math.round((Date.now() - t0) / 1000)} s`);
   } finally {
     await q(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'reparto.drive'`, [flag0?.enabled ?? false, flag0?.scope ?? 'all', flag0?.cities ?? []]).catch((e) => console.log('  ✗ no pude dejar reparto.drive como estaba: ' + e.message));
