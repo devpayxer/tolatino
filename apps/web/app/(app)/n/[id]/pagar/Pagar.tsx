@@ -52,6 +52,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
   const [verCargos, setVerCargos] = useState(false); // BO · la explicación del cargo de servicio (ⓘ)
   const [driveR, setDriveR] = useState<{ k: string; o: { clave: string; cargo: number } | null } | null>(null); // 9dd-7 · lo que el servidor dice de DoorDash para ESTE pedido
   const [avisosDD, setAvisosDD] = useState(false);              // 9dd-7 · aceptó los avisos de DoorDash (TCPA)
+  const [vueltaDD, setVueltaDD] = useState(0);                  // 9dd-7 · el servidor dijo que el cargo cambió: se vuelve a preguntar (si no, la clave vieja se reenvía sin fin)
   const [tipAmt, setTipAmt] = useState("");
   // Cómo pagas: tarjeta (si el negocio cobra con tarjeta) o efectivo / en el local. La tarjeta se retiene al enviar.
   const [payK, setPayK] = useState<"card" | "cash">(pago ? "card" : "cash");
@@ -66,7 +67,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
   const clave = useMemo(() => (uuid()), []);
   // 9dd-7 · ¿Este pedido iría por la regla de DoorDash Drive? Lo dice el servidor (apagado de fábrica: null y la pantalla queda como siempre). Solo con delivery
   // y tarjeta; el cargo de entrega que se muestra es el que el servidor cobraría, venga quien venga a llevarlo.
-  const kDrive = `${modo}|${conTarjeta}|${dir?.id ?? ""}|${m.negocio.id}|${modo === "delivery" ? calc(m, cart ?? []).sub : 0}`;
+  const kDrive = `${modo}|${conTarjeta}|${dir?.id ?? ""}|${m.negocio.id}|${modo === "delivery" ? calc(m, cart ?? []).sub : 0}|${vueltaDD}`;
   useEffect(() => {
     if (modo !== "delivery" || !conTarjeta || !dir || !cart?.length) { setDriveR(null); return; }
     let vivo = true;
@@ -155,7 +156,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
       const r = await enviarPedido({
         negocio: biz, cuando, clave, modo, lineas: lines.map((l) => ({ item: l.id, ch: l.ch, k: l.k, q: l.q, nota: l.nt })),
         pago: conTarjeta && tarjeta ? { tipo: "tarjeta", pm: tarjeta.pm } : { tipo: "efectivo" }, ...(cup ? { cupon: cup.code } : {}), regla: m.cargos.regla,
-        ...(dl ? { reglaEntrega: OD?.clave ?? null, ...(OD ? { avisosDrive: true } : {}) } : {}),
+        ...(dl ? { reglaEntrega: OD?.clave ?? null, ...(OD ? { avisosDrive: avisosDD } : {}) } : {}),
         ...(dl ? { direccion: dir?.id, propina: tipOn ? { k: tip, monto: tipC } : undefined, entrega: { drop, at, note: nota.trim(), guardar } } : {}),
       });
       if (r.ok) { vibrar("hecho"); guardarCarrito(biz, []); router.push(`/pedido/${r.numero}`); return; }
@@ -163,7 +164,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
       if (V.pide(r, () => { void enviar(); })) { setEnviando(false); return; }
       if (r.tarjeta && tarjeta) setDeclinada(tarjeta.pm);
       if (r.cupon) { setCup(null); setCupErr(es ? r.msg.es : r.msg.en); }
-      if (r.cargos) refrescar(router); // la regla de cargos cambió: la pantalla trae la nueva y la persona ve el total antes de enviar otra vez
+      if (r.cargos) { refrescar(router); setVueltaDD((x) => x + 1); } // la regla de cargos cambió: la pantalla trae la nueva y la persona ve el total antes de enviar otra vez
       setError({ msg: es ? r.msg.es : r.msg.en, menu: !!r.menu }); window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       setError({ msg: E2("No se pudo enviar. Revisa tu conexión y prueba de nuevo.", "Could not send. Check your connection and try again."), menu: false });

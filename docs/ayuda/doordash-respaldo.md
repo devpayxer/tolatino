@@ -7,7 +7,7 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`) y tu pedido (`/pedido/{núme
 - **Una línea de privacidad:** «Si lo lleva DoorDash, recibe tu nombre, teléfono y dirección solo para entregarlo». No se mandan los nombres de los platos.
 - **Avisos de DoorDash:** marca la casilla para aceptar recibir por mensaje de texto los avisos de DoorDash y de quien lleve tu pedido. Sin marcarla no se envía el pedido.
 - **La propina se elige antes de pagar** y va completa («100 % para quien te lo lleva»). Después de la entrega no se puede dar propina en un pedido con DoorDash.
-- **En tu pedido:** «Lo lleva DoorDash», con el nombre corto del repartidor, la hora estimada, los pasos con su hora y **«Seguir en el mapa»**, que abre la página de DoorDash fuera de la app. Al entregarse, si DoorDash manda una foto de la entrega, la ves aquí.
+- **En tu pedido:** «Lo lleva DoorDash», con el nombre corto del repartidor, la hora estimada, los pasos con su hora y **«Seguir en el mapa»**, que abre la página de DoorDash fuera de la app. Al entregarse, si DoorDash manda una foto de la entrega, la ves aquí durante 7 días (la guarda DoorDash, no To'Latino).
 - **No compartimos el teléfono del repartidor.** Si necesitas algo, escribe al negocio desde tu pedido.
 
 ## Qué pasa en cada caso
@@ -32,7 +32,7 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`) y tu pedido (`/pedido/{núme
 - **A privacy line:** "If DoorDash delivers it, it receives your name, phone and address only to deliver it". Dish names are not sent.
 - **DoorDash messages:** check the box to accept text messages from DoorDash and whoever delivers your order. Without it the order is not sent.
 - **The tip is chosen before paying** and goes in full ("100% for whoever delivers it"). After delivery you cannot add a tip on an order that DoorDash carries.
-- **In your order:** "DoorDash has it", with the driver's short name, the estimated time, the steps with their time and **"Follow on the map"**, which opens DoorDash's page outside the app. Once delivered, if DoorDash sends a delivery photo, you see it here.
+- **In your order:** "DoorDash has it", with the driver's short name, the estimated time, the steps with their time and **"Follow on the map"**, which opens DoorDash's page outside the app. Once delivered, if DoorDash sends a delivery photo, you see it here for 7 days (DoorDash keeps it, not To'Latino).
 - **We don't share the driver's phone.** If you need something, message the business from your order.
 
 ### What happens in each case

@@ -249,9 +249,9 @@ export async function aceptarDrive(id: string, o: { propinaCentavos: number; tel
 }
 
 /* Leer: GET /drive/v2/deliveries/{id} (404 unknown_delivery_id si no existe). Es lo que mueve el estado: el aviso solo despierta esta lectura. */
-export async function leerEntregaDrive(id: string): Promise<ResultadoDrive<EntregaDrive>> {
+export async function leerEntregaDrive(id: string, o: { reintentar?: boolean } = {}): Promise<ResultadoDrive<EntregaDrive>> {
   if (!ID_ENTREGA.test(id)) return { ok: false, estado: 0, codigo: "id_invalido", motivo: null };
-  return conEntrega(await pedir("GET", `/drive/v2/deliveries/${id}`), (e) => e);
+  return conEntrega(await pedir("GET", `/drive/v2/deliveries/${id}`, undefined, o), (e) => e);
 }
 
 /* Propina antes de recoger (PATCH). Después de recoger DoorDash no la deja cambiar (409 con delivery_picked_up, update_window_closed…): no hay propina

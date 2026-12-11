@@ -84,6 +84,24 @@ const RUN = crypto.randomBytes(3).toString('hex');
     await vec.getByText(/Marca que aceptas los avisos de DoorDash/).first().waitFor({ timeout: 8000 });
     ok(sql(`select count(*) from operations where user_id = '${U}'`) === antes, 'sin marcar los avisos: aviso en pantalla y no hay pedido');
     await shot(vec, '03-pago-sin-consentimiento-telefono');
+    // La acción del servidor SIN el consentimiento (la pantalla lo marcó, pero la petición llega sin él, o con otro valor que no es true): el servidor
+    // no envía ni retiene la tarjeta (driveConsentimiento: se exige antes de retenerPedido).
+    for (const [que, por] of [['sin avisosDrive', ''], ['avisosDrive: "true" (texto)', ',"avisosDrive":"true"'], ['avisosDrive: false', ',"avisosDrive":false']]) {
+      let cambiadas = 0;
+      const quita = async (route) => { const q = route.request(), d = q.postData() ?? '';
+        if (q.method() === 'POST' && q.headers()['next-action'] && d.includes('"avisosDrive":true')) { cambiadas++; return route.continue({ postData: d.replace(/,"avisosDrive":true/, por) }); }
+        return route.continue(); };
+      await vec.route('**/*', quita);
+      const ops0 = sql(`select count(*) from operations where user_id = '${U}'`), int0 = sql(`select count(*) from sim_intents`), pay0 = sql(`select count(*) from payments where user_id = '${U}'`);
+      await clic(vec.locator('[data-avisos-drive] [role="checkbox"]'));
+      await vec.locator('[data-screen-label="Checkout · barra"]').getByText(/Enviar pedido/).click();
+      await vec.getByText(/Para que DoorDash pueda llevarlo, acepta recibir sus avisos de entrega/).first().waitFor({ timeout: 15000 });
+      await vec.unroute('**/*', quita);
+      ok(cambiadas >= 1, `la acción del servidor recibió el pedido ${que} (la petición se cambió de verdad)`);
+      ok(sql(`select count(*) from operations where user_id = '${U}'`) === ops0 && sql(`select count(*) from sim_intents`) === int0 && sql(`select count(*) from payments where user_id = '${U}'`) === pay0,
+        `${que}: el servidor lo rechaza ANTES de retener (ni pedido, ni retención en la pasarela, ni pago)`);
+      await clic(vec.locator('[data-avisos-drive] [role="checkbox"]')); // vuelve a quedar sin marcar
+    }
     // Con consentimiento sale con el cargo visto y el reparto congelado.
     const enviar = async (p) => { await clic(p.locator('[data-avisos-drive] [role="checkbox"]')); await p.locator('[data-screen-label="Checkout · barra"]').getByText(/Enviar pedido/).click(); await p.waitForURL(/\/pedido\/\d+$/, { timeout: 30000 }).catch(async (e) => { throw new Error('no salió el pedido: ' + (await texto(p)).slice(0, 400)); }); return p.url().split('/').pop(); };
     const N1 = await enviar(vec);
@@ -168,10 +186,17 @@ const RUN = crypto.randomBytes(3).toString('hex');
     let foto = 'https://doordash.com/foto/x.jpg', lecturas = 0, demora = 0;
     const DP = { leerEntregaDrive: async () => { lecturas++; if (demora) await new Promise((x) => setTimeout(x, demora)); return { ok: true, dato: { fotoEntrega: foto } }; }, modoDrive: () => 'simulador' };
     const DC = cargar('apps/web/lib/drive-cliente.ts', { './db': D, './drive-dinero': { reglaDriveDe: async () => null }, './drive-dinero-calculo': { cargoDrive: () => 0, claveDrive: () => '', pedidoParaDrive: () => false }, './drive-proveedor': DP, './pedir': { dirEntrega: async () => null } });
+    DC.olvidarFotosDrive();
     const v1 = await DC.driveDelPedido(U, N1);
     ok(v1 && v1.fase === 'entregado' && v1.foto === 'https://doordash.com/foto/x.jpg' && v1.seguimiento === null && v1.horas.entregado, 'entregada: la foto que da DoorDash, sin enlace de seguimiento y con su hora');
-    foto = null; ok((await DC.driveDelPedido(U, N1)).foto === null, 'sin foto de DoorDash: null');
-    demora = 6000; const t0 = Date.now(); ok((await DC.driveDelPedido(U, N1)).foto === null && Date.now() - t0 < 4500, 'DoorDash tarda: la pantalla no espera más de 2.5 s y sigue sin foto'); demora = 0;
+    { const l0 = lecturas; for (let i = 0; i < 5; i++) await DC.driveDelPedido(U, N1); ok(lecturas === l0, 'la foto se lee de DoorDash una vez por entrega: el refresco cada 20 s y las recargas no vuelven a DoorDash'); }
+    DC.olvidarFotosDrive(); foto = null; ok((await DC.driveDelPedido(U, N1)).foto === null, 'sin foto de DoorDash: null');
+    DC.olvidarFotosDrive(); demora = 6000; const t0 = Date.now(); ok((await DC.driveDelPedido(U, N1)).foto === null && Date.now() - t0 < 4500, 'DoorDash tarda: la pantalla no espera más de 2.5 s y sigue sin foto'); demora = 0;
+    { const dv0 = sql(`select delivered_at::text from drive_deliveries where operation_id = ${op(N1)} and status = 'delivered'`);
+      sql(`update drive_deliveries set delivered_at = now() - interval '8 days' where operation_id = ${op(N1)} and status = 'delivered'`);
+      DC.olvidarFotosDrive(); foto = 'https://doordash.com/foto/x.jpg'; const l0 = lecturas;
+      ok((await DC.driveDelPedido(U, N1)).foto === null && lecturas === l0, 'entregada hace más de 7 días: no se pregunta a DoorDash (sin foto)');
+      sql(`update drive_deliveries set delivered_at = '${dv0}' where operation_id = ${op(N1)} and status = 'delivered'`); }
     ok((await DC.driveDelPedido(UO, N1)) === null, 'otra persona: null (solo el pedido de su dueño)');
     ok((await DC.driveDelPedido(U, '12x')) === null && (await DC.driveDelPedido(U, N3)) === null, 'número inválido y cancelada antes de recoger: null');
     const v2 = await DC.driveDelPedido(U, N2); ok(v2 && v2.fase === 'fallo' && v2.seguimiento === null && v2.llega === null, 'devuelta: fase «fallo», sin enlace ni hora');

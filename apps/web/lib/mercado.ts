@@ -110,6 +110,7 @@ export async function opcionesMercado(negocio: string, userId: string | null): P
 export type MercLineaIn = { item: string; q: number; o: number | null };
 export type MercIn = { negocio: string; clave: string; lineas: MercLineaIn[]; modo: string; sub: string; nota?: string; dia: string; hora: string; pago: { tipo: string; pm?: string }; direccion?: string | null;
   reglaEntrega?: string | null; // 9dd-3 · qué regla de DoorDash vio (claveDrive); null o sin ella = el envío del mercado. Ningún monto
+  avisosDrive?: boolean;        // 9dd-7 · aceptó los avisos de DoorDash y de quien lleve el pedido (TCPA, plan §2.6); con la regla de Drive es obligatorio
   regla: string | null }; // BO · qué regla de cargos vio en pantalla (null = la de fábrica); ningún monto. Con tarjeta es obligatoria (falta = no se cobra)
 export async function crearPedidoMercado(userId: string, p: MercIn, entorno: string): Promise<ResM> {
   if (!p || typeof p.negocio !== "string" || !/^[a-z0-9-]{1,80}$/.test(p.negocio)) return no("Ese mercado no existe.", "That market does not exist.");
@@ -193,6 +194,8 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     // Con tarjeta, la regla que vio es OBLIGATORIA: sin ella (pantalla vieja en caché, otro cliente) no se sabe qué total vio y no se cobra (BO · B1).
     if (conTarjeta && !reglaVistaVale(p.regla, RC.regla)) { await c.query("rollback"); return { ...no("El cargo de servicio cambió. Revisa el total antes de enviar.", "The service fee changed. Check the total before you place the order."), cargos: true }; }
     if (!reglaDriveVistaVale(p.reglaEntrega, RD ? claveDrive(RD) : null)) { await c.query("rollback"); return { ...no("El cargo de entrega cambió. Revisa el total antes de enviar.", "The delivery fee changed. Check the total before you place the order."), cargos: true }; }
+    // 9dd-7 (plan §2.6) · Con la regla de Drive, el cliente tiene que haber aceptado los avisos de DoorDash y del Dasher ANTES de retener (queda anotado con el pedido).
+    if (RD && p.avisosDrive !== true) { await c.query("rollback"); return no("Para que DoorDash pueda llevarlo, acepta recibir sus avisos de entrega.", "So DoorDash can deliver it, accept its delivery messages."); }
     const K = cargosDe(RC, subt, conTarjeta);
     const est = subt + tax + envio + K.servicio + K.pequeno, retener = est + Math.round(pesoT * 0.1);
     const num = `M-${(await c.query<{ n: string }>(`select nextval('market_seq')::text as n`)).rows[0]!.n}`;
@@ -216,7 +219,7 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
        values ($1, 'market_order', $2, $3, $4, 'pending', 'sent', $5, ($6::date + make_interval(mins => $7::int)) at time zone $8, ($6::date + make_interval(mins => $7::int)) at time zone $8,
                nullif($9, ''), $10, $11, $12, $13, now() + interval '10 minutes', $14, $15, $16, $17::jsonb, $18, $19, $20, $21::bigint) returning id::text`,
       [num, b.city, b.id, userId, modo, fecha, min, b.tz, nota, subt, tax, est, ret?.ok ? "app" : "local", b.plan === "pro" ? null : b.mes, p.clave, entorno !== "produccion",
-        JSON.stringify({ sub, est_cents: est, hold_est_cents: ret?.ok ? retener : 0, ...(modo === "delivery" ? { to, window_end: hm(min + 60) } : { address: b.address }) }), envio,
+        JSON.stringify({ sub, est_cents: est, hold_est_cents: ret?.ok ? retener : 0, ...(modo === "delivery" ? { to, window_end: hm(min + 60), ...(RD ? { avisosDrive: { aceptoEn: new Date().toISOString() } } : {}) } : { address: b.address }) }), envio,
         ret?.ok ? K.servicio : 0, ret?.ok ? K.pequeno : 0, ret?.ok ? RC.regla : null])).rows[0]!;
     if (RD && ret?.ok) await congelarDrive(c, op.id, RD);
     if (ret?.ok) await registrarRetencion(c, { opId: op.id, userId, negocio: b.id, city: b.city, total: retener, comision: ret.comision, servicio: ret.servicio, r: ret, pm: pm ?? undefined });

@@ -16313,6 +16313,39 @@ const guardianes = {
     if (!vivo || L(vivo) !== L(idx)) falla(G, DD, 0, `VIVO del despacho (${L(vivo) || "—"}) tiene que ser la lista del índice único (${L(idx) || "—"})`);
   },
 
+  /* 9dd-7 (plan doordash-drive.md §2.6; TCPA) · driveConsentimiento: con la regla de DoorDash Drive, el pedido exige que la persona haya aceptado los
+     avisos de DoorDash y de quien lo lleve (avisosDrive === true) ANTES de retener la tarjeta, y lo anota con el pedido (details.avisosDrive.aceptoEn).
+     (1) Cada flujo que decide Drive (pedidoParaDrive) y retiene (retenerPedido) en el mismo cuerpo está en la lista y lo exige antes de retenerPedido:
+     crearPedido (lib/pedir.ts) y crearPedidoMercado (lib/mercado.ts). (2) Ninguna pantalla manda «avisosDrive: true» fijo: va lo que la persona marcó
+     (Pagar.tsx: avisosDrive: avisosDD, y sin marcar no envía). Al revés: pruebas/alreves/alrevesDriveConsentimiento.cjs; de punta a punta: ped9dd7
+     (la acción del servidor llamada sin el consentimiento: no hay pedido ni retención). */
+  driveConsentimiento() {
+    const G = "driveConsentimiento", PAG = "apps/web/app/(app)/n/[id]/pagar/Pagar.tsx";
+    const FLUJOS = [["apps/web/lib/pedir.ts", "crearPedido"], ["apps/web/lib/mercado.ts", "crearPedidoMercado"]];
+    for (const [f, fn] of FLUJOS) {
+      if (!existsSync(f)) { falla(G, f, 0, "falta un flujo que paga la entrega con DoorDash Drive"); continue; }
+      const m = cuerpoFn(sinComent(f), fn);
+      if (!m) { falla(G, f, 0, `falta ${fn}`); continue; }
+      const exige = m.search(/\n\s*if \(RD && p\.avisosDrive !== true\) \{ await c\.query\("rollback"\); return /);
+      const retiene = m.search(/retenerPedido\(/), decide = m.search(/pedidoParaDrive\(/);
+      if (exige < 0) falla(G, f, 0, `${fn}: con la regla de Drive exige avisosDrive === true (si no, rollback y no se envía)`);
+      else if (retiene >= 0 && exige > retiene) falla(G, f, 0, `${fn}: el consentimiento de avisos de DoorDash se exige ANTES de retener la tarjeta`);
+      else if (decide >= 0 && exige < decide) falla(G, f, 0, `${fn}: el consentimiento se exige después de decidir Drive (RD), no antes`);
+      if (!/\.\.\.\(RD \? \{ avisosDrive: \{ aceptoEn: new Date\(\)\.toISOString\(\) \} \} : \{\}\)/.test(m)) falla(G, f, 0, `${fn}: el pedido anota el consentimiento (details.avisosDrive.aceptoEn)`);
+    }
+    for (const f of codigo) {
+      if (!/^apps\/web\/.*\.(tsx?|jsx?|mjs)$/.test(f) || f.includes("node_modules") || f.includes("/.next/")) continue;
+      const t = sinComent(f);
+      if (f.startsWith("apps/web/lib/") && !FLUJOS.some(([x]) => x === f) && /pedidoParaDrive\(/.test(t) && /retenerPedido\(/.test(t))
+        falla(G, f, 0, "decide DoorDash Drive y retiene la tarjeta: va en la lista de driveConsentimiento y exige avisosDrive === true antes de retener");
+      if (f.startsWith("apps/web/app/") && /\bavisosDrive\s*:\s*true\b/.test(t)) falla(G, f, 0, "manda «avisosDrive: true» fijo: el consentimiento es lo que la persona marcó");
+    }
+    if (!existsSync(PAG)) return falla(G, PAG, 0, "falta la pantalla de pago");
+    const p = sinComent(PAG);
+    if (!/\.\.\.\(OD \? \{ avisosDrive: avisosDD \} : \{\}\)/.test(p)) falla(G, PAG, 0, "el pago manda el consentimiento que la persona marcó (avisosDrive: avisosDD)");
+    if (!/if \(OD && !avisosDD\) \{/.test(p)) falla(G, PAG, 0, "sin marcar los avisos de DoorDash, el pago no envía");
+  },
+
   /* 9dd-3 (BO; plan doordash-drive.md §4.7) · driveDineroConPermiso: el dinero de Drive que mueve una PERSONA del equipo pasa por UNA puerta
      (lib/drive-staff.ts), que exige el permiso de dinero (tx:aprobar) y la ciudad de la entrega dentro de las de su rol ANTES de mover nada, y audita
      después. Las funciones crudas de lib/drive-dinero.ts (cerrarDrive, creditoDoorDash, devolverCulpaDoorDash) solo las importan el despacho y esa

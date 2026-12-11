@@ -48,8 +48,29 @@ const FASE: Record<string, FaseDrive | null> = {
   delivered: "entregado", enroute_to_return: "fallo", arrived_at_return: "fallo", returned: "fallo", cancelled: null,
 };
 const PLAZO_FOTO_MS = 2500;
+/* La foto se lee de DoorDash al VER el pedido (la pantalla se refresca sola cada 20 s y cualquiera puede recargarla): sin freno, una persona con su pedido
+   abierto gasta el límite de la cuenta de DoorDash (~300 por 60 s, el mismo del despacho) y un 429 abre el corte para TODOS. Por eso: (1) una lectura por
+   entrega cada FOTO_TTL_MS en este proceso (con o sin foto; las que llegan a la vez esperan la misma), (2) a lo sumo FOTO_POR_MIN lecturas por minuto
+   en el proceso (pasado el tope, sin foto: el despacho conserva su cupo), (3) solo de entregas de los últimos FOTO_DIAS días y (4) un intento, sin
+   reintentos (los reintentos son del despacho). */
+const FOTO_TTL_MS = 10 * 60_000, FOTO_POR_MIN = 30, FOTO_DIAS = 7, FOTO_MAX = 5000;
+const FOTOS = new Map<string, { hasta: number; p: Promise<string | null> }>();
+const CUPO = { min: 0, n: 0 };
+export function olvidarFotosDrive(): void { FOTOS.clear(); CUPO.min = 0; CUPO.n = 0; } // solo las pruebas: empezar de cero
+function fotoDrive(ext: string): Promise<string | null> {
+  const ahora = Date.now(), ya = FOTOS.get(ext);
+  if (ya && ya.hasta > ahora) return ya.p;
+  const min = Math.floor(ahora / 60_000);
+  if (CUPO.min !== min) { CUPO.min = min; CUPO.n = 0; }
+  if (CUPO.n >= FOTO_POR_MIN) return Promise.resolve(null);
+  CUPO.n++;
+  if (FOTOS.size >= FOTO_MAX) for (const [k, v] of FOTOS) if (v.hasta <= ahora || FOTOS.size >= FOTO_MAX) FOTOS.delete(k);
+  const p = leerEntregaDrive(ext, { reintentar: false }).then((r) => (r.ok ? r.dato.fotoEntrega : null), () => null);
+  FOTOS.set(ext, { hasta: ahora + FOTO_TTL_MS, p });
+  return p;
+}
 
-type Fila = { id: string; ext: string; status: string; aceptada: boolean; recogida: boolean; dasher: string | null; vehiculo: string | null; seguimiento: string | null; llega: string | null;
+type Fila = { id: string; ext: string; status: string; aceptada: boolean; recogida: boolean; reciente: boolean; dasher: string | null; vehiculo: string | null; seguimiento: string | null; llega: string | null;
   h_asignado: string | null; h_recogido: string | null; h_entregado: string | null };
 const HORA = (c: string) => `to_char(${c} at time zone ci.timezone, 'FMHH12:MI AM')`;
 
@@ -58,6 +79,7 @@ export async function driveDelPedido(userId: string, numero: string): Promise<Dr
   // La última entrega del pedido (un intento por fila). Solo del pedido de esta persona.
   const d = (await db().query<Fila>(
     `select d.id::text, d.external_delivery_id as ext, d.status, d.accepted_at is not null as aceptada, d.picked_up_at is not null as recogida,
+            coalesce(d.delivered_at > now() - make_interval(days => ${FOTO_DIAS}), false) as reciente,
             d.dasher_name as dasher, d.dasher_vehicle as vehiculo, d.tracking_url as seguimiento, ${HORA("d.dropoff_eta")} as llega,
             ${HORA("d.dasher_at")} as h_asignado, ${HORA("d.picked_up_at")} as h_recogido, ${HORA("coalesce(d.delivered_at, d.returned_at)")} as h_entregado
        from drive_deliveries d join operations o on o.id = d.operation_id join cities ci on ci.id = o.city_id
@@ -68,10 +90,10 @@ export async function driveDelPedido(userId: string, numero: string): Promise<Dr
   if (!fase) return null;
   const viva = fase === "asignado" || fase === "camino";
   let foto: string | null = null;
-  if (fase === "entregado" && modoDrive() !== "apagado") {
-    // La lectura es a DoorDash: con tope de espera, y si falla la pantalla sigue sin foto.
-    const r = await Promise.race([leerEntregaDrive(d.ext).catch(() => null), new Promise<null>((ok) => setTimeout(() => ok(null), PLAZO_FOTO_MS))]);
-    foto = r && r.ok ? r.dato.fotoEntrega : null;
+  if (fase === "entregado" && d.reciente && modoDrive() !== "apagado") {
+    // La lectura es a DoorDash: con tope de espera, y si falla la pantalla sigue sin foto (y con los frenos de fotoDrive).
+    let t: ReturnType<typeof setTimeout> | undefined;
+    foto = await Promise.race([fotoDrive(d.ext), new Promise<null>((ok) => { t = setTimeout(() => ok(null), PLAZO_FOTO_MS); })]).finally(() => clearTimeout(t));
   }
   return { fase, dasher: d.dasher, vehiculo: d.vehiculo, seguimiento: viva ? d.seguimiento : null, llega: viva ? d.llega : null,
     horas: { asignado: d.h_asignado, recogido: d.h_recogido, entregado: d.h_entregado }, foto };
