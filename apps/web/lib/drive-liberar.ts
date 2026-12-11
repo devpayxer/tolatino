@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { auditar } from "./admin";
 import { db, tx } from "./db";
 import { motivoDinero } from "./dinero-comun";
-import { alPanel, driveVivo } from "./drive-despacho";
+import { avisarAlPanel } from "./drive-despacho";
 import { cerrarDrive } from "./drive-dinero";
 import { leerEntregaDrive } from "./drive-proveedor";
 import { esSuNegocio, esSuPersona } from "./su-persona";
@@ -12,7 +12,7 @@ import { esSuNegocio, esSuPersona } from "./su-persona";
    (support_at: sin_respuesta, otra_cuenta, el 409 de cancelar con Dasher, lo que la base no dejó anotar) cuenta como VIVA (lib/drive-despacho.ts › VIVO):
    el equipo del negocio no puede tomar el pedido y el barrido no lo manda. Solo sale de soporte si DoorDash contesta por la API. Si DoorDash nunca vuelve,
    esta es la única salida, y por eso es la puerta más estrecha del dinero de Drive:
-   · Dos firmas (el patrón de la segunda firma del repo: 0292 ajustes y 0310 devoluciones · decidirDevolucionFirma): DOS personas DISTINTAS del equipo
+   · Dos firmas de dos PERSONAS (dos cuentas de la misma persona no: esSuPersona entre las dos) (el patrón de la segunda firma del repo: 0292 ajustes y 0310 devoluciones · decidirDevolucionFirma): DOS personas DISTINTAS del equipo
      activo, cada una con el permiso del dinero (tx:aprobar) y la ciudad de la entrega en su rol, y ninguna el cliente del pedido ni alguien de su
      negocio. Cada una firma con SU sesión (quien llama pasa actorId = la persona de staff()/requerir("tx", "aprobar"), con sus dos pasos) y nombra a la
      otra (segundaFirmaId). La primera firma queda en la auditoría (drive.soltar_soporte_firma, solo inserción) y no mueve nada; la de la otra persona, que la
@@ -26,8 +26,8 @@ import { esSuNegocio, esSuPersona } from "./su-persona";
      «cancela_doordash» sin que DoorDash se quede nada y sin cancelar el pedido: el MISMO cierre que hace cerrarSiFalta cuando DoorDash cancela antes de
      recoger (el libro recibe el crédito de lo anotado; ni devolución al cliente ni recobro al negocio). Si el cierre no se puede ahora (el mercado aún sin
      cobro), el barrido lo hace (drive-despacho › barridoDrive, «terminadas sin cierre»: la fila ya no está en soporte).
-   · El pedido vuelve al panel del negocio (alPanel: el aviso «Nadie tomó el pedido» y la marca rep_nadie, que para el reenvío solo a DoorDash) si sigue
-     confirmado, a domicilio y sin repartidor.
+   · El pedido vuelve al panel del negocio si sigue confirmado, a domicilio y sin repartidor: la marca rep_nadie (la de alPanel, que para el reenvío solo
+     a DoorDash del barrido) en la MISMA transacción que libera, y el aviso «Nadie tomó el pedido» (avisarAlPanel) después del commit.
    · Rastro: audit_entries (drive.soltar_soporte_firma de la primera; drive.soltar_soporte de la que libera, con las dos personas y los dos motivos) y operation_events
      (drive_liberada). Guardián driveLiberarDosFirmas; al revés: alrevesDriveWebhook. Las pantallas no son de aquí. */
 type Bi = { es: string; en: string };
@@ -67,7 +67,7 @@ export async function liberarSoporteDrive(x: { entrega: string; actorId: string;
       return no(`DoorDash todavía la muestra viva (${g.dato.estado}): no se libera. Pide a DoorDash que la cancele; la lectura la suelta sola.`,
         `DoorDash still shows it as live (${g.dato.estado}): it is not released. Ask DoorDash to cancel it; the read releases it by itself.`);
   }
-  type R = { r: "espera" | "liberada" | "ya"; op: string; aceptada: boolean } | { r: "no"; msg: Bi };
+  type R = { r: "espera" | "liberada" | "ya"; op: string; aceptada: boolean; panel?: { biz: string; numero: string } } | { r: "no"; msg: Bi };
   const r: R = await tx(async (c): Promise<R> => {
     const d = (await c.query<{ op: string; ciudad: string; status: string; vivo: boolean; soporte: string | null; razon: string | null; aceptada: boolean; recogida: boolean; motivoFin: string | null;
       cliente: string | null; negocio: string | null }>(
@@ -83,6 +83,8 @@ export async function liberarSoporteDrive(x: { entrega: string; actorId: string;
       if (await esSuPersona(c, p, d.cliente)) return { r: "no", msg: { es: "Ese pedido es de una cuenta de quien firma: firman otras personas del equipo.", en: "That order belongs to a signer's own account: other team members sign." } };
       if (await esSuNegocio(c, p, d.negocio)) return { r: "no", msg: { es: "Ese pedido es de un negocio de quien firma: firman otras personas del equipo.", en: "That order belongs to a signer's business: other team members sign." } };
     }
+    // Dos cuentas de la MISMA persona (una fusionada en la otra) no son dos firmas: la comparación de la base (cuenta_que_queda), no solo el id.
+    if (await esSuPersona(c, x.actorId, x.segundaFirmaId)) return { r: "no", msg: { es: "Las dos firmas son de la misma persona (dos cuentas suyas): firma otra persona del equipo.", en: "Both signatures belong to the same person (two of their accounts): another team member signs." } };
     // Ya liberada (una segunda llamada, o la otra firma que llega tarde): lo mismo, sin otro asiento.
     if (!d.vivo && d.motivoFin === LIBERADA) return { r: "ya", op: d.op, aceptada: d.aceptada };
     if (!d.vivo) return { r: "no", msg: { es: "Esa entrega ya terminó: no hay nada que liberar.", en: "That delivery already ended: there is nothing to release." } };
@@ -110,16 +112,31 @@ export async function liberarSoporteDrive(x: { entrega: string; actorId: string;
     const firmas = [x.segundaFirmaId, x.actorId];
     await auditar(c, { actor: x.actorId, action: "drive.soltar_soporte", targetKind: "drive_delivery", targetId: x.entrega, city: d.ciudad,
       before: { soporte: d.razon, desde: d.soporte, aceptada: d.aceptada }, after: { resultado: d.aceptada ? "cancelada por DoorDash" : "cotización rechazada", firmas, primera: { quien: x.segundaFirmaId, motivo: otra.motivo } }, reason: motivo });
-    await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'drive_liberada', 'admin', $2, $3::jsonb)`, [d.op, x.actorId, JSON.stringify({
-      es: "DoorDash confirmó que no tiene la entrega: el equipo la liberó con dos firmas", en: "DoorDash confirmed it does not have the delivery: the team released it with two signatures", firmas })]);
-    return { r: "liberada", op: d.op, aceptada: d.aceptada };
+    // El rastro en el pedido como los demás de Drive (actor 'system'; quién firmó está en la auditoría).
+    await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'drive_liberada', 'system', $2::jsonb)`, [d.op, JSON.stringify({
+      es: "DoorDash confirmó que no tiene la entrega: el equipo la liberó con dos firmas", en: "DoorDash confirmed it does not have the delivery: the team released it with two signatures" })]);
+    // Al panel EN ESTA transacción (la marca rep_nadie de alPanel): si el proceso muere después del commit, el barrido (paso 4) no lo vuelve a mandar solo a
+    // DoorDash. Solo si sigue confirmado, a domicilio y sin repartidor (la que se liberó era su única entrega viva). El aviso, después del commit.
+    const pan = (await c.query<{ biz: string; numero: string }>(
+      `update operations set details = details || jsonb_build_object('rep_nadie', now()), updated_at = now()
+        where id = $1::bigint and kind in ('order', 'market_order') and status = 'confirmed' and mode = 'delivery' and driver_id is null and not (details ? 'rep_nadie')
+        returning business_id as biz, number as numero`, [d.op])).rows[0];
+    return { r: "liberada", op: d.op, aceptada: d.aceptada, panel: pan };
   });
   if (r.r === "no") return { ok: false, msg: r.msg };
   if (r.r === "espera") return { ok: true, estado: "espera_firma" };
-  // Después de liberar (y otra vez en «ya»: si el paso anterior se cortó, se completa; cerrarDrive y alPanel no hacen nada dos veces).
-  if (r.aceptada && !(await db().query(`select 1 from drive_closures where delivery_id = $1::bigint`, [x.entrega])).rowCount)
-    await cerrarDrive({ entrega: x.entrega, cierre: "cancela_doordash", cobroDoorDash: 0, cancelaPedido: false, actorId: x.actorId, motivo: `DoorDash no la tiene (liberada): ${motivo}`.slice(0, 200) }).catch(() => undefined);
-  const op = (await db().query(`select 1 from operations where id = $1::bigint and kind in ('order', 'market_order') and status = 'confirmed' and mode = 'delivery' and driver_id is null`, [r.op])).rowCount;
-  if (op && !(await driveVivo(db(), r.op))) await alPanel(r.op);
+  if (r.panel) await avisarAlPanel(r.panel.biz, r.panel.numero);
+  // El cierre (y otra vez en «ya»: si el paso anterior se cortó, se completa; cerrarDrive no hace nada dos veces). Si falla, queda el rastro en el pedido
+  // (drive_liberada_sin_cierre) y lo termina el barrido («terminadas sin cierre»: la fila ya no está en soporte).
+  if (r.aceptada && !(await db().query(`select 1 from drive_closures where delivery_id = $1::bigint`, [x.entrega])).rowCount) {
+    const k = await cerrarDrive({ entrega: x.entrega, cierre: "cancela_doordash", cobroDoorDash: 0, cancelaPedido: false, actorId: x.actorId, motivo: `DoorDash no la tiene (liberada): ${motivo}`.slice(0, 200) })
+      .catch((e: unknown) => ({ ok: false as const, msg: { es: String((e as Error)?.message ?? e).slice(0, 200), en: String((e as Error)?.message ?? e).slice(0, 200) } }));
+    if (!k.ok) {
+      console.error(`[drive] el cierre de la entrega liberada ${x.entrega} no salió: ${k.msg.es}`);
+      await db().query(`insert into operation_events (operation_id, kind, actor, note) select $1::bigint, 'drive_liberada_sin_cierre', 'system', $2::jsonb
+                          where not exists (select 1 from operation_events where operation_id = $1::bigint and kind = 'drive_liberada_sin_cierre')`, [r.op, JSON.stringify({
+        es: "La entrega de DoorDash se liberó pero su cierre de dinero no salió ahora: el barrido lo vuelve a intentar", en: "The DoorDash delivery was released but its money closing did not go through now: the sweep retries it" })]).catch(() => undefined);
+    }
+  }
   return { ok: true, estado: r.r };
 }

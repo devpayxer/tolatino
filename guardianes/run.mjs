@@ -16404,18 +16404,35 @@ const guardianes = {
       up2 = pos(/set status = 'quote_rejected', cancel_reason = \$2, support_at = null[^`]*where id = \$1::bigint and status in \('requesting', 'quote'\) and support_at is not null`/);
     if (viv < 0 || sop < 0 || rec < 0 || up1 < 0 || up2 < 0 || ![viv, sop, rec].every((i) => i > neg && i < up1 && i < up2)) falla(G, LI, 0, "solo filas EN SOPORTE, vivas y sin recoger (y el update lo repite: support_at is not null)");
     if (otra < 0 || espera < 0 || !(otra < espera && espera < up1 && espera < up2)) falla(G, LI, 0, "libera solo la firma de la OTRA persona que nombra a esta (posterior al soporte); sin ella, solo se anota y espera");
-    const aud = pos(/await auditar\(c, \{ actor: x\.actorId, action: "drive\.soltar_soporte", [^\n]*\n[^\n]*firmas, primera: \{ quien: x\.segundaFirmaId, motivo: otra\.motivo \}/), ev = pos(/insert into operation_events \(operation_id, kind, actor, actor_id, note\) values \(\$1::bigint, 'drive_liberada'/),
+    const aud = pos(/await auditar\(c, \{ actor: x\.actorId, action: "drive\.soltar_soporte", [^\n]*\n[^\n]*firmas, primera: \{ quien: x\.segundaFirmaId, motivo: otra\.motivo \}/), ev = pos(/insert into operation_events \(operation_id, kind, actor, note\) values \(\$1::bigint, 'drive_liberada', 'system', \$2::jsonb\)`, \[d\.op, JSON\.stringify\(\{/),
       fin = pos(/return \{ r: "liberada"/);
     if (aud < 0 || ev < 0 || fin < 0 || !(up2 < aud && aud < fin && ev < fin)) falla(G, LI, 0, "la auditoría con las dos firmas y el rastro en el pedido, en la MISMA transacción que libera");
+    // Revisión de 91c762ea · (b) El rastro del pedido no lleva a las personas del equipo (están en la auditoría): actor 'system', sin ids ni firmas.
+    const evTxt = ev < 0 ? "" : f.slice(ev, f.indexOf("]);", ev));
+    if (ev >= 0 && /actorId|segundaFirmaId|[,{]\s*firmas\b|actor_id/.test(evTxt)) falla(G, LI, 0, "el rastro del pedido (drive_liberada) no lleva ids del equipo: quién firmó está en la auditoría");
+    // MEDIO-1 · Dos cuentas de la misma persona no son dos firmas: esSuPersona entre las dos, con la fila bloqueada y antes de mover nada.
+    const dos = pos(/\n\s+if \(await esSuPersona\(c, x\.actorId, x\.segundaFirmaId\)\) return \{ r: "no"/);
+    if (dos < 0 || !(neg < dos && dos < up1 && dos < up2 && dos < espera)) falla(G, LI, 0, "dos cuentas de la misma persona no firman dos veces (esSuPersona entre las dos firmas, antes de mover nada)");
+    // MEDIO-2 · La marca rep_nadie (al panel) DENTRO de la transacción que libera; fuera, solo el aviso (avisarAlPanel). Nunca alPanel después del commit.
+    const pan = pos(/update operations set details = details \|\| jsonb_build_object\('rep_nadie', now\(\)\)[^`]*where id = \$1::bigint and kind in \('order', 'market_order'\) and status = 'confirmed' and mode = 'delivery' and driver_id is null and not \(details \? 'rep_nadie'\)/);
+    if (pan < 0 || !(up2 < pan && pan < fin) || /\balPanel\(/.test(f) || !/\n\s+if \(r\.panel\) await avisarAlPanel\(r\.panel\.biz, r\.panel\.numero\);/.test(f.slice(fin)))
+      falla(G, LI, 0, "al panel: la marca rep_nadie en la MISMA transacción que libera (el barrido no la vuelve a mandar sola) y el aviso después del commit");
+    // Menor (a) · El cierre que falla no se calla: rastro en el pedido (drive_liberada_sin_cierre).
+    if (/await cerrarDrive\([^;]*\)\.catch\(\(\) => undefined\)/.test(f) || !/const k = await cerrarDrive\(/.test(f) || !/if \(!k\.ok\) \{[\s\S]*?'drive_liberada_sin_cierre'/.test(f))
+      falla(G, LI, 0, "el cierre de una liberada que falla deja su rastro (drive_liberada_sin_cierre), nunca en silencio");
     if (!/auditar\(c, \{ actor: x\.actorId, action: "drive\.soltar_soporte_firma"/.test(f)) falla(G, LI, 0, "la primera firma queda en la auditoría (drive.soltar_soporte_firma)");
     if (!/const g = await leerEntregaDrive\(d0\.ext\)\.catch\(\(\) => null\);\n\s+if \(g\?\.ok && g\.dato\.estado !== "quote" && g\.dato\.estado !== "cancelled"\)\n\s+return no\(/.test(f)) falla(G, LI, 0, "si la lectura de DoorDash la muestra viva, no se libera");
     if (!/await cerrarDrive\(\{ entrega: x\.entrega, cierre: "cancela_doordash", cobroDoorDash: 0, cancelaPedido: false, actorId: x\.actorId,/.test(f) || /cerrarDrive\(/.test(f.slice(0, tx0)))
       falla(G, LI, 0, "el cierre de una liberada es el de DoorDash cancela antes de recoger (cancela_doordash, sin cobro, sin cancelar el pedido), después de liberar");
-    // En app/: la persona de la sesión, nunca un id que llega del cliente.
+    // En app/ (pantallas, acciones, app/api) y lib/: la persona de la sesión, nunca un id que llega del cliente. actorId es `<v>.id` de la variable que
+    // devolvió requerir(…) o staff() en ese mismo archivo (const v = await requerir(… / const v = await staff()); cualquier otra llamada, falla.
     for (const a of codigo) {
-      if (!/^apps\/web\/app\/.*\.(tsx?|mjs)$/.test(a) || !/liberarSoporteDrive/.test(readFileSync(a, "utf8"))) continue;
-      const u = sinComent(a);
-      for (const m of u.matchAll(/liberarSoporteDrive\(\{([^}]*)\}/g)) if (!/actorId: \w+\.id\b/.test(m[1]) || !/\b(?:requerir\(|staff\(\))/.test(u)) falla(G, a, u.slice(0, m.index).split("\n").length, "liberarSoporteDrive desde app/: actorId es la persona de la sesión (requerir/staff → <staff>.id)");
+      if (a === LI || !/^apps\/web\/(?:app|lib)\/.*\.(tsx?|mjs)$/.test(a) || !/liberarSoporteDrive/.test(readFileSync(a, "utf8"))) continue;
+      const u = sinComent(a), ses = new Set([...u.matchAll(/const (\w+) = await (?:requerir\(|staff\(\))/g)].map((m) => m[1]));
+      for (const m of u.matchAll(/liberarSoporteDrive\(/g)) {
+        const arg = /^\{([^}]*)\}/.exec(u.slice(m.index + m[0].length)), v = arg && (/\bactorId: (\w+)\.id\b/.exec(arg[1]) ?? [])[1];
+        if (!v || !ses.has(v)) falla(G, a, u.slice(0, m.index).split("\n").length, "liberarSoporteDrive desde app/ o lib/: actorId es la persona de la sesión (const s = await requerir(…)/staff() → actorId: s.id)");
+      }
     }
   },
 

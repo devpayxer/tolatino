@@ -133,6 +133,15 @@ const casos = [
   [LG, LI, '    if (g?.ok && g.dato.estado !== "quote" && g.dato.estado !== "cancelled")', '    if (false)', 'si la lectura de DoorDash la muestra viva'],
   [LG, LI, 'cierre: "cancela_doordash", cobroDoorDash: 0, cancelaPedido: false', 'cierre: "cancela_tolatino", cobroDoorDash: 0, cancelaPedido: true', 'el cierre de una liberada'],
   [DN, LI, 'import { cerrarDrive } from "./drive-dinero";', 'import { cerrarDrive, creditoDoorDash } from "./drive-dinero";', 'usa de drive-dinero creditoDoorDash (import {…} from)'],
+  // Revisión de 91c762ea · dos cuentas de la misma persona; alPanel después del commit (el barrido la vuelve a mandar sola); la marca fuera; el cierre que
+  // falla en silencio; ids del equipo en el rastro del pedido; actorId de otra variable o desde app/api y lib/.
+  [LG, LI, '    if (await esSuPersona(c, x.actorId, x.segundaFirmaId)) return', '    if (false) return', 'dos cuentas de la misma persona no firman dos veces'],
+  [LG, LI, '  if (r.panel) await avisarAlPanel(r.panel.biz, r.panel.numero);', '  await alPanel(r.op);', 'al panel: la marca rep_nadie en la MISMA transacción'],
+  [LG, LI, "set details = details || jsonb_build_object('rep_nadie', now())", "set details = details || jsonb_build_object('rep_otro', now())", 'al panel: la marca rep_nadie en la MISMA transacción'],
+  [LG, LI, '    if (!k.ok) {', '    if (false) {', 'el cierre de una liberada que falla deja su rastro'],
+  [LG, LI, '[d.op, JSON.stringify({\n      es: "DoorDash confirmó', '[d.op, JSON.stringify({ quien: x.actorId,\n      es: "DoorDash confirmó', 'el rastro del pedido (drive_liberada) no lleva ids del equipo'],
+  [LG, 'apps/web/app/api/admin/zz-alreves-liberar.ts', null, 'import { requerir } from "@/lib/admin";\nimport { liberarSoporteDrive } from "@/lib/drive-liberar";\nexport async function POST(req: Request) {\n  const s = await requerir("tx", "aprobar");\n  const otro = (await req.json()) as { id: string; b: string };\n  void s;\n  return Response.json(await liberarSoporteDrive({ entrega: "1", actorId: otro.id, motivo: "DoorDash dijo que no", segundaFirmaId: otro.b }));\n}\n', 'liberarSoporteDrive desde app/ o lib/'],
+  [LG, 'apps/web/lib/zz-alreves-liberar.ts', null, 'import { liberarSoporteDrive } from "./drive-liberar";\nexport const x = (a: { entrega: string; actorId: string; motivo: string; segundaFirmaId: string }) => liberarSoporteDrive(a);\n', 'liberarSoporteDrive desde app/ o lib/'],
   [LG, NUEVO_APP, null, 'import { liberarSoporteDrive } from "@/lib/drive-liberar";\nexport async function x(f: { a: string; b: string }) { return liberarSoporteDrive({ entrega: "1", actorId: f.a, motivo: "DoorDash dijo que no", segundaFirmaId: f.b }); }\n', 'liberarSoporteDrive desde app/'],
   // Las llaves de DoorDash y su modo.
   [LL, LV, '    if (!esModoDoordash(modoDoordash)) return mal(', '    if (false) return mal(', 'revisarTexto: las llaves de DoorDash exigen su modo'],

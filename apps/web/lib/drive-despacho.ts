@@ -109,7 +109,11 @@ export async function alPanel(opId: string): Promise<void> {
   const u = (await db().query<{ biz: string; numero: string }>(
     `update operations set details = details || jsonb_build_object('rep_nadie', now()), updated_at = now() where id = $1::bigint and kind in ${KIND_REPARTO} and not (details ? 'rep_nadie')
      returning business_id as biz, number as numero`, [opId])).rows[0];
-  if (u) await (await import("./avisos")).avisarNegocio(u.biz, "biz_reparto_nadie", { num: u.numero }, { href: `/panel/${u.biz}/hoy?det=${detPanel(u.numero)}`, ref: ["order", u.numero] }).catch(() => undefined);
+  if (u) await avisarAlPanel(u.biz, u.numero);
+}
+/* El aviso de alPanel, solo: para quien pone la marca rep_nadie dentro de su propia transacción (lib/drive-liberar.ts) y avisa después del commit. */
+export async function avisarAlPanel(biz: string, numero: string): Promise<void> {
+  await (await import("./avisos")).avisarNegocio(biz, "biz_reparto_nadie", { num: numero }, { href: `/panel/${biz}/hoy?det=${detPanel(numero)}`, ref: ["order", numero] }).catch(() => undefined);
 }
 
 /* ── Mandar ── */
