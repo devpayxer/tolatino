@@ -130,6 +130,12 @@ export async function pedidoDeSuNegocio(s: Staff, opId: string): Promise<Bi | nu
   if (await esSuNegocio(db(), s.id, negocio)) return { es: "Ese pedido es de un negocio tuyo: lo cambia otra persona del equipo.", en: "That order belongs to a business of yours: someone else on the team changes it." };
   return null;
 }
+export async function entregaDeSuNegocio(s: Staff, entrega: string): Promise<Bi | null> {
+  const negocio = (await db().query<{ negocio: string }>(`select business_id as negocio from drive_deliveries where id = entero_o_nulo($1)`, [String(entrega ?? "").slice(0, 20)])).rows[0]?.negocio;
+  if (!negocio) return null;
+  if (await esSuNegocio(db(), s.id, negocio)) return { es: "Esa entrega es de un negocio tuyo: la libera otra persona del equipo.", en: "That delivery belongs to a business of yours: someone else on the team releases it." };
+  return null;
+}
 const motivoDe = (t: unknown) => { const m = limpiar(t); return m.length >= 3 && m.length <= 200 ? m : null; };
 
 export async function pausarDriveNegocio(s: Staff, negocio: string, motivo: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
@@ -198,6 +204,9 @@ export type FilaVivo = {
   id: string; opId: string; numero: string; negocio: string; negocioId: string; ciudad: string; estado: string; intento: number; dasher: string | null; vehiculo: string | null; seguir: string | null;
   recoge: string | null; entrega: string | null; soporte: string | null; soporteDesde: string | null; cancelo: string | null; motivoCancel: string | null; costo: number | null; propina: number | null;
   creada: string; cambio: string; puedeCancelar: boolean; puedeVolver: boolean;
+  /* «DoorDash confirmó que no la tiene» (lib/drive-liberar.ts, dos firmas): quién más del equipo puede firmar y la firma que ya hay (de las últimas 24 h y posterior a la entrada en soporte). */
+  puedeLiberar: boolean; firmantes: { id: string; nombre: string }[];
+  firma: { quien: string; quienId: string; para: string; paraId: string | null; desde: string; mia: boolean; suya: boolean } | null;
 };
 export type VivoDrive = { filas: FilaVivo[]; mas: string | null; cuentas: Record<string, number>; soporte: number };
 const FILTRO_VIVO: Record<EstadoVivo, string> = {
@@ -213,12 +222,12 @@ export async function operacionVivoDrive(s: Staff, f: { ciudad: string | null; e
   if (f.ciudad && !cs.length) return null;
   const despues = f.despues && ID.test(f.despues) ? f.despues : null;
   const [L, C] = await Promise.all([
-    db().query<Omit<FilaVivo, "puedeCancelar" | "puedeVolver"> & { vivoOtro: boolean; opEstado: string; ultimo: boolean }>(
+    db().query<Omit<FilaVivo, "puedeCancelar" | "puedeVolver" | "puedeLiberar" | "firmantes" | "firma"> & { vivoOtro: boolean; opEstado: string; ultimo: boolean; recogida: boolean }>(
       `select d.id::text, d.operation_id::text as "opId", o.number as numero, b.name as negocio, d.business_id as "negocioId", d.city_id as ciudad, d.status as estado, d.attempt as intento,
               d.dasher_name as dasher, d.dasher_vehicle as vehiculo, d.tracking_url as seguir, ${ISO("d.pickup_eta")} as recoge, ${ISO("d.dropoff_eta")} as entrega,
               d.support_reason as soporte, ${ISO("d.support_at")} as "soporteDesde", d.cancelled_by as cancelo, d.cancel_reason as "motivoCancel",
               case when d.accepted_at is not null then d.fee_cents + d.tax_cents end as costo, d.tip_cents as propina, ${ISO("d.created_at")} as creada, ${ISO("d.updated_at")} as cambio,
-              o.status as "opEstado", d.id = (select max(x.id) from drive_deliveries x where x.operation_id = d.operation_id) as ultimo,
+              o.status as "opEstado", d.picked_up_at is not null as recogida, d.id = (select max(x.id) from drive_deliveries x where x.operation_id = d.operation_id) as ultimo,
               exists (select 1 from drive_deliveries x where x.operation_id = d.operation_id and x.status not in ${FINAL}) as "vivoOtro"
          from drive_deliveries d join operations o on o.id = d.operation_id join businesses b on b.id = d.business_id
         where ($1::text[] = '{}' or d.city_id = any ($1::text[])) and ${FILTRO_VIVO[f.estado]} and ($2::bigint is null or d.id < $2::bigint)
@@ -228,11 +237,32 @@ export async function operacionVivoDrive(s: Staff, f: { ciudad: string | null; e
         where ($1::text[] = '{}' or d.city_id = any ($1::text[])) and (d.status not in ${FINAL} or d.updated_at > now() - interval '1 day') group by 1`, [cs]),
   ]);
   const puede = s.puede("tx", "aprobar"), mios = puede ? await susNegocios(db(), s.id) : new Set<string>();
-  const filas = L.rows.slice(0, POR_PAGINA_DRIVE).map(({ vivoOtro, opEstado, ultimo, ...x }): FilaVivo => ({
-    ...x, puedeCancelar: puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && !["delivered", "returned", "cancelled", "quote_rejected"].includes(x.estado),
-    // «Volver a pedir Dasher»: la última entrega del pedido terminó sin Dasher (cancelada o rechazada) y el pedido sigue abierto en el panel.
-    puedeVolver: puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && ultimo && !vivoOtro && ["cancelled", "quote_rejected"].includes(x.estado) && opEstado === "confirmed",
-  }));
+  // Dos firmas para soltar lo que está en soporte: quienes pueden firmar (equipo activo con el permiso de dinero) y las firmas que ya hay.
+  const enSoporte = L.rows.slice(0, POR_PAGINA_DRIVE).filter((x) => x.soporte && !x.recogida && !["delivered", "returned", "cancelled", "quote_rejected"].includes(x.estado));
+  const [FM, FR] = puede && enSoporte.length ? await Promise.all([
+    db().query<{ id: string; nombre: string; ciudades: string[] }>(
+      `select m.user_id::text as id, ${QUIEN("u")} as nombre, coalesce(m.cities, '{}'::text[]) as ciudades from staff_members m join users u on u.id = m.user_id
+         join role_permissions p on p.role = m.role and p.section = 'tx' and p.action = 'aprobar' and p.allowed where m.status = 'active' order by 2 limit 100`),
+    db().query<{ entrega: string; quien: string; para: string | null; desde: string }>(
+      `select distinct on (e.target_id) e.target_id as entrega, e.actor_id as quien, e.after ->> 'segunda' as para, ${ISO("e.at")} as desde from audit_entries e
+        where e.action = 'drive.soltar_soporte_firma' and e.target_kind = 'drive_delivery' and e.actor_kind = 'staff' and e.target_id = any ($1::text[]) and e.at > now() - interval '24 hours'
+        order by e.target_id, e.at desc`, [enSoporte.map((x) => x.id)]),
+  ]) : [null, null];
+  const nombreDe = new Map((FM?.rows ?? []).map((m) => [m.id, m.nombre]));
+  const firmaDe = new Map((FR?.rows ?? []).map((f) => [f.entrega, f]));
+  const filas = L.rows.slice(0, POR_PAGINA_DRIVE).map(({ vivoOtro, opEstado, ultimo, recogida, ...x }): FilaVivo => {
+    const f = firmaDe.get(x.id), firma = f && x.soporteDesde && f.desde >= x.soporteDesde
+      ? { quien: nombreDe.get(f.quien) ?? "—", quienId: f.quien, para: (f.para && nombreDe.get(f.para)) || "—", paraId: f.para, desde: f.desde, mia: f.para === s.id, suya: f.quien === s.id } : null;
+    const liberable = puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && !!x.soporte && !recogida && !["delivered", "returned", "cancelled", "quote_rejected"].includes(x.estado);
+    return {
+      ...x, puedeCancelar: puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && !["delivered", "returned", "cancelled", "quote_rejected"].includes(x.estado),
+      // «Volver a pedir Dasher»: la última entrega del pedido terminó sin Dasher (cancelada o rechazada) y el pedido sigue abierto en el panel.
+      puedeVolver: puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && ultimo && !vivoOtro && ["cancelled", "quote_rejected"].includes(x.estado) && opEstado === "confirmed",
+      puedeLiberar: liberable && !firma?.suya,
+      firmantes: liberable ? (FM?.rows ?? []).filter((m) => m.id !== s.id && (!m.ciudades.length || m.ciudades.includes(x.ciudad))).map((m) => ({ id: m.id, nombre: m.nombre })) : [],
+      firma: liberable ? firma : null,
+    };
+  });
   return { filas, mas: L.rows.length > POR_PAGINA_DRIVE ? filas[filas.length - 1]!.id : null, cuentas: Object.fromEntries(C.rows.map((r) => [r.estado, r.n])), soporte: C.rows.reduce((a, r) => a + r.soporte, 0) };
 }
 

@@ -38,6 +38,8 @@ const casos = [
   [N, 'volver a pedir Dasher de un pedido de un negocio suyo', AC, '  const ajeno = await pedidoDeSuNegocio(s, op);\n  if (ajeno) return { ok: false, mensaje: E2(ajeno.es, ajeno.en) };\n  const r = await mandarDriveStaff', '  const r = await mandarDriveStaff', true],
   [N, 'reintentar el recobro de un pedido de un negocio suyo', AC, '  const ajeno = await pedidoDeSuNegocio(s, op);\n  if (ajeno) return { ok: false, mensaje: E2(ajeno.es, ajeno.en) };\n  const r = await recobrosDeStaff', '  const r = await recobrosDeStaff', true],
   [N, 'la pregunta por su negocio se hace con otra cuenta', LB, 'if (await esSuNegocio(db(), s.id, negocio)) return { es: "Ese pedido es de un negocio tuyo', 'if (await esSuNegocio(db(), negocio, s.id)) return { es: "Ese pedido es de un negocio tuyo', true],
+  [N, 'liberar una entrega de un negocio suyo (dos firmas)', AC, '  const ajeno = await entregaDeSuNegocio(s, ent);\n  if (ajeno) return { ok: false, mensaje: E2(ajeno.es, ajeno.en) };\n', '', true],
+  ['driveLiberarDosFirmas', 'liberar con una cuenta que llega de la pantalla en vez de la persona de la sesión', AC, 'actorId: s.id, motivo: String(motivo ?? \"\"), segundaFirmaId', 'actorId: String(segundaId ?? \"\"), motivo: String(motivo ?? \"\"), segundaFirmaId', true],
   // Sin permiso o sin auditoría.
   [G, 'pausar sin el permiso de dinero', LB, '  if (!s.puede("tx", "aprobar")) return no("No tienes permiso para pausar DoorDash (es el permiso de dinero).", "You don\'t have permission to pause DoorDash (it\'s the money permission).");\n', '', true],
   [G, 'el interruptor de cocinas sin «editar Sistema»', LB, '  if (!s.puede("sys", "editar")) return no("Tu rol no cambia los interruptores.", "Your role cannot change flags.");\n', '', true],

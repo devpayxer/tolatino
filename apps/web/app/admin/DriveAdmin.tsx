@@ -14,7 +14,7 @@ import { useEffect, useState } from "react";
 import type { CiudadDrive, DriveNegocio, EstadoVivo, FilaVivo, LibroDrive, TabLibro, VistaDriveCiudad, VivoDrive } from "@/lib/drive-admin";
 import type { LimitesDrive } from "@/lib/drive-dinero";
 import { llaveProbar } from "./acciones-apps";
-import { driveCancelar, driveCocinasCasa, driveLimitesGuardar, drivePausar, driveRecobros, driveVolverAPedir } from "./acciones-drive";
+import { driveCancelar, driveCocinasCasa, driveLimitesGuardar, drivePausar, driveRecobros, driveVolverAPedir, driveLiberar } from "./acciones-drive";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
 import { usd } from "@/lib/dinero-comun";
@@ -170,7 +170,7 @@ function filaEntrega({ x, en, E2 }: { x: FilaVivo; en: boolean; E2: EF }): Fila 
   return {
     key: x.id, icon: x.soporte ? "warning" : "truck", t: `#${x.numero} · ${x.negocio}`,
     s: [x.dasher ? `${x.dasher}${x.vehiculo ? ` · ${x.vehiculo}` : ""}` : null, x.entrega ? E2(`llega ${hora(x.entrega, en)}`, `arrives ${hora(x.entrega, en)}`) : null,
-      x.costo !== null ? dineroDrive(x.costo) : null, x.intento > 1 ? E2(`intento ${x.intento}`, `attempt ${x.intento}`) : null, cuando(x.cambio, en)].filter(Boolean).join(" · "),
+      x.costo !== null ? dineroDrive(x.costo) : null, x.intento > 1 ? E2(`intento ${x.intento}`, `attempt ${x.intento}`) : null, x.firma ? E2(`firma pendiente de ${x.firma.para}`, `signature pending from ${x.firma.para}`) : null, cuando(x.cambio, en)].filter(Boolean).join(" · "),
     tag: x.soporte ? E2("SOPORTE", "SUPPORT") : tag, tone: x.soporte ? "danger" : tono, chev: true,
   };
 }
@@ -187,10 +187,20 @@ function construirDetalle({ x, en, E2, desk, setConf, onBack, ir }: { x: FilaViv
     titulo: E2(`Volver a pedir Dasher · #${x.numero}`, `Request a Dasher again · #${x.numero}`), cta: E2("Volver a pedir", "Request again"),
     sub: E2("Manda el pedido otra vez a DoorDash con un intento nuevo. El precio que vio el cliente no cambia.", "It sends the order to DoorDash again with a new attempt. The price the customer saw does not change."),
     plantillas: [E2("DoorDash no encontró Dasher", "DoorDash found no Dasher"), E2("Ya se resolvió lo que lo impedía", "What was blocking it is solved")], nota: "interna", hacer: (m) => driveVolverAPedir(x.opId, m) });
+  const liberar = (): Confirmar => ({
+    titulo: E2(`DoorDash confirmó que no la tiene · #${x.numero}`, `DoorDash confirmed it does not have it · #${x.numero}`), cta: x.firma?.mia ? E2("Firmar y liberar", "Sign and release") : E2("Firmar", "Sign"), peligro: true,
+    sub: E2("Solo si DoorDash confirmó, por teléfono o con su soporte, que no tiene esta entrega. Hacen falta dos personas del equipo: tú firmas y nombras a la otra; ella firma con su sesión y te nombra a ti, y entonces se libera. El motivo es de 10 a 200 letras.",
+      "Only if DoorDash confirmed, by phone or with its support, that it does not have this delivery. Two team members are needed: you sign and name the other; they sign with their session and name you, and then it is released. The reason is 10 to 200 characters."),
+    elegir: { label: E2("LA OTRA FIRMA", "THE OTHER SIGNATURE"), items: x.firmantes.map((f) => ({ k: f.id, l: f.nombre })), ini: x.firma?.mia ? x.firma.quienId : undefined },
+    plantillas: [E2("DoorDash confirmó por teléfono que no la tiene", "DoorDash confirmed by phone that it does not have it"), E2("El soporte de DoorDash confirmó que no existe", "DoorDash support confirmed it does not exist")],
+    nota: "interna", hacer: (m, e) => driveLiberar(x.id, m, e ?? "") });
   const [tag] = ES[x.estado] ?? [x.estado];
   return [
     { type: "head", eye: E2("DOORDASH · ENTREGA", "DOORDASH · DELIVERY"), t: `#${x.numero} · ${x.negocio}`, s: `${tag} · ${x.ciudad}`, onBack, h1: desk ? 26 : 22 },
     ...(x.soporte ? [{ type: "note" as const, tone: "danger" as const, icon: "warning", t: `${motivoSoporte(E2, x.soporte)} ${E2("En soporte desde", "In support since")} ${cuando(x.soporteDesde, en)}.` }] : []),
+    ...(x.firma ? [{ type: "note" as const, tone: "warn" as const, icon: "info", t: x.firma.suya ? E2(`Firmaste ${cuando(x.firma.desde, en)} para liberarla. Falta la firma de ${x.firma.para}, con su sesión.`, `You signed ${cuando(x.firma.desde, en)} to release it. ${x.firma.para}'s signature is missing, with their session.`)
+      : x.firma.mia ? E2(`${x.firma.quien} firmó para liberarla y te nombró. Si confirmas lo mismo, firma tú y se libera.`, `${x.firma.quien} signed to release it and named you. If you confirm the same, sign and it is released.`)
+      : E2(`${x.firma.quien} firmó para liberarla y nombró a ${x.firma.para}.`, `${x.firma.quien} signed to release it and named ${x.firma.para}.`) }] : []),
     { type: "kv", cols: desk ? 3 : 2, items: [
       { k: E2("ESTADO", "STATE"), v: tag }, { k: E2("INTENTO", "ATTEMPT"), v: String(x.intento) },
       { k: "DASHER", v: x.dasher ? `${x.dasher}${x.vehiculo ? ` · ${x.vehiculo}` : ""}` : "—" },
@@ -202,12 +212,11 @@ function construirDetalle({ x, en, E2, desk, setConf, onBack, ir }: { x: FilaViv
     { type: "acts", items: [
       ...(x.puedeCancelar ? [{ l: E2("Cancelar en DoorDash", "Cancel at DoorDash"), v: "danger", icon: "close", onClick: () => setConf(cancelar()) }] : []),
       ...(x.puedeVolver ? [{ l: E2("Volver a pedir Dasher", "Request a Dasher again"), v: "action", icon: "truck", onClick: () => setConf(volver()) }] : []),
+      ...(x.puedeLiberar ? [{ l: E2("DoorDash confirmó que no la tiene", "DoorDash confirmed it does not have it"), v: "danger", icon: "lock", off: !x.firmantes.length, onClick: () => setConf(liberar()) }] : []),
       ...(x.seguir ? [{ l: E2("Ver el seguimiento", "See tracking"), v: "secondary", icon: "pin", onClick: () => window.open(x.seguir!, "_blank", "noopener,noreferrer") }] : []),
       { l: E2("Ver el pedido", "See the order"), v: "secondary", icon: "bag", onClick: () => ir(`/admin/transacciones?q=${encodeURIComponent(x.numero)}`) },
     ] },
     ...(!x.puedeCancelar && !x.puedeVolver ? [{ type: "note" as const, tone: "info" as const, icon: "info", t: E2("Para cancelar o volver a pedir hace falta el permiso de dinero en esta ciudad; el servidor lo vuelve a revisar. Una entrega terminada no se cancela.", "Canceling or requesting again needs the money permission in this city; the server checks it again. A finished delivery cannot be canceled.") }] : []),
-    /* La acción «DoorDash confirmó que no la tiene» (soltar una entrega en soporte con segunda firma) la conecta el encargo del servidor
-       (lib/drive-liberar.ts › liberarSoporteDrive): aquí queda su sitio, sin botón hasta que esa función exista. */
   ];
 }
 
@@ -277,7 +286,7 @@ export function DriveLibro({ ciudades, ciudad, tab, d, puedeDinero }: { ciudades
   if (tab === "soporte") {
     B.push({ type: "note", tone: "info", icon: "info", t: E2("Entregas que DoorDash tiene y no se resolvieron solas: sin respuesta, de otra cuenta, canceladas aquí pero vivas allá, o con Dasher ya asignado. Ábrelas para ver su motivo.", "Deliveries DoorDash has that did not resolve on their own: no answer, from another account, canceled here but live there, or with a Dasher already assigned. Open them to see why.") },
       d.soporteFilas.length
-        ? { type: "rows", k: E2("EN SOPORTE", "IN SUPPORT"), items: d.soporteFilas.map((f): Fila => ({ ...filaEntrega({ x: f, en, E2 }), s: `${motivoSoporteCorto(E2, f.soporte)} · ${E2("desde", "since")} ${cuando(f.soporteDesde, en)}`, onClick: () => setSel(f.id) })) }
+        ? { type: "rows", k: E2("EN SOPORTE", "IN SUPPORT"), items: d.soporteFilas.map((f): Fila => ({ ...filaEntrega({ x: f, en, E2 }), s: `${motivoSoporteCorto(E2, f.soporte)} · ${E2("desde", "since")} ${cuando(f.soporteDesde, en)}${f.firma ? ` · ${E2(`firma pendiente de ${f.firma.para}`, `signature pending from ${f.firma.para}`)}` : ""}`, onClick: () => setSel(f.id) })) }
         : { type: "empty", icon: "check", t: E2("Nada en soporte", "Nothing in support"), s: E2("Cuando DoorDash tenga una entrega que no se resuelva sola, aparece aquí con su motivo.", "When DoorDash has a delivery that does not resolve on its own, it shows here with its reason.") });
   }
   if (d.mas) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => ir({ despues: d.mas }) }] });

@@ -55,9 +55,10 @@ const ST = cargar('apps/web/lib/drive-staff.ts', { './admin': { auditar }, './db
 const ETAPA = cargar('apps/web/lib/reparto-etapa.ts', { './db': D });
 const FL = cargar('apps/web/lib/sistema/flags.ts', { '../admin': { auditar }, '../db': D, '../reparto-etapa': ETAPA });
 const ADM = cargar('apps/web/lib/drive-admin.ts', { './admin': { auditar }, './db': D, './drive-dinero': DR, './drive-proveedor': DP, './sistema/flags': FL });
+const LIB = cargar('apps/web/lib/drive-liberar.ts', { './db': D, './admin': { auditar }, './drive-despacho': DD, './drive-dinero': DR, './drive-proveedor': DP });
 const SES = { staff: null, lang: 'es' };
 const ACC = cargarApp('apps/web/app/admin/acciones-drive.ts', { 'next/cache': { revalidatePath() {} }, 'apps/web/lib/admin.ts': { staff: async () => SES.staff }, 'apps/web/lib/idioma.ts': { idioma: async () => SES.lang },
-  'apps/web/lib/drive-admin.ts': ADM, 'apps/web/lib/drive-dinero.ts': DR, 'apps/web/lib/drive-staff.ts': ST });
+  'apps/web/lib/drive-admin.ts': ADM, 'apps/web/lib/drive-dinero.ts': DR, 'apps/web/lib/drive-staff.ts': ST, 'apps/web/lib/drive-liberar.ts': LIB });
 
 const telNuevo = () => require('../lib/telefono-libre.cjs').telNuevo(q1);
 async function negocio(sufijo, o = {}) {
@@ -355,6 +356,28 @@ async function parteA() {
     ok(SO.soporte >= 4 && (await ADM.libroDrive(S, { ciudad: OTRA, tab: 'soporte', despues: null })).soporteFilas.length === 0, 'el contador de soporte y otra ciudad sin nada');
     await q(`update drive_deliveries set support_reason = 'huerfana_cancelada' where id = $1::bigint`, [S3.d.id]);
     ok(!(await ADM.libroDrive(S, { ciudad: CIU, tab: 'soporte', despues: null })).soporteFilas.some((x) => x.opId === S3.op), 'la huérfana ya cancelada allá sale de la lista');
+    // «DoorDash confirmó que no la tiene»: dos firmas de dos personas distintas; la lista muestra la firma pendiente.
+    await q(`insert into staff_members (user_id, role, cities) values ($1::uuid, 'admin', '{}') on conflict (user_id) do update set status = 'active', role = 'admin', cities = '{}'`, [adm]);
+    await q(`insert into staff_members (user_id, role, cities) values ($1::uuid, 'finanzas', array[$2]::text[]) on conflict (user_id) do update set status = 'active', role = 'finanzas', cities = excluded.cities`, [otra, CIU]);
+    const SB = { ...S, id: otra, role: 'finanzas', cities: [CIU], ciudadesRol: [CIU] }, MOTL = 'DoorDash confirmó por teléfono que no la tiene';
+    const fila = async (st) => (await ADM.libroDrive(st, { ciudad: CIU, tab: 'soporte', despues: null })).soporteFilas.find((x) => x.opId === S1.op);
+    como(S);
+    let fl = await fila(S);
+    ok(fl && fl.puedeLiberar && fl.firma === null && fl.firmantes.some((f) => f.id === otra) && !fl.firmantes.some((f) => f.id === adm), 'soporte: la entrega ofrece «DoorDash confirmó que no la tiene» y la lista de quién más puede firmar no incluye a quien mira');
+    r = await ACC.driveLiberar(S1.d.id, 'corto', otra); ok(!r.ok, `un motivo de menos de 10 letras: no (${r.mensaje})`);
+    r = await ACC.driveLiberar(S1.d.id, MOTL, adm); ok(!r.ok, `firmar nombrándose a sí mismo: no (${r.mensaje})`);
+    como(VER); r = await ACC.driveLiberar(S1.d.id, MOTL, otra); ok(!r.ok && /permiso/i.test(r.mensaje), 'sin el permiso de dinero: no'); como(S);
+    r = await ACC.driveLiberar(S1.d.id, MOTL, otra); ok(r.ok && /Falta la firma/.test(r.mensaje), `la primera firma queda y espera a la otra (${r.mensaje})`);
+    ok((await entrega(S1.op))[0].soporte === true, 'y la entrega sigue en soporte (una firma no mueve nada)');
+    fl = await fila(S); ok(fl.firma && fl.firma.suya && !fl.firma.mia && fl.firma.paraId === otra && fl.puedeLiberar === false, 'la lista dice «firma pendiente de» la otra persona y no ofrece firmar otra vez a quien ya firmó');
+    como(SB); fl = await fila(SB); ok(fl.firma && fl.firma.mia && fl.firma.quienId === adm && fl.puedeLiberar, 'la otra persona ve que la nombraron y puede completar');
+    r = await ACC.driveLiberar(S1.d.id, MOTL, adm); ok(r.ok && /salió de soporte/.test(r.mensaje), `la segunda firma libera (${r.mensaje})`);
+    const lib1 = (await entrega(S1.op))[0];
+    ok(lib1.status === 'quote_rejected' && lib1.soporte === false, 'la entrega sin aceptar queda rechazada y fuera de soporte');
+    ok((await auditoria('drive.soltar_soporte', S1.d.id))?.reason === MOTL, 'y la auditoría deja la liberación con su motivo');
+    como(S); ok(!(await ADM.libroDrive(S, { ciudad: CIU, tab: 'soporte', despues: null })).soporteFilas.some((x) => x.opId === S1.op), 'ya no sale en soporte');
+    await q(`update staff_members set status = 'removed' where user_id = any($1::uuid[])`, [[adm, otra]]);
+    const SX = [await sop('x1', 'sin_respuesta'), await sop('x2', 'otra_cuenta')];   // para las pantallas de las dos firmas (parte B), una por aparato
     // recobros: reintentar con la puerta
     como(S); r = await ACC.driveRecobros(P2.op, '');
     ok(!r.ok, 'reintentar recobros sin motivo: no');
@@ -371,7 +394,7 @@ async function parteA() {
     ok((await ADM.driveDeNegocio(S, BV.id)) !== null, 'pero uno que ya tuvo pedidos con DoorDash conserva su historial aunque se apague');
     await q(`update feature_flags set enabled = true, scope = 'city', cities = array(select distinct unnest(coalesce(cities, '{}') || array[$1]::text[])) where key = 'reparto.drive'`, [CIU]);
 
-    return { u, adm, BV, B1, S, ACC, como };
+    return { u, adm, BV, B1, S, ACC, como, SX, otra };
   } finally {
     // lo del encendido queda como estaba al terminar la parte B (la B lo necesita)
     PARTE_A_FIN.fn = async () => {

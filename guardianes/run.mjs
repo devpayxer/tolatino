@@ -18349,6 +18349,9 @@ const guardianes = {
       ["apps/web/lib/soporte-equipo.ts", "soltar", "k.assigned_staff_id !== s.id", "«Soltar» (30 nov, «Fusión 0260: lo que queda», (2)): solo lo asignado a ESTA cuenta del equipo (la asignación del caso, no una persona)"], ["apps/web/lib/trans-publico.ts", "transPublico", "x.item === s.id", "s es una salida del transporte"],
       ["apps/web/lib/viajes.ts", "bookingViaje", "r.item === s.id", "s es una salida del viaje"], ["apps/web/lib/viajes.ts", "reservarViaje", "r.item === s.id", "s es una salida del viaje"],
       ["apps/web/lib/repartidor-papeles.ts", "puedeVer", "equipo.id === quien", "9w-5: la fila del equipo es la de la MISMA sesión que abre el enlace (no una persona); revisar y decidir sí miran la persona con esSuPersona"],
+      ["apps/web/lib/drive-admin.ts", "operacionVivoDrive", "f.para === s.id", "9dd-8: la firma pendiente de «DoorDash confirmó que no la tiene» nombra a una cuenta del EQUIPO (staff_members); solo decide qué muestra la pantalla: liberarSoporteDrive vuelve a exigir dos cuentas distintas, el permiso de dinero y que ninguna sea el cliente ni de su negocio"],
+      ["apps/web/lib/drive-admin.ts", "operacionVivoDrive", "f.quien === s.id", "9dd-8: lo mismo: si la firma pendiente es de quien mira (la pantalla dice «falta la firma de…»); la regla la hace cumplir lib/drive-liberar.ts"],
+      ["apps/web/lib/drive-admin.ts", "operacionVivoDrive", "m.id !== s.id", "9dd-8: la lista de OTRAS personas del equipo que pueden dar la segunda firma no incluye a quien mira (la segunda firma es de otra cuenta; lo exige lib/drive-liberar.ts)"],
     ];
     const QUIEN = String.raw`(?:s|s0|yo|staff|equipo|me)\.id\b|\bstaffId\b|\bstaff_id\b|\byoId\b|\bmiId\b`;
     const RE = new RegExp(String.raw`([\w.$\]\)?!]+)\s*([!=]==?)\s*(${QUIEN})|(${QUIEN})\s*([!=]==?)\s*([\w.$\[\(]+)`, "g"), usadas = new Set();
@@ -18615,7 +18618,7 @@ const guardianes = {
       [AH, "hoyRetirar", N, String.raw`c, s\.id, p\.biz`, /update business_posts/], [ATX, "devolverTx", N, String.raw`db\(\), s\.id, o\.negocio`, /devolverOperacion\(/],
       [A + "acciones-puerta-adm.ts", "puertaIncEstado", N, String.raw`db\(\), s\.id, await negocioDeIncidencia\(String\(id\)\)`, /estadoIncidencia\(/],
       [A + "acciones-puerta-adm.ts", "puertaIncNota", N, String.raw`db\(\), s\.id, await negocioDeIncidencia\(String\(id\)\)`, /notaIncidencia\(/],
-      [LDA, "puedeNegocio", N, String.raw`db\(\), s\.id, negocio`, /return \{ ok: true, ciudad/], [LDA, "pedidoDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/],
+      [LDA, "puedeNegocio", N, String.raw`db\(\), s\.id, negocio`, /return \{ ok: true, ciudad/], [LDA, "pedidoDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/], [LDA, "entregaDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/],
       // Revisión de Fable (M1, M3, M4, M12b): El Compa por sus rutas, «resuelta a mano», la apelación de su negocio, la portada de una categoría.
       [CI, "pausarEn", N, String.raw`c, s\.id, neg`, /insert into compa_pauses/], [CI, "levantarPausa", N, String.raw`c, s\.id, p\.negocio`, /update compa_pauses/],
       [CI, "apagarEnHilo", N, String.raw`c, s\.id, t\.bid`, /update chat_threads/], [CN, "agregarNumero", N, String.raw`c, s\.id, b\?\.id`, /insert into compa_channel_numbers/],
@@ -18807,7 +18810,7 @@ const guardianes = {
       [ACF]: { decidirRepCom: [], decidirFotoCom: [], decidirApel: [] }, [ACM]: { pubOcultar: ["hacer"], pubFijar: ["hacer"], pubComentarios: ["hacer"], cmComOcultar: [] },
       [ACT]: { loteOcultarUno: [], pubMoverCiudad: [] }, [ACC]: { agregarMiembro: [], cambiarPermiso: [] },
       [A + "acciones-puerta-adm.ts"]: { puertaIncEstado: [], puertaIncNota: [] },
-      [ADR]: { drivePausar: ["pausarDriveNegocio", "reanudarDriveNegocio"], driveCancelar: ["pedidoDeSuNegocio"], driveVolverAPedir: ["pedidoDeSuNegocio"], driveRecobros: ["pedidoDeSuNegocio"] },
+      [ADR]: { drivePausar: ["pausarDriveNegocio", "reanudarDriveNegocio"], driveCancelar: ["pedidoDeSuNegocio"], driveVolverAPedir: ["pedidoDeSuNegocio"], driveRecobros: ["pedidoDeSuNegocio"], driveLiberar: ["entregaDeSuNegocio"] },
     };
     const SIN_NEGOCIO = [
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],

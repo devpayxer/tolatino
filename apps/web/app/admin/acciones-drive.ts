@@ -4,7 +4,8 @@
    decide nada de dinero: el servidor manda y la pantalla solo muestra (regla 5). */
 import { revalidatePath } from "next/cache";
 import { staff } from "@/lib/admin";
-import { cambiarCocinasCasa, pausarDriveNegocio, pedidoDeSuNegocio, reanudarDriveNegocio } from "@/lib/drive-admin";
+import { cambiarCocinasCasa, entregaDeSuNegocio, pausarDriveNegocio, pedidoDeSuNegocio, reanudarDriveNegocio } from "@/lib/drive-admin";
+import { liberarSoporteDrive } from "@/lib/drive-liberar";
 import { nuevosLimitesDrive, type LimitesDrive } from "@/lib/drive-dinero";
 import { cancelarEntregaDriveStaff, mandarDriveStaff, recobrosDeStaff } from "@/lib/drive-staff";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -104,4 +105,24 @@ export async function driveRecobros(opId: string, motivo: string): Promise<ResAd
   const x = r as { hechos: number; pendientes: number };
   return { ok: true, mensaje: x.pendientes ? E2(`Se mandaron ${x.hechos}; quedan ${x.pendientes} sin respuesta de Stripe. Se vuelven a intentar solos.`, `${x.hechos} sent; ${x.pendientes} still without an answer from Stripe. They are retried on their own.`)
     : E2(`Listo: se mandaron ${x.hechos}.`, `Done: ${x.hechos} sent.`) };
+}
+
+/* «DoorDash confirmó que no la tiene»: soltar una entrega en soporte con DOS firmas (lib/drive-liberar.ts). Quien llama es la persona de la sesión; nombra a la otra
+   (segundaId). La primera llamada deja su firma y espera; la de la otra persona, que la nombra a ella, libera. */
+export async function driveLiberar(entrega: string, motivo: string, segundaId: string): Promise<ResAdm> {
+  const { E2, es } = await lang();
+  const s = await staff();
+  if (!s) return { ok: false, mensaje: E2("Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again.") };
+  const ent = num(entrega);
+  if (!ent) return { ok: false, mensaje: E2("Esa entrega no existe.", "That delivery does not exist.") };
+  if (!s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("No tienes permiso para liberar entregas de DoorDash (es el permiso de dinero).", "You don't have permission to release DoorDash deliveries (it's the money permission).") };
+  const ajeno = await entregaDeSuNegocio(s, ent);
+  if (ajeno) return { ok: false, mensaje: E2(ajeno.es, ajeno.en) };
+  const r = await liberarSoporteDrive({ entrega: ent, actorId: s.id, motivo: String(motivo ?? ""), segundaFirmaId: String(segundaId ?? "") });
+  listo();
+  if (!r.ok) return { ok: false, mensaje: es ? r.msg.es : r.msg.en };
+  return { ok: true, mensaje: r.estado === "espera_firma"
+    ? E2("Tu firma quedó anotada. Falta la firma de la otra persona: abre esta entrega con su sesión y te nombra a ti. Vale 24 horas.", "Your signature is recorded. The other person's signature is missing: they open this delivery with their session and name you. It is valid for 24 hours.")
+    : r.estado === "ya" ? E2("Esa entrega ya estaba liberada.", "That delivery was already released.")
+    : E2("Listo: la entrega salió de soporte y el pedido vuelve al panel del negocio. Quedó en la auditoría con las dos firmas.", "Done: the delivery left support and the order goes back to the business dashboard. It is in the audit log with both signatures.") };
 }

@@ -24,6 +24,12 @@ exports.parteB = async function parteB({ ok, q, q1, ENT, RUN, CIU, OTRA, A }) {
   const nombreB1 = (await q1(`select name from businesses where id = $1`, [A.B1.id])).name;
   const nuevoB = (await q1(`select id from businesses where id like $1 and id <> $2 order by id limit 1`, [`d9dd8-${RUN}-nada`, A.BV.id]))?.id;
 
+  await q(`update users set first_name = $2 where id = $1::uuid`, [A.otra, `Otra${RUN}`]);   // un nombre que no se repite entre corridas (la lista de firmantes se elige por nombre)
+  // Quien da la segunda firma: otra persona del equipo con el permiso de dinero (entra con su propio teléfono).
+  await q(`insert into staff_members (user_id, role, cities) values ($1::uuid, 'admin', '{}') on conflict (user_id) do update set status = 'active', role = 'admin', cities = '{}'`, [A.otra]);
+  const telOtra = (await q1(`select phone from users where id = $1::uuid`, [A.otra])).phone;
+  const nomOtra = (await q1(`select first_name || ' ' || left(last_name, 1) as n from users where id = $1::uuid`, [A.otra])).n;
+  await q(`insert into staff_mfa_pruebas (phone) values ($1) on conflict do nothing`, [telOtra]);   // la persona de la segunda firma entra como el equipo de pruebas (sin app de códigos)
   let br = null;
   try {
     br = await chromium.launch();
@@ -56,7 +62,7 @@ exports.parteB = async function parteB({ ok, q, q1, ENT, RUN, CIU, OTRA, A }) {
       // Cambiar un límite: tocar «+», revisar, escribir el motivo, guardar; la historia crece.
       const hist0 = Number(sql(`select count(*) from drive_city_rules where city_id = '${CIU}'`));
       await pg.goto(ENT.B + '/admin/repartidores/doordash'); await espera(async () => /LÍMITES DE LA CIUDAD/.test(await txt()));
-      const paso = pg.locator('button[aria-label$=" +"]').nth(1);
+      const paso = pg.locator('button[aria-label$=" +"]').first();
       let cambio = false;
       if (await paso.count()) { await (await hidratado(paso)).click(); cambio = true; }
       ok(cambio && await espera(async () => /Revisar y guardar · 1 cambio/.test(await txt())), 'tocar un «+» de un límite: «Revisar y guardar · 1 cambio»');
@@ -77,8 +83,7 @@ exports.parteB = async function parteB({ ok, q, q1, ENT, RUN, CIU, OTRA, A }) {
 
       // «DoorDash para cocinas de casa»: el interruptor abre su motivo
       await pg.goto(ENT.B + '/admin/repartidores/doordash'); await espera(async () => /COCINAS DE CASA/.test(await txt()));
-      const tg = pg.getByText('DoorDash para cocinas de casa').first();
-      await (await hidratado(tg)).click();
+      await (await hidratado(pg.getByRole('switch', { name: 'DoorDash para cocinas de casa' }))).click();
       ok(await espera(async () => /Las cocinas de casa dejan de usar DoorDash aquí/.test(await txt())), 'el interruptor de cocinas de casa pide su motivo y dice qué cambia');
       await foto('doordash-cocinas-motivo');
 
@@ -115,7 +120,54 @@ exports.parteB = async function parteB({ ok, q, q1, ENT, RUN, CIU, OTRA, A }) {
       // la fila de soporte abre su detalle, con el sitio del botón de liberar sin conectar (no hay botón en la pantalla)
       const filaS = pg.getByText(/^#\d+/).first();
       if (await filaS.count()) { await (await hidratado(filaS)).click(); await dormir(600); await foto('doordash-soporte-detalle'); }
-      ok((await pg.getByRole('button', { name: /DoorDash confirmó que no la tiene/ }).count()) === 0, 'el botón «DoorDash confirmó que no la tiene» aún no está conectado (lo escribe otro encargo)');
+
+      // ── «DoorDash confirmó que no la tiene»: las dos firmas (una persona abre y firma; la otra, con su sesión, la nombra y libera) ──
+      {
+        const SXi = A.SX[corto === 'tel' ? 0 : 1], num = SXi.num ?? SXi.numero;
+        const abrirSop = async (p2) => { await p2.goto(ENT.B + '/admin/transacciones/doordash?tab=soporte'); await espera(async () => (await p2.locator('body').innerText()).includes(`#${num}`)); await (await hidratado(p2.getByText(new RegExp(`^#${num}`)).first())).click(); await dormir(500); };
+        const t2 = async (p2) => (await p2.locator('body').innerText()).replace(/\s+/g, ' ');
+        const shot = (p2, n) => p2.screenshot({ path: `${OUT}${n}-${corto}.png`, fullPage: true });
+        await abrirSop(pg);
+        ok(await espera(async () => /DoorDash confirmó que no la tiene/.test(await t2(pg))), 'soporte: el detalle ofrece «DoorDash confirmó que no la tiene»');
+        await shot(pg, 'firma-0-detalle');
+        await (await hidratado(pg.getByRole('button', { name: /DoorDash confirmó que no la tiene/ }))).click();
+        ok(await espera(async () => /LA OTRA FIRMA/.test(await t2(pg))), 'firma 1: pide a la otra persona y el motivo');
+        await shot(pg, 'firma-1-motivo');
+        const cta = pg.getByRole('button', { name: /^Firmar$/ }).last();
+        ok(await cta.isDisabled(), 'sin motivo ni la otra persona, «Firmar» está apagado');
+        await pg.getByRole('button', { name: nomOtra }).first().click();
+        await pg.getByRole('button', { name: 'DoorDash confirmó por teléfono que no la tiene' }).click();
+        await shot(pg, 'firma-1-lista');
+        await cta.click();
+        ok(await espera(async () => /Tu firma quedó anotada/.test(await t2(pg))), 'firma 1: «Tu firma quedó anotada. Falta la firma de la otra persona»');
+        await shot(pg, 'firma-1-anotada');
+        ok(Number(sql(`select count(*) from audit_entries where action = 'drive.soltar_soporte_firma' and target_id = '${SXi.d.id}'`)) === 1 && sql(`select support_at is not null from drive_deliveries where id = ${SXi.d.id}`) === 't', 'una firma queda en la auditoría y la entrega sigue en soporte');
+        await pg.goto(ENT.B + '/admin/transacciones/doordash?tab=soporte'); await espera(async () => /firma pendiente de/.test(await t2(pg)));
+        ok(/firma pendiente de/.test(await t2(pg)), 'la lista de soporte dice «firma pendiente de» la otra persona');
+        await shot(pg, 'firma-1-lista-pendiente');
+        await abrirSop(pg);
+        ok(/Falta la firma de/.test(await t2(pg)) && (await pg.getByRole('button', { name: /DoorDash confirmó que no la tiene/ }).count()) === 0, 'quien ya firmó ve «Falta la firma de…» y no se le ofrece firmar otra vez');
+        await shot(pg, 'firma-1-esperando');
+        // La otra persona, con su sesión
+        const ctxB = await br.newContext(o), pb = await ctxB.newPage();
+        sql(`delete from otp_codes`);
+        await pb.goto(ENT.B + '/entrar');
+        const acb = await api(pb, '/api/cuenta/codigo', { telefono: telOtra.replace(/^\+1/, '') });
+        await api(pb, '/api/cuenta/verificar', { telefono: telOtra.replace(/^\+1/, ''), codigo: acb.codigoPrueba });
+        await abrirSop(pb);
+        ok(await espera(async () => /te nombró/.test(await t2(pb))), 'firma 2: la otra persona ve que la nombraron');
+        await shot(pb, 'firma-2-detalle');
+        await (await hidratado(pb.getByRole('button', { name: /DoorDash confirmó que no la tiene/ }))).click();
+        await espera(async () => /Firmar y liberar/.test(await t2(pb)));
+        await shot(pb, 'firma-2-motivo');
+        await pb.getByRole('button', { name: 'El soporte de DoorDash confirmó que no existe' }).click();
+        await pb.getByRole('button', { name: /^Firmar y liberar$/ }).last().click();
+        ok(await espera(async () => /salió de soporte/.test(await t2(pb))), 'firma 2: libera («la entrega salió de soporte y el pedido vuelve al panel»)');
+        await shot(pb, 'firma-2-liberada');
+        ok(sql(`select status || '/' || (support_at is null) from drive_deliveries where id = ${SXi.d.id}`) === 'quote_rejected/true', 'en la base: rechazada y fuera de soporte');
+        ok(Number(sql(`select count(*) from audit_entries where action = 'drive.soltar_soporte' and target_id = '${SXi.d.id}'`)) === 1, 'la liberación queda en la auditoría con las dos firmas');
+        await ctxB.close();
+      }
 
       // ── Negocio 360 › Dinero ──
       ok(await ver(`/admin/negocios/${A.BV.id}?tab=din`, (x) => /DOORDASH · 90 DÍAS/.test(x), 'negocio-dinero-doordash'), 'Negocio 360 › Dinero: costo de Drive, cubierto, recobrado y pendiente');
@@ -138,6 +190,9 @@ exports.parteB = async function parteB({ ok, q, q1, ENT, RUN, CIU, OTRA, A }) {
       await ctx.close();
     }
   } finally {
+    A.como(A.S); await A.ACC.drivePausar(A.B1.id, false, 'Termina la prueba de pantallas').catch(() => undefined);   // la pausa de la prueba no queda en la base
+    await q(`update staff_members set status = 'removed' where user_id = $1::uuid`, [A.otra]).catch(() => undefined);
+    await q(`delete from staff_mfa_pruebas where phone = $1`, [telOtra]).catch(() => undefined);
     await br?.close().catch(() => undefined);
     await q(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'reparto.drive'`, [enc?.enabled ?? false, enc?.scope ?? 'all', enc?.cities ?? []]).catch(() => undefined);
   }
