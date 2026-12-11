@@ -105,6 +105,13 @@ export function hoyTablero(c: Ctx): (Bloque | null)[] {
   const activos = (H.modo ? 1 : 0) + (H.quien ? 1 : 0) + (H.prog ? 1 : 0);
   const abierto = c.desk || !!c.ui.hoyFil;
   const out: (Bloque | null)[] = [{ type: "group", k: E2("PEDIDOS", "ORDERS") }];
+  // «Por aceptar» nunca queda escondido: si la pestaña, la búsqueda o los filtros dejan fuera pedidos que esperan respuesta (p. ej. llega uno nuevo
+  // mientras miras «En cocina» o buscas a otra persona), un aviso arriba lo dice con su número y lleva a «Por aceptar» limpio.
+  const fuera = H.nPend - (H.h === "pend" ? H.cuentas.pend : 0);
+  if (fuera > 0) out.push({ type: "note", tone: "warn", icon: "bell",
+    t: H.h === "pend" ? E2(`${fuera} ${fuera === 1 ? "pedido más espera" : "pedidos más esperan"} tu respuesta fuera de esta búsqueda.`, `${fuera} more ${fuera === 1 ? "order is" : "orders are"} waiting for you outside this search.`)
+      : E2(`${fuera} ${fuera === 1 ? "pedido espera" : "pedidos esperan"} tu respuesta.`, `${fuera} ${fuera === 1 ? "order is" : "orders are"} waiting for your reply.`),
+    cta: E2("Ver", "See"), onCta: () => { c.setUi({ hoyQ: "" }); clearTimeout(hoyT); ir({ h: "pend", q: "", m: null, l: null, p: false }); } });
   out.push({ type: "search", val: q, ph: c.desk ? E2("Buscar por nombre o número de pedido", "Search by name or order number") : E2("Nombre o número de pedido", "Name or order number"),
     onChange: (v) => { c.setUi({ hoyQ: v.slice(0, 40) }); clearTimeout(hoyT); hoyT = window.setTimeout(() => ir({ h: null, q: v.slice(0, 40) }), 400); },
     onClear: () => { c.setUi({ hoyQ: "" }); clearTimeout(hoyT); ir({ h: null, q: "" }); },

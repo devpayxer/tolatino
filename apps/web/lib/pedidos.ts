@@ -112,7 +112,7 @@ const esc = (x: string) => x.replace(/[\\%_]/g, (m) => `\\${m}`);
 export async function pedidosHoy(negocio: string, op: OpcHoy = {}) {
   await repararPagos(negocio).catch(() => undefined);
   await vencer({ negocio });
-  const busca = (op.q ?? "").trim().replace(/^#/, "").slice(0, 40);
+  const busca = (typeof op.q === "string" ? op.q : "").trim().replace(/^#/, "").slice(0, 40);
   const modo = op.modo === "delivery" || op.modo === "pickup" ? op.modo : null;
   const drive = (await db().query<{ on: boolean }>(`select flag_en_ciudad('reparto.drive', b.city_id) as on from businesses b where b.id = $1`, [negocio])).rows[0]?.on === true;
   const quien: QuienHoy | null = op.quien === "equipo" || op.quien === "ext" || (op.quien === "doordash" && drive) ? op.quien : null;
@@ -145,22 +145,31 @@ export async function pedidosHoy(negocio: string, op: OpcHoy = {}) {
             coalesce(sum(o.total_cents) filter (where (o.sent_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date and o.status in ('confirmed', 'done')), 0)::text as vendido
        ${BASE}`, v)).rows[0]!;
   // La pestaña: la pedida si existe (y «todos» solo con búsqueda); si no, Por aceptar si hay, y si no la primera con algo (En cocina si no hay nada).
-  const h: TabHoy = (TABS_HOY as string[]).includes(op.h ?? "") || (op.h === "todos" && busca) ? (op.h as TabHoy) : busca ? "todos" : cu.pend ? "pend" : "cocina";
-  const orden = h === "hechos" ? { k: `coalesce(o.done_at, o.sent_at)`, dir: "desc" } : h === "todos" ? { k: "o.sent_at", dir: "desc" } : null;
+  const h: TabHoy = typeof op.h === "string" && (TABS_HOY as string[]).includes(op.h) || (op.h === "todos" && busca) ? (op.h as TabHoy) : busca ? "todos" : cu.pend ? "pend" : "cocina";
+  // Cursor por VALORES (no por número de pedido): la clave del último pedido de la página tal como se ordenó (microsegundos desde 1970, «i» = sin
+  // hora, y el id). Si ese pedido cambia de hora prometida o de pestaña entre una página y otra, la siguiente sigue justo donde quedó la anterior: no
+  // repite ni salta. Empates: el id desempata en el mismo sentido que el orden. Un cursor con otra forma se ignora (página 1).
+  const us = (x: string) => `coalesce(((extract(epoch from ${x}) * 1000000)::bigint)::text, 'i')`;
+  const ts = (p: string) => `coalesce(timestamptz 'epoch' + ${p}::bigint * interval '1 microsecond', 'infinity'::timestamptz)`;
+  const orden = h === "hechos" ? "coalesce(o.done_at, o.sent_at)" : h === "todos" ? "o.sent_at" : null;
+  const K1 = "coalesce(o.respond_by, 'infinity'::timestamptz)", K2 = "coalesce(o.scheduled_at, o.ready_at, 'infinity'::timestamptz)";
+  const clave = orden ? `${us(orden)} || '.' || o.id::text` : `${us("o.respond_by")} || '.' || ${us("coalesce(o.scheduled_at, o.ready_at)")} || '.' || o.id::text`;
+  // Por aceptar: el filtro no la recorta (son los urgentes) y nunca se parte en páginas: el cursor no aplica ahí.
+  // (`or true` y no quitarlo: así sus parámetros siguen en la consulta y Postgres sabe su tipo).
   const w = [h === "todos" ? "true" : ESTADOS[h], wq, h === "pend" ? `(${wf} or true)` : wf];
-  if (op.antes && /^\d{1,12}$/.test(op.antes)) {
-    const p = val(op.antes);
-    w.push(orden ? `(${orden.k}, o.id) < (select ${orden.k.replace(/o\./g, "o2.")}, o2.id from operations o2 where o2.number = ${p} and o2.business_id = $1)`
-      : `(coalesce(o.respond_by, 'infinity'::timestamptz), coalesce(o.scheduled_at, o.ready_at, 'infinity'::timestamptz), o.id) > (select coalesce(o2.respond_by, 'infinity'::timestamptz), coalesce(o2.scheduled_at, o2.ready_at, 'infinity'::timestamptz), o2.id from operations o2 where o2.number = ${p} and o2.business_id = $1)`);
-  }
-  // Por urgencia: la hora límite para responder, luego la hora prometida. Hechos y búsqueda: lo más reciente primero. Por aceptar sin tope.
-  const r = await db().query<FilaDb & { drive: boolean; ext: string | null }>(
-    `select ${COLS}, ${DD} as drive, o.details->>'ext' as ext ${BASE} and ${w.join(" and ")}
-      order by ${orden ? `${orden.k} ${orden.dir}, o.id desc` : "coalesce(o.respond_by, 'infinity'::timestamptz), coalesce(o.scheduled_at, o.ready_at, 'infinity'::timestamptz), o.id"}
-      ${h === "pend" ? "" : `limit ${PAGINA_HOY + 1}`}`, v);
-  const filas: FilaHoy[] = r.rows.slice(0, h === "pend" ? undefined : PAGINA_HOY).map((x) => ({ ...fila(x), lleva: x.mode !== "delivery" ? null : x.drive ? "doordash" as const : x.ext ? "ext" as const : "equipo" as const }));
+  const antes = h === "pend" || typeof op.antes !== "string" ? null : orden ? /^(\d{1,17})\.(\d{1,18})$/.exec(op.antes) : /^(\d{1,17}|i)\.(\d{1,17}|i)\.(\d{1,18})$/.exec(op.antes);
+  if (antes && orden) w.push(`(${orden}, o.id) < (${ts(val(antes[1]))}, ${val(antes[2])}::bigint)`);
+  else if (antes) w.push(`(${K1}, ${K2}, o.id) > (${ts(val(antes[1] === "i" ? null : antes[1]))}, ${ts(val(antes[2] === "i" ? null : antes[2]))}, ${val(antes[3])}::bigint)`);
+  // Por urgencia: la hora límite para responder, luego la hora prometida. Hechos y búsqueda: lo más reciente primero. Por aceptar: todos (con un tope
+  // de seguridad de 200; tras vencer() solo quedan los de los últimos 10 minutos).
+  const r = await db().query<FilaDb & { drive: boolean; ext: string | null; clave: string }>(
+    `select ${COLS}, ${DD} as drive, o.details->>'ext' as ext, ${clave} as clave ${BASE} and ${w.join(" and ")}
+      order by ${orden ? `${orden} desc, o.id desc` : `${K1}, ${K2}, o.id`}
+      limit ${h === "pend" ? 200 : PAGINA_HOY + 1}`, v);
+  const pag = r.rows.slice(0, h === "pend" ? undefined : PAGINA_HOY);
+  const filas: FilaHoy[] = pag.map((x) => ({ ...fila(x), lleva: x.mode !== "delivery" ? null : x.drive ? "doordash" as const : x.ext ? "ext" as const : "equipo" as const }));
   return {
-    h, q: busca, modo, quien, prog, drive, filas, desde: w.length > 3, mas: h !== "pend" && r.rows.length > PAGINA_HOY ? filas[filas.length - 1]!.numero : null,
+    h, q: busca, modo, quien, prog, drive, filas, desde: !!antes, mas: h !== "pend" && r.rows.length > PAGINA_HOY ? pag[pag.length - 1]!.clave : null,
     cuentas: { pend: cu.pend, cocina: cu.cocina, listos: cu.listos, camino: cu.camino, hechos: cu.hechos, todos: cu.todos } as Record<TabHoy, number>,
     nPend: cu.pend_todo, nAgenda: cu.agenda, vendido: Number(cu.vendido),
   };

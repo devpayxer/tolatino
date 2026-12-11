@@ -23,7 +23,7 @@ const PROG = (i) => i % 7 === 0;
 const EXT = (i) => i % 3 !== 0 && i % 5 === 0;
 
 (async () => {
-  const T = [telefonoLibre('5705552'), telefonoLibre('5705552'), telefonoLibre('5705552'), telefonoLibre('5705552')];
+  const T = [telefonoLibre('5705552'), telefonoLibre('5705552'), telefonoLibre('5705552'), telefonoLibre('5705552'), telefonoLibre('5705552')];
   const U = T.slice(0, 3).map((t, k) => sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ('+1${t}', now(), '${['Ana', 'Beto', 'Cora'][k]}', '${TAG}', 'hzl', 'es', true) returning id`).split('\n')[0]);
   const UM = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ('+1${T[3]}', now(), 'Mario', 'Miembro${ID}', 'hzl', 'es', true) returning id`).split('\n')[0];
   const ins = (biz, i, user) => {
@@ -34,7 +34,8 @@ const EXT = (i) => i % 3 !== 0 && i % 5 === 0;
       now() + interval '${i} minutes', ${i === 70 ? `now() - interval '3 days'` : `now() - interval '${i} minutes'`}, now(), now(), ${st === 'done' ? (i === 70 ? `now() - interval '3 days'` : 'now()') : 'null'}, true, '${det}'::jsonb, ${delivery ? 399 : 0}, gen_random_uuid());${st === 'cancelled' ? ` update operations set cancelled_at = now(), cancelled_by = 'user' where number = '${num(i)}';` : ''}`;
   };
   const DB = (q) => sql(q);
-  let miembro = false;
+  const UC = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ('+1${T[4]}', now(), 'Cata', 'Catalogo${ID}', 'hzl', 'es', true) returning id`).split('\n')[0];
+  let miembro = false, miembroCat = false;
   try {
     for (let i = 1; i <= 70; i++) DB(ins(BIZ, i, U[i % 3]));
     DB(ins(OTRO, 71, U[0])); // un pedido de OTRO negocio con la misma persona y apellido
@@ -87,6 +88,28 @@ const EXT = (i) => i % 3 !== 0 && i % 5 === 0;
     await d.getByText('Volver al inicio', { exact: true }).click(); await d.waitForLoadState('networkidle'); await d.waitForTimeout(400);
     ok((await filas(d))[0] === esperado[0], '«Volver al inicio» regresa a la primera página');
 
+    // 4b · El cursor va por VALORES, no por número de pedido: si el último de la página 1 cambia de hora antes de «Ver más», la página 2 sigue donde
+    // quedó la 1 y no salta los que venían detrás (con el cursor por número, la página 2 empezaba después de la nueva hora y se perdían 27).
+    const ult = esperado[19], iUlt = +ult.slice(-2);
+    DB(`update operations set respond_by = now() + interval '5 hours' where number = '${ult}'`);
+    let resto = [];
+    for (let k = 0; k < 2; k++) { await d.getByText('Ver más', { exact: true }).click(); await d.waitForURL(/antes=/); await d.waitForLoadState('networkidle'); await d.waitForTimeout(400); resto = resto.concat(await filas(d)); }
+    ok(esperado.slice(20).every((x) => resto.includes(x)), `cursor por valores: tras mover el último de la página 1, las páginas 2 y 3 traen los ${esperado.length - 20} que venían detrás (${resto.length} filas)`);
+    DB(`update operations set respond_by = now() + interval '${iUlt} minutes' where number = '${ult}'`);
+
+    // 4c · «Por aceptar» no se parte ni se recorta con un cursor puesto a mano; parámetros raros o repetidos no rompen la página (vuelven a lo normal)
+    await ir(d, `?h=pend&q=${tag}&antes=i.i.999999999999`); ok((await filas(d)).length === 5, '«Por aceptar» ignora el cursor: siguen los 5');
+    await ir(d, `?h=cocina&h=listos&m=delivery&m=pickup&l=x&l=ext&p=2&antes=1.2.3.4&q=${tag}`); ok((await filas(d)).length > 0, 'parámetros repetidos o con otra forma: responde 200 y muestra la página 1');
+    await ir(d, `?h=todos&q=${tag}&antes=${encodeURIComponent("1'); select pg_sleep(5);--")}`); ok((await filas(d)).length === 20, 'un cursor con SQL no se usa: página 1 de «Todos»');
+
+    // 4d · Si la pestaña, la búsqueda o un filtro dejan fuera pedidos por aceptar, un aviso lo dice y lleva a «Por aceptar» limpio
+    await ir(d, `?h=cocina&q=${tag}&m=delivery`);
+    const nPendNeg = +DB(`select count(*) from operations where business_id='${BIZ}' and kind='order' and status='pending'`);
+    const aviso = d.getByText(new RegExp(`^${nPendNeg} pedidos? esperan? tu respuesta\\.$`));
+    ok(await aviso.count() === 1, `en «En cocina» el aviso dice que ${nPendNeg} esperan respuesta`);
+    await aviso.locator('xpath=..').getByRole('button', { name: 'Ver', exact: true }).click(); await d.waitForURL((u) => /h=pend/.test(u.href) && !/[?&]q=/.test(u.href) && !/[?&]m=/.test(u.href)); await d.locator('[role="tab"]').first().waitFor();
+    ok(await sel(d) === 'Por aceptar', '«Ver» lleva a «Por aceptar» sin búsqueda ni filtros');
+
     // 5 · «Hechos hoy»: el más reciente primero
     await ir(d, `?h=hechos&q=${tag}`);
     const hs = await filas(d), hsq = DB(`select string_agg(number, ',' order by done_at desc, id desc) from operations where business_id='${BIZ}' and number like '7${ID}%' and status='done' and done_at > now() - interval '1 day'`).split(',');
@@ -121,6 +144,13 @@ const EXT = (i) => i % 3 !== 0 && i % 5 === 0;
     ok(JSON.stringify(tm) === JSON.stringify(to) && tm['Todos'] === 69, 'el miembro con solo Hoy y pedidos ve los mismos números que el dueño');
     ok(JSON.stringify(await filas(mm)) === JSON.stringify(await filas(d)), 'y las mismas filas, en el mismo orden');
 
+    // 8b · Un miembro con «Lo que vendes» pero SIN «Hoy y pedidos» abre Lo que vendes › Pedidos: no le llega ningún pedido (ni números, ni nombres)
+    DB(`insert into business_members (business_id, user_id, kind, display_name, status, phone, panel_access, show_on_page) values ('${BIZ}', '${UC}', 'staff', 'Cata Catalogo${ID}', 'active', '+1${T[4]}', '{cat}', false)`); miembroCat = true;
+    const mc = await (await b.newContext(D)).newPage(); await entrar(mc, T[4]);
+    const rc = await mc.goto(B + '/panel/' + BIZ + '/vendes/pedidos'); await mc.waitForLoadState('networkidle');
+    const html = await rc.text();
+    ok(rc.status() === 200 && !html.includes(num(1)) && !html.includes(num(30)) && !/Ana H\.|Beto H\.|Cora H\./.test(html), 'miembro sin «Hoy y pedidos»: Lo que vendes › Pedidos no trae pedidos ni nombres (ni en el HTML ni en los datos de la página)');
+
     // 9 · Teléfono: buscador arriba, pestañas, «Filtros» con su número
     const m = await (await b.newContext(M)).newPage(); await entrar(m, DUENO);
     await ir(m, '');
@@ -138,6 +168,7 @@ const EXT = (i) => i % 3 !== 0 && i % 5 === 0;
     console.log(`pan-hoy: ${n} comprobaciones ✓`);
   } finally {
     try { DB(`update operations set status='cancelled', cancelled_at = coalesce(cancelled_at, now()), cancelled_by = coalesce(cancelled_by, 'user'), respond_by = null where number like '7${ID}%' and status not in ('cancelled','done')`); } catch (e) { console.log('limpieza:', String(e.message).slice(0, 200)); }
+    if (miembroCat) try { DB(`update business_members set status = 'removed', removed_reason = 'owner', removed_at = now(), panel_access = '{}' where user_id = '${UC}'`); } catch {}
     if (miembro) try { DB(`update business_members set status = 'removed', removed_reason = 'owner', removed_at = now(), panel_access = '{}' where user_id = '${UM}'`); } catch {}
   }
 })().catch((e) => { console.error('FALLA', e.message); process.exit(1); });
