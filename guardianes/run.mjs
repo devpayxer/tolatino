@@ -11922,6 +11922,35 @@ const guardianes = {
     if (!existsSync(E)) falla(G, E, 0, "falta la prueba de punta a punta del miembro con acceso parcial");
     else { const e = readFileSync(E, "utf8"); for (const [t, msg] of [["servido(", "mira el HTML servido"], ["fugas(", "busca las cifras en el HTML servido"], ["width: 390", "a 390"], ["width: 1280", "a 1280"], ["'{msg}'", "un miembro solo con Mensajes"], ["'{ord,msg}'", "un miembro con varias partes"], ["sinAcceso(", "las rutas de otras partes siguen negadas"], ["DUENO", "el dueño sin cambios"]]) if (!e.includes(t)) falla(G, E, 0, `la prueba ${msg}`); }
   },
+  /* PERM (11 dic) · pedidosSoloConOrd: Lo que vendes › Pedidos (la sección pide «cat») cargaba pedidosHoy y mandaba al navegador los pedidos del día
+     (números, nombres, montos) a un miembro con solo {cat}, sin «Hoy y pedidos». Lo que se teme (la clase): que la página del panel cargue datos de
+     pedidos de Comida sin la parte «ord». Cada llamada a pedidosHoy y pedidosLista en la página lleva `ord &&` en la condición que la carga, «ord» sale
+     de acc.partes («all» u «ord», nada más) y ningún otro archivo de apps/web las llama (los demás solo importan su tipo). Sobre lo servido:
+     pruebas/e2e/pan-hoy.cjs (8b: un miembro con '{cat}' abre /vendes/pedidos y el HTML no trae pedidos ni nombres). Al revés: alrevesHoyPermiso. */
+  pedidosSoloConOrd() {
+    const G = "pedidosSoloConOrd", PG = "apps/web/app/panel/[id]/[[...r]]/page.tsx", LIB = "apps/web/lib/pedidos.ts", E = "pruebas/e2e/pan-hoy.cjs";
+    for (const f of [PG, LIB, E]) if (!existsSync(f)) { falla(G, f, 0, "no existe"); return; }
+    const pg = sinComent(PG), FN = ["pedidosHoy", "pedidosLista"];
+    if (!/const food = d\.cat === "NEG-FOOD", ord = acc\.partes\.includes\("all"\) \|\| acc\.partes\.includes\("ord"\);/.test(pg)) falla(G, PG, 0, "«ord» sale de acc.partes: «all» u «ord», nada más");
+    if ((pg.match(/\bord\s*=[^=]/g) ?? []).length !== 1) falla(G, PG, 0, "«ord» se define una sola vez (no se vuelve a asignar)");
+    for (const fn of FN) {
+      const re = new RegExp(`\\b${fn}\\(`, "g"); let m, n = 0;
+      while ((m = re.exec(pg))) {
+        n++;
+        const ini = pg.lastIndexOf("\n", m.index) + 1, antes = pg.slice(ini, m.index), linea = pg.slice(0, m.index).split("\n").length;
+        if (!/^\s*\w+:\s*ord && [^\n?]*\? await $/.test(antes)) falla(G, PG, linea, `${fn} se carga sin «ord» (la línea tiene que ser «clave: ord && … ? await ${fn}(»)`);
+      }
+      if (!n) falla(G, PG, 0, `la página ya no llama a ${fn}: actualiza este guardián`);
+      for (const f of codigo) {
+        if (f === PG || f === LIB || !/^apps\/web\/.*\.tsx?$/.test(f)) continue;
+        const t = sinComent(f);
+        if (new RegExp(`\\b${fn}\\(`).test(t) || new RegExp(`import\\s*\\{[^}]*\\b${fn}\\b[^}]*\\}\\s*from\\s*["']@/lib/pedidos["']`).test(t.replace(/import\s+type\s*\{[^}]*\}[^;\n]*/g, "")))
+          falla(G, f, 0, `${fn} solo se llama desde la página del panel (con «ord»); aquí solo se puede importar su tipo`);
+      }
+    }
+    const e = readFileSync(E, "utf8");
+    if (!/'\{cat\}'/.test(e) || !/\/vendes\/pedidos/.test(e) || !/!html\.includes\(num\(1\)\)/.test(e)) falla(G, E, 0, "la prueba mira sobre lo servido que un miembro con solo '{cat}' no recibe pedidos en /vendes/pedidos");
+  },
 
   /* 9u-2 · notaInternaFueraDelArchivo: lo que el equipo escribe como interno no sale en «Descargar mis datos» ni viaja al navegador sin pintarse.
      - UNA fuente: «notas» de packages/db/mapa-de-datos.json clasifica cada nota o motivo de lo que se exporta (sale: true / false / la condición por
