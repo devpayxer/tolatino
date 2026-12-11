@@ -28,6 +28,8 @@ _Pantallas: Sistema › Flags («reparto.drive» y «reparto.drive_sin_cocinas_c
 - **El negocio cancela antes del repartidor de DoorDash:** se cancela en DoorDash, se cierra la entrega y, si se cancela el pedido, el cliente recibe su dinero.
 - **Cancelar con el repartidor ya asignado:** DoorDash no deja; queda «a soporte».
 - **Cancelar una entrega que ya está «a soporte»:** se vuelve a pedir la cancelación a DoorDash. Solo si DoorDash la cancela queda cancelada aquí; si no, sigue «a soporte» y viva: el equipo no puede tomar el pedido ni se vuelve a mandar a DoorDash (serían dos entregas).
+- **Cancelar mientras DoorDash está aceptando la entrega:** durante ese momento (alrededor de un minuto) no se cancela: dice «DoorDash está aceptando esta entrega ahora mismo» y se vuelve a intentar en un minuto. Una cotización más vieja se cancela primero en DoorDash y después aquí.
+- **DoorDash acepta una entrega que aquí ya se canceló:** se cancela también en DoorDash y queda anotado en el pedido. Si DoorDash ya no deja cancelarla, queda anotado, marcada «a soporte», el equipo de dinero de esa ciudad recibe un aviso en el momento (DoorDash podría entregarla y cobrarla) y el servidor vuelve a pedir la cancelación cada 5 minutos durante un día.
 - **Una entrega lleva más de 24 h «a soporte»:** el equipo de dinero de esa ciudad (Admin y Finanzas) recibe un aviso, una sola vez, con el número del pedido. Hay que revisarla con DoorDash antes de mover el pedido.
 - **Llaves del otro entorno:** DoorDash queda apagado y nada se firma.
 - **DoorDash contesta «demasiadas»:** las llamadas esperan un minuto (y «Probar» también).
@@ -67,6 +69,8 @@ _Pantallas: Sistema › Flags («reparto.drive» y «reparto.drive_sin_cocinas_c
 - **The business cancels before DoorDash's driver:** it is cancelled on DoorDash, the delivery is closed and, if the order is cancelled, the customer gets their money back.
 - **Cancel with the driver already assigned:** DoorDash does not allow it; it goes «to support».
 - **Cancelling a delivery that is already «to support»:** the cancellation is asked of DoorDash again. Only if DoorDash cancels it is it cancelled here; if not, it stays «to support» and live: the team cannot take the order and it is not sent to DoorDash again (that would be two deliveries).
+- **Cancelling while DoorDash is accepting the delivery:** during that moment (about a minute) it is not cancelled: it says «DoorDash is accepting this delivery right now» and you try again in a minute. An older quote is cancelled at DoorDash first and then here.
+- **DoorDash accepts a delivery that was already cancelled here:** it is cancelled at DoorDash too and noted on the order. If DoorDash no longer allows cancelling it, it is noted, marked «to support», the city's money team gets a notice right away (DoorDash could deliver and charge it), and the server asks DoorDash to cancel it again every 5 minutes for a day.
 - **A delivery has been «to support» for more than 24 h:** the city's money team (Admin and Finance) gets a notice, only once, with the order number. Check it with DoorDash before moving the order.
 - **Keys from the other environment:** DoorDash stays off and nothing is signed.
 - **DoorDash answers «too many»:** calls wait a minute (and «Test» too).

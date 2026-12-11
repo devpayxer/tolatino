@@ -12,7 +12,11 @@
 //   6. Cancelar: antes del Dasher se cancela y se cierra («cancela_negocio», con devolución si cancela el pedido); después, 409 y a soporte.
 //   7-8. Lo que la base no deja anotar se deshace en DoorDash; si DoorDash no deja (409), en soporte y el pedido NO va al panel.
 //   9. (revisión, BLOQUEA) Cancelar desde el panel la que quedó en soporte pidiendo: si DoorDash no deja, sigue viva (ni el equipo la toma ni el barrido la
-//      manda otra vez); si deja, cancelada. 10. Soporte atascado más de SOPORTE_HORAS: un aviso al equipo de dinero, una vez.
+//      manda otra vez); si deja, cancelada. 10. Soporte atascado más de SOPORTE_HORAS: un aviso al equipo de dinero de SU ciudad (no al de otra), una
+//      vez; con lib/avisos.ts real, la marca (notifications ref drive_soporte) se escribe.
+//   11. (revisión 4) La carrera «cancelar desde el panel mientras DoorDash acepta»: pidiendo, no se acepta; con el «aceptar» en vuelo, no se cancela aquí;
+//      pasado ese tiempo, la cotización se cancela primero en DoorDash, y lo que DoorDash aceptó sobre una ya cancelada es HUÉRFANA: se cancela allá
+//      (con rastro) o, si no deja, rastro + marca «huerfana:» + aviso al equipo al momento, y el barrido la vuelve a cancelar.
 // Precondiciones propias (corre dos veces seguidas): sus negocios, su cliente y sus pedidos; enciende «reparto.drive» en hzl solo mientras corre y lo deja
 // como estaba. Guardianes driveWebhookConLlave, driveIdempotente, driveDineroConPermiso, driveLlaveDelEntorno; al revés: alrevesDriveWebhook, alrevesDriveIdem.
 const ENT = require('../lib/entorno.cjs');
@@ -55,8 +59,20 @@ const cargarProv = () => cargar('apps/web/lib/drive-proveedor.ts', { './db': D, 
 const DP = cargarProv();
 const RC = cargar('apps/web/lib/reparto-comun.ts');
 const MERC = { entregadoPorDoorDash: async () => false };
-const DD = cargar('apps/web/lib/drive-despacho.ts', { './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': RC, './avisos': avisos,
-  './cobros': cobros, './mercado': MERC, './correo/recibos': { reciboPedido: async () => undefined } });
+const depsDD = { './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': RC, './avisos': avisos,
+  './cobros': cobros, './mercado': MERC, './correo/recibos': { reciboPedido: async () => undefined } };
+const DD = cargar('apps/web/lib/drive-despacho.ts', depsDD);
+// El aviso REAL (lib/avisos.ts; sin push ni SMS) para ver la marca del soporte (notifications ref drive_soporte) escrita de verdad.
+const avisosReal = cargar('apps/web/lib/avisos.ts', { './db': D, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
+  './push/cola': { canales: async () => [], destino: (u, app, can) => `t.user_id = ${u} and t.app = ${app} and t.provider = any(${can})`, encolar: async () => 0, estadoPushSql: (_u, _tp, _tz, can) => `(case when ${can} is null then 'no' else 'no' end)` },
+  './cifrado': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t }, './devolucion-cancelar': {} });
+const DDn = cargar('apps/web/lib/drive-despacho.ts', { ...depsDD, './avisos': avisosReal });
+// La carrera (11): el mismo adaptador, con un gancho justo antes de cotizar o de aceptar (y uno después de aceptar) para meter ahí lo que hace el panel.
+let carrera = null;
+const DPr = { ...DP,
+  cotizarDrive: async (p) => { const c = carrera; if (c?.cotizando) { carrera = null; await c.cotizando(p.idEntrega); } return DP.cotizarDrive(p); },
+  aceptarDrive: async (id, o) => { const c = carrera; if (!c?.antes) return DP.aceptarDrive(id, o); carrera = null; await c.antes(id); const r = await DP.aceptarDrive(id, o); if (c.despues) await c.despues(id); return r; } };
+const DDr = cargar('apps/web/lib/drive-despacho.ts', { ...depsDD, './drive-proveedor': DPr });
 const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './config': { valor: async () => 30 }, './db': D, './reparto-comun': RC, './admin': { auditar: async () => undefined }, './ruta': {}, './ruta-servidor': {},
   './drive-despacho': DD });
 const AUTO = cargar('apps/web/lib/repartidor-auto.ts', { './config': { valor: async (k) => (k === 'rep_auto_intentos' ? 2 : 30) }, './db': D, './reparto-comun': RC, './repartidor-ofertas': OF, './avisos': avisos,
@@ -125,6 +141,7 @@ async function main() {
   await q("delete from rate_counters where scope in ('corte', 'corte_fallas', 'drive_probar') and key_hash = 'doordash' or scope = 'drive_probar'");
   const u = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'María', 'Dd3') returning id::text`, [await telNuevo()])).id;
   const adm = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Equipo', 'Dd3') returning id::text`, [await telNuevo()])).id;
+  const admOtra = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Otra', 'Dd3') returning id::text`, [await telNuevo()])).id;
   try {
     console.log('0 · Quién lleva y el llavero (sandbox / producción)');
     const L = (x) => DD.quienLleva({ modo: 'fallback', drivePuede: true, equipoEnLinea: true, equipoAgoto: false, cotizacion: null, ...x });
@@ -324,20 +341,97 @@ async function main() {
 
     console.log('10 · Soporte atascado más de SOPORTE_HORAS: un aviso al equipo de dinero de la ciudad, una vez');
     await q(`insert into staff_members (user_id, role, cities) values ($1::uuid, 'finanzas', array[$2]::text[]) on conflict (user_id) do update set status = 'active', role = 'finanzas', cities = excluded.cities`, [adm, CIU]);
+    // Un Admin de OTRA ciudad: no le toca.
+    await q(`insert into staff_members (user_id, role, cities) values ($1::uuid, 'admin', array['alw']::text[]) on conflict (user_id) do update set status = 'active', role = 'admin', cities = excluded.cities`, [admOtra]);
     await q(`update drive_deliveries set support_at = now() - interval '25 hours' where id = any($1::bigint[])`, [[d10.id, d11.id, d8.id]]);
     muchos.length = 0;
     await DD.avisarSoporteAtascado();
     const de = (id) => muchos.filter((m) => m.t === 'din_alerta' && m.o?.ref?.[0] === 'drive_soporte' && m.o.ref[1] === id);
     ok(de(d10.id).length === 1 && de(d10.id)[0].ids.includes(adm) && de(d10.id)[0].v.es.detalle.includes(P10.num) && de(d10.id)[0].o.href.includes(P10.num), 'la viva en soporte pasado el tope: aviso al equipo (din_alerta, con el número del pedido)');
+    ok(de(d10.id).length === 1 && !de(d10.id)[0].ids.includes(admOtra), 'el Admin de otra ciudad (alw) no lo recibe');
     ok(de(d8.id).length === 1, 'también la que pasó a soporte con Dasher asignado (409 al cancelar)');
     ok(de(d11.id).length === 0, 'la que DoorDash ya canceló (resuelta, sin aceptar) no avisa');
-    await q(`insert into notifications (user_id, tpl, title, body, ref_kind, ref_id) values ($1::uuid, 'din_alerta', 'x', 'x', 'drive_soporte', $2)`, [adm, d10.id]);
+    // Sin mock: lib/avisos.ts real escribe el aviso, y ESE es la marca (ref drive_soporte:<entrega>). Las de esta corrida quedan con su marca (la
+    // siguiente corrida sobre la misma base no las arrastra).
+    const marcas = async (id) => (await q(`select user_id::text as u from notifications where ref_kind = 'drive_soporte' and ref_id = $1 and tpl = 'din_alerta'`, [id])).map((x) => x.u);
+    await DDn.avisarSoporteAtascado();
+    const m10a = await marcas(d10.id), m8a = await marcas(d8.id);
+    ok(m10a.filter((x) => x === adm).length === 1 && !m10a.includes(admOtra) && m8a.filter((x) => x === adm).length === 1 && (await marcas(d11.id)).length === 0,
+      `con el aviso real, la marca queda escrita (notifications drive_soporte) para Finanzas de hzl y no para el Admin de alw (${m10a.length} y ${m8a.length} avisos)`);
     muchos.length = 0;
     await DD.avisarSoporteAtascado();
-    ok(de(d10.id).length === 0, 'con su aviso ya dado, el barrido no la vuelve a avisar');
-    // Las de esta corrida quedan con su aviso (la siguiente corrida sobre la misma base no las arrastra).
-    await q(`insert into notifications (user_id, tpl, title, body, ref_kind, ref_id) values ($1::uuid, 'din_alerta', 'x', 'x', 'drive_soporte', $2)`, [adm, d8.id]);
-    await q(`update staff_members set status = 'removed' where user_id = $1::uuid`, [adm]);
+    await DDn.avisarSoporteAtascado();
+    ok(de(d10.id).length === 0 && de(d8.id).length === 0 && (await marcas(d10.id)).length === m10a.length, 'con su aviso ya dado, el barrido no la vuelve a avisar');
+
+    console.log('11 · La carrera: cancelar desde el panel mientras DoorDash acepta');
+    const ev = async (op, kind) => (await q1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = $2`, [op, kind])).n;
+    const fila = (id) => q1(`select status, cancelled_by, support_at is not null as soporte, support_reason as motivo from drive_deliveries where id = $1::bigint`, [id]);
+    const cancelar = (op) => DDr.cancelarEntregaDrive({ opId: op, por: 'business', actorId: adm, cancelaPedido: false, motivo: 'Carrera' });
+    // a) Pidiendo (cotizando): el panel la cancela aquí; al volver la cotización, NO se acepta en DoorDash.
+    const B12 = await negocio('ka'); await regla(B12.id, adm);
+    const P12 = await pedido(B12, u);
+    let k12;
+    carrera = { cotizando: async () => { k12 = await cancelar(P12.op); } };
+    const m12 = await DDr.mandarDrive(P12.op, 'a_mano');
+    const d12 = (await vivas(P12.op))[0], f12 = await fila(d12.id);
+    ok(k12?.ok && !m12.ok && m12.motivo === 'cancelada' && !m12.panel && f12.status === 'cancelled' && f12.cancelled_by === 'business' && SIM.entregasDd.get(d12.ext)?.estado === 'quote' && !nadie(P12.num),
+      `cancelada mientras se cotizaba: DoorDash NO la acepta (queda en «quote» allá), cancelada aquí y sin aviso «nadie» (${JSON.stringify(f12)}, ${SIM.entregasDd.get(d12.ext)?.estado})`);
+    // b) Con el «aceptar» en vuelo (cotización de menos de ACEPTANDO_S): la cancelación aquí no se hace; DoorDash la toma y aquí queda viva y anotada.
+    const B13 = await negocio('kb'); await regla(B13.id, adm);
+    const P13 = await pedido(B13, u);
+    let k13;
+    carrera = { antes: async () => { k13 = await cancelar(P13.op); } };
+    const m13 = await DDr.mandarDrive(P13.op, 'a_mano');
+    const d13 = (await vivas(P13.op))[0];
+    ok(k13 && !k13.ok && !k13.soporte && /aceptando/.test(k13.msg.es) && m13.ok && d13.status === 'created' && SIM.entregasDd.get(d13.ext)?.estado === 'created'
+      && (await q1(`select count(*)::int as n from drive_ledger where delivery_id = $1::bigint`, [d13.id])).n === 2,
+      `con el «aceptar» en vuelo, el panel no la cancela aquí («${k13?.msg?.es}»): DoorDash la tiene y aquí está viva y anotada (created, el libro)`);
+    // c) El «aceptar» tardó más que ACEPTANDO_S (la cotización ya es vieja): el panel la cancela primero en DoorDash (404: aún no la tenía) y aquí; DoorDash
+    //    la acepta después → HUÉRFANA: se cancela allá, con rastro en el pedido, sin «nadie» ni soporte.
+    const viejo = (ext) => q(`update drive_deliveries set quoted_at = now() - interval '5 minutes' where external_delivery_id = $1`, [ext]);
+    const B14 = await negocio('kc'); await regla(B14.id, adm);
+    const P14 = await pedido(B14, u);
+    let k14;
+    carrera = { antes: async (ext) => { await viejo(ext); k14 = await cancelar(P14.op); } };
+    const m14 = await DDr.mandarDrive(P14.op, 'a_mano');
+    const d14 = (await vivas(P14.op))[0], f14 = await fila(d14.id);
+    ok(k14?.ok && !m14.ok && m14.motivo === 'cancelada' && !m14.panel && f14.status === 'cancelled' && f14.cancelled_by === 'business' && !f14.soporte && SIM.entregasDd.get(d14.ext)?.estado === 'cancelled'
+      && await ev(P14.op, 'drive_huerfana_cancelada') === 1 && !nadie(P14.num),
+      `DoorDash la aceptó después de cancelarla aquí: se canceló también allá, con rastro (drive_huerfana_cancelada) y sin aviso «nadie» (${JSON.stringify(f14)})`);
+    // d) Lo mismo, pero DoorDash asigna el Dasher al momento y no deja cancelar (409): rastro, marca «huerfana:», aviso al equipo de SU ciudad AL MOMENTO;
+    //    el barrido la vuelve a intentar cancelar.
+    const B15 = await negocio('kd'); await regla(B15.id, adm);
+    const P15 = await pedido(B15, u);
+    muchos.length = 0;
+    carrera = { antes: async (ext) => { await viejo(ext); await cancelar(P15.op); }, despues: async (ext) => { SIM.avanzarDd(ext, 'enroute_to_pickup'); } };
+    const m15 = await DDr.mandarDrive(P15.op, 'a_mano');
+    const d15 = (await vivas(P15.op))[0], f15 = await fila(d15.id);
+    ok(!m15.ok && m15.motivo === 'cancelada' && f15.status === 'cancelled' && f15.soporte && /^huerfana:drive_estado:cancel_not_allowed/.test(f15.motivo ?? '') && SIM.entregasDd.get(d15.ext)?.estado === 'enroute_to_pickup'
+      && await ev(P15.op, 'drive_huerfana') === 1 && !nadie(P15.num),
+      `DoorDash no deja cancelarla (409): sigue terminada aquí, con rastro (drive_huerfana) y la marca «huerfana:» en soporte (${JSON.stringify(f15)})`);
+    ok(de(d15.id).length === 1 && de(d15.id)[0].ids.includes(adm) && !de(d15.id)[0].ids.includes(admOtra) && /cancel/i.test(de(d15.id)[0].v.es.que),
+      'aviso al equipo de dinero de hzl al momento (sin esperar SOPORTE_HORAS), no al de alw');
+    const cancelaciones = (ext) => SIM.registro.filter((r) => r.prov === 'doordash' && r.metodo === 'PUT' && r.ruta === `/drive/v2/deliveries/${ext}/cancel`).length;
+    const c15 = cancelaciones(d15.ext);
+    await q(`update drive_deliveries set synced_at = now() - interval '6 minutes' where id = $1::bigint`, [d15.id]);
+    await DDr.reintentarHuerfanas();
+    ok(cancelaciones(d15.ext) === c15 + 1 && /^huerfana:/.test((await fila(d15.id)).motivo ?? ''), 'el barrido la vuelve a cancelar allá; DoorDash sigue sin dejar: sigue marcada');
+    // e) DoorDash no contestó al cancelar (500): huérfana; el barrido la cancela allá después y la marca pasa a «huerfana_cancelada» (deja de avisar).
+    const B16 = await negocio('ke'); await regla(B16.id, adm);
+    const P16 = await pedido(B16, u);
+    carrera = { antes: async (ext) => { await viejo(ext); await cancelar(P16.op); }, despues: async () => { SIM.fallarDd(1, 500); } };
+    await DDr.mandarDrive(P16.op, 'a_mano');
+    const d16 = (await vivas(P16.op))[0];
+    const f16a = await fila(d16.id);
+    await q(`update drive_deliveries set synced_at = now() - interval '6 minutes' where id = $1::bigint`, [d16.id]);
+    await DDr.reintentarHuerfanas();
+    const f16 = await fila(d16.id);
+    ok(/^huerfana:drive_estado:/.test(f16a.motivo ?? '') && f16.motivo === 'huerfana_cancelada' && f16.status === 'cancelled' && SIM.entregasDd.get(d16.ext)?.estado === 'cancelled'
+      && await ev(P16.op, 'drive_huerfana') === 1 && await ev(P16.op, 'drive_huerfana_cancelada') === 1,
+      `sin respuesta al cancelar: huérfana (${f16a.motivo}); el barrido la canceló allá después y la marca pasó a huerfana_cancelada`);
+    // Las de esta corrida quedan con su aviso real (la siguiente corrida no las arrastra).
+    await DDn.avisarSoporteAtascado();
+    await q(`update staff_members set status = 'removed' where user_id = any($1::uuid[])`, [[adm, admOtra]]);
 
     console.log(`   · ${checks} comprobaciones en ${Math.round((Date.now() - t0) / 1000)} s`);
   } finally {
