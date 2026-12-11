@@ -299,12 +299,12 @@ export async function creditoDoorDash(x: { entrega: string; centavos: number; re
       if (!k) throw Object.assign(new Error("drive: sin cierre"), { hint: "drive_sin_cierre" });
       op = k.op;
       const nuevo = (await c.query(`insert into drive_ledger (delivery_id, city_id, kind, amount_cents, idem_key, source, created_by, note) select d.id, d.city_id, 'credit', $2, $3, 'report', $4::uuid, $5 from drive_deliveries d where d.id = $1::bigint returning id`,
-        [x.entrega, n, `drive-credit-${x.ref}`, x.actorId, `DoorDash ${x.ref}`])).rowCount;
+        [x.entrega, n, `drive-dd-credit-${x.ref}`, x.actorId, `DoorDash ${x.ref}`])).rowCount;
       // El mismo crédito otra vez (su llave ya estaba): ya se hizo; no se devuelve ni se dice que se devolvió.
       if (nuevo && k.closing === "delivered" && k.ayuda > 0) {
         alNegocio = devolverAlNegocio(n, k.costo, k.cliente, k.tomado, k.devuelto);
         if (alNegocio > 0) await c.query(`insert into drive_recoveries (delivery_id, city_id, business_id, operation_id, kind, amount_cents, idem_key, reason, created_by) select d.id, d.city_id, d.business_id, d.operation_id, 'return', $2, $3, $4, $5::uuid from drive_deliveries d where d.id = $1::bigint`,
-          [x.entrega, alNegocio, `drive-ret-${x.ref}`, `Crédito de DoorDash ${x.ref}`, x.actorId]);
+          [x.entrega, alNegocio, `drive-dd-ret-${x.ref}`, `Crédito de DoorDash ${x.ref}`, x.actorId]);
       }
     });
   } catch (e) {

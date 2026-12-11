@@ -43,6 +43,7 @@ export const parteDelNegocio = (devuelto: number, total: number, fee: number) =>
                         DoorDash [verificar]; con Dasher, la entrega).
    · cancela_tolatino   To'Latino canceló (fraude, error nuestro): devolución completa; lo que DoorDash cobró lo pone To'Latino.
    · cancela_doordash   DoorDash canceló (sin Dasher): no cobra nada; si se reintenta, el pedido sigue; si no y el pedido se cancela, devolución completa.
+                        Si aun así DoorDash se quedó algo, lo pone To'Latino y lo reclama (con o sin pedido cancelado).
    Entradas (del pedido, del cobro y de lo que DoorDash dijo): total, fee, tr (lo que queda de la transferencia), costo, propina, tarifa, cobroDoorDash (lo
    que DoorDash se quedó de una entrega cancelada, costo + propina incluida), devuelto (lo ya devuelto al cliente), vuelta (si hubo vuelta), cancelaPedido. */
 export type Cierre = "entregado" | "culpa_cliente" | "perdido" | "cancela_negocio" | "cancela_tolatino" | "cancela_doordash";
@@ -75,7 +76,9 @@ export function planCierre(cierre: Cierre, d: DatosCierre): PlanCierre {
     // Cancelada: DoorDash devuelve lo que no se quedó.
     const queda = Math.max(0, Math.min(R, d.cobroDoorDash)), credito = R - queda;
     if (credito) plan.libro.push({ kind: "credit", centavos: credito });
-    if (cierre === "cancela_doordash" && !d.cancelaPedido) return plan;
+    // DoorDash canceló y el pedido sigue (otro intento): lo que DoorDash se haya quedado no es del negocio ni del cliente; lo pone To'Latino y lo reclama a
+    // DoorDash (M5: nunca queda sin dueño).
+    if (cierre === "cancela_doordash" && !d.cancelaPedido) { if (queda) { plan.absorbe = queda; plan.libro.push({ kind: "absorbed", centavos: queda }); } return plan; }
     plan.cliente = completa;
     // La devolución completa (antes de cualquier reverso) le quita al negocio su parte en proporción: lo que queda de su transferencia es lo de antes menos esa parte.
     const restante = d.restante - parteDelNegocio(completa, d.total, d.fee);

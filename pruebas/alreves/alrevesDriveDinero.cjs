@@ -22,7 +22,7 @@ const casos = [
   [U, 'doble reverso: sin el índice único de un reverso por pedido', M3, "create unique index if not exists drive_recoveries_un_reverso on drive_recoveries (operation_id) where kind = 'reverse';", "create index if not exists drive_recoveries_un_reverso on drive_recoveries (operation_id) where kind = 'reverse';", true],
   [U, 'doble reverso: el recobro ya no espera al cierre (reverso al aceptar y otro al reintentar)', M3, "  if not exists (select 1 from drive_closures k where k.delivery_id = d.id) then\n    raise exception 'drive: el recobro va con el cierre de la entrega'", "  if false then\n    raise exception 'drive: el recobro va con el cierre de la entrega'", true],
   [U, 'se recobra más de lo que DoorDash cobró', M3, ' + new.amount_cents > drive_cobrado_entrega(d.id) then', ' + new.amount_cents > drive_cobrado_entrega(d.id) + 100000 then', true],
-  [U, 'el recobro por application_fee', D, 'const meta = { tl_drive: r.idem, operation_id: opId };', 'const meta = { tl_drive: r.idem, operation_id: opId, application_fee: String(r.n) };', true],
+  [U, 'el recobro por application_fee', D, 'const meta = { tl_drive: r.idem, operation_id: opId },', 'const meta = { tl_drive: r.idem, operation_id: opId, application_fee: String(r.n) },', true],
   [U, 'otro archivo recobra al negocio', C, 'export async function cobrarOperacion(opId: string)', 'export const recobrarDrive = (pi: string, n: number) => pasarela.revertirCobro(pi, n, "x");\nexport async function cobrarOperacion(opId: string)', true],
   [U, 'keep_transfer sin reverso previo', M3, "  if new.keep_transfer and not exists (select 1 from payments p join drive_recoveries r on r.operation_id = p.operation_id and r.kind = 'reverse' where p.id = new.payment_id) then", '  if false then', true],
   // Dos créditos de DoorDash no devuelven N dos veces (B1).
@@ -31,7 +31,7 @@ const casos = [
   [U, 'el crédito se calcula con lo vivo en vez de lo ya devuelto', D, 'devolverAlNegocio(n, k.costo, k.cliente, k.tomado, k.devuelto)', 'devolverAlNegocio(n, k.costo, k.cliente, k.tomado - k.devuelto, 0)', true],
   // M1: pasadas las horas de la llave, no se repite a ciegas.
   [U, 'M1: la llave del reverso no vence (se repite con ella para siempre)', D, '    if (r.horas >= H && (r.kind === "reverse" ? r.pi : r.acct)) {', '    if (false && r.horas >= H) {', true],
-  [U, 'M1: pasada la llave se manda con otra sin preguntar a Stripe', D, '      if (b.hallado) { await db()', '      if (false) { await db()', true],
+  [U, 'M1: pasada la llave se manda con otra sin preguntar a Stripe', D, '      if (b.hallado) { await hecho(', '      if (false) { await hecho(', true],
   [U, 'M1: la consulta no contesta y se manda igual', D, '      if (!b.ok) { pendientes++; continue; }', '      if (!b.ok) { b; }', true],
   [U, 'M1: las horas de la llave pasan de las 24 h de Stripe', D, 'export const HORAS_LLAVE_DRIVE = 20;', 'export const HORAS_LLAVE_DRIVE = 30;', true],
   // M2: dos corridas a la vez.
@@ -39,6 +39,12 @@ const casos = [
   [U, 'M2: la nota de Ayuda revienta con 23505 después de devolver', D, "[x.entrega, n, `drive-ayuda-${x.idem}`, x.actorId, m]).catch(yaHecho);", "[x.entrega, n, `drive-ayuda-${x.idem}`, x.actorId, m]);", true],
   [U, 'M2: «ya hecho» se traga cualquier error', D, 'const yaHecho = (e: unknown) => { if ((e as { code?: string })?.code !== "23505") throw e; };', 'const yaHecho = (e: unknown) => { void e; };', true],
   [U, 'M2: el mismo crédito otra vez dice que devolvió', D, '      if (nuevo && k.closing ===', '      if (k.closing ===', true],
+  // M5: lo menor del recobro.
+  [U, 'M5: los resultados del recobro sin ciudad', M3, "  new.city_id := r.city_id; new.created_at := now();", "  new.created_at := now();", true],
+  [U, 'M5: el barrido sin su índice', M3, "create index if not exists drive_recoveries_por_mandar on drive_recoveries (created_at) where kind in ('reverse', 'return');", "", true],
+  [U, 'M5: un pedido entregado se cierra como perdido', M3, "(d.picked_up_at is null or d.status not in ('cancelled', 'returned'))", "d.picked_up_at is null", true],
+  [U, 'M5: el crédito de DoorDash con la llave del cierre (choca con drive-credit-<entrega>)', D, "`drive-dd-credit-${x.ref}`", "`drive-credit-${x.ref}`", true],
+  [U, 'M5: lo que DoorDash se quedó con el pedido vivo queda sin dueño', K, '{ if (queda) { plan.absorbe = queda; plan.libro.push({ kind: "absorbed", centavos: queda }); } return plan; }', '{ return plan; }', true],
   // Propina con comisión.
   [T, 'la propina paga comisión (subtotal + propina)', P, 'total, subtotal: sub - desc, pm, userId', 'total, subtotal: sub - desc + propina, pm, userId', true],
   [T, 'el recobro sin la propina entera', K, 'export const recobroDe = (costo: number, propina: number) => costo + propina;', 'export const recobroDe = (costo: number, propina: number) => costo + Math.floor(propina * 0.9);', true],

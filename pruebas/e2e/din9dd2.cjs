@@ -221,6 +221,10 @@ async function main() {
     // 0 · Entregado.
     await caso(0, 'entregado', async (P0, B) => {
       const d = await entrega(P0.op); await aceptar(d, C); await mover(d, 'confirmed', 'enroute_to_pickup', 'picked_up', 'enroute_to_dropoff', 'delivered');
+      for (const mal of ['perdido', 'culpa_cliente']) {
+        const z = await DR.cerrarDrive({ entrega: d, cierre: mal, actorId: null, motivo: 'Mal cierre' });
+        ok(!z.ok && /no cuadra/.test(z.msg.es), `una entrega ENTREGADA no se cierra como ${mal} (M5: la base pide cancelada o devuelta)`);
+      }
       const x = await DR.cerrarDrive({ entrega: d, cierre: 'entregado', actorId: null, motivo: 'DoorDash la entregó' });
       const y = await DR.cerrarDrive({ entrega: d, cierre: 'entregado', actorId: null, motivo: 'DoorDash la entregó' });
       ok(x.ok && y.ok && y.plan === null, 'cerrar dos veces: la segunda lee el cierre y no hace nada otra vez');
@@ -395,6 +399,22 @@ async function main() {
       const k2 = await DR.creditoDoorDash({ entrega: d, centavos: 300, ref: `DD14-${RUN}`, actorId: adm });
       ok(k1.ok && k2.ok && k1.alNegocio === 300 && k2.alNegocio === 0, `el mismo crédito otra vez no devuelve ni dice que devolvió (${k1.alNegocio}, ${k2.alNegocio})`);
     }, ({ fee, tr }) => ({ negocio: tr - 1275 + 300, doordash: 1275 - 300, tolatino: fee - 500 + 300 - 300, cliente: 500, recobro: 'reverse:1275:done return:300:done' }));
+    // 15 · M5: el crédito de DoorDash con su referencia igual al id de la entrega no choca con el crédito del cierre (drive-credit-<entrega>).
+    await caso(15, 'crédito con la referencia del id de la entrega', async (P0) => {
+      const d = await entrega(P0.op); await aceptar(d, C); await mover(d, 'cancelled');
+      ok((await DR.cerrarDrive({ entrega: d, cierre: 'cancela_negocio', cobroDoorDash: 0, cancelaPedido: true, actorId: null, motivo: 'El negocio canceló' })).ok, 'cierre hecho (crédito del cierre)');
+      const k = await DR.creditoDoorDash({ entrega: d, centavos: 100, ref: String(d).padStart(3, '0'), actorId: adm });
+      ok(k.ok && (await q1(`select count(*)::int as n from drive_ledger where delivery_id = $1::bigint and kind = 'credit'`, [d])).n === 2, 'el crédito de DoorDash con la referencia igual al id de la entrega entra aparte (no se pierde contra el del cierre)');
+    }, ({ T }) => ({ negocio: 0, doordash: -100, tolatino: 100, cliente: T, libro: `fee:-${C} tip:-300 credit:1275 credit:100`, recobro: '' }));
+    // 16 · M5: DoorDash cancela con el pedido vivo y aun así se queda $3: lo pone To'Latino (nunca sin dueño); el reintento se entrega.
+    await caso(16, 'DoorDash cancela, se queda algo y se reintenta', async (P0) => {
+      const d1 = await entrega(P0.op); await aceptar(d1, C); await mover(d1, 'cancelled');
+      const x = await DR.cerrarDrive({ entrega: d1, cierre: 'cancela_doordash', cobroDoorDash: 300, cancelaPedido: false, actorId: null, motivo: 'DoorDash canceló' });
+      ok(x.ok && x.plan.absorbe === 300 && x.plan.cliente === 0 && x.plan.reverso === 0 && x.plan.deuda === 0, 'lo que DoorDash se quedó lo pone To\'Latino (absorbed), sin tocar al cliente ni al negocio');
+      const d2 = await entrega(P0.op); await aceptar(d2, C); await mover(d2, 'confirmed', 'picked_up', 'delivered');
+      ok((await DR.cerrarDrive({ entrega: d2, cierre: 'entregado', actorId: null, motivo: 'Entregado al segundo intento' })).ok, 'el reintento se cierra entregado');
+      ok((await q1(`select count(*)::int as n, bool_and(x.city_id = $2) as c from drive_recovery_results x join drive_recoveries r on r.id = x.recovery_id where r.operation_id = $1::bigint`, [P0.op, CIU])).c === true, 'el resultado del recobro lleva la ciudad');
+    }, ({ fee, tr }) => ({ negocio: tr - 1275, doordash: 300 + 1275, tolatino: fee - 300, cliente: 0, libro: `fee:-${C} tip:-300 credit:975 absorbed:300 fee:-${C} tip:-300`, recobro: 'reverse:1275:done' }));
 
     console.log('\n  La tabla (centavos; T = lo que pagó el cliente, fee = comisión + cargo de servicio):');
     for (const t of tabla) console.log(`  ${t.n} · ${t.nombre.padEnd(40)} T ${t.T} fee ${t.fee} · cliente ${t.cliente} · negocio ${t.negocio} · DoorDash ${t.doordash} · To'Latino ${t.tolatino}${t.deuda ? ` (deuda ${t.deuda})` : ''}`);

@@ -137,7 +137,7 @@ begin
   if not drive_estado_final(d.status) then raise exception 'drive: la entrega sigue en camino (%)', d.status using errcode = '23514', hint = 'drive_cierre'; end if;
   if (new.closing = 'delivered' and d.status <> 'delivered')
      or (new.closing in ('business_cancel', 'tolatino_cancel', 'doordash_cancel') and d.status <> 'cancelled')
-     or (new.closing in ('customer_fault', 'lost') and d.picked_up_at is null) then
+     or (new.closing in ('customer_fault', 'lost') and (d.picked_up_at is null or d.status not in ('cancelled', 'returned'))) then
     raise exception 'drive: el cierre % no cuadra con la entrega (%)', new.closing, d.status using errcode = '23514', hint = 'drive_cierre';
   end if;
   if new.doordash_kept_cents > d.fee_cents + d.tax_cents + d.tip_cents or (new.doordash_kept_cents > 0 and new.closing not like '%_cancel') then
@@ -176,6 +176,8 @@ create table if not exists drive_recoveries (
 create unique index if not exists drive_recoveries_un_reverso on drive_recoveries (operation_id) where kind = 'reverse';
 create index if not exists drive_recoveries_negocio on drive_recoveries (business_id, created_at desc);
 create index if not exists drive_recoveries_pedido on drive_recoveries (operation_id);
+-- El barrido de lo que falta mandar a Stripe (lib/drive-dinero.ts › reintentarRecobrosDrive): solo reversos y devoluciones, por antigüedad.
+create index if not exists drive_recoveries_por_mandar on drive_recoveries (created_at) where kind in ('reverse', 'return');
 
 create or replace function drive_recoveries_antes() returns trigger language plpgsql as $$
 declare d drive_deliveries; s operation_drive_splits; tomado integer; devuelto integer; deuda integer;
@@ -224,6 +226,7 @@ create trigger drive_recoveries_sin_truncate before truncate on drive_recoveries
 create table if not exists drive_recovery_results (
   id           bigint generated always as identity primary key,
   recovery_id  bigint not null references drive_recoveries (id),
+  city_id      text not null references cities (id),             -- la del recobro (la pone la base)
   outcome      text not null check (outcome in ('done', 'failed')),
   stripe_id    text check (char_length(stripe_id) between 3 and 200),
   code         text check (char_length(code) <= 60),
@@ -232,6 +235,7 @@ create table if not exists drive_recovery_results (
 );
 create unique index if not exists drive_recovery_results_un_hecho on drive_recovery_results (recovery_id) where outcome = 'done';
 create index if not exists drive_recovery_results_de on drive_recovery_results (recovery_id, id desc);
+create index if not exists drive_recovery_results_ciudad on drive_recovery_results (city_id, created_at desc);
 
 create or replace function drive_recovery_results_antes() returns trigger language plpgsql as $$
 declare r drive_recoveries;
@@ -240,7 +244,7 @@ begin
   select * into r from drive_recoveries where id = new.recovery_id;
   if r.kind not in ('reverse', 'return') then raise exception 'drive: la deuda no pasa por Stripe' using errcode = '23514', hint = 'drive_recobro'; end if;
   if exists (select 1 from drive_recovery_results x where x.recovery_id = r.id and x.outcome = 'done') then return null; end if;
-  new.created_at := now();
+  new.city_id := r.city_id; new.created_at := now();
   return new;
 end $$;
 drop trigger if exists drive_recovery_results_antes on drive_recovery_results;
