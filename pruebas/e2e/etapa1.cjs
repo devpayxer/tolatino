@@ -1,17 +1,17 @@
 // 11 dic (9dd-5; decisión BN; plan doordash-drive.md §7) · La SEGUNDA ETAPA del reparto, APAGADA (platform_config «reparto_etapa» = 1, migración 0410): el repartidor
 // independiente de To'Latino, Envíos y Mandao (con la llamada oculta, el chat del cliente y «Cobrar ahora») no se ven, no se encienden y no hacen nada; el repartidor FIJO
 // del negocio entrega como siempre. De punta a punta contra el servidor servido y SU base (Chromium; 390 × 844 y 1280):
-//   0. Preparar en la etapa 2 (la de las pruebas): los seis interruptores ENCENDIDOS en su fila (peor caso: encendidos y aun así cerrados), los números de las acciones de
+//   0. Preparar en la etapa 2 (la de las pruebas): los siete interruptores ENCENDIDOS en su fila (peor caso: encendidos y aun así cerrados), los números de las acciones de
 //      servidor que se van a llamar directo (como las llamaría quien no usa la pantalla) y el contraste: con la etapa 2 sí se ve Mandao, Envíos, el alta y «Sistema › Flags».
-//   1. Etapa 1 («como producción»): la base cuenta apagados los seis aunque su fila diga que no (flag_en_ciudad y flag_para); uno que no es de la segunda etapa sigue igual.
+//   1. Etapa 1 («como producción»): la base cuenta apagados los siete aunque su fila diga que no (flag_en_ciudad y flag_para); uno que no es de la segunda etapa sigue igual.
 //   2. Las entradas no aparecen: /mandao dice «llega pronto» y no abre el asistente; el link /envio/… no abre; el panel no tiene Envíos; Mi cuenta no ofrece «Reparte con
-//      To'Latino» y la app del Repartidor no ofrece el alta; el Super Admin ve los seis como «Segunda etapa», sin interruptor.
+//      To'Latino» y la app del Repartidor no ofrece el alta; el Super Admin ve los siete como «Segunda etapa», sin interruptor.
 //   3. Las acciones rechazan aunque se llamen directo: las rutas de subida y de llamada (403) y las acciones de servidor de Mandao, «Cobrar ahora» y el alta; y el Super Admin
 //      con la pantalla vieja (abierta con la etapa 2) no puede encender un interruptor de la segunda etapa.
 //   4. La base no deja encenderlos a mano; apagar siempre se puede.
 //   5. El FIJO entrega normal con la etapa 1: el dueño invita a Juan, Juan entra al equipo, Marisol pide a domicilio en efectivo, el negocio acepta y asigna, Juan recoge,
 //      llega, cobra y entrega; el cliente ve «Juan llegó con tu pedido».
-// Al terminar, pase lo que pase, la etapa y los seis interruptores vuelven a como estaban. Uso: PRUEBAS_URL=… PRUEBAS_SALIDA=… PRUEBAS_DB_CONT=… node pruebas/e2e/etapa1.cjs  (CAPE1=carpeta de capturas)
+// Al terminar, pase lo que pase, la etapa y los siete interruptores vuelven a como estaban. Uso: PRUEBAS_URL=… PRUEBAS_SALIDA=… PRUEBAS_DB_CONT=… node pruebas/e2e/etapa1.cjs  (CAPE1=carpeta de capturas)
 const ENT = require('../lib/entorno.cjs');
 const path = require('path'), fs = require('fs'), { execSync } = require('child_process');
 const { chromium, devices } = require('playwright');
@@ -29,7 +29,7 @@ const espera = async (f, ms = 12000) => { const t = Date.now(); while (Date.now(
 const texto = async (p) => (await p.innerText('body').catch(() => '')).replace(/\s+/g, ' ');
 const contiene = (p, t, ms = 12000) => espera(async () => (t instanceof RegExp ? t.test(await texto(p)) : (await texto(p)).includes(t)), ms);
 const boton = (p, t) => p.locator('button, [role=button]').filter({ hasText: t instanceof RegExp ? t : new RegExp(`^${t}$`) });
-const SEIS = ['reparto.independientes', 'reparto.envios', 'reparto.mandao', 'reparto.llamada_oculta', 'reparto.chat_cliente', 'repartidor.cobrar_ahora'];
+const SEIS = ['reparto.independientes', 'reparto.envios', 'reparto.mandao', 'reparto.llamada_oculta', 'reparto.chat_cliente', 'repartidor.cobrar_ahora', 'repartidor.dinero'];
 const LISTA = SEIS.map((k) => `'${k}'`).join(', ');
 const ADM = '5705550199', MARISOL = "(select id from users where phone='+15705550122')", DUENO = '5705550133', JUAN_TEL = '5705550166', NUEVA = '5705550177', MARI = '5705550122';
 const setEtapa = (e) => sql(`update platform_config set value = '${e}'::jsonb, updated_at = now() where key = 'reparto_etapa'`);
@@ -52,13 +52,11 @@ const rechazo = (r) => r.st === 200 && /"ok":false/.test(r.t) && /segunda etapa|
 (async () => {
   const etapa0 = sql(`select value #>> '{}' from platform_config where key = 'reparto_etapa'`);
   const flags0 = sql(`select key || '|' || enabled::text || '|' || scope || '|' || coalesce(array_to_string(cities, ','), '') from feature_flags where key in (${LISTA}) order by key`).split('\n').filter(Boolean);
-  const dinero0 = sql(`select enabled::text || '|' || scope from feature_flags where key = 'repartidor.dinero'`);
   const restaurarBase = () => {
     try {
-      setEtapa(2);
+      setEtapa(Number(etapa0) >= 2 ? 2 : 1); // solo lo justo para devolver los interruptores como estaban
       for (const l of flags0) { const [k, e, s, c] = l.split('|'); sql(`update feature_flags set enabled = ${e}, scope = '${s}', cities = '{${c}}' where key = '${k}'`); }
-      if (dinero0) { const [e, s] = dinero0.split('|'); sql(`update feature_flags set enabled = ${e}, scope = '${s}' where key = 'repartidor.dinero'`); }
-      setEtapa(etapa0 || 2);
+      setEtapa(Number(etapa0) || 1); // la etapa que encontró, no una fija
     } catch (e) { console.error('no se pudo restaurar la etapa', e.message); }
     try {
       sql(`update delivery_settings set delivery=false, pay_cash_delivery=false where business_id='${BIZ}'`); sql(`update business_hours set ranges='[["11:00","21:00"]]'::jsonb where business_id='${BIZ}' and module=''`);
@@ -68,10 +66,9 @@ const rechazo = (r) => r.st === 200 && /"ok":false/.test(r.t) && /segunda etapa|
   let br = null; const err = [];
   try {
     ok(etapa0 === '2', `la base de pruebas está en la etapa 2 (la semilla 0067): ${etapa0}`);
-    // ── 0. Preparar en la etapa 2: los seis ENCENDIDOS en su fila ──
+    // ── 0. Preparar en la etapa 2: los siete ENCENDIDOS en su fila ──
     sql(`update feature_flags set enabled = true, scope = 'all', cities = '{}' where key in (${LISTA})`);
-    sql(`update feature_flags set enabled = true, scope = 'all', cities = '{}' where key = 'repartidor.dinero'`);
-    ok(sql(`select count(*) from feature_flags where key in (${LISTA}) and enabled`) === '6', 'los seis interruptores de la segunda etapa están ENCENDIDOS en su fila (peor caso)');
+    ok(sql(`select count(*) from feature_flags where key in (${LISTA}) and enabled`) === '7', 'los siete interruptores de la segunda etapa están ENCENDIDOS en su fila (peor caso)');
     ok(SEIS.every((k) => sql(`select flag_en_ciudad('${k}', 'hzl')`) === 't'), 'con la etapa 2, la base los cuenta encendidos (como hasta hoy)');
     br = await chromium.launch();
     const movil = { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'es-US' }, escritorio = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, locale: 'es-US' };
@@ -84,27 +81,29 @@ const rechazo = (r) => r.st === 200 && /"ok":false/.test(r.t) && /segunda etapa|
     const idsM = await ids(nora, ['mAgregarGente']); ok(!!idsM.mAgregarGente, 'se encontró el número de la acción mAgregarGente en lo que cargó /mandao');
     await nora.goto(B + '/cuenta'); ok(await contiene(nora, "Reparte con To'Latino"), "etapa 2: Mi cuenta ofrece «Reparte con To'Latino»");
     await nora.goto(B + '/repartidor'); ok(await contiene(nora, 'Reparte como independiente'), 'etapa 2: la app del Repartidor ofrece el alta del independiente');
-    const idsR = await ids(nora, ['repCobrarAhora', 'repAltaVehiculo']); ok(!!idsR.repCobrarAhora && !!idsR.repAltaVehiculo, 'se encontraron los números de repCobrarAhora y repAltaVehiculo en lo que cargó /repartidor');
+    const idsR = await ids(nora, ['repCobrarAhora', 'repAltaVehiculo', 'repCuentaPagos']); ok(!!idsR.repCobrarAhora && !!idsR.repAltaVehiculo && !!idsR.repCuentaPagos, 'se encontraron los números de repCobrarAhora, repAltaVehiculo y repCuentaPagos en lo que cargó /repartidor');
     const dueno = await nueva(escritorio, 'dueno'); await entrar(dueno, DUENO);
     const r2 = await dueno.goto(B + P + '/envios'); ok(r2 && r2.status() === 200 && await contiene(dueno, 'Envíos'), 'etapa 2: el panel tiene Envíos');
     const adm = await nueva(escritorio, 'adm'); await entrar(adm, ADM);
     await adm.goto(B + '/admin/sistema/flags'); await adm.getByText(/reparto\.mandao/).first().waitFor();
     ok(!(await contiene(adm, 'SEGUNDA ETAPA', 800)), 'etapa 2: el Super Admin no marca ninguno como «Segunda etapa»');
 
-    // ── 1. La etapa 1 («como producción»): los seis, encendidos en su fila, cuentan APAGADOS ──
+    // ── 1. La etapa 1 («como producción»): los siete, encendidos en su fila, cuentan APAGADOS ──
     setEtapa(1);
     ok(sql(`select reparto_etapa_actual()`) === '1', 'la etapa vigente es 1');
     const UIND = sql(`select id from users where phone = '+1${NUEVA}'`);
-    ok(SEIS.every((k) => sql(`select flag_en_ciudad('${k}', 'hzl')`) === 'f'), 'etapa 1: flag_en_ciudad dice apagado en los seis, aunque su fila diga encendido');
-    ok(SEIS.every((k) => sql(`select flag_para('${k}', '${UIND}')`) === 'f'), 'etapa 1: flag_para (por persona) dice apagado en los seis');
-    ok(sql(`select count(*) from feature_flags where key in (${LISTA}) and enabled`) === '6', 'las filas siguen encendidas: lo que cierra es la etapa, no el borrado');
-    ok(sql(`select flag_en_ciudad('repartidor.dinero', 'hzl')`) === 't', 'un interruptor que no es de la segunda etapa (repartidor.dinero) sigue igual');
+    ok(SEIS.every((k) => sql(`select flag_en_ciudad('${k}', 'hzl')`) === 'f'), 'etapa 1: flag_en_ciudad dice apagado en los siete, aunque su fila diga encendido');
+    ok(SEIS.every((k) => sql(`select flag_para('${k}', '${UIND}')`) === 'f'), 'etapa 1: flag_para (por persona) dice apagado en los siete');
+    ok(sql(`select count(*) from feature_flags where key in (${LISTA}) and enabled`) === '7', 'las filas siguen encendidas: lo que cierra es la etapa, no el borrado');
+    ok(sql(`select flag_en_ciudad('app.errores', 'hzl')`) === 't', 'un interruptor que no es de la segunda etapa (app.errores) sigue igual');
+    ok(sql(`select repartidor_dinero_on('${UIND}')`) === 'f', 'etapa 1: repartidor_dinero_on (el dinero del independiente, repartidor.dinero) dice apagado aunque su fila esté encendida');
 
     // ── 2. Las entradas no aparecen ──
     console.log('2 · Las entradas');
     await nora.goto(B + '/mandao'); ok(await contiene(nora, 'Mandao llega pronto'), 'etapa 1: /mandao dice «Mandao llega pronto»');
     ok(!(await contiene(nora, 'Mandar algo', 600)) && !(await contiene(nora, 'TU GENTE', 300)), 'etapa 1: no hay asistente ni «Tu gente»');
     await shot(nora, 'mandao-pronto', 390);
+    { const dsk = await nueva(escritorio, 'nora-esc'); await entrar(dsk, NUEVA); await dsk.goto(B + '/mandao'); ok(await contiene(dsk, 'Mandao llega pronto'), 'etapa 1: /mandao en computadora también dice «Mandao llega pronto»'); await shot(dsk, 'mandao-pronto', 1280); }
     const n390 = sql(`select count(*) from mandao_contacts where user_id = '${UIND}'`);
     await nora.goto(B + '/envio/AAAAAAAAAAAAAAAAAAAAAA'); ok(await contiene(nora, 'Este link ya no abre'), 'etapa 1: el link /envio/… no abre («Este link ya no abre»)');
     await nora.goto(B + '/cuenta'); await esp(1200); ok(!(await contiene(nora, "Reparte con To'Latino", 600)), "etapa 1: Mi cuenta no ofrece «Reparte con To'Latino»");
@@ -115,7 +114,7 @@ const rechazo = (r) => r.st === 200 && /"ok":false/.test(r.t) && /segunda etapa|
     await shot(dueno, 'panel-sin-envios', 1280);
     await adm.goto(B + '/admin/sistema/flags'); await adm.getByText(/reparto\.mandao/).first().waitFor();
     const etiquetas = await adm.getByText('SEGUNDA ETAPA', { exact: true }).count();
-    ok(etiquetas === 6, `etapa 1: el Super Admin marca los seis como «Segunda etapa» (${etiquetas})`);
+    ok(etiquetas === 7, `etapa 1: el Super Admin marca los siete como «Segunda etapa» (${etiquetas})`);
     ok(await contiene(adm, 'no se enciende mientras el reparto esté en la etapa 1'), 'dice la razón: no se enciende mientras el reparto esté en la etapa 1');
     await adm.getByText(/reparto\.mandao/).first().click({ trial: false }).catch(() => {}); await esp(500);
     ok(!(await contiene(adm, 'PORCENTAJE DE PERSONAS', 400)) && !(await vis(boton(adm, 'Guardar'))), 'y no abre el editor ni tiene palanca para encenderlo');
@@ -134,6 +133,13 @@ const rechazo = (r) => r.st === 200 && /"ok":false/.test(r.t) && /segunda etapa|
     ok(sql(`select count(*) from driver_payouts p where p.user_id = '${UIND}'`) === '0', 'y no se creó ningún pago');
     r = await llamar(nora, idsR.repAltaVehiculo, [{ nombre: 'Nora', tipo: 'moto', marca: 'Honda', modelo: 'Civic', anio: '2020', color: 'Gris', placa: 'ABC123', bolsa: false }]); ok(rechazo(r) && /segunda etapa|second stage/i.test(r.t), 'acción de servidor repAltaVehiculo (alta del independiente): rechaza con la etapa 1');
     ok(sql(`select count(*) from driver_profiles where user_id = '${UIND}'`) === '0', 'y no se creó ningún perfil');
+    sql(`delete from driver_stripe_accounts where user_id = '${UIND}'`);
+    r = await llamar(nora, idsR.repCuentaPagos, []); ok(rechazo(r) && /segunda etapa|second stage/i.test(r.t), 'acción de servidor repCuentaPagos (cuentas Stripe Connect del independiente): rechaza con la etapa 1, aunque repartidor.dinero esté encendido en su fila');
+    ok(sql(`select count(*) from driver_stripe_accounts where user_id = '${UIND}'`) === '0', 'y no se creó ninguna cuenta de pagos');
+    // El ajuste al libro del independiente (Super Admin): sin la segunda etapa, no entra al libro.
+    const UDRV = sql(`select user_id from driver_profiles order by created_at, user_id limit 1`) || UIND; await adm.goto(B + '/admin/repartidores/' + UDRV); const idsA = await ids(adm, ['repAjuste']);
+    if (idsA.repAjuste) { const L0 = sql(`select count(*) from driver_ledger`); r = await llamar(adm, idsA.repAjuste, [UDRV, '5.00', 'Prueba etapa 1', 'etapa1-aj']); ok(rechazo(r) && /segunda etapa|second stage/i.test(r.t) && sql(`select count(*) from driver_ledger`) === L0, 'acción de servidor repAjuste (libro del independiente): rechaza con la etapa 1 y no escribe en el libro'); }
+    else console.log('  · repAjuste: la pantalla del 360° de un repartidor no cargó su número; solo lo cubren el guardián y su al revés');
     // La pantalla del Super Admin que se abrió con la etapa 2: confirmar el cambio con la etapa 1 ya no enciende nada (el servidor lo dice; no es la base la que contesta).
     setEtapa(2); sql(`update feature_flags set enabled = false where key = 'reparto.mandao'`);
     await adm.goto(B + '/admin/sistema/flags'); await clic(adm.getByText(/reparto\.mandao/).first()); await clic(adm.getByText('Encendido', { exact: true })); await clic(boton(adm, 'Guardar'));
@@ -147,11 +153,18 @@ const rechazo = (r) => r.st === 200 && /"ok":false/.test(r.t) && /segunda etapa|
     // ── 4. La base no los deja encender a mano; apagar siempre se puede ──
     console.log('4 · La base');
     sql(`update feature_flags set enabled = false where key in (${LISTA})`);
-    ok(sql(`select count(*) from feature_flags where key in (${LISTA}) and not enabled`) === '6', 'apagarlos con la etapa 1 siempre se puede');
+    ok(sql(`select count(*) from feature_flags where key in (${LISTA}) and not enabled`) === '7', 'apagarlos con la etapa 1 siempre se puede');
     for (const k of SEIS) { const e = sqlFalla(`update feature_flags set enabled = true where key = '${k}'`); ok(!!e && /segunda etapa|segunda_etapa/.test(e), `${k}: la base no lo deja encender (${(e ?? '').split('\n')[0].slice(0, 80)})`); }
     ok(sqlFalla(`insert into feature_flags (key, enabled) values ('reparto.zz_prueba_etapa1', true)`) === null && true, 'una clave que no es de la segunda etapa sí se puede crear encendida');
     sql(`delete from feature_flags where key = 'reparto.zz_prueba_etapa1'`);
     ok(sql(`select count(*) from platform_config where key = 'reparto_etapa' and value = '1'::jsonb`) === '1', 'la etapa sigue en 1');
+    // La clave de la etapa no la toca la app: con el rol de la app (tolatino_app) ni se cambia, ni se borra, ni se vuelve a crear; el dueño (migraciones) sí puede.
+    for (const [que, q] of [['cambiarla', `update platform_config set value = '2'::jsonb where key = 'reparto_etapa'`], ['borrarla', `delete from platform_config where key = 'reparto_etapa'`]]) {
+      const e = sqlFalla(`set role tolatino_app; ${q}`);
+      ok(!!e && /reparto_etapa/.test(e), `el rol de la app no puede ${que}: ${(e ?? '').split('\n')[0].slice(0, 90)}`);
+    }
+    ok(sql(`select value #>> '{}' from platform_config where key = 'reparto_etapa'`) === '1', 'tras los intentos de la app la etapa sigue en 1');
+    ok(sqlFalla(`set role tolatino_app; update platform_config set note = note where key = 'entorno'`) === null, 'las demás claves de platform_config el rol de la app sí las puede escribir (el candado es solo de reparto_etapa)');
 
     // ── 5. El FIJO entrega normal con la etapa 1 (como rep2l, pero con la etapa cerrada) ──
     console.log('5 · El repartidor del negocio entrega con la etapa 1');

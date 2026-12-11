@@ -3,13 +3,13 @@ import { db } from "./db";
 
 /* 9dd-5 (decisión BN; plan doordash-drive.md §7) · El candado de etapa del reparto. Se abre con el repartidor del negocio (el fijo) y DoorDash Drive de
    respaldo; el repartidor independiente de To'Latino, Envíos y Mandao (y sus accesorios: la llamada con número oculto, el chat del cliente y «Cobrar ahora»)
-   son la SEGUNDA etapa: no se borran, quedan APAGADOS. La base lo decide (platform_config «reparto_etapa», 0410: con 1 los seis interruptores cuentan
+   son la SEGUNDA etapa: no se borran, quedan APAGADOS. La base lo decide (platform_config «reparto_etapa», 0410: con 1 los siete interruptores cuentan
    apagados en flag_en_ciudad / flag_para y no se pueden encender); aquí se dice en palabras y cada entrada de esas funciones lo pregunta ANTES de hacer
    nada, aunque alguien llame la acción directo (guardián segundaEtapaApagada; al revés: alrevesSegundaEtapa). */
 export type Bi = { es: string; en: string };
 
-/* Los seis interruptores de la segunda etapa (los mismos de reparto_segunda_etapa_clave en la base). */
-export const CLAVES_SEGUNDA_ETAPA = ["reparto.independientes", "reparto.envios", "reparto.mandao", "reparto.llamada_oculta", "reparto.chat_cliente", "repartidor.cobrar_ahora"] as const;
+/* Los siete interruptores de la segunda etapa (los mismos de reparto_segunda_etapa_clave en la base). */
+export const CLAVES_SEGUNDA_ETAPA = ["reparto.independientes", "reparto.envios", "reparto.mandao", "reparto.llamada_oculta", "reparto.chat_cliente", "repartidor.cobrar_ahora", "repartidor.dinero"] as const;
 export const esClaveSegundaEtapa = (k: string): boolean => (CLAVES_SEGUNDA_ETAPA as readonly string[]).includes(k);
 
 /* Lo que se dice cuando algo de la segunda etapa se pide con la etapa 1. */

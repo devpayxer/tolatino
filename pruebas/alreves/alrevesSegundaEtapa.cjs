@@ -28,6 +28,10 @@ const casos = [
   [A + 'app/repartidor/acciones.ts', '  if (!(await segundaEtapaAbierta())) return ETAPA1;\n  const { ubicacion } = await import("@/lib/ubicacion");', '  const { ubicacion } = await import("@/lib/ubicacion");', 'alta del independiente: repAltaVehiculo sin preguntar la etapa'],
   [A + 'lib/sistema/flags.ts', '  if (c.enabled && esClaveSegundaEtapa(key) && !(await segundaEtapaAbierta())) return mal(ETAPA1_MSG.es, ETAPA1_MSG.en);\n', '', 'Super Admin: cambiarFlag enciende uno de los seis con la etapa 1'],
   [A + 'lib/reparto-etapa.ts', '"reparto.chat_cliente", ', '', 'lista de los seis en el servidor sin el chat del cliente'],
+  [A + 'app/repartidor/acciones.ts', '  if (!(await segundaEtapaAbierta())) return ETAPA1; // 9dd-5 · las cuentas Stripe Connect', '  // 9dd-5 · las cuentas Stripe Connect', 'cuentas de pago del independiente (repCuentaPagos) sin preguntar la etapa'],
+  [A + 'app/admin/acciones-reparto.ts', '  if (!(await segundaEtapaAbierta())) return no(es ? ETAPA1_MSG.es : ETAPA1_MSG.en); // 9dd-5', '  // 9dd-5', 'ajuste del libro del independiente (repAjuste) sin preguntar la etapa'],
+  [A + 'lib/reparto-etapa.ts', ', "repartidor.dinero"]', ']', 'lista de la segunda etapa en el servidor sin repartidor.dinero'],
+  ['infra/pruebas/semilla/0067_reparto_etapa.sql', "  where exists (select 1 from platform_config where key = 'entorno' and value = '\"pruebas\"'::jsonb)\n", '', 'la semilla abre la etapa 2 en cualquier base, no solo en la de pruebas'],
   [A + 'lib/reparto-etapa.ts', 'return (await etapaReparto()) >= 2;', 'return true;', 'segundaEtapaAbierta siempre abierta'],
 ];
 // Una acción NUEVA en un archivo de la segunda etapa que nadie hizo preguntar; una ruta nueva; y migraciones, semillas y código nuevos.
@@ -46,6 +50,8 @@ const crear = [
   ['packages/db/migrations/9999_zz_flagpara.sql', "begin;\ncreate or replace function flag_para(k text, u uuid) returns boolean language sql stable as $$\n  select coalesce((select f.enabled from feature_flags f where f.key = k), false)\n$$;\ncommit;\n", 'migración que vuelve flag_para sin el candado de etapa'],
   ['packages/db/migrations/9999_zz_trigger.sql', "begin;\ndrop trigger if exists feature_flags_segunda_etapa on feature_flags;\ncommit;\n", 'migración que quita el trigger que no deja encenderlos'],
   ['packages/db/migrations/9999_zz_lista.sql', "begin;\ncreate or replace function reparto_segunda_etapa_clave(k text) returns boolean language sql immutable as $$\n  select k = any (array['reparto.independientes', 'reparto.envios', 'reparto.mandao'])\n$$;\ncommit;\n", 'migración que saca tres de la lista de la segunda etapa'],
+  ['packages/db/migrations/9999_zz_dinero.sql', "begin;\ncreate or replace function reparto_segunda_etapa_clave(k text) returns boolean language sql immutable as $$\n  select k = any (array['reparto.independientes', 'reparto.envios', 'reparto.mandao', 'reparto.llamada_oculta', 'reparto.chat_cliente', 'repartidor.cobrar_ahora'])\n$$;\ncommit;\n", 'migración que saca repartidor.dinero de la lista de la segunda etapa'],
+  ['packages/db/migrations/9999_zz_candado_config.sql', "begin;\ndrop trigger if exists platform_config_reparto_etapa on platform_config;\ncommit;\n", 'migración que quita el candado de platform_config.reparto_etapa'],
   ['packages/db/migrations/9999_zz_apaga.sql', "begin;\nalter table feature_flags disable trigger feature_flags_segunda_etapa;\ncommit;\n", 'migración que apaga el trigger'],
   ['apps/web/lib/zzEtapa.ts', 'import "server-only";\nimport { db } from "./db";\nexport const abrir = () => db().query(`update platform_config set value = \'2\'::jsonb where key = \'reparto_etapa\'`);\n', 'código del producto que escribe reparto_etapa'],
   ['scripts/zz-etapa.sh', "#!/bin/bash\npsql -c \"insert into platform_config (key, value) values ('reparto_etapa', '2') on conflict (key) do update set value = excluded.value\"\n", 'un script que escribe reparto_etapa'],

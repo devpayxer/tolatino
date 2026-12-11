@@ -268,6 +268,7 @@ export async function repViajes(cursor: string | null): Promise<{ filas: ViajeG[
 export async function repCuentaPagos(): Promise<{ ok: true; enlace: string } | { ok: false; msg: Bi; sinSesion?: true }> {
   const u = await quien();
   if (!u) return NO as Mal;
+  if (!(await segundaEtapaAbierta())) return ETAPA1; // 9dd-5 · las cuentas Stripe Connect del independiente son de la segunda etapa
   // 9w-12k3 (C-10) · Cada toque crea un enlace en Stripe: con tope por persona (compartido entre procesos; llave propia dentro del cubo «ruta_pos», no el del punto). 5 al minuto sobra para quien reintenta.
   if (!(await dentroDelTope("ruta_pos", `cuenta-pagos:${u.id}`, TOPE_CUENTA_PAGOS))) return { ok: false, msg: { es: "Demasiados intentos seguidos. Espera un momento.", en: "Too many attempts in a row. Wait a moment." } };
   return abrirCuentaRepartidor(u.id);

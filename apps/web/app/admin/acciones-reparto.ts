@@ -12,6 +12,7 @@ import { revocarLinkEquipo } from "@/lib/reparto-links-admin";
 import { decidirAntecedentes, enlaceDocumento, retirarAntecedentes, revisarDocumento, RECHAZOS, type Rechazo } from "@/lib/repartidor-papeles";
 import { db } from "@/lib/db";
 import { esSuPersona } from "@/lib/su-persona";
+import { ETAPA1_MSG, segundaEtapaAbierta } from "@/lib/reparto-etapa";
 import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -63,6 +64,7 @@ export async function repAjuste(uid: string, monto: string, nota: string, llave:
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no mueve el saldo de un repartidor.", "Your role does not change a driver’s balance."));
+  if (!(await segundaEtapaAbierta())) return no(es ? ETAPA1_MSG.es : ETAPA1_MSG.en); // 9dd-5 · el libro del independiente es de la segunda etapa (el fijo cobra del negocio, no del libro)
   if (!UUID.test(String(uid ?? ""))) return no(E2("No encontramos esa cuenta.", "We could not find that account."));
   if (await esSuPersona(db(), s.id, uid)) return no(E2("Esa cuenta es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That account is yours, or was merged with yours: another team member decides it."));
   const r = await asientoDelEquipo(s, { repartidor: String(uid), clase: "adjustment", centavos: centavos(monto), nota: String(nota ?? ""), llave: `adm-${String(llave ?? "")}` });

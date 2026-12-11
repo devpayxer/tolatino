@@ -487,7 +487,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
             {w.paso > 0 ? <div style={{ flex: 1 }}><Button variant="secondary" size="lg" block onClick={atras}>{E2("Atrás", "Back")}</Button></div> : null}
             <div style={{ flex: 2 }}><Button variant="primary" size="lg" block disabled={!listo[w.paso] || pend} onClick={sig}>{siguienteL}</Button></div></div> : null}
         </div>
-        {desk && modo !== "asistente" ? <div style={{ padding: "24px 24px 24px 0" }}>{listas()}</div> : null}
+        {desk && modo !== "asistente" && !inicio.pronto ? <div style={{ padding: "24px 24px 24px 0" }}>{listas()}</div> : null}
       </div>
       {hojaPago && inicio.pago ? <MetodoPago es={es} tarjetas={tarjetas} sel={w?.pm ?? null} declinada={null} modo={inicio.pago.modo} pk={inicio.pago.pk} nota={E2("PARA TU MANDAO · SE COBRA AL PEDIR", "FOR YOUR MANDAO · CHARGED WHEN YOU ORDER")} guardarSiempre onClose={() => setHojaPago(false)}
         onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); al({ pm: t.pm }); setHojaPago(false); }} /> : null}

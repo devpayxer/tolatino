@@ -16,6 +16,7 @@ import { cuandoL, par, selectorIdioma, type L } from "./TextosComun";
    enciende por ciudad (por eso se abren con el editor); todos nacen apagados. */
 const REPARTO = (E2: (a: string, b: string) => string): Record<string, { t: string; n: string }> => ({
   "reparto.independientes": { t: E2("Repartidores independientes", "Independent drivers"), n: E2("El alta del independiente: documentos, antecedentes y banco.", "The independent sign-up: documents, background check and bank.") },
+  "repartidor.dinero": { t: E2("Dinero del independiente", "Independent driver money"), n: E2("Cuentas de pago, cobro por tramo y pago del lunes del independiente.", "Payment accounts, per-leg charges and the Monday payout for independent drivers.") },
   "reparto.envios": { t: E2("Envíos de los negocios", "Business shipments"), n: E2("Llevar, recoger e ida y vuelta desde el panel.", "Deliver, pick up and round trips from the dashboard.") },
   "reparto.mandao": { t: E2("Mandao", "Mandao"), n: E2("Mandar algo de persona a persona.", "Send something person to person.") },
   "reparto.chat_cliente": { t: E2("Chat del cliente con su repartidor", "Customer chat with their driver"), n: E2("El cliente le escribe a su repartidor, con la entrega activa.", "The customer writes to their driver while the delivery is active.") },

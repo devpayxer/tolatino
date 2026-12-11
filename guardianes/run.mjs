@@ -29852,7 +29852,7 @@ const guardianes = {
      segundaEtapaAbierta() ANTES de hacer nada: una acción nueva en esos archivos sin la pregunta falla aquí. Al revés: alrevesSegundaEtapa; de punta a punta: etapa1. */
   segundaEtapaApagada() {
     const G = "segundaEtapaApagada", MIG = "packages/db/migrations", SEM = "infra/pruebas/semilla", LIB = "apps/web/lib/reparto-etapa.ts";
-    const SEIS = ["reparto.independientes", "reparto.envios", "reparto.mandao", "reparto.llamada_oculta", "reparto.chat_cliente", "repartidor.cobrar_ahora"].sort().join(",");
+    const SEIS = ["reparto.independientes", "reparto.envios", "reparto.mandao", "reparto.llamada_oculta", "reparto.chat_cliente", "repartidor.cobrar_ahora", "repartidor.dinero"].sort().join(",");
     const ETAPA_APROBADA = "1"; // la etapa que una migración puede poner: pasar a 2 es decisión del fundador (se sube aquí con su fecha en DECISIONES)
     const sql = (d) => readdirSync(d).filter((y) => y.endsWith(".sql")).sort().map((y) => [`${d}/${y}`, readFileSync(`${d}/${y}`, "utf8").replace(/\/\*[\s\S]*?\*\//g, " ").replace(/--[^\n]*/g, " ")]);
     const ultimo = (re, d = MIG) => { let v = null; for (const [, t] of sql(d)) for (const m of t.matchAll(re)) v = m; return v; };
@@ -29871,6 +29871,16 @@ const guardianes = {
     const d = Math.max(...[...todo.matchAll(/drop trigger (?:if exists )?"?feature_flags_segunda_etapa"? on/g)].map((m) => m.index), -1);
     if (c < 0) falla(G, MIG, 0, "falta el trigger feature_flags_segunda_etapa (before insert or update on feature_flags)"); else if (d > c) falla(G, MIG, 0, "una migración quita el trigger feature_flags_segunda_etapa sin volver a ponerlo");
     if (/alter table (?:only )?(?:if exists )?"?feature_flags"? [^;]*\bdisable trigger\b/.test(todo)) falla(G, MIG, 0, "una migración apaga un trigger de feature_flags (disable trigger): el candado de etapa dejaría de cumplirse");
+    // (1b) La clave de la etapa no la cambia la app: el trigger de platform_config niega insertar, cambiar o borrar «reparto_etapa» a quien no es dueño de la tabla.
+    const tp = ultimaFn("platform_config_reparto_etapa").replace(/--.*$/gm, "").replace(/\s+/g, " ");
+    if (!/'reparto_etapa'/.test(tp) || !/tg_op = 'DELETE'/.test(tp) || !/not pg_has_role\(current_user, \(select c\.relowner from pg_class c where c\.oid = 'platform_config'::regclass\), 'member'\) then raise exception/.test(tp)) falla(G, MIG, 0, "platform_config_reparto_etapa: niega tocar «reparto_etapa» a quien no es dueño de platform_config (insert, update y delete)");
+    const cp = todo.lastIndexOf("create trigger platform_config_reparto_etapa before insert or update or delete on platform_config for each row execute function platform_config_reparto_etapa()");
+    const dp = Math.max(...[...todo.matchAll(/drop trigger (?:if exists )?"?platform_config_reparto_etapa"? on/g)].map((m) => m.index), -1);
+    if (cp < 0) falla(G, MIG, 0, "falta el trigger platform_config_reparto_etapa (before insert or update or delete on platform_config)"); else if (dp > cp) falla(G, MIG, 0, "una migración quita el trigger platform_config_reparto_etapa sin volver a ponerlo");
+    if (/alter table (?:only )?(?:if exists )?"?platform_config"? [^;]*\bdisable trigger\b/.test(todo)) falla(G, MIG, 0, "una migración apaga un trigger de platform_config (disable trigger): el candado de la etapa dejaría de cumplirse");
+    // (1c) La semilla de pruebas solo abre la etapa si la base dice que es de pruebas (platform_config «entorno» = «pruebas»).
+    const sd = existsSync(`${SEM}/0067_reparto_etapa.sql`) ? sql(SEM).find(([f]) => f.endsWith("0067_reparto_etapa.sql"))[1].replace(/\s+/g, " ") : "";
+    if (!/where exists \(select 1 from platform_config where key = 'entorno' and value = '"pruebas"'::jsonb\)/.test(sd)) falla(G, `${SEM}/0067_reparto_etapa.sql`, 0, "la semilla que pone reparto_etapa = 2 solo corre si la base dice que es de pruebas (where exists … key = 'entorno' and value = '\"pruebas\"')");
     // (2) Ninguna migración ni semilla enciende uno de los seis; la etapa solo la pone una migración (o la semilla de pruebas), y con la etapa aprobada.
     for (const [f, t] of [...sql(MIG), ...(existsSync(SEM) ? sql(SEM) : [])]) {
       for (const s of t.split(";")) {
@@ -29904,7 +29914,8 @@ const guardianes = {
       ["apps/web/app/_llamada/acciones.ts", "todas"], ["apps/web/app/envio/[token]/page.tsx", "pagina"], ["apps/web/app/envio/[token]/foto/route.ts", "todas"],
       ["apps/web/app/(app)/mandao/page.tsx", "pagina"], ["apps/web/app/api/mandao/foto/route.ts", "todas"], ["apps/web/app/api/repartidor/documento/route.ts", "todas"],
       ["apps/web/app/api/llamada/route.ts", ["POST"]],
-      ["apps/web/app/repartidor/acciones.ts", ["repTramoLlamar", "repPedidoLlamar", "repCobrarAhora", "repAltaVehiculo", "repAntecedentesAutorizo", "repAntecedentesEnlace", "repDocumentoVer"]],
+      ["apps/web/app/repartidor/acciones.ts", ["repTramoLlamar", "repPedidoLlamar", "repCobrarAhora", "repCuentaPagos", "repAltaVehiculo", "repAntecedentesAutorizo", "repAntecedentesEnlace", "repDocumentoVer"]],
+      ["apps/web/app/admin/acciones-reparto.ts", ["repAjuste"]],
     ];
     for (const [f, como] of ENTRADAS) {
       if (!existsSync(f)) { falla(G, f, 0, "falta el archivo (¿se movió? actualiza la lista de entradas de la segunda etapa)"); continue; }
