@@ -49,15 +49,18 @@ const casos = [
   // M6: la vuelta, los primeros 60 días.
   [U, 'M6: la vuelta la pone To\'Latino para siempre', K, 'if (d.vueltaAbsorbe) { plan.libro.push', 'if (true) { plan.libro.push', true],
   [U, 'M6: los 60 días escritos en el código en vez de salir de la base', D, 'drive_vuelta_absorbe(d.city_id, coalesce(d.returned_at, now())) as absorbe', 'true as absorbe', true],
-  [U, 'M6: el día de inicio lo pone quien escribe (se puede atrasar)', M3, "  new.started_at := now(); new.created_at := now();", "  new.created_at := now();", true],
+  [U, 'M6: el día de inicio lo pone quien escribe (se puede atrasar)', M2, "  new.started_at := now(); new.created_at := now();", "  new.created_at := now();", true],
   [U, 'M6: 90 días en vez de 60', M3, "p_at < s.started_at + interval '60 days'", "p_at < s.started_at + interval '90 days'", true],
-  [L, 'M6: el inicio de la ciudad se puede editar', M3, 'create trigger drive_city_starts_inmutable before update or delete on drive_city_starts', 'create trigger drive_city_starts_inmutable before delete on drive_city_starts', true],
+  [L, 'M6: el inicio de la ciudad se puede editar', M2, 'create trigger drive_city_starts_inmutable before update or delete on drive_city_starts', 'create trigger drive_city_starts_inmutable before delete on drive_city_starts', true],
   // BP: los de solo servicios no encienden DoorDash.
   [S, 'BP: un negocio de servicios con «pedidos» encendido enciende DoorDash (la categoría no se mira)', M1, "where b.id = p_business and c.allowed_modules ? 'pedidos' and 'pedidos' = any (b.modules_on)", "where b.id = p_business and 'pedidos' = any (b.modules_on)", true],
   [S, 'BP: cualquier negocio enciende DoorDash', M1, "  if new.drive_mode <> 'off' and not drive_puede_negocio(b.id) then", "  if false then", true],
   [S, 'BP: la clave de las cocinas de casa al revés (encendida las deja, apagada las saca)', M1, "and not (drive_cocina_casa(b.id) and flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id))", "and not (drive_cocina_casa(b.id) and not flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id))", true],
   [S, 'BP: la clave de las cocinas de casa no se mira', M1, "and not (drive_cocina_casa(b.id) and flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id))", "and true", true],
   [S, 'BP: la regla del negocio saca a las cocinas de casa con la clave APAGADA', M1, "  if new.drive_mode <> 'off' and drive_cocina_casa(b.id) and flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id) then", "  if new.drive_mode <> 'off' and drive_cocina_casa(b.id) and not flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id) then", true],
+  [S, 'BP: la regla guardada rige aunque el negocio ya no pueda llevar DoorDash (reglaDriveDe)', D, "and r.city_id = $2 and drive_puede_negocio($1)`", "and r.city_id = $2`", true],
+  [S, 'BP: la base congela Drive aunque el negocio ya no pueda llevarlo', M2, "  if not drive_puede_negocio(o.business_id) then raise exception", "  if false then raise exception", true],
+  [U, 'el crédito devuelve N aunque Ayuda devolvió poco al cliente', D, '        if (k.closing === "delivered") alNegocio = Math.min(alNegocio, Math.max(0, k.ayuda - k.devuelto));', '', true],
   // Propina con comisión.
   [T, 'la propina paga comisión (subtotal + propina)', P, 'total, subtotal: sub - desc, pm, userId', 'total, subtotal: sub - desc + propina, pm, userId', true],
   [T, 'el recobro sin la propina entera', K, 'export const recobroDe = (costo: number, propina: number) => costo + propina;', 'export const recobroDe = (costo: number, propina: number) => costo + Math.floor(propina * 0.9);', true],

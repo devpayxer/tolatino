@@ -45,7 +45,7 @@ export async function reglaDriveDe(c: Q, negocio: string, ciudad: string): Promi
     `select r.id::text as regla, l.regla_id::text as limites, r.drive_mode as modo, r.customer_mode as cliente, r.customer_fee_cents as cargo, r.over_cents as desde, r.reduced_fee_cents as rebajado,
             least(r.business_cap_cents, l.tope_max) as tope, l.cliente_min as minimo, l.pedido_min as pmin, l.pedido_max as pmax, l.millas_max as millas, l.espera_min as espera
        from drive_regla_negocio($1) r, drive_limites($2) l
-      where flag_en_ciudad('reparto.drive', $2) and r.id is not null and r.drive_mode <> 'off' and r.city_id = $2`, [negocio, ciudad])).rows[0];
+      where flag_en_ciudad('reparto.drive', $2) and r.id is not null and r.drive_mode <> 'off' and r.city_id = $2 and drive_puede_negocio($1)`, [negocio, ciudad])).rows[0];
   if (!r) return null;
   return { regla: r.regla, limites: r.limites, modo: r.modo, cliente: r.cliente, cargo: r.cargo, desde: r.desde, rebajado: r.rebajado, tope: r.tope, minimo: r.minimo, pedidoMin: r.pmin, pedidoMax: r.pmax, millasMax: r.millas, esperaMin: r.espera };
 }
@@ -305,6 +305,8 @@ export async function creditoDoorDash(x: { entrega: string; centavos: number; re
       // El mismo crédito otra vez (su llave ya estaba): ya se hizo; no se devuelve ni se dice que se devolvió.
       if (nuevo && ((k.closing === "delivered" && k.ayuda > 0) || k.closing === "lost")) {
         alNegocio = devolverAlNegocio(n, k.costo, k.cliente, k.tomado, k.devuelto);
+        // Entregado: el crédito corresponde al reembolso de Ayuda por culpa del Dasher; al negocio nunca vuelve más de lo que se le devolvió al cliente.
+        if (k.closing === "delivered") alNegocio = Math.min(alNegocio, Math.max(0, k.ayuda - k.devuelto));
         if (alNegocio > 0) await c.query(`insert into drive_recoveries (delivery_id, city_id, business_id, operation_id, kind, amount_cents, idem_key, reason, created_by) select d.id, d.city_id, d.business_id, d.operation_id, 'return', $2, $3, $4, $5::uuid from drive_deliveries d where d.id = $1::bigint`,
           [x.entrega, alNegocio, `drive-dd-ret-${x.ref}`, `Crédito de DoorDash ${x.ref}`, x.actorId]);
       }

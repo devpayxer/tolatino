@@ -21,10 +21,8 @@
 -- (5) payments: con una entrega de DoorDash aceptada, no hay propina después (§4.6: DoorDash no deja subirla y nunca se cobra una que no llegue al Dasher).
 -- (6) El simulador de pagos del sandbox (solo lo toca lib/pagos/pasarela.ts): el reverso de la transferencia de un cargo destino
 --     (sim_charge_transfer_reversals y sim_intents.transfer_reversed_cents) y la devolución que no la toca (sim_intents.platform_refunded_cents).
--- (7) drive_city_starts: CUÁNDO se encendió DoorDash en cada ciudad (BO #4, M6): la vuelta de una entrega que falló por el cliente (60 % de la tarifa) la
---     pone To'Latino solo los primeros 60 días desde ese día; después, el negocio. Una fila por ciudad, SOLO INSERCIÓN, con la hora que pone la base: la
---     escribe el disparador de feature_flags al encenderse «reparto.drive» para la ciudad (la primera vez; apagarlo y volver a encenderlo no reinicia la
---     cuenta) y, por si acaso, el reparto congelado del primer pedido. drive_vuelta_absorbe(ciudad, cuándo) lo dice; sin fila, To'Latino.
+-- (7) drive_vuelta_absorbe(ciudad, cuándo) (BO #4, M6): la vuelta de una entrega que falló por el cliente (60 % de la tarifa) la pone To'Latino solo los
+--     primeros 60 días desde que se encendió DoorDash en la ciudad (drive_city_starts, 0422); después, el negocio. Sin fila, To'Latino.
 -- compatible: tablas nuevas; columnas nuevas con valor por omisión (lo de hoy: false, 0); el trigger de payments solo mira propinas de pedidos con Drive
 -- (no existen todavía); el de refunds solo mira keep_transfer (nuevo, false). Volver atrás: drop trigger payments_sin_propina_drive y refunds_conserva_drive;
 -- lo demás queda (la app anterior no lo lee).
@@ -305,34 +303,7 @@ create table if not exists sim_charge_transfer_reversals (
   created_at      timestamptz not null default now()
 );
 
--- ════════════════════ (7) Desde cuándo hay DoorDash en cada ciudad ════════════════════
-create table if not exists drive_city_starts (
-  city_id     text primary key references cities (id),
-  started_at  timestamptz not null default now(),
-  created_at  timestamptz not null default now()
-);
-create or replace function drive_city_starts_antes() returns trigger language plpgsql as $$
-begin
-  new.started_at := now(); new.created_at := now();   -- la hora la pone la base: nadie adelanta ni atrasa el día en que se encendió
-  return new;
-end $$;
-drop trigger if exists drive_city_starts_antes on drive_city_starts;
-create trigger drive_city_starts_antes before insert on drive_city_starts for each row execute function drive_city_starts_antes();
-drop trigger if exists drive_city_starts_inmutable on drive_city_starts;
-create trigger drive_city_starts_inmutable before update or delete on drive_city_starts for each row execute function reparto_solo_insercion();
-drop trigger if exists drive_city_starts_sin_truncate on drive_city_starts;
-create trigger drive_city_starts_sin_truncate before truncate on drive_city_starts for each statement execute function reparto_solo_insercion();
-
--- Al encenderse «reparto.drive» (para una ciudad o para todas), las ciudades donde ahora rige empiezan su cuenta; las que ya la tenían, la conservan.
-create or replace function drive_inicio_ciudades() returns trigger language plpgsql as $$
-begin
-  insert into drive_city_starts (city_id) select c.id from cities c where flag_en_ciudad('reparto.drive', c.id) on conflict (city_id) do nothing;
-  return null;
-end $$;
-drop trigger if exists feature_flags_drive_inicio on feature_flags;
-create trigger feature_flags_drive_inicio after insert or update on feature_flags for each row when (new.key = 'reparto.drive') execute function drive_inicio_ciudades();
-insert into drive_city_starts (city_id) select c.id from cities c where flag_en_ciudad('reparto.drive', c.id) on conflict (city_id) do nothing;
-
+-- ════════════════════ (7) La vuelta, los primeros 60 días (drive_city_starts está en 0422) ════════════════════
 -- ¿La vuelta (60 %) de una entrega de esa ciudad, en ese momento, la pone To'Latino? Sí durante los primeros 60 días con DoorDash (o si aún no empezó).
 create or replace function drive_vuelta_absorbe(p_city text, p_at timestamptz) returns boolean language sql stable as $$
   select coalesce((select p_at < s.started_at + interval '60 days' from drive_city_starts s where s.city_id = p_city), true)

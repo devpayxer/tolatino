@@ -193,6 +193,22 @@ async function main() {
     ok(RB2 && RB2.tope === 500 && RB2.cargo === 300, 'con reparto.drive encendido, la regla rige; el tope del negocio (800) se recorta al máximo nuevo de la ciudad (500)');
     await DR.nuevosLimitesDrive(S1, CIU, { ...L0 }, 'Prueba dd2: de vuelta a lo de antes', r.id);
     ok((await DR.reglaDriveDe(db, B0.id, CIU)).tope === 800, 'límites de vuelta: el tope del negocio vuelve a 800');
+    // BP (2.ª revisión) · Al USAR Drive, no solo al guardar: la cocina de casa con su regla ya guardada deja de ir por Drive al encenderse la clave de su
+    // ciudad (reglaDriveDe → null: pedir.ts usa la entrega de siempre) y la base no congela un reparto viejo; una tienda que apaga «pedidos», igual.
+    const RK = await DR.reglaDriveDe(db, BK.id, CIU);
+    ok(RK && RK.modo === 'fallback', 'BP: la cocina de casa con su regla guardada lleva DoorDash con la clave apagada');
+    try {
+      await q(`update feature_flags set enabled = true, scope = 'city', cities = $1 where key = 'reparto.drive_sin_cocinas_casa'`, [[CIU]]);
+      ok((await DR.reglaDriveDe(db, BK.id, CIU)) === null, 'BP: clave encendida con la regla vieja guardada: reglaDriveDe ya no la da (el pedido va con la entrega de siempre)');
+      const hk = await pista(() => pedido(BK, u, { R: RK }));
+      ok(hk === 'drive_apagado', `BP: y la base no congela un reparto de DoorDash para ella (${hk})`);
+    } finally {
+      await q(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'reparto.drive_sin_cocinas_casa'`, [fc?.enabled ?? false, fc?.scope ?? 'all', fc?.cities ?? []]);
+    }
+    const RT = await DR.reglaDriveDe(db, BT.id, CIU);
+    await q(`update businesses set modules_on = '{shop}' where id = $1`, [BT.id]);
+    ok(RT && (await DR.reglaDriveDe(db, BT.id, CIU)) === null, 'BP: la tienda que apaga «pedidos» deja de ir por DoorDash aunque su regla siga guardada');
+    await q(`update businesses set modules_on = '{shop,pedidos}' where id = $1`, [BT.id]);
     ok(K.pedidoParaDrive(RB2, 2119, 3, true) && !K.pedidoParaDrive(RB2, 2119, 3, false) && !K.pedidoParaDrive(RB2, 2119, 99, true) && !K.pedidoParaDrive(RB2, 900000, 3, true),
       'un pedido va por Drive solo con tarjeta y dentro de la distancia y el monto de la ciudad');
 
@@ -483,6 +499,14 @@ async function main() {
         ok(x.ok && x.plan.absorbe === 0 && x.plan.reverso === 1275 + 585, 'pasados los 60 días, el negocio paga la entrega y la vuelta ($12.75 + $5.85)');
       }, ({ fee, tr }) => ({ negocio: tr - 1275 - 585, doordash: 1275 + 585, tolatino: fee, cliente: 0, libro: `fee:-${C} tip:-300 return_fee:-585`, recobro: `reverse:${1275 + 585}:done` }), C2.id);
     }
+    // 18 · El crédito con la entrega hecha corresponde al reembolso de Ayuda: Ayuda devolvió $2, DoorDash acredita $12.75: al negocio vuelven $2, no $6.75.
+    await caso(18, 'crédito mayor que lo que devolvió Ayuda', async (P0) => {
+      const d = await entrega(P0.op); await aceptar(d, C); await mover(d, 'confirmed', 'picked_up', 'delivered');
+      ok((await DR.cerrarDrive({ entrega: d, cierre: 'entregado', actorId: null, motivo: 'Entregado' })).ok, 'cierre hecho');
+      ok((await DR.devolverCulpaDoorDash({ entrega: d, centavos: 200, actorId: adm, motivo: 'Faltó una salsa', idem: `c18-${RUN}` })).ok, 'Ayuda devuelve $2');
+      const k = await DR.creditoDoorDash({ entrega: d, centavos: 1275, ref: `DD18-${RUN}`, actorId: adm });
+      ok(k.ok && k.alNegocio === 200, `al negocio no vuelve más de lo que Ayuda devolvió al cliente ($2: ${k.alNegocio})`);
+    }, ({ fee, tr }) => ({ negocio: tr - 1275 + 200, doordash: 0, tolatino: fee - 200 + 1275 - 200, cliente: 200, recobro: 'reverse:1275:done return:200:done' }));
 
     console.log('\n  La tabla (centavos; T = lo que pagó el cliente, fee = comisión + cargo de servicio):');
     for (const t of tabla) console.log(`  ${t.n} · ${t.nombre.padEnd(40)} T ${t.T} fee ${t.fee} · cliente ${t.cliente} · negocio ${t.negocio} · DoorDash ${t.doordash} · To'Latino ${t.tolatino}${t.deuda ? ` (deuda ${t.deuda})` : ''}`);

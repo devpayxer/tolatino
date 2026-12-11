@@ -17,11 +17,42 @@
 --     tope congelado salvo «Mandar igual» con su usuario (cap_override_by, §4.4).
 -- (3) drive_events: los avisos de DoorDash, SOLO INSERCIÓN, con idem_key única (sha256 de external_delivery_id|event_name|created_at: DoorDash repite hasta 3
 --     veces y sin id propio). Un aviso nunca mueve nada por sí solo (9dd-3 relee la API). El cuerpo va en lista blanca (lib/drive-proveedor.ts).
+-- (4) drive_city_starts: CUÁNDO se encendió DoorDash en cada ciudad (BO #4, M6; lo lee 0423 › drive_vuelta_absorbe). Una fila por ciudad, SOLO INSERCIÓN, con
+--     la hora que pone la base: la escribe el disparador de feature_flags al encenderse «reparto.drive» para la ciudad (la primera vez; apagarlo y volver a
+--     encenderlo no reinicia la cuenta) y, por si acaso, el reparto congelado del primer pedido. Va antes del reparto congelado, que la usa.
 -- Índices: lo activo por ciudad (el barrido), por pedido y por negocio (panel, por cursor). La dirección y el teléfono del cliente NO se copian aquí.
 -- compatible: tablas nuevas; ninguna función existente cambia. Volver atrás: nada que deshacer (la app anterior no las usa).
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
+
+-- ════════════════════ (4) Desde cuándo hay DoorDash en cada ciudad (antes del reparto congelado, que la usa) ════════════════════
+create table if not exists drive_city_starts (
+  city_id     text primary key references cities (id),
+  started_at  timestamptz not null default now(),
+  created_at  timestamptz not null default now()
+);
+create or replace function drive_city_starts_antes() returns trigger language plpgsql as $$
+begin
+  new.started_at := now(); new.created_at := now();   -- la hora la pone la base: nadie adelanta ni atrasa el día en que se encendió
+  return new;
+end $$;
+drop trigger if exists drive_city_starts_antes on drive_city_starts;
+create trigger drive_city_starts_antes before insert on drive_city_starts for each row execute function drive_city_starts_antes();
+drop trigger if exists drive_city_starts_inmutable on drive_city_starts;
+create trigger drive_city_starts_inmutable before update or delete on drive_city_starts for each row execute function reparto_solo_insercion();
+drop trigger if exists drive_city_starts_sin_truncate on drive_city_starts;
+create trigger drive_city_starts_sin_truncate before truncate on drive_city_starts for each statement execute function reparto_solo_insercion();
+
+-- Al encenderse «reparto.drive» (para una ciudad o para todas), las ciudades donde ahora rige empiezan su cuenta; las que ya la tenían, la conservan.
+create or replace function drive_inicio_ciudades() returns trigger language plpgsql as $$
+begin
+  insert into drive_city_starts (city_id) select c.id from cities c where flag_en_ciudad('reparto.drive', c.id) on conflict (city_id) do nothing;
+  return null;
+end $$;
+drop trigger if exists feature_flags_drive_inicio on feature_flags;
+create trigger feature_flags_drive_inicio after insert or update on feature_flags for each row when (new.key = 'reparto.drive') execute function drive_inicio_ciudades();
+insert into drive_city_starts (city_id) select c.id from cities c where flag_en_ciudad('reparto.drive', c.id) on conflict (city_id) do nothing;
 
 -- ════════════════════ (0) El reparto congelado al pedir ════════════════════
 create table if not exists operation_drive_splits (
@@ -51,6 +82,9 @@ begin
   if not flag_en_ciudad('reparto.drive', o.city_id) then raise exception 'drive: DoorDash está apagado en la ciudad' using errcode = '23514', hint = 'drive_apagado'; end if;
   r := drive_regla_negocio(o.business_id);
   if r.id is null or r.drive_mode = 'off' then raise exception 'drive: el negocio no lleva DoorDash' using errcode = '23514', hint = 'drive_apagado'; end if;
+  -- Al USAR Drive, no solo al guardar la regla: un negocio que dejó de vender con pedido, cambió de categoría o es una cocina de casa en una ciudad con
+  -- «reparto.drive_sin_cocinas_casa» encendido cae a su entrega de siempre.
+  if not drive_puede_negocio(o.business_id) then raise exception 'drive: ese negocio ya no lleva DoorDash' using errcode = '23514', hint = 'drive_apagado'; end if;
   if new.rule_id is distinct from r.id then raise exception 'drive: la regla del negocio no es la que rige' using errcode = '23514', hint = 'drive_regla'; end if;
   select * into l from drive_limites(o.city_id);
   -- Los límites de la ciudad que vio el cliente (el mínimo cambia el cargo): si cambiaron entre la pantalla y el pago, no se congela.
