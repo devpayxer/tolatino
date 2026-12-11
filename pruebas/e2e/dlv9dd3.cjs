@@ -538,6 +538,9 @@ async function main() {
     const fH3 = await fila(H3.d.id);
     ok(H3.listo && fH3.status === 'quote_rejected' && nadie(H3.P.num) && SIM.entregasDd.get(H3.d.ext)?.estado === 'quote',
       `D' · pausado, con el «aceptar» posible pero DoorDash dice «quote» (nunca la aceptó): rechazada y al panel, sin aceptarla (${fH3.status})`);
+    // Las pausas no se borran (solo inserción): se REANUDAN, para no dejar negocios pausados en la ciudad a las pruebas que corren después en esta base.
+    for (const b of [H1.id, H2.B.id, H3.B.id]) await q(`insert into drive_business_pauses (business_id, paused, reason, created_by) values ($1, false, 'Fin de la prueba', $2::uuid)`, [b, adm]);
+    ok((await q1(`select count(*)::int as n from unnest($1::text[]) b where drive_pausado(b)`, [[H1.id, H2.B.id, H3.B.id]])).n === 0, "D' · al terminar, los tres negocios reanudados");
     // E) Una huérfana que DoorDash ya canceló: el 409 «ya cancelada» no es un fallo (la lectura dice «cancelled») → huerfana_cancelada. Y su aviso va
     //    con SU marca (drive_huerfana:<id>), no con la de las 24 h.
     const E1 = await cotizada('v5j', { aceptada: true });

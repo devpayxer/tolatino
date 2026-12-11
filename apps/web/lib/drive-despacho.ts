@@ -170,14 +170,16 @@ async function cotizarYAceptar(entrega: string, opId: string): Promise<Mandado> 
   // y todavía no se aceptó: la entrega pasa a quote_rejected y el pedido vuelve al equipo del negocio (alPanelSiRechazo), como un rechazo normal. Si ya se
   // le pudo mandar el «aceptar» (hay cuenta anotada: la respuesta se pudo perder), decide la LECTURA de DoorDash: «viva» sigue su curso (lo ya aceptado no
   // se corta), sin respuesta queda pidiendo (el barrido vuelve a preguntar y, pasados 10 min, soltarAtascada) y solo «libre» se rechaza.
-  const sigue = (await db().query<{ p: boolean; ext: string; envio: boolean }>(
-    `select drive_puede_negocio(o.business_id) as p, d.external_delivery_id as ext,
-            exists (select 1 from drive_events e where e.delivery_id = d.id and e.event_name = 'API_CUENTA') as envio
+  // La cuenta anotada se busca SOLO con el negocio sin Drive, y por external_delivery_id (con índice, como otraCuenta), no en cada cotización.
+  const sigue = (await db().query<{ p: boolean; ext: string }>(
+    `select drive_puede_negocio(o.business_id) as p, d.external_delivery_id as ext
        from drive_deliveries d join operations o on o.id = d.operation_id where d.id = $1::bigint`, [entrega])).rows[0];
   if (sigue && !sigue.p) {
-    if (sigue.envio) {
+    const envio = !!(await db().query(`select 1 from drive_events where external_delivery_id = $1 and event_name = 'API_CUENTA' limit 1`, [sigue.ext])).rowCount;
+    if (envio) {
       const g = await preguntarDrive(sigue.ext);
-      if (g.es === "viva") return sincronizarDrive(entrega, "api").then((x) => (x ? { ok: true as const, entrega, estado: x, ya: true } : falla("sin_proveedor", true)));
+      // Viva allá: sigue su curso. Si la lectura no se pudo anotar, NO va al panel (DoorDash la lleva): el barrido vuelve a leerla.
+      if (g.es === "viva") return sincronizarDrive(entrega, "api").then((x) => (x ? { ok: true as const, entrega, estado: x, ya: true } : falla("sin_proveedor", false)));
       if (g.es === "sin_respuesta") return falla("sin_proveedor", false);
     }
     return alPanelSiRechazo(entrega, opId, "negocio_no_puede", "negocio");

@@ -11577,6 +11577,18 @@ const guardianes = {
     const t = sinComent(C), f = cuerpoFn(t, "cerrarVentanas");
     if (!/if \(t\.carril === "e2e"\) cerrarVentanas\(\);/.test(t)) falla(G, C, 0, "cada prueba de punta a punta empieza con cerrarVentanas()");
     for (const x of ["delete from otp_codes where created_at > now\\(\\) - interval '1 hour'", "delete from rate_counters", "delete from door_searches"]) if (!new RegExp(x).test(f)) falla(G, C, 0, `cerrarVentanas() no cierra «${x.replace(/\\/g, "")}»`);
+    // 11 dic (revisión de 9dd-8) · Lo que una prueba deja en una tabla de SOLO INSERCIÓN no lo cierra cerrarVentanas (no se borra): lo ven las que corren
+    // después en la misma base. dlv9dd3 pausaba tres negocios de Hazleton sin reanudarlos y adm9dd8, que contaba los pausados de TODA la ciudad, salía
+    // roja detrás. (1) Una prueba que pausa DoorDash a un negocio lo reanuda (con motivo) antes de terminar; (2) ninguna compara la lista de pausados de
+    // la ciudad entera: solo la de sus propios negocios (filtrada). Al revés: alrevesDriveAdmin.
+    for (const e of readdirSync("pruebas/e2e").filter((y) => y.endsWith(".cjs")).map((y) => `pruebas/e2e/${y}`)) {
+      const t = sinComent(e);
+      const pausa = /drivePausar\([^,]+, true, '[^']+'\)|pausarDriveNegocio\(|insert into drive_business_pauses [^`]*values \([^)]*\btrue\b/.test(t);
+      const reanuda = /drivePausar\([^,]+, false, '[^']+'\)|reanudarDriveNegocio\(|insert into drive_business_pauses [^`]*values \([^)]*\bfalse\b/.test(t);
+      if (pausa && !reanuda) falla(G, e, 0, "pausa DoorDash a un negocio y no lo reanuda: la pausa no se borra (solo inserción) y las pruebas que corren después en la base lo ven pausado");
+      const l = t.split("\n").findIndex((x) => /\.pausados(?:\.length|\[|\.map|\.find|\.some|\.every|\.filter)/.test(x.replace(/\.pausados\.filter\(\(x\) => \w+\.has\(x\.negocio\)\)/g, "")));
+      if (l >= 0) falla(G, e, l + 1, "compara la lista de pausados de la ciudad entera: otras pruebas de la misma base dejan los suyos; filtra a los negocios de esta prueba");
+    }
   },
 
   /* 9b-3 · Esperar lo que el clic HACE, no un texto que ya estaba: cit3c tocaba «Llegó · en atención» y esperaba /en atención/, que el botón
@@ -16695,10 +16707,11 @@ const guardianes = {
     // (6) Lo que está en vuelo y no se aceptó se corta: cotizarYAceptar mira drive_puede_negocio ANTES de cotizar; si no puede, rechaza y el pedido vuelve al
     //     panel (alPanelSiRechazo); si ya se le pudo mandar el «aceptar» (API_CUENTA), decide la lectura de DoorDash (lo vivo sigue su curso).
     const DDP = "apps/web/lib/drive-despacho.ts", cy = existsSync(DDP) ? cuerpoFn(sinComent(DDP), "cotizarYAceptar") : "";
-    const q0 = cy.search(/select drive_puede_negocio\(o\.business_id\) as p, d\.external_delivery_id as ext,/), q1 = cy.search(/if \(sigue && !sigue\.p\) \{/),
+    const q0 = cy.search(/select drive_puede_negocio\(o\.business_id\) as p, d\.external_delivery_id as ext\n/), q1 = cy.search(/if \(sigue && !sigue\.p\) \{/),
       q2 = cy.search(/return alPanelSiRechazo\(entrega, opId, "negocio_no_puede", "negocio"\);/), q3 = cy.search(/await cotizarDrive\(/), q4 = cy.search(/const g = await preguntarDrive\(sigue\.ext\);/);
-    if (q0 < 0 || q1 < 0 || q2 < 0 || q3 < 0 || q4 < 0 || !(q0 < q1 && q1 < q4 && q4 < q2 && q2 < q3) || !/event_name = 'API_CUENTA'\) as envio/.test(cy))
-      falla(G, DDP, 0, "cotizarYAceptar: con el negocio pausado (drive_puede_negocio) no cotiza ni acepta: rechaza y el pedido vuelve al panel; si ya se pudo aceptar, lo decide la lectura de DoorDash");
+    const q5 = cy.search(/const envio = !!\(await db\(\)\.query\(`select 1 from drive_events where external_delivery_id = \$1 and event_name = 'API_CUENTA' limit 1`, \[sigue\.ext\]\)\)\.rowCount;/);
+    if (q0 < 0 || q1 < 0 || q2 < 0 || q3 < 0 || q4 < 0 || q5 < 0 || !(q0 < q1 && q1 < q5 && q5 < q4 && q4 < q2 && q2 < q3) || cy.indexOf('if (g.es === "viva") return sincronizarDrive(entrega, "api").then((x) => (x ? { ok: true as const, entrega, estado: x, ya: true } : falla("sin_proveedor", false)));') < 0)
+      falla(G, DDP, 0, "cotizarYAceptar: con el negocio pausado (drive_puede_negocio) no cotiza ni acepta: rechaza y el pedido vuelve al panel; si ya se pudo aceptar (la cuenta anotada, buscada por external_delivery_id y solo entonces), lo decide la lectura de DoorDash, y si DoorDash la tiene el pedido no va al panel");
     if (!/create index if not exists drive_business_pauses_ciudad_pausa on drive_business_pauses \(city_id, id desc\) where paused;/.test(todo)) falla(G, MIG, 0, "falta el índice parcial de los pausados de una ciudad (pausadosDe)");
     // (5) el panel del negocio lo muestra
     if (!/drive_pausado\(b\.id\) as ddp/.test(cuerpoFn(sinComent(PE), "ajustesPedidos")) || !/drivePausa: !!x\?\.ddp/.test(sinComent(PE))) falla(G, PE, 0, "ajustesPedidos lee la pausa del equipo (drive_pausado) para el panel");

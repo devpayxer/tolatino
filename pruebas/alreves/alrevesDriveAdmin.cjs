@@ -19,7 +19,7 @@ const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } el
 
 const AC = 'apps/web/app/admin/acciones-drive.ts', LB = 'apps/web/lib/drive-admin.ts', P1 = 'apps/web/app/admin/repartidores/doordash/page.tsx', P2 = 'apps/web/app/admin/transacciones/doordash/page.tsx';
 const G = 'driveAdminConMotivo', N = 'equipoNoActuaSobreSuNegocio', A = 'accionesConAcceso', PC = 'drivePausaCandado';
-const DDP = 'apps/web/lib/drive-despacho.ts', M30 = 'packages/db/migrations/0430_drive_pausa_candado.sql', DRD = 'apps/web/lib/drive-dinero.ts', PED = 'apps/web/lib/pedidos.ts', ENT_P = 'apps/web/app/panel/Entrega.tsx', FL = 'apps/web/lib/sistema/flags.ts';
+const DDP = 'apps/web/lib/drive-despacho.ts', PI = 'pruebasIndependientes', E_DLV = 'pruebas/e2e/dlv9dd3.cjs', E_ADM = 'pruebas/e2e/adm9dd8.cjs', M30 = 'packages/db/migrations/0430_drive_pausa_candado.sql', DRD = 'apps/web/lib/drive-dinero.ts', PED = 'apps/web/lib/pedidos.ts', ENT_P = 'apps/web/app/panel/Entrega.tsx', FL = 'apps/web/lib/sistema/flags.ts';
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
   // Un límite sin motivo.
@@ -75,6 +75,12 @@ const casos = [
   [G, 'pausar escribe con el id crudo, no con el que comprobó puedeNegocio', LB, '  return cambiarPausa(s, p.id, p.ciudad, false, m);', '  return cambiarPausa(s, negocio, p.ciudad, false, m);', true],
   [G, 'puedeNegocio devuelve el id que llegó, no el de la base', LB, 'return { ok: true, ciudad: b.ciudad, id: b.id };', 'return { ok: true, ciudad: b.ciudad, id: negocio };', true],
   [N, 'puedeNegocio mira «su propio negocio» con el id crudo (otro que el que escribe)', LB, 'esSuNegocio(db(), s.id, b.id)', 'esSuNegocio(db(), s.id, negocio)', true],
+  // Revisión de 95088099: la cuenta anotada por external_delivery_id y solo con el negocio sin Drive; viva y sin anotar no va al panel; las pruebas no dejan pausas.
+  [PC, 'la cuenta anotada se vuelve a buscar por delivery_id (sin índice) en cada cotización', DDP, "select 1 from drive_events where external_delivery_id = $1 and event_name = 'API_CUENTA' limit 1`, [sigue.ext]", "select 1 from drive_events where delivery_id = $1::bigint and event_name = 'API_CUENTA' limit 1`, [entrega]", true],
+  [PC, 'viva en DoorDash pero sin anotar: el pedido va al panel (doble entrega)', DDP, 'ya: true } : falla("sin_proveedor", false)));\n      if (g.es === "sin_respuesta")', 'ya: true } : falla("sin_proveedor", true)));\n      if (g.es === "sin_respuesta")', true],
+  [PI, 'dlv9dd3 pausa tres negocios y no los reanuda', E_DLV, "values ($1, false, 'Fin de la prueba', $2::uuid)", "values ($1, true, 'Fin de la prueba', $2::uuid)", true],
+  [PI, 'adm9dd8 cuenta los pausados de toda la ciudad', E_ADM, "ok(mios(await ADM.vistaDriveCiudad(S, CIU)).length === 0, 'al terminar", "ok((await ADM.vistaDriveCiudad(S, CIU)).pausados.length === 0, 'al terminar", true],
+  [PI, 'control: la lista filtrada a los negocios de la prueba', E_ADM, "ok(mios(await ADM.vistaDriveCiudad(S, OTRA)).length === 0,", "ok(mios(await ADM.vistaDriveCiudad(S, OTRA)).length < 1,", false],
   // Controles: no deben caer.
   [G, 'control: otro texto en el «no» de pausar', LB, 'Este negocio ya tiene DoorDash en pausa.", "This business', 'Este negocio ya tiene DoorDash pausado.", "This business', false],
   [N, 'control: otro texto en el «no» del pedido suyo', LB, 'Ese pedido es de un negocio tuyo: lo cambia otra persona del equipo.', 'Ese pedido es de un negocio tuyo: lo cambia otra persona del equipo; pídeselo.', false],
