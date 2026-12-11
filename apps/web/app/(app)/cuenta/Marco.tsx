@@ -283,7 +283,8 @@ function Pieza({ b, M }: { b: Bloque; M: boolean }): ReactNode {
     case "pieza": return <>{b.el}</>;
     case "desk": return !M ? <>{b.b.map((x, i) => <Pieza key={i} b={x} M={M} />)}</> : null;
     case "tel": return M ? <>{b.b.map((x, i) => <Pieza key={i} b={x} M={M} />)}</> : null;
-    case "chips": return <div className="hs" style={{ display: "flex", gap: 6, overflowX: "auto" }}>{b.items.map((x, i) => <Chip key={i} variant={x.on ? "selected" : "filter"} onClick={x.onClick}>{x.l}</Chip>)}</div>;
+    // 11 dic (QA1) · En escritorio los chips se envuelven: con la barra escondida (.hs) y sin flechas, el último («Eventos» en Guardados) quedaba cortado y solo se llegaba con Tab o gesto de lado.
+    case "chips": return <div className={M ? "hs" : undefined} style={{ display: "flex", gap: 6, ...(M ? { overflowX: "auto" } : { flexWrap: "wrap" }) }}>{b.items.map((x, i) => <Chip key={i} variant={x.on ? "selected" : "filter"} onClick={x.onClick}>{x.l}</Chip>)}</div>;
     case "more": return <div style={{ display: "flex", justifyContent: "center" }}><Button variant="secondary" size="md" onClick={b.on}>{b.l}</Button></div>;
     case "kv": return (
       <div style={{ borderRadius: 18, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.08)", padding: "4px 16px" }}>

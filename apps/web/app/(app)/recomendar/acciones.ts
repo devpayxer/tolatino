@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { mismoOrigen, normalizarTelefono, yo } from "@/lib/cuenta";
 import { ciudades } from "@/lib/ubicacion";
 import { evento } from "@/lib/eventos";
+import { avisoSancion, efectoSancion } from "@/lib/moderacion";
 
 /* APP-NEG-RECOMENDAR: un vecino recomienda un negocio que no está. Va a la cola de Recomendaciones del Super Admin.
    El SMS al negocio («X te recomendó…», una sola vez) se manda con las notificaciones (Fase 2); nada se publica sin
@@ -12,7 +13,7 @@ export type Recomendacion = { ciudad: string; name: string; cat: string | null; 
 export type RespRec =
   | { ok: true; id: string; at: string; name: string; ciudad: string }
   | { ok: false; error: "entrar" | "faltan" | "repetida" | "muchas" | "origen" }
-  | { ok: false; error: "silenciado"; hasta: string | null; motivo: string | null };
+  | { ok: false; error: "silenciado"; aviso: { es: string; en: string } | null };
 
 const KNOW = new Set(["cli", "fam", "mio"]);
 const limpio = (s: unknown, max: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -23,9 +24,9 @@ export async function enviarRecomendacion(r: Recomendacion): Promise<RespRec> {
   if (!me) return { ok: false, error: "entrar" };
   // Silencio o bloqueo de publicación (Super Admin › Usuarios): no publica hasta que venza o se levante.
   if (me.estado === "muted") {
-    const m = (await db().query<{ reason: string }>(
-      `select reason from sanctions where target_kind = 'user' and target_id = $1::text and kind in ('mute7', 'nopub') and lifted_at is null order by starts_at desc limit 1`, [me.id])).rows[0];
-    return { ok: false, error: "silenciado", hasta: me.hasta, motivo: m?.reason ?? null };
+    // 11 dic (QA1) · El mismo aviso que Publicar y el hilo: lo escribe el servidor, con la fecha en la zona de la ciudad de la persona.
+    const av = avisoSancion(await efectoSancion(db(), me.id));
+    return { ok: false, error: "silenciado", aviso: av ? { es: av.es, en: av.en } : null };
   }
   const name = limpio(r.name, 80), where = limpio(r.where, 120), why = limpio(r.why, 280), con = limpio(r.con, 60);
   const casa = !!r.casa, know = KNOW.has(String(r.know)) ? String(r.know) : null;

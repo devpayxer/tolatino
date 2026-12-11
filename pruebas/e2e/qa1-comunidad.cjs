@@ -107,7 +107,9 @@ const ZW = '​'.repeat(12);
   ok(await contiene(c, 'Publicación que C guarda y luego se oculta') && await contiene(c, 'YARITZA A.'), 'Guardados › Comunidad lista lo guardado con su autora');
   await c.screenshot({ path: ENT.S + '/cap/qa1-guardados-m.png', fullPage: true });
   const ad = await esc(C); await ad.goto(B + '/cuenta/guardados?f=pub'); await ad.getByText('Publicación que C va a guardar').first().waitFor();
-  ok(await ad.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'escritorio: sin scroll horizontal'); await ad.screenshot({ path: ENT.S + '/cap/qa1-guardados-d.png', fullPage: true });
+  ok(await ad.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'escritorio: sin scroll horizontal');
+  const col = await ad.evaluate(() => { const ch = [...document.querySelectorAll('[role=button]')]; const ult = ch.find((e) => /^(Eventos|Events) ·/.test(e.innerText)); const pad = ult && ult.parentElement; return ult && { ult: ult.getBoundingClientRect().right, rail: pad.getBoundingClientRect().right, corta: pad.scrollWidth > pad.clientWidth + 1 }; });
+  ok(!!col && col.ult <= col.rail + 1 && !col.corta, 'escritorio: todos los chips de Guardados se ven (el último, «Eventos», no queda cortado)'); await ad.screenshot({ path: ENT.S + '/cap/qa1-guardados-d.png', fullPage: true });
   // oculta por el equipo, borrada por la autora y de alguien bloqueado: no salen
   sql(`update com_posts set status = 'hidden', hidden_by = 'admin', hidden_reason = 'prueba qa1', hidden_at = now() where id = ${P3}`);
   sql(`insert into user_blocks (user_id, target_user_id, kind) values ('${RC}', '${RA}', 'block') on conflict do nothing`);
@@ -180,6 +182,12 @@ const ZW = '​'.repeat(12);
   const y2 = await (await b.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Pacific/Auckland' })).newPage(); await entrar(y2, Y); await y2.goto(B + '/comunidad');
   const rs = await repetir(y2, cm, cm.body.replace(/"\d+"/, `"${P6}"`).replace(/Comentario normal de prueba \[qa1\]/, 'Comentario que no debe pasar ' + TAG));
   ok(/"ok":false/.test(rs) && rs.includes(`hasta el ${diaNY}`) && sql(`select count(*) from com_comments where post_id = ${P6}`) === '0', `el servidor niega comentar con silencio y dice «hasta el ${diaNY}»`);
+  // «Recomendar un negocio que no está»: el mismo aviso del servidor, con la fecha de la ciudad (no la del navegador de Auckland)
+  await y2.goto(B + '/recomendar?q=colmado'); await y2.getByPlaceholder('Ej.: Pica Pollo La Vieja Fefa').fill('Colmado La Esquina Prueba'); await y2.getByText('Comida y Bebidas', { exact: true }).click();
+  await y2.getByPlaceholder('Calle o dirección').fill('12 E Broad St'); await y2.getByText('Soy cliente', { exact: true }).click(); await y2.getByText('Enviar recomendación').click();
+  await y2.getByText('No puedes publicar ni comentar hasta el').first().waitFor();
+  ok((await texto(y2)).includes(`No puedes publicar ni comentar hasta el ${diaNY}: Prueba QA1. Puedes leer, votar y reportar.`), `Recomendar con silencio: el mismo aviso con la fecha de Nueva York («hasta el ${diaNY}»), no la del navegador`);
+  await y2.screenshot({ path: ENT.S + '/cap/qa1-silencio-recomendar-m.png' });
   libre();
 
   // ── Deja todo como estaba ──

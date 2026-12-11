@@ -12286,6 +12286,7 @@
   {"id":"APP-RECOMENDAR.e2-b68c0d3036dd","es":"Le escribimos al negocio","en":"We text the business","max_len":40,"locked":false,"n":1,"donde":["app/(app)/recomendar/Recomendar.tsx"]},
   {"id":"APP-RECOMENDAR.e2-b94ca0e3d9ec","es":"SALE COMO","en":"SHOWS AS","max_len":40,"locked":false,"n":1,"donde":["app/(app)/recomendar/Recomendar.tsx"]},
   {"id":"APP-RECOMENDAR.e2-bafe0bf3ec0d","es":"Enviar recomendación","en":"Send recommendation","max_len":40,"locked":false,"n":1,"donde":["app/(app)/recomendar/Recomendar.tsx"]},
+  {"id":"APP-RECOMENDAR.e2-bf66757784ed","es":"No puedes publicar por ahora.","en":"You can’t post for now.","max_len":50,"locked":false,"n":1,"donde":["app/(app)/recomendar/Recomendar.tsx"]},
   {"id":"APP-RECOMENDAR.e2-c645482e504c","es":"CATEGORÍA","en":"CATEGORY","max_len":40,"locked":false,"n":9,"donde":["app/(app)/recomendar/Recomendar.tsx","app/admin/Catalogo.tsx","app/admin/Colas.tsx","app/admin/Crecimiento.tsx","app/admin/Negocios.tsx","app/panel/Servicios.tsx","app/panel/envios-bloques.ts"]},
   {"id":"APP-RECOMENDAR.e2-c9210699dc01","es":"¿Cómo se llama?","en":"What is it called?","max_len":40,"locked":false,"n":1,"donde":["app/(app)/recomendar/Recomendar.tsx"]},
   {"id":"APP-RECOMENDAR.e2-cf1ed0206c97","es":"Recomendar otro","en":"Recommend another","max_len":40,"locked":false,"n":1,"donde":["app/(app)/recomendar/Recomendar.tsx"]},

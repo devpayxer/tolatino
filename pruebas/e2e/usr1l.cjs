@@ -42,7 +42,7 @@ const confirmar = async (a, { elegir, plantilla, motivo, cta = 'Confirmar' }) =>
   await v.goto(B + '/cuenta'); await v.locator('text=/No puedes publicar hasta el/').waitFor(); await shot(v, 'l3-cuenta-silencio-m.png', false);
   await v.goto(B + '/recomendar?q=colmado'); await v.getByPlaceholder('Ej.: Pica Pollo La Vieja Fefa').fill('Colmado La Esquina Prueba'); await v.getByText('Comida y Bebidas', { exact: true }).click();
   await v.getByPlaceholder('Calle o dirección').fill('12 E Broad St'); await v.getByText('Soy cliente', { exact: true }).click(); await v.getByText('Enviar recomendación').click();
-  await v.locator('text=/No puedes publicar hasta el/').waitFor(); await shot(v, 'l4-recomendar-silencio-m.png', false); ok(true, 'silencio → no recomienda («No puedes publicar hasta el…»)');
+  await v.locator('text=/No puedes publicar ni comentar hasta el/').waitFor(); await shot(v, 'l4-recomendar-silencio-m.png', false); ok(true, 'silencio → no recomienda («No puedes publicar ni comentar hasta el…»)');
   // Levantar
   await t(a, 'Levantar').click(); await confirmar(a, { motivo: 'Se aclaró con la vecina' }); await a.locator('text=Sanción levantada.').waitFor();
   // Suspender 14 días → sesión cerrada y al entrar ve hasta cuándo
