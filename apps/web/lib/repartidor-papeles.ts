@@ -582,7 +582,7 @@ async function avisosPorVencer(B: InstanceType<(typeof import("./barrido-uno"))[
    app», con consentimiento nuevo) y, al vencer, el de «venció». Solo la última verificación con resultado de la persona (si ya pidió otra, ya renueva: no se
    le avisa; una más nueva que venció o se canceló SIN completarse no cuenta, como en driver_antecedentes_vigentes), de quien sigue en el alta, activo o en pausa. Se marca por tramo (aviso_dias, 0350) después de avisar; la llave «unaVez» evita el doble. */
 async function avisosRenovacion(B: InstanceType<(typeof import("./barrido-uno"))["Fallos"]>): Promise<number> {
-  const filas = (await db().query<{ id: string; user_id: string; vence: string; tramo: number }>(
+  const filas = (await qAcceso<{ id: string; user_id: string; vence: string; tramo: number }>(BARRIDO,
     `select x.id::text, x.user_id::text, x.renew_due::text as vence, x.tramo from (
        select c.id, c.user_id, c.renew_due, c.aviso_dias,
               case when c.status = 'expired' or c.renew_due < hoy_en_ciudad(c.city_id) then 0 when c.renew_due - hoy_en_ciudad(c.city_id) <= 7 then 7 else 30 end as tramo
@@ -598,7 +598,7 @@ async function avisosRenovacion(B: InstanceType<(typeof import("./barrido-uno"))
   await B.cada(filas, (k) => `bgc ${k.id}`, async (k) => {
     if (k.tramo === 0) await avisarA(k.user_id, "drv_bgc_vencida", {}, `bgc-vencida:${k.id}`);
     else { const f = fechaBi(k.vence); await avisarA(k.user_id, "drv_bgc_renueva", { fecha: f.es, fecha_en: f.en }, `bgc-renueva:${k.id}:${k.tramo}`); }
-    await db().query(`update driver_background_checks set aviso_dias = $2 where id = $1::bigint and status in ('clear', 'expired') and (aviso_dias is null or aviso_dias > $2)`, [k.id, k.tramo]);
+    await qAcceso(BARRIDO, `update driver_background_checks set aviso_dias = $2 where id = $1::bigint and status in ('clear', 'expired') and (aviso_dias is null or aviso_dias > $2)`, [k.id, k.tramo]);
     n++;
   });
   return n;
