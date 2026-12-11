@@ -21,6 +21,7 @@
 4. **Llamar** con número oculto (Telnyx), solo con el pedido activo. Nadie ve el número del otro.
 5. **Papeles del independiente:** licencia, seguro del carro y verificación de antecedentes (servicio pagado nuevo).
 6. **Si nadie lo toma:** se avisa y se devuelve el dinero. Sin Uber Direct.
+   > **BN (11 dic):** DoorDash Drive entra como respaldo del repartidor del negocio; el independiente, Envíos y Mandao pasan a la segunda etapa, apagados. Ver docs/diseno/plan/doordash-drive.md.
 
 **Qué hay hoy:** solo el repartidor del negocio (`delivery_drivers.business_id` obligatorio; el negocio le paga fuera de la app), con oferta de
 cuenta regresiva, códigos de recogida y del cliente, prueba de entrega con foto privada, mensajes fijos, ubicación en vivo, modo sin conexión,
@@ -53,6 +54,7 @@ con transferencias a personas e Instant Payouts habilitados en la cuenta real.
 
 ### 1.2 Lo que NO se hace en este bloque
 - **Uber Direct, DoorDash Drive o cualquier flota externa** (AZ; DA-02 sigue después de abrir). El prototipo trae `fallback: 'uber'`: no se construye.
+  > **BN (11 dic):** DoorDash Drive entra como respaldo del repartidor del negocio; el independiente, Envíos y Mandao pasan a la segunda etapa, apagados. Ver docs/diseno/plan/doordash-drive.md.
 - **Lotes** (dos pedidos en una ruta): DA de fase 9, sigue fuera. Un repartidor lleva un tramo a la vez.
 - **Pago del fijo por To'Latino** (`payer: 'tl'` del prototipo): AZ dice que al fijo le paga el negocio. Queda como duda §10 #1.
 - **Efectivo en Envíos y Mandao:** solo tarjeta. (El pedido de comida con pago en el local sigue como está, solo con repartidor del negocio.)

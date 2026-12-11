@@ -15,6 +15,8 @@ Nomenclatura: área `DLV` (app de delivery) y `CHK` (app de check-in).
 > (ya no v1.1); al independiente **sí** se le piden licencia, seguro del carro y verificación de antecedentes (al repartidor fijo de un
 > negocio, no); hay **llamada con número oculto**; **no** hay Uber Direct ni otra flota externa conectada. Donde este documento diga otra
 > cosa, manda AZ y su plan: `docs/diseno/plan/repartidor-envios-mandao.md`.
+>
+> **BN (11 dic):** DoorDash Drive entra como respaldo del repartidor del negocio; el independiente, Envíos y Mandao pasan a la segunda etapa, apagados. Ver docs/diseno/plan/doordash-drive.md. Para esta app: Drive va por API; DoorDash y Uber Eats como plataforma manual (`who = external`) siguen igual.
 
 # PARTE 1 — App de Delivery (`DLV`)
 
@@ -27,6 +29,7 @@ Nomenclatura: área `DLV` (app de delivery) y `CHK` (app de check-in).
   entrega se despacha por la plataforma externa (integración a validar en el
   bloque 5; mientras no exista API, el negocio la marca como "entrega por
   {plataforma}" y registra el seguimiento a mano).
+  > **BN (11 dic):** DoorDash Drive entra como respaldo del repartidor del negocio; el independiente, Envíos y Mandao pasan a la segunda etapa, apagados. Ver docs/diseno/plan/doordash-drive.md.
 - **Entrega por To' Latino (repartidores propios de la plataforma)** queda
   para **más adelante**, "ya cuando estemos bien". Se diseña la estructura
   desde ahora (misma app, mismo flujo) pero **no se lanza en v1.0**.
@@ -133,6 +136,7 @@ Misma app, mismo flujo de entrega; cambia quién asigna y quién paga.
   / **To' Latino (futuro)**; combinable por horario, zona o tipo de ítem.
 - **Plataforma externa**: elegir proveedor, referencia/tracking del envío,
   costo que se cobra al cliente, estado sincronizado (si hay API) o manual.
+  > **BN (11 dic):** DoorDash Drive entra como respaldo del repartidor del negocio; el independiente, Envíos y Mandao pasan a la segunda etapa, apagados. Ver docs/diseno/plan/doordash-drive.md.
 - **Mis repartidores**: invitar (código), lista, estado, activos ahora,
   historial, calificación, quitar.
 - **Despacho**: pedidos listos para salir, asignar manual o automático,
