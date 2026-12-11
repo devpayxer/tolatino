@@ -163,7 +163,8 @@
    "sql9u",
    "altfin-fiestas",
    "sqlsq2-repartidor",
-   "vid001"
+   "vid001",
+   "adm9dd8"
   ],
   [
    "cat1m",
@@ -782,6 +783,7 @@
   "din9dd2": 15,
   "dlv9dd3": 5,
   "ped9dd7": 130,
-  "pan-hoy": 48
+  "pan-hoy": 48,
+  "adm9dd8": 40
  }
 }

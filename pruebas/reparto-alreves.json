@@ -301,9 +301,10 @@
   "alrevesEvtPagoNoche": 120,
   "alrevesSegundaEtapa": 235,
   "alrevesDriveDinero": 40,
-  "alrevesDriveWebhook": 44,
+  "alrevesDriveWebhook": 46,
   "alrevesDriveIdem": 3,
   "alrevesDriveConsentimiento": 6,
-  "alrevesHoyPermiso": 4
+  "alrevesHoyPermiso": 4,
+  "alrevesDriveAdmin": 17
  }
 }
