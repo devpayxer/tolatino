@@ -1,5 +1,4 @@
 "use server";
-import { avisarPedido } from "@/lib/avisos";
 import { mismoOrigen } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
 import { guardarReglaDrive, limitesDrive, type ValoresDrive } from "@/lib/drive-dinero";
@@ -32,14 +31,23 @@ export async function driveGuardar(id: string, v: ValoresDrive, vista: string | 
   const A = await driveAjustes(a.negocio.id);
   if (!A) return no("DoorDash todavía no está disponible en tu ciudad.", "DoorDash is not available in your city yet.");
   const prenderlo = v?.modo === "fallback" || v?.modo === "always";
-  const falta = prenderlo && (await faltaLeyes(a.negocio.id));
-  if (falta && leyes !== true) return no("Para encender DoorDash, acepta que cumples las leyes de comida de tu estado.", "To turn DoorDash on, accept that you comply with your state’s food laws.");
   const antes = { modo: A.valores.modo, cliente: A.valores.cliente, cargo: A.valores.cargo, desde: A.valores.desde, rebajado: A.valores.rebajado, tope: A.valores.tope };
-  const r = await guardarReglaDrive(a.negocio.id, a.yo.id, v, vista, async (c, regla) => {
-    await auditar(c, a, "drive.regla", antes, { regla, modo: v.modo, cliente: v.cliente, cargo: v.cargo, desde: v.desde, rebajado: v.rebajado, tope: v.tope });
-    // BP · La aceptación queda en la auditoría (solo inserción), con la transacción de la regla: las dos o ninguna.
-    if (falta) await auditar(c, a, "negocio.leyes_comida", null, { linea: "cumplo las leyes de comida de mi estado", via: "entrega" });
-  });
+  let r: Awaited<ReturnType<typeof guardarReglaDrive>>;
+  try {
+    r = await guardarReglaDrive(a.negocio.id, a.yo.id, v, vista, async (c, regla) => {
+      // BP · Una cocina de casa que ENCIENDE DoorDash tiene que haber aceptado la línea de las leyes de comida: lo exige el SERVIDOR, dentro de la transacción
+      // de la regla (con su candado), no la pantalla. Sin aceptarla, nada se guarda (la regla nueva se deshace). Con «reparto.drive_sin_cocinas_casa»
+      // encendido en su ciudad, la base ni deja insertar la regla (business_drive_rules_antes: drive_cocina_casa).
+      const falta = prenderlo && (await faltaLeyes(a.negocio.id, c));
+      if (falta && leyes !== true) throw Object.assign(new Error("drive: falta aceptar las leyes de comida"), { hint: "drive_leyes" });
+      await auditar(c, a, "drive.regla", antes, { regla, modo: v.modo, cliente: v.cliente, cargo: v.cargo, desde: v.desde, rebajado: v.rebajado, tope: v.tope });
+      // La aceptación queda en la auditoría (solo inserción), con la transacción de la regla: las dos o ninguna.
+      if (falta) await auditar(c, a, "negocio.leyes_comida", null, { linea: "cumplo las leyes de comida de mi estado", via: "entrega" });
+    });
+  } catch (e) {
+    if ((e as { hint?: string })?.hint === "drive_leyes") return no("Para encender DoorDash, acepta que cumples las leyes de comida de tu estado.", "To turn DoorDash on, accept that you comply with your state’s food laws.");
+    throw e;
+  }
   return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
 
@@ -55,13 +63,13 @@ export async function driveEjemplo(id: string, v: ValoresDrive): Promise<Res & {
   return { ok: true, ejemplo: ej };
 }
 
-/* «Cancelar DoorDash»: solo el dueño (o quien tiene todo el panel): lo que DoorDash cobre por cancelar lo paga el negocio. */
+/* «Cancelar DoorDash»: solo el dueño (o quien tiene todo el panel): lo que DoorDash cobre por cancelar lo paga el negocio. Cancela SOLO el viaje: el pedido sigue
+   y lo lleva el equipo del negocio (al cliente no se le avisa una cancelación que no hubo). Cancelar el pedido es la acción de siempre. */
 export async function driveCancelar(id: string, numero: string): Promise<Res> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
   if (!(a.kind === "owner" || a.partes.includes("all"))) return no("Cancelar el viaje de DoorDash lo hace el dueño: lo que DoorDash cobre lo paga el negocio.", "Only the owner cancels the DoorDash trip: what DoorDash charges is paid by the business.");
   const r = await cancelarEntregaDriveNegocio({ negocio: a.negocio.id, numero: String(numero ?? ""), userId: a.yo.id, motivo: "El negocio canceló DoorDash desde el panel" });
   if (!r.ok) return { ok: false, mensaje: r.msg };
-  await avisarPedido(String(numero), "ord_no");
   return { ok: true };
 }

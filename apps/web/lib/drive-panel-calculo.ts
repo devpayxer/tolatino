@@ -52,7 +52,7 @@ export function antesDeAceptar(costoMillas: number | null, clienteCents: number,
     : { es: `Si lo lleva DoorDash: unos ${usd(costo)}, cubres hasta ${usd(cubre)}.`, en: `If DoorDash takes it: about ${usd(costo)}, you cover up to ${usd(cubre)}.` };
 }
 
-/* Lo que cuesta cancelar según el estado del viaje (plan §4.7): antes de un Dasher, solo el costo si DoorDash cobra algo (por confirmar); con Dasher asignado, la API
+/* Lo que cuesta cancelar EL VIAJE según su estado (plan §4.7; «Cancelar DoorDash» no cancela el pedido: sigue con el equipo del negocio y el cliente no recibe devolución): antes de un Dasher, solo el costo si DoorDash cobra algo (por confirmar); con Dasher asignado, la API
    no deja cancelar (va a soporte) y se paga la entrega completa. Después de recoger, no se cancela. `costo`: el aceptado (fee + tax) o, antes, el estimado. */
 export type PasoCancelar = "no_aun" | "sin_dasher" | "con_dasher" | "recogido" | "final";
 export function pasoCancelar(estado: string): PasoCancelar {
@@ -64,9 +64,9 @@ export function pasoCancelar(estado: string): PasoCancelar {
 }
 export function costoDeCancelar(estado: string, costo: number): Bi {
   switch (pasoCancelar(estado)) {
-    case "no_aun": return { es: "Todavía no hay Dasher: se cancela sin costo. El cliente recibe todo su dinero.", en: "There is no Dasher yet: it cancels at no cost. The customer gets all their money back." };
-    case "sin_dasher": return { es: `Todavía no hay Dasher. DoorDash puede cobrar algo por cancelar (por confirmar) y lo pagas tú, hasta ${usd(costo)}. El cliente recibe todo su dinero.`, en: `There is no Dasher yet. DoorDash may charge something to cancel (to be confirmed) and you pay it, up to ${usd(costo)}. The customer gets all their money back.` };
-    case "con_dasher": return { es: `Ya hay un Dasher: DoorDash no deja cancelar desde aquí. Se pasa a soporte y, si se cancela, DoorDash cobra la entrega completa (${usd(costo)}) y la pagas tú. El cliente recibe todo su dinero.`, en: `A Dasher is already assigned: DoorDash does not allow cancelling from here. It goes to support and, if it is cancelled, DoorDash charges the full delivery (${usd(costo)}) and you pay it. The customer gets all their money back.` };
+    case "no_aun": return { es: "Todavía no hay Dasher: se cancela sin costo.", en: "There is no Dasher yet: it cancels at no cost." };
+    case "sin_dasher": return { es: `Todavía no hay Dasher. DoorDash puede cobrar algo por cancelar (por confirmar) y lo pagas tú, hasta ${usd(costo)}.`, en: `There is no Dasher yet. DoorDash may charge something to cancel (to be confirmed) and you pay it, up to ${usd(costo)}.` };
+    case "con_dasher": return { es: `Ya hay un Dasher: DoorDash no deja cancelar desde aquí. Se pasa a soporte y, si se cancela, DoorDash cobra la entrega completa (${usd(costo)}) y la pagas tú.`, en: `A Dasher is already assigned: DoorDash does not allow cancelling from here. It goes to support and, if it is cancelled, DoorDash charges the full delivery (${usd(costo)}) and you pay it.` };
     default: return { es: "Ya recogió el pedido: no se puede cancelar.", en: "They already picked up the order: it can't be cancelled." };
   }
 }

@@ -87,7 +87,7 @@ export async function driveDePedido(negocio: string, numero: string): Promise<Dr
   if (pasos.length && !ultimo) pasos[pasos.length - 1]!.now = true;
   return {
     estado: d.status, vivo, dasher: d.dasher, vehiculo: d.vehiculo, llegaLocal: d.pickup_eta && vivo && !d.recogida ? hora(hm2m(d.pickup_eta)) : null, llegaCliente: d.dropoff_eta && vivo ? hora(hm2m(d.dropoff_eta)) : null,
-    seguimiento: d.tracking, costo, costoReal, cliente: d.cli, cubres: Math.max(0, costo - d.cli), propina: d.tip ?? d.tip_split,
+    seguimiento: vivo ? d.tracking : null /* el enlace solo mientras el viaje sigue */, costo, costoReal, cliente: d.cli, cubres: Math.max(0, costo - d.cli), propina: d.tip ?? d.tip_split,
     cancelar: { puede: vivo && cancelarPaso !== "recogido" && cancelarPaso !== "final", costo: costoDeCancelar(d.status, costo), soporte: d.soporte }, porQue: d.razon, pasos,
   };
 }
@@ -123,8 +123,8 @@ export async function driveDeLaSemana(negocio: string): Promise<DriveSemana | nu
 
 /* ── El alta (BP): cocina de casa y la línea de las leyes de comida ── */
 /* ¿Declaró que cocina en casa y todavía no aceptó la línea? (Lo usa la pantalla de Entrega antes de encender DoorDash.) */
-export async function faltaLeyes(negocio: string): Promise<boolean> {
-  return !!(await db().query(
+export async function faltaLeyes(negocio: string, c: Pick<import("pg").PoolClient, "query"> = db()): Promise<boolean> {
+  return !!(await c.query(
     `select 1 from businesses b where b.id = $1 and drive_cocina_casa(b.id)
         and not exists (select 1 from audit_entries a where a.action = 'negocio.leyes_comida' and a.target_kind = 'business' and a.target_id = b.id)`, [negocio])).rowCount;
 }

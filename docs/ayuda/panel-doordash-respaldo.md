@@ -29,7 +29,7 @@ Solo el dueño ve **Cancelar DoorDash**. Debajo dice lo que cuesta según el est
 | Buscando Dasher (todavía sin Dasher) | Se cancela sin costo para ti. |
 | Con Dasher asignado | DoorDash no deja cancelar por su sistema: la cancelación pasa a soporte y DoorDash puede cobrar el viaje completo, que pagas tú. |
 | Ya recogió el pedido | No se puede cancelar. |
-Cancelar una entrega cancela también el pedido: **el cliente recibe su dinero completo** y se le avisa.
+Cancelar DoorDash cancela **solo el viaje, no el pedido**: el pedido sigue aceptado en tu panel y lo lleva tu equipo (o lo cambias a recoger). Al cliente no se le devuelve nada porque su pedido sigue en pie. Ese pedido ya no se vuelve a mandar solo a DoorDash. Si quieres cancelar el pedido entero, usa la cancelación de siempre del pedido.
 
 ## Cocina en casa y las leyes de comida
 - En el alta, si eliges **Comida** y **Cocino en mi casa**, tienes que marcar **Cumplo las leyes de comida de mi estado** para publicar.
@@ -44,13 +44,14 @@ Cancelar una entrega cancela también el pedido: **el cliente recibe su dinero c
 | El viaje pasa de tu tope | No se manda: vuelve a tu panel con el aviso. |
 | Pedido con DoorDash vivo | Los botones **En camino** y **Entregado** y el reparto de tu equipo no aparecen: DoorDash avisa solo. |
 | Cancelas con el Dasher ya asignado | Pasa a soporte; el pedido sigue hasta que soporte resuelva. |
+| Pulsas Cancelar DoorDash dos veces, o desde dos pantallas | Se cancela una sola vez; la segunda dice que ya no hay viaje que cancelar. |
 | Otra persona del equipo (no el dueño) abre el pedido | Ve el estado, pero no el botón; una nota dice que solo el dueño cancela. |
 
 ## Preguntas frecuentes
 - **¿Puedo elegir el Dasher?** No. DoorDash lo asigna.
 - **¿Qué ve mi cliente?** Una tarjeta de seguimiento que dice «DoorDash» y su enlace.
 - **¿Por qué el ejemplo cambia al mover el tope?** Porque lo vuelve a calcular el servidor con lo que tienes en pantalla.
-- **¿Se descuenta de «Te llega»?** Lo que cubres se cobra al cerrar la entrega; la sección de Cobros te lo muestra aparte, para que lo veas.
+- **¿Se descuenta de «Te llega»?** Sí. Al cerrar cada viaje, To'Latino le paga a DoorDash el viaje y la propina entera, y lo toma de lo que te iba a llegar de ese pedido (el cliente ya te había pagado el envío y la propina dentro del cobro). En Cobros sale como **VIAJES DOORDASH** (lo que DoorDash cobró menos lo que te devolvimos) y **TE LLEGA** ya lo tiene restado: es lo que de verdad te transfiere Stripe. Ejemplo: pedido de $35.00 con $3.00 de envío y $3.00 de propina; el viaje cuesta $9.75. Te llegan $35.00 menos la comisión; al cerrar el viaje se toman $12.75 ($9.75 + $3.00 de propina). De esos, $6.00 los pagó el cliente: tú cubriste $6.75. Lo que no alcance a salir de ese pedido queda **PENDIENTE** y no se resta de «Te llega» hasta que se cobre.
 
 ---
 
@@ -73,7 +74,7 @@ Cancelar una entrega cancela también el pedido: **el cliente recibe su dinero c
 6. In **Payouts**, **DoorDash deliveries · this week** counts trips, what you covered, what we returned and what is still pending.
 
 ### Cancel DoorDash
-Only the owner sees **Cancel DoorDash**, with its cost by state: **searching for a Dasher** is free; **Dasher assigned**, DoorDash does not allow cancelling through its system, the request goes to support and DoorDash may charge the full trip, paid by you; **already picked up**, it cannot be cancelled. Cancelling a delivery also cancels the order: **the customer is refunded in full** and notified.
+Only the owner sees **Cancel DoorDash**, with its cost by state: **searching for a Dasher** is free; **Dasher assigned**, DoorDash does not allow cancelling through its system, the request goes to support and DoorDash may charge the full trip, paid by you; **already picked up**, it cannot be cancelled. Cancel DoorDash cancels **only the trip, not the order**: the order stays accepted on your dashboard and your team delivers it (or you switch it to pickup). The customer is not refunded because their order still stands. That order is not sent to DoorDash again on its own. To cancel the whole order, use the usual order cancellation.
 
 ### Home kitchens and food laws
 - In sign-up, choosing **Food** and **I cook at home** requires ticking **I comply with my state's food laws** to publish.
@@ -88,9 +89,11 @@ Only the owner sees **Cancel DoorDash**, with its cost by state: **searching for
 | The trip goes over your limit | It is not sent: it comes back to your dashboard with a notice. |
 | Order with live DoorDash | The **On the way** and **Delivered** buttons and your team's dispatch are hidden: DoorDash reports on its own. |
 | You cancel with the Dasher assigned | It goes to support; the order stays until support resolves it. |
+| You tap Cancel DoorDash twice, or from two screens | It is cancelled once; the second says there is no trip left to cancel. |
 | A team member (not the owner) opens the order | They see the status but not the button; a note says only the owner cancels. |
 
 ### FAQ
 - **Can I pick the Dasher?** No. DoorDash assigns one.
 - **What does my customer see?** A tracking card that says "DoorDash" and its link.
 - **Why does the example change when I move the limit?** The server recalculates it with what is on screen.
+- **Is it taken out of "You get"?** Yes. When each trip closes, To'Latino pays DoorDash the trip and the full tip, and takes it from what that order was going to pay you (the customer already paid you the delivery fee and tip inside the charge). In Payouts it shows as **DOORDASH TRIPS** (what DoorDash charged minus what we returned) and **YOU GET** already has it taken out: it is what Stripe actually transfers to you. Example: a $35.00 order with a $3.00 delivery fee and a $3.00 tip; the trip costs $9.75. You get $35.00 minus the fee; when the trip closes, $12.75 is taken ($9.75 + the $3.00 tip). The customer paid $6.00 of that: you covered $6.75. Anything that cannot come out of that order stays **PENDING** and is not taken from "You get" until it is collected.

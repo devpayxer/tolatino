@@ -31534,10 +31534,17 @@ const guardianes = {
       falla(G, L, 0, "nuevaReglaPaga: centavos enteros dentro del tope, la ciudad del rol y el candado de la ciudad");
     if (!/\["nuevaReglaPaga", "apps\/web\/lib\/reparto-paga\.ts", "motivo"\]/.test(readFileSync("guardianes/run.mjs", "utf8"))) falla(G, "guardianes/run.mjs", 0, "nuevaReglaPaga está en adminDineroConMotivo (permiso, motivo y auditoría)");
     const cp = cuerpoFn(sinComent(C), "cobrosPanel");
-    if (!/const queda = neto - arrastre;/.test(cp) || !/neto: Math\.max\(0, queda\), martes: k\.martes, arrastre, pasa: Math\.max\(0, -queda\) \}/.test(cp) || /Math\.max\(0, neto\)/.test(cp)
+    if (!/const queda = neto - arrastre;/.test(cp) || !/neto: Math\.max\(0, queda\), martes: k\.martes, arrastre, pasa: Math\.max\(0, -queda\), drive \}/.test(cp) || /Math\.max\(0, neto\)/.test(cp)
       || !/for \(const x of r\) arrastre = Math\.max\(0, arrastre - x\.neto\);/.test(cuerpoFn(sinComent(C), "arrastreDeViajes")))
       falla(G, C, 0, "una semana negativa no se pierde: lo que falta pasa al martes siguiente (arrastreDeViajes) y Cobros lo descuenta (neto = max(0, lo de la semana − arrastre); pasa = lo que no alcanza)");
-    if (!/\(await import\("\.\/reparto-paga"\)\)\.viajesDeLaSemana\(negocio\)/.test(cp) || !/const neto = k\.cobrado - k\.devuelto - k\.comision - viajes\.neto;/.test(cp)) falla(G, C, 0, "Cobros resta de lo que llega el martes lo que el negocio cubrió de viajes (viajesDeLaSemana), como línea propia");
+    if (!/\(await import\("\.\/reparto-paga"\)\)\.viajesDeLaSemana\(negocio\)/.test(cp) || !/const neto = k\.cobrado - k\.devuelto - k\.comision - viajes\.neto - drive;/.test(cp)) falla(G, C, 0, "Cobros resta de lo que llega el martes lo que el negocio cubrió de viajes (viajesDeLaSemana), como línea propia");
+    // 9dd-6 (BV, decisión del fundador 11 dic) · «Te llega» resta también DoorDash: lo recobrado de la semana (reverso de su transferencia) menos lo devuelto
+    // al negocio, de drive_recoveries; la deuda (carry) no, porque no sale de la transferencia. El arrastre semana a semana cuenta lo mismo.
+    if (!/const neto = k\.cobrado - k\.devuelto - k\.comision - viajes\.neto - drive;/.test(cp) || !/const drive = dd\.rows\[0\]\?\.dd \?\? 0;/.test(cp)
+        || !/select coalesce\(sum\(case r\.kind when 'reverse' then r\.amount_cents else -r\.amount_cents end\), 0\)::int as dd\n\s+from drive_recoveries r, c, w where r\.business_id = \$1 and r\.kind in \('reverse', 'return'\) and r\.created_at at time zone c\.tz >= w\.ini`/.test(cp))
+      falla(G, C, 0, "Cobros resta de lo que llega el martes lo que DoorDash recobró de la transferencia (reverso) menos lo devuelto al negocio, de drive_recoveries de la semana (sin la deuda)");
+    if (!/- coalesce\(lv\.via, 0\) - coalesce\(dd\.dd, 0\)\)::int as neto/.test(cuerpoFn(sinComent(C), "arrastreDeViajes")) || !/from drive_recoveries r, c, w where r\.business_id = \$1 and r\.kind in \('reverse', 'return'\) and r\.created_at at time zone c\.tz < w\.ini group by 1\)/.test(cuerpoFn(sinComent(C), "arrastreDeViajes")))
+      falla(G, C, 0, "arrastreDeViajes cuenta también lo de DoorDash (recobrado − devuelto) semana por semana: una semana negativa por DoorDash no se pierde");
     const ay = readFileSync(AY, "utf8");
     for (const w of ["Lo paga el cliente", "Lo paga el negocio", "cubre hasta", "martes", "## English", "The business pays"]) if (!ay.includes(w)) falla(G, AY, 0, `la ayuda explica «${w}»`);
   },
@@ -31670,6 +31677,61 @@ const guardianes = {
     if (!/if new\.drive_mode <> 'off' and drive_cocina_casa\(b\.id\) and flag_en_ciudad\('reparto\.drive_sin_cocinas_casa', b\.city_id\) then raise exception [^;]*hint = 'drive_cocina_casa'/.test(sp(ultimaFn("business_drive_rules_antes")))) falla(G, MIG, 0, "BP: la regla del negocio dice por qué una cocina de casa no lleva DoorDash (drive_cocina_casa), solo con la clave encendida en su ciudad");
     const cierre = cuerpoFn(d, "cerrarDrive");
     if (!cierre || /drive_regla_negocio|reglaDriveDe\(/.test(cierre) || !/join operation_drive_splits s on s\.operation_id = d\.operation_id/.test(cierre)) falla(G, D, 0, "el cierre usa lo congelado con el pedido (operation_drive_splits), nunca la regla de hoy");
+  },
+
+  /* 9dd-6 (revisión, BP y §4.7) · drivePanelNegocio: lo sensible de DoorDash en el panel del negocio.
+     (1) «Cancelar DoorDash» cancela SOLO la entrega (el pedido sigue con el equipo; ayuda admin-doordash-respaldo): la puerta del negocio
+     (lib/drive-staff.ts › cancelarEntregaDriveNegocio) busca el pedido DE ESE negocio, toma el turno del pedido (details.drive_cx, con vencimiento; el mismo que el del equipo:
+     dos «Cancelar» a la vez no llegan dos veces a DoorDash), mira con el candado que la entrega siga viva (no cancela dos veces), llama al despacho con
+     cancelaPedido: false, nunca marca el pedido cancelado y audita. (2) La acción del panel exige la parte «ord» y ser el dueño (o «all») ANTES de cancelar
+     y no avisa al cliente una cancelación que no hubo. (3) El dinero: un cierre de cancelación con el pedido vivo no devuelve nada al cliente; lo que DoorDash
+     se quedó lo paga el negocio si canceló él. (4) Las leyes de comida (BP): el SERVIDOR exige la aceptación al encender DoorDash una cocina de casa, dentro
+     de la transacción de la regla (no la pantalla) y la anota en la auditoría; el alta la exige en su paso (locOk) y solo la anota a quien cocina en casa;
+     con reparto.drive_sin_cocinas_casa la base no deja la regla. Al revés: alrevesDrivePanel. */
+  drivePanelNegocio() {
+    const G = "drivePanelNegocio", ST = "apps/web/lib/drive-staff.ts", AC = "apps/web/app/panel/acciones-drive.ts", K = "apps/web/lib/drive-dinero-calculo.ts", PN = "apps/web/lib/drive-panel.ts",
+      PA = "apps/web/app/(app)/publica/acciones.ts", PL = "apps/web/app/(app)/publica/logica.ts", MIG = "packages/db/migrations";
+    for (const f of [ST, AC, K, PN, PA, PL]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de DoorDash en el panel del negocio");
+    const st = sinComent(ST), ac = sinComent(AC), k = sinComent(K), sp = (x) => x.replace(/\s+/g, " ");
+    // (1) La puerta del negocio.
+    const cn = cuerpoFn(st, "cancelarEntregaDriveNegocio"), iu = st.indexOf("\nasync function unaCancelacion<T>("), un = iu < 0 ? "" : st.slice(iu, st.indexOf("\n}", iu + 1) + 2);
+    if (!cn) return falla(G, ST, 0, "falta cancelarEntregaDriveNegocio (la puerta del negocio para «Cancelar DoorDash»)");
+    if (!/from operations where business_id = \$1 and number = \$2 and kind in \('order', 'market_order'\)`, \[x\.negocio, String\(x\.numero\)\]/.test(cn))
+      falla(G, ST, 0, "cancelarEntregaDriveNegocio: el pedido se busca por el negocio Y su número (un negocio nunca cancela el pedido de otro)");
+    if (!/where id = \$1::bigint and \(not \(details \? 'drive_cx'\) or \(details->'drive_cx'->>'hasta'\)::timestamptz < now\(\)\)`, \[opId, marca\]\);\n\s+if \(!t\.rowCount\) return \{ tomado: false \};/.test(un)
+        || !/finally \{ await db\(\)\.query\(`update operations set details = details - 'drive_cx' where id = \$1::bigint and details->'drive_cx'->>'m' = \$2`, \[opId, marca\]\)/.test(un))
+      falla(G, ST, 0, "unaCancelacion: el turno del pedido (details.drive_cx) se toma con un update condicional que respeta uno vigente y lo suelta solo quien lo tomó (su marca)");
+    const lk = cn.search(/const k = await unaCancelacion\(o\.id, async \(\) => \{/), vv = cn.search(/status not in \('delivered', 'returned', 'cancelled', 'quote_rejected'\)`, \[o\.id\]\)\)\.rowCount\)\n\s+return \{ ok: false as const, msg: SIN_VIVA/),
+      cc = cn.search(/return cancelarEntregaDrive\(\{ opId: o\.id, por: "business", actorId: x\.userId, cancelaPedido: false, motivo: x\.motivo \}\);/);
+    if (lk < 0 || vv < 0 || cc < 0 || !(lk < vv && vv < cc)) falla(G, ST, 0, "cancelarEntregaDriveNegocio: con el turno del pedido, primero que la entrega siga viva (no se cancela dos veces) y después el despacho con cancelaPedido: false");
+    if ((cn.match(/cancelarEntregaDrive\(/g) ?? []).length !== 1 || /cancelaPedido: true/.test(cn)) falla(G, ST, 0, "cancelarEntregaDriveNegocio: «Cancelar DoorDash» cancela solo la entrega (cancelaPedido: false): el pedido sigue con el equipo");
+    if (/update operations set[^`]*status = 'cancelled'/.test(cn)) falla(G, ST, 0, "cancelarEntregaDriveNegocio: el pedido NO se cancela (sigue con el equipo del negocio)");
+    if (!/'drive\.cancelar_negocio', 'operation'/.test(cn)) falla(G, ST, 0, "cancelarEntregaDriveNegocio: queda en la auditoría (drive.cancelar_negocio)");
+    if (!/const k = await unaCancelacion\(x\.opId, async \(\) => await cancelarEntregaDrive\(/.test(cuerpoFn(st, "cancelarEntregaDriveStaff"))) falla(G, ST, 0, "cancelarEntregaDriveStaff: el mismo turno del pedido (details.drive_cx) que el negocio");
+    // (2) La acción del panel.
+    const dc = cuerpoFn(ac, "driveCancelar"), en = dc.search(/const a = await entrar\(id, "ord"\);\n\s+if \(!a\) return SIN_ACCESO;/),
+      du = dc.search(/if \(!\(a\.kind === "owner" \|\| a\.partes\.includes\("all"\)\)\) return no\(/), ca = dc.search(/await cancelarEntregaDriveNegocio\(\{ negocio: a\.negocio\.id,/);
+    if (en < 0 || du < 0 || ca < 0 || !(en < du && du < ca)) falla(G, AC, 0, "driveCancelar: primero el acceso al panel (ord) y ser el dueño (o «all»), después la puerta, con el negocio del acceso");
+    if (/avisarPedido\(/.test(dc)) falla(G, AC, 0, "driveCancelar: no avisa al cliente una cancelación del pedido que no hubo (el pedido sigue)");
+    if (!/if \(!\(await mismoOrigen\(\)\)\) return null;/.test(cuerpoFn(ac, "entrar"))) falla(G, AC, 0, "entrar: las acciones de DoorDash del panel exigen el mismo origen");
+    // (3) El dinero del cierre.
+    const pc = cuerpoFn(k, "planCierre"), vi = pc.search(/if \(!d\.cancelaPedido\) \{ if \(cierre === "cancela_negocio"\) recobrar\(queda, d\.restante\); else if \(queda\) \{ plan\.absorbe = queda; plan\.libro\.push\(\{ kind: "absorbed", centavos: queda \}\); \} return plan; \}/),
+      cl = pc.search(/plan\.cliente = completa;\n\s+const restante = /);
+    if (vi < 0 || cl < 0 || vi > cl) falla(G, K, 0, "planCierre: una cancelación con el pedido vivo (cancelaPedido falso) no devuelve nada al cliente; lo que DoorDash se quedó lo paga quien canceló");
+    // (4) Las leyes de comida.
+    const dg = cuerpoFn(ac, "driveGuardar"), g1 = dg.search(/r = await guardarReglaDrive\(a\.negocio\.id, a\.yo\.id, v, vista, async \(c, regla\) => \{/),
+      g2 = dg.search(/const falta = prenderlo && \(await faltaLeyes\(a\.negocio\.id, c\)\);\n\s+if \(falta && leyes !== true\) throw Object\.assign\(new Error\([^)]*\), \{ hint: "drive_leyes" \}\);/),
+      g3 = dg.search(/if \(falta\) await auditar\(c, a, "negocio\.leyes_comida", null,/);
+    if (g1 < 0 || g2 < 0 || g3 < 0 || !(g1 < g2 && g2 < g3)) falla(G, AC, 0, "driveGuardar: una cocina de casa que enciende DoorDash tiene que aceptar las leyes de comida; lo exige el servidor dentro de la transacción de la regla y la aceptación queda en la auditoría");
+    if (!/const prenderlo = v\?\.modo === "fallback" \|\| v\?\.modo === "always";/.test(dg)) falla(G, AC, 0, "driveGuardar: «encender» es fallback o always");
+    if (!/where b\.id = \$1 and drive_cocina_casa\(b\.id\)\n\s+and not exists \(select 1 from audit_entries a where a\.action = 'negocio\.leyes_comida' and a\.target_kind = 'business' and a\.target_id = b\.id\)/.test(cuerpoFn(sinComent(PN), "faltaLeyes")))
+      falla(G, PN, 0, "faltaLeyes: cocina de casa (drive_cocina_casa) sin la aceptación en la auditoría");
+    if (!/if \(cocinaCasa\(d\) && d\.leyes !== true\) return false;/.test(cuerpoFn(sinComent(PL), "locOk"))) falla(G, PL, 0, "locOk: el alta de una cocina de casa exige la línea de las leyes de comida (el servidor la vuelve a mirar con okPaso)");
+    const pa = sinComent(PA);
+    if (!/for \(const p of SEQ\) if \(!okPaso\(p, d\)\) return no\(/.test(pa) || !/if \(cocinaCasa\(d\)\) await c\.query\(`insert into audit_entries \([^`]*'negocio\.leyes_comida'/.test(pa))
+      falla(G, PA, 0, "publicar: el servidor revisa cada paso (okPaso, con locOk) y solo anota «negocio.leyes_comida» a quien cocina en casa");
+    if (!/if new\.drive_mode <> 'off' and drive_cocina_casa\(b\.id\) and flag_en_ciudad\('reparto\.drive_sin_cocinas_casa', b\.city_id\) then raise exception/.test(sp(ultimaFn("business_drive_rules_antes"))))
+      falla(G, MIG, 0, "business_drive_rules_antes: con reparto.drive_sin_cocinas_casa, una cocina de casa no enciende DoorDash");
   },
 
   /* 11 dic (encargo «sf», decisión BO) · cargoServicioDelServidor: el cargo de servicio al cliente (8 %, mín $0.99, máx $4.99) y el de pedido pequeño ($2 bajo

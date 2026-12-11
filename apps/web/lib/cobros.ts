@@ -1260,7 +1260,10 @@ export type CobrosPanel = {
      semana todavía no alcanza a pagar y se descuenta el martes siguiente. Nunca se pierde: neto = max(0, lo de la semana − arrastre). */
   /* BO · servicio: el cargo de servicio + pedido pequeño que pagaron los clientes con tarjeta (de To'Latino, no del negocio, no es comisión): va dentro de lo
      cobrado y no llega el martes. comision = solo la comisión del negocio. neto = cobrado − devuelto − comisión − servicio − viajes. */
-  semana: { n: number; cobrado: number; comision: number; servicio: number; devuelto: number; neto: number; martes: string; arrastre: number; pasa: number };
+  semana: { n: number; cobrado: number; comision: number; servicio: number; devuelto: number; neto: number; martes: string; arrastre: number; pasa: number;
+    /* 9dd-6 (BV) · DoorDash: lo que se le recobró al negocio esta semana (reverso de su transferencia: costo del viaje + propina entera, R = C + P) menos lo
+       que se le devolvió (transferencia nueva). Sale de su transferencia en Stripe, así que «Te llega» lo resta (como el resumen de pago de Square/DoorDash). */
+    drive: number };
   cobros: { num: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; tarjeta: string | null; disputa: string | null }[];
   tasa: number;
   /* 6e · Los pagos de eventos por fecha (lib/evt-liquidacion.ts); los pone la página del panel. */
@@ -1271,28 +1274,32 @@ export type CobrosPanel = {
 };
 /* 0313 · El arrastre de una semana negativa (encargo «paga»): desde la semana del primer viaje que el negocio cubrió, semana por semana (lunes a domingo
    en la hora de su ciudad, como Cobros), lo que le llegaba menos lo que cubrió de viajes; si da negativo, la diferencia pasa a la semana siguiente y se
-   descuenta de ella (y así, hasta que alcance). Sale del libro y de los cobros, nunca de un saldo guardado. Sin viajes cubiertos, 0 (lo de siempre). */
+   descuenta de ella (y así, hasta que alcance). Sale del libro y de los cobros, nunca de un saldo guardado. Sin viajes cubiertos, 0 (lo de siempre).
+   9dd-6 (BV) · Lo recobrado de DoorDash (reverso de la transferencia) menos lo devuelto también sale de lo que llega: cuenta igual, semana por semana. */
 export async function arrastreDeViajes(negocio: string): Promise<number> {
   const r = (await db().query<{ neto: number }>(
     `with c as (select timezone as tz from cities where id = (select city_id from businesses where id = $1)),
           w as (select date_trunc('week', now() at time zone c.tz) as ini from c),
-          p0 as (select date_trunc('week', min(l.created_at at time zone c.tz)) as ini from business_trip_ledger l, c where l.business_id = $1),
+          p0 as (select date_trunc('week', least((select min(l.created_at) from business_trip_ledger l where l.business_id = $1),
+                                                 (select min(r.created_at) from drive_recoveries r where r.business_id = $1 and r.kind in ('reverse', 'return'))) at time zone c.tz) as ini from c),
           sem as (select g as ini from p0, w, generate_series(p0.ini, w.ini - interval '1 week', interval '1 week') g where p0.ini is not null),
           pg as (select date_trunc('week', p.captured_at at time zone c.tz) as ini, sum(p.amount_cents)::bigint as cob, sum(p.refunded_cents)::bigint as dev,
                         sum(p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / p.amount_cents)::bigint as com
                    from payments p, c, p0, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.transfer_group is null
                     and p.captured_at at time zone c.tz >= p0.ini and p.captured_at at time zone c.tz < w.ini group by 1),
           lv as (select date_trunc('week', l.created_at at time zone c.tz) as ini, sum(case when l.kind = 'cover' then l.amount_cents else -l.amount_cents end)::bigint as via
-                   from business_trip_ledger l, c, w where l.business_id = $1 and l.created_at at time zone c.tz < w.ini group by 1)
-     select (coalesce(pg.cob, 0) - coalesce(pg.dev, 0) - coalesce(pg.com, 0) - coalesce(lv.via, 0))::int as neto
-       from sem left join pg on pg.ini = sem.ini left join lv on lv.ini = sem.ini order by sem.ini`, [negocio])).rows;
+                   from business_trip_ledger l, c, w where l.business_id = $1 and l.created_at at time zone c.tz < w.ini group by 1),
+          dd as (select date_trunc('week', r.created_at at time zone c.tz) as ini, sum(case r.kind when 'reverse' then r.amount_cents else -r.amount_cents end)::bigint as dd
+                   from drive_recoveries r, c, w where r.business_id = $1 and r.kind in ('reverse', 'return') and r.created_at at time zone c.tz < w.ini group by 1)
+     select (coalesce(pg.cob, 0) - coalesce(pg.dev, 0) - coalesce(pg.com, 0) - coalesce(lv.via, 0) - coalesce(dd.dd, 0))::int as neto
+       from sem left join pg on pg.ini = sem.ini left join lv on lv.ini = sem.ini left join dd on dd.ini = sem.ini order by sem.ini`, [negocio])).rows;
   let arrastre = 0;
   for (const x of r) arrastre = Math.max(0, arrastre - x.neto);
   return arrastre;
 }
 export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
   await repararPagos(negocio).catch(() => undefined);
-  const [a, s, L, f, viajes, arrastre] = await Promise.all([
+  const [a, s, L, f, viajes, arrastre, dd] = await Promise.all([
     db().query<{ status: string; bank: string | null; req: string[]; paused: boolean; why: string | null; sim: boolean; acct: string }>(
       `select status, bank_last4 as bank, requirements as req, payouts_paused as paused, paused_reason as why, simulated as sim, stripe_account_id as acct from stripe_accounts where business_id = $1`, [negocio]),
     db().query<{ n: number; cobrado: number; comision: number; servicio: number; devuelto: number; martes: string }>(
@@ -1312,14 +1319,21 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
     db().query<{ r: number }>(`select margen_comision_hoy((select city_id from businesses where id = $1)) as r`, [negocio]),
     (await import("./reparto-paga")).viajesDeLaSemana(negocio),
     arrastreDeViajes(negocio),
+    // 9dd-6 (BV) · DoorDash de la semana: lo recobrado (reverso de la transferencia) menos lo devuelto al negocio. Todos los movimientos anotados de la semana,
+    // hechos o por hacer en Stripe (el barrido los manda con su llave): salen de esta transferencia.
+    db().query<{ dd: number }>(
+      `with c as (select timezone as tz from cities where id = (select city_id from businesses where id = $1)), w as (select date_trunc('week', now() at time zone c.tz) as ini from c)
+       select coalesce(sum(case r.kind when 'reverse' then r.amount_cents else -r.amount_cents end), 0)::int as dd
+         from drive_recoveries r, c, w where r.business_id = $1 and r.kind in ('reverse', 'return') and r.created_at at time zone c.tz >= w.ini`, [negocio]),
   ]);
   const x = a.rows[0], k = s.rows[0]!;
-  const neto = k.cobrado - k.devuelto - k.comision - viajes.neto; // k.comision = todo el application_fee (comisión + cargo de servicio del cliente)
+  const drive = dd.rows[0]?.dd ?? 0;
+  const neto = k.cobrado - k.devuelto - k.comision - viajes.neto - drive; // k.comision = todo el application_fee (comisión + cargo de servicio del cliente)
   const queda = neto - arrastre;
   return {
     modo: x ? pasarela.modoDe(x.acct) : pasarela.modo(), // 9 dic (modo por cuenta) · el de SU cuenta; sin cuenta, el de lo nuevo
     cuenta: x ? { estado: x.status as CobrosPanel["cuenta"]["estado"], banco: x.bank, pide: x.req ?? [], pausado: x.paused, motivo: x.why, simulado: x.sim } : { estado: "none", banco: null, pide: [], pausado: false, motivo: null, simulado: false },
-    semana: { n: k.n, cobrado: k.cobrado, comision: k.comision - k.servicio, servicio: k.servicio, devuelto: k.devuelto, neto: Math.max(0, queda), martes: k.martes, arrastre, pasa: Math.max(0, -queda) },
+    semana: { n: k.n, cobrado: k.cobrado, comision: k.comision - k.servicio, servicio: k.servicio, devuelto: k.devuelto, neto: Math.max(0, queda), martes: k.martes, arrastre, pasa: Math.max(0, -queda), drive },
     cobros: L.rows.map((r) => ({ num: r.num, quien: r.quien, monto: r.monto, comision: r.comision, servicio: r.servicio, devuelto: r.devuelto, estado: r.estado, at: r.at, tarjeta: r.brand && r.l4 ? `${r.brand.toUpperCase()} ·· ${r.l4}` : null, disputa: r.disputa })),
     tasa: f.rows[0]?.r ?? 1000,
     viajes,

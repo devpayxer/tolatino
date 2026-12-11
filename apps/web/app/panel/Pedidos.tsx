@@ -134,9 +134,9 @@ function driveDetalle(c: Ctx, x: DetallePed, DR: DriveVista): (Bloque | null)[] 
   if (DR.cancelar.soporte && DR.vivo) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("La cancelación está con el equipo de soporte: DoorDash ya tenía un Dasher. Te avisamos cuando se resuelva.", "The cancellation is with the support team: DoorDash already had a Dasher. We will let you know when it is resolved.") });
   if (DR.cancelar.puede) {
     const dueno = c.d.kind === "owner" || c.d.partes.includes("all"), cost = es ? DR.cancelar.costo.es : DR.cancelar.costo.en;
-    out.push({ type: "note", tone: "warn", icon: "warning", t: `${cost} ${E2("El pedido se cancela.", "The order is cancelled.")}` });
+    out.push({ type: "note", tone: "warn", icon: "warning", t: `${cost} ${E2("El pedido sigue: lo lleva tu equipo.", "The order stays: your team delivers it.")}` });
     if (dueno) out.push({ type: "acts", items: [{ l: E2("Cancelar DoorDash", "Cancel DoorDash"), v: "secondary", icon: "close", off: c.pending,
-      onClick: () => { if (window.confirm(`${E2("¿Cancelar DoorDash?", "Cancel DoorDash?")}\n\n${cost}`)) c.run(() => driveCancelar(c.d.id, x.numero), E2("DoorDash cancelado. El cliente ya lo sabe y recibe todo su dinero.", "DoorDash cancelled. The customer already knows and gets all their money back.")); } }] });
+      onClick: () => { if (window.confirm(`${E2("¿Cancelar DoorDash?", "Cancel DoorDash?")}\n\n${cost}`)) c.run(() => driveCancelar(c.d.id, x.numero), E2("DoorDash cancelado. El pedido sigue en tu panel: lo lleva tu equipo.", "DoorDash cancelled. The order stays on your dashboard: your team delivers it.")); } }] });
     else out.push({ type: "note", tone: "ink", t: E2("Solo el dueño cancela el viaje: lo que DoorDash cobre lo paga el negocio.", "Only the owner cancels the trip: what DoorDash charges is paid by the business.") });
   }
   return out;

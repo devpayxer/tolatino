@@ -5,9 +5,10 @@
 //      mover el tope, lleva el costo de la tarifa pública y «pasa tu tope» cuando pasa); Guardar deja la regla y la auditoría («drive.regla»).
 //   2. Pedidos: etiqueta «DOORDASH» en la lista; detalle «Lo lleva DoorDash» en cada estado (buscando, Dasher asignado, camino al cliente, entregado, cancelado, en
 //      soporte) con su hora, enlace, costo, lo que paga el cliente y lo que cubre el negocio; nota «antes de aceptar»; sin los botones del equipo con DoorDash vivo.
-//   3. «Cancelar DoorDash»: solo el dueño; antes del Dasher cancela la entrega y el PEDIDO y el cliente recibe todo su dinero (la devolución, de verdad); con Dasher
-//      asignado (409) queda en soporte, sin cancelar el pedido; un miembro del equipo sin ser el dueño no ve el botón; queda su auditoría.
-//   4. Cobros: la línea «Entregas DoorDash · esta semana» con lo que cubrió y lo que se le devolvió.
+//   3. «Cancelar DoorDash» (decisión BV, 11 dic): solo el dueño; antes del Dasher cancela SOLO la entrega: el pedido sigue aceptado con el equipo, el cliente no
+//      recibe devolución, el cierre es «cancela_negocio» sin cancelar el pedido, queda la auditoría y el rastro, y el botón ya no sale (no se cancela dos veces);
+//      con Dasher asignado (409) queda en soporte, sin cancelar el pedido; un miembro del equipo sin ser el dueño no ve el botón.
+//   4. Cobros: la línea «Entregas DoorDash · esta semana» y «Te llega» con lo recobrado de DoorDash (reverso) restado: VIAJES DOORDASH = recobrado − devuelto.
 //   5. El alta y las leyes de comida: Comida + «Cocino en mi casa» pide aceptar «Cumplo las leyes de comida de mi estado» (alta y Entrega); queda en la auditoría.
 // Precondiciones propias (corre dos veces seguidas): el negocio de siempre (Sabor Dominicano, dueño +1 570 555 0133); sus pedidos (con la etiqueta de esta corrida) y su
 // cliente son de aquí; enciende «reparto.drive» en hzl y pone el simulador de DoorDash del servidor (TOLATINO_DRIVE_SIMULADOR=1 al servir), y lo deja como estaba.
@@ -258,22 +259,31 @@ async function entrega(P0, estado, o = {}) {
     await clic(m.getByRole('button', { name: /Cancelar DoorDash/ })); await dormir(2500);
     const stC = sql(`select o.status || '|' || (d.support_at is not null)::text || '|' || d.status from operations o join drive_deliveries d on d.operation_id = o.id where o.number = '${Pc.num}'`);
     ok(/^confirmed\|true\|/.test(stC), 'con Dasher asignado: DoorDash no deja, queda en soporte y el pedido sigue (' + stC + ')');
-    // 3c · antes del Dasher: se cancela la entrega y el pedido, el cliente recibe todo
+    // 3c · antes del Dasher: se cancela SOLO la entrega; el pedido sigue con el equipo y el cliente no recibe devolución (BV)
     const reemb0 = Number(sql(`select coalesce(sum(r.amount_cents), 0) from refunds r join payments p on p.id = r.payment_id where p.operation_id = ${Pb.op}`));
-    await detalle(m, Pb.num);
+    t = await detalle(m, Pb.num);
+    ok(/El pedido sigue: lo lleva tu equipo/.test(t) && !/recibe todo su dinero/.test(t), 'antes de cancelar dice qué pasa después: el pedido sigue y lo lleva tu equipo');
+    await capLarga(m, '16b-pedido-cancelar-doordash-telefono-v2');
+    await detalle(d, Pb.num); await cap(d, '16c-pedido-cancelar-doordash-escritorio-v2');
     let dialogo = '';
     m.removeAllListeners('dialog'); m.on('dialog', async (x) => { dialogo = x.message(); await x.accept(); });
     await clic(m.getByRole('button', { name: /Cancelar DoorDash/ })); await dormir(500);
-    for (let i = 0; i < 40 && sql(`select status from operations where number = '${Pb.num}'`) !== 'cancelled'; i++) await dormir(500);
+    for (let i = 0; i < 40 && sql(`select status from drive_deliveries where operation_id = ${Pb.op}`) !== 'cancelled'; i++) await dormir(500);
     ok(/Cancelar DoorDash|Cancel DoorDash/.test(dialogo) && /cobrar|charge|sin costo|no cost/i.test(dialogo), 'pide confirmar diciendo lo que cuesta');
-    const stB = sql(`select o.status || '|' || coalesce(o.cancelled_by, '') || '|' || d.status from operations o join drive_deliveries d on d.operation_id = o.id where o.number = '${Pb.num}'`);
-    ok(/^cancelled\|business\|cancelled$/.test(stB), 'antes del Dasher: la entrega y el pedido quedan cancelados por el negocio (' + stB + ')');
-    const reemb1 = Number(sql(`select coalesce(sum(r.amount_cents), 0) from refunds r join payments p on p.id = r.payment_id where p.operation_id = ${Pb.op} and r.status = 'done'`));
-    const totalB = Number(sql(`select total_cents from operations where number = '${Pb.num}'`));
-    ok(reemb1 - reemb0 === totalB && totalB > 0, `el cliente recibe TODO su dinero de vuelta (${reemb1 - reemb0} de ${totalB})`);
-    ok(sql(`select count(*) from audit_entries where action = 'drive.cancelar_negocio' and at > now() - interval '5 minutes'`) !== '0', 'queda en la auditoría («drive.cancelar_negocio»)');
-    ok(sql(`select count(*) from operation_events where operation_id = ${Pb.op} and kind = 'cancelled'`) !== '0', 'queda en el historial del pedido («cancelled»)');
-    await hay(m, /Cancelado/); await capLarga(m, '17-pedido-cancelado-telefono');
+    const stB = sql(`select o.status || '|' || coalesce(o.cancelled_by, '') || '|' || d.status || '|' || coalesce(d.cancelled_by, '') from operations o join drive_deliveries d on d.operation_id = o.id where o.number = '${Pb.num}'`);
+    ok(/^confirmed\|\|cancelled\|business$/.test(stB), 'antes del Dasher: la entrega queda cancelada por el negocio y el PEDIDO sigue aceptado (' + stB + ')');
+    const reemb1 = Number(sql(`select coalesce(sum(r.amount_cents), 0) from refunds r join payments p on p.id = r.payment_id where p.operation_id = ${Pb.op}`));
+    ok(reemb1 - reemb0 === 0, `el cliente no recibe devolución: su pedido sigue en pie (${reemb1 - reemb0})`);
+    const kB = sql(`select closing || '|' || order_cancelled::text || '|' || customer_refund_cents from drive_closures where operation_id = ${Pb.op}`);
+    ok(kB === 'business_cancel|false|0', `el cierre del dinero: «cancela_negocio» sin cancelar el pedido ni devolver (${kB})`);
+    ok(sql(`select count(*) from audit_entries where action = 'drive.cancelar_negocio' and target_id = '${Pb.op}' and after->>'cancelaPedido' = 'false'`) === '1', 'queda UNA vez en la auditoría («drive.cancelar_negocio», sin cancelar el pedido)');
+    ok(sql(`select count(*) from operation_events where operation_id = ${Pb.op} and kind = 'drive_cancelada_negocio'`) === '1' && sql(`select count(*) from operation_events where operation_id = ${Pb.op} and kind = 'cancelled'`) === '0', 'el rastro en el pedido dice que lo lleva el equipo (y no «cancelado»)');
+    ok(sql(`select count(*) from operations where id = ${Pb.op} and details ? 'drive_cx'`) === '0', 'el turno de la cancelación se soltó');
+    await hay(m, /Cancelado por ti/);
+    t = await cuerpo(m);
+    ok(/Cancelado por ti/.test(t) && !(await vis(m.getByRole('button', { name: /Cancelar DoorDash/ }))) && /Lo lleva tu equipo|Cancelaste DoorDash/.test(t), 'después: «Cancelado por ti», el rastro «Cancelaste DoorDash: lo lleva tu equipo» y sin el botón (no se cancela dos veces)');
+    await capLarga(m, '17-pedido-cancelado-telefono-v2');
+    await detalle(d, Pb.num); await cap(d, '17b-pedido-cancelado-escritorio-v2');
     // 3d · el servidor decide: el costo de cancelar por estado
     ok(/sin costo/i.test(PC.costoDeCancelar('requesting', 975).es) && /9\.75/.test(PC.costoDeCancelar('confirmed', 975).es) && /no se puede/.test(PC.costoDeCancelar('picked_up', 975).es), 'costoDeCancelar por estado (lo dice el servidor)');
 
@@ -286,9 +296,21 @@ async function entrega(P0, estado, o = {}) {
     ok(await hay(m, /ENTREGAS DOORDASH/), 'Cobros: la línea «Entregas DoorDash · esta semana»');
     t = await cuerpo(m);
     ok(/CUBRISTE/.test(t) && /VIAJES/.test(t), '…con los viajes y lo que cubriste');
+    // BV · «Te llega» resta lo que DoorDash recobró de la transferencia (reverso: viaje + propina) menos lo devuelto: lo que de verdad transfiere Stripe.
+    const ddSem = Number(sql(`select coalesce(sum(case kind when 'reverse' then amount_cents else -amount_cents end), 0) from drive_recoveries r join cities c on c.id = r.city_id
+                               where r.business_id = '${BIZ}' and r.kind in ('reverse', 'return') and r.created_at at time zone c.timezone >= date_trunc('week', now() at time zone c.timezone)`));
+    const usd = (n) => '$' + (n / 100).toFixed(2), usdP = (n) => (n % 100 === 0 ? '$' + (n / 100).toLocaleString('en-US') : '$' + (n / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })); // como money() del panel: sin «.00»
+    ok(ddSem >= 975 + TIP && /VIAJES DOORDASH/.test(t) && t.includes('−' + usdP(ddSem)), `Cobros: «VIAJES DOORDASH −${usd(ddSem)}» (lo recobrado de la semana menos lo devuelto)`);
+    const kp0 = await m.evaluate(() => document.body.innerText), kp = kp0.slice(Math.max(0, kp0.indexOf('ESTA SEMANA · LUNES A DOMINGO')));
+    const monto = (k) => { const i = kp.indexOf(k); if (i < 0) return null; const x = /([−+]?)\$([\d,]+(?:\.\d{2})?)/.exec(kp.slice(i + k.length, i + k.length + 80)); return x ? Math.round(Number(x[2].replace(/,/g, '')) * 100) * (x[1] === '−' ? -1 : 1) : null; };
+    const [cob, com, srv, dev, via, lle] = ['COBRADO CON TARJETA', 'COMISIÓN', 'CARGO DE SERVICIO DEL CLIENTE', 'DEVUELTO', 'VIAJES DOORDASH', 'TE LLEGA'].map(monto);
+    ok(cob != null && lle != null && via === -ddSem && lle <= Math.max(0, cob + (com ?? 0) + (srv ?? 0) + (dev ?? 0) + via) && lle >= 0,
+      `«Te llega» ya tiene restado DoorDash: ${usd(lle ?? 0)} ≤ cobrado ${usd(cob ?? 0)} − comisión − servicio − devuelto − DoorDash ${usd(ddSem)} (los viajes del equipo y el arrastre, si hay, también restan)`);
     await sinScroll(m, 'Cobros en el teléfono');
     await capEn(m, '18-cobros-doordash-telefono', /ENTREGAS DOORDASH/);
+    await capEn(m, '18b-cobros-te-llega-telefono-v2', /VIAJES DOORDASH/);
     await d.goto(B + P + '/cobros'); await d.waitForLoadState('networkidle').catch(() => {}); await hay(d, /ENTREGAS DOORDASH/); await capEn(d, '19-cobros-doordash-escritorio', /ENTREGAS DOORDASH/);
+    await capEn(d, '19b-cobros-te-llega-escritorio-v2', /VIAJES DOORDASH/);
 
     // ═════════ 5 · Cocina de casa y las leyes de comida ═════════
     console.log('5 · Cocina de casa y las leyes de comida');

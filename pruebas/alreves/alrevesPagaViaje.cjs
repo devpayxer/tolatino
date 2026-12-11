@@ -49,7 +49,12 @@ const casos = [
   [D, 'la acción manda un motivo fijo', A, 'nuevaReglaPaga(s, String(ciudad ?? ""), m, centavos, String(motivo ?? ""), vista ? String(vista) : null);', 'nuevaReglaPaga(s, String(ciudad ?? ""), m, centavos, "Cambio", vista ? String(vista) : null);', true],
   [D, 'la pantalla llama a la función sin la acción', T, '    hacer: (mot) => pagaGuardar(vista.ciudad.id, m, topeTxt, mot, vigente?.id ?? null) });', '    hacer: (mot) => pagaGuardar(vista.ciudad.id, m, topeTxt, mot, vigente?.id ?? null) }); const _y = () => nuevaReglaPaga(null);', true],
   // (4) Cobros resta los viajes; la ayuda.
-  [G, 'Cobros no resta los viajes del martes', C, 'const neto = k.cobrado - k.devuelto - k.comision - viajes.neto;', 'const neto = k.cobrado - k.devuelto - k.comision;', true],
+  [G, 'Cobros no resta los viajes del martes', C, 'const neto = k.cobrado - k.devuelto - k.comision - viajes.neto - drive;', 'const neto = k.cobrado - k.devuelto - k.comision - drive;', true],
+  // 9dd-6 (BV) · «Te llega» resta lo recobrado de DoorDash menos lo devuelto (la fórmula exacta, la consulta de la semana y el arrastre).
+  [G, 'Cobros no resta lo de DoorDash', C, 'const neto = k.cobrado - k.devuelto - k.comision - viajes.neto - drive;', 'const neto = k.cobrado - k.devuelto - k.comision - viajes.neto;', true],
+  [G, 'Cobros resta DoorDash dos veces', C, 'const neto = k.cobrado - k.devuelto - k.comision - viajes.neto - drive;', 'const neto = k.cobrado - k.devuelto - k.comision - viajes.neto - drive - drive;', true],
+  [G, 'Cobros resta también la deuda de DoorDash (no sale de la transferencia)', C, "from drive_recoveries r, c, w where r.business_id = $1 and r.kind in ('reverse', 'return') and r.created_at at time zone c.tz >= w.ini`", "from drive_recoveries r, c, w where r.business_id = $1 and r.created_at at time zone c.tz >= w.ini`", true],
+  [G, 'el arrastre semanal sin DoorDash', C, ' - coalesce(lv.via, 0) - coalesce(dd.dd, 0))::int as neto', ' - coalesce(lv.via, 0))::int as neto', true],
   [G, 'la ayuda sin inglés', AY, '\n## English\n', '\n## Inglés\n', true],
   // (5) 0313 · Las carreras, de quién es la cotización y la semana negativa.
   [G, 'cubrir sin bloquear la fila del pedido (una cancelación se cruza)', M2, "    select * into o from operations where id = new.operation_id for no key update;\n", "    select * into o from operations where id = new.operation_id;\n", true],

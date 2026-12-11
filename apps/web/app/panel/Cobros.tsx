@@ -52,6 +52,8 @@ export function cobrosBloques(c: Ctx, x: (CobrosPanel & { drive?: import("@/lib/
       { k: E2("COMISIÓN", "FEE"), v: `−${money(x.semana.comision)}` },
       ...(x.semana.servicio ? [{ k: E2("CARGO DE SERVICIO DEL CLIENTE", "CUSTOMER SERVICE FEE"), v: `−${money(x.semana.servicio)}`, s: E2("de To’Latino, no es tuyo", "To’Latino’s, not yours") }] : []),
       { k: E2("DEVUELTO", "REFUNDED"), v: `−${money(x.semana.devuelto)}` },
+      // 9dd-6 (BV) · Lo que DoorDash cobró por los viajes (costo + propina entera) sale de lo cobrado, menos lo que te devolvimos: el servidor lo cuenta.
+      ...(x.semana.drive ? [{ k: E2("VIAJES DOORDASH", "DOORDASH TRIPS"), v: x.semana.drive > 0 ? `−${money(x.semana.drive)}` : `+${money(-x.semana.drive)}`, s: E2("viaje y propina, menos lo devuelto", "trip and tip, minus returns") }] : []),
       { k: E2("TE LLEGA", "YOU GET"), v: money(x.semana.neto), s: E2(`el ${fecha(c, x.semana.martes)}`, `on ${fecha(c, x.semana.martes)}`) },
     ] });
     // 9dd-6 · La línea propia de DoorDash de la semana (lo que el negocio cubrió de viajes y lo que le devolvimos). Sale del libro; el detalle por pedido está en cada pedido.
