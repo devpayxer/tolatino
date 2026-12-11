@@ -10,6 +10,7 @@ const delEntorno = (n) => (process.env[n] ?? '').trim() || null;
 const DOBLE_LLAVES = { llaveYa: delEntorno, llave: async (n) => delEntorno(n), olvidarLlaves() {}, prepararLlaves: async () => {} };
 // s1 · La purga del borde (lib/borde.ts) toca la base y la API de Cloudflare: sin stub, este doble no anota nada y deja pasar el borrado (las pruebas de
 // las fotos de antes siguen igual). La que la mira (pruebas/e2e/fot-purga.cjs) carga la REAL en stubs ({ './borde': … } o { '../borde': … }).
+const DOBLE_DRIVE = { reglaDriveDe: async () => null, congelarDrive: async () => { throw new Error('drive-dinero sin stub: pásala en stubs para pedir con DoorDash'); } };
 const DOBLE_BORDE = { encolarBorde: async () => [], purgarBordeYa() {}, rutasDelBorde: () => [] };
 // 27 nov · La medida de las consultas que ejecuta la suite (pruebas/lib/consultas-medir.cjs) solo anotaba las del SERVIDOR: lib/db.ts anota si
 // TOLATINO_ENTORNO=pruebas y PRUEBAS_ANOTAR_SQL (lo lee al cargarse), y las pruebas de Node (din9t…, que cargan la db.ts real) no llevan
@@ -58,6 +59,11 @@ function cargar(rel, stubs = {}) {
     // 11 dic (BO) · LA cuenta del cargo de servicio y del pedido pequeño (lib/margenes-calculo.ts) no tiene importaciones: se carga la real, sin stub (un
     // doble cobraría otra cosa que la base comprueba).
     if (/(^|\/)margenes-calculo$/.test(m)) return cargar('apps/web/lib/margenes-calculo.ts');
+    // 11 dic (9dd-2) · LA cuenta del dinero de DoorDash Drive (lib/drive-dinero-calculo.ts) no tiene importaciones: se carga la real, sin stub. Y lib/drive-dinero.ts
+    // (base, pasarela, cobros): quien la usa de verdad la carga en stubs (pruebas/e2e/din9dd2.cjs); sin stub, este doble dice «Drive apagado» (lo de fábrica:
+    // reparto.drive nace apagado) y congelar falla en voz alta (una prueba que pidió con Drive sin cargarla no pasa callada).
+    if (/(^|\/)drive-dinero-calculo$/.test(m)) return cargar('apps/web/lib/drive-dinero-calculo.ts');
+    if (/(^|\/)drive-dinero$/.test(m)) return DOBLE_DRIVE;
     if (/(^|\/)borde$/.test(m)) return DOBLE_BORDE;
     // 9 dic · La lista blanca de formatos de las subidas (lib/formato-imagen.ts: solo sharp) se carga la real, sin stub: un doble la dejaría pasar todo.
     if (/(^|\/)formato-imagen$/.test(m)) return cargar('apps/web/lib/formato-imagen.ts');

@@ -762,7 +762,10 @@ type InDevolver = { paymentId: string; centavos: number; por: "business" | "admi
   /* 0209 · «Devolver otra vez» unos boletos: la devolución fallida de la que es (la base lo comprueba: refunds_otra_vez). */
   otraVezDe?: string;
   /* 9v · Nadie mira una pantalla que la pueda repetir (el negocio canceló y el sistema devuelve: devolverAlCancelar): un «no» de Stripe alerta al equipo. */
-  nadieMira?: boolean };
+  nadieMira?: boolean;
+  /* 9dd-2 (0423 refunds.keep_transfer) · La paga To'Latino sin tocar la transferencia del negocio (Stripe: sin reverse_transfer). Solo el cierre de Drive
+     (lib/drive-dinero.ts) después de su recobro: culpa de DoorDash o pedido perdido (§4.8). */
+  conservar?: boolean };
 const STRIPE_NO: Msg = { es: "Stripe no pudo hacer la devolución. Prueba de nuevo en un momento.", en: "Stripe could not make the refund. Try again in a moment." };
 const enCamino = (n: number): Msg => ({ es: `Stripe no contestó. La devolución de ${money(n)} quedó en camino y se termina sola en unos minutos: no la repitas.`,
   en: `Stripe did not answer. The ${money(n)} refund is on its way and finishes by itself in a few minutes: do not repeat it.` });
@@ -799,8 +802,8 @@ export async function anotarDevolucionPago(c: PoolClient, x: InDevolver, alGuard
         and not exists (select 1 from ticket_refund_lines l where l.refund_id = r.id) order by r.id limit 1`, [p.id])).rows[0];
   if (otra) return { ok: false, msg: { es: `Hay una devolución de ${money(otra.amt)} en camino para este cobro. Espera a que termine y vuelve a intentarlo.`, en: `A ${money(otra.amt)} refund is on its way for this charge. Wait for it to finish and try again.` } };
   const id = (await c.query<{ id: string }>(
-    `insert into refunds (payment_id, amount_cents, reason, initiated_by, actor_id, status, idem_key, retry_of) values ($1::bigint, $2, $3, $4, $5, 'pending', $6, $7::bigint) returning id::text`,
-    [p.id, n, x.motivo.slice(0, 300), x.por, x.actorId, x.idem, x.otraVezDe ?? null])).rows[0]!.id;
+    `insert into refunds (payment_id, amount_cents, reason, initiated_by, actor_id, status, idem_key, retry_of, keep_transfer) values ($1::bigint, $2, $3, $4, $5, 'pending', $6, $7::bigint, $8) returning id::text`,
+    [p.id, n, x.motivo.slice(0, 300), x.por, x.actorId, x.idem, x.otraVezDe ?? null, !!x.conservar])).rows[0]!.id;
   await alGuardar?.(c, { pago: p.id, centavos: n });
   return { ok: true, id, monto: n, estado: "pending" };
 }
@@ -818,7 +821,7 @@ export const llaveDe = (idem: string, n: number) => (n > 0 ? `${idem}-r${n}` : i
 export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean; alCerrar?: AlCerrar; nadieMira?: boolean } = {}): Promise<ResDevolucion> {
   const r = (await db().query<{ id: string; amt: number; idem: string; kn: number; st: string; mano: boolean; vieja: boolean; pi: string; plataforma: boolean; biz: string | null; city: string | null; por: string }>(
     `select r.id::text, r.amount_cents as amt, r.idem_key as idem, r.key_n as kn, r.status as st, r.manual_at is not null as mano, coalesce(r.key_from, r.created_at) <= now() - make_interval(hours => $2::int) as vieja,
-            p.stripe_payment_intent as pi, p.transfer_group is not null as plataforma, r.initiated_by as por, p.business_id as biz, p.city_id as city
+            p.stripe_payment_intent as pi, (p.transfer_group is not null or r.keep_transfer) as plataforma, r.initiated_by as por, p.business_id as biz, p.city_id as city
        from refunds r join payments p on p.id = r.payment_id where r.id = $1::bigint`, [id, HORAS_LLAVE])).rows[0];
   if (!r) return { ok: false, msg: STRIPE_NO };
   // Resuelta a mano (el cliente recibió su dinero fuera de Stripe): nunca se vuelve a pedir a Stripe (sería pagar dos veces).
@@ -829,7 +832,7 @@ export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean;
   // una que salió sin él va sin él: la misma llave con otros parámetros, Stripe la rechaza).
   const m = (await db().query<{ gref: string | null }>(`update refunds set gateway_ref = case when sent_at is null then 'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
   if (!m) return { ok: false, msg: STRIPE_NO };
-  // Un cobro de la plataforma (boletos) no tiene transferencia ni comisión de destino que revertir.
+  // Un cobro de la plataforma (boletos) no tiene transferencia ni comisión de destino que revertir; 9dd-2 · la de Drive con keep_transfer no la toca.
   const g = await pasarela.devolver(r.pi, r.amt, llaveDe(r.idem, r.kn), { plataforma: r.plataforma, ...(m.gref ? { meta: { tl_intencion: m.gref } } : {}) }).catch(() => ({ ok: false as const, id: undefined, codigo: "error" }));
   if (g.ok) return cerrarDevolucionPago(r.id, g.id ?? null, o.alCerrar);
   const codigo = String(g.codigo ?? "error").slice(0, 60);
@@ -1173,7 +1176,7 @@ async function avisarFallida(h: FallidaEnStripe, why: string, reintento: boolean
    servidor. Si una parte falla, lo hecho queda hecho y el mensaje lo dice; el mismo toque otra vez sigue donde quedó.
    20 nov · alGuardar: la auditoría de quien decide entra con CADA parte, en la transacción que la anota (devolverPago): cada dinero que sale tiene
    su renglón en la misma transacción; una parte ya hecha (el reintento la salta) no se vuelve a auditar porque no se vuelve a mover. */
-export async function devolverOperacion(x: { opId: string; centavos: number; kinds: string[]; por: "business" | "admin" | "policy"; actorId: string | null; motivo: string; idem: string }, alGuardar?: AlGuardar<{ pago: string; centavos: number; parte: number }>): Promise<{ ok: true; partes: number } | { ok: false; msg: { es: string; en: string }; enCamino?: true }> {
+export async function devolverOperacion(x: { opId: string; centavos: number; kinds: string[]; por: "business" | "admin" | "policy"; actorId: string | null; motivo: string; idem: string; conservar?: boolean }, alGuardar?: AlGuardar<{ pago: string; centavos: number; parte: number }>): Promise<{ ok: true; partes: number } | { ok: false; msg: { es: string; en: string }; enCamino?: true }> {
   const P = (await db().query<{ id: string; resto: number }>(
     // También los ya devueltos del todo: una parte hecha con esta llave cuenta aunque su cobro ya no tenga saldo (el reintento no la repite).
     `select p.id::text, case when p.status in ('captured', 'partially_refunded')
@@ -1195,7 +1198,7 @@ export async function devolverOperacion(x: { opId: string; centavos: number; kin
     if (conLlave.has(`${x.idem}-p${p.id}`) || p.resto <= 0) continue;
     const q = Math.min(falta, p.resto);
     const parte = partes + 1;
-    const d = await devolverPago({ paymentId: p.id, centavos: q, por: x.por, actorId: x.actorId, motivo: x.motivo, idem: `${x.idem}-p${p.id}` },
+    const d = await devolverPago({ paymentId: p.id, centavos: q, por: x.por, actorId: x.actorId, motivo: x.motivo, idem: `${x.idem}-p${p.id}`, conservar: x.conservar },
       alGuardar ? (c, h) => alGuardar(c, { ...h, parte }) : undefined);
     // 9t · Sin respuesta de Stripe, esa parte sigue en camino (cuenta como hecha para la llave: el mismo toque no la repite) y el barrido la termina.
     if (!d.ok && d.enCamino) return { ok: false, enCamino: true, msg: partes ? { es: `Se devolvieron ${money(n - falta)} de ${money(n)}; ${money(q)} quedó en camino (Stripe no contestó) y se termina sola.`, en: `${money(n - falta)} of ${money(n)} refunded; ${money(q)} is on its way (Stripe did not answer) and finishes by itself.` } : d.msg };

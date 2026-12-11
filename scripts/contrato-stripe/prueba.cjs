@@ -53,6 +53,10 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
   ok(tr.ok && /^tr_/.test(tr.id), 'liquidación: transfers con destino, transfer_group y metadatos');
   const rv = await pasarela.revertirTransferencia(tr.ok ? tr.id : 'tr_123', 500, 'evt-rev-1-' + Date.now());
   ok(rv.ok && /^trr_/.test(rv.id), 'liquidación: revertir parte de una transferencia (transfers/{id}/reversals)');
+  // 9dd-2 · El recobro de DoorDash Drive: la transferencia del cargo destino (payment_intents/{id} con expand latest_charge) y su reversal. stripe-mock puede
+  // devolver el cargo sin transferencia: entonces la pasarela lo dice (sin_transferencia) y no inventa una; con ella, transfers/{id}/reversals.
+  const rc = await pasarela.revertirCobro(pi, 400, 'drive-rev-' + Date.now(), { tl_drive: 'drive-rev-1' });
+  ok((rc.ok && /^trr_/.test(rc.id)) || rc.codigo === 'sin_transferencia', 'drive: revertir la transferencia del cargo destino (latest_charge.transfer → reversals) · ' + (rc.ok ? rc.id : rc.codigo));
   ok(await pasarela.disputaResponder('dp_123', { texto: 'Delivered as ordered.', producto: '1 x Mofongo', cliente: 'Marisol P', fecha: '2026-11-06', envio: '420 N Wyoming St, 18201' }), 'disputa: responder con evidencia (disputes, submit)');
   ok(await pasarela.disputaAceptar('dp_123'), 'disputa: aceptar (disputes/close)');
   const dp = await (await fetch(process.env.STRIPE_API_BASE + '/v1/disputes/dp_123', { headers: { authorization: 'Bearer sk_test_123' } })).json();

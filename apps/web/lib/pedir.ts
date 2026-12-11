@@ -15,6 +15,8 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { reglaCargos } from "./margenes";
 import { reglaVistaVale } from "./margenes-calculo";
 import { cargosDe, type ReglaCargos } from "./margenes-calculo";
+import { congelarDrive, reglaDriveDe } from "./drive-dinero";
+import { cargoDrive, pedidoParaDrive, reglaDriveVistaVale } from "./drive-dinero-calculo";
 
 /* El menú que ve el cliente (pestaña Menú de la ficha, Resumen · menú y checkout) y las reglas del pedido de Comida
    con pago en el local (Fase 2 · bloque 2b). El servidor decide todo: qué se ve, qué se puede pedir, a qué precio,
@@ -283,6 +285,7 @@ export type PedidoIn = {
   cupon?: string;                                           // 9n-21 · el código que escribió; el servidor decide si vale y cuánto
   regla: string | null;                                     // BO · qué regla de cargos vio en pantalla (su id; null = la de fábrica). Ningún monto. Con tarjeta es
                                                             // obligatoria: si falta o ya no rige, no se envía y se le pide revisar el total (nunca se cobra un total que no vio)
+  reglaEntrega?: string | null;                             // 9dd-2 · qué regla de DoorDash vio (su id; null o sin ella = el envío del negocio). Ningún monto: si no es la que rige, no se envía
 };
 export type PedidoOut = { ok: true; numero: string } | { ok: false; msg: Bi; entrar?: true; perfil?: true; menu?: true; tarjeta?: true; cupon?: true; cargos?: true; verificar?: import("./pagos/pasarela").Verificar };
 
@@ -386,6 +389,9 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     // Delivery: la dirección de la persona dentro de la zona, el mínimo, el envío (gratis desde) y la propina.
     let envio = 0, propina = 0, dir: DirEntrega | null = null;
     const D = est.dlv;
+    // 9dd-2 (§4.3) · Con DoorDash encendido en la ciudad y en el negocio, un pedido con tarjeta dentro de sus límites paga la entrega con la regla de Drive
+    // (la decide y la congela el servidor; la base la comprueba al congelar). Sin eso, el envío del negocio, como siempre.
+    let RD: Awaited<ReturnType<typeof reglaDriveDe>> = null;
     if (modo === "delivery") {
       if (!D) { await c.query("rollback"); return no(`${b.name} no hace delivery ahora. Pide pickup.`, `${b.name} is not delivering now. Order pickup.`, { menu: true }); }
       dir = await dirEntrega(c, userId, b.id, D.zone, typeof p.direccion === "string" && UUID.test(p.direccion) ? p.direccion : null);
@@ -394,6 +400,8 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       if (!dir.dentro) { await c.query("rollback"); return no(`Tu dirección queda a ${dir.mi} mi y ${b.name} lleva hasta ${D.zone} mi. Pide pickup.`, `Your address is ${dir.mi} mi away and ${b.name} delivers up to ${D.zone} mi. Order pickup.`); }
       if (D.min && sub < D.min) { await c.query("rollback"); return no(`Delivery desde ${money(D.min)}: te faltan ${money(D.min - sub)}.`, `Delivery from ${money(D.min)}: you need ${money(D.min - sub)} more.`, { menu: true }); }
       envio = D.free && sub >= D.free ? 0 : D.fee;
+      const R0 = await reglaDriveDe(c, b.id, b.city);
+      if (pedidoParaDrive(R0, sub, dir.mi, conTarjeta && !!T?.cuenta && !!pm)) { RD = R0; envio = cargoDrive(RD, sub); }
       if (D.tip && p.propina && typeof p.propina === "object") {
         const k = String(p.propina.k);
         propina = k === "otro" ? Math.max(0, Math.min(10000, Math.round(Number(p.propina.monto) || 0))) : ["p15", "p18", "p20"].includes(k) ? Math.round((sub * Number(k.slice(1))) / 100) : 0;
@@ -404,6 +412,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     const RC = await reglaCargos(c, b.city);
     // Con tarjeta, la regla que vio es OBLIGATORIA: sin ella (pantalla vieja en caché, otro cliente) no se sabe qué total vio y no se cobra (BO · B1).
     if (conTarjeta && !reglaVistaVale(p.regla, RC.regla)) { await c.query("rollback"); return no("El cargo de servicio cambió. Revisa el total antes de enviar.", "The service fee changed. Check the total before you place the order.", { cargos: true }); }
+    if (!reglaDriveVistaVale(p.reglaEntrega, RD?.regla ?? null)) { await c.query("rollback"); return no("El cargo de entrega cambió. Revisa el total antes de enviar.", "The delivery fee changed. Check the total before you place the order.", { cargos: true }); }
     const K = cargosDe(RC, sub - desc, conTarjeta);
     const total = sub - desc + tax + envio + propina + K.servicio + K.pequeno;
     const num = (await c.query<{ n: string }>(`select nextval('operations_order_seq')::text as n`)).rows[0]!.n;
@@ -452,6 +461,8 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     if (cup) await c.query(`insert into follower_coupon_uses (post_id, business_id, city_id, user_id, operation_id, code, off_cents) values ($1::bigint, $2, $3, $4, $5::bigint, $6, $7)`,
       [cup.post, b.id, b.city, userId, opId, cup.code, desc]);
     if (ret?.ok) await registrarRetencion(c, { opId, userId, negocio: b.id, city: b.city, total, comision: ret.comision, servicio: ret.servicio, r: ret, pm: pm ?? undefined });
+    // 9dd-2 · El reparto de DoorDash queda congelado con el pedido (la regla que rigió, lo que pagó el cliente, la propina entera y el tope del negocio).
+    if (RD && ret?.ok) await congelarDrive(c, opId, RD.regla);
     for (const x of L) {
       await c.query(
         `insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options, instructions)

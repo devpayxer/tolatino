@@ -1,0 +1,64 @@
+// Prueba al revés del encargo 9dd-2 (11 dic; BN y BO; plan docs/diseno/plan/doordash-drive.md §4.2–§4.9): el DINERO de DoorDash Drive. Cada caso siembra un
+// defecto de la clase y su guardián lo caza ([guardián] en la salida); los controles no caen; cada archivo se restaura siempre y los guardianes quedan limpios.
+// Las cuatro familias que pidió el encargo:
+//   · DOBLE REVERSO: sin el índice único, un reverso al aceptar (antes del cierre), por otro camino (application_fee, otra reversión) o desde otro archivo.
+//   · PROPINA CON COMISIÓN: la comisión del pedido sobre subtotal + propina; el recobro sin la propina entera; DoorDash con otra propina; propina después.
+//   · EL CLIENTE PAGA DISTINTO DE LO QUE VIO: el cargo de entrega del cliente, sin exigir la regla que vio, la base sin comprobar la cuenta.
+//   · UNA REGLA NUEVA MUEVE UN PEDIDO VIEJO: sin congelar el cargo y la propina, el reparto editable, el cierre con la regla de hoy.
+// Lo que pasa con el dinero, de punta a punta (con la base de verdad): pruebas/e2e/din9dd2.cjs.
+// Uso: node pruebas/alreves/alrevesDriveDinero.cjs
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ;
+let bien = 0, total = 0;
+const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } else console.log(`  ✗ ${m}`); };
+
+const M2 = 'packages/db/migrations/0422_drive_entregas.sql', M3 = 'packages/db/migrations/0423_drive_dinero.sql';
+const D = 'apps/web/lib/drive-dinero.ts', K = 'apps/web/lib/drive-dinero-calculo.ts', P = 'apps/web/lib/pedir.ts', C = 'apps/web/lib/cobros.ts';
+const U = 'driveRecobroUnCamino', T = 'drivePropinaIntegra', L = 'driveLibroSoloInsercion', S = 'drivePrecioDelServidor';
+const casos = [
+  // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
+  // Doble reverso y un solo camino.
+  [U, 'doble reverso: sin el índice único de un reverso por pedido', M3, "create unique index if not exists drive_recoveries_un_reverso on drive_recoveries (operation_id) where kind = 'reverse';", "create index if not exists drive_recoveries_un_reverso on drive_recoveries (operation_id) where kind = 'reverse';", true],
+  [U, 'doble reverso: el recobro ya no espera al cierre (reverso al aceptar y otro al reintentar)', M3, "  if not exists (select 1 from drive_closures k where k.delivery_id = d.id) then\n    raise exception 'drive: el recobro va con el cierre de la entrega'", "  if false then\n    raise exception 'drive: el recobro va con el cierre de la entrega'", true],
+  [U, 'se recobra más de lo que DoorDash cobró', M3, ' + new.amount_cents > drive_cobrado_entrega(d.id) then', ' + new.amount_cents > drive_cobrado_entrega(d.id) + 100000 then', true],
+  [U, 'el recobro por application_fee', D, 'const meta = { tl_drive: r.idem, operation_id: opId };', 'const meta = { tl_drive: r.idem, operation_id: opId, application_fee: String(r.n) };', true],
+  [U, 'otro archivo recobra al negocio', C, 'export async function cobrarOperacion(opId: string)', 'export const recobrarDrive = (pi: string, n: number) => pasarela.revertirCobro(pi, n, "x");\nexport async function cobrarOperacion(opId: string)', true],
+  [U, 'keep_transfer sin reverso previo', M3, "  if new.keep_transfer and not exists (select 1 from payments p join drive_recoveries r on r.operation_id = p.operation_id and r.kind = 'reverse' where p.id = new.payment_id) then", '  if false then', true],
+  // Propina con comisión.
+  [T, 'la propina paga comisión (subtotal + propina)', P, 'total, subtotal: sub - desc, pm, userId', 'total, subtotal: sub - desc + propina, pm, userId', true],
+  [T, 'el recobro sin la propina entera', K, 'export const recobroDe = (costo: number, propina: number) => costo + propina;', 'export const recobroDe = (costo: number, propina: number) => costo + Math.floor(propina * 0.9);', true],
+  [T, 'DoorDash acepta otra propina que la del pedido', M2, '      if new.tip_cents <> s.tip_cents then', '      if false then', true],
+  [T, 'propina después con DoorDash', M3, "  if new.kind = 'tip' and exists (select 1 from drive_deliveries d where d.operation_id = new.operation_id and d.accepted_at is not null) then", '  if false then', true],
+  // El cliente paga distinto de lo que vio.
+  [S, 'el cargo de entrega lo pone el cliente', P, '{ RD = R0; envio = cargoDrive(RD, sub); }', '{ RD = R0; envio = Number(p.envio ?? cargoDrive(RD, sub)); }', true],
+  [S, 'no se exige la regla que vio el cliente', P, 'if (!reglaDriveVistaVale(p.reglaEntrega, RD?.regla ?? null)) {', 'if (false) {', true],
+  [S, 'la base no comprueba que el pedido cobra LA cuenta', M2, '  if o.delivery_cents <> cargo then', '  if false then', true],
+  [S, 'la base congela con otra regla que la que rige', M2, '  if new.rule_id is distinct from r.id then', '  if false then', true],
+  // Una regla nueva mueve un pedido viejo.
+  [S, 'una regla nueva mueve el cargo o la propina de un pedido hecho', M2, 'create trigger operations_drive_fijo before update of delivery_cents, tip_cents on operations', 'create trigger operations_drive_fijo before update of tip_cents on operations', true],
+  [S, 'el cierre usa la regla de hoy', D, '      const p = await cobroDe(c, d.op);', "      const p = await cobroDe(c, d.op); await c.query(`select drive_regla_negocio('x')`);", true],
+  [L, 'el reparto congelado se puede editar', M2, 'create trigger operation_drive_splits_inmutable before update or delete on operation_drive_splits', 'create trigger operation_drive_splits_inmutable before delete on operation_drive_splits', true],
+  [L, 'el libro con DoorDash se puede editar', M3, 'create trigger drive_ledger_inmutable before update or delete on drive_ledger', 'create trigger drive_ledger_inmutable before delete on drive_ledger', true],
+  [L, 'la app corrige un asiento en vez de agregar otro', D, '/* El barrido: los pedidos con un recobro sin respuesta', "export const corregir = (id: string) => db().query(`update drive_ledger set amount_cents = 0 where id = $1`, [id]);\n/* El barrido: los pedidos con un recobro sin respuesta", true],
+  // Controles: no deben caer.
+  [U, 'control: otra palabra en un error de la base', M3, "'drive: no se devuelve más de lo recobrado'", "'drive: no se devuelve más de lo que se recobró'", false],
+  [T, 'control: otra palabra en un comentario de la cuenta', K, 'redondeo a la mitad hacia arriba', 'redondeado a la mitad hacia arriba', false],
+  [S, 'control: otro texto en el mensaje al cliente', P, '"El cargo de entrega cambió. Revisa el total antes de enviar."', '"El cargo de entrega cambió: revisa el total antes de enviar."', false],
+];
+const correr = (g) => {
+  try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }
+  catch (e) { const l = String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${g}]`)) ?? ''; return [!!l, l]; }
+};
+console.log('\nCada guardián caza su defecto');
+for (const [g, forma, f, a, b, debeCaer] of casos) {
+  const ruta = path.join(R, f);
+  const orig = fs.readFileSync(ruta, 'utf8');
+  if (!orig.includes(a)) { total++; console.log(`  ✗ ${forma}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let r; try { r = correr(g); } finally { fs.writeFileSync(ruta, orig); }
+  ok(r[0] === debeCaer, `${g} ${debeCaer ? 'al revés' : 'no cae'} (${forma}, ${f.split('/').pop()})${r[1] ? ' → ' + r[1].trim().slice(0, 150) : ''}`);
+}
+const limpio = require('../lib/alreves-fin.cjs')(R, { mostrar: true });
+console.log(`\n${bien}/${total} casos como se esperaba · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+if (bien !== total || !limpio) process.exit(1);

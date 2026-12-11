@@ -368,6 +368,36 @@ export const pasarela = {
     } catch (e) { return { ok: false, codigo: e instanceof ErrorStripe ? e.codigo ?? e.tipo : "error", http: e instanceof ErrorStripe ? e.estado : 0 }; }
   },
 
+  /* 9dd-2 (§4.5, guardián driveRecobroUnCamino) · El recobro de DoorDash Drive al negocio: revertir (parte de) la transferencia que el COBRO DESTINO del
+     pedido le hizo (Stripe: la transferencia del cargo, latest_charge.transfer, y su reversal). Es el ÚNICO camino del recobro: lo llama solo
+     lib/drive-dinero.ts. Idempotente por `idem` (la misma llave con el mismo monto, lo mismo; con otro, idempotency_error). Nunca más de lo que queda de la
+     transferencia: Stripe lo rechaza y el simulador también (lo transferido menos lo que ya se llevaron las devoluciones estándar y los reversos). */
+  async revertirCobro(pi: string, centavos: number, idem: string, meta?: Record<string, string>): Promise<{ ok: boolean; id?: string; codigo?: string; http?: number }> {
+    if (modoDe(pi) === "apagado") return { ok: false, codigo: sinLado(pi), http: 0 };
+    if (pi.startsWith("pi_sim_")) {
+      const id = `ctr_sim_${idem}`.slice(0, 200);
+      const r = await tx(async (c) => {
+        const nueva = (await c.query(`insert into sim_charge_transfer_reversals (id, payment_intent, amount_cents, metadata) values ($1, $2, $3, $4::jsonb) on conflict (id) do nothing returning id`, [id, pi, centavos, JSON.stringify(meta ?? {})])).rowCount;
+        if (!nueva) return (await c.query<{ amount_cents: number }>(`select amount_cents from sim_charge_transfer_reversals where id = $1`, [id])).rows[0]?.amount_cents === centavos ? "ok" : "otra_llave";
+        const u = await c.query(
+          `update sim_intents set transfer_reversed_cents = transfer_reversed_cents + $2
+            where id = $1 and status = 'succeeded' and captured_cents > 0
+              and transfer_reversed_cents + $2 <= (captured_cents - fee_cents) - ((refunded_cents - platform_refunded_cents)::bigint * (captured_cents - fee_cents) / captured_cents)`, [pi, centavos]);
+        if (!u.rowCount) throw new SinSaldoSim();
+        return "ok";
+      }).catch((e) => { if (e instanceof SinSaldoSim) return "sin_saldo" as const; throw e; });
+      return { ...simRespuesta(r, id), ...(r === "ok" ? {} : { http: 400 }) };
+    }
+    try {
+      const x = await stripe<{ latest_charge?: { transfer?: string | { id?: string } | null } | string | null }>("GET", `/v1/payment_intents/${encodeURIComponent(pi)}`, { expand: ["latest_charge"] });
+      const lc = x.latest_charge && typeof x.latest_charge === "object" ? x.latest_charge.transfer : null;
+      const tr = typeof lc === "string" ? lc : lc?.id ?? null;
+      if (!tr) return { ok: false, codigo: "sin_transferencia", http: 400 };
+      const r = await stripe<{ id: string }>("POST", `/v1/transfers/${encodeURIComponent(tr)}/reversals`, { amount: centavos, ...(meta ? { metadata: meta } : {}) }, { idem });
+      return { ok: true, id: r.id };
+    } catch (e) { return { ok: false, codigo: e instanceof ErrorStripe ? e.codigo ?? e.tipo : "error", http: e instanceof ErrorStripe ? e.estado : 0 }; }
+  },
+
   /* Cobro directo a To'Latino (suscripción Pro): sin negocio de destino, con la tarjeta guardada del que paga, fuera de
      sesión. Idempotente por `idem` (un cobro por período).
      29 nov (LAUNCH 9q «La renovación sola de un patrocinio», 0247) · Con quien paga y de qué es (`usuario` y `verif`: la renovación sola de un patrocinio,
@@ -525,7 +555,8 @@ export const pasarela = {
       const r = await tx(async (c) => {
         const nueva = (await c.query(`insert into sim_refunds (id, payment_intent, amount_cents, metadata) values ($1, $2, $3, $4::jsonb) on conflict (id) do nothing returning id`, [id, pi, centavos, JSON.stringify(o.meta ?? {})])).rowCount;
         if (!nueva) return (await c.query<{ amount_cents: number }>(`select amount_cents from sim_refunds where id = $1`, [id])).rows[0]?.amount_cents === centavos ? "ok" : "otra_llave";
-        const u = await c.query(`update sim_intents set refunded_cents = refunded_cents + $2 where id = $1 and status = 'succeeded' and refunded_cents + $2 <= captured_cents`, [pi, centavos]);
+        // 9dd-2 · La de la plataforma (sin reverse_transfer) la paga To'Latino: no toca lo del negocio (platform_refunded_cents, fuera de su saldo).
+        const u = await c.query(`update sim_intents set refunded_cents = refunded_cents + $2, platform_refunded_cents = platform_refunded_cents + case when $3::boolean then $2 else 0 end where id = $1 and status = 'succeeded' and refunded_cents + $2 <= captured_cents`, [pi, centavos, !!o.plataforma]);
         if (!u.rowCount) throw new SinSaldoSim();
         return "ok";
       }).catch((e) => { if (e instanceof SinSaldoSim) return "sin_saldo" as const; throw e; });
@@ -598,14 +629,14 @@ export const pasarela = {
   },
   /* E1 (LAUNCH 966) · El saldo de una cuenta conectada (lo disponible y lo pendiente, en dólares): con cobros con destino, una devolución o una disputa
      se lleva el dinero de SU saldo y puede dejarlo negativo (lib/saldo-conectadas.ts lo vigila). Con Stripe, GET /v1/balance con su Stripe-Account; en el
-     simulador, la misma cuenta que paga los martes (simPagarAlBanco: lo cobrado neto de devoluciones y comisión, más lo transferido, menos lo pagado al
+     simulador, la misma cuenta que paga los martes (simPagarAlBanco: lo cobrado neto de devoluciones y comisión (9dd-2: sin las que pagó la plataforma y menos lo que revirtió el recobro de Drive), más lo transferido, menos lo pagado al
      banco), que sí puede quedar negativa. Solo lectura. { ok: false } = no contestó (nunca se concluye «está bien» sin respuesta). */
   async saldoCuenta(cuenta: string): Promise<{ ok: true; disponible: number; pendiente: number } | { ok: false }> {
     const m = modoDe(cuenta);
     if (m === "apagado") return { ok: false };
     if (m === "simulador") {
       const r = (await db().query<{ saldo: string }>(
-        `select (coalesce((select sum((i.captured_cents - i.refunded_cents) - (i.fee_cents::bigint * (i.captured_cents - i.refunded_cents) / nullif(i.captured_cents, 0)))
+        `select (coalesce((select sum((i.captured_cents - (i.refunded_cents - i.platform_refunded_cents)) - (i.fee_cents::bigint * (i.captured_cents - (i.refunded_cents - i.platform_refunded_cents)) / nullif(i.captured_cents, 0)) - i.transfer_reversed_cents)
                              from sim_intents i where i.destination = $1 and i.status = 'succeeded' and i.captured_cents > 0), 0)
                  + coalesce((select sum(t.amount_cents - t.reversed_cents) from sim_transfers t where t.destination = $1), 0)
                  - coalesce((select sum(p.amount_cents) from sim_payouts p where p.destination = $1 and p.status <> 'failed'), 0))::text as saldo`, [cuenta])).rows[0];
@@ -798,7 +829,7 @@ export const pasarela = {
     const r = await db().query<{ id: string; destino: string; centavos: number; nuevo: boolean }>(
       `with c as (select unnest($1::text[]) as a),
             s as (select c.a,
-                         coalesce((select sum((i.captured_cents - i.refunded_cents) - (i.fee_cents::bigint * (i.captured_cents - i.refunded_cents) / nullif(i.captured_cents, 0)))
+                         coalesce((select sum((i.captured_cents - (i.refunded_cents - i.platform_refunded_cents)) - (i.fee_cents::bigint * (i.captured_cents - (i.refunded_cents - i.platform_refunded_cents)) / nullif(i.captured_cents, 0)) - i.transfer_reversed_cents)
                                      from sim_intents i where i.destination = c.a and i.status = 'succeeded' and i.captured_cents > 0), 0)
                          + coalesce((select sum(t.amount_cents - t.reversed_cents) from sim_transfers t where t.destination = c.a), 0)
                          - coalesce((select sum(p.amount_cents) from sim_payouts p where p.destination = c.a and p.status <> 'failed'), 0) as saldo

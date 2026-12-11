@@ -27,7 +27,7 @@ const EFECTOS = ['base_cents', 'per_mile_cents', 'per_minute_cents', 'per_minute
 // (5 dic · 9w-12h3: ya nada queda fuera de la pantalla; la lista queda por si una columna nueva todavía no tiene su tarjeta.)
 const PRESERVADOS = [];
 // INTERRUPTORES: por ciudad, apagados de fábrica; el Super Admin los controla en Sistema › Flags (scopable) y su efecto lo prueba la suite que se nombra.
-const INTERRUPTORES = ['reparto.independientes', 'reparto.envios', 'reparto.mandao', 'reparto.llamada_oculta', 'reparto.chat_cliente', 'repartidor.dinero', 'repartidor.cobrar_ahora'];
+const INTERRUPTORES = ['reparto.independientes', 'reparto.envios', 'reparto.mandao', 'reparto.llamada_oculta', 'reparto.chat_cliente', 'repartidor.dinero', 'repartidor.cobrar_ahora', 'reparto.drive'];
 
 // ── OSRM de mentira (círculo máximo × 1.25, 11 m/s) ──
 const RT = 6371008.8, rad = (g) => (g * Math.PI) / 180;

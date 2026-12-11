@@ -1,0 +1,115 @@
+/* 9dd-2 (BN y BO, 11 dic; plan docs/diseno/plan/doordash-drive.md §4.2–§4.8) · LAS CUENTAS del dinero de DoorDash Drive, en centavos enteros. Sin
+   «server-only» y sin importaciones: funciones puras. El servidor (lib/drive-dinero.ts) congela y mueve dinero con ellas y la base las vuelve a comprobar
+   (0421 drive_cargo_cliente; 0422 operation_drive_splits y drive_deliveries_mover; 0423 drive_ledger y drive_recoveries). Guardianes
+   drivePrecioDelServidor, drivePropinaIntegra y driveRecobroUnCamino.
+   Letras: T = lo que pagó el cliente (el cobro), A = el application_fee (comisión + cargos del cliente), Tr = T − A (lo que se le transfirió al negocio),
+   E = lo que pagó el cliente por la entrega, P = la propina, C = el costo de DoorDash (fee + tax), N = C − E (lo que cubre el negocio), R = C + P (lo que
+   To'Latino le paga a DoorDash y recobra del negocio: E + N + P, todo lo de la entrega que llegó al negocio dentro del cobro, más lo que cubre). */
+
+export type ModoCliente = "fixed" | "free_over" | "reduced_over" | "full";
+export type ReglaDrive = { regla: string; modo: "fallback" | "always"; cliente: ModoCliente; cargo: number; desde: number; rebajado: number; tope: number; minimo: number };
+
+/* Lo que paga el cliente por la entrega (LA cuenta de la base, drive_cargo_cliente). base = el subtotal del pedido (como el «gratis desde» de hoy).
+   cotizado = el costo de la cotización de prueba (modo «full»; sin ella, el cargo). Nunca menos que el mínimo de la ciudad. */
+export function cargoClienteDrive(r: Pick<ReglaDrive, "cliente" | "cargo" | "desde" | "rebajado" | "minimo">, base: number, cotizado: number | null): number {
+  const b = Math.round(base);
+  const x = r.cliente === "free_over" ? (b >= r.desde ? 0 : r.cargo)
+    : r.cliente === "reduced_over" ? (b >= r.desde ? r.rebajado : r.cargo)
+    : r.cliente === "full" ? (cotizado ?? r.cargo)
+    : r.cargo;
+  return Math.max(r.minimo, x);
+}
+
+/* Lo que cubre el negocio de una entrega (puede ser 0 o negativo: si el cliente paga más de lo que cuesta, el sobrante es del negocio). */
+export const cubreNegocio = (costo: number, cliente: number) => costo - cliente;
+/* ¿Cabe en el tope del negocio? Si no, no se acepta sin su «Mandar igual» (§4.4; la base lo exige: drive_deliveries_mover). */
+export const dentroDelTope = (costo: number, cliente: number, tope: number) => cubreNegocio(costo, cliente) <= tope;
+/* Lo que To'Latino recobra al negocio por una entrega que DoorDash cobró: el costo y la propina ENTERA (R = C + P). La propina no pasa por ninguna comisión:
+   la comisión se calcula sobre el subtotal (pedir.ts › retenerPedido) y aquí la propina va tal cual a DoorDash y vuelve tal cual del negocio. */
+export const recobroDe = (costo: number, propina: number) => costo + propina;
+/* La vuelta de una entrega que no se pudo entregar cuesta el 60 % de la tarifa de esa entrega (términos Drive v2 §4.8), redondeo a la mitad hacia arriba. */
+export const cargoVuelta = (tarifa: number) => Math.floor((Math.round(tarifa) * 60 + 50) / 100);
+/* Lo que Stripe le quita al negocio al devolver `devuelto` de un cobro destino (reverse_transfer en proporción): lo mismo que el simulador. */
+export const parteDelNegocio = (devuelto: number, total: number, fee: number) => (total > 0 ? Math.floor((devuelto * (total - fee)) / total) : 0);
+
+/* ── El cierre de una entrega: quién paga qué ──
+   cierre:
+   · entregado          DoorDash la entregó: el negocio paga R.
+   · culpa_cliente      no se entregó por el cliente (no contesta, dirección mal): sin devolución al cliente; el negocio paga R; la vuelta, si la hubo, la
+                        pone To'Latino (BO #4).
+   · perdido            el Dasher la perdió (o se perdió en la vuelta, failed_to_return): To'Latino devuelve al cliente y el negocio cobra su comida sin
+                        esperar a DoorDash (BO #5); la devolución no toca la transferencia del negocio (conserva) y To'Latino lo reclama.
+   · cancela_negocio    el negocio canceló: devolución completa al cliente; lo que DoorDash cobró lo paga el negocio (antes del Dasher, la matriz de
+                        DoorDash [verificar]; con Dasher, la entrega).
+   · cancela_tolatino   To'Latino canceló (fraude, error nuestro): devolución completa; lo que DoorDash cobró lo pone To'Latino.
+   · cancela_doordash   DoorDash canceló (sin Dasher): no cobra nada; si se reintenta, el pedido sigue; si no y el pedido se cancela, devolución completa.
+   Entradas (del pedido, del cobro y de lo que DoorDash dijo): total, fee, tr (lo que queda de la transferencia), costo, propina, tarifa, cobroDoorDash (lo
+   que DoorDash se quedó de una entrega cancelada, costo + propina incluida), devuelto (lo ya devuelto al cliente), vuelta (si hubo vuelta), cancelaPedido. */
+export type Cierre = "entregado" | "culpa_cliente" | "perdido" | "cancela_negocio" | "cancela_tolatino" | "cancela_doordash";
+export type DatosCierre = {
+  total: number; fee: number; restante: number; costo: number; propina: number; tarifa: number; devuelto: number; vuelta: boolean;
+  cobroDoorDash: number; cancelaPedido: boolean;
+};
+export type Asiento = { kind: "cancel_fee" | "return_fee" | "credit" | "absorbed"; centavos: number };
+export type PlanCierre = {
+  libro: Asiento[];                 // lo que se suma al libro de DoorDash (el costo y la propina ya se anotaron al aceptar)
+  cliente: number;                  // lo que se le devuelve al cliente (de más de lo ya devuelto)
+  conserva: boolean;                // la devolución la paga To'Latino sin tocar la transferencia del negocio
+  reverso: number;                  // lo que se revierte de la transferencia del negocio
+  deuda: number;                    // lo que no cabe en la transferencia: el negocio lo debe
+  absorbe: number;                  // lo que pone To'Latino
+};
+export function planCierre(cierre: Cierre, d: DatosCierre): PlanCierre {
+  const R = recobroDe(d.costo, d.propina), plan: PlanCierre = { libro: [], cliente: 0, conserva: false, reverso: 0, deuda: 0, absorbe: 0 };
+  const completa = Math.max(0, d.total - d.devuelto);
+  // Lo que se le recobra al negocio: de su transferencia hasta donde alcance; el resto, deuda.
+  const recobrar = (x: number, restante: number) => { plan.reverso = Math.max(0, Math.min(x, restante)); plan.deuda = x - plan.reverso; };
+  if (cierre === "entregado" || cierre === "culpa_cliente") {
+    if (cierre === "culpa_cliente" && d.vuelta) { const F = cargoVuelta(d.tarifa); plan.libro.push({ kind: "return_fee", centavos: -F }, { kind: "absorbed", centavos: F }); plan.absorbe = F; }
+    recobrar(R, d.restante);
+  } else if (cierre === "perdido") {
+    recobrar(R, d.restante);
+    plan.cliente = completa; plan.conserva = true; plan.absorbe = completa;
+    if (completa) plan.libro.push({ kind: "absorbed", centavos: completa });
+  } else {
+    // Cancelada: DoorDash devuelve lo que no se quedó.
+    const queda = Math.max(0, Math.min(R, d.cobroDoorDash)), credito = R - queda;
+    if (credito) plan.libro.push({ kind: "credit", centavos: credito });
+    if (cierre === "cancela_doordash" && !d.cancelaPedido) return plan;
+    plan.cliente = completa;
+    // La devolución completa (antes de cualquier reverso) le quita al negocio su parte en proporción: lo que queda de su transferencia es lo de antes menos esa parte.
+    const restante = d.restante - parteDelNegocio(completa, d.total, d.fee);
+    if (cierre === "cancela_negocio") recobrar(queda, restante);
+    else if (queda) { plan.absorbe = queda; plan.libro.push({ kind: "absorbed", centavos: queda }); }
+  }
+  return plan;
+}
+
+/* La regla de Drive que vio el cliente (su id; null = sin Drive): con tarjeta tiene que ser la que rige al enviar, o no se envía (nunca se cobra una
+   entrega que no vio). Lo mismo que margenes-calculo › reglaVistaVale para el cargo de servicio. */
+export function reglaDriveVistaVale(vista: unknown, rige: string | null): boolean {
+  if (vista === undefined) return rige === null;
+  if (vista !== null && typeof vista !== "string") return false;
+  return vista === rige;
+}
+
+/* Los cierres en la base (drive_closures.closing). */
+export const CIERRE_BASE: Record<Cierre, string> = {
+  entregado: "delivered", culpa_cliente: "customer_fault", perdido: "lost", cancela_negocio: "business_cancel", cancela_tolatino: "tolatino_cancel", cancela_doordash: "doordash_cancel",
+};
+export const CIERRE_DE: Record<string, Cierre> = Object.fromEntries(Object.entries(CIERRE_BASE).map(([a, b]) => [b, a as Cierre]));
+
+/* Lo que se le devuelve al negocio cuando DoorDash acredita una entrega que el negocio ya pagó y cuyo cliente recibió su dinero de To'Latino (culpa del
+   Dasher, §4.8): lo que el negocio puso de su bolsillo (lo que cubrió, N = C − E), nunca más que el crédito ni que lo que le queda recobrado. Lo del cliente
+   (E y P) queda con To'Latino, que ya le devolvió. */
+export const devolverAlNegocio = (credito: number, costo: number, cliente: number, recobradoVivo: number) => Math.max(0, Math.min(credito, cubreNegocio(costo, cliente), recobradoVivo));
+
+/* La regla que rige con los límites de su ciudad (lib/drive-dinero.ts › reglaDriveDe la lee de la base). */
+export type ReglaVigente = ReglaDrive & { pedidoMin: number; pedidoMax: number; millasMax: number; esperaMin: number };
+/* ¿Este pedido puede ir por DoorDash? Con tarjeta (en efectivo nunca, §4.5), dentro del monto y la distancia de la ciudad. Fuera de eso, el cargo de
+   siempre del negocio: el pedido no va por Drive. */
+export function pedidoParaDrive(R: ReglaVigente | null, sub: number, millas: number | null, conTarjeta: boolean): R is ReglaVigente {
+  return !!R && conTarjeta && sub >= R.pedidoMin && sub <= R.pedidoMax && millas != null && millas <= R.millasMax;
+}
+/* Lo que paga el cliente por la entrega con la regla (LA cuenta; la base la repite al congelar). */
+export const cargoDrive = (R: ReglaVigente, sub: number) => cargoClienteDrive(R, sub, null);

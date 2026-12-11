@@ -35,7 +35,7 @@
       "propositos": ["funcionamiento", "cuenta"],
       "ligado": true, "opcional": false,
       "apps": ["cliente", "negocio", "delivery", "checkin"],
-      "tablas": ["users.first_name", "users.last_name"],
+      "tablas": ["users.first_name", "users.last_name", "drive_events.body"],
       "guarda": { "es": "Mientras tengas la cuenta.", "en": "While you have the account." }
     },
     {

@@ -4538,7 +4538,8 @@ const guardianes = {
       // 9t6 · lib/revision-pasarela.ts revierte (nunca transfiere) la transferencia que Stripe hizo DE MÁS, decidida en una gateway_review (devolucionSobraEnDosPasos).
       // 9w-2 · lib/repartidor-dinero.ts transfiere a la cuenta de un REPARTIDOR (su pago, uno por semana: pagoRepartidorUnaVez) y revierte la de un pago
       // fallido (con su intención: devolucionPreguntaALaPasarela); nunca a un organizador.
-      if (x !== L && x !== "apps/web/lib/pagos/pasarela.ts" && x !== "apps/web/lib/repartidor-dinero.ts" && (x === "apps/web/lib/revision-pasarela.ts" ? /pasarela\.transferir\(/ : /pasarela\.transferir\(|revertirTransferencia\(/).test(tx)) falla(G, x, 0, "solo lib/evt-liquidacion.ts transfiere al organizador");
+      // 9dd-2 · lib/drive-dinero.ts devuelve al NEGOCIO lo que DoorDash acreditó (su único camino; guardián driveRecobroUnCamino): no es un organizador.
+      if (x !== L && x !== "apps/web/lib/pagos/pasarela.ts" && x !== "apps/web/lib/repartidor-dinero.ts" && x !== "apps/web/lib/drive-dinero.ts" && (x === "apps/web/lib/revision-pasarela.ts" ? /pasarela\.transferir\(/ : /pasarela\.transferir\(|revertirTransferencia\(/).test(tx)) falla(G, x, 0, "solo lib/evt-liquidacion.ts transfiere al organizador");
       for (const q of tx.match(/`[^`]*`/g) ?? []) if (/update event_settlements set[^`]*\b(gross_cents|fee_cents|refunded_cents|disputed_cents|base_cents|carry_cents|net_cents|destination)\s*=/.test(q)) falla(G, x, 0, "los montos de una liquidación los pone la base, nunca la app");
     }
     if (existsSync(R) && !/liq\.liquidar\(\)/.test(readFileSync(R, "utf8"))) falla(G, R, 0, "la liquidación del martes corre en el barrido");
@@ -9021,7 +9022,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo)$/; // margenes-calculo: la carga ts-servidor.cjs (pura, sin importaciones)
+    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero)$/; // margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -14363,7 +14364,7 @@ const guardianes = {
     const G = "simuladorDeDinero";
     for (const f of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(f) || f === "apps/web/lib/pagos/pasarela.ts") continue;
-      readFileSync(f, "utf8").split("\n").forEach((l, i) => { if (/\bsim_(intents|refunds|transfers|transfer_reversals|payouts|files|disputes|dispute_submissions)\b/.test(l)) falla(G, f, i + 1, "el simulador de pagos solo se toca desde lib/pagos/pasarela.ts"); });
+      readFileSync(f, "utf8").split("\n").forEach((l, i) => { if (/\bsim_(intents|refunds|transfers|transfer_reversals|charge_transfer_reversals|payouts|files|disputes|dispute_submissions)\b/.test(l)) falla(G, f, i + 1, "el simulador de pagos solo se toca desde lib/pagos/pasarela.ts"); });
     }
   },
 
@@ -24877,7 +24878,7 @@ const guardianes = {
       const t = sinComent(f);
       if (/update\s+event_settlements\b[^`]*?\bstatus\s*=\s*'paying'\s*(?:,|where)/.test(t)) falla(G, f, 0, "pasa una liquidación a 'paying' fuera de liquidar (que mira las devoluciones fallidas)");
       // 9w-2 · El pago de un repartidor (lib/repartidor-dinero.ts › ejecutarPago) no es de un organizador: lo vigila pagoRepartidorUnaVez.
-      if (/pasarela\.transferir\(/.test(t) && /^(apps|services)\//.test(f) && !/^apps\/web\/lib\/pagos\//.test(f) && f !== "apps/web/lib/repartidor-dinero.ts") falla(G, f, 0, "le transfiere al organizador fuera de evt-liquidacion › pagarUna");
+      if (/pasarela\.transferir\(/.test(t) && /^(apps|services)\//.test(f) && !/^apps\/web\/lib\/pagos\//.test(f) && f !== "apps/web/lib/repartidor-dinero.ts" && f !== "apps/web/lib/drive-dinero.ts" /* 9dd-2: al negocio, no a un organizador (driveRecobroUnCamino) */) falla(G, f, 0, "le transfiere al organizador fuera de evt-liquidacion › pagarUna");
     }
     // (D) La carrera: la base frena 'paying' dentro de la transacción; liquidar lo retiene (no tumba la tarea). «Soltar» no suelta una 'devolucion'.
     if (!/\} catch \(e\) \{\s*if \(!\/evt_liq_fallida:\/\.test\(String\(\(e as Error\)\?\.message \?\? ""\)\)\) throw e;\s*await retenerAuto\(s\.id, "devolucion"\)/.test(li)) falla(G, LQ, 0, "liquidar: si la base frena 'paying' (evt_liq_fallida, una carrera), se retiene por 'devolucion' y la tarea no sale fallida");
@@ -30171,6 +30172,7 @@ const guardianes = {
       "delivery_quotes.pickup": "no es posición del repartidor: la dirección de recogida (cotizacion_purgar; atada, tramo_puntos_vaciar)", "delivery_quotes.dropoff": "no es posición del repartidor: la dirección de entrega (cotizacion_purgar; atada, tramo_puntos_vaciar)",
       "delivery_legs.pickup": "no es posición del repartidor: la dirección de recogida del tramo (sigue al lugar de quien pidió: tramo_puntos_vaciar)", "delivery_legs.dropoff": "no es posición del repartidor: la dirección de entrega del tramo (sigue al lugar de quien pidió: tramo_puntos_vaciar)",
       "shipment_parties.geo": "no es posición del repartidor: la dirección de quien envía o recibe (la de quien pidió, con la purga de su cuenta: retencionDelViaje)",
+      "drive_deliveries.pickup_eta": "no es posición: la HORA a la que DoorDash estima recoger (9dd-2/9dd-3; sin lugar)", "drive_deliveries.dropoff_eta": "no es posición: la HORA a la que DoorDash estima entregar (sin lugar)",
     };
     const vistos = new Set();
     for (const m of todoMig.matchAll(/create table if not exists (\w+) \(([\s\S]*?)\n\);/g)) {
@@ -31281,6 +31283,98 @@ const guardianes = {
     if (!/\(await import\("\.\/reparto-paga"\)\)\.viajesDeLaSemana\(negocio\)/.test(cp) || !/const neto = k\.cobrado - k\.devuelto - k\.comision - viajes\.neto;/.test(cp)) falla(G, C, 0, "Cobros resta de lo que llega el martes lo que el negocio cubrió de viajes (viajesDeLaSemana), como línea propia");
     const ay = readFileSync(AY, "utf8");
     for (const w of ["Lo paga el cliente", "Lo paga el negocio", "cubre hasta", "martes", "## English", "The business pays"]) if (!ay.includes(w)) falla(G, AY, 0, `la ayuda explica «${w}»`);
+  },
+
+  /* 11 dic (9dd-2, BN y BO; plan doordash-drive.md §4.2–§4.9) · El DINERO de DoorDash Drive. Cuatro guardianes; al revés: alrevesDriveDinero; de punta a
+     punta: din9dd2 (los casos de §4.7–§4.8 con montos exactos).
+     driveRecobroUnCamino: lo que se recobra al negocio sale por UN SOLO camino: el reverso de la transferencia del cobro destino (pasarela.revertirCobro),
+     solo desde lib/drive-dinero.ts y nunca con application_fee; la base deja un solo reverso por pedido (índice único), solo al cierre de la entrega y
+     nunca más de lo que DoorDash cobró; solo lib/drive-dinero.ts escribe el cierre, el recobro y sus resultados; la devolución que no toca lo del negocio
+     (keep_transfer) solo después del reverso. */
+  driveRecobroUnCamino() {
+    const G = "driveRecobroUnCamino", D = "apps/web/lib/drive-dinero.ts", P = "apps/web/lib/pagos/pasarela.ts", MIG = "packages/db/migrations";
+    for (const f of [D, P, `${MIG}/0423_drive_dinero.sql`]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del recobro de Drive");
+    const d = sinComent(D), p = sinComent(P), sp = (x) => x.replace(/\s+/g, " ");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/async revertirCobro\(pi: string, centavos: number, idem: string/.test(p) || !/\/v1\/transfers\/\$\{encodeURIComponent\(tr\)\}\/reversals/.test(p)) falla(G, P, 0, "pasarela.revertirCobro revierte la transferencia del cargo destino (latest_charge.transfer → reversals)");
+    if (!/pasarela\.revertirCobro\(r\.pi, r\.n, r\.idem, meta\)/.test(d)) falla(G, D, 0, "el reverso sale con la llave del movimiento (drive_recoveries.idem_key)");
+    if (/application_fee|revertirTransferencia\(|pasarela\.devolver\(|pasarela\.cobrar\(/.test(d)) falla(G, D, 0, "el recobro de Drive no va por application_fee, ni por otra reversión ni por una devolución directa: un solo camino (revertirCobro)");
+    for (const f of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(f) || f === D || f === P) continue;
+      const t = sinComent(f);
+      if (/\.revertirCobro\(/.test(t)) falla(G, f, 0, "solo lib/drive-dinero.ts recobra a un negocio por Drive (revertirCobro)");
+      if (/insert into drive_(recoveries|recovery_results|closures|ledger)\b/.test(t)) falla(G, f, 0, "solo lib/drive-dinero.ts escribe el libro, el cierre y el recobro de Drive");
+      if (/conservar: true|keep_transfer/.test(t) && f !== "apps/web/lib/cobros.ts") falla(G, f, 0, "la devolución que no toca lo del negocio (keep_transfer) es solo del cierre de Drive");
+    }
+    if (!/create unique index if not exists drive_recoveries_un_reverso on drive_recoveries \(operation_id\) where kind = 'reverse';/.test(todo) || /drop index (?:if exists )?drive_recoveries_un_reverso/.test(todo)) falla(G, MIG, 0, "un solo reverso por pedido (índice único drive_recoveries_un_reverso): el doble reverso no existe");
+    const ra = sp(ultimaFn("drive_recoveries_antes"));
+    if (!/if not exists \(select 1 from drive_closures k where k\.delivery_id = d\.id\) then raise exception/.test(ra)) falla(G, MIG, 0, "drive_recoveries_antes: el recobro va con el cierre de la entrega");
+    if (!/if d\.id is null or d\.accepted_at is null then raise exception/.test(ra)) falla(G, MIG, 0, "drive_recoveries_antes: sin entrega aceptada no hay recobro");
+    if (!/\+ new\.amount_cents > drive_cobrado_entrega\(d\.id\) then raise exception/.test(ra)) falla(G, MIG, 0, "drive_recoveries_antes: nunca más de lo que DoorDash cobró por la entrega");
+    if (!/if new\.amount_cents > tomado - devuelto then raise exception/.test(ra)) falla(G, MIG, 0, "drive_recoveries_antes: no se devuelve más de lo recobrado");
+    if (!/if new\.keep_transfer and not exists \(select 1 from payments p join drive_recoveries r on r\.operation_id = p\.operation_id and r\.kind = 'reverse' where p\.id = new\.payment_id\) then raise exception/.test(sp(ultimaFn("refunds_conserva_drive")))) falla(G, MIG, 0, "refunds_conserva_drive: keep_transfer solo después del reverso de Drive");
+  },
+
+  /* driveLibroSoloInsercion: el reparto congelado, las reglas, el libro con DoorDash, los avisos, el cierre y el recobro son SOLO DE INSERCIÓN (before update or
+     delete y before truncate → reparto_solo_insercion) y nadie los cambia desde la app; el libro tiene una llave por asiento y los montos de la entrega aceptada
+     los pone la base. La entrega no se borra. */
+  driveLibroSoloInsercion() {
+    const G = "driveLibroSoloInsercion", MIG = "packages/db/migrations";
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const T = ["drive_city_rules", "business_drive_rules", "operation_drive_splits", "drive_events", "drive_ledger", "drive_closures", "drive_recoveries", "drive_recovery_results"];
+    for (const tb of T) {
+      if (!new RegExp(`create trigger ${tb}_inmutable before update or delete on ${tb} for each row execute function reparto_solo_insercion\\(\\);`).test(todo)) falla(G, MIG, 0, `${tb} es solo de inserción`);
+      if (!new RegExp(`create trigger ${tb}_sin_truncate before truncate on ${tb} for each statement execute function reparto_solo_insercion\\(\\);`).test(todo)) falla(G, MIG, 0, `${tb}: sin truncate`);
+      if (new RegExp(`alter table (?:if exists )?${tb} disable trigger|drop trigger (?:if exists )?${tb}_inmutable on ${tb};(?![\\s\\S]*create trigger ${tb}_inmutable )`, "i").test(todo)) falla(G, MIG, 0, `${tb}: alguien le quita el trigger de solo inserción`);
+    }
+    if (!/create trigger drive_deliveries_sin_borrar before delete on drive_deliveries/.test(todo)) falla(G, MIG, 0, "drive_deliveries no se borra (estados)");
+    if (!/idem_key\s+text not null unique/.test(/create table if not exists drive_ledger \(([\s\S]*?)\n\);/.exec(todo)?.[1] ?? "")) falla(G, MIG, 0, "drive_ledger: una llave por asiento (idem_key única)");
+    const la = ultimaFn("drive_ledger_antes").replace(/\s+/g, " ");
+    if (!/if new\.kind = 'fee' then new\.amount_cents := -\(d\.fee_cents \+ d\.tax_cents\); end if;/.test(la)) falla(G, MIG, 0, "drive_ledger_antes: el costo lo pone la base desde la entrega aceptada");
+    for (const f of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(f)) continue;
+      const t = sinComent(f);
+      const m = new RegExp(`(?:update|delete from|truncate(?: table)?)\\s+(${T.join("|")})\\b`).exec(t);
+      if (m) falla(G, f, 0, `${m[1]} es solo de inserción: nadie la cambia ni la borra`);
+    }
+  },
+
+  /* drivePropinaIntegra (§4.6): la propina del cliente va ENTERA al Dasher. La comisión se calcula sobre el subtotal (pedir.ts › retenerPedido: subtotal sin
+     propina); la entrega se acepta solo con la propina del pedido (drive_deliveries_mover) y el libro la anota tal cual; el recobro es costo + propina (R = C
+     + P, sin descuento); con Drive no hay propina después. */
+  drivePropinaIntegra() {
+    const G = "drivePropinaIntegra", P = "apps/web/lib/pedir.ts", K = "apps/web/lib/drive-dinero-calculo.ts", D = "apps/web/lib/drive-dinero.ts";
+    for (const f of [P, K, D]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de la propina de Drive");
+    const p = sinComent(P), k = sinComent(K), d = sinComent(D), sp = (x) => x.replace(/\s+/g, " ");
+    const ret = /retenerPedido\(\{([^}]*)\}/.exec(p)?.[1] ?? "";
+    if (!/\bsubtotal: sub - desc,/.test(ret) || /propina|envio/.test(ret.replace(/total, /, ""))) falla(G, P, 0, "la comisión del pedido se calcula sobre el subtotal (sub − desc): la propina no paga comisión");
+    if (!/export const recobroDe = \(costo: number, propina: number\) => costo \+ propina;/.test(k)) falla(G, K, 0, "el recobro es el costo más la propina ENTERA (R = C + P)");
+    if (!/propina: d\.tip \?\? 0,/.test(d)) falla(G, D, 0, "el cierre usa la propina aceptada de la entrega (la del pedido)");
+    if (!/if new\.tip_cents <> s\.tip_cents then raise exception/.test(sp(ultimaFn("drive_deliveries_mover")))) falla(G, "packages/db/migrations", 0, "drive_deliveries_mover: la propina que va a DoorDash es la del pedido, entera");
+    if (!/new\.amount_cents := -d\.tip_cents;/.test(sp(ultimaFn("drive_ledger_antes")))) falla(G, "packages/db/migrations", 0, "drive_ledger_antes: la propina del libro es la aceptada, entera");
+    if (!/if new\.kind = 'tip' and exists \(select 1 from drive_deliveries d where d\.operation_id = new\.operation_id and d\.accepted_at is not null\) then raise exception/.test(sp(ultimaFn("payments_sin_propina_drive")))) falla(G, "packages/db/migrations", 0, "con DoorDash no hay propina después");
+  },
+
+  /* drivePrecioDelServidor (§4.3): lo que paga el cliente por la entrega con Drive lo decide el servidor con la regla del negocio (cargoDrive), exige que sea
+     la regla que vio (reglaDriveVistaVale) y lo congela con el pedido (congelarDrive); la base comprueba la cuenta, la regla que rige y la misma transacción,
+     y una regla nueva nunca mueve un pedido hecho (operations_drive_fijo). El cierre usa lo congelado, nunca la regla de hoy. */
+  drivePrecioDelServidor() {
+    const G = "drivePrecioDelServidor", P = "apps/web/lib/pedir.ts", D = "apps/web/lib/drive-dinero.ts", K = "apps/web/lib/drive-dinero-calculo.ts", MIG = "packages/db/migrations";
+    for (const f of [P, D, K]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del precio de Drive");
+    const p = sinComent(P), d = sinComent(D), sp = (x) => x.replace(/\s+/g, " ");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/if \(pedidoParaDrive\(R0, sub, dir\.mi, conTarjeta && !!T\?\.cuenta && !!pm\)\) \{ RD = R0; envio = cargoDrive\(RD, sub\); \}/.test(p)) falla(G, P, 0, "el cargo de entrega con Drive lo calcula el servidor con la regla (cargoDrive)");
+    if (!/if \(!reglaDriveVistaVale\(p\.reglaEntrega, RD\?\.regla \?\? null\)\) \{ await c\.query\("rollback"\); return no\(/.test(p)) falla(G, P, 0, "con otra regla que la que vio el cliente, no se envía (nunca se cobra una entrega que no vio)");
+    if (!/if \(RD && ret\?\.ok\) await congelarDrive\(c, opId, RD\.regla\);/.test(p)) falla(G, P, 0, "el reparto de Drive se congela con el pedido");
+    if (/p\.(envio|entrega(?:Cargo|Cents)|delivery)\b/.test(p)) falla(G, P, 0, "del cliente no llega ningún monto de la entrega");
+    const sa = sp(ultimaFn("operation_drive_splits_antes"));
+    for (const [re, m] of [[/if o\.sent_at <> now\(\) then raise exception/, "solo en la transacción que crea el pedido"], [/if new\.rule_id is distinct from r\.id then raise exception/, "la regla es la que rige"],
+      [/cargo := drive_cargo_cliente\(r\.customer_mode, r\.customer_fee_cents, r\.over_cents, r\.reduced_fee_cents, l\.cliente_min, o\.subtotal_cents, null\); if o\.delivery_cents <> cargo then raise exception/, "el pedido cobra exactamente LA cuenta"],
+      [/if not flag_en_ciudad\('reparto\.drive', o\.city_id\) then raise exception/, "solo con reparto.drive encendido en la ciudad"]])
+      if (!re.test(sa)) falla(G, MIG, 0, `operation_drive_splits_antes: ${m}`);
+    if (!/create trigger operations_drive_fijo before update of delivery_cents, tip_cents on operations for each row execute function operations_drive_fijo\(\);/.test(todo) || /drop trigger (?:if exists )?operations_drive_fijo on operations;(?![\s\S]*create trigger operations_drive_fijo )/.test(todo)) falla(G, MIG, 0, "una regla nueva no mueve un pedido hecho (operations_drive_fijo)");
+    const cierre = cuerpoFn(d, "cerrarDrive");
+    if (!cierre || /drive_regla_negocio|reglaDriveDe\(/.test(cierre) || !/join operation_drive_splits s on s\.operation_id = d\.operation_id/.test(cierre)) falla(G, D, 0, "el cierre usa lo congelado con el pedido (operation_drive_splits), nunca la regla de hoy");
   },
 
   /* 11 dic (encargo «sf», decisión BO) · cargoServicioDelServidor: el cargo de servicio al cliente (8 %, mín $0.99, máx $4.99) y el de pedido pequeño ($2 bajo
@@ -34911,6 +35005,8 @@ const guardianes = {
         capturarPlataforma: [true, (P, x) => P.capturarPlataforma(x.pi, 1000)],
         transferir: [true, (P, x) => P.transferir({ centavos: 1000, destino: x.acct, grupo: "evt-1", idem: "g-tr", meta })],
         revertirTransferencia: [true, (P, x) => P.revertirTransferencia(x.tr, 100, "g-rev")],
+        // 9dd-2 · El recobro de Drive: el modo es el del cobro (pi_sim_ al simulador; uno real, a Stripe), como devolver.
+        revertirCobro: [true, (P, x) => P.revertirCobro(x.pi, 100, "g-rc")],
         cobrarDirecto: [true, (P, x) => P.cobrarDirecto({ centavos: 1000, pm: x.pm, idem: "g-dir", meta })],
         cobrarFuera: [true, (P, x) => P.cobrarFuera({ centavos: 1000, comision: 100, destino: x.acct, pm: x.pm, idem: "g-fue", meta })],
         cobrar: [true, (P, x) => P.cobrar(x.pi, 1000, 100)],
