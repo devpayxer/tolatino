@@ -33807,6 +33807,46 @@ const guardianes = {
     if (!/r\.status not in \('failed', 'rejected'\)\), 0\)\)::int else 0 end as "porDevolver"/.test(sinComent(AR))) falla(G, AR, 0, "envioDe: porDevolver (lo devuelto o en camino no se vuelve a ofrecer)");
   },
 
+  /* 11 dic (REP; rep9w2 rojo) · barridoSoloLoQueFalta: los barridos que REPITEN un aviso de dinero (la red de lo que no salió a la primera) toman solo lo que
+     todavía falta, nunca «los N más viejos de la ventana». Lo cazado: barrerPagos tomaba los 500 pagos fallidos más viejos de dos días, avisados o no, y
+     barrerAlertasDinero las 50 disputas unidas más viejas del día; con más que eso (un lote del lunes que el banco devuelve), el barrido repasaba siempre los
+     mismos y los nuevos nunca recibían «Tu pago no llegó al banco» (ni su alerta) o biz_dispute. Lo que se teme: (1) que la selección vuelva a no mirar la
+     marca del aviso (notif_once, «<unaVez>:<persona>», la que escribe avisos › avisar) o la alerta; (2) que la llave del aviso y la de la selección dejen de
+     ser la misma (la selección no vería nunca la marca: repasaría todo otra vez); (3) que avisar cambie el formato de su marca; (4) que la prueba vuelva a
+     contar los avisos de TODA la base compartida (caía según qué prueba había corrido antes: el pago «revertido» que deja nota9u2).
+     Al revés: alrevesSoloLoQueFalta; de punta a punta: rep9w2 (4) y din9e2 (9). */
+  barridoSoloLoQueFalta() {
+    const G = "barridoSoloLoQueFalta", RD = "apps/web/lib/repartidor-dinero.ts", DA = "apps/web/lib/dinero-alertas.ts", DI = "apps/web/lib/disputas.ts", AV = "apps/web/lib/avisos.ts";
+    const rd = sinComent(RD), bp = cuerpoFn(rd, "barrerPagos"), pf = cuerpoFn(rd, "pagoFallido");
+    const fal = /const fallidos = \(await db\(\)\.query<\{ id: string \}>\(\s*`([^`]*)`/.exec(bp)?.[1] ?? "";
+    if (!fal) falla(G, RD, 0, "barrerPagos: falta la selección de los pagos fallidos (const fallidos)");
+    else {
+      if (!/not exists \(select 1 from notif_once o where o\.key = 'drv-po-falla:' \|\| d\.id \|\| ':' \|\| d\.user_id\)/.test(fal))
+        falla(G, RD, 0, "barrerPagos: los fallidos sin la marca de su aviso (notif_once 'drv-po-falla:<pago>:<persona>') no se distinguen de los ya avisados");
+      if (!/not exists \(select 1 from money_alerts a where a\.kind = 'payout_failed' and a\.subject_id = 'driver_payouts:' \|\| d\.id\)/.test(fal))
+        falla(G, RD, 0, "barrerPagos: los fallidos sin su alerta payout_failed no se distinguen de los ya alertados");
+      if (!/\bor not exists \(select 1 from money_alerts/.test(fal) || !/^\s*select d\.id::text from driver_payouts d\s+where d\.failed_at >= now\(\) - interval '2 days' and d\.status in \('failed', 'reversed'\)\s+and \(not exists/.test(fal))
+        falla(G, RD, 0, "barrerPagos: toma solo los fallidos de la ventana a los que les falta el aviso O la alerta (los dos, unidos por «or», dentro de la ventana)");
+    }
+    if (!pf.includes('unaVez: `drv-po-falla:${id}`') || !pf.includes('alertar("payout_failed", `driver_payouts:${id}`'))
+      falla(G, RD, 0, "pagoFallido: su aviso lleva la llave drv-po-falla:<pago> y su alerta el sujeto driver_payouts:<pago> (las que mira barrerPagos)");
+    const da = sinComent(DA), ba = cuerpoFn(da, "barrerAlertasDinero");
+    const ut = /const UT = \(await db\(\)\.query<[^>]*>\(\s*`([^`]*)`/.exec(ba)?.[1] ?? "";
+    if (!ut) falla(G, DA, 0, "barrerAlertasDinero: falta la selección de las disputas unidas tarde (const UT)");
+    else if (!/and exists \(select 1 from business_members m where m\.business_id = d\.business_id and m\.status = 'active' and m\.kind = 'owner'\s+and not exists \(select 1 from notif_once o where o\.key = 'disputa-' \|\| d\.id \|\| ':' \|\| m\.user_id\)\)/.test(ut))
+      falla(G, DA, 0, "barrerAlertasDinero: las disputas unidas tarde, solo las que a algún dueño activo le falta la marca de su aviso (notif_once 'disputa-<id>:<dueño>')");
+    if (!cuerpoFn(sinComent(DI), "avisarDisputa").includes('unaVez: `disputa-${r.id}`')) falla(G, DI, 0, "avisarDisputa: su aviso lleva la llave disputa-<id> (la que mira barrerAlertasDinero)");
+    if (!cuerpoFn(sinComent(AV), "avisar").includes("const llave = o.unaVez ? `${o.unaVez}:${userId}`.slice(0, 200) : null;"))
+      falla(G, AV, 0, "avisar: la marca de unaVez es <unaVez>:<persona> (la que leen las selecciones de los barridos)");
+    // (4) Las pruebas con el montaje del dinero del repartidor cuentan SOLO los avisos de sus personas.
+    for (const y of readdirSync("pruebas/e2e").filter((x) => x.endsWith(".cjs"))) {
+      const f = `pruebas/e2e/${y}`, t = sinComent(f);
+      if (!/require\('\.\.\/lib\/repartidor-dinero\.cjs'\)/.test(t)) continue;
+      for (const m of t.matchAll(/avisados\.filter\(\(?(\w+)\)? => ([^\n]*?)\)\.length/g))
+        if (!new RegExp(`\\b${m[1]}\\.u\\b`).test(m[2])) falla(G, f, t.slice(0, m.index).split("\n").length, "cuenta avisos sin decir de quién (a.u): la base de pruebas es compartida y el barrido avisa también lo que dejaron otras pruebas");
+    }
+  },
+
   /* 10 dic (W2; LAUNCH «Envío de un negocio que nadie tomó, en el panel», plan §3.6) · cancelarEnvioNegocioDevuelve: el negocio cancela SU Envío con
      «devolución completa» (lib/envios-cancelar.ts). La devolución nace por el MISMO camino que todas (intencionDevolucionTramo, por devolucionDelNegocio de
      lib/repartidor-dinero.ts; cancelarDevuelveMismoCamino lo exige), con las reglas del negocio que pagó en vez de las del equipo. Lo que se teme: (1) que el

@@ -200,7 +200,12 @@ export async function barrerAlertasDinero(): Promise<number> {
     en: `Dispute ${d.id} of ${money(d.amt)} without its charge in the ledger (intent ${d.pi ?? "not recorded"}): "Refunded outside", "Refund again" and the organizer payout do not see it. Look it up in Stripe; if it is one of our charges, it links by itself when the charge arrives.` } })) n++; });
   const UT = (await db().query<{ id: string; biz: string | null; op: string | null; amt: number }>(
     `select d.id::text, d.business_id as biz, d.operation_id::text as op, d.amount_cents as amt from disputes d
-      where d.linked_at > now() - interval '1 day' and d.business_id is not null and d.operation_id is not null order by d.linked_at, d.id limit 50`)).rows;
+      where d.linked_at > now() - interval '1 day' and d.business_id is not null and d.operation_id is not null
+        and exists (select 1 from business_members m where m.business_id = d.business_id and m.status = 'active' and m.kind = 'owner'
+                      and not exists (select 1 from notif_once o where o.key = 'disputa-' || d.id || ':' || m.user_id))
+      order by d.linked_at, d.id limit 50`)).rows;
+  // 11 dic (REP) · Solo las que a algún dueño todavía le falta el aviso (la marca de avisos › unaVez, «disputa-<id>:<dueño>»): antes tomaba las 50 más viejas
+  // del día, avisadas o no, y con más de 50 unidas en un día las nuevas nunca recibían «biz_dispute». Guardián barridoSoloLoQueFalta; din9e2 (9).
   await B.cada(UT, (d) => `disputa unida tarde ${d.id}`, async (d) => { await (await import("./disputas")).avisarDisputa(d, d.amt); });
   const P = (await db().query<{ id: string; amt: number; biz: string | null; city: string | null; code: string | null }>(
     `select p.stripe_payout_id as id, p.amount_cents as amt, p.business_id as biz, p.city_id as city, p.failure_code as code from payouts p

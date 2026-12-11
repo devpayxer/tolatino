@@ -57,6 +57,9 @@ let NUM = Number(String(Date.now()).slice(-6)) * 10 + 7;
 async function datos() {
   const u = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Prueba', 'Disputa') returning id::text`, [await telNuevo()])).id;
   const b = (await q1(`insert into businesses (id, city_id, category_id, name) values ($1, 'hzl', 'NEG-FOOD', 'Prueba E2') returning id`, [`pe2-${crypto.randomBytes(4).toString('hex')}`])).id;
+  // 11 dic (REP) · Con su dueña, como un negocio de verdad: el aviso de la disputa (avisarNegocio) va a sus dueños, y el barrido de las unidas tarde toma solo
+  // las que a algún dueño le falta (sin dueño no hay a quién avisar).
+  await q1(`insert into business_members (business_id, user_id, kind, display_name, status) values ($1, $2, 'owner', 'Prueba Disputa', 'active') returning id`, [b, u]);
   return { u, b };
 }
 async function operacion(x, monto = 5000) {
@@ -252,6 +255,43 @@ const atrasar = (id, min) => db.query(`update disputes set created_at = created_
     await alertas.barrerAlertasDinero();
     ok(await alertasDe(viejaSin) === 0 && await alertasDe(masDe30) === 0 && await alertasDe(conPi) === 1,
       'sin intento (las de antes de 0380) no alerta; con intento pero de hace más de 30 días, tampoco; con intento y reciente, sí');
+  }
+
+  // 11 dic (REP) · El barrido de las disputas unidas tarde toma SOLO las que a algún dueño todavía le falta el aviso (la marca de avisos › unaVez). Antes tomaba
+  // las 50 más viejas del día, avisadas o no: con más de 50 unidas en un día, las nuevas nunca recibían biz_dispute. En una transacción propia que se deshace
+  // (las 50 sembradas no quedan en la base compartida), con dinero-alertas y disputas REALES sobre ella.
+  console.log('9 · Con 50 disputas unidas hoy y ya avisadas, la nueva recibe su aviso');
+  {
+    const { Client } = require(require('path').join(ENT.RAIZ, 'apps/web/node_modules/pg'));
+    const C = new Client({ connectionString: ENT.DBURL });
+    await C.connect();
+    await C.query('begin');
+    try {
+      let sp = 0, cola = Promise.resolve();
+      const conSp = async (f) => { const n = `s${++sp}`; await C.query(`savepoint ${n}`); try { const r = await f(); await C.query(`release savepoint ${n}`); return r; } catch (e) { await C.query(`rollback to savepoint ${n}`); throw e; } };
+      const enFila = (f) => { const p = cola.then(f); cola = p.catch(() => {}); return p; };
+      const suelta = (...a) => enFila(() => conSp(() => C.query(...a)));
+      const Bt = { db: () => ({ query: suelta }), tx: (f) => enFila(() => conSp(() => f(C))) };
+      const av = [];
+      const avisos2 = { avisar: async () => undefined, avisarMuchos: async () => undefined, avisarNegocio: async (b, t, v, o) => { av.push({ b, t, llave: o?.unaVez ?? null }); return true; } };
+      const DI2 = cargar('apps/web/lib/disputas.ts', { './db': Bt, './pagos/pasarela': { pasarela: P }, './avisos': avisos2, './pdf-simple': {}, './medios': { mediosListos: () => false } });
+      const AL2 = cargar('apps/web/lib/dinero-alertas.ts', { './db': Bt, './avisos': avisos2, './disputas': DI2 });
+      const Y = `pe2y-${crypto.randomBytes(4).toString('hex')}`, sufijo = `e2y_${RUN}`;
+      const duenio = (await suelta(`insert into users (phone, first_name, last_name) values ($1, 'Prueba', 'Dueña') returning id::text`, [await telNuevo()])).rows[0].id;
+      await suelta(`insert into businesses (id, city_id, category_id, name) values ($1, 'hzl', 'NEG-FOOD', 'Prueba E2 Y')`, [Y]);
+      await suelta(`insert into business_members (business_id, user_id, kind, display_name, status) values ($1, $2, 'owner', 'Dueña Prueba', 'active')`, [Y, duenio]);
+      await suelta(`set local session_replication_role = replica;
+        insert into disputes (stripe_dispute_id, business_id, operation_id, city_id, amount_cents, reason, status, linked_at, created_at)
+          select 'dp_fake_${sufijo}_' || g, '${Y}', 1, 'hzl', 700, 'general', 'needs_response', now() - interval '2 hours', now() - interval '3 hours' from generate_series(1, 50) g;
+        insert into notif_once (key) select 'disputa-' || id || ':' || '${duenio}' from disputes where stripe_dispute_id like 'dp_fake_${sufijo}_%';
+        insert into disputes (stripe_dispute_id, business_id, operation_id, city_id, amount_cents, reason, status, linked_at, created_at)
+          values ('dp_fake_${sufijo}_nueva', '${Y}', 1, 'hzl', 900, 'general', 'needs_response', now() - interval '1 minute', now() - interval '1 hour');
+        set local session_replication_role = origin`);
+      const nueva = (await suelta(`select id::text from disputes where stripe_dispute_id = $1`, [`dp_fake_${sufijo}_nueva`])).rows[0].id;
+      await AL2.barrerAlertasDinero();
+      const deY = av.filter((a) => a.t === 'biz_dispute' && a.b === Y);
+      ok(deY.length === 1 && deY[0].llave === `disputa-${nueva}`, `la nueva recibe su aviso, con su llave; las 50 ya avisadas no se repasan (${deY.length} avisos a ese negocio)`);
+    } finally { await C.query('rollback').catch(() => {}); await C.end().catch(() => {}); }
   }
 
   console.log(`\n${checks - fallas}/${checks} comprobaciones`);

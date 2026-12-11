@@ -1413,8 +1413,17 @@ export async function barrerPagos(): Promise<void> {
   await B.uno("lunes", () => pagarSemana());
   const creados = (await db().query<{ id: string }>(`select p.id::text from driver_payouts p where p.status = 'created' order by p.created_at, p.id limit 500`)).rows;
   await B.cada(creados, (x) => `pago ${x.id}`, (x) => ejecutarPago(x.id));
-  // Los fallidos de los últimos dos días (el aviso y la alerta son una vez; la reversión pendiente se manda), y las reversiones que quedaron en camino.
-  const fallidos = (await db().query<{ id: string }>(`select d.id::text from driver_payouts d where d.failed_at >= now() - interval '2 days' order by d.failed_at, d.id limit 500`)).rows;
+  // Los fallidos de los últimos dos días a los que todavía les falta su aviso a la persona (la marca de avisos › unaVez) o su alerta al equipo (el aviso y la
+  // alerta son una vez; la reversión pendiente se manda), y las reversiones que quedaron en camino.
+  // 11 dic (REP) · Solo lo que FALTA: antes tomaba los 500 más viejos de la ventana, ya avisados o no; con más de 500 fallidos en dos días (un lote del lunes
+  // que el banco devuelve) el barrido repasaba siempre los mismos y los nuevos nunca recibían «Tu pago no llegó al banco» ni su alerta. Guardián
+  // barridoSoloLoQueFalta; de punta a punta en pruebas/e2e/rep9w2.cjs (4).
+  const fallidos = (await db().query<{ id: string }>(
+    `select d.id::text from driver_payouts d
+      where d.failed_at >= now() - interval '2 days' and d.status in ('failed', 'reversed')
+        and (not exists (select 1 from notif_once o where o.key = 'drv-po-falla:' || d.id || ':' || d.user_id)
+             or not exists (select 1 from money_alerts a where a.kind = 'payout_failed' and a.subject_id = 'driver_payouts:' || d.id))
+      order by d.failed_at, d.id limit 500`)).rows;
   await B.cada(fallidos, (x) => `fallido ${x.id}`, (x) => pagoFallido(x.id));
   const revs = (await db().query<{ id: string }>(`select v.id::text from driver_payout_reversals v where v.status = 'pending' and v.manual_at is null order by coalesce(v.key_from, v.created_at), v.id limit 500`)).rows;
   await B.cada(revs, (x) => `reversión ${x.id}`, (x) => ejecutarReversionRepartidor(x.id));

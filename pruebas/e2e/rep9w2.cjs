@@ -123,13 +123,32 @@ const usd = (c) => `$${(Number(c) / 100).toFixed(2)}`;
     const enCamino = (await v1(`select count(*) filter (where kind = 'weekly' and status = 'in_transit')::int as s, count(*) filter (where kind = 'instant' and status = 'paid')::int as i
                                   from driver_payouts where user_id = any($1::uuid[])`, [D]));
     ok(enCamino.s === 8 && enCamino.i === 3, `los 8 semanales transferidos y en camino al banco; los 3 al momento, ya en el banco (${enCamino.s}, ${enCamino.i})`);
-    ok(avisados.filter((a) => a.t === 'drv_pago_enviado').length === 11, 'cada repartidor recibe «Te mandamos …» por cada pago');
+    // 11 dic (REP) · Los avisos se cuentan SOLO los de estas personas: el barrido mira toda la base, y la base de pruebas es compartida (filas que otras
+    // pruebas dejaron, p. ej. el pago «revertido» de nota9u2, reciben su propio aviso aquí). Antes contaba todos y caía según qué había corrido antes.
+    const deEllos = (t) => avisados.filter((a) => a.t === t && D.includes(a.u));
+    ok(deEllos('drv_pago_enviado').length === 11, 'cada repartidor recibe «Te mandamos …» por cada pago');
     const saldosLunes = (await v1(`select coalesce(sum(driver_saldo(u)), 0)::int as s from unnest($1::uuid[]) u`, [D])).s;
     ok(saldosLunes === 0, `después del lunes, ningún saldo queda (${usd(saldosLunes)})`);
     // El banco devuelve uno; los demás llegan.
     const pos = (await suelta(`select id::text, payout_id from driver_payouts where user_id = any($1::uuid[]) and status = 'in_transit' order by driver_payouts.id`, [D])).rows;
     const cae = pos[pos.length - 1];
     const quien = (await v1(`select user_id::text as u, amount_cents as m, fee_cents as f from driver_payouts where id = $1`, [cae.id]));
+    // 11 dic (REP) · Lo que el barrido encuentra en una base de verdad: (a) 500 pagos de otra persona que fallaron antes en la ventana de dos días y ya
+    // tienen su aviso y su alerta (un lote que el banco devolvió); (b) uno ajeno que falló y todavía no tiene ni aviso ni alerta (como el que deja nota9u2).
+    // Sembrados como los deja la base (sin sus triggers: su asiento y su reversión no hacen falta aquí), dentro de la misma transacción que se deshace.
+    // Antes el barrido tomaba los 500 más viejos de la ventana, avisados o no: el de esta semana nunca recibía su aviso.
+    const otro = await M.cliente(v1, 'Otro'), ajeno = await M.cliente(v1, 'Ajeno');
+    await suelta(`set local session_replication_role = replica;
+      insert into driver_payouts (user_id, city_id, kind, amount_cents, stripe_account_id, transfer_id, payout_id, reversal_id, status, idempotency_key, simulated, transferred_at, failed_at, reversed_at)
+        select '${otro}', 'hzl', 'instant', 100, 'acct_sim_viejos-${base}', 'tr_sim_v${base}-' || g, 'po_sim_v${base}-' || g, 'trr_sim_v${base}-' || g, 'reversed', 'viejo-${base}-' || g, true,
+               now() - interval '1 hour', now() - interval '1 hour', now() - interval '1 hour' from generate_series(1, 500) g;
+      insert into notif_once (key) select 'drv-po-falla:' || id || ':' || user_id from driver_payouts where idempotency_key like 'viejo-${base}-%';
+      insert into money_alerts (kind, subject_id, city_id, amount_cents) select 'payout_failed', 'driver_payouts:' || id, 'hzl', 100 from driver_payouts where idempotency_key like 'viejo-${base}-%';
+      insert into driver_payouts (user_id, city_id, kind, amount_cents, stripe_account_id, transfer_id, payout_id, reversal_id, status, idempotency_key, simulated, transferred_at, failed_at, reversed_at)
+        values ('${ajeno}', 'hzl', 'instant', 500, 'acct_sim_ajeno-${base}', 'tr_sim_a${base}', 'po_sim_a${base}', 'trr_sim_a${base}', 'reversed', 'ajeno-${base}', true, now() - interval '2 hours', now() - interval '2 hours', now() - interval '2 hours');
+      set local session_replication_role = origin`);
+    const alertasViejas = async () => (await v1(`select count(*)::int as n from money_alerts a join driver_payouts d on 'driver_payouts:' || d.id = a.subject_id where d.user_id = $1`, [otro])).n;
+    ok(await alertasViejas() === 500, 'en la ventana, 500 pagos fallidos de otra persona que ya tienen su aviso y su alerta, y uno ajeno sin ninguno de los dos');
     ok(await RD.simResultadoPago(cae.payout_id, 'failed'), 'el banco devuelve un payout (webhook payout.failed por el mismo camino)');
     ok(await RD.simResultadoPago(cae.payout_id, 'failed'), 'y el mismo webhook otra vez no hace nada nuevo');
     for (const p of pos.slice(0, -1)) await RD.simResultadoPago(p.payout_id, 'paid');
@@ -140,7 +159,15 @@ const usd = (c) => `$${(Number(c) / 100).toFixed(2)}`;
     ok(fp.status === 'reversed' && /^trr_sim_/.test(fp.reversal_id ?? ''), `el pago fallido: transferencia revertida (${fp.status}, ${fp.reversal_id})`);
     ok((await v1(`select count(*)::int as n from driver_ledger where payout_id = $1 and kind = 'payout_failed'`, [cae.id])).n === 1, 'su vuelta al saldo, una vez');
     ok((await RD.miSaldo(quien.u)).disponible === quien.m + quien.f, `el dinero (y el cargo) volvió a su saldo y está disponible (${usd(quien.m + quien.f)})`);
-    ok(avisados.filter((a) => a.t === 'drv_pago_fallido').length === 1, 'la persona recibe «Tu pago no llegó al banco», una vez');
+    ok(deEllos('drv_pago_fallido').length === 1 && avisados.filter((a) => a.t === 'drv_pago_fallido' && a.u === quien.u && a.o?.unaVez === `drv-po-falla:${cae.id}`).length === 1,
+      'la persona recibe «Tu pago no llegó al banco», una vez (aunque haya 500 fallidos más viejos en la ventana)');
+    const alEquipo = await v1(`select count(*)::int as n from money_alerts where kind = 'payout_failed' and subject_id = $1`, [`driver_payouts:${cae.id}`]);
+    ok(alEquipo.n === 1, 'y el equipo, su alerta «payout_failed», una');
+    const aj = await v1(`select id::text from driver_payouts where idempotency_key = $1`, [`ajeno-${base}`]);
+    ok(avisados.filter((a) => a.t === 'drv_pago_fallido' && a.u === ajeno).length === 1
+      && (await v1(`select count(*)::int as n from money_alerts where kind = 'payout_failed' and subject_id = $1`, [`driver_payouts:${aj.id}`])).n === 1,
+      'el ajeno que faltaba también recibe su aviso y su alerta, una vez');
+    ok(avisados.filter((a) => a.t === 'drv_pago_fallido' && a.u === otro).length === 0 && await alertasViejas() === 500, 'los 500 que ya los tenían no se repasan: ni otro aviso ni otra alerta');
     ok((await v1(`select count(*)::int as n from driver_payouts where user_id = any($1::uuid[]) and status = 'paid'`, [D])).n === 10, 'los otros 10 pagos, pagados (7 semanales y 3 al momento)');
 
     console.log('5 · Cuadra en cero');
