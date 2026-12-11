@@ -2735,6 +2735,44 @@ const guardianes = {
     const O = "apps/web/lib/oficial.ts";
     if (existsSync(O)) { const c = cuerpoFn(sinComent(O), "publicarOficial"), iF = c.search(/revisarPublicacion\(/), iW = c.search(/insert into com_posts/);
       if (iF < 0 || iW < 0 || iF > iW) falla("comunidadSinTelefonos", O, 0, "«publicarOficial» escribe sin pasar antes por revisarPublicacion()"); }
+    // 11 dic (OP1 · C) · Los trucos de Unicode (５７０…, U+200B entre los números, ٥٧٠…, 5️⃣, 570·555·0123, ana＠correo．com): se busca sobre el texto
+    // NORMALIZADO (lib/texto-datos.ts: NFKC, sin invisibles, dígitos de cualquier sistema → 0–9) en la app, y en la base com_sin_datos_normal() por un
+    // disparador en cada texto de la Comunidad (0397). Al revés: alrevesComunidadNormal.
+    const TD = "apps/web/lib/texto-datos.ts";
+    if (!existsSync(TD)) falla("comunidadSinTelefonos", TD, 0, "falta normalizarDatos(): el texto como lo leería una persona (NFKC, sin invisibles, dígitos a 0–9)");
+    else {
+      const td = sinComent(TD), nd = cuerpoFn(td, "normalizarDatos");
+      if (!/\.normalize\("NFKC"\)/.test(nd) || !/\.replace\(INVISIBLE, ""\)/.test(nd) || !/\.replace\(DIGITOS, valor\)/.test(nd)) falla("comunidadSinTelefonos", TD, 0, "normalizarDatos debe hacer NFKC, quitar lo invisible y pasar los dígitos de cualquier sistema a 0–9");
+      if (!/const INVISIBLE = \/\[\\p\{Default_Ignorable_Code_Point\}\\p\{Cf\}\\p\{Mn\}\\p\{Me\}\]\/gu/.test(td)) falla("comunidadSinTelefonos", TD, 0, "INVISIBLE debe cubrir los ignorables, los de formato (U+200B, U+2060, U+00AD, U+202E) y las marcas que se combinan (5️⃣)");
+    }
+    { const i = rt.search(/for \(const t of \[t0, normalizarDatos\(t0\)\]\) \{/), j = rt.search(/TEL\.test\(t\)/);
+      if (i < 0 || j < 0 || i > j) falla("comunidadSinTelefonos", F, 0, "revisarTexto debe buscar teléfonos, correos y números también en el texto normalizado (for (const t of [t0, normalizarDatos(t0)]))"); }
+    if (!/TEL\.test\(normalizarDatos\(t\)\)/.test(cuerpoFn(f, "revisarMensaje"))) falla("comunidadSinTelefonos", F, 0, "revisarMensaje busca el teléfono sin normalizar el texto");
+    for (const [x, re, que] of [["apps/web/lib/resenas.ts", /if \(PII\.test\(normalizarDatos\(body\)\)\) return no\([\s\S]*if \(PRIVADO\.test\(normalizarDatos\(body\)\)\) return no\(/, "las reseñas buscan PII y PRIVADO sin normalizar el texto"],
+      ["apps/web/lib/mensajes.ts", /conTelefono = \(t: string\) => TEL\.test\(normalizarDatos\(t\)\)/, "los mensajes al negocio buscan el teléfono sin normalizar el texto"]])
+      if (existsSync(x) && !re.test(sinComent(x))) falla("comunidadSinTelefonos", x, 0, que);
+    { const MIG = "packages/db/migrations", ms = readdirSync(MIG).filter((x) => x.endsWith(".sql")).sort();
+      const sinC = (x) => readFileSync(join(MIG, x), "utf8").replace(/^\s*--.*$/gm, "");
+      const def = ms.filter((x) => /create or replace function com_normal\(/.test(sinC(x))).at(-1);
+      if (!def) falla("comunidadSinTelefonos", MIG, 0, "falta com_normal(t) en la base (0397): NFKC, sin invisibles, dígitos a 0–9");
+      else {
+        const t = sinC(def);
+        if (!/normalize\(t, NFKC\)/.test(t) || !/\\u200B-\\u200F/.test(t) || !/\\u2060-\\u206F/.test(t) || !/\\u00AD/.test(t)) falla("comunidadSinTelefonos", join(MIG, def), 0, "com_normal debe hacer NFKC y quitar U+00AD, U+200B–U+200F y U+2060–U+206F");
+        if (!/select t is null or com_sin_datos\(com_normal\(t\)\)/.test(t)) falla("comunidadSinTelefonos", join(MIG, def), 0, "com_sin_datos_normal(t) debe ser com_sin_datos(com_normal(t))");
+        if (!/if tg_op = 'UPDATE' and j is not distinct from \(to_jsonb\(old\) -> tg_argv\[0\]\) then return new; end if;/.test(t) || !/if not com_sin_datos_normal\(v\) then\s+raise exception using errcode = 'check_violation', constraint = tg_argv\[1\]/.test(t))
+          falla("comunidadSinTelefonos", join(MIG, def), 0, "com_texto_sin_datos() debe rechazar (check_violation con la restricción de siempre) el texto que entra o cambia, y dejar pasar lo que no cambió");
+      }
+      // Cada texto de la Comunidad con su disparador, y el último que lo toca lo deja puesto (nadie lo quita después).
+      for (const [tg, tabla, col, cons] of [["com_posts_datos_normal", "com_posts", "body", "com_posts_datos"], ["com_posts_para_datos_normal", "com_posts", "looking_for", "com_posts_datos"],
+        ["com_posts_opciones_datos_normal", "com_posts", "poll_options", "com_posts_datos"], ["com_comments_datos_normal", "com_comments", "body", "com_comments_datos"],
+        ["community_profiles_datos_normal", "community_profiles", "bio", "community_profiles_bio_datos"], ["dm_messages_datos_normal", "dm_messages", "body", "dm_messages_body_datos"],
+        ["com_host_questions_datos_normal", "com_host_questions", "body", "com_host_questions_body_check"]]) {
+        const crea = `create trigger ${tg} before insert or update of ${col} on ${tabla} for each row execute function com_texto_sin_datos('${col}', '${cons}');`;
+        const ult = ms.filter((x) => new RegExp(`(create|drop) trigger (if exists )?${tg}\\b`).test(sinC(x))).at(-1);
+        const t = ult ? sinC(ult) : "", u = t.lastIndexOf(crea), d = t.search(new RegExp(`drop trigger (if exists )?${tg}\\b[^;]*;(?![\\s\\S]*drop trigger (if exists )?${tg}\\b)`));
+        if (!ult || u < 0 || u < d) falla("comunidadSinTelefonos", ult ? join(MIG, ult) : MIG, 0, `${tabla}.${col} sin su disparador ${tg} (com_texto_sin_datos('${col}', '${cons}'))`);
+      }
+    }
     for (const x of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(x) || /^apps\/web\/lib\/comunidad[^/]*\.ts$/.test(x) || x === O) continue;
       readFileSync(x, "utf8").split("\n").forEach((t, i) => { if (/insert into com_(posts|comments)\b/i.test(t)) falla("comunidadSinTelefonos", x, i + 1, "solo lib/comunidad*.ts y lib/oficial.ts escriben publicaciones y comentarios (con el filtro)"); });

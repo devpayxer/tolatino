@@ -71,6 +71,7 @@ export type Tarjeta = {
 export const MIN_TEXTO = 20, MAX_TEXTO = 1000, MAX_FOTOS = 6, EDITAR_H = 48, PAGINA = 6;
 // Teléfonos y correos: la reseña no se publica con ellos (mismo patrón que el prototipo).
 import { PII, PRIVADO } from "./resenas-filtro";
+import { normalizarDatos } from "./texto-datos";
 import { puntosResena, recalcularRango } from "./puntos";
 export { PII, PRIVADO };
 const VERIFICADA_DIAS = 30;
@@ -555,6 +556,9 @@ export async function guardarResena(userId: string, p: ResenaIn): Promise<Res> {
   if (body.length > MAX_TEXTO) return no(`Máximo ${MAX_TEXTO} letras.`, `${MAX_TEXTO} characters max.`);
   if (PII.test(body)) return no("Quita teléfonos y correos: por seguridad, la reseña no se publica con ellos.", "Remove phones and emails: for safety, reviews cannot include them.");
   if (PRIVADO.test(body)) return no("Quita datos de salud o de tu caso: la reseña no se publica con ellos.", "Remove health or case details: the review cannot be published with them.");
+  // 11 dic (OP1 · C) · Y en el texto como se lee (５７０…, U+200B entre los números, ana＠correo．com…): lib/texto-datos.ts.
+  if (PII.test(normalizarDatos(body))) return no("Quita teléfonos y correos: por seguridad, la reseña no se publica con ellos.", "Remove phones and emails: for safety, reviews cannot include them.");
+  if (PRIVADO.test(normalizarDatos(body))) return no("Quita datos de salud o de tu caso: la reseña no se publica con ellos.", "Remove health or case details: the review cannot be published with them.");
   const fotos = Array.isArray(p.fotos) ? [...new Set(p.fotos.filter((x): x is string => typeof x === "string" && /^[0-9a-f-]{36}$/.test(x)))] : [];
   if (fotos.length > MAX_FOTOS) return no(`Hasta ${MAX_FOTOS} fotos.`, `Up to ${MAX_FOTOS} photos.`);
   const rec0 = Array.isArray(p.rec) ? [...new Set(p.rec.filter((x): x is string => typeof x === "string" && /^\d{1,18}$/.test(x)))].slice(0, 12) : [];

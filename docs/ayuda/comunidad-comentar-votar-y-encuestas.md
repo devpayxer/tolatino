@@ -1,7 +1,7 @@
 # Comunidad: comentar, votar y encuestas · Community: comments, votes and polls
 
 _Pantallas: **la publicación y su hilo** (`/comunidad/p/{id}`, APP-COM-POST). Teléfono y escritorio. Solo con cuenta; lo de los vecinos no sale en
-buscadores. Versión: 7 nov 2026. Audiencia: vecino. Tema: comunidad._
+buscadores. Versión: 11 dic 2026. Audiencia: vecino. Tema: comunidad._
 
 ## Qué hace
 - **El hilo:** debajo de la publicación están los comentarios, **20 a la vez** («Ver más comentarios» trae los siguientes),
@@ -49,6 +49,7 @@ Nunca te avisamos de lo tuyo, y nunca de alguien con quien hay un bloqueo (en cu
 | Caso | Qué pasa |
 |---|---|
 | Escribes un teléfono, correo, número de seguro social, tarjeta o dirección exacta | No se publica; el motivo sale al momento (las mismas reglas que al publicar). |
+| Lo escondes: números de ancho completo (５７０…), de otro alfabeto (٥٧٠…), en círculo o de teclado (5️⃣), con espacios invisibles entre los números, con «·», «/», «_» o «—» en medio, o «＠» en vez de «@» | Lo mismo: se lee como lo leería una persona y no se publica. La base también lo rechaza. |
 | Recomiendas tu propio negocio (o donde trabajas) | «No puedes recomendar tu propio negocio. Tu negocio publica en sus Novedades.» |
 | Los comentarios están cerrados | «Los comentarios de esta publicación están cerrados.» Lo que ya estaba se queda. |
 | Votas lo tuyo | «Lo tuyo lo votan los demás.» |
@@ -122,6 +123,7 @@ We never notify you about your own content, and never about someone you have a b
 | Case | What happens |
 |---|---|
 | You write a phone number, email, Social Security number, card or exact address | It is not posted; the reason shows right away (the same rules as when posting). |
+| You hide it: full-width digits (５７０…), digits from another script (٥٧٠…), circled or keycap digits (5️⃣), invisible spaces between the digits, «·», «/», «_» or «—» in between, or «＠» instead of «@» | Same thing: it is read the way a person would read it and it is not posted. The database rejects it too. |
 | You recommend your own business (or where you work) | "You cannot recommend your own business. Your business posts in its Updates." |
 | Comments are closed | "Comments on this post are closed." What was already there stays. |
 | You vote on your own content | "Others vote on yours." |

@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { tapar } from "./compa/tapar";
+import { normalizarDatos } from "./texto-datos";
 import { soloLectura } from "./vista-equipo";
 import { detectarIdioma, idiomaTexto } from "./traductor";
 
@@ -28,7 +29,7 @@ export type ResM = { ok: true; id?: string; compa?: boolean; tapado?: boolean; r
 const no = (es: string, en: string): ResM => ({ ok: false, msg: { es, en } });
 export const MAX_TEXTO = 1000;
 const TEL = /(\d[\s.\-()]*){10}/;
-export const conTelefono = (t: string) => TEL.test(t);
+export const conTelefono = (t: string) => TEL.test(normalizarDatos(t)); // 11 dic (OP1 · C): sobre el texto normalizado (lib/texto-datos.ts)
 const corto = (t: string) => (t.length > 150 ? `${t.slice(0, 147).trimEnd()}…` : t);
 const ISO = (c: string) => `to_char(${c} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 

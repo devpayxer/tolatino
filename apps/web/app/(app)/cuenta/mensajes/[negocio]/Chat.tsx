@@ -18,6 +18,7 @@ import { Marco, useCuentaUi, type Bloque, type Yo } from "../../Marco";
 import { cuando, sistema } from "../Mensajes";
 import { mensajeEnviar, mensajeReportar, mensajesNuevos } from "../acciones";
 import { useAhora } from "@/lib/ahora";
+import { normalizarDatos } from "@/lib/texto-datos";
 import { useMensajesVivo } from "@/lib/vivo-cliente";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
@@ -58,7 +59,8 @@ export function Chat({ c, op, es, yo }: { c: Conversacion; op: string | null; es
   const enviar = () => {
     const x = v.trim();
     if ((!x && !foto) || pend || subiendo) return;
-    if (TEL.test(x)) { ui.toast(E2("Por seguridad, sin teléfonos en los mensajes.", "For your safety, no phone numbers in messages.")); return; }
+    if (TEL.test(normalizarDatos(x))) { // 11 dic (OP1 · C): como el servidor (lib/mensajes.ts › conTelefono)
+      ui.toast(E2("Por seguridad, sin teléfonos en los mensajes.", "For your safety, no phone numbers in messages.")); return; }
     start(async () => {
       const r = await mensajeEnviar(c.negocio.id, x, op, foto?.id ?? null);
       if (!r.ok) { ui.toast(es ? r.msg.es : r.msg.en); return; }

@@ -1,7 +1,7 @@
 # Comunidad: el muro · Community: the feed
 
 _Pantallas: **Comunidad › Conversación** (`/comunidad`, APP-COM-FEED), **Publicar** (`/comunidad/nuevo`, APP-COM-NUEVO) y **la publicación**
-(`/comunidad/p/{id}`, APP-COM-POST). Teléfono y escritorio. Solo con cuenta; lo de los vecinos no sale en buscadores. Versión: 7 nov 2026. Audiencia:
+(`/comunidad/p/{id}`, APP-COM-POST). Teléfono y escritorio. Solo con cuenta; lo de los vecinos no sale en buscadores. Versión: 11 dic 2026. Audiencia:
 vecino. Tema: comunidad._
 
 ## Qué hace
@@ -46,7 +46,7 @@ vecino. Tema: comunidad._
 ## Lo que no se puede publicar y por qué
 | Qué | Qué pasa | Por qué |
 |---|---|---|
-| Un teléfono (10 dígitos, con o sin guiones o puntos) o un enlace de WhatsApp | No se publica: «No publiques teléfonos. Recomienda el negocio: su teléfono sale en su página.» | Protege a las personas de llamadas y estafas; el teléfono de un negocio ya está en su página. |
+| Un teléfono (10 dígitos, con o sin guiones o puntos; también escondido: ancho completo ５７０…, otro alfabeto ٥٧٠…, 5️⃣, espacios invisibles o «·», «/», «_», «—» en medio) o un enlace de WhatsApp | No se publica: «No publiques teléfonos. Recomienda el negocio: su teléfono sale en su página.» | Protege a las personas de llamadas y estafas; el teléfono de un negocio ya está en su página. |
 | Un correo | No se publica. | Datos de contacto de alguien. |
 | Número de seguro social, ITIN, tarjeta, A-number o caso de USCIS | No se publica. | Robo de identidad y riesgo migratorio. |
 | Una dirección exacta (número + calle, por ejemplo «123 N Wyoming St») | No se publica: «Sin direcciones exactas: di el barrio o la calle, sin el número de la casa.» | Nadie debe poder llegar a la casa de otro por la Comunidad. «En la Wyoming St» o «por la 22 y la Diamond» sí. |
@@ -132,7 +132,7 @@ precios. Así nadie publica el teléfono de una persona.
 ### What can't be posted and why
 | What | What happens | Why |
 |---|---|---|
-| A phone number (10 digits, with or without dashes or dots) or a WhatsApp link | It isn't posted: «Don't post phone numbers. Recommend the business: its phone is on its page.» | It protects people from calls and scams; a business's phone is already on its page. |
+| A phone number (10 digits, with or without dashes or dots; also hidden: full-width ５７０…, another script ٥٧٠…, 5️⃣, invisible spaces or «·», «/», «_», «—» in between) or a WhatsApp link | It isn't posted: «Don't post phone numbers. Recommend the business: its phone is on its page.» | It protects people from calls and scams; a business's phone is already on its page. |
 | An email | It isn't posted. | Someone's contact data. |
 | Social Security number, ITIN, card, A-number or USCIS case | It isn't posted. | Identity theft and immigration risk. |
 | An exact address (number + street, for example «123 N Wyoming St») | It isn't posted: «No exact addresses: say the neighborhood or the street, without the house number.» | Nobody should be able to reach another person's home through the Community. «On Wyoming St» or «near 22nd and Diamond» is fine. |

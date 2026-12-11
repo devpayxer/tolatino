@@ -10,6 +10,7 @@
    - Enlaces: se guardan como texto y nunca se vuelven enlace (§6 #20); un enlace a WhatsApp cuenta como teléfono.
    - Emergencias: no se preguntan aquí. Si el texto parece una emergencia, se muestra la línea del 911 (y la publicación la lleva). */
 import { PII } from "./resenas-filtro";
+import { normalizarDatos } from "./texto-datos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type Bi = { es: string; en: string };
@@ -58,11 +59,15 @@ export const visible = (t: unknown) => String(t ?? "").replace(/[\u00AD\u034F\u0
 const falla = (campo: Falla["campo"], es: string, en: string): Falla => ({ campo, msg: { es, en } });
 
 /* Un texto que escribe un vecino (publicación, opción de encuesta, «para…»; luego comentario, bio y mensaje). */
-export function revisarTexto(t: string, campo: Falla["campo"] = "texto"): Falla | null {
-  if (TEL.test(t)) return falla(campo, "No publiques teléfonos. Recomienda el negocio: su teléfono sale en su página.", "Don't post phone numbers. Recommend the business: its phone shows on its page.");
-  if (PII.test(t)) return falla(campo, "No publiques correos ni datos de contacto de nadie.", "Don't post emails or anyone's contact details.");
-  if (NUMEROS.test(t)) return falla(campo, "No publiques números de seguro social, de tarjeta ni de inmigración.", "Don't post Social Security, card or immigration numbers.");
-  if (DIRECCION.test(t) || DIRECCION_ES.test(t)) return falla(campo, "Sin direcciones exactas: di el barrio o la calle, sin el número de la casa.", "No exact addresses: say the neighborhood or the street, without the house number.");
+export function revisarTexto(t0: string, campo: Falla["campo"] = "texto"): Falla | null {
+  // 11 dic (OP1 · C) · Se busca en el texto tal cual y en el texto como lo leería una persona (lib/texto-datos.ts): ancho completo, invisibles entre
+  // los números, dígitos de otros sistemas, 5️⃣, separadores raros. Lo que se guarda sigue siendo lo que se escribió.
+  for (const t of [t0, normalizarDatos(t0)]) {
+    if (TEL.test(t)) return falla(campo, "No publiques teléfonos. Recomienda el negocio: su teléfono sale en su página.", "Don't post phone numbers. Recommend the business: its phone shows on its page.");
+    if (PII.test(t)) return falla(campo, "No publiques correos ni datos de contacto de nadie.", "Don't post emails or anyone's contact details.");
+    if (NUMEROS.test(t)) return falla(campo, "No publiques números de seguro social, de tarjeta ni de inmigración.", "Don't post Social Security, card or immigration numbers.");
+    if (DIRECCION.test(t) || DIRECCION_ES.test(t)) return falla(campo, "Sin direcciones exactas: di el barrio o la calle, sin el número de la casa.", "No exact addresses: say the neighborhood or the street, without the house number.");
+  }
   return null;
 }
 export const pareceEmergencia = (t: string) => EMERGENCIA.test(t);
@@ -114,7 +119,7 @@ export function revisarMensaje(texto: string): Falla | null {
   if (!visible(t)) return falla("texto", "Escribe tu mensaje.", "Type your message.");
   if (t.length > MAX_MENSAJE) return falla("texto", `Máximo ${MAX_MENSAJE} letras.`, `${MAX_MENSAJE} characters at most.`);
   const f = revisarTexto(t);
-  if (f && TEL.test(t)) return falla("texto", "Por seguridad, sin teléfonos en los mensajes.", "For your safety, no phone numbers in messages.");
+  if (f && TEL.test(normalizarDatos(t))) return falla("texto", "Por seguridad, sin teléfonos en los mensajes.", "For your safety, no phone numbers in messages.");
   return f;
 }
 
@@ -124,5 +129,5 @@ export function revisarPerfil(p: { bio?: string | null; apodo?: string | null })
   const bio = String(p.bio ?? "").trim(), apodo = String(p.apodo ?? "").trim();
   if (bio.length > MAX_BIO) return falla("texto", `Tu presentación, máximo ${MAX_BIO} letras.`, `Your intro, ${MAX_BIO} characters at most.`);
   if (apodo.length > MAX_APODO) return falla("texto", `Cómo te dicen, máximo ${MAX_APODO} letras.`, `What people call you, ${MAX_APODO} characters at most.`);
-  return (bio ? revisarTexto(bio) : null) ?? (apodo ? revisarTexto(apodo) : null) ?? (/\d{3,}|@|https?:|www\./i.test(apodo) ? falla("texto", "Cómo te dicen: sin números, correos ni enlaces.", "What people call you: no numbers, emails or links.") : null);
+  return (bio ? revisarTexto(bio) : null) ?? (apodo ? revisarTexto(apodo) : null) ?? (/\d{3,}|@|https?:|www\./i.test(normalizarDatos(apodo)) ? falla("texto", "Cómo te dicen: sin números, correos ni enlaces.", "What people call you: no numbers, emails or links.") : null);
 }

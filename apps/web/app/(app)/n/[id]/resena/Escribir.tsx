@@ -20,6 +20,7 @@ const { Icon, Button, Chip, Tag, ReviewCard } = UI as unknown as Record<N, Compo
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 import { PII, PRIVADO } from "@/lib/resenas-filtro";
+import { normalizarDatos } from "@/lib/texto-datos";
 import { fotoFondo, Foto } from "@tolatino/ui";
 import { usd } from "@/lib/dinero-comun";
 type Foto = { id: string; url: string };
@@ -43,7 +44,7 @@ export function Escribir({ d, es, nombre, estrellas }: { d: ParaEscribir; es: bo
   const recSel = rec.length || !m ? rec : recIni;
 
   const opSrc = m ? m.src : d.op?.src ?? "vis", isOrd = src === "op" && (opSrc === "dl" || opSrc === "pk"), dl = src === "op" && opSrc === "dl";
-  const len = text.trim().length, pii = PII.test(text), priv = PRIVADO.test(text);
+  const len = text.trim().length, pii = PII.test(text) || PII.test(normalizarDatos(text)), priv = PRIVADO.test(text) || PRIVADO.test(normalizarDatos(text)); // 11 dic (OP1 · C): como el servidor
   const miss = !stars ? E2("TU CALIFICACIÓN", "YOUR RATING") : len < 20 ? E2("ESCRIBIR AL MENOS 20 LETRAS", "WRITE AT LEAST 20 CHARACTERS") : pii ? E2("QUITAR TELÉFONOS O CORREOS", "REMOVE PHONES OR EMAILS") : priv ? E2("QUITAR DATOS DE SALUD O DE TU CASO", "REMOVE HEALTH OR CASE DETAILS") : "";
   const numeroOp = m?.numero ?? d.op?.numero ?? null, mesa = (m ? m.src === "rsv" : d.op?.kind === "table"), cita = (m ? m.src === "cita" : d.op?.kind === "appointment" || d.op?.kind === "party" || d.op?.kind === "trip" || d.op?.kind === "night" || d.op?.kind === "enrollment" || d.op?.kind === "visit");
   const title = editar ? E2("Editar reseña", "Edit review") : E2("Escribir reseña", "Write a review");
