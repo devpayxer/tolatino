@@ -7,6 +7,7 @@ import { idioma } from "@/lib/idioma";
 import { Auditoria } from "./sistema/Auditoria";
 import {SeccionesMovil, Titulo } from "./ui";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { ENTORNO } from "@/lib/entorno";
 
 /* ADM-HOME · Inicio. Números reales de la base; sin datos de ejemplo. */
 export default async function Inicio({ searchParams }: { searchParams: Promise<{ sin?: string }> }) {
@@ -41,27 +42,27 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
   const rd = s.puede("tx", "ver") ? await (await import("@/lib/evt-liquidacion")).retenidasPorDevolucion(s) : null;
   return (
     <>
-      <Titulo eyebrow="SUPER ADMIN · INICIO" titulo={`Hola, ${s.first_name}`} sub="Todo lo de aquí sale de la base real del servidor de pruebas." />
-      {sin && <AdminNote tone="warn">Tu rol no tiene permiso para eso ({sin.replace(":", " · ")}). Si lo necesitas, pídeselo a un Admin.</AdminNote>}
+      <Titulo eyebrow={E2("SUPER ADMIN · INICIO", "SUPER ADMIN · HOME")} titulo={E2(`Hola, ${s.first_name}`, `Hi, ${s.first_name}`)} sub={ENTORNO === "produccion" ? E2("Todo lo de aquí sale de la base real.", "Everything here comes from the live database.") : E2("Todo lo de aquí sale de la base real del servidor de pruebas.", "Everything here comes from the real database of the test server.")} />
+      {sin && <AdminNote tone="warn">{E2(`Tu rol no tiene permiso para eso (${sin.replace(":", " · ")}). Si lo necesitas, pídeselo a un Admin.`, `Your role does not have permission for that (${sin.replace(":", " · ")}). If you need it, ask an Admin.`)}</AdminNote>}
       {cg && cAl ? <AdminNote tone={cAl === "tope" ? "bad" : "warn"} icon="warning">{cAl === "tope"
-        ? `EL COMPA LLEGÓ AL TOPE · ${usd(cg.gastado)} de ${usd(cg.tope)} este mes. Contesta con reglas fijas y ofrece «Con una persona». Sube el tope en El Compa · IA si hace falta.`
-        : `EL COMPA VA EN EL ${cg.pct} % DEL TOPE · ${usd(cg.gastado)} de ${usd(cg.tope)} este mes. Míralo en El Compa · IA.`}</AdminNote> : null}
-      {dn && dn.n > 0 ? <AdminNote tone="bad" icon="warning">{`EL DINERO NO CUADRA · ${dn.n} diferencia${dn.n === 1 ? "" : "s"} sin dueño en ${dn.dias} día${dn.dias === 1 ? "" : "s"} (${usd(Math.abs(Number(dn.c)))}). Tómalas en Planes › Ingresos › Conciliación.`}</AdminNote> : null}
+        ? E2(`EL COMPA LLEGÓ AL TOPE · ${usd(cg.gastado)} de ${usd(cg.tope)} este mes. Contesta con reglas fijas y ofrece «Con una persona». Sube el tope en El Compa · IA si hace falta.`, `EL COMPA HIT THE CAP · ${usd(cg.gastado)} of ${usd(cg.tope)} this month. It answers with fixed rules and offers “With a person”. Raise the cap in El Compa · AI if needed.`)
+        : E2(`EL COMPA VA EN EL ${cg.pct} % DEL TOPE · ${usd(cg.gastado)} de ${usd(cg.tope)} este mes. Míralo en El Compa · IA.`, `EL COMPA IS AT ${cg.pct} % OF THE CAP · ${usd(cg.gastado)} of ${usd(cg.tope)} this month. See it in El Compa · AI.`)}</AdminNote> : null}
+      {dn && dn.n > 0 ? <AdminNote tone="bad" icon="warning">{E2(`EL DINERO NO CUADRA · ${dn.n} diferencia${dn.n === 1 ? "" : "s"} sin dueño en ${dn.dias} día${dn.dias === 1 ? "" : "s"} (${usd(Math.abs(Number(dn.c)))}). Tómalas en Planes › Ingresos › Conciliación.`, `THE MONEY DOES NOT ADD UP · ${dn.n} unowned difference${dn.n === 1 ? "" : "s"} in ${dn.dias} day${dn.dias === 1 ? "" : "s"} (${usd(Math.abs(Number(dn.c)))}). Take them in Plans › Income › Reconciliation.`)}</AdminNote> : null}
       {rd && rd.n > 0 ? <AdminNote tone="bad" icon="warning">{E2(`PAGO RETENIDO POR UNA DEVOLUCIÓN · ${rd.n} fecha${rd.n === 1 ? "" : "s"} con el pago del organizador retenido hace más de ${rd.dias} días por una devolución de boletos fallida sin resolver. Resuélvela en Planes › Ingresos › Alertas (Devolver otra vez o Devuelta por fuera).`, `PAYOUT HELD BY A REFUND · ${rd.n} date${rd.n === 1 ? "" : "s"} with the organizer’s payout held for more than ${rd.dias} days by an unresolved failed ticket refund. Resolve it in Plans › Revenue › Alerts (Refund again or Refunded outside).`)}</AdminNote> : null}
       {ce && ce.cierres ? <AdminNote tone="warn" icon="warning">{E2(`CIERRE DE CIUDAD POR APROBAR · ${ce.cierres}. Lo aprueba otra persona del equipo en Ciudades.`, `CITY CLOSE PENDING · ${ce.cierres}. Another team member approves it in Cities.`)}</AdminNote> : null}
-      {sv.length ? <AdminNote tone="bad" icon="warning">{`EVENTO CON SOBREVENTA · ${sv.slice(0, 3).map((x) => `${x.titulo.es} · ${x.dia}: ${x.vivos} vivos de ${x.cantidad}`).join(" · ")}. Míralo en Eventos y boletos.`}</AdminNote> : null}
+      {sv.length ? <AdminNote tone="bad" icon="warning">{E2(`EVENTO CON SOBREVENTA · ${sv.slice(0, 3).map((x) => `${x.titulo.es} · ${x.dia}: ${x.vivos} vivos de ${x.cantidad}`).join(" · ")}. Míralo en Eventos y boletos.`, `OVERSOLD EVENT · ${sv.slice(0, 3).map((x) => `${x.titulo.es} · ${x.dia}: ${x.vivos} live of ${x.cantidad}`).join(" · ")}. See it in Events & tickets.`)}</AdminNote> : null}
       <KpiRow
         columns="repeat(auto-fill, minmax(min(100%, 160px), 1fr))"
         items={[
-          { label: "USUARIOS", value: String(k.usuarios), sub: `${k.nuevos} nuevos en 7 días`, dark: true },
-          { label: "CIUDADES", value: `${k.abiertas} abiertas`, sub: `${k.proximas} próximamente` },
+          { label: E2("USUARIOS", "USERS"), value: String(k.usuarios), sub: E2(`${k.nuevos} nuevos en 7 días`, `${k.nuevos} new in 7 days`), dark: true },
+          { label: E2("CIUDADES", "CITIES"), value: E2(`${k.abiertas} abiertas`, `${k.abiertas} open`), sub: E2(`${k.proximas} próximamente`, `${k.proximas} coming soon`) },
           ...(ce ? [{ label: E2("LISTA DE ESPERA", "WAITLIST"), value: ce.total.toLocaleString("en-US"), sub: ce.ciudades.filter((c) => c.n).map((c) => `${c.name} ${c.n}`).join(" · ") || E2("nadie esperando", "no one waiting") }] : []),
-          { label: "EQUIPO", value: String(k.equipo), sub: "personas activas" },
-          { label: "ACCIONES 24 H", value: String(k.acciones), sub: "en la auditoría" },
+          { label: E2("EQUIPO", "TEAM"), value: String(k.equipo), sub: E2("personas activas", "active people") },
+          { label: E2("ACCIONES 24 H", "ACTIONS 24 H"), value: String(k.acciones), sub: E2("en la auditoría", "in the audit log") },
         ]}
       />
       <SeccionesMovil grupos={grupos} />
-      {s.puede("sys", "ver") && <Auditoria limite={8} titulo="ÚLTIMAS ACCIONES DEL EQUIPO" />}
+      {s.puede("sys", "ver") && <Auditoria limite={8} titulo={E2("ÚLTIMAS ACCIONES DEL EQUIPO", "LATEST TEAM ACTIONS")} />}
       {vivas.length ? (
         <section className="flex flex-col gap-2.5" data-ciudad-viva>
           <span className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-text-muted">{E2("CIUDAD VIVA", "LIVING CITY")}</span>
