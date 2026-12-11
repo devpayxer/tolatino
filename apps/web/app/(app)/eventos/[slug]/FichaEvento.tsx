@@ -46,14 +46,14 @@ export function FichaEvento({ f, es }: { f: FichaEvt; es: boolean; conSesion: bo
   const rsvp = (n: number) => start(async () => {
     const r = await evtRsvp(f.fecha, n).catch(() => null);
     if (r && !r.ok && r.entrar) return entrar();
-    if (!r?.ok) { toast(r?.msg ? L(r.msg) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); if (r?.lleno) router.refresh(); return; }
+    if (!r?.ok) { toast(r?.msg ? L(r.msg) : E2("Sin conexión. Prueba otra vez.", "No connection. Try again.")); if (r?.lleno) router.refresh(); return; }
     toast(rv ? E2(`Listo: van ${n}.`, `Done: ${n} going.`) : E2("Nos vemos ahí. Tu RSVP está guardado.", "See you there. Your RSVP is saved."));
     router.refresh();
   });
   const yaNoVoy = () => start(async () => {
     const r = await evtQuitarRsvp(f.fecha).catch(() => null);
     if (r && !r.ok && r.entrar) return entrar();
-    if (!r?.ok) { toast(r?.msg ? L(r.msg) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); return; }
+    if (!r?.ok) { toast(r?.msg ? L(r.msg) : E2("Sin conexión. Prueba otra vez.", "No connection. Try again.")); return; }
     toast(E2("Quitamos tu RSVP. Gracias por liberar el lugar.", "We removed your RSVP. Thanks for freeing the spot."));
     router.refresh();
   });
@@ -61,13 +61,13 @@ export function FichaEvento({ f, es }: { f: FichaEvt; es: boolean; conSesion: bo
   const anotarLista = (n: number) => start(async () => {
     const r = await esperaAnotar(f.fecha, n).catch(() => null);
     if (r && !r.ok && r.entrar) return entrar();
-    if (!r?.ok) { toast(r?.msg ? L(r.msg) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); router.refresh(); return; }
+    if (!r?.ok) { toast(r?.msg ? L(r.msg) : E2("Sin conexión. Prueba otra vez.", "No connection. Try again.")); router.refresh(); return; }
     toast(E2(`Estás en la lista · #${r.pos}. Si se libera un lugar, te avisamos en Avisos y lo guardamos a tu nombre.`, `You are on the list · #${r.pos}. If a spot opens up, we notify you in Notifications and hold it in your name.`));
     router.refresh();
   });
   const salirLista = () => start(async () => {
     const r = await esperaSalir(f.fecha).catch(() => null);
-    if (!r?.ok) { toast(r?.msg ? L(r.msg) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); return; }
+    if (!r?.ok) { toast(r?.msg ? L(r.msg) : E2("Sin conexión. Prueba otra vez.", "No connection. Try again.")); return; }
     toast(E2("Saliste de la lista.", "You left the list."));
     router.refresh();
   });
@@ -110,7 +110,7 @@ export function FichaEvento({ f, es }: { f: FichaEvt; es: boolean; conSesion: bo
     { ic: "calendar", t: `${f.dia} · ${horas}`, s: f.doors != null ? E2(`Puertas a las ${hora(f.doors)}`, `Doors at ${hora(f.doors)}`) : E2("Empieza a la hora", "Starts on time"), link: E2("CALENDARIO", "CALENDAR"), on: calendario },
     { ic: "pin", t: f.venue, s: f.zona ?? f.addr ?? `${f.ciudad}, ${f.estado}`, link: llegar ? E2("CÓMO LLEGAR", "DIRECTIONS") : undefined, on: llegar ? irMapa : undefined },
     { ic: "users", t: f.edad ? (f.pideId ? E2(`${f.edad}+ con ID`, `${f.edad}+ with ID`) : `${f.edad}+`) : E2("Todas las edades", "All ages"),
-      s: f.free ? (f.cupo ? E2(`Cupo de ${f.cupo} · quedan ${f.quedan ?? 0}`, `${f.cupo} spots · ${f.quedan ?? 0} left`) : E2("Entrada libre", "Free entry")) : abierta ? E2("Con boletos · cargos incluidos", "Ticketed · fees included") : vt?.agotado && vt.estado === "abierta" ? E2("Agotado", "Sold out") : vt?.aviso || E2("Con boletos", "Ticketed") },
+      s: f.free ? (f.cupo ? E2(`Cupo de ${f.cupo} · quedan ${f.quedan ?? 0}`, `${f.cupo} spots · ${f.quedan ?? 0} left`) : E2("Entrada libre", "Free entry")) : abierta ? E2("Con boletos · cargos incluidos", "Ticketed · fees included") : vt?.agotado && vt.estado === "abierta" ? E2("Agotado", "Sold out") : (f.pasado ? "" : vt?.aviso) || E2("Con boletos", "Ticketed") },
     ...(f.vest ? [{ ic: "info", t: E2("Vestimenta", "Dress code"), s: f.vest }] : []),
   ];
   const freeT = f.fmt === "clase" ? E2("Clase gratis · cupo limitado", "Free class · limited spots") : f.fmt === "comunidad" ? E2("Evento gratuito para la comunidad", "Free community event") : `${E2("Entrada libre", "Free entry")}${f.comidaLocal ? E2(" · la comida se paga en el local", " · food is paid at the venue") : ""}`;
@@ -218,12 +218,12 @@ export function FichaEvento({ f, es }: { f: FichaEvt; es: boolean; conSesion: bo
         {tiposV.map((b) => (
           <div key={b.n} className="flex items-center gap-3" style={d ? { padding: "10px 0", borderTop: `1px solid ${w[".08"]}` } : { padding: "13px 15px", borderBottom: `1px solid ${w[".07"]}` }}>
             <span className="min-w-0 flex-1"><span className={`block font-bold ${d ? "truncate text-[12.5px]" : "text-[13.5px]"}`}>{b.n}</span>{!d && (b.s || b.vale) && <span className="mt-0.5 block text-[11.5px]" style={{ color: w[".55"] }}>{b.s || b.vale}</span>}
-              {b.quedan >= 0 && b.quedan <= 20 && <span className="mt-0.5 block" style={{ font: `700 9.5px ${MONO}`, letterSpacing: ".08em", color: b.quedan ? th.warn : w[".45"] }}>{b.quedan ? E2(`QUEDAN ${b.quedan}`, `${b.quedan} LEFT`) : E2("AGOTADO", "SOLD OUT")}</span>}</span>
+              {!f.pasado && b.quedan >= 0 && b.quedan <= 20 && <span className="mt-0.5 block" style={{ font: `700 9.5px ${MONO}`, letterSpacing: ".08em", color: b.quedan ? th.warn : w[".45"] }}>{b.quedan ? E2(`QUEDAN ${b.quedan}`, `${b.quedan} LEFT`) : E2("AGOTADO", "SOLD OUT")}</span>}</span>
             <span className="font-display font-extrabold tracking-[-0.02em]" style={{ fontSize: d ? 13.5 : 15 }}>{dinero(b.p)}</span>
           </div>
         ))}
       </div>
-      {!d && <div className="mt-2.5 text-[11.5px] leading-[1.5]" style={{ color: w[".5"] }}>{abierta ? E2("El precio que ves es el que pagas: cargos incluidos.", "The price you see is what you pay: fees included.") : vt?.aviso || E2("El precio que ves es el que pagas: cargos incluidos.", "The price you see is what you pay: fees included.")}</div>}
+      {!d && !f.pasado && <div className="mt-2.5 text-[11.5px] leading-[1.5]" style={{ color: w[".5"] }}>{abierta ? E2("El precio que ves es el que pagas: cargos incluidos.", "The price you see is what you pay: fees included.") : vt?.aviso || E2("El precio que ves es el que pagas: cargos incluidos.", "The price you see is what you pay: fees included.")}</div>}
       {lista && <div data-screen-label="Ficha del evento · lista de espera" className="mt-2.5 text-[11.5px] leading-[1.5]" style={{ color: w[".6"] }}>{mw?.estado === "offered" ? E2("SE LIBERÓ UN LUGAR: lo guardamos a tu nombre. Págalo antes de que se acabe tu tiempo o pasa a la siguiente persona.", "A SPOT OPENED UP: we hold it in your name. Pay before your time runs out or it goes to the next person.") : E2(`Se agotó. Anótate: si alguien cancela, el lugar es para la lista en orden de llegada y te lo guardamos ${f.espera!.min} min.`, `Sold out. Join the list: if someone cancels, the spot goes to the list in order and we hold it ${f.espera!.min} min for you.`)}</div>}
       {lista && personas}
     </div>
@@ -328,7 +328,7 @@ export function FichaEvento({ f, es }: { f: FichaEvt; es: boolean; conSesion: bo
         <div className="px-5 pt-4">{cabeza(false)}</div>
         {f.desc && <div className="mx-5 mt-3.5 text-pretty text-[13.5px] leading-[1.62]" style={{ color: w[".75"] }}>{f.desc}</div>}
         {estado && <div className="mx-5 mt-3.5">{estado}</div>}
-        <div className="mx-5 mt-4">{lineaB(false)}</div>
+        {!f.pasado && <div className="mx-5 mt-4">{lineaB(false)}</div>}
         <div className="mx-5 mt-3.5 overflow-hidden rounded-[18px]" style={{ background: th.card, border: `1px solid ${w[".09"]}` }}>{rows.map((r) => fila(r, false))}</div>
         {fechas && <div className="px-5 pt-[18px]">{fechas}</div>}
         {dias && <div className="px-5 pt-[18px]">{dias}</div>}
@@ -380,7 +380,7 @@ export function FichaEvento({ f, es }: { f: FichaEvt; es: boolean; conSesion: bo
                 {f.free && <div className="mt-2.5"><div className="text-[12.5px] font-bold">{freeT}</div><div className="mt-1 text-[11.5px] leading-[1.55]" style={{ color: w[".6"] }}>{freeS}</div></div>}
                 {personas}
                 <div className="mt-3 flex gap-2">{ctaB(true)}{altB(true)}</div>
-                <div className="mt-2.5">{lineaB(true)}</div>
+                {!f.pasado && <div className="mt-2.5">{lineaB(true)}</div>}
               </div>
               {mesas(true)}
               {org(true)}

@@ -7,12 +7,16 @@
 // 5 · Evento cancelado por el organizador: la orden de quien compró dice «Evento cancelado» (no «¡Listo, vas!»), sin Calendario ni camino a la
 //     puerta; el dinero vuelve completo.
 // 6 · Super Admin › ficha del evento: la comisión dice «5 % + $1 por boleto», no «fee_rules «bol»».
+// 7 · Ficha de un evento TERMINADO: sin «QUEDAN n», sin el banner de precio y «ya terminó» una sola vez.
+// 8 · RSVP sin red: «Sin conexión. Prueba otra vez.» (el mismo texto que la lista).
+// 9 · Transferir un boleto y RECIBIRLO en la cuenta del destinatario (enlace del aviso → Recibir boleto → su Mi cuenta › Boletos con su propio QR).
 // Teléfono 390 y escritorio 1280. Deja los datos como estaban (eventos de prueba cancelados, boletos anulados).
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
 const { entrarComo, medios, sql, tarjeta } = require('../lib/negocio-nuevo.cjs');
 const B = ENT.B, OUT = ENT.S + '/cap/';
-let n = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
+// QA3_TODO=1 · no se detiene en la primera roja: lista todas (para comprobar que sin los arreglos fallan).
+let n = 0; const fallos = []; const ok = (c, m) => { if (!c) { if (process.env.QA3_TODO) { fallos.push(m); console.log('  ✗', m); return; } throw new Error('ASSERT ' + m); } n++; console.log('  ✓', m); };
 const vis = async (l) => { const k = await l.count(); for (let i = 0; i < k; i++) if (await l.nth(i).isVisible()) return l.nth(i); return null; };
 const clic = async (l) => { for (let i = 0; i < 40; i++) { const x = await vis(l); if (x) return x.click(); await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l + ' · ' + (await l.page().locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)); };
 const espera = async (f, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await f()) return true; } catch { /* sigue */ } await new Promise((r) => setTimeout(r, 300)); } return false; };
@@ -127,7 +131,64 @@ const NEG = 'la-terraza-night', TERRAZA = '5705550366', ADM = '5705550199', C1 =
     const ta = await texto(pa);
     ok(!ta.includes('fee_rules') && ta.includes('5 % + $1 por boleto'), 'la comisión dice «5 % + $1 por boleto» (no el nombre interno)');
     await pa.screenshot({ path: OUT + 'qa3-admin-ficha-1280.png', fullPage: false });
+    // ── 7 · Evento terminado ──
+    console.log('7 · Ficha de un evento terminado');
+    const P = evento('Noche pasada', 'tickets');
+    sql(`update event_dates set starts_at = now() - interval '30 hours', ends_at = now() - interval '26 hours', doors_at = now() - interval '31 hours', local_date = (now() - interval '30 hours')::date where event_id = ${P.id}`);
+    const pp = await nueva(390, 844, C1);
+    await pp.goto(B + `/eventos/${P.slug}?fecha=${P.fecha}`);
+    ok(await contiene(pp, 'Este evento ya terminó'), 'la ficha del evento terminado abre y lo dice');
+    const t7 = await texto(pp);
+    ok(!/QUEDAN \d/.test(t7) && !t7.includes('EL PRECIO QUE VES ES EL QUE PAGAS'), 'sin «QUEDAN n» y sin el banner «EL PRECIO QUE VES ES EL QUE PAGAS»');
+    ok((t7.match(/Este evento ya terminó/g) || []).length === 1, '«Este evento ya terminó» sale una sola vez (salió ' + (t7.match(/Este evento ya terminó/g) || []).length + ')');
+    await pp.screenshot({ path: OUT + 'qa3-ficha-terminada-390.png', fullPage: true });
+
+    // ── 8 · RSVP sin red ──
+    console.log('8 · RSVP sin red');
+    sql(`update rsvps set status = 'cancelled' where status = 'going' and event_id = ${R.id}`);
+    const pr = await nueva(390, 844, C1);
+    await pr.goto(B + `/eventos/${R.slug}?fecha=${R.fecha}`);
+    await pr.getByRole('button', { name: /^Voy/ }).first().waitFor();
+    await pr.context().setOffline(true);
+    await clic(pr.getByRole('button', { name: /^Voy/ }).first());
+    ok(await espera(async () => (await pr.getByRole('status').allInnerTexts()).some((t) => t.includes('Sin conexión. Prueba otra vez.'))), 'sin red, el aviso del RSVP dice «Sin conexión. Prueba otra vez.»');
+    await pr.context().setOffline(false);
+
+    // ── 9 · Transferir y recibir ──
+    console.log('9 · Transferir un boleto y recibirlo');
+    const NOMBRE_X = 'Noche de transferencia';
+    const X = evento(NOMBRE_X, 'tickets', { dias: 6 });
+    const ps = await nueva(390, 844, C1); tarjeta(C1, '4242');
+    await ps.goto(B + `/eventos/${X.slug}/boletos?fecha=${X.fecha}`);
+    await clic(ps.locator('[data-tipo] >> text="+"').first());
+    await clic(ps.locator('button, [role="button"]', { hasText: 'Continuar' })); await ps.waitForURL(/\/eventos\/pagar\//, { timeout: 20000 });
+    await clic(ps.locator('button, [role="button"]', { hasText: /^Pagar/ })); await ps.waitForURL(/\/eventos\/orden\/B-/, { timeout: 25000 });
+    const COD = sql(`select code from tickets where event_id = ${X.id} and status = 'valid'`);
+    const DEST = '5705550299';
+    await clic(ps.getByText('Transferir boletos', { exact: true }));
+    await (await vis(ps.locator('[role=dialog] input').last())).fill(DEST);
+    await clic(ps.getByRole('button', { name: /Enviar boleto/ }));
+    ok(await espera(() => sql(`select status from ticket_transfers where ticket_id = (select id from tickets where code = '${COD}')`) === 'pending'), 'el boleto queda «en transferencia» (pending) y su QR anterior no entra');
+    ok(sql(`select status from tickets where code = '${COD}'`) !== 'valid' || sql(`select count(*) from ticket_transfers where status = 'pending' and ticket_id = (select id from tickets where code = '${COD}')`) === '1', 'el boleto sale de los vivos del remitente');
+    const href = await espera(() => sql(`select href from notifications where user_id = '${uid(DEST)}' and href like '/eventos/recibir/%' order by id desc limit 1`) !== '') && sql(`select href from notifications where user_id = '${uid(DEST)}' and href like '/eventos/recibir/%' order by id desc limit 1`);
+    ok(/^\/eventos\/recibir\//.test(href || ''), 'al destinatario (con cuenta) le llega el aviso con el enlace para recibir');
+    const pd = await nueva(390, 844, DEST);
+    await pd.goto(B + href);
+    ok(await contiene(pd, 'Recibir boleto'), 'el enlace muestra el boleto y «Recibir boleto»');
+    await pd.screenshot({ path: OUT + 'qa3-recibir-390.png', fullPage: true });
+    await clic(pd.getByRole('button', { name: /Recibir boleto/ }));
+    ok(await espera(() => sql(`select status from ticket_transfers where ticket_id = (select id from tickets where code = '${COD}')`) === 'claimed' || sql(`select count(*) from ticket_transfers where claimed_by = '${uid(DEST)}'`) !== '0'), 'recibir cierra la transferencia a nombre del destinatario');
+    const NUEVO = sql(`select code from tickets where event_id = ${X.id} and status = 'valid' and holder_user_id = '${uid(DEST)}'`);
+    ok(!!NUEVO && NUEVO !== COD, 'el destinatario tiene un boleto VÁLIDO con otro código (su propio QR): ' + NUEVO);
+    ok(sql(`select status from tickets where code = '${COD}'`) !== 'valid', 'el boleto original del remitente ya no vale');
+    await pd.goto(B + '/cuenta/boletos');
+    ok(await contiene(pd, NOMBRE_X), 'Mi cuenta › Boletos del destinatario muestra el evento');
+    await pd.goto(B + `/cuenta/boletos/${NUEVO}`);
+    ok(await contiene(pd, 'VÁLIDO'), 'el boleto recibido abre con su QR y dice VÁLIDO');
+    await pd.screenshot({ path: OUT + 'qa3-boleto-recibido-390.png', fullPage: true });
+
     ok(!err.length, 'sin errores en las páginas: ' + (err.join(' · ') || 'ninguno'));
+    if (fallos.length) throw new Error(`${fallos.length} roja(s): ` + fallos.join(' | '));
     console.log(`\nqa3-eventos · ${n} comprobaciones en verde`);
   } finally {
     try { limpiar(); } catch { /* */ }
