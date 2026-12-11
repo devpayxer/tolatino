@@ -362,7 +362,11 @@ const OUT = S + '/cap/';
     const nuevoA = cap(/^\["la-terraza-night","\d+","\d+",\{"res"/), aforoA = cap(/^\["la-terraza-night","\d+",60,"abrimos la terraza"\]/), escA = cap(/^\["la-terraza-night","\d+","necesitamos ayuda"\]/);
     const quien = (t) => /No tienes acceso|no es de tu negocio|no es tuy|ya cambió|not yours|don’t have access/i.test(t);
     const otra = (cap0, args) => repetir(cp, cap0, JSON.stringify(args));
-    ok(nuevoA && quien(await otra(nuevoA, [PAR, String(EV), String(F), {}, true])) && !(await otra(nuevoA, [PAR, String(EV), String(F), {}, true])).includes(`Z0`), '10 · el historial de este evento con la cuenta de otro negocio: nada (ni nombres)');
+    // 11 dic (E5) · La respuesta cruda trae en su cabecera RSC el id del build («0:{"a":…,"b":"<id>"}»), que es al azar: con un «Z0» dentro (≈0,5 % de los
+    // builds) esta comprobación salía roja siempre con ese build (reproducido; probable causa de la roja del CI 48686336263). Se quita SOLO ese id;
+    // todo lo demás de la respuesta se sigue revisando.
+    const valor = (t) => t.replace(/"b":"[A-Za-z0-9_-]+"/g, '"b":""');
+    ok(nuevoA && quien(await otra(nuevoA, [PAR, String(EV), String(F), {}, true])) && !valor(await otra(nuevoA, [PAR, String(EV), String(F), {}, true])).includes(`Z0`), '10 · el historial de este evento con la cuenta de otro negocio: nada (ni nombres)');
     ok(aforoA && quien(await otra(aforoA, [PAR, String(EV), 500, 'intruso'])) && sql(`select capacity from event_door_rules where event_id = ${EV}`) === '60', '10 · cambiar el aforo de este evento con otro negocio: rechazado y el aforo sigue en 60');
     ok(escA && quien(await otra(escA, [PAR, INC, 'intruso'])), '10 · escalar una incidencia ajena: rechazado');
     ok(quien(await otra(escA, [NEG, INC, 'otra vez'])) || sql(`select count(*) from door_incident_events where incident_id = ${INC} and kind = 'escalada'`) === '1', '10 · y una incidencia ya escalada no se escala dos veces');
