@@ -17,7 +17,7 @@ RAIZ=$(cd "$(dirname "$0")/../.." && pwd)
 . "$RAIZ/pruebas/infra/aislar.sh"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/repo" "$T/stubs"
-( cd "$RAIZ" && git ls-files -z --cached --others --exclude-standard -- .dockerignore infra packages/db/migrar.sh packages/db/migrations packages/db/seeds \
+( cd "$RAIZ" && git ls-files -z --cached --others --exclude-standard -- .dockerignore infra packages/db/migrar.sh packages/db/roles.sh packages/db/migrations packages/db/seeds \
     scripts/ayuda scripts/legal scripts/cms apps/web/package.json \
   | while IFS= read -r -d '' f; do [ -e "$f" ] && { mkdir -p "$T/repo/$(dirname "$f")"; cp -p "$f" "$T/repo/$f"; }; done )
 # La huella necesita las rutas «!» del .dockerignore en el commit: las que no se copiaron se crean vacías.
@@ -36,6 +36,8 @@ case "$n $*" in
     if [ "$F" = migracion ] && [[ "$ent" == *"insert into schema_migrations"* ]]; then echo "ERROR: de mentira" >&2; exit 3; fi
     if [ "$F" = ocupada ] && [[ "$ent" == *"insert into schema_migrations"* ]]; then echo "ERROR:  canceling statement due to lock timeout" >&2; exit 3; fi
     if [ "$F" = semilla ] && [[ "$*" == *"tl_m_nombre=pruebas/"* ]] && [[ "$ent" == *"insert into schema_seeds"* ]]; then echo "ERROR: de mentira" >&2; exit 3; fi
+    # E5 · roles.sh comprueba que la 0390 dejó los tres roles: la base de mentira dice que sí.
+    [[ "$*" == *"from pg_roles"* ]] && { echo 3; exit 0; }
     case "$ent" in *"select count(*) from"*"tl_m_huella';"*) echo 1 ;; esac; exit 0 ;;
   "docker "*"--profile mapa up -d mapa"*) [ "$F" = mapa ] && exit 1; exit 0 ;;
   "docker "*" ps -q db"*) echo id-de-la-base ;;

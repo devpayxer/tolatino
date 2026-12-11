@@ -19,9 +19,9 @@ trap 'rm -rf "$T"' EXIT
 # Los árboles: el viejo (git archive de la revisión) y el nuevo (lo que hay ahora, también lo no comprometido).
 mkdir -p "$T/viejo" "$T/nuevo" "$T/stubs"
 # Solo lo que existía en esa revisión (una vieja puede no tener scripts/legal o scripts/cms).
-RUTAS=$(git -C "$RAIZ" ls-tree --name-only "$VIEJA" infra packages/db/migrar.sh packages/db/migrations packages/db/seeds scripts/ayuda scripts/legal scripts/cms | tr '\n' ' ')
+RUTAS=$(git -C "$RAIZ" ls-tree --name-only "$VIEJA" infra packages/db/migrar.sh packages/db/roles.sh packages/db/migrations packages/db/seeds scripts/ayuda scripts/legal scripts/cms | tr '\n' ' ')
 git -C "$RAIZ" archive "$VIEJA" $RUTAS | tar -x -C "$T/viejo"
-( cd "$RAIZ" && git ls-files --cached --others --exclude-standard -- infra packages/db/migrar.sh packages/db/migrations packages/db/seeds scripts/ayuda scripts/legal scripts/cms \
+( cd "$RAIZ" && git ls-files --cached --others --exclude-standard -- infra packages/db/migrar.sh packages/db/roles.sh packages/db/migrations packages/db/seeds scripts/ayuda scripts/legal scripts/cms \
   | while read -r f; do [ -e "$f" ] && { mkdir -p "$T/nuevo/$(dirname "$f")"; cp -p "$f" "$T/nuevo/$f"; }; done )
 # Las mismas migraciones y semillas en los dos (la 0145 y la 0061 son nuevas; aquí se compara el despliegue, no la lista de archivos).
 rm -rf "$T/viejo/packages/db/migrations"; cp -rp "$T/nuevo/packages/db/migrations" "$T/viejo/packages/db/migrations"
@@ -37,7 +37,8 @@ n=$(basename "$0"); a="$*"; a=${a//$TL_RAIZ/RAIZ}
 ent=""; case "$n $*" in "docker "*"exec -T db psql"*) { [ -p /dev/stdin ] || [ -f /dev/stdin ]; } && ent=$(cat) ;; esac
 echo "$n $a" >> "$TL_TRAZA"
 case "$n $*" in
-  "docker "*"exec -T db psql"*) case "$ent" in *"select count(*) from"*"tl_m_huella';"*) echo 1 ;; esac; exit 0 ;;
+  # E5 · roles.sh comprueba que la 0390 dejó los tres roles: la base de mentira dice que sí (la clave va por la entrada y no se anota).
+  "docker "*"exec -T db psql"*) [[ "$*" == *"from pg_roles"* ]] && { echo 3; exit 0; }; case "$ent" in *"select count(*) from"*"tl_m_huella';"*) echo 1 ;; esac; exit 0 ;;
   "docker "*"exec -T medios /garage status"*) echo "0123456789abcdef  nodo  127.0.0.1:3901" ;;
   "docker "*"exec -T medios /garage key create"*) printf 'Key ID: GKprueba\nSecret key: secretoprueba\n' ;;
   "docker "*"exec -T medios /garage layout show"*) echo "No nodes currently have a role" ;;
