@@ -41,13 +41,31 @@ ROLLBACK;`).at(-1);
     ['2026-12-14 06:00', '2026-12-21', 'lunes 6:00 a. m. → ya es del lunes → el lunes siguiente'],
     ['2026-12-15 01:00', '2026-12-21', 'martes 1 a. m. → noche del lunes → el lunes siguiente'],
     // Cambio de horario (domingo 14 de marzo de 2027, 2 a. m. → 3 a. m.): la noche sigue siendo la de la hora LOCAL.
-    ['2027-03-15 02:30', '2027-03-15', 'cambio de horario · lunes 15 de marzo 2:30 a. m. → noche del domingo → ese lunes'],
+    ['2027-03-15 02:30', '2027-03-15', 'cambio de horario · lunes 15 de marzo 2:30 a. m. → noche del domingo → ese lunes'],    // La madrugada MISMA del cambio de hora (domingo): marzo (2 a. m. salta a 3) y noviembre (1-2 a. m. se repite). Nada de eso pasa por el lunes.
+    ['2027-03-14 03:30', '2027-03-15', 'madrugada del cambio de marzo · domingo 3:30 a. m. (recién saltó la hora) → noche del sábado → el lunes 15'],
+    ['2027-03-14 05:59', '2027-03-15', 'madrugada del cambio de marzo · domingo 5:59 a. m. → noche del sábado → el lunes 15'],
+    ['2026-11-01 05:30', '2026-11-02', 'madrugada del cambio de noviembre · domingo 5:30 a. m. → noche del sábado → el lunes 2'],
+    ['2026-11-01 06:00', '2026-11-02', 'madrugada del cambio de noviembre · domingo 6:00 a. m. → ya es del domingo → el lunes 2'],
   ];
   for (const [fin, esp, que] of casos) { const r = payOn(fin); ok(r === esp, `${que} (pay_on ${r}, esperado ${esp})`); }
   // La zona es la de la CIUDAD: la misma hora local en otra zona da la misma noche (la base no usa la hora del servidor).
   ok(payOn('2026-12-14 02:00', 'America/Los_Angeles') === '2026-12-14', 'en una ciudad de otra zona (Los Ángeles), lunes 2 a. m. LOCAL → ese lunes');
   // La función de la noche, sola (la que usan el disparador y el panel).
   ok(sql(`select evt_noche_de(timestamptz '2026-12-14 07:00:00+00', 'America/New_York')::text`) === '2026-12-13', 'evt_noche_de: lunes 2 a. m. de Nueva York es la noche del domingo');
+  // Los instantes exactos de la madrugada del cambio de hora (en UTC, sin ambigüedad): la 1:30 que se repite en noviembre cuenta las dos veces como la
+  // noche del sábado; el corte de las 6 a. m. es el de la hora LOCAL de ese día (EST en noviembre, EDT en marzo), no seis horas fijas desde UTC.
+  const noche = (utc) => sql(`select evt_noche_de(timestamptz '${utc}+00', 'America/New_York')::text`);
+  for (const [utc, esp, que] of [
+    ['2026-11-01 05:30', '2026-10-31', 'nov · 1:30 a. m. EDT (la primera)'],
+    ['2026-11-01 06:30', '2026-10-31', 'nov · 1:30 a. m. EST (la repetida)'],
+    ['2026-11-01 10:59', '2026-10-31', 'nov · 5:59 a. m. EST'],
+    ['2026-11-01 11:00', '2026-11-01', 'nov · 6:00 a. m. EST → ya es del domingo'],
+    ['2027-03-14 06:59', '2027-03-13', 'mar · 1:59 a. m. EST (antes del salto)'],
+    ['2027-03-14 07:00', '2027-03-13', 'mar · 3:00 a. m. EDT (después del salto)'],
+    ['2027-03-14 09:59', '2027-03-13', 'mar · 5:59 a. m. EDT'],
+    ['2027-03-14 10:00', '2027-03-14', 'mar · 6:00 a. m. EDT → ya es del domingo'],
+  ]) { const r = noche(utc); ok(r === esp, `evt_noche_de en el cambio de hora · ${que} → ${esp} (${r})`); }
+  ok(sql(`select evt_pago_dia(evt_noche_de(timestamptz '2026-11-01 06:30+00', 'America/New_York'))::text`) === '2026-11-02', 'nov · la 1:30 repetida se paga el lunes 2 (no se pierde ni se adelanta una semana)');
   // El panel (Eventos y Cobros) muestra el día de una fecha SIN liquidación todavía con la misma regla que la base (lib/evt-liquidacion › coalesce).
   const L = fs.readFileSync(path.join(ENT.RAIZ, 'apps/web/lib/evt-liquidacion.ts'), 'utf8');
   ok(/coalesce\(s\.pay_on, evt_pago_dia\(evt_noche_de\(d\.ends_at, ci\.timezone\)\)\)/.test(L), 'el panel lee el día de pago con la regla de la noche (evt_noche_de), como la base');

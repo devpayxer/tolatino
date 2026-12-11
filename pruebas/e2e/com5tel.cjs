@@ -57,6 +57,12 @@ const NORMALES = [
   ['acentos y eñe', 'Café de Añasco en la calle Wyoming, ¡qué rico!'],
   ['marcador', 'Ganamos 3-2 y luego 4-1, ¡vamos Hazleton!'],
   ['horario', 'Abren de 9:00 a 5:00, de lunes a viernes'],
+  // Revisión de OP1 · C: fechas y números separados con «/», «·», «*» o «|» no son teléfonos (antes de leer solo la forma 3-3-4 se rechazaban).
+  ['fechas con guion entre ellas', 'Del 12/13/2026-12/14/2026 abrimos'],
+  ['dos fechas', 'Mi cumple es 12/13/2026 11/12/2026'],
+  ['una lista de fechas', 'Evento 12/13 12/14 12/15 12/16 12/17'],
+  ['números con punto medio', '2026 · 14 · 5 · 7 · 9 · 12'],
+  ['números con asterisco y barra vertical', 'Lote 2026*14*5*7*9*12 y 3|4'],
 ];
 
 (async () => {
@@ -92,6 +98,8 @@ const NORMALES = [
       ok(/No publiques (teléfonos|correos)|Don't post (phone|emails)|No publiques números|Don't post Social/.test(r) && !/"ok":true/.test(r), `servidor · ${que} → rechazado (${(/"es":"([^"]+)"/.exec(r)?.[1] ?? r.replace(/\s+/g, ' ').slice(-90))})`);
     }
     ok(comentarios() === '1', 'nada de eso se guardó: sigue un solo comentario');
+    const rf = await repetir(JSON.stringify([plantilla[0], { ...plantilla[1], body: `Mi cumple es 12/13/2026 11/12/2026, ¡vengan! ${TAG}` }]));
+    ok(/"ok":true/.test(rf) && comentarios() === '2', 'servidor · un comentario con dos fechas (12/13/2026 11/12/2026) se publica: no es un teléfono');
 
     // ── 2 · La pantalla: publicar con ５７０… en la misma caja ──
     const cm = await br.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }), m = await cm.newPage();

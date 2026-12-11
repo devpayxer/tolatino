@@ -26,6 +26,14 @@ const casos = [
   [M, 'if not com_sin_datos_normal(v) then', 'if false then'],
   // la base: los comentarios sin su disparador
   [M, "create trigger com_comments_datos_normal before insert or update of body on com_comments for each row execute function com_texto_sin_datos('body', 'com_comments_datos');", ''],
+  // revisión de OP1 · C: los separadores raros otra vez a «-» en TODO el texto (las fechas 12/13/2026 11/12/2026 se vuelven «teléfonos»)
+  [TD, '.replace(TELEFONO, "$1$2-$3-$4")', '.replace(/[\u00B7\u2010-\u2015/_|~*]/g, "-")'],
+  // la forma de teléfono no se lee (570·555·0123 pasa)
+  [TD, '.replace(TELEFONO, "$1$2-$3-$4")', ''],
+  // la base: sin leer la forma de teléfono
+  [M, "([0-9]{4})(?![0-9])', '\\1\\2-\\3-\\4', 'g')", "([0-9]{4})(?![0-9])', '\\1\\2\\3\\4', 'g')"],
+  // la base: los separadores raros a «-» en TODO el texto (el error de la revisión: las fechas 12/13/2026 se leían como teléfono)
+  [M, "normalize(t, NFKC)", "translate(normalize(t, NFKC), '·/|~*', '-----')"],
   // una migración posterior quita el de los mensajes entre vecinos
   ['packages/db/migrations/0399_zz_alreves.sql', null, 'drop trigger if exists dm_messages_datos_normal on dm_messages;\n'],
 ];

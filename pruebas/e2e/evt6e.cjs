@@ -178,13 +178,23 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
     // 23 nov (auditoría de calendario) · La fecha termina hace 1 h SIN pasar de la medianoche de hoy en Hazleton: la regla es «el martes estrictamente después del
     // día local en que termina» (evt_pago_dia). Con «ahora − 1 h» a secas, en la hora después de la medianoche de un martes la fecha terminó el lunes, su martes
     // ES hoy y pay_on > hoy / evt_liq_antes fallaban solos (208 de los 35 040 cuartos de hora de un año, todos los martes de 0:00 a 0:59).
-    const FIN = `greatest(now() - interval '1 hour', date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York')`;
+    // 11 dic (OP1 · A, 0396) · La regla cuenta la NOCHE: lo que termina antes de las 6 a. m. es de la noche anterior. Por eso el fin va a las 6:00 de hoy
+    // si ya pasaron (hace ≥ 1 h: su noche es hoy y su lunes es el que viene) y, antes de las 6, a hace 1 minuto (su noche es ayer: su lunes es después
+    // de hoy, salvo un lunes de madrugada). Un lunes antes de las 6 a. m. no existe una fecha ya terminada que espere: la de la noche del domingo se paga
+    // HOY (es la regla); ahí se mira eso, y la espera y evt_liq_antes se prueban en cualquier otra hora de la semana.
+    const NY = `'America/New_York'`;
+    const FIN = `greatest(now() - interval '1 hour', least(now() - interval '1 minute', (date_trunc('day', now() at time zone ${NY}) + interval '6 hours') at time zone ${NY}))`;
+    const MADRUGADA_LUNES = sql(`select extract(isodow from now() at time zone ${NY}) = 1 and (now() at time zone ${NY})::time < '06:00'`) === 't';
     sql(`update event_dates set starts_at = ${FIN} - interval '3 hours', doors_at = ${FIN} - interval '4 hours', ends_at = ${FIN} where id = ${A.F}`);
     barrido();
-    ok(liq(A.F).startsWith('pending|') && sql(`select pay_on > (now() at time zone 'America/New_York')::date from event_settlements where event_date_id = ${A.F}`) === 't', 'la fecha terminó hace 1 h: su liquidación espera al martes (pendiente, nada transferido)');
-    ok(/evt_liq_antes/.test(sqlErr(`update event_settlements set status = 'paying' where event_date_id = ${A.F}`)), 'la base no deja pagar antes del martes (evt_liq_antes), aunque alguien lo intente a mano');
+    if (MADRUGADA_LUNES) {
+      ok(sql(`select pay_on = (now() at time zone ${NY})::date from event_settlements where event_date_id = ${A.F}`) === 't', 'lunes antes de las 6 a. m.: la fecha es de la noche del domingo y su día de pago es hoy (regla de la noche, 0396)');
+    } else {
+      ok(liq(A.F).startsWith('pending|') && sql(`select pay_on > (now() at time zone ${NY})::date from event_settlements where event_date_id = ${A.F}`) === 't', 'la fecha terminó hace poco: su liquidación espera a su lunes (pendiente, nada transferido)');
+      ok(/evt_liq_antes/.test(sqlErr(`update event_settlements set status = 'paying' where event_date_id = ${A.F}`)), 'la base no deja pagar antes de su día (evt_liq_antes), aunque alguien lo intente a mano');
+    }
     terminar(A.F, 8);
-    sql(`begin; set local session_replication_role = replica; update event_settlements set pay_on = evt_pago_dia(((now() - interval '8 days') at time zone 'America/New_York')::date) where event_date_id = ${A.F}; commit;`);
+    sql(`begin; set local session_replication_role = replica; update event_settlements set pay_on = evt_pago_dia(evt_noche_de((select ends_at from event_dates where id = ${A.F}), 'America/New_York')) where event_date_id = ${A.F}; commit;`);
     const esperado = netoBoletos(A.F);
     barrido();
     const LA = liq(A.F).split('|');

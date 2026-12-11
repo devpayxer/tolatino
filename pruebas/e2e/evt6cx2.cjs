@@ -1,12 +1,12 @@
 // OP1 · B · Cancelar dos veces (pruebas exploratorias): la segunda cancelación de un evento (el organizador, desde el panel) o de una orden (el
-// comprador, «Cancelar mis boletos») contesta «Ya está cancelado.» / «Already canceled.» y NO hace nada más: ni otra cancelación, ni otra devolución,
+// comprador, «Cancelar mis boletos») contesta «Ya está cancelado.» / «Already cancelled.» y NO hace nada más: ni otra cancelación, ni otra devolución,
 // ni otro aviso, ni otra auditoría. Lo decide la BASE (la fila del evento con «for update», una cancelación por evento y fecha: event_cancellations_una_idx;
 // los boletos ya devueltos), no la pantalla: la misma llamada se repite tal cual (la red, otra pestaña), con OTRA llave, y tres a la vez.
 //   1 · Evento A: C1 compra 2; el organizador cancela el evento → «Cancelado…»; la misma llamada otra vez → «Ya está cancelado.»; nada cambia.
 //   2 · Evento B: C1 compra 1; tres «cancelar» A LA VEZ → una cancelación, una devolución, un aviso; las otras dos dicen «Ya está cancelado.».
 //   3 · Evento C: C2 compra 1 y cancela su orden; otra vez con otra llave → «Ya está cancelado.» (una sola devolución, un solo aviso); y en el evento A
 //       (cancelado por el organizador, ya devuelto) la orden de C1 tampoco devuelve otra vez.
-//   4 · ES/EN: cada respuesta trae «Ya está cancelado.» y «Already canceled.».
+//   4 · ES/EN: cada respuesta trae «Ya está cancelado.» y «Already cancelled.».
 // Deja los datos como estaban (eventos [cx2] cancelados, boletos anulados).
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright'); const crypto = require('crypto');
@@ -118,7 +118,7 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
     ok(/Ya está cancelado\./.test(rA) && refunds(OA) === '1', `la orden del evento que canceló el organizador → «Ya está cancelado.» y una sola devolución (${rA.replace(/\s+/g, ' ').slice(-120)})`);
 
     // ── 4 · ES/EN: la respuesta trae las dos (la pantalla muestra la del idioma de la persona) ──
-    ok([r1, r3, rA].every((x) => /Ya está cancelado\./.test(x) && /Already canceled\./.test(x)), 'cada respuesta trae «Ya está cancelado.» y «Already canceled.»');
+    ok([r1, r3, rA].every((x) => /Ya está cancelado\./.test(x) && /Already cancelled\./.test(x)), 'cada respuesta trae «Ya está cancelado.» y «Already cancelled.»');
     await pn.screenshot({ path: OUT + 'cx2-panel-d.png', fullPage: true });
   } finally {
     limpiar();

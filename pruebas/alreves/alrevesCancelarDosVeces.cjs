@@ -1,5 +1,5 @@
 // Prueba al revés del guardián cancelarDosVecesNoHaceNada (OP1 · B, 11 dic): cancelar otra vez lo ya cancelado (el evento o una orden) contesta
-// «Ya está cancelado.» / «Already canceled.» y no hace nada más. Cada caso pone el defecto; el guardián debe fallar con SU renglón; se restaura.
+// «Ya está cancelado.» / «Already cancelled.» y no hace nada más. Cada caso pone el defecto; el guardián debe fallar con SU renglón; se restaura.
 const { execSync } = require('child_process');
 const fs = require('fs'), path = require('path');
 const R = path.resolve(__dirname, '..', '..');
@@ -15,7 +15,7 @@ const casos = [
   // la orden ya devuelta: sin el corte (otra llave sigue a la política y al cobro)
   [BD, '      if (est.length === codes.length && est.every((b) => b.st === "refunded" || b.st === "void")) throw no(YA_CANCELADO.es, YA_CANCELADO.en);\n', ''],
   // el texto deja de ser «Ya está cancelado.»
-  ['apps/web/lib/evt-comun.ts', 'es: "Ya está cancelado.", en: "Already canceled."', 'es: "Ya se canceló.", en: "Already cancelled."'],
+  ['apps/web/lib/evt-comun.ts', 'es: "Ya está cancelado.", en: "Already cancelled."', 'es: "Ya se canceló.", en: "Already cancelled."'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

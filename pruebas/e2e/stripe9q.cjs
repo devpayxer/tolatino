@@ -285,8 +285,11 @@ const srv = http.createServer((req, res) => {
     });
     const F1 = await fecha(1), F2 = await fecha(-9);
     await q(`insert into event_settlements (event_date_id) values ($1::bigint), ($2::bigint)`, [F1, F2]);
-    const lunes = (f) => q1(`select evt_pago_dia(((d.ends_at) at time zone 'America/New_York')::date)::text as l from event_dates d where d.id = $1::bigint`, [f]);
-    const LUN = (await lunes(F1)).l;
+    // 11 dic (OP1 · A, 0396) · El disparador de la tabla cuenta la NOCHE (antes de las 6 a. m. es la noche anterior): LUN es su regla. 0322, que esta
+    // prueba vuelve a aplicar entera, escribe con la regla de su día (el día del fin a secas): LUN0322. Solo difieren si la fecha termina un lunes entre
+    // 0 y 6 a. m. de Nueva York (la fecha de mañana: cuando la prueba corre un domingo entre 22:00 y 4:00).
+    const lunes = (f) => q1(`select evt_pago_dia(evt_noche_de(d.ends_at, 'America/New_York'))::text as l, evt_pago_dia(((d.ends_at) at time zone 'America/New_York')::date)::text as v from event_dates d where d.id = $1::bigint`, [f]);
+    const { l: LUN, v: LUN0322 } = await lunes(F1);
     ok((await q1(`select extract(isodow from $1::date)::int as d`, [LUN])).d === 1, `con 0322 la regla da lunes (${LUN})`);
     await crudo((k) => k.query(`update event_settlements set pay_on = $2::date + 1 where event_date_id = $1::bigint`, [F1, LUN]));
     await crudo((k) => k.query(`update event_settlements set pay_on = current_date - 1 where event_date_id = $1::bigint`, [F2]));
@@ -298,7 +301,7 @@ const srv = http.createServer((req, res) => {
     // La migración real, entera (es idempotente: lo demás ya está).
     const sql0322 = require('fs').readFileSync(require('path').join(ENT.RAIZ, 'packages/db/migrations/0322_transferencia_el_lunes.sql'), 'utf8');
     await D.db().query(sql0322);
-    ok((await payOn(F1)) === LUN, `aplicada 0322: la pendiente quedó en su lunes (${await payOn(F1)})`);
+    ok((await payOn(F1)) === LUN0322, `aplicada 0322: la pendiente quedó en su lunes (${await payOn(F1)})`);
     ok((await payOn(F2)) === p2antes, 'la que ya llegó a su día no se toca');
     const trg = await q1(`select bool_and(tgenabled = 'O') as on, count(*)::int as n from pg_trigger where tgrelid = 'event_settlements'::regclass and not tgisinternal`);
     ok(trg.on && trg.n >= 3, `los disparadores de event_settlements quedan encendidos (${trg.n})`);

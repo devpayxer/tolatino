@@ -62,7 +62,7 @@ parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 11 dic 202
 | Case | What happens |
 |---|---|
 | You cancel with 300 orders | Some are refunded right away and the rest in the next few minutes, on their own. Nothing is refunded twice. The event page says how many have gone. |
-| You cancel an event (or a date) again that you already cancelled: a double tap, another tab, another team member at the same time | "Already canceled." Nothing else happens: one cancellation, one refund per order and one notice to each buyer. |
+| You cancel an event (or a date) again that you already cancelled: a double tap, another tab, another team member at the same time | "Already cancelled." Nothing else happens: one cancellation, one refund per order and one notice to each buyer. |
 | A buyer's card does not accept the refund at that moment | It stays «on its way» and is retried on its own until it goes through. |
 | A buyer opened a dispute with their bank | The bank already has that money: their tickets are voided and it is not refunded twice. |
 | You change the time twice | The last change counts; whoever bought earlier chooses again. |

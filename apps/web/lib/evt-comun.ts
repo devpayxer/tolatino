@@ -8,7 +8,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 export type Bi = { es: string; en: string };
 /* 11 dic (OP1 · B) · Lo que contesta cancelar algo que ya está cancelado (el evento, una fecha: evt-cambios.ts; una orden: boletos-despues.ts),
    sin hacer nada más: ni otra cancelación, ni otra devolución, ni otro aviso. */
-export const YA_CANCELADO: Bi = { es: "Ya está cancelado.", en: "Already canceled." };
+export const YA_CANCELADO: Bi = { es: "Ya está cancelado.", en: "Already cancelled." };
 export type FormatoKey = "noche" | "comida" | "clase" | "fe" | "comunidad";
 export type Entrada = "free" | "rsvp" | "tickets";
 export type EstadoEvt = "draft" | "review" | "changes" | "live" | "paused" | "cancelled" | "rejected" | "done";

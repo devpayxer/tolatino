@@ -55,7 +55,7 @@ orden. Teléfono y escritorio. Versión: 11 dic 2026. Audiencia: vecino. Tema: e
 | A ticket that was transferred to you | It cannot be cancelled with a refund (the money belongs to whoever paid). You can transfer it. |
 | A ticket that is on its way to another person | Undo the transfer first. |
 | You tap "Cancel" twice or the connection drops | It is refunded **only once**. If the bank is slow to respond, we retry by ourselves with the same refund order, without charging you or refunding you too much. |
-| You cancel again what you already cancelled (from another tab or another phone), or the organizer already cancelled the event and refunded you | "Already canceled." Nothing else happens: no second refund and no second notice. |
+| You cancel again what you already cancelled (from another tab or another phone), or the organizer already cancelled the event and refunded you | "Already cancelled." Nothing else happens: no second refund and no second notice. |
 | The organizer refunds you | **100 %** of those tickets goes back; you get "Your tickets were refunded." |
 | The event is cancelled and your charge is in a dispute with your bank | We do not refund separately: the dispute decides what comes back. The notice says so. |
 | The refund does not go out right away | The screen and the notice say what really happened: «we refunded» only when it went out; if the bank is slow, «it is on its way» (we keep sending it by ourselves); if the bank or Stripe do not accept it, To'Latino's team already has the notice and resolves it with you. |

@@ -2745,6 +2745,19 @@ const guardianes = {
       if (!/\.normalize\("NFKC"\)/.test(nd) || !/\.replace\(INVISIBLE, ""\)/.test(nd) || !/\.replace\(DIGITOS, valor\)/.test(nd)) falla("comunidadSinTelefonos", TD, 0, "normalizarDatos debe hacer NFKC, quitar lo invisible y pasar los dígitos de cualquier sistema a 0–9");
       if (!/const INVISIBLE = \/\[\\p\{Default_Ignorable_Code_Point\}\\p\{Cf\}\\p\{Mn\}\\p\{Me\}\]\/gu/.test(td)) falla("comunidadSinTelefonos", TD, 0, "INVISIBLE debe cubrir los ignorables, los de formato (U+200B, U+2060, U+00AD, U+202E) y las marcas que se combinan (5️⃣)");
     }
+    // La tabla, con el filtro REAL: los trucos se rechazan y las fechas y números de todos los días pasan (revisión de OP1 · C: pasar «·», «/», «*»…
+    // a «-» en todo el texto convertía «12/13/2026 11/12/2026» en un teléfono). Solo la FORMA de teléfono (3-3-4) se lee como teléfono.
+    try {
+      const CFx = createRequire(import.meta.url)("../pruebas/lib/ts-servidor.cjs").cargarApp(F);
+      for (const [t, rechaza] of [["Llámame al ５７０５５５０１２３", true], ["Mi número es 570\u200B555\u200B0123", true], ["Mi número ٥٧٠٥٥٥٠١٢٣", true],
+        ["Mi número 5\uFE0F\u20E37\uFE0F\u20E30\uFE0F\u20E3555-0123", true], ["Mi número 570·555·0123", true], ["Mi número 570/555/0123", true], ["Mi número 570—555—0123", true],
+        ["Escríbeme por wa\u200B.me/ ya", true], ["Escríbeme a ana＠correo．com", true],
+        ["Del 12/13/2026-12/14/2026 abrimos", false], ["Mi cumple es 12/13/2026 11/12/2026", false], ["Evento 12/13 12/14 12/15 12/16 12/17", false],
+        ["2026 · 14 · 5 · 7 · 9 · 12", false], ["Lote 2026*14*5*7*9*12 y 3|4", false], ["El año pasado costó $1,200 y ahora $1,350", false]]) {
+        const r = CFx.revisarTexto(t);
+        if (!!r !== rechaza) falla("comunidadSinTelefonos", F, 0, `revisarTexto(«${t}»): ${r ? "lo rechaza" : "lo deja pasar"} y debía ${rechaza ? "rechazarlo (un dato escondido)" : "dejarlo pasar (no es un teléfono)"}`);
+      }
+    } catch (e) { falla("comunidadSinTelefonos", F, 0, `no pude correr la tabla de trucos contra comunidad-filtro.ts: ${String(e.message).slice(0, 100)}`); }
     { const i = rt.search(/for \(const t of \[t0, normalizarDatos\(t0\)\]\) \{/), j = rt.search(/TEL\.test\(t\)/);
       if (i < 0 || j < 0 || i > j) falla("comunidadSinTelefonos", F, 0, "revisarTexto debe buscar teléfonos, correos y números también en el texto normalizado (for (const t of [t0, normalizarDatos(t0)]))"); }
     if (!/TEL\.test\(normalizarDatos\(t\)\)/.test(cuerpoFn(f, "revisarMensaje"))) falla("comunidadSinTelefonos", F, 0, "revisarMensaje busca el teléfono sin normalizar el texto");
@@ -2758,6 +2771,8 @@ const guardianes = {
       else {
         const t = sinC(def);
         if (!/normalize\(t, NFKC\)/.test(t) || !/\\u200B-\\u200F/.test(t) || !/\\u2060-\\u206F/.test(t) || !/\\u00AD/.test(t)) falla("comunidadSinTelefonos", join(MIG, def), 0, "com_normal debe hacer NFKC y quitar U+00AD, U+200B–U+200F y U+2060–U+206F");
+        if (!t.includes("'(^|[^0-9])(?:\\+?1") || !t.includes("([0-9]{3})\\)?") || !t.includes("([0-9]{4})(?![0-9])', '\\1\\2-\\3-\\4', 'g')") || /'[0-9]*-+'\)/.test(t))
+          falla("comunidadSinTelefonos", join(MIG, def), 0, "com_normal debe leer como teléfono solo la forma 3-3-4 con separadores raros, nunca pasar «·», «/», «*»… a «-» en todo el texto (las fechas serían teléfonos)");
         if (!/select t is null or com_sin_datos\(com_normal\(t\)\)/.test(t)) falla("comunidadSinTelefonos", join(MIG, def), 0, "com_sin_datos_normal(t) debe ser com_sin_datos(com_normal(t))");
         if (!/if tg_op = 'UPDATE' and j is not distinct from \(to_jsonb\(old\) -> tg_argv\[0\]\) then return new; end if;/.test(t) || !/if not com_sin_datos_normal\(v\) then\s+raise exception using errcode = 'check_violation', constraint = tg_argv\[1\]/.test(t))
           falla("comunidadSinTelefonos", join(MIG, def), 0, "com_texto_sin_datos() debe rechazar (check_violation con la restricción de siempre) el texto que entra o cambia, y dejar pasar lo que no cambió");
@@ -2806,13 +2821,13 @@ const guardianes = {
   },
 
   /* 11 dic (OP1 · B) · cancelarDosVecesNoHaceNada: cancelar otra vez lo que ya está cancelado (el evento, por el organizador o To'Latino; una orden, por
-     quien compró, con otra llave) contesta «Ya está cancelado.» / «Already canceled.» y no hace nada más: ni otra cancelación, ni otra devolución, ni otro
+     quien compró, con otra llave) contesta «Ya está cancelado.» / «Already cancelled.» y no hace nada más: ni otra cancelación, ni otra devolución, ni otro
      aviso. Lo decide la base con su candado: cancelarEvento lee el evento «for update» y corta en «cancelled» antes de escribir; cancelarBoletos corta si
      los boletos elegidos ya están devueltos o anulados antes de devolver. Al revés: alrevesCancelarDosVeces. */
   cancelarDosVecesNoHaceNada() {
     const G = "cancelarDosVecesNoHaceNada", C = "apps/web/lib/evt-cambios.ts", BD = "apps/web/lib/boletos-despues.ts", CO = "apps/web/lib/evt-comun.ts";
     if (!existsSync(C) || !existsSync(BD) || !existsSync(CO)) return;
-    if (!/export const YA_CANCELADO: Bi = \{ es: "Ya está cancelado\.", en: "Already canceled\." \};/.test(sinComent(CO))) falla(G, CO, 0, "YA_CANCELADO debe decir «Ya está cancelado.» / «Already canceled.»");
+    if (!/export const YA_CANCELADO: Bi = \{ es: "Ya está cancelado\.", en: "Already cancelled\." \};/.test(sinComent(CO))) falla(G, CO, 0, "YA_CANCELADO debe decir «Ya está cancelado.» / «Already cancelled.»");
     const ce = cuerpoFn(sinComent(C), "cancelarEvento");
     { const k = ce.search(/from events e where e\.id = \$1::bigint and \$\{DUENO\(q\)\} for update/), i = ce.search(/if \(e\.st === "cancelled"\) throw no\(YA_CANCELADO\.es, YA_CANCELADO\.en\);/), j = ce.search(/insert into event_changes/);
       if (k < 0 || i < 0 || j < 0 || k > i || i > j) falla(G, C, 0, "cancelarEvento debe leer el evento con su candado y cortar en «cancelled» (YA_CANCELADO) antes de escribir: dos cancelar a la vez cancelan y devuelven una vez"); }
