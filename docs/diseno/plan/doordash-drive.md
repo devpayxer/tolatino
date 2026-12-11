@@ -173,6 +173,14 @@ enroute_to_dropoff · arrived_at_dropoff · delivered · enroute_to_return · ar
 `failed_to_assign_and_refunded`, `failed_to_pickup`, `failed_to_deliver`, `failed_to_return`; los webhooks traen una lista más larga
 (`no_available_dashers`, `store_closed`, `too_late`, `cancel_by_dispatch`, `fraudulent_order`, …). Uno desconocido se guarda tal cual.
 
+**Preguntas para la demo con DoorDash (A-72, nuevas; sin respuesta todavía):**
+1. Cancelar una cotización nunca aceptada: ¿404 `unknown_delivery_id` o 409?
+2. GET de una cotización sin aceptar: ¿`quote` o 404?
+3. Cancelar una que ya está cancelada: ¿200 o 409, con `reason`?
+4. ¿Algún 404 de la pasarela trae `code` `unknown_delivery_id`?
+5. ¿Qué contesta un GET con llave válida de otra cuenta?
+6. ¿Qué contesta una llave válida de otra cuenta: 404, 401 o 403?
+
 ### 2.3 Cuándo se cotiza
 1. **Al pedir (checkout), cotización de prueba** si el negocio tiene Drive (`fallback` o `always`): confirma cobertura y da el costo estimado. No
    se acepta (no cuesta). Sirve para: (a) decirle al cliente «no llega» si DoorDash no cubre y el negocio no tiene equipo; (b) congelar en el pedido
