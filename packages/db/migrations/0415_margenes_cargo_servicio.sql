@@ -182,6 +182,10 @@ begin
 end $$;
 drop trigger if exists operations_cargos_antes on operations;
 create trigger operations_cargos_antes before insert on operations for each row execute function operations_cargos_antes();
+-- B1 · ALWAYS: también con session_replication_role = replica (las pruebas y las cargas que atrasan filas con los triggers apagados; la semilla). Sin
+-- valor por omisión, un INSERT que no nombra los cargos llega en NULL y solo este trigger lo deja en 0/0/null; apagado, el NOT NULL lo rechazaría. Con
+-- ALWAYS la base sigue comprobando lo que se nombra también en ese modo (nunca menos estricta).
+alter table operations enable always trigger operations_cargos_antes;
 -- Congelado: nunca cambia después de pedir.
 create or replace function operations_cargos_fijos() returns trigger language plpgsql as $$
 begin

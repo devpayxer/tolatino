@@ -10719,8 +10719,13 @@ const guardianes = {
     for (const x of pan) {
       const f = PAG[x.ruta];
       if (!f || !existsSync(f)) continue;
-      for (const m of readFileSync(f, "utf8").matchAll(/<Auditoria\b[^>]*\btitulo="([^"]+)"/g))
-        if (x.desde !== m[1] && !(x.titulos ?? []).includes(m[1])) falla(G, PA, 0, `«${x.id}» enseña la auditoría («${m[1]}»): lo que escribe una migración cambiaría la captura aprobada; tápala con "desde" o "titulos"`);
+      // 11 dic (QA6) · El título ahora va en los dos idiomas (titulo={E2("ES", "EN")}): se lee el español (las capturas son en español). Un <Auditoria> cuyo
+      // título no se puede leer cae (antes el guardián dejaba de verlo y no decía nada).
+      for (const m of readFileSync(f, "utf8").matchAll(/<Auditoria\b[^>]*?(?:\btitulo=(?:"([^"]+)"|\{E2\("([^"]+)",\s*"[^"]+"\)\})|\/?>)/g)) {
+        const t = m[1] ?? m[2];
+        if (!t) { falla(G, f, 0, `<Auditoria> con un título que el guardián no sabe leer: titulo="…" o titulo={E2("…", "…")}`); continue; }
+        if (x.desde !== t && !(x.titulos ?? []).includes(t)) falla(G, PA, 0, `«${x.id}» enseña la auditoría («${t}»): lo que escribe una migración cambiaría la captura aprobada; tápala con "desde" o "titulos"`);
+      }
     }
   },
 
@@ -31335,6 +31340,11 @@ const guardianes = {
       if (!new RegExp(`alter table operations alter column ${col} drop default;`).test(todo) || new RegExp(`alter column ${col} set default`).test(todo)) falla(G, MIG, 0, `operations.${col} sin valor por omisión (omitirlo = código que no cobra; el que cobra lo nombra y la base lo exige)`);
     }
     if (!/create trigger operations_cargos_antes before insert on operations for each row execute function operations_cargos_antes\(\);/.test(todo)) falla(G, MIG, 0, "operations: la base comprueba los cargos al insertar (operations_cargos_antes)");
+    // B1 · Sin valor por omisión, solo operations_cargos_antes deja en 0/0/null lo que no nombra los cargos: tiene que correr también con los triggers de
+    // réplica apagados (session_replication_role = replica, el patrón de las pruebas y cargas que atrasan filas). Sin ALWAYS, esos INSERT chocan con el NOT NULL.
+    if (!/create trigger operations_cargos_antes before insert on operations for each row execute function operations_cargos_antes\(\);\s*alter table operations enable always trigger operations_cargos_antes;/.test(todo.slice(todo.lastIndexOf("create trigger operations_cargos_antes ")))
+        || /alter table operations (?:disable|enable(?! always)(?: replica)?) trigger (?:operations_cargos_antes|all|user)\b/.test(todo.slice(todo.lastIndexOf("create trigger operations_cargos_antes "))))
+      falla(G, MIG, 0, "B1 · operations_cargos_antes es ALWAYS (corre también en modo réplica: sin él, lo que no nombra los cargos choca con el NOT NULL)");
     if (!/create trigger operations_cargos_fijos before update of service_fee_cents, small_order_fee_cents, margin_rule_id on operations for each row execute function operations_cargos_fijos\(\);/.test(todo)) falla(G, MIG, 0, "operations: los cargos se congelan al pedir (operations_cargos_fijos)");
     if (/drop trigger (?:if exists )?operations_cargos_(?:antes|fijos) on operations;(?![\s\S]*create trigger operations_cargos_(?:antes|fijos) )/.test(todo)) falla(G, MIG, 0, "alguien le quita a operations la comprobación de los cargos");
     // (2) La misma cuenta en la app, hecha en el servidor.

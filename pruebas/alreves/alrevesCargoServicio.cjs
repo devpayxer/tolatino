@@ -49,6 +49,8 @@ const casos = [
   [G, 'B1 · el mercado no le dice a la pantalla que traiga la regla nueva', M2, '), cargos: true }; }', ') }; }', true],
   [G, 'B1 · la base deja pasar con tarjeta un pedido que dice $0 y sin regla', M, 'nombra := new.service_fee_cents is not null or new.small_order_fee_cents is not null;', 'nombra := new.service_fee_cents <> 0 or new.small_order_fee_cents <> 0;', true],
   [G, 'B1 · los cargos vuelven a tener valor por omisión (olvidarlos = $0)', M, 'alter table operations alter column service_fee_cents drop default;', 'alter table operations alter column service_fee_cents set default 0;', true],
+  [G, 'B1 · el trigger de los cargos no corre en modo réplica (NULL contra el NOT NULL)', M, 'alter table operations enable always trigger operations_cargos_antes;\n', '', true],
+  [G, 'B1 · otra migración lo deja solo para réplica (deja de correr en la app)', M, '\nselect tolatino_privilegios();', '\nalter table operations enable replica trigger operations_cargos_antes;\nselect tolatino_privilegios();', true],
   [G, 'B1 · la base no mira que el total lleve los cargos', M, 'if new.total_cents is distinct from', 'if false and new.total_cents is distinct from', true],
   [G, 'B1 · un pedido se inserta sin nombrar los cargos', P, 'coupon_post_id,\n                               service_fee_cents, small_order_fee_cents, margin_rule_id)', 'coupon_post_id)', true],
   ['cuponDelServidor', 'M2 · el total del pedido sin los cargos pasa el guardián del cupón', P, 'const total = sub - desc + tax + envio + propina + K.servicio + K.pequeno;', 'const total = sub - desc + tax + envio + propina;', true],
