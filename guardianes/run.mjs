@@ -29841,6 +29841,90 @@ const guardianes = {
     if (existsSync(O) && /\bfetch\(|https?:\/\//.test(sinComent(O))) falla(G, O, 0, "el despacho no llama a nadie por la red (la llegada la pide lib/ruta-servidor.ts a OSRM)");
   },
 
+  /* 11 dic (9dd-5; decisión BN; plan doordash-drive.md §7) · segundaEtapaApagada: se abre con el repartidor del negocio y DoorDash Drive de respaldo; el repartidor
+     independiente de To'Latino, Envíos y Mandao (con la llamada oculta, el chat del cliente y «Cobrar ahora») son la SEGUNDA etapa: APAGADOS, no borrados.
+     (1) La base: platform_config «reparto_etapa» solo la pone una migración y con la etapa aprobada (hoy 1); sin fila vale 1; flag_en_ciudad y flag_para (por
+     donde pasa todo el código) cuentan apagados los seis interruptores con etapa 1 (reparto_etapa_abierta); el trigger feature_flags_segunda_etapa no deja
+     encenderlos; la lista de los seis es la misma en la base, en lib/reparto-etapa.ts y aquí. (2) Ninguna migración
+     ni semilla enciende uno de los seis (ni insert con true ni «enabled = true»), y ningún código del producto escribe «reparto_etapa». (3) El servidor:
+     cambiarFlag rechaza encender uno de los seis con la etapa 1 antes de escribir. (4) Cada entrada de esas funciones (las acciones de Mandao, del link de
+     Envíos, del panel de Envíos, de la llamada oculta y el chat, el alta del independiente y «Cobrar ahora», las rutas de subida y la página /mandao) pregunta
+     segundaEtapaAbierta() ANTES de hacer nada: una acción nueva en esos archivos sin la pregunta falla aquí. Al revés: alrevesSegundaEtapa; de punta a punta: etapa1. */
+  segundaEtapaApagada() {
+    const G = "segundaEtapaApagada", MIG = "packages/db/migrations", SEM = "infra/pruebas/semilla", LIB = "apps/web/lib/reparto-etapa.ts";
+    const SEIS = ["reparto.independientes", "reparto.envios", "reparto.mandao", "reparto.llamada_oculta", "reparto.chat_cliente", "repartidor.cobrar_ahora"].sort().join(",");
+    const ETAPA_APROBADA = "1"; // la etapa que una migración puede poner: pasar a 2 es decisión del fundador (se sube aquí con su fecha en DECISIONES)
+    const sql = (d) => readdirSync(d).filter((y) => y.endsWith(".sql")).sort().map((y) => [`${d}/${y}`, readFileSync(`${d}/${y}`, "utf8").replace(/\/\*[\s\S]*?\*\//g, " ").replace(/--[^\n]*/g, " ")]);
+    const ultimo = (re, d = MIG) => { let v = null; for (const [, t] of sql(d)) for (const m of t.matchAll(re)) v = m; return v; };
+    // (1) La base.
+    const lista = (t) => [...(t ?? "").matchAll(/['"]([a-z_.]+)['"]/g)].map((m) => m[1]).sort().join(",");
+    const clave = ultimaFn("reparto_segunda_etapa_clave").replace(/--.*$/gm, "");
+    if (lista(/array\[([^\]]*)\]/.exec(clave)?.[1]) !== SEIS) falla(G, MIG, 0, `reparto_segunda_etapa_clave: la lista debe ser los seis interruptores de la segunda etapa (${SEIS})`);
+    const act = ultimaFn("reparto_etapa_actual").replace(/--.*$/gm, "");
+    if (!/from platform_config where key = 'reparto_etapa'\), 1\)/.test(act.replace(/\s+/g, " "))) falla(G, MIG, 0, "reparto_etapa_actual: lee platform_config «reparto_etapa» y, sin fila, vale 1 (falla cerrada)");
+    if (!/not reparto_segunda_etapa_clave\(k\) or reparto_etapa_actual\(\) >= 2/.test(ultimaFn("reparto_etapa_abierta").replace(/\s+/g, " "))) falla(G, MIG, 0, "reparto_etapa_abierta: cerrada si es de la segunda etapa y la etapa es menor de 2");
+    for (const f of ["flag_en_ciudad", "flag_para"]) if (!/\breparto_etapa_abierta\(k\)\s+and\b/.test(ultimaFn(f).replace(/--.*$/gm, "").replace(/\s+/g, " "))) falla(G, MIG, 0, `${f}: debe pasar por reparto_etapa_abierta(k) (con etapa 1 los seis interruptores cuentan apagados aunque su fila diga que no)`);
+    const tf = ultimaFn("feature_flags_segunda_etapa").replace(/--.*$/gm, "").replace(/\s+/g, " ");
+    if (!/if new\.enabled and reparto_segunda_etapa_clave\(new\.key\) and reparto_etapa_actual\(\) < 2 then raise exception/.test(tf)) falla(G, MIG, 0, "feature_flags_segunda_etapa: con etapa menor de 2 no se enciende uno de los seis (insert o update con enabled = true)");
+    const todo = sql(MIG).map(([, t]) => t).join("\n");
+    const c = todo.lastIndexOf("create trigger feature_flags_segunda_etapa before insert or update on feature_flags for each row execute function feature_flags_segunda_etapa()");
+    const d = Math.max(...[...todo.matchAll(/drop trigger (?:if exists )?"?feature_flags_segunda_etapa"? on/g)].map((m) => m.index), -1);
+    if (c < 0) falla(G, MIG, 0, "falta el trigger feature_flags_segunda_etapa (before insert or update on feature_flags)"); else if (d > c) falla(G, MIG, 0, "una migración quita el trigger feature_flags_segunda_etapa sin volver a ponerlo");
+    if (/alter table (?:only )?(?:if exists )?"?feature_flags"? [^;]*\bdisable trigger\b/.test(todo)) falla(G, MIG, 0, "una migración apaga un trigger de feature_flags (disable trigger): el candado de etapa dejaría de cumplirse");
+    // (2) Ninguna migración ni semilla enciende uno de los seis; la etapa solo la pone una migración (o la semilla de pruebas), y con la etapa aprobada.
+    for (const [f, t] of [...sql(MIG), ...(existsSync(SEM) ? sql(SEM) : [])]) {
+      for (const s of t.split(";")) {
+        if (!/\bfeature_flags\b/.test(s)) continue;
+        for (const k of SEIS.split(",")) {
+          if (!s.includes(`'${k}'`)) continue;
+          if (/\benabled\s*=\s*true\b/i.test(s) || new RegExp(`\\(\\s*'${k.replace(/\./g, "\\.")}'\\s*,\\s*true\\b`, "i").test(s)) falla(G, f, 0, `enciende ${k}: la segunda etapa del reparto no se enciende por migración ni semilla (solo el equipo, con la etapa abierta)`);
+        }
+      }
+      if (f.startsWith(MIG)) for (const m of [...t.matchAll(/'reparto_etapa'\s*,\s*'?(\d+)'?(?:::jsonb)?/g), ...t.matchAll(/update\s+platform_config\s+set\s+value\s*=\s*'?(\d+)'?(?:::jsonb)?[^;]*?key\s*=\s*'reparto_etapa'/gi)]) if (m[1] !== ETAPA_APROBADA) falla(G, f, 0, `pone reparto_etapa = ${m[1]}: abrir la segunda etapa es decisión del fundador (la etapa aprobada hoy es ${ETAPA_APROBADA})`);
+    }
+    const escribe = (x) => /\b(insert\s+into|update|delete\s+from)\s+platform_config\b[^;`"]*reparto_etapa|reparto_etapa[^;`"]*\b(insert\s+into|update)\s+platform_config/i.test(x);
+    for (const f of archivos.filter((y) => /^(apps|packages|services|scripts|infra|\.github)\//.test(y) && !y.startsWith(`${MIG}/`) && !y.startsWith(`${SEM}/`) && /\.(tsx?|jsx?|mjs|cjs|sh|ya?ml|sql|py)$/.test(y)))
+      if (escribe(readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, " ").replace(/^\s*(\/\/|--|#).*$/gm, " "))) falla(G, f, 0, "escribe platform_config «reparto_etapa»: solo una migración (o la semilla de pruebas) la cambia");
+    // (3) El servidor: la lista, la etapa y el Super Admin.
+    if (!existsSync(LIB)) falla(G, LIB, 0, "falta lib/reparto-etapa.ts");
+    else {
+      const t = sinComent(LIB);
+      if (lista(/CLAVES_SEGUNDA_ETAPA\s*=\s*\[([^\]]*)\]/.exec(t)?.[1]) !== SEIS) falla(G, LIB, 0, `CLAVES_SEGUNDA_ETAPA: debe ser la misma lista que la base (${SEIS})`);
+      if (!/select reparto_etapa_actual\(\) as e/.test(t) || !/\(await etapaReparto\(\)\) >= 2/.test(t)) falla(G, LIB, 0, "segundaEtapaAbierta: la etapa la dice la base (reparto_etapa_actual) y la segunda etapa es >= 2");
+    }
+    const FL = "apps/web/lib/sistema/flags.ts";
+    if (existsSync(FL)) {
+      const b = cuerpoFn(sinComent(FL), "cambiarFlag"), a = b.search(/esClaveSegundaEtapa\(key\)[\s\S]{0,80}segundaEtapaAbierta\(\)/), w = b.search(/update feature_flags set/);
+      if (a < 0 || w < 0 || a > w) falla(G, FL, 0, "cambiarFlag: rechaza encender uno de los seis interruptores con la etapa 1 ANTES de escribir (esClaveSegundaEtapa + segundaEtapaAbierta)");
+    } else falla(G, FL, 0, "falta lib/sistema/flags.ts");
+    // (4) Cada entrada de la segunda etapa pregunta ANTES de hacer nada. [archivo, "todas" = cada `export async function`, o la lista de las que lo piden]
+    const PIDE = /\bsegundaEtapaAbierta\(\)/;
+    const ENTRADAS = [
+      ["apps/web/app/(app)/mandao/acciones.ts", "quien"], ["apps/web/app/panel/acciones-envios.ts", "entrar"], ["apps/web/app/envio/[token]/acciones.ts", "todas"],
+      ["apps/web/app/_llamada/acciones.ts", "todas"], ["apps/web/app/envio/[token]/page.tsx", "pagina"], ["apps/web/app/envio/[token]/foto/route.ts", "todas"],
+      ["apps/web/app/(app)/mandao/page.tsx", "pagina"], ["apps/web/app/api/mandao/foto/route.ts", "todas"], ["apps/web/app/api/repartidor/documento/route.ts", "todas"],
+      ["apps/web/app/api/llamada/route.ts", ["POST"]],
+      ["apps/web/app/repartidor/acciones.ts", ["repTramoLlamar", "repPedidoLlamar", "repCobrarAhora", "repAltaVehiculo", "repAntecedentesAutorizo", "repAntecedentesEnlace", "repDocumentoVer"]],
+    ];
+    for (const [f, como] of ENTRADAS) {
+      if (!existsSync(f)) { falla(G, f, 0, "falta el archivo (¿se movió? actualiza la lista de entradas de la segunda etapa)"); continue; }
+      const t = sinComent(f), trozos = t.split(/\nexport (?:async )?function /).slice(1).map((z) => [/^\w+/.exec(z)?.[0] ?? "?", z]);
+      if (como === "pagina") { if (!PIDE.test(t)) falla(G, f, 0, "la página de la segunda etapa no pregunta segundaEtapaAbierta() antes de enseñar nada"); continue; }
+      if (como === "quien" || como === "entrar") {
+        const a = como === "quien" ? cuerpoFn(t, "quien") : cuerpoFn(t, "entrar") || (t.match(/\nasync function entrar\([\s\S]*?\n}/)?.[0] ?? "");
+        if (!PIDE.test(a || (t.match(new RegExp(`\\nasync function ${como}\\([\\s\\S]*?\\n}`))?.[0] ?? ""))) falla(G, f, 0, `${como}(): la puerta de cada acción de este archivo pregunta segundaEtapaAbierta() antes de nada`);
+        for (const [n, z] of trozos) { const cu = z.split(/\nexport /)[0]; if (!new RegExp(`\\b${como}\\(`).test(cu) && !PIDE.test(cu)) falla(G, f, 0, `${n}: pasa por ${como}() o pregunta segundaEtapaAbierta() antes de hacer nada (es de la segunda etapa del reparto)`); }
+        continue;
+      }
+      const piden = como === "todas" ? trozos.map(([n]) => n) : como;
+      for (const n of piden) {
+        const z = trozos.find(([m]) => m === n)?.[1];
+        if (z === undefined) { falla(G, f, 0, `${n}: no existe (¿se renombró? actualiza la lista de entradas de la segunda etapa)`); continue; }
+        if (!PIDE.test(z.split(/\nexport /)[0])) falla(G, f, 0, `${n}: pregunta segundaEtapaAbierta() antes de hacer nada (es de la segunda etapa del reparto)`);
+      }
+    }
+  },
+
   /* 4 dic (9w-4; plan §4) · posicionSinHistorial: del repartidor conectado se guarda SOLO su último punto (driver_profiles.last_geom y last_point_at),
      nunca un historial; desconectado, nada. (1) repartidor_punto es un update del perfil en línea y nada más (sin insert). (2) driver_profiles_antes borra
      el punto al desconectarse. (3) Ninguna tabla nueva guarda puntos de repartidores fuera de la ruta de un pedido (delivery_positions/delivery_tracks,
