@@ -39,7 +39,7 @@
   "alreves8e-senal": 6,
   "alreves8f": 15,
   "alreves8g": 9,
-  "alreves8h": 19,
+  "alreves8h": 116,
   "alreves8i": 18,
   "alreves9a": 11,
   "alreves9b1": 4,
@@ -260,7 +260,7 @@
   "alrevesSubir": 403,
   "alrevesTarifas": 23,
   "alrevesTarifasAdmin": 10,
-  "alrevesTelRecarga": 1,
+  "alrevesTelRecarga": 98,
   "alrevesTercerosLegales": 14,
   "alrevesToqueSalida": 30,
   "alrevesTramos": 25,
@@ -287,6 +287,9 @@
   "alrevesDisputaSinCobro": 12,
   "alreves9w2c": 130,
   "alrevesRolesBase": 175,
-  "alrevesRls": 220
+  "alrevesRls": 220,
+  "alrevesPermPanel": 110,
+  "alrevesSoloLoQueFalta": 115,
+  "alrevesRefrescoConGuarda": 107
  }
 }

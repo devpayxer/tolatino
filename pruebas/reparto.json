@@ -96,7 +96,8 @@
    "rsvadmin",
    "sqlsq2-novedades",
    "sub-formatos",
-   "segent9b"
+   "segent9b",
+   "qa2-panel-sin-red"
   ],
   [
    "em4e",
@@ -216,7 +217,9 @@
    "fic006",
    "rec2",
    "stripe9q",
-   "tar9w13"
+   "tar9w13",
+   "qa2-pedido-dia",
+   "qa2-sin-red-pedido"
   ],
   [
    "a11y9c",
@@ -284,7 +287,9 @@
    "altfin-viajes",
    "lic",
    "alt9w10",
-   "din9e2"
+   "din9e2",
+   "qa2-fiesta-decimal",
+   "qa2-chat-y-horas"
   ],
   [
    "menu2a",
@@ -349,7 +354,8 @@
    "dlvsrv",
    "panel",
    "pat002",
-   "cnl9w2"
+   "cnl9w2",
+   "perm-panel-miembro"
   ],
   [
    "din2o",
@@ -647,7 +653,7 @@
   "rep9w12k3": 5,
   "rep9w12k3u": 35,
   "rep9w12m2": 10,
-  "rep9w2": 3,
+  "rep9w2": 6,
   "ret9w12e": 2,
   "rev9u": 27,
   "rev9u2": 31,
@@ -731,11 +737,17 @@
   "stripe9q": 5,
   "segent9b": 8,
   "alt9w10": 2,
-  "din9e2": 5,
+  "din9e2": 3,
   "tar9w13": 7,
   "cnl9w2": 2,
   "pan9w2": 25,
   "qa3-eventos": 70,
-  "qa1-comunidad": 25
+  "qa1-comunidad": 25,
+  "perm-panel-miembro": 18,
+  "qa2-fiesta-decimal": 7,
+  "qa2-panel-sin-red": 12,
+  "qa2-pedido-dia": 2,
+  "qa2-sin-red-pedido": 27,
+  "qa2-chat-y-horas": 3
  }
 }
