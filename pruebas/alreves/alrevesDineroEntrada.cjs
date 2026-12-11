@@ -21,14 +21,14 @@ const casos = [
   ['centavosDeTexto acepta un signo menos', H, '/^(\\d{1,3}', '/^-?(\\d{1,3}', true],
   ['centavosDeTexto quita lo que no es número', H, 'const x = String(t).trim().replace(/^\\$\\s*/, "");', 'const x = String(t).trim().replace(/[^0-9.]/g, "");', true],
   ['centavosDeTexto deja pasar el cero', H, 'return Number.isSafeInteger(c) && c > 0 && c <= MONTO_MAX_CENTAVOS ? c : null;', 'return Number.isSafeInteger(c) && c >= 0 && c <= MONTO_MAX_CENTAVOS ? c : null;', true],
-  ['motivoDinero recorta en silencio en vez de rechazar', H, 'm = typeof t === "string" ? sinControl(t) : "";', 'm = typeof t === "string" ? sinControl(t).slice(0, 500) : "";', true],
-  ['motivoDinero deja de quitar los caracteres de control', H, 'm = typeof t === "string" ? sinControl(t) : "";', 'm = typeof t === "string" ? t.trim() : "";', true],
+  ['motivoDinero recorta en silencio en vez de rechazar', H, 'm = typeof t === "string" ? sinControl(t) : "", nota', 'm = typeof t === "string" ? sinControl(t).slice(0, 500) : "", nota', true],
+  ['motivoDinero deja de quitar los caracteres de control', H, 'm = typeof t === "string" ? sinControl(t) : "", nota', 'm = typeof t === "string" ? t.trim() : "", nota', true],
   // ── Los primos de la clase ──
-  ['Colas › Ayuda (decidirSop) vuelve a quitar el signo', COL, 'const cents = String(monto ?? "").trim() ? centavosDeTexto(monto) : 0;', 'const cents = monto ? Math.round((parseFloat(String(monto).replace(/[^0-9.]/g, "")) || 0) * 100) : 0;', true],
+  ['Colas › Ayuda (decidirSop) vuelve a quitar el signo', COL, 'const cents = !String(monto ?? "").trim() || esCeroTexto(monto) ? 0 : centavosDeTexto(monto);', 'const cents = monto ? Math.round((parseFloat(String(monto).replace(/[^0-9.]/g, "")) || 0) * 100) : 0;', true],
   ['Soporte (resolverYDevolver) vuelve a quitar el signo', SOP, 'const cents = String(monto ?? "").trim() ? centavosDeTexto(monto) : 0;', `const cents = ${SUELTO};`, true],
   ['el panel (pedidoDevolver) redondea los centavos que llegan', PAN, 'cents = centavosEnteros(centavos);', 'cents = Math.round(Number(centavos));', true],
   ['el panel (pedidoDevolver) lee el motivo a su modo', PAN, 'const mo = motivoDinero(motivo, { min: 3, max: MOTIVO_DEVOLUCION_MAX });', 'const mo = { ok: true as const, m: String(motivo ?? "").trim(), msg: MONTO_MAL };', true],
-  ['«Devolver otra vez» recorta la nota en silencio', ALE, 'const nm = motivoDinero(nota, { min: 4, max: MOTIVO_DEVOLUCION_MAX });', 'const nm = { ok: true as const, m: nota.trim().slice(0, 300), msg: { es: "", en: "" } };', true],
+  ['«Devolver otra vez» recorta la nota en silencio', ALE, 'const nm = motivoDinero(nota, { min: 4, max: MOTIVO_DEVOLUCION_MAX, etiqueta: "nota" });', 'const nm = { ok: true as const, m: nota.trim().slice(0, 300), msg: { es: "", en: "" } };', true],
   ['el negocio responde la ayuda de una cita con el monto suelto', CIT, 'const pedido = x?.monto == null || String(x.monto).trim() === "" ? null : centavosDeTexto(x.monto);', 'const pedido = x.monto == null || x.monto === "" ? null : Math.round((parseFloat(String(x.monto).replace(/[^0-9.]/g, "")) || 0) * 100);', true],
   ['una acción nueva del panel devuelve dinero sin la regla', PAN, '/* Devolver dinero de un pedido pagado con tarjeta', 'export async function pedidoDevolverOtra(id: string, numero: string, monto: string, motivo: string): Promise<Res> {\n  const { devolverPago } = await import("@/lib/cobros");\n  await devolverPago({ paymentId: String(id), centavos: Number(monto), por: "business", actorId: null, motivo, idem: String(numero) });\n  return { ok: true };\n}\n\n/* Devolver dinero de un pedido pagado con tarjeta', true],
   // ── Controles: no deben caer ──

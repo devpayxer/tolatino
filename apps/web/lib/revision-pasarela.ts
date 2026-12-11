@@ -106,10 +106,12 @@ async function intencionDe(t: T4, id: string): Promise<Int | null> {
    la cuenta en que terminó), lo decide otra persona del equipo: antes de preguntar a la pasarela (que deja su renglón) y de decidir nada. `E2`: el texto en su idioma (lo pone
    la acción). Guardián equipoNoActuaSobreSuPersona. */
 export async function decidirRevision(s: Staff, alerta: string, eleccion: string, nota: string, E2: (a: string, b: string) => string = (a) => a): Promise<Res> {
-  const n = nota.trim().slice(0, 500);
-  if (n.length < 4) return { ok: false, msg: "Escribe la nota (mínimo 4 letras)." };
-  if (!/^\d{1,18}$/.test(alerta)) return { ok: false, msg: "Esa alerta no existe." };
-  if (eleccion !== "ninguno" && !STRIPE_ID.test(eleccion)) return { ok: false, msg: "Elige cuál vale (o ninguno)." };
+  // 11 dic (QA6) · La nota con la regla de lib/dinero-comun (sin control; más de 500 se rechaza, no se recorta) y cada «no» en el idioma de quien decide (E2).
+  const nm = motivoDinero(nota, { min: 4, max: 500, etiqueta: "nota" });
+  if (!nm.ok) return { ok: false, msg: E2(nm.msg.es, nm.msg.en) };
+  const n = nm.m;
+  if (!/^\d{1,18}$/.test(alerta)) return { ok: false, msg: E2("Esa alerta no existe.", "That alert doesn’t exist.") };
+  if (eleccion !== "ninguno" && !STRIPE_ID.test(eleccion)) return { ok: false, msg: E2("Elige cuál vale (o ninguno).", "Choose which one is valid (or none).") };
   const a = (await db().query<{ sujeto: string; city: string | null; negocio: string | null }>(
     `select a.subject_id as sujeto, a.city_id as city, a.business_id as negocio from money_alerts a where a.id = $2::bigint and a.kind = 'gateway_review' and (cardinality($1::text[]) = 0 or a.city_id = any($1::text[]))`, [s.cities, alerta])).rows[0];
   if (!a) return { ok: false, msg: "Esa alerta no existe (o no es de tus ciudades)." };
@@ -351,7 +353,7 @@ export async function pagosConVarios(s: Staff): Promise<{ pagos: PagoVarios[]; r
 
 export async function revertirVarios(s: Staff, pago: string, nota: string, E2: (a: string, b: string) => string = (a) => a): Promise<Res> {
   // 11 dic (QA6) · La nota con la regla de lib/dinero-comun (sin caracteres de control; más de 500 se rechaza, no se recorta). Guardián dineroEntradaEstricta.
-  const nm = motivoDinero(nota, { min: 4, max: 500 });
+  const nm = motivoDinero(nota, { min: 4, max: 500, etiqueta: "nota" });
   if (!nm.ok) return { ok: false, msg: E2(nm.msg.es, nm.msg.en) };
   const n = nm.m;
   if (!/^\d{1,18}$/.test(pago)) return { ok: false, msg: E2("Ese pago no existe.", "That payout does not exist.") };

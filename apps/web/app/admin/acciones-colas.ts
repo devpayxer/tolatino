@@ -13,7 +13,7 @@ import { uuidONulo } from "@/lib/llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { centavosDeTexto, MONTO_MAL } from "@/lib/dinero-comun";
+import { centavosDeTexto, esCeroTexto, MONTO_MAL } from "@/lib/dinero-comun";
 
 export type ResAdm = { ok: true; mensaje?: string; caso?: string } | { ok: false; mensaje: string };
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
@@ -660,9 +660,9 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
   if (!m) return no(E2("Escribe la respuesta para el cliente.", "Write the reply for the customer."));
   // 11 dic (QA6) · motivoOk ya recorta a 500: el tope se mira en lo que llegó (antes esta línea nunca caía y lo de más se perdía en silencio). Guardián dineroEntradaEstricta.
   if (motivoLargo(mensaje)) return no(E2("Máximo 500 letras.", "Maximum 500 letters."));
-  // 11 dic (QA6) · El monto, estricto (lib/dinero-comun): vacío = resolver sin devolver; «-5», «0», «5.001» o texto se rechazan (antes «-5» devolvía $5).
-  // Guardián dineroEntradaEstricta.
-  const cents = String(monto ?? "").trim() ? centavosDeTexto(monto) : 0;
+  // 11 dic (QA6) · El monto, estricto (lib/dinero-comun): vacío o un cero escrito («0», «0.00») = resolver sin devolver, como siempre; «-5», «5.001» o texto se
+  // rechazan (antes «-5» devolvía $5). Guardián dineroEntradaEstricta.
+  const cents = !String(monto ?? "").trim() || esCeroTexto(monto) ? 0 : centavosDeTexto(monto);
   if (cents === null) return no(E2(MONTO_MAL.es, MONTO_MAL.en));
   if (cents > 0) {
     if (!s.puede("tx", "aprobar")) return no(E2("Tu rol no devuelve dinero.", "Your role does not refund money."));

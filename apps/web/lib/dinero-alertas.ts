@@ -655,7 +655,7 @@ export async function reabrirOtraVez(retryOf: string, nueva: string): Promise<bo
    `E2`: el texto en el idioma de quien usa el Super Admin (lo pone la acción). Guardián equipoNoActuaSobreSuPersona. */
 export async function devolverOtraVez(s: Staff, id: string, nota: string, E2: (a: string, b: string) => string = (a) => a): Promise<{ ok: true; msg: string } | { ok: false; msg: string }> {
   // 11 dic (QA6) · La nota (la lee la persona como motivo): la regla de lib/dinero-comun, sin caracteres de control y sin recortar en silencio. Guardián dineroEntradaEstricta.
-  const nm = motivoDinero(nota, { min: 4, max: MOTIVO_DEVOLUCION_MAX });
+  const nm = motivoDinero(nota, { min: 4, max: MOTIVO_DEVOLUCION_MAX, etiqueta: "nota" });
   if (!nm.ok) return { ok: false, msg: E2(nm.msg.es, nm.msg.en) };
   const n = nm.m;
   if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: E2("Esa alerta no existe.", "That alert doesn’t exist.") };
@@ -715,7 +715,7 @@ export async function devolverOtraVez(s: Staff, id: string, nota: string, E2: (a
    transacción. Nadie del equipo lo hace sobre lo suyo (su persona o su negocio). Guardián martesMiraFallidas. ── */
 export async function devueltaPorFuera(s: Staff, id: string, nota: string, E2: (a: string, b: string) => string = (a) => a): Promise<{ ok: true; msg: string } | { ok: false; msg: string }> {
   // 11 dic (QA6) · La nota (la lee la persona como motivo): la regla de lib/dinero-comun, sin caracteres de control y sin recortar en silencio. Guardián dineroEntradaEstricta.
-  const nm = motivoDinero(nota, { min: 4, max: MOTIVO_DEVOLUCION_MAX });
+  const nm = motivoDinero(nota, { min: 4, max: MOTIVO_DEVOLUCION_MAX, etiqueta: "nota" });
   if (!nm.ok) return { ok: false, msg: E2(nm.msg.es, nm.msg.en) };
   const n = nm.m;
   if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: E2("Esa alerta no existe.", "That alert doesn’t exist.") };

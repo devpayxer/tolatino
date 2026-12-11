@@ -116,10 +116,23 @@ const LARGO = ('<b>Devolución</b> <script>alert(1)</script> por el pedido que l
   const base = await cuantas();
   const igual = async (m) => { const c = await cuantas(); ok(c.rf === base.rf && c.rfF === base.rfF && c.au === base.au, `${m}: nada nuevo en la base`); };
   for (const monto of ['-5', '0', '5.001']) {
-    const r = await ACO.decidirSop('999999999999', 'Te devolvemos lo de tu pedido.', monto, crypto.randomUUID(), null);
-    ok(r.ok === false && r.mensaje === MONTO_ES, `Colas › Ayuda (decidirSop) con «${monto}» → «${r.mensaje}»`);
     const s = await ASO.sopDevolver('TK-999999', monto, crypto.randomUUID(), 'Te devolvemos lo de tu pedido.', null);
     ok(s.ok === false && s.mensaje === MONTO_ES, `Soporte (sopDevolver) con «${monto}» → «${s.mensaje}»`);
+  }
+  for (const monto of ['-5', '5.001', '5.5.5', 'abc']) {
+    const r = await ACO.decidirSop('999999999999', 'Te devolvemos lo de tu pedido.', monto, crypto.randomUUID(), null);
+    ok(r.ok === false && r.mensaje === MONTO_ES, `Colas › Ayuda (decidirSop) con «${monto}» → «${r.mensaje}»`);
+  }
+  // Un cero escrito en Colas › Ayuda es «sin monto»: resolver sin devolver, como siempre (aquí el caso no existe: llega a la base y lo dice).
+  for (const monto of ['0', '0.00']) {
+    const r = await ACO.decidirSop('999999999999', 'Te devolvemos lo de tu pedido.', monto, null, null);
+    ok(r.ok === false && r.mensaje === 'Este caso ya se decidió.', `Colas › Ayuda con «${monto}» resuelve sin devolver (no MONTO_MAL): «${r.mensaje}»`);
+  }
+  {
+    const DC = cargar('apps/web/lib/dinero-comun.ts');
+    const casos = [['5.', 500], ['$5.', 500], ['5.5', 550], ['1,250.75', 125075], ['.5', 50], ['5.5.5', null], ['.', null], ['5,5', null], ['-5.', null]];
+    const mal = casos.filter(([t, v]) => DC.centavosDeTexto(t) !== v);
+    ok(!mal.length, `centavosDeTexto: «5.» es 5.00 como antes; «5.5.5», «.», «5,5» no (${mal.map(([t]) => t).join(', ') || 'todos bien'})`);
   }
   {
     const r = await ACO.decidirSop('999999999999', 'Te devolvemos lo de tu pedido.', '', null, null);
@@ -133,7 +146,7 @@ const LARGO = ('<b>Devolución</b> <script>alert(1)</script> por el pedido que l
     const r = await APE.pedidoDevolver(BIZ, NUM, cents, mot, crypto.randomUUID());
     ok(r.ok === false && r.mensaje?.es === msg && !!r.mensaje?.en, `panel › Devolver (pedidoDevolver) con ${nom} → «${r.mensaje?.es}» / «${r.mensaje?.en}»`);
   }
-  for (const [nom, nota, msg] of [['vacía', '   ', 'Escribe el motivo (4 letras o más).'], ['de 800', LARGO, 'El motivo va hasta 300 letras.']]) {
+  for (const [nom, nota, msg] of [['vacía', '   ', 'Escribe la nota (mínimo 4 letras).'], ['de 800', LARGO, 'La nota va hasta 300 letras.']]) {
     const r = await ATX.devolverOtraVezTx('1', nota), r2 = await ATX.devueltaPorFueraTx('1', nota);
     ok(r.ok === false && r.mensaje === msg && r2.ok === false && r2.mensaje === msg, `«Devolver otra vez» y «Devuelta por fuera» con la nota ${nom} → «${r.mensaje}»`);
   }

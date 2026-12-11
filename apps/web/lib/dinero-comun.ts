@@ -20,7 +20,9 @@ export const pctBp = (bp: number) => `${(bp / 100).toFixed(2).replace(/\.?0+$/, 
      «1e3» → null (la acción dice MONTO_MAL y no toca nada). Lo que queda por devolver lo sigue decidiendo el servidor con el cobro bloqueado.
    · centavosEnteros: lo mismo para un número de centavos que llega ya entero (el panel).
    · motivoDinero: sin caracteres de control ni invisibles de dirección, espacios juntos, obligatorio (min letras) y con tope (max): lo que pasa se rechaza,
-     nunca se recorta en silencio (MOTIVO_DEVOLUCION_MAX: lo que guarda la devolución y ve el cliente).
+     nunca se recorta en silencio (MOTIVO_DEVOLUCION_MAX: lo que guarda la devolución y ve el cliente). `etiqueta`: lo que la pantalla le pide a la persona
+     («motivo» o «nota»), para que el «no» use su palabra (las de nota son las de siempre: «Escribe la nota (mínimo 4 letras).»).
+   «5.» se lee 5.00 (como antes); «.» solo, «5.5.5» o «5,5» no.
    Guardián dineroEntradaEstricta. Sin «server-only» (este archivo lo usan las pantallas): son funciones puras. */
 export type TextoBi = { es: string; en: string };
 export const MONTO_MAX_CENTAVOS = 100_000_000;
@@ -30,17 +32,21 @@ export const MONTO_MAL: TextoBi = { es: "Escribe el monto en dólares: mayor que
 export const centavosDeTexto = (t: unknown): number | null => {
   if (typeof t !== "string" && typeof t !== "number") return null;
   const x = String(t).trim().replace(/^\$\s*/, "");
-  const m = /^(\d{1,3}(?:,\d{3})+|\d{1,9}|)(?:\.(\d{1,2}))?$/.exec(x);
-  if (!m || (!m[1] && m[2] === undefined)) return null;
+  const m = /^(\d{1,3}(?:,\d{3})+|\d{1,9}|)(?:\.(\d{0,2}))?$/.exec(x);
+  if (!m || (!m[1] && !m[2])) return null;
   const c = Number((m[1] || "0").replace(/,/g, "")) * 100 + Number((m[2] ?? "").padEnd(2, "0") || "0");
   return Number.isSafeInteger(c) && c > 0 && c <= MONTO_MAX_CENTAVOS ? c : null;
 };
 export const centavosEnteros = (n: unknown): number | null => (typeof n === "number" && Number.isSafeInteger(n) && n > 0 && n <= MONTO_MAX_CENTAVOS ? n : null);
 const CONTROL = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
 export const sinControl = (t: unknown): string => String(t ?? "").replace(CONTROL, " ").replace(/\s+/g, " ").trim();
-export const motivoDinero = (t: unknown, o: { min?: number; max?: number } = {}): { ok: true; m: string } | { ok: false; msg: TextoBi } => {
-  const min = o.min ?? 1, max = o.max ?? 500, m = typeof t === "string" ? sinControl(t) : "";
-  if (m.length < min) return { ok: false, msg: min > 1 ? { es: `Escribe el motivo (${min} letras o más).`, en: `Write the reason (${min} characters or more).` } : { es: "Escribe el motivo.", en: "Write the reason." } };
-  if (m.length > max) return { ok: false, msg: { es: `El motivo va hasta ${max} letras.`, en: `The reason can be up to ${max} characters.` } };
+export const motivoDinero = (t: unknown, o: { min?: number; max?: number; etiqueta?: "motivo" | "nota" } = {}): { ok: true; m: string } | { ok: false; msg: TextoBi } => {
+  const min = o.min ?? 1, max = o.max ?? 500, m = typeof t === "string" ? sinControl(t) : "", nota = o.etiqueta === "nota";
+  if (m.length < min) return { ok: false, msg: nota
+    ? (min > 1 ? { es: `Escribe la nota (mínimo ${min} letras).`, en: `Write the note (at least ${min} letters).` } : { es: "Escribe la nota.", en: "Write the note." })
+    : (min > 1 ? { es: `Escribe el motivo (${min} letras o más).`, en: `Write the reason (${min} characters or more).` } : { es: "Escribe el motivo.", en: "Write the reason." }) };
+  if (m.length > max) return { ok: false, msg: nota ? { es: `La nota va hasta ${max} letras.`, en: `The note can be up to ${max} characters.` } : { es: `El motivo va hasta ${max} letras.`, en: `The reason can be up to ${max} characters.` } };
   return { ok: true, m };
 };
+/* «0», «0.00» o «$0.»: un cero escrito (no un monto mal escrito). Lo usa quien acepta «sin monto» (Colas › Ayuda: resolver sin devolver). */
+export const esCeroTexto = (t: unknown): boolean => (typeof t === "string" || typeof t === "number") && /^\$?\s*0+(?:\.0{0,2})?$/.test(String(t).trim());

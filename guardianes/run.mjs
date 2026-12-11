@@ -28858,6 +28858,7 @@ const guardianes = {
       ["apps/web/lib/dinero-alertas.ts", "devolverOtraVez", "nota", null],
       ["apps/web/lib/dinero-alertas.ts", "devueltaPorFuera", "nota", null],
       ["apps/web/lib/revision-pasarela.ts", "revertirVarios", "nota", null],
+      ["apps/web/lib/revision-pasarela.ts", "decidirRevision", "nota", null],
       ["apps/web/app/admin/acciones-eventos.ts", "evtCancelarAdmin", "motivo", null],
     ];
     const lista = new Set(ACC.map(([, n]) => n));
