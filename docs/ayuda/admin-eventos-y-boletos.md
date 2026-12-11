@@ -86,6 +86,7 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
 | Anulas un boleto | Queda **ANULADO** con el motivo; el dinero no se devuelve solo (devolver: el comprador cancela, el organizador devuelve o una ayuda B-; o cancelar el evento). |
 | Alguien intenta publicar sin revisión | La base no deja un evento en vivo sin aprobación (ni sin persona que apruebe, salvo organizador verificado). |
 | La transferencia del lunes (o su reversión) lleva 23 h sin respuesta de Stripe | Ya no se le pide otra vez con la misma llave (podría salir dos veces): la liquidación se queda «pagando» y llega la alerta del dinero, una vez, para mirarla en Stripe. |
+| Una fecha termina de madrugada (antes de las 6 a. m., hora de la ciudad) | Cuenta como la noche anterior para el día de pago (la base: evt_noche_de, 0396): la del domingo que termina el lunes a las 2 a. m. se transfiere ese lunes, no el siguiente. Desde las 6:00 a. m. es del día nuevo. |
 | Stripe da por fallida la devolución de unos boletos | Los boletos siguen devueltos (no entran), la cancelación del evento deja de contarla como devuelta y la alerta dice qué boletos y de quién: decides con la persona. |
 
 **Los plazos de esta página** (el día de pago: se transfiere el lunes después de cada fecha y sale al banco con el pago del martes) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
@@ -240,6 +241,7 @@ adds payouts by status and cancellations.
 | You void a ticket | It is left as **VOIDED** with the reason; the money is not refunded on its own (to refund: the buyer cancels, the organizer refunds or a B- help request; or cancel the event). |
 | Someone tries to publish without review | The database does not allow a live event without approval (or without a person who approves, except a verified organizer). |
 | Monday's transfer (or its reversal) has had no answer from Stripe for 23 h | It is not requested again with the same key (it could go out twice): the settlement stays «paying» and the money alert arrives once, to check it in Stripe. |
+| A date ends in the early morning (before 6 a.m., the city's time) | It counts as the night before for the payout day (the database: evt_noche_de, 0396): a Sunday date that ends Monday at 2 a.m. is transferred that Monday, not the next one. From 6:00 a.m. on it is the new day. |
 | Stripe marks a ticket refund as failed | The tickets stay refunded (no entry), the event cancellation stops counting it as refunded and the alert names the tickets and who they belong to: you decide with the person. |
 
 **The deadlines on this page** (payout day: transferred on the Monday after each date, to the bank with Tuesday's payout) are today's: To'Latino sets them in its Configuration and the screen always says the

@@ -497,7 +497,7 @@ export async function liquidacionesPanel(negocio: string, eventoId: string | nul
     kg: number; kf: number; kr: number; kd: number; kb: number }>(
     `select s.id::text, d.id::text as fid, e.title as t, e.id::text as eid, d.local_date::text as dia,
             (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
-            s.status as st, s.hold_kind as hk, s.hold_note as hn, coalesce(s.pay_on, evt_pago_dia((d.ends_at at time zone ci.timezone)::date))::text as pay_on,
+            s.status as st, s.hold_kind as hk, s.hold_note as hn, coalesce(s.pay_on, evt_pago_dia(evt_noche_de(d.ends_at, ci.timezone)))::text as pay_on,
             s.gross_cents as gross, s.fee_cents as fee, s.refunded_cents as refunded, s.disputed_cents as disputed, s.base_cents as base, s.carry_cents as carry, s.net_cents as net,
             ${ISO("s.paid_at")} as paid, d.status = 'cancelled' or e.status = 'cancelled' as cx,
             k.gross as kg, k.fee as kf, k.refunded as kr, k.disputed as kd, k.base as kb

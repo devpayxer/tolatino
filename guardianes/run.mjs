@@ -32256,6 +32256,33 @@ const guardianes = {
     }
   },
 
+  /* 11 dic (OP1 · A, pruebas exploratorias) · evtPagoPorNoche: el día de pago de una fecha de evento (pay_on, el lunes de evt_pago_dia) cuenta por su
+     NOCHE en la zona de la ciudad: lo que termina antes de las 6 a. m. es de la noche anterior (evt_noche_de, 0396; el mismo corte que NOCHE_SQL de
+     lib/noche.ts). Antes, una fiesta del domingo que termina el lunes a las 2 a. m. se pagaba una semana tarde. La última migración que pone pay_on en
+     event_settlements_antes usa evt_noche_de; evt_noche_de corta a las 6 horas; y ningún archivo de apps/web calcula un día de pago desde el día del fin a
+     secas (evt_pago_dia siempre sobre evt_noche_de). Al revés: alrevesEvtPagoNoche. */
+  evtPagoPorNoche() {
+    const G = "evtPagoPorNoche", MIG = "packages/db/migrations";
+    const ms = readdirSync(MIG).filter((x) => x.endsWith(".sql")).sort();
+    const sinC = (f) => readFileSync(join(MIG, f), "utf8").replace(/^\s*--.*$/gm, "");
+    const def = ms.filter((f) => /create or replace function evt_noche_de\(/.test(sinC(f))).at(-1);
+    if (!def) return falla(G, MIG, 0, "falta evt_noche_de(fin, zona): la noche de un instante en la zona de la ciudad (0396)");
+    if (!/create or replace function evt_noche_de\(fin timestamptz, tz text\) returns date language sql immutable as \$\$\s*select \(\(fin at time zone tz\) - interval '6 hours'\)::date\s*\$\$/.test(sinC(def)))
+      falla(G, join(MIG, def), 0, "evt_noche_de no corta a las 6 a. m. en la zona de la ciudad ((fin at time zone tz) - interval '6 hours')::date");
+    const ult = ms.filter((f) => /new\.pay_on := evt_pago_dia\(/.test(sinC(f))).at(-1);
+    if (ult) {
+      const t = sinC(ult);
+      // La última que toca la línea de pay_on deja la de la noche (0396 la reemplaza y comprueba que quedó; una posterior la escribe directo).
+      if (!/new\.pay_on := evt_pago_dia\(evt_noche_de\(d\.ends_at, tz\)\);/.test(t)) falla(G, join(MIG, ult), 0, "event_settlements_antes pone pay_on sin evt_noche_de: una fecha que termina de madrugada se paga una semana tarde");
+      if (/execute replace\(f, 'new\.pay_on := evt_pago_dia\(evt_noche_de/.test(t) || (/replace\(f,/.test(t) && !/'new\.pay_on := evt_pago_dia\(\(d\.ends_at at time zone tz\)::date\);', 'new\.pay_on := evt_pago_dia\(evt_noche_de\(d\.ends_at, tz\)\);'/.test(t)))
+        falla(G, join(MIG, ult), 0, "la migración que reemplaza la línea de pay_on tiene que dejar la de la noche (de la vieja a evt_noche_de), nunca al revés");
+    }
+    for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) {
+      const t = readFileSync(f, "utf8");
+      for (const m of t.matchAll(/evt_pago_dia\((?!evt_noche_de\()/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "un día de pago de eventos sale del día del fin a secas: usa evt_pago_dia(evt_noche_de(d.ends_at, ci.timezone)), la regla de la base");
+    }
+  },
+
   /* 6 dic (9w-12o1; LAUNCH «Una ida que espera la verificación puede salir pasada su ventana», 9w-12n1) · idaCorridaSeAvisa: la ida programada que esperó
      a que el banco verificara el pago de su vuelta no sale pasada su ventana: despacho_programados anota desde cuándo espera (delivery_leg_waits) y, al
      salir, corre la ventana lo que esperó (hasta despacho_espera_corre_max_min, en minutos enteros y sin pasar los 6 días), con su marca (shipments_antes

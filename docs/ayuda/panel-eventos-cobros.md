@@ -1,7 +1,7 @@
 # Panel › Cobros de eventos: se transfiere el lunes, sale a tu banco con el pago del martes · Event payouts: transferred Monday, to your bank with Tuesday's payout
 
 _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta › PAGOS DE EVENTOS · POR FECHA** y **Panel › Eventos › la ficha › DINERO DEL EVENTO**. Solo
-el dueño o quien maneja Cobros. Versión: 2 dic 2026. Audiencia: negocio. Tema: panel._
+el dueño o quien maneja Cobros. Versión: 11 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - Los boletos se cobran **en To'Latino** (no en tu cuenta) y se te **transfieren el lunes después de cada fecha** (Configuración: día de pago) y salen a tu banco **con el pago del día siguiente, el martes** (los pagos al banco de To'Latino; si Stripe todavía no lo tuviera disponible, con el siguiente pago).
@@ -20,6 +20,7 @@ el dueño o quien maneja Cobros. Versión: 2 dic 2026. Audiencia: negocio. Tema:
 | Tu cuenta de cobro no recibe pagos (le falta un dato o To'Latino la pausó) | **RETENIDA**; sale sola cuando la cuenta esté bien. |
 | To'Latino la retuvo para revisarla | **RETENIDA** con el motivo; la suelta Finanzas. |
 | Devolvemos algo de una fecha ya pagada (o pierdes una disputa) | Se descuenta de tu siguiente pago. Si en 14 días no tienes otro, se revierte de la transferencia. Nunca se descuenta dos veces. |
+| La fecha termina de madrugada (antes de las 6 a. m., hora de tu ciudad) | Cuenta como **la noche anterior**. Una fiesta del sábado que termina el domingo a las 2 a. m. es del sábado y se transfiere el lunes; una del domingo que termina el lunes a las 2 a. m. es del domingo y se transfiere **ese mismo lunes** (después de que termina), no una semana después. Desde las 6:00 a. m. ya es del día nuevo. |
 | Cancelaste una fecha | Se liquida en $0: todo volvió a los compradores. |
 | Hay devoluciones en camino | El pago de esa fecha espera a que terminen. |
 | La devolución de un comprador no se completó (su banco no la recibió) | Esa fecha queda **RETENIDA** con el motivo «La devolución de un comprador no se completó y la estamos resolviendo». To'Latino se la hace llegar al comprador y entonces tu pago sale solo, sin ese monto (es dinero del comprador). No tienes que hacer nada. |
@@ -29,6 +30,7 @@ el dueño o quien maneja Cobros. Versión: 2 dic 2026. Audiencia: negocio. Tema:
 ## Preguntas frecuentes
 - **¿Cuándo lo veo en mi banco?** La transferencia sale el lunes a tu cuenta de Stripe y de ahí a tu banco con el calendario de pagos, al día siguiente (cada martes). Sale el lunes justo para que el pago al banco del martes la incluya y no espere una semana. Lo transferido llega disponible a tu cuenta; si algún día Stripe todavía no lo tuviera disponible (o tus pagos al banco están en pausa), sale con el siguiente pago. Desde que el pago sale, tu banco suele tardar 1 o 2 días hábiles en mostrarlo.
 - **¿Me pueden pagar dos veces una fecha?** No: cada fecha tiene una sola transferencia.
+- **Mi evento termina a las 2 de la mañana, ¿de qué día es?** De la noche anterior: lo que termina antes de las 6 a. m. (hora de tu ciudad) cuenta para la noche en que empezó. El pago nunca sale antes de que la fecha termine.
 - **¿Y los extras y las mesas?** Entran igual (el depósito de mesa se transfiere el lunes; lo descuentas de la cuenta esa noche).
 
 ## English
@@ -50,6 +52,7 @@ el dueño o quien maneja Cobros. Versión: 2 dic 2026. Audiencia: negocio. Tema:
 | Your payout account does not receive payouts (a detail is missing or To'Latino paused it) | **HELD**; it is released on its own when the account is fine. |
 | To'Latino held it to review it | **HELD** with the reason; Finance releases it. |
 | We refund something from a date already paid (or you lose a dispute) | It is deducted from your next payout. If you have no other in 14 days, it is reversed from the transfer. It is never deducted twice. |
+| The date ends in the early morning (before 6 a.m., your city's time) | It counts as **the night before**. A Saturday party that ends Sunday at 2 a.m. belongs to Saturday and is transferred on Monday; a Sunday party that ends Monday at 2 a.m. belongs to Sunday and is transferred **that same Monday** (after it ends), not a week later. From 6:00 a.m. on it is the new day. |
 | You canceled a date | It settles at $0: everything went back to the buyers. |
 | There are refunds on their way | That date's payout waits until they finish. |
 | A buyer's refund didn't go through (their bank didn't receive it) | That date is left **HELD** with the reason «A buyer's refund didn't go through and we're sorting it out». To'Latino gets it to the buyer and then your payout goes out on its own, without that amount (it is the buyer's money). You don't need to do anything. |
@@ -60,4 +63,5 @@ one that applies at that moment.
 ### FAQ
 - **When do I see it in my bank?** The transfer goes out on Monday to your Stripe account and from there to your bank on the payout calendar, the next day (every Tuesday). It goes out on Monday precisely so Tuesday's bank payout includes it and it does not wait a week. What is transferred arrives available in your account; if some day Stripe did not have it available yet (or your bank payouts are paused), it goes with the next payout. Once the payout is sent, your bank usually takes 1 or 2 business days to show it.
 - **Can they pay me twice for one date?** No: each date has a single transfer.
+- **My event ends at 2 in the morning: which day is it?** The night before: whatever ends before 6 a.m. (your city's time) counts for the night it started. The payout never goes out before the date ends.
 - **What about extras and tables?** They enter the same way (the table deposit is transferred on Monday; you deduct it from the account that night).
