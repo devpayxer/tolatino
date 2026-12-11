@@ -13,7 +13,7 @@
 --     destino); lo que se le devuelve es una transferencia nueva (return); lo que no cabe en la transferencia queda como deuda del negocio (carry) y se
 --     salda con un asiento propio (carry_settled). La BASE exige: una entrega ACEPTADA (nunca un recobro sin entrega); un solo reverso por pedido (índice
 --     único: el doble reverso no existe); lo recobrado de una entrega (reverse + carry) nunca pasa de lo que DoorDash cobró por ella, neto de sus créditos
---     (libro); lo devuelto nunca pasa de lo revertido; lo saldado (pagado o perdonado, con su motivo) nunca pasa de la deuda.
+--     (libro); lo devuelto nunca pasa de lo revertido ni, sumado, de lo que el negocio cubrió (N); lo saldado (pagado o perdonado, con su motivo) nunca pasa de la deuda.
 -- (3) drive_recovery_results: lo que contestó Stripe a cada reverso o devolución, SOLO INSERCIÓN (done con su id, o failed con su código); un solo «done».
 -- (4) refunds.keep_transfer: una devolución al cliente que paga To'Latino sin tocar la transferencia del negocio (Stripe: refund sin reverse_transfer).
 --     La usa SOLO el cierre de Drive cuando el recobro ya se hizo (§4.8: culpa de DoorDash o pedido perdido): el negocio no paga lo que no causó y el
@@ -178,7 +178,7 @@ create index if not exists drive_recoveries_negocio on drive_recoveries (busines
 create index if not exists drive_recoveries_pedido on drive_recoveries (operation_id);
 
 create or replace function drive_recoveries_antes() returns trigger language plpgsql as $$
-declare d drive_deliveries; tomado integer; devuelto integer; deuda integer;
+declare d drive_deliveries; s operation_drive_splits; tomado integer; devuelto integer; deuda integer;
 begin
   if exists (select 1 from drive_recoveries x where x.idem_key = new.idem_key) then return null; end if;
   select * into d from drive_deliveries where id = new.delivery_id for update;
@@ -202,6 +202,12 @@ begin
     end if;
   elsif new.kind = 'return' then
     if new.amount_cents > tomado - devuelto then raise exception 'drive: no se devuelve más de lo recobrado' using errcode = '23514', hint = 'drive_recobro'; end if;
+    -- Al negocio vuelve, como mucho, lo que cubrió de su bolsillo (N = costo − lo que pagó el cliente por la entrega), sumando todas las devoluciones:
+    -- dos créditos de DoorDash con referencia distinta no devuelven N dos veces.
+    select * into s from operation_drive_splits where operation_id = d.operation_id;
+    if new.amount_cents > greatest(0, d.fee_cents + d.tax_cents - s.customer_cents) - devuelto then
+      raise exception 'drive: al negocio no se le devuelve más de lo que cubrió' using errcode = '23514', hint = 'drive_recobro';
+    end if;
   else
     if new.amount_cents > deuda then raise exception 'drive: no se salda más de lo que se debe' using errcode = '23514', hint = 'drive_recobro'; end if;
   end if;

@@ -31312,6 +31312,10 @@ const guardianes = {
     if (!/if d\.id is null or d\.accepted_at is null then raise exception/.test(ra)) falla(G, MIG, 0, "drive_recoveries_antes: sin entrega aceptada no hay recobro");
     if (!/\+ new\.amount_cents > drive_cobrado_entrega\(d\.id\) then raise exception/.test(ra)) falla(G, MIG, 0, "drive_recoveries_antes: nunca más de lo que DoorDash cobró por la entrega");
     if (!/if new\.amount_cents > tomado - devuelto then raise exception/.test(ra)) falla(G, MIG, 0, "drive_recoveries_antes: no se devuelve más de lo recobrado");
+    if (!/if new\.amount_cents > greatest\(0, d\.fee_cents \+ d\.tax_cents - s\.customer_cents\) - devuelto then raise exception/.test(ra)) falla(G, MIG, 0, "drive_recoveries_antes: al negocio vuelve, sumando todas las devoluciones, como mucho lo que cubrió (N − lo ya devuelto)");
+    const kc = existsSync("apps/web/lib/drive-dinero-calculo.ts") ? sp(sinComent("apps/web/lib/drive-dinero-calculo.ts")) : "";
+    if (!/export const devolverAlNegocio = \(credito: number, costo: number, cliente: number, tomado: number, devuelto: number\) => Math\.max\(0, Math\.min\(credito, cubreNegocio\(costo, cliente\) - devuelto, tomado - devuelto\)\);/.test(kc)) falla(G, "apps/web/lib/drive-dinero-calculo.ts", 0, "devolverAlNegocio: N menos lo ya devuelto (dos créditos no devuelven N dos veces)");
+    if (!/alNegocio = devolverAlNegocio\(n, k\.costo, k\.cliente, k\.tomado, k\.devuelto\);/.test(d)) falla(G, D, 0, "creditoDoorDash devuelve con lo ya devuelto (devolverAlNegocio con tomado y devuelto)");
     if (!/if new\.keep_transfer and not exists \(select 1 from payments p join drive_recoveries r on r\.operation_id = p\.operation_id and r\.kind = 'reverse' where p\.id = new\.payment_id\) then raise exception/.test(sp(ultimaFn("refunds_conserva_drive")))) falla(G, MIG, 0, "refunds_conserva_drive: keep_transfer solo después del reverso de Drive");
   },
 

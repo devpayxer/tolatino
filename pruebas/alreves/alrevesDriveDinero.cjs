@@ -25,6 +25,10 @@ const casos = [
   [U, 'el recobro por application_fee', D, 'const meta = { tl_drive: r.idem, operation_id: opId };', 'const meta = { tl_drive: r.idem, operation_id: opId, application_fee: String(r.n) };', true],
   [U, 'otro archivo recobra al negocio', C, 'export async function cobrarOperacion(opId: string)', 'export const recobrarDrive = (pi: string, n: number) => pasarela.revertirCobro(pi, n, "x");\nexport async function cobrarOperacion(opId: string)', true],
   [U, 'keep_transfer sin reverso previo', M3, "  if new.keep_transfer and not exists (select 1 from payments p join drive_recoveries r on r.operation_id = p.operation_id and r.kind = 'reverse' where p.id = new.payment_id) then", '  if false then', true],
+  // Dos créditos de DoorDash no devuelven N dos veces (B1).
+  [U, 'dos créditos devuelven N cada uno (la cuenta no resta lo ya devuelto)', K, 'cubreNegocio(costo, cliente) - devuelto, tomado - devuelto', 'cubreNegocio(costo, cliente), tomado - devuelto', true],
+  [U, 'dos créditos devuelven N cada uno (la base no suma lo ya devuelto)', M3, '  if new.amount_cents > greatest(0, d.fee_cents + d.tax_cents - s.customer_cents) - devuelto then', '  if new.amount_cents > greatest(0, d.fee_cents + d.tax_cents - s.customer_cents) then', true],
+  [U, 'el crédito se calcula con lo vivo en vez de lo ya devuelto', D, 'devolverAlNegocio(n, k.costo, k.cliente, k.tomado, k.devuelto)', 'devolverAlNegocio(n, k.costo, k.cliente, k.tomado - k.devuelto, 0)', true],
   // Propina con comisión.
   [T, 'la propina paga comisión (subtotal + propina)', P, 'total, subtotal: sub - desc, pm, userId', 'total, subtotal: sub - desc + propina, pm, userId', true],
   [T, 'el recobro sin la propina entera', K, 'export const recobroDe = (costo: number, propina: number) => costo + propina;', 'export const recobroDe = (costo: number, propina: number) => costo + Math.floor(propina * 0.9);', true],

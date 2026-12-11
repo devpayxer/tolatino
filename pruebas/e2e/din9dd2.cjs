@@ -292,6 +292,19 @@ async function main() {
       ok((await DR.cerrarDrive({ entrega: d, cierre: 'perdido', actorId: null, motivo: 'El Dasher lo perdió' })).ok, 'cierre hecho');
       ok((await q1(`select bool_and(r.keep_transfer) as k from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint`, [P0.op])).k === true, 'la devolución la paga To\'Latino (keep_transfer)');
     }, ({ T, fee, tr }) => ({ negocio: tr - 1275, doordash: 1275, tolatino: fee - T, cliente: T, libro: `fee:-${C} tip:-300 absorbed:${T}`, recobro: 'reverse:1275:done' }));
+    // 10 · Varios créditos de DoorDash con referencia distinta (B1): sumados, al negocio vuelve como mucho lo que cubrió ($6.75), nunca $6.75 por crédito.
+    await caso(10, 'tres créditos con referencia distinta', async (P0) => {
+      const d = await entrega(P0.op); await aceptar(d, C); await mover(d, 'confirmed', 'picked_up', 'delivered');
+      ok((await DR.cerrarDrive({ entrega: d, cierre: 'entregado', actorId: null, motivo: 'Entregado' })).ok, 'cierre hecho');
+      ok((await DR.devolverCulpaDoorDash({ entrega: d, centavos: 1500, actorId: adm, motivo: 'Faltó un plato', idem: `c10-${RUN}` })).ok, 'Ayuda devuelve $15');
+      const k1 = await DR.creditoDoorDash({ entrega: d, centavos: 400, ref: `DDA-${RUN}`, actorId: adm });
+      const k2 = await DR.creditoDoorDash({ entrega: d, centavos: 400, ref: `DDB-${RUN}`, actorId: adm });
+      const k3 = await DR.creditoDoorDash({ entrega: d, centavos: 1275, ref: `DDC-${RUN}`, actorId: adm });
+      ok(k1.ok && k2.ok && k3.ok && k1.alNegocio === 400 && k2.alNegocio === 275 && k3.alNegocio === 0,
+        `créditos de $4, $4 y $12.75: al negocio vuelven $4, $2.75 y $0 (${k1.alNegocio}, ${k2.alNegocio}, ${k3.alNegocio}): en total lo que cubrió, $6.75`);
+      const h = await pista(() => q(`insert into drive_recoveries (delivery_id, city_id, business_id, operation_id, kind, amount_cents, idem_key, reason) select id, city_id, business_id, operation_id, 'return', 1, 'dd2-ret-${RUN}', 'de más' from drive_deliveries where id = $1::bigint`, [d]));
+      ok(h === 'drive_recobro', `la base no devuelve al negocio ni un centavo más de lo que cubrió (${h})`);
+    }, ({ fee, tr }) => ({ negocio: tr - 1275 + 675, doordash: 1275 - 2075, tolatino: fee - 1500 + 2075 - 675, cliente: 1500, libro: `fee:-${C} tip:-300 absorbed:1500 credit:400 credit:400 credit:1275`, recobro: 'reverse:1275:done return:400:done return:275:done' }));
 
     console.log('\n  La tabla (centavos; T = lo que pagó el cliente, fee = comisión + cargo de servicio):');
     for (const t of tabla) console.log(`  ${t.n} · ${t.nombre.padEnd(40)} T ${t.T} fee ${t.fee} · cliente ${t.cliente} · negocio ${t.negocio} · DoorDash ${t.doordash} · To'Latino ${t.tolatino}${t.deuda ? ` (deuda ${t.deuda})` : ''}`);

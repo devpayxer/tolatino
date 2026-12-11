@@ -100,9 +100,11 @@ export const CIERRE_BASE: Record<Cierre, string> = {
 export const CIERRE_DE: Record<string, Cierre> = Object.fromEntries(Object.entries(CIERRE_BASE).map(([a, b]) => [b, a as Cierre]));
 
 /* Lo que se le devuelve al negocio cuando DoorDash acredita una entrega que el negocio ya pagó y cuyo cliente recibió su dinero de To'Latino (culpa del
-   Dasher, §4.8): lo que el negocio puso de su bolsillo (lo que cubrió, N = C − E), nunca más que el crédito ni que lo que le queda recobrado. Lo del cliente
-   (E y P) queda con To'Latino, que ya le devolvió. */
-export const devolverAlNegocio = (credito: number, costo: number, cliente: number, recobradoVivo: number) => Math.max(0, Math.min(credito, cubreNegocio(costo, cliente), recobradoVivo));
+   Dasher, §4.8): lo que el negocio puso de su bolsillo (lo que cubrió, N = C − E) MENOS lo que ya se le devolvió (varios créditos de la misma entrega
+   suman hasta N, nunca N cada uno), nunca más que el crédito ni que lo que le queda recobrado (tomado − devuelto). Lo del cliente (E y P) queda con
+   To'Latino, que ya le devolvió. La base lo repite (drive_recoveries_antes, kind = 'return'). */
+export const devolverAlNegocio = (credito: number, costo: number, cliente: number, tomado: number, devuelto: number) =>
+  Math.max(0, Math.min(credito, cubreNegocio(costo, cliente) - devuelto, tomado - devuelto));
 
 /* La regla que rige con los límites de su ciudad (lib/drive-dinero.ts › reglaDriveDe la lee de la base). */
 export type ReglaVigente = ReglaDrive & { pedidoMin: number; pedidoMax: number; millasMax: number; esperaMin: number };
