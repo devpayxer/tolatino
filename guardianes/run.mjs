@@ -31404,7 +31404,9 @@ const guardianes = {
     // servicios, nunca. Y el interruptor de las cocinas de casa existe, por ciudad.
     if (!/if new\.drive_mode <> 'off' and not drive_puede_negocio\(b\.id\) then raise exception/.test(sp(ultimaFn("business_drive_rules_antes")))
       || !/where b\.id = p_business and c\.allowed_modules \? 'pedidos' and 'pedidos' = any \(b\.modules_on\)/.test(sp(ultimaFn("drive_puede_negocio")))) falla(G, MIG, 0, "BP: solo los negocios que venden productos con pedido en la app (su categoría admite pedidos y los tienen encendidos) encienden DoorDash; los de servicios no");
-    if (!/\('reparto\.drive_cocinas_casa', false, true,/.test(todo)) falla(G, MIG, 0, "BP: el interruptor reparto.drive_cocinas_casa existe y se acota por ciudad");
+    if (!/\('reparto\.drive_sin_cocinas_casa', false, true,/.test(todo)) falla(G, MIG, 0, "BP: el interruptor reparto.drive_sin_cocinas_casa existe, nace apagado y se acota por ciudad");
+    if (!/and not \(drive_cocina_casa\(b\.id\) and flag_en_ciudad\('reparto\.drive_sin_cocinas_casa', b\.city_id\)\)/.test(sp(ultimaFn("drive_puede_negocio")))) falla(G, MIG, 0, "BP: con reparto.drive_sin_cocinas_casa encendido en la ciudad, una cocina de casa no lleva DoorDash (apagado, sí)");
+    if (!/if new\.drive_mode <> 'off' and drive_cocina_casa\(b\.id\) and flag_en_ciudad\('reparto\.drive_sin_cocinas_casa', b\.city_id\) then raise exception [^;]*hint = 'drive_cocina_casa'/.test(sp(ultimaFn("business_drive_rules_antes")))) falla(G, MIG, 0, "BP: la regla del negocio dice por qué una cocina de casa no lleva DoorDash (drive_cocina_casa), solo con la clave encendida en su ciudad");
     const cierre = cuerpoFn(d, "cerrarDrive");
     if (!cierre || /drive_regla_negocio|reglaDriveDe\(/.test(cierre) || !/join operation_drive_splits s on s\.operation_id = d\.operation_id/.test(cierre)) falla(G, D, 0, "el cierre usa lo congelado con el pedido (operation_drive_splits), nunca la regla de hoy");
   },

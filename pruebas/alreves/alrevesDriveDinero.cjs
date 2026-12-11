@@ -55,6 +55,9 @@ const casos = [
   // BP: los de solo servicios no encienden DoorDash.
   [S, 'BP: un negocio de servicios con «pedidos» encendido enciende DoorDash (la categoría no se mira)', M1, "where b.id = p_business and c.allowed_modules ? 'pedidos' and 'pedidos' = any (b.modules_on)", "where b.id = p_business and 'pedidos' = any (b.modules_on)", true],
   [S, 'BP: cualquier negocio enciende DoorDash', M1, "  if new.drive_mode <> 'off' and not drive_puede_negocio(b.id) then", "  if false then", true],
+  [S, 'BP: la clave de las cocinas de casa al revés (encendida las deja, apagada las saca)', M1, "and not (drive_cocina_casa(b.id) and flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id))", "and not (drive_cocina_casa(b.id) and not flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id))", true],
+  [S, 'BP: la clave de las cocinas de casa no se mira', M1, "and not (drive_cocina_casa(b.id) and flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id))", "and true", true],
+  [S, 'BP: la regla del negocio saca a las cocinas de casa con la clave APAGADA', M1, "  if new.drive_mode <> 'off' and drive_cocina_casa(b.id) and flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id) then", "  if new.drive_mode <> 'off' and drive_cocina_casa(b.id) and not flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id) then", true],
   // Propina con comisión.
   [T, 'la propina paga comisión (subtotal + propina)', P, 'total, subtotal: sub - desc, pm, userId', 'total, subtotal: sub - desc + propina, pm, userId', true],
   [T, 'el recobro sin la propina entera', K, 'export const recobroDe = (costo: number, propina: number) => costo + propina;', 'export const recobroDe = (costo: number, propina: number) => costo + Math.floor(propina * 0.9);', true],

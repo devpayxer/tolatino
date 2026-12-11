@@ -14,9 +14,9 @@
 --     (categories.allowed_modules ? 'pedidos': hoy Comida, Mercados y Tiendas, con panaderías, florerías y tiendas de regalos dentro) y el negocio lo
 --     tiene encendido. Los de solo servicios (citas, cotizaciones) no tienen nada que entregar. Una familia a la que el Catálogo le dé pedidos entra sola.
 --     Congela qué límites rigieron (limits_rule_id).
--- (1b) feature_flags «reparto.drive_cocinas_casa»: si las cocinas de casa (comida que se hace en casa: categoría Comida con works_from_home, el dato del
---     alta; drive_cocina_casa) pueden usar Drive en la ciudad. Solo existe en la base: la regla del negocio lo respeta cuando 9dd-3/9dd-6 lo cableen.
---     Nace APAGADO como todo interruptor del reparto (guardián trianguloReparto: nada del reparto nace prendido, tampoco en producción).
+-- (1b) feature_flags «reparto.drive_sin_cocinas_casa»: ENCENDIDO en una ciudad = DoorDash NO lleva cocinas de casa ahí (comida que se hace en casa:
+--     categoría Comida con works_from_home, el dato del alta; drive_cocina_casa). Nace APAGADO como todo interruptor del reparto (guardián
+--     trianguloReparto): de fábrica las cocinas de casa usan Drive igual que los demás. drive_puede_negocio lo respeta al guardar la regla.
 -- (4) drive_cargo_cliente(...): LA cuenta de lo que paga el cliente por la entrega con la regla del negocio (centavos enteros). La misma, en
 --     apps/web/lib/drive-dinero-calculo.ts › cargoClienteDrive; el servidor congela con ella al pedir y la base la comprueba (0423, operation_drive_splits).
 --     · fixed: el cargo · free_over: 0 desde el monto, el cargo debajo · reduced_over: el rebajado desde el monto · full: el costo de la cotización de
@@ -33,7 +33,7 @@ insert into feature_flags (key, enabled, scopable, note) values
   ('reparto.drive', false, true, '9dd · DoorDash Drive de respaldo (BN): el pedido que el equipo del negocio no puede llevar lo lleva DoorDash. Apagado de fábrica; por ciudad.')
 on conflict (key) do nothing;
 insert into feature_flags (key, enabled, scopable, note) values
-  ('reparto.drive_cocinas_casa', false, true, '9dd (BP) · Las cocinas de casa (comida hecha en casa, works_from_home) pueden pedir DoorDash Drive en la ciudad. Por ciudad; lo cablean 9dd-3/9dd-6.')
+  ('reparto.drive_sin_cocinas_casa', false, true, '9dd (BP) · Encendido en una ciudad: DoorDash Drive NO lleva cocinas de casa (comida hecha en casa, works_from_home). Apagado (de fábrica): las llevan como a los demás.')
 on conflict (key) do nothing;
 
 -- ════════════════════ (2) Los límites de la ciudad ════════════════════
@@ -96,15 +96,16 @@ create table if not exists business_drive_rules (
 );
 create index if not exists business_drive_rules_vigente on business_drive_rules (business_id, id desc);
 
--- ¿Este negocio puede llevar DoorDash? Vende productos con pedido en la app: su categoría admite el módulo de pedidos y el negocio lo tiene encendido.
-create or replace function drive_puede_negocio(p_business text) returns boolean language sql stable as $$
-  select exists (select 1 from businesses b join categories c on c.id = b.category_id
-                  where b.id = p_business and c.allowed_modules ? 'pedidos' and 'pedidos' = any (b.modules_on))
-$$;
--- ¿Es una cocina de casa? Comida hecha en casa: la categoría Comida y el «trabaja desde casa» del alta (businesses.works_from_home). Para 9dd-3/9dd-6
--- (reparto.drive_cocinas_casa).
+-- ¿Es una cocina de casa? Comida hecha en casa: la categoría Comida y el «trabaja desde casa» del alta (businesses.works_from_home).
 create or replace function drive_cocina_casa(p_business text) returns boolean language sql stable as $$
   select coalesce((select b.category_id = 'NEG-FOOD' and b.works_from_home from businesses b where b.id = p_business), false)
+$$;
+-- ¿Este negocio puede llevar DoorDash? Vende productos con pedido en la app (su categoría admite el módulo de pedidos y el negocio lo tiene encendido) y,
+-- si es una cocina de casa, su ciudad no tiene encendido «reparto.drive_sin_cocinas_casa».
+create or replace function drive_puede_negocio(p_business text) returns boolean language sql stable as $$
+  select exists (select 1 from businesses b join categories c on c.id = b.category_id
+                  where b.id = p_business and c.allowed_modules ? 'pedidos' and 'pedidos' = any (b.modules_on)
+                    and not (drive_cocina_casa(b.id) and flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id)))
 $$;
 
 create or replace function business_drive_rules_antes() returns trigger language plpgsql as $$
@@ -114,6 +115,9 @@ begin
   select * into b from businesses where id = new.business_id;
   if b.id is null then raise exception 'drive: ese negocio no existe' using errcode = '23514', hint = 'drive_regla'; end if;
   new.city_id := b.city_id; new.created_at := now();
+  if new.drive_mode <> 'off' and drive_cocina_casa(b.id) and flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id) then
+    raise exception 'drive: en esta ciudad DoorDash no lleva cocinas de casa' using errcode = '23514', hint = 'drive_cocina_casa';
+  end if;
   if new.drive_mode <> 'off' and not drive_puede_negocio(b.id) then
     raise exception 'drive: solo los negocios que venden productos con pedido en la app llevan DoorDash' using errcode = '23514', hint = 'drive_categoria';
   end if;

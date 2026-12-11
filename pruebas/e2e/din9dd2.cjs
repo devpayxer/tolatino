@@ -152,11 +152,23 @@ async function main() {
     const BS = await negocio('s', 'NEG-BELL');
     await q(`update businesses set modules_on = '{svc,citas}' where id = $1`, [BS.id]);
     ok(!(await DR.guardarReglaDrive(BS.id, u, { modo: 'always', cliente: 'fixed', cargo: 300, desde: 0, rebajado: 0, tope: 800 }, null)).ok, 'BP: un negocio de solo servicios (Belleza) no enciende DoorDash');
-    const fc = await q1(`select enabled, scopable from feature_flags where key = 'reparto.drive_cocinas_casa'`);
-    ok(fc && fc.scopable === true && fc.enabled === false, 'BP: reparto.drive_cocinas_casa existe, por ciudad (nace apagado como todo interruptor del reparto)');
+    const fc = await q1(`select enabled, scopable, scope, cities from feature_flags where key = 'reparto.drive_sin_cocinas_casa'`);
+    ok(fc && fc.scopable === true && fc.enabled === false, 'BP: reparto.drive_sin_cocinas_casa existe, por ciudad y nace apagado');
     const BK = await negocio('k');
     await q(`update businesses set works_from_home = true where id = $1`, [BK.id]);
     ok((await q1(`select drive_cocina_casa($1) as a, drive_cocina_casa($2) as b`, [BK.id, BT.id])).a === true && (await q1(`select drive_cocina_casa($1) as b`, [BT.id])).b === false, 'BP: la cocina de casa sale del dato del alta (Comida que trabaja desde casa); una tienda no lo es');
+    const rk = (cargo) => DR.guardarReglaDrive(BK.id, u, { modo: 'fallback', cliente: 'fixed', cargo, desde: 0, rebajado: 0, tope: 800 }, null);
+    r = await rk(300);
+    ok(r.ok, 'BP: con reparto.drive_sin_cocinas_casa apagado (de fábrica), la cocina de casa enciende DoorDash como los demás' + (r.ok ? '' : ' · ' + r.msg.es));
+    try {
+      await q(`update feature_flags set enabled = true, scope = 'city', cities = $1 where key = 'reparto.drive_sin_cocinas_casa'`, [[CIU]]);
+      const r2 = await DR.guardarReglaDrive(BK.id, u, { modo: 'always', cliente: 'fixed', cargo: 300, desde: 0, rebajado: 0, tope: 800 }, r.ok ? r.id : null);
+      const r3 = await DR.guardarReglaDrive(BT.id, u, { modo: 'always', cliente: 'fixed', cargo: 300, desde: 0, rebajado: 0, tope: 800 }, (await q1(`select (drive_regla_negocio($1)).id::text as id`, [BT.id])).id);
+      ok(!r2.ok && /cocinas de casa/.test(r2.msg.es) && /home kitchens/.test(r2.msg.en) && r3.ok && (await q1(`select flag_en_ciudad('reparto.drive_sin_cocinas_casa', $1) as f`, [CIU])).f === true,
+        'BP: reparto.drive_sin_cocinas_casa encendido en la ciudad: la cocina de casa ya no enciende DoorDash; la tienda sí');
+    } finally {
+      await q(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'reparto.drive_sin_cocinas_casa'`, [fc?.enabled ?? false, fc?.scope ?? 'all', fc?.cities ?? []]);
+    }
     r = await DR.guardarReglaDrive(B0.id, u, { modo: 'always', cliente: 'fixed', cargo: 300, desde: 0, rebajado: 0, tope: 1600 }, null);
     ok(!r.ok && /\$15/.test(r.msg.es), 'el tope del negocio va de $0 a $15');
     const R1 = await regla(B0.id, u);
