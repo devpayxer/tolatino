@@ -7434,3 +7434,23 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - Nada que mirar en pantalla: es seguridad por dentro. La app ya no entra a la base como dueña: no puede borrar ni cambiar el historial (auditoría y tablas de solo inserción), ni cambiar la estructura de la base. Si un día alguien encuentra un fallo en la app, el daño posible es mucho menor.
 - La parte 2 (que cada persona solo vea sus propios documentos y antecedentes, aunque el código se equivoque) sube después.
 - Hecho por Opus; revisado tres veces por Sonnet (sin bloqueos; arreglados todos los menores, entre ellos que la clave de la app no quede guardada en las estadísticas de la base).
+
+## DoorDash Drive de respaldo y cargo de servicio (11 dic, lotes 2 a 4; DECISIONES BN, BO, BP)
+- **Qué mirar (teléfono y escritorio, como Super Admin Ana):** Super Admin › Sistema › Integraciones › Proveedores › «DoorDash Drive · entregas de respaldo»: las cuatro llaves y el botón «Probar»; en «¿De dónde es la llave?» elegir «Sandbox» (con llave real el aviso debe negarla). Sistema › Salud: la fila de DoorDash; Privacidad (ES/EN) nombra a DoorDash; el paso 9-1.6 del paquete.
+- **Qué mirar:** Super Admin › Planes › Márgenes: crear una regla de cargo de servicio para una ciudad (8 %). Debe verse cuánto gana To'Latino y cuánto se va a Stripe. Con regla en Márgenes, Comisiones deja de mandar en esa ciudad.
+- **Qué mirar (checkout, teléfono y escritorio):** pedir de Sabor Dominicano como Marisol y llegar a Pagar: el cargo de servicio sale como línea aparte y el total cuadra con lo cobrado.
+- **Qué mirar:** Super Admin › Reparto › «Etapa» (bloqueo de etapa 1 y 2) y Flags: los interruptores `reparto.*` vienen apagados en el sandbox; en etapa 1 las rutas del independiente y Mandao dicen «Pronto». Falta la pieza «Pronto» de función en el sistema de diseño (se usó Nota + dim).
+- **Qué mirar:** Mandao › «Tu gente» (hoja de persona con dirección; «Editar» y «Quitar»); nombre y teléfono no se editan hoy (0277): ¿se dejan así?
+- **Qué mirar:** Comunidad con la cookie de otra ciudad: la publicación se abre por enlace (con «Invitado · de {ciudad}»), pero comentar y votar piden estar en tu ciudad. Capturas `c5ciu-otra-ciudad-d/m.png`.
+- **Qué mirar:** Panel con un miembro que solo tiene Mensajes (aterriza en Mensajes; barra Mensajes y Más) y otro con Hoy + Mensajes. «Vistas de hoy» las ve quien tiene Hoy sin Tu página (dato operativo del día): confirmar. Un miembro con solo Hoy despacha viendo nombre, en línea y activos del repartidor, no su teléfono ni su efectivo.
+- **Qué mirar:** Panel › Entrega y Cobros con un código de entrega bloqueado (se dice a cada parte); Panel En camino ya no dice «Sin repartidores»; pedidos viejos dicen «Entregado ayer / hace N días»; Fiestas «45 min» en vez de «0.75 horas»; Super Admin › Inicio en inglés.
+- **Decisiones del coordinador que debes conocer (cámbialas si no te convencen):**
+  - DoorDash: el reverso (recobrar a quien corresponda) se hace **al cierre** de la entrega, no al aceptar.
+  - Si la culpa es de DoorDash o el pedido se pierde, se hace `keep_transfer` (lo cobrado al cliente se queda y no se reversa). Si la culpa es del Dasher, se devuelve C−E; el tope se recorta al máximo de la ciudad.
+  - Clave **invertida** `reparto.drive_sin_cocinas_casa` (BP): apagada = las cocinas de casa también usan DoorDash Drive; encenderla las deja fuera.
+  - El trigger de cargos se declara **ALWAYS** (decisión del coordinador).
+  - El CI ya no instala el repositorio de Microsoft (sin firma, daba 403 en apt); se quita antes de `apt-get update`.
+  - Equipo del negocio: el dueño invita con permisos por parte (como Square/Fresha), con auditoría y tope; nombre y categoría se piden al Super Admin (como Yelp/Google); el teléfono lo cambia el dueño con verificación por SMS.
+  - Un evento que termina antes de las 6 a. m. cuenta como de la noche anterior para el lunes de transferencia; cancelar dos veces contesta «Ya está cancelado».
+  - Preguntas abiertas: ¿segunda firma para Márgenes?; ¿cuál manda, Márgenes o Comisiones, en pedidos y mercado?; mercado con poco vendido cobra el cargo entero; motivo de devolución hasta 300; «Ver como» con rol Solo lectura (¿exigir editar?); re-bloqueo del código (¿la vuelta la paga quien pidió o la absorbe To'Latino?).
+- Hecho por Opus (dinero, reverso, cargos, código bloqueado, OP1) y Sonnet (pantallas, QA1 a QA6, PERM, DISP); revisado por el modelo contrario en cada pieza sensible, sin BLOQUEA.

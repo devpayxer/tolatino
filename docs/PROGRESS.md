@@ -1,9 +1,20 @@
 # To'Latino v2 — Dónde estamos / cómo retomar
 
-_Actualizado: 6 dic 2026 (ver «Ahora»). Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
+_Actualizado: 11 dic 2026 (noche; ver «Ahora»). Antes: 6 dic 2026. Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
 _5 dic 2026 (noche). La sesión que orquesta sigue viva y se compacta (BD); esto es por si hay que retomar._
+
+**11 dic (noche) · estado real (manda sobre lo de abajo, que es historia del 5 al 9 dic):**
+- Subido a `main` (d44970a6), lotes 1 a 4: QA1 a QA6, PERM (permisos por parte del panel), REP (barridos), COD (código bloqueado), DISP, OP1,
+  9dd-1 (conexión DoorDash y simulador), 9dd-5 (etapa: independiente y Mandao en 2ª etapa), BO cargo de servicio 8 % y 9dd-2 (dinero de DoorDash:
+  reverso al cierre, `keep_transfer`). Migraciones de DD5 (0410), cargos (0415) y DoorDash (0420-0423); 9dd-3 trae 0427 y 0429.
+- En curso: 9dd-3 despacho (Opus; revisión de Sonnet sin BLOQUEA; cotizar, aceptar, cancelar, webhooks, barrido, circuito).
+- Siguen, en orden: 9dd-4 prohibidos; 9dd-6/7/8 pantallas (piden el OK del fundador de §1.6 del plan); 9dd-9 conciliación; 9dd-10 cierre
+  (triángulo, ayuda ES/EN, demo de la propina); 9dd-11 índices. Luego el bloque de alcohol (BQ) y Uber Direct (BR).
+- Decisiones del día: BN, BO, BP, BQ y BR (están en `docs/DECISIONES.md`). Plan: `docs/diseno/plan/doordash-drive.md`.
+- Del fundador: `docs/REVISION.md`, sección «DoorDash Drive de respaldo y cargo de servicio»; lo que falta de terceros está en LAUNCH con destino 9dd.
+- Se sigue trabajando con Fable que orquesta (regla 14): Haiku lo mecánico, Sonnet lo de patrón, Opus dinero, permisos y migraciones.
 
 **Dónde está cada cosa**
 - `main` = `pruebas` = 1879c558, en verde y servido: 9w-4 a 9w-11 (el Mandao) y del cierre 9w-12 las partes a–h. Migraciones hasta 0289.
