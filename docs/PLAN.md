@@ -247,7 +247,7 @@ servidores (sandbox ≈ $12/mes hoy; producción al encenderla: Vultr, unos $96/
 si se agotan los gratis · **desde AZ (3 dic):** llamada con número oculto del Repartidor
 (voz de Telnyx) y verificación de antecedentes del repartidor independiente (proveedor y
 precio en `docs/diseno/plan/repartidor-envios-mandao.md` §7) · **desde BB (3 dic):** GitHub Pro (unos $4/mes; más
-trabajos del CI a la vez) · **desde BN (11 dic):** DoorDash Drive, por entrega (≈ $7–$10), solo como respaldo del repartidor del negocio. Nada más sin decisión del fundador.
+trabajos del CI a la vez) · **desde BN (11 dic):** DoorDash Drive, por entrega (≈ $7–$10), solo como respaldo del repartidor del negocio · **desde BR (11 dic):** Uber Direct, por entrega, segundo respaldo cuando DoorDash no consigue repartidor o no lleva el pedido. Nada más sin decisión del fundador.
 
 ## 9. Lo que el fundador hará en persona (una vez, cuando toque)
 Cuentas y aceptación de términos que un tercero exige al dueño: Cloudflare (y
