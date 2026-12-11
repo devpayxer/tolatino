@@ -76,7 +76,7 @@ export function precioFiesta(s: SvcFiesta, es: boolean): { l: string; s: string 
 }
 export function metaFiesta(s: SvcFiesta, es: boolean): string {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), a: string[] = [];
-  if (s.k === "pack" && s.h) a.push(s.h === 1 ? E2("1 HORA", "1 HOUR") : E2(`${s.h} HORAS`, `${s.h} HOURS`));
+  if (s.k === "pack" && s.h) a.push(s.h < 1 ? E2(`${Math.round(s.h * 60)} MIN`, `${Math.round(s.h * 60)} MIN`) : s.h === 1 ? E2("1 HORA", "1 HOUR") : E2(`${s.h} HORAS`, `${s.h} HOURS`));
   if (s.k === "visita") a.push(E2("VISITA · 30 MIN", "TOUR · 30 MIN"));
   if (s.cap) a.push(E2(`HASTA ${s.cap} INVITADOS`, `UP TO ${s.cap} GUESTS`));
   if (s.k === "unid" && s.per) a.push(E2(`1 CADA ${s.per} INVITADOS`, `1 PER ${s.per} GUESTS`));
