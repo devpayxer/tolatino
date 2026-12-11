@@ -200,10 +200,10 @@ const diaCorto = (iso) => { const [, m, d] = iso.split('-').map(Number); return 
     // ── 7 · Mover SOLO una fecha (la tercera, con C2): avisos SMS y la elección; la regla no la devuelve a su hora ──
     await pn.goto(B + `/panel/${NEG}/eventos?det=evt:${SW}@${F3}`);
     await clic(btn(pn, `Cambiar el ${diaCorto(esperadas[2])}`));
-    ok(await contiene(pn, 'CAMBIAR FECHA U HORA') && await contiene(pn, 'Les avisamos a las 1 personas que van'), 'hoja «Cambiar fecha u hora» de ESA fecha (1 persona va)');
+    ok(await contiene(pn, 'CAMBIAR FECHA U HORA') && await contiene(pn, 'Le avisamos a la persona que va'), 'hoja «Cambiar fecha u hora» de ESA fecha (1 persona va)');
     await clic(pn.locator('button[aria-label="Empieza +"]'));
     await clic(btn(pn, 'Cambiar la fecha'));
-    ok(await contiene(pn, 'Avisamos a 1 personas'), '«Cambiar la fecha» → avisamos a 1 persona');
+    ok(await contiene(pn, 'Avisamos a 1 persona.'), '«Cambiar la fecha» → avisamos a 1 persona');
     ok(sql(`select to_char(starts_at at time zone 'America/New_York', 'HH24:MI') || '|' || (moved_at is not null) from event_dates where id = ${F3}`) === '20:30|true', 'esa fecha empieza 30 min después y queda «movida» (moved_at)');
     ok(sql(`select string_agg(distinct to_char(starts_at at time zone 'America/New_York', 'HH24:MI'), ',') from event_dates where event_id = ${SW} and status = 'scheduled' and id <> ${F3}`) === '20:00' && sql(`select start_min from events where id = ${SW}`) === '1200', 'las demás fechas y la regla del evento siguen a las 8 PM');
     ok(sql(`select count(*) || '|' || string_agg(distinct sms_status, ',') from notifications where tpl = 'evt_hora_cambio' and user_id = '${U2}' and ref_id = (select max(id)::text from event_changes where event_date_id = ${F3})`) === '1|pruebas', 'C2 recibe «Tu evento cambió de hora» por SMS (crítico; modo pruebas)');
