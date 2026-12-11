@@ -97,7 +97,8 @@
    "sqlsq2-novedades",
    "sub-formatos",
    "segent9b",
-   "qa2-panel-sin-red"
+   "qa2-panel-sin-red",
+   "mdo9w12cod"
   ],
   [
    "em4e",
@@ -752,6 +753,7 @@
   "qa2-sin-red-pedido": 27,
   "qa2-chat-y-horas": 3,
   "qa4-mandao": 84,
-  "qa4-gente": 106
+  "qa4-gente": 106,
+  "mdo9w12cod": 25
  }
 }
