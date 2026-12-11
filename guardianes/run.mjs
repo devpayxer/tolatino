@@ -587,7 +587,7 @@ const guardianes = {
     if (existsSync("infra/produccion/compose-app.yml") && !/\n\s+TOLATINO_SMS_MODO: telnyx\n/.test(readFileSync("infra/produccion/compose-app.yml", "utf8"))) falla("modoPruebas", "infra/produccion/compose-app.yml", 0, "la app de producción sin TOLATINO_SMS_MODO: telnyx");
     for (const f of archivos) {
       if (!/^infra\/(produccion|ensayo)\//.test(f)) continue;
-      readFileSync(f, "utf8").split("\n").forEach((l, i) => { if (!/^\s*#/.test(l) && /TOLATINO_PAGOS_SIMULADOR|TOLATINO_COMPA_MOTOR|TOLATINO_CORREO_MODO|_API_BASE\b|_API_URL\b|staff_mfa_pruebas|SMS_MODO[:=]\s*["']?pruebas/.test(l)) falla("modoPruebas", f, i + 1, "un simulador o un modo de pruebas en producción"); });
+      readFileSync(f, "utf8").split("\n").forEach((l, i) => { if (!/^\s*#/.test(l) && /TOLATINO_PAGOS_SIMULADOR|TOLATINO_DRIVE_SIMULADOR|TOLATINO_COMPA_MOTOR|TOLATINO_CORREO_MODO|_API_BASE\b|_API_URL\b|staff_mfa_pruebas|SMS_MODO[:=]\s*["']?pruebas/.test(l)) falla("modoPruebas", f, i + 1, "un simulador o un modo de pruebas en producción"); });
     }
   },
 
@@ -14713,7 +14713,7 @@ const guardianes = {
     const ep = envDe(yml("infra/pruebas/docker-compose.yml"), "web"), ed = envDe(yml("infra/produccion/compose-app.yml"), "web");
     const SOLO_PROD_ENV = new Set(["TOLATINO_COLOR", "LLAVERO_SECRET", "ALERTA_TOKEN", "PROMETHEUS_URL", "STRIPE_SECRET_KEY", "STRIPE_PUBLISHABLE_KEY", "STRIPE_WEBHOOK_SECRET", "TELNYX_API_KEY", "TELNYX_FROM",
       "SES_ACCESS_KEY_ID", "SES_SECRET_ACCESS_KEY", "CORREO_DE", "VAPID_SUJETO", "TOLATINO_URL", "TOLATINO_COMPA"]);
-    const SOLO_SANDBOX_ENV = new Set([]);   // la lista cerrada al revés: hoy ninguna variable del sandbox falta en producción (TOLATINO_SMS_MODO está, con otro valor)
+    const SOLO_SANDBOX_ENV = new Set(["TOLATINO_DRIVE_SIMULADOR"]);   // la lista cerrada al revés: solo el simulador de DoorDash Drive (9dd-3; en producción no existe: CANDADO de lib/drive-proveedor.ts y modoPruebas). TOLATINO_SMS_MODO está, con otro valor
     for (const v of ed) if (!ep.has(v) && !SOLO_PROD_ENV.has(v)) falla(G, "infra/produccion/compose-app.yml", 0, `la app de producción lee ${v} y la del sandbox no (fuera de la lista cerrada)`);
     for (const v of ep) if (!ed.has(v) && !SOLO_SANDBOX_ENV.has(v)) falla(G, "infra/produccion/compose-app.yml", 0, `la app del sandbox lee ${v} y la de producción no`);
     // Lo del ensayo: sus órdenes no viven en main y su gancho solo corre en el ensayo.

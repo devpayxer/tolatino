@@ -141,9 +141,9 @@ async function base() {
     const DB = { ...B, txAuditada: (_a, f) => B.tx(f) };
     const D44 = cargar('apps/web/lib/repartidor-ofertas.ts', { './db': DB, './admin': { auditar: async () => {} }, './reparto-comun': comun, './ruta': { empezar: async () => null, puntosDeRepartidores: async () => new Map() },
       './config': { valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v) }, './ruta-servidor': { puntoValido: () => true, llegadas: async () => null }, './su-persona': {},
-      './avisos': { avisar: async () => true, avisarNegocio: async () => true }, './repartidor-dinero': {} });
+      './avisos': { avisar: async () => true, avisarNegocio: async () => true }, './repartidor-dinero': {}, './drive-despacho': { driveVivo: async () => false, respaldoDrive: async () => false } });
     const R44 = cargar('apps/web/lib/repartidor.ts', { './db': DB, './cobros': {}, './reparto-comun': comun, './ruta': { empezar: async () => null },
-      './config': { cfgSql: (k) => `cfg_int('${k}')`, valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v) } });
+      './config': { cfgSql: (k) => `cfg_int('${k}')`, valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v) }, './drive-despacho': { driveVivo: async () => false } });
     const num = String(900000000 + Math.floor(Math.random() * 99999999));
     const op = (await atrasar(`insert into operations (number, kind, city_id, business_id, user_id, pay_mode, client_key, status, mode, subtotal_cents, total_cents, is_test, details)
       values ($1, 'order', 'hzl', $2, $3, 'none', gen_random_uuid(), 'confirmed', 'delivery', 1200, 1200, true, '{"to":{"street":"120 N Wyoming St"}}'::jsonb) returning id::text`, [num, NEG, pide])).rows[0].id;

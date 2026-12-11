@@ -647,7 +647,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 35 · repartoSolo: dos pedidos para la oferta sola que ya pasaron el tope de ofertas; «nadie» del primero lanza → el segundo sigue ──
     {
-      const RS = cargar('apps/web/lib/repartidor-auto.ts', { './config': { valor: async () => 0 }, './db': base, './reparto-comun': { detPanel: (x) => x, KIND_REPARTO: "('order')" }, './repartidor-ofertas': {}, './avisos': AVISOS });
+      const RS = cargar('apps/web/lib/repartidor-auto.ts', { './config': { valor: async () => 0 }, './db': base, './reparto-comun': { detPanel: (x) => x, KIND_REPARTO: "('order')" }, './repartidor-ofertas': {}, './avisos': AVISOS, './drive-despacho': { respaldoDrive: async () => false } });
       const NADIE = /update operations set details = details \|\| jsonb_build_object\('rep_nadie', now\(\)\)/;
       sinVeneno(); falso = (t) => (/from operations o join delivery_settings d on d\.business_id = o\.business_id/.test(t) ? { rows: [{ numero: 'P9T9B-1', biz: 'b9t9b-x', n: 5 }, { numero: 'P9T9B-2', biz: 'b9t9b-x', n: 5 }], rowCount: 2 }
         : /^\s*update operations o set details = o\.details \|\| jsonb_build_object\('rec_prog', now\(\)\)/.test(t) ? { rows: [], rowCount: 0 } : null);

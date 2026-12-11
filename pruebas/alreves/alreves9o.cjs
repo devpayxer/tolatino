@@ -84,6 +84,8 @@ const casos = [
   ['modoPruebas', CA, '      TOLATINO_SMS_MODO: telnyx\n', '      TOLATINO_SMS_MODO: pruebas\n'],
   // … el simulador de pagos encendido en producción
   ['modoPruebas', CA, '      TOLATINO_COMPA: ${TOLATINO_COMPA:-}\n', '      TOLATINO_COMPA: ${TOLATINO_COMPA:-}\n      TOLATINO_PAGOS_SIMULADOR: "1"\n'],
+  // … el simulador de DoorDash Drive en producción, aunque sea apagado (9dd-3: solo existe en el sandbox)
+  ['modoPruebas', CA, '      TOLATINO_COMPA: ${TOLATINO_COMPA:-}\n', '      TOLATINO_COMPA: ${TOLATINO_COMPA:-}\n      TOLATINO_DRIVE_SIMULADOR: "0"\n'],
 ];
 const llavePrivadaFalsa = 'AGE-SECRET-KEY-' + '1' + 'Q'.repeat(58);
 const crear = [
