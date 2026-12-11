@@ -2741,6 +2741,23 @@ const guardianes = {
     }
   },
 
+  /* 11 dic (OP1 · B) · cancelarDosVecesNoHaceNada: cancelar otra vez lo que ya está cancelado (el evento, por el organizador o To'Latino; una orden, por
+     quien compró, con otra llave) contesta «Ya está cancelado.» / «Already canceled.» y no hace nada más: ni otra cancelación, ni otra devolución, ni otro
+     aviso. Lo decide la base con su candado: cancelarEvento lee el evento «for update» y corta en «cancelled» antes de escribir; cancelarBoletos corta si
+     los boletos elegidos ya están devueltos o anulados antes de devolver. Al revés: alrevesCancelarDosVeces. */
+  cancelarDosVecesNoHaceNada() {
+    const G = "cancelarDosVecesNoHaceNada", C = "apps/web/lib/evt-cambios.ts", BD = "apps/web/lib/boletos-despues.ts", CO = "apps/web/lib/evt-comun.ts";
+    if (!existsSync(C) || !existsSync(BD) || !existsSync(CO)) return;
+    if (!/export const YA_CANCELADO: Bi = \{ es: "Ya está cancelado\.", en: "Already canceled\." \};/.test(sinComent(CO))) falla(G, CO, 0, "YA_CANCELADO debe decir «Ya está cancelado.» / «Already canceled.»");
+    const ce = cuerpoFn(sinComent(C), "cancelarEvento");
+    { const k = ce.search(/from events e where e\.id = \$1::bigint and \$\{DUENO\(q\)\} for update/), i = ce.search(/if \(e\.st === "cancelled"\) throw no\(YA_CANCELADO\.es, YA_CANCELADO\.en\);/), j = ce.search(/insert into event_changes/);
+      if (k < 0 || i < 0 || j < 0 || k > i || i > j) falla(G, C, 0, "cancelarEvento debe leer el evento con su candado y cortar en «cancelled» (YA_CANCELADO) antes de escribir: dos cancelar a la vez cancelan y devuelven una vez"); }
+    if (!/code === "23505"\) return falla\(`\$\{YA_CANCELADO\.es\}/.test(ce)) falla(G, C, 0, "cancelarEvento: la fecha que otra llamada ya canceló (23505) también contesta «Ya está cancelado.»");
+    const cb = cuerpoFn(sinComent(BD), "cancelarBoletos");
+    { const i = cb.search(/est\.every\(\(b\) => b\.st === "refunded" \|\| b\.st === "void"\)\) throw no\(YA_CANCELADO\.es, YA_CANCELADO\.en\);/), k = cb.search(/for update of t`, \[o\.id, codes, userId\]\)\)\.rows;\s*if \(est\./), j = cb.search(/anotarDevolucion\(/);
+      if (i < 0 || k < 0 || j < 0 || i > j) falla(G, BD, 0, "cancelarBoletos debe contestar «Ya está cancelado.» (con el candado de los boletos) antes de devolver otra vez"); }
+  },
+
   /* 5a. La ubicación de una publicación es el centro del barrio (o de la ciudad): la pone la base al insertar y nadie la cambia; ninguna
      consulta de la Comunidad devuelve el punto (solo la distancia redondeada) ni lee dónde está la persona (viewing_center, GPS). */
   ubicacionDeBarrio() {

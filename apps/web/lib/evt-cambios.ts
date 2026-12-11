@@ -5,7 +5,7 @@ import { anotarDevolucionTotal, dineroDevolucion, ejecutarDevolucion, estadoDevo
 import { cfgSql, valores } from "./config";
 import { db, tx, type AlGuardar } from "./db";
 import { costoSim } from "./pagos/pasarela";
-import { bi, cuandoBi, diaCorto, dinero, hora, type Bi } from "./evt-comun";
+import { YA_CANCELADO, bi, cuandoBi, diaCorto, dinero, hora, type Bi } from "./evt-comun";
 
 /* 6e · Cambios del evento (fase6-eventos.md §3 «Devoluciones», §4 6e, §6 #7, #21, #24). El servidor decide TODO:
    - Pausar / reanudar la venta (el organizador o To'Latino; congelada por To'Latino, el organizador no la reabre). «Los que compraron
@@ -232,13 +232,19 @@ export async function cancelarEvento(q: Quien, eventoId: string, alcance: "date"
         // nosemgrep: tolatino-sql-con-texto-interpolado — DUENO(q) devuelve una de dos condiciones fijas con $2
         `select e.id::text, e.status as st, e.city_id as city, e.business_id as biz, e.kind from events e where e.id = $1::bigint and ${DUENO(q)} for update`, [eventoId, arg(q)])).rows[0];
       if (!e) throw no("Ese evento no existe.", "That event does not exist.");
+      // 11 dic (OP1 · B) · Cancelar dos veces (doble toque, otra pestaña, la red que repite): la segunda no hace nada y lo dice. El candado del evento
+      // (for update) pone en fila a las que llegan a la vez: la primera cancela; las demás leen «cancelled» aquí (evt6cx2).
+      if (e.st === "cancelled") throw no(YA_CANCELADO.es, YA_CANCELADO.en);
       if (!["live", "paused"].includes(e.st)) throw no("Solo se cancela un evento publicado.", "Only a live event can be cancelled.");
       // 6f · Un evento de varios días se cancela entero (un pase vale todos los días: no se cancela un día suelto).
       if (e.kind === "span" && alcance === "date") throw no("Un evento de varios días se cancela entero.", "A multi-day event is cancelled as a whole.");
       const F = (await c.query<{ id: string }>(`select id::text from event_dates where event_id = $1::bigint and status = 'scheduled' and ends_at > now() order by starts_at for update`, [eventoId])).rows.map((x) => x.id);
       if (!F.length) throw no("Este evento ya no tiene fechas por delante.", "This event has no dates ahead.");
       let scope = alcance;
-      if (scope === "date" && (!fechaId || !F.includes(fechaId))) throw no("Esa fecha ya no está en pie.", "That date is no longer on.");
+      if (scope === "date" && (!fechaId || !F.includes(fechaId))) {
+        const ya = fechaId ? (await c.query<{ st: string }>(`select status as st from event_dates where id = $1::bigint and event_id = $2::bigint`, [fechaId, eventoId])).rows[0]?.st === "cancelled" : false;
+        throw ya ? no(`${YA_CANCELADO.es} Esa fecha ya no está en pie.`, `${YA_CANCELADO.en} That date is no longer on.`) : no("Esa fecha ya no está en pie.", "That date is no longer on.");
+      }
       if (scope === "date" && F.length === 1) scope = "event";
       const fechas = scope === "date" ? [fechaId!] : F;
       const ch = (await c.query<{ id: string }>(`insert into event_changes (event_id, event_date_id, city_id, kind, reason_key, note, by_user, by_kind) values ($1::bigint, $2::bigint, $3, $4, $5, $6, $7, $8) returning id::text`,
@@ -263,7 +269,7 @@ export async function cancelarEvento(q: Quien, eventoId: string, alcance: "date"
       return id;
     });
   } catch (e) {
-    if ((e as { code?: string }).code === "23505") return falla("Esta fecha ya se canceló.", "This date was already cancelled.");
+    if ((e as { code?: string }).code === "23505") return falla(`${YA_CANCELADO.es} Esta fecha ya se canceló.`, `${YA_CANCELADO.en} This date was already cancelled.`);
     return atrapa(e);
   }
   // Las devoluciones: unas en el acto (evt_cancelar_lote); el resto, el barrido. Luego los avisos y la regla de Confianza.

@@ -1,7 +1,7 @@
 # Panel › Eventos: pausar, cambiar la fecha, cancelar y avisar · Pause, change the date, cancel and notify
 
 _Pantallas: **Panel › Eventos › la ficha del evento** (`/panel/{negocio}/eventos?det=evt:…`), parte «Eventos» del equipo; **cancelar** pide también la
-parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: negocio. Tema: panel._
+parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 11 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **VENTA · Vendiendo / Venta pausada** (interruptor): páusala si se llenó el local o hay un problema. La página del evento dice «Venta
@@ -24,6 +24,7 @@ parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 10 nov 202
 | Caso | Qué pasa |
 |---|---|
 | Cancelas con 300 órdenes | Se devuelven unas en el acto y el resto en los siguientes minutos, solas. Nada se devuelve dos veces. La ficha dice cuántas van. |
+| Cancelas otra vez un evento (o una fecha) que ya cancelaste: doble toque, otra pestaña, otra persona del equipo a la vez | «Ya está cancelado.» No se hace nada más: una sola cancelación, una sola devolución por orden y un solo aviso a cada comprador. |
 | La tarjeta de un comprador no acepta la devolución en ese momento | Queda «en camino» y se reintenta sola hasta que pase. |
 | Un comprador abrió una disputa con su banco | Ese dinero ya lo lleva el banco: sus boletos se anulan y no se devuelve dos veces. |
 | Cambias la hora dos veces | Cuenta el último cambio; quien compró antes elige otra vez. |
@@ -61,6 +62,7 @@ parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 10 nov 202
 | Case | What happens |
 |---|---|
 | You cancel with 300 orders | Some are refunded right away and the rest in the next few minutes, on their own. Nothing is refunded twice. The event page says how many have gone. |
+| You cancel an event (or a date) again that you already cancelled: a double tap, another tab, another team member at the same time | "Already canceled." Nothing else happens: one cancellation, one refund per order and one notice to each buyer. |
 | A buyer's card does not accept the refund at that moment | It stays «on its way» and is retried on its own until it goes through. |
 | A buyer opened a dispute with their bank | The bank already has that money: their tickets are voided and it is not refunded twice. |
 | You change the time twice | The last change counts; whoever bought earlier chooses again. |

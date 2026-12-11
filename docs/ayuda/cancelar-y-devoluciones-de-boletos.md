@@ -1,7 +1,7 @@
 # Cancelar y devoluciones de boletos · Cancelling and ticket refunds
 
 _Pantallas: **la orden** (`/eventos/orden/B-…` › **Ayuda con esta orden** › **Cancelar mis boletos**), **Mi cuenta › Boletos** y el recibo de la
-orden. Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: vecino. Tema: eventos._
+orden. Teléfono y escritorio. Versión: 11 dic 2026. Audiencia: vecino. Tema: eventos._
 
 ## Qué hace
 - **Cancelar mis boletos**: eliges cuáles (uno, varios o todos) y la hoja dice **cuánto te devolvemos** por cada uno: **lo que pagaste menos el
@@ -22,6 +22,7 @@ orden. Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: vecino. Tema: e
 | Un boleto que te transfirieron | No se cancela con devolución (el dinero es de quien pagó). Puedes transferirlo. |
 | Un boleto que va en camino a otra persona | Primero deshaz la transferencia. |
 | Tocas dos veces «Cancelar» o se corta la conexión | Se devuelve **una sola vez**. Si el banco tarda en responder, lo reintentamos solos con la misma orden de devolución, sin cobrarte ni devolverte de más. |
+| Cancelas otra vez lo que ya cancelaste (desde otra pestaña u otro teléfono), o el organizador ya canceló el evento y te devolvió | «Ya está cancelado.» No se hace nada más: ni otra devolución ni otro aviso. |
 | El organizador te devuelve | Vuelve **el 100 %** de esos boletos; te llega «Te devolvieron tus boletos». |
 | El evento se cancela y tu cobro está en disputa con tu banco | No te devolvemos aparte: lo que vuelve lo decide esa disputa. El aviso te lo dice así. |
 | La devolución no sale al momento | La pantalla y el aviso dicen lo que pasó de verdad: «te devolvimos» solo cuando salió; si el banco tarda, «va en camino» (la seguimos mandando sola); si el banco o Stripe no la aceptan, el equipo de To'Latino ya tiene el aviso y lo resuelve contigo. |
@@ -54,6 +55,7 @@ orden. Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: vecino. Tema: e
 | A ticket that was transferred to you | It cannot be cancelled with a refund (the money belongs to whoever paid). You can transfer it. |
 | A ticket that is on its way to another person | Undo the transfer first. |
 | You tap "Cancel" twice or the connection drops | It is refunded **only once**. If the bank is slow to respond, we retry by ourselves with the same refund order, without charging you or refunding you too much. |
+| You cancel again what you already cancelled (from another tab or another phone), or the organizer already cancelled the event and refunded you | "Already canceled." Nothing else happens: no second refund and no second notice. |
 | The organizer refunds you | **100 %** of those tickets goes back; you get "Your tickets were refunded." |
 | The event is cancelled and your charge is in a dispute with your bank | We do not refund separately: the dispute decides what comes back. The notice says so. |
 | The refund does not go out right away | The screen and the notice say what really happened: «we refunded» only when it went out; if the bank is slow, «it is on its way» (we keep sending it by ourselves); if the bank or Stripe do not accept it, To'Latino's team already has the notice and resolves it with you. |

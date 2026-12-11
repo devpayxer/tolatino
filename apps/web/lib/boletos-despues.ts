@@ -4,7 +4,7 @@ import type { PoolClient } from "pg";
 import { cfgSql, valores } from "./config";
 import { normalizarTelefono } from "./cuenta";
 import { db, tx, type AlGuardar } from "./db";
-import { bi, cuandoBi, dinero, type Bi } from "./evt-comun";
+import { YA_CANCELADO, bi, cuandoBi, dinero, type Bi } from "./evt-comun";
 import { pasarela } from "./pagos/pasarela";
 import { pasesPronto } from "./pases/pronto";
 
@@ -507,6 +507,10 @@ export async function cancelarBoletos(userId: string, numero: string, codesRaw: 
       // Doble toque (o la red repite): la misma llave ya hizo su devolución.
       const ya = (await c.query<{ amt: number }>(`select amount_cents as amt from refunds where idem_key = $1`, [idem])).rows[0];
       if (ya) return { rf: "", fid: o.fid, title: o.title, n: 0, total: ya.amt, biz: o.biz, num: numero };
+      // 11 dic (OP1 · B) · Cancelar otra vez lo que ya se canceló (otra llave: otra pestaña, otro teléfono; o el organizador ya canceló el evento y
+      // devolvió): «Ya está cancelado.» y nada más. Lo decide el estado de los boletos elegidos (con su candado), antes que el cobro o la política.
+      const est = (await c.query<{ st: string }>(`select t.status as st from tickets t where t.operation_id = $1::bigint and t.code = any($2::text[]) and t.holder_user_id = $3 for update of t`, [o.id, codes, userId])).rows;
+      if (est.length === codes.length && est.every((b) => b.st === "refunded" || b.st === "void")) throw no(YA_CANCELADO.es, YA_CANCELADO.en);
       if (!o.pid || !["captured", "partially_refunded"].includes(o.pst ?? "")) throw no("Esta orden no tiene un cobro que devolver.", "This order has no charge to refund.");
       if (!o.abierto) throw no("Ya no se puede cancelar con devolución: faltan menos horas de las que dice la política. Todavía puedes transferirlo.", "You can no longer cancel with a refund: it is past the policy window. You can still transfer it.");
       const sel = (await c.query<FilaDev>(`${SEL_DEV} where t.operation_id = $1::bigint and t.code = any($2::text[]) and t.holder_user_id = $3 order by t.id for update of t`, [o.id, codes, userId])).rows;
