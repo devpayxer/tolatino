@@ -14,7 +14,7 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 
 ## Cómo se usa
 1. En **Tu gente**, toca **Agregar**: escribe su nombre y su teléfono de EE. UU. (de los 48 estados y DC; no de Puerto Rico, el Caribe, Canadá,
-   Alaska ni Hawái: el link le llega por SMS). La dirección es opcional: escríbela en el buscador y elige una sugerencia (tiene que ser de tu ciudad); si no
+   Alaska ni Hawái: el link le llega por SMS). La dirección es opcional: escríbela en el buscador y elige una sugerencia (tiene que ser de la ciudad de esa persona: donde la agregaste); si no
    la tienes, ella la puede poner con su link. Para **De una persona a otra** las dos personas necesitan su dirección guardada.
 2. Pide el Mandao: elige a la persona, la dirección (la guardada, otra o «que la ponga ella») y cuándo. Revisa el precio y la propina (No, $2, $3,
    $5) y toca **Pagar**.
@@ -32,7 +32,7 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 - **La propina** es 100 % del repartidor. La de después de entregar se da una sola vez.
 - **Programado:** hasta 6 días adelante (la retención en tu tarjeta dura unos 7). Solo un Mandao programado se repite cada semana.
 - **Calificar** se hace una vez, solo quien lo pidió, y cuando ya te lo entregaron.
-- **La dirección de una persona** la ubica To'Latino: tiene que existir y ser de tu ciudad; si no, no se guarda y te decimos por qué. Solo tú la ves y la cambias.
+- **La dirección de una persona** la ubica To'Latino: tiene que existir y ser de la ciudad de esa persona (la ciudad donde la agregaste); si no, no se guarda y te decimos por qué. Solo tú la ves y la cambias.
 - **Mandao no asegura lo que mandas:** el paso de pagar lo dice; no hay cobertura si algo se pierde o se daña.
 - **Tu gente** llega hasta 100 personas. El mismo teléfono otra vez es la misma persona. No te puedes agregar a ti.
 - **«Que la ponga ella»:** como el precio sale después, al pagar ves **lo más que puede costar** («como máximo $X»: el viaje a la distancia máxima de
@@ -93,7 +93,7 @@ de después, cada semana). Para eso tu banco tiene que tener la tarjeta guardada
 
 ### How to use it
 1. In **Your people**, tap **Add**: write their name and U.S. phone (from the 48 states and DC; not Puerto Rico, the Caribbean, Canada, Alaska or
-   Hawaii: the link reaches them by SMS). The address is optional: type it in the search box and pick a suggestion (it must be in your city); if you don't
+   Hawaii: the link reaches them by SMS). The address is optional: type it in the search box and pick a suggestion (it must be in that person's city: where you added them); if you don't
    have it, they can add it with their link. **From one person to another** needs a saved address for both people.
 2. Order the Mandao: choose the person, the address (the saved one, another or «let them add it») and when. Check the price and the tip (No, $2, $3,
    $5) and tap **Pay**.
@@ -111,7 +111,7 @@ de después, cada semana). Para eso tu banco tiene que tener la tarjeta guardada
 - **The tip** is 100 % for the driver. The after-delivery tip can be given only once.
 - **Scheduled:** up to 6 days ahead (the hold on your card lasts about 7). Only a scheduled Mandao can repeat every week.
 - **Rating** happens once, only by whoever ordered it, and once it was delivered.
-- **A person's address** is located by To'Latino: it must exist and be in your city; if not, it isn't saved and we tell you why. Only you see and change it.
+- **A person's address** is located by To'Latino: it must exist and be in that person's city (the city where you added them); if not, it isn't saved and we tell you why. Only you see and change it.
 - **Mandao does not insure what you send:** the pay step says so; there is no coverage if something is lost or damaged.
 - **Your people** goes up to 100 people. The same phone again is the same person. You can't add yourself.
 - **«Let them add it»:** since the price comes later, when paying you see **the most it can cost** («at most $X»: the trip at your city's maximum

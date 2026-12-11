@@ -103,10 +103,18 @@ export async function editarContacto(userId: string, id: string, c: { comoLeDice
   if (!UUIDRE.test(String(userId)) || !ID.test(String(id))) return NADA;
   const apodo = c?.comoLeDices ? limpio(c.comoLeDices, 40) : null;
   if (apodo && apodo.length > 20) return no("«Cómo le dices» va hasta 20 letras.", "\"What you call them\" goes up to 20 characters.");
-  const ya = (await db().query<{ ciudad: string }>(`select city_id as ciudad from mandao_contacts where id = $1::bigint and user_id = $2::uuid and status = 'active'`, [id, userId])).rows[0];
+  const ya = (await db().query<{ ciudad: string; calle: string | null; zip: string | null }>(`select city_id as ciudad, street as calle, zip from mandao_contacts where id = $1::bigint and user_id = $2::uuid and status = 'active'`, [id, userId])).rows[0];
   if (!ya) return NADA;
-  const lugar = c?.lugar ? await ubicarLugar(c.lugar) : null;
-  if (c?.lugar && !lugar) return no("No encontramos esa dirección. Revísala o mueve el pin a la puerta.", "We couldn't find that address. Check it or move the pin to the door.");
+  // Misma calle y mismo código postal y sin pin nuevo: se conserva el punto guardado (también el pin que la persona puso a mano); solo cambian el apartamento y cómo llegar.
+  const l = c?.lugar;
+  if (l && ya.calle && ya.zip && !l.pin && limpio(l.calle, 200) === ya.calle && String(l.zip ?? "") === ya.zip) {
+    const apto = l.apto ? limpio(l.apto, 40) : null, notas = l.notas ? limpio(l.notas, 400) : null;
+    if ((apto && apto.length > 20) || (notas && notas.length > 160)) return no("No encontramos esa dirección. Revísala o mueve el pin a la puerta.", "We couldn't find that address. Check it or move the pin to the door.");
+    const k = (await db().query(`update mandao_contacts set nickname = $3, apt = $4, instructions = $5 where id = $1::bigint and user_id = $2::uuid and status = 'active'`, [id, userId, apodo || null, apto || null, notas || null])).rowCount;
+    return k ? { ok: true } : NADA;
+  }
+  const lugar = l ? await ubicarLugar(l) : null;
+  if (l && !lugar) return no("No encontramos esa dirección. Revísala o mueve el pin a la puerta.", "We couldn't find that address. Check it or move the pin to the door.");
   if (lugar && !(await zipEnCiudad(ya.ciudad, lugar.zip))) return FUERA();
   const n = (await db().query(
     `update mandao_contacts set nickname = $3, street = $4, apt = $5, zip = $6, instructions = $7,

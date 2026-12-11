@@ -121,6 +121,18 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     ok(await ve(m, 'Mamá Rosa'), 'la lista dice «Mamá Rosa»');
     await tap(m, 'Editar'); await tap(m, 'Listo').catch(() => {});
 
+    // Editar SOLO el apodo no vuelve a ubicar la dirección: conserva el punto guardado (aunque sea el pin que la persona puso a mano, lejos de lo que ubicaría la calle).
+    await publicar();
+    sql(`update mandao_contacts set geo = st_geogfromtext('POINT(-75.97470 40.96000)') where id = ${rosaId}`);
+    const punto0 = filas(`st_astext(geo::geometry) from mandao_contacts where id = ${rosaId}`);
+    await m.goto(B + '/mandao'); await ve(m, 'Mandar algo'); await tap(m, 'Editar'); await esp(300);
+    await m.getByRole('button', { name: /Editar a Mamá Rosa/ }).first().click(); await esp(600);
+    await hoja(m).getByLabel('Cómo le dices').fill('Mamita'); await hoja(m).getByRole('button', { name: 'Guardar' }).click(); await esp(2500);
+    ok(filas(`nickname from mandao_contacts where id = ${rosaId}`) === 'Mamita', 'editar solo el apodo funciona');
+    ok(filas(`st_astext(geo::geometry) from mandao_contacts where id = ${rosaId}`) === punto0, 'y conserva el punto guardado (no se vuelve a ubicar la dirección)');
+    ok(filas(`street from mandao_contacts where id = ${rosaId}`) === '117 N Wyoming St', 'ni cambia la calle');
+    await m.getByRole('button', { name: 'Listo' }).click().catch(() => {});
+
     console.log('\n4. Quitar');
     await m.goto(B + '/mandao'); await ve(m, 'Mandar algo'); await tap(m, 'Editar'); await esp(300);
     await m.getByRole('button', { name: /Editar a Tío Pepe/ }).first().click(); await esp(600);
@@ -140,7 +152,7 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     const nora = await M.tuGente(otroUsuario);
     ok(nora.length === 0, 'Nora no ve a tu gente');
     const e1 = await M.editarContacto(otroUsuario, rosaId, { comoLeDices: 'Hackeada', lugar: { calle: '113 N Wyoming St', zip: '18201' } });
-    await publicar(); ok(!e1.ok && filas(`nickname from mandao_contacts where id = ${rosaId}`) === 'Mamá Rosa', 'Nora no puede editar a Rosa llamando directo');
+    await publicar(); ok(!e1.ok && filas(`nickname from mandao_contacts where id = ${rosaId}`) === 'Mamita', 'Nora no puede editar a Rosa llamando directo');
     const q1 = await M.quitarContacto(otroUsuario, rosaId);
     await publicar(); ok(!q1.ok && filas(`status from mandao_contacts where id = ${rosaId}`) === 'active', 'Nora no puede quitarla');
     const q2 = await M.quitarContacto(pide, pepeId), e2 = await M.editarContacto(pide, pepeId, { comoLeDices: 'x' });

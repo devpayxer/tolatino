@@ -155,6 +155,14 @@ async function base() {
     ok(![...suyos.enCurso, ...suyos.anteriores].some((f) => [n, ahora.numero].includes(f.numero)) && !(await M.mandaosAnteriores(otroUsuario, null)).filas.some((f) => f.numero === n), 'en sus «Tus Mandaos»');
     ok(!(await M.quitarContacto(otroUsuario, rosa)).ok && (await M.tuGente(pide)).some((c) => c.id === rosa), 'quitar a alguien de «tu gente» de otra persona');
     ok(!(await M.editarContacto(otroUsuario, rosa, { comoLeDices: 'Ajena', lugar: null })).ok && (await M.tuGente(pide)).some((c) => c.id === rosa && c.comoLeDices !== 'Ajena'), 'editar a alguien de «tu gente» de otra persona (QA4b)');
+    // QA4b · Una persona QUITADA de tu gente ya no sirve para cotizar ni para pedir (su id sigue existiendo, pero está quitada): «Elige a la persona» y no nace nada.
+    const quitada = await contacto(pide, 'Quitada Ya'); ok((await M.quitarContacto(pide, quitada)).ok, 'se quita a «Quitada Ya»');
+    const bq = b0(pide, quitada, dir);
+    const cq = await M.cotizarMandao(pide, bq);
+    ok(!cq.ok && /Elige a la persona/.test(cq.msg.es), `cotizar con una persona quitada: «${msg(cq)}»`);
+    const pagos0 = PAGOS.length;
+    const pq = await M.pedirMandao(pide, { ...bq, cotizaciones: [], totalVistoCents: 100 });
+    ok(!pq.ok && /Elige a la persona/.test(pq.msg.es) && await nacio(bq.clave) === 0 && PAGOS.length === pagos0, `pedir con una persona quitada: «${msg(pq)}», no nació nada ni se retuvo nada`);
     const conAjeno = await M.cotizarMandao(otroUsuario, b0(otroUsuario, rosa, dirOtro));
     ok(!conAjeno.ok && /Elige a la persona/.test(conAjeno.msg.es), `pedir con un contacto de otra persona: «${msg(conAjeno)}»`);
     const dirAjena = await M.cotizarMandao(pide, b0(pide, rosa, dirOtro));

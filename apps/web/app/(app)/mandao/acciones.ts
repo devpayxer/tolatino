@@ -51,6 +51,7 @@ const lugarDe = (l: LugarGente | null | undefined) => l && typeof l === "object"
 export async function mAgregarGente(nombre: string, apodo: string, telefono: string, lugar?: LugarGente | null): Promise<{ ok: true; id: string; yaEstaba: boolean } | { ok: false; msg: Bi }> {
   const u = await quien();
   if (!u) return SIN;
+  if (!(await cabe(u.id))) return MUCHAS;
   const r = await agregarContacto(u.id, { nombre: String(nombre ?? ""), comoLeDices: String(apodo ?? "").trim() || null, telefono: String(telefono ?? ""), lugar: lugarDe(lugar), ciudad: (await ubicacion(u)).c.id });
   return r.ok ? { ok: true, id: r.id, yaEstaba: r.yaEstaba } : r;
 }

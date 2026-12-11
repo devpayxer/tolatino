@@ -24,7 +24,9 @@ import type { Bi, Cot, Entrada, FilaMandao, Fase, Gente, Inicio, Seguimiento, Ti
    sigue siendo seguro: al volver a tocar sale la MISMA clave (el mismo Mandao, nunca dos cobros). */
 const SIN_RED = { ok: false as const, msg: { es: "No hay conexión. Revisa tu internet y vuelve a intentarlo.", en: "No connection. Check your internet and try again." } };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const sin = <A extends any[], R>(f: (...a: A) => Promise<R>) => async (...a: A): Promise<R> => { try { return await f(...a); } catch { return SIN_RED as unknown as R; } };
+const FALLO = { ok: false as const, msg: { es: "No se pudo. Prueba de nuevo.", en: "That didn't work. Try again." } };
+// Solo un fallo de red de verdad (sin conexión) dice «No hay conexión»; un error del servidor dice «No se pudo». La clave de pedir no cambia en ninguno de los dos.
+const sin = <A extends any[], R>(f: (...a: A) => Promise<R>) => async (...a: A): Promise<R> => { try { return await f(...a); } catch { return (sinRed() ? SIN_RED : FALLO) as unknown as R; } };
 const mAgregarGente = sin(ACC.mAgregarGente), mEditarGente = sin(ACC.mEditarGente), mQuitarGente = sin(ACC.mQuitarGente), mCalificar = sin(ACC.mCalificar), mCancelar = sin(ACC.mCancelar), mCompartir = sin(ACC.mCompartir), mCotizar = sin(ACC.mCotizar), mLlamar = sin(ACC.mLlamar), mPedir = sin(ACC.mPedir), mProgramar = sin(ACC.mProgramar),
   mQuitarSemana = sin(ACC.mQuitarSemana), mReenviar = sin(ACC.mReenviar), mReintentar = sin(ACC.mReintentar), mRepetir = sin(ACC.mRepetir), mRepetirSemana = sin(ACC.mRepetirSemana), mRevocarLink = sin(ACC.mRevocarLink);
 
