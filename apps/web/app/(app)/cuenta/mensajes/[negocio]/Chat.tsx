@@ -98,7 +98,7 @@ export function Chat({ c, op, es, yo }: { c: Conversacion; op: string | null; es
   return (
     <>
       <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void subir(f); e.target.value = ""; }} />
-      <Marco es={es} code="USR-MENSAJES" t={c.negocio.nombre} s={ctx} back="/cuenta/mensajes" blocks={B} yo={yo} ui={ui}
+      <Marco es={es} code="USR-MENSAJES" t={c.negocio.nombre} s={c.negocio.cat.toUpperCase()} back="/cuenta/mensajes" blocks={B} yo={yo} ui={ui}
         act={hilo ? { l: E2("Reportar", "Report"), ic: "warning", on: () => setRep((x) => !x) } : undefined}
         rcards={[{ label: "Chat · el negocio", k: E2("EL NEGOCIO", "THE BUSINESS"), rows: [{ t: c.negocio.nombre, s: `${c.negocio.cat}${c.negocio.rating ? ` · ★ ${c.negocio.rating.toFixed(1)}` : ""}`.toUpperCase(), on: () => router.push(`/n/${c.negocio.id}`) }], cta: E2("Ver el negocio", "See the business"), onCta: () => router.push(`/n/${c.negocio.id}`) }]} />
       <div ref={fin} />

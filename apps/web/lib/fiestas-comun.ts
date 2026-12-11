@@ -74,9 +74,14 @@ export function precioFiesta(s: SvcFiesta, es: boolean): { l: string; s: string 
   if (s.k === "cotiza") return { l: `${E2("Desde ", "From ")}${m$(s.cents)}`, s: E2("TOTAL POR ESCRITO", "WRITTEN TOTAL") };
   return { l: m$(s.cents), s: s.k === "pack" ? E2("PAQUETE", "PACKAGE") : "" };
 }
+/* QA2 · Las horas de un paquete (pueden ser 0.75 o 1.75) como en el resto de la app: «45 min», «1 h 45 min», «4 h». */
+export function horasL(h: number): string {
+  const m = Math.round(h * 60), H = Math.floor(m / 60), M = m % 60;
+  return H === 0 ? `${M} min` : M === 0 ? `${H} h` : `${H} h ${M} min`;
+}
 export function metaFiesta(s: SvcFiesta, es: boolean): string {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), a: string[] = [];
-  if (s.k === "pack" && s.h) a.push(s.h < 1 ? E2(`${Math.round(s.h * 60)} MIN`, `${Math.round(s.h * 60)} MIN`) : s.h === 1 ? E2("1 HORA", "1 HOUR") : E2(`${s.h} HORAS`, `${s.h} HOURS`));
+  if (s.k === "pack" && s.h) a.push(Number.isInteger(s.h) ? (s.h === 1 ? E2("1 HORA", "1 HOUR") : E2(`${s.h} HORAS`, `${s.h} HOURS`)) : horasL(s.h).toUpperCase());
   if (s.k === "visita") a.push(E2("VISITA · 30 MIN", "TOUR · 30 MIN"));
   if (s.cap) a.push(E2(`HASTA ${s.cap} INVITADOS`, `UP TO ${s.cap} GUESTS`));
   if (s.k === "unid" && s.per) a.push(E2(`1 CADA ${s.per} INVITADOS`, `1 PER ${s.per} GUESTS`));

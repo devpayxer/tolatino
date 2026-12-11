@@ -18,7 +18,7 @@ const casos = [
     await p.goto(B + '/entrar'); const a = await api(p, '/api/cuenta/codigo', { telefono: tel }); await api(p, '/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba });
     await p.goto(B + url); await p.waitForTimeout(1500);
     const antes = (await p.locator('body').innerText()).length;
-    await c.setOffline(true); await p.waitForTimeout(24000); // más que su sondeo (15–20 s)
+    await c.setOffline(true); await p.waitForTimeout(24000); // ESPERA-FIJA: el sondeo de la pantalla es cada 15–20 s: el reloj de verdad es lo que se prueba
     const despues = (await p.locator('body').innerText().catch(() => '')).length;
     await c.close();
     return [nom, antes, despues];

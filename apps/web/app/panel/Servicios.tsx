@@ -12,6 +12,7 @@ import { citasGuardar, citasModulo, modeloGuardar, servicioGuardar, servicioMove
 import type { Ctx, Sec } from "./Panel";
 import { filaHerramientaSP } from "./SaludPro";
 import { filaHerramientaFiesta } from "./Fiestas";
+import { horasL } from "@/lib/fiestas-comun";
 import { filaHerramientaTrans } from "./Transporte";
 import { filaHerramientaNoche } from "./Noche";
 import { filaHerramientaEdu } from "./Edu";
@@ -208,7 +209,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
       unid: [E2("Por unidad", "Per unit"), E2("SALE «$14 POR JUEGO» Y CUÁNTOS NECESITAS SEGÚN TUS INVITADOS", "SHOWS “$14 PER SET” AND HOW MANY YOU NEED FOR YOUR GUESTS")], fijo: [E2("Precio fijo", "Fixed price"), ""],
       visita: [E2("Visita gratis", "Free visit"), E2("SALE «GRATIS · VISITA · 30 MIN»", "SHOWS “FREE · VISIT · 30 MIN”")], cotiza: [E2("Se cotiza", "Quoted"), E2("SALE «DESDE $X · TOTAL POR ESCRITO»", "SHOWS “FROM $X · TOTAL IN WRITING”")] };
     out.push({ type: "chips", k: E2("CÓMO LO COBRAS", "HOW YOU CHARGE"), help: KF[d.k]?.[1] || undefined, items: Object.entries(KF).map(([k, l]) => ({ l: l[0], v: d.k === k ? "selected" : "filter", onClick: () => setF({ k }) })) });
-    if (d.k === "pack") out.push({ type: "step", t: E2("Horas del paquete", "Package hours"), s: d.fh ? E2(`${d.fh} horas`, `${d.fh} hours`) : E2("Sin horas (todo el evento)", "No hours (whole event)"), v: d.fh ? `${d.fh} h` : "—", onM: () => setF({ fh: Math.max(0, d.fh - 1) }), onP: () => setF({ fh: Math.min(24, d.fh + 1) }) });
+    if (d.k === "pack") out.push({ type: "step", t: E2("Horas del paquete", "Package hours"), s: d.fh ? Number.isInteger(d.fh) ? (d.fh === 1 ? E2("1 hora", "1 hour") : E2(`${d.fh} horas`, `${d.fh} hours`)) : horasL(d.fh) : E2("Sin horas (todo el evento)", "No hours (whole event)"), v: d.fh ? horasL(d.fh) : "—", onM: () => setF({ fh: Math.max(0, d.fh - 1) }), onP: () => setF({ fh: Math.min(24, d.fh + 1) }) });
     if (d.k === "hora") out.push({ type: "step", t: E2("Mínimo de horas", "Minimum hours"), s: E2("Lo menos que se puede pedir.", "The least that can be booked."), v: `${d.fmin} h`, onM: () => setF({ fmin: Math.max(1, d.fmin - 1) }), onP: () => setF({ fmin: Math.min(12, d.fmin + 1) }) });
     if (d.k === "unid") out.push(
       { type: "field", k: E2("LA UNIDAD", "THE UNIT"), val: d.fu, max: 20, ph: E2("Ej. juego, mantel, porción, mesero", "e.g. set, linen, slice, server"), onChange: (v) => setF({ fu: v.slice(0, 20) }) },

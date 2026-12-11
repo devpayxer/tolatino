@@ -252,7 +252,8 @@ function Pieza({ b, M }: { b: Bloque; M: boolean }): ReactNode {
     case "chat": return (
       <div data-screen-label="Mi cuenta · chat con el negocio" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <div role="link" onClick={b.onBiz} {...tec(b.onBiz)} style={{ alignSelf: "center", display: "flex", alignItems: "center", gap: 8, padding: "6px 12px 6px 6px", borderRadius: 99, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.08)", cursor: "pointer", maxWidth: "100%", boxSizing: "border-box" }}>
-          <span style={{ width: 26, height: 26, borderRadius: 99, background: b.ph ? `${fotoFondo(b.ph, 26)} center/cover` : "rgba(11,14,18,.1)", flex: "none", display: "grid", placeItems: "center", font: "800 11px Sora,sans-serif" }}>{b.ph ? "" : b.ini}</span>
+          {/* QA2 · La inicial va siempre debajo y la foto encima: si la foto no carga (enlace roto, sin red) queda la inicial, no un hueco en blanco. */}
+          <span style={{ position: "relative", overflow: "hidden", width: 26, height: 26, borderRadius: 99, background: "rgba(11,14,18,.1)", flex: "none", display: "grid", placeItems: "center", font: "800 11px Sora,sans-serif" }}>{b.ini}{b.ph ? <span aria-hidden="true" style={{ position: "absolute", inset: 0, background: `${fotoFondo(b.ph, 26)} center/cover` }} /> : null}</span>
           <span style={{ font: `600 9.5px ${MONO}`, letterSpacing: ".06em", color: "rgba(11,14,18,.6)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{b.ctx}</span>
         </div>
         {b.msgs.map((m, i) => (

@@ -10839,7 +10839,7 @@
   {"id":"APP-FICHA-RESERVAR-DETALLES.e2-b3206c8a3088","es":"Solicitud de mesa","en":"Table request","max_len":40,"locked":false,"n":1,"donde":["app/(app)/n/[id]/reservar/Detalles.tsx"]},
   {"id":"APP-FICHA-RESERVAR-DETALLES.e2-ba4047d3f567","es":"2 horas","en":"2 hours","max_len":40,"locked":false,"n":2,"donde":["app/(app)/n/[id]/reservar/Detalles.tsx","app/panel/Reservas.tsx"]},
   {"id":"APP-FICHA-RESERVAR-DETALLES.e2-de369d11e887","es":"SIN DEPÓSITO · ","en":"NO DEPOSIT · ","max_len":40,"locked":false,"n":1,"donde":["app/(app)/n/[id]/reservar/Detalles.tsx"]},
-  {"id":"APP-FICHA-RESERVAR-DETALLES.e2-e6bf22bddb01","es":"1 hora","en":"1 hour","max_len":40,"locked":false,"n":3,"donde":["app/(app)/n/[id]/reservar/Detalles.tsx","app/panel/Menu.tsx","app/panel/Reservas.tsx"]},
+  {"id":"APP-FICHA-RESERVAR-DETALLES.e2-e6bf22bddb01","es":"1 hora","en":"1 hour","max_len":40,"locked":false,"n":4,"donde":["app/(app)/n/[id]/reservar/Detalles.tsx","app/panel/Menu.tsx","app/panel/Reservas.tsx","app/panel/Servicios.tsx"]},
   {"id":"APP-FICHA-RESERVAR-DETALLES.e2-ea955e3446c4","es":"A NOMBRE DE","en":"NAME","max_len":40,"locked":false,"n":3,"donde":["app/(app)/n/[id]/reservar/Detalles.tsx","app/(app)/privado/[num]/EstadoEvp.tsx","app/(app)/reserva/[num]/Estado.tsx"]},
   {"id":"APP-FICHA-RESERVAR-DETALLES.e2-f3a81bdcd33a","es":"Barra","en":"Bar","max_len":40,"locked":false,"n":1,"donde":["app/(app)/n/[id]/reservar/Detalles.tsx"]},
   {"id":"APP-FICHA-RESERVAR-DETALLES.e2-fb08e696cf36","es":"Se liberó la mesa","en":"The table was released","max_len":40,"locked":false,"n":1,"donde":["app/(app)/n/[id]/reservar/Detalles.tsx"]},
