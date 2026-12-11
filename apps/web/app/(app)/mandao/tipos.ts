@@ -2,7 +2,8 @@
 export type Bi = { es: string; en: string };
 export type Tipo = "send" | "fetch" | "between";
 /* «Tu gente»: las personas a quienes les mandas (o les pides) algo. El teléfono nunca llega aquí («••23»); de la dirección, la que guardó quien pide. */
-export type Gente = { id: string; nombre: string; apodo: string; tel: string; calle: string | null; conDireccion: boolean; lejos: boolean };
+export type Gente = { id: string; nombre: string; apodo: string; comoLeDices: string; tel: string; calle: string | null; conDireccion: boolean; lejos: boolean;
+  dir: { calle: string; apto: string; zip: string; notas: string } | null };   // QA4b · la dirección guardada, para editarla (sin el teléfono)
 export type Fase = "esperando" | "programado" | "buscando" | "recogiendo" | "en_camino" | "volviendo" | "entregado" | "devuelto" | "cancelado" | "sin_repartidor";
 /* Una fila de «Tus Mandaos»: lo que se dice en la tarjeta ya viene armado por el servidor (fase, total pagado, a quién). */
 // 9w-12k2 · cobro: lo que dice el lado derecho de la fila, ya armado por el servidor (monto, «Reembolsado», «En curso» o «Sin cobro»; nunca «$0.00»).

@@ -2,7 +2,7 @@
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { misDirecciones } from "@/lib/direcciones";
 import { llamadaDisponible, pedirLlamada } from "@/lib/llamada";
-import { agregarContacto, cancelarMandao, calificarMandao, cotizarMandao, linkParaCompartir, pedirMandao, programarMandao, quitarCadaSemana, reenviarLink, reintentarMandao, repetirCadaSemana, repetirMandao, revocarLinkMandao, ventanaProgramarMin, type BorradorMandao, type OtraVez, type PedidoMandao } from "@/lib/mandao-cliente";
+import { agregarContacto, cancelarMandao, editarContacto, quitarContacto, calificarMandao, cotizarMandao, linkParaCompartir, pedirMandao, programarMandao, quitarCadaSemana, reenviarLink, reintentarMandao, repetirCadaSemana, repetirMandao, revocarLinkMandao, ventanaProgramarMin, type BorradorMandao, type OtraVez, type PedidoMandao } from "@/lib/mandao-cliente";
 import { vistaCot, ventanaISO } from "@/lib/mandao-vista";
 import { dentroDelTope } from "@/lib/topes";
 import { ubicacion } from "@/lib/ubicacion";
@@ -43,11 +43,29 @@ async function borrador(userId: string, e: Entrada): Promise<{ ok: true; b: Borr
   return { ok: true, b: { ciudad, tipo: e.tipo, vuelta: !!e.vuelta, miDireccion, para: e.para, de: e.tipo === "between" ? e.de : null, direccion, propinaCents: PROP(e.propinaCents) } };
 }
 
-export async function mAgregarGente(nombre: string, apodo: string, telefono: string): Promise<{ ok: true; id: string; yaEstaba: boolean } | { ok: false; msg: Bi }> {
+/* La dirección de una persona de tu gente que manda la pantalla: solo texto y un pin opcional; el servidor la ubica, la pone en la ciudad y decide (mandao-gente.ts). */
+export type LugarGente = { calle: string; apto?: string; zip: string; notas?: string; pin?: { lat: number; lng: number } | null };
+const lugarDe = (l: LugarGente | null | undefined) => l && typeof l === "object" && String(l.calle ?? "").trim()
+  ? { calle: String(l.calle), apto: l.apto ? String(l.apto) : null, zip: String(l.zip ?? ""), notas: l.notas ? String(l.notas) : null, pin: l.pin && Number.isFinite(Number(l.pin.lat)) && Number.isFinite(Number(l.pin.lng)) ? { lat: Number(l.pin.lat), lng: Number(l.pin.lng) } : null }
+  : null;
+export async function mAgregarGente(nombre: string, apodo: string, telefono: string, lugar?: LugarGente | null): Promise<{ ok: true; id: string; yaEstaba: boolean } | { ok: false; msg: Bi }> {
   const u = await quien();
   if (!u) return SIN;
-  const r = await agregarContacto(u.id, { nombre: String(nombre ?? ""), comoLeDices: String(apodo ?? "").trim() || null, telefono: String(telefono ?? ""), ciudad: (await ubicacion(u)).c.id });
+  const r = await agregarContacto(u.id, { nombre: String(nombre ?? ""), comoLeDices: String(apodo ?? "").trim() || null, telefono: String(telefono ?? ""), lugar: lugarDe(lugar), ciudad: (await ubicacion(u)).c.id });
   return r.ok ? { ok: true, id: r.id, yaEstaba: r.yaEstaba } : r;
+}
+/* «Tu gente» · Editar (cómo le dices y su dirección) y Quitar (estado: nada se borra). Solo personas TUYAS: el servidor mira la sesión, nunca un dueño que mande la pantalla. */
+export async function mEditarGente(id: string, apodo: string, lugar: LugarGente | null): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  const u = await quien();
+  if (!u) return SIN;
+  if (!(await cabe(u.id))) return MUCHAS;
+  return editarContacto(u.id, String(id ?? ""), { comoLeDices: String(apodo ?? "").trim() || null, lugar: lugarDe(lugar) });
+}
+export async function mQuitarGente(id: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  const u = await quien();
+  if (!u) return SIN;
+  if (!(await cabe(u.id))) return MUCHAS;
+  return quitarContacto(u.id, String(id ?? ""));
 }
 /* 9w-12h2 (M6) · Cada cotización mide la ruta en el servidor y deja su fila: hasta COTIZAR_MIN por persona en un minuto (compartido entre procesos). */
 const COTIZAR_MIN = 30;

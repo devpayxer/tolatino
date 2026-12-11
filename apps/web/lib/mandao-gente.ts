@@ -38,6 +38,12 @@ export async function ubicarLugar(l: LugarIn | null | undefined): Promise<{ call
   return { calle, apto: apto || null, zip, notas: notas || null, punto: { lat: p.lat, lng: p.lng } };
 }
 
+/* Su código postal es de la ciudad del contacto (cities.zips: lo mismo con lo que el Mandao revisa cada dirección, fueraDeLaCiudad de mandao-cliente.ts). */
+async function zipEnCiudad(ciudad: string, zip: string): Promise<boolean> {
+  return !!(await db().query<{ ok: boolean }>(`select coalesce((select $2::text = any (c.zips) from cities c where c.id = $1), false) as ok`, [ciudad, zip])).rows[0]?.ok;
+}
+const FUERA = () => no("Esa dirección no está en tu ciudad. Escribe una de tu ciudad.", "That address isn't in your city. Enter one in your city.");
+
 const PRIMERO = (x: string) => `split_part(btrim(${x}), ' ', 1)`;
 const INICIALES = (x: string) => `upper(left(split_part(btrim(${x}), ' ', 1), 1) || coalesce(left(nullif(split_part(btrim(${x}), ' ', 2), ''), 1), ''))`;
 
@@ -71,6 +77,7 @@ export async function agregarContacto(userId: string, c: ContactoNuevo): Promise
   if (!(await db().query(`select 1 from cities where id = $1`, [String(c?.ciudad ?? "")])).rowCount) return no("Elige tu ciudad.", "Choose your city.");
   const lugar = c?.lugar ? await ubicarLugar(c.lugar) : null;
   if (c?.lugar && !lugar) return no("No encontramos esa dirección. Revísala o mueve el pin a la puerta.", "We couldn't find that address. Check it or move the pin to the door.");
+  if (lugar && !(await zipEnCiudad(String(c.ciudad), lugar.zip))) return FUERA();
   const h = huella(tel);
   try {
     const r = (await db().query<{ id: string }>(
@@ -87,6 +94,26 @@ export async function agregarContacto(userId: string, c: ContactoNuevo): Promise
   }
   const ya = (await db().query<{ id: string }>(`select id::text from mandao_contacts where user_id = $1::uuid and phone_hash = $2 and status = 'active'`, [userId, h])).rows[0];
   return ya ? { ok: true, id: ya.id, yaEstaba: true } : no("Vuelve a intentarlo.", "Try again.");
+}
+
+/* Editar a una persona TUYA y viva: cómo le dices y su dirección (null = sin dirección). Su nombre y su teléfono no cambian (el disparador de la base: otra persona =
+   otra fila). De otra persona: no existe. El servidor ubica la dirección y la pone en la ciudad de la persona; nada de esto sale del servidor con el teléfono. */
+export async function editarContacto(userId: string, id: string, c: { comoLeDices?: string | null; lugar?: LugarIn | null }): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  const NADA = no("Esa persona ya no está.", "That person is no longer there.");
+  if (!UUIDRE.test(String(userId)) || !ID.test(String(id))) return NADA;
+  const apodo = c?.comoLeDices ? limpio(c.comoLeDices, 40) : null;
+  if (apodo && apodo.length > 20) return no("«Cómo le dices» va hasta 20 letras.", "\"What you call them\" goes up to 20 characters.");
+  const ya = (await db().query<{ ciudad: string }>(`select city_id as ciudad from mandao_contacts where id = $1::bigint and user_id = $2::uuid and status = 'active'`, [id, userId])).rows[0];
+  if (!ya) return NADA;
+  const lugar = c?.lugar ? await ubicarLugar(c.lugar) : null;
+  if (c?.lugar && !lugar) return no("No encontramos esa dirección. Revísala o mueve el pin a la puerta.", "We couldn't find that address. Check it or move the pin to the door.");
+  if (lugar && !(await zipEnCiudad(ya.ciudad, lugar.zip))) return FUERA();
+  const n = (await db().query(
+    `update mandao_contacts set nickname = $3, street = $4, apt = $5, zip = $6, instructions = $7,
+            geo = case when $8::float8 is null then null else st_setsrid(st_makepoint($8::float8, $9::float8), 4326)::geography end
+      where id = $1::bigint and user_id = $2::uuid and status = 'active'`,
+    [id, userId, apodo || null, lugar?.calle ?? null, lugar?.apto ?? null, lugar?.zip ?? null, lugar?.notas ?? null, lugar?.punto.lng ?? null, lugar?.punto.lat ?? null])).rowCount;
+  return n ? { ok: true } : NADA;
 }
 
 /* Quitar (una vez; nada se borra). De otra persona: no existe. */

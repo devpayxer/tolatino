@@ -18,7 +18,8 @@ export const cuandoVentana = (v: { desde: string; hasta: string }) => {
     en: `${NY(v.desde, { weekday: "short", month: "short", day: "numeric" }, "en-US")} · ${h("en-US")}–${NY(v.hasta, { hour: "numeric", minute: "2-digit", hour12: true }, "en-US").replace(":00", "")}` };
 };
 
-export const vistaGente = (c: Contacto): Gente => ({ id: c.id, nombre: c.nombre, apodo: c.comoLeDices || c.primero, tel: c.tel, calle: c.direccion ? `${c.direccion.calle}${c.direccion.apto ? `, ${c.direccion.apto}` : ""}` : null, conDireccion: !!c.direccion, lejos: c.lejos });
+export const vistaGente = (c: Contacto): Gente => ({ id: c.id, nombre: c.nombre, apodo: c.comoLeDices || c.primero, comoLeDices: c.comoLeDices ?? "", tel: c.tel, calle: c.direccion ? `${c.direccion.calle}${c.direccion.apto ? `, ${c.direccion.apto}` : ""}` : null, conDireccion: !!c.direccion, lejos: c.lejos,
+  dir: c.direccion ? { calle: c.direccion.calle, apto: c.direccion.apto ?? "", zip: c.direccion.zip, notas: c.direccion.notas ?? "" } : null });
 const FASE: Record<EstadoMandao, Fase> = { esperando: "esperando", programado: "programado", buscando: "buscando", va_a_recoger: "recogiendo", recogiendo: "recogiendo", en_camino: "en_camino", volviendo: "volviendo", entregado: "entregado", devuelto: "devuelto", sin_repartidor: "sin_repartidor", cancelado: "cancelado" };
 export const faseDe = (e: EstadoMandao): Fase => FASE[e];
 /* 9w-12k2 · Lo que dice el lado derecho de la fila, decidido aquí (la pantalla solo lo muestra): la cifra si se cobró algo; si no, lo que de verdad pasó.

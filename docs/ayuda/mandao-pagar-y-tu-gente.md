@@ -4,7 +4,7 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 
 ## Qué hace
 - **Tu gente** guarda a las personas a quienes mandas o de quienes recibes un Mandao: su nombre, cómo le dices (opcional), su teléfono y, si quieres,
-  su dirección. Solo tú ves tu lista. Del teléfono se ven los dos últimos números («••23»); nunca se enseña completo.
+  su dirección (la buscas como en Mi cuenta: escribes y salen sugerencias, o usas tu ubicación y mueves el pin a la puerta). Solo tú ves tu lista. Del teléfono se ven los dos últimos números («••23»); nunca se enseña completo. Con la dirección guardada de dos personas puedes pedir **De una persona a otra** (de casa de Mami a la de Tía Rosa).
 - **Pagar:** antes de pedir ves el precio de cada viaje (la distancia la mide To'Latino), el cargo de To'Latino y el **total con la propina** (lo
   calcula To'Latino; es lo que se retiene). Se paga con una de tus **tarjetas guardadas**: la cancelación con cargo, la propina de después y el
   «cada semana» se cobran después con esa misma tarjeta. Al pedir, el viaje y la propina quedan **retenidos**; el viaje se cobra cuando el
@@ -14,10 +14,14 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 
 ## Cómo se usa
 1. En **Tu gente**, toca **Agregar**: escribe su nombre y su teléfono de EE. UU. (de los 48 estados y DC; no de Puerto Rico, el Caribe, Canadá,
-   Alaska ni Hawái: el link le llega por SMS). La dirección es opcional; si no la tienes, ella la puede poner con su link.
+   Alaska ni Hawái: el link le llega por SMS). La dirección es opcional: escríbela en el buscador y elige una sugerencia (tiene que ser de tu ciudad); si no
+   la tienes, ella la puede poner con su link. Para **De una persona a otra** las dos personas necesitan su dirección guardada.
 2. Pide el Mandao: elige a la persona, la dirección (la guardada, otra o «que la ponga ella») y cuándo. Revisa el precio y la propina (No, $2, $3,
    $5) y toca **Pagar**.
-3. Para quitar a alguien de tu gente, ábrelo y toca **Quitar**. Los Mandaos que ya pediste no cambian.
+3. Para **editar** a alguien, en Tu gente toca **Editar**, luego a la persona: puedes cambiar cómo le dices y su dirección (o dejarla vacía). Su nombre y
+   su teléfono no se cambian: si es otra persona, quítala y agrégala. Toca **Guardar**.
+   Para **quitarla**, en esa misma hoja toca **Quitar de tu gente** y confirma. Ya no sale en tu lista ni al mandar; los Mandaos que ya pediste no cambian y
+   puedes agregarla otra vez con su teléfono.
 4. Para dejar de repetir un Mandao semanal, en **Tus Mandaos › Cada semana** toca **Quitar**.
 
 ## Reglas
@@ -28,6 +32,8 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 - **La propina** es 100 % del repartidor. La de después de entregar se da una sola vez.
 - **Programado:** hasta 6 días adelante (la retención en tu tarjeta dura unos 7). Solo un Mandao programado se repite cada semana.
 - **Calificar** se hace una vez, solo quien lo pidió, y cuando ya te lo entregaron.
+- **La dirección de una persona** la ubica To'Latino: tiene que existir y ser de tu ciudad; si no, no se guarda y te decimos por qué. Solo tú la ves y la cambias.
+- **Mandao no asegura lo que mandas:** el paso de pagar lo dice; no hay cobertura si algo se pierde o se daña.
 - **Tu gente** llega hasta 100 personas. El mismo teléfono otra vez es la misma persona. No te puedes agregar a ti.
 - **«Que la ponga ella»:** como el precio sale después, al pagar ves **lo más que puede costar** («como máximo $X»: el viaje a la distancia máxima de
   tu ciudad, con todos los recargos). Nunca se retiene más que eso.
@@ -52,6 +58,8 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 | Llegaste al tope de links | No se pide ni se cobra nada: te decimos si es tu tope del día o el de ese teléfono, y cuándo intentar otra vez. |
 | El tope de links se llenó justo mientras pedías | Tu Mandao queda pedido, pero su link no salió: te decimos por qué (en la pantalla del Mandao también) y queda **Reenviar link** para intentarlo cuando se pueda. |
 | Nadie lo tomó y tocas **Intentar de nuevo** o **Programarlo** | Se retiene otra vez lo mismo que pagaste (viaje y propina). Dos toques son un solo cobro. Si tu banco rechaza, no se cobra nada: con **Intentar de nuevo** sigue en «Nadie lo tomó»; al programarlo, el Mandao se cancela sin cargo. Si tu banco pide confirmar, confírmalo en la hoja y sigue donde quedó. Si el banco no contesta, inténtalo en un momento (si llegó a retener algo, se suelta solo). Con tu cuenta en borrado solo se puede **Intentar de nuevo** (sale ahora). |
+| Escribes una dirección que no se encuentra o es de otra ciudad | No se guarda la persona ni el cambio: revisa la calle y el número, o mueve el pin a la puerta. |
+| Quitas a alguien de tu gente | Deja de salir en tu lista y como opción al mandar (también en «¿De quién?»); nada se borra y los Mandaos ya pedidos no cambian. |
 | Un contacto tiene un teléfono de fuera de EE. UU. | Un Mandao que le manda link no se pide: «Solo mandamos el link a teléfonos de EE. UU.». |
 | La dirección es la misma en las dos puntas | No se pide: no es un viaje. |
 | Eliges una tarjeta que no está guardada | No se pide: elige una de tus tarjetas guardadas (o guarda una nueva). |
@@ -75,7 +83,7 @@ de después, cada semana). Para eso tu banco tiene que tener la tarjeta guardada
 
 ### What it does
 - **Your people** saves the people you send to or receive a Mandao from: their name, what you call them (optional), their phone and, if you want,
-  their address. Only you see your list. Only the last two digits of the phone show («••23»); it is never shown in full.
+  their address (you look it up like in My account: type and pick a suggestion, or use your location and move the pin to the door). Only you see your list. Only the last two digits of the phone show («••23»); it is never shown in full.
 - **Paying:** before ordering you see the price of each trip (To'Latino measures the distance), To'Latino's fee and the **total with the tip** (To'Latino
   calculates it; it is what is held). You pay with one of your **saved cards**: a cancellation fee, the after-delivery tip and «every week» are
   charged later to that same card. When you order, the trip and the tip are **held**; the trip is charged when the driver taps «Picked up» and the
@@ -85,10 +93,14 @@ de después, cada semana). Para eso tu banco tiene que tener la tarjeta guardada
 
 ### How to use it
 1. In **Your people**, tap **Add**: write their name and U.S. phone (from the 48 states and DC; not Puerto Rico, the Caribbean, Canada, Alaska or
-   Hawaii: the link reaches them by SMS). The address is optional; if you don't have it, they can add it with their link.
+   Hawaii: the link reaches them by SMS). The address is optional: type it in the search box and pick a suggestion (it must be in your city); if you don't
+   have it, they can add it with their link. **From one person to another** needs a saved address for both people.
 2. Order the Mandao: choose the person, the address (the saved one, another or «let them add it») and when. Check the price and the tip (No, $2, $3,
    $5) and tap **Pay**.
-3. To remove someone from your people, open them and tap **Remove**. Mandaos you already ordered don't change.
+3. To **edit** someone, in Your people tap **Edit**, then the person: you can change what you call them and their address (or leave it empty). Their name
+   and phone can't be changed: if it's someone else, remove and add them. Tap **Save**.
+   To **remove** them, in that same sheet tap **Remove from your people** and confirm. They no longer show in your list or when you send; Mandaos you
+   already ordered don't change, and you can add them again with their phone.
 4. To stop a weekly Mandao, in **Your Mandaos › Every week** tap **Remove**.
 
 ### Rules
@@ -99,6 +111,8 @@ de después, cada semana). Para eso tu banco tiene que tener la tarjeta guardada
 - **The tip** is 100 % for the driver. The after-delivery tip can be given only once.
 - **Scheduled:** up to 6 days ahead (the hold on your card lasts about 7). Only a scheduled Mandao can repeat every week.
 - **Rating** happens once, only by whoever ordered it, and once it was delivered.
+- **A person's address** is located by To'Latino: it must exist and be in your city; if not, it isn't saved and we tell you why. Only you see and change it.
+- **Mandao does not insure what you send:** the pay step says so; there is no coverage if something is lost or damaged.
 - **Your people** goes up to 100 people. The same phone again is the same person. You can't add yourself.
 - **«Let them add it»:** since the price comes later, when paying you see **the most it can cost** («at most $X»: the trip at your city's maximum
   distance, with every surcharge). Never more than that is held.
@@ -123,6 +137,8 @@ de después, cada semana). Para eso tu banco tiene que tener la tarjeta guardada
 | You reached the link limit | Nothing is ordered or charged: we tell you whether it's your daily limit or that phone's, and when to try again. |
 | The link limit filled up right while you were ordering | Your Mandao is ordered, but its link didn't go out: we tell you why (on the Mandao screen too) and **Resend link** stays there to try when it can. |
 | No driver took it and you tap **Try again** or **Schedule it** | The same amount you paid (trip and tip) is held again. Two taps are one charge. If your bank declines, nothing is charged: with **Try again** it stays in «No driver took it»; when scheduling, the Mandao is canceled at no charge. If your bank asks to confirm, confirm it in the sheet and it continues where it was. If the bank doesn't answer, try again in a moment (if anything was held, it's released on its own). With your account being deleted only **Try again** works (it goes out now). |
+| You type an address that can't be found or is in another city | The person or the change isn't saved: check the street and number, or move the pin to the door. |
+| You remove someone from your people | They stop showing in your list and as an option when sending (also in «From whom?»); nothing is deleted and Mandaos already ordered don't change. |
 | A contact has a phone outside the U.S. | A Mandao that sends them a link can't be ordered: «We only send the link to U.S. phone numbers.» |
 | Both ends are the same address | It can't be ordered: it isn't a trip. |
 | You choose a card that isn't saved | It can't be ordered: choose one of your saved cards (or save a new one). |

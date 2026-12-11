@@ -20,7 +20,8 @@ mismos lugares, lo mismo, el mismo detalle, la misma propina y la misma tarjeta,
 ## Reglas
 - **Lo que no se manda:** dinero en efectivo, armas o municiones, drogas, medicinas controladas o con receta, alcohol o cigarrillos, animales, y
   nada de más de 25 lb o que no quepa en un carro. Para pedir tienes que aceptar la lista vigente; si la lista cambia, la vuelves a aceptar.
-- **Valor declarado:** hasta **$100**. Mandao no asegura lo que mandas: no mandes nada que valga más.
+- **Mandao no asegura lo que mandas.** No hay cobertura ni seguro: si algo se pierde o se daña, Mandao no lo cubre. Por eso no mandes nada que no puedas perder. Lo dice también el paso de pagar.
+- **Valor declarado:** hasta **$100** (es el tope de lo que se puede declarar al pedir, no una cobertura). No mandes nada que valga más.
 - **La otra persona** (`link-de-entrega.md`) recibe un link para seguir el envío y, si se lo dejas, para poner su dirección o escoger su hora. Ese link vence a los 7 días
   (o 24 horas después de terminar), se queda en el primer teléfono que lo abre y su dirección u hora se ponen **una sola vez**.
 - **El código para recibir:** quien recibe tiene un código de 4 números (en su app o en su link). Lo dice solo cuando tiene lo suyo en la mano. Si
@@ -101,7 +102,8 @@ places, the same item, note, tip and card, at that day's price. We tell you if a
 ### Rules
 - **What can't be sent:** cash, weapons or ammunition, drugs, controlled or prescription medicine, alcohol or cigarettes, animals, and anything
   over 25 lb or that doesn't fit in a car. To order you accept the current list; if the list changes, you accept it again.
-- **Declared value:** up to **$100**. Mandao does not insure what you send: don't send anything worth more.
+- **Mandao does not insure what you send.** There is no coverage or insurance: if something is lost or damaged, Mandao does not cover it. So don't send anything you can't afford to lose. The pay step says this too.
+- **Declared value:** up to **$100** (the most you can declare when ordering, not a coverage). Don't send anything worth more.
 - **The other person** (`link-de-entrega.md`) gets a link to follow the delivery and, if you let them, to add their address or choose their time. The link expires after
   7 days (or 24 hours after it ends), stays on the first phone that opens it, and the address or time is added **only once**.
 - **The code to receive:** whoever receives has a 4-digit code (in their app or link). They say it only once they have their item in hand. If it is

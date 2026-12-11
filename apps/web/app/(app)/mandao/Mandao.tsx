@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { useAncho } from "@/app/_ancho/Ancho";
 import { DireccionCampo, type ValorDir } from "@/app/_dir/DireccionCampo";
+import { GenteHoja } from "./GenteHoja";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { prellenarMandao } from "@/lib/mandao-compa";
 import { uuid } from "@/lib/uuid";
@@ -24,7 +25,7 @@ import type { Bi, Cot, Entrada, FilaMandao, Fase, Gente, Inicio, Seguimiento, Ti
 const SIN_RED = { ok: false as const, msg: { es: "No hay conexión. Revisa tu internet y vuelve a intentarlo.", en: "No connection. Check your internet and try again." } };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const sin = <A extends any[], R>(f: (...a: A) => Promise<R>) => async (...a: A): Promise<R> => { try { return await f(...a); } catch { return SIN_RED as unknown as R; } };
-const mAgregarGente = sin(ACC.mAgregarGente), mCalificar = sin(ACC.mCalificar), mCancelar = sin(ACC.mCancelar), mCompartir = sin(ACC.mCompartir), mCotizar = sin(ACC.mCotizar), mLlamar = sin(ACC.mLlamar), mPedir = sin(ACC.mPedir), mProgramar = sin(ACC.mProgramar),
+const mAgregarGente = sin(ACC.mAgregarGente), mEditarGente = sin(ACC.mEditarGente), mQuitarGente = sin(ACC.mQuitarGente), mCalificar = sin(ACC.mCalificar), mCancelar = sin(ACC.mCancelar), mCompartir = sin(ACC.mCompartir), mCotizar = sin(ACC.mCotizar), mLlamar = sin(ACC.mLlamar), mPedir = sin(ACC.mPedir), mProgramar = sin(ACC.mProgramar),
   mQuitarSemana = sin(ACC.mQuitarSemana), mReenviar = sin(ACC.mReenviar), mReintentar = sin(ACC.mReintentar), mRepetir = sin(ACC.mRepetir), mRepetirSemana = sin(ACC.mRepetirSemana), mRevocarLink = sin(ACC.mRevocarLink);
 
 type N = "Icon" | "Button" | "Chip" | "Tag" | "OrderTracker";
@@ -96,7 +97,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   const [w, setW] = useState<W | null>(null), [hojaPago, setHojaPago] = useState(false), [tarjetas, setTarjetas] = useState<Tarjeta[]>(inicio.pago?.tarjetas ?? []), [aviso, setAviso] = useState(""), [reglas, setReglas] = useState(false), [compa, setCompa] = useState("");
   const [cot, setCot] = useState<Cot | null>(null), [cotizando, setCotizando] = useState(false), [subiendo, setSubiendo] = useState(false), [errPedido, setErrPedido] = useState("");
   const clave = useRef(uuid()), fotoRef = useRef<HTMLInputElement>(null);
-  const [gente, setGente] = useState<Gente[]>(inicio.gente), [agregando, setAgregando] = useState(false), [ag, setAg] = useState({ nombre: "", telefono: "", apodo: "" });
+  const [gente, setGente] = useState<Gente[]>(inicio.gente), [hoja, setHoja] = useState<null | "nueva" | string>(null), [editando, setEditando] = useState(false);
   useEffect(() => setGente(inicio.gente), [inicio.gente]);
   const dire = inicio.miDireccion;
   const toast = (t: string) => { setAviso(t); window.setTimeout(() => setAviso(""), 3200); };
@@ -169,7 +170,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
     start(async () => {
       const r = await mAgregarGente(w.nuevo!.nombre, "", w.nuevo!.telefono);
       if (!r.ok) { toast(es ? r.msg.es : r.msg.en); return; }
-      setGente((L) => (L.some((g) => g.id === r.id) ? L : [...L, { id: r.id, nombre: w.nuevo!.nombre.trim(), apodo: w.nuevo!.nombre.trim().split(" ")[0] ?? "", tel: "", calle: null, conDireccion: false, lejos: false }]));
+      setGente((L) => (L.some((g) => g.id === r.id) ? L : [...L, { id: r.id, nombre: w.nuevo!.nombre.trim(), apodo: w.nuevo!.nombre.trim().split(" ")[0] ?? "", comoLeDices: "", tel: "", calle: null, conDireccion: false, lejos: false, dir: null }]));
       setW((x) => (x ? { ...x, para: r.id, nuevoOn: false, nuevo: null, paso: 2 } : x)); refrescar(router);
     });
   };
@@ -227,9 +228,10 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
             <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: `800 16px/1.25 ${SORA}`, letterSpacing: "-.02em" }}>{L[0]}</span><span style={{ display: "block", marginTop: 3, font: "600 12.5px/1.45 Manrope,sans-serif", color: "var(--tl-text-3)" }}>{L[1]}</span></span>
             <Icon name="chevronRight" size={16} color="var(--tl-text-3)" /></button>); })}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}><div style={K}>{E2("TU GENTE", "YOUR PEOPLE")}</div>
-        <button type="button" onClick={() => setAgregando(true)} style={{ minHeight: 44, minWidth: 44, border: 0, background: "transparent", font: "700 13px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}>{E2("Agregar", "Add")}</button></div>
+        {gente.length ? <button type="button" onClick={() => setEditando((x) => !x)} aria-pressed={editando} style={{ minHeight: 44, minWidth: 44, border: 0, background: "transparent", font: "700 13px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer", marginLeft: "auto" }}>{editando ? E2("Listo", "Done") : E2("Editar", "Edit")}</button> : null}
+        <button type="button" onClick={() => setHoja("nueva")} style={{ minHeight: 44, minWidth: 44, border: 0, background: "transparent", font: "700 13px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer", marginLeft: gente.length ? 0 : "auto" }}>{E2("Agregar", "Add")}</button></div>
       {gente.length ? <div style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 4 }}>{gente.map((g) => (
-        <button key={g.id} type="button" disabled={!inicio.encendido} onClick={() => iniciar("send", g.id)} aria-label={E2(`Mandarle algo a ${g.apodo || g.nombre}`, `Send ${g.apodo || g.nombre} something`)} style={{ flex: "none", width: 78, minHeight: 44, border: 0, background: "transparent", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, color: "var(--tl-ink)" }}>
+        <button key={g.id} type="button" disabled={!editando && !inicio.encendido} onClick={() => (editando ? setHoja(g.id) : iniciar("send", g.id))} aria-label={editando ? E2(`Editar a ${g.apodo || g.nombre}`, `Edit ${g.apodo || g.nombre}`) : E2(`Mandarle algo a ${g.apodo || g.nombre}`, `Send ${g.apodo || g.nombre} something`)} style={{ flex: "none", width: 78, minHeight: 44, border: 0, background: "transparent", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, color: "var(--tl-ink)" }}>
           <span style={{ width: 52, height: 52, borderRadius: 18, background: "var(--tl-ds-f1efea)", display: "grid", placeItems: "center", font: `800 14px ${SORA}` }}>{ini(g.apodo || g.nombre)}</span>
           <span style={{ font: "700 12px Manrope,sans-serif", maxWidth: 76, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.apodo || g.nombre.split(" ")[0]}</span></button>))}</div>
         : <div style={{ font: "600 13px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("Agrega a tu mamá, a tu abuela, a quien más mandas cosas.", "Add your mom, your grandma, whoever you send things to most.")}</div>}
@@ -334,8 +336,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
             <div style={K}>{E2("PROPINA PARA EL REPARTIDOR · 100% SUYA", "TIP FOR THE DRIVER · 100% THEIRS")}</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 8 }}>{TIPS.map((v) => <button key={v} type="button" aria-pressed={w.propinaCents === v} onClick={() => al({ propinaCents: v })} style={{ minHeight: 44, borderRadius: 14, cursor: "pointer", font: "800 14px Manrope,sans-serif", border: w.propinaCents === v ? "1.5px solid var(--tl-ink)" : "1px solid var(--tl-line-strong)", background: w.propinaCents === v ? "var(--tl-ink)" : "var(--tl-white)", color: w.propinaCents === v ? "var(--tl-white)" : "var(--tl-ink)" }}>{v ? usd(v) : "No"}</button>)}</div>
             <button type="button" onClick={() => setHojaPago(true)} aria-label={E2("Cambiar la tarjeta", "Change the card")} style={{ ...card(true), padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", font: "700 13px Manrope,sans-serif" }}><Icon name="card" size={15} /><span style={{ flex: 1 }}>{pm ? tarjetaL(pm) : E2("Agregar una tarjeta", "Add a card")}</span><span style={{ color: "var(--tl-action)" }}>{E2("Cambiar", "Change")}</span></button>
-            <Nota>{inicio.cancelGratisMin > 0 ? E2(`Cubrimos hasta $100 si algo se pierde o se daña. Cancelar es gratis hasta ${inicio.cancelGratisMin} min después de que un repartidor acepta, y mientras no vaya hacia la recogida.`, `We cover up to $100 if something is lost or damaged. Canceling is free until ${inicio.cancelGratisMin} min after a driver accepts, and while they aren't heading to the pickup.`)
-              : E2("Cubrimos hasta $100 si algo se pierde o se daña. Cancelar es gratis hasta que un repartidor acepta y mientras no vaya hacia la recogida.", "We cover up to $100 if something is lost or damaged. Canceling is free until a driver accepts and while they aren't heading to the pickup.")}</Nota>
+            <Nota>{inicio.cancelGratisMin > 0 ? E2(`Mandao no asegura lo que mandas. Cancelar es gratis hasta ${inicio.cancelGratisMin} min después de que un repartidor acepta, y mientras no vaya hacia la recogida.`, `Mandao doesn't insure what you send. Canceling is free until ${inicio.cancelGratisMin} min after a driver accepts, and while they aren't heading to the pickup.`)
+              : E2("Mandao no asegura lo que mandas. Cancelar es gratis hasta que un repartidor acepta y mientras no vaya hacia la recogida.", "Mandao doesn't insure what you send. Canceling is free until a driver accepts and while they aren't heading to the pickup.")}</Nota>
             {errPedido ? <Nota tono="danger">{errPedido}</Nota> : null}
           </>) : null}
       </>
@@ -470,14 +472,18 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
       </div>
       {hojaPago && inicio.pago ? <MetodoPago es={es} tarjetas={tarjetas} sel={w?.pm ?? null} declinada={null} modo={inicio.pago.modo} pk={inicio.pago.pk} nota={E2("PARA TU MANDAO · SE COBRA AL PEDIR", "FOR YOUR MANDAO · CHARGED WHEN YOU ORDER")} guardarSiempre onClose={() => setHojaPago(false)}
         onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); al({ pm: t.pm }); setHojaPago(false); }} /> : null}
-      {agregando ? <div role="dialog" aria-modal="true" aria-label={E2("Agregar a tu gente", "Add to your people")} style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(11,14,18,.5)", display: "grid", placeItems: desk ? "center" : "end center" }} onClick={() => setAgregando(false)}>
-        <div onClick={(e) => e.stopPropagation()} style={{ width: "min(440px,100%)", background: "var(--tl-white)", borderRadius: desk ? 22 : "22px 22px 0 0", padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ font: `800 18px ${SORA}` }}>{E2("Agregar a tu gente", "Add to your people")}</div>
-          <input style={input} aria-label={E2("Nombre", "Name")} placeholder={E2("Nombre completo", "Full name")} value={ag.nombre} onChange={(e) => setAg({ ...ag, nombre: e.target.value })} />
-          <input style={input} aria-label={E2("Cómo le dices", "What you call them")} placeholder={E2("Cómo le dices (Mami, Abuela…)", "What you call them (Mom, Grandma…)")} value={ag.apodo} onChange={(e) => setAg({ ...ag, apodo: e.target.value })} />
-          <input style={input} aria-label={E2("Teléfono", "Phone")} placeholder={E2("Teléfono", "Phone")} inputMode="tel" value={ag.telefono} onChange={(e) => setAg({ ...ag, telefono: e.target.value })} />
-          <div style={{ display: "flex" }}><Button variant="primary" size="lg" block disabled={pend || ag.nombre.trim().length < 2 || ag.telefono.replace(/\D/g, "").length < 10} onClick={() => start(async () => { const r = await mAgregarGente(ag.nombre, ag.apodo, ag.telefono); if (r.ok) { setAg({ nombre: "", telefono: "", apodo: "" }); setAgregando(false); toast(r.yaEstaba ? E2("Ya estaba en tu gente (mismo teléfono)", "Already in your people (same phone)") : E2("Agregado a tu gente", "Added to your people")); refrescar(router); } else toast(es ? r.msg.es : r.msg.en); })}>{E2("Agregar", "Add")}</Button></div>
-          <div style={{ display: "flex" }}><Button variant="secondary" size="lg" block onClick={() => setAgregando(false)}>{E2("Cancelar", "Cancel")}</Button></div></div></div> : null}
+      {hoja ? <GenteHoja key={hoja} es={es} desk={desk} persona={hoja === "nueva" ? null : gente.find((g) => g.id === hoja) ?? null} ocupado={pend} onClose={() => setHoja(null)}
+        onGuardar={async (d) => {
+          if (hoja === "nueva") {
+            const r = await mAgregarGente(d.nombre, d.apodo, d.telefono, d.lugar);
+            if (r.ok) { setHoja(null); toast(r.yaEstaba ? E2("Ya estaba en tu gente (mismo teléfono)", "Already in your people (same phone)") : E2("Agregado a tu gente", "Added to your people")); refrescar(router); return { ok: true as const }; }
+            return r;
+          }
+          const r = await mEditarGente(hoja, d.apodo, d.lugar);
+          if (r.ok) { setHoja(null); toast(E2("Guardado", "Saved")); refrescar(router); }
+          return r;
+        }}
+        onQuitar={async () => { const r = await mQuitarGente(hoja); if (r.ok) { setHoja(null); setEditando(false); toast(E2("Quitado de tu gente", "Removed from your people")); refrescar(router); } return r; }} /> : null}
       {reglas && lista ? <div role="dialog" aria-modal="true" aria-label={E2("Lo que no se puede mandar", "What can't be sent")} style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(11,14,18,.5)", display: "grid", placeItems: desk ? "center" : "end center" }} onClick={() => setReglas(false)}>
         <div onClick={(e) => e.stopPropagation()} style={{ width: "min(440px,100%)", background: "var(--tl-white)", borderRadius: desk ? 22 : "22px 22px 0 0", padding: 20, display: "flex", flexDirection: "column", gap: 4 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}><div style={{ font: `800 18px ${SORA}` }}>{E2("Lo que no se puede mandar", "What can't be sent")}</div>

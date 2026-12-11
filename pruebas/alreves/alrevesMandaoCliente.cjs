@@ -154,6 +154,7 @@ async function base() {
     const suyos = await M.tusMandaos(otroUsuario);
     ok(![...suyos.enCurso, ...suyos.anteriores].some((f) => [n, ahora.numero].includes(f.numero)) && !(await M.mandaosAnteriores(otroUsuario, null)).filas.some((f) => f.numero === n), 'en sus «Tus Mandaos»');
     ok(!(await M.quitarContacto(otroUsuario, rosa)).ok && (await M.tuGente(pide)).some((c) => c.id === rosa), 'quitar a alguien de «tu gente» de otra persona');
+    ok(!(await M.editarContacto(otroUsuario, rosa, { comoLeDices: 'Ajena', lugar: null })).ok && (await M.tuGente(pide)).some((c) => c.id === rosa && c.comoLeDices !== 'Ajena'), 'editar a alguien de «tu gente» de otra persona (QA4b)');
     const conAjeno = await M.cotizarMandao(otroUsuario, b0(otroUsuario, rosa, dirOtro));
     ok(!conAjeno.ok && /Elige a la persona/.test(conAjeno.msg.es), `pedir con un contacto de otra persona: «${msg(conAjeno)}»`);
     const dirAjena = await M.cotizarMandao(pide, b0(pide, rosa, dirOtro));

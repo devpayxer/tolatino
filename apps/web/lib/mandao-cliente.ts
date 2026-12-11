@@ -44,6 +44,8 @@ export const tuGente = GENTE.tuGente;
 /* Agregar a alguien (nombre 2–40, teléfono de EE. UU. —en pruebas +1570555xxxx—, dirección opcional y ubicada por el servidor). El mismo teléfono otra
    vez = la misma persona (devuelve su id; no duplica). */
 export const agregarContacto = GENTE.agregarContacto;
+/* Editar a alguien de tu gente: cómo le dices y su dirección (nombre y teléfono no cambian). De otra persona: no existe. */
+export const editarContacto = GENTE.editarContacto;
 /* Quitar de tu gente (estado: nada se borra). Los Mandaos que ya pediste no cambian. */
 export const quitarContacto = GENTE.quitarContacto;
 
