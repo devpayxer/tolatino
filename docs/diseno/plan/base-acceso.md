@@ -94,10 +94,17 @@ persona (p. ej. si un repartidor tiene los papeles al día cuando se le ofrece u
 `security_invoker` (si no, una vista del dueño se saltaría la política).
 
 Las funciones del dueño que **escriben** (`antecedentes_aplicar/decidir/adversa_final/cancelar/retirar/cuenta_borrada`,
-`papeles_barrido`, `driver_indep_al_dia`) exigen quién pide como primera orden: `acceso_exigir_todo` (el webhook y el
-barrido), `acceso_exigir_equipo(p_staff)` (la persona de Confianza que decide, la misma que declaró) o
+`papeles_barrido`, `driver_indep_al_dia`) exigen quién pide como primera orden del `begin` de nivel superior:
+`acceso_exigir_sistema` (solo `sistema:<etiqueta>`, el webhook verificado y el barrido; ni el equipo ni la persona),
+`acceso_exigir_equipo(p_staff)` (la persona de Confianza que decide, la misma que declaró) o
 `acceso_exigir_persona(u)` (la persona, lo suyo; el equipo y el sistema también). Si no, falla con 42501. El dueño
-(sesión de superusuario: migraciones, semilla, pruebas) pasa; se mira `session_user`, no `set role` ni lo declarado.
+(sesión de superusuario: migraciones, semilla, pruebas) pasa; se mira `session_user`, no `set role` ni lo declarado
+(`acceso_es_dueno()`, con `search_path = pg_catalog, pg_temp` y `pg_catalog.pg_roles`). Eso supone que el dueño que
+aplica las migraciones ES el superusuario: `POSTGRES_USER: tolatino` en `infra/produccion/compose-base.yml` y en el
+compose del sandbox (la imagen oficial crea ese rol como superusuario) y `migrar.sh` entra con `-U tolatino`. El guardián
+lo comprueba en estático siempre (también en la apertura, `TOLATINO_FASE=9`); si un día el dueño dejara de ser
+superusuario (una base gestionada), hay que cambiar `acceso_es_dueno()` antes, no aflojar la exigencia. «Escribe»
+cuenta también `execute` (SQL dinámico), `truncate`, `copy … from` y los nombres entre comillas dobles.
 Los disparadores no exigen: solo corren detrás de una escritura que ya pasó la política de su tabla o de una de esas
 funciones. Guardián: `rlsTablasDelicadas` (4b).
 

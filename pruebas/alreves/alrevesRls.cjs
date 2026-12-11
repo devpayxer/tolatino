@@ -22,9 +22,16 @@ const casos = [
   [M1, '|sistema:[a-z0-9][a-z0-9_.-]{0,59})$\' $$;', '|sistema:[a-z0-9][a-z0-9_.-]{0,59}|usuario:.*)$\' $$;'],
   [M1, 'alter view driver_documents_now set (security_invoker = true);\n', ''],
   [M1, 'create or replace function papeles_barrido(lim integer default 500) returns jsonb language plpgsql security definer set search_path', 'create or replace function papeles_barrido(lim integer default 500) returns jsonb language plpgsql set search_path'],
-  [M1, "  perform acceso_exigir_todo('papeles_barrido'); -- el barrido\n", ''],
+  [M1, "  perform acceso_exigir_sistema('papeles_barrido'); -- el barrido\n", ''],
+  [M1, "  perform acceso_exigir_sistema('antecedentes_aplicar');", "  perform acceso_exigir_persona(null, 'antecedentes_aplicar');"],
+  [M1, "acceso_texto() ~ '^sistema:[a-z0-9][a-z0-9_.-]{0,59}$') then\n    raise exception 'acceso: % la llama solo el sistema", "acceso_ve_todo()) then\n    raise exception 'acceso: % la llama solo el sistema"],
+  [M1, "declare k driver_background_checks; a text;\nbegin\n  perform acceso_exigir_equipo(p_staff, 'antecedentes_decidir');", "declare k driver_background_checks; a text;\nbegin\n  begin perform acceso_exigir_equipo(p_staff, 'antecedentes_decidir'); exception when others then null; end;"],
+  [M1, "  perform acceso_exigir_equipo(p_staff, 'antecedentes_decidir'); -- la persona de Confianza que decide, la misma que declaró", "  -- perform acceso_exigir_equipo(p_staff, 'antecedentes_decidir'); -- la persona de Confianza que decide, la misma que declaró"],
   [M1, "  perform acceso_exigir_persona(u, 'driver_indep_al_dia');", "  perform 1; perform acceso_exigir_persona(u, 'driver_indep_al_dia');"],
   [M1, "where r.rolname = session_user), false) $$;", "where r.rolname = current_user), false) $$;"],
+  [M1, "returns boolean language sql stable set search_path = pg_catalog, pg_temp\n  as $$ select coalesce((select r.rolsuper from pg_catalog.pg_roles r", "returns boolean language sql stable\n  as $$ select coalesce((select r.rolsuper from pg_roles r"],
+  ['infra/produccion/compose-base.yml', '      POSTGRES_USER: tolatino\n', '      POSTGRES_USER: tolatino_migra\n'],
+  ['packages/db/migrar.sh', '-U tolatino -d tolatino -qAt', '-U tolatino_migra -d tolatino -qAt'],
   [PA, 'export async function papelesPorVencer(', 'export async function zzComillas() { return db().query("select 1 from driver_documents limit 1"); }\nexport async function papelesPorVencer('],
   [PA, 'export async function papelesPorVencer(', "export async function zzSimples(c: { query: (s: string) => unknown }) { await Promise.resolve(); return c.query('select count(*) from op_private'); }\nexport async function papelesPorVencer("],
   [M1, 'alter function driver_documents_antes() security definer set search_path = public, pg_temp;\n', ''],
@@ -48,6 +55,11 @@ const nuevas = [
   'create table zz_alreves_messages (id bigint primary key, body text);',
   'alter table businesses add column if not exists bank_last4 text;',
   'create or replace function zz_escribe_como_dueno() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin update driver_documents set aviso_dias = 0 where false; end $$;',
+  "create or replace function zz_dinamico() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin execute format('update %I set aviso_dias = 0 where false', 'driver_documents'); end $$;",
+  'create or replace function zz_vacia() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin truncate zz_algo; end $$;',
+  'create or replace function zz_comillas() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin update "driver_documents" set aviso_dias = 0 where false; end $$;',
+  "create or replace function zz_copia() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin copy driver_documents (aviso_dias) from '/tmp/x'; end $$;",
+  "create or replace function zz_tarde() returns void language plpgsql security definer set search_path = public, pg_temp as $$ declare x int; begin x := 1; begin perform acceso_exigir_sistema('zz'); end; delete from driver_documents where false; end $$;",
   "create or replace function driver_papeles_falta(u uuid) returns text language sql stable as $$ select '' from driver_documents limit 0 $$;",
   'create or replace view zz_alreves_docs as select user_id from driver_documents;',
   'alter table op_private no force row level security;',
@@ -124,9 +136,13 @@ select set_config('tolatino.acceso', 'usuario:' || current_setting('zz.u1'), tru
 do $g$ begin perform driver_indep_al_dia(current_setting('zz.u1')::uuid); perform set_config('zz.g4', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g4', 'negado', true); when others then perform set_config('zz.g4', 'otro:' || sqlstate, true); end $g$;
 select set_config('tolatino.acceso', 'equipo:' || gen_random_uuid(), true) is not null;
 do $g$ begin perform antecedentes_retirar(0, gen_random_uuid()); perform set_config('zz.g5', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g5', 'negado', true); when others then perform set_config('zz.g5', 'otro:' || sqlstate, true); end $g$;
+select set_config('zz.st', gen_random_uuid()::text, true) is not null;
+select set_config('tolatino.acceso', 'equipo:' || current_setting('zz.st'), true) is not null;
+do $g$ begin perform antecedentes_decidir(0, current_setting('zz.st')::uuid, 'approve'); perform set_config('zz.g7', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g7', 'negado', true); when others then perform set_config('zz.g7', 'otro:' || sqlstate, true); end $g$;
+do $g$ begin perform antecedentes_aplicar(0, 'clear', 'clear', null); perform set_config('zz.g8', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g8', 'negado', true); when others then perform set_config('zz.g8', 'otro:' || sqlstate, true); end $g$;
 select set_config('tolatino.acceso', 'sistema:alreves', true) is not null;
 do $g$ begin perform papeles_barrido(1); perform set_config('zz.g6', 'paso', true); exception when insufficient_privilege then perform set_config('zz.g6', 'negado', true); when others then perform set_config('zz.g6', 'otro:' || sqlstate, true); end $g$;
-select 'exige:' || current_setting('zz.g1', true) || ':' || current_setting('zz.g2', true) || ':' || current_setting('zz.g3', true) || ':' || current_setting('zz.g4', true) || ':' || current_setting('zz.g5', true) || ':' || current_setting('zz.g6', true);
+select 'exige:' || current_setting('zz.g1', true) || ':' || current_setting('zz.g2', true) || ':' || current_setting('zz.g3', true) || ':' || current_setting('zz.g4', true) || ':' || current_setting('zz.g5', true) || ':' || current_setting('zz.g6', true) || ':' || current_setting('zz.g7', true) || ':' || current_setting('zz.g8', true);
 reset session authorization;
 set local role tolatino_lectura;
 select set_config('tolatino.acceso', 'sistema:alreves', true) is not null;
@@ -146,7 +162,7 @@ rollback;
     ['eq', (x) => x === 'true', 'el equipo ve todo'],
     ['malo', (x) => x === '0:0', 'un id mal armado no ve nada'],
     ['inyecta', (x) => x === '0', 'un texto pegado al id no ve nada'],
-    ['exige', (x) => x === 'negado:negado:negado:paso:negado:paso', 'las funciones como su dueño que escriben exigen quién pide: sin declarar (barrido, webhook), otra persona, otro del equipo → 42501; la persona lo suyo y el sistema sí'],
+    ['exige', (x) => /^negado:negado:negado:paso:negado:paso:otro:P0001:negado$/.test(x), 'las funciones como su dueño que escriben exigen quién pide: sin declarar (barrido, webhook), otra persona, otro del equipo, el equipo llamando lo del sistema (antecedentes_aplicar) → 42501; la persona lo suyo, el sistema y la persona del equipo que decide con su propio id (antecedentes_decidir pasa la exigencia y choca después: la verificación 0 no existe) sí'],
     ['lec', (x) => x === '0:0:0', 'la lectura no ve nada aunque declare al sistema (ni por la vista driver_documents_now)'],
   ];
   if (r.status !== 0) { total++; console.log(`  ✗ base: la transacción de prueba no corrió (${r.status}): ${err.trim().slice(0, 300)}`); }

@@ -35,12 +35,15 @@ create or replace function acceso_negocio() returns text language sql stable par
 
 -- Lo exigen al empezar las funciones security definer que escriben (corren como el dueño: sin esto, cualquiera que pueda llamarlas escribiría sin
 -- haber declarado). El dueño (superusuario: migraciones, semilla, pruebas) pasa: es quien es la sesión, no lo que declara.
-create or replace function acceso_es_dueno() returns boolean language sql stable
-  as $$ select coalesce((select r.rolsuper from pg_roles r where r.rolname = session_user), false) $$;
-create or replace function acceso_exigir_todo(p_que text) returns void language plpgsql stable as $$
+-- (El dueño que aplica las migraciones, tolatino, es el superusuario del contenedor de Postgres: POSTGRES_USER en infra/*; la puerta de apertura
+-- lo comprueba. search_path y pg_catalog.pg_roles fijos: nadie lo redirige con un objeto suyo.)
+create or replace function acceso_es_dueno() returns boolean language sql stable set search_path = pg_catalog, pg_temp
+  as $$ select coalesce((select r.rolsuper from pg_catalog.pg_roles r where r.rolname = session_user), false) $$;
+-- Solo un proceso del sistema (el webhook verificado, el barrido): ni el equipo ni la persona.
+create or replace function acceso_exigir_sistema(p_que text) returns void language plpgsql stable as $$
 begin
-  if not (acceso_es_dueno() or acceso_ve_todo()) then
-    raise exception 'acceso: % la llama solo el equipo o el sistema (declarado en esta transacción)', p_que using errcode = '42501';
+  if not (acceso_es_dueno() or acceso_texto() ~ '^sistema:[a-z0-9][a-z0-9_.-]{0,59}$') then
+    raise exception 'acceso: % la llama solo el sistema (webhook verificado o barrido, declarado en esta transacción)', p_que using errcode = '42501';
   end if;
 end $$;
 create or replace function acceso_exigir_equipo(p_staff uuid, p_que text) returns void language plpgsql stable as $$
@@ -109,7 +112,7 @@ alter function driver_papeles_falta(uuid) security definer set search_path = pub
 create or replace function antecedentes_aplicar(p_check bigint, p_status text, p_result text, p_report text) returns text language plpgsql security definer set search_path = public, pg_temp as $$
 declare k driver_background_checks;
 begin
-  perform acceso_exigir_todo('antecedentes_aplicar'); -- el webhook verificado del proveedor (sistema)
+  perform acceso_exigir_sistema('antecedentes_aplicar'); -- el webhook verificado del proveedor (sistema)
   select * into k from driver_background_checks where id = p_check for update;
   if k.id is null then raise exception 'antecedentes: la verificación % no existe', p_check; end if;
   if p_status not in ('pending', 'clear', 'consider', 'expired', 'cancelled', 'dispute', 'dispute_closed') then raise exception 'antecedentes: estado del proveedor inválido (%)', p_status; end if;
@@ -171,7 +174,7 @@ end $$;
 
 create or replace function antecedentes_adversa_final(p_check bigint) returns text language plpgsql security definer set search_path = public, pg_temp as $$
 begin
-  perform acceso_exigir_todo('antecedentes_adversa_final'); -- el barrido
+  perform acceso_exigir_sistema('antecedentes_adversa_final'); -- el barrido
   perform set_config('tl.antecedentes', '1', true);
   update driver_background_checks set status = 'adverse_final' where id = p_check and status = 'adverse_pending' and disputed_at is null;
   perform set_config('tl.antecedentes', '0', true);
@@ -215,7 +218,7 @@ end $$;
 create or replace function antecedentes_cuenta_borrada(p_check bigint) returns text language plpgsql security definer set search_path = public, pg_temp as $$
 declare k driver_background_checks;
 begin
-  perform acceso_exigir_todo('antecedentes_cuenta_borrada'); -- el barrido
+  perform acceso_exigir_sistema('antecedentes_cuenta_borrada'); -- el barrido
   select * into k from driver_background_checks where id = p_check for update;
   if k.id is null then raise exception 'antecedentes: la verificación % no existe', p_check; end if;
   if not exists (select 1 from users u where u.id = k.user_id and u.status = 'deleted') then
@@ -232,7 +235,7 @@ create or replace function papeles_barrido(lim integer default 500) returns json
 declare nd integer; nc integer; np integer := 0; u uuid; act uuid[] := '{}'; tanda integer := least(greatest(coalesce(lim, 500), 1), 200);
         desde uuid; ult uuid; n integer;
 begin
-  perform acceso_exigir_todo('papeles_barrido'); -- el barrido
+  perform acceso_exigir_sistema('papeles_barrido'); -- el barrido
   with v as (select d.id from driver_documents d where d.status = 'approved' and d.expires_on < hoy_en_ciudad(d.city_id)
               order by d.expires_on, d.id limit lim for update skip locked),
        x as (update driver_documents d set status = 'expired' from v where d.id = v.id returning 1)
