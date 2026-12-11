@@ -60,7 +60,8 @@
    "barr",
    "mapa",
    "sqlsq2-insc",
-   "qa1-comunidad"
+   "qa1-comunidad",
+   "com5ciudad"
   ],
   [
    "usr1l",
@@ -98,7 +99,8 @@
    "sub-formatos",
    "segent9b",
    "qa2-panel-sin-red",
-   "mdo9w12cod"
+   "mdo9w12cod",
+   "qa6-dinero-estricto"
   ],
   [
    "em4e",
@@ -128,7 +130,9 @@
    "rev1",
    "sqlsq2-autos",
    "sqlsq2-puerta",
-   "qa5-repartidor"
+   "qa5-repartidor",
+   "drv9dd1",
+   "qa6-admin-inicio-colas"
   ],
   [
    "ing2s",
@@ -222,7 +226,8 @@
    "stripe9q",
    "tar9w13",
    "qa2-pedido-dia",
-   "qa2-sin-red-pedido"
+   "qa2-sin-red-pedido",
+   "evt6noche"
   ],
   [
    "a11y9c",
@@ -252,7 +257,8 @@
    "altfin-noche",
    "ciudad3",
    "fic005",
-   "fic007"
+   "fic007",
+   "evt6cx2"
   ],
   [
    "admin1i",
@@ -324,7 +330,8 @@
    "sqldin9b-evento-privado",
    "altfin-visitas",
    "fic008",
-   "nov1"
+   "nov1",
+   "etapa1"
   ],
   [
    "cuenta2h",
@@ -359,7 +366,8 @@
    "panel",
    "pat002",
    "cnl9w2",
-   "perm-panel-miembro"
+   "perm-panel-miembro",
+   "com5tel"
   ],
   [
    "din2o",
@@ -390,7 +398,8 @@
    "pat003",
    "pednull",
    "rsvpanel",
-   "pan9w2"
+   "pan9w2",
+   "din9sf-cargos"
   ]
  ],
  "seg": {
@@ -756,6 +765,15 @@
   "qa4-mandao": 84,
   "qa4-gente": 106,
   "mdo9w12cod": 25,
-  "qa5-repartidor": 13
+  "qa5-repartidor": 13,
+  "com5ciudad": 30,
+  "com5tel": 20,
+  "din9sf-cargos": 31,
+  "drv9dd1": 9,
+  "etapa1": 45,
+  "evt6cx2": 20,
+  "evt6noche": 20,
+  "qa6-admin-inicio-colas": 4,
+  "qa6-dinero-estricto": 3
  }
 }

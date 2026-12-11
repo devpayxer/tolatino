@@ -291,6 +291,14 @@
   "alrevesPermPanel": 110,
   "alrevesSoloLoQueFalta": 115,
   "alrevesRefrescoConGuarda": 107,
-  "alrevesCodigoBloqueado": 253
+  "alrevesCodigoBloqueado": 253,
+  "alrevesCancelarDosVeces": 120,
+  "alrevesCargoServicio": 213,
+  "alrevesComunidadCiudad": 120,
+  "alrevesComunidadNormal": 120,
+  "alrevesDineroEntrada": 10,
+  "alrevesDriveSimulador": 219,
+  "alrevesEvtPagoNoche": 120,
+  "alrevesSegundaEtapa": 235
  }
 }
