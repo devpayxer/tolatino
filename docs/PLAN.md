@@ -247,13 +247,13 @@ servidores (sandbox ≈ $12/mes hoy; producción al encenderla: Vultr, unos $96/
 si se agotan los gratis · **desde AZ (3 dic):** llamada con número oculto del Repartidor
 (voz de Telnyx) y verificación de antecedentes del repartidor independiente (proveedor y
 precio en `docs/diseno/plan/repartidor-envios-mandao.md` §7) · **desde BB (3 dic):** GitHub Pro (unos $4/mes; más
-trabajos del CI a la vez). Nada más sin decisión del fundador.
+trabajos del CI a la vez) · **desde BN (11 dic):** DoorDash Drive, por entrega (≈ $7–$10), solo como respaldo del repartidor del negocio. Nada más sin decisión del fundador.
 
 ## 9. Lo que el fundador hará en persona (una vez, cuando toque)
 Cuentas y aceptación de términos que un tercero exige al dueño: Cloudflare (y
 apuntar el dominio), proveedor de producción, Stripe (y Connect), Telnyx/Twilio con
 registro 10DLC, Meta WhatsApp Business, Amazon SES, Apple Developer, Google Play,
-Pexels (clave nueva), y por AZ la voz de Telnyx y el servicio de antecedentes. Cada una llega como un paquete de pasos para el teléfono, en
+Pexels (clave nueva), y por AZ la voz de Telnyx y el servicio de antecedentes; por BN la cuenta de empresa de DoorDash Drive. Cada una llega como un paquete de pasos para el teléfono, en
 su fase, nunca antes.
 
 ## 10. Siguiente paso
