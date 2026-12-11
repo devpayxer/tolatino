@@ -74,7 +74,7 @@
     "apps/web/lib/pagos/pasarela.ts": 1,
     "apps/web/lib/patrocinio-evento.ts": 6,
     "apps/web/lib/patrocinio.ts": 4,
-    "apps/web/lib/pedidos.ts": 4,
+    "apps/web/lib/pedidos.ts": 7,
     "apps/web/lib/puerta.ts": 1,
     "apps/web/lib/rentas.ts": 5,
     "apps/web/lib/reporte-diario.ts": 1,

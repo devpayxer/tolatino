@@ -99,21 +99,71 @@ const fila = (x: FilaDb): Fila => {
     programado: x.programado ? hora(hm2m(x.programado)) : null, responde: st === "pend" && x.responde ? hora(hm2m(x.responde)) : null };
 };
 
-/* Panel › Hoy: los que esperan respuesta, la agenda de hoy (aceptados, listos y en camino) y lo vendido hoy. */
-export async function pedidosHoy(negocio: string) {
+/* Panel › Hoy: el tablero de pedidos. Pestañas por estado con su número (UNA consulta agrupada), buscador (nombre o número), filtros (Delivery /
+   Pickup, quién lo lleva, programados) y páginas por cursor de 20; todo en el servidor. Por aceptar nunca se parte ni se recorta con los filtros:
+   son los urgentes. Lo vendido hoy y los contadores de arriba no dependen de la búsqueda ni de los filtros. */
+export type TabHoy = "pend" | "cocina" | "listos" | "camino" | "hechos" | "todos";
+export type QuienHoy = "equipo" | "doordash" | "ext";
+export type OpcHoy = { h?: string | null; q?: string | null; modo?: string | null; quien?: string | null; prog?: boolean; antes?: string | null };
+export type FilaHoy = Fila & { lleva: "equipo" | "doordash" | "ext" | null };
+export const TABS_HOY: TabHoy[] = ["pend", "cocina", "listos", "camino", "hechos"];
+export const PAGINA_HOY = 20;
+const esc = (x: string) => x.replace(/[\\%_]/g, (m) => `\\${m}`);
+export async function pedidosHoy(negocio: string, op: OpcHoy = {}) {
   await repararPagos(negocio).catch(() => undefined);
   await vencer({ negocio });
-  const r = await db().query<FilaDb & { hoy: boolean }>(
-    `select ${COLS}, (o.sent_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date as hoy
-       from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id
-      where o.business_id = $1 and o.kind = 'order'
-        and (o.status in ('pending', 'confirmed') or o.sent_at > now() - interval '36 hours')
-      order by o.sent_at desc limit 200`, [negocio]);
-  const filas = r.rows.map((x) => ({ ...fila(x), hoy: x.hoy }));
-  const pend = filas.filter((x) => x.st === "pend").sort((a, b) => (a.responde ?? "").localeCompare(b.responde ?? ""));
-  const agenda = filas.filter((x) => enCurso(x.st));
-  const vendido = filas.filter((x) => x.hoy && (enCurso(x.st) || x.st === "done")).reduce((a, x) => a + x.amt, 0);
-  return { pend, agenda, vendido };
+  const busca = (op.q ?? "").trim().replace(/^#/, "").slice(0, 40);
+  const modo = op.modo === "delivery" || op.modo === "pickup" ? op.modo : null;
+  const drive = (await db().query<{ on: boolean }>(`select flag_en_ciudad('reparto.drive', b.city_id) as on from businesses b where b.id = $1`, [negocio])).rows[0]?.on === true;
+  const quien: QuienHoy | null = op.quien === "equipo" || op.quien === "ext" || (op.quien === "doordash" && drive) ? op.quien : null;
+  const prog = op.prog === true;
+  const v: unknown[] = [negocio];
+  const val = (x: unknown) => { v.push(x); return `$${v.length}`; };
+  // Búsqueda: aplica a todas las pestañas. Filtros: a todas menos Por aceptar.
+  const wq = busca ? (() => { const p = val(`%${esc(busca.toLowerCase())}%`); return `(o.number like ${p} or lower(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')) like ${p})`; })() : "true";
+  const DD = `exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and dd.status not in ('quote_rejected', 'cancelled'))`;
+  const wf = [
+    modo ? `o.mode = ${val(modo)}` : "true",
+    quien === "doordash" ? `(o.mode = 'delivery' and ${DD})` : quien === "ext" ? `(o.mode = 'delivery' and o.details->>'ext' is not null)`
+      : quien === "equipo" ? `(o.mode = 'delivery' and o.details->>'ext' is null and not ${DD})` : "true",
+    prog ? "o.scheduled_at is not null" : "true"].join(" and ");
+  const ESTADOS: Record<Exclude<TabHoy, "todos">, string> = {
+    pend: "o.status = 'pending'",
+    cocina: "(o.status = 'confirmed' and o.stage is distinct from 'ready' and o.stage is distinct from 'on_the_way')",
+    listos: "(o.status = 'confirmed' and o.stage = 'ready')",
+    camino: "(o.status = 'confirmed' and o.stage = 'on_the_way')",
+    hechos: "(o.status = 'done' and (coalesce(o.done_at, o.sent_at) at time zone c.timezone)::date = (now() at time zone c.timezone)::date)",
+  };
+  const VENTANA = `(o.status in ('pending', 'confirmed') or o.sent_at > now() - interval '36 hours')`;
+  const BASE = `from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id where o.business_id = $1 and o.kind = 'order' and ${VENTANA}`;
+  const cu = (await db().query<Record<"pend" | "cocina" | "listos" | "camino" | "hechos" | "todos" | "agenda" | "pend_todo", number> & { vendido: string }>(
+    `select count(*) filter (where ${ESTADOS.pend} and ${wq})::int as pend,
+            count(*) filter (where ${ESTADOS.cocina} and ${wq} and ${wf})::int as cocina, count(*) filter (where ${ESTADOS.listos} and ${wq} and ${wf})::int as listos,
+            count(*) filter (where ${ESTADOS.camino} and ${wq} and ${wf})::int as camino, count(*) filter (where ${ESTADOS.hechos} and ${wq} and ${wf})::int as hechos,
+            count(*) filter (where ${wq} and ${wf})::int as todos,
+            count(*) filter (where o.status = 'confirmed')::int as agenda, count(*) filter (where o.status = 'pending')::int as pend_todo,
+            coalesce(sum(o.total_cents) filter (where (o.sent_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date and o.status in ('confirmed', 'done')), 0)::text as vendido
+       ${BASE}`, v)).rows[0]!;
+  // La pestaña: la pedida si existe (y «todos» solo con búsqueda); si no, Por aceptar si hay, y si no la primera con algo (En cocina si no hay nada).
+  const h: TabHoy = (TABS_HOY as string[]).includes(op.h ?? "") || (op.h === "todos" && busca) ? (op.h as TabHoy) : busca ? "todos" : cu.pend ? "pend" : "cocina";
+  const orden = h === "hechos" ? { k: `coalesce(o.done_at, o.sent_at)`, dir: "desc" } : h === "todos" ? { k: "o.sent_at", dir: "desc" } : null;
+  const w = [h === "todos" ? "true" : ESTADOS[h], wq, h === "pend" ? `(${wf} or true)` : wf];
+  if (op.antes && /^\d{1,12}$/.test(op.antes)) {
+    const p = val(op.antes);
+    w.push(orden ? `(${orden.k}, o.id) < (select ${orden.k.replace(/o\./g, "o2.")}, o2.id from operations o2 where o2.number = ${p} and o2.business_id = $1)`
+      : `(coalesce(o.respond_by, 'infinity'::timestamptz), coalesce(o.scheduled_at, o.ready_at, 'infinity'::timestamptz), o.id) > (select coalesce(o2.respond_by, 'infinity'::timestamptz), coalesce(o2.scheduled_at, o2.ready_at, 'infinity'::timestamptz), o2.id from operations o2 where o2.number = ${p} and o2.business_id = $1)`);
+  }
+  // Por urgencia: la hora límite para responder, luego la hora prometida. Hechos y búsqueda: lo más reciente primero. Por aceptar sin tope.
+  const r = await db().query<FilaDb & { drive: boolean; ext: string | null }>(
+    `select ${COLS}, ${DD} as drive, o.details->>'ext' as ext ${BASE} and ${w.join(" and ")}
+      order by ${orden ? `${orden.k} ${orden.dir}, o.id desc` : "coalesce(o.respond_by, 'infinity'::timestamptz), coalesce(o.scheduled_at, o.ready_at, 'infinity'::timestamptz), o.id"}
+      ${h === "pend" ? "" : `limit ${PAGINA_HOY + 1}`}`, v);
+  const filas: FilaHoy[] = r.rows.slice(0, h === "pend" ? undefined : PAGINA_HOY).map((x) => ({ ...fila(x), lleva: x.mode !== "delivery" ? null : x.drive ? "doordash" as const : x.ext ? "ext" as const : "equipo" as const }));
+  return {
+    h, q: busca, modo, quien, prog, drive, filas, desde: w.length > 3, mas: h !== "pend" && r.rows.length > PAGINA_HOY ? filas[filas.length - 1]!.numero : null,
+    cuentas: { pend: cu.pend, cocina: cu.cocina, listos: cu.listos, camino: cu.camino, hechos: cu.hechos, todos: cu.todos } as Record<TabHoy, number>,
+    nPend: cu.pend_todo, nAgenda: cu.agenda, vendido: Number(cu.vendido),
+  };
 }
 
 /* Panel › Clientes › Pedidos: todos, con filtro, búsqueda por nombre o número y paginación por cursor. */

@@ -3,7 +3,7 @@
    Todo lo decide el servidor (lib/pedidos.ts); aquí solo se arma con los bloques del sistema. */
 import { nombreVisible } from "@/lib/textos-cuenta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import type { AjustesPed, DetallePed, Fila as FilaPed, FiltroPed, pedidosHoy, pedidosLista } from "@/lib/pedidos";
+import type { AjustesPed, DetallePed, Fila as FilaPed, FilaHoy, FiltroPed, pedidosHoy, pedidosLista, TabHoy } from "@/lib/pedidos";
 import { menuAjustes } from "./acciones-menu";
 import type { Ayuda } from "@/lib/ayuda";
 import { horasTxt } from "@/lib/plazo-txt";
@@ -57,25 +57,80 @@ export function reqRow(c: Ctx, x: FilaPed, conActs = true): Fila {
 /* Hoy: cifras, los que esperan respuesta y la agenda de hoy. */
 export function hoyPedidos(c: Ctx): (Bloque | null)[] {
   // Pedidos y reservaciones de mesa juntos: lo que espera respuesta primero (Panel v2 · DASH-HOY).
-  const { E2, d } = c, H = c.ped?.hoy, M = hoyMesas(c), CI = hoyCitas(c), pend = [...(H?.pend ?? []).map((x) => reqRow(c, x)), ...M.pend, ...CI.pend], agenda = [...(H?.agenda ?? []).map((x) => reqRow(c, x, false)), ...M.agenda, ...CI.agenda];
+  // Los pedidos de Comida van en su tablero (hoyTablero: pestañas, búsqueda y filtros); aquí queda lo que espera y la agenda de mesas y citas.
+  const { E2, d } = c, H = c.ped?.hoy, M = hoyMesas(c), CI = hoyCitas(c), pend = [...M.pend, ...CI.pend], agenda = [...M.agenda, ...CI.agenda], nAgenda = (H?.nAgenda ?? 0) + agenda.length;
   const cols2 = c.desk && c.w >= 1100 && !c.ruta.det ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)";
   // Lo que espera respuesta en los bloques propios de cada categoría (fiestas, viajes, mercado) también cuenta aquí:
   // la cifra de arriba es TODO lo que espera al negocio, y «Nada pendiente» solo sale si de verdad no hay nada.
   const otros = (c.fies?.hoy ?? []).filter((x) => x.st === "pending").length + (c.evp?.hoy ?? []).filter((x) => x.st === "pending" || x.detail === "counter" || x.detail === "change_req").length + (c.via?.hoy?.esperan ?? []).filter((x) => x.st === "pending" && x.detalle !== "precio").length + (c.mped?.hoy ?? []).filter((x) => x.st === "pending").length + (c.noc?.hoy?.esperan ?? []).filter((x) => x.st === "pending").length
     + (c.vis?.panel?.esperan ?? []).filter((x) => x.estado === "pending").length; // 4ie: visitas y pruebas de manejo
-  const nPend = pend.length + otros;
+  const nPend = pend.length + (H?.nPend ?? 0) + otros;
   const out: (Bloque | null)[] = [{ type: "kpis", cols: c.desk ? "repeat(4,minmax(0,1fr))" : undefined, items: [
     { k: E2("ESPERAN TU RESPUESTA", "AWAITING YOU"), v: String(nPend), bg: nPend ? "var(--tl-ink)" : undefined, fg: nPend ? "var(--tl-white)" : undefined, bd: nPend ? "none" : undefined, sFg: "rgba(255,255,255,.65)", s: nPend ? (c.ped || c.mped ? E2("responde en menos de 10 min", "reply within 10 min") : E2("responde antes de que venza", "reply before it expires")) : undefined },
-    { k: E2("HOY EN TU AGENDA", "ON TODAY’S AGENDA"), v: String(agenda.length) },
+    { k: E2("HOY EN TU AGENDA", "ON TODAY’S AGENDA"), v: String(nAgenda) },
     { k: E2("VENDIDO HOY", "SOLD TODAY"), v: `$${((H?.vendido ?? 0) / 100).toFixed(0)}` },
     { k: E2("VISTAS HOY", "VIEWS TODAY"), v: String(d.kpis.viewsToday) },
   ] }];
   if (!d.pro) out.push({ type: "note", tone: "warn", icon: "star", t: d.usadosMes >= d.tope
     ? E2(`Free: llegaste a ${d.tope} de ${d.tope} pedidos o citas en línea este mes. Hasta el día 1, los vecinos te llaman o te escriben. Con Pro no hay límite.`, `Free: you reached ${d.tope} of ${d.tope} online orders or bookings this month. Until the 1st, neighbors call or message you. Pro has no limit.`)
     : E2(`Free: ${d.usadosMes} de ${d.tope} pedidos o citas en línea este mes. Al llegar a ${d.tope}, te contactan por teléfono.`, `Free: ${d.usadosMes} of ${d.tope} online orders or bookings this month. After ${d.tope}, clients call you.`) });
-  if (pend.length || !otros) out.push({ type: "rows", k: E2("ESPERAN TU RESPUESTA", "AWAITING YOUR REPLY"), cols: cols2, items: pend });
+  if (pend.length || (!otros && !H?.nPend)) out.push({ type: "rows", k: E2("ESPERAN TU RESPUESTA", "AWAITING YOUR REPLY"), cols: cols2, items: pend });
   if (!nPend) out.push({ type: "empty", icon: "check", t: E2("Nada pendiente", "Nothing pending"), s: E2("Te avisamos al instante cuando llegue algo.", "We alert you the moment something arrives.") });
+  if (H) out.push(...hoyTablero(c));
   if (agenda.length) out.push({ type: "rows", k: E2("HOY EN TU AGENDA", "TODAY’S AGENDA"), link: E2("Ver Clientes", "See Clients"), onLink: () => c.go("cli"), cols: cols2, items: agenda });
+  return out;
+}
+
+/* Hoy › Pedidos (tablero): buscador, pestañas por estado con su número, filtros y «Ver más». Todo lo decide el servidor (pedidosHoy); el estado vive en la
+   dirección (h, q, m, l, p, antes), así el refresco en vivo no lo pierde. En el teléfono los filtros van detrás del botón «Filtros». */
+let hoyT: number | undefined; // la espera corta del buscador de Hoy (solo se toca en un evento, nunca al pintar en el servidor)
+const LLEVA = (E2: Ctx["E2"]): Record<string, string> => ({ equipo: E2("Mi equipo", "My team"), doordash: "DoorDash", ext: E2("App externa", "External app") });
+export function hoyTablero(c: Ctx): (Bloque | null)[] {
+  const { E2, es } = c, H = c.ped?.hoy;
+  if (!H) return [];
+  const cols2 = c.desk && c.w >= 1100 && !c.ruta.det ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)";
+  const q = (c.ui.hoyQ as string | undefined) ?? H.q;
+  const ir = (p: Partial<{ h: string | null; q: string; m: string | null; l: string | null; p: boolean; antes: string | null }>) => {
+    const v = { h: H.h as string | null, q: H.q, m: H.modo, l: H.quien, p: H.prog, antes: null as string | null, ...p };
+    const s = new URLSearchParams();
+    if (c.ruta.det) s.set("det", c.ruta.det);
+    if (v.h) s.set("h", v.h);
+    if (v.q.trim()) s.set("q", v.q.trim());
+    if (v.m) s.set("m", v.m);
+    if (v.l) s.set("l", v.l);
+    if (v.p) s.set("p", "1");
+    if (v.antes) s.set("antes", v.antes);
+    c.nav(`/panel/${c.d.id}/hoy${s.size ? `?${s}` : ""}`);
+  };
+  const activos = (H.modo ? 1 : 0) + (H.quien ? 1 : 0) + (H.prog ? 1 : 0);
+  const abierto = c.desk || !!c.ui.hoyFil;
+  const out: (Bloque | null)[] = [{ type: "group", k: E2("PEDIDOS", "ORDERS") }];
+  out.push({ type: "search", val: q, ph: c.desk ? E2("Buscar por nombre o número de pedido", "Search by name or order number") : E2("Nombre o número de pedido", "Name or order number"),
+    onChange: (v) => { c.setUi({ hoyQ: v.slice(0, 40) }); clearTimeout(hoyT); hoyT = window.setTimeout(() => ir({ h: null, q: v.slice(0, 40) }), 400); },
+    onClear: () => { c.setUi({ hoyQ: "" }); clearTimeout(hoyT); ir({ h: null, q: "" }); },
+    ...(c.desk ? {} : { link: activos ? `${E2("Filtros", "Filters")} · ${activos}` : E2("Filtros", "Filters"), linkOn: !!c.ui.hoyFil || activos > 0, onLink: () => c.setUi({ hoyFil: !c.ui.hoyFil }) }) });
+  const T: [TabHoy, string][] = [["pend", E2("Por aceptar", "To accept")], ["cocina", E2("En cocina", "Cooking")], ["listos", E2("Listos", "Ready")], ["camino", E2("En camino", "On the way")], ["hechos", E2("Hechos hoy", "Done today")]];
+  if (H.q) T.unshift(["todos", E2("Todos", "All")]);
+  out.push({ type: "tabs", items: T.map(([k, l]) => ({ l, n: String(H.cuentas[k]), on: H.h === k, onClick: () => ir({ h: k }) })) });
+  if (abierto) {
+    const CH = (l: string, on: boolean, p: Parameters<typeof ir>[0]) => ({ l, v: on ? "selected" : "filter", onClick: () => ir(p) });
+    out.push({ type: "chips", items: [
+      CH("Delivery", H.modo === "delivery", { m: H.modo === "delivery" ? null : "delivery" }),
+      CH("Pickup", H.modo === "pickup", { m: H.modo === "pickup" ? null : "pickup" }),
+      ...(["equipo", ...(H.drive ? ["doordash"] : []), "ext"] as const).map((k) => CH(`${E2("Lo lleva: ", "Carried by: ")}${LLEVA(E2)[k]}`, H.quien === k, { l: H.quien === k ? null : k })),
+      CH(E2("Programados", "Scheduled"), H.prog, { p: !H.prog }),
+    ] });
+  }
+  const fila = (x: FilaHoy): Fila => {
+    const r = reqRow(c, x), lleva = x.lleva ? ` · ${E2("Lo lleva ", "Carried by ")}${LLEVA(E2)[x.lleva]}` : "";
+    return { ...r, s: `${nombreVisible(x.who, es)}${lleva} · ${es ? x.s.es : x.s.en}` };
+  };
+  if (H.filas.length) out.push({ type: "rows", cols: cols2, items: H.filas.map(fila) });
+  else out.push({ type: "empty", icon: "bag", t: H.q ? E2("Ningún pedido con ese nombre o número", "No order with that name or number") : E2("Nada aquí", "Nothing here"),
+    s: H.q ? E2("Busca en los pedidos de hoy y de las últimas 36 horas.", "Searches today’s orders and the last 36 hours.") : activos ? E2("Quita un filtro para ver más.", "Remove a filter to see more.") : E2("Cuando llegue un pedido, lo ves aquí.", "When an order arrives, you see it here.") });
+  if (H.mas || H.desde) out.push({ type: "acts", items: [
+    ...(H.mas ? [{ l: E2("Ver más", "See more"), v: "secondary", icon: null, onClick: () => ir({ antes: H.mas }) }] : []),
+    ...(H.desde ? [{ l: E2("Volver al inicio", "Back to the top"), v: "secondary", icon: null, onClick: () => ir({ antes: null }) }] : [])] });
   return out;
 }
 
@@ -263,14 +318,14 @@ export function pedidosModBloques(c: Ctx): Sec {
   if (!a) return { blocks: out, ed: null };
   if (a.admOff) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tus Pedidos en línea: tu página se ve, pero nadie puede pedir en la app. Motivo: ${a.admOff}`, `To’Latino paused your Online orders: your page shows but nobody can order in the app. Reason: ${a.admOff}`) });
   else if (!a.on) out.push({ type: "note", tone: "info", icon: "bag", t: E2("Pedidos en línea está apagado: tu página se ve, pero nadie puede pedir en la app.", "Online orders is off: your page shows but nobody can order in the app."), cta: E2("Encender", "Turn on"), onCta: () => c.run(() => pedidosModulo(d.id, true), E2("Pedidos en línea encendido.", "Online orders on.")) });
-  const RQ = [...(H?.pend ?? []), ...(H?.agenda ?? [])], nP = H?.pend.length ?? 0;
-  if (RQ.length) out.push({ type: "rows", k: `${E2("PEDIDOS · ", "ORDERS · ")}${RQ.length}${nP ? E2(` · ${nP} POR ACEPTAR`, ` · ${nP} TO ACCEPT`) : ""}`, link: E2("Ver en Hoy", "See in Today"), onLink: () => c.go("hoy"), items: RQ.slice(0, 5).map((x) => reqRow(c, x)) });
+  const RQ = H?.filas ?? [], nP = H?.nPend ?? 0, nTot = nP + (H?.nAgenda ?? 0);
+  if (nTot) out.push({ type: "rows", k: `${E2("PEDIDOS · ", "ORDERS · ")}${nTot}${nP ? E2(` · ${nP} POR ACEPTAR`, ` · ${nP} TO ACCEPT`) : ""}`, link: E2("Ver en Hoy", "See in Today"), onLink: () => c.go("hoy"), items: RQ.slice(0, 5).map((x) => reqRow(c, x)) });
   const M = c.menu?.cfg, pausa = M?.pause ? new Date(M.pause).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : null;
   const F = c.form("ped:" + d.id, { prep: a.prep, sched: a.sched, auto: a.auto, cashP: a.cashP, cashD: a.cashD, tip: a.tip, card: a.card }), v = F.d, pk = v.prep + a.busy;
   const stOn = a.stripe === "enabled" || a.stripe === "restricted";
   const ext = a.delivery && a.who === "external", extN = a.ext === "doordash" ? "DoorDash" : a.ext === "uber_eats" ? "Uber Eats" : E2("una app externa", "an external app");
   const stT = a.admOff || !a.on ? E2("Hoy no recibes pedidos en la app", "No app orders today") : pausa ? `${E2("En pausa hasta ", "Paused until ")}${pausa}` : d.st.closedToday ? E2("Hoy cierras: no se pide", "Closed today: no orders") : d.st.open ? E2("Recibes pedidos ahora", "Taking orders now") : E2("Cerrado ahora", "Closed now");
-  out.push({ type: "group", k: E2("HOY", "TODAY"), first: !RQ.length }, { type: "rows", items: [{ icon: "clock", t: stT, s: `${E2("Pickup listo en ", "Pickup ready in ")}${pk} min${a.busy ? E2(` · con +${a.busy} min por mucho trabajo`, ` · with +${a.busy} min busy`) : ""}`, chev: false }] });
+  out.push({ type: "group", k: E2("HOY", "TODAY"), first: !nTot }, { type: "rows", items: [{ icon: "clock", t: stT, s: `${E2("Pickup listo en ", "Pickup ready in ")}${pk} min${a.busy ? E2(` · con +${a.busy} min por mucho trabajo`, ` · with +${a.busy} min busy`) : ""}`, chev: false }] });
   if (pausa) out.push({ type: "note", tone: "ink", icon: "clock", t: E2(`Pedidos en línea en pausa hasta las ${pausa}. Tu menú se sigue viendo.`, `Online orders paused until ${pausa}. Your menu still shows.`), cta: E2("Reanudar", "Resume"), onCta: () => c.run(() => menuAjustes(d.id, { pause: null }), E2("Pedidos en línea otra vez.", "Online orders back on.")) });
   out.push({ type: "rows", items: [{ icon: "bolt", t: E2("Mucho trabajo y último pedido", "Busy and last order"), s: `${a.busy ? `+${a.busy} min` : E2("Tiempo normal", "Normal time")} · ${a.last ? E2(`último pedido ${a.last} min antes de cerrar`, `last order ${a.last} min before closing`) : E2("se pide hasta que cierras", "orders until closing")}${E2(" · en Menú · Horarios", " · in Menu · Hours")}`, onClick: () => { c.setUi({ mv: "hrs" }); c.go("mod", "menu"); } }] });
   out.push({ type: "group", k: E2("TIEMPOS", "TIMES") });
