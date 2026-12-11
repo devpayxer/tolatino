@@ -137,6 +137,7 @@ export async function pedidosHoy(negocio: string, op: OpcHoy = {}) {
   const VENTANA = `(o.status in ('pending', 'confirmed') or o.sent_at > now() - interval '36 hours')`;
   const BASE = `from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id where o.business_id = $1 and o.kind = 'order' and ${VENTANA}`;
   const cu = (await db().query<Record<"pend" | "cocina" | "listos" | "camino" | "hechos" | "todos" | "agenda" | "pend_todo", number> & { vendido: string }>(
+    // nosemgrep: tolatino-sql-con-texto-interpolado — ESTADOS y BASE son fijos; wq y wf solo llevan condiciones fijas con $n (val()): la búsqueda y el modo van como parámetros, «quien» por lista fija
     `select count(*) filter (where ${ESTADOS.pend} and ${wq})::int as pend,
             count(*) filter (where ${ESTADOS.cocina} and ${wq} and ${wf})::int as cocina, count(*) filter (where ${ESTADOS.listos} and ${wq} and ${wf})::int as listos,
             count(*) filter (where ${ESTADOS.camino} and ${wq} and ${wf})::int as camino, count(*) filter (where ${ESTADOS.hechos} and ${wq} and ${wf})::int as hechos,
@@ -163,6 +164,7 @@ export async function pedidosHoy(negocio: string, op: OpcHoy = {}) {
   // Por urgencia: la hora límite para responder, luego la hora prometida. Hechos y búsqueda: lo más reciente primero. Por aceptar: todos (con un tope
   // de seguridad de 200; tras vencer() solo quedan los de los últimos 10 minutos).
   const r = await db().query<FilaDb & { drive: boolean; ext: string | null; clave: string }>(
+    // nosemgrep: tolatino-sql-con-texto-interpolado — COLS, DD, clave, BASE, orden, K1 y K2 son fijos; w solo lleva condiciones fijas (ESTADOS por pestaña de lista fija) con $n (val(): la búsqueda, el modo y el cursor validado por regex van como parámetros); el límite es un número fijo
     `select ${COLS}, ${DD} as drive, o.details->>'ext' as ext, ${clave} as clave ${BASE} and ${w.join(" and ")}
       order by ${orden ? `${orden} desc, o.id desc` : `${K1}, ${K2}, o.id`}
       limit ${h === "pend" ? 200 : PAGINA_HOY + 1}`, v);

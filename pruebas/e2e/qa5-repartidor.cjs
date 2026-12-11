@@ -115,7 +115,8 @@ async function parteC() {
     await pg.goto(ENT.B + '/entrar');
     const ac = await api(pg, '/api/cuenta/codigo', { telefono: dueno });
     await api(pg, '/api/cuenta/verificar', { telefono: dueno, codigo: ac.codigoPrueba });
-    await pg.goto(ENT.B + '/panel/sabor-dominicano/hoy'); await pg.waitForTimeout(2000);
+    // 11 dic · Hoy va por pestañas: el pedido en camino está en «En camino» (con el buscador por su número, aunque haya más de 20).
+    await pg.goto(ENT.B + `/panel/sabor-dominicano/hoy?h=camino&q=${op}`); await pg.waitForTimeout(2000);
     await pg.getByText(`Pedido #${op}`).first().click(); await pg.waitForTimeout(2000);
     const t = (await pg.locator('body').innerText()).replace(/\s+/g, ' ');
     ok(/REPARTIDOR/.test(t) && /Va en camino/.test(t), 'el detalle muestra al repartidor «Va en camino»');

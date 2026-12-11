@@ -121,7 +121,9 @@ const op = (n, c) => sql(`select ${c} from operations where number='${n}'`);
   ok(await espera(() => op(n1, "status||'|'||stage"), 'confirmed|on_the_way') === 'confirmed|on_the_way', 'Salió en camino → on_the_way');
   await shot(d, 'd4-panel-encamino.png');
   await m.reload(); ok(!!(await vis(m.getByText('En camino'))), 'el cliente ve «En camino»');
-  await d.reload(); await d.getByText(`Pedido #${n1} · Delivery`).first().waitFor(); ok(await d.getByText('EN CAMINO', { exact: true }).first().isVisible(), 'Hoy: el delivery en camino sigue en la agenda');
+  // 11 dic · Hoy va por pestañas (Por aceptar abre primero si hay alguno): el pedido en camino está en su pestaña «En camino», con el detalle abierto.
+  await d.goto(B + P + `/hoy?h=camino&q=${n1}&det=ped:${n1}`); await d.getByText(`Pedido #${n1} · Delivery`).first().waitFor();
+  ok(await d.getByText('EN CAMINO', { exact: true }).first().isVisible() && await d.locator('[role="tab"][aria-selected="true"]').first().innerText().then((t) => /^En camino\s+\d+$/.test(t.trim())), 'Hoy: el delivery en camino sigue en Hoy (pestaña «En camino»)');
   // Anchos: tras recargar, ?det= sigue abierto; entre 1024 y 1199 es una ventana sobre la lista (no se toca lo de atrás): si ya es este pedido, no se vuelve a abrir.
   if (!(await d.locator('[data-screen-label="Panel v2 · detalle"]').getByText(`#${n1}`).count())) await d.getByText(`Pedido #${n1} · Delivery`).first().click();
   await detalle(d).getByText('Entregado', { exact: true }).last().click(); await d.getByText('Anotado · Entregado.').waitFor();
