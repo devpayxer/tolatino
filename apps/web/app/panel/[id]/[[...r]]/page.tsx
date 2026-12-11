@@ -106,6 +106,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </main>
     );
   }
+  // PERM · Hoy y Clientes son de quien VENDE (la barra no los enseña si el negocio no vende): un miembro con «Hoy y pedidos» de un negocio que no
+  // vende y escribe /hoy o /clientes a mano va a su primera sección (primeraSeccion mira lo mismo), no a una pantalla vacía.
+  if (dueno && (ruta.sec === "hoy" || ruta.sec === "cli") && !puedeParte(acc.partes, "page")) { const s = await primeraSeccion(dueno); if (s !== "/hoy") redirect(`/panel/${dueno.negocio.id}${s}`); }
   if (ruta.det) { const p = DET_PARTE[ruta.det === "evp:aj" ? "evp:aj" : ruta.det.split(":")[0]!]; if (!p || !puedeParte(acc.partes, p)) ruta.det = null; }
   if (equipo) {
     // Desde aquí, esta petición es de solo lectura: lo que se lee no marca, no cobra y no abre lo cifrado (lib/vista-equipo.ts).

@@ -33,6 +33,18 @@ const casos = [
   [PN, '  const f0 = fuerza({', '  const ops = (await db().query<{ n: number }>(`select count(*)::int as n from operations where business_id = $1`, [id])).rows[0]?.n ?? 0; void ops;\n  const f0 = fuerza({', 'datosPanel consulta operations sin la condición de su parte'],
   [PN, 'const cu = !pag && !ord ? { vivos: 0, pend: 0 } : (await', 'const cu = (await', 'datosPanel consulta coupons sin la condición de su parte'],
   [PN, '  const f0 = fuerza({', '  const hilos = (await db().query(`select t.id from businesses b2 join chat_threads t on t.business_id = b2.id where b2.id = $1 limit 3`, [id])).rows; void hilos;\n  const f0 = fuerza({', 'datosPanel consulta chat_threads sin la condición de su parte'],
+  // Columnas de las neutras con datos de una persona o del plan: una columna nueva de u. o x. falla; users sin alias, también.
+  [PN, 'u.first_name as owner, c.timezone as tz,', 'u.first_name as owner, u.birth_date as nac, c.timezone as tz,', 'datosPanel lee users.birth_date: fuera de su lista de columnas'],
+  [PN, 'x.business_id = b.id and x.trial_started_at is not null) as sub_used', 'x.business_id = b.id and x.card_last4 is not null) as sub_used', 'datosPanel lee subscriptions.card_last4: fuera de su lista de columnas'],
+  [PN, 'case when $2::boolean then u.phone end as owner_phone', 'case when $4::boolean then u.phone end as owner_phone', 'datosPanel lee users.phone: fuera de su lista de columnas'],
+  [PN, '  const f0 = fuerza({', '  const tel2 = (await db().query<{ phone: string }>(`select phone from users where id = $1`, [acc.yo.id])).rows[0]; void tel2;\n  const f0 = fuerza({', 'datosPanel lee users sin alias'],
+  // El «case when $N» tiene que ser de una PARTE en los parámetros de su consulta, no de otra cosa ($1 = id).
+  [PN, 'case when $2::boolean then (select v.status from verification_requests v', 'case when $1::boolean then (select v.status from verification_requests v', 'datosPanel consulta verification_requests sin la condición de su parte (puedeParte: pag, todo…) en la misma sentencia o subconsulta (su «case when» usa $1 = id'],
+  // Normalizado: mayúsculas, saltos, «public.», comillas y «from (select … from tabla)».
+  [PN, '  const f0 = fuerza({', '  const ult2 = (await db().query(`SELECT stars\n         FROM public."reviews" WHERE business_id = $1`, [id])).rows; void ult2;\n  const f0 = fuerza({', 'datosPanel consulta reviews sin la condición de su parte'],
+  [PN, '  const f0 = fuerza({', '  const ult3 = (await db().query(`select n from (select count(*)::int as n from coupons where business_id = $1) q`, [id])).rows; void ult3;\n  const f0 = fuerza({', 'datosPanel consulta coupons sin la condición de su parte'],
+  // La condición en OTRA subconsulta de la misma sentencia no vale.
+  [PN, 'u.first_name as owner, c.timezone as tz,', 'u.first_name as owner, coalesce(case when $2::boolean then (select 1) end, (select count(*)::int from reviews r where r.business_id = b.id)) as nrev, c.timezone as tz,', 'datosPanel consulta reviews sin la condición de su parte'],
   [PN, 'b.phone, case when $2::boolean then u.phone end as owner_phone, case when $2::boolean then u.email end as email,', 'b.phone, u.phone as owner_phone, u.email as email,', 'el teléfono y el correo del dueño se leen solo con «Tu página»'],
   [PN, 'case when $3::boolean then (select cl.owner_notified_at from claims cl', '(select cl.owner_notified_at from claims cl', 'datosPanel consulta claims sin la condición de su parte'],
   [PN, 'case when $2::boolean then (select v.status from verification_requests v', '(select v.status from verification_requests v', 'datosPanel consulta verification_requests sin la condición de su parte'],
@@ -47,6 +59,8 @@ const casos = [
   [PG, '  if (ruta.det?.startsWith("art:") && !catOk) ruta.det = null;\n', '', '?det=art: (lo que se renta) solo con Lo que vendes'],
   [PG, '  if (ruta.det?.startsWith("stf:") && !pag) ruta.det = null;\n', '', '?det=stf: (una persona del equipo) solo con «Tu página»'],
   // La página: cada detalle con su parte, y lo que viene de otra parte, recortado
+  [PG, '|door:\\d{1,18}@', '|zzz:\\d{1,18}|door:\\d{1,18}@', 'el detalle «zzz» (DET) no tiene su parte en DET_PARTE'],
+  [PG, 'if (dueno && (ruta.sec === "hoy" || ruta.sec === "cli") && !puedeParte(acc.partes, "page")) {', 'if (dueno && ruta.sec === "cli" && !puedeParte(acc.partes, "page")) {', 'Hoy y Clientes de un negocio que no vende'],
   [PG, 'msg: "msg", rep: "dlv",', 'msg: "msg",', 'el detalle «rep» (DET) no tiene su parte en DET_PARTE'],
   [PG, 'ped: "ord", rsv: "ord",', 'ped: "ord", rsv: "ordenes",', 'DET_PARTE: «rsv» pide «ordenes»'],
   [PG, '  if (ruta.det) { const p = DET_PARTE[', '  if (ruta.det && false) { const p = DET_PARTE[', 'DET_PARTE se aplica antes de leer nada'],

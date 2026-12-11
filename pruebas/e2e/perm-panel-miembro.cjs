@@ -10,6 +10,8 @@
 //  4b · Un restaurante: quien tiene solo Hoy y pedidos ({ord}) abre un pedido (?det=ped:N) con el despacho de repartidores, pero sin Entrega no
 //      recibe de ellos teléfono, código de invitación, vencimiento ni el efectivo del día (solo nombre, si está en línea y cuántos lleva).
 //      Control: el dueño, en el mismo pedido, sí los recibe.
+//  4c · Un negocio que NO vende (solo servicios, sin pedidos, citas, reservaciones ni cotizaciones): quien tiene solo Hoy y pedidos ({ord}) y
+//      escribe /hoy o /clientes a mano va a su primera sección (Más), como la barra, que no enseña Hoy ni Clientes.
 //  5 · El dueño, sin cambios: aterriza en Tu página, con sus cifras, Tu página / Horario / Fotos / Hoy / Clientes en la barra.
 // Precondiciones propias: los dos miembros son teléfonos 555 libres de esta corrida (cuentas is_test); la cifra de vistas que se agrega a Sabor
 // Dominicano (ayer) y los miembros se devuelven en finally. El dueño es el de siempre (+1 570 555 0133).
@@ -36,10 +38,12 @@ const sinAcceso = async (p, ruta) => { await p.goto(B + ruta); await p.waitForLo
 
 (async () => {
   const ID = String(Date.now()).slice(-6);
-  const T1 = telefonoLibre('5705552'), T2 = telefonoLibre('5705552'), T3 = telefonoLibre('5705552'), T4 = telefonoLibre('5705552');
+  const T1 = telefonoLibre('5705552'), T2 = telefonoLibre('5705552'), T3 = telefonoLibre('5705552'), T4 = telefonoLibre('5705552'), T5 = telefonoLibre('5705552');
   const U1 = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ('+1${T1}', now(), 'Marta', 'Mensajes${ID}', 'hzl', 'es', true) returning id`);
   const U2 = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ('+1${T2}', now(), 'Oscar', 'Caja${ID}', 'hzl', 'es', true) returning id`);
   const U3 = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ('+1${T3}', now(), 'Pedro', 'Pedidos${ID}', 'hzl', 'es', true) returning id`);
+  const U5 = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ('+1${T5}', now(), 'Nora', 'NoVende${ID}', 'hzl', 'es', true) returning id`);
+  const NV = 'perm-no-vende-' + ID, PNV = '/panel/' + NV; // un negocio propio de esta corrida, oculto (no sale en listas), que no vende
   const CODIGO = 'QZ' + ID, EFECTIVO = 4321; // un código de invitación y un efectivo del día que no salen por casualidad en el HTML
   const PED = sql(`select number from operations where business_id = '${BIZ}' and kind = 'order' and driver_id is null and cash_collected_cents is null order by id desc limit 1`);
   const PED_ID = sql(`select id from operations where business_id = '${BIZ}' and number = '${PED}'`);
@@ -57,9 +61,14 @@ const sinAcceso = async (p, ruta) => { await p.goto(B + ruta); await p.waitForLo
     sql(`insert into business_members (business_id, user_id, kind, display_name, status, phone, panel_access, show_on_page) values ('${BIZ}', '${U2}', 'staff', 'Oscar Caja${ID}', 'active', '+1${T2}', '{ord,msg}', false)`);
     sql(`insert into business_views_daily (business_id, day, n, unicos) values ('${BIZ}', '${ayer}', ${EXTRA}, ${EXTRA}) on conflict (business_id, day) do update set n = business_views_daily.n + ${EXTRA}, unicos = business_views_daily.unicos + ${EXTRA}`);
     sql(`insert into business_members (business_id, user_id, kind, display_name, status, phone, panel_access, show_on_page) values ('${BIZ}', '${U3}', 'staff', 'Pedro Pedidos${ID}', 'active', '+1${T3}', '{ord}', false)`);
+    sql(`insert into businesses (id, city_id, category_id, name, status, origin, modules_on) values ('${NV}', 'hzl', 'NEG-PRO', 'Perm No Vende ${ID}', 'hidden', 'self', '{svc}')`);
+    sql(`insert into business_members (business_id, user_id, kind, display_name, status, phone, panel_access, show_on_page) values ('${NV}', '${U5}', 'staff', 'Nora NoVende${ID}', 'active', '+1${T5}', '{ord}', false)`);
     REP_INV = sql(`insert into delivery_drivers (business_id, city_id, display_name, phone, invite_code, invite_expires_at, invited_by) select '${BIZ}', city_id, 'Rafa Prueba${ID}', '+1${T4}', '${CODIGO}', now() + interval '7 days', owner_user_id from businesses where id = '${BIZ}' returning id`);
     // El efectivo del día del repartidor activo: el pedido se le asigna como cobrado hoy (se devuelve en finally).
     sql(`update operations set driver_id = ${REP_ACT}, cash_collected_cents = ${EFECTIVO}, cash_collected_at = now() where id = ${PED_ID}`);
+    // El efectivo del día de ese repartidor, como lo suma el panel (otras pruebas de hoy pueden haberle dejado más): al menos el de esta prueba.
+    const EF_DIA = Number(sql(`select coalesce(sum(o.cash_collected_cents), 0) from operations o join cities c on c.id = o.city_id where o.driver_id = ${REP_ACT} and o.kind in ('order', 'market_order') and (o.cash_collected_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date`));
+    if (EF_DIA < EFECTIVO) throw new Error(`el efectivo sembrado no cuenta hoy (${EF_DIA})`);
     const unicas = sql(`select coalesce((select enabled from feature_flags where key = 'panel.vistas_unicas'), false)`) === 't';
     const v7 = Number(sql(`select coalesce(sum(${unicas ? 'unicos' : 'n'}), 0) from business_views_daily where business_id = '${BIZ}' and day > (now() at time zone 'America/New_York')::date - 7`));
     const V7 = v7.toLocaleString('en-US');
@@ -142,7 +151,7 @@ const sinAcceso = async (p, ruta) => { await p.goto(B + ruta); await p.waitForLo
     // ── 2b · Restaurante, solo Hoy y pedidos ({ord}): el despacho de un pedido sin los datos de los repartidores ──
     const repFugas = (html) => { const q = html.replace(/\\"/g, '"'), f = [];
       if (html.includes(REP_TEL)) f.push('teléfono del repartidor activo'); if (html.includes(T4)) f.push('teléfono del invitado');
-      if (html.includes(CODIGO)) f.push('código de invitación'); if (new RegExp(`"efectivo":${EFECTIVO}\\b`).test(q)) f.push('efectivo del día');
+      if (html.includes(CODIGO)) f.push('código de invitación'); if (/"efectivo":[1-9]/.test(q)) f.push('efectivo del día');
       if (/"vence":"\d/.test(q)) f.push('vencimiento de la invitación'); return f; };
     const c4 = await b.newContext(M), m4 = await c4.newPage(); watch(m4, 'solo-ord-390');
     await entrar(m4, T3);
@@ -158,6 +167,18 @@ const sinAcceso = async (p, ruta) => { await p.goto(B + ruta); await p.waitForLo
     const c4d = await b.newContext(D); await c4d.addCookies(await c4.cookies()); const d4 = await c4d.newPage(); watch(d4, 'solo-ord-1280');
     await d4.goto(B + P + `/hoy?det=ped:${PED}`); await dormir(800); await foto(d4, 'solo-ord-pedido-1280');
     ok(!repFugas(await d4.content()).length, '1280 · solo Hoy y pedidos: el pedido abierto no pinta datos de los repartidores');
+
+    // ── 2c · Negocio que no vende, solo Hoy y pedidos ({ord}): /hoy y /clientes a mano van a Más ──
+    const c6 = await b.newContext(M), m6 = await c6.newPage(); watch(m6, 'no-vende-390');
+    await entrar(m6, T5);
+    for (const ruta of [PNV, PNV + '/hoy', PNV + '/clientes']) {
+      await m6.goto(B + ruta); await m6.waitForURL('**' + PNV + '/mas');
+      ok(!/Sin acceso a esta área/.test(await m6.innerText('body')), `no vende, solo Hoy y pedidos: ${ruta.replace(PNV, '') || '/'} va a Más (su primera sección)`);
+    }
+    await dormir(300);
+    const bm6 = await barraMovil(m6);
+    ok(!bm6.includes('Hoy') && !bm6.includes('Clientes'), `390 · no vende: la barra no enseña Hoy ni Clientes (${bm6.join(', ')})`);
+    await foto(m6, 'no-vende-mas-390');
 
     // ── 3 · El dueño, sin cambios ──
     const c3 = await b.newContext(M), m3 = await c3.newPage(); watch(m3, 'dueno-390');
@@ -181,6 +202,7 @@ const sinAcceso = async (p, ruta) => { await p.goto(B + ruta); await p.waitForLo
     ok((hd.includes(V7) || hd.includes(String(v7))) && /"views7":[1-9]/.test(hq) && /"sc":[1-9]/.test(hq), 'control: el HTML del dueño (Mensajes) sí trae las cifras (vistas de 7 días, fuerza): la búsqueda de fugas funciona');
     ok(hd.includes(`(${T1.slice(0, 3)}) ${T1.slice(3, 6)}-${T1.slice(6)}`), 'control: el HTML del dueño sí trae los teléfonos de su equipo');
     const h5 = (await servido(m3, P + `/hoy?det=ped:${PED}`)).html, f5 = repFugas(h5);
+    ok(h5.replace(/\\"/g, '"').includes(`"efectivo":${EF_DIA}`), `control: el dueño recibe el efectivo del día de su repartidor tal cual (${EF_DIA})`);
     ok(['teléfono del repartidor activo', 'teléfono del invitado', 'código de invitación', 'efectivo del día', 'vencimiento de la invitación'].every((x) => f5.includes(x)),
       `control: el HTML del dueño en el mismo pedido sí trae los datos de sus repartidores (${f5.join(', ')}): la búsqueda funciona`);
     ok(!errores.length, 'sin errores en las páginas: ' + (errores.join(' · ') || 'ninguno'));
@@ -188,6 +210,8 @@ const sinAcceso = async (p, ruta) => { await p.goto(B + ruta); await p.waitForLo
   } finally {
     await b.close().catch(() => {});
     sql(`update business_members set status = 'removed', removed_reason = 'owner', removed_at = now(), panel_access = '{}' where business_id = '${BIZ}' and user_id in ('${U1}', '${U2}', '${U3}')`);
+    sql(`update business_members set status = 'removed', removed_reason = 'owner', removed_at = now(), panel_access = '{}' where business_id = '${NV}'`);
+    sql(`update businesses set status = 'closed' where id = '${NV}'`);
     if (REP_INV) sql(`update delivery_drivers set status = 'removed', removed_at = now(), removed_reason = 'prueba', invite_code = null where id = ${REP_INV}`);
     if (PED_ID) sql(`update operations set driver_id = null, cash_collected_cents = null, cash_collected_at = null where id = ${PED_ID}`);
     if (antes) { const [an, au] = antes.split(','); sql(`update business_views_daily set n = ${an}, unicos = ${au} where business_id = '${BIZ}' and day = '${ayer}'`); }

@@ -11669,27 +11669,74 @@ const guardianes = {
     for (const [re, msg] of gated) if (!re.test(dp)) falla(G, PN, lineaDe(pn, i0), `datosPanel: ${msg}`);
     // Lista PERMITIDA: toda tabla que datosPanel lee («from» o «join») es neutra (lo que el marco del panel necesita para cualquier miembro: el
     // negocio, su ciudad y categoría, el plan, el horario público, los anuncios a negocios, el nombre del dueño) o lleva la condición de su parte:
-    // en su sentencia (pag, todo, !(ord || cat || pay)…) o en un «case when $N::boolean then (…» justo delante en la misma línea. Dos consultas
-    // a media, nombradas: la galería pública y lo que subió quien mira. Una tabla nueva (coupons, operations, chat_threads…) sin nada de eso falla.
+    // en el código antes de su consulta (pag, todo, !(ord || cat || pay)…) o en un «case when $N::boolean then (select …» que ENCIERRA la
+    // subconsulta de la tabla (no otra de la misma sentencia), con $N = una parte en los parámetros de esa consulta (pag, ord, cat, pay, todo o
+    // si es el dueño; no, p. ej., la bandera de vistas únicas). Dos consultas a media, nombradas: la galería pública y lo que subió quien mira.
+    // De las neutras con datos de una persona o del plan (users, subscriptions) se leen solo las columnas de su lista; el teléfono y el correo
+    // del dueño, solo dentro de su «case when» de parte. Antes de mirar, cada sentencia se normaliza: sin comentarios SQL, en minúsculas, con
+    // espacios y saltos colapsados, sin «public.» ni comillas en el nombre; «from (select … from tabla)» se mira por dentro.
     const NEUTRAS = new Set(["businesses", "cities", "categories", "business_stats_cache", "subscriptions", "feature_flags", "business_hours", "amenities", "announcements", "users"]);
-    const MEDIA_OK = [/from media where owner_kind = 'business' and owner_id = \$1 and status = 'visible'/, /from media where uploaded_by = \$1 /];
+    const COLS = { users: new Set(["id", "first_name", "email_verified"]), subscriptions: new Set(["business_id", "status", "plan", "trial_started_at", "trial_ends_at"]) };
+    const COLS_PARTE = { users: new Set(["phone", "email"]), subscriptions: new Set() };
+    const MEDIA_OK = [/^from media where owner_kind = 'business' and owner_id = \$1 and status = 'visible'/, /^from media where uploaded_by = \$1 /];
     const COND = /!pag\b|\bpag &&|\bpag \?|!todo\b|\btodo \?|!\(ord \|\| cat \|\| pay\)/;
-    const L = dp.split("\n");
-    L.forEach((l, k) => {
-      for (const m of l.matchAll(/\b(from|join) ([a-z_][a-z0-9_]*)\b(?![.(])/g)) {
-        const t = m[2];
-        if (NEUTRAS.has(t)) continue;
-        if (t === "media" && MEDIA_OK.some((re) => re.test(l.slice(m.index)))) {
-          // La de quien mira: con su condición de solo lectura (vista del equipo) en la sentencia, como hoy.
-          continue;
-        }
-        if (/case when \$\d+::boolean then \(select\b(?:(?! end as ).)*$/.test(l.slice(0, m.index))) continue;
-        // El principio de la sentencia: una línea con 2 espacios, o un elemento de Promise.all (4 espacios, después de «,» o «[»).
-        let j = k; while (j > 0 && !(/^ {2}\S/.test(L[j]) || (/^ {4}\S/.test(L[j]) && /[,[]\s*$/.test(L[j - 1])))) j--;
-        const tramo = [...L.slice(j, k), l.slice(0, m.index)].join("\n");
-        if (!COND.test(tramo)) falla(G, PN, lineaDe(pn, i0) + k, `datosPanel consulta ${t} sin la condición de su parte (puedeParte: pag, todo…) en la misma sentencia`);
+    const PARTE = /^(pag|ord|cat|pay|todo|acc\.kind === "owner")$/;
+    const CLAVES = new Set(["where", "on", "join", "left", "right", "inner", "cross", "order", "group", "limit", "and", "or", "using", "natural", "full", "lateral"]);
+    const normaliza = (t) => t.replace(/--[^\n]*/g, " ").toLowerCase().replace(/\s+/g, " ").replace(/\b"?public"?\./g, "").replace(/\b(from|join) "([a-z_][a-z0-9_]*)"/g, "$1 $2");
+    // Los parámetros de la consulta cuyo SQL cierra en «fin» (la comilla de cierre): el arreglo que sigue, partido por comas de primer nivel.
+    const params = (T, fin) => {
+      const m = /^\s*,\s*\[/.exec(T.slice(fin + 1)); if (!m) return [];
+      const out = []; let prof = 0, cur = "", q = null;
+      for (const ch of T.slice(fin + 1 + m[0].length)) {
+        if (q) { cur += ch; if (ch === q) q = null; continue; }
+        if (ch === '"' || ch === "'" || ch === "`") { q = ch; cur += ch; continue; }
+        if ("([{".includes(ch)) prof++;
+        if (")]}".includes(ch)) { if (prof === 0) break; prof--; }
+        if (ch === "," && prof === 0) { out.push(cur.trim()); cur = ""; } else cur += ch;
       }
-    });
+      if (cur.trim()) out.push(cur.trim());
+      return out;
+    };
+    // Los «case when $N::boolean then (» que ENCIERRAN la posición (paréntesis abiertos a su izquierda, dentro del SQL), con su $N.
+    const encierran = (T, ini, pos) => {
+      const out = []; let prof = 0;
+      for (let k = pos - 1; k >= ini; k--) {
+        if (T[k] === ")") prof++;
+        else if (T[k] === "(") { if (prof === 0) { const c = /case when \$(\d+)::boolean then $/.exec(T.slice(Math.max(ini, k - 60), k)); if (c) out.push(Number(c[1])); } else prof--; }
+      }
+      return out;
+    };
+    const L = dp.split("\n"), sent = [];
+    L.forEach((l, k) => { if (k === 0 || /^ {2}\S/.test(l) || (/^ {4}\S/.test(l) && /[,[]\s*$/.test(L[k - 1]))) sent.push({ k, l: [] }); sent.at(-1).l.push(l); });
+    for (const st of sent) {
+      const T = normaliza(st.l.join("\n")), linea = lineaDe(pn, i0) + st.k;
+      const tics = [...T.matchAll(/`/g)].map((x) => x.index);
+      for (let q = 0; q + 1 < tics.length; q += 2) {
+        const a = tics[q] + 1, b = tics[q + 1], sql = T.slice(a, b), P = params(T, b);
+        const deParte = (n) => !!P[n - 1] && PARTE.test(P[n - 1]);
+        for (const m of sql.matchAll(/\b(from|join) ([a-z_][a-z0-9_]*)\b(?![.(])/g)) {
+          const t = m[2], pos = a + m.index;
+          if (NEUTRAS.has(t)) continue;
+          if (t === "media" && MEDIA_OK.some((re) => re.test(T.slice(pos)))) continue;
+          const ns = encierran(T, a, pos);
+          if (ns.some(deParte)) continue;
+          if (COND.test(T.slice(0, tics[q]))) continue;
+          const det = ns.length ? ` (su «case when» usa ${ns.map((n) => `$${n} = ${P[n - 1] ?? "?"}`).join(", ")}, que no es una parte)` : "";
+          falla(G, PN, linea, `datosPanel consulta ${t} sin la condición de su parte (puedeParte: pag, todo…) en la misma sentencia o subconsulta${det}`);
+        }
+        // Las columnas de users y subscriptions, por su alias (obligatorio).
+        for (const m of sql.matchAll(/\b(from|join) (users|subscriptions)\b(?: as)?(?: ([a-z_][a-z0-9_]*))?/g)) {
+          const t = m[2], al = m[3];
+          if (!al || CLAVES.has(al)) { falla(G, PN, linea, `datosPanel lee ${t} sin alias: sus columnas no se pueden revisar`); continue; }
+          for (const c of sql.matchAll(new RegExp(`\\b${al}\\.([a-z_*][a-z0-9_]*|\\*)`, "g"))) {
+            const col = c[1];
+            if (COLS[t].has(col)) continue;
+            if (COLS_PARTE[t].has(col) && /case when \$(\d+)::boolean then $/.test(sql.slice(0, c.index)) && deParte(Number(/case when \$(\d+)::boolean then $/.exec(sql.slice(0, c.index))[1]))) continue;
+            falla(G, PN, linea, `datosPanel lee ${t}.${col}: fuera de su lista de columnas (${[...COLS[t]].join(", ")}${COLS_PARTE[t].size ? `; ${[...COLS_PARTE[t]].join(", ")} solo con su «case when» de parte` : ""})`);
+          }
+        }
+      }
+    }
     // Lo que trae la consulta del negocio y es de «Verificación y sello» o del dueño, condicionado en la misma consulta.
     for (const [re, msg] of [
       [/case when \$2::boolean then u\.phone end as owner_phone, case when \$2::boolean then u\.email end as email,/, "el teléfono y el correo del dueño se leen solo con «Tu página» ($2)"],
@@ -11726,6 +11773,8 @@ const guardianes = {
       if (!/if \(ruta\.det\) \{ const p = DET_PARTE\[ruta\.det === "evp:aj" \? "evp:aj" : ruta\.det\.split\(":"\)\[0\]!\]; if \(!p \|\| !puedeParte\(acc\.partes, p\)\) ruta\.det = null; \}\s*if \(equipo\) \{/.test(pg))
         falla(G, PG, 0, "DET_PARTE se aplica antes de leer nada: un detalle sin su parte (o sin parte) se cierra");
     }
+    if (!/if \(dueno && \(ruta\.sec === "hoy" \|\| ruta\.sec === "cli"\) && !puedeParte\(acc\.partes, "page"\)\) \{ const s = await primeraSeccion\(dueno\); if \(s !== "\/hoy"\) redirect\(`\/panel\/\$\{dueno\.negocio\.id\}\$\{s\}`\); \}\s*if \(ruta\.det\) \{ const p = DET_PARTE\[/.test(pg))
+      falla(G, PG, 0, "Hoy y Clientes de un negocio que no vende: quien no tiene «Tu página» va a primeraSeccion (como la barra), antes de leer nada");
     // Lo que se carga para una parte y se usa desde otra: solo lo que esa otra usa.
     if (!/const repsVis = repsBase && !puedeParte\(acc\.partes, "dlv"\) \? repsBase\.map\(\(r\) => \(\{ id: r\.id, nombre: r\.nombre, tel: "", vehiculo: null, estado: r\.estado, enLinea: r\.enLinea, codigo: null, vence: null, hoy: \{ entregas: 0, efectivo: 0, activos: r\.hoy\.activos \} \}\)\) : repsBase;/.test(pg) || !/const reps = repsVis && repTerm \? repsVis\.map/.test(pg))
       falla(G, PG, 0, "sin Entrega, los repartidores del despacho van sin teléfono, código, vencimiento, entregas ni efectivo (repsVis)");
