@@ -42,6 +42,9 @@ Lo ves igual en el teléfono y en la computadora.
 | El repartidor recogió | Ves la **foto** que tomó al recoger, solo en tu link y en el teléfono donde lo abriste. |
 | Nadie recibe | El repartidor espera 5 minutos y lo devuelve al lugar de recogida, con una foto. Ves **Va de vuelta** y después **Devuelto**. |
 | Quien lo pidió lo cancela | Ves **Cancelado**. |
+| El repartidor no pudo recogerlo o nuestro equipo lo canceló | Ves **Cancelado** y quién fue: «El repartidor no pudo recogerlo y se canceló. Nuestro equipo lo revisa.» o «Nuestro equipo canceló…». Nunca dice que lo canceló quien te lo mandó si no fue así. |
+| El código se escribe mal 5 veces | Ves **Código bloqueado**: «El código se bloqueó». Tu código no sale mientras está bloqueado (por seguridad); nuestro equipo puede abrirlo **una vez** y, cuando se abre, tu código vuelve a salir aquí, el mismo de antes. Si quieres, llama al repartidor desde el link. |
+| El código se vuelve a bloquear | Ya no se abre otra vez: «El código se volvió a bloquear». El repartidor lo lleva de vuelta a donde lo recogió; habla con quien te lo mandó para mandarlo otra vez. |
 | Es un link de **Compartir** | Solo sirve para **seguir** el envío: ves los pasos, el nombre corto del repartidor mientras lo lleva y la hora o la ventana. **No ves** direcciones (ni la calle), qué va, el número del envío, el precio, el código ni el carro del repartidor. No pone dirección ni hora y no llama. |
 | Compartes el mismo envío muchas veces | Cada envío se puede compartir hasta **10 veces en 24 horas** (lo ajusta To'Latino). Después: «Ya compartiste este envío 10 veces hoy. Intenta mañana.» Cada link abre en un solo teléfono: para dos personas, comparte dos veces. |
 
@@ -116,6 +119,9 @@ app**. It looks the same on a phone and on a computer.
 | The driver picked it up | You see the **photo** they took at pickup, only on your link and on the phone where you opened it. |
 | Nobody receives | The driver waits 5 minutes and takes it back to the pickup place, with a photo. You see **On the way back** and then **Returned**. |
 | Whoever ordered cancels it | You see **Cancelled**. |
+| The driver couldn't pick it up or our team cancelled it | You see **Cancelled** and who did it: «The driver couldn't pick it up and it was cancelled. Our team is reviewing it.» or «Our team cancelled…». It never says the person who sent it cancelled it if they didn't. |
+| The code is typed wrong 5 times | You see **Code locked**: «The code is locked». Your code isn't shown while it is locked (for security); our team can open it **once** and, when it opens, your code shows here again, the same as before. You can call the driver from the link. |
+| The code locks again | It can't be opened again: «The code locked again». The driver takes it back to where it was picked up; talk to whoever sent it to send it again. |
 | It is a **Share** link | It only **follows** the delivery: you see the steps, the driver's short name while they carry it and the time or window. You **don't see** addresses (not even the street), what's inside, the delivery number, the price, the code or the driver's car. It sets no address or time and does not call. |
 | You share the same delivery many times | Each delivery can be shared up to **10 times in 24 hours** (To'Latino sets it). After that: "You already shared this delivery 10 times today. Try tomorrow." Each link opens on one phone only: for two people, share twice. |
 

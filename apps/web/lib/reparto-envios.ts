@@ -346,7 +346,7 @@ export async function codigoTramo(userId: string, legId: string, codigo: string)
   try {
     const r = (await db().query<{ r: string }>(`select tramo_codigo($1::bigint, $2::uuid, $3) as r`, [legId, userId, k])).rows[0]!.r;
     if (r === "ok") return { ok: true };
-    if (r === "bloqueado") return { ok: false, bloqueado: true, msg: { es: "Demasiados intentos. Llama a soporte desde «Problema».", en: "Too many tries. Call support from \"Problem\"." } };
+    if (r === "bloqueado") return { ok: false, bloqueado: true, msg: { es: "El código se bloqueó por intentos equivocados. Toca «Problema» para que nuestro equipo lo revise; si nadie puede recibirlo, llévalo de vuelta.", en: "The code locked after wrong tries. Tap \"Problem\" so our team can review it; if no one can receive it, take it back." } };
     return no("Ese código no es. Pídeselo otra vez.", "That code isn't right. Ask for it again.");
   } catch (e) {
     if (/^tramo: el código lo escribe/.test(String((e as Error)?.message))) return no("Ese viaje no existe.", "That trip doesn't exist.");
@@ -590,7 +590,17 @@ export type LugarVisto = { quien: "negocio" | "tu" | "otra" | "origen"; nombre: 
 export type TramoVisto = {
   id: string; seq: number; estado: Estado; desde: string; recogida: LugarVisto; entrega: LugarVisto; codigo: string | null; precioCents: number | null; millas: number | null;
   repartidor: { nombre: string; vehiculo: string | null; calif?: number | null } | null; pasos: { estado: Estado; at: string }[];
+  // COD (QA de Mandao) · El código de entrega bloqueado se DICE (nunca el código): 'bloqueado' (5 equivocados; el equipo puede abrirlo una vez) o 'agotado' (se
+  // volvió a bloquear después de abrirlo: ya no se abre, el repartidor lo lleva de vuelta). Con el tramo en la entrega, de vuelta o devuelto. Guardián codigoBloqueadoSeDice.
+  bloqueo?: Bloqueo | null;
+  // COD · Quién canceló el tramo (el papel del paso a «cancelado»: nunca quién es): «{de} canceló» solo si de verdad fue quien pidió o el negocio.
+  cancelo?: PapelPaso | null;
 };
+export type Bloqueo = "bloqueado" | "agotado";
+export type PapelPaso = "requester" | "counterpart" | "driver" | "business" | "admin" | "system";
+/* COD · El estado del código de entrega de un tramo, sin el código: null si no está bloqueado o ya se verificó. */
+export const BLOQUEO_SQL = (leg: string) => `(select case when k.verified_at is null and k.locked_at is not null then case when exists (select 1 from delivery_leg_code_opens o where o.leg_id = k.leg_id) then 'agotado' else 'bloqueado' end end
+    from delivery_leg_codes k where k.leg_id = ${leg})`;
 export type EnvioVisto = {
   numero: string; servicio: Servicio; tipo: TipoEnvio; vuelta: boolean; que: string; categoria: string; tamano: string; marcas: string[]; valorCents: number;
   cuando: string; ventana: { desde: string; hasta: string } | null; paga: string; cobro: { cents: number; rotulo: string } | null; estado: string;
@@ -633,7 +643,9 @@ const TRAMOS_DE = (recogida: string, entrega: string, codigo: string, precio: st
     'repartidor', case when l.status in ${ACTIVO} then (select jsonb_build_object('nombre', ${CORTO("coalesce(dp.display_name, d.display_name)")},
         'vehiculo', nullif(concat_ws(' ', dp.vehicle_color, dp.vehicle_make, dp.vehicle_model), ''), 'calif', ${CALIF_SQL})
         from delivery_drivers d left join driver_profiles dp on dp.user_id = d.user_id where d.id = l.driver_id) end,
-    'pasos', coalesce((select jsonb_agg(jsonb_build_object('estado', e.to_status, 'at', ${ISO("e.at")}) order by e.id) from delivery_leg_events e where e.leg_id = l.id), '[]'::jsonb))
+    'pasos', coalesce((select jsonb_agg(jsonb_build_object('estado', e.to_status, 'at', ${ISO("e.at")}) order by e.id) from delivery_leg_events e where e.leg_id = l.id), '[]'::jsonb),
+    'bloqueo', case when l.status in ('at_dropoff', 'returning', 'returned') then ${BLOQUEO_SQL("l.id")} end,
+    'cancelo', case when l.status = 'cancelled' then (select e.actor_role from delivery_leg_events e where e.leg_id = l.id and e.to_status = 'cancelled' order by e.id desc limit 1) end)
     order by l.seq)
   from delivery_legs l left join delivery_quotes q on q.id = l.quote_id where l.operation_id = s.operation_id), '[]'::jsonb)`;
 const TRAMOS = (completa: string, codigo: string, precio: string) => TRAMOS_DE(LUGAR("l.pickup_kind", "l.pickup_party_id", completa), LUGAR("l.dropoff_kind", "l.dropoff_party_id", completa), codigo, precio);
@@ -723,7 +735,8 @@ const TRAMOS_SEGUIR = `coalesce((select jsonb_agg(jsonb_build_object(
     'codigo', null, 'precioCents', null, 'millas', null,
     'repartidor', case when l.status in ${ACTIVO} then (select jsonb_build_object('nombre', ${CORTO("coalesce(dp.display_name, d.display_name)")}, 'vehiculo', null)
         from delivery_drivers d left join driver_profiles dp on dp.user_id = d.user_id where d.id = l.driver_id) end,
-    'pasos', coalesce((select jsonb_agg(jsonb_build_object('estado', e.to_status, 'at', ${ISO("e.at")}) order by e.id) from delivery_leg_events e where e.leg_id = l.id), '[]'::jsonb))
+    'pasos', coalesce((select jsonb_agg(jsonb_build_object('estado', e.to_status, 'at', ${ISO("e.at")}) order by e.id) from delivery_leg_events e where e.leg_id = l.id), '[]'::jsonb),
+    'cancelo', case when l.status = 'cancelled' then (select e.actor_role from delivery_leg_events e where e.leg_id = l.id and e.to_status = 'cancelled' order by e.id desc limit 1) end)
     order by l.seq)
   from delivery_legs l where l.operation_id = s.operation_id), '[]'::jsonb)`;
 async function vistaSeguir(c: Q, linkId: string): Promise<VistaLink | null> {

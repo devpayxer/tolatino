@@ -53,6 +53,9 @@ _Pantallas: To'Latino Repartidor (`/repartidor?v=…`, el viaje de un Envío o u
 | Ya había otro caso abierto de ese envío (otro problema que reportaste) cuando tocas **Nadie en el origen** | No se abre un segundo caso: lo que pasó se agrega a la nota del que ya está, y el equipo lo ve completo. |
 | Eres repartidor fijo de un negocio | Los pasos no miden la distancia (todavía); escribir, llamar y esperar 5 minutos sí aplican. |
 | Tu cuenta quedó en pausa, suspendida o fuera del equipo con el viaje en curso | No te pide acercarte: **Tu cuenta de repartidor ya no puede seguir con este viaje: soporte te llama para terminarlo.** |
+| Escribes mal el código de quien recibe | **Ese código no es. Pídeselo otra vez.** Al quinto equivocado: **El código se bloqueó por intentos equivocados. Toca «Problema» para que nuestro equipo lo revise; si nadie puede recibirlo, llévalo de vuelta.** |
+| El código está bloqueado | La pantalla ya no pide el código ni ofrece **Entregado**: dice «El código se bloqueó por intentos equivocados» y te deja **Problema**. Nuestro equipo puede abrirlo **una vez**; te llega **Ya puedes escribir el código** y lo pides otra vez (es el mismo). Quien recibe y quien lo pidió ven en su pantalla que se bloqueó; nadie ve el código mientras está bloqueado. |
+| Se vuelve a bloquear después de abrirlo | Ya no se abre: «El código se volvió a bloquear y ya no se puede abrir otra vez». Llévalo de vuelta con **Nadie recibe** (con su intento de contacto y los 5 minutos, como siempre). |
 
 ## Preguntas frecuentes
 - **¿Por qué me pide estar cerca?** Para que «Llegué» y «Devuelto» digan la verdad: quien pidió y el equipo confían en esa hora y ese lugar.
@@ -113,6 +116,9 @@ _Pantallas: To'Latino Repartidor (`/repartidor?v=…`, el viaje de un Envío o u
 | There was already another open case for that delivery (another problem you reported) when you tap **No one at the pickup** | A second case is not opened: what happened is added to the note of the existing one, and the team sees it whole. |
 | You are a business's own driver | The steps do not measure distance (yet); messaging, calling and waiting 5 minutes do apply. |
 | Your account was paused, suspended or removed from the team mid-trip | It does not ask you to get closer: **Your driver account can no longer continue this trip: support will call you to finish it.** |
+| You type the recipient's code wrong | **That code isn't right. Ask for it again.** On the fifth wrong try: **The code locked after wrong tries. Tap "Problem" so our team can review it; if no one can receive it, take it back.** |
+| The code is locked | The screen no longer asks for the code or offers **Delivered**: it says «The code locked after wrong tries» and leaves you **Problem**. Our team can open it **once**; you get **You can enter the code again** and ask for it again (it is the same one). The recipient and the requester see on their screen that it locked; nobody sees the code while it is locked. |
+| It locks again after being opened | It can't be opened again: «The code locked again and can't be opened a second time». Take it back with **No one is there** (with its contact attempt and the 5 minutes, as always). |
 
 ### FAQ
 - **Why does it ask me to be close?** So that "I'm here" and "Returned" tell the truth: the requester and the team rely on that time and place.

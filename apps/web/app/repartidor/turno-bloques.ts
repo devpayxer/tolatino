@@ -188,14 +188,23 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
   } else if (v.estado === "at_dropoff") {
     const lista = !!a.fotoId || v.pruebas.includes("puerta");
     B.push({ type: "head", eye: `2 · ${E2("ENTREGAR", "DELIVER")} · ${eye}`, t: v.modo === "hand" ? E2("Entregar en mano", "Hand it over") : E2("Dejar en la puerta", "Leave at the door"), s: ent.dir });
-    if (v.modo === "hand") {
+    // COD (QA de Mandao) · El código bloqueado (la base lo dice: v.bloqueo; nunca el código): no se pide otra vez ni se ofrece «Entregado»; se dice qué pasó y
+    // qué hacer. 'bloqueado': el equipo puede abrirlo una vez («Problema»; te avisamos al abrirlo). 'agotado': ya se abrió una vez y se volvió a bloquear: de vuelta.
+    // Quien recibe y quien pidió ven lo mismo en su pantalla. Guardián codigoBloqueadoSeDice.
+    const bloq = v.modo === "hand" ? v.bloqueo : null;
+    if (bloq) {
+      B.push({ type: "note", tone: "danger", icon: "lock", t: bloq === "agotado"
+        ? E2("El código se volvió a bloquear y ya no se puede abrir otra vez. Llévalo de vuelta con «Nadie recibe». Quien recibe y quien lo pidió ya lo ven en su pantalla.", "The code locked again and can't be opened a second time. Take it back with \"No one is there\". The recipient and the requester already see this on their screen.")
+        : E2("El código se bloqueó por intentos equivocados. Toca «Problema» para que nuestro equipo lo abra: te avisamos cuando puedas escribirlo otra vez. Quien recibe y quien lo pidió ya lo ven en su pantalla.", "The code locked after wrong tries. Tap \"Problem\" so our team can open it: we let you know when you can enter it again. The recipient and the requester already see this on their screen.") });
+    } else if (v.modo === "hand") {
       B.push({ type: "field", k: E2("PÍDELE SU CÓDIGO · 4 NÚMEROS", "ASK FOR THEIR CODE · 4 DIGITS"), val: a.codigo, onChange: (c: string) => a.setCodigo(c.replace(/\D/g, "").slice(0, 4)),
         help: E2("Lo ve quien recibe en su pantalla. Tú nunca lo ves.", "The person receiving sees it on their screen. You never see it.") });
     } else {
       B.push({ type: "rows", items: [fotoPaso(lista, E2("Foto de la puerta lista", "Door photo ready"), E2("Foto de lo que dejas en la puerta", "Photo of what you leave at the door"))] });
     }
     err(); sinCola();
-    pasoSigue(E2("Entregado", "Delivered"), "check", v.modo === "hand" ? a.codigo.length !== 4 : !lista, () => a.paso("delivered"));
+    if (!bloq) pasoSigue(E2("Entregado", "Delivered"), "check", v.modo === "hand" ? a.codigo.length !== 4 : !lista, () => a.paso("delivered"));
+    if (bloq) probl();
     contactar();
     // Nadie recibe: después de 5 minutos en la puerta y con un intento de contacto (la base cuenta los dos y los exige, 9w-12i1), se lleva de vuelta al
     // origen (A4, 9w-7b). Sin intento todavía, el botón no se toca y la nota dice qué falta.
@@ -203,7 +212,7 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
     B.push({ type: "acts", items: [{ l: E2("Nadie recibe: llevarlo de vuelta", "No one is there: take it back"), v: "secondary", icon: "truck", off: a.pend || a.enCola || !intento, onClick: () => a.paso("returning") }] });
     B.push({ type: "note", tone: "ink", icon: "clock", t: intento ? E2("Si nadie recibe, espera 5 minutos en la puerta antes de llevarlo de vuelta.", "If no one is there, wait 5 minutes at the door before taking it back.")
       : E2("Si nadie recibe: escríbele o llámale desde aquí y espera 5 minutos en la puerta. Después puedes llevarlo de vuelta.", "If no one is there: message or call them from here and wait 5 minutes at the door. Then you can take it back.") });
-    probl();
+    if (!bloq) probl();
   } else if (v.estado === "returning") {
     const lista = !!a.fotoId || v.pruebas.includes("devuelto");
     B.push({ type: "head", eye: `${E2("VUELTA", "RETURN")} · ${eye}`, t: E2("Llévalo de vuelta", "Take it back"), s: rec.dir });

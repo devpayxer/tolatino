@@ -20,7 +20,8 @@ const ciudades = (s: Staff) => (s.cities.length ? s.cities : null);
 const nombre = (a: string, b: string) => `coalesce(nullif(trim(coalesce(${a}, '') || ' ' || left(coalesce(${b}, ''), 1)), ''), '—')`;
 
 /* ════════════════════ Envíos y Mandao ════════════════════ */
-export type FilaEnvio = { numero: string; servicio: "envio" | "mandao"; tipo: string; ciudad: string; negocio: string | null; creado: string; estados: string[]; cursor: string };
+// COD (QA de Mandao) · `bloqueado`: un tramo en la entrega con el código bloqueado y sin verificar (nunca el código): la fila lo dice y el filtro «Código bloqueado» los junta.
+export type FilaEnvio = { numero: string; servicio: "envio" | "mandao"; tipo: string; ciudad: string; negocio: string | null; creado: string; estados: string[]; cursor: string; bloqueado?: boolean };
 export const POR_PAGINA_ENVIOS = 25;
 /* 9w-12q2 · Los filtros de la lista (por la URL, como leerFiltroDlv): el estado del tramo (uno de los 13 o un grupo), el servicio, la ciudad y el negocio (por
    parte del nombre). «nadie» = «Nadie lo tomó» (no_driver); «buscando» = buscando u ofrecido. Todo se valida aquí; lo que no cuadra se ignora. */
@@ -30,7 +31,7 @@ export type FiltroEnvios = { estado: string; servicio: "" | "envio" | "mandao"; 
 const sinComodin = (x: string) => x.replace(/[%_\\]/g, "").trim().toLowerCase().slice(0, 40);
 export function leerFiltroEnvios(sp: Record<string, string | undefined>): FiltroEnvios {
   const e = String(sp.estado ?? "");
-  return { estado: e in GRUPOS_ESTADO || (ESTADOS_TRAMO as readonly string[]).includes(e) ? e : "",
+  return { estado: e === CODIGO_BLOQUEADO || e in GRUPOS_ESTADO || (ESTADOS_TRAMO as readonly string[]).includes(e) ? e : "",
     servicio: sp.servicio === "envio" || sp.servicio === "mandao" ? sp.servicio : "", ciudad: /^[a-z0-9_-]{2,16}$/.test(String(sp.ciudad ?? "")) ? String(sp.ciudad) : "", negocio: sinComodin(String(sp.negocio ?? "")),
     // 9w-12r2 · El repartidor: el id de la PERSONA (el del 360°), solo si tiene forma de uuid; lo demás se ignora. Nunca texto libre en la consulta (va como $8::uuid).
     repartidor: UUID.test(String(sp.repartidor ?? "")) ? String(sp.repartidor).toLowerCase() : "" };
@@ -41,7 +42,8 @@ const FILTROS_ENVIOS = (cur: string, ciu: string) => `($1::text[] is null or ${c
         and ($4::text is null or ${ciu} = $4) and ($5::text is null or sh.service = $5)
         and ($6::text is null or exists (select 1 from businesses bb where bb.id = sh.business_id and lower(bb.name) like '%' || $6 || '%'))`;
 const SELECT_ENVIOS = `select o.id::text as op, o.number as numero, sh.service as servicio, sh.type as tipo, sh.city_id as ciudad, b.name as negocio, ${ISO("sh.created_at")} as creado,
-            array(select l2.status from delivery_legs l2 where l2.operation_id = o.id order by l2.seq) as estados`;
+            array(select l2.status from delivery_legs l2 where l2.operation_id = o.id order by l2.seq) as estados,
+            exists (select 1 from delivery_legs l3 join delivery_leg_codes k3 on k3.leg_id = l3.id where l3.operation_id = o.id and l3.status = 'at_dropoff' and k3.locked_at is not null and k3.verified_at is null) as bloqueado`;
 export const SQL_ENVIOS = `${SELECT_ENVIOS}
        from shipments sh join operations o on o.id = sh.operation_id left join businesses b on b.id = sh.business_id
       where ${FILTROS_ENVIOS("sh.operation_id", "sh.city_id")}
@@ -57,6 +59,17 @@ const POR_ESTADO = (estado: string) => `${SELECT_ENVIOS}
    cursor sin ordenar aparte. Un grupo («Buscando», «En curso»: pocos tramos vivos) usa any(); ahí sí se ordena, y son pocos. */
 export const SQL_ENVIOS_POR_ESTADO = `${POR_ESTADO("l.status = $8::text")}`;
 export const SQL_ENVIOS_POR_GRUPO = `${POR_ESTADO("l.status = any($8::text[])")}`;
+/* COD (QA de Mandao) · «Código bloqueado»: los envíos con un tramo en la entrega (pocos tramos vivos, por el índice de estado) cuyo código se bloqueó y no se verificó.
+   El equipo lo abre desde el detalle («Abrir el código», 9w-12q1). Con el filtro de repartidor, este filtro no aplica (sale todo lo suyo). */
+export const CODIGO_BLOQUEADO = "codigo";
+const TRAMO_CON_CODIGO_BLOQUEADO = `l.status = 'at_dropoff' and exists (select 1 from delivery_leg_codes k where k.leg_id = l.id and k.locked_at is not null and k.verified_at is null)`;
+export const SQL_ENVIOS_CODIGO_BLOQUEADO = `${POR_ESTADO(TRAMO_CON_CODIGO_BLOQUEADO)}`;
+export const SQL_CONTEO_CODIGO_BLOQUEADO = `select count(distinct l.operation_id)::int as n from delivery_legs l join operations o on o.id = l.operation_id
+       where ${TRAMO_CON_CODIGO_BLOQUEADO} and o.status in ('pending', 'change_proposed', 'confirmed') and ($1::text[] is null or l.city_id = any($1::text[]))`;
+export async function conteoCodigosBloqueados(s: Staff): Promise<number> {
+  if (!s.puede("tx", "ver")) return 0;
+  return (await db().query<{ n: number }>(SQL_CONTEO_CODIGO_BLOQUEADO, [ciudades(s)])).rows[0]?.n ?? 0;
+}
 /* 9w-12r2 · Por repartidor: se recorren SUS tramos (índice delivery_legs_repartidor: driver_id, status; una persona puede tener varias filas de repartidor, una por
    equipo) y se une el envío, igual que por estado. $8 = el id de la persona; con un estado o grupo, $9. Las ciudades del rol siguen mandando ($1 y la del envío). */
 const DEL_REPARTIDOR = `l.driver_id = any(array(select d.id from delivery_drivers d where d.user_id = $8::uuid))`;
@@ -89,7 +102,8 @@ export async function listaEnvios(s: Staff, q: string | null, antes: string | nu
   const rol = ciudades(s), uno = rol && rol.length === 1 ? rol[0]! : null;
   const base = [uno ? null : rol, num, cur, uno ? (f.ciudad && f.ciudad !== uno ? "-" : uno) : f.ciudad || null, f.servicio === "envio" || f.servicio === "mandao" ? f.servicio : null, neg, POR_PAGINA_ENVIOS + 1];
   const rep = f.repartidor && UUID.test(f.repartidor) ? f.repartidor.toLowerCase() : null;
-  const r = rep ? (est ? await db().query<FilaEnvio & { op: string }>(SQL_ENVIOS_POR_REPARTIDOR_Y_ESTADO, [...base, rep, est]) : await db().query<FilaEnvio & { op: string }>(SQL_ENVIOS_POR_REPARTIDOR, [...base, rep]))
+  const r = !rep && f.estado === CODIGO_BLOQUEADO ? await db().query<FilaEnvio & { op: string }>(SQL_ENVIOS_CODIGO_BLOQUEADO, base)
+    : rep ? (est ? await db().query<FilaEnvio & { op: string }>(SQL_ENVIOS_POR_REPARTIDOR_Y_ESTADO, [...base, rep, est]) : await db().query<FilaEnvio & { op: string }>(SQL_ENVIOS_POR_REPARTIDOR, [...base, rep]))
     : !est ? await db().query<FilaEnvio & { op: string }>(SQL_ENVIOS, base)
     : est.length === 1 ? await db().query<FilaEnvio & { op: string }>(SQL_ENVIOS_POR_ESTADO, [...base, est[0]])
     : await db().query<FilaEnvio & { op: string }>(SQL_ENVIOS_POR_GRUPO, [...base, est]);

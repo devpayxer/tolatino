@@ -100,6 +100,15 @@ export function bloquesEnvioDetalle(a: { E2: Tr; e: EnvioVisto; listo: boolean; 
   const sin = e.tramos.find((t) => t.estado === "no_driver"), vivo = e.tramos.find((t) => !["delivered", "returned", "cancelled", "no_driver"].includes(t.estado));
   const B: Bloque[] = [{ type: "head", eye: `${TT[e.tipo].toUpperCase()} · ${e.numero}`, t: e.que, s: E2(`Para ${e.otra.nombre}`, `For ${e.otra.nombre}`), onBack: a.volver ?? noop }];
   if (sin) B.push({ type: "note", tone: "danger", icon: "warning", t: E2("Nadie lo tomó. No se te cobró nada. Puedes intentarlo otra vez o cancelarlo: si ya se había cobrado algo, se devuelve completo.", "No one took it. You were not charged. You can try again or cancel it: if anything had been charged, it is refunded in full.") });
+  // COD (QA de Mandao) · El código de entrega bloqueado (del servidor; nunca el código) y quién canceló: lo mismo que ven el link y el repartidor. Guardián codigoBloqueadoSeDice.
+  const bloq = e.tramos.find((t) => t.bloqueo && ["at_dropoff", "returning", "returned"].includes(t.estado));
+  if (bloq) B.push({ type: "note", tone: "danger", icon: "lock", t: bloq.estado !== "at_dropoff"
+    ? E2("El código de entrega se bloqueó por intentos equivocados y no se pudo entregar: vuelve a donde se recogió.", "The delivery code locked after wrong tries and it couldn't be delivered: it goes back to where it was picked up.")
+    : bloq.bloqueo === "agotado" ? E2("El código se volvió a bloquear y ya no se puede abrir otra vez: el repartidor lo lleva de vuelta.", "The code locked again and can't be opened a second time: the driver takes it back.")
+    : E2("El código de entrega se bloqueó (se escribió mal 5 veces). Nuestro equipo puede abrirlo una vez; si necesitas ayuda, escríbenos desde Ayuda y soporte. El cliente lo ve en su link.", "The delivery code locked (entered wrong 5 times). Our team can open it once; if you need help, write to us from Help and support. The customer sees this on their link.") });
+  const canc = e.tramos.find((t) => t.estado === "cancelled" && (t.cancelo === "driver" || t.cancelo === "admin"));
+  if (canc) B.push({ type: "note", tone: "info", icon: "info", t: canc.cancelo === "driver" ? E2("El repartidor no pudo recogerlo y se canceló. No se te cobró nada; nuestro equipo lo revisa.", "The driver couldn't pick it up and it was cancelled. You were not charged; our team is reviewing it.")
+    : E2("Nuestro equipo canceló este envío. No se cobró nada.", "Our team cancelled this shipment. Nothing was charged.") });
   const hecho1 = e.tipo === "round" && !a.listo && ["at_dropoff", "delivered"].includes(e.tramos[0]?.estado ?? "") && !!e.tramos[1] && e.tramos[1].estado !== "cancelled";
   if (hecho1) B.push({ type: "note", tone: "warn", icon: "clock", t: E2("Cuando el trabajo esté hecho, marca «Ya está listo» y el repartidor lo trae de vuelta.", "When the work is done, mark “Ready” and the driver brings it back.") });
   if (a.busqueda) B.push({ type: "note", tone: "info", icon: "clock", t: a.busqueda.ofrecidos

@@ -25,7 +25,7 @@ mismos lugares, lo mismo, el mismo detalle, la misma propina y la misma tarjeta,
 - **La otra persona** (`link-de-entrega.md`) recibe un link para seguir el envío y, si se lo dejas, para poner su dirección o escoger su hora. Ese link vence a los 7 días
   (o 24 horas después de terminar), se queda en el primer teléfono que lo abre y su dirección u hora se ponen **una sola vez**.
 - **El código para recibir:** quien recibe tiene un código de 4 números (en su app o en su link). Lo dice solo cuando tiene lo suyo en la mano. Si
-  se escribe mal 5 veces, se bloquea y lo resuelve soporte.
+  se escribe mal 5 veces, se bloquea: nadie lo ve mientras está bloqueado y cada parte ve que se bloqueó (ver «Qué pasa en cada caso»).
 - **Tu privacidad:** nadie ve tu teléfono ni el de la otra persona; de la otra persona tú ves su nombre y los dos últimos números («••23»). El
   repartidor ve la calle y la distancia antes de aceptar, y la dirección completa solo mientras lleva tu Mandao.
 - **Las fotos** (lo que mandas, al recoger, en la puerta y al devolver) son privadas: las ven tú, la otra persona en su link y To'Latino.
@@ -54,7 +54,9 @@ mismos lugares, lo mismo, el mismo detalle, la misma propina y la misma tarjeta,
 | Nadie abre en la entrega | El repartidor espera 5 minutos y lo devuelve al lugar de recogida, con una foto. Ves **Va de vuelta** y después **Devuelto** (no «Entregado»). La vuelta al origen se cobra con la tarjeta del Mandao: la tarifa del repartidor de ese viaje, sin cargo de To'Latino, entera para él. Se aparta al empezar la vuelta, se cobra cuando la deja y te avisamos con el monto. |
 | La tarjeta no pasa al cobrar esa vuelta | No se cobra nada solo y To'Latino lo revisa con el repartidor. |
 | Pediste con vuelta y la ida no se entregó | La vuelta se cancela sola y lo que se apartó en tu tarjeta para ella se libera. |
-| El código se escribe mal 5 veces | Se bloquea y soporte confirma la entrega. |
+| El código se escribe mal 5 veces | Se bloquea. Tú ves **Código bloqueado** («El código se bloqueó») con **Escríbenos**; quien recibe lo ve igual en su link («El código se bloqueó»: su código no sale mientras está bloqueado y vuelve a salir cuando se abre); el repartidor deja de pedirlo y toca **Problema**. Nuestro equipo puede abrirlo **una vez** (los intentos vuelven a cero, el código no cambia) y al repartidor le llega «Ya puedes escribir el código». |
+| El código se vuelve a bloquear después de abrirlo | Ya no se abre otra vez. Todos ven «El código se volvió a bloquear»: el repartidor lo lleva de vuelta con **Nadie recibe** y ves **Va de vuelta** y **Devuelto** con «El código de entrega se bloqueó por intentos equivocados y no se pudo entregar». La vuelta se cobra como cualquier vuelta (ver «Nadie abre en la entrega»). |
+| El repartidor no puede recogerlo (algo prohibido o abierto) o nuestro equipo lo cancela | Ves **Mandao cancelado** con quién lo canceló: «El repartidor no pudo recogerlo y se canceló; nuestro equipo lo revisa» o «Nuestro equipo lo canceló». A la otra persona su link le dice lo mismo (nunca «{tu nombre} canceló» si no fuiste tú). |
 | Mandao no está en tu ciudad | Ves «Mandao todavía no está disponible en tu ciudad» y las tres formas de pedir quedan apagadas: se enciende ciudad por ciudad. |
 | La otra persona tiene que poner su dirección y la hora, y pone solo una | No se guarda nada y le decimos qué falta; su link sigue sirviendo para ponerlas juntas. |
 | Tu cuenta está suspendida o la borraste | Mientras está suspendida, tu «cada semana» no sale (te avisamos). Si la borras, termina. |
@@ -107,7 +109,7 @@ places, the same item, note, tip and card, at that day's price. We tell you if a
 - **The other person** (`link-de-entrega.md`) gets a link to follow the delivery and, if you let them, to add their address or choose their time. The link expires after
   7 days (or 24 hours after it ends), stays on the first phone that opens it, and the address or time is added **only once**.
 - **The code to receive:** whoever receives has a 4-digit code (in their app or link). They say it only once they have their item in hand. If it is
-  typed wrong 5 times, it locks and support resolves it.
+  typed wrong 5 times, it locks: nobody sees it while it is locked and every party sees that it locked (see «What happens in each case»).
 - **Your privacy:** nobody sees your phone or the other person's; you see their name and the last two digits («••23»). The driver sees the street
   and the distance before accepting, and the full address only while carrying your Mandao.
 - **Photos** (what you send, at pickup, at the door and on return) are private: you, the other person in their link and To'Latino see them.
@@ -136,7 +138,9 @@ places, the same item, note, tip and card, at that day's price. We tell you if a
 | Nobody answers at drop-off | The driver waits 5 minutes and returns it to the pickup place, with a photo. You see **On the way back** and then **Returned** (not «Delivered»). The trip back is charged to the Mandao's card: that trip's driver rate, with no To'Latino fee, all for the driver. It is set aside when the trip back starts, charged when it is dropped off, and we tell you the amount. |
 | The card doesn't go through for that trip back | Nothing is charged on its own and To'Latino reviews it with the driver. |
 | You ordered a return and the first trip wasn't delivered | The return is canceled on its own and what was set aside on your card for it is released. |
-| The code is typed wrong 5 times | It locks and support confirms the delivery. |
+| The code is typed wrong 5 times | It locks. You see **Code locked** («The code is locked») with **Write to us**; the recipient sees the same on their link («The code is locked»: their code isn't shown while locked and shows again once it is opened); the driver stops being asked for it and taps **Problem**. Our team can open it **once** (the attempts go back to zero, the code doesn't change) and the driver gets «You can enter the code again». |
+| The code locks again after being opened | It can't be opened again. Everyone sees «The code locked again»: the driver takes it back with **No one is there** and you see **On the way back** and **Returned** with «The delivery code locked after wrong tries and it couldn't be delivered». The trip back is charged like any trip back (see «Nobody answers at drop-off»). |
+| The driver can't pick it up (something prohibited or opened) or our team cancels it | You see **Mandao cancelled** with who cancelled it: «The driver couldn't pick it up and it was cancelled; our team is reviewing it» or «Our team cancelled it». The other person's link says the same (never «{your name} cancelled» if it wasn't you). |
 | Mandao isn't in your city | You see «Mandao isn't available in your city yet» and the three ways to order are turned off: it is turned on city by city. |
 | The other person has to add their address and the time, and adds only one | Nothing is saved and we tell them what's missing; their link still works to add both together. |
 | Your account is suspended or you deleted it | While it is suspended, your weekly Mandao doesn't go out (we tell you). If you delete it, it ends. |

@@ -226,6 +226,7 @@ async function parteB() {
     ok((await LIB.listaEnvios(S, m.numero, null)).filas.length === 1 && (await LIB.listaEnvios({ ...S, cities: ['alw'] }, m.numero, null)).filas.length === 0, 'buscarlo por su número da uno, y de otra ciudad ninguno');
     ok((await LIB.listaEnvios({ ...S, puede: () => false }, null, null)).filas.length === 0, 'sin «Transacciones › ver», la lista está vacía');
     ok((await LIB.conteoEnvios({ ...S, puede: () => false })).nadie === 0 && typeof (await LIB.conteoEnvios(S)).buscando === 'number', 'el conteo de la cabecera (adm9w12q2 lo prueba a fondo) es 0 sin «Transacciones › ver»');
+    ok((await LIB.conteoCodigosBloqueados({ ...S, puede: () => false })) === 0 && typeof (await LIB.conteoCodigosBloqueados(S)) === 'number', 'el conteo de «Código bloqueado» (mdo9w12cod lo prueba a fondo) es 0 sin «Transacciones › ver»');
     ok((await LIB.nombreDelFiltro({ ...S, puede: () => false }, '0a0f0000-0000-4000-8000-000000000001')) === null && (await LIB.nombreDelFiltro(S, 'no-es-uuid')) === null, 'el nombre de la ficha del filtro por repartidor (adm9w12r2 lo prueba a fondo) es null sin «Transacciones › ver» y con un id que no es uuid');
     ok(Array.isArray((await LIB.listaCadaSemana(S, null, null)).filas) && (await LIB.listaCadaSemana({ ...S, puede: () => false }, null, null)).filas.length === 0, 'la lista de «Cada semana» (9w-12l2): sin «Transacciones › ver», vacía (el resto, en adm9w12l2)');
 

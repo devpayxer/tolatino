@@ -4,7 +4,7 @@ import { db, tx } from "./db";
 import { usd } from "./dinero-comun";
 import * as GENTE from "./mandao-gente";
 import { asentarEntrega, cobrarAlRepartidor, retenerTramo, soltarCobro } from "./repartidor-dinero";
-import { cambiarRepeticion, crearEnvio, envioDeQuienPide, moverTramo, nuevoLink, PRECIO_CAMBIO, repetirCadaSemana as repetirBase, revocarLink, type Lugar, type NuevoEnvio } from "./reparto-envios";
+import { cambiarRepeticion, crearEnvio, envioDeQuienPide, moverTramo, nuevoLink, PRECIO_CAMBIO, repetirCadaSemana as repetirBase, revocarLink, type Bloqueo, type Lugar, type NuevoEnvio, type PapelPaso } from "./reparto-envios";
 import { cotizar, type Cotizacion } from "./reparto-tarifas";
 import type { Punto } from "./ruta-servidor";
 
@@ -633,6 +633,8 @@ export type SeguimientoMandao = {
   sinRepartidor: { precioCents: number; seq: number; programar: boolean; hastaDia: string; ventanaMin: number } | { no: Bi } | null;
   calificar: { se: boolean; hecho: { estrellas: number; propinaCents: number } | null };
   cadaSemana: { id: string; estado: "active" | "paused" } | null;
+  // COD (QA de Mandao) · El código de entrega bloqueado del tramo activo (nunca el código) y quién canceló (el papel). Guardián codigoBloqueadoSeDice.
+  bloqueo: Bloqueo | null; cancelo: PapelPaso | null;
 };
 type Extra = {
   op: string; creado: string; opEstado: string;
@@ -740,6 +742,7 @@ export async function seguimientoMandao(userId: string, numero: string, visto?: 
     linkOrigen: x.linkOrigen == null ? null : { link: x.linkOrigen, linkSms: smsOrigen },
     calificar: { se: entregado && x.estrellas == null, hecho: x.estrellas != null ? { estrellas: x.estrellas, propinaCents: x.propinaDespues } : null },
     cadaSemana: x.cada,
+    bloqueo: t.bloqueo ?? null, cancelo: t.estado === "cancelled" ? t.cancelo ?? v.tramos.find((y) => y.cancelo)?.cancelo ?? null : null,
   };
 }
 /* La foto al recoger de un tramo de TU Mandao: la llave privada (privado/e/…) para que la ruta de la pantalla la sirva. Nunca de otro. */

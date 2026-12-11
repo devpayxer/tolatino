@@ -86,6 +86,7 @@ export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao
     semana: s.cadaSemana && s.cadaSemana.estado === "active" ? { id: s.cadaSemana.id } : null, link: s.esperaLink, retenido: s.retenido, soltando: !!o.soltando, puedeSemana: s.estado === "programado" && !s.cadaSemana,
     cancelarPorQue: porQueGratis(s.cancelar), linkVivo: s.esperaLink && s.link === "vivo", linkNo: s.linkNo, linkSms: s.esperaLink ? s.linkSms : null,
     // 9w-12m2 · La línea buena: el link de quien entrega SÍ le llegó (el proveedor lo confirmó y el link sigue vivo). Solo lo que el servidor confirmó; nunca un «salió» sin confirmar.
+    bloqueo: s.bloqueo, cancelo: s.cancelo,
     origenLlego: s.linkOrigen != null && s.linkOrigen.link === "vivo" && s.linkOrigen.linkSms === "entregado",
     otraVez: !s.sinRepartidor ? null : "no" in s.sinRepartidor ? { no: s.sinRepartidor.no }
       : { cents: s.sinRepartidor.precioCents, precio: usd(s.sinRepartidor.precioCents), programar: s.sinRepartidor.programar, ventanaMin: s.sinRepartidor.ventanaMin, hastaDia: new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(s.sinRepartidor.hastaDia)) } };

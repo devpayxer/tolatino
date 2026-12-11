@@ -34939,6 +34939,58 @@ const guardianes = {
         ["apps/web/app/admin/acciones-usuarios.ts", /await ponerAcceso\(c, \{ equipo: s\.id \}\);[^\n]*\n\s*partes = await vistaPrevia\(/g, 1, "«ver como» del Super Admin"],
       ]) if (!existsSync(f) || (sinComent(f).match(re) ?? []).length < n) falla(G, f, 0, `${que} recorre el mapa de datos, que tiene tablas con RLS: declara quién pide en su transacción (si no, se saltaría esas filas en silencio)`);
   },
+  /* 11 dic (COD; QA de Mandao) · codigoBloqueadoSeDice: el código de entrega bloqueado (delivery_leg_codes.locked_at, al quinto equivocado) se DICE a cada
+     parte y nunca se enseña. Antes el link de quien recibe ocultaba el código y decía «Dale tu código para recibirlo», quien pidió veía «En camino» y solo el
+     repartidor sabía; y el link decía «{de} canceló» aunque cancelara el repartidor o el equipo. (1) La base lo dice sin el código: BLOQUEO_SQL lee
+     locked_at / verified_at y la apertura (delivery_leg_code_opens: 'bloqueado' o 'agotado'), nunca k.code; los tramos (TRAMOS_DE) lo llevan en la entrega,
+     de vuelta o devuelto, y quién canceló (el papel del paso a «cancelled»); el de «Compartir» (TRAMOS_SEGUIR) no lleva el bloqueo; el código sigue saliendo
+     solo sin bloquear. (2) El repartidor (miViaje › bloqueo): sin el campo del código ni «Entregado» y con «Problema». (3) El link, la app de quien pide y el
+     panel del negocio lo dicen. (4) El Super Admin los encuentra: la fila y el filtro «Código bloqueado» (sin leer el código). Al revés: alrevesCodigoBloqueado;
+     de punta a punta: mdo9w12cod. */
+  codigoBloqueadoSeDice() {
+    const G = "codigoBloqueadoSeDice", L = "apps/web/lib/reparto-envios.ts", TU = "apps/web/app/repartidor/turno.ts", TB = "apps/web/app/repartidor/turno-bloques.ts",
+      EL = "apps/web/app/envio/[token]/EnvioLink.tsx", MC = "apps/web/lib/mandao-cliente.ts", MV = "apps/web/lib/mandao-vista.ts", M = "apps/web/app/(app)/mandao/Mandao.tsx",
+      PB = "apps/web/app/panel/envios-bloques.ts", AD = "apps/web/lib/admin-reparto-9w.ts", RV = "apps/web/app/admin/Reparto9w.tsx", PG = "apps/web/app/admin/transacciones/envios/page.tsx";
+    for (const f of [L, TU, TB, EL, MC, MV, M, PB, AD, RV, PG]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const l = sinComent(L);
+    const bq = /export const BLOQUEO_SQL = \(leg: string\) => `([^`]*)`;/.exec(l)?.[1] ?? "";
+    if (!bq || !/case when k\.verified_at is null and k\.locked_at is not null then case when exists \(select 1 from delivery_leg_code_opens o where o\.leg_id = k\.leg_id\) then 'agotado' else 'bloqueado' end end/.test(bq) || !/from delivery_leg_codes k where k\.leg_id = \$\{leg\}/.test(bq) || /\bk\.code\b|\bcode\b(?!s)/.test(bq.replace(/delivery_leg_codes?|delivery_leg_code_opens/g, "")))
+      falla(G, L, 0, "BLOQUEO_SQL: bloqueado y sin verificar ('bloqueado'; 'agotado' si ya se abrió una vez), de delivery_leg_codes del tramo, sin leer el código");
+    const td = /const TRAMOS_DE = [^`]*`([\s\S]*?)`;\n/.exec(l)?.[1] ?? "";
+    if (!/'bloqueo', case when l\.status in \('at_dropoff', 'returning', 'returned'\) then \$\{BLOQUEO_SQL\("l\.id"\)\} end,/.test(td))
+      falla(G, L, 0, "TRAMOS_DE: cada tramo lleva su bloqueo (BLOQUEO_SQL) en la entrega, de vuelta o devuelto");
+    if (!/'cancelo', case when l\.status = 'cancelled' then \(select e\.actor_role from delivery_leg_events e where e\.leg_id = l\.id and e\.to_status = 'cancelled' order by e\.id desc limit 1\) end/.test(td))
+      falla(G, L, 0, "TRAMOS_DE: quién canceló el tramo (el papel del paso a «cancelled», nunca la persona)");
+    if (!/'codigo', case when not tramo_terminado\(l\.status\)[^\n]*\(select k\.code from delivery_leg_codes k where k\.leg_id = l\.id and k\.locked_at is null\) end/.test(td))
+      falla(G, L, 0, "TRAMOS_DE: el código sale solo sin bloquear (k.locked_at is null)");
+    const ts = /const TRAMOS_SEGUIR = `([\s\S]*?)`;\n/.exec(l)?.[1] ?? "";
+    if (!ts || /'bloqueo'|BLOQUEO_SQL|delivery_leg_codes/.test(ts)) falla(G, L, 0, "TRAMOS_SEGUIR («Compartir»): no lleva el bloqueo del código");
+    if (!/«Problema»/.test(cuerpoFn(l, "codigoTramo"))) falla(G, L, 0, "codigoTramo: al bloquearse le dice al repartidor qué hacer («Problema»)");
+    const mv = cuerpoFn(sinComent(TU), "miViaje");
+    if (!/case when l\.status = 'at_dropoff' then \$\{BLOQUEO_SQL\("l\.id"\)\} end as bloqueo/.test(mv) || !/bloqueo: f\.bloqueo \?\? null/.test(mv))
+      falla(G, TU, 0, "miViaje: el viaje del repartidor lleva el bloqueo del código en la entrega");
+    const tb = cuerpoFn(sinComent(TB), "bloquesViaje");
+    const iB = tb.indexOf("const bloq = v.modo === \"hand\" ? v.bloqueo : null;"), iF = tb.indexOf("PÍDELE SU CÓDIGO"), iE = tb.indexOf("} else if (v.modo === \"hand\") {");
+    if (iB < 0 || !(iE > iB && iF > iE) || !/if \(bloq\) \{\s*B\.push\(\{ type: "note", tone: "danger", icon: "lock"/.test(tb) || !/if \(!bloq\) pasoSigue\(E2\("Entregado", "Delivered"\)/.test(tb) || !/if \(bloq\) probl\(\);/.test(tb))
+      falla(G, TB, 0, "bloquesViaje: con el código bloqueado, la nota (no el campo del código), sin «Entregado» y con «Problema»");
+    const el = sinComent(EL);
+    if (!/const bloq = !sigo && \["at_dropoff", "returning", "returned"\]\.includes\(e\) \? tramo\.bloqueo \?\? null : null;/.test(el) || !/if \(POR_BLOQUEO\) T\[e\] = POR_BLOQUEO;/.test(el) || !/E2\("El código se bloqueó", "The code is locked"\)/.test(el) || !/E2\("CÓDIGO BLOQUEADO", "CODE LOCKED"\)/.test(el))
+      falla(G, EL, 0, "EnvioLink: el código bloqueado se dice a la parte del link («El código se bloqueó», CÓDIGO BLOQUEADO), no «Dale tu código»");
+    if (!/const cancelo = e === "cancelled" \? tramo\.cancelo \?\? null : null;/.test(el) || !/if \(cancelo && POR_CANCELO\[cancelo\] && canc\)/.test(el) || !/driver: E2\(/.test(el) || !/admin: E2\(/.test(el))
+      falla(G, EL, 0, "EnvioLink: «{de} canceló» solo si fue quien pidió; si canceló el repartidor o el equipo, se dice quién");
+    if (!/bloqueo: t\.bloqueo \?\? null, cancelo: /.test(cuerpoFn(sinComent(MC), "seguimientoMandao"))) falla(G, MC, 0, "seguimientoMandao: lleva el bloqueo del código y quién canceló");
+    if (!/bloqueo: s\.bloqueo, cancelo: s\.cancelo,/.test(sinComent(MV))) falla(G, MV, 0, "vistaSeg: pasa el bloqueo y quién canceló a la pantalla");
+    const m = sinComent(M);
+    if (!/const bloq = s\.fase === "en_camino" \? s\.bloqueo : null;/.test(m) || !/if \(bloq === "bloqueado"\) \{ titulo\.en_camino = E2\("El código se bloqueó"/.test(m) || !/if \(bloq === "agotado"\) \{ titulo\.en_camino = /.test(m) || !/\{bloq \? E2\("CÓDIGO BLOQUEADO", "CODE LOCKED"\) : tag\[s\.fase\]\}/.test(m) || !/if \(s\.fase === "cancelado" && s\.cancelo && CANCELO\[s\.cancelo\]\)/.test(m))
+      falla(G, M, 0, "Mandao (quien pide): el código bloqueado se dice (no «En camino») y quién canceló");
+    if (!/const bloq = e\.tramos\.find\(\(t\) => t\.bloqueo && /.test(sinComent(PB))) falla(G, PB, 0, "el detalle del envío del negocio dice que el código se bloqueó");
+    const ad = sinComent(AD);
+    if (!/exists \(select 1 from delivery_legs l3 join delivery_leg_codes k3 on k3\.leg_id = l3\.id where l3\.operation_id = o\.id and l3\.status = 'at_dropoff' and k3\.locked_at is not null and k3\.verified_at is null\) as bloqueado/.test(ad) || /k3?\.code\b/.test(ad)
+      || !/export const SQL_ENVIOS_CODIGO_BLOQUEADO = `\$\{POR_ESTADO\(TRAMO_CON_CODIGO_BLOQUEADO\)\}`;/.test(ad) || !/if \(!s\.puede\("tx", "ver"\)\) return 0;/.test(cuerpoFn(ad, "conteoCodigosBloqueados")) || !/\(\$1::text\[\] is null or l\.city_id = any\(\$1::text\[\]\)\)$/.test(/export const SQL_CONTEO_CODIGO_BLOQUEADO = `([^`]*)`;/.exec(ad)?.[1] ?? ""))
+      falla(G, AD, 0, "la lista del Super Admin: la fila dice el código bloqueado y el filtro y su conteo (Transacciones › ver, ciudades del rol) los juntan, sin leer el código");
+    if (!/tag: f\.bloqueado \? E2\("CÓDIGO BLOQUEADO", "CODE LOCKED"\)/.test(sinComent(RV)) || !/\["codigo", `\$\{E2\("Código bloqueado", "Code locked"\)\}/.test(sinComent(RV)) || !/conteoCodigosBloqueados\(s\)/.test(sinComent(PG)))
+      falla(G, RV, 0, "la lista del Super Admin: la etiqueta CÓDIGO BLOQUEADO y el filtro «Código bloqueado» con su conteo");
+  },
 };
 
 /* 4 dic · `node --check` de cada archivo de la lista, de 4 en 4 en un solo proceso auxiliar (la pasada pide el resultado ya hecho, no una promesa). Devuelve

@@ -110,8 +110,26 @@ export function EnvioLink({ es, token, v, porAbrir = false, llamarEn, espera = n
     delivered: [E2("¡Entregado!", "Delivered!"), E2("Ya lo recibieron.", "They've received it.")],
     returning: [E2("Va de vuelta", "On the way back"), E2("Nadie lo recibió en la entrega.", "No one received it at the drop-off.")], returned: [E2("Devuelto", "Returned"), E2("Nadie lo recibió en la entrega.", "No one received it at the drop-off.")],
     cancelled: [mandao ? E2("Mandao cancelado", "Mandao cancelled") : E2("Envío cancelado", "Delivery cancelled"), E2(`${v.de} canceló ${algo}.`, `${v.de} cancelled ${algo}.`)] };
+  // COD (QA de Mandao) · Lo que de verdad pasó, dicho a cada parte (como DoorDash/Uber): el código bloqueado (tramo.bloqueo, del servidor; nunca el código) y quién
+  // canceló (tramo.cancelo: el papel, nunca la persona). Antes el link decía «Dale tu código» sin código y «{de} canceló» aunque lo cancelara el repartidor o el
+  // equipo. Guardián codigoBloqueadoSeDice.
+  const bloq = !sigo && ["at_dropoff", "returning", "returned"].includes(e) ? tramo.bloqueo ?? null : null;
+  const cancelo = e === "cancelled" ? tramo.cancelo ?? null : null;
+  const POR_BLOQUEO: [string, string] | null = !bloq ? null : e === "at_dropoff" ? (bloq === "agotado"
+    ? [E2("El código se volvió a bloquear", "The code locked again"), recibo
+      ? E2(`Ya no se puede abrir otra vez. ${dr} lo lleva de vuelta a donde lo recogió; habla con ${v.de} para mandarlo otra vez.`, `It can't be opened a second time. ${dr} takes it back to where it was picked up; talk to ${v.de} to send it again.`)
+      : E2(`Ya no se puede abrir otra vez. ${dr} lo lleva de vuelta a donde lo recogió.`, `It can't be opened a second time. ${dr} takes it back to where it was picked up.`)]
+    : [E2("El código se bloqueó", "The code is locked"), recibo
+      ? E2(`Se escribió mal 5 veces y se bloqueó para cuidar tu envío. Nuestro equipo puede abrirlo una vez; cuando se abra, tu código vuelve a salir aquí.${llamarEn.includes(tramo.id) ? ` Si quieres hablar con ${dr}, llámale desde aquí.` : ""}`, `It was entered wrong 5 times and locked to protect your delivery. Our team can open it once; when it opens, your code shows here again.${llamarEn.includes(tramo.id) ? ` To talk to ${dr}, call them from here.` : ""}`)
+      : E2(`Se escribió mal 5 veces y se bloqueó para cuidar el envío. Nuestro equipo puede abrirlo; mientras, ${dr} espera en la entrega.`, `It was entered wrong 5 times and locked to protect the delivery. Our team can open it; meanwhile, ${dr} waits at the drop-off.`)])
+    : [e === "returning" ? E2("Va de vuelta", "On the way back") : E2("Devuelto", "Returned"), E2("El código de entrega se bloqueó por intentos equivocados y no se pudo entregar.", "The delivery code locked after wrong tries and it couldn't be delivered.")];
+  const POR_CANCELO: Record<string, string> = { driver: E2(`El repartidor no pudo recogerlo y se canceló. Nuestro equipo lo revisa.`, `The driver couldn't pick it up and it was cancelled. Our team is reviewing it.`),
+    admin: E2(`Nuestro equipo canceló ${algo}.`, `Our team cancelled ${algo}.`), system: E2(`${algo.charAt(0).toUpperCase()}${algo.slice(1)} se canceló.`, `${algo.charAt(0).toUpperCase()}${algo.slice(1)} was cancelled.`), counterpart: E2(`${algo.charAt(0).toUpperCase()}${algo.slice(1)} se canceló.`, `${algo.charAt(0).toUpperCase()}${algo.slice(1)} was cancelled.`) };
+  if (POR_BLOQUEO) T[e] = POR_BLOQUEO;
+  const LAS = sigo ? SIGUE : T, canc = LAS.cancelled;
+  if (cancelo && POR_CANCELO[cancelo] && canc) LAS.cancelled = [canc[0], `${POR_CANCELO[cancelo]}${!sigo && !mandao ? E2(" No se te cobró nada.", " You weren't charged.") : ""}`];
   const [titulo, sub] = (sigo ? SIGUE[e] : T[e]) ?? [E2("En curso", "In progress"), ""];
-  const tono = e === "cancelled" || e === "no_driver" || e === "returned" ? "danger" : e === "delivered" ? "signal" : e === "scheduled" ? "ink" : "action";
+  const tono = e === "cancelled" || e === "no_driver" || e === "returned" || (bloq && e === "at_dropoff") ? "danger" : e === "delivered" ? "signal" : e === "scheduled" ? "ink" : "action";
   const etiqueta: Record<string, string> = { waiting_counterpart: E2("CONFIRMA", "CONFIRM"), scheduled: E2("PROGRAMADO", "SCHEDULED"), searching: E2("EN CURSO", "IN PROGRESS"), offered: E2("EN CURSO", "IN PROGRESS"), no_driver: E2("SIN REPARTIDOR", "NO DRIVER"), accepted: E2("EN CURSO", "IN PROGRESS"), at_pickup: E2("EN CURSO", "IN PROGRESS"), picked_up: E2("EN CURSO", "IN PROGRESS"), at_dropoff: E2("EN CURSO", "IN PROGRESS"), delivered: E2("ENTREGADO", "DELIVERED"), returning: E2("DE VUELTA", "RETURNING"), returned: E2("DEVUELTO", "RETURNED"), cancelled: E2("CANCELADO", "CANCELLED") };
   const cur = ({ waiting_counterpart: 0, scheduled: 1, searching: 1, offered: 1, no_driver: 1, accepted: 2, at_pickup: 2, picked_up: 3, at_dropoff: 3, delivered: 4, returning: 3, returned: 4, cancelled: -1 } as Record<string, number>)[e] ?? 0;
   const pasos = [E2("Confirmado", "Confirmed"), e === "searching" || e === "offered" ? E2("Buscando repartidor", "Finding a driver") : E2("Repartidor", "Driver"), sigo ? E2("Recogido", "Picked up") : entrego ? E2("Recogido en tu casa", "Picked up at your place") : E2(`Recogido en ${nombreDe(tramo.recogida)}`, `Picked up at ${nombreDe(tramo.recogida)}`), e === "returning" || e === "returned" ? E2("Devuelto", "Returned") : entrego ? E2(`Entregado a ${tramo.entrega.nombre ?? v.de}`, `Delivered to ${tramo.entrega.nombre ?? v.de}`) : E2("Entregado", "Delivered")].map((label, j) => ({ label, time: "", state: j < cur ? "done" : j === cur ? "current" : "todo" }));
@@ -148,7 +166,7 @@ export function EnvioLink({ es, token, v, porAbrir = false, llamarEn, espera = n
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <span aria-hidden style={{ width: 42, height: 42, borderRadius: 14, background: "var(--tl-ink)", color: "var(--tl-white)", display: "grid", placeItems: "center", font: `800 13px ${SORA}`, flex: "none" }}>{ini(v.de)}</span>
         <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "800 15px Manrope,sans-serif" }}>{v.de}</div><div style={{ ...K, fontSize: 9, marginTop: 2 }}>{mandao ? E2("MANDAO CON TO’LATINO", "MANDAO WITH TO’LATINO") : E2("ENVÍO CON TO’LATINO", "DELIVERY WITH TO’LATINO")}</div></div>
-        <Tag tone={tono}>{etiqueta[e]}</Tag></div>
+        <Tag tone={tono}>{bloq && e === "at_dropoff" ? E2("CÓDIGO BLOQUEADO", "CODE LOCKED") : etiqueta[e]}</Tag></div>
       <div><h1 style={{ margin: 0, font: `800 24px/1.2 ${SORA}`, letterSpacing: "-.03em" }}>{titulo}</h1>{sub ? <p style={{ margin: "4px 0 0", font: "600 13.5px/1.45 Manrope,sans-serif", color: "var(--tl-text-3)" }}>{sub}</p> : null}</div>
       {puedeAdir ? <div style={{ display: "flex", flexDirection: "column", gap: 10 }} data-seccion="confirmar">
         <div style={{ ...caja, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}><span style={{ width: 36, height: 36, borderRadius: 11, background: "var(--tl-ds-f1efea)", display: "grid", placeItems: "center", flex: "none" }}><Icon name="bag" size={18} /></span><span style={{ font: "700 14px Manrope,sans-serif" }}>{v.que}</span></div>

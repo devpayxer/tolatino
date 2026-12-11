@@ -5,7 +5,10 @@ aprobar» (el mismo de «Quitar y reasignar»). Versión: 7 dic 2026. Audiencia:
 
 ## Qué hace
 - **El código de entrega** es el de 4 números que dice quien recibe y que el repartidor escribe en la puerta. Si el repartidor se equivoca cinco veces, el
-  código se **bloquea** y ya no puede escribirlo; su app le dice que llame a soporte desde «Problema».
+  código se **bloquea** y ya no puede escribirlo; su app deja de pedirlo, dice que se bloqueó y le deja «Problema». Quien recibe (en su link), quien lo
+  pidió (en su app) y el negocio (en su panel) ven también que se bloqueó, sin el código.
+- **Encontrarlos:** en la lista de Envíos y Mandao, el filtro **Código bloqueado** (con cuántos hay ahora, de las ciudades de tu rol) junta los envíos con un
+  tramo en la entrega y el código bloqueado; cada fila lo dice con **CÓDIGO BLOQUEADO**.
 - **Abrir el código** (en el detalle del envío, en el tramo bloqueado): reinicia los intentos a cero para que el repartidor lo escriba otra vez. El código no
   cambia. Pide **motivo** (de 3 a 200 letras), queda en la **auditoría** y en el historial del tramo (cuántos intentos llevaba y cuándo se bloqueó; nada se
   borra), y al repartidor le llega el aviso «Ya puedes escribir el código».
@@ -16,7 +19,7 @@ aprobar» (el mismo de «Quitar y reasignar»). Versión: 7 dic 2026. Audiencia:
   verdad esté bloqueado, y no deja abrir dos veces a la vez.
 
 ## Cómo se usa
-1. Abre Transacciones › Envíos y Mandao y entra al envío.
+1. Abre Transacciones › Envíos y Mandao, toca **Código bloqueado** y entra al envío.
 2. En el tramo, si dice «El código de entrega está bloqueado…», toca **Abrir el código**.
 3. Elige o escribe el motivo (por ejemplo, «El repartidor y quien recibe confirman que se equivocó al escribirlo») y confirma.
 4. Pídele a quien recibe que le diga el código otra vez al repartidor.
@@ -42,7 +45,10 @@ approve» (the same as «Remove and reassign»). Version: Dec 7, 2026._
 
 ### What it does
 - **The delivery code** is the 4-digit code the recipient says and the driver types at the door. If the driver gets it wrong five times, the code **locks** and
-  they can no longer type it; their app tells them to call support from "Problem".
+  they can no longer type it; their app stops asking for it, says it locked and leaves them "Problem". The recipient (on their link), the requester (in their
+  app) and the business (in its dashboard) also see that it locked, without the code.
+- **Finding them:** on the Deliveries and errands list, the **Code locked** filter (with how many there are now, in your role's cities) gathers the deliveries
+  with a leg at the drop-off and a locked code; each row says **CODE LOCKED**.
 - **Open the code** (on the delivery's detail, on the locked leg): resets the attempts to zero so the driver can enter it again. The code does not change. It asks
   for a **reason** (3 to 200 characters), goes in the **audit log** and in the leg's history (how many attempts it had and when it locked; nothing is deleted),
   and the driver gets the notice "You can enter the code again".
@@ -53,7 +59,7 @@ approve» (the same as «Remove and reassign»). Version: Dec 7, 2026._
   and that it is really locked, and it does not let two openings happen at once.
 
 ### How to use it
-1. Open Transactions › Deliveries and errands and go into the delivery.
+1. Open Transactions › Deliveries and errands, tap **Code locked** and go into the delivery.
 2. On the leg, if it says "The delivery code is locked…", tap **Open the code**.
 3. Pick or write the reason (for example, "The driver and the recipient confirm it was a typing mistake") and confirm.
 4. Ask the recipient to tell the driver the code again.

@@ -1,5 +1,5 @@
 import { requerir } from "@/lib/admin";
-import { conteoEnvios, leerFiltroEnvios, listaEnvios, nombreDelFiltro, nombresCiudades } from "@/lib/admin-reparto-9w";
+import { conteoCodigosBloqueados, conteoEnvios, leerFiltroEnvios, listaEnvios, nombreDelFiltro, nombresCiudades } from "@/lib/admin-reparto-9w";
 import { EnviosLista } from "../../Reparto9w";
 
 /* 9w-9b · ADM-TX › Envíos y Mandao: la lista (número en la URL, cursor para «Ver más»); cada fila abre su detalle. Solo las ciudades del rol.
@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requerir("tx", "ver");
   const sp = await searchParams, q = (sp.q ?? "").trim().slice(0, 24), antes = /^\d{1,18}$/.test(sp.antes ?? "") ? sp.antes! : null, f = leerFiltroEnvios(sp);
-  const [l, ciu, cuenta, quien] = await Promise.all([listaEnvios(s, q || null, antes, f), nombresCiudades(), conteoEnvios(s), f.repartidor ? nombreDelFiltro(s, f.repartidor) : null]);
-  return <EnviosLista ciu={ciu} filas={l.filas} mas={l.mas} q={q} antes={antes} f={f} quien={quien} cuenta={cuenta} ciudades={s.cities.length ? s.cities : Object.keys(ciu).sort()} />;
+  // COD (QA de Mandao) · Cuántos envíos tienen ahora el código de entrega bloqueado (el chip «Código bloqueado» los junta).
+  const [l, ciu, cuenta, quien, codigo] = await Promise.all([listaEnvios(s, q || null, antes, f), nombresCiudades(), conteoEnvios(s), f.repartidor ? nombreDelFiltro(s, f.repartidor) : null, conteoCodigosBloqueados(s)]);
+  return <EnviosLista ciu={ciu} filas={l.filas} mas={l.mas} q={q} antes={antes} f={f} quien={quien} cuenta={{ ...cuenta, codigo }} ciudades={s.cities.length ? s.cities : Object.keys(ciu).sort()} />;
 }

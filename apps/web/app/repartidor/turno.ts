@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { conectar, latido, miPunto, PAGO_SQL } from "@/lib/repartidor-ofertas";
 import { enLinea as enLineaFila, sancionVigente } from "@/lib/repartidor";
-import { tramoDelRepartidor, type TramoRepartidor } from "@/lib/reparto-envios";
+import { BLOQUEO_SQL, tramoDelRepartidor, type Bloqueo, type TramoRepartidor } from "@/lib/reparto-envios";
 import { contactoDelViaje, type Contacto } from "@/lib/repartidor-tramo";
 
 /* 9w-7 · Lo que la app del repartidor lee y escribe de SU turno (quién es, de dónde recibe pedidos, si está conectado y el viaje que lleva).
@@ -78,7 +78,8 @@ export async function guardarPunto(userId: string, lat: number, lng: number): Pr
    9w-7b). La pantalla solo lo formatea (guardián viajeSoloDelRepartidor). */
 // 9w-12i1 · `contacto`: los intentos (mensajes fijos y «Llamar») desde «Llegué» o desde que empezó la vuelta, los mensajes que le quedan y a quién puede
 // llamar (lib/repartidor-tramo.ts › contactoDelViaje). La base vuelve a exigir el intento: la pantalla solo lo muestra.
-export type Viaje = Omit<TramoRepartidor, "pagoCents"> & { modo: "hand" | "door"; pruebas: string[]; pago: { cents: number | null; de: "tolatino" | "negocio" }; contacto: Contacto };
+// COD (QA de Mandao) · `bloqueo`: el código de entrega bloqueado (nunca el código; BLOQUEO_SQL): la pantalla deja de pedirlo y dice qué hacer (guardián codigoBloqueadoSeDice).
+export type Viaje = Omit<TramoRepartidor, "pagoCents"> & { modo: "hand" | "door"; pruebas: string[]; pago: { cents: number | null; de: "tolatino" | "negocio" }; contacto: Contacto; bloqueo: Bloqueo | null };
 const EN_CURSO = `('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning')`;
 const EN_CURSO_O_TERMINADO = `('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning', 'delivered', 'returned')`;
 const PAGO_DEL_VIAJE = `case when d.kind = 'independent' then
@@ -88,9 +89,10 @@ const PAGO_DEL_VIAJE = `case when d.kind = 'independent' then
    ajeno —buscando, ofrecido a otros, de otra persona, cancelado— no sale nunca por aquí (A1, 9w-7b): con un ?v= que no es suyo, su viaje en curso o nada. */
 export async function miViaje(userId: string, pedido: string | null): Promise<Viaje | null> {
   if (!UUIDT.test(String(userId))) return null;
-  type F = { id: string; modo: "hand" | "door"; pruebas: string[]; cents: number | null; de: "tolatino" | "negocio" };
+  type F = { id: string; modo: "hand" | "door"; pruebas: string[]; cents: number | null; de: "tolatino" | "negocio"; bloqueo: Bloqueo | null };
   const leer = async (id: string | null) => (await db().query<F>(
     `select l.id::text, l.delivery_mode as modo, ${PAGO_DEL_VIAJE} as cents, case when d.kind = 'independent' then 'tolatino' else 'negocio' end as de,
+            case when l.status = 'at_dropoff' then ${BLOQUEO_SQL("l.id")} end as bloqueo,
             coalesce((select array_agg(p.kind order by p.kind) from delivery_leg_proofs p where p.leg_id = l.id and p.driver_id = l.driver_id), '{}') as pruebas
        from delivery_legs l join delivery_drivers d on d.id = l.driver_id left join delivery_quotes q on q.id = l.quote_id
       where d.user_id = $1::uuid and case when $2::bigint is null then l.status in ${EN_CURSO}
@@ -102,5 +104,5 @@ export async function miViaje(userId: string, pedido: string | null): Promise<Vi
   if (!v) return null;
   const { pagoCents: _cotizacion, ...vista } = v;
   const contacto = await contactoDelViaje(userId, f.id);
-  return { ...vista, modo: f.modo, pruebas: f.pruebas, pago: { cents: f.cents, de: f.de }, contacto };
+  return { ...vista, modo: f.modo, pruebas: f.pruebas, pago: { cents: f.cents, de: f.de }, contacto, bloqueo: f.bloqueo ?? null };
 }

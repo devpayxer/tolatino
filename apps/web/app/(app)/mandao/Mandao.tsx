@@ -388,6 +388,18 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
         : s.retenido ? E2("No encontramos repartidor. Lo que se retuvo en tu tarjeta todavía no se soltó: nuestro equipo ya lo está revisando.", "We could not find a driver. The hold on your card has not been released yet: our team is already looking into it.")
         : E2("No encontramos repartidor. No te cobramos: lo que se retuvo se soltó.", "We could not find a driver. You were not charged: the hold was released."),
       entregado: "", cancelado: s.pagado ? E2("Mira abajo lo que se cobró", "See below what was charged") : E2("No se te cobró nada.", "You weren't charged.") };
+    // COD (QA de Mandao) · El código de entrega bloqueado (s.bloqueo, del servidor; nunca el código) y quién canceló (s.cancelo): lo que de verdad pasó, como lo ven
+    // quien recibe (su link) y el repartidor. Antes decía «En camino» con el código bloqueado. Guardián codigoBloqueadoSeDice.
+    const rp = s.repartidor?.nombre ?? E2("El repartidor", "The driver");
+    const bloq = s.fase === "en_camino" ? s.bloqueo : null;
+    if (bloq === "bloqueado") { titulo.en_camino = E2("El código se bloqueó", "The code is locked"); sub.en_camino = s.paraTi
+      ? E2(`Se escribió mal 5 veces y se bloqueó para cuidar tu Mandao. Nuestro equipo puede abrirlo una vez; cuando se abra, tu código vuelve a salir aquí. Si necesitas ayuda, escríbenos.`, `It was entered wrong 5 times and locked to protect your Mandao. Our team can open it once; when it opens, your code shows here again. If you need help, write to us.`)
+      : E2(`Se escribió mal 5 veces y se bloqueó para cuidar tu Mandao. Nuestro equipo puede abrirlo una vez; mientras, ${rp} espera en la entrega. ${ql} lo ve en su link. Si necesitas ayuda, escríbenos.`, `It was entered wrong 5 times and locked to protect your Mandao. Our team can open it once; meanwhile, ${rp} waits at the drop-off. ${ql} sees this on their link. If you need help, write to us.`); }
+    if (bloq === "agotado") { titulo.en_camino = E2("El código se volvió a bloquear", "The code locked again"); sub.en_camino = E2(`Ya no se puede abrir otra vez: ${rp} lo lleva de vuelta a ${dd}.`, `It can't be opened a second time: ${rp} takes it back to ${dd}.`); }
+    if ((s.fase === "volviendo" || s.fase === "devuelto") && s.bloqueo) sub[s.fase] = E2("El código de entrega se bloqueó por intentos equivocados y no se pudo entregar.", "The delivery code locked after wrong tries and it couldn't be delivered.");
+    const CANCELO: Record<string, string> = { driver: E2("El repartidor no pudo recogerlo y se canceló; nuestro equipo lo revisa.", "The driver couldn't pick it up and it was cancelled; our team is reviewing it."),
+      admin: E2("Nuestro equipo lo canceló.", "Our team cancelled it."), requester: E2("Lo cancelaste.", "You cancelled it."), system: E2("Se canceló automáticamente.", "It was cancelled automatically.") };
+    if (s.fase === "cancelado" && s.cancelo && CANCELO[s.cancelo]) sub.cancelado = `${CANCELO[s.cancelo]} ${sub.cancelado}`;
     const cur = { esperando: 0, programado: 1, buscando: 1, sin_repartidor: 1, recogiendo: 2, en_camino: 3, volviendo: 3, entregado: 4, devuelto: 4, cancelado: -1 }[s.fase];
     const volvio = s.fase === "volviendo" || s.fase === "devuelto";
     const pasos = [s.link ? E2(`${ql} confirma`, `${ql} confirms`) : E2("Pagado", "Paid"), s.fase === "buscando" ? E2("Buscando repartidor", "Finding a driver") : E2("Repartidor", "Driver"), E2(`Recogido en ${dd}`, `Picked up at ${dd}`), volvio ? E2(`Devuelto a ${dd}`, `Returned to ${dd}`) : E2(`Entregado a ${hd}`, `Delivered to ${hd}`)].map((label, j) => ({ label, time: "", state: j < cur ? "done" : j === cur ? "current" : "todo" }));
@@ -401,6 +413,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
     if (s.fase === "sin_repartidor" && ov) acciones.push({ l: E2(`Intentar de nuevo · ${ov.precio}`, `Try again · ${ov.precio}`), ic: "bolt", v: "primary", on: reintentar, ancho: true });
     if (s.fase === "sin_repartidor" && ov?.programar) acciones.push({ l: E2("Programarlo", "Schedule it"), ic: "calendar", v: "secondary", on: () => { setErrOtra(null); setProg({ dia: "", hora: 0 }); } });
     if (!["entregado", "devuelto", "cancelado"].includes(s.fase)) acciones.push({ l: E2("Compartir", "Share"), ic: "share", v: "secondary", on: () => start(async () => { const r = await mCompartir(s.numero); if (r.ok) { try { await navigator.clipboard.writeText(`${window.location.origin}${r.ruta}`); } catch { /* el aviso lo dice igual */ } toast(E2("Link de seguimiento copiado", "Tracking link copied")); } else toast(es ? r.msg.es : r.msg.en); }) });
+    // COD · Con el código bloqueado: «Escríbenos» (Soporte, el tema de un pedido) además de llamar al repartidor desde su tarjeta.
+    if (bloq) acciones.push({ l: E2("Escríbenos", "Write to us"), ic: "chat", v: "primary", on: () => router.push("/soporte?nuevo=1&tema=pedido"), ancho: true });
     if (s.cancelar) acciones.push({ l: s.cancelar.cargo ? E2(`Cancelar · ${s.cancelar.cargo}`, `Cancel · ${s.cancelar.cargo}`) : E2("Cancelar", "Cancel"), ic: "close", v: "ghost", on: () => setConf(true) });
     if (["entregado", "devuelto", "cancelado"].includes(s.fase)) acciones.push({ l: E2("Repetir este Mandao", "Repeat this Mandao"), ic: "plus", v: "primary", on: () => start(async () => {
       const r = await mRepetir(s.numero); if (!r.ok) { toast(es ? r.msg.es : r.msg.en); return; }
@@ -409,7 +423,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
     if (s.puedeSemana) acciones.push({ l: E2("Repetir cada semana", "Repeat every week"), ic: "calendar", v: "secondary", on: () => start(async () => { const r = await mRepetirSemana(s.numero); toast(r.ok ? E2("Quedó cada semana", "Set for every week") : es ? r.msg.es : r.msg.en); refrescar(router); }) });
     return (
       <>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Tag tone={tono}>{tag[s.fase]}</Tag>{s.vuelta && s.fase !== "cancelado" ? <Tag tone="neutral">{s.tramo === 1 ? E2("IDA · 1 DE 2", "OUT · 1 OF 2") : E2("VUELTA · 2 DE 2", "RETURN · 2 OF 2")}</Tag> : null}</div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Tag tone={bloq ? "danger" : tono}>{bloq ? E2("CÓDIGO BLOQUEADO", "CODE LOCKED") : tag[s.fase]}</Tag>{s.vuelta && s.fase !== "cancelado" ? <Tag tone="neutral">{s.tramo === 1 ? E2("IDA · 1 DE 2", "OUT · 1 OF 2") : E2("VUELTA · 2 DE 2", "RETURN · 2 OF 2")}</Tag> : null}</div>
         <div><div style={{ font: `800 22px/1.2 ${SORA}`, letterSpacing: "-.03em" }}>{titulo[s.fase]}</div>{sub[s.fase] ? <div style={{ marginTop: 4, font: "600 13px/1.45 Manrope,sans-serif", color: "var(--tl-text-3)" }}>{sub[s.fase]}</div> : null}</div>
         {s.codigo ? <div style={{ padding: "14px 16px", borderRadius: 18, background: "var(--tl-ink)", color: "var(--tl-white)", display: "flex", alignItems: "center", gap: 12 }} data-codigo="mandao">
           <span style={{ flex: 1 }}><span style={{ display: "block", ...K, color: "rgba(255,255,255,.7)" }}>{s.codigo.mio ? E2("TU CÓDIGO", "YOUR CODE") : E2("EL REPARTIDOR TE ENSEÑA", "THE DRIVER SHOWS YOU")}</span><span style={{ display: "block", marginTop: 4, font: `800 30px ${MONO}`, letterSpacing: ".12em" }}>{s.codigo.texto}</span></span>
