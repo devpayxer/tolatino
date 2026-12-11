@@ -2814,7 +2814,7 @@ const guardianes = {
     if (existsSync(S) && !/participa: \[\.\.\.new Set\(\[p\.ciudad, loc\.c\.id\]/.test(sinComent(S))) falla(G, S, 0, "YoCom.participa debe ser la ciudad de su perfil y la que está viendo (la misma regla del servidor)");
     if (existsSync(HI)) {
       const t = sinComent(HI);
-      if (!/const puede = yo\.participa\.includes\(pub\.ciudad\);/.test(t) || !/\{D && !h\.cerrados && puede && \(/.test(t) || !/\{!D && !h\.cerrados && puede && \(/.test(t) || !/onUp: puede \? \(\) => void votar\(c, 1\)/.test(t) || !/onReply: h\.cerrados \|\| !puede \? undefined/.test(t))
+      if (!/const puede = yo\.participa\.includes\(pub\.ciudad\);/.test(t) || !/\{D && !h\.cerrados && (?:!san && )?puede && \(/.test(t) || !/\{!D && !h\.cerrados && (?:!san && )?puede && \(/.test(t) || !/onUp: puede \? \(\) => void votar\(c, 1\)/.test(t) || !/onReply: h\.cerrados \|\| !puede \? undefined/.test(t))
         falla(G, HI, 0, "el hilo de una publicación de otra ciudad muestra la caja de comentar, responder o votos activos");
     }
     if (existsSync(P) && !/onVote=\{puede \? /.test(sinComent(P))) falla(G, P, 0, "la publicación de otra ciudad muestra los votos activos");

@@ -22,7 +22,7 @@ const casos = [
   // la pantalla: participa en todas las ciudades
   ['apps/web/app/(app)/comunidad/sesion.ts', 'participa: [...new Set([p.ciudad, loc.c.id]', 'participa: [...new Set([...cs.map((c) => c.id), p.ciudad, loc.c.id]'],
   // la pantalla: la caja de comentar en escritorio para otra ciudad
-  [HI, '{D && !h.cerrados && puede && (', '{D && !h.cerrados && ('],
+  [HI, '{D && !h.cerrados && !san && puede && (', '{D && !h.cerrados && !san && ('], // QA1 (sanción) va delante
   // la pantalla: los votos de los comentarios activos
   [HI, 'onUp: puede ? () => void votar(c, 1) : undefined', 'onUp: () => void votar(c, 1)'],
   // la pantalla: los votos de la publicación activos
