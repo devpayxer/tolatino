@@ -30129,6 +30129,29 @@ const guardianes = {
     }
     const O = "apps/web/lib/repartidor-ofertas.ts";
     if (existsSync(O) && /\bfetch\(|https?:\/\//.test(sinComent(O))) falla(G, O, 0, "el despacho no llama a nadie por la red (la llegada la pide lib/ruta-servidor.ts a OSRM)");
+    // 9dd-3 (BN, 11 dic) · DoorDash Drive es el RESPALDO del repartidor del negocio, no un tramo del despacho: lo permitido es SOLO este camino. (3) En
+    // los archivos del despacho, Drive entra únicamente por import("./drive-despacho") para preguntar si hay uno vivo (driveVivo) o pedir el respaldo
+    // (respaldoDrive); nada de importar drive-* arriba ni escribir en una tabla drive_. (4) Las funciones de la base del despacho (despacho_, tramo_,
+    // delivery_legs_, delivery_offers, driver_puede) no nombran drive_; y reparto-envios, reparto-tarifas y repartidor-dinero no nombran Drive. (5) El
+    // despacho de Drive (lib/drive-despacho.ts) no toca los tramos (delivery_legs) ni escribe ofertas.
+    const SOLO = /^\(await import\("\.\/drive-despacho"\)\)\.(?:driveVivo|respaldoDrive)\(/;
+    for (const f of ["apps/web/lib/repartidor-ofertas.ts", "apps/web/lib/repartidor-auto.ts", "apps/web/lib/repartidor.ts"]) {
+      if (!existsSync(f)) continue;
+      const t = sinComent(f);
+      for (const m of t.matchAll(/["'`]\.{1,2}\/[\w/-]*drive[\w-]*["'`]|@\/lib\/drive[\w-]*/g)) {
+        const antes = t.lastIndexOf("(await import(", m.index);
+        if (antes < 0 || antes !== m.index - 14 || !SOLO.test(t.slice(antes, antes + 80))) falla(G, f, t.slice(0, m.index).split("\n").length, `${m[0]}: el despacho llega a DoorDash solo por (await import("./drive-despacho")).driveVivo/respaldoDrive`);
+      }
+      const w = /\b(?:insert\s+into|update|delete\s+from)\s+(?:\w+\.)?(?:drive_\w+|operation_drive_splits)\b/i.exec(t);
+      if (w) falla(G, f, t.slice(0, w.index).split("\n").length, `«${w[0]}»: el despacho no escribe lo de DoorDash (es de lib/drive-despacho.ts)`);
+    }
+    for (const x of readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort()) {
+      const t = readFileSync(`${MIG}/${x}`, "utf8");
+      for (const m of t.matchAll(/create or replace function ((?:despacho_|delivery_legs_|delivery_offers|driver_puede|tramo_)\w*)\s*\([\s\S]*?\$\$([\s\S]*?)\$\$/g)) if (/\bdrive_|doordash/i.test(m[2].replace(/--.*$/gm, ""))) falla(G, `${MIG}/${x}`, 0, `${m[1]} nombra DoorDash Drive: el despacho de tramos no pasa nada a Drive`);
+    }
+    for (const f of ["apps/web/lib/reparto-envios.ts", "apps/web/lib/reparto-tarifas.ts", "apps/web/lib/repartidor-dinero.ts"]) if (existsSync(f) && /\bdrive[_-]|doordash/i.test(sinComent(f))) falla(G, f, 0, "Envíos, las tarifas y el dinero del repartidor no nombran DoorDash Drive");
+    const DDS = "apps/web/lib/drive-despacho.ts";
+    if (existsSync(DDS)) { const t = sinComent(DDS); if (/\bdelivery_legs\b|\btramo_\w+\(|\bdespacho_\w+\(|(?:insert\s+into|update)\s+delivery_offers\b/i.test(t)) falla(G, DDS, 0, "el despacho de DoorDash no toca los tramos ni escribe ofertas"); }
   },
 
   /* 11 dic (9dd-5; decisión BN; plan doordash-drive.md §7) · segundaEtapaApagada: se abre con el repartidor del negocio y DoorDash Drive de respaldo; el repartidor
