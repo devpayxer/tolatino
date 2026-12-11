@@ -30,7 +30,8 @@
    "sqldin9b-patrocinio",
    "toque9t",
    "webhook9t",
-   "rec"
+   "rec",
+   "qa3-eventos"
   ],
   [
    "silla3d",
@@ -58,7 +59,8 @@
    "adm9w12r2",
    "barr",
    "mapa",
-   "sqlsq2-insc"
+   "sqlsq2-insc",
+   "qa1-comunidad"
   ],
   [
    "usr1l",
@@ -732,6 +734,8 @@
   "din9e2": 5,
   "tar9w13": 7,
   "cnl9w2": 2,
-  "pan9w2": 25
+  "pan9w2": 25,
+  "qa3-eventos": 70,
+  "qa1-comunidad": 25
  }
 }

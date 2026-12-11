@@ -41,7 +41,8 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
 | El evento tiene boletos | Se ven los tipos, precios (cargos incluidos) y mesas; la barra dice «Desde $X» y su botón abre la compra. Agotado, venta pausada o cerrada lo dice el botón. |
 | Entrada libre (sin lista) | No hace falta RSVP: llegas y entras. El botón es **Invita**. |
 | El organizador lo pausó | «RSVP en pausa» o «Venta pausada». |
-| El evento ya terminó | «Este evento ya terminó». |
+| El evento ya terminó | «Este evento ya terminó», una sola vez; ya no se muestran boletos, «quedan» ni el aviso de precio. |
+| Sin conexión al confirmar asistencia | «Sin conexión. Prueba otra vez.»: no se guarda nada hasta que vuelva la señal. |
 | El organizador trabaja desde casa | Sale la zona («Zona de {ciudad}»), nunca su dirección; la dirección te la da el organizador. |
 | To'Latino lo ocultó, está en revisión, el organizador está bloqueado o apagó Eventos | No sale en Eventos, Buscar, Inicio ni en su página; su enlace no abre. |
 | Guardar sin cuenta | Te pide entrar y vuelves a la ficha. Lo guardado está en **Mi cuenta › Guardados › Eventos**. |
@@ -103,7 +104,8 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
 | The event has tickets | You see the types, prices (fees included) and tables; the bar says «From $X» and its button opens the purchase. Sold out, sales paused or closed is shown on the button. |
 | Free entry (no list) | No RSVP needed: you arrive and get in. The button is **Invite**. |
 | The organizer paused it | «RSVP paused» or «Sales paused». |
-| The event already ended | «This event has ended». |
+| The event already ended | «This event has ended», once; tickets, «left» and the price notice are no longer shown. |
+| No connection when you RSVP | «No connection. Try again.»: nothing is saved until you are back online. |
 | The organizer works from home | The area shows («Area of {city}»), never their address; the organizer gives you the address. |
 | To'Latino hid it, it is in review, the organizer is blocked or turned Events off | It does not show in Events, Search, Home or on its page; its link does not open. |
 | Saving without an account | It asks you to sign in and you return to the event page. What you saved is in **My account › Saved › Events**. |
