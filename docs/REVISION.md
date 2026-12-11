@@ -7423,3 +7423,9 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - Fechas en el cambio de horario: una hora que no existe (2:30 de la mañana en marzo) o que se repite (1:30 en noviembre) se rechaza con su mensaje.
 - El guardián que impide que un miembro del equipo actúe sobre su propio negocio ahora también vigila «Retirar la verificación» y «Ver llamadas».
 - Hecho por Sonnet; revisado por Opus (sin bloqueos; 10 arreglos aplicados).
+
+## Envíos del negocio en el panel (10 dic, W2)
+- **Qué mirar (teléfono y escritorio):** Panel › Envíos › un envío que nadie tomó › «Cancelar el envío» (confirmación y «te devolvemos todo»); Panel › Envíos › «Si no hay repartidor»; el detalle de un envío: «Llamar» (número de To'Latino y PIN), «Compartir el seguimiento», búsqueda en vivo, «Asignar a mi equipo»; Panel › Entrega › un repartidor › «Proponer los nuevos».
+- «Cancelar · gratis» ahora pide confirmación.
+- Una devolución de más de ~$150 queda «por aprobar» con la segunda firma del equipo de dinero; el negocio lo ve dicho en pantalla.
+- Hecho por Sonnet. Opus revisó el dinero y lo arregló: la devolución pasa por el mismo camino que todas, el guardián volvió a su forma, y cerró una fuga por la que un negocio podía leer montos de devoluciones de otros. Sonnet verificó esos arreglos.

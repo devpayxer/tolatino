@@ -346,7 +346,8 @@
    "adm9w12q1",
    "dlvsrv",
    "panel",
-   "pat002"
+   "pat002",
+   "cnl9w2"
   ],
   [
    "din2o",
@@ -376,7 +377,8 @@
    "anfNot",
    "pat003",
    "pednull",
-   "rsvpanel"
+   "rsvpanel",
+   "pan9w2"
   ]
  ],
  "seg": {
@@ -728,6 +730,8 @@
   "segent9b": 8,
   "alt9w10": 2,
   "din9e2": 5,
-  "tar9w13": 7
+  "tar9w13": 7,
+  "cnl9w2": 2,
+  "pan9w2": 25
  }
 }

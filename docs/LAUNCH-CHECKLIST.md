@@ -5642,8 +5642,9 @@ hecha o apagada por su interruptor con la decisión del fundador._
       dispositivo, tramo)` ya está en `lib/llamada.ts`; falta su ruta (POST con el token y el dispositivo del link, mismo origen, límite por IP) y el
       botón en el link y en la app de quien pide (con `POST /api/llamada`).
   - Parcial (5 dic, 9w-12c): lo hecho la acción `lkLlamar` y los botones en el link y en la app de quien pide ya estaban en 9w-11 · falta: el límite por IP (ver la línea nueva del límite por IP de links).
-- [ ] **→ 9w-10** · **«Llamar» al repartidor desde el panel del negocio (Envíos) (9w-6):** `POST /api/llamada` con `negocio`; el servidor y la base
+- [x] **→ 9w-10** · **«Llamar» al repartidor desde el panel del negocio (Envíos) (9w-6):** `POST /api/llamada` con `negocio`; el servidor y la base
       exigen que la persona sea del negocio, activa y con el panel encendido. Falta el botón en el panel (espera el diseño del panel de Envíos).
+      _hecho 10 dic (W2, Sonnet; dinero revisado y arreglado por Opus, verificado por Sonnet): «Llamar» en el detalle del envío usa `pedirLlamada` (voz simulada en el sandbox): da el número de To'Latino y un PIN, nunca el teléfono del repartidor._
 - [x] **→ 9w-9** · **Super Admin: las llamadas de un tramo y su costo (9w-6):** `llamadasDelTramo(staff, tramo)` (quién a quién, estado, duración y
       costo; sin números) en el detalle del envío, y el costo del mes (`costoLlamadas`) en Costos. La alerta `voz_cost` y el renglón del reporte
       diario ya salen. (hecho el 5 dic en 9w-9b, pantallas, y 9w-9c, servidor; lo que quedó, en «9w-9b y 9w-9c» abajo)
@@ -5791,6 +5792,7 @@ hecha o apagada por su interruptor con la decisión del fundador._
       de WhatsApp o del SMS puede quedárselo antes que la persona. Atar con un POST (un toque de la persona en la página), nunca con la lectura.
 - [ ] **→ 9w-10** · **Pantallas de Envíos y Mandao:** el servidor (`lib/reparto-envios.ts`) y la base están; faltan el panel del negocio, la vista
       del link y la del repartidor (espera diseño, regla 7). Cuando haya pantalla, prueba de navegador con capturas a 390 y 1360.
+      _10 dic (W2): la parte de Envíos del negocio hecha (ver las líneas de «nadie tomó», despacho, Llamar y términos; Compartir el seguimiento con su aviso). Sigue abierta por Mandao y por «Nuevo envío» con fotos (dinero)._
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12a)** · **`leg_id` del dinero del repartidor sin llave foránea (9w-2):** `leg_charges`, `leg_charge_refunds` y `driver_ledger`
       guardan `leg_id` (bigint) sin FK porque la tabla de tramos (`delivery_legs`) nace en 9w-3/9w-4. Al nacer, 9w-12 agrega la FK (`not valid` +
       `validate`) y el guardián `libroRepartidorSoloInsercion` la exige.
@@ -5842,10 +5844,11 @@ hecha o apagada por su interruptor con la decisión del fundador._
       «Soltar» antes de recoger, conectarse (`conectar`) y el último punto cada tanto mientras está en línea y sin tramo (`miPunto`; con tramo sigue
       `lib/ruta.ts`), «¿Sigues ahí?» y el aviso `drv_oferta_tramo`. Y su ayuda en `docs/ayuda/` (cómo llegan las ofertas, por qué rechazar no castiga,
       qué pasa al soltar, cuándo te desconectamos), ES/EN, para El Compa: sin ella no pasa a producción (regla 9).
-- [ ] **→ 9w-10** · **El negocio y el despacho (9w-4 sin pantallas):** en el panel del negocio, elegir qué pasa si su equipo no lo toma
+- [x] **→ 9w-10** · **El negocio y el despacho (9w-4 sin pantallas):** en el panel del negocio, elegir qué pasa si su equipo no lo toma
       (`delivery_settings.fallback`: «a independientes de To'Latino» o «esperar a mi equipo»; hoy «esperar» de fábrica), ver la búsqueda en vivo
       (fase, a quién se le ofreció, cuánto falta) y reasignar a alguien de su equipo con motivo (`reasignarTramo`). Turnos y «solo los cercanos» del
       equipo (hoy la ronda del equipo va a todos los fijos en línea a la vez, como 0144) se deciden con el panel.
+      _hecho 10 dic (W2, Sonnet; dinero revisado y arreglado por Opus, verificado por Sonnet): «Si no hay repartidor» (independientes o esperar, con su interruptor y auditoría en la misma transacción), búsqueda en vivo (minutos y rondas, nunca nombres) y «Asignar a mi equipo» con `reasignarTramo`._
 - [x] **→ 9w-9** · **El Super Admin y el despacho (9w-4 sin pantallas):** Configuración › Repartidor gana las claves de 0271 (`despacho_programado_min`,
       `despacho_punto_seg`, `despacho_vencidas_desconectan`, `despacho_ronda_n`) y el interruptor `reparto.independientes` por ciudad (apagado de
       fábrica); Transacciones gana «Quitar y reasignar» con motivo (`reasignarTramo`, ya auditado) y la línea de la búsqueda (`delivery_searches`,
@@ -6093,8 +6096,9 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
       aplicación es el del nombre; 9w-9 no trae migración).
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12f)** · **Ganancias del fijo cuenta entregas, no dinero (9w-8):** el fijo ve entregas y propinas; lo que le paga el negocio no entra a la
       app (se paga fuera). Si el producto decide llevar su pago a un libro, es lógica nueva de dinero.
-- [ ] **→ 9w-10** · **Proponer términos al repartidor fijo desde el panel (9w-12f):** no hay pantalla en el panel para que el negocio proponga los
+- [x] **→ 9w-10** · **Proponer términos al repartidor fijo desde el panel (9w-12f):** no hay pantalla en el panel para que el negocio proponga los
       términos (lo acordado por entrega) a su repartidor fijo; hoy solo existe el servidor. Espera la pieza de diseño.
+      _hecho 10 dic (W2, Sonnet; dinero revisado y arreglado por Opus, verificado por Sonnet): detalle del repartidor con propuesta en dólares exactos y «Quitar del equipo» con confirmación; su auditoría va después de guardar (firma de W5): línea de abajo._
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12j4)** · **«VIAJES · N» de Ganancias cuenta solo los que se muestran (9w-12f, previo):** el número es de los 10 que caben (tope 10), no el total,
       y los viajes no tienen «ver todos» (Movimientos sí tiene cursor). Contar el total y dar la lista completa por cursor.
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12i3)** · **El link de «Compartir» dice «sale para tu casa» a quien solo sigue el envío (9w-12f):** el subtítulo «Después sale para tu casa» sale
@@ -6158,9 +6162,12 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12i3)** · **Links de «Compartir» sin tope (9w-12h2; es B2 de la revisión de seguridad):** cada toque crea una fila en `shipment_links`; el tope de SMS no los cubre.
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12i2)** · **Mandao viejo con `cap_cents` nulo sin tope (9w-12h2):** los de antes de la 0289 con «la pone la otra persona» no tienen tope de precio; decidir si se les pone o se dejan correr.
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12i4)** · **Términos e historial del Super Admin con tope 20 y 8 filas sin cursor (9w-12h3):** si un fijo o una corrida pasa de ahí, no se ve el resto; paginar por cursor.
-- [ ] **→ 9w-10** · **Envío de un negocio que nadie tomó, en el panel (§3.6):** hoy solo llega el aviso `biz_env_nadie` a `/panel/<negocio>/hoy`, sin
+- [x] **→ 9w-10** · **Envío de un negocio que nadie tomó, en el panel (§3.6):** hoy solo llega el aviso `biz_env_nadie` a `/panel/<negocio>/hoy`, sin
       pantalla. El plan pide tres salidas: «entrégalo tú» (el equipo del negocio lo lleva), «cámbialo a recoger» y «cancélalo» con devolución completa;
       no existe ni la función de cancelar un Envío con devolución. Espera el diseño del panel de Envíos.
+      _hecho 10 dic (W2, Sonnet; dinero revisado y arreglado por Opus, verificado por Sonnet): detalle de «Nadie lo tomó» y «Cancelar el envío» con confirmación y devolución completa por el mismo camino de toda devolución (`intencionDevolucionTramo` con el negocio como quien pide: solo el viaje y la propina de SUS tramos cancelados, monto del servidor, segunda firma sobre ~$150, idempotente por llave); si una devolución no se puede, no se cancela nada. Con repartidor en camino no se cancela por aquí. cnl9w2, con9w2, pan9w2, alreves9w2c (36 casos)._
+- [ ] **→ 9w-10** · **Envíos del negocio, lo que quedó fuera de W2 (10 dic):** (1) «Nuevo envío» con fotos desde el panel (cotizar y cobrar: dinero, Opus); (2) el costo por milla en «Si no hay repartidor» (falta su función en `reparto-tarifas.ts`; hoy una nota sin cifras por `cotizacionManda`); (3) avisar a quien pagó cuando el negocio cancela (hoy auditoría y mensaje en pantalla); (4) «Entrégalo tú» y «Cámbialo a recoger» para Envíos (no están en la galería aprobada); (5) el mensaje fijo de un Envío le llega al negocio (≈6221, sin investigar).
+- [ ] **→ 9w-10** · **Auditoría después del hecho en el panel del reparto (revisión de W2, 10 dic):** `repProponer` (acciones-repartidores.ts) y `cancelarEnvio` con repartidor en camino escriben su auditoría en una transacción aparte, después de guardar; llevarla a la misma transacción (la firma de `proponerTerminos` es de W5).
 - [ ] **→ 9w-10** · **Panel › Cobros: lo que costaron los Envíos y los independientes (plan §6.3):** `app/panel/Cobros.tsx` no lo lee. Espera diseño.
 - [x] **→ 9w-10** · **Entrada pública para repartir como independiente y su calificación a la vista (plan §6.1 y §5.2):** no hay entrada desde el sitio
       ni desde la app para empezar el alta, y quien recibe ve el nombre corto y el carro del repartidor pero no su calificación. Va con el diseño del alta.
@@ -6214,7 +6221,8 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12j3)** · **No hay una cola global «Ajustes por aprobar» (9w-12i3):** solo se ven en el 360° de cada repartidor; falta la lista global con permiso de dinero.
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12j3)** · **Repetir la llave de un pedido de ajuste ya cerrado (9w-12i3):** responde «quedó por aprobar» aunque el ajuste ya se cerró; que diga el estado real.
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12j4)** · **`alrevesLibro` deja una semana 2099-W01 (9w-12i3):** rompe `adm9w9b` sobre una base reusada (higiene de pruebas): que `alrevesLibro` la limpie.
-- [ ] **→ 9w-12** · **Los links «Compartir» de un envío de negocio no tienen pantalla (9w-12i3):** hoy solo existen en el Mandao; falta la pantalla para el negocio (espera el diseño del panel de Envíos). — parcial 9w-12j3 (5 dic): el servidor lo soporta; falta: la pantalla, espera el diseño de Panel › Envíos (regla 7).
+- [x] **→ 9w-12** · **Los links «Compartir» de un envío de negocio no tienen pantalla (9w-12i3):** hoy solo existen en el Mandao; falta la pantalla para el negocio (espera el diseño del panel de Envíos). — parcial 9w-12j3 (5 dic): el servidor lo soporta; falta: la pantalla, espera el diseño de Panel › Envíos (regla 7).
+      _hecho 10 dic (W2): «Compartir el seguimiento» en el detalle del envío del panel, con su link y su aviso. pan9w2._
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12j3)** · **`docs/ayuda/llamar-sin-ver-el-numero.md` no menciona B3 (9w-12i3):** agregar en ES/EN que solo llama quien tiene el permiso de su panel (pedidos o reparto).
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12j4)** · **El guardián `pruebaConfirmaSoloEnSuBase` no ve parámetros `({…})` (9w-12i3):** extenderlo para que mire también los parámetros desestructurados.
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12j4)** · **Cancelar un Envío de negocio desde el equipo no avisa al negocio (9w-12i4):** agregar el aviso al negocio cuando el equipo cancela.
