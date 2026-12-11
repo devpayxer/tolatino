@@ -7,7 +7,8 @@
 //   · SU PROPIO NEGOCIO: pausar, cancelar, volver a pedir o recobrar un pedido de un negocio suyo.
 //   · SIN PERMISO O SIN AUDITORÍA: pausar sin el permiso de dinero, el interruptor sin «editar Sistema», sin dejar la auditoría, o escribiendo las tablas sin la puerta.
 //   · LA PAUSA NO ES UN CANDADO (revisión, 0430; guardián drivePausaCandado): la base deja de mirarla, se edita o se borra, dos pausas a la vez, el negocio
-//     la vuelve a encender, otro archivo la escribe, el panel no la dice; y el interruptor de cocinas que pisa el cambio de otra persona.
+//     la vuelve a encender, otro archivo la escribe, el panel no la dice; lo que está en vuelo sin aceptar sigue a DoorDash (cotizarYAceptar);
+//     pausar con un id distinto del comprobado; y el interruptor de cocinas que pisa el cambio de otra persona.
 // Lo que pasa de verdad, con la base y los simuladores: pruebas/e2e/adm9dd8.cjs (sección 3: sin motivo y otra ciudad; 4 y 5: el interruptor y la pausa).
 // Uso: node pruebas/alreves/alrevesDriveAdmin.cjs
 const ENT = require('../lib/entorno.cjs');
@@ -18,7 +19,7 @@ const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } el
 
 const AC = 'apps/web/app/admin/acciones-drive.ts', LB = 'apps/web/lib/drive-admin.ts', P1 = 'apps/web/app/admin/repartidores/doordash/page.tsx', P2 = 'apps/web/app/admin/transacciones/doordash/page.tsx';
 const G = 'driveAdminConMotivo', N = 'equipoNoActuaSobreSuNegocio', A = 'accionesConAcceso', PC = 'drivePausaCandado';
-const M30 = 'packages/db/migrations/0430_drive_pausa_candado.sql', DRD = 'apps/web/lib/drive-dinero.ts', PED = 'apps/web/lib/pedidos.ts', ENT_P = 'apps/web/app/panel/Entrega.tsx', FL = 'apps/web/lib/sistema/flags.ts';
+const DDP = 'apps/web/lib/drive-despacho.ts', M30 = 'packages/db/migrations/0430_drive_pausa_candado.sql', DRD = 'apps/web/lib/drive-dinero.ts', PED = 'apps/web/lib/pedidos.ts', ENT_P = 'apps/web/app/panel/Entrega.tsx', FL = 'apps/web/lib/sistema/flags.ts';
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
   // Un límite sin motivo.
@@ -28,7 +29,7 @@ const casos = [
   [G, 'reanudar con un motivo puesto por la acción', AC, 'reanudarDriveNegocio(s, String(negocio ?? ""), String(motivo ?? ""))', 'reanudarDriveNegocio(s, String(negocio ?? ""), "Reanuda")', true],
   [G, 'la acción de límites ya no va por nuevosLimitesDrive (escribe ella)', AC, 'const r = await nuevosLimitesDrive(', "const r = await (async (...a: unknown[]) => { void a; return { ok: true as const, id: \"0\" }; })(", true],
   [G, 'el motivo vale con 0 letras (motivoDe)', LB, 'return m.length >= 3 && m.length <= 200 ? m : null;', 'return m.length >= 0 && m.length <= 200 ? m : null;', true],
-  [G, 'pausar escribe antes de pedir el motivo', LB, "  const m = motivoDe(motivo);\n  if (!m) return no(\"Escribe por qué se pausa (de 3 a 200 letras).\", \"Write why it is paused (3 to 200 characters).\");\n  return cambiarPausa(s, negocio, p.ciudad, true, m);", "  const m = motivoDe(motivo) ?? \"\";\n  return cambiarPausa(s, negocio, p.ciudad, true, m);", true],
+  [G, 'pausar escribe antes de pedir el motivo', LB, "  const m = motivoDe(motivo);\n  if (!m) return no(\"Escribe por qué se pausa (de 3 a 200 letras).\", \"Write why it is paused (3 to 200 characters).\");\n  return cambiarPausa(s, p.id, p.ciudad, true, m);", "  const m = motivoDe(motivo) ?? \"\";\n  return cambiarPausa(s, p.id, p.ciudad, true, m);", true],
   [G, 'cancelar sin pedir el motivo', AC, '  if (m.length < 3) return { ok: false, mensaje: E2("Escribe el motivo.", "Write the reason.") };\n  const ajeno = await pedidoDeSuNegocio(s, op);\n  if (ajeno) return { ok: false, mensaje: E2(ajeno.es, ajeno.en) };\n  const r = await cancelarEntregaDriveStaff', '  const ajeno = await pedidoDeSuNegocio(s, op);\n  if (ajeno) return { ok: false, mensaje: E2(ajeno.es, ajeno.en) };\n  const r = await cancelarEntregaDriveStaff', true],
   // Otra ciudad.
   [G, 'pausar sin mirar la ciudad del rol', LB, "  if (!enRol(s, b.ciudad)) return no(\"Esa ciudad no es de tu rol.\", \"That city isn't in your role.\");\n  // Nadie del equipo", "  // Nadie del equipo", true],
@@ -36,7 +37,7 @@ const casos = [
   [G, 'Negocio 360 › Dinero lee un negocio de una ciudad que no ve quien mira', LB, '!b || !enAlcance(s, b.ciudad) ||', '!b ||', true],
   [G, 'el libro de DoorDash lee todas las ciudades', LB, 'const cs = f.ciudad ? (enAlcance(s, f.ciudad) ? [f.ciudad] : []) : s.cities;\n  if (f.ciudad && !cs.length) return null;\n  const despues = f.despues && ID.test(f.despues) ? f.despues : null, N = POR_PAGINA_DRIVE + 1;', 'const cs: string[] = [];\n  const despues = f.despues && ID.test(f.despues) ? f.despues : null, N = POR_PAGINA_DRIVE + 1;', true],
   // Su propio negocio.
-  [N, 'pausar el negocio de quien pausa', LB, '  if (await esSuNegocio(db(), s.id, negocio)) return no("Ese negocio es tuyo: lo cambia otra persona del equipo.", "That business is yours: someone else on the team changes it.");\n', '', true],
+  [N, 'pausar el negocio de quien pausa', LB, '  if (await esSuNegocio(db(), s.id, b.id)) return no("Ese negocio es tuyo: lo cambia otra persona del equipo.", "That business is yours: someone else on the team changes it.");\n', '', true],
   [N, 'cancelar en DoorDash un pedido de un negocio suyo', AC, '  const ajeno = await pedidoDeSuNegocio(s, op);\n  if (ajeno) return { ok: false, mensaje: E2(ajeno.es, ajeno.en) };\n  const r = await cancelarEntregaDriveStaff', '  const r = await cancelarEntregaDriveStaff', true],
   [N, 'volver a pedir Dasher de un pedido de un negocio suyo', AC, '  const ajeno = await pedidoDeSuNegocio(s, op);\n  if (ajeno) return { ok: false, mensaje: E2(ajeno.es, ajeno.en) };\n  const r = await mandarDriveStaff', '  const r = await mandarDriveStaff', true],
   [N, 'reintentar el recobro de un pedido de un negocio suyo', AC, '  const ajeno = await pedidoDeSuNegocio(s, op);\n  if (ajeno) return { ok: false, mensaje: E2(ajeno.es, ajeno.en) };\n  const r = await recobrosDeStaff', '  const r = await recobrosDeStaff', true],
@@ -48,7 +49,7 @@ const casos = [
   [G, 'el interruptor de cocinas sin «editar Sistema»', LB, '  if (!s.puede("sys", "editar")) return no("Tu rol no cambia los interruptores.", "Your role cannot change flags.");\n', '', true],
   [G, 'pausar sin dejar la auditoría con su motivo', LB, ', reason: m });\n      return { ok: true as const };', ' });\n      return { ok: true as const };', true],
   [G, 'la auditoría de la pausa fuera de la transacción de la fila', LB, '      await auditar(c, { actor: s.id, action: pausar ? "drive.pausar" : "drive.reanudar"', '      await auditar(db(), { actor: s.id, action: pausar ? "drive.pausar" : "drive.reanudar"', true],
-  [G, 'la pausa vuelve a ser una regla del negocio en «off» (el negocio la enciende otra vez)', LB, '  return cambiarPausa(s, negocio, p.ciudad, true, m);', '  return (await import("./drive-dinero")).guardarReglaDrive(negocio, s.id, { modo: "off", cliente: "fixed", cargo: 0, desde: 0, rebajado: 0, tope: 0 }, null);', true],
+  [G, 'la pausa vuelve a ser una regla del negocio en «off» (el negocio la enciende otra vez)', LB, '  return cambiarPausa(s, p.id, p.ciudad, true, m);', '  return (await import("./drive-dinero")).guardarReglaDrive(negocio, s.id, { modo: "off", cliente: "fixed", cargo: 0, desde: 0, rebajado: 0, tope: 0 }, null);', true],
   [G, 'el interruptor de cocinas calcula con lo que leyó y no se lo pasa a cambiarFlag (pisa el cambio de otra persona)', LB, '${m}`.slice(0, 300), f);', '${m}`.slice(0, 300));', true],
   [G, 'cambiarFlag no compara el estado que leyó quien llama', FL, '    if (previo && (a.enabled !== previo.enabled', '    if (false && previo && (a.enabled !== previo.enabled', true],
   [G, 'los límites se escriben desde la pantalla, sin su puerta', LB, 'export const POR_PAGINA_DRIVE = 30;', "export const POR_PAGINA_DRIVE = 30;\nexport const limitesRapido = (c: string) => db().query(`insert into drive_city_rules (city_id) values ($1)`, [c]);", true],
@@ -66,6 +67,14 @@ const casos = [
   [PC, 'otro archivo escribe las pausas sin la puerta del Super Admin', DRD, 'export type LimitesDrive = {', "export const quitarPausa = (n: string) => db().query(`insert into drive_business_pauses (business_id, paused, reason, created_by) values ($1, false, 'x', null)`, [n]);\nexport type LimitesDrive = {", true],
   [PC, 'el panel del negocio no lee la pausa', PED, 'drive_pausado(b.id) as ddp', 'false as ddp', true],
   [PC, 'el panel (Entrega) no dice «DoorDash pausado por To’Latino»', ENT_P, '  if (a.drivePausa) out.push({ type: "note", tone: "danger", icon: "warning", t: E2("DoorDash pausado por To’Latino: tus pedidos no se mandan a DoorDash y no se puede encender desde aquí. Los entregas con tu equipo o los recogen en tu local. Si tienes dudas, escríbenos en Ayuda.", "DoorDash paused by To’Latino: your orders are not sent to DoorDash and it can\'t be turned on from here. Your team delivers them or clients pick them up. If you have questions, write to us in Help.") });\n  if (a.admOff)', '  if (a.admOff)', true],
+  // Revisión de 22c3cf22: lo que está en vuelo se corta, el id es el mismo que se comprobó, el índice de los pausados.
+  [PC, 'una entrega pidiendo de un negocio pausado se sigue cotizando y aceptando', DDP, '  if (sigue && !sigue.p) {', '  if (sigue && !sigue.p && false) {', true],
+  [PC, 'pausado con un «aceptar» que se pudo mandar: se rechaza sin preguntar a DoorDash (huérfana viva allá)', DDP, '      const g = await preguntarDrive(sigue.ext);', '      const g = { es: "libre" as "libre" | "viva" | "sin_respuesta" };', true],
+  [PC, 'pausado: rechaza pero el pedido no vuelve al panel', DDP, '    return alPanelSiRechazo(entrega, opId, "negocio_no_puede", "negocio");', '    return (await rechazar(entrega, "negocio_no_puede")) ? falla("negocio", false) : yaNoPide(entrega);', true],
+  [PC, 'sin el índice parcial de los pausados de una ciudad', M30, ' on drive_business_pauses (city_id, id desc) where paused;', ' on drive_business_pauses (city_id, id desc);', true],
+  [G, 'pausar escribe con el id crudo, no con el que comprobó puedeNegocio', LB, '  return cambiarPausa(s, p.id, p.ciudad, false, m);', '  return cambiarPausa(s, negocio, p.ciudad, false, m);', true],
+  [G, 'puedeNegocio devuelve el id que llegó, no el de la base', LB, 'return { ok: true, ciudad: b.ciudad, id: b.id };', 'return { ok: true, ciudad: b.ciudad, id: negocio };', true],
+  [N, 'puedeNegocio mira «su propio negocio» con el id crudo (otro que el que escribe)', LB, 'esSuNegocio(db(), s.id, b.id)', 'esSuNegocio(db(), s.id, negocio)', true],
   // Controles: no deben caer.
   [G, 'control: otro texto en el «no» de pausar', LB, 'Este negocio ya tiene DoorDash en pausa.", "This business', 'Este negocio ya tiene DoorDash pausado.", "This business', false],
   [N, 'control: otro texto en el «no» del pedido suyo', LB, 'Ese pedido es de un negocio tuyo: lo cambia otra persona del equipo.', 'Ese pedido es de un negocio tuyo: lo cambia otra persona del equipo; pídeselo.', false],

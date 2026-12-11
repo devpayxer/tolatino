@@ -96,14 +96,15 @@ export async function pausaDe(negocio: string): Promise<{ desde: string; quien: 
   return r?.paused ? { desde: r.desde, quien: r.quien, motivo: r.motivo } : null;
 }
 
-async function puedeNegocio(s: Staff, negocio: string): Promise<{ ok: true; ciudad: string } | { ok: false; msg: Bi }> {
+async function puedeNegocio(s: Staff, negocio: string): Promise<{ ok: true; ciudad: string; id: string } | { ok: false; msg: Bi }> {
   if (!s.puede("tx", "aprobar")) return no("No tienes permiso para pausar DoorDash (es el permiso de dinero).", "You don't have permission to pause DoorDash (it's the money permission).");
-  const b = (await db().query<{ ciudad: string }>(`select city_id as ciudad from businesses where id = $1`, [String(negocio ?? "").slice(0, 80)])).rows[0];
+  // El id que se mira es el MISMO con el que se escribe (p.id): nada de comprobar uno y pausar otro.
+  const b = (await db().query<{ ciudad: string; id: string }>(`select city_id as ciudad, id from businesses where id = $1`, [String(negocio ?? "").slice(0, 80)])).rows[0];
   if (!b) return no("Ese negocio no existe.", "That business does not exist.");
   if (!enRol(s, b.ciudad)) return no("Esa ciudad no es de tu rol.", "That city isn't in your role.");
   // Nadie del equipo cambia lo de su propio negocio (guardián equipoNoActuaSobreSuNegocio).
-  if (await esSuNegocio(db(), s.id, negocio)) return no("Ese negocio es tuyo: lo cambia otra persona del equipo.", "That business is yours: someone else on the team changes it.");
-  return { ok: true, ciudad: b.ciudad };
+  if (await esSuNegocio(db(), s.id, b.id)) return no("Ese negocio es tuyo: lo cambia otra persona del equipo.", "That business is yours: someone else on the team changes it.");
+  return { ok: true, ciudad: b.ciudad, id: b.id };
 }
 /* Cancelar, volver a pedir y reintentar el recobro de un pedido de SU propio negocio los decide otra persona del equipo (guardián equipoNoActuaSobreSuNegocio):
    se pregunta por el negocio del pedido ANTES de llamar a la puerta de lib/drive-staff.ts. null = no es suyo, sigue. */
@@ -147,7 +148,7 @@ export async function pausarDriveNegocio(s: Staff, negocio: string, motivo: stri
   if (!p.ok) return p;
   const m = motivoDe(motivo);
   if (!m) return no("Escribe por qué se pausa (de 3 a 200 letras).", "Write why it is paused (3 to 200 characters).");
-  return cambiarPausa(s, negocio, p.ciudad, true, m);
+  return cambiarPausa(s, p.id, p.ciudad, true, m);
 }
 
 export async function reanudarDriveNegocio(s: Staff, negocio: string, motivo: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
@@ -155,7 +156,7 @@ export async function reanudarDriveNegocio(s: Staff, negocio: string, motivo: st
   if (!p.ok) return p;
   const m = motivoDe(motivo);
   if (!m) return no("Escribe por qué se reanuda (de 3 a 200 letras).", "Write why it is resumed (3 to 200 characters).");
-  return cambiarPausa(s, negocio, p.ciudad, false, m);
+  return cambiarPausa(s, p.id, p.ciudad, false, m);
 }
 
 /* ── «DoorDash para cocinas de casa» (por ciudad) ──

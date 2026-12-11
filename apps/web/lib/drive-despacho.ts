@@ -166,6 +166,22 @@ export async function mandarDrive(opId: string, razon: Razon, actorId: string | 
 
 /* Cotizar y aceptar UNA entrega que está pidiendo (la que acaba de nacer o la que el barrido rescata). */
 async function cotizarYAceptar(entrega: string, opId: string): Promise<Mandado> {
+  // 9dd-8 (revisión) · La PAUSA del equipo (0430) y cualquier otro «este negocio ya no puede llevar DoorDash» (drive_puede_negocio) cortan lo que está en vuelo
+  // y todavía no se aceptó: la entrega pasa a quote_rejected y el pedido vuelve al equipo del negocio (alPanelSiRechazo), como un rechazo normal. Si ya se
+  // le pudo mandar el «aceptar» (hay cuenta anotada: la respuesta se pudo perder), decide la LECTURA de DoorDash: «viva» sigue su curso (lo ya aceptado no
+  // se corta), sin respuesta queda pidiendo (el barrido vuelve a preguntar y, pasados 10 min, soltarAtascada) y solo «libre» se rechaza.
+  const sigue = (await db().query<{ p: boolean; ext: string; envio: boolean }>(
+    `select drive_puede_negocio(o.business_id) as p, d.external_delivery_id as ext,
+            exists (select 1 from drive_events e where e.delivery_id = d.id and e.event_name = 'API_CUENTA') as envio
+       from drive_deliveries d join operations o on o.id = d.operation_id where d.id = $1::bigint`, [entrega])).rows[0];
+  if (sigue && !sigue.p) {
+    if (sigue.envio) {
+      const g = await preguntarDrive(sigue.ext);
+      if (g.es === "viva") return sincronizarDrive(entrega, "api").then((x) => (x ? { ok: true as const, entrega, estado: x, ya: true } : falla("sin_proveedor", true)));
+      if (g.es === "sin_respuesta") return falla("sin_proveedor", false);
+    }
+    return alPanelSiRechazo(entrega, opId, "negocio_no_puede", "negocio");
+  }
   const P = await pedidoDe(db(), entrega);
   if (!P) return alPanelSiRechazo(entrega, opId, "datos", "datos");
   const neg = (await db().query<{ b: string }>(`select business_id as b from operations where id = $1::bigint and kind in ('order', 'market_order')`, [opId])).rows[0]?.b;
@@ -354,7 +370,9 @@ export async function reintentarHuerfanas(): Promise<number> {
   return H.length;
 }
 
-/* ── El negocio en DoorDash (§2.2): una vez por negocio; si falla, el barrido lo reintenta (sin él la entrega sale igual, con la dirección). ── */
+/* ── El negocio en DoorDash (§2.2): una vez por negocio; si falla, el barrido lo reintenta (sin él la entrega sale igual, con la dirección). ──
+   9dd-8 · Decidido: el alta NO mira la pausa del equipo (0430): solo registra la tienda allá, no manda pedidos ni mueve dinero (eso lo frena
+   drive_puede_negocio en el despacho y en la base), y al reanudar el negocio no espera a otra alta. */
 export async function asegurarTienda(negocio: string): Promise<boolean> {
   const b = (await db().query<{ id: string; nombre: string; tel: string | null; dir: string | null; ciudad: string; estado: string; czip: string | null }>(
     `select b.id, b.name as nombre, b.phone as tel, b.address as dir, ci.name as ciudad, ci.state as estado, ci.zips[1] as czip
@@ -615,7 +633,8 @@ export async function barridoDrive(): Promise<number> {
         and (o.scheduled_at is null or o.ready_at <= now() + interval '20 minutes')
       order by o.id limit 50`)).rows;
   for (const x of D) { const m = await mandarDrive(x.id, x.modo === "always" ? "siempre" : "nadie_acepta").catch(() => null); if (m && !m.ok && m.panel) await alPanel(x.id); n++; }
-  // 5 · Altas de negocio pendientes (cada 10 min como mucho, 20 intentos).
+  // 5 · Altas de negocio pendientes (cada 10 min como mucho, 20 intentos). 9dd-8 · Decidido: también las de un negocio pausado por el equipo (0430). Dar de
+  //     alta la tienda en DoorDash no manda ningún pedido ni mueve dinero (eso lo frena drive_puede_negocio) y al reanudar ya está lista.
   const T = (await db().query<{ b: string }>(`select business_id as b from drive_stores where status <> 'ok' and tries < 20 and updated_at < now() - interval '10 minutes' limit 20`)).rows;
   for (const x of T) await asegurarTienda(x.b).catch(() => undefined);
   // 6 · Los recobros pendientes (lib/drive-dinero.ts).

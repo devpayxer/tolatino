@@ -6,6 +6,9 @@
 --     'drive-pausa:<negocio>', la misma llave que usa lib/drive-admin.ts): dos personas a la vez no dejan dos pausas.
 -- (2) drive_puede_negocio (la que decide si un negocio puede llevar DoorDash: al guardar su regla, al congelar el reparto del pedido, al crear la entrega y
 --     en el despacho) exige además que NO esté pausado. Nada de Drive corre para un negocio pausado aunque su regla diga «siempre» o «de respaldo».
+--     Lo que está en vuelo y todavía no se aceptó en DoorDash (requesting / quote) se corta: lib/drive-despacho.ts › cotizarYAceptar vuelve a mirar
+--     drive_puede_negocio, la pasa a quote_rejected y el pedido vuelve al equipo del negocio. Lo ya aceptado sigue su curso hasta terminar.
+--     El alta de la tienda en DoorDash (drive_stores) no mira la pausa: no manda pedidos ni mueve dinero.
 -- (3) business_drive_rules_0_pausa: con la pausa, la base no acepta una regla del negocio con DoorDash encendido (hint drive_pausado; «off» sí). Corre
 --     antes que business_drive_rules_antes (los disparadores de la misma tabla y momento corren por orden de nombre: «0_pausa» < «antes»), así el
 --     negocio pausado lee por qué y no «drive_categoria».
@@ -28,6 +31,8 @@ create table if not exists drive_business_pauses (
 );
 create index if not exists drive_business_pauses_vigente on drive_business_pauses (business_id, id desc);
 create index if not exists drive_business_pauses_ciudad on drive_business_pauses (city_id, id desc);
+-- La lista de pausados de una ciudad (lib/drive-admin.ts › pausadosDe) solo mira las filas de pausa.
+create index if not exists drive_business_pauses_ciudad_pausa on drive_business_pauses (city_id, id desc) where paused;
 
 -- ¿Está pausado? La última fila del negocio (sin ninguna: no).
 create or replace function drive_pausado(p_business text) returns boolean language sql stable as $$

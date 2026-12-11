@@ -16628,7 +16628,10 @@ const guardianes = {
       const iP = c.indexOf("puedeNegocio(s,"), iM = c.indexOf("motivoDe("), iW = c.search(/cambiarPausa\(|guardarReglaDrive\(|insert into|auditar\(/);
       if (iP < 0 || iM < 0 || iW < 0 || !(iP < iW && iM < iW)) falla(G, LB, 0, `${n}: el permiso y el motivo se piden ANTES de escribir`);
       if (!/const m = motivoDe\(motivo\);\n\s*if \(!m\) return no\(/.test(c)) falla(G, LB, 0, `${n}: sin motivo (de 3 a 200 letras) no sigue`);
-      if (!new RegExp(`return cambiarPausa\\(s, negocio, p\\.ciudad, ${pausar}, m\\);`).test(c)) falla(G, LB, 0, `${n} cambia la pausa por cambiarPausa (fila + auditoría en la misma transacción) con la ciudad del negocio y el motivo`);
+      if (!new RegExp(`return cambiarPausa\\(s, p\\.id, p\\.ciudad, ${pausar}, m\\);`).test(c)) falla(G, LB, 0, `${n} cambia la pausa por cambiarPausa (fila + auditoría en la misma transacción) con el MISMO id que comprobó puedeNegocio, la ciudad del negocio y el motivo`);
+    }
+    if (!/where id = \$1`, \[String\(negocio \?\? ""\)\.slice\(0, 80\)\]\)\)\.rows\[0\];/.test(pn) || !/return \{ ok: true, ciudad: b\.ciudad, id: b\.id \};/.test(pn)) {
+      falla(G, LB, 0, "puedeNegocio devuelve el id del negocio que leyó de la base (p.id): se comprueba y se escribe el mismo");
     }
     // 0430 · La pausa es un candado (drive_business_pauses), nunca la regla del negocio: la fila y la auditoría con el motivo, en la MISMA transacción.
     const cp = cuerpoFn(lb, "cambiarPausa");
@@ -16689,6 +16692,14 @@ const guardianes = {
       if (!/^apps\/web\/.*\.(tsx?|mjs|cjs|js)$/.test(f) || f.includes("/.next/") || f === "apps/web/lib/drive-admin.ts") continue;
       if (/\b(?:insert\s+into|update|delete\s+from)\s+drive_business_pauses\b/i.test(sinComent(f))) falla(G, f, 0, "solo lib/drive-admin.ts (permiso, ciudad, su propio negocio, motivo y auditoría) escribe drive_business_pauses");
     }
+    // (6) Lo que está en vuelo y no se aceptó se corta: cotizarYAceptar mira drive_puede_negocio ANTES de cotizar; si no puede, rechaza y el pedido vuelve al
+    //     panel (alPanelSiRechazo); si ya se le pudo mandar el «aceptar» (API_CUENTA), decide la lectura de DoorDash (lo vivo sigue su curso).
+    const DDP = "apps/web/lib/drive-despacho.ts", cy = existsSync(DDP) ? cuerpoFn(sinComent(DDP), "cotizarYAceptar") : "";
+    const q0 = cy.search(/select drive_puede_negocio\(o\.business_id\) as p, d\.external_delivery_id as ext,/), q1 = cy.search(/if \(sigue && !sigue\.p\) \{/),
+      q2 = cy.search(/return alPanelSiRechazo\(entrega, opId, "negocio_no_puede", "negocio"\);/), q3 = cy.search(/await cotizarDrive\(/), q4 = cy.search(/const g = await preguntarDrive\(sigue\.ext\);/);
+    if (q0 < 0 || q1 < 0 || q2 < 0 || q3 < 0 || q4 < 0 || !(q0 < q1 && q1 < q4 && q4 < q2 && q2 < q3) || !/event_name = 'API_CUENTA'\) as envio/.test(cy))
+      falla(G, DDP, 0, "cotizarYAceptar: con el negocio pausado (drive_puede_negocio) no cotiza ni acepta: rechaza y el pedido vuelve al panel; si ya se pudo aceptar, lo decide la lectura de DoorDash");
+    if (!/create index if not exists drive_business_pauses_ciudad_pausa on drive_business_pauses \(city_id, id desc\) where paused;/.test(todo)) falla(G, MIG, 0, "falta el índice parcial de los pausados de una ciudad (pausadosDe)");
     // (5) el panel del negocio lo muestra
     if (!/drive_pausado\(b\.id\) as ddp/.test(cuerpoFn(sinComent(PE), "ajustesPedidos")) || !/drivePausa: !!x\?\.ddp/.test(sinComent(PE))) falla(G, PE, 0, "ajustesPedidos lee la pausa del equipo (drive_pausado) para el panel");
     const en = sinComent(EN);
@@ -18695,7 +18706,7 @@ const guardianes = {
       [AH, "hoyRetirar", N, String.raw`c, s\.id, p\.biz`, /update business_posts/], [ATX, "devolverTx", N, String.raw`db\(\), s\.id, o\.negocio`, /devolverOperacion\(/],
       [A + "acciones-puerta-adm.ts", "puertaIncEstado", N, String.raw`db\(\), s\.id, await negocioDeIncidencia\(String\(id\)\)`, /estadoIncidencia\(/],
       [A + "acciones-puerta-adm.ts", "puertaIncNota", N, String.raw`db\(\), s\.id, await negocioDeIncidencia\(String\(id\)\)`, /notaIncidencia\(/],
-      [LDA, "puedeNegocio", N, String.raw`db\(\), s\.id, negocio`, /return \{ ok: true, ciudad/], [LDA, "pedidoDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/], [LDA, "entregaDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/],
+      [LDA, "puedeNegocio", N, String.raw`db\(\), s\.id, b\.id`, /return \{ ok: true, ciudad/], [LDA, "pedidoDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/], [LDA, "entregaDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/],
       // Revisión de Fable (M1, M3, M4, M12b): El Compa por sus rutas, «resuelta a mano», la apelación de su negocio, la portada de una categoría.
       [CI, "pausarEn", N, String.raw`c, s\.id, neg`, /insert into compa_pauses/], [CI, "levantarPausa", N, String.raw`c, s\.id, p\.negocio`, /update compa_pauses/],
       [CI, "apagarEnHilo", N, String.raw`c, s\.id, t\.bid`, /update chat_threads/], [CN, "agregarNumero", N, String.raw`c, s\.id, b\?\.id`, /insert into compa_channel_numbers/],

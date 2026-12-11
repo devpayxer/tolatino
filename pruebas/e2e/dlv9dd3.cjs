@@ -511,6 +511,33 @@ async function main() {
     await DD.sincronizarDrive(d19.id, 'api');
     ok(D3.listo && fD3.status === 'quote' && (await fila(d19.id)).status === 'quote_rejected',
       `D · la lectura con un 404 sin unknown_delivery_id no rechaza (${fD3.status}); con unknown_delivery_id (nunca cotizada), sí`);
+    // D') 9dd-8 · La PAUSA del equipo (0430) corta lo que está en vuelo y no se aceptó: el barrido (paso 1) no la cotiza ni la acepta; se rechaza
+    //     (negocio_no_puede) y el pedido vuelve al panel. Si ya se le pudo mandar el «aceptar» (cuenta anotada) y DoorDash la tiene, sigue su curso.
+    const pausar = (b) => q(`insert into drive_business_pauses (business_id, paused, reason, created_by) values ($1, true, 'Prueba de la pausa', $2::uuid)`, [b, adm]);
+    const H1 = await negocio('v8a'); await regla(H1.id, adm);
+    const PH1 = await pedido(H1, u);
+    const dH1 = await q1(`insert into drive_deliveries (operation_id, status, dispatch_reason) values ($1::bigint, 'requesting', 'a_mano') returning id::text, external_delivery_id as ext`, [PH1.op]);
+    await pausar(H1.id); await atrasar(dH1.id, 2);
+    await DD.barridoDrive();
+    const fH1 = await q1(`select status, cancel_reason, accepted_at is not null as aceptada from drive_deliveries where id = $1::bigint`, [dH1.id]);
+    ok(fH1.status === 'quote_rejected' && fH1.cancel_reason === 'negocio_no_puede' && !fH1.aceptada && nadie(PH1.num) && !SIM.entregasDd.has(dH1.ext) && !(await DD.driveVivo(db, PH1.op)),
+      `D' · pausado con una entrega pidiendo: el barrido no la cotiza ni la acepta; rechazada y el pedido al panel (${JSON.stringify(fH1)})`);
+    const H2 = await cotizada('v8b', { aceptada: true });
+    await q(`insert into drive_events (city_id, delivery_id, external_delivery_id, event_name, idem_key, source, body) values ($1, $2::bigint, $3, 'API_CUENTA', $4, 'api', $5::jsonb)`,
+      [CIU, H2.d.id, H2.d.ext, crypto.randomBytes(32).toString('hex'), JSON.stringify({ cuenta: await DP.cuentaDrive() })]);
+    await pausar(H2.B.id); await atrasar(H2.d.id, 2);
+    await DD.barridoDrive();
+    const fH2 = await fila(H2.d.id);
+    ok(H2.listo && fH2.status === 'created' && !fH2.soporte && !nadie(H2.P.num) && SIM.entregasDd.get(H2.d.ext)?.estado === 'created' && await DD.driveVivo(db, H2.P.op),
+      `D' · pausado pero DoorDash ya la aceptó (respuesta perdida): sigue su curso, se anota por la lectura y el pedido NO va al panel (${JSON.stringify(fH2)})`);
+    const H3 = await cotizada('v8c');
+    await q(`insert into drive_events (city_id, delivery_id, external_delivery_id, event_name, idem_key, source, body) values ($1, $2::bigint, $3, 'API_CUENTA', $4, 'api', $5::jsonb)`,
+      [CIU, H3.d.id, H3.d.ext, crypto.randomBytes(32).toString('hex'), JSON.stringify({ cuenta: await DP.cuentaDrive() })]);
+    await pausar(H3.B.id); await atrasar(H3.d.id, 2);
+    await DD.barridoDrive();
+    const fH3 = await fila(H3.d.id);
+    ok(H3.listo && fH3.status === 'quote_rejected' && nadie(H3.P.num) && SIM.entregasDd.get(H3.d.ext)?.estado === 'quote',
+      `D' · pausado, con el «aceptar» posible pero DoorDash dice «quote» (nunca la aceptó): rechazada y al panel, sin aceptarla (${fH3.status})`);
     // E) Una huérfana que DoorDash ya canceló: el 409 «ya cancelada» no es un fallo (la lectura dice «cancelled») → huerfana_cancelada. Y su aviso va
     //    con SU marca (drive_huerfana:<id>), no con la de las 24 h.
     const E1 = await cotizada('v5j', { aceptada: true });
