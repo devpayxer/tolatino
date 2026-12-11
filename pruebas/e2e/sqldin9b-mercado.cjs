@@ -151,6 +151,27 @@ const avisosDe = (tpl, num, desde = 0) => avisados.slice(desde).filter((a) => a[
       ok(Number((await q1(`select coalesce(sum(amount_cents), 0)::int as n from payments where operation_id = $1::bigint and status = 'captured'`, [M.op])).n) === 4500, 'en total, lo real: $45 (ni de más ni de menos)');
     }
 
+    // ── 3b · BO (M4) · Con dos retenciones (full y extra), la parte del cliente (cargo de servicio) se reparte entre las dos como el fee ──
+    console.log('3b · Liquidar con cargo de servicio y OK por más: cada retención anota su parte del cargo');
+    {
+      const V = await q1(`select v.regla_id::text as regla, (margen_cargos(v.servicio_bp, v.servicio_min, v.servicio_max, v.pequeno_bajo, v.pequeno_cargo, 2119, true)).* from margen_vigente('hzl') v`);
+      const svc = Number(V.servicio), peq = Number(V.pequeno), num = `M-9${String(++NUM).padStart(8, '0')}`, piF = `pi_fake_s9bm_${RUN}_${num}_f`, piX = `pi_fake_s9bm_${RUN}_${num}_x`;
+      const op = (await q1(`with o as (insert into operations (number, kind, city_id, business_id, user_id, status, mode, scheduled_at, details, subtotal_cents, total_cents, pay_mode, client_key, is_test, pay_status,
+                                       service_fee_cents, small_order_fee_cents, margin_rule_id)
+          values ($1, 'market_order', 'hzl', $2, $3, 'done', 'pickup', now(), jsonb_build_object('est_cents', 2119 + $6::int + $7::int), 2119, 2119 + $6::int + $7::int, 'app', gen_random_uuid(), true, 'held', $6, $7, $8::bigint) returning id),
+        l as (insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) select o.id, '{"es":"Artículo sql9b","en":"Item sql9b"}'::jsonb, 1, 2119, 2119, 0, '[]'::jsonb from o),
+        p as (insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, service_cents, status, card_brand, card_last4, held_at)
+              select o.id, $3::uuid, $2, 'hzl', 'full', 'card', $4, 1500, 1500, 0, $6::int + $7::int, 'held', 'visa', '4242', now() from o
+              union all select o.id, $3::uuid, $2, 'hzl', 'extra', 'card', $5, 1500, 1500, 0, 0, 'held', 'visa', '4242', now() from o)
+        select id::text from o`, [num, BM, UM, piF, piX, svc, peq, V.regla])).id;
+      const t = await MER.liquidarMercado(op);
+      const R = (await db.query(`select kind, amount_cents::int as amt, fee_cents::int as fee, service_cents::int as svc from payments where operation_id = $1::bigint order by kind = 'full' desc`, [op])).rows;
+      const [f, x] = R, cargos = svc + peq;
+      ok(t.cobrado === 2119 + cargos && f.amt + x.amt === 2119 + cargos, `se cobra lo real con el cargo: $${((2119 + cargos) / 100).toFixed(2)} (${f.amt} + ${x.amt})`);
+      ok(f.svc + x.svc === cargos && x.svc > 0 && f.svc <= f.fee && x.svc <= x.fee, `M4 · el cargo del cliente (${cargos}¢) queda repartido: full ${f.svc}¢ de ${f.fee}¢ y extra ${x.svc}¢ de ${x.fee}¢ (nada se cuenta como comisión)`);
+      ok(Math.abs(f.svc * x.fee - x.svc * f.fee) <= Math.max(f.fee, x.fee), 'M4 · en la misma proporción que el fee de cada retención');
+    }
+
     // ── 4 · Stripe capturó otro monto ──
     console.log('4 · Liquidar: Stripe capturó otro monto que el pedido (alertarOtroMontoPago)');
     {

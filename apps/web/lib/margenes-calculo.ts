@@ -14,6 +14,13 @@ export function cargosDe(r: Pick<ReglaCargos, "bp" | "min" | "max" | "bajo" | "p
   return { servicio, pequeno: b < r.bajo ? r.pequeno : 0 };
 }
 
+/* B1 · ¿La regla que la pantalla dice haber mostrado es la que rige? Con tarjeta es OBLIGATORIA: tiene que venir y ser exactamente la vigente (su id o
+   null = la de fábrica). Ausente (undefined: pantalla vieja en caché u otro cliente), de otro tipo, o distinta → no se cobra. Nunca «si viene, compara». */
+export function reglaVistaVale(vista: unknown, rige: string | null): boolean {
+  if (vista !== null && typeof vista !== "string") return false;
+  return vista === rige;
+}
+
 /* Lo que se escribe como porcentaje o dinero (dos decimales como mucho) en centésimas enteras: «8» → 800, «8.5» → 850, «0» → 0, «$4.99» → 499.
    Estricto: nunca quita un signo, una coma suelta ni letras: «-5», «5.001», «1e3», «5 %», «» → null. El tope lo pone quien llama. */
 export function centesimasDeTexto(t: unknown, o: { dinero?: boolean } = {}): number | null {

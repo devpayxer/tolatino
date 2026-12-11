@@ -5224,7 +5224,7 @@ const guardianes = {
       if (!re.test(q)) falla(G, L, 0, `cuponDe revisa ${que}`);
     const c = cuerpoFn(sinComent(P), "crearPedido");
     if (!/const r = await cuponDe\(c, b\.id, p\.cupon, userId, sub\);/.test(c) || !/cup = r; desc = r\.off;/.test(c)) falla(G, P, 0, "crearPedido toma el descuento de cuponDe (con su transacción y el candado del negocio)");
-    if (!/const total = sub - desc \+ tax \+ envio \+ propina(?: \+ K\.servicio \+ K\.pequeno)?;/.test(c)) falla(G, P, 0, "el total resta el descuento del cupón");
+    if (!/const total = sub - desc \+ tax \+ envio \+ propina \+ K\.servicio \+ K\.pequeno;/.test(c)) falla(G, P, 0, "el total resta el descuento del cupón");
     if (!/subtotal: sub - desc,/.test(c)) falla(G, P, 0, "la comisión se calcula sobre lo que paga el cliente (subtotal menos el cupón)");
     if (!/if \(cup\) await c\.query\(`insert into follower_coupon_uses/.test(c)) falla(G, P, 0, "el uso del cupón queda en follower_coupon_uses en la misma transacción");
     { const t = existsSync(C) ? sinComent(C) : "", i = t.indexOf("await enviarPedido({"), blk = i < 0 ? "" : t.slice(i, t.indexOf("});", i));
@@ -31155,10 +31155,16 @@ const guardianes = {
     if (!/if r\.effective_from <= now\(\) then raise exception/.test(sp(ultimaFn("margin_rule_voids_antes")))) falla(G, MIG, 0, "margin_rule_voids_antes: solo se anula lo que todavía no rige");
     const oc = sp(ultimaFn("operations_cargos_antes"));
     for (const [re, m] of [[/if new\.kind not in \('order', 'market_order'\) then if new\.service_fee_cents <> 0 or new\.small_order_fee_cents <> 0 or new\.margin_rule_id is not null then raise exception/, "solo en pedidos de comida o del mercado"],
-      [/if coalesce\(new\.pay_mode, ''\) <> 'app' then if new\.service_fee_cents <> 0 or new\.small_order_fee_cents <> 0 then raise exception/, "sin tarjeta, 0 siempre"],
+      [/nombra := new\.service_fee_cents is not null or new\.small_order_fee_cents is not null; if not nombra then if new\.margin_rule_id is not null then raise exception '[^']*' using errcode = '23514', hint = 'cargo_servicio'; end if; new\.service_fee_cents := 0; new\.small_order_fee_cents := 0; return new; end if; if new\.service_fee_cents is null or new\.small_order_fee_cents is null then raise exception/, "B1 · solo un INSERT que no nombra los cargos (código que no cobra) queda en 0/0/null; el que los nombra va completo"],
+      [/if coalesce\(new\.pay_mode, ''\) <> 'app' then if new\.service_fee_cents <> 0 or new\.small_order_fee_cents <> 0 or new\.margin_rule_id is not null then raise exception/, "sin tarjeta, 0 siempre y sin regla"],
+      [/if new\.total_cents is distinct from coalesce\(new\.subtotal_cents, 0\) - coalesce\(new\.discount_cents, 0\) \+ coalesce\(new\.tax_cents, 0\) \+ coalesce\(new\.delivery_cents, 0\) \+ coalesce\(new\.tip_cents, 0\) \+ new\.service_fee_cents \+ new\.small_order_fee_cents then raise exception/, "B1 · el total del pedido lleva exactamente los cargos congelados"],
       [/select \* into v from margen_vigente\(new\.city_id\); if new\.margin_rule_id is distinct from v\.regla_id then raise exception/, "la regla es la que rige en la ciudad del pedido"],
       [/margen_cargos\(v\.servicio_bp, v\.servicio_min, v\.servicio_max, v\.pequeno_bajo, v\.pequeno_cargo, coalesce\(new\.subtotal_cents, 0\) - coalesce\(new\.discount_cents, 0\), true\); if new\.service_fee_cents <> k\.servicio or new\.small_order_fee_cents <> k\.pequeno then raise exception/, "los montos son los de LA cuenta con esa regla"]])
       if (!re.test(oc)) falla(G, MIG, 0, `operations_cargos_antes: ${m}`);
+    // B1 · Sin valor por omisión: un INSERT del código que cobra no puede «olvidar» los cargos y entrar como si no hubiera regla.
+    for (const col of ["service_fee_cents", "small_order_fee_cents"]) {
+      if (!new RegExp(`alter table operations alter column ${col} drop default;`).test(todo) || new RegExp(`alter column ${col} set default`).test(todo)) falla(G, MIG, 0, `operations.${col} sin valor por omisión (omitirlo = código que no cobra; el que cobra lo nombra y la base lo exige)`);
+    }
     if (!/create trigger operations_cargos_antes before insert on operations for each row execute function operations_cargos_antes\(\);/.test(todo)) falla(G, MIG, 0, "operations: la base comprueba los cargos al insertar (operations_cargos_antes)");
     if (!/create trigger operations_cargos_fijos before update of service_fee_cents, small_order_fee_cents, margin_rule_id on operations for each row execute function operations_cargos_fijos\(\);/.test(todo)) falla(G, MIG, 0, "operations: los cargos se congelan al pedir (operations_cargos_fijos)");
     if (/drop trigger (?:if exists )?operations_cargos_(?:antes|fijos) on operations;(?![\s\S]*create trigger operations_cargos_(?:antes|fijos) )/.test(todo)) falla(G, MIG, 0, "alguien le quita a operations la comprobación de los cargos");
@@ -31166,10 +31172,14 @@ const guardianes = {
     const k = sinComent(K);
     if (!/if \(!tarjeta \|\| !\(base > 0\)\) return \{ servicio: 0, pequeno: 0 \};/.test(k) || !/const servicio = Math\.min\(r\.max, Math\.max\(r\.min, Math\.floor\(\(b \* r\.bp \+ 5000\) \/ 10000\)\)\);/.test(k) || !/return \{ servicio, pequeno: b < r\.bajo \? r\.pequeno : 0 \};/.test(k))
       falla(G, K, 0, "cargosDe es la cuenta de la base (margen_cargos): solo con tarjeta, redondeo entero a la mitad hacia arriba, mínimo, máximo y pequeño bajo el umbral");
+    const rv = cuerpoFn(k, "reglaVistaVale");
+    if (!/if \(vista !== null && typeof vista !== "string"\) return false;\s*return vista === rige;/.test(rv)) falla(G, K, 0, "B1 · reglaVistaVale: la regla vista tiene que venir (string o null) y ser exactamente la que rige");
     for (const [f, base, tot] of [[P, "sub - desc", /const total = sub - desc \+ tax \+ envio \+ propina \+ K\.servicio \+ K\.pequeno;/], [M, "subt", /const est = subt \+ tax \+ envio \+ K\.servicio \+ K\.pequeno,/]]) {
       const t = sinComent(f);
       if (!/const RC = await reglaCargos\(c, b\.city\);/.test(t) || !t.includes(`const K = cargosDe(RC, ${base}, conTarjeta);`) || !tot.test(t)) falla(G, f, 0, `el servidor calcula los cargos con la regla de la ciudad del negocio (reglaCargos + cargosDe sobre ${base}) y los suma al total`);
-      if (!/if \(conTarjeta && p\.regla !== undefined && \(p\.regla \?\? null\) !== RC\.regla\)/.test(t)) falla(G, f, 0, "si la regla que vio el cliente ya no rige, no se envía (nunca se cobra un total que no vio)");
+      if (!/if \(conTarjeta && !reglaVistaVale\(p\.regla, RC\.regla\)\)/.test(t)) falla(G, f, 0, "con tarjeta, si la regla que vio el cliente falta o ya no rige, no se envía (nunca se cobra un total que no vio)");
+      if (/p\.regla !== undefined|\bregla\?: string \| null/.test(t)) falla(G, f, 0, "B1 · la regla vista no es opcional: nunca «si viene, compara» (una pantalla vieja que no la manda no se cobra)");
+      if (!/return (?:\{ \.\.\.)?no\("El cargo de servicio cambió\. Revisa el total antes de enviar\.", "The service fee changed\. Check the total before you place the order\."(?:, \{ cargos: true \}\)|\), cargos: true \})/.test(t)) falla(G, f, 0, "la regla que no vale vuelve con cargos: true (la pantalla trae la nueva)");
       if (!/retenerPedido\(\{[^}]*regla: RC\.regla, cargos: K\.servicio \+ K\.pequeno \}/.test(t)) falla(G, f, 0, "los cargos van en el application_fee (retenerPedido con regla y cargos)");
       if (!/ret\?\.ok \? K\.servicio : 0, ret\?\.ok \? K\.pequeno : 0, ret\?\.ok \? RC\.regla : null/.test(t)) falla(G, f, 0, "el pedido congela los cargos y la regla (solo si se retuvo con tarjeta)");
       if (!/registrarRetencion\(c, \{[^}]*servicio: ret\.servicio,/.test(t)) falla(G, f, 0, "el cobro guarda qué parte es del cliente para To'Latino (servicio: ret.servicio)");
@@ -31177,7 +31187,12 @@ const guardianes = {
     }
     const ret = cuerpoFn(sinComent(C), "retenerPedido");
     if (!/const fee = Math\.min\(com \+ cargos, x\.total\), servicio = Math\.min\(cargos, fee\);/.test(ret) || !/comisionDeRegla\(c, tipo, x\.subtotal, x\.regla \?\? null\)/.test(ret)) falla(G, C, 0, "retenerPedido: application_fee = comisión (de la regla congelada) + cargos del cliente, nunca más que el total");
-    if (!/least\(\$3::int, \$2::int\), service_cents = least\(service_cents, \$3::int, \$2::int\)/.test(sinComent(M)) || !/feeTot = Math\.min\(await comisionDeRegla\(db\(\), "merc", Math\.min\(t\.sub, resto\), t\.regla\) \+ cargos, resto\);/.test(sinComent(M)))
+    // M4 · La parte del cliente se reparte entre las retenciones (full y extra) como el fee; M3 · lo de más se retiene con la regla congelada.
+    const lq = cuerpoFn(sinComent(M), "liquidarMercado"), rm = cuerpoFn(sinComent(M), "retenerMas");
+    if (!/const svcTot = Math\.min\(cargos, feeTot\);/.test(lq) || !/const svc = Math\.min\(svcResto, fee, ultimo \? svcResto : Math\.round\(\(svcTot \* fee\) \/ Math\.max\(1, feeTot\)\)\);/.test(lq) || !/svcResto = Math\.max\(0, svcResto - \(an \? an\.svc : svc\)\);/.test(lq))
+      falla(G, M, 0, "M4 · al cobrar el mercado, el cargo del cliente se reparte entre full y extra en proporción al fee (la fila extra anota su parte)");
+    if (!/const fee = Math\.min\(await comisionDeRegla\(c, "merc", mas, p\.regla\), mas\);/.test(rm) || /\bcomision\(c, "merc"/.test(rm)) falla(G, M, 0, "M3 · lo de más del mercado se retiene con la comisión de la regla congelada (comisionDeRegla), no con fee_rules");
+    if (!/least\(\$3::int, \$2::int\), service_cents = least\(\$4::int, \$3::int, \$2::int\)/.test(sinComent(M)) || !/feeTot = Math\.min\(await comisionDeRegla\(db\(\), "merc", Math\.min\(t\.sub, resto\), t\.regla\) \+ cargos, resto\);/.test(sinComent(M)))
       falla(G, M, 0, "el mercado cobra al final la comisión de la regla congelada + los cargos congelados (y el servicio nunca pasa del application_fee)");
     for (const f of ["apps/web/app/(app)/n/[id]/pagar/Pagar.tsx", "apps/web/app/(app)/n/[id]/mercado/PedidoMercado.tsx"]) {
       if (!existsSync(f)) { falla(G, f, 0, "no existe"); continue; }
@@ -31192,6 +31207,13 @@ const guardianes = {
       if (f !== L && /\b(?:insert into|update|delete from) (?:margin_rules|margin_rule_voids)\b/.test(t)) falla(G, f, 0, "solo lib/margenes.ts escribe los márgenes (nuevoMargen / anularMargen)");
       if (f !== K && /\bmargen_cargos\(/.test(t)) falla(G, f, 0, "nadie en la app llama a margen_cargos: la cuenta es cargosDe (y la base la comprueba)");
       if (/\bupdate operations set[^`]*\b(?:service_fee_cents|small_order_fee_cents|margin_rule_id)\s*=/.test(t)) falla(G, f, 0, "los cargos del pedido no se cambian después de pedir");
+      // B1 · Todo INSERT de un pedido de comida o del mercado nombra los cargos y la regla (la base los exige completos y exactos). Única excepción: la
+      // conversación de ayuda (lib/ayuda.ts), que inserta con pay_mode 'none' y nunca cobra.
+      for (const mm of t.matchAll(/insert into operations \(([^)]*)\)\s*values \(([^`]*?)\)\s*(?:returning|`)/g)) {
+        if (!/'(?:order|market_order)'/.test(mm[2])) continue;
+        if (f === "apps/web/lib/ayuda.ts" && /'none'/.test(mm[2]) && !/\bservice_fee_cents\b/.test(mm[1])) continue;
+        if (!/\bservice_fee_cents, small_order_fee_cents, margin_rule_id\b/.test(mm[1])) falla(G, f, 0, "B1 · un pedido de comida o del mercado se inserta nombrando service_fee_cents, small_order_fee_cents y margin_rule_id");
+      }
       if (f !== C && f !== M && (/insert into payments \([^)]*\bservice_cents\b/.test(t) || /update payments set[^`]*\bservice_cents\s*=/.test(t))) falla(G, f, 0, "payments.service_cents lo escriben solo retener (cobros.ts) y la captura del mercado");
     }
     if (/\b(?:update|delete from) (?:margin_rules|margin_rule_voids)\b/.test(lib)) falla(G, L, 0, "los márgenes no se cambian ni se borran: una regla nueva o anular la programada");

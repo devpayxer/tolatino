@@ -100,15 +100,26 @@ async function parteA() {
     ok(!r.ok && /no cambia nada/.test(r.msg.es), '«Eso es lo que ya vale: no cambia nada»');
     // Un pedido con la regla de hoy, antes del cambio.
     const uid = (await C.query(`select id from users where phone = '+15705550122'`)).rows[0].id;
-    const pedido = async (svc, peq, regla, pay = 'app', kind = 'order', sub = 2119) => (await suelta(
-      `insert into operations (number, kind, city_id, business_id, user_id, pay_mode, client_key, subtotal_cents, service_fee_cents, small_order_fee_cents, margin_rule_id)
-       values ('SF' || floor(random() * 1e9)::text, $1, $2, $3, $4::uuid, $5, gen_random_uuid(), $6, $7, $8, $9::bigint) returning id::text`, [kind, CIU, BIZ, uid, pay, sub, svc, peq, regla])).rows[0].id;
+    const pedido = async (svc, peq, regla, pay = 'app', kind = 'order', sub = 2119, total = sub + (svc ?? 0) + (peq ?? 0)) => (await suelta(
+      `insert into operations (number, kind, city_id, business_id, user_id, pay_mode, client_key, subtotal_cents, service_fee_cents, small_order_fee_cents, margin_rule_id, total_cents)
+       values ('SF' || floor(random() * 1e9)::text, $1, $2, $3, $4::uuid, $5, gen_random_uuid(), $6, $7, $8, $9::bigint, $10) returning id::text`, [kind, CIU, BIZ, uid, pay, sub, svc, peq, regla, total])).rows[0].id;
     const cae = async (f) => { try { await f(); return ''; } catch (e) { return e.hint || e.message; } };
     const P1 = await pedido(170, 0, R0);
     ok(!!P1, 'la base acepta un pedido con tarjeta con la regla de hoy y su cuenta ($1.70)');
     ok(/cargo_servicio/.test(await cae(() => pedido(170, 0, R0, 'local'))), 'la base rechaza un cargo de servicio en un pedido en el local');
     ok(/cargo_servicio/.test(await cae(() => pedido(169, 0, R0))) && /cargo_servicio/.test(await cae(() => pedido(170, 200, R0))), 'la base rechaza cargos que no cuadran con la regla');
     ok(/cargo_servicio/.test(await cae(() => pedido(0, 0, R0, 'app', 'appointment'))), 'la base rechaza una regla de cargos en una cita');
+    // B1 · El código que cobra NOMBRA los cargos: con tarjeta van siempre la regla vigente y sus montos exactos, y el total los lleva.
+    ok(/cargo_servicio_regla/.test(await cae(() => pedido(0, 0, null))), 'B1 · la base rechaza un pedido con tarjeta «sin regla y sin cargos» cuando la regla de la ciudad los cobra');
+    ok(/cargo_servicio/.test(await cae(() => pedido(0, 0, R0))), 'B1 · y con la regla pero sin sus montos');
+    ok(/cargo_servicio/.test(await cae(() => pedido(170, 0, R0, 'app', 'order', 2119, 2119))), 'B1 · y un total que no lleva los cargos congelados');
+    ok(/cargo_servicio/.test(await cae(() => pedido(0, 0, R0, 'local'))), 'B1 · en el local, ni cargos ni regla');
+    ok(/cargo_servicio/.test(await cae(() => pedido(null, 0, R0))), 'B1 · los dos montos o ninguno');
+    const viejo = (await suelta(`insert into operations (number, kind, city_id, business_id, user_id, pay_mode, client_key, subtotal_cents, total_cents)
+       values ('SF' || floor(random() * 1e9)::text, 'order', $1, $2, $3::uuid, 'app', gen_random_uuid(), 2119, 2119) returning service_fee_cents || '|' || small_order_fee_cents || '|' || coalesce(margin_rule_id::text, '-') as x`, [CIU, BIZ, uid])).rows[0].x;
+    ok(viejo === '0|0|-', 'B1 · un INSERT que no nombra los cargos (código que no cobra: la app anterior, la semilla) queda en $0, $0 y sin regla');
+    ok(!K.reglaVistaVale(undefined, null) && !K.reglaVistaVale(undefined, R0) && !K.reglaVistaVale(Number(R0), R0) && !K.reglaVistaVale(R0, null) && !K.reglaVistaVale(null, R0)
+      && K.reglaVistaVale(null, null) && K.reglaVistaVale(R0, R0), 'B1 · la regla vista: ausente, de otro tipo o distinta no vale; solo la exacta (o null = la de fábrica si es la que rige)');
     // El cambio del cargo: rige ya, para los pedidos NUEVOS.
     r = await nuevo({ servicioBp: 1000 }, 'Ajuste por costos de Stripe.');
     ok(r.ok && !r.programada, 'cambiar el cargo de servicio a 10 % rige desde ahora');
@@ -217,6 +228,19 @@ async function parteA() {
     await uno(md, '[data-cargos-info]');
     await shot(md, 'checkout-1280');
     await cd.close();
+    // B1 · Una pantalla vieja (el JS de antes en caché) no manda qué regla vio: el servidor no lo envía, no retiene nada y la pantalla se pone al día.
+    const mios = () => sql(`select count(*) from operations where user_id = (select id from users where phone = '+1${VEC}')`);
+    const intentos = () => sql(`select count(*) from sim_intents`);
+    const sinRegla = async (p) => { let n = 0; await p.route('**/*', async (rt, rq) => {
+      if (rq.method() === 'POST' && rq.headers()['next-action'] && /"regla"/.test(rq.postData() || '')) {
+        const j = JSON.parse(rq.postData()); for (const x of Array.isArray(j) ? j : [j]) if (x && typeof x === 'object') delete x.regla; n++; return rt.continue({ postData: JSON.stringify(j) }); }
+      return rt.continue(); }); return () => n; };
+    const quito = await sinRegla(m), o0 = mios(), i0 = intentos();
+    await enviar(m);
+    await m.getByText(/El cargo de servicio cambió/).first().waitFor({ timeout: 20000 });
+    ok(quito() >= 1 && mios() === o0 && intentos() === i0, 'B1 · pedido de comida sin la regla vista (pantalla vieja): «El cargo de servicio cambió», ni pedido ni retención');
+    await m.unroute('**/*');
+    await (await uno(m, '[data-cargo-servicio]')).waitFor();
     await enviar(m);
     const N1 = await enviado(m);
     const R0 = regla();
@@ -250,6 +274,33 @@ async function parteA() {
     await enviar(m);
     const N4 = await enviado(m);
     ok(op(N4) === `0|0|-|${2119 + tax(2119)}|local` && cobro(N4) === '-', `pedido #${N4} en el local: $0 de cargos y ningún cobro con tarjeta`);
+
+    // ── 2b · Mercado (B1): sin la regla vista no se envía ni se retiene; con ella, los cargos congelados ──
+    console.log('2b · Mercado: pantalla vieja sin la regla → no se cobra');
+    const MK = 'supermercado-la-cosecha', volverMk = abiertoTodoElDia(MK);
+    try {
+      sql(`update items set sold_out = false, stock_left = greatest(stock_left, stock_par), stock_day = null where business_id = '${MK}'`);
+      const arroz = sql(`select id from items where business_id = '${MK}' and name->>'es' = 'Arroz 10 lb' and removed_at is null limit 1`);
+      const alMercado = async () => {
+        await m.goto(B + `/n/${MK}`); await m.evaluate(([bz, l]) => localStorage.setItem('tl-mercado', JSON.stringify({ biz: bz, lines: l })), [MK, [{ item: arroz, q: 1, o: null }]]);
+        await m.goto(B + `/n/${MK}/mercado`); await m.getByText('1 · Tu pedido').first().waitFor();
+        if (!(await m.locator('[role="radiogroup"][aria-label="Hora"] [role="radio"]:not([disabled])').count())) await clic(m.getByRole('button', { name: 'Mañana', exact: true }));
+        await clic(m.locator('[role="radiogroup"][aria-label="Hora"] [role="radio"]:not([disabled])').first());
+      };
+      await alMercado();
+      await uno(m, '[data-cargos-info]'); ok(/Cargo de servicio/.test(await texto(m)), 'el mercado enseña el cargo de servicio y su explicación antes de enviar');
+      const q2 = await sinRegla(m), o1 = mios(), i1 = intentos();
+      await clic(m.getByRole('button', { name: 'Enviar pedido' }));
+      await m.getByText(/El cargo de servicio cambió/).first().waitFor({ timeout: 20000 });
+      ok(q2() >= 1 && mios() === o1 && intentos() === i1, 'B1 · pedido del mercado sin la regla vista: «El cargo de servicio cambió», ni pedido ni retención');
+      await m.unroute('**/*');
+      await alMercado();
+      await clic(m.getByRole('button', { name: 'Enviar pedido' })); await m.waitForURL(/\/mercado\/M-\d+/, { timeout: 20000 });
+      const NM = m.url().match(/M-\d+/)[0], sm = Number(sql(`select subtotal_cents from operations where number = '${NM}'`));
+      const km = { s: Math.min(499, Math.max(99, Math.floor((sm * 800 + 5000) / 10000))), p: sm < 1200 ? 200 : 0 };
+      ok(op(NM).startsWith(`${km.s}|${km.p}|${R0}|`) && cobro(NM).split('|')[3] === String(km.s + km.p), `con la regla vista entra: ${NM} congela $${(km.s / 100).toFixed(2)}${km.p ? ' + $2' : ''} y va en el application_fee`);
+      sql(`update operations set respond_by = now() - interval '1 minute' where number = '${NM}'`);
+    } finally { volverMk(); }
 
     // ── 3 · Super Admin › Planes › Márgenes ──
     console.log('3 · Márgenes: el ejemplo del servidor, «-5», guardar con motivo y solo para los pedidos nuevos');

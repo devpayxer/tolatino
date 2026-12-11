@@ -117,7 +117,7 @@ export async function nuevoMargen(s: Staff, ciudad: string, v: ValoresMargen, mo
   if (m.length < 3 || m.length > 200) return no("Escribe por qué cambian los márgenes (de 3 a 200 letras).", "Write why the margins change (3 to 200 characters).");
   const e = validar(v);
   if (e) return e;
-  if (vista !== null && !ID.test(String(vista))) return no("Vuelve a abrir la pantalla.", "Open the screen again.");
+  if (vista !== null && (typeof vista !== "string" || !ID.test(vista))) return no("Vuelve a abrir la pantalla.", "Open the screen again.");
   try {
     return await tx(async (c) => {
       const ci = (await c.query<{ status: string }>(`select status from cities where id = $1`, [ciudad])).rows[0];

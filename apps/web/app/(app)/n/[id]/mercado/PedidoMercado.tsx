@@ -12,6 +12,7 @@ import { useVerificacion } from "../../../pago/Verificacion";
 import { guardarCarritoMerc, leerCarritoMerc, type CarritoMerc } from "../Mercado";
 import { enviarMercado } from "./acciones";
 import { cargosDe } from "@/lib/margenes-calculo";
+import { refrescar } from "@/lib/nativo/senal";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
@@ -62,6 +63,7 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
     if ("entrar" in r && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${o.negocio.id}/mercado`)}`); return; }
     setOcupado(false);
     if (V.pide(r, () => { void enviar(); })) return;
+    if ("cargos" in r && r.cargos) refrescar(router); // la regla de cargos cambió: la pantalla trae la nueva y la persona ve el total antes de enviar otra vez
     setError(es ? r.msg.es : r.msg.en);
   };
   if (!listo) return <div className="min-h-dvh bg-paper" />;

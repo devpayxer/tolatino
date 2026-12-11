@@ -20,8 +20,9 @@
 -- (6) payments.service_cents: la parte del application_fee (fee_cents) que es el cargo de servicio + pedido pequeño del cliente (va entera a To'Latino;
 --     no es comisión del negocio). Comisión del negocio = fee_cents − service_cents. Al devolver, Stripe devuelve el application_fee en proporción
 --     (refund_application_fee): devolución total = todo el cargo de servicio vuelve al cliente.
--- compatible: tablas nuevas; columnas nuevas con valor por omisión 0 / null. El trigger nuevo deja pasar lo que la app anterior inserta (sin cargos, sin
--- regla) y solo rechaza cargos donde no van (efectivo, otro tipo de operación) o que no cuadran con la regla. Ninguna función existente cambia.
+-- compatible: tablas nuevas; columnas nuevas (las filas que existen quedan en 0 / null). El trigger nuevo deja pasar lo que la app anterior inserta (no
+-- nombra las columnas: 0/0/null) y rechaza cargos donde no van (efectivo, otro tipo de operación); un INSERT que las nombra con tarjeta (el servidor que
+-- cobra) tiene que traer la regla vigente, sus montos exactos y un total que los lleve (B1). Ninguna función existente cambia.
 -- Volver atrás: drop trigger operations_cargos_antes; las columnas y tablas quedan (la app anterior no las lee).
 begin;
 set local lock_timeout = '5s';
@@ -122,6 +123,11 @@ create trigger margin_rule_voids_sin_truncate before truncate on margin_rule_voi
 -- ════════════════════ (5) Lo congelado en el pedido ════════════════════
 alter table operations add column if not exists service_fee_cents integer not null default 0;
 alter table operations add column if not exists small_order_fee_cents integer not null default 0;
+-- B1 · Sin valor por omisión (las filas que ya existen quedan en 0): un INSERT que NO nombra estas columnas es de código que no cobra cargos (la app
+-- anterior durante el despliegue, la semilla, pruebas directas) y operations_cargos_antes lo deja en 0/0/null; uno que las nombra es el del servidor que
+-- cobra (pedir.ts, mercado.ts) y la base lo exige completo y exacto. Así nunca entra con tarjeta un pedido «sin regla» del código que cobra.
+alter table operations alter column service_fee_cents drop default;
+alter table operations alter column small_order_fee_cents drop default;
 alter table operations add column if not exists margin_rule_id bigint;
 alter table operations drop constraint if exists operations_margin_rule_fk;
 alter table operations add constraint operations_margin_rule_fk foreign key (margin_rule_id) references margin_rules (id) not valid;
@@ -131,8 +137,20 @@ alter table operations add constraint operations_cargos_no_negativos check (serv
 alter table operations validate constraint operations_cargos_no_negativos;
 
 create or replace function operations_cargos_antes() returns trigger language plpgsql as $$
-declare v record; k record;
+declare v record; k record; nombra boolean;
 begin
+  -- B1 · NULL = el INSERT no nombró las columnas (no tienen valor por omisión): código que no cobra cargos. Se deja en 0/0/null y sin regla.
+  nombra := new.service_fee_cents is not null or new.small_order_fee_cents is not null;
+  if not nombra then
+    if new.margin_rule_id is not null then
+      raise exception 'cargo de servicio: una regla sin sus montos' using errcode = '23514', hint = 'cargo_servicio';
+    end if;
+    new.service_fee_cents := 0; new.small_order_fee_cents := 0;
+    return new;
+  end if;
+  if new.service_fee_cents is null or new.small_order_fee_cents is null then
+    raise exception 'cargo de servicio: van los dos montos (servicio y pedido pequeño)' using errcode = '23514', hint = 'cargo_servicio';
+  end if;
   if new.kind not in ('order', 'market_order') then
     if new.service_fee_cents <> 0 or new.small_order_fee_cents <> 0 or new.margin_rule_id is not null then
       raise exception 'cargo de servicio: solo en pedidos de comida o del mercado' using errcode = '23514', hint = 'cargo_servicio';
@@ -140,13 +158,13 @@ begin
     return new;
   end if;
   if coalesce(new.pay_mode, '') <> 'app' then
-    if new.service_fee_cents <> 0 or new.small_order_fee_cents <> 0 then
+    if new.service_fee_cents <> 0 or new.small_order_fee_cents <> 0 or new.margin_rule_id is not null then
       raise exception 'cargo de servicio: solo con tarjeta (en efectivo o en el local no se cobra)' using errcode = '23514', hint = 'cargo_servicio';
     end if;
     return new;
   end if;
-  -- La app anterior (sin cargos ni regla) pasa igual; con cargos o con regla, tienen que ser los de la regla vigente de SU ciudad.
-  if new.margin_rule_id is null and new.service_fee_cents = 0 and new.small_order_fee_cents = 0 then return new; end if;
+  -- Con tarjeta y nombradas (el servidor que cobra): SIEMPRE la regla vigente de SU ciudad (null = la de fábrica) y sus montos exactos, aunque sean 0;
+  -- y el total del pedido lleva exactamente esos cargos (nunca se guarda un total con cargos distintos de los congelados).
   select * into v from margen_vigente(new.city_id);
   if new.margin_rule_id is distinct from v.regla_id then
     raise exception 'cargo de servicio: la regla no es la que rige en la ciudad' using errcode = '23514', hint = 'cargo_servicio_regla';
@@ -155,6 +173,10 @@ begin
                                      coalesce(new.subtotal_cents, 0) - coalesce(new.discount_cents, 0), true);
   if new.service_fee_cents <> k.servicio or new.small_order_fee_cents <> k.pequeno then
     raise exception 'cargo de servicio: no cuadra con la regla (servicio %, pequeño %)', k.servicio, k.pequeno using errcode = '23514', hint = 'cargo_servicio';
+  end if;
+  if new.total_cents is distinct from coalesce(new.subtotal_cents, 0) - coalesce(new.discount_cents, 0) + coalesce(new.tax_cents, 0) + coalesce(new.delivery_cents, 0)
+                                       + coalesce(new.tip_cents, 0) + new.service_fee_cents + new.small_order_fee_cents then
+    raise exception 'cargo de servicio: el total no lleva exactamente los cargos congelados' using errcode = '23514', hint = 'cargo_servicio';
   end if;
   return new;
 end $$;

@@ -13,6 +13,7 @@ import { cobrarOperacion, registrarRetencion, retenerPedido, soltarSuelta, tarje
 import { cuponDe, impuestoConDescuento } from "./cupon-seguidores";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { reglaCargos } from "./margenes";
+import { reglaVistaVale } from "./margenes-calculo";
 import { cargosDe, type ReglaCargos } from "./margenes-calculo";
 
 /* El menú que ve el cliente (pestaña Menú de la ficha, Resumen · menú y checkout) y las reglas del pedido de Comida
@@ -280,8 +281,8 @@ export type PedidoIn = {
   modo?: "pickup" | "delivery"; direccion?: string; propina?: { k: string; monto?: number }; entrega?: DropPref & { guardar?: boolean };
   pago?: { tipo: "tarjeta" | "efectivo"; pm?: string };   // tarjeta: la referencia de Stripe (pm_…), nunca el número
   cupon?: string;                                           // 9n-21 · el código que escribió; el servidor decide si vale y cuánto
-  regla?: string | null;                                    // BO · qué regla de cargos vio en pantalla (su id; null = la de fábrica). Ningún monto: si ya no
-                                                            // rige, no se envía y se le pide revisar el total (nunca se cobra un total que no vio)
+  regla: string | null;                                     // BO · qué regla de cargos vio en pantalla (su id; null = la de fábrica). Ningún monto. Con tarjeta es
+                                                            // obligatoria: si falta o ya no rige, no se envía y se le pide revisar el total (nunca se cobra un total que no vio)
 };
 export type PedidoOut = { ok: true; numero: string } | { ok: false; msg: Bi; entrar?: true; perfil?: true; menu?: true; tarjeta?: true; cupon?: true; cargos?: true; verificar?: import("./pagos/pasarela").Verificar };
 
@@ -401,7 +402,8 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     // BO · Cargo de servicio y pedido pequeño: solo con tarjeta, con la regla que rige en la ciudad, sobre lo que paga por la comida (subtotal − cupón).
     // Lo calcula y congela el servidor (la base lo vuelve a comprobar al insertar: operations_cargos_antes). Va entero a To'Latino (en el application_fee).
     const RC = await reglaCargos(c, b.city);
-    if (conTarjeta && p.regla !== undefined && (p.regla ?? null) !== RC.regla) { await c.query("rollback"); return no("El cargo de servicio cambió. Revisa el total antes de enviar.", "The service fee changed. Check the total before you place the order.", { cargos: true }); }
+    // Con tarjeta, la regla que vio es OBLIGATORIA: sin ella (pantalla vieja en caché, otro cliente) no se sabe qué total vio y no se cobra (BO · B1).
+    if (conTarjeta && !reglaVistaVale(p.regla, RC.regla)) { await c.query("rollback"); return no("El cargo de servicio cambió. Revisa el total antes de enviar.", "The service fee changed. Check the total before you place the order.", { cargos: true }); }
     const K = cargosDe(RC, sub - desc, conTarjeta);
     const total = sub - desc + tax + envio + propina + K.servicio + K.pequeno;
     const num = (await c.query<{ n: string }>(`select nextval('operations_order_seq')::text as n`)).rows[0]!.n;
