@@ -53,12 +53,14 @@ begin
   if r.id is null or r.drive_mode = 'off' then raise exception 'drive: el negocio no lleva DoorDash' using errcode = '23514', hint = 'drive_apagado'; end if;
   if new.rule_id is distinct from r.id then raise exception 'drive: la regla del negocio no es la que rige' using errcode = '23514', hint = 'drive_regla'; end if;
   select * into l from drive_limites(o.city_id);
+  -- Los límites de la ciudad que vio el cliente (el mínimo cambia el cargo): si cambiaron entre la pantalla y el pago, no se congela.
+  if new.limits_rule_id is distinct from l.regla_id then raise exception 'drive: los límites de la ciudad no son los que rigen' using errcode = '23514', hint = 'drive_regla'; end if;
   cargo := drive_cargo_cliente(r.customer_mode, r.customer_fee_cents, r.over_cents, r.reduced_fee_cents, l.cliente_min, o.subtotal_cents, null);
   if o.delivery_cents <> cargo then
     raise exception 'drive: el cargo de entrega del pedido (%) no es el de la regla (%)', o.delivery_cents, cargo using errcode = '23514', hint = 'drive_cargo';
   end if;
   -- Todo lo pone la base.
-  new.business_id := o.business_id; new.city_id := o.city_id; new.limits_rule_id := l.regla_id; new.customer_mode := r.customer_mode;
+  new.business_id := o.business_id; new.city_id := o.city_id; new.customer_mode := r.customer_mode;
   new.base_cents := o.subtotal_cents; new.customer_cents := cargo; new.tip_cents := o.tip_cents;
   new.business_cap_cents := least(r.business_cap_cents, l.tope_max);   -- un límite de la ciudad bajado después también manda
   new.quote_cost_cents := null; new.created_at := now();

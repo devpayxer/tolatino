@@ -85,8 +85,9 @@ export function planCierre(cierre: Cierre, d: DatosCierre): PlanCierre {
   return plan;
 }
 
-/* La regla de Drive que vio el cliente (su id; null = sin Drive): con tarjeta tiene que ser la que rige al enviar, o no se envía (nunca se cobra una
-   entrega que no vio). Lo mismo que margenes-calculo › reglaVistaVale para el cargo de servicio. */
+/* La regla de Drive que vio el cliente (claveDrive: «<regla del negocio>:<límites de la ciudad>»; null = sin Drive): con tarjeta tiene que ser la que
+   rige al enviar, o no se envía (nunca se cobra una entrega que no vio: un mínimo de la ciudad cambiado entre la pantalla y el pago también cambia el
+   cargo). Lo mismo que margenes-calculo › reglaVistaVale para el cargo de servicio. */
 export function reglaDriveVistaVale(vista: unknown, rige: string | null): boolean {
   if (vista === undefined) return rige === null;
   if (vista !== null && typeof vista !== "string") return false;
@@ -107,7 +108,9 @@ export const devolverAlNegocio = (credito: number, costo: number, cliente: numbe
   Math.max(0, Math.min(credito, cubreNegocio(costo, cliente) - devuelto, tomado - devuelto));
 
 /* La regla que rige con los límites de su ciudad (lib/drive-dinero.ts › reglaDriveDe la lee de la base). */
-export type ReglaVigente = ReglaDrive & { pedidoMin: number; pedidoMax: number; millasMax: number; esperaMin: number };
+export type ReglaVigente = ReglaDrive & { limites: string | null; pedidoMin: number; pedidoMax: number; millasMax: number; esperaMin: number };
+/* La clave de lo que vio el cliente: la regla del negocio Y los límites de la ciudad (sin límites propios, «0»: los de fábrica). La base exige los dos. */
+export const claveDrive = (R: { regla: string; limites: string | null }) => `${R.regla}:${R.limites ?? "0"}`;
 /* ¿Este pedido puede ir por DoorDash? Con tarjeta (en efectivo nunca, §4.5), dentro del monto y la distancia de la ciudad. Fuera de eso, el cargo de
    siempre del negocio: el pedido no va por Drive. */
 export function pedidoParaDrive(R: ReglaVigente | null, sub: number, millas: number | null, conTarjeta: boolean): R is ReglaVigente {

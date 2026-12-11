@@ -36,7 +36,11 @@ const casos = [
   [T, 'propina después con DoorDash', M3, "  if new.kind = 'tip' and exists (select 1 from drive_deliveries d where d.operation_id = new.operation_id and d.accepted_at is not null) then", '  if false then', true],
   // El cliente paga distinto de lo que vio.
   [S, 'el cargo de entrega lo pone el cliente', P, '{ RD = R0; envio = cargoDrive(RD, sub); }', '{ RD = R0; envio = Number(p.envio ?? cargoDrive(RD, sub)); }', true],
-  [S, 'no se exige la regla que vio el cliente', P, 'if (!reglaDriveVistaVale(p.reglaEntrega, RD?.regla ?? null)) {', 'if (false) {', true],
+  [S, 'no se exige la regla que vio el cliente', P, 'if (!reglaDriveVistaVale(p.reglaEntrega, RD ? claveDrive(RD) : null)) {', 'if (false) {', true],
+  [S, 'B2: solo se compara la regla del negocio (un mínimo de la ciudad cambiado pasa)', P, 'reglaDriveVistaVale(p.reglaEntrega, RD ? claveDrive(RD) : null)', 'reglaDriveVistaVale(p.reglaEntrega, RD ? RD.regla : null)', true],
+  [S, 'B2: la clave no lleva los límites de la ciudad', K, 'export const claveDrive = (R: { regla: string; limites: string | null }) => `${R.regla}:${R.limites ?? "0"}`;', 'export const claveDrive = (R: { regla: string; limites: string | null }) => `${R.regla}`;', true],
+  [S, 'B2: la base sobrescribe los límites en vez de exigir los que vio el cliente', M2, '  if new.limits_rule_id is distinct from l.regla_id then raise exception', '  new.limits_rule_id := l.regla_id; if false then raise exception', true],
+  [S, 'B2: se congela sin decir qué límites vio el cliente', D, '[opId, R.regla, R.limites]', '[opId, R.regla, null]', true],
   [S, 'la base no comprueba que el pedido cobra LA cuenta', M2, '  if o.delivery_cents <> cargo then', '  if false then', true],
   [S, 'la base congela con otra regla que la que rige', M2, '  if new.rule_id is distinct from r.id then', '  if false then', true],
   // Una regla nueva mueve un pedido viejo.

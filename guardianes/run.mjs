@@ -31368,11 +31368,12 @@ const guardianes = {
     const p = sinComent(P), d = sinComent(D), sp = (x) => x.replace(/\s+/g, " ");
     const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
     if (!/if \(pedidoParaDrive\(R0, sub, dir\.mi, conTarjeta && !!T\?\.cuenta && !!pm\)\) \{ RD = R0; envio = cargoDrive\(RD, sub\); \}/.test(p)) falla(G, P, 0, "el cargo de entrega con Drive lo calcula el servidor con la regla (cargoDrive)");
-    if (!/if \(!reglaDriveVistaVale\(p\.reglaEntrega, RD\?\.regla \?\? null\)\) \{ await c\.query\("rollback"\); return no\(/.test(p)) falla(G, P, 0, "con otra regla que la que vio el cliente, no se envía (nunca se cobra una entrega que no vio)");
-    if (!/if \(RD && ret\?\.ok\) await congelarDrive\(c, opId, RD\.regla\);/.test(p)) falla(G, P, 0, "el reparto de Drive se congela con el pedido");
+    if (!/if \(!reglaDriveVistaVale\(p\.reglaEntrega, RD \? claveDrive\(RD\) : null\)\) \{ await c\.query\("rollback"\); return no\(/.test(p)) falla(G, P, 0, "con otra regla (del negocio o límites de la ciudad) que la que vio el cliente, no se envía (nunca se cobra una entrega que no vio)");
+    if (!/export const claveDrive = \(R: \{ regla: string; limites: string \| null \}\) => `\$\{R\.regla\}:\$\{R\.limites \?\? "0"\}`;/.test(sinComent(K))) falla(G, K, 0, "claveDrive: lo que vio el cliente es la regla del negocio Y los límites de la ciudad");
+    if (!/if \(RD && ret\?\.ok\) await congelarDrive\(c, opId, RD\);/.test(p) || !/rule_id, limits_rule_id, [^`]*\$2::bigint, \$3::bigint, [^`]*`, \[opId, R\.regla, R\.limites\]/.test(cuerpoFn(d, "congelarDrive"))) falla(G, P, 0, "el reparto de Drive se congela con el pedido, con la regla y los límites que vio el cliente");
     if (/p\.(envio|entrega(?:Cargo|Cents)|delivery)\b/.test(p)) falla(G, P, 0, "del cliente no llega ningún monto de la entrega");
     const sa = sp(ultimaFn("operation_drive_splits_antes"));
-    for (const [re, m] of [[/if o\.sent_at <> now\(\) then raise exception/, "solo en la transacción que crea el pedido"], [/if new\.rule_id is distinct from r\.id then raise exception/, "la regla es la que rige"],
+    for (const [re, m] of [[/if o\.sent_at <> now\(\) then raise exception/, "solo en la transacción que crea el pedido"], [/if new\.rule_id is distinct from r\.id then raise exception/, "la regla es la que rige"], [/if new\.limits_rule_id is distinct from l\.regla_id then raise exception/, "los límites de la ciudad son los que rigen (no se sobrescriben)"],
       [/cargo := drive_cargo_cliente\(r\.customer_mode, r\.customer_fee_cents, r\.over_cents, r\.reduced_fee_cents, l\.cliente_min, o\.subtotal_cents, null\); if o\.delivery_cents <> cargo then raise exception/, "el pedido cobra exactamente LA cuenta"],
       [/if not flag_en_ciudad\('reparto\.drive', o\.city_id\) then raise exception/, "solo con reparto.drive encendido en la ciudad"]])
       if (!re.test(sa)) falla(G, MIG, 0, `operation_drive_splits_antes: ${m}`);

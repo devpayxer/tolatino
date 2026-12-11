@@ -60,7 +60,7 @@ const SUB = 2119, TAX = 127, TIP = 300, PM = 'pm_sim_visa_4242';
 async function pedido(B, u, o = {}) {
   const sub = o.sub ?? SUB, tip = o.tip ?? TIP;
   const v = await q1(`select v.regla_id::text as regla, (margen_cargos(v.servicio_bp, v.servicio_min, v.servicio_max, v.pequeno_bajo, v.pequeno_cargo, $1, true)).* from margen_vigente($2) v`, [sub, CIU]);
-  const R = await DR.reglaDriveDe(db, B.id, CIU);
+  const R = o.R ?? await DR.reglaDriveDe(db, B.id, CIU);
   const envio = o.envio ?? K.cargoDrive(R, sub);
   const total = sub + TAX + envio + tip + v.servicio + v.pequeno;
   const num = `D${RUN}${hex().slice(0, 4)}`.toUpperCase();
@@ -69,7 +69,7 @@ async function pedido(B, u, o = {}) {
                                  delivery_cents, tip_cents, discount_cents, service_fee_cents, small_order_fee_cents, margin_rule_id)
                                values ($1, 'order', $2, $3, $4, 'confirmed', 'accepted', 'delivery', $5, $6, $7, 'app', $8, true, $9, $10, 0, $11, $12, $13::bigint) returning id::text`,
       [num, CIU, B.id, u, sub, TAX, total, crypto.randomUUID(), envio, tip, v.servicio, v.pequeno, v.regla])).rows[0].id;
-    if (o.sinDrive !== true) await DR.congelarDrive(c, id, o.regla ?? R.regla);
+    if (o.sinDrive !== true) await DR.congelarDrive(c, id, o.regla ? { regla: o.regla, limites: R.limites } : R);
     return id;
   });
   const ret = await cobros.retenerPedido({ negocio: B.id, cuenta: B.acct, clave: crypto.randomUUID(), total, subtotal: sub, pm: PM, userId: u, numero: num, regla: v.regla, cargos: v.servicio + v.pequeno }, db);
@@ -150,7 +150,7 @@ async function main() {
     const RB = await DR.reglaDriveDe(db, B0.id, CIU);
     ok(RB === null, 'con reparto.drive apagado en la ciudad, el negocio no lleva DoorDash (reglaDriveDe → null)');
     const h0 = await pista(() => enTx(async (c) => { const id = (await c.query(`insert into operations (number, kind, city_id, business_id, user_id, status, mode, subtotal_cents, tax_cents, total_cents, pay_mode, client_key, is_test, delivery_cents, tip_cents, service_fee_cents, small_order_fee_cents)
-      values ($1, 'order', $2, $3, $4, 'pending', 'delivery', 1000, 0, 1300, 'local', $5, true, 300, 0, 0, 0) returning id::text`, [`X${RUN}`, CIU, B0.id, u, crypto.randomUUID()])).rows[0].id; await DR.congelarDrive(c, id, R1); }));
+      values ($1, 'order', $2, $3, $4, 'pending', 'delivery', 1000, 0, 1300, 'local', $5, true, 300, 0, 0, 0) returning id::text`, [`X${RUN}`, CIU, B0.id, u, crypto.randomUUID()])).rows[0].id; await DR.congelarDrive(c, id, { regla: R1, limites: null }); }));
     ok(h0 === 'drive_apagado', `reparto.drive apagado: la base no congela un reparto de DoorDash (flag_en_ciudad; ${h0})`);
     // Se enciende en hzl mientras corre la prueba.
     await q(`update feature_flags set enabled = true, scope = 'city', cities = array(select distinct unnest(coalesce(cities, '{}') || array[$1]::text[])) where key = 'reparto.drive'`, [CIU]);
@@ -179,6 +179,19 @@ async function main() {
     hx = await pista(() => q(`update operation_drive_splits set customer_cents = 0 where operation_id = $1::bigint`, [P2.op]));
     ok(hx !== null, 'el reparto congelado es solo de inserción');
     await regla(B0.id, u); // de vuelta a $3 y $8
+    // B2: lo que vio el cliente es la regla del negocio Y los límites de la ciudad. Un mínimo nuevo de la ciudad entre la pantalla y el pago cambia el cargo:
+    // la vista vieja ya no vale (pedir.ts no envía) y la base no congela con los límites viejos.
+    const Rv = await DR.reglaDriveDe(db, B0.id, CIU), Lv = await DR.limitesDrive(db, CIU);
+    ok(K.claveDrive(Rv) === `${Rv.regla}:${Rv.limites ?? '0'}` && K.reglaDriveVistaVale(K.claveDrive(Rv), K.claveDrive(Rv)), 'la clave que ve el cliente: regla del negocio y límites de la ciudad');
+    const rl = await DR.nuevosLimitesDrive(S1, CIU, { ...Lv, clienteMin: 350 }, 'Prueba dd2: mínimo del cliente', Lv.id);
+    const Rn = await DR.reglaDriveDe(db, B0.id, CIU);
+    ok(rl.ok && Rn.regla === Rv.regla && Rn.limites !== Rv.limites && !K.reglaDriveVistaVale(K.claveDrive(Rv), K.claveDrive(Rn)) && K.cargoDrive(Rn, SUB) === 350,
+      `con la misma regla del negocio y un mínimo nuevo de la ciudad ($3.50), la vista vieja ya no vale (${K.claveDrive(Rv)} ≠ ${K.claveDrive(Rn)})`);
+    hx = await pista(() => pedido(B0, u, { R: Rv, envio: 350 }));
+    ok(hx === 'drive_regla', `la base no congela con los límites viejos aunque el cargo cuadre (${hx})`);
+    const Pn = await pedido(B0, u);
+    ok((await q1(`select limits_rule_id::text as l, customer_cents as c from operation_drive_splits where operation_id = $1::bigint`, [Pn.op])).l === Rn.limites, 'con los límites que rigen, el pedido se congela con ellos');
+    await DR.nuevosLimitesDrive(S1, CIU, { ...Lv }, 'Prueba dd2: mínimo de vuelta', rl.id);
 
     // ── 3. Los casos ──
     console.log('3 · Los casos de §4.7–§4.8 (DoorDash cobra $9.75; el negocio cubre $6.75 de su tope de $8)');

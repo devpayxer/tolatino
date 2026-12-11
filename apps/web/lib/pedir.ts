@@ -16,7 +16,7 @@ import { reglaCargos } from "./margenes";
 import { reglaVistaVale } from "./margenes-calculo";
 import { cargosDe, type ReglaCargos } from "./margenes-calculo";
 import { congelarDrive, reglaDriveDe } from "./drive-dinero";
-import { cargoDrive, pedidoParaDrive, reglaDriveVistaVale } from "./drive-dinero-calculo";
+import { cargoDrive, claveDrive, pedidoParaDrive, reglaDriveVistaVale } from "./drive-dinero-calculo";
 
 /* El menú que ve el cliente (pestaña Menú de la ficha, Resumen · menú y checkout) y las reglas del pedido de Comida
    con pago en el local (Fase 2 · bloque 2b). El servidor decide todo: qué se ve, qué se puede pedir, a qué precio,
@@ -285,7 +285,7 @@ export type PedidoIn = {
   cupon?: string;                                           // 9n-21 · el código que escribió; el servidor decide si vale y cuánto
   regla: string | null;                                     // BO · qué regla de cargos vio en pantalla (su id; null = la de fábrica). Ningún monto. Con tarjeta es
                                                             // obligatoria: si falta o ya no rige, no se envía y se le pide revisar el total (nunca se cobra un total que no vio)
-  reglaEntrega?: string | null;                             // 9dd-2 · qué regla de DoorDash vio (su id; null o sin ella = el envío del negocio). Ningún monto: si no es la que rige, no se envía
+  reglaEntrega?: string | null;                             // 9dd-2 · qué regla de DoorDash vio (claveDrive: regla del negocio y límites de la ciudad; null o sin ella = el envío del negocio). Ningún monto: si no es la que rige, no se envía
 };
 export type PedidoOut = { ok: true; numero: string } | { ok: false; msg: Bi; entrar?: true; perfil?: true; menu?: true; tarjeta?: true; cupon?: true; cargos?: true; verificar?: import("./pagos/pasarela").Verificar };
 
@@ -412,7 +412,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     const RC = await reglaCargos(c, b.city);
     // Con tarjeta, la regla que vio es OBLIGATORIA: sin ella (pantalla vieja en caché, otro cliente) no se sabe qué total vio y no se cobra (BO · B1).
     if (conTarjeta && !reglaVistaVale(p.regla, RC.regla)) { await c.query("rollback"); return no("El cargo de servicio cambió. Revisa el total antes de enviar.", "The service fee changed. Check the total before you place the order.", { cargos: true }); }
-    if (!reglaDriveVistaVale(p.reglaEntrega, RD?.regla ?? null)) { await c.query("rollback"); return no("El cargo de entrega cambió. Revisa el total antes de enviar.", "The delivery fee changed. Check the total before you place the order.", { cargos: true }); }
+    if (!reglaDriveVistaVale(p.reglaEntrega, RD ? claveDrive(RD) : null)) { await c.query("rollback"); return no("El cargo de entrega cambió. Revisa el total antes de enviar.", "The delivery fee changed. Check the total before you place the order.", { cargos: true }); }
     const K = cargosDe(RC, sub - desc, conTarjeta);
     const total = sub - desc + tax + envio + propina + K.servicio + K.pequeno;
     const num = (await c.query<{ n: string }>(`select nextval('operations_order_seq')::text as n`)).rows[0]!.n;
@@ -462,7 +462,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       [cup.post, b.id, b.city, userId, opId, cup.code, desc]);
     if (ret?.ok) await registrarRetencion(c, { opId, userId, negocio: b.id, city: b.city, total, comision: ret.comision, servicio: ret.servicio, r: ret, pm: pm ?? undefined });
     // 9dd-2 · El reparto de DoorDash queda congelado con el pedido (la regla que rigió, lo que pagó el cliente, la propina entera y el tope del negocio).
-    if (RD && ret?.ok) await congelarDrive(c, opId, RD.regla);
+    if (RD && ret?.ok) await congelarDrive(c, opId, RD);
     for (const x of L) {
       await c.query(
         `insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options, instructions)

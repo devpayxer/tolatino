@@ -38,19 +38,20 @@ const SIN_RESPUESTA = new Set(["red", "api_error", "error", "rate_limit", "rate_
 /* La regla de Drive que rige para un negocio AHORA, con «reparto.drive» encendido en su ciudad; null = sin Drive (lo de hoy). El tope que cubre el negocio
    nunca pasa del máximo vigente de la ciudad (un límite bajado después también manda). */
 export async function reglaDriveDe(c: Q, negocio: string, ciudad: string): Promise<ReglaVigente | null> {
-  const r = (await c.query<{ regla: string; modo: "fallback" | "always"; cliente: ModoCliente; cargo: number; desde: number; rebajado: number; tope: number; minimo: number; pmin: number; pmax: number; millas: number; espera: number }>(
-    `select r.id::text as regla, r.drive_mode as modo, r.customer_mode as cliente, r.customer_fee_cents as cargo, r.over_cents as desde, r.reduced_fee_cents as rebajado,
+  const r = (await c.query<{ regla: string; limites: string | null; modo: "fallback" | "always"; cliente: ModoCliente; cargo: number; desde: number; rebajado: number; tope: number; minimo: number; pmin: number; pmax: number; millas: number; espera: number }>(
+    `select r.id::text as regla, l.regla_id::text as limites, r.drive_mode as modo, r.customer_mode as cliente, r.customer_fee_cents as cargo, r.over_cents as desde, r.reduced_fee_cents as rebajado,
             least(r.business_cap_cents, l.tope_max) as tope, l.cliente_min as minimo, l.pedido_min as pmin, l.pedido_max as pmax, l.millas_max as millas, l.espera_min as espera
        from drive_regla_negocio($1) r, drive_limites($2) l
       where flag_en_ciudad('reparto.drive', $2) and r.id is not null and r.drive_mode <> 'off' and r.city_id = $2`, [negocio, ciudad])).rows[0];
   if (!r) return null;
-  return { regla: r.regla, modo: r.modo, cliente: r.cliente, cargo: r.cargo, desde: r.desde, rebajado: r.rebajado, tope: r.tope, minimo: r.minimo, pedidoMin: r.pmin, pedidoMax: r.pmax, millasMax: r.millas, esperaMin: r.espera };
+  return { regla: r.regla, limites: r.limites, modo: r.modo, cliente: r.cliente, cargo: r.cargo, desde: r.desde, rebajado: r.rebajado, tope: r.tope, minimo: r.minimo, pedidoMin: r.pmin, pedidoMax: r.pmax, millasMax: r.millas, esperaMin: r.espera };
 }
-/* Congela el reparto del pedido (en la transacción que lo crea): todo lo pone la base; aquí solo se dice qué regla rigió. */
-export async function congelarDrive(c: Q, opId: string, regla: string): Promise<void> {
+/* Congela el reparto del pedido (en la transacción que lo crea): todo lo pone la base; aquí solo se dice qué regla del negocio y qué límites de la ciudad
+   rigieron (los que vio el cliente: claveDrive). Si cualquiera de los dos ya no es el que rige, la base no lo congela (drive_regla). */
+export async function congelarDrive(c: Q, opId: string, R: { regla: string; limites: string | null }): Promise<void> {
   await c.query(
-    `insert into operation_drive_splits (operation_id, business_id, city_id, rule_id, customer_mode, base_cents, customer_cents, tip_cents, business_cap_cents)
-     select o.id, o.business_id, o.city_id, $2::bigint, 'fixed', 0, 0, 0, 0 from operations o where o.id = $1::bigint`, [opId, regla]);
+    `insert into operation_drive_splits (operation_id, business_id, city_id, rule_id, limits_rule_id, customer_mode, base_cents, customer_cents, tip_cents, business_cap_cents)
+     select o.id, o.business_id, o.city_id, $2::bigint, $3::bigint, 'fixed', 0, 0, 0, 0 from operations o where o.id = $1::bigint`, [opId, R.regla, R.limites]);
 }
 
 /* Lo que elige el negocio (Panel › Entrega › DoorDash; la pantalla es de 9dd-7). Quien llama ya comprobó su acceso al panel («dlv») y escribe su
