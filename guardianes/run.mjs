@@ -16351,7 +16351,7 @@ const guardianes = {
     // (4) Revisión de 9dd-3 · Cancelar en DoorDash una entrega que la base no dejó anotar: el resultado se MIRA. Si no salió, la fila no se cancela ni el
     // pedido va al panel (doble entrega): queda en soporte (deshacerAceptada).
     if (/cancelarDrive\([^()]*\)\.catch\(\(\) => undefined\)/.test(dd)) falla(G, DD, 0, "el resultado de cancelarDrive no se tira: si DoorDash no canceló, la entrega sigue viva allá");
-    const da = cuerpoFn(dd, "deshacerAceptada"), ko = da.search(/if \(!r\.ok\) \{[\s\S]*?support_at = coalesce\(support_at, now\(\)\)[\s\S]*?return "soporte";\n\s+\}/), ca = da.search(/set status = 'cancelled'/), pa = da.search(/await alPanel\(opId\);/);
+    const da = cuerpoFn(dd, "deshacerAceptada"), ko = da.search(/const r = await soltarEnDrive\(ext\);\n\s+if \(r\.es !== "libre"\) \{[\s\S]*?support_at = coalesce\(support_at, now\(\)\)[\s\S]*?return "soporte";\n\s+\}/), ca = da.search(/set status = 'cancelled'/), pa = da.search(/await alPanel\(opId\);/);
     if (ko < 0 || ca < 0 || pa < 0 || !(ko < ca && ca < pa)) falla(G, DD, 0, "deshacerAceptada: si DoorDash no canceló, a soporte y nada más; solo después de cancelar allí, «cancelled» y el panel");
     for (const fn of ["aceptada", "sincronizarDrive"]) if (!/deshacerAceptada\(/.test(cuerpoFn(dd, fn))) falla(G, DD, 0, `${fn}: lo que la base no deja anotar se deshace por deshacerAceptada`);
     // (5) Revisión de 9dd-3 (BLOQUEA) · Una en SOPORTE que sigue pidiendo (requesting/quote: DoorDash la aceptó y no dejó cancelar) está VIVA allá. Cancelarla
@@ -16359,11 +16359,12 @@ const guardianes = {
     // otra vez: doble entrega). rechazar tampoco la suelta. Y el barrido avisa al equipo de la que pasa de SOPORTE_HORAS (avisarSoporteAtascado).
     const ce = cuerpoFn(dd, "cancelarEntregaDrive"), rq = ce.search(/if \(d\.status === "requesting" \|\| d\.status === "quote"\) \{/), rqFin = rq < 0 ? -1 : ce.indexOf("\n  }\n", rq);
     const rama = rq < 0 || rqFin < 0 ? "" : ce.slice(rq, rqFin);
-    const sop = rama.search(/if \(d\.soporte\) \{\n\s+const r = await cancelarDrive\(d\.ext\)[^\n]*\n\s+if \(!r\.ok\) \{(?:(?!\} else if)[\s\S])*?return \{ ok: false, soporte: true, msg: [^}]*\};\n\s+\}\n\s+\}/), can = rama.search(/set status = 'cancelled'[^`]*where id = \$1::bigint and status in \('requesting', 'quote'\) and \(support_at is null or \$3\)[^`]*`, \[d\.id, x\.por, d\.soporte(?:, ACEPTANDO_S)?\]/);
+    const sop = rama.search(/if \(d\.soporte\) \{\n(?:\s+\/\/[^\n]*\n)*\s+const r = await soltarEnDrive\(d\.ext\);\n\s+if \(r\.es !== "libre"\) \{(?:(?!\} else if)[\s\S])*?return \{ ok: false, soporte: true, msg: [^}]*\};\n\s+\}\n\s+\}/), can = rama.search(/set status = 'cancelled'[^`]*where id = \$1::bigint and status in \('requesting', 'quote'\) and \(support_at is null or \$3\)[^`]*`, \[d\.id, x\.por, d\.soporte(?:, ACEPTANDO_S)?\]/);
     if (!/support_at is not null as soporte,?[^`]*?from drive_deliveries where operation_id = \$1::bigint and \$\{VIVO\}/.test(ce) || sop < 0 || can < 0 || !(sop < can))
       falla(G, DD, 0, "cancelarEntregaDrive: una que pide (requesting/quote) en SOPORTE mira support_at: la vuelve a cancelar en DoorDash y solo con su «sí» queda «cancelled»; si no, sigue en soporte");
     if (!/where id = \$1::bigint and status in \('requesting', 'quote'\) and support_at is null`/.test(cuerpoFn(dd, "rechazar"))) falla(G, DD, 0, "rechazar: una en SOPORTE no se suelta (and support_at is null)");
-    if (!/\n\s+await avisarSoporteAtascado\(\)\.catch\(\(\) => undefined\);/.test(cuerpoFn(dd, "barridoDrive")) || !/not exists \(select 1 from notifications n where n\.ref_kind = 'drive_soporte' and n\.ref_id = d\.id::text\)/.test(cuerpoFn(dd, "avisarSoporteAtascado")))
+    if (!/\n\s+await avisarSoporteAtascado\(\)\.catch\(\(\) => undefined\);/.test(cuerpoFn(dd, "barridoDrive")) || !/not exists \(select 1 from notifications n where n\.ref_kind = \(case when d\.support_reason like 'huerfana:%' then 'drive_huerfana' else 'drive_soporte' end\) and n\.ref_id = d\.id::text\)/.test(cuerpoFn(dd, "avisarSoporteAtascado"))
+        || !/ref: \[x\.huerfana \? "drive_huerfana" : "drive_soporte", x\.id\]/.test(cuerpoFn(dd, "avisarSoporteAtascado")))
       falla(G, DD, 0, "barridoDrive: la que pasa de SOPORTE_HORAS en soporte avisa al equipo, una vez (avisarSoporteAtascado, con su .catch: un fallo del aviso no tumba el barrido)");
     // Revisión 4 · El aviso del soporte va SOLO al equipo de dinero (Admin y Finanzas, activos) de la ciudad de la entrega (o con todas las ciudades).
     const asa = cuerpoFn(dd, "avisarSoporteAtascado");
@@ -16381,16 +16382,41 @@ const guardianes = {
     const ac1 = rama.search(/if \(d\.aceptando && !d\.soporte\) return \{ ok: false, soporte: false, msg: ACEPTANDO \};/), ac2 = rama.search(/and \(\$3 or status = 'requesting' or quoted_at is null or quoted_at <= now\(\) - make_interval\(secs => \$4::int\)\)`, \[d\.id, x\.por, d\.soporte, ACEPTANDO_S\]/);
     if (!/coalesce\(status = 'quote' and quoted_at > now\(\) - make_interval\(secs => \$2::int\), false\) as aceptando/.test(ce) || ac1 < 0 || ac2 < 0 || ac1 > ac2)
       falla(G, DD, 0, "cancelarEntregaDrive: con el «aceptar» en vuelo (cotización de menos de ACEPTANDO_S) no se cancela aquí, y el update lo vuelve a exigir");
-    const vq = rama.search(/\} else if \(d\.status === "quote"\) \{\n[\s\S]*?const r = await cancelarDrive\(d\.ext\)[^\n]*\n\s+if \(!r\.ok && r\.estado !== 404\) \{\n\s+if \(r\.estado !== 409\) return [^\n]*\n\s+await db\(\)\.query\(`update drive_deliveries set support_at = coalesce\(support_at, now\(\)\)[^\n]*\n[^\n]*\n\s+return \{ ok: false, soporte: true, msg: [^}]*\};/);
-    if (vq < 0 || vq > can) falla(G, DD, 0, "cancelarEntregaDrive: una cotización vieja se cancela primero en DoorDash (404 = nunca la aceptó); 409 = soporte, nunca «cancelled» aquí");
+    const vq = rama.search(/\} else if \(d\.status === "quote"\) \{\n[\s\S]*?const r = await soltarEnDrive\(d\.ext\);\n\s+if \(r\.es !== "libre"\) \{\n\s+if \(r\.es === "sin_respuesta"\) return [^\n]*\n\s+await db\(\)\.query\(`update drive_deliveries set support_at = coalesce\(support_at, now\(\)\)[^\n]*\n[^\n]*\n\s+return \{ ok: false, soporte: true, msg: [^}]*\};/);
+    if (vq < 0 || vq > can) falla(G, DD, 0, "cancelarEntregaDrive: una cotización vieja se pregunta primero a DoorDash (soltarEnDrive: cancelar y, si no dice «sí», su lectura); viva = soporte, nunca «cancelled» aquí");
     if (!/support_reason = left\(\$2, 60\), synced_at = now\(\) where id = \$1::bigint and \$\{VIVO\}`/.test(da) || !/if \(!s\.rowCount\) \{ await huerfana\(/.test(da) || !/if \(!c\.rowCount\) \{ await huerfana\(/.test(da))
       falla(G, DD, 0, "deshacerAceptada: el soporte solo sobre una VIVA; si aquí ya terminó (ni soporte ni «cancelled» la tocan), es huérfana (huerfana())");
-    const hu = cuerpoFn(dd, "huerfana"), h1 = hu.search(/if \(r\.ok\) \{ await ev\("drive_huerfana_cancelada", true\); return; \}/), h2 = hu.search(/`huerfana:\$\{motivo\}:/), h3 = hu.search(/await ev\("drive_huerfana", false\);/), h4 = hu.search(/await avisarSoporteAtascado\(entrega\)/);
+    const hu = cuerpoFn(dd, "huerfana"), h1 = hu.search(/if \(r\.es === "libre"\) \{ await ev\("drive_huerfana_cancelada", true\); return; \}/), h2 = hu.search(/`huerfana:\$\{motivo\}:/), h3 = hu.search(/await ev\("drive_huerfana", false\);/), h4 = hu.search(/await avisarSoporteAtascado\(entrega\)/);
     if (!/insert into operation_events/.test(hu) || h1 < 0 || h2 < 0 || h3 < 0 || h4 < 0 || !(h1 < h2 && h2 < h3 && h3 < h4))
       falla(G, DD, 0, "huerfana: rastro en el pedido (operation_events); si DoorDash no la canceló, marca «huerfana:» en soporte y aviso al equipo al momento");
     if (!/or d\.support_reason like 'huerfana:%'\)/.test(asa)) falla(G, DD, 0, "avisarSoporteAtascado: la huérfana avisa sin esperar SOPORTE_HORAS");
     if (!/\n\s+n \+= await reintentarHuerfanas\(\)\.catch\(\(\) => 0\);/.test(cuerpoFn(dd, "barridoDrive")) || !/support_reason like 'huerfana:%'/.test(cuerpoFn(dd, "reintentarHuerfanas")))
       falla(G, DD, 0, "barridoDrive: las huérfanas que DoorDash no dejó cancelar se vuelven a cancelar allá (reintentarHuerfanas)");
+    // (7) Revisión 5 de 9dd-3 · CAPA 3: nada se suelta aquí (cancelar, rechazar, al panel) por un «no» de DoorDash que no sea suyo. (a) preguntarDrive: «libre»
+    // SOLO si la lectura dice «quote» o «cancelled», o con 404 Y el código unknown_delivery_id (un 404 de pasarela o de ruta, no); (b) soltarEnDrive: «libre»
+    // solo con el «sí» de la cancelación o con la lectura; (c) cada sitio que suelta una que pudo aceptarse pasa por ellas (deshacerAceptada, la cotización
+    // vieja y la de soporte en cancelarEntregaDrive, reintentarHuerfanas, la atascada del barrido) y sincronizarDrive exige unknown_delivery_id y que no haya
+    // un «aceptar» en vuelo; (d) aceptada() solo anota sobre una que sigue pidiendo; (e) F: la entrega que canceló el NEGOCIO no se vuelve a mandar sola.
+    const pq = cuerpoFn(dd, "preguntarDrive");
+    if (!/if \(g\.ok\) return g\.dato\.estado === "quote" \|\| g\.dato\.estado === "cancelled" \? \{ es: "libre" \} : \{ es: "viva", estado: g\.dato\.estado \};/.test(pq)
+        || !/if \(g\.estado === 404 && g\.codigo === "unknown_delivery_id"\) return \{ es: "libre" \};/.test(pq) || (pq.match(/es: "libre"/g) ?? []).length !== 2)
+      falla(G, DD, 0, "preguntarDrive: «libre» solo si la lectura dice quote/cancelled o con 404 unknown_delivery_id (nunca un 404 cualquiera ni otro 4xx)");
+    const se = cuerpoFn(dd, "soltarEnDrive");
+    if (!/const c = await cancelarDrive\(ext\)\.catch\(RED\);\n\s+if \(c\.ok\) return \{ es: "libre" \};/.test(se) || !/const g = await preguntarDrive\(ext\);\n\s+if \(g\.es === "libre"\) return g;/.test(se) || (se.match(/es: "libre"/g) ?? []).length !== 1)
+      falla(G, DD, 0, "soltarEnDrive: «libre» solo con el «sí» de la cancelación o con la lectura (preguntarDrive)");
+    for (const fn of ["deshacerAceptada", "reintentarHuerfanas", "cancelarEntregaDrive"]) if (!/await soltarEnDrive\(/.test(cuerpoFn(dd, fn))) falla(G, DD, 0, `${fn}: lo que pudo aceptarse se pregunta a DoorDash (soltarEnDrive) antes de soltarlo aquí`);
+    if (/r\.estado !== 404|estado === 404 \|\||\.estado === 404\)/.test(dd)) falla(G, DD, 0, "un 404 suelto nunca dice «nunca la aceptó»: exige unknown_delivery_id (preguntarDrive)");
+    const sa = cuerpoFn(dd, "soltarAtascada"), sa1 = sa.search(/const g = await preguntarDrive\(ext\);/), sa2 = sa.search(/await rechazar\(entrega, "sin_respuesta"\);/);
+    if (sa1 < 0 || sa2 < 0 || sa1 > sa2 || !/if \(g\.es === "sin_respuesta"\) \{[^\n]*return; \}/.test(sa) || !/if \(g\.es === "viva"\) \{ await sincronizarDrive\(entrega, "sweep"\); return; \}/.test(sa)
+        || !/if \(x\.viejo\) \{ await soltarAtascada\(x\.id, x\.op, x\.ext\)/.test(cuerpoFn(dd, "barridoDrive")))
+      falla(G, DD, 0, "barridoDrive: la atascada pidiendo se LEE en DoorDash antes de rechazarla y mandarla al panel (soltarAtascada)");
+    if (!/if \(r\.estado === 404 && r\.codigo === "unknown_delivery_id" && /.test(cuerpoFn(dd, "sincronizarDrive")) || !/status = 'quote' and \(quoted_at is null or quoted_at <= now\(\) - make_interval\(secs => \$2::int\)\)\)\)`, \[entrega, ACEPTANDO_S\]/.test(cuerpoFn(dd, "sincronizarDrive")))
+      falla(G, DD, 0, "sincronizarDrive: un 404 solo suelta la entrega con unknown_delivery_id, fuera de soporte y sin un «aceptar» en vuelo");
+    const acp = cuerpoFn(dd, "aceptada");
+    if (!/where id = \$1::bigint and status in \('requesting', 'quote'\)`/.test(acp) || !/if \(!u\.rowCount\) return false;\n\s+await anotarAceptada\(c, entrega\);/.test(acp) || !/if \(!anotada\) \{\n\s+if \(await terminada\(entrega\)\) \{ await deshacerAceptada\(/.test(acp))
+      falla(G, DD, 0, "aceptada: solo anota sobre una que sigue pidiendo; la que ya terminó aquí es huérfana (deshacerAceptada), la ya anotada no se anota dos veces");
+    if (!/or \(d\.status = 'cancelled' and d\.cancelled_by = 'business'\)\)\)/.test(cuerpoFn(dd, "barridoDrive")) || !/if \(razon !== "a_mano" && \(await c\.query\(`select 1 from drive_deliveries where operation_id = \$1::bigint and status = 'cancelled' and cancelled_by = 'business'`/.test(cuerpoFn(dd, "mandarDrive")))
+      falla(G, DD, 0, "una entrega que canceló el NEGOCIO no se vuelve a mandar sola a DoorDash (el barrido y mandarDrive sin «a_mano»)");
     const s = sinComent(ST), pu = cuerpoFn(s, "puede");
     if (!/if \(!s\.puede\("tx", "aprobar"\)\) return no\(/.test(pu)) falla(G, ST, 0, "la puerta exige el permiso de dinero (tx:aprobar)");
     if (!/if \(s\.ciudadesRol\.length && !s\.ciudadesRol\.includes\(c\.ciudad\)\) return no\(/.test(pu) || !/select city_id as ciudad from drive_deliveries where id = \$1::bigint/.test(pu)) falla(G, ST, 0, "la puerta exige que la ciudad de la entrega sea de su rol");

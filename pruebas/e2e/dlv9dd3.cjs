@@ -17,6 +17,8 @@
 //   11. (revisión 4) La carrera «cancelar desde el panel mientras DoorDash acepta»: pidiendo, no se acepta; con el «aceptar» en vuelo, no se cancela aquí;
 //      pasado ese tiempo, la cotización se cancela primero en DoorDash, y lo que DoorDash aceptó sobre una ya cancelada es HUÉRFANA: se cancela allá
 //      (con rastro) o, si no deja, rastro + marca «huerfana:» + aviso al equipo al momento, y el barrido la vuelve a cancelar.
+//   12. (revisión 5, capa 3) Nada se suelta aquí por un «no» de DoorDash que no sea suyo: A un 404 sin unknown_delivery_id al cancelar; B un 400; C aceptada()
+//      con su guarda; D la atascada del barrido y el 404 de la lectura; E la huérfana ya cancelada allá y su marca propia; F la que canceló el negocio.
 // Precondiciones propias (corre dos veces seguidas): sus negocios, su cliente y sus pedidos; enciende «reparto.drive» en hzl solo mientras corre y lo deja
 // como estaba. Guardianes driveWebhookConLlave, driveIdempotente, driveDineroConPermiso, driveLlaveDelEntorno; al revés: alrevesDriveWebhook, alrevesDriveIdem.
 const ENT = require('../lib/entorno.cjs');
@@ -347,6 +349,7 @@ async function main() {
     muchos.length = 0;
     await DD.avisarSoporteAtascado();
     const de = (id) => muchos.filter((m) => m.t === 'din_alerta' && m.o?.ref?.[0] === 'drive_soporte' && m.o.ref[1] === id);
+    const deH = (id) => muchos.filter((m) => m.t === 'din_alerta' && m.o?.ref?.[0] === 'drive_huerfana' && m.o.ref[1] === id);
     ok(de(d10.id).length === 1 && de(d10.id)[0].ids.includes(adm) && de(d10.id)[0].v.es.detalle.includes(P10.num) && de(d10.id)[0].o.href.includes(P10.num), 'la viva en soporte pasado el tope: aviso al equipo (din_alerta, con el número del pedido)');
     ok(de(d10.id).length === 1 && !de(d10.id)[0].ids.includes(admOtra), 'el Admin de otra ciudad (alw) no lo recibe');
     ok(de(d8.id).length === 1, 'también la que pasó a soporte con Dasher asignado (409 al cancelar)');
@@ -406,11 +409,11 @@ async function main() {
     carrera = { antes: async (ext) => { await viejo(ext); await cancelar(P15.op); }, despues: async (ext) => { SIM.avanzarDd(ext, 'enroute_to_pickup'); } };
     const m15 = await DDr.mandarDrive(P15.op, 'a_mano');
     const d15 = (await vivas(P15.op))[0], f15 = await fila(d15.id);
-    ok(!m15.ok && m15.motivo === 'cancelada' && f15.status === 'cancelled' && f15.soporte && /^huerfana:drive_estado:cancel_not_allowed/.test(f15.motivo ?? '') && SIM.entregasDd.get(d15.ext)?.estado === 'enroute_to_pickup'
+    ok(!m15.ok && m15.motivo === 'cancelada' && f15.status === 'cancelled' && f15.soporte && /^huerfana:aceptada_tras_terminar:cancel_not_allowed/.test(f15.motivo ?? '') && SIM.entregasDd.get(d15.ext)?.estado === 'enroute_to_pickup'
       && await ev(P15.op, 'drive_huerfana') === 1 && !nadie(P15.num),
       `DoorDash no deja cancelarla (409): sigue terminada aquí, con rastro (drive_huerfana) y la marca «huerfana:» en soporte (${JSON.stringify(f15)})`);
-    ok(de(d15.id).length === 1 && de(d15.id)[0].ids.includes(adm) && !de(d15.id)[0].ids.includes(admOtra) && /cancel/i.test(de(d15.id)[0].v.es.que),
-      'aviso al equipo de dinero de hzl al momento (sin esperar SOPORTE_HORAS), no al de alw');
+    ok(deH(d15.id).length === 1 && deH(d15.id)[0].ids.includes(adm) && !deH(d15.id)[0].ids.includes(admOtra) && /cancel/i.test(deH(d15.id)[0].v.es.que) && de(d15.id).length === 0,
+      'aviso al equipo de dinero de hzl al momento (sin esperar SOPORTE_HORAS), no al de alw, con SU marca (drive_huerfana, no la de las 24 h)');
     const cancelaciones = (ext) => SIM.registro.filter((r) => r.prov === 'doordash' && r.metodo === 'PUT' && r.ruta === `/drive/v2/deliveries/${ext}/cancel`).length;
     const c15 = cancelaciones(d15.ext);
     await q(`update drive_deliveries set synced_at = now() - interval '6 minutes' where id = $1::bigint`, [d15.id]);
@@ -426,9 +429,106 @@ async function main() {
     await q(`update drive_deliveries set synced_at = now() - interval '6 minutes' where id = $1::bigint`, [d16.id]);
     await DDr.reintentarHuerfanas();
     const f16 = await fila(d16.id);
-    ok(/^huerfana:drive_estado:/.test(f16a.motivo ?? '') && f16.motivo === 'huerfana_cancelada' && f16.status === 'cancelled' && SIM.entregasDd.get(d16.ext)?.estado === 'cancelled'
+    ok(/^huerfana:aceptada_tras_terminar:/.test(f16a.motivo ?? '') && f16.motivo === 'huerfana_cancelada' && f16.status === 'cancelled' && SIM.entregasDd.get(d16.ext)?.estado === 'cancelled'
       && await ev(P16.op, 'drive_huerfana') === 1 && await ev(P16.op, 'drive_huerfana_cancelada') === 1,
       `sin respuesta al cancelar: huérfana (${f16a.motivo}); el barrido la canceló allá después y la marca pasó a huerfana_cancelada`);
+
+    console.log('12 · Revisión 5 (capa 3): nada se suelta aquí por un «no» de DoorDash que no sea suyo');
+    const pd = (ext, num) => ({ idEntrega: ext, numeroPedido: num, negocio: { nombre: 'Prueba', telefono: '+15705550142', direccion: { ...dir9, calle: '12 N Wyoming St' }, instrucciones: null },
+      cliente: { nombre: 'María', telefono: '+15705550143', direccion: dir9, instrucciones: null }, articulos: 1, subtotalCentavos: SUB, propinaCentavos: TIP, sinContacto: false, siNoSeEntrega: 'dispose', recogerEn: null });
+    // Una entrega en «quote» aquí con la cotización vieja (pasado ACEPTANDO_S); con `aceptada`, DoorDash la aceptó y la respuesta se perdió.
+    const cotizada = async (suf, o = {}) => {
+      const B = await negocio(suf); await regla(B.id, adm);
+      const Pq = await pedido(B, u);
+      const d = await q1(`insert into drive_deliveries (operation_id, status, dispatch_reason) values ($1::bigint, 'requesting', 'a_mano') returning id::text, external_delivery_id as ext`, [Pq.op]);
+      const c = await DP.cotizarDrive(pd(d.ext, Pq.num));
+      await q(`update drive_deliveries set status = 'quote', quote_fee_cents = 975, quote_tax_cents = 0, quoted_at = now() - interval '5 minutes' where id = $1::bigint`, [d.id]);
+      const a = o.aceptada ? await DP.aceptarDrive(d.ext, { propinaCentavos: TIP }) : { ok: true };
+      return { B, P: Pq, d, listo: c.ok && a.ok };
+    };
+    const cancelarN = (op) => DD.cancelarEntregaDrive({ opId: op, por: 'business', actorId: adm, cancelaPedido: false, motivo: 'Revisión 5' });
+    // A) Aceptada allá (respuesta perdida) y el «cancelar» devuelve un 404 que NO es de DoorDash (sin unknown_delivery_id: una pasarela): antes se cancelaba
+    //    aquí con DoorDash llevándola (doble entrega). Ahora la lectura dice «created»: soporte, viva aquí.
+    const A1 = await cotizada('v5a', { aceptada: true });
+    SIM.fallarDd(1, 404);
+    const kA1 = await cancelarN(A1.P.op), fA1 = await fila(A1.d.id);
+    ok(A1.listo && !kA1.ok && kA1.soporte && fA1.status === 'quote' && fA1.soporte && /^cancelar:/.test(fA1.motivo ?? '') && SIM.entregasDd.get(A1.d.ext)?.estado === 'created' && await DD.driveVivo(db, A1.P.op),
+      `A · un 404 sin unknown_delivery_id al cancelar no es «nunca la aceptó»: la lectura dice que DoorDash la tiene → soporte, viva aquí (${JSON.stringify(fA1)})`);
+    // A') Si DoorDash contestara 409 a una cotización sin aceptar (lo que hacía el simulador interno), la lectura dice «quote»: se cancela aquí, sin soporte.
+    const A2 = await cotizada('v5b');
+    SIM.fallarDd(1, 409);
+    const kA2 = await cancelarN(A2.P.op), fA2 = await fila(A2.d.id);
+    ok(A2.listo && kA2.ok && fA2.status === 'cancelled' && fA2.cancelled_by === 'business' && !fA2.soporte && SIM.entregasDd.get(A2.d.ext)?.estado === 'quote',
+      `A' · un 409 sobre una cotización que DoorDash nunca aceptó: la lectura dice «quote» → cancelada aquí, sin soporte (${JSON.stringify(fA2)})`);
+    // B) Un 400 (u otro 4xx) al cancelar una cotización vieja: si la lectura tampoco contesta, nada (que se intente otra vez); si contesta «quote», cancelada.
+    const B1c = await cotizada('v5c');
+    SIM.fallarDd(2, 400);
+    const kB1 = await cancelarN(B1c.P.op), fB1 = await fila(B1c.d.id);
+    ok(B1c.listo && !kB1.ok && !kB1.soporte && /no contestó/.test(kB1.msg.es) && fB1.status === 'quote' && !fB1.soporte, `B · 400 al cancelar y 400 al leer: no se sabe → «no contestó», sigue pidiendo (${JSON.stringify(fB1)})`);
+    SIM.fallarDd(1, 400);
+    const kB2 = await cancelarN(B1c.P.op), fB2 = await fila(B1c.d.id);
+    ok(kB2.ok && fB2.status === 'cancelled' && !fB2.soporte, `B · 400 al cancelar y la lectura dice «quote»: cancelada aquí, sin esperar los 10 min del barrido (${JSON.stringify(fB2)})`);
+    // C) aceptada() solo anota sobre una que sigue pidiendo: (1) cancelada aquí entre el «sí» de DoorDash y la anotación → huérfana, se cancela allá;
+    //    (2) otra lectura ya la anotó → la misma, sin anotarla dos veces.
+    const B17 = await negocio('v5d'); await regla(B17.id, adm);
+    const P17 = await pedido(B17, u);
+    carrera = { antes: async () => undefined, despues: async (ext) => { await q(`update drive_deliveries set status = 'cancelled', cancelled_by = 'business', cancel_reason = 'carrera' where external_delivery_id = $1`, [ext]); } };
+    const m17 = await DDr.mandarDrive(P17.op, 'a_mano');
+    const d17 = (await vivas(P17.op))[0], f17 = await fila(d17.id);
+    ok(!m17.ok && m17.motivo === 'cancelada' && f17.status === 'cancelled' && SIM.entregasDd.get(d17.ext)?.estado === 'cancelled' && await ev(P17.op, 'drive_huerfana_cancelada') === 1
+      && (await q1(`select count(*)::int as n from drive_ledger where delivery_id = $1::bigint`, [d17.id])).n === 0 && !nadie(P17.num),
+      `C · cancelada aquí después del «sí» de DoorDash: no se anota (cancelled→created no pasa), es huérfana y se cancela allá (${JSON.stringify(f17)})`);
+    const B18 = await negocio('v5e'); await regla(B18.id, adm);
+    const P18 = await pedido(B18, u);
+    carrera = { antes: async () => undefined, despues: async (ext) => { const x = await q1(`select id::text from drive_deliveries where external_delivery_id = $1`, [ext]); await DD.sincronizarDrive(x.id, 'api'); } };
+    const m18 = await DDr.mandarDrive(P18.op, 'a_mano');
+    const d18 = (await vivas(P18.op))[0];
+    ok(m18.ok && m18.ya && d18.status === 'created' && (await q1(`select count(*)::int as n from drive_ledger where delivery_id = $1::bigint`, [d18.id])).n === 2,
+      `C · otra lectura ya la anotó: es la misma (ya), el libro con UN costo y UNA propina (${d18.status})`);
+    // D) El barrido con una atascada pidiendo más de 10 min: se LEE en DoorDash antes de soltarla. Aceptada allá → se anota (created), sin «nadie»;
+    //    nunca aceptada → rechazada y al panel. Y la lectura con un 404 sin unknown_delivery_id no rechaza nada.
+    const atrasar = (id) => enTx(async (c) => { await c.query(`set local session_replication_role = replica`);
+      await c.query(`update drive_deliveries set created_at = now() - interval '11 minutes', updated_at = now() - interval '2 minutes' where id = $1::bigint`, [id]); });
+    const D1 = await cotizada('v5f', { aceptada: true }), D2 = await cotizada('v5g');
+    await atrasar(D1.d.id); await atrasar(D2.d.id);
+    await DD.barridoDrive();
+    const fD1 = await fila(D1.d.id), fD2 = await fila(D2.d.id);
+    ok(D1.listo && fD1.status === 'created' && !fD1.soporte && !nadie(D1.P.num) && SIM.entregasDd.get(D1.d.ext)?.estado === 'created'
+      && (await q1(`select count(*)::int as n from drive_ledger where delivery_id = $1::bigint`, [D1.d.id])).n === 2,
+      `D · atascada más de 10 min y DoorDash la tiene: se anota por la lectura (created, el libro) y el pedido NO va al panel (${JSON.stringify(fD1)})`);
+    ok(D2.listo && fD2.status === 'quote_rejected' && nadie(D2.P.num), `D · atascada y DoorDash nunca la aceptó (la lectura dice «quote»): rechazada y al panel (${fD2.status})`);
+    const D3 = await cotizada('v5h', { aceptada: true });
+    SIM.fallarDd(1, 404);
+    await DD.sincronizarDrive(D3.d.id, 'api');
+    const fD3 = await fila(D3.d.id);
+    const D4 = await negocio('v5i'); await regla(D4.id, adm);
+    const P19 = await pedido(D4, u);
+    const d19 = await q1(`insert into drive_deliveries (operation_id, status, dispatch_reason) values ($1::bigint, 'requesting', 'a_mano') returning id::text`, [P19.op]);
+    await DD.sincronizarDrive(d19.id, 'api');
+    ok(D3.listo && fD3.status === 'quote' && (await fila(d19.id)).status === 'quote_rejected',
+      `D · la lectura con un 404 sin unknown_delivery_id no rechaza (${fD3.status}); con unknown_delivery_id (nunca cotizada), sí`);
+    // E) Una huérfana que DoorDash ya canceló: el 409 «ya cancelada» no es un fallo (la lectura dice «cancelled») → huerfana_cancelada. Y su aviso va
+    //    con SU marca (drive_huerfana:<id>), no con la de las 24 h.
+    const E1 = await cotizada('v5j', { aceptada: true });
+    await q(`update drive_deliveries set status = 'cancelled', cancelled_by = 'business', cancel_reason = 'carrera', support_at = now(), support_reason = 'huerfana:prueba:cancel_not_allowed' where id = $1::bigint`, [E1.d.id]);
+    muchos.length = 0;
+    await DD.avisarSoporteAtascado(E1.d.id);
+    ok(deH(E1.d.id).length === 1 && de(E1.d.id).length === 0, 'E · el aviso de la huérfana lleva su propia marca (drive_huerfana)');
+    SIM.avanzarDd(E1.d.ext, 'cancelled', { motivo: 'cancelled_by_creator' });
+    await q(`update drive_deliveries set synced_at = now() - interval '6 minutes' where id = $1::bigint`, [E1.d.id]);
+    await DD.reintentarHuerfanas();
+    ok((await fila(E1.d.id)).motivo === 'huerfana_cancelada' && await ev(E1.P.op, 'drive_huerfana_cancelada') === 1, 'E · DoorDash ya la había cancelado (409): no es un fallo, la marca pasa a huerfana_cancelada');
+    // F) La entrega que canceló el NEGOCIO (sin cancelar el pedido) no se vuelve a mandar sola: ni el barrido («always») ni el respaldo; a mano, sí.
+    const B20 = await negocio('v5k'); await regla(B20.id, adm, { modo: 'always' });
+    const P20 = await pedido(B20, u);
+    const m20 = await DD.mandarDrive(P20.op, 'a_mano');
+    const k20 = await DD.cancelarEntregaDrive({ opId: P20.op, por: 'business', actorId: adm, cancelaPedido: false, motivo: 'Lo llevo yo' });
+    await DD.barridoDrive();
+    const V20 = await vivas(P20.op), r20 = await DD.mandarDrive(P20.op, 'nadie_acepta');
+    ok(m20.ok && k20.ok && V20.length === 1 && V20[0].status === 'cancelled' && !r20.ok && r20.motivo === 'negocio_cancelo' && (await vivas(P20.op)).length === 1,
+      `F · cancelada por el negocio: el barrido no la vuelve a mandar y el respaldo tampoco (${V20.length} entrega, ${r20.ok ? 'mandada' : r20.motivo})`);
+    const a20 = await DD.mandarDrive(P20.op, 'a_mano');
+    ok(a20.ok && (await vivas(P20.op)).length === 2, 'F · a mano («Mandar»), sí');
     // Las de esta corrida quedan con su aviso real (la siguiente corrida no las arrastra).
     await DDn.avisarSoporteAtascado();
     await q(`update staff_members set status = 'removed' where user_id = any($1::uuid[])`, [[adm, admOtra]]);

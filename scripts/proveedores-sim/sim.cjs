@@ -168,7 +168,8 @@ async function iniciar(puertos, host = '127.0.0.1') {
   //   · GET /drive/v2/deliveries/{id}: 404 unknown_delivery_id o la entrega.
   //   · PATCH /drive/v2/deliveries/{id} (tip): 409 update_not_allowed con reason (delivery_picked_up / delivery_completed / delivery_cancelled).
   //   · PUT /drive/v2/deliveries/{id}/cancel: solo en «created» (antes del Dasher); después 409 cancel_not_allowed (cancellation_window_closed /
-  //     delivery_picked_up / delivery_completed / delivery_cancelled).
+  //     delivery_picked_up / delivery_completed / delivery_cancelled). Una cotización sin aceptar: 404 unknown_delivery_id (no es una entrega). Lo
+  //     que contesta DoorDash de verdad en ese caso está por confirmar (pregunta de la demo); el despacho no depende de ello: la lectura (GET) decide.
   //   · avanzarDd(id, estado): mueve la entrega (incluido el retroceso a «created» si el Dasher se desasigna antes de recoger, como la API).
   //   · avisarDd(url, autorizacion, avisos, { repetir, desordenar }): manda los avisos con el «Authorization» que la prueba da (Basic Auth del portal: no
   //     hay firma del cuerpo), cada uno hasta `repetir` veces y, si se pide, en otro orden.

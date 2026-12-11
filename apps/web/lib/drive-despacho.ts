@@ -5,7 +5,7 @@ import { anotarAceptada, cerrarDrive, ejecutarRecobrosDrive, reintentarRecobrosD
 import { dentroDelTope as cubreElTope, type Cierre } from "./drive-dinero-calculo";
 import {
   aceptarDrive, altaTiendaDrive, cancelarDrive, cotizarDrive, cotizacionVigente, ESPERA_MS, INTENTOS, leerEntregaDrive, modoDrive, type DireccionDrive, type EntregaDrive, type EstadoDrive,
-  type FalloDrive, type PedidoDrive, type ResultadoDrive,
+  type FalloDrive, type PedidoDrive,
 } from "./drive-proveedor";
 import { detPanel, KIND_REPARTO } from "./reparto-comun";
 
@@ -130,6 +130,7 @@ const NO: Record<string, Bi> = {
   intentos: { es: "DoorDash ya lo intentó dos veces con este pedido.", en: "DoorDash already tried twice with this order." },
   soporte: { es: "DoorDash ya la tiene y no deja cancelarla: pasó a soporte.", en: "DoorDash already has it and won't let it be cancelled: it went to support." },
   cancelada: { es: "La entrega ya estaba cancelada aquí.", en: "The delivery was already cancelled here." },
+  negocio_cancelo: { es: "El negocio canceló la entrega de DoorDash de este pedido: no se vuelve a mandar sola.", en: "The business cancelled this order's DoorDash delivery: it won't be sent again automatically." },
 };
 const falla = (motivo: string, panel: boolean): Mandado => ({ ok: false, motivo, msg: NO[motivo] ?? NO.sin_proveedor!, panel });
 
@@ -143,6 +144,10 @@ export async function mandarDrive(opId: string, razon: Razon, actorId: string | 
     if (viva) return { ya: true as const, id: viva.id, status: viva.status };
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from drive_deliveries where operation_id = $1::bigint`, [opId])).rows[0]!.n;
     if (n >= MAX_INTENTOS) return { no: "intentos" as const };
+    // Revisión 5 (F) · Una entrega que canceló el NEGOCIO no se vuelve a mandar SOLA (el barrido, el respaldo del equipo, otro intento tras DoorDash): solo
+    // a mano («Mandar»). El pedido queda en el panel.
+    if (razon !== "a_mano" && (await c.query(`select 1 from drive_deliveries where operation_id = $1::bigint and status = 'cancelled' and cancelled_by = 'business'`, [opId])).rowCount)
+      return { no: "negocio_cancelo" as const };
     const ok = await driveSePuede(c, opId);
     if (!ok.ok) return { no: ok.motivo };
     // La ciudad, el negocio, el intento y el external_delivery_id los pone la base (drive_deliveries_antes), que vuelve a exigir todo lo de driveSePuede.
@@ -150,7 +155,7 @@ export async function mandarDrive(opId: string, razon: Razon, actorId: string | 
       [opId, razon, actorId])).rows[0]!.id;
     return { ya: false as const, id, status: "requesting" };
   });
-  if ("no" in p) return falla(p.no!, p.no === "intentos" || p.no === "alcohol" || p.no === "negocio" || p.no === "apagado");
+  if ("no" in p) return falla(p.no!, p.no === "intentos" || p.no === "alcohol" || p.no === "negocio" || p.no === "apagado" || p.no === "negocio_cancelo");
   if (p.ya) return { ok: true, entrega: p.id, estado: p.status, ya: true };
   return cotizarYAceptar(p.id, opId);
 }
@@ -192,6 +197,31 @@ async function cotizarYAceptar(entrega: string, opId: string): Promise<Mandado> 
   return aceptada(entrega, opId, a.dato);
 }
 
+/* Revisión 5 de 9dd-3 · CAPA 3: antes de soltar AQUÍ una entrega a la que se le pudo mandar el «aceptar» (cancelarla, rechazarla o mandar el pedido al
+   panel), se pregunta a DoorDash. Lo que decide es su LECTURA (GET): «libre» si allá nunca se aceptó (la lectura dice «quote», o 404 CON el código
+   unknown_delivery_id) o ya está cancelada; «viva» si la lectura dice cualquier otro estado; «sin_respuesta» si no se sabe. Un 404 sin ese código (una
+   pasarela, una ruta) o cualquier otro 4xx NUNCA se lee como «nunca la aceptó». */
+const RED = (): FalloDrive => ({ ok: false, estado: 0, codigo: "red", motivo: null });
+type Alla = { es: "libre" } | { es: "viva"; estado: EstadoDrive } | { es: "sin_respuesta"; codigo: string };
+async function preguntarDrive(ext: string): Promise<Alla> {
+  const g = await leerEntregaDrive(ext).catch(RED);
+  if (g.ok) return g.dato.estado === "quote" || g.dato.estado === "cancelled" ? { es: "libre" } : { es: "viva", estado: g.dato.estado };
+  if (g.estado === 404 && g.codigo === "unknown_delivery_id") return { es: "libre" };
+  return { es: "sin_respuesta", codigo: g.codigo };
+}
+/* Cancelar allá y, si DoorDash no dice «sí», la lectura decide (preguntarDrive). «libre»: allá ya no está viva (cancelada ahora, nunca aceptada o ya
+   cancelada antes: el 409 de una ya cancelada no es un fallo). Si no, DoorDash la puede tener: «viva» (la lectura lo dice, o un 409 sin lectura) o
+   «sin_respuesta»; `codigo` es lo que dijo la cancelación (para el motivo del soporte). */
+type Soltada = { es: "libre" } | { es: "viva" | "sin_respuesta"; codigo: string; motivo: string | null };
+async function soltarEnDrive(ext: string): Promise<Soltada> {
+  const c = await cancelarDrive(ext).catch(RED);
+  if (c.ok) return { es: "libre" };
+  const codigo = c.estado === 409 ? "cancel_not_allowed" : c.codigo;
+  const g = await preguntarDrive(ext);
+  if (g.es === "libre") return g;
+  return { es: g.es === "viva" || c.estado === 409 ? "viva" : "sin_respuesta", codigo, motivo: c.motivo };
+}
+
 /* Una en SOPORTE nunca (DoorDash la tiene viva; ni un 404 de la lectura la suelta: una llave del otro entorno también da 404). La saca de soporte solo un «sí»
    de DoorDash al cancelar (deshacerAceptada, cancelarEntregaDrive) o su lectura «cancelled»; si no, el barrido avisa al equipo (avisarSoporteAtascado). */
 async function rechazar(entrega: string, motivo: string) {
@@ -201,11 +231,16 @@ async function rechazar(entrega: string, motivo: string) {
 /* DoorDash aceptó: en UNA transacción la entrega pasa a «created» con su precio y el libro anota el costo y la propina. Si la base no lo deja (el precio
    aceptado pasa el tope, la propina no es la del pedido), DoorDash ya la tiene: se cancela allí (antes del Dasher se puede) y el pedido vuelve al panel. */
 async function aceptada(entrega: string, opId: string, e: EntregaDrive): Promise<Mandado> {
+  let anotada = false;
   try {
-    await tx(async (c) => {
-      await c.query(`update drive_deliveries set (status, fee_cents, tax_cents, tip_cents, tracking_url, support_reference, synced_at) = ($2, $3, $4, $5, $6, $7, now())
-                      where id = $1::bigint`, [entrega, e.estado === "quote" ? "created" : e.estado, e.cargoCentavos, e.impuestoCentavos ?? 0, e.propinaCentavos, e.seguimiento, e.referenciaSoporte]);
+    // Revisión 5 · Solo sobre una que sigue PIDIENDO (requesting/quote). Si entre medias terminó aquí (cancelada desde el panel, rechazada por el barrido),
+    // es HUÉRFANA (deshacerAceptada); si otra lectura ya la anotó (sincronizarDrive), es la misma: no se anota dos veces.
+    anotada = await tx(async (c) => {
+      const u = await c.query(`update drive_deliveries set (status, fee_cents, tax_cents, tip_cents, tracking_url, support_reference, synced_at) = ($2, $3, $4, $5, $6, $7, now())
+                      where id = $1::bigint and status in ('requesting', 'quote')`, [entrega, e.estado === "quote" ? "created" : e.estado, e.cargoCentavos, e.impuestoCentavos ?? 0, e.propinaCentavos, e.seguimiento, e.referenciaSoporte]);
+      if (!u.rowCount) return false;
       await anotarAceptada(c, entrega);
+      return true;
     });
   } catch (x) {
     const h = (x as { hint?: string })?.hint;
@@ -215,6 +250,11 @@ async function aceptada(entrega: string, opId: string, e: EntregaDrive): Promise
     // Aquí ya había terminado (cancelada desde el panel mientras DoorDash aceptaba): ni panel ni «nadie»; el rastro y el aviso los dejó huerfana().
     if (z === "huerfana") return falla("cancelada", false);
     return falla(h === "drive_tope" ? "tope" : "sin_proveedor", true);
+  }
+  if (!anotada) {
+    if (await terminada(entrega)) { await deshacerAceptada(entrega, opId, e.idEntrega, "aceptada_tras_terminar"); return falla("cancelada", false); }
+    const s = (await db().query<{ status: string }>(`select status from drive_deliveries where id = $1::bigint`, [entrega])).rows[0]?.status ?? "created";
+    return { ok: true, entrega, estado: s, ya: true };
   }
   await db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'drive_sent', 'system', $2::jsonb)`,
     [opId, JSON.stringify({ es: "Lo lleva DoorDash", en: "DoorDash is delivering it" })]).catch(() => undefined);
@@ -228,10 +268,10 @@ async function aceptada(entrega: string, opId: string, e: EntregaDrive): Promise
    condiciones lo exigen: el soporte solo sobre una VIVA, «cancelled» solo sobre una que pide) y es una HUÉRFANA: huerfana() deja rastro y avisa. */
 type Deshecha = "cancelada" | "soporte" | "huerfana";
 async function deshacerAceptada(entrega: string, opId: string, ext: string, motivo: string): Promise<Deshecha> {
-  const r = await cancelarDrive(ext).catch((): FalloDrive => ({ ok: false, estado: 0, codigo: "red", motivo: null }));
-  if (!r.ok) {
+  const r = await soltarEnDrive(ext);
+  if (r.es !== "libre") {
     const s = await db().query(`update drive_deliveries set support_at = coalesce(support_at, now()), support_reason = left($2, 60), synced_at = now() where id = $1::bigint and ${VIVO}`,
-      [entrega, `${motivo}:${r.estado === 409 ? "cancel_not_allowed" : r.codigo}`]);
+      [entrega, `${motivo}:${r.codigo}`]);
     if (!s.rowCount) { await huerfana(entrega, opId, motivo, r); return "huerfana"; }
     return "soporte";
   }
@@ -248,12 +288,12 @@ async function deshacerAceptada(entrega: string, opId: string, ext: string, moti
 const huerfanaTexto = (cancelada: boolean): Bi => (cancelada
   ? { es: "DoorDash aceptó la entrega después de cancelarla aquí: se canceló también allá", en: "DoorDash accepted the delivery after it was cancelled here: it was cancelled there too" }
   : { es: "DoorDash aceptó la entrega después de cancelarla aquí y no dejó cancelarla: el equipo la revisa con DoorDash", en: "DoorDash accepted the delivery after it was cancelled here and would not let it be cancelled: the team is checking it with DoorDash" });
-async function huerfana(entrega: string, opId: string, motivo: string, r: ResultadoDrive<EntregaDrive>): Promise<void> {
+async function huerfana(entrega: string, opId: string, motivo: string, r: Soltada): Promise<void> {
   const ev = (kind: string, cancelada: boolean) => db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, $2, 'system', $3::jsonb)`,
     [opId, kind, JSON.stringify(huerfanaTexto(cancelada))]);
-  if (r.ok) { await ev("drive_huerfana_cancelada", true); return; }
+  if (r.es === "libre") { await ev("drive_huerfana_cancelada", true); return; }
   await db().query(`update drive_deliveries set support_at = coalesce(support_at, now()), support_reason = left($2, 60), synced_at = now() where id = $1::bigint`,
-    [entrega, `huerfana:${motivo}:${r.estado === 409 ? "cancel_not_allowed" : r.codigo}`]);
+    [entrega, `huerfana:${motivo}:${r.codigo}`]);
   await ev("drive_huerfana", false);
   await avisarSoporteAtascado(entrega).catch(() => undefined);
 }
@@ -261,16 +301,16 @@ async function terminada(entrega: string): Promise<boolean> {
   return !!(await db().query(`select 1 from drive_deliveries where id = $1::bigint and not (${VIVO})`, [entrega])).rowCount;
 }
 
-/* Las huérfanas que DoorDash no dejó cancelar: se vuelve a intentar allá (cada 5 min, durante un día). Con su «sí», la marca pasa a «huerfana_cancelada»
-   (deja de reintentarse y de avisar) y el rastro en el pedido. */
+/* Las huérfanas que DoorDash no dejó cancelar: se vuelve a intentar allá (cada 5 min, durante un día). Con su «sí» (o si su lectura dice que ya está
+   cancelada: revisión 5, «ya cancelada» no es un fallo), la marca pasa a «huerfana_cancelada» (deja de reintentarse y de avisar) y el rastro en el pedido. */
 export async function reintentarHuerfanas(): Promise<number> {
   const H = (await db().query<{ id: string; op: string; ext: string }>(
     `select id::text, operation_id::text as op, external_delivery_id as ext from drive_deliveries
       where support_at is not null and support_at > now() - interval '24 hours' and support_reason like 'huerfana:%' and coalesce(synced_at, created_at) < now() - interval '5 minutes'
       order by support_at limit 50`)).rows;
   for (const x of H) {
-    const r = await cancelarDrive(x.ext).catch((): FalloDrive => ({ ok: false, estado: 0, codigo: "red", motivo: null }));
-    if (!r.ok) { await db().query(`update drive_deliveries set synced_at = now() where id = $1::bigint`, [x.id]); continue; }
+    const r = await soltarEnDrive(x.ext);
+    if (r.es !== "libre") { await db().query(`update drive_deliveries set synced_at = now() where id = $1::bigint`, [x.id]); continue; }
     await db().query(`update drive_deliveries set support_reason = 'huerfana_cancelada', synced_at = now() where id = $1::bigint and support_reason like 'huerfana:%'`, [x.id]);
     await db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'drive_huerfana_cancelada', 'system', $2::jsonb)`, [x.op, JSON.stringify(huerfanaTexto(true))]);
   }
@@ -299,7 +339,14 @@ export async function sincronizarDrive(entrega: string, fuente: "webhook" | "api
   if (!d0) return null;
   if (["delivered", "returned", "cancelled", "quote_rejected"].includes(d0.status)) { await cerrarSiFalta(entrega); return d0.status; }
   const r = await leerEntregaDrive(d0.ext);
-  if (!r.ok) { if (r.estado === 404 && ANTES_DEL_DASHER.has(d0.status) && d0.status !== "created") await rechazar(entrega, "unknown_delivery_id"); return null; }
+  if (!r.ok) {
+    // Revisión 5 (capa 3) · Solo el 404 CON el código unknown_delivery_id dice que DoorDash no la tiene (un 404 de una pasarela o de una ruta, no). Una
+    // cotización con el «aceptar» posiblemente en vuelo (de menos de ACEPTANDO_S) tampoco se suelta. rechazar no toca una en soporte.
+    if (r.estado === 404 && r.codigo === "unknown_delivery_id" && ANTES_DEL_DASHER.has(d0.status) && d0.status !== "created")
+      await db().query(`update drive_deliveries set status = 'quote_rejected', cancel_reason = 'unknown_delivery_id' where id = $1::bigint and support_at is null
+                          and (status = 'requesting' or (status = 'quote' and (quoted_at is null or quoted_at <= now() - make_interval(secs => $2::int))))`, [entrega, ACEPTANDO_S]);
+    return null;
+  }
   const e = r.dato;
   const antes = await tx(async (c): Promise<{ status: string; aceptada: boolean; cancelled_by: string | null } | { rechazo: string }> => {
     const d = (await c.query<{ status: string; aceptada: boolean; cancelled_by: string | null }>(`select status, accepted_at is not null as aceptada, cancelled_by from drive_deliveries where id = $1::bigint for update`, [entrega])).rows[0]!;
@@ -431,17 +478,20 @@ export async function cancelarEntregaDrive(x: { opId: string; por: "business" | 
     // la saca de VIVO (driveVivo falso: el equipo la toma, el barrido la manda otra vez: doble entrega). Se vuelve a cancelar en DoorDash y SOLO si allá
     // salió, «cancelled» aquí; si no, sigue en soporte. La condición support_at is null del update lo vuelve a exigir (una que entra a soporte entre medias).
     if (d.soporte) {
-      const r = await cancelarDrive(d.ext).catch(() => ({ ok: false as const, estado: 0, codigo: "red", motivo: null }));
-      if (!r.ok) {
+      // Revisión 5 · soltarEnDrive: un 409 de una que DoorDash ya canceló (su lectura dice «cancelled») no la deja en soporte.
+      const r = await soltarEnDrive(d.ext);
+      if (r.es !== "libre") {
         await db().query(`update drive_deliveries set synced_at = now() where id = $1::bigint`, [d.id]);
         return { ok: false, soporte: true, msg: NO.soporte! };
       }
     } else if (d.status === "quote") {
-      // Revisión 4 · Una cotización vieja a la que ya se le mandó el «aceptar» (su respuesta se pudo perder): se pregunta a DoorDash cancelándola. «Sí»: la
-      // tenía y ya no; 404: nunca la aceptó. 409: la tiene con Dasher: SOPORTE (el barrido la lee y la anota), nunca «cancelled» aquí. Sin respuesta: nada.
-      const r = await cancelarDrive(d.ext).catch((): FalloDrive => ({ ok: false, estado: 0, codigo: "red", motivo: null }));
-      if (!r.ok && r.estado !== 404) {
-        if (r.estado !== 409) return { ok: false, soporte: false, msg: SIN_RESPUESTA };
+      // Revisión 4 y 5 · Una cotización vieja a la que ya se le mandó el «aceptar» (su respuesta se pudo perder): se pregunta a DoorDash (soltarEnDrive:
+      // cancelarla y, si no dice «sí», su lectura). «libre» (cancelada, nunca aceptada —la lectura dice «quote» o 404 unknown_delivery_id— o ya cancelada):
+      // se cancela aquí. «viva» (la lectura dice que la tiene, o 409 sin lectura): SOPORTE (el barrido la lee y la anota), nunca «cancelled» aquí. Sin
+      // respuesta (un 400, otro 4xx, red, y la lectura tampoco contesta): nada, que se intente otra vez.
+      const r = await soltarEnDrive(d.ext);
+      if (r.es !== "libre") {
+        if (r.es === "sin_respuesta") return { ok: false, soporte: false, msg: SIN_RESPUESTA };
         await db().query(`update drive_deliveries set support_at = coalesce(support_at, now()), support_reason = left($2, 60), synced_at = now() where id = $1::bigint and status in ('requesting', 'quote')`,
           [d.id, `cancelar:${r.motivo ?? r.codigo}`]);
         return { ok: false, soporte: true, msg: NO.soporte! };
@@ -489,11 +539,12 @@ export async function respaldoDrive(negocio: string, numero: string, razon: "nad
 export async function barridoDrive(): Promise<number> {
   if (modoDrive() === "apagado") return reintentarRecobrosDrive();
   let n = 0;
-  // 1 · Atascadas pidiendo: menos de 10 min, se reintenta; más, al panel. Las de SOPORTE no (DoorDash la tiene viva y no se dejó cancelar): van en 2.
-  const P = (await db().query<{ id: string; op: string; viejo: boolean }>(
-    `select id::text, operation_id::text as op, created_at < now() - interval '10 minutes' as viejo from drive_deliveries where status in ('requesting', 'quote') and support_at is null and updated_at < now() - interval '1 minute' order by drive_deliveries.id limit 50`)).rows;
+  // 1 · Atascadas pidiendo: menos de 10 min, se reintenta; más, se pregunta a DoorDash y, solo si allá no la tienen, al panel (soltarAtascada). Las de
+  // SOPORTE no (DoorDash la tiene viva y no se dejó cancelar): van en 2.
+  const P = (await db().query<{ id: string; op: string; ext: string; viejo: boolean }>(
+    `select id::text, operation_id::text as op, external_delivery_id as ext, created_at < now() - interval '10 minutes' as viejo from drive_deliveries where status in ('requesting', 'quote') and support_at is null and updated_at < now() - interval '1 minute' order by drive_deliveries.id limit 50`)).rows;
   for (const x of P) {
-    if (x.viejo) { await rechazar(x.id, "sin_respuesta"); await alPanel(x.op); n++; continue; }
+    if (x.viejo) { await soltarAtascada(x.id, x.op, x.ext).catch(() => undefined); n++; continue; }
     await cotizarYAceptar(x.id, x.op).catch(() => undefined); n++;
   }
   // 2 · Activas sin leer en 5 min (un aviso perdido): se leen.
@@ -507,12 +558,13 @@ export async function barridoDrive(): Promise<number> {
         and not exists (select 1 from drive_closures k where k.delivery_id = d.id) and d.updated_at > now() - interval '7 days' order by d.id limit 50`)).rows;
   for (const x of C) { await cerrarSiFalta(x.id).catch(() => undefined); n++; }
   // 4 · Los que tocan DoorDash: «always» listos y «fallback» sin oferta sola pasada la espera de la ciudad; sin repartidor, sin Drive vivo, sin «nadie».
+  //     Revisión 5 (F) · Ni uno cuya entrega canceló el NEGOCIO (cancelled_by = 'business'): el negocio no quiso DoorDash; el pedido queda en su panel.
   const D = (await db().query<{ id: string; modo: string }>(
     `select o.id::text, (drive_regla_negocio(o.business_id)).drive_mode as modo
        from operations o join operation_drive_splits s on s.operation_id = o.id left join delivery_settings ds on ds.business_id = o.business_id
       where o.kind in ('order', 'market_order') and o.mode = 'delivery' and o.status = 'confirmed' and o.driver_id is null and coalesce(o.stage, '') <> 'delivered'
         and not (o.details ? 'rep_nadie') and flag_en_ciudad('reparto.drive', o.city_id)
-        and not exists (select 1 from drive_deliveries d where d.operation_id = o.id and (${VIVO.replace("status", "d.status")} or d.status = 'delivered'))
+        and not exists (select 1 from drive_deliveries d where d.operation_id = o.id and (${VIVO.replace("status", "d.status")} or d.status = 'delivered' or (d.status = 'cancelled' and d.cancelled_by = 'business')))
         and (o.kind = 'order' or o.status_detail = 'listo')
         and not exists (select 1 from delivery_offers f where f.operation_id = o.id and f.status = 'open' and f.expires_at > now())
         and ((drive_regla_negocio(o.business_id)).drive_mode = 'always'
@@ -533,9 +585,22 @@ export async function barridoDrive(): Promise<number> {
   return n;
 }
 
+/* Revisión 5 (capa 3) · Una entrega atascada pidiendo más de 10 min. Antes de soltarla aquí y mandar el pedido al panel se LEE en DoorDash (un «aceptar» cuya
+   respuesta se perdió la deja viva allá; pasados 10 min ya no hay ninguno en vuelo: la cotización vence a los 5). «libre» (la lectura dice «quote» o
+   «cancelled», o 404 unknown_delivery_id): rechazada y al panel. «viva»: DoorDash la está llevando; se anota por la lectura (sincronizarDrive, que también
+   deshace lo que la base no deja anotar) y el pedido NO va al panel. Sin respuesta: nada; el barrido vuelve a preguntar. */
+async function soltarAtascada(entrega: string, opId: string, ext: string): Promise<void> {
+  const g = await preguntarDrive(ext);
+  if (g.es === "sin_respuesta") { await db().query(`update drive_deliveries set synced_at = now() where id = $1::bigint`, [entrega]); return; }
+  if (g.es === "viva") { await sincronizarDrive(entrega, "sweep"); return; }
+  await rechazar(entrega, "sin_respuesta");
+  await alPanel(opId);
+}
+
 /* Soporte atascado: una entrega en SOPORTE (DoorDash la tiene viva y no se dejó cancelar, o cancelada después de recoger sin su cierre) que pasa de
    SOPORTE_HORAS sin resolverse. El aviso «din_alerta» al equipo de dinero de su ciudad (Admin y Finanzas; el mismo de dinero-alertas y repartidor-dinero),
-   UNA vez por entrega: la marca es el propio aviso (ref drive_soporte:<entrega>, índice notifications_ref_idx). El barrido central corre con su candado
+   UNA vez por entrega: la marca es el propio aviso (ref drive_soporte:<entrega>, o drive_huerfana:<entrega> la huérfana —revisión 5: su propia marca, no
+   la de las 24 h—; índice notifications_ref_idx). El barrido central corre con su candado
    (un solo trabajador). Las HUÉRFANAS (revisión 4: aquí terminadas, vivas allá) avisan sin esperar: huerfana() la llama con su id al momento y, si no
    había a quién, el barrido la vuelve a intentar. Devuelve cuántas avisó. */
 export const SOPORTE_HORAS = 24;
@@ -548,7 +613,7 @@ export async function avisarSoporteAtascado(soloEntrega: string | null = null): 
         and ((d.support_at < now() - make_interval(hours => $1::int)
               and (${VIVO.replace("status", "d.status")} or (d.accepted_at is not null and not exists (select 1 from drive_closures k where k.delivery_id = d.id))))
              or d.support_reason like 'huerfana:%')
-        and not exists (select 1 from notifications n where n.ref_kind = 'drive_soporte' and n.ref_id = d.id::text)
+        and not exists (select 1 from notifications n where n.ref_kind = (case when d.support_reason like 'huerfana:%' then 'drive_huerfana' else 'drive_soporte' end) and n.ref_id = d.id::text)
       order by d.support_at limit 50`, [SOPORTE_HORAS, soloEntrega])).rows;
   let n = 0;
   for (const x of L) {
@@ -561,7 +626,7 @@ export async function avisarSoporteAtascado(soloEntrega: string | null = null): 
           en: { que: "a DoorDash delivery cancelled here and live at DoorDash", detalle: `The delivery for order ${x.numero} was cancelled here while DoorDash was accepting it and DoorDash would not let it be cancelled (since ${x.desde}): it may deliver and charge it. Cancel it with DoorDash support` } }
       : { es: { que: "una entrega de DoorDash atascada en soporte", detalle: `La entrega del pedido ${x.numero} lleva más de ${SOPORTE_HORAS} h en soporte (desde ${x.desde}): DoorDash la tiene y no se resolvió sola. Revísala con DoorDash antes de mover el pedido` },
           en: { que: "a DoorDash delivery stuck in support", detalle: `The delivery for order ${x.numero} has been in support for more than ${SOPORTE_HORAS} h (since ${x.desde}): DoorDash has it and it did not resolve by itself. Check it with DoorDash before moving the order` } },
-      { href: `/admin/transacciones?q=${encodeURIComponent(x.numero)}`, ref: ["drive_soporte", x.id] });
+      { href: `/admin/transacciones?q=${encodeURIComponent(x.numero)}`, ref: [x.huerfana ? "drive_huerfana" : "drive_soporte", x.id] });
     n++;
   }
   return n;

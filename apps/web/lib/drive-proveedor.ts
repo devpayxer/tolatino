@@ -334,6 +334,8 @@ type FilaSim = { id: string; status: string; fee: number; tax: number; tip: numb
 const json = (estado: number, cuerpo: unknown): Respuesta => (estado < 300 ? { ok: true, estado, cuerpo } : falloDe(estado, cuerpo));
 const filaApi = (f: FilaSim) => ({ external_delivery_id: f.id, delivery_status: f.status, fee: f.fee, tax: f.tax, tip: f.tip, currency: "USD",
   dasher_name: f.dasher, cancellation_reason: f.cancel_reason, support_reference: "sim-" + f.id.slice(-12).replace(/[^A-Za-z0-9-]/g, "") });
+const yaNoSim = (s: string) => (s === "delivered" || s === "returned" ? "delivery_completed" : s === "cancelled" ? "delivery_cancelled"
+  : ["picked_up", "enroute_to_dropoff", "arrived_at_dropoff", "enroute_to_return", "arrived_at_return"].includes(s) ? "delivery_picked_up" : "cancellation_window_closed");
 async function simular(metodo: string, ruta: string, cuerpo?: Record<string, unknown>): Promise<Respuesta> {
   const q = db();
   const leer = async (id: string) => (await q.query<FilaSim>(`select id, status, fee, tax, tip, quoted_at::text, cancel_reason, dasher from sim_drive where id = $1`, [id])).rows[0];
@@ -359,7 +361,11 @@ async function simular(metodo: string, ruta: string, cuerpo?: Record<string, unk
     if (Date.now() - Date.parse(f.quoted_at) > VALIDEZ_COTIZACION_MS) return json(400, { code: "quote_expired" });
     await q.query(`update sim_drive set status = 'created', tip = $2, updated_at = now() where id = $1`, [id, Number(cuerpo?.tip ?? f.tip) || 0]);
   } else if (m[3] === "/cancel") {
-    if (f.status !== "created") return json(409, { code: "cancel_not_allowed", reason: "cancellation_window_closed" });
+    // Revisión 5 de 9dd-3 · Igual que el simulador de las pruebas de punta a punta: una cotización sin aceptar no es una entrega (404
+    // unknown_delivery_id); después del Dasher, 409 cancel_not_allowed con su motivo (también la ya cancelada o terminada). Lo que hace DoorDash de verdad con
+    // una cotización sin aceptar está por confirmar: el despacho no depende de ello (la lectura decide; drive-despacho.ts soltarEnDrive).
+    if (m[1] !== "deliveries" || f.status === "quote") return json(404, { code: "unknown_delivery_id" });
+    if (f.status !== "created") return json(409, { code: "cancel_not_allowed", reason: yaNoSim(f.status) });
     await q.query(`update sim_drive set status = 'cancelled', cancel_reason = 'cancelled_by_creator', updated_at = now() where id = $1`, [id]);
   } else if (metodo === "PATCH") {
     if (!["quote", "created", "confirmed", "enroute_to_pickup", "arrived_at_pickup"].includes(f.status)) return json(409, { code: "update_not_allowed", reason: "delivery_picked_up" });
