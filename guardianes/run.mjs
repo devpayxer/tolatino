@@ -34292,6 +34292,11 @@ const guardianes = {
     // 9w-12r1 · Una rechazada (segunda firma) tampoco cuenta: sale como lo que falta.
     if (!/c\.amount_cents - coalesce\(\(select sum\(r\.amount_cents\) from leg_charge_refunds r where r\.charge_id = c\.id and r\.status not in \('failed', 'rejected'\)\), 0\)::int as resto/.test(it) || !/const monto = centavos === "resto" \? Number\(t\.resto\) : centavos;/.test(it))
       falla(G, RD, 0, "intencionDevolucionTramo: «lo que falta» lo decide el servidor con el cobro bloqueado (lo cobrado menos lo devuelto o en camino)");
+    // 11 dic (l3fix) · El candado del cobro va en su PROPIA sentencia, antes de la que suma lo devuelto: en read committed, «for update» en la misma consulta
+    // re-lee el cobro tras esperar el candado pero la suma sale de la foto de antes (un «resto» viejo: la base lo rechaza y «Cancelar y devolver» a la vez que
+    // «Devolver al cliente» contestaba «Lo cobrado cambió» sin cancelar; din9w12p2 D).
+    { const iL = it.search(/await c\.query\(`select 1 from leg_charges where id = \$1::bigint for update`, \[cobro\]\);/), iR = it.search(/ as resto,/);
+      if (iL < 0 || iR < 0 || iL > iR) falla(G, RD, 0, "intencionDevolucionTramo: el cobro se bloquea en su propia sentencia ANTES de sumar lo devuelto (si no, tras esperar el candado la suma es vieja)"); }
     if (!/d = await tx\(async \(c\) => \{\s*const x = await intencionDevolucionTramo\(c, s, cobro, centavos, m, `dev-\$\{llave\}`\);/.test(cuerpoFn(rd, "devolverTramo"))) falla(G, RD, 0, "devolverTramo: «Devolver al cliente» por intencionDevolucionTramo, en su transacción");
     const vi = sinComent(VI), ce = cuerpoFn(vi, "cancelarEnvioEquipo");
     const iTx = ce.indexOf("r = await tx(async (c) => {"), iMov = ce.indexOf("tramo_mover("), iDev = ce.indexOf('RD.intencionDevolucionTramo(c, s, k.id, "resto", m, `dev-${devolver}-c${k.id}`)'), iAud = ce.indexOf('action: "reparto.cancelar"'), iFin = ce.indexOf("} catch (x) {");
