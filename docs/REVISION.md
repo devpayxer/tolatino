@@ -7429,3 +7429,8 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - «Cancelar · gratis» ahora pide confirmación.
 - Una devolución de más de ~$150 queda «por aprobar» con la segunda firma del equipo de dinero; el negocio lo ve dicho en pantalla.
 - Hecho por Sonnet. Opus revisó el dinero y lo arregló: la devolución pasa por el mismo camino que todas, el guardián volvió a su forma, y cerró una fuga por la que un negocio podía leer montos de devoluciones de otros. Sonnet verificó esos arreglos.
+
+## La app entra a la base con permisos mínimos (11 dic, E5 parte 1)
+- Nada que mirar en pantalla: es seguridad por dentro. La app ya no entra a la base como dueña: no puede borrar ni cambiar el historial (auditoría y tablas de solo inserción), ni cambiar la estructura de la base. Si un día alguien encuentra un fallo en la app, el daño posible es mucho menor.
+- La parte 2 (que cada persona solo vea sus propios documentos y antecedentes, aunque el código se equivoque) sube después.
+- Hecho por Opus; revisado tres veces por Sonnet (sin bloqueos; arreglados todos los menores, entre ellos que la clave de la app no quede guardada en las estadísticas de la base).
