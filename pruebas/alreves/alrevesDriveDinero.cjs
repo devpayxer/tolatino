@@ -34,6 +34,11 @@ const casos = [
   [U, 'M1: pasada la llave se manda con otra sin preguntar a Stripe', D, '      if (b.hallado) { await db()', '      if (false) { await db()', true],
   [U, 'M1: la consulta no contesta y se manda igual', D, '      if (!b.ok) { pendientes++; continue; }', '      if (!b.ok) { b; }', true],
   [U, 'M1: las horas de la llave pasan de las 24 h de Stripe', D, 'export const HORAS_LLAVE_DRIVE = 20;', 'export const HORAS_LLAVE_DRIVE = 30;', true],
+  // M2: dos corridas a la vez.
+  [U, 'M2: el «hecho» de la segunda corrida revienta con 23505', D, "values ($1::bigint, 'done', $2)`, [id, sid]).catch(yaHecho);", "values ($1::bigint, 'done', $2)`, [id, sid]);", true],
+  [U, 'M2: la nota de Ayuda revienta con 23505 después de devolver', D, "[x.entrega, n, `drive-ayuda-${x.idem}`, x.actorId, m]).catch(yaHecho);", "[x.entrega, n, `drive-ayuda-${x.idem}`, x.actorId, m]);", true],
+  [U, 'M2: «ya hecho» se traga cualquier error', D, 'const yaHecho = (e: unknown) => { if ((e as { code?: string })?.code !== "23505") throw e; };', 'const yaHecho = (e: unknown) => { void e; };', true],
+  [U, 'M2: el mismo crédito otra vez dice que devolvió', D, '      if (nuevo && k.closing ===', '      if (k.closing ===', true],
   // Propina con comisión.
   [T, 'la propina paga comisión (subtotal + propina)', P, 'total, subtotal: sub - desc, pm, userId', 'total, subtotal: sub - desc + propina, pm, userId', true],
   [T, 'el recobro sin la propina entera', K, 'export const recobroDe = (costo: number, propina: number) => costo + propina;', 'export const recobroDe = (costo: number, propina: number) => costo + Math.floor(propina * 0.9);', true],

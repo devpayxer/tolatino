@@ -40,8 +40,10 @@ const auditados = [];
 // La pasarela que ve drive-dinero: la real (simulador), salvo cuando la prueba pierde la respuesta de un reverso (M1): «perdida» = Stripe lo hizo y la
 // respuesta no llegó; «caida» = no salió y no hubo respuesta.
 let stripeContesta = 'si';
+// M2 · alVolver: lo que pasa justo cuando Stripe contestó el reverso y antes de anotarlo (otra corrida anota el mismo «hecho» en ese momento).
+let alVolver = null;
 const llamadas = { revertir: 0, buscar: 0 };
-const PX = { ...P, buscarRecobroDrive: async (...a) => { llamadas.buscar++; return P.buscarRecobroDrive(...a); }, revertirCobro: async (...a) => { llamadas.revertir++; if (stripeContesta === 'caida') return { ok: false, codigo: 'red', http: 0 }; const r = await P.revertirCobro(...a); return stripeContesta === 'perdida' ? { ok: false, codigo: 'red', http: 0 } : r; } };
+const PX = { ...P, buscarRecobroDrive: async (...a) => { llamadas.buscar++; return P.buscarRecobroDrive(...a); }, revertirCobro: async (...a) => { llamadas.revertir++; if (stripeContesta === 'caida') return { ok: false, codigo: 'red', http: 0 }; const r = await P.revertirCobro(...a); if (alVolver) { const f = alVolver; alVolver = null; await f(r); } return stripeContesta === 'perdida' ? { ok: false, codigo: 'red', http: 0 } : r; } };
 const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: PX }, './admin': { auditar: async (_c, a) => { auditados.push(a); } } });
 const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
 
@@ -361,6 +363,38 @@ async function main() {
       const e2 = await DR.ejecutarRecobrosDrive(P0.op, { horasLlave: 0 });
       ok(e2.hechos === 0 && (await q1(`select count(*)::int as n from sim_charge_transfer_reversals where payment_intent = $1`, [P0.pi])).n === 1, 'hecho una vez, no se repite');
     }, ({ fee, tr }) => ({ negocio: tr - 1275, doordash: 1275, tolatino: fee, cliente: 0, recobro: 'reverse:1275:done' }));
+    // 14 · M2: dos corridas a la vez (el cierre y el barrido; dos personas de Ayuda con la misma llave): una sola vez el dinero y ningún error.
+    await caso(14, 'dos corridas a la vez', async (P0) => {
+      const d = await entrega(P0.op); await aceptar(d, C); await mover(d, 'confirmed', 'picked_up', 'delivered');
+      stripeContesta = 'perdida';
+      await DR.cerrarDrive({ entrega: d, cierre: 'entregado', actorId: null, motivo: 'Entregado' }).finally(() => { stripeContesta = 'si'; });
+      // La otra corrida (A) movió el mismo dinero con la misma llave y anota su «hecho» justo cuando esta (B) recibe la respuesta de Stripe: B choca con el
+      // índice único al anotar (23505) cuando A confirma.
+      const cA = await db.connect();
+      let confirmaA = null;
+      alVolver = async (res) => {
+        await cA.query('begin');
+        const rid = (await cA.query(`select id from drive_recoveries where operation_id = $1::bigint and kind = 'reverse'`, [P0.op])).rows[0].id;
+        await cA.query(`insert into drive_recovery_results (recovery_id, outcome, stripe_id) values ($1, 'done', $2)`, [rid, res.id]);
+        confirmaA = new Promise((r) => setTimeout(r, 400)).then(() => cA.query('commit'));
+      };
+      let rB;
+      try {
+        rB = await DR.ejecutarRecobrosDrive(P0.op).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e }));
+        await confirmaA;
+      } finally { alVolver = null; cA.release(); }
+      ok(rB.ok, 'dos corridas del recobro a la vez: la que choca con el índice al anotar (23505) lo toma como «ya hecho» · ' + (rB.ok ? JSON.stringify(rB.v) : rB.e?.code ?? rB.e?.message));
+      const par = await Promise.allSettled([DR.ejecutarRecobrosDrive(P0.op), DR.ejecutarRecobrosDrive(P0.op), DR.ejecutarRecobrosDrive(P0.op)]);
+      ok(par.every((x) => x.status === 'fulfilled' && x.value.hechos === 0), 'y otras tres corridas después: nada que hacer');
+      ok((await q1(`select count(*)::int as n from drive_recovery_results x join drive_recoveries r on r.id = x.recovery_id where r.operation_id = $1::bigint and x.outcome = 'done'`, [P0.op])).n === 1, 'un solo «hecho» anotado');
+      ok((await q1(`select count(*)::int as n from sim_charge_transfer_reversals where payment_intent = $1`, [P0.pi])).n === 1, 'un solo reverso en el simulador');
+      const ay = await Promise.allSettled([1, 2].map(() => DR.devolverCulpaDoorDash({ entrega: d, centavos: 500, actorId: adm, motivo: 'Faltó la bebida', idem: `c14-${RUN}` })));
+      ok(ay.every((x) => x.status === 'fulfilled' && x.value.ok), 'dos personas de Ayuda con la misma llave a la vez: las dos ven «hecho» · ' + ay.map((x) => x.status === 'fulfilled' ? (x.value.ok ? 'ok' : x.value.msg.es) : x.reason?.code ?? x.reason?.message).join(' | '));
+      ok((await q1(`select count(*)::int as n from drive_ledger where operation_id = $1::bigint and kind = 'absorbed'`, [P0.op])).n === 1, 'una sola nota en el libro');
+      const k1 = await DR.creditoDoorDash({ entrega: d, centavos: 300, ref: `DD14-${RUN}`, actorId: adm });
+      const k2 = await DR.creditoDoorDash({ entrega: d, centavos: 300, ref: `DD14-${RUN}`, actorId: adm });
+      ok(k1.ok && k2.ok && k1.alNegocio === 300 && k2.alNegocio === 0, `el mismo crédito otra vez no devuelve ni dice que devolvió (${k1.alNegocio}, ${k2.alNegocio})`);
+    }, ({ fee, tr }) => ({ negocio: tr - 1275 + 300, doordash: 1275 - 300, tolatino: fee - 500 + 300 - 300, cliente: 500, recobro: 'reverse:1275:done return:300:done' }));
 
     console.log('\n  La tabla (centavos; T = lo que pagó el cliente, fee = comisión + cargo de servicio):');
     for (const t of tabla) console.log(`  ${t.n} · ${t.nombre.padEnd(40)} T ${t.T} fee ${t.fee} · cliente ${t.cliente} · negocio ${t.negocio} · DoorDash ${t.doordash} · To'Latino ${t.tolatino}${t.deuda ? ` (deuda ${t.deuda})` : ''}`);

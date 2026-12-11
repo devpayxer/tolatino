@@ -31,6 +31,9 @@ const CONTROL = new RegExp("[\\u0000-\\u001F\\u007F-\\u009F\\u200B-\\u200F\\u202
 const limpiarMotivo = (t: unknown) => (typeof t === "string" ? t : "").replace(CONTROL, " ").replace(/\s+/g, " ").trim();
 const entero = (x: unknown, min: number, max: number) => (typeof x === "number" && Number.isInteger(x) && x >= min && x <= max ? x : null);
 /* Lo que la pasarela contesta sin decir si lo hizo: se vuelve a preguntar con la misma llave (cobros › SIN_RESPUESTA). */
+/* M2 · Dos corridas a la vez (el cierre y el barrido, dos personas de Ayuda) mueven el mismo dinero con la misma llave (Stripe y el simulador lo hacen una
+   vez) y las dos lo anotan: la segunda choca con el índice único (23505) DESPUÉS de mover el dinero. Eso es «ya hecho», nunca un error. */
+const yaHecho = (e: unknown) => { if ((e as { code?: string })?.code !== "23505") throw e; };
 const SIN_RESPUESTA = new Set(["red", "api_error", "error", "rate_limit", "rate_limit_error", "lock_timeout", "idempotency_key_in_use", "idempotency_error"]);
 
 /* ── Las reglas ── */
@@ -229,6 +232,7 @@ export async function ejecutarRecobrosDrive(opId: string, o: { horasLlave?: numb
       where r.operation_id = $1::bigint and r.kind in ('reverse', 'return')
         and not exists (select 1 from drive_recovery_results x where x.recovery_id = r.id and x.outcome = 'done') order by r.id`, [opId])).rows;
   let hechos = 0, pendientes = 0;
+  const hecho = (id: string, sid: string) => db().query(`insert into drive_recovery_results (recovery_id, outcome, stripe_id) values ($1::bigint, 'done', $2)`, [id, sid]).catch(yaHecho);
   for (const r of R) {
     if (r.ultimo && !SIN_RESPUESTA.has(r.ultimo)) { pendientes++; continue; }
     const meta = { tl_drive: r.idem, operation_id: opId }, grupo = `drive-op-${opId}`;
@@ -237,13 +241,13 @@ export async function ejecutarRecobrosDrive(opId: string, o: { horasLlave?: numb
       const b = await pasarela.buscarRecobroDrive(r.idem, r.kind === "reverse" ? { pi: r.pi! } : { grupo, cuenta: r.acct! }).catch(() => ({ ok: false as const }));
       if (!b.ok) { pendientes++; continue; }                       // la consulta no contestó: el próximo barrido vuelve a preguntar
       if ("varios" in b) { await db().query(`insert into drive_recovery_results (recovery_id, outcome, code) values ($1::bigint, 'failed', 'varios_en_stripe')`, [r.id]); pendientes++; continue; }
-      if (b.hallado) { await db().query(`insert into drive_recovery_results (recovery_id, outcome, stripe_id) values ($1::bigint, 'done', $2)`, [r.id, b.hallado.id]); hechos++; continue; }
+      if (b.hallado) { await hecho(r.id, b.hallado.id); hechos++; continue; }
       llave = `${r.idem}-v${H > 0 ? Math.floor(r.horas / H) : 1}`;
     }
     const g = r.kind === "reverse"
       ? (r.pi ? await pasarela.revertirCobro(r.pi, r.n, llave, meta).catch(() => ({ ok: false as const, id: undefined, codigo: "error" })) : { ok: false as const, id: undefined, codigo: "sin_cobro" })
       : (r.acct ? await pasarela.transferir({ centavos: r.n, destino: r.acct, grupo, idem: llave, meta }).catch(() => ({ ok: false as const, id: undefined, codigo: "error" })) : { ok: false as const, id: undefined, codigo: "sin_cuenta" });
-    if (g.ok && g.id) { await db().query(`insert into drive_recovery_results (recovery_id, outcome, stripe_id) values ($1::bigint, 'done', $2)`, [r.id, g.id]); hechos++; }
+    if (g.ok && g.id) { await hecho(r.id, g.id); hechos++; }
     else { await db().query(`insert into drive_recovery_results (recovery_id, outcome, code) values ($1::bigint, 'failed', left($2, 60))`, [r.id, String(g.codigo ?? "error")]); pendientes++; }
   }
   return { hechos, pendientes };
@@ -271,7 +275,7 @@ export async function devolverCulpaDoorDash(x: { entrega: string; centavos: numb
   const d = await devolverOperacion({ opId: k.op, centavos: n, kinds: ["full"], por: "admin", actorId: x.actorId, motivo: m, idem: `drive-ayuda-${x.idem}`, conservar: true });
   if (!d.ok) return d;
   await db().query(`insert into drive_ledger (delivery_id, city_id, kind, amount_cents, idem_key, source, created_by, note) select d.id, d.city_id, 'absorbed', $2, $3, 'staff', $4::uuid, $5 from drive_deliveries d where d.id = $1::bigint`,
-    [x.entrega, n, `drive-ayuda-${x.idem}`, x.actorId, m]);
+    [x.entrega, n, `drive-ayuda-${x.idem}`, x.actorId, m]).catch(yaHecho);
   return { ok: true };
 }
 
@@ -294,9 +298,10 @@ export async function creditoDoorDash(x: { entrega: string; centavos: number; re
           where k.delivery_id = $1::bigint`, [x.entrega])).rows[0];
       if (!k) throw Object.assign(new Error("drive: sin cierre"), { hint: "drive_sin_cierre" });
       op = k.op;
-      await c.query(`insert into drive_ledger (delivery_id, city_id, kind, amount_cents, idem_key, source, created_by, note) select d.id, d.city_id, 'credit', $2, $3, 'report', $4::uuid, $5 from drive_deliveries d where d.id = $1::bigint`,
-        [x.entrega, n, `drive-credit-${x.ref}`, x.actorId, `DoorDash ${x.ref}`]);
-      if (k.closing === "delivered" && k.ayuda > 0) {
+      const nuevo = (await c.query(`insert into drive_ledger (delivery_id, city_id, kind, amount_cents, idem_key, source, created_by, note) select d.id, d.city_id, 'credit', $2, $3, 'report', $4::uuid, $5 from drive_deliveries d where d.id = $1::bigint returning id`,
+        [x.entrega, n, `drive-credit-${x.ref}`, x.actorId, `DoorDash ${x.ref}`])).rowCount;
+      // El mismo crédito otra vez (su llave ya estaba): ya se hizo; no se devuelve ni se dice que se devolvió.
+      if (nuevo && k.closing === "delivered" && k.ayuda > 0) {
         alNegocio = devolverAlNegocio(n, k.costo, k.cliente, k.tomado, k.devuelto);
         if (alNegocio > 0) await c.query(`insert into drive_recoveries (delivery_id, city_id, business_id, operation_id, kind, amount_cents, idem_key, reason, created_by) select d.id, d.city_id, d.business_id, d.operation_id, 'return', $2, $3, $4, $5::uuid from drive_deliveries d where d.id = $1::bigint`,
           [x.entrega, alNegocio, `drive-ret-${x.ref}`, `Crédito de DoorDash ${x.ref}`, x.actorId]);
