@@ -20,6 +20,7 @@ for par in "tolatino_lectura:${DB_LECTURA_PASSWORD:-}" "tolatino_monitor:${DB_MO
   hex "$v" || { echo "[roles] ✗ la clave de $rol no es hex de 32 a 128 caracteres" >&2; exit 1; }
   sql="$sql alter role $rol password '$v';"
 done
-# Sin registro de la orden (lleva la clave), ni cuando dura ni cuando falla: solo para esta sesión.
-printf 'set log_statement = none;\nset log_min_duration_statement = -1;\nset log_min_error_statement = panic;\n%s\n' "$sql" | psql >/dev/null
+# Sin registro de la orden (lleva la clave), ni cuando dura ni cuando falla, ni en pg_stat_statements (lo lee tolatino_monitor con pg_monitor; si el
+# módulo no está cargado, el set queda como una variable más y no falla): solo para esta sesión.
+printf 'set log_statement = none;\nset log_min_duration_statement = -1;\nset log_min_error_statement = panic;\nset pg_stat_statements.track = '"'"'none'"'"';\n%s\n' "$sql" | psql >/dev/null
 echo "[roles] claves puestas (tolatino_app${DB_LECTURA_PASSWORD:+, tolatino_lectura}${DB_MONITOR_PASSWORD:+, tolatino_monitor})"

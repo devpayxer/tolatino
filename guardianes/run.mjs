@@ -34374,10 +34374,17 @@ const guardianes = {
         if (!ok) falla(G, deArchivo(k), 0, `${n}() es security definer (corre como el dueño) y PUBLIC la puede ejecutar: «revoke execute on function ${n}(…) from public» después de su última definición, y grant solo a quien la llama`);
       }
       // Una migración posterior a la 0390 que crea tablas o disparadores aplica los permisos ella misma (sin ventana hasta el refresco de migrar.sh).
+      // Cuenta: create [or replace] [constraint] trigger, create [unlogged|temp] table (también dentro de un do $$…$$), y una función que queda en
+      // «solo raise» (begin raise exception …; end): su tabla pasa a ser de solo inserción. El cierre «select tolatino_privilegios();» cuenta solo
+      // fuera de un cuerpo $$…$$ (dentro de una función no corre al migrar) y después de lo último que crea.
+      const SOLO_RAISE = /^\s*begin\s+raise\s+exception[^;]*;\s*end;?\s*$/;
       for (const x of migs.filter((y) => y > "0390")) {
         const t = sinSql(`${MD}/${x}`).toLowerCase();
-        const ultimaCrea = Math.max(t.lastIndexOf("create table"), t.lastIndexOf("create trigger"), t.lastIndexOf("create unlogged table"));
-        if (ultimaCrea >= 0 && !(t.lastIndexOf("select tolatino_privilegios();") > ultimaCrea)) falla(G, `${MD}/${x}`, t.slice(0, ultimaCrea).split("\n").length, "crea una tabla o un disparador y no termina con «select tolatino_privilegios();»: hasta el refresco de migrar.sh la app tendría delete/update en una tabla de solo inserción");
+        let ultimaCrea = -1;
+        for (const m of t.matchAll(/\bcreate\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\b|\bcreate\s+(?:(?:unlogged|temp|temporary)\s+)?table\b/g)) ultimaCrea = Math.max(ultimaCrea, m.index);
+        for (const m of t.matchAll(/create (?:or replace )?function\s+(?:public\.)?\w+\s*\([^)]*\)[\s\S]*?\$(\w*)\$([\s\S]*?)\$\1\$[^;]*;/g)) if (SOLO_RAISE.test(m[2])) ultimaCrea = Math.max(ultimaCrea, m.index);
+        const fuera = t.replace(/\$(\w*)\$[\s\S]*?\$\1\$/g, (z) => " ".repeat(z.length));
+        if (ultimaCrea >= 0 && !(fuera.lastIndexOf("select tolatino_privilegios();") > ultimaCrea)) falla(G, `${MD}/${x}`, t.slice(0, ultimaCrea).split("\n").length, "crea una tabla o un disparador (o deja una función de disparador en solo raise: su tabla pasa a solo inserción) y no termina con «select tolatino_privilegios();» fuera de un cuerpo $$…$$: hasta el refresco de migrar.sh la app tendría delete/update en una tabla de solo inserción");
       }
       // Lo que el código bloquea (for update / for share / on conflict do update) en una tabla de solo inserción pide update: tiene que estar en la
       // lista de excepciones de tolatino_privilegios(); si no, la app recibe «permission denied».
@@ -34388,7 +34395,7 @@ const guardianes = {
       for (const m of todo.matchAll(/create trigger (\w+)\s+before (?:update or delete|delete or update) on (?:public\.)?(\w+)[^;]*?execute (?:function|procedure) (?:public\.)?(\w+)\s*\(/g)) disp.set(`${m[1]}@${m[2]}`, [m[2], m[3]]);
       const soloIns = new Set([...disp.values()].filter(([, fn]) => soloRaise(fn)).map(([tb]) => tb));
       const LOCK = /\bfor\s+(?:update|share|no\s+key\s+update|key\s+share)\b|\bdo\s+update\b/gi;
-      const fuentes = [...codigo.filter((f) => /^(apps\/[^/]+\/.*\.tsx?|scripts\/.*\.mjs)$/.test(f) && !f.includes("/node_modules/")), ...migs.map((x) => `${MD}/${x}`)];
+      const fuentes = [...new Set([...codigo.filter((f) => /^(apps|packages|scripts)\/.*\.(tsx?|jsx?|cjs|mjs|sql)$/.test(f) && !/\/(node_modules|\.next|dist|build)\//.test(f)), ...migs.map((x) => `${MD}/${x}`)])];
       for (const f of fuentes) {
         if (!existsSync(f)) continue;
         const t = readFileSync(f, "utf8");
@@ -34396,7 +34403,7 @@ const guardianes = {
         for (const m of t.matchAll(LOCK)) {
           const ctx = t.slice(Math.max(0, m.index - 4000), m.index), k = Math.max(ctx.lastIndexOf(";"), ctx.lastIndexOf("`"), ctx.lastIndexOf("$$"));
           const st = ctx.slice(k + 1).toLowerCase();
-          for (const tb of soloIns) if (!exc.has(tb) && new RegExp(`\\b(?:from|join|into|update|,)\\s*${tb}\\b`).test(st))
+          for (const tb of soloIns) if (!exc.has(tb) && new RegExp(`(?:\\bfrom|\\bjoin|\\binto|\\bupdate|,)\\s*(?:only\\s+)?(?:"?public"?\\.)?"?${tb}"?(?![\\w])`).test(st))
             falla(G, f, t.slice(0, m.index).split("\n").length, `bloquea filas de ${tb} (${m[0].toLowerCase()}), de solo inserción, y ${tb} no está en la lista de excepciones de tolatino_privilegios() (0390): la app no tiene update ahí`);
         }
       }
@@ -34425,6 +34432,7 @@ const guardianes = {
     if ((mi.match(/\n\s*(t=\$SECONDS; )?refrescar\n/g) ?? []).length < 2) falla(G, MI, 0, "migrar.sh refresca (y pone los permisos) después de las migraciones y después de la semilla de pruebas");
     // roles.sh: la clave va por la entrada de psql, sin registro, sin imprimirse.
     const ro = sinSh(RO);
+    if (!/set pg_stat_statements\.track = (?:'|'"'"')none(?:'|'"'"');/.test(ro)) falla(G, RO, 0, "roles.sh no apaga pg_stat_statements en su sesión (set pg_stat_statements.track = 'none'): la orden con la clave quedaría en la vista que lee tolatino_monitor");
     if (!/set log_min_error_statement = panic;/.test(ro)) falla(G, RO, 0, "roles.sh no registra la orden ni cuando falla (set log_min_error_statement = panic): un error la escribiría con la clave en el registro");
     if (!/set log_statement = none;/.test(ro) || !/\| psql >\/dev\/null/.test(ro)) falla(G, RO, 0, "roles.sh manda la clave por la entrada de psql, sin registrar la orden (log_statement = none) y sin imprimir lo que contesta");
     if (/\becho\b[^\n]*\$(DB_APP_PASSWORD|DB_LECTURA_PASSWORD|DB_MONITOR_PASSWORD|v)\b/.test(ro) || /psql -c "[^"]*password/.test(ro)) falla(G, RO, 0, "roles.sh imprime una clave o la pone en la línea de órdenes");

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /* 9b-3 · La analítica con 5 M de eventos (LAUNCH L207; 0133: app_events por mes + app_events_dia). Llena 13 meses de eventos de 1 M de vecinos
    y mide el Super Admin (embudo, aperturas de las apps, Analítica › Comunidad) y el barrido (app_events_al_dia: el resumen de ayer y hoy, y el
-   mes que pasa la retención). Uso: DATABASE_URL=… node scripts/carga/analitica-1m.mjs [--sin-generar] */
+   mes que pasa la retención). Uso: DATABASE_URL=… node scripts/carga/analitica-1m.mjs [--sin-generar]
+   E5 · Corre como el DUEÑO de la base (tolatino, superusuario): app_events_mes solo acepta meses de hoy ± 3 a quien no lo es (0390), y aquí
+   se crean 13 meses atrás. Nunca con DATABASE_URL de tolatino_app. */
 import { analizar, anotar, app, candado, fin, guardarMeta, medir, meta, n, porLotes, q, STAFF, uno } from "./lib/comun.mjs";
 
 await candado();

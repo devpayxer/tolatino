@@ -27,6 +27,7 @@ const casos = [
   [M0, "    raise exception 'app_events_mes: % fuera de hoy ± 3 meses', p using errcode = '22008';", "    null;"],
   [M0, 'revoke execute on function app_events_mes(date) from tolatino_app;\n', ''],
   [RO, 'set log_min_error_statement = panic;\\n', ''],
+  [RO, "set pg_stat_statements.track = '\"'\"'none'\"'\"';\\n", ''],
 ];
 // Migraciones nuevas que le devuelven un poder de dueño a un rol de servicio (se crean y se borran).
 const nuevas = [
@@ -38,9 +39,19 @@ const nuevas = [
   'grant insert on users to tolatino_lectura;',
   'create or replace function zz_alreves_definer() returns int language sql security definer set search_path = public, pg_temp as $$ select 1 $$;',
   'create table zz_alreves_sin_permisos (id bigint primary key);',
+  'create or replace trigger zz_alreves_t before insert on users for each row execute function hoy_en_ciudad();',
+  'create unlogged table zz_alreves_sin_permisos (id bigint primary key);',
+  "create table zz_alreves_sin_permisos (id bigint primary key);\ncreate or replace function zz_alreves_cierre() returns void language plpgsql as $$ begin perform 1; end $$;\ndo $$ begin raise notice '%', 'select tolatino_privilegios();'; end $$;",
+  "create or replace function zz_alreves_inmutable() returns trigger language plpgsql as $$ begin raise exception 'solo inserción'; end $$;",
+  'create or replace function zz_alreves_bloquea() returns void language sql as $$ select 1 from public.audit_entries where false for update $$;',
+];
+// Archivos nuevos (fuera de las migraciones) que bloquean una tabla de solo inserción que no está en la lista: el guardián mira packages/** y .js/.cjs/.mjs.
+const archivosNuevos = [
+  ['packages/db/zz-alreves-bloquea.mjs', 'export const q = `select id from audit_entries where false for update`;\n'],
+  ['apps/web/lib/zz-alreves-bloquea.cjs', 'module.exports = "insert into public.audit_entries (action) values ($1) on conflict (id) do update set action = excluded.action";\n'],
 ];
 let bien = 0, total = 0;
-const guardian = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return { falla: false, out: '' }; } catch (e) { return { falla: true, out: String(e.stderr).split('\n').find((l) => l.includes('[')) || '' }; } };
+const guardian = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return { falla: false, out: '' }; } catch (e) { const ls = String(e.stderr).split('\n'); return { falla: true, out: ls.find((l) => l.includes(`[${G}]`) && !l.startsWith('⚠')) || ls.find((l) => l.includes('[')) || '' }; } };
 for (const [f, a, b] of casos) {
   total++;
   const ruta = path.join(R, f);
@@ -58,6 +69,15 @@ for (const sql of nuevas) {
   fs.writeFileSync(ruta, `begin;\n${sql}\ncommit;\n`);
   let r; try { r = guardian(); } finally { fs.unlinkSync(ruta); }
   console.log(`  ${r.falla ? '✓' : '✗'} ${G} al revés (migración nueva: ${sql})${r.out ? ' → ' + r.out.trim().slice(0, 150) : ''}`); if (r.falla) bien++;
+}
+for (const [f, txt] of archivosNuevos) {
+  total++;
+  const ruta = path.join(R, f);
+  if (fs.existsSync(ruta)) { console.log(`  ✗ ${G}: ${f} ya existe (no lo piso)`); continue; }
+  fs.writeFileSync(ruta, txt);
+  let r; try { r = guardian(); } finally { fs.unlinkSync(ruta); }
+  const ok = r.falla && r.out.includes(f);
+  console.log(`  ${ok ? '✓' : '✗'} ${G} al revés (archivo nuevo ${f} que bloquea una tabla de solo inserción)${r.out ? ' → ' + r.out.trim().slice(0, 150) : ''}`); if (ok) bien++;
 }
 // Puerta de apertura: con TOLATINO_FASE=9, una DATABASE_URL de infra/produccion que entra como el dueño (hoy compose-app; lo cambia E6) hace fallar.
 {
@@ -159,6 +179,42 @@ rollback;
   const [trunc, borrables, sinBorrar] = String(q.stdout).trim().split(' ').map(Number);
   const ok = q.status === 0 && trunc === 0 && borrables === 0 && sinBorrar >= 50;
   console.log(`  ${ok ? '✓' : '✗'} base: ninguna tabla con truncate para la app (${trunc}), ninguna de solo inserción borrable (${borrables}); ${sinBorrar} tablas sin delete${q.status === 0 ? '' : ' → ' + String(q.stderr).slice(0, 160)}`); if (ok) bien++;
+
+  // roles.sh y pg_stat_statements: la base de las pruebas no carga el módulo (shared_preload_libraries), así que se levanta una base aparte, SOLO para
+  // esto, con el módulo cargado y la misma imagen; ahí corre roles.sh (con su fakecompose) y luego se busca la clave en pg_stat_statements. Al revés:
+  // la misma orden SIN el set (una copia de roles.sh sin esa línea, fuera del repo) sí la deja ahí, así se sabe que la prueba ve lo que mira.
+  {
+    const PG = `${base}-pgss`, img = String(spawnSync('docker', ['inspect', base, '--format', '{{.Config.Image}}'], { encoding: 'utf8' }).stdout).trim();
+    const crypto = require('crypto'), os = require('os');
+    const hex = () => crypto.randomBytes(24).toString('hex');
+    const sh = (args, opt = {}) => spawnSync(args[0], args.slice(1), { encoding: 'utf8', ...opt });
+    const enPg = (sql) => sh(['docker', 'exec', '-i', PG, 'psql', '-h', '127.0.0.1', '-U', 'tolatino', '-d', 'tolatino', '-qAt', '-v', 'ON_ERROR_STOP=1'], { input: sql });
+    const conClave = () => Number(String(enPg("select count(*) from pg_stat_statements where query ilike '%password%';").stdout).trim());
+    const correr = (guion) => sh(['bash', guion, path.join(R, 'pruebas/fakecompose.sh'), 'x'], { cwd: R, env: { ...process.env, PRUEBAS_DB_CONT: PG, DB_APP_PASSWORD: hex(), DB_LECTURA_PASSWORD: '', DB_MONITOR_PASSWORD: '' } });
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tl-alreves-pgss-'));
+    total += 2;
+    try {
+      sh(['docker', 'rm', '-f', PG]);
+      const up = sh(['docker', 'run', '-d', '--name', PG, '-e', 'POSTGRES_USER=tolatino', '-e', 'POSTGRES_DB=tolatino', '-e', `POSTGRES_PASSWORD=${hex()}`, img, '-c', 'shared_preload_libraries=pg_stat_statements', '-c', 'pg_stat_statements.track=all']);
+      if (up.status !== 0) throw new Error('no arrancó la base aparte: ' + String(up.stderr).slice(0, 160));
+      let listo = false;
+      for (let i = 0; i < 90 && !listo; i++) { listo = enPg("select 1 from pg_extension limit 1; select current_setting('shared_preload_libraries');").stdout.includes('pg_stat_statements'); if (!listo) spawnSync('sleep', ['1']); }
+      if (!listo) throw new Error('la base aparte no quedó lista en 90 s');
+      const prep = enPg('create extension if not exists pg_stat_statements; create role tolatino_app; create role tolatino_lectura; create role tolatino_monitor; select pg_stat_statements_reset();');
+      if (prep.status !== 0) throw new Error('preparar: ' + String(prep.stderr).slice(0, 160));
+      const r1 = correr(path.join(R, RO));
+      const n1 = conClave();
+      const ok1 = r1.status === 0 && n1 === 0;
+      console.log(`  ${ok1 ? '✓' : '✗'} base aparte con pg_stat_statements: tras roles.sh, ${n1} filas con «password»${r1.status === 0 ? '' : ' → roles.sh: ' + String(r1.stderr).slice(0, 160)}`); if (ok1) bien++;
+      const copia = path.join(dir, 'roles-sin-set.sh');
+      fs.writeFileSync(copia, fs.readFileSync(path.join(R, RO), 'utf8').replace("set pg_stat_statements.track = '\"'\"'none'\"'\"';\\n", ''));
+      const r2 = correr(copia);
+      const n2 = conClave();
+      const ok2 = r2.status === 0 && n2 > 0;
+      console.log(`  ${ok2 ? '✓' : '✗'} al revés: la misma orden sin el set deja ${n2} fila(s) con «password» en pg_stat_statements (la prueba de arriba ve lo que mira)`); if (ok2) bien++;
+    } catch (e) { console.log(`  ✗ base aparte con pg_stat_statements: ${String(e.message).slice(0, 200)}`); }
+    finally { sh(['docker', 'rm', '-f', PG]); fs.rmSync(dir, { recursive: true, force: true }); }
+  }
 }
 console.log(`\n${bien}/${total} al revés`);
 require('../lib/alreves-fin.cjs')(R, { heredar: true });

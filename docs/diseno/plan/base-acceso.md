@@ -39,9 +39,14 @@ esquema ni leer datos delicados de otra persona.
   `revoke execute … from public` y la da a quien la llama (guardián), y `tolatino_privilegios()` lo vuelve a
   quitar como red. `app_events_mes` acepta solo meses de hoy ± 3 para quien no es superusuario y la app no la
   ejecuta directo (`app_events_al_dia` sí, como el dueño).
-- **Sin ventana:** una migración posterior a la 0390 que crea tablas o disparadores termina con
-  `select tolatino_privilegios();` (guardián): los permisos quedan bien en la misma transacción, no en el refresco
+- **Sin ventana:** una migración posterior a la 0390 que crea tablas o disparadores (`create [or replace]
+  [constraint] trigger`, `create [unlogged] table`, también dentro de un `do`) o deja una función de disparador
+  que solo rechaza (su tabla pasa a solo inserción) termina con `select tolatino_privilegios();` fuera de todo
+  cuerpo `$$…$$` (guardián): los permisos quedan bien en la misma transacción, no en el refresco
   de `migrar.sh`.
+- **La clave de cada rol** la pone `packages/db/roles.sh` por la entrada de psql, con la sesión sin registro
+  (`log_statement`, `log_min_duration_statement`, `log_min_error_statement`) y sin `pg_stat_statements`
+  (`pg_stat_statements.track = 'none'`: esa vista la lee `tolatino_monitor`).
 - **Puerta de apertura:** con `TOLATINO_FASE=9` el guardián falla si alguna `DATABASE_URL` de `infra/produccion`
   entra como `tolatino` (hasta entonces, aviso; el cambio es de E6).
 - **Tablas nuevas:** `alter default privileges` del dueño da a `tolatino_app` las filas y a `tolatino_lectura` el
