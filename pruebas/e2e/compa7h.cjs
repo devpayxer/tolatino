@@ -403,7 +403,11 @@ const HOY = sql(`select extract(dow from now() at time zone 'America/New_York'):
   await pa.goto(B + '/admin/compa?tab=can'); await pa.waitForSelector('text=REGISTRO DE ENTRADA');
   const ta = await texto(pa);
   ok(/ENTRADAS · 24 H/.test(ta) && /RECHAZADAS · 24 H/.test(ta) && /Simulador del sandbox/.test(ta), 'cifras y el modo (simulador del sandbox)');
-  ok(!/¿cómo reservo una mesa\?|4242|5705550122|570 555 0122|\(570\) 555-0122/.test(ta), 'el registro no muestra el texto ni el teléfono');
+  // La huella corta del registro («teléfono #4242ab») es hex al azar (DATOS_SECRET nuevo en cada servidor): «4242» dentro de ella no es la tarjeta.
+  // Se busca el texto y los números sembrados como palabra entera (sin hex pegado); «4242» suelto sigue siendo la tarjeta de prueba.
+  const FUGA = /¿cómo reservo una mesa\?|(?<![0-9a-f])(?:4242|5705550122|570 555 0122)(?![0-9a-f])|\(570\) 555-0122/;
+  ok(FUGA.test('tarjeta 4242 4242') && FUGA.test('tel 5705550122') && FUGA.test('¿cómo reservo una mesa?') && !FUGA.test('teléfono #4242ab · con cuenta') && !FUGA.test('teléfono #ab4242 · con cuenta'), 'la búsqueda de fugas ve la tarjeta, el teléfono y el texto, y no confunde una huella hex con 4242');
+  ok(!FUGA.test(ta), 'el registro no muestra el texto ni el teléfono');
   ok(/teléfono #[a-f0-9]{6} · con cuenta/.test(ta) && /MANDÓ UN ENLACE/.test(ta) && /STOP/.test(ta), 'muestra una huella corta, si era una cuenta y qué pasó');
   await pa.screenshot({ path: OUT + 'e7h-admin-canales-1360.png', fullPage: true });
   await pa.getByText(`SMS · To'Latino`, { exact: true }).first().click();
