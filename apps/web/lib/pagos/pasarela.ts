@@ -984,6 +984,46 @@ export const pasarela = {
     } catch { return { ok: false }; }
   },
 
+  /* ── 9dd-2 (M1) · El recobro de DoorDash Drive que quedó sin respuesta pasadas las horas de la llave (Stripe la olvida a las 24 h; lib/drive-dinero.ts ›
+     ejecutarRecobrosDrive): se busca por su dato propio (metadata tl_drive = drive_recoveries.idem_key) entre las reversiones de la transferencia del cargo
+     destino del pedido (el reverso; la transferencia sale de latest_charge) o entre las transferencias del grupo del pedido (la devolución al negocio,
+     drive-op-<pedido>). Listas, no búsqueda eventual. Solo lectura; tres respuestas, nunca un booleano. El modo es el del cobro o el de la cuenta. ── */
+  async buscarRecobroDrive(ref: string, x: { pi: string } | { grupo: string; cuenta: string }): Promise<Consulta> {
+    const rev = "pi" in x, modo = modoDe(rev ? x.pi : x.cuenta);
+    if (!/^drive-[A-Za-z0-9-]{3,180}$/.test(ref) || modo === "apagado" || (!rev && !/^drive-op-\d{1,18}$/.test(x.grupo))) return { ok: false };
+    if (modo === "simulador") {
+      if (process.env.TOLATINO_SIM_CONSULTA === "caida") return { ok: false };
+      try {
+        const L = "pi" in x
+          ? (await db().query<{ id: string; amount_cents: number; creado: string | null }>(`select id, amount_cents, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as creado from sim_charge_transfer_reversals where payment_intent = $1 and metadata->>'tl_drive' = $2 order by created_at limit 11`, [x.pi, ref])).rows
+          : (await db().query<{ id: string; amount_cents: number; creado: string | null }>(`select id, amount_cents, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as creado from sim_transfers where transfer_group = $1 and destination = $2 and metadata->>'tl_drive' = $3 order by created_at limit 11`, [x.grupo, x.cuenta, ref])).rows;
+        const H = L.map((y): Hallado => ({ id: y.id, estado: "hecho", centavos: y.amount_cents, creado: y.creado }));
+        return H.length > 1 ? { ok: true, varios: H } : { ok: true, hallado: H[0] ?? null };
+      } catch { return { ok: false }; }
+    }
+    try {
+      let ruta = "/v1/transfers", filtro: Record<string, string> = {};
+      if ("pi" in x) {
+        const p = await stripe<{ latest_charge?: { transfer?: string | { id?: string } | null } | string | null }>("GET", `/v1/payment_intents/${encodeURIComponent(x.pi)}`, { expand: ["latest_charge"] });
+        const lc = p.latest_charge && typeof p.latest_charge === "object" ? p.latest_charge.transfer : null;
+        const tr = typeof lc === "string" ? lc : lc?.id ?? null;
+        if (!tr) return { ok: true, hallado: null };   // sin transferencia no hubo reverso
+        ruta = `/v1/transfers/${encodeURIComponent(tr)}/reversals`;
+      } else filtro = { transfer_group: x.grupo };
+      const H: Hallado[] = [];
+      let tras: string | undefined;
+      for (let i = 0; i < 20; i++) {
+        const p = await stripe<{ data: { id: string; amount: number; created?: number; metadata?: Record<string, string> }[]; has_more: boolean }>("GET", ruta, { ...filtro, limit: 100, ...(tras ? { starting_after: tras } : {}) });
+        // Una reversión o una transferencia de Stripe existe o no (no tiene estado intermedio): si está, se hizo.
+        for (const y of p.data) if (y.metadata?.tl_drive === ref) H.push({ id: y.id, estado: "hecho", centavos: y.amount, creado: creadoDe(y.created) });
+        if (!p.has_more || !p.data.length) break;
+        tras = p.data[p.data.length - 1]!.id;
+        if (i === 19) return { ok: false }; // más de 2000: no se decide con una lista a medias
+      }
+      return H.length > 1 ? { ok: true, varios: H } : { ok: true, hallado: H[0] ?? null };
+    } catch { return { ok: false }; }
+  },
+
   /* ── 9k · Conciliación: lo que dice «Stripe» de un día (UTC). Con Stripe de verdad, la API (paginada de 100 en 100; los payouts, por cuenta
      conectada con su cabecera); en el sandbox, el simulador. Solo lectura. ── */
   /* 9 dic (modo por cuenta) · Fuera de producción con clave, los DOS lados juntos (cada fila del libro se compara con el lado de su id): el simulador (lo

@@ -31297,7 +31297,12 @@ const guardianes = {
     const d = sinComent(D), p = sinComent(P), sp = (x) => x.replace(/\s+/g, " ");
     const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
     if (!/async revertirCobro\(pi: string, centavos: number, idem: string/.test(p) || !/\/v1\/transfers\/\$\{encodeURIComponent\(tr\)\}\/reversals/.test(p)) falla(G, P, 0, "pasarela.revertirCobro revierte la transferencia del cargo destino (latest_charge.transfer → reversals)");
-    if (!/pasarela\.revertirCobro\(r\.pi, r\.n, r\.idem, meta\)/.test(d)) falla(G, D, 0, "el reverso sale con la llave del movimiento (drive_recoveries.idem_key)");
+    if (!/pasarela\.revertirCobro\(r\.pi, r\.n, llave, meta\)/.test(d) || !/let llave = r\.idem;/.test(d)) falla(G, D, 0, "el reverso sale con la llave del movimiento (drive_recoveries.idem_key)");
+    // M1 · Pasadas las horas de la llave, se pregunta a Stripe por el dato propio ANTES de mandar con otra llave (nunca dos reversos).
+    const ej = sp(cuerpoFn(d, "ejecutarRecobrosDrive"));
+    if (!/export const HORAS_LLAVE_DRIVE = (1\d|2[0-3]);/.test(d) || !/if \(r\.horas >= H && [^)]*\)\) \{ const b = await pasarela\.buscarRecobroDrive\(r\.idem, /.test(ej) || !/if \(b\.hallado\) \{ await db\(\)\.query\(`insert into drive_recovery_results \(recovery_id, outcome, stripe_id\) values \(\$1::bigint, 'done', \$2\)`, \[r\.id, b\.hallado\.id\]\); hechos\+\+; continue; \}/.test(ej) || !/if \(!b\.ok\) \{ pendientes\+\+; continue; \}/.test(ej) || !/llave = `\$\{r\.idem\}-v/.test(ej) || /llave = `/.test(ej.split("buscarRecobroDrive")[0]))
+      falla(G, D, 0, "M1: pasadas HORAS_LLAVE_DRIVE (< 24 h, cuando Stripe olvida la llave), primero se pregunta a Stripe por tl_drive (buscarRecobroDrive): si salió, hecho; si la consulta no contesta, no se manda; solo si no está, otra llave");
+    if (!/async buscarRecobroDrive\(ref: string, x: \{ pi: string \} \| \{ grupo: string; cuenta: string \}\): Promise<Consulta>/.test(p) || !/metadata->>'tl_drive' = \$2/.test(p) || !/y\.metadata\?\.tl_drive === ref/.test(p)) falla(G, P, 0, "M1: pasarela.buscarRecobroDrive busca el reverso y la devolución por su metadata tl_drive");
     if (/application_fee|revertirTransferencia\(|pasarela\.devolver\(|pasarela\.cobrar\(/.test(d)) falla(G, D, 0, "el recobro de Drive no va por application_fee, ni por otra reversión ni por una devolución directa: un solo camino (revertirCobro)");
     for (const f of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(f) || f === D || f === P) continue;
@@ -35012,6 +35017,8 @@ const guardianes = {
         revertirTransferencia: [true, (P, x) => P.revertirTransferencia(x.tr, 100, "g-rev")],
         // 9dd-2 · El recobro de Drive: el modo es el del cobro (pi_sim_ al simulador; uno real, a Stripe), como devolver.
         revertirCobro: [true, (P, x) => P.revertirCobro(x.pi, 100, "g-rc")],
+        // 9dd-2 (M1) · La consulta del recobro de Drive: el reverso por el modo del cobro; la devolución al negocio, por el de su cuenta.
+        buscarRecobroDrive: [true, async (P, x) => { await P.buscarRecobroDrive("drive-rev-1", { pi: x.pi }); return P.buscarRecobroDrive("drive-dd-ret-1", { grupo: "drive-op-1", cuenta: x.acct }); }],
         cobrarDirecto: [true, (P, x) => P.cobrarDirecto({ centavos: 1000, pm: x.pm, idem: "g-dir", meta })],
         cobrarFuera: [true, (P, x) => P.cobrarFuera({ centavos: 1000, comision: 100, destino: x.acct, pm: x.pm, idem: "g-fue", meta })],
         cobrar: [true, (P, x) => P.cobrar(x.pi, 1000, 100)],

@@ -29,6 +29,11 @@ const casos = [
   [U, 'dos créditos devuelven N cada uno (la cuenta no resta lo ya devuelto)', K, 'cubreNegocio(costo, cliente) - devuelto, tomado - devuelto', 'cubreNegocio(costo, cliente), tomado - devuelto', true],
   [U, 'dos créditos devuelven N cada uno (la base no suma lo ya devuelto)', M3, '  if new.amount_cents > greatest(0, d.fee_cents + d.tax_cents - s.customer_cents) - devuelto then', '  if new.amount_cents > greatest(0, d.fee_cents + d.tax_cents - s.customer_cents) then', true],
   [U, 'el crédito se calcula con lo vivo en vez de lo ya devuelto', D, 'devolverAlNegocio(n, k.costo, k.cliente, k.tomado, k.devuelto)', 'devolverAlNegocio(n, k.costo, k.cliente, k.tomado - k.devuelto, 0)', true],
+  // M1: pasadas las horas de la llave, no se repite a ciegas.
+  [U, 'M1: la llave del reverso no vence (se repite con ella para siempre)', D, '    if (r.horas >= H && (r.kind === "reverse" ? r.pi : r.acct)) {', '    if (false && r.horas >= H) {', true],
+  [U, 'M1: pasada la llave se manda con otra sin preguntar a Stripe', D, '      if (b.hallado) { await db()', '      if (false) { await db()', true],
+  [U, 'M1: la consulta no contesta y se manda igual', D, '      if (!b.ok) { pendientes++; continue; }', '      if (!b.ok) { b; }', true],
+  [U, 'M1: las horas de la llave pasan de las 24 h de Stripe', D, 'export const HORAS_LLAVE_DRIVE = 20;', 'export const HORAS_LLAVE_DRIVE = 30;', true],
   // Propina con comisión.
   [T, 'la propina paga comisión (subtotal + propina)', P, 'total, subtotal: sub - desc, pm, userId', 'total, subtotal: sub - desc + propina, pm, userId', true],
   [T, 'el recobro sin la propina entera', K, 'export const recobroDe = (costo: number, propina: number) => costo + propina;', 'export const recobroDe = (costo: number, propina: number) => costo + Math.floor(propina * 0.9);', true],

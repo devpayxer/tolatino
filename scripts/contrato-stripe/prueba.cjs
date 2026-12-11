@@ -57,6 +57,9 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
   // devolver el cargo sin transferencia: entonces la pasarela lo dice (sin_transferencia) y no inventa una; con ella, transfers/{id}/reversals.
   const rc = await pasarela.revertirCobro(pi, 400, 'drive-rev-' + Date.now(), { tl_drive: 'drive-rev-1' });
   ok((rc.ok && /^trr_/.test(rc.id)) || rc.codigo === 'sin_transferencia', 'drive: revertir la transferencia del cargo destino (latest_charge.transfer → reversals) · ' + (rc.ok ? rc.id : rc.codigo));
+  // 9dd-2 (M1) · Pasada la llave, el recobro se busca por su metadata tl_drive: las reversiones de esa transferencia y las transferencias del grupo del pedido.
+  const bdr = await pasarela.buscarRecobroDrive('drive-rev-1', { pi }); ok(bdr.ok === true && ('hallado' in bdr || 'varios' in bdr), 'drive: reversals de la transferencia del cargo (metadata tl_drive)');
+  const bdt = await pasarela.buscarRecobroDrive('drive-dd-ret-1', { grupo: 'drive-op-1', cuenta: acct }); ok(bdt.ok === true && ('hallado' in bdt || 'varios' in bdt), 'drive: transfers por transfer_group (metadata tl_drive)');
   ok(await pasarela.disputaResponder('dp_123', { texto: 'Delivered as ordered.', producto: '1 x Mofongo', cliente: 'Marisol P', fecha: '2026-11-06', envio: '420 N Wyoming St, 18201' }), 'disputa: responder con evidencia (disputes, submit)');
   ok(await pasarela.disputaAceptar('dp_123'), 'disputa: aceptar (disputes/close)');
   const dp = await (await fetch(process.env.STRIPE_API_BASE + '/v1/disputes/dp_123', { headers: { authorization: 'Bearer sk_test_123' } })).json();

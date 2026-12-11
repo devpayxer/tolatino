@@ -37,7 +37,12 @@ const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos'
 const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {} });
 const auditados = [];
-const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './admin': { auditar: async (_c, a) => { auditados.push(a); } } });
+// La pasarela que ve drive-dinero: la real (simulador), salvo cuando la prueba pierde la respuesta de un reverso (M1): «perdida» = Stripe lo hizo y la
+// respuesta no llegó; «caida» = no salió y no hubo respuesta.
+let stripeContesta = 'si';
+const llamadas = { revertir: 0, buscar: 0 };
+const PX = { ...P, buscarRecobroDrive: async (...a) => { llamadas.buscar++; return P.buscarRecobroDrive(...a); }, revertirCobro: async (...a) => { llamadas.revertir++; if (stripeContesta === 'caida') return { ok: false, codigo: 'red', http: 0 }; const r = await P.revertirCobro(...a); return stripeContesta === 'perdida' ? { ok: false, codigo: 'red', http: 0 } : r; } };
+const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: PX }, './admin': { auditar: async (_c, a) => { auditados.push(a); } } });
 const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
 
 const telNuevo = () => require('../lib/telefono-libre.cjs').telNuevo(q1);
@@ -318,6 +323,44 @@ async function main() {
       const h = await pista(() => q(`insert into drive_recoveries (delivery_id, city_id, business_id, operation_id, kind, amount_cents, idem_key, reason) select id, city_id, business_id, operation_id, 'return', 1, 'dd2-ret-${RUN}', 'de más' from drive_deliveries where id = $1::bigint`, [d]));
       ok(h === 'drive_recobro', `la base no devuelve al negocio ni un centavo más de lo que cubrió (${h})`);
     }, ({ fee, tr }) => ({ negocio: tr - 1275 + 675, doordash: 1275 - 2075, tolatino: fee - 1500 + 2075 - 675, cliente: 1500, libro: `fee:-${C} tip:-300 absorbed:1500 credit:400 credit:400 credit:1275`, recobro: 'reverse:1275:done return:400:done return:275:done' }));
+    // 11 · M1: el reverso salió pero la respuesta se perdió; pasadas las horas de la llave (aquí 0), se pregunta a Stripe por tl_drive y queda hecho con
+    // SU id, sin un segundo reverso.
+    await caso(11, 'reverso sin respuesta que sí salió', async (P0) => {
+      const d = await entrega(P0.op); await aceptar(d, C); await mover(d, 'confirmed', 'picked_up', 'delivered');
+      stripeContesta = 'perdida';
+      const x = await DR.cerrarDrive({ entrega: d, cierre: 'entregado', actorId: null, motivo: 'Entregado' }).finally(() => { stripeContesta = 'si'; });
+      ok(x.ok && x.pendientes === 1, 'sin respuesta de Stripe, el reverso queda pendiente');
+      const e1 = await DR.ejecutarRecobrosDrive(P0.op);
+      ok(e1.hechos === 1, 'dentro de la ventana de la llave, se repite con la misma llave y Stripe devuelve el mismo reverso');
+      const n = await q1(`select count(*)::int as n, min(id) as id from sim_charge_transfer_reversals where payment_intent = $1`, [P0.pi]);
+      const st = await q1(`select x.stripe_id from drive_recovery_results x join drive_recoveries r on r.id = x.recovery_id where r.operation_id = $1::bigint and x.outcome = 'done'`, [P0.op]);
+      ok(n.n === 1 && st.stripe_id === n.id, `un solo reverso en el simulador, el mismo que quedó hecho (${n.n}, ${st.stripe_id})`);
+    }, ({ fee, tr }) => ({ negocio: tr - 1275, doordash: 1275, tolatino: fee, cliente: 0, recobro: 'reverse:1275:done' }));
+    await caso(12, 'reverso sin respuesta, pasada la llave', async (P0) => {
+      const d = await entrega(P0.op); await aceptar(d, C); await mover(d, 'confirmed', 'picked_up', 'delivered');
+      stripeContesta = 'perdida';
+      await DR.cerrarDrive({ entrega: d, cierre: 'entregado', actorId: null, motivo: 'Entregado' }).finally(() => { stripeContesta = 'si'; });
+      llamadas.revertir = 0; llamadas.buscar = 0;
+      const e1 = await DR.ejecutarRecobrosDrive(P0.op, { horasLlave: 0 });
+      ok(llamadas.buscar === 1 && llamadas.revertir === 0, `pasada la llave no se repite a ciegas: primero se pregunta y, hallado, no se manda (consultas ${llamadas.buscar}, envíos ${llamadas.revertir})`);
+      const n = await q1(`select count(*)::int as n, min(id) as id from sim_charge_transfer_reversals where payment_intent = $1`, [P0.pi]);
+      const st = await q1(`select x.stripe_id from drive_recovery_results x join drive_recoveries r on r.id = x.recovery_id where r.operation_id = $1::bigint and x.outcome = 'done'`, [P0.op]);
+      ok(e1.hechos === 1 && n.n === 1 && st.stripe_id === n.id, `pasada la llave, se pregunta por tl_drive: lo halla y queda hecho con su id, sin otro reverso (${n.n} en el simulador)`);
+    }, ({ fee, tr }) => ({ negocio: tr - 1275, doordash: 1275, tolatino: fee, cliente: 0, recobro: 'reverse:1275:done' }));
+    await caso(13, 'reverso que no salió, pasada la llave', async (P0) => {
+      const d = await entrega(P0.op); await aceptar(d, C); await mover(d, 'confirmed', 'picked_up', 'delivered');
+      stripeContesta = 'caida';
+      await DR.cerrarDrive({ entrega: d, cierre: 'entregado', actorId: null, motivo: 'Entregado' }).finally(() => { stripeContesta = 'si'; });
+      ok((await q1(`select count(*)::int as n from sim_charge_transfer_reversals where payment_intent = $1`, [P0.pi])).n === 0, 'no salió nada');
+      process.env.TOLATINO_SIM_CONSULTA = 'caida';
+      const e0 = await DR.ejecutarRecobrosDrive(P0.op, { horasLlave: 0 }).finally(() => { delete process.env.TOLATINO_SIM_CONSULTA; });
+      ok(e0.hechos === 0 && (await q1(`select count(*)::int as n from sim_charge_transfer_reversals where payment_intent = $1`, [P0.pi])).n === 0, 'pasada la llave, si la consulta no contesta no se manda nada');
+      const e1 = await DR.ejecutarRecobrosDrive(P0.op, { horasLlave: 0 });
+      const L = await q(`select id from sim_charge_transfer_reversals where payment_intent = $1`, [P0.pi]);
+      ok(e1.hechos === 1 && L.length === 1 && /-v1$/.test(L[0].id), `no estaba en Stripe: sale con la llave de la ventana nueva (${L.map((x) => x.id).join(', ')})`);
+      const e2 = await DR.ejecutarRecobrosDrive(P0.op, { horasLlave: 0 });
+      ok(e2.hechos === 0 && (await q1(`select count(*)::int as n from sim_charge_transfer_reversals where payment_intent = $1`, [P0.pi])).n === 1, 'hecho una vez, no se repite');
+    }, ({ fee, tr }) => ({ negocio: tr - 1275, doordash: 1275, tolatino: fee, cliente: 0, recobro: 'reverse:1275:done' }));
 
     console.log('\n  La tabla (centavos; T = lo que pagó el cliente, fee = comisión + cargo de servicio):');
     for (const t of tabla) console.log(`  ${t.n} · ${t.nombre.padEnd(40)} T ${t.T} fee ${t.fee} · cliente ${t.cliente} · negocio ${t.negocio} · DoorDash ${t.doordash} · To'Latino ${t.tolatino}${t.deuda ? ` (deuda ${t.deuda})` : ''}`);

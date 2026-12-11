@@ -213,10 +213,15 @@ export async function cerrarDrive(x: CierreIn): Promise<{ ok: true; plan: PlanCi
 }
 
 /* Manda a Stripe lo que falta del recobro de un pedido (reversos y devoluciones al negocio sin «hecho»), cada uno con su llave. Un «no» definitivo queda
-   anotado (failed con su código) y NO se repite solo: el equipo de dinero lo ve en drive_recobro_pedido (pendientes). Sin respuesta, se repite. */
-export async function ejecutarRecobrosDrive(opId: string): Promise<{ hechos: number; pendientes: number }> {
-  const R = (await db().query<{ id: string; kind: "reverse" | "return"; n: number; idem: string; ultimo: string | null; pi: string | null; acct: string | null }>(
-    `select r.id::text, r.kind, r.amount_cents as n, r.idem_key as idem,
+   anotado (failed con su código) y NO se repite solo: el equipo de dinero lo ve en drive_recobro_pedido (pendientes). Sin respuesta, se repite.
+   M1 · Pasadas HORAS_LLAVE_DRIVE desde que se anotó el movimiento, Stripe puede haber olvidado la llave (24 h): repetir con ella podría revertir dos veces.
+   Desde ahí, ANTES de mandar, se le pregunta a Stripe por el dato propio (metadata tl_drive, pasarela.buscarRecobroDrive): si salió, queda hecho con su id;
+   si no, se manda con la llave de esa ventana (<llave>-v<n>); si la consulta no contesta, se espera al próximo barrido; con más de uno, lo ve el equipo. */
+export const HORAS_LLAVE_DRIVE = 20;
+export async function ejecutarRecobrosDrive(opId: string, o: { horasLlave?: number } = {}): Promise<{ hechos: number; pendientes: number }> {
+  const H = o.horasLlave ?? HORAS_LLAVE_DRIVE;
+  const R = (await db().query<{ id: string; kind: "reverse" | "return"; n: number; idem: string; horas: number; ultimo: string | null; pi: string | null; acct: string | null }>(
+    `select r.id::text, r.kind, r.amount_cents as n, r.idem_key as idem, extract(epoch from now() - r.created_at)::float8 / 3600 as horas,
             (select x.code from drive_recovery_results x where x.recovery_id = r.id order by x.id desc limit 1) as ultimo,
             (select p.stripe_payment_intent from payments p where p.operation_id = r.operation_id and p.kind = 'full' and p.method = 'card' order by p.id desc limit 1) as pi,
             (select a.stripe_account_id from stripe_accounts a where a.business_id = r.business_id) as acct
@@ -226,10 +231,18 @@ export async function ejecutarRecobrosDrive(opId: string): Promise<{ hechos: num
   let hechos = 0, pendientes = 0;
   for (const r of R) {
     if (r.ultimo && !SIN_RESPUESTA.has(r.ultimo)) { pendientes++; continue; }
-    const meta = { tl_drive: r.idem, operation_id: opId };
+    const meta = { tl_drive: r.idem, operation_id: opId }, grupo = `drive-op-${opId}`;
+    let llave = r.idem;
+    if (r.horas >= H && (r.kind === "reverse" ? r.pi : r.acct)) {
+      const b = await pasarela.buscarRecobroDrive(r.idem, r.kind === "reverse" ? { pi: r.pi! } : { grupo, cuenta: r.acct! }).catch(() => ({ ok: false as const }));
+      if (!b.ok) { pendientes++; continue; }                       // la consulta no contestó: el próximo barrido vuelve a preguntar
+      if ("varios" in b) { await db().query(`insert into drive_recovery_results (recovery_id, outcome, code) values ($1::bigint, 'failed', 'varios_en_stripe')`, [r.id]); pendientes++; continue; }
+      if (b.hallado) { await db().query(`insert into drive_recovery_results (recovery_id, outcome, stripe_id) values ($1::bigint, 'done', $2)`, [r.id, b.hallado.id]); hechos++; continue; }
+      llave = `${r.idem}-v${H > 0 ? Math.floor(r.horas / H) : 1}`;
+    }
     const g = r.kind === "reverse"
-      ? (r.pi ? await pasarela.revertirCobro(r.pi, r.n, r.idem, meta).catch(() => ({ ok: false as const, id: undefined, codigo: "error" })) : { ok: false as const, id: undefined, codigo: "sin_cobro" })
-      : (r.acct ? await pasarela.transferir({ centavos: r.n, destino: r.acct, grupo: `drive-op-${opId}`, idem: r.idem, meta }).catch(() => ({ ok: false as const, id: undefined, codigo: "error" })) : { ok: false as const, id: undefined, codigo: "sin_cuenta" });
+      ? (r.pi ? await pasarela.revertirCobro(r.pi, r.n, llave, meta).catch(() => ({ ok: false as const, id: undefined, codigo: "error" })) : { ok: false as const, id: undefined, codigo: "sin_cobro" })
+      : (r.acct ? await pasarela.transferir({ centavos: r.n, destino: r.acct, grupo, idem: llave, meta }).catch(() => ({ ok: false as const, id: undefined, codigo: "error" })) : { ok: false as const, id: undefined, codigo: "sin_cuenta" });
     if (g.ok && g.id) { await db().query(`insert into drive_recovery_results (recovery_id, outcome, stripe_id) values ($1::bigint, 'done', $2)`, [r.id, g.id]); hechos++; }
     else { await db().query(`insert into drive_recovery_results (recovery_id, outcome, code) values ($1::bigint, 'failed', left($2, 60))`, [r.id, String(g.codigo ?? "error")]); pendientes++; }
   }
