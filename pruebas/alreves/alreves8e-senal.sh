@@ -27,5 +27,8 @@ caso "sin el permiso en un manifiesto" apps/mobile/android/app/src/repartidor/An
 caso "humo sin la comprobación de Hay señal" apps/mobile/scripts/humo-android.sh 's/Hay señal\\\|There is signal/Hay senal/g' senalHonesta
 caso "permiso peligroso en androidComun" apps/mobile/apps.json 's/"android\.permission\.ACCESS_NETWORK_STATE"\]/"android.permission.ACCESS_NETWORK_STATE", "android.permission.READ_PHONE_STATE"]/' permisosMinimos
 caso "manifiesto con permiso de red sin apps.json" apps/mobile/apps.json 's/"androidComun": \["android\.permission\.ACCESS_NETWORK_STATE"\]/"androidComun": []/' permisosMinimos
+caso "onLost de una red vieja apaga la red" apps/mobile/android/app/src/main/java/com/tolatino/cascara/RedWebView.java 's/void onLost\(Network red\) \{ if \(!esActual\(red\)\) return; /void onLost(Network red) { /' senalHonesta
+caso "el cambio de capacidades de una red vieja cuenta" apps/mobile/android/app/src/main/java/com/tolatino/cascara/RedWebView.java 's/void onCapabilitiesChanged\(Network red, NetworkCapabilities c\) \{ if \(!esActual\(red\)\) return; /void onCapabilitiesChanged(Network red, NetworkCapabilities c) { /' senalHonesta
+caso "sin anotar la red por defecto (onAvailable)" apps/mobile/android/app/src/main/java/com/tolatino/cascara/RedWebView.java 's/public void onAvailable\(Network red\) \{ actual = red; \}/public void onAvailable(Network red) { }/' senalHonesta
 echo "al revés: $ok fallan como deben, $mal no"
 [ "$mal" -eq 0 ]

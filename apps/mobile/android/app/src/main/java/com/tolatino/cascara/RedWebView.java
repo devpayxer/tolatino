@@ -26,6 +26,8 @@ final class RedWebView {
     private final ConnectivityManager cm;
     private ConnectivityManager.NetworkCallback escucha;
     private boolean util = false, bloqueada = false;
+    /* La red por defecto de ahora: lo que llega de otra (el onLost de la red vieja tras pasar de Wi-Fi a datos) no cuenta. */
+    private Network actual = null;
 
     RedWebView(Context ctx, WebView web) {
         this.web = web;
@@ -43,17 +45,21 @@ final class RedWebView {
         if (cm == null) { Log.w("TLCascara", "sin ConnectivityManager: la WebView no sabe si hay red"); return; }
         try {
             Network n = cm.getActiveNetwork();
+            actual = n;
             util = n != null && sirve(cm.getNetworkCapabilities(n));
             informar();
             escucha = new ConnectivityManager.NetworkCallback() {
                 @Override
-                public void onCapabilitiesChanged(Network red, NetworkCapabilities c) { util = sirve(c); informar(); }
+                public void onAvailable(Network red) { actual = red; }
 
                 @Override
-                public void onBlockedStatusChanged(Network red, boolean b) { bloqueada = b; informar(); }
+                public void onCapabilitiesChanged(Network red, NetworkCapabilities c) { if (!esActual(red)) return; util = sirve(c); informar(); }
 
                 @Override
-                public void onLost(Network red) { util = false; informar(); }
+                public void onBlockedStatusChanged(Network red, boolean b) { if (!esActual(red)) return; bloqueada = b; informar(); }
+
+                @Override
+                public void onLost(Network red) { if (!esActual(red)) return; actual = null; util = false; informar(); }
             };
             cm.registerDefaultNetworkCallback(escucha, new Handler(Looper.getMainLooper()));
         } catch (RuntimeException e) {
@@ -62,6 +68,9 @@ final class RedWebView {
             Log.w("TLCascara", "no se pudo seguir la red: la WebView no sabe si hay red", e);
         }
     }
+
+    /* La red que avisa es la por defecto de ahora (o aún no hay ninguna anotada): el aviso de una red vieja no cambia nada. */
+    private boolean esActual(Network red) { return actual == null || actual.equals(red); }
 
     /* En onDestroy. */
     void parar() {

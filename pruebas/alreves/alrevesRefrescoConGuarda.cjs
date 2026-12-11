@@ -7,14 +7,24 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'refrescoConGuarda';
 const PE = 'apps/web/app/(app)/pedido/[num]/Pedido.tsx', AD = 'apps/web/app/admin/U360.tsx', SE = 'apps/web/lib/nativo/senal.ts', PA = 'apps/web/app/panel/Panel.tsx';
-const DIRECTO = 'router.refresh() directo', FUNCION = 'router.refresh pasado como función', GUARDA = 'refrescar(router) refresca solo si hay red', AVISO = 'run() del panel avisa';
+const DESEST = 'refresh sacado del router por desestructuración', PEND = 'queda pendiente y se hace, una vez, al volver la red', CORTA = 'responde fin(false) y corta (return)';
+const DIRECTO = 'router.refresh directo', FUNCION = 'router.refresh directo', GUARDA = 'refrescar(router) refresca solo si hay red', AVISO = 'run() del panel avisa';
 const casos = [
   [PE, 'refrescar(router)', 'router.refresh()', DIRECTO],
   [AD, 'else refrescar(router);', 'else router.refresh();', DIRECTO],
   [AD, '() => refrescar(router));', 'router.refresh);', FUNCION],
-  [SE, 'if (!sinRed()) router.refresh();', 'router.refresh();', GUARDA],
-  [SE, 'if (!sinRed()) router.refresh();', 'if (sinRed()) return;\n  router.refresh();', GUARDA],
+  [SE, 'if (!sinRed()) { router.refresh(); return; }', 'router.refresh(); return;', GUARDA],
+  [SE, 'if (!sinRed()) { router.refresh(); return; }', 'if (sinRed()) return;\n  router.refresh();', GUARDA],
   [PA, 'if (sinRed()) { toast(', 'if (false) { toast(', AVISO],
+  [PA, 'fin(false); return; }\n    start(async', 'fin(false); }\n    start(async', CORTA],
+  [PA, 'fin(false); return; }\n    start(async', 'return; }\n    start(async', CORTA],
+  [PE, 'refrescar(router)', '(() => { const { refresh } = useRouter(); refresh(); })()', DESEST],
+  [PE, 'refrescar(router)', 'router?.refresh()', DIRECTO],
+  [PE, 'refrescar(router)', 'router["refresh"]()', DIRECTO],
+  [PE, 'refrescar(router)', 'setTimeout(useRouter().refresh, 10)', DIRECTO],
+  [PE, 'refrescar(router)', '(() => { const r = router; setTimeout(r.refresh, 10); })()', DIRECTO],
+  [SE, '  pendiente = router;\n', '', PEND],
+  [SE, '  if (r && !sinRed()) r.refresh();', '  if (r) r.refresh();', PEND],
 ];
 const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;
 let bien = 0, total = 0;

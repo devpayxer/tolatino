@@ -14,6 +14,8 @@ const casos = [
   ['apps/web/app/_llamada/LlamarRepartidor.tsx', '    setPin(r.pin);\n    window.location.href = `tel:${r.numero}`;', '    setPin(r.pin);\n    router.refresh();\n    window.location.href = `tel:${r.numero}`;'],
   // otra pantalla cualquiera que llama (la solicitud de empleo): el guardián mira todo apps/web
   ['apps/web/app/(app)/solicitud/[num]/Solicitud.tsx', '() => { location.href = `tel:${a.btel}`; }', '() => { router.refresh(); location.href = `tel:${a.btel}`; }'],
+  // QA2 (12 dic) · la recarga con la guarda sin red (refrescar) justo antes del marcador cuenta igual
+  ['apps/web/app/_llamada/LlamarRepartidor.tsx', '    setPin(r.pin);\n    window.location.href = `tel:${r.numero}`;', '    setPin(r.pin);\n    refrescar(router);\n    window.location.href = `tel:${r.numero}`;'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

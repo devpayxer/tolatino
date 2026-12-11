@@ -7416,15 +7416,16 @@ const guardianes = {
     const G = "refrescoConGuarda", S = "apps/web/lib/nativo/senal.ts", P = "apps/web/app/panel/Panel.tsx";
     for (const f of codigo) {
       if (!/^(apps\/web|packages\/ui)\/.*\.(tsx?|jsx?|mjs)$/.test(f) || f === S) continue;
-      const t = sinComent(f);
-      if (/\.refresh\(\)/.test(t)) falla(G, f, 0, "router.refresh() directo: sin red recarga la página entera y la deja en blanco; usa refrescar(router) de lib/nativo/senal.ts");
-      if (/\brouter\.refresh\b(?!\()/.test(t)) falla(G, f, 0, "router.refresh pasado como función: usa refrescar(router)");
+      const t = sinComent(f), c = t.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, '""'); // sin comentarios ni cadenas «normales»
+      if (/\.refresh\b/.test(c) || /\[\s*["'`]refresh["'`]\s*\]/.test(t)) falla(G, f, 0, "router.refresh directo (llamado, pasado como función, con ?. o con un alias): sin red recarga la página entera y la deja en blanco; usa refrescar(router) de lib/nativo/senal.ts");
+      if (/\{[^{}]*\brefresh\b[^{}]*\}\s*=\s*(?:useRouter\(\)|\w+)/.test(c)) falla(G, f, 0, "refresh sacado del router por desestructuración: usa refrescar(router) de lib/nativo/senal.ts");
     }
     if (!existsSync(S)) return falla(G, S, 0, "falta la señal compartida");
-    const s = sinComent(S);
-    if (!/export function refrescar\(router: \{ refresh: \(\) => void \}\): void \{\s*if \(!sinRed\(\)\) router\.refresh\(\);\s*\}/.test(s)) falla(G, S, 0, "refrescar(router) refresca solo si hay red: «if (!sinRed()) router.refresh();»");
+    const s = sinComent(S), rf = cuerpoFn(s, "refrescar"), av = cuerpoFn(s, "alVolver");
+    if (!/export function refrescar\(router: \{ refresh: \(\) => void \}\): void \{\s*if \(!sinRed\(\)\) \{ router\.refresh\(\); return; \}/.test(rf)) falla(G, S, 0, "refrescar(router) refresca solo si hay red: «if (!sinRed()) { router.refresh(); return; }»");
+    if (!/pendiente = router;/.test(rf) || !/addEventListener\("online", alVolver, \{ once: true \}\)/.test(rf) || !/if \(r && !sinRed\(\)\) r\.refresh\(\);/.test(av)) falla(G, S, 0, "el refresco que se saltó sin red queda pendiente y se hace, una vez, al volver la red (online)");
     if (existsSync(P)) {
-      if (!/const run = useCallback\([^]*?if \(sinRed\(\)\) \{ toast\([^]*?start\(async/.test(sinComent(P))) falla(G, P, 0, "run() del panel avisa «Sin conexión» y no llama la acción cuando sinRed()");
+      if (!/const run = useCallback\([^]*?if \(sinRed\(\)\) \{ toast\([^{}]*\); fin\(false\); return; \}\s*start\(async/.test(sinComent(P))) falla(G, P, 0, "run() del panel avisa «Sin conexión», responde fin(false) y corta (return) antes de llamar la acción cuando sinRed()");
     }
   },
   senalHonesta() {
@@ -7458,6 +7459,9 @@ const guardianes = {
     if (!/registerDefaultNetworkCallback\([^;]*Looper\.getMainLooper\(\)/.test(r)) falla(G, R, 0, "se sigue la red por defecto, en el hilo principal (registerDefaultNetworkCallback con el Looper principal)");
     if (!/unregisterNetworkCallback\(/.test(r)) falla(G, R, 0, "el escucha de la red se suelta al cerrar");
     if (!/void onLost\(/.test(r) || !/void onCapabilitiesChanged\(/.test(r) || !/NET_CAPABILITY_INTERNET/.test(r)) falla(G, R, 0, "sin red al perderla (onLost) y con red solo si dice INTERNET (onCapabilitiesChanged)");
+    // QA2 (12 dic) · «sin red» ahora bloquea guardados del panel: el aviso de una red VIEJA (el onLost de la Wi-Fi tras pasar a datos) no puede dejar «sin red» con red real.
+    if (!/private boolean esActual\(Network red\) \{ return actual == null \|\| actual\.equals\(red\); \}/.test(r) || !/void onAvailable\(Network red\) \{ actual = red; \}/.test(r) || !/void onLost\(Network red\) \{ if \(!esActual\(red\)\) return;/.test(r) || !/void onCapabilitiesChanged\([^)]*\) \{ if \(!esActual\(red\)\) return;/.test(r) || !/void onBlockedStatusChanged\([^)]*\) \{ if \(!esActual\(red\)\) return;/.test(r))
+      falla(G, R, 0, "RedWebView ata el estado a la red por defecto de ahora: lo que avisa una red vieja (onLost, onCapabilitiesChanged, onBlockedStatusChanged) no cuenta (esActual)");
     if (!/new RedWebView\(this, \w+\)/.test(m) || !/\.empezar\(\)/.test(cuerpoJava(m, "onCreate")) || !/\.parar\(\)/.test(cuerpoJava(m, "onDestroy"))) falla(G, M, 0, "MainActivity empieza RedWebView en onCreate y lo para en onDestroy");
     const H = "apps/mobile/scripts/humo-android.sh", h = existsSync(H) ? readFileSync(H, "utf8") : "";
     if (!/navigator\.onLine/.test(h) || !/Hay señal\\\|There is signal/.test(h)) falla(G, H, 0, "el humo de Android comprueba en modo avión que la página dice sin red y que la isla no dice «Hay señal»");
@@ -19177,7 +19181,7 @@ const guardianes = {
       for (const m of t.matchAll(/\b(bajarPorPost|bajarArchivo)\(/g)) {
         const ini = m.index + m[0].length - 1, fin = cierre(t, ini), args = t.slice(ini, fin), tras = t.slice(fin).split(/\}|\n/)[0], ln = t.slice(0, m.index).split("\n").length;
         if (/router\.(refresh|push|replace)\(|refrescar\(router\)|location\.(assign|replace|reload)\(|location\.href\s*=/.test(tras)) falla(G, f, ln, `${m[1]} con el router (o location) en el mismo paso: en Safari corta la descarga; lo de después va en su \`despues\``);
-        if (/(?<!=>\s*)(router\.(refresh|push|replace)\(|refrescar\(router\))/.test(args)) falla(G, f, ln, `${m[1]} recibe router.…() ya llamado: va como función en \`despues\` (() => router.refresh())`);
+        if (/(?<!=>\s*)(router\.(refresh|push|replace)\(|refrescar\(router\))/.test(args)) falla(G, f, ln, `${m[1]} recibe router.…() o refrescar(router) ya llamado: va como función en \`despues\` (() => refrescar(router))`);
       }
     }
     // «Exportar sus datos»: desde hecho (la acción ya terminó), una sola vez, y refrescar en `despues`.
@@ -19422,7 +19426,7 @@ const guardianes = {
     }
     for (const f of ["apps/web/app/panel/MensajesPanel.tsx", "apps/web/lib/vivo-cliente.ts", "apps/web/app/_vivo/RefrescoVivo.tsx"]) if (existsSync(f) && /setInterval\(/.test(sinComent(f))) falla(G, f, 0, "un intervalo fijo en Mensajes");
     // El panel preguntaba cada 5 s con la sección Mensajes abierta (router.refresh en un setInterval): ningún intervalo que refresque Mensajes.
-    if (/ruta\.sec !== "msg"[\s\S]{0,200}setInterval\(|setInterval\([^)]*router\.refresh/.test(sinComent("apps/web/app/panel/Panel.tsx"))) falla(G, "apps/web/app/panel/Panel.tsx", 0, "el panel refresca Mensajes con un intervalo fijo: es en vivo (RefrescoVivo)");
+    if (/ruta\.sec !== "msg"[\s\S]{0,200}setInterval\(|setInterval\([^)]*(?:router\.refresh|refrescar)/.test(sinComent("apps/web/app/panel/Panel.tsx"))) falla(G, "apps/web/app/panel/Panel.tsx", 0, "el panel refresca Mensajes con un intervalo fijo: es en vivo (RefrescoVivo)");
     // Al conectarse, cada pantalla se pone al día UNA vez, también la primera vez: lo que llega entre que el servidor pinta y que se abre la
     // conexión no lo trae ningún aviso (vec9m en el iPhone SE: el panel no veía el mensaje nuevo).
     const RF = "apps/web/app/_vivo/RefrescoVivo.tsx";
@@ -22881,7 +22885,7 @@ const guardianes = {
     // 29 nov (revisión de Fable de 0243) · Al confirmar con el banco «un día más», la pantalla solo vuelve a leer la renta: el día ya lo aplicó el cierre de la
     // verificación. Si volviera a llamar rentaAccion, con otra clave (otro toque, la pantalla recargada) cobraría otro día.
     { const iP = ui.indexOf('que === "dia" && V.pide(x, () => {'), cb = iP < 0 ? "" : ui.slice(iP, ui.indexOf("});", iP));
-      if (iP < 0 || /rentaAccion\(/.test(cb) || !/refrescar\(router\)/.test(cb)) falla(G, UI, 0, "al confirmar «un día más» con el banco la pantalla solo vuelve a leer la renta (router.refresh), nunca vuelve a mandar la acción: con otra clave sería otro día"); }
+      if (iP < 0 || /rentaAccion\(/.test(cb) || !/refrescar\(router\)/.test(cb)) falla(G, UI, 0, "al confirmar «un día más» con el banco la pantalla solo vuelve a leer la renta (refrescar(router)), nunca vuelve a mandar la acción: con otra clave sería otro día"); }
     const mig = readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).map((y) => readFileSync(`packages/db/migrations/${y}`, "utf8")).join("\n");
     if (!/create unique index if not exists offsession_charges_toque on offsession_charges \(kind, ref_id, \(detail->>'toque'\)\) where detail \? 'toque';/.test(mig)) falla(G, "packages/db/migrations", 0, "la base no deja dos cobros con la misma clave del toque");
   },
@@ -31653,7 +31657,7 @@ const guardianes = {
       // (revisión de Sonnet, 7 dic) también antes de marcar(…), el que abre el marcador en el Repartidor.
       for (const m of t.matchAll(/location\.(?:href\s*=\s*|assign\(|replace\()\s*`tel:|\bmarcar\((?!numero: string)/g)) {
         const antes = t.slice(0, m.index), tramo = antes.slice(antes.lastIndexOf("=> {"));
-        if (/router\.refresh\(\)/.test(tramo)) falla(G, f, antes.split("\n").length, "router.refresh() antes de abrir el marcador (tel:): en Safari corta la recarga y la página se vuelve a cargar (el PIN desaparece); recarga después");
+        if (/router\.refresh\(\)|refrescar\(router\)/.test(tramo)) falla(G, f, antes.split("\n").length, "refrescar(router) o router.refresh() antes de abrir el marcador (tel:): en Safari corta la recarga y la página se vuelve a cargar (el PIN desaparece); recarga después");
       }
     }
   },

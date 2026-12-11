@@ -20,8 +20,18 @@ export function sinRed(): boolean {
 /* 12 dic (QA2) · router.refresh() SIN RED recarga la página entera (Next cae a navegación del navegador cuando no puede pedir el árbol) y la deja en
    BLANCO: pasaba en /pedido y /reserva a los 20 s sin señal (su sondeo), y tras cualquier acción que fallaba sin red. Todo refresco de pantalla pasa
    por aquí (guardián refrescoConGuarda); sin red no hace nada y la pantalla se queda como estaba. */
+let pendiente: { refresh: () => void } | null = null, esperando = false;
 export function refrescar(router: { refresh: () => void }): void {
-  if (!sinRed()) router.refresh();
+  if (!sinRed()) { router.refresh(); return; }
+  /* Sin red no se refresca, pero un refresco de una sola vez (tras guardar, al cerrar una hoja) no se pierde: queda pendiente y se hace, una vez,
+     cuando vuelve la red (el evento online; en Android lo cuenta la cáscara, RedWebView). */
+  pendiente = router;
+  if (typeof window !== "undefined" && !esperando) { esperando = true; window.addEventListener("online", alVolver, { once: true }); }
+}
+function alVolver(): void {
+  esperando = false;
+  const r = pendiente; pendiente = null;
+  if (r && !sinRed()) r.refresh();
 }
 
 export async function haySenal(ms = T_PRUEBA): Promise<boolean> {
