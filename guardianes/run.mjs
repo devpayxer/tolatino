@@ -28827,6 +28827,75 @@ const guardianes = {
     }
   },
 
+  /* 11 dic (QA6) · dineroEntradaEstricta: lo que escribe una persona al MOVER dinero (devolver, ajustar, revertir) se lee con UNA regla del servidor
+     (lib/dinero-comun.ts): el monto estricto (centavosDeTexto / centavosEnteros: «-5», «0», «5.001» o texto se rechazan; antes un replace(/[^0-9.]/g) quitaba
+     el signo y «-5» devolvía $5) y el motivo obligatorio, sin caracteres de control y con tope que rechaza (motivoDinero; antes el vacío pasaba y lo largo se
+     recortaba en silencio). (1) La regla misma: anclada, sin quitar el signo, > 0, el tope rechaza. (2) Cada acción de la lista la usa ANTES de mover nada
+     y no lee el monto a su modo. (3) La clase: ningún archivo de servidor que mueve dinero (llama a devolverPago, devolverOperacion, anotarDevolucionPago,
+     anotarDevolucionOperacion, devolverTramo, asientoDelEquipo o cancelarEnvioEquipo) lee un monto quitando lo que no es número; y toda acción del admin o
+     del panel que llama a una de esas con un monto o un motivo que recibe está en la lista (una nueva entra aquí o cae). Al revés: alrevesDineroEntrada. */
+  dineroEntradaEstricta() {
+    const G = "dineroEntradaEstricta", H = "apps/web/lib/dinero-comun.ts";
+    if (!existsSync(H)) { falla(G, H, 0, "no existe"); return; }
+    const h = sinComent(H);
+    const fnH = (n) => { const i = h.indexOf(`export const ${n} = `); if (i < 0) return ""; const j = h.indexOf("\nexport ", i + 10); return h.slice(i, j < 0 ? undefined : j); };
+    const cdt = fnH("centavosDeTexto"), ce = fnH("centavosEnteros"), md = fnH("motivoDinero"), sc = fnH("sinControl");
+    if (!cdt || !ce || !md || !sc || !/export const MONTO_MAL\b/.test(h)) falla(G, H, 0, "faltan centavosDeTexto, centavosEnteros, motivoDinero, sinControl o MONTO_MAL (la regla única del dinero que se escribe)");
+    if (cdt && (/replace\(\/\[\^/.test(cdt) || /parseFloat|Number\(String\(t\)/.test(cdt) || !/\.exec\(x\)/.test(cdt) || !/\/\^\(/.test(cdt) || !/\)\??\$\//.test(cdt) || !/c > 0/.test(cdt))) falla(G, H, 0, "centavosDeTexto: un patrón anclado (^…$) que no quita el signo ni letras, y el resultado > 0");
+    if (cdt && /\/\^[^/]*-\?/.test(cdt)) falla(G, H, 0, "centavosDeTexto acepta un signo menos");
+    if (ce && !/Number\.isSafeInteger\(n\) && n > 0/.test(ce)) falla(G, H, 0, "centavosEnteros: un entero mayor que cero");
+    if (md && (!/m\.length < min/.test(md) || !/m\.length > max\) return \{ ok: false/.test(md) || /\.slice\(/.test(md) || !/sinControl\(t\)/.test(md))) falla(G, H, 0, "motivoDinero: sin control, obligatorio (min) y el tope RECHAZA (nada de slice)");
+    if (sc && !/CONTROL/.test(sc)) falla(G, H, 0, "sinControl quita los caracteres de control");
+    if (!/const CONTROL = \/\[\\u0000-\\u001F\\u007F-\\u009F/.test(h)) falla(G, H, 0, "CONTROL cubre \\u0000-\\u001F y \\u007F-\\u009F");
+    // (2) Las acciones: [archivo, función, lee el motivo (nombre del parámetro) o null, lee el monto ("texto" | "entero") o null].
+    const ACC = [
+      ["apps/web/app/admin/acciones-tx.ts", "devolverTx", "motivo", "texto"],
+      ["apps/web/app/admin/acciones-colas.ts", "decidirSop", null, "texto"],
+      ["apps/web/lib/soporte-equipo.ts", "resolverYDevolver", null, "texto"],
+      ["apps/web/app/panel/acciones-pedidos.ts", "pedidoDevolver", "motivo", "entero"],
+      ["apps/web/lib/ayuda-cita.ts", "responderAyudaCita", null, "texto"],
+      ["apps/web/lib/ayuda-cita.ts", "pedirAyudaCita", null, "texto"],
+      ["apps/web/lib/dinero-alertas.ts", "devolverOtraVez", "nota", null],
+      ["apps/web/lib/dinero-alertas.ts", "devueltaPorFuera", "nota", null],
+      ["apps/web/lib/revision-pasarela.ts", "revertirVarios", "nota", null],
+      ["apps/web/app/admin/acciones-eventos.ts", "evtCancelarAdmin", "motivo", null],
+    ];
+    const lista = new Set(ACC.map(([, n]) => n));
+    const LEE_SUELTO = /\.replace\(\/\[\^(?:0-9|\\d)\.?\]\/g|parseFloat\(|Math\.round\(Number\((?:centavos|monto)\)/;
+    for (const [f, fn, mot, mon] of ACC) {
+      if (!existsSync(f)) { falla(G, f, 0, "no existe"); continue; }
+      const t = sinComent(f), c = cuerpoFn(t, fn);
+      if (!c) { falla(G, f, 0, `falta ${fn}`); continue; }
+      const linea = t.slice(0, t.indexOf(c)).split("\n").length + 1;
+      // Lo primero que mueve o mira dinero: la base o la función que devuelve. La regla va antes.
+      const mueve = c.search(/\b(?:db\(\)\.query|tx\(|devolverOperacion\(|devolverPago\(|anotarDevolucionPago\(|cancelarEvento\(|await c\.query)/);
+      const antes = mueve < 0 ? c : c.slice(0, mueve);
+      if (mot) {
+        if (!new RegExp(`motivoDinero\\(${mot}\\b`).test(antes)) falla(G, f, linea, `${fn}: el ${mot} pasa por motivoDinero(${mot}, …) antes de mover nada (obligatorio, sin control, tope que rechaza)`);
+        if (new RegExp(`\\b${mot}\\.trim\\(\\)\\.slice\\(|String\\(${mot} \\?\\? ""\\)\\.trim\\(\\)`).test(c)) falla(G, f, linea, `${fn}: lee el ${mot} a su modo (trim/slice): va por motivoDinero`);
+      }
+      if (mon) {
+        const fx = mon === "texto" ? "centavosDeTexto(" : "centavosEnteros(";
+        if (!antes.includes(fx)) falla(G, f, linea, `${fn}: el monto pasa por ${fx.slice(0, -1)} antes de mover nada («-5», «0», «5.001» o texto: no)`);
+        if (LEE_SUELTO.test(c)) falla(G, f, linea, `${fn}: lee el monto quitando lo que no es número (el signo se pierde): va por ${fx.slice(0, -1)}`);
+      }
+    }
+    // (3) La clase.
+    const MUEVE = /\b(?:devolverPago|devolverOperacion|anotarDevolucionPago|anotarDevolucionOperacion|devolverTramo|asientoDelEquipo|cancelarEnvioEquipo)\(/;
+    for (const f of archivos.filter((x) => /^apps\/web\/(?:app|lib)\/.+\.ts$/.test(x) && !/\.test\.ts$/.test(x))) {
+      const t = sinComent(f);
+      if (!MUEVE.test(t)) continue;
+      const m = /\.replace\(\/\[\^(?:0-9|\\d)\.?\]\/g/.exec(t);
+      if (m) falla(G, f, t.slice(0, m.index).split("\n").length, "mueve dinero y lee un número quitando lo que no es número (el signo se pierde): va por centavosDeTexto (lib/dinero-comun)");
+      if (!/^apps\/web\/app\/(?:admin|panel)\/acciones-[a-z0-9-]+\.ts$/.test(f)) continue;
+      for (const fn of t.split(/\n(?=export async function )/).filter((x) => x.startsWith("export async function "))) {
+        if (!/\b(?:devolverPago|devolverOperacion|anotarDevolucionPago|anotarDevolucionOperacion)\(/.test(fn)) continue;
+        const nom = /^export async function (\w+)/.exec(fn)[1], firma = /\(([^)]*)\)/.exec(fn)?.[1] ?? "";
+        if (/\b(?:motivo|monto|centavos|nota|mensaje)\b/.test(firma) && !lista.has(nom)) falla(G, f, 0, `${nom} devuelve dinero con un monto o un motivo que recibe y no está en la lista de dineroEntradaEstricta (su regla: lib/dinero-comun)`);
+      }
+    }
+  },
+
   /* 4 dic (9w-9) · trianguloReparto: cada opción de Super Admin › Tarifas y cada interruptor del reparto se refleja en lo que ven repartidores y clientes, y
      tiene su efecto probado (plan §6.6). (1) Cada campo que la pantalla de Tarifas edita (las columnas de TARJETAS) existe en CAMPOS del servidor y tiene una
      línea en EFECTOS de pruebas/e2e/tar9w9.cjs; cada columna de CAMPOS que la pantalla no edita está en PRESERVADOS (una tarifa nueva la copia igual).

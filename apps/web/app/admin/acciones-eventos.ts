@@ -11,6 +11,7 @@ import { hoyEn } from "../../lib/fecha-local";
 import { esSuNegocio } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { motivoDinero, sinControl } from "@/lib/dinero-comun";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -68,8 +69,11 @@ export async function evtBoleto(code: string, paso: "reenviar" | "reemitir" | "a
 export async function evtCancelarAdmin(id: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await requerir("evt", "retirar");
-  const m = motivoOk(motivo);
-  if (m.length < 4) return no(E2("Escribe el motivo: lo ven los que iban.", "Write the reason: the people who were going see it."));
+  // 11 dic (QA6) · Cancelar devuelve todos los boletos: el motivo con la regla de lib/dinero-comun (más de 500 se rechaza, no se recorta). Guardián dineroEntradaEstricta.
+  const mo = motivoDinero(motivo, { min: 4, max: 500 });
+  if (!mo.ok && sinControl(motivo).length < 4) return no(E2("Escribe el motivo: lo ven los que iban.", "Write the reason: the people who were going see it."));
+  if (!mo.ok) return no(E2(mo.msg.es, mo.msg.en));
+  const m = mo.m;
   // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», (3)) · Ni cancelar un evento de su propio negocio (cancelarEvento es también la del panel, donde
   // el dueño cancela lo suyo: la regla va aquí, en la acción del Super Admin). Guardián equipoNoActuaSobreSuNegocio.
   if (await esSuNegocio(db(), s.id, await negocioDelEvento(String(id)))) return no(E2("Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This event is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member does it."));

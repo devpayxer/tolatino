@@ -12,6 +12,7 @@ import { hoyEn } from "../../lib/fecha-local";
 import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { centavosDeTexto, MONTO_MAL, motivoDinero, MOTIVO_DEVOLUCION_MAX } from "@/lib/dinero-comun";
 
 export async function exportarTx(filtros: Record<string, string>): Promise<ResAdm & { archivo?: string; nombre?: string }> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -30,7 +31,12 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no devuelve dinero.", "Your role does not refund money.") };
   if (!/^([CFVNIT]-|EP-|PL-)?\d{1,12}$/.test(String(numero ?? "")) || !/^[0-9a-f-]{36}$/.test(String(clave ?? ""))) return { ok: false, mensaje: E2("Ese pedido no existe.", "That order does not exist.") };
-  const cents = Math.round((parseFloat(String(monto ?? "").replace(/[^0-9.]/g, "")) || 0) * 100);
+  // 11 dic (QA6) · El motivo y el monto, con la regla de lib/dinero-comun ANTES de mirar nada: el motivo es obligatorio (lo ve el cliente), sin caracteres de
+  // control y hasta lo que guarda la devolución; el monto, estricto («-5», «0», «5.001» o texto: no). Guardián dineroEntradaEstricta.
+  const mo = motivoDinero(motivo, { max: MOTIVO_DEVOLUCION_MAX });
+  if (!mo.ok) return { ok: false, mensaje: E2(mo.msg.es, mo.msg.en) };
+  const cents = centavosDeTexto(monto);
+  if (cents === null) return { ok: false, mensaje: E2(MONTO_MAL.es, MONTO_MAL.en) };
   // 9k · La operación (de tus ciudades) y los cobros que se devuelven desde aquí según su tipo: el pedido y el viaje (el cobro completo), los depósitos
   // (en una cita, también el estimado, «algo más» y la visita: L448), los planes (un cobro por período) y las rentas (la renta; el depósito de seguridad
   // lo decide su flujo): L455. La devolución se reparte entre los cobros (devolverOperacion), una vez por llave.
@@ -51,9 +57,9 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   // escribía aparte, después de todas las partes; si el proceso moría en ese hueco quedaba dinero devuelto sin auditoría. Guardián auditoriaDelAdminConElCambio.
   const tipo = String(numero).startsWith("EP-") ? "evento_privado" : o.kind === "plan" ? "plan" : o.kind === "rental" ? "renta" : ({ C: "cita", F: "fiesta", V: "viaje", N: "noche", I: "inscripcion" } as Record<string, string>)[String(numero)[0]!] ?? "pedido";
   const ref = /^([A-Z]+)-/.test(String(numero)) ? String(numero) : `#${numero}`, usd = (n: number) => `$${(n / 100).toFixed(2)}`; /* dinero fijo: super admin */
-  const r = await devolverOperacion({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: String(motivo ?? "").trim(), idem: `adm-${clave}` },
-    (c, x) => auditar(c, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: o.id, city: o.city, after: { [tipo]: ref, monto: usd(x.centavos), ...(x.centavos !== cents ? { de: usd(cents) } : {}), cobro: `${x.parte} · pago ${x.pago}` }, reason: String(motivo ?? "").trim() }));
-  if (!r.ok) return { ok: false, mensaje: r.msg.es };
+  const r = await devolverOperacion({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}` },
+    (c, x) => auditar(c, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: o.id, city: o.city, after: { [tipo]: ref, monto: usd(x.centavos), ...(x.centavos !== cents ? { de: usd(cents) } : {}), cobro: `${x.parte} · pago ${x.pago}` }, reason: mo.m }));
+  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
   return { ok: true, mensaje: E2(`Devueltos $${(cents / 100).toFixed(2)}. El cliente ya lo sabe.`, `Refunded $${(cents / 100).toFixed(2)}. The customer already knows.`) }; /* dinero fijo: super admin */
 }
 

@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
-import { usd } from "./dinero-comun";
+import { sinControl, usd } from "./dinero-comun";
 import { SIN_RESPUESTA, VIEJO } from "./cobro-fuera";
 import { pasarela } from "./pagos/pasarela";
 import { pideVerificar } from "./pagos/verificacion";
@@ -439,7 +439,7 @@ export async function intencionDevolucionTramo(c: PoolClient, s: Staff | Devuelv
    su transacción y después de cancelar el tramo: todo lo que falta por devolver de ese cobro, por intencionDevolucionTramo (las mismas reglas, el mismo tope,
    la misma segunda firma y la misma llave). Quien llama la manda a Stripe después de su commit (ejecutarDevolucionTramo). */
 export async function devolucionDelNegocio(c: PoolClient, quien: { userId: string; negocio: string }, cobro: string, motivo: string, idem: string, tramos: readonly string[]): Promise<{ id: string; pi: string; estado: string; ciudad: string; monto: number } | No | null> {
-  const m = String(motivo ?? "").replace(/\s+/g, " ").trim();
+  const m = sinControl(String(motivo ?? "").replace(/\s+/g, " ").trim()); // 11 dic (QA6) · sin caracteres de control (guardián dineroEntradaEstricta)
   const T = (Array.isArray(tramos) ? tramos : []).map(String);
   if (m.length < 3 || m.length > 200 || !ID.test(String(cobro)) || !/^[A-Za-z0-9_-]{3,120}$/.test(String(idem)) || !T.length || !T.every((x) => ID.test(x))) return no("No se pudo devolver.", "It could not be refunded.");
   return intencionDevolucionTramo(c, { devuelveNegocio: String(quien.negocio), id: String(quien.userId), tramos: T }, String(cobro), "resto", m, String(idem));
@@ -454,7 +454,7 @@ export async function devolucionDelNegocio(c: PoolClient, quien: { userId: strin
    (esSuPersona) ni del negocio del viaje (esSuNegocio). Cualquier otra entrada que la llame queda igual de cubierta. Al revés: alreves9w12d. */
 export async function devolverTramo(s: Staff, cobro: string, centavos: number, motivo: string, llave: string): Promise<{ ok: true; porAprobar?: boolean } | No> {
   if (!s.puede("tx", "aprobar")) return no("No tienes permiso para devolver dinero.", "You do not have permission to refund money.");
-  const m = String(motivo ?? "").replace(/\s+/g, " ").trim();
+  const m = sinControl(String(motivo ?? "").replace(/\s+/g, " ").trim()); // 11 dic (QA6) · sin caracteres de control (guardián dineroEntradaEstricta)
   if (m.length < 3 || m.length > 200) return no("Escribe el motivo (de 3 a 200 letras).", "Write the reason (3 to 200 characters).");
   if (!ID.test(cobro) || !Number.isInteger(centavos) || centavos < 1 || !/^[A-Za-z0-9_-]{3,120}$/.test(llave)) return no("Revisa el monto.", "Check the amount.");
   let d: { id: string; pi: string; estado: string; ciudad: string; monto: number } | No;
@@ -560,7 +560,7 @@ export async function avisarDevolucionPorAprobar(pidio: string, ciudad: string, 
 
 export async function decidirDevolucionFirma(s: Staff, id: string, aprobar: boolean, nota: string): Promise<{ ok: true; st: string } | No> {
   if (!s.puede("tx", "aprobar")) return no("No tienes permiso para devolver dinero.", "You do not have permission to refund money.");
-  const m = String(nota ?? "").replace(/\s+/g, " ").trim();
+  const m = sinControl(String(nota ?? "").replace(/\s+/g, " ").trim()); // 11 dic (QA6) · sin caracteres de control (guardián dineroEntradaEstricta)
   if (m.length < 3 || m.length > 300) return no("Escribe la nota (de 3 a 300 letras).", "Write the note (3 to 300 characters).");
   if (!ID.test(String(id))) return no("Esa devolución ya no está.", "That refund is no longer there.");
   let r: "ok" | "decidida" | "propia" | "ciudad" | "negocio";
@@ -659,7 +659,7 @@ export async function movimientos(quien: { yo: string } | { staff: Staff }, user
 export const LLAVE_AJUSTE_EQUIPO = (persona: string) => `ajuste-equipo:${persona}`;
 export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase: "adjustment" | "clawback"; centavos: number; nota: string; llave: string; tramo?: string | number | null }): Promise<{ ok: true; porAprobar?: boolean; ya?: "pending" | "approved" } | No> {
   if (!s.puede("tx", "aprobar")) return no("No tienes permiso para mover el saldo de un repartidor.", "You do not have permission to change a driver's balance.");
-  const m = String(x.nota ?? "").replace(/\s+/g, " ").trim();
+  const m = sinControl(String(x.nota ?? "").replace(/\s+/g, " ").trim()); // 11 dic (QA6) · sin caracteres de control (guardián dineroEntradaEstricta)
   if (m.length < 3 || m.length > 300) return no("Escribe la nota (de 3 a 300 letras).", "Write the note (3 to 300 characters).");
   if (!UUID.test(x.repartidor) || !Number.isInteger(x.centavos) || x.centavos === 0 || Math.abs(x.centavos) > 100000 || !/^[A-Za-z0-9:_-]{3,120}$/.test(x.llave)) return no("Revisa el monto.", "Check the amount.");
   if (x.clase === "clawback" && (x.centavos > 0 || x.tramo == null || !ID.test(String(x.tramo)))) return no("Un reclamo es un monto negativo de un tramo.", "A clawback is a negative amount from a leg.");
@@ -772,7 +772,7 @@ export async function ajustesPorAprobar(s: Staff, userId: string): Promise<Ajust
    y ata el pedido, todo en una transacción con el pedido bloqueado: dos toques a la vez dan un solo asiento. Queda en la auditoría. */
 export async function decidirAjuste(s: Staff, pedido: string, aprobar: boolean, nota: string): Promise<{ ok: true } | No> {
   if (!s.puede("tx", "aprobar")) return no("No tienes permiso para mover el saldo de un repartidor.", "You do not have permission to change a driver's balance.");
-  const m = String(nota ?? "").replace(/\s+/g, " ").trim();
+  const m = sinControl(String(nota ?? "").replace(/\s+/g, " ").trim()); // 11 dic (QA6) · sin caracteres de control (guardián dineroEntradaEstricta)
   if (m.length < 3 || m.length > 300) return no("Escribe la nota (de 3 a 300 letras).", "Write the note (3 to 300 characters).");
   if (!ID.test(String(pedido))) return no("Ese ajuste ya no está.", "That adjustment is no longer there.");
   const p0 = (await db().query<{ u: string }>(`select user_id::text as u from driver_adjust_requests where id = $1::bigint`, [pedido])).rows[0];
@@ -828,7 +828,7 @@ export async function vencerAjustes(): Promise<number> {
 /* Pausar (o reanudar) los pagos de un repartidor: «Transacciones › aprobar», con motivo y auditoría. Lo que ya va en camino sigue; no sale nada nuevo. */
 export async function pausarPagos(s: Staff, userId: string, pausar: boolean, motivo: string): Promise<{ ok: true } | No> {
   if (!s.puede("tx", "aprobar")) return no("No tienes permiso para pausar pagos.", "You do not have permission to pause payouts.");
-  const m = String(motivo ?? "").replace(/\s+/g, " ").trim();
+  const m = sinControl(String(motivo ?? "").replace(/\s+/g, " ").trim()); // 11 dic (QA6) · sin caracteres de control (guardián dineroEntradaEstricta)
   if (m.length < 3 || m.length > 200) return no("Escribe el motivo (de 3 a 200 letras).", "Write the reason (3 to 200 characters).");
   if (!UUID.test(userId)) return no("No encontramos esa cuenta.", "We could not find that account.");
   const n = await tx(async (c) => {

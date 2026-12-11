@@ -64,6 +64,7 @@ Audiencia: equipo. Tema: equipo._
 | **Tomar el siguiente caso** y los más urgentes son tuyos | Los salta y te da el siguiente que no es tuyo; si no hay otro, «No hay casos sin asignar.» |
 | Soporte devuelve más de su tope | «Tu rol devuelve hasta $50 por caso…»: no se llama a la pasarela. Pásalo a Finanzas o a un Admin. |
 | Se pide devolver más de lo cobrado | «Puedes devolver hasta $…»: no se mueve nada ni queda nada anotado. |
+| El monto con signo menos, cero, más de dos decimales o con letras («-5», «0», «5.001», «5 dólares») | «Escribe el monto en dólares: mayor que cero y con dos decimales como máximo (por ejemplo 5 o 5.25).»: no se mueve nada ni queda nada anotado. Lo mismo en Transacciones › Devolver, donde además el motivo es obligatorio (lo ve el cliente) y va hasta 300 letras: «Escribe el motivo.» o «El motivo va hasta 300 letras.». |
 | Resolver y devolver: Stripe no contesta | La devolución queda en camino y el caso sigue abierto. Cuando termina (sola, en unos minutos), el caso se cierra solo: la persona ve tu respuesta y «Te devolvimos», una vez. No la repitas. |
 | Resolver y devolver: Stripe dice que no al terminarla | La devolución y su fila del caso quedan fallidas solas; el caso sigue abierto y el equipo de dinero recibe la alerta. |
 | El caso no tiene operación pagada | Liga primero la operación; si no hay nada pagado en la app, no se devuelve aquí. |
@@ -163,6 +164,7 @@ que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resu
 | **Take the next case** and the most urgent ones are yours | It skips them and gives you the next one that isn't yours; if there's none, "No unassigned cases." |
 | Support refunds more than its cap | "Your role refunds up to $50 per case…": the payment gateway is not called. Pass it to Finance or an Admin. |
 | A refund larger than what was charged is requested | "You can refund up to $…": nothing moves and nothing is recorded. |
+| The amount has a minus sign, is zero, has more than two decimals or has letters («-5», «0», «5.001», «5 dollars») | «Write the amount in dollars: more than zero and at most two decimals (for example 5 or 5.25).»: nothing moves and nothing is recorded. The same in Transactions › Refund, where the reason is also required (the customer sees it) and goes up to 300 characters: «Write the reason.» or «The reason can be up to 300 characters.». |
 | Resolve and refund: Stripe does not answer | The refund stays on its way and the case stays open. When it finishes (by itself, in a few minutes), the case closes by itself: the person sees your reply and «We refunded you», once. Do not repeat it. |
 | Resolve and refund: Stripe says no when finishing it | The refund and its case row are marked failed by themselves; the case stays open and the money team gets the alert. |
 | The case has no paid operation | Link the operation first; if nothing was paid in the app, nothing is refunded here. |

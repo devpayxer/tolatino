@@ -22,7 +22,7 @@ const no = (mensaje: string): ResE => ({ ok: false, mensaje });
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const limpio = (t: unknown, max: number) => String(t ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, max);
-import { usd as __usd_money } from "./dinero-comun";
+import { usd as __usd_money, centavosDeTexto, MONTO_MAL } from "./dinero-comun";
 import { esSuNegocio, esSuPersona, susNegocios } from "./su-persona";
 import { idioma } from "./idioma";
 export const money = __usd_money;
@@ -368,7 +368,10 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
   if (!UUID.test(String(clave ?? ""))) return no("Prueba de nuevo.");
   const crudo = limpio(texto, 2000);
   if (crudo.length < 5) return no("Escribe la respuesta para la persona.");
-  const cents = Math.round((parseFloat(String(monto ?? "").replace(/[^0-9.]/g, "")) || 0) * 100);
+  // 11 dic (QA6) · El monto, estricto (lib/dinero-comun): «-5», «0», «5.001» o texto se rechazan antes de mirar nada (antes «-5» devolvía $5). Vacío solo
+  // vale al repetir una devolución ya anotada (la fila manda su monto). Guardián dineroEntradaEstricta.
+  const cents = String(monto ?? "").trim() ? centavosDeTexto(monto) : 0;
+  if (cents === null) return no(E2(MONTO_MAL.es, MONTO_MAL.en));
   const idem = `tk-${clave}`;
   const cobros = await import("./cobros");
   let fila = (await db().query<{ id: string; status: string; amount: number; pid: string; fail: string | null; viejo: boolean; rf: string | null }>(

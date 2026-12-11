@@ -74,7 +74,7 @@ export const W2Q: Record<string, QuiereCita> = { reponer: "corr", devolver: "rev
 export type ResC = { ok: true; numero?: string; mensaje?: Bi } | { ok: false; msg: Bi };
 const no = (es: string, en: string): ResC => ({ ok: false, msg: { es, en } });
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-import { usd as money } from "./dinero-comun";
+import { usd as money, centavosDeTexto } from "./dinero-comun";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /* 4if · Una visita o prueba de manejo «pasó» para la ayuda cuando el negocio marcó Pasó (o No vino: la persona puede decir que no llegaron) o
    cuando, confirmada, ya llegó su hora: lo de «me cobraron por ver» pasa en la puerta, antes de que nadie marque nada. */
@@ -157,6 +157,9 @@ export async function ayudaDeCita(userId: string, numero: string): Promise<CitaA
 export type AyudaCitaIn = { reason: string; wants?: string; body?: string; amount?: string | number | null; fotos?: string[] };
 export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCitaIn): Promise<ResC> {
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
+  // 11 dic (QA6) · El monto que pide la persona, estricto (lib/dinero-comun): «-5», «0», «5.001» o texto no (antes «-5» se leía 5). Guardián dineroEntradaEstricta.
+  const cents = p?.amount == null || String(p.amount).trim() === "" ? null : centavosDeTexto(p.amount);
+  if (p?.amount != null && String(p.amount).trim() !== "" && !(cents !== null && cents <= 1000000)) return no("Escribe el monto en dólares.", "Write the amount in dollars.");
   const reason = String(p?.reason ?? "") as MotivoCita;
   // «Que me lo repongan / Cambiarlo» solo cabe si algo faltó, no estaba fresco, la talla o el cambio.
   const cat = (await db().query<{ cat: string }>(`select b.category_id as cat from operations o join businesses b on b.id = o.business_id where o.number = $1`, [numero])).rows[0]?.cat ?? "";
@@ -165,8 +168,6 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
   const body = String(p?.body ?? "").trim().slice(0, 500);
   if (body.length < 15) return no("Cuéntanos qué pasó (15 letras o más).", "Tell us what happened (15+ characters).");
   const q = (QUIERE[rubro].includes(String(p?.wants) as QuiereCita) ? String(p.wants) : QUIERE[rubro][0]) as QuiereCita;
-  const cents = p?.amount == null || p.amount === "" ? null : Math.round((parseFloat(String(p.amount).replace(/[^0-9.]/g, "")) || 0) * 100);
-  if (cents !== null && !(cents > 0 && cents <= 1000000)) return no("Escribe el monto en dólares.", "Write the amount in dollars.");
   const fotos = Array.isArray(p?.fotos) ? [...new Set(p.fotos.map(String).filter((x) => UUID.test(x)))] : [];
   if (fotos.length > 4) return no("Hasta 4 fotos.", "Up to 4 photos.");
   if (conFoto(reason, rubro) && !fotos.length) return no(rubro === "noche" ? "Agrega la foto del recibo o de la pantalla con el cover publicado." : "Agrega una foto.", rubro === "noche" ? "Add a photo of the receipt or of the screen with the posted cover." : "Add a photo.");
@@ -324,6 +325,10 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
   if (t.length < 5) return no("Escribe tu respuesta.", "Write your reply.");
   if (t.length > 500) return no("Máximo 500 letras.", "Up to 500 characters.");
   if (!/^[0-9a-f-]{36}$/.test(String(x?.clave ?? ""))) return no("Prueba de nuevo.", "Try again.");
+  // 11 dic (QA6) · El monto que el negocio devuelve o propone, estricto (lib/dinero-comun) y antes de mirar nada: «-5», «0», «5.001» o texto no (antes «-5»
+  // devolvía $5 a la tarjeta). Vacío: sin monto (lo pedido o el depósito, como siempre). Guardián dineroEntradaEstricta.
+  const pedido = x?.monto == null || String(x.monto).trim() === "" ? null : centavosDeTexto(x.monto);
+  if (x?.monto != null && String(x.monto).trim() !== "" && pedido === null) return no("Escribe el monto en dólares: mayor que cero y con dos decimales como máximo.", "Write the amount in dollars: more than zero and at most two decimals.");
   const h = (await db().query<{ id: string; op: string; wants: string; amount: number | null; status: string; cat: string }>(
     `select h.id::text, h.operation_id::text as op, h.wants, h.amount_cents as amount, h.status, b.category_id as cat from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id
       where o.number = $1 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') and h.business_id = $2`, [numero, negocio])).rows[0];
@@ -331,7 +336,6 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
   // 4if · Sin dinero en la app: nada vuelve a una tarjeta; si acepta devolver, lo devuelve fuera de la app y la persona lo confirma.
   const sinDinero = SIN_DINERO.has(rubroDe(h.cat, numero));
   const p = SIN_DINERO.has(rubroDe(h.cat, numero)) ? null : await depositoDe(h.op), maxi = devolvible(p);
-  const pedido = x.monto == null || x.monto === "" ? null : Math.round((parseFloat(String(x.monto).replace(/[^0-9.]/g, "")) || 0) * 100);
   let offer: number | null = null, devolver = 0;
   if (dec === "alt") {
     if (!pedido || pedido <= 0) return no("Escribe cuánto le propones devolver.", "Write how much you propose to refund.");

@@ -13,10 +13,12 @@ import { uuidONulo } from "@/lib/llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { centavosDeTexto, MONTO_MAL } from "@/lib/dinero-comun";
 
 export type ResAdm = { ok: true; mensaje?: string; caso?: string } | { ok: false; mensaje: string };
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
+const motivoLargo = (m: unknown) => typeof m === "string" && m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().length > 500;
 type Fila = { id: string; queue: Cola; subject_kind: string; subject_id: string; business_id: string | null; city_id: string | null; status: string; assigned_to: string | null; assignee: string | null };
 
 /* El caso abierto, de su cola y de su ciudad, bloqueado (sin mirar de quién es: «Asignar a…» y «Soltar» lo reparten a otra persona). */
@@ -656,8 +658,12 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
   if (!/^\d{1,18}$/.test(String(id))) return no(E2("Ese caso no existe.", "That case does not exist."));
   const m = motivoOk(mensaje);
   if (!m) return no(E2("Escribe la respuesta para el cliente.", "Write the reply for the customer."));
-  if (m.length > 500) return no(E2("Máximo 500 letras.", "Maximum 500 letters."));
-  const cents = monto ? Math.round((parseFloat(String(monto).replace(/[^0-9.]/g, "")) || 0) * 100) : 0;
+  // 11 dic (QA6) · motivoOk ya recorta a 500: el tope se mira en lo que llegó (antes esta línea nunca caía y lo de más se perdía en silencio). Guardián dineroEntradaEstricta.
+  if (motivoLargo(mensaje)) return no(E2("Máximo 500 letras.", "Maximum 500 letters."));
+  // 11 dic (QA6) · El monto, estricto (lib/dinero-comun): vacío = resolver sin devolver; «-5», «0», «5.001» o texto se rechazan (antes «-5» devolvía $5).
+  // Guardián dineroEntradaEstricta.
+  const cents = String(monto ?? "").trim() ? centavosDeTexto(monto) : 0;
+  if (cents === null) return no(E2(MONTO_MAL.es, MONTO_MAL.en));
   if (cents > 0) {
     if (!s.puede("tx", "aprobar")) return no(E2("Tu rol no devuelve dinero.", "Your role does not refund money."));
     if (!/^[0-9a-f-]{36}$/.test(String(clave ?? ""))) return no(E2("Prueba de nuevo.", "Try again."));
@@ -750,7 +756,8 @@ export async function reponerSop(id: string, mensaje: string): Promise<ResAdm> {
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
   const m = motivoOk(mensaje);
   if (!m) return no(E2("Escribe la respuesta para el cliente.", "Write the reply for the customer."));
-  if (m.length > 500) return no(E2("Máximo 500 letras.", "Maximum 500 letters."));
+  // 11 dic (QA6) · motivoOk ya recorta a 500: el tope se mira en lo que llegó (antes esta línea nunca caía y lo de más se perdía en silencio). Guardián dineroEntradaEstricta.
+  if (motivoLargo(mensaje)) return no(E2("Máximo 500 letras.", "Maximum 500 letters."));
   const r = await tx(async (c) => {
     const q = (await c.query<{ subject_id: string; business_id: string | null; city_id: string; num: string; uid: string; cliente: string }>(
       `select q.subject_id, q.business_id, q.city_id, o.number as num, h.user_id::text as uid, o.user_id::text as cliente from queue_items q join help_requests h on h.id = q.subject_id::bigint join operations o on o.id = h.operation_id

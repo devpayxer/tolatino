@@ -13,3 +13,34 @@ export const usd = (c: number): string => {
    «3.5 %» desde centésimas de punto. Guardián cobrarAhoraSinPerdida. */
 export const esBajoPisoCobrarAhora = (e: unknown) => (e as { code?: string; hint?: string } | null)?.code === "23514" && (e as { hint?: string }).hint === "cobrar_ahora_sin_perdida";
 export const pctBp = (bp: number) => `${(bp / 100).toFixed(2).replace(/\.?0+$/, "")} %`;
+
+/* 11 dic (QA6) · Lo que escribe una persona (el equipo o un negocio) al MOVER dinero (devolver, ajustar): el monto y el motivo, con UNA regla en el servidor.
+   Antes cada acción lo leía a su modo: «-5» se leía 5 (se quitaba el signo), «5.001» se redondeaba, el motivo vacío o de 800 letras pasaba. Ahora:
+   · centavosDeTexto: «5», «5.5», «5.00», «$1,250.75» → centavos (entero > 0, hasta $1,000,000); nunca quita un signo ni letras: «-5», «0», «5.001», «5 dólares»,
+     «1e3» → null (la acción dice MONTO_MAL y no toca nada). Lo que queda por devolver lo sigue decidiendo el servidor con el cobro bloqueado.
+   · centavosEnteros: lo mismo para un número de centavos que llega ya entero (el panel).
+   · motivoDinero: sin caracteres de control ni invisibles de dirección, espacios juntos, obligatorio (min letras) y con tope (max): lo que pasa se rechaza,
+     nunca se recorta en silencio (MOTIVO_DEVOLUCION_MAX: lo que guarda la devolución y ve el cliente).
+   Guardián dineroEntradaEstricta. Sin «server-only» (este archivo lo usan las pantallas): son funciones puras. */
+export type TextoBi = { es: string; en: string };
+export const MONTO_MAX_CENTAVOS = 100_000_000;
+export const MOTIVO_DEVOLUCION_MAX = 300;
+export const MONTO_MAL: TextoBi = { es: "Escribe el monto en dólares: mayor que cero y con dos decimales como máximo (por ejemplo 5 o 5.25).",
+  en: "Write the amount in dollars: more than zero and at most two decimals (for example 5 or 5.25)." };
+export const centavosDeTexto = (t: unknown): number | null => {
+  if (typeof t !== "string" && typeof t !== "number") return null;
+  const x = String(t).trim().replace(/^\$\s*/, "");
+  const m = /^(\d{1,3}(?:,\d{3})+|\d{1,9}|)(?:\.(\d{1,2}))?$/.exec(x);
+  if (!m || (!m[1] && m[2] === undefined)) return null;
+  const c = Number((m[1] || "0").replace(/,/g, "")) * 100 + Number((m[2] ?? "").padEnd(2, "0") || "0");
+  return Number.isSafeInteger(c) && c > 0 && c <= MONTO_MAX_CENTAVOS ? c : null;
+};
+export const centavosEnteros = (n: unknown): number | null => (typeof n === "number" && Number.isSafeInteger(n) && n > 0 && n <= MONTO_MAX_CENTAVOS ? n : null);
+const CONTROL = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+export const sinControl = (t: unknown): string => String(t ?? "").replace(CONTROL, " ").replace(/\s+/g, " ").trim();
+export const motivoDinero = (t: unknown, o: { min?: number; max?: number } = {}): { ok: true; m: string } | { ok: false; msg: TextoBi } => {
+  const min = o.min ?? 1, max = o.max ?? 500, m = typeof t === "string" ? sinControl(t) : "";
+  if (m.length < min) return { ok: false, msg: min > 1 ? { es: `Escribe el motivo (${min} letras o más).`, en: `Write the reason (${min} characters or more).` } : { es: "Escribe el motivo.", en: "Write the reason." } };
+  if (m.length > max) return { ok: false, msg: { es: `El motivo va hasta ${max} letras.`, en: `The reason can be up to ${max} characters.` } };
+  return { ok: true, m };
+};

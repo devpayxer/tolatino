@@ -30,7 +30,7 @@ const casos = [
   ['guardarCostos pisa un costo ya guardado', CT, 'where p.stripe_payment_intent = v.pi and p.stripe_fee_cents is null and', 'where p.stripe_payment_intent = v.pi and'],
   ['la cancelación con la fórmula a mano', EC, 'await CT.costoAbsorbido(c, op, d.total)', '{ centavos: Math.round(d.total * 0.029) + 30, real: false }'],
   ['la cancelación pregunta el costo dentro de su transacción', EC, 'try { CT = await import("./costo-tarjeta"); await CT.leerCostoDeOperacion(op); }', 'try { CT = await import("./costo-tarjeta"); }'],
-  ['el estimado calculado aparte en otro archivo', DA, 'import { usd as money } from "./dinero-comun";', 'import { usd as money } from "./dinero-comun";\nexport const costoAparte = (x: number) => Math.round(x * 0.029) + 30;'],
+  ['el estimado calculado aparte en otro archivo', DA, 'import { usd as money, motivoDinero, MOTIVO_DEVOLUCION_MAX } from "./dinero-comun";', 'import { usd as money, motivoDinero, MOTIVO_DEVOLUCION_MAX } from "./dinero-comun";\nexport const costoAparte = (x: number) => Math.round(x * 0.029) + 30;'],
   ['el costo guardado se puede cambiar', M, 'create trigger payments_costo_fijo before update of stripe_fee_cents on payments', 'create trigger payments_costo_otro before update of stripe_fee_cents on payments'],
   ['el barrido sin vigilar el saldo', BA, '["saldoConectadas", async () => (await import("./saldo-conectadas")).vigilarSaldos()],', ''],
   ['el saldo de la cuenta de la plataforma (sin Stripe-Account)', PA, '("GET", "/v1/balance", undefined, { cuenta })', '("GET", "/v1/balance", undefined, {})'],

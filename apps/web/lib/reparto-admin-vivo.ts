@@ -4,7 +4,7 @@ import { db, tx } from "./db";
 import { PASOS_CANCELABLES, PASOS_EN_CAMINO } from "./reparto-comun";
 import { buscarRepartidor, SOLTAR_ESPERA_WEB_MS, soltarTramoConCandado } from "./repartidor-ofertas";
 import { esSuNegocio, esSuPersona } from "./su-persona";
-import { usd } from "./dinero-comun";
+import { sinControl, usd } from "./dinero-comun";
 
 /* 9w-12i4 · Super Admin › el detalle de un envío › «Cancelar» y «Volver a buscar» (plan repartidor-envios-mandao.md §6.5, «Operación en vivo»). Las dos con
    «Transacciones › aprobar», en las ciudades del rol, con su motivo (3 a 200 letras) y su auditoría; lo suyo (su persona o un negocio suyo) lo decide otra
@@ -36,7 +36,7 @@ const EN_CAMINO = no("Un repartidor ya va en camino: el equipo no lo cancela gra
 const RECOGIDO = no("Ya se recogió: ya no se puede cancelar. Si hay un problema, lo termina soporte.", "It was already picked up: it can no longer be canceled. If there is a problem, support finishes it.");
 const CON_TARJETA = no("Este viaje se paga con la tarjeta de quien lo pidió: cuando nadie lo toma, ese dinero se suelta solo, y buscar otra vez dejaría a quien lo tome sin con qué pagarle. Cancélalo, y quien lo pidió puede pedirlo otra vez.",
   "This trip is paid with the requester’s card: when nobody takes it, that money is released on its own, and searching again would leave whoever takes it with nothing to be paid with. Cancel it, and the requester can order it again.");
-const motivoLimpio = (m: unknown) => String(m ?? "").replace(/\s+/g, " ").trim();
+const motivoLimpio = (m: unknown) => sinControl(m); // 11 dic (QA6) · sin caracteres de control (lib/dinero-comun; guardián dineroEntradaEstricta)
 
 type Tramo = { id: string; seq: number; estado: string; usuario: string | null };
 async function envioDelEquipo(s: Staff, numero: string) {

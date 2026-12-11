@@ -75,7 +75,7 @@ export const DISPUTA_SIN_COBRO_MIN = 15;
 /* E2 (revisión independiente, 3 y 4) · Solo las que guardaron su intento (las de antes de 0380 no lo tienen: no hay cómo unirlas) y de los últimos 30 días:
    el barrido no crece con el histórico (índice parcial disputes_sin_cobro_creado_idx). Una más vieja que siga sin cobro ya tuvo su alerta. */
 export const DISPUTA_SIN_COBRO_DIAS = 30;
-import { usd as money } from "./dinero-comun";
+import { usd as money, motivoDinero, MOTIVO_DEVOLUCION_MAX } from "./dinero-comun";
 
 /* Anota la alerta (una vez) y, si es nueva, avisa al equipo de dinero. */
 export async function alertar(kind: TipoAlerta, sujeto: string, x: { monto: number; detalle: Bi; negocio?: string | null; ciudad?: string | null }): Promise<boolean> {
@@ -654,8 +654,10 @@ export async function reabrirOtraVez(retryOf: string, nueva: string): Promise<bo
    propia persona (la cuenta que pagó, una fusionada o la cuenta en que terminó) los devuelve otra vez otra persona del equipo (DECISIÓN TOMADA en REVISION).
    `E2`: el texto en el idioma de quien usa el Super Admin (lo pone la acción). Guardián equipoNoActuaSobreSuPersona. */
 export async function devolverOtraVez(s: Staff, id: string, nota: string, E2: (a: string, b: string) => string = (a) => a): Promise<{ ok: true; msg: string } | { ok: false; msg: string }> {
-  const n = nota.trim().slice(0, 300);
-  if (n.length < 4) return { ok: false, msg: E2("Escribe la nota (mínimo 4 letras).", "Write the note (at least 4 letters).") };
+  // 11 dic (QA6) · La nota (la lee la persona como motivo): la regla de lib/dinero-comun, sin caracteres de control y sin recortar en silencio. Guardián dineroEntradaEstricta.
+  const nm = motivoDinero(nota, { min: 4, max: MOTIVO_DEVOLUCION_MAX });
+  if (!nm.ok) return { ok: false, msg: E2(nm.msg.es, nm.msg.en) };
+  const n = nm.m;
   if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: E2("Esa alerta no existe.", "That alert doesn’t exist.") };
   const a = (await db().query<{ sujeto: string; city: string | null; op: string | null; num: string | null; pid: string | null; amt: number | null; raiz: string | null; quien: string | null; cliente: string | null; negocio: string | null; negocio_pago: string | null }>(
     `select a.subject_id as sujeto, a.city_id as city, p.operation_id::text as op, o.number as num, f.payment_id::text as pid, f.amount_cents as amt, p.user_id::text as quien, o.user_id::text as cliente, a.business_id as negocio, p.business_id as negocio_pago,
@@ -712,8 +714,10 @@ export async function devolverOtraVez(s: Staff, id: string, nota: string, E2: (a
    (evt_liq_calc): su martes deja de esperar y, si ya se pagó, la debe (evt_liq_deuda → revertirDeudas). Auditoría y nota de la alerta en la misma
    transacción. Nadie del equipo lo hace sobre lo suyo (su persona o su negocio). Guardián martesMiraFallidas. ── */
 export async function devueltaPorFuera(s: Staff, id: string, nota: string, E2: (a: string, b: string) => string = (a) => a): Promise<{ ok: true; msg: string } | { ok: false; msg: string }> {
-  const n = nota.trim().slice(0, 300);
-  if (n.length < 4) return { ok: false, msg: E2("Escribe la nota (mínimo 4 letras).", "Write the note (at least 4 letters).") };
+  // 11 dic (QA6) · La nota (la lee la persona como motivo): la regla de lib/dinero-comun, sin caracteres de control y sin recortar en silencio. Guardián dineroEntradaEstricta.
+  const nm = motivoDinero(nota, { min: 4, max: MOTIVO_DEVOLUCION_MAX });
+  if (!nm.ok) return { ok: false, msg: E2(nm.msg.es, nm.msg.en) };
+  const n = nm.m;
   if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: E2("Esa alerta no existe.", "That alert doesn’t exist.") };
   const a = (await db().query<{ sujeto: string; city: string | null; num: string | null; amt: number | null; raiz: string | null; quien: string | null; cliente: string | null; negocio: string | null; negocio_pago: string | null }>(
     `select a.subject_id as sujeto, a.city_id as city, o.number as num, f.amount_cents as amt, p.user_id::text as quien, o.user_id::text as cliente, a.business_id as negocio, p.business_id as negocio_pago,

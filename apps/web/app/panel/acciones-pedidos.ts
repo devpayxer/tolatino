@@ -8,7 +8,7 @@ import { accesoPanel, type Acceso } from "@/lib/panel";
 import { cambiarPaso, guardarSeguimiento, type Paso } from "@/lib/pedidos";
 import { responderAyuda } from "@/lib/ayuda";
 import type { Res } from "./acciones";
-import { usd } from "@/lib/dinero-comun";
+import { centavosEnteros, MONTO_MAL, motivoDinero, MOTIVO_DEVOLUCION_MAX, usd } from "@/lib/dinero-comun";
 import type { SoltadaVista } from "@/lib/devolucion-cancelar";
 
 /* Pedidos desde el panel (Panel v2 · Hoy, Clientes y Lo que vendes › Pedidos en línea). Responder y mover un pedido
@@ -166,15 +166,19 @@ export async function pedidoDevolver(id: string, numero: string, centavos: numbe
   const a = await entrar(id, "pay");
   if (!a) return no("Solo el dueño puede devolver dinero.", "Only the owner can refund money.");
   if (!/^\d{1,12}$/.test(String(numero ?? "")) || !/^[0-9a-f-]{36}$/.test(String(clave ?? ""))) return no("Ese pedido no existe.", "That order does not exist.");
-  const m = String(motivo ?? "").trim();
-  if (m.length < 3) return no("Escribe el motivo: lo ve el cliente.", "Write the reason: the client sees it.");
+  // 11 dic (QA6) · El motivo (lo ve el cliente) y el monto con la regla de lib/dinero-comun: 3 letras o más, sin caracteres de control y hasta lo que guarda
+  // la devolución (nunca recortado en silencio); los centavos, un entero mayor que cero (antes 500.4 se redondeaba). Guardián dineroEntradaEstricta.
+  const mo = motivoDinero(motivo, { min: 3, max: MOTIVO_DEVOLUCION_MAX });
+  if (!mo.ok) return no(mo.msg.es, mo.msg.en);
+  const m = mo.m, cents = centavosEnteros(centavos);
+  if (cents === null) return no(MONTO_MAL.es, MONTO_MAL.en);
   const p = (await db().query<{ id: string }>(
     `select p.id::text from payments p join operations o on o.id = p.operation_id where o.business_id = $1 and o.number = $2 and o.kind = 'order' and p.kind = 'full'`, [a.negocio.id, String(numero)])).rows[0];
   if (!p) return no("Este pedido no se pagó con tarjeta.", "This order was not paid by card.");
   const { devolverPago } = await import("@/lib/cobros");
   // La devolución va a Stripe; lo devuelto y esta auditoría entran juntos en la transacción que lo anota.
-  const r = await devolverPago({ paymentId: p.id, centavos: Math.round(Number(centavos)), por: "business", actorId: a.yo.id, motivo: m, idem: `neg-${clave}` },
-    (c) => auditar(c, a, "pedido.devolver", { pedido: `#${numero}` }, { pedido: `#${numero}`, monto: usd(Math.round(Number(centavos))), motivo: m.slice(0, 120) }));
+  const r = await devolverPago({ paymentId: p.id, centavos: cents, por: "business", actorId: a.yo.id, motivo: m, idem: `neg-${clave}` },
+    (c) => auditar(c, a, "pedido.devolver", { pedido: `#${numero}` }, { pedido: `#${numero}`, monto: usd(cents), motivo: m.slice(0, 120) }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
 }

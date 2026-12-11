@@ -23,7 +23,7 @@ import { esSuNegocio, esSuPersona } from "./su-persona";
 type Bi = { es: string; en: string };
 export type { T4 };
 type Res = { ok: true; msg: string } | { ok: false; msg: string };
-import { usd as money } from "./dinero-comun";
+import { usd as money, motivoDinero } from "./dinero-comun";
 const REF = /^(subscription_charges|offsession_charges|event_settlements|hold_renewals|refunds|event_settlement_reversals|gateway_refunds|sponsorship_refunds|leg_charge_refunds|driver_payout_reversals):(\d{1,18})$/;
 /* 9t7 · Lo que se elige puede ser una devolución (re_…) o una reversión (trr_…) cuando la intención devuelve dinero. */
 const STRIPE_ID = /^(pi|tr|re|trr|pyr)_[A-Za-z0-9_]{3,200}$/;
@@ -350,8 +350,10 @@ export async function pagosConVarios(s: Staff): Promise<{ pagos: PagoVarios[]; r
 }
 
 export async function revertirVarios(s: Staff, pago: string, nota: string, E2: (a: string, b: string) => string = (a) => a): Promise<Res> {
-  const n = nota.trim().slice(0, 500);
-  if (n.length < 4) return { ok: false, msg: E2("Escribe la nota (mínimo 4 letras).", "Write the note (at least 4 letters).") };
+  // 11 dic (QA6) · La nota con la regla de lib/dinero-comun (sin caracteres de control; más de 500 se rechaza, no se recorta). Guardián dineroEntradaEstricta.
+  const nm = motivoDinero(nota, { min: 4, max: 500 });
+  if (!nm.ok) return { ok: false, msg: E2(nm.msg.es, nm.msg.en) };
+  const n = nm.m;
   if (!/^\d{1,18}$/.test(pago)) return { ok: false, msg: E2("Ese pago no existe.", "That payout does not exist.") };
   const { HORAS_LLAVE_STRIPE } = await import("./cobros");
   const p = (await db().query<{ u: string; acct: string; monto: number; ciudad: string; st: string; tr: string | null; gref: string | null; vieja: boolean }>(
