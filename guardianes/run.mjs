@@ -16421,6 +16421,11 @@ const guardianes = {
     if (/await cerrarDrive\([^;]*\)\.catch\(\(\) => undefined\)/.test(f) || !/const k = await cerrarDrive\(/.test(f) || !/if \(!k\.ok\) \{[\s\S]*?'drive_liberada_sin_cierre'/.test(f))
       falla(G, LI, 0, "el cierre de una liberada que falla deja su rastro (drive_liberada_sin_cierre), nunca en silencio");
     if (!/auditar\(c, \{ actor: x\.actorId, action: "drive\.soltar_soporte_firma"/.test(f)) falla(G, LI, 0, "la primera firma queda en la auditoría (drive.soltar_soporte_firma)");
+    // Revisión de 634cdd1c · «ya» solo completa el cierre con las MISMAS dos personas que liberaron (las firmas de drive.soltar_soporte): un tercero con
+    // tx:aprobar lee «ya» sin disparar cerrarDrive con su actorId.
+    if (!/action = 'drive\.soltar_soporte' and actor_kind = 'staff'\s+and \(after->'firmas'\) @> jsonb_build_array\(\$2::text, \$3::text\) and jsonb_array_length\(after->'firmas'\) = 2 limit 1`, \[x\.entrega, x\.actorId, x\.segundaFirmaId\]\)\)\.rowCount;\n\s+return \{ r: "ya", op: d\.op, aceptada: d\.aceptada, cierra: mismas \};/.test(f)
+      || !/if \(r\.aceptada && r\.cierra && !\(await db\(\)\.query\(`select 1 from drive_closures/.test(f) || !/return \{ r: "espera", op: d\.op, aceptada: d\.aceptada, cierra: false \};/.test(f))
+      falla(G, LI, 0, "«ya» completa el cierre solo con las dos personas que liberaron (firmas de drive.soltar_soporte); un tercero no dispara cerrarDrive");
     if (!/const g = await leerEntregaDrive\(d0\.ext\)\.catch\(\(\) => null\);\n\s+if \(g\?\.ok && g\.dato\.estado !== "quote" && g\.dato\.estado !== "cancelled"\)\n\s+return no\(/.test(f)) falla(G, LI, 0, "si la lectura de DoorDash la muestra viva, no se libera");
     if (!/await cerrarDrive\(\{ entrega: x\.entrega, cierre: "cancela_doordash", cobroDoorDash: 0, cancelaPedido: false, actorId: x\.actorId,/.test(f) || /cerrarDrive\(/.test(f.slice(0, tx0)))
       falla(G, LI, 0, "el cierre de una liberada es el de DoorDash cancela antes de recoger (cancela_doordash, sin cobro, sin cancelar el pedido), después de liberar");
@@ -16587,8 +16592,9 @@ const guardianes = {
      Sistema para el interruptor), la ciudad dentro de las del rol y, en lo de un negocio, que no sea el de quien lo cambia; y queda en la auditoría. (1) Las
      acciones (app/admin/acciones-drive.ts) no tocan la base ni importan del despacho ni de drive-dinero más que los límites: todo pasa por lib/drive-admin.ts y las
      puertas de lib/drive-staff.ts; cada una pide la sesión del equipo. (2) lib/drive-admin.ts: pausar y reanudar pasan por puedeNegocio (tx:aprobar, ciudad del rol,
-     su propio negocio) y por motivoDe, y auditan; el interruptor pasa por cambiarFlag con motivo y ciudad del rol; los límites NUNCA se escriben desde aquí (solo
-     nuevosLimitesDrive, que exige motivo, ciudad y versión); las reglas del negocio solo por guardarReglaDrive. (3) Las lecturas se acotan a las ciudades que ve
+     su propio negocio) y por motivoDe, y escriben el CANDADO (0430, drive_business_pauses) con su auditoría en la misma transacción, nunca la regla del negocio;
+     el interruptor pasa por cambiarFlag con motivo, ciudad del rol y el estado que leyó (no pisa el cambio de otra persona); los límites NUNCA se escriben desde
+     aquí (solo nuevosLimitesDrive, que exige motivo, ciudad y versión). (3) Las lecturas se acotan a las ciudades que ve
      quien mira. (4) Las dos pantallas piden permiso antes de leer. Al revés: pruebas/alreves/alrevesDriveAdmin.cjs; de punta a punta: adm9dd8. */
   driveAdminConMotivo() {
     const G = "driveAdminConMotivo", AC = "apps/web/app/admin/acciones-drive.ts", LB = "apps/web/lib/drive-admin.ts",
@@ -16617,22 +16623,76 @@ const guardianes = {
     if (/\b(?:insert\s+into|update|delete\s+from)\s+(?:drive_city_rules|business_drive_rules|drive_ledger|drive_recoveries|drive_deliveries|feature_flags)\b/i.test(lb)) falla(G, LB, 0, "drive-admin no escribe las tablas de Drive ni las flags: los límites por nuevosLimitesDrive, la regla del negocio por guardarReglaDrive y el interruptor por cambiarFlag");
     const pn = cuerpoFn(lb, "puedeNegocio");
     if (!/s\.puede\("tx", "aprobar"\)/.test(pn) || !/enRol\(s, b\.ciudad\)/.test(pn) || !/esSuNegocio\(/.test(pn)) falla(G, LB, 0, "puedeNegocio exige el permiso de dinero (tx:aprobar), la ciudad del rol y que no sea el negocio de quien lo cambia");
-    for (const n of ["pausarDriveNegocio", "reanudarDriveNegocio"]) {
+    for (const [n, pausar] of [["pausarDriveNegocio", "true"], ["reanudarDriveNegocio", "false"]]) {
       const c = cuerpoFn(lb, n);
-      const iP = c.indexOf("puedeNegocio(s,"), iM = c.indexOf("motivoDe("), iW = c.search(/guardarReglaDrive\(|insert into|auditar\(/);
+      const iP = c.indexOf("puedeNegocio(s,"), iM = c.indexOf("motivoDe("), iW = c.search(/cambiarPausa\(|guardarReglaDrive\(|insert into|auditar\(/);
       if (iP < 0 || iM < 0 || iW < 0 || !(iP < iW && iM < iW)) falla(G, LB, 0, `${n}: el permiso y el motivo se piden ANTES de escribir`);
       if (!/const m = motivoDe\(motivo\);\n\s*if \(!m\) return no\(/.test(c)) falla(G, LB, 0, `${n}: sin motivo (de 3 a 200 letras) no sigue`);
-      if (!/auditar\(/.test(c) || !/reason: m/.test(c)) falla(G, LB, 0, `${n} deja su auditoría con el motivo`);
+      if (!new RegExp(`return cambiarPausa\\(s, negocio, p\\.ciudad, ${pausar}, m\\);`).test(c)) falla(G, LB, 0, `${n} cambia la pausa por cambiarPausa (fila + auditoría en la misma transacción) con la ciudad del negocio y el motivo`);
+    }
+    // 0430 · La pausa es un candado (drive_business_pauses), nunca la regla del negocio: la fila y la auditoría con el motivo, en la MISMA transacción.
+    const cp = cuerpoFn(lb, "cambiarPausa");
+    {
+      const t0 = cp.search(/return await tx\(async \(c\) => \{/), ins = cp.search(/insert into drive_business_pauses \(business_id, city_id, paused, reason, created_by\)/), au = cp.search(/await auditar\(c, \{ actor: s\.id, action: pausar \? "drive\.pausar" : "drive\.reanudar", [^\n]*city: ciudad,\n[^\n]*reason: m \}\);/);
+      if (t0 < 0 || ins < 0 || au < 0 || !(t0 < ins && ins < au)) falla(G, LB, 0, "cambiarPausa: la fila de la pausa (drive_business_pauses) y su auditoría con la ciudad y el motivo, en la MISMA transacción");
+      if (/guardarReglaDrive|business_drive_rules/.test(lb)) falla(G, LB, 0, "la pausa del equipo no se hace con la regla del negocio (el negocio la volvería a encender): es el candado drive_business_pauses");
     }
     if (!/m\.length >= 3 && m\.length <= 200/.test(lb.replace(/\s+/g, " ")) && !/m\.length >= 3 && m\.length <= 200/.test(lb)) falla(G, LB, 0, "motivoDe exige de 3 a 200 letras");
     const cc = cuerpoFn(lb, "cambiarCocinasCasa");
     if (!/const m = motivoDe\(motivo\);\n\s*if \(!m\) return no\(/.test(cc)) falla(G, LB, 0, "cambiarCocinasCasa: sin motivo (de 3 a 200 letras) no sigue");
     if (!/s\.puede\("sys", "editar"\)/.test(cc) || !/enRol\(s, ciudad\)/.test(cc) || !/motivoDe\(/.test(cc) || !/cambiarFlag\(s,/.test(cc)) falla(G, LB, 0, "cambiarCocinasCasa exige «editar Sistema», la ciudad del rol y el motivo, y cambia por cambiarFlag (que audita)");
+    // Revisión 9dd-8 · la lista de ciudades de la clave se calcula con lo que se leyó: cambiarFlag recibe ese estado y no pisa el cambio de otra persona (otra ciudad, a la vez).
+    if (!/const r = await cambiarFlag\(s, CLAVE_SIN_COCINAS, c, [^\n]*, f\);/.test(cc) || !/select enabled, scope, cities, percent from feature_flags where key = \$1/.test(cc)) falla(G, LB, 0, "cambiarCocinasCasa pasa a cambiarFlag el estado que leyó (enabled, scope, cities, percent): dos cambios a la vez no se pisan");
+    const FL = "apps/web/lib/sistema/flags.ts", fl = existsSync(FL) ? cuerpoFn(sinComent(FL), "cambiarFlag") : "";
+    const fu = fl.search(/from feature_flags where key = \$1 for update`/), fp = fl.search(/if \(previo && \(a\.enabled !== previo\.enabled \|\| a\.scope !== previo\.scope \|\| a\.percent !== previo\.percent \|\| JSON\.stringify\(\[\.\.\.a\.cities\]\.sort\(\)\) !== JSON\.stringify\(\[\.\.\.previo\.cities\]\.sort\(\)\)\)\)\n\s+return mal\(/), fw = fl.search(/update feature_flags set/);
+    if (fu < 0 || fp < 0 || fw < 0 || !(fu < fp && fp < fw)) falla(G, FL, 0, "cambiarFlag compara el estado que leyó quien llama (previo) con la fila bloqueada ANTES de escribir");
     // (3) las lecturas se acotan a lo que ve quien mira
     for (const n of ["vistaDriveCiudad", "operacionVivoDrive", "libroDrive", "driveDeNegocio", "ciudadesDrive"]) if (!/s\.cities|enAlcance\(s,/.test(cuerpoFn(lb, n))) falla(G, LB, 0, `${n} se acota a las ciudades que ve quien mira (s.cities)`);
     // (4) las pantallas
     if (!/requerir\("plan", "ver"\)/.test(sinComent(P1))) falla(G, P1, 0, "la pantalla de límites pide el permiso de ver Repartidores › Planes antes de leer");
     if (!/requerir\("tx", "ver"\)/.test(sinComent(P2))) falla(G, P2, 0, "la pantalla de Dinero › DoorDash pide el permiso de ver Transacciones antes de leer");
+  },
+
+  /* 11 dic (revisión de 9dd-8, migración 0430) · drivePausaCandado: «Pausar DoorDash» a un negocio es un CANDADO del equipo que el negocio no levanta. Antes era
+     una regla del negocio en «off» y el propio negocio la volvía a encender desde su panel. (1) La base: drive_business_pauses, solo inserción (ni update, ni
+     delete, ni truncate), con la ciudad que pone la base, el negocio bloqueado y sin dos pausas seguidas (drive_pausa_igual). (2) drive_puede_negocio (la que
+     deciden la regla, el reparto congelado, la entrega y el despacho) exige que NO esté pausado. (3) Con la pausa, la base no acepta una regla del negocio con
+     DoorDash encendido (business_drive_rules_0_pausa, hint drive_pausado) y guardarReglaDrive lo dice. (4) Solo lib/drive-admin.ts escribe la tabla (la puerta
+     con permiso, ciudad, su propio negocio, motivo y auditoría: driveAdminConMotivo). (5) El panel del negocio (Entrega) lo muestra. Al revés: alrevesDriveAdmin;
+     de punta a punta: adm9dd8 §5. */
+  drivePausaCandado() {
+    const G = "drivePausaCandado", MIG = "packages/db/migrations", D = "apps/web/lib/drive-dinero.ts", PE = "apps/web/lib/pedidos.ts", EN = "apps/web/app/panel/Entrega.tsx";
+    for (const f of [D, PE, EN]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del candado de DoorDash");
+    const sp = (x) => x.replace(/\s+/g, " ");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    // (1) la tabla
+    if (!/create table if not exists drive_business_pauses \([\s\S]*?city_id\s+text not null references cities \(id\),[\s\S]*?paused\s+boolean not null,[\s\S]*?reason\s+text not null check \(char_length\(btrim\(reason\)\) between 3 and 200\),[\s\S]*?created_by\s+uuid not null references users \(id\)/.test(todo))
+      falla(G, MIG, 0, "drive_business_pauses: ciudad, pausado sí/no, motivo de 3 a 200 y quién (obligatorios)");
+    for (const [t, m] of [["create trigger drive_business_pauses_inmutable before update or delete on drive_business_pauses for each row execute function reparto_solo_insercion\\(\\);", "ni update ni delete"],
+      ["create trigger drive_business_pauses_sin_truncate before truncate on drive_business_pauses for each statement execute function reparto_solo_insercion\\(\\);", "ni truncate"]])
+      if (!new RegExp(t).test(todo) || new RegExp(`drop trigger (?:if exists )?${t.split(" ")[2]} on drive_business_pauses;(?![\\s\\S]*create trigger ${t.split(" ")[2]} )`).test(todo)) falla(G, MIG, 0, `drive_business_pauses es solo de inserción (${m})`);
+    const an = sp(ultimaFn("drive_business_pauses_antes"));
+    const ac = an.search(/new\.city_id := b\.city_id;/), lk = an.search(/perform pg_advisory_xact_lock\(hashtext\('drive-pausa:' \|\| new\.business_id\)\);/), ig = an.search(/if drive_pausado\(new\.business_id\) = new\.paused then raise exception [^;]*hint = 'drive_pausa_igual';/);
+    if (ac < 0 || lk < 0 || ig < 0 || !(lk < ig)) falla(G, MIG, 0, "drive_business_pauses_antes: la ciudad la pone la base y, con el negocio bloqueado, no deja dos pausas (ni dos reanudaciones) seguidas");
+    if (!/create trigger drive_business_pauses_antes before insert on drive_business_pauses for each row execute function drive_business_pauses_antes\(\);/.test(todo)) falla(G, MIG, 0, "falta el disparador drive_business_pauses_antes");
+    if (!/select coalesce\(\(select p\.paused from drive_business_pauses p where p\.business_id = p_business order by p\.id desc limit 1\), false\)/.test(sp(ultimaFn("drive_pausado")))) falla(G, MIG, 0, "drive_pausado: el estado es la ÚLTIMA fila del negocio");
+    // (2) quien decide si un negocio lleva DoorDash
+    if (!/and not drive_pausado\(b\.id\)\)/.test(sp(ultimaFn("drive_puede_negocio")))) falla(G, MIG, 0, "drive_puede_negocio no mira la pausa del equipo: un negocio pausado seguiría llevando DoorDash");
+    // (3) la regla del negocio con la pausa
+    if (!/if new\.drive_mode <> 'off' and drive_pausado\(new\.business_id\) then raise exception [^;]*hint = 'drive_pausado';/.test(sp(ultimaFn("business_drive_rules_pausa")))
+      || !/create trigger business_drive_rules_0_pausa before insert on business_drive_rules for each row execute function business_drive_rules_pausa\(\);/.test(todo)
+      || /drop trigger (?:if exists )?business_drive_rules_0_pausa on business_drive_rules;(?![\s\S]*create trigger business_drive_rules_0_pausa )/.test(todo))
+      falla(G, MIG, 0, "con la pausa, la base no acepta una regla del negocio con DoorDash encendido (business_drive_rules_0_pausa, hint drive_pausado)");
+    if (!/if \(h === "drive_pausado"\) return no\(/.test(cuerpoFn(sinComent(D), "guardarReglaDrive"))) falla(G, D, 0, "guardarReglaDrive dice que To'Latino pausó DoorDash (hint drive_pausado)");
+    // (4) solo la puerta del Super Admin escribe la tabla
+    for (const f of codigo) {
+      if (!/^apps\/web\/.*\.(tsx?|mjs|cjs|js)$/.test(f) || f.includes("/.next/") || f === "apps/web/lib/drive-admin.ts") continue;
+      if (/\b(?:insert\s+into|update|delete\s+from)\s+drive_business_pauses\b/i.test(sinComent(f))) falla(G, f, 0, "solo lib/drive-admin.ts (permiso, ciudad, su propio negocio, motivo y auditoría) escribe drive_business_pauses");
+    }
+    // (5) el panel del negocio lo muestra
+    if (!/drive_pausado\(b\.id\) as ddp/.test(cuerpoFn(sinComent(PE), "ajustesPedidos")) || !/drivePausa: !!x\?\.ddp/.test(sinComent(PE))) falla(G, PE, 0, "ajustesPedidos lee la pausa del equipo (drive_pausado) para el panel");
+    const en = sinComent(EN);
+    for (const fn of ["entregaBloques", "entregaMercado"]) if (!/if \(a\.drivePausa\) out\.push\(\{ type: "note", tone: "danger"[^\n]*DoorDash pausado por To’Latino/.test(cuerpoFn(en, fn))) falla(G, EN, 0, `${fn}: el panel del negocio dice «DoorDash pausado por To’Latino»`);
   },
 
   /* 9dd-3 (BLOQUEA; plan doordash-drive.md §6.2) · driveLlaveDelEntorno: DoorDash no distingue por la forma una llave del sandbox de una de producción. (1) El

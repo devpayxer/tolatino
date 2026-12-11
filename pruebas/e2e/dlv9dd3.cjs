@@ -696,6 +696,16 @@ async function main() {
       `dos segundas firmas a la vez: una libera y la otra dice «ya»; un cierre, un asiento, un rastro (${rL13.map((x) => x.estado ?? x.msg?.es).join(', ')})`);
     const evL = await q1(`select actor, actor_id, note from operation_events where operation_id = $1::bigint and kind = 'drive_liberada'`, [L13.P.op]);
     ok(evL.actor === 'system' && !evL.actor_id && !JSON.stringify(evL.note).includes(adm) && !JSON.stringify(evL.note).includes(adm2), 'el rastro del pedido no lleva a las personas del equipo (están en la auditoría)');
+    // Revisión de 634cdd1c · «ya» con el cierre pendiente (el que se cayó al liberar): solo las MISMAS dos personas que liberaron lo completan; un tercero con
+    // tx:aprobar que no firmó lee «ya» y no dispara cerrarDrive con su actorId (lo completa el barrido o las dos de verdad).
+    const L15 = await enSoporte('v7o', true, 'cancel_not_allowed');
+    await q(`update drive_deliveries set status = 'cancelled', cancelled_by = 'doordash', cancel_reason = 'liberada_soporte', support_at = null, support_reason = null where id = $1::bigint`, [L15.d.id]);
+    await q(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason) values ('staff', $1, 'drive.soltar_soporte', 'drive_delivery', $2, $3, $4::jsonb, $5)`,
+      [adm2, L15.d.id, CIU, JSON.stringify({ firmas: [adm, adm2], resultado: 'cancelada por DoorDash' }), MOT]);
+    const y3 = await lib(L15.d, adm3, adm), y3b = await lib(L15.d, adm, adm3);
+    ok(y3.ok && y3.estado === 'ya' && y3b.ok && y3b.estado === 'ya' && (await cierres(L15.d.id)).length === 0, '«ya» con un tercero que no firmó: no cierra nada (ni con él primero ni segundo)');
+    const y2 = await lib(L15.d, adm2, adm);
+    ok(y2.ok && y2.estado === 'ya' && JSON.stringify(await cierres(L15.d.id)) === '["doordash_cancel"]', '«ya» con las dos personas que liberaron: completa el cierre pendiente (doordash_cancel)');
     // La marca del panel dentro de la transacción: con «always» y el aviso que se cae después del commit (el proceso muere), el barrido no la manda sola.
     const L14 = await enSoporte('v7n', true, 'cancel_not_allowed', { modo: 'always' });
     await lib(L14.d, adm, adm2);

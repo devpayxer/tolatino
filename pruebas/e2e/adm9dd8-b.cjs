@@ -30,6 +30,12 @@ exports.parteB = async function parteB({ ok, q, q1, ENT, RUN, CIU, OTRA, A }) {
   const telOtra = (await q1(`select phone from users where id = $1::uuid`, [A.otra])).phone;
   const nomOtra = (await q1(`select first_name || ' ' || left(last_name, 1) as n from users where id = $1::uuid`, [A.otra])).n;
   await q(`insert into staff_mfa_pruebas (phone) values ($1) on conflict do nothing`, [telOtra]);   // la persona de la segunda firma entra como el equipo de pruebas (sin app de códigos)
+  // Revisión (0430) · El dueño de B1 (el negocio en pausa) ve en su panel › Entrega «DoorDash pausado por To’Latino».
+  const telDueno = await require('../lib/telefono-libre.cjs').telNuevo(q1);
+  const dueno = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Dueño', 'Dd8') returning id::text`, [telDueno])).id;
+  await q(`update businesses set owner_user_id = $2 where id = $1`, [A.B1.id, dueno]);
+  await q(`insert into business_members (business_id, user_id, kind, display_name, role, status, show_on_page, panel_access, since_year, sort, same_as_business_hours)
+             values ($1, $2::uuid, 'owner', 'Dueño Dd8', '{"es":"Prueba","en":"Test"}'::jsonb, 'active', false, '{all}', 2020, 9, true)`, [A.B1.id, dueno]);
   let br = null;
   try {
     br = await chromium.launch();
@@ -178,6 +184,21 @@ exports.parteB = async function parteB({ ok, q, q1, ENT, RUN, CIU, OTRA, A }) {
       ok(await espera(async () => /Abuso de la entrega/.test(await txt())), '«Pausar DoorDash» pide su motivo (con las plantillas)');
       await foto('negocio-pausar-motivo');
       ok(await ver(`/admin/negocios/${A.B1.id}?tab=din`, (x) => /Reanudar DoorDash/.test(x) && /Tres disputas seguidas por entregas/.test(x), 'negocio-dinero-en-pausa'), 'un negocio en pausa: dice por qué y ofrece «Reanudar DoorDash»');
+
+      // ── El panel del negocio en pausa (su dueño, otra sesión): «DoorDash pausado por To’Latino» en Entrega ──
+      {
+        const cd = await br.newContext(o), pd = await cd.newPage();
+        sql(`delete from otp_codes`);
+        await pd.goto(ENT.B + '/entrar');
+        const ad = await api(pd, '/api/cuenta/codigo', { telefono: telDueno.replace(/^\+1/, '') });
+        await api(pd, '/api/cuenta/verificar', { telefono: telDueno.replace(/^\+1/, ''), codigo: ad.codigoPrueba });
+        await pd.goto(ENT.B + `/panel/${A.B1.id}/entrega`);
+        const tp = async () => (await pd.locator('body').innerText()).replace(/\s+/g, ' ');
+        ok(await espera(async () => /DoorDash pausado por To’Latino/.test(await tp())), 'el panel del negocio en pausa › Entrega: «DoorDash pausado por To’Latino»');
+        ok(!/Tres disputas seguidas por entregas/.test(await tp()) && await pd.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sin el motivo interno del equipo y sin scroll horizontal');
+        await pd.screenshot({ path: `${OUT}panel-entrega-doordash-pausado-${corto}.png`, fullPage: true });
+        await cd.close();
+      }
 
       // ── Con «reparto.drive» apagado: Negocio 360 › Dinero como antes ──
       if (nuevoB) {

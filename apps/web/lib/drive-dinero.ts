@@ -86,6 +86,8 @@ export async function guardarReglaDrive(negocio: string, userId: string, v: Valo
     });
   } catch (x) {
     const h = (x as { hint?: string })?.hint;
+    // 0430 · El candado del equipo: con DoorDash pausado por To'Latino, el negocio no lo enciende (apagarlo, sí).
+    if (h === "drive_pausado") return no("To’Latino pausó DoorDash para tu negocio: por ahora no se puede encender. Si tienes dudas, escríbenos en Ayuda.", "To’Latino paused DoorDash for your business: it can't be turned on for now. If you have questions, write to us in Help.");
     if (h === "drive_cocina_casa") return no("En tu ciudad, DoorDash no lleva por ahora pedidos de cocinas de casa.", "In your city, DoorDash does not carry orders from home kitchens for now.");
     if (h === "drive_categoria") return no("DoorDash es para negocios que venden productos con pedidos en la app (enciende Pedidos primero).", "DoorDash is for businesses that sell products with in-app orders (turn on Orders first).");
     if (h === "drive_minimo") return no("En tu ciudad el cliente paga un mínimo por la entrega con DoorDash: sube el cargo.", "In your city the customer pays a minimum for DoorDash delivery: raise the fee.");
@@ -119,7 +121,7 @@ export async function nuevosLimitesDrive(s: Staff, ciudad: string, v: LimitesDri
     const id = (await c.query<{ id: string }>(
       `insert into drive_city_rules (city_id, customer_min_cents, business_cap_max_cents, order_min_cents, order_max_cents, max_miles, team_wait_min, created_by, reason)
        values ($1, $2, $3, $4, $5, $6, $7, $8::uuid, $9) returning id::text`, [ciudad, x.a, x.b, x.d, x.e, x.f, x.g, s.id, m])).rows[0]!.id;
-    await auditar(c, { actor: s.id, action: "drive.limites", targetKind: "drive_city_rule", targetId: id, city: ciudad, before: previo, after: { id, ...v }, reason: m });
+    await auditar(c, { actor: s.id, action: "drive.limites", targetKind: "drive_city_rule", targetId: id, city: ciudad, before: previo, after: { id, clienteMin: x.a, topeMax: x.b, pedidoMin: x.d, pedidoMax: x.e, millasMax: x.f, esperaMin: x.g }, reason: m });   // lo validado, nunca el objeto que llegó (campos de más)
     return { ok: true as const, id };
   });
 }

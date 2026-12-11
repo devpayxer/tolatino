@@ -121,7 +121,7 @@ async function parteA() {
     await q(`update feature_flags set enabled = true, scope = 'city', cities = array(select distinct unnest(coalesce(cities, '{}') || array[$1]::text[])) where key = 'reparto.drive'`, [CIU]);
     await q(`update feature_flags set enabled = false, scope = 'all', cities = '{}' where key = 'reparto.drive_sin_cocinas_casa'`);
 
-    console.log('\n1 · Las cuentas puras: «DoorDash para cocinas de casa» al revés de la clave, y los valores viejos dentro de los límites de hoy');
+    console.log('\n1 · Las cuentas puras: «DoorDash para cocinas de casa» al revés de la clave');
     const T5 = ['alw', 'hzl', 'rdg', 'scr', 'wbr'];
     const AS = ADM.alcanceSinCocinas;
     ok(AS({ enabled: false, scope: 'all', cities: [] }, 'hzl', false, T5) === null && AS({ enabled: false, scope: 'all', cities: [] }, 'hzl', true, T5).scope === 'city' && JSON.stringify(AS({ enabled: false, scope: 'all', cities: [] }, 'hzl', true, T5).cities) === '["hzl"]',
@@ -132,10 +132,6 @@ async function parteA() {
     ok(c3.scope === 'city' && c3.cities.length === 4 && !c3.cities.includes('hzl'), 'si estaba encendida para todas, permitir una deja bloqueadas las otras cuatro');
     ok(AS({ enabled: true, scope: 'city', cities: ['hzl', 'alw', 'rdg', 'scr'] }, 'wbr', true, T5).scope === 'all' && AS({ enabled: true, scope: 'percent', cities: [] }, 'hzl', false, T5) === null,
       'bloquear la última que faltaba la deja «todas»; por porcentaje la base no la lee, así que permitir no cambia nada');
-    const DL = ADM.dentroDeLosLimites;
-    const v0 = { modo: 'fallback', cliente: 'free_over', cargo: 300, desde: 3000, rebajado: 0, tope: 1200 };
-    ok(DL(v0, { clienteMin: 0, topeMax: 1500 }).cliente === 'free_over' && DL(v0, { clienteMin: 100, topeMax: 1500 }).cliente === 'fixed' && DL(v0, { clienteMin: 0, topeMax: 500 }).tope === 500 && DL({ ...v0, cliente: 'fixed', cargo: 50 }, { clienteMin: 100, topeMax: 1500 }).cargo === 100,
-      'una regla vieja se pone dentro de los límites de hoy (gratis solo con mínimo $0, tope recortado, cargo al mínimo)');
 
     console.log('\n2 · La lectura de la ciudad: límites, historial, conexión, cocinas de casa y pausados');
     const CD = await ADM.ciudadesDrive(S);
@@ -212,15 +208,24 @@ async function parteA() {
     ok(r.ok && !f.enabled && (await ADM.vistaDriveCiudad(S, CIU)).cocinasCasa === true, 'encenderlo de nuevo: la clave se apaga (de fábrica) y Hazleton vuelve a llevar cocinas de casa');
     r = await ACC.driveCocinasCasa('xx', true, 'Una ciudad que no existe');
     ok(!r.ok, 'una ciudad que no existe: no');
+    // Revisión · dos personas a la vez, cada una en su ciudad: la lista de ciudades de la clave se calcula con lo que se leyó, y cambiarFlag no pisa el cambio de
+    // la otra (antes, la segunda escribía su lista vieja y deshacía la ciudad de la primera, aunque no fuera de su rol).
+    const visto = await q1(`select enabled, scope, cities, percent from feature_flags where key = 'reparto.drive_sin_cocinas_casa'`);
+    r = await ACC.driveCocinasCasa(OTRA, false, 'Allentown no lleva cocinas de casa');
+    ok(r.ok, `una persona bloquea Allentown (${r.mensaje})`);
+    const viejo = ADM.alcanceSinCocinas(visto, CIU, true, T5);
+    const r2 = await FL.cambiarFlag(S, 'reparto.drive_sin_cocinas_casa', viejo, 'hzl: DoorDash no lleva cocinas de casa. Con lo que leyó antes', visto);
+    f = await q1(`select enabled, scope, cities from feature_flags where key = 'reparto.drive_sin_cocinas_casa'`);
+    ok(!r2.ok && /Alguien cambió/.test(r2.msg.es) && f.enabled && f.cities.join() === OTRA, `la otra, con lo que había leído antes, no pisa a Allentown (${r2.ok ? 'pisó' : r2.msg.es})`);
+    r = await ACC.driveCocinasCasa(OTRA, true, 'Se deja como estaba al terminar');
+    ok(r.ok && !(await q1(`select enabled from feature_flags where key = 'reparto.drive_sin_cocinas_casa'`)).enabled, 'y Allentown vuelve a como estaba');
 
-    console.log('\n5 · Pausar y reanudar Drive a un negocio: motivo, permiso, ciudad, su propio negocio; reglas de antes');
+    console.log('\n5 · Pausar y reanudar Drive a un negocio: el CANDADO del equipo (0430): motivo, permiso, ciudad, su propio negocio; el negocio no lo levanta');
     const B1 = await negocio('p1'); await regla(B1.id, adm, { cliente: 'free_over', cargo: 400, desde: 3000, tope: 600, modo: 'always' });
     const B0 = await negocio('p0');                       // sin regla de Drive
     como(S);
     r = await ACC.drivePausar(B1.id, true, '');
     ok(!r.ok, 'pausar sin motivo: no');
-    r = await ACC.drivePausar(B0.id, true, 'No tiene DoorDash encendido');
-    ok(!r.ok && /no tiene DoorDash/i.test(r.mensaje), 'un negocio sin DoorDash: no hay qué pausar');
     como(SOLO_ALW); r = await ACC.drivePausar(B1.id, true, 'Es de otra ciudad');
     ok(!r.ok && /ciudad/i.test(r.mensaje), 'con el rol de otra ciudad: no');
     como(VER); r = await ACC.drivePausar(B1.id, true, 'Sin permiso');
@@ -228,7 +233,7 @@ async function parteA() {
     const BM = await negocio('pm'); await regla(BM.id, adm, { modo: 'always' });
     await q(`update businesses set owner_user_id = $2 where id = $1`, [BM.id, suyo]);
     como({ ...S, id: suyo }); r = await ACC.drivePausar(BM.id, true, 'Es mi propio negocio');
-    ok(!r.ok && /tuyo/i.test(r.mensaje) && (await q1(`select (drive_regla_negocio($1)).drive_mode as m`, [BM.id])).m === 'always', `su propio negocio: lo cambia otra persona (${r.mensaje})`);
+    ok(!r.ok && /tuyo/i.test(r.mensaje) && (await q1(`select drive_pausado($1) as p`, [BM.id])).p === false, `su propio negocio: lo cambia otra persona (${r.mensaje})`);
     const PM = await pedido(BM, u);
     for (const [n, f] of [['cancelar en DoorDash', () => ACC.driveCancelar(PM.op, false, 'Quiero cancelar lo mío')], ['volver a pedir Dasher', () => ACC.driveVolverAPedir(PM.op, 'Quiero pedirlo otra vez')], ['reintentar el recobro', () => ACC.driveRecobros(PM.op, 'Quiero cobrarlo otra vez')]]) {
       r = await f();
@@ -239,30 +244,50 @@ async function parteA() {
     const regAntes = (await q1(`select (drive_regla_negocio($1)).id::text as id`, [B1.id])).id;
     r = await ACC.drivePausar(B1.id, true, 'Tres disputas seguidas por entregas');
     ok(r.ok, `pausar con motivo (${r.mensaje})`);
-    const rg = await q1(`select (drive_regla_negocio($1)).* `, [B1.id]);
-    ok(rg.drive_mode === 'off' && String(rg.id) !== regAntes && String(rg.created_by) === adm, 'la regla vigente del negocio pasó a «off» (versión nueva, solo inserción, a nombre de quien pausó)');
+    const fp = await q1(`select paused, city_id, created_by::text as quien, reason from drive_business_pauses where business_id = $1 order by id desc limit 1`, [B1.id]);
+    ok(fp && fp.paused && fp.city_id === CIU && fp.quien === adm && fp.reason === 'Tres disputas seguidas por entregas', 'el candado queda en su tabla (solo inserción) con la ciudad, quién y el motivo');
+    ok((await q1(`select (drive_regla_negocio($1)).id::text as id, (drive_regla_negocio($1)).drive_mode as m`, [B1.id])).id === regAntes, 'la regla del negocio NO se toca (sigue la suya: al reanudar vuelve a regir tal cual)');
     const ap = await auditoria('drive.pausar', B1.id);
-    ok(ap && ap.reason === 'Tres disputas seguidas por entregas' && ap.after.antes === regAntes && ap.before.modo === 'always', 'la auditoría de la pausa guarda el motivo y la regla anterior');
+    ok(ap && ap.reason === 'Tres disputas seguidas por entregas' && ap.before.modo === 'always' && ap.before.pausado === false && ap.after.pausado === true, 'la auditoría de la pausa guarda el motivo y lo de antes');
+    ok((await q1(`select city_id from audit_entries where action = 'drive.pausar' and target_id = $1 order by id desc limit 1`, [B1.id])).city_id === CIU, 'y su ciudad');
     const v4 = await ADM.vistaDriveCiudad(S, CIU);
     ok(v4.pausados.length === 1 && v4.pausados[0].negocio === B1.id && v4.pausados[0].motivo === 'Tres disputas seguidas por entregas', 'la pantalla de la ciudad lo lista en pausa, con su motivo');
     ok((await ADM.vistaDriveCiudad(S, OTRA)).pausados.length === 0, 'y la de otra ciudad no');
-    ok((await DR.reglaDriveDe(db, B1.id, CIU)) === null, 'sin regla vigente, el servidor ya no manda sus pedidos a DoorDash (reglaDriveDe = null)');
+    ok((await q1(`select drive_puede_negocio($1) as p`, [B1.id])).p === false && (await DR.reglaDriveDe(db, B1.id, CIU)) === null, 'la base lo hace valer: drive_puede_negocio = no y el servidor ya no le da regla (reglaDriveDe = null)');
+    const PP = await pedido(B1, u);
+    ok(!(await q1(`select 1 as x from operation_drive_splits where operation_id = $1::bigint`, [PP.op])) && (await DD.driveSePuede(db, PP.op)).ok === false, 'un pedido nuevo del negocio pausado no lleva DoorDash (sin reparto congelado; el despacho dice que no)');
+    // El negocio NO lo levanta desde su panel: la base no acepta su regla con DoorDash encendido (apagarlo, sí).
+    const gN = await DR.guardarReglaDrive(B1.id, adm, { modo: 'fallback', cliente: 'fixed', cargo: 300, desde: 0, rebajado: 0, tope: 800 }, regAntes);
+    ok(!gN.ok && /pausó DoorDash/.test(gN.msg.es) && /paused DoorDash/.test(gN.msg.en), `el negocio no puede volver a encender DoorDash (${gN.msg?.es})`);
+    ok(await pista(() => q(`insert into business_drive_rules (business_id, city_id, drive_mode, customer_mode, customer_fee_cents, over_cents, reduced_fee_cents, business_cap_cents, created_by) values ($1, $2, 'always', 'fixed', 300, 0, 0, 800, $3::uuid)`, [B1.id, CIU, adm])) === 'drive_pausado', 'ni escribiendo en la base directo (drive_pausado)');
+    ok((await q1(`select (drive_regla_negocio($1)).id::text as id`, [B1.id])).id === regAntes && (await ADM.vistaDriveCiudad(S, CIU)).pausados.length === 1, 'y la pausa sigue en pie');
+    r = await ACC.drivePausar(B0.id, true, 'Pausa preventiva sin DoorDash encendido');
+    ok(r.ok, `el candado vale aunque hoy tenga DoorDash apagado (${r.mensaje})`);
+    ok((await DR.guardarReglaDrive(B0.id, adm, { modo: 'off', cliente: 'fixed', cargo: 300, desde: 0, rebajado: 0, tope: 800 }, null)).ok === true, 'con la pausa, el negocio sí puede guardar DoorDash apagado');
+    ok(await pista(() => q(`update drive_business_pauses set reason = 'x que cambia' where business_id = $1`, [B1.id])) !== null && await pista(() => q(`delete from drive_business_pauses where business_id = $1`, [B1.id])) !== null, 'la base no deja editar ni borrar una pausa (solo inserción)');
+    ok(await pista(() => q(`insert into drive_business_pauses (business_id, city_id, paused, reason, created_by) values ($1, $2, true, 'Otra pausa encima', $3::uuid)`, [B1.id, CIU, adm])) === 'drive_pausa_igual', 'la base no deja dos pausas seguidas');
     r = await ACC.drivePausar(B1.id, true, 'Otra vez');
-    ok(!r.ok, 'pausar a quien ya está pausado: no');
+    ok(!r.ok && /ya tiene DoorDash en pausa/.test(r.mensaje), 'pausar a quien ya está pausado: no, y lo dice');
+    // Dos personas a la vez: una sola pausa (el negocio bloqueado).
+    const B2 = await negocio('p2'); await regla(B2.id, adm, { modo: 'always' });
+    const dos = await Promise.all([ACC.drivePausar(B2.id, true, 'Primera persona a la vez'), ACC.drivePausar(B2.id, true, 'Segunda persona a la vez')]);
+    ok(dos.filter((x) => x.ok).length === 1 && (await q1(`select count(*)::int as n from drive_business_pauses where business_id = $1`, [B2.id])).n === 1, 'dos personas pausan a la vez: queda UNA pausa y la otra lee «ya estaba»');
     const dn = await ADM.driveDeNegocio(S, B1.id);
     ok(dn && dn.pausa && dn.pausa.motivo === 'Tres disputas seguidas por entregas' && dn.puedePausar === true, 'Negocio 360 › Dinero ve la pausa y ofrece reanudar');
     como(S); r = await ACC.drivePausar(B1.id, false, '');
     ok(!r.ok, 'reanudar sin motivo: no');
-    r = await ACC.drivePausar(B1.id, false, 'Se aclararon las disputas');
+    como(SOLO_ALW); r = await ACC.drivePausar(B1.id, false, 'Es de otra ciudad');
+    ok(!r.ok && /ciudad/i.test(r.mensaje) && (await q1(`select drive_pausado($1) as p`, [B1.id])).p === true, 'reanudar con el rol de otra ciudad: no');
+    como(S); r = await ACC.drivePausar(B1.id, false, 'Se aclararon las disputas');
     ok(r.ok, `reanudar con motivo (${r.mensaje})`);
     const rg2 = await q1(`select (drive_regla_negocio($1)).* `, [B1.id]);
-    ok(rg2.drive_mode === 'always' && rg2.customer_mode === 'free_over' && rg2.over_cents === 3000 && rg2.business_cap_cents === 600, 'vuelve lo que tenía antes de la pausa (siempre, gratis desde $30, cubre hasta $6)');
-    ok((await auditoria('drive.reanudar', B1.id))?.reason === 'Se aclararon las disputas' && (await ADM.vistaDriveCiudad(S, CIU)).pausados.length === 0, 'la auditoría de reanudar y la lista sin nadie en pausa');
+    ok(String(rg2.id) === regAntes && rg2.drive_mode === 'always' && rg2.customer_mode === 'free_over' && rg2.over_cents === 3000 && rg2.business_cap_cents === 600 && (await DR.reglaDriveDe(db, B1.id, CIU)) !== null,
+      'vuelve a regir lo que tenía (siempre, gratis desde $30, cubre hasta $6): la misma regla, nadie la reescribió');
+    ok((await auditoria('drive.reanudar', B1.id))?.reason === 'Se aclararon las disputas' && (await ADM.vistaDriveCiudad(S, CIU)).pausados.map((x) => x.negocio).sort().join() === [B0.id, B2.id].sort().join(), 'la auditoría de reanudar, y en la lista solo quedan los otros dos pausados');
     r = await ACC.drivePausar(B1.id, false, 'Otra vez');
     ok(!r.ok && /no está pausado/i.test(r.mensaje), 'reanudar a quien no está pausado: no');
-    await ACC.drivePausar(B1.id, true, 'Pausa que el negocio deshace');
-    await regla(B1.id, adm, { modo: 'fallback' });       // el negocio vuelve a encender Drive desde su panel
-    ok((await ADM.vistaDriveCiudad(S, CIU)).pausados.length === 0 && (await ADM.driveDeNegocio(S, B1.id)).pausa === null, 'si el negocio vuelve a encender Drive en su panel, la pausa deja de valer y la pantalla no la muestra (límite dicho en el reporte)');
+    for (const x of [B0, B2]) await ACC.drivePausar(x.id, false, 'Fin de la prueba de pausas');
+    ok((await ADM.vistaDriveCiudad(S, CIU)).pausados.length === 0, 'al terminar, nadie en pausa');
 
     console.log('\n6 · Operación en vivo: pedidos con Drive por estado; cancelar en DoorDash y volver a pedir Dasher');
     const BV = await negocio('v', { nombre: `Fonda Dd8 ${RUN}` }); await regla(BV.id, adm, { modo: 'always', tope: 800 });

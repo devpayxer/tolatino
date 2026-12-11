@@ -44,7 +44,9 @@ const mal = (es: string, en: string) => ({ ok: false as const, msg: { es, en } }
 
 /* Cambiar un interruptor (encendido y alcance). sys:editar; con motivo; nunca uno que tiene su propia pantalla; por ciudad o porcentaje solo los
    «scopable». Antes → después en la auditoría. */
-export async function cambiarFlag(s: Staff, key: string, c: Cambio, motivo: string): Promise<{ ok: true; msg: Bi } | { ok: false; msg: Bi }> {
+/* `previo` (opcional): el estado que leyó quien calcula el cambio (p. ej. «DoorDash para cocinas de casa», que reescribe la lista de ciudades a partir de
+   él). Si otra persona cambió el interruptor entre medias, no se pisa: se lee con la fila bloqueada y se compara. */
+export async function cambiarFlag(s: Staff, key: string, c: Cambio, motivo: string, previo?: { enabled: boolean; scope: Alcance; cities: string[]; percent: number }): Promise<{ ok: true; msg: Bi } | { ok: false; msg: Bi }> {
   if (!s.puede("sys", "editar")) return mal("Tu rol no cambia los interruptores.", "Your role cannot change flags.");
   const m = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 300);
   if (m.length < 3) return mal("Escribe el motivo.", "Write the reason.");
@@ -60,6 +62,8 @@ export async function cambiarFlag(s: Staff, key: string, c: Cambio, motivo: stri
     const a = (await cx.query<{ enabled: boolean; scope: Alcance; cities: string[]; percent: number; scopable: boolean }>(
       `select enabled, scope, cities, percent, scopable from feature_flags where key = $1 for update`, [key])).rows[0];
     if (!a) return mal("Ese interruptor no existe.", "That flag does not exist.");
+    if (previo && (a.enabled !== previo.enabled || a.scope !== previo.scope || a.percent !== previo.percent || JSON.stringify([...a.cities].sort()) !== JSON.stringify([...previo.cities].sort())))
+      return mal("Alguien cambió este interruptor mientras lo cambiabas. Vuelve a abrirlo para ver lo nuevo.", "Someone changed this flag while you were changing it. Open it again to see the new one.");
     if (c.scope !== "all" && !a.scopable) return mal("Este interruptor se lee todo o nada: no se puede acotar por ciudad o porcentaje.", "This flag is read all-or-nothing: it cannot be limited by city or percentage.");
     if (ciudades.length) {
       const n = (await cx.query<{ n: number }>(`select count(*)::int as n from cities where id = any ($1::text[])`, [ciudades])).rows[0]?.n ?? 0;

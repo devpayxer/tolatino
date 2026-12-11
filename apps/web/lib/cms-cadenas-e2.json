@@ -14883,6 +14883,7 @@
   {"id":"NEG-PANEL-ENTREGA.e2-024f35fd3c4f","es":"GRATIS DESDE","en":"FREE FROM","max_len":40,"locked":false,"n":1,"donde":["app/panel/Entrega.tsx"]},
   {"id":"NEG-PANEL-ENTREGA.e2-067c3c5e33d8","es":"Llevas el pedido a la casa","en":"You bring it to their home","max_len":40,"locked":false,"n":1,"donde":["app/panel/Entrega.tsx"]},
   {"id":"NEG-PANEL-ENTREGA.e2-06fd55e417f6","es":"TIEMPO DE CAMINO","en":"TRAVEL TIME","max_len":40,"locked":false,"n":1,"donde":["app/panel/Entrega.tsx"]},
+  {"id":"NEG-PANEL-ENTREGA.e2-0835171ecd4f","es":"DoorDash pausado por To’Latino: tus pedidos no se mandan a DoorDash y no se puede encender desde aquí. Los entregas con tu equipo o los recogen en tu local. Si tienes dudas, escríbenos en Ayuda.","en":"DoorDash paused by To’Latino: your orders are not sent to DoorDash and it can't be turned on from here. Your team delivers them or clients pick them up. If you have questions, write to us in Help.","max_len":300,"locked":false,"n":2,"donde":["app/panel/Entrega.tsx"]},
   {"id":"NEG-PANEL-ENTREGA.e2-0886f233d652","es":"Tu barrio y los de al lado","en":"Your neighborhood and nearby","max_len":50,"locked":false,"n":1,"donde":["app/panel/Entrega.tsx"]},
   {"id":"NEG-PANEL-ENTREGA.e2-0b939f3cd4b9","es":"Ya no se pide prueba de entrega.","en":"Proof of delivery no longer required.","max_len":60,"locked":false,"n":1,"donde":["app/panel/Entrega.tsx"]},
   {"id":"NEG-PANEL-ENTREGA.e2-0cb9b711e1d9","es":"30 min antes de cerrar","en":"30 min before closing","max_len":40,"locked":false,"n":1,"donde":["app/panel/Entrega.tsx"]},

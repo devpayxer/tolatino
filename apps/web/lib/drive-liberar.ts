@@ -67,7 +67,7 @@ export async function liberarSoporteDrive(x: { entrega: string; actorId: string;
       return no(`DoorDash todavía la muestra viva (${g.dato.estado}): no se libera. Pide a DoorDash que la cancele; la lectura la suelta sola.`,
         `DoorDash still shows it as live (${g.dato.estado}): it is not released. Ask DoorDash to cancel it; the read releases it by itself.`);
   }
-  type R = { r: "espera" | "liberada" | "ya"; op: string; aceptada: boolean; panel?: { biz: string; numero: string } } | { r: "no"; msg: Bi };
+  type R = { r: "espera" | "liberada" | "ya"; op: string; aceptada: boolean; cierra: boolean; panel?: { biz: string; numero: string } } | { r: "no"; msg: Bi };
   const r: R = await tx(async (c): Promise<R> => {
     const d = (await c.query<{ op: string; ciudad: string; status: string; vivo: boolean; soporte: string | null; razon: string | null; aceptada: boolean; recogida: boolean; motivoFin: string | null;
       cliente: string | null; negocio: string | null }>(
@@ -86,7 +86,13 @@ export async function liberarSoporteDrive(x: { entrega: string; actorId: string;
     // Dos cuentas de la MISMA persona (una fusionada en la otra) no son dos firmas: la comparación de la base (cuenta_que_queda), no solo el id.
     if (await esSuPersona(c, x.actorId, x.segundaFirmaId)) return { r: "no", msg: { es: "Las dos firmas son de la misma persona (dos cuentas suyas): firma otra persona del equipo.", en: "Both signatures belong to the same person (two of their accounts): another team member signs." } };
     // Ya liberada (una segunda llamada, o la otra firma que llega tarde): lo mismo, sin otro asiento.
-    if (!d.vivo && d.motivoFin === LIBERADA) return { r: "ya", op: d.op, aceptada: d.aceptada };
+    // Revisión de 634cdd1c · Completar el cierre en «ya» solo lo hacen las MISMAS dos personas que liberaron (las firmas de drive.soltar_soporte, en
+    // cualquier orden): un tercero con tx:aprobar que no firmó lee «ya» y no dispara cerrarDrive con su actorId (el barrido lo completa).
+    if (!d.vivo && d.motivoFin === LIBERADA) {
+      const mismas = !!(await c.query(`select 1 from audit_entries where target_kind = 'drive_delivery' and target_id = $1 and action = 'drive.soltar_soporte' and actor_kind = 'staff'
+                                         and (after->'firmas') @> jsonb_build_array($2::text, $3::text) and jsonb_array_length(after->'firmas') = 2 limit 1`, [x.entrega, x.actorId, x.segundaFirmaId])).rowCount;
+      return { r: "ya", op: d.op, aceptada: d.aceptada, cierra: mismas };
+    }
     if (!d.vivo) return { r: "no", msg: { es: "Esa entrega ya terminó: no hay nada que liberar.", en: "That delivery already ended: there is nothing to release." } };
     if (!d.soporte) return { r: "no", msg: { es: "Esa entrega no está en soporte: se libera sola cuando DoorDash contesta.", en: "That delivery is not in support: it is released by itself when DoorDash answers." } };
     if (d.recogida) return { r: "no", msg: { es: "El Dasher ya la recogió: ciérrala como perdida o por culpa del cliente.", en: "The Dasher already picked it up: close it as lost or customer's fault." } };
@@ -101,7 +107,7 @@ export async function liberarSoporteDrive(x: { entrega: string; actorId: string;
         [x.entrega, x.actorId, x.segundaFirmaId, d.soporte, FIRMA_HORAS]);
       if (!ya.rowCount) await auditar(c, { actor: x.actorId, action: "drive.soltar_soporte_firma", targetKind: "drive_delivery", targetId: x.entrega, city: d.ciudad,
         before: { soporte: d.razon, aceptada: d.aceptada }, after: { segunda: x.segundaFirmaId }, reason: motivo });
-      return { r: "espera", op: d.op, aceptada: d.aceptada };
+      return { r: "espera", op: d.op, aceptada: d.aceptada, cierra: false };
     }
     const u = d.aceptada
       ? await c.query(`update drive_deliveries set status = 'cancelled', cancelled_by = 'doordash', cancel_reason = $2, support_at = null, support_reason = null, synced_at = now()
@@ -121,14 +127,14 @@ export async function liberarSoporteDrive(x: { entrega: string; actorId: string;
       `update operations set details = details || jsonb_build_object('rep_nadie', now()), updated_at = now()
         where id = $1::bigint and kind in ('order', 'market_order') and status = 'confirmed' and mode = 'delivery' and driver_id is null and not (details ? 'rep_nadie')
         returning business_id as biz, number as numero`, [d.op])).rows[0];
-    return { r: "liberada", op: d.op, aceptada: d.aceptada, panel: pan };
+    return { r: "liberada", op: d.op, aceptada: d.aceptada, cierra: true, panel: pan };
   });
   if (r.r === "no") return { ok: false, msg: r.msg };
   if (r.r === "espera") return { ok: true, estado: "espera_firma" };
   if (r.panel) await avisarAlPanel(r.panel.biz, r.panel.numero);
   // El cierre (y otra vez en «ya»: si el paso anterior se cortó, se completa; cerrarDrive no hace nada dos veces). Si falla, queda el rastro en el pedido
   // (drive_liberada_sin_cierre) y lo termina el barrido («terminadas sin cierre»: la fila ya no está en soporte).
-  if (r.aceptada && !(await db().query(`select 1 from drive_closures where delivery_id = $1::bigint`, [x.entrega])).rowCount) {
+  if (r.aceptada && r.cierra && !(await db().query(`select 1 from drive_closures where delivery_id = $1::bigint`, [x.entrega])).rowCount) {
     const k = await cerrarDrive({ entrega: x.entrega, cierre: "cancela_doordash", cobroDoorDash: 0, cancelaPedido: false, actorId: x.actorId, motivo: `DoorDash no la tiene (liberada): ${motivo}`.slice(0, 200) })
       .catch((e: unknown) => ({ ok: false as const, msg: { es: String((e as Error)?.message ?? e).slice(0, 200), en: String((e as Error)?.message ?? e).slice(0, 200) } }));
     if (!k.ok) {

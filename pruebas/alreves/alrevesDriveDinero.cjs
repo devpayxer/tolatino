@@ -13,6 +13,7 @@ const R = ENT.RAIZ;
 let bien = 0, total = 0;
 const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } else console.log(`  ✗ ${m}`); };
 
+const MP = require('../lib/ultima-fn.cjs').archivoUltimaFn('drive_puede_negocio');
 const M1 = 'packages/db/migrations/0421_drive_reglas.sql', M2 = 'packages/db/migrations/0422_drive_entregas.sql', M3 = 'packages/db/migrations/0423_drive_dinero.sql';
 const D = 'apps/web/lib/drive-dinero.ts', K = 'apps/web/lib/drive-dinero-calculo.ts', P = 'apps/web/lib/pedir.ts', C = 'apps/web/lib/cobros.ts';
 const U = 'driveRecobroUnCamino', T = 'drivePropinaIntegra', L = 'driveLibroSoloInsercion', S = 'drivePrecioDelServidor';
@@ -53,10 +54,10 @@ const casos = [
   [U, 'M6: 90 días en vez de 60', M3, "p_at < s.started_at + interval '60 days'", "p_at < s.started_at + interval '90 days'", true],
   [L, 'M6: el inicio de la ciudad se puede editar', M2, 'create trigger drive_city_starts_inmutable before update or delete on drive_city_starts', 'create trigger drive_city_starts_inmutable before delete on drive_city_starts', true],
   // BP: los de solo servicios no encienden DoorDash.
-  [S, 'BP: un negocio de servicios con «pedidos» encendido enciende DoorDash (la categoría no se mira)', M1, "where b.id = p_business and c.allowed_modules ? 'pedidos' and 'pedidos' = any (b.modules_on)", "where b.id = p_business and 'pedidos' = any (b.modules_on)", true],
+  [S, 'BP: un negocio de servicios con «pedidos» encendido enciende DoorDash (la categoría no se mira)', MP, "where b.id = p_business and c.allowed_modules ? 'pedidos' and 'pedidos' = any (b.modules_on)", "where b.id = p_business and 'pedidos' = any (b.modules_on)", true],
   [S, 'BP: cualquier negocio enciende DoorDash', M1, "  if new.drive_mode <> 'off' and not drive_puede_negocio(b.id) then", "  if false then", true],
-  [S, 'BP: la clave de las cocinas de casa al revés (encendida las deja, apagada las saca)', M1, "and not (drive_cocina_casa(b.id) and flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id))", "and not (drive_cocina_casa(b.id) and not flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id))", true],
-  [S, 'BP: la clave de las cocinas de casa no se mira', M1, "and not (drive_cocina_casa(b.id) and flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id))", "and true", true],
+  [S, 'BP: la clave de las cocinas de casa al revés (encendida las deja, apagada las saca)', MP, "and not (drive_cocina_casa(b.id) and flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id))", "and not (drive_cocina_casa(b.id) and not flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id))", true],
+  [S, 'BP: la clave de las cocinas de casa no se mira', MP, "and not (drive_cocina_casa(b.id) and flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id))", "and true", true],
   [S, 'BP: la regla del negocio saca a las cocinas de casa con la clave APAGADA', M1, "  if new.drive_mode <> 'off' and drive_cocina_casa(b.id) and flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id) then", "  if new.drive_mode <> 'off' and drive_cocina_casa(b.id) and not flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id) then", true],
   [S, 'BP: la regla guardada rige aunque el negocio ya no pueda llevar DoorDash (reglaDriveDe)', D, "and r.city_id = $2 and drive_puede_negocio($1)`", "and r.city_id = $2`", true],
   [S, 'BP: la base congela Drive aunque el negocio ya no pueda llevarlo', M2, "  if not drive_puede_negocio(o.business_id) then raise exception", "  if false then raise exception", true],

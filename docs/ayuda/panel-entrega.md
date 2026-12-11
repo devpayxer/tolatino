@@ -1,7 +1,7 @@
 # Panel: Entrega · Dashboard: Delivery
 
 _Pantallas: `/panel/{negocio}/entrega` (Entrega; en el teléfono, desde **Más**). Teléfono y escritorio. Comida y Bebidas con Pedidos en línea.
-Versión: 5 dic 2026. Audiencia: negocio. Tema: panel._
+Versión: 11 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Cómo entregas:** Delivery (lo llevas a la casa) y Pickup (lo recogen en tu local). Al menos una encendida.
@@ -32,6 +32,7 @@ reclamo y después se borran.
 | Eliges una app externa | El efectivo al entregar se apaga solo. |
 | La dirección del cliente queda más lejos que tu zona | No se puede pedir delivery: «No llega a tu dirección · pide pickup». |
 | To’Latino pausó tu delivery | Aviso con el motivo; tu página ofrece solo pickup. |
+| To’Latino pausó DoorDash para tu negocio | Aviso «DoorDash pausado por To’Latino»: tus pedidos no se mandan a DoorDash (los entrega tu equipo o los recogen en tu local) y no lo puedes volver a encender hasta que el equipo lo reanude. Tu configuración de DoorDash no se pierde. Si tienes dudas, escríbenos en Ayuda. |
 | Tu repartidor no compartió su ubicación (dijo que no al permiso o no tiene señal) | El pedido no muestra mapa, o muestra la última posición con su hora. |
 | Lo lleva una app externa | No hay mapa de To'Latino: el cliente sigue el enlace de esa app. |
 | Pedidos en línea apagado | Se guarda igual; se aplica cuando lo enciendas. |
@@ -100,6 +101,7 @@ Positions are kept for 14 days to clear up a claim and are then deleted.
 | You choose an external app | Cash on delivery turns off by itself. |
 | The customer's address is farther than your area | Delivery can't be ordered: «Doesn't reach your address · order pickup». |
 | To'Latino paused your delivery | Notice with the reason; your page offers only pickup. |
+| To'Latino paused DoorDash for your business | Notice «DoorDash paused by To’Latino»: your orders are not sent to DoorDash (your team delivers them or clients pick them up) and you can't turn it back on until the team resumes it. Your DoorDash settings are not lost. If you have questions, write to us in Help. |
 | Your driver didn't share their location (said no to the permission or has no signal) | The order shows no map, or shows the last position with its time. |
 | An external app carries it | There is no To'Latino map: the customer follows that app's link. |
 | Online orders off | It is saved anyway; it applies when you turn it on. |

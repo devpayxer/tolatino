@@ -122,6 +122,7 @@
     "margin_rules": { "equipo": ["created_by"] },
     "margin_rule_voids": { "equipo": ["created_by"] },
     "drive_city_rules": { "equipo": ["created_by"] },
+    "drive_business_pauses": { "equipo": ["created_by"] },
     "business_drive_rules": { "reglas": [ { "col": "created_by", "accion": "guardar", "porque": "dinero", "fusion": "no" } ] },
     "drive_deliveries": { "reglas": [ { "col": "created_by", "accion": "guardar", "porque": "dinero", "fusion": "no" }, { "col": "cap_override_by", "accion": "guardar", "porque": "dinero", "fusion": "no" } ] },
     "drive_ledger": { "equipo": ["created_by"] },

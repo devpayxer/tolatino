@@ -119,6 +119,8 @@ const casos = [
   [LG, LI, '  if (x.actorId === x.segundaFirmaId) return no(', '  if (false) return no(', 'la segunda firma es de OTRA persona'],
   [LG, LI, '  x = { ...x, actorId: x.actorId.toLowerCase(), segundaFirmaId: x.segundaFirmaId.toLowerCase() };\n', '', 'las dos personas se comparan normalizadas'],
   [LG, LI, 'export const MOTIVO_MIN = 10;', 'export const MOTIVO_MIN = 3;', 'motivo obligatorio'],
+  [LG, LI, '      return { r: "ya", op: d.op, aceptada: d.aceptada, cierra: mismas };', '      return { r: "ya", op: d.op, aceptada: d.aceptada, cierra: true };', '«ya» completa el cierre solo con las dos personas que liberaron'],
+  [LG, LI, '  if (r.aceptada && r.cierra && !(await db()', '  if (r.aceptada && !(await db()', '«ya» completa el cierre solo con las dos personas que liberaron'],
   [LG, LI, "p.section = 'tx' and p.action = 'aprobar' and p.allowed", 'p.allowed', 'firmante: del equipo activo'],
   [LG, LI, "(cardinality(coalesce(m.cities, '{}'::text[])) = 0 or $2::text = any(m.cities))", '$2::text is not null', 'firmante: del equipo activo'],
   [LG, LI, '    for (const p of [x.actorId, x.segundaFirmaId]) {', '    for (const p of [x.actorId]) {', 'las DOS firmas pasan la puerta'],
