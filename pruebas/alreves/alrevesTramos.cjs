@@ -186,7 +186,8 @@ async function base() {
     for (let i = 0; i < 5; i++) { const r = await E.codigoTramo(uFijo, k1.id, malo); intentos.push(r.ok ? 'ok' : r.bloqueado ? 'bloqueado' : 'mal'); }
     ok(intentos.join(',') === 'mal,mal,mal,mal,bloqueado', `cinco equivocados: ${intentos.join(', ')}`);
     const bueno = await E.codigoTramo(uFijo, k1.id, codigo);
-    ok(!bueno.ok && bueno.bloqueado && /soporte/.test(bueno.msg.es), 'bloqueado, ni con el bueno (lo abre soporte)');
+    // COD (c98d8cdf) · El mensaje dice el estado y el camino: «Problema» para que el equipo lo revise (lo abre una vez desde el Super Admin).
+    ok(!bueno.ok && bueno.bloqueado && /se bloqueó/.test(bueno.msg.es) && /«Problema».*nuestro equipo lo revise/.test(bueno.msg.es) && /locked/.test(bueno.msg.en) && /our team/.test(bueno.msg.en), `bloqueado, ni con el bueno (lo revisa el equipo desde «Problema»: «${bueno.msg?.es}»)`);
     ok(/bloqueado|intentos/.test((await falla(`update delivery_leg_codes set attempts = 0, locked_at = null where leg_id = $1::bigint`, [k1.id])) ?? ''), 'el bloqueo no se quita a mano');
     ok(/el código no cambia/.test((await falla(`update delivery_leg_codes set code = '1234' where leg_id = $1::bigint`, [k1.id])) ?? ''), 'el código no cambia');
     ok(/«Entregado» exige el código/.test((await falla(`select tramo_mover($1::bigint, 'delivered', $2::uuid, 'driver')`, [k1.id, uFijo])) ?? ''), 'y sin código no se entrega');
