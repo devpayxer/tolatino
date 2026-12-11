@@ -31738,8 +31738,10 @@ const guardianes = {
      To'Latino. (A) Las devoluciones con keep_transfer (pedido perdido, culpa de DoorDash, lo que no cabe tras un recobro) NO salen de la transferencia del
      negocio: Cobros (la semana) y arrastreDeViajes (semana por semana) cuentan como devuelto solo refunded_cents menos lo hecho con keep_transfer, y la
      comisión en proporción con eso mismo (Stripe no devuelve el application_fee de esas). (B) Cancelar el viaje (recobro) y DESPUÉS el pedido: Stripe no
-     revierte de la transferencia más de lo que le queda; el simulador lo topa igual (pasarela.devolver) y devolverAlCancelar manda por la estándar solo lo
-     que cabe (cabeEstandarTrasDrive) y el resto con keep_transfer (llave «<idem>-dd»): el cliente recibe todo y Cobros no resta dos veces.
+     revierte de la transferencia más de lo que le queda; el simulador lo topa igual (pasarela.devolver). Revisión de cc21957a: el reparto vive en UN punto
+     (anotarDevolucionPago, por donde pasan el panel, Transacciones, Soporte, la ayuda de la cita y la cancelación): la estándar lleva solo lo que cabe
+     (cabeEstandarTrasDrive) y el resto con keep_transfer (llave «<idem>-dd»), las dos en la misma transacción; ejecutarDevolucionPago manda las dos, el
+     barrido termina cada una, lo hecho por llave y el caso cuentan las dos. El cliente recibe todo y Cobros no resta dos veces.
      Al revés: alrevesPagaViaje (casos «keep_transfer» y «tope»). De punta a punta: din9dd2 (50 + 40 + perdido 30 → 100; viaje y luego pedido). */
   driveTeLlegaConserva() {
     const G = "driveTeLlegaConserva", C = "apps/web/lib/cobros.ts", P = "apps/web/lib/pagos/pasarela.ts";
@@ -31754,12 +31756,20 @@ const guardianes = {
     }
     if (!/and \(\$3::boolean or transfer_reversed_cents \+ \(\(refunded_cents - platform_refunded_cents \+ \$2\)::bigint \* \(captured_cents - fee_cents\) \/ captured_cents\) <= captured_cents - fee_cents\)`, \[pi, centavos, !!o\.plataforma\]\);/.test(p))
       falla(G, P, 0, "el simulador topa la devolución estándar como Stripe: no revierte de la transferencia más de lo que le queda tras un recobro");
-    const dv = cuerpoFn(c, "devolverAlCancelar"), cb = cuerpoFn(c, "cabeEstandarTrasDrive");
-    if (!/const cabe = await cabeEstandarTrasDrive\(o\.pid\);\s+const std = cabe === null \? falta : Math\.min\(falta, cabe\);/.test(dv)
-      || !/let r: ResDevolucion = \{ ok: true \};\s+if \(std > 0\) r = await devolverPago\(\{ paymentId: o\.pid, centavos: std, por, actorId: x\.actorId, motivo: x\.motivo, idem: x\.idem, nadieMira: true \}\);/.test(dv)
-      || !/if \(r\.ok && falta > std\) \{\s+llave = `\$\{x\.idem\}-dd`;\s+r = await devolverPago\(\{ paymentId: o\.pid, centavos: falta - std, por, actorId: x\.actorId, motivo: x\.motivo, idem: llave, nadieMira: true, conservar: true \}\);/.test(dv)
-      || /centavos: falta,/.test(dv) || !/split_part\(idem_key, '~fallida-', 1\) = \$2 order by id desc limit 1`, \[o\.pid, llave\]\)/.test(dv))
-      falla(G, C, 0, "devolverAlCancelar: tras un recobro de Drive, por la estándar solo lo que cabe y el resto con keep_transfer (<idem>-dd); lo que pasó se lee de la llave que falló");
+    // (B, revisión de cc21957a) El reparto vive en UN punto por el que pasan todos los que devuelven (anotarDevolucionPago): las dos filas en la misma
+    // transacción; quien manda la estándar manda su parte; el barrido termina cada una; lo hecho por llave y el caso cuentan las dos.
+    const an = cuerpoFn(c, "anotarDevolucionPago"), ej = cuerpoFn(c, "ejecutarDevolucionPago"), ce = cuerpoFn(c, "cerrarDevolucionPago"), cb = cuerpoFn(c, "cabeEstandarTrasDrive");
+    const iC = an.indexOf("const cabe = x.conservar ? null : await cabeEstandarTrasDrive(c, p.id);"), iD = an.search(/if \(aparte > 0\) await c\.query\(\s+`insert into refunds \([^`]*keep_transfer\) values \([^`]*'pending', \$6, true\)`,\s+\[p\.id, aparte, [^\]]*`\$\{x\.idem\}-dd`\]\);/), iS = an.indexOf("[p.id, n - aparte, x.motivo.slice(0, 300), x.por, x.actorId, x.idem, x.otraVezDe ?? null, !!x.conservar || todaAparte]");
+    if (iC < 0 || iD < iC || iS < iD || an.indexOf("for update") > iC || !/const aparte = cabe !== null && cabe > 0 && n > cabe \? n - cabe : 0, todaAparte = cabe !== null && cabe <= 0;/.test(an)
+      || !/from refunds where payment_id = \$1::bigint and idem_key = \$2`, \[p\.id, `\$\{x\.idem\}-dd`\]\)\)\.rowCount\) return \{ ok: false/.test(an))
+      falla(G, C, 0, "anotarDevolucionPago: tras un recobro de Drive, con el cobro bloqueado, la estándar lleva lo que cabe y su parte de To'Latino (<idem>-dd, keep_transfer) se anota en la MISMA transacción; una llave cuya parte ya existe no se repite");
+    if (/conservar: true/.test(cuerpoFn(c, "devolverAlCancelar")) || /cabeEstandarTrasDrive\(/.test(c.replace(an, "").replace(cb, ""))) falla(G, C, 0, "el reparto tras un recobro es de anotarDevolucionPago, no de un llamador (lo usan todos)");
+    if (!/if \(!o\.sola\) \{[\s\S]*?d\.idem_key = r\.idem_key \|\| '-dd' where r\.id = \$1::bigint and d\.status = 'pending' and d\.manual_at is null`[\s\S]*?const d2 = await ejecutarDevolucionPago\(dd\.id, \{ barrido: o\.barrido, nadieMira: o\.nadieMira, sola: true \}\);\s+const d1 = await ejecutarDevolucionPago\(id, \{ \.\.\.o, sola: true \}\);\s+return d1\.ok && !d2\.ok \? d2 : d1;/.test(ej))
+      falla(G, C, 0, "ejecutarDevolucionPago: quien manda la estándar manda también su parte de To'Latino (<idem>-dd) y dice la que no salió");
+    if (!/const caso = par && par\.st !== "done" \? null : await cerrarDelCaso\(c, \{ idem: base, amt: u\.amt \+ \(par\?\.amt \?\? 0\) \}, !!alCerrar\);/.test(ce) || !/const idem = llave\.replace\(\/-dd\$\/, ""\);/.test(cuerpoFn(c, "bloquearCaso")))
+      falla(G, C, 0, "cerrarDevolucionPago: el caso de una devolución partida se cierra una vez, con la llave de la estándar y la suma, cuando las dos están hechas (y el candado del caso es el de la estándar)");
+    for (const fn of ["devolverOperacion", "anotarDevolucionOperacion"]) if (!/regexp_replace\(idem_key, '-dd\$', ''\) as k, [^`]*where idem_key = any\(\$1::text\[\]\) or idem_key = any\(\$2::text\[\]\)`, \[llaves, llaves\.map\(\(k\) => `\$\{k\}-dd`\)\]/.test(cuerpoFn(c, fn)))
+      falla(G, C, 0, `${fn}: lo hecho con una llave cuenta su parte de To'Latino (<llave>-dd): el reintento no la devuelve otra vez`);
     if (!/and k\.status in \('pending', 'done'\) and not k\.keep_transfer\), 0\)::int as est/.test(cb) || !/from drive_recoveries x where x\.operation_id = p\.operation_id and x\.kind = 'reverse'\), 0\)::int as rev/.test(cb)
       || !/return Math\.max\(0, Math\.floor\(\(\(neto - Math\.min\(neto, r\.rev\)\) \* r\.t\) \/ neto\) - r\.est\);/.test(cb))
       falla(G, C, 0, "cabeEstandarTrasDrive: lo que cabe = (neto − revertido) · total / neto − lo devuelto estándar (pendiente y hecho)");

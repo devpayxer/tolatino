@@ -789,7 +789,9 @@ export async function anotarDevolucionPago(c: PoolClient, x: InDevolver, alGuard
     `select id::text, status as st, amount_cents as amt, payment_id::text as pid, manual_at is not null as mano from refunds where idem_key = $1`, [x.idem])).rows[0];
   if (ya) {
     if (ya.pid !== p.id || ya.st === "failed") return { ok: false, msg: { es: "Esa devolución ya no vale. Actualiza la pantalla.", en: "That refund is no longer valid. Refresh the screen." } };
-    return { ok: true, id: ya.id, monto: ya.amt, estado: ya.mano ? "manual" : ya.st === "done" ? "done" : "pending" };
+    // 9dd-6 · Partida tras un recobro de Drive: su parte de To'Latino («<idem>-dd») cuenta en el monto y, si sigue en camino, en el estado.
+    const dd = (await c.query<{ amt: number; pend: boolean }>(`select amount_cents as amt, status = 'pending' and manual_at is null as pend from refunds where payment_id = $1::bigint and idem_key = $2`, [p.id, `${x.idem}-dd`])).rows[0];
+    return { ok: true, id: ya.id, monto: ya.amt + (dd?.amt ?? 0), estado: ya.mano && !dd?.pend ? "manual" : ya.st === "done" && !dd?.pend ? "done" : "pending" };
   }
   if (!["captured", "partially_refunded"].includes(p.status)) return { ok: false, msg: { es: "Solo se devuelve lo que ya se cobró.", en: "Only charged money can be refunded." } };
   const n = Math.round(x.centavos);
@@ -801,9 +803,20 @@ export async function anotarDevolucionPago(c: PoolClient, x: InDevolver, alGuard
     `select r.amount_cents as amt from refunds r where r.payment_id = $1::bigint and r.status = 'pending' and r.manual_at is null
         and not exists (select 1 from ticket_refund_lines l where l.refund_id = r.id) order by r.id limit 1`, [p.id])).rows[0];
   if (otra) return { ok: false, msg: { es: `Hay una devolución de ${money(otra.amt)} en camino para este cobro. Espera a que termine y vuelve a intentarlo.`, en: `A ${money(otra.amt)} refund is on its way for this charge. Wait for it to finish and try again.` } };
+  // 9dd-6 (revisión de cc21957a) · Tras un recobro de Drive (el negocio canceló el viaje y se le revirtió lo que DoorDash se quedó), Stripe no revierte de la
+  // transferencia más de lo que le queda: la estándar lleva solo lo que cabe (cabeEstandarTrasDrive) y el resto es su parte de To'Latino (keep_transfer, llave
+  // «<idem>-dd»), anotadas LAS DOS aquí, en esta transacción (todas o ninguna). Sin nada que quepa, una sola, de To'Latino. La manda ejecutarDevolucionPago
+  // junto con la estándar y, si el proceso muere en medio, el barrido termina las dos. Así para todos los que devuelven (el panel, Transacciones, Soporte…).
+  // La estándar de esa llave falló y su parte de To'Latino sigue (hecha o en camino): repetir con la misma llave devolvería esa parte dos veces.
+  if ((await c.query(`select 1 from refunds where payment_id = $1::bigint and idem_key = $2`, [p.id, `${x.idem}-dd`])).rowCount) return { ok: false, msg: { es: "Esa devolución ya no vale. Actualiza la pantalla.", en: "That refund is no longer valid. Refresh the screen." } };
+  const cabe = x.conservar ? null : await cabeEstandarTrasDrive(c, p.id);
+  const aparte = cabe !== null && cabe > 0 && n > cabe ? n - cabe : 0, todaAparte = cabe !== null && cabe <= 0;
+  if (aparte > 0) await c.query(
+    `insert into refunds (payment_id, amount_cents, reason, initiated_by, actor_id, status, idem_key, keep_transfer) values ($1::bigint, $2, $3, $4, $5, 'pending', $6, true)`,
+    [p.id, aparte, x.motivo.slice(0, 300), x.por, x.actorId, `${x.idem}-dd`]);
   const id = (await c.query<{ id: string }>(
     `insert into refunds (payment_id, amount_cents, reason, initiated_by, actor_id, status, idem_key, retry_of, keep_transfer) values ($1::bigint, $2, $3, $4, $5, 'pending', $6, $7::bigint, $8) returning id::text`,
-    [p.id, n, x.motivo.slice(0, 300), x.por, x.actorId, x.idem, x.otraVezDe ?? null, !!x.conservar])).rows[0]!.id;
+    [p.id, n - aparte, x.motivo.slice(0, 300), x.por, x.actorId, x.idem, x.otraVezDe ?? null, !!x.conservar || todaAparte])).rows[0]!.id;
   await alGuardar?.(c, { pago: p.id, centavos: n });
   return { ok: true, id, monto: n, estado: "pending" };
 }
@@ -818,7 +831,18 @@ const VIEJA: Msg = { es: "Esta devolución lleva más de un día sin respuesta d
 /* 9t7 (0206) · La llave que va a Stripe: la de la fila la primera vez; si la consulta dijo que nunca llegó y la llave volvió a valer (key_n), OTRA llave
    (Stripe pudo guardar la respuesta de la anterior): la misma intención, con sus líneas, su caso y su auditoría. */
 export const llaveDe = (idem: string, n: number) => (n > 0 ? `${idem}-r${n}` : idem);
-export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean; alCerrar?: AlCerrar; nadieMira?: boolean } = {}): Promise<ResDevolucion> {
+export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean; alCerrar?: AlCerrar; nadieMira?: boolean; sola?: boolean } = {}): Promise<ResDevolucion> {
+  // 9dd-6 (revisión de cc21957a) · Una devolución partida tras un recobro de Drive: quien manda la estándar manda también su parte de To'Latino («<idem>-dd»,
+  // anotada en la misma transacción), primero esa; si una no sale, se dice esa. El barrido manda cada una por su cuenta (sola).
+  if (!o.sola) {
+    const dd = (await db().query<{ id: string }>(
+      `select d.id::text from refunds r join refunds d on d.payment_id = r.payment_id and d.idem_key = r.idem_key || '-dd' where r.id = $1::bigint and d.status = 'pending' and d.manual_at is null`, [id])).rows[0];
+    if (dd) {
+      const d2 = await ejecutarDevolucionPago(dd.id, { barrido: o.barrido, nadieMira: o.nadieMira, sola: true });
+      const d1 = await ejecutarDevolucionPago(id, { ...o, sola: true });
+      return d1.ok && !d2.ok ? d2 : d1;
+    }
+  }
   const r = (await db().query<{ id: string; amt: number; idem: string; kn: number; st: string; mano: boolean; vieja: boolean; pi: string; plataforma: boolean; biz: string | null; city: string | null; por: string }>(
     `select r.id::text, r.amount_cents as amt, r.idem_key as idem, r.key_n as kn, r.status as st, r.manual_at is not null as mano, coalesce(r.key_from, r.created_at) <= now() - make_interval(hours => $2::int) as vieja,
             p.stripe_payment_intent as pi, (p.transfer_group is not null or r.keep_transfer) as plataforma, r.initiated_by as por, p.business_id as biz, p.city_id as city
@@ -932,7 +956,11 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
     if (!u) return null;
     if (porConsulta) await (await import("./consulta-pasarela")).auditarCierre(c, "refunds", id, u.city, { estado: "hecha", devolucion: stripeId, monto: money(u.amt) });
     await alCerrar?.(c);
-    const caso = await cerrarDelCaso(c, { idem: u.idem, amt: u.amt }, !!alCerrar);
+    // 9dd-6 · Partida tras un recobro de Drive (la estándar y su parte «<idem>-dd»): lo del caso (Soporte, Ayuda con la cita) se cierra UNA vez, con la llave
+    // de la estándar y la suma, cuando las dos están hechas (las dos toman el candado del cobro: la segunda ve hecha la primera).
+    const base = u.idem.replace(/-dd$/, ""), par = (await c.query<{ st: string; amt: number }>(
+      `select status as st, amount_cents as amt from refunds where payment_id = $1::bigint and idem_key = $2`, [u.pid, base === u.idem ? `${u.idem}-dd` : base])).rows[0];
+    const caso = par && par.st !== "done" ? null : await cerrarDelCaso(c, { idem: base, amt: u.amt + (par?.amt ?? 0) }, !!alCerrar);
     const l = await devueltoDelLibro(c, u.pid);
     const p = (await c.query<{ uid: string; num: string; kind: string; brand: string | null; l4: string | null }>(
       `select p.user_id::text as uid, o.number as num, o.kind, p.card_brand as brand, p.card_last4 as l4 from payments p join operations o on o.id = p.operation_id where p.id = $1::bigint`, [u.pid])).rows[0]!;
@@ -962,7 +990,8 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
    solicitud de Ayuda con la cita (`ayb-h…`, `ayc-…`, y la de la cola `sop-q<cola>`), lo que su cierre o su fallo tocan después. Quien anota `tk-` y
    `ayb-h` toma el caso antes del cobro (este es su orden); `ayc-` y `sop-q` anotan sin tomar la solicitud (y la tocan sin el cobro), así que tomarla aquí
    primero no invierte nada. Sin caso, nada. */
-async function bloquearCaso(c: PoolClient, idem: string): Promise<void> {
+async function bloquearCaso(c: PoolClient, llave: string): Promise<void> {
+  const idem = llave.replace(/-dd$/, ""); // 9dd-6 · la parte de To'Latino de una devolución partida es del caso de la estándar
   const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(idem);
   if (ay) { await c.query(`select 1 from help_requests where id = $1::bigint for update`, [ay[1]]); return; }
   const sq = /^sop-q(\d{1,18})$/.exec(idem);
@@ -1021,21 +1050,12 @@ export async function devolverAlCancelar(o: { id: string; pay: string | null; pi
   // cancelación, la devolución de su llave (la pidió otro intento de la misma cancelación), nunca refunded_cents del cobro entero (incluye lo devuelto antes por
   // otro motivo). Sin ella no se puede saber cuánto fue por esta: «hecha» sin cifra (monto 0: devolucion-cancelar dice «ya se había devuelto todo lo cobrado»).
   if (falta <= 0) return (await devDeLaLlave(o.pid, x.idem)) ?? (x.seQueda ? { e: "nada", monto: 0 } : { e: "hecha", monto: 0 });
-  // 9dd-6 (revisión, B) · Si Drive ya revirtió parte de la transferencia (el negocio canceló el viaje y después se cancela el pedido), la estándar lleva solo
-  // lo que cabe (Stripe no revierte más de lo que queda) y el resto sale de To'Latino sin tocar la transferencia (keep_transfer, llave «<idem>-dd»).
-  const cabe = await cabeEstandarTrasDrive(o.pid);
-  const std = cabe === null ? falta : Math.min(falta, cabe);
-  let llave = x.idem;
-  let r: ResDevolucion = { ok: true };
-  if (std > 0) r = await devolverPago({ paymentId: o.pid, centavos: std, por, actorId: x.actorId, motivo: x.motivo, idem: x.idem, nadieMira: true });
-  if (r.ok && falta > std) {
-    llave = `${x.idem}-dd`;
-    r = await devolverPago({ paymentId: o.pid, centavos: falta - std, por, actorId: x.actorId, motivo: x.motivo, idem: llave, nadieMira: true, conservar: true });
-  }
+  // 9dd-6 (revisión de cc21957a) · Tras un recobro de Drive, devolverPago (anotarDevolucionPago) parte la devolución él solo, para todos los que devuelven.
+  const r = await devolverPago({ paymentId: o.pid, centavos: falta, por, actorId: x.actorId, motivo: x.motivo, idem: x.idem, nadieMira: true });
   if (r.ok) return { e: "hecha", monto: falta };
   // Lo que quedó en la base con esa llave (una fallida guarda la suya con «~fallida-<id>»).
   const f = (await db().query<{ st: string; amt: number; mano: boolean }>(
-    `select status as st, amount_cents as amt, manual_at is not null as mano from refunds where payment_id = $1::bigint and split_part(idem_key, '~fallida-', 1) = $2 order by id desc limit 1`, [o.pid, llave])).rows[0];
+    `select status as st, amount_cents as amt, manual_at is not null as mano from refunds where payment_id = $1::bigint and split_part(idem_key, '~fallida-', 1) = $2 order by id desc limit 1`, [o.pid, x.idem])).rows[0];
   if (f && (f.st === "done" || f.mano)) return { e: "hecha", monto: f.amt };
   if (f?.st === "pending") return { e: "en_camino", monto: f.amt };
   if (!f) {
@@ -1066,9 +1086,10 @@ async function devDeLaLlave(pid: string, idem: string): Promise<import("./devolu
 /* 9dd-6 (revisión, B) · Lo que una devolución ESTÁNDAR (reverse_transfer) de este cobro todavía puede llevar cuando Drive ya revirtió parte de la
    transferencia (el negocio canceló SOLO el viaje, se le recobró lo que DoorDash se quedó, y después se cancela el pedido). Stripe revierte la transferencia
    en proporción y nunca más de lo que le queda: lo que cabe = (neto − revertido) · total / neto − lo ya devuelto estándar. Lo que no cabe lo paga To'Latino
-   (keep_transfer): el negocio queda en cero por este cobro, Cobros lo cuenta igual que Stripe (sin doble resta). null = sin reverso de Drive (lo de siempre). */
-async function cabeEstandarTrasDrive(pid: string): Promise<number | null> {
-  const r = (await db().query<{ t: number; f: number; est: number; rev: number }>(
+   (keep_transfer): el negocio queda en cero por este cobro, Cobros lo cuenta igual que Stripe (sin doble resta). null = sin reverso de Drive (lo de siempre).
+   La llama anotarDevolucionPago con el cobro ya bloqueado (c): lo devuelto estándar que suma es el de después del candado. */
+async function cabeEstandarTrasDrive(c: Q, pid: string): Promise<number | null> {
+  const r = (await c.query<{ t: number; f: number; est: number; rev: number }>(
     `select p.amount_cents as t, p.fee_cents as f,
             coalesce((select sum(k.amount_cents) from refunds k where k.payment_id = p.id and k.status in ('pending', 'done') and not k.keep_transfer), 0)::int as est,
             coalesce((select sum(x.amount_cents) from drive_recoveries x where x.operation_id = p.operation_id and x.kind = 'reverse'), 0)::int as rev
@@ -1216,7 +1237,8 @@ export async function devolverOperacion(x: { opId: string; centavos: number; kin
        from payments p where p.operation_id = $1::bigint and p.kind = any($2::text[]) and p.status in ('captured', 'partially_refunded', 'refunded')
       order by 2 desc, p.id desc limit 200`, [x.opId, x.kinds])).rows;
   const llaves = P.map((p) => `${x.idem}-p${p.id}`);
-  const hechas = (await db().query<{ k: string; n: number }>(`select idem_key as k, amount_cents as n from refunds where idem_key = any($1::text[])`, [llaves])).rows;
+  // 9dd-6 · Con la parte de To'Latino de una parte partida («<llave>-dd»): cuenta en lo hecho y bajo la llave de su parte.
+  const hechas = (await db().query<{ k: string; n: number }>(`select regexp_replace(idem_key, '-dd$', '') as k, amount_cents as n from refunds where idem_key = any($1::text[]) or idem_key = any($2::text[])`, [llaves, llaves.map((k) => `${k}-dd`)])).rows;
   const ya = hechas.reduce((s, r) => s + r.n, 0), conLlave = new Set(hechas.map((r) => r.k));
   const n = Math.round(x.centavos);
   let falta = n - ya;
@@ -1253,7 +1275,7 @@ export async function anotarDevolucionOperacion(c: PoolClient, x: { opId: string
       order by 2 desc, p.id desc limit 200`, [x.opId, x.kinds])).rows;
   const llaves = P.map((p) => `${x.idem}-p${p.id}`);
   const hechas = (await c.query<{ id: string; k: string; n: number; pend: boolean }>(
-    `select id::text, idem_key as k, amount_cents as n, status = 'pending' and manual_at is null as pend from refunds where idem_key = any($1::text[])`, [llaves])).rows;
+    `select id::text, regexp_replace(idem_key, '-dd$', '') as k, amount_cents as n, status = 'pending' and manual_at is null as pend from refunds where idem_key = any($1::text[]) or idem_key = any($2::text[])`, [llaves, llaves.map((k) => `${k}-dd`)])).rows;
   const ya = hechas.reduce((s, r) => s + r.n, 0), conLlave = new Set(hechas.map((r) => r.k)), ids = hechas.filter((r) => r.pend).map((r) => r.id);
   const n = Math.round(x.centavos);
   if (!(n > 0)) return { ok: false, msg: { es: "Escribe cuánto se devuelve.", en: "Write how much to refund." } };

@@ -63,12 +63,20 @@ const casos = [
   [K, 'lo que se descuenta deja de mirar keep_transfer', C, "and k.keep_transfer and k.status = 'done') kt", "and k.status = 'done') kt", true],
   // (B) Cancelar el viaje y después el pedido: el simulador topa como Stripe y la devolución va partida.
   [K, 'el simulador revierte más de lo que queda de la transferencia', P, "\n                                    and ($3::boolean or transfer_reversed_cents + ((refunded_cents - platform_refunded_cents + $2)::bigint * (captured_cents - fee_cents) / captured_cents) <= captured_cents - fee_cents)`", '`', true],
-  [K, 'tras un recobro, todo por la estándar (Stripe la rechaza)', C, 'const std = cabe === null ? falta : Math.min(falta, cabe);', 'const std = falta;', true],
-  [K, 'la parte que no cabe sale de la transferencia del negocio', C, 'idem: llave, nadieMira: true, conservar: true });', 'idem: llave, nadieMira: true });', true],
+  // (B, revisión de cc21957a) Un solo punto para todos, las dos filas juntas, las dos se mandan, el caso y lo hecho por llave las cuentan.
+  [K, 'tras un recobro, todo por la estándar (Stripe la rechaza)', C, '    [p.id, n - aparte, x.motivo.slice(0, 300)', '    [p.id, n, x.motivo.slice(0, 300)', true],
+  [K, 'anotar ya no mira lo que cabe tras un recobro', C, 'const cabe = x.conservar ? null : await cabeEstandarTrasDrive(c, p.id);', 'const cabe = null as number | null;', true],
+  [K, 'la parte que no cabe sale de la transferencia del negocio', C, "'pending', $6, true)`,\n    [p.id, aparte,", "'pending', $6, false)`,\n    [p.id, aparte,", true],
+  [K, 'repetir una llave cuya parte de To\'Latino ya salió', C, "  if ((await c.query(`select 1 from refunds where payment_id = $1::bigint and idem_key = $2`, [p.id, `${x.idem}-dd`])).rowCount) return { ok: false", "  if (false) return { ok: false", true],
+  [K, 'quien manda la estándar olvida su parte (-dd)', C, '  if (!o.sola) {', '  if (false) {', true],
+  [K, 'la parte que no salió se calla', C, '      return d1.ok && !d2.ok ? d2 : d1;', '      return d1;', true],
+  [K, 'el caso se cierra con cada parte', C, 'const caso = par && par.st !== "done" ? null : await cerrarDelCaso(c, { idem: base, amt: u.amt + (par?.amt ?? 0) }, !!alCerrar);', 'const caso = await cerrarDelCaso(c, { idem: u.idem, amt: u.amt }, !!alCerrar);', true],
+  [K, 'el candado del caso no reconoce la parte -dd', C, '  const idem = llave.replace(/-dd$/, "");', '  const idem = llave;', true],
+  [K, 'lo hecho por llave olvida la parte -dd (Transacciones)', C, "`select regexp_replace(idem_key, '-dd$', '') as k, amount_cents as n from refunds", "`select idem_key as k, amount_cents as n from refunds", true],
+  [K, 'un llamador hace su propio reparto', C, 'idem: x.idem, nadieMira: true });\n  if (r.ok) return { e: "hecha", monto: falta };', 'idem: x.idem, nadieMira: true, conservar: true });\n  if (r.ok) return { e: "hecha", monto: falta };', true],
   [K, 'lo que cabe no mira lo ya revertido', C, '(neto - Math.min(neto, r.rev))', '(neto)', true],
   [K, 'lo que cabe cuenta como estándar lo que pagó To\'Latino', C, "and not k.keep_transfer), 0)::int as est", "), 0)::int as est", true],
   [K, 'lo de una llave olvida su parte de To\'Latino (-dd)', C, '  if (!a || !b) return a ?? b;', '  if (!a || !b) return a;', true],
-  [K, 'tras un recobro, la parte estándar sin nadieMira', C, 'idem: x.idem, nadieMira: true });\n  if (r.ok && falta > std)', 'idem: x.idem });\n  if (r.ok && falta > std)', true],
   [K, 'control: otra forma de decir «sin reverso»', C, 'if (!r || r.rev <= 0 || !(r.t - r.f > 0)) return null;', 'if (!r || !(r.rev > 0) || !(r.t - r.f > 0)) return null;', false],
   [G, 'la ayuda sin inglés', AY, '\n## English\n', '\n## Inglés\n', true],
   // (5) 0313 · Las carreras, de quién es la cotización y la semana negativa.

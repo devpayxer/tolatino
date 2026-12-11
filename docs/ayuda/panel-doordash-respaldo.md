@@ -45,6 +45,7 @@ Cancelar DoorDash cancela **solo el viaje, no el pedido**: el pedido sigue acept
 | Pedido con DoorDash vivo | Los botones **En camino** y **Entregado** y el reparto de tu equipo no aparecen: DoorDash avisa solo. |
 | Cancelas con el Dasher ya asignado | Pasa a soporte; el pedido sigue hasta que soporte resuelva. |
 | Pulsas Cancelar DoorDash dos veces, o desde dos pantallas | Se cancela una sola vez; la segunda dice que ya no hay viaje que cancelar. |
+| Cancelas el viaje (DoorDash cobró algo) y después cancelas o devuelves el pedido | El cliente recibe todo lo que pagó, en una sola devolución que puede llegarle en dos partes a su tarjeta. Lo que ya se te tomó de ese pedido para DoorDash cuenta dentro de la devolución: ese pedido te queda en $0 en «Te llega» (ni te llega nada de él ni se te resta dos veces). Lo mismo si la devolución la hace el equipo de To'Latino. |
 | Otra persona del equipo (no el dueño) abre el pedido | Ve el estado, pero no el botón; una nota dice que solo el dueño cancela. |
 
 ## Preguntas frecuentes
@@ -90,6 +91,7 @@ Only the owner sees **Cancel DoorDash**, with its cost by state: **searching for
 | Order with live DoorDash | The **On the way** and **Delivered** buttons and your team's dispatch are hidden: DoorDash reports on its own. |
 | You cancel with the Dasher assigned | It goes to support; the order stays until support resolves it. |
 | You tap Cancel DoorDash twice, or from two screens | It is cancelled once; the second says there is no trip left to cancel. |
+| You cancel the trip (DoorDash charged something) and later cancel or refund the order | The customer gets back everything they paid, in one refund that may reach their card in two parts. What was already taken from that order for DoorDash counts inside the refund: that order leaves you at $0 in "You get" (nothing from it reaches you and nothing is taken twice). The same if the To'Latino team makes the refund. |
 | A team member (not the owner) opens the order | They see the status but not the button; a note says only the owner cancels. |
 
 ### FAQ
