@@ -9,6 +9,7 @@
      build N / Silenciar con motivo / Reabrir. Sin personas.
    - Reportes: los casos «Reportar un problema» de la cola ticket de Soporte (se abren en Soporte).
    Cambiar: apps:editar (lo revisa cada acción en el servidor). */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -64,10 +65,10 @@ export function SistemaAppsBeta({ d, editar }: { d: DatosBeta; editar: boolean }
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2();
   const { PLAT, CANAL, EST_BUILD, EST_PEDIDO, EST_TESTER, SYNC, EST_GRUPO, TIPO, EST_CASO } = textos(E2), { cuando, hace } = fechas(E2);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast(), [invitando, setInvitando] = useState(false), [pidiendo, setPidiendo] = useState(false);
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Guardado.", "Saved.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Guardado.", "Saved.")); setConf(null); refrescar(router); };
   // 8h · En vivo: mientras un build está en curso o un pedido espera a GitHub, la pantalla se pone al día sola (cada 8 s).
   const vivo = d.v === "versiones" && (d.tuberia.enCurso > 0 || d.tuberia.pedidos.some((p) => ["pendiente", "enviado", "corriendo"].includes(p.estado)));
-  useEffect(() => { if (!vivo || conf || pidiendo) return; const t = setInterval(() => router.refresh(), 8000); return () => clearInterval(t); }, [vivo, conf, pidiendo, router]);
+  useEffect(() => { if (!vivo || conf || pidiendo) return; const t = setInterval(() => refrescar(router), 8000); return () => clearInterval(t); }, [vivo, conf, pidiendo, router]);
   const cabeza: Bloque[] = [
     { type: "head", eye: E2("SUPER ADMIN · SISTEMA", "SUPER ADMIN · SYSTEM"), t: "Apps", s: E2("Las cuatro apps de las tiendas: versiones, testers del programa beta, la salud (errores y cierres) y los reportes de la gente.", "The four store apps: versions, beta program testers, health (errors and crashes) and reports from people."), h1: desk ? 26 : 22 },
     { type: "tabs", items: PESTANAS_SISTEMA.map((p) => ({ l: E2(p.l, p.en), on: p.k === "apps", onClick: () => (p.k === "apps" ? undefined : router.push(p.href)) })) },

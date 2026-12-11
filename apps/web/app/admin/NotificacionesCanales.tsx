@@ -3,6 +3,7 @@
    (sms_outbox: entregado, reintento, falló, sin proveedor, con sus intentos; sin teléfonos, solo los últimos 4), la de WhatsApp (los `statuses` de Meta),
    el tope global de remitentes y sus alertas; y las plantillas para escribir primero por WhatsApp con su estado en Meta («Mandar a Meta»; en el sandbox,
    simular su respuesta). Todo cambio con motivo y auditoría (ConfirmarMotivo). Lo decide el servidor (lib/sms, lib/canales). */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -34,7 +35,7 @@ const USO = (E2: (a: string, b: string) => string): Record<string, string> => ({
 export function NotificacionesCanales({ d, tab, puede, l }: { d: DatosCanalesNotif; tab: Tab; puede: boolean; l: L }) {
   const { E2 } = par(l), cuando = cuandoL(l), router = useRouter(), w = useAncho(), desk = w >= 1024;
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It is in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It is in the audit log.")); setConf(null); refrescar(router); };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <PanelBloques bloques={[{ type: "head", eye: E2("NOTIFICACIONES", "NOTIFICATIONS"), t: E2("Plantillas de WhatsApp", "WhatsApp templates"), onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />

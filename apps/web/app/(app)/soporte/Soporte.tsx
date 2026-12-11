@@ -4,6 +4,7 @@
    estado (RECIBIDO · LO ESTÁN VIENDO · TE RESPONDIERON · RESUELTO), la operación ligada, el hilo (las notas internas del equipo nunca llegan
    aquí: las filtra el servidor), «Ya se resolvió», el composer con foto privada y, resuelto, «¿Se resolvió?» Sí / No (hueco #4) y «Abrir
    otro caso» enlazado. Todo lo decide el servidor; aquí solo se muestra. */
+import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
@@ -49,7 +50,7 @@ export function Soporte({ es, conSesion, negocio, temas, casos, ops, revs, horar
   // Casos: se refrescan solos mientras se mira uno abierto (el equipo contesta desde el Super Admin).
   useEffect(() => {
     if (v !== "case" || !caso || caso.estado === "res" || caso.estado === "unido") return;
-    const x = setInterval(() => router.refresh(), 15000);
+    const x = setInterval(() => refrescar(router), 15000);
     return () => clearInterval(x);
   }, [v, caso, router]);
 
@@ -264,7 +265,7 @@ function Caso({ es, desk, caso, negocio, toHome, ago, toNew, hor }: {
     start(async () => {
       const r = await casoEscribir(caso.num, txt, foto?.id ?? null, negocio?.id ?? null);
       if (!r.ok) { setErr(L(r.msg)); return; }
-      setTxt(""); setFoto(null); setErr(""); if (r.mensaje) setAviso(L(r.mensaje)); router.refresh();
+      setTxt(""); setFoto(null); setErr(""); if (r.mensaje) setAviso(L(r.mensaje)); refrescar(router);
     });
   };
   const sistema = (m: MsjVecino): string => {
@@ -286,7 +287,7 @@ function Caso({ es, desk, caso, negocio, toHome, ago, toNew, hor }: {
     const r = await casoCalificar(caso.num, si, negocio?.id ?? null);
     if (!r.ok) { setErr(L(r.msg)); return; }
     setAviso(si ? E2("Gracias por decirnos.", "Thanks for telling us.") : r.reabierto ? E2("Lo reabrimos: el equipo lo vuelve a ver.", "We reopened it: the team will look again.") : E2("Gracias. Si necesitas algo más con esto, abre otro caso.", "Thanks. If you need anything else about it, open another case."));
-    router.refresh();
+    refrescar(router);
   });
   return (
     <div className="flex flex-col gap-4" data-screen-label="Soporte · caso" data-caso-abierto={caso.num} data-estado={caso.estado}>
@@ -299,7 +300,7 @@ function Caso({ es, desk, caso, negocio, toHome, ago, toNew, hor }: {
       <div className="flex flex-wrap items-center gap-2.5 rounded-[15px] border border-ink/[.08] bg-white px-3.5 py-3">
         <C.Tag tone={e.tone}>{L(e.l)}</C.Tag>
         <span className="min-w-[180px] flex-1 text-[12.5px] font-semibold leading-[1.45] text-ink/65 [text-wrap:pretty]">{help}</span>
-        {abierto && caso.propio ? <span role="button" tabIndex={0} data-accion="resuelto" onClick={() => start(async () => { const r = await casoResuelto(caso.num, negocio?.id ?? null); if (!r.ok) setErr(L(r.msg)); else router.refresh(); })}
+        {abierto && caso.propio ? <span role="button" tabIndex={0} data-accion="resuelto" onClick={() => start(async () => { const r = await casoResuelto(caso.num, negocio?.id ?? null); if (!r.ok) setErr(L(r.msg)); else refrescar(router); })}
           className="inline-flex min-h-11 items-center flex-none cursor-pointer text-[12.5px] font-bold text-action">{E2("Ya se resolvió", "It is resolved")}</span> : null}
         {caso.estado === "unido" && caso.unidoA ? <span role="link" tabIndex={0} onClick={() => router.push(`?${negocio ? `negocio=${negocio.id}&` : ""}caso=${caso.unidoA}`)} className="inline-flex min-h-11 items-center flex-none cursor-pointer text-[12.5px] font-bold text-action">{E2("Ir al caso", "Go to the case")}</span> : null}
       </div>

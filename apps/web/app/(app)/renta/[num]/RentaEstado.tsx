@@ -7,6 +7,7 @@
    (useVerificacion). Al confirmarla, el servidor ya aplicó el día (la verificación sigue la renta por su cierre, una vez): la pantalla solo vuelve a leer la
    renta y nunca vuelve a pedir otro día (como «Volver a Pro» en el panel). Si la cierra, la renta lo dice con «Confirmar con mi banco», que lleva a la hoja
    de ESA verificación (/pago/verificar), como los días tarde que esperan al banco (ya devuelta): ningún botón viejo pide otro día. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
@@ -42,10 +43,10 @@ export function RentaEstado({ r, es, pago }: { r: RentaVista; es: boolean; pago:
     let red = false;
     const x = await rentaAccion(r.numero, que, pm, que === "dia" ? clave.current : undefined).catch(() => { red = true; return { ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }; });
     // 29 nov (LAUNCH 9q) · El banco pide confirmar «Un día más»: la hoja aquí mismo. Al confirmarla, el servidor ya aplicó el día: solo se vuelve a leer la renta.
-    const pide = !x.ok && que === "dia" && V.pide(x, () => { setFlash(E2("Listo: tu banco lo confirmó", "Done: your bank confirmed it")); setTimeout(() => setFlash(null), 3200); router.refresh(); });
+    const pide = !x.ok && que === "dia" && V.pide(x, () => { setFlash(E2("Listo: tu banco lo confirmó", "Done: your bank confirmed it")); setTimeout(() => setFlash(null), 3200); refrescar(router); });
     if (que === "dia" && !red) clave.current = uuid();
     setOcupado(false); setConfirmar(false);
-    if (x.ok) { setFlash(ok); setTimeout(() => setFlash(null), 3200); router.refresh(); } else if (pide) router.refresh(); else setError(es ? x.msg.es : x.msg.en);
+    if (x.ok) { setFlash(ok); setTimeout(() => setFlash(null), 3200); refrescar(router); } else if (pide) refrescar(router); else setError(es ? x.msg.es : x.msg.en);
   };
   const pickRel = r.pick === r.hoy ? E2("hoy", "today") : r.pick > r.hoy && new Date(`${r.pick}T12:00:00Z`).getTime() - new Date(`${r.hoy}T12:00:00Z`).getTime() === 86400000 ? E2("mañana", "tomorrow") : `${E2("el ", "on ")}${fL(r.pick)}`;
   const card = r.tarjeta ?? E2("tu tarjeta", "your card");

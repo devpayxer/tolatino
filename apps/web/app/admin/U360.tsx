@@ -4,6 +4,7 @@
    red» por dispositivo; los mensajes privados nunca se leen aquí: solo con un reporte, en Colas). 6j: Actividad (cuántas operaciones en
    90 días y BOLETOS DE EVENTOS con transferencias, devoluciones y entradas, RSVP); Dinero llega con su módulo. 7i: El Compa (cifras de 30 días y
    sus conversaciones SIN texto; el hilo se abre en la ficha anotada de Super Admin › El Compa, solo con compa:editar). Cada acción pide motivo y queda en la auditoría; el servidor revisa permiso, ciudad y estado. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -84,12 +85,12 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
   const [pend] = useTransition();
   const [comoVista, setComoVista] = useState<{ k: string; n: number; filas: Record<string, unknown>[] }[] | null>(null);
   // 28 nov · «Exportar sus datos» vuelve con el id del enlace: se baja AQUÍ, con la acción ya terminada (no revalida: nada del router llegando), y la
-  // pantalla se refresca cuando la descarga ya arrancó, no a la vez. Con router.refresh() justo detrás del envío, Safari (iPhone, iPad) cortaba
+  // pantalla se refresca cuando la descarga ya arrancó, no a la vez. Con refrescar(router) justo detrás del envío, Safari (iPhone, iPad) cortaba
   // la descarga y el enlace de un uso quedaba gastado sin archivo (lib/bajar-post.ts; guardián bajarSinCarrera).
   const hecho = (r: ResAdm & { enlace?: string }) => {
     setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null);
-    if (r.enlace) bajarPorPost(`/api/admin/usuarios/archivo/${encodeURIComponent(r.enlace)}`, () => router.refresh());
-    else router.refresh();
+    if (r.enlace) bajarPorPost(`/api/admin/usuarios/archivo/${encodeURIComponent(r.enlace)}`, () => refrescar(router));
+    else refrescar(router);
   };
   const P = u.puede, ir = (t: string) => router.push(`/admin/usuarios/${u.id}${t === "resumen" ? "" : `?tab=${t}`}`, { scroll: false });
   const nombre = u.nombre ?? E2("(sin nombre todavía)", "(no name yet)"), corto = u.nombre?.split(" ")[0] ?? u.phone_b;

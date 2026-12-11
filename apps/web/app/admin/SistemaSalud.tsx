@@ -1,6 +1,7 @@
 "use client";
 /* 9j · Super Admin › Sistema › Salud (prototipo secSys «health»: kpis + filas por servicio + mantenimiento; lib/sistema/salud.ts). Lee el sandbox en
    el sandbox. Mantenimiento programado: se programa con su aviso ES/EN y se cancela con motivo (nunca se edita). Compuesto con PanelBloques. */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -19,7 +20,7 @@ export function SistemaSalud({ d, l, editar }: { d: DatosSalud; l: L; editar: bo
     base: [E2("Base de datos", "Database"), "folder"], barrido: [E2("Trabajos del barrido (cada minuto)", "Sweep jobs (every minute)"), "clock"], push: [E2("Cola de los avisos push", "Push notification queue"), "bell"],
     disco: [E2("Disco del servidor", "Server disk"), "grid"], errores: [E2("Errores (web, apps y servidor)", "Errors (web, apps and server)"), "warning"],
   };
-  const hecho = (m: string) => { setToast(m); setConf(null); router.refresh(); };
+  const hecho = (m: string) => { setToast(m); setConf(null); refrescar(router); };
   const res = (r: { ok: boolean; msg: { es: string; en: string } }) => (r.ok ? { ok: true as const, mensaje: E2(r.msg.es, r.msg.en) } : { ok: false as const, mensaje: E2(r.msg.es, r.msg.en) });
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>

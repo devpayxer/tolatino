@@ -16,7 +16,7 @@ import { aBase, fmtHora, type DiaPanel } from "@/lib/panel-reglas";
 import { PRECIO_PRO, dinero } from "@/lib/plan";
 import { subirFoto } from "@/lib/subir-foto";
 import { estado } from "@/lib/tarjeta";
-import { sinRed } from "@/lib/nativo/senal";
+import { sinRed, refrescar } from "@/lib/nativo/senal";
 import { aboutGuardar, avisoNegocio, cerrarPorHoy, especialAgregar, especialQuitar, feriadoMarcar, fotoQuitar, fotosAgregar, fotosOrden, horarioGuardar, licenciaAgregar, licenciaNumero, licenciaQuitar, logoPoner, noHago, selloCancelar, selloPedir, videoQuitar, type Res } from "./acciones";
 import { LIC_LEGAL, NO_HAGO } from "@/lib/no-hago";
 import { equipoBloques, equipoDetalle } from "./Equipo";
@@ -189,11 +189,11 @@ function PanelBase({ cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, 
         // Si no se pudo (p. ej. «ya la tomó otro negocio», «esta cita ya cambió»), la pantalla se pone al día igual:
         // lo escrito no se pierde (vive en el cliente) y lo que cambió en el servidor se ve.
         // 9n-23 · En la vista del equipo todo cambio lo rechaza el servidor (las acciones piden ser del negocio): se dice así, con su mensaje.
-        if (!r.ok) { toast(soloVer ? `${dosIdiomas(lang === "es", "Solo lectura: no se guardó nada", "Read only: nothing was saved")} · ${r.mensaje[lang]}` : r.mensaje[lang]); router.refresh(); return; }
+        if (!r.ok) { toast(soloVer ? `${dosIdiomas(lang === "es", "Solo lectura: no se guardó nada", "Read only: nothing was saved")} · ${r.mensaje[lang]}` : r.mensaje[lang]); refrescar(router); return; }
         const t = typeof ok === "function" ? ok(r) : ok;
         if (t) toast(t);
         after?.(r);
-        router.refresh();
+        refrescar(router);
         bien = true;
       } finally { fin(bien); }
     });
@@ -394,7 +394,7 @@ function PanelBase({ cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, 
       {!soloVer && ruta.det?.startsWith("merc:") && /^M-\d{1,10}$/.test(ruta.det.slice(5)) && mped?.det?.reparto?.rep ? <RutaVivoPanel negocio={d.id} numero={ruta.det.slice(5)} setUi={setUi} /> : null}
       {/* 9m · Mensajes en vivo: la lista y la conversación abierta se ponen al día cuando llega un mensaje (SSE propio, sin preguntar cada N s). */}
       {!soloVer && (ruta.sec === "msg" || ruta.det?.startsWith("msg:")) ? <RefrescoVivo negocio={d.id} k="chat" /> : null}
-      {ui.cupScan ? <EscanearCupon negocio={d.id} es={es} onCerrar={() => setUi({ cupScan: false })} onValidado={() => router.refresh()} /> : null}
+      {ui.cupScan ? <EscanearCupon negocio={d.id} es={es} onCerrar={() => setUi({ cupScan: false })} onValidado={() => refrescar(router)} /> : null}
       {ui.puertaCam && evt?.puerta && evt.puerta.miSesion === ui.puertaCam ? <PuertaCamaraPanel sesion={ui.puertaCam as string} es={es} reentrada={!!evt.puerta.reglas.reentrada} libre={(evt.det?.pending ? evt.det.vivo : evt.det?.d)?.entrada === "free"} onCerrar={() => setUi({ puertaCam: null })} /> : null}
       {toastT ? <div role="status" style={{ position: "fixed", left: "50%", bottom: desk ? 28 : 100, transform: "translateX(-50%)", zIndex: 90, maxWidth: 360, width: "calc(100% - 40px)", boxSizing: "border-box", padding: "12px 16px", borderRadius: 14, background: "var(--tl-ink)", color: "var(--tl-white)", font: "700 13px/1.4 Manrope,sans-serif", textAlign: "center", animation: "d2Up .2s ease-out" }}>{toastT}</div> : null}
       {V.hoja}
@@ -403,19 +403,19 @@ function PanelBase({ cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, 
       {ui.patHoja && pat && pat.modo !== "apagado" && compraPro ? (
         <MetodoPago es={es} tarjetas={pat.tarjetas} sel={(ui.patPm as string | null) ?? pat.tarjetas.find((t) => t.def)?.pm ?? null} declinada={null} modo={pat.modo} pk={pat.pk} guardarSiempre
           nota={E2("PATROCINIO · SE COBRA AL PAGAR", "SPONSORSHIP · CHARGED WHEN YOU PAY")} onClose={() => setUi({ patHoja: false })}
-          onUsar={(t) => { setUi({ patHoja: false, patPm: t.pm }); router.refresh(); }} />
+          onUsar={(t) => { setUi({ patHoja: false, patPm: t.pm }); refrescar(router); }} />
       ) : null}
       {/* C-003 · La tarjeta del patrocinio de un evento (Eventos › el evento › Patrocinar): la misma hoja de pago; solo en la web. */}
       {ui.peHoja && evt?.pat && evt.pat.modo !== "apagado" && compraPro ? (
         <MetodoPago es={es} tarjetas={evt.pat.tarjetas} sel={(ui.pePm as string | null) ?? evt.pat.tarjetas.find((t) => t.def)?.pm ?? null} declinada={null} modo={evt.pat.modo} pk={evt.pat.pk} guardarSiempre
           nota={E2("PATROCINIO DEL EVENTO · SE COBRA AL PAGAR", "EVENT SPONSORSHIP · CHARGED WHEN YOU PAY")} onClose={() => setUi({ peHoja: false })}
-          onUsar={(t) => { setUi({ peHoja: false, pePm: t.pm }); router.refresh(); }} />
+          onUsar={(t) => { setUi({ peHoja: false, pePm: t.pm }); refrescar(router); }} />
       ) : null}
       {ui.planHoja && plan && plan.modo !== "apagado" && compraPro ? (
         <MetodoPago es={es} tarjetas={plan.tarjetas} sel={plan.plan.tarjeta?.pm ?? null} declinada={null} modo={plan.modo} pk={plan.pk} guardarSiempre
           nota={plan.plan.st === "trial" ? E2(`PRO · ${(ui.planHoja as { ciclo: string }).ciclo === "year" ? "ANUAL" : "MENSUAL"} · HOY NO SE COBRA`, `PRO · ${(ui.planHoja as { ciclo: string }).ciclo === "year" ? "YEARLY" : "MONTHLY"} · NOTHING CHARGED TODAY`) : E2("PRO · SE COBRA HOY", "PRO · CHARGED TODAY")}
           onClose={() => setUi({ planHoja: null })}
-          onUsar={(t) => { const ciclo = (ui.planHoja as { ciclo: "month" | "year" }).ciclo; setUi({ planHoja: null }); run(async () => { const r = await planSeguir(d.id, t.pm, ciclo); if (!r.ok && V.pide(r, () => { router.refresh(); })) return { ok: true, verificando: true } as Res; return r; }, (r) => (r?.verificando ? undefined : r?.cobrado ? E2("Listo: ya tienes Pro. Te mandamos el recibo.", "Done: you have Pro. We sent the receipt.") : E2("Listo: sigues con Pro. El primer cobro es el día 30.", "Done: you keep Pro. The first charge is on day 30."))); }} />
+          onUsar={(t) => { const ciclo = (ui.planHoja as { ciclo: "month" | "year" }).ciclo; setUi({ planHoja: null }); run(async () => { const r = await planSeguir(d.id, t.pm, ciclo); if (!r.ok && V.pide(r, () => { refrescar(router); })) return { ok: true, verificando: true } as Res; return r; }, (r) => (r?.verificando ? undefined : r?.cobrado ? E2("Listo: ya tienes Pro. Te mandamos el recibo.", "Done: you have Pro. We sent the receipt.") : E2("Listo: sigues con Pro. El primer cobro es el día 30.", "Done: you keep Pro. The first charge is on day 30."))); }} />
       ) : null}
     </div>
   );

@@ -4,6 +4,7 @@
    negocio en su menú con la hoja del plato; también los productos de Mercados y Tiendas, con «Pedir», «Ver» o «Apartar»; el que ya no sale en su
    página dice «No disponible» y no ofrece la acción; «Editar» para quitarlos),
    Vacantes, Novedades y Eventos (6b: a los que vas con RSVP y los que guardaste con el corazón; solo los que siguen en vivo). */
+import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { MisGuardados } from "@/lib/mi-cuenta";
@@ -27,7 +28,7 @@ export function Guardados({ d, ev, f, es, yo }: { d: MisGuardados; ev: MisEvento
     if (busy) return; setBusy(true);
     const r = await f2().catch(() => null);
     setBusy(false);
-    if (r?.ok) { ui.toast(msg); router.refresh(); } else ui.toast(E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."));
+    if (r?.ok) { ui.toast(msg); refrescar(router); } else ui.toast(E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."));
   };
   const B: Bloque[] = [{ type: "chips", items: ([["biz", E2("Negocios", "Businesses"), d.negocios.length], ["items", E2("Platos y productos", "Dishes & products"), d.platos.length], ["vac", E2("Vacantes", "Jobs"), d.vacantes.length], ["nov", E2("Novedades", "Updates"), d.novedades.length], ["pub", E2("Comunidad", "Community"), d.publicaciones.length], ["evt", E2("Eventos", "Events"), ev.vas.length + ev.guardados.length]] as const)
     .map(([k, l, n]) => ({ l: `${l} · ${n}`, on: f === k, onClick: () => router.push(k === "biz" ? "/cuenta/guardados" : `/cuenta/guardados?f=${k}`) })) }];

@@ -3,6 +3,7 @@
    config_keys por sección, cada uno con su unidad, su valor de fábrica y sus límites; «CAMBIADO» si no es el de fábrica. Tocar una fila
    (solo un Admin) pide el valor nuevo y el motivo; el servidor revisa los límites y deja la auditoría antes → después. Lo que todavía no
    se cambia aquí (un texto que ve la persona dice el número) se ve con su motivo; lo que se cambia en otra pantalla, con «Ir». */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -75,7 +76,7 @@ export function Configuracion({ filas, admin, autoOcultar, modelos = null, horar
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2();
   EN = E2("", "x") === "x"; const seccionT = SECCION_T(E2), secL = (k: string) => seccionT[k] ?? k;
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Guardado.", "Saved.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Guardado.", "Saved.")); setConf(null); refrescar(router); };
   const tabs: Bloque = { type: "tabs", items: PESTANAS_SISTEMA.map((p) => ({ l: EN ? p.en : p.l, on: p.k === "cfg", onClick: () => (p.k === "cfg" ? undefined : router.push(p.href)) })) };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>

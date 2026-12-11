@@ -5,6 +5,7 @@
    con la línea fija, lo que piden y, en Autos, «Trae tu licencia de conducir» con «Sí, tengo licencia vigente»; nota 0/200 con el aviso de
    números; carro a cambio opcional; avisos). Precalificación y oferta: solo día y hora para que llamen, ningún dato de dinero.
    La pantalla solo muestra lo que copió el servidor; lo decide pedirVisita. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, type ComponentType } from "react";
@@ -69,7 +70,7 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
     if (r.ok) { router.push(`/vis/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
-    if ("hora" in r && r.hora) { setPaso(0); setHora(null); router.refresh(); }
+    if ("hora" in r && r.hora) { setPaso(0); setHora(null); refrescar(router); }
   };
   const sigue = () => { if (!okPaso) return; if (paso === 1) return void enviar(); setPaso(1); window.scrollTo({ top: 0 }); };
   const TT = [nm(Q.dia), E2("Revisa y envía", "Review and send")];

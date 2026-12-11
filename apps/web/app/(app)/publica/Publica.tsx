@@ -3,6 +3,7 @@
    lo propio de tu categoría, lo que vendes, dónde y cuándo, tu foto y tu página) y «publicada». Teléfono: barra arriba y
    botón fijo abajo. Escritorio: pasos a la izquierda, tu página en vivo a la derecha. El borrador se guarda solo, en el
    servidor (para seguir desde otro teléfono) y en este equipo. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
@@ -111,7 +112,7 @@ export function Publica({ v }: { v: VistaPublica }) {
   const tras = useCallback(async (nombre: { nombre: string; primero: string }) => {
     setUsuario(nombre);
     const s = await leerBorrador();
-    if (s?.negocio) { router.refresh(); return; }
+    if (s?.negocio) { refrescar(router); return; }
     const servidor = s && (s.d as Partial<Borrador>)?.started ? (s.d as Partial<Borrador>) : null;
     const local = leerLocal();
     const elegido = servidor ?? local ?? null;

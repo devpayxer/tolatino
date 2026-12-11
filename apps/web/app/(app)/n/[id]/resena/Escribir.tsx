@@ -2,6 +2,7 @@
 /* APP-NEG-RESENA (prototipo «APP-NEG-RESENA · móvil / · desktop», revWVals): sobre qué visita (verificada si hay un pedido
    o una mesa terminada; si no, visitante), estrellas, lo que importa (Comida), qué recomiendas, el texto (20 a 1000 letras,
    sin teléfonos ni correos), hasta 6 fotos y las reglas. En escritorio, «Así la van a ver» con la ReviewCard real. */
+import { refrescar } from "@/lib/nativo/senal";
 import { primerNombre } from "@/lib/nombre";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -253,7 +254,7 @@ export function Escribir({ d, es, nombre, estrellas }: { d: ParaEscribir; es: bo
     setEnviando(true); setError(null);
     const r = await publicarResena({ negocio: b.id, numero: src === "op" ? numeroOp : null, visitante: src === "vis", stars, answers: ans, rec: recSel, body: text, fotos: fotos.map((f) => f.id) })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo publicar. Revisa tu conexión.", en: "Could not post. Check your connection." } }));
-    if (r.ok) { router.push(`/n/${b.id}/resena/tuya?ok=${editar ? 2 : 1}`); router.refresh(); return; }
+    if (r.ok) { router.push(`/n/${b.id}/resena/tuya?ok=${editar ? 2 : 1}`); refrescar(router); return; }
     if ("entrar" in r && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${b.id}/resena`)}`); return; }
     setError(es ? r.msg.es : r.msg.en); setEnviando(false);
   };

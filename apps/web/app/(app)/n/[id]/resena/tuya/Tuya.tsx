@@ -2,6 +2,7 @@
 /* APP-NEG-RESENA-ESTADO (prototipo «APP-NEG-RESENA-ESTADO · móvil / · desktop», revSVals): cómo va tu reseña (publicada,
    el negocio respondió, el negocio pidió revisarla, revisada), así la ven los vecinos, los pasos con su hora, hasta cuándo
    se edita, Editar y Borrar. Todo sale del servidor; la respuesta del negocio solo se ve si el negocio es Pro. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
@@ -57,7 +58,7 @@ export function Tuya({ m, es, nombre, flash }: { m: MiResena; es: boolean; nombr
     if (ocupado) return;
     setOcupado(true); setError(null);
     const r = await quitarMiResena(b.id).catch(() => ({ ok: false as const, msg: { es: "No se pudo borrar. Revisa tu conexión.", en: "Could not delete. Check your connection." } }));
-    if (r.ok) { router.push(`/n/${b.id}`); router.refresh(); return; }
+    if (r.ok) { router.push(`/n/${b.id}`); refrescar(router); return; }
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
   };
 

@@ -3,6 +3,7 @@
    puede mandar en un Envío o un Mandao (cada cosa en español y en inglés) y el tope del valor declarado. Un cambio es una versión NUEVA con su motivo (la lista es
    solo de inserción) y quien pida desde ese momento la acepta otra vez. La pantalla no decide nada: el servidor vuelve a exigir el permiso, los largos, el techo
    de $100 y la versión que se vio (lib/reparto-prohibidos.ts). Compuesta con PanelBloques y ConfirmarMotivo, como Tarifas; ninguna pieza nueva. */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -34,7 +35,7 @@ export function Prohibidos({ vista }: { vista: VistaProhibidos }) {
     { type: "tabs", items: [tab(E2("Repartidores", "Drivers"), "/admin/repartidores"), tab(E2("Incidencias", "Incidents"), "/admin/repartidores?tab=incid"), tab(E2("Tarifas", "Rates"), "/admin/repartidores/tarifas"), tab(E2("Lo que no se manda", "What can't be sent"), "/admin/repartidores/prohibidos", true)] },
   ];
   const cm = <PanelBloques bloques={[{ type: "head", eye: E2("LO QUE NO SE MANDA", "WHAT CAN'T BE SENT"), t: E2("Nueva versión", "New version"), onBack: () => { setConf(null); setRevisar(false); }, h1: desk ? 26 : 22 }]} />;
-  const hecho = (m: string) => { setToast(m); setConf(null); setRevisar(false); router.refresh(); };
+  const hecho = (m: string) => { setToast(m); setConf(null); setRevisar(false); refrescar(router); };
   const guardar = (): Confirmar => ({ titulo: E2("Guardar la lista nueva", "Save the new list"), cta: E2("Guardar", "Save"),
     sub: E2("Es una versión nueva: la anterior se queda en el historial. Quien pida desde ahora lee la lista y la acepta otra vez; lo que ya se pidió se queda como se aceptó. Los Mandaos de «cada semana» terminan en su próxima vuelta: la persona lo pide otra vez con la lista nueva.", "It is a new version: the previous one stays in the history. Whoever requests from now on reads the list and accepts it again; what was already requested stays as it was accepted. “Every week” errands end at their next run: the person requests it again with the new list."),
     plantillas: [E2("El abogado pidió agregar una cosa", "The lawyer asked to add an item"), E2("Se bajó el tope del valor declarado", "The declared value limit was lowered"), E2("Aclarar el texto de una cosa", "Clarify the wording of an item")], nota: "interna",

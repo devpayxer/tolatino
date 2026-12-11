@@ -2,6 +2,7 @@
 /* 5c · Silenciar y bloquear desde cualquier lugar de la Comunidad (perfil, menú de una publicación o de un comentario, mensajes),
    siempre con «Deshacer». Bloquear pide confirmación (es mutuo: dejan de seguirse y la conversación se cierra, sin avisarle);
    silenciar no (solo esconde lo que publica, y no se entera). El servidor decide; aquí solo se pide y se muestra. */
+import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { vecBloquear, vecDeshacer, vecSilenciar } from "./acciones";
 import type { ComUi, FilaHoja } from "./Marco";
@@ -20,7 +21,7 @@ export function useVecinoAcciones(es: boolean, ui: ComUi) {
     const d = await vecDeshacer(id, kind).catch(() => red);
     if (!d.ok) return fallo(d);
     ui.setAviso({ t: E2("Listo, como estaba.", "Done, back as it was.") });
-    if (alDeshacer) alDeshacer(); else router.refresh();
+    if (alDeshacer) alDeshacer(); else refrescar(router);
   };
   const silenciar = async (id: string, nombre: string, alHacer?: () => void, alDeshacer?: () => void) => {
     const r = await vecSilenciar(id).catch(() => red);

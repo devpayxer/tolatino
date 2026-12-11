@@ -1,6 +1,7 @@
 "use client";
 /* USR-PAGOS · Tus tarjetas (9k, L360): cada tarjeta guardada con «Quitar» (pide confirmar; queda «quitada», nada se borra, y con Stripe se desliga de
    tu cliente). La que paga Pro de un negocio no se quita aquí: primero se cambia en el panel (lo dice el servidor). Compuesto con el Marco de Mi cuenta. */
+import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { quitarTarjeta } from "../../pago/acciones";
 import { marcaL } from "../../pago/MetodoPago";
@@ -21,7 +22,7 @@ export function Pagos({ es, yo, tarjetas, mov = { items: [], mas: null }, pagina
     onYes: async () => {
       const r = await quitarTarjeta(t.pm).catch(() => null);
       ui.toast(r?.ok ? E2("Tarjeta quitada.", "Card removed.") : r ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not. Check your connection."));
-      if (r?.ok) router.refresh();
+      if (r?.ok) refrescar(router);
     },
   });
   const B: Bloque[] = [

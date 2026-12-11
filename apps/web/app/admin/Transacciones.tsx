@@ -2,6 +2,7 @@
 /* ADM-TX · Transacciones (Super Admin.dc.html secTx / txRow): cifras (hoy, terminados 90 d, no se dieron, reservaciones),
    búsqueda por número, negocio o cliente, pestañas (Todas, Pedidos, Reservaciones), estados y exportar a CSV. Hoy todo se
    paga en el local: sin retenido, devoluciones ni comisión hasta Stripe (2d). Citas, boletos y apartados con sus fases. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -84,7 +85,7 @@ export function Transacciones({ d, f, porPagina, exportar, devolver, sim, rutas 
   const [rec, setRec] = useState<RutaAdmin | null>(null), conRuta = new Set(rutas);
   const [lla, setLla] = useState<{ numero: string; negocio: string; ciudad: string; llamadas: LlamadaPedido[] } | null>(null), conLlamadas = new Set(llamadas);
   const { E2 } = useE2(), en = E2("", "x") === "x", cuando = (iso: string) => cuandoL(iso, en), DSP = DISP(E2), stl = ST(E2), dup = E2("Cobro duplicado.", "Duplicate charge.");
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("pag" in p)) u.delete("pag"); router.push(`${path}${u.size ? `?${u}` : ""}`); };
   const tg = (k: EstTx) => { const l = f.st.includes(k) ? f.st.filter((x) => x !== k) : [...f.st, k]; ir({ st: l.join(",") || null }); };
   const bajar = () => start(async () => {

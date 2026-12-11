@@ -3,6 +3,7 @@
    CAMBIO · NO PUDIERON (con sus fechas libres) · SIN RESPUESTA · CANCELADA · FIESTA TERMINADA. La línea fija «La fecha no es tuya
    hasta que te la confirmen.» va mientras no esté confirmada. Pasos, tu fiesta, tu dinero (depósito · resto el día del evento ·
    total) y las acciones: Llamar · Cancelar (con la regla que aplica) · Aceptar esta hora / No me sirve · Pedir esta. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
@@ -29,7 +30,7 @@ export function FiestaEstado({ x, es }: { x: FiestaVista; es: boolean }) {
     setOcupado(false); setConfirmar(false);
     // 9v (quinta tanda) · «No me sirve» con la retención que la pasarela no soltó todavía (retenida): nunca «se liberó».
     // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: la acción devuelve soltada y la nota es la del aviso (devolucion-cancelar › notaAlSoltar).
-    if (r.ok) { setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), 3200); router.refresh(); } else setError(es ? r.msg.es : r.msg.en);
+    if (r.ok) { setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
   };
   const B = x.negocio.nombre, dia = cap(diaFiesta(x.ymd, es)), cuando = `${dia} · ${horaL(x.m)}`, dep = x.dep, vis = x.visita;
   const liberado = x.pago.st === "released", devuelto = x.pago.devuelto;

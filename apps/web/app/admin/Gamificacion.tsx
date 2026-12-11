@@ -7,6 +7,7 @@
    últimos movimientos; el ajuste ± va en Usuarios 360°) y Cupones (por ciudad y estado: aprobar con costo 80–1,000, rechazar, cambiar
    costo, pausar con motivo y aviso al negocio, activar; los últimos canjes). El Patio, después de la apertura (G); «Rango del negocio» no
    se construye (§6 #23). */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
@@ -33,7 +34,7 @@ export function Gamificacion({ d, tab, edita, admin }: { d: Gam; tab: Tab; edita
   const [cond, setCond] = useState<{ n: number; tipo: string; p: string; k: string; d: string; p0: number | null; req0: string } | null>(null);
   const cRef = useRef(cond); cRef.current = cond;
   const ir = (p: Record<string, string | null>) => { const q = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v === null) q.delete(k); else q.set(k, v); } router.push(`${path}${q.size ? `?${q}` : ""}`, { scroll: false }); };
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); setNombre(null); setRegla(null); setCond(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); setNombre(null); setRegla(null); setCond(null); refrescar(router); };
   const sinPermiso = () => setToast(E2("Tu rol no edita Gamification.", "Your role can’t edit Gamification."));
   const cerrarConf = () => { setConf(null); setNombre(null); setRegla(null); setCond(null); };
 

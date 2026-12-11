@@ -2,6 +2,7 @@
 /* 9n · ADM-DLV · Super Admin › Repartidores (apps-delivery-checkin.md §1.5; sin pantalla propia en el diseño: compuesta con los bloques del
    sistema como Usuarios, anotado en REVISION). Pestañas Repartidores (buscar, filtros, «Ver más» por cursor) e Incidencias (las abiertas,
    o todas; resolver con motivo). Cada fila abre el 360°. */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -25,7 +26,7 @@ export function Repartidores({ tab, f, lista, incid, todas, puede, tarifas = fal
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", sanc = SANC(E2);
   const [q, setQ] = useState(f.q), [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
   const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("antes" in p)) u.delete("antes"); router.push(`${path}${u.size ? `?${u}` : ""}`); };
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
       <PanelBloques bloques={[{ type: "head", eye: E2("REPARTIDORES", "DRIVERS"), t: E2("Incidencias", "Incidents"), onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />

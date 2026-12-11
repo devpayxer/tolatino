@@ -5,6 +5,7 @@
    la sección al texto de antes de esa edición, con motivo. El repo sigue siendo la fuente: cuando el archivo cambia, manda el repo (historial:
    «Pasó al repo» o «Lo reemplazó el repo»). Lo decide el servidor (lib/compa/ayuda-indice.ts editarSeccionAyuda): sin lenguaje interno, sin
    encabezados ni HTML. Compuesto con piezas existentes (PanelBloques: head, chips, rows, field area, acts, note). */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -19,7 +20,7 @@ export function TextosAyudaEditar({ a, l, editar }: { a: ArticuloEd; l: L; edita
   const [lang, setLang] = useState<"es" | "en">(l), [abierta, setAbierta] = useState<SeccionEd | null>(null), [texto, setTexto] = useState("");
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
   const ESTADO: Record<string, string> = { viva: E2("En uso", "In use"), deshecha: E2("Deshecha", "Undone"), reemplazada: E2("Lo reemplazó el repo u otra edición", "Replaced by the repo or another edit"), en_repo: E2("Pasó al repo", "Moved to the repo") };
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); if (r.ok) setAbierta(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); if (r.ok) setAbierta(null); refrescar(router); };
   const volver = () => router.push("/admin/textos", { scroll: false });
   const head: Bloque = { type: "head", eye: E2("TEXTOS Y PÁGINAS · AYUDA · EDITAR", "COPY AND PAGES · HELP · EDIT"), t: a.title[l], s: `${a.slug}${a.status === "paused" ? ` · ${E2("pausado", "paused")}` : ""}`, onBack: abierta ? () => setAbierta(null) : volver };
   if (conf) return (

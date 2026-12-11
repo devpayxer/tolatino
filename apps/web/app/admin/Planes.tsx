@@ -2,6 +2,7 @@
 /* ADM-PLAN · Planes y suscripciones (Super Admin.dc.html secPlan): MRR, en prueba, cobro fallido y Free al techo; Planes
    (Free y Pro), Suscripciones (filtros por estado; extender prueba, cortesía, quitar cortesía, reintentar cobro) y
    Comisiones (vigentes y programadas con 30 días) e Ingresos (comisiones y Pro de 8 semanas, por categoría, CSV). */
+import { refrescar } from "@/lib/nativo/senal";
 import type { ReglaImpuesto } from "@/lib/admin-impuestos";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
@@ -40,7 +41,7 @@ export function Planes({ d, ing, imp = null, conc = null, tab, est, editar, apro
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2();
   const en = E2("", "x") === "x", loc = en ? "en-US" : "es-US", KD = KIND_DIF(E2), PD = PROB_DIF(E2), ED = EST_DIA(E2), AL = ALERTA(E2), CO = CONSULTA(E2), ES = EST(E2), KI = KIND(E2);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const ir = (t: string, e?: string) => router.push(t === "res" && !e ? "/admin/planes" : `/admin/planes?tab=${t}${e ? `&est=${e}` : ""}`);
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>

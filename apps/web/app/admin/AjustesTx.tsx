@@ -3,6 +3,7 @@
    del día de quien los pidió, en una cola con cifras, filtros y cursor, como Disputas (DisputasTx). Cada pendiente se aprueba o rechaza con nota
    (ConfirmarMotivo, como en el 360° del repartidor); quien lo pidió solo lo ve («LO PEDISTE TÚ»), y la función lo vuelve a exigir todo (decidirAjuste).
    Compuesto con las piezas del panel (head, kpis, tabs, chips, rows, empty, acts). */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -24,7 +25,7 @@ export function AjustesTx({ d, f }: { d: DatosAjustes; f: FiltroAjustes }) {
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
   const BASE = "/admin/transacciones/ajustes";
   const ir = (q: Record<string, string>) => { const x = { ...(d.repartidor ? { r: d.repartidor } : {}), ...q }; router.push(BASE + (Object.keys(x).length ? `?${new URLSearchParams(x)}` : "")); };
-  const hecho = (x: ResAdm) => { setToast(x.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (x: ResAdm) => { setToast(x.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
       <PanelBloques bloques={[{ type: "head", eye: E2("TRANSACCIONES", "TRANSACTIONS"), t: E2("Ajustes por aprobar", "Adjustments to approve"), onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />

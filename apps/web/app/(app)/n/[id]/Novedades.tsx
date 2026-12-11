@@ -3,6 +3,7 @@
    publicación como PostCard del sistema de diseño con lo propio de su tipo (oferta, hoy hay, aviso, encuesta, novedad con
    botón), votos + y −, comentarios con la respuesta del negocio, guardar (ofertas) y compartir. El servidor decide qué se
    ve (en vivo, quién lo ve) y el precio de la oferta (el mismo que se cobra). */
+import { refrescar } from "@/lib/nativo/senal";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -47,7 +48,7 @@ export function NovTab({ v, logo, sesion, es, onItem, onHoras }: { v: NovedadesF
     setBusy(true); setErr(null);
     const r = await fn().catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not do it. Check your connection." } }));
     setBusy(false);
-    if (r.ok) { after?.(); router.refresh(); return; }
+    if (r.ok) { after?.(); refrescar(router); return; }
     if ("entrar" in r && r.entrar) return entrar();
     if (r.msg) setErr(es ? r.msg.es : r.msg.en);
   };

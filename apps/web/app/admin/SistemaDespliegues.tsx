@@ -3,6 +3,7 @@
    compuesta con PanelBloques como Salud y Respaldos, anotada en REVISION 9o). Arriba lo que importa: qué versión sirve y si alguna volvió atrás; después la
    lista de despliegues, los incidentes con su caso del manual (cerrar uno pide lo que se hizo) y los umbrales de la vuelta atrás (se cambian en
    Configuración › Despliegues). Lee lib/sistema/despliegues.ts. */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -22,7 +23,7 @@ export function SistemaDespliegues({ d, l, editar }: { d: DatosDespliegues; l: L
   const ENT: Record<string, [string, string]> = { pruebas: ["sandbox", "sandbox"], ensayo: ["ensayo", "rehearsal"], produccion: ["producción", "production"] };
   const seg = (a: string | null, b: string | null) => (a && b ? Math.max(0, Math.round((new Date(b).getTime() - new Date(a).getTime()) / 1000)) : null);
   const dur = (s: number | null) => (s == null ? "—" : s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`);
-  const hecho = (m: string) => { setToast(m); setConf(null); router.refresh(); };
+  const hecho = (m: string) => { setToast(m); setConf(null); refrescar(router); };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
       <PanelBloques bloques={[{ type: "head", eye: E2("SISTEMA · DESPLIEGUES", "SYSTEM · DEPLOYS"), t: E2("Despliegues", "Deploys"), onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />

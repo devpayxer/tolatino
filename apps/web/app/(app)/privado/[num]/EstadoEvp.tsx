@@ -4,6 +4,7 @@
    dinero, las acciones, LO QUE PEDISTE y, si no pudieron, OTROS QUE HACEN EVENTOS PRIVADOS. Escritorio: la columna con el restaurante y TU EVENTO.
    Los montos vienen del servidor (la propuesta guardada); aquí solo se muestran. Hueco compuesto: «Pedir un cambio» y el cambio de un evento
    confirmado (hoja con los campos del formulario y la misma tarjeta de la propuesta). */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
@@ -34,7 +35,7 @@ export function EstadoEvp({ x, es, pago }: { x: EvpVista; es: boolean; pago: { m
   const [cNota, setCNota] = useState(""), [cP, setCP] = useState<number | null>(null), [cFecha, setCFecha] = useState(""), [cH, setCH] = useState<number | null>(null);
   const clave = useRef(uuid());
   const V = useVerificacion(es, pago?.modo, pago?.pk);
-  const listo = (t: string) => { setFlash(t); setTimeout(() => setFlash(null), 3200); router.refresh(); };
+  const listo = (t: string) => { setFlash(t); setTimeout(() => setFlash(null), 3200); refrescar(router); };
   const fallo = (r: { msg: { es: string; en: string } }) => setError(es ? r.msg.es : r.msg.en);
   const correr = async <T extends { ok: boolean }>(f: () => Promise<T>, ok: string, after?: () => void) => {
     if (ocupado) return; setOcupado(true); setError(null);

@@ -3,6 +3,7 @@
    fotos, encuesta con sus votos, el negocio recomendado, votos) y sus comentarios (CommentCard), las raíces por votos y cada respuesta
    debajo; el comentario de origen va marcado y con scroll (data-adm-focus). Lo oculto sale marcado con su motivo. Ocultar o restaurar
    con motivo (avisa al autor y abre apelación), y el enlace a sus reportes en Colas. El Super Admin ve siempre el original. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -32,7 +33,7 @@ export function HiloAdmin({ h, marcado, puede }: { h: H; marcado: string | null;
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
   useEffect(() => { if (marcado) document.querySelector("[data-adm-focus]")?.scrollIntoView({ block: "center" }); }, [marcado]);
   const p = h.p, oculta = p.status === "hidden";
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const ocultar = (que: "pub" | "cm", id: string, quien: string, ya: boolean) => setConf({
     titulo: ya ? E2("¿Por qué vuelve a verse?", "Why is it visible again?") : que === "pub" ? E2(`Ocultar la publicación de ${quien}`, `Hide ${quien}’s post`) : E2(`Ocultar el comentario de ${quien}`, `Hide ${quien}’s comment`),
     sub: ya ? E2("Vuelve para todos y el autor recibe el aviso.", "It comes back for everyone and the author is notified.") : E2("Sale para todos. El autor recibe el motivo y puede apelar; queda en la auditoría.", "It’s removed for everyone. The author gets the reason and can appeal; it’s in the audit log."), peligro: !ya, plantillas: ya ? P.keep : P.hide,

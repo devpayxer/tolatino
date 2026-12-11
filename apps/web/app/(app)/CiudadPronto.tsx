@@ -2,6 +2,7 @@
 /* APP-CIUDAD-PRONTO (diseño «To'Latino Ciudad», modo pronto): la ciudad que estás viendo todavía no abre. Qué tan lista
    está (negocios listos de la meta), cuántos vecinos esperan, «Avísame cuando llegue», Publica tu negocio, Recomienda un
    negocio y, mientras, la ciudad abierta más cercana. Cifras reales del servidor. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -39,7 +40,7 @@ export function CiudadPronto({ p, lang, miCiudad }: { p: Pronto; lang: "es" | "e
     setOn(r.on); setEspera(r.n);
     avisar(r.on ? E2(`Listo. Te escribimos solo cuando ${nm} abra.`, `Done. We will only text you when ${nm} opens.`) : E2("Te quitamos de la lista.", "Removed from the list."));
   };
-  const verAbierta = async () => { if (!p.abierta) return; const r = await elegirUbicacion({ c: p.abierta.id, z: "centro", r: p.abierta.radio }); if (r.ok) router.refresh(); };
+  const verAbierta = async () => { if (!p.abierta) return; const r = await elegirUbicacion({ c: p.abierta.id, z: "centro", r: p.abierta.radio }); if (r.ok) refrescar(router); };
 
   const soon = {
     maxWidth: desk ? "1180px" : "none", padding: desk ? "36px 32px 56px" : "20px 20px 40px", columns: two ? "minmax(0,1fr) minmax(0,1fr)" : "minmax(0,1fr)", gap: two ? "36px" : "20px", mapHeight: mh,

@@ -3,6 +3,7 @@
    orden (categorías, Hoy en el barrio, Abierto ahora, Esta semana, Comunidad, Publica tu negocio) y los Anuncios (el banner con fechas; no se edita: se retira
    y se crea otro; nada se borra). Todo con motivo (ConfirmarMotivo, patrón 2ao). Sin cambios, el Inicio sale como siempre. Compuesto con piezas
    existentes (REVISION 9f). */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -24,7 +25,7 @@ export function TextosHome({ d, ciudad, l, editar }: { d: DatosHome; ciudad: Ciu
   const [bl, setBl] = useState(ciudad.bloques), [avEs, setAvEs] = useState(ciudad.aviso?.es ?? ""), [avEn, setAvEn] = useState(ciudad.aviso?.en ?? "");
   const [anEs, setAnEs] = useState(""), [anEn, setAnEn] = useState(""), [aud, setAud] = useState("todos"), [desde, setDesde] = useState(""), [hasta, setHasta] = useState("");
   const est = useRef({ bl, avEs, avEn, anEs, anEn, aud, desde, hasta }); est.current = { bl, avEs, avEn, anEs, anEn, aud, desde, hasta };
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); refrescar(router); };
   const cambios = JSON.stringify(bl) !== JSON.stringify(ciudad.bloques) || avEs !== (ciudad.aviso?.es ?? "") || avEn !== (ciudad.aviso?.en ?? "");
 
   const mover = (k: string, dir: -1 | 1) => setBl((b) => { const i = b.findIndex((x) => x.key === k), j = i + dir; if (i < 0 || j < 0 || j >= b.length) return b; const c = [...b]; [c[i], c[j]] = [c[j]!, c[i]!]; return c; });

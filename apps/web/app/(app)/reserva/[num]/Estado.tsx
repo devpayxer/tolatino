@@ -4,6 +4,7 @@
    lo que conviene recordar, Calendario · Compartir · Cómo llegar · Llamar, cambiar la solicitud y cancelar.
    9t · «No pudo» y «sin respuesta» (prototipo rvs.lost): horas con mesa ese día, «Otros restaurantes con mesa» (rvs.others) y «Avísame si se
    libera a esa hora» (rvs.wAsk / rvs.wOn); cuando se libera, «Se liberó una mesa» (rvs.hasOffer) con «Tomar la mesa» o «No, gracias». */
+import { refrescar } from "@/lib/nativo/senal";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -42,7 +43,7 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
   const [ocupado, setOcupado] = useState(false);
   const vivo = r.st === "pend" || r.st === "alt" || r.st === "ok" || r.st === "in";
   useEffect(() => { window.scrollTo(0, 0); }, []);
-  useEffect(() => { if (!vivo) return; const t = setInterval(() => router.refresh(), 20000); return () => clearInterval(t); }, [vivo, router]);
+  useEffect(() => { if (!vivo) return; const t = setInterval(() => refrescar(router), 20000); return () => clearInterval(t); }, [vivo, router]);
 
   const n = r.negocio.nombre, T = hora(r.h), aT = aLas(r.h), holdM = r.h + r.hold;
   const P = (k: number) => `${k} ${k > 1 ? E2("personas", "guests") : E2("persona", "guest")}`;
@@ -82,7 +83,7 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
     setOcupado(false);
     if (!x.ok) { setError(es ? x.msg.es : x.msg.en); return; }
     setFlash(msg); setCx(false);
-    if (luego) luego(); else router.refresh();
+    if (luego) luego(); else refrescar(router);
   };
   // 9t · La lista de espera: anotarse, salir o soltar la mesa que se le guardó (el servidor decide si se puede).
   const enEspera = async (que: "anotar" | "soltar", id: string | undefined, msg: string) => {
@@ -91,7 +92,7 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
     const x = await esperaAccion(r.numero, que, id).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
     if (!x.ok) { setError(es ? x.msg.es : x.msg.en); return; }
-    setFlash(msg); router.refresh();
+    setFlash(msg); refrescar(router);
   };
   const ics = () => {
     const ymd = r.ymd.replaceAll("-", ""), hm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}${String(m % 60).padStart(2, "0")}00`;

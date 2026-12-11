@@ -23,7 +23,7 @@ import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repCo
 import { bloquesAlta, bloquesAntecedentes, bloquesAutorizo, bloquesAviso, bloquesBancoAlta, bloquesDocDetalle, bloquesDocsLista, bloquesImpuestos, bloquesSubir, bloquesUnirme, bloquesVehiculo, type SubirForm, type TipoDocA, type VehiculoForm } from "./alta-bloques";
 import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
 import { guardarTurno, leerCola, guardarCola, type Cola } from "./sin-conexion/local";
-import { alCambiarRed, sinRed } from "@/lib/nativo/senal";
+import { alCambiarRed, sinRed, refrescar } from "@/lib/nativo/senal";
 import { useAvisos, usePermiso } from "@/app/_cascara/HojaPermiso";
 import { compartirRuta, dejarDeCompartir, estadoRuta, type EstadoRuta, type TokenRuta } from "@/lib/nativo/ruta";
 import { mantenerEncendida } from "@/lib/nativo/pantalla";
@@ -80,7 +80,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   }, [hayOfertas]);
   const quedan = (o: { seg: number }) => Math.max(0, o.seg - (t0 ? Math.floor((tick - t0) / 1000) : 0));
   const vencida = [...ofertas, ...ofertasViaje].some((o) => quedan(o) === 0);
-  useEffect(() => { if (vencida) router.refresh(); }, [vencida]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (vencida) refrescar(router); }, [vencida]); // eslint-disable-line react-hooks/exhaustive-deps
   const ir = (q: string) => router.push("/repartidor" + q);
   // 9w-7 · El turno y el viaje: lo que la persona escribe o marca (el servidor decide todo lo demás).
   // 9w-8 · «Cobrar ahora»: la llave del intento (dos toques con la misma son el MISMO pago; se renueva al abrir la pantalla y al terminar) y los movimientos de más páginas.
@@ -175,7 +175,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       } catch { resto.push(x); }
     }
     await guardarCola(resto); setCola(resto);
-    if (resto.length < c.length) router.refresh();
+    if (resto.length < c.length) refrescar(router);
   }, [router, iniciar, es]);
   // 8a · En la app: lo pendiente y las entregas del turno quedan en el teléfono para abrir sin señal (/repartidor/sin-conexion).
   useEffect(() => { void guardarTurno(entregas, es); }, [entregas, es]);
@@ -193,7 +193,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     const i = setInterval(mandar, 30000);
     // 9w-12b · El latido (aunque no haya permiso de ubicación): si la app se cierra sin decirlo, el barrido la desconecta pasado el plazo. Si ya la
     // desconectó, la pantalla se vuelve a pintar («Conectarme»).
-    const latir = () => { if (!sinRed()) void repLatido().then((r) => { if (vivo && r.ok && r.enLinea === false) router.refresh(); }).catch(() => undefined); };
+    const latir = () => { if (!sinRed()) void repLatido().then((r) => { if (vivo && r.ok && r.enLinea === false) refrescar(router); }).catch(() => undefined); };
     latir();
     const j = setInterval(latir, 60000);
     return () => { vivo = false; clearInterval(i); clearInterval(j); };
@@ -201,7 +201,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   const buscando = turno.enLinea && !viaje && !p && t === "inicio";
   useEffect(() => {
     if (!buscando) return;
-    const i = setInterval(() => { if (document.visibilityState === "visible" && !sinRed()) router.refresh(); }, 8000);
+    const i = setInterval(() => { if (document.visibilityState === "visible" && !sinRed()) refrescar(router); }, 8000);
     return () => clearInterval(i);
   }, [buscando]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -210,7 +210,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     const r = await f().catch(() => null);
     if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
     if (!r.ok) { setErr(r.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo.", "Could not.")); return; }
-    if (ok) setToast(ok); luego?.(); router.refresh();
+    if (ok) setToast(ok); luego?.(); refrescar(router);
   });
   const paso = (numero: string, ps: PasoRep, ok: string, efectivo?: number, prueba?: { codigo?: string; foto?: string }) => {
     const guardar = async () => { const c = [...(await leerCola()), { numero, paso: ps, efectivo, at: Date.now() }]; await guardarCola(c); setCola(c); setToast(E2("Sin señal: se guardó y se envía solo.", "No signal: saved, it sends on its own.")); };
@@ -224,7 +224,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
         if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); return; }
         if (r.ruta) iniciar(r.ruta); // el paso que inicia la entrega: el teléfono empieza a compartir
         if (ps === "entregado") { vibrar("hecho"); if (rutas.length <= 1) void dejarDeCompartir(); }
-        setToast(ok); setCobro(false); router.refresh();
+        setToast(ok); setCobro(false); refrescar(router);
       } catch {
         await guardar();
       }
@@ -264,11 +264,11 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       const piezas = [v.que];
       const r = await repTramoPaso(v.id, a, { bolsa: a === "picked_up" ? { revisados: check ? piezas.length : 0, total: piezas.length } : null, hora: cola ? hora : null }).catch(() => null);
       if (!r) { if (cola) await guardar(); else setErr(sinSenalMsg); return; }
-      if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); router.refresh(); return; }
+      if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); refrescar(router); return; }
       if (a === "delivered" || a === "returned") { vibrar("hecho"); router.push(`/repartidor?v=${v.id}`); }
       setToast(a === "at_pickup" ? E2("Avisamos que llegaste.", "We told them you arrived.") : a === "picked_up" ? E2("Recogido. Ahora, a entregar.", "Picked up. Now, deliver it.") : a === "at_dropoff" ? E2("Avisamos que llegaste.", "We told them you arrived.")
         : a === "returning" ? E2("Avisamos que nadie recibió. Llévalo de vuelta.", "We told them no one was there. Take it back.") : a === "returned" ? E2("Devuelto. Gracias.", "Returned. Thanks.") : E2("Entregado. Gracias.", "Delivered. Thanks."));
-      router.refresh();
+      refrescar(router);
     });
   };
   // 9w-12j4 · Un «Llegué» que se envió ya lejos del lugar se quedó en la cola con lo que dijo la base (x.no): «Reintentar» lo saca de la cola y lo toca otra vez desde donde
@@ -293,7 +293,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
         const r = await repTramoPaso(numero, x.a as "at_pickup" | "at_dropoff", { hora: new Date().toISOString() }).catch(() => null);
         if (!r) { await volver(x); setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
         if (!r.ok) { if (r.sinSesion) await volver(x); else if (r.reintentar) await volver({ ...x, no: r.msg }); setErr(es ? r.msg.es : r.msg.en); return; }
-        setToast(E2("Avisamos que llegaste.", "We told them you arrived.")); router.push(`/repartidor?v=${numero}`); router.refresh();
+        setToast(E2("Avisamos que llegaste.", "We told them you arrived.")); router.push(`/repartidor?v=${numero}`); refrescar(router);
       });
     })();
   };
@@ -313,13 +313,13 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   };
   // 9w-12i1 · Escribir (frase fija) y «Llamar» desde el viaje: cada uno queda como intento de contacto (la base lo exige para «Nadie recibe»).
   const escribirViaje = () => viaje && fraseV && run(() => repTramoEscribir(viaje.id, fraseV), E2("Le llegó en la app.", "They got it in the app."), () => setFraseV(null));
-  // 7 dic · Primero el marcador y la recarga DESPUÉS (al volver a la app, o a los 2 s): en Safari (iPhone, iPad) `router.refresh()` justo antes de
+  // 7 dic · Primero el marcador y la recarga DESPUÉS (al volver a la app, o a los 2 s): en Safari (iPhone, iPad) `refrescar(router)` justo antes de
   // `tel:` cortaba la recarga y la página entera se volvía a cargar, y el PIN de la llamada desaparecía (rojo de la programada de anchos,
   // corrida 47733040182). Guardián telSinRecargaAntes.
   const marcar = (numero: string) => {
     window.location.href = `tel:${numero}`;
     let hecho = false;
-    const al = () => { if (hecho || document.visibilityState !== "visible") return; hecho = true; document.removeEventListener("visibilitychange", al); router.refresh(); };
+    const al = () => { if (hecho || document.visibilityState !== "visible") return; hecho = true; document.removeEventListener("visibilitychange", al); refrescar(router); };
     document.addEventListener("visibilitychange", al);
     setTimeout(al, 2000);
   };
@@ -346,8 +346,8 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     await puntoAhora();
     const r = await repTramoPaso(v.id, "returned", { nadieOrigen: true }).catch(() => null);
     if (!r) { setErr(sinSenalMsg); return; }
-    if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); router.refresh(); return; }
-    vibrar("hecho"); setToast(E2("Lo dejaste en la puerta. Nuestro equipo lo revisa.", "You left it at the door. Our team reviews it.")); router.push(`/repartidor?v=${v.id}`); router.refresh();
+    if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); refrescar(router); return; }
+    vibrar("hecho"); setToast(E2("Lo dejaste en la puerta. Nuestro equipo lo revisa.", "You left it at the door. Our team reviews it.")); router.push(`/repartidor?v=${v.id}`); refrescar(router);
   });
   const soltarViaje = () => viaje && run(() => repTramoSoltar(viaje.id, motivoS, new Date().toISOString()), E2("Lo soltaste. Se lo ofrecemos a otra persona.", "You released it. We offer it to someone else."), () => { setSoltando(false); router.push("/repartidor"); });
   // 9w-12k3 (B-2) · «No puedo recogerlo»: en vivo (no se encola: cancela el envío y lo ve soporte); a la lista de viajes al terminar.
@@ -359,17 +359,17 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     if (sinRed()) { setErr(E2("Para aceptar un pedido necesitas conexión.", "You need a connection to accept an order.")); return; }
     const r = await (o.clase === "viaje" ? repTramoAceptar(o.id) : repOfertaAceptar(o.id)).catch(() => null);
     if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
-    if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); router.refresh(); return; }
+    if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); refrescar(router); return; }
     if (o.clase === "pedido") { if (r.ruta) iniciar(r.ruta); setToast(E2("Es tuyo. El negocio ya sabe que vas por él.", "It is yours. The business knows you are on the way.")); router.push(`/repartidor?p=${ofertas.find((x) => x.id === o.id)?.numero ?? ""}`); }
     else { setToast(E2("Es tuyo. Ve a recogerlo.", "It is yours. Go pick it up.")); router.push("/repartidor"); }
-    router.refresh();
+    refrescar(router);
   });
   const rechazarOferta = (o: OfertaVista) => start(async () => {
     setErr("");
     const r = await (o.clase === "viaje" ? repTramoRechazar(o.id, motivoR) : repOfertaRechazar(o.id, motivoR)).catch(() => null);
     if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
-    if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); router.refresh(); return; }
-    setToast(E2("Rechazada.", "Declined.")); setRechazando(null); setMotivoR(""); router.refresh();
+    if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); refrescar(router); return; }
+    setToast(E2("Rechazada.", "Declined.")); setRechazando(null); setMotivoR(""); refrescar(router);
   });
   // 9n · La foto de la entrega: se toma con la cámara del teléfono, se sube privada y queda lista para «Entregado».
   const tomarFoto = (numero: string, f: File | null | undefined) => {
@@ -411,14 +411,14 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
     if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); return; }
     // El simulador del sandbox (sin proveedor real) no tiene página: la dirección es de nuestra API y la pantalla ofrece sus botones (simularAntecedentes).
-    if (r.enlace.startsWith("/api/repartidor/antecedentes/simulador")) { setPa("antecedentes"); router.refresh(); return; }
+    if (r.enlace.startsWith("/api/repartidor/antecedentes/simulador")) { setPa("antecedentes"); refrescar(router); return; }
     window.location.assign(r.enlace);
   });
   const simularAntecedentes = (res: "clear" | "consider") => start(async () => {
     setErr(""); if (!simInv) return;
     const r = await fetch(`/api/repartidor/antecedentes/simulador?inv=${encodeURIComponent(simInv)}&resultado=${res}`, { method: "POST", credentials: "same-origin" }).catch(() => null);
     if (!r?.ok) { setErr(E2("No se pudo simular. Intenta otra vez.", "Could not simulate. Try again.")); return; }
-    router.refresh();
+    refrescar(router);
   });
   const subirDoc = async (tipo: TipoDocA) => {
     if (!sf.archivo) return;
@@ -427,7 +427,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       const fd = new FormData(); fd.append("tipo", tipo); fd.append("vence", sf.vence); fd.append("documento", sf.archivo);
       const r = await fetch("/api/repartidor/documento", { method: "POST", body: fd, credentials: "same-origin" });
       const j = (await r.json().catch(() => null)) as { ok?: boolean; mensaje?: { es: string; en: string } } | null;
-      if (r.ok && j?.ok) { setSf((x) => ({ ...x, subiendo: false, hecho: true })); router.refresh(); return; }
+      if (r.ok && j?.ok) { setSf((x) => ({ ...x, subiendo: false, hecho: true })); refrescar(router); return; }
       setSf((x) => ({ ...x, subiendo: false, error: j?.mensaje ?? { es: "No se pudo subir. Revisa tu señal y prueba otra vez.", en: "Could not upload. Check your signal and try again." } }));
     } catch { setSf((x) => ({ ...x, subiendo: false, error: { es: "No se pudo subir. Revisa tu señal y prueba otra vez.", en: "Could not upload. Check your signal and try again." } })); }
   };
@@ -598,7 +598,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
         const r = await repFuente(id, on).catch(() => null);
         fuenteEnCurso.current.delete(id); setFuentePend((o) => { const n = { ...o }; delete n[id]; return n; });
         if (!r || !r.ok) { setFuenteOpt((o) => { const n = { ...o }; delete n[id]; return n; }); setErr(!r ? E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.") : es ? r.msg.es : r.msg.en); return; }
-        setToast(on ? E2("Listo: recibirás pedidos de ahí.", "Done: you will receive orders from there.") : E2("Listo: ya no recibirás pedidos de ahí.", "Done: you will no longer receive orders from there.")); router.refresh();
+        setToast(on ? E2("Listo: recibirás pedidos de ahí.", "Done: you will receive orders from there.") : E2("Listo: ya no recibirás pedidos de ahí.", "Done: you will no longer receive orders from there.")); refrescar(router);
       } }));
     if (terminos.some((x) => x.estado === "propuesta")) B.push({ type: "note", tone: "info", icon: "sign", t: E2("Tu negocio te propuso lo acordado para repartir. Revísalo y acepta o rechaza.", "Your business sent you what is agreed for delivering. Review it and accept or decline."), cta: E2("Revisar", "Review"), onCta: () => ir("?t=perfil&c=trabajo") });
     if (sancion && !turno.suspendido) B.push({ type: "note", tone: "danger", icon: "lock", t: sancion === "baneo" ? E2("Tu cuenta ya no puede repartir en To’Latino.", "Your account can no longer deliver on To’Latino.") : E2("Tu cuenta de repartidor está suspendida.", "Your driver account is suspended.") });
@@ -625,9 +625,9 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
         setErr("");
         const r = await repCobrarAhora(cobroAhora.monto, llaveCobro.current, cobroAhora.cargo).catch(() => null);
         if (!r) { setErr(E2("No se pudo. Revisa tu señal y toca otra vez: no se cobra dos veces.", "Could not. Check your signal and tap again: it is not charged twice.")); return; }
-        if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); router.refresh(); return; }
-        if (r.estado === "failed" || r.estado === "reversed") { llaveCobro.current = nuevaLlave(); setErr(E2("No salió. Tu dinero sigue en tu saldo.", "It did not go out. Your money is still in your balance.")); router.refresh(); return; }
-        llaveCobro.current = nuevaLlave(); setToast(E2(`Listo: ${money(r.monto)} va en camino a tu cuenta.`, `Done: ${money(r.monto)} is on its way to your account.`)); irGan(); router.refresh();
+        if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); refrescar(router); return; }
+        if (r.estado === "failed" || r.estado === "reversed") { llaveCobro.current = nuevaLlave(); setErr(E2("No salió. Tu dinero sigue en tu saldo.", "It did not go out. Your money is still in your balance.")); refrescar(router); return; }
+        llaveCobro.current = nuevaLlave(); setToast(E2(`Listo: ${money(r.monto)} va en camino a tu cuenta.`, `Done: ${money(r.monto)} is on its way to your account.`)); irGan(); refrescar(router);
       });
     } }));
     else if (c === "movs" && movs) B.push(...bloquesMovimientos({ E2, es, filas: [...movs.filas, ...movMas], hayMas: movSig != null, pend, volver: irGan, verMas: () => {

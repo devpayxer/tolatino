@@ -4,6 +4,7 @@
    el cupo sale de las reservas reales) → 3 Revisa y envía (lo de la puerta, cómo se paga, tu depósito en cada caso, bueno saber, SMS).
    La lista es $0 y queda al instante; la mesa espera al local con el depósito retenido. La línea fija «El cover que ves es el que pagas en
    la puerta.» va en cada paso. Lo decide el servidor (reservarNoche); la pantalla solo muestra. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
@@ -63,7 +64,7 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
     if (V.pide(r, () => { void enviar(); })) { setOcupado(false); return; }
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
     if ("tarjeta" in r && r.tarjeta && tarjeta) { setDeclinada(tarjeta.pm); clave.current = uuid(); }
-    if ("hora" in r && r.hora) { setLlega(null); setPaso(1); router.refresh(); }
+    if ("hora" in r && r.hora) { setLlega(null); setPaso(1); refrescar(router); }
   };
   const sigue = () => { if (!okPaso) return; if (paso === 2) return void enviar(); setPaso(paso + 1); window.scrollTo({ top: 0 }); };
   const TT = [E2("Tu noche", "Your night"), E2("Noche y hora", "Night and time"), E2("Revisa y envía", "Review and send")];

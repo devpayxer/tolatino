@@ -1,6 +1,7 @@
 "use client";
 /* To'Latino Puerta · CHK-ONB (apps-delivery-checkin.md §2.2, sin «portero sin cuenta»: §6 #11) y aceptar la invitación (hueco #2, el patrón
    del Repartidor). Arriba oscuro (la app de la puerta); abajo la hoja con los bloques del sistema. */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -55,10 +56,10 @@ export function Inicio({ es, nombre, tel, puertas, abiertas, equipos, ventanaH }
     B.push({ type: "group", k: equipos.length ? E2("¿TE INVITÓ OTRO NEGOCIO?", "INVITED BY ANOTHER BUSINESS?") : E2("ENTRA CON EL CÓDIGO DEL NEGOCIO", "JOIN WITH THE BUSINESS CODE") });
     B.push({ type: "field", k: E2("CÓDIGO · 6 LETRAS Y NÚMEROS", "CODE · 6 LETTERS AND NUMBERS"), val: cod, onChange: (v: string) => setCod(v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)) });
     B.push({ type: "acts", items: [{ l: pend ? E2("Entrando…", "Joining…") : E2("Entrar al equipo de la puerta", "Join the door team"), v: "primary", icon: "check", off: pend || cod.length !== 6,
-      onClick: () => run(() => puertaAceptar(cod), (r) => { setCod(""); setToast(E2(`Listo: ya eres portero de ${String(r.negocio ?? "")}.`, `Done: you are door staff for ${String(r.negocio ?? "")}.`)); router.refresh(); void avisos.ofrecer(); }) }] });
+      onClick: () => run(() => puertaAceptar(cod), (r) => { setCod(""); setToast(E2(`Listo: ya eres portero de ${String(r.negocio ?? "")}.`, `Done: you are door staff for ${String(r.negocio ?? "")}.`)); refrescar(router); void avisos.ofrecer(); }) }] });
     B.push({ type: "note", tone: "ink", icon: "shield", t: E2(`Entraste con ${tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3")}. El código solo sirve con el teléfono que te invitó el negocio.`, `Signed in as ${tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3")}. The code only works with the phone the business invited.`) });
     if (equipos.length) B.push({ type: "rows", k: E2("TUS EQUIPOS DE PUERTA", "YOUR DOOR TEAMS"), items: equipos.map((e): Fila => ({ key: e.id, icon: "store", t: e.negocio, chev: false, compact: true,
-      acts: [{ l: E2("Salir", "Leave"), v: "secondary", onClick: () => { if (window.confirm(E2(`¿Salir de la puerta de ${e.negocio}?`, `Leave ${e.negocio}’s door team?`))) run(() => puertaSalirEquipo(e.id), () => router.refresh()); } }] })) });
+      acts: [{ l: E2("Salir", "Leave"), v: "secondary", onClick: () => { if (window.confirm(E2(`¿Salir de la puerta de ${e.negocio}?`, `Leave ${e.negocio}’s door team?`))) run(() => puertaSalirEquipo(e.id), () => refrescar(router)); } }] })) });
   }
   B.push({ type: "rows", k: E2("AYUDA", "HELP"), items: [{ key: "ayuda", icon: "help", t: E2("Cómo funciona la puerta", "How the door works"), s: E2("Escanear, sin señal y qué hacer en cada caso.", "Scanning, offline and what to do in each case."), chev: true, onClick: () => router.push("/ayuda?t=puerta") },
     // 8f · Reportar un problema de la app (lo ve el equipo de To'Latino).

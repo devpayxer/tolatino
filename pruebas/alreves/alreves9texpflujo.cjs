@@ -60,7 +60,7 @@ const casos = [
   // La pantalla vuelve al base64 → Blob.
   [G, UI, '    if (r.enlace) bajarPorPost(', '    void new Blob([]);\n    if (r.enlace) bajarPorPost('],
   // 28 nov · bajarSinCarrera. Usuarios 360° vuelve a refrescar a la vez que baja (el defecto de CI 45933165937).
-  [GB, UI, '    if (r.enlace) bajarPorPost(`/api/admin/usuarios/archivo/${encodeURIComponent(r.enlace)}`, () => router.refresh());\n    else router.refresh();', '    if (r.enlace) bajarPorPost(`/api/admin/usuarios/archivo/${encodeURIComponent(r.enlace)}`);\n    router.refresh();'],
+  [GB, UI, '    if (r.enlace) bajarPorPost(`/api/admin/usuarios/archivo/${encodeURIComponent(r.enlace)}`, () => refrescar(router));\n    else refrescar(router);', '    if (r.enlace) bajarPorPost(`/api/admin/usuarios/archivo/${encodeURIComponent(r.enlace)}`);\n    refrescar(router);'],
   // … o baja desde la acción, antes de que hecho refresque.
   [GB, UI, 'hacer: (m) => exportarDatos(u.id, m) })', 'hacer: async (m) => { const r = await exportarDatos(u.id, m); if (r.ok && r.enlace) bajarPorPost(`/api/admin/usuarios/archivo/${r.enlace}`); return r; } })'],
   // La acción vuelve a revalidar (su respuesta trae la pantalla nueva, que la descarga corta a medias).
@@ -72,9 +72,9 @@ const casos = [
   [GB, HB, 'if (ok && (fallo || t >= ARRANQUE_MS)) { fn(); return; }', 'if (ok) { fn(); return; }'],
   [GB, HB, 'const ARRANQUE_MS = 1000;', 'const ARRANQUE_MS = 0;'],
   // Mi cuenta y el panel: el refresco «a los 2,5 s» de antes, o en el mismo paso.
-  [GB, DA, '() => bajarArchivo(f.id, () => router.refresh())', '() => { bajarArchivo(f.id); window.setTimeout(() => router.refresh(), 2500); }'],
-  [GB, EXN, '() => bajarArchivo(f.id, () => router.refresh())', '() => { bajarArchivo(f.id); router.refresh(); }'],
-  [GB, DA, '() => bajarArchivo(f.id, () => router.refresh())', '() => bajarArchivo(f.id, router.refresh())'],
+  [GB, DA, '() => bajarArchivo(f.id, () => refrescar(router))', '() => { bajarArchivo(f.id); window.setTimeout(() => refrescar(router), 2500); }'],
+  [GB, EXN, '() => bajarArchivo(f.id, () => refrescar(router))', '() => { bajarArchivo(f.id); refrescar(router); }'],
+  [GB, DA, '() => bajarArchivo(f.id, () => refrescar(router))', '() => bajarArchivo(f.id, refrescar(router))'],
   // Un formulario a mano, fuera del ayudante.
   [GB, CO, '  bajarPorPost(`/api/datos/archivo/${encodeURIComponent(id)}`, despues);', '  const f = document.createElement("form"); f.method = "post"; f.action = `/api/datos/archivo/${id}`; document.body.appendChild(f); f.submit(); void despues;'],
   [GB, APK, 'const bajar = () => bajarPorPost(`/beta/apk/${ficha}/bajar`);', 'const bajar = () => { const f = document.createElement("form"); f.method = "post"; f.action = `/beta/apk/${ficha}/bajar`; document.body.appendChild(f); f.submit(); };'],

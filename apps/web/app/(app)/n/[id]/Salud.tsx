@@ -3,6 +3,7 @@
    según TU seguro, notas (911, idioma, según ingresos, cómo funciona), «Tu seguro» (lista EN TU CUENTA / SOLO ESTA VISITA y
    formulario), la hoja del servicio (precio con o sin seguro, IMPORTANTE, ¿Con quién?) y la columna / barra. Compuesto con el
    sistema de diseño (Button, Chip, Icon). El servidor decide: la compatibilidad se vuelve a calcular al pedir la cita. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ComponentType, type MouseEvent } from "react";
@@ -213,10 +214,10 @@ export function SaSeguro({ v }: { v: Sa }) {
     start(async () => {
       const r = await seguroGuardar({ kind: f.kind, plan: f.plan || null, num: f.num || null, para: f.para }).catch(() => null);
       if (!r || !r.ok) { setErr(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo guardar.", "Could not save.")); return; }
-      await seguroUsar(r.id).catch(() => null); v.elegir(r.id); cerrar(); v.router.refresh();
+      await seguroUsar(r.id).catch(() => null); v.elegir(r.id); cerrar(); refrescar(v.router);
     });
   };
-  const usar = (x: Seg) => { v.elegir(x.id); if (x.cuenta) start(async () => { await seguroUsar(x.id).catch(() => null); v.router.refresh(); }); };
+  const usar = (x: Seg) => { v.elegir(x.id); if (x.cuenta) start(async () => { await seguroUsar(x.id).catch(() => null); refrescar(v.router); }); };
   const lista = modo === "list" && v.segs.length > 0;
   const para = (p: string) => { const x = PARA.find((z) => z[0] === p); return x ? (es ? x[1] : x[2]) : ""; };
   return (

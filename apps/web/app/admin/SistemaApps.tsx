@@ -2,6 +2,7 @@
 /* 8a · Super Admin › Sistema › Apps (hueco #7: tabs + kpis + rows del sistema; cambiar con ConfirmarMotivo, patrón 2ao). Por app: ids de tienda,
    entrada, la pausa (interruptor app.cascara.{app}) y, por plataforma, el build mínimo («Actualiza la app») y el de aviso (aviso suave).
    Abajo, las sesiones activas por app, plataforma y versión (vistas en 30 días; las de 7 aparte). Sin personas. */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -20,7 +21,7 @@ export function SistemaApps({ apps, sesiones, web, admin }: { apps: FilaApp[]; s
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), cuando = cuandoL(E2("", "x") === "x");
   const nom = (a: FilaApp) => E2(a.nombre.es, a.nombre.en);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Guardado.", "Saved.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Guardado.", "Saved.")); setConf(null); refrescar(router); };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
       <PanelBloques bloques={[{ type: "head", eye: E2("SISTEMA · APPS", "SYSTEM · APPS"), t: "Apps", onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />

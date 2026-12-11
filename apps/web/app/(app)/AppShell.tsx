@@ -1,5 +1,6 @@
 "use client";
 /* Marco de la app del vecino: SiteHeader (patrón 2e) + BottomNav (móvil). Desktop = header con tabs, sin barra inferior. */
+import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -60,7 +61,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
   const aplicada = (abierta: boolean) => {
     setSel(null);
     if (!abierta && !CON_CIUDAD.test(ruta)) router.push("/");
-    else router.refresh();
+    else refrescar(router);
   };
   const activo = ruta === "/" ? "home" : ruta.startsWith("/negocios") || ruta.startsWith("/c/") || ruta.startsWith("/n/") ? "neg" : ruta.startsWith("/comunidad") ? "com" : ruta.startsWith("/eventos") ? "evt" : "";
   // Buscar en el teléfono es pantalla completa: sin encabezado ni barra inferior (prototipo showMHeader / showNav).
@@ -101,7 +102,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
             setDrop(r ? { left: Math.max(16, Math.min(r.left, window.innerWidth - 780 - 16)), top: Math.max(8, r.top + r.height / 2 - 27), width: Math.max(r.width, 780) } : null);
           }}
           onCity={abrir}
-          onLang={() => pasar(async () => { await cambiarIdioma(lang === "es" ? "en" : "es"); router.refresh(); })}
+          onLang={() => pasar(async () => { await cambiarIdioma(lang === "es" ? "en" : "es"); refrescar(router); })}
           onLogin={() => router.push("/entrar")}
           onAvatar={() => router.push("/cuenta")}
           unread={!!yo?.avisos && ruta !== "/avisos"}

@@ -61,7 +61,7 @@ const casos = [
   // … el estimado no mira la verificación
   ['tresDSecureEnTodos', ES, '    if (!r.ok && V.pide(r, () => { void correr(f, ok); })) return;\n', ''],
   // … «Volver a Pro» vuelve a cobrar al confirmar la hoja
-  ['tresDSecureEnTodos', PN, 'V.pide(r, () => { router.refresh(); })', 'V.pide(r, () => { void planSeguir(d.id, t.pm, ciclo); })'],
+  ['tresDSecureEnTodos', PN, 'V.pide(r, () => { refrescar(router); })', 'V.pide(r, () => { void planSeguir(d.id, t.pm, ciclo); })'],
   // … en sesión manda además el aviso con el enlace
   ['tresDSecureEnTodos', SU, 'if (!enSesion && pide) await', 'if (pide) await'],
   // … la verificación de «Volver a Pro» desde Free no deja Pro activo (el banco cobra y el plan sigue en Free)
@@ -373,7 +373,7 @@ const casos = [
   // … la renta no abre la hoja con «un día más» (vuelve a mostrar «prueba con otra tarjeta»)
   ['tresDSecureEnTodos', UI9q, 'const pide = !x.ok && que === "dia" && V.pide(x, () => { setFlash(', 'const pide = false && V.pide(x, () => { setFlash('],
   // … o, al confirmar, vuelve a pedir «un día más» (con otra clave sería otro día cobrado)
-  ['tresDSecureEnTodos', UI9q, 'setTimeout(() => setFlash(null), 3200); router.refresh(); });\n    if (que === "dia" && !red)', 'void hacer("dia", ok); });\n    if (que === "dia" && !red)'],
+  ['tresDSecureEnTodos', UI9q, 'setTimeout(() => setFlash(null), 3200); refrescar(router); });\n    if (que === "dia" && !red)', 'void hacer("dia", ok); });\n    if (que === "dia" && !red)'],
   // … o «Confirmar con mi banco» de «un día más» pide otro día en vez de abrir la hoja de ESA verificación
   ['tresDSecureEnTodos', UI9q, '(r.st === "out" && r.banco?.que === "dia") || ', ''],
   // … Super Admin › Transacciones no muestra la verificación del plan del Hogar

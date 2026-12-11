@@ -5,6 +5,7 @@
    La pantalla NO calcula dinero: el simulador manda lo que se edita a tarifaSimular, que llama a cotizacion_calcular (la cuenta de la base con la que
    cotiza de verdad cotizar_tramo; guardián simuladorEsLaCotizacion). Los pasos solo mueven un valor dentro de los límites que el servidor vuelve a exigir.
    Compuesta con PanelBloques, ConfirmarMotivo y las piezas QtyStepper y Tag del sistema (packages/ui); lo que falta del diseño va a LAUNCH → 9w-10. */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -147,7 +148,7 @@ export function Tarifas({ ciudades, vista, limites, paga }: { ciudades: CiudadTa
   const interruptor = (sw: string) => setR((r) => (r ? ({ ...r, [sw]: !(r as unknown as Record<string, boolean>)[sw] } as ValoresTarifa) : r));
 
   // ── Guardar, anular y mal tiempo: siempre con motivo ──
-  const hecho = (m: string) => { setToast(m); setConf(null); setRevisar(false); setPagaSel(null); router.refresh(); };
+  const hecho = (m: string) => { setToast(m); setConf(null); setRevisar(false); setPagaSel(null); refrescar(router); };
   const aviso = vista.programada ? E2(`Tus cambios empiezan el ${vista.programada.cuando}, cuando entra la tarifa que ya está programada.`, `Your changes start on ${vista.programada.cuando}, when the already scheduled rate takes effect.`)
     : E2("Se aplica a los pedidos nuevos desde ahora. Los que ya van en camino se pagan como se ofrecieron.", "It applies to new orders from now on. Orders already on their way are paid as they were offered.");
   const guardar = (): Confirmar => ({ titulo: E2(`Guardar la tarifa de ${vista.ciudad.nombre}`, `Save ${vista.ciudad.nombre}'s rate`), cta: E2("Guardar", "Save"), sub: aviso,

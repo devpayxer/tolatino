@@ -4,6 +4,7 @@
    publicó y por qué, si pide aceptar otra vez y cuántas aceptaciones tiene (solo cifras, nunca personas); las diferencias entre dos versiones por
    renglón; y las acciones con motivo (ConfirmarMotivo, patrón 2ao): Marcar revisada (despacho y fecha), Publicar (Términos y Privacidad: ¿pide
    aceptar otra vez?) y Retirar. En producción solo se publica lo revisado (aquí y en la base). Compuesto con piezas existentes (REVISION 9e). */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -31,7 +32,7 @@ export function TextosPaginas({ d, adm, pie, k, j, det, dif, editar, aprobar }: 
   const [conf, setConf] = useState<(Confirmar & { revisar?: string }) | null>(null), [toast, setToast] = useToast();
   const [despacho, setDespacho] = useState(""), [fecha, setFecha] = useState(hoy());
   const rev = useRef({ despacho: "", fecha: "" }); rev.current = { despacho, fecha };
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); refrescar(router); };
   const ir = (q: Record<string, string | null>) => { const x = new URLSearchParams(); for (const [a, b] of Object.entries(q)) if (b) x.set(a, b); router.push(x.size ? `/admin/textos/paginas?${x}` : "/admin/textos/paginas", { scroll: false }); };
   const tabs: Bloque = pestanas(adm, "paginas", router);
 

@@ -3,6 +3,7 @@
    sistema (Icon, Button, Chip, Tag, OrderTracker). La pantalla NUNCA calcula el precio ni el total: enseña la cotización que dice el servidor
    (guardián mandaoPrecioDelServidor); El Compa solo prellena el asistente (guardián compaSoloPrellena): quien paga es la persona, en el último paso.
    Una pieza del tablero sin equivalente en el sistema (el mapa dibujado del seguimiento, el chat con el repartidor) no se inventa: queda en LAUNCH. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition, type ComponentType, type CSSProperties, type ReactNode } from "react";
@@ -91,7 +92,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   const toast = (t: string) => { setAviso(t); window.setTimeout(() => setAviso(""), 3200); };
   const al = useCallback((a: Partial<W>) => setW((x) => (x ? { ...x, ...a } : x)), []);
   // Calificar (seguimiento): aquí y no en la vista, para que el aviso que devuelve calificarMandao (la propina no se cobró) sobreviva al toast y al
-  // router.refresh(); se limpia al cambiar de Mandao.
+  // refrescar(router); se limpia al cambiar de Mandao.
   const [est, setEst] = useState(0), [prop, setProp] = useState(0), [conf, setConf] = useState(false), [avisoProp, setAvisoProp] = useState<string | null>(null);
   // 9w-12o1 (B8) · El PIN del último «Llamar» (lo da el servidor): junto al botón, por si To'Latino lo pide al marcar.
   const [pinLl, setPinLl] = useState<{ tramo: string; pin: string } | null>(null);
@@ -105,7 +106,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   const vivo = !!seguir && !["entregado", "devuelto", "cancelado"].includes(seguir.fase);
   useEffect(() => {
     if (!vivo) return;
-    const i = setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, 3000);
+    const i = setInterval(() => { if (document.visibilityState === "visible") refrescar(router); }, 3000);
     return () => clearInterval(i);
   }, [vivo, router]);
 
@@ -159,7 +160,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
       const r = await mAgregarGente(w.nuevo!.nombre, "", w.nuevo!.telefono);
       if (!r.ok) { toast(es ? r.msg.es : r.msg.en); return; }
       setGente((L) => (L.some((g) => g.id === r.id) ? L : [...L, { id: r.id, nombre: w.nuevo!.nombre.trim(), apodo: w.nuevo!.nombre.trim().split(" ")[0] ?? "", tel: "", calle: null, conDireccion: false, lejos: false }]));
-      setW((x) => (x ? { ...x, para: r.id, nuevoOn: false, nuevo: null, paso: 2 } : x)); router.refresh();
+      setW((x) => (x ? { ...x, para: r.id, nuevoOn: false, nuevo: null, paso: 2 } : x)); refrescar(router);
     });
   };
   const elegirFoto = async (f: File | undefined) => {
@@ -190,7 +191,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
         <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderRadius: 16, background: "var(--tl-white)", border: LINE, minHeight: 44 }}>
           <span aria-hidden style={{ width: 34, height: 34, borderRadius: 11, background: "var(--tl-open)", display: "grid", placeItems: "center", flex: "none", color: "var(--tl-white)", font: `800 13px ${SORA}` }}>↻</span>
           <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "700 13.5px Manrope,sans-serif", overflowWrap: "anywhere" }}>{s.que}</span><span style={{ display: "block", marginTop: 2, font: "600 11.5px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{es ? s.cuando.es : s.cuando.en}</span></span>
-          <button type="button" onClick={() => start(async () => { const r = await mQuitarSemana(s.id); toast(r.ok ? E2("Ya no se repite", "It no longer repeats") : es ? r.msg.es : r.msg.en); router.refresh(); })} style={{ minWidth: 44, minHeight: 44, border: 0, background: "transparent", font: "700 12px Manrope,sans-serif", color: "var(--tl-danger)", cursor: "pointer" }}>{E2("Quitar", "Remove")}</button></div>))}</> : null}
+          <button type="button" onClick={() => start(async () => { const r = await mQuitarSemana(s.id); toast(r.ok ? E2("Ya no se repite", "It no longer repeats") : es ? r.msg.es : r.msg.en); refrescar(router); })} style={{ minWidth: 44, minHeight: 44, border: 0, background: "transparent", font: "700 12px Manrope,sans-serif", color: "var(--tl-danger)", cursor: "pointer" }}>{E2("Quitar", "Remove")}</button></div>))}</> : null}
       {inicio.anteriores.length ? <><div style={K}>{E2("ANTERIORES", "PREVIOUS")}</div>{inicio.anteriores.map(fila)}</> : null}
       {inicio.siguiente ? <button type="button" onClick={() => router.push(`/mandao?antes=${encodeURIComponent(inicio.siguiente!)}`)} style={{ ...card(), padding: 12, textAlign: "center", font: "700 13px Manrope,sans-serif" }}>{E2("Ver más", "See more")}</button> : null}
     </div>
@@ -337,7 +338,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
     const dias = Array.from({ length: DIAS }, (_, i) => { const d = new Date(Date.now() + i * 86400000); return { i, iso: isoNY(d), l: fmtDia(d, es, i) }; }).filter((d) => d.iso <= ov.hastaDia);
     const hoyIso = isoNY(new Date()), ahora = horaNY();
     const vale = (dia: string, h: number) => dia !== hoyIso || h > ahora;
-    const enviar = () => start(async () => { setErrOtra(null); const r = await mProgramar(s.numero, prog.dia, prog.hora, ov.cents); if (V.pide(r, enviar)) return; if (r.ok) { setProg(null); toast(E2("Quedó programado", "It's scheduled")); } else { setProg(null); setErrOtra(es ? r.msg.es : r.msg.en); } router.refresh(); });
+    const enviar = () => start(async () => { setErrOtra(null); const r = await mProgramar(s.numero, prog.dia, prog.hora, ov.cents); if (V.pide(r, enviar)) return; if (r.ok) { setProg(null); toast(E2("Quedó programado", "It's scheduled")); } else { setProg(null); setErrOtra(es ? r.msg.es : r.msg.en); } refrescar(router); });
     return (
       <div role="dialog" aria-modal="true" aria-label={E2("Programarlo", "Schedule it")} style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(11,14,18,.5)", display: "grid", placeItems: desk ? "center" : "end center" }} onClick={() => setProg(null)}>
         <div onClick={(e) => e.stopPropagation()} style={{ width: "min(440px,100%)", background: "var(--tl-white)", borderRadius: desk ? 22 : "22px 22px 0 0", padding: 20, display: "flex", flexDirection: "column", gap: 12, boxSizing: "border-box" }}>
@@ -379,7 +380,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
     if (s.fase === "esperando" && s.linkVivo) acciones.push({ l: E2("Quitar el link", "Remove the link"), ic: "close", v: "ghost", on: () => setQuitar(true) });
     // 9w-12i2 · Nadie lo tomó: «Intentar de nuevo» (el mismo precio que pagó, del servidor) y «Programarlo» (la ida).
     const ov = s.otraVez && "cents" in s.otraVez ? s.otraVez : null;
-    const reintentar = () => start(async () => { setErrOtra(null); const r = await mReintentar(s.numero, ov?.cents ?? 0); if (V.pide(r, reintentar)) return; if (r.ok) { toast(E2("Buscamos repartidor otra vez", "We're looking for a driver again")); router.refresh(); } else { setErrOtra(L(r.msg)); router.refresh(); } });
+    const reintentar = () => start(async () => { setErrOtra(null); const r = await mReintentar(s.numero, ov?.cents ?? 0); if (V.pide(r, reintentar)) return; if (r.ok) { toast(E2("Buscamos repartidor otra vez", "We're looking for a driver again")); refrescar(router); } else { setErrOtra(L(r.msg)); refrescar(router); } });
     if (s.fase === "sin_repartidor" && ov) acciones.push({ l: E2(`Intentar de nuevo · ${ov.precio}`, `Try again · ${ov.precio}`), ic: "bolt", v: "primary", on: reintentar, ancho: true });
     if (s.fase === "sin_repartidor" && ov?.programar) acciones.push({ l: E2("Programarlo", "Schedule it"), ic: "calendar", v: "secondary", on: () => { setErrOtra(null); setProg({ dia: "", hora: 0 }); } });
     if (!["entregado", "devuelto", "cancelado"].includes(s.fase)) acciones.push({ l: E2("Compartir", "Share"), ic: "share", v: "secondary", on: () => start(async () => { const r = await mCompartir(s.numero); if (r.ok) { try { await navigator.clipboard.writeText(`${window.location.origin}${r.ruta}`); } catch { /* el aviso lo dice igual */ } toast(E2("Link de seguimiento copiado", "Tracking link copied")); } else toast(es ? r.msg.es : r.msg.en); }) });
@@ -388,7 +389,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
       const r = await mRepetir(s.numero); if (!r.ok) { toast(es ? r.msg.es : r.msg.en); return; }
       const b = r.borrador, x = w0(b.tipo as Tipo, b.para); x.paso = 2; x.de = b.de; x.categoria = b.categoria; x.que = b.que; x.tamano = b.tamano as W["tamano"]; x.vuelta = b.vuelta; x.nota = b.nota;
       x.direccion = gente.find((g) => g.id === b.para)?.conDireccion ? "guardada" : "laPone"; clave.current = uuid(); setCot(null); setW(x); }) });
-    if (s.puedeSemana) acciones.push({ l: E2("Repetir cada semana", "Repeat every week"), ic: "calendar", v: "secondary", on: () => start(async () => { const r = await mRepetirSemana(s.numero); toast(r.ok ? E2("Quedó cada semana", "Set for every week") : es ? r.msg.es : r.msg.en); router.refresh(); }) });
+    if (s.puedeSemana) acciones.push({ l: E2("Repetir cada semana", "Repeat every week"), ic: "calendar", v: "secondary", on: () => start(async () => { const r = await mRepetirSemana(s.numero); toast(r.ok ? E2("Quedó cada semana", "Set for every week") : es ? r.msg.es : r.msg.en); refrescar(router); }) });
     return (
       <>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Tag tone={tono}>{tag[s.fase]}</Tag>{s.vuelta ? <Tag tone="neutral">{s.tramo === 1 ? E2("IDA · 1 DE 2", "OUT · 1 OF 2") : E2("VUELTA · 2 DE 2", "RETURN · 2 OF 2")}</Tag> : null}</div>
@@ -411,7 +412,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
           <div style={{ display: "flex", gap: 6, justifyContent: "center" }}>{[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" aria-label={E2(`${n} estrellas`, `${n} stars`)} aria-pressed={est === n} onClick={() => setEst(n)} style={{ width: 48, height: 48, border: 0, background: "transparent", cursor: "pointer" }}><Icon name="star" size={34} color={n <= est ? "var(--tl-pro)" : "var(--tl-line-strong)"} fill={n <= est ? "var(--tl-pro)" : "none"} /></button>)}</div>
           <div style={K}>{E2("MÁS PROPINA · 100% SUYA", "MORE TIP · 100% THEIRS")}</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 8 }}>{TIPS.map((v) => <button key={v} type="button" aria-pressed={prop === v} onClick={() => setProp(v)} style={{ minHeight: 44, borderRadius: 14, cursor: "pointer", font: "800 14px Manrope,sans-serif", border: prop === v ? "1.5px solid var(--tl-ink)" : "1px solid var(--tl-line-strong)", background: prop === v ? "var(--tl-ink)" : "var(--tl-white)", color: prop === v ? "var(--tl-white)" : "var(--tl-ink)" }}>{v ? `+${usd(v)}` : "No"}</button>)}</div>
-          <div style={{ display: "flex" }}><Button variant="primary" size="lg" block disabled={!est || pend} onClick={() => start(async () => { const r = await mCalificar(s.numero, est, prop); if (r.ok && r.aviso) setAvisoProp(es ? r.aviso.es : r.aviso.en); toast(r.ok ? E2("¡Gracias!", "Thank you!") : es ? r.msg.es : r.msg.en); router.refresh(); })}>{prop ? E2(`Enviar · +${usd(prop)}`, `Send · +${usd(prop)}`) : E2("Enviar", "Send")}</Button></div></div> : null}
+          <div style={{ display: "flex" }}><Button variant="primary" size="lg" block disabled={!est || pend} onClick={() => start(async () => { const r = await mCalificar(s.numero, est, prop); if (r.ok && r.aviso) setAvisoProp(es ? r.aviso.es : r.aviso.en); toast(r.ok ? E2("¡Gracias!", "Thank you!") : es ? r.msg.es : r.msg.en); refrescar(router); })}>{prop ? E2(`Enviar · +${usd(prop)}`, `Send · +${usd(prop)}`) : E2("Enviar", "Send")}</Button></div></div> : null}
         {s.calificado ? <div style={{ ...card(), cursor: "default", padding: "14px 16px", font: "700 13.5px/1.45 Manrope,sans-serif" }}>{E2(`Calificaste con ${s.calificado.estrellas} estrellas.`, `You rated it ${s.calificado.estrellas} stars.`)}{s.propinas ? ` ${es ? s.propinas.es : s.propinas.en}` : ""}</div> : null}
         {s.fase !== "cancelado" ? <OrderTracker steps={pasos} /> : null}
         {s.foto ? <div style={{ ...card(), cursor: "default", padding: "10px 14px", display: "flex", gap: 12, alignItems: "center" }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={s.foto} alt={E2("Foto al recoger", "Photo at pickup")} width={54} height={54} style={{ width: 54, height: 54, borderRadius: 11, objectFit: "cover", flex: "none", background: "var(--tl-mint-soft)" }} /><span><span style={{ display: "block", font: "800 14px Manrope,sans-serif" }}>{E2("Foto al recoger", "Photo at pickup")}</span><span style={{ display: "block", marginTop: 2, font: "600 12px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("El repartidor la tomó al recoger", "The driver took it at pickup")}</span></span></div> : null}
@@ -422,13 +423,13 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
           <div onClick={(e) => e.stopPropagation()} style={{ width: "min(440px,100%)", background: "var(--tl-white)", borderRadius: "22px 22px 0 0", padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
             <div style={{ font: `800 18px ${SORA}` }}>{E2("¿Cancelar este Mandao?", "Cancel this Mandao?")}</div>
             <div style={{ font: "600 13px/1.45 Manrope,sans-serif", color: "var(--tl-text-3)" }}>{s.cancelar?.cargo ? E2(`Un repartidor ya lo aceptó: ${s.cancelar.cargo} son para él y el resto se te devuelve.`, `A driver already accepted: ${s.cancelar.cargo} goes to them and the rest is refunded.`) : s.cancelarPorQue ? `${L(s.cancelarPorQue)} ${E2("Ahora se te devuelve todo.", "Right now you get everything back.")}` : E2("Es gratis: se te devuelve todo.", "It's free: you get everything back.")}</div>
-            <div style={{ display: "flex" }}><Button variant="primary" size="lg" block disabled={pend} onClick={() => start(async () => { const r = await mCancelar(s.numero, s.cancelar?.cargoCents ?? 0); setConf(false); toast(es ? r.msg.es : r.msg.en); router.refresh(); })}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
+            <div style={{ display: "flex" }}><Button variant="primary" size="lg" block disabled={pend} onClick={() => start(async () => { const r = await mCancelar(s.numero, s.cancelar?.cargoCents ?? 0); setConf(false); toast(es ? r.msg.es : r.msg.en); refrescar(router); })}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
             <div style={{ display: "flex" }}><Button variant="secondary" size="lg" block onClick={() => setConf(false)}>{E2("No, seguir", "No, keep it")}</Button></div></div></div> : null}
         {quitar ? <div role="dialog" aria-modal="true" aria-label={E2("Quitar el link", "Remove the link")} style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(11,14,18,.5)", display: "grid", placeItems: desk ? "center" : "end center" }} onClick={() => setQuitar(false)}>
           <div onClick={(e) => e.stopPropagation()} style={{ width: "min(440px,100%)", background: "var(--tl-white)", borderRadius: desk ? 22 : "22px 22px 0 0", padding: 20, display: "flex", flexDirection: "column", gap: 12, boxSizing: "border-box" }}>
             <div style={{ font: `800 18px ${SORA}` }}>{E2(`¿Quitar el link de ${ql}?`, `Remove ${ql}'s link?`)}</div>
             <div style={{ font: "600 13px/1.45 Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("Deja de abrir al momento. El Mandao sigue esperando: con «Reenviar link» le mandas uno nuevo.", "It stops opening right away. The Mandao keeps waiting: «Resend link» sends them a new one.")}</div>
-            <div style={{ display: "flex" }}><Button variant="primary" size="lg" block disabled={pend} onClick={() => start(async () => { const r = await mRevocarLink(s.numero); setQuitar(false); toast(r.ok ? E2("Link quitado", "Link removed") : L(r.msg)); router.refresh(); })}>{E2("Sí, quitar el link", "Yes, remove the link")}</Button></div>
+            <div style={{ display: "flex" }}><Button variant="primary" size="lg" block disabled={pend} onClick={() => start(async () => { const r = await mRevocarLink(s.numero); setQuitar(false); toast(r.ok ? E2("Link quitado", "Link removed") : L(r.msg)); refrescar(router); })}>{E2("Sí, quitar el link", "Yes, remove the link")}</Button></div>
             <div style={{ display: "flex" }}><Button variant="secondary" size="lg" block onClick={() => setQuitar(false)}>{E2("No, dejarlo", "No, keep it")}</Button></div></div></div> : null}
         {prog && ov ? programarHoja(s, ov) : null}
       </>
@@ -462,7 +463,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
           <input style={input} aria-label={E2("Nombre", "Name")} placeholder={E2("Nombre completo", "Full name")} value={ag.nombre} onChange={(e) => setAg({ ...ag, nombre: e.target.value })} />
           <input style={input} aria-label={E2("Cómo le dices", "What you call them")} placeholder={E2("Cómo le dices (Mami, Abuela…)", "What you call them (Mom, Grandma…)")} value={ag.apodo} onChange={(e) => setAg({ ...ag, apodo: e.target.value })} />
           <input style={input} aria-label="WhatsApp" placeholder="WhatsApp" inputMode="tel" value={ag.telefono} onChange={(e) => setAg({ ...ag, telefono: e.target.value })} />
-          <div style={{ display: "flex" }}><Button variant="primary" size="lg" block disabled={pend || ag.nombre.trim().length < 2 || ag.telefono.replace(/\D/g, "").length < 10} onClick={() => start(async () => { const r = await mAgregarGente(ag.nombre, ag.apodo, ag.telefono); if (r.ok) { setAg({ nombre: "", telefono: "", apodo: "" }); setAgregando(false); toast(E2("Agregado a tu gente", "Added to your people")); router.refresh(); } else toast(es ? r.msg.es : r.msg.en); })}>{E2("Agregar", "Add")}</Button></div>
+          <div style={{ display: "flex" }}><Button variant="primary" size="lg" block disabled={pend || ag.nombre.trim().length < 2 || ag.telefono.replace(/\D/g, "").length < 10} onClick={() => start(async () => { const r = await mAgregarGente(ag.nombre, ag.apodo, ag.telefono); if (r.ok) { setAg({ nombre: "", telefono: "", apodo: "" }); setAgregando(false); toast(E2("Agregado a tu gente", "Added to your people")); refrescar(router); } else toast(es ? r.msg.es : r.msg.en); })}>{E2("Agregar", "Add")}</Button></div>
           <div style={{ display: "flex" }}><Button variant="secondary" size="lg" block onClick={() => setAgregando(false)}>{E2("Cancelar", "Cancel")}</Button></div></div></div> : null}
       {reglas && lista ? <div role="dialog" aria-modal="true" aria-label={E2("Lo que no se puede mandar", "What can't be sent")} style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(11,14,18,.5)", display: "grid", placeItems: desk ? "center" : "end center" }} onClick={() => setReglas(false)}>
         <div onClick={(e) => e.stopPropagation()} style={{ width: "min(440px,100%)", background: "var(--tl-white)", borderRadius: desk ? 22 : "22px 22px 0 0", padding: 20, display: "flex", flexDirection: "column", gap: 4 }}>

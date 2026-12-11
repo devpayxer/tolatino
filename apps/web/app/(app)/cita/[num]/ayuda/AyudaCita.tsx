@@ -3,6 +3,7 @@
    prototipo): tu cita, fotos, qué pasó (motivo + nota + cuánto), qué quieres, cómo funciona y «Enviar solicitud»; luego el
    estado (pendiente, aceptó, te proponen un cambio, no pudo, en revisión de To'Latino, terminada), la respuesta del
    negocio, el camino (OrderTracker) y lo que mandaste. Compuesto con el sistema de diseño (Chip, Button, Icon, OrderTracker). */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType, type ReactNode } from "react";
@@ -196,7 +197,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
       setOcupado(true); setError("");
       const x = await ayudaCitaResponder(c.numero, acc, clave.current).catch(() => null);
       setOcupado(false);
-      if (x?.ok) { setFlash(x.mensaje ? (es ? x.mensaje.es : x.mensaje.en) : ok); router.refresh(); return; }
+      if (x?.ok) { setFlash(x.mensaje ? (es ? x.mensaje.es : x.mensaje.en) : ok); refrescar(router); return; }
       setError(x && !x.ok ? (es ? x.msg.es : x.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection."));
     };
     const acts: [string, string, () => void][] = a.fuera === "pending" && a.status === "answered" ? [["check", E2("Me lo devolvieron", "They refunded me"), () => void hacer("devuelto", E2("Listo: solicitud terminada", "Done: request finished"))], ["shield", E2("No me lo devolvieron", "They did not refund me"), () => void hacer("nodevuelto", E2("Listo: To’Latino la revisa", "Done: To’Latino reviews it"))]]
@@ -266,7 +267,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
     if (miss.length || ocupado) return;
     setOcupado(true); setError("");
     const x = await ayudaCitaPedir(c.numero, { reason: r!, body: nota, wants: sol, amount: (r === "cobro" || r === "more" || r === "ver" || r === "mudar" || r === "precio") && (sol === "rev" || sp) ? amt : null, fotos: fotos.map((f) => f.id) }).catch(() => null);
-    if (x?.ok) { router.refresh(); return; }
+    if (x?.ok) { refrescar(router); return; }
     setOcupado(false); setError(x && !x.ok ? (es ? x.msg.es : x.msg.en) : E2("No se pudo enviar. Revisa tu conexión.", "Could not send. Check your connection."));
   };
   const cta = E2("Enviar solicitud", "Send request"), free = rub === "evt" ? E2("LO REVISA TO’LATINO", "TO’LATINO REVIEWS IT") : E2(`RESPONDE EN ${v.plazoH} H`, `REPLIES WITHIN ${v.plazoH} H`);

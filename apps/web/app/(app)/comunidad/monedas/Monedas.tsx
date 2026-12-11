@@ -5,6 +5,7 @@
    Canjear · Te faltan N · Ver mi código · Agotado este mes; la hoja confirma el canje (cuesta, tienes, uno por persona, vence, sin valor en
    dinero) y después muestra el código TL-CQ-xxxx con «Muéstralo en el local» y la fecha en que vence; TUS CUPONES (en escritorio, en la
    columna derecha) y MOVIMIENTOS. El servidor decide todo (saldo, cupo, uno por persona, código); la pantalla solo pinta. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
@@ -61,14 +62,14 @@ export function Monedas({ es, yo, d }: { es: boolean; yo: YoCom; d: MisMonedas }
     setBusy(true);
     monCanjear(c.id).then((r) => {
       setBusy(false);
-      if (!r || !r.ok) { ui.setAviso({ t: r && "msg" in r ? t(r.msg) : E2("No se pudo canjear. Intenta otra vez.", "Could not redeem. Try again."), ms: 5000 }); router.refresh(); return; }
+      if (!r || !r.ok) { ui.setAviso({ t: r && "msg" in r ? t(r.msg) : E2("No se pudo canjear. Intenta otra vez.", "Could not redeem. Try again."), ms: 5000 }); refrescar(router); return; }
       const m = { codigo: r.codigo, vence: r.vence, estado: "issued" as const };
       setSaldo(r.saldo);
       setCups((x) => ({ ...x, filas: x.filas.map((y) => (y.id === c.id ? { ...y, mio: m } : y)) }));
       setMios((x) => ({ ...x, filas: [{ id: `n${Date.now()}`, codigo: r.codigo, titulo: c.titulo, negocio: { id: c.negocio.id, nombre: c.negocio.nombre }, costo: r.costo, estado: "issued", vence: r.vence, usado: null, at: new Date().toISOString() }, ...x.filas] }));
       setLog((x) => ({ ...x, filas: [{ id: `n${Date.now()}`, t: { es: `Canjeaste un cupón · ${c.titulo.es} · ${c.negocio.nombre}`, en: `You redeemed a coupon · ${c.titulo.en || c.titulo.es} · ${c.negocio.nombre}` }, v: -r.costo, at: new Date().toISOString() }, ...x.filas] }));
       codigo(c, m);
-      router.refresh();
+      refrescar(router);
     }).catch(() => { setBusy(false); ui.setAviso({ t: E2("No se pudo canjear. Intenta otra vez.", "Could not redeem. Try again.") }); });
   };
 

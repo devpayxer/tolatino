@@ -17,6 +17,13 @@ export function sinRed(): boolean {
   return typeof navigator !== "undefined" && navigator.onLine === false;
 }
 
+/* 12 dic (QA2) · router.refresh() SIN RED recarga la página entera (Next cae a navegación del navegador cuando no puede pedir el árbol) y la deja en
+   BLANCO: pasaba en /pedido y /reserva a los 20 s sin señal (su sondeo), y tras cualquier acción que fallaba sin red. Todo refresco de pantalla pasa
+   por aquí (guardián refrescoConGuarda); sin red no hace nada y la pantalla se queda como estaba. */
+export function refrescar(router: { refresh: () => void }): void {
+  if (!sinRed()) router.refresh();
+}
+
 export async function haySenal(ms = T_PRUEBA): Promise<boolean> {
   if (typeof window === "undefined" || sinRed()) return false;
   const ab = new AbortController(), t = setTimeout(() => ab.abort(), ms);

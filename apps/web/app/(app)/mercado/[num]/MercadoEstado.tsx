@@ -7,6 +7,7 @@
    pide 3-D Secure) o «No, que corten»; el sustituto por libra dice su precio por libra.
    9n · Con el repartidor del mercado: quién lo lleva, el mapa en vivo desde «Recogí» (MapaVivo, como un pedido de comida), tu código para recibir,
    lo que te escribió y la foto de la entrega. Lo real se cobra cuando el repartidor marca «Entregado». */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
@@ -32,7 +33,7 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [foto, setFoto] = useState<string | null>(null);
   // Lo que cambia por el mercado (acepta, pesa, propone) se ve sin recargar: se vuelve a leer cada 15 s mientras sigue vivo.
-  useEffect(() => { if (!["pending", "confirmed"].includes(v.st)) return; const t = setInterval(() => router.refresh(), 15000); return () => clearInterval(t); }, [v.st, router]);
+  useEffect(() => { if (!["pending", "confirmed"].includes(v.st)) return; const t = setInterval(() => refrescar(router), 15000); return () => clearInterval(t); }, [v.st, router]);
   const t = v.t, del = v.modo === "delivery", D = v.detalle, R = v.reparto, rep = R?.rep?.nombre ?? null;
   const V = useVerificacion(es, pago?.modo, pago?.pk);
   // «Está bien, cobrar» (con el OK por más si lo piden). Si el banco pide confirmar, la hoja y otra vez lo mismo (la misma llave).
@@ -40,7 +41,7 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
     if (ocupado) return; setOcupado(true); setError(null);
     const r = await mercAprobar(v.numero).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not do it. Check your connection." } }));
     setOcupado(false);
-    if (r.ok) { setFlash(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("Listo.", "Done.")); router.refresh(); return; }
+    if (r.ok) { setFlash(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("Listo.", "Done.")); refrescar(router); return; }
     if (V.pide(r, () => { void aprobar(); })) return;
     setError(es ? r.msg.es : r.msg.en);
   };
@@ -49,7 +50,7 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
     if (ocupado) return; setOcupado(true); setError(null);
     const r = await f().catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not do it. Check your connection." } }));
     setOcupado(false);
-    if (r.ok) { setFlash(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : ok); router.refresh(); } else setError(es ? r.msg.es : r.msg.en);
+    if (r.ok) { setFlash(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : ok); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
   };
   // 9v (sexta tanda) · Un pedido que no se dio (no aceptaron, sin respuesta, cancelado) dice lo que de verdad pasó con la tarjeta (de la base: t.retenido,
   // t.liberado, t.cobrado, t.devuelto): soltado, todavía retenido o cobrado y devuelto; nunca «No se cobró nada» ni «Liberamos» fijos.

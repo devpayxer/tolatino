@@ -2,6 +2,7 @@
 /* ADM-CAT · Catálogo (Super Admin.dc.html secCat, catDetail, filtDetail): Categorías, Sinónimos, Búsquedas sin oferta,
    Familias de filtros y Módulos y Free/Pro. El detalle de una categoría y sus filtros abre a pantalla completa. Toda
    edición pide permiso en el servidor y queda en la auditoría. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -81,7 +82,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
   // 9n · La plantilla de horario que se está editando (null = la guardada) y el día abierto.
   const [hor, setHor] = useState<DiaP[] | null>(null), [diaAb, setDiaAb] = useState(-1);
   const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } router.push(`${path}${u.size ? `?${u}` : ""}`, { scroll: false }); };
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); setHor(null); setDiaAb(-1); setNueva(null); setNuevaMos(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); setHor(null); setDiaAb(-1); setNueva(null); setNuevaMos(null); refrescar(router); };
   const sinPermiso = () => setToast(E2("Tu rol no edita el catálogo.", "Your role can’t edit the catalog."));
   const nNeg = (n: number) => `${n} ${n === 1 ? E2("negocio", "business") : E2("negocios", "businesses")}`;
   // 9n · Una ciudad con su interruptor (categoría o módulo activos por ciudad): apagar dice a cuántos negocios afecta y pide motivo.

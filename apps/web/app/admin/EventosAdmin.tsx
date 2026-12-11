@@ -4,6 +4,7 @@
    (VERIFICADO · BLOQUEADO, «Verificar», «Bloquear publicación» con motivo, aviso y apelación). 6c: «Buscar boleto» (código, orden,
    teléfono, nombre o el texto del QR con su firma verificada) → /admin/eventos/boleto/[código]; KPI BOLETOS EMITIDOS · BRUTO BOLETOS.
    6g: «Modo puerta» → /admin/eventos/puerta (solo lectura). La ficha del evento: /admin/eventos/[id]. El servidor filtra y decide. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -40,7 +41,7 @@ export function EventosAdmin({ f, filas, total, cab, siguiente, sla, orgs, puede
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
   const [q, setQ] = useState(f.q), [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
   const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("antes" in p)) u.delete("antes"); router.push(`${path}${u.size ? `?${u}` : ""}`); };
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const chip = (k: string) => { const l = f.chips.includes(k) ? f.chips.filter((x) => x !== k) : [...f.chips, k]; ir({ f: l.join(",") || null }); };
   const head: Bloque[] = [
     { type: "head", eye: E2("CONTENIDO Y OFERTA", "CONTENT AND OFFERINGS"), t: E2("Eventos y boletos", "Events and tickets"), s: E2("Lo que piden publicar los negocios y lo que sale en el módulo Eventos. Nada sale sin revisión, salvo un organizador verificado.", "What businesses ask to publish and what shows in the Events module. Nothing goes out without review, except from a verified organizer."), h1: desk ? 26 : 22 },
@@ -127,7 +128,7 @@ export function EventoAdmin({ e, puede, rsvp = [], publico = null, ventas = null
   cambios?: CambiosPanel | null; liq?: LiqPanel | null; cupos?: CuposFecha | null; destacado?: DestAdm | null; suyo?: boolean }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", loc = en ? "en-US" : "es-US";
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const [tag] = estadoEvt(e.st, !!e.hidden, e.pendiente ? "review" : null, E2);
   const x = { E2, setConf, abrir: (h: string) => window.open(h, "_blank", "noopener"), negocio: (id: string) => router.push(`/admin/negocios/${id}?tab=cont`), puede };
   const head: Bloque = { type: "head", eye: `${tag} · ${txt(e.fmtL, en).toUpperCase()}`, t: txt(e.t, en), s: `${e.org.name} · ${e.ciudad}${e.caso ? E2(` · en la cola desde hace ${e.esperaH ?? 0} h (plazo ${e.sla} h)`, ` · in the queue for ${e.esperaH ?? 0} h (${e.sla} h deadline)`) : ""}`, onBack: () => router.push("/admin/eventos"), h1: desk ? 26 : 22 };

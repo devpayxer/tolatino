@@ -6,6 +6,7 @@
    - page  = 2at · pasos guiados en Soporte (/soporte/compa): Una cita o reservación · Un pedido · Un boleto · Un pago o cobro · Mi cuenta.
    Siempre: el aviso de IA con su línea de privacidad, «Con una persona» y la fuente que abre /ayuda/[slug]. Aquí solo se MUESTRA: todo lo
    decide el servidor (acciones-compa.ts → lib/compa). Una acción preparada se confirma con otro toque (otra petición, el id de un uso). */
+import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -118,7 +119,7 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion }: {
         { k: "note", t: E2("Listo. ¿Te ayudo con algo más?", "Done. Anything else?") }]);
       else push([{ k: "note", t: L(r.msg) }, ...(opSel.current ? [{ k: "ctx" as const, op: opSel.current }] : [])]);
       setPend(null);
-      router.refresh();
+      refrescar(router);
     } finally { setBusy(false); }
   };
   const dejar = async () => {

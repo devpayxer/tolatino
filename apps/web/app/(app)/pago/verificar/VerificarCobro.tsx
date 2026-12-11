@@ -10,6 +10,7 @@
    confirma: «un día más», la fecha no cambia; los días tarde, se arreglan en el local; el plan, te avisamos lo que sigue.
    29 nov (LAUNCH 9q «La renovación sola de un patrocinio», 0247) · v.que «patrocinio»: la renovación sola de un patrocinio (el aviso biz_patrocinio_verify /
    biz_patevt_verify a quien lo pagó; patHref: el botón lleva a su panel). Hecho → se renovó; si no la confirma, no se cobra nada y no se renueva. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
@@ -56,7 +57,7 @@ export function VerificarCobro({ es, v, estado, negocio, rentaNum, planNum, patH
         <Button variant="secondary" block onClick={() => router.push(plan)}>{rentaNum ? E2("Ir a mi renta", "Go to my rental") : patHref ? E2("Ir a mi patrocinio", "Go to my sponsorship") : planNum || negocio ? E2("Ir a mi plan", "Go to my plan") : E2("Ir a mi cuenta", "Go to my account")}</Button>
       </div>
     </main>
-    {abierta && !listo && <Verificacion es={es} v={v} modo={modo} pk={pk} onCerrar={() => setAbierta(false)} onListo={(sig) => { setAbierta(false); if (sig) { router.push(`/pago/verificar?pi=${encodeURIComponent(sig)}`); return; } setListo(true); router.refresh(); }} />}
+    {abierta && !listo && <Verificacion es={es} v={v} modo={modo} pk={pk} onCerrar={() => setAbierta(false)} onListo={(sig) => { setAbierta(false); if (sig) { router.push(`/pago/verificar?pi=${encodeURIComponent(sig)}`); return; } setListo(true); refrescar(router); }} />}
     </>
   );
 }

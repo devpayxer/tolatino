@@ -9,6 +9,7 @@
    solo la foto. En la burbuja: la foto (180 × 140; se abre aparte), o «Foto en revisión» mientras To'Latino la revisa (quien la mandó la ve con
    «EN REVISIÓN»), o «Foto quitada por To’Latino». «Ver traducción» ES↔EN bajo lo de la otra persona que no está en tu idioma (useTraducir:
    traductor propio, caché y tope; el original se queda). */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -61,7 +62,7 @@ export function Chat({ es, yo, ciudad, c }: { es: boolean; yo: YoCom; ciudad: st
     const rev = msjs.find((m) => m.fotoEst === "revision"), ult = rev ? String(Math.max(0, Number(rev.id) - 1)) : msjs.at(-1)?.id ?? "0";
     void dmNuevos(c.otro.id, ult).catch(() => null).then((r) => {
       if (r && r.ok && "msjs" in r && r.msjs.length) setMsjs((L) => [...L.map((y) => r.msjs.find((x) => x.id === y.id) ?? y), ...r.msjs.filter((m) => !L.some((x) => x.id === m.id))]);
-      if (r && !r.ok) router.refresh();
+      if (r && !r.ok) refrescar(router);
     });
   };
   useMensajesVivo({ apagado: !c, on: (x) => { if (x.k === "dm" && x.con === c?.otro.id) traer.current(); }, listo: () => traer.current() });

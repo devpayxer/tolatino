@@ -1,6 +1,7 @@
 "use client";
 /* APP-NEG-PEDIDO · móvil y desktop (prototipo ordVals): el estado del pedido (OrderTracker 2k), cuándo está listo, cómo
    se paga, dónde se recoge y lo que pediste. Mientras espera respuesta, la pantalla se actualiza sola. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, type ComponentType } from "react";
@@ -31,7 +32,7 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
   useEffect(() => { window.scrollTo(0, 0); }, []);
   useEffect(() => {
     if (!pendiente) return;
-    const t = setInterval(() => router.refresh(), 20000);
+    const t = setInterval(() => refrescar(router), 20000);
     return () => clearInterval(t);
   }, [pendiente, router]);
 

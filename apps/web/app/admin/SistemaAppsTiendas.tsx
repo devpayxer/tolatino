@@ -9,6 +9,7 @@
    - Declaraciones (?v=declaraciones&app=): cada pregunta como la escribe Apple o Google, la respuesta y de dónde sale (inventario de datos,
      declaraciones.json); el CSV de Data safety para importar en Play Console.
    Cambiar: apps:editar y rol Admin (lo revisa cada acción en el servidor). */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -45,7 +46,7 @@ const KINDE = (E2: EF): Record<string, string> => ({ codigo: E2("pidió su códi
 export function SistemaAppsTiendas({ d, editar }: { d: DatosTiendas; editar: boolean }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), cuando = cuandoE(E2), KIND = KINDE(E2);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Guardado.", "Saved.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Guardado.", "Saved.")); setConf(null); refrescar(router); };
   const cols = desk ? "repeat(2,minmax(0,1fr))" : "1fr";
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>

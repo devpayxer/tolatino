@@ -4,6 +4,7 @@
    clave, el asistente de 7 pasos (en el teléfono, un paso por pantalla; en escritorio, la lista de los 7), la beta y sus invitaciones, los barrios, la zona
    horaria, el impuesto, el radio, la cuenta oficial, el equipo local, el aviso a la lista y el historial. Todo cambio con motivo (ConfirmarMotivo, patrón 2ao)
    y auditoría; el servidor decide (lib/ciudades/apertura.ts). ES/EN por el idioma del admin. */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -25,7 +26,7 @@ export type DatosLista = { filas: FilaCiudad[]; pedidas: { n: string; veces: num
 function useConfirmar(l: L) {
   const { E2 } = par(l), router = useRouter(), [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
   const res = async (p: Promise<Res>) => { const r = await p; return { ok: r.ok, mensaje: E2(r.msg.es, r.msg.en) }; };
-  const hecho = (m?: string) => { setToast(m ?? E2("Listo.", "Done.")); setConf(null); router.refresh(); };
+  const hecho = (m?: string) => { setToast(m ?? E2("Listo.", "Done.")); setConf(null); refrescar(router); };
   return { conf, setConf, toast, res, hecho };
 }
 

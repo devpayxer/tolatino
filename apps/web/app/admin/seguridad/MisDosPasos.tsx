@@ -3,6 +3,7 @@
    ES/EN por la cookie del idioma, sin emoji. El servidor decide todo (lib/equipo/dos-pasos.ts); aquí solo se muestra.
    · Códigos nuevos: pide el código de la app → salen 10 UNA vez; los anteriores dejan de servir.
    · Cambiar mi app: el código de la app de siempre → QR de la nueva → el primer código de la nueva → 10 códigos UNA vez. Las otras sesiones vuelven a pedir el código. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -34,7 +35,7 @@ export function MisDosPasos({ app, quedan, llaves, pruebas, ultimo, l }: { app: 
     B.push(head(E2("Guarda tus códigos de recuperación", "Save your recovery codes")),
       { type: "note", tone: "warn", icon: "lock", t: E2("Los de antes ya no sirven. Cada uno de estos sirve una sola vez si pierdes el teléfono con tu app. Guárdalos donde no se pierdan. No se vuelven a mostrar.", "The old ones no longer work. Each of these works once if you lose the phone with your app. Keep them somewhere safe. They are not shown again.") },
       { type: "rows", k: E2(`${codigos.length} CÓDIGOS · UNA VEZ CADA UNO`, `${codigos.length} CODES · ONCE EACH`), items: codigos.map((c, i) => ({ key: c, icon: "key", t: c, s: E2(`Código ${i + 1}`, `Code ${i + 1}`) })) },
-      { type: "acts", items: [{ l: E2("Ya los guardé", "I saved them"), v: "action", onClick: () => { setCodigos(null); setPaso("inicio"); router.refresh(); } }] });
+      { type: "acts", items: [{ l: E2("Ya los guardé", "I saved them"), v: "action", onClick: () => { setCodigos(null); setPaso("inicio"); refrescar(router); } }] });
   } else if (paso === "inicio") {
     B.push(head(E2("Mis dos pasos", "My two steps"), E2("Tu cuenta del equipo entra con tu teléfono y un segundo paso: tu llave de acceso o tu app de códigos.", "Your team account signs in with your phone and a second step: your passkey or your code app.")),
       { type: "kv", cols: 2, items: [

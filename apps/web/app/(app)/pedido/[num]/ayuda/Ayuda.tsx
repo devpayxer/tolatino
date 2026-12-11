@@ -2,6 +2,7 @@
 /* APP-NEG-PEDIDO-AYUDA · móvil y desktop (prototipo helpVals, pedido entregado): qué pasó (falta, equivocado, frío, dañado y,
    en delivery, tarde o no llegó; pago; otro), qué platos y cuántos, qué te gustaría y un detalle. Todo es una solicitud al
    negocio: responde en las horas de Configuración (ayuda_negocio_h, `plazoH`); si no, To'Latino revisa. Con tarjeta, la devolución vuelve a la tarjeta; en el local, se arregla con el negocio. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
@@ -42,7 +43,7 @@ export function Ayuda({ p, puede, delivery, lineas, plazoH, es }: { p: PedidoVis
     if (enviando) return;
     setEnviando(true); setError("");
     const r = await ayudaPedir(p.numero, { reason: k!, items, wants: quiere, body: txt }).catch(() => null);
-    if (r?.ok) { router.push(`/pedido/${p.numero}`); router.refresh(); return; }
+    if (r?.ok) { router.push(`/pedido/${p.numero}`); refrescar(router); return; }
     setEnviando(false); setError(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo enviar. Revisa tu conexión.", "Could not send. Check your connection."));
   };
   const titulo = step === "home" ? E2("Ayuda con el pedido", "Order help") : R[k!][1];

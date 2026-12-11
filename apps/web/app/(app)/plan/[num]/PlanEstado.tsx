@@ -2,6 +2,7 @@
 /* APP-NEG-HOGAR-PLAN-ESTADO (diseño neg-hogar-plan.js › planStatus): plan activo · en pausa · cancelado; las próximas
    visitas, qué incluye, cómo se cobra (y lo cobrado), tu plan, y saltar la próxima · pausar un mes · cancelar · reanudar ·
    cambiar la tarjeta (si el banco la rechazó). */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
@@ -32,7 +33,7 @@ export function PlanEstado({ p, es, pago }: { p: PlanVista; es: boolean; pago: {
     if (ocupado) return; setOcupado(true); setError(null);
     const r = await planAccion(p.numero, que, pm).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false); setConfirmar(false);
-    if (r.ok) { setFlash(ok); setTimeout(() => setFlash(null), 3200); router.refresh(); } else setError(es ? r.msg.es : r.msg.en);
+    if (r.ok) { setFlash(ok); setTimeout(() => setFlash(null), 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
   };
   const banco = p.st === "paused" && !p.espera && p.fallos >= 3;
   // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · El cobro del mes esperando que lo confirmes con tu banco: «Confirmar con mi banco»

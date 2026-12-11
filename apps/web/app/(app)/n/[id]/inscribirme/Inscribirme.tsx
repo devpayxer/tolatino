@@ -4,6 +4,7 @@
    nota con el aviso de datos médicos) → 2 Grupo (los llenos no se eligen; sin cupo → lista de espera) → 3 Revisa y envía (resumen, cómo se
    paga, tu matrícula en cada caso, bueno saber, plan por escrito que se acepta, avisos). Lo decide el servidor (inscribirme); la pantalla
    solo muestra. Nunca se piden fecha de nacimiento, fotos ni datos médicos del niño. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
@@ -74,14 +75,14 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
     if (VB.pide(r, () => { void enviar(); })) { setOcupado(false); return; }
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
     if ("tarjeta" in r && r.tarjeta && tarjeta) { setDeclinada(tarjeta.pm); clave.current = uuid(); }
-    if ("grupo" in r && r.grupo) { setPaso(1); router.refresh(); }
+    if ("grupo" in r && r.grupo) { setPaso(1); refrescar(router); }
   };
   const anotarme = async () => {
     if (!yo) return entrar();
     setOcupado(true); setError(null);
     const r = await esperaAccion(b.negocio.id, s.id, usaBanda ? null : grupo ?? b.grupos[0]?.id ?? null, usaBanda ? banda ?? b.bandas[0]?.id ?? null : null).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
-    if (r.ok) { setAnotado(true); router.refresh(); return; }
+    if (r.ok) { setAnotado(true); refrescar(router); return; }
     if ("entrar" in r && r.entrar) return entrar();
     setError(es ? r.msg.es : r.msg.en);
   };

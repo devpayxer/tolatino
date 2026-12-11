@@ -2,6 +2,7 @@
 /* 9j · Super Admin › Sistema › Flags (prototipo secSys «flags»; lib/sistema/flags.ts): cada interruptor con su estado, su alcance y quién lo cambió.
    Los que tienen su pantalla llevan ahí; los demás se encienden o apagan aquí con motivo; los «por ciudad o porcentaje» (scopable) se acotan con el
    editor. Compuesto con PanelBloques y ConfirmarMotivo (patrón 2ao). ES/EN por el idioma del admin. */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -28,7 +29,7 @@ export function SistemaFlags({ flags, ciudades, l, editar }: { flags: FlagAdm[];
   const nombre = (id: string) => ciudades.find((c) => c.id === id)?.name ?? id;
   const alcance = (f: Pick<FlagAdm, "scope" | "cities" | "percent">) => f.scope === "all" ? E2("Todas las ciudades", "All cities")
     : f.scope === "city" ? f.cities.map(nombre).join(", ") : `${f.percent} %${f.cities.length ? ` ${E2("en", "in")} ${f.cities.map(nombre).join(", ")}` : ` ${E2("de todas las ciudades", "of all cities")}`}`;
-  const hecho = (m: string) => { setToast(m); setConf(null); setSel(null); router.refresh(); };
+  const hecho = (m: string) => { setToast(m); setConf(null); setSel(null); refrescar(router); };
   const guardar = (f: FlagAdm, c: { enabled: boolean; scope: Alcance; cities: string[]; percent: number }, titulo: string) => setConf({
     titulo, cta: E2("Guardar", "Save"), sub: E2("Aplica al momento en todos los procesos. Queda en la auditoría con tu motivo.", "Applies right away in every process. It goes in the audit log with your reason."),
     plantillas: [E2("Prueba con pocas personas antes de abrirlo a todos.", "Test with a few people before opening it to everyone."), E2("Se apaga mientras se arregla un problema.", "Turned off while a problem is fixed.")],

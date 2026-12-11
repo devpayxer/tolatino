@@ -8,6 +8,7 @@
    Reseñas · Auto-moderación · Cuenta oficial), filtros (ciudad, tipo, estado, reporte, votos, autor, rango, invitados), cursor, el hilo
    con el comentario marcado, «Ocultar los N reportados» con progreso y fallos parciales (la cuenta oficial nunca en lote) y mover de
    ciudad. */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -53,7 +54,7 @@ export function Contenido({ d, f, porPagina, puede, puedeCom, editaCom, auto = n
   const EN = E2("", "x") === "x", TIPO = TIPO_T(E2), PB = PUB(E2);
   const [q, setQ] = useState(f.q), [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast(), [lote, setLote] = useState<Lote>(null);
   const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("c" in p)) u.delete("c"); router.push(`${path}${u.size ? `?${u}` : ""}`); };
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const accion = (x: FilaCont, ocultar: boolean): Promise<ResAdm> => {
     const m = (motivo: string) => x.k === "ccm" ? cmComOcultar(x.id, ocultar, motivo) : x.k === "pub" ? pubOcultar(x.id, ocultar, motivo) : x.k === "rev" ? resenaOcultar(x.biz, x.id, ocultar, motivo) : x.k === "nov" ? novedadOcultar(x.biz, x.id, ocultar, motivo) : x.k === "cm" ? comentarioOcultar(x.biz, x.id, ocultar, motivo) : vacanteOcultar(x.biz, x.id, ocultar, motivo);
     return new Promise((ok) => setConf({
@@ -90,7 +91,7 @@ export function Contenido({ d, f, porPagina, puede, puedeCom, editaCom, auto = n
         setLote({ total: L.items.length, hechos: i + 1, fallos: [...fallos], fin: false });
       }
       setLote({ total: L.items.length, hechos: L.items.length, fallos, fin: true });
-      router.refresh();
+      refrescar(router);
       return { ok: true, mensaje: E2("Lote terminado.", "Batch done.") };
     },
   });

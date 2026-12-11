@@ -3,6 +3,7 @@
    guiados 2at) con lo que El Compa preparó por mensaje — SOBRE ESTA OPERACIÓN, «Así queda» y la barra «EL COMPA LO PREPARÓ · CONFÍRMALO TÚ»
    (cancelar) o «Abrir» (una pantalla) —, siempre con el aviso de IA y «Con una persona». Usado, vencido o de otra cuenta: una línea, sin datos.
    Aquí solo se MUESTRA: lo decide el servidor (acciones.ts → lib/compa/enlace.ts → confirmar()). */
+import { refrescar } from "@/lib/nativo/senal";
 import { useAncho } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -34,7 +35,7 @@ export function EnlaceCompa({ es, token, nombre, e }: { es: boolean; token: stri
       if (r.ok && d === "si") setHecho([{ k: "sys", t: L(r.linea ?? { es: "LISTO", en: "DONE" }) }, { k: "note", t: E2("Listo. ¿Te ayudo con algo más? Escríbeme por aquí o por mensaje.", "Done. Anything else? Write to me here or by message.") }]);
       else if (r.ok) setHecho([{ k: "note", t: E2("Perfecto, la dejamos como está.", "Sure, we'll leave it as is.") }]);
       else setHecho([{ k: "note", t: L(r.msg) }]);
-      router.refresh();
+      refrescar(router);
     } catch { setHecho([{ k: "note", t: E2("No se pudo. Prueba otra vez o habla con una persona.", "It didn't work. Try again or talk to a person.") }]); }
     finally { setBusy(false); }
   };

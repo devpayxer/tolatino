@@ -4,6 +4,7 @@
    PROPONEN UN CAMBIO (Aceptar · No me sirve) · NO PUDO · SIN RESPUESTA · CANCELADA («Ya se rentó» / «Ya se vendió» / «La cancelaste tú»).
    Pasos Enviada · Confirmada · Pasó. Acciones: Cómo llegar · Calendario · Mensaje · Cancelar (gratis, un toque). La dirección exacta de la
    propiedad solo llega confirmada (la manda el servidor). Nada se cobra. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
@@ -36,7 +37,7 @@ export function VisEstado({ x, es }: { x: VisVista; es: boolean }) {
     if (ocupado) return; setOcupado(true); setError(null);
     const r = await visAccion(x.numero, que).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
-    if (r.ok) { setFlash(ok); setTimeout(() => setFlash(null), 3200); router.refresh(); } else setError(es ? r.msg.es : r.msg.en);
+    if (r.ok) { setFlash(ok); setTimeout(() => setFlash(null), 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
   };
   const B = x.negocio.nombre, Q = QUE[x.que], cp = x.copia, llamada = soloLlamada(x.que), prueba = x.que === "prueba", cuando = cuandoVis(x.dia, x.min, es);
   const noFue = x.estado === "done" && x.detalle === "noshow";

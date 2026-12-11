@@ -2,6 +2,7 @@
 /* ONB-NEG-RECUPERAR (To'Latino Recuperar negocio.dc.html, plantilla L24-129): ¿es tuyo? → qué eres → cómo lo
    comprobamos (código por SMS al teléfono del negocio — decisión R1 — o un documento) → estado del reclamo. Nunca se
    piden documentos de identidad. Una persona de To'Latino aprueba. */
+import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -62,7 +63,7 @@ export function Recuperar({ r, cands, ciudad, lang, conSesion, origen, id }: {
       const x = await enviarReclamo(r.id, { rol: f.rol, metodo: paso === "codigo" ? "codigo" : "documento", codigo, doc: doc?.id, docKind: f.docKind, nota: f.nota, origen });
       if (!x.ok) { if (x.entrar) router.push(`/entrar?volver=/recuperar/${id}`); setErr(M(x.mensaje)); return; }
       try { sessionStorage.removeItem(KEY); } catch { /* */ }
-      setPaso("estado"); router.refresh();
+      setPaso("estado"); refrescar(router);
     });
   };
   const reintentar = () => { setPaso("form"); up({ metodo: "documento" }); setDoc(null); };

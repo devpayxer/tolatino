@@ -6,6 +6,7 @@
    una cancelación, un cambio de fecha u hora, el boleto que te mandan) no se apaga.
    Soporte (7i, grupo `support`): lo de tus casos (lo recibimos, te respondieron, quedó resuelto, El Compa te pasó con una persona) no se apaga; el
    horario del equipo sale de Configuración › Soporte. */
+import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { avisosDe } from "@/lib/perfil";
@@ -30,8 +31,8 @@ export function Avisos({ p, es, yo, horaResumen, horaRecordatorio, horarioEquipo
   const ui = useCuentaUi(), router = useRouter();
   const [v, setV] = useState(p);
   // 8c · «En este teléfono» (useEsteTelefono: el permiso del sistema o del navegador y si ESTA sesión tiene un token vivo).
-  const { est, aqui, tg: tgEste } = useEsteTelefono(es, ui.toast, () => router.refresh(), disp.some((d) => d.este));
-  const apagarOtro = (d: Dispositivo) => { void avisosApagar(d.id).then((r) => { ui.toast(r.ok ? E2(`Apagados en ${d.label}.`, `Turned off on ${d.label}.`) : E2("No se pudo.", "Could not.")); router.refresh(); }); };
+  const { est, aqui, tg: tgEste } = useEsteTelefono(es, ui.toast, () => refrescar(router), disp.some((d) => d.este));
+  const apagarOtro = (d: Dispositivo) => { void avisosApagar(d.id).then((r) => { ui.toast(r.ok ? E2(`Apagados en ${d.label}.`, `Turned off on ${d.label}.`) : E2("No se pudo.", "Could not.")); refrescar(router); }); };
   const sinPush = (): string => {
     if (esApp()) return E2("Esta versión de la app todavía no recibe avisos. Te llegan en la campana y por SMS.", "This version of the app does not get notifications yet. You get them in the bell and by SMS.");
     if (typeof window !== "undefined" && !window.isSecureContext) return E2("Los avisos al teléfono necesitan una conexión segura (https). Mientras, te llegan en la campana y por SMS.", "Phone notifications need a secure connection (https). Meanwhile, you get them in the bell and by SMS.");
@@ -96,13 +97,13 @@ export function Avisos({ p, es, yo, horaResumen, horaRecordatorio, horarioEquipo
   const filasMesa = mesas.map((m) => ({
     key: `mesa-${m.id}`, ic: "restaurant", t: E2(`Mesa en ${m.negocio}`, `Table at ${m.negocio}`),
     s: `${es ? m.dia.es : m.dia.en} · ${m.hora} · ${m.p} ${m.p === 1 ? E2("PERSONA", "GUEST") : E2("PERSONAS", "GUESTS")} · ${m.ofrecida ? E2("SE LIBERÓ: TE LA GUARDAMOS", "IT OPENED UP: WE ARE HOLDING IT") : E2("ESPERANDO QUE SE LIBERE", "WAITING FOR IT TO OPEN UP")}`.toUpperCase(),
-    acts: [[E2("Quitar", "Remove"), "secondary", () => void mesaQuitar(m.id).then((r) => { ui.toast(r.ok ? E2("Saliste de la lista de espera.", "You left the waitlist.") : E2("No se pudo.", "Could not.")); router.refresh(); })]] as [string, string, () => void][],
+    acts: [[E2("Quitar", "Remove"), "secondary", () => void mesaQuitar(m.id).then((r) => { ui.toast(r.ok ? E2("Saliste de la lista de espera.", "You left the waitlist.") : E2("No se pudo.", "Could not.")); refrescar(router); })]] as [string, string, () => void][],
   }));
   B.push(alertas.length || filasMesa.length ? { type: "rows", rows: filasMesa.concat(alertas.map((a) => ({
     key: `al-${a.id}`, ic: a.kind === "vacantes" ? "brief" : "search",
     t: a.kind === "vacantes" ? E2(`Vacantes nuevas en ${a.ciudad}`, `New jobs in ${a.ciudad}`) : E2(`«${a.q}» en ${a.ciudad}`, `“${a.q}” in ${a.ciudad}`),
     s: `${E2("DESDE", "SINCE")} ${fecha(a.at, es).toUpperCase()}${a.avisada ? E2(" · YA TE AVISAMOS", " · ALREADY NOTIFIED") : ""}`,
-    acts: [[E2("Quitar", "Remove"), "secondary", () => void alertaQuitar(a.id).then((r) => { ui.toast(r.ok ? E2("Alerta quitada.", "Alert removed.") : E2("No se pudo.", "Could not.")); router.refresh(); })]] as [string, string, () => void][],
+    acts: [[E2("Quitar", "Remove"), "secondary", () => void alertaQuitar(a.id).then((r) => { ui.toast(r.ok ? E2("Alerta quitada.", "Alert removed.") : E2("No se pudo.", "Could not.")); refrescar(router); })]] as [string, string, () => void][],
   }))) } : { type: "note", tone: "info", ic: "search", s: E2("No tienes alertas. En Buscar, «Avísame cuando haya» te avisa cuando llega lo que buscaste; en Empleos, «Avísame de nuevas vacantes»; en una reservación que no se pudo, «Avísame si se libera a esa hora».", "You have no alerts. In Search, “Notify me” tells you when what you searched for arrives; in Jobs, “Notify me of new jobs”; in a reservation that could not be made, “Notify me if it opens up”.") });
   B.push({ type: "sec", t: E2("Horas de silencio", "Quiet hours"), fs: "14px", mt: "8px" }, { type: "rows", rows: [{ ic: "clock", t: E2("De 10 PM a 7 AM", "10 PM to 7 AM"), s: E2("SOLO PASA LO CRÍTICO", "ONLY CRITICAL ONES GET THROUGH"), tog: v.quiet, onTog: () => void tg("quiet") }] });
   return <Marco es={es} code="USR-AVISOS" back="/cuenta" t={E2("Avisos", "Notifications")} s={E2("QUÉ TE LLEGA Y CUÁNDO", "WHAT YOU GET AND WHEN")} blocks={B} yo={yo} ui={ui}

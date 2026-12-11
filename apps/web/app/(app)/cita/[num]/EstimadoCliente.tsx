@@ -2,6 +2,7 @@
 /* Tu cita de taller o de hogar · el estimado (diseño neg-auto-flow.js / neg-hogar-flow.js › citaVals: «Cita auto ·
    estimado», «algo más», «dinero», «listo»). Nada se hace ni se cobra sin tu OK: apruebas línea por línea y solo se retiene
    lo aprobado. Los montos vienen del servidor; aquí solo se suman para mostrar lo que marcas antes de aprobar. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
@@ -35,7 +36,7 @@ export function EstimadoCliente({ c, es, pago, aviso }: { c: CitaVista; es: bool
     setOcupado(false);
     // 9n-4 · 3-D Secure: la hoja del banco y, al confirmar, lo MISMO otra vez (la misma llave: el cobro verificado se reusa).
     if (!r.ok && V.pide(r, () => { void correr(f, ok); })) return;
-    if (r.ok) { aviso(ok); router.refresh(); } else { setError(es ? r.msg.es : r.msg.en); if ("tarjeta" in r && r.tarjeta && tarjeta) setDeclinada(tarjeta.pm); }
+    if (r.ok) { aviso(ok); refrescar(router); } else { setError(es ? r.msg.es : r.msg.en); if ("tarjeta" in r && r.tarjeta && tarjeta) setDeclinada(tarjeta.pm); }
   };
   const conTarjeta = d.tarjeta && !!pago;
   // Lo que se retendría con lo marcado (vista previa: el servidor lo vuelve a calcular al aprobar).

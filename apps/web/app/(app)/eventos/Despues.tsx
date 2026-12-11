@@ -4,6 +4,7 @@
    problema con el pago · Cancelar mis boletos), Cancelar mis boletos (lo que se devuelve y hasta cuándo, del servidor) y Cambiar el nombre.
    La hoja es la de la app (fondo, esquinas de 26 px abajo en el teléfono, centrada en escritorio) como Cita › cancelar. Montos: solo los
    muestra; los decide el servidor al confirmar. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
@@ -126,7 +127,7 @@ export function HojaCancelar({ es, numero, tz, onClose, onDone }: { es: boolean;
             </div>
           </>
         )}
-      {p && p !== "cargando" && !p.boletos.length && <div className="mt-3 flex"><Button variant="secondary" block onClick={() => { onClose(); router.refresh(); }}>{E2("Cerrar", "Close")}</Button></div>}
+      {p && p !== "cargando" && !p.boletos.length && <div className="mt-3 flex"><Button variant="secondary" block onClick={() => { onClose(); refrescar(router); }}>{E2("Cerrar", "Close")}</Button></div>}
     </Hoja>
   );
 }

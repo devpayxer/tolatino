@@ -4,6 +4,7 @@
    postal + teléfono) y la barra fija abajo en el teléfono cuando el formulario no se ve; sin cuenta regresiva ni fecha (v3). En escritorio la vitrina va a
    la derecha. Las dos frases de §1c son líneas fijas (textos-fijas, con candado); lo demás sale del CMS (APP-LANDING-PRE). Estados: sin señal (el envío
    falla y lo dice), ya anotada, código vencido o incorrecto, de fuera de las cinco («Pide tu ciudad»), con negocio («Publica tu negocio»). */
+import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
 import { FilaFree, Wordmark } from "@tolatino/ui";
@@ -65,7 +66,7 @@ export function Landing({ d }: { d: DatosLanding }) {
   const entrar = () => correr(async () => {
     const r = await listaEntrar({ zip, tel, codigo, negocio: negocio(), lang: d.lang });
     if (!r.ok) { setErr(msg(r.msg)); return; }
-    setLugar(r.lugar ?? null); setYa(!!r.ya); setQuitado(false); router.refresh();
+    setLugar(r.lugar ?? null); setYa(!!r.ya); setQuitado(false); refrescar(router);
   });
   const conSesion = () => correr(async () => {
     if (!zipOk) { setErr(t.errZip!); return; }
@@ -74,7 +75,7 @@ export function Landing({ d }: { d: DatosLanding }) {
     setLugar(r.lugar ?? null); setYa(!!r.ya); setQuitado(false);
   });
   const quitar = () => correr(async () => { const r = await listaQuitar(); if (!r.ok) { setErr(msg(r.msg)); return; } setLugar(null); setYa(false); setQuitado(true); setEnviado(false); setCodigo(""); });
-  const idioma = async (l: "es" | "en") => { await cambiarIdioma(l); router.refresh(); };
+  const idioma = async (l: "es" | "en") => { await cambiarIdioma(l); refrescar(router); };
   const copiar = async () => { try { await navigator.clipboard.writeText(d.url); setToast(t.copiado!); } catch { setToast(d.url); } };
 
   /* ── El formulario (o el lugar en la lista) ── */

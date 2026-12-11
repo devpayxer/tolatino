@@ -3,6 +3,7 @@
    o el sistema marcó solo, de todas las ciudades del equipo (el selector del encabezado las limita), por plazo, con cursor; en escritorio la lista y el detalle al lado, en teléfono
    el detalle a pantalla completa. El detalle: estado, de dónde viene, su línea de tiempo (con la nota interna: solo el equipo), los escaneos del boleto, escribir al negocio y
    resolver con motivo (resuelta es final). El servidor decide: cada acción pasa por acciones-puerta-adm.ts → lib/puerta-flujo.ts. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -50,7 +51,7 @@ export function PuertaIncidencias({ filas, siguiente, estado, tipo, res, detalle
   const [toast, setToast] = useToast(), [pend, start] = useTransition();
   const [conf, setConf] = useState<Confirmar | null>(null), [nota, setNota] = useState(""), [msg, setMsg] = useState<string | null>(null);
   const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("antes" in p)) u.delete("antes"); router.push(`${path}${u.size ? `?${u}` : ""}`); };
-  const run = (f: () => ReturnType<typeof puertaIncEstado>, despues?: () => void) => start(async () => { const r = await f(); setToast(r.mensaje ?? ""); if (r.ok) { despues?.(); router.refresh(); } });
+  const run = (f: () => ReturnType<typeof puertaIncEstado>, despues?: () => void) => start(async () => { const r = await f(); setToast(r.mensaje ?? ""); if (r.ok) { despues?.(); refrescar(router); } });
 
   const cab: Bloque[] = [
     { type: "head", eye: E2("CONTENIDO Y OFERTA · EVENTOS Y BOLETOS", "CONTENT AND OFFER · EVENTS AND TICKETS"), t: E2("Incidencias de puerta", "Door incidents"),
@@ -136,7 +137,7 @@ export function PuertaIncidencias({ filas, siguiente, estado, tipo, res, detalle
   const panelDetalle = (volver: boolean) => (hayDetalle ? cuerpo(volver) : null);
   const fuera = conf ? (
     <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 560 }}>
-      <ConfirmarMotivo desk={desk} c={conf} onBack={() => setConf(null)} onDone={(r) => { setConf(null); setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It stays in the audit log.")); router.refresh(); }} />
+      <ConfirmarMotivo desk={desk} c={conf} onBack={() => setConf(null)} onDone={(r) => { setConf(null); setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It stays in the audit log.")); refrescar(router); }} />
     </div>) : null;
 
   return (

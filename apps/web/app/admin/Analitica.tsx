@@ -1,6 +1,7 @@
 "use client";
 /* ADM-ANALIT · Analítica (Super Admin.dc.html secAnalit) con lo que existe en la Fase 1: Resumen (embudo del directorio),
    Gente y negocios, Soporte y confianza, Búsquedas sin oferta y Exportar. Período 7 / 30 / 90 días en la URL. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { fotoFondo, PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
@@ -493,7 +494,7 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
       mes: E2("El día 1, 8 AM", "On the 1st, 8 AM")
     };
     const prog = (k: string) => d.programados?.find((x) => x.tab === k && x.status === "activo");
-    const cambiar = (k: string, cada: string | null) => start(async () => { const r = await programar(k, cada); setToast(r.mensaje ?? ""); if (r.ok) router.refresh(); });
+    const cambiar = (k: string, cada: string | null) => start(async () => { const r = await programar(k, cada); setToast(r.mensaje ?? ""); if (r.ok) refrescar(router); });
     const cuando = (iso: string | null) => (iso ? new Intl.DateTimeFormat(d.l === "en" ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)) : E2("todavía no salió", "not sent yet"));
     const filas: Bloque[] = [{ type: "note", tone: d.exporta ? "info" : "warn", icon: d.exporta ? "calendar" : "lock", t: d.exporta ? E2("Te llegan a tu correo con las cifras de tus ciudades. Solo cifras: nunca quién.", "They arrive in your email with the figures for your cities. Figures only: never who.") : E2("Tu rol no programa reportes.", "Your role cannot schedule reports.") },
       { type: "rows", k: E2("REPORTES PROGRAMADOS", "SCHEDULED REPORTS"), items: TAB.map(([k, tt]) => { const p = prog(k); return { key: k, icon: "calendar", t: tt,

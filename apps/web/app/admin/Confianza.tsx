@@ -3,6 +3,7 @@
    repUsr · chat · medios · apel), cómo funciona, catálogo de sanciones con su efecto en la Comunidad, sancionados, apelaciones (segunda
    revisión), fraude (cuentas por dispositivo, reseñas en ráfaga, redes de votos y seguidores; dispositivos bloqueados) y privacidad
    (solo lectura). La pestaña «Reglas del sello» del prototipo vive en Colas › Sello. Solo bloques del sistema; el servidor decide. */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -26,7 +27,7 @@ export function Confianza({ d, tab }: { d: D; tab: Tab }) {
   const router = useRouter(), path = usePathname(), desk = useAncho() >= 1024, cols = desk ? "repeat(auto-fill,minmax(320px,1fr))" : undefined, { E2 } = useE2();
   EN = E2("", "x") === "x"; const est = EST(E2);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const reportes = d.cola.rep!.n + d.cola.repUsr!.n + d.cola.chat!.n + d.cola.medios!.n, activas = d.sanc.length;
   const B: Bloque[] = [
     { type: "head", eye: "CONTROL", t: E2("Confianza y seguridad", "Trust and safety"), s: E2("Reportes, catálogo de sanciones, apelaciones con segunda revisión, fraude y bloqueos, y privacidad. Toda acción sobre una persona avisa con el motivo y abre la apelación.", "Reports, sanctions catalog, appeals with a second review, fraud and blocks, and privacy. Every action on a person notifies them with the reason and opens the appeal."), h1: desk ? 26 : 22 },

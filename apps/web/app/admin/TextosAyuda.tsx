@@ -2,6 +2,7 @@
 /* 7a · Super Admin › Textos y páginas › Ayuda (hueco #12 de fase7-compa.md: el repo es la fuente; aquí se pausa). Cifras (en uso, pausados,
    por audiencia, último despliegue), chips de audiencia y estado, buscador, la lista (AdminList) con 50 por página y cursor, y el
    historial (help_article_log). Pausar y Volver a usar piden motivo (ConfirmarMotivo, patrón 2ao). */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -20,7 +21,7 @@ export function TextosAyuda({ d, l, aud, est, q, desde, editar }: { d: DatosAyud
   const AUD: Record<Audiencia, string> = { vecino: E2("VECINOS", "NEIGHBORS"), negocio: E2("NEGOCIOS", "BUSINESSES"), portero: E2("PORTEROS", "DOORMEN"), equipo: E2("EQUIPO", "TEAM") };
   const ACCION: Record<string, string> = { edited: E2("Editado", "Edited"), reverted: E2("Edición deshecha", "Edit undone"), indexed: E2("Desplegado", "Deployed"), paused: E2("Pausado", "Paused"), resumed: E2("Vuelto a usar", "Back in use"), flagged: E2("Marcado", "Flagged"), retired: E2("Retirado del repo", "Removed from the repo") };
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast(), [v, setV] = useState(q);
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); refrescar(router); };
   const ir = (p: { aud?: string | null; est?: string | null; q?: string; desde?: string | null }) => {
     const x = new URLSearchParams(); const a = p.aud !== undefined ? p.aud : aud, e = p.est !== undefined ? p.est : est, s = p.q !== undefined ? p.q : q;
     if (a) x.set("aud", a); if (e) x.set("est", e); if (s) x.set("q", s); if (p.desde) x.set("desde", p.desde);

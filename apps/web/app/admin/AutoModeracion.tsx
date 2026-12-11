@@ -3,6 +3,7 @@
    auto-ocultar), sus valores, las listas de términos ES/EN (odio · estafa · inmigración · autolesión) y los límites del día. «Teléfonos»
    no se apaga (lo impone la base) y se ve con candado. La regla de fotos dice si el modelo propio responde y, si está apagada o no
    responde, por qué y qué pasa con las fotos. Cada cambio pide motivo y queda en la auditoría. El servidor decide. */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { fotoFondo, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -50,7 +51,7 @@ export function AutoModeracion({ d, edita, arriba }: { d: AutoMod; edita: boolea
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
   const [lista, setLista] = useState<string>("odio"), [vals, setVals] = useState<{ k: ReglaKey; v: Record<string, string> } | null>(null);
   const valsRef = useRef(vals); valsRef.current = vals;
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); setVals(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); setVals(null); refrescar(router); };
   const sinPermiso = () => setToast(E2("Tu rol no edita reglas.", "Your role can’t edit rules."));
   const reglasT = REGLAS_T(E2), paramsT = PARAMS_T(E2), tiposT = TIPOS_T(E2), tipoL = (k: string, l: string) => tiposT[k] ?? l;
   const lim = (k: keyof typeof LIMITES) => (en ? LIMITES[k].en : LIMITES[k].es);

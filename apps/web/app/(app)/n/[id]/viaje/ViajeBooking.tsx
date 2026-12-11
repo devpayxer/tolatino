@@ -6,6 +6,7 @@
    Lo decide el servidor (reservarViaje); la pantalla solo muestra.
    4y-2: Tu envío (¿cuántas cajas? 1–4, recogida, DESTINATARIO privado, «Lo que no se puede mandar») y Tu mudanza (fotos 1–6,
    recogida y destino; hoy $0, el precio cerrado llega después). */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
@@ -75,7 +76,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
     if (V.pide(r, () => { void enviar(); })) { setOcupado(false); return; }
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
     if ("tarjeta" in r && r.tarjeta && tarjeta) { setDeclinada(tarjeta.pm); clave.current = uuid(); }
-    if ("salida" in r && r.salida) { setSel(null); setPaso(1); router.refresh(); }
+    if ("salida" in r && r.salida) { setSel(null); setPaso(1); refrescar(router); }
   };
   const sigue = () => { if (!okPaso) return; if (paso === 2) return void enviar(); setPaso(paso + 1); window.scrollTo({ top: 0 }); };
   const TT = [esCaja ? E2("Tu envío", "Your shipment") : cot ? E2("Tu mudanza", "Your move") : asiento ? E2("Tu viaje", "Your trip") : E2("Tu viaje", "Your ride"), E2("Día y hora", "Day and time"), E2("Revisa y envía", "Review and send")];

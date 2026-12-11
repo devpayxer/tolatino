@@ -2,6 +2,7 @@
 /* USR-PRIVACIDAD (diseño «To'Latino Mi cuenta» · privV): lo que nunca cambia (tu teléfono solo lo ve el negocio de tu
    pedido o reservación, y solo mientras dura), tus sesiones abiertas (cerrar las otras), Descargar mis datos y Términos que aceptaste (9d) y
    borrar tu cuenta. */
+import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { sesionesDe } from "@/lib/perfil";
@@ -42,14 +43,14 @@ export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null
     const r = await agregarLlave().catch(() => ({ ok: false } as { ok: boolean; cancelado?: boolean; mensaje?: { es: string; en: string } }));
     setOcupado(false);
     if (r.cancelado) return;
-    if (r.ok) { ui.toast(E2(`Listo. La próxima vez entras con ${m.con}.`, `Done. Next time you sign in with ${m.con}.`)); return router.refresh(); }
+    if (r.ok) { ui.toast(E2(`Listo. La próxima vez entras con ${m.con}.`, `Done. Next time you sign in with ${m.con}.`)); return refrescar(router); }
     ui.toast(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo guardar la llave.", "The passkey couldn't be saved."));
   };
   const quitar = (id: string, nombre: string) => ui.setHoja({ title: E2(`¿Quitar la llave de ${nombre}?`, `Remove the passkey on ${nombre}?`), peligro: true,
     sub: E2("Ese dispositivo ya no entra con Face ID ni con la huella. Siempre puedes entrar con el código por texto.", "That device will no longer sign in with Face ID or fingerprint. You can always sign in with the text code."),
-    yes: E2("Quitar", "Remove"), onYes: async () => { const r = await llaveQuitar(id).catch(() => null); ui.setHoja(null); ui.toast(r?.ok ? E2("Quitamos esa llave.", "That passkey was removed.") : r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo.", "Could not do it.")); router.refresh(); } });
+    yes: E2("Quitar", "Remove"), onYes: async () => { const r = await llaveQuitar(id).catch(() => null); ui.setHoja(null); ui.toast(r?.ok ? E2("Quitamos esa llave.", "That passkey was removed.") : r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo.", "Could not do it.")); refrescar(router); } });
   const visto = (iso: string) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
-  const cerrar = async (id: string) => { const r = await sesionCerrar(id).catch(() => null); if (r?.ok) { ui.toast(E2("Cerramos esa sesión.", "That session was signed out.")); router.refresh(); } else ui.toast(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo.", "Could not do it.")); };
+  const cerrar = async (id: string) => { const r = await sesionCerrar(id).catch(() => null); if (r?.ok) { ui.toast(E2("Cerramos esa sesión.", "That session was signed out.")); refrescar(router); } else ui.toast(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo.", "Could not do it.")); };
   const B: (Bloque | null)[] = [
     { type: "sec", t: E2("Quién te ve", "Who sees you"), fs: "14px", mt: "0" },
     { type: "rows", rows: [

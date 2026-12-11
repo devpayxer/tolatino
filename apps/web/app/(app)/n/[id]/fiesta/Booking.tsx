@@ -4,6 +4,7 @@
    a tu lugar, ¿dónde es la fiesta?) → 3 Revisa y envía (precio, cómo se paga, tu depósito en cada caso, avisos por SMS).
    En el teléfono un paso a la vez; en escritorio, todo en una página con la columna de pago. La línea fija «La fecha no es
    tuya hasta que te la confirmen.» va en cada paso. Lo decide el servidor (pedirFecha); la pantalla solo muestra. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
@@ -84,7 +85,7 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
     if (V.pide(r, () => { void enviar(); })) { setOcupado(false); return; }
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
     if ("tarjeta" in r && r.tarjeta && tarjeta) { setDeclinada(tarjeta.pm); clave.current = uuid(); }
-    if ("fecha" in r && r.fecha) { setH(null); setPaso(1); router.refresh(); }
+    if ("fecha" in r && r.fecha) { setH(null); setPaso(1); refrescar(router); }
   };
   const sigue = () => { if (!okPaso) return; if (paso === 2) return void enviar(); setPaso(paso + 1); window.scrollTo({ top: 0 }); };
   const TT = vis ? [E2("Tu visita", "Your tour"), E2("Día y hora", "Day and time"), E2("Revisa y envía", "Review and send")] : [E2("Tu fiesta", "Your party"), E2("Fecha y hora", "Date and time"), E2("Revisa y envía", "Review and send")];

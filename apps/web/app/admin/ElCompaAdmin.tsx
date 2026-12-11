@@ -7,6 +7,7 @@
    ESCRIBEN (HBars), COPILOTO EN SOPORTE, MARCADAS POR EL EQUIPO, PERSONAS DEL EQUIPO y «LO QUE EL COMPA NO SUPO · PARA EL CENTRO DE AYUDA» con
    «Anotado» / «Corregido en {artículo}»), CONVERSACIONES (+ RESULTADO «Marcadas»; la ficha compaDetail con «Marcar respuesta incorrecta» con
    motivo / «Quitar la marca» y su HISTORIAL), NEGOCIOS e INTERRUPTORES Y TOPE (+ Canales de 7h). */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -77,7 +78,7 @@ export function ElCompaAdmin({ d, tab, uso, res, canal = null, buscar = null, an
   const { NIVEL, CANAL, RESULTADO, MOTIVO, MARCA, SUP, RES_E, SAL, MODO, ACC_T, ACC_E, MOTOR, ACCION } = mapas(E2);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast(), [q, setQ] = useState(buscar ?? "");
   const [sim, setSim] = useState<{ num: string; tel: string; txt: string; res: Simulado | null; busy: boolean }>({ num: canales?.numeros[0]?.id ?? "", tel: "", txt: "", res: null, busy: false });
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); refrescar(router); };
   const ir = (p: { tab?: string; uso?: string | null; res?: string | null; canal?: string | null; buscar?: string | null; antes?: string | null; cp?: string | null; ns?: string | null }) => {
     const x = new URLSearchParams(), t = p.tab ?? tab, u = p.uso !== undefined ? p.uso : uso, r = p.res !== undefined ? p.res : res;
     const ca = p.canal !== undefined ? p.canal : canal, bq = p.buscar !== undefined ? p.buscar : buscar;
@@ -210,7 +211,7 @@ export function ElCompaAdmin({ d, tab, uso, res, canal = null, buscar = null, an
       setSim({ ...sim, busy: true });
       const r = await compaSimular(sim.num, sim.tel, sim.txt).catch(() => ({ ok: false as const, msg: E2("No se pudo. Prueba otra vez.", "It didn’t work. Try again.") }));
       setSim((x) => ({ ...x, busy: false, res: r, txt: r.ok ? "" : x.txt }));
-      router.refresh();
+      refrescar(router);
     };
     B.push(
       { type: "kpis", cols: desk ? "repeat(4,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [

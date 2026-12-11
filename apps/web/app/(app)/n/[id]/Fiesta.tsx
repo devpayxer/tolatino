@@ -4,6 +4,7 @@
    va en la pestaña, la hoja, el Resumen, el riel y Tu fecha. El calendario es el real (fechas ocupadas derivadas en el
    servidor); el teléfono solo muestra. Guardar tu fecha no aparta nada. Compuesto con el sistema de diseño (Button, Chip,
    Icon). Hueco del diseño: «Otra fecha» con el selector de fecha del teléfono (REVISION). */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ComponentType, type MouseEvent } from "react";
@@ -67,7 +68,7 @@ export function useFiesta(fp: FiestaPublico | null, es: boolean, pro: boolean) {
     if (!fp.sesion) { guardarLocal(f); setFecha(f); return null; }
     const r = await tuFechaGuardar(f).catch(() => null);
     if (!r || !r.ok) return r && !r.ok ? nm(r.msg) : E2("No se pudo guardar.", "Could not save.");
-    setFecha(r.fecha); router.refresh(); return null;
+    setFecha(r.fecha); refrescar(router); return null;
   };
   return { fp, es, E2, nm, pro, secs, notes, riel, desde, linea, fecha, dispo, diaF, hoja, fechaHoja, setFechaHoja, guardar, llamar, llegar, router,
     abrir: (id: string, e?: MouseEvent) => { stop(e); if (pro) setHoja(id); }, cerrar: () => setHoja(null), top: fp.servicios.slice(0, pro ? 4 : 5).map(item) };

@@ -3,6 +3,7 @@
    doorDet L3091 «modo puerta»; apps-delivery-checkin.md §2.5 Monitor en vivo). En vez del «Código de un uso · sin cuenta» del prototipo,
    el portero entra con SU cuenta + el código de invitación (§6 #11), como el Repartidor. El modo puerta del panel abre la sesión de esta
    persona como miembro del negocio y escanea con la misma pieza de To'Latino Puerta (Escanear), con los mismos resultados. Sin montos (D1). */
+import { refrescar } from "@/lib/nativo/senal";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -166,10 +167,10 @@ export function PuertaCamaraPanel({ sesion, es, reentrada, libre, onCerrar }: { 
       <div style={{ maxWidth: 560, margin: "0 auto", padding: "18px 16px 30px", display: "flex", flexDirection: "column", gap: 12, boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
           <span style={{ font: "800 20px Sora,sans-serif", color: "var(--tl-white)" }}>{es ? "Modo puerta" : "Door mode"}</span>
-          <span role="button" tabIndex={0} onClick={() => { onCerrar(); router.refresh(); }} onKeyDown={(e) => { if (e.key === "Enter") { onCerrar(); router.refresh(); } }}
+          <span role="button" tabIndex={0} onClick={() => { onCerrar(); refrescar(router); }} onKeyDown={(e) => { if (e.key === "Enter") { onCerrar(); refrescar(router); } }}
             style={{ height: 44, padding: "0 16px", borderRadius: 13, border: "1px solid var(--tl-dark-line)", color: "var(--tl-white)", display: "grid", placeItems: "center", font: "700 13px Manrope,sans-serif", cursor: "pointer" }}>{es ? "Listo" : "Done"}</span>
         </div>
-        <Escanear sesion={sesion} es={es} reentrada={reentrada} libre={libre} onCerrada={() => { onCerrar(); router.refresh(); }} />
+        <Escanear sesion={sesion} es={es} reentrada={reentrada} libre={libre} onCerrada={() => { onCerrar(); refrescar(router); }} />
       </div>
     </div>);
 }
@@ -181,10 +182,10 @@ export function PuertaVivo({ negocio, fecha }: { negocio: string; fecha: string 
     let s: EventSource | null = null, poll: ReturnType<typeof setInterval> | null = null;
     try {
       s = new EventSource(`/api/puerta/vivo?negocio=${encodeURIComponent(negocio)}&fecha=${fecha}`);
-      s.addEventListener("resumen", () => { if (Date.now() - ultimo.current > 3000) { ultimo.current = Date.now(); router.refresh(); } });
-      s.onerror = () => { if (!poll) poll = setInterval(() => router.refresh(), 5000); };
+      s.addEventListener("resumen", () => { if (Date.now() - ultimo.current > 3000) { ultimo.current = Date.now(); refrescar(router); } });
+      s.onerror = () => { if (!poll) poll = setInterval(() => refrescar(router), 5000); };
       s.onopen = () => { if (poll) { clearInterval(poll); poll = null; } };
-    } catch { poll = setInterval(() => router.refresh(), 5000); }
+    } catch { poll = setInterval(() => refrescar(router), 5000); }
     return () => { s?.close(); if (poll) clearInterval(poll); };
   }, [negocio, fecha, router]);
   return null;

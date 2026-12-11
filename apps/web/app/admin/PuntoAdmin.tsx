@@ -2,6 +2,7 @@
 /* 9m · Super Admin › Negocio › Ficha › «Punto en el mapa» (decisión AC): el punto que ven la página, el mapa y el Repartidor; «Corregir el punto»
    mueve el mapa propio debajo del pin (MapaPin) y se guarda con motivo (puntoCorregir: neg:editar, auditoría con el antes y el después; el dueño lo
    ve en Panel › Dirección y mapa). Compuesto con piezas del sistema (Button, MapaPin sobre RadiusMap). */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ComponentType } from "react";
@@ -21,7 +22,7 @@ export function PuntoAdmin({ id, lat, lng, centro, fijado, motivoFijado, puede }
     if (!pin) return;
     const r = await puntoCorregir(id, pin[0], pin[1], motivo);
     setMsg({ ok: r.ok, t: r.mensaje ?? (r.ok ? E2("Listo.", "Done.") : E2("No se pudo.", "Couldn’t do it.")) });
-    if (r.ok) { setAbierto(false); setPin(null); setMotivo(""); router.refresh(); }
+    if (r.ok) { setAbierto(false); setPin(null); setMotivo(""); refrescar(router); }
   });
   return (
     <div data-pieza="punto-admin" style={{ borderRadius: 18, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.08)", padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>

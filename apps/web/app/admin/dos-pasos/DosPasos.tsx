@@ -7,6 +7,7 @@
    · llave: tiene llave de acceso → salir y entrar con ella.
    · bloqueado: 5 intentos malos en 15 minutos.
    El servidor decide todo (lib/equipo/dos-pasos.ts); aquí solo se muestra. ES/EN por la cookie del idioma, sin emoji. */
+import { refrescar } from "@/lib/nativo/senal";
 import { FIJAS } from "@/lib/textos-fijas";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
@@ -42,7 +43,7 @@ export function DosPasos({ estado, espera, quedan, l }: { estado: Exclude<Estado
     B.push(head(E2("Guarda tus códigos de recuperación", "Save your recovery codes")),
       { type: "note", tone: "warn", icon: "lock", t: E2("Cada uno sirve una sola vez si pierdes el teléfono con tu app de códigos. Guárdalos donde no se pierdan (tu gestor de contraseñas o en papel). No se vuelven a mostrar.", "Each one works once if you lose the phone with your code app. Keep them somewhere safe (your password manager or on paper). They are not shown again.") },
       { type: "rows", k: E2(`${codigos.length} CÓDIGOS · UNA VEZ CADA UNO`, `${codigos.length} CODES · ONCE EACH`), items: codigos.map((c, i) => ({ key: c, icon: "key", t: c, s: E2(`Código ${i + 1}`, `Code ${i + 1}`), compact: true })) },
-      { type: "acts", items: [{ l: E2("Ya los guardé", "I saved them"), v: "action", onClick: () => { router.replace("/admin"); router.refresh(); } }] });
+      { type: "acts", items: [{ l: E2("Ya los guardé", "I saved them"), v: "action", onClick: () => { router.replace("/admin"); refrescar(router); } }] });
   } else if (estado === "alta") {
     B.push(head(E2("Da de alta tu app de códigos", "Set up your code app")));
     if (!alta) {
@@ -73,7 +74,7 @@ export function DosPasos({ estado, espera, quedan, l }: { estado: Exclude<Estado
   if (estado === "codigo" && !rec) {
     pie.push(campoCodigo, { type: "acts", items: [
       { l: pend ? E2("Revisando…", "Checking…") : E2("Entrar", "Enter"), v: "action", off: pend || codigo.length !== 6, onClick: () => start(async () => {
-        setErr(null); const r = await accionCodigo(codigo); setCodigo(""); if (r.ok) { router.replace("/admin"); router.refresh(); } else msg(r.msg); }) },
+        setErr(null); const r = await accionCodigo(codigo); setCodigo(""); if (r.ok) { router.replace("/admin"); refrescar(router); } else msg(r.msg); }) },
       { l: E2("Usar un código de recuperación", "Use a recovery code"), v: "secondary", onClick: () => { setRec(true); setErr(null); } }] });
   }
   if (estado === "codigo" && rec) {
@@ -81,7 +82,7 @@ export function DosPasos({ estado, espera, quedan, l }: { estado: Exclude<Estado
       help: E2(`Te quedan ${quedanAhora ?? quedan}. Cada uno sirve una vez.`, `You have ${quedanAhora ?? quedan} left. Each one works once.`) },
     { type: "acts", items: [
       { l: pend ? E2("Revisando…", "Checking…") : E2("Entrar con el código de recuperación", "Enter with the recovery code"), v: "action", off: pend || recuperacion.replace(/[^A-Z0-9]/g, "").length !== 8, onClick: () => start(async () => {
-        setErr(null); const r = await accionRecuperacion(recuperacion); setRecuperacion(""); if (r.ok) { setQuedanAhora(r.quedan ?? null); router.replace("/admin"); router.refresh(); } else msg(r.msg); }) },
+        setErr(null); const r = await accionRecuperacion(recuperacion); setRecuperacion(""); if (r.ok) { setQuedanAhora(r.quedan ?? null); router.replace("/admin"); refrescar(router); } else msg(r.msg); }) },
       { l: E2("Volver al código de la app", "Back to the app code"), v: "secondary", onClick: () => { setRec(false); setErr(null); } }] });
   }
   if (err) pie.push({ type: "note", tone: "danger", icon: "warning", t: err });

@@ -3,6 +3,7 @@
    su huella; compuesto con PanelBloques, Icon y Button del sistema). Una fila por tipo de llave: la viva (versión, huella, quién, cuándo,
    vence, lecturas) o «Falta». Subir: el código otra vez al teléfono del Admin → el archivo → la huella. Retirar con motivo. El contenido de
    una llave nunca llega a esta pantalla (el servidor solo contesta la huella). */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -39,14 +40,14 @@ export function Integraciones({ filas, tipos, admin, listo, subir: subirInicial 
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), cuando = cuandoE(E2), nomT = (t: Tipo) => E2(t.es, t.en ?? t.es);
   // 8g · Desde Integraciones › Wallet se llega directo a «Subir» del certificado del pase o de la cuenta de Google (?subir=).
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast(), [subir, setSubir] = useState<Tipo | null>(admin && listo ? tipos.find((t) => t.k === subirInicial) ?? null : null);
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); refrescar(router); };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
       <PanelBloques bloques={[{ type: "head", eye: E2("SISTEMA · INTEGRACIONES", "SYSTEM · INTEGRATIONS"), t: E2("Llaves de las tiendas", "Store keys"), onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
       <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
       <Toast t={toast} desk={desk} />
     </div>);
-  if (subir) return <Subir t={subir} desk={desk} onBack={() => setSubir(null)} onHecho={(m) => { setSubir(null); setToast(m); router.refresh(); }} />;
+  if (subir) return <Subir t={subir} desk={desk} onBack={() => setSubir(null)} onHecho={(m) => { setSubir(null); setToast(m); refrescar(router); }} />;
   const vivas = new Map(filas.filter((f) => !f.retirada).map((f) => [f.kind as string, f]));
   const B: Bloque[] = [
     { type: "head", eye: E2("SUPER ADMIN · SISTEMA", "SUPER ADMIN · SYSTEM"), t: E2("Integraciones", "Integrations"), s: E2("Las llaves que Apple y Google entregan solo al dueño de la cuenta viven aquí, cifradas en el servidor. Se ve su huella, nunca su contenido; cada lectura queda anotada.", "The keys Apple and Google give only to the account owner live here, encrypted on the server. You see their fingerprint, never their content; every read is logged."), h1: desk ? 26 : 22 },
@@ -68,7 +69,7 @@ export function Integraciones({ filas, tipos, admin, listo, subir: subirInicial 
       tag: f ? E2("VIVA", "LIVE") : E2("FALTA", "MISSING"), tone: f ? "signal" : "neutral",
       ...(admin && listo ? { acts: [
         { l: f ? E2("Reemplazar", "Replace") : E2("Subir archivo", "Upload file"), icon: "plus", onClick: () => setSubir(t) },
-        ...(f ? [{ l: E2("Comprobar", "Check"), icon: "check", onClick: () => { void llaveComprobar(f.id).then((r) => { setToast(r.mensaje ?? ""); router.refresh(); }); } },
+        ...(f ? [{ l: E2("Comprobar", "Check"), icon: "check", onClick: () => { void llaveComprobar(f.id).then((r) => { setToast(r.mensaje ?? ""); refrescar(router); }); } },
           { l: E2("Retirar", "Withdraw"), icon: "trash", onClick: () => setConf({ titulo: E2(`Retirar ${nomT(t)}`, `Withdraw ${nomT(t)}`), cta: E2("Retirar", "Withdraw"), peligro: true, sub: E2(`Versión ${f.version} · ${huellaCorta(f.fingerprint)}. Deja de usarse al instante; el registro queda.`, `Version ${f.version} · ${huellaCorta(f.fingerprint)}. Stops being used immediately; the record stays.`), plantillas: [E2("La llave se filtró o se revocó en Apple / Google", "The key leaked or was revoked at Apple / Google"), E2("Ya no se usa", "No longer used")], nota: "interna", hacer: (m) => llaveRetirar(f.id, m) }) }] : []),
       ] } : {}),
     };

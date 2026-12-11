@@ -7408,6 +7408,25 @@ const guardianes = {
      navigator.onLine ni escucha online/offline fuera de lib/nativo/senal.ts, y una pantalla que ofrece «hay señal» lo confirma contra nuestro
      servidor (haySenal/useSenal), nunca con el teléfono solo. El humo de Android lo comprueba en el emulador. Al revés: leer navigator.onLine
      en una isla, quitar setNetworkAvailable o el registro del escucha, o quitar el permiso de apps.json → falla. */
+  /* 12 dic (QA2) · refrescoConGuarda: router.refresh() SIN RED recarga la página entera (Next cae a navegación del navegador al no poder pedir el árbol) y la
+     deja EN BLANCO, sin aviso y sin lo escrito. Se vio en /pedido/<n> y /reserva/<n> a los 20 s sin señal (su sondeo cada 15–20 s) y en cualquier pantalla
+     cuya acción fallaba sin red y luego refrescaba (132 archivos). Todo refresco de pantalla pasa por refrescar(router) de lib/nativo/senal.ts, que sin red
+     no hace nada; en el panel, además, run() avisa «Sin conexión» antes de llamar la acción. Quien llame router.refresh() por su cuenta rompe esto. */
+  refrescoConGuarda() {
+    const G = "refrescoConGuarda", S = "apps/web/lib/nativo/senal.ts", P = "apps/web/app/panel/Panel.tsx";
+    for (const f of codigo) {
+      if (!/^(apps\/web|packages\/ui)\/.*\.(tsx?|jsx?|mjs)$/.test(f) || f === S) continue;
+      const t = sinComent(f);
+      if (/\.refresh\(\)/.test(t)) falla(G, f, 0, "router.refresh() directo: sin red recarga la página entera y la deja en blanco; usa refrescar(router) de lib/nativo/senal.ts");
+      if (/\brouter\.refresh\b(?!\()/.test(t)) falla(G, f, 0, "router.refresh pasado como función: usa refrescar(router)");
+    }
+    if (!existsSync(S)) return falla(G, S, 0, "falta la señal compartida");
+    const s = sinComent(S);
+    if (!/export function refrescar\(router: \{ refresh: \(\) => void \}\): void \{\s*if \(!sinRed\(\)\) router\.refresh\(\);\s*\}/.test(s)) falla(G, S, 0, "refrescar(router) refresca solo si hay red: «if (!sinRed()) router.refresh();»");
+    if (existsSync(P)) {
+      if (!/const run = useCallback\([^]*?if \(sinRed\(\)\) \{ toast\([^]*?start\(async/.test(sinComent(P))) falla(G, P, 0, "run() del panel avisa «Sin conexión» y no llama la acción cuando sinRed()");
+    }
+  },
   senalHonesta() {
     const G = "senalHonesta", S = "apps/web/lib/nativo/senal.ts";
     for (const f of codigo) {
@@ -13256,7 +13275,7 @@ const guardianes = {
       if (/clave\.current = uuid\(\);[^\n]*\n[^\n]*V\.pide\(/.test(t)) falla(G, f, 0, "la clave no cambia antes de la hoja: al confirmar se vuelve a enviar con la MISMA (si no, sería otro cobro)");
     }
     const PA = "apps/web/app/panel/Panel.tsx", s = sinComent(S);
-    if (!/V\.pide\(r, \(\) => \{ router\.refresh\(\); \}\)/.test(sinComent(PA))) falla(G, PA, 0, "«Volver a Pro» abre la hoja del banco en Tu plan y, al confirmar, solo vuelve a leer el plan (nunca cobra otra vez)");
+    if (!/V\.pide\(r, \(\) => \{ refrescar\(router\); \}\)/.test(sinComent(PA))) falla(G, PA, 0, "«Volver a Pro» abre la hoja del banco en Tu plan y, al confirmar, solo vuelve a leer el plan (nunca cobra otra vez)");
     if (!/enSesion \? null : await \(await import\("\.\/avisos"\)\)\.avisarNegocio\(s\.business_id, "pro_verify"/.test(s) && !/if \(!enSesion[^\n]*avisarNegocio\(s\.business_id, "pro_verify"/.test(s)) falla(G, S, 0, "en sesión (Volver a Pro) la hoja se abre ahí: no se manda además el aviso con el enlace");
     if (!/\["past_due", "active", "trial", "canceling", "ended"\]\.includes\(s\.status\)/.test(cuerpoFn(s, "completarRenovacion")) || !/const vuelve = s\.status === "ended" && a\.desde_free;/.test(cuerpoFn(s, "completarRenovacion"))) falla(G, S, 0, "la verificación de «Volver a Pro» (desde Free) deja Pro activo: si no, el banco cobra y el plan sigue en Free");
     // 27 nov (LAUNCH 9q «Rentas: 3-D Secure al recogerlas») · El depósito de una renta que el banco pide verificar al recogerla (fuera de sesión) no se suelta
@@ -13578,7 +13597,7 @@ const guardianes = {
       const ui = existsSync(UIx) ? sinComent(UIx) : "", hj = existsSync(HJ) ? sinComent(HJ) : "";
       // Al confirmar, la pantalla solo vuelve a leer la renta (el servidor ya aplicó el día): nunca vuelve a pedir «un día más» (con otra clave sería OTRO día).
       const pd = (ui.match(/const pide = !x\.ok && que === "dia" && V\.pide\(x, \(\) => \{[^\n]*\}\);/) ?? [""])[0];
-      if (!/useVerificacion\(es, pago\?\.modo, pago\?\.pk\)/.test(ui) || !/\{V\.hoja\}/.test(ui) || !/router\.refresh\(\); \}\);$/.test(pd) || /hacer\(/.test(pd)
+      if (!/useVerificacion\(es, pago\?\.modo, pago\?\.pk\)/.test(ui) || !/\{V\.hoja\}/.test(ui) || !/refrescar\(router\); \}\);$/.test(pd) || /hacer\(/.test(pd)
         || !/\(r\.st === "out" && r\.banco\?\.que === "dia"\)[^\n]*router\.push\(`\/pago\/verificar\?pi=/.test(ui)
         || !/const conTarjeta = \(v: VerificarT\) => v\.renovacion \|\| !!v\.renta \|\| v\.que === "plan" \|\| v\.que === "patrocinio";/.test(hj) || !/conTarjeta\(v\) && v\.pm \? await s\.confirmCardPayment\(/.test(hj))
         falla(G, UIx, 0, "«un día más» abre la hoja del banco en la renta y, al confirmar, vuelve a enviar lo mismo con la misma clave; la hoja confirma con la tarjeta guardada (fuera de sesión: la renovación de Pro, la renta, el plan, la renovación del patrocinio)");
@@ -19157,14 +19176,14 @@ const guardianes = {
       if (/createElement\(\s*["'`]form["'`]\s*\)|\.submit\(\s*\)/.test(t)) falla(G, f, 0, "arma o envía un formulario a mano: los archivos se bajan con bajarPorPost (lib/bajar-post.ts), que no deja que Safari corte la descarga");
       for (const m of t.matchAll(/\b(bajarPorPost|bajarArchivo)\(/g)) {
         const ini = m.index + m[0].length - 1, fin = cierre(t, ini), args = t.slice(ini, fin), tras = t.slice(fin).split(/\}|\n/)[0], ln = t.slice(0, m.index).split("\n").length;
-        if (/router\.(refresh|push|replace)\(|location\.(assign|replace|reload)\(|location\.href\s*=/.test(tras)) falla(G, f, ln, `${m[1]} con el router (o location) en el mismo paso: en Safari corta la descarga; lo de después va en su \`despues\``);
-        if (/(?<!=>\s*)router\.(refresh|push|replace)\(/.test(args)) falla(G, f, ln, `${m[1]} recibe router.…() ya llamado: va como función en \`despues\` (() => router.refresh())`);
+        if (/router\.(refresh|push|replace)\(|refrescar\(router\)|location\.(assign|replace|reload)\(|location\.href\s*=/.test(tras)) falla(G, f, ln, `${m[1]} con el router (o location) en el mismo paso: en Safari corta la descarga; lo de después va en su \`despues\``);
+        if (/(?<!=>\s*)(router\.(refresh|push|replace)\(|refrescar\(router\))/.test(args)) falla(G, f, ln, `${m[1]} recibe router.…() ya llamado: va como función en \`despues\` (() => router.refresh())`);
       }
     }
     // «Exportar sus datos»: desde hecho (la acción ya terminó), una sola vez, y refrescar en `despues`.
     if (!existsSync(UI) || !existsSync(AU)) return falla(G, UI, 0, "falta Usuarios 360° o sus acciones");
     const ui = sinComent(UI), he = /const hecho = \(r: ResAdm & \{ enlace\?: string \}\) => \{([\s\S]*?)\n  \};/.exec(ui)?.[1] ?? "";
-    if (!/if \(r\.enlace\) bajarPorPost\(`\/api\/admin\/usuarios\/archivo\/\$\{encodeURIComponent\(r\.enlace\)\}`, \(\) => router\.refresh\(\)\);\s*else router\.refresh\(\);/.test(he) || (ui.match(/\bbajarPorPost\(/g) ?? []).length !== 1)
+    if (!/if \(r\.enlace\) bajarPorPost\(`\/api\/admin\/usuarios\/archivo\/\$\{encodeURIComponent\(r\.enlace\)\}`, \(\) => refrescar\(router\)\);\s*else refrescar\(router\);/.test(he) || (ui.match(/\bbajarPorPost\(/g) ?? []).length !== 1)
       falla(G, UI, 0, "Usuarios 360°: «Exportar sus datos» se baja una vez, desde hecho (con la acción ya terminada), y refresca cuando la descarga arrancó (despues), no a la vez");
     const au = sinComent(AU), ex = cuerpoFn(au, "exportarDatos"), hc = cuerpoFn(au, "hacer");
     if (!/\{ borrada: true, sinRevalidar: true \}\);/.test(ex) || /listo\(id\);\s*return \{ \.\.\.r, enlace: a\.enlace \};|revalidatePath\(/.test(ex) || !/if \(!opc\.sinRevalidar\) listo\(id\);/.test(hc))
@@ -22862,7 +22881,7 @@ const guardianes = {
     // 29 nov (revisión de Fable de 0243) · Al confirmar con el banco «un día más», la pantalla solo vuelve a leer la renta: el día ya lo aplicó el cierre de la
     // verificación. Si volviera a llamar rentaAccion, con otra clave (otro toque, la pantalla recargada) cobraría otro día.
     { const iP = ui.indexOf('que === "dia" && V.pide(x, () => {'), cb = iP < 0 ? "" : ui.slice(iP, ui.indexOf("});", iP));
-      if (iP < 0 || /rentaAccion\(/.test(cb) || !/router\.refresh\(\)/.test(cb)) falla(G, UI, 0, "al confirmar «un día más» con el banco la pantalla solo vuelve a leer la renta (router.refresh), nunca vuelve a mandar la acción: con otra clave sería otro día"); }
+      if (iP < 0 || /rentaAccion\(/.test(cb) || !/refrescar\(router\)/.test(cb)) falla(G, UI, 0, "al confirmar «un día más» con el banco la pantalla solo vuelve a leer la renta (router.refresh), nunca vuelve a mandar la acción: con otra clave sería otro día"); }
     const mig = readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).map((y) => readFileSync(`packages/db/migrations/${y}`, "utf8")).join("\n");
     if (!/create unique index if not exists offsession_charges_toque on offsession_charges \(kind, ref_id, \(detail->>'toque'\)\) where detail \? 'toque';/.test(mig)) falla(G, "packages/db/migrations", 0, "la base no deja dos cobros con la misma clave del toque");
   },

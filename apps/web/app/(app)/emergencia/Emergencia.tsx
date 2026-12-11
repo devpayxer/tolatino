@@ -2,6 +2,7 @@
 /* APP-NEG-HOGAR-EMERGENCIA (diseño neg-hogar-mas.js › emForm): tu casa, qué pasa (elige uno), cómo entrar si no estás,
    fotos opcionales (hasta 3), para cuándo (ahora o en 3 horas, con el rango de salidas con recargo), cómo funciona y la línea
    del 911, que nunca se suaviza. Hoy no se cobra nada. Compuesto con el sistema de diseño. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -26,7 +27,7 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
   // Tu casa: con la hoja «Tu casa» del negocio de donde vienes (la misma de la ficha); al guardarla se recalculan los que llegan.
   const v = useOficio(op, es, yo), casa = v ? v.casa : casa0;
   const casaId = casa?.id ?? null, primera = useRef(casaId);
-  useEffect(() => { if (casaId !== primera.current) { primera.current = casaId; router.refresh(); } }, [casaId, router]);
+  useEffect(() => { if (casaId !== primera.current) { primera.current = casaId; refrescar(router); } }, [casaId, router]);
   const [ek, setEk] = useState<string | null>(ek0), [nota, setNota] = useState(""), [acceso, setAcceso] = useState(""), [cuando, setCuando] = useState("now");
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null), clave = useRef(uuid());

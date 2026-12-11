@@ -2,6 +2,7 @@
 /* 9m · «Entra para pedir» (AuthSheet 2m del sistema, L240, L1538): la hoja sobre lo que estabas viendo (tu pedido se queda igual), bilingüe y con los
    errores que manda el servidor (role="alert"). Teléfono → código por SMS → «Verificar y seguir». Quien ya tenía cuenta sigue directo a donde iba;
    una cuenta nueva pasa por «Tú» (solo el nombre, como el prototipo) y vuelve. En el sandbox se ve el código de prueba (como en Entra). Escape cierra. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
@@ -34,7 +35,7 @@ export function HojaEntrar({ es, destino, titulo, sub, onClose }: { es: boolean;
     setOcupado(false);
     if (!r.ok) return msg(r);
     // Con nombre: sigue a donde iba. Cuenta nueva: «Tú» (solo el nombre) y vuelve aquí (Entra lo hace con ?volver=).
-    if (r.nombre) { router.push(destino); router.refresh(); return; }
+    if (r.nombre) { router.push(destino); refrescar(router); return; }
     router.push(`/entrar?volver=${encodeURIComponent(destino)}`);
   };
   return (

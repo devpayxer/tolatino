@@ -6,6 +6,7 @@
    disponible), RSVP «Voy» con personas, «Ya no voy», «Cupo lleno», «Invita», galería, organizador,
    «Antes de ir», la política y «Te puede gustar». Teléfono: barra fija abajo; escritorio: la columna de 372 px. El cupo lo cuenta la base:
    la pantalla solo pide y muestra lo que contestó. */
+import { refrescar } from "@/lib/nativo/senal";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
@@ -46,30 +47,30 @@ export function FichaEvento({ f, es }: { f: FichaEvt; es: boolean; conSesion: bo
   const rsvp = (n: number) => start(async () => {
     const r = await evtRsvp(f.fecha, n).catch(() => null);
     if (r && !r.ok && r.entrar) return entrar();
-    if (!r?.ok) { toast(r?.msg ? L(r.msg) : E2("Sin conexión. Prueba otra vez.", "No connection. Try again.")); if (r?.lleno) router.refresh(); return; }
+    if (!r?.ok) { toast(r?.msg ? L(r.msg) : E2("Sin conexión. Prueba otra vez.", "No connection. Try again.")); if (r?.lleno) refrescar(router); return; }
     toast(rv ? E2(`Listo: van ${n}.`, `Done: ${n} going.`) : E2("Nos vemos ahí. Tu RSVP está guardado.", "See you there. Your RSVP is saved."));
-    router.refresh();
+    refrescar(router);
   });
   const yaNoVoy = () => start(async () => {
     const r = await evtQuitarRsvp(f.fecha).catch(() => null);
     if (r && !r.ok && r.entrar) return entrar();
     if (!r?.ok) { toast(r?.msg ? L(r.msg) : E2("Sin conexión. Prueba otra vez.", "No connection. Try again.")); return; }
     toast(E2("Quitamos tu RSVP. Gracias por liberar el lugar.", "We removed your RSVP. Thanks for freeing the spot."));
-    router.refresh();
+    refrescar(router);
   });
   // 6d · Lista de espera (agotado): anotarse con cuántos son, salir, o pagar el lugar que se liberó (30 min, del servidor).
   const anotarLista = (n: number) => start(async () => {
     const r = await esperaAnotar(f.fecha, n).catch(() => null);
     if (r && !r.ok && r.entrar) return entrar();
-    if (!r?.ok) { toast(r?.msg ? L(r.msg) : E2("Sin conexión. Prueba otra vez.", "No connection. Try again.")); router.refresh(); return; }
+    if (!r?.ok) { toast(r?.msg ? L(r.msg) : E2("Sin conexión. Prueba otra vez.", "No connection. Try again.")); refrescar(router); return; }
     toast(E2(`Estás en la lista · #${r.pos}. Si se libera un lugar, te avisamos en Avisos y lo guardamos a tu nombre.`, `You are on the list · #${r.pos}. If a spot opens up, we notify you in Notifications and hold it in your name.`));
-    router.refresh();
+    refrescar(router);
   });
   const salirLista = () => start(async () => {
     const r = await esperaSalir(f.fecha).catch(() => null);
     if (!r?.ok) { toast(r?.msg ? L(r.msg) : E2("Sin conexión. Prueba otra vez.", "No connection. Try again.")); return; }
     toast(E2("Saliste de la lista.", "You left the list."));
-    router.refresh();
+    refrescar(router);
   });
   const compartir = async () => {
     void evtCompartir(f.id);

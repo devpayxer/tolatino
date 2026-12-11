@@ -2,6 +2,7 @@
 /* USR-SEGUROS · Mis seguros. Diseño: la hoja «Tu seguro» de la ficha de Salud (neg-salud-listing.js segVals: TU SEGURO,
    PLAN, NÚMERO DE MIEMBRO · OPCIONAL, ¿PARA QUIÉN ES?) con la lista de Mi cuenta (como Direcciones: el principal arriba,
    «Usar este», quitar). Hueco #6 del plan: la pantalla de Mi cuenta no venía en el diseño; compuesta con sus piezas. */
+import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { OpcionesSeguro, Seguro } from "@/lib/mis-seguros";
@@ -27,7 +28,7 @@ export function Seguros({ es, yo, seguros, op }: { es: boolean; yo: Yo; seguros:
     start(async () => {
       const r = await seguroGuardar({ kind: f.kind, plan: f.plan || null, num: f.num || null, para: f.para }).catch(() => ({ ok: false as const, msg: { es: "No se pudo guardar. Revisa tu conexión.", en: "Could not save. Check your connection." } }));
       if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); return; }
-      setForm(false); setF({ kind: "", plan: "", num: "", para: "yo" }); ui.toast(E2("Seguro guardado.", "Insurance saved.")); router.refresh();
+      setForm(false); setF({ kind: "", plan: "", num: "", para: "yo" }); ui.toast(E2("Seguro guardado.", "Insurance saved.")); refrescar(router);
     });
   };
   const paraL = (p: string) => { const x = PARA.find((z) => z[0] === p); return x ? (es ? x[1] : x[2]) : ""; };
@@ -47,9 +48,9 @@ export function Seguros({ es, yo, seguros, op }: { es: boolean; yo: Yo; seguros:
     seguros.length ? { type: "rows", rows: seguros.map((x) => ({
       key: x.id, ic: "insurance", al: "flex-start" as const, t: es ? x.nombre.es : x.nombre.en, tag: x.principal ? [E2("PRINCIPAL", "MAIN"), "action"] as [string, string] : null,
       s: [x.last4 ? `••• ${x.last4}` : "", paraL(x.para)].filter(Boolean).join(" · ").toUpperCase(),
-      acts: [...(x.principal ? [] : [[E2("Usar este", "Use this one"), "secondary", () => start(async () => { const r = await seguroUsar(x.id); if (r.ok) { ui.toast(E2("Ahora es tu seguro principal.", "Now your main insurance.")); router.refresh(); } })] as [string, string, () => void]]),
+      acts: [...(x.principal ? [] : [[E2("Usar este", "Use this one"), "secondary", () => start(async () => { const r = await seguroUsar(x.id); if (r.ok) { ui.toast(E2("Ahora es tu seguro principal.", "Now your main insurance.")); refrescar(router); } })] as [string, string, () => void]]),
         [E2("Quitar", "Remove"), "secondary", () => ui.setHoja({ title: E2("¿Quitar este seguro?", "Remove this insurance?"), sub: E2("Las citas que ya pediste no cambian.", "Visits you already requested do not change."), yes: E2("Quitar", "Remove"), peligro: true,
-          onYes: () => start(async () => { const r = await seguroQuitar(x.id); if (r.ok) { ui.toast(E2("Seguro quitado.", "Insurance removed.")); router.refresh(); } }) })] as [string, string, () => void]],
+          onYes: () => start(async () => { const r = await seguroQuitar(x.id); if (r.ok) { ui.toast(E2("Seguro quitado.", "Insurance removed.")); refrescar(router); } }) })] as [string, string, () => void]],
     })) } : { type: "empty", ic: "insurance", t: E2("Sin seguros", "No insurance saved"), s: E2("Guárdalo y en cada consultorio te decimos si lo aceptan y cuánto pagas.", "Save it and at every clinic we tell you if they take it and what you pay.") },
     { type: "note", tone: "info", ic: "lock", s: E2("To’Latino no ve tu historial médico. Tu seguro solo se usa para decirte si lo aceptan y cuánto pagas.", "To’Latino never sees your medical records. Your insurance is only used to tell you if it is accepted and what you pay.") },
     { type: "acts", btns: [[E2("Agregar otro seguro", "Add another insurance"), "primary", "plus", () => setForm(true)]], cols: "minmax(0,260px)" },

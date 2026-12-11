@@ -4,6 +4,7 @@
    código «Aplicar» → «CÓDIGO APLICADO · −$X» (lo calcula el servidor), y «Continuar»: el servidor aparta boletos y mesa por
    evt_apartado_min (Configuración) mientras pagas. Sin sesión: Entrar y vuelve con lo elegido. La suma de la barra es solo una vista
    de los precios del servidor; lo que se cobra lo decide el servidor al apartar (y lo muestra la pantalla de pago). */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType, useRef } from "react";
@@ -77,7 +78,7 @@ export function Boletos({ p, es, yo, ini }: { p: PantallaBoletos; es: boolean; y
     if (r?.ok) { router.push(`/eventos/pagar/${r.apartado}`); return; }
     if (r && !r.ok && r.entrar) return entrar();
     setOcupado(false); setError(r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not. Check your connection."));
-    if (r && !r.ok && r.agotado) router.refresh();
+    if (r && !r.ok && r.agotado) refrescar(router);
   };
   const volver = () => router.push(`/eventos/${p.evento.slug}?fecha=${p.fecha}`);
   // 6f · Varios días: el rango; cada boleto dice para qué día vale («Vale solo el sáb 21 nov» / «Vale los 3 días»).

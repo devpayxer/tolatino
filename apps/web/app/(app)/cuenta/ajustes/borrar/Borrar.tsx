@@ -3,6 +3,7 @@
    qué pasa con tu cuenta, y el código que te mandamos a tu teléfono (9t: o tu llave de acceso —Face ID / huella— si la cuenta tiene una y
    este dispositivo puede usarla; el código sigue ahí). Queda programado a 30 días: entrar o «Cancelar el borrado» lo quita. Si ya está
    programado, solo se ve la fecha y cancelar. */
+import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { firmarConLlave, llaveDisponible } from "@/lib/nativo/llave";
@@ -24,7 +25,7 @@ export function Borrar({ d, tel, es, yo, pruebas, llave = false }: { d: { d: str
   const t = E2("Borrar mi cuenta", "Delete my account"), telL = tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "+1 ($1) $2-$3");
   if (d.d) {
     const B: Bloque[] = [{ type: "note", tone: "danger", ic: "clock", t: E2(`Tu cuenta se borra el ${dia(d.d)}`, `Your account will be deleted on ${dia(d.d)}`), s: d.admin ? E2("To'Latino programó el borrado. Si es un error, escríbele a Soporte.", "To'Latino scheduled the deletion. If it is a mistake, contact Support.") : E2("Hasta entonces puedes cancelarlo. Después no se puede recuperar.", "Until then you can cancel. After that it cannot be recovered.") }];
-    if (!d.admin) B.push({ type: "acts", cols: "minmax(0,280px)", btns: [[E2("Cancelar el borrado", "Cancel deletion"), "primary", "check", async () => { const r = await borrarCancelar().catch(() => null); if (r?.ok) { ui.toast(E2("Listo. Tu cuenta sigue activa.", "Done. Your account stays active.")); router.push("/cuenta"); router.refresh(); } }]] });
+    if (!d.admin) B.push({ type: "acts", cols: "minmax(0,280px)", btns: [[E2("Cancelar el borrado", "Cancel deletion"), "primary", "check", async () => { const r = await borrarCancelar().catch(() => null); if (r?.ok) { ui.toast(E2("Listo. Tu cuenta sigue activa.", "Done. Your account stays active.")); router.push("/cuenta"); refrescar(router); } }]] });
     return <Marco es={es} code="USR-BORRAR" back="/cuenta/ajustes" t={t} s={E2("30 DÍAS PARA ARREPENTIRTE", "30 DAYS TO CHANGE YOUR MIND")} blocks={B} yo={yo} ui={ui} />;
   }
   const pedir = async () => {
@@ -35,7 +36,7 @@ export function Borrar({ d, tel, es, yo, pruebas, llave = false }: { d: { d: str
   const confirmar = async () => {
     if (!/^\d{6}$/.test(code) || busy) return;
     setBusy(true); const r = await borrarConfirmar(code, why).catch(() => null); setBusy(false);
-    if (r?.ok) { router.push("/cuenta"); router.refresh(); return; }
+    if (r?.ok) { router.push("/cuenta"); refrescar(router); return; }
     setErr(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); setCode("");
   };
   const conFirma = async () => {
@@ -47,7 +48,7 @@ export function Borrar({ d, tel, es, yo, pruebas, llave = false }: { d: { d: str
     if (!f.ok) { setBusy(false); if (!f.cancelado) ui.toast(E2("No pudimos usar tu llave. Usa el código por texto.", "We couldn't use your passkey. Use the text code.")); return; }
     const r = await borrarConLlave(f.respuesta, why).catch(() => null);
     setBusy(false);
-    if (r?.ok) { router.push("/cuenta"); router.refresh(); return; }
+    if (r?.ok) { router.push("/cuenta"); refrescar(router); return; }
     ui.toast(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection."));
   };
   const paso = (n: number, l: string) => ({ ic: step > n ? "check" : String(n) === "1" ? "help" : n === 2 ? "info" : "lock", ibg: step > n ? "rgba(0,229,196,.16)" : step === n ? undefined : "rgba(11,14,18,.05)", ifg: step > n ? "var(--tl-open-text)" : step === n ? undefined : "rgba(11,14,18,.6)", t: l, s: `${E2("PASO", "STEP")} ${n} ${E2("DE", "OF")} 3` });

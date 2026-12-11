@@ -21,7 +21,7 @@ import type { LadoChoque } from "@/lib/puerta-comun";
 import { Cabeza, Hoja, kpiOscuro, SinAcceso } from "./Marco";
 import { avisoSinSenal, EstadoPuerta } from "./sin-conexion/Estado";
 import { soltarSesion, usePuertaLocal } from "./sin-conexion/usePuertaLocal";
-import { sinRed } from "@/lib/nativo/senal";
+import { refrescar as refrescarRed, sinRed } from "@/lib/nativo/senal";
 import { uuid } from "@/lib/uuid";
 import { esApp, plataforma } from "@/lib/nativo/puente";
 import { fijarPantalla, pantallaFijada, soltarPantalla } from "@/lib/nativo/pantalla";
@@ -70,18 +70,18 @@ export function Puerta({ es, t, f, ctx, r0, lista, conteos, mas, aforo, mesas, i
   const ultimo = useRef(0);
   useEffect(() => {
     let es1: EventSource | null = null, poll: ReturnType<typeof setInterval> | null = null;
-    const refrescar = () => { if (Date.now() - ultimo.current > 4000 && t !== "escanear" && t !== "buscar" && !sinRed()) { ultimo.current = Date.now(); router.refresh(); } };
-    const preguntar = () => { if (!sinRed() && enLinea.current) router.refresh(); };
+    const refrescar = () => { if (Date.now() - ultimo.current > 4000 && t !== "escanear" && t !== "buscar" && !sinRed()) { ultimo.current = Date.now(); refrescarRed(router); } };
+    const preguntar = () => { if (!sinRed() && enLinea.current) refrescarRed(router); };
     try {
       es1 = new EventSource(`/api/puerta/vivo?sesion=${ctx.sesion}`);
       es1.addEventListener("resumen", (ev) => { try { setR(JSON.parse((ev as MessageEvent).data) as Resumen); refrescar(); } catch { /* nada */ } });
-      es1.addEventListener("cerrada", () => { es1?.close(); router.refresh(); });
+      es1.addEventListener("cerrada", () => { es1?.close(); refrescarRed(router); });
       es1.onerror = () => { if (!poll) poll = setInterval(preguntar, 5000); };
       es1.onopen = () => { if (poll) { clearInterval(poll); poll = null; } };
     } catch { poll = setInterval(preguntar, 5000); }
     return () => { es1?.close(); if (poll) clearInterval(poll); };
   }, [ctx.sesion, t, router]);
-  const cerrada = useCallback(() => router.refresh(), [router]);
+  const cerrada = useCallback(() => refrescarRed(router), [router]);
   // 6h · El paquete de la puerta, la cola y la puesta al día (con y sin señal).
   const sc = usePuertaLocal(ctx.sesion, es, { puerta: ctx.puerta, onCerrada: cerrada });
   const [ahora, setAhora] = useState(() => Date.now());
@@ -93,7 +93,7 @@ export function Puerta({ es, t, f, ctx, r0, lista, conteos, mas, aforo, mesas, i
     const x = await f().catch(() => null);
     if (!x) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
     if (!x.ok) { if (x.cerrada) { cerrada(); return; } setErr(x.msg ? bi(x.msg) : E2("No se pudo.", "Could not.")); return; }
-    if (ok) setToast(ok); luego?.(); router.refresh();
+    if (ok) setToast(ok); luego?.(); refrescarRed(router);
   });
   // Buscar (con espera de 350 ms; el servidor pone el límite por minuto).
   useEffect(() => {
@@ -134,7 +134,7 @@ export function Puerta({ es, t, f, ctx, r0, lista, conteos, mas, aforo, mesas, i
       const s = sc.enLinea ? await puertaBuscar(ctx.sesion, q.trim()).catch(() => null) : null;
       if (s?.ok) setRes((s as unknown as { filas: FilaPuerta[] }).filas); else if (sc.listo) setRes(filasLocales(await sc.buscar(q.trim())));
     }
-    if (sc.enLinea && !sinRed()) router.refresh();
+    if (sc.enLinea && !sinRed()) refrescarRed(router);
   });
   const ST: Record<string, [string, string, string]> = {
     valid: ["FALTA", "MISSING", "neutral"], used: ["ADENTRO", "INSIDE", "signal"], void: ["ANULADO", "VOIDED", "danger"], refunded: ["DEVUELTO", "REFUNDED", "danger"], replaced: ["QR ANULADO", "QR VOIDED", "danger"],

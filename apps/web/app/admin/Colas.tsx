@@ -2,6 +2,7 @@
 /* ADM-COLAS (Super Admin.dc.html secColas / qDetail): todo lo que espera una decisión de una persona. Lista de
    QueueCard (la más vieja contra su plazo primero), detalle al lado (≥ 1200) o a pantalla completa, confirmación con
    motivo (ReasonConfirm). El servidor decide qué ve y qué puede decidir cada quien. */
+import { refrescar } from "@/lib/nativo/senal";
 import { useAncho } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
@@ -127,15 +128,15 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
   useEffect(() => { setConf(null); setChecks({}); setCop(null); setCopBusy(false); }, [caso?.id]);
   const sugerir = (id: string) => { setCopBusy(true); copilotoSugerir({ cola: id }).then((r) => {
     setCopBusy(false);
-    if (!r.ok) { setToast(r.msg); if (r.apagado) router.refresh(); return; }
+    if (!r.ok) { setToast(r.msg); if (r.apagado) refrescar(router); return; }
     setCop({ ...r, caso: id }); setToast(E2("Revísalo antes de enviar: sale con tu nombre.", "Review it before sending: it goes out under your name."));
   }, () => { setCopBusy(false); setToast(E2("El Compa no está disponible ahora. Escribe tu respuesta.", "El Compa isn't available right now. Write your reply.")); }); };
   const ir = (p: Record<string, string | null>) => { const q = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v === null) q.delete(k); else q.set(k, v); } if (!("pag" in p)) q.delete("pag"); router.push(`${path}${q.size ? `?${q}` : ""}`, { scroll: false }); };
   const cola = (sp.get("cola") as Cola | null) ?? null, filtro = sp.get("f");
-  const run = (f: () => Promise<ResAdm>, after?: (r: ResAdm) => void) => start(async () => { const r = await f(); setToast(r.mensaje ?? (r.ok ? E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") : "")); if (r.ok) { after?.(r); router.refresh(); } });
+  const run = (f: () => Promise<ResAdm>, after?: (r: ResAdm) => void) => start(async () => { const r = await f(); setToast(r.mensaje ?? (r.ok ? E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") : "")); if (r.ok) { after?.(r); refrescar(router); } });
   // 9j · Ver las fotos de Salud con motivo no cierra el caso: se queda en él para verlas.
   const quedarse = useRef(false);
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.")); setConf(null); if (quedarse.current) { quedarse.current = false; router.refresh(); return; } ir({ caso: null }); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.")); setConf(null); if (quedarse.current) { quedarse.current = false; refrescar(router); return; } ir({ caso: null }); refrescar(router); };
 
   const lista: (Bloque | null)[] = [
     { type: "head", eye: E2(`${total} CASOS · ${vencidos} VENCIDOS`, `${total} CASES · ${vencidos} OVERDUE`), t: E2("Colas", "Queues"), s: E2("Todo lo que espera una decisión de una persona. La más vieja contra su plazo va primero.", "Everything waiting for a person's decision. The oldest against its deadline goes first."),

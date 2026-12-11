@@ -4,6 +4,7 @@
      a cualquier otro le contesta 404 y aquí no se muestra nada. Si el SSE se cae, vuelve a intentar cada 10 s. «fin» = la entrega terminó: el
      mapa desaparece y la pantalla se actualiza.
    - <MapaVivo>: la pieza del pedido del cliente. Solo la última posición (sin rastro) y su hora; sin hora de llegada inventada. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
@@ -43,7 +44,7 @@ export function useAhora(cada = 20000): number {
 export function MapaVivo({ pedido, es, repartidor }: { pedido: string; es: boolean; repartidor: string | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), { v, fin } = useRutaVivo(pedido), ahora = useAhora();
-  useEffect(() => { if (fin) router.refresh(); }, [fin, router]);
+  useEffect(() => { if (fin) refrescar(router); }, [fin, router]);
   if (!v || fin) return null;
   const quien = repartidor ?? E2("El repartidor", "The driver");
   if (!v.pos) return (

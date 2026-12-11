@@ -4,6 +4,7 @@
    vencimiento (aviso a pase_cert_aviso_dias, 30 por defecto) y su solicitud (CSR: la llave nace en el servidor; aquí se genera y se baja),
    la cuenta de Google Wallet, los interruptores, las cifras y lo que pasa por Apple y Google. Nunca una llave ni un token. Generar la
    solicitud pide el código otra vez al teléfono del Admin (como subir una llave). */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -20,7 +21,7 @@ export function IntegracionesWallet({ d, admin, listo }: { d: EstadoWallet; admi
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2();
   EN = E2("", "x") === "x";
   const [toast, setToast] = useToast(), [generar, setGenerar] = useState(false);
-  if (generar) return <Generar desk={desk} onBack={() => setGenerar(false)} onHecho={(m) => { setGenerar(false); setToast(m); router.refresh(); }} />;
+  if (generar) return <Generar desk={desk} onBack={() => setGenerar(false)} onHecho={(m) => { setGenerar(false); setToast(m); refrescar(router); }} />;
   const c = d.cert, subir = (k: string) => router.push(`/admin/sistema/integraciones?subir=${k}`);
   const B: Bloque[] = [
     { type: "head", eye: E2("SUPER ADMIN · SISTEMA", "SUPER ADMIN · SYSTEM"), t: E2("Integraciones", "Integrations"), s: E2("El boleto en Apple Wallet y Google Wallet: el mismo QR firmado del boleto, y cada cambio del boleto llega solo al teléfono.", "The ticket in Apple Wallet and Google Wallet: the same signed ticket QR, and every ticket change reaches the phone on its own."), h1: desk ? 26 : 22 },

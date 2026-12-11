@@ -4,6 +4,7 @@
    «Pausar a todos», las ocho voces (encender, apagar, editar el estilo), los tipos de publicación, la pregunta del día, el control por ciudad con la
    actividad real que ve y sus cupos de hoy, el gasto del mes contra su tope y el registro por pieza (voz, fuente, motor, modelo, costo y a qué dio
    lugar o por qué se descartó). Los números (espera, tramos, tope) viven en Sistema › Configuración › Comunidad. El servidor decide todo. */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -43,7 +44,7 @@ export function AnfitrionesAdmin({ d, edita, arriba }: { d: AnfAdm & { noticias:
   // 5b · La ficha de una fuente (alta o edición) y el resultado de la última «Probar» (se queda a la vista, no solo en el aviso).
   const [forma, setForma] = useState<Forma | null>(null), fRef = useRef<Forma | null>(null);
   const [prueba, setPrueba] = useState<{ id: string; ok: boolean; t: string; p: PruebaFuente | null } | null>(null), [probando, setProbando] = useState<string | null>(null);
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); setForma(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); setForma(null); refrescar(router); };
   const L = (x: { es: string; en: string }) => (en ? x.en : x.es), motivo = MOTIVO(E2), motivoNota = MOTIVO_NOTA(E2);
   const marca = (g: "m" | "f") => L(MARCA_ANF[g]);
   const nombreVoz = (id: string) => d.voces.find((v) => v.id === id)?.nombre ?? "—";
@@ -139,7 +140,7 @@ export function AnfitrionesAdmin({ d, edita, arriba }: { d: AnfAdm & { noticias:
   });
   const probar = (f: FuentesAdm["fuentes"][number]) => { if (probando) return; setProbando(f.id); anfFuenteProbar(f.id).then((r) => {
     const p = r.prueba ?? null, t = (p && resumenPrueba(r.ok, p)) || r.mensaje || "";
-    setProbando(null); setPrueba({ id: f.id, ok: r.ok, t, p }); setToast(t); router.refresh();
+    setProbando(null); setPrueba({ id: f.id, ok: r.ok, t, p }); setToast(t); refrescar(router);
   }, () => { setProbando(null); setToast(E2("No se pudo probar ahora.", "Could not test right now.")); }); };
 
   /* 5b · «Probar» cuenta lo útil (sin guardar nada): el resumen en una línea, las cuatro cifras y los motivos de descarte que tocaron, y los avisos

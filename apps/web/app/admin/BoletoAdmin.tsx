@@ -1,4 +1,5 @@
 "use client";
+import { refrescar } from "@/lib/nativo/senal";
 import { RESULTADO } from "@/lib/puerta-comun";
 import type { escaneosBoleto } from "@/lib/puerta-admin";
 /* 6c · ADM-EVT › Buscar boleto › el boleto (Super Admin.dc.html secEvt: VÁLIDO · USADO · DEVUELTO · ANULADO · REEMITIDO con Reenviar por SMS ·
@@ -35,7 +36,7 @@ const cuando = (at: string, tz: string, en = false) => new Date(at).toLocaleStri
 export function BoletoAdmin({ b, puede, escaneos = [], pases = [] }: { b: BoletoAdm; puede: { editar: boolean; retirar: boolean }; escaneos?: Awaited<ReturnType<typeof escaneosBoleto>>; pases?: PaseAdm[] }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const tx = (x: { es: string; en?: string | null } | null | undefined) => (x ? (en ? x.en || x.es : x.es) : "");
   const ct = (at: string) => cuando(at, b.tz, en);
   const st = ST(E2), lg = LOG(E2), ev = EV(E2), xst = XST(E2), plog = PLOG(E2), ppor = PPOR(E2);

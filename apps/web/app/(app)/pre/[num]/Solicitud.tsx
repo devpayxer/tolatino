@@ -3,6 +3,7 @@
    (enviado · tu pre-estimado · hay que verlo · no lo hacen · sin respuesta · reservaste · cancelado), el camino, la respuesta
    del negocio (rango, qué incluye, qué puede cambiarlo, válido 7 días) con «Reservar con este pre-estimado», lo que mandaste
    y, si no lo hacen, otros negocios de la ciudad. Se actualiza solo mientras espera. */
+import { refrescar } from "@/lib/nativo/senal";
 import { primerNombre } from "@/lib/nombre";
 import { minTxt } from "@/lib/plazo-txt";
 import * as UI from "@tolatino/ui";
@@ -27,11 +28,11 @@ export function Solicitud({ s, es }: { s: SolicitudVista; es: boolean }) {
   const d = s.destinos[0]!, auto = s.rubro === "auto", who = d.negocio.quien ? primerNombre(d.negocio.quien) : d.negocio.nombre;
   const st = s.st === "cancelled" ? "cx" : s.st === "used" ? "used" : s.st === "expired" ? "exp" : d.st === "sent" ? "sent" : d.st === "used" ? "used" : d.st;
   // Mientras espera, se mira solo (cada 15 s; la emergencia cada 5 s: el primero que acepta, va).
-  useEffect(() => { if (s.st !== "sent" && !(s.mode === "pq" && s.st === "answered")) return; const t = setInterval(() => router.refresh(), s.mode === "em" ? 5000 : 15000); return () => clearInterval(t); }, [s.st, s.mode, router]);
+  useEffect(() => { if (s.st !== "sent" && !(s.mode === "pq" && s.st === "answered")) return; const t = setInterval(() => refrescar(router), s.mode === "em" ? 5000 : 15000); return () => clearInterval(t); }, [s.st, s.mode, router]);
   const hacer = async (que: "cancelar" | "reenviar") => {
     if (ocupado) return; setOcupado(true); setError(null);
     const r = await solicitudAccion(s.numero, que).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
-    setOcupado(false); if (r.ok) router.refresh(); else setError(es ? r.msg.es : r.msg.en);
+    setOcupado(false); if (r.ok) refrescar(router); else setError(es ? r.msg.es : r.msg.en);
   };
   const r = d.reply ?? {}, rng = r.lo ? `${dinero(r.lo)}–${dinero(r.hi ?? r.lo)}` : "", que = auto ? E2(`tu ${s.form.veh?.t.split(" ").slice(2).join(" ") || "carro"}`, `your ${s.form.veh?.t.split(" ").slice(2).join(" ") || "car"}`) : E2("tu casa", "your home");
   const H: Record<string, [string, string, string, string, string, string]> = {

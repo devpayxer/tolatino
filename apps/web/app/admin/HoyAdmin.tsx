@@ -4,6 +4,7 @@
    queda — y lo retirado en las últimas 24 h. «Retirar de Hoy» pide motivo, avisa al negocio y deja la novedad en su página.
    Cuenta oficial: escribir (pregunta o encuesta de la semana, aviso), programar a una hora de la ciudad y fijar arriba (una a la vez,
    hasta 7 días). Solo Admin y Ciudad manager escriben; los demás ven. El servidor decide todo. */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -26,7 +27,7 @@ function Marco({ conf, setConf, toast, setToast, desk, children }: { conf: Confi
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
       <PanelBloques bloques={[{ type: "head", eye: E2("CONTENIDO", "CONTENT"), t: conf.titulo, onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
-      <ConfirmarMotivo c={{ ...conf, titulo: E2("¿Por qué?", "Why?") }} desk={desk} onBack={() => setConf(null)} onDone={(r) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); router.refresh(); }} />
+      <ConfirmarMotivo c={{ ...conf, titulo: E2("¿Por qué?", "Why?") }} desk={desk} onBack={() => setConf(null)} onDone={(r) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); refrescar(router); }} />
       <Toast t={toast} desk={desk} />
     </div>);
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>{children}<Toast t={toast} desk={desk} /></div>;
@@ -76,7 +77,7 @@ export function OficialAdmin({ d, escribe, arriba }: { d: CuentaOficial; escribe
     const r: ResAdm = await oficialPublicar(f.ciudad, { kind: f.kind, body: f.body, topic: f.kind === "pregunta" ? f.topic : null, opts: f.kind === "encuesta" ? f.opts : undefined, dias: f.dias, lang: f.lang, sale: f.cuando === "prog" ? f.sale.replace(" ", "T") : null, fijar: f.fijar })
       .catch(() => ({ ok: false as const, mensaje: E2("No se pudo. Revisa tu conexión.", "It didn’t work. Check your connection.") }));
     if (!r.ok) { setErr(r.mensaje); return; }
-    setToast(r.mensaje ?? E2("Listo.", "Done.")); setF(f0); setAbierto(false); router.refresh();
+    setToast(r.mensaje ?? E2("Listo.", "Done.")); setF(f0); setAbierto(false); refrescar(router);
   });
   const fijar = (x: CuentaOficial["filas"][number], dias: number) => setConf({
     titulo: dias ? E2(`Fijar ${dias} días`, `Pin for ${dias} days`) : E2("Desfijar", "Unpin"), sub: dias ? E2("Sale arriba del muro de su ciudad. Solo una a la vez: la anterior se desfija. No cambia los votos de nadie.", "It shows at the top of its city’s wall. Only one at a time: the previous one is unpinned. Nobody’s votes change.") : E2("Deja de salir arriba del muro.", "It stops showing at the top of the wall."),

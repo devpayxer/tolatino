@@ -6,6 +6,7 @@
    R3 · Revisión automática de las fotos públicas (decisión AJ): una foto que no se publicó (retenida, rechazada u oculta por reportes) sale aquí con su
    miniatura (el visor privado /api/medios/revision/{id}; sin almacén, el marcador del sistema), su estado, el motivo en el idioma de la persona y
    «Pedir revisión» (pedirRevisionFoto: la misma apelación de siempre, una vez, 20–500 letras). Después dice que una persona la va a mirar. */
+import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { AvisoMod, MisAvisos } from "@/lib/apelaciones";
@@ -39,7 +40,7 @@ export function Moderacion({ es, yo, uno, buscado, lista }: { es: boolean; yo: Y
       setBusy(true); setErr(null);
       const r = a.fotoRev ? await pedirRevisionFoto(a.id, x).catch(() => null) : await apelarAccion(a.k, a.id, x).catch(() => null); setBusy(false);
       if (!r || !r.ok) return setErr(r && "msg" in r && r.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection."));
-      ui.toast(a.fotoRev ? E2("Listo. Una persona va a mirar tu foto. Te respondemos en 72 h.", "Done. A person will look at your photo. We will answer within 72 h.") : E2("Recibimos tu apelación. Te respondemos en 72 h.", "We received your appeal. We will answer within 72 h.")); setTxt(""); router.refresh();
+      ui.toast(a.fotoRev ? E2("Listo. Una persona va a mirar tu foto. Te respondemos en 72 h.", "Done. A person will look at your photo. We will answer within 72 h.") : E2("Recibimos tu apelación. Te respondemos en 72 h.", "We received your appeal. We will answer within 72 h.")); setTxt(""); refrescar(router);
     };
     const fr = a.fotoRev;
     const notaFoto: Bloque = !fr ? (null as never) : fr.estado === "rechazada"

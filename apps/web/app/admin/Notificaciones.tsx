@@ -2,6 +2,7 @@
 /* ADM-NOTIF · Notificaciones (Super Admin.dc.html secNotif): cifras de hoy, Plantillas por grupo (editar ES/EN con motivo,
    probar en mi teléfono), Envíos (cada aviso con su estado de SMS, toca para ver a la persona) y Reglas. «Anuncios in-app»
    del diseño queda para cuando exista el banner del home (LAUNCH-CHECKLIST). */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -30,7 +31,7 @@ export function Notificaciones({ d, tab, puede, com = false, evt = false, sop = 
   const tx = (x: { es: string; en?: string | null }) => (en ? x.en || x.es : x.es), ct = (iso: string) => cuando(iso, en);
   const gG = G(E2), sms = SMS(E2), pref = PREF(E2), mail = MAIL(E2), mailTpl = MAIL_TPL(E2), push = PUSH(E2), app = APP(E2), smsModo = SMS_MODO(E2);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast(), [pend, start] = useTransition();
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <PanelBloques bloques={[{ type: "head", eye: E2("NOTIFICACIONES", "NOTIFICATIONS"), t: E2("Editar plantilla", "Edit template"), onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
@@ -54,7 +55,7 @@ export function Notificaciones({ d, tab, puede, com = false, evt = false, sop = 
       : p.priv ? E2("Apple y Google verán el título y el texto del aviso.", "Apple and Google will see the notification’s title and text.") : E2("Por Apple y Google solo pasa «Tienes un aviso nuevo en To'Latino.»; el detalle se lee al abrirlo.", "Only “You have a new notification on To'Latino.” goes through Apple and Google; the details are read when it’s opened."),
     nota: "interna", hacer: (m) => plantillaPush(p.key, campo, campo === "push" ? (p.push ? "no" : "si") : p.priv ? "no" : "si", m),
   });
-  const probar = (p: Plantilla) => start(async () => { const r = await plantillaProbar(p.key); setToast(r.mensaje ?? E2("Enviada.", "Sent.")); router.refresh(); });
+  const probar = (p: Plantilla) => start(async () => { const r = await plantillaProbar(p.key); setToast(r.mensaje ?? E2("Enviada.", "Sent.")); refrescar(router); });
   const ir = (t: string, antes?: string) => { const q = t === "tpl" && !antes ? "" : `tab=${t}${antes ? `&antes=${antes}` : ""}`; router.push(q ? `/admin/notificaciones?${q}` : "/admin/notificaciones"); };
   const k = d.kpi;
   const B: Bloque[] = [

@@ -1,6 +1,7 @@
 "use client";
 /* USR-CIUDAD (diseño «To'Latino Mi cuenta» · cityV): tu ciudad con sus negocios, desde cuándo y cuándo la puedes cambiar
    (cada 30 días), y a cuál: solo las ciudades abiertas. Para mirar otra ciudad no hace falta cambiarla. */
+import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import type { ciudadDe } from "@/lib/perfil";
 import { ciudadCambiar } from "../../acciones-perfil";
@@ -14,7 +15,7 @@ export function Ciudad({ c, es, yo }: { c: C; es: boolean; yo: Yo }) {
   const fecha = (iso: string | null) => (iso ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "long", year: "numeric" }).format(new Date(iso)) : "—");
   const yo1 = c.abiertas.find((x) => x.id === c.id);
   const cambiar = (id: string, name: string) => ui.setHoja({ title: E2(`¿Cambiar tu ciudad a ${name}?`, `Change your city to ${name}?`), sub: E2("La puedes volver a cambiar en 30 días.", "You can change it again in 30 days."), yes: E2("Cambiar", "Change"),
-    onYes: async () => { const r = await ciudadCambiar(id).catch(() => null); if (r?.ok) { ui.toast(E2(`Tu ciudad ahora es ${name}.`, `Your city is now ${name}.`)); router.refresh(); } else ui.toast(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo.", "Could not do it.")); } });
+    onYes: async () => { const r = await ciudadCambiar(id).catch(() => null); if (r?.ok) { ui.toast(E2(`Tu ciudad ahora es ${name}.`, `Your city is now ${name}.`)); refrescar(router); } else ui.toast(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo.", "Could not do it.")); } });
   const B: Bloque[] = [
     { type: "rows", rows: [{ ic: "pin", t: c.name ? `${c.name}, PA` : E2("Sin ciudad", "No city"), s: `${yo1 ? `${yo1.negocios} ${E2("NEGOCIOS", "BUSINESSES")}` : ""}`, tag: c.ok ? null : [E2("BLOQUEADA 30 DÍAS", "LOCKED 30 DAYS"), "neutral"] }] },
     { type: "kv", kw: "140px", rows: [{ k: E2("DESDE", "SINCE"), v: fecha(c.desde) }, { k: E2("PUEDES CAMBIARLA", "YOU CAN CHANGE IT"), v: c.ok ? E2("Ahora", "Now") : fecha(c.puede) }] },

@@ -3,6 +3,7 @@
    zona y «en {ciudad} desde», fundador, publicaciones · seguidores · siguiendo (ocultables), y Seguir · Mensaje (solo si te sigue o ya
    te escribió) · menú (silenciar, bloquear). Mi perfil: editar presentación, cómo me dicen, desde cuándo y ocultar mis cuentas; Siguiendo,
    Seguidores, Bloqueados y silenciados y Mensajes. Abajo, lo que publicó (20 por página con cursor). El servidor decide todo. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
@@ -34,7 +35,7 @@ export function Vecino({ es, yo, ciudad, v, bloqueado }: { es: boolean; yo: YoCo
   const vec = useVecinoAcciones(es, ui);
   const [sigo, setSigo] = useState(v?.yoSigo ?? false), [pubs, setPubs] = useState<Pub[]>(v?.pubs ?? []), [mas, setMas] = useState(v?.mas ?? null), [busy, setBusy] = useState(false);
   useEffect(() => { setSigo(v?.yoSigo ?? false); setPubs(v?.pubs ?? []); setMas(v?.mas ?? null); }, [v]);
-  const acc = useAccionesPub(es, ui, (id, f) => setPubs((L) => L.flatMap((p) => { if (p.id !== id) return [p]; const n = f(p); return n ? [n] : []; })), undefined, () => router.refresh());
+  const acc = useAccionesPub(es, ui, (id, f) => setPubs((L) => L.flatMap((p) => { if (p.id !== id) return [p]; const n = f(p); return n ? [n] : []; })), undefined, () => refrescar(router));
   const red: R = { ok: false, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not do it. Check your connection." } };
   const fallo = (r: R) => { if (r.msg) ui.setAviso({ t: es ? r.msg.es : r.msg.en }); };
   const margen = D ? 0 : "14px 16px 0";
@@ -64,16 +65,16 @@ export function Vecino({ es, yo, ciudad, v, bloqueado }: { es: boolean; yo: YoCo
     if (!r.ok) return fallo(r);
     setSigo(!sigo);
     ui.setAviso({ t: !sigo ? E2(`Sigues a ${primero(v.nombre)}. Lo que publique sale en Siguiendo.`, `You follow ${primero(v.nombre)}. Their posts show in Following.`) : E2(`Dejaste de seguir a ${primero(v.nombre)}.`, `You unfollowed ${primero(v.nombre)}.`) });
-    router.refresh();
+    refrescar(router);
   };
   const menu = () => ui.setHoja({ title: v.nombre, rows: [
     v.silenciado
       ? { t: E2(`Quitar el silencio a ${primero(v.nombre)}`, `Unmute ${primero(v.nombre)}`), s: E2("Vuelves a ver lo que publica.", "You see their posts again."), ic: "bell", on: () => { ui.setHoja(null); void vec.deshacer(v.id, "mute")(); } }
-      : { t: E2(`Silenciar a ${primero(v.nombre)}`, `Mute ${primero(v.nombre)}`), s: E2("No verás lo que publica. No se entera.", "You won't see their posts. They won't know."), ic: "bell", on: () => { ui.setHoja(null); void vec.silenciar(v.id, v.nombre, () => router.refresh()); } },
-    { t: E2(`Bloquear a ${primero(v.nombre)}`, `Block ${primero(v.nombre)}`), s: E2("No te ve ni te puede escribir.", "They can't see you or message you."), ic: "ban", peligro: true, on: () => vec.bloquear(v.id, v.nombre, () => router.refresh()) },
+      : { t: E2(`Silenciar a ${primero(v.nombre)}`, `Mute ${primero(v.nombre)}`), s: E2("No verás lo que publica. No se entera.", "You won't see their posts. They won't know."), ic: "bell", on: () => { ui.setHoja(null); void vec.silenciar(v.id, v.nombre, () => refrescar(router)); } },
+    { t: E2(`Bloquear a ${primero(v.nombre)}`, `Block ${primero(v.nombre)}`), s: E2("No te ve ni te puede escribir.", "They can't see you or message you."), ic: "ban", peligro: true, on: () => vec.bloquear(v.id, v.nombre, () => refrescar(router)) },
     // 5d · Reportar a una persona (hueco #4): la silencia para quien reporta y abre un caso en «Reportes de usuario».
     { t: E2(`Reportar a ${primero(v.nombre)}`, `Report ${primero(v.nombre)}`), s: E2("Dejas de ver lo que publica. Lo revisamos en 48 h.", "You stop seeing their posts. We review it within 48 h."), ic: "warning", peligro: true, sep: true,
-      on: () => abrirReporte(ui, es, { enviar: (m, n) => comReportar("user", v.id, m, n), despues: { es: "Ya no ves lo que publica. Lo revisamos en 48 h.", en: "You won't see their posts anymore. We review it within 48 h." }, alHecho: () => router.refresh() }) },
+      on: () => abrirReporte(ui, es, { enviar: (m, n) => comReportar("user", v.id, m, n), despues: { es: "Ya no ves lo que publica. Lo revisamos en 48 h.", en: "You won't see their posts anymore. We review it within 48 h." }, alHecho: () => refrescar(router) }) },
   ] });
   const meta = [v.zona ? (es ? v.zona.es : v.zona.en) : null, v.ciudad, v.desde && v.ciudad ? E2(`EN ${v.ciudad.split(",")[0]!.toUpperCase()} DESDE ${v.desde}`, `IN ${v.ciudad.split(",")[0]!.toUpperCase()} SINCE ${v.desde}`) : null].filter(Boolean).join(" · ").toUpperCase();
   const stats = v.cuentas ? [[v.cuentas.publicaciones, E2("PUBLICACIONES", "POSTS")], [v.cuentas.seguidores, E2("SEGUIDORES", "FOLLOWERS")], [v.cuentas.siguiendo, E2("SIGUIENDO", "FOLLOWING")]] as [number, string][] : null;
@@ -198,7 +199,7 @@ function Editar({ es, v, ui }: { es: boolean; v: V; ui: ComUi }) {
     setBusy(false);
     if (!r) return setErr(E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection."));
     if (!r.ok) return setErr(r.msg ? (es ? r.msg.es : r.msg.en) : E2("Algo falló.", "Something failed."));
-    ui.setHoja(null); ui.setAviso({ t: E2("Guardado.", "Saved.") }); router.refresh();
+    ui.setHoja(null); ui.setAviso({ t: E2("Guardado.", "Saved.") }); refrescar(router);
   };
   const campo = { width: "100%", boxSizing: "border-box", borderRadius: 13, border: "1px solid rgba(11,14,18,.12)", outline: "none", font: "600 14px Manrope,sans-serif", color: "var(--tl-ink)", background: "var(--tl-white)" } as const;
   const k = (t: string) => <span style={{ font: `700 10px ${MONO}`, letterSpacing: ".14em", color: "rgba(11,14,18,.6)" }}>{t}</span>;

@@ -4,6 +4,7 @@
    ícono del sistema, título, lo que cambió, el botón principal y «Ahora no»— con Icon y Button del sistema. Sale SOLO en la pantalla de inicio,
    con sesión, cuando Términos o Privacidad tienen una versión publicada que pide aceptar otra vez: nunca encima de una operación en curso (un
    pedido abierto sigue igual). «Ahora no» la cierra hasta la próxima vez que vuelvas al inicio. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
@@ -28,8 +29,8 @@ export function HojaTerminos({ es, faltan }: { es: boolean; faltan: FaltaHoja[] 
     setOcupado(true); setError(null);
     const r = await aceptarTerminos(faltan.map((f) => ({ key: f.key, jurisdiction: f.jurisdiction, version: f.version }))).catch(() => ({ ok: false, otra: false }));
     setOcupado(false);
-    if (r.ok) { setAbierta(false); router.refresh(); return; }
-    if (r.otra) { router.refresh(); return; }
+    if (r.ok) { setAbierta(false); refrescar(router); return; }
+    if (r.otra) { refrescar(router); return; }
     setError(E2("No se pudo guardar. Revisa tu conexión y prueba de nuevo.", "Could not save. Check your connection and try again."));
   };
   return (

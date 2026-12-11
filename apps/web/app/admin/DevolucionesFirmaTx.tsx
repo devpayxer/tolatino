@@ -3,6 +3,7 @@
    envío que pasan lo que el equipo devuelve sin segunda firma esperan aquí a OTRA persona del equipo, con cifras, filtros y cursor, como Ajustes por aprobar
    (AjustesTx). Cada una se aprueba o rechaza con nota (ConfirmarMotivo); quien la pidió o alguien del envío solo la ve, y la función y la base lo vuelven a
    exigir (decidirDevolucionFirma, devolucion_firma_puede). Compuesto con las piezas del panel (head, kpis, tabs, chips, rows, empty, acts). */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -25,7 +26,7 @@ export function DevolucionesFirmaTx({ d, f }: { d: DatosDevFirma; f: FiltroDevFi
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
   const BASE = "/admin/transacciones/devoluciones";
   const ir = (q: Record<string, string>) => router.push(BASE + (Object.keys(q).length ? `?${new URLSearchParams(q)}` : ""));
-  const hecho = (x: ResAdm) => { setToast(x.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (x: ResAdm) => { setToast(x.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
       <PanelBloques bloques={[{ type: "head", eye: E2("TRANSACCIONES", "TRANSACTIONS"), t: E2("Devoluciones por aprobar", "Refunds to approve"), onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />

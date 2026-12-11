@@ -1,5 +1,6 @@
 "use client";
 /* Piezas cliente del Super Admin, compuestas con el sistema de diseño (patrones 2aj–2aq). */
+import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
@@ -51,7 +52,7 @@ export function Shell({ yo, grupos, casos, ciudades = [], vista = null, lang = "
   }, [router]);
   // 9n-3 · El selector de ciudad filtra TODAS las secciones (lib/admin.ts: `cities` de la vista). En escritorio: Todas + una por ciudad; en el teléfono no caben
   // cinco segmentos: «Todas» y la ciudad elegida (tocarla pasa a la siguiente).
-  const elegir = (id: string | null) => void elegirCiudad(id).then(() => router.refresh());
+  const elegir = (id: string | null) => void elegirCiudad(id).then(() => refrescar(router));
   const siguiente = () => { const i = ciudades.findIndex((c) => c.id === vista); elegir(ciudades[(i + 1) % ciudades.length]?.id ?? null); };
   const todas = E2("Todas", "All");
   const segmentos = ciudades.length < 2 ? [{ label: todas, on: true }]

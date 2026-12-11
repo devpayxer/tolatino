@@ -2,6 +2,7 @@
 /* 9f · Super Admin › Textos y páginas › Rótulos por categoría (fase9-apertura.md §4 9f): el nombre y el nombre corto de cada una de las categorías, en
    español e inglés, editables con motivo; la línea fija de cada categoría se ve con candado (no se edita aquí: solo cambia con el código). El nombre
    corto en español es la dirección de la categoría (/c/comida), por eso ese no se cambia. Compuesto con piezas existentes (REVISION 9f). */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -21,7 +22,7 @@ export function TextosRotulos({ filas, l, editar }: { filas: RotuloAdm[]; l: L; 
   const [conf, setConf] = useState<(Confirmar & { campo: "short" | "name"; cat: RotuloAdm }) | null>(null), [toast, setToast] = useToast();
   const [es, setEs] = useState(""), [en, setEn] = useState("");
   const ed = useRef({ es: "", en: "" }); ed.current = { es, en };
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); refrescar(router); };
 
   if (conf) { const m = MAX[conf.campo]; return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }} data-rotulo-confirmar>

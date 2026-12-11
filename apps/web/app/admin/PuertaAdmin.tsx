@@ -2,6 +2,7 @@
 /* 6g · ADM-EVT › Modo puerta (Super Admin.dc.html secEvt: «modo puerta en solo lectura para disputas de "me cobraron y no entré"»):
    las puertas abiertas ahora y las fechas recientes con escaneos; de una fecha, ADENTRO · FALTAN · RECHAZADOS · REPETIDOS, por puerta, los
    últimos en la puerta, las sesiones de portero y las incidencias. Solo lectura; se pone al día cada 10 s. Sin teléfonos ni montos. */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -14,7 +15,7 @@ import { pestanasPuerta } from "./puerta-pestanas";
 
 export function PuertaAdmin({ lista, d }: { lista: { ahora: PuertaAdm[]; recientes: PuertaAdm[] }; d: Awaited<ReturnType<typeof puertaAdmin>> }) {
   const router = useRouter(), path = usePathname(), w = useAncho(), desk = w >= 1024, { E2 } = useE2();
-  useEffect(() => { const x = setInterval(() => router.refresh(), 10000); return () => clearInterval(x); }, [router]);
+  useEffect(() => { const x = setInterval(() => refrescar(router), 10000); return () => clearInterval(x); }, [router]);
   const B: Bloque[] = [
     { type: "head", eye: "CONTENIDO Y OFERTA · EVENTOS Y BOLETOS", t: "Modo puerta", s: "Solo lectura: lo que pasa en cada puerta, para revisar un «me cobraron y no entré». Nadie vende en la puerta.", h1: desk ? 26 : 22 },
     pestanasPuerta(E2, "puerta", (h) => router.push(h)),

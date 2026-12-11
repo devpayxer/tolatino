@@ -3,6 +3,7 @@
    las piezas de Mi cuenta —nota, filas, formulario y acciones— como dice el plan). La línea fija de §1c arriba; tu archivo con su estado; pedirlo
    con el código que te mandamos (como Borrar mi cuenta) o, 9t, con tu llave de acceso (Face ID / huella) si la cuenta tiene una y este
    dispositivo puede usarla; «Bajar» lo baja UNA vez (POST: un enlace pegado en un chat no lo gasta). */
+import { refrescar } from "@/lib/nativo/senal";
 import { FIJAS } from "@/lib/textos-fijas";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -34,7 +35,7 @@ export function Datos({ es, yo, tel, archivos, pruebas, dias, llave = false }: {
     if (!f.ok) { setBusy(false); if (!f.cancelado) ui.toast(E2("No pudimos usar tu llave. Usa el código por texto.", "We couldn't use your passkey. Use the text code.")); return; }
     const r = await archivoPedirLlave(f.respuesta, null).catch(() => null);
     setBusy(false);
-    if (r?.ok) { ui.toast(E2("Listo. Te avisamos cuando tu archivo esté listo.", "Done. We will let you know when your file is ready.")); router.refresh(); return; }
+    if (r?.ok) { ui.toast(E2("Listo. Te avisamos cuando tu archivo esté listo.", "Done. We will let you know when your file is ready.")); refrescar(router); return; }
     ui.toast(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection."));
   };
   const pedirCodigo = async () => {
@@ -45,7 +46,7 @@ export function Datos({ es, yo, tel, archivos, pruebas, dias, llave = false }: {
   const pedir = async () => {
     if (!/^\d{6}$/.test(code) || busy) return;
     setBusy(true); const r = await archivoPedir(code, null).catch(() => null); setBusy(false);
-    if (r?.ok) { setPaso("ver"); ui.toast(E2("Listo. Te avisamos cuando tu archivo esté listo.", "Done. We will let you know when your file is ready.")); router.refresh(); return; }
+    if (r?.ok) { setPaso("ver"); ui.toast(E2("Listo. Te avisamos cuando tu archivo esté listo.", "Done. We will let you know when your file is ready.")); refrescar(router); return; }
     setErr(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); setCode("");
   };
   const B: Bloque[] = [
@@ -53,7 +54,7 @@ export function Datos({ es, yo, tel, archivos, pruebas, dias, llave = false }: {
     { type: "note", tone: "info", ic: "folder", s: E2(FIJAS.es.exportar, FIJAS.en.exportar) },
     { type: "sec", t: E2("Tu archivo", "Your file"), fs: "14px" },
   ];
-  B.push(archivos.length ? { type: "rows", rows: filasArchivo(archivos, es).map((f) => ({ key: f.id, ic: f.icon, t: f.t, s: f.s, tag: f.tag, acts: f.bajar ? [[E2("Bajar", "Download"), "primary", () => bajarArchivo(f.id, () => router.refresh())]] as [string, string, () => void][] : undefined })) }
+  B.push(archivos.length ? { type: "rows", rows: filasArchivo(archivos, es).map((f) => ({ key: f.id, ic: f.icon, t: f.t, s: f.s, tag: f.tag, acts: f.bajar ? [[E2("Bajar", "Download"), "primary", () => bajarArchivo(f.id, () => refrescar(router))]] as [string, string, () => void][] : undefined })) }
     : { type: "empty", ic: "folder", t: E2("Todavía no pediste tu archivo", "You have not requested your file yet"), s: E2("Es un ZIP con lo tuyo en JSON y CSV, y un LEEME.", "It is a ZIP with your data in JSON and CSV, plus a README.") });
   if (paso === "codigo") {
     if (pruebas && prueba) B.push({ type: "note", tone: "warn", ic: "info", s: E2(`Sandbox: el código es ${prueba} (en producción llega por SMS).`, `Sandbox: the code is ${prueba} (in production it arrives by text).`) });

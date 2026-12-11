@@ -5,6 +5,7 @@
    (head, tabs, chips, note, group, rows, field) y Button del sistema; el campo de la llave es el field de siempre con «oculto» (no muestra lo escrito).
    Una llave guardada NUNCA vuelve a esta pantalla: solo su huella corta, versión, quién, cuándo y su última prueba. Rotar = poner otra (la anterior queda
    retirada, con su registro). Retirar, con motivo. «Probar» llama al proveedor con la llamada de solo lectura más barata (lib/llaves-probar.ts). */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -56,15 +57,15 @@ export function textoPrueba(E2: EF, r: string): string {
 export function IntegracionesProveedores({ filas, tipos, origenes, pruebas, admin, listo, produccion }: { filas: FilaLlave[]; tipos: Tipo[]; origenes: Origen[]; pruebas: UltimaPrueba[]; admin: boolean; listo: boolean; produccion: boolean }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), cuando = cuandoE(E2), nomT = (t: Tipo) => E2(t.es, t.en);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast(), [pegar, setPegar] = useState<Tipo | null>(null), [probando, setProbando] = useState<string | null>(null), [conectar, setConectar] = useState(false);
-  const hecho = (m: string) => { setToast(m); setConf(null); router.refresh(); };
+  const hecho = (m: string) => { setToast(m); setConf(null); refrescar(router); };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
       <PanelBloques bloques={[{ type: "head", eye: E2("SISTEMA · INTEGRACIONES", "SYSTEM · INTEGRATIONS"), t: E2("Llaves de los proveedores", "Provider keys"), onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
       <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />
       <Toast t={toast} desk={desk} />
     </div>);
-  if (conectar) return <Conectar desk={desk} onBack={() => setConectar(false)} onHecho={(m) => { setConectar(false); setToast(m); router.refresh(); }} />;
-  if (pegar) return <Pegar t={pegar} desk={desk} produccion={produccion} onBack={() => setPegar(null)} onHecho={(m) => { setPegar(null); setToast(m); router.refresh(); }} />;
+  if (conectar) return <Conectar desk={desk} onBack={() => setConectar(false)} onHecho={(m) => { setConectar(false); setToast(m); refrescar(router); }} />;
+  if (pegar) return <Pegar t={pegar} desk={desk} produccion={produccion} onBack={() => setPegar(null)} onHecho={(m) => { setPegar(null); setToast(m); refrescar(router); }} />;
 
   const vivas = new Map(filas.filter((f) => !f.retirada).map((f) => [f.kind as string, f]));
   const origen = new Map(origenes.map((o) => [o.tipo, o])), prueba = new Map(pruebas.map((p) => [p.kind as string, p]));
@@ -100,7 +101,7 @@ export function IntegracionesProveedores({ filas, tipos, origenes, pruebas, admi
           ...(t.prueba && o?.origen ? [{ l: probando === t.k ? E2("Probando…", "Testing…") : E2("Probar", "Test"), icon: "check", onClick: () => {
             if (probando) return;
             setProbando(t.k);
-            void llaveProbar(t.k).then((r) => { setProbando(null); setToast(textoPrueba(E2, r.resultado)); router.refresh(); });
+            void llaveProbar(t.k).then((r) => { setProbando(null); setToast(textoPrueba(E2, r.resultado)); refrescar(router); });
           } }] : []),
           ...(f ? [{ l: E2("Retirar", "Withdraw"), icon: "trash", onClick: () => setConf({ titulo: E2(`Retirar ${nomT(t)}`, `Withdraw ${nomT(t)}`), cta: E2("Retirar", "Withdraw"), peligro: true,
             sub: E2(`Versión ${f.version} · ${huellaCorta(f.fingerprint)}. El servidor deja de usarla al instante; el registro queda.`, `Version ${f.version} · ${huellaCorta(f.fingerprint)}. The server stops using it immediately; the record stays.`),

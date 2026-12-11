@@ -2,6 +2,7 @@
 /* 9n · ADM-DLV · 360° de un repartidor (apps-delivery-checkin.md §1.5: entregas, calificación —todavía no hay—, documentos —solo para los de
    To'Latino, después de abrir—, sanciones; aprobar / suspender / banear). Compuesta con los bloques del sistema (REVISION). Sancionar pide el
    motivo (lo ve la persona) y queda en la auditoría; el baneo, solo un Admin, y lo levanta otra persona. */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -41,7 +42,7 @@ export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos 
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", veh = VEH(E2), sk = SK(E2), pr = PR(E2), est = EST(E2);
   const cuandoDlv = (iso: string) => cuandoEs(iso, en);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
-  const hecho = (x: ResAdm) => { setToast(x.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (x: ResAdm) => { setToast(x.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
       <PanelBloques bloques={[{ type: "head", eye: E2("REPARTIDOR", "DRIVER"), t: r.nombre, onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />

@@ -3,6 +3,7 @@
    dejaron, el código, el repartidor (nombre corto y carro, solo con el tramo en curso), el estado y, al final de un Mandao, invitar a bajar la app. No
    muestra teléfonos, ni la dirección del otro, ni el precio si no le toca pagar (todo eso lo recorta el servidor, lib/reparto-envios.ts › vistaLink). Se
    pone al día solo mientras el viaje sigue. Compuesto con las piezas del sistema (Icon, Button, Chip, Tag, OrderTracker). */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ComponentType, type CSSProperties } from "react";
@@ -34,7 +35,7 @@ export function EnvioLink({ es, token, v, porAbrir = false, llamarEn, espera = n
   const vivo = !!v && !!tramo && !TERMINAL.includes(tramo.estado);
   useEffect(() => {
     if (!vivo) return;
-    const i = setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, 3000);
+    const i = setInterval(() => { if (document.visibilityState === "visible") refrescar(router); }, 3000);
     return () => clearInterval(i);
   }, [vivo, router]);
   // 9w-12c · El link libre se ata desde AQUÍ (el navegador de la persona, con la página a la vista), nunca con el GET: una vista previa no lo gasta.
@@ -45,7 +46,7 @@ export function EnvioLink({ es, token, v, porAbrir = false, llamarEn, espera = n
     const abrir = () => {
       if (hecho || document.visibilityState !== "visible") return;
       hecho = true;
-      void lkAbrir(token).then((r) => { if (r.ok) router.refresh(); else { setNoAbre(true); if (r.espera) setEsperar(r.espera); } }).catch(() => setNoAbre(true)).finally(() => setAbriendo(false));
+      void lkAbrir(token).then((r) => { if (r.ok) refrescar(router); else { setNoAbre(true); if (r.espera) setEsperar(r.espera); } }).catch(() => setNoAbre(true)).finally(() => setAbriendo(false));
     };
     abrir();
     document.addEventListener("visibilitychange", abrir);
@@ -127,7 +128,7 @@ export function EnvioLink({ es, token, v, porAbrir = false, llamarEn, espera = n
     start(async () => {
       const p = dir.pin ?? dir.origen;
       const r = await lkConfirmar(token, { ...(faltaDir && p ? { calle: dir.calle, apto, zip: dir.zip, notas, lat: p[0], lng: p[1] } : {}), ...(faltaHora ? { dia, hora } : {}) });
-      if (r.ok) { toast(E2("¡Listo! Te avisamos", "All set! We'll let you know")); router.refresh(); } else setErr(es ? r.msg.es : r.msg.en);
+      if (r.ok) { toast(E2("¡Listo! Te avisamos", "All set! We'll let you know")); refrescar(router); } else setErr(es ? r.msg.es : r.msg.en);
     });
   };
   const cuandoVa = v.ventana ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).format(new Date(v.ventana.desde)) : v.cuando === "counterpart" ? (sigo ? E2("Por confirmar", "To be confirmed") : E2("Tú escoges", "You choose")) : E2("Lo antes posible", "As soon as possible");

@@ -3,6 +3,7 @@
    funciona igual»): el boleto con su QR real, grande, el código humano y el estado. Usado, devuelto o anulado: el QR sale apagado.
    6h: con señal, el QR queda guardado CIFRADO en este teléfono para esta cuenta (lib/boletos-sin-conexion.ts); sin señal lo muestra la
    cáscara /cuenta/boletos/sin-conexion. Si deja de valer (transferido, devuelto, anulado, pasado), se quita. */
+import { refrescar } from "@/lib/nativo/senal";
 import { useBrilloQr } from "@/lib/nativo/pantalla";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -28,8 +29,8 @@ export function Boleto({ x, es, wallet = { apple: false, google: false }, wallet
   const [grande, setGrande] = useState(false);
   // 6d · Transferir este boleto, deshacer mientras nadie lo reciba y cambiar el nombre (hasta inicio − bol_transferir_h).
   const [hoja, setHoja] = useState<"tr" | "nombre" | null>(null), { toast, el } = useToast(), V = x.ventanas;
-  const listo = (m: string) => { setHoja(null); toast(m); router.refresh(); };
-  const deshacer = async () => { const r = await bolDeshacer(x.b.code).catch(() => null); toast(r?.ok ? E2("Listo: el boleto vuelve a ti con un QR nuevo.", "Done: the ticket is yours again with a new QR.") : r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); router.refresh(); };
+  const listo = (m: string) => { setHoja(null); toast(m); refrescar(router); };
+  const deshacer = async () => { const r = await bolDeshacer(x.b.code).catch(() => null); toast(r?.ok ? E2("Listo: el boleto vuelve a ti con un QR nuevo.", "Done: the ticket is yours again with a new QR.") : r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); refrescar(router); };
   const { b, evento: ev } = x, [t, bg, fg] = estadoBoleto(b, es);
   const cuando = ev.rango ? ev.rango.toUpperCase() : `${diaCorto(ev.dia, es).toUpperCase()} · ${hora(ev.h0)}`;
   const guardable = !!b.matriz && !b.envio && !ev.pasado && (b.estado === "valid" || !!b.sigue);

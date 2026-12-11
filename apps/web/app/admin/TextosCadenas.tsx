@@ -6,6 +6,7 @@
    piezas existentes (REVISION 9f).
    9f-3 · También las cadenas de las pantallas (cada E2("…", "…"), llave .e2-<huella>): un par es una sola cadena en todos los lugares donde aparece; la fila
    dice en cuántos, editarla lo avisa antes de guardar y el historial lista los archivos. Las pantallas se recorren por niveles (APP → APP-FICHA → …). */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -30,7 +31,7 @@ export function TextosCadenas({ d, l, q, pantalla, estado, desde, historia, edit
   const [conf, setConf] = useState<(Confirmar & { cad?: CadenaAdm; editando?: boolean }) | null>(null), [toast, setToast] = useToast(), [v, setV] = useState(q);
   const [es, setEs] = useState(""), [en, setEn] = useState("");
   const ed = useRef({ es: "", en: "" }); ed.current = { es, en };
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); refrescar(router); };
   const ir = (p: { pantalla?: string | null; estado?: string | null; q?: string; desde?: string | null; h?: string | null }) => {
     const x = new URLSearchParams(); const a = p.pantalla !== undefined ? p.pantalla : pantalla, e = p.estado !== undefined ? p.estado : estado, s = p.q !== undefined ? p.q : q;
     if (a) x.set("pantalla", a); if (e) x.set("estado", e); if (s) x.set("q", s); if (p.desde) x.set("desde", p.desde); if (p.h) x.set("h", p.h);

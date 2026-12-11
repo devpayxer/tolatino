@@ -2,6 +2,7 @@
 /* APP-EVT-ORDEN · móvil y desktop (prototipo odVals L1399 · «Orden · estado · recibo»). «¡Listo, vas!», los boletos con su QR REAL
    (TicketQR con la matriz del texto firmado por el servidor) y «MUÉSTRALO EN LA PUERTA · SUBE EL BRILLO», la mesa, los pasos Boletos
    listos · Día del evento · En la puerta · Después, y Calendario · Cómo llegar · Recibo («Cargos de servicio · Incluidos»). */
+import { refrescar } from "@/lib/nativo/senal";
 import { useBrilloQr } from "@/lib/nativo/pantalla";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -50,7 +51,7 @@ export function Orden({ o, es, cambio = null }: { o: OrdenVista; es: boolean; ca
   const [recibo, setRecibo] = useState(false);
   // 6d · Las hojas de después de comprar y su aviso.
   const [hoja, setHoja] = useState<"tr" | "ayuda" | "cx" | "nombre" | null>(null), { toast, el } = useToast();
-  const listo = (m: string) => { setHoja(null); toast(m); router.refresh(); };
+  const listo = (m: string) => { setHoja(null); toast(m); refrescar(router); };
   const cancelada = o.estado === "cancelled", ev = o.evento;
   // QA3 · Un evento cancelado por el organizador: la orden no dice «¡Listo, vas!» ni lleva a la puerta (el dinero vuelve solo; lo dice el aviso de abajo).
   const cx = !!cambio?.cancelada;
@@ -77,8 +78,8 @@ export function Orden({ o, es, cambio = null }: { o: OrdenVista; es: boolean; ca
       : r.devolucion === "hecha" ? E2(`Listo: te devolvimos ${dinero(r.monto)} completo; tu banco lo muestra en 3–5 días hábiles.`, `Done: we refunded ${dinero(r.monto)} in full; your bank shows it in 3–5 business days.`)
       : r.devolucion === "fallida" ? E2(`Tus boletos ya no entran, pero la devolución de ${dinero(r.monto)} no salió: el equipo de To'Latino ya tiene el aviso para resolverlo contigo.`, `Your tickets no longer get in, but the ${dinero(r.monto)} refund did not go through: the To'Latino team already has the alert to sort it out with you.`)
       : E2(`Listo: tus boletos ya no entran. La devolución de ${dinero(r.monto)} va en camino a tu tarjeta: la seguimos mandando sola.`, `Done: your tickets no longer get in. The ${dinero(r.monto)} refund is on its way to your card: we keep sending it automatically.`)) : r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."));
-    router.refresh(); };
-  const deshacer = async (code: string) => { const r = await bolDeshacer(code).catch(() => null); toast(r?.ok ? E2("Listo: el boleto vuelve a ti con un QR nuevo.", "Done: the ticket is yours again with a new QR.") : r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); router.refresh(); };
+    refrescar(router); };
+  const deshacer = async (code: string) => { const r = await bolDeshacer(code).catch(() => null); toast(r?.ok ? E2("Listo: el boleto vuelve a ti con un QR nuevo.", "Done: the ticket is yours again with a new QR.") : r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); refrescar(router); };
   const pasos = [
     { label: E2("Boletos listos", "Tickets ready"), time: o.numero, state: "done" },
     { label: E2("Día del evento", "Event day"), time: cuando, state: ev.pasado ? "done" : ev.hoy ? "current" : "next" },

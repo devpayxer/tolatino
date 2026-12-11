@@ -2,6 +2,7 @@
 /* USR-AJUSTES (diseño «To'Latino Mi cuenta» · setV): idioma (la pantalla y la cuenta) y «Letra más grande» (9t: por persona en el servidor,
    users.big_text; el marco de la app la aplica en cada página), mi ciudad, avisos, privacidad y seguridad, tu negocio (o publícalo), cerrar
    sesión y borrar mi cuenta. */
+import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { idiomaCuenta, letraGrande } from "../acciones-perfil";
@@ -12,7 +13,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 export function Ajustes({ es, yo, ciudad, negocio, letra = false }: { es: boolean; yo: Yo; ciudad: string | null; negocio: { id: string; name: string } | null; letra?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi(), ir = (h: string) => router.push(h);
-  const lang = async (l: "es" | "en") => { const r = await idiomaCuenta(l).catch(() => null); if (r?.ok) router.refresh(); };
+  const lang = async (l: "es" | "en") => { const r = await idiomaCuenta(l).catch(() => null); if (r?.ok) refrescar(router); };
   const [grande, setGrande] = useState(letra), [guardando, setGuardando] = useState(false);
   const cambiarLetra = async () => {
     if (guardando) return;
@@ -20,7 +21,7 @@ export function Ajustes({ es, yo, ciudad, negocio, letra = false }: { es: boolea
     setGuardando(true); setGrande(on);
     const r = await letraGrande(on).catch(() => null);
     setGuardando(false);
-    if (r?.ok) { ui.toast(on ? E2("Letra más grande activada.", "Larger text on.") : E2("Letra normal.", "Normal text.")); router.refresh(); }
+    if (r?.ok) { ui.toast(on ? E2("Letra más grande activada.", "Larger text on.") : E2("Letra normal.", "Normal text.")); refrescar(router); }
     else { setGrande(!on); ui.toast(E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); }
   };
   const salir = async () => { await olvidarSinConexion(); await fetch("/api/cuenta/salir", { method: "POST" }); router.replace("/entrar"); };

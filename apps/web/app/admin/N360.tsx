@@ -2,6 +2,7 @@
 /* ADM-NEG · 360° (Super Admin.dc.html negDetail): el negocio como lo ve el cliente, como lo edita el dueño y lo que
    hizo el equipo. Pestañas: Resumen, Ficha, Lo que vende, Operación (9n-18), Dinero (2o), Equipo, Contenido y Confianza (Operación llega con
    Analítica). Cada acción pide motivo y queda en la auditoría. */
+import { refrescar } from "@/lib/nativo/senal";
 import { SoporteDe360, type CasoSop } from "./SoporteDe360";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
@@ -133,7 +134,7 @@ export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, 
   const [toast, setToast] = useToast();
   const [conf, setConf] = useState<Confirmar | null>(null);
   const [pend] = useTransition();
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const P = n.puede, ir = (t: string) => router.push(`/admin/negocios/${n.id}${t === "resumen" ? "" : `?tab=${t}`}`, { scroll: false });
   const malo = ["oculto", "susp", "cerrado"].includes(n.estado);
   const stL = n.estado === "susp" ? E2("SUSPENDIDO", "SUSPENDED") : n.estado === "oculto" ? E2("OCULTO", "HIDDEN") : n.estado === "cerrado" ? E2("CERRADO", "CLOSED") : n.plan === "pro" ? (n.verified ? E2("PRO · VERIFICADO", "PRO · VERIFIED") : E2("PRO · SIN SELLO", "PRO · NO BADGE")) : "FREE";

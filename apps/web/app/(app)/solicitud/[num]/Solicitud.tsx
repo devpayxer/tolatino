@@ -2,6 +2,7 @@
 /* APP-NEG-JOB-ESTADO (prototipo «APP-NEG-JOB-ESTADO · móvil / · desktop»): en qué va la solicitud (enviada, vista,
    respuesta), la propuesta de entrevista para confirmar o llamar, lo que mandaste, retirar y, si no se dio, vacantes
    parecidas. Se actualiza sola mientras sigue abierta. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
@@ -22,7 +23,7 @@ export function Solicitud({ a, es, enviada }: { a: MiSolicitud; es: boolean; env
   const [flash, setFlash] = useState(enviada && a.status === "sent" ? E2("Solicitud enviada", "Application sent") : "");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [seguro, setSeguro] = useState(false);
   const st = a.status, abierta = st === "sent" || st === "seen" || st === "contact" || st === "interview", title = bi(a.title, es);
-  useEffect(() => { if (!abierta) return; const t = setInterval(() => router.refresh(), 20000); return () => clearInterval(t); }, [abierta, router]);
+  useEffect(() => { if (!abierta) return; const t = setInterval(() => refrescar(router), 20000); return () => clearInterval(t); }, [abierta, router]);
   const loc = es ? "es-US" : "en-US";
   const hora = (iso: string | null) => (iso ? new Intl.DateTimeFormat(loc, { timeZone: a.tz, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "") : "");
   const ivL = a.iv ? (() => { const d = new Date(a.iv); const f = new Intl.DateTimeFormat(loc, { timeZone: a.tz, weekday: "long", day: "numeric", month: "short" }).format(d).replace(/\./g, ""); const h = new Intl.DateTimeFormat(loc, { timeZone: a.tz, hour: "numeric", minute: "2-digit" }).format(d); return `${f.charAt(0).toUpperCase()}${f.slice(1)} · ${h}`; })() : "";
@@ -50,9 +51,9 @@ export function Solicitud({ a, es, enviada }: { a: MiSolicitud; es: boolean; env
     setBusy(true); setError("");
     const r = await f().catch(() => null);
     setBusy(false);
-    if (r?.ok) { setFlash(ok); setSeguro(false); router.refresh(); return; }
+    if (r?.ok) { setFlash(ok); setSeguro(false); refrescar(router); return; }
     setError(r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection."));
-    router.refresh();
+    refrescar(router);
   };
   const llamar = a.btel ? () => { location.href = `tel:${a.btel}`; } : null;
 

@@ -2,6 +2,7 @@
 /* APP-NEG-PEDIDO-CANCELAR · móvil y desktop (plantilla APP-NEG-PEDIDO-AYUDA, paso «cancel»): ¿Cancelar el pedido?,
    ¿por qué? (opcional), lo que no pagas y «Sí, cancelar» / «No, seguir con el pedido». Gratis mientras no lo aceptan;
    si ya lo aceptaron o está listo, lo dice y vuelve al pedido. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
@@ -37,7 +38,7 @@ export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
     if (enviando) return;
     setEnviando(true); setError(null);
     const r = await cancelarPedido(p.numero, motivo ?? "").catch(() => ({ ok: false as const, msg: { es: "No se pudo cancelar. Revisa tu conexión.", en: "Could not cancel. Check your connection." } }));
-    if (r.ok) { router.push(`/pedido/${p.numero}`); router.refresh(); return; }
+    if (r.ok) { router.push(`/pedido/${p.numero}`); refrescar(router); return; }
     setError(es ? r.msg.es : r.msg.en); setEnviando(false);
   };
 

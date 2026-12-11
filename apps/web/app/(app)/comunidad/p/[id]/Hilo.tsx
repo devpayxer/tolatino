@@ -6,6 +6,7 @@
    en el comentario (si ya está en el hilo: «Sumar mi voto»). Escribir: en escritorio en el mismo hilo (Esc cancela, Ctrl + Enter
    envía); en el teléfono, la barra de abajo. Votos ± (comentarios) y + (respuestas); «Me sirvió» solo para quien preguntó.
    El servidor decide y cuenta todo (votos, %, quién puede qué); aquí solo se muestra. */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
@@ -59,7 +60,7 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: Y
     const r = await correr(() => comVotarCm(c.id, v)); if (!r) return;
     if (!r.ok || !("score" in r)) return fallo(r);
     poner(c.id, (x) => ({ ...x, score: r.score, up: r.up, miVoto: r.miVoto }));
-    if (c.negocio) router.refresh(); // los % de los recomendados los recalcula el servidor
+    if (c.negocio) refrescar(router); // los % de los recomendados los recalcula el servidor
   };
   const votarRec = async (b: Rec) => {
     if (b.mia) return ui.setAviso({ t: E2("Esta la recomendaste tú.", "You recommended this one.") });
@@ -67,7 +68,7 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: Y
     if (!r.ok || !("score" in r)) return fallo(r);
     ui.setAviso({ t: r.miVoto === 1 ? E2(`Sumaste tu voto a ${b.negocio.nombre}.`, `You added your vote to ${b.negocio.nombre}.`) : E2(`Quitaste tu voto a ${b.negocio.nombre}.`, `You removed your vote from ${b.negocio.nombre}.`) });
     poner(b.comentario, (x) => ({ ...x, score: r.score, up: r.up, miVoto: r.miVoto }));
-    router.refresh();
+    refrescar(router);
   };
   const abrir = async (root: string, forzar = false) => {
     const ya = resp[root];
@@ -107,7 +108,7 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: Y
     // 5d · Si el texto habla de hacerse daño, la línea del 988 (sin juzgar; el comentario se publicó).
     ui.setAviso("crisis" in r && r.crisis ? { t: es ? LINEA988.es : LINEA988.en, ms: 14000 } : { t: d ? E2("Respuesta publicada.", "Reply posted.") : E2("Comentario publicado.", "Comment posted.") });
     if (d) await abrir(d.root, true);
-    router.refresh();
+    refrescar(router);
   };
   const tecla = (modo: "main" | "inline") => (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Escape" && modo === "inline") { e.preventDefault(); cancelar(); }
@@ -140,18 +141,18 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: Y
     const rows: { t: string; s?: string; ic?: string; peligro?: boolean; sep?: boolean; on: () => void }[] = [];
     if (c.mia) rows.push({ t: E2("Borrar comentario", "Delete comment"), s: E2("Deja de verse en el hilo.", "It stops showing in the thread."), ic: "trash", peligro: true, on: () => ui.setHoja({ title: E2("¿Borrar este comentario?", "Delete this comment?"), sub: E2("Si tiene respuestas, queda «Comentario eliminado».", "If it has replies, it shows as «Comment deleted»."), yes: E2("Borrar", "Delete"), peligro: true, onYes: () => void borrarCm(c) }) });
     if (raiz && h.puedeMarcar && h.resuelta && !c.mejor && !c.mia && c.estado === "visible") rows.push({ t: E2("Esta me sirvió más", "This one helped me more"), s: E2("Pasa a ser la respuesta que te sirvió.", "It becomes the answer that helped you."), ic: "check", on: () => { ui.setHoja(null); void sirvio(c); } });
-    if (!c.mia && c.autor.id) rows.push(...vec.filas(c.autor.id, c.autor.nombre, () => router.refresh()));
+    if (!c.mia && c.autor.id) rows.push(...vec.filas(c.autor.id, c.autor.nombre, () => refrescar(router)));
     // 5d · Reportar el comentario: deja de verse para quien reporta y va a la cola de To'Latino.
     if (!c.mia && c.estado === "visible") rows.push({ t: E2("Reportar comentario", "Report comment"), s: E2("Ya no lo verás. Lo revisamos en 48 h.", "You won't see it anymore. We review it within 48 h."), ic: "warning", peligro: true, sep: true,
-      on: () => abrirReporte(ui, es, { enviar: (m, n) => comReportar("comment", c.id, m, n), despues: YA_NO_LO_VES, alEnviado: () => router.refresh() }) });
+      on: () => abrirReporte(ui, es, { enviar: (m, n) => comReportar("comment", c.id, m, n), despues: YA_NO_LO_VES, alEnviado: () => refrescar(router) }) });
     if (rows.length) ui.setHoja({ title: c.mia ? E2("Tu comentario", "Your comment") : E2(`Comentario de ${c.autor.nombre}`, `Comment by ${c.autor.nombre}`), rows });
   };
-  const borrarCm = async (c: Cm) => { const r = await correr(() => comBorrarCm(c.id)); if (!r) return; if (!r.ok) return fallo(r); ui.setAviso({ t: E2("Comentario borrado.", "Comment deleted.") }); router.refresh(); };
+  const borrarCm = async (c: Cm) => { const r = await correr(() => comBorrarCm(c.id)); if (!r) return; if (!r.ok) return fallo(r); ui.setAviso({ t: E2("Comentario borrado.", "Comment deleted.") }); refrescar(router); };
   const sirvio = async (c: Cm) => {
     const r = await correr(() => comMeSirvio(pub.id, c.id)); if (!r) return;
     if (!r.ok) return fallo(r);
     ui.setAviso({ t: E2(`Marcaste que te sirvió. Le avisamos a ${c.autor.nombre}.`, `Marked as helpful. We let ${c.autor.nombre} know.`) });
-    router.refresh();
+    refrescar(router);
   };
 
   /* Lo que el sistema de diseño necesita de cada comentario. */

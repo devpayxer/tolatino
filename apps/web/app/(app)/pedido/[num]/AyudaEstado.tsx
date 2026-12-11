@@ -2,6 +2,7 @@
 /* La solicitud de ayuda en el pedido (diseño Mi cuenta · orderV, nota «Solicitud enviada / resuelta»): enviada (el negocio
    responde en las horas de Configuración · ayuda_negocio_h), la respuesta del negocio (y «Pedir que To'Latino la revise»), To'Latino la revisa, o resuelta. Si no
    hay solicitud y se puede, el botón «Ayuda con el pedido». */
+import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
@@ -27,7 +28,7 @@ export function AyudaEstado({ numero, negocio, a, puede, es }: { numero: string;
     : a.status === "answered" ? ["ok", "chat", E2(`${negocio} respondió`, `${negocio} replied`), `“${a.reply ?? ""}”`]
     : ["warn", "clock", E2("Solicitud enviada", "Request sent"), E2(`${negocio} responde antes del ${hora(a.vence)}. Si no, To’Latino revisa.`, `${negocio} replies before ${hora(a.vence)}. If not, To’Latino reviews it.`)];
   const bg = tono === "ok" ? "bg-[rgba(0,229,196,.12)]" : "bg-[rgba(255,176,32,.14)]", fg = tono === "ok" ? "text-open-text" : "text-pro-ink";
-  const revisar = async () => { setBusy(true); setErr(""); const r = await ayudaRevision(numero).catch(() => null); setBusy(false); if (r?.ok) router.refresh(); else setErr(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo.", "Could not do it.")); };
+  const revisar = async () => { setBusy(true); setErr(""); const r = await ayudaRevision(numero).catch(() => null); setBusy(false); if (r?.ok) refrescar(router); else setErr(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo.", "Could not do it.")); };
   return (
     <div className={`flex flex-col gap-2 rounded-[18px] px-4 py-3.5 ${bg}`}>
       <div className="flex items-start gap-2.5">

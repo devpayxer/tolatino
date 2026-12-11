@@ -3,6 +3,7 @@
    del panel —encabezado, nota, filas, campo y acciones—). El archivo trae lo que el panel ya muestra (tu página, catálogo, equipo, operaciones,
    cobros, clientes con su nombre e inicial y reseñas), nunca más. Solo el dueño lo pide (con el código otra vez o, 9t, con su llave de acceso si
    tiene una y este dispositivo puede usarla) y lo baja, una vez, en 24 horas. */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -33,7 +34,7 @@ export function Exportar({ es, negocio, dueno, tel, archivos, dias, pruebas, lla
     if (!f.ok) { setBusy(false); if (!f.cancelado) setMsg(E2("No pudimos usar tu llave. Usa el código por texto.", "We couldn't use your passkey. Use the text code.")); return; }
     const r = await archivoPedirLlave(f.respuesta, negocio.id).catch(() => null);
     setBusy(false);
-    if (r?.ok) { setMsg(E2("Listo. Te avisamos cuando el archivo esté listo.", "Done. We will let you know when the file is ready.")); router.refresh(); return; }
+    if (r?.ok) { setMsg(E2("Listo. Te avisamos cuando el archivo esté listo.", "Done. We will let you know when the file is ready.")); refrescar(router); return; }
     setMsg(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection."));
   };
   const pedirCodigo = async () => {
@@ -44,7 +45,7 @@ export function Exportar({ es, negocio, dueno, tel, archivos, dias, pruebas, lla
   const pedir = async () => {
     if (!/^\d{6}$/.test(code) || busy) return;
     setBusy(true); const r = await archivoPedir(code, negocio.id).catch(() => null); setBusy(false);
-    if (r?.ok) { setPaso("ver"); setMsg(E2("Listo. Te avisamos cuando el archivo esté listo.", "Done. We will let you know when the file is ready.")); router.refresh(); return; }
+    if (r?.ok) { setPaso("ver"); setMsg(E2("Listo. Te avisamos cuando el archivo esté listo.", "Done. We will let you know when the file is ready.")); refrescar(router); return; }
     setMsg(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); setCode("");
   };
   const B: Bloque[] = [
@@ -57,7 +58,7 @@ export function Exportar({ es, negocio, dueno, tel, archivos, dias, pruebas, lla
     return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720, padding: "18px 16px 60px", margin: "0 auto" }}><PanelBloques bloques={B} /></div>;
   }
   B.push(archivos.length ? { type: "rows", k: E2("TU ARCHIVO", "YOUR FILE"), items: filasArchivo(archivos, es).map((f) => ({ key: f.id, icon: f.icon, t: f.t, s: f.s, tag: f.tag[0], tone: f.tag[1],
-    acts: f.bajar ? [{ l: E2("Bajar", "Download"), v: "primary", icon: "folder", onClick: () => bajarArchivo(f.id, () => router.refresh()) }] : undefined })) }
+    acts: f.bajar ? [{ l: E2("Bajar", "Download"), v: "primary", icon: "folder", onClick: () => bajarArchivo(f.id, () => refrescar(router)) }] : undefined })) }
     : { type: "empty", icon: "folder", t: E2("Todavía no pediste el archivo", "You have not requested the file yet"), s: E2("Es un ZIP con JSON y CSV, y un LEEME.", "It is a ZIP with JSON and CSV, plus a README.") });
   if (msg) B.push({ type: "note", tone: "ink", icon: "info", t: msg });
   if (paso === "codigo") {

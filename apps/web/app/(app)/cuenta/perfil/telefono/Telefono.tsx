@@ -1,6 +1,7 @@
 "use client";
 /* USR-TELEFONO (diseño «To'Latino Mi cuenta» · phoneV): 2 pasos. El número nuevo (no puede ser el mismo ni uno con
    cuenta) y el código de 6 números que le mandamos; el servidor lo revisa con tope de intentos. Tu cuenta sigue igual. */
+import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { telCambiar, telCodigo } from "../../acciones-perfil";
@@ -23,7 +24,7 @@ export function Telefono({ actual, es, yo, pruebas }: { actual: string; es: bool
   const confirmar = async () => {
     if (code.length !== 6 || busy) return;
     setBusy(true); const r = await telCambiar(ph, code).catch(() => null); setBusy(false);
-    if (r?.ok) { ui.toast(E2(`Listo. Ahora entras con el +1 ${fmt(ph)}.`, `Done. You now sign in with +1 ${fmt(ph)}.`)); router.push("/cuenta/perfil"); router.refresh(); return; }
+    if (r?.ok) { ui.toast(E2(`Listo. Ahora entras con el +1 ${fmt(ph)}.`, `Done. You now sign in with +1 ${fmt(ph)}.`)); router.push("/cuenta/perfil"); refrescar(router); return; }
     setErr(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); setCode("");
   };
   const B: Bloque[] = [{ type: "rows", rows: [

@@ -3,6 +3,7 @@
    recoger, las llamadas y los cobros con «Devolver»), Pagos y Costos de los repartidores, Papeles por revisar (Colas) y Antecedentes (Confianza). Todo
    compuesto con los bloques del sistema (PanelBloques, ConfirmarMotivo), como Repartidores y Tarifas: ninguna pieza nueva (lo que faltó, en el informe).
    El servidor decide: la pantalla solo enseña lo que él devuelve y cada acción pide su motivo; ningún teléfono, dirección ni archivo se muestra. */
+import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -138,7 +139,7 @@ const filaPrueba = (E2: EF, cuando: (iso: string) => string, PR: Record<string, 
 export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
   const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", cuando = (iso: string) => cuandoDlv(iso, en);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const T = TRAMO(E2), P = PAPEL(E2), LL = LLAMADA(E2), OF = OFERTA(E2), FA = FASE(E2), BU = BUSQ(E2), CO = COBRO(E2), PG = PAGO(E2), FL = FIN_LLAMADA(E2);
   const titulo = `${e.servicio === "mandao" ? E2("Mandao", "Errand") : E2("Envío", "Delivery")} ${numVisible(e.numero)}`;
   const quitar = (t: TramoAdmin) => setConf({ titulo: E2(`Quitar y reasignar · tramo ${t.seq}`, `Remove and reassign · leg ${t.seq}`), cta: E2("Quitar y buscar otro", "Remove and look for another"), peligro: true,
@@ -256,7 +257,7 @@ const cadaConf = (E2: EF, id: string, a: "paused" | "ended", numero: string): Co
 export function CadaSemanaLista({ filas, mas, estado, antes, puede, ciu = {} }: { filas: FilaCadaSemana[]; mas: string | null; estado: string | null; antes: string | null; puede: boolean; ciu?: Ciu }) {
   const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", DI = DIA(E2), CA = CADA(E2);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(); const v = { estado, antes, ...p }; for (const [k, x] of Object.entries(v)) if (x) u.set(k, x); router.push(u.size ? `/admin/transacciones/cada-semana?${u}` : "/admin/transacciones/cada-semana"); };
   const B: Bloque[] = [
     { type: "head", eye: E2("TRANSACCIONES", "TRANSACTIONS"), t: E2("Mandaos «Cada semana»", "Weekly errands"), s: E2("Los Mandaos que la gente repite cada semana: quién, qué día, cuándo toca el próximo y su estado. Se pueden pausar o terminar con motivo.", "The errands people repeat every week: who, which day, when the next one is due and its state. They can be paused or ended with a reason."), onBack: () => router.push("/admin/transacciones/envios"), h1: desk ? 26 : 22 },
@@ -307,7 +308,7 @@ const ATASCO = (E2: EF, a: FilaAlerta): string => /^leg_charge_refunds:/.test(a.
 export function PagosYCostos({ fallidos, mas = null, despues = null, enCamino, costos, puedeConfig, ciu = {}, corridas = [], cobros = [], masCorridas = null, masCobros = null, cursores = { corridas: null, cobros: null }, atascos = [], masAtascos = null, dinero = false, varios = { pagos: [], reversiones: [] } }: { fallidos: PagoFallido[]; mas?: string | null; despues?: string | null; enCamino: number; costos: Costos | null; puedeConfig: boolean; ciu?: Ciu; corridas?: CorridaSemana[]; cobros?: CobroDia[]; masCorridas?: string | null; masCobros?: string | null; cursores?: { corridas: string | null; cobros: string | null }; atascos?: FilaAlerta[]; masAtascos?: string | null; dinero?: boolean; varios?: { pagos: PagoVarios[]; reversiones: RevVarios[] } }) {
   const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", CO = CONSULTA(E2);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const c = costos;
   // 9w-12i4 · Cada lista tiene su cursor (corridas, cobros, pagos fallidos): al pasar una página, las otras se quedan donde estaban.
   const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(); const v = { despues, corridas: cursores.corridas, cobros: cursores.cobros, ...p }; for (const [k, x] of Object.entries(v)) if (x) u.set(k, x); router.push(`/admin/repartidores/pagos${u.size ? `?${u}` : ""}`); };
@@ -406,7 +407,7 @@ const DOC = (E2: EF): Record<string, string> => ({ license: E2("Licencia de cond
 export function PapelesPorRevisar({ filas, mas, rechazos, puedeRevisar, ciu = {} }: { filas: DocPorRevisar[]; mas: string | null; rechazos: RechazoL[]; puedeRevisar: boolean; ciu?: Ciu }) {
   const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", D = DOC(E2);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const ver = async (id: string) => { const r = await papelEnlace(id); if (r.ok) window.open(r.url, "_blank", "noopener"); else setToast(r.mensaje); };
   const aprobar = (d: DocPorRevisar) => setConf({ titulo: E2(`Aprobar · ${D[d.tipo]}`, `Approve · ${D[d.tipo]}`), cta: E2("Aprobar", "Approve"),
     sub: E2(`${d.nombre}. Se le avisa. Tu nota queda en la auditoría.`, `${d.nombre}. They are notified. Your note stays in the audit log.`),
@@ -440,7 +441,7 @@ const ANT = (E2: EF): Record<string, string> => ({ consider: E2("POR DECIDIR", "
 export function AntecedentesPorDecidir({ filas, puedeDecidir, puedeRetirar = false, dias, mas = null, ciu = {} }: { filas: AntecedenteFila[]; puedeDecidir: boolean; puedeRetirar?: boolean; dias: number; mas?: string | null; ciu?: Ciu }) {
   const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", A = ANT(E2), RA = RESULTADO_ANT(E2);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
-  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const decidir = (f: AntecedenteFila, decision: "approve" | "adverse" | "adverse_final") => setConf({
     titulo: decision === "approve" ? E2(`Aprobar · ${f.persona}`, `Approve · ${f.persona}`) : decision === "adverse" ? E2(`Aviso previo de decisión adversa · ${f.persona}`, `Pre-adverse notice · ${f.persona}`) : E2(`Aviso final de decisión adversa · ${f.persona}`, `Final adverse notice · ${f.persona}`),
     cta: decision === "approve" ? E2("Aprobar", "Approve") : E2("Mandar el aviso", "Send the notice"), peligro: decision !== "approve",
