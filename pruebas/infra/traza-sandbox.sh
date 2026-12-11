@@ -38,7 +38,9 @@ ent=""; case "$n $*" in "docker "*"exec -T db psql"*) { [ -p /dev/stdin ] || [ -
 echo "$n $a" >> "$TL_TRAZA"
 case "$n $*" in
   # E5 · roles.sh comprueba que la 0390 dejó los tres roles: la base de mentira dice que sí (la clave va por la entrada y no se anota).
-  "docker "*"exec -T db psql"*) [[ "$*" == *"from pg_roles"* ]] && { echo 3; exit 0; }; case "$ent" in *"select count(*) from"*"tl_m_huella';"*) echo 1 ;; esac; exit 0 ;;
+  # 11 dic · las migraciones sin transacción (índice concurrente, la primera es la 0431): migrar.sh pregunta si quedó un índice a medias (no válido) y,
+  # al final, si el nuevo quedó válido. La base de mentira contesta como una base sana: nada a medias, el índice creado válido.
+  "docker "*"exec -T db psql"*) [[ "$*" == *"from pg_roles"* ]] && { echo 3; exit 0; }; case "$ent" in *"select count(*) from"*"tl_m_huella';"*) echo 1 ;; *"from pg_index"*"and not x.indisvalid;"*) echo 0 ;; *"from pg_index"*"x.indisvalid and x.indisready;"*) echo 1 ;; esac; exit 0 ;;
   "docker "*"exec -T medios /garage status"*) echo "0123456789abcdef  nodo  127.0.0.1:3901" ;;
   "docker "*"exec -T medios /garage key create"*) printf 'Key ID: GKprueba\nSecret key: secretoprueba\n' ;;
   "docker "*"exec -T medios /garage layout show"*) echo "No nodes currently have a role" ;;
