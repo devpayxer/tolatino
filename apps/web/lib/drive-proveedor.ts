@@ -52,6 +52,15 @@ export function modoDrive(): ModoDrive {
   return TRIO.every((n) => llaveYa(n)) && llavesDelEntorno() ? "drive" : "apagado";
 }
 
+/* Revisión 6 de 9dd-3 · La CUENTA de DoorDash con la que se habla ahora: la huella (sha256) del developer_id y el key_id (nunca el secreto ni los valores).
+   El despacho la anota al aceptar cada entrega (drive_events «API_CUENTA»): si la cuenta cambia después, un 404 de la otra cuenta no dice «nunca la
+   aceptó». En el simulador, «simulador». Sin llaves, null. */
+export async function cuentaDrive(): Promise<string | null> {
+  if (simulador()) return "simulador";
+  const dev = await llave("DOORDASH_DEVELOPER_ID"), kid = await llave("DOORDASH_KEY_ID");
+  return dev && kid ? createHash("sha256").update(`cuenta\n${dev}\n${kid}`).digest("hex") : null;
+}
+
 /* ── JWT ── */
 const b64u = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 type Firma = { huella: string; jwt: string; vence: number };

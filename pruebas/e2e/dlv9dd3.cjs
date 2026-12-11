@@ -19,6 +19,8 @@
 //      (con rastro) o, si no deja, rastro + marca «huerfana:» + aviso al equipo al momento, y el barrido la vuelve a cancelar.
 //   12. (revisión 5, capa 3) Nada se suelta aquí por un «no» de DoorDash que no sea suyo: A un 404 sin unknown_delivery_id al cancelar; B un 400; C aceptada()
 //      con su guarda; D la atascada del barrido y el 404 de la lectura; E la huérfana ya cancelada allá y su marca propia; F la que canceló el negocio.
+//   13. (revisión 6) La atascada sin respuesta (o con Drive apagado) pasa a soporte con aviso a los SIN_RESPUESTA_MIN; rechazar sin tocar la fila no manda
+//      al panel; la cuenta de DoorDash se anota al aceptar y un 404 de otra cuenta va a soporte.
 // Precondiciones propias (corre dos veces seguidas): sus negocios, su cliente y sus pedidos; enciende «reparto.drive» en hzl solo mientras corre y lo deja
 // como estaba. Guardianes driveWebhookConLlave, driveIdempotente, driveDineroConPermiso, driveLlaveDelEntorno; al revés: alrevesDriveWebhook, alrevesDriveIdem.
 const ENT = require('../lib/entorno.cjs');
@@ -487,8 +489,8 @@ async function main() {
       `C · otra lectura ya la anotó: es la misma (ya), el libro con UN costo y UNA propina (${d18.status})`);
     // D) El barrido con una atascada pidiendo más de 10 min: se LEE en DoorDash antes de soltarla. Aceptada allá → se anota (created), sin «nadie»;
     //    nunca aceptada → rechazada y al panel. Y la lectura con un 404 sin unknown_delivery_id no rechaza nada.
-    const atrasar = (id) => enTx(async (c) => { await c.query(`set local session_replication_role = replica`);
-      await c.query(`update drive_deliveries set created_at = now() - interval '11 minutes', updated_at = now() - interval '2 minutes' where id = $1::bigint`, [id]); });
+    const atrasar = (id, min = 11) => enTx(async (c) => { await c.query(`set local session_replication_role = replica`);
+      await c.query(`update drive_deliveries set created_at = now() - make_interval(mins => $2::int), updated_at = now() - interval '2 minutes' where id = $1::bigint`, [id, min]); });
     const D1 = await cotizada('v5f', { aceptada: true }), D2 = await cotizada('v5g');
     await atrasar(D1.d.id); await atrasar(D2.d.id);
     await DD.barridoDrive();
@@ -529,6 +531,70 @@ async function main() {
       `F · cancelada por el negocio: el barrido no la vuelve a mandar y el respaldo tampoco (${V20.length} entrega, ${r20.ok ? 'mandada' : r20.motivo})`);
     const a20 = await DD.mandarDrive(P20.op, 'a_mano');
     ok(a20.ok && (await vivas(P20.op)).length === 2, 'F · a mano («Mandar»), sí');
+
+    console.log('13 · Revisión 6: la atascada sin respuesta va a soporte con aviso; rechazar sin tocar no manda al panel; el 404 de otra cuenta no suelta');
+    const ledger = async (id) => (await q1(`select count(*)::int as n from drive_ledger where delivery_id = $1::bigint`, [id])).n;
+    // 3) DoorDash no contesta (400 al leer): antes de SIN_RESPUESTA_MIN, nada (se reintenta); pasado, SOPORTE «sin_respuesta» sin soltarla y aviso al momento.
+    const S1 = await cotizada('v6a');
+    await atrasar(S1.d.id, 11);
+    SIM.fallarDd(1, 400); muchos.length = 0;
+    await DD.soltarAtascada(S1.d.id, S1.P.op, S1.d.ext);
+    const fS1a = await fila(S1.d.id);
+    ok(S1.listo && fS1a.status === 'quote' && !fS1a.soporte && !nadie(S1.P.num) && de(S1.d.id).length === 0, `3 · sin respuesta a los 11 min: sigue pidiendo y se vuelve a preguntar (${JSON.stringify(fS1a)})`);
+    await atrasar(S1.d.id, DD.SIN_RESPUESTA_MIN + 1);
+    SIM.fallarDd(1, 400);
+    await DD.soltarAtascada(S1.d.id, S1.P.op, S1.d.ext);
+    const fS1b = await fila(S1.d.id);
+    ok(fS1b.status === 'quote' && fS1b.soporte && fS1b.motivo === 'sin_respuesta' && !nadie(S1.P.num) && await DD.driveVivo(db, S1.P.op) && de(S1.d.id).length === 1 && /sin respuesta/.test(de(S1.d.id)[0].v.es.que) && de(S1.d.id)[0].ids.includes(adm),
+      `3 · sin respuesta pasados ${DD.SIN_RESPUESTA_MIN} min: SOPORTE «sin_respuesta» (sin soltarla) y aviso al equipo de dinero al momento (${JSON.stringify(fS1b)})`);
+    await DD.soltarAtascada(S1.d.id, S1.P.op, S1.d.ext);
+    ok((await fila(S1.d.id)).status === 'quote_rejected' && nadie(S1.P.num), '3 · DoorDash vuelve y dice que no la tiene («quote»): se suelta y va al panel');
+    const S2 = await cotizada('v6b', { aceptada: true });
+    await atrasar(S2.d.id, DD.SIN_RESPUESTA_MIN + 1);
+    SIM.fallarDd(1, 400);
+    await DD.soltarAtascada(S2.d.id, S2.P.op, S2.d.ext);
+    const fS2a = await fila(S2.d.id);
+    await DD.soltarAtascada(S2.d.id, S2.P.op, S2.d.ext);
+    const fS2b = await fila(S2.d.id);
+    ok(S2.listo && fS2a.soporte && fS2a.motivo === 'sin_respuesta' && fS2b.status === 'created' && !fS2b.soporte && await ledger(S2.d.id) === 2 && !nadie(S2.P.num),
+      `3 · DoorDash vuelve y la tiene: se anota (created, el libro) y sale de soporte (${JSON.stringify(fS2b)})`);
+    // 3) Sin llaves (el barrido apagado): las atascadas pasan igual a soporte con aviso.
+    const S3 = await cotizada('v6c');
+    await atrasar(S3.d.id, DD.SIN_RESPUESTA_MIN + 1);
+    muchos.length = 0;
+    process.env.DOORDASH_LLAVES_MODO = 'produccion';
+    try { ok(DP.modoDrive() === 'apagado', '3 · (con las llaves de otro modo, Drive apagado)'); await DD.barridoDrive(); } finally { process.env.DOORDASH_LLAVES_MODO = 'sandbox'; }
+    const fS3 = await fila(S3.d.id);
+    ok(fS3.status === 'quote' && fS3.soporte && fS3.motivo === 'sin_respuesta' && de(S3.d.id).length === 1 && !nadie(S3.P.num),
+      `3 · Drive apagado (sin llaves): la atascada pasa a soporte con aviso, sin soltarla (${JSON.stringify(fS3)})`);
+    // 2) Sin cobertura (422) con la entrega cancelada desde el panel mientras se cotizaba: rechazar no la toca → ni panel ni «nadie».
+    const B21 = await negocio('v6d'); await regla(B21.id, adm);
+    const P21 = await pedido(B21, u, { zip: '18299' });
+    let k21;
+    carrera = { cotizando: async () => { k21 = await cancelar(P21.op); } };
+    const m21 = await DDr.mandarDrive(P21.op, 'a_mano');
+    ok(k21?.ok && !m21.ok && m21.motivo === 'cancelada' && !m21.panel && !nadie(P21.num) && (await vivas(P21.op))[0].status === 'cancelled',
+      `2 · 422 sobre una ya cancelada aquí: rechazar no la toca y el pedido no va al panel ni avisa «nadie» (${m21.motivo})`);
+    // 1) La cuenta de DoorDash queda anotada al aceptar; un 404 unknown_delivery_id de OTRA cuenta no suelta nada: soporte con aviso.
+    const cta = await DP.cuentaDrive();
+    const an18 = await q(`select body->>'cuenta' as c from drive_events where delivery_id = $1::bigint and event_name = 'API_CUENTA'`, [d18.id]);
+    ok(cta && an18.length === 1 && an18[0].c === cta, '1 · al aceptar se anota la cuenta de DoorDash (huella, drive_events API_CUENTA)');
+    const otra = async (d) => q(`insert into drive_events (city_id, delivery_id, external_delivery_id, event_name, idem_key, source, body) values ($1, $2::bigint, $3, 'API_CUENTA', $4, 'api', $5::jsonb)`,
+      [CIU, d.id, d.ext, crypto.randomBytes(32).toString('hex'), JSON.stringify({ cuenta: crypto.randomBytes(32).toString('hex') })]);
+    const O1 = await cotizada('v6e', { aceptada: true });
+    await otra(O1.d);
+    SIM.entregasDd.delete(O1.d.ext); // la cuenta de ahora no la conoce (404 unknown_delivery_id)
+    muchos.length = 0;
+    const kO1 = await cancelarN(O1.P.op), fO1 = await fila(O1.d.id);
+    ok(O1.listo && !kO1.ok && kO1.soporte && fO1.status === 'quote' && fO1.soporte && await DD.driveVivo(db, O1.P.op) && de(O1.d.id).length === 1 && /otra cuenta/.test(de(O1.d.id)[0].v.es.que),
+      `1 · aceptada con otra cuenta y la de ahora da 404: no se cancela aquí, soporte y aviso (${JSON.stringify(fO1)})`);
+    const B22 = await negocio('v6f'); await regla(B22.id, adm);
+    const P22 = await pedido(B22, u);
+    const d22 = await q1(`insert into drive_deliveries (operation_id, status, dispatch_reason) values ($1::bigint, 'requesting', 'a_mano') returning id::text, external_delivery_id as ext`, [P22.op]);
+    await otra(d22);
+    await DD.sincronizarDrive(d22.id, 'api');
+    const f22 = await fila(d22.id);
+    ok(f22.status === 'requesting' && f22.soporte && f22.motivo === 'otra_cuenta', `1 · la lectura con 404 de otra cuenta tampoco la rechaza: soporte «otra_cuenta» (${JSON.stringify(f22)})`);
     // Las de esta corrida quedan con su aviso real (la siguiente corrida no las arrastra).
     await DDn.avisarSoporteAtascado();
     await q(`update staff_members set status = 'removed' where user_id = any($1::uuid[])`, [[adm, admOtra]]);
