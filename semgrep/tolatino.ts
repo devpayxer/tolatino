@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { centroSQL, type Punto } from "@/lib/punto";
 import { ident } from "@/lib/datos/mapa";
+import { qAcceso } from "@/lib/acceso-db";
 
 const ORDEN: Record<string, string> = { nuevo: "b.created_at desc", nombre: "lower(b.name)" };
 const COLS = "b.id, b.name";
@@ -126,4 +127,18 @@ export async function puntoBien(p: Punto, tabla: string) {
   await db().query(`select st_distance(b.geo, ${centroSQL(p)}) from businesses b`);
   // ok: tolatino-sql-con-texto-interpolado
   return db().query(`select count(*) from ${ident(tabla)}`);
+}
+
+// E5 · qAcceso (quién pide + consulta): su texto es sumidero igual que .query.
+export async function conAccesoMal(id: string) {
+  // ruleid: tolatino-sql-con-texto-interpolado
+  return qAcceso({ sistema: "x" }, `select 1 from driver_documents where id = ${id}`, []);
+}
+export async function conAccesoTipoMal(id: string) {
+  // ruleid: tolatino-sql-con-texto-interpolado
+  return (await qAcceso<{ n: number }>({ sistema: "x" }, `select 1 from driver_documents where id = ${id}`)).rows;
+}
+export async function conAccesoBien(id: string) {
+  // ok: tolatino-sql-con-texto-interpolado
+  return qAcceso({ sistema: "x" }, `select 1 from driver_documents where id = $1`, [id]);
 }

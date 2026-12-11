@@ -42,5 +42,6 @@ export function txAcceso<T>(a: Acceso, fn: (c: PoolClient) => Promise<T>): Promi
 
 /** Una sola consulta con quién pide (su propia transacción corta). */
 export function qAcceso<R extends QueryResultRow = QueryResultRow>(a: Acceso, texto: string, valores: unknown[] = []): Promise<QueryResult<R>> {
+  // nosemgrep: tolatino-sql-con-texto-interpolado — paso directo: el texto lo revisa la regla en cada llamada a qAcceso (sumidero propio en semgrep/tolatino.yml)
   return txAcceso(a, (c) => c.query<R>(texto, valores));
 }

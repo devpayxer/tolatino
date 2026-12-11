@@ -99,6 +99,13 @@ rules:
               - pattern: $DB.query($Q, ...)
               - pattern: await $DB.query<$T>($Q, ...)
           - focus-metavariable: $Q
+      # E5 · qAcceso(quién, texto, valores) (lib/acceso-db.ts) es una consulta con quién pide: su texto (segundo argumento) también es sumidero.
+      - patterns:
+          - pattern-either:
+              - pattern: qAcceso($A, $Q, ...)
+              - pattern: qAcceso<$T>($A, $Q, ...)
+              - pattern: await qAcceso<$T>($A, $Q, ...)
+          - focus-metavariable: $Q
     paths:
       include: ["**/apps/**", "**/packages/**", "**/services/**", "**/semgrep/**"]
       exclude: ["**/node_modules/**", "**/*.test.*"]
