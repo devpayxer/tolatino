@@ -62,10 +62,12 @@ export const SQL_ENVIOS_POR_GRUPO = `${POR_ESTADO("l.status = any($8::text[])")}
 /* COD (QA de Mandao) · «Código bloqueado»: los envíos con un tramo en la entrega (pocos tramos vivos, por el índice de estado) cuyo código se bloqueó y no se verificó.
    El equipo lo abre desde el detalle («Abrir el código», 9w-12q1). Con el filtro de repartidor, este filtro no aplica (sale todo lo suyo). */
 export const CODIGO_BLOQUEADO = "codigo";
-const TRAMO_CON_CODIGO_BLOQUEADO = `l.status = 'at_dropoff' and exists (select 1 from delivery_leg_codes k where k.leg_id = l.id and k.locked_at is not null and k.verified_at is null)`;
+/* Una sola condición para la lista y el conteo (el chip y la lista cuentan lo mismo): tramo en la entrega, código bloqueado sin verificar y la operación abierta. */
+const TRAMO_CON_CODIGO_BLOQUEADO = `l.status = 'at_dropoff' and exists (select 1 from delivery_leg_codes k where k.leg_id = l.id and k.locked_at is not null and k.verified_at is null)
+              and exists (select 1 from operations o2 where o2.id = l.operation_id and o2.status in ('pending', 'change_proposed', 'confirmed'))`;
 export const SQL_ENVIOS_CODIGO_BLOQUEADO = `${POR_ESTADO(TRAMO_CON_CODIGO_BLOQUEADO)}`;
-export const SQL_CONTEO_CODIGO_BLOQUEADO = `select count(distinct l.operation_id)::int as n from delivery_legs l join operations o on o.id = l.operation_id
-       where ${TRAMO_CON_CODIGO_BLOQUEADO} and o.status in ('pending', 'change_proposed', 'confirmed') and ($1::text[] is null or l.city_id = any($1::text[]))`;
+export const SQL_CONTEO_CODIGO_BLOQUEADO = `select count(distinct l.operation_id)::int as n from delivery_legs l
+       where ${TRAMO_CON_CODIGO_BLOQUEADO} and ($1::text[] is null or l.city_id = any($1::text[]))`;
 export async function conteoCodigosBloqueados(s: Staff): Promise<number> {
   if (!s.puede("tx", "ver")) return 0;
   return (await db().query<{ n: number }>(SQL_CONTEO_CODIGO_BLOQUEADO, [ciudades(s)])).rows[0]?.n ?? 0;

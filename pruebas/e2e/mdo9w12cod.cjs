@@ -80,6 +80,14 @@ const t0 = Date.now();
     ok(nB >= 1 && nSin === 0 && nOtra === 0, `el Super Admin los cuenta (${nB}); sin «Transacciones › ver» o de otra ciudad, 0`);
     const lB = await AD.listaEnvios(S, null, null, AD.leerFiltroEnvios({ estado: 'codigo' }));
     ok(lB.filas.some((f) => f.numero === a.numero && f.bloqueado === true) && lB.filas.every((f) => f.bloqueado === true) && !JSON.stringify(lB).includes(`"${k}"`), `el filtro «Código bloqueado» lo trae marcado, solo los bloqueados y sin el código (${lB.filas.length})`);
+    ok(!lB.mas && lB.filas.length === nB, `el chip y la lista cuentan lo mismo (${nB} y ${lB.filas.length})`);
+    // Una operación ya cerrada con un tramo bloqueado (dato raro, pero posible) no entra ni en el chip ni en la lista.
+    const opA = (await X.B.db().query('select operation_id::text as o from delivery_legs where id = $1', [a.leg])).rows[0].o;
+    const stA = (await X.B.db().query('select status from operations where id = $1', [opA])).rows[0].status;
+    await X.B.db().query(`update operations set status = 'done' where id = $1`, [opA]);
+    const nC = await AD.conteoCodigosBloqueados(S), lC = await AD.listaEnvios(S, null, null, AD.leerFiltroEnvios({ estado: 'codigo' }));
+    await X.B.db().query('update operations set status = $2 where id = $1', [opA, stA]);
+    ok(nC === nB - 1 && lC.filas.length === nB - 1 && !lC.filas.some((f) => f.numero === a.numero), `cerrada la operación, el chip y la lista la sacan los dos (${nC} y ${lC.filas.length})`);
 
     // Otro Mandao: el repartidor no puede recogerlo (lo cancela en la recogida).
     const c = await pedido('Celia Espera');
@@ -123,7 +131,7 @@ const t0 = Date.now();
     await L1.pg.goto(`${ENT.B}/envio/${a.token}`);
     ok(await espera(L1.pg, /El código se bloqueó/), 'el link de quien recibe dice «El código se bloqueó»');
     const tl = await txt(L1.pg);
-    ok(/CÓDIGO BLOQUEADO/.test(tl) && /Se escribió mal 5 veces/.test(tl) && /Nuestro equipo puede abrirlo una vez/.test(tl) && !/Dale tu código/.test(tl) && (await L1.pg.locator('[data-codigo="link"]').count()) === 0,
+    ok(/CÓDIGO BLOQUEADO/.test(tl) && /Se escribió mal 5 veces/.test(tl) && /le pide a nuestro equipo desde su app que lo abra/.test(tl) && !/puede abrirlo/.test(tl) && !/Dale tu código/.test(tl) && (await L1.pg.locator('[data-codigo="link"]').count()) === 0,
       'con su etiqueta y qué pasa ahora; ya no «Dale tu código» y sin la caja del código');
     await dosAnchos(L1.pg, 'link-bloqueado', /El código se bloqueó/, 'el link');
 

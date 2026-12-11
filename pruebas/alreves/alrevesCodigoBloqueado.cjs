@@ -49,12 +49,14 @@ const casos = [
   [A, 'la lista lee el código', AD, "exists (select 1 from delivery_legs l3 join delivery_leg_codes k3", "(select k3.code from delivery_legs l3 join delivery_leg_codes k3 limit 1) is null and exists (select 1 from delivery_legs l3 join delivery_leg_codes k3", true],
   [A, 'el conteo sin «Transacciones › ver»', AD, '  if (!s.puede("tx", "ver")) return 0;\n', '', true],
   [A, 'el conteo de todas las ciudades', AD, "and ($1::text[] is null or l.city_id = any($1::text[]))`;\nexport async function conteoCodigosBloqueados", "`;\nexport async function conteoCodigosBloqueados", true],
+  [A, 'la lista cuenta operaciones cerradas (el chip no)', AD, "\n              and exists (select 1 from operations o2 where o2.id = l.operation_id and o2.status in ('pending', 'change_proposed', 'confirmed'))`;", "`;", true],
+  [A, 'el conteo con su propia condición (el chip y la lista se separan)', AD, "where ${TRAMO_CON_CODIGO_BLOQUEADO} and ($1::text[]", "where l.status = 'at_dropoff' and ($1::text[]", true],
   [A, 'la fila sin la etiqueta', RV, 'tag: f.bloqueado ? E2("CÓDIGO BLOQUEADO", "CODE LOCKED") : ', 'tag: ', true],
   [A, 'sin el filtro «Código bloqueado»', RV, '["codigo", `${E2("Código bloqueado", "Code locked")}${cuenta.codigo ? ` · ${cuenta.codigo}` : ""}`], ', '', true],
   [A, 'la página no cuenta los bloqueados', PG, 'conteoCodigosBloqueados(s)]', 'Promise.resolve(0)]', true],
   // Controles: no deben caer.
   [A, 'control: otra palabra en la nota del repartidor', TB, 'te avisamos cuando puedas escribirlo otra vez.', 'te avisamos en cuanto puedas escribirlo otra vez.', false],
-  [A, 'control: otra palabra en el link', EL, 'Nuestro equipo puede abrirlo una vez; cuando se abra, tu código vuelve a salir aquí.', 'Nuestro equipo puede abrirlo una vez; cuando lo abra, tu código vuelve a salir aquí.', false],
+  [A, 'control: otra palabra en el link', EL, 'que lo abra (se abre una sola vez); cuando se abra, tu código vuelve a salir aquí.', 'que lo abra (se abre una sola vez); cuando lo abra, tu código vuelve a salir aquí.', false],
 ];
 const correr = (G) => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }

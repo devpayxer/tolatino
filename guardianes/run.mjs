@@ -34986,6 +34986,8 @@ const guardianes = {
     if (!/const bloq = e\.tramos\.find\(\(t\) => t\.bloqueo && /.test(sinComent(PB))) falla(G, PB, 0, "el detalle del envío del negocio dice que el código se bloqueó");
     const ad = sinComent(AD);
     if (!/exists \(select 1 from delivery_legs l3 join delivery_leg_codes k3 on k3\.leg_id = l3\.id where l3\.operation_id = o\.id and l3\.status = 'at_dropoff' and k3\.locked_at is not null and k3\.verified_at is null\) as bloqueado/.test(ad) || /k3?\.code\b/.test(ad)
+      || !/const TRAMO_CON_CODIGO_BLOQUEADO = `[^`]*o2\.status in \('pending', 'change_proposed', 'confirmed'\)\)`;/.test(ad)
+      || !/export const SQL_CONTEO_CODIGO_BLOQUEADO = `[^`]*where \$\{TRAMO_CON_CODIGO_BLOQUEADO\} and \(\$1/.test(ad)
       || !/export const SQL_ENVIOS_CODIGO_BLOQUEADO = `\$\{POR_ESTADO\(TRAMO_CON_CODIGO_BLOQUEADO\)\}`;/.test(ad) || !/if \(!s\.puede\("tx", "ver"\)\) return 0;/.test(cuerpoFn(ad, "conteoCodigosBloqueados")) || !/\(\$1::text\[\] is null or l\.city_id = any\(\$1::text\[\]\)\)$/.test(/export const SQL_CONTEO_CODIGO_BLOQUEADO = `([^`]*)`;/.exec(ad)?.[1] ?? ""))
       falla(G, AD, 0, "la lista del Super Admin: la fila dice el código bloqueado y el filtro y su conteo (Transacciones › ver, ciudades del rol) los juntan, sin leer el código");
     if (!/tag: f\.bloqueado \? E2\("CÓDIGO BLOQUEADO", "CODE LOCKED"\)/.test(sinComent(RV)) || !/\["codigo", `\$\{E2\("Código bloqueado", "Code locked"\)\}/.test(sinComent(RV)) || !/conteoCodigosBloqueados\(s\)/.test(sinComent(PG)))
