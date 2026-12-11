@@ -42,7 +42,11 @@ todo (salvo El Patio).
    fundador. Preferir código abierto autoalojado.
 4. **A la altura de los grandes.** Cada pieza se mide contra el líder de su
    categoría (DoorDash, Instacart, Uber, Yelp, Fresha, Eventbrite, Nextdoor…).
-   Nada a medias, nada falso, nada «suficiente».
+   Nada a medias, nada falso, nada «suficiente». **Antes de diseñar o construir
+   cualquier pantalla o función, se consulta cómo lo hacen las grandes apps de esa
+   categoría (al menos dos) y se crea algo similar** (BU): el plan o el encargo dice
+   con quién se comparó y qué se toma de cada una, y el reporte lo repite. Sin esa
+   comparación, la pieza no se da por hecha.
 5. **Seguro y rápido siempre.** Revisión de seguridad en todo lo que toque cuenta,
    dinero, permisos o datos personales; presupuesto de velocidad por pantalla y
    consulta; el servidor decide, el cliente solo muestra.
