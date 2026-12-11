@@ -212,6 +212,9 @@ jobs:
           sudo mkdir -p /etc/postgresql-common && echo "create_main_cluster = false" | sudo tee /etc/postgresql-common/createcluster.conf >/dev/null
           # La imagen del CI es un Ubuntu nuevo sin postgresql-16 en sus listas: se agrega el repositorio oficial de PostgreSQL (PGDG), que trae el 16
           # (el de producción, infra/produccion/base) y su pgbackrest.
+          # 11 dic (CI 48796333300) · la imagen del CI trae el repositorio de Microsoft sin firma («403 Forbidden», «no longer signed») y apt-get
+          # update de PGDG fallaba entero («Unable to locate package postgresql-16»). No lo usamos: se quita antes de pedir los índices.
+          sudo grep -l 'packages.microsoft.com' /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null | grep -v '^/etc/apt/sources.list$' | xargs -r sudo rm -f
           sudo apt-get update -q >/dev/null && sudo apt-get install -y -q postgresql-common >/dev/null && sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
           # 9 dic (CI 48320827751) · «Unable to locate package age»: el espejo dejó un índice sin bajar y apt-get update salió en 0 igual. Si age no
           # tiene candidato, se vuelve a pedir el índice (hasta tres veces).
