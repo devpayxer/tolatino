@@ -132,7 +132,8 @@
    "sqlsq2-puerta",
    "qa5-repartidor",
    "drv9dd1",
-   "qa6-admin-inicio-colas"
+   "qa6-admin-inicio-colas",
+   "din9dd2"
   ],
   [
    "ing2s",
@@ -774,6 +775,7 @@
   "evt6cx2": 20,
   "evt6noche": 20,
   "qa6-admin-inicio-colas": 4,
-  "qa6-dinero-estricto": 3
+  "qa6-dinero-estricto": 3,
+  "din9dd2": 15
  }
 }
