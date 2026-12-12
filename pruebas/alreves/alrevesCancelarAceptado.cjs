@@ -23,10 +23,15 @@ const casos = [
   [PC, 'idem: `pcx-${o.id}`, por: "business" }', 'idem: `pcx-${o.id}-${Date.now()}`, por: "business" }', 'llave fija «pcx-<pedido>»'],
   [PC, 'async function avisar(o: Op', 'async function otra(o: Op) { const C = await import("./cobros"); await C.devolverOperacion(null as never); }\nasync function avisar(o: Op', 'una sola devolución'],
   // Revisión de Fable: la anotación dentro de la transacción (A1), y nunca «hecha» sin fila con el cierre (A3).
-  [PC, '      if (pg && pg.falta > 0) await anotarDevolucionPago(c, { paymentId: pg.pid, centavos: pg.falta, por: "business", actorId: x.userId, motivo: nota, idem: `pcx-${o.id}`, nadieMira: true });\n', '', 'se anota DENTRO de la transacción que cancela'],
+  [PC, '        const an = await anotarDevolucionPago(c, { paymentId: pg.pid, centavos: pg.falta, por: "business", actorId: x.userId, motivo: nota, idem: `pcx-${o.id}`, nadieMira: true });\n', '        const an = { ok: true as const };\n', 'se anota DENTRO de la transacción que cancela'],
   [PC, '  if (pend) await ejecutarDevolucionPago(pend.id, { nadieMira: true });\n', '', 'se manda con su misma llave'],
   [PC, '  if (!d && debe > 0) { await cerrarCierreNegocio({ entrega, userId: actorId, motivo }); d = await devDeLaLlave(p.id, llave); }\n', '', 'nunca «hecha» sin la fila de su llave'],
-  [PC, '  if (d) return d;\n  if (debe <= 0)', '  if (d) return d;\n  return { e: "hecha", monto: 0 };\n  if (debe <= 0)', 'nunca «hecha» sin la fila de su llave'],
+  [PC, '    return d;\n  }\n  if (debe <= 0)', '    return d;\n  }\n  return { e: "hecha", monto: 0 };\n  if (debe <= 0)', 'nunca «hecha» sin la fila de su llave'],
+  // Re-revisión de Fable: la devolución del cierre que Stripe rechazó alerta (R1); la anotación que no entró alerta (R2); el cierre no se crea (R4).
+  [PC, '    if (d.e === "fallida") await atascada(llave,', '    if (d.e === "nunca") await atascada(llave,', 'si la devolución del cierre de DoorDash quedó «fallida», la alerta refund_stuck'],
+  [PC, '        if (!an.ok) sinAnotar = { pid: pg.pid, falta: pg.falta, msg: an.msg };\n', '', 'si anotarDevolucionPago dice que no (otra devolución en camino), se alerta refund_stuck'],
+  [PC, '    if (sa) await atascada(`pcx-${o.id}`', '    if (sa) await atascada(`pcx-${o.id}-${Date.now()}`', 'si anotarDevolucionPago dice que no (otra devolución en camino), se alerta refund_stuck'],
+  ['apps/web/lib/drive-staff.ts', '  if (!hay) return false;\n', '', 'mira que el cierre (con el pedido cancelado) exista antes de llamar a cerrarDrive'],
   // Quién escribe y quién llama.
   ['apps/web/lib/pedido-cancelar-atajo.ts', null, 'import "server-only";\nimport { db } from "./db";\nexport const x = () => db().query(`insert into order_business_cancellations (operation_id) values (1)`);\n', 'solo lib/pedido-cancelar.ts escribe order_business_cancellations'],
   ['apps/web/app/admin/acciones-cx-atajo.ts', null, '"use server";\nexport async function y() { return (await import("@/lib/pedido-cancelar")).cancelarAceptadoNegocio(null as never); }\n', 'cancelarAceptadoNegocio solo se llama desde la acción del panel'],

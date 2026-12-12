@@ -156,6 +156,9 @@ export async function cancelarDriveConPedidoNegocio(x: { opId: string; ciudad: s
 /* Revisión de Fable (A3) · El cierre «cancela_negocio» de esa entrega otra vez (cerrarDrive es idempotente: lee el cierre y termina lo que falte, con sus
    mismas llaves): lo usa lib/pedido-cancelar.ts cuando el cierre dice que debía devolver al cliente y no hay fila de esa devolución. */
 export async function cerrarCierreNegocio(x: { entrega: string; userId: string; motivo: string }): Promise<boolean> {
+  // R4 · Solo termina un cierre que YA existe (con el pedido cancelado): nunca lo crea.
+  const hay = (await db().query(`select 1 from drive_closures where delivery_id = $1::bigint and order_cancelled`, [x.entrega])).rowCount;
+  if (!hay) return false;
   const k = await cerrarDrive({ entrega: x.entrega, cierre: "cancela_negocio", cobroDoorDash: 0, cancelaPedido: true, actorId: x.userId, motivo: x.motivo }).catch(() => null);
   return !!k?.ok;
 }

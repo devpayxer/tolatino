@@ -65,12 +65,22 @@ async function devDelCierre(o: Op, entrega: string, actorId: string, motivo: str
   const debe = Number((await db().query<{ n: number }>(`select customer_refund_cents as n from drive_closures where delivery_id = $1::bigint`, [entrega])).rows[0]?.n ?? 0);
   let d = await devDeLaLlave(p.id, llave);
   if (!d && debe > 0) { await cerrarCierreNegocio({ entrega, userId: actorId, motivo }); d = await devDeLaLlave(p.id, llave); }
-  if (d) return d;
+  // R1 · La devolución del cierre la pide cerrarDrive (por «business», sin nadieMira): si Stripe la rechazó, cobros no alerta. Se alerta aquí, una vez por llave.
+  if (d) {
+    if (d.e === "fallida") await atascada(llave, d.monto || debe, p, {
+      es: `El negocio canceló el pedido con DoorDash: Stripe rechazó la devolución de ${((d.monto || debe) / 100).toFixed(2)} USD del cierre. El cliente no la recibió: revisa el cobro en Stripe y devuélvela.`,
+      en: `The business cancelled the DoorDash order: Stripe declined the closing's ${((d.monto || debe) / 100).toFixed(2)} USD refund. The client did not get it: check the charge in Stripe and refund it.` });
+    return d;
+  }
   if (debe <= 0) return { e: "nada", monto: 0 };
-  await (await import("./dinero-alertas")).alertar("refund_stuck", `cancelacion:${llave}`.slice(0, 200), { monto: debe, negocio: p.biz, ciudad: p.city, detalle: {
+  await atascada(llave, debe, p, {
     es: `El negocio canceló el pedido con DoorDash: la devolución de ${(debe / 100).toFixed(2)} USD del cierre no quedó anotada. El cliente no la recibió: revisa el cobro en Stripe y devuélvela.`,
-    en: `The business cancelled the DoorDash order: the closing's ${(debe / 100).toFixed(2)} USD refund was not recorded. The client did not get it: check the charge in Stripe and refund it.` } }).catch(() => undefined);
+    en: `The business cancelled the DoorDash order: the closing's ${(debe / 100).toFixed(2)} USD refund was not recorded. The client did not get it: check the charge in Stripe and refund it.` });
   return { e: "fallida", monto: debe };
+}
+/* La alerta refund_stuck de una cancelación del negocio: una sola por llave (money_alerts es única por tipo y sujeto). */
+async function atascada(llave: string, monto: number, p: { biz: string | null; city: string | null }, detalle: Bi) {
+  await (await import("./dinero-alertas")).alertar("refund_stuck", `cancelacion:${llave}`.slice(0, 200), { monto, negocio: p.biz, ciudad: p.city, detalle }).catch(() => undefined);
 }
 /* La devolución completa (o lo que falte de ella con la MISMA llave). Efectivo: nada.
    Revisión de Fable (A1) · Con el cobro capturado, la devolución se ANOTA en la misma transacción que cancela (anotarDevolucionPago, llave «pcx-<pedido>»):
@@ -122,7 +132,9 @@ export async function cancelarAceptadoNegocio(x: { negocio: string; numero: stri
         : { ok: false, msg: { es: `${r.msg.es} El pedido sigue en pie: DoorDash todavía lo tiene.`, en: `${r.msg.en} The order stays open: DoorDash still has it.` } };
     }
     // El cambio, el rastro, la fila de la tasa y la auditoría: juntos o ninguno, con el candado del pedido y el estado mirado OTRA VEZ.
+    let sinAnotar: { pid: string; falta: number; msg: Bi } | null = null; // R2 · la anotación que no entró (otra devolución en camino): se alerta tras el commit
     const hecho = await tx(async (c) => {
+      sinAnotar = null;
       const z = (await c.query<{ status: string; stage: string | null; recogido: boolean }>(
         `select o.status, o.stage, exists (select 1 from delivery_codes k where k.operation_id = o.id and k.recogido_at is not null) as recogido from operations o where o.id = $1::bigint for update of o`, [o.id])).rows[0];
       const p2 = z ? porQueNo({ ...o, status: z.status, stage: z.stage, recogido: z.recogido }) : { es: "Ese pedido no existe.", en: "That order does not exist." };
@@ -141,7 +153,10 @@ export async function cancelarAceptadoNegocio(x: { negocio: string; numero: stri
         `select p.id::text as pid, p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int as falta
            from payments p where p.operation_id = $1::bigint and p.kind = 'full' and p.status in ('captured', 'partially_refunded')
             and not exists (select 1 from drive_closures k where k.operation_id = p.operation_id and k.order_cancelled) order by p.id desc limit 1`, [o.id])).rows[0];
-      if (pg && pg.falta > 0) await anotarDevolucionPago(c, { paymentId: pg.pid, centavos: pg.falta, por: "business", actorId: x.userId, motivo: nota, idem: `pcx-${o.id}`, nadieMira: true });
+      if (pg && pg.falta > 0) {
+        const an = await anotarDevolucionPago(c, { paymentId: pg.pid, centavos: pg.falta, por: "business", actorId: x.userId, motivo: nota, idem: `pcx-${o.id}`, nadieMira: true });
+        if (!an.ok) sinAnotar = { pid: pg.pid, falta: pg.falta, msg: an.msg };
+      }
       await c.query(`update delivery_offers set status = 'cancelled' where operation_id = $1::bigint and status = 'open'`, [o.id]);
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'cancelled', 'member', $2, $3::jsonb)`,
         [o.id, x.userId, JSON.stringify({ es: `Cancelado por el negocio: ${m.es}`, en: `Cancelled by the business: ${m.en}` })]);
@@ -150,6 +165,10 @@ export async function cancelarAceptadoNegocio(x: { negocio: string; numero: stri
       return null;
     });
     if (hecho) return { ok: false, msg: hecho };
+    const sa = sinAnotar as { pid: string; falta: number; msg: Bi } | null;
+    if (sa) await atascada(`pcx-${o.id}`, sa.falta, { biz: x.negocio, city: o.ciudad }, {
+      es: `El negocio canceló el pedido #${numero}: la devolución de ${(sa.falta / 100).toFixed(2)} USD no se pudo anotar (${sa.msg.es}). Revisa el cobro y termina la devolución.`,
+      en: `The business cancelled order #${numero}: the ${(sa.falta / 100).toFixed(2)} USD refund could not be recorded (${sa.msg.en}). Check the charge and finish the refund.` });
     const d = await devolverTodo(o, x.userId, nota);
     await avisar(o, numero, mAviso, d);
     return { ok: true, devolucion: contar(sinDevoluciones(), d) };

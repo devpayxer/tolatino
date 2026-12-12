@@ -339,7 +339,7 @@ function cancelarBloques(c: Ctx, x: DetallePed): (Bloque | null)[] {
       efectivo: ["Pagaba en efectivo o en el local: no había dinero que devolver.", "They were paying cash or at the store: there was no money to refund."],
       hecha: ["El cliente ya recibió su dinero de vuelta.", "The client already got their money back."],
       en_camino: ["La devolución al cliente va en camino y se termina sola.", "The refund to the client is on its way and finishes by itself."],
-      fallida: ["La devolución al cliente no salió: el equipo de To'Latino ya tiene el aviso y la resuelve.", "The refund to the client did not go through: the To'Latino team already has the alert and resolves it."],
+      fallida: ["La devolución al cliente no salió todavía: el equipo de To'Latino la revisa y la resuelve.", "The refund to the client has not gone through yet: the To'Latino team reviews and resolves it."],
       liberada: ["La retención de su tarjeta se soltó: no se le cobró nada.", "The hold on their card was released: they were not charged."],
       retenida: ["La retención de su tarjeta todavía no se suelta: se sigue soltando sola y el equipo de To'Latino tiene el aviso.", "The hold on their card has not been released yet: it keeps being released automatically and the To'Latino team has the alert."],
     };

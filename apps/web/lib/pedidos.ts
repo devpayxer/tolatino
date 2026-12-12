@@ -238,9 +238,10 @@ async function dineroCxNeg(opId: string): Promise<"efectivo" | "hecha" | "en_cam
   if (!p) return "efectivo";
   if (p.st === "released") return "liberada";
   if (p.st === "held") return "retenida";
-  if (p.pend) return "en_camino";
   if (p.st === "refunded" || (p.amt > 0 && p.ref >= p.amt)) return "hecha";
-  return p.fallo ? "fallida" : "en_camino";
+  // R3 · «En camino» solo con una devolución pendiente de verdad. Cobro capturado sin devolución, cobro fallido o cualquier otro caso: lo revisa el equipo.
+  if (p.pend) return "en_camino";
+  return "fallida";
 }
 export async function pedidoNegocio(negocio: string, numero: string): Promise<DetallePed | null> {
   if (!/^\d{1,12}$/.test(numero)) return null;

@@ -33,7 +33,7 @@ al confirmar le sale que no puede.
 | Lo tenía tu repartidor (sin recoger) | Se cancela; el repartidor deja de verlo en su app y le llega «{negocio} canceló el pedido #…». Una oferta abierta se cierra. |
 | Tocas dos veces, o lo cancelan dos personas a la vez | Se cancela **una** vez: una sola devolución y un solo aviso. La otra pantalla ve «Ya se está cancelando este pedido» o el mismo resultado. |
 | DoorDash no responde al cancelar | Si el viaje sigue vivo en DoorDash, el pedido **sigue en pie** y el panel lo dice; puedes volver a intentarlo. Si DoorDash ya lo soltó, el pedido se cancela igual. |
-| La tarjeta no soltó o no devolvió todavía | El panel lo dice tal cual: «La devolución al cliente va en camino» o «La devolución al cliente no salió: el equipo de To'Latino ya tiene el aviso». La devolución queda anotada al cancelar y se termina sola. |
+| La tarjeta no soltó o no devolvió todavía | El panel lo dice tal cual: «La devolución al cliente va en camino» o «La devolución al cliente no salió todavía: el equipo de To'Latino la revisa y la resuelve». La devolución queda anotada al cancelar y se termina sola. |
 
 ## Preguntas frecuentes
 **¿El cliente se entera de por qué?** Sí: le llega «{negocio} canceló tu pedido #…: {motivo}» (en la campana, en el teléfono y, si no abre la
@@ -77,7 +77,7 @@ sheet is open, confirming tells them they can't.
 | Your driver had it (not picked up) | It is cancelled; the driver stops seeing it in their app and gets «{business} cancelled order #…». An open offer is closed. |
 | You tap twice, or two people cancel at once | It is cancelled **once**: one refund and one notice. The other screen sees «This order is already being cancelled» or the same result. |
 | DoorDash does not answer when cancelling | If the trip is still live at DoorDash, the order **stays open** and the dashboard says so; you can try again. If DoorDash already let it go, the order is cancelled anyway. |
-| The card has not released or refunded yet | The dashboard says so as it is: «The refund to the client is on its way» or «The refund to the client did not go through: the To'Latino team already has the alert». The refund is recorded when you cancel and finishes on its own. |
+| The card has not released or refunded yet | The dashboard says so as it is: «The refund to the client is on its way» or «The refund to the client has not gone through yet: the To'Latino team reviews and resolves it». The refund is recorded when you cancel and finishes on its own. |
 
 ### FAQ
 **Does the client find out why?** Yes: they get «{business} cancelled your order #…: {reason}» (in the bell, on their phone and, if they do not
