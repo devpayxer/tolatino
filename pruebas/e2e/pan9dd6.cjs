@@ -209,14 +209,16 @@ async function entrega(P0, estado, o = {}) {
     const Pe = await pedido(CU); await entrega(Pe, 'enroute_to_dropoff'); // en camino
     const Pd = await pedido(CU); await entrega(Pd, 'delivered');
     const Ps = await pedido(CU); await entrega(Ps, 'soporte');
-    await m.goto(B + P + '/hoy'); await m.waitForLoadState('networkidle').catch(() => {});
-    await hay(m, /DOORDASH/);
+    // Hoy profesional: los aceptados viven en «En cocina» (la pestaña por defecto es «Por aceptar» porque Pp está pendiente); el filtro «Lo lleva: DoorDash»
+    // (l=doordash) deja solo los de DoorDash y cada fila dice «Lo lleva DoorDash».
+    await m.goto(B + P + '/hoy?h=cocina&l=doordash'); await m.waitForLoadState('networkidle').catch(() => {});
+    await hay(m, /Lo lleva DoorDash/);
     t = await cuerpo(m);
-    ok((t.match(/DOORDASH/g) || []).length >= 5, 'la lista marca con «DOORDASH» los pedidos que lleva DoorDash (' + (t.match(/DOORDASH/g) || []).length + ')');
+    ok((t.match(/Lo lleva DoorDash/g) || []).length >= 5, 'la lista marca con «Lo lleva DoorDash» los pedidos que lleva DoorDash (' + (t.match(/Lo lleva DoorDash/g) || []).length + ')');
     await sinScroll(m, 'lista de pedidos en el teléfono');
-    await (await vis(m.getByText(/DOORDASH/))).scrollIntoViewIfNeeded(); await cap(m, '05-pedidos-lista-telefono');
-    await d.goto(B + P + '/hoy'); await d.waitForLoadState('networkidle').catch(() => {}); await hay(d, /DOORDASH/);
-    await (await vis(d.getByText(/DOORDASH/))).scrollIntoViewIfNeeded(); await cap(d, '06-pedidos-lista-escritorio');
+    await m.getByText(/Lo lleva DoorDash/).first().scrollIntoViewIfNeeded(); await cap(m, '05-pedidos-lista-telefono');
+    await d.goto(B + P + '/hoy?h=cocina&l=doordash'); await d.waitForLoadState('networkidle').catch(() => {}); await hay(d, /Lo lleva DoorDash/);
+    await d.getByText(/Lo lleva DoorDash/).first().scrollIntoViewIfNeeded(); await cap(d, '06-pedidos-lista-escritorio');
     const detalle = async (pg, num) => { await pg.goto(B + P + `/hoy?det=ped:${num}`); await hay(pg, `#${num}`); await dormir(600); return cuerpo(pg); };
     t = await detalle(m, Pb.num);
     ok(/LO LLEVA DOORDASH/.test(t) && /Buscando Dasher/.test(t) && /COSTO DEL VIAJE/.test(t) && /EL CLIENTE PAGÓ/.test(t) && /TÚ CUBRES/.test(t), 'buscando Dasher: estado, costo, lo que pagó el cliente y lo que cubres');
