@@ -100,6 +100,8 @@ const casos = [
   [G, "«Te llega» no resta la parte sin respuesta (y cambia una semana cerrada)", C, "and z.code <> all ($2::text[]))))))\n          and r.created_at at time zone c.tz >= w.ini`", "))))))\n          and r.created_at at time zone c.tz >= w.ini`", true],
   [G, "el arrastre semanal no resta la parte sin respuesta", C, "and z.code <> all ($2::text[]))))))\n                    and r.created_at at time zone c.tz < w.ini", "))))))\n                    and r.created_at at time zone c.tz < w.ini", true],
   [U, "«sin respuesta» distinto en cobros y en drive-dinero", DD, "const SIN_RESPUESTA = new Set([\"red\", \"api_error\",", "const SIN_RESPUESTA = new Set([\"api_error\",", true],
+  [U, "la alerta de la parte huérfana calla que hay que marcar la fallida resuelta a mano", C, " Cuando la resuelvas por fuera, marca la devolución fallida como resuelta a mano (manual_at) para que esta parte no se acredite otra vez.`", "`", true],
+  [U, "la alerta promete que la parte cuenta sola", C, "revisa que la devolución nueva ya la contó", "cuenta sola para la nueva", true],
   [U, "control: otro texto en el error de la base", M5, "'drive: la parte del negocio va con su devolución, en la misma transacción'", "'drive: la parte del negocio va con su devolucion, en la misma transaccion'", false],
   [U, "control: otro texto en el aviso al equipo", DD, "El cliente ya tiene su dinero", "El cliente ya recibió su dinero", false],
   [G, 'la ayuda sin inglés', AY, '\n## English\n', '\n## Inglés\n', true],

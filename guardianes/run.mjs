@@ -31843,6 +31843,9 @@ const guardianes = {
     if (!lista(c) || lista(c) !== lista(d)) falla(G, C, 0, "SIN_RESPUESTA dice lo mismo en cobros.ts y en drive-dinero.ts (Cobros trata como «por mandar» la parte cuyo último intento no tuvo respuesta)");
     if (!/async function parteDeFallida\(/.test(c) || !/await parteDeFallida\(h\);/.test(cuerpoFn(c, "avisarFallida")) || !/alertar\("transfer_reversal_stuck", `drive-parte-de-fallida:\$\{x\.id\}`/.test(cuerpoFn(c, "parteDeFallida")))
       falla(G, C, 0, "si Stripe da por fallida una devolución cuya parte ya se le revirtió al negocio, el equipo de dinero lo sabe (drive-parte-de-fallida)");
+    { const pf = cuerpoFn(c, "parteDeFallida");
+      if (!/revisa que la devolución nueva ya la contó/.test(pf) || !/check that the new refund already counted it/.test(pf) || !/resuelta a mano \(manual_at\) para que esta parte no se acredite otra vez/.test(pf) || !/resolved by hand \(manual_at\) so this share is not credited again/.test(pf) || /cuenta sola para la nueva/.test(pf))
+        falla(G, C, 0, "la alerta de la parte huérfana no promete que cuenta sola: pide revisar que la devolución nueva la contó y, al resolverla por fuera, marcar la fallida resuelta a mano (manual_at) para que no se acredite otra vez (ES/EN)"); }
     if (!/const restante = \(await c\.query<\{ n: number \}>\(`select drive_transferencia_resta\(\$1::bigint\) as n`, \[p\.id\]\)\)\.rows\[0\]!\.n;/.test(cuerpoFn(d, "cobroDe"))) falla(G, D, 0, "cobroDe: lo que queda de la transferencia lo dice la base (también resta las partes de devoluciones)");
     // (4) La base.
     const fn = (x) => sp(ultimaFn(x).replace(/--.*$/gm, ""));

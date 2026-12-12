@@ -944,7 +944,7 @@ async function main() {
         const antes3 = await alerta('transfer_reversal_stuck', `drive-parte-de-fallida:${S[0].id}`);
         const e3 = await DR.ejecutarRecobrosDrive(V3.P0.op);
         al = await alerta('transfer_reversal_stuck', `drive-parte-de-fallida:${S[0].id}`);
-        ok(enVuelo === 'anotada' && !antes3 && e3.hechos === 1 && !!al && al.n === V3.parte && al.cuantas === 1,
+        ok(enVuelo === 'anotada' && !antes3 && e3.hechos === 1 && !!al && al.n === V3.parte && al.cuantas === 1 && /revisa que la devolución nueva ya la contó/.test(al.es) && /resuelta a mano \(manual_at\)/.test(al.es),
           `el webhook da la devolución por fallida con la parte en vuelo: al quedar hecha la parte se mira otra vez y el equipo de dinero tiene la alerta («${String(al?.es).slice(0, 90)}…»)`);
         await DR.ejecutarRecobrosDrive(V3.P0.op); await DR.reintentarRecobrosDrive();
         ok((await alerta('transfer_reversal_stuck', `drive-parte-de-fallida:${S[0].id}`)).cuantas === 1 && await huerfana(V3) === V3.parte, 'una sola alerta, y esa parte queda de crédito para la devolución que se haga otra vez');
