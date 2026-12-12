@@ -11,11 +11,15 @@
 //   4. Cobros: la línea «Entregas DoorDash · esta semana» y «Te llega» con lo recobrado de DoorDash (reverso) restado: VIAJES DOORDASH = recobrado − devuelto.
 //   5. El alta y las leyes de comida: Comida + «Cocino en mi casa» pide aceptar «Cumplo las leyes de comida de mi estado» (alta y Entrega); queda en la auditoría.
 // Precondiciones propias (corre dos veces seguidas): el negocio de siempre (Sabor Dominicano, dueño +1 570 555 0133); sus pedidos (con la etiqueta de esta corrida) y su
-// cliente son de aquí; enciende «reparto.drive» en hzl y pone el simulador de DoorDash del servidor (TOLATINO_DRIVE_SIMULADOR=1 al servir), y lo deja como estaba.
+// cliente son de aquí; enciende «reparto.drive» en hzl y lo deja como estaba. El servidor va tal como lo sirve pruebas/servir/servir.sh (también en el CI): sin
+// TOLATINO_DRIVE_SIMULADOR, con DOORDASH_API_BASE en el simulador de la API de Drive (scripts/proveedores-sim), que levanta ESTA prueba; las tres llaves de
+// DoorDash van al llavero con su modo de pruebas (el servidor las carga al instante por el aviso de la base) y se retiran al final. Las entregas existen
+// en ese simulador de la API (no en sim_drive, que solo lee el servidor con TOLATINO_DRIVE_SIMULADOR=1).
 // Guardianes: driveDineroConPermiso (el cancelar del negocio vive en lib/drive-staff.ts). Capturas: PAN9DD6_CAP=<carpeta> (por defecto la salida de la corrida).
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
 const { cargar } = require('../lib/ts-servidor.cjs');
+const SIMPROV = require('../../scripts/proveedores-sim/sim.cjs');
 const { execSync } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -61,6 +65,30 @@ const LOG = cargar('apps/web/app/(app)/publica/logica.ts', { '@/lib/onb/datos': 
 const SUB = 2119, TAX = 127, TIP = 300, PM = 'pm_sim_visa_4242';
 const ACCT = () => q1(`select stripe_account_id as a from stripe_accounts where business_id = $1`, [BIZ]).then((r) => r.a);
 const exts = [];
+// ── DoorDash como lo ve el servidor servido: el simulador de la API (aquí) y las llaves en el llavero, con el modo de pruebas ──
+let SIM = null;
+const LLAVES_DD = ['doordash_developer_id', 'doordash_key_id', 'doordash_signing_secret'], puestas = [];
+const LL = cargar('apps/web/lib/tiendas/llavero.ts', { '../db': D0, '../admin': { auditar: async () => undefined } });
+async function ponerDoorDash(actor) {
+  if (!process.env.DATOS_SECRET) throw new Error('faltan los secretos de la corrida (DATOS_SECRET): corre con «node pruebas/correr.mjs --servir pan9dd6»');
+  const vivas = Number((await q1(`select count(*)::int as n from store_secrets where kind = any($1::text[]) and retired_at is null`, [LLAVES_DD])).n);
+  if (vivas) throw new Error(`el llavero ya tiene ${vivas} llave(s) de DoorDash vivas (de otra prueba): no se pisan`);
+  const DEV = crypto.randomUUID(), KID = crypto.randomUUID(), SEC = crypto.randomBytes(32).toString('base64url');
+  SIM = await SIMPROV.iniciar({ doordash: ENT.P.provDoordash });
+  SIM.aceptar('doordash', KID, { secreto: SEC, developer: DEV });
+  for (const [tipo, valor] of [['doordash_developer_id', DEV], ['doordash_key_id', KID], ['doordash_signing_secret', SEC]]) {
+    const rv = LL.revisarTexto(tipo, valor, 'pruebas', 'sandbox');
+    if (!rv.ok) throw new Error(`llavero ${tipo}: ${rv.msg.es}`);
+    puestas.push((await enTx((c) => LL.guardarTexto(c, { tipo, valor: rv.valor, meta: rv.meta, actor, motivo: 'pan9dd6: DoorDash del servidor de pruebas' }))).id);
+  }
+}
+async function quitarDoorDash(actor) {
+  for (const id of puestas.splice(0)) await LL.retirar(id, actor, 'pan9dd6: fin de la prueba').catch((e) => console.log('  (retirar llave) ' + e.message));
+  if (SIM) { await SIM.cerrar().catch(() => {}); SIM = null; }
+}
+// La entrega en el simulador de la API de Drive, como si el despacho la hubiera cotizado y aceptado ahí.
+const enDoorDash = (ext, estado) => SIM.entregasDd.set(ext, { id: ext, estado, fee: 975, tip: TIP, order_value: SUB, creada: Date.now(), cotizada: Date.now(), ref: crypto.randomBytes(8).toString('hex'),
+  soporte: String(100000000 + SIM.entregasDd.size), pickup_address: '1 W Broad St, Hazleton, PA 18201', dropoff_address: '450 Alter St, Hazleton, PA 18201', cuerpo: {} });
 // El pedido como lo deja pedir.ts con Drive. o.pagado = false: pendiente, sin cobrar (la nota «antes de aceptar»).
 async function pedido(u, o = {}) {
   const R = await DR.reglaDriveDe(db, BIZ, CIU);
@@ -85,11 +113,11 @@ async function pedido(u, o = {}) {
   }
   return { op, num, total, envio };
 }
-// La entrega de DoorDash en el estado dado (como la dejaría el despacho), con su fila en el simulador del servidor.
+// La entrega de DoorDash en el estado dado (como la dejaría el despacho), con su entrega en el simulador de la API de Drive.
 async function entrega(P0, estado, o = {}) {
   const d0 = (await q1(`insert into drive_deliveries (operation_id, city_id, business_id, attempt, external_delivery_id, status, action_if_undeliverable, dispatch_reason)
                        select o.id, o.city_id, o.business_id, 1, $2, 'requesting', 'dispose', $3 from operations o where o.id = $1::bigint returning id::text, external_delivery_id as ext`, [P0.op, 'tl-p6-x-1', o.razon ?? 'nadie_en_linea']));
-  const d = d0.id, ext = d0.ext; exts.push(ext); // la base pone el identificador de verdad (tl-…): el simulador del servidor usa ese
+  const d = d0.id, ext = d0.ext; exts.push(ext); // la base pone el identificador de verdad (tl-…): el simulador de la API usa ese
   if (estado === 'requesting') return d;
   await enTx(async (c) => {
     await c.query(`update drive_deliveries set status = 'created', fee_cents = 975, tax_cents = 0, tip_cents = $2, accepted_at = now(), quote_fee_cents = 975, quote_tax_cents = 0, quoted_at = now(),
@@ -97,7 +125,7 @@ async function entrega(P0, estado, o = {}) {
     await DR.anotarAceptada(c, d);
   });
   const simSt = estado === 'soporte' ? 'confirmed' : estado;
-  await q(`insert into sim_drive (id, city_id, status, fee, tax, tip, dasher) values ($1, $2, $3, 975, 0, $4, $5) on conflict (id) do update set status = excluded.status`, [ext, CIU, simSt, TIP, estado === 'created' ? null : 'Dasher S.']);
+  enDoorDash(ext, simSt);
   if (estado === 'created') return d;
   const dash = `dasher_at = now(), dasher_name = 'Carlos M.', dasher_vehicle = 'Honda Civic gris', pickup_eta = now() + interval '6 minutes', dropoff_eta = now() + interval '24 minutes'`;
   if (estado === 'confirmed' || estado === 'enroute_to_pickup') { await q(`update drive_deliveries set status = $2, ${dash} where id = $1::bigint`, [d, estado]); return d; }
@@ -130,6 +158,7 @@ async function entrega(P0, estado, o = {}) {
   sql(`update delivery_settings set who = 'team', delivery = true where business_id = '${BIZ}'`);
   sql(`delete from rate_counters where scope like 'drive%'`);
   try {
+    await ponerDoorDash(DU);
     // ═════════ 0 · Con «reparto.drive» apagado, el panel queda como siempre ═════════
     console.log('0 · Con reparto.drive apagado todo queda como siempre');
     // El pedido y su regla se arman con la ciudad encendida; después se apaga y se mira el panel.
@@ -357,6 +386,7 @@ async function entrega(P0, estado, o = {}) {
       if (quien0) sql(`update delivery_settings set who = '${quien0}' where business_id = '${BIZ}'`);
       if (regla0 === '0') { /* las reglas son de solo anexar: la última queda (es la del negocio) */ }
     } catch (e) { console.log('  (restaurar) ' + e.message); }
+    await quitarDoorDash(DU);
     await b.close();
   }
   ok(err.length === 0, 'sin errores de página' + (err.length ? ': ' + err.join(' | ') : ''));
