@@ -6369,3 +6369,34 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
 - [x] **→ 9dd-3** · **Barrido que re-manda una entrega cancelada por el negocio (preexistente):** hecho en la revisión 5 (fe4a435b): una entrega con `cancelled_by='business'` no se re-manda sola; el equipo puede «Mandar» a mano. Las cancelaciones de To'Latino sí se re-mandan solas (REVISION).
 - [ ] **→ 9dd-8** · **«DoorDash confirmó que no la tiene» (9dd-3 rev 6, ALTO, no bloquea):** una entrega en soporte `sin_respuesta` / `otra_cuenta` solo sale si DoorDash contesta; si DoorDash nunca vuelve (o la llave queda revocada con 401 permanente), el pedido confirmado queda en soporte. Falta la acción del panel «DoorDash confirmó que no la tiene» (`tx:aprobar`, segunda firma, motivo, auditoría). Ya en construcción.
 - [ ] **→ 9dd-9** · **Menores del aviso y del barrido (9dd-3 rev 6):** dedupe del aviso a una vez por entrega; el `limit` 50 del paso P puede dejar sin turno a las nuevas si hay más de 50 atascadas.
+
+
+## 11-12 dic · DoorDash (9dd), panel, Hoy y CI
+
+Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como los da la nota (encargos o revisiones de agente); no se confirmó que sean hashes de commit.
+
+### DoorDash (9dd)
+
+- [ ] **→ 9dd-8 / 9dd-10** · **Liberación a dos firmas sin cola ni aviso (11-12 dic, ref. 91c762ea):** no hay cola «por firmar» ni aviso a la segunda persona de la liberación a dos firmas.
+- [ ] **→ 9dd-7** · **Tope de fotos de entrega y mercado con tarjeta (11-12 dic, Opus 7eeb92b4):** tope de fotos por proceso (compartido en la base cuando haya varios procesos). La pantalla del mercado no ofrece Drive: con la regla de Drive encendida, los pedidos a domicilio con tarjeta del mercado se rechazan con «El cargo de entrega cambió» (preexistente). Reparto alrevesDriveConsentimiento 6 (alreves) y ped9dd7 ~130 (e2e, por asignar).
+- [ ] **→ 9dd-7** · **Foto de entrega, «Ayuda con el pedido» y texto TCPA (11-12 dic, Opus 7eeb92b4):** foto de entrega sin almacenamiento ni simulador; «Ayuda con el pedido» cuando DoorDash falla con el pedido abierto; texto TCPA al abogado (A-65).
+- [ ] **→ 9dd-6** · **Reversos, mercado y leyes de comida (11-12 dic, Sonnet eecc05ae):** reversos DoorDash en Cobros › TE LLEGA (decisión de dinero); Mercado sin bloque DoorDash en Entrega; texto de leyes de comida (A-70) y su guardado en audit_entries; con el flag apagado, Cobros no muestra reversos ya hechos. Reparto pan9dd6 ~62 (por asignar). Falta la captura real del alta E1 con la línea de leyes.
+- [ ] **→ 9dd-6** · **Devolución con recobro de DoorDash (12 dic, DECISIONES BW):** la devolución partida en dos (estándar + keep_transfer `-dd`, cc21957a/bc231c2c/0a392a4e) dejó huecos en tres revisiones seguidas; se rehace como BW (al cliente una sola devolución keep_transfer; la parte del negocio se le recobra aparte). En curso (Fable, revisión de Opus). Al cerrarla: confirmar en Stripe de prueba el reverso de la transferencia y la llave de idempotencia del reintento tras un «no».
+- [ ] **→ 9dd-7** · **Pausa en la pantalla DoorDash del panel (11-12 dic, Opus 22c3cf22):** mostrar la pausa en la futura pantalla DoorDash del panel.
+- [ ] **→ 9dd-8** · **Alta de tienda con pausa y entrega liberada sin cierre (11-12 dic, revisión Sonnet de p8):** alta de tienda en DoorDash con pausa (aceptado); entrega liberada sin cierre si cerrarDrive y el barrido fallan 7 días (rastro drive_liberada_sin_cierre).
+- [ ] **→ 9dd-8** · **Pausa entre la comprobación y el aceptar (11-12 dic, Opus 95088099):** si la pausa cae entre la comprobación y el aceptar de DoorDash, se acepta y el pedido termina (la base no vuelve a mirar al pasar a created).
+
+### Panel (9dd-6)
+
+- [ ] **→ 9dd-6** · **Cancelar un pedido aceptado y «Te llega» (11-12 dic, Opus 2186245e):** (a) el panel no tiene botón para cancelar un pedido ya aceptado: decidir (si lleva DoorDash vivo, cancelaPedido:true); (b) cancelarEntregaDriveStaff con cancelaPedido:true devuelve ok pero no marca el pedido cancelado; (c) pedido perdido: refunded_cents sube y «Te llega» lo resta aunque Stripe no lo quite al negocio (anterior).
+- [ ] **→ 9dd-6** · **Menores de la revisión Sonnet de p6 (11-12 dic):** cancelarEntregaDriveStaff con cancelaPedido:true, tras cancelar el negocio la entrega, devuelve ok sin cancelar el pedido; el turno drive_cx de más de 2 min deja entrar un segundo toque; si cerrarDrive falla tras «cancelled», el panel dice «ya no tiene viaje» y el recobro queda al barrido; ayuda: el recobro cae en la semana del cierre, no en la del cobro.
+
+### CI
+
+- [ ] **CI · Docker Hub caído (11-12 dic):** Docker Hub estuvo caído dos veces el mismo día (auth.docker.io 504; corridas 48853496546 y 48864679246). base.sh baja postgis/postgis y dxflrs/garage de docker.io en cada corrida. Arreglo propuesto (CI, va solo): respaldo por mirror.gcr.io o imágenes en caché del CI.
+
+### Hoy
+
+- [ ] **→ Hoy** · **Índice de pedidos de Hoy a escala (11-12 dic, encargo f461a749):** índice hecho en la 0431 (operations_pedidos_vivos_idx); falta medir con datos a escala que el conteo de pestañas lo use; pieza de diseño «tabla de pedidos de Hoy para escritorio»; e2e del filtro DoorDash con reparto.drive encendido.
+- [ ] **→ Hoy** · **Búsqueda y listas de Hoy (11-12 dic, Opus bbea6332):** la búsqueda por apellido completo confirma que alguien pidió (anterior); pedidosLista no escapa % _ (anterior); revisar si repararPagos/vencer escriben en modo ?equipo=1.
+- [ ] **→ Hoy** · **Menores de la revisión Sonnet de Hoy (11-12 dic, bbea6332 + e50903ca):** el guardián pedidosSoloConOrd se puede esquivar por alias, re-export, ruta relativa o `ord && x || y`; pedidoNegocio no tiene guardián propio; el cursor de «hechos» pegado en «todos» da una página mal ubicada (sin riesgo); medir el índice 0431 a escala en el conteo de pestañas.
