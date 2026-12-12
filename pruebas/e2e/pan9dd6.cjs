@@ -180,7 +180,7 @@ async function entrega(P0, estado, o = {}) {
     await capEn(m, '00-entrega-apagado-telefono', /QUIÉN ENTREGA/);
     // La lista se mira en «En cocina», donde vive el pedido aceptado con su entrega (Poff): la pestaña por defecto es «Por aceptar» si hay algún pendiente en el negocio (de otra prueba
     // que corrió antes en la misma base) y entonces la fila ni se veía, así que la ausencia de la etiqueta se «cumplía» o no según lo que dejaran otras. Se exige ver la fila de Poff.
-    await m.goto(B + P + '/hoy?h=cocina'); await m.waitForLoadState('networkidle').catch(() => {});
+    await m.goto(B + P + `/hoy?h=cocina&q=${Poff.num}`); await m.waitForLoadState('networkidle').catch(() => {});
     ok(await hay(m, `#${Poff.num}`), 'apagado: la lista de «En cocina» trae el pedido que tiene una entrega de DoorDash (sin eso la ausencia de la etiqueta no prueba nada)');
     t = await cuerpo(m);
     ok(!/DOORDASH/.test(t), 'apagado: la lista de pedidos no lleva la etiqueta DoorDash');
