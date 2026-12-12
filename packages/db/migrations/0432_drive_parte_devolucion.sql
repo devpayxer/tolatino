@@ -11,8 +11,13 @@
 -- (2) drive_recovery_results: también lleva lo que Stripe contestó a esa parte (un reverso de transferencia más).
 -- (3) drive_recobro_pedido: parte_cents (lo revertido por devoluciones, hecho) al final; pendientes cuenta también las partes sin hacer de una devolución hecha.
 -- (4) refunds_conserva_drive, otra vez (lo de 0423 más): con un reverso de Drive en el pedido, una devolución de su cobro con destino que NO es
---     keep_transfer solo puede ser la del propio cierre (llave «drive-dev-<entrega>-p<cobro>»: el plan del cierre ya la contó antes de su reverso).
+--     keep_transfer solo puede ser la del propio cierre (llave «drive-dev-<entrega>-p<cobro>» de un cierre de ESA entrega y ESE pedido que no paga To'Latino:
+--     el plan del cierre ya la contó antes de su reverso).
 --     Cualquier otra tocaría una transferencia que ya no alcanza (Stripe la rechaza o la topa): no existe.
+-- (5) Quinta revisión (menores de 95ff91ae): 'share_credit' = lo que de la parte del negocio de una devolución YA estaba cobrado por una parte huérfana
+--     (la de una devolución que Stripe dio después por fallida con su parte ya revertida: drive_parte_huerfana); así la devolución que se hace otra vez
+--     no le cobra dos veces. Va con su devolución, como la parte, y no pasa por Stripe. La devolución estándar del cierre se reconoce por SU cierre
+--     (drive_closures de esa entrega, de ese pedido, que no paga To'Latino), no por la forma de la llave.
 -- compatible: columna nueva con null; el tipo nuevo no existía (nadie lo lee); la vista suma una columna al final; el trigger de refunds solo mira pedidos
 -- con un reverso de Drive (no existen fuera de pruebas: «reparto.drive» apagado). Volver atrás: drive_recoveries_antes, drive_recovery_results_antes y
 -- refunds_conserva_drive de 0423; lo demás queda (la app anterior no lo lee).
@@ -23,16 +28,17 @@ set local statement_timeout = '1min';
 -- ════════════════════ (1) La parte del negocio de una devolución ════════════════════
 alter table drive_recoveries add column if not exists refund_id bigint references refunds (id);
 alter table drive_recoveries drop constraint if exists drive_recoveries_kind_check;
-alter table drive_recoveries add constraint drive_recoveries_kind_check check (kind in ('reverse', 'return', 'carry', 'carry_settled', 'refund_share')) not valid;
+alter table drive_recoveries add constraint drive_recoveries_kind_check check (kind in ('reverse', 'return', 'carry', 'carry_settled', 'refund_share', 'share_credit')) not valid;
 alter table drive_recoveries validate constraint drive_recoveries_kind_check;
 -- El tope de $1,000 por movimiento sigue para el recobro de la entrega; la parte de una devolución sigue al cobro (como el libro: hasta $10,000).
 alter table drive_recoveries drop constraint if exists drive_recoveries_amount_cents_check;
-alter table drive_recoveries add constraint drive_recoveries_amount_cents_check check (amount_cents >= 1 and amount_cents <= case when kind = 'refund_share' then 1000000 else 100000 end) not valid;
+alter table drive_recoveries add constraint drive_recoveries_amount_cents_check check (amount_cents >= 1 and amount_cents <= case when kind in ('refund_share', 'share_credit') then 1000000 else 100000 end) not valid;
 alter table drive_recoveries validate constraint drive_recoveries_amount_cents_check;
 alter table drive_recoveries drop constraint if exists drive_recoveries_parte_check;
-alter table drive_recoveries add constraint drive_recoveries_parte_check check ((kind = 'refund_share') = (refund_id is not null)) not valid;
+alter table drive_recoveries add constraint drive_recoveries_parte_check check ((kind in ('refund_share', 'share_credit')) = (refund_id is not null)) not valid;
 alter table drive_recoveries validate constraint drive_recoveries_parte_check;
-create unique index if not exists drive_recoveries_una_parte on drive_recoveries (refund_id) where refund_id is not null;
+-- Una parte (y, si toca, un crédito) por devolución.
+create unique index if not exists drive_recoveries_una_parte on drive_recoveries (refund_id, kind) where refund_id is not null;
 -- El barrido de las partes que falta mandar a Stripe (lib/drive-dinero.ts › reintentarRecobrosDrive), por antigüedad.
 create index if not exists drive_recoveries_parte_por_mandar on drive_recoveries (created_at) where kind = 'refund_share';
 
@@ -40,13 +46,23 @@ create index if not exists drive_recoveries_parte_por_mandar on drive_recoveries
 -- (en proporción, hacia abajo, como Stripe), menos lo revertido por Drive, menos las partes de devoluciones vivas (o ya revertidas en Stripe). Un derivado.
 create or replace function drive_transferencia_resta(p_payment bigint) returns integer language sql stable as $$
   select (p.amount_cents - p.fee_cents)
-       - (coalesce((select sum(k.amount_cents) from refunds k where k.payment_id = p.id and k.status in ('pending', 'done') and not k.keep_transfer), 0)::bigint
-            * (p.amount_cents - p.fee_cents) / nullif(p.amount_cents, 0))::integer
+       - coalesce((coalesce((select sum(k.amount_cents) from refunds k where k.payment_id = p.id and k.status in ('pending', 'done') and not k.keep_transfer), 0)::bigint
+            * (p.amount_cents - p.fee_cents) / nullif(p.amount_cents, 0))::integer, 0)
        - coalesce((select sum(x.amount_cents) from drive_recoveries x where x.operation_id = p.operation_id and x.kind = 'reverse'), 0)::integer
        - coalesce((select sum(x.amount_cents) from drive_recoveries x join refunds k on k.id = x.refund_id
                     where x.kind = 'refund_share' and k.payment_id = p.id
                       and (k.status in ('pending', 'done') or exists (select 1 from drive_recovery_results z where z.recovery_id = x.id and z.outcome = 'done'))), 0)::integer
     from payments p where p.id = p_payment
+$$;
+
+-- Lo ya cobrado al negocio por partes HUÉRFANAS de un cobro (su devolución quedó fallida, sin resolver a mano, y Stripe ya había revertido la parte),
+-- menos lo que de eso ya cuenta para devoluciones vivas (share_credit). Lo que queda es crédito del negocio para la parte de la próxima devolución.
+create or replace function drive_parte_huerfana(p_payment bigint) returns integer language sql stable as $$
+  select (coalesce((select sum(x.amount_cents) from drive_recoveries x join refunds k on k.id = x.refund_id
+                     where x.kind = 'refund_share' and k.payment_id = p_payment and k.status = 'failed' and k.manual_at is null
+                       and exists (select 1 from drive_recovery_results z where z.recovery_id = x.id and z.outcome = 'done')), 0)
+        - coalesce((select sum(x.amount_cents) from drive_recoveries x join refunds k on k.id = x.refund_id
+                     where x.kind = 'share_credit' and k.payment_id = p_payment and (k.status in ('pending', 'done') or k.manual_at is not null)), 0))::integer
 $$;
 
 create or replace function drive_recoveries_antes() returns trigger language plpgsql as $$
@@ -62,7 +78,7 @@ begin
     raise exception 'drive: el recobro va con el cierre de la entrega' using errcode = '23514', hint = 'drive_recobro';
   end if;
   new.city_id := d.city_id; new.business_id := d.business_id; new.operation_id := d.operation_id; new.created_at := now();
-  if new.kind = 'refund_share' then
+  if new.kind in ('refund_share', 'share_credit') then
     -- 0432 · La parte del negocio de una devolución que pagó To'Latino: con SU devolución, en la misma transacción (quien la anota tiene el candado del
     -- cobro: dos devoluciones del mismo cobro van una detrás de la otra), de un cobro con destino de este pedido y después del reverso de Drive.
     select * into dv from refunds where id = new.refund_id;
@@ -71,8 +87,15 @@ begin
        or not exists (select 1 from drive_recoveries r where r.operation_id = d.operation_id and r.kind = 'reverse') then
       raise exception 'drive: la parte del negocio va con su devolución, en la misma transacción' using errcode = '23514', hint = 'drive_parte';
     end if;
-    if new.amount_cents > (dv.amount_cents::bigint * (p.amount_cents - p.fee_cents) / nullif(p.amount_cents, 0)) then
+    -- La parte y su crédito, juntos, nunca más que la proporción de esa devolución.
+    if new.amount_cents + coalesce((select sum(x.amount_cents) from drive_recoveries x where x.refund_id = dv.id), 0) > (dv.amount_cents::bigint * (p.amount_cents - p.fee_cents) / nullif(p.amount_cents, 0)) then
       raise exception 'drive: al negocio no se le cobra de una devolución más que su parte' using errcode = '23514', hint = 'drive_parte';
+    end if;
+    if new.kind = 'share_credit' then
+      if new.amount_cents > drive_parte_huerfana(p.id) then
+        raise exception 'drive: no se le cuenta al negocio más de lo que ya se le cobró de una devolución fallida' using errcode = '23514', hint = 'drive_parte';
+      end if;
+      return new;
     end if;
     if new.amount_cents > drive_transferencia_resta(p.id) then
       raise exception 'drive: la parte del negocio no pasa de lo que queda de su transferencia' using errcode = '23514', hint = 'drive_parte';
@@ -132,7 +155,9 @@ begin
   if new.keep_transfer and not exists (select 1 from payments p join drive_recoveries r on r.operation_id = p.operation_id and r.kind = 'reverse' where p.id = new.payment_id) then
     raise exception 'drive: una devolución que no toca lo del negocio solo va después del recobro de DoorDash' using errcode = '23514', hint = 'drive_conserva';
   end if;
-  if not new.keep_transfer and exists (select 1 from payments p join drive_recoveries r on r.operation_id = p.operation_id and r.kind = 'reverse' where p.id = new.payment_id) and coalesce(new.idem_key, '') !~ '^drive-dev-[0-9]{1,18}-p[0-9]{1,18}$'
+  if not new.keep_transfer and exists (select 1 from payments p join drive_recoveries r on r.operation_id = p.operation_id and r.kind = 'reverse' where p.id = new.payment_id)
+     and not exists (select 1 from drive_closures k join payments p on p.operation_id = k.operation_id
+                      where p.id = new.payment_id and not k.keep_transfer and k.customer_refund_cents > 0 and new.idem_key = 'drive-dev-' || k.delivery_id || '-p' || p.id)
      and exists (select 1 from payments p where p.id = new.payment_id and p.transfer_group is null) then
     raise exception 'drive: después del recobro de DoorDash, la devolución al cliente la paga To''Latino y lo del negocio va aparte' using errcode = '23514', hint = 'drive_conserva';
   end if;

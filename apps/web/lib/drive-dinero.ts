@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
-import { devolverOperacion } from "./cobros";
+import { devolverOperacion, parteDeFallida } from "./cobros";
 import { db, tx } from "./db";
 import { usd } from "./dinero-comun";
 import { pasarela } from "./pagos/pasarela";
@@ -231,11 +231,16 @@ export async function cerrarDrive(x: CierreIn): Promise<{ ok: true; plan: PlanCi
 export const HORAS_LLAVE_DRIVE = 20;
 /* 0432 · La parte del negocio de una devolución, anotada por cobros › anotarDevolucionPago en SU transacción (la que anota la devolución, con el candado
    del cobro): el único sitio que la escribe. La base comprueba que va con su devolución, su proporción y lo que queda de la transferencia. */
-export async function anotarParteDevolucion(c: Q, x: { entrega: string; devolucion: string; centavos: number; actorId: string | null }): Promise<void> {
-  await c.query(
+export async function anotarParteDevolucion(c: Q, x: { entrega: string; devolucion: string; centavos: number; credito?: number; actorId: string | null }): Promise<void> {
+  if (x.centavos > 0) await c.query(
     `insert into drive_recoveries (delivery_id, city_id, business_id, operation_id, kind, amount_cents, idem_key, reason, created_by, refund_id)
      select d.id, d.city_id, d.business_id, d.operation_id, 'refund_share', $2, $3, $4, $5::uuid, $6::bigint from drive_deliveries d where d.id = $1::bigint`,
     [x.entrega, x.centavos, `drive-parte-${x.devolucion}`, `Parte del negocio de la devolución ${x.devolucion}`, x.actorId, x.devolucion]);
+  // Lo que de su parte YA se le cobró por una devolución que Stripe dio por fallida (parte huérfana): cuenta para esta y no pasa por Stripe.
+  if ((x.credito ?? 0) > 0) await c.query(
+    `insert into drive_recoveries (delivery_id, city_id, business_id, operation_id, kind, amount_cents, idem_key, reason, created_by, refund_id)
+     select d.id, d.city_id, d.business_id, d.operation_id, 'share_credit', $2, $3, $4, $5::uuid, $6::bigint from drive_deliveries d where d.id = $1::bigint`,
+    [x.entrega, x.credito, `drive-credito-${x.devolucion}`, `Parte ya cobrada por una devolución fallida: cuenta para la devolución ${x.devolucion}`, x.actorId, x.devolucion]);
 }
 /* 0432 · Lo que cobros › cerrarDevolucionPago llama cuando una devolución que pagó To'Latino quedó hecha: manda lo que falte del recobro de ese pedido (su
    parte incluida). Sin persona detrás: es el mismo barrido, antes. */
@@ -280,6 +285,15 @@ export async function ejecutarRecobrosDrive(opId: string, o: { horasLlave?: numb
       await db().query(`insert into drive_recovery_results (recovery_id, outcome, code) values ($1::bigint, 'failed', left($2, 60))`, [r.id, String(g.codigo ?? "error")]); pendientes++;
       if (!SIN_RESPUESTA.has(String(g.codigo ?? "error"))) await noSePudo(r, String(g.codigo ?? "error").slice(0, 60));
     }
+  }
+  // La carrera con el webhook: Stripe pudo dar por FALLIDA la devolución mientras su parte iba en vuelo (el aviso de la fallida no la vio hecha todavía).
+  // Con una parte recién hecha se mira otra vez: si su devolución quedó fallida, la alerta de la parte huérfana (el mismo sujeto: una sola).
+  if (hechos > 0 && R.some((r) => r.parte)) {
+    const huerfanas = (await db().query<{ dev: string; biz: string | null; city: string | null }>(
+      `select r.refund_id::text as dev, r.business_id as biz, r.city_id as city from drive_recoveries r join refunds k on k.id = r.refund_id
+        where r.operation_id = $1::bigint and r.kind = 'refund_share' and k.status = 'failed' and k.manual_at is null
+          and exists (select 1 from drive_recovery_results x where x.recovery_id = r.id and x.outcome = 'done')`, [opId]).catch(() => ({ rows: [] }))).rows;
+    for (const h of huerfanas) await parteDeFallida({ id: h.dev, biz: h.biz, city: h.city });
   }
   return { hechos, pendientes };
 }

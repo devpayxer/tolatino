@@ -871,7 +871,106 @@ async function main() {
         stripe = () => null;
         ha = await Mj.ayuda();
         ok(!ra3.ok && ha.dev === 0 && (await cobrosDe(Mj)).c.cliente === 0 && !/To'Latino/.test(ra3.msg.es), `Ayuda de la cita, Stripe dice que no: nada sale, la solicitud en cero y el negocio lee un solo mensaje, sin partes («${ra3.ok ? '' : ra3.msg.es}»)`);
-      } finally { P.devolver = dev0; parteContesta = 'si'; }
+
+        // ── 8. Quinta revisión (menores de 95ff91ae) ──
+        {
+        console.log('8 · Menores de la revisión: el reintento de la devolución del cierre, la parte huérfana, la carrera con el webhook, la llave del cierre y «Te llega» sin respuesta');
+        const creditos = async (V) => q(`select r.amount_cents as n, r.refund_id::text as rf, r.idem_key as k from drive_recoveries r where r.operation_id = $1::bigint and r.kind = 'share_credit' order by r.id`, [V.P0.op]);
+        const huerfana = async (V) => (await q1(`select drive_parte_huerfana($1::bigint) as n`, [V.pid])).n;
+        // (1) La devolución del propio cierre falla y se hace otra vez: la primera va estándar (su plan la contó); la que se hace otra vez la paga To'Latino con
+        //     la parte del negocio hasta lo que quede. Aquí: el negocio canceló un viaje (recobro $9.75, el pedido sigue), pide OTRO viaje y lo cancela con el
+        //     pedido: la estándar de todo ya no cabe en su transferencia (Stripe la rechaza) y el cliente NO se queda sin su devolución.
+        const V1 = await viaje('m1');
+        const d2 = (await q1(`insert into drive_deliveries (operation_id, city_id, business_id, attempt, external_delivery_id, status, action_if_undeliverable)
+                              select o.id, o.city_id, o.business_id, 2, 'tl-x-x-2', 'requesting', 'dispose' from operations o where o.id = $1::bigint returning id::text`, [V1.P0.op])).id;
+        await aceptar(d2, C); await mover(d2, 'confirmed', 'cancelled');
+        const cierre2 = { entrega: d2, cierre: 'cancela_negocio', cobroDoorDash: C, cancelaPedido: true, actorId: null, motivo: 'El negocio canceló el viaje y el pedido' };
+        const c1 = await DR.cerrarDrive(cierre2);
+        F = await filas(V1.pid);
+        ok(!c1.ok && F.length === 1 && F[0].st === 'failed' && !F[0].kt && F[0].k === `drive-dev-${d2}-p${V1.pid}` && (await cobrosDe(V1)).c.cliente === 0,
+          `la devolución del cierre, estándar la primera vez, no cabe en la transferencia tras el recobro: Stripe la rechaza y queda fallida (${F.map((r) => `${r.kt ? 'k' : 's'}:${r.st}`).join(' ')})`);
+        const c2 = await DR.cerrarDrive(cierre2);
+        F = await filas(V1.pid); S = await partes(V1); let k8 = await cobrosDe(V1);
+        ok(c2.ok && F.length === 2 && F[1].st === 'done' && F[1].kt && F[1].n === V1.T && F[1].k === `drive-dev-${d2}-p${V1.pid}` && S.length === 1 && S[0].n === V1.parte && S[0].res === 'done',
+          `se hace otra vez (el mismo cierre, la misma llave): la paga To'Latino (keep_transfer) con la parte del negocio hasta lo que le queda (${S[0]?.n}) · ${F.map((r) => `${r.kt ? 'k' : 's'}:${r.st}`).join(' ')}`);
+        ok(k8.c.cliente === V1.T && (await P.saldoCuenta(V1.B.acct)).disponible === 0, `el cliente tiene todo (${k8.c.cliente}) y la cuenta del negocio queda en cero, nunca en negativo`);
+        const c3 = await DR.cerrarDrive(cierre2);
+        ok(c3.ok && (await filas(V1.pid)).length === 2 && (await partes(V1)).length === 1, 'y otra vez más no devuelve ni cobra de nuevo');
+
+        // (4) La devolución estándar tras el reverso es la de SU cierre: no basta con que la llave tenga esa forma.
+        const V4 = await viaje('m4');
+        const std = (k) => pista(() => q(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key) values ($1::bigint, 100, 'estándar', 'admin', 'pending', $2)`, [V4.pid, k]));
+        ok(await std(`drive-dev-999999999-p${V4.pid}`) === 'drive_conserva', 'una llave con forma de cierre de una entrega que no existe: la base la rechaza (drive_conserva)');
+        ok(await std(`drive-dev-${V4.d}-p${V4.pid}`) === 'drive_conserva', 'la de una entrega cuyo cierre no devuelve nada al cliente: rechazada');
+        ok(await std(`drive-dev-${d2}-p${V4.pid}`) === 'drive_conserva', 'la del cierre de OTRO pedido: rechazada');
+        ok(await pista(() => enTx(async (c) => { await c.query(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key) values ($1::bigint, 100, 'estándar', 'policy', 'pending', $2)`, [V1.pid, `drive-dev-${d2}-p${V1.pid}-x`]); })) === 'drive_conserva',
+          'y una llave parecida a la de su cierre (con algo más): rechazada');
+
+        // (2) La parte huérfana: devolución hecha → parte revertida → Stripe la da por fallida → se devuelve otra vez: al negocio NO se le cobra dos veces.
+        const V2 = await viaje('m2');
+        const h1 = await cobros.devolverPago({ paymentId: V2.pid, centavos: V2.T, por: 'business', actorId: u, motivo: 'Devolución', idem: `neg-${crypto.randomUUID()}` });
+        F = await filas(V2.pid);
+        const wf2 = await cobros.devolucionFallidaEnStripe(F[0].sid, 'failed', F[0].n);
+        // En Stripe, una devolución fallida le devuelve el dinero al saldo de la plataforma: el simulador, igual (la pagó To'Latino).
+        await q(`update sim_intents set refunded_cents = refunded_cents - $2, platform_refunded_cents = platform_refunded_cents - $2 where id = $1`, [V2.P0.pi, F[0].n]);
+        ok(h1.ok && wf2 === 'anotada' && await huerfana(V2) === V2.parte && await reversos(V2) === 2, `Stripe da por fallida una devolución cuya parte ya se revirtió: quedan ${V2.parte} cobrados al negocio sin devolución (parte huérfana)`);
+        const p10 = Math.floor((1000 * V2.tr) / V2.T);
+        const h2 = await cobros.devolverPago({ paymentId: V2.pid, centavos: 1000, por: 'business', actorId: u, motivo: 'Primero $10', idem: `neg-${crypto.randomUUID()}` });
+        S = await partes(V2); let Cr = await creditos(V2); F = await filas(V2.pid);
+        ok(h2.ok && S.length === 1 && Cr.length === 1 && Cr[0].n === p10 && Cr[0].rf === F[1].id && Cr[0].k === `drive-credito-${F[1].id}` && await reversos(V2) === 2 && await huerfana(V2) === V2.parte - p10,
+          `se devuelven $10: su parte (${p10}) ya estaba cobrada; se anota como crédito, sin otra parte ni otro reverso (quedan ${await huerfana(V2)} de crédito)`);
+        const h3 = await cobros.devolverPago({ paymentId: V2.pid, centavos: V2.T - 1000, por: 'business', actorId: u, motivo: 'El resto', idem: `neg-${crypto.randomUUID()}` });
+        S = await partes(V2); Cr = await creditos(V2); k8 = await cobrosDe(V2);
+        ok(h3.ok && S.length === 1 && Cr.length === 2 && Cr[1].n === V2.parte - p10 && await reversos(V2) === 2 && await huerfana(V2) === 0,
+          `y el resto: también cuenta lo ya cobrado (${Cr[1]?.n}); al negocio se le revirtió UNA vez su parte (${V2.parte}), no dos`);
+        ok(k8.c.cliente === V2.T && k8.c.negocio === 0 && k8.llega === 0 && k8.w.driveDev === V2.parte, `Cobros = Stripe: el cliente con todo, el negocio en cero y la línea de DoorDash con su parte una vez (${k8.w.driveDev})`);
+        ok(await pista(() => enTx(async (c) => {
+          const id = (await c.query(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key, keep_transfer) values ($1::bigint, 100, 'x', 'admin', 'pending', $2, true) returning id::text`, [V4.pid, `x-${crypto.randomUUID()}`])).rows[0].id;
+          await DR.anotarParteDevolucion(c, { entrega: V4.d, devolucion: id, centavos: 0, credito: 1, actorId: null });
+        })) === 'drive_parte', 'la base no cuenta un crédito que no existe (sin parte huérfana: drive_parte)');
+
+        // (3) La carrera: la parte va en vuelo (Stripe la revierte) y en ese momento llega el webhook que da la devolución por fallida.
+        const V3 = await viaje('m3');
+        parteContesta = 'red';
+        const r3 = await cobros.devolverPago({ paymentId: V3.pid, centavos: V3.T, por: 'business', actorId: u, motivo: 'Devolución', idem: `neg-${crypto.randomUUID()}` });
+        F = await filas(V3.pid); S = await partes(V3);
+        // (5) «Te llega» con la parte sin respuesta de Stripe: ya resta (está por mandar), así la semana no cambia cuando por fin sale.
+        k8 = await cobrosDe(V3);
+        ok(r3.ok && S[0].res === 'failed' && S[0].cod === 'red' && k8.w.driveDev === V3.parte && k8.llega === 0 && k8.c.negocio === V3.tr - C,
+          `la parte sin respuesta de Stripe (${S[0]?.cod}): «Te llega» ya la resta (${k8.w.driveDev} → te llega ${k8.llega}) aunque Stripe todavía no la revirtió (${k8.c.negocio})`);
+        parteContesta = 'si';
+        let enVuelo = null;
+        alVolver = async () => { enVuelo = await cobros.devolucionFallidaEnStripe(F[0].sid, 'failed', F[0].n); };
+        const antes3 = await alerta('transfer_reversal_stuck', `drive-parte-de-fallida:${S[0].id}`);
+        const e3 = await DR.ejecutarRecobrosDrive(V3.P0.op);
+        al = await alerta('transfer_reversal_stuck', `drive-parte-de-fallida:${S[0].id}`);
+        ok(enVuelo === 'anotada' && !antes3 && e3.hechos === 1 && !!al && al.n === V3.parte && al.cuantas === 1,
+          `el webhook da la devolución por fallida con la parte en vuelo: al quedar hecha la parte se mira otra vez y el equipo de dinero tiene la alerta («${String(al?.es).slice(0, 90)}…»)`);
+        await DR.ejecutarRecobrosDrive(V3.P0.op); await DR.reintentarRecobrosDrive();
+        ok((await alerta('transfer_reversal_stuck', `drive-parte-de-fallida:${S[0].id}`)).cuantas === 1 && await huerfana(V3) === V3.parte, 'una sola alerta, y esa parte queda de crédito para la devolución que se haga otra vez');
+
+        // (5) Con la parte sin respuesta y después hecha, «Te llega» dice lo mismo antes y después.
+        const V5 = await viaje('m5');
+        parteContesta = 'red';
+        await cobros.devolverPago({ paymentId: V5.pid, centavos: V5.T, por: 'business', actorId: u, motivo: 'Devolución', idem: `neg-${crypto.randomUUID()}` });
+        const a5 = await cobrosDe(V5);
+        parteContesta = 'si';
+        await DR.ejecutarRecobrosDrive(V5.P0.op);
+        const b5 = await cobrosDe(V5);
+        ok(a5.llega === 0 && a5.w.drive === V5.tr && b5.llega === a5.llega && b5.w.drive === a5.w.drive && b5.c.negocio === 0, `sin respuesta y después hecha: «Te llega» no cambia (${a5.llega} → ${b5.llega}; DoorDash ${a5.w.drive} → ${b5.w.drive})`);
+
+        // (6) Un cobro de $0 no deja «lo que queda de la transferencia» sin valor.
+        const n6 = await pista(() => enTx(async (c) => {
+          // Solo aquí, en una transacción que se deshace: sin los disparadores ni las reglas que hoy impiden un cobro de $0 (la función no depende de ellas).
+          await c.query(`set local session_replication_role = replica`);
+          for (const k of await c.query(`select conname from pg_constraint where conrelid = 'payments'::regclass and contype = 'c'`).then((x) => x.rows)) await c.query(`alter table payments drop constraint "${k.conname}"`);
+          await c.query(`update payments set amount_cents = 0, fee_cents = 0 where id = $1::bigint`, [V5.pid]);
+          const n = (await c.query(`select drive_transferencia_resta($1::bigint) as n`, [V5.pid])).rows[0].n;
+          throw Object.assign(new Error('fin'), { hint: n === null ? 'nulo' : `n=${n}` });
+        }));
+        ok(/^n=-?\d+$/.test(String(n6)), `drive_transferencia_resta con un cobro de $0: un número (${n6}), no nulo`);
+        }
+      } finally { P.devolver = dev0; parteContesta = 'si'; alVolver = null; }
     }
 
 
