@@ -518,6 +518,7 @@ export type PedidoVista = {
   lineas: { q: number; name: string; sum: string; price: string; img: string | null }[]; nota: string | null; pickupNote: string;
   sub: string; tax: string; total: string; taxL: string; count: number; subC: number; taxC: number;
   tiempos: Record<string, string>; canceladoPor: string | null;
+  cxNeg: string | null; // BX · el negocio lo canceló ya aceptado: el motivo, en el idioma de la persona
   // Delivery: a dónde, cómo, cuánto el envío y la propina, cuándo llega y el enlace de la app externa.
   delivery: boolean; envio: string | null; propina: string | null;
   servicio: string | null; pequeno: string | null; // BO · cargo de servicio y pedido pequeño (congelados al pedir; solo con tarjeta)
@@ -531,6 +532,7 @@ export type PedidoVista = {
 };
 
 import { usd as money } from "./dinero-comun";
+import { motivoCxNegTexto } from "./pedido-cancelar-comun";
 export async function pedidoDe(userId: string, numero: string, lang: Lang): Promise<PedidoVista | null> {
   if (!/^\d{1,12}$/.test(numero)) return null;
   const es = lang === "es";
@@ -539,7 +541,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
     id: string; number: string; business_id: string; name: string; address: string | null; phone: string | null; lat: number | null; lng: number | null;
     status: string; stage: string | null; vencido: boolean; enviado: string | null; listo: string | null; programado: string | null; responde: string | null; customer_note: string | null;
     subtotal_cents: number; tax_cents: number; total_cents: number; pickup_note: Bi | null; cancelled_by: string | null;
-    mode: string | null; delivery_cents: number; tip_cents: number; discount_cents: number; service_fee_cents: number; small_order_fee_cents: number; cupon: string | null; repartidor: string | null; llego: boolean; det: { to?: { label: string; street: string; apt: string | null; zip: string }; drop?: DropPref; ext?: string | null; tracking?: string | null; eta?: { d1: number; d2: number } } | null;
+    mode: string | null; delivery_cents: number; tip_cents: number; discount_cents: number; service_fee_cents: number; small_order_fee_cents: number; cupon: string | null; repartidor: string | null; llego: boolean; det: { to?: { label: string; street: string; apt: string | null; zip: string }; drop?: DropPref; ext?: string | null; tracking?: string | null; eta?: { d1: number; d2: number }; cxNeg?: { m: string; t: string | null } } | null;
   }>(
     `select o.id::text, o.number, o.business_id, b.name, b.address, b.phone, st_y(b.geo::geometry) as lat, st_x(b.geo::geometry) as lng,
             o.status, o.stage, (o.status = 'pending' and o.respond_by <= now()) as vencido,
@@ -588,6 +590,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
     nota: o.customer_note, pickupNote: tx(o.pickup_note, es), sub: money(o.subtotal_cents), tax: money(o.tax_cents), total: money(o.total_cents),
     taxL: taxes.length === 1 ? (es ? `Impuestos (${taxes[0]}%)` : `Taxes (${taxes[0]}%)`) : es ? "Impuestos" : "Taxes", count: ls.rows.reduce((a, l) => a + l.q, 0),
     subC: o.subtotal_cents, taxC: o.tax_cents, tiempos, canceladoPor: o.cancelled_by,
+    cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.det?.cxNeg ? tx(motivoCxNegTexto(o.det.cxNeg.m, o.det.cxNeg.t), es) : null,
     delivery: o.mode === "delivery", envio: o.mode === "delivery" ? money(o.delivery_cents) : null, propina: o.tip_cents ? money(o.tip_cents) : null,
     servicio: o.service_fee_cents ? money(o.service_fee_cents) : null, pequeno: o.small_order_fee_cents ? money(o.small_order_fee_cents) : null,
     servicioL: es ? "Cargo de servicio (To'Latino)" : "Service fee (To'Latino)", pequenoL: es ? "Pedido pequeño (To'Latino)" : "Small order fee (To'Latino)",

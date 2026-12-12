@@ -134,3 +134,24 @@ export async function cancelarEntregaDriveNegocio(x: { negocio: string; numero: 
   });
   return r.ok ? { ok: true, opId: o.id } : { ok: false, msg: r.msg, soporte: r.soporte };
 }
+
+/* BX (12 dic) · El NEGOCIO cancela su pedido ACEPTADO que lleva DoorDash vivo (Panel › Pedidos › «Cancelar pedido»). Quien llama (lib/pedido-cancelar.ts) ya
+   tiene el turno del pedido (unaCancelacion) y la acción del panel ya comprobó que es el dueño (o tiene todo el panel): lo que DoorDash cobre lo paga el
+   negocio, como «Cancelar DoorDash». Se cancela el viaje CON el pedido (cancelaPedido): antes de que DoorDash lo acepte, solo se cancela la entrega (no hay
+   cierre ni dinero de DoorDash) y la devolución al cliente la hace quien llama; aceptado y sin Dasher, el cierre «cancela_negocio» devuelve TODO al cliente
+   (una sola devolución; con un recobro de Drive, keep_transfer: decisión BW) y le recobra al negocio lo que DoorDash cobre; con Dasher asignado DoorDash no
+   deja (409): la entrega pasa a SOPORTE y el pedido NO se cancela. Deja la auditoría (solo inserción) con el resultado. `cierre`: si el cierre ya hizo la
+   devolución al cliente (quien llama NO devuelve otra vez). */
+export async function cancelarDriveConPedidoNegocio(x: { opId: string; ciudad: string; numero: string; userId: string; motivo: string }): Promise<{ ok: true; cierre: boolean; entrega: string | null } | { ok: false; msg: Bi; soporte: boolean }> {
+  const ent = (await db().query<{ id: string }>(`select id::text from drive_deliveries where operation_id = $1::bigint and status not in ('delivered', 'returned', 'cancelled', 'quote_rejected') order by drive_deliveries.id desc limit 1`, [x.opId])).rows[0]?.id ?? null;
+  const r = await cancelarEntregaDrive({ opId: x.opId, por: "business", actorId: x.userId, cancelaPedido: true, motivo: x.motivo });
+  const cierre = r.ok && ent ? !!(await db().query(`select 1 from drive_closures where delivery_id = $1::bigint and order_cancelled`, [ent])).rowCount : false;
+  await tx((c) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('user', $1, 'drive.cancelar_negocio', 'operation', $2, $3, null, $4::jsonb, $5)`,
+    [x.userId, x.opId, x.ciudad, JSON.stringify({ pedido: `#${x.numero}`, ok: r.ok, soporte: r.ok ? false : r.soporte, cancelaPedido: true, cierre }), x.motivo]));
+  return r.ok ? { ok: true, cierre, entrega: ent } : { ok: false, msg: r.msg, soporte: r.soporte };
+}
+/* BX (12 dic) · El MISMO turno del pedido (unaCancelacion: details.drive_cx) lo toma «Cancelar pedido» del panel (lib/pedido-cancelar.ts) para TODO el pedido,
+   con o sin DoorDash: dos toques, dos pestañas o «Cancelar DoorDash» a la vez no cancelan ni devuelven dos veces. */
+export function turnoDelPedido<T>(opId: string, fn: () => Promise<T>): Promise<{ tomado: false } | { tomado: true; r: T }> {
+  return unaCancelacion(opId, fn);
+}

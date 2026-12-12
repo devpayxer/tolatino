@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { EST_TX, type EstTx } from "./admin-tx";
+import { motivoCxNegTexto } from "./pedido-cancelar-comun";
 
 /* 9n-18 · Negocio 360° › Operación (Super Admin.dc.html, tab 'oper'): cómo trabaja el negocio con lo que le piden. Arriba, 90 días: operaciones,
    cuánto acepta de lo que le piden, en cuánto responde (promedio) y cuántas se cancelaron o no se dieron; 30 días: vistas, contactos (toques en
@@ -12,7 +13,26 @@ export type Oper360 = {
   k30: { vistas: number; contactos: number; ops: number; conv: number | null };
   dias: { d: string; n: number }[]; toques: { k: string; n: number }[]; free: { quedan: number; cap: number } | null;
   cuenta: Record<string, number>; filas: FilaOper[]; siguiente: string | null;
+  cx: CxNeg360;
 };
+/* BX (12 dic) · Las cancelaciones de pedidos YA aceptados que hizo el negocio: su tasa de 30 días (derivada en la base: tasa_cancelacion_negocio, 0433;
+   nunca se guarda ni se edita) y las últimas 10 con su motivo, en qué estado estaba, si tenía DoorDash o repartidor propio y quién lo hizo. */
+export type FilaCxNeg = { num: string; m: { es: string; en: string }; etapa: string | null; drive: boolean; rep: boolean; quien: string; at: string };
+export type CxNeg360 = { aceptados: number; cancelados: number; tasa: number; filas: FilaCxNeg[] };
+export async function cancelacionesNegocio(id: string): Promise<CxNeg360> {
+  const [T, L] = await Promise.all([
+    db().query<{ aceptados: number; cancelados: number; tasa: string }>(`select aceptados, cancelados, tasa::text from tasa_cancelacion_negocio($1, 30)`, [id]),
+    db().query<{ num: string; reason: string; reason_text: string | null; stage: string | null; had_drive: boolean; had_driver: boolean; quien: string; at: string }>(
+      `select o.number as num, x.reason, x.reason_text, x.stage, x.had_drive, x.had_driver,
+              coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), ''), '—') as quien,
+              to_char(x.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
+         from order_business_cancellations x join operations o on o.id = x.operation_id left join users u on u.id = x.actor_id
+        where x.business_id = $1 order by x.created_at desc limit 10`, [id]),
+  ]);
+  const t = T.rows[0];
+  return { aceptados: t?.aceptados ?? 0, cancelados: t?.cancelados ?? 0, tasa: Number(t?.tasa ?? 0),
+    filas: L.rows.map((r) => ({ num: r.num, m: motivoCxNegTexto(r.reason, r.reason_text), etapa: r.stage, drive: r.had_drive, rep: r.had_driver, quien: r.quien, at: r.at })) };
+}
 export const GRUPOS_OPER: Record<string, string[]> = {
   ped: ["order", "market_order"], cita: ["appointment", "visit", "enrollment", "party", "trip"], rsv: ["table", "night", "private_event"], bol: ["tickets"], apt: ["hold", "rental", "plan"],
 };
@@ -20,7 +40,7 @@ const POR = 8;
 
 export async function operacion360(id: string, grupo: string, antes: string | null): Promise<Oper360> {
   const kinds = GRUPOS_OPER[grupo] ?? null, cur = antes && /^\d{1,18}$/.test(antes) ? antes : null;
-  const [K, D, T, F, C, L] = await Promise.all([
+  const [K, D, T, F, C, L, X] = await Promise.all([
     db().query<{ ops: number; acepta: number | null; resp: number | null; canc: number; ops30: number; vistas: number; contactos: number }>(
       `select count(*)::int as ops,
               round(100.0 * count(*) filter (where o.confirmed_at is not null) / nullif(count(*) filter (where o.confirmed_at is not null or o.status in ('declined', 'expired')), 0))::int as acepta,
@@ -48,6 +68,7 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
         where o.business_id = $1 and o.sent_at > now() - interval '90 days' and not (o.kind = 'tickets' and o.pay_mode = 'none')
           and ($2::text[] is null or o.kind = any($2::text[])) and ($3::bigint is null or o.id < $3::bigint)
         order by o.id desc limit ${POR + 1}`, [id, kinds, cur]),
+    cancelacionesNegocio(id),
   ]);
   const k = K.rows[0]!, f = F.rows[0], cuenta: Record<string, number> = { all: 0 };
   for (const x of C.rows) { cuenta.all! += x.n; for (const [g, ks] of Object.entries(GRUPOS_OPER)) if (ks.includes(x.k)) cuenta[g] = (cuenta[g] ?? 0) + x.n; }
@@ -56,6 +77,6 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
     k90: { ops: k.ops, acepta: k.acepta, resp: k.resp, canc: k.canc },
     k30: { vistas: k.vistas, contactos: k.contactos, ops: k.ops30, conv: k.vistas ? Math.round((1000 * k.ops30) / k.vistas) / 10 : null },
     dias: D.rows, toques: T.rows, free: f && f.plan !== "pro" ? { quedan: Math.max(0, f.cap - f.usados), cap: f.cap } : null,
-    cuenta, filas, siguiente: mas ? filas.at(-1)!.id : null,
+    cuenta, filas, siguiente: mas ? filas.at(-1)!.id : null, cx: X,
   };
 }

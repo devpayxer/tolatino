@@ -9,7 +9,7 @@ import { cambiarPaso, guardarSeguimiento, type Paso } from "@/lib/pedidos";
 import { responderAyuda } from "@/lib/ayuda";
 import type { Res } from "./acciones";
 import { centavosEnteros, MONTO_MAL, motivoDinero, MOTIVO_DEVOLUCION_MAX, usd } from "@/lib/dinero-comun";
-import type { SoltadaVista } from "@/lib/devolucion-cancelar";
+import type { DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
 
 /* Pedidos desde el panel (Panel v2 · Hoy, Clientes y Lo que vendes › Pedidos en línea). Responder y mover un pedido
    pide acceso a «Hoy y pedidos» (ord); los ajustes de Pedidos en línea, a «Lo que vendes» (cat). Cada paso queda en la
@@ -44,6 +44,19 @@ export async function pedidoPaso(id: string, numero: string, paso: Paso): Promis
   // 26 nov (LAUNCH (2)) · soltada: también la que Stripe ya había cobrado (devolucion-cancelar › vistaSoltada); el panel la dice con notaAlSoltar.
   const r2 = (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }) satisfies Res & { soltada?: SoltadaVista };
   return r2;
+}
+
+/* BX (12 dic) · «Cancelar pedido» de un pedido YA ACEPTADO (aceptado, en cocina o listo), con motivo de la lista cerrada: devolución completa al cliente,
+   rastro, auditoría y la tasa del Super Admin (lib/pedido-cancelar.ts decide todo lo demás). Mueve dinero: el dueño, «todo el panel» o quien tiene «Hoy y
+   pedidos» Y «Cobros» (como «Devolver dinero»); con DoorDash vivo, solo el dueño o «todo el panel» (lo que DoorDash cobre lo paga el negocio). */
+export async function pedidoCancelar(id: string, numero: string, motivo: string, texto: string): Promise<Res & { devolucion?: DevCuenta; soporte?: boolean }> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  const dueno = a.kind === "owner" || a.partes.includes("all");
+  if (!dueno && !a.partes.includes("pay")) return no("Cancelar un pedido aceptado devuelve dinero: lo hace el dueño o quien tiene «Cobros».", "Cancelling an accepted order refunds money: the owner or someone with “Payouts” does it.");
+  const r = await (await import("@/lib/pedido-cancelar")).cancelarAceptadoNegocio({ negocio: a.negocio.id, numero: String(numero ?? ""), userId: a.yo.id, motivo, texto, puedeDrive: dueno });
+  if (!r.ok) return { ok: false, mensaje: r.msg, ...(r.soporte ? { soporte: true } : {}) };
+  return { ok: true, devolucion: r.devolucion };
 }
 
 /* 9n-2 · «Pedir reseña» (L248) en un pedido entregado: el cliente recibe «¿Cómo estuvo?» (campana y, si no abre la app, SMS). Una vez por pedido. */

@@ -127,6 +127,7 @@
     "drive_deliveries": { "reglas": [ { "col": "created_by", "accion": "guardar", "porque": "dinero", "fusion": "no" }, { "col": "cap_override_by", "accion": "guardar", "porque": "dinero", "fusion": "no" } ] },
     "drive_ledger": { "equipo": ["created_by"] },
     "drive_closures": { "equipo": ["created_by"] },
+    "order_business_cancellations": { "reglas": [ { "col": "actor_id", "accion": "guardar", "porque": "dinero", "fusion": "no" } ] },
     "drive_recoveries": { "equipo": ["created_by"] },
     "delivery_quotes": { "reglas": [ { "col": "created_by", "accion": "guardar", "porque": "dinero", "fusion": "no" }, { "col": "driver_user", "accion": "guardar", "porque": "dinero", "fusion": "no" } ] },
     "shipment_prohibited_lists": { "equipo": ["created_by"] },

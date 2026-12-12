@@ -1,0 +1,129 @@
+import "server-only";
+import { db, tx } from "./db";
+import { devolverAlCancelar, devDeLaLlave } from "./cobros";
+import { contar, sinDevoluciones, dineroAlCancelar, type DevCancelar, type DevCuenta } from "./devolucion-cancelar";
+import { leerMotivoCxNeg, motivoCxNegTexto } from "./pedido-cancelar-comun";
+import { cancelarDriveConPedidoNegocio, turnoDelPedido } from "./drive-staff";
+import { devolver as devolverInventario } from "./pedidos";
+
+/* BX (fundador, 12 dic) · «El negocio puede cancelar un pedido ya aceptado, con motivo». Panel › Pedidos › el pedido › «Cancelar pedido».
+   Comparado con DoorDash Merchant (cancelar desde la tableta con motivo de una lista; el cliente recibe todo de vuelta; cuenta en la tasa de cancelaciones
+   evitables de Operations Quality, objetivo < 1.1 %), Uber Eats Manager (motivo obligatorio con «otro» de texto; la tasa afecta la visibilidad) y Grubhub
+   (cancelar seguido pausa al restaurante). Lo decide el SERVIDOR:
+   · Estados: aceptado, en cocina o listo (status confirmed, stage accepted · preparing · ready). Ni pendiente (eso es «Rechazar»), ni en camino, ni entregado.
+     Con repartidor propio que ya lo RECOGIÓ (código de recogida o «Salió en camino»): no (la comida ya salió: Ayuda / soporte).
+   · Permisos: la acción del panel (app/panel/acciones-pedidos.ts › pedidoCancelar) exige el dueño, «todo el panel» o «Hoy y pedidos» + «Cobros» (mueve
+     dinero, como «Devolver dinero»). Con DoorDash vivo, solo el dueño o «todo el panel» (lo que DoorDash cobre lo paga el negocio, como «Cancelar DoorDash»).
+   · Una a la vez por pedido: el turno del pedido (drive-staff › turnoDelPedido: unaCancelacion, el mismo de «Cancelar DoorDash»). Y la base: UNA fila por pedido en
+     order_business_cancellations (llave única; solo inserción). Dos toques no cancelan ni devuelven dos veces: el segundo encuentra la fila y solo termina lo
+     que faltara (la devolución con su MISMA llave, el aviso con su marca una vez).
+   · DoorDash vivo: primero se cancela el viaje (drive-staff › cancelarDriveConPedidoNegocio; cierre «cancela_negocio» con cancelaPedido). Si DoorDash ya
+     asignó Dasher (o la entrega está en soporte) el pedido NO se cancela: pasa a soporte y se dice. Si el cierre devolvió, aquí no se devuelve otra vez (BW).
+   · Repartidor propio asignado sin recoger: la oferta abierta se cierra, la ruta en vivo termina sola (trigger operations_ruta al cambiar el estado), el
+     repartidor deja de verlo en su app (solo ve pedidos aceptados) y recibe el aviso drv_ord_cx.
+   · Dinero: devolución COMPLETA al cliente por el camino de siempre (cobros › devolverAlCancelar: lo retenido se suelta, de lo cobrado se devuelve lo que
+     queda; lo que pasó de verdad, nunca lo decidido). Efectivo: nada que devolver.
+   · Rastro: operations (cancelled por 'business', cancel_reason = el motivo), operation_events («cancelled» con la nota del motivo), audit_entries
+     (pedido.cancelar_aceptado, en la transacción del cambio) y la fila de order_business_cancellations (la tasa del Super Admin, derivada: 0433).
+   · Aviso al cliente: ord_cx_neg con el motivo en su idioma y {dinero}. */
+type Bi = { es: string; en: string };
+const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
+export type ResCxNeg = { ok: true; ya?: true; devolucion: DevCuenta } | { ok: false; msg: Bi; soporte?: true };
+const ETAPAS = ["accepted", "preparing", "ready"];
+const CANCELANDO: Bi = { es: "Ya se está cancelando este pedido. Espera un momento.", en: "This order is already being cancelled. Wait a moment." };
+
+type Op = { id: string; status: string; stage: string | null; mode: string; ciudad: string; uid: string; negocio: string; drv: string | null; drvUid: string | null;
+  recogido: boolean; drive: boolean; pagoApp: boolean; cx: boolean };
+async function leer(negocio: string, numero: string): Promise<Op | null> {
+  return (await db().query<Op>(
+    `select o.id::text, o.status, o.stage, coalesce(o.mode, 'pickup') as mode, o.city_id as ciudad, o.user_id::text as uid, b.name as negocio, o.driver_id::text as drv,
+            (select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as "drvUid",
+            exists (select 1 from delivery_codes k where k.operation_id = o.id and k.recogido_at is not null) as recogido,
+            exists (select 1 from drive_deliveries d where d.operation_id = o.id and d.status not in ('delivered', 'returned', 'cancelled', 'quote_rejected')) as drive,
+            o.pay_mode = 'app' as "pagoApp",
+            exists (select 1 from order_business_cancellations x where x.operation_id = o.id) as cx
+       from operations o join businesses b on b.id = o.business_id
+      where o.business_id = $1 and o.number = $2 and o.kind = 'order'`, [negocio, numero])).rows[0] ?? null;
+}
+/* Por qué no se puede (o null si se puede). */
+function porQueNo(o: Op): Bi | null {
+  if (o.status === "pending") return { es: "Este pedido todavía no está aceptado: usa «Rechazar».", en: "This order is not accepted yet: use “Decline”." };
+  if (o.status === "done") return { es: "Este pedido ya se entregó: ya no se cancela. Si hubo un problema, devuélvele dinero desde el pedido.", en: "This order was already delivered: it can no longer be cancelled. If there was a problem, refund from the order." };
+  if (o.status !== "confirmed") return { es: "Este pedido ya no está activo.", en: "This order is no longer active." };
+  if (!ETAPAS.includes(o.stage ?? "preparing")) return { es: "El pedido ya va en camino: ya no se cancela desde aquí. Escríbele al cliente o pide ayuda a To'Latino.", en: "The order is already on its way: it can't be cancelled from here. Message the client or ask To'Latino for help." };
+  if (o.recogido) return { es: "Tu repartidor ya lo recogió: ya no se cancela desde aquí. Escríbele al cliente o pide ayuda a To'Latino.", en: "Your driver already picked it up: it can't be cancelled from here. Message the client or ask To'Latino for help." };
+  return null;
+}
+
+/* Lo que pasó con la devolución del cierre de Drive (devolverOperacion con la llave «drive-dev-<entrega>-p<cobro>»), dicho como devolverAlCancelar. */
+async function devDelCierre(opId: string, entrega: string): Promise<DevCancelar> {
+  const p = (await db().query<{ id: string }>(`select id::text from payments where operation_id = $1::bigint and kind = 'full' order by payments.id desc limit 1`, [opId])).rows[0];
+  if (!p) return { e: "nada", monto: 0 };
+  return (await devDeLaLlave(p.id, `drive-dev-${entrega}-p${p.id}`)) ?? { e: "hecha", monto: 0 };
+}
+/* La devolución completa (o lo que falte de ella con la MISMA llave). Efectivo: nada. */
+async function devolverTodo(o: Op, actorId: string, motivo: string): Promise<DevCancelar> {
+  if (!o.pagoApp) return { e: "nada", monto: 0 };
+  const cierre = (await db().query<{ ent: string }>(`select delivery_id::text as ent from drive_closures where operation_id = $1::bigint and order_cancelled order by drive_closures.delivery_id desc limit 1`, [o.id])).rows[0];
+  if (cierre) return devDelCierre(o.id, cierre.ent); // el cierre de DoorDash ya devolvió (BW): nunca dos devoluciones
+  const y = (await db().query<{ pid: string; st: string; amt: number; ref: number }>(
+    `select id::text as pid, status as st, amount_cents as amt, refunded_cents as ref from payments where operation_id = $1::bigint and kind = 'full' order by payments.id desc limit 1`, [o.id])).rows[0];
+  if (!y) return { e: "nada", monto: 0 };
+  return devolverAlCancelar({ id: o.id, pay: y.st, pid: y.pid, amount: y.amt, refunded: y.ref }, { actorId, motivo, idem: `pcx-${o.id}`, por: "business" });
+}
+async function avisar(o: Op, numero: string, m: Bi, d: DevCancelar) {
+  const A = await import("./avisos"), din = dineroAlCancelar(d);
+  await A.avisar(o.uid, "ord_cx_neg", { negocio: o.negocio, num: numero, motivo: m, dinero: { es: ` ${din.es}`, en: ` ${din.en}` } },
+    { href: `/pedido/${numero}`, ref: ["order", numero], unaVez: `ord_cx_neg:${o.id}` }).catch(() => undefined);
+  if (o.drvUid) await A.avisar(o.drvUid, "drv_ord_cx", { negocio: o.negocio, num: numero }, { href: "/repartidor", ref: ["order", numero], unaVez: `drv_ord_cx:${o.id}` }).catch(() => undefined);
+}
+
+export async function cancelarAceptadoNegocio(x: { negocio: string; numero: string; userId: string; motivo: unknown; texto: unknown; puedeDrive: boolean }): Promise<ResCxNeg> {
+  const numero = String(x.numero ?? "");
+  if (!/^\d{1,12}$/.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
+  const mo = leerMotivoCxNeg(x.motivo, x.texto);
+  if (!mo.ok) return { ok: false, msg: mo.msg };
+  const m = motivoCxNegTexto(mo.m, mo.t), nota = `El negocio canceló el pedido aceptado: ${m.es}`.slice(0, 200);
+  const o0 = await leer(x.negocio, numero);
+  if (!o0) return no("Ese pedido no existe.", "That order does not exist.");
+  const k = await turnoDelPedido(o0.id, async (): Promise<ResCxNeg> => {
+    const o = (await leer(x.negocio, numero))!;
+    // Ya cancelado por el negocio (dos toques, otra pestaña, o el proceso murió después de cancelar): solo se termina lo que falte, con las mismas llaves.
+    if (o.cx) { const d = await devolverTodo(o, x.userId, nota); await avisar(o, numero, m, d); return { ok: true, ya: true, devolucion: contar(sinDevoluciones(), d) }; }
+    const por = porQueNo(o);
+    if (por) return { ok: false, msg: por };
+    // DoorDash vivo: primero el viaje. Si no se cancela allá, el pedido sigue (nunca un pedido cancelado con un Dasher en camino).
+    if (o.drive) {
+      if (!x.puedeDrive) return no("Este pedido lo lleva DoorDash: lo cancela el dueño (lo que DoorDash cobre lo paga el negocio).", "DoorDash is delivering this order: the owner cancels it (what DoorDash charges is paid by the business).");
+      const r = await cancelarDriveConPedidoNegocio({ opId: o.id, ciudad: o.ciudad, numero, userId: x.userId, motivo: nota });
+      if (!r.ok) return r.soporte ? { ok: false, soporte: true, msg: { es: `${r.msg.es} El pedido sigue en pie hasta que soporte lo resuelva; te avisamos.`, en: `${r.msg.en} The order stays open until support resolves it; we will let you know.` } } : { ok: false, msg: r.msg };
+    }
+    // El cambio, el rastro, la fila de la tasa y la auditoría: juntos o ninguno, con el candado del pedido y el estado mirado OTRA VEZ.
+    const hecho = await tx(async (c) => {
+      const z = (await c.query<{ status: string; stage: string | null; recogido: boolean }>(
+        `select o.status, o.stage, exists (select 1 from delivery_codes k where k.operation_id = o.id and k.recogido_at is not null) as recogido from operations o where o.id = $1::bigint for update of o`, [o.id])).rows[0];
+      const p2 = z ? porQueNo({ ...o, status: z.status, stage: z.stage, recogido: z.recogido }) : { es: "Ese pedido no existe.", en: "That order does not exist." };
+      if (p2) return p2;
+      const ins = await c.query(`insert into order_business_cancellations (operation_id, business_id, city_id, reason, reason_text, stage, had_drive, had_driver, actor_id)
+                                 values ($1::bigint, $2, $3, $4, $5, $6, $7, $8, $9::uuid) on conflict (operation_id) do nothing`,
+        [o.id, x.negocio, o.ciudad, mo.m, mo.t, z!.stage ?? "preparing", o.drive, !!o.drv, x.userId]);
+      if (!ins.rowCount) return CANCELANDO;
+      await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'business', cancel_reason = $2,
+                       details = details || jsonb_build_object('cxNeg', jsonb_build_object('m', $2::text, 't', $3::text)), updated_at = now() where id = $1::bigint`, [o.id, mo.m, mo.t]);
+      await devolverInventario(c, o.id);
+      await c.query(`update delivery_offers set status = 'cancelled' where operation_id = $1::bigint and status = 'open'`, [o.id]);
+      await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'cancelled', 'member', $2, $3::jsonb)`,
+        [o.id, x.userId, JSON.stringify({ es: `Cancelado por el negocio: ${m.es}`, en: `Cancelled by the business: ${m.en}` })]);
+      await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('user', $1, 'pedido.cancelar_aceptado', 'operation', $2, $3, $4::jsonb, $5::jsonb, $6)`,
+        [x.userId, o.id, o.ciudad, JSON.stringify({ pedido: `#${numero}`, estado: z!.stage ?? "preparing" }), JSON.stringify({ pedido: `#${numero}`, estado: "cancelado", motivo: mo.m, texto: mo.t, doordash: o.drive, repartidor: !!o.drv }), m.es]);
+      return null;
+    });
+    if (hecho) return { ok: false, msg: hecho };
+    const d = await devolverTodo(o, x.userId, nota);
+    await avisar(o, numero, m, d);
+    return { ok: true, devolucion: contar(sinDevoluciones(), d) };
+  });
+  if (!k.tomado) return { ok: false, msg: CANCELANDO };
+  return k.r;
+}
+
