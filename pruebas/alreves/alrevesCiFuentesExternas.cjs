@@ -52,6 +52,9 @@ const casos = [
   ['base.sh otra huella', [[B, 'HUELLA_GARAGE="sha256:4c9b', 'HUELLA_GARAGE="sha256:5c9b']]],
   ['base.sh etiqueta suelta', [[B, '"${DB_CONT}-data:/var/lib/postgresql/data" "$IMG_BASE" >/dev/null', '"${DB_CONT}-data:/var/lib/postgresql/data" postgis/postgis:16-3.5 >/dev/null']]],
   ['base.sh un contenedor nuevo sin --pull never', [[B, '\n[ "${1:-}" = "--sin-datos" ] && exit 0\n', '\ndocker run -d --name tlprueba-otro redis:7\n[ "${1:-}" = "--sin-datos" ] && exit 0\n']]],
+  // (2b) ci.yml (contratos, decisión BY): stripe-mock sin --pull never o sin imagen.sh
+  ['contratos: stripe-mock sin --pull never', [[CI, 'docker run -d --rm --pull never --name stripe-mock', 'docker run -d --rm --name stripe-mock']]],
+  ['contratos: stripe-mock sin imagen.sh', [[CI, '          bash pruebas/servir/imagen.sh stripe/stripe-mock:v0.206.0 sha256:aeb96b83e87a893d2ac005e363ac01ffa6e59a5ad85b49c155dfc9129de02e78\n', '']]],  // GUARDIAN-OK: huella pública de la imagen
   // (2b) carga.yml: sin --pull never o sin imagen.sh
   ['carga sin --pull never', [[CG, 'docker run -d --pull never --name carga-db', 'docker run -d --name carga-db']]],
   ['carga sin imagen.sh', [[CG, '          bash pruebas/servir/imagen.sh postgis/postgis:16-3.5 sha256:94146ac37bc61e2322f88016056c5920729cb8c64c8542ed590af8fc2abdac07\n', '']]],  // GUARDIAN-OK: huella pública de la imagen
