@@ -47,7 +47,9 @@ jobs:
       - name: Postgres 16 + PostGIS desechable (datos en /mnt, que tiene el espacio)
         run: |
           sudo mkdir -p /mnt/pg && sudo chown 999:999 /mnt/pg
-          docker run -d --name carga-db -p 5432:5432 -e POSTGRES_USER=tolatino -e POSTGRES_PASSWORD=carga -e POSTGRES_DB=tolatino \
+          # 12 dic · Fijada por su huella y con respaldo si Docker Hub se cae (la misma que pruebas/servir/base.sh). Guardián ciFuentesExternas.
+          bash pruebas/servir/imagen.sh postgis/postgis:16-3.5 sha256:94146ac37bc61e2322f88016056c5920729cb8c64c8542ed590af8fc2abdac07
+          docker run -d --pull never --name carga-db -p 5432:5432 -e POSTGRES_USER=tolatino -e POSTGRES_PASSWORD=carga -e POSTGRES_DB=tolatino \
             -e PGDATA=/var/lib/postgresql/data/pg -v /mnt/pg:/var/lib/postgresql/data --shm-size=2g postgis/postgis:16-3.5 \
             -c shared_buffers=3GB -c effective_cache_size=10GB -c work_mem=32MB -c maintenance_work_mem=1GB -c max_wal_size=16GB \
             -c checkpoint_timeout=30min -c random_page_cost=1.1 -c max_connections=100

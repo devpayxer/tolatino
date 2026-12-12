@@ -19,14 +19,19 @@ node "$RAIZ/pruebas/lib/base-explicita.cjs" --salida-propia || exit 2
 PUERTO="${PRUEBAS_DB_PUERTO:-5432}"; S3="${PRUEBAS_S3_PUERTO:-3900}"; WEB="${PRUEBAS_WEB_PUERTO:-3902}"
 mkdir -p "$SALIDA"; umask 077; touch "$SEC"; chmod 600 "$SEC"
 existe() { docker ps -a --format '{{.Names}}' | grep -qx "$1"; }
+# 12 dic · Las imágenes, fijadas por su huella y con respaldo si Docker Hub se cae (imagen.sh: Hub con reintentos y, si no, la misma huella de
+# mirror.gcr.io); «docker run --pull never» no vuelve a Docker Hub. Guardián ciFuentesExternas. La huella es la de la etiqueta al 12 dic.
+IMG_BASE="postgis/postgis:16-3.5"; HUELLA_BASE="sha256:94146ac37bc61e2322f88016056c5920729cb8c64c8542ed590af8fc2abdac07"  # GUARDIAN-OK: huella pública de la imagen
+IMG_GARAGE="dxflrs/garage:v2.1.0"; HUELLA_GARAGE="sha256:4c9b34c113e61358466e83fd6e7d66e6d18657ede14b776eb78a93ee8da7cf6a"  # GUARDIAN-OK: huella pública de la imagen
 
 # ── La base ──
 if existe "$DB_CONT"; then
   docker start "$DB_CONT" >/dev/null
 else
+  bash "$RAIZ/pruebas/servir/imagen.sh" "$IMG_BASE" "$HUELLA_BASE"
   CLAVE=$(openssl rand -hex 24)
-  docker run -d --name "$DB_CONT" -e POSTGRES_DB=tolatino -e POSTGRES_USER=tolatino -e POSTGRES_PASSWORD="$CLAVE" -e TZ=America/New_York \
-    -p "127.0.0.1:$PUERTO:5432" -v "${DB_CONT}-data:/var/lib/postgresql/data" postgis/postgis:16-3.5 >/dev/null
+  docker run -d --pull never --name "$DB_CONT" -e POSTGRES_DB=tolatino -e POSTGRES_USER=tolatino -e POSTGRES_PASSWORD="$CLAVE" -e TZ=America/New_York \
+    -p "127.0.0.1:$PUERTO:5432" -v "${DB_CONT}-data:/var/lib/postgresql/data" "$IMG_BASE" >/dev/null
   sed -i '/^DATABASE_URL=/d' "$SEC"; echo "DATABASE_URL=postgres://tolatino:$CLAVE@127.0.0.1:$PUERTO/tolatino" >> "$SEC"
   echo "[base] $DB_CONT creada (DATABASE_URL en $SEC)"
 fi
@@ -59,7 +64,8 @@ api_bind_addr = "0.0.0.0:3903"
 admin_token = "$(openssl rand -hex 32)"
 CONF
   chmod 644 "$TOML"
-  docker run -d --name "$MEDIOS_CONT" -p "127.0.0.1:$S3:3900" -p "127.0.0.1:$WEB:3902" -v "$TOML:/etc/garage.toml:ro" -v "$SALIDA/garage:/var/lib/garage" dxflrs/garage:v2.1.0 /garage server >/dev/null
+  bash "$RAIZ/pruebas/servir/imagen.sh" "$IMG_GARAGE" "$HUELLA_GARAGE"
+  docker run -d --pull never --name "$MEDIOS_CONT" -p "127.0.0.1:$S3:3900" -p "127.0.0.1:$WEB:3902" -v "$TOML:/etc/garage.toml:ro" -v "$SALIDA/garage:/var/lib/garage" "$IMG_GARAGE" /garage server >/dev/null
   G() { docker exec "$MEDIOS_CONT" /garage "$@"; }
   for i in $(seq 1 30); do G status >/dev/null 2>&1 && break; sleep 1; done
   NODO=$(G status 2>/dev/null | awk '/^[0-9a-f]{16}/ {print $1; exit}')

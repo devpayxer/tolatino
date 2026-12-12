@@ -91,6 +91,9 @@ runs:
       shell: bash
       run: |
         . "$RUNNER_TEMP/reintenta.sh"
+        # 12 dic (CI 48931288305) · El repositorio de Microsoft de la imagen contestó 403 («no longer signed») y Playwright (--with-deps pide sus
+        # propios índices) cayó. preparar-apt.sh quita esa fuente (no la usamos) antes de cualquier índice. Guardián ciFuentesExternas.
+        bash scripts/ci/preparar-apt.sh
         reintenta 300 sudo apt-get update -qq
         # 9 dic (CI 48320827751 y 48325946050) · El espejo de Ubuntu a veces deja un índice sin bajar y apt-get update sale en 0 igual
         # («Unable to locate package ffmpeg» / «age» en una de 44 máquinas): si ffmpeg no tiene candidato, se vuelve a pedir el índice.
