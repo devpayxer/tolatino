@@ -10972,6 +10972,96 @@ const guardianes = {
     if (!new RegExp("needs: \\[[^\\]]*\\banchos\\b").test(j)) falla(G, Y, 0, "«tuberia» no depende de «anchos»");
   },
 
+  /* 12 dic · ciFuentesExternas: un tercero caído o mal firmado no tumba la corrida por un camino que ya conocemos.
+     (1) apt · La imagen de GitHub trae el repositorio de Microsoft (packages.microsoft.com) y a veces contesta 403 «no longer signed»: todo
+     apt-get update sale con error. Pasó en «imágenes» (CI 48796333300, se arregló solo ahí) y volvió en «punta a punta» por el apt de Playwright
+     (--with-deps, CI 48931288305). Ahora UN script, scripts/ci/preparar-apt.sh, quita esa fuente y comprueba que no queda; y en cada trabajo de
+     .github/workflows/*.yml y en cada acción de .github/actions/, lo que pide índices (apt-get update, apt update, playwright install --with-deps,
+     playwright install-deps, apt.postgresql.org.sh, add-apt-repository sin -n, o un «bash x.sh» cuyo x.sh hace algo de eso) va DESPUÉS de
+     «bash scripts/ci/preparar-apt.sh». La lista de dónde pasa hoy es cerrada (si cambia, se cambia aquí y en alrevesCiFuentesExternas).
+     (2) Docker Hub · auth.docker.io contestó 504 (CI 48853496546 y 48864679246) y base.sh no bajó postgis ni garage: 11 trabajos rojos. Ahora
+     pruebas/servir/imagen.sh baja la imagen por su huella (Docker Hub con reintentos y, si no, la MISMA huella de mirror.gcr.io) y el contenedor
+     arranca con «docker run --pull never». Lo que se teme: un docker run de esas imágenes que vuelva a Docker Hub por su cuenta, sin huella, o un
+     imagen.sh que deje de fijar la huella o pierda el espejo. Al revés: alrevesCiFuentesExternas. */
+  ciFuentesExternas() {
+    const G = "ciFuentesExternas", PA = "scripts/ci/preparar-apt.sh", IM = "pruebas/servir/imagen.sh", B = "pruebas/servir/base.sh";
+    const sinComent = (t) => t.split("\n").map((l) => (/^\s*#/.test(l) ? "" : l)).join("\n");
+    // (1a) El script de apt hace lo que dice.
+    const pa = existsSync(PA) ? readFileSync(PA, "utf8") : "";
+    if (!pa) falla(G, PA, 0, "falta el script que prepara apt (quita la fuente de Microsoft antes de pedir índices)");
+    else {
+      const c = sinComent(pa);
+      if (!/^set -euo pipefail$/m.test(c)) falla(G, PA, 0, "preparar-apt.sh corre con set -euo pipefail (un error no se calla)");
+      if (!/for f in \/etc\/apt\/sources\.list\.d\/\*; do\n[^\n]*\n\s*if sudo grep -q 'packages\\\.microsoft\\\.com' "\$f"; then sudo rm -f "\$f";/.test(c)) falla(G, PA, 0, "preparar-apt.sh quita TODA fuente de /etc/apt/sources.list.d que nombre packages.microsoft.com");
+      if (!/sudo sed -i -E 's\|\^\(\[\^#\]\*packages\\\.microsoft\\\.com\)\|# /.test(c)) falla(G, PA, 0, "preparar-apt.sh apaga los renglones de Microsoft de /etc/apt/sources.list (sin borrar el archivo)");
+      if (!/\nif sudo grep -rqsE '\^\[\^#\]\*packages\\\.microsoft\\\.com' \/etc\/apt\/sources\.list \/etc\/apt\/sources\.list\.d\/; then\n[\s\S]*?\n\s*exit 1\nfi\n/.test(c)) falla(G, PA, 0, "preparar-apt.sh comprueba al final que no queda ninguna fuente de Microsoft y, si queda, falla");
+      if (/\|\| true|set \+e|apt(-get)? update/.test(c)) falla(G, PA, 0, "preparar-apt.sh no se calla errores (|| true, set +e) ni pide índices él mismo (eso lo hace cada trabajo después)");
+    }
+    // (1b) En cada trabajo y en cada acción, lo que pide índices va después de preparar-apt.sh.
+    const PIDE = /\bapt(?:-get)? update\b|\bplaywright(?:@[\w.-]+)?\s+install\b[^\n]*--with-deps\b|\bplaywright(?:@[\w.-]+)?\s+install-deps\b|\bapt\.postgresql\.org\.sh\b|\badd-apt-repository\b(?![^\n]*\s-n\b)/;
+    const PREPARA = /^\s*bash scripts\/ci\/preparar-apt\.sh(\s|$)/;
+    const pideIndices = (l) => {
+      if (PIDE.test(l)) return true;
+      for (const m of l.matchAll(/\bbash\s+"?(?:\$\{?(?:RAIZ|GITHUB_WORKSPACE)\}?\/)?([\w./-]+\.sh)\b/g)) {
+        if (m[1] === PA || !existsSync(m[1])) continue;
+        if (PIDE.test(sinComent(readFileSync(m[1], "utf8")))) return true;
+      }
+      return false;
+    };
+    const unidades = [];
+    const DIR = ".github/workflows/";
+    for (const n of (existsSync(DIR) ? readdirSync(DIR) : []).filter((x) => /\.ya?ml$/.test(x)).sort()) {
+      const y = readFileSync(DIR + n, "utf8"), ini = y.search(/^jobs:\s*$/m);
+      if (ini < 0) continue;
+      for (const t of y.slice(ini).split(/^(?=  [A-Za-z][\w-]*:\s*$)/m).slice(1)) unidades.push([`${n}:${/^  ([\w-]+):/.exec(t)?.[1] ?? "?"}`, DIR + n, t]);
+    }
+    const AD = ".github/actions/";
+    for (const d of (existsSync(AD) ? readdirSync(AD) : []).sort()) for (const a of ["action.yml", "action.yaml"]) if (existsSync(AD + d + "/" + a)) unidades.push([`${d}/${a}`, AD + d + "/" + a, readFileSync(AD + d + "/" + a, "utf8")]);
+    const conIndices = [];
+    for (const [id, f, t] of unidades) {
+      const ls = sinComent(t).split("\n"), iPide = ls.findIndex(pideIndices);
+      if (iPide < 0) continue;
+      conIndices.push(id);
+      const iPrep = ls.findIndex((l) => PREPARA.test(l));
+      if (iPrep < 0 || iPrep > iPide) falla(G, f, 0, `«${id}» pide índices de apt («${ls[iPide].trim().slice(0, 90)}») sin pasar antes por «bash scripts/ci/preparar-apt.sh» (el repositorio de Microsoft contesta 403 y se lleva el paso)`);
+    }
+    const ESPERADOS = ["ci.yml:imagenes", "estado-sandbox.yml:fotos", "tiendas.yml:capturas", "entorno-pruebas/action.yml"];
+    if (conIndices.join(",") !== ESPERADOS.join(",")) falla(G, DIR, 0, `los trabajos que piden índices de apt son ${conIndices.join(", ") || "ninguno"} y se esperaban ${ESPERADOS.join(", ")} (si cambia, se cambia aquí y en alrevesCiFuentesExternas)`);
+    // (2a) imagen.sh fija la huella y tiene el espejo.
+    const im = existsSync(IM) ? sinComent(readFileSync(IM, "utf8")) : "";
+    if (!im) falla(G, IM, 0, "falta imagen.sh (baja las imágenes por su huella con respaldo si Docker Hub se cae)");
+    else {
+      if (!/^set -euo pipefail$/m.test(im)) falla(G, IM, 0, "imagen.sh corre con set -euo pipefail");
+      if (!/\[\[ "\$HUELLA" =~ \^sha256:\[0-9a-f\]\{64\}\$ \]\] \|\| \{[^\n]*exit 2; \}/.test(im)) falla(G, IM, 0, "imagen.sh exige una huella sha256 completa (sin huella el espejo podría dar otra imagen)");
+      if (!/timeout -k 5 "\$tope" docker pull -q "\$origen@\$HUELLA"/.test(im) || /docker pull(?![^\n]*"\$origen@\$HUELLA")/.test(im)) falla(G, IM, 0, "imagen.sh baja SIEMPRE por la huella (origen@sha256), con tope de tiempo");
+      if (!/\nbaja "docker\.io\/\$REPO" "\$HASTA_HUB" \d+ \d+ \d+ && exit 0\n/.test(im) || !/\nbaja "mirror\.gcr\.io\/\$REPO" "\$HASTA" \d+ \d+ && exit 0\n/.test(im) || !/\nexit 1\s*$/.test(im)) falla(G, IM, 0, "imagen.sh intenta Docker Hub con reintentos y, si no, el espejo mirror.gcr.io con la misma huella; si ninguno, falla");
+      // La etiqueta que ya está solo vale si es la huella fijada (Id o RepoDigests); si no, se baja la fijada y se retaguea.
+      if (!/aqui=\$\(docker image inspect --format '\{\{\.Id\}\} \{\{join \.RepoDigests " "\}\}' "\$REF" 2> \/dev\/null\)/.test(im) || !/case " \$aqui " in \*" \$HUELLA "\*\|\*"@\$HUELLA "\*\) exit 0 ;; esac/.test(im) || /docker image inspect[^\n]*"\$REF"[^\n]*; then exit 0; fi/.test(im)) falla(G, IM, 0, "imagen.sh da por buena la etiqueta local solo si es la huella fijada (su Id o una de sus RepoDigests)");
+      // Presupuesto por llamada: base.sh baja dos imágenes dentro de los 600 s con que la llama el entorno de pruebas.
+      const pr = /PRESUPUESTO="\$\{IMAGEN_PRESUPUESTO:-(\d+)\}"/.exec(im), ea0 = existsSync(".github/actions/entorno-pruebas/action.yml") ? readFileSync(".github/actions/entorno-pruebas/action.yml", "utf8") : "", tb = /reintenta (\d+) bash pruebas\/servir\/base\.sh/.exec(ea0);
+      if (!pr || !tb || 2 * Number(pr[1]) + 150 > Number(tb[1]) || !/\[ "\$queda" -ge 10 \] \|\| return 1/.test(im) || !/\[ "\$queda" -lt "\$tope" \] && tope="\$queda"/.test(im)) falla(G, IM, 0, `imagen.sh tiene un presupuesto por llamada (IMAGEN_PRESUPUESTO) que respeta cada intento y en el que caben las dos imágenes de base.sh con margen (2 × presupuesto + 150 s ≤ el tope de base.sh${tb ? ", " + tb[1] + " s" : ""})`);
+    }
+    // (2b) Las imágenes de Docker Hub de las pruebas: por imagen.sh con su huella y «docker run --pull never».
+    const IMAGENES = { "postgis/postgis:16-3.5": "sha256:94146ac37bc61e2322f88016056c5920729cb8c64c8542ed590af8fc2abdac07", "dxflrs/garage:v2.1.0": "sha256:4c9b34c113e61358466e83fd6e7d66e6d18657ede14b776eb78a93ee8da7cf6a" };
+    const b = existsSync(B) ? sinComent(readFileSync(B, "utf8")) : "";
+    for (const [v, h, ref] of [["BASE", "HUELLA_BASE", "postgis/postgis:16-3.5"], ["GARAGE", "HUELLA_GARAGE", "dxflrs/garage:v2.1.0"]]) {
+      if (!b.includes(`IMG_${v}="${ref}"; ${h}="${IMAGENES[ref]}"  # GUARDIAN-OK: huella pública de la imagen\n`)) falla(G, B, 0, `base.sh fija ${ref} por su huella (IMG_${v} y ${h})`);
+      const iPrep = b.indexOf(`bash "$RAIZ/pruebas/servir/imagen.sh" "$IMG_${v}" "$${h}"\n`), iRun = b.search(new RegExp(`docker run -d --pull never --name [^\\n]*(\\\\\\n[^\\n]*)*"\\$IMG_${v}"`));
+      if (iPrep < 0 || iRun < 0 || iPrep > iRun) falla(G, B, 0, `base.sh baja ${ref} con imagen.sh (huella y espejo) antes de arrancarla con «docker run --pull never»`);
+    }
+    const runs = (t) => sinComent(t).replace(/\\\n/g, " ").split("\n").filter((l) => /\bdocker run\b/.test(l));
+    for (const l of runs(b)) if (!/--pull never\b/.test(l)) falla(G, B, 0, `base.sh arranca un contenedor que puede volver a Docker Hub por su cuenta (sin --pull never): «${l.trim().slice(0, 90)}»`);
+    for (const [id, f, t] of unidades) {
+      const tc = sinComent(t);
+      for (const l of runs(t)) {
+        const ref = Object.keys(IMAGENES).find((r) => l.includes(r.split(":")[0]));
+        if (!ref) continue;
+        const pre = tc.slice(0, tc.indexOf(l.split(" \\")[0].trim()));
+        if (!/--pull never\b/.test(l) || !l.includes(ref) || !pre.includes(`bash pruebas/servir/imagen.sh ${ref} ${IMAGENES[ref]}\n`)) falla(G, f, 0, `«${id}» arranca ${ref} sin bajarla antes con «bash pruebas/servir/imagen.sh ${ref} <su huella>» o sin «--pull never»`);
+      }
+    }
+  },
+
   /* 22 nov · ciSoloDocumentos: un push a main que solo cambia documentos de trabajo no corre los carriles largos (regresión y dispositivos hacían
      cola por un renglón de PROGRESS). Lo que se teme es que eso se vuelva un hueco para saltarse pruebas:
      - la lista: UNA, en scripts/ci/alcance.mjs (DOCUMENTOS), solo nombres escritos tal cual, cada uno docs/<NOMBRE>.md de primer nivel (nada de apps/,

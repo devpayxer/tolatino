@@ -98,6 +98,7 @@ jobs:
       - name: Navegador
         run: |
           npm ci --ignore-scripts --prefix pruebas/herramientas > /dev/null
+          bash scripts/ci/preparar-apt.sh   # 12 dic · sin la fuente de Microsoft (403 «no longer signed»): --with-deps pide índices. Guardián ciFuentesExternas.
           (cd pruebas/herramientas && npx playwright install --with-deps chromium > /dev/null)
       - name: Pesar las fotos
         env: { RUTAS: "${{ inputs.fotos }}", COMO: "${{ inputs.como }}", NODE_PATH: "${{ github.workspace }}/pruebas/herramientas/node_modules" }

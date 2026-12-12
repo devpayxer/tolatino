@@ -228,6 +228,8 @@ export const DESPLIEGUE = Object.freeze([
   /^services\/[^/]+\//, /^scripts\/semilla\/demos\//, /^pruebas\/infra\//,
   // 10 dic: lo lee el trabajo «imagenes» (age para los sobres sellados).
   /^scripts\/ci\/instalar-age\.sh$/,
+  // 12 dic: lo lee el trabajo «imagenes» (quita la fuente de Microsoft antes de pedir índices de apt; guardián ciFuentesExternas).
+  /^scripts\/ci\/preparar-apt\.sh$/,
 ]);
 export const SENSIBLE = Object.freeze([
   /^packages\/db\//, /^infra\//, /^scripts\/(produccion|sandbox|semilla|datos)\//, /^services\//, /^semgrep\//,
