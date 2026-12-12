@@ -340,6 +340,10 @@ const casos = [
   [S, '...nombres, "--reintentar"]', '...nombres]', 'correr con --reintentar'],
   // deMain y planear: nunca se juzga con la herramienta de la cabeza.
   [S, '  try { fuente = show("scripts/ci/subir.mjs"); } catch { return null; }', '  try { fuente = readFileSync(join(RAIZ, "scripts", "ci", "subir.mjs"), "utf8"); } catch { return null; }', 'deMain: carga la herramienta de origin/main'],
+  // 12 dic · deMain copia TODOS los módulos locales que main importa (no una lista fija: reuso.mjs de BF la dejó en null y apagó la vía rápida de diseño).
+  [S, '      for (const re of ruta.endsWith(".cjs") ? RE_CJS : RE_MJS) {', '      for (const re of ruta !== "scripts/ci/subir.mjs" ? [] : RE_MJS) {', 'los casos de subir.mjs no pasan'],
+  [S, '          cola.push([f, t]);\n', '', 'los casos de subir.mjs no pasan'],
+  [S, '/\\bcreateRequire\\(import\\.meta\\.url\\)\\(\\s*', '/(?!)\\s*', 'los casos de subir.mjs no pasan'],
   [S, '} catch (e) { c2 = null; sinMain = `la herramienta de origin/main falló', '} catch (e) { c2 = c0; sinMain = `la herramienta de origin/main falló', 'planear: la herramienta de origin/main falla → no «codigo»'],
   [S, '  const c = combinar(c0, c2, sinMain);', '  const c = combinar(c0, c2 ?? c0, sinMain);', 'planear: sin la herramienta de origin/main → no «codigo»'],
   [S, '  try { m = await io.deMain(); } catch { m = null; }', '  try { m = await io.deMain(); } catch { m = { clases, dirigida }; }', 'planear: deMain lanza → no «codigo»'],
