@@ -6377,7 +6377,7 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 
 ### DoorDash (9dd)
 
-- [ ] **→ 9dd-8 / 9dd-10** · **Liberación a dos firmas sin cola ni aviso (11-12 dic, ref. 91c762ea):** no hay cola «por firmar» ni aviso a la segunda persona de la liberación a dos firmas.
+- [ ] **→ 9dd-10** · **Liberación a dos firmas sin cola ni aviso (11-12 dic, ref. 91c762ea):** no hay cola «por firmar» ni aviso a la segunda persona de la liberación a dos firmas.
 - [ ] **→ 9dd-7** · **Tope de fotos de entrega y mercado con tarjeta (11-12 dic, Opus 7eeb92b4):** tope de fotos por proceso (compartido en la base cuando haya varios procesos). La pantalla del mercado no ofrece Drive: con la regla de Drive encendida, los pedidos a domicilio con tarjeta del mercado se rechazan con «El cargo de entrega cambió» (preexistente). Reparto alrevesDriveConsentimiento 6 (alreves) y ped9dd7 ~130 (e2e, por asignar).
 - [ ] **→ 9dd-7** · **Foto de entrega, «Ayuda con el pedido» y texto TCPA (11-12 dic, Opus 7eeb92b4):** foto de entrega sin almacenamiento ni simulador; «Ayuda con el pedido» cuando DoorDash falla con el pedido abierto; texto TCPA al abogado (A-65).
 - [ ] **→ 9dd-6** · **Reversos, mercado y leyes de comida (11-12 dic, Sonnet eecc05ae):** reversos DoorDash en Cobros › TE LLEGA (decisión de dinero); Mercado sin bloque DoorDash en Entrega; texto de leyes de comida (A-70) y su guardado en audit_entries; con el flag apagado, Cobros no muestra reversos ya hechos. Reparto pan9dd6 ~62 (por asignar). Falta la captura real del alta E1 con la línea de leyes.
@@ -6393,10 +6393,10 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 
 ### CI
 
-- [ ] **CI · Docker Hub caído (11-12 dic):** Docker Hub estuvo caído dos veces el mismo día (auth.docker.io 504; corridas 48853496546 y 48864679246). base.sh baja postgis/postgis y dxflrs/garage de docker.io en cada corrida. Arreglo propuesto (CI, va solo): respaldo por mirror.gcr.io o imágenes en caché del CI.
+- [ ] **→ 9b** · **CI · Docker Hub caído (11-12 dic):** Docker Hub estuvo caído dos veces el mismo día (auth.docker.io 504; corridas 48853496546 y 48864679246). base.sh baja postgis/postgis y dxflrs/garage de docker.io en cada corrida. Arreglo propuesto (CI, va solo): respaldo por mirror.gcr.io o imágenes en caché del CI.
 
 ### Hoy
 
-- [ ] **→ Hoy** · **Índice de pedidos de Hoy a escala (11-12 dic, encargo f461a749):** índice hecho en la 0431 (operations_pedidos_vivos_idx); falta medir con datos a escala que el conteo de pestañas lo use; pieza de diseño «tabla de pedidos de Hoy para escritorio»; e2e del filtro DoorDash con reparto.drive encendido.
-- [ ] **→ Hoy** · **Búsqueda y listas de Hoy (11-12 dic, Opus bbea6332):** la búsqueda por apellido completo confirma que alguien pidió (anterior); pedidosLista no escapa % _ (anterior); revisar si repararPagos/vencer escriben en modo ?equipo=1.
-- [ ] **→ Hoy** · **Menores de la revisión Sonnet de Hoy (11-12 dic, bbea6332 + e50903ca):** el guardián pedidosSoloConOrd se puede esquivar por alias, re-export, ruta relativa o `ord && x || y`; pedidoNegocio no tiene guardián propio; el cursor de «hechos» pegado en «todos» da una página mal ubicada (sin riesgo); medir el índice 0431 a escala en el conteo de pestañas.
+- [ ] **→ 9dd-6** · **Índice de pedidos de Hoy a escala (11-12 dic, encargo f461a749):** índice hecho en la 0431 (operations_pedidos_vivos_idx); falta medir con datos a escala que el conteo de pestañas lo use; pieza de diseño «tabla de pedidos de Hoy para escritorio»; e2e del filtro DoorDash con reparto.drive encendido.
+- [ ] **→ 9dd-6** · **Búsqueda y listas de Hoy (11-12 dic, Opus bbea6332):** la búsqueda por apellido completo confirma que alguien pidió (anterior); pedidosLista no escapa % _ (anterior); revisar si repararPagos/vencer escriben en modo ?equipo=1.
+- [ ] **→ 9dd-6** · **Menores de la revisión Sonnet de Hoy (11-12 dic, bbea6332 + e50903ca):** el guardián pedidosSoloConOrd se puede esquivar por alias, re-export, ruta relativa o `ord && x || y`; pedidoNegocio no tiene guardián propio; el cursor de «hechos» pegado en «todos» da una página mal ubicada (sin riesgo); medir el índice 0431 a escala en el conteo de pestañas.
