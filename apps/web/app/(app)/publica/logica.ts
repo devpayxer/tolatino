@@ -17,6 +17,8 @@ export type Borrador = {
   tpl: string | null; cita: boolean; cover: string | null; gallery: string[]; promo: string; promoOk: boolean; promoDias?: number;
   // 9m · La dirección como DoorDash: el código postal, lo que el servidor ubicó al elegirla y el pin ajustado («la puerta está aquí»).
   zip?: string; dirOrigen?: [number, number] | null; pin?: [number, number] | null; dirLugar?: string | null; dirEstado?: string | null;
+  // 9dd-6 (BP) · Quien cocina en casa acepta, al publicar, la línea «cumplo las leyes de comida de mi estado» (queda en la auditoría al publicar).
+  leyes?: boolean;
 };
 export const D0 = (): Borrador => ({ v: 2, last: "B1", reach: 0, started: false, t0: 0, name: "", cat: null, subs: [], own: {}, sel: {}, cust: [], via: "list", op: null, addr: "", ref: "", zone: 10, join: null, joinName: "", days: null, tpl: null, cita: false, cover: null, gallery: [], promo: "", promoOk: false });
 export const DAYS = [["Lun", "Mon", "Lunes", "Monday"], ["Mar", "Tue", "Martes", "Tuesday"], ["Mié", "Wed", "Miércoles", "Wednesday"], ["Jue", "Thu", "Jueves", "Thursday"], ["Vie", "Fri", "Viernes", "Friday"], ["Sáb", "Sat", "Sábado", "Saturday"], ["Dom", "Sun", "Domingo", "Sunday"]] as const;
@@ -122,8 +124,11 @@ export function descEs(it: Fila) {
   const U: Record<string, string> = { desde: "El precio final depende del trabajo", lb: "Por libra", hora: "Por hora", visita: "Por visita", mes: "Al mes", semana: "Por semana", dia: "Por día", clase: "Por clase", asiento: "Por asiento", viaje: "Por viaje", curso: "Precio del curso completo", gratis: "Gratis", don: "Donativo sugerido" };
   return [m, U[it.u] || ""].filter(Boolean).join(" · ");
 }
+/* 9dd-6 (BP) · ¿Cocina en casa? (Comida con «Cocino en mi casa»: lo que luego guarda businesses.works_from_home.) Esa persona acepta la línea de las leyes de comida. */
+export const cocinaCasa = (d: Borrador) => d.cat === "NEG-FOOD" && opOf(d) === "home";
 export function locOk(d: Borrador) {
   const op = opOf(d); if (op === "casa") return true;
+  if (cocinaCasa(d) && d.leyes !== true) return false;
   if (op === "rento") return !!(d.join || (d.joinName || "").trim().length >= 2) && (d.addr || "").trim().length >= 4;
   return (d.addr || "").trim().length >= 4;
 }

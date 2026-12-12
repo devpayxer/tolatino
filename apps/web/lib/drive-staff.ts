@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
 import { cancelarEntregaDrive, mandarDrive, recobrosDe } from "./drive-despacho";
@@ -72,7 +73,9 @@ export async function mandarDriveStaff(s: Staff, x: { opId: string; motivo: stri
 export async function cancelarEntregaDriveStaff(s: Staff, x: { opId: string; cancelaPedido: boolean; motivo: string }) {
   const p = await puedePedido(s, x.opId);
   if (!p.ok) return p;
-  const r = await cancelarEntregaDrive({ opId: x.opId, por: "tolatino", actorId: s.id, cancelaPedido: x.cancelaPedido, motivo: x.motivo });
+  const k = await unaCancelacion(x.opId, async () => await cancelarEntregaDrive({ opId: x.opId, por: "tolatino", actorId: s.id, cancelaPedido: x.cancelaPedido, motivo: x.motivo }));
+  if (!k.tomado) return { ok: false as const, soporte: false, msg: CANCELANDO };
+  const r = k.r;
   await anotarPedido(s, "drive.cancelar", x.opId, { ok: r.ok, soporte: r.soporte, cancela: x.cancelaPedido }, x.motivo, p.ciudad);
   return r;
 }
@@ -83,4 +86,51 @@ export async function recobrosDeStaff(s: Staff, x: { opId: string; motivo: strin
   const r = await recobrosDe(x.opId);
   await anotarPedido(s, "drive.recobros", x.opId, r, x.motivo, p.ciudad);
   return r;
+}
+
+/* 9dd-6 (revisión) · El NEGOCIO cancela la entrega de DoorDash de su pedido (Panel › Pedidos › «Cancelar DoorDash»). Es la puerta del dueño (no del equipo de
+   To'Latino): quien llama (app/panel/acciones-drive.ts) ya comprobó su acceso al panel de ESE negocio y que es el dueño (o tiene todo el panel).
+   Cancela SOLO la entrega (plan doordash-drive.md §1.3; docs/ayuda/admin-doordash-respaldo.md: «el negocio canceló la entrega de DoorDash sin cancelar el
+   pedido»): el pedido sigue aceptado y vuelve a su panel para que lo lleve su equipo; no se vuelve a mandar solo a DoorDash (mandarDrive: cancelled_by
+   'business'). El cierre es «cancela_negocio» SIN cancelar el pedido: el cliente no recibe devolución (su pedido llega igual) y lo que DoorDash cobre por
+   cancelar lo paga el negocio (planCierre, §4.7). Cancelar el PEDIDO es otra acción (la de siempre). Con Dasher asignado DoorDash no deja cancelar por la API:
+   la entrega queda en soporte y el pedido sigue (cancelarEntregaDrive).
+   · El pedido es de ESE negocio y tiene una entrega viva ANTES de mover nada: una ya cancelada (dos toques, otra pestaña) dice que no hay qué cancelar.
+   · Una a la vez por pedido (el turno details.drive_cx del pedido, el mismo que el del equipo): dos «Cancelar» a la vez no llegan dos veces a DoorDash (el
+     segundo leería un 409 «ya cancelada» como Dasher asignado y la mandaría a soporte).
+   · Auditoría (solo inserción) con el resultado, y el rastro en el pedido. */
+const SIN_VIVA: Bi = { es: "Este pedido ya no tiene un viaje de DoorDash que cancelar.", en: "This order no longer has a DoorDash trip to cancel." };
+const CANCELANDO: Bi = { es: "Ya se está cancelando el viaje de DoorDash de este pedido. Espera un momento.", en: "This order's DoorDash trip is already being cancelled. Wait a moment." };
+async function unaCancelacion<T>(opId: string, fn: () => Promise<T>): Promise<{ tomado: false } | { tomado: true; r: T }> {
+  // Un turno con vencimiento en el propio pedido (details.drive_cx: la marca y hasta cuándo), tomado con un update condicional (atómico): sirve detrás de
+  // un pooler en modo transacción (un candado de sesión no; guardián candadoDeSesionCerrado). Si el proceso muere, vence solo a los 2 minutos.
+  const marca = randomUUID();
+  const t = await db().query(`update operations set details = details || jsonb_build_object('drive_cx', jsonb_build_object('m', $2::text, 'hasta', now() + interval '2 minutes'))
+                                where id = $1::bigint and (not (details ? 'drive_cx') or (details->'drive_cx'->>'hasta')::timestamptz < now())`, [opId, marca]);
+  if (!t.rowCount) return { tomado: false };
+  try { return { tomado: true, r: await fn() }; }
+  finally { await db().query(`update operations set details = details - 'drive_cx' where id = $1::bigint and details->'drive_cx'->>'m' = $2`, [opId, marca]).catch(() => undefined); }
+}
+export async function cancelarEntregaDriveNegocio(x: { negocio: string; numero: string; userId: string; motivo: string }): Promise<{ ok: true; opId: string } | { ok: false; msg: Bi; soporte?: boolean }> {
+  if (typeof x.negocio !== "string" || !/^\d{1,12}$/.test(String(x.numero))) return no("Ese pedido no existe.", "That order does not exist.");
+  const o = (await db().query<{ id: string; ciudad: string }>(
+    `select id::text, city_id as ciudad from operations where business_id = $1 and number = $2 and kind in ('order', 'market_order')`, [x.negocio, String(x.numero)])).rows[0];
+  if (!o) return no("Ese pedido no existe.", "That order does not exist.");
+  const k = await unaCancelacion(o.id, async () => {
+    // Con el turno: ¿sigue viva? (otra cancelación pudo terminar justo antes.)
+    if (!(await db().query(`select 1 from drive_deliveries where operation_id = $1::bigint and status not in ('delivered', 'returned', 'cancelled', 'quote_rejected')`, [o.id])).rowCount)
+      return { ok: false as const, msg: SIN_VIVA, soporte: false };
+    return cancelarEntregaDrive({ opId: o.id, por: "business", actorId: x.userId, cancelaPedido: false, motivo: x.motivo });
+  });
+  if (!k.tomado) return { ok: false, msg: CANCELANDO };
+  const r = k.r;
+  if (!r.ok && r.msg === SIN_VIVA) return { ok: false, msg: SIN_VIVA };
+  await tx(async (c) => {
+    await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('user', $1, 'drive.cancelar_negocio', 'operation', $2, $3, null, $4::jsonb, $5)`,
+      [x.userId, o.id, o.ciudad, JSON.stringify({ pedido: `#${x.numero}`, ok: r.ok, soporte: r.ok ? false : r.soporte, cancelaPedido: false }), x.motivo]);
+    // El rastro en el pedido: la entrega se canceló y el pedido sigue con el equipo del negocio.
+    if (r.ok) await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'drive_cancelada_negocio', 'member', $2, $3::jsonb)`,
+      [o.id, x.userId, JSON.stringify({ es: "Cancelaste DoorDash: lo lleva tu equipo", en: "You cancelled DoorDash: your team delivers it" })]);
+  });
+  return r.ok ? { ok: true, opId: o.id } : { ok: false, msg: r.msg, soporte: r.soporte };
 }

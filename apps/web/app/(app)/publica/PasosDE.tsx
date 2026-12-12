@@ -5,7 +5,7 @@
 import * as UI from "@tolatino/ui";
 import { useEffect, useState, type ComponentType, type CSSProperties } from "react";
 import { anfitriones } from "./acciones";
-import { ahora, DAYS, daysOf, F, fmt, Fl, horasDe, metaOf, money, needZone, opOf, own, phDe, rows, status, stepOf, X, zoneOf, type Borrador, type Dia } from "./logica";
+import { ahora, cocinaCasa, DAYS, daysOf, F, fmt, Fl, horasDe, metaOf, money, needZone, opOf, own, phDe, rows, status, stepOf, X, zoneOf, type Borrador, type Dia } from "./logica";
 import { K } from "./PasosBC";
 
 import { tec } from "@/lib/tec";
@@ -176,6 +176,17 @@ export function PasoE1({ d, up, es, ciudad, irA }: { d: Borrador; up: Up; es: bo
             )}
             {op === "local" || op === "ambos" ? <input value={d.ref || ""} onChange={(e) => up({ ref: e.target.value.slice(0, 50) })} placeholder={E2("Referencia (opcional): frente al parque, 2.º piso…", "Landmark (optional): across from the park, 2nd floor…")} aria-label={E2("Referencia", "Landmark")} style={{ height: 46, boxSizing: "border-box", borderRadius: 13, border: "1.5px solid rgba(11,14,18,.1)", background: "var(--tl-white)", padding: "0 14px", outline: "none", font: "500 14px Manrope,sans-serif", color: "var(--tl-ink)", width: "100%" }} /> : null}
             {op === "home" ? <div style={{ display: "flex", gap: 9, alignItems: "flex-start", font: "500 12.5px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.62)" }}><Icon name="lock" size={15} color="rgba(11,14,18,.6)" /><span>{E2("Tu dirección exacta solo la ve quien confirmas. En tu página sale la calle.", "Only people you confirm see your exact address. Your page shows the street.")}</span></div> : null}
+          </div>
+        ) : null}
+        {cocinaCasa(d) ? (
+          // 9dd-6 (BP) · Quien cocina en casa acepta que cumple las leyes de comida de su estado (el texto lo revisa el abogado, A-70). Sin esto no se publica.
+          <div role="button" aria-pressed={d.leyes === true} data-leyes-comida onClick={() => up({ leyes: d.leyes !== true })} {...tec(() => up({ leyes: d.leyes !== true }))}
+            style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "12px 14px", marginTop: 4, borderRadius: 16, border: `1.5px solid ${d.leyes === true ? "var(--tl-ink)" : "rgba(11,14,18,.14)"}`, cursor: "pointer" }}>
+            <span style={{ display: "grid", flex: "none", marginTop: 1 }}><SelectBox on={d.leyes === true} /></span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ font: "700 14px/1.3 Manrope,sans-serif" }}>{E2("Cumplo las leyes de comida de mi estado", "I comply with my state’s food laws")}</div>
+              <div style={{ marginTop: 3, font: "500 12px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2("Cocinas en casa: para vender comida por la app y para que DoorDash la lleve, tu cocina tiene que cumplir lo que tu estado pide.", "You cook at home: to sell food in the app and for DoorDash to deliver it, your kitchen has to meet what your state requires.")}</div>
+            </div>
           </div>
         ) : null}
         {hasZone ? (

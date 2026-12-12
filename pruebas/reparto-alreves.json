@@ -305,6 +305,7 @@
   "alrevesDriveIdem": 3,
   "alrevesDriveConsentimiento": 6,
   "alrevesHoyPermiso": 4,
-  "alrevesDriveAdmin": 17
+  "alrevesDriveAdmin": 17,
+  "alrevesDrivePanel": 2
  }
 }

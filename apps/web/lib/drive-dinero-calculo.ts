@@ -40,9 +40,10 @@ export const parteDelNegocio = (devuelto: number, total: number, fee: number) =>
                         después, el negocio (se suma a lo que se le recobra).
    · perdido            el Dasher la perdió (o se perdió en la vuelta, failed_to_return): To'Latino devuelve al cliente y el negocio cobra su comida sin
                         esperar a DoorDash (BO #5); la devolución no toca la transferencia del negocio (conserva) y To'Latino lo reclama.
-   · cancela_negocio    el negocio canceló: devolución completa al cliente; lo que DoorDash cobró lo paga el negocio (antes del Dasher, la matriz de
-                        DoorDash [verificar]; con Dasher, la entrega).
-   · cancela_tolatino   To'Latino canceló (fraude, error nuestro): devolución completa; lo que DoorDash cobró lo pone To'Latino.
+   · cancela_negocio    el negocio canceló: devolución completa al cliente SOLO si se cancela el pedido (cancelaPedido); lo que DoorDash cobró lo paga el
+                        negocio (antes del Dasher, la matriz de DoorDash [verificar]; con Dasher, la entrega). «Cancelar DoorDash» del panel cancela solo la
+                        entrega: el pedido sigue con el equipo y el cliente no recibe devolución.
+   · cancela_tolatino   To'Latino canceló (fraude, error nuestro): devolución completa si se cancela el pedido; lo que DoorDash cobró lo pone To'Latino.
    · cancela_doordash   DoorDash canceló (sin Dasher): no cobra nada; si se reintenta, el pedido sigue; si no y el pedido se cancela, devolución completa.
                         Si aun así DoorDash se quedó algo, lo pone To'Latino y lo reclama (con o sin pedido cancelado).
    Entradas (del pedido, del cobro y de lo que DoorDash dijo): total, fee, tr (lo que queda de la transferencia), costo, propina, tarifa, cobroDoorDash (lo
@@ -84,6 +85,9 @@ export function planCierre(cierre: Cierre, d: DatosCierre): PlanCierre {
     // DoorDash canceló y el pedido sigue (otro intento): lo que DoorDash se haya quedado no es del negocio ni del cliente; lo pone To'Latino y lo reclama a
     // DoorDash (M5: nunca queda sin dueño).
     if (cierre === "cancela_doordash" && !d.cancelaPedido) { if (queda) { plan.absorbe = queda; plan.libro.push({ kind: "absorbed", centavos: queda }); } return plan; }
+    // 9dd-6 (revisión) · El negocio o To'Latino cancelan SOLO la entrega y el pedido sigue (lo lleva el equipo del negocio): el cliente no recibe nada de vuelta
+    // (su pedido llega igual, con lo que pagó). Lo que DoorDash se quedó lo paga quien canceló: el negocio (recobro) o To'Latino (absorbido).
+    if (!d.cancelaPedido) { if (cierre === "cancela_negocio") recobrar(queda, d.restante); else if (queda) { plan.absorbe = queda; plan.libro.push({ kind: "absorbed", centavos: queda }); } return plan; }
     plan.cliente = completa;
     // La devolución completa (antes de cualquier reverso) le quita al negocio su parte en proporción: lo que queda de su transferencia es lo de antes menos esa parte.
     const restante = d.restante - parteDelNegocio(completa, d.total, d.fee);

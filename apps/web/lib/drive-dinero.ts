@@ -1,8 +1,9 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
-import { devolverOperacion } from "./cobros";
+import { devolverOperacion, parteDeFallida } from "./cobros";
 import { db, tx } from "./db";
+import { usd } from "./dinero-comun";
 import { pasarela } from "./pagos/pasarela";
 import { esSuPersona } from "./su-persona";
 import {
@@ -147,8 +148,9 @@ async function cobroDe(c: Q, opId: string) {
             coalesce((select sum(x.amount_cents) from drive_recoveries x where x.operation_id = p.operation_id and x.kind = 'reverse'), 0)::int as revertido
        from payments p where p.operation_id = $1::bigint and p.kind = 'full' and p.method = 'card' order by p.id desc limit 1`, [opId])).rows[0];
   if (!p) return null;
-  const neto = p.total - p.fee;
-  const restante = neto - (p.total > 0 ? Math.floor((p.estandar * neto) / p.total) : 0) - p.revertido;
+  // 0432 · Lo que queda de la transferencia lo dice la base (drive_transferencia_resta): también resta la parte del negocio de las devoluciones que pagó
+  // To'Latino después de un recobro (refund_share), que ya salió (o va a salir) de esta transferencia.
+  const restante = (await c.query<{ n: number }>(`select drive_transferencia_resta($1::bigint) as n`, [p.id])).rows[0]!.n;
   return { ...p, restante };
 }
 
@@ -208,8 +210,8 @@ export async function cerrarDrive(x: CierreIn): Promise<{ ok: true; plan: PlanCi
   // Devolución estándar (cancelaciones): primero la devolución, que se lleva lo del negocio en proporción; después el recobro (todo deuda: ya no queda
   // transferencia). Pedido perdido: primero el reverso (el negocio paga la entrega con lo que le queda), después la devolución que paga To'Latino.
   const devolver = async () => (r.refund <= 0 ? { ok: true as const }
-    : r.cierre === "cancela_negocio" ? devolverOperacion({ opId: r.op, centavos: r.refund, kinds: ["full"], por: "business", actorId: x.actorId, motivo: m, idem: `drive-dev-${x.entrega}`, conservar: r.conserva })
-    : devolverOperacion({ opId: r.op, centavos: r.refund, kinds: ["full"], por: "policy", actorId: x.actorId, motivo: m, idem: `drive-dev-${x.entrega}`, conservar: r.conserva }));
+    : r.cierre === "cancela_negocio" ? devolverOperacion({ opId: r.op, centavos: r.refund, kinds: ["full"], por: "business", actorId: x.actorId, motivo: m, idem: `drive-dev-${x.entrega}`, conservar: r.conserva, delCierre: !r.conserva })
+    : devolverOperacion({ opId: r.op, centavos: r.refund, kinds: ["full"], por: "policy", actorId: x.actorId, motivo: m, idem: `drive-dev-${x.entrega}`, conservar: r.conserva, delCierre: !r.conserva }));
   let d1: Awaited<ReturnType<typeof devolver>> = { ok: true };
   if (!r.conserva) d1 = await devolver();
   const e = await ejecutarRecobrosDrive(r.op);
@@ -223,21 +225,51 @@ export async function cerrarDrive(x: CierreIn): Promise<{ ok: true; plan: PlanCi
    M1 · Pasadas HORAS_LLAVE_DRIVE desde que se anotó el movimiento, Stripe puede haber olvidado la llave (24 h): repetir con ella podría revertir dos veces.
    Desde ahí, ANTES de mandar, se le pregunta a Stripe por el dato propio (metadata tl_drive, pasarela.buscarRecobroDrive): si salió, queda hecho con su id;
    si no, se manda con la llave de esa ventana (<llave>-v<n>); si la consulta no contesta, se espera al próximo barrido; con más de uno, lo ve el equipo. */
+/* 0432 (9dd-6, cuarta revisión) · También la PARTE DEL NEGOCIO de una devolución que pagó To'Latino después de un recobro (refund_share, anotada con su
+   devolución en cobros › anotarDevolucionPago): un reverso más de la transferencia de ESE cobro, con su llave, y SOLO cuando su devolución quedó hecha (o
+   resuelta a mano: el cliente tiene su dinero); la de una devolución en camino espera y la de una fallida no se manda nunca. Un «no» definitivo de Stripe
+   (la transferencia ya no alcanza, la cuenta sin saldo) alerta al equipo de dinero, una vez (transfer_reversal_stuck, sujeto «drive-parte:<id>»): queda
+   del lado del negocio; al cliente no le toca nada. */
 export const HORAS_LLAVE_DRIVE = 20;
+/* 0432 · La parte del negocio de una devolución, anotada por cobros › anotarDevolucionPago en SU transacción (la que anota la devolución, con el candado
+   del cobro): el único sitio que la escribe. La base comprueba que va con su devolución, su proporción y lo que queda de la transferencia. */
+export async function anotarParteDevolucion(c: Q, x: { entrega: string; devolucion: string; centavos: number; credito?: number; actorId: string | null }): Promise<void> {
+  if (x.centavos > 0) await c.query(
+    `insert into drive_recoveries (delivery_id, city_id, business_id, operation_id, kind, amount_cents, idem_key, reason, created_by, refund_id)
+     select d.id, d.city_id, d.business_id, d.operation_id, 'refund_share', $2, $3, $4, $5::uuid, $6::bigint from drive_deliveries d where d.id = $1::bigint`,
+    [x.entrega, x.centavos, `drive-parte-${x.devolucion}`, `Parte del negocio de la devolución ${x.devolucion}`, x.actorId, x.devolucion]);
+  // Lo que de su parte YA se le cobró por una devolución que Stripe dio por fallida (parte huérfana): cuenta para esta y no pasa por Stripe.
+  if ((x.credito ?? 0) > 0) await c.query(
+    `insert into drive_recoveries (delivery_id, city_id, business_id, operation_id, kind, amount_cents, idem_key, reason, created_by, refund_id)
+     select d.id, d.city_id, d.business_id, d.operation_id, 'share_credit', $2, $3, $4, $5::uuid, $6::bigint from drive_deliveries d where d.id = $1::bigint`,
+    [x.entrega, x.credito, `drive-credito-${x.devolucion}`, `Parte ya cobrada por una devolución fallida: cuenta para la devolución ${x.devolucion}`, x.actorId, x.devolucion]);
+}
+/* 0432 · Lo que cobros › cerrarDevolucionPago llama cuando una devolución que pagó To'Latino quedó hecha: manda lo que falte del recobro de ese pedido (su
+   parte incluida). Sin persona detrás: es el mismo barrido, antes. */
+export async function mandarPartesDevolucion(opId: string): Promise<void> { await ejecutarRecobrosDrive(opId); }
 export async function ejecutarRecobrosDrive(opId: string, o: { horasLlave?: number } = {}): Promise<{ hechos: number; pendientes: number }> {
   const H = o.horasLlave ?? HORAS_LLAVE_DRIVE;
-  const R = (await db().query<{ id: string; kind: "reverse" | "return"; n: number; idem: string; horas: number; ultimo: string | null; pi: string | null; acct: string | null }>(
-    `select r.id::text, r.kind, r.amount_cents as n, r.idem_key as idem, extract(epoch from now() - r.created_at)::float8 / 3600 as horas,
+  // 0432 · La parte de una devolución es un reverso más (de la transferencia del cobro de SU devolución): aquí va como 'reverse', con su marca (parte).
+  const R = (await db().query<{ id: string; kind: "reverse" | "return"; parte: boolean; n: number; idem: string; horas: number; ultimo: string | null; pi: string | null; acct: string | null; biz: string | null; city: string | null }>(
+    `select r.id::text, case when r.kind = 'refund_share' then 'reverse' else r.kind end as kind, r.kind = 'refund_share' as parte, r.amount_cents as n, r.idem_key as idem, extract(epoch from now() - r.created_at)::float8 / 3600 as horas,
             (select x.code from drive_recovery_results x where x.recovery_id = r.id order by x.id desc limit 1) as ultimo,
-            (select p.stripe_payment_intent from payments p where p.operation_id = r.operation_id and p.kind = 'full' and p.method = 'card' order by p.id desc limit 1) as pi,
-            (select a.stripe_account_id from stripe_accounts a where a.business_id = r.business_id) as acct
+            case when r.kind = 'refund_share' then (select p.stripe_payment_intent from refunds k join payments p on p.id = k.payment_id where k.id = r.refund_id)
+                 else (select p.stripe_payment_intent from payments p where p.operation_id = r.operation_id and p.kind = 'full' and p.method = 'card' order by p.id desc limit 1) end as pi,
+            (select a.stripe_account_id from stripe_accounts a where a.business_id = r.business_id) as acct, r.business_id as biz, r.city_id as city
        from drive_recoveries r
-      where r.operation_id = $1::bigint and r.kind in ('reverse', 'return')
+      where r.operation_id = $1::bigint and (r.kind in ('reverse', 'return') or (r.kind = 'refund_share' and exists (select 1 from refunds k where k.id = r.refund_id and (k.status = 'done' or k.manual_at is not null))))
         and not exists (select 1 from drive_recovery_results x where x.recovery_id = r.id and x.outcome = 'done') order by r.id`, [opId])).rows;
   let hechos = 0, pendientes = 0;
   const hecho = (id: string, sid: string) => db().query(`insert into drive_recovery_results (recovery_id, outcome, stripe_id) values ($1::bigint, 'done', $2)`, [id, sid]).catch(yaHecho);
+  // La parte de una devolución que Stripe no dejó revertir: el equipo de dinero lo sabe (una vez por parte); hecha después, su alerta se cierra sola.
+  const noSePudo = async (r: (typeof R)[number], codigo: string) => {
+    if (!r.parte) return;
+    await (await import("./dinero-alertas")).alertar("transfer_reversal_stuck", `drive-parte:${r.id}`, { monto: r.n, negocio: r.biz, ciudad: r.city, detalle: {
+      es: `To'Latino le devolvió al cliente un pedido con un recobro de DoorDash y al negocio le tocaban ${usd(r.n)} de esa devolución: Stripe no dejó revertirlos de su transferencia (${codigo}). El cliente ya tiene su dinero. Quedan a cargo del negocio: cóbraselos (o perdónalos) y marca esta alerta resuelta.`,
+      en: `To'Latino refunded the customer an order with a DoorDash recovery and the business owed ${usd(r.n)} of that refund: Stripe did not allow reversing it from its transfer (${codigo}). The customer already has the money. It stays on the business's side: collect it (or forgive it) and mark this alert resolved.` } }).catch(() => undefined);
+  };
   for (const r of R) {
-    if (r.ultimo && !SIN_RESPUESTA.has(r.ultimo)) { pendientes++; continue; }
+    if (r.ultimo && !SIN_RESPUESTA.has(r.ultimo)) { await noSePudo(r, r.ultimo); pendientes++; continue; }
     const meta = { tl_drive: r.idem, operation_id: opId }, grupo = `drive-op-${opId}`;
     let llave = r.idem;
     if (r.horas >= H && (r.kind === "reverse" ? r.pi : r.acct)) {
@@ -251,16 +283,35 @@ export async function ejecutarRecobrosDrive(opId: string, o: { horasLlave?: numb
       ? (r.pi ? await pasarela.revertirCobro(r.pi, r.n, llave, meta).catch(() => ({ ok: false as const, id: undefined, codigo: "error" })) : { ok: false as const, id: undefined, codigo: "sin_cobro" })
       : (r.acct ? await pasarela.transferir({ centavos: r.n, destino: r.acct, grupo, idem: llave, meta }).catch(() => ({ ok: false as const, id: undefined, codigo: "error" })) : { ok: false as const, id: undefined, codigo: "sin_cuenta" });
     if (g.ok && g.id) { await hecho(r.id, g.id); hechos++; }
-    else { await db().query(`insert into drive_recovery_results (recovery_id, outcome, code) values ($1::bigint, 'failed', left($2, 60))`, [r.id, String(g.codigo ?? "error")]); pendientes++; }
+    else {
+      await db().query(`insert into drive_recovery_results (recovery_id, outcome, code) values ($1::bigint, 'failed', left($2, 60))`, [r.id, String(g.codigo ?? "error")]); pendientes++;
+      if (!SIN_RESPUESTA.has(String(g.codigo ?? "error"))) await noSePudo(r, String(g.codigo ?? "error").slice(0, 60));
+    }
+  }
+  // La carrera con el webhook: Stripe pudo dar por FALLIDA la devolución mientras su parte iba en vuelo (el aviso de la fallida no la vio hecha todavía).
+  // Con una parte recién hecha se mira otra vez: si su devolución quedó fallida, la alerta de la parte huérfana (el mismo sujeto: una sola).
+  if (hechos > 0 && R.some((r) => r.parte)) {
+    const huerfanas = (await db().query<{ dev: string; biz: string | null; city: string | null }>(
+      `select r.refund_id::text as dev, r.business_id as biz, r.city_id as city from drive_recoveries r join refunds k on k.id = r.refund_id
+        where r.operation_id = $1::bigint and r.kind = 'refund_share' and k.status = 'failed' and k.manual_at is null
+          and exists (select 1 from drive_recovery_results x where x.recovery_id = r.id and x.outcome = 'done')`, [opId]).catch(() => ({ rows: [] }))).rows;
+    for (const h of huerfanas) await parteDeFallida({ id: h.dev, biz: h.biz, city: h.city });
   }
   return { hechos, pendientes };
 }
 /* El barrido: los pedidos con un recobro sin respuesta de Stripe (o que el proceso no llegó a mandar). */
 export async function reintentarRecobrosDrive(limite = 100): Promise<number> {
-  const ops = (await db().query<{ op: string }>(
+  // Dos lecturas, cada una por su índice parcial (drive_recoveries_por_mandar y, 0432, drive_recoveries_parte_por_mandar).
+  const ops = [...(await db().query<{ op: string }>(
     `select distinct r.operation_id::text as op from drive_recoveries r
       where r.kind in ('reverse', 'return') and r.created_at < now() - interval '2 minutes'
-        and not exists (select 1 from drive_recovery_results x where x.recovery_id = r.id and x.outcome = 'done') limit $1`, [limite])).rows;
+        and not exists (select 1 from drive_recovery_results x where x.recovery_id = r.id and x.outcome = 'done') limit $1`, [limite])).rows,
+    ...(await db().query<{ op: string }>(
+    `select distinct r.operation_id::text as op from drive_recoveries r
+      where r.kind = 'refund_share' and r.created_at < now() - interval '2 minutes'
+        and exists (select 1 from refunds k where k.id = r.refund_id and (k.status = 'done' or k.manual_at is not null))
+        and not exists (select 1 from drive_recovery_results x where x.recovery_id = r.id and x.outcome = 'done') limit $1`, [limite])).rows]
+    .filter((o, i, A) => A.findIndex((z) => z.op === o.op) === i);
   let n = 0;
   for (const o of ops) n += (await ejecutarRecobrosDrive(o.op)).hechos;
   return n;

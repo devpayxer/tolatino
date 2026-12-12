@@ -12,6 +12,8 @@ Versión: 11 dic 2026. Audiencia: negocio. Tema: panel._
   (con tu último pedido, 30 min o 1 h antes de cerrar).
 - **Quién entrega:** Mi equipo, o una app externa (DoorDash, Uber Eats u otra): tomas el pedido aquí, lo mandas por la
   app y pegas el enlace de seguimiento en el pedido. Con una app externa no se cobra efectivo al entregar.
+- **DoorDash de respaldo** (solo si tu ciudad lo tiene encendido y entregas con Mi equipo): Apagado, Si mi equipo no puede o Siempre, lo
+  que paga el cliente, el tope que cubres y una línea de **ejemplo** que calcula el servidor. Ver `panel-doordash-respaldo`.
 - **Así lo ve el cliente** y **Guardar**. Cada cambio queda en la auditoría.
 - En **Pedidos en línea** están **Efectivo al entregar** (cobra tu repartidor) y **Pedir propina en delivery** (15, 18 o 20 % u
   otra cantidad; va completa a quien entrega).

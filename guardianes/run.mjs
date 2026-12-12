@@ -23015,7 +23015,7 @@ const guardianes = {
     if (!/D\.responderDisputa\(q\.subject_id, s\.id, m, audita\) : await D\.aceptarDisputa\(q\.subject_id, audita\)/.test(dd) || /auditar\(/.test(dd.split("if (!r.ok) return no(r.msg);")[1] ?? "auditar(")) falla(G, CL, 0, "decidirDisputa no le pasa su auditoría a responderDisputa/aceptarDisputa (entra con el cambio de la disputa, no al cerrar el caso)");
     // Las funciones de lib: la escriben dentro de la transacción que anota el cambio.
     // 21 nov (9t) · La devolución nace pendiente con la auditoría (anotarDevolucionPago, paso 1); devolverPago la anota en su transacción y después va a la pasarela.
-    if (!/insert into refunds [^\n]*'pending'[^\n]*\n[^\n]*\n  await alGuardar\?\.\(c, \{ pago: p\.id, centavos: n \}\);\n  return \{ ok: true, id, monto: n, estado: "pending" \};/.test(fn(cb, "anotarDevolucionPago"))
+    if (!/insert into refunds [^\n]*'pending'[^\n]*\n[^\n]*\n(?:  if \(drive && drive\.parte \+ drive\.credito > 0\) await \(await import\("\.\/drive-dinero"\)\)\.anotarParteDevolucion\(c, \{[^\n]*\}\);\n)?  await alGuardar\?\.\(c, \{ pago: p\.id, centavos: n \}\);\n  return \{ ok: true, id, monto: n, estado: "pending" \};/.test(fn(cb, "anotarDevolucionPago"))
       || !/const a = await tx\(\(c\) => anotarDevolucionPago\(c, x, alGuardar\)\);/.test(fn(cb, "devolverPago"))) falla(G, CB, 0, "devolverPago no escribe la auditoría de quien llama en la transacción que anota la devolución");
     const dop = fn(cb, "devolverOperacion");
     if (!/^\nexport async function devolverOperacion\([^\n]*\balGuardar\?: AlGuardar</.test(dop) || !/devolverPago\(\{[^\n]*\},\s*alGuardar \? \(c, h\) => alGuardar\(c, \{ \.\.\.h, parte \}\) : undefined\)/.test(dop)) falla(G, CB, 0, "devolverOperacion no le pasa a cada devolverPago la auditoría de quien llama");
@@ -27351,7 +27351,7 @@ const guardianes = {
       if (!dac) falla(G, CO, 0, "falta devolverAlCancelar (lo que pasó con el dinero cuando el negocio cancela)");
       else {
         // (cuarta tanda) por: el negocio por defecto; "policy" cuando cancela quien pagó. Siempre con nadieMira: true.
-        if (!/const por = x\.por \?\? "business"/.test(dac) || !/devolverPago\(\{[^\n]*\bpor, [^\n]*nadieMira: true/.test(dac)) falla(G, CO, 0, "devolverAlCancelar no manda con nadieMira: true: un «no» de Stripe no alertaría a nadie (el negocio no la repite)");
+        if (!/const por = x\.por \?\? "business"/.test(dac) || !/devolverPago\(\{[^\n]*\bpor, [^\n]*nadieMira: true/.test(dac) || [...dac.matchAll(/devolverPago\(\{[^\n]*/g)].some((m) => !/nadieMira: true/.test(m[0]))) falla(G, CO, 0, "devolverAlCancelar no manda con nadieMira: true: un «no» de Stripe no alertaría a nadie (el negocio no la repite)");
         if (!/if \(r\.ok\) return \{ e: "hecha"/.test(dac)) falla(G, CO, 0, "devolverAlCancelar no dice «hecha» solo cuando devolverPago la hizo");
         if (!/split_part\(idem_key, '~fallida-', 1\) = \$2/.test(dac) || !/f\?\.st === "pending"\) return \{ e: "en_camino"/.test(dac)) falla(G, CO, 0, "devolverAlCancelar no lee de la base lo que quedó con su llave (en camino · fallida)");
         if (!/if \(!f\) \{[\s\S]*alertar\("refund_stuck"/.test(dac)) falla(G, CO, 0, "devolverAlCancelar no alerta al equipo cuando la devolución ni siquiera se pudo anotar");
@@ -31801,10 +31801,19 @@ const guardianes = {
       falla(G, L, 0, "nuevaReglaPaga: centavos enteros dentro del tope, la ciudad del rol y el candado de la ciudad");
     if (!/\["nuevaReglaPaga", "apps\/web\/lib\/reparto-paga\.ts", "motivo"\]/.test(readFileSync("guardianes/run.mjs", "utf8"))) falla(G, "guardianes/run.mjs", 0, "nuevaReglaPaga está en adminDineroConMotivo (permiso, motivo y auditoría)");
     const cp = cuerpoFn(sinComent(C), "cobrosPanel");
-    if (!/const queda = neto - arrastre;/.test(cp) || !/neto: Math\.max\(0, queda\), martes: k\.martes, arrastre, pasa: Math\.max\(0, -queda\) \}/.test(cp) || /Math\.max\(0, neto\)/.test(cp)
+    if (!/const queda = neto - arrastre;/.test(cp) || !/neto: Math\.max\(0, queda\), martes: k\.martes, arrastre, pasa: Math\.max\(0, -queda\), drive \}/.test(cp) || /Math\.max\(0, neto\)/.test(cp)
       || !/for \(const x of r\) arrastre = Math\.max\(0, arrastre - x\.neto\);/.test(cuerpoFn(sinComent(C), "arrastreDeViajes")))
       falla(G, C, 0, "una semana negativa no se pierde: lo que falta pasa al martes siguiente (arrastreDeViajes) y Cobros lo descuenta (neto = max(0, lo de la semana − arrastre); pasa = lo que no alcanza)");
-    if (!/\(await import\("\.\/reparto-paga"\)\)\.viajesDeLaSemana\(negocio\)/.test(cp) || !/const neto = k\.cobrado - k\.devuelto - k\.comision - viajes\.neto;/.test(cp)) falla(G, C, 0, "Cobros resta de lo que llega el martes lo que el negocio cubrió de viajes (viajesDeLaSemana), como línea propia");
+    if (!/\(await import\("\.\/reparto-paga"\)\)\.viajesDeLaSemana\(negocio\)/.test(cp) || !/const neto = k\.cobrado - k\.devuelto - k\.comision - viajes\.neto - drive;/.test(cp)) falla(G, C, 0, "Cobros resta de lo que llega el martes lo que el negocio cubrió de viajes (viajesDeLaSemana), como línea propia");
+    // 9dd-6 (BV, decisión del fundador 11 dic) · «Te llega» resta también DoorDash: lo recobrado de la semana (reverso de su transferencia) menos lo devuelto
+    // al negocio, de drive_recoveries; la deuda (carry) no, porque no sale de la transferencia. El arrastre semana a semana cuenta lo mismo.
+    // 9dd-6 (cuarta revisión, 0432) · Y la parte del negocio de una devolución que pagó To'Latino tras un recobro (refund_share): la que Stripe ya revirtió
+    // o la de una devolución hecha por mandarse; nunca la de una devolución fallida ni la que Stripe no dejó revertir (guardián devolucionUnaTrasDrive).
+    if (!/const neto = k\.cobrado - k\.devuelto - k\.comision - viajes\.neto - drive;/.test(cp) || !/const drive = dd\.rows\[0\]\?\.dd \?\? 0;/.test(cp)
+        || !/select coalesce\(sum\(case r\.kind when 'return' then -r\.amount_cents else r\.amount_cents end\), 0\)::int as dd, coalesce\(sum\(r\.amount_cents\) filter \(where r\.kind = 'refund_share'\), 0\)::int as dev\n\s+from drive_recoveries r, c, w where r\.business_id = \$1 and \(r\.kind in \('reverse', 'return'\) or \(r\.kind = 'refund_share' and \(exists \(select 1 from drive_recovery_results z where z\.recovery_id = r\.id and z\.outcome = 'done'\) or \(exists \(select 1 from refunds k where k\.id = r\.refund_id and k\.status = 'done'\) and not exists \(select 1 from drive_recovery_results z where z\.recovery_id = r\.id and z\.code <> all \(\$2::text\[\]\)\)\)\)\)\)\n\s+and r\.created_at at time zone c\.tz >= w\.ini`, \[negocio, \[\.\.\.SIN_RESPUESTA\]\]\),/.test(cp))
+      falla(G, C, 0, "Cobros resta de lo que llega el martes lo que DoorDash recobró de la transferencia (reverso) menos lo devuelto al negocio, de drive_recoveries de la semana (sin la deuda)");
+    if (!/- coalesce\(lv\.via, 0\) - coalesce\(dd\.dd, 0\)\)::int as neto/.test(cuerpoFn(sinComent(C), "arrastreDeViajes")) || !/sum\(case r\.kind when 'return' then -r\.amount_cents else r\.amount_cents end\)::bigint as dd\n\s+from drive_recoveries r, c, w where r\.business_id = \$1 and \(r\.kind in \('reverse', 'return'\) or \(r\.kind = 'refund_share' and \(exists \(select 1 from drive_recovery_results z where z\.recovery_id = r\.id and z\.outcome = 'done'\) or \(exists \(select 1 from refunds k where k\.id = r\.refund_id and k\.status = 'done'\) and not exists \(select 1 from drive_recovery_results z where z\.recovery_id = r\.id and z\.code <> all \(\$2::text\[\]\)\)\)\)\)\)\n\s+and r\.created_at at time zone c\.tz < w\.ini group by 1\)/.test(cuerpoFn(sinComent(C), "arrastreDeViajes")) || !/left join dd on dd\.ini = sem\.ini order by sem\.ini`, \[negocio, \[\.\.\.SIN_RESPUESTA\]\]\)/.test(cuerpoFn(sinComent(C), "arrastreDeViajes")))
+      falla(G, C, 0, "arrastreDeViajes cuenta también lo de DoorDash (recobrado − devuelto) semana por semana: una semana negativa por DoorDash no se pierde");
     const ay = readFileSync(AY, "utf8");
     for (const w of ["Lo paga el cliente", "Lo paga el negocio", "cubre hasta", "martes", "## English", "The business pays"]) if (!ay.includes(w)) falla(G, AY, 0, `la ayuda explica «${w}»`);
   },
@@ -31937,6 +31946,195 @@ const guardianes = {
     if (!/if new\.drive_mode <> 'off' and drive_cocina_casa\(b\.id\) and flag_en_ciudad\('reparto\.drive_sin_cocinas_casa', b\.city_id\) then raise exception [^;]*hint = 'drive_cocina_casa'/.test(sp(ultimaFn("business_drive_rules_antes")))) falla(G, MIG, 0, "BP: la regla del negocio dice por qué una cocina de casa no lleva DoorDash (drive_cocina_casa), solo con la clave encendida en su ciudad");
     const cierre = cuerpoFn(d, "cerrarDrive");
     if (!cierre || /drive_regla_negocio|reglaDriveDe\(/.test(cierre) || !/join operation_drive_splits s on s\.operation_id = d\.operation_id/.test(cierre)) falla(G, D, 0, "el cierre usa lo congelado con el pedido (operation_drive_splits), nunca la regla de hoy");
+  },
+
+  /* 9dd-6 (revisión, BP y §4.7) · drivePanelNegocio: lo sensible de DoorDash en el panel del negocio.
+     (1) «Cancelar DoorDash» cancela SOLO la entrega (el pedido sigue con el equipo; ayuda admin-doordash-respaldo): la puerta del negocio
+     (lib/drive-staff.ts › cancelarEntregaDriveNegocio) busca el pedido DE ESE negocio, toma el turno del pedido (details.drive_cx, con vencimiento; el mismo que el del equipo:
+     dos «Cancelar» a la vez no llegan dos veces a DoorDash), mira con el candado que la entrega siga viva (no cancela dos veces), llama al despacho con
+     cancelaPedido: false, nunca marca el pedido cancelado y audita. (2) La acción del panel exige la parte «ord» y ser el dueño (o «all») ANTES de cancelar
+     y no avisa al cliente una cancelación que no hubo. (3) El dinero: un cierre de cancelación con el pedido vivo no devuelve nada al cliente; lo que DoorDash
+     se quedó lo paga el negocio si canceló él. (4) Las leyes de comida (BP): el SERVIDOR exige la aceptación al encender DoorDash una cocina de casa, dentro
+     de la transacción de la regla (no la pantalla) y la anota en la auditoría; el alta la exige en su paso (locOk) y solo la anota a quien cocina en casa;
+     con reparto.drive_sin_cocinas_casa la base no deja la regla. Al revés: alrevesDrivePanel. */
+  drivePanelNegocio() {
+    const G = "drivePanelNegocio", ST = "apps/web/lib/drive-staff.ts", AC = "apps/web/app/panel/acciones-drive.ts", K = "apps/web/lib/drive-dinero-calculo.ts", PN = "apps/web/lib/drive-panel.ts",
+      PA = "apps/web/app/(app)/publica/acciones.ts", PL = "apps/web/app/(app)/publica/logica.ts", MIG = "packages/db/migrations";
+    for (const f of [ST, AC, K, PN, PA, PL]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de DoorDash en el panel del negocio");
+    const st = sinComent(ST), ac = sinComent(AC), k = sinComent(K), sp = (x) => x.replace(/\s+/g, " ");
+    // (1) La puerta del negocio.
+    const cn = cuerpoFn(st, "cancelarEntregaDriveNegocio"), iu = st.indexOf("\nasync function unaCancelacion<T>("), un = iu < 0 ? "" : st.slice(iu, st.indexOf("\n}", iu + 1) + 2);
+    if (!cn) return falla(G, ST, 0, "falta cancelarEntregaDriveNegocio (la puerta del negocio para «Cancelar DoorDash»)");
+    if (!/from operations where business_id = \$1 and number = \$2 and kind in \('order', 'market_order'\)`, \[x\.negocio, String\(x\.numero\)\]/.test(cn))
+      falla(G, ST, 0, "cancelarEntregaDriveNegocio: el pedido se busca por el negocio Y su número (un negocio nunca cancela el pedido de otro)");
+    if (!/where id = \$1::bigint and \(not \(details \? 'drive_cx'\) or \(details->'drive_cx'->>'hasta'\)::timestamptz < now\(\)\)`, \[opId, marca\]\);\n\s+if \(!t\.rowCount\) return \{ tomado: false \};/.test(un)
+        || !/finally \{ await db\(\)\.query\(`update operations set details = details - 'drive_cx' where id = \$1::bigint and details->'drive_cx'->>'m' = \$2`, \[opId, marca\]\)/.test(un))
+      falla(G, ST, 0, "unaCancelacion: el turno del pedido (details.drive_cx) se toma con un update condicional que respeta uno vigente y lo suelta solo quien lo tomó (su marca)");
+    const lk = cn.search(/const k = await unaCancelacion\(o\.id, async \(\) => \{/), vv = cn.search(/status not in \('delivered', 'returned', 'cancelled', 'quote_rejected'\)`, \[o\.id\]\)\)\.rowCount\)\n\s+return \{ ok: false as const, msg: SIN_VIVA/),
+      cc = cn.search(/return cancelarEntregaDrive\(\{ opId: o\.id, por: "business", actorId: x\.userId, cancelaPedido: false, motivo: x\.motivo \}\);/);
+    if (lk < 0 || vv < 0 || cc < 0 || !(lk < vv && vv < cc)) falla(G, ST, 0, "cancelarEntregaDriveNegocio: con el turno del pedido, primero que la entrega siga viva (no se cancela dos veces) y después el despacho con cancelaPedido: false");
+    if ((cn.match(/cancelarEntregaDrive\(/g) ?? []).length !== 1 || /cancelaPedido: true/.test(cn)) falla(G, ST, 0, "cancelarEntregaDriveNegocio: «Cancelar DoorDash» cancela solo la entrega (cancelaPedido: false): el pedido sigue con el equipo");
+    if (/update operations set[^`]*status = 'cancelled'/.test(cn)) falla(G, ST, 0, "cancelarEntregaDriveNegocio: el pedido NO se cancela (sigue con el equipo del negocio)");
+    if (!/'drive\.cancelar_negocio', 'operation'/.test(cn)) falla(G, ST, 0, "cancelarEntregaDriveNegocio: queda en la auditoría (drive.cancelar_negocio)");
+    if (!/const k = await unaCancelacion\(x\.opId, async \(\) => await cancelarEntregaDrive\(/.test(cuerpoFn(st, "cancelarEntregaDriveStaff"))) falla(G, ST, 0, "cancelarEntregaDriveStaff: el mismo turno del pedido (details.drive_cx) que el negocio");
+    // (2) La acción del panel.
+    const dc = cuerpoFn(ac, "driveCancelar"), en = dc.search(/const a = await entrar\(id, "ord"\);\n\s+if \(!a\) return SIN_ACCESO;/),
+      du = dc.search(/if \(!\(a\.kind === "owner" \|\| a\.partes\.includes\("all"\)\)\) return no\(/), ca = dc.search(/await cancelarEntregaDriveNegocio\(\{ negocio: a\.negocio\.id,/);
+    if (en < 0 || du < 0 || ca < 0 || !(en < du && du < ca)) falla(G, AC, 0, "driveCancelar: primero el acceso al panel (ord) y ser el dueño (o «all»), después la puerta, con el negocio del acceso");
+    if (/avisarPedido\(/.test(dc)) falla(G, AC, 0, "driveCancelar: no avisa al cliente una cancelación del pedido que no hubo (el pedido sigue)");
+    if (!/if \(!\(await mismoOrigen\(\)\)\) return null;/.test(cuerpoFn(ac, "entrar"))) falla(G, AC, 0, "entrar: las acciones de DoorDash del panel exigen el mismo origen");
+    // (3) El dinero del cierre.
+    const pc = cuerpoFn(k, "planCierre"), vi = pc.search(/if \(!d\.cancelaPedido\) \{ if \(cierre === "cancela_negocio"\) recobrar\(queda, d\.restante\); else if \(queda\) \{ plan\.absorbe = queda; plan\.libro\.push\(\{ kind: "absorbed", centavos: queda \}\); \} return plan; \}/),
+      cl = pc.search(/plan\.cliente = completa;\n\s+const restante = /);
+    if (vi < 0 || cl < 0 || vi > cl) falla(G, K, 0, "planCierre: una cancelación con el pedido vivo (cancelaPedido falso) no devuelve nada al cliente; lo que DoorDash se quedó lo paga quien canceló");
+    // (4) Las leyes de comida.
+    const dg = cuerpoFn(ac, "driveGuardar"), g1 = dg.search(/r = await guardarReglaDrive\(a\.negocio\.id, a\.yo\.id, v, vista, async \(c, regla\) => \{/),
+      g2 = dg.search(/const falta = prenderlo && \(await faltaLeyes\(a\.negocio\.id, c\)\);\n\s+if \(falta && leyes !== true\) throw Object\.assign\(new Error\([^)]*\), \{ hint: "drive_leyes" \}\);/),
+      g3 = dg.search(/if \(falta\) await auditar\(c, a, "negocio\.leyes_comida", null,/);
+    if (g1 < 0 || g2 < 0 || g3 < 0 || !(g1 < g2 && g2 < g3)) falla(G, AC, 0, "driveGuardar: una cocina de casa que enciende DoorDash tiene que aceptar las leyes de comida; lo exige el servidor dentro de la transacción de la regla y la aceptación queda en la auditoría");
+    if (!/const prenderlo = v\?\.modo === "fallback" \|\| v\?\.modo === "always";/.test(dg)) falla(G, AC, 0, "driveGuardar: «encender» es fallback o always");
+    if (!/where b\.id = \$1 and drive_cocina_casa\(b\.id\)\n\s+and not exists \(select 1 from audit_entries a where a\.action = 'negocio\.leyes_comida' and a\.target_kind = 'business' and a\.target_id = b\.id\)/.test(cuerpoFn(sinComent(PN), "faltaLeyes")))
+      falla(G, PN, 0, "faltaLeyes: cocina de casa (drive_cocina_casa) sin la aceptación en la auditoría");
+    if (!/if \(cocinaCasa\(d\) && d\.leyes !== true\) return false;/.test(cuerpoFn(sinComent(PL), "locOk"))) falla(G, PL, 0, "locOk: el alta de una cocina de casa exige la línea de las leyes de comida (el servidor la vuelve a mirar con okPaso)");
+    const pa = sinComent(PA);
+    if (!/for \(const p of SEQ\) if \(!okPaso\(p, d\)\) return no\(/.test(pa) || !/if \(cocinaCasa\(d\)\) await c\.query\(`insert into audit_entries \([^`]*'negocio\.leyes_comida'/.test(pa))
+      falla(G, PA, 0, "publicar: el servidor revisa cada paso (okPaso, con locOk) y solo anota «negocio.leyes_comida» a quien cocina en casa");
+    if (!/if new\.drive_mode <> 'off' and drive_cocina_casa\(b\.id\) and flag_en_ciudad\('reparto\.drive_sin_cocinas_casa', b\.city_id\) then raise exception/.test(sp(ultimaFn("business_drive_rules_antes"))))
+      falla(G, MIG, 0, "business_drive_rules_antes: con reparto.drive_sin_cocinas_casa, una cocina de casa no enciende DoorDash");
+  },
+
+  /* 9dd-6 (revisión de 2186245e, A y B; cuarta revisión, 0432) · driveTeLlegaConserva: «Te llega» igual a lo que Stripe le deja al negocio cuando hay
+     devoluciones que paga To'Latino. (A) Las devoluciones con keep_transfer (pedido perdido, culpa de DoorDash, y TODA devolución después de un recobro de
+     Drive) NO salen de la transferencia del negocio: Cobros (la semana) y arrastreDeViajes (semana por semana) cuentan como devuelto solo refunded_cents
+     menos lo hecho con keep_transfer, y la comisión en proporción con eso mismo (Stripe no devuelve el application_fee de esas). (B) Cancelar el viaje
+     (recobro) y DESPUÉS el pedido: Stripe no revierte de la transferencia más de lo que le queda; el simulador lo topa igual (pasarela.devolver), así que
+     devolverAlCancelar manda UNA devolución por todo con su llave (quién la paga lo decide anotarDevolucionPago: guardián devolucionUnaTrasDrive) y nunca
+     la parte en dos. (C) La parte del negocio de esas devoluciones (refund_share) se resta en la línea de DoorDash, con su cifra aparte (driveDev) y dicha
+     en la pantalla. Al revés: alrevesPagaViaje (casos «keep_transfer» y «tope»). De punta a punta: din9dd2 (50 + 40 + perdido 30 → 100; viaje y luego pedido). */
+  driveTeLlegaConserva() {
+    const G = "driveTeLlegaConserva", C = "apps/web/lib/cobros.ts", P = "apps/web/lib/pagos/pasarela.ts", PC = "apps/web/app/panel/Cobros.tsx";
+    for (const f of [C, P, PC]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de «Te llega» con DoorDash");
+    const c = sinComent(C), p = sinComent(P);
+    const KT = "cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt";
+    for (const [fn, n] of [["cobrosPanel", 2], ["arrastreDeViajes", 1]]) {
+      const b = cuerpoFn(c, fn);
+      if (!b.includes(`from payments p ${KT}, c, `)) falla(G, C, 0, `${fn}: lo devuelto que cuenta es refunded_cents menos lo hecho con keep_transfer (lo paga To'Latino, no sale de la transferencia)`);
+      if (/\(p\.amount_cents - p\.refunded_cents\)|sum\(p\.refunded_cents\)/.test(b)) falla(G, C, 0, `${fn}: ni lo devuelto ni la comisión en proporción usan refunded_cents entero (incluye lo que pagó To'Latino)`);
+      if ((b.match(/\* \(p\.amount_cents - kt\.dev\) \/ p\.amount_cents\)/g) ?? []).length !== n || !/sum\(kt\.dev\)/.test(b)) falla(G, C, 0, `${fn}: la comisión (y el servicio) en proporción y lo devuelto salen de kt.dev`);
+    }
+    if (!/and \(\$3::boolean or transfer_reversed_cents \+ \(\(refunded_cents - platform_refunded_cents \+ \$2\)::bigint \* \(captured_cents - fee_cents\) \/ captured_cents\) <= captured_cents - fee_cents\)`, \[pi, centavos, !!o\.plataforma\]\);/.test(p))
+      falla(G, P, 0, "el simulador topa la devolución estándar como Stripe: no revierte de la transferencia más de lo que le queda tras un recobro");
+    // (B) Una sola devolución por todo, con la llave de quien la pidió: sin partes, sin segunda llave y sin decidir aquí quién la paga.
+    const dv = cuerpoFn(c, "devolverAlCancelar");
+    if (!/const r = await devolverPago\(\{ paymentId: o\.pid, centavos: falta, por, actorId: x\.actorId, motivo: x\.motivo, idem: x\.idem, nadieMira: true \}\);\s+if \(r\.ok\) return \{ e: "hecha", monto: falta \};/.test(dv)
+      || (dv.match(/devolverPago\(/g) ?? []).length !== 1 || /conservar|delCierre|-dd\b|keep_transfer/.test(dv) || !/split_part\(idem_key, '~fallida-', 1\) = \$2 order by id desc limit 1`, \[o\.pid, x\.idem\]\)/.test(dv))
+      falla(G, C, 0, "devolverAlCancelar: UNA devolución por todo lo que falta, con su llave (también tras un recobro de Drive); lo que pasó se lee de esa llave");
+    if (/cabeEstandarTrasDrive|\}-dd`|-dd['"]/.test(c)) falla(G, C, 0, "la devolución tras un recobro de Drive ya no se parte: ni «lo que cabe por la estándar» ni una segunda llave (-dd)");
+    if (!/const f = \(await db\(\)\.query<\{ st: string; amt: number; mano: boolean \}>\(\s*`select status as st, amount_cents as amt, manual_at is not null as mano from refunds where payment_id = \$1::bigint and split_part\(idem_key, '~fallida-', 1\) = \$2 order by id desc limit 1`, \[pid, idem\]\)\)\.rows\[0\];\s+if \(!f\) return null;/.test(cuerpoFn(c, "devDeLaLlave")))
+      falla(G, C, 0, "devDeLaLlave: lo de una llave es su fila (la última de ese cobro con esa llave), sin sumar partes");
+    // (C) La parte del negocio, en la línea de DoorDash y dicha.
+    const cp = cuerpoFn(c, "cobrosPanel"), pc = sinComent(PC);
+    if (!/driveDev: dd\.rows\[0\]\?\.dev \?\? 0, neto: Math\.max\(0, queda\)/.test(cp) || !/driveDev: number \};/.test(c)) falla(G, C, 0, "Cobros dice aparte (driveDev) lo que de la línea de DoorDash es la parte del negocio de devoluciones que pagó To'Latino");
+    if (!/s: x\.semana\.driveDev > 0\s+\? E2\(`viaje y propina, menos lo devuelto; incluye \$\{money\(x\.semana\.driveDev\)\} de tu parte de devoluciones a clientes que pagó To'Latino`, `[^`]*\$\{money\(x\.semana\.driveDev\)\}[^`]*`\)\s+: E2\("viaje y propina, menos lo devuelto", "trip and tip, minus returns"\)/.test(pc))
+      falla(G, PC, 0, "la línea «VIAJES DOORDASH» de Cobros dice cuánto de ella es la parte del negocio de devoluciones a clientes (ES/EN)");
+  },
+
+  /* 9dd-6 (cuarta revisión, 0432; decisión del coordinador tras tres vueltas a la devolución partida) · devolucionUnaTrasDrive: con un reverso de Drive en
+     el pedido, al cliente se le hace UNA devolución (una fila, una llave) que paga To'Latino (keep_transfer, por el total) y la parte del negocio se anota
+     CON ella, en la misma transacción, en el libro de los recobros (drive_recoveries 'refund_share'); se le revierte aparte, cuando la devolución quedó hecha.
+     Así reintentos, barrido, consulta, Colas, Soporte, la ayuda y la cancelación la tratan como cualquier devolución (sin pareja que leer a medias).
+     (1) cobros › anotarDevolucionPago es el ÚNICO sitio que inserta una devolución de un cobro y decide quién la paga: parteTrasDrive (con el candado del
+     cobro) salvo la que To'Latino paga entera (conservar) y la del propio cierre (delCierre, solo lib/drive-dinero.ts › cerrarDrive); la parte va antes de
+     la auditoría, por lib/drive-dinero.ts (el único que escribe el recobro: driveRecobroUnCamino). (2) parteTrasDrive: la proporción hacia abajo
+     (parteDelNegocio), nunca más de lo que queda de la transferencia (drive_transferencia_resta). (3) La parte se manda SOLO con su devolución hecha (o
+     resuelta a mano), como un reverso más, y un «no» de Stripe alerta al equipo de dinero (del lado del negocio; al cliente no le toca). (4) La base: una
+     devolución estándar de un cobro con reverso de Drive no existe (salvo la del cierre, por su llave); la parte va con SU devolución (keep_transfer,
+     pendiente, de esta transacción, de ese pedido), una por devolución, hasta su proporción y lo que queda. (5) Nadie arma una segunda llave (-dd) ni lee
+     «la pareja». (6) Quinta revisión: la del cierre que se hace OTRA vez ya no va estándar (cierreYaFallo); la parte huérfana (devolución fallida con su
+     parte ya revertida) cuenta como crédito de la siguiente (share_credit, drive_parte_huerfana) y no se cobra dos veces; con la parte recién hecha se
+     mira otra vez su devolución (la carrera con el webhook); la base reconoce la del cierre por SU cierre. Al revés: alrevesPagaViaje (casos
+     devolucionUnaTrasDrive). De punta a punta: din9dd2 §6, §7 y §8. */
+  devolucionUnaTrasDrive() {
+    const G = "devolucionUnaTrasDrive", C = "apps/web/lib/cobros.ts", D = "apps/web/lib/drive-dinero.ts", MIG = "packages/db/migrations";
+    for (const f of [C, D, `${MIG}/0432_drive_parte_devolucion.sql`]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de la devolución tras un recobro de Drive");
+    const c = sinComent(C), d = sinComent(D), sp = (x) => x.replace(/\s+/g, " ");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    // (1) Un solo sitio la anota y decide quién la paga.
+    const an = cuerpoFn(c, "anotarDevolucionPago");
+    if ((c.match(/insert into refunds\b/g) ?? []).length !== 1 || (an.match(/insert into refunds\b/g) ?? []).length !== 1) falla(G, C, 0, "una devolución de un cobro se anota en un solo sitio (anotarDevolucionPago): una fila por llave");
+    if (!/const drive = x\.conservar \|\| \(x\.delCierre && !\(await cierreYaFallo\(c, p\.id, x\.idem\)\)\) \? null : await parteTrasDrive\(c, p\.id, n\);/.test(an)
+      || !/return \(await c\.query\(`select 1 from refunds where payment_id = \$1::bigint and status = 'failed' and split_part\(idem_key, '~fallida-', 1\) = \$2 limit 1`, \[pid, idem\]\)\)\.rows\.length > 0;/.test(cuerpoFn(c, "cierreYaFallo")))
+      falla(G, C, 0, "anotarDevolucionPago: con un reverso de Drive (parteTrasDrive, con el candado del cobro) la devolución la paga To'Latino; solo se saltan la que ya paga entera (conservar) y la del propio cierre (delCierre) la PRIMERA vez: si ya falló una con esa llave (cierreYaFallo), la que se hace otra vez va como cualquier otra");
+    if (!/x\.idem, x\.otraVezDe \?\? null, !!x\.conservar \|\| !!drive\]\)\)\.rows\[0\]!\.id;/.test(an) || /keep_transfer\) values \([^)]*false/.test(an)) falla(G, C, 0, "anotarDevolucionPago: con un reverso de Drive la fila nace keep_transfer (!!x.conservar || !!drive), por el total pedido");
+    if (!/\.rows\[0\]!\.id;\s+if \(drive && drive\.parte \+ drive\.credito > 0\) await \(await import\("\.\/drive-dinero"\)\)\.anotarParteDevolucion\(c, \{ entrega: drive\.entrega, devolucion: id, centavos: drive\.parte, credito: drive\.credito, actorId: x\.actorId \}\);\s+await alGuardar\?\.\(c, /.test(an))
+      falla(G, C, 0, "anotarDevolucionPago: la parte del negocio se anota CON la devolución, en la misma transacción (el mismo cliente c), antes de la auditoría");
+    if (an.indexOf("for update") < 0 || an.indexOf("for update") > an.indexOf("parteTrasDrive(")) falla(G, C, 0, "parteTrasDrive se llama con el candado del cobro ya tomado");
+    const pt = sp(cuerpoFn(c, "parteTrasDrive"));
+    if (!/from payments p join drive_recoveries x on x\.operation_id = p\.operation_id and x\.kind = 'reverse' where p\.id = \$1::bigint and p\.transfer_group is null/.test(pt) || !/drive_transferencia_resta\(p\.id\) as resta, greatest\(0, drive_parte_huerfana\(p\.id\)\) as huerfana/.test(pt)
+      || !/if \(!r\) return null; const todo = Math\.max\(0, Math\.min\(parteDelNegocio\(centavos, r\.t, r\.f\), r\.resta \+ r\.huerfana\)\), credito = Math\.min\(todo, r\.huerfana\); return \{ entrega: r\.entrega, parte: todo - credito, credito \};/.test(pt))
+      falla(G, C, 0, "parteTrasDrive: con un reverso de Drive en el pedido (cobro con destino), la parte del negocio es su proporción hacia abajo (parteDelNegocio) y nunca más de lo que queda de su transferencia (drive_transferencia_resta); lo ya cobrado por una parte huérfana (drive_parte_huerfana) cuenta como crédito y no se cobra otra vez");
+    // delCierre: solo el cierre de Drive lo pone; cobros solo lo pasa.
+    for (const f of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(f) || f.includes("/.next/") || f.includes("node_modules")) continue;
+      const t = sinComent(f);
+      if (f !== C && f !== D && /\bdelCierre\b/.test(t)) falla(G, f, 0, "delCierre (la devolución estándar del propio cierre de Drive) solo lo usa lib/drive-dinero.ts › cerrarDrive");
+      // (5) Nadie arma la segunda llave ni lee una pareja.
+      if (/\}-dd`|["']-dd["']|-dd\$\/|parDevolucion|paresDevolucion|llaveBase\(/.test(t)) falla(G, f, 0, "la devolución tras un recobro de Drive es una sola fila: nadie arma una segunda llave (-dd) ni lee «la pareja»");
+    }
+    if ((c.match(/\bdelCierre\b/g) ?? []).length !== 5 || (c.match(/\bcierreYaFallo\(/g) ?? []).length !== 2 || !/conservar: x\.conservar, delCierre: x\.delCierre \},/.test(cuerpoFn(c, "devolverOperacion")) || /delCierre/.test(cuerpoFn(c, "anotarDevolucionOperacion")) || /delCierre/.test(cuerpoFn(c, "devolverAlCancelar")))
+      falla(G, C, 0, "en cobros, delCierre solo lo declara InDevolver, lo lee anotarDevolucionPago y lo pasa devolverOperacion (nadie más lo pone)");
+    const cd = cuerpoFn(d, "cerrarDrive");
+    if ((d.match(/\bdelCierre\b/g) ?? []).length !== 2 || (cd.match(/idem: `drive-dev-\$\{x\.entrega\}`, conservar: r\.conserva, delCierre: !r\.conserva \}\)/g) ?? []).length !== 2)
+      falla(G, D, 0, "cerrarDrive: delCierre solo en su propia devolución (llave drive-dev-<entrega>) y solo si no la paga To'Latino");
+    // (3) La parte se escribe y se manda desde drive-dinero, con su devolución hecha.
+    const ap = sp(cuerpoFn(d, "anotarParteDevolucion")), ej = sp(cuerpoFn(d, "ejecutarRecobrosDrive")), re = sp(cuerpoFn(d, "reintentarRecobrosDrive"));
+    if (!/'refund_share', \$2, \$3, \$4, \$5::uuid, \$6::bigint from drive_deliveries d where d\.id = \$1::bigint`, \[x\.entrega, x\.centavos, `drive-parte-\$\{x\.devolucion\}`, /.test(ap) || !/x\.actorId, x\.devolucion\]\);/.test(ap) || (d.match(/'refund_share', \$2/g) ?? []).length !== 1 || !/if \(x\.centavos > 0\) await c\.query\( `insert into drive_recoveries /.test(ap)
+      || !/if \(\(x\.credito \?\? 0\) > 0\) await c\.query\( `insert into drive_recoveries [^`]*'share_credit', \$2, \$3, \$4, \$5::uuid, \$6::bigint from drive_deliveries d where d\.id = \$1::bigint`, \[x\.entrega, x\.credito, `drive-credito-\$\{x\.devolucion\}`, /.test(ap) || (d.match(/'share_credit'/g) ?? []).length !== 1)
+      falla(G, D, 0, "anotarParteDevolucion: la parte lleva su devolución (refund_id) y su llave es la de esa devolución (drive-parte-<devolución>): una por devolución");
+    if (!/\(r\.kind in \('reverse', 'return'\) or \(r\.kind = 'refund_share' and exists \(select 1 from refunds k where k\.id = r\.refund_id and \(k\.status = 'done' or k\.manual_at is not null\)\)\)\) and not exists \(select 1 from drive_recovery_results x where x\.recovery_id = r\.id and x\.outcome = 'done'\)/.test(ej))
+      falla(G, D, 0, "ejecutarRecobrosDrive: la parte del negocio se manda SOLO con su devolución hecha (o resuelta a mano); la de una en camino espera y la de una fallida nunca sale");
+    if (!/case when r\.kind = 'refund_share' then \(select p\.stripe_payment_intent from refunds k join payments p on p\.id = k\.payment_id where k\.id = r\.refund_id\)/.test(ej)) falla(G, D, 0, "la parte se revierte de la transferencia del cobro de SU devolución");
+    if (!/if \(r\.ultimo && !SIN_RESPUESTA\.has\(r\.ultimo\)\) \{ await noSePudo\(r, r\.ultimo\); pendientes\+\+; continue; \}/.test(ej) || !/if \(!SIN_RESPUESTA\.has\(String\(g\.codigo \?\? "error"\)\)\) await noSePudo\(r, /.test(ej)
+      || !/if \(!r\.parte\) return; await \(await import\("\.\/dinero-alertas"\)\)\.alertar\("transfer_reversal_stuck", `drive-parte:\$\{r\.id\}`, \{ monto: r\.n, negocio: r\.biz, ciudad: r\.city,/.test(ej))
+      falla(G, D, 0, "un «no» definitivo de Stripe al reverso de la parte alerta al equipo de dinero (transfer_reversal_stuck, drive-parte:<id>): queda del lado del negocio, nunca del cliente");
+    if (!/where r\.kind = 'refund_share' and r\.created_at < now\(\) - interval '2 minutes' and exists \(select 1 from refunds k where k\.id = r\.refund_id and \(k\.status = 'done' or k\.manual_at is not null\)\) and not exists \(select 1 from drive_recovery_results x where x\.recovery_id = r\.id and x\.outcome = 'done'\)/.test(re))
+      falla(G, D, 0, "reintentarRecobrosDrive barre también las partes por mandar (con su devolución hecha), por su índice");
+    const ce = cuerpoFn(c, "cerrarDevolucionPago");
+    if (!/keep_transfer as conserva`, \[id, stripeId\]\)/.test(ce) || !/if \(h\.conserva\) \{\s+try \{ await \(await import\("\.\/drive-dinero"\)\)\.mandarPartesDevolucion\(h\.op\); \}/.test(ce) || ce.indexOf("mandarPartesDevolucion") < ce.indexOf("if (!h) {")
+      || !/export async function mandarPartesDevolucion\(opId: string\): Promise<void> \{ await ejecutarRecobrosDrive\(opId\); \}/.test(d))
+      falla(G, C, 0, "cerrarDevolucionPago: hecha la devolución que pagó To'Latino (después de su transacción), se manda la parte del negocio; si falla, queda para el barrido");
+    if (!/if \(hechos > 0 && R\.some\(\(r\) => r\.parte\)\) \{ const huerfanas = \(await db\(\)\.query<[^>]*>\( `select r\.refund_id::text as dev, r\.business_id as biz, r\.city_id as city from drive_recoveries r join refunds k on k\.id = r\.refund_id where r\.operation_id = \$1::bigint and r\.kind = 'refund_share' and k\.status = 'failed' and k\.manual_at is null and exists \(select 1 from drive_recovery_results x where x\.recovery_id = r\.id and x\.outcome = 'done'\)`, \[opId\]\)\.catch\(\(\) => \(\{ rows: \[\] \}\)\)\)\.rows; for \(const h of huerfanas\) await parteDeFallida\(\{ id: h\.dev, biz: h\.biz, city: h\.city \}\); \} return \{ hechos, pendientes \};/.test(ej))
+      falla(G, D, 0, "ejecutarRecobrosDrive: con una parte recién hecha se mira otra vez su devolución; si Stripe la dio por fallida mientras iba en vuelo (el webhook no la vio hecha), sale la alerta de la parte huérfana (el mismo sujeto)");
+    // «Sin respuesta» es lo mismo para la devolución (cobros) y para el reverso de la parte (drive-dinero): Cobros lee con esa lista lo que está «por mandar».
+    const lista = (t) => (/\nconst SIN_RESPUESTA = new Set\(\[([^\]]*)\]\);/.exec(t)?.[1] ?? "").replace(/\s+/g, "");
+    if (!lista(c) || lista(c) !== lista(d)) falla(G, C, 0, "SIN_RESPUESTA dice lo mismo en cobros.ts y en drive-dinero.ts (Cobros trata como «por mandar» la parte cuyo último intento no tuvo respuesta)");
+    if (!/async function parteDeFallida\(/.test(c) || !/await parteDeFallida\(h\);/.test(cuerpoFn(c, "avisarFallida")) || !/alertar\("transfer_reversal_stuck", `drive-parte-de-fallida:\$\{x\.id\}`/.test(cuerpoFn(c, "parteDeFallida")))
+      falla(G, C, 0, "si Stripe da por fallida una devolución cuya parte ya se le revirtió al negocio, el equipo de dinero lo sabe (drive-parte-de-fallida)");
+    { const pf = cuerpoFn(c, "parteDeFallida");
+      if (!/revisa que la devolución nueva ya la contó/.test(pf) || !/check that the new refund already counted it/.test(pf) || !/resuelta a mano \(manual_at\) para que esta parte no se acredite otra vez/.test(pf) || !/resolved by hand \(manual_at\) so this share is not credited again/.test(pf) || /cuenta sola para la nueva/.test(pf))
+        falla(G, C, 0, "la alerta de la parte huérfana no promete que cuenta sola: pide revisar que la devolución nueva la contó y, al resolverla por fuera, marcar la fallida resuelta a mano (manual_at) para que no se acredite otra vez (ES/EN)"); }
+    if (!/const restante = \(await c\.query<\{ n: number \}>\(`select drive_transferencia_resta\(\$1::bigint\) as n`, \[p\.id\]\)\)\.rows\[0\]!\.n;/.test(cuerpoFn(d, "cobroDe"))) falla(G, D, 0, "cobroDe: lo que queda de la transferencia lo dice la base (también resta las partes de devoluciones)");
+    // (4) La base.
+    const fn = (x) => sp(ultimaFn(x).replace(/--.*$/gm, ""));
+    const rc = fn("refunds_conserva_drive"), ra = fn("drive_recoveries_antes"), tr = fn("drive_transferencia_resta"), rr = fn("drive_recovery_results_antes");
+    if (!/if not new\.keep_transfer and exists \(select 1 from payments p join drive_recoveries r on r\.operation_id = p\.operation_id and r\.kind = 'reverse' where p\.id = new\.payment_id\) and not exists \(select 1 from drive_closures k join payments p on p\.operation_id = k\.operation_id where p\.id = new\.payment_id and not k\.keep_transfer and k\.customer_refund_cents > 0 and new\.idem_key = 'drive-dev-' \|\| k\.delivery_id \|\| '-p' \|\| p\.id\) and exists \(select 1 from payments p where p\.id = new\.payment_id and p\.transfer_group is null\) then raise exception/.test(rc))
+      falla(G, MIG, 0, "refunds_conserva_drive: después del reverso de Drive, una devolución estándar de ese cobro no existe, salvo la de SU cierre (un cierre de esa entrega y ese pedido que no paga To'Latino y devuelve algo), no por la forma de la llave");
+    if (!/create trigger refunds_conserva_drive before insert on refunds for each row execute function refunds_conserva_drive\(\);/.test(todo) || /drop trigger (?:if exists )?refunds_conserva_drive on refunds;(?![\s\S]*create trigger refunds_conserva_drive)/.test(todo)) falla(G, MIG, 0, "el trigger refunds_conserva_drive sigue puesto");
+    if (!/if new\.kind in \('refund_share', 'share_credit'\) then select \* into dv from refunds where id = new\.refund_id; select \* into p from payments where id = dv\.payment_id; if dv\.id is null or not dv\.keep_transfer or dv\.status <> 'pending' or dv\.created_at <> now\(\) or p\.operation_id is distinct from d\.operation_id or p\.transfer_group is not null or not exists \(select 1 from drive_recoveries r where r\.operation_id = d\.operation_id and r\.kind = 'reverse'\) then raise exception/.test(ra))
+      falla(G, MIG, 0, "drive_recoveries_antes: la parte va con SU devolución (keep_transfer, pendiente, de esta transacción, de un cobro con destino de ese pedido) y después del reverso");
+    if (!/if new\.amount_cents \+ coalesce\(\(select sum\(x\.amount_cents\) from drive_recoveries x where x\.refund_id = dv\.id\), 0\) > \(dv\.amount_cents::bigint \* \(p\.amount_cents - p\.fee_cents\) \/ nullif\(p\.amount_cents, 0\)\) then raise exception/.test(ra)
+      || !/if new\.kind = 'share_credit' then if new\.amount_cents > drive_parte_huerfana\(p\.id\) then raise exception [^;]*; end if; return new; end if; if new\.amount_cents > drive_transferencia_resta\(p\.id\) then raise exception/.test(ra) || !/if new\.amount_cents > drive_transferencia_resta\(p\.id\) then raise exception/.test(ra))
+      falla(G, MIG, 0, "drive_recoveries_antes: la parte (con su crédito) nunca pasa de su proporción ni de lo que queda de la transferencia, y el crédito nunca de lo ya cobrado por partes huérfanas");
+    if (!/- coalesce\(\(select sum\(x\.amount_cents\) from drive_recoveries x where x\.operation_id = p\.operation_id and x\.kind = 'reverse'\), 0\)::integer/.test(tr) || !/where x\.kind = 'refund_share' and k\.payment_id = p\.id and \(k\.status in \('pending', 'done'\) or exists \(select 1 from drive_recovery_results z where z\.recovery_id = x\.id and z\.outcome = 'done'\)\)/.test(tr)
+      || !/- coalesce\(\(coalesce\(\(select sum\(k\.amount_cents\) from refunds k where k\.payment_id = p\.id and k\.status in \('pending', 'done'\) and not k\.keep_transfer\), 0\)::bigint \* \(p\.amount_cents - p\.fee_cents\) \/ nullif\(p\.amount_cents, 0\)\)::integer, 0\)/.test(tr))
+      falla(G, MIG, 0, "drive_transferencia_resta: lo transferido menos las estándar (en proporción), menos lo revertido por Drive, menos las partes vivas o ya revertidas");
+    const hu = fn("drive_parte_huerfana");
+    if (!/where x\.kind = 'refund_share' and k\.payment_id = p_payment and k\.status = 'failed' and k\.manual_at is null and exists \(select 1 from drive_recovery_results z where z\.recovery_id = x\.id and z\.outcome = 'done'\)\), 0\) - coalesce\(\(select sum\(x\.amount_cents\) from drive_recoveries x join refunds k on k\.id = x\.refund_id where x\.kind = 'share_credit' and k\.payment_id = p_payment and \(k\.status in \('pending', 'done'\) or k\.manual_at is not null\)\), 0\)\)::integer/.test(hu))
+      falla(G, MIG, 0, "drive_parte_huerfana: lo ya revertido al negocio por devoluciones que quedaron fallidas, menos lo que de eso ya cuenta para devoluciones vivas");
+    if (!/create unique index if not exists drive_recoveries_una_parte on drive_recoveries \(refund_id, kind\) where refund_id is not null;/.test(todo) || !/check \(\(kind in \('refund_share', 'share_credit'\)\) = \(refund_id is not null\)\)/.test(todo)
+      || !/create index if not exists drive_recoveries_parte_por_mandar on drive_recoveries \(created_at\) where kind = 'refund_share';/.test(todo))
+      falla(G, MIG, 0, "una sola parte (y un solo crédito) por devolución (índice único), siempre con su devolución, y el índice de su barrido");
+    if (!/if r\.kind not in \('reverse', 'return', 'refund_share'\) then raise exception/.test(rr)) falla(G, MIG, 0, "drive_recovery_results_antes: lo que Stripe contestó a la parte se anota como el de un reverso");
   },
 
   /* 11 dic (encargo «sf», decisión BO) · cargoServicioDelServidor: el cargo de servicio al cliente (8 %, mín $0.99, máx $4.99) y el de pedido pequeño ($2 bajo

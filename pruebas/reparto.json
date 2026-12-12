@@ -262,7 +262,8 @@
    "ciudad3",
    "fic005",
    "fic007",
-   "evt6cx2"
+   "evt6cx2",
+   "pan9dd6"
   ],
   [
    "admin1i",
@@ -784,6 +785,7 @@
   "dlv9dd3": 5,
   "ped9dd7": 130,
   "pan-hoy": 48,
-  "adm9dd8": 40
+  "adm9dd8": 40,
+  "pan9dd6": 55
  }
 }

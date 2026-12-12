@@ -556,7 +556,10 @@ export const pasarela = {
         const nueva = (await c.query(`insert into sim_refunds (id, payment_intent, amount_cents, metadata) values ($1, $2, $3, $4::jsonb) on conflict (id) do nothing returning id`, [id, pi, centavos, JSON.stringify(o.meta ?? {})])).rowCount;
         if (!nueva) return (await c.query<{ amount_cents: number }>(`select amount_cents from sim_refunds where id = $1`, [id])).rows[0]?.amount_cents === centavos ? "ok" : "otra_llave";
         // 9dd-2 · La de la plataforma (sin reverse_transfer) la paga To'Latino: no toca lo del negocio (platform_refunded_cents, fuera de su saldo).
-        const u = await c.query(`update sim_intents set refunded_cents = refunded_cents + $2, platform_refunded_cents = platform_refunded_cents + case when $3::boolean then $2 else 0 end where id = $1 and status = 'succeeded' and refunded_cents + $2 <= captured_cents`, [pi, centavos, !!o.plataforma]);
+        // 9dd-6 (revisión, B) · La estándar (reverse_transfer) revierte la transferencia en proporción, y como Stripe, no más de lo que le queda: si un
+        // recobro de Drive ya revirtió parte (transfer_reversed_cents), la que no cabe se rechaza (la misma cuenta que revertirCobro, del otro lado).
+        const u = await c.query(`update sim_intents set refunded_cents = refunded_cents + $2, platform_refunded_cents = platform_refunded_cents + case when $3::boolean then $2 else 0 end where id = $1 and status = 'succeeded' and refunded_cents + $2 <= captured_cents
+                                    and ($3::boolean or transfer_reversed_cents + ((refunded_cents - platform_refunded_cents + $2)::bigint * (captured_cents - fee_cents) / captured_cents) <= captured_cents - fee_cents)`, [pi, centavos, !!o.plataforma]);
         if (!u.rowCount) throw new SinSaldoSim();
         return "ok";
       }).catch((e) => { if (e instanceof SinSaldoSim) return "sin_saldo" as const; throw e; });

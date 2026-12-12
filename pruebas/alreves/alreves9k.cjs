@@ -81,7 +81,7 @@ const casos = [
   ['pagoAlBancoMartes', WH, '    case "payout.paid":\n', ''],
   ['pagoAlBancoMartes', M, `    false, '{"es":"Fijo los martes por decisión del fundador.","en":"Fixed on Tuesdays by founder decision."}', null, 950),`, `    true, null, null, 950),`],
   // devolverRepartido: una sola llave para todas las partes; Transacciones vuelve a devolver de un solo cobro
-  ['devolverRepartido', CB, 'idem: `${x.idem}-p${p.id}`, conservar: x.conservar },', 'idem: x.idem, conservar: x.conservar },'], // 9dd-2: la llamada a devolverPago lleva «conservar»
+  ['devolverRepartido', CB, 'idem: `${x.idem}-p${p.id}`, conservar: x.conservar, delCierre: x.delCierre },', 'idem: x.idem, conservar: x.conservar, delCierre: x.delCierre },'], // 9dd-2: la llamada a devolverPago lleva «conservar»
   ['devolverRepartido', TX, 'const r = await devolverOperacion({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}` },', 'const r = await devolverUna({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}` },'],
   // contratoCubreLaPasarela (ampliado): el contrato vuelve a correr sin el doble de la base, o deja de probar la huella
   ['contratoCubreLaPasarela', CS, 'const clientes = new Map<string, string | null>();', 'const otros = new Map<string, string | null>();'],

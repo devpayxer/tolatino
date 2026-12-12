@@ -44,6 +44,7 @@ To'Latino. Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 | Ayuda con pedidos y citas: dos personas resuelven con monto el mismo caso a la vez | Sale **una sola devolución** (es la del caso, no la del toque): la otra persona ve «Este caso ya se decidió». El caso suma lo que de verdad volvió a la tarjeta. |
 | Ayuda con monto: Stripe no contesta | La devolución queda en camino y el caso sigue abierto: resuélvelo cuando termine (con ese monto o sin monto). Otro monto no se acepta: «En este caso ya hay una devolución de $X…»; si hace falta más, Transacciones. |
 | Ayuda con monto: el monto con signo menos, más de dos decimales o con letras («-5», «5.001», «abc») | «Escribe el monto en dólares: mayor que cero y con dos decimales como máximo (por ejemplo 5 o 5.25).»: no se devuelve nada y el caso sigue abierto. Sin monto (o con «0»), se resuelve sin devolver. La respuesta va hasta 500 letras: más se rechaza («Máximo 500 letras.»), no se recorta. |
+| Ayuda con monto en un pedido con viaje de DoorDash cancelado que ya cobró algo | Es **una sola devolución**, como cualquier otra: la paga To'Latino entera y el caso la lee igual (en camino, hecha o fallida, con el mismo toque para reintentar). La parte del negocio se le revierte aparte cuando la devolución quedó hecha; si Stripe no deja, el equipo de dinero recibe la alerta «reverso de transferencia» (drive-parte) y el cliente no se entera. |
 
 ## Preguntas frecuentes
 **¿El Admin puede quitarse una cola?** No: el Admin ve todas.
@@ -95,6 +96,7 @@ To'Latino. Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 | Help with orders and appointments: two people resolve the same case with an amount at the same time | **Only one refund** goes out (it belongs to the case, not to the tap): the other person sees «This case was already decided». The case adds what really went back to the card. |
 | Help with an amount: Stripe does not answer | The refund stays on its way and the case stays open: resolve it when it finishes (with that amount or no amount). A different amount is not accepted: «This case already has a $X refund…»; if more is needed, use Transactions. |
 | Help with an amount: the amount has a minus sign, more than two decimals or letters («-5», «5.001», «abc») | «Write the amount in dollars: more than zero and at most two decimals (for example 5 or 5.25).»: nothing is refunded and the case stays open. With no amount (or «0»), it is resolved without a refund. The reply goes up to 500 characters: longer is rejected («Maximum 500 letters.»), not cut. |
+| Help with an amount on an order whose DoorDash trip was cancelled after charging something | It is **one single refund**, like any other: To'Latino pays all of it and the case reads it the same way (on its way, done or failed, with the same tap to retry). The business's share is reversed separately once the refund is done; if Stripe refuses, the money team gets the "transfer reversal" alert (drive-parte) and the customer is not affected. |
 
 ### FAQ
 **Can the Admin remove a queue from themselves?** No: the Admin sees all of them.

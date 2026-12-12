@@ -9,10 +9,14 @@ import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { AjustesPed } from "@/lib/pedidos";
 import { entregaAjustes, type EntregaIn } from "./acciones-pedidos";
 import { repInvitar, repAuto, repPruebas, repQuitar } from "./acciones-repartidores";
+import { driveEjemplo, driveGuardar } from "./acciones-drive";
+import type { ValoresDrive } from "@/lib/drive-dinero";
 import type { Ctx, Editor } from "./Panel";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
+/* 9dd-6 · El formulario de Entrega lleva también lo de «DoorDash de respaldo» (drv, solo si el negocio puede encenderlo) y la línea de las leyes de comida. */
+type EntregaForm = EntregaIn & { drv: ValoresDrive | null; leyes: boolean };
 const mn = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
 const ZONA = (es: unknown): Record<number, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { 1: E2("Unas cuadras a la redonda", "A few blocks around"), 3: E2("Tu barrio y los de al lado", "Your neighborhood and nearby"), 5: E2("Casi toda la ciudad", "Most of the city"), 10: E2("La ciudad y pueblos cercanos", "The city and nearby towns") }; };
 export const extL = (ext: string | null, es: boolean) => (ext === "doordash" ? "DoorDash" : ext === "uber_eats" ? "Uber Eats" : es ? "una app externa" : "an external app");
@@ -26,10 +30,11 @@ export function entregaBloques(c: Ctx): Sec {
   if (a.admOff) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tus Pedidos en línea: nadie puede pedir en la app. Motivo: ${a.admOff}`, `To’Latino paused your Online orders: nobody can order in the app. Reason: ${a.admOff}`) });
   else if (!a.on) out.push({ type: "note", tone: "info", icon: "bag", t: E2("Pedidos en línea está apagado: esto se aplica cuando lo enciendas.", "Online orders is off: this applies once you turn it on."), cta: E2("Pedidos en línea", "Online orders"), onCta: () => c.go("mod", "pedidos") });
 
-  const base: EntregaIn = { delivery: a.delivery, pickup: a.pickup, pkNote: (es ? a.pickupNote?.es : a.pickupNote?.en) ?? "", zone: a.zone, fee: a.fee, free: a.free, min: a.min, travel: a.travel, dEnd: a.dEnd, who: a.who, ext: a.ext };
-  const F = c.form<EntregaIn>(`dlv:${d.id}`, base), v = F.d;
+  const A = c.ped?.drv ?? null, baseDrv: ValoresDrive | null = A?.puede ? A.valores : null;
+  const base: EntregaForm = { delivery: a.delivery, pickup: a.pickup, pkNote: (es ? a.pickupNote?.es : a.pickupNote?.en) ?? "", zone: a.zone, fee: a.fee, free: a.free, min: a.min, travel: a.travel, dEnd: a.dEnd, who: a.who, ext: a.ext, drv: baseDrv, leyes: A?.leyes ?? false };
+  const F = c.form<EntregaForm>(`dlv:${d.id}`, base), v = F.d;
   const pk = a.prep + a.busy, dl = [pk + v.travel, pk + 2 * v.travel];
-  const chips = <K extends keyof EntregaIn>(k: string, key: K, ops: [EntregaIn[K], string][], help?: string): Bloque => ({ type: "chips", k, help, items: ops.map(([n, l]) => ({ l, v: v[key] === n ? "selected" : "filter", onClick: () => F.set({ [key]: n } as Partial<EntregaIn>) })) });
+  const chips = <K extends keyof EntregaIn>(k: string, key: K, ops: [EntregaIn[K], string][], help?: string): Bloque => ({ type: "chips", k, help, items: ops.map(([n, l]) => ({ l, v: v[key] === n ? "selected" : "filter", onClick: () => F.set({ [key]: n } as Partial<EntregaForm>) })) });
 
   out.push({ type: "group", k: E2("CÓMO ENTREGAS", "HOW YOU DELIVER"), first: true }, { type: "rows", items: [
     { icon: "truck", t: "Delivery", s: E2("Llevas el pedido a la casa", "You bring it to their home"), tgOn: v.delivery, onTg: () => F.set({ delivery: !v.delivery }), chev: false },
@@ -54,12 +59,16 @@ export function entregaBloques(c: Ctx): Sec {
     if (v.who === "external") out.push(chips(E2("CUÁL", "WHICH ONE"), "ext", [["doordash", "DoorDash"], ["uber_eats", "Uber Eats"], ["other", E2("Otra", "Other")]]),
       { type: "note", tone: "info", t: E2(`Tomas el pedido aquí y lo mandas por ${extL(v.ext, true)}. Pegas el enlace de seguimiento en el pedido y el cliente lo ve. Con una app externa no se cobra efectivo al entregar.`, `You take the order here and send it through ${extL(v.ext, false)}. Paste the tracking link on the order and the client sees it. External apps do not collect cash on delivery.`) });
   }
+  // 9dd-6 · DoorDash de respaldo (decisión BN): solo con delivery y «Mi equipo»; con una app externa a mano, DoorDash Drive no se mete.
+  const needLeyes = !!(A?.puede && A.cocinaCasa && !A.leyes && v.drv && v.drv.modo !== "off" && !v.leyes);
+  if (A && v.delivery && v.who === "team") out.push(...driveBloques(c, A, baseDrv, v, F));
   const VW: [string, string][] = [
     ...(v.delivery ? [
       ["truck", E2(`Delivery hasta ${v.zone} mi · envío ${v.fee ? `${mn(v.fee)}${v.free ? `, gratis desde ${mn(v.free)}` : ""}` : "gratis"}${v.min ? ` · mínimo ${mn(v.min)}` : ""} · llega en ${dl[0]}–${dl[1]} min.`, `Delivery up to ${v.zone} mi · fee ${v.fee ? `${mn(v.fee)}${v.free ? `, free from ${mn(v.free)}` : ""}` : "free"}${v.min ? ` · minimum ${mn(v.min)}` : ""} · arrives in ${dl[0]}–${dl[1]} min.`)],
       ["pin", E2("Si vive más lejos: «No llega a tu dirección · pide pickup».", "If they live farther: “Does not reach your address · order pickup”.")],
     ] as [string, string][] : []),
     ...(v.delivery && v.who === "external" ? [["car", E2(`Lo lleva ${extL(v.ext, true)} y lo sigue con el enlace.`, `Delivered by ${extL(v.ext, false)}; they follow it with the link.`)]] as [string, string][] : []),
+    ...(v.delivery && v.who === "team" && A?.puede && v.drv && v.drv.modo !== "off" ? [["truck", E2(`${v.drv.modo === "always" ? "Lo lleva DoorDash" : "Si tu equipo no puede, lo lleva DoorDash"} y lo sigue con el enlace de DoorDash.`, `${v.drv.modo === "always" ? "DoorDash delivers it" : "If your team can't, DoorDash delivers it"} and they follow it with DoorDash's link.`)]] as [string, string][] : []),
     ...(v.pickup ? [["store", `${E2(`Pickup · listo en ${pk} min`, `Pickup · ready in ${pk} min`)}${v.pkNote.trim() ? ` · «${v.pkNote.trim()}»` : ""}.`]] as [string, string][] : []),
   ];
   if (VW.length) out.push({ type: "rows", k: E2("ASÍ LO VE EL CLIENTE", "HOW THE CLIENT SEES IT"), items: VW.map(([icon, t]) => ({ icon, t, compact: true, chev: false })) });
@@ -68,7 +77,15 @@ export function entregaBloques(c: Ctx): Sec {
   // El pago en delivery vive en Pedidos en línea: si falta, se dice aquí.
   if (v.delivery && a.delivery && !a.cashD && !a.card) out.push({ type: "note", tone: "warn", t: E2("Falta cómo te pagan en delivery: enciende «Efectivo al entregar» en Pedidos en línea.", "Missing how they pay on delivery: turn on “Cash on delivery” in Online orders."), cta: E2("Pedidos en línea", "Online orders"), onCta: () => c.go("mod", "pedidos") });
   if (none && F.dirty) out.push({ type: "note", tone: "warn", t: E2("Para guardar falta: una forma de entrega.", "To save, add: a delivery method.") });
-  const ed: Editor = { F, l: E2("Guardar", "Save"), valid: !none, apply: (x: EntregaIn) => entregaAjustes(d.id, x), toast: E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now.") };
+  if (needLeyes && F.dirty) out.push({ type: "note", tone: "warn", t: E2("Para guardar falta: aceptar que cumples las leyes de comida de tu estado.", "To save, add: accept that you comply with your state’s food laws.") });
+  const ed: Editor = { F, l: E2("Guardar", "Save"), valid: !none && !needLeyes, toast: E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now."),
+    apply: async (x: EntregaForm) => {
+      const { drv, leyes, ...e } = x;
+      const r = await entregaAjustes(d.id, e);
+      // La regla de DoorDash solo se guarda si cambió y el negocio la puede tener (el servidor la vuelve a comprobar con los límites de su ciudad).
+      if (r.ok && A?.puede && drv && JSON.stringify(drv) !== JSON.stringify(baseDrv)) return driveGuardar(d.id, drv, A.vista, leyes);
+      return r;
+    } };
   return { blocks: out, ed };
 }
 
@@ -123,5 +140,48 @@ function repartidoresBloques(c: Ctx, a: AjustesPed, mercado: boolean): Bloque[] 
 
     if (cuadre.length) out.push({ type: "rows", k: E2("EFECTIVO DE HOY · LO ENTREGAN AL CERRAR", "TODAY'S CASH · THEY HAND IT IN AT CLOSING"), items: cuadre.map((x) => ({ key: `c${x.id}`, icon: "dollar", t: x.nombre, s: `${x.hoy.entregas} ${x.hoy.entregas === 1 ? E2("entrega", "delivery") : E2("entregas", "deliveries")}`, r: mn(x.hoy.efectivo), chev: false, compact: true })) });
   }
+  return out;
+}
+
+
+/* 9dd-6 · «DoorDash de respaldo» y «Lo que paga el cliente con DoorDash» (plan doordash-drive.md §1.3, decisión BS): chips y notas del panel, sin pieza nueva. El ejemplo
+   de costo es UNA fila `kv` que calcula el servidor (driveEjemplo / lib/drive-panel-calculo.ts): el teléfono no suma nada. */
+function driveBloques(c: Ctx, A: NonNullable<Ctx["ped"]>["drv"] & object, baseDrv: ValoresDrive | null, v: EntregaForm, F: { set: (p: Partial<EntregaForm>) => void }): Bloque[] {
+  const { E2, es, d } = c, out: Bloque[] = [];
+  out.push({ type: "group", k: E2("DOORDASH DE RESPALDO", "DOORDASH AS BACKUP") });
+  if (!A.puede) { if (A.motivo) out.push({ type: "note", tone: "info", icon: "truck", t: es ? A.motivo.es : A.motivo.en }); return out; }
+  const x = v.drv ?? A.valores;
+  // Al cambiar algo se pide el ejemplo al servidor con lo que hay en pantalla (no se guarda nada).
+  const poner = (p: Partial<ValoresDrive>) => {
+    const n = { ...x, ...p };
+    if (n.cliente === "fixed" || n.cliente === "full") { n.desde = 0; n.rebajado = 0; }
+    else { if (!n.desde) n.desde = 4000; if (n.cliente === "free_over") n.rebajado = 0; else if (!n.rebajado || n.rebajado >= n.cargo) n.rebajado = Math.min(100, Math.max(0, n.cargo - 100)); }
+    F.set({ drv: n });
+    void driveEjemplo(d.id, n).then((r) => { if (r.ok && r.ejemplo) c.setUi({ drvEj: { k: JSON.stringify(n), t: r.ejemplo } }); });
+  };
+  const op = <T extends string | number>(k: string, cur: T, ops: [T, string][], on: (n: T) => void, help?: string): Bloque => ({ type: "chips", k, help, items: ops.map(([n, l]) => ({ l, v: cur === n ? "selected" : "filter", onClick: () => on(n) })) });
+  const con = (lista: number[], cur: number, min = 0, max = Infinity) => [...new Set([...lista, cur])].filter((n) => n >= min && n <= max).sort((a, b) => a - b);
+  out.push({ type: "note", tone: "info", icon: "truck", t: E2("Si tu equipo no puede llevar un pedido, lo lleva DoorDash. Solo pedidos pagados con tarjeta. La propina del cliente va entera al Dasher.", "If your team can't deliver an order, DoorDash does. Card orders only. The customer's tip goes in full to the Dasher.") });
+  out.push(op("", x.modo, [["off", E2("Apagado", "Off")], ["fallback", E2("Si mi equipo no puede", "If my team can't")], ["always", E2("Siempre", "Always")]] as ["off" | "fallback" | "always", string][], (m) => poner({ modo: m })));
+  out.push({ type: "note", tone: "ink", t: x.modo === "off" ? E2("Tus pedidos los lleva tu equipo, como hoy.", "Your team delivers your orders, like today.")
+    : x.modo === "fallback" ? E2("Primero se le ofrece a tu equipo. Si nadie está en línea o nadie acepta a tiempo, lo lleva DoorDash.", "It is offered to your team first. If nobody is online or nobody accepts in time, DoorDash delivers it.")
+      : E2("Cada pedido con delivery lo lleva DoorDash en cuanto lo aceptas.", "Every delivery order is carried by DoorDash as soon as you accept it.") });
+  if (x.modo === "off") return out;
+  out.push({ type: "group", k: E2("LO QUE PAGA EL CLIENTE CON DOORDASH", "WHAT THE CUSTOMER PAYS WITH DOORDASH") });
+  out.push(op(E2("CÓMO SE COBRA", "HOW IT'S CHARGED"), x.cliente, [["fixed", E2("Cargo fijo", "Flat fee")], ["free_over", E2("Gratis desde", "Free from")], ["reduced_over", E2("Rebajado desde", "Reduced from")], ["full", E2("Todo el viaje", "The whole trip")]] as ["fixed" | "free_over" | "reduced_over" | "full", string][], (m) => poner({ cliente: m })));
+  if (x.cliente !== "full") out.push(op(E2("EL CLIENTE PAGA", "THE CUSTOMER PAYS"), x.cargo, con([0, 200, 300, 400, 500], x.cargo, A.limites.clienteMin).map((n) => [n, n ? mn(n) : E2("Gratis", "Free")] as [number, string]), (n) => poner({ cargo: n })));
+  if (x.cliente === "free_over" || x.cliente === "reduced_over") out.push(op(x.cliente === "free_over" ? E2("GRATIS DESDE UN PEDIDO DE", "FREE FROM AN ORDER OF") : E2("REBAJADO DESDE UN PEDIDO DE", "REDUCED FROM AN ORDER OF"), x.desde, con([2500, 4000, 6000], x.desde, 1).map((n) => [n, mn(n)] as [number, string]), (n) => poner({ desde: n })));
+  if (x.cliente === "reduced_over") out.push(op(E2("CARGO REBAJADO", "REDUCED FEE"), x.rebajado, con([0, 100, 200, 300], x.rebajado, A.limites.clienteMin, x.cargo - 1).map((n) => [n, n ? mn(n) : E2("Gratis", "Free")] as [number, string]), (n) => poner({ rebajado: n })));
+  if (x.cliente === "full") out.push({ type: "note", tone: "info", t: E2("El cliente paga lo que cuesta el viaje (lo que cotiza DoorDash al pedir). Si al despachar sube, la diferencia la cubres tú, hasta tu tope.", "The customer pays what the trip costs (what DoorDash quotes when ordering). If it goes up at dispatch, you cover the difference, up to your limit.") });
+  out.push(op(E2("TOPE QUE CUBRES POR PEDIDO", "MOST YOU COVER PER ORDER"), x.tope, con([0, 300, 500, 800, 1000, 1500], x.tope, 0, A.limites.topeMax).map((n) => [n, n ? mn(n) : E2("Nada", "Nothing")] as [number, string]), (n) => poner({ tope: n }),
+    E2("SI PASA, EL PEDIDO VUELVE A TU PANEL", "IF IT GOES OVER, THE ORDER COMES BACK TO YOUR DASHBOARD")));
+  const clave = JSON.stringify(x), ej = clave === JSON.stringify(A.valores) ? A.ejemplo : (c.ui.drvEj as { k: string; t: { es: string; en: string } } | undefined)?.k === clave ? (c.ui.drvEj as { t: { es: string; en: string } }).t : null;
+  out.push({ type: "kv", items: [{ k: E2("EJEMPLO", "EXAMPLE"), v: ej ? (es ? ej.es : ej.en) : E2("Calculando…", "Calculating…") }] });
+  out.push({ type: "note", tone: "ink", icon: "info", t: E2("El cliente nunca paga más de lo que ve al pedir. Lo que pase de ahí lo cubres tú, hasta tu tope.", "The customer never pays more than they see when ordering. Anything above that you cover, up to your limit.") });
+  // BP · Una cocina de casa acepta, al encender DoorDash, que cumple las leyes de comida de su estado (queda en la auditoría).
+  if (A.cocinaCasa) out.push(A.leyes
+    ? { type: "rows", items: [{ icon: "shield", t: E2("Cumplo las leyes de comida de mi estado", "I comply with my state’s food laws"), s: E2("Ya lo aceptaste.", "You already accepted it."), tag: E2("ACEPTADO", "ACCEPTED"), tone: "signal", chev: false, compact: true }] }
+    : { type: "rows", items: [{ icon: "shield", t: E2("Cumplo las leyes de comida de mi estado", "I comply with my state’s food laws"), s: E2("Cocinas en casa: para que DoorDash lleve tus pedidos, confirma que tu cocina cumple lo que tu estado pide para vender comida.", "You cook at home: for DoorDash to deliver your orders, confirm your kitchen meets what your state requires to sell food."),
+      tgOn: v.leyes, onTg: () => F.set({ leyes: !v.leyes }), chev: false }] });
   return out;
 }

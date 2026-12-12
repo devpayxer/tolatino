@@ -14,21 +14,21 @@ let bien = 0, total = 0;
 const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } else console.log(`  ✗ ${m}`); };
 
 const MP = require('../lib/ultima-fn.cjs').archivoUltimaFn('drive_puede_negocio');
-const M1 = 'packages/db/migrations/0421_drive_reglas.sql', M2 = 'packages/db/migrations/0422_drive_entregas.sql', M3 = 'packages/db/migrations/0423_drive_dinero.sql';
+const M1 = 'packages/db/migrations/0421_drive_reglas.sql', M2 = 'packages/db/migrations/0422_drive_entregas.sql', M3 = 'packages/db/migrations/0423_drive_dinero.sql', M5 = 'packages/db/migrations/0432_drive_parte_devolucion.sql'; // 0432 redefine drive_recoveries_antes, drive_recovery_results_antes y refunds_conserva_drive
 const D = 'apps/web/lib/drive-dinero.ts', K = 'apps/web/lib/drive-dinero-calculo.ts', P = 'apps/web/lib/pedir.ts', C = 'apps/web/lib/cobros.ts';
 const U = 'driveRecobroUnCamino', T = 'drivePropinaIntegra', L = 'driveLibroSoloInsercion', S = 'drivePrecioDelServidor';
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
   // Doble reverso y un solo camino.
   [U, 'doble reverso: sin el índice único de un reverso por pedido', M3, "create unique index if not exists drive_recoveries_un_reverso on drive_recoveries (operation_id) where kind = 'reverse';", "create index if not exists drive_recoveries_un_reverso on drive_recoveries (operation_id) where kind = 'reverse';", true],
-  [U, 'doble reverso: el recobro ya no espera al cierre (reverso al aceptar y otro al reintentar)', M3, "  if not exists (select 1 from drive_closures k where k.delivery_id = d.id) then\n    raise exception 'drive: el recobro va con el cierre de la entrega'", "  if false then\n    raise exception 'drive: el recobro va con el cierre de la entrega'", true],
-  [U, 'se recobra más de lo que DoorDash cobró', M3, ' + new.amount_cents > drive_cobrado_entrega(d.id) then', ' + new.amount_cents > drive_cobrado_entrega(d.id) + 100000 then', true],
+  [U, 'doble reverso: el recobro ya no espera al cierre (reverso al aceptar y otro al reintentar)', M5, "  if not exists (select 1 from drive_closures k where k.delivery_id = d.id) then\n    raise exception 'drive: el recobro va con el cierre de la entrega'", "  if false then\n    raise exception 'drive: el recobro va con el cierre de la entrega'", true],
+  [U, 'se recobra más de lo que DoorDash cobró', M5, ' + new.amount_cents > drive_cobrado_entrega(d.id) then', ' + new.amount_cents > drive_cobrado_entrega(d.id) + 100000 then', true],
   [U, 'el recobro por application_fee', D, 'const meta = { tl_drive: r.idem, operation_id: opId },', 'const meta = { tl_drive: r.idem, operation_id: opId, application_fee: String(r.n) },', true],
   [U, 'otro archivo recobra al negocio', C, 'export async function cobrarOperacion(opId: string)', 'export const recobrarDrive = (pi: string, n: number) => pasarela.revertirCobro(pi, n, "x");\nexport async function cobrarOperacion(opId: string)', true],
-  [U, 'keep_transfer sin reverso previo', M3, "  if new.keep_transfer and not exists (select 1 from payments p join drive_recoveries r on r.operation_id = p.operation_id and r.kind = 'reverse' where p.id = new.payment_id) then", '  if false then', true],
+  [U, 'keep_transfer sin reverso previo', M5, "  if new.keep_transfer and not exists (select 1 from payments p join drive_recoveries r on r.operation_id = p.operation_id and r.kind = 'reverse' where p.id = new.payment_id) then", '  if false then', true],
   // Dos créditos de DoorDash no devuelven N dos veces (B1).
   [U, 'dos créditos devuelven N cada uno (la cuenta no resta lo ya devuelto)', K, 'cubreNegocio(costo, cliente) - devuelto, tomado - devuelto', 'cubreNegocio(costo, cliente), tomado - devuelto', true],
-  [U, 'dos créditos devuelven N cada uno (la base no suma lo ya devuelto)', M3, '  if new.amount_cents > greatest(0, d.fee_cents + d.tax_cents - s.customer_cents) - devuelto then', '  if new.amount_cents > greatest(0, d.fee_cents + d.tax_cents - s.customer_cents) then', true],
+  [U, 'dos créditos devuelven N cada uno (la base no suma lo ya devuelto)', M5, '  if new.amount_cents > greatest(0, d.fee_cents + d.tax_cents - s.customer_cents) - devuelto then', '  if new.amount_cents > greatest(0, d.fee_cents + d.tax_cents - s.customer_cents) then', true],
   [U, 'el crédito se calcula con lo vivo en vez de lo ya devuelto', D, 'devolverAlNegocio(n, k.costo, k.cliente, k.tomado, k.devuelto)', 'devolverAlNegocio(n, k.costo, k.cliente, k.tomado - k.devuelto, 0)', true],
   // M1: pasadas las horas de la llave, no se repite a ciegas.
   [U, 'M1: la llave del reverso no vence (se repite con ella para siempre)', D, '    if (r.horas >= H && (r.kind === "reverse" ? r.pi : r.acct)) {', '    if (false && r.horas >= H) {', true],
@@ -42,7 +42,7 @@ const casos = [
   [U, 'M2: el mismo crédito otra vez dice que devolvió', D, '      if (nuevo && ((k.closing', '      if (((k.closing', true],
   [U, 'M7: el crédito por una entrega perdida se queda con To\'Latino (el negocio pagó y no recibe lo que cubrió)', D, ' || k.closing === "lost")) {', ')) {', true],
   // M5: lo menor del recobro.
-  [U, 'M5: los resultados del recobro sin ciudad', M3, "  new.city_id := r.city_id; new.created_at := now();", "  new.created_at := now();", true],
+  [U, 'M5: los resultados del recobro sin ciudad', M5, "  new.city_id := r.city_id; new.created_at := now();", "  new.created_at := now();", true],
   [U, 'M5: el barrido sin su índice', M3, "create index if not exists drive_recoveries_por_mandar on drive_recoveries (created_at) where kind in ('reverse', 'return');", "", true],
   [U, 'M5: un pedido entregado se cierra como perdido', M3, "(d.picked_up_at is null or d.status not in ('cancelled', 'returned'))", "d.picked_up_at is null", true],
   [U, 'M5: el crédito de DoorDash con la llave del cierre (choca con drive-credit-<entrega>)', D, "`drive-dd-credit-${x.ref}`", "`drive-credit-${x.ref}`", true],
@@ -83,7 +83,7 @@ const casos = [
   [L, 'el libro con DoorDash se puede editar', M3, 'create trigger drive_ledger_inmutable before update or delete on drive_ledger', 'create trigger drive_ledger_inmutable before delete on drive_ledger', true],
   [L, 'la app corrige un asiento en vez de agregar otro', D, '/* El barrido: los pedidos con un recobro sin respuesta', "export const corregir = (id: string) => db().query(`update drive_ledger set amount_cents = 0 where id = $1`, [id]);\n/* El barrido: los pedidos con un recobro sin respuesta", true],
   // Controles: no deben caer.
-  [U, 'control: otra palabra en un error de la base', M3, "'drive: no se devuelve más de lo recobrado'", "'drive: no se devuelve más de lo que se recobró'", false],
+  [U, 'control: otra palabra en un error de la base', M5, "'drive: no se devuelve más de lo recobrado'", "'drive: no se devuelve más de lo que se recobró'", false],
   [T, 'control: otra palabra en un comentario de la cuenta', K, 'redondeo a la mitad hacia arriba', 'redondeado a la mitad hacia arriba', false],
   [S, 'control: otro texto en el mensaje al cliente', P, '"El cargo de entrega cambió. Revisa el total antes de enviar."', '"El cargo de entrega cambió: revisa el total antes de enviar."', false],
 ];
