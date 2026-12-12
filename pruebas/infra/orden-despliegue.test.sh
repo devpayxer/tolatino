@@ -38,7 +38,8 @@ case "$n $*" in
     if [ "$F" = semilla ] && [[ "$*" == *"tl_m_nombre=pruebas/"* ]] && [[ "$ent" == *"insert into schema_seeds"* ]]; then echo "ERROR: de mentira" >&2; exit 3; fi
     # E5 · roles.sh comprueba que la 0390 dejó los tres roles: la base de mentira dice que sí.
     [[ "$*" == *"from pg_roles"* ]] && { echo 3; exit 0; }
-    case "$ent" in *"select count(*) from"*"tl_m_huella';"*) echo 1 ;; esac; exit 0 ;;
+    # 11 dic · migraciones sin transacción (índice concurrente, 0431): nada a medias y el índice nuevo válido, como una base sana.
+    case "$ent" in *"select count(*) from"*"tl_m_huella';"*) echo 1 ;; *"from pg_index"*"and not x.indisvalid;"*) echo 0 ;; *"from pg_index"*"x.indisvalid and x.indisready;"*) echo 1 ;; esac; exit 0 ;;
   "docker "*"--profile mapa up -d mapa"*) [ "$F" = mapa ] && exit 1; exit 0 ;;
   "docker "*" ps -q db"*) echo id-de-la-base ;;
   "docker inspect"*) echo healthy ;;

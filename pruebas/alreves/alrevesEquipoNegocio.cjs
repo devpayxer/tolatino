@@ -67,7 +67,7 @@ const probar = (f, fn, bueno, defecto, msg, que) => {
 
 // ── SITIOS, leídos del guardián: una fila, un caso ──
 const fuente = leer('guardianes/run.mjs'), ini = fuente.indexOf(`\n  ${G}() {`), gq = fuente.slice(ini, fuente.indexOf('\n  },\n', ini));
-const cons = /const G = "equipoNoActuaSobreSuNegocio",[\s\S]*?ACG = A \+ "acciones-catalogo\.ts";/.exec(gq), blq = /const N = "esSuNegocio", P = "esSuPersona";\s*const SITIOS = (\[[\s\S]*?\n {4}\]);/.exec(gq);
+const cons = /const G = "equipoNoActuaSobreSuNegocio",[\s\S]*?ACG = A \+ "acciones-catalogo\.ts"[^;]*;/.exec(gq), blq = /const N = "esSuNegocio", P = "esSuPersona";\s*const SITIOS = (\[[\s\S]*?\n {4}\]);/.exec(gq);
 if (ini < 0 || !cons || !blq) { console.log(`✗ no pude leer SITIOS de ${G} en guardianes/run.mjs (¿cambió su forma?)`); process.exit(1); }
 const SITIOS = new Function(`${cons[0]}\nconst N = "esSuNegocio", P = "esSuPersona";\nreturn ${blq[1]};`)();
 // (Fusión 0260: lo que queda, (1)) Las pantallas: cada forma de cada fila, quitada de su archivo (dentro de su función, si la tiene).

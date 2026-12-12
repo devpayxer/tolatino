@@ -2,7 +2,7 @@
 // DoorDash, el libro, recobros, créditos, soporte con sin_respuesta / otra_cuenta, un negocio en pausa). Con «reparto.drive» apagado, Negocio 360 › Dinero queda
 // como antes. El servidor servido no tiene llaves de DoorDash: «Cancelar en DoorDash» se abre y se llena, pero no se confirma contra DoorDash (eso lo prueba la parte A
 // con el simulador). Capturas en $ADM9DD8_CAPTURAS (por defecto, la salida de las pruebas).
-const { hidratado } = require('../lib/hidratado.cjs');
+const { hidratado } = require('./hidratado.cjs');
 
 exports.parteB = async function parteB({ ok, q, q1, ENT, RUN, CIU, OTRA, A }) {
   console.log('\nB. Las pantallas servidas (390 y 1440, a doble resolución)');
@@ -31,7 +31,7 @@ exports.parteB = async function parteB({ ok, q, q1, ENT, RUN, CIU, OTRA, A }) {
   const nomOtra = (await q1(`select first_name || ' ' || left(last_name, 1) as n from users where id = $1::uuid`, [A.otra])).n;
   await q(`insert into staff_mfa_pruebas (phone) values ($1) on conflict do nothing`, [telOtra]);   // la persona de la segunda firma entra como el equipo de pruebas (sin app de códigos)
   // Revisión (0430) · El dueño de B1 (el negocio en pausa) ve en su panel › Entrega «DoorDash pausado por To’Latino».
-  const telDueno = await require('../lib/telefono-libre.cjs').telNuevo(q1);
+  const telDueno = await require('./telefono-libre.cjs').telNuevo(q1);
   const dueno = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Dueño', 'Dd8') returning id::text`, [telDueno])).id;
   await q(`update businesses set owner_user_id = $2 where id = $1`, [A.B1.id, dueno]);
   await q(`insert into business_members (business_id, user_id, kind, display_name, role, status, show_on_page, panel_access, since_year, sort, same_as_business_hours)

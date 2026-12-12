@@ -437,7 +437,7 @@ async function main() {
   const t0 = Date.now();
   try {
     const A = await parteA();
-    if (process.env.ADM9DD8_SIN_B !== '1') await require('./adm9dd8-b.cjs').parteB({ ok, q, q1, ENT, RUN, CIU, OTRA, A });
+    if (process.env.ADM9DD8_SIN_B !== '1') await require('../lib/adm9dd8-b.cjs').parteB({ ok, q, q1, ENT, RUN, CIU, OTRA, A });
     console.log(`   · ${checks} comprobaciones en ${Math.round((Date.now() - t0) / 1000)} s`);
   } finally {
     await PARTE_A_FIN.fn();
