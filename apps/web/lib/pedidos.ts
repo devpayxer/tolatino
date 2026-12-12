@@ -15,7 +15,7 @@ type Bi = { es: string; en: string };
 const hm2m = (hm: string) => { const [h = 0, m = 0] = hm.split(":").map(Number); return h * 60 + m; };
 
 /* Devuelve al inventario lo que el pedido había descontado: stock siempre; la cuenta del día solo si es el mismo día. */
-async function devolver(c: PoolClient, opId: string) {
+export async function devolver(c: PoolClient, opId: string) {
   const ls = (await c.query<{ item_id: string; qty: number }>(`select item_id::text, sum(qty)::int as qty from operation_lines where operation_id = $1 and item_id is not null group by item_id`, [opId])).rows;
   for (const l of ls) {
     await c.query(
@@ -84,7 +84,7 @@ function sub(x: FilaDb, st: Est): Bi {
     }
     case "no": return { es: `No se pudo · ${art.es}`, en: `Declined · ${art.en}` };
     case "exp": return { es: `Nadie contestó a tiempo · ${art.es}`, en: `No reply in time · ${art.en}` };
-    default: return { es: `${x.cancelled_by === "user" ? "Lo canceló el cliente" : "Cancelado"}${x.cancelado ? ` a las ${hora(hm2m(x.cancelado))}` : ""}`, en: `${x.cancelled_by === "user" ? "Cancelled by the client" : "Cancelled"}${x.cancelado ? ` at ${hora(hm2m(x.cancelado))}` : ""}` };
+    default: return { es: `${x.cancelled_by === "user" ? "Lo canceló el cliente" : x.cancelled_by === "business" ? "Lo cancelaste" : "Cancelado"}${x.cancelado ? ` a las ${hora(hm2m(x.cancelado))}` : ""}`, en: `${x.cancelled_by === "user" ? "Cancelled by the client" : x.cancelled_by === "business" ? "You cancelled it" : "Cancelled"}${x.cancelado ? ` at ${hora(hm2m(x.cancelado))}` : ""}` };
   }
 }
 const COLS = `o.number, u.first_name, u.last_name, o.mode, (select coalesce(sum(qty), 0)::int from operation_lines l where l.operation_id = o.id) as n, o.total_cents, o.status, o.stage,
@@ -221,15 +221,33 @@ export type DetallePed = Fila & {
   drive: import("./drive-panel").DriveVista | null; driveAntes: { nota: Bi; siempre: boolean } | null; // 9dd-6 · «Lo lleva DoorDash» y la nota de antes de aceptar (null con «reparto.drive» apagado)
   pago: PagoVista | null; // tarjeta en la app (retenido, cobrado, liberado, devuelto)
   repartidor: { id: string; nombre: string } | null; equipo: boolean; // delivery con «Mi equipo»: quién lo lleva
+  // BX · el negocio lo canceló ya aceptado: el motivo (lib/pedido-cancelar-comun.ts) y lo que DE VERDAD pasó con el dinero (leído de la base, no lo decidido):
+  // efectivo · hecha (devuelto) · en_camino (devolución pendiente) · fallida · liberada (retención soltada) · retenida (sin soltar todavía).
+  cxNeg: { m: string; t: string | null; dinero: "efectivo" | "hecha" | "en_camino" | "fallida" | "liberada" | "retenida" } | null;
   resena: import("./resena-pedir").EstadoPedir | null; // 9n-2 · «Pedir reseña» (solo en un pedido entregado)
   // 9n · El código de recogida (solo el negocio lo ve), la prueba de la entrega, la oferta abierta y los mensajes del repartidor al cliente.
   rep9n: { recogida: string | null; recogido: boolean; pideRec: boolean; pidePrueba: boolean; prueba: string[]; foto: string | null; oferta: { seg: number; a: string | null; rechazos: number } | null; mensajes: number } | null;
 };
+/* BX · Lo que de verdad pasó con el dinero de un pedido que el negocio canceló ya aceptado (el cobro y sus devoluciones, de la base). */
+async function dineroCxNeg(opId: string): Promise<"efectivo" | "hecha" | "en_camino" | "fallida" | "liberada" | "retenida"> {
+  const p = (await db().query<{ st: string; amt: number; ref: number; pend: boolean; fallo: boolean }>(
+    `select p.status as st, p.amount_cents as amt, p.refunded_cents as ref,
+            exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending') as pend,
+            exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'failed') as fallo
+       from payments p where p.operation_id = $1::bigint and p.kind = 'full' order by p.id desc limit 1`, [opId])).rows[0];
+  if (!p) return "efectivo";
+  if (p.st === "released") return "liberada";
+  if (p.st === "held") return "retenida";
+  if (p.st === "refunded" || (p.amt > 0 && p.ref >= p.amt)) return "hecha";
+  // R3 · «En camino» solo con una devolución pendiente de verdad. Cobro capturado sin devolución, cobro fallido o cualquier otro caso: lo revisa el equipo.
+  if (p.pend) return "en_camino";
+  return "fallida";
+}
 export async function pedidoNegocio(negocio: string, numero: string): Promise<DetallePed | null> {
   if (!/^\d{1,12}$/.test(numero)) return null;
   await vencer({ negocio, numero });
   const r = await db().query<FilaDb & { id: string; customer_note: string | null; subtotal_cents: number; tax_cents: number; delivery_cents: number; tip_cents: number; discount_cents: number; service_fee_cents: number; small_order_fee_cents: number; cupon: string | null;
-    details: { to?: EntregaPed["to"]; drop?: EntregaPed["drop"]; ext?: string | null; tracking?: string | null; eta?: { d1: number; d2: number } }; phone: string; rid: string | null; rnombre: string | null; equipo: boolean }>(
+    details: { to?: EntregaPed["to"]; drop?: EntregaPed["drop"]; ext?: string | null; tracking?: string | null; eta?: { d1: number; d2: number }; cxNeg?: { m: string; t: string | null } }; phone: string; rid: string | null; rnombre: string | null; equipo: boolean }>(
     `select ${COLS}, o.id::text, o.customer_note, o.subtotal_cents, o.tax_cents, o.delivery_cents, o.tip_cents, o.discount_cents, o.service_fee_cents, o.small_order_fee_cents, (select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id) as cupon, o.details, u.phone,
             o.driver_id::text as rid, (select display_name from delivery_drivers where id = o.driver_id) as rnombre,
             coalesce((select who from delivery_settings where business_id = o.business_id), 'team') = 'team' as equipo
@@ -280,6 +298,7 @@ export async function pedidoNegocio(negocio: string, numero: string): Promise<De
     lineas: ls.rows.map((l) => ({ q: l.q, name: l.name, opts: (Array.isArray(l.options) ? l.options : []).map((x) => x.o), nota: l.instructions, cents: l.total })),
     tl: ev.rows.map((e) => ({ t: (T[e.kind] ?? (() => e.note ?? { es: e.kind, en: e.kind }))(e.quien), at: hora(hm2m(e.at)) })),
     pago, repartidor: o.rid && o.rnombre ? { id: o.rid, nombre: o.rnombre } : null, equipo: o.equipo, rep9n,
+    cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null, dinero: await dineroCxNeg(o.id) } : null,
     ...(o.mode === "delivery" ? await (async () => { const P = await import("./drive-panel"); return { drive: await P.driveDePedido(negocio, numero), driveAntes: o.status === "pending" ? await P.driveAntesDeAceptar(negocio, numero) : null }; })() : { drive: null, driveAntes: null }),
     resena: o.status === "done" ? await (await import("./resena-pedir")).estadoPedirResena(negocio, numero) : null,
   };

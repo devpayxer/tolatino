@@ -92,3 +92,29 @@ export async function cambiosPendientes(id: string) {
 export async function categorias() {
   return (await db().query<{ id: string; l: string }>(`select id, name->>'es' as l from categories order by sort, id`)).rows;
 }
+
+/* BX (12 dic) · Super Admin › Negocios › «Cancelaciones»: los negocios de las ciudades de la persona que cancelaron pedidos YA aceptados en 30 días,
+   la tasa más alta primero (derivada en la base: tasa_cancelacion_negocio, 0433; nunca se guarda ni se edita) con el último motivo. Las cancelaciones de la
+   ventana salen por order_business_cancellations_ciudad_idx (city_id, created_at); la tasa se calcula solo para esos negocios. Cursor «tasa|id».
+   M2 · «N de M» sale de la MISMA ventana que la tasa (tasa_cancelacion_negocio: cancelados y aceptados), nunca de otra cuenta. */
+export const CX_POR_PAGINA = 30;
+export type CxNegFila = { id: string; name: string; n: number; aceptados: number; tasa: number; m: string; t: string | null; at: string; sk: string };
+const CX_SQL = `with x as (select business_id, count(*)::int as n, max(created_at) as ult from order_business_cancellations
+                  where created_at > now() - interval '30 days' and (cardinality($1::text[]) = 0 or city_id = any($1::text[])) group by business_id)`;
+export async function vistaCancelaciones(s: Staff, cur: string | null): Promise<{ filas: CxNegFila[]; siguiente: string | null }> {
+  const m = cur ? /^(\d{1,3}(?:\.\d)?)\|([a-z0-9-]{1,80})$/.exec(cur) : null;
+  const r = await db().query<Omit<CxNegFila, "sk" | "tasa"> & { tasa: string }>(
+    `${CX_SQL}
+     select * from (select b.id, b.name, t.cancelados as n, t.aceptados, t.tasa,
+                           (select z.reason from order_business_cancellations z where z.business_id = b.id order by z.created_at desc limit 1) as m,
+                           (select z.reason_text from order_business_cancellations z where z.business_id = b.id order by z.created_at desc limit 1) as t,
+                           to_char(x.ult at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
+                      from x join businesses b on b.id = x.business_id cross join lateral tasa_cancelacion_negocio(b.id, 30) t) y
+      where $2::numeric is null or y.tasa < $2::numeric or (y.tasa = $2::numeric and y.id > $3::text)
+      order by y.tasa desc, y.id limit $4::int`, [s.cities, m?.[1] ?? null, m?.[2] ?? null, CX_POR_PAGINA + 1]);
+  const filas = r.rows.slice(0, CX_POR_PAGINA).map((x) => ({ ...x, tasa: Number(x.tasa), sk: `${x.tasa}|${x.id}` }));
+  return { filas, siguiente: r.rows.length > CX_POR_PAGINA ? filas.at(-1)!.sk : null };
+}
+export async function cuentaCancelaciones(s: Staff): Promise<number> {
+  return (await db().query<{ n: number }>(`${CX_SQL} select count(*)::int as n from x`, [s.cities])).rows[0]?.n ?? 0;
+}

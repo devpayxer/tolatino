@@ -9,7 +9,8 @@ import { useState, type ComponentType } from "react";
 import type { FiltrosNeg } from "@/lib/admin-negocios";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { exportarNegocios, invitarReclamar } from "./acciones-negocios";
-import type { ParDup, ReclamoFila, SinDueno } from "@/lib/admin-negocios-dup";
+import type { CxNegFila, ParDup, ReclamoFila, SinDueno } from "@/lib/admin-negocios-dup";
+import { motivoCxNegTexto } from "@/lib/pedido-cancelar-comun";
 import { filasDup } from "./DupFila";
 
 import { tec } from "@/lib/tec";
@@ -21,9 +22,9 @@ type EF = (es: string, en: string) => string;
 const EST = (E2: EF): Record<string, [string, string]> => ({ activo: [E2("ACTIVO", "ACTIVE"), "neutral"], temp: [E2("CERRADO TEMPORAL", "TEMPORARILY CLOSED"), "action"], oculto: [E2("OCULTO", "HIDDEN"), "danger"], susp: [E2("SUSPENDIDO", "SUSPENDED"), "danger"], cerrado: [E2("CERRADO", "CLOSED"), "danger"] });
 const estadoDe = (r: Fila, E2: EF) => (r.estado === "activo" && r.verified ? [E2("VERIFICADO", "VERIFIED"), "signal"] : EST(E2)[r.estado] ?? EST(E2).activo!);
 
-export function Negocios({ filas, siguiente, total, porCat, cab, f, cats, porPagina, puedeExportar = false, vista = "lista", cuentas = { dup: 0, rec: 0 }, dup = null, rec = null, puedeEditar = false }: {
+export function Negocios({ filas, siguiente, total, porCat, cab, f, cats, porPagina, puedeExportar = false, vista = "lista", cuentas = { dup: 0, rec: 0 }, dup = null, rec = null, cx = null, puedeEditar = false }: {
   filas: Fila[]; siguiente: string | null; puedeExportar?: boolean; total: number; porCat: Record<string, number>; cab: { n: number; pro: number; ver: number }; f: FiltrosNeg;
-  cats: { id: string; s: string }[]; porPagina: number; vista?: string; cuentas?: { dup: number; rec: number }; puedeEditar?: boolean;
+  cats: { id: string; s: string }[]; porPagina: number; vista?: string; cuentas?: { dup: number; rec: number; cx?: number }; puedeEditar?: boolean; cx?: { filas: CxNegFila[]; siguiente: string | null } | null;
   dup?: { filas: ParDup[]; siguiente: string | null } | null; rec?: { reclamos: ReclamoFila[]; sinDueno: SinDueno[]; sinDuenoTotal: number; siguiente: string | null } | null;
 }) {
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), { E2 } = useE2();
@@ -38,7 +39,7 @@ export function Negocios({ filas, siguiente, total, porCat, cab, f, cats, porPag
   const bloques: (Bloque | null)[] = [
     { type: "head", eye: E2("TODOS LOS NEGOCIOS", "ALL BUSINESSES"), t: E2("Negocios", "Businesses"), s: E2(`${cab.n} en tus ciudades · ${cab.pro} Pro · ${cab.n - cab.pro} Free · ${cab.ver} verificados`, `${cab.n} in your cities · ${cab.pro} Pro · ${cab.n - cab.pro} Free · ${cab.ver} verified`), h1: desk ? 26 : 22 },
     // 9n-8 · Las vistas del prototipo (secNeg): Lista · Posibles duplicados · Reclamos (el número es lo que falta por revisar o decidir).
-    { type: "tabs", items: ([["lista", E2("Lista", "List"), 0], ["dup", E2("Posibles duplicados", "Possible duplicates"), cuentas.dup], ["rec", E2("Reclamos", "Claims"), cuentas.rec]] as const).map(([k, l, n]) => ({ l, n: n ? String(n) : undefined, on: vista === k,
+    { type: "tabs", items: ([["lista", E2("Lista", "List"), 0], ["dup", E2("Posibles duplicados", "Possible duplicates"), cuentas.dup], ["rec", E2("Reclamos", "Claims"), cuentas.rec], ["cx", E2("Cancelaciones", "Cancellations"), cuentas.cx ?? 0]] as const).map(([k, l, n]) => ({ l, n: n ? String(n) : undefined, on: vista === k,
       onClick: () => router.push(k === "lista" ? path : `${path}?vista=${k}`) })) },
   ];
   const despues: (Bloque | null)[] = [
@@ -88,6 +89,15 @@ export function Negocios({ filas, siguiente, total, porCat, cab, f, cats, porPag
             plantillas: [E2("Lo recomendaron vecinos", "Neighbors recommended it"), E2("Semilla de la apertura", "Launch seed"), E2("Pidió información", "Asked for information")], nota: "interna", hacer: (m) => invitarReclamar(x.id, m) }) }] : undefined };
       })} /> : <PanelBloques bloques={[{ type: "note", tone: "ok", icon: "check", t: E2("Todos los negocios de tus ciudades tienen dueño.", "Every business in your cities has an owner.") }]} />}
       {otraPag(rec.siguiente)}
+    </>
+  ) : vista === "cx" && cx ? (
+    <>
+      <PanelBloques bloques={[{ type: "note", tone: "info", icon: "info", t: E2("Negocios que cancelaron pedidos ya aceptados en los últimos 30 días, la tasa más alta primero. La tasa es de cuántos de sus pedidos aceptados canceló el propio negocio; el cliente siempre recibe todo su dinero de vuelta. Cada uno abre su 360° › Operación con el motivo de cada cancelación.", "Businesses that cancelled already accepted orders in the last 30 days, highest rate first. The rate is how many of their accepted orders the business itself cancelled; the client always gets all their money back. Each opens its 360° › Operations with the reason for every cancellation.") }]} />
+      {cx.filas.length ? <A.AdminList rows={cx.filas.map((x) => { const mo = motivoCxNegTexto(x.m, x.t);
+        return { icon: "store", title: x.name, sub: `${E2(`${x.n} de ${x.aceptados} aceptados`, `${x.n} of ${x.aceptados} accepted`)} · ${E2("último", "latest")}: ${E2(mo.es, mo.en)} · ${hace(x.at)}`, tag: `${x.tasa} %`, tone: x.tasa >= 3 ? "danger" : "action", chevron: true,
+          onClick: () => router.push(`/admin/negocios/${x.id}?tab=oper`) }; })} />
+        : <PanelBloques bloques={[{ type: "empty", icon: "check", t: E2("Sin cancelaciones", "No cancellations"), s: E2("Ningún negocio de tus ciudades canceló pedidos aceptados en 30 días.", "No business in your cities cancelled accepted orders in 30 days.") }]} />}
+      {otraPag(cx.siguiente)}
     </>
   ) : null;
   if (conf) return (

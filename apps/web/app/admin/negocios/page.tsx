@@ -16,14 +16,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const f = leerFiltros(sp);
   // 9n-8 · Vistas del prototipo (secNeg): Lista · Posibles duplicados · Reclamos. Cada vista lee solo lo suyo.
-  const vista = sp.vista === "dup" || sp.vista === "rec" ? sp.vista : "lista";
+  const vista = sp.vista === "dup" || sp.vista === "rec" || sp.vista === "cx" ? sp.vista : "lista";
   const D = await import("@/lib/admin-negocios-dup");
-  const [r, n, dup, rec] = await Promise.all([
+  const [r, n, dup, rec, cx, ncx] = await Promise.all([
     listaNegocios(s, vista === "lista" ? f : { ...f, cur: null, ant: [] }),
     D.cuentasVistas(s),
     vista === "dup" ? D.paresDup(s, { cur: sp.cur ?? null }) : null,
     vista === "rec" ? D.vistaReclamos(s, sp.cur ?? null) : null,
+    vista === "cx" ? D.vistaCancelaciones(s, sp.cur ?? null) : null, // BX · cancelaciones de pedidos aceptados, la tasa más alta primero
+    D.cuentaCancelaciones(s),
   ]);
-  return <Negocios vista={vista} cuentas={n} dup={dup} rec={rec} filas={r.filas} siguiente={r.siguiente} total={r.total} porCat={r.porCat} cab={r.cab} f={f} cats={(await idioma()) === "en" ? CATS.map((c) => ({ id: c.id, s: CATS_EN[c.id] ?? c.s })) : CATS} porPagina={POR_PAGINA}
+  return <Negocios vista={vista} cuentas={{ ...n, cx: ncx }} dup={dup} rec={rec} cx={cx} filas={r.filas} siguiente={r.siguiente} total={r.total} porCat={r.porCat} cab={r.cab} f={f} cats={(await idioma()) === "en" ? CATS.map((c) => ({ id: c.id, s: CATS_EN[c.id] ?? c.s })) : CATS} porPagina={POR_PAGINA}
     puedeExportar={s.puede("neg", "exportar")} puedeEditar={s.puede("neg", "editar")} />;
 }

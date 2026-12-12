@@ -16543,6 +16543,69 @@ const guardianes = {
     }
   },
 
+  /* BX (fundador, 12 dic) · cancelarAceptadoUnaVez: «el negocio cancela un pedido YA aceptado» devuelve COMPLETO, UNA sola vez y solo con permiso.
+     (1) La acción del panel (pedidoCancelar) entra con «ord», exige el dueño / «todo el panel» o «Cobros» («pay») antes de llamar, el actor es la persona
+     de la sesión (a.yo.id) y DoorDash vivo solo con el dueño (puedeDrive: dueno). (2) lib/pedido-cancelar.ts: el turno del pedido (unaCancelacion), el
+     pedido bloqueado (for update) y el estado mirado otra vez dentro de la transacción; la fila única de order_business_cancellations se inserta ANTES de
+     cambiar el estado y, si no entró (on conflict do nothing), no se cancela ni se devuelve; la devolución va por UN camino (devolverAlCancelar con la
+     llave fija «pcx-<pedido>») y, si el cierre de DoorDash ya devolvió (drive_closures con order_cancelled), no se llama (BW). (3) Solo esa pieza escribe la
+     tabla y solo la acción del panel llama cancelarAceptadoNegocio. (4) La base: operation_id único y solo inserción (0433), y nada después lo quita.
+     Al revés: pruebas/alreves/alrevesCancelarAceptado.cjs. De punta a punta: pcx9bx. */
+  cancelarAceptadoUnaVez() {
+    const G = "cancelarAceptadoUnaVez", AP = "apps/web/app/panel/acciones-pedidos.ts", PC = "apps/web/lib/pedido-cancelar.ts", MD = "packages/db/migrations", M = `${MD}/0433_pedido_cancelado_por_negocio.sql`;
+    for (const f of [AP, PC, M]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de «cancelar un pedido aceptado» (BX)");
+    // (1) La acción: permiso antes de llamar, el actor de la sesión.
+    const ac = cuerpoFn(sinComent(AP), "pedidoCancelar");
+    const en = ac.search(/const a = await entrar\(id, "ord"\);\n\s+if \(!a\) return SIN_ACCESO;/), du = ac.search(/const dueno = a\.kind === "owner" \|\| a\.partes\.includes\("all"\);/),
+      pa = ac.search(/if \(!dueno && !a\.partes\.includes\("pay"\)\) return no\(/), ll = ac.search(/cancelarAceptadoNegocio\(/);
+    if (en < 0 || du < 0 || pa < 0 || ll < 0 || !(en < du && du < pa && pa < ll)) falla(G, AP, 0, "pedidoCancelar: entra con «ord» y exige el dueño, «todo el panel» o «Cobros» ANTES de cancelar (mueve dinero)");
+    if (ll >= 0 && !/cancelarAceptadoNegocio\(\{ negocio: a\.negocio\.id, numero: [^,]+, userId: a\.yo\.id, motivo, texto, puedeDrive: dueno \}\)/.test(ac)) falla(G, AP, 0, "pedidoCancelar: el negocio y el actor son los de la sesión (a.negocio.id, a.yo.id) y DoorDash vivo solo con el dueño (puedeDrive: dueno)");
+    // (2) La pieza del servidor.
+    const pc = sinComent(PC), fn = cuerpoFn(pc, "cancelarAceptadoNegocio"), dv = cuerpoFn(pc, "devolverTodo");
+    if (!/const k = await turnoDelPedido\(o0\.id, async \(\)/.test(fn) || !/\nexport function turnoDelPedido<T>\(opId: string, fn: \(\) => Promise<T>\)[^\n]*\{\n\s+return unaCancelacion\(opId, fn\);\n\}/.test(sinComent("apps/web/lib/drive-staff.ts")) || !/if \(!k\.tomado\) return \{ ok: false, msg: CANCELANDO \};/.test(fn)) falla(G, PC, 0, "cancelarAceptadoNegocio: corre en el turno del pedido (turnoDelPedido = unaCancelacion de drive-staff); sin el turno, no hace nada");
+    const fu = fn.search(/from operations o where o\.id = \$1::bigint for update of o`/), re = fn.search(/const p2 = z \? porQueNo\(/), ins = fn.search(/insert into order_business_cancellations \([^)]*\)\s+values \([^`]*?\) on conflict \(operation_id\) do nothing`/),
+      rc = fn.search(/if \(!ins\.rowCount\) return CANCELANDO;/), up = fn.search(/update operations set status = 'cancelled'/), dd = fn.search(/const d = await devolverTodo\(o, x\.userId, nota\);\n\s+await avisar\(/);
+    if ([fu, re, ins, rc, up, dd].some((v) => v < 0) || !(fu < re && re < ins && ins < rc && rc < up && up < dd)) falla(G, PC, 0, "cancelarAceptadoNegocio: pedido bloqueado y estado mirado otra vez, la fila única ANTES de cancelar (si no entró, nada), y la devolución después");
+    if (!/if \(o\.cx\) \{ const d = await devolverTodo\(o, x\.userId, nota\);/.test(fn)) falla(G, PC, 0, "cancelarAceptadoNegocio: el segundo toque solo termina lo que falte por devolverTodo (las mismas llaves)");
+    if (!/if \(!x\.puedeDrive\) return no\(/.test(fn)) falla(G, PC, 0, "cancelarAceptadoNegocio: con DoorDash vivo, solo con puedeDrive (el dueño)");
+    const cie = dv.search(/from drive_closures where operation_id = \$1::bigint and order_cancelled/), ret = dv.search(/if \(cierre\) return devDelCierre\(/), dac = dv.search(/return devolverAlCancelar\(\{[^}]*\}, \{ actorId, motivo, idem: `pcx-\$\{o\.id\}`, por: "business" \}\);/);
+    if (cie < 0 || ret < 0 || dac < 0 || !(cie < ret && ret < dac)) falla(G, PC, 0, "devolverTodo: si el cierre de DoorDash ya devolvió, no se devuelve otra vez (BW); si no, devolverAlCancelar con la llave fija «pcx-<pedido>»");
+    // Revisión de Fable (A1) · Con el cobro capturado, la devolución se ANOTA dentro de la transacción que cancela (después de la fila única), con la llave
+    // fija y nadieMira: si el proceso cae tras el commit, la termina el barrido. Después del commit se manda por ejecutarDevolucionPago.
+    const txi = fn.indexOf("const hecho = await tx(async (c) => {"), txf = fn.indexOf("if (hecho) return { ok: false, msg: hecho };"), cuerpoTx = txi < 0 || txf < 0 ? "" : fn.slice(txi, txf);
+    const an = cuerpoTx.search(/const an = await anotarDevolucionPago\(c, \{ paymentId: pg\.pid, centavos: pg\.falta, por: "business", actorId: x\.userId, motivo: nota, idem: `pcx-\$\{o\.id\}`, nadieMira: true \}\);/);
+    if (an < 0 || an < cuerpoTx.search(/if \(!ins\.rowCount\) return CANCELANDO;/)) falla(G, PC, 0, "cancelarAceptadoNegocio: la devolución del cobro capturado se anota DENTRO de la transacción que cancela (anotarDevolucionPago con «pcx-<pedido>» y nadieMira), después de la fila única");
+    // Revisión de Fable (R2) · Si la anotación no entra (otra devolución en camino), queda dicho y, ya con el commit, la alerta refund_stuck con la llave fija.
+    const tras = txf < 0 ? "" : fn.slice(txf, fn.search(/const d = await devolverTodo\(o, x\.userId, nota\);\n\s+await avisar\(/));
+    if (!/if \(!an\.ok\) sinAnotar = \{/.test(cuerpoTx) || !/if \(sa\) await atascada\(`pcx-\$\{o\.id\}`/.test(tras)) falla(G, PC, 0, "cancelarAceptadoNegocio: si anotarDevolucionPago dice que no (otra devolución en camino), se alerta refund_stuck después del commit y antes de devolver (nunca un caso sin rastro)");
+    if (!/not exists \(select 1 from drive_closures k where k\.operation_id = p\.operation_id and k\.order_cancelled\)/.test(cuerpoTx)) falla(G, PC, 0, "cancelarAceptadoNegocio: la anotación en la transacción no se hace si el cierre de DoorDash ya devolvió (BW)");
+    if (!/if \(pend\) await ejecutarDevolucionPago\(pend\.id, \{ nadieMira: true \}\);/.test(dv)) falla(G, PC, 0, "devolverTodo: la devolución anotada (pendiente) se manda con su misma llave (ejecutarDevolucionPago)");
+    // Revisión de Fable (A3) · Con cierre de DoorDash, nunca «hecha» sin su fila: se vuelve a cerrar y, si sigue sin fila, «fallida» con refund_stuck.
+    const dc = cuerpoFn(pc, "devDelCierre");
+    if (/\?\?\s*\{\s*e:\s*"hecha"/.test(pc) || /e:\s*"hecha"/.test(dc) || !/if \(!d && debe > 0\) \{ await cerrarCierreNegocio\(/.test(dc) || !/await atascada\(llave, debe, p, \{/.test(dc) || !/return \{ e: "fallida", monto: debe \};/.test(dc)) falla(G, PC, 0, "devDelCierre: nunca «hecha» sin la fila de su llave; se vuelve a cerrar (idempotente) y, si sigue sin fila, «fallida» y la alerta refund_stuck");
+    // Revisión de Fable (R1) · La devolución del cierre que Stripe rechazó («fallida») también alerta (cerrarDrive la pide sin nadieMira: cobros no alerta).
+    if (!/if \(d\) \{\n\s+if \(d\.e === "fallida"\) await atascada\(llave,/.test(dc) || !/alertar\("refund_stuck", `cancelacion:\$\{llave\}`/.test(cuerpoFn(pc, "atascada"))) falla(G, PC, 0, "devDelCierre: si la devolución del cierre de DoorDash quedó «fallida», la alerta refund_stuck (una por llave) antes de decirlo");
+    // Revisión de Fable (R4) · cerrarCierreNegocio solo termina un cierre que ya existe: nunca lo crea.
+    const ccn = cuerpoFn(sinComent("apps/web/lib/drive-staff.ts"), "cerrarCierreNegocio"), iHay = ccn.search(/from drive_closures where delivery_id = \$1::bigint and order_cancelled`/), iNo = ccn.search(/if \(!hay\) return false;/), iCd = ccn.search(/cerrarDrive\(/);
+    if (iHay < 0 || iNo < 0 || iCd < 0 || !(iHay < iNo && iNo < iCd)) falla(G, PC, 0, "cerrarCierreNegocio: mira que el cierre (con el pedido cancelado) exista antes de llamar a cerrarDrive; si no existe, no hace nada");
+    if ((pc.match(/\bdevolverAlCancelar\(/g) ?? []).length !== 1 || /\b(?:devolverOperacion|devolverPago|soltarRetencion)\(/.test(pc)) falla(G, PC, 0, "una sola devolución: devolverAlCancelar en devolverTodo y nada más (ni devolverOperacion, devolverPago ni soltarRetencion sueltos)");
+    // (3) Quién escribe la tabla y quién llama.
+    for (const f of codigo) {
+      if (!/^apps\/web\/.*\.(tsx?|jsx?|mjs)$/.test(f) || f.includes("node_modules") || f.includes("/.next/")) continue;
+      const t = sinComent(f);
+      if (f !== PC && /insert into order_business_cancellations\b/i.test(t)) falla(G, f, 0, "solo lib/pedido-cancelar.ts escribe order_business_cancellations (la fila es el candado de «una vez»)");
+      if (f !== PC && f !== AP && /\bcancelarAceptadoNegocio\b/.test(t)) falla(G, f, 0, "cancelarAceptadoNegocio solo se llama desde la acción del panel (pedidoCancelar: permiso y sesión)");
+    }
+    // (4) La base: única y solo inserción; nada después lo quita.
+    const m = readFileSync(M, "utf8").replace(/--.*$/gm, "");
+    if (!/operation_id\s+bigint not null unique references operations \(id\)/.test(m)) falla(G, M, 0, "order_business_cancellations.operation_id es único (una fila por pedido)");
+    if (!/create trigger order_business_cancellations_no_cambia before update or delete on order_business_cancellations/.test(m)) falla(G, M, 0, "order_business_cancellations es solo de inserción (trigger before update or delete)");
+    for (const x of readdirSync(MD).filter((y) => y.endsWith(".sql") && y > "0433_pedido_cancelado_por_negocio.sql").sort()) {
+      const t = readFileSync(`${MD}/${x}`, "utf8").replace(/--.*$/gm, "").toLowerCase();
+      if (/drop trigger (?:if exists )?order_business_cancellations_no_cambia|alter table (?:if exists )?order_business_cancellations[^;]*(?:drop constraint|disable trigger)|drop table (?:if exists )?order_business_cancellations/.test(t)) falla(G, `${MD}/${x}`, 0, "una migración afloja order_business_cancellations (su única o su solo inserción)");
+    }
+  },
+
   /* 9dd-3 (BO; plan doordash-drive.md §4.7) · driveDineroConPermiso: el dinero de Drive que mueve una PERSONA del equipo pasa por UNA puerta
      (lib/drive-staff.ts), que exige el permiso de dinero (tx:aprobar) y la ciudad de la entrega dentro de las de su rol ANTES de mover nada, y audita
      después. Las funciones crudas de lib/drive-dinero.ts (cerrarDrive, creditoDoorDash, devolverCulpaDoorDash) solo las importan el despacho y esa
@@ -28831,6 +28894,7 @@ const guardianes = {
     // [archivo (o «fn:<función de la base>»), fragmento único del texto, por qué vale para fijo e independiente]
     const SITIOS = [
       ["apps/web/app/api/repartidor/foto/route.ts", "select o.id::text from operations o join delivery_drivers d on d.id = o.driver_id", "la foto de la prueba la sube quien lleva ESE pedido (d.id = o.driver_id), sea fijo o independiente; el negocio sale del pedido, no del repartidor"],
+      ["apps/web/lib/pedido-cancelar.ts", "(select d.user_id::text from delivery_drivers d where d.id = o.driver_id)", "BX · el repartidor que ESTE pedido tiene asignado (o.driver_id) recibe el aviso de que se canceló: vale igual para un fijo o un independiente"],
       ["apps/web/lib/chofer.ts", "select r.business_id as biz from trip_runs r join delivery_drivers d on d.id = r.driver_id", "la salida (trip_runs) es del negocio y él la asigna a SUS choferes (asignarChofer acota business_id): un independiente nunca tiene una"],
       ["apps/web/lib/repartidor-admin.ts", "o.business_id as biz, o.city_id as city from operations o join delivery_drivers d on d.id = o.driver_id where o.number = $1 and d.user_id = $2", "la incidencia de un pedido que llevó esa persona: el negocio y la ciudad salen del pedido, valga para fijo o independiente"],
       ["apps/web/lib/repartidor-admin.ts", "update delivery_drivers set online = false where user_id = $1 and status = 'active'", "una sanción de To'Latino desconecta a la persona en TODAS sus fuentes: lo que la mantiene fuera es la base (delivery_drivers_fuente y driver_profiles_antes miran repartidor_sancionado, y la sanción ya está escrita); esto y el perfil la apagan a la vista"],

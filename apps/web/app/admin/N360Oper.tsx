@@ -54,6 +54,20 @@ export function N360Oper({ o, id, grupo, desk }: { o: Oper360; id: string; grupo
     { type: "chart", k: E2("VISTAS · 7 DÍAS", "VIEWS · 7 DAYS"), v: String(o.dias.reduce((a, d) => a + d.n, 0)),
       bars: o.dias.map((d, i) => ({ h: `${Math.max(4, Math.round((d.n / max7) * 84))}px`, on: i === o.dias.length - 1, l: dow[new Date(`${d.d}T12:00:00Z`).getUTCDay()] })) },
   ];
+  // BX · Cancelaciones de pedidos ya aceptados (las hizo el negocio): la tasa de 30 días (derivada en la base) y las últimas con su motivo.
+  const ETAPA: Record<string, string> = { accepted: E2("aceptado", "accepted"), preparing: E2("en cocina", "in the kitchen"), ready: E2("listo", "ready") };
+  const cxB: Bloque[] = o.cx.aceptados || o.cx.filas.length ? [
+    { type: "group", k: E2("CANCELACIONES DEL NEGOCIO · 30 D", "BUSINESS CANCELLATIONS · 30 D") },
+    { type: "kpis", cols: desk ? "repeat(3,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [
+      { k: E2("TASA", "RATE"), v: `${o.cx.tasa} %`, s: E2("de los pedidos aceptados", "of accepted orders") },
+      { k: E2("CANCELÓ", "CANCELLED"), v: String(o.cx.cancelados), s: E2(`de ${o.cx.aceptados} aceptados`, `of ${o.cx.aceptados} accepted`) },
+    ] },
+    o.cx.filas.length
+      ? { type: "rows", k: E2("ÚLTIMAS, CON SU MOTIVO", "LATEST, WITH THEIR REASON"), items: o.cx.filas.map((x) => ({ key: `cx${x.num}`, icon: "close", t: `${E2("Pedido", "Order")} ${x.num} · ${en ? x.m.en : x.m.es}`,
+          s: [x.etapa ? ETAPA[x.etapa] ?? x.etapa : "", x.drive ? "DoorDash" : "", x.rep ? E2("con repartidor propio", "with own driver") : "", x.quien, dia(x.at, en)].filter(Boolean).join(" · "), chev: true,
+          onClick: () => router.push(`/admin/transacciones?q=${encodeURIComponent(x.num)}`) })) }
+      : { type: "note", tone: "info", icon: "check", t: E2("No ha cancelado pedidos aceptados.", "It has not cancelled accepted orders.") },
+  ] : [];
   const top = o.toques[0]?.n ?? 1;
   const free: Bloque[] = o.free ? [{ type: "note", tone: "info", icon: "info", t: E2(`Free: le ${o.free.quedan === 1 ? "queda" : "quedan"} ${o.free.quedan} de ${o.free.cap} pedidos o citas en línea este mes; después, Llamar.`, `Free: ${o.free.quedan} of ${o.free.cap} online orders or bookings left this month; then, Call.`),
     cta: E2("Ir a Planes", "Go to Plans"), onCta: () => router.push("/admin/planes?tab=subs") }] : [];
@@ -71,7 +85,7 @@ export function N360Oper({ o, id, grupo, desk }: { o: Oper360; id: string; grupo
       <PanelBloques bloques={B} />
       {o.toques.length ? <A.HBars label={E2("LO QUE TOCAN EN SU FICHA", "WHAT PEOPLE TAP ON THEIR PAGE")} help={E2("30 días", "30 days")}
         items={o.toques.map((t) => ({ label: toque[t.k] ?? t.k, width: `${Math.round((t.n / top) * 100)}%`, color: "var(--tl-action)", value: String(t.n) }))} /> : null}
-      <PanelBloques bloques={[...free, ...lista]} />
+      <PanelBloques bloques={[...cxB, ...free, ...lista]} />
     </>
   );
 }

@@ -38,6 +38,7 @@ con efectivo al entregar. Versión: 25 nov 2026. Audiencia: negocio. Tema: panel
 | Pedidos en línea apagado o pausado por To’Latino | La página y el menú se ven, pero nadie pide en la app; el motivo sale arriba. |
 | Dos personas del equipo responden a la vez | Gana la primera; la otra ve «Este pedido ya cambió». |
 | Sin acceso a «Hoy y pedidos» | «Sin acceso a esta área»; el detalle de un pedido no se abre. |
+| Tienes que cancelar un pedido que ya aceptaste | **Cancelar pedido** en su detalle, con el motivo: el cliente recibe todo de vuelta y el aviso; cuenta en tu tasa de cancelaciones. Ver «Cancelar un pedido ya aceptado». |
 
 Cada paso queda en el historial del pedido y en la auditoría.
 
@@ -85,6 +86,7 @@ por SMS y en el teléfono llegan con las notificaciones.
 | Online orders turned off or paused by To’Latino | The page and the menu show, but nobody orders in the app; the reason shows at the top. |
 | Two people on the team respond at the same time | The first one wins; the other sees «This order already changed». |
 | No access to «Today and orders» | «No access to this area»; an order's detail does not open. |
+| You have to cancel an order you already accepted | **Cancel order** on its detail, with the reason: the client gets everything back and the notice; it counts in your cancellation rate. See «Cancel an accepted order». |
 
 Every step goes into the order's history and the audit trail.
 

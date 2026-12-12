@@ -11,7 +11,7 @@ import { repAsignar, repOfertaCancelar, repOfrecer, repRecogido } from "./accion
 import { rutaBloque, type RutaUi } from "./RutaPanel";
 import { driveCancelar } from "./acciones-drive";
 import type { DriveVista } from "@/lib/drive-panel";
-import { ayudaReponer, ayudaResponder, pedidoDevolver, pedidoPaso, pedidoPedirResena, pedidoSeguimiento, pedidosAjustes, pedidosModulo } from "./acciones-pedidos";
+import { ayudaReponer, ayudaResponder, pedidoCancelar, pedidoDevolver, pedidoPaso, pedidoPedirResena, pedidoSeguimiento, pedidosAjustes, pedidosModulo } from "./acciones-pedidos";
 import type { Ctx, Editor } from "./Panel";
 import { clientesTabs, hoyMesas } from "./Reservas";
 import { hoyCitas } from "./Citas";
@@ -28,7 +28,8 @@ export type PedPanel = {
 };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null; tail?: (Bloque | null)[] };
 import { usd as money } from "@/lib/dinero-comun";
-import { notaAlSoltar } from "@/lib/devolucion-cancelar";
+import { notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
+import { MOTIVOS_CX_NEG, MOTIVO_CX_NEG_L, OTRO_MAX, OTRO_MIN, motivoCxNegTexto, type MotivoCxNeg } from "@/lib/pedido-cancelar-comun";
 const PAGO_L = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { held: E2("retenido", "held"), captured: E2("cobrado", "charged"), released: E2("liberado", "released"), refunded: E2("devuelto", "refunded"), partially_refunded: E2("devuelto en parte", "partly refunded"), failed: E2("falló", "failed") }; };
 const TG = (E2: Ctx["E2"]): Record<string, [string, string] | undefined> => ({
   ok: [E2("ACEPTADO", "ACCEPTED"), "signal"], ready: [E2("LISTO PARA RECOGER", "READY"), "signal"], out: [E2("EN CAMINO", "ON THE WAY"), "action"], done: [E2("LISTO", "DONE"), "neutral"],
@@ -319,8 +320,57 @@ export function pedidoDetalle(c: Ctx): Sec {
       help: ENT.seguimiento ? E2("El cliente ya lo ve en su pedido.", "The client already sees it in their order.") : E2("Pega el enlace de la app externa: el cliente lo ve en su pedido.", "Paste the external app's link: the client sees it in their order.") },
       { type: "acts", items: [{ l: E2("Guardar enlace", "Save link"), v: "secondary", icon: "check", off: c.pending || !val.trim() || val === ENT.seguimiento, onClick: () => c.run(() => pedidoSeguimiento(c.d.id, x.numero, val), E2("Enlace guardado: el cliente ya lo ve.", "Link saved: the client sees it now.")) }] });
   }
+  out.push(...cancelarBloques(c, x));
   out.push(...ayudaBloques(c, x.numero));
   return { blocks: out, ed: null };
+}
+
+/* BX (12 dic) · «Cancelar pedido» de un pedido YA aceptado (aceptado, en cocina o listo), con motivo. Como DoorDash Merchant (Issue with order › cancelar con
+   motivo de una lista y el aviso de que cuenta en tu tasa), Uber Eats Manager (motivo obligatorio; «otro» con texto) y Grubhub (cancelar seguido pausa al
+   restaurante). La hoja dice qué pasa antes de confirmar: devolución completa al cliente, cuenta en tu tasa, DoorDash y el repartidor si aplica.
+   Lo decide el servidor (acciones-pedidos › pedidoCancelar · lib/pedido-cancelar.ts); aquí solo se muestra a quien puede: el dueño, «todo el panel» o
+   «Hoy y pedidos» + «Cobros»; con DoorDash vivo, solo el dueño. */
+function cancelarBloques(c: Ctx, x: DetallePed): (Bloque | null)[] {
+  const { E2, es } = c, out: (Bloque | null)[] = [];
+  if (x.st === "cx" && x.cxNeg) {
+    const m = motivoCxNegTexto(x.cxNeg.m, x.cxNeg.t);
+    // M1 · Lo que dice del dinero sale de lo que de verdad pasó (la base), nunca de lo decidido.
+    const DIN: Record<string, [string, string]> = {
+      efectivo: ["Pagaba en efectivo o en el local: no había dinero que devolver.", "They were paying cash or at the store: there was no money to refund."],
+      hecha: ["El cliente ya recibió su dinero de vuelta.", "The client already got their money back."],
+      en_camino: ["La devolución al cliente va en camino y se termina sola.", "The refund to the client is on its way and finishes by itself."],
+      fallida: ["La devolución al cliente no salió todavía: el equipo de To'Latino la revisa y la resuelve.", "The refund to the client has not gone through yet: the To'Latino team reviews and resolves it."],
+      liberada: ["La retención de su tarjeta se soltó: no se le cobró nada.", "The hold on their card was released: they were not charged."],
+      retenida: ["La retención de su tarjeta todavía no se suelta: se sigue soltando sola y el equipo de To'Latino tiene el aviso.", "The hold on their card has not been released yet: it keeps being released automatically and the To'Latino team has the alert."],
+    };
+    const dn = DIN[x.cxNeg.dinero] ?? DIN.en_camino!;
+    out.push({ type: "note", tone: x.cxNeg.dinero === "fallida" || x.cxNeg.dinero === "retenida" ? "warn" : "ink", icon: "close", t: E2(`Cancelaste este pedido: ${m.es}. ${dn[0]} El cliente recibió el aviso con el motivo.`, `You cancelled this order: ${m.en}. ${dn[1]} The client got the notice with the reason.`) });
+    return out;
+  }
+  const dueno = c.d.kind === "owner" || c.d.partes.includes("all"), puede = dueno || (c.d.partes.includes("ord") && c.d.partes.includes("pay"));
+  // «En camino» (out) NO: la comida ya salió (Ayuda / soporte). Solo aceptado, en cocina o listo, y sin recoger por el repartidor propio.
+  if (!puede || !["ok", "ready"].includes(x.st) || x.rep9n?.recogido) return out;
+  if (x.drive?.vivo && !dueno) return out;
+  const key = `cxp:${x.numero}`, h = c.ui[key] as { m: MotivoCxNeg | null; t: string } | null | undefined;
+  if (!h) { out.push({ type: "acts", pt: "4px", items: [{ l: E2("Cancelar pedido", "Cancel order"), v: "secondary", icon: "close", off: c.pending, onClick: () => c.setUi({ [key]: { m: null, t: "" } }) }] }); return out; }
+  const pg = x.pago, tarjeta = !!pg && (pg.estado === "held" || pg.estado === "captured" || pg.estado === "partially_refunded"), resta = pg ? money(pg.monto - pg.devuelto) : "";
+  const dinero = !tarjeta ? (pg ? E2("No queda dinero de la tarjeta por devolver.", "There is no card money left to refund.") : E2("Pagaba en efectivo o en el local: no hay dinero que devolver.", "They were paying cash or at the store: there is no money to refund."))
+    : pg!.estado === "held" ? E2(`Soltamos los ${resta} retenidos en su tarjeta: no se le cobra nada.`, `We release the ${resta} held on their card: they are not charged.`)
+    : E2(`Le devolvemos todo al cliente (${resta}) a su tarjeta.`, `We refund the client in full (${resta}) to their card.`);
+  const partes = [dinero, E2("El cliente recibe el aviso con el motivo.", "The client gets the notice with the reason."),
+    x.drive?.vivo ? E2("Cancelamos también el viaje de DoorDash: lo que DoorDash cobre lo paga el negocio. Si ya tiene Dasher, pasa a soporte y el pedido sigue.", "We also cancel the DoorDash trip: what DoorDash charges is paid by the business. If it already has a Dasher, it goes to support and the order stays.") : "",
+    x.repartidor ? E2(`${x.repartidor.nombre} deja de verlo en su app y recibe el aviso.`, `${x.repartidor.nombre} stops seeing it in their app and gets the notice.`) : "",
+    E2("Cuenta en tu tasa de cancelaciones, que ve To'Latino.", "It counts in your cancellation rate, which To'Latino sees.")].filter(Boolean).join(" ");
+  const tOk = h.m !== "otro" || (h.t.trim().length >= OTRO_MIN && h.t.trim().length <= OTRO_MAX);
+  out.push({ type: "group", k: E2("CANCELAR PEDIDO", "CANCEL ORDER") });
+  out.push({ type: "chips", k: E2("¿POR QUÉ? · LO VE EL CLIENTE", "WHY? · THE CLIENT SEES IT"), items: MOTIVOS_CX_NEG.map((m) => ({ l: es ? MOTIVO_CX_NEG_L[m].es : MOTIVO_CX_NEG_L[m].en, v: h.m === m ? "selected" : "filter", onClick: () => c.setUi({ [key]: { ...h, m } }) })) });
+  if (h.m === "otro") out.push({ type: "field", k: E2("CUÉNTALE EL MOTIVO", "TELL THEM THE REASON"), val: h.t, max: OTRO_MAX, count: `${h.t.length}/${OTRO_MAX}`, ph: E2("Ej.: se fue la luz en la cocina", "E.g. the kitchen lost power"), onChange: (v: string) => c.setUi({ [key]: { ...h, t: v.slice(0, OTRO_MAX) } }) });
+  out.push({ type: "note", tone: "danger", icon: "warning", t: partes });
+  out.push({ type: "acts", items: [
+    { l: tarjeta ? E2("Sí, cancelar y devolver", "Yes, cancel and refund") : E2("Sí, cancelar", "Yes, cancel"), v: "primary", icon: "close", off: c.pending || !h.m || !tOk,
+      onClick: () => c.run(() => pedidoCancelar(c.d.id, x.numero, h.m ?? "", h.t), (r: { devolucion?: DevCuenta }) => { const t = textoPanelCancelar(r?.devolucion); return `${E2("Pedido cancelado.", "Order cancelled.")} ${E2(t.es, t.en)}`; }, () => c.setUi({ [key]: null })) },
+    { l: E2("No, volver", "No, go back"), v: "ghost", off: c.pending, onClick: () => c.setUi({ [key]: null }) }] });
+  return out;
 }
 
 /* Clientes › Pedidos: filtro, búsqueda por nombre o número y «Ver más». */

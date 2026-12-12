@@ -146,6 +146,17 @@ contactos (toques en su ficha: Llamar, WhatsApp, Cómo llegar…), pedidos o cit
 tocan en su ficha y, si es Free, cuántos pedidos o citas en línea le quedan este mes. Abajo, sus operaciones de 90 días por tipo (Pedidos,
 Citas, Mesas, Boletos, Apartados), de 8 en 8; tocar una abre Transacciones con su número. Solo la ve quien ve Transacciones (como Dinero).
 
+## Cancelaciones del negocio (12 dic, BX)
+Cuando un negocio cancela un pedido que **ya había aceptado** (desde su panel, con un motivo de la lista), el cliente recibe todo su dinero de
+vuelta y la cancelación cuenta en la **tasa de cancelaciones** del negocio: de sus pedidos aceptados en 30 días, cuántos canceló él. La tasa la
+calcula la base (no se guarda ni se edita). Dónde se ve:
+- **Negocios › Cancelaciones:** los negocios de tus ciudades que cancelaron pedidos aceptados en 30 días, la tasa más alta primero, con cuántos de
+  cuántos y el último motivo. En rojo desde 3 % (referencia del sector: 1.5–3 %; el umbral lo decide el fundador). Tocar uno abre su 360° › Operación.
+- **360° › Operación › Cancelaciones del negocio · 30 d:** la tasa, cuántos canceló de cuántos aceptados y las últimas 10 con su motivo (o el texto
+  de «otro»), en qué estado estaba, si tenía DoorDash o repartidor propio, quién lo hizo y cuándo; cada una abre Transacciones. Solo la ve quien ve
+  Transacciones.
+Cada cancelación queda también en la auditoría (`pedido.cancelar_aceptado`) y en el historial del pedido.
+
 ## Tu propio negocio (30 nov)
 Si eres su dueño, estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto), o lo es una cuenta que To'Latino juntó con la tuya, su 360° sale con el candado arriba, en cada pestaña: «Este negocio es tuyo (…): desde aquí no cambias nada de él. Lo hace otra
 persona del equipo; lo tuyo, en tu panel.» No sale ninguna acción y el servidor rechaza cada una con ese mensaje: ni su estado (ocultar, suspender,
@@ -300,6 +311,17 @@ contacts (taps on its page: Call, WhatsApp, Directions…), orders or bookings a
 page and, if it is Free, how many online orders or bookings it has left this month. Below, its operations from the last 90 days by type (Orders,
 Bookings, Tables, Tickets, Holds), 8 at a time; tapping one opens Transactions with its number. Only people who can see Transactions see it
 (like Money).
+
+### Business cancellations (Dec 12, BX)
+When a business cancels an order it **had already accepted** (from its dashboard, with a reason from the list), the client gets all their money
+back and the cancellation counts in the business's **cancellation rate**: of its accepted orders in 30 days, how many it cancelled. The database
+calculates the rate (it is never stored or edited). Where you see it:
+- **Businesses › Cancellations:** businesses in your cities that cancelled accepted orders in 30 days, highest rate first, with how many of how
+  many and the latest reason. Red from 3 % (industry reference: 1.5–3 %; the founder decides the threshold). Tapping one opens its 360° › Operations.
+- **360° › Operations › Business cancellations · 30 d:** the rate, how many it cancelled out of how many accepted, and the latest 10 with their
+  reason (or the «other» text), what state it was in, whether it had DoorDash or its own driver, who did it and when; each opens Transactions. Only
+  those who see Transactions see it.
+Each cancellation also goes into the audit trail (`pedido.cancelar_aceptado`) and the order's history.
 
 ### Your own business (Nov 30)
 If you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is, its 360° shows the lock at the top, on every tab: «This business is yours (…): you can't change anything on it from here.
