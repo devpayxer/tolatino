@@ -170,7 +170,7 @@ export async function pedidosHoy(negocio: string, op: OpcHoy = {}) {
       order by ${orden ? `${orden} desc, o.id desc` : `${K1}, ${K2}, o.id`}
       limit ${h === "pend" ? 200 : PAGINA_HOY + 1}`, v);
   const pag = r.rows.slice(0, h === "pend" ? undefined : PAGINA_HOY);
-  const filas: FilaHoy[] = pag.map((x) => ({ ...fila(x), lleva: x.mode !== "delivery" ? null : x.drive ? "doordash" as const : x.ext ? "ext" as const : "equipo" as const }));
+  const filas: FilaHoy[] = pag.map((x) => ({ ...fila(x), lleva: x.mode !== "delivery" ? null : x.drive && drive ? "doordash" as const : x.ext ? "ext" as const : "equipo" as const }));
   return {
     h, q: busca, modo, quien, prog, drive, filas, desde: !!antes, mas: h !== "pend" && r.rows.length > PAGINA_HOY ? pag[pag.length - 1]!.clave : null,
     cuentas: { pend: cu.pend, cocina: cu.cocina, listos: cu.listos, camino: cu.camino, hechos: cu.hechos, todos: cu.todos } as Record<TabHoy, number>,
