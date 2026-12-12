@@ -10998,7 +10998,7 @@ const guardianes = {
       if (/\|\| true|set \+e|apt(-get)? update/.test(c)) falla(G, PA, 0, "preparar-apt.sh no se calla errores (|| true, set +e) ni pide índices él mismo (eso lo hace cada trabajo después)");
     }
     // (1b) En cada trabajo y en cada acción, lo que pide índices va después de preparar-apt.sh.
-    const PIDE = /\bapt(?:-get)? update\b|\bplaywright install\b[^\n]*--with-deps\b|\bplaywright install-deps\b|\bapt\.postgresql\.org\.sh\b|\badd-apt-repository\b(?![^\n]*\s-n\b)/;
+    const PIDE = /\bapt(?:-get)? update\b|\bplaywright(?:@[\w.-]+)?\s+install\b[^\n]*--with-deps\b|\bplaywright(?:@[\w.-]+)?\s+install-deps\b|\bapt\.postgresql\.org\.sh\b|\badd-apt-repository\b(?![^\n]*\s-n\b)/;
     const PREPARA = /^\s*bash scripts\/ci\/preparar-apt\.sh(\s|$)/;
     const pideIndices = (l) => {
       if (PIDE.test(l)) return true;
@@ -11025,7 +11025,7 @@ const guardianes = {
       const iPrep = ls.findIndex((l) => PREPARA.test(l));
       if (iPrep < 0 || iPrep > iPide) falla(G, f, 0, `«${id}» pide índices de apt («${ls[iPide].trim().slice(0, 90)}») sin pasar antes por «bash scripts/ci/preparar-apt.sh» (el repositorio de Microsoft contesta 403 y se lleva el paso)`);
     }
-    const ESPERADOS = ["ci.yml:imagenes", "estado-sandbox.yml:fotos", "entorno-pruebas/action.yml"];
+    const ESPERADOS = ["ci.yml:imagenes", "estado-sandbox.yml:fotos", "tiendas.yml:capturas", "entorno-pruebas/action.yml"];
     if (conIndices.join(",") !== ESPERADOS.join(",")) falla(G, DIR, 0, `los trabajos que piden índices de apt son ${conIndices.join(", ") || "ninguno"} y se esperaban ${ESPERADOS.join(", ")} (si cambia, se cambia aquí y en alrevesCiFuentesExternas)`);
     // (2a) imagen.sh fija la huella y tiene el espejo.
     const im = existsSync(IM) ? sinComent(readFileSync(IM, "utf8")) : "";
@@ -11033,8 +11033,13 @@ const guardianes = {
     else {
       if (!/^set -euo pipefail$/m.test(im)) falla(G, IM, 0, "imagen.sh corre con set -euo pipefail");
       if (!/\[\[ "\$HUELLA" =~ \^sha256:\[0-9a-f\]\{64\}\$ \]\] \|\| \{[^\n]*exit 2; \}/.test(im)) falla(G, IM, 0, "imagen.sh exige una huella sha256 completa (sin huella el espejo podría dar otra imagen)");
-      if (!/timeout -k 15 "\$tope" docker pull -q "\$origen@\$HUELLA"/.test(im) || /docker pull(?![^\n]*"\$origen@\$HUELLA")/.test(im)) falla(G, IM, 0, "imagen.sh baja SIEMPRE por la huella (origen@sha256), con tope de tiempo");
-      if (!/\nbaja "docker\.io\/\$REPO" \d+ \d+ \d+ && exit 0\n/.test(im) || !/\nbaja "mirror\.gcr\.io\/\$REPO" \d+ \d+ && exit 0\n/.test(im) || !/\nexit 1\s*$/.test(im)) falla(G, IM, 0, "imagen.sh intenta Docker Hub con reintentos y, si no, el espejo mirror.gcr.io con la misma huella; si ninguno, falla");
+      if (!/timeout -k 5 "\$tope" docker pull -q "\$origen@\$HUELLA"/.test(im) || /docker pull(?![^\n]*"\$origen@\$HUELLA")/.test(im)) falla(G, IM, 0, "imagen.sh baja SIEMPRE por la huella (origen@sha256), con tope de tiempo");
+      if (!/\nbaja "docker\.io\/\$REPO" "\$HASTA_HUB" \d+ \d+ \d+ && exit 0\n/.test(im) || !/\nbaja "mirror\.gcr\.io\/\$REPO" "\$HASTA" \d+ \d+ && exit 0\n/.test(im) || !/\nexit 1\s*$/.test(im)) falla(G, IM, 0, "imagen.sh intenta Docker Hub con reintentos y, si no, el espejo mirror.gcr.io con la misma huella; si ninguno, falla");
+      // La etiqueta que ya está solo vale si es la huella fijada (Id o RepoDigests); si no, se baja la fijada y se retaguea.
+      if (!/aqui=\$\(docker image inspect --format '\{\{\.Id\}\} \{\{join \.RepoDigests " "\}\}' "\$REF" 2> \/dev\/null\)/.test(im) || !/case " \$aqui " in \*" \$HUELLA "\*\|\*"@\$HUELLA "\*\) exit 0 ;; esac/.test(im) || /docker image inspect[^\n]*"\$REF"[^\n]*; then exit 0; fi/.test(im)) falla(G, IM, 0, "imagen.sh da por buena la etiqueta local solo si es la huella fijada (su Id o una de sus RepoDigests)");
+      // Presupuesto por llamada: base.sh baja dos imágenes dentro de los 600 s con que la llama el entorno de pruebas.
+      const pr = /PRESUPUESTO="\$\{IMAGEN_PRESUPUESTO:-(\d+)\}"/.exec(im), ea0 = existsSync(".github/actions/entorno-pruebas/action.yml") ? readFileSync(".github/actions/entorno-pruebas/action.yml", "utf8") : "", tb = /reintenta (\d+) bash pruebas\/servir\/base\.sh/.exec(ea0);
+      if (!pr || !tb || 2 * Number(pr[1]) + 150 > Number(tb[1]) || !/\[ "\$queda" -ge 10 \] \|\| return 1/.test(im) || !/\[ "\$queda" -lt "\$tope" \] && tope="\$queda"/.test(im)) falla(G, IM, 0, `imagen.sh tiene un presupuesto por llamada (IMAGEN_PRESUPUESTO) que respeta cada intento y en el que caben las dos imágenes de base.sh con margen (2 × presupuesto + 150 s ≤ el tope de base.sh${tb ? ", " + tb[1] + " s" : ""})`);
     }
     // (2b) Las imágenes de Docker Hub de las pruebas: por imagen.sh con su huella y «docker run --pull never».
     const IMAGENES = { "postgis/postgis:16-3.5": "sha256:94146ac37bc61e2322f88016056c5920729cb8c64c8542ed590af8fc2abdac07", "dxflrs/garage:v2.1.0": "sha256:4c9b34c113e61358466e83fd6e7d66e6d18657ede14b776eb78a93ee8da7cf6a" };

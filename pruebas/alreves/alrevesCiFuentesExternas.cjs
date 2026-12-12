@@ -10,7 +10,7 @@ const R = path.resolve(__dirname, '..', '..');
 const G = 'ciFuentesExternas';
 const CI = '.github/workflows/ci.yml', EA = '.github/actions/entorno-pruebas/action.yml', ES = '.github/workflows/estado-sandbox.yml',
   RS = '.github/workflows/sandbox-rescate.yml', CG = '.github/workflows/carga.yml', PA = 'scripts/ci/preparar-apt.sh', AGE = 'scripts/ci/instalar-age.sh',
-  IM = 'pruebas/servir/imagen.sh', B = 'pruebas/servir/base.sh';
+  IM = 'pruebas/servir/imagen.sh', B = 'pruebas/servir/base.sh', TI = '.github/workflows/tiendas.yml';
 const PREP_CI = '          bash scripts/ci/preparar-apt.sh\n';
 const casos = [
   // (1) apt · la acción del entorno de pruebas (punta a punta, al revés, dispositivos, confirmación, anchos) sin preparar apt
@@ -22,6 +22,10 @@ const casos = [
   // … un trabajo nuevo que pide índices sin prepararlos (apt-get update, Playwright install-deps, apt update, add-apt-repository sin -n)
   ['rescate: apt-get update nuevo', [[RS, 'sudo apt-get install -y -q sshpass', 'sudo apt-get update -q && sudo apt-get install -y -q sshpass']]],
   ['rescate: playwright install-deps', [[RS, 'sudo apt-get install -y -q sshpass', 'npx playwright install-deps chromium && sudo apt-get install -y -q sshpass']]],
+  // … Playwright con versión (npx -y playwright@x.y.z …), como en tiendas.yml
+  ['tiendas: capturas sin preparar-apt', [[TI, '          bash scripts/ci/preparar-apt.sh   # 12 dic', '          # bash scripts/ci/preparar-apt.sh   # 12 dic']]],
+  ['rescate: playwright@versión install --with-deps', [[RS, 'sudo apt-get install -y -q sshpass', 'npx -y playwright@1.63.0 install --with-deps chromium && sudo apt-get install -y -q sshpass']]],
+  ['rescate: playwright@versión install-deps', [[RS, 'sudo apt-get install -y -q sshpass', 'npx -y playwright@1.63.0 install-deps chromium && sudo apt-get install -y -q sshpass']]],
   ['rescate: apt update', [[RS, 'sudo apt-get install -y -q sshpass', 'sudo apt update && sudo apt-get install -y -q sshpass']]],
   ['rescate: add-apt-repository sin -n', [[RS, 'sudo apt-get install -y -q sshpass', 'sudo add-apt-repository -y universe && sudo apt-get install -y -q sshpass']]],
   // … o lo hace por dentro de un script (bash x.sh con apt-get update dentro)
@@ -33,10 +37,15 @@ const casos = [
   ['preparar-apt con || true', [[PA, '/etc/apt/sources.list; echo "apt: renglones', '/etc/apt/sources.list || true; echo "apt: renglones']]],
   ['preparar-apt no apaga sources.list', [[PA, 's|^([^#]*packages\\.microsoft\\.com)|# (preparar-apt.sh) \\1|', 's|^$||']]],
   // (2a) imagen.sh pierde el espejo, la huella o su validación
-  ['imagen.sh sin espejo', [[IM, 'baja "mirror.gcr.io/$REPO" 120 10 && exit 0\n', '']]],
+  ['imagen.sh sin espejo', [[IM, 'baja "mirror.gcr.io/$REPO" "$HASTA" 100 10 && exit 0\n', '']]],
   ['imagen.sh por etiqueta', [[IM, 'docker pull -q "$origen@$HUELLA"', 'docker pull -q "$origen:${REF##*:}"']]],
   ['imagen.sh sin validar la huella', [[IM, '[[ "$HUELLA" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "imagen.sh: la huella tiene que ser sha256:<64 hex> («$HUELLA»)" >&2; exit 2; }\n', '']]],
-  ['imagen.sh sin Docker Hub con reintentos', [[IM, 'baja "docker.io/$REPO" 75 10 30 && exit 0\n', '']]],
+  ['imagen.sh sin Docker Hub con reintentos', [[IM, 'baja "docker.io/$REPO" "$HASTA_HUB" 45 10 20 && exit 0\n', '']]],
+  // … da por buena la etiqueta local sin mirar su huella (una imagen vieja o de otro origen con el mismo nombre)
+  ['imagen.sh acepta la etiqueta sin comparar la huella', [[IM, '  case " $aqui " in *" $HUELLA "*|*"@$HUELLA "*) exit 0 ;; esac\n', '  exit 0\n']]],
+  // … presupuesto que no cabe (2 imágenes en los 600 s de base.sh) o intentos que no lo respetan
+  ['imagen.sh con un presupuesto que no cabe', [[IM, 'IMAGEN_PRESUPUESTO:-200}', 'IMAGEN_PRESUPUESTO:-400}']]],
+  ['imagen.sh sin recortar el intento al presupuesto', [[IM, '    [ "$queda" -lt "$tope" ] && tope="$queda"\n', '']]],
   // (2b) base.sh: sin --pull never, sin imagen.sh, otra huella, o la etiqueta suelta
   ['base.sh sin --pull never (postgis)', [[B, 'docker run -d --pull never --name "$DB_CONT"', 'docker run -d --name "$DB_CONT"']]],
   ['base.sh sin imagen.sh (garage)', [[B, '  bash "$RAIZ/pruebas/servir/imagen.sh" "$IMG_GARAGE" "$HUELLA_GARAGE"\n', '']]],

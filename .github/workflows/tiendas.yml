@@ -383,6 +383,7 @@ jobs:
       - name: Capturas de las fichas (Apple 6.9" con WebKit y Google 1080×2400 con Chromium; ES y EN)
         run: |
           npm install -g playwright@1.63.0 > /dev/null
+          bash scripts/ci/preparar-apt.sh   # 12 dic · sin la fuente de Microsoft (403 «no longer signed»): --with-deps pide índices. Guardián ciFuentesExternas.
           npx -y playwright@1.63.0 install --with-deps chromium webkit > /dev/null
           NODE_PATH="$(npm root -g)" node scripts/tiendas/capturas.mjs --base http://127.0.0.1:3100 --salida capturas-tiendas
       - name: La cáscara real de Android contra el mismo servidor (las cuatro, debug, 10.0.2.2 solo aquí)
