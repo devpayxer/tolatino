@@ -25,7 +25,10 @@ const contiene = (p, t, ms) => espera(async () => (await texto(p)).includes(t), 
 const uid = (tel) => sql(`select id from users where phone = '+1${tel}'`);
 const TAG = '[c5f]';
 const ADM = '5705550199', ADM2 = '5705550188', V = ['5705550751', '5705550752', '5705550753', '5705550754', '5705550755'], D2 = '5705550761', D3 = '5705550762';
-const libre = (pre) => { for (;;) { const t = pre + String(Math.floor(Math.random() * 1000)).padStart(3, '0'); if (!esFijo(t) && !sql(`select 1 from users where phone = '+1${t}'`)) return t; } };
+// 12 dic · Los números salen al azar y el chequeo solo miraba la base: dos sacados seguidos podían salir iguales (la misma persona, ~1 % por corrida;
+// com5g, CI 49027873810). Ahora no se repite uno ya sacado.
+const sacados = new Set();
+const libre = (pre) => { for (;;) { const t = pre + String(Math.floor(Math.random() * 1000)).padStart(3, '0'); if (!sacados.has(t) && !esFijo(t) && !sql(`select 1 from users where phone = '+1${t}'`)) { sacados.add(t); return t; } } };
 const P_ = libre('5705558'), Q_ = libre('5705558'), N_ = libre('5705558');
 const total = (u) => +sql(`select coalesce((select points_total from community_profiles where user_id = '${u}'), 0)`);
 const hoyBruto = (u) => +sql(`select coalesce(sum(delta), 0) from points_entries e join users x on x.id = e.user_id join cities c on c.id = x.home_city_id where e.user_id = '${u}' and e.motive = 'regla' and e.delta > 0 and e.local_day = (now() at time zone c.timezone)::date`);
