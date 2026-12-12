@@ -11042,7 +11042,7 @@ const guardianes = {
       if (!pr || !tb || 2 * Number(pr[1]) + 150 > Number(tb[1]) || !/\[ "\$queda" -ge 10 \] \|\| return 1/.test(im) || !/\[ "\$queda" -lt "\$tope" \] && tope="\$queda"/.test(im)) falla(G, IM, 0, `imagen.sh tiene un presupuesto por llamada (IMAGEN_PRESUPUESTO) que respeta cada intento y en el que caben las dos imágenes de base.sh con margen (2 × presupuesto + 150 s ≤ el tope de base.sh${tb ? ", " + tb[1] + " s" : ""})`);
     }
     // (2b) Las imágenes de Docker Hub de las pruebas: por imagen.sh con su huella y «docker run --pull never».
-    const IMAGENES = { "postgis/postgis:16-3.5": "sha256:94146ac37bc61e2322f88016056c5920729cb8c64c8542ed590af8fc2abdac07", "dxflrs/garage:v2.1.0": "sha256:4c9b34c113e61358466e83fd6e7d66e6d18657ede14b776eb78a93ee8da7cf6a" };
+    const IMAGENES = { "stripe/stripe-mock:v0.206.0": "sha256:aeb96b83e87a893d2ac005e363ac01ffa6e59a5ad85b49c155dfc9129de02e78", "postgis/postgis:16-3.5": "sha256:94146ac37bc61e2322f88016056c5920729cb8c64c8542ed590af8fc2abdac07", "dxflrs/garage:v2.1.0": "sha256:4c9b34c113e61358466e83fd6e7d66e6d18657ede14b776eb78a93ee8da7cf6a" };
     const b = existsSync(B) ? sinComent(readFileSync(B, "utf8")) : "";
     for (const [v, h, ref] of [["BASE", "HUELLA_BASE", "postgis/postgis:16-3.5"], ["GARAGE", "HUELLA_GARAGE", "dxflrs/garage:v2.1.0"]]) {
       if (!b.includes(`IMG_${v}="${ref}"; ${h}="${IMAGENES[ref]}"  # GUARDIAN-OK: huella pública de la imagen\n`)) falla(G, B, 0, `base.sh fija ${ref} por su huella (IMG_${v} y ${h})`);
@@ -21200,7 +21200,8 @@ const guardianes = {
       ["rapida", "      - uses: actions/checkout@v4\n        with: { fetch-depth: 2 }\n", 1],
       ["rapida", "      - run: pnpm typecheck\n", 1],
       ["rapida", "      - run: pnpm guardianes\n", 1],
-      ["contratos", "docker run -d --rm --name stripe-mock -p 12111:12111 stripe/stripe-mock@sha256:", 1],
+      // 12 dic (decisión BY) · stripe-mock: la MISMA imagen por su huella completa, bajada antes con imagen.sh (Hub y espejo) y arrancada con --pull never.
+      ["contratos", "          bash pruebas/servir/imagen.sh stripe/stripe-mock:v0.206.0 sha256:aeb96b83e87a893d2ac005e363ac01ffa6e59a5ad85b49c155dfc9129de02e78\n          docker run -d --rm --pull never --name stripe-mock -p 12111:12111 stripe/stripe-mock:v0.206.0\n", 1],
       ["contratos", "bash scripts/contrato-stripe/correr.sh\n", 1],
       ["contratos", "run: bash scripts/contrato-canales/correr.sh\n", 1],
       ["contratos", "run: bash scripts/contrato-push/correr.sh\n", 1],
