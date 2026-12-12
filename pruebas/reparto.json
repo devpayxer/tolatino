@@ -61,7 +61,8 @@
    "mapa",
    "sqlsq2-insc",
    "qa1-comunidad",
-   "com5ciudad"
+   "com5ciudad",
+   "pcx9bx"
   ],
   [
    "usr1l",
@@ -786,6 +787,7 @@
   "ped9dd7": 130,
   "pan-hoy": 48,
   "adm9dd8": 40,
-  "pan9dd6": 55
+  "pan9dd6": 55,
+  "pcx9bx": 60
  }
 }

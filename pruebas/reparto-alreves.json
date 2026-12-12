@@ -307,6 +307,7 @@
   "alrevesHoyPermiso": 4,
   "alrevesDriveAdmin": 17,
   "alrevesDrivePanel": 2,
-  "alrevesCiFuentesExternas": 240
+  "alrevesCiFuentesExternas": 240,
+  "alrevesCancelarAceptado": 225
  }
 }
