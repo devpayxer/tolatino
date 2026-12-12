@@ -86,6 +86,7 @@ Capturas: p6 (panel, 9dd-6) y p7 (cliente, 9dd-7). Cuentas de prueba como arriba
 9. **Hoy profesional en teléfono:** qué mirar: «Filtros» y combinarlos; buscar un nombre y ver la pestaña «Todos»; aceptar un pedido y ver que la búsqueda se conserva.
 10. **Arreglo del CI de la prueba de traza (`traza-sandbox.sh`):** el psql de mentira contestaba las preguntas de índice. Subió en la misma tanda que Hoy y p8, no solo: lo bloqueaba la migración 0431. Es la excepción a «un cambio del CI va solo». Qué mirar: que el CI con ese arreglo quede en verde.
 - **p6 · Cobros › Viajes DoorDash (12 dic):** cancelar un viaje de DoorDash que ya cobró y luego devolver el pedido: el cliente recibe UNA devolución (la paga To'Latino, decisión BW) y la línea dice «incluye $X de tu parte de devoluciones a clientes que pagó To'Latino». Teléfono y escritorio. Hecho por Fable, revisado por Opus (dos rondas, LISTO).
+- **p6 · OK del fundador (12 dic):** panel del negocio con DoorDash de respaldo (Pedidos, «Cancelar DoorDash», Cobros) aprobado con capturas; servido en el sandbox en 51727a16.
 
 ## 9w-12p (6 dic) — Llamar en pedidos de comida y mercado; cancelar y devolver; «resuelta» sobre dinero retenido
 Capturas: `/tmp/claude-0/s/238065959215/scratchpad/capturas/9w12p1/` y `/tmp/claude-0/s/238065959215/scratchpad/capturas/9w12p2/`.
