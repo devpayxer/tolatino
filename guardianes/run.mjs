@@ -11062,6 +11062,33 @@ const guardianes = {
     }
   },
 
+  /* 12 dic · ciEntornoSinTope: el paso «uses: ./.github/actions/entorno-pruebas» lleva SU PROPIO timeout-minutes (CI 49024233850: la parte 10/12 de
+     punta a punta se colgó 27 min dentro de ese paso, lo normal son 3-4, y el trabajo tiene timeout-minutes: 300, así que nada lo cortaba y hubo que
+     cancelar a mano). Lo que se exige: en CADA archivo de .github/workflows/, todo paso que use esa acción (con o sin «name:», con o sin comillas)
+     trae en el mismo paso «timeout-minutes: N» con 1 ≤ N ≤ 20 (hoy 15, ~3.5 veces lo máximo medido); y hay al menos un paso así. Al revés:
+     alrevesCiEntornoSinTope. */
+  ciEntornoSinTope() {
+    const G = "ciEntornoSinTope", DIR = ".github/workflows/", MAX = 20;
+    let vistos = 0;
+    for (const n of (existsSync(DIR) ? readdirSync(DIR) : []).filter((x) => /\.ya?ml$/.test(x)).sort()) {
+      const ls = readFileSync(DIR + n, "utf8").split("\n").map((l) => (/^\s*#/.test(l) ? "" : l));
+      for (let i = 0; i < ls.length; i++) {
+        const d = /^(\s*)- /.exec(ls[i]);
+        if (!d) continue;
+        const sang = d[1].length;
+        let fin = i + 1;
+        while (fin < ls.length && (ls[fin].trim() === "" || ls[fin].search(/\S/) > sang)) fin++;
+        const paso = ls.slice(i, fin).join("\n").replace(/^(\s*)- /, "$1  ");
+        if (!new RegExp(`^ {${sang + 2}}uses:\\s*["']?\\./\\.github/actions/entorno-pruebas["']?\\s*(#.*)?$`, "m").test(paso)) continue;
+        vistos++;
+        const t = new RegExp(`^ {${sang + 2}}timeout-minutes:\\s*(\\d+)\\s*(#.*)?$`, "m").exec(paso);
+        if (!t) falla(G, DIR + n, i + 1, "el paso «uses: ./.github/actions/entorno-pruebas» no lleva «timeout-minutes» propio (con el del trabajo en 300 un cuelgue se come horas)");
+        else if (Number(t[1]) < 1 || Number(t[1]) > MAX) falla(G, DIR + n, i + 1, `el paso «entorno-pruebas» tiene timeout-minutes: ${t[1]} y el máximo es ${MAX} (lo normal son 3-4 min)`);
+      }
+    }
+    if (vistos === 0) falla(G, DIR, 0, "no se encontró ningún paso «uses: ./.github/actions/entorno-pruebas» en los workflows (el guardián no vigila nada)");
+  },
+
   /* 22 nov · ciSoloDocumentos: un push a main que solo cambia documentos de trabajo no corre los carriles largos (regresión y dispositivos hacían
      cola por un renglón de PROGRESS). Lo que se teme es que eso se vuelva un hueco para saltarse pruebas:
      - la lista: UNA, en scripts/ci/alcance.mjs (DOCUMENTOS), solo nombres escritos tal cual, cada uno docs/<NOMBRE>.md de primer nivel (nada de apps/,

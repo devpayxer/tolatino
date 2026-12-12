@@ -497,6 +497,7 @@ jobs:
         timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/entorno-pruebas
+        timeout-minutes: 15   # 12 dic: lo normal 3-4 min; CI 49024233850 se colgó 27 min aquí (guardián ciEntornoSinTope)
       # alreves9o arma sobres de verdad (age-keygen) para el caso del sobre que no es para su servidor.
       - name: age para las pruebas al revés de 9o
         run: bash scripts/ci/instalar-age.sh
@@ -567,6 +568,7 @@ jobs:
         timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/entorno-pruebas
+        timeout-minutes: 15   # 12 dic: lo normal 3-4 min; CI 49024233850 se colgó 27 min aquí (guardián ciEntornoSinTope)
       - name: Regresión de todas las fases en base nueva
         run: node pruebas/correr.mjs ${{ inputs.solo != '' && inputs.solo || '--grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios' }} --parte ${{ matrix.parte }}/${{ inputs.partes || '12' }} --reintentar --sin-alreves
       - name: Subidas que llegaron sin archivo (si hubo; el servidor dice qué recibió)
@@ -623,6 +625,7 @@ jobs:
         timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/entorno-pruebas
+        timeout-minutes: 15   # 12 dic: lo normal 3-4 min; CI 49024233850 se colgó 27 min aquí (guardián ciEntornoSinTope)
       - name: Primera pasada
         run: node pruebas/correr.mjs --grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios ${{ matrix.nombre == 'barajada' && format('--barajar {0}', inputs.semilla) || '' }} --parte ${{ matrix.parte }}/${{ (inputs.partes == '12' && '8' || inputs.partes || '8') }} --reintentar
       - name: Segunda pasada, en la MISMA base
@@ -682,6 +685,7 @@ jobs:
         timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/entorno-pruebas
+        timeout-minutes: 15   # 12 dic: lo normal 3-4 min; CI 49024233850 se colgó 27 min aquí (guardián ciEntornoSinTope)
       - name: Punta a punta en el dispositivo (disp9b)
         run: node pruebas/correr.mjs disp9b --dispositivo ${{ matrix.id }}
       - name: Capturas contra las aprobadas y axe (WCAG AA)
@@ -739,6 +743,7 @@ jobs:
         timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/entorno-pruebas
+        timeout-minutes: 15   # 12 dic: lo normal 3-4 min; CI 49024233850 se colgó 27 min aquí (guardián ciEntornoSinTope)
       # 24 nov · Con «solo», solo las de punta a punta: las al revés no dependen del ancho y las corre su carril (guardián dirigidaEnPartes).
       - name: Toda la punta a punta en ${{ matrix.id }}, en base nueva
         run: node pruebas/correr.mjs ${{ inputs.solo != '' && inputs.solo || '--grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios' }} --dispositivo ${{ matrix.id }} --parte ${{ matrix.parte }}/${{ (inputs.partes == '12' && '8' || inputs.partes || '8') }} --reintentar --sin-alreves
