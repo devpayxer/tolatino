@@ -14,14 +14,42 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
 // 28 nov · Lo que se toca en el detalle del panel, DENTRO del detalle (entre 1024 y 1199 es una ventana sobre Hoy, que tiene sus propios botones debajo).
 const { detalle } = require('../lib/detalle.cjs');
 const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); if (x === v) return x; await new Promise((r) => setTimeout(r, 250)); } return x; };
+// 12 dic (CI 48982143157, adm4m con pro4l2 de requisito): para HOY la app solo ofrece horas desde dentro de 60 min (citas-salud.ts › filtroHoy: h.m >= ahora + 60,
+// con «ahora» en minutos del negocio) y las vuelve a mirar al enviar. La primera hora libre estaba pegada a ese borde (10:00 con las 9:00:5x) y el minuto
+// cambió entre elegirla y «Enviar solicitud»: el servidor contestó «Esa hora ya no está libre» y la prueba se quedó 30 s en waitForURL sin decir por qué.
+// Ahora: (1) se elige la ÚLTIMA hora libre del día (lejos del borde, no la más cercana), y (2) si aun así la app dice que la hora ya no está libre (otra
+// persona la tomó, o el reloj), se elige otra y se reenvía; cualquier otro aviso de la app corta con su texto, no con un tiempo agotado.
+const textoDe = async (p) => (await p.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
+const HORA = /^\s*\d{1,2}:\d{2} (AM|PM)\s*$/;
+async function elegirUltimaHora(m) {
+  const libres = () => m.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: HORA });
+  await verV(libres());
+  // Que la lista termine de pintarse antes de contar cuál es la última (cambia de día o se recarga al abrir).
+  let antes = -1; for (let i = 0; i < 20; i++) { const n = await libres().count(); if (n === antes) break; antes = n; await new Promise((r) => setTimeout(r, 250)); }
+  const n = await libres().count();
+  for (let i = n - 1; i >= 0; i--) if (await libres().nth(i).isVisible()) return libres().nth(i).click();
+  throw new Error('ASSERT no hay una hora libre visible · la página dice: ' + (await textoDe(m)));
+}
 async function pedir(m) {
   await m.goto(B + `/n/${L}?tab=svc`); await clic(m.getByText('Consulta de inmigración', { exact: true }));
   await clic(m.getByRole('button', { name: 'Elegir hora' })); await m.waitForURL(/\/tramite\?/); await verV(m.getByText('¿PUEDE HACERLO POR LEY?'));
   await clic(m.getByText('En la oficina', { exact: true }));
   await clic(m.getByRole('button', { name: 'Continuar' })); await verV(m.getByText('HORA', { exact: true }));
-  await clic(m.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /^\s*\d{1,2}:\d{2} (AM|PM)\s*$/ }));
-  await clic(m.getByRole('button', { name: 'Continuar' })); await clic(m.getByRole('button', { name: 'Enviar solicitud' }));
-  await m.waitForURL(/\/cita\/C-\d+/); const num = m.url().match(/C-\d+/)[0];
+  for (let intento = 1; intento <= 3; intento++) {
+    await elegirUltimaHora(m);
+    await clic(m.getByRole('button', { name: 'Continuar' })); await clic(m.getByRole('button', { name: 'Enviar solicitud' }));
+    let aviso = '';
+    for (let i = 0; i < 120 && !/\/cita\/C-\d+/.test(m.url()); i++) { // 30 s, como el waitForURL de antes
+      aviso = (await m.locator('[role="alert"]:not(#__next-route-announcer__)').allInnerTexts() /* el cuadro de error de la app, no el anunciador de rutas de Next */.catch(() => [])).join(' ').trim();
+      if (aviso) break; await new Promise((r) => setTimeout(r, 250));
+    }
+    if (/\/cita\/C-\d+/.test(m.url())) break;
+    if (!aviso) throw new Error('ASSERT enviar la solicitud no llevó a la cita en 30 s, y la app no dijo nada · la página dice: ' + (await textoDe(m)));
+    if (!/ya no está libre/.test(aviso) || intento === 3) throw new Error(`ASSERT enviar la solicitud: la app dijo «${aviso}» (intento ${intento}) · la página dice: ` + (await textoDe(m)));
+    console.log(`  … «${aviso}»: se elige otra hora (intento ${intento})`);
+    await verV(m.getByText('HORA', { exact: true }));
+  }
+  const num = m.url().match(/C-\d+/)[0];
   sql(`update operations set status = 'confirmed', confirmed_at = now(), answered_at = now() where number = '${num}'`); return num;
 }
 async function mandar(d, num, fee, gov, extra) {

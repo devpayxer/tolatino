@@ -35,7 +35,9 @@ function requiere(nombre, consulta, { siempre = false, que = '', veces = 1 } = {
         if (!m || visto.has(m[1])) return false;
         visto.add(m[1]); return true;
       });
-      console.log([...dice.slice(-18), ...ls.slice(-3)].map((l) => `  [${nombre}] ${l.slice(0, 400)}`).join('\n'));
+      // 12 dic · Y la cola de la salida sin marcos de pila (antes solo 3 líneas, a veces «}» y «name: 'TimeoutError'»: la causa de adm4m/pro4l2 no quedó en el registro).
+      const cola = ls.filter((l) => !/^\s+at /.test(l)).slice(-10).filter((l) => !dice.includes(l));
+      console.log([...dice.slice(-18), ...cola].map((l) => `  [${nombre}] ${l.slice(0, 400)}`).join('\n'));
       throw new Error(`requiere: ${nombre} falló, así que no hay ${que || 'lo que esta prueba necesita'}`);
     }
     console.log(out.split('\n').filter(Boolean).slice(-4).map((l) => `  [${nombre}] ${l}`).join('\n'));
