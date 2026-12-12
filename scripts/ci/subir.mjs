@@ -165,7 +165,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync, mkdirSync, openSync, re
 import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { DOCUMENTOS, veredicto } from "./alcance.mjs";
 import { carrilCompleto, DISPOSITIVOS, trabajosCompletos } from "./corrida.mjs";
@@ -1695,7 +1695,30 @@ export async function deMain({ show = (f) => git("show", `origin/main:${f}`) } =
   try {
     mkdirSync(join(d, "scripts", "ci"), { recursive: true });
     writeFileSync(join(d, "scripts", "ci", "subir.mjs"), fuente);
-    for (const f of ["alcance.mjs", "corrida.mjs"]) { try { writeFileSync(join(d, "scripts", "ci", f), show(`scripts/ci/${f}`)); } catch { /* falta: el import dirá */ } }
+    // 12 dic · TODO lo local que el fuente de main declare, no una lista fija (BF añadió reuso.mjs y la lista fija dejaba deMain en null para siempre: la vía rápida de
+    // diseño, que exige las dos listas, quedaba apagada). Se leen del propio fuente: import/export … from "./x.mjs" y require("./x.cjs") / createRequire(…)("../../x.cjs"),
+    // y de cada archivo copiado los suyos, recursivo. Cada uno, con SU texto de origin/main y en su misma ruta. Si falta uno en main: null, como siempre.
+    // En un .mjs: import/export … from y createRequire(import.meta.url)("…"); en un .cjs: require("./…"). El «require(» suelto NO se busca en los .mjs: subir.mjs trae
+    // archivos de mentira en cadenas (sus casos) que lo nombran.
+    const RE_MJS = [/(?:^|[\n;])\s*(?:import|export)\b[^"'`;]*?\bfrom\s*["'](\.{1,2}\/[^"']+\.[cm]?js)["']/g, /(?:^|[\n;])\s*import\s*["'](\.{1,2}\/[^"']+\.[cm]?js)["']/g, /\bcreateRequire\(import\.meta\.url\)\(\s*["'](\.{1,2}\/[^"']+\.[cm]?js)["']\s*\)/g];
+    const RE_CJS = [/\brequire\(\s*["'](\.{1,2}\/[^"']+\.[cm]?js)["']\s*\)/g];
+    const vistos = new Set(["scripts/ci/subir.mjs"]), cola = [["scripts/ci/subir.mjs", fuente]];
+    while (cola.length) {
+      const [ruta, txt] = cola.pop();
+      for (const re of ruta.endsWith(".cjs") ? RE_CJS : RE_MJS) {
+        for (const m of txt.matchAll(re)) {
+          const f = posix.normalize(posix.join(posix.dirname(ruta), m[1]));
+          if (vistos.has(f)) continue;
+          if (f.startsWith("..") || posix.isAbsolute(f)) return null;
+          vistos.add(f);
+          const t = show(f); // falta en main → lanza → null
+          if (typeof t !== "string" || !t) return null;
+          mkdirSync(join(d, dirname(f)), { recursive: true });
+          writeFileSync(join(d, f), t);
+          cola.push([f, t]);
+        }
+      }
+    }
     return await import(pathToFileURL(join(d, "scripts", "ci", "subir.mjs")).href);
   } catch { return null; } finally { rmSync(d, { recursive: true, force: true }); }
 }
@@ -4102,6 +4125,15 @@ async function casos() {
       ok(r1.codigo === 0 && !r1.pasado && /RESULTADOS/.test(r1.salida) && visto?.env?.PRUEBAS_URL === "http://127.0.0.1:3299" && visto.args.includes("--reintentar") && visto.args.includes("evt6c"), "correrCorredor: lanza pruebas/correr.mjs con --reintentar y PRUEBAS_URL del servidor");
       const r2 = await correrCorredor({ nombres: ["evt6c"], url: "u", topeMs: 20, eco: () => {}, lanzar: () => (h2 = hijo()) });
       ok(r2.pasado === true && h2?.matado === "SIGINT", "correrCorredor: al pasar del tope lo para (SIGINT) y lo dice (pasado)");
+    }
+    {
+      // 12 dic · deMain copia TODO lo local que el fuente de main importa o requiere (recursivo), no una lista fija: con reuso.mjs (BF) la lista fija lo dejaba en null.
+      const arch = { "scripts/ci/subir.mjs": 'import { createRequire } from "node:module";\nimport { a } from "./uno.mjs";\nimport { b } from "./dos.mjs";\nexport * from "./cinco.mjs";\nconst L = createRequire(import.meta.url)("../../pruebas/lib/l.cjs");\nexport const marca = a + b + L.k;', "scripts/ci/uno.mjs": 'import { c } from "./tres.mjs";\nexport const a = "x" + c;', "scripts/ci/dos.mjs": 'export const b = "y";', "scripts/ci/tres.mjs": 'export const c = "z";', "scripts/ci/cinco.mjs": 'export const e = 1;', "pruebas/lib/l.cjs": "const o = require('./m.cjs'); module.exports = { k: o.k };", "pruebas/lib/m.cjs": "module.exports = { k: 'w' };" };
+      const de = (a) => ({ show: (f) => { if (!(f in a)) throw new Error("no está"); return a[f]; } });
+      const m = await deMain(de(arch));
+      ok(m?.marca === "xzyw", "deMain: carga también lo local que main importa o requiere (./x.mjs, createRequire(…)(../../x.cjs), recursivo: reuso.mjs, las libs de pruebas/lib y las suyas), no una lista fija");
+      for (const falta of ["scripts/ci/tres.mjs", "pruebas/lib/m.cjs", "scripts/ci/cinco.mjs"]) { const { [falta]: _x, ...sin } = arch; if ((await deMain(de(sin))) !== null) ok(false, `deMain: falta ${falta} en main → null`); }
+      ok(true, "deMain: si falta en main algo que importa o requiere (aunque sea de segundo nivel), null como siempre");
     }
     {
       const m = await deMain({ show: (f) => (f === "scripts/ci/subir.mjs" ? 'export const marca = "de origin/main"; export const clases = () => ({});' : "") });
