@@ -30,7 +30,7 @@ const casos = [
   ['el negocio no se entera de la disputa unida tarde', DA, '.avisarDisputa(d, d.amt)', '.disputaNoAvisa?.(d, d.amt)'],
   ['la cola de Soporte resta sin la marca del paso 3', CO, ' and exists (select 1 from help_queue_refunds z where z.refund_id = $3::bigint)`, [sq[1], r.amt, r.id]);', '`, [sq[1], r.amt]);'],
   ['el paso 3 lee la devolución antes de tomar la solicitud', AC, "    await c.query(`select 1 from help_requests where id = $1::bigint for update`, [q.subject_id]);\n", ''],
-  ['el paso 3 no deja la marca', AC, 'if (devuelto > 0 && par) for (const x of par.partes) await c.query(`insert into help_queue_refunds', 'if (devuelto > 0 && par && false) for (const x of par.partes) await c.query(`insert into help_queue_refunds'],
+  ['el paso 3 no deja la marca', AC, 'if (devuelto > 0 && a.rf) await c.query(`insert into help_queue_refunds', 'if (devuelto > 0 && a.rf && false) await c.query(`insert into help_queue_refunds'],
   // Revisión independiente (1) · El orden de los candados: el del intento y DESPUÉS la fila de la disputa (al revés, deadlock con el cobro del mismo intento).
   ['registrarDisputa bloquea la disputa sin el candado del intento', DI, "    if (piD) await c.query(`select disputa_candado_pi($1)`, [piD]);\n", ''],
   ['registrarDisputa bloquea la disputa ANTES del candado', DI, "    if (piD) await c.query(`select disputa_candado_pi($1)`, [piD]);\n    // m1 · El estado de antes (para la auditoría del cierre, si este evento la deja ganada, perdida o devuelta).\n    const antes = (await c.query<{ st: string }>(`select status as st from disputes where stripe_dispute_id = $1 for update`, [x.stripeId])).rows[0]?.st ?? null;",

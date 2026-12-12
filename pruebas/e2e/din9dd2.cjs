@@ -10,12 +10,11 @@
 //      aceptar, en el libro y sin propina después); el tope del negocio (y «Mandar igual»); cerrar dos veces no hace nada dos veces; keep_transfer solo
 //      después del reverso; todo solo de inserción.
 //   5. 9dd-6 (revisión A) · «Te llega» con lo que paga To'Latino (keep_transfer): $50 + $40 + perdido $30 (recobro $8) → $100, igual que Stripe.
-//   6. 9dd-6 (revisión B y de cc21957a) · Cancelar el viaje (recobro) y después devolver el pedido por la cancelación, el panel (devolverPago),
-//      Transacciones (devolverOperacion), con el proceso cortado entre anotar y mandar y con Stripe sin respuesta: el simulador topa como Stripe; la
-//      devolución va partida (las dos filas en la misma transacción), el barrido termina las dos y Cobros = Stripe.
-//   7. 9dd-6 (tercera revisión) · La devolución partida se lee ENTERA (cobros › parDevolucion) por todos los que devuelven: Colas › Ayuda, Soporte, la Ayuda
-//      de la cita (un pedido del mercado), el panel, Transacciones y la cancelación. El caso dice el total y se resuelve solo con las dos partes hechas; si
-//      Stripe rechaza UNA parte, se dice lo que falta, el equipo de dinero tiene su alerta y el mismo toque la termina (también por el barrido).
+//   6. 9dd-6 (cuarta revisión, 0432) · Cancelar el viaje (recobro) y después devolver el pedido: al cliente UNA devolución (una fila, una llave) que paga
+//      To'Latino (keep_transfer) y la parte del negocio anotada con ella (drive_recoveries 'refund_share'), revertida aparte cuando la devolución quedó
+//      hecha. Por la cancelación, el panel, Transacciones, con el proceso cortado, con Stripe sin respuesta, en parcial (el cobro es mayor que lo
+//      devuelto), con el reverso del negocio rechazado (el cliente recibe todo; el negocio, su alerta), el reintento y a la vez. Cobros = Stripe.
+//   7. Lo mismo por Colas › Ayuda, Soporte y la Ayuda de la cita (un pedido del mercado): el caso dice el total, una vez; y lo que la base no deja.
 // Precondiciones propias (corre dos veces seguidas): sus negocios, su cliente y sus pedidos; enciende «reparto.drive» en hzl solo mientras corre y lo deja
 // como estaba. Guardianes driveRecobroUnCamino, drivePropinaIntegra, driveLibroSoloInsercion y drivePrecioDelServidor; al revés: alrevesDriveDinero.
 const ENT = require('../lib/entorno.cjs');
@@ -44,10 +43,10 @@ const avisos = { avisar: async () => true, avisarMuchos: async () => undefined, 
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
 const SE = {}; // lib/soporte-equipo (se llena abajo: cobros lo importa al cerrar una devolución de Soporte)
 const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
-  './soporte-equipo': SE, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': { preguntarViejas: async () => 0 } });
+  './soporte-equipo': SE, './soporte': { avisarCaso: async () => undefined }, './drive-dinero': { anotarParteDevolucion: (...a) => DR.anotarParteDevolucion(...a), mandarPartesDevolucion: (...a) => DR.mandarPartesDevolucion(...a) }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': { preguntarViejas: async () => 0 } });
 // 9dd-6 (revisión, A) · Cobros del panel (cobrosPanel) con la base y el simulador reales; sin viajes de repartidores propios ni cobros a medias que reparar.
 const COBP = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
-  './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {},
+  './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './drive-dinero': { anotarParteDevolucion: (...a) => DR.anotarParteDevolucion(...a), mandarPartesDevolucion: (...a) => DR.mandarPartesDevolucion(...a) }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {},
   './reparto-paga': { viajesDeLaSemana: async () => ({ n: 0, cubierto: 0, devuelto: 0, neto: 0 }) },
   './mercado': { repararMercado: async () => {} }, './apartados': { repararApartados: async () => {} }, './estimados': { repararEstimados: async () => {} } });
 const auditados = [];
@@ -57,8 +56,10 @@ let stripeContesta = 'si';
 // M2 · alVolver: lo que pasa justo cuando Stripe contestó el reverso y antes de anotarlo (otra corrida anota el mismo «hecho» en ese momento).
 let alVolver = null;
 const llamadas = { revertir: 0, buscar: 0 };
-const PX = completarPasarela({ buscarRecobroDrive: async (...a) => { llamadas.buscar++; return P.buscarRecobroDrive(...a); }, revertirCobro: async (...a) => { llamadas.revertir++; if (stripeContesta === 'caida') return { ok: false, codigo: 'red', http: 0 }; const r = await P.revertirCobro(...a); if (alVolver) { const f = alVolver; alVolver = null; await f(r); } return stripeContesta === 'perdida' ? { ok: false, codigo: 'red', http: 0 } : r; } }, D);
-const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: PX }, './admin': { auditar: async (_c, a) => { auditados.push(a); } } });
+// 0432 · Lo que Stripe contesta al reverso de la PARTE DEL NEGOCIO de una devolución: 'si' · 'no' (no deja revertir) · 'red' (no contesta).
+let parteContesta = 'si';
+const PX = completarPasarela({ buscarRecobroDrive: async (...a) => { llamadas.buscar++; return P.buscarRecobroDrive(...a); }, revertirCobro: async (...a) => { llamadas.revertir++; if (parteContesta !== 'si' && String(a[3]?.tl_drive).startsWith('drive-parte-')) return parteContesta === 'no' ? { ok: false, codigo: 'balance_insufficient', http: 400 } : { ok: false, codigo: 'red', http: 0 }; if (stripeContesta === 'caida') return { ok: false, codigo: 'red', http: 0 }; const r = await P.revertirCobro(...a); if (alVolver) { const f = alVolver; alVolver = null; await f(r); } return stripeContesta === 'perdida' ? { ok: false, codigo: 'red', http: 0 } : r; } }, D);
+const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D, './cobros': cobros, './dinero-alertas': alertas, './pagos/pasarela': { pasarela: PX }, './admin': { auditar: async (_c, a) => { auditados.push(a); } } });
 const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
 
 const telNuevo = () => require('../lib/telefono-libre.cjs').telNuevo(q1);
@@ -563,9 +564,10 @@ async function main() {
       ok((await COBP.arrastreDeViajes(B.id)) === 0, 'y el arrastre no inventa una semana negativa');
     }
 
-    // ── 6. Cancelar el viaje y DESPUÉS devolver el pedido (revisión de 2186245e, B, y de cc21957a): por TODOS los caminos que devuelven ──
-    console.log('6 · El negocio cancela el viaje con Dasher (recobro) y después se devuelve el pedido: cancelación, panel, Transacciones, proceso cortado, Stripe sin respuesta');
+    // ── 6. Cancelar el viaje y DESPUÉS devolver el pedido (cuarta revisión, 0432): UNA devolución al cliente y la parte del negocio aparte ──
+    console.log("6 · El negocio cancela el viaje con Dasher (recobro) y después se devuelve el pedido: una sola devolución, de To'Latino, y la parte del negocio aparte");
     {
+      const usd = (n) => `$${(n / 100).toFixed(2)}`, rx = (t) => new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
       // El negocio, su pedido y el viaje cancelado con Dasher: se le recobra lo que DoorDash se quedó ($9.75); el pedido sigue.
       const viaje = async (suf, o = {}) => {
         const B = await negocio(suf, o.cat); await regla(B.id, u);
@@ -573,267 +575,305 @@ async function main() {
         const d = await entrega(P0.op); await aceptar(d, C); await mover(d, 'confirmed', 'cancelled');
         const x = await DR.cerrarDrive({ entrega: d, cierre: 'cancela_negocio', cobroDoorDash: C, cancelaPedido: false, actorId: null, motivo: 'El negocio canceló el viaje' });
         const pid = (await q1(`select id::text as pid from payments where operation_id = $1::bigint and kind = 'full'`, [P0.op])).pid;
-        return { B, P0, tr, x, pid, std: Math.floor(((tr - C) * P0.total) / tr) };
+        return { B, P0, tr, x, pid, d, T: P0.total, parte: tr - C };
       };
-      // El cliente recibe todo, en dos filas (la estándar, lo que cabe; la de To'Latino, keep_transfer, «<llave>-dd»), y Cobros = Stripe sin doble resta.
+      const filas = async (pid) => q(`select r.id::text, split_part(r.idem_key, '~fallida-', 1) as k, r.amount_cents as n, r.keep_transfer as kt, r.status as st, r.stripe_refund_id as sid from refunds r where r.payment_id = $1::bigint order by r.id`, [pid]);
+      const partes = async (V) => q(`select r.id::text, r.amount_cents as n, r.refund_id::text as rf, r.idem_key as k, (select x.outcome from drive_recovery_results x where x.recovery_id = r.id order by x.id desc limit 1) as res,
+                                            (select x.code from drive_recovery_results x where x.recovery_id = r.id order by x.id desc limit 1) as cod
+                                       from drive_recoveries r where r.operation_id = $1::bigint and r.kind = 'refund_share' order by r.id`, [V.P0.op]);
+      const reversos = async (V) => (await q1(`select count(*)::int as n from sim_charge_transfer_reversals where payment_intent = $1`, [V.P0.pi])).n;
+      const alerta = async (kind, sujeto) => q1(`select a.id::text, a.amount_cents::int as n, a.detail->>'es' as es, (select count(*)::int from money_alerts b where b.kind = a.kind and b.subject_id = a.subject_id) as cuantas from money_alerts a where a.kind = $1 and a.subject_id = $2`, [kind, sujeto]);
+      const cobrosDe = async (V) => { const c = await cuentas(V.B, V.P0), cp = await COBP.cobrosPanel(V.B.id); return { c, w: cp.semana, llega: cp.semana.neto - cp.semana.pasa }; };
+      // El cliente lo recibe todo en UNA fila (la llave de quien la pidió, keep_transfer), la parte del negocio va con ella y ya salió de su transferencia: el
+      // negocio queda en cero por este cobro, y Cobros dice lo mismo que Stripe (la devolución no sale en «devuelto»: su parte va en la línea de DoorDash).
       const cuadra = async (V, llave, como) => {
-        const R = await q(`select idem_key as k, amount_cents as n, keep_transfer as kt, status as st from refunds where payment_id = $1::bigint order by id`, [V.pid]);
-        const est = R.find((r) => r.k === llave), dd = R.find((r) => r.k === `${llave}-dd`);
-        ok(R.length === 2 && est && dd && est.n === V.std && !est.kt && dd.n === V.P0.total - V.std && dd.kt && R.every((r) => r.st === 'done'),
-          `${como}: el cliente recibe todo (${V.P0.total}): ${V.std} por la estándar (lo que cabe) y ${V.P0.total - V.std} de To'Latino (keep_transfer, «-dd») · ${R.map((r) => `${r.k.slice(-6)}:${r.n}:${r.kt ? 'k' : 's'}:${r.st}`).join(' ')}`);
-        const c = await cuentas(V.B, V.P0), cp = await COBP.cobrosPanel(V.B.id);
-        ok(c.cliente === V.P0.total && c.negocio >= 0 && c.negocio <= 2 && cp.semana.neto - cp.semana.pasa === c.negocio && cp.semana.drive === C,
-          `${como}: en Stripe el negocio queda en cero (${c.negocio} c de redondeo) y Cobros dice lo mismo, sin restar dos veces (devuelto ${cp.semana.devuelto} + DoorDash ${cp.semana.drive} → te llega ${cp.semana.neto}, pasa ${cp.semana.pasa}); hoy To'Latino pone lo de DoorDash (${c.tolatino}, LAUNCH)`);
+        const R = (await filas(V.pid)).filter((r) => r.st !== 'failed'), S = (await partes(V)).filter((x) => R.some((r) => r.id === x.rf));
+        ok(R.length === 1 && R[0].k === llave && R[0].n === V.T && R[0].kt && R[0].st === 'done',
+          `${como}: el cliente recibe todo (${V.T}) en UNA devolución, con su llave, que paga To'Latino (keep_transfer) · ${R.map((r) => `${r.k.slice(-8)}:${r.n}:${r.kt ? 'k' : 's'}:${r.st}`).join(' ')}`);
+        ok(S.length === 1 && S[0].n === V.parte && S[0].rf === R[0]?.id && S[0].res === 'done' && S[0].k === `drive-parte-${R[0]?.id}` && await reversos(V) === 2,
+          `${como}: la parte del negocio (${V.parte} = su transferencia menos el recobro) va anotada con esa devolución y Stripe la revirtió una vez · ${S.map((x) => `${x.n}:${x.res}`).join(' ')}`);
+        const { c, w, llega } = await cobrosDe(V);
+        ok(c.cliente === V.T && c.negocio === 0 && llega === 0 && w.devuelto === 0 && w.drive === V.tr && w.driveDev === V.parte,
+          `${como}: en Stripe el negocio queda en cero (${c.negocio}) y Cobros dice lo mismo (devuelto ${w.devuelto}; DoorDash ${w.drive}, de eso ${w.driveDev} es su parte de la devolución → te llega ${llega}); hoy To'Latino pone lo de DoorDash (${c.tolatino}, LAUNCH)`);
         return c;
       };
-      // (a) La cancelación del pedido (devolverAlCancelar).
-      const V = await viaje('kb');
-      ok(V.x.ok && V.x.plan.reverso === C && V.x.plan.cliente === 0, 'cancelar el viaje: se le recobra al negocio lo que DoorDash se quedó ($9.75) y el cliente no recibe nada (el pedido sigue)');
-      ok((await P.saldoCuenta(V.B.acct)).disponible === V.tr - C, 'al negocio le queda su transferencia menos el recobro');
-      const crudo = await P.devolver(V.P0.pi, V.P0.total, `dd2-tope-${RUN}`);
-      ok(!crudo.ok && crudo.codigo === 'amount_too_large', `como Stripe, el simulador rechaza una devolución estándar de todo ($${V.P0.total / 100}): revertiría más de lo que queda de la transferencia (${crudo.codigo})`);
-      const pg = await q1(`select status as pst, amount_cents as amt, refunded_cents as ref from payments where id = $1::bigint`, [V.pid]);
-      const dv = await cobros.devolverAlCancelar({ id: V.P0.op, pay: pg.pst, pid: V.pid, amount: pg.amt, refunded: pg.ref }, { actorId: null, motivo: 'El negocio canceló el pedido', idem: `dd2-cxb-${RUN}` });
-      ok(dv.e === 'hecha' && dv.monto === V.P0.total, `cancelar el pedido después: «${dv.e}» por ${dv.monto}`);
-      await cuadra(V, `dd2-cxb-${RUN}`, 'cancelación');
-      const pg2 = await q1(`select status as pst, refunded_cents as ref from payments where id = $1::bigint`, [V.pid]);
-      const otra = await cobros.devolverAlCancelar({ id: V.P0.op, pay: pg2.pst, pid: V.pid, amount: pg.amt, refunded: pg2.ref }, { actorId: null, motivo: 'El negocio canceló el pedido', idem: `dd2-cxb-${RUN}` });
-      ok(otra.e === 'hecha' && otra.monto === V.P0.total && (await q1(`select count(*)::int as n from refunds where payment_id = $1::bigint`, [V.pid])).n === 2, `otra vez con la misma llave: «hecha» por todo (${otra.monto}), sin devolver de nuevo`);
-
-      // (b) El panel › Pedidos › Devolver (pedidoDevolver → devolverPago, por el negocio, con su auditoría en la transacción que la anota).
-      const Vp = await viaje('kp'), llp = `neg-${crypto.randomUUID()}`, aud = [];
-      const rp = await cobros.devolverPago({ paymentId: Vp.pid, centavos: Vp.P0.total, por: 'business', actorId: u, motivo: 'Devolución desde el panel', idem: llp }, async (_c, h) => { aud.push(h.centavos); });
-      ok(rp.ok && aud.length === 1 && aud[0] === Vp.P0.total, `panel › Devolver todo tras cancelar el viaje: sale (${rp.ok ? 'ok' : rp.msg.es}) y la auditoría dice el total una vez (${aud.join(',')})`);
-      await cuadra(Vp, llp, 'panel');
-      const rp2 = await cobros.devolverPago({ paymentId: Vp.pid, centavos: Vp.P0.total, por: 'business', actorId: u, motivo: 'Devolución desde el panel', idem: llp });
-      ok(rp2.ok && (await q1(`select count(*)::int as n from refunds where payment_id = $1::bigint`, [Vp.pid])).n === 2, 'panel: el mismo toque otra vez no devuelve de nuevo');
-
-      // (c) Super Admin › Transacciones › Devolver (devolverOperacion, por el equipo, repartido por cobro).
-      const Va = await viaje('kd'), lla = `adm-${crypto.randomUUID()}`, auda = [];
-      const ra = await cobros.devolverOperacion({ opId: Va.P0.op, centavos: Va.P0.total, kinds: ['full'], por: 'admin', actorId: adm, motivo: 'Devolución del equipo', idem: lla }, async (_c, h) => { auda.push(h.centavos); });
-      ok(ra.ok && auda.length === 1 && auda[0] === Va.P0.total, `Transacciones › Devolver todo tras cancelar el viaje: sale (${ra.ok ? 'ok' : ra.msg.es}) con una auditoría por el total (${auda.join(',')})`);
-      await cuadra(Va, `${lla}-p${Va.pid}`, 'Transacciones');
-      const ra2 = await cobros.devolverOperacion({ opId: Va.P0.op, centavos: Va.P0.total, kinds: ['full'], por: 'admin', actorId: adm, motivo: 'Devolución del equipo', idem: lla });
-      ok(ra2.ok && (await q1(`select count(*)::int as n from refunds where payment_id = $1::bigint`, [Va.pid])).n === 2, `Transacciones: repetir con la misma llave cuenta las dos partes como hechas y no devuelve de nuevo (${ra2.ok ? 'ok' : ra2.msg.es})`);
-
-      // (d) El proceso se corta entre anotar y mandar: las DOS filas quedaron anotadas juntas y el barrido termina las dos.
-      const Vc = await viaje('kc'), llc = `neg-${crypto.randomUUID()}`;
-      const an = await enTx((c) => cobros.anotarDevolucionPago(c, { paymentId: Vc.pid, centavos: Vc.P0.total, por: 'business', actorId: u, motivo: 'Corte', idem: llc }));
-      const pend = await q(`select idem_key as k, amount_cents as n, keep_transfer as kt from refunds where payment_id = $1::bigint and status = 'pending' order by id`, [Vc.pid]);
-      ok(an.ok && an.monto === Vc.P0.total && pend.length === 2 && pend.some((r) => r.k === `${llc}-dd` && r.kt) && pend.some((r) => r.k === llc && !r.kt),
-        `anotar (y morir antes de mandar): las dos partes quedan pendientes, juntas, en la misma transacción (${pend.map((r) => `${r.k.slice(-6)}:${r.n}`).join(' ')})`);
+      // Stripe (el simulador real) salvo lo que la prueba le hace decir a una devolución: 'no' = la rechaza (queda fallida); 'red' = no contesta (en camino).
+      const dev0 = P.devolver.bind(P);
+      let stripe = () => null;
+      P.devolver = async (pi, n, idem, o) => { const paso = stripe(idem, o ?? {}); return paso === 'no' ? { ok: false, codigo: 'charge_disputed' } : paso === 'red' ? { ok: false, codigo: 'red' } : dev0(pi, n, idem, o); };
       const barrer = async (pid) => {
         await enTx(async (c) => { await c.query(`set local session_replication_role = replica`); await c.query(`update refunds set created_at = now() - interval '5 minutes' where payment_id = $1::bigint and status = 'pending'`, [pid]); });
         await cobros.barrerDevolucionesPago();
       };
-      await barrer(Vc.pid);
-      await cuadra(Vc, llc, 'proceso cortado + barrido');
+      try {
+        // (a) La cancelación del pedido (devolverAlCancelar).
+        const V = await viaje('kb');
+        ok(V.x.ok && V.x.plan.reverso === C && V.x.plan.cliente === 0, 'cancelar el viaje: se le recobra al negocio lo que DoorDash se quedó ($9.75) y el cliente no recibe nada (el pedido sigue)');
+        ok((await P.saldoCuenta(V.B.acct)).disponible === V.tr - C, 'al negocio le queda su transferencia menos el recobro');
+        const crudo = await dev0(V.P0.pi, V.T, `dd2-tope-${RUN}`);
+        ok(!crudo.ok && crudo.codigo === 'amount_too_large', `como Stripe, el simulador rechaza una devolución estándar de todo ($${V.T / 100}): revertiría más de lo que queda de la transferencia (${crudo.codigo})`);
+        const pg = await q1(`select status as pst, amount_cents as amt, refunded_cents as ref from payments where id = $1::bigint`, [V.pid]);
+        const dv = await cobros.devolverAlCancelar({ id: V.P0.op, pay: pg.pst, pid: V.pid, amount: pg.amt, refunded: pg.ref }, { actorId: null, motivo: 'El negocio canceló el pedido', idem: `dd2-cxb-${RUN}` });
+        ok(dv.e === 'hecha' && dv.monto === V.T, `cancelar el pedido después: «${dv.e}» por ${dv.monto}`);
+        await cuadra(V, `dd2-cxb-${RUN}`, 'cancelación');
+        const pg2 = await q1(`select status as pst, refunded_cents as ref from payments where id = $1::bigint`, [V.pid]);
+        const otra = await cobros.devolverAlCancelar({ id: V.P0.op, pay: pg2.pst, pid: V.pid, amount: pg.amt, refunded: pg2.ref }, { actorId: null, motivo: 'El negocio canceló el pedido', idem: `dd2-cxb-${RUN}` });
+        ok(otra.e === 'hecha' && otra.monto === V.T && (await filas(V.pid)).length === 1 && (await partes(V)).length === 1, `otra vez con la misma llave: «hecha» por todo (${otra.monto}), sin devolver ni cobrarle al negocio de nuevo`);
+        ok((await DR.ejecutarRecobrosDrive(V.P0.op)).hechos === 0 && await DR.reintentarRecobrosDrive() >= 0 && await reversos(V) === 2, 'y el barrido de los recobros no revierte nada más');
 
-      // (e) Stripe no contesta a ninguna de las dos: las dos quedan en camino (ninguna se pierde) y el barrido las termina.
-      const Ve = await viaje('ke'), lle = `neg-${crypto.randomUUID()}`;
-      process.env.TOLATINO_SIM_DEVOLVER = 'caida';
-      let re;
-      try { re = await cobros.devolverPago({ paymentId: Ve.pid, centavos: Ve.P0.total, por: 'business', actorId: u, motivo: 'Sin respuesta', idem: lle }); } finally { process.env.TOLATINO_SIM_DEVOLVER = ''; }
-      const pe = await q(`select idem_key as k, status as st from refunds where payment_id = $1::bigint order by id`, [Ve.pid]);
-      ok(!re.ok && re.enCamino && pe.length === 2 && pe.every((r) => r.st === 'pending'), `Stripe sin respuesta: «en camino» y las dos partes siguen pendientes (${pe.map((r) => r.st).join(', ')})`);
-      await barrer(Ve.pid);
-      await cuadra(Ve, lle, 'en camino + barrido');
+        // (b) El panel › Pedidos › Devolver (pedidoDevolver → devolverPago, por el negocio, con su auditoría en la transacción que la anota).
+        const Vp = await viaje('kp'), llp = `neg-${crypto.randomUUID()}`, aud = [];
+        const rp = await cobros.devolverPago({ paymentId: Vp.pid, centavos: Vp.T, por: 'business', actorId: u, motivo: 'Devolución desde el panel', idem: llp }, async (_c, h) => { aud.push(h.centavos); });
+        ok(rp.ok && aud.length === 1 && aud[0] === Vp.T, `panel › Devolver todo tras cancelar el viaje: sale (${rp.ok ? 'ok' : rp.msg.es}) y la auditoría dice el total una vez (${aud.join(',')})`);
+        await cuadra(Vp, llp, 'panel');
+        const rp2 = await cobros.devolverPago({ paymentId: Vp.pid, centavos: Vp.T, por: 'business', actorId: u, motivo: 'Devolución desde el panel', idem: llp });
+        ok(rp2.ok && (await filas(Vp.pid)).length === 1 && (await partes(Vp)).length === 1, 'panel: el mismo toque otra vez no devuelve de nuevo');
 
-      // ── 7. La devolución partida se lee ENTERA: Colas › Ayuda, Soporte, la Ayuda de la cita; y con UNA parte rechazada por Stripe (tercera revisión) ──
-      console.log('7 · La pareja entera en Colas › Ayuda, Soporte y la Ayuda de la cita; una parte rechazada: lo que falta, su alerta y el mismo toque la termina');
-      {
-        const usd = (n) => `$${(n / 100).toFixed(2)}`, rx = (t) => new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-        // Stripe (el simulador real) salvo lo que la prueba le hace decir a UNA parte: 'no' = la rechaza (queda fallida); 'red' = no contesta (sigue en camino).
-        const dev0 = P.devolver.bind(P);
-        let stripe = () => null;
-        P.devolver = async (pi, n, idem, o) => { const paso = stripe(idem, o ?? {}); return paso === 'no' ? { ok: false, codigo: 'charge_disputed' } : paso === 'red' ? { ok: false, codigo: 'red' } : dev0(pi, n, idem, o); };
-        const soloDd = (paso) => (idem) => (/-dd$/.test(idem) ? paso : null), soloEstandar = (paso) => (idem) => (/-dd$/.test(idem) ? null : paso);
-        const filas = async (pid) => q(`select r.id::text, split_part(r.idem_key, '~fallida-', 1) as k, r.amount_cents as n, r.keep_transfer as kt, r.status as st, r.stripe_refund_id as sid from refunds r where r.payment_id = $1::bigint order by r.id`, [pid]);
-        const alerta = async (rid) => q1(`select a.id::text, a.amount_cents::int as n, a.detail->>'es' as es, (select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1) as ult from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = $1`, [rid]);
-        const todo = async (V) => { const c = await cuentas(V.B, V.P0), pg = await q1(`select status as st, refunded_cents::int as ref from payments where id = $1::bigint`, [V.pid]); return c.cliente === V.P0.total && c.negocio >= 0 && c.negocio <= 2 && pg.ref === V.P0.total && pg.st === 'refunded'; };
+        // (c) Super Admin › Transacciones › Devolver (devolverOperacion, por el equipo, repartido por cobro). Con un «no» de Stripe primero: nada sale, la parte
+        //     del negocio de esa devolución fallida NO se manda nunca y el mismo toque otra vez la hace (otra fila, con SU parte).
+        const Va = await viaje('kd'), lla = `adm-${crypto.randomUUID()}`, auda = [];
+        stripe = () => 'no';
+        const ra0 = await cobros.devolverOperacion({ opId: Va.P0.op, centavos: Va.T, kinds: ['full'], por: 'admin', actorId: adm, motivo: 'Devolución del equipo', idem: lla });
+        stripe = () => null;
+        let F = await filas(Va.pid), S = await partes(Va);
+        ok(!ra0.ok && F.length === 1 && F[0].st === 'failed' && S.length === 1 && S[0].res === null && (await DR.ejecutarRecobrosDrive(Va.P0.op)).hechos === 0 && await reversos(Va) === 1,
+          `Transacciones, Stripe dice que no: nada sale («${ra0.ok ? 'ok' : ra0.msg.es}») y la parte del negocio de esa devolución fallida no se manda (${await reversos(Va)} reverso: solo el de DoorDash)`);
+        let k0 = await cobrosDe(Va);
+        ok(k0.c.cliente === 0 && k0.c.negocio === Va.tr - C && k0.llega === Va.tr - C && k0.w.driveDev === 0, `y no se le resta al negocio (Stripe ${k0.c.negocio} = Cobros ${k0.llega})`);
+        const ra = await cobros.devolverOperacion({ opId: Va.P0.op, centavos: Va.T, kinds: ['full'], por: 'admin', actorId: adm, motivo: 'Devolución del equipo', idem: lla }, async (_c, h) => { auda.push(h.centavos); });
+        ok(ra.ok && auda.length === 1 && auda[0] === Va.T, `Transacciones: tocar otra vez la hace (${ra.ok ? 'ok' : ra.msg.es}) con una auditoría por el total (${auda.join(',')})`);
+        await cuadra(Va, `${lla}-p${Va.pid}`, 'Transacciones (reintento)');
+        ok((await filas(Va.pid)).length === 2 && (await partes(Va)).length === 2 && (await partes(Va))[0].res === null, 'la fila fallida y su parte quedan anotadas (nada se borra) y la parte de la fallida sigue sin mandarse');
+        const ra2 = await cobros.devolverOperacion({ opId: Va.P0.op, centavos: Va.T, kinds: ['full'], por: 'admin', actorId: adm, motivo: 'Devolución del equipo', idem: lla });
+        ok(ra2.ok && (await filas(Va.pid)).length === 2, `Transacciones: repetir con la misma llave no devuelve de nuevo (${ra2.ok ? 'ok' : ra2.msg.es})`);
+
+        // (d) El proceso se corta entre anotar y mandar: la devolución y la parte del negocio quedaron anotadas JUNTAS; la parte espera a su devolución.
+        const Vc = await viaje('kc'), llc = `neg-${crypto.randomUUID()}`;
+        const an = await enTx((c) => cobros.anotarDevolucionPago(c, { paymentId: Vc.pid, centavos: Vc.T, por: 'business', actorId: u, motivo: 'Corte', idem: llc }));
+        F = await filas(Vc.pid); S = await partes(Vc);
+        ok(an.ok && an.monto === Vc.T && F.length === 1 && F[0].st === 'pending' && F[0].kt && F[0].k === llc && S.length === 1 && S[0].rf === F[0].id && S[0].n === Vc.parte && S[0].res === null,
+          `anotar (y morir antes de mandar): una devolución pendiente y la parte del negocio con ella, en la misma transacción (${F.map((r) => `${r.n}:${r.st}`).join(' ')} · parte ${S.map((x) => x.n).join(' ')})`);
+        ok((await DR.ejecutarRecobrosDrive(Vc.P0.op)).hechos === 0 && await reversos(Vc) === 1 && (await cobrosDe(Vc)).w.driveDev === 0, 'con la devolución todavía en camino, al negocio no se le revierte ni se le resta nada');
+        await barrer(Vc.pid);
+        await cuadra(Vc, llc, 'proceso cortado + barrido');
+
+        // (e) Stripe no contesta: queda en camino (una fila) y el barrido la termina; la parte del negocio sale después.
+        const Ve = await viaje('ke'), lle = `neg-${crypto.randomUUID()}`;
+        stripe = () => 'red';
+        const re = await cobros.devolverPago({ paymentId: Ve.pid, centavos: Ve.T, por: 'business', actorId: u, motivo: 'Sin respuesta', idem: lle });
+        const otraLlave = await cobros.devolverPago({ paymentId: Ve.pid, centavos: Ve.T, por: 'business', actorId: u, motivo: 'Otra llave', idem: `neg-${crypto.randomUUID()}` });
+        stripe = () => null;
+        F = await filas(Ve.pid);
+        ok(!re.ok && re.enCamino && F.length === 1 && F[0].st === 'pending' && await reversos(Ve) === 1, `Stripe sin respuesta: «en camino», una fila pendiente y nada revertido al negocio (${F.map((r) => r.st).join(', ')})`);
+        ok(!otraLlave.ok && (await filas(Ve.pid)).length === 1, `y con otra llave mientras tanto no sale otra («${otraLlave.ok ? 'ok' : otraLlave.msg.es}»)`);
+        await barrer(Ve.pid);
+        await cuadra(Ve, lle, 'en camino + barrido');
+
+        // (f) El cobro es MAYOR que lo devuelto (parcial): la parte del negocio es la proporción (hacia abajo, como Stripe); el resto después, hasta su tope.
+        const Vf = await viaje('kf'), p1 = Math.floor((1000 * Vf.tr) / Vf.T);
+        const f1 = await cobros.devolverPago({ paymentId: Vf.pid, centavos: 1000, por: 'business', actorId: u, motivo: 'Faltó un plato', idem: `neg-${crypto.randomUUID()}` });
+        F = await filas(Vf.pid); S = await partes(Vf); let kf = await cobrosDe(Vf);
+        ok(f1.ok && F.length === 1 && F[0].n === 1000 && F[0].kt && S.length === 1 && S[0].n === p1 && S[0].res === 'done' && p1 > 0 && p1 < 1000,
+          `devolver $10 de un cobro de ${usd(Vf.T)}: una fila de To'Latino y al negocio su proporción, ${p1} (= 1000 × ${Vf.tr} / ${Vf.T}, hacia abajo)`);
+        ok(kf.c.cliente === 1000 && kf.c.negocio === Vf.tr - C - p1 && kf.llega === kf.c.negocio && kf.w.devuelto === 0 && kf.w.driveDev === p1 && kf.w.drive === C + p1,
+          `Cobros = Stripe en la parcial: al negocio le quedan ${kf.c.negocio} (te llega ${kf.llega}; DoorDash ${kf.w.drive}, de eso ${kf.w.driveDev} de la devolución)`);
+        const f2 = await cobros.devolverPago({ paymentId: Vf.pid, centavos: Vf.T - 1000, por: 'business', actorId: u, motivo: 'El resto', idem: `neg-${crypto.randomUUID()}` });
+        S = await partes(Vf); kf = await cobrosDe(Vf);
+        ok(f2.ok && S.length === 2 && S[1].n === Vf.tr - C - p1 && S[1].n < Math.floor(((Vf.T - 1000) * Vf.tr) / Vf.T) && kf.c.cliente === Vf.T && kf.c.negocio === 0 && kf.llega === 0,
+          `el resto después: la segunda parte se topa en lo que queda de su transferencia (${S[1]?.n}, no ${Math.floor(((Vf.T - 1000) * Vf.tr) / Vf.T)}): el negocio queda en cero, nunca en negativo`);
+        const f3 = await cobros.devolverPago({ paymentId: Vf.pid, centavos: 1, por: 'business', actorId: u, motivo: 'De más', idem: `neg-${crypto.randomUUID()}` });
+        ok(!f3.ok && (await filas(Vf.pid)).length === 2, `y nada más que devolver («${f3.ok ? 'ok' : f3.msg.es}»)`);
+
+        // (g) Stripe NO deja revertir la parte del negocio: el cliente recibe TODO igual; del lado del negocio queda la alerta del equipo de dinero.
+        const Vg = await viaje('kg'), llg = `neg-${crypto.randomUUID()}`;
+        parteContesta = 'no';
+        const g1 = await cobros.devolverPago({ paymentId: Vg.pid, centavos: Vg.T, por: 'business', actorId: u, motivo: 'Devolución', idem: llg });
+        F = await filas(Vg.pid); S = await partes(Vg); let kg = await cobrosDe(Vg);
+        ok(g1.ok && F.length === 1 && F[0].st === 'done' && F[0].kt && kg.c.cliente === Vg.T, `el reverso del negocio rechazado: la devolución al cliente sale ENTERA igual (${kg.c.cliente}), «${g1.ok ? 'ok' : g1.msg.es}»`);
+        let al = await alerta('transfer_reversal_stuck', `drive-parte:${S[0]?.id}`);
+        ok(S.length === 1 && S[0].res === 'failed' && S[0].cod === 'balance_insufficient' && !!al && al.n === Vg.parte && rx(usd(Vg.parte)).test(al.es) && /El cliente ya tiene su dinero/.test(al.es),
+          `su parte queda anotada y sin hacer (${S[0]?.cod}) y el equipo de dinero tiene la alerta: «${String(al?.es).slice(0, 150)}…»`);
+        ok(kg.c.negocio === Vg.tr - C && kg.llega === Vg.tr - C && kg.w.driveDev === 0 && (await q1(`select pendientes::int as n, parte_cents::int as p from drive_recobro_pedido where operation_id = $1::bigint`, [Vg.P0.op])).n === 1,
+          `Cobros = Stripe: lo que Stripe no revirtió no se le resta (${kg.llega}); queda pendiente en lo del negocio (drive_recobro_pedido)`);
+        const antes = llamadas.revertir;
+        await DR.ejecutarRecobrosDrive(Vg.P0.op); await DR.reintentarRecobrosDrive();
+        al = await alerta('transfer_reversal_stuck', `drive-parte:${S[0].id}`);
+        ok(llamadas.revertir === antes && al.cuantas === 1 && await reversos(Vg) === 1, 'el barrido no la manda otra vez sola (un «no» definitivo lo decide una persona) ni abre otra alerta');
+        parteContesta = 'red';
+        const Vh = await viaje('kh'), llh = `neg-${crypto.randomUUID()}`;
+        const h1 = await cobros.devolverPago({ paymentId: Vh.pid, centavos: Vh.T, por: 'business', actorId: u, motivo: 'Devolución', idem: llh });
+        S = await partes(Vh);
+        ok(h1.ok && S[0].res === 'failed' && S[0].cod === 'red' && !(await alerta('transfer_reversal_stuck', `drive-parte:${S[0].id}`)) && (await cobrosDe(Vh)).c.cliente === Vh.T, 'Stripe no contesta al reverso del negocio: el cliente ya tiene todo; sin alerta todavía');
+        parteContesta = 'si';
+        ok((await DR.ejecutarRecobrosDrive(Vh.P0.op)).hechos === 1, 'el barrido de los recobros lo vuelve a mandar con su llave y sale');
+        await cuadra(Vh, llh, 'reverso sin respuesta + barrido');
+
+        // (h) A la vez: la misma llave dos veces y dos llaves distintas → una sola devolución y una sola parte.
+        const Vi = await viaje('ki'), lli = `neg-${crypto.randomUUID()}`;
+        const dos = await Promise.allSettled([0, 1].map(() => cobros.devolverPago({ paymentId: Vi.pid, centavos: Vi.T, por: 'business', actorId: u, motivo: 'A la vez', idem: lli })));
+        ok(dos.every((x) => x.status === 'fulfilled') && dos.some((x) => x.value.ok), `la misma llave dos veces a la vez: ninguna revienta y al menos una dice «hecha» (${dos.map((x) => x.status === 'fulfilled' ? (x.value.ok ? 'ok' : x.value.msg.es) : x.reason?.message).join(' | ')})`);
+        ok((await cobros.devolverPago({ paymentId: Vi.pid, centavos: Vi.T, por: 'business', actorId: u, motivo: 'A la vez', idem: lli })).ok, 'y otra vez después: «hecha»');
+        await cuadra(Vi, lli, 'la misma llave a la vez');
+        const Vj = await viaje('kj'), llj = [`neg-${crypto.randomUUID()}`, `neg-${crypto.randomUUID()}`];
+        const dosLl = await Promise.allSettled(llj.map((k) => cobros.devolverPago({ paymentId: Vj.pid, centavos: Vj.T, por: 'business', actorId: u, motivo: 'Dos llaves', idem: k })));
+        F = await filas(Vj.pid);
+        ok(dosLl.every((x) => x.status === 'fulfilled') && dosLl.filter((x) => x.value.ok).length === 1 && F.length === 1, `dos llaves distintas a la vez por todo: sale UNA (${dosLl.map((x) => x.status === 'fulfilled' ? (x.value.ok ? 'ok' : x.value.msg.es) : x.reason?.message).join(' | ')})`);
+        await cuadra(Vj, F[0].k, 'dos llaves a la vez');
+
+        // (i) La cancelación con un «no» de Stripe: «fallida» por todo (nunca «hecha»), con su alerta; repetirla la hace.
+        const Vk = await viaje('kk'), llk = `dd2-cxq-${RUN}`, pgk = await q1(`select status as pst, amount_cents as amt, refunded_cents as ref from payments where id = $1::bigint`, [Vk.pid]);
+        stripe = () => 'no';
+        const c1 = await cobros.devolverAlCancelar({ id: Vk.P0.op, pay: pgk.pst, pid: Vk.pid, amount: pgk.amt, refunded: pgk.ref }, { actorId: null, motivo: 'El negocio canceló el pedido', idem: llk });
+        stripe = () => null;
+        F = await filas(Vk.pid);
+        ok(c1.e === 'fallida' && c1.monto === Vk.T && F.length === 1 && F[0].st === 'failed' && !!(await alerta('refund_stuck', F[0].id)), `cancelación con un «no» de Stripe: «${c1.e}» por ${c1.monto}, y el equipo de dinero tiene su alerta`);
+        const c2 = await cobros.devolverAlCancelar({ id: Vk.P0.op, pay: pgk.pst, pid: Vk.pid, amount: pgk.amt, refunded: pgk.ref }, { actorId: null, motivo: 'El negocio canceló el pedido', idem: llk });
+        const c3 = await cobros.devDeLaLlave(Vk.pid, llk);
+        ok(c2.e === 'hecha' && c3.e === 'hecha' && c3.monto === Vk.T, `repetir la cancelación la hace y su llave dice «hecha» por todo (${c3.monto})`);
+        await cuadra(Vk, llk, 'cancelación (reintento)');
+
+        // (j) La base: después del reverso de Drive nadie devuelve por la estándar, y la parte del negocio solo va con SU devolución, en su transacción.
+        const Vb = await viaje('kn');
+        ok(await pista(() => q(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key) values ($1::bigint, 100, 'estándar', 'admin', 'pending', $2)`, [Vb.pid, `x-${crypto.randomUUID()}`])) === 'drive_conserva',
+          'la base rechaza una devolución estándar de un cobro con reverso de Drive (drive_conserva)');
+        const b1 = await cobros.devolverPago({ paymentId: Vb.pid, centavos: 100, por: 'business', actorId: u, motivo: 'Un poco', idem: `neg-${crypto.randomUUID()}` });
+        const fb = (await filas(Vb.pid))[0];
+        const ins = (c, rf, n, k) => c.query(`insert into drive_recoveries (delivery_id, city_id, business_id, operation_id, kind, amount_cents, idem_key, reason, refund_id) select d.id, d.city_id, d.business_id, d.operation_id, 'refund_share', $2, $3, 'prueba', $4::bigint from drive_deliveries d where d.id = $1::bigint`, [Vb.d, n, k, rf]);
+        ok(b1.ok && await pista(() => ins(db, fb.id, 1, `x-${crypto.randomUUID()}`)) === 'drive_parte', 'a una devolución ya hecha nadie le suma otra parte después (drive_parte)');
+        const enSuTx = (f) => pista(() => enTx(async (c) => { const id = (await c.query(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key, keep_transfer) values ($1::bigint, 100, 'prueba', 'admin', 'pending', $2, true) returning id::text`, [Vb.pid, `x-${crypto.randomUUID()}`])).rows[0].id; await f(c, id); throw Object.assign(new Error('fuera'), { hint: 'entro' }); }));
+        const pb = Math.floor((100 * Vb.tr) / Vb.T);
+        ok(await enSuTx((c, id) => ins(c, id, pb, `x-${crypto.randomUUID()}`)) === 'entro' && await enSuTx((c, id) => ins(c, id, pb + 1, `x-${crypto.randomUUID()}`)) === 'drive_parte',
+          `con su devolución, en su transacción, entra su proporción (${pb}) y nunca más (${pb + 1}: drive_parte)`);
+        ok(await enSuTx(async (c, id) => { await ins(c, id, 1, `x-${crypto.randomUUID()}`); await ins(c, id, 1, `x-${crypto.randomUUID()}`); }) === '23505', 'y una sola parte por devolución (índice único)');
+        const suelta = (await q1(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key, keep_transfer) values ($1::bigint, 100, 'prueba', 'admin', 'pending', $2, true) returning id::text`, [Vb.pid, `x-${crypto.randomUUID()}`])).id;
+        ok(await pista(() => ins(db, suelta, 1, `x-${crypto.randomUUID()}`)) === 'drive_parte', 'fuera de la transacción de su devolución no entra (drive_parte)');
+        await enTx(async (c) => { await c.query(`set local session_replication_role = replica`); await c.query(`update refunds set status = 'failed', idem_key = idem_key || '~fallida-' || id where id = $1::bigint`, [suelta]); });
+        ok(await pista(() => q(`insert into drive_recovery_results (recovery_id, outcome, stripe_id) select r.id, 'done', 'x-otra' from drive_recoveries r where r.refund_id = $1::bigint`, [fb.id])) === null
+          && (await q1(`select count(*)::int as n from drive_recovery_results x join drive_recoveries r on r.id = x.recovery_id where r.refund_id = $1::bigint and x.outcome = 'done'`, [fb.id])).n === 1, 'y un solo «hecho» por parte');
+
+        // ── 7. Colas › Ayuda, Soporte y la Ayuda de la cita: el caso dice el total, una vez, con UNA devolución ──
+        console.log('7 · Colas › Ayuda, Soporte y la Ayuda de la cita sobre un pedido con recobro: el caso dice el total, una vez; en camino y con un «no», el caso sigue abierto');
         const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
           [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.before === undefined ? null : JSON.stringify(a.before), a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]);
         await q(`insert into staff_members (user_id, role, status) values ($1, 'admin', 'active') on conflict (user_id) do update set role = 'admin', status = 'active'`, [adm]);
-        const S = { id: adm, role: 'admin', cities: [], first_name: 'Equipo', puede: () => true };
+        const St = { id: adm, role: 'admin', cities: [], first_name: 'Equipo', puede: () => true };
         Object.assign(SE, cargar('apps/web/lib/soporte-equipo.ts', { './reportar': {}, './admin': { auditar }, './compa/tapar': { tapar: (t) => ({ texto: String(t) }) }, './db': D, './panel': { telefonoBonito: (x) => x },
           './soporte': { NUM_TK: /^TK-\d{4,12}$/, avisarCaso: async () => undefined, horario: () => null, prometido: () => null }, './soporte-comun': { TEMAS: {} }, './cobros': cobros }));
-        const AC = cargar('apps/web/app/admin/acciones-colas.ts', { 'next/cache': { revalidatePath: () => undefined }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => undefined }, '@/lib/admin': { auditar, staff: async () => S },
+        const AC = cargar('apps/web/app/admin/acciones-colas.ts', { 'next/cache': { revalidatePath: () => undefined }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => undefined }, '@/lib/admin': { auditar, staff: async () => St },
           '@/lib/admin-colas': { colasVisibles: () => ['sop'] }, '@/lib/db': D, '@/lib/avisos': avisos, '@/lib/cobros': cobros, '@/lib/ayuda': { avisarAyuda: async () => undefined }, '@/lib/ayuda-cita': { avisarAyudaCita: async () => undefined } });
         const AYC = cargar('apps/web/lib/ayuda-cita.ts', { './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
           './ayuda': { escalarVencidas: async () => undefined }, './ayuda-estafa': { esEstafa: () => false, pausarPorAyuda: async () => undefined }, './avisos': avisos });
-        try {
-          // El caso de la cola de Ayuda sobre un pedido con el viaje cancelado (recobro): el total es lo que pagó el cliente; la estándar lleva lo que cabe.
-          const cola = async (suf) => {
-            const V = await viaje(suf);
-            const h = (await q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, status) values ($1, $2::bigint, $3, $4, $5, 'falta', 'escalated') returning id::text`, [`B-${V.P0.num}`, V.P0.op, V.B.id, CIU, u])).id;
-            const qi = (await q1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('sop', 'help_request', $1, $2, $3) returning id::text`, [h, V.B.id, CIU])).id;
-            const ayuda = () => q1(`select status as st, refunded_cents::int as dev from help_requests where id = $1::bigint`, [h]);
-            return { ...V, h, qi, T: V.P0.total, dd: V.P0.total - V.std, ayuda, monto: (V.P0.total / 100).toFixed(2) };
-          };
+        const cola = async (suf) => {
+          const W = await viaje(suf);
+          const h = (await q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, status) values ($1, $2::bigint, $3, $4, $5, 'falta', 'escalated') returning id::text`, [`B-${W.P0.num}`, W.P0.op, W.B.id, CIU, u])).id;
+          const qi = (await q1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('sop', 'help_request', $1, $2, $3) returning id::text`, [h, W.B.id, CIU])).id;
+          const ayuda = () => q1(`select status as st, refunded_cents::int as dev from help_requests where id = $1::bigint`, [h]);
+          return { ...W, h, qi, ayuda, monto: (W.T / 100).toFixed(2) };
+        };
+        // (a) Colas › Ayuda: sale → el caso dice el TOTAL y queda resuelto; una marca (una devolución). Stripe la da por fallida días después: el caso lo
+        //     resta entero y, como al negocio ya se le había revertido su parte, el equipo de dinero lo sabe.
+        const Ka = await cola('qa');
+        let r = await AC.decidirSop(Ka.qi, 'Te devolvemos el pedido entero.', Ka.monto, crypto.randomUUID());
+        let h = await Ka.ayuda();
+        const marcas = await q(`select z.amount_cents::int as n from help_queue_refunds z where z.help_request_id = $1::bigint order by z.refund_id`, [Ka.h]);
+        ok(r.ok && rx(`devueltos ${usd(Ka.T)}`).test(r.mensaje) && h.st === 'resolved' && h.dev === Ka.T && marcas.length === 1 && marcas[0].n === Ka.T,
+          `Colas › Ayuda: el caso dice ${usd(Ka.T)} y queda resuelto, con una marca por el total («${r.mensaje}» · ayuda ${h.st} ${h.dev})`);
+        await cuadra(Ka, `sop-q${Ka.qi}`, 'Colas › Ayuda');
+        ok((await q1(`select count(*)::int as n from audit_entries where action = 'transacciones.devolver' and target_id = $1`, [Ka.P0.op])).n === 1, 'el dinero que sale, auditado una vez (por el total)');
+        const fa = (await filas(Ka.pid))[0], sa = (await partes(Ka))[0];
+        const wf = await cobros.devolucionFallidaEnStripe(fa.sid, 'failed', fa.n);
+        h = await Ka.ayuda(); al = await alerta('transfer_reversal_stuck', `drive-parte-de-fallida:${sa.id}`);
+        ok(wf === 'anotada' && h.dev === 0 && !!al && al.n === Ka.parte && /el cliente no la recibió/.test(al.es), `Stripe la da por fallida días después: el caso resta todo (${h.dev}) y el equipo de dinero sabe que al negocio ya se le había revertido su parte: «${String(al?.es).slice(0, 120)}…»`);
+        const ka = await cobrosDe(Ka);
+        ok(ka.c.negocio === 0 && ka.llega === 0 && ka.w.driveDev === Ka.parte, 'y Cobros sigue diciendo lo que Stripe: esa parte ya salió de su transferencia');
 
-          // (a) Colas › Ayuda (B1): las dos partes salen → el caso dice el TOTAL (antes, solo la estándar) y queda resuelto.
-          const Ka = await cola('qa');
-          let r = await AC.decidirSop(Ka.qi, 'Te devolvemos el pedido entero.', Ka.monto, crypto.randomUUID());
-          let h = await Ka.ayuda();
-          const marcas = await q(`select z.amount_cents::int as n from help_queue_refunds z where z.help_request_id = $1::bigint order by z.refund_id`, [Ka.h]);
-          ok(r.ok && rx(`devueltos ${usd(Ka.T)}`).test(r.mensaje) && h.st === 'resolved' && h.dev === Ka.T && Ka.T > Ka.std && Ka.dd > 0,
-            `Colas › Ayuda: el caso dice ${usd(Ka.T)} (la estándar ${usd(Ka.std)} + To'Latino ${usd(Ka.dd)}) y queda resuelto («${r.mensaje}» · ayuda ${h.st} ${h.dev})`);
-          ok(marcas.length === 2 && marcas.reduce((t, m) => t + m.n, 0) === Ka.T && await todo(Ka), `lo sumado queda marcado por fila (${marcas.map((m) => m.n).join(' + ')}) y el cliente lo tiene todo en Stripe`);
-          ok((await q1(`select count(*)::int as n from audit_entries where action = 'transacciones.devolver' and target_id = $1`, [Ka.P0.op])).n === 1, 'el dinero que sale, auditado una vez (por el total)');
-          // Días después Stripe da por fallida SOLO la parte de To'Latino: el caso resta esa parte (antes no restaba nada: su llave «-dd» no era la del caso).
-          const fa = (await filas(Ka.pid)).find((x) => x.k === `sop-q${Ka.qi}-dd`);
-          const wf = await cobros.devolucionFallidaEnStripe(fa.sid, 'failed', fa.n);
-          h = await Ka.ayuda();
-          ok(wf === 'anotada' && h.dev === Ka.std, `Stripe da por fallida la parte de To'Latino días después: el caso resta esa parte (${h.dev} = ${Ka.std})`);
+        // (b) Stripe no contesta: en camino, el caso abierto; sin monto no se cierra; con otro monto se rechaza; el mismo toque (o el barrido) la termina.
+        const Kb = await cola('qb');
+        stripe = () => 'red';
+        r = await AC.decidirSop(Kb.qi, 'Te devolvemos el pedido entero.', Kb.monto, crypto.randomUUID());
+        h = await Kb.ayuda();
+        ok(!r.ok && /en camino/.test(r.mensaje) && (await filas(Kb.pid)).length === 1 && h.st === 'escalated' && h.dev === 0, `Colas, Stripe sin respuesta: en camino, el caso sigue abierto y no suma nada («${r.mensaje}»)`);
+        const sinMonto = await AC.decidirSop(Kb.qi, 'Listo.', '', null); h = await Kb.ayuda();
+        ok(!sinMonto.ok && h.st === 'escalated' && h.dev === 0, `resolverlo sin monto con la devolución en camino no cierra el caso: «${sinMonto.mensaje}»`);
+        const otroMonto = await AC.decidirSop(Kb.qi, 'Listo.', '5.00', crypto.randomUUID());
+        ok(!otroMonto.ok && rx(usd(Kb.T)).test(otroMonto.mensaje) && (await filas(Kb.pid)).length === 1, `con otro monto se rechaza y dice el de la devolución del caso («${otroMonto.mensaje}»)`);
+        stripe = () => null;
+        r = await AC.decidirSop(Kb.qi, 'Te devolvemos el pedido entero.', Kb.monto, crypto.randomUUID()); h = await Kb.ayuda();
+        ok(r.ok && h.st === 'resolved' && h.dev === Kb.T, `el mismo toque con el mismo monto la termina y el caso dice ${h.dev} («${r.mensaje}»)`);
+        await cuadra(Kb, `sop-q${Kb.qi}`, 'Colas (en camino + mismo toque)');
 
-          // (b) Colas › Ayuda con la parte de To'Latino EN CAMINO (Stripe no la contesta) y la estándar hecha: el caso NO se cierra; el reintento legítimo
-          //     con el total no se rechaza (antes comparaba el total contra la estándar) y, cuando sale, el caso dice el total.
-          const Kb = await cola('qb');
-          stripe = soloDd('red');
-          r = await AC.decidirSop(Kb.qi, 'Te devolvemos el pedido entero.', Kb.monto, crypto.randomUUID());
-          let F = await filas(Kb.pid); h = await Kb.ayuda();
-          ok(!r.ok && /en camino/.test(r.mensaje) && F.find((x) => x.k === `sop-q${Kb.qi}`)?.st === 'done' && F.find((x) => x.k === `sop-q${Kb.qi}-dd`)?.st === 'pending' && h.st === 'escalated' && h.dev === 0,
-            `la estándar hecha y la parte de To'Latino en camino: el caso sigue abierto y no suma nada («${r.mensaje}»)`);
-          const sinMonto = await AC.decidirSop(Kb.qi, 'Listo.', '', null); h = await Kb.ayuda();
-          ok(!sinMonto.ok && /en camino|todavía no terminó/.test(sinMonto.mensaje) && h.st === 'escalated' && h.dev === 0, `resolverlo sin monto con una parte en camino NO cierra el caso (antes se cerraba «resuelto» por ${usd(Kb.std)}): «${sinMonto.mensaje}»`);
-          const otroMonto = await AC.decidirSop(Kb.qi, 'Listo.', (Kb.std / 100).toFixed(2), crypto.randomUUID());
-          ok(!otroMonto.ok && rx(`ya hay una devolución de ${usd(Kb.T)} en camino`).test(otroMonto.mensaje), `con otro monto (el de la estándar sola) se rechaza y dice el total de la pareja («${otroMonto.mensaje}»)`);
-          stripe = () => null;
-          r = await AC.decidirSop(Kb.qi, 'Te devolvemos el pedido entero.', Kb.monto, crypto.randomUUID()); h = await Kb.ayuda();
-          ok(r.ok && h.st === 'resolved' && h.dev === Kb.T && (await filas(Kb.pid)).length === 2 && await todo(Kb), `el reintento con el total (${usd(Kb.T)}) ya no se rechaza: termina la parte en camino y el caso dice ${h.dev}`);
+        // (c) Stripe dice que no: nada sale, el caso sigue abierto en cero; el mismo toque otra vez la hace (otra fila, la misma llave del caso).
+        const Kc = await cola('qc');
+        stripe = () => 'no';
+        r = await AC.decidirSop(Kc.qi, 'Te devolvemos el pedido entero.', Kc.monto, crypto.randomUUID());
+        stripe = () => null;
+        h = await Kc.ayuda();
+        ok(!r.ok && h.st === 'escalated' && h.dev === 0 && (await cobrosDe(Kc)).c.cliente === 0, `Colas, Stripe dice que no: nada sale y el caso sigue abierto («${r.mensaje}»)`);
+        r = await AC.decidirSop(Kc.qi, 'Te devolvemos el pedido entero.', Kc.monto, crypto.randomUUID()); h = await Kc.ayuda();
+        ok(r.ok && rx(`devueltos ${usd(Kc.T)}`).test(r.mensaje) && h.st === 'resolved' && h.dev === Kc.T, `tocar otra vez la hace: resuelto por ${usd(Kc.T)} («${r.mensaje}»)`);
+        await cuadra(Kc, `sop-q${Kc.qi}`, 'Colas (reintento)');
 
-          // (c) H2 por Colas: Stripe RECHAZA la parte de To'Latino y la estándar sale → «faltan $X», el caso abierto, la alerta; el mismo toque la termina.
-          const Kc = await cola('qc');
-          stripe = soloDd('no');
-          r = await AC.decidirSop(Kc.qi, 'Te devolvemos el pedido entero.', Kc.monto, crypto.randomUUID());
-          F = await filas(Kc.pid); h = await Kc.ayuda();
-          const rota = F.find((x) => x.k === `sop-q${Kc.qi}-dd`);
-          ok(!r.ok && rx(`faltan ${usd(Kc.dd)}`).test(r.mensaje) && /El caso sigue abierto/.test(r.mensaje) && rota?.st === 'failed' && F.find((x) => x.k === `sop-q${Kc.qi}`)?.st === 'done' && h.st === 'escalated' && h.dev === 0,
-            `Stripe rechaza la parte de To'Latino y la estándar sale: se dice lo que falta y el caso sigue abierto («${r.mensaje}»)`);
-          let al = await alerta(rota.id);
-          ok(!!al && al.n === Kc.dd && rx(`le faltan ${usd(Kc.dd)}`).test(al.es) && al.ult === null, `y el equipo de dinero tiene su alerta, abierta: «${String(al?.es).slice(0, 150)}…»`);
-          const par = await cobros.parDevolucion(db, `sop-q${Kc.qi}`);
-          ok(par.estado === 'incompleta' && par.monto === Kc.T && par.hecho === Kc.std && par.falta === Kc.dd && par.camino === 0, `la lectura única: incompleta, total ${par.monto}, hecho ${par.hecho}, falta ${par.falta}`);
-          const sm = await AC.decidirSop(Kc.qi, 'Listo.', '', null); h = await Kc.ayuda();
-          ok(!sm.ok && rx(`le faltan ${usd(Kc.dd)}`).test(sm.mensaje) && h.st === 'escalated', `resolverlo sin monto con una parte rechazada no cierra el caso: «${sm.mensaje}»`);
-          stripe = () => null;
-          r = await AC.decidirSop(Kc.qi, 'Te devolvemos el pedido entero.', Kc.monto, crypto.randomUUID());
-          F = await filas(Kc.pid); h = await Kc.ayuda(); al = await alerta(rota.id);
-          ok(r.ok && rx(`devueltos ${usd(Kc.T)}`).test(r.mensaje) && h.st === 'resolved' && h.dev === Kc.T && F.length === 3 && F.filter((x) => x.st === 'done').reduce((t, x) => t + x.n, 0) === Kc.T && F[2].k === `sop-q${Kc.qi}-dd` && F[2].kt && await todo(Kc),
-            `el mismo toque otra vez la TERMINA: sale solo lo que faltaba (${usd(Kc.dd)}, de To'Latino) y el caso dice ${usd(Kc.T)} («${r.mensaje}»)`);
-          ok(al.ult === 'resuelta_sola', 'y su alerta se cierra sola (lo que faltaba ya está en la tarjeta)');
-          const au = await q(`select after->>'monto' as m from audit_entries where action = 'transacciones.devolver' and target_id = $1 order by id`, [Kc.P0.op]);
-          ok(au.length === 2 && au[0].m === usd(Kc.T) && au[1].m === usd(Kc.dd), `cada vez que se anota dinero, su auditoría: el total y, al terminarla, lo que faltaba (${au.map((x) => x.m).join(' · ')})`);
+        // (d) Soporte: «Te devolvimos» por el total, una vez, y el caso resuelto. Con Stripe sin respuesta: en camino, el barrido la termina y cierra el caso.
+        const soporte = async (suf) => {
+          const W = await viaje(suf), num = `TK-${String(Date.now()).slice(-6)}${Math.floor(Math.random() * 90 + 10)}`;
+          const k = (await q1(`insert into support_cases (number, user_id, city_id, topic, sla_due_at, operation_id, business_id) values ($1, $2, $3, 'pago', now() + interval '1 day', $4::bigint, $5) returning id::text`, [num, u, CIU, W.P0.op, W.B.id])).id;
+          const caso = () => q1(`select status as st, refunded_cents::int as dev from support_cases where id = $1::bigint`, [k]);
+          const msj = () => q(`select sender, sys_key, body, internal, vars->>'monto' as monto from support_messages where case_id = $1::bigint order by id`, [k]);
+          return { ...W, k, num, caso, msj, monto: (W.T / 100).toFixed(2), clave: crypto.randomUUID() };
+        };
+        const Sf = await soporte('qf');
+        let rs = await SE.resolverYDevolver(St, Sf.num, Sf.monto, Sf.clave, 'Te devolvimos el pedido entero.', null);
+        let kc = await Sf.caso(), M = await Sf.msj();
+        ok(rs.ok && rx(usd(Sf.T)).test(rs.mensaje) && kc.st === 'resolved' && kc.dev === Sf.T && M.filter((m) => m.sys_key === 'devuelto').length === 1 && M.find((m) => m.sys_key === 'devuelto').monto === usd(Sf.T),
+          `Soporte: el caso dice ${usd(Sf.T)} y queda resuelto, con UN «Te devolvimos» por el total («${rs.mensaje}» · ${kc.st} ${kc.dev})`);
+        await cuadra(Sf, `tk-${Sf.clave}`, 'Soporte');
+        const Sg = await soporte('qg');
+        stripe = () => 'red';
+        rs = await SE.resolverYDevolver(St, Sg.num, Sg.monto, Sg.clave, 'Te devolvimos el pedido entero.', null);
+        stripe = () => null;
+        kc = await Sg.caso();
+        ok(!rs.ok && /en camino/.test(rs.mensaje) && kc.st !== 'resolved' && kc.dev === 0 && (await filas(Sg.pid)).length === 1, `Soporte, Stripe sin respuesta: en camino y el caso abierto («${rs.mensaje}»)`);
+        await barrer(Sg.pid);
+        kc = await Sg.caso(); M = await Sg.msj();
+        ok(kc.st === 'resolved' && kc.dev === Sg.T && M.filter((m) => m.sys_key === 'devuelto').length === 1 && M.filter((m) => m.sender === 'staff' && !m.internal).length === 1 && (await q1(`select status as st from support_refunds where idem_key = $1`, [`tk-${Sg.clave}`])).st === 'done',
+          `el barrido la termina: el caso se resuelve solo por ${usd(Sg.T)}, con su respuesta y «Te devolvimos» una vez (${kc.st} ${kc.dev})`);
+        await cuadra(Sg, `tk-${Sg.clave}`, 'Soporte (barrido)');
+        // Y con un «no» de Stripe AL TERMINARLA en el barrido (nadie mira): el caso no se cierra, su fila queda fallida y el equipo de dinero tiene la alerta.
+        const Sh = await soporte('qh');
+        stripe = () => 'red';
+        rs = await SE.resolverYDevolver(St, Sh.num, Sh.monto, Sh.clave, 'Te devolvimos el pedido entero.', null);
+        stripe = () => 'no';
+        await barrer(Sh.pid);
+        stripe = () => null;
+        kc = await Sh.caso(); F = await filas(Sh.pid); M = await Sh.msj();
+        ok(F.length === 1 && F[0].st === 'failed' && kc.st !== 'resolved' && kc.dev === 0 && !M.some((m) => m.sys_key === 'devuelto') && (await q1(`select status as st from support_refunds where idem_key = $1`, [`tk-${Sh.clave}`])).st === 'failed' && !!(await alerta('refund_stuck', F[0].id)),
+          `Soporte, un «no» en el barrido: el caso NO se cierra (${kc.st} ${kc.dev}), su fila queda fallida y hay una alerta que alguien ve`);
+        ok((await partes(Sh))[0].res === null && await reversos(Sh) === 1 && (await cobrosDe(Sh)).c.cliente === 0, 'y al negocio no se le revierte nada de una devolución que no salió');
 
-          // (d) H2 por el panel (devolverPago): el reintento ya no contesta «ok» sin mover nada.
-          const Vd = await viaje('qd'), lld = `neg-${crypto.randomUUID()}`, Td = Vd.P0.total, ddD = Td - Vd.std;
-          stripe = soloDd('no');
-          const d1 = await cobros.devolverPago({ paymentId: Vd.pid, centavos: Td, por: 'business', actorId: u, motivo: 'Panel', idem: lld });
-          ok(!d1.ok && d1.incompleta?.salio === Vd.std && d1.incompleta?.falta === ddD && d1.incompleta?.de === Td && rx(`faltan ${usd(ddD)}`).test(d1.msg.es) && /Toca otra vez para terminarla/.test(d1.msg.es),
-            `panel: Stripe rechaza la parte de To'Latino → «${d1.ok ? 'ok' : d1.msg.es}»`);
-          const rotaD = (await filas(Vd.pid)).find((x) => x.st === 'failed');
-          ok((await alerta(rotaD.id))?.ult === null, 'panel: aunque alguien mira la pantalla, la alerta queda abierta mientras falte');
-          stripe = () => null;
-          const d2 = await cobros.devolverPago({ paymentId: Vd.pid, centavos: Td, por: 'business', actorId: u, motivo: 'Panel', idem: lld });
-          ok(d2.ok && await todo(Vd) && (await alerta(rotaD.id)).ult === 'resuelta_sola', `panel: el mismo toque otra vez la termina (antes: «ok» y al cliente le faltaban ${usd(ddD)}) y la alerta se cierra`);
-          const d3 = await cobros.devolverPago({ paymentId: Vd.pid, centavos: Td, por: 'business', actorId: u, motivo: 'Panel', idem: lld });
-          ok(d3.ok && (await filas(Vd.pid)).length === 3, 'panel: un tercer toque no devuelve nada más');
-
-          // (e) H3 por Transacciones (devolverOperacion): lo que dice y lo que hace el toque siguiente coinciden.
-          const Ve2 = await viaje('qe'), lle2 = `adm-${crypto.randomUUID()}`, Te = Ve2.P0.total, ddE = Te - Ve2.std;
-          stripe = soloDd('no');
-          const o1 = await cobros.devolverOperacion({ opId: Ve2.P0.op, centavos: Te, kinds: ['full'], por: 'admin', actorId: adm, motivo: 'Equipo', idem: lle2 });
-          ok(!o1.ok && rx(`Se devolvieron ${usd(Ve2.std)} de ${usd(Te)}`).test(o1.msg.es) && rx(usd(ddE)).test(o1.msg.es) && /Toca otra vez para seguir/.test(o1.msg.es), `Transacciones: «${o1.ok ? 'ok' : o1.msg.es}»`);
-          stripe = () => null;
-          const o2 = await cobros.devolverOperacion({ opId: Ve2.P0.op, centavos: Te, kinds: ['full'], por: 'admin', actorId: adm, motivo: 'Equipo', idem: lle2 });
-          ok(o2.ok && await todo(Ve2), `Transacciones: tocar otra vez SIGUE y la termina (antes contestaba «Puedes devolver hasta ${usd(Ve2.std)}») (${o2.ok ? 'ok' : o2.msg.es})`);
-
-          // (f) Soporte: las dos partes salen → «Te devolvimos» por el total y el caso resuelto.
-          const soporte = async (suf) => {
-            const V = await viaje(suf), num = `TK-${String(Date.now()).slice(-6)}${Math.floor(Math.random() * 90 + 10)}`;
-            const k = (await q1(`insert into support_cases (number, user_id, city_id, topic, sla_due_at, operation_id, business_id) values ($1, $2, $3, 'pago', now() + interval '1 day', $4::bigint, $5) returning id::text`, [num, u, CIU, V.P0.op, V.B.id])).id;
-            const caso = () => q1(`select status as st, refunded_cents::int as dev from support_cases where id = $1::bigint`, [k]);
-            const msj = () => q(`select sender, sys_key, body, internal, vars->>'monto' as monto from support_messages where case_id = $1::bigint order by id`, [k]);
-            return { ...V, k, num, caso, msj, T: V.P0.total, dd: V.P0.total - V.std, monto: (V.P0.total / 100).toFixed(2), clave: crypto.randomUUID() };
-          };
-          const Sf = await soporte('qf');
-          let rs = await SE.resolverYDevolver(S, Sf.num, Sf.monto, Sf.clave, 'Te devolvimos el pedido entero.', null);
-          let kc = await Sf.caso(), M = await Sf.msj();
-          ok(rs.ok && rx(usd(Sf.T)).test(rs.mensaje) && kc.st === 'resolved' && kc.dev === Sf.T && M.filter((m) => m.sys_key === 'devuelto').length === 1 && M.find((m) => m.sys_key === 'devuelto').monto === usd(Sf.T) && await todo(Sf),
-            `Soporte: el caso dice ${usd(Sf.T)} y queda resuelto, con UN «Te devolvimos» por el total («${rs.mensaje}» · ${kc.st} ${kc.dev})`);
-
-          // (g) H1 por el barrido, en Soporte: Stripe no contesta a ninguna (las dos en camino); en el barrido la parte de To'Latino sale y la ESTÁNDAR es
-          //     rechazada. El caso NO se cierra con la mitad, la fila de Soporte no queda fallida (parte del dinero ya salió) y hay alerta.
-          const Sg = await soporte('qg');
-          stripe = () => 'red';
-          rs = await SE.resolverYDevolver(S, Sg.num, Sg.monto, Sg.clave, 'Te devolvimos el pedido entero.', null);
-          ok(!rs.ok && /en camino/.test(rs.mensaje) && (await filas(Sg.pid)).every((x) => x.st === 'pending'), `Soporte, Stripe sin respuesta: las dos partes en camino («${rs.mensaje}»)`);
-          stripe = soloEstandar('no');
-          await barrer(Sg.pid);
-          F = await filas(Sg.pid); kc = await Sg.caso(); M = await Sg.msj();
-          const rotaG = F.find((x) => x.k === `tk-${Sg.clave}`), fsr = () => q1(`select status as st from support_refunds where idem_key = $1`, [`tk-${Sg.clave}`]);
-          ok(rotaG?.st === 'failed' && F.find((x) => x.k === `tk-${Sg.clave}-dd`)?.st === 'done', `el barrido: la estándar rechazada y la parte de To'Latino hecha (${F.map((x) => `${x.k.slice(-6)}:${x.st}`).join(' ')})`);
-          ok(kc.st !== 'resolved' && kc.dev === 0 && !M.some((m) => m.sys_key === 'devuelto') && !M.some((m) => m.sender === 'staff' && !m.internal) && (await fsr()).st === 'pending',
-            `el caso NO se cierra con la mitad del dinero: sigue ${kc.st}, sin «Te devolvimos» ni la respuesta, y su fila sigue pendiente (antes: se cerraba solo con la parte de To'Latino)`);
-          al = await alerta(rotaG.id);
-          ok(!!al && al.ult === null && rx(`le faltan ${usd(Sg.std)}`).test(al.es) && rx(usd(Sg.T)).test(al.es), `y hay una alerta abierta que lo dice: «${String(al?.es).slice(0, 170)}…»`);
-          await cobros.barrerDevolucionesPago();
-          ok((await filas(Sg.pid)).length === 2 && (await Sg.caso()).st !== 'resolved', 'otro barrido no la manda otra vez ni cierra el caso');
-          stripe = () => null;
-          rs = await SE.resolverYDevolver(S, Sg.num, Sg.monto, Sg.clave, 'Te devolvimos el pedido entero.', null);
-          F = await filas(Sg.pid); kc = await Sg.caso(); M = await Sg.msj();
-          ok(rs.ok && kc.st === 'resolved' && kc.dev === Sg.T && (await fsr()).st === 'done' && F.length === 3 && M.filter((m) => m.sys_key === 'devuelto').length === 1 && M.find((m) => m.sys_key === 'devuelto').monto === usd(Sg.T)
-            && M.filter((m) => m.sender === 'staff' && !m.internal && m.body === 'Te devolvimos el pedido entero.').length === 1 && await todo(Sg),
-            `la misma persona toca otra vez: sale lo que faltaba y el caso se resuelve por ${usd(Sg.T)}, con su respuesta y «Te devolvimos» una vez («${rs.mensaje}»)`);
-          ok((await alerta(rotaG.id)).ult === 'resuelta_sola', 'y la alerta se cierra sola');
-
-          // (h) H2 en Soporte, al tocar: la parte de To'Latino rechazada → no queda «fallida» (antes sí, con $ ya devueltos) y el mismo toque la termina.
-          const Sh = await soporte('qh');
-          stripe = soloDd('no');
-          rs = await SE.resolverYDevolver(S, Sh.num, Sh.monto, Sh.clave, 'Te devolvimos el pedido entero.', null);
-          kc = await Sh.caso();
-          ok(!rs.ok && rx(`faltan ${usd(Sh.dd)}`).test(rs.mensaje) && kc.st !== 'resolved' && kc.dev === 0 && (await q1(`select status as st from support_refunds where idem_key = $1`, [`tk-${Sh.clave}`])).st === 'pending',
-            `Soporte, una parte rechazada al tocar: «${rs.mensaje}»; el caso abierto y su fila pendiente`);
-          stripe = () => null;
-          rs = await SE.resolverYDevolver(S, Sh.num, Sh.monto, Sh.clave, 'Te devolvimos el pedido entero.', null);
-          kc = await Sh.caso(); M = await Sh.msj();
-          ok(rs.ok && kc.st === 'resolved' && kc.dev === Sh.T && M.filter((m) => m.sys_key === 'devuelto').length === 1 && M.filter((m) => m.sender === 'staff' && !m.internal).length === 1 && await todo(Sh), `tocar otra vez (sin esperar) la termina: resuelto por ${usd(Sh.T)} (${kc.st} ${kc.dev})`);
-
-          // (i) La Ayuda de la cita sobre un pedido del MERCADO con DoorDash (el negocio devuelve desde su panel: responderAyudaCita, llave «ayb-h<solicitud>»).
-          const mercado = async (suf) => {
-            const V = await viaje(suf, { kind: 'market_order', num: `M-${String(Date.now()).slice(-7)}${Math.floor(Math.random() * 90 + 10)}`, cat: 'NEG-MERC' });
-            const h = (await q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, amount_cents, status) values ($1, $2::bigint, $3, $4, $5, 'cobro', 'devolver', $6, 'open') returning id::text`, [`H-${V.P0.num}`, V.P0.op, V.B.id, CIU, u, V.P0.total])).id;
-            const ayuda = () => q1(`select status as st, refunded_cents::int as dev, offer_cents::int as offer from help_requests where id = $1::bigint`, [h]);
-            return { ...V, h, ayuda, T: V.P0.total, dd: V.P0.total - V.std, monto: (V.P0.total / 100).toFixed(2) };
-          };
-          const Mi = await mercado('qi');
-          let ra = await AYC.responderAyudaCita(Mi.B.id, Mi.P0.num, { decision: 'ok', texto: 'Te devolvemos el pedido entero.', monto: Mi.monto, clave: crypto.randomUUID() }, u, true);
-          let ha = await Mi.ayuda();
-          ok(ra.ok && ha.st === 'answered' && ha.dev === Mi.T && Mi.dd > 0 && (await filas(Mi.pid)).length === 2 && await todo(Mi), `Ayuda de la cita (mercado): la solicitud dice ${usd(Mi.T)}, las dos partes (${ra.ok ? ra.mensaje?.es : ra.msg.es} · ${ha.dev})`);
-          // Con la parte de To'Latino rechazada: la solicitud dice lo que de verdad salió y el negocio lee lo que falta; nunca el total.
-          const Mj = await mercado('qj');
-          stripe = soloDd('no');
-          ra = await AYC.responderAyudaCita(Mj.B.id, Mj.P0.num, { decision: 'ok', texto: 'Te devolvemos el pedido entero.', monto: Mj.monto, clave: crypto.randomUUID() }, u, true);
-          ha = await Mj.ayuda();
-          ok(!ra.ok && rx(`salieron ${usd(Mj.std)}`).test(ra.msg.es) && rx(`no pudo devolver ${usd(Mj.dd)}`).test(ra.msg.es) && ha.dev === Mj.std && ha.offer === Mj.std,
-            `Ayuda de la cita, una parte rechazada: la solicitud dice lo que salió (${ha.dev}), no el total, y el negocio lee lo que falta («${ra.ok ? '' : ra.msg.es}»)`);
-          const rotaJ = (await filas(Mj.pid)).find((x) => x.st === 'failed');
-          ok((await alerta(rotaJ.id))?.ult === null, 'y el equipo de dinero tiene su alerta abierta');
-          stripe = () => null;
-
-          // (j) La cancelación (devolverAlCancelar): con una parte rechazada dice «fallida» por lo que falta (nunca «hecha» por la mitad) y repetirla la termina.
-          const Vj = await viaje('qk'), llj = `dd2-cxq-${RUN}`, pgj = await q1(`select status as pst, amount_cents as amt, refunded_cents as ref from payments where id = $1::bigint`, [Vj.pid]);
-          stripe = soloDd('no');
-          const c1 = await cobros.devolverAlCancelar({ id: Vj.P0.op, pay: pgj.pst, pid: Vj.pid, amount: pgj.amt, refunded: pgj.ref }, { actorId: null, motivo: 'El negocio canceló el pedido', idem: llj });
-          ok(c1.e === 'fallida' && c1.monto === Vj.P0.total - Vj.std, `cancelación con la parte de To'Latino rechazada: «${c1.e}» por lo que falta (${c1.monto})`);
-          stripe = () => null;
-          const pgj2 = await q1(`select status as pst, refunded_cents as ref from payments where id = $1::bigint`, [Vj.pid]);
-          const c2 = await cobros.devolverAlCancelar({ id: Vj.P0.op, pay: pgj2.pst, pid: Vj.pid, amount: pgj.amt, refunded: pgj2.ref }, { actorId: null, motivo: 'El negocio canceló el pedido', idem: llj });
-          const c3 = await cobros.devDeLaLlave(Vj.pid, llj);
-          ok(c2.e === 'hecha' && c3.e === 'hecha' && c3.monto === Vj.P0.total && await todo(Vj), `repetir la cancelación la termina y su llave dice «hecha» por todo (${c3.monto})`);
-        } finally { P.devolver = dev0; }
-      }
+        // (e) La Ayuda de la cita sobre un pedido del MERCADO con DoorDash (el negocio devuelve desde su panel: responderAyudaCita, «ayb-h<solicitud>»): UNA
+        //     devolución por lo que el negocio dijo; la solicitud dice ese monto. Al negocio no se le pide «poner la parte de To'Latino» ni al equipo devolver nada.
+        const mercado = async (suf) => {
+          const W = await viaje(suf, { kind: 'market_order', num: `M-${String(Date.now()).slice(-7)}${Math.floor(Math.random() * 90 + 10)}`, cat: 'NEG-MERC' });
+          const hh = (await q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, amount_cents, status) values ($1, $2::bigint, $3, $4, $5, 'cobro', 'devolver', $6, 'open') returning id::text`, [`H-${W.P0.num}`, W.P0.op, W.B.id, CIU, u, W.T])).id;
+          const ayuda = () => q1(`select status as st, refunded_cents::int as dev, offer_cents::int as offer from help_requests where id = $1::bigint`, [hh]);
+          return { ...W, h: hh, ayuda, monto: (W.T / 100).toFixed(2) };
+        };
+        const Mi = await mercado('qi');
+        let ra3 = await AYC.responderAyudaCita(Mi.B.id, Mi.P0.num, { decision: 'ok', texto: 'Te devolvemos el pedido entero.', monto: Mi.monto, clave: crypto.randomUUID() }, u, true);
+        let ha = await Mi.ayuda();
+        F = await filas(Mi.pid);
+        ok(ra3.ok && ha.st === 'answered' && ha.dev === Mi.T && F.length === 1 && /^ayb-h/.test(F[0].k), `Ayuda de la cita (mercado): la solicitud dice ${usd(Mi.T)}, con una devolución (${ra3.ok ? ra3.mensaje?.es : ra3.msg.es} · ${ha.dev})`);
+        await cuadra(Mi, F[0].k, 'Ayuda de la cita');
+        ok((await q1(`select count(*)::int as n from money_alerts where business_id = $1`, [Mi.B.id])).n === 0, 'sin alertas: nadie más tiene que devolver nada');
+        const Mj = await mercado('qj');
+        stripe = () => 'no';
+        ra3 = await AYC.responderAyudaCita(Mj.B.id, Mj.P0.num, { decision: 'ok', texto: 'Te devolvemos el pedido entero.', monto: Mj.monto, clave: crypto.randomUUID() }, u, true);
+        stripe = () => null;
+        ha = await Mj.ayuda();
+        ok(!ra3.ok && ha.dev === 0 && (await cobrosDe(Mj)).c.cliente === 0 && !/To'Latino/.test(ra3.msg.es), `Ayuda de la cita, Stripe dice que no: nada sale, la solicitud en cero y el negocio lee un solo mensaje, sin partes («${ra3.ok ? '' : ra3.msg.es}»)`);
+      } finally { P.devolver = dev0; parteContesta = 'si'; }
     }
+
 
     console.log('\n  La tabla (centavos; T = lo que pagó el cliente, fee = comisión + cargo de servicio):');
     for (const t of tabla) console.log(`  ${t.n} · ${t.nombre.padEnd(40)} T ${t.T} fee ${t.fee} · cliente ${t.cliente} · negocio ${t.negocio} · DoorDash ${t.doordash} · To'Latino ${t.tolatino}${t.deuda ? ` (deuda ${t.deuda})` : ''}`);

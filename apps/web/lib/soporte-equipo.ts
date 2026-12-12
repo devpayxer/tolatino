@@ -374,18 +374,15 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
   if (cents === null) return no(E2(MONTO_MAL.es, MONTO_MAL.en));
   const idem = `tk-${clave}`;
   const cobros = await import("./cobros");
-  const fila0 = (await db().query<{ id: string; status: string; amount: number; pid: string; fail: string | null; viejo: boolean }>(
-    `select r.id::text, r.status, r.amount_cents as amount, r.payment_id::text as pid, r.fail_reason as fail, r.created_at < now() - interval '30 seconds' as viejo
+  let fila = (await db().query<{ id: string; status: string; amount: number; pid: string; fail: string | null; viejo: boolean; rf: string | null }>(
+    `select r.id::text, r.status, r.amount_cents as amount, r.payment_id::text as pid, r.fail_reason as fail, r.created_at < now() - interval '30 seconds' as viejo,
+            (select d.id::text from refunds d where d.idem_key = r.idem_key) as rf
        from support_refunds r join support_cases c on c.id = r.case_id where r.idem_key = $1 and c.number = $2 and r.staff_id = $3`, [idem, numero, s.id])).rows[0];
-  // 9dd-6 (tercera revisión) · La devolución de esa fila se lee ENTERA (cobros › parDevolucion): tras un recobro de DoorDash son dos (la estándar y la parte
-  // que pone To'Latino, «tk-…-dd»). Si Stripe rechazó una y la otra salió, le FALTA dinero al cliente: el mismo toque la termina (abajo se vuelve a anotar
-  // solo lo que falta), sin esperar. Antes se leía solo la estándar. Guardián devolucionEnPareja.
-  const par0 = fila0 ? await cobros.parDevolucion(db(), idem) : null, aMedias = !!par0 && par0.falta > 0 && par0.camino === 0;
-  let fila = fila0 ? { ...fila0, rf: par0?.id ?? null } : undefined;
   if (fila?.status === "done") return { ok: true, mensaje: "Ya se devolvió." };
   if (fila?.status === "failed") return no(fila.fail ?? "No se pudo devolver.");
-  if (fila && !fila.viejo && !aMedias) return no("La devolución ya está en camino. Actualiza en un momento.");
-  if (!fila || !fila.rf || aMedias) {
+  if (fila && !fila.viejo) return no("La devolución ya está en camino. Actualiza en un momento.");
+  const nueva = !fila;
+  if (!fila || !fila.rf) {
     if (!fila && !(cents > 0)) return no("Escribe el monto en dólares.");
     const previa = fila;
     const ins = await tx(async (c): Promise<string | { id: string; pid: string; amount: number; rf: string }> => {
@@ -453,9 +450,6 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
     await usarBorrador(c, bd, t, m.id);
   } });
   if (!d.ok) {
-    // 9dd-6 (tercera revisión) · Stripe rechazó una de las dos partes y la otra salió: la fila sigue pendiente y el caso abierto (no «fallida»: parte del
-    // dinero ya está en la tarjeta); se dice lo que falta, el equipo de dinero tiene su alerta y el mismo toque la termina.
-    if (d.incompleta) return no(d.msg.es);
     if (!d.enCamino) {
       // Un «no» de Stripe: la fila ya quedó fallida con la devolución (misma transacción); por si la cerró otro camino, aquí también (una vez).
       await db().query(`update support_refunds set status = 'failed', fail_reason = $2, done_at = now() where id = $1::bigint and status = 'pending'`, [f.id, d.msg.es.slice(0, 200)]);
@@ -463,7 +457,7 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
     }
     // 9t · Stripe no contestó: la devolución sigue en camino (el barrido la termina con la misma llave y cierra el caso solo). La respuesta queda
     // guardada como nota interna (solo la ve el equipo) y sale a la persona cuando la devolución termine. Una vez por devolución.
-    await tx(async (c) => {
+    if (nueva) await tx(async (c) => {
       const k = await abrir(c, s, numero);
       if (typeof k === "string") return;
       await c.query(`insert into support_messages (case_id, city_id, sender, staff_id, body, internal, vars)

@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
-import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devDeLaLlave, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
+import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, sinDevoluciones, type DevCancelar, type DevCuenta } from "./devolucion-cancelar";
 import { valores } from "./config";
 import { db, tx } from "./db";
@@ -337,9 +337,9 @@ async function moverDinero(numero: string): Promise<DevCancelar> {
   if (o.pst === "held") return devolverAlCancelar({ id: o.id, pay: "held", pid: o.pid, amount: o.amount, refunded: o.refunded }, x);
   const dev = Number(o.det.dev ?? 0);
   if (!(dev > 0) || !o.pid || !/^evp(bx|cx)-EP-\d+$/.test(idem)) return nada;
-  // 9dd-6 (tercera revisión) · Lo que pasó con la devolución de esa llave se lee de un solo sitio (cobros › devDeLaLlave → parDevolucion).
-  const ya = await devDeLaLlave(o.pid, idem);
-  if (ya) return ya;
+  const ya = (await db().query<{ st: string; amt: number; mano: boolean }>(
+    `select status as st, amount_cents as amt, manual_at is not null as mano from refunds where payment_id = $1::bigint and split_part(idem_key, '~fallida-', 1) = $2 order by id desc limit 1`, [o.pid, idem])).rows[0];
+  if (ya) return ya.st === "done" || ya.mano ? { e: "hecha", monto: ya.amt } : ya.st === "pending" ? { e: "en_camino", monto: ya.amt } : { e: "fallida", monto: ya.amt };
   // Nunca más de lo cobrado menos lo devuelto (devolverPago lo vuelve a acotar): se devuelve dev y el resto se queda.
   const cap = Math.max(0, (o.amount ?? 0) - (o.refunded ?? 0));
   return devolverAlCancelar({ id: o.id, pay: o.pst, pid: o.pid, amount: o.amount, refunded: o.refunded }, { ...x, seQueda: Math.max(0, cap - Math.min(dev, cap)) });

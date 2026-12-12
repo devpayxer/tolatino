@@ -12,7 +12,9 @@ const modoDelEntorno = (n) => (!delEntorno(n) || !String(n).startsWith('DOORDASH
 const DOBLE_LLAVES = { llaveYa: delEntorno, llave: async (n) => delEntorno(n), modoLlave: modoDelEntorno, olvidarLlaves() {}, prepararLlaves: async () => {} };
 // s1 · La purga del borde (lib/borde.ts) toca la base y la API de Cloudflare: sin stub, este doble no anota nada y deja pasar el borrado (las pruebas de
 // las fotos de antes siguen igual). La que la mira (pruebas/e2e/fot-purga.cjs) carga la REAL en stubs ({ './borde': … } o { '../borde': … }).
-const DOBLE_DRIVE = { reglaDriveDe: async () => null, congelarDrive: async () => { throw new Error('drive-dinero sin stub: pásala en stubs para pedir con DoorDash'); } };
+const DOBLE_DRIVE = { reglaDriveDe: async () => null, congelarDrive: async () => { throw new Error('drive-dinero sin stub: pásala en stubs para pedir con DoorDash'); },
+  // 0432 · cobros llama a estas dos al devolver tras un reverso de Drive: sin reverso no hay parte que anotar ni que mandar.
+  anotarParteDevolucion: async () => { throw new Error('drive-dinero sin stub: pásala en stubs para devolver tras un recobro de DoorDash'); }, mandarPartesDevolucion: async () => undefined };
 const DOBLE_BORDE = { encolarBorde: async () => [], purgarBordeYa() {}, rutasDelBorde: () => [] };
 // 27 nov · La medida de las consultas que ejecuta la suite (pruebas/lib/consultas-medir.cjs) solo anotaba las del SERVIDOR: lib/db.ts anota si
 // TOLATINO_ENTORNO=pruebas y PRUEBAS_ANOTAR_SQL (lo lee al cargarse), y las pruebas de Node (din9t…, que cargan la db.ts real) no llevan

@@ -27,7 +27,7 @@ const casos = [
   ['depositoDeLaPropuesta', PA, "export async function evpCancelarNeg(id: string, numero: string, motivo: string)", "export async function evpCancelarNeg(id: string, numero: string, motivo: string, devuelve: number)"],
   // devolucionEvpAcotada
   ['devolucionEvpAcotada', L, "seQueda: Math.max(0, cap - Math.min(dev, cap))", "seQueda: Math.max(0, cap - dev)"],
-  ['devolucionEvpAcotada', L, "  if (ya) return ya;", "  if (false) return ya;"],
+  ['devolucionEvpAcotada', L, "  if (ya) return ya.st", "  if (false) return ya.st"],
   // 25 nov (9v, cuarta tanda) · El barrido vuelve a mandar cada minuto la devolución que Stripe rechazó (buscaba la llave exacta).
   ['devolucionEvpAcotada', L, "split_part(r.idem_key, '~fallida-', 1) = o.details->>'devIdem'", "r.idem_key = o.details->>'devIdem'"],
   ['devolucionEvpAcotada', L, "devIdem: `evpcx-${numero}`", "devIdem: `evpcx-${numero}-${Date.now()}`"],

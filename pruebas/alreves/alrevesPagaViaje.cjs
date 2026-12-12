@@ -5,6 +5,7 @@
 // sin inglés) y su guardián lo caza ([guardián] en la salida); los controles no caen; cada archivo se restaura siempre y los guardianes quedan limpios.
 // Lo que pasa con el dinero, de punta a punta en pruebas/e2e/din9paga.cjs. 9dd-6 · también driveTeLlegaConserva (keep_transfer en «Te llega» y el tope
 // de la devolución tras un recobro de Drive; de punta a punta en din9dd2).
+// 0432 · y devolucionUnaTrasDrive: tras un reverso de Drive, UNA devolución que paga To'Latino con la parte del negocio anotada con ella (din9dd2 §6 y §7).
 // Uso: node pruebas/alreves/alrevesPagaViaje.cjs
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
@@ -14,9 +15,7 @@ const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } el
 
 const M = 'packages/db/migrations/0312_quien_paga_el_viaje.sql', M2 = 'packages/db/migrations/0313_quien_paga_carreras.sql', L = 'apps/web/lib/reparto-paga.ts', C = 'apps/web/lib/cobros.ts', A = 'apps/web/app/admin/acciones-tarifas.ts';
 const T = 'apps/web/app/admin/Tarifas.tsx', AY = 'docs/ayuda/panel-quien-paga-el-viaje.md';
-const G = 'pagaViajeCongelado', D = 'adminDineroConMotivo', K = 'driveTeLlegaConserva', P = 'apps/web/lib/pagos/pasarela.ts';
-// 9dd-6 (tercera revisión) · devolucionEnPareja: la devolución partida se lee entera (cobros › parDevolucion); de punta a punta en din9dd2 §7.
-const J = 'devolucionEnPareja', CL = 'apps/web/app/admin/acciones-colas.ts', SE = 'apps/web/lib/soporte-equipo.ts', EP = 'apps/web/lib/evento-privado.ts';
+const G = 'pagaViajeCongelado', D = 'adminDineroConMotivo', K = 'driveTeLlegaConserva', P = 'apps/web/lib/pagos/pasarela.ts', U = 'devolucionUnaTrasDrive', PC = 'apps/web/app/panel/Cobros.tsx', DD = 'apps/web/lib/drive-dinero.ts', M5 = 'packages/db/migrations/0432_drive_parte_devolucion.sql';
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
   // (1) La base decide y congela.
@@ -56,7 +55,7 @@ const casos = [
   // 9dd-6 (BV) · «Te llega» resta lo recobrado de DoorDash menos lo devuelto (la fórmula exacta, la consulta de la semana y el arrastre).
   [G, 'Cobros no resta lo de DoorDash', C, 'const neto = k.cobrado - k.devuelto - k.comision - viajes.neto - drive;', 'const neto = k.cobrado - k.devuelto - k.comision - viajes.neto;', true],
   [G, 'Cobros resta DoorDash dos veces', C, 'const neto = k.cobrado - k.devuelto - k.comision - viajes.neto - drive;', 'const neto = k.cobrado - k.devuelto - k.comision - viajes.neto - drive - drive;', true],
-  [G, 'Cobros resta también la deuda de DoorDash (no sale de la transferencia)', C, "from drive_recoveries r, c, w where r.business_id = $1 and r.kind in ('reverse', 'return') and r.created_at at time zone c.tz >= w.ini`", "from drive_recoveries r, c, w where r.business_id = $1 and r.created_at at time zone c.tz >= w.ini`", true],
+  [G, 'Cobros resta también la deuda de DoorDash (no sale de la transferencia)', C, "from drive_recoveries r, c, w where r.business_id = $1 and (r.kind in ('reverse', 'return') or (r.kind = 'refund_share' and (exists (select 1 from drive_recovery_results z where z.recovery_id = r.id and z.outcome = 'done') or (exists (select 1 from refunds k where k.id = r.refund_id and k.status = 'done') and not exists (select 1 from drive_recovery_results z where z.recovery_id = r.id)))))\n          and r.created_at at time zone c.tz >= w.ini`", "from drive_recoveries r, c, w where r.business_id = $1\n          and r.created_at at time zone c.tz >= w.ini`", true],
   [G, 'el arrastre semanal sin DoorDash', C, ' - coalesce(lv.via, 0) - coalesce(dd.dd, 0))::int as neto', ' - coalesce(lv.via, 0))::int as neto', true],
   // 9dd-6 (revisión de 2186245e, A) · Lo que paga To'Latino (keep_transfer) no sale de la transferencia: ni devuelto ni comisión en proporción lo cuentan.
   [K, 'Cobros cuenta como devuelto lo que pagó To\'Latino (keep_transfer)', C, 'coalesce(sum(kt.dev), 0)::int as devuelto', 'coalesce(sum(p.refunded_cents), 0)::int as devuelto', true],
@@ -65,47 +64,30 @@ const casos = [
   [K, 'lo que se descuenta deja de mirar keep_transfer', C, "and k.keep_transfer and k.status = 'done') kt", "and k.status = 'done') kt", true],
   // (B) Cancelar el viaje y después el pedido: el simulador topa como Stripe y la devolución va partida.
   [K, 'el simulador revierte más de lo que queda de la transferencia', P, "\n                                    and ($3::boolean or transfer_reversed_cents + ((refunded_cents - platform_refunded_cents + $2)::bigint * (captured_cents - fee_cents) / captured_cents) <= captured_cents - fee_cents)`", '`', true],
-  // (B, revisión de cc21957a) Un solo punto para todos, las dos filas juntas, las dos se mandan, el caso y lo hecho por llave las cuentan.
-  [K, 'tras un recobro, todo por la estándar (Stripe la rechaza)', C, '    [p.id, n - aparte, x.motivo.slice(0, 300)', '    [p.id, n, x.motivo.slice(0, 300)', true],
-  [K, 'anotar ya no mira lo que cabe tras un recobro', C, 'const cabe = x.conservar ? null : await cabeEstandarTrasDrive(c, p.id);', 'const cabe = null as number | null;', true],
-  [K, 'la parte que no cabe sale de la transferencia del negocio', C, "'pending', $6, true)`,\n    [p.id, aparte,", "'pending', $6, false)`,\n    [p.id, aparte,", true],
-  [K, 'repetir una llave cuya parte de To\'Latino ya salió', C, "  if ((await c.query(`select 1 from refunds where idem_key = any($1::text[])`, [[x.idem, `${x.idem}-dd`]])).rowCount) return { ok: false", "  if (false) return { ok: false", true],
-  [K, 'quien manda la estándar olvida su parte (-dd)', C, '  if (!o.sola) {', '  if (false) {', true],
-  [K, 'la parte que no salió se calla', C, '      res = d1.ok && !d2.ok ? d2 : d1;', '      res = d1;', true],
-  [K, 'el caso se cierra con cada parte', C, 'const caso = await cerrarDelCaso(c, { idem: base, parte: u.amt, total: completa ? par!.monto : null }, !!alCerrar);', 'const caso = await cerrarDelCaso(c, { idem: base, parte: u.amt, total: u.amt }, !!alCerrar);', true],
-  [K, 'el candado del caso no reconoce la parte -dd', C, '  const idem = llaveBase(llave);', '  const idem = llave;', true],
-  [K, 'lo hecho por llave olvida la parte -dd (Transacciones)', C, "leer = () => paresDevolucion(db(), P.map((p) => llave(p.id)));", "leer = () => paresDevolucion(db(), [x.idem]);", true],
-  [K, 'un llamador hace su propio reparto', C, 'idem: x.idem, nadieMira: true });\n  if (r.ok) return { e: "hecha", monto: falta };', 'idem: x.idem, nadieMira: true, conservar: true });\n  if (r.ok) return { e: "hecha", monto: falta };', true],
-  [K, 'lo que cabe no mira lo ya revertido', C, '(neto - Math.min(neto, r.rev))', '(neto)', true],
-  [K, 'lo que cabe cuenta como estándar lo que pagó To\'Latino', C, "and not k.keep_transfer), 0)::int as est", "), 0)::int as est", true],
-  [K, 'lo de una llave olvida su parte de To\'Latino (-dd)', C, '{ e: "fallida", monto: par.falta } : { e: "hecha", monto: par.monto };', '{ e: "fallida", monto: par.falta } : { e: "hecha", monto: par.hecho };', true],
-  // (pareja, tercera revisión) Cada llamador lee el monto y el estado de la PAREJA; una parte rechazada se dice, se alerta y se termina.
-  [J, 'Colas cierra el caso leyendo una sola fila (B1)', CL, 'const par = a.rf ? await cobros.parDevolucion(c, idem) : null;', "const par = a.rf ? await cobros.parDevolucion(c, idem) : null; const _uno = a.rf ? await c.query(`select amount_cents as amt from refunds where id = $1::bigint and (status = 'done' or manual_at is not null)`, [a.rf]) : null;", true],
-  [J, 'Colas lee la devolución del caso por su llave, una fila (B1)', CL, 'const ya = await cobros.parDevolucion(c, idem);', 'const ya = await cobros.parDevolucion(c, idem); const _f = await c.query(`select status as st, amount_cents as amt from refunds where idem_key = $1`, [idem]);', true],
-  [J, 'Colas compara el total contra una parte (el reintento legítimo se rechaza)', CL, 'if (cents > 0 && cents !== ya.monto) return E2(', 'if (cents > 0 && cents !== ya.hecho) return E2(', true],
-  [J, 'Colas cierra el caso con una parte en camino o rechazada', CL, '(par && (par.estado === "done" || par.estado === "manual") ? par.monto : -1)', '(par ? par.hecho : -1)', true],
-  [J, 'Colas resuelve sin monto una devolución a medias', CL, '      if (!(cents > 0)) return E2(`A la devolución de este caso le faltan', '      if (false) return E2(`A la devolución de este caso le faltan', true],
-  [J, 'Soporte no mira si a la devolución le falta una parte', SE, 'aMedias = !!par0 && par0.falta > 0 && par0.camino === 0;', 'aMedias = false;', true],
-  [J, 'Soporte da por fallida una devolución con parte del dinero ya en la tarjeta', SE, '    if (d.incompleta) return no(d.msg.es);\n', '', true],
-  [J, 'el reintento con una parte rechazada contesta «ok» sin mover nada (H2)', C, 'if (!par.rota) return { ok: true, id: par.id, monto: par.monto', 'if (par) return { ok: true, id: par.id, monto: par.monto', true],
-  [J, 'al terminarla se anota todo otra vez, no lo que falta', C, '[p.id, par.falta, x.motivo.slice(0, 300), x.por, x.actorId, par.rota.dd', '[p.id, Math.round(x.centavos), x.motivo.slice(0, 300), x.por, x.actorId, par.rota.dd', true],
-  [J, 'lo que falta se anota sin su auditoría', C, '    await alGuardar?.(c, { pago: p.id, centavos: par.falta });\n', '', true],
-  [J, 'la misma llave contesta el monto de una sola fila', C, 'if (!par.rota) return { ok: true, id: par.id, monto: par.monto,', 'if (!par.rota) return { ok: true, id: par.id, monto: par.partes[0]!.monto,', true],
-  [J, 'quien la manda calla que quedó a medias (H2)', C, '    return parejaTras(id, res);', '    return res;', true],
-  [J, 'a medias y sin alerta', C, '  await (await import("./dinero-alertas")).alertar("refund_stuck", par.rota.id,', '  if (res.ok) await (await import("./dinero-alertas")).alertar("refund_stuck", par.rota.id,', true],
-  [J, 'el caso se cierra con una parte rechazada por Stripe (H1)', C, 'completa = !!par && (par.estado === "done" || par.estado === "manual");', 'completa = !!par && par.camino === 0;', true],
-  [J, 'la respuesta de Soporte sale con media devolución', C, '    if (completa) await alCerrar?.(c);', '    await alCerrar?.(c);', true],
-  [J, 'la fila de Soporte queda fallida con la otra parte viva', C, "      if (!(await parDevolucion(c, r.idem))) await c.query(`update support_refunds", "      await c.query(`update support_refunds", true],
-  [J, 'la lectura dice «done» con una mitad rechazada', C, 'estado: camino > 0 ? "pending" : rota ? "incompleta" : uno.mano ? "manual" : "done",', 'estado: camino > 0 ? "pending" : uno.mano ? "manual" : "done",', true],
-  [J, 'la lectura no ve las fallidas (su llave cambió)', C, "where split_part(r.idem_key, '~fallida-', 1) = any(array[v.base, v.base || '-dd']) order by r.id desc", "where r.idem_key = any(array[v.base, v.base || '-dd']) order by r.id desc", true],
-  [J, 'lo que falta no mira lo que al cobro le queda', C, 'falta = cand ? Math.min(cand.amt, F[0]!.libre) : 0;', 'falta = cand ? cand.amt : 0;', true],
-  [J, 'la parte -dd que Stripe da por fallida no resta de su caso', C, '    r.idem = llaveBase(r.idem);\n', '', true],
-  [J, 'el reparto por cobro mueve dinero antes de saber si cabe todo', C, '  if (falta > 0) return { ok: false, msg: { es: `Una devolución de aquí quedó a medias', '  if (false) return { ok: false, msg: { es: `Una devolución de aquí quedó a medias', true],
-  [J, 'otro archivo lee la devolución de una llave por una sola fila', EP, '  const ya = await devDeLaLlave(o.pid, idem);\n', "  const ya = await devDeLaLlave(o.pid, idem);\n  const _v = await db().query(`select status as st, amount_cents as amt from refunds where payment_id = $1::bigint and split_part(idem_key, '~fallida-', 1) = $2 order by id desc limit 1`, [o.pid, idem]);\n", true],
-  [J, 'cobros lee el estado de la estándar sola por su llave', C, '  const par = await parDevolucion(c, x.idem);\n  if (par) {', '  const par = await parDevolucion(c, x.idem);\n  const _ya = await c.query(`select status as st, amount_cents as amt from refunds where idem_key = $1`, [x.idem]);\n  if (par) {', true],
-  [J, 'control: otro texto en el mensaje de lo que falta', C, 'Toca otra vez para terminarla.', 'Toca de nuevo para terminarla.', false],
-  [J, 'control: la suma de las devoluciones de un caso (no una fila) sigue valiendo', 'apps/web/lib/ayuda-cita.ts', "where p.operation_id = $1::bigint and r.idem_key like $2`", "where p.operation_id = $1::bigint and r.idem_key like $2 and true`", false],
-  [K, 'control: otra forma de decir «sin reverso»', C, 'if (!r || r.rev <= 0 || !(r.t - r.f > 0)) return null;', 'if (!r || !(r.rev > 0) || !(r.t - r.f > 0)) return null;', false],
+  // (B, 0432) Una sola devolución por todo: la cancelación ni la parte ni decide quién la paga.
+  [K, "la cancelación manda la devolución como «la paga To'Latino» por su cuenta", C, "motivo: x.motivo, idem: x.idem, nadieMira: true });\n  if (r.ok) return { e: \"hecha\", monto: falta };", "motivo: x.motivo, idem: x.idem, nadieMira: true, conservar: true });\n  if (r.ok) return { e: \"hecha\", monto: falta };", true],
+  [K, "la cancelación arma una segunda llave (-dd)", C, "motivo: x.motivo, idem: x.idem, nadieMira: true });\n  if (r.ok) return { e: \"hecha\", monto: falta };", "motivo: x.motivo, idem: `${x.idem}-dd`, nadieMira: true });\n  if (r.ok) return { e: \"hecha\", monto: falta };", true],
+  [K, "Cobros no dice aparte la parte del negocio de las devoluciones", C, "driveDev: dd.rows[0]?.dev ?? 0, neto: Math.max(0, queda)", "driveDev: 0, neto: Math.max(0, queda)", true],
+  [K, "la pantalla calla la parte del negocio", PC, "s: x.semana.driveDev > 0", "s: x.semana.driveDev > 1e12", true],
+  // 0432 · devolucionUnaTrasDrive: una fila keep_transfer por el total y la parte del negocio anotada con ella.
+  [U, "tras un recobro de Drive la devolución vuelve a ser estándar", C, "const drive = x.conservar || x.delCierre ? null : await parteTrasDrive(c, p.id, n);", "const drive = null as Awaited<ReturnType<typeof parteTrasDrive>>;", true],
+  [U, "la fila no nace keep_transfer aunque haya reverso", C, "x.otraVezDe ?? null, !!x.conservar || !!drive])", "x.otraVezDe ?? null, !!x.conservar])", true],
+  [U, "la parte del negocio no se anota con la devolución", C, "  if (drive && drive.parte > 0) await (await import(\"./drive-dinero\")).anotarParteDevolucion(c, { entrega: drive.entrega, devolucion: id, centavos: drive.parte, actorId: x.actorId });\n", "", true],
+  [U, "la parte se anota fuera de la transacción de la devolución", C, ".anotarParteDevolucion(c, { entrega: drive.entrega,", ".anotarParteDevolucion(db() as never, { entrega: drive.entrega,", true],
+  [U, "la parte del negocio sin el tope de lo que queda de la transferencia", C, "parte: Math.max(0, Math.min(parteDelNegocio(centavos, r.t, r.f), r.resta)) };", "parte: Math.max(0, parteDelNegocio(centavos, r.t, r.f)) };", true],
+  [U, "la parte se busca aunque el pedido no tenga reverso de Drive", C, "join drive_recoveries x on x.operation_id = p.operation_id and x.kind = 'reverse'", "join drive_recoveries x on x.operation_id = p.operation_id", true],
+  [U, "cualquiera pide la devolución estándar del cierre", C, "nadieMira: true });\n  if (r.ok) return { e: \"hecha\", monto: falta };", "nadieMira: true, delCierre: true });\n  if (r.ok) return { e: \"hecha\", monto: falta };", true],
+  [U, "hecha la devolución, la parte del negocio no se manda", C, "  if (h.conserva) {", "  if (false) {", true],
+  [U, "la parte se le revierte al negocio con la devolución todavía en camino", DD, "(r.kind = 'refund_share' and exists (select 1 from refunds k where k.id = r.refund_id and (k.status = 'done' or k.manual_at is not null)))", "(r.kind = 'refund_share')", true],
+  [U, "un «no» de Stripe a la parte no avisa a nadie", DD, "    if (!r.parte) return;", "    if (r.parte) return;", true],
+  [U, "lo que queda de la transferencia se calcula en la app", DD, "`select drive_transferencia_resta($1::bigint) as n`, [p.id]", "`select $1::bigint as n`, [p.neto]", true],
+  [U, "la base deja una devolución estándar después del reverso", M5, "  if not new.keep_transfer and exists (select 1 from payments p join drive_recoveries r on r.operation_id = p.operation_id and r.kind = 'reverse' where p.id = new.payment_id)", "  if false and not new.keep_transfer and exists (select 1 from payments p join drive_recoveries r on r.operation_id = p.operation_id and r.kind = 'reverse' where p.id = new.payment_id)", true],
+  [U, "la base acepta la parte de una devolución de otra transacción", M5, " or dv.created_at <> now() or", " or", true],
+  [U, "la base acepta la parte de una devolución estándar", M5, "if dv.id is null or not dv.keep_transfer or", "if dv.id is null or", true],
+  [U, "la base deja la parte pasar de lo que queda de la transferencia", M5, "if new.amount_cents > drive_transferencia_resta(p.id) then", "if new.amount_cents > 1000000 then", true],
+  [U, "dos partes para la misma devolución", M5, "create unique index if not exists drive_recoveries_una_parte", "create index if not exists drive_recoveries_una_parte", true],
+  [U, "control: otro texto en el error de la base", M5, "'drive: la parte del negocio va con su devolución, en la misma transacción'", "'drive: la parte del negocio va con su devolucion, en la misma transaccion'", false],
+  [U, "control: otro texto en el aviso al equipo", DD, "El cliente ya tiene su dinero", "El cliente ya recibió su dinero", false],
   [G, 'la ayuda sin inglés', AY, '\n## English\n', '\n## Inglés\n', true],
   // (5) 0313 · Las carreras, de quién es la cotización y la semana negativa.
   [G, 'cubrir sin bloquear la fila del pedido (una cancelación se cruza)', M2, "    select * into o from operations where id = new.operation_id for no key update;\n", "    select * into o from operations where id = new.operation_id;\n", true],
