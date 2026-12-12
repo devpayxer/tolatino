@@ -6396,6 +6396,8 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · **CI · Docker Hub caído (11-12 dic):** Docker Hub estuvo caído dos veces el mismo día (auth.docker.io 504; corridas 48853496546 y 48864679246). base.sh baja postgis/postgis y dxflrs/garage de docker.io en cada corrida. Arreglo propuesto (CI, va solo): respaldo por mirror.gcr.io o imágenes en caché del CI.
 - [ ] **→ 9b** · **Super Admin 360° › Operación, «CONVERSIÓN 2262.5 %» (12 dic):** con 0 contactos y 181 pedidos sale una conversión imposible (`N360Oper.tsx:52`, `o.k30.conv` sin guardia de cero ni tope). Preexistente, visto en la captura pcx-10 de BX. Arreglo: con 0 contactos mostrar «—» y nunca más de 100 %.
 - [x] **→ 9b** · **INESTABLE adm4m (CI 48982143157, 12 dic):** su requisito pro4l2 pedía la primera hora libre de HOY, pegada al borde de 60 min (`citas-salud.ts:47`); si el minuto cambiaba antes de enviar, el servidor decía «Esa hora ya no está libre» y la prueba se agotaba sin decir por qué. — **✓ (12 dic, Sonnet, revisado):** pro4l2 elige la última hora libre, reintenta solo con «ya no está libre» (3 veces) y corta con el texto de la app; `requiere.cjs` imprime 10 líneas de cola. 4/4 en verde con base usada y con base nueva.
+- [ ] **→ 9b** · **CI · paso «entorno-pruebas» sin tope de tiempo (12 dic):** en la corrida 49024233850 la parte 10/12 de la punta a punta se colgó 27 min preparando el entorno (lo normal ~3 min) y hubo que forzar la cancelación a mano. Ponerle `timeout-minutes` a ese paso (cambio del CI, va solo).
+- [ ] **→ 9b** · **INESTABLE com5g (CI 49027873810, 12 dic):** falló una vez y pasó al repetir. Buscar la causa sin aflojar la prueba.
 
 ### Hoy
 
