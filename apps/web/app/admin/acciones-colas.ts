@@ -686,14 +686,21 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     // negocios del caso salen de caso_partes (el de la cola y el de la ayuda; revisión de Fable, M11). Guardián equipoNoActuaSobreSuNegocio.
     const k = await partesDelCaso(c, id);
     if (await esSuNegocio(c, s.id, ...k.negocios)) return E2("Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This case is about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
-    const ya = (await c.query<{ id: string; st: string; amt: number; mano: boolean }>(`select id::text, status as st, amount_cents as amt, manual_at is not null as mano from refunds where idem_key = $1`, [idem])).rows[0];
+    // 9dd-6 (tercera revisión, B1) · La devolución del caso se lee ENTERA (cobros › parDevolucion): tras un recobro de DoorDash son dos filas (la estándar y
+    // la parte que pone To'Latino, «sop-q<caso>-dd») y el monto, el estado y lo que falta son los de las dos. Antes se leía solo la estándar: un reintento con
+    // el total se rechazaba y el caso se podía cerrar con la otra parte todavía en camino. Guardián devolucionEnPareja.
+    const ya = await cobros.parDevolucion(c, idem);
     if (ya) {
       // Ya salió (o va saliendo) dinero por este caso: se resuelve con ESA devolución, nunca con otra.
-      if (cents > 0 && cents !== ya.amt) return E2(`En este caso ya hay una devolución de ${usd(ya.amt)} ${ya.st === "done" || ya.mano ? "hecha" : "en camino"}. Resuélvelo con ese monto (o sin monto); si hace falta más, usa Transacciones.`, `This case already has a refund of ${usd(ya.amt)} ${ya.st === "done" || ya.mano ? "done" : "on the way"}. Resolve it with that amount (or without an amount); if more is needed, use Transactions.`);
-      return { rf: ya.id, estado: ya.mano ? "manual" : ya.st === "done" ? "done" : "pending" };
+      const como = ya.estado === "pending" ? E2("en camino", "on the way") : ya.estado === "incompleta" ? E2(`a medias (salieron ${usd(ya.hecho)}, faltan ${usd(ya.falta)})`, `half done (${usd(ya.hecho)} went out, ${usd(ya.falta)} missing)`) : E2("hecha", "done");
+      if (cents > 0 && cents !== ya.monto) return E2(`En este caso ya hay una devolución de ${usd(ya.monto)} ${como}. Resuélvelo con ese monto${ya.falta > 0 ? "" : " (o sin monto)"}; si hace falta más, usa Transacciones.`, `This case already has a refund of ${usd(ya.monto)} ${como}. Resolve it with that amount${ya.falta > 0 ? "" : " (or without an amount)"}; if more is needed, use Transactions.`);
+      if (!(ya.falta > 0)) return { rf: ya.id, estado: ya.estado === "incompleta" ? "pending" : ya.estado };
+      // Stripe rechazó una de sus dos partes: el caso no se cierra con dinero sin salir. Con el monto del caso, la misma devolución se termina (abajo:
+      // anotarDevolucionPago vuelve a anotar solo lo que falta, con su auditoría); sin monto, se dice.
+      if (!(cents > 0)) return E2(`A la devolución de este caso le faltan ${usd(ya.falta)}: salieron ${usd(ya.hecho)} de ${usd(ya.monto)} (Stripe no pudo con una parte). Resuélvelo con el monto ${usd(ya.monto)} para terminarla.`, `The refund for this case is missing ${usd(ya.falta)}: ${usd(ya.hecho)} of ${usd(ya.monto)} went out (Stripe could not do one part). Resolve it with the amount ${usd(ya.monto)} to finish it.`);
     }
     if (!(cents > 0)) return { rf: null, estado: null };
-    const p = (await c.query<{ pid: string }>(`select p.id::text as pid from payments p where p.operation_id = $1::bigint and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1`, [q.op])).rows[0];
+    const p = ya ? { pid: ya.pid } : (await c.query<{ pid: string }>(`select p.id::text as pid from payments p where p.operation_id = $1::bigint and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1`, [q.op])).rows[0];
     if (!p) return E2("Ahí no hay nada pagado en la app para devolver.", "There is nothing paid in the app there to refund.");
     // 20 nov · El dinero que sale queda auditado en la MISMA transacción que lo anota (alGuardar), ahora la de la intención, antes de la pasarela.
     const d = await cobros.anotarDevolucionPago(c, { paymentId: p.pid, centavos: cents, por: "admin", actorId: s.id, motivo: m, idem },
@@ -705,7 +712,8 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
   // (2) La pasarela, fuera de la base, con la llave del caso (la misma llave nunca devuelve dos veces).
   if (a.rf && a.estado === "pending") {
     const d = await cobros.ejecutarDevolucionPago(a.rf);
-    if (!d.ok) return no(d.enCamino ? E2(`${d.msg.es} El caso sigue abierto: resuélvelo cuando termine.`, `${d.msg.en} The case stays open: resolve it when it finishes.`) : d.msg.es);
+    if (!d.ok) return no(d.enCamino ? E2(`${d.msg.es} El caso sigue abierto: resuélvelo cuando termine.`, `${d.msg.en} The case stays open: resolve it when it finishes.`)
+      : d.incompleta ? E2(`${d.msg.es} El caso sigue abierto.`, `${d.msg.en} The case stays open.`) : E2(d.msg.es, d.msg.en));
   }
   // (3) El cierre del caso con lo que de verdad salió.
   return tx(async (c) => {
@@ -716,7 +724,11 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     // cobros › devolucionFallidaEnStripe: la solicitud, el cobro, la devolución): si Stripe la da por fallida a la vez, o la ve fallida aquí y no la suma, o
     // espera a que esto termine y resta lo que se sumó. Lo sumado queda marcado (help_queue_refunds, en esta transacción): el webhook resta solo eso.
     await c.query(`select 1 from help_requests where id = $1::bigint for update`, [q.subject_id]);
-    const devuelto = a.rf ? (await c.query<{ amt: number }>(`select amount_cents as amt from refunds where id = $1::bigint and (status = 'done' or manual_at is not null)`, [a.rf])).rows[0]?.amt ?? -1 : 0;
+    // 9dd-6 (tercera revisión, B1) · Lo que salió es lo de la PAREJA (parDevolucion) y solo con todo hecho: con una parte en camino o rechazada, el caso
+    // sigue abierto (antes, con la estándar hecha, se cerraba «resuelto» por $18.99 con $11.17 de To'Latino sin salir).
+    const par = a.rf ? await cobros.parDevolucion(c, idem) : null;
+    const devuelto = a.rf ? (par && (par.estado === "done" || par.estado === "manual") ? par.monto : -1) : 0;
+    if (devuelto < 0 && par?.estado === "incompleta") return no(E2(`A la devolución de este caso le faltan ${usd(par.falta)} (salieron ${usd(par.hecho)} de ${usd(par.monto)}). Resuélvelo con el monto ${usd(par.monto)} para terminarla.`, `The refund for this case is missing ${usd(par.falta)} (${usd(par.hecho)} of ${usd(par.monto)} went out). Resolve it with the amount ${usd(par.monto)} to finish it.`));
     if (devuelto < 0) return no(E2("La devolución de este caso todavía no terminó. Inténtalo en un momento.", "The refund for this case has not finished yet. Try again in a moment."));
     const h = await c.query(`update help_requests set status = 'resolved', resolution = $2, resolved_at = now(), resolved_by = $3, closed_by = 'admin', refunded_cents = refunded_cents + $4, updated_at = now()
                               where id = $1::bigint and status in ('open', 'answered', 'escalated') returning number`, [q.subject_id, m, s.id, devuelto]);
@@ -727,7 +739,8 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
       h.rows.push((await c.query<{ number: string }>(`select number from help_requests where id = $1::bigint`, [q.subject_id])).rows[0]!);
     }
     // E2 (0380) · Lo sumado, marcado en la misma transacción (help_queue_refunds): el webhook que la dé por fallida resta solo esto.
-    if (devuelto > 0 && a.rf) await c.query(`insert into help_queue_refunds (refund_id, help_request_id, city_id, amount_cents) values ($1::bigint, $2::bigint, $3, $4)`, [a.rf, q.subject_id, q.city_id, devuelto]);
+    // 9dd-6 · Una marca por FILA de la devolución (la estándar y su parte de To'Latino), cada una con lo suyo: el webhook resta la que falle.
+    if (devuelto > 0 && par) for (const x of par.partes) await c.query(`insert into help_queue_refunds (refund_id, help_request_id, city_id, amount_cents) values ($1::bigint, $2::bigint, $3, $4)`, [x.id, q.subject_id, q.city_id, x.monto]);
     await c.query(`update queue_items set status = 'decided', decision = 'resuelta', reason = $2, decided_by = $3, decided_at = now() where id = $1::bigint`, [id, m, s.id]);
     // 7g · El mensaje salió de un borrador del copiloto (de ESTA ayuda, de ESTA persona del equipo, sin usar): se anota una vez si tal cual o editado.
     if (borrador && /^[0-9a-f-]{36}$/.test(String(borrador)))

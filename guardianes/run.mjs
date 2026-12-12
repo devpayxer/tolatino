@@ -5171,7 +5171,10 @@ const guardianes = {
     // 25 nov (9v, cuarta tanda) · moverDinero devuelve por devolverAlCancelar (dice lo que pasó): lo que se devuelve es min(dev, cap) y el resto se queda (seQueda).
     if (!/const cap = Math\.max\(0, \(o\.amount \?\? 0\) - \(o\.refunded \?\? 0\)\);/.test(m) || !/seQueda: Math\.max\(0, cap - Math\.min\(dev, cap\)\)/.test(m)) falla(G, L, 0, "moverDinero: nunca más de lo cobrado menos lo devuelto");
     // Una ya anotada con su llave (hecha, en camino o FALLIDA: la fallida guarda la suya con «~fallida-<id>») no se vuelve a mandar: se dice lo que quedó.
-    if (!/split_part\(idem_key, '~fallida-', 1\) = \$2/.test(m) || !/  if \(ya\) return ya\.st/.test(m) || !/\^evp\(bx\|cx\)-EP-/.test(m)) falla(G, L, 0, "moverDinero: una sola devolución por su llave fija");
+    // 9dd-6 (tercera revisión) · Lo que quedó con esa llave lo lee cobros › devDeLaLlave (de parDevolucion; sin nada vivo, la última fallida de la llave).
+    const ddl = cuerpoFn(sinComent("apps/web/lib/cobros.ts"), "devDeLaLlave");
+    if (!/split_part\(idem_key, '~fallida-', 1\) = any\(\$2::text\[\]\) order by id desc limit 2`, \[pid, \[idem, `\$\{idem\}-dd`\]\]/.test(ddl) || !/const par = await parDevolucion\(db\(\), idem\);/.test(ddl)
+      || !/  const ya = await devDeLaLlave\(o\.pid, idem\);\n\s*if \(ya\) return ya;/.test(m) || !/\^evp\(bx\|cx\)-EP-/.test(m)) falla(G, L, 0, "moverDinero: una sola devolución por su llave fija");
     // El barrido no vuelve a mandar una devolución fallida (cada minuto, con una alerta nueva cada vez): la busca por su llave, también con «~fallida-<id>».
     if (!/not exists \(select 1 from refunds r where r\.payment_id = p\.id and split_part\(r\.idem_key, '~fallida-', 1\) = o\.details->>'devIdem'\)/.test(v)) falla(G, L, 0, "el barrido vuelve a mandar una devolución que Stripe ya rechazó (busca la llave exacta: la fallida guarda la suya con «~fallida-<id>»)");
     if (!/devIdem: `evpcx-\$\{numero\}`/.test(cx) || !/devIdem: `evpbx-\$\{numero\}`/.test(bx)) falla(G, L, 0, "la llave de la devolución es fija por solicitud (evpcx- / evpbx-)");
@@ -14353,8 +14356,13 @@ const guardianes = {
     const G = "devolverRepartido", C = "apps/web/lib/cobros.ts";
     const f = cuerpoFn(sinComent(C), "devolverOperacion");
     if (!f) return falla(G, C, 0, "falta devolverOperacion");
-    if (!/devolverPago\(\{[^}]*idem: `\$\{x\.idem\}-p\$\{p\.id\}`/.test(f) || !/if \(conLlave\.has\(`\$\{x\.idem\}-p\$\{p\.id\}`\) \|\| p\.resto <= 0\) continue;/.test(f)) falla(G, C, 0, "cada parte con su propia llave, y las partes hechas se saltan (no se devuelven dos veces)");
-    if (!/if \(falta > libre\) return \{ ok: false/.test(f)) falla(G, C, 0, "el tope es lo que queda por devolver en esos cobros");
+    // 9dd-6 (tercera revisión) · La llave de cada parte y el reparto, antes de mover nada (planDeDevolver): una parte con llave solo admite lo que le falta
+    // (su mitad rechazada por Stripe), nunca otra devolución; lo hecho y lo que va en camino con la llave cuentan (paresDevolucion).
+    const pl = cuerpoFn(sinComent(C), "planDeDevolver");
+    if (!/const llave = \(pid: string\) => `\$\{x\.idem\}-p\$\{pid\}`/.test(f) || !/devolverPago\(\{[^}]*idem: llave\(p\.id\)/.test(f) || !/const plan = planDeDevolver\(P, pares, llave, n - ya\);\n\s*if \(!plan\.ok\) return plan;/.test(f)
+      || !/if \(n - ya <= 0\) return \{ ok: true, partes \};/.test(f) || !/if \(r \? !\(r\.falta > 0 && r\.falta <= falta\) : p\.resto <= 0\) continue;/.test(pl) || !/const q = r \? r\.falta : Math\.min\(falta, p\.resto\);/.test(pl))
+      falla(G, C, 0, "cada parte con su propia llave, y las partes hechas se saltan (no se devuelven dos veces)");
+    if (!/const libre = P\.reduce\(\(t, p\) => \{ const r = pares\.get\(llave\(p\.id\)\); return t \+ \(r \? r\.falta : Math\.max\(0, p\.resto\)\); \}, 0\);\n\s*if \(pedir > libre\) return \{ ok: false/.test(pl)) falla(G, C, 0, "el tope es lo que queda por devolver en esos cobros");
     for (const x of ["apps/web/app/admin/acciones-tx.ts", "apps/web/lib/ayuda-cita.ts"]) if (existsSync(x) && (/devolverPago\(/.test(sinComent(x)) || !/devolverOperacion\(/.test(sinComent(x)))) falla(G, x, 0, "devuelve repartiendo entre los cobros (devolverOperacion), no de uno solo");
   },
 
@@ -22814,9 +22822,9 @@ const guardianes = {
     // Colas › Ayuda con monto: una devolución por caso, y el caso suma lo que de verdad salió.
     const sp = cuerpoFn(sinComent(CL), "decidirSop");
     if (!/idem = `sop-q\$\{id\}`/.test(sp)) falla(G, CL, 0, "decidirSop: la llave de la devolución es el caso (sop-q<caso>), no el toque: otra pestaña llega a la misma devolución");
-    if (!/select amount_cents as amt from refunds where id = \$1::bigint and \(status = 'done' or manual_at is not null\)/.test(sp) || !/refunded_cents = refunded_cents \+ \$4/.test(sp)) falla(G, CL, 0, "decidirSop cierra el caso con lo que de verdad salió (la devolución del caso, hecha), sumado por quien cierra el caso");
+    if (!/const par = a\.rf \? await cobros\.parDevolucion\(c, idem\) : null;\n\s*const devuelto = a\.rf \? \(par && \(par\.estado === "done" \|\| par\.estado === "manual"\) \? par\.monto : -1\) : 0;/.test(sp) || !/refunded_cents = refunded_cents \+ \$4/.test(sp)) falla(G, CL, 0, "decidirSop cierra el caso con lo que de verdad salió (la devolución del caso, hecha), sumado por quien cierra el caso");
     if (sp.indexOf("anotarDevolucionPago(") < 0 || sp.indexOf("anotarDevolucionPago(") > sp.indexOf("ejecutarDevolucionPago(")) falla(G, CL, 0, "decidirSop anota la devolución con el caso bloqueado ANTES de llamar a la pasarela");
-    for (const [f, re, msg] of [["apps/web/lib/soporte-equipo.ts", /if \(!d\.ok\) \{\n\s*if \(!d\.enCamino\) \{\n[^\n]*\n\s*await db\(\)\.query\(`update support_refunds set status = 'failed'/, "Soporte no da por fallida una devolución en camino"],
+    for (const [f, re, msg] of [["apps/web/lib/soporte-equipo.ts", /if \(!d\.ok\) \{\n\s*if \(d\.incompleta\) return no\(d\.msg\.es\);\n\s*if \(!d\.enCamino\) \{\n[^\n]*\n\s*await db\(\)\.query\(`update support_refunds set status = 'failed'/, "Soporte no da por fallida una devolución en camino"],
       // 9t3 · La ayuda de la cita: una parte en camino no es un «no» (la reapertura la decide ayudaNoReabreConDinero, mirando lo que salió).
       ["apps/web/lib/ayuda-cita.ts", /if \(!d\.ok && d\.enCamino\) camino = true;\n\s*else if \(!d\.ok\) rechazo = d\.msg;/, "la ayuda de la cita no vuelve a abrir una solicitud con la devolución en camino (se respondería otra vez mientras el dinero sale)"]])
       if (existsSync(f) && !re.test(sinComent(f))) falla(G, f, 0, msg);
@@ -22987,7 +22995,7 @@ const guardianes = {
     const cb = sinComent(CB), ce = cuerpoFn(cb, "cerrarDevolucionPago"), cc = cuerpoFn(cb, "cerrarDelCaso");
     const iDone = ce.indexOf("set status = 'done'"), iCaso = ce.indexOf("await cerrarDelCaso(c, "), iLibro = ce.indexOf("devueltoDelLibro(c, ");
     if (iDone < 0 || iCaso < iDone || iLibro < iCaso || !/const h = await tx\(async \(c\) => \{/.test(ce)) falla(G, CB, 0, "cerrarDevolucionPago cierra lo del caso (cerrarDelCaso) en la transacción del 'done', antes del cobro (el orden de candados de anotar)");
-    if (!cc.includes("/^(?:ayb-h|ayc-)(\\d{1,18})-p\\d{1,18}$/") || !/update help_requests set refunded_cents = refunded_cents \+ \$2/.test(cc) || !/cerrarCasoDevuelto\(c, r\.idem, r\.amt, conRespuesta\)/.test(cc)) falla(G, CB, 0, "cerrarDelCaso: la ayuda de la cita suma lo devuelto por su llave y Soporte cierra su caso (cerrarCasoDevuelto)");
+    if (!cc.includes("/^(?:ayb-h|ayc-)(\\d{1,18})-p\\d{1,18}$/") || !/update help_requests set refunded_cents = refunded_cents \+ \$2/.test(cc) || !/if \(r\.total !== null && \/\^tk-\[0-9a-f-\]\{36\}\$\/\.test\(r\.idem\)\) return \(await import\("\.\/soporte-equipo"\)\)\.cerrarCasoDevuelto\(c, r\.idem, r\.total, conRespuesta\)/.test(cc)) falla(G, CB, 0, "cerrarDelCaso: la ayuda de la cita suma lo devuelto por su llave y Soporte cierra su caso (cerrarCasoDevuelto)");
     const ay = sinComent(AY), ra = cuerpoFn(ay, "responderAyudaCita");
     if (!/idem: `ayb-h\$\{h\.id\}`/.test(ra) || ra.indexOf("anotarDevolucionOperacion(c, ") < 0 || ra.indexOf("anotarDevolucionOperacion(c, ") > ra.indexOf("await alGuardar?.(c);") || ra.indexOf("ejecutarDevolucionPago(") < ra.indexOf("await alGuardar?.(c);") || /devolverOperacion\(/.test(ra)) falla(G, AY, 0, "responderAyudaCita: la devolución con la llave del caso (ayb-h<solicitud>), anotada con la respuesta y la auditoría en UNA transacción, y la pasarela después");
     for (const q of ay.match(/`[^`]*`/g) ?? []) if (/update help_requests set[^`]*refunded_cents = refunded_cents \+/.test(q)) falla(G, AY, 0, "help_requests.refunded_cents lo suma el cierre de la devolución (cerrarDelCaso), una vez: aquí no (contaría lo pedido aunque quedara en camino)");
@@ -27086,8 +27094,11 @@ const guardianes = {
         // (cuarta tanda) por: el negocio por defecto; "policy" cuando cancela quien pagó. Siempre con nadieMira: true.
         if (!/const por = x\.por \?\? "business"/.test(dac) || !/devolverPago\(\{[^\n]*\bpor, [^\n]*nadieMira: true/.test(dac) || [...dac.matchAll(/devolverPago\(\{[^\n]*/g)].some((m) => !/nadieMira: true/.test(m[0]))) falla(G, CO, 0, "devolverAlCancelar no manda con nadieMira: true: un «no» de Stripe no alertaría a nadie (el negocio no la repite)");
         if (!/if \(r\.ok\) return \{ e: "hecha"/.test(dac)) falla(G, CO, 0, "devolverAlCancelar no dice «hecha» solo cuando devolverPago la hizo");
-        if (!/split_part\(idem_key, '~fallida-', 1\) = \$2/.test(dac) || !/f\?\.st === "pending"\) return \{ e: "en_camino"/.test(dac)) falla(G, CO, 0, "devolverAlCancelar no lee de la base lo que quedó con su llave (en camino · fallida)");
-        if (!/if \(!f\) \{[\s\S]*alertar\("refund_stuck"/.test(dac)) falla(G, CO, 0, "devolverAlCancelar no alerta al equipo cuando la devolución ni siquiera se pudo anotar");
+        // 9dd-6 (tercera revisión) · Lo que quedó se lee de la pareja (devDeLaLlave → parDevolucion): en camino lo que va en camino; con una parte rechazada, fallida por lo que falta.
+        const ddl = cuerpoFn(co, "devDeLaLlave");
+        if (!/const f = await devDeLaLlave\(o\.pid, x\.idem\);\n\s*if \(f\) return f;/.test(dac) || !/split_part\(idem_key, '~fallida-', 1\) = any\(\$2::text\[\]\)/.test(ddl)
+          || !/return par\.estado === "pending" \? \{ e: "en_camino", monto: par\.camino \} : par\.estado === "incompleta" \? \{ e: "fallida", monto: par\.falta \} : \{ e: "hecha", monto: par\.monto \};/.test(ddl)) falla(G, CO, 0, "devolverAlCancelar no lee de la base lo que quedó con su llave (en camino · fallida)");
+        if (!/if \(f\) return f;\n\s*const p = \(await db\(\)\.query<[^\n]*\n\s*await \(await import\("\.\/dinero-alertas"\)\)\.alertar\("refund_stuck", `cancelacion:\$\{x\.idem\}`[\s\S]*return \{ e: "fallida", monto: falta \};/.test(dac)) falla(G, CO, 0, "devolverAlCancelar no alerta al equipo cuando la devolución ni siquiera se pudo anotar");
       }
       if (!/o\.barrido \|\| o\.nadieMira \|\| r\.por === "policy" \? "stuck" : null/.test(co)) falla(G, CO, 0, "ejecutarDevolucionPago ya no alerta (stuck) cuando nadie mira la pantalla (nadieMira)");
       if (!/return ejecutarDevolucionPago\(a\.id, \{ nadieMira: x\.nadieMira \}\)/.test(co)) falla(G, CO, 0, "devolverPago no pasa nadieMira a la pasarela: el «no» de una cancelación del negocio no alertaría"); }
@@ -31759,22 +31770,91 @@ const guardianes = {
     // (B, revisión de cc21957a) El reparto vive en UN punto por el que pasan todos los que devuelven (anotarDevolucionPago): las dos filas en la misma
     // transacción; quien manda la estándar manda su parte; el barrido termina cada una; lo hecho por llave y el caso cuentan las dos.
     const an = cuerpoFn(c, "anotarDevolucionPago"), ej = cuerpoFn(c, "ejecutarDevolucionPago"), ce = cuerpoFn(c, "cerrarDevolucionPago"), cb = cuerpoFn(c, "cabeEstandarTrasDrive");
-    const iC = an.indexOf("const cabe = x.conservar ? null : await cabeEstandarTrasDrive(c, p.id);"), iD = an.search(/if \(aparte > 0\) await c\.query\(\s+`insert into refunds \([^`]*keep_transfer\) values \([^`]*'pending', \$6, true\)`,\s+\[p\.id, aparte, [^\]]*`\$\{x\.idem\}-dd`\]\);/), iS = an.indexOf("[p.id, n - aparte, x.motivo.slice(0, 300), x.por, x.actorId, x.idem, x.otraVezDe ?? null, !!x.conservar || todaAparte]");
-    if (iC < 0 || iD < iC || iS < iD || an.indexOf("for update") > iC || !/const aparte = cabe !== null && cabe > 0 && n > cabe \? n - cabe : 0, todaAparte = cabe !== null && cabe <= 0;/.test(an)
-      || !/from refunds where payment_id = \$1::bigint and idem_key = \$2`, \[p\.id, `\$\{x\.idem\}-dd`\]\)\)\.rowCount\) return \{ ok: false/.test(an))
+    // Tercera revisión · La estándar se anota PRIMERO (su id es el menor de la pareja: parDevolucion reconoce así la parte de To'Latino de esta vuelta).
+    const iC = an.indexOf("const cabe = x.conservar ? null : await cabeEstandarTrasDrive(c, p.id);"), iS = an.indexOf("[p.id, n - aparte, x.motivo.slice(0, 300), x.por, x.actorId, x.idem, x.otraVezDe ?? null, !!x.conservar || todaAparte]"),
+      iD = an.search(/if \(aparte > 0\) await c\.query\(\s+`insert into refunds \([^`]*keep_transfer\) values \([^`]*'pending', \$6, true\)`,\s+\[p\.id, aparte, [^\]]*`\$\{x\.idem\}-dd`\]\);/);
+    if (iC < 0 || iS < iC || iD < iS || an.indexOf("for update") > iC || !/const aparte = cabe !== null && cabe > 0 && n > cabe \? n - cabe : 0, todaAparte = cabe !== null && cabe <= 0;/.test(an)
+      || !/if \(\(await c\.query\(`select 1 from refunds where idem_key = any\(\$1::text\[\]\)`, \[\[x\.idem, `\$\{x\.idem\}-dd`\]\]\)\)\.rowCount\) return \{ ok: false, msg: NO_VALE \};/.test(an))
       falla(G, C, 0, "anotarDevolucionPago: tras un recobro de Drive, con el cobro bloqueado, la estándar lleva lo que cabe y su parte de To'Latino (<idem>-dd, keep_transfer) se anota en la MISMA transacción; una llave cuya parte ya existe no se repite");
     if (/conservar: true/.test(cuerpoFn(c, "devolverAlCancelar")) || /cabeEstandarTrasDrive\(/.test(c.replace(an, "").replace(cb, ""))) falla(G, C, 0, "el reparto tras un recobro es de anotarDevolucionPago, no de un llamador (lo usan todos)");
-    if (!/if \(!o\.sola\) \{[\s\S]*?d\.idem_key = r\.idem_key \|\| '-dd' where r\.id = \$1::bigint and d\.status = 'pending' and d\.manual_at is null`[\s\S]*?const d2 = await ejecutarDevolucionPago\(dd\.id, \{ barrido: o\.barrido, nadieMira: o\.nadieMira, sola: true \}\);\s+const d1 = await ejecutarDevolucionPago\(id, \{ \.\.\.o, sola: true \}\);\s+return d1\.ok && !d2\.ok \? d2 : d1;/.test(ej))
+    if (!/if \(!o\.sola\) \{[\s\S]*?d\.idem_key = r\.idem_key \|\| '-dd' where r\.id = \$1::bigint and d\.status = 'pending' and d\.manual_at is null`[\s\S]*?const d2 = await ejecutarDevolucionPago\(dd\.id, \{ \.\.\.o, sola: true \}\);\s+const d1 = await ejecutarDevolucionPago\(id, \{ \.\.\.o, sola: true \}\);\s+res = d1\.ok && !d2\.ok \? d2 : d1;\s+\} else res = await ejecutarDevolucionPago\(id, \{ \.\.\.o, sola: true \}\);\s+return parejaTras\(id, res\);\s+\}/.test(ej))
       falla(G, C, 0, "ejecutarDevolucionPago: quien manda la estándar manda también su parte de To'Latino (<idem>-dd) y dice la que no salió");
-    if (!/const caso = par && par\.st !== "done" \? null : await cerrarDelCaso\(c, \{ idem: base, amt: u\.amt \+ \(par\?\.amt \?\? 0\) \}, !!alCerrar\);/.test(ce) || !/const idem = llave\.replace\(\/-dd\$\/, ""\);/.test(cuerpoFn(c, "bloquearCaso")))
+    if (!/const base = llaveBase\(u\.idem\), par = await parDevolucion\(c, base\), completa = !!par && \(par\.estado === "done" \|\| par\.estado === "manual"\);\s+if \(completa\) await alCerrar\?\.\(c\);\s+const caso = await cerrarDelCaso\(c, \{ idem: base, parte: u\.amt, total: completa \? par!\.monto : null \}, !!alCerrar\);/.test(ce)
+      || !/const idem = llaveBase\(llave\);/.test(cuerpoFn(c, "bloquearCaso")) || !/export const llaveBase = \(idem: string\): string => idem\.split\("~fallida-"\)\[0\]!\.replace\(\/-dd\$\/, ""\);/.test(c))
       falla(G, C, 0, "cerrarDevolucionPago: el caso de una devolución partida se cierra una vez, con la llave de la estándar y la suma, cuando las dos están hechas (y el candado del caso es el de la estándar)");
-    for (const fn of ["devolverOperacion", "anotarDevolucionOperacion"]) if (!/regexp_replace\(idem_key, '-dd\$', ''\) as k, [^`]*where idem_key = any\(\$1::text\[\]\) or idem_key = any\(\$2::text\[\]\)`, \[llaves, llaves\.map\(\(k\) => `\$\{k\}-dd`\)\]/.test(cuerpoFn(c, fn)))
+    for (const [fn, q] of [["devolverOperacion", "db()"], ["anotarDevolucionOperacion", "c"]]) if (!cuerpoFn(c, fn).includes(`paresDevolucion(${q}, P.map((p) => llave(p.id)))`) || !cuerpoFn(c, fn).includes("const plan = planDeDevolver(P, pares, llave, n - ya);"))
       falla(G, C, 0, `${fn}: lo hecho con una llave cuenta su parte de To'Latino (<llave>-dd): el reintento no la devuelve otra vez`);
     if (!/and k\.status in \('pending', 'done'\) and not k\.keep_transfer\), 0\)::int as est/.test(cb) || !/from drive_recoveries x where x\.operation_id = p\.operation_id and x\.kind = 'reverse'\), 0\)::int as rev/.test(cb)
       || !/return Math\.max\(0, Math\.floor\(\(\(neto - Math\.min\(neto, r\.rev\)\) \* r\.t\) \/ neto\) - r\.est\);/.test(cb))
       falla(G, C, 0, "cabeEstandarTrasDrive: lo que cabe = (neto − revertido) · total / neto − lo devuelto estándar (pendiente y hecho)");
-    if (!/const a = await una\(idem\), b = await una\(`\$\{idem\}-dd`\);\s+if \(!a \|\| !b\) return a \?\? b;\s+return a\.e === "hecha" && b\.e === "hecha" \? \{ e: "hecha", monto: a\.monto \+ b\.monto \} : a\.e !== "hecha" \? a : b;/.test(cuerpoFn(c, "devDeLaLlave")))
+    if (!/const par = await parDevolucion\(db\(\), idem\);\s+if \(par && par\.pid === pid\) return par\.estado === "pending" \? \{ e: "en_camino", monto: par\.camino \} : par\.estado === "incompleta" \? \{ e: "fallida", monto: par\.falta \} : \{ e: "hecha", monto: par\.monto \};/.test(cuerpoFn(c, "devDeLaLlave")))
       falla(G, C, 0, "devDeLaLlave: lo de una llave incluye su parte de To'Latino (<idem>-dd): «hecha» solo con las dos y por la suma");
+  },
+
+  /* 9dd-6 (tercera revisión, 12 dic) · devolucionEnPareja: tras un recobro de Drive una devolución son DOS filas (la estándar y su parte de To'Latino,
+     «<idem>-dd»). La clase cazada (tres revisiones seguidas): un llamador leía el monto o el estado de UNA fila (Colas › Ayuda decía $18.99 de $30.16 y
+     cerraba el caso con la otra parte en camino; el reintento con el total se rechazaba; con una parte rechazada por Stripe el reintento contestaba «ok»
+     sin mover nada, o el caso se cerraba con la mitad). Regla: (1) UNA lectura (cobros › paresDevolucion / parDevolucion): total, hecho, en camino, lo que
+     falta y el estado combinado («done» solo con todo hecho; la mitad rechazada con la otra viva = «incompleta»); (2) fuera de lib/cobros.ts nadie lee el
+     monto o el estado de una devolución por su llave ni por su id (salvo los boletos —cobro de la plataforma, nunca partido— y la maquinaria que trabaja
+     fila a fila: alertas, la consulta a la pasarela y su revisión); dentro de cobros.ts, por la llave solo el lector; (3) anotarDevolucionPago contesta el
+     total y el estado de la pareja y, con una parte rechazada, vuelve a anotar SOLO lo que falta con la llave de esa parte (con su auditoría);
+     ejecutarDevolucionPago contesta lo que pasó con la pareja (parejaTras: «incompleta» con lo que falta y su alerta refund_stuck, mire alguien o no);
+     cerrarDevolucionPago cierra el caso y corre alCerrar solo con la pareja completa y cierra sola la alerta; la fila de Soporte no queda fallida mientras
+     algo de esa devolución viva; lo que Stripe da por fallida después resta por la llave base; (4) Colas (los dos pasos y una marca por fila), Soporte y el
+     reparto por cobro (planDeDevolver) leen de ahí. Al revés: alrevesPagaViaje (casos «pareja»). De punta a punta: din9dd2 §7. */
+  devolucionEnPareja() {
+    const G = "devolucionEnPareja", C = "apps/web/lib/cobros.ts", AC = "apps/web/app/admin/acciones-colas.ts", SE = "apps/web/lib/soporte-equipo.ts";
+    for (const f of [C, AC, SE]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de las devoluciones");
+    const c = sinComent(C), pd = cuerpoFn(c, "paresDevolucion"), an = cuerpoFn(c, "anotarDevolucionPago"), ej = cuerpoFn(c, "ejecutarDevolucionPago"), pt = cuerpoFn(c, "parejaTras"),
+      ce = cuerpoFn(c, "cerrarDevolucionPago"), fa = cuerpoFn(c, "fallarDevolucionPago"), cc = cuerpoFn(c, "cerrarDelCaso"), fs = cuerpoFn(c, "devolucionFallidaEnStripe"), pl = cuerpoFn(c, "planDeDevolver");
+    // (1) La lectura única.
+    if (!/return \(await paresDevolucion\(c, \[idem\]\)\)\.get\(llaveBase\(idem\)\) \?\? null;/.test(cuerpoFn(c, "parDevolucion"))) falla(G, C, 0, "parDevolucion es paresDevolucion de una llave (una sola lectura)");
+    if (!/v as \(select distinct k\.base, r\.payment_id from k join refunds r on r\.idem_key = any\(array\[k\.base, k\.base \|\| '-dd'\]\)\)/.test(pd) || !/where split_part\(r\.idem_key, '~fallida-', 1\) = any\(array\[v\.base, v\.base \|\| '-dd'\]\) order by r\.id desc/.test(pd))
+      falla(G, C, 0, "paresDevolucion: por la llave viva llega al cobro y lee TODAS las filas de esa llave y de su parte «-dd», también las fallidas («~fallida-»), la última primero");
+    if (!/const viva = \(r\?: Fila\) => !!r && \(r\.st !== "failed" \|\| r\.mano\), hecha = \(r: Fila\) => r\.st === "done" \|\| r\.mano;/.test(pd) || !/if \(!e && !d\) continue;/.test(pd)
+      || !/const cand = !e && e0 && d \? e0 : !d && d0 && e && BigInt\(d0\.id\) > BigInt\(e\.id\) \? d0 : null, falta = cand \? Math\.min\(cand\.amt, F\[0\]!\.libre\) : 0;/.test(pd)
+      || !/monto: hecho \+ camino \+ falta, hecho, camino, falta, estado: camino > 0 \? "pending" : rota \? "incompleta" : uno\.mano \? "manual" : "done",/.test(pd))
+      falla(G, C, 0, "paresDevolucion: el total es lo hecho + lo que va en camino + lo que falta; «done» solo con todo hecho; con una mitad rechazada y la otra viva, «incompleta» con lo que falta (nunca más de lo que al cobro le queda)");
+    // (2) Nadie más lee el monto o el estado de una fila por su llave o su id.
+    const FILA = ["apps/web/lib/boletos-despues.ts", "apps/web/lib/evt-cambios.ts", "apps/web/lib/boletos-admin.ts", "apps/web/lib/dinero-alertas.ts", "apps/web/lib/devolucion-consulta.ts", "apps/web/lib/revision-pasarela.ts"];
+    const unaFila = (t) => [...t.matchAll(/`[^`]*`/g)].map((m) => m[0].replace(/\s+/g, " ")).filter((q) => /\bfrom refunds( [a-z]\w*)? where /.test(q) && !/\bsum\(|\bcount\(/.test(q) && /amount_cents|\bstatus\b/.test(q.split(/\bfrom refunds\b/)[0]));
+    const porLlave = (q) => /from refunds( [a-z]\w*)? where [^`]*(\bidem_key = \$\d|split_part\((\w+\.)?idem_key, '~fallida-', 1\) = \$\d)/.test(q), porId = (q) => /from refunds( [a-z]\w*)? where (\w+\.)?id = \$\d/.test(q);
+    for (const f of archivos.filter((x) => x.startsWith("apps/web/") && /\.(ts|tsx)$/.test(x))) {
+      if (f === C || FILA.includes(f)) continue;
+      const malas = unaFila(sinComent(f)).filter((q) => porLlave(q) || porId(q));
+      if (malas.length) falla(G, f, 0, `lee el monto o el estado de UNA fila de refunds (${malas[0].slice(0, 90)}…): tras un recobro de Drive la devolución son dos filas; se lee de cobros › parDevolucion`);
+    }
+    const enC = unaFila(c).filter(porLlave);
+    if (enC.length) falla(G, C, 0, `cobros.ts lee el monto o el estado de una devolución por su llave fuera de paresDevolucion (${enC[0].slice(0, 90)}…)`);
+    // (3) Anotar, mandar, cerrar, fallar.
+    if (!/const par = await parDevolucion\(c, x\.idem\);\s+if \(par\) \{\s+if \(par\.pid !== p\.id\) return \{ ok: false, msg: NO_VALE \};\s+if \(!par\.rota\) return \{ ok: true, id: par\.id, monto: par\.monto, estado: par\.estado === "incompleta" \? "pending" : par\.estado \};/.test(an)
+      || an.indexOf("const par = await parDevolucion(c, x.idem);") < an.indexOf("for update"))
+      falla(G, C, 0, "anotarDevolucionPago: la misma llave contesta el total y el estado de la PAREJA (parDevolucion, con el cobro ya bloqueado)");
+    if (!/\[p\.id, par\.falta, x\.motivo\.slice\(0, 300\), x\.por, x\.actorId, par\.rota\.dd \? `\$\{llaveBase\(x\.idem\)\}-dd` : llaveBase\(x\.idem\), par\.rota\.dd \|\| par\.rota\.conserva \|\| \(cabe !== null && par\.falta > cabe\)\]\)\)\.rows\[0\]!\.id;\s+await alGuardar\?\.\(c, \{ pago: p\.id, centavos: par\.falta \}\);\s+return \{ ok: true, id: par\.rota\.dd \? par\.id : nueva, monto: par\.monto, estado: "pending" \};/.test(an)
+      || !/const enCamino = await otraEnCamino\(par\.partes\.map\(\(r\) => r\.id\)\);\s+if \(enCamino\) return \{ ok: false, msg: enCamino \};/.test(an))
+      falla(G, C, 0, "anotarDevolucionPago: con una parte rechazada por Stripe y la otra viva, la misma llave vuelve a anotar SOLO lo que falta (con la llave de esa parte y su auditoría); nunca «ok» sin mover nada ni «ya no vale»");
+    if (!/if \(!par \|\| !par\.rota \|\| par\.camino > 0\) return res;\s+await \(await import\("\.\/dinero-alertas"\)\)\.alertar\("refund_stuck", par\.rota\.id, \{ monto: par\.falta, negocio: par\.negocio, ciudad: par\.ciudad, detalle: DETALLE_PAR\(par\) \}\)\.catch\(\(\) => undefined\);\s+return \{ ok: false, msg: FALTA\(par\), incompleta: \{ salio: par\.hecho, falta: par\.falta, de: par\.monto \} \};/.test(pt)
+      || !/return parejaTras\(id, res\);/.test(ej))
+      falla(G, C, 0, "ejecutarDevolucionPago contesta lo que pasó con la pareja (parejaTras): con una parte rechazada y la otra hecha, «incompleta» con lo que falta y la alerta refund_stuck, mire alguien la pantalla o no");
+    if (!/par = await parDevolucion\(c, base\), completa = !!par && \(par\.estado === "done" \|\| par\.estado === "manual"\);/.test(ce) || !/if \(completa\) await alCerrar\?\.\(c\);/.test(ce) || /\n\s+await alCerrar\?\.\(c\);/.test(ce) || !/if \(h\.completa\) \{[\s\S]*?cerrarAlertaSola\("refund_stuck", x\.id,/.test(ce))
+      falla(G, C, 0, "cerrarDevolucionPago: la respuesta (alCerrar) y el cierre del caso solo con la pareja completa; entonces la alerta de la parte rechazada se cierra sola");
+    if (!/if \(r\.total !== null && /.test(cc) || !/\[ay\[1\], r\.parte\]/.test(cc)) falla(G, C, 0, "cerrarDelCaso: Soporte cierra su caso solo con el total de la pareja completa; la Ayuda de la cita suma cada parte cuando sale");
+    if (!/if \(!\(await parDevolucion\(c, r\.idem\)\)\) await c\.query\(`update support_refunds set status = 'failed', fail_reason = left\(\$2, 200\), done_at = now\(\) where idem_key = \$1 and status = 'pending'`, \[llaveBase\(r\.idem\), STRIPE_NO\.es\]\);/.test(fa)
+      || !/detalle: par\?\.rota\?\.id === r\.id \? DETALLE_PAR\(par, codigo\) : /.test(fa))
+      falla(G, C, 0, "fallarDevolucionPago: la fila de Soporte queda fallida solo si de esa devolución no queda nada vivo, y la alerta de una parte de una pareja dice lo que le falta al cliente");
+    if (!/r\.idem = llaveBase\(r\.idem\);\s+const ay = /.test(fs)) falla(G, C, 0, "devolucionFallidaEnStripe: la parte «-dd» que Stripe da por fallida resta del caso de su llave base (la Ayuda de la cita, la cola, Soporte)");
+    if (!/if \(falta > 0\) return \{ ok: false, msg: \{ es: `Una devolución de aquí quedó a medias/.test(pl) || !/pasos\.push\(\{ p, r, q \}\); falta -= q;/.test(pl)) falla(G, C, 0, "planDeDevolver: el reparto se decide antes de mover nada; si no se puede repartir todo, nada sale");
+    // (4) Los llamadores con caso.
+    const ac = sinComent(AC), iD = ac.indexOf("export async function decidirSop("), fD = ac.indexOf("\nexport ", iD + 10), dx = iD < 0 ? "" : ac.slice(iD, fD < 0 ? undefined : fD);
+    if (!/const ya = await cobros\.parDevolucion\(c, idem\);/.test(dx) || !/if \(cents > 0 && cents !== ya\.monto\) return E2\(/.test(dx) || !/if \(!\(ya\.falta > 0\)\) return \{ rf: ya\.id, estado: ya\.estado === "incompleta" \? "pending" : ya\.estado \};/.test(dx)
+      || !/if \(!\(cents > 0\)\) return E2\(`A la devolución de este caso le faltan/.test(dx))
+      falla(G, AC, 0, "decidirSop (paso 1): la devolución del caso es la PAREJA (el total contra el total; el estado, el combinado); con una parte rechazada no se resuelve sin terminarla");
+    if (!/const devuelto = a\.rf \? \(par && \(par\.estado === "done" \|\| par\.estado === "manual"\) \? par\.monto : -1\) : 0;/.test(dx) || !/for \(const x of par\.partes\) await c\.query\(`insert into help_queue_refunds/.test(dx))
+      falla(G, AC, 0, "decidirSop (paso 3): el caso se cierra con el total de la pareja y solo con todo hecho; una marca por fila");
+    const se = cuerpoFn(sinComent(SE), "resolverYDevolver");
+    if (!/const par0 = fila0 \? await cobros\.parDevolucion\(db\(\), idem\) : null, aMedias = !!par0 && par0\.falta > 0 && par0\.camino === 0;/.test(se) || !/if \(!fila \|\| !fila\.rf \|\| aMedias\) \{/.test(se) || !/if \(d\.incompleta\) return no\(d\.msg\.es\);/.test(se))
+      falla(G, SE, 0, "resolverYDevolver: la devolución de su fila se lee de la pareja; a medias, el mismo toque la termina y la fila no queda fallida");
   },
 
   /* 11 dic (encargo «sf», decisión BO) · cargoServicioDelServidor: el cargo de servicio al cliente (8 %, mín $0.99, máx $4.99) y el de pedido pequeño ($2 bajo
@@ -35358,10 +35438,10 @@ const guardianes = {
     if (!/if \(sq\) await c\.query\(`update help_requests set refunded_cents = greatest\(0, refunded_cents - \$2\)[^`]*and exists \(select 1 from help_queue_refunds z where z\.refund_id = \$3::bigint\)`/.test(fx))
       falla(G, CO, 0, "devolucionFallidaEnStripe: la devolución de la cola (sop-q) resta de la solicitud SOLO lo que el paso 3 sumó (su marca en help_queue_refunds)");
     const iD = ac.indexOf("export async function decidirSop("), finD = ac.indexOf("\nexport ", iD + 10), dx = iD < 0 ? "" : ac.slice(iD, finD < 0 ? undefined : finD);
-    const iLock = dx.indexOf("select 1 from help_requests where id = $1::bigint for update"), iLee = dx.indexOf("select amount_cents as amt from refunds where id = $1::bigint and (status = 'done' or manual_at is not null)");
+    const iLock = dx.indexOf("select 1 from help_requests where id = $1::bigint for update"), iLee = dx.indexOf("const par = a.rf ? await cobros.parDevolucion(c, idem) : null;");
     if (iLock < 0 || iLee < 0 || iLock > iLee)
       falla(G, AC, 0, "decidirSop (paso 3): la solicitud tomada ANTES de leer la devolución (el orden del webhook que la da por fallida: la solicitud, el cobro, la devolución)");
-    if (!/if \(devuelto > 0 && a\.rf\) await c\.query\(`insert into help_queue_refunds \(refund_id, help_request_id, city_id, amount_cents\)/.test(dx))
+    if (!/if \(devuelto > 0 && par\) for \(const x of par\.partes\) await c\.query\(`insert into help_queue_refunds \(refund_id, help_request_id, city_id, amount_cents\) values \(\$1::bigint, \$2::bigint, \$3, \$4\)`, \[x\.id, q\.subject_id, q\.city_id, x\.monto\]\);/.test(dx))
       falla(G, AC, 0, "decidirSop (paso 3): lo que suma a la solicitud queda marcado en help_queue_refunds en la misma transacción");
     if (!/create trigger help_queue_refunds_no_cambia before update or delete on help_queue_refunds for each row execute function dinero_solo_insercion\(\)/.test(m))
       falla(G, M, 0, "help_queue_refunds es solo de inserción");

@@ -757,7 +757,9 @@ export async function repararPagos(negocio: string) {
        (la llave queda libre para otro intento). Sin respuesta (red, error de Stripe), sigue 'pending' y el barrido la vuelve a preguntar.
    Si el proceso muere entre (1) y (2) o entre el «sí» y el cierre, barrerDevolucionesPago la termina con la misma llave. */
 type Msg = { es: string; en: string };
-export type ResDevolucion = { ok: true } | { ok: false; msg: Msg; enCamino?: true };
+/* incompleta (9dd-6): la devolución iba partida tras un recobro de Drive y Stripe rechazó UNA de sus dos partes: lo que salió, lo que falta y el total. El
+   mismo toque otra vez (la misma llave) la termina (anotarDevolucionPago vuelve a anotar solo lo que falta). */
+export type ResDevolucion = { ok: true } | { ok: false; msg: Msg; enCamino?: true; incompleta?: { salio: number; falta: number; de: number } };
 type InDevolver = { paymentId: string; centavos: number; por: "business" | "admin" | "policy"; actorId: string | null; motivo: string; idem: string;
   /* 0209 · «Devolver otra vez» unos boletos: la devolución fallida de la que es (la base lo comprueba: refunds_otra_vez). */
   otraVezDe?: string;
@@ -775,7 +777,63 @@ const SIN_RESPUESTA = new Set(["red", "api_error", "error", "rate_limit", "rate_
 /* Stripe guarda la respuesta de una llave 24 h: después, preguntar con la misma llave ya no es seguro (podría devolver otra vez). */
 const HORAS_LLAVE = 23;
 
-/* Paso 1, dentro de la transacción de quien llama. Devuelve la devolución (nueva o la que ya tenía esa llave). */
+/* 9dd-6 (tercera revisión) · LA lectura de una devolución por su llave. Tras un recobro de Drive una devolución son DOS filas (la estándar, llave «<idem>»,
+   y su parte de To'Latino, «<idem>-dd», keep_transfer): quien necesite saber cuánto es, cuánto salió o si ya terminó lo lee de AQUÍ, nunca de una sola fila
+   (guardián devolucionEnPareja). Cuenta la última fila de cada mitad (una fallida guarda su llave con «~fallida-<id>»):
+   - monto: el total de la devolución (lo hecho + lo que va en camino + lo que falta);
+   - hecho / camino: lo que salió (o se resolvió a mano) y lo que Stripe todavía no contesta;
+   - falta: Stripe rechazó una mitad y la otra sigue viva (hecha o en camino): al cliente le falta eso. Nunca más de lo que al cobro le queda por devolver
+     (si lo que faltaba ya se devolvió por otro lado, no falta nada). `rota` es esa mitad (la que anotarDevolucionPago vuelve a anotar con la misma llave);
+   - estado: «pending» si algo va en camino; «incompleta» si nada va en camino y falta una parte; «done» («manual» si se resolvió a mano) SOLO con todo hecho.
+   null = esa llave no tiene nada vivo (nunca se anotó, o Stripe dijo que no a todo: la llave quedó libre).
+   La mitad de To'Latino fallida cuenta solo si es de esta vuelta (su id es mayor que el de la estándar viva: anotarDevolucionPago anota la estándar primero);
+   una de una vuelta anterior que falló entera no. */
+export const llaveBase = (idem: string): string => idem.split("~fallida-")[0]!.replace(/-dd$/, "");
+export type ParDevolucion = { id: string; pid: string; monto: number; hecho: number; camino: number; falta: number; estado: "done" | "manual" | "pending" | "incompleta";
+  partes: { id: string; monto: number; hecha: boolean }[]; rota: { id: string; dd: boolean; conserva: boolean } | null; negocio: string | null; ciudad: string | null };
+export async function parDevolucion(c: Q, idem: string): Promise<ParDevolucion | null> {
+  return (await paresDevolucion(c, [idem])).get(llaveBase(idem)) ?? null;
+}
+/* Varias llaves de una vez (las partes de una operación: `<idem>-p<cobro>`), en UNA consulta: por la llave viva (índice único) llega al cobro y de ahí a
+   las filas de esa llave, también las fallidas. El mapa va por llave base; sin nada vivo, la llave no está. */
+export async function paresDevolucion(c: Q, idems: string[]): Promise<Map<string, ParDevolucion>> {
+  const M = new Map<string, ParDevolucion>(), bases = [...new Set(idems.map(llaveBase))];
+  if (!bases.length) return M;
+  type Fila = { base: string; id: string; pid: string; amt: number; st: string; kt: boolean; mano: boolean; dd: boolean; libre: number; biz: string | null; city: string | null };
+  const T = (await c.query<Fila>(
+    `with k as (select b as base from unnest($1::text[]) b),
+          v as (select distinct k.base, r.payment_id from k join refunds r on r.idem_key = any(array[k.base, k.base || '-dd']))
+     select v.base, r.id::text, r.payment_id::text as pid, r.amount_cents as amt, r.status as st, r.keep_transfer as kt, split_part(r.idem_key, '~fallida-', 1) = v.base || '-dd' as dd,
+            (r.manual_at is not null or r.outside_at is not null or r.chargeback_at is not null) as mano, p.business_id as biz, p.city_id as city,
+            greatest(0, p.amount_cents - greatest(p.refunded_cents, coalesce((select sum(y.amount_cents) from refunds y where y.payment_id = p.id and y.status = 'done'), 0))
+                        - coalesce((select sum(y.amount_cents) from refunds y where y.payment_id = p.id and y.status = 'pending'), 0))::int as libre
+       from v join payments p on p.id = v.payment_id join refunds r on r.payment_id = p.id
+      where split_part(r.idem_key, '~fallida-', 1) = any(array[v.base, v.base || '-dd']) order by r.id desc`, [bases])).rows;
+  const viva = (r?: Fila) => !!r && (r.st !== "failed" || r.mano), hecha = (r: Fila) => r.st === "done" || r.mano;
+  for (const base of bases) {
+    const F = T.filter((r) => r.base === base), e0 = F.find((r) => !r.dd), d0 = F.find((r) => r.dd), e = viva(e0) ? e0! : null, d = viva(d0) ? d0! : null;
+    if (!e && !d) continue;
+    const vivas = [e, d].filter((r): r is Fila => !!r);
+    const hecho = vivas.filter(hecha).reduce((t, r) => t + r.amt, 0), camino = vivas.filter((r) => !hecha(r)).reduce((t, r) => t + r.amt, 0);
+    const cand = !e && e0 && d ? e0 : !d && d0 && e && BigInt(d0.id) > BigInt(e.id) ? d0 : null, falta = cand ? Math.min(cand.amt, F[0]!.libre) : 0;
+    const rota = cand && falta > 0 ? { id: cand.id, dd: cand.dd, conserva: cand.kt } : null, uno = e ?? d!;
+    M.set(base, { id: uno.id, pid: uno.pid, monto: hecho + camino + falta, hecho, camino, falta, estado: camino > 0 ? "pending" : rota ? "incompleta" : uno.mano ? "manual" : "done",
+      partes: vivas.map((r) => ({ id: r.id, monto: r.amt, hecha: hecha(r) })), rota, negocio: uno.biz, ciudad: uno.city });
+  }
+  return M;
+}
+/* Lo que se le dice a quien mira la pantalla cuando una devolución partida quedó a medias (H2/H3): cuánto salió, cuánto falta y que el mismo toque la termina. */
+const FALTA = (p: { hecho: number; monto: number; falta: number }): Msg => ({
+  es: `Se devolvieron ${money(p.hecho)} de ${money(p.monto)}: faltan ${money(p.falta)} (Stripe no pudo con esa parte). Toca otra vez para terminarla.`,
+  en: `${money(p.hecho)} of ${money(p.monto)} refunded: ${money(p.falta)} is missing (Stripe could not do that part). Tap again to finish it.` });
+/* Y lo que lee el equipo de dinero (alerta refund_stuck de la parte que Stripe rechazó; se cierra sola cuando lo que faltaba queda devuelto). */
+const DETALLE_PAR = (p: { monto: number; falta: number }, codigo?: string) => ({
+  es: `Devolución de ${money(p.monto)} partida tras un recobro de DoorDash (la estándar y la parte que pone To'Latino): Stripe dijo que no a una de las dos partes${codigo ? ` (${codigo})` : ""}. Mientras no salga, al cliente le faltan ${money(p.falta)} y su caso no se da por devuelto. Para terminarla: repite la devolución donde se pidió (la misma devolución otra vez la completa) o devuelve ${money(p.falta)} desde Transacciones.`,
+  en: `Refund of ${money(p.monto)} split after a DoorDash recovery (the standard one and the part To'Latino pays): Stripe said no to one of the two parts${codigo ? ` (${codigo})` : ""}. Until it goes out, the client is missing ${money(p.falta)} and their case is not counted as refunded. To finish it: repeat the refund where it was requested (the same refund again completes it) or refund ${money(p.falta)} from Transactions.` });
+
+/* Paso 1, dentro de la transacción de quien llama. Devuelve la devolución (nueva o la que ya tenía esa llave): SIEMPRE el total y el estado de la pareja
+   (parDevolucion), y el id que se manda (la estándar; ejecutarDevolucionPago manda también su parte de To'Latino). */
+const NO_VALE: Msg = { es: "Esa devolución ya no vale. Actualiza la pantalla.", en: "That refund is no longer valid. Refresh the screen." };
 export async function anotarDevolucionPago(c: PoolClient, x: InDevolver, alGuardar?: AlGuardar<{ pago: string; centavos: number }>):
   Promise<{ ok: true; id: string; monto: number; estado: "pending" | "done" | "manual" } | { ok: false; msg: Msg }> {
   // Primero el candado del cobro; lo pendiente se suma DESPUÉS, en otra consulta: la que espera el candado ve así lo que la otra acaba de anotar
@@ -784,39 +842,55 @@ export async function anotarDevolucionPago(c: PoolClient, x: InDevolver, alGuard
     `select p.id::text, p.amount_cents as amount, p.refunded_cents as refunded, p.status from payments p where p.id = $1::bigint for update`, [x.paymentId])).rows[0];
   if (!p0) return { ok: false, msg: { es: "Ese cobro no existe.", en: "That charge does not exist." } };
   const p = { ...p0, refunded: p0.refunded + (await c.query<{ n: number }>(`select coalesce(sum(amount_cents), 0)::int as n from refunds where payment_id = $1::bigint and status = 'pending'`, [p0.id])).rows[0]!.n };
-  // La misma llave = la misma devolución (hecha, en camino o resuelta a mano): no se anota ni se audita otra vez.
-  const ya = (await c.query<{ id: string; st: string; amt: number; pid: string; mano: boolean }>(
-    `select id::text, status as st, amount_cents as amt, payment_id::text as pid, manual_at is not null as mano from refunds where idem_key = $1`, [x.idem])).rows[0];
-  if (ya) {
-    if (ya.pid !== p.id || ya.st === "failed") return { ok: false, msg: { es: "Esa devolución ya no vale. Actualiza la pantalla.", en: "That refund is no longer valid. Refresh the screen." } };
-    // 9dd-6 · Partida tras un recobro de Drive: su parte de To'Latino («<idem>-dd») cuenta en el monto y, si sigue en camino, en el estado.
-    const dd = (await c.query<{ amt: number; pend: boolean }>(`select amount_cents as amt, status = 'pending' and manual_at is null as pend from refunds where payment_id = $1::bigint and idem_key = $2`, [p.id, `${x.idem}-dd`])).rows[0];
-    return { ok: true, id: ya.id, monto: ya.amt + (dd?.amt ?? 0), estado: ya.mano && !dd?.pend ? "manual" : ya.st === "done" && !dd?.pend ? "done" : "pending" };
+  // Otra devolución de este cobro (no de boletos, ni una parte de ESTA) sigue en camino: hasta que termine no sale otra con otra llave (sin respuesta de
+  // Stripe, la pantalla puede repetir con otra llave: sería devolver dos veces).
+  const otraEnCamino = async (mias: string[]): Promise<Msg | null> => {
+    const otra = (await c.query<{ amt: number }>(
+      `select r.amount_cents as amt from refunds r where r.payment_id = $1::bigint and r.status = 'pending' and r.manual_at is null and r.id <> all($2::bigint[])
+          and not exists (select 1 from ticket_refund_lines l where l.refund_id = r.id) order by r.id limit 1`, [p.id, mias])).rows[0];
+    return otra ? { es: `Hay una devolución de ${money(otra.amt)} en camino para este cobro. Espera a que termine y vuelve a intentarlo.`, en: `A ${money(otra.amt)} refund is on its way for this charge. Wait for it to finish and try again.` } : null;
+  };
+  // La misma llave = la misma devolución (hecha, en camino o resuelta a mano): no se anota ni se audita otra vez. 9dd-6 · Partida tras un recobro de Drive,
+  // el monto y el estado son los de la pareja (parDevolucion, con el cobro ya bloqueado): «done» solo con las dos partes hechas.
+  const par = await parDevolucion(c, x.idem);
+  if (par) {
+    if (par.pid !== p.id) return { ok: false, msg: NO_VALE };
+    if (!par.rota) return { ok: true, id: par.id, monto: par.monto, estado: par.estado === "incompleta" ? "pending" : par.estado };
+    if (!["captured", "partially_refunded"].includes(p.status)) return { ok: false, msg: { es: "Solo se devuelve lo que ya se cobró.", en: "Only charged money can be refunded." } };
+    // 9dd-6 (tercera revisión, H1 y H2) · Stripe rechazó UNA de las dos partes y la otra salió (o va en camino): la misma llave otra vez TERMINA la
+    // devolución. Lo que falta se vuelve a anotar con la llave de esa parte (su fallida la soltó), en esta transacción y con su auditoría; antes el reintento
+    // contestaba «ok» sin mover nada (faltaba la parte de To'Latino) o «ya no vale» (faltaba la estándar). La estándar que ya no cabe tras el recobro la pone
+    // To'Latino, como al partirla la primera vez.
+    const enCamino = await otraEnCamino(par.partes.map((r) => r.id));
+    if (enCamino) return { ok: false, msg: enCamino };
+    const cabe = par.rota.dd || par.rota.conserva ? null : await cabeEstandarTrasDrive(c, p.id);
+    const nueva = (await c.query<{ id: string }>(
+      `insert into refunds (payment_id, amount_cents, reason, initiated_by, actor_id, status, idem_key, keep_transfer) values ($1::bigint, $2, $3, $4, $5, 'pending', $6, $7) returning id::text`,
+      [p.id, par.falta, x.motivo.slice(0, 300), x.por, x.actorId, par.rota.dd ? `${llaveBase(x.idem)}-dd` : llaveBase(x.idem), par.rota.dd || par.rota.conserva || (cabe !== null && par.falta > cabe)])).rows[0]!.id;
+    await alGuardar?.(c, { pago: p.id, centavos: par.falta });
+    return { ok: true, id: par.rota.dd ? par.id : nueva, monto: par.monto, estado: "pending" };
   }
+  // Una fila con esa llave que ya no vive (fallida sin soltar la llave: las de boletos) o de otro cobro: esa llave no se usa otra vez.
+  if ((await c.query(`select 1 from refunds where idem_key = any($1::text[])`, [[x.idem, `${x.idem}-dd`]])).rowCount) return { ok: false, msg: NO_VALE };
   if (!["captured", "partially_refunded"].includes(p.status)) return { ok: false, msg: { es: "Solo se devuelve lo que ya se cobró.", en: "Only charged money can be refunded." } };
   const n = Math.round(x.centavos);
   // 6d · Lo pendiente ya cuenta (refunded suma las pendientes, también las de boletos).
   if (!(n > 0) || n > p.amount - p.refunded) return { ok: false, msg: { es: `Puedes devolver hasta ${money(p.amount - p.refunded)}.`, en: `You can refund up to ${money(p.amount - p.refunded)}.` } };
-  // Otra devolución de este cobro (no de boletos) sigue en camino: hasta que termine no sale otra con otra llave (sin respuesta de Stripe, la
-  // pantalla puede repetir con otra llave: sería devolver dos veces).
-  const otra = (await c.query<{ amt: number }>(
-    `select r.amount_cents as amt from refunds r where r.payment_id = $1::bigint and r.status = 'pending' and r.manual_at is null
-        and not exists (select 1 from ticket_refund_lines l where l.refund_id = r.id) order by r.id limit 1`, [p.id])).rows[0];
-  if (otra) return { ok: false, msg: { es: `Hay una devolución de ${money(otra.amt)} en camino para este cobro. Espera a que termine y vuelve a intentarlo.`, en: `A ${money(otra.amt)} refund is on its way for this charge. Wait for it to finish and try again.` } };
+  const enCamino = await otraEnCamino([]);
+  if (enCamino) return { ok: false, msg: enCamino };
   // 9dd-6 (revisión de cc21957a) · Tras un recobro de Drive (el negocio canceló el viaje y se le revirtió lo que DoorDash se quedó), Stripe no revierte de la
   // transferencia más de lo que le queda: la estándar lleva solo lo que cabe (cabeEstandarTrasDrive) y el resto es su parte de To'Latino (keep_transfer, llave
   // «<idem>-dd»), anotadas LAS DOS aquí, en esta transacción (todas o ninguna). Sin nada que quepa, una sola, de To'Latino. La manda ejecutarDevolucionPago
   // junto con la estándar y, si el proceso muere en medio, el barrido termina las dos. Así para todos los que devuelven (el panel, Transacciones, Soporte…).
-  // La estándar de esa llave falló y su parte de To'Latino sigue (hecha o en camino): repetir con la misma llave devolvería esa parte dos veces.
-  if ((await c.query(`select 1 from refunds where payment_id = $1::bigint and idem_key = $2`, [p.id, `${x.idem}-dd`])).rowCount) return { ok: false, msg: { es: "Esa devolución ya no vale. Actualiza la pantalla.", en: "That refund is no longer valid. Refresh the screen." } };
+  // La estándar PRIMERO (su id es el menor de la pareja: parDevolucion reconoce así la parte de To'Latino de esta vuelta).
   const cabe = x.conservar ? null : await cabeEstandarTrasDrive(c, p.id);
   const aparte = cabe !== null && cabe > 0 && n > cabe ? n - cabe : 0, todaAparte = cabe !== null && cabe <= 0;
-  if (aparte > 0) await c.query(
-    `insert into refunds (payment_id, amount_cents, reason, initiated_by, actor_id, status, idem_key, keep_transfer) values ($1::bigint, $2, $3, $4, $5, 'pending', $6, true)`,
-    [p.id, aparte, x.motivo.slice(0, 300), x.por, x.actorId, `${x.idem}-dd`]);
   const id = (await c.query<{ id: string }>(
     `insert into refunds (payment_id, amount_cents, reason, initiated_by, actor_id, status, idem_key, retry_of, keep_transfer) values ($1::bigint, $2, $3, $4, $5, 'pending', $6, $7::bigint, $8) returning id::text`,
     [p.id, n - aparte, x.motivo.slice(0, 300), x.por, x.actorId, x.idem, x.otraVezDe ?? null, !!x.conservar || todaAparte])).rows[0]!.id;
+  if (aparte > 0) await c.query(
+    `insert into refunds (payment_id, amount_cents, reason, initiated_by, actor_id, status, idem_key, keep_transfer) values ($1::bigint, $2, $3, $4, $5, 'pending', $6, true)`,
+    [p.id, aparte, x.motivo.slice(0, 300), x.por, x.actorId, `${x.idem}-dd`]);
   await alGuardar?.(c, { pago: p.id, centavos: n });
   return { ok: true, id, monto: n, estado: "pending" };
 }
@@ -833,15 +907,19 @@ const VIEJA: Msg = { es: "Esta devolución lleva más de un día sin respuesta d
 export const llaveDe = (idem: string, n: number) => (n > 0 ? `${idem}-r${n}` : idem);
 export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean; alCerrar?: AlCerrar; nadieMira?: boolean; sola?: boolean } = {}): Promise<ResDevolucion> {
   // 9dd-6 (revisión de cc21957a) · Una devolución partida tras un recobro de Drive: quien manda la estándar manda también su parte de To'Latino («<idem>-dd»,
-  // anotada en la misma transacción), primero esa; si una no sale, se dice esa. El barrido manda cada una por su cuenta (sola).
+  // anotada en la misma transacción), primero esa. El barrido manda cada una por su cuenta (cada fila pendiente pasa por aquí).
+  // Tercera revisión · Lo que se contesta es lo que pasó con la PAREJA (parejaTras): si Stripe rechazó una parte y la otra salió, «incompleta» con lo que
+  // falta (y su alerta), nunca «ok» ni un «no» a secas. alCerrar va con las dos: lo corre la que deja la pareja completa (cerrarDevolucionPago).
   if (!o.sola) {
     const dd = (await db().query<{ id: string }>(
       `select d.id::text from refunds r join refunds d on d.payment_id = r.payment_id and d.idem_key = r.idem_key || '-dd' where r.id = $1::bigint and d.status = 'pending' and d.manual_at is null`, [id])).rows[0];
+    let res: ResDevolucion;
     if (dd) {
-      const d2 = await ejecutarDevolucionPago(dd.id, { barrido: o.barrido, nadieMira: o.nadieMira, sola: true });
+      const d2 = await ejecutarDevolucionPago(dd.id, { ...o, sola: true });
       const d1 = await ejecutarDevolucionPago(id, { ...o, sola: true });
-      return d1.ok && !d2.ok ? d2 : d1;
-    }
+      res = d1.ok && !d2.ok ? d2 : d1;
+    } else res = await ejecutarDevolucionPago(id, { ...o, sola: true });
+    return parejaTras(id, res);
   }
   const r = (await db().query<{ id: string; amt: number; idem: string; kn: number; st: string; mano: boolean; vieja: boolean; pi: string; plataforma: boolean; biz: string | null; city: string | null; por: string }>(
     `select r.id::text, r.amount_cents as amt, r.idem_key as idem, r.key_n as kn, r.status as st, r.manual_at is not null as mano, coalesce(r.key_from, r.created_at) <= now() - make_interval(hours => $2::int) as vieja,
@@ -867,6 +945,16 @@ export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean;
   await fallarDevolucionPago(r, codigo, o.barrido || o.nadieMira || r.por === "policy" ? "stuck" : null);
   return { ok: false, msg: STRIPE_NO };
 }
+/* 9dd-6 (tercera revisión) · Lo que quedó de la pareja después de mandarla: con una parte rechazada por Stripe, la otra viva y nada en camino, la devolución
+   está INCOMPLETA: se dice cuánto salió y cuánto falta (el mismo toque la termina) y el equipo de dinero tiene su alerta (refund_stuck de la parte
+   rechazada, una vez; se cierra sola cuando lo que faltaba queda devuelto: cerrarDevolucionPago), la mire alguien o no. */
+async function parejaTras(id: string, res: ResDevolucion): Promise<ResDevolucion> {
+  const k = (await db().query<{ k: string }>(`select idem_key as k from refunds where id = $1::bigint`, [id])).rows[0]?.k;
+  const par = k ? await parDevolucion(db(), k) : null;
+  if (!par || !par.rota || par.camino > 0) return res;
+  await (await import("./dinero-alertas")).alertar("refund_stuck", par.rota.id, { monto: par.falta, negocio: par.negocio, ciudad: par.ciudad, detalle: DETALLE_PAR(par) }).catch(() => undefined);
+  return { ok: false, msg: FALTA(par), incompleta: { salio: par.hecho, falta: par.falta, de: par.monto } };
+}
 /* El «no» de Stripe (al mandarla, o lo que dijo la consulta pasada la llave: 9t7), una vez: 'failed' libera el saldo (el tope cuenta solo lo pendiente y lo
    hecho) y su llave, con la fila del caso de Soporte en la misma transacción. alerta: «stuck» cuando nadie mira la pantalla (el barrido, una política);
    «fallida» cuando lo dijo la consulta (alerta refund_failed, con la auditoría del cierre). nunca: la consulta dijo que nunca llegó y el cobro cambió. */
@@ -889,7 +977,9 @@ export async function fallarDevolucionPago(r: { id: string; amt: number; idem: s
     if (u) {
       await evento(c, u.op, "refund_failed", { es: `Stripe no hizo la devolución de ${money(r.amt)}`, en: `Stripe did not make the ${money(r.amt)} refund` });
       // 9t2 · La fila del caso de Soporte (la misma llave) queda fallida con ella, en la misma transacción: nadie tiene que volver a tocar.
-      await c.query(`update support_refunds set status = 'failed', fail_reason = left($2, 200), done_at = now() where idem_key = $1 and status = 'pending'`, [r.idem, STRIPE_NO.es]);
+      // 9dd-6 (tercera revisión, H1) · Solo si de esa devolución no queda nada vivo (parDevolucion): con la otra parte hecha o en camino el dinero del caso
+      // sigue en juego (la fila sigue pendiente, el caso abierto y el mismo toque la termina); antes quedaba fallida con parte del dinero ya en la tarjeta.
+      if (!(await parDevolucion(c, r.idem))) await c.query(`update support_refunds set status = 'failed', fail_reason = left($2, 200), done_at = now() where idem_key = $1 and status = 'pending'`, [llaveBase(r.idem), STRIPE_NO.es]);
       if (alerta === "fallida") await (await import("./consulta-pasarela")).auditarCierre(c, "refunds", r.id, r.city, { estado: nunca ? "nunca llegó a Stripe y el cobro cambió: no se volvió a mandar" : "fallida", monto: money(r.amt) });
     }
     return u ? { otra: u.otra } : null;
@@ -905,8 +995,10 @@ export async function fallarDevolucionPago(r: { id: string; amt: number; idem: s
   }
   // Desde el barrido, o en una devolución por política (cancelar a tiempo: la hace el sistema), nadie está mirando la pantalla: el equipo de dinero
   // lo sabe (una vez por devolución).
+  // 9dd-6 (tercera revisión) · Si era una parte de una devolución partida y la otra sigue viva, la alerta lo dice (lo que le falta al cliente y cómo terminarla).
+  const par = f && alerta === "stuck" ? await parDevolucion(db(), r.idem).catch(() => null) : null;
   if (f && alerta === "stuck") await (await import("./dinero-alertas")).alertar("refund_stuck", r.id, { monto: r.amt, negocio: r.biz, ciudad: r.city,
-    detalle: { es: `Devolución de ${money(r.amt)}: al terminarla, Stripe dijo que no (${codigo}). Quedó fallida y su saldo libre: si todavía se debe, devuélvela otra vez.`,
+    detalle: par?.rota?.id === r.id ? DETALLE_PAR(par, codigo) : { es: `Devolución de ${money(r.amt)}: al terminarla, Stripe dijo que no (${codigo}). Quedó fallida y su saldo libre: si todavía se debe, devuélvela otra vez.`,
       en: `Refund of ${money(r.amt)}: when finishing it, Stripe said no (${codigo}). It is now failed and its balance free: if it is still owed, refund it again.` } }).catch(() => undefined);
   // 9t7 · Lo dijo la consulta a la pasarela (pasada la llave): la alerta de una devolución que Stripe dio por fallida, una vez.
   if (f && alerta === "fallida") await (await import("./dinero-alertas")).alertar("refund_failed", r.id, { monto: r.amt, negocio: r.biz, ciudad: r.city, detalle: nunca
@@ -955,18 +1047,19 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
         where id = $1::bigint and status = 'pending' and manual_at is null returning payment_id::text as pid, amount_cents as amt, idem_key as idem, (select y.city_id from payments y where y.id = payment_id) as city, retry_of::text as otra`, [id, stripeId])).rows[0];
     if (!u) return null;
     if (porConsulta) await (await import("./consulta-pasarela")).auditarCierre(c, "refunds", id, u.city, { estado: "hecha", devolucion: stripeId, monto: money(u.amt) });
-    await alCerrar?.(c);
-    // 9dd-6 · Partida tras un recobro de Drive (la estándar y su parte «<idem>-dd»): lo del caso (Soporte, Ayuda con la cita) se cierra UNA vez, con la llave
-    // de la estándar y la suma, cuando las dos están hechas (las dos toman el candado del cobro: la segunda ve hecha la primera).
-    const base = u.idem.replace(/-dd$/, ""), par = (await c.query<{ st: string; amt: number }>(
-      `select status as st, amount_cents as amt from refunds where payment_id = $1::bigint and idem_key = $2`, [u.pid, base === u.idem ? `${u.idem}-dd` : base])).rows[0];
-    const caso = par && par.st !== "done" ? null : await cerrarDelCaso(c, { idem: base, amt: u.amt + (par?.amt ?? 0) }, !!alCerrar);
+    // 9dd-6 · Partida tras un recobro de Drive (la estándar y su parte «<idem>-dd»): lo del caso (Soporte) se cierra UNA vez, con la llave de la estándar y
+    // el TOTAL de la pareja, cuando las dos están hechas (las dos toman el candado del cobro: la segunda ve hecha la primera).
+    // Tercera revisión (H1) · «Las dos hechas» lo dice parDevolucion: con la otra parte en camino o RECHAZADA por Stripe (su llave ya no es la suya) el
+    // caso NO se cierra ni sale la respuesta (alCerrar): antes una parte rechazada no se veía y el caso se cerraba con la mitad del dinero.
+    const base = llaveBase(u.idem), par = await parDevolucion(c, base), completa = !!par && (par.estado === "done" || par.estado === "manual");
+    if (completa) await alCerrar?.(c);
+    const caso = await cerrarDelCaso(c, { idem: base, parte: u.amt, total: completa ? par!.monto : null }, !!alCerrar);
     const l = await devueltoDelLibro(c, u.pid);
     const p = (await c.query<{ uid: string; num: string; kind: string; brand: string | null; l4: string | null }>(
       `select p.user_id::text as uid, o.number as num, o.kind, p.card_brand as brand, p.card_last4 as l4 from payments p join operations o on o.id = p.operation_id where p.id = $1::bigint`, [u.pid])).rows[0]!;
     await c.query(`update operations set pay_status = $2 where id = $1::bigint`, [l.op, l.st]);
     await evento(c, l.op, "refunded", { es: `Devolución de ${money(u.amt)}`, en: `Refund of ${money(u.amt)}` });
-    return { ...p, amt: u.amt, caso, otra: u.otra };
+    return { ...p, amt: u.amt, caso, otra: u.otra, pid: u.pid, base, completa };
   });
   if (!h) {
     const st = (await db().query<{ st: string; mano: boolean }>(`select status as st, manual_at is not null as mano from refunds where id = $1::bigint`, [id])).rows[0];
@@ -978,6 +1071,12 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
   if (h.caso) await (await import("./soporte")).avisarCaso(h.caso, "sop_resuelto").catch(() => undefined);
   // 0209 · La devolución de otra vez de unos boletos quedó hecha: la alerta de la fallida de antes se cierra sola, ya (el barrido también la cierra).
   if (h.otra) await (await import("./dinero-alertas")).cerrarAlertaSola("refund_failed", h.otra, { es: `Cerrada sola: la devolución de otra vez quedó hecha (${money(h.amt)}).`, en: `Closed by itself: the refund made again is done (${money(h.amt)}).` }).catch(() => false);
+  // 9dd-6 (tercera revisión) · La devolución de esa llave quedó completa: la alerta de la parte que Stripe había rechazado (o del intento anterior con la
+  // misma llave) se cierra sola: lo que faltaba ya está en la tarjeta.
+  if (h.completa) {
+    const F = (await db().query<{ id: string }>(`select id::text from refunds where payment_id = $1::bigint and status = 'failed' and split_part(idem_key, '~fallida-', 1) = any($2::text[])`, [h.pid, [h.base, `${h.base}-dd`]]).catch(() => ({ rows: [] as { id: string }[] }))).rows;
+    for (const x of F) await (await import("./dinero-alertas")).cerrarAlertaSola("refund_stuck", x.id, { es: "Cerrada sola: lo que faltaba de esa devolución quedó devuelto (la misma devolución, otra vez).", en: "Closed by itself: what was missing from that refund is now refunded (the same refund, again)." }).catch(() => false);
+  }
   return { ok: true };
 }
 
@@ -991,18 +1090,21 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
    `ayb-h` toma el caso antes del cobro (este es su orden); `ayc-` y `sop-q` anotan sin tomar la solicitud (y la tocan sin el cobro), así que tomarla aquí
    primero no invierte nada. Sin caso, nada. */
 async function bloquearCaso(c: PoolClient, llave: string): Promise<void> {
-  const idem = llave.replace(/-dd$/, ""); // 9dd-6 · la parte de To'Latino de una devolución partida es del caso de la estándar
+  const idem = llaveBase(llave); // 9dd-6 · la parte de To'Latino de una devolución partida es del caso de la estándar
   const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(idem);
   if (ay) { await c.query(`select 1 from help_requests where id = $1::bigint for update`, [ay[1]]); return; }
   const sq = /^sop-q(\d{1,18})$/.exec(idem);
   if (sq) { await c.query(`select 1 from help_requests h where h.id = (select q.subject_id::bigint from queue_items q where q.id = $1::bigint and q.subject_kind = 'help_request') for update`, [sq[1]]); return; }
   if (/^tk-[0-9a-f-]{36}$/.test(idem)) await c.query(`select 1 from support_cases c join support_refunds r on r.case_id = c.id where r.idem_key = $1 for update of c`, [idem]);
 }
-async function cerrarDelCaso(c: PoolClient, r: { idem: string; amt: number }, conRespuesta: boolean): Promise<string | null> {
+/* 9dd-6 (tercera revisión) · parte: lo que acaba de salir (esta fila); total: el de la pareja, solo cuando quedó completa (parDevolucion). La Ayuda de la
+   cita suma cada parte cuando sale (lo que de verdad salió, también si la otra no llega a salir: devolucionFallidaEnStripe resta por parte); Soporte cierra
+   su fila y su caso UNA vez, con el total, y solo con la devolución completa. */
+async function cerrarDelCaso(c: PoolClient, r: { idem: string; parte: number; total: number | null }, conRespuesta: boolean): Promise<string | null> {
   const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(r.idem);
-  if (ay) { await c.query(`update help_requests set refunded_cents = refunded_cents + $2, updated_at = now() where id = $1::bigint`, [ay[1], r.amt]); return null; }
+  if (ay) { await c.query(`update help_requests set refunded_cents = refunded_cents + $2, updated_at = now() where id = $1::bigint`, [ay[1], r.parte]); return null; }
   // Soporte: lo cierra lib/soporte-equipo (la respuesta guardada, tapada, y el caso) en esta misma transacción.
-  if (/^tk-[0-9a-f-]{36}$/.test(r.idem)) return (await import("./soporte-equipo")).cerrarCasoDevuelto(c, r.idem, r.amt, conRespuesta);
+  if (r.total !== null && /^tk-[0-9a-f-]{36}$/.test(r.idem)) return (await import("./soporte-equipo")).cerrarCasoDevuelto(c, r.idem, r.total, conRespuesta);
   return null;
 }
 
@@ -1053,34 +1155,28 @@ export async function devolverAlCancelar(o: { id: string; pay: string | null; pi
   // 9dd-6 (revisión de cc21957a) · Tras un recobro de Drive, devolverPago (anotarDevolucionPago) parte la devolución él solo, para todos los que devuelven.
   const r = await devolverPago({ paymentId: o.pid, centavos: falta, por, actorId: x.actorId, motivo: x.motivo, idem: x.idem, nadieMira: true });
   if (r.ok) return { e: "hecha", monto: falta };
-  // Lo que quedó en la base con esa llave (una fallida guarda la suya con «~fallida-<id>»).
-  const f = (await db().query<{ st: string; amt: number; mano: boolean }>(
-    `select status as st, amount_cents as amt, manual_at is not null as mano from refunds where payment_id = $1::bigint and split_part(idem_key, '~fallida-', 1) = $2 order by id desc limit 1`, [o.pid, x.idem])).rows[0];
-  if (f && (f.st === "done" || f.mano)) return { e: "hecha", monto: f.amt };
-  if (f?.st === "pending") return { e: "en_camino", monto: f.amt };
-  if (!f) {
-    const p = (await db().query<{ biz: string | null; city: string | null }>(`select business_id as biz, city_id as city from payments where id = $1::bigint`, [o.pid])).rows[0];
-    await (await import("./dinero-alertas")).alertar("refund_stuck", `cancelacion:${x.idem}`.slice(0, 200), { monto: falta, negocio: p?.biz ?? null, ciudad: p?.city ?? null, detalle: {
-      es: `${x.motivo} (${quien.es}): la devolución de ${money(falta)} no se pudo anotar (${r.msg.es}). El cliente no la recibió: revisa el cobro en Stripe y devuélvela.`,
-      en: `${quien.en}: the ${money(falta)} refund could not be recorded (${r.msg.en}). The client did not get it: check the charge in Stripe and refund it.` } }).catch(() => undefined);
-  }
-  return { e: "fallida", monto: f?.amt ?? falta };
+  // Lo que quedó en la base con esa llave, de la pareja entera (devDeLaLlave → parDevolucion): hecha · en camino · fallida (con lo que falta).
+  const f = await devDeLaLlave(o.pid, x.idem);
+  if (f) return f;
+  const p = (await db().query<{ biz: string | null; city: string | null }>(`select business_id as biz, city_id as city from payments where id = $1::bigint`, [o.pid])).rows[0];
+  await (await import("./dinero-alertas")).alertar("refund_stuck", `cancelacion:${x.idem}`.slice(0, 200), { monto: falta, negocio: p?.biz ?? null, ciudad: p?.city ?? null, detalle: {
+    es: `${x.motivo} (${quien.es}): la devolución de ${money(falta)} no se pudo anotar (${r.msg.es}). El cliente no la recibió: revisa el cobro en Stripe y devuélvela.`,
+    en: `${quien.en}: the ${money(falta)} refund could not be recorded (${r.msg.en}). The client did not get it: check the charge in Stripe and refund it.` } }).catch(() => undefined);
+  return { e: "fallida", monto: falta };
 }
 
 /* 25 nov (revisión de 621f214) · Lo que pasó con la devolución de una llave de este cobro (una fallida guarda la suya con «~fallida-<id>»): hecha (o resuelta
    a mano) · en camino · fallida; sin fila, null. */
-async function devDeLaLlave(pid: string, idem: string): Promise<import("./devolucion-cancelar").DevCancelar | null> {
-  const una = async (k: string): Promise<import("./devolucion-cancelar").DevCancelar | null> => {
-    const f = (await db().query<{ st: string; amt: number; mano: boolean }>(
-      `select status as st, amount_cents as amt, manual_at is not null as mano from refunds where payment_id = $1::bigint and split_part(idem_key, '~fallida-', 1) = $2 order by id desc limit 1`, [pid, k])).rows[0];
-    if (!f) return null;
-    return f.st === "done" || f.mano ? { e: "hecha", monto: f.amt } : f.st === "pending" ? { e: "en_camino", monto: f.amt } : { e: "fallida", monto: f.amt };
-  };
-  // 9dd-6 (revisión, B) · Con su parte de To'Latino («<idem>-dd», devolverAlCancelar tras un recobro de Drive): hechas las dos, el monto es la suma (nunca
-  // solo una parte); si una no está hecha, se dice esa.
-  const a = await una(idem), b = await una(`${idem}-dd`);
-  if (!a || !b) return a ?? b;
-  return a.e === "hecha" && b.e === "hecha" ? { e: "hecha", monto: a.monto + b.monto } : a.e !== "hecha" ? a : b;
+export async function devDeLaLlave(pid: string, idem: string): Promise<import("./devolucion-cancelar").DevCancelar | null> {
+  // 9dd-6 (tercera revisión) · De la pareja (parDevolucion): «hecha» solo con todo hecho y por el total; en camino, lo que va en camino; con una parte
+  // rechazada por Stripe y la otra viva, «fallida» por lo que le falta al cliente (nunca «hecha» por una mitad).
+  const par = await parDevolucion(db(), idem);
+  if (par && par.pid === pid) return par.estado === "pending" ? { e: "en_camino", monto: par.camino } : par.estado === "incompleta" ? { e: "fallida", monto: par.falta } : { e: "hecha", monto: par.monto };
+  // Nada vivo con esa llave: Stripe dijo que no a todo (cada fallida guarda su llave con «~fallida-<id>»): lo de la última vuelta.
+  const F = (await db().query<{ k: string; amt: number }>(
+    `select split_part(idem_key, '~fallida-', 1) as k, amount_cents as amt from refunds where payment_id = $1::bigint and split_part(idem_key, '~fallida-', 1) = any($2::text[]) order by id desc limit 2`, [pid, [idem, `${idem}-dd`]])).rows;
+  if (!F.length) return null;
+  return { e: "fallida", monto: F[0]!.amt + (F[1] && F[0]!.k !== idem && F[1].k === idem ? F[1].amt : 0) };
 }
 
 /* 9dd-6 (revisión, B) · Lo que una devolución ESTÁNDAR (reverse_transfer) de este cobro todavía puede llevar cuando Drive ya revirtió parte de la
@@ -1152,6 +1248,9 @@ export async function devolucionFallidaEnStripe(stripeRefundId: string, motivo: 
                  -- 0209 · Una devolución de otra vez de unos boletos lleva la llave de la de los boletos (la cancelación del evento se reconoce por ella).
                  split_part(coalesce((select x.idem_key from refunds x where x.id = r.lines_of), r.idem_key), '~fallida-', 1) as idem, p.business_id as biz, p.city_id as city`, [stripeRefundId, `stripe:${why}`])).rows[0];
     if (!r) return null;
+    // 9dd-6 (tercera revisión) · La parte de To'Latino («<idem>-dd») de una devolución partida es del caso de la estándar: se resta por su llave base (antes
+    // esa parte no restaba nada: ni la Ayuda de la cita, ni la cola, ni Soporte la reconocían).
+    r.idem = llaveBase(r.idem);
     const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(r.idem), sq = /^sop-q(\d{1,18})$/.exec(r.idem);
     if (ay) await c.query(`update help_requests set refunded_cents = greatest(0, refunded_cents - $2), updated_at = now() where id = $1::bigint`, [ay[1], r.amt]);
     // E2 (0380, LAUNCH 9t «la devolución de la cola de Soporte (sop-q) que Stripe da por fallida resta lo que quizá nunca se sumó») · La de la cola la suma
@@ -1236,30 +1335,51 @@ export async function devolverOperacion(x: { opId: string; centavos: number; kin
                              then p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int else 0 end as resto
        from payments p where p.operation_id = $1::bigint and p.kind = any($2::text[]) and p.status in ('captured', 'partially_refunded', 'refunded')
       order by 2 desc, p.id desc limit 200`, [x.opId, x.kinds])).rows;
-  const llaves = P.map((p) => `${x.idem}-p${p.id}`);
-  // 9dd-6 · Con la parte de To'Latino de una parte partida («<llave>-dd»): cuenta en lo hecho y bajo la llave de su parte.
-  const hechas = (await db().query<{ k: string; n: number }>(`select regexp_replace(idem_key, '-dd$', '') as k, amount_cents as n from refunds where idem_key = any($1::text[]) or idem_key = any($2::text[])`, [llaves, llaves.map((k) => `${k}-dd`)])).rows;
-  const ya = hechas.reduce((s, r) => s + r.n, 0), conLlave = new Set(hechas.map((r) => r.k));
-  const n = Math.round(x.centavos);
-  let falta = n - ya;
+  // 9dd-6 (tercera revisión, H3) · Lo de cada parte (`<idem>-p<cobro>`) sale de parDevolucion: lo hecho y lo que va en camino cuentan; lo que a una parte
+  // partida le FALTA (Stripe rechazó una de sus dos filas) se puede terminar con el mismo toque (devolverPago con su llave vuelve a anotar solo eso).
+  // Antes la parte a medias contaba como «con llave»: el mensaje decía «Toca otra vez para seguir» y el toque siguiente contestaba «Puedes devolver hasta…».
+  const llave = (pid: string) => `${x.idem}-p${pid}`, leer = () => paresDevolucion(db(), P.map((p) => llave(p.id)));
+  const pares = await leer(), vivo = (m: Map<string, ParDevolucion>) => [...m.values()].reduce((t, r) => t + r.hecho + r.camino, 0);
+  const ya = vivo(pares), n = Math.round(x.centavos);
   if (!(n > 0)) return { ok: false, msg: { es: "Escribe cuánto se devuelve.", en: "Write how much to refund." } };
-  if (falta <= 0) return { ok: true, partes: hechas.length };
-  const libre = P.filter((p) => !conLlave.has(`${x.idem}-p${p.id}`)).reduce((s, p) => s + Math.max(0, p.resto), 0);
-  if (falta > libre) return { ok: false, msg: { es: `Puedes devolver hasta ${money(libre + ya)}.`, en: `You can refund up to ${money(libre + ya)}.` } };
-  let partes = hechas.length;
-  for (const p of P) {
-    if (falta <= 0) break;
-    if (conLlave.has(`${x.idem}-p${p.id}`) || p.resto <= 0) continue;
-    const q = Math.min(falta, p.resto);
+  let partes = [...pares.values()].reduce((t, r) => t + r.partes.length, 0);
+  if (n - ya <= 0) return { ok: true, partes };
+  const plan = planDeDevolver(P, pares, llave, n - ya);
+  if (!plan.ok) return plan;
+  let falta = n - ya;
+  for (const { p, r, q } of plan.pasos) {
     const parte = partes + 1;
-    const d = await devolverPago({ paymentId: p.id, centavos: q, por: x.por, actorId: x.actorId, motivo: x.motivo, idem: `${x.idem}-p${p.id}`, conservar: x.conservar },
+    const d = await devolverPago({ paymentId: p.id, centavos: r ? r.monto : q, por: x.por, actorId: x.actorId, motivo: x.motivo, idem: llave(p.id), conservar: x.conservar },
       alGuardar ? (c, h) => alGuardar(c, { ...h, parte }) : undefined);
-    // 9t · Sin respuesta de Stripe, esa parte sigue en camino (cuenta como hecha para la llave: el mismo toque no la repite) y el barrido la termina.
-    if (!d.ok && d.enCamino) return { ok: false, enCamino: true, msg: partes ? { es: `Se devolvieron ${money(n - falta)} de ${money(n)}; ${money(q)} quedó en camino (Stripe no contestó) y se termina sola.`, en: `${money(n - falta)} of ${money(n)} refunded; ${money(q)} is on its way (Stripe did not answer) and finishes by itself.` } : d.msg };
-    if (!d.ok) return { ok: false, msg: partes ? { es: `Se devolvieron ${money(n - falta)} de ${money(n)}; Stripe no pudo con el resto. Toca otra vez para seguir.`, en: `${money(n - falta)} of ${money(n)} refunded; Stripe could not do the rest. Tap again to continue.` } : d.msg };
+    if (!d.ok) {
+      // 9t · Sin respuesta de Stripe, esa parte sigue en camino (cuenta como hecha para la llave: el mismo toque no la repite) y el barrido la termina.
+      if (d.enCamino) return { ok: false, enCamino: true, msg: partes ? { es: `Se devolvieron ${money(n - falta)} de ${money(n)}; ${money(q)} quedó en camino (Stripe no contestó) y se termina sola.`, en: `${money(n - falta)} of ${money(n)} refunded; ${money(q)} is on its way (Stripe did not answer) and finishes by itself.` } : d.msg };
+      // Lo que de verdad salió con esta llave, del libro: también la mitad que sí salió de una parte partida. El mismo toque otra vez sigue desde ahí.
+      const salio = vivo(await leer());
+      return { ok: false, msg: salio > 0 ? { es: `Se devolvieron ${money(salio)} de ${money(n)}; Stripe no pudo con el resto (${money(n - salio)}). Toca otra vez para seguir.`, en: `${money(salio)} of ${money(n)} refunded; Stripe could not do the rest (${money(n - salio)}). Tap again to continue.` } : d.msg };
+    }
     falta -= q; partes++;
   }
   return { ok: true, partes };
+}
+/* El reparto de lo que falta entre los cobros de la operación, ANTES de mover nada (devolverOperacion y anotarDevolucionOperacion): una parte con llave solo
+   admite lo que le falta, entero (su mitad rechazada por Stripe: 9dd-6); una sin llave, lo que quepa en su cobro. Si no se puede repartir todo, nada sale. */
+type PasoDevolver = { p: { id: string; resto: number }; r: ParDevolucion | null; q: number };
+function planDeDevolver(P: { id: string; resto: number }[], pares: Map<string, ParDevolucion>, llave: (pid: string) => string, pedir: number): { ok: true; pasos: PasoDevolver[] } | { ok: false; msg: Msg } {
+  const ya = [...pares.values()].reduce((t, r) => t + r.hecho + r.camino, 0), aMedias = [...pares.values()].reduce((t, r) => t + r.falta, 0);
+  const libre = P.reduce((t, p) => { const r = pares.get(llave(p.id)); return t + (r ? r.falta : Math.max(0, p.resto)); }, 0);
+  if (pedir > libre) return { ok: false, msg: { es: `Puedes devolver hasta ${money(libre + ya)}.`, en: `You can refund up to ${money(libre + ya)}.` } };
+  const pasos: PasoDevolver[] = [];
+  let falta = pedir;
+  for (const p of P) {
+    if (falta <= 0) break;
+    const r = pares.get(llave(p.id)) ?? null;
+    if (r ? !(r.falta > 0 && r.falta <= falta) : p.resto <= 0) continue;
+    const q = r ? r.falta : Math.min(falta, p.resto);
+    pasos.push({ p, r, q }); falta -= q;
+  }
+  if (falta > 0) return { ok: false, msg: { es: `Una devolución de aquí quedó a medias (le faltan ${money(aMedias)}). Para terminarla, devuelve ${money(ya + aMedias)} en total.`, en: `A refund here was left half done (${money(aMedias)} missing). To finish it, refund ${money(ya + aMedias)} in total.` } };
+  return { ok: true, pasos };
 }
 
 /* 9t2 · Lo mismo que devolverOperacion, pero SOLO el paso 1 y dentro de la transacción de quien llama (la que bloquea su caso): cada parte queda
@@ -1273,26 +1393,22 @@ export async function anotarDevolucionOperacion(c: PoolClient, x: { opId: string
                              then p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int else 0 end as resto
        from payments p where p.operation_id = $1::bigint and p.kind = any($2::text[]) and p.status in ('captured', 'partially_refunded', 'refunded')
       order by 2 desc, p.id desc limit 200`, [x.opId, x.kinds])).rows;
-  const llaves = P.map((p) => `${x.idem}-p${p.id}`);
-  const hechas = (await c.query<{ id: string; k: string; n: number; pend: boolean }>(
-    `select id::text, regexp_replace(idem_key, '-dd$', '') as k, amount_cents as n, status = 'pending' and manual_at is null as pend from refunds where idem_key = any($1::text[]) or idem_key = any($2::text[])`, [llaves, llaves.map((k) => `${k}-dd`)])).rows;
-  const ya = hechas.reduce((s, r) => s + r.n, 0), conLlave = new Set(hechas.map((r) => r.k)), ids = hechas.filter((r) => r.pend).map((r) => r.id);
+  // 9dd-6 (tercera revisión) · Como devolverOperacion: lo de cada parte, de parDevolucion (con el caso de quien llama ya bloqueado); una parte partida a
+  // medias se termina (anotarDevolucionPago vuelve a anotar lo que le falta); de cada pareja se manda UNA (la estándar: ejecutarDevolucionPago manda las dos).
+  const llave = (pid: string) => `${x.idem}-p${pid}`, pares = await paresDevolucion(c, P.map((p) => llave(p.id)));
+  const V = [...pares.values()], ya = V.reduce((t, r) => t + r.hecho + r.camino, 0), ids = V.filter((r) => r.camino > 0).map((r) => r.id);
   const n = Math.round(x.centavos);
   if (!(n > 0)) return { ok: false, msg: { es: "Escribe cuánto se devuelve.", en: "Write how much to refund." } };
-  let falta = n - ya;
-  if (falta <= 0) return { ok: true, ids };
-  const libre = P.filter((p) => !conLlave.has(`${x.idem}-p${p.id}`)).reduce((s, p) => s + Math.max(0, p.resto), 0);
-  if (falta > libre) return { ok: false, msg: { es: `Puedes devolver hasta ${money(libre + ya)}.`, en: `You can refund up to ${money(libre + ya)}.` } };
-  let partes = hechas.length;
-  for (const p of P) {
-    if (falta <= 0) break;
-    if (conLlave.has(`${x.idem}-p${p.id}`) || p.resto <= 0) continue;
-    const q = Math.min(falta, p.resto), parte = ++partes;
-    const a = await anotarDevolucionPago(c, { paymentId: p.id, centavos: q, por: x.por, actorId: x.actorId, motivo: x.motivo, idem: `${x.idem}-p${p.id}` },
+  if (n - ya <= 0) return { ok: true, ids };
+  const plan = planDeDevolver(P, pares, llave, n - ya);
+  if (!plan.ok) return plan;
+  let partes = V.reduce((t, r) => t + r.partes.length, 0);
+  for (const { p, r, q } of plan.pasos) {
+    const parte = ++partes;
+    const a = await anotarDevolucionPago(c, { paymentId: p.id, centavos: r ? r.monto : q, por: x.por, actorId: x.actorId, motivo: x.motivo, idem: llave(p.id) },
       alGuardar ? (c2, h) => alGuardar(c2, { ...h, parte }) : undefined);
     if (!a.ok) return a;
-    if (a.estado === "pending") ids.push(a.id);
-    falta -= q;
+    if (a.estado === "pending" && !ids.includes(a.id)) ids.push(a.id);
   }
   return { ok: true, ids };
 }

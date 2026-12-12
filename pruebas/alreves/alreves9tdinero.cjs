@@ -107,7 +107,7 @@ const casos = [
   [D, BO, 'export async function barrerDevolucionesBoletos(): Promise<number> {\n', 'export async function barrerDevolucionesBoletos(): Promise<number> {\n  await pasarela.devolver("pi", 1, "x");\n'],
   // (2) Colas › Ayuda con monto: la llave vuelve a ser el toque; el caso suma lo tecleado; la pasarela antes de anotar.
   [D, CL, 'idem = `sop-q${id}`;', 'idem = `sop-${clave}`;'],
-  [D, CL, "select amount_cents as amt from refunds where id = $1::bigint and (status = 'done' or manual_at is not null)", "select $2::int as amt from refunds where id = $1::bigint"],
+  [D, CL, 'const devuelto = a.rf ? (par && (par.estado === "done" || par.estado === "manual") ? par.monto : -1) : 0;', 'const devuelto = a.rf ? (par ? cents : -1) : 0;'], // 9dd-6 · lo que salió, de la pareja (parDevolucion)
   [D, CL, "  const a = await tx(async (c): Promise<string | { rf: string | null; estado: \"pending\" | \"done\" | \"manual\" | null }> => {\n",
     "  await cobros.ejecutarDevolucionPago(\"0\");\n  const a = await tx(async (c): Promise<string | { rf: string | null; estado: \"pending\" | \"done\" | \"manual\" | null }> => {\n"],
   // Soporte y la ayuda de la cita dan por fallida (o reabren) una devolución en camino.
@@ -126,11 +126,11 @@ const casos = [
   // (3) La ayuda de la cita: la llave del toque, la suma de lo pedido y el caso que no se cierra con la devolución.
   [C, AY, 'idem: `ayb-h${h.id}`', 'idem: `ayb-${x.clave}`'],
   [C, AY, "closed_by = 'user', resolved_at = now(), updated_at = now() where id = $1::bigint and status = 'answered'`, [h.id]);", "closed_by = 'user', refunded_cents = refunded_cents + $2, resolved_at = now(), updated_at = now() where id = $1::bigint and status = 'answered'`, [h.id, 0]);"],
-  [C, CB, '    const caso = par && par.st !== "done" ? null : await cerrarDelCaso(c, { idem: base, amt: u.amt + (par?.amt ?? 0) }, !!alCerrar);\n', '    const caso = null as string | null;\n'],
+  [C, CB, '    const caso = await cerrarDelCaso(c, { idem: base, parte: u.amt, total: completa ? par!.monto : null }, !!alCerrar);\n', '    const caso = null as string | null;\n'],
   // (4) Soporte: la fila no se cierra con la devolución (o la cierra el que tocó), y un «no» no la deja fallida.
   [C, SE, "where idem_key = $1 and status = 'pending' returning id::text, case_id::text as caso", "where idem_key = $1 returning id::text, case_id::text as caso"],
   [C, SE, '  const f = fila;\n', "  const f = fila;\n  await db().query(`update support_refunds set status = 'done' where id = $1::bigint`, [fila.id]);\n"],
-  [C, CB, "      await c.query(`update support_refunds set status = 'failed', fail_reason = left($2, 200), done_at = now() where idem_key = $1 and status = 'pending'`, [r.idem, STRIPE_NO.es]);\n", ''],
+  [C, CB, "      if (!(await parDevolucion(c, r.idem))) await c.query(`update support_refunds set status = 'failed', fail_reason = left($2, 200), done_at = now() where idem_key = $1 and status = 'pending'`, [llaveBase(r.idem), STRIPE_NO.es]);\n", ''],
   // (5) Pausar pagos: Stripe antes de anotar; la marca se limpia aunque la decisión haya cambiado; nadie la vuelve a pedir.
   [I, AD, '  let hecho = false;\n', '  if (!(await pasarela.cuentaPagos(a.acct, !!pausar))) return { ok: false, mensaje: "Stripe no respondió." };\n  let hecho = false;\n'],
   [I, PB, 'where business_id = $1 and payouts_sync_at = $2::timestamptz and payouts_paused = $3`', 'where business_id = $1`'],
