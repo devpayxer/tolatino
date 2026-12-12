@@ -43,6 +43,13 @@ app, por SMS) y lo ve en su pedido.
 edita). Como en DoorDash o Uber Eats, cancelar seguido afecta la confianza de tus clientes: si te pasa seguido, revisa tu inventario y usa
 **Mucho trabajo** o la pausa de pedidos en vez de aceptar lo que no vas a poder hacer.
 
+**¿Qué es el aviso de «Cancelaste N de M pedidos aceptados»?** Si en los últimos 30 días cancelaste **dos o más** pedidos ya aceptados y tu tasa llega al
+**3 % o más**, en **Hoy** (arriba, junto a lo que espera tu respuesta) sale un aviso con tu cuenta: «Cancelaste N de M pedidos aceptados en los últimos 30 días (X %)».
+To'Latino revisa a los negocios que pasan del 3 %: cancela solo si no queda otra. **No se pausa nada**: es solo un aviso. Con un solo pedido cancelado no
+sale (para que un negocio de pocos pedidos no se alarme por uno), y desaparece solo cuando la tasa baja del 3 % (los pedidos viejos salen de la cuenta a
+los 30 días). Lo ve quien tiene **Hoy y pedidos** (o todo el panel); lo calcula To'Latino, no se edita. Ayuda: usa **Rechazar** antes de aceptar lo que no
+vas a poder hacer.
+
 **¿Me cobran algo?** No por cancelar. Con DoorDash, lo que DoorDash cobre por el viaje cancelado lo paga el negocio.
 
 ## English
@@ -86,5 +93,12 @@ open the app, by SMS) and they see it on their order.
 **What is the cancellation rate?** Of the orders you accepted in the last 30 days, how many you cancelled. To'Latino calculates it (it cannot be
 edited). As on DoorDash or Uber Eats, cancelling often hurts your clients' trust: if it happens often, check your inventory and use **Busy** or
 pausing orders instead of accepting what you can't make.
+
+**What is the «You cancelled N of M accepted orders» notice?** If in the last 30 days you cancelled **two or more** already accepted orders and your rate reaches
+**3 % or more**, **Today** (at the top, next to what awaits your reply) shows a notice with your count: «You cancelled N of M accepted orders in the last 30 days (X %)».
+To'Latino reviews businesses that go over 3 %: cancel only if there is no other way. **Nothing is paused**: it is only a notice. It does not show for a
+single cancelled order (so a business with few orders is not alarmed by one), and it goes away on its own when the rate drops below 3 % (old orders leave the
+count after 30 days). Whoever has **Today and orders** (or the whole dashboard) sees it; To'Latino calculates it, it can't be edited. Tip: use **Decline**
+before accepting what you won't be able to do.
 
 **Am I charged anything?** Not for cancelling. With DoorDash, what DoorDash charges for the cancelled trip is paid by the business.

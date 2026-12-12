@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import type { ComponentType } from "react";
 import type { Oper360 } from "@/lib/admin-negocio-oper";
 import { useE2 } from "./idioma-admin";
+import { CX_ROJO_PCT, cxEnRojo } from "@/lib/cancelaciones-umbral";
 
 type EF = (es: string, en: string) => string;
 
@@ -59,7 +60,8 @@ export function N360Oper({ o, id, grupo, desk }: { o: Oper360; id: string; grupo
   const cxB: Bloque[] = o.cx.aceptados || o.cx.filas.length ? [
     { type: "group", k: E2("CANCELACIONES DEL NEGOCIO · 30 D", "BUSINESS CANCELLATIONS · 30 D") },
     { type: "kpis", cols: desk ? "repeat(3,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [
-      { k: E2("TASA", "RATE"), v: `${o.cx.tasa} %`, s: E2("de los pedidos aceptados", "of accepted orders") },
+      { k: E2("TASA", "RATE"), v: `${o.cx.tasa} %`, s: cxEnRojo(o.cx.tasa) ? E2(`en rojo desde ${CX_ROJO_PCT} %`, `red from ${CX_ROJO_PCT} %`) : E2("de los pedidos aceptados", "of accepted orders"),
+        ...(cxEnRojo(o.cx.tasa) ? { bg: "var(--tl-danger)", fg: "var(--tl-white)", bd: "none" } : {}) },
       { k: E2("CANCELÓ", "CANCELLED"), v: String(o.cx.cancelados), s: E2(`de ${o.cx.aceptados} aceptados`, `of ${o.cx.aceptados} accepted`) },
     ] },
     o.cx.filas.length

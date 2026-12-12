@@ -18,6 +18,7 @@ import { hoyCitas } from "./Citas";
 import { uuid } from "@/lib/uuid";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { CX_ROJO_PCT, type AvisoCx } from "@/lib/cancelaciones-umbral";
 
 export type PedPanel = {
   hoy?: Awaited<ReturnType<typeof pedidosHoy>>; lista?: Awaited<ReturnType<typeof pedidosLista>>; f?: FiltroPed; q?: string;
@@ -25,6 +26,7 @@ export type PedPanel = {
   drv?: import("@/lib/drive-panel").DriveAjustes | null; // 9dd-6 · DoorDash de respaldo en Entrega (null = «reparto.drive» apagado en la ciudad)
   // Ayuda con el pedido: la solicitud del pedido abierto y las que esperan respuesta (Hoy).
   ayuda?: Ayuda | null; ayudas?: (Ayuda & { num: string; quien: string })[];
+  cx?: AvisoCx | null; // BZ · aviso de la tasa de cancelaciones (Hoy): null o ausente = no toca avisar
 };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null; tail?: (Bloque | null)[] };
 import { usd as money } from "@/lib/dinero-comun";
@@ -78,6 +80,11 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
   if (!d.pro) out.push({ type: "note", tone: "warn", icon: "star", t: d.usadosMes >= d.tope
     ? E2(`Free: llegaste a ${d.tope} de ${d.tope} pedidos o citas en línea este mes. Hasta el día 1, los vecinos te llaman o te escriben. Con Pro no hay límite.`, `Free: you reached ${d.tope} of ${d.tope} online orders or bookings this month. Until the 1st, neighbors call or message you. Pro has no limit.`)
     : E2(`Free: ${d.usadosMes} de ${d.tope} pedidos o citas en línea este mes. Al llegar a ${d.tope}, te contactan por teléfono.`, `Free: ${d.usadosMes} of ${d.tope} online orders or bookings this month. After ${d.tope}, clients call you.`) });
+  // BZ · Aviso (no pausa nada): cancelaste varios pedidos ya aceptados y la tasa de 30 días pasó del umbral. Lo decide el servidor (cancelaciones-aviso).
+  if (c.ped?.cx) { const x = c.ped.cx, t = String(x.tasa).replace(/\.0$/, "");
+    out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`Cancelaste ${x.cancelados} de ${x.aceptados} pedidos aceptados en los últimos 30 días (${t} %). To’Latino lo revisa cuando pasa del ${CX_ROJO_PCT} %: cancela solo si no queda otra.`,
+      `You cancelled ${x.cancelados} of ${x.aceptados} accepted orders in the last 30 days (${t} %). To’Latino reviews it when it goes over ${CX_ROJO_PCT} %: cancel only if there is no other way.`),
+      cta: E2("Cómo funciona", "How it works"), onCta: () => window.open("/ayuda/panel-cancelar-pedido-aceptado", "_blank", "noopener") }); }
   if (pend.length || (!otros && !H?.nPend)) out.push({ type: "rows", k: E2("ESPERAN TU RESPUESTA", "AWAITING YOUR REPLY"), cols: cols2, items: pend });
   if (!nPend) out.push({ type: "empty", icon: "check", t: E2("Nada pendiente", "Nothing pending"), s: E2("Te avisamos al instante cuando llegue algo.", "We alert you the moment something arrives.") });
   if (H) out.push(...hoyTablero(c));

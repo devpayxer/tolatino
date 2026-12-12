@@ -15,6 +15,7 @@ import { filasDup } from "./DupFila";
 
 import { tec } from "@/lib/tec";
 import { useAhora } from "@/lib/ahora";
+import { cxEnRojo } from "@/lib/cancelaciones-umbral";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"DenseTable" | "AdminList" | "Pager" | "Icon", ComponentType<any>>;
 type Fila = { id: string; name: string; cat: string; cat_id: string; subs: string | null; plan: string; trial: boolean; verified: boolean; rating: number | null; reviews: number; perfil: number; estado: string; cover: string | null };
@@ -94,7 +95,7 @@ export function Negocios({ filas, siguiente, total, porCat, cab, f, cats, porPag
     <>
       <PanelBloques bloques={[{ type: "note", tone: "info", icon: "info", t: E2("Negocios que cancelaron pedidos ya aceptados en los últimos 30 días, la tasa más alta primero. La tasa es de cuántos de sus pedidos aceptados canceló el propio negocio; el cliente siempre recibe todo su dinero de vuelta. Cada uno abre su 360° › Operación con el motivo de cada cancelación.", "Businesses that cancelled already accepted orders in the last 30 days, highest rate first. The rate is how many of their accepted orders the business itself cancelled; the client always gets all their money back. Each opens its 360° › Operations with the reason for every cancellation.") }]} />
       {cx.filas.length ? <A.AdminList rows={cx.filas.map((x) => { const mo = motivoCxNegTexto(x.m, x.t);
-        return { icon: "store", title: x.name, sub: `${E2(`${x.n} de ${x.aceptados} aceptados`, `${x.n} of ${x.aceptados} accepted`)} · ${E2("último", "latest")}: ${E2(mo.es, mo.en)} · ${hace(x.at)}`, tag: `${x.tasa} %`, tone: x.tasa >= 3 ? "danger" : "action", chevron: true,
+        return { icon: "store", title: x.name, sub: `${E2(`${x.n} de ${x.aceptados} aceptados`, `${x.n} of ${x.aceptados} accepted`)} · ${E2("último", "latest")}: ${E2(mo.es, mo.en)} · ${hace(x.at)}`, tag: `${x.tasa} %`, tone: cxEnRojo(x.tasa) ? "danger" : "action", chevron: true,
           onClick: () => router.push(`/admin/negocios/${x.id}?tab=oper`) }; })} />
         : <PanelBloques bloques={[{ type: "empty", icon: "check", t: E2("Sin cancelaciones", "No cancellations"), s: E2("Ningún negocio de tus ciudades canceló pedidos aceptados en 30 días.", "No business in your cities cancelled accepted orders in 30 days.") }]} />}
       {otraPag(cx.siguiente)}

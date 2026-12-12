@@ -13,6 +13,9 @@
 //   5. DoorDash vivo (BV/BW): antes del Dasher, se cancela el viaje (cierre «cancela_negocio» que cancela el pedido) y el cliente recibe UNA devolución completa;
 //      con Dasher (409) pasa a soporte y el pedido sigue; quien tiene «Cobros» sin ser el dueño no ve el botón.
 //   6. Super Admin: Negocios › Cancelaciones (la tasa) y el 360° › Operación (la tasa de 30 días = la de la base, y cada motivo).
+//   7. BZ (fundador, 12 dic): rojo desde 3 % en el Super Admin y AVISO en Hoy del negocio con tasa ≥ 3 % Y ≥ 2 cancelados (un solo cancelado no avisa; 2 de 100 = 2 % no avisa;
+//      3 % exacto sí; solo con «Hoy y pedidos»; ES/EN; no se pausa nada). Un negocio propio de la corrida (la base de la tasa es solo inserción).
+//      Comparado con DoorDash Merchant (Operations Quality: tasa de cancelaciones evitables con su meta) y Uber Eats Manager (aviso de la tasa de cancelación).
 // Precondiciones propias (corre dos veces seguidas): el negocio de siempre (Sabor Dominicano, dueño +1 570 555 0133); sus pedidos, clientes, equipo, repartidor
 // y el Admin son de esta corrida; enciende «reparto.drive» en hzl y lo deja como estaba; DoorDash por el simulador de la API (como pan9dd6).
 // Guardián: cancelarAceptadoUnaVez (al revés: pruebas/alreves/alrevesCancelarAceptado.cjs). Capturas: PCX9BX_CAP=<carpeta> (por defecto la salida de la corrida).
@@ -373,6 +376,71 @@ async function entrega(P0, estado, o = {}) {
     await lang(oa, 'en'); await a.goto(B + `/admin/negocios/${BIZ}?tab=oper`); await hay(a, /BUSINESS CANCELLATIONS/);
     t = await cuerpo(a);
     ok(/BUSINESS CANCELLATIONS · 30 D/.test(t) && /An item ran out/.test(t) && !/CANCELACIONES DEL NEGOCIO|Se acabó un producto/.test(t), 'en inglés el 360° sale sin español');
+
+    // ═════════ 7 · BZ · el aviso en el panel y el rojo del Super Admin (umbral 3 %, aviso con ≥ 2 cancelados) ═════════
+    // Un negocio propio de la corrida (la tasa del de siempre ya trae las cancelaciones de arriba): la base es solo inserción, así que cada paso agrega.
+    console.log('7 · BZ · aviso de la tasa de cancelaciones');
+    const BZ = `bz${RUN}`, PZ = `/panel/${BZ}/hoy`;
+    const SOLO = persona('5705556', 'Ana', 'Pag', 'es'), ORD = persona('5705556', 'Omar', 'Ord', 'es');
+    sql(`insert into businesses (id, city_id, category_id, name, status, modules_on, phone, address, owner_user_id) values ('${BZ}', '${CIU}', 'NEG-FOOD', 'Cocina Aviso ${RUN}', 'active', '{pedidos}', '+15705550142', '12 N Wyoming St, Hazleton PA 18201', '${DU}')`);
+    sql(`insert into business_members (business_id, user_id, kind, display_name, status, show_on_page, panel_access) values ('${BZ}', '${DU}', 'owner', 'Dueño Aviso', 'active', false, '{all}'), ('${BZ}', '${ORD.id}', 'staff', 'Omar Pedidos', 'active', false, '{ord}'), ('${BZ}', '${SOLO.id}', 'staff', 'Ana Pagina', 'active', false, '{page}')`);
+    // n pedidos aceptados del negocio (en los últimos días) y, de ellos, k cancelados por el negocio (con su fila de la tasa).
+    let seq = 0;
+    const aceptados = (n, k) => { for (let i = 0; i < n; i++) { const cx = i < k, num = String(2e11 + Number(RUN.replace(/\D/g, '1') || 1) * 1000 + (++seq));
+      const id = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, subtotal_cents, tax_cents, total_cents, pay_mode, client_key, is_test, confirmed_at, sent_at, cancelled_by, cancel_reason)
+                      values ('${num}-${seq}', 'order', '${CIU}', '${BZ}', '${CLI.id}', '${cx ? 'cancelled' : 'done'}', null, 'pickup', 1000, 60, 1060, 'app', '${crypto.randomUUID()}', true, now() - interval '2 days', now() - interval '2 days',
+                              ${cx ? "'business', 'agotado'" : 'null, null'}) returning id`);
+      if (cx) sql(`insert into order_business_cancellations (operation_id, business_id, city_id, reason, stage, actor_id) values (${id}, '${BZ}', '${CIU}', 'agotado', 'accepted', '${DU}')`); } };
+    const tasaBz = () => sql(`select aceptados || '|' || cancelados || '|' || tasa from tasa_cancelacion_negocio('${BZ}', 30)`).split('|').map(Number);
+    const aviso = (pg) => pg.getByText(/Cancelaste \d+ de \d+ pedidos aceptados|You cancelled \d+ of \d+ accepted orders/);
+    const verAviso = async (pg, ruta) => { await pg.goto(B + ruta); await hay(pg, /ESPERAN TU RESPUESTA|AWAITING YOU/); await dormir(500); return !!(await vis(aviso(pg))); };
+
+    // (a) Un solo cancelado (10 %): la tasa pasa del 3 % pero NO se avisa (poco volumen).
+    aceptados(10, 1);
+    ok(tasaBz().join('|') === '10|1|10', `base: 1 de 10 (${tasaBz().join('|')})`);
+    ok(!(await verAviso(m, PZ)), 'un solo cancelado (10 %): el panel NO avisa, aunque pase del 3 %');
+    // (b) Dos cancelados: avisa, con la cuenta de la base.
+    aceptados(1, 1);
+    const tb = tasaBz();
+    ok(tb[0] === 11 && tb[1] === 2 && tb[2] >= 3, `base: 2 de 11, en rojo (${tb.join('|')})`);
+    ok(await verAviso(m, PZ), 'dos cancelados y tasa ≥ 3 %: el panel avisa');
+    t = await cuerpo(m);
+    ok(/Cancelaste 2 de 11 pedidos aceptados en los últimos 30 días \(18,2 %|\(18\.2 %\)/.test(t) && /To’Latino lo revisa cuando pasa del 3 %: cancela solo si no queda otra/.test(t), 'el aviso dice cuántos de cuántos, la tasa y qué pasa (texto sobrio)');
+    ok(!!(await vis(m.getByRole('button', { name: /^Cómo funciona$/ }))) || !!(await vis(m.getByText('Cómo funciona', { exact: true }))), 'el aviso lleva «Cómo funciona» (la ayuda)');
+    ok(!/pausad|pausó/i.test(t.split('Cancelaste')[1]?.slice(0, 260) ?? ''), 'no se pausa nada: es solo un aviso');
+    await sinScroll(m, 'el aviso en el teléfono'); await capEn(m, 'pcx-14-bz-aviso-panel-telefono', /Cancelaste 2 de 11/);
+    ok(await verAviso(d, PZ), 'computadora: también avisa'); await sinScroll(d, 'el aviso en la computadora'); await capEn(d, 'pcx-15-bz-aviso-panel-escritorio', /Cancelaste 2 de 11/);
+    // Permisos: «Hoy y pedidos» lo ve; quien solo tiene «Tu página» no.
+    const oz2 = await b.newContext(M); await lang(oz2, 'es'); const mo = await oz2.newPage(); watch(mo, 'ord'); await entrar(mo, ORD.tel.slice(2));
+    ok(await verAviso(mo, PZ), 'un miembro con «Hoy y pedidos» lo ve');
+    const oz3 = await b.newContext(M); await lang(oz3, 'es'); const ms = await oz3.newPage(); watch(ms, 'solo-pagina'); await entrar(ms, SOLO.tel.slice(2));
+    await ms.goto(B + PZ); await dormir(2500); t = await cuerpo(ms);
+    ok(!/Cancelaste \d+ de \d+ pedidos/.test(t), 'quien solo tiene «Tu página» (sin «Hoy y pedidos») no lo ve');
+    // EN.
+    await lang(o, 'en'); await m.goto(B + PZ); await hay(m, /AWAITING YOU/); await dormir(500); t = await cuerpo(m);
+    ok(/You cancelled 2 of 11 accepted orders in the last 30 days \(18\.2 %\)\. To’Latino reviews it when it goes over 3 %: cancel only if there is no other way/.test(t) && !/Cancelaste 2 de 11/.test(t), 'en inglés el aviso sale sin español');
+    await capEn(m, 'pcx-16-bz-aviso-panel-telefono-en', /You cancelled 2 of 11/); await lang(o, 'es');
+    // Super Admin: la tasa en rojo (360° › Operación). (La página del admin quedó en inglés al cerrar 6.)
+    await lang(oa, 'es');
+    await a.goto(B + `/admin/negocios/${BZ}?tab=oper`); await hay(a, /CANCELACIONES DEL NEGOCIO/);
+    t = await cuerpo(a);
+    ok(/en rojo desde 3 %/.test(t) && (await a.evaluate(() => [...document.querySelectorAll('span')].some((e) => e.textContent === 'TASA' && getComputedStyle(e.parentElement).backgroundColor !== 'rgb(255, 255, 255)'))), 'Super Admin 360°: la tasa sale en rojo («en rojo desde 3 %»)');
+    await capEn(a, 'pcx-17-bz-admin-tasa-roja-escritorio', /CANCELACIONES DEL NEGOCIO/);
+    // (c) Mucho volumen: 2 de 100 (2 %): bajo el 3 %, sin aviso y sin rojo.
+    aceptados(89, 0);
+    const tc = tasaBz();
+    ok(tc[0] === 100 && tc[1] === 2 && tc[2] === 2, `base: 2 de 100 = 2 % (${tc.join('|')})`);
+    await lang(o, 'es'); ok(!(await verAviso(m, PZ)), 'dos cancelados pero la tasa bajo el 3 % (2 %): el panel NO avisa');
+    await capEn(m, 'pcx-18-bz-sin-aviso-bajo-umbral-telefono', /ESPERAN TU RESPUESTA/);
+    await a.goto(B + `/admin/negocios/${BZ}?tab=oper`); await hay(a, /CANCELACIONES DEL NEGOCIO/); t = await cuerpo(a);
+    ok(/2 %/.test(t) && !/en rojo desde 3 %/.test(t), 'Super Admin 360°: 2 % no sale en rojo');
+    // (d) En el umbral exacto (3 de 101 = 3,0 %): avisa («desde 3 %», incluido).
+    aceptados(1, 1);
+    const td = tasaBz();
+    ok(td[1] === 3 && td[2] === 3, `base: 3 de ${td[0]} = 3 % (${td.join('|')})`);
+    ok(await verAviso(m, PZ), 'en el umbral (3 %): el panel avisa («desde 3 %» incluye el 3)');
+    await a.goto(B + '/admin/negocios?vista=cx'); await hay(a, new RegExp(`Cocina Aviso ${RUN}`)); t = await cuerpo(a);
+    ok(new RegExp(`Cocina Aviso ${RUN}`).test(t), 'Super Admin › Cancelaciones lista el negocio con su tasa en el umbral');
   } finally {
     try {
       sql(`update feature_flags set enabled = ${f0[0]}, scope = '${f0[1]}', cities = '${f0[2]}' where key = 'reparto.drive'`);
