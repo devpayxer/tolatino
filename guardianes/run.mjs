@@ -9022,7 +9022,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero)$/; // margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases)$/; // drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -16870,6 +16870,71 @@ const guardianes = {
     if (!/drive_pausado\(b\.id\) as ddp/.test(cuerpoFn(sinComent(PE), "ajustesPedidos")) || !/drivePausa: !!x\?\.ddp/.test(sinComent(PE))) falla(G, PE, 0, "ajustesPedidos lee la pausa del equipo (drive_pausado) para el panel");
     const en = sinComent(EN);
     for (const fn of ["entregaBloques", "entregaMercado"]) if (!/if \(a\.drivePausa\) out\.push\(\{ type: "note", tone: "danger"[^\n]*DoorDash pausado por To’Latino/.test(cuerpoFn(en, fn))) falla(G, EN, 0, `${fn}: el panel del negocio dice «DoorDash pausado por To’Latino»`);
+  },
+
+  /* 12 dic (9dd-4; plan doordash-drive.md §5; BP, BQ) · driveNoLlevaProhibidos: un pedido que DoorDash no lleva (un artículo marcado o de 21+, el valor o la
+     distancia por encima del máximo de su ciudad, un negocio cuya familia o subcategoría no está en la lista de su ciudad) NUNCA llega a drive-proveedor.ts.
+     (1) LA decisión vive en la base (0424 › drive_prohibido): categoría (drive_categoria_ok), artículo marcado (restricted), 21+ (age_min, siempre: BQ, sin
+     interruptor), valor (pedido_max) y distancia (millas_max) de drive_limites; y la base la exige al crear la entrega (drive_deliveries_prohibidos) y al
+     encender la regla del negocio (business_drive_rules_categoria). (2) Las clases de la app (lib/drive-clases.ts) son las de la base. (3) Toda llamada a
+     cotizarDrive vive en el despacho y pasa antes por driveSePuede (mandarDrive antes de insertar; cotizarYAceptar antes de cotizar, también en el barrido).
+     (4) El checkout (crearPedido, crearPedidoMercado y la oferta) pregunta a driveSePuede con el carrito antes de decidir Drive. Al revés:
+     pruebas/alreves/alrevesDriveProhibidos.cjs; de punta a punta: dlv9dd4. */
+  driveNoLlevaProhibidos() {
+    const G = "driveNoLlevaProhibidos", MIG = "packages/db/migrations", DD = "apps/web/lib/drive-despacho.ts", CL = "apps/web/lib/drive-clases.ts", DC = "apps/web/lib/drive-cliente.ts";
+    for (const f of [DD, CL, DC]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de lo que DoorDash no lleva");
+    const sp = (x) => x.replace(/\s+/g, " ");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    // (1) la base
+    const pr = sp(ultimaFn("drive_prohibido"));
+    if (!pr) falla(G, MIG, 0, "falta drive_prohibido (LA decisión de lo que DoorDash no lleva)");
+    else {
+      for (const [re, que] of [[/if not drive_categoria_ok\(b\.id\) then return jsonb_build_object\('motivo', 'categoria'/, "la categoría del negocio en la lista de su ciudad"],
+        [/x\.business_id = b\.id and x\.restricted is not null[^;]*; if found then return jsonb_build_object\('motivo', 'articulo', 'clase', i\.restricted/, "un artículo marcado (restricted)"],
+        [/x\.business_id = b\.id and x\.age_min > 0[^;]*; if found then return jsonb_build_object\('motivo', 'articulo', 'clase', 'alcohol'/, "un artículo de 21+ (age_min) como alcohol"],
+        [/if coalesce\(p_sub, 0\) > l\.pedido_max then return jsonb_build_object\('motivo', 'valor'/, "el valor máximo de la ciudad (pedido_max)"],
+        [/if p_millas is not null and p_millas > l\.millas_max then return jsonb_build_object\('motivo', 'distancia'/, "la distancia máxima de la ciudad (millas_max)"]])
+        if (!re.test(pr)) falla(G, MIG, 0, `drive_prohibido no mira ${que}`);
+      if (/flag_en_ciudad|feature_flags|is_enabled/.test(pr)) falla(G, MIG, 0, "drive_prohibido no depende de un interruptor: el alcohol (BQ) y lo prohibido no se encienden");
+    }
+    if (!/return drive_prohibido\(o\.business_id, o\.subtotal_cents, /.test(sp(ultimaFn("drive_prohibido_op")))) falla(G, MIG, 0, "drive_prohibido_op pregunta a drive_prohibido con lo que guardó el pedido");
+    if (!/p := drive_prohibido_op\(new\.operation_id\); if p is not null then raise exception/.test(sp(ultimaFn("drive_deliveries_prohibidos"))))
+      falla(G, MIG, 0, "drive_deliveries_prohibidos: la base no deja crear la entrega de un pedido prohibido");
+    for (const [tg, tb] of [["drive_deliveries_prohibidos", "drive_deliveries"], ["business_drive_rules_categoria", "business_drive_rules"]]) {
+      if (!new RegExp(`create trigger ${tg} before insert on ${tb} for each row execute function ${tg}\\(\\);`).test(todo)
+        || new RegExp(`drop trigger (?:if exists )?${tg} on ${tb};(?![\\s\\S]*create trigger ${tg} )|alter table (?:if exists )?${tb} disable trigger (?:all|${tg})`, "i").test(todo)) falla(G, MIG, 0, `falta el disparador ${tg} (o una migración lo quita)`);
+    }
+    if (!/if new\.drive_mode <> 'off' and not drive_categoria_ok\(new\.business_id\) then raise exception/.test(sp(ultimaFn("business_drive_rules_categoria")))) falla(G, MIG, 0, "business_drive_rules_categoria: fuera de la lista de su ciudad no se enciende DoorDash");
+    // (2) las clases
+    const cb = [...(/constraint items_restricted_clase check \(restricted is null or restricted in\s*\(([^)]*)\)\)/.exec(todo)?.[1] ?? "").matchAll(/'(\w+)'/g)].map((x) => x[1]).sort().join(",");
+    const ca = [...(/export const CLASES_RESTRINGIDAS = \[([^\]]*)\] as const;/.exec(sinComent(CL))?.[1] ?? "").matchAll(/"(\w+)"/g)].map((x) => x[1]).sort().join(",");
+    if (!cb || cb !== ca) falla(G, CL, 0, `CLASES_RESTRINGIDAS (${ca || "—"}) tiene que ser la lista de la base items_restricted_clase (${cb || "—"})`);
+    if (!/\balcohol\b/.test(cb)) falla(G, MIG, 0, "items_restricted_clase lleva «alcohol» (BQ: hoy nunca por Drive)");
+    // (3) el despacho
+    for (const f of codigo) {
+      if (!/^apps\/web\/.*\.(tsx?|mjs|cjs|js)$/.test(f) || f.includes("/.next/") || f === DD || f === "apps/web/lib/drive-proveedor.ts") continue;
+      if (/\bcotizarDrive\(|\baceptarDrive\(/.test(sinComent(f))) falla(G, f, 0, "solo el despacho (lib/drive-despacho.ts) cotiza o acepta con DoorDash, después de driveSePuede");
+    }
+    const dd = sinComent(DD);
+    for (const m of dd.matchAll(/\n(?:export )?(?:async )?function (\w+)\(/g)) {
+      const c = cuerpoFn(dd, m[1]), iq = c.search(/\bcotizarDrive\(|\baceptarDrive\(/);
+      if (iq < 0) continue;
+      if (m[1] !== "cotizarYAceptar") { falla(G, DD, 0, `${m[1]} llama a DoorDash: solo cotizarYAceptar cotiza (después de driveSePuede)`); continue; }
+      const ip = c.search(/const pr = await driveSePuede\(db\(\), opId, \{ alCotizar: true \}\);/), ir = c.search(/if \(!pr\.ok && pr\.prohibido && [^\n]*\n\s*return alPanelSiRechazo\(entrega, opId, pr\.motivo, pr\.motivo\);/);
+      if (ip < 0 || ir < 0 || !(ip < ir && ir < iq)) falla(G, DD, 0, "cotizarYAceptar: pregunta a driveSePuede y, si es prohibido, vuelve al panel ANTES de cotizar");
+    }
+    const md = cuerpoFn(dd, "mandarDrive"), i1 = md.search(/const ok = await driveSePuede\(c, opId\);\n\s*if \(!ok\.ok\) return \{ no: ok\.motivo/), i2 = md.search(/insert into drive_deliveries/);
+    if (i1 < 0 || i2 < 0 || i1 > i2) falla(G, DD, 0, "mandarDrive: driveSePuede (y si no se puede, no sigue) ANTES de crear la entrega");
+    const sp2 = cuerpoFn(dd, "driveSePuede");
+    if (!/drive_prohibido\(b\.id, /.test(sp2) || !/drive_prohibido_op\(o\.id\) as p/.test(sp2) || (sp2.match(/if \(r\.p\) return noPuede\(r\.p\.motivo, r\.p\);/g) ?? []).length < 3)
+      falla(G, DD, 0, "driveSePuede pregunta a la base (drive_prohibido con el carrito, drive_prohibido_op con el pedido) y lo prohibido no pasa en ningún camino");
+    // (4) el checkout
+    for (const [f, fn, s] of [["apps/web/lib/pedir.ts", "crearPedido", "sub"], ["apps/web/lib/mercado.ts", "crearPedidoMercado", "subt"]]) {
+      const c = existsSync(f) ? cuerpoFn(sinComent(f), fn) : "";
+      const a = c.search(/const pd = await DD\.driveSePuede\(c, car\), sp = await DD\.soloPickupDrive\(c, car, pd\);/), b = c.search(/if \(!pd\.ok\) R0 = null;/), d = c.search(new RegExp(`if \\(pedidoParaDrive\\(R0, ${s}, `));
+      if (a < 0 || b < 0 || d < 0 || !(a < b && b < d) || !/if \(sp\) \{ await c\.query\("rollback"\); return no\(sp\.es, sp\.en\); \}/.test(c)) falla(G, f, 0, `${fn}: driveSePuede con el carrito ANTES de decidir Drive (lo prohibido no toma la regla; sin equipo, solo pickup)`);
+    }
+    if (!/const pd = await DD\.driveSePuede\(q as never, car\)/.test(cuerpoFn(sinComent(DC), "ofertaDriveCliente"))) falla(G, DC, 0, "ofertaDriveCliente: la oferta de DoorDash del checkout pasa por driveSePuede con el carrito");
   },
 
   /* 9dd-3 (BLOQUEA; plan doordash-drive.md §6.2) · driveLlaveDelEntorno: DoorDash no distingue por la forma una llave del sandbox de una de producción. (1) El

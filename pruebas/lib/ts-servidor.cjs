@@ -68,6 +68,8 @@ function cargar(rel, stubs = {}) {
     // reparto.drive nace apagado) y congelar falla en voz alta (una prueba que pidió con Drive sin cargarla no pasa callada).
     if (/(^|\/)drive-dinero-calculo$/.test(m)) return cargar('apps/web/lib/drive-dinero-calculo.ts');
     if (/(^|\/)drive-dinero$/.test(m)) return DOBLE_DRIVE;
+    // 12 dic (9dd-4) · Las clases de lo que DoorDash no lleva (lib/drive-clases.ts) no tienen importaciones: se carga la real, sin stub (son las de la base).
+    if (/(^|\/)drive-clases$/.test(m)) return cargar('apps/web/lib/drive-clases.ts');
     if (/(^|\/)borde$/.test(m)) return DOBLE_BORDE;
     // 9 dic · La lista blanca de formatos de las subidas (lib/formato-imagen.ts: solo sharp) se carga la real, sin stub: un doble la dejaría pasar todo.
     if (/(^|\/)formato-imagen$/.test(m)) return cargar('apps/web/lib/formato-imagen.ts');

@@ -13,6 +13,7 @@ export type MItem = {
   avail: string; av: Av | null; grp: string[]; hidden: boolean; hiddenReason: string | null; sort: number;
   // Mercados y Tiendas (4n): cómo se vende, EBT, 21+, solo en la tienda y tallas con lo que queda.
   shop: { k: string; ebt: boolean; edad: number; tienda: boolean; label: Bi | null; tallas: { id: string; label: string; stock: number }[] } | null;
+  rest: string | null; // 9dd-4 · lo que DoorDash no lleva (items.restricted)
 };
 export type MSec = { id: string; name: Bi; visible: boolean; avail: string; av: Av | null; sort: number };
 export type MGrp = { id: string; name: Bi; required: boolean; max: number; options: { es: string; en: string; cents: number; on: boolean }[] };
@@ -34,7 +35,7 @@ export async function menuPanel(negocio: string, mod: "menu" | "shop" = "menu"):
       `select i.id::text, i.section_id::text as sec, i.name, i.descr as "desc", i.price_cents as cents, i.tax_pct::float as tax, i.photos, i.sell, i.channels as ch,
               ${AGOTADO_SQL("i", tz)} as agotado, i.sold_out_until as "agoU", i.stock_mode as stk, ${QUEDAN_SQL("i", tz)} as quedan, i.stock_par as par,
               i.max_qty as "maxQ", i.tags, i.extra_min as extra, i.featured as feat, i.avail, i.av, array(select x::text from unnest(i.group_ids) x) as grp,
-              i.status = 'hidden' as hidden, i.hidden_reason as "hiddenReason", i.sort,
+              i.status = 'hidden' as hidden, i.hidden_reason as "hiddenReason", i.sort, i.restricted as rest,
               case when i.module = 'shop' then jsonb_build_object('k', coalesce(i.shop_kind, 'unid'), 'ebt', i.ebt, 'edad', i.age_min, 'tienda', i.in_store_only, 'label', i.size_label,
                 'tallas', coalesce((select jsonb_agg(jsonb_build_object('id', v.id::text, 'label', v.label, 'stock', v.stock_left) order by v.sort, v.id) from item_variants v where v.item_id = i.id and v.removed_at is null), '[]'::jsonb)) end as shop
          from items i where i.business_id = $1 and i.module = $2 and i.removed_at is null order by i.sort, i.id`, [negocio, mod]),

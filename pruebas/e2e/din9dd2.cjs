@@ -178,10 +178,16 @@ async function main() {
     const BX = await negocio('x', 'NEG-AUTO');
     let r = await DR.guardarReglaDrive(BX.id, u, { modo: 'always', cliente: 'fixed', cargo: 300, desde: 0, rebajado: 0, tope: 800 }, null);
     ok(!r.ok && /venden productos con pedidos/.test(r.msg.es) && /sell products with in-app orders/.test(r.msg.en), 'BP: un negocio de servicios (Auto) no enciende DoorDash aunque tenga «pedidos» marcado: su categoría no vende con pedido (ES/EN)');
-    // BP · Una tienda (floristería, regalos) con pedidos en la app sí; la misma sin pedidos encendidos, no (por capacidad, no por lista de familias).
+    // 9dd-4 · De fábrica DoorDash es solo para Comida y Mercados (BO #10, plan §5): una tienda no lo enciende y se le dice por qué (ES/EN).
     const BT = await negocio('t', 'NEG-TIENDA');
     r = await DR.guardarReglaDrive(BT.id, u, { modo: 'fallback', cliente: 'fixed', cargo: 300, desde: 0, rebajado: 0, tope: 800 }, null);
-    ok(r.ok, 'BP: una tienda o floristería (NEG-TIENDA) con pedidos en la app enciende DoorDash' + (r.ok ? '' : ' · ' + r.msg.es));
+    ok(!r.ok && /tipo de negocio/.test(r.msg.es) && /kind of business/.test(r.msg.en), '9dd-4: de fábrica una tienda (NEG-TIENDA) no enciende DoorDash: la lista de la ciudad es Comida y Mercados (ES/EN)');
+    // BP · Si el Super Admin abre Tiendas en la ciudad (versión nueva con su motivo), una tienda con pedidos en la app sí; la misma sin pedidos encendidos, no.
+    const SA = { id: u, puede: () => true, ciudadesRol: [] }, LT = await DR.limitesDrive(db, CIU), CT = await DR.categoriasDrive(db, CIU);
+    const rt = await DR.nuevosLimitesDrive(SA, CIU, { ...LT }, 'Prueba dd2: Tiendas con DoorDash', LT.id, { categorias: [...CT.categorias, 'NEG-TIENDA'], bloqueadas: CT.bloqueadas });
+    ok(rt.ok, '9dd-4: el Super Admin abre Tiendas en la ciudad con su motivo' + (rt.ok ? '' : ' · ' + rt.msg.es));
+    r = await DR.guardarReglaDrive(BT.id, u, { modo: 'fallback', cliente: 'fixed', cargo: 300, desde: 0, rebajado: 0, tope: 800 }, null);
+    ok(r.ok, 'BP: con Tiendas en la lista, una tienda o floristería (NEG-TIENDA) con pedidos en la app enciende DoorDash' + (r.ok ? '' : ' · ' + r.msg.es));
     const BT2 = await negocio('t2', 'NEG-TIENDA');
     await q(`update businesses set modules_on = '{shop}' where id = $1`, [BT2.id]);
     r = await DR.guardarReglaDrive(BT2.id, u, { modo: 'fallback', cliente: 'fixed', cargo: 300, desde: 0, rebajado: 0, tope: 800 }, null);
@@ -205,7 +211,9 @@ async function main() {
         'BP: reparto.drive_sin_cocinas_casa encendido en la ciudad: la cocina de casa ya no enciende DoorDash; la tienda sí');
     } finally {
       await q(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'reparto.drive_sin_cocinas_casa'`, [fc?.enabled ?? false, fc?.scope ?? 'all', fc?.cities ?? []]);
+      if (rt.ok) await DR.nuevosLimitesDrive(SA, CIU, { ...LT }, 'Prueba dd2: lista de vuelta', rt.id, CT);
     }
+    ok((await DR.categoriasDrive(db, CIU)).categorias.join() === CT.categorias.join(), '9dd-4: la lista de la ciudad vuelve a la de antes (versión nueva con su motivo)');
     r = await DR.guardarReglaDrive(B0.id, u, { modo: 'always', cliente: 'fixed', cargo: 300, desde: 0, rebajado: 0, tope: 1600 }, null);
     ok(!r.ok && /\$15/.test(r.msg.es), 'el tope del negocio va de $0 a $15');
     const R1 = await regla(B0.id, u);

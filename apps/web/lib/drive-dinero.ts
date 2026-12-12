@@ -90,6 +90,7 @@ export async function guardarReglaDrive(negocio: string, userId: string, v: Valo
     // 0430 · El candado del equipo: con DoorDash pausado por To'Latino, el negocio no lo enciende (apagarlo, sí).
     if (h === "drive_pausado") return no("To’Latino pausó DoorDash para tu negocio: por ahora no se puede encender. Si tienes dudas, escríbenos en Ayuda.", "To’Latino paused DoorDash for your business: it can't be turned on for now. If you have questions, write to us in Help.");
     if (h === "drive_cocina_casa") return no("En tu ciudad, DoorDash no lleva por ahora pedidos de cocinas de casa.", "In your city, DoorDash does not carry orders from home kitchens for now.");
+    if (h === "drive_categoria_ciudad") return no("En tu ciudad DoorDash no es por ahora para tu tipo de negocio. Si crees que debería, escríbenos en Ayuda.", "In your city DoorDash is not for your kind of business for now. If you think it should be, write to us in Help.");
     if (h === "drive_categoria") return no("DoorDash es para negocios que venden productos con pedidos en la app (enciende Pedidos primero).", "DoorDash is for businesses that sell products with in-app orders (turn on Orders first).");
     if (h === "drive_minimo") return no("En tu ciudad el cliente paga un mínimo por la entrega con DoorDash: sube el cargo.", "In your city the customer pays a minimum for DoorDash delivery: raise the fee.");
     if (h === "drive_tope") return no("Lo que cubres por pedido pasa el máximo de tu ciudad: bájalo.", "What you cover per order is over your city's maximum: lower it.");
@@ -106,7 +107,16 @@ export async function limitesDrive(c: Q, ciudad: string): Promise<LimitesDrive &
     `select regla_id::text as id, cliente_min as a, tope_max as b, pedido_min as d, pedido_max as e, millas_max as f, espera_min as g from drive_limites($1)`, [ciudad])).rows[0]!;
   return { id: l.id, clienteMin: l.a, topeMax: l.b, pedidoMin: l.d, pedidoMax: l.e, millasMax: l.f, esperaMin: l.g };
 }
-export async function nuevosLimitesDrive(s: Staff, ciudad: string, v: LimitesDrive, motivo: string, vista: string | null): Promise<{ ok: true; id: string } | { ok: false; msg: Bi }> {
+/* 9dd-4 (§5) · Quién puede usar Drive en la ciudad: las familias del catálogo y las subcategorías bloqueadas, en la MISMA versión de los límites (0424). */
+export type CategoriasDrive = { categorias: string[]; bloqueadas: string[] };
+export async function categoriasDrive(c: Q, ciudad: string): Promise<CategoriasDrive> {
+  const r = (await c.query<{ categorias: string[]; bloqueadas: string[] }>(`select categorias, bloqueadas from drive_categorias($1)`, [ciudad])).rows[0];
+  return { categorias: r?.categorias ?? [], bloqueadas: r?.bloqueadas ?? [] };
+}
+const CAT = /^NEG-[A-Z]{2,12}$/, SUB = /^NEG-[A-Z]{2,12}-\d{1,3}$/;
+const listaDe = (x: unknown, re: RegExp, max: number) => (Array.isArray(x) && x.length <= max && x.every((y) => typeof y === "string" && re.test(y)) ? [...new Set(x as string[])].sort() : null);
+/* `cat` (opcional): las listas nuevas; sin ellas, una versión nueva de los límites conserva las vigentes (nunca vuelve sola a las de fábrica). */
+export async function nuevosLimitesDrive(s: Staff, ciudad: string, v: LimitesDrive, motivo: string, vista: string | null, cat?: CategoriasDrive | null): Promise<{ ok: true; id: string } | { ok: false; msg: Bi }> {
   if (!s.puede("plan", "aprobar") || !s.puede("tx", "aprobar")) return no("No tienes permiso para cambiar los límites de DoorDash (es el permiso de dinero).", "You don't have permission to change DoorDash limits (it's the money permission).");
   if (s.ciudadesRol.length && !s.ciudadesRol.includes(ciudad)) return no("Esa ciudad no es de tu rol.", "That city isn't in your role.");
   const m = limpiarMotivo(motivo);
@@ -114,17 +124,27 @@ export async function nuevosLimitesDrive(s: Staff, ciudad: string, v: LimitesDri
   const x = { a: entero(v?.clienteMin, 0, 2000), b: entero(v?.topeMax, 0, 1500), d: entero(v?.pedidoMin, 0, 50000), e: entero(v?.pedidoMax, 1000, 100000), f: entero(v?.millasMax, 1, 15), g: entero(v?.esperaMin, 0, 30) };
   if (Object.values(x).some((y) => y == null) || x.d! > x.e!) return no("Revisa los límites: algún valor está fuera de lo permitido.", "Check the limits: some value is out of range.");
   if (vista !== null && (typeof vista !== "string" || !ID.test(vista))) return no("Vuelve a abrir la pantalla.", "Open the screen again.");
-  return tx(async (c) => {
-    if (!(await c.query(`select 1 from cities where id = $1`, [ciudad])).rowCount) return no("Esa ciudad no existe.", "That city doesn't exist.");
-    await c.query(`select pg_advisory_xact_lock(hashtext('drive-limites:' || $1))`, [ciudad]);
-    const previo = await limitesDrive(c, ciudad);
-    if (previo.id !== vista) return no("Alguien cambió los límites mientras los editabas. Vuelve a abrirlos.", "Someone changed the limits while you were editing them. Open them again.");
-    const id = (await c.query<{ id: string }>(
-      `insert into drive_city_rules (city_id, customer_min_cents, business_cap_max_cents, order_min_cents, order_max_cents, max_miles, team_wait_min, created_by, reason)
-       values ($1, $2, $3, $4, $5, $6, $7, $8::uuid, $9) returning id::text`, [ciudad, x.a, x.b, x.d, x.e, x.f, x.g, s.id, m])).rows[0]!.id;
-    await auditar(c, { actor: s.id, action: "drive.limites", targetKind: "drive_city_rule", targetId: id, city: ciudad, before: previo, after: { id, clienteMin: x.a, topeMax: x.b, pedidoMin: x.d, pedidoMax: x.e, millasMax: x.f, esperaMin: x.g }, reason: m });   // lo validado, nunca el objeto que llegó (campos de más)
-    return { ok: true as const, id };
-  });
+  const cl = cat == null ? null : { categorias: listaDe(cat.categorias, CAT, 17), bloqueadas: listaDe(cat.bloqueadas, SUB, 60) };
+  if (cl && (!cl.categorias || !cl.bloqueadas)) return no("Revisa las categorías: alguna no es del catálogo.", "Check the categories: one is not in the catalog.");
+  try {
+    return await tx(async (c) => {
+      if (!(await c.query(`select 1 from cities where id = $1`, [ciudad])).rowCount) return no("Esa ciudad no existe.", "That city doesn't exist.");
+      await c.query(`select pg_advisory_xact_lock(hashtext('drive-limites:' || $1))`, [ciudad]);
+      const previo = await limitesDrive(c, ciudad), previoCat = await categoriasDrive(c, ciudad);
+      if (previo.id !== vista) return no("Alguien cambió los límites mientras los editabas. Vuelve a abrirlos.", "Someone changed the limits while you were editing them. Open them again.");
+      const K = cl ? { categorias: cl.categorias!, bloqueadas: cl.bloqueadas! } : previoCat;
+      const id = (await c.query<{ id: string }>(
+        `insert into drive_city_rules (city_id, customer_min_cents, business_cap_max_cents, order_min_cents, order_max_cents, max_miles, team_wait_min, created_by, reason, categories, blocked_subcategories)
+         values ($1, $2, $3, $4, $5, $6, $7, $8::uuid, $9, $10::text[], $11::text[]) returning id::text`, [ciudad, x.a, x.b, x.d, x.e, x.f, x.g, s.id, m, K.categorias, K.bloqueadas])).rows[0]!.id;
+      await auditar(c, { actor: s.id, action: "drive.limites", targetKind: "drive_city_rule", targetId: id, city: ciudad, before: { ...previo, ...previoCat },
+        after: { id, clienteMin: x.a, topeMax: x.b, pedidoMin: x.d, pedidoMax: x.e, millasMax: x.f, esperaMin: x.g, categorias: K.categorias, bloqueadas: K.bloqueadas }, reason: m });   // lo validado, nunca el objeto que llegó (campos de más)
+      return { ok: true as const, id };
+    });
+  } catch (e) {
+    // 0424 · drive_city_rules_listas: una familia que no vende con pedido en la app o una subcategoría que no existe.
+    if ((e as { hint?: string })?.hint === "drive_categorias") return no("Revisa las categorías: alguna no es del catálogo o no vende con pedido en la app.", "Check the categories: one is not in the catalog or does not sell with in-app orders.");
+    throw e;
+  }
 }
 
 /* ── El libro y el recobro ── */

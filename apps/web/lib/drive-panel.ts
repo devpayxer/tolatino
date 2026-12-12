@@ -24,9 +24,9 @@ export type DriveAjustes = {
 export const DRIVE_DE_FABRICA: ReglaPantalla = { modo: "off", cliente: "fixed", cargo: 300, desde: 0, rebajado: 0, tope: 500 };
 
 export async function driveAjustes(negocio: string): Promise<DriveAjustes | null> {
-  const b = (await db().query<{ ciudad: string; on: boolean; puede: boolean; casa: boolean; sin_casa: boolean; regla: string | null; modo: ReglaPantalla["modo"] | null; cliente: ReglaPantalla["cliente"] | null;
+  const b = (await db().query<{ ciudad: string; on: boolean; puede: boolean; cat: boolean; casa: boolean; sin_casa: boolean; regla: string | null; modo: ReglaPantalla["modo"] | null; cliente: ReglaPantalla["cliente"] | null;
     cargo: number | null; desde: number | null; rebajado: number | null; tope: number | null; fee: number | null; leyes: boolean }>(
-    `select b.city_id as ciudad, flag_en_ciudad('reparto.drive', b.city_id) as on, drive_puede_negocio(b.id) as puede, drive_cocina_casa(b.id) as casa,
+    `select b.city_id as ciudad, flag_en_ciudad('reparto.drive', b.city_id) as on, drive_puede_negocio(b.id) as puede, drive_categoria_ok(b.id) as cat, drive_cocina_casa(b.id) as casa,
             flag_en_ciudad('reparto.drive_sin_cocinas_casa', b.city_id) as sin_casa,
             r.id::text as regla, r.drive_mode as modo, r.customer_mode as cliente, r.customer_fee_cents as cargo, r.over_cents as desde, r.reduced_fee_cents as rebajado, r.business_cap_cents as tope,
             d.fee_cents as fee,
@@ -36,9 +36,11 @@ export async function driveAjustes(negocio: string): Promise<DriveAjustes | null
   if (!b || !b.on) return null;
   const L = await limitesDrive(db(), b.ciudad);
   const lim = { clienteMin: L.clienteMin, topeMax: L.topeMax };
-  if (!b.puede) {
-    // La cocina de casa con la clave de su ciudad encendida (el Super Admin dijo «no»): se dice. Lo demás (sin Pedidos, sin productos) no ofrece el bloque.
-    const motivo: Bi | null = b.casa && b.sin_casa ? { es: "En tu ciudad, DoorDash no lleva por ahora pedidos de cocinas de casa. Tu equipo lleva los pedidos.", en: "In your city, DoorDash does not carry home-kitchen orders for now. Your team delivers your orders." } : null;
+  if (!b.puede || !b.cat) {
+    // La cocina de casa con la clave de su ciudad encendida (el Super Admin dijo «no»): se dice. 9dd-4: su familia o subcategoría fuera de la lista de su
+    // ciudad (licorería, tabaquería…), también. Lo demás (sin Pedidos, sin productos) no ofrece el bloque.
+    const motivo: Bi | null = b.puede && !b.cat ? { es: "En tu ciudad DoorDash no es por ahora para tu tipo de negocio. Tu equipo lleva los pedidos.", en: "In your city DoorDash is not for your kind of business for now. Your team delivers your orders." }
+      : b.casa && b.sin_casa ? { es: "En tu ciudad, DoorDash no lleva por ahora pedidos de cocinas de casa. Tu equipo lleva los pedidos.", en: "In your city, DoorDash does not carry home-kitchen orders for now. Your team delivers your orders." } : null;
     return motivo ? { puede: false, motivo, vista: b.regla, valores: DRIVE_DE_FABRICA, limites: lim, ejemplo: { es: "", en: "" }, cocinaCasa: b.casa, leyes: b.leyes } : null;
   }
   // Sin regla guardada: apagado, con el cargo de entrega que ya tiene el negocio (el cliente no ve diferencia entre equipo y DoorDash).
@@ -102,6 +104,21 @@ export async function driveAntesDeAceptar(negocio: string, numero: string): Prom
       where o.business_id = $1 and o.number = $2 and o.kind = 'order' and o.status = 'pending' and o.mode = 'delivery'`, [negocio, numero])).rows[0];
   if (!r || !r.vivo || r.modo === "off") return null;
   return { nota: antesDeAceptar(r.mi, r.cli, r.tope), siempre: r.modo === "always" };
+}
+
+/* 9dd-4 (§5) · Pedidos › detalle: POR QUÉ este pedido no va con DoorDash (un artículo que DoorDash no lleva, el valor, la distancia o la categoría del negocio),
+   con la misma función que el despacho (driveSePuede). Solo si el negocio tiene DoorDash encendido, el pedido es con entrega y todavía no tiene una
+   entrega de DoorDash. null = nada que decir. */
+export async function drivePorQueNo(negocio: string, numero: string): Promise<Bi | null> {
+  if (!/^\d{1,12}$/.test(numero)) return null;
+  const o = (await db().query<{ id: string }>(
+    `select o.id::text from operations o, lateral drive_regla_negocio(o.business_id) r
+      where o.business_id = $1 and o.number = $2 and o.kind in ('order', 'market_order') and o.mode = 'delivery' and o.status in ('pending', 'confirmed')
+        and flag_en_ciudad('reparto.drive', o.city_id) and r.id is not null and r.drive_mode <> 'off'
+        and not exists (select 1 from drive_deliveries d where d.operation_id = o.id)`, [negocio, numero])).rows[0];
+  if (!o) return null;
+  const p = await (await import("./drive-despacho")).driveSePuede(db(), o.id, { alCotizar: true });
+  return !p.ok && p.prohibido ? p.msg : null;
 }
 
 /* ── Cobros › la semana ── */

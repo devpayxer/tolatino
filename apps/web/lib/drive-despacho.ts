@@ -8,6 +8,8 @@ import {
   type FalloDrive, type PedidoDrive,
 } from "./drive-proveedor";
 import { detPanel, KIND_REPARTO } from "./reparto-comun";
+import { CLASE_NOMBRE } from "./drive-clases";
+import { usd } from "./dinero-comun";
 
 /* 9dd-3 (BN, BO, BP y BQ, 11 dic; plan docs/diseno/plan/doordash-drive.md §1, §2.2, §3, §4.7 y §4.8) · El DESPACHO de DoorDash Drive: el RESPALDO del
    repartidor del negocio. Todo apagado tras «reparto.drive» (por ciudad) y la regla del negocio (drive_mode). Lo escribe un modelo y lo revisa otro.
@@ -52,24 +54,72 @@ export function quienLleva(x: EntradaLleva): Lleva {
   return conDrive ? "drive" : "panel";
 }
 
-/* ¿Puede este pedido ir por DoorDash ahora? Lo mismo que exige la base al crear la entrega (0427), dicho antes para no intentar en vano. */
-export type Puede = { ok: true; modo: "fallback" | "always"; espera: number } | { ok: false; motivo: string };
-export async function driveSePuede(c: Q, opId: string): Promise<Puede> {
-  const r = (await c.query<{ modo: "off" | "fallback" | "always" | null; flag: boolean; puede: boolean; split: boolean; pay: string; alcohol: boolean; equipo: boolean; status: string; mode: string | null; espera: number }>(
+/* ¿Puede este pedido ir por DoorDash ahora? LA función (9dd-4, plan §5): la usan el checkout (con el carrito, antes de pedir: ofrecer o no la entrega con
+   DoorDash, o solo pickup), el despacho (con el pedido, antes de cotizar: mandarDrive, respaldoDrive y cotizarYAceptar, también en el barrido) y el panel
+   (por qué este pedido no va con DoorDash). Lo PROHIBIDO lo decide la base, una sola vez (0424 › drive_prohibido: la categoría del negocio en la lista de
+   su ciudad, un artículo marcado o de 21+, el valor y la distancia máximos), y la base lo vuelve a exigir al crear la entrega (drive_deliveries_prohibidos):
+   aquí solo se pregunta y se dice el motivo en ES/EN. Las cocinas de casa NO son un motivo (BP): las gobierna «reparto.drive_sin_cocinas_casa» dentro de
+   drive_puede_negocio. Con el pedido, además lo que exige la base al crear la entrega (0427), dicho antes para no intentar en vano. Con { alCotizar }, solo lo
+   que puede cambiar con la entrega ya creada (el negocio y lo prohibido: el equipo pausó, la ciudad cambió su lista o sus límites). */
+export type Carrito = { negocio: string; sub: number; millas: number | null; articulos: string[] };
+export type Prohibido = { motivo: "categoria" | "articulo" | "valor" | "distancia"; clase: string | null; es: string | null; en: string | null; max?: number };
+export type Puede = { ok: true; modo: "fallback" | "always"; espera: number } | { ok: false; motivo: string; msg: Bi; prohibido: Prohibido | null };
+/* Por qué DoorDash no lo lleva (panel, despacho) y, con soloPickup, lo que ve el cliente cuando el negocio no tiene equipo: «solo para recoger». */
+export function motivoProhibido(p: Prohibido, soloPickup = false): Bi {
+  const fin = soloPickup ? { es: ": solo para recoger.", en: ": pickup only." } : { es: ": DoorDash no lo lleva.", en: ": DoorDash does not carry it." };
+  if (p.motivo === "articulo") {
+    const k = (CLASE_NOMBRE as Record<string, Bi>)[p.clase ?? ""] ?? { es: "algo que DoorDash no lleva", en: "something DoorDash does not carry" };
+    return { es: `Este pedido lleva ${p.es ?? k.es} (${k.es})${fin.es}`, en: `This order has ${p.en ?? k.en} (${k.en})${fin.en}` };
+  }
+  if (p.motivo === "valor") return { es: `Este pedido pasa de ${usd(p.max ?? 0)}${fin.es}`, en: `This order is over ${usd(p.max ?? 0)}${fin.en}` };
+  if (p.motivo === "distancia") return { es: `La dirección queda a más de ${p.max ?? 0} mi${fin.es}`, en: `The address is more than ${p.max ?? 0} mi away${fin.en}` };
+  return { es: "En esta ciudad DoorDash no es para esta categoría de negocio.", en: "In this city DoorDash is not for this kind of business." };
+}
+const noPuede = (motivo: string, p: Prohibido | null = null): Puede => ({ ok: false, motivo, msg: p ? motivoProhibido(p) : NO[motivo] ?? NO.sin_proveedor!, prohibido: p });
+export async function driveSePuede(c: Q, pedido: string | Carrito, o: { alCotizar?: boolean } = {}): Promise<Puede> {
+  if (typeof pedido !== "string") {
+    // El carrito (al pagar): la regla del negocio en su ciudad encendida y lo prohibido. Los artículos los revisa la base contra el negocio (los de otro no cuentan).
+    const ids = [...new Set((Array.isArray(pedido.articulos) ? pedido.articulos : []).filter((x) => typeof x === "string" && /^\d{1,18}$/.test(x)))].slice(0, 200);
+    const r = (await c.query<{ modo: "off" | "fallback" | "always" | null; flag: boolean; puede: boolean; espera: number; p: Prohibido | null }>(
+      `select (drive_regla_negocio(b.id)).drive_mode as modo, flag_en_ciudad('reparto.drive', b.city_id) as flag, drive_puede_negocio(b.id) as puede,
+              (select l.espera_min from drive_limites(b.city_id) l) as espera, drive_prohibido(b.id, $2::int, $3::numeric, $4::bigint[]) as p
+         from businesses b where b.id = $1`, [pedido.negocio, Number.isSafeInteger(pedido.sub) ? pedido.sub : 0, pedido.millas, ids])).rows[0];
+    if (!r) return noPuede("no_existe");
+    if (!r.flag) return noPuede("apagado");
+    if (!r.modo || r.modo === "off") return noPuede("sin_regla");
+    if (!r.puede) return noPuede("negocio");
+    if (r.p) return noPuede(r.p.motivo, r.p);
+    return { ok: true, modo: r.modo, espera: r.espera ?? 0 };
+  }
+  const r = (await c.query<{ modo: "off" | "fallback" | "always" | null; flag: boolean; puede: boolean; split: boolean; pay: string; equipo: boolean; status: string; mode: string | null; espera: number; p: Prohibido | null }>(
     `select (drive_regla_negocio(o.business_id)).drive_mode as modo, flag_en_ciudad('reparto.drive', o.city_id) as flag, drive_puede_negocio(o.business_id) as puede,
             exists (select 1 from operation_drive_splits s where s.operation_id = o.id) as split, o.pay_mode as pay, o.status, o.mode, o.driver_id is not null as equipo,
-            exists (select 1 from operation_lines l join items i on i.id = l.item_id where l.operation_id = o.id and i.age_min > 0) as alcohol,
-            (select l.espera_min from drive_limites(o.city_id) l) as espera
-       from operations o where o.id = $1::bigint and o.kind in ('order', 'market_order')`, [opId])).rows[0];
-  if (!r) return { ok: false, motivo: "no_existe" };
-  if (!r.flag) return { ok: false, motivo: "apagado" };
-  if (!r.modo || r.modo === "off" || !r.split) return { ok: false, motivo: "sin_regla" };
-  if (!r.puede) return { ok: false, motivo: "negocio" };
-  if (r.alcohol) return { ok: false, motivo: "alcohol" };
-  if (r.pay !== "app") return { ok: false, motivo: "sin_tarjeta" };
-  if (r.mode !== "delivery" || r.status !== "confirmed") return { ok: false, motivo: "estado" };
-  if (r.equipo) return { ok: false, motivo: "equipo" };
+            drive_prohibido_op(o.id) as p, (select l.espera_min from drive_limites(o.city_id) l) as espera
+       from operations o where o.id = $1::bigint and o.kind in ('order', 'market_order')`, [pedido])).rows[0];
+  if (!r) return noPuede("no_existe");
+  if (o.alCotizar) {
+    if (!r.puede) return noPuede("negocio");
+    if (r.p) return noPuede(r.p.motivo, r.p);
+    return { ok: true, modo: r.modo === "always" ? "always" : "fallback", espera: r.espera ?? 0 };
+  }
+  if (!r.flag) return noPuede("apagado");
+  if (!r.modo || r.modo === "off" || !r.split) return noPuede("sin_regla");
+  if (!r.puede) return noPuede("negocio");
+  if (r.p) return noPuede(r.p.motivo, r.p);
+  if (r.pay !== "app") return noPuede("sin_tarjeta");
+  if (r.mode !== "delivery" || r.status !== "confirmed") return noPuede("estado");
+  if (r.equipo) return noPuede("equipo");
   return { ok: true, modo: r.modo, espera: r.espera ?? 0 };
+}
+/* Checkout (9dd-4, §5.2): con la regla de DoorDash encendida para el negocio, SIN equipo propio (ningún repartidor activo y sin app externa) y un carrito
+   que DoorDash no lleva por lo que trae (artículo, valor o distancia), la entrega no tiene quién la lleve: solo pickup, con el motivo. null = como siempre. */
+export async function soloPickupDrive(c: Q, carrito: Carrito, p: Puede): Promise<Bi | null> {
+  if (p.ok || !p.prohibido || p.prohibido.motivo === "categoria") return null;
+  const equipo = !!(await c.query(
+    `select 1 from businesses b left join delivery_settings s on s.business_id = b.id
+      where b.id = $1 and (coalesce(s.who, 'team') = 'external'
+         or exists (select 1 from delivery_drivers x where x.business_id = $1 and x.kind = 'fixed' and x.status = 'active' and x.user_id is not null)) limit 1`, [carrito.negocio])).rowCount;
+  return equipo ? null : motivoProhibido(p.prohibido, true);
 }
 
 /* ── El pedido que va a DoorDash (BO: lo mínimo) ── */
@@ -135,8 +185,15 @@ const NO: Record<string, Bi> = {
   soporte: { es: "DoorDash ya la tiene y no deja cancelarla: pasó a soporte.", en: "DoorDash already has it and won't let it be cancelled: it went to support." },
   cancelada: { es: "La entrega ya estaba cancelada aquí.", en: "The delivery was already cancelled here." },
   negocio_cancelo: { es: "El negocio canceló la entrega de DoorDash de este pedido: no se vuelve a mandar sola.", en: "The business cancelled this order's DoorDash delivery: it won't be sent again automatically." },
+  // 9dd-4 · Lo prohibido: el texto con el artículo, el valor o la distancia lo arma motivoProhibido; estos son por si llega sin detalle.
+  categoria: { es: "En esta ciudad DoorDash no es para esta categoría de negocio.", en: "In this city DoorDash is not for this kind of business." },
+  articulo: { es: "Este pedido lleva algo que DoorDash no lleva.", en: "This order has something DoorDash does not carry." },
+  valor: { es: "Este pedido pasa del valor máximo para DoorDash.", en: "This order is over the maximum value for DoorDash." },
+  distancia: { es: "La dirección queda más lejos de lo que DoorDash lleva.", en: "The address is farther than DoorDash goes." },
 };
-const falla = (motivo: string, panel: boolean): Mandado => ({ ok: false, motivo, msg: NO[motivo] ?? NO.sin_proveedor!, panel });
+// Lo prohibido (9dd-4) vuelve al panel con su motivo: nunca se cotiza.
+const PROHIBIDO = new Set(["categoria", "articulo", "valor", "distancia"]);
+const falla = (motivo: string, panel: boolean, msg?: Bi): Mandado => ({ ok: false, motivo, msg: msg ?? NO[motivo] ?? NO.sin_proveedor!, panel });
 
 export async function mandarDrive(opId: string, razon: Razon, actorId: string | null = null): Promise<Mandado> {
   if (!/^\d{1,18}$/.test(opId)) return falla("no_existe", false);
@@ -153,13 +210,13 @@ export async function mandarDrive(opId: string, razon: Razon, actorId: string | 
     if (razon !== "a_mano" && (await c.query(`select 1 from drive_deliveries where operation_id = $1::bigint and status = 'cancelled' and cancelled_by = 'business'`, [opId])).rowCount)
       return { no: "negocio_cancelo" as const };
     const ok = await driveSePuede(c, opId);
-    if (!ok.ok) return { no: ok.motivo };
+    if (!ok.ok) return { no: ok.motivo, msg: ok.msg };
     // La ciudad, el negocio, el intento y el external_delivery_id los pone la base (drive_deliveries_antes), que vuelve a exigir todo lo de driveSePuede.
     const id = (await c.query<{ id: string }>(`insert into drive_deliveries (operation_id, status, dispatch_reason, created_by) values ($1::bigint, 'requesting', $2, $3::uuid) returning id::text`,
       [opId, razon, actorId])).rows[0]!.id;
     return { ya: false as const, id, status: "requesting" };
   });
-  if ("no" in p) return falla(p.no!, p.no === "intentos" || p.no === "alcohol" || p.no === "negocio" || p.no === "apagado" || p.no === "negocio_cancelo");
+  if ("no" in p) return falla(p.no!, p.no === "intentos" || p.no === "alcohol" || p.no === "negocio" || p.no === "apagado" || p.no === "negocio_cancelo" || PROHIBIDO.has(p.no!), "msg" in p ? p.msg : undefined);
   if (p.ya) return { ok: true, entrega: p.id, estado: p.status, ya: true };
   return cotizarYAceptar(p.id, opId);
 }
@@ -184,6 +241,11 @@ async function cotizarYAceptar(entrega: string, opId: string): Promise<Mandado> 
     }
     return alPanelSiRechazo(entrega, opId, "negocio_no_puede", "negocio");
   }
+  // 9dd-4 · Lo PROHIBIDO, también aquí (el barrido rescata entregas pidiendo): si la ciudad cambió su lista o sus límites con la entrega pidiendo, no se cotiza
+  // y el pedido vuelve al panel. Si ya se le pudo mandar el «aceptar» (la cuenta anotada), lo que DoorDash tiene sigue su curso (se decidió cuando se podía).
+  const pr = await driveSePuede(db(), opId, { alCotizar: true });
+  if (!pr.ok && pr.prohibido && !(sigue && (await db().query(`select 1 from drive_events where external_delivery_id = $1 and event_name = 'API_CUENTA' limit 1`, [sigue.ext])).rowCount))
+    return alPanelSiRechazo(entrega, opId, pr.motivo, pr.motivo);
   const P = await pedidoDe(db(), entrega);
   if (!P) return alPanelSiRechazo(entrega, opId, "datos", "datos");
   const neg = (await db().query<{ b: string }>(`select business_id as b from operations where id = $1::bigint and kind in ('order', 'market_order')`, [opId])).rows[0]?.b;

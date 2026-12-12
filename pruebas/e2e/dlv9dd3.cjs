@@ -236,7 +236,7 @@ async function main() {
     const P7 = await pedido(B7, u, { items: [it] });
     ok(await pista(() => q(`insert into drive_deliveries (operation_id, status) values ($1::bigint, 'requesting')`, [P7.op])) === 'drive_alcohol', 'alcohol: la base nunca lo deja ir por DoorDash (drive_alcohol)');
     const m7 = await DD.mandarDrive(P7.op, 'a_mano');
-    ok(!m7.ok && m7.motivo === 'alcohol', '«Mandar» lo dice antes de llamar');
+    ok(!m7.ok && m7.motivo === 'articulo' && /Cerveza \(alcohol\)/.test(m7.msg.es) && m7.panel, '«Mandar» lo dice antes de llamar (9dd-4: motivo «articulo», con el artículo y su clase)');
 
     console.log('4 · 50 «Mandar» a la vez → una entrega');
     const B8 = await negocio('id'); await regla(B8.id, adm);
