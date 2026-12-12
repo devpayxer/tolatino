@@ -28,7 +28,11 @@ const sinScroll = (p) => p.evaluate(() => document.documentElement.scrollWidth <
 const barrido = () => execSync(`curl -s -X POST -H 'x-barrido-token: ${ENT.TOK}' ${B}/api/interno/barrido`).toString();
 const TAG = 'prueba c5g';
 const ADM = '5705550199', ROSA = '5705550166', PEDRO = '5705550133', YES = '5705550433';
-const libre = (pre) => { for (;;) { const t = pre + String(Math.floor(Math.random() * 1000)).padStart(3, '0'); if (!esFijo(t) && !sql(`select 1 from users where phone = '+1${t}'`)) return t; } };
+// 12 dic (CI 49027873810) · Los números salen al azar y se piden de uno en uno, pero el chequeo solo miraba la base: ninguno de los ya sacados estaba
+// en ella todavía, y dos podían salir iguales (~1 % por corrida). Dos vecinos con el mismo número son la MISMA persona: la carrera de «la última
+// unidad» la perdía por «Ya canjeaste este cupón» y no por «Se acabaron» (falló una vez y pasó al repetir). Ahora no se repite uno ya sacado.
+const sacados = new Set();
+const libre = (pre) => { for (;;) { const t = pre + String(Math.floor(Math.random() * 1000)).padStart(3, '0'); if (!sacados.has(t) && !esFijo(t) && !sql(`select 1 from users where phone = '+1${t}'`)) { sacados.add(t); return t; } } };
 const N1_ = libre('5705556'), N2_ = libre('5705556'), N3_ = libre('5705556'), N4_ = libre('5705556'), N5_ = libre('5705556');
 // Mover el reloj de un código (solo en esta prueba): el trigger no deja cambiar lo emitido, así que se apaga un momento.
 const vencerYa = (where) => sql(`alter table coupon_redemptions disable trigger coupon_redemptions_guardia; update coupon_redemptions set expires_at = now() - interval '1 minute' where status = 'issued' and ${where}; alter table coupon_redemptions enable trigger coupon_redemptions_guardia;`);
