@@ -19,9 +19,14 @@ const casos = [
   [PC, 'on conflict (operation_id) do nothing`', 'on conflict do nothing`', 'la fila única ANTES de cancelar'],
   [PC, "    if (!x.puedeDrive) return no(", "    if (false) return no(", 'con DoorDash vivo, solo con puedeDrive'],
   // Dinero: dos devoluciones (BW), llave que cambia, otro camino.
-  [PC, '  if (cierre) return devDelCierre(o.id, cierre.ent); // el cierre de DoorDash ya devolvió (BW): nunca dos devoluciones\n', '', 'si el cierre de DoorDash ya devolvió, no se devuelve otra vez'],
+  [PC, '  if (cierre) return devDelCierre(o, cierre.ent, actorId, motivo); // el cierre de DoorDash ya devolvió (BW): nunca dos devoluciones\n', '', 'si el cierre de DoorDash ya devolvió, no se devuelve otra vez'],
   [PC, 'idem: `pcx-${o.id}`, por: "business" }', 'idem: `pcx-${o.id}-${Date.now()}`, por: "business" }', 'llave fija «pcx-<pedido>»'],
   [PC, 'async function avisar(o: Op', 'async function otra(o: Op) { const C = await import("./cobros"); await C.devolverOperacion(null as never); }\nasync function avisar(o: Op', 'una sola devolución'],
+  // Revisión de Fable: la anotación dentro de la transacción (A1), y nunca «hecha» sin fila con el cierre (A3).
+  [PC, '      if (pg && pg.falta > 0) await anotarDevolucionPago(c, { paymentId: pg.pid, centavos: pg.falta, por: "business", actorId: x.userId, motivo: nota, idem: `pcx-${o.id}`, nadieMira: true });\n', '', 'se anota DENTRO de la transacción que cancela'],
+  [PC, '  if (pend) await ejecutarDevolucionPago(pend.id, { nadieMira: true });\n', '', 'se manda con su misma llave'],
+  [PC, '  if (!d && debe > 0) { await cerrarCierreNegocio({ entrega, userId: actorId, motivo }); d = await devDeLaLlave(p.id, llave); }\n', '', 'nunca «hecha» sin la fila de su llave'],
+  [PC, '  if (d) return d;\n  if (debe <= 0)', '  if (d) return d;\n  return { e: "hecha", monto: 0 };\n  if (debe <= 0)', 'nunca «hecha» sin la fila de su llave'],
   // Quién escribe y quién llama.
   ['apps/web/lib/pedido-cancelar-atajo.ts', null, 'import "server-only";\nimport { db } from "./db";\nexport const x = () => db().query(`insert into order_business_cancellations (operation_id) values (1)`);\n', 'solo lib/pedido-cancelar.ts escribe order_business_cancellations'],
   ['apps/web/app/admin/acciones-cx-atajo.ts', null, '"use server";\nexport async function y() { return (await import("@/lib/pedido-cancelar")).cancelarAceptadoNegocio(null as never); }\n', 'cancelarAceptadoNegocio solo se llama desde la acción del panel'],

@@ -334,7 +334,17 @@ function cancelarBloques(c: Ctx, x: DetallePed): (Bloque | null)[] {
   const { E2, es } = c, out: (Bloque | null)[] = [];
   if (x.st === "cx" && x.cxNeg) {
     const m = motivoCxNegTexto(x.cxNeg.m, x.cxNeg.t);
-    out.push({ type: "note", tone: "ink", icon: "close", t: E2(`Cancelaste este pedido: ${m.es}. El cliente recibió su dinero de vuelta y el aviso con el motivo.`, `You cancelled this order: ${m.en}. The client got their money back and the notice with the reason.`) });
+    // M1 · Lo que dice del dinero sale de lo que de verdad pasó (la base), nunca de lo decidido.
+    const DIN: Record<string, [string, string]> = {
+      efectivo: ["Pagaba en efectivo o en el local: no había dinero que devolver.", "They were paying cash or at the store: there was no money to refund."],
+      hecha: ["El cliente ya recibió su dinero de vuelta.", "The client already got their money back."],
+      en_camino: ["La devolución al cliente va en camino y se termina sola.", "The refund to the client is on its way and finishes by itself."],
+      fallida: ["La devolución al cliente no salió: el equipo de To'Latino ya tiene el aviso y la resuelve.", "The refund to the client did not go through: the To'Latino team already has the alert and resolves it."],
+      liberada: ["La retención de su tarjeta se soltó: no se le cobró nada.", "The hold on their card was released: they were not charged."],
+      retenida: ["La retención de su tarjeta todavía no se suelta: se sigue soltando sola y el equipo de To'Latino tiene el aviso.", "The hold on their card has not been released yet: it keeps being released automatically and the To'Latino team has the alert."],
+    };
+    const dn = DIN[x.cxNeg.dinero] ?? DIN.en_camino!;
+    out.push({ type: "note", tone: x.cxNeg.dinero === "fallida" || x.cxNeg.dinero === "retenida" ? "warn" : "ink", icon: "close", t: E2(`Cancelaste este pedido: ${m.es}. ${dn[0]} El cliente recibió el aviso con el motivo.`, `You cancelled this order: ${m.en}. ${dn[1]} The client got the notice with the reason.`) });
     return out;
   }
   const dueno = c.d.kind === "owner" || c.d.partes.includes("all"), puede = dueno || (c.d.partes.includes("ord") && c.d.partes.includes("pay"));

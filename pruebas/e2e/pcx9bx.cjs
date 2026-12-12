@@ -202,17 +202,19 @@ async function entrega(P0, estado, o = {}) {
     await capEn(m, 'pcx-02-hoja-cancelar-telefono', /CANCELAR PEDIDO/);
     await capLarga(m, 'pcx-02b-hoja-cancelar-telefono-entera');
     await confirmar(m);
+    const aviso1 = await hay(m, /Pedido cancelado\./); // el aviso dura 2,6 s: se busca antes de las consultas a la base (son síncronas y lo tapan)
     ok(await cancelado(Pa), 'aceptado: se cancela (cancelled por el negocio)');
     let h = huella(Pa);
     ok(h.op === 'cancelled|business|agotado' && h.fila === 1, `el pedido y la fila de la tasa (${h.op} · ${h.fila})`);
     ok(h.dev === `1|${Pa.total}` && h.pago.startsWith('refunded|'), `devolución COMPLETA, una sola (${h.dev} de ${Pa.total} · ${h.pago})`);
     ok(sql(`select count(*) from operation_events where operation_id = ${Pa.op} and kind = 'cancelled' and note->>'es' like '%Se acabó un producto%'`) === '1', 'el rastro: «cancelled» con el motivo');
+    ok(sql(`select count(*) || '|' || coalesce(min(status), '') || '|' || coalesce(sum(amount_cents), 0) from refunds where idem_key = 'pcx-${Pa.op}'`) === `1|done|${Pa.total}`, 'la devolución tiene su llave fija «pcx-<pedido>» (anotada en la transacción que cancela; la termina el barrido si el proceso cae)');
     ok(sql(`select count(*) from audit_entries where action = 'pedido.cancelar_aceptado' and target_id = '${Pa.op}' and actor_id = '${DU}'`) === '1', 'la auditoría: pedido.cancelar_aceptado, con el dueño como actor');
     const av = sql(`select title || ' · ' || body from notifications where tpl = 'ord_cx_neg' and ref_id = '${Pa.num}' and user_id = '${CLI.id}'`);
     ok(/canceló tu pedido/.test(av) && /Se acabó un producto/.test(av) && new RegExp(`#${Pa.num}`).test(av), 'el cliente recibe el aviso con el motivo en español: ' + av.slice(0, 160));
-    ok(await hay(m, /Pedido cancelado\./), 'el panel dice «Pedido cancelado.» con lo que pasó con el dinero');
+    ok(aviso1, 'el panel dice «Pedido cancelado.» con lo que pasó con el dinero');
     await hay(m, /Cancelaste este pedido/);
-    ok(/Cancelaste este pedido: Se acabó un producto/.test(await cuerpo(m)) && !(await vis(boton(m, /^Cancelar pedido$/))), 'después: «Cancelaste este pedido: <motivo>» y sin el botón');
+    ok(/Cancelaste este pedido: Se acabó un producto\. El cliente ya recibió su dinero de vuelta\./.test(await cuerpo(m)) && !(await vis(boton(m, /^Cancelar pedido$/))), 'después: «Cancelaste este pedido: <motivo>», lo que de verdad pasó con el dinero, y sin el botón');
     await capEn(m, 'pcx-03-cancelado-telefono', /Cancelaste este pedido/);
     // El cliente ve el motivo en su pedido.
     const oc = await b.newContext(M); await lang(oc, 'es'); const mc = await oc.newPage(); watch(mc, 'cliente'); await entrar(mc, CLI.tel.slice(2));
@@ -241,7 +243,10 @@ async function entrega(P0, estado, o = {}) {
     ok(await cancelado(Pc), 'listo: se cancela con «otro» y su texto');
     h = huella(Pc);
     ok(h.op === 'cancelled|business|otro' && sql(`select reason_text from order_business_cancellations where operation_id = ${Pc.op}`) === 'Se fue la luz en la cocina', 'el texto de «otro» queda en la fila (lo ve el Super Admin)');
-    ok(/Se fue la luz en la cocina/.test(sql(`select body from notifications where tpl = 'ord_cx_neg' and ref_id = '${Pc.num}'`)), 'el cliente recibe el texto tal cual');
+    const avo = sql(`select title || ' · ' || body from notifications where tpl = 'ord_cx_neg' and ref_id = '${Pc.num}'`);
+    ok(/Otro motivo/.test(avo) && !/Se fue la luz/.test(avo), 'el aviso (campana, push y SMS) dice «Otro motivo», nunca el texto libre: ' + avo.slice(0, 140));
+    await mc.goto(B + `/pedido/${Pc.num}`); await hay(mc, /canceló tu pedido/);
+    ok(/canceló tu pedido: Se fue la luz en la cocina/.test(await cuerpo(mc)), 'el texto de «otro» solo dentro de la app, en su pedido');
     // En inglés, el panel: la hoja sin español.
     const oe = await b.newContext(M); await lang(oe, 'en'); const me = await oe.newPage(); watch(me, 'dueño-en'); await entrar(me, DUENO);
     const Pe = await pedido(CLI.id, { sinDrive: true });
@@ -361,7 +366,7 @@ async function entrega(P0, estado, o = {}) {
     await sinScroll(at, '360° en el teléfono'); await capEn(at, 'pcx-11-admin-360-tasa-telefono', /CANCELACIONES DEL NEGOCIO/);
     await a.goto(B + '/admin/negocios?vista=cx'); await hay(a, /Sabor Dominicano/);
     t = await cuerpo(a);
-    ok(/Cancelaciones/.test(t) && /Sabor Dominicano/.test(t) && t.includes(`${Number(ta[2])} %`), 'Negocios › Cancelaciones: el negocio con su tasa');
+    ok(/Cancelaciones/.test(t) && /Sabor Dominicano/.test(t) && t.includes(`${Number(ta[2])} %`) && t.includes(`${ta[1]} de ${ta[0]} aceptados`), 'Negocios › Cancelaciones: el negocio con su tasa y «N de M» de la MISMA ventana');
     await capEn(a, 'pcx-12-admin-lista-cancelaciones-escritorio', /Sabor Dominicano/);
     await at.goto(B + '/admin/negocios?vista=cx'); await hay(at, /Sabor Dominicano/);
     await sinScroll(at, 'la lista en el teléfono'); await capEn(at, 'pcx-13-admin-lista-cancelaciones-telefono', /Sabor Dominicano/);

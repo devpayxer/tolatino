@@ -7,7 +7,8 @@
 -- (2) tasa_cancelacion_negocio(negocio, días): DERIVADA, nunca editable: de los pedidos de Comida aceptados del negocio en la ventana (por
 --     operations_biz_idx: business_id, sent_at), cuántos canceló el negocio (por la llave única de (1)). Para la lista de la ciudad, las cancelaciones de la
 --     ventana salen por order_business_cancellations_ciudad_idx (city_id, created_at) y la tasa se calcula solo para esos negocios.
--- (3) Los avisos: ord_cx_neg al cliente (campana, push y SMS de respaldo; con {motivo} y {dinero}: lo que de verdad pasó con su dinero,
+-- (3) Los avisos: ord_cx_neg al cliente (campana, push y SMS de respaldo; con {motivo} — el de la LISTA: el texto libre de «otro» nunca va por SMS ni
+--     push, sale «Otro motivo» y el texto solo dentro de la app, en su pedido — y {dinero}: lo que de verdad pasó con su dinero,
 --     lib/devolucion-cancelar.ts › dineroAlCancelar) y drv_ord_cx al repartidor propio que lo tenía asignado (app del repartidor).
 -- compatible: tabla, función y plantillas nuevas: la app anterior no las lee ni las escribe; operations solo se referencia (sin columnas ni restricciones nuevas).
 -- Volver atrás: nada que deshacer para la app anterior (no las usa). Nada se borra.
@@ -38,6 +39,8 @@ begin
 end $$;
 drop trigger if exists order_business_cancellations_no_cambia on order_business_cancellations;
 create trigger order_business_cancellations_no_cambia before update or delete on order_business_cancellations for each row execute function order_business_cancellations_inmutable();
+drop trigger if exists order_business_cancellations_sin_truncate on order_business_cancellations;
+create trigger order_business_cancellations_sin_truncate before truncate on order_business_cancellations for each statement execute function order_business_cancellations_inmutable();
 
 -- La tasa: derivada (se calcula al leer, nunca se guarda ni se edita).
 create or replace function tasa_cancelacion_negocio(p_negocio text, p_dias int default 30)

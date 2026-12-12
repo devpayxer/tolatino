@@ -6,7 +6,8 @@ Versión: 12 dic 2026. Audiencia: negocio. Tema: panel._
 ## Qué hace
 - En el detalle de un pedido **aceptado, en la cocina o listo** sale el botón secundario **Cancelar pedido**. Al tocarlo se abre la hoja
   **CANCELAR PEDIDO** con el motivo (lo ve el cliente): **Se acabó un producto**, **Cierre imprevisto**, **La cocina no da abasto**,
-  **No hay quien lo entregue**, **La dirección está fuera de la zona** u **Otro motivo** (con un texto de 3 a 120 letras).
+  **No hay quien lo entregue**, **La dirección está fuera de la zona** u **Otro motivo** (con un texto de 3 a 120 letras). Ese texto el cliente lo ve en su pedido dentro de la app; el SMS o la notificación
+  dicen solo «Otro motivo» (lo que escribes no sale por mensaje de texto).
 - La hoja dice qué pasa antes de confirmar: el cliente recibe **todo su dinero de vuelta** (lo cobrado se devuelve a su tarjeta; lo retenido se
   suelta), recibe el aviso con el motivo en su idioma, y la cancelación **cuenta en tu tasa de cancelaciones**, que ve To'Latino. Si lo lleva
   DoorDash, también se cancela el viaje (lo que DoorDash cobre lo paga el negocio). Si lo tenía asignado tu repartidor, deja de verlo y le llega
@@ -31,7 +32,8 @@ al confirmar le sale que no puede.
 | Lo lleva DoorDash y ya hay Dasher | DoorDash no deja cancelar: pasa a soporte de To'Latino y **el pedido sigue en pie** hasta que se resuelva. Te avisamos. |
 | Lo tenía tu repartidor (sin recoger) | Se cancela; el repartidor deja de verlo en su app y le llega «{negocio} canceló el pedido #…». Una oferta abierta se cierra. |
 | Tocas dos veces, o lo cancelan dos personas a la vez | Se cancela **una** vez: una sola devolución y un solo aviso. La otra pantalla ve «Ya se está cancelando este pedido» o el mismo resultado. |
-| La tarjeta no soltó o no devolvió todavía | El panel lo dice tal cual (lo que de verdad pasó con el dinero) y el equipo de To'Latino tiene el aviso. |
+| DoorDash no responde al cancelar | Si el viaje sigue vivo en DoorDash, el pedido **sigue en pie** y el panel lo dice; puedes volver a intentarlo. Si DoorDash ya lo soltó, el pedido se cancela igual. |
+| La tarjeta no soltó o no devolvió todavía | El panel lo dice tal cual: «La devolución al cliente va en camino» o «La devolución al cliente no salió: el equipo de To'Latino ya tiene el aviso». La devolución queda anotada al cancelar y se termina sola. |
 
 ## Preguntas frecuentes
 **¿El cliente se entera de por qué?** Sí: le llega «{negocio} canceló tu pedido #…: {motivo}» (en la campana, en el teléfono y, si no abre la
@@ -48,7 +50,8 @@ edita). Como en DoorDash o Uber Eats, cancelar seguido afecta la confianza de tu
 ### What it does
 - On the detail of an order that is **accepted, in the kitchen or ready**, the secondary button **Cancel order** shows. Tapping it opens the
   **CANCEL ORDER** sheet with the reason (the client sees it): **An item ran out**, **Unexpected closure**, **The kitchen is overwhelmed**,
-  **Nobody available to deliver it**, **The address is outside the delivery area** or **Other reason** (with a text of 3 to 120 characters).
+  **Nobody available to deliver it**, **The address is outside the delivery area** or **Other reason** (with a text of 3 to 120 characters). The client sees that text on their order inside the app; the SMS or push
+  notification says only «Other reason» (what you type is not sent by text message).
 - The sheet says what happens before you confirm: the client gets **all their money back** (what was charged is refunded to their card; a hold
   is released), gets the notice with the reason in their language, and the cancellation **counts in your cancellation rate**, which To'Latino
   sees. If DoorDash is delivering it, the trip is cancelled too (what DoorDash charges is paid by the business). If your driver had it, they stop
@@ -73,7 +76,8 @@ sheet is open, confirming tells them they can't.
 | DoorDash is delivering it and there is a Dasher | DoorDash does not allow cancelling: it goes to To'Latino support and **the order stays open** until it is resolved. We let you know. |
 | Your driver had it (not picked up) | It is cancelled; the driver stops seeing it in their app and gets «{business} cancelled order #…». An open offer is closed. |
 | You tap twice, or two people cancel at once | It is cancelled **once**: one refund and one notice. The other screen sees «This order is already being cancelled» or the same result. |
-| The card has not released or refunded yet | The dashboard says so as it is (what really happened with the money) and the To'Latino team has the alert. |
+| DoorDash does not answer when cancelling | If the trip is still live at DoorDash, the order **stays open** and the dashboard says so; you can try again. If DoorDash already let it go, the order is cancelled anyway. |
+| The card has not released or refunded yet | The dashboard says so as it is: «The refund to the client is on its way» or «The refund to the client did not go through: the To'Latino team already has the alert». The refund is recorded when you cancel and finishes on its own. |
 
 ### FAQ
 **Does the client find out why?** Yes: they get «{business} cancelled your order #…: {reason}» (in the bell, on their phone and, if they do not

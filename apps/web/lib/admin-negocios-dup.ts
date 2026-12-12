@@ -95,7 +95,8 @@ export async function categorias() {
 
 /* BX (12 dic) · Super Admin › Negocios › «Cancelaciones»: los negocios de las ciudades de la persona que cancelaron pedidos YA aceptados en 30 días,
    la tasa más alta primero (derivada en la base: tasa_cancelacion_negocio, 0433; nunca se guarda ni se edita) con el último motivo. Las cancelaciones de la
-   ventana salen por order_business_cancellations_ciudad_idx (city_id, created_at); la tasa se calcula solo para esos negocios. Cursor «tasa|id». */
+   ventana salen por order_business_cancellations_ciudad_idx (city_id, created_at); la tasa se calcula solo para esos negocios. Cursor «tasa|id».
+   M2 · «N de M» sale de la MISMA ventana que la tasa (tasa_cancelacion_negocio: cancelados y aceptados), nunca de otra cuenta. */
 export const CX_POR_PAGINA = 30;
 export type CxNegFila = { id: string; name: string; n: number; aceptados: number; tasa: number; m: string; t: string | null; at: string; sk: string };
 const CX_SQL = `with x as (select business_id, count(*)::int as n, max(created_at) as ult from order_business_cancellations
@@ -104,7 +105,7 @@ export async function vistaCancelaciones(s: Staff, cur: string | null): Promise<
   const m = cur ? /^(\d{1,3}(?:\.\d)?)\|([a-z0-9-]{1,80})$/.exec(cur) : null;
   const r = await db().query<Omit<CxNegFila, "sk" | "tasa"> & { tasa: string }>(
     `${CX_SQL}
-     select * from (select b.id, b.name, x.n, t.aceptados, t.tasa,
+     select * from (select b.id, b.name, t.cancelados as n, t.aceptados, t.tasa,
                            (select z.reason from order_business_cancellations z where z.business_id = b.id order by z.created_at desc limit 1) as m,
                            (select z.reason_text from order_business_cancellations z where z.business_id = b.id order by z.created_at desc limit 1) as t,
                            to_char(x.ult at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
