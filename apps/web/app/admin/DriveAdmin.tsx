@@ -156,7 +156,7 @@ export function DriveCiudad({ ciudades, v }: { ciudades: CiudadDrive[]; v: Vista
     { type: "group", k: E2("HISTORIAL DE LÍMITES", "LIMITS HISTORY") },
     v.historial.length
       ? { type: "rows", items: v.historial.map((h, i): Fila => ({ key: h.id, icon: "clock", t: `${cuando(h.cuando, en)} · ${h.quien}`, tag: i === 0 ? E2("VIGENTE", "CURRENT") : undefined, tone: "signal", compact: true,
-        s: `${h.motivo} · ${E2("cliente mín.", "customer min.")} ${dineroDrive(h.v.clienteMin)} · ${E2("tope", "cap")} ${dineroDrive(h.v.topeMax)} · ${E2("pedido", "order")} ${dineroDrive(h.v.pedidoMin)}–${dineroDrive(h.v.pedidoMax)} · ${h.v.millasMax} mi · ${h.v.esperaMin} min · ${E2("pueden", "can")}: ${lista(h.cat.categorias)} · ${E2("nunca", "never")}: ${lista(h.cat.bloqueadas)}` })) }
+        s: `${h.motivo} · ${E2("cliente mín.", "customer min.")} ${dineroDrive(h.v.clienteMin)} · ${E2("tope", "cap")} ${dineroDrive(h.v.topeMax)} · ${E2("pedido", "order")} ${dineroDrive(h.v.pedidoMin)}–${dineroDrive(h.v.pedidoMax)} · ${h.v.millasMax} mi · ${h.v.esperaMin} min${h.cat ? ` · ${E2("pueden", "can")}: ${lista(h.cat.categorias)} · ${E2("nunca", "never")}: ${lista(h.cat.bloqueadas)}` : ""}` })) }
       : { type: "note", tone: "info", icon: "info", t: E2("Todavía nadie cambió los límites: rigen los de fábrica ($0 al cliente, tope $15, pedido hasta $300, 10 millas, 3 minutos; DoorDash solo para Comida y Mercados, nunca licorerías, cerveza y vino, tabaquerías ni vape).", "Nobody has changed the limits yet: the defaults apply ($0 to the customer, $15 cap, orders up to $300, 10 miles, 3 minutes; DoorDash only for Food and Markets, never liquor, beer and wine, smoke or vape shops).") },
   ];
   void ES;

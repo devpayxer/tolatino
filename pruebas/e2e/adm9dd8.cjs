@@ -302,11 +302,13 @@ async function parteA() {
     SIM.avanzarDd(E3.ext, 'delivered'); await DD.sincronizarDrive(E3.id, 'api');
     const V0 = await ADM.operacionVivoDrive(S, { ciudad: CIU, estado: 'activas', despues: null });
     const mias = (x) => x.filas.filter((y) => y.negocioId === BV.id);
+    // Otra ciudad (otra prueba de la misma corrida puede dejar ahí lo suyo, p. ej. din9dd2): todas sus filas son de esa ciudad y ninguna de los negocios de esta prueba.
+    const soloOtra = (x) => !!x && x.filas.every((y) => y.ciudad === OTRA && !y.negocioId.startsWith(`d9dd8-${RUN}-`));
     ok(mias(V0).length === 2 && V0.filas.every((y) => !['delivered', 'cancelled'].includes(y.estado)) && mias(V0).find((y) => y.estado === 'enroute_to_dropoff') && mias(V0).find((y) => y.estado === 'created'), 'activas: las dos que siguen vivas, cada una con su estado');
     const VT = await ADM.operacionVivoDrive(S, { ciudad: CIU, estado: 'terminadas', despues: null });
     ok(mias(VT).length === 1 && mias(VT)[0].estado === 'delivered' && mias(VT)[0].costo > 0 && !mias(VT)[0].puedeCancelar, 'terminadas: la entregada, con su costo, y sin «Cancelar»');
-    ok(V0.cuentas.created >= 1 && V0.cuentas.enroute_to_dropoff >= 1 && (await ADM.operacionVivoDrive(S, { ciudad: OTRA, estado: 'todas', despues: null })).filas.length === 0, 'los conteos por estado; y otra ciudad no ve nada de esta');
-    ok(await ADM.operacionVivoDrive(SOLO_ALW, { ciudad: CIU, estado: 'activas', despues: null }) === null && (await ADM.operacionVivoDrive(SOLO_ALW, { ciudad: null, estado: 'todas', despues: null })).filas.length === 0, 'quien solo ve otra ciudad no ve las entregas de esta (ni por la URL ni sin filtro)');
+    ok(V0.cuentas.created >= 1 && V0.cuentas.enroute_to_dropoff >= 1 && soloOtra(await ADM.operacionVivoDrive(S, { ciudad: OTRA, estado: 'todas', despues: null })), 'los conteos por estado; y otra ciudad no ve nada de esta');
+    ok(await ADM.operacionVivoDrive(SOLO_ALW, { ciudad: CIU, estado: 'activas', despues: null }) === null && soloOtra(await ADM.operacionVivoDrive(SOLO_ALW, { ciudad: null, estado: 'todas', despues: null })), 'quien solo ve otra ciudad no ve las entregas de esta (ni por la URL ni sin filtro)');
     const f1 = mias(V0).find((y) => y.estado === 'created');
     ok(f1.puedeCancelar && !f1.puedeVolver && f1.numero === P1.num, '«Cancelar en DoorDash» se ofrece a la viva con permiso; «Volver a pedir» no');
     ok((await ADM.operacionVivoDrive(VER, { ciudad: CIU, estado: 'activas', despues: null })).filas.every((y) => !y.puedeCancelar && !y.puedeVolver), 'sin el permiso de dinero la pantalla esconde las dos acciones (el servidor las negaría)');
@@ -352,7 +354,7 @@ async function parteA() {
     const L = await ADM.libroDrive(S, { ciudad: CIU, tab: 'libro', despues: null });
     const mioL = L.libro.filter((x) => x.negocio === `Fonda Dd8 ${RUN}`);
     ok(mioL.some((x) => x.kind === 'fee' && x.centavos < 0) && mioL.some((x) => x.kind === 'tip' && x.centavos === -TIP) && L.saldo.saldo < 0, 'el libro trae el costo y la propina (negativos) y el saldo con DoorDash es lo que se le debe');
-    ok((await ADM.libroDrive(S, { ciudad: OTRA, tab: 'libro', despues: null })).libro.length === 0 && await ADM.libroDrive(SOLO_ALW, { ciudad: CIU, tab: 'libro', despues: null }) === null, 'otra ciudad: nada; quien no la ve: null');
+    ok((await ADM.libroDrive(S, { ciudad: OTRA, tab: 'libro', despues: null })).libro.every((y) => y.ciudad === OTRA && y.negocio !== `Fonda Dd8 ${RUN}`) && await ADM.libroDrive(SOLO_ALW, { ciudad: CIU, tab: 'libro', despues: null }) === null, 'otra ciudad: nada; quien no la ve: null');
     const dE = await q1(`select d.id::text, k.closing from drive_deliveries d left join drive_closures k on k.delivery_id = d.id where d.id = $1::bigint`, [E3.id]);
     ok(dE.closing === 'delivered', 'la entregada cerró su dinero (cierre «delivered»)');
     como(S);
@@ -381,7 +383,7 @@ async function parteA() {
     const SO = await ADM.libroDrive(S, { ciudad: CIU, tab: 'soporte', despues: null });
     const motivos = Object.fromEntries(SO.soporteFilas.map((x) => [x.numero, x.soporte]));
     ok(motivos[S1.num] === 'sin_respuesta' && motivos[S2.num] === 'otra_cuenta' && /^huerfana:/.test(motivos[S3.num] ?? '') && SO.soporteFilas.some((x) => x.opId === P2.op), 'soporte: sin_respuesta, otra_cuenta, la huérfana y la del Dasher asignado, cada una con su motivo');
-    ok(SO.soporte >= 4 && (await ADM.libroDrive(S, { ciudad: OTRA, tab: 'soporte', despues: null })).soporteFilas.length === 0, 'el contador de soporte y otra ciudad sin nada');
+    ok(SO.soporte >= 4 && soloOtra({ filas: (await ADM.libroDrive(S, { ciudad: OTRA, tab: 'soporte', despues: null })).soporteFilas }), 'el contador de soporte y otra ciudad sin nada de esta');
     await q(`update drive_deliveries set support_reason = 'huerfana_cancelada' where id = $1::bigint`, [S3.d.id]);
     ok(!(await ADM.libroDrive(S, { ciudad: CIU, tab: 'soporte', despues: null })).soporteFilas.some((x) => x.opId === S3.op), 'la huérfana ya cancelada allá sale de la lista');
     // «DoorDash confirmó que no la tiene»: dos firmas de dos personas distintas; la lista muestra la firma pendiente.

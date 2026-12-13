@@ -64,7 +64,7 @@ export function quienLleva(x: EntradaLleva): Lleva {
 export type Carrito = { negocio: string; sub: number; millas: number | null; articulos: string[] };
 export type Prohibido = { motivo: "categoria" | "articulo" | "valor" | "distancia"; clase: string | null; es: string | null; en: string | null; max?: number };
 export type Puede = { ok: true; modo: "fallback" | "always"; espera: number } | { ok: false; motivo: string; msg: Bi; prohibido: Prohibido | null };
-/* Por qué DoorDash no lo lleva (panel, despacho) y, con soloPickup, lo que ve el cliente cuando el negocio no tiene equipo: «solo para recoger». */
+/* Por qué DoorDash no lo lleva (panel, despacho) y, con soloPickup, lo que ve el cliente cuando el negocio no tiene forma propia de entregar: «solo para recoger». */
 export function motivoProhibido(p: Prohibido, soloPickup = false): Bi {
   const fin = soloPickup ? { es: ": solo para recoger.", en: ": pickup only." } : { es: ": DoorDash no lo lleva.", en: ": DoorDash does not carry it." };
   if (p.motivo === "articulo") {
@@ -111,15 +111,17 @@ export async function driveSePuede(c: Q, pedido: string | Carrito, o: { alCotiza
   if (r.equipo) return noPuede("equipo");
   return { ok: true, modo: r.modo, espera: r.espera ?? 0 };
 }
-/* Checkout (9dd-4, §5.2): con la regla de DoorDash encendida para el negocio, SIN equipo propio (ningún repartidor activo y sin app externa) y un carrito
-   que DoorDash no lleva por lo que trae (artículo, valor o distancia), la entrega no tiene quién la lleve: solo pickup, con el motivo. null = como siempre. */
+/* Checkout (9dd-4, §5.2): «solo para recoger» SOLO cuando el negocio no tiene NINGUNA forma propia de entregar y DoorDash no lleva el carrito por lo que
+   trae (artículo, valor o distancia). «Sin forma propia» = eligió «Lo lleva DoorDash siempre» (drive_mode always: no reparte él), sin app externa y sin
+   ningún repartidor activo con cuenta. Con «DoorDash si mi equipo no puede» (fallback) el negocio reparte él mismo (con o sin repartidores registrados:
+   el dueño también entrega) y NUNCA pierde su entrega por esto: el pedido sale sin DoorDash y con su envío. null = como siempre. */
 export async function soloPickupDrive(c: Q, carrito: Carrito, p: Puede): Promise<Bi | null> {
   if (p.ok || !p.prohibido || p.prohibido.motivo === "categoria") return null;
-  const equipo = !!(await c.query(
+  const sinFormaPropia = !!(await c.query(
     `select 1 from businesses b left join delivery_settings s on s.business_id = b.id
-      where b.id = $1 and (coalesce(s.who, 'team') = 'external'
-         or exists (select 1 from delivery_drivers x where x.business_id = $1 and x.kind = 'fixed' and x.status = 'active' and x.user_id is not null)) limit 1`, [carrito.negocio])).rowCount;
-  return equipo ? null : motivoProhibido(p.prohibido, true);
+      where b.id = $1 and (drive_regla_negocio(b.id)).drive_mode = 'always' and coalesce(s.who, 'team') = 'team'
+        and not exists (select 1 from delivery_drivers x where x.business_id = $1 and x.kind = 'fixed' and x.status = 'active' and x.user_id is not null) limit 1`, [carrito.negocio])).rowCount;
+  return sinFormaPropia ? motivoProhibido(p.prohibido, true) : null;
 }
 
 /* ── El pedido que va a DoorDash (BO: lo mínimo) ── */

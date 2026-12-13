@@ -41,7 +41,7 @@ export type VistaDriveCiudad = {
   ciudad: { id: string; nombre: string; abierta: boolean };
   limites: LimitesDrive & { id: string | null };
   techos: { clienteMin: [number, number]; topeMax: [number, number]; pedidoMin: [number, number]; pedidoMax: [number, number]; millasMax: [number, number]; esperaMin: [number, number] };
-  historial: { id: string; cuando: string; quien: string; motivo: string; v: LimitesDrive; cat: CategoriasDrive }[];
+  historial: { id: string; cuando: string; quien: string; motivo: string; v: LimitesDrive; cat: CategoriasDrive | null }[];
   /* 9dd-4: quién puede usar DoorDash en la ciudad. `opciones` = las familias con Pedidos; `subOpciones` = las subcategorías que se pueden cerrar
      (las de fábrica —licorería, cerveza y vino, tabaquería, vape— y las que ya estén cerradas). */
   categorias: CategoriasDrive & { opciones: { id: string; es: string; en: string }[]; subOpciones: { id: string; es: string; en: string }[] };
@@ -61,7 +61,7 @@ export async function vistaDriveCiudad(s: Staff, ciudad: string): Promise<VistaD
   if (!c) return null;
   const [lim, hist, prueba, tiendas, pausados, cat, opc] = await Promise.all([
     limitesDrive(db(), ciudad),
-    db().query<{ id: string; cuando: string; quien: string; motivo: string; a: number; b: number; d: number; e: number; f: number; g: number; cs: string[]; bs: string[] }>(
+    db().query<{ id: string; cuando: string; quien: string; motivo: string; a: number; b: number; d: number; e: number; f: number; g: number; cs: string[] | null; bs: string[] | null }>(
       `select r.id::text, ${ISO("r.created_at")} as cuando, ${QUIEN("u")} as quien, r.reason as motivo, r.customer_min_cents as a, r.business_cap_max_cents as b,
               r.order_min_cents as d, r.order_max_cents as e, r.max_miles as f, r.team_wait_min as g, r.categories as cs, r.blocked_subcategories as bs
          from drive_city_rules r left join users u on u.id = r.created_by where r.city_id = $1 order by r.id desc limit 12`, [ciudad]),
@@ -76,12 +76,12 @@ export async function vistaDriveCiudad(s: Staff, ciudad: string): Promise<VistaD
       `select id, name->>'es' as es, coalesce(name->>'en', name->>'es') as en, false as sub from categories where status = 'on' and allowed_modules ? 'pedidos'
        union all
        select id, name->>'es', coalesce(name->>'en', name->>'es'), true from subcategorias_vivas
-        where id = any(array['NEG-MERC-21','NEG-MERC-22','NEG-MERC-23','NEG-MERC-24'] || coalesce((select blocked_subcategories from drive_city_rules where city_id = $1 order by id desc limit 1), '{}'))
+        where id = any(array['NEG-MERC-21','NEG-MERC-22','NEG-MERC-23','NEG-MERC-24'] || coalesce((select bloqueadas from drive_categorias($1)), '{}'))
        order by 4, 1`, [ciudad]),
   ]);
   return {
     ciudad: { id: c.id, nombre: c.nombre, abierta: c.abierta }, limites: lim, techos: TECHOS_DRIVE,
-    historial: hist.rows.map((h) => ({ id: h.id, cuando: h.cuando, quien: h.quien, motivo: h.motivo, v: { clienteMin: h.a, topeMax: h.b, pedidoMin: h.d, pedidoMax: h.e, millasMax: h.f, esperaMin: h.g }, cat: { categorias: h.cs ?? [], bloqueadas: h.bs ?? [] } })),
+    historial: hist.rows.map((h) => ({ id: h.id, cuando: h.cuando, quien: h.quien, motivo: h.motivo, v: { clienteMin: h.a, topeMax: h.b, pedidoMin: h.d, pedidoMax: h.e, millasMax: h.f, esperaMin: h.g }, cat: h.cs && h.bs ? { categorias: h.cs, bloqueadas: h.bs } : null })),   // null: versión de antes de 0424 (sin listas)
     categorias: { ...cat, opciones: opc.rows.filter((o) => !o.sub).map(({ id, es, en }) => ({ id, es, en })), subOpciones: opc.rows.filter((o) => o.sub).map(({ id, es, en }) => ({ id, es, en })) },
     drive: c.drive, cocinasCasa: !c.sin,
     conexion: { modo: modoDrive(), prueba: prueba.rows[0] ?? null, negocios: tiendas.rows[0] ?? { ok: 0, pendientes: 0, fallidos: 0 } },

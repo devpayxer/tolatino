@@ -8,8 +8,12 @@
 //      un pedido permitido se cotiza; uno con un artículo marcado, con más valor o más lejos que el máximo NO llega a DoorDash (ninguna cotización), vuelve
 //      al panel con su motivo ES/EN; y uno que ya estaba pidiendo cuando el negocio marcó el artículo, el barrido lo rechaza sin cotizar.
 //   3. Panel › Lo que vendes: el dueño marca un artículo «Alcohol» (¿DOORDASH LO PUEDE LLEVAR?), queda en la base y la lista dice «NO VA CON DOORDASH».
-//   4. Checkout: con equipo propio el pedido sigue con su equipo (sin DoorDash y sin aviso); SIN equipo, «Este pedido lleva … (alcohol): solo para
-//      recoger» con «Cambiar a pickup», y la oferta del servidor (ofertaDriveCliente) dice lo mismo. Panel › Pedidos dice por qué DoorDash no lo lleva.
+//      2b. Lo ya cobrado: el pedido con reparto congelado se mide con SUS límites aunque la ciudad los baje después; al sacarlo por un artículo marcado
+//      no queda nada de DoorDash (ni libro ni recobro) y el envío que pagó va con el pedido.
+//   4. Checkout: el negocio que reparte él mismo («Si mi equipo no puede», con o sin repartidores) sigue con su envío, sin DoorDash y sin aviso; solo con
+//      «Siempre» y ninguna forma propia de entregar, «Este pedido lleva … (alcohol): solo para recoger» con «Cambiar a pickup», y la oferta del servidor
+//      (ofertaDriveCliente) dice lo mismo. Panel › Pedidos dice por qué DoorDash no lo lleva.
+//      4b. Lo mismo por crearPedido y crearPedidoMercado reales: con el artículo marcado sale sin Drive y con el envío del negocio; sin forma propia, rechazo.
 //   5. Super Admin › Repartidores › DoorDash: «QUIÉN PUEDE USAR DOORDASH» por ciudad; abrir Tiendas pide motivo, deja versión nueva, auditoría e historial,
 //      y entonces una tienda sí enciende DoorDash. Al final la lista vuelve a la de antes (otra versión, con su motivo).
 // Teléfono (iPhone 13) y escritorio (1440×900): capturas en $PRUEBAS_CAPTURAS (o <salida>/cap). Precondiciones propias (corre dos veces seguidas): sus negocios
@@ -66,6 +70,22 @@ const TOP = cargar('apps/web/lib/topes.ts', { './db': D, './cifrado': { huella: 
 const DP = cargar('apps/web/lib/drive-proveedor.ts', { './db': D, './topes': TOP, './entorno': { ENTORNO: 'pruebas' } });
 const DD = cargar('apps/web/lib/drive-despacho.ts', { './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'),
   './avisos': avisos, './cobros': cobros, './mercado': { entregadoPorDoorDash: async () => false }, './correo/recibos': { reciboPedido: async () => undefined } });
+// crearPedido (lib/pedir.ts) y crearPedidoMercado (lib/mercado.ts) reales, con esta base, el despacho de arriba y la pasarela del sandbox (como sqldin9b-mercado).
+function cargarPedidos() {
+  const valores = async (...ks) => { const o = {}; for (const k of ks) o[k] = Number((await q1(`select cfg_int($1) as v`, [k])).v); return o; };
+  const config = { valores, valor: async (k) => (await valores(k))[k], cfgSql: (k) => `cfg_int('${k}')` };
+  const DE = cargar('apps/web/lib/dias-especiales.ts'), MV = cargar('apps/web/lib/menu-ventas.ts'), VP = cargar('apps/web/lib/visible-publico.ts');
+  const MENU = cargar('apps/web/lib/menu.ts', { './db': D, './menu-ventas': MV });
+  const MARG = cargar('apps/web/lib/margenes.ts', { './db': D, './admin': { auditar: async () => undefined }, './pagos/pasarela': { pasarela: PAS } });
+  const VER = { bancoPide: () => null, pideVerificar: () => null };
+  const PEDIR = cargar('apps/web/lib/pedir.ts', { './dias-especiales': DE, './menu-ventas': MV, './visible-publico': VP, './platos-guardados': {}, './config': config, './db': D, './menu': MENU,
+    './pedidos': { vencer: async () => undefined }, './cobros': cobros, './cupon-seguidores': cargar('apps/web/lib/cupon-seguidores.ts', { './db': D }), '@/lib/dos-idiomas': cargar('apps/web/lib/dos-idiomas.ts'), './margenes': MARG,
+    './pedido-cancelar-comun': cargar('apps/web/lib/pedido-cancelar-comun.ts'), './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': DD, './pagos/verificacion': VER, './avisos': avisos });
+  const MER = cargar('apps/web/lib/mercado.ts', { './dias-especiales': DE, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': MENU,
+    './pagos/pasarela': { pasarela: PAS }, './pagos/verificacion': VER, './pedir': PEDIR, './avisos': avisos, './dinero-alertas': alertas, './margenes': MARG,
+    './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': DD });
+  return { PEDIR, MER };
+}
 
 let SIM = null;
 const cotizaciones = () => SIM.registro.filter((r) => r.prov === 'doordash' && r.metodo === 'POST' && r.ruta === '/drive/v2/quotes').length;
@@ -191,17 +211,44 @@ const proh = async (biz, sub, mi, items) => (await q1(`select drive_prohibido($1
     const d5 = (await q1(`insert into drive_deliveries (operation_id, status, dispatch_reason) values ($1::bigint, 'requesting', 'nadie_acepta') returning id::text, external_delivery_id as ext`, [P5.op]));
     await q(`update items set restricted = 'tarjetas_regalo' where id = $1`, [A3]);
     await enTx(async (c) => { await c.query(`set local session_replication_role = replica`); await c.query(`update drive_deliveries set updated_at = now() - interval '2 minutes' where id = $1::bigint`, [d5.id]); });
-    const c5 = cotizaciones();
+    // El barrido recorre TODAS las entregas pidiendo de la base (también las que dejan otras pruebas de la corrida): «no la cotizó» se mira por SU id en
+    // el simulador (una cotización que DoorDash acepta deja la entrega con ese id; y ninguna llamada a su id), no por el total de cotizaciones.
     await DD.barridoDrive();
     const f5 = (await entregas(P5.op))[0];
-    ok(f5.status === 'quote_rejected' && f5.motivo === 'articulo' && !SIM.entregasDd.has(d5.ext) && cotizaciones() === c5, `ya pidiendo cuando se marcó el artículo: el barrido la rechaza sin cotizar y el pedido vuelve al panel (${f5.status} · ${f5.motivo})`);
+    ok(f5.status === 'quote_rejected' && f5.motivo === 'articulo' && !SIM.entregasDd.has(d5.ext) && !SIM.registro.some((r) => r.prov === 'doordash' && r.ruta === `/drive/v2/deliveries/${d5.ext}`), `ya pidiendo cuando se marcó el artículo: el barrido la rechaza sin cotizar y el pedido vuelve al panel (${f5.status} · ${f5.motivo})`);
     const pc = await DD.driveSePuede(db, { negocio: N.id, sub: SUB, millas: 2, articulos: [A1, A3] });
     ok(!pc.ok && pc.motivo === 'articulo' && /Tarjeta de regalo \$200 \(tarjetas de regalo de alto valor\)/.test(pc.msg.es), 'driveSePuede con el carrito: el mismo motivo, con el nombre del artículo y su clase');
-    ok((await DD.soloPickupDrive(db, { negocio: N.id, sub: SUB, millas: 2, articulos: [A1, A3] }, pc))?.es.endsWith(': solo para recoger.'), 'sin equipo propio: «… solo para recoger.»');
+    const carN = { negocio: N.id, sub: SUB, millas: 2, articulos: [A1, A3] };
+    ok((await DD.soloPickupDrive(db, carN, pc)) === null, '«Si mi equipo no puede» SIN repartidores registrados: reparte él mismo, nunca pierde su entrega (nada de «solo para recoger»)');
+    const reglaN = (modo) => q(`insert into business_drive_rules (business_id, city_id, drive_mode, customer_mode, customer_fee_cents, business_cap_cents, created_by) values ($1, $2, $3, 'fixed', 300, 800, $4)`, [N.id, CIU, modo, U]);
+    await reglaN('always');
+    const pcA = await DD.driveSePuede(db, carN);
+    ok((await DD.soloPickupDrive(db, carN, pcA))?.es.endsWith(': solo para recoger.'), '«Siempre» con DoorDash, sin repartidor activo ni app externa (ninguna forma propia de entregar): «… solo para recoger.»');
+    await q(`update delivery_settings set who = 'external' where business_id = $1`, [N.id]);
+    ok((await DD.soloPickupDrive(db, carN, pcA)) === null, 'con su app externa: nada cambia (la entrega es suya)');
+    await q(`update delivery_settings set who = 'team' where business_id = $1`, [N.id]);
     await q(`insert into delivery_drivers (business_id, user_id, display_name, vehicle, status, accepted_at, city_id) values ($1, $2, 'Rep Dd4', 'auto', 'active', now(), $3)`, [N.id, U, CIU]);
-    ok((await DD.soloPickupDrive(db, { negocio: N.id, sub: SUB, millas: 2, articulos: [A1, A3] }, pc)) === null, 'con equipo propio: nada cambia (lo lleva su equipo)');
+    ok((await DD.soloPickupDrive(db, carN, pcA)) === null, 'con un repartidor activo: nada cambia (lo lleva su equipo)');
+    await reglaN('fallback');
     ok((await DD.soloPickupDrive(db, { negocio: NT.id, sub: SUB, millas: 2, articulos: [] }, await DD.driveSePuede(db, { negocio: NT.id, sub: SUB, millas: 2, articulos: [] }))) === null,
       'la categoría no deja «solo para recoger» (ese negocio no tiene DoorDash: sigue como siempre)');
+
+    // Límites NO retroactivos: el pedido que ya pagó el cargo de Drive se mide con los de SU reparto; un artículo marcado después sí lo saca (seguridad).
+    console.log('2b · Lo ya cobrado: límites congelados; el artículo marcado después sí lo saca, sin dejar dinero de DoorDash');
+    const PF = await pedido(N, U, { items: [A1], sub: L0.pedidoMax - 500, mi: L0.millasMax - 1 });
+    const congelada = (await q1(`select limits_rule_id::text as l from operation_drive_splits where operation_id = $1::bigint`, [PF.op])).l;
+    const rb = await DR.nuevosLimitesDrive(SA, CIU, { ...L0, pedidoMin: 0, pedidoMax: 1000, millasMax: 1 }, 'dlv9dd4: límites más bajos después de cobrar', L0.id);
+    ok(rb.ok && (await proh(N.id, L0.pedidoMax - 500, L0.millasMax - 1, [A1]))?.motivo === 'valor', 'la ciudad baja el valor y la distancia: un carrito NUEVO igual ya no va con DoorDash');
+    ok((await q1(`select drive_prohibido_op($1::bigint) as p`, [PF.op])).p === null && (await DD.driveSePuede(db, PF.op)).motivo !== 'valor', `el pedido ya cobrado se mide con SUS límites (regla ${congelada ?? 'de fábrica'}): sigue pudiendo ir con DoorDash`);
+    { const r = await DR.nuevosLimitesDrive(SA, CIU, { clienteMin: L0.clienteMin, topeMax: L0.topeMax, pedidoMin: L0.pedidoMin, pedidoMax: L0.pedidoMax, millasMax: L0.millasMax, esperaMin: L0.esperaMin }, 'dlv9dd4: límites de vuelta', rb.ok ? rb.id : null);
+      ok(r.ok, 'los límites de la ciudad vuelven a los de antes (otra versión, con su motivo)'); }
+    const PG = await pedido(N, U, { items: [A1, A2] }), cG = cotizaciones();
+    const sacado = await DD.mandarDrive(PG.op, 'nadie_acepta');
+    const din = await q1(`select (select count(*)::int from drive_ledger where operation_id = $1::bigint) as libro, (select count(*)::int from drive_recoveries where operation_id = $1::bigint) as recobros,
+                                 (select count(*)::int from drive_deliveries where operation_id = $1::bigint) as entregas, o.delivery_cents as envio, o.pay_status as pago, s.customer_cents as cargo
+                            from operations o join operation_drive_splits s on s.operation_id = o.id where o.id = $1::bigint`, [PG.op]);
+    ok(!sacado.ok && sacado.motivo === 'articulo' && sacado.panel && cotizaciones() === cG && din.entregas === 0, 'cobrado con Drive y un artículo marcado: no llega a DoorDash y vuelve al panel');
+    ok(din.libro === 0 && din.recobros === 0 && din.envio === din.cargo, `y no queda nada de DoorDash por cobrar: sin asiento en el libro ni recobro; el envío que pagó (${din.envio}) va con el pedido que entrega el negocio (o se devuelve entero si lo cancela)`);
 
     // ── 3 · Panel › Lo que vendes: el dueño marca el artículo ──
     console.log('3 · Panel › Lo que vendes: «¿DOORDASH LO PUEDE LLEVAR?»');
@@ -242,10 +289,15 @@ const proh = async (biz, sub, mi, items) => (await q1(`select drive_prohibido($1
     ok(!/solo para recoger/i.test(t) && !/Si lo lleva DoorDash/.test(t) && /Envío \$3(?!\.)/.test(t), 'con equipo propio: sin aviso y sin DoorDash; el envío es el del negocio ($3)');
     await q(`update delivery_drivers set status = 'removed', removed_at = now() where id = any($1::bigint[])`, [equipo0]);
     await alPago(vec, [FLAN, CERV]);
+    t = await cuerpo(vec);
+    ok(!/solo para recoger/i.test(t) && !/Si lo lleva DoorDash/.test(t) && /Envío \$3(?!\.)/.test(t), '«Si mi equipo no puede» sin repartidores registrados: reparte él mismo, sin aviso y con su envío ($3)');
+    const reglaB = (modo) => sql(`insert into business_drive_rules (business_id, city_id, drive_mode, customer_mode, customer_fee_cents, business_cap_cents, created_by) values ('${BIZ}', 'hzl', '${modo}', 'fixed', 450, 800, '${U}')`);
+    reglaB('always');
+    await alPago(vec, [FLAN, CERV]);
     const aviso = vec.locator('[data-screen-label="Checkout · solo para recoger"]');
-    ok(await aviso.isVisible().catch(() => false), 'sin equipo propio: el aviso «solo para recoger»');
+    ok(await aviso.isVisible().catch(() => false), '«Siempre» con DoorDash y sin ningún repartidor (ninguna forma propia de entregar): el aviso «solo para recoger»');
     t = (await aviso.innerText()).replace(/\s+/g, ' ');
-    ok(new RegExp(`Este pedido lleva Cerveza Presidente ${RUN} \\(alcohol\\): solo para recoger\\.`).test(t) && /no tiene repartidor propio/.test(t), `dice qué lleva y por qué («${t.slice(0, 120)}»)`);
+    ok(new RegExp(`Este pedido lleva Cerveza Presidente ${RUN} \\(alcohol\\): solo para recoger\\.`).test(t) && /solo entrega con DoorDash/.test(t), `dice qué lleva y por qué («${t.slice(0, 120)}»)`);
     ok(await vis(vec.getByText('Solo para recoger', { exact: true })) !== null, 'el botón de enviar dice «Solo para recoger» (no se puede pedir con entrega)');
     await shot(vec, '04-checkout-solo-recoger-telefono');
     const ve = await nuevo(ESC); await entrarComo(ve, VEC); await alPago(ve, [FLAN, CERV]);
@@ -253,15 +305,16 @@ const proh = async (biz, sub, mi, items) => (await q1(`select drive_prohibido($1
     await shot(ve, '05-checkout-solo-recoger-computadora');
     await clic(vec.getByRole('button', { name: 'Cambiar a pickup' }));
     ok(await (async () => { for (let i = 0; i < 40; i++) { if (!(await aviso.isVisible().catch(() => false))) return true; await dormir(250); } return false; })(), '«Cambiar a pickup»: el aviso se va y el pedido sigue como pickup');
-    await alPago(vec, [FLAN]);
-    t = await cuerpo(vec);
-    ok(!/solo para recoger/i.test(t) && /Si lo lleva DoorDash/.test(t), 'sin la cerveza, el mismo carrito sí va con DoorDash');
     const ven = await nuevo(TEL, 'en'); await entrarComo(ven, VEC); await alPago(ven, [FLAN, CERV]);
     ok(new RegExp(`This order has Presidente beer ${RUN} \\(alcohol\\): pickup only\\.`).test(await cuerpo(ven)), 'en inglés: «This order has … (alcohol): pickup only.»');
     // La oferta del servidor (la acción del checkout), con el archivo real.
     const DC = cargar('apps/web/lib/drive-cliente.ts', { './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './pedir': { dirEntrega: async () => ({ mi: 1.5 }) }, './drive-despacho': DD });
     const of = await DC.ofertaDriveCliente(U, BIZ, null, 850, true, [String(FLAN), String(CERV)]);
     ok(of && of.soloPickup && /solo para recoger/.test(of.soloPickup.es), 'ofertaDriveCliente (servidor): { soloPickup } con el motivo');
+    reglaB('fallback');
+    await alPago(vec, [FLAN]);
+    t = await cuerpo(vec);
+    ok(!/solo para recoger/i.test(t) && /Si lo lleva DoorDash/.test(t), 'sin la cerveza, el mismo carrito sí va con DoorDash');
     const of2 = await DC.ofertaDriveCliente(U, BIZ, null, 450, true, [String(FLAN)]);
     ok(of2 && of2.clave && of2.cargo === 450, 'y sin el artículo, la oferta de siempre ($4.50 de la regla)');
     // Panel › Pedidos: por qué este pedido no va con DoorDash.
@@ -270,6 +323,49 @@ const proh = async (biz, sub, mi, items) => (await q1(`select drive_prohibido($1
     ok(await hay(du, new RegExp(`Cerveza Presidente ${RUN} \\(alcohol\\): DoorDash no lo lleva\\. Si no lo lleva tu equipo`)), 'Panel › Pedidos: «Este pedido lleva … (alcohol): DoorDash no lo lleva. Si no lo lleva tu equipo, entrégalo tú o cámbialo a recoger.»');
     await capEn(du, '06-panel-pedido-por-que-telefono', /DoorDash no lo lleva/);
     await q(`update operations set status = 'cancelled' where id = $1::bigint and status in ('pending', 'confirmed')`, [PB.op]);
+
+    // ── 4b · Los pedidos de verdad: crearPedido (restaurante) y crearPedidoMercado (mercado), con los archivos reales ──
+    console.log('4b · crearPedido y crearPedidoMercado: el negocio que reparte conserva su envío; sin forma propia, «solo para recoger»');
+    const { PEDIR, MER } = cargarPedidos();
+    const pmU = sql(`select stripe_pm_id from payment_methods where user_id = '${U}' order by id desc limit 1`);
+    const reglaC = sql(`select coalesce(regla_id::text, '') from margen_vigente('hzl')`) || null;
+    // Un postre propio (sin existencias contadas): pedir de verdad no gasta las del Flan de la semilla, que usan otras pruebas.
+    const POS = copiar(TRES, BIZ, `Postre ${RUN}`, `Dessert ${RUN}`);
+    sql(`update items set price_cents = 450, sold_out = false, stock_mode = 'none', stock_left = greatest(stock_left, stock_par), stock_day = null, channels = '{dlv,pick}', status = 'live' where id = ${POS}`);
+    const lineasB = [{ item: String(POS), ch: {}, q: 1 }, { item: String(CERV), ch: {}, q: 1 }];
+    const crear = (clave) => PEDIR.crearPedido(U, { negocio: BIZ, lineas: lineasB, cuando: 'asap', clave, modo: 'delivery', pago: { tipo: 'tarjeta', pm: pmU }, regla: reglaC, reglaEntrega: null, avisosDrive: true }, 'pruebas');
+    const delPedido = (clave) => q1(`select o.id::text, o.number, o.mode, o.delivery_cents as envio, exists (select 1 from operation_drive_splits s where s.operation_id = o.id) as drive from operations o where o.user_id = $1 and o.client_key = $2`, [U, clave]);
+    let k = crypto.randomUUID(), r = await crear(k), o = await delPedido(k);
+    ok(r.ok && o && o.mode === 'delivery' && !o.drive && o.envio === 300, `crearPedido: con la cerveza y «Si mi equipo no puede» sin repartidores, el pedido sale SIN DoorDash y con el envío del negocio ($3) (${r.ok ? o?.number : r.msg.es})`);
+    if (o) await q(`update operations set status = 'cancelled' where id = $1::bigint and status in ('pending', 'confirmed')`, [o.id]);
+    reglaB('always');
+    k = crypto.randomUUID(); r = await crear(k);
+    ok(!r.ok && new RegExp(`Este pedido lleva Cerveza Presidente ${RUN} \\(alcohol\\): solo para recoger\\.`).test(r.msg.es) && /pickup only\./.test(r.msg.en) && !(await delPedido(k)),
+      `crearPedido: con «Siempre» y sin ninguna forma propia de entregar, se rechaza «solo para recoger» y no queda pedido («${r.msg?.es}»)`);
+    reglaB('fallback');
+    // El mercado: uno nuevo en Hazleton, con envío, tarjeta, horario y la ubicación de Sabor Dominicano; un producto marcado «receta».
+    const NM = await negocio('m', { cat: 'NEG-MERC' });
+    await q(`update businesses set geo = (select geo from businesses where id = $2) where id = $1`, [NM.id, BIZ]);
+    await q(`insert into business_stats_cache (business_id, plan) values ($1, 'pro') on conflict (business_id) do update set plan = 'pro'`, [NM.id]);
+    for (let d = 0; d < 7; d++) await q(`insert into business_hours (business_id, module, weekday, open, ranges) values ($1, '', $2, true, '[["00:00","00:00"]]'::jsonb)`, [NM.id, d]);
+    await q(`update delivery_settings set delivery = true, pickup = true, pay_card = true, who = 'team', fee_cents = 500, zone_mi = 10, min_order_cents = 0, free_over_cents = 0 where business_id = $1`, [NM.id]);
+    const prod = async (nombre, rest) => (await q1(`insert into items (business_id, module, name, price_cents, shop_kind, unit, stock_mode, stock_left, sell, status, restricted) values ($1, 'shop', $2::jsonb, 900, 'unid', 'u', 'none', 0, true, 'live', $3) returning id::text`,
+      [NM.id, JSON.stringify({ es: nombre, en: nombre }), rest])).id;
+    const MP = await prod(`Pan ${RUN}`, null), MR = await prod(`Jarabe ${RUN}`, 'receta');
+    const reglaM = (modo) => q(`insert into business_drive_rules (business_id, city_id, drive_mode, customer_mode, customer_fee_cents, business_cap_cents, created_by) values ($1, $2, $3, 'fixed', 450, 800, $4)`, [NM.id, CIU, modo, U]);
+    await reglaM('fallback');
+    const opM = await MER.opcionesMercado(NM.id, U), horaM = opM?.dias.find((d) => d.k === 'man')?.dl.find((f) => !f.lleno)?.v;
+    ok(!!horaM && opM.dir?.dentro, `el mercado de prueba hace envíos mañana (${horaM}) y la dirección del cliente queda dentro (${opM?.dir?.mi} mi)`);
+    const crearM = (clave) => MER.crearPedidoMercado(U, { negocio: NM.id, clave, lineas: [{ item: MP, q: 1, o: null }, { item: MR, q: 1, o: null }], modo: 'delivery', sub: 'call', dia: 'man', hora: horaM,
+      pago: { tipo: 'tarjeta', pm: pmU }, regla: reglaC, reglaEntrega: null, avisosDrive: true }, 'pruebas');
+    k = crypto.randomUUID(); r = await crearM(k); o = await delPedido(k);
+    ok(r.ok && o && o.mode === 'delivery' && !o.drive && o.envio === 500, `crearPedidoMercado: con el jarabe (receta) y «Si mi equipo no puede» sin repartidores, sale SIN DoorDash y con el envío del mercado ($5) (${r.ok ? o?.number : r.msg.es})`);
+    if (o) await q(`update operations set status = 'cancelled' where id = $1::bigint and status in ('pending', 'confirmed')`, [o.id]);
+    await reglaM('always');
+    k = crypto.randomUUID(); r = await crearM(k);
+    ok(!r.ok && new RegExp(`Este pedido lleva Jarabe ${RUN} \\(medicina con receta\\): solo para recoger\\.`).test(r.msg.es) && !(await delPedido(k)),
+      `crearPedidoMercado: con «Siempre» y sin ninguna forma propia de entregar, se rechaza «solo para recoger» y no queda pedido («${r.msg?.es}»)`);
+    await reglaM('off');
 
     // ── 5 · Super Admin › Repartidores › DoorDash: quién puede usar DoorDash ──
     console.log('5 · Super Admin: «QUIÉN PUEDE USAR DOORDASH» por ciudad, con motivo');
@@ -307,9 +403,10 @@ const proh = async (biz, sub, mi, items) => (await q1(`select drive_prohibido($1
     if (SIM) await SIM.cerrar().catch(() => {});
     // Lo de antes: la lista de la ciudad (otra versión, con su motivo), el repartidor, la entrega, el interruptor; el artículo se retira (nada se borra).
     const Cf = await DR.categoriasDrive(db, CIU).catch(() => C0), Lf = await DR.limitesDrive(db, CIU).catch(() => L0);
-    if (Cf.categorias.join() !== C0.categorias.join() || Cf.bloqueadas.join() !== C0.bloqueadas.join()) {
-      const r = await DR.nuevosLimitesDrive({ id: U, puede: () => true, ciudadesRol: [] }, CIU, { clienteMin: Lf.clienteMin, topeMax: Lf.topeMax, pedidoMin: Lf.pedidoMin, pedidoMax: Lf.pedidoMax, millasMax: Lf.millasMax, esperaMin: Lf.esperaMin },
-        'dlv9dd4: la lista de vuelta', Lf.id, C0).catch((e) => ({ ok: false, msg: { es: e.message } }));
+    const mismos = ['clienteMin', 'topeMax', 'pedidoMin', 'pedidoMax', 'millasMax', 'esperaMin'].every((x) => Lf[x] === L0[x]);
+    if (!mismos || Cf.categorias.join() !== C0.categorias.join() || Cf.bloqueadas.join() !== C0.bloqueadas.join()) {
+      const r = await DR.nuevosLimitesDrive({ id: U, puede: () => true, ciudadesRol: [] }, CIU, { clienteMin: L0.clienteMin, topeMax: L0.topeMax, pedidoMin: L0.pedidoMin, pedidoMax: L0.pedidoMax, millasMax: L0.millasMax, esperaMin: L0.esperaMin },
+        'dlv9dd4: la lista y los límites de vuelta', Lf.id, C0).catch((e) => ({ ok: false, msg: { es: e.message } }));
       if (!r.ok) { fallas++; console.log('  ✗ no pude dejar la lista de la ciudad como estaba: ' + r.msg.es); }
     }
     if (equipo0.length) await q(`update delivery_drivers set status = 'active', removed_at = null where id = any($1::bigint[])`, [equipo0]).catch((e) => console.log('  (repartidor) ' + e.message));
@@ -317,6 +414,7 @@ const proh = async (biz, sub, mi, items) => (await q1(`select drive_prohibido($1
     sql(`insert into business_drive_rules (business_id, city_id, drive_mode, customer_mode, customer_fee_cents, business_cap_cents, created_by) select business_id, city_id, 'off', 'fixed', 300, 0, created_by from business_drive_rules where id = (select max(id) from business_drive_rules where business_id = '${BIZ}') and drive_mode <> 'off'`);
     await q(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'reparto.drive'`, [flag0.enabled, flag0.scope, flag0.cities]);
     sql(`update items set removed_at = now(), status = 'hidden' where id = ${CERV}`);
+    sql(`update items set removed_at = now(), status = 'hidden' where business_id = '${BIZ}' and name->>'es' = 'Postre ${RUN}'`);
     if (U) sql(`update operations set status = 'cancelled' where user_id = '${U}' and status in ('pending', 'confirmed')`);
     volverHoras();
   }

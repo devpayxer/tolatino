@@ -40,14 +40,14 @@ Cancelar DoorDash cancela **solo el viaje, no el pedido**: el pedido sigue acept
 - **Tu tipo de negocio.** En cada ciudad, To'Latino dice qué negocios pueden usar DoorDash. Al empezar: **comida y mercados**, nunca licorerías, cerveza y vino, tabaquerías ni vape shops. Si el tuyo no está, el bloque de **Entrega** lo dice y tus pedidos los lleva tu equipo.
 - **Artículos que marcas tú.** En **Lo que vendes**, al abrir un plato o un producto, **¿DOORDASH LO PUEDE LLEVAR?**: **Sí, no es nada de esto** (lo normal) o la clase que es: alcohol, tabaco o vape, medicina con receta, cannabis o CBD, armas o municiones, materiales peligrosos, tarjetas de regalo de alto valor, animales vivos. En la lista sale **NO VA CON DOORDASH**. Un producto marcado **21+** cuenta como alcohol aunque no lo marques.
 - **Valor y distancia.** Un pedido que pasa del valor máximo de tu ciudad (al empezar, $300) o una dirección más lejos de lo que DoorDash lleva (al empezar, 10 millas) no va por DoorDash.
-- **Qué pasa con ese pedido.** Nunca se le pide a DoorDash. Si tienes repartidor propio, lo lleva tu equipo como siempre y en **Pedidos** una nota te dice por qué DoorDash no lo lleva. Si no tienes repartidor propio, el cliente ve en el pago «Este pedido lleva … : solo para recoger» y puede cambiar a pickup.
+- **Qué pasa con ese pedido.** Nunca se le pide a DoorDash. Si repartes tú (con **Si mi equipo no puede** o sin DoorDash, tengas o no repartidores registrados), el pedido sale con tu envío y lo llevas tú o tu equipo como siempre; en **Pedidos** una nota te dice por qué DoorDash no lo lleva. Solo si elegiste **Siempre** y no tienes ningún repartidor activo ni app externa, el cliente ve en el pago «Este pedido lleva … : solo para recoger» y puede cambiar a pickup.
 - **Si lo marcas con el pedido ya buscando Dasher,** To'Latino lo saca de DoorDash antes de que lo acepten y el pedido vuelve a tu panel.
 - **Cocinar en casa no es un motivo:** eso lo decide aparte el interruptor de cocinas de casa de tu ciudad.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| El pedido lleva algo que DoorDash no lleva (o pasa del valor o de la distancia) | No se manda a DoorDash: lo lleva tu equipo; sin equipo, el cliente solo puede recogerlo. |
+| El pedido lleva algo que DoorDash no lleva (o pasa del valor o de la distancia) | No se manda a DoorDash: lo llevas tú o tu equipo, con tu envío. Solo con «Siempre» y ningún repartidor activo, el cliente solo puede recogerlo. |
 | DoorDash apagado en tu ciudad | No ves nada de esto: Entrega, Pedidos y Cobros se ven como siempre. |
 | Nadie de tu equipo en línea | El pedido va a DoorDash (con «Si mi equipo no puede») sin avisarte «nadie lo tomó». |
 | El viaje pasa de tu tope | No se manda: vuelve a tu panel con el aviso. |
@@ -97,14 +97,14 @@ Only the owner sees **Cancel DoorDash**, with its cost by state: **searching for
 - **Your kind of business.** In each city, To'Latino says which businesses can use DoorDash. At the start: **food and markets**, never liquor stores, beer and wine, smoke shops or vape shops. If yours is not on the list, the **Delivery** block says so and your team delivers your orders.
 - **Items you mark.** In **What you sell**, open a dish or product: **CAN DOORDASH CARRY IT?** **Yes, none of these** (the usual) or its class: alcohol, tobacco or vape, prescription medicine, cannabis or CBD, weapons or ammunition, hazardous materials, high-value gift cards, live animals. The list shows **NOT BY DOORDASH**. A product marked **21+** counts as alcohol even if you do not mark it.
 - **Value and distance.** An order above your city's maximum value (at the start, $300) or an address farther than DoorDash goes (at the start, 10 miles) does not go by DoorDash.
-- **What happens to that order.** It is never sent to DoorDash. If you have your own driver, your team delivers it as always and **Orders** shows a note with why DoorDash does not carry it. If you have no driver of your own, the customer sees "This order has …: pickup only" at checkout and can switch to pickup.
+- **What happens to that order.** It is never sent to DoorDash. If you deliver yourself (with **If my team can't** or without DoorDash, with or without registered drivers), the order keeps your delivery and you or your team deliver it as always; **Orders** shows a note with why DoorDash does not carry it. Only if you chose **Always** and have no active driver and no external app does the customer see "This order has …: pickup only" at checkout and can switch to pickup.
 - **If you mark it while the order is already looking for a Dasher,** To'Latino pulls it from DoorDash before it is accepted and the order comes back to your dashboard.
 - **Cooking at home is not a reason:** your city's home-kitchen switch decides that separately.
 
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| The order has something DoorDash does not carry (or goes over the value or distance) | It is not sent to DoorDash: your team delivers it; with no team, the customer can only pick it up. |
+| The order has something DoorDash does not carry (or goes over the value or distance) | It is not sent to DoorDash: you or your team deliver it, with your delivery fee. Only with "Always" and no active driver can the customer only pick it up. |
 | DoorDash off in your city | You see none of this: Delivery, Orders and Payouts look as always. |
 | Nobody on your team online | The order goes to DoorDash (with "If my team can't") without the "nobody took it" alert. |
 | The trip goes over your limit | It is not sent: it comes back to your dashboard with a notice. |

@@ -276,7 +276,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
                   <span className="grid flex-none pt-px"><Icon name="warning" size={17} color="var(--tl-danger)" /></span>
                   <div className="min-w-0">
                     <div className="text-[13.5px] font-bold leading-[1.4] text-danger">{soloP}</div>
-                    <div className="mt-[3px] text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/[.72]">{E2(`DoorDash no lleva esto y ${m.negocio.nombre} no tiene repartidor propio para llevarlo.`, `DoorDash does not carry this and ${m.negocio.nombre} has no driver of its own to bring it.`)}</div>
+                    <div className="mt-[3px] text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/[.72]">{E2(`DoorDash no lleva esto y ${m.negocio.nombre} solo entrega con DoorDash.`, `DoorDash does not carry this and ${m.negocio.nombre} only delivers with DoorDash.`)}</div>
                   </div>
                 </div>
                 {est.modes.includes("pickup") && <div className="mt-3 flex"><Button variant="secondary" size="md" onClick={() => cambiaModo("pickup")}>{E2("Cambiar a pickup", "Switch to pickup")}</Button></div>}

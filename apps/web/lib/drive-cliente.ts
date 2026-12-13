@@ -17,7 +17,7 @@ type Q = Parameters<typeof reglaDriveDe>[0];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /* 9dd-4 · Con los artículos del carrito: si DoorDash no lo lleva (driveSePuede, lib/drive-despacho.ts) no hay oferta; y si además el negocio no tiene
-   equipo propio, { soloPickup } con el motivo (la pantalla deja solo pickup, como pedir.ts al enviar). */
+   ninguna forma propia de entregar (soloPickupDrive), { soloPickup } con el motivo (la pantalla deja solo pickup, como pedir.ts al enviar). */
 export type OfertaDrive = { clave: string; cargo: number } | { soloPickup: { es: string; en: string } };
 export async function ofertaDriveCliente(userId: string, negocio: string, direccion: string | null, sub: number, conTarjeta: boolean, articulos: string[] = []): Promise<OfertaDrive | null> {
   if (typeof negocio !== "string" || !negocio || !Number.isSafeInteger(sub) || sub <= 0 || !conTarjeta) return null;

@@ -73,7 +73,9 @@ export async function platoGuardar(negocio: string, itemId: string, p: PlatoIn):
   const left = Math.max(0, Math.min(stk === "qty" ? 999 : 300, Math.round(Number(p?.left) || 0))), par = Math.max(1, Math.min(300, Math.round(Number(p?.par) || 1)));
   const maxQ = Math.max(0, Math.min(99, Math.round(Number(p?.maxQ) || 0))), extra = Math.max(0, Math.min(60, Math.round((Number(p?.extra) || 0) / 5) * 5));
   const tags = [...new Set((Array.isArray(p?.tags) ? p.tags : []).filter((t) => TAGS.has(t)))];
-  const rest = esClaseRestringida(p?.rest) ? p.rest : null;
+  // undefined (una pestaña de antes que no manda la marca) = conserva la guardada; solo null explícito la quita; otra cosa no se acepta.
+  if (p?.rest !== undefined && p.rest !== null && !esClaseRestringida(p.rest)) return no("Vuelve a elegir si DoorDash lo puede llevar.", "Choose again whether DoorDash can carry it.");
+  const restLlega = p?.rest === undefined ? undefined : (p.rest as string | null);
   const tax = Number(p?.tax) === 0 ? 0 : 6, agoU = ["hoy", "vie", "manual"].includes(p?.agoU) ? p.agoU : "hoy";
   return hacer(negocio, async (c, a) => {
     const b = a.negocio.id, mod = await moduloDe(c, b);
@@ -106,6 +108,7 @@ export async function platoGuardar(negocio: string, itemId: string, p: PlatoIn):
     }
     // Lo que no se pide en la app (21+, servicio, solo en la tienda) no se puede pedir en línea.
     const vende = sh?.tienda ? false : sell;
+    const rest = restLlega === undefined ? (prev?.restricted ?? null) : restLlega;
     const vals = [b, p.sec, JSON.stringify({ es: name, en }), JSON.stringify({ es: desc, en: descEn }), cents, tax, fot, vende, ch, !!p?.ago, agoU, stk, left, par, maxQ, tags, extra, !!p?.feat, avail, av ? JSON.stringify(av) : null, grupos,
       mod, sh?.k === "peso" ? "lb" : "u", sh?.k ?? null, sh?.ebt ?? false, sh?.edad ?? 0, sh?.tienda ?? false, sh?.label ? JSON.stringify(sh.label) : null, rest];
     let id = itemId;
