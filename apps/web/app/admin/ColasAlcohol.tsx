@@ -99,7 +99,8 @@ function Paso1({ a, caso, x, t: E2 }: { a: LicAlc; caso: string; x: Ctx; t: EF }
 
 /* ── (2) Un caso de la cola «alc» ── */
 function caso(a: AlcCaso | null, id: string, puedeQuitar: boolean, x: Ctx, E2: EF, en: boolean) {
-  if (!a) return { bloques: [{ type: "empty", icon: "drink", t: E2("Esta cuenta ya no está", "This account is gone"), s: E2("Ciérralo sin acción.", "Close it with no action.") } as Bloque], acts: [] as Acc[], extra: null };
+  const cerrar: Acc = { l: E2("Cerrar sin acción", "Close with no action"), icon: "check", onClick: () => x.setConf({ titulo: E2("¿Por qué se cierra sin acción?", "Why close it with no action?"), nota: "interna", hacer: (m) => alcCasoCerrar(id, false, "", m) }) };
+  if (!a) return { bloques: [{ type: "empty", icon: "drink", t: E2("Esta cuenta ya no está o no es de tus ciudades", "This account is gone or not in your cities"), s: E2("Ciérralo sin acción con el motivo.", "Close it with no action, with the reason.") } as Bloque], acts: [cerrar], extra: null };
   const bloques: Bloque[] = [
     { type: "note", tone: a.motivos.some((m) => m.kind === "id_menor" || m.kind === "menor_reintenta") ? "danger" : "warn", icon: "shield", t: E2("Lo marcó el sistema solo. Revisa los motivos y decide: cerrarlo sin acción o quitar el alcohol a la cuenta. Nunca se guarda la fecha de nacimiento ni la identificación.", "Flagged by the system on its own. Review the reasons and decide: close it with no action or remove alcohol from the account. The date of birth and the ID are never stored.") },
     { type: "rows", k: E2("POR QUÉ", "WHY"), items: a.motivos.map((m, i) => ({ key: `m${i}`, icon: "warning", t: E2(CASO_ALC[m.kind]?.es ?? m.kind, CASO_ALC[m.kind]?.en ?? m.kind), s: `${cuando(m.at, en)}${m.negocio ? ` · ${m.negocio}` : ""}${m.numero ? ` · #${m.numero}` : ""}`, compact: true, chev: false })) },
@@ -112,7 +113,7 @@ function caso(a: AlcCaso | null, id: string, puedeQuitar: boolean, x: Ctx, E2: E
       titulo: E2("Quitar el alcohol a esta cuenta", "Remove alcohol from this account"), sub: E2("Esta cuenta ya no podrá pedir artículos 21+. Lo demás de la cuenta sigue igual. La persona recibe un aviso con el motivo y puede apelar, salvo orden legal.", "This account will no longer be able to order 21+ items. Everything else stays the same. The person gets a notice with the reason and can appeal, unless it is a legal order."),
       elegir: { label: E2("MOTIVO", "REASON"), items: Object.entries(MOTIVO_CUENTA).map(([k, v]) => ({ k, l: E2(v.es, v.en) })) }, peligro: true, cta: E2("Quitar alcohol y avisar", "Remove alcohol and notify"), nota: "persona",
       hacer: (m, e) => alcCasoCerrar(id, true, e ?? "", m) }) } as Acc] : []),
-    { l: E2("Cerrar sin acción", "Close with no action"), icon: "check", onClick: () => x.setConf({ titulo: E2("¿Por qué se cierra sin acción?", "Why close it with no action?"), nota: "interna", hacer: (m) => alcCasoCerrar(id, false, "", m) }) },
+    cerrar,
     { l: E2("Ver la cuenta", "See the account"), icon: "users", onClick: () => x.usuario(a.uid) },
   ];
   return { bloques, acts, extra: null };

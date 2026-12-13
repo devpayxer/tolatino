@@ -39,7 +39,7 @@ export function PapelesPausados({ filas, mas, ciu = {} }: { filas: PausadoPorPap
 }
 /* 9al-7 · Colas › Licencias › «Licencias de licor por vencer» (plan alcohol §7.6): las verificadas que vencen en 30 días o ya vencieron, de las ciudades de quien mira.
    Al vencer, el negocio deja de vender alcohol solo (alcohol_licencia_vigente); la fila abre la pestaña Alcohol de su 360°. */
-export function LicoresPorVencer({ filas, ciu = {} }: { filas: LicVence[]; ciu?: Record<string, string> }) {
+export function LicoresPorVencer({ filas, mas = null, ciu = {} }: { filas: LicVence[]; mas?: string | null; ciu?: Record<string, string> }) {
   const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
   const B: Bloque[] = [
     { type: "head", eye: E2("COLAS · LICENCIAS", "QUEUES · LICENSES"), t: E2("Licencias de licor por vencer", "Liquor licenses expiring"), s: E2("Las verificadas que vencen en 30 días o ya vencieron. Al vencer, el negocio deja de vender alcohol solo; el negocio recibe avisos a 30, 7 y 1 día.", "Verified licenses expiring within 30 days or already expired. On expiry the business stops selling alcohol automatically; it gets notices at 30, 7 and 1 day."), onBack: () => router.push("/admin/colas?cola=lic"), h1: desk ? 26 : 22 },
@@ -48,5 +48,6 @@ export function LicoresPorVencer({ filas, ciu = {} }: { filas: LicVence[]; ciu?:
       tag: cuandoVence(E2, d.dias).toUpperCase(), tone: d.dias < 0 || d.dias <= 7 ? "danger" : "action", chev: true, onClick: () => router.push(`/admin/negocios/${d.negocio}?tab=alc`) })) }
       : { type: "empty", icon: "check", t: E2("Nada por vencer", "Nothing expiring"), s: E2("Ninguna licencia de licor vence en los próximos 30 días.", "No liquor license expires in the next 30 days.") },
   ];
+  if (mas) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => router.push(`/admin/colas/licencias-licor?despues=${encodeURIComponent(mas)}`) }] });
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={B} h1={desk ? 26 : 22} /></div>;
 }

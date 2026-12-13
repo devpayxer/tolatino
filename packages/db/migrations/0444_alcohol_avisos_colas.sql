@@ -5,7 +5,7 @@
 --     misma persona, una identificación de menor o de alguien tomado en la puerta). Quién la ve (queue_roles) y su plazo (cola_sla_alc, Configuración ›
 --     Colas). Sujeto «user» (caso_partes ya tiene su rama: quien es esa persona no lo decide).
 -- (2) alcohol_casos: el porqué de cada caso de la cola (solo inserción; sin fechas de nacimiento ni datos de la identificación: solo el resultado).
---     Lo abren SOLO disparadores: age_attestations (una declaración DESPUÉS de una de menos de 21: lo mismo que alcohol_edad_declarar devuelve como
+--     Cada fila abre o se suma al caso por su disparador (alcohol_casos_cola). Las escriben SOLO disparadores: age_attestations (una declaración DESPUÉS de una de menos de 21: lo mismo que alcohol_edad_declarar devuelve como
 --     despues_de_menor) y alcohol_id_checks (menor o tomado en la mano; o tres pedidos distintos de la persona sin una revisión en regla en 90 días).
 --     Un caso abierto por persona (el índice único de queue_items); cada motivo nuevo suma su fila al mismo caso.
 -- (3) alcohol_bloqueos: lo que el EQUIPO pausa (el alcohol de un negocio, un artículo, o una cuenta que ya no puede pedir alcohol), con motivo, quién y
@@ -19,6 +19,9 @@
 --     alcohol_id_intentos (sus valores no cambian), y nacen alcohol_comision_pct y alcohol_servicio (pregunta F4: 100 % = igual que hoy; fijas hasta la
 --     respuesta del abogado, solo una migración las cambia).
 -- (7) Las plantillas de aviso del alcohol (texto; §3.6).
+-- (8) RLS forzada en alcohol_casos, alcohol_bloqueos y alcohol_confirmaciones (política «sistema»: solo el equipo y el sistema, declarados; la lectura
+--     y el monitor no ven ninguna fila). El panel lee lo suyo por funciones que devuelven solo eso (alcohol_bloqueado, alcohol_pausa_de) y la lista de
+--     Colas por alcohol_caso_resumen. La app no borra propuestas (revoke delete). Un envío nuevo de la licencia cancela su paso 1 abierto.
 -- compatible: tablas, funciones, plantillas y claves nuevas; los checks de queue_items y de config_keys solo SUMAN valores; el disparador de operations
 -- solo actúa sobre operations.alcohol = true, que la app anterior nunca escribe (lo escribe 9al-5). Las claves movidas conservan nombre y valor.
 -- Volver atrás: drop trigger operations_alcohol_mostrador on operations; drop trigger age_attestations_caso on age_attestations; drop trigger
@@ -54,7 +57,7 @@ on conflict (queue, role) do nothing;
 -- ════════════════════ (2) El porqué de cada caso ════════════════════
 create table if not exists alcohol_casos (
   id            bigint generated always as identity primary key,
-  queue_item_id bigint not null references queue_items (id),
+  queue_item_id bigint not null references queue_items (id), -- lo pone alcohol_casos_cola
   kind          text not null check (kind in ('menor_reintenta', 'id_menor', 'id_tomado', 'id_repetido')),
   user_id       uuid not null references users (id),
   city_id       text not null references cities (id),
@@ -71,29 +74,46 @@ create trigger alcohol_casos_inmutable before update or delete on alcohol_casos 
 drop trigger if exists alcohol_casos_sin_truncate on alcohol_casos;
 create trigger alcohol_casos_sin_truncate before truncate on alcohol_casos for each statement execute function reparto_solo_insercion();
 
--- Abre (o suma al abierto) el caso de una persona. Solo la llaman los disparadores de abajo (security definer, como su dueño): esta corre con los
--- permisos de quien la llama (security invoker) y nadie más la puede ejecutar (revoke de abajo).
-create or replace function alcohol_caso_abrir(p_user uuid, p_city text, p_kind text, p_business text, p_op bigint, p_detail jsonb, p_alta boolean)
-  returns bigint language plpgsql security invoker set search_path = public, pg_temp as $$
-declare q bigint;
+-- El caso de la cola: una fila nueva de alcohol_casos lo abre (o se suma al abierto de esa persona) ANTES de guardarse; nadie lo elige a mano.
+-- Un disparador (no una función suelta: la base no tiene una que alguien pueda llamar para abrir casos). Si dos revisiones llegan a la vez, el índice único
+-- de queue_items deja una sola abierta (on conflict do nothing) y la otra la vuelve a leer; si en medio alguien cierra el caso, se reintenta. Si aun así
+-- no hay caso (tres intentos), la fila no se guarda y queda un aviso en el registro: la revisión o la declaración que lo disparó SIEMPRE se guarda.
+create or replace function alcohol_casos_cola() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+declare q bigint; alta boolean := new.kind = 'id_menor' or (new.kind = 'menor_reintenta' and new.detail->>'resultado' = 'ok');
 begin
-  insert into queue_items (queue, subject_kind, subject_id, city_id, priority) values ('alc', 'user', p_user::text, p_city, case when p_alta then 'alta' else 'normal' end)
-  on conflict do nothing returning id into q;
+  for i in 1..3 loop
+    select x.id into q from queue_items x where x.queue = 'alc' and x.subject_kind = 'user' and x.subject_id = new.user_id::text and x.status = 'open'
+     order by x.id desc limit 1 for update;
+    exit when q is not null;
+    insert into queue_items (queue, subject_kind, subject_id, city_id, priority) values ('alc', 'user', new.user_id::text, new.city_id, case when alta then 'alta' else 'normal' end)
+    on conflict do nothing returning id into q;
+    exit when q is not null;
+  end loop;
   if q is null then
-    select id into q from queue_items where queue = 'alc' and subject_kind = 'user' and subject_id = p_user::text and status = 'open' order by id desc limit 1;
-    if q is not null and p_alta then update queue_items set priority = 'alta' where id = q and priority <> 'alta'; end if;
+    raise warning 'alcohol_casos: no se pudo abrir el caso de % (%): la revisión sigue guardada', new.user_id, new.kind;
+    return null;
   end if;
-  if q is null then raise exception 'alcohol_caso_abrir: no se pudo abrir el caso de %', p_user; end if;
-  insert into alcohol_casos (queue_item_id, kind, user_id, city_id, business_id, operation_id, detail) values (q, p_kind, p_user, p_city, p_business, p_op, coalesce(p_detail, '{}'::jsonb));
-  return q;
+  if alta then update queue_items set priority = 'alta' where id = q and priority <> 'alta'; end if;
+  new.queue_item_id := q;
+  new.at := now();
+  return new;
 end $$;
+drop trigger if exists alcohol_casos_cola on alcohol_casos;
+create trigger alcohol_casos_cola before insert on alcohol_casos for each row execute function alcohol_casos_cola();
+
+-- La lista de Colas: el último motivo de un caso y cuántos lleva (sin abrir la tabla: tiene RLS).
+create or replace function alcohol_caso_resumen(p_q bigint) returns text language sql stable security definer set search_path = public, pg_temp as $$
+  select a.kind || '|' || (select count(*) from alcohol_casos z where z.queue_item_id = p_q) from alcohol_casos a where a.queue_item_id = p_q order by a.id desc limit 1
+$$;
+revoke execute on function alcohol_caso_resumen(bigint) from public;
+grant execute on function alcohol_caso_resumen(bigint) to tolatino_app;
 
 -- Una declaración DESPUÉS de una de menos de 21 (la misma regla que alcohol_edad_declarar › despues_de_menor).
 create or replace function age_attestations_caso() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if exists (select 1 from age_attestations a where a.user_id = new.user_id and a.result = 'menor' and a.id < new.id) then
-    perform alcohol_caso_abrir(new.user_id, new.city_id, 'menor_reintenta', null, new.operation_id,
-      jsonb_build_object('resultado', new.result, 'menores', (select count(*) from age_attestations a where a.user_id = new.user_id and a.result = 'menor')), new.result = 'ok');
+    insert into alcohol_casos (kind, user_id, city_id, operation_id, detail) values ('menor_reintenta', new.user_id, new.city_id, new.operation_id,
+      jsonb_build_object('resultado', new.result, 'menores', (select count(*) from age_attestations a where a.user_id = new.user_id and a.result = 'menor')));
   end if;
   return null;
 end $$;
@@ -105,17 +125,19 @@ create or replace function alcohol_id_checks_caso() returns trigger language plp
 declare n int;
 begin
   if new.result = 'menor' then
-    perform alcohol_caso_abrir(new.customer_user_id, new.city_id, 'id_menor', new.business_id, new.operation_id, jsonb_build_object('donde', new.where_at), true);
+    insert into alcohol_casos (kind, user_id, city_id, business_id, operation_id, detail) values ('id_menor', new.customer_user_id, new.city_id, new.business_id, new.operation_id, jsonb_build_object('donde', new.where_at));
   elsif new.result = 'tomado' then
-    perform alcohol_caso_abrir(new.customer_user_id, new.city_id, 'id_tomado', new.business_id, new.operation_id, jsonb_build_object('donde', new.where_at), false);
+    insert into alcohol_casos (kind, user_id, city_id, business_id, operation_id, detail) values ('id_tomado', new.customer_user_id, new.city_id, new.business_id, new.operation_id, jsonb_build_object('donde', new.where_at));
   elsif new.result in ('sin_id', 'se_nego', 'no_esta', 'no_coincide', 'id_vencida') then
-    select count(distinct c.operation_id) into n from alcohol_id_checks c
-     where c.customer_user_id = new.customer_user_id and c.result in ('sin_id', 'se_nego', 'no_esta', 'no_coincide', 'id_vencida')
-       and c.checked_at > now() - interval '90 days';
-    -- Solo al llegar a 3 (y en cada múltiplo): no un caso por cada revisión.
+    -- Cuenta los pedidos cuya ÚLTIMA revisión no salió en regla (uno que falló y después se revisó bien no cuenta).
+    select count(*) into n from (select distinct on (c.operation_id) c.result from alcohol_id_checks c
+                                  where c.customer_user_id = new.customer_user_id and c.checked_at > now() - interval '90 days'
+                                  order by c.operation_id, c.id desc) u
+     where u.result in ('sin_id', 'se_nego', 'no_esta', 'no_coincide', 'id_vencida');
+    -- Solo al llegar a 3 (y en cada múltiplo), con la primera revisión fallida de este pedido: no un caso por cada revisión.
     if n >= 3 and not exists (select 1 from alcohol_id_checks c where c.operation_id = new.operation_id and c.id < new.id
                                 and c.result in ('sin_id', 'se_nego', 'no_esta', 'no_coincide', 'id_vencida')) and n % 3 = 0 then
-      perform alcohol_caso_abrir(new.customer_user_id, new.city_id, 'id_repetido', new.business_id, new.operation_id, jsonb_build_object('pedidos', n, 'dias', 90), false);
+      insert into alcohol_casos (kind, user_id, city_id, business_id, operation_id, detail) values ('id_repetido', new.customer_user_id, new.city_id, new.business_id, new.operation_id, jsonb_build_object('pedidos', n, 'dias', 90));
     end if;
   end if;
   return null;
@@ -175,6 +197,13 @@ $$;
 -- Como su dueño (lee alcohol_bloqueos sin RLS): solo la app la ejecuta.
 revoke execute on function alcohol_bloqueado(text, text) from public;
 grant execute on function alcohol_bloqueado(text, text) to tolatino_app;
+-- La última pausa de un negocio o de un artículo, para su propio panel (el motivo y la explicación que ya recibió en su aviso; sin quién del equipo).
+create or replace function alcohol_pausa_de(p_kind text, p_id text) returns table (paused boolean, motive text, reason text, at timestamptz)
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select b.paused, b.motive, b.reason, b.at from alcohol_bloqueos b where p_kind in ('business', 'item') and b.subject_kind = p_kind and b.subject_id = p_id order by b.id desc limit 1
+$$;
+revoke execute on function alcohol_pausa_de(text, text) from public;
+grant execute on function alcohol_pausa_de(text, text) to tolatino_app;
 
 -- ════════════════════ (4) La confirmación de una segunda persona ════════════════════
 create table if not exists alcohol_confirmaciones (
@@ -212,6 +241,11 @@ begin
      or new.city_id is distinct from old.city_id or new.reason is distinct from old.reason then
     raise exception 'alcohol_confirmaciones: lo propuesto no cambia' using errcode = '23514';
   end if;
+  -- Cancelar también es del equipo activo. La única excepción es la base misma: un envío nuevo de la licencia (alcohol_license_events_reenvio, más abajo)
+  -- cancela el paso 1 que verificaba lo de antes, a nombre de quien la envió. Eso solo pasa desde ese disparador (pg_trigger_depth() > 1).
+  if new.status = 'cancelled' and pg_trigger_depth() < 2 and not exists (select 1 from staff_members m where m.user_id = new.decided_by and m.status = 'active') then
+    raise exception 'alcohol_confirmaciones: la cancela una persona del equipo activa' using errcode = '23514';
+  end if;
   if new.status = 'confirmed' then
     if cuenta_que_queda(new.decided_by) = cuenta_que_queda(old.proposed_by) then raise exception 'alcohol_confirmaciones: la confirma otra persona del equipo' using errcode = '23514'; end if;
     if old.proposed_at < now() - interval '72 hours' then raise exception 'alcohol_confirmaciones: pasó de 72 horas; se propone otra vez' using errcode = '23514'; end if;
@@ -227,10 +261,22 @@ create trigger alcohol_confirmaciones_antes before insert or update or delete on
 drop trigger if exists alcohol_confirmaciones_sin_truncate on alcohol_confirmaciones;
 create trigger alcohol_confirmaciones_sin_truncate before truncate on alcohol_confirmaciones for each statement execute function reparto_solo_insercion();
 
+-- La licencia se envió otra vez (o se corrigió, o se mandó la renovada): el paso 1 que comparó lo de antes ya no vale. Se cancela en la misma transacción.
+create or replace function alcohol_license_events_reenvio() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  update alcohol_confirmaciones set status = 'cancelled', decided_by = new.actor_id
+   where kind = 'licencia_verificar' and subject = new.license_id::text and status = 'open';
+  return null;
+end $$;
+drop trigger if exists alcohol_license_events_reenvio on alcohol_license_events;
+create trigger alcohol_license_events_reenvio after insert on alcohol_license_events for each row when (new.kind = 'enviada' and new.actor_id is not null)
+  execute function alcohol_license_events_reenvio();
+
 -- ════════════════════ (5) La revisión en el mostrador ════════════════════
 create or replace function operations_alcohol_mostrador() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 begin
-  if new.alcohol and new.mode = 'pickup' and new.stage in ('picked_up', 'delivered') and new.stage is distinct from old.stage
+  -- Sin modo cuenta como para recoger (lo mismo que el panel): solo «delivery» lo revisa quien entrega (9al-8).
+  if new.alcohol and new.mode is distinct from 'delivery' and new.stage in ('picked_up', 'delivered') and new.stage is distinct from old.stage
      and alcohol_revision_ok(new.id, null) is null then
     raise exception 'operations_alcohol_mostrador: el pedido % lleva alcohol y no tiene una revisión de identificación en regla', new.id using errcode = '23514', hint = 'sin_revision';
   end if;
@@ -240,8 +286,8 @@ drop trigger if exists operations_alcohol_mostrador on operations;
 create trigger operations_alcohol_mostrador before update of stage on operations for each row execute function operations_alcohol_mostrador();
 
 -- Solo las disparan sus tablas: nadie las ejecuta suelto (security definer).
-revoke execute on function alcohol_caso_abrir(uuid, text, text, text, bigint, jsonb, boolean), age_attestations_caso(), alcohol_id_checks_caso(),
-  alcohol_bloqueos_antes(), alcohol_confirmaciones_antes(), operations_alcohol_mostrador() from public;
+revoke execute on function alcohol_casos_cola(), age_attestations_caso(), alcohol_id_checks_caso(),
+  alcohol_bloqueos_antes(), alcohol_confirmaciones_antes(), alcohol_license_events_reenvio(), operations_alcohol_mostrador() from public;
 
 -- ════════════════════ (6) Configuración › Alcohol ════════════════════
 update config_keys set section = 'alcohol'
@@ -279,6 +325,30 @@ insert into notif_templates (key, grp, pref, sms, title, body, app) values
   ('rep_alc_ramp_vence', 'tx', null, false, '{"es":"Tu constancia RAMP vence pronto","en":"Your RAMP certificate expires soon"}', '{"es":"Vence el {fecha}. Sin ella no recibes pedidos con alcohol.","en":"It expires {fecha}. Without it you get no alcohol orders."}', 'delivery')
 on conflict (key) do nothing;
 
+-- ════════════════════ (8) RLS: solo el equipo y el sistema ven estas tablas (packages/db/rls.json, política «sistema») ════════════════════
+-- El panel del negocio lee su pausa con alcohol_pausa_de y alcohol_bloqueado; la lista de Colas, con alcohol_caso_resumen. La lectura y el monitor, nada.
+alter table alcohol_casos enable row level security;
+alter table alcohol_casos force row level security;
+drop policy if exists acceso on alcohol_casos;
+create policy acceso on alcohol_casos to tolatino_app
+  using (acceso_ve_todo()) with check (acceso_ve_todo());
+
+alter table alcohol_bloqueos enable row level security;
+alter table alcohol_bloqueos force row level security;
+drop policy if exists acceso on alcohol_bloqueos;
+create policy acceso on alcohol_bloqueos to tolatino_app
+  using (acceso_ve_todo()) with check (acceso_ve_todo());
+
+alter table alcohol_confirmaciones enable row level security;
+alter table alcohol_confirmaciones force row level security;
+drop policy if exists acceso on alcohol_confirmaciones;
+create policy acceso on alcohol_confirmaciones to tolatino_app
+  using (acceso_ve_todo()) with check (acceso_ve_todo());
+
 select tolatino_privilegios();
+-- Nada se borra: la app no tiene delete en las propuestas (su disparador también lo niega). Casos y pausas: tolatino_privilegios ya quita update y delete.
+revoke delete on alcohol_confirmaciones from tolatino_app;
+-- Los casos los escriben solo los disparadores (como su dueño): la app solo los lee.
+revoke insert on alcohol_casos from tolatino_app;
 
 commit;

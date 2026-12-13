@@ -6,7 +6,7 @@
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useState, type ComponentType, type ReactNode } from "react";
-import type { AlcCatalogo } from "@/lib/admin-alcohol";
+import type { AlcCatalogo, Propuesta } from "@/lib/admin-alcohol";
 import { CLASES_ALCOHOL, CLASE_ALCOHOL_NOMBRE, ZONAS_ALCOHOL, ZONA_ALCOHOL, horaDeMinuto, mlAOz, type ClaseAlcohol } from "@/lib/alcohol-comun";
 import type { ReglaAlcohol } from "@/lib/alcohol-reglas";
 import { alcCatalogoConfirmar, alcPropuestaCancelar, reglaProponer, zonaProponer, zonaRetirarProponer } from "./acciones-alcohol";
@@ -24,10 +24,30 @@ export function CatalogoAlcohol({ d, puede, desk, setConf, run, historial }: { d
   const tramo = (t: [number, number] | null) => (t ? `${horaDeMinuto(t[0])} – ${horaDeMinuto(t[1])}` : E2("Cerrado", "Closed"));
   const cuando = (iso: string) => new Date(iso).toLocaleString(en ? "en-US" : "es-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
   const sinAbogado = d.reglas.some((r) => !r.abogado);
+  const si = (v: unknown) => (v ? E2("sí", "yes") : E2("no", "no"));
+  const zonaL = (k: unknown) => { const z = ZONA_ALCOHOL[String(k) as keyof typeof ZONA_ALCOHOL]; return z ? E2(z.es, z.en) : String(k); };
+  /* El paso 2 muestra lo que cambia: antes (la versión vigente o la zona) → después (lo propuesto), con la marca del abogado. */
+  const antesDespues = (p: Propuesta): string[] => {
+    const x = p.payload as { tipo?: string; ml?: Record<string, unknown>; entrega?: unknown; transportista?: boolean; ramp?: boolean; soloTarjeta?: boolean; unPedidoActivo?: boolean; abogado?: boolean; nombre?: string; zips?: unknown; zona?: string };
+    if (p.kind === "regla_version") {
+      const r = d.reglas.find((y) => y.tipo === x.tipo), L: string[] = [];
+      for (const k of CLASES_ALCOHOL) { const a = r ? r.ml[k] : null, b = Number(x.ml?.[k]); if (a !== b) L.push(`${E2(CLASE_ALCOHOL_NOMBRE[k].es, CLASE_ALCOHOL_NOMBRE[k].en)}: ${a ?? "—"} → ${b} ml`); }
+      const ent = Array.isArray(x.entrega) ? (x.entrega as ClaseAlcohol[]) : [], nom = (l: ClaseAlcohol[]) => (l.length ? l.map((k) => E2(CLASE_ALCOHOL_NOMBRE[k]?.es ?? k, CLASE_ALCOHOL_NOMBRE[k]?.en ?? k)).join(", ") : E2("nada", "nothing"));
+      if (!r || [...r.entrega].sort().join() !== [...ent].sort().join()) L.push(`${E2("Entrega", "Delivers")}: ${r ? nom(r.entrega) : "—"} → ${nom(ent)}`);
+      for (const [k, t] of [["transportista", E2("Licencia de transportista", "Transporter license")], ["ramp", "RAMP"], ["soloTarjeta", E2("Solo con tarjeta", "Card only")], ["unPedidoActivo", E2("Un pedido a la vez", "One order at a time")], ["abogado", E2("Confirmado por el abogado", "Confirmed by the lawyer")]] as const)
+        if (!r || !!r[k] !== !!x[k]) L.push(`${t}: ${r ? si(r[k]) : "—"} → ${si(x[k])}`);
+      return L.length ? L : [E2("Sin cambios frente a la versión vigente", "No changes from the current version")];
+    }
+    if (p.kind === "zona_agregar") return [`${E2("Nueva", "New")}: ${String(x.nombre ?? "")} · ${zonaL((p.payload as { tipo?: string }).tipo)} · ${Array.isArray(x.zips) ? (x.zips as string[]).join(", ") : ""}`];
+    const z = d.zonas.find((y) => y.id === String(x.zona));
+    return [`${E2("Se retira", "Retired")}: ${z ? `${z.nombre} · ${z.zips.join(", ")}` : String(x.zona ?? "")}`];
+  };
+  const confirmar = (p: Propuesta) => setConf({ titulo: E2("Confirmar · paso 2 de 2", "Confirm · step 2 of 2"), sub: `${E2("Antes → después", "Before → after")}: ${antesDespues(p).join(" · ")}. ${E2(`Lo propuso ${p.quien}: «${p.motivo ?? ""}». Al confirmar, rige ya.`, `Proposed by ${p.quien}: “${p.motivo ?? ""}”. Once confirmed, it applies now.`)}`,
+    cta: E2("Confirmar", "Confirm"), ini: E2("Revisé el antes y el después", "I reviewed the before and after"), nota: "interna", hacer: (m) => alcCatalogoConfirmar(p.id, m) });
   const prop: Bloque[] = d.propuestas.length ? [{ type: "group", k: E2("ESPERAN A OTRA PERSONA", "WAITING FOR ANOTHER PERSON") }, { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : undefined, items: d.propuestas.map((p) => ({
     key: p.id, icon: p.kind === "regla_version" ? "law" : "pin", t: p.kind === "regla_version" ? E2(`Versión nueva · ${tipoL(String(p.payload.tipo))}`, `New version · ${tipoL(String(p.payload.tipo))}`) : p.kind === "zona_agregar" ? E2(`Zona nueva · ${String(p.payload.nombre)}`, `New area · ${String(p.payload.nombre)}`) : E2("Retirar una zona", "Retire an area"),
-    s: `${p.quien} · ${cuando(p.at)}${p.motivo ? ` · ${p.motivo}` : ""}`, tag: p.mia ? E2("TUYA", "YOURS") : E2("PASO 2", "STEP 2"), tone: "action", compact: true, chev: false,
-    acts: puede ? [...(!p.mia ? [{ l: E2("Confirmar", "Confirm"), v: "primary", onClick: () => run(() => alcCatalogoConfirmar(p.id)) }] : []),
+    s: `${antesDespues(p).join(" · ")} — ${p.quien} · ${cuando(p.at)}${p.motivo ? ` · ${p.motivo}` : ""}`, tag: p.mia ? E2("TUYA", "YOURS") : E2("PASO 2", "STEP 2"), tone: "action", compact: true, chev: false,
+    acts: puede ? [...(!p.mia ? [{ l: E2("Confirmar", "Confirm"), v: "primary", onClick: () => confirmar(p) }] : []),
       { l: E2("Cancelar", "Cancel"), v: "secondary", onClick: () => setConf({ titulo: E2("¿Por qué se cancela?", "Why is it cancelled?"), nota: "interna", hacer: (m) => alcPropuestaCancelar(p.id, m) }) }] : undefined })) }] : [];
 
   if (editando) return <ReglaNueva r={editando} tipo={tipoL(editando.tipo)} onBack={() => setEditando(null)} setConf={setConf} />;

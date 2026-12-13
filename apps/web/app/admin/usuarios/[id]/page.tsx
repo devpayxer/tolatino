@@ -8,7 +8,7 @@ import { U360 } from "../../U360";
 /* ADM-USR · 360° de una persona (pantalla completa, como el prototipo por defecto en Usuarios). ?tab= la pestaña. */
 const TABS = new Set(["resumen", "act", "din", "seguridad", "confianza", "privacidad", "alc", "comunidad", "soporte", "compa"]);
 const SUBS = new Set(["pub", "cm", "seg", "pym", "cup"]);
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; sub?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; sub?: string; dec?: string; rev?: string }> }) {
   const s = await requerir("usr", "ver");
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const u = await usuario360(s, id);
@@ -29,6 +29,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const cif = await U.cifras360(u.id);
   const din = !s.puede("tx", "ver") ? undefined : tab === "din" ? await U.dinero360(u.id) : null;
   // 9al-7 · Alcohol: declaraciones de edad, revisiones de identificación y si puede pedir alcohol (se lee solo en su pestaña).
-  const alc = tab === "alc" ? await (await import("@/lib/admin-alcohol")).alcoholDePersona(s, u.id) : null;
-  return <U360 alc={alc} alcPuede={s.puede("usr", "retirar")} cif={cif} din={din} pri={pri} cpa={cpa} sop={sop} act={act} u={u} tab={tab} sub={SUBS.has(sp.sub ?? "") ? sp.sub! : "pub"} com={com} pts={pts} mon={mon} topeAjuste={s.role === "admin" ? 5000 : 500} topeMonedas={s.role === "admin" ? 1000 : 500} />;
+  const alc = tab === "alc" ? await (await import("@/lib/admin-alcohol")).alcoholDePersona(s, u.id, { dec: typeof sp.dec === "string" ? sp.dec : null, rev: typeof sp.rev === "string" ? sp.rev : null }) : null;
+  return <U360 alc={alc} alcPuede={s.puede("usr", "retirar") && !u.yoMismo} cif={cif} din={din} pri={pri} cpa={cpa} sop={sop} act={act} u={u} tab={tab} sub={SUBS.has(sp.sub ?? "") ? sp.sub! : "pub"} com={com} pts={pts} mon={mon} topeAjuste={s.role === "admin" ? 5000 : 500} topeMonedas={s.role === "admin" ? 1000 : 500} />;
 }

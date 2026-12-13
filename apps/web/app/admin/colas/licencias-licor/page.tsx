@@ -7,9 +7,10 @@ import { LicoresPorVencer } from "../../PapelesVencen";
 
 /* 9al-7 · Colas › Licencias › licencias de licor por vencer. Lo ve quien ve la cola de Licencias (lic), de sus ciudades. */
 export const dynamic = "force-dynamic";
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ despues?: string }> }) {
   const s = await requerir("colas", "ver");
   if (!colasVisibles(s).includes("lic")) notFound();
-  const [filas, ciu] = await Promise.all([licenciasLicorVencen(s, 30), nombresCiudades()]);
-  return <LicoresPorVencer ciu={ciu} filas={filas} />;
+  const sp = await searchParams;
+  const [{ filas, mas }, ciu] = await Promise.all([licenciasLicorVencen(s, 30, typeof sp.despues === "string" ? sp.despues : null), nombresCiudades()]);
+  return <LicoresPorVencer ciu={ciu} filas={filas} mas={mas} />;
 }

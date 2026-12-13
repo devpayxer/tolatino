@@ -11,6 +11,7 @@ import { auditar, staff, type Staff } from "@/lib/admin";
 import { colasVisibles } from "@/lib/admin-colas";
 import { avisar, avisarNegocio } from "@/lib/avisos";
 import { tx } from "@/lib/db";
+import { txAcceso } from "@/lib/acceso-db";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
@@ -23,6 +24,7 @@ import type { ResAdm } from "./acciones-colas";
 type EF = (es: string, en: string) => string;
 type Bi = { es: string; en: string };
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
+const CIUDAD = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 const ID = /^\d{1,18}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, FECHA = /^\d{4}-\d{2}-\d{2}$/, NEG = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/;
 const limpio = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim() : "");
 /* El motivo: de 3 a 300 letras (lo que guardan la base y la librería). */
@@ -43,6 +45,18 @@ const LICENCIAS = (s: Staff) => s.puede("colas", "aprobar") && colasVisibles(s).
 const NEGOCIOS = (s: Staff) => s.puede("neg", "editar");
 const CUENTAS = (s: Staff) => s.puede("usr", "retirar");
 const CATALOGO = (s: Staff) => s.puede("cat", "editar");
+/* Los casos de la cola «alc» los cierra quien decide esa cola; quitar el alcohol a la cuenta pide además usr:retirar. */
+const CASOS = (s: Staff) => s.puede("colas", "aprobar") && colasVisibles(s).includes("alc");
+
+/* La huella de lo que se comparó en el paso 1: si el negocio cambia el número, el documento o la envía otra vez, el paso 2 ya no confirma lo mismo. */
+type Huella = { licencia: string; numero: string | null; doc: string | null; evento: string | null };
+async function huellaDe(c: PoolClient, licencia: string): Promise<Huella | null> {
+  return (await c.query<Huella>(
+    `select l.id::text as licencia, l.number as numero, coalesce(al.renew_doc_key, al.doc_key) as doc,
+            (select max(e.id)::text from alcohol_license_events e where e.license_id = l.id and e.kind = 'enviada') as evento
+       from licenses l join alcohol_licenses al on al.license_id = l.id where l.id = $1::bigint`, [licencia])).rows[0] ?? null;
+}
+const mismaHuella = (a: Partial<Huella> | null | undefined, b: Huella | null) => !!a && !!b && a.licencia === b.licencia && (a.numero ?? null) === b.numero && (a.doc ?? null) === b.doc && (a.evento ?? null) === b.evento;
 
 /* La licencia de licor viva de un negocio: id, negocio, ciudad (para la acción que viene de la ficha 360). */
 async function licDe(c: PoolClient, licencia: string) {
@@ -64,7 +78,7 @@ export async function licAlcProponer(caso: string, d: DatosLic, motivo: string):
   if (!FECHA.test(String(d.vence))) return no(E2("Escribe el vencimiento como sale en el registro.", "Enter the expiration as shown in the registry."));
   for (const b of [d.vino, d.rtd, d.domingo, d.transportista]) if (typeof b !== "boolean") return no(E2("Marca los permisos como salen en el registro.", "Mark the permits as shown in the registry."));
   if (d.transportista && !FECHA.test(String(d.transportistaVence))) return no(E2("Escribe el vencimiento de la licencia de transportista.", "Enter the transporter license expiration."));
-  const r = await tx(async (c) => {
+  const r = await txAcceso({ equipo: s.id }, async (c) => {
     const q = (await c.query<{ id: string; sujeto: string; ciudad: string | null; status: string }>(
       `select id::text, subject_id as sujeto, city_id as ciudad, status from queue_items where id = $1::bigint and queue = 'lic' for update`, [caso])).rows[0];
     if (!q || !enCiudad(s, q.ciudad)) return E2("Ese caso no existe.", "That case does not exist.");
@@ -78,7 +92,9 @@ export async function licAlcProponer(caso: string, d: DatosLic, motivo: string):
       return E2("Ya hay un paso 1 esperando a otra persona.", "A step 1 is already waiting for another person.");
     // Una propuesta vieja (más de 72 h) se cancela sola para dejar la nueva.
     await c.query(`update alcohol_confirmaciones set status = 'cancelled', decided_by = $2::uuid where kind = 'licencia_verificar' and subject = $1 and status = 'open'`, [l.id, s.id]);
-    const payload = { tipo: d.tipo, vence: d.vence, vino: d.vino, rtd: d.rtd, domingo: d.domingo, transportista: d.transportista, transportistaVence: d.transportista ? d.transportistaVence : null };
+    const huella = await huellaDe(c, l.id);
+    if (!huella) return E2("Esa licencia ya no está.", "That license is gone.");
+    const payload = { tipo: d.tipo, vence: d.vence, vino: d.vino, rtd: d.rtd, domingo: d.domingo, transportista: d.transportista, transportistaVence: d.transportista ? d.transportistaVence : null, huella };
     await c.query(`insert into alcohol_confirmaciones (kind, subject, city_id, payload, reason, proposed_by) values ('licencia_verificar', $1, $2, $3::jsonb, $4, $5::uuid)`,
       [l.id, l.ciudad, JSON.stringify(payload), m, s.id]);
     await auditar(c, { actor: s.id, action: "licencia_alcohol.proponer", targetKind: "business", targetId: l.negocio, city: l.ciudad, before: { licencia: "licencia de licor", paso: "en revisión" },
@@ -98,8 +114,8 @@ export async function licAlcConfirmar(propuesta: string): Promise<ResAdm> {
   if (!ID.test(String(propuesta))) return no(E2("Ese paso ya no existe.", "That step no longer exists."));
   let aviso: { negocio: string; vence: string; licencia: string } | null = null;
   try {
-    const r = await tx(async (c) => {
-      const p = (await c.query<{ licencia: string; ciudad: string | null; payload: DatosLic; propuso: string; vieja: boolean }>(
+    const r = await txAcceso({ equipo: s.id }, async (c) => {
+      const p = (await c.query<{ licencia: string; ciudad: string | null; payload: DatosLic & { huella?: Partial<Huella> }; propuso: string; vieja: boolean }>(
         `select subject as licencia, city_id as ciudad, payload, proposed_by::text as propuso, proposed_at < now() - interval '72 hours' as vieja
            from alcohol_confirmaciones where id = $1::bigint and kind = 'licencia_verificar' and status = 'open' for update`, [propuesta])).rows[0];
       if (!p || !enCiudad(s, p.ciudad)) return E2("Ese paso ya no existe.", "That step no longer exists.");
@@ -108,6 +124,13 @@ export async function licAlcConfirmar(propuesta: string): Promise<ResAdm> {
       const l = await licDe(c, p.licencia);
       if (!l) return E2("Esa licencia ya no está.", "That license is gone.");
       if (await esSuNegocio(c, s.id, l.negocio)) return E2("Este negocio es tuyo: la confirma otra persona del equipo.", "This business is yours: another team member confirms it.");
+      // Lo que se confirma es lo que se comparó: si la licencia cambió desde el paso 1 (número, documento o un envío nuevo), el paso 1 se cancela.
+      if (!mismaHuella(p.payload.huella, await huellaDe(c, l.id))) {
+        await c.query(`update alcohol_confirmaciones set status = 'cancelled', decided_by = $2::uuid where id = $1::bigint`, [propuesta, s.id]);
+        await auditar(c, { actor: s.id, action: "licencia_alcohol.cancelar", targetKind: "business", targetId: l.negocio, city: l.ciudad, before: { paso: "paso 1 de 2" },
+          after: { paso: "cancelado: la licencia cambió desde el paso 1", ref: { propuesta, licencia: l.id } }, reason: "La licencia cambió desde el paso 1" });
+        return E2("La licencia cambió desde el paso 1 (número, documento o un envío nuevo): el paso 1 se canceló y hay que hacerlo otra vez.", "The license changed since step 1 (number, document or a new submission): step 1 was cancelled and has to be done again.");
+      }
       await c.query(`update alcohol_confirmaciones set status = 'confirmed', decided_by = $2::uuid where id = $1::bigint`, [propuesta, s.id]);
       const d = p.payload;
       const v: ResLic = await verificarLicenciaAlcohol(c, { licencia: p.licencia, staff: s.id, tipo: d.tipo, vence: d.vence,
@@ -135,14 +158,17 @@ export async function alcPropuestaCancelar(propuesta: string, motivo: string): P
   const m = motivoDe(motivo);
   if (!ID.test(String(propuesta))) return no(E2("Ese paso ya no existe.", "That step no longer exists."));
   if (!m) return no(E2("Escribe el motivo (de 3 a 300 letras).", "Write the reason (3 to 300 characters)."));
-  const r = await tx(async (c) => {
+  const r = await txAcceso({ equipo: s.id }, async (c) => {
     const p = (await c.query<{ kind: string; subject: string; ciudad: string | null }>(
       `select kind, subject, city_id as ciudad from alcohol_confirmaciones where id = $1::bigint and status = 'open' for update`, [propuesta])).rows[0];
-    if (!p || !enCiudad(s, p.ciudad)) return E2("Ese paso ya no existe.", "That step no longer exists.");
-    const puede = p.kind === "licencia_verificar" ? s.puede("colas", "aprobar") && colasVisibles(s).includes("lic") : s.puede("cat", "editar");
+    if (!p || (p.ciudad !== null ? !enCiudad(s, p.ciudad) : s.ciudadesRol.length > 0)) return E2("Ese paso ya no existe.", "That step no longer exists.");
+    const puede = p.kind === "licencia_verificar" ? LICENCIAS(s) : CATALOGO(s);
     if (!puede) return E2("Tu rol no decide esto.", "Your role doesn’t decide this.");
-    await c.query(`update alcohol_confirmaciones set status = 'cancelled', decided_by = $2::uuid where id = $1::bigint`, [propuesta, s.id]);
+    // Una licencia es de un negocio: si es el suyo, ni siquiera cancela su paso 1.
     const neg = p.kind === "licencia_verificar" ? (await licDe(c, p.subject))?.negocio ?? null : null;
+    if (p.kind === "licencia_verificar" && !neg) return E2("Esa licencia ya no está.", "That license is gone.");
+    if (await esSuNegocio(c, s.id, neg)) return E2("Este negocio es tuyo: lo decide otra persona del equipo.", "This business is yours: another team member decides it.");
+    await c.query(`update alcohol_confirmaciones set status = 'cancelled', decided_by = $2::uuid where id = $1::bigint`, [propuesta, s.id]);
     await auditar(c, { actor: s.id, action: p.kind === "licencia_verificar" ? "licencia_alcohol.cancelar" : "alcohol.propuesta_cancelar", targetKind: neg ? "business" : "alcohol_rule",
       targetId: neg ?? p.subject, city: p.ciudad, before: { paso: "paso 1 de 2" }, after: { paso: "cancelado", ref: { propuesta } }, reason: m });
     return null;
@@ -162,7 +188,7 @@ export async function licAlcRechazar(caso: string, motivo: string): Promise<ResA
   if (!m) return no(E2("Escribe el motivo para el negocio (de 3 a 300 letras).", "Write the reason for the business (3 to 300 characters)."));
   let neg: string | null = null;
   try {
-    const r = await tx(async (c) => {
+    const r = await txAcceso({ equipo: s.id }, async (c) => {
       const q = (await c.query<{ id: string; sujeto: string; ciudad: string | null; status: string }>(
         `select id::text, subject_id as sujeto, city_id as ciudad, status from queue_items where id = $1::bigint and queue = 'lic' for update`, [caso])).rows[0];
       if (!q || !enCiudad(s, q.ciudad)) return E2("Ese caso no existe.", "That case does not exist.");
@@ -175,6 +201,8 @@ export async function licAlcRechazar(caso: string, motivo: string): Promise<ResA
       if (!v.ok) throw new Alto(bi(v.msg, E2));
       // Una renovación rechazada deja la licencia vigente y su caso abierto: se cierra aquí.
       await c.query(`update queue_items set status = 'decided', decision = 'not_found', reason = $2, decided_by = $3::uuid, decided_at = now() where id = $1::bigint and status = 'open'`, [q.id, m, s.id]);
+      await auditar(c, { actor: s.id, action: "licencia_alcohol.rechazar", targetKind: "business", targetId: l.negocio, city: l.ciudad, before: { licencia: "licencia de licor", paso: "en revisión" },
+        after: { licencia: "no se pudo verificar", ref: { licencia: l.id, caso: q.id } }, reason: m });
       neg = l.negocio;
       return null;
     });
@@ -197,7 +225,7 @@ export async function licAlcRevocar(negocio: string, motivo: string): Promise<Re
   if (!NEG.test(String(negocio))) return no(E2("Ese negocio no existe.", "That business does not exist."));
   if (!m) return no(E2("Escribe el motivo para el negocio (de 3 a 300 letras).", "Write the reason for the business (3 to 300 characters)."));
   try {
-    const r = await tx(async (c) => {
+    const r = await txAcceso({ equipo: s.id }, async (c) => {
       const id = (await c.query<{ id: string }>(`select l.id::text from licenses l join license_kinds k on k.key = l.kind and k.alcohol
                                                    where l.business_id = $1 and l.member_id is null and l.status <> 'withdrawn' order by l.created_at desc limit 1`, [negocio])).rows[0]?.id;
       const l = id ? await licDe(c, id) : null;
@@ -206,6 +234,8 @@ export async function licAlcRevocar(negocio: string, motivo: string): Promise<Re
       await c.query(`update alcohol_confirmaciones set status = 'cancelled', decided_by = $2::uuid where kind = 'licencia_verificar' and subject = $1 and status = 'open'`, [l.id, s.id]);
       const v = await revocarLicenciaAlcohol(c, { licencia: l.id, staff: s.id, motivo: m });
       if (!v.ok) throw new Alto(bi(v.msg, E2));
+      await auditar(c, { actor: s.id, action: "licencia_alcohol.revocar", targetKind: "business", targetId: l.negocio, city: l.ciudad, before: { licencia: "licencia de licor verificada" },
+        after: { licencia: "revocada: el alcohol deja de venderse", ref: { licencia: l.id } }, reason: m });
       return null;
     });
     if (r) return no(r);
@@ -236,7 +266,7 @@ async function hacer(negocio: string, item: string | null, pausar: boolean, clav
   if (typeof pausar !== "boolean" || !Object.hasOwn(L, clave)) return no(E2("Elige el motivo.", "Choose the reason."));
   if (!m) return no(E2("Escribe la explicación para el negocio (de 3 a 300 letras).", "Write the explanation for the business (3 to 300 characters)."));
   let nombreArt = "";
-  const r = await tx(async (c) => {
+  const r = await txAcceso({ equipo: s.id }, async (c) => {
     const b = (await c.query<{ ciudad: string; nombre: string }>(`select city_id as ciudad, name as nombre from businesses where id = $1 for update`, [negocio])).rows[0];
     if (!b || !enCiudad(s, b.ciudad)) return E2("Ese negocio no existe.", "That business does not exist.");
     if (await esSuNegocio(c, s.id, negocio)) return E2("Este negocio es tuyo: lo decide otra persona del equipo.", "This business is yours: another team member decides it.");
@@ -264,7 +294,7 @@ async function hacer(negocio: string, item: string | null, pausar: boolean, clav
 }
 
 /* ═══ Quitar o devolver el alcohol a una cuenta (Usuario 360 y la cola «alc») ═══ Lo demás de la cuenta sigue igual. «Orden legal» no se apela. */
-async function cuenta(c: PoolClient, s: Staff, uid: string, quitar: boolean, clave: string, m: string, E2: EF): Promise<string | null> {
+async function cuentaSinAlcohol(c: PoolClient, s: Staff, uid: string, quitar: boolean, clave: string, m: string, E2: EF): Promise<string | null> {
   const u = (await c.query<{ ciudad: string | null; staff: boolean }>(
     `select home_city_id as ciudad, exists (select 1 from staff_members x where x.user_id = u.id and x.status = 'active') as staff from users u where id = $1::uuid for update`, [uid])).rows[0];
   if (!u || !enCiudad(s, u.ciudad)) return E2("Esa cuenta no existe.", "That account does not exist.");
@@ -291,7 +321,7 @@ export async function alcCuenta(uid: string, quitar: boolean, clave: string, mot
   if (!UUID.test(String(uid))) return no(E2("Esa cuenta no existe.", "That account does not exist."));
   if (typeof quitar !== "boolean" || !Object.hasOwn(quitar ? MOTIVO_CUENTA : MOTIVO_REANUDAR, clave)) return no(E2("Elige el motivo.", "Choose the reason."));
   if (!m) return no(E2("Escribe el motivo para la persona (de 3 a 300 letras).", "Write the reason for the person (3 to 300 characters)."));
-  const r = await tx((c) => cuenta(c, s, uid, quitar, clave, m, E2));
+  const r = await txAcceso({ equipo: s.id }, (c) => cuentaSinAlcohol(c, s, uid, quitar, clave, m, E2));
   if (r) return no(r);
   await avisarCuenta(uid, quitar, clave, m);
   listo();
@@ -302,14 +332,14 @@ export async function alcCuenta(uid: string, quitar: boolean, clave: string, mot
 export async function alcCasoCerrar(caso: string, quitar: boolean, clave: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!s || !s.puede("colas", "aprobar") || !colasVisibles(s).includes("alc")) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  if (!s || !CASOS(s)) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
   if (quitar && !s.puede("usr", "retirar")) return no(E2("Tu rol no puede quitar el alcohol a una cuenta: ciérralo sin acción o pásalo a quien pueda.", "Your role can’t remove alcohol from an account: close it with no action or hand it to someone who can."));
   const m = motivoDe(motivo);
   if (!ID.test(String(caso))) return no(E2("Ese caso no existe.", "That case does not exist."));
   if (quitar && !Object.hasOwn(MOTIVO_CUENTA, clave)) return no(E2("Elige el motivo.", "Choose the reason."));
   if (!m) return no(E2("Escribe el motivo (de 3 a 300 letras).", "Write the reason (3 to 300 characters)."));
   let uid = "";
-  const r = await tx(async (c) => {
+  const r = await txAcceso({ equipo: s.id }, async (c) => {
     const q = (await c.query<{ id: string; sujeto: string; ciudad: string | null; status: string }>(
       `select id::text, subject_id as sujeto, city_id as ciudad, status from queue_items where id = $1::bigint and queue = 'alc' and subject_kind = 'user' for update`, [caso])).rows[0];
     if (!q || !enCiudad(s, q.ciudad)) return E2("Ese caso no existe.", "That case does not exist.");
@@ -318,7 +348,7 @@ export async function alcCasoCerrar(caso: string, quitar: boolean, clave: string
     if (k.desconocido) return E2("No se pudo saber de quién es este caso: lo decide otra persona del equipo.", "Could not tell whose case this is: another team member decides.");
     if (await esSuPersona(c, s.id, ...k.cuentas)) return E2("Este caso es sobre tu cuenta: lo decide otra persona del equipo.", "This case is about your account: another team member decides.");
     uid = q.sujeto;
-    if (quitar) { const e = await cuenta(c, s, q.sujeto, true, clave, m, E2); if (e) return e; }
+    if (quitar) { const e = await cuentaSinAlcohol(c, s, q.sujeto, true, clave, m, E2); if (e) return e; }
     await c.query(`update queue_items set status = 'decided', decision = $2, reason = $3, decided_by = $4::uuid, decided_at = now() where id = $1::bigint`, [q.id, quitar ? "sin_alcohol" : "sin_accion", m, s.id]);
     await auditar(c, { actor: s.id, action: "alcohol.caso.cerrar", targetKind: "user", targetId: q.sujeto, city: q.ciudad, before: { caso: "abierto" },
       after: { caso: quitar ? "cerrado: sin alcohol" : "cerrado sin acción", ref: { caso: q.id } }, reason: m });
@@ -352,9 +382,11 @@ export async function zonaProponer(d: { ciudad: string | null; tipo: string; nom
   if (!s) return no(E2("Tu rol no cambia las direcciones sin alcohol.", "Your role doesn’t change the no-alcohol addresses."));
   const m = motivoDe(motivo), nombre = limpio(d?.nombre);
   if (!d || !esZonaAlcohol(d.tipo)) return no(E2("Elige el tipo de zona.", "Choose the area type."));
+  if (d.ciudad !== null && (typeof d.ciudad !== "string" || !CIUDAD.test(d.ciudad))) return no(E2("Esa ciudad no existe.", "That city does not exist."));
   if (d.ciudad === null ? s.ciudadesRol.length > 0 : !enCiudad(s, d.ciudad)) return no(E2("Esa ciudad no es tuya.", "That city isn’t yours."));
   if (nombre.length < 2 || nombre.length > 120) return no(E2("Escribe el nombre de la zona.", "Write the area name."));
-  const zips = Array.isArray(d.zips) ? [...new Set(d.zips.map((z) => String(z).trim()).filter(Boolean))] : [];
+  // En orden (como los guarda la base): la zona se nombra por su primer código, el mismo sin importar cómo se escribieron.
+  const zips = Array.isArray(d.zips) ? [...new Set(d.zips.map((z) => String(z).trim()).filter(Boolean))].sort() : [];
   if (!zips.length || zips.length > 200 || !zips.every((z) => /^\d{5}$/.test(z))) return no(E2("Pon los códigos postales de 5 números, separados por coma.", "Enter 5-digit ZIP codes, separated by commas."));
   if (!m || m.length > 200) return no(E2("Escribe el motivo (de 3 a 200 letras).", "Write the reason (3 to 200 characters)."));
   return proponer(s, "zona_agregar", `${d.ciudad ?? "pa"}:${zips[0]}`, d.ciudad, { ciudad: d.ciudad, tipo: d.tipo, nombre, zips }, m, E2);
@@ -372,7 +404,7 @@ export async function zonaRetirarProponer(zona: string, motivo: string): Promise
   return proponer(s, "zona_retirar", zona, ciudad.ciudad, { zona }, m, E2);
 }
 async function proponer(s: Staff, kind: string, subject: string, ciudad: string | null, payload: Record<string, unknown>, m: string, E2: EF): Promise<ResAdm> {
-  const r = await tx(async (c) => {
+  const r = await txAcceso({ equipo: s.id }, async (c) => {
     if ((await c.query(`select 1 from alcohol_confirmaciones where kind = $1 and subject = $2 and status = 'open' and proposed_at > now() - interval '72 hours'`, [kind, subject])).rowCount)
       return E2("Ya hay un cambio igual esperando a otra persona.", "The same change is already waiting for another person.");
     await c.query(`update alcohol_confirmaciones set status = 'cancelled', decided_by = $3::uuid where kind = $1 and subject = $2 and status = 'open'`, [kind, subject, s.id]);
@@ -381,23 +413,29 @@ async function proponer(s: Staff, kind: string, subject: string, ciudad: string 
     await auditar(c, { actor: s.id, action: kind === "regla_version" ? "alcohol.regla_proponer" : "alcohol.zona_proponer", targetKind: kind === "regla_version" ? "alcohol_rule" : "alcohol_area",
       targetId: subject, city: ciudad, before: null, after: { paso: "paso 1 de 2: falta otra persona", ref: { propuesta: id } }, reason: m });
     return null;
+  }).catch((e: unknown) => {
+    // Otra persona propuso lo mismo en el mismo instante (índice único de una propuesta abierta por cambio).
+    if ((e as { code?: string })?.code === "23505") return E2("Ya hay un cambio igual esperando a otra persona.", "The same change is already waiting for another person.");
+    throw e;
   });
   if (r) return no(r);
   listo();
   return { ok: true, mensaje: E2("Paso 1 listo. Otra persona del equipo lo confirma para que valga.", "Step 1 done. Another team member confirms it for it to count.") };
 }
 /* Paso 2: OTRA persona confirma la regla o la zona; la librería escribe con su sesión. */
-export async function alcCatalogoConfirmar(propuesta: string): Promise<ResAdm> {
+export async function alcCatalogoConfirmar(propuesta: string, nota: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien(CATALOGO);
   if (!s) return no(E2("Tu rol no cambia reglas ni zonas.", "Your role doesn’t change rules or areas."));
   if (!ID.test(String(propuesta))) return no(E2("Ese paso ya no existe.", "That step no longer exists."));
+  const n = motivoDe(nota);
+  if (!n) return no(E2("Escribe qué revisaste (de 3 a 300 letras).", "Write what you reviewed (3 to 300 characters)."));
   try {
-    const r = await tx(async (c) => {
+    const r = await txAcceso({ equipo: s.id }, async (c) => {
       const p = (await c.query<{ kind: string; subject: string; ciudad: string | null; payload: Record<string, unknown>; motivo: string; propuso: string; vieja: boolean }>(
         `select kind, subject, city_id as ciudad, payload, reason as motivo, proposed_by::text as propuso, proposed_at < now() - interval '72 hours' as vieja
            from alcohol_confirmaciones where id = $1::bigint and kind in ('regla_version', 'zona_agregar', 'zona_retirar') and status = 'open' for update`, [propuesta])).rows[0];
-      if (!p || (p.ciudad !== null && !enCiudad(s, p.ciudad))) return E2("Ese paso ya no existe.", "That step no longer exists.");
+      if (!p || (p.ciudad !== null ? !enCiudad(s, p.ciudad) : s.ciudadesRol.length > 0)) return E2("Ese paso ya no existe.", "That step no longer exists.");
       if (await esSuPersona(c, s.id, p.propuso)) return E2("Tú lo propusiste: lo confirma otra persona del equipo.", "You proposed it: another team member confirms it.");
       if (p.vieja) return E2("Pasó de 72 horas: hay que proponerlo otra vez.", "It’s over 72 hours old: it has to be proposed again.");
       await c.query(`update alcohol_confirmaciones set status = 'confirmed', decided_by = $2::uuid where id = $1::bigint`, [propuesta, s.id]);
@@ -409,6 +447,9 @@ export async function alcCatalogoConfirmar(propuesta: string): Promise<ResAdm> {
           ? await agregarZona(c, { staff: s.id, ciudad: x.ciudad ?? null, tipo: x.tipo, nombre: x.nombre, zips: x.zips, motivo: p.motivo })
           : await retirarZona(c, { staff: s.id, id: p.subject, motivo: p.motivo });
       if (!v.ok) throw new Alto(bi(v.msg, E2));
+      // Quién confirmó y qué revisó (la librería ya dejó el cambio en la auditoría con el motivo de quien lo propuso).
+      await auditar(c, { actor: s.id, action: "alcohol.confirmar", targetKind: p.kind === "regla_version" ? "alcohol_rule" : "alcohol_area", targetId: p.subject, city: p.ciudad,
+        before: { paso: "paso 1 de 2" }, after: { paso: "confirmado por otra persona", ref: { propuesta } }, reason: n });
       return null;
     });
     if (r) return no(r);

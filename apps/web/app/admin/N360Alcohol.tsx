@@ -5,6 +5,7 @@
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { ComponentType } from "react";
+import { useRouter } from "next/navigation";
 import type { AlcNegocio } from "@/lib/admin-alcohol";
 import { CLASE_ALCOHOL_NOMBRE, ESTADO_LICENCIA_ALCOHOL, EVENTO_LICENCIA_ALCOHOL, mlAOz, type ClaseAlcohol } from "@/lib/alcohol-comun";
 import { MOTIVO_PAUSA_ART, MOTIVO_PAUSA_NEG, MOTIVO_REANUDAR, MOTIVO_REVOCAR_LIC } from "@/lib/admin-alcohol-comun";
@@ -17,7 +18,7 @@ const A = UI as unknown as Record<"AdminNote" | "AdminList", ComponentType<any>>
 export type PuedeAlc = { pausar: boolean; revocar: boolean };
 
 export function N360Alcohol({ a, id, nombre, desk, setConf, puede }: { a: AlcNegocio; id: string; nombre: string; desk: boolean; setConf: (c: Confirmar) => void; puede: PuedeAlc }) {
-  const { E2 } = useE2(), en = E2("", "x") === "x";
+  const { E2 } = useE2(), en = E2("", "x") === "x", router = useRouter();
   const fecha = (iso: string | null) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric", timeZone: iso.length === 10 ? "UTC" : "America/New_York" }) : "—");
   const l = a.lic, vende = !!l && (l.estado === "verificada" || l.estado === "por_vencer") && !a.pausa;
   const tono = !l ? "neutral" : l.estado === "verificada" ? "signal" : l.estado === "por_vencer" ? "pro" : l.estado === "revision" ? "action" : "danger";
@@ -49,6 +50,8 @@ export function N360Alcohol({ a, id, nombre, desk, setConf, puede }: { a: AlcNeg
     key: x.id, icon: "drink", t: x.nombre || E2("Artículo", "Item"), s: `${E2(CLASE_ALCOHOL_NOMBRE[x.clase as ClaseAlcohol]?.es ?? x.clase, CLASE_ALCOHOL_NOMBRE[x.clase as ClaseAlcohol]?.en ?? x.clase)} · ${x.ml} ml (${mlAOz(x.ml)} oz)${x.abv != null ? ` · ${x.abv} %` : ""}`,
     tag: x.pausado ? E2("PAUSADO", "PAUSED") : "21+", tone: x.pausado ? "danger" : "ink", compact: true, chev: false,
     acts: puede.pausar ? [{ l: x.pausado ? E2("Reanudar", "Resume") : E2("Pausar", "Pause"), v: "secondary", onClick: () => pausarArt(x.id, x.nombre, !x.pausado) }] : undefined })) : [{ key: "0", icon: "drink", t: E2("Sin artículos con alcohol", "No alcohol items"), s: E2("El negocio los clasifica en su panel.", "The business classifies them in its dashboard."), compact: true, chev: false }] });
+  // Página siguiente de artículos (cursor, regla 12).
+  if (a.masArt) B.push({ type: "acts", items: [{ l: E2("Ver más artículos", "See more items"), v: "secondary", onClick: () => router.push(`/admin/negocios/${encodeURIComponent(id)}?tab=alc&art=${a.masArt}`) }] });
   const acts = [
     ...(puede.pausar ? [{ l: a.pausa ? E2("Reanudar el alcohol", "Resume alcohol") : E2("Pausar el alcohol", "Pause alcohol"), v: a.pausa ? "action" : "danger", icon: a.pausa ? "check" : "ban", onClick: () => pausarNeg(!a.pausa) }] : []),
     ...(puede.revocar && l && (l.estado === "verificada" || l.estado === "por_vencer") ? [{ l: E2("Revocar la licencia", "Revoke the license"), v: "danger", icon: "ban", onClick: revocar }] : []),

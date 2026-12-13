@@ -112,7 +112,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
             (select o.number || '|' || coalesce((select nullif(trim(coalesce(ua.first_name, '') || ' ' || coalesce(ua.last_name, '')), '') from audit_entries e join users ua on ua.id = uuid_o_nulo(e.actor_id)
                                                   where e.action = 'drive.soltar_soporte_firma' and e.target_kind = 'drive_delivery' and e.target_id = q.subject_id and e.actor_kind = 'staff' order by e.at desc, e.id desc limit 1), '')
                from drive_deliveries dd join operations o on o.id = dd.operation_id where q.queue = 'firmar' and dd.id = entero_o_nulo(q.subject_id)) as fsig,
-            (select a.kind || '|' || count(*) over () from alcohol_casos a where q.queue = 'alc' and a.queue_item_id = q.id order by a.id desc limit 1) as alck
+            case when q.queue = 'alc' then alcohol_caso_resumen(q.id) end as alck
        from unnest(array(
               select q.id from queue_items q ${UNE_TICKET}
                where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))
@@ -308,7 +308,7 @@ export async function caso(s: Staff, id: string) {
   // 9al-7 · Alcohol: el caso de una persona que marcó el sistema (0444): sus motivos, sus declaraciones y revisiones, y si ya no puede pedir alcohol.
   if (q.queue === "alc") {
     const alc = q.subject_kind === "user" ? await (await import("./admin-alcohol")).alcDeCaso(s, q.id, q.subject_id) : null;
-    return { ...base, negocio, alc, puedeQuitarAlc: s.puede("usr", "retirar") };
+    return { ...base, negocio, alc, puedeQuitarAlc: s.puede("usr", "retirar") && !suyoP && !pk.desconocido };
   }
   // 5d · Comunidad: la foto que el modelo marcó o no pudo revisar (no se ve hasta decidir), la publicación o el comentario reportado o
   // marcado, la persona reportada y la apelación (lo apelado solo con la apelación abierta; un mensaje de vecino, solo ese mensaje).

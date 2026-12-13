@@ -5,6 +5,9 @@
 //   2. Las pausas (alcohol_bloqueos): solo una persona del equipo activa; nunca sobre su negocio ni sobre su cuenta; el artículo, del negocio; nada se
 //      cambia ni se borra; alcohol_bloqueado lee la última fila (pausar y reanudar son filas); PUBLIC no la ejecuta, la app sí.
 //   3. Los casos (alcohol_casos): nada se cambia ni se borra.
+//   5. RLS en alcohol_casos, alcohol_bloqueos y alcohol_confirmaciones (política «sistema»): sin declarar, con «negocio:», con otra persona y con
+//      tolatino_lectura, cero filas; con «equipo:», todas. El panel lee su pausa por alcohol_pausa_de y la lista de Colas por alcohol_caso_resumen.
+//   6. Un envío nuevo de la licencia cancela su paso 1 abierto; cancelar a mano es del equipo activo.
 //   4. Lo que el Super Admin lee de las tablas con RLS (age_attestations, alcohol_id_checks): sin declarar quién pide, cero filas; con «equipo:», todas
 //      (por eso lib/admin-alcohol.ts y admin-tx.ts leen con qAcceso({ equipo })); con «negocio:», ninguna revisión (el panel no las lee: usa
 //      alcohol_revision_ok).
@@ -63,14 +66,17 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     const p2 = (await prop(ana, 'vino-t1')).r.rows[0].id;
     ok(/no cambia/.test((await app(EQ, `update alcohol_confirmaciones set payload = '{"x":2}'::jsonb where id = $1::bigint`, [p2])).e ?? ''), 'lo propuesto no cambia');
     ok(/no cambia/.test((await app(EQ, `update alcohol_confirmaciones set proposed_by = $2::uuid where id = $1::bigint`, [p2, bea])).e ?? ''), 'quien propuso no se cambia');
-    ok(/nada se borra/.test((await app(EQ, `delete from alcohol_confirmaciones where id = $1::bigint`, [p2])).e ?? ''), 'nada se borra');
+    ok(/permission denied/.test((await app(EQ, `delete from alcohol_confirmaciones where id = $1::bigint`, [p2])).e ?? '') && /nada se borra/.test(await q(`delete from alcohol_confirmaciones where id = $1::bigint`, [p2]).then(() => '', (e) => String(e.message))),
+      'nada se borra (la app no tiene el permiso; el dueño, el disparador)');
     await atrasar(`update alcohol_confirmaciones set proposed_at = now() - interval '73 hours' where id = $1::bigint`, [p2]);
     ok(/72 horas/.test((await conf(p2, bea)).e ?? ''), 'pasadas 72 horas no se confirma');
+    ok(/la cancela una persona del equipo activa/.test((await app(EQ, `update alcohol_confirmaciones set status = 'cancelled', decided_by = $2::uuid where id = $1::bigint`, [p2, dario])).e ?? ''), 'quien no es del equipo no cancela');
+    ok(/la cancela una persona del equipo activa/.test((await app(EQ, `update alcohol_confirmaciones set status = 'cancelled', decided_by = $2::uuid where id = $1::bigint`, [p2, cora])).e ?? ''), 'ni una persona dada de baja');
     ok(!(await app(EQ, `update alcohol_confirmaciones set status = 'cancelled', decided_by = $2::uuid where id = $1::bigint`, [p2, ana])).e, 'cancelar sí (también quien propuso): no decide nada');
 
     console.log('\n2. Las pausas');
-    const item = (await v1(`select id::text from items where business_id = $1 order by id limit 1`, [NEG])).id;
-    const itemOtro = (await v1(`select id::text from items where business_id <> $1 order by id limit 1`, [NEG]))?.id;
+    const item = (await v1(`select items.id::text as id from items where business_id = $1 order by items.id limit 1`, [NEG])).id;
+    const itemOtro = (await v1(`select items.id::text as id from items where business_id <> $1 order by items.id limit 1`, [NEG]))?.id;
     const dueno = (await v1(`select owner_user_id::text as u from businesses where id = $1`, [NEG])).u;
     const pausa = (por, kind, sujeto, negocio, paused = true) => app(EQ, `insert into alcohol_bloqueos (subject_kind, subject_id, business_id, paused, motive, reason, by_staff) values ($1, $2, $3, $4, 'otro', 'Prueba de la pausa', $5::uuid) returning id::text`, [kind, sujeto, negocio, paused, por]);
     ok(/equipo activa/.test((await pausa(dario, 'business', NEG, NEG)).e ?? ''), 'quien no es del equipo no pausa');
@@ -114,6 +120,39 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     ok(rok.r && rok.r.rows[0].sin === true, 'y alcohol_revision_ok responde al panel sin mostrarle las filas');
     const att = await app('', `select count(*)::int as n from age_attestations`, []);
     ok(att.r && att.r.rows[0].n === 0, 'las declaraciones de edad: sin declarar quién pide, cero');
+
+    console.log('\n5. RLS en casos, pausas y paso doble');
+    await q(`insert into alcohol_confirmaciones (kind, subject, city_id, payload, reason, proposed_by) values ('regla_version', 'rls-t1', null, '{"x":1}'::jsonb, 'Prueba de RLS', $1::uuid)`, [ana]);
+    const lectura = async (t) => { try { return { r: await conSp(async () => { await C.query('set session authorization tolatino_lectura'); try { return await C.query(t); } finally { await C.query('reset session authorization').catch(() => {}); } }) }; } catch (e) { return { e: String(e.message) }; } };
+    for (const t of ['alcohol_casos', 'alcohol_bloqueos', 'alcohol_confirmaciones']) {
+      const tot = Number((await v1(`select count(*) from ${t}`)).count);
+      const n = async (acc) => { const x = await app(acc, `select count(*)::int as n from ${t}`); return x.r ? x.r.rows[0].n : x.e; };
+      const rl = await lectura(`select count(*)::int as n from ${t}`);
+      const [sin, neg, otro, eq] = [await n(''), await n(`negocio:${NEG}`), await n(`usuario:${dario}`), await n(EQ)];
+      ok(tot >= 1 && sin === 0 && neg === 0 && otro === 0 && eq === tot && ((rl.r && rl.r.rows[0].n === 0) || /permission denied/.test(rl.e ?? '')),
+        `${t}: sin declarar ${sin}, negocio ${neg}, otra persona ${otro}, tolatino_lectura ${rl.r ? rl.r.rows[0].n : 'sin permiso'} → 0; equipo ${eq} de ${tot}`);
+    }
+    await app(EQ, `insert into alcohol_bloqueos (subject_kind, subject_id, business_id, paused, motive, reason, by_staff) values ('business', $1, $1, true, 'otro', 'Prueba de RLS', $2::uuid)`, [NEG, ana]);
+    const pz = await app(`negocio:${NEG}`, `select p.paused, p.reason from alcohol_pausa_de('business', $1) p`, [NEG]);
+    ok(pz.r && pz.r.rows[0]?.paused === true && pz.r.rows[0]?.reason === 'Prueba de RLS', 'el panel (negocio:) lee SU pausa por alcohol_pausa_de, sin abrir la tabla');
+    const pzU = await app(`negocio:${NEG}`, `select count(*)::int as n from alcohol_pausa_de('user', $1)`, [dario]);
+    ok(pzU.r && pzU.r.rows[0].n === 0, 'alcohol_pausa_de no responde por una cuenta (solo negocio y artículo)');
+    const rs = await app('', `select alcohol_caso_resumen($1::bigint) as k`, [qi]);
+    ok(rs.r && /^id_tomado\|1$/.test(rs.r.rows[0].k ?? ''), `alcohol_caso_resumen da el último motivo y cuántos (${rs.r ? rs.r.rows[0].k : rs.e})`);
+    const fpub = await v1(`select has_function_privilege('public', 'alcohol_pausa_de(text, text)', 'execute') as a, has_function_privilege('public', 'alcohol_caso_resumen(bigint)', 'execute') as b,
+                                  has_function_privilege('tolatino_app', 'alcohol_pausa_de(text, text)', 'execute') as c, has_function_privilege('tolatino_lectura', 'alcohol_caso_resumen(bigint)', 'execute') as d`);
+    ok(!fpub.a && !fpub.b && fpub.c && !fpub.d, 'las funciones de lectura: PUBLIC y tolatino_lectura no, la app sí');
+    const rel = await v1(`select bool_and(c.relrowsecurity and c.relforcerowsecurity) as f from pg_class c where c.relname in ('alcohol_casos', 'alcohol_bloqueos', 'alcohol_confirmaciones')`);
+    ok(rel.f === true, 'las tres con RLS encendida y forzada');
+
+    console.log('\n6. Un envío nuevo de la licencia cancela su paso 1');
+    const lic = (await v1(`select l.id::text as id from licenses l where l.business_id = $1 order by l.id limit 1`, [NEG]))?.id;
+    if (lic) {
+      const pl = (await v1(`insert into alcohol_confirmaciones (kind, subject, city_id, payload, reason, proposed_by) values ('licencia_verificar', $1, 'hzl', '{"x":1}'::jsonb, 'Paso 1 de prueba', $2::uuid) returning id::text`, [lic, ana])).id;
+      await q(`insert into alcohol_license_events (license_id, business_id, city_id, kind, actor, actor_id) values ($1::bigint, $2, 'hzl', 'enviada', 'negocio', $3::uuid)`, [lic, NEG, dario]);
+      const st = await v1(`select status, decided_by::text as d from alcohol_confirmaciones where id = $1::bigint`, [pl]);
+      ok(st.status === 'cancelled' && st.d === dario, `el paso 1 abierto se cancela solo, a nombre de quien la envió (${st.status})`);
+    } else ok(false, `${NEG} no tiene ninguna licencia para la prueba`);
   } catch (e) {
     fallas++; console.log(`  ✗ la prueba se cayó: ${String(e?.stack ?? e).slice(0, 600)}`);
   } finally {

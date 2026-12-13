@@ -1,7 +1,8 @@
 // Prueba al revés de alcoholPanelYAdmin (9al-7 · plan alcohol.md §7.1, §7.2, §7.6; BQ y CA): el paso doble de la licencia, las reglas y las zonas (otra
 // persona del equipo, en 72 h, sin cambiar lo propuesto, confirmado ANTES de escribir), que la cola general y la ficha 360 no decidan una licencia de licor,
 // que «Lo recogió» de un pedido con alcohol pida la revisión en regla, que pausas y casos sean de solo inserción, que el panel entre con su parte, clasifique
-// solo con licencia vigente y no escriba nada de la identificación, y que F4 nazca fija. Cada caso mete UN defecto en lo que cuida y el guardián tiene que
+// solo con licencia vigente y no escriba nada de la identificación, que F4 nazca fija, la RLS de las tres tablas y las puertas de cada acción
+// (revisión de Fable: los diez defectos que el guardián no cazaba). Cada caso mete UN defecto en lo que cuida y el guardián tiene que
 // fallar con SU mensaje (y solo ese); después se restaura y vuelve a quedar limpio. De punta a punta: pruebas/e2e/alc9al7recoger.cjs y alc9al7rls.cjs.
 // Corre el guardián integrado (node guardianes/run.mjs --solo alcoholPanelYAdmin) si ya está en run.mjs; si no, el fragmento.
 const ENT = require('../lib/entorno.cjs');
@@ -43,7 +44,31 @@ const casos = [
   // (5) El panel.
   [PA, '  const a = await entrar(id, "cat");\n', '  const a = await entrar(id, "page");\n', 'clasificar con la parte de Tu página', 'alcArticulo entra con su parte'],
   [PA, "    if (v && !(await licenciaAlcoholVigente(c, a.negocio.id))) return no(", "    if (v && false) return no(", 'clasificar sin licencia vigente', 'alcArticulo clasifica alcohol solo con la licencia vigente'],
-  [PA, '  const r = await revisarId(a.yo.id, "equipo", op, e);\n', '  const r = await revisarId(a.yo.id, "equipo", op, e);\n  await db().query(`insert into audit_entries (actor_kind, actor_id, action, after) values (\'user\', $1, \'x\', $2::jsonb)`, [a.yo.id, JSON.stringify(e)]);\n', 'guardar la identificación tecleada', 'alcRevisar pasa por revisarId como «equipo» y no escribe nada más'],
+  [PA, '  if (!r.ok) return { ok: false, mensaje: r.msg };\n  // Su renglón', '  if (!r.ok) return { ok: false, mensaje: r.msg };\n  await db().query(`insert into audit_entries (actor_kind, actor_id, action, after) values (\'user\', $1, \'x\', $2::jsonb)`, [a.yo.id, JSON.stringify(e)]);\n  // Su renglón', 'guardar la identificación tecleada', 'alcRevisar pasa por revisarId como «equipo»'],
+  [PA, 'resultado: r.resultado, ref: { revision: r.id } }', 'resultado: r.resultado, e, ref: { revision: r.id } }', 'meter lo tecleado en la auditoría', 'alcRevisar pasa por revisarId como «equipo»'],
+  [PA, 'nacimiento: dia(e.nacimiento), vence: dia(e.vence)', 'nacimiento: e.nacimiento, vence: e.vence', 'pasar las fechas MM/DD/AAAA sin convertir', 'alcRevisar pasa por revisarId como «equipo»'],
+  [PA, '  const a = await entrar(id, "ord");\n  if (!a) return SIN_ACCESO;\n  if (a.soloVer) return SIN_ACCESO;\n', '  const a = await entrar(id, "ord");\n  if (!a) return SIN_ACCESO;\n', 'revisar con el panel de solo mirar', 'alcRevisar: quien solo mira el panel'],
+  [PA, "where business_id = $1 and number = $2 and kind = 'order' and alcohol`, [a.negocio.id, numero]", "where number = $2 and kind = 'order' and alcohol and $1::text is not null`, [a.negocio.id, numero]", 'buscar el pedido en cualquier negocio', 'alcRevisar busca el pedido SOLO en su negocio'],
+  // (7) RLS.
+  [M, 'alter table alcohol_bloqueos force row level security;\n', '', 'RLS sin forzar en las pausas', 'alcohol_bloqueos: RLS encendida y forzada'],
+  [M, 'revoke delete on alcohol_confirmaciones from tolatino_app;\n', '', 'dejar a la app borrar propuestas', 'la app no borra propuestas'],
+  [M, 'revoke insert on alcohol_casos from tolatino_app;\n', '', 'dejar a la app escribir casos', 'la app no escribe casos'],
+  ['apps/web/lib/panel-alcohol.ts', "from alcohol_pausa_de('business', $1) p`", "from alcohol_bloqueos p where p.subject_kind = 'business' and p.subject_id = $1 order by p.id desc limit 1`", 'el panel abre la tabla del equipo', 'el panel no abre las tablas del equipo'],
+  // (8) Las puertas.
+  [AA, 'const CASOS = (s: Staff) => s.puede("colas", "aprobar") && colasVisibles(s).includes("alc");', 'const CASOS = (s: Staff) => s.puede("colas", "ver") && colasVisibles(s).includes("alc");', 'cerrar casos sin colas:aprobar', 'alcCasoCerrar exige CASOS'],
+  [AA, 'const LICENCIAS = (s: Staff) => s.puede("colas", "aprobar") && colasVisibles(s).includes("lic");', 'const LICENCIAS = (s: Staff) => !!s;', 'cualquier rol decide licencias', 'LICENCIAS = colas:aprobar'],
+  [AA, 'const enCiudad = (s: Staff, ciudad: string | null) => !s.cities.length || (!!ciudad && s.cities.includes(ciudad));', 'const enCiudad = (s: Staff, ciudad: string | null) => !!s || !!ciudad;', 'la ciudad siempre vale', 'enCiudad: todas solo sin ciudades'],
+  [AA, '    await auditar(c, { actor: s.id, action: `alcohol.${item', '    void ({ actor: s.id, action: `alcohol.${item', 'pausar sin auditoría', 'hacer: cada pausa'],
+  [AA, "and kind = 'licencia_verificar' and status = 'open' for update", "and kind = 'licencia_verificar' for update", 'confirmar una propuesta ya decidida', 'licAlcConfirmar lee solo la propuesta ABIERTA'],
+  [AA, '      if (!p || !enCiudad(s, p.ciudad)) return E2("Ese paso ya no existe.", "That step no longer exists.");\n      if (await esSuPersona(c, s.id, p.propuso)) return E2("Tú hiciste el paso 1', '      if (!p) return E2("Ese paso ya no existe.", "That step no longer exists.");\n      if (await esSuPersona(c, s.id, p.propuso)) return E2("Tú hiciste el paso 1', 'confirmar una licencia de otra ciudad', 'licAlcConfirmar lee solo la propuesta ABIERTA'],
+  [AA, 'if (!mismaHuella(p.payload.huella, await huellaDe(c, l.id))) {', 'if (false) {', 'confirmar una licencia que cambió desde el paso 1', 'el paso 2 confirma lo mismo que comparó el paso 1'],
+  [AA, '    if (await esSuNegocio(c, s.id, neg)) return E2("Este negocio es tuyo: lo decide otra persona del equipo.", "This business is yours: another team member decides it.");\n', '', 'cancelar el paso 1 de su propio negocio', 'alcPropuestaCancelar: una licencia de su negocio'],
+  [CONF, "where m.user_id = new.proposed_by and m.status = 'active'", 'where m.user_id = new.proposed_by', 'que proponga alguien dado de baja', 'lo propone una persona del equipo activa'],
+  [CONF, "if new.status = 'cancelled' and pg_trigger_depth() < 2 and not exists", "if false and not exists", 'que cancele quien no es del equipo', 'cancelar también es del equipo activo'],
+  [M, "for each row when (new.kind = 'enviada' and new.actor_id is not null)", "for each row when (new.kind = 'verificada' and new.actor_id is not null)", 'un envío nuevo no cancela el paso 1', 'un envío nuevo de la licencia cancela su paso 1'],
+  [M, 'create trigger alcohol_casos_sin_truncate before truncate on alcohol_casos', 'create trigger alcohol_casos_sin_truncate before delete on alcohol_casos', 'vaciar los casos con truncate', 'alcohol_casos no se vacía con truncate'],
+  [MOS, '     and alcohol_revision_ok(new.id, null) is null then', "     and new.kind = 'order' and alcohol_revision_ok(new.id, null) is null then", 'la regla del mostrador solo para Comida', 'no se limita por kind'],
+  [MOS, "new.mode is distinct from 'delivery'", "new.mode = 'pickup'", 'un pedido sin modo se entrega sin revisión', 'no se entrega sin una revisión en regla'],
   // (6) F4.
   [M, "    false, '{\"es\":\"Pregunta F4 abierta: queda igual que hoy hasta la respuesta del abogado. Solo una migración aprobada por el fundador la cambia.\",\"en\":\"Open question F4: it stays as today until the lawyer answers. Only a migration approved by the founder changes it.\"}', null, 2406)",
     "    true, null, null, 2406)", 'cargo de servicio editable', 'alcohol_servicio nace fija'],

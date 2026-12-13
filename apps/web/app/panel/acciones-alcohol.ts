@@ -6,7 +6,7 @@ import { accesoPanel, type Acceso } from "@/lib/panel";
 import { enviarLicenciaAlcohol, renovarLicenciaAlcohol, licenciaAlcoholVigente } from "@/lib/alcohol-licencia";
 import { revisarId, type EntradaRevision } from "@/lib/alcohol-id";
 import { CLASES_ALCOHOL, CLASE_ALCOHOL_NOMBRE, CLAVE_LICENCIA_ALCOHOL, type ClaseAlcohol } from "@/lib/alcohol-comun";
-import { fechaIso } from "@/lib/admin-alcohol-comun";
+import { fechaIso, vendeAlcohol } from "@/lib/admin-alcohol-comun";
 import type { Res } from "./acciones";
 
 /* 9al-7 (plan docs/diseno/plan/alcohol.md §7.1) · El alcohol desde el panel del negocio: enviar y renovar la licencia de licor (Tu página › Licencias, parte
@@ -16,7 +16,7 @@ import type { Res } from "./acciones";
 type Bi = { es: string; en: string };
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
-const conAlcohol = (cat: string) => Object.hasOwn(CLAVE_LICENCIA_ALCOHOL, cat) && cat !== "NEG-NOCHE"; // Noche (botellas) queda fuera: decisión F5
+const conAlcohol = (cat: string) => vendeAlcohol(cat) && Object.hasOwn(CLAVE_LICENCIA_ALCOHOL, cat); // Comida y Mercados (admin-alcohol-comun); Noche queda fuera: F5
 
 async function entrar(id: unknown, parte: string): Promise<Acceso | null> {
   if (!(await mismoOrigen())) return null;
@@ -92,9 +92,14 @@ export async function alcRevisar(id: string, numero: string, e: EntradaRevision)
   if (!a) return SIN_ACCESO;
   if (a.soloVer) return SIN_ACCESO;
   if (typeof numero !== "string" || !/^\d{1,12}$/.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
+  if (!e || typeof e !== "object") return no("Ese pedido no existe.", "That order does not exist.");
   const op = (await db().query<{ id: string }>(`select id::text from operations where business_id = $1 and number = $2 and kind = 'order' and alcohol`, [a.negocio.id, numero])).rows[0]?.id;
   if (!op) return no("Este pedido no lleva alcohol.", "This order has no alcohol.");
-  const r = await revisarId(a.yo.id, "equipo", op, e);
+  // La pantalla escribe las fechas como MM/DD/AAAA (lo que sale en la identificación); revisarId lee AAAA-MM-DD. Se pasan sin guardarse en ningún lado.
+  const dia = (v: unknown) => (typeof v === "string" ? fechaIso(v) ?? v : v);
+  const r = await revisarId(a.yo.id, "equipo", op, e.vista === true ? { ...e, nacimiento: dia(e.nacimiento), vence: dia(e.vence) } : e);
   if (!r.ok) return { ok: false, mensaje: r.msg };
+  // Su renglón de auditoría: el pedido, quién y el resultado (nunca las fechas ni datos de la identificación).
+  await tx((c) => auditar(c, a, "panel.alcohol_revision", null, { pedido: numero, resultado: r.resultado, ref: { revision: r.id } }));
   return { ok: true, mensaje: r.msg, entregar: r.entregar, resultado: r.resultado } as Res & { entregar: boolean; resultado: string };
 }

@@ -8,14 +8,20 @@
 //     La acción de confirmar (licAlcConfirmar, alcCatalogoConfirmar) marca la confirmación con quien confirma ANTES de verificar la licencia o de escribir
 //     la regla o la zona, y pasa su propio id (staff: s.id). verificarLicenciaAlcohol solo se llama desde licAlcConfirmar.
 // (2) La cola general (decidirLicencia) y la ficha 360 (licencia) NO deciden una licencia de licor: leen k.alcohol y se niegan antes de escribir licenses.
-// (3) El mostrador: operations_alcohol_mostrador (su última definición) no deja pasar a «picked_up»/«delivered» un pedido con alcohol para recoger sin
-//     alcohol_revision_ok, y su disparador sigue en operations (before update of stage). pedidoPaso solo traduce su hint (sin_revision) a palabras.
+// (3) El mostrador: operations_alcohol_mostrador (su última definición) no deja pasar a «picked_up»/«delivered» un pedido con alcohol para recoger
+//     (o sin modo; de cualquier tipo de pedido) sin alcohol_revision_ok, y su disparador sigue en operations (before update of stage). pedidoPaso solo traduce su hint (sin_revision) a palabras.
 // (4) Solo inserción: alcohol_casos y alcohol_bloqueos con su disparador *_inmutable; alcohol_bloqueos_antes exige equipo activo, que no sea su negocio
 //     (es_su_negocio) ni uno mismo.
 // (5) El panel: cada acción de app/panel/acciones-alcohol.ts entra con su parte (entrar(id, "page"|"cat"|"ord")) antes de leer o escribir; clasificar un
-//     artículo exige licenciaAlcoholVigente; la revisión del mostrador pasa por revisarId con quien = "equipo" y no escribe nada más (ni auditoría ni
-//     inserción: las fechas de la identificación no salen de revisarId).
+//     artículo exige licenciaAlcoholVigente; quien solo mira (soloVer) no escribe; la revisión del mostrador busca el pedido en SU negocio, pasa por
+//     revisarId con quien = "equipo" con las fechas de la pantalla convertidas (MM/DD/AAAA → fechaIso) y solo deja su auditoría con el resultado (las
+//     fechas de la identificación no salen de revisarId).
 // (6) F4: alcohol_comision_pct y alcohol_servicio nacen con editable = false (solo una migración aprobada las cambia).
+// (7) RLS (revisión de Fable): alcohol_casos, alcohol_bloqueos y alcohol_confirmaciones con RLS forzada y la política «sistema», listadas en
+//     packages/db/rls.json; la app no borra propuestas ni escribe casos; el panel lee lo suyo por alcohol_pausa_de y alcohol_bloqueado.
+// (8) Las puertas de cada acción del Super Admin: LICENCIAS, CASOS y enCiudad con su forma; confirmar lee la propuesta abierta y de su ciudad y compara
+//     la huella de la licencia; cancelar un paso 1 de licencia mira esSuNegocio antes de escribir; pausar y quitar dejan su auditoría; la base exige
+//     equipo activo para proponer y para cancelar; un envío nuevo de la licencia cancela su paso 1; los tres tienen su disparador contra truncate.
 export const NOMBRE = "alcoholPanelYAdmin";
 
 /* El cuerpo de `export async function nombre(` hasta la siguiente función exportada (o el final). */
@@ -34,7 +40,14 @@ export function alcoholAdmin({ readFileSync, existsSync, falla, ultimaFn, sinCom
   const conf = ultimaFn("alcohol_confirmaciones_antes");
   if (!/if cuenta_que_queda\(new\.decided_by\) = cuenta_que_queda\(old\.proposed_by\) then raise exception/.test(conf)) falla(G, M, 0, "(paso doble) alcohol_confirmaciones_antes: la confirma OTRA persona (cuenta_que_queda de las dos: ni la misma cuenta ni una fusionada)");
   if (!/old\.proposed_at < now\(\) - interval '72 hours'/.test(conf)) falla(G, M, 0, "(paso doble) alcohol_confirmaciones_antes: se confirma dentro de 72 horas");
-  if (!/m\.user_id = new\.decided_by and m\.status = 'active'/.test(conf)) falla(G, M, 0, "(paso doble) alcohol_confirmaciones_antes: la confirma una persona del equipo activa");
+  if (!/m\.user_id = new\.decided_by and m\.status = 'active'\) then\s+raise exception 'alcohol_confirmaciones: la confirma/.test(conf)) falla(G, M, 0, "(paso doble) alcohol_confirmaciones_antes: la confirma una persona del equipo activa");
+  if (!/m\.user_id = new\.proposed_by and m\.status = 'active'\) then\s+raise exception 'alcohol_confirmaciones: lo propone/.test(conf)) falla(G, M, 0, "(paso doble) alcohol_confirmaciones_antes: lo propone una persona del equipo activa");
+  if (!/if new\.status = 'cancelled' and pg_trigger_depth\(\) < 2 and not exists \(select 1 from staff_members m where m\.user_id = new\.decided_by and m\.status = 'active'\) then\s+raise exception/.test(conf))
+    falla(G, M, 0, "(paso doble) alcohol_confirmaciones_antes: cancelar también es del equipo activo (solo la base, desde un envío nuevo de la licencia, cancela sin serlo)");
+  const ree = ultimaFn("alcohol_license_events_reenvio");
+  if (!/update alcohol_confirmaciones set status = 'cancelled', decided_by = new\.actor_id\s+where kind = 'licencia_verificar' and subject = new\.license_id::text and status = 'open'/.test(ree)
+      || !/create trigger alcohol_license_events_reenvio after insert on alcohol_license_events for each row when \(new\.kind = 'enviada' and new\.actor_id is not null\)/.test(mig))
+    falla(G, M, 0, "(paso doble) un envío nuevo de la licencia cancela su paso 1 abierto (alcohol_license_events_reenvio)");
   if (!/new\.payload <> old\.payload/.test(conf) || !/if old\.status <> 'open' then raise/.test(conf)) falla(G, M, 0, "(paso doble) alcohol_confirmaciones_antes: lo propuesto no cambia y se decide una sola vez");
   if (!/if tg_op = 'DELETE' then raise exception/.test(conf) || !/create trigger alcohol_confirmaciones_antes before insert or update or delete on alcohol_confirmaciones/.test(mig))
     falla(G, M, 0, "(paso doble) alcohol_confirmaciones: nada se borra (disparador before insert or update or delete)");
@@ -43,6 +56,11 @@ export function alcoholAdmin({ readFileSync, existsSync, falla, ultimaFn, sinCom
   const MARCA = "update alcohol_confirmaciones set status = 'confirmed', decided_by = $2::uuid where id = $1::bigint";
   const lc = cuerpoDe(aa, "licAlcConfirmar"), cc = cuerpoDe(aa, "alcCatalogoConfirmar");
   const antes = (b, re) => { const i = b.indexOf(MARCA), m = re.exec(b); return i >= 0 && m && i < m.index; };
+  if (!/from alcohol_confirmaciones where id = \$1::bigint and kind = 'licencia_verificar' and status = 'open' for update/.test(lc) || !/if \(!p \|\| !enCiudad\(s, p\.ciudad\)\) return /.test(lc))
+    falla(G, AA, 0, "(paso doble) licAlcConfirmar lee solo la propuesta ABIERTA (status = 'open', for update) y de su ciudad (enCiudad)");
+  { const iH = lc.indexOf("if (!mismaHuella(p.payload.huella, await huellaDe(c, l.id)))"), iM = lc.indexOf(MARCA);
+    if (iH < 0 || (iM >= 0 && iH > iM) || !/payload = \{[^}]*, huella \};/.test(cuerpoDe(aa, "licAlcProponer")))
+      falla(G, AA, 0, "(paso doble) el paso 2 confirma lo mismo que comparó el paso 1: la huella de la licencia (número, documento, último envío) se guarda al proponer y se compara ANTES de confirmar"); }
   if (!antes(lc, /verificarLicenciaAlcohol\(c, \{ licencia: p\.licencia, staff: s\.id,/)) falla(G, AA, 0, "(paso doble) licAlcConfirmar marca la confirmación de quien confirma ANTES de verificar, con su propio id y la licencia de la propuesta");
   if (!antes(cc, /nuevaVersionRegla\(c, \{ staff: s\.id,/) || !antes(cc, /agregarZona\(c, \{ staff: s\.id,/) || !antes(cc, /retirarZona\(c, \{ staff: s\.id,/))
     falla(G, AA, 0, "(paso doble) alcCatalogoConfirmar marca la confirmación ANTES de escribir la regla o la zona, con el id de quien confirma");
@@ -58,8 +76,9 @@ export function alcoholAdmin({ readFileSync, existsSync, falla, ultimaFn, sinCom
   }
   // ── (3) El mostrador ──
   const mo = ultimaFn("operations_alcohol_mostrador");
-  if (!/new\.alcohol and new\.mode = 'pickup' and new\.stage in \('picked_up', 'delivered'\)/.test(mo) || !/alcohol_revision_ok\(new\.id, null\) is null then\s+raise exception/.test(mo))
-    falla(G, M, 0, "(mostrador) operations_alcohol_mostrador: un pedido con alcohol para recoger no se entrega sin una revisión en regla (alcohol_revision_ok)");
+  if (!/new\.alcohol and new\.mode is distinct from 'delivery' and new\.stage in \('picked_up', 'delivered'\)/.test(mo) || !/alcohol_revision_ok\(new\.id, null\) is null then\s+raise exception/.test(mo))
+    falla(G, M, 0, "(mostrador) operations_alcohol_mostrador: un pedido con alcohol para recoger (o sin modo) no se entrega sin una revisión en regla (alcohol_revision_ok)");
+  if (/new\.kind\b/.test(mo)) falla(G, M, 0, "(mostrador) operations_alcohol_mostrador vale para todo pedido con alcohol (Comida y Mercados): no se limita por kind");
   if (!/create trigger operations_alcohol_mostrador before update of stage on operations for each row execute function operations_alcohol_mostrador\(\);/.test(mig))
     falla(G, M, 0, "(mostrador) el disparador operations_alcohol_mostrador sigue en operations (before update of stage)");
   const PP = "apps/web/app/panel/acciones-pedidos.ts", pp = existsSync(PP) ? cuerpoDe(sinComent(PP), "pedidoPaso") : "";
@@ -68,6 +87,8 @@ export function alcoholAdmin({ readFileSync, existsSync, falla, ultimaFn, sinCom
   // ── (4) Solo inserción y quién pausa ──
   for (const t of ["alcohol_casos", "alcohol_bloqueos"])
     if (!new RegExp(`create trigger ${t}_inmutable before update or delete on ${t} for each row execute function reparto_solo_insercion\\(\\);`).test(mig)) falla(G, M, 0, `(solo inserción) ${t} no se cambia ni se borra (${t}_inmutable)`);
+  for (const t of ["alcohol_casos", "alcohol_bloqueos", "alcohol_confirmaciones"])
+    if (!new RegExp(`create trigger ${t}_sin_truncate before truncate on ${t} for each statement execute function reparto_solo_insercion\\(\\);`).test(mig)) falla(G, M, 0, `(solo inserción) ${t} no se vacía con truncate (${t}_sin_truncate)`);
   const bl = ultimaFn("alcohol_bloqueos_antes");
   if (!/m\.user_id = new\.by_staff and m\.status = 'active'/.test(bl) || !/es_su_negocio\(new\.by_staff, array\[new\.business_id\]\)/.test(bl) || !/cuenta_que_queda\(uuid_o_nulo\(new\.subject_id\)\) = cuenta_que_queda\(new\.by_staff\)/.test(bl))
     falla(G, M, 0, "(pausas) alcohol_bloqueos_antes: lo hace una persona del equipo activa, nunca sobre su negocio ni sobre sí misma");
@@ -81,9 +102,40 @@ export function alcoholAdmin({ readFileSync, existsSync, falla, ultimaFn, sinCom
   }
   const art = cuerpoDe(pa, "alcArticulo"), iV = art.indexOf("await licenciaAlcoholVigente(c, a.negocio.id)"), iU = art.indexOf("update items set alcohol_class = $3");
   if (iV < 0 || iU < 0 || iV > iU) falla(G, PA, 0, "(panel) alcArticulo clasifica alcohol solo con la licencia vigente (licenciaAlcoholVigente antes del update)");
+  for (const fn of ["alcLicEnviar", "alcLicRenovar", "alcArticulo", "alcRevisar"]) {
+    const b = cuerpoDe(pa, fn), iS = b.indexOf("if (a.soloVer) return SIN_ACCESO;"), iD = b.search(/\b(db|tx)\(/);
+    if (iS < 0 || (iD >= 0 && iD < iS)) falla(G, PA, 0, `(panel) ${fn}: quien solo mira el panel (soloVer) no escribe ni revisa`);
+  }
   const rv = cuerpoDe(pa, "alcRevisar");
-  if (!/await revisarId\(a\.yo\.id, "equipo", op, e\)/.test(rv) || /auditar\(|insert into|update /.test(rv))
-    falla(G, PA, 0, "(panel) alcRevisar pasa por revisarId como «equipo» y no escribe nada más: las fechas de la identificación no salen de revisarId");
+  if (!/await revisarId\(a\.yo\.id, "equipo", op, e\.vista === true \? \{ \.\.\.e, nacimiento: dia\(e\.nacimiento\), vence: dia\(e\.vence\) \} : e\)/.test(rv) || !/const dia = \(v: unknown\) => \(typeof v === "string" \? fechaIso\(v\) \?\? v : v\);/.test(rv)
+      || /insert into|update /.test(rv) || (rv.match(/auditar\(/g) ?? []).length !== 1
+      || !/await tx\(\(c\) => auditar\(c, a, "panel\.alcohol_revision", null, \{ pedido: numero, resultado: r\.resultado, ref: \{ revision: r\.id \} \}\)\);/.test(rv))
+    falla(G, PA, 0, "(panel) alcRevisar pasa por revisarId como «equipo» con las fechas de la pantalla (MM/DD/AAAA → fechaIso) y solo deja su auditoría con el resultado: las fechas de la identificación no salen de revisarId");
+  if (!/select id::text from operations where business_id = \$1 and number = \$2 and kind = 'order' and alcohol`, \[a\.negocio\.id, numero\]/.test(rv))
+    falla(G, PA, 0, "(panel) alcRevisar busca el pedido SOLO en su negocio (business_id = a.negocio.id)");
+  // ── (7) RLS en las tres tablas ──
+  let rls = null; try { rls = JSON.parse(readFileSync("packages/db/rls.json", "utf8")); } catch { rls = null; }
+  for (const t of ["alcohol_casos", "alcohol_bloqueos", "alcohol_confirmaciones"]) {
+    if (rls?.activas?.[t]?.politica !== "sistema" || rls?.activas?.[t]?.migracion !== "0444") falla(G, "packages/db/rls.json", 0, `(RLS) ${t} va en «activas» con la política «sistema» (migración 0444)`);
+    if (!new RegExp(`alter table ${t} enable row level security;\\s+alter table ${t} force row level security;\\s+drop policy if exists acceso on ${t};\\s+create policy acceso on ${t} to tolatino_app\\s+using \\(acceso_ve_todo\\(\\)\\) with check \\(acceso_ve_todo\\(\\)\\);`).test(mig))
+      falla(G, M, 0, `(RLS) ${t}: RLS encendida y forzada con la política «sistema» (acceso_ve_todo): solo el equipo y el sistema, declarados`);
+  }
+  if (!/^revoke delete on alcohol_confirmaciones from tolatino_app;$/m.test(mig)) falla(G, M, 0, "(RLS) la app no borra propuestas (revoke delete on alcohol_confirmaciones)");
+  if (!/^revoke insert on alcohol_casos from tolatino_app;$/m.test(mig)) falla(G, M, 0, "(RLS) la app no escribe casos: solo los disparadores (revoke insert on alcohol_casos)");
+  const PL = "apps/web/lib/panel-alcohol.ts", pl = existsSync(PL) ? sinComent(PL) : "";
+  if (/\bfrom alcohol_(bloqueos|casos|confirmaciones)\b/.test(pl) || !/alcohol_pausa_de\('business', \$1\)/.test(pl)) falla(G, PL, 0, "(RLS) el panel no abre las tablas del equipo: lee su pausa por alcohol_pausa_de y alcohol_bloqueado");
+  // ── (8) Las puertas de cada acción del Super Admin ──
+  if (!/^const LICENCIAS = \(s: Staff\) => s\.puede\("colas", "aprobar"\) && colasVisibles\(s\)\.includes\("lic"\);$/m.test(aa)) falla(G, AA, 0, "(puertas) LICENCIAS = colas:aprobar y la cola «lic» que su rol ve");
+  if (!/^const CASOS = \(s: Staff\) => s\.puede\("colas", "aprobar"\) && colasVisibles\(s\)\.includes\("alc"\);$/m.test(aa) || !/if \(!s \|\| !CASOS\(s\)\) return no\(/.test(cuerpoDe(aa, "alcCasoCerrar")))
+    falla(G, AA, 0, "(puertas) alcCasoCerrar exige CASOS (colas:aprobar y la cola «alc» que su rol ve)");
+  if (!/^const enCiudad = \(s: Staff, ciudad: string \| null\) => !s\.cities\.length \|\| \(!!ciudad && s\.cities\.includes\(ciudad\)\);$/m.test(aa)) falla(G, AA, 0, "(puertas) enCiudad: todas solo sin ciudades en el rol; si no, la ciudad tiene que ser suya");
+  { const b = cuerpoDe(aa, "alcPropuestaCancelar"), iN = b.indexOf("if (await esSuNegocio(c, s.id, neg)) return"), iU = b.indexOf("update alcohol_confirmaciones set status = 'cancelled'");
+    if (iN < 0 || iU < 0 || iN > iU) falla(G, AA, 0, "(puertas) alcPropuestaCancelar: una licencia de su negocio no la cancela (esSuNegocio antes del update)"); }
+  for (const fn of ["hacer", "cuentaSinAlcohol"]) {
+    const t = aa.slice(aa.indexOf(`function ${fn}(`)), b = t.slice(0, Math.max(0, t.indexOf("\n}\n")));
+    const iI = b.indexOf("insert into alcohol_bloqueos"), iA = b.indexOf("await auditar(c, { actor: s.id, action:");
+    if (iI < 0 || iA < iI) falla(G, AA, 0, `(puertas) ${fn}: cada pausa o cuenta sin alcohol deja su auditoría en la misma transacción`);
+  }
   // ── (6) F4 ──
   for (const k of ["alcohol_comision_pct", "alcohol_servicio"])
     if (!new RegExp(`\\('${k}', 0, 100, 100, [^\\n]*\\n[^\\n]*\\n[^\\n]*\\n\\s*false, '\\{"es":"Pregunta F4`).test(mig)) falla(G, M, 0, `(F4) ${k} nace fija (editable = false) hasta la respuesta del abogado`);

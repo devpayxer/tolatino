@@ -3,6 +3,11 @@
    idiomas. El servidor guarda solo la clave; la pantalla pone el texto. */
 type Bi = { es: string; en: string };
 
+/* Las categorías que venden alcohol por la app (Comida y Mercados). Noche (botellas) queda fuera: decisión F5. La MISMA lista para el panel (pantallas y
+   acciones) y para el Super Admin (la pestaña Alcohol de Negocio 360). */
+export const CATS_ALCOHOL: readonly string[] = ["NEG-FOOD", "NEG-MERC"];
+export const vendeAlcohol = (cat: string | null | undefined) => !!cat && CATS_ALCOHOL.includes(cat);
+
 /* Por qué el sistema abrió el caso (alcohol_casos.kind). */
 export const CASO_ALC: Record<string, Bi> = {
   menor_reintenta: { es: "Declaró menos de 21 y volvió a declarar", en: "Stated under 21 and stated again" },

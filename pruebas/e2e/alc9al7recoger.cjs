@@ -7,7 +7,10 @@
 //   2. Un «no» después del «ok» le quita el valor: vuelve a frenar. Un pedido a domicilio o sin alcohol no lo toca esta regla.
 //   3. Los casos: un «menor» en el mostrador abre el caso de la persona con prioridad alta; un segundo hecho suma al MISMO caso; tres pedidos
 //      distintos sin identificación en 90 días abren uno; declarar «ok» después de un «menor» (pasada la espera) abre «menor_reintenta» alto.
-//   4. La app no abre casos a mano (alcohol_caso_abrir sin execute para la app ni para PUBLIC).
+//   4. La app no abre casos a mano: no escribe alcohol_casos (ni declarada como equipo); los abren solo los disparadores (alcohol_casos_cola).
+//   5. Sin modo (null) cuenta como para recoger; un pedido que falló y después se revisó en regla no cuenta para «tres pedidos sin identificación».
+//   6. El mostrador por la ACCIÓN real del panel (app/panel/acciones-alcohol.ts › alcRevisar) con las fechas como las teclea la pantalla (MM/DD/AAAA):
+//      «ok», su renglón de auditoría (panel.alcohol_revision, sin las fechas) y «Lo recogió» entra; quien solo mira no revisa.
 // Uso: DATABASE_URL=… node pruebas/e2e/alc9al7recoger.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
 const path = require('path');
@@ -107,11 +110,46 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     ok(dk.ok && dk.despuesDeMenor === true && cD && cD.priority === 'alta' && cD.kinds[0] === 'menor_reintenta', `«ok» después de un «menor» (pasada la espera): caso menor_reintenta, alto (${cD ? cD.kinds : 'sin caso'})`);
 
     console.log('\n4. La app no abre casos a mano');
-    const e6 = await comoAppErr(`equipo:${fede}`, `select alcohol_caso_abrir($1::uuid, 'hzl', 'id_menor', null, null, '{}'::jsonb, true)`, [ana]);
-    ok(e6 && /permission denied|permiso/i.test(e6.message), 'alcohol_caso_abrir: la app no la ejecuta');
-    const pub = await v1(`select has_function_privilege('public', 'alcohol_caso_abrir(uuid, text, text, text, bigint, jsonb, boolean)', 'execute') as p,
-                                 (select prosecdef from pg_proc where proname = 'alcohol_caso_abrir') as def`);
-    ok(pub.p === false && pub.def === false, 'ni PUBLIC; y corre con los permisos de quien la llama (solo la llaman los disparadores)');
+    const e6 = await comoAppErr(`equipo:${fede}`, `insert into alcohol_casos (kind, user_id, city_id, detail) values ('id_menor', $1::uuid, 'hzl', '{}'::jsonb)`, [ana]);
+    ok(e6 && /permission denied/i.test(e6.message), `la app no escribe alcohol_casos, ni declarada como equipo (${e6 ? String(e6.message).slice(0, 60) : 'entró'})`);
+    const fx = await v1(`select (select count(*)::int from pg_proc where proname = 'alcohol_caso_abrir') as suelta, has_function_privilege('public', 'alcohol_casos_cola()', 'execute') as p`);
+    ok(fx.suelta === 0 && fx.p === false, 'no hay función suelta para abrir casos; el disparador no lo ejecuta PUBLIC');
+
+    console.log('\n5. Sin modo y «tres pedidos» con la última revisión');
+    const opN = await pedido({ modo: null });
+    const eN = await recogio(opN);
+    ok(eN && eN.hint === 'sin_revision', `un pedido con alcohol SIN modo cuenta como para recoger: frena sin revisión (${eN ? eN.hint : 'entró'})`);
+    const eva = await usuario('Eva');
+    const opA = await pedido({ cliente: eva });
+    await ID.revisarId(fede, 'equipo', opA, { vista: false, motivo: 'no_esta' });
+    await ID.revisarId(fede, 'equipo', opA, vista());
+    for (let i = 0; i < 2; i++) await ID.revisarId(fede, 'equipo', await pedido({ cliente: eva }), { vista: false, motivo: 'sin_id' });
+    ok(!(await caso(eva)), 'un pedido que falló y después se revisó en regla no cuenta: con dos fallidos de verdad, sin caso');
+    await ID.revisarId(fede, 'equipo', await pedido({ cliente: eva }), { vista: false, motivo: 'sin_id' });
+    const cE = await caso(eva);
+    ok(cE && cE.kinds.includes('id_repetido'), `al tercero fallido de verdad, sí (${cE ? cE.kinds : 'sin caso'})`);
+
+    console.log('\n6. El mostrador por la acción del panel (fechas MM/DD/AAAA)');
+    let soloVer = false;
+    const acc = { yo: { id: fede }, negocio: { id: NEG, name: 'Sabor', city_id: 'hzl', category_id: 'NEG-FOOD', status: 'active' }, kind: 'staff', partes: ['ord'] };
+    const PA = cargar('apps/web/app/panel/acciones-alcohol.ts', {
+      '@/lib/cuenta': { mismoOrigen: async () => true }, '@/lib/db': B, '@/lib/panel': { accesoPanel: async (id, parte) => (id === NEG && parte === 'ord' ? { ...acc, ...(soloVer ? { soloVer: true } : {}) } : null) },
+      '@/lib/alcohol-licencia': {}, '@/lib/alcohol-id': ID, '@/lib/alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts') });
+    const num = String(900000000 + Math.floor(Math.random() * 99999999));
+    const opT = (await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, pay_mode, client_key, alcohol)
+                           values ($1, 'order', 'hzl', $2, $3::uuid, 'confirmed', 'ready', 'pickup', 'app', $4::uuid, true) returning id::text`, [num, NEG, ana, randomUUID()])).id;
+    const mdy = (iso) => `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)}`;
+    soloVer = true;
+    const rV = await PA.alcRevisar(NEG, num, vista({ nacimiento: mdy(hace(34)), vence: `06/30/${hy + 4}` }));
+    ok(!rV.ok && /acceso/.test(rV.mensaje?.es ?? ''), 'quien solo mira el panel no revisa');
+    soloVer = false;
+    const rT = await PA.alcRevisar(NEG, num, vista({ nacimiento: mdy(hace(34)), vence: `06/30/${hy + 4}` }));
+    ok(rT.ok && rT.resultado === 'ok' && rT.entregar, `la acción acepta las fechas como las teclea la pantalla (MM/DD/AAAA): «ok» (${rT.ok ? rT.resultado : rT.mensaje?.es})`);
+    const au = await v1(`select count(*)::int as n, max(after::text) as a from audit_entries where action = 'panel.alcohol_revision' and target_id = $1 and after->>'pedido' = $2`, [NEG, num]);
+    ok(au.n === 1 && !au.a.includes(hace(34)) && !au.a.includes(mdy(hace(34))) && /"resultado": "ok"/.test(au.a), 'deja su renglón de auditoría con el resultado, sin la fecha de nacimiento');
+    ok((await recogio(opT)) === null, 'y «Lo recogió» entra');
+    const rX = await PA.alcRevisar(NEG, num, vista({ nacimiento: '13/45/1990', vence: `06/30/${hy + 4}` }));
+    ok(!rX.ok, 'una fecha que no existe no pasa');
   } catch (e) {
     fallas++; console.log(`  ✗ la prueba se cayó: ${String(e?.stack ?? e).slice(0, 600)}`);
   } finally {

@@ -20,22 +20,23 @@ export type PedidoAlc = { op: string; numero: string; modo: string; listo: boole
 
 export async function alcoholPanel(negocio: string, o: { cobros?: boolean; pedido?: { numero: string; usuario: string } | null } = {}): Promise<AlcPanel> {
   const lic = await licenciaAlcoholDe(db(), negocio);
-  const [historial, regla, tipos, pausa, arts, pausados, cifras, pedido] = await Promise.all([
+  const [historial, regla, tipos, pausa, arts, cifras, pedido] = await Promise.all([
     lic ? historialLicenciaAlcohol(db(), lic.licencia, { limite: 10 }) : Promise.resolve([] as EventoLic[]),
     lic ? reglaAlcohol(db(), "PA", lic.tipo) : Promise.resolve(null),
     db().query<{ key: string; t: Bi }>(`select key, title as t from alcohol_license_types where status = 'active' order by sort, key`).then((r) => r.rows),
-    // La última fila manda: pausa o reanuda.
-    db().query<PausaAlc & { paused: boolean }>(`select b.motive as motivo, b.reason as texto, b.at, b.paused from alcohol_bloqueos b
-                            where b.subject_kind = 'business' and b.subject_id = $1 order by b.id desc limit 1`, [negocio]).then((r) => { const x = r.rows[0]; return x?.paused ? { motivo: x.motivo, texto: x.texto, at: x.at } : null; }),
-    db().query<{ id: string; clase: ClaseAlcohol; ml: number; abv: string | null }>(
-      `select id::text, alcohol_class as clase, alcohol_ml as ml, alcohol_abv::text as abv from items where business_id = $1 and alcohol_class is not null and removed_at is null limit 500`, [negocio]).then((r) => r.rows),
-    db().query<{ id: string; paused: boolean }>(`select distinct on (b.subject_id) b.subject_id as id, b.paused from alcohol_bloqueos b where b.subject_kind = 'item' and b.business_id = $1 order by b.subject_id, b.id desc`, [negocio])
-      .then((r) => r.rows.filter((x) => x.paused).map((x) => x.id)),
+    // La última fila manda: pausa o reanuda. alcohol_bloqueos tiene RLS (solo el equipo): el panel lee lo suyo por alcohol_pausa_de (0444).
+    db().query<PausaAlc & { paused: boolean }>(`select p.motive as motivo, p.reason as texto, p.at, p.paused from alcohol_pausa_de('business', $1) p`, [negocio])
+      .then((r) => { const x = r.rows[0]; return x?.paused ? { motivo: x.motivo, texto: x.texto, at: x.at } : null; }),
+    // Sus artículos con alcohol (los clasificados son pocos por negocio; el tope protege la página) y si el equipo pausó cada uno.
+    db().query<{ id: string; clase: ClaseAlcohol; ml: number; abv: string | null; pausado: boolean }>(
+      `select i.id::text, i.alcohol_class as clase, i.alcohol_ml as ml, i.alcohol_abv::text as abv, alcohol_bloqueado('item', i.id::text) as pausado
+         from items i where i.business_id = $1 and i.alcohol_class is not null and i.removed_at is null order by i.id limit 500`, [negocio]).then((r) => r.rows),
     o.cobros ? cifrasPanel(negocio) : Promise.resolve(null),
     o.pedido ? pedidoAlc(negocio, o.pedido.numero, o.pedido.usuario) : Promise.resolve(null),
   ]);
   const articulos: Record<string, ArtAlc> = {};
   for (const a of arts) articulos[a.id] = { clase: a.clase, ml: a.ml, abv: a.abv == null ? null : Number(a.abv) };
+  const pausados = arts.filter((a) => a.pausado).map((a) => a.id);
   return { lic, historial, regla, tipos, pausa, articulos, pausados, cifras, pedido };
 }
 
