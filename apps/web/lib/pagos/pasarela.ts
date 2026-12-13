@@ -54,7 +54,9 @@ export function mismoLado(pm: string | null | undefined, cuenta: string | null |
   return m !== "apagado" && m === modoDe(cuenta);
 }
 
-export type Retencion = { ok: true; pi: string; estado: "retenido" | "accion"; secreto?: string; marca: string | null; ultimos4: string | null; huella?: string | null; verificar?: Verificar }
+/* 9al-3 (BQ) · aNombreDe: la cuenta a cuyo nombre salió (on_behalf_of), solo en un cobro con alcohol; la pone la pasarela misma
+   (retener, cobrarFuera) en toda respuesta «ok» de un cobro a nombre del negocio, para anotarla (registrarRetencion). Sin alcohol no viene (lo de siempre). */
+export type Retencion = { ok: true; pi: string; estado: "retenido" | "accion"; secreto?: string; marca: string | null; ultimos4: string | null; huella?: string | null; verificar?: Verificar; aNombreDe?: string }
   | { ok: false; codigo: string; mensaje: { es: string; en: string } };
 /* 9k · 3-D Secure: lo que la hoja necesita para completar la verificación del banco (Stripe.js handleNextAction, o confirmCardPayment con la tarjeta
    guardada en una renovación fuera de sesión; en el sandbox, la verificación simulada). El monto es solo para mostrarlo: lo decidió el servidor. */
@@ -143,7 +145,18 @@ const simId = (p: string) => `${p}_sim_${randomBytes(9).toString("hex")}`;
 
 // fuera: la persona no está en la app (renovar una retención de más de 7 días con su tarjeta guardada).
 // verif: de qué es la verificación si el banco la pide (27 nov, LAUNCH 9q: el depósito de una renta al recogerla, con su operación); sin él, 'en_sesion'.
-type InRetener = { centavos: number; comision: number; destino: string; pm: string; cliente?: string | null; idem: string; meta: Record<string, string>; fuera?: boolean; usuario?: Quien; verif?: { kind: "renta"; op: string } };
+/* 9al-3 (BQ, plan alcohol §5) · aNombreDe: con alcohol, el cobro sale a nombre del negocio (on_behalf_of) además del destino y la comisión de siempre. Stripe
+   pide que sea la MISMA cuenta que transfer_data.destination en un cobro con tarjeta: con otra cuenta no sale nada (código «a_nombre_de»). Un vendedor es
+   otro cobro: lleva su propia llave (`<idem>-a-<cuenta>`), así un intento (o una verificación del banco) de un vendedor nunca se reusa para otro. Sin él,
+   nada cambia: ni un parámetro ni un byte de lo que se manda a Stripe; en el simulador, la misma fila con on_behalf_of null. Quién lo decide:
+   lib/cobros.ts › retenerPedido (y lo heredan el extra por peso y la renovación); la base lo exige en payments (0441, payments_alcohol_obo). */
+type InRetener = { centavos: number; comision: number; destino: string; pm: string; cliente?: string | null; idem: string; meta: Record<string, string>; fuera?: boolean; usuario?: Quien; verif?: { kind: "renta"; op: string }; aNombreDe?: string | null };
+const ACCT = /^acct_[A-Za-z0-9_-]{1,200}$/;
+/* 9al-3 · El vendedor pedido: null (lo de siempre), la cuenta (= el destino), o «malo» (otra cuenta o un id que no es de cuenta: no se manda nada). */
+const vendedor = (aNombreDe: string | null | undefined, destino: string): string | null | "malo" => (aNombreDe == null ? null : ACCT.test(aNombreDe) && aNombreDe === destino ? aNombreDe : "malo");
+const A_NOMBRE_DE_MAL = { es: "No pudimos preparar el cobro de este negocio. Prueba de nuevo en un momento.", en: "We could not prepare this business's charge. Try again in a moment." };
+/* 9al-3 · La llave de un cobro a nombre de un vendedor (la de siempre sin él). cobros › retenerPedido busca con la misma forma la verificación de antes. */
+const llaveDeVendedor = (idem: string, obo: string | null) => (obo ? `${idem}-a-${obo}` : idem);
 /* La evidencia de una disputa con los nombres de campo de Stripe (la prueba de contrato los compara con el objeto disputa
    de la especificación: stripe-mock no valida los campos dentro de «evidence»). */
 export type ArchivosEvidencia = { recibo?: string; conversacion?: string; entrega?: string; otro?: string };
@@ -195,6 +208,12 @@ export const pasarela = {
 
   async retener(x: InRetener): Promise<Retencion> {
     { const rv = await pagoRevision(); if (rv) return { ok: false, codigo: "revision", mensaje: rv }; }
+    const obo = vendedor(x.aNombreDe, x.destino);
+    if (obo === "malo") return { ok: false, codigo: "a_nombre_de", mensaje: A_NOMBRE_DE_MAL };
+    if (obo) x = { ...x, idem: llaveDeVendedor(x.idem, obo) };
+    // 9al-3 · Toda respuesta «ok» dice a nombre de quién salió (aNombreDe): Stripe, el simulador y la verificación previa del mismo cobro (su llave ya
+    // lleva al vendedor). Quien la anota (cobros › registrarRetencion, el extra por peso) la toma de aquí. Sin alcohol, la misma respuesta de siempre.
+    const r = await (async (): Promise<Retencion> => {
     // 9k · 3-D Secure: si este mismo cobro ya pidió verificar, se sigue donde quedó (pendiente → la hoja otra vez; verificada → retenido, sin cobrar
     // otra vez); si venció o falló, es un intento nuevo con otra llave.
     const v = await this.verificacionPrevia(x.idem, !!x.usuario);
@@ -212,8 +231,9 @@ export const pasarela = {
       // se pierde (el siguiente intento con la misma llave dice «retenido», como Stripe con Idempotency-Key).
       if (x.fuera && m[2] === SIM_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       const r = simRechazo(m[2]!), pide = m[2] === SIM_3DS;
-      if (!ya) await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, card, metadata) values ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
-        [id, x.centavos, x.comision, x.destino, r ? "failed" : pide ? "requires_action" : "requires_capture", x.pm, JSON.stringify(x.meta)]);
+      // 9al-3 · Con el vendedor como Stripe (on_behalf_of; null sin alcohol).
+      if (!ya) await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, card, on_behalf_of, metadata) values ($1, $2, $3, $4, $5, $6, $8, $7::jsonb)`,
+        [id, x.centavos, x.comision, x.destino, r ? "failed" : pide ? "requires_action" : "requires_capture", x.pm, JSON.stringify(x.meta), obo]);
       if (x.fuera && m[2] === SIM_COBRA_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       if (r) return { ok: false, codigo: r, mensaje: traducir(r) };
       if (pide) return { ok: true, pi: id, estado: "accion", secreto: secretoSim(id), marca: m[1]!, ultimos4: m[2]!, huella: h,
@@ -226,7 +246,9 @@ export const pasarela = {
       const pi = await stripe<{ id: string; status: string; client_secret: string; payment_method?: { card?: { brand?: string; last4?: string; fingerprint?: string } } }>("POST", "/v1/payment_intents", {
         amount: x.centavos, currency: "usd", capture_method: "manual", confirm: true, payment_method: x.pm, customer: x.cliente ?? undefined, off_session: x.fuera ? true : undefined,
         // Tarjeta y billeteras, sin salir de la app. El dinero va al negocio (destino) y To'Latino cobra su comisión.
-        automatic_payment_methods: { enabled: true, allow_redirects: "never" }, application_fee_amount: x.comision, transfer_data: { destination: x.destino }, metadata: x.meta, expand: ["payment_method"],
+        automatic_payment_methods: { enabled: true, allow_redirects: "never" }, application_fee_amount: x.comision, transfer_data: { destination: x.destino },
+        // 9al-3 · Con alcohol, a nombre del negocio (la misma cuenta que el destino); sin alcohol, undefined: el formulario no lo manda (lo de siempre).
+        on_behalf_of: obo ?? undefined, metadata: x.meta, expand: ["payment_method"],
       }, { idem: `ret-${idem}` });
       const card = pi.payment_method?.card;
       if (pi.status === "requires_capture") return { ok: true, pi: pi.id, estado: "retenido", marca: card?.brand ?? null, ultimos4: card?.last4 ?? null, huella: card?.fingerprint ?? null };
@@ -244,6 +266,8 @@ export const pasarela = {
       }
       return { ok: false, codigo: err?.rechazo ?? err?.codigo ?? "error", mensaje: err?.tipo === "red" ? traducir("processing_error") : traducir(err?.rechazo ?? err?.codigo ?? null) };
     }
+    })();
+    return r.ok && obo ? { ...r, aNombreDe: obo } : r;
   },
 
   /* 6c · Boletos: el cobro queda en la plataforma (sin destino ni comisión en el cargo) con `transfer_group` = el evento; al
@@ -450,8 +474,15 @@ export const pasarela = {
      banco para quien llama. En el sandbox, ···· 3184 pide 3-D Secure también aquí, como la tarjeta de prueba de Stripe (en todo cobro).
      29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · También «un día más» y los días tarde (kind 'renta', `que`) y el mes del plan del
      Hogar (kind 'plan'); `minutos`: lo que vive la verificación cuando quien paga no está (el aviso con el enlace: cobro-fuera › VERIFICAR_FUERA_MIN). */
-  async cobrarFuera(x: { centavos: number; comision: number; destino: string; pm: string; cliente?: string | null; idem: string; meta: Record<string, string>; usuario?: Quien; verif?: { kind: "renta" | "plan"; op: string; base: string; que?: Verificar["que"]; minutos?: number } }): Promise<{ ok: true; id: string; marca: string | null; ultimos4: string | null } | { ok: false; codigo: string; mensaje: { es: string; en: string }; pi?: string; verificar?: Verificar }> {
+  /* 9al-3 · aNombreDe: como en retener (con alcohol, on_behalf_of = la cuenta del destino y su propia llave; sin él, lo de siempre, byte a byte). */
+  async cobrarFuera(x: { centavos: number; comision: number; destino: string; pm: string; cliente?: string | null; idem: string; meta: Record<string, string>; usuario?: Quien; verif?: { kind: "renta" | "plan"; op: string; base: string; que?: Verificar["que"]; minutos?: number }; aNombreDe?: string | null }): Promise<{ ok: true; id: string; marca: string | null; ultimos4: string | null; aNombreDe?: string } | { ok: false; codigo: string; mensaje: { es: string; en: string }; pi?: string; verificar?: Verificar }> {
     { const rv = await pagoRevision(); if (rv) return { ok: false, codigo: "revision", mensaje: rv }; }
+    const obo = vendedor(x.aNombreDe, x.destino);
+    if (obo === "malo") return { ok: false, codigo: "a_nombre_de", mensaje: A_NOMBRE_DE_MAL };
+    if (obo) x = { ...x, idem: llaveDeVendedor(x.idem, obo) };
+    // 9al-3 · Como en retener: el «ok» dice a nombre de quién salió (aNombreDe); sin alcohol, la respuesta de siempre.
+    type Fuera = { ok: true; id: string; marca: string | null; ultimos4: string | null } | { ok: false; codigo: string; mensaje: { es: string; en: string }; pi?: string; verificar?: Verificar };
+    const r = await (async (): Promise<Fuera> => {
     // El banco pidió autenticar (fuera de sesión): con quien paga, su verificación; sin él, un «no» que dice por qué.
     const pideBanco = async (pi: string, secreto: string) => {
       const verificar = x.usuario && x.verif ? await registrarAccion({ pi, base: x.verif.base, idem: x.idem, quien: x.usuario, kind: x.verif.kind, op: x.verif.op, monto: x.centavos, pm: x.pm, secreto, que: x.verif.que, minutos: x.verif.minutos }) : undefined;
@@ -467,8 +498,8 @@ export const pasarela = {
       if (ya) return ya.status === "succeeded" ? { ok: true, id, marca: m[1]!, ultimos4: m[2]! } : ya.status === "requires_action" ? pideBanco(id, secretoSim(id)) : { ok: false, codigo: "card_declined", mensaje: traducir("card_declined") };
       if (m[2] === SIM_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       const r = simRechazo(m[2]!), pide = !r && m[2] === SIM_3DS;
-      await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method, metadata) values ($1, $2, $3, $4, $5, $6, $7, 'automatic', $8::jsonb)`,
-        [id, x.centavos, x.comision, x.destino, r ? "failed" : pide ? "requires_action" : "succeeded", r || pide ? 0 : x.centavos, x.pm, JSON.stringify(x.meta)]);
+      await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method, on_behalf_of, metadata) values ($1, $2, $3, $4, $5, $6, $7, 'automatic', $9, $8::jsonb)`,
+        [id, x.centavos, x.comision, x.destino, r ? "failed" : pide ? "requires_action" : "succeeded", r || pide ? 0 : x.centavos, x.pm, JSON.stringify(x.meta), obo]);
       if (m[2] === SIM_COBRA_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       if (pide) return pideBanco(id, secretoSim(id));
       return r ? { ok: false, codigo: r, mensaje: traducir(r) } : { ok: true, id, marca: m[1]!, ultimos4: m[2]! };
@@ -478,7 +509,7 @@ export const pasarela = {
     try {
       const pi = await stripe<{ id: string; status: string; client_secret?: string; payment_method?: { card?: { brand?: string; last4?: string } } }>("POST", "/v1/payment_intents", {
         amount: x.centavos, currency: "usd", customer: x.cliente ?? undefined, payment_method: x.pm, off_session: true, confirm: true,
-        application_fee_amount: x.comision, transfer_data: { destination: x.destino }, metadata: x.meta, expand: ["payment_method"],
+        application_fee_amount: x.comision, transfer_data: { destination: x.destino }, on_behalf_of: obo ?? undefined, metadata: x.meta, expand: ["payment_method"],
       }, { idem: `fue-${x.idem}` });
       const card = pi.payment_method?.card;
       if (pi.status === "requires_action") return pideBanco(pi.id, pi.client_secret ?? "");
@@ -490,6 +521,8 @@ export const pasarela = {
       if ((err?.codigo === "authentication_required" || err?.rechazo === "authentication_required") && err.intento?.id) return pideBanco(err.intento.id, err.intento.client_secret ?? "");
       return { ok: false, codigo: err?.rechazo ?? err?.codigo ?? "error", mensaje: traducir(err?.rechazo ?? err?.codigo ?? null) };
     }
+    })();
+    return r.ok && obo ? { ...r, aNombreDe: obo } : r;
   },
 
   /* Cobrar lo retenido (el negocio aceptó). Idempotente: si ya se cobró, no vuelve a cobrar.

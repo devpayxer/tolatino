@@ -86,7 +86,10 @@ export async function renovarRetencion(x: Renovar): Promise<Quedo> {
     const m = (await db().query<{ gref: string | null }>(`update hold_renewals set gateway_ref = case when sent_at is null then 'hold_renewals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()) where id = $1::bigint and status = 'pending' returning gateway_ref as gref`, [f.id])).rows[0];
     if (!m) return "ya_no_estaba";
     const cliente = await pasarela.cliente(x.uid, pm).catch(() => null);
-    const r = await pasarela.retener({ centavos: x.monto, comision: x.fee, destino: x.destino!, pm: pm!, cliente, idem: x.idem, meta: { ...x.meta, renews: x.pi, ...(m.gref ? { tl_intencion: m.gref } : {}) }, fuera: true })
+    // 9al-3 (BQ) · La renovación HEREDA el vendedor de la retención vieja (on_behalf_of): un pedido no cambia de vendedor a mitad. Sin él (todo lo de hoy),
+    // no se pasa: lo que se manda es lo de siempre, byte a byte. cerrarNueva lo anota en la fila nueva; la base lo comprueba (0441).
+    const aNombreDe = await vendedorDelPago(x.pago);
+    const r = await pasarela.retener({ centavos: x.monto, comision: x.fee, destino: x.destino!, pm: pm!, cliente, idem: x.idem, ...(aNombreDe ? { aNombreDe } : {}), meta: { ...x.meta, renews: x.pi, ...(m.gref ? { tl_intencion: m.gref } : {}) }, fuera: true })
       .catch(() => ({ ok: false as const, codigo: "error", mensaje: { es: "", en: "" } }));
     if (r.ok && r.estado === "retenido") return cerrarNueva(x, f.id, { pi: r.pi, marca: r.marca, l4: r.ultimos4, pm }, false);
     if (!r.ok && SIN_RESPUESTA.has(String(r.codigo))) {
@@ -145,6 +148,8 @@ async function cerrarNueva(x: Renovar, id: string, r: { pi: string; marca: strin
       return "soltada" as const;
     }
     const nuevo = await x.nueva(c, r);
+    // 9al-3 · La fila nueva lleva el vendedor de la vieja (el mismo con que se mandó: renovarRetencion › vendedorDelPago). Sin vendedor, no toca nada.
+    await c.query(`update payments n set stripe_on_behalf_of = v.stripe_on_behalf_of from payments v where n.id = $1::bigint and v.id = $2::bigint and v.stripe_on_behalf_of is not null and n.stripe_on_behalf_of is null`, [nuevo, x.pago]);
     await c.query(`update hold_renewals set status = 'done', stripe_pi = $2, new_payment_id = $3::bigint, last_error = null where id = $1::bigint and status = 'pending'`, [id, r.pi, nuevo]);
     if (porConsulta) await (await import("./consulta-pasarela")).auditarCierre(c, "hold_renewals", id, f.ciudad, { estado: "renovada", pi: r.pi, pago: nuevo });
     return "hecha" as const;
@@ -155,6 +160,11 @@ async function cerrarNueva(x: Renovar, id: string, r: { pi: string; marca: strin
   if (h === "hecha") await soltarVieja(x, { es: "la retención vieja, ya renovada", en: "the old hold, already renewed" });
   else await soltarSuelta(r.pi, suelta(x, { es: "la renovación que ya no hacía falta (la retención vieja ya no estaba retenida)", en: "the renewal that was no longer needed (the old hold was no longer held)" }));
   return h;
+}
+
+/* 9al-3 · El vendedor de registro de una retención (on_behalf_of; null = To'Latino, lo de siempre). */
+async function vendedorDelPago(pago: string): Promise<string | null> {
+  return (await db().query<{ obo: string | null }>(`select stripe_on_behalf_of as obo from payments where id = $1::bigint`, [pago])).rows[0]?.obo ?? null;
 }
 
 /* 26 nov · De quién es la retención que se suelta y cuánto, para la alerta de cobros › soltarSuelta (nadie más la va a soltar). */

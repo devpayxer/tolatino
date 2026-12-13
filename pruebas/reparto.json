@@ -343,7 +343,8 @@
    "nov1",
    "dlv9dd10",
    "alc9al2",
-   "alc9al1licencia"
+   "alc9al1licencia",
+   "sqlalcohol-dinero"
   ],
   [
    "cuenta2h",
@@ -802,6 +803,7 @@
   "col9dd10": 60,
   "dlv9dd10": 5,
   "alc9al2": 5,
-  "alc9al1licencia": 5
+  "alc9al1licencia": 5,
+  "sqlalcohol-dinero": 3
  }
 }

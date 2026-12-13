@@ -23,6 +23,7 @@ import { filas as filasMapa, leer as leerMapa, problemas as problemasMapa, semil
 // 9e · Las páginas legales: el guardián lee docs/legal/ con el MISMO código que el indexador (forma, pares ES/EN, sha256).
 import { paginasLegales } from "../scripts/legal/indexar.mjs";
 import { alcoholLicencia } from "./fragmentos/alcohol-licencia.mjs";
+import { alcoholDinero } from "./fragmentos/alcohol-dinero.mjs";
 import { BORRADOR as BORRADOR_LEGAL, CLAVES as CLAVES_LEGALES } from "../scripts/legal/forma.mjs";
 // 23 nov · Los terceros que reciben datos: la lista cerrada (docs/legal/terceros.json) contra el código y los textos.
 import { revisarTerceros } from "../scripts/legal/terceros.mjs";
@@ -3201,6 +3202,12 @@ const guardianes = {
   /* 9al-1 (BQ; plan docs/diseno/plan/alcohol.md §9.1) · Solo vende alcohol quien tiene licencia del PLCB verificada y vigente (se apaga sola al
      vencer); quién verifica, reglas y zonas los cuida la base. La lógica vive en guardianes/fragmentos/alcohol-licencia.mjs. Al revés:
      pruebas/alreves/alrevesAlcoholLicencia.cjs. De punta a punta: pruebas/e2e/alc9al1licencia.cjs. */
+  /* 9al-3 (BQ; plan docs/diseno/plan/alcohol.md §5, §9.1) · Un pedido con alcohol se cobra a nombre del negocio (Stripe on_behalf_of = su cuenta
+     conectada, la misma del destino); sin alcohol todo sigue igual. La lógica vive en guardianes/fragmentos/alcohol-dinero.mjs. Al revés:
+     pruebas/alreves/alrevesAlcoholDinero.cjs. Contra la base: pruebas/e2e/sqlalcohol-dinero.cjs. */
+  alcoholDinero() {
+    alcoholDinero({ readFileSync, falla, ultimaFn, readdirSync });
+  },
   alcoholSoloConLicencia() {
     alcoholLicencia({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent });
   },
