@@ -389,6 +389,19 @@ const proh = async (biz, sub, mi, items) => (await q1(`select drive_prohibido($1
     const au = await q1(`select after, before from audit_entries where action = 'drive.limites' and reason = $1 order by audit_entries.id desc limit 1`, [motivo]);
     ok(au && JSON.stringify(au.after).includes('NEG-TIENDA') && !JSON.stringify(au.before).includes('NEG-TIENDA'), 'la auditoría guarda la lista de antes y la de después');
     ok((await q1(`select drive_categoria_ok($1) as a`, [NT.id])).a === true && (await proh(NT.id, SUB, 2, [])) === null, 'ahora una tienda sí puede usar DoorDash en la ciudad');
+    // 9dd-10 (LAUNCH «9dd-4 · la herencia de listas de drive_city_rules sin prueba de comportamiento»): con Tiendas abierta, una versión NUEVA de los límites que llega SIN listas
+    // (una app anterior, un insert a mano) HEREDA las vigentes: lo hace el disparador drive_city_rules_listas (0424), no el guardián de texto. Tiendas sigue permitida.
+    const antes = await q1(`select max(id)::text as id from drive_city_rules where city_id = $1`, [CIU]);
+    const sinListas = await q1(`insert into drive_city_rules (city_id, customer_min_cents, business_cap_max_cents, order_min_cents, order_max_cents, max_miles, team_wait_min, created_by, reason)
+      select city_id, customer_min_cents, business_cap_max_cents, order_min_cents, order_max_cents, max_miles, team_wait_min, created_by, $2 from drive_city_rules where id = $1::bigint
+      returning id::text as id, categories, blocked_subcategories`, [antes.id, `dlv9dd4 ${RUN}: versión sin listas`]);
+    const CH = await DR.categoriasDrive(db, CIU);
+    ok(sinListas.id !== antes.id && JSON.stringify(sinListas.categories) === JSON.stringify(C1.categorias) && JSON.stringify(sinListas.blocked_subcategories) === JSON.stringify(C1.bloqueadas),
+      `una versión nueva SIN listas hereda las vigentes (las dos listas, tal cual: ${sinListas.categories?.join(',')})`);
+    ok(CH.categorias.includes('NEG-TIENDA') && (await q1(`select drive_categoria_ok($1) as a`, [NT.id])).a === true && (await proh(NT.id, SUB, 2, [])) === null,
+      'Tiendas sigue permitida tras la versión sin listas: la herencia la hace el disparador drive_city_rules_listas, no la app');
+    const sinUna = await q1(`select count(*)::int as n from drive_city_rules where city_id = $1 and (categories is null or blocked_subcategories is null) and id > $2::bigint`, [CIU, antes.id]);
+    ok(sinUna.n === 0, 'ninguna versión nueva queda con las listas vacías (el disparador las llena siempre)');
     ok(await hay(ad, new RegExp(motivo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))), 'el historial muestra la versión con su motivo');
     await capEn(ad, '09-admin-historial-telefono', 'HISTORIAL DE LÍMITES');
     const ade = await nuevo(ESC); await entrarComo(ade, ADM); await ade.goto(B + '/admin/repartidores/doordash?ciudad=' + CIU);
