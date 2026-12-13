@@ -47,6 +47,12 @@ const CI = L + 'citas.ts', NO = L + 'noche-reservas.ts', PA = L + 'pagos/pasarel
   MG41 = 'packages/db/migrations/0241_cambia_la_tarjeta_lo_que_ya_se_sabe.sql';
 // 29 nov (LAUNCH 9q) · 3-D Secure en los demás cobros fuera de sesión, el candado de la renovación, «unos minutos» y el depósito dicho al negocio.
 const PL9q = L + 'planes.ts', RR9q = L + 'renovar-retencion.ts', UI9q = W + 'app/(app)/renta/[num]/RentaEstado.tsx', M43 = 'packages/db/migrations/0243_3ds_en_los_demas_cobros_fuera.sql';
+// 13 dic (9dd-10, 0434 redefine payment_actions_antes con «soltada») · El guardián tresDSecureEnTodos lee la ÚLTIMA migración que define la función y la que
+// crea el disparador (ultM): sus defectos se inyectan ahí, no en 0247 (como ULTIMO_CHECK_ALERTAS de alreves9k).
+const DMG9N4 = path.join(ENT.RAIZ, 'packages/db/migrations');
+const ultMig = (re) => 'packages/db/migrations/' + fs.readdirSync(DMG9N4).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort()
+  .filter((f) => re.test(fs.readFileSync(path.join(DMG9N4, f), 'utf8'))).pop();
+const PA_FN = ultMig(/create or replace function payment_actions_antes\(/), PA_TG = ultMig(/create trigger payment_actions_antes /);
 const casos = [
   // tresDSecureEnTodos: el depósito de la cita sin quien paga (la verificación no queda a su nombre)
   ['tresDSecureEnTodos', CI, 'usuario: { id: userId, negocio: P.x.id, ciudad: P.x.city }, ', ''],
@@ -504,9 +510,9 @@ const casos = [
   ['tresDSecureEnTodos', CO, '  const restan = MIRAR_BANCO_TANDAS * 50 - avisadas;\n', '  const restan = MIRAR_BANCO_TANDAS * 50;\n'],
   ['tresDSecureEnTodos', CO, '      order by v.ult, c.id limit $3::int`', '      order by ${AVISADA_SQL}, v.ult, c.id limit $3::int`'],
   // … la base deja el contador a mano (sin su hora, de dos en dos, al nacer con intentos) o el disparador no mira al insertar
-  ['tresDSecureEnTodos', 'packages/db/migrations/0247_patrocinio_renovacion_3ds.sql', "  if tg_op = 'INSERT' then new.notice_tries := 0; new.notice_try_at := null; new.notice_unsent_at := null; return new; end if;\n", "  if tg_op = 'INSERT' then return new; end if;\n"],
-  ['tresDSecureEnTodos', 'packages/db/migrations/0247_patrocinio_renovacion_3ds.sql', '    if old.notice_unsent_at is not null or new.notice_tries is distinct from old.notice_tries + 1 then\n', '    if false then\n'],
-  ['tresDSecureEnTodos', 'packages/db/migrations/0247_patrocinio_renovacion_3ds.sql', 'create trigger payment_actions_antes before insert or update or delete on payment_actions', 'create trigger payment_actions_antes before update or delete on payment_actions'],
+  ['tresDSecureEnTodos', PA_FN, "  if tg_op = 'INSERT' then new.notice_tries := 0; new.notice_try_at := null; new.notice_unsent_at := null; return new; end if;\n", "  if tg_op = 'INSERT' then return new; end if;\n"],
+  ['tresDSecureEnTodos', PA_FN, '    if old.notice_unsent_at is not null or new.notice_tries is distinct from old.notice_tries + 1 then\n', '    if false then\n'],
+  ['tresDSecureEnTodos', PA_TG, 'create trigger payment_actions_antes before insert or update or delete on payment_actions', 'create trigger payment_actions_antes before update or delete on payment_actions'],
   // … la alerta del aviso que no llegó no se cierra al cerrarse la verificación
   ['tresDSecureEnTodos', DA, "from payment_actions z where a.kind = 'notice_stuck' and left(a.subject_id, 9) = 'verifica:' and z.pi = substr(a.subject_id, 10)", "from payment_actions z where false"],
   // (3) … el barrido pausa un patrocinio de evento ya vencido con su renovación en camino, o la confirmada con el evento oculto es un error en cada vuelta
