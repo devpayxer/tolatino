@@ -277,22 +277,33 @@ const srv = http.createServer((req, res) => {
     // Dos fechas del negocio: una que termina mañana (su liquidación, pendiente, con pay_on puesto en el MARTES como antes de 0322) y otra cuyo día ya
     // pasó (pay_on de ayer: no se toca). El disparador de la tabla repone pay_on en una pendiente: la migración lo apaga solo para su corrección.
     const crudo = async (fn) => { const k = await D.db().connect(); try { await k.query('set session_replication_role = replica'); return await fn(k); } finally { await k.query('set session_replication_role = default').catch(() => undefined); k.release(); } };
+    // 13 dic (main 49065017261, rojo dos veces el sábado 12 a las 23:30 de Nueva York) · Cada fecha empieza a las 8 p. m. y termina a las 10 p. m. de SU
+    // día en Nueva York (lo mismo que dice el evento: 1200–1320), nunca «ahora + N días»: así su fin queda lejos del corte de la noche (6 a. m.) y de la
+    // medianoche, y la regla de la noche (0396) y la del día (0322) dan el mismo lunes a cualquier hora en que corra la prueba. «Hoy» es el de la ciudad,
+    // preguntado una vez a la base.
+    const HOY9Q = (await q1(`select (now() at time zone 'America/New_York')::date::text as d`)).d;
     const fecha = (dias) => crudo(async (k) => {
       const e = (await k.query(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at)
-                                 values ($1, 'hzl', $2, 'noche', '{"es":"Prueba 9q","en":"Test 9q"}'::jsonb, current_date + $3::int, 1200, 1320, 'tickets', 'live', now()) returning id::text`, [`s9q-${RUN}-${dias < 0 ? "p" : "f"}${Math.abs(dias)}`, B1, dias])).rows[0].id;
-      const f = (await k.query(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date) values ($1::bigint, 'hzl', now() + make_interval(days => $2::int), now() + make_interval(days => $2::int) + interval '2 hours', now() + make_interval(days => $2::int), current_date + $2::int) returning id::text`, [e, dias])).rows[0].id;
+                                 values ($1, 'hzl', $2, 'noche', '{"es":"Prueba 9q","en":"Test 9q"}'::jsonb, $3::date + $4::int, 1200, 1320, 'tickets', 'live', now()) returning id::text`, [`s9q-${RUN}-${dias < 0 ? "p" : "f"}${Math.abs(dias)}`, B1, HOY9Q, dias])).rows[0].id;
+      const f = (await k.query(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date)
+                                 select $1::bigint, 'hzl', (x.d + time '20:00') at time zone 'America/New_York', (x.d + time '22:00') at time zone 'America/New_York', (x.d + time '20:00') at time zone 'America/New_York', x.d
+                                   from (select $2::date + $3::int as d) x returning id::text`, [e, HOY9Q, dias])).rows[0].id;
       return f;
     });
     const F1 = await fecha(1), F2 = await fecha(-9);
     await q(`insert into event_settlements (event_date_id) values ($1::bigint), ($2::bigint)`, [F1, F2]);
     // 11 dic (OP1 · A, 0396) · El disparador de la tabla cuenta la NOCHE (antes de las 6 a. m. es la noche anterior): LUN es su regla. 0322, que esta
     // prueba vuelve a aplicar entera, escribe con la regla de su día (el día del fin a secas): LUN0322. Solo difieren si la fecha termina un lunes entre
-    // 0 y 6 a. m. de Nueva York (la fecha de mañana: cuando la prueba corre un domingo entre 22:00 y 4:00).
+    // 0 y 6 a. m. de Nueva York. Con el fin «ahora + 1 día + 2 h» eso pasaba cuando la prueba corría del sábado 22:00 al domingo 4:00: 0322 dejaba la fila
+    // en el lunes siguiente y el disparador, que en una pendiente REPONE el pay_on que tenía (no lo recalcula), lo conservaba (rojo de 49065017261). En una
+    // base real 0396 corre después de 0322 y vuelve a poner cada pendiente en su noche; el disparador la crea ya con la noche. Con la fecha a las 10 p. m.
+    // de su día las dos reglas coinciden siempre, y la prueba lo comprueba.
     const lunes = (f) => q1(`select evt_pago_dia(evt_noche_de(d.ends_at, 'America/New_York'))::text as l, evt_pago_dia(((d.ends_at) at time zone 'America/New_York')::date)::text as v from event_dates d where d.id = $1::bigint`, [f]);
     const { l: LUN, v: LUN0322 } = await lunes(F1);
     ok((await q1(`select extract(isodow from $1::date)::int as d`, [LUN])).d === 1, `con 0322 la regla da lunes (${LUN})`);
+    ok(LUN === LUN0322, `la fecha termina lejos del corte de la noche: la regla de la noche y la de 0322 dan el mismo lunes (${LUN} y ${LUN0322})`);
     await crudo((k) => k.query(`update event_settlements set pay_on = $2::date + 1 where event_date_id = $1::bigint`, [F1, LUN]));
-    await crudo((k) => k.query(`update event_settlements set pay_on = current_date - 1 where event_date_id = $1::bigint`, [F2]));
+    await crudo((k) => k.query(`update event_settlements set pay_on = $2::date - 1 where event_date_id = $1::bigint`, [F2, HOY9Q]));
     const payOn = async (f) => (await q1(`select pay_on::text as p from event_settlements where event_date_id = $1::bigint`, [f])).p;
     const p2antes = await payOn(F2);
     ok((await q1(`select extract(isodow from pay_on)::int as d from event_settlements where event_date_id = $1::bigint`, [F1])).d === 2, 'sembrada como antes de 0322: pendiente con pay_on en su martes');
