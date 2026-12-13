@@ -12,6 +12,11 @@
 //      dinero o fuera de su rol, no. La auditoría y la alerta siguen al estado.
 //   4. El CSV del portal (Super Admin): columnas, montos, tamaño, ciudades y motivo validados (una fila mala rechaza todo, con su línea); el bueno se carga sin
 //      duplicar y concilia los días que trae.
+//   6. (Revisión de Fable) Lo que no se pierde: una diferencia cerrada que cambia de monto se reabre sola (y su alerta) y se firma el monto vigente; una
+//      diferencia por componente (su suma es el neto); un reporte corregido no se descarta y el CSV no tapa a la API; un CSV que hace desaparecer una
+//      grande no la cierra (se arrastra, dos firmas) y se anula con dos firmas; cargar una fila vuelve a correr el día de aceptación de su entrega; el barrido
+//      vuelve a correr un día viejo con un asiento nuevo; el ajuste del libro cuenta; un CSV cubre solo sus ciudades; un día con 55 diferencias por páginas;
+//      la Reporting API un día por pedido, anotado aunque falle, con espera creciente, retomando su report_id y con su propio corte.
 //   5. Super Admin › Transacciones › DoorDash › Conciliación en teléfono (iPhone 13) y computadora (1440×900): la lista, el día, la diferencia y «Explicar»
 //      con su motivo desde la pantalla. Capturas en $PRUEBAS_CAPTURAS (o <salida>/cap).
 // Precondiciones propias (corre dos veces seguidas): su semana y su día al azar, sus negocios, su cliente y sus dos personas del equipo; enciende
@@ -127,7 +132,7 @@ let SIM = null;
   const t0 = Date.now();
   const flag0 = await q1(`select enabled, scope, cities from feature_flags where key = 'reparto.drive'`);
   const ctxs = [], errs = [];
-  let b = null;
+  let b = null, tope0 = null;
   // Su semana: una semana vieja al azar (2015–2022), propia de esta corrida (nada de otra prueba cae en esos días); el día de las diferencias, el siguiente.
   const W0 = diaMas('2015-01-05', crypto.randomInt(0, 2900)), DIAS = Array.from({ length: 7 }, (_, i) => diaMas(W0, i)), X = diaMas(W0, 7);
   try {
@@ -199,6 +204,7 @@ let SIM = null;
     const rx = await DP.reporteDrive(X, X);
     const kx = await CC.cargarReporteDrive(rx.csv, { source: 'api' });
     ok(rx.ok && kx.ok && kx.nuevas === 6, `el reporte del día: ${kx.ok ? kx.nuevas : kx.msg.es} filas (5 entregas y un reembolso)`);
+    const avisos0 = avisados.length;
     const r1 = await CC.conciliarDriveDia(X, CIU);
     const difs = await q(`select clase, external_delivery_id as ext, ledger_cents::int as l, report_cents::int as r, diff_cents::int as d from drive_reconciliation_diffs where run_id = $1::bigint order by clase`, [r1.id]);
     const de = (c, e) => difs.find((x) => x.clase === c && x.ext === e);
@@ -213,6 +219,7 @@ let SIM = null;
     const A = await Promise.all(subj.map(alerta));
     ok(A.every((a) => a && !a.ult) && r1.nuevas === 5, `una alerta del dinero por clase y entrega, abiertas (${A.filter(Boolean).length})`);
     ok(avisados.some((x) => x.plantilla === 'din_aviso' && x.href === '/admin/transacciones/doordash?tab=conciliacion'), 'el aviso al equipo lleva a Transacciones › DoorDash › Conciliación (plantilla din_aviso)');
+    ok(avisados.length - avisos0 === 1, `UN aviso al equipo por corrida, no uno por diferencia (${avisados.length - avisos0})`);
     const ab = await q1(`select * from drive_conciliacion_del_dia($1::date, $2)`, [X, CIU]);
     ok(ab.estado === 'open' && ab.abiertas === 5, `el día queda con diferencias abiertas (${ab.estado}, ${ab.abiertas})`);
     const r2 = await CC.conciliarDriveDia(X, CIU);
@@ -226,28 +233,28 @@ let SIM = null;
 
     // ── 3 · Explicar, cerrar, reabrir y la segunda firma ──
     console.log('3 · Explicar, cerrar y reabrir con motivo; la grande la cierra otra persona');
-    const kA = `fee:${nA.ext}`, kB = `falta_en_libro:${extB}`;
-    ok(!(await CC.notaDriveDif({ ...S1, puede: (s, a) => a === 'ver' }, { dia: X, ciudad: CIU, key: kA, accion: 'explicar', motivo: 'Sin permiso' })).ok, 'sin «Transacciones › aprobar»: no');
-    ok(!(await CC.notaDriveDif({ ...S1, ciudadesRol: ['abe'] }, { dia: X, ciudad: CIU, key: kA, accion: 'explicar', motivo: 'Otra ciudad' })).ok, 'una ciudad que no es de su rol: no');
-    ok(!(await CC.notaDriveDif(S1, { dia: X, ciudad: CIU, key: kA, accion: 'explicar', motivo: 'x' })).ok, 'sin motivo: no');
-    ok(!(await CC.notaDriveDif(S1, { dia: X, ciudad: CIU, key: kA, accion: 'reabrir', motivo: 'Aún no' })).ok, 'reabrir una abierta: la base no deja (drive_nota)');
-    const e1 = await CC.notaDriveDif(S1, { dia: X, ciudad: CIU, key: kA, accion: 'explicar', motivo: `DoorDash subió la tarifa ese día ${RUN}` });
+    const kA = `fee:${nA.ext}`, kB = `falta_en_libro:${extB}`, dA = 150, dB = 3100;
+    ok(!(await CC.notaDriveDif({ ...S1, puede: (s, a) => a === 'ver' }, { dia: X, ciudad: CIU, key: kA, accion: 'explicar', dif: dA, motivo: 'Sin permiso' })).ok, 'sin «Transacciones › aprobar»: no');
+    ok(!(await CC.notaDriveDif({ ...S1, ciudadesRol: ['abe'] }, { dia: X, ciudad: CIU, key: kA, accion: 'explicar', dif: dA, motivo: 'Otra ciudad' })).ok, 'una ciudad que no es de su rol: no');
+    ok(!(await CC.notaDriveDif(S1, { dia: X, ciudad: CIU, key: kA, accion: 'explicar', dif: dA, motivo: 'x' })).ok, 'sin motivo: no');
+    ok(!(await CC.notaDriveDif(S1, { dia: X, ciudad: CIU, key: kA, accion: 'reabrir', dif: dA, motivo: 'Aún no' })).ok, 'reabrir una abierta: la base no deja (drive_nota)');
+    const e1 = await CC.notaDriveDif(S1, { dia: X, ciudad: CIU, key: kA, accion: 'explicar', dif: dA, motivo: `DoorDash subió la tarifa ese día ${RUN}` });
     ok(e1.ok && (await q1(`select drive_dif_estado($1::date, $2, $3) as e`, [X, CIU, kA])).e === 'explained', 'explicada con su motivo');
     ok(auditados.some((a) => a.action === 'drive.conciliacion_explained' && a.reason.includes(RUN)), 'en la auditoría, con el motivo');
-    const c1 = await CC.notaDriveDif(S1, { dia: X, ciudad: CIU, key: kA, accion: 'cerrar', motivo: 'Se anotó el ajuste en el libro' });
+    const c1 = await CC.notaDriveDif(S1, { dia: X, ciudad: CIU, key: kA, accion: 'cerrar', dif: dA, motivo: 'Se anotó el ajuste en el libro' });
     ok(c1.ok && (await q1(`select drive_dif_estado($1::date, $2, $3) as e`, [X, CIU, kA])).e === 'closed' && (await alerta(`drive:${kA}`)).ult === 'resuelta', 'pequeña ($1.50): la cierra una persona y su alerta queda resuelta');
-    const o1 = await CC.notaDriveDif(S2, { dia: X, ciudad: CIU, key: kA, accion: 'reabrir', motivo: 'Volvió a aparecer en la factura' });
+    const o1 = await CC.notaDriveDif(S2, { dia: X, ciudad: CIU, key: kA, accion: 'reabrir', dif: dA, motivo: 'Volvió a aparecer en la factura' });
     ok(o1.ok && (await q1(`select drive_dif_estado($1::date, $2, $3) as e`, [X, CIU, kA])).e === 'open' && (await alerta(`drive:${kA}`)).ult === 'reabierta', 'reabierta: la diferencia y su alerta otra vez abiertas');
-    const g1 = await CC.notaDriveDif(S1, { dia: X, ciudad: CIU, key: kB, accion: 'cerrar', motivo: 'Entrega de otra cuenta de DoorDash' });
-    ok(g1.ok && /otra persona/.test(g1.msg.es) && (await q1(`select action from drive_reconciliation_notes where day = $1::date and city_id = $2 and diff_key = $3 order by id desc limit 1`, [X, CIU, kB])).action === 'close_requested',
+    const g1 = await CC.notaDriveDif(S1, { dia: X, ciudad: CIU, key: kB, accion: 'cerrar', dif: dB, motivo: 'Entrega de otra cuenta de DoorDash' });
+    ok(g1.ok && /otra persona/.test(g1.msg.es) && (await q1(`select n.action from drive_reconciliation_notes n where n.day = $1::date and n.city_id = $2 and n.diff_key = $3 order by n.id desc limit 1`, [X, CIU, kB])).action === 'close_requested',
       'grande ($31.00): la primera persona pide el cierre');
-    const g2 = await CC.notaDriveDif(S1, { dia: X, ciudad: CIU, key: kB, accion: 'cerrar', motivo: 'La cierro yo también' });
+    const g2 = await CC.notaDriveDif(S1, { dia: X, ciudad: CIU, key: kB, accion: 'cerrar', dif: dB, motivo: 'La cierro yo también' });
     ok(!g2.ok && /otra persona/.test(g2.msg.es), 'la misma persona no la cierra');
-    ok(await pista(() => q(`insert into drive_reconciliation_notes (day, city_id, diff_key, action, staff_id, reason) values ($1::date, $2, $3, 'closed', $4::uuid, 'Directo en la base')`, [X, CIU, kB, a1])) === 'drive_firma',
+    ok(await pista(() => q(`insert into drive_reconciliation_notes (day, city_id, diff_key, action, staff_id, reason, diff_cents) values ($1::date, $2, $3, 'closed', $4::uuid, 'Directo en la base', 3100)`, [X, CIU, kB, a1])) === 'drive_firma',
       'ni escribiendo en la base: la segunda firma la exige 0425 (drive_firma)');
-    const g3 = await CC.notaDriveDif(S2, { dia: X, ciudad: CIU, key: kB, accion: 'cerrar', motivo: 'Revisé la factura: no es nuestra' });
+    const g3 = await CC.notaDriveDif(S2, { dia: X, ciudad: CIU, key: kB, accion: 'cerrar', dif: dB, motivo: 'Revisé la factura: no es nuestra' });
     ok(g3.ok && (await q1(`select drive_dif_estado($1::date, $2, $3) as e`, [X, CIU, kB])).e === 'closed' && (await alerta(`drive:${kB}`)).ult === 'resuelta', 'otra persona la cierra: cerrada, con su alerta resuelta');
-    ok(await pista(() => q(`insert into drive_reconciliation_notes (day, city_id, diff_key, action, staff_id, reason) values ($1::date, $2, 'fee:tl-hzl-nada-1', 'explained', $3::uuid, 'No existe')`, [X, CIU, a1])) === 'drive_nota',
+    ok(await pista(() => q(`insert into drive_reconciliation_notes (day, city_id, diff_key, action, staff_id, reason, diff_cents) values ($1::date, $2, 'fee:tl-hzl-nada-1', 'explained', $3::uuid, 'No existe', 0)`, [X, CIU, a1])) === 'drive_nota',
       'una nota de una diferencia que no existe: la base no la deja');
 
     // Corregir el libro: el crédito de DoorDash anotado (del reporte) y el cierre hecho → la corrida siguiente ya no las ve y sus alertas se cierran solas.
@@ -279,13 +286,144 @@ let SIM = null;
     const v5 = await m(buena);
     ok(v5.ok && /0 filas nuevas/.test(v5.msg.es) && Number((await q1(`select count(*)::int as n from drive_report_rows`)).n) === antes, `el bueno, ya cargado por la API: «${v5.msg?.es}»`);
     ok(auditados.some((a) => a.action === 'drive.reporte_subir' && a.reason === `Factura semanal ${RUN}`) && auditados.some((a) => a.action === 'drive.conciliar'), 'la subida y la corrida en la auditoría, con su motivo');
-    const up = await q1(`select source, created_by::text as by, reason from drive_report_uploads order by id desc limit 1`);
+    const up = await q1(`select u.source, u.created_by::text as by, u.reason from drive_report_uploads u order by u.id desc limit 1`);
     ok(up.source === 'csv' && up.by === a1 && up.reason === `Factura semanal ${RUN}`, 'la carga del CSV dice quién y por qué');
     ok(await pista(() => q(`insert into drive_report_uploads (source, day_from, day_to, file_sha256, rows_total) values ('csv', $1::date, $1::date, $2, 1)`, [X, 'a'.repeat(64)])) !== null, 'un CSV sin quién ni motivo: la base no lo deja');
 
     // El barrido (a la hora de la conciliación de Stripe): no revienta y dice qué hizo.
     const bar = await CC.conciliarDriveAyer();
     ok(typeof bar === 'string' && bar.length > 0, `el barrido: «${bar.slice(0, 90)}»`);
+
+    // ── 6 · La revisión de Fable: lo que no se pierde ──
+    console.log('6 · Montos que cambian, componentes, reportes corregidos, CSV que tapan, días que vuelven a correr y la Reporting API');
+    // V y Z, en rangos de fechas propios (ninguna semana de otra corrida los cubre): V para lo que cubre un CSV; Z para el pedido de un día a la API.
+    const Y = diaMas(W0, 8), Y1 = diaMas(W0, 9), V = diaMas('1985-01-01', crypto.randomInt(0, 9000)), Z = diaMas('1960-01-01', crypto.randomInt(0, 9000));
+    // El tope de la segunda firma, más bajo mientras corre esta parte (una entrega no cuesta $25: el negocio tiene su tope); se deja como estaba.
+    tope0 = (await q1(`select value::text as v from platform_config where key = 'drive_conciliacion_firma_cents'`))?.v ?? '2500';
+    await q(`insert into platform_config (key, value) values ('drive_conciliacion_firma_cents', '900'::jsonb) on conflict (key) do update set value = excluded.value`);
+    const tope = Number((await q1(`select cfg_int('drive_conciliacion_firma_cents') as v`)).v);
+    const ref = (ext) => `tx-${SIM.entregasDd.get(ext).ref}`;
+    const csvDe = (F) => ['transaction_id,external_delivery_id,transaction_type,delivery_date,drive_fee,drive_fee_tax,dasher_tip,refund_amount,adjustments',
+      ...F.map((f) => [f.id, f.ext, f.tipo ?? 'DELIVERY', f.dia, (f.fee / 100).toFixed(2), '0.00', ((f.tip ?? 0) / 100).toFixed(2), '0.00', '0.00'].join(','))].join('\n') + '\n';
+    const difsDe = async (run) => q(`select diff_key as k, clase, external_delivery_id as ext, ledger_cents::int as l, report_cents::int as r, diff_cents::int as d, carried from drive_reconciliation_diffs d where d.run_id = $1::bigint order by d.id`, [run]);
+    const estadoDe = async (dia, k) => (await q1(`select drive_dif_estado($1::date, $2, $3) as e`, [dia, CIU, k])).e;
+    const nG = await entregaCompleta(B1, u, { fee: 850, tax: 0, tip: 300, dia: Y, minuto: 1 });      // DoorDash cobra $0.50 más; después corrige a $1.00 más
+    SIM.reporteDd(nG.ext, { fee: 900 });
+    const nH = await entregaCompleta(B2, u, { fee: 700, tax: 0, tip: 0, dia: Y, minuto: 2 });        // el CSV dice $7.00, la API después $7.50
+    SIM.reporteDd(nH.ext, { fee: 750 });
+    const nI = await entregaCompleta(B1, u, { fee: 600, tax: 0, tip: 200, dia: Y, minuto: 3 });      // propina y costo distintos a la vez
+    SIM.reporteDd(nI.ext, { fee: 650 }); SIM.entregasDd.get(nI.ext).tip = 250;
+    const nJ = await entregaCompleta(B2, u, { fee: 725, tax: 0, tip: 0, dia: Y, minuto: 4 });        // DoorDash la reporta al día siguiente
+    SIM.reporteDd(nJ.ext, { dia: Y1 });
+    const nK = await entregaCompleta(B1, u, { fee: 1000, tax: 0, tip: 0, dia: Y, minuto: 5, sim: false }); // grande (más del tope), en el libro y no en DoorDash
+    // A3 · el CSV primero (con el mismo id de transacción que la API y otro monto); después la API: vale la API y el cambio es su diferencia.
+    const s0 = await CC.subirReporteDrive(S1, csvDe([{ id: ref(nH.ext), ext: nH.ext, dia: Y, fee: 700 }]), `CSV de prueba ${RUN}`);
+    ok(s0.ok, `un CSV con una fila (${s0.ok ? s0.msg.es.slice(0, 60) : s0.msg.es})`);
+    const ky = await CC.cargarReporteDrive((await DP.reporteDrive(Y, Y)).csv, { source: 'api' });
+    ok(ky.ok && ky.corregidas === 1, `la API trae la misma transacción con otro monto: ${ky.ok ? ky.corregidas : '?'} corregida, no se descarta`);
+    const avY = avisados.length;
+    const y1 = await CC.conciliarDriveDia(Y, CIU);
+    const D1 = await difsDe(y1.id), dd = (c, e) => D1.find((x) => x.clase === c && x.ext === e);
+    ok(dd('fee', nH.ext)?.r === 750 && dd('reporte_corregido', nH.ext)?.l === 700 && dd('reporte_corregido', nH.ext)?.r === 750,
+      'la fila del CSV no tapa la de la API: vale la API ($7.50, costo distinto) y «DoorDash corrigió su reporte» ($7.00 → $7.50)');
+    // A2 · una diferencia por componente; su suma es el neto real.
+    const nIs = D1.filter((x) => x.ext === nI.ext && x.clase !== 'reporte_corregido');
+    ok(nIs.map((x) => x.clase).sort().join() === 'fee,tip' && nIs.reduce((a, x) => a + x.d, 0) === 100, `propina y costo distintos a la vez: dos diferencias (${nIs.map((x) => `${x.clase} ${x.d}`).join(', ')}) que suman el neto (+$1.00)`);
+    ok(D1.every((x) => x.ext !== nJ.ext || x.clase === 'falta_en_reporte'), 'la que DoorDash reporta al día siguiente: por ahora «falta en el reporte»');
+    ok(avisados.length - avY === 1, 'un solo aviso por la corrida del día');
+    // A1 · cerrada con un monto; DoorDash corrige el monto: se reabre sola, con su alerta.
+    const kG = `fee:${nG.ext}`;
+    ok(dd('fee', nG.ext)?.d === 50, 'costo distinto: +$0.50');
+    const cG = await CC.notaDriveDif(S1, { dia: Y, ciudad: CIU, key: kG, accion: 'cerrar', dif: 50, motivo: 'DoorDash cobró la lluvia' });
+    ok(cG.ok && await estadoDe(Y, kG) === 'closed' && (await alerta(`drive:${kG}`)).ult === 'resuelta', 'cerrada por una persona ($0.50) y su alerta resuelta');
+    SIM.reporteDd(nG.ext, { fee: 950 });
+    const ky2 = await CC.cargarReporteDrive((await DP.reporteDrive(Y, Y)).csv, { source: 'api' });
+    ok(ky2.ok && ky2.corregidas >= 1, 'DoorDash corrige el monto en su reporte');
+    const y2 = await CC.conciliarDriveDia(Y, CIU);
+    const D2 = await difsDe(y2.id);
+    ok(D2.find((x) => x.k === kG)?.d === 100 && y2.reabiertas >= 1 && await estadoDe(Y, kG) === 'open', `la cerrada cambió de monto ($0.50 → $1.00): se reabrió sola (${y2.reabiertas})`);
+    const nr = await q1(`select n.action, n.staff_id, n.diff_cents::int as d from drive_reconciliation_notes n where n.day = $1::date and n.city_id = $2 and n.diff_key = $3 order by n.id desc limit 1`, [Y, CIU, kG]);
+    ok(nr.action === 'reopened_auto' && nr.staff_id === null && nr.d === 100, 'la nota «reabierta sola» la deja el sistema, sin persona, con el monto nuevo');
+    ok((await alerta(`drive:${kG}`)).ult === 'reabierta_sola', 'su alerta del dinero, reabierta');
+    const vieja = await CC.notaDriveDif(S1, { dia: Y, ciudad: CIU, key: kG, accion: 'cerrar', dif: 50, motivo: 'Cierro lo que vi' });
+    ok(!vieja.ok && /cambió de monto/.test(vieja.msg.es), 'cerrar con el monto viejo: no (se firma el monto vigente)');
+    ok(await pista(() => q(`insert into drive_reconciliation_notes (day, city_id, diff_key, action, staff_id, reason, diff_cents) values ($1::date, $2, $3, 'closed', $4::uuid, 'Con el monto viejo', 50)`, [Y, CIU, kG, a1])) === 'drive_nota',
+      'ni en la base: la nota lleva el monto vigente (drive_nota)');
+    ok(await pista(() => q(`insert into drive_reconciliation_notes (day, city_id, diff_key, action, staff_id, reason, diff_cents) values ($1::date, $2, $3, 'reopened_auto', $4::uuid, 'Con persona', 100)`, [Y, CIU, kG, a1])) !== null,
+      'la nota sin persona es solo del sistema');
+    // A1 · la segunda firma se mide contra el monto vigente: pedido el cierre de una grande y luego cambia, la otra persona ya no la cierra con ese pedido.
+    const kK = `falta_en_reporte:${nK.ext}`;
+    ok(D2.find((x) => x.k === kK)?.l === 1000 && 1000 > tope, `la grande: $10.00 en el libro y nada en DoorDash (tope $${(tope / 100).toFixed(2)})`);
+    // A4 · un CSV la hace desaparecer: no se cierra sola, se arrastra y espera dos firmas; el aviso lo dice.
+    const avK = avisados.length;
+    const s1 = await CC.subirReporteDrive(S1, csvDe([{ id: `tx-k${RUN}`, ext: nK.ext, dia: Y, fee: 1000 }]), `Factura del portal ${RUN}`);
+    const yk = (await q1(`select r.id::text from drive_reconciliations r where r.day = $1::date and r.city_id = $2 order by r.id desc limit 1`, [Y, CIU])).id;
+    const DK = (await difsDe(yk)).find((x) => x.k === kK);
+    ok(s1.ok && DK?.carried === true && DK.d === -1000 && await estadoDe(Y, kK) === 'open', 'un CSV del equipo la hace desaparecer: no se cierra sola (se arrastra, abierta, con su monto)');
+    ok((await alerta(`drive:${kK}`)).ult !== 'resuelta_sola', 'su alerta sigue abierta');
+    ok(avisados.slice(avK).some((x) => x.plantilla === 'din_aviso'), 'el equipo de dinero recibe el aviso');
+    // Anular ese CSV: lo pide una persona, la misma no lo confirma, otra sí; lo que trajo deja de contar.
+    const upK = (await q1(`select id::text from drive_report_uploads where reason = $1`, [`Factura del portal ${RUN}`])).id;
+    ok((await CC.anularCargaDrive(S1, { carga: upK, accion: 'pedir', motivo: 'Era de otra cuenta' })).ok, 'una persona pide anular el CSV');
+    const an1 = await CC.anularCargaDrive(S1, { carga: upK, accion: 'anular', motivo: 'Lo anulo yo' });
+    ok(!an1.ok && /otra persona/.test(an1.msg.es), 'la misma persona no lo confirma (drive_firma)');
+    const an2 = await CC.anularCargaDrive(S2, { carga: upK, accion: 'anular', motivo: 'Confirmo: otra cuenta' });
+    const yk2 = (await q1(`select r.id::text from drive_reconciliations r where r.day = $1::date and r.city_id = $2 order by r.id desc limit 1`, [Y, CIU])).id;
+    const DK2 = (await difsDe(yk2)).find((x) => x.k === kK);
+    ok(an2.ok && DK2 && DK2.carried === false && DK2.d === -1000, 'otra persona lo anula: el día se concilia otra vez y la diferencia vuelve, ya no arrastrada');
+    ok(await pista(() => q(`insert into drive_report_upload_notes (upload_id, action, staff_id, reason) values ($1::bigint, 'kept', $2::uuid, 'Otra vez')`, [upK, a1])) === 'drive_carga', 'una carga anulada no se toca más');
+    // A5 · la fila que DoorDash fecha al día siguiente: al cargarla se vuelve a correr el día de aceptación de su entrega.
+    const kJ = `falta_en_reporte:${nJ.ext}`;
+    const s2 = await CC.subirReporteDrive(S1, SIM.csvDd(Y1, Y1), `Factura del ${Y1} ${RUN}`);
+    const yj = (await q1(`select r.id::text from drive_reconciliations r where r.day = $1::date and r.city_id = $2 order by r.id desc limit 1`, [Y, CIU])).id;
+    ok(s2.ok && !(await difsDe(yj)).some((x) => x.k === kJ), `cargar el reporte del ${Y1} vuelve a correr el ${Y} (su día de aceptación): ya no falta`);
+    // A5 · el barrido: un asiento del libro posterior a la última corrida de un día viejo vuelve a correr ese día.
+    const ultY = (await q1(`select max(id)::text as id from drive_reconciliations where day = $1::date and city_id = $2`, [Y, CIU])).id;
+    await q(`insert into drive_ledger (delivery_id, city_id, kind, amount_cents, idem_key, source, created_by, note) values ($1::bigint, $2, 'adjustment', -100, $3, 'staff', $4::uuid, 'Ajuste de prueba')`, [nI.id, CIU, `drive-adj-${nI.id}-${RUN}`, a1]);
+    const brr = await CC.conciliarDriveAyer({ sinHora: true, reportes: false });
+    const yb = await q1(`select r.id::text, r.ledger_cents::int as l from drive_reconciliations r where r.day = $1::date and r.city_id = $2 order by r.id desc limit 1`, [Y, CIU]);
+    ok(yb.id !== ultY, `el barrido vuelve a correr un día viejo con un asiento nuevo del libro («${brr.slice(0, 60)}»)`);
+    // M2 · el ajuste del libro cuenta en el neto y en su componente.
+    const aj = (await difsDe(yb.id)).find((x) => x.k === `ajuste:${nI.ext}`);
+    ok(aj?.l === 100 && aj.r === 0 && aj.d === -100, 'el ajuste del libro cuenta: «Ajuste de DoorDash» libro $1.00, DoorDash $0.00');
+    // M1 · un CSV cubre solo sus ciudades. M6 · un día con más de 50 diferencias se ve por páginas.
+    const fal = Array.from({ length: 55 }, (_, i) => ({ id: `tx-v${RUN}${i}`, ext: `tl-${CIU}-zv${RUN}${i}-1`, dia: V, fee: 100 + i }));
+    const s3 = await CC.subirReporteDrive(S1, csvDe(fal), `Cincuenta y cinco ${RUN}`);
+    ok(s3.ok && (await q1(`select drive_dia_cubierto($1::date, $2) as a, drive_dia_cubierto($1::date, 'zzz') as b`, [V, CIU])).a === true
+      && (await q1(`select drive_dia_cubierto($1::date, 'zzz') as b`, [V])).b === false, 'un CSV cubre el día solo en sus ciudades');
+    const p1 = await CC.diaConciliacion(S1, V, CIU), p2 = p1?.mas ? await CC.diaConciliacion(S1, V, CIU, p1.mas) : null;
+    ok(p1?.difs.length === 50 && !!p1.mas && p2?.difs.length === 5 && !p2.mas && p1.diferencias === 55
+      && new Set([...p1.difs, ...p2.difs].map((x) => x.key)).size === 55, 'un día con 55 diferencias: 50 y «Ver más» con las 5 que faltan, sin repetir ni cortar');
+    // A3 · el id de la ENTREGA no vale como id de la transacción.
+    const sinTx = await CC.subirReporteDrive(S1, 'delivery_uuid,external_delivery_id,delivery_date,drive_fee,dasher_tip\nabc,' + nH.ext + ',' + Y + ',7.00,0.00\n', `Sin id ${RUN}`);
+    ok(!sinTx.ok && /transaction_id/.test(sinTx.msg.es), 'un CSV con el id de la entrega (delivery_uuid) y sin el de la transacción: no');
+    // A6 · la Reporting API: el pedido del día queda anotado aunque falle, espera más cada vez y se retoma su report_id.
+    SIM.accesoReportesDd(false);
+    const z1 = await CC.reporteDelDiaDrive(Z);
+    const rq1 = await q1(`select attempts, report_id, last_error, next_at > now() as espera, status from drive_report_requests where report_day = $1::date`, [Z]);
+    ok(z1 === 'forbidden' && rq1.attempts === 1 && rq1.espera && rq1.status === 'pendiente', `sin acceso: el intento queda anotado (${rq1.attempts}, ${rq1.last_error}) y espera`);
+    ok(await CC.reporteDelDiaDrive(Z) === 'no toca', 'antes de su espera no se vuelve a pedir');
+    SIM.accesoReportesDd(true); SIM.reportesTardanDd(1);
+    await q(`update drive_report_requests set next_at = now() - interval '1 second' where report_day = $1::date`, [Z]);
+    const z2 = await CC.reporteDelDiaDrive(Z);
+    const rq2 = await q1(`select attempts, report_id, next_at - now() > interval '20 minutes' as mas from drive_report_requests where report_day = $1::date`, [Z]);
+    ok(z2 === 'en_curso' && rq2.report_id && rq2.attempts === 2 && rq2.mas, `pedido y todavía en curso: guarda su report_id y espera más que la vez anterior`);
+    const posts = SIM.registro.filter((r) => r.prov === 'doordash' && r.metodo === 'POST' && r.ruta === '/dataexchange/v1/reports').length;
+    await q(`update drive_report_requests set next_at = now() - interval '1 second' where report_day = $1::date`, [Z]);
+    const z3 = await CC.reporteDelDiaDrive(Z);
+    const rq3 = await q1(`select status, upload_id from drive_report_requests where report_day = $1::date`, [Z]);
+    ok(rq3.status === 'lista' && rq3.upload_id && SIM.registro.filter((r) => r.prov === 'doordash' && r.metodo === 'POST' && r.ruta === '/dataexchange/v1/reports').length === posts
+      && SIM.registro.some((r) => r.prov === 'doordash' && r.metodo === 'GET' && r.ruta === `/dataexchange/v1/reports/${rq2.report_id}`), `la vuelta siguiente retoma el mismo report_id (sin pedir otro) y lo carga («${z3}»)`);
+    SIM.reportesTardanDd(0);
+    // A6 · su propio corte: tres 5xx de la Reporting API cortan los reportes, no el despacho.
+    const corteDd = async () => (await q1(`select coalesce((select window_start::text from rate_counters where scope = 'corte' and key_hash = 'doordash'), '-') ||
+                                                   coalesce((select n::text from rate_counters where scope = 'corte_fallas' and key_hash = 'doordash'), '-') as v`)).v;
+    const dd0 = await corteDd();
+    SIM.fallarDd(3, 500);
+    const zc = await DP.crearReporteDrive(Z, Z);
+    const cr = await q1(`select exists (select 1 from rate_counters where scope = 'corte' and key_hash = 'doordash_reportes' and window_start > clock_timestamp() - interval '60 seconds') as r`);
+    ok(!zc.ok && cr.r && await corteDd() === dd0, 'tres fallos de la Reporting API abren SU corte; el del despacho no se mueve');
+    await TOP.resultadoCorte('doordash_reportes', true, 3); SIM.sinFallosDd();
 
     // ── 5 · Super Admin ──
     console.log('5 · Super Admin › Transacciones › DoorDash › Conciliación (teléfono y computadora)');
@@ -330,6 +468,7 @@ let SIM = null;
     for (const c of ctxs) await c.close().catch(() => {});
     if (b) await b.close().catch(() => {});
     if (SIM) await SIM.cerrar().catch(() => {});
+    if (tope0 !== null) await q(`update platform_config set value = $1::jsonb where key = 'drive_conciliacion_firma_cents'`, [tope0]).catch((e) => { fallas++; console.log('  ✗ tope: ' + e.message); });
     await q(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'reparto.drive'`, [flag0.enabled, flag0.scope, flag0.cities]).catch((e) => { fallas++; console.log('  ✗ flag: ' + e.message); });
   }
   if (errs.length) { fallas++; console.log('  ✗ errores en el navegador: ' + errs.slice(0, 3).join(' | ')); }

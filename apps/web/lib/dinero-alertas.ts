@@ -539,6 +539,33 @@ export async function notaDriveReconEnTx(c: Pick<import("pg").PoolClient, "query
   if (a) await c.query(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, $2, $3::uuid, $4::text)`, [a.id, accion, staff, (nota.length >= 4 ? nota : `${nota} ·`).slice(0, 500)]);
 }
 
+/* 9dd-9 (revisión de Fable, A1 y M4) · La alerta de una diferencia de la conciliación de DoorDash, DENTRO de la transacción de la corrida (la corrida y sus
+   alertas, juntas o ninguna): si no existe, se anota; si existe y está cerrada (resuelta, sola o por el equipo) y la diferencia vuelve a estar abierta
+   (volvió o cambió de monto), se reabre con una nota «reabierta_sola» (sin persona) con lo que pasó ahora. Una resuelta a mano no se toca. Devuelve si la
+   anotó o la reabrió: quien llama avisa al equipo UNA vez por corrida, después del commit (avisarAlEquipo). */
+export async function driveReconAbiertaEnTx(c: Pick<import("pg").PoolClient, "query">, sujeto: string, x: { monto: number; detalle: Bi; negocio?: string | null; ciudad?: string | null }): Promise<"nueva" | "reabierta" | null> {
+  const n = (await c.query<{ id: string }>(
+    `insert into money_alerts (kind, subject_id, business_id, city_id, amount_cents, detail)
+     values ('drive_recon', $1::text, (select id from businesses where id = $2::text), (select id from cities where id = $3::text), $4::bigint, $5::jsonb)
+     on conflict (kind, subject_id) do nothing returning id::text`, [sujeto.slice(0, 200), x.negocio ?? null, x.ciudad ?? null, Math.round(x.monto), JSON.stringify(x.detalle)])).rows[0];
+  if (n) return "nueva";
+  const a = (await c.query<{ id: string }>(`select a.id::text from money_alerts a where a.kind = 'drive_recon' and a.subject_id = $1 for update`, [sujeto.slice(0, 200)])).rows[0];
+  if (!a) return null;
+  const ult = (await c.query<{ ult: string | null }>(`select (select n.action from money_alert_notes n where n.alert_id = $1::bigint order by n.at desc, n.id desc limit 1) as ult`, [a.id])).rows[0]?.ult;
+  if (ult !== "resuelta_sola" && ult !== "resuelta") return null;
+  await c.query(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'reabierta_sola', null, $2)`, [a.id, `${x.detalle.es} · ${x.detalle.en}`.slice(0, 500)]);
+  return "reabierta";
+}
+/* Y la que la corrida ya no ve, cerrada sola en la misma transacción (nunca detrás de lo que el equipo ya resolvió). */
+export async function driveReconSolaEnTx(c: Pick<import("pg").PoolClient, "query">, sujeto: string, nota: Bi): Promise<boolean> {
+  const a = (await c.query<{ id: string }>(`select a.id::text from money_alerts a where a.kind = 'drive_recon' and a.subject_id = $1 for update`, [sujeto])).rows[0];
+  if (!a) return false;
+  const ult = (await c.query<{ ult: string | null }>(`select (select n.action from money_alert_notes n where n.alert_id = $1::bigint order by n.at desc, n.id desc limit 1) as ult`, [a.id])).rows[0]?.ult;
+  if (ult === "resuelta_sola" || ult === "resuelta" || ult === "resuelta_a_mano") return false;
+  await c.query(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'resuelta_sola', null, $2)`, [a.id, `${nota.es} · ${nota.en}`.slice(0, 500)]);
+  return true;
+}
+
 /* ── 9t5 · Las alertas «sin respuesta» que se cierran solas (lib/consulta-pasarela.ts) ── */
 /* La alerta «sin respuesta» de una intención se cierra sola cuando deja de estar en camino: una nota 'resuelta_sola' (sin persona), una vez. */
 /* 9t7 · También refund_stuck y transfer_reversal_stuck (la consulta a la pasarela las cierra). */

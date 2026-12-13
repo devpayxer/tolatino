@@ -15,7 +15,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     // 9dd-9 · la conciliación diaria contra el reporte de DoorDash: la lista de días y, con «dia» y «dc», ese día con sus diferencias.
     const v = await vistaConciliacion(s, { ciudad, despues });
     if (!v) return <p>—</p>;
-    const dia = sp.dia && sp.dc ? await diaConciliacion(s, sp.dia, sp.dc) : null;
+    const dia = sp.dia && sp.dc ? await diaConciliacion(s, sp.dia, sp.dc, despues) : null;
     return <DriveConciliacion ciudades={ciudades} ciudad={ciudad} v={v} dia={dia} />;
   }
   if (sp.tab === "libro" || sp.tab === "recobros" || sp.tab === "creditos" || sp.tab === "soporte") {

@@ -182,7 +182,7 @@ async function iniciar(puertos, host = '127.0.0.1') {
   //     (hora del Este), más las filas que la prueba agrega (filaDd: reembolsos, ajustes, entregas de otro lado) y con los cambios que pide (reporteDd: otra
   //     tarifa). Las columnas son las del CSV de la factura del portal (doordash_id, external_delivery_id, drive_fee, drive_fee_tax, dasher_tip, adjustments…).
   const ddReportes = new Map(), ddFilasExtra = [];
-  let ddAccesoReportes = true;
+  let ddAccesoReportes = true, ddReporteTarda = 0;
   const diaEste = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
   const COLS_DD = ['transaction_id', 'delivery_uuid', 'external_delivery_id', 'external_store_id', 'transaction_type', 'delivery_date', 'currency', 'drive_fee', 'drive_fee_tax', 'dasher_tip', 'refund_amount', 'adjustments'];
   const dolares = (c) => (Number(c || 0) / 100).toFixed(2);
@@ -240,10 +240,11 @@ async function iniciar(puertos, host = '127.0.0.1') {
       else if (!rep[1] && req.method === 'POST') {
         if (!j || !['DRIVE_INVOICE_TRANSACTIONS', 'DRIVE_OPS_DELIVERIES', 'DRIVE_SALES'].includes(j.report_type) || !fecha(j.start_date) || !fecha(j.end_date) || j.end_date < j.start_date
           || (Date.parse(j.end_date) - Date.parse(j.start_date)) / 864e5 > 62) { est = 400; r = ddErr('validation_error', 'Validation failed', { field_errors: [{ field: 'report_type', error: 'is not valid' }] }); }
-        else { const id = crypto.randomBytes(8).toString('hex'); ddReportes.set(id, { desde: j.start_date, hasta: j.end_date, tipo: j.report_type }); est = 200; r = { report_id: id, report_status: 'IN_PROGRESS' }; }
+        else { const id = crypto.randomBytes(8).toString('hex'); ddReportes.set(id, { desde: j.start_date, hasta: j.end_date, tipo: j.report_type, faltan: ddReporteTarda }); est = 200; r = { report_id: id, report_status: 'IN_PROGRESS' }; }
       } else if (rep[1] && req.method === 'GET') {
         const rp = ddReportes.get(rep[1]);
         if (!rp) { est = 404; r = ddErr('not_found', 'Report not found'); }
+        else if (rp.faltan > 0) { rp.faltan--; est = 200; r = { report_id: rep[1], report_status: 'IN_PROGRESS' }; }
         else { est = 200; r = { report_id: rep[1], report_status: 'SUCCEEDED', report_link: `http://${req.headers.host}/dataexchange/v1/reports/${rep[1]}/file` }; }
       } else { est = 404; r = ddErr('not_found', 'Not found'); }
       anota('doordash', req, a.kid, est); return fin(res, est, r);
@@ -328,6 +329,8 @@ async function iniciar(puertos, host = '127.0.0.1') {
     /* 9dd-9 · La Reporting API: con o sin acceso (por ticket); una entrega que existe allá sin pasar por cotizar (la semana simulada: { fee, tip, estado, dia });
        otra tarifa en el reporte para una entrega (reporteDd(id, { fee })); y filas sueltas (reembolsos, ajustes, entregas que aquí no están). */
     accesoReportesDd(v) { ddAccesoReportes = !!v; },
+    // Un reporte nuevo tarda n lecturas en estar listo (IN_PROGRESS): para probar que se retoma el mismo report_id en la vuelta siguiente.
+    reportesTardanDd(n) { ddReporteTarda = Math.max(0, n | 0); },
     entregaDd(id, x = {}) { const e = { id, estado: x.estado ?? 'delivered', fee: x.fee ?? 975, tax: x.tax ?? 0, tip: x.tip ?? 0, order_value: 0, creada: ahoraDd(), cotizada: ahoraDd(), dia: x.dia,
       ref: crypto.randomBytes(8).toString('hex'), soporte: String(100000000 + ddEntregas.size), pickup_address: '', dropoff_address: '' }; ddEntregas.set(id, e); return e; },
     reporteDd(id, x) { const e = ddEntregas.get(id); if (!e) throw new Error(`DoorDash: no hay ${id}`); if (x.fee !== undefined) e.reporteFee = x.fee; if (x.dia !== undefined) e.dia = x.dia; },

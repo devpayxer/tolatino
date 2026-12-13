@@ -132,6 +132,7 @@
     "drive_report_uploads": { "equipo": ["created_by"] },
     "drive_reconciliations": { "equipo": ["actor_id"] },
     "drive_reconciliation_notes": { "equipo": ["staff_id"] },
+    "drive_report_upload_notes": { "equipo": ["staff_id"] },
     "delivery_quotes": { "reglas": [ { "col": "created_by", "accion": "guardar", "porque": "dinero", "fusion": "no" }, { "col": "driver_user", "accion": "guardar", "porque": "dinero", "fusion": "no" } ] },
     "shipment_prohibited_lists": { "equipo": ["created_by"] },
     "delivery_leg_code_opens": { "equipo": ["opened_by"] },

@@ -5,6 +5,9 @@
 //   · LA SEGUNDA FIRMA SE SALTA: la misma persona cierra la grande, el tope fijo, sin candado.
 //   · LA DIFERENCIA SE PIERDE: sin la entrega del reporte sin libro, sin la del libro sin reporte, el recobro sin la propina, la entregada sin su cierre,
 //     sin la alerta, sin el cierre solo, la corrida fuera del barrido.
+//   · (Revisión de Fable) LO QUE CAMBIA SE PIERDE: la cerrada que cambia de monto no se reabre (ni su alerta), la firma no mira el monto vigente, una sola
+//     clase por entrega, el ajuste del libro no cuenta, el reporte corregido se descarta, el CSV tapa a la API, lo anulado cuenta, un CSV cierra lo grande,
+//     una carga no vuelve a correr el día de aceptación, el barrido no mira los asientos nuevos, la Reporting API sin su corte, sin retomar ni esperar.
 //   · ALGUIEN MÁS ESCRIBE O HABLA: otro archivo escribe las diferencias, otro habla con la Reporting API, el reporte se carga sin validar, sin permiso,
 //     fuera de su rol o sin motivo.
 // Lo que pasa de punta a punta (con la base y el simulador de verdad): pruebas/e2e/din9dd9.cjs.
@@ -17,13 +20,15 @@ const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } el
 
 const M = 'packages/db/migrations/0425_drive_conciliacion.sql', C = 'apps/web/lib/drive-conciliacion.ts', K = 'apps/web/lib/drive-conciliacion-calculo.ts';
 const B = 'apps/web/lib/barrido.ts', A = 'apps/web/app/admin/acciones-drive.ts', DA = 'apps/web/lib/drive-admin.ts';
+const DAL = 'apps/web/lib/dinero-alertas.ts', DP = 'apps/web/lib/drive-proveedor.ts';
 const G = 'driveConciliado';
 const casos = [
   // [qué se siembra, archivo, texto a cambiar, por qué, debe caer]
   // Lo conciliado se puede cambiar.
   ['las diferencias se pueden editar', M, 'create trigger drive_reconciliation_diffs_inmutable before update or delete on drive_reconciliation_diffs', 'create trigger drive_reconciliation_diffs_inmutable before delete on drive_reconciliation_diffs', true],
   ['las filas del reporte se pueden vaciar (truncate)', M, 'create trigger drive_report_rows_sin_truncate before truncate on drive_report_rows for each statement', 'create trigger drive_report_rows_sin_truncate before insert on drive_report_rows for each statement', true],
-  ['cargar dos veces duplica (sin la llave del id de DoorDash)', M, '  unique (dd_id, line_type)', '  check (dd_id <> \'\')', true],
+  ['cargar dos veces duplica (sin la llave del contenido)', M, '  unique (dd_id, line_type, external_delivery_id, report_day, fee_cents, tip_cents, refund_cents, adjustment_cents)', '  check (dd_id <> \'\')', true],
+  ['los enlaces de las cargas se pueden borrar', M, 'create trigger drive_report_links_inmutable before update or delete on drive_report_links', 'create trigger drive_report_links_inmutable before update on drive_report_links', true],
   ['la corrida no dice cuántas diferencias tiene (sin revisarlo la base)', M, 'create constraint trigger drive_reconciliations_cuadra after insert on drive_reconciliations deferrable initially deferred', 'create constraint trigger drive_reconciliations_cuadra after insert on drive_reconciliations deferrable initially immediate', true],
   ['un CSV sin quién ni por qué', M, "check ((source = 'csv') = (created_by is not null and reason is not null))", "check (source = 'csv' or created_by is null)", true],
   // La segunda firma.
@@ -35,13 +40,41 @@ const casos = [
   ['la del libro sin reporte no se ve', K, 'if (o.cubierto && nl !== 0) d("falta_en_reporte", nl, 0);', 'if (o.cubierto && nl < 0) d("falta_en_reporte", nl, 0);', true],
   ['el recobro sin la propina', K, 'const debe = en.costoAceptado + en.propinaAceptada;', 'const debe = en.costoAceptado;', true],
   ['la entregada sin su cierre no se ve', K, 'if (en.cierre !== "delivered" || en.recobro !== debe) d("recobro", en.recobro, debe);', 'if (en.recobro > debe) d("recobro", en.recobro, debe);', true],
-  ['la diferencia sin su alerta (quitada)', C, 'await al.alertar("drive_recon", `drive:${llaveDif(d)}`', 'await Promise.resolve(`drive:${llaveDif(d)}`', true],
-  ['la que ya no se ve no se cierra sola', C, 'await al.cerrarAlertaSola("drive_recon", `drive:${key}`', 'await Promise.resolve(`drive:${key}`', true],
+  ['la diferencia sin su alerta (quitada)', C, 'await al.driveReconAbiertaEnTx(c, `drive:${llaveDif(d)}`', 'await Promise.resolve(`drive:${llaveDif(d)}`', true],
+  ['la que ya no se ve no se cierra sola', C, 'await al.driveReconSolaEnTx(c, `drive:${key}`', 'await Promise.resolve(`drive:${key}`', true],
+  // A1 · una cerrada que cambia de monto sigue cerrada.
+  ['la corrida no reabre la que cambió de monto', C, 'where drive_dif_reabrir_sola($1::date, $2, x.k)', 'where x.k is not null', true],
+  ['reabrir sola aunque el monto no cambió (o nunca)', M, 'or ult.diff_cents = dif then return false; end if;', 'or true then return false; end if;', true],
+  ['la alerta resuelta no se reabre (solo on conflict do nothing)', DAL, 'if (ult !== "resuelta_sola" && ult !== "resuelta") return null;', 'if (ult !== "resuelta_sola") return null;', true],
+  ['la segunda firma no mira el monto vigente', M, 'or ult.diff_cents is distinct from dif or cuenta_que_queda', 'or cuenta_que_queda', true],
+  ['una nota firma cualquier monto', M, 'elsif new.diff_cents is distinct from dif then', 'elsif false then', true],
+  ['una nota sin persona de cualquiera', M, "check ((action = 'reopened_auto') = (staff_id is null))", "check (action <> 'explained' or staff_id is not null)", true],
+  // A2 · una sola clase por entrega.
+  ['la cadena else-if: una sola clase por entrega', K, 'if (en.propina !== r.tip) d("tip", en.propina, r.tip);\n      if (en.costo - en.credito', 'if (en.propina !== r.tip) d("tip", en.propina, r.tip);\n      else if (en.costo - en.credito', true],
+  ['el ajuste no es su componente', K, '      if (en.ajuste !== r.ajuste) d("ajuste", en.ajuste, r.ajuste);\n', '', true],
+  ['el ajuste del libro no cuenta en el neto', K, 'l.costo + l.propina - l.credito + l.ajuste;', 'l.costo + l.propina - l.credito;', true],
+  // A3 · el reporte corregido se pierde.
+  ['una fila corregida se descarta en silencio', M, '  -- La entrega la pone la base (nunca quien carga)', '  if exists (select 1 from drive_report_rows x where x.dd_id = new.dd_id and x.line_type = new.line_type) then return null; end if;\n  -- La entrega la pone la base (nunca quien carga)', true],
+  ['sin la diferencia del reporte corregido', K, 'if (r && r.corregidas > 0) d("reporte_corregido", r.antes, r.ahora);', '', true],
+  ['el CSV tapa a la API', C, 'order by v.api desc, v.ult desc, v.id desc', 'order by v.ult desc, v.id desc', true],
+  ['lo de una carga anulada sigue contando', C, 'where k.row_id = r.id and not drive_carga_anulada(u.id)) x', 'where k.row_id = r.id) x', true],
+  ['el id de la entrega como id de la transacción', K, 'id: ["transaction_id", "transaction_uuid"],', 'id: ["transaction_id", "delivery_uuid"],', true],
+  // A4 · un CSV cierra lo grande con una firma.
+  ['un CSV hace desaparecer una grande sin arrastrarla', C, 'if (p.carried || (t && t > prev.fin)) arr.push(', 'if (false) arr.push(', true],
+  ['la misma persona anula el CSV', M, "elsif new.action = 'annulled' and cuenta_que_queda(ult.staff_id) = cuenta_que_queda(new.staff_id) then", "elsif new.action = 'annulled' and false then", true],
+  // A5 · la ventana.
+  ['la carga no vuelve a correr el día de aceptación', C, '...(await diasConDrive(k.desde, k.hasta, k.ciudades)), ...k.tocados]', '...(await diasConDrive(k.desde, k.hasta, k.ciudades))]', true],
+  ['el barrido no mira los asientos nuevos del libro', C, "from drive_ledger l join drive_deliveries d on d.id = l.delivery_id", "from drive_deliveries d join drive_ledger l on false", true],
+  // A6 · la Reporting API.
+  ['los reportes por el corte del despacho', DP, '}, { corte: "doordash_reportes" });\n  if (!p.ok) return p;', '});\n  if (!p.ok) return p;', true],
+  ['un pedido nuevo cada vuelta (sin retomar su report_id)', C, 'let rid = p.rid;', 'let rid: string | null = null;', true],
+  ['sin espera creciente', C, 'power(2, least(attempts, 10))', '1', true],
+  ['el reporte se baja sin tope', DP, 'if (n > REPORTE_MAX_BYTES) {', 'if (n < 0) {', true],
   ['la conciliación fuera del barrido', B, '["driveConciliacion", async () => (await import("./drive-conciliacion")).conciliarDriveAyer()],', '', true],
   // Alguien más escribe o habla.
   ['otro archivo escribe las diferencias', DA, 'export async function ciudadesDrive(', "export const marcar = (id: string) => db().query(`update drive_reconciliation_diffs set diff_cents = 0 where id = $1`, [id]);\nexport async function ciudadesDrive(", true],
   ['otro archivo habla con la Reporting API', DA, 'export async function ciudadesDrive(', 'export const URL_REPORTES = "/dataexchange/v1/reports";\nexport async function ciudadesDrive(', true],
-  ['el reporte se carga sin validar', C, '  const L = leerReporteDrive(texto, {', '  const L = leerSinValidar(texto, {', true],
+  ['el reporte se carga sin validar', C, '  const L = leerReporteDrive(texto, ', '  const L = leerSinValidar(texto, ', true],
   ['explicar sin «Transacciones › aprobar»', C, '  if (!s.puede("tx", "aprobar")) return no("Tu rol no decide sobre dinero.", "Your role doesn\'t decide on money.");\n  if (!DIA.test(String(x.dia))', '  if (!DIA.test(String(x.dia))', true],
   ['conciliar otra vez fuera de su rol', C, '  if (!enRol(s, ciudad)) return no("Esa ciudad no es de tu rol.", "That city is not in your role.");\n  const hoy', '  const hoy', true],
   ['subir el CSV con entregas de otra ciudad', C, '    if (fuera.length) return no(', '    if (fuera.length > 99) return no(', true],

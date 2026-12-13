@@ -99,11 +99,14 @@ function falloDe(estado: number, j: unknown): FalloDrive {
   const motivo = typeof o.reason === "string" && CODIGO.test(o.reason) ? o.reason : null;
   return { ok: false, estado, codigo, motivo };
 }
-async function pedir(metodo: "GET" | "POST" | "PATCH" | "PUT", ruta: string, cuerpo?: Record<string, unknown>, o: { reintentar?: boolean } = {}): Promise<Respuesta> {
+/* 9dd-9 (revisión de Fable, A6) · Los reportes van por su PROPIO corte («doordash_reportes»): un reporte que falla no corta el despacho, ni al revés. */
+type CorteDd = "doordash" | "doordash_reportes";
+async function pedir(metodo: "GET" | "POST" | "PATCH" | "PUT", ruta: string, cuerpo?: Record<string, unknown>, o: { reintentar?: boolean; corte?: CorteDd } = {}): Promise<Respuesta> {
   if (simulador()) return simular(metodo, ruta, cuerpo);
   const t = await jwt();
   if (!t) return { ok: false, estado: 0, codigo: "sin_llaves", motivo: null };
-  if ((await estadoCorte("doordash", CIRCUITO_MS)) === "abierto") return { ok: false, estado: 0, codigo: "circuito", motivo: null };
+  const corte: CorteDd = o.corte ?? "doordash";
+  if ((await estadoCorte(corte, CIRCUITO_MS)) === "abierto") return { ok: false, estado: 0, codigo: "circuito", motivo: null };
   const tope = o.reintentar === false ? 1 : INTENTOS;
   let ultimo: FalloDrive = { ok: false, estado: 0, codigo: "sin_conexion", motivo: null };
   for (let i = 1; i <= tope; i++) {
@@ -113,15 +116,15 @@ async function pedir(metodo: "GET" | "POST" | "PATCH" | "PUT", ruta: string, cue
         body: cuerpo ? JSON.stringify(cuerpo) : undefined, signal: AbortSignal.timeout(ESPERA_MS), redirect: "error",
       });
       const j = await r.json().catch(() => null);
-      if (r.ok) { await resultadoCorte("doordash", true, FALLAS_PARA_CORTAR); return { ok: true, estado: r.status, cuerpo: j }; }
+      if (r.ok) { await resultadoCorte(corte, true, FALLAS_PARA_CORTAR); return { ok: true, estado: r.status, cuerpo: j }; }
       ultimo = falloDe(r.status, j);
       // 429: el límite de la cuenta (~300 por 60 s): no se reintenta y se corta al momento.
-      if (r.status === 429) { await resultadoCorte("doordash", false, 1); return ultimo; }
+      if (r.status === 429) { await resultadoCorte(corte, false, 1); return ultimo; }
       // Otro 4xx: DoorDash contestó (está arriba); el error es del pedido y no se reintenta.
-      if (r.status < 500) { await resultadoCorte("doordash", true, FALLAS_PARA_CORTAR); return ultimo; }
+      if (r.status < 500) { await resultadoCorte(corte, true, FALLAS_PARA_CORTAR); return ultimo; }
     } catch { ultimo = { ok: false, estado: 0, codigo: "sin_conexion", motivo: null }; }
     // 5xx o red: suma una falla seguida (a las 3, el corte se abre) y, si queda intento, espera.
-    await resultadoCorte("doordash", false, FALLAS_PARA_CORTAR);
+    await resultadoCorte(corte, false, FALLAS_PARA_CORTAR);
     if (i < tope) await dormir(esperaReintento(i));
   }
   return ultimo;
@@ -135,23 +138,41 @@ export const REPORTE_MAX_BYTES = 5 * 1024 * 1024;
 export const REPORTE_ESPERAS = 5;
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 export type ReporteDrive = { ok: true; csv: string } | FalloDrive;
-export async function reporteDrive(desde: string, hasta: string): Promise<ReporteDrive> {
-  if (!DIA.test(desde) || !DIA.test(hasta) || hasta < desde || (Date.parse(hasta) - Date.parse(desde)) / 864e5 > 62) return { ok: false, estado: 0, codigo: "fechas", motivo: null };
-  if (simulador()) return { ok: true, csv: await reporteSim(desde, hasta) };
-  const p = await pedir("POST", "/dataexchange/v1/reports", { report_type: "DRIVE_INVOICE_TRANSACTIONS", start_date: desde, end_date: hasta });
+const ID_REPORTE = /^[A-Za-z0-9-]{1,80}$/;
+const fechasMalas = (desde: string, hasta: string) => !DIA.test(desde) || !DIA.test(hasta) || hasta < desde || (Date.parse(hasta) - Date.parse(desde)) / 864e5 > 62;
+/* Pedir el reporte (una vez: quien llama GUARDA el report_id y lo retoma en la vuelta siguiente, en vez de pedir otro). */
+export async function crearReporteDrive(desde: string, hasta: string): Promise<{ ok: true; id: string } | FalloDrive> {
+  if (fechasMalas(desde, hasta)) return { ok: false, estado: 0, codigo: "fechas", motivo: null };
+  if (simulador()) return { ok: true, id: `sim-${desde}-${hasta}` };
+  const p = await pedir("POST", "/dataexchange/v1/reports", { report_type: "DRIVE_INVOICE_TRANSACTIONS", start_date: desde, end_date: hasta }, { corte: "doordash_reportes" });
   if (!p.ok) return p;
   const id = (p.cuerpo as { report_id?: unknown } | null)?.report_id;
-  if (typeof id !== "string" || !/^[A-Za-z0-9-]{1,80}$/.test(id)) return { ok: false, estado: p.estado, codigo: "respuesta", motivo: null };
+  return typeof id === "string" && ID_REPORTE.test(id) ? { ok: true, id } : { ok: false, estado: p.estado, codigo: "respuesta", motivo: null };
+}
+/* Cómo va un reporte pedido: listo (con su CSV bajado), todavía no, o el fallo (reporte_fallo = DoorDash no lo pudo hacer: se pide otro). */
+export async function estadoReporteDrive(id: string): Promise<{ ok: true; listo: true; csv: string } | { ok: true; listo: false } | FalloDrive> {
+  if (!ID_REPORTE.test(id)) return { ok: false, estado: 0, codigo: "respuesta", motivo: null };
+  if (simulador()) { const m = /^sim-(\d{4}-\d{2}-\d{2})-(\d{4}-\d{2}-\d{2})$/.exec(id); return m ? { ok: true, listo: true, csv: await reporteSim(m[1]!, m[2]!) } : { ok: false, estado: 404, codigo: "not_found", motivo: null }; }
+  const g = await pedir("GET", `/dataexchange/v1/reports/${id}`, undefined, { corte: "doordash_reportes" });
+  if (!g.ok) return g;
+  const o = (g.cuerpo ?? {}) as { report_status?: unknown; report_link?: unknown };
+  if (o.report_status === "FAILED") return { ok: false, estado: g.estado, codigo: "reporte_fallo", motivo: null };
+  if (o.report_status === "SUCCEEDED" && typeof o.report_link === "string") { const b = await bajarReporte(o.report_link); return b.ok ? { ok: true, listo: true, csv: b.csv } : b; }
+  return { ok: true, listo: false };
+}
+/* Pedir y esperar (hasta REPORTE_ESPERAS lecturas): para quien necesita el reporte ahora (pruebas, el equipo). El barrido usa las dos de arriba. */
+export async function reporteDrive(desde: string, hasta: string): Promise<ReporteDrive> {
+  const p = await crearReporteDrive(desde, hasta);
+  if (!p.ok) return p;
   for (let i = 0; i < REPORTE_ESPERAS; i++) {
-    const g = await pedir("GET", `/dataexchange/v1/reports/${id}`);
+    const g = await estadoReporteDrive(p.id);
     if (!g.ok) return g;
-    const o = (g.cuerpo ?? {}) as { report_status?: unknown; report_link?: unknown };
-    if (o.report_status === "FAILED") return { ok: false, estado: g.estado, codigo: "reporte_fallo", motivo: null };
-    if (o.report_status === "SUCCEEDED" && typeof o.report_link === "string") return bajarReporte(o.report_link);
+    if (g.listo) return { ok: true, csv: g.csv };
     await dormir(2_000);
   }
   return { ok: false, estado: 0, codigo: "reporte_tarda", motivo: null };
 }
+/* report_type: "DRIVE_INVOICE_TRANSACTIONS" (arriba, en crearReporteDrive). */
 async function bajarReporte(link: string): Promise<ReporteDrive> {
   let u: URL;
   try { u = new URL(link); } catch { return { ok: false, estado: 0, codigo: "respuesta", motivo: null }; }
@@ -160,11 +181,22 @@ async function bajarReporte(link: string): Promise<ReporteDrive> {
   if (u.origin !== new URL(API_DD()).origin || u.username || u.password) return { ok: false, estado: 0, codigo: "enlace", motivo: null };
   try {
     const ruta = `${u.pathname}${u.search}`;
-    const r = await fetch(`${API_DD()}${ruta}`, { signal: AbortSignal.timeout(15_000), redirect: "error" });
-    if (!r.ok) return { ok: false, estado: r.status, codigo: `http_${r.status}`, motivo: null };
-    if (Number(r.headers.get("content-length") ?? 0) > REPORTE_MAX_BYTES) return { ok: false, estado: r.status, codigo: "muy_grande", motivo: null };
-    const t = await r.text();
-    return t.length > REPORTE_MAX_BYTES ? { ok: false, estado: r.status, codigo: "muy_grande", motivo: null } : { ok: true, csv: t };
+    const res = await fetch(`${API_DD()}${ruta}`, { signal: AbortSignal.timeout(15_000), redirect: "error" });
+    if (!res.ok) return { ok: false, estado: res.status, codigo: `http_${res.status}`, motivo: null };
+    if (Number(res.headers.get("content-length") ?? 0) > REPORTE_MAX_BYTES) return { ok: false, estado: res.status, codigo: "muy_grande", motivo: null };
+    // Se lee con tope (sin content-length, o mintiendo, no se trae más de REPORTE_MAX_BYTES a la memoria).
+    const lector = res.body?.getReader();
+    if (!lector) return { ok: false, estado: res.status, codigo: "respuesta", motivo: null };
+    const partes: Uint8Array[] = [];
+    let n = 0;
+    for (;;) {
+      const { done, value } = await lector.read();
+      if (done) break;
+      n += value.byteLength;
+      if (n > REPORTE_MAX_BYTES) { await lector.cancel().catch(() => undefined); return { ok: false, estado: res.status, codigo: "muy_grande", motivo: null }; }
+      partes.push(value);
+    }
+    return { ok: true, csv: new TextDecoder("utf-8").decode(Buffer.concat(partes)) };
   } catch { return { ok: false, estado: 0, codigo: "sin_conexion", motivo: null }; }
 }
 async function reporteSim(desde: string, hasta: string): Promise<string> {
