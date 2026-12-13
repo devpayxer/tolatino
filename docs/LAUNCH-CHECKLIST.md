@@ -6447,5 +6447,14 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9s** · (alcohol, antes de encender) **Ofertas:** `oferta_precio` y `business_posts_oferta_item` (0178) filtran solo por edad; alinearlas con EL predicado en una migración posterior (no se
   puede vender igual: lo para el disparador de líneas).
 - [ ] **→ 9s** · (alcohol, antes de encender) **Velocidad:** la decisión por carrito tiene un peor caso de 7 ms (presupuesto 5 ms, §4.7); medir en el servidor real antes de encender.
-- [ ] **→ 9s** · (alcohol, antes de encender) **Mercado todo alcohol devuelto sin ID:** el servicio debe cobrarse (F2) — se hace con 9al-6 (`returned_at`).
+- [x] **→ 9s** · (alcohol, antes de encender) **Mercado todo alcohol devuelto sin ID** (hecho en 9al-6: la línea no se quita, solo `returned_at`, y `liquidarMercado` cobra el servicio; lo mide alc9al6): el servicio debe cobrarse (F2) — se hace con 9al-6 (`returned_at`).
+- [ ] **→ 9s** · (alcohol, antes de encender) **«done + devuelto» leído como entregado** (9al-6): 15 archivos leen `status = 'done'` sin mirar `status_detail = 'devuelto'` (admin
+  acciones-colas, admin-analitica, admin-colas, admin-tx, ayuda-cita, ayuda, cobros, correo/recibos, crecimiento/promotores, drive-despacho, menu-ventas,
+  pedido-cancelar, pedidos, repartidor-ganancias, resenas): reseñas, ventas, analítica, ganancias y recibos.
+- [ ] **→ 9s** · (alcohol, antes de encender) **Comisión de la vuelta en proporción** (9al-6): `reverse_transfer` devuelve la comisión en proporción, no exacta sobre el alcohol (~38 ¢ en contra
+  de To'Latino por vuelta en el ejemplo); ajustar con el reparto del plan.
+- [ ] **→ 9s** · (alcohol, antes de encender) **Dos avisos con el mismo monto** si la pasarela falla al cerrar la vuelta (al cerrar y cuando el barrido devuelve); el caso e2e de dos
+  devoluciones a la vez no reproduce el choque real (lo cuida el guardián alcoholLleva).
+- [ ] **→ 9s** · (alcohol, antes de encender) **Errores crudos** de la base cuando el disparador niega la entrega en `pasoMercado` y `entregadoPorDoorDash`; `acciones.ts:70` ignora el `tpl`
+  de `problemaRepartidor` (→ 9al-8). La RAMP retirada a mitad de viaje no impide «Entregado» de lo que ya salió (a propósito, como cuando vence).
 

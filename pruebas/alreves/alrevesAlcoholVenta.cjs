@@ -11,12 +11,12 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const { archivoUltimaFn } = require('../lib/ultima-fn.cjs');
 const R = ENT.RAIZ, G = 'alcoholVentaDecidida';
-const M442 = 'packages/db/migrations/0442_alcohol_venta.sql';
-// Lo que cuida vive en 0442: si una migración posterior redefine una de sus funciones, los casos tienen que ir a ESA (se avisa en vez de probar la vieja).
+const M442 = 'packages/db/migrations/0442_alcohol_venta.sql', M443 = 'packages/db/migrations/0443_alcohol_entrega.sql';
+// Lo que cuida vive en 0442 (alcohol_quien_lleva, en 0443): si una migración posterior redefine una de sus funciones, los casos tienen que ir a ESA (se avisa en vez de probar la vieja).
 for (const fn of ['alcohol_puede_vender', 'alcohol_puede_vender_op', 'alcohol_negocio_venta', 'alcohol_articulo_ok', 'alcohol_vendible', 'alcohol_candado_produccion', 'platform_config_alcohol_abogado',
   'operations_alcohol_edad', 'operations_alcohol_atar', 'operations_alcohol_congelar', 'operation_lines_alcohol', 'operation_lines_alcohol_venta', 'alcohol_quien_lleva']) {
-  const f = archivoUltimaFn(fn);
-  if (f !== M442) { console.log(`  ✗ ${fn} se redefine en ${f}: lleva los casos de ${G} a ese archivo`); process.exit(1); }
+  const f = archivoUltimaFn(fn), donde = fn === 'alcohol_quien_lleva' ? M443 : M442; // 0443 (9al-6) la reemplaza con la RAMP: sus casos van allí
+  if (f !== donde) { console.log(`  ✗ ${fn} se redefine en ${f}: lleva los casos de ${G} a ese archivo`); process.exit(1); }
 }
 const P = 'apps/web/lib/pedir.ts', MER = 'apps/web/lib/mercado.ts', AV = 'apps/web/lib/alcohol-venta.ts', PUB = 'apps/web/lib/merc-publico.ts';
 const CM = 'apps/web/lib/alcohol-comun.ts', VP = 'apps/web/lib/visible-publico.ts', NV = 'apps/web/lib/novedades.ts', AP = 'apps/web/lib/apartados.ts';
@@ -79,9 +79,9 @@ const casos = [
   [M442, "create or replace function operations_alcohol_congelar() returns trigger language plpgsql as $$\nbegin\n", "create or replace function operations_alcohol_congelar() returns trigger language plpgsql as $$\nbegin\n  if acceso_es_dueno() then return new; end if;\n", "la dueña de la base cambia la licencia del pedido", "operations_alcohol_congelar: la licencia"],
   [M442, "before update of alcohol_license_id, alcohol_rule_id, alcohol_ml, alcohol_attestation_id on operations", "before update of alcohol_license_id on operations", "cambiar la regla o los ml del pedido sin disparador", "falta el disparador operations_alcohol_congelar"],
   // Quién lo lleva.
-  [M442, " and d.kind = 'fixed'", "", "contar un independiente", "alcohol_quien_lleva solo cuenta repartidores fijos"],
-  [M442, " and not r.exige_ramp", "", "llevarlo sin la constancia RAMP", "con la regla que exige RAMP nadie lo lleva"],
-  [M442, "create or replace function alcohol_quien_lleva(p_business text, p_clases text[])", "create or replace function alcohol_quien_lleva(p_business text) returns text language sql stable as $$ select 'repartidor' $$;\ncreate or replace function alcohol_quien_lleva(p_business text, p_clases text[])", "otra firma de quién lo lleva", "alcohol_quien_lleva tiene una sola firma"],
+  [M443, "delivery_drivers d where d.business_id = p_business and d.kind = 'fixed' and d.status = 'active' and d.user_id is not null\n                              and repartidor_puede_alcohol(d.user_id, p_business))", "delivery_drivers d where d.business_id = p_business and d.status = 'active' and d.user_id is not null\n                              and repartidor_puede_alcohol(d.user_id, p_business))", "contar un independiente", "alcohol_quien_lleva solo cuenta repartidores fijos"],
+  [M443, "                              and repartidor_puede_alcohol(d.user_id, p_business))\n              then 'repartidor' end", "                              )\n              then 'repartidor' end", "llevarlo sin la constancia RAMP", "solo un repartidor del negocio con la RAMP vigente"],
+  [M443, "create or replace function alcohol_quien_lleva(p_business text, p_clases text[])", "create or replace function alcohol_quien_lleva(p_business text) returns text language sql stable as $$ select 'repartidor' $$;\ncreate or replace function alcohol_quien_lleva(p_business text, p_clases text[])", "otra firma de quién lo lleva", "alcohol_quien_lleva tiene una sola firma"],
   // EL predicado y el catálogo de la app.
   [CM, "or ${a}.alcohol_class is not null or ${a}.restricted = 'alcohol', false)`;", "or ${a}.alcohol_class is not null, false)`;", "«es alcohol» sin lo marcado alcohol", "esAlcoholSql no es EL predicado"],
   [CM, "`coalesce(${a}.age_min > 0 or ${a}.alcohol_class is not null or ${a}.restricted = 'alcohol', false)`", "`(${a}.age_min > 0 or ${a}.alcohol_class is not null or ${a}.restricted = 'alcohol')`", "«es alcohol» que puede ser null (esconde el pan)", "esAlcoholSql no es EL predicado"],

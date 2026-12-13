@@ -47,11 +47,16 @@ export const parteDelNegocio = (devuelto: number, total: number, fee: number) =>
    · cancela_doordash   DoorDash canceló (sin Dasher): no cobra nada; si se reintenta, el pedido sigue; si no y el pedido se cancela, devolución completa.
                         Si aun así DoorDash se quedó algo, lo pone To'Latino y lo reclama (con o sin pedido cancelado).
    Entradas (del pedido, del cobro y de lo que DoorDash dijo): total, fee, tr (lo que queda de la transferencia), costo, propina, tarifa, cobroDoorDash (lo
-   que DoorDash se quedó de una entrega cancelada, costo + propina incluida), devuelto (lo ya devuelto al cliente), vuelta (si hubo vuelta), cancelaPedido. */
+   que DoorDash se quedó de una entrega cancelada, costo + propina incluida), devuelto (lo ya devuelto al cliente), vuelta (si hubo vuelta), cancelaPedido.
+   9al-6 (CA F2, 13 dic; plan alcohol.md §4.4) · devuelveLineas: en la culpa del cliente por la IDENTIFICACIÓN (sin ID, menor de 21…), los centavos de las líneas
+   de alcohol que volvieron cerradas a la tienda (con su impuesto, menos la reposición). Se le devuelven al cliente (nunca más de lo que queda por devolver)
+   con cargo a la parte del negocio, que recupera el producto: la devolución le quita su parte de la transferencia en proporción (reverse_transfer, como
+   Stripe; la comisión de To'Latino sobre lo devuelto vuelve con ella) ANTES del recobro de la entrega, que sale de lo que le queda. Lo demás (comida,
+   entrega, servicio, propina) no se devuelve, como en BO #4. Sin alcohol (o 0), el cierre es el de siempre. */
 export type Cierre = "entregado" | "culpa_cliente" | "perdido" | "cancela_negocio" | "cancela_tolatino" | "cancela_doordash";
 export type DatosCierre = {
   total: number; fee: number; restante: number; costo: number; propina: number; tarifa: number; devuelto: number; vuelta: boolean;
-  cobroDoorDash: number; cancelaPedido: boolean; vueltaAbsorbe: boolean;
+  cobroDoorDash: number; cancelaPedido: boolean; vueltaAbsorbe: boolean; devuelveLineas?: number;
 };
 export type Asiento = { kind: "cancel_fee" | "return_fee" | "credit" | "absorbed"; centavos: number };
 export type PlanCierre = {
@@ -69,6 +74,9 @@ export function planCierre(cierre: Cierre, d: DatosCierre): PlanCierre {
   const recobrar = (x: number, restante: number) => { plan.reverso = Math.max(0, Math.min(x, restante)); plan.deuda = x - plan.reverso; };
   if (cierre === "entregado" || cierre === "culpa_cliente") {
     let F = 0;
+    // 9al-6 · El alcohol que volvió cerrado: se devuelve al cliente primero; su parte sale de la transferencia del negocio antes del recobro.
+    const alc = cierre === "culpa_cliente" ? Math.max(0, Math.min(Math.round(Number(d.devuelveLineas) || 0), completa)) : 0;
+    if (alc) { plan.cliente = alc; d = { ...d, restante: Math.max(0, d.restante - parteDelNegocio(alc, d.total, d.fee)) }; }
     if (cierre === "culpa_cliente" && d.vuelta) {
       F = cargoVuelta(d.tarifa); plan.libro.push({ kind: "return_fee", centavos: -F });
       if (d.vueltaAbsorbe) { plan.libro.push({ kind: "absorbed", centavos: F }); plan.absorbe = F; F = 0; }

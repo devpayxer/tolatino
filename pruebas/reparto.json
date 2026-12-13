@@ -348,7 +348,8 @@
    "alc9al2",
    "alc9al1licencia",
    "sqlalcohol-dinero",
-   "alc9al5horas"
+   "alc9al5horas",
+   "alc9al6"
   ],
   [
    "cuenta2h",
@@ -812,6 +813,7 @@
   "alc9al5edad": 3,
   "alc9al5horas": 3,
   "alc9al5direccion": 3,
-  "alc9al5recorrido": 5
+  "alc9al5recorrido": 5,
+  "alc9al6": 5
  }
 }

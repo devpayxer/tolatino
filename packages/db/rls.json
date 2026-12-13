@@ -12,6 +12,7 @@
     "driver_background_events": { "clase": "antecedentes", "politica": "sistema", "migracion": "0391", "motivo": "los eventos del proveedor (informe y resultado): solo el webhook verificado, el barrido y el equipo" },
     "op_private": { "clase": "ninos", "politica": "operacion", "migracion": "0391", "motivo": "lo cifrado de una operación: datos del niño y la nota de fe (Niños), la nota de salud o del trámite, la dirección de la casa, el destinatario del envío" },
     "age_attestations": { "clase": "edad", "politica": "persona", "migracion": "0440", "motivo": "la declaración de 21 o más de una persona (alcohol, BQ): solo el resultado y su fecha de declaración, nunca la fecha de nacimiento" },
+    "driver_alcohol_certs": { "clase": "documentos", "politica": "persona", "migracion": "0443", "motivo": "la constancia RAMP del repartidor del negocio (alcohol, 9al-6): la foto en privado/ramp/, su vencimiento y el rechazo; el negocio lee por alcohol_ramp_de y solo escriben sus funciones (alcohol_ramp_*)" },
     "alcohol_id_checks": { "clase": "identificacion", "politica": "sistema", "migracion": "0440", "motivo": "la revisión de la identificación en la mano (alcohol, BQ): resultado y sí/no, la ubicación de quien entrega; la persona y el negocio leen por alcohol_revision_de (sin la ubicación)" }
   },
   "pendientes": {
