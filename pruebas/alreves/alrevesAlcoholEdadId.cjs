@@ -1,5 +1,3 @@
-// DESTINO: pruebas/alreves/alrevesAlcoholEdadId.cjs (sin «.txt»), en el MISMO commit en que alcoholEdadId.js.txt entra a guardianes/run.mjs: suelta, sin el
-// guardián, alrevesConSuTexto la pone en rojo («no existe el guardián alcoholEdadId»). Y su línea en pruebas/reparto-alreves.json.
 // Prueba al revés de alcoholEdadId (9al-2 · decisión BQ; F3 del fundador; plan docs/diseno/plan/alcohol.md §9.1 #8, #12, #13 y §9.2): la edad y la
 // identificación del alcohol guardan el RESULTADO, nunca el documento. Cada caso mete el defecto (guardar la fecha, mandarla a la base o a la consola,
 // aceptar «ok» sin los cinco sí, aceptar la revisión de otro repartidor o de la persona del pedido, quitar la espera, el tope, la RLS o la solo inserción…)
