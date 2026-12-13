@@ -324,10 +324,15 @@ export async function pasoRepartidor(userId: string, numero: string, paso: PasoR
   return r;
 }
 
-/* 9al-6 · El envío del mercado con alcohol que VOLVIÓ a la tienda sin ID (lib/alcohol-entrega.ts › devueltoSinId, la otra salida del «Entregado» del
-   repartidor): como al entregar, se cobra lo real —ya sin las líneas de alcohol devueltas: final_cents 0— y se libera el resto (idempotente). */
-export async function liquidarVueltaMercado(opId: string): Promise<void> {
+/* 9al-6 · El pedido del mercado con alcohol que VOLVIÓ a la tienda sin ID (lib/alcohol-entrega.ts › devueltoSinId, la otra salida del «Entregado» del
+   repartidor): como al entregar, se cobra lo real y se libera el resto (idempotente); el alcohol vuelve después por devolución. Solo ese caso: un pedido
+   del mercado con alcohol, cerrado (done) como devuelto; cualquier otro no se liquida por aquí (mercadoConRepartidor manda en lo demás). */
+export async function liquidarVueltaMercado(opId: string): Promise<boolean> {
+  const o = (await db().query<{ ok: boolean }>(
+    `select (kind = 'market_order' and alcohol and status = 'done' and status_detail = 'devuelto') as ok from operations where id = $1::bigint`, [opId])).rows[0];
+  if (!o?.ok) return false;
   await (await import("./mercado")).liquidarMercado(opId);
+  return true;
 }
 
 /* Problemas (hoja): queda en el pedido y le llega al negocio. */

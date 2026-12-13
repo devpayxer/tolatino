@@ -1,7 +1,8 @@
 // 13 dic (9al-6, decisiones BQ y CA F2; plan alcohol.md §4.3, §4.4, §4.6, §4.7, §9.2) · Entrega propia del alcohol, RAMP y la vuelta sin ID, de punta a
 // punta con los archivos REALES (alcohol-entrega, alcohol-id, alcohol-edad, repartidor, repartidor-ofertas, pedidos, mercado, cobros, la pasarela y
-// drive-dinero-calculo) transpilados por pruebas/lib/ts-servidor.cjs, contra la base de la corrida y el simulador de pagos. Lo que la app hace corre como el
-// rol de la app (tolatino_app, con RLS: «set local role» en cada transacción); lo que se prepara y se mira, como el dueño.
+// drive-dinero-calculo) transpilados por pruebas/lib/ts-servidor.cjs, contra la base de la corrida y el simulador de pagos. Lo que la app hace corre con
+// una SESIÓN REAL del rol de la app (tolatino_app: la DATABASE_URL_APP que base.sh deja y servir.sh usa; nunca «set local role», que deja la sesión
+// del dueño y acceso_es_dueno() la ve); lo que se prepara y se mira, como el dueño. Los pedidos llevan artículos REALES (items con su clase y sus ml).
 //   1. RAMP: el negocio sube la constancia (nace en revisión; vencida no entra); el negocio no la escribe directo ni la aprueba; la aprueba el equipo y
 //      queda vigente; el repartidor sin RAMP no puede llevar alcohol (repartidor_puede_alcohol).
 //   2. Quién lo lleva: ofrecer / misOfertas / aceptarOferta / asignarRepartidor no le dan un pedido con alcohol al repartidor sin RAMP (ni la base:
@@ -11,9 +12,12 @@
 //   4. Nunca en la puerta (base); Drive sin repartidor del negocio no se marca entregado (base).
 //   5. Cada uno de los 7 resultados que no entregan: el repartidor avisa que vuelve (con lo que anotó, no otro), «Entregado» no pasa, «Volvió a la tienda»
 //      lo cierra como devuelto una vez.
-//   6. La vuelta con dinero: comida con tarjeta → se devuelve el six-pack con su impuesto ($12.72) y se cobra lo demás ($37.63 − $12.72 = $24.91); mercado →
-//      se cobra lo real sin el alcohol ($21.91) y se libera lo demás ($12.72). El proceso cae después de cerrar: el barrido lo termina una vez.
-//   7. Mostrador: «Lo recogió» sin el pedido listo o sin la revisión del equipo, no (servidor y base); con ella, sí.
+//   6. La vuelta con dinero: comida con tarjeta → se devuelve el six-pack con su impuesto ($12.72) y se cobra lo demás ($37.63 − $12.72 = $24.91); mercado
+//      (retenido, o ya cobrado porque el cliente aprobó el peso antes de salir) → se cobra lo real y vuelve el six-pack: neto $21.91; en efectivo, $0 y el
+//      aviso no promete devolución. La cuenta con descuento y la reposición, al centavo. Quién confirma la vuelta (solo el equipo del negocio con pedidos,
+//      tras el aviso del repartidor). El proceso cae después de cerrar: el barrido lo termina una vez; a los 7 días sin terminar, abre su alerta.
+//   7. Mostrador: «Lo recogió» sin el pedido listo o sin la revisión del equipo, no (servidor y base); con ella, sí. Sin ID en el mostrador: se cierra
+//      como devuelto (el alcohol se queda en la tienda).
 //   8. planCierre (Drive, 9al-12): devuelveLineas devuelve el alcohol al cliente con cargo a la parte del negocio, antes del recobro.
 // Precondiciones propias (corre dos veces seguidas): su negocio, su gente y sus pedidos (sufijo al azar). No está en el reparto del CI (lo registra 9al-9).
 const ENT = require('../lib/entorno.cjs');
@@ -28,29 +32,33 @@ process.env.TOLATINO_ENTORNO = 'pruebas';
 
 const D = cargar('apps/web/lib/db.ts');
 const db = D.db();
+// La app: la MISMA db.ts con la URL del rol de la app (su propia sesión, sin superusuario).
+// La URL de la app la deja base.sh en los secretos (DATABASE_URL_APP, la que usa servir.sh). Las dos piscinas se hacen aquí (la de la dueña ya está
+// hecha): después la db.ts solo mira que la variable exista.
+process.env.DATABASE_URL = ENT.sec('DATABASE_URL_APP');
+const DA = cargar('apps/web/lib/db.ts');
+const dbApp = DA.db();
 const q = async (s, v = []) => (await db.query(s, v)).rows;
 const q1 = async (s, v = []) => (await q(s, v))[0];
 const err = async (s, v = []) => { try { await db.query(s, v); return null; } catch (e) { return String(e.message); } };
-// Como la app: cada transacción con el rol tolatino_app (RLS, sin ser el dueño).
-const enApp = async (f) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local role tolatino_app'); const r = await f(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback').catch(() => {}); throw e; } finally { c.release(); } };
-const DA = { db: () => ({ query: (t, v) => enApp((c) => c.query(t, v)) }), tx: enApp, txAuditada: (ag, f) => enApp(async (c) => { const r = await f(c); if (r.ok && ag) await ag(c, r); return r; }) };
+const enApp = async (f) => { const c = await dbApp.connect(); try { await c.query('begin'); const r = await f(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback').catch(() => {}); throw e; } finally { c.release(); } };
 const errApp = async (acc, s, v = []) => { try { await enApp(async (c) => { await c.query(`select set_config('tolatino.acceso', $1, true)`, [acc]); await c.query(s, v); }); return null; } catch (e) { return String(e.message); } };
 // Pasa el tiempo (como el dueño, sin disparadores: la revisión y la constancia son de solo inserción / solo cambian de estado).
 const atrasar = async (s, v = []) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(s, v); await c.query('commit'); } finally { c.release(); } };
 
 class ErrorStripe extends Error {}
-const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
+const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': DA, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
   '../tiendas/revision': { pagoBloqueado: async () => null } }).pasarela;
 const avisados = [];
 const avisos = { avisar: async (_u, t, v) => { avisados.push({ t, v }); return true; }, avisarMuchos: async () => undefined, avisarNegocio: async (_b, t, v) => { avisados.push({ t, v }); return true; },
   avisarPedido: async () => undefined, avisarEntregado: async () => undefined };
-const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': DA, './avisos': avisos, './admin': { auditar: async () => undefined } });
+const cobros = cargar('apps/web/lib/cobros.ts', { './db': DA, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {} });
-const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D, './cobros': cobros, './dinero-alertas': alertas, './pagos/pasarela': { pasarela: P }, './admin': { auditar: async () => undefined } });
+const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': DA, './cobros': cobros, './dinero-alertas': alertas, './pagos/pasarela': { pasarela: P }, './admin': { auditar: async () => undefined } });
 const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
-const MG = cargar('apps/web/lib/margenes.ts', { './db': D, './admin': { auditar: async () => undefined }, './pagos/pasarela': { pasarela: P } });
-const MER = cargar('apps/web/lib/mercado.ts', { './dias-especiales': {}, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': { AGOTADO_SQL: 'false' },
+const MG = cargar('apps/web/lib/margenes.ts', { './db': DA, './admin': { auditar: async () => undefined }, './pagos/pasarela': { pasarela: P } });
+const MER = cargar('apps/web/lib/mercado.ts', { './dias-especiales': {}, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': DA, './menu': { AGOTADO_SQL: 'false' },
   './pagos/pasarela': { pasarela: P }, './pagos/verificacion': { bancoPide: () => null, pideVerificar: () => null }, './pedir': {}, './avisos': avisos, './dinero-alertas': alertas, './margenes': MG,
   './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': {} });
 const RC = cargar('apps/web/lib/reparto-comun.ts');
@@ -65,7 +73,8 @@ RP = cargar('apps/web/lib/repartidor.ts', { './db': DA, './avisos': avisos, './c
   './drive-despacho': { driveVivo: async () => false }, './mercado': MER, './repartidor-admin': { incidenciaACola: async () => undefined }, './reparto-comun': RC, './ruta': { empezar: async () => null },
   './alcohol-entrega': aeNom });
 const rpNom = { __esModule: true, liquidarVueltaMercado: async (id) => { if (caer) { caer = false; throw new Error('el proceso cayó'); } return RP.liquidarVueltaMercado(id); } };
-AE = cargar('apps/web/lib/alcohol-entrega.ts', { './acceso-db': AC, './alcohol-id': ID, './db': DA, './reparto-comun': RC, './avisos': avisos, './cobros': cobros, './repartidor': rpNom });
+AE = cargar('apps/web/lib/alcohol-entrega.ts', { './acceso-db': AC, './alcohol-id': ID, './db': DA, './reparto-comun': RC, './avisos': avisos, './cobros': cobros, './repartidor': rpNom,
+  './cupon-seguidores': cargar('apps/web/lib/cupon-seguidores.ts', { './db': DA }), './dinero-alertas': alertas });
 const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './config': config, './db': DA, './reparto-comun': RC, './admin': { auditar: async () => undefined }, './ruta': { empezar: async () => null }, './ruta-servidor': {},
   './drive-despacho': { driveVivo: async () => false } });
 const PE = cargar('apps/web/lib/pedidos.ts', { './cobros': cobros, './db': DA, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './pedir': { hora: () => '' }, './avisos': avisos,
@@ -95,17 +104,21 @@ async function main() {
   const dDario = await drv(dario, 'Dario Al6'), dEli = await drv(eli, 'Eli Al6');
   const dir = (await q1(`insert into user_addresses (user_id, street, zip, city_id, geo) values ($1::uuid, '450 Alter St', '18201', $2, st_setsrid(st_makepoint($3, $4), 4326)::geography) returning id::text`, [ana, CIU, CASA.lng, CASA.lat])).id;
   const detalles = (o = {}) => JSON.stringify({ to: { label: 'Casa', street: '450 Alter St', apt: null, zip: '18201', mi: 1.2, addressId: o.addressId === undefined ? dir : o.addressId }, drop: { drop: o.drop ?? 'mano', at: [], note: null } });
-  const lineas = async (op) => {
-    await q(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct, alcohol_class) values
-      ($1::bigint, '{"es":"Pollo guisado","en":"Stewed chicken"}', 1, $2, $2, $4, null), ($1::bigint, '{"es":"Six-pack de cerveza","en":"Beer six-pack"}', 1, $3, $3, $4, 'cerveza')`, [op, POLLO, SIX, TAX]);
+  // Los artículos REALES del negocio: la línea lleva su item_id y la clase sale del artículo (con 0442, su disparador la copia; sin él, se lee del artículo).
+  const itPollo = (await q1(`insert into items (business_id, name, price_cents, tax_pct) values ($1, '{"es":"Pollo guisado","en":"Stewed chicken"}', $2, $3) returning id::text`, [B, POLLO, TAX])).id;
+  const itSix = (await q1(`insert into items (business_id, name, price_cents, tax_pct, restricted, age_min, alcohol_class, alcohol_ml, alcohol_abv)
+      values ($1, '{"es":"Six-pack de cerveza","en":"Beer six-pack"}', $2, $3, 'alcohol', 21, 'cerveza', 2130, 5) returning id::text`, [B, SIX, TAX])).id;
+  const lineas = async (op, conAlcohol = true) => {
+    await q(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct) values ($1::bigint, $2::bigint, '{"es":"Pollo guisado","en":"Stewed chicken"}', 1, $3, $3, $4)`, [op, itPollo, POLLO, TAX]);
+    if (conAlcohol) await q(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct) values ($1::bigint, $2::bigint, '{"es":"Six-pack de cerveza","en":"Beer six-pack"}', 1, $3, $3, $4)`, [op, itSix, SIX, TAX]);
   };
   // Un pedido de comida con alcohol (sin cobro: efectivo) — para lo que no es dinero.
   const pedido = async (o = {}) => {
     const num = o.num ?? num12();
     const id = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, pay_mode, client_key, is_test, alcohol, driver_id, subtotal_cents, tax_cents, total_cents, details, confirmed_at)
        values ($1, 'order', $2, $3, $4::uuid, 'confirmed', $5, $6, 'entrega', $7::uuid, true, true, $8::bigint, $9, $10, $11, $12::jsonb, now()) returning id::text`,
-      [num, CIU, B, ana, o.stage ?? 'on_the_way', o.modo ?? 'delivery', crypto.randomUUID(), o.driver === undefined ? dDario : o.driver, POLLO + SIX, TAXC, POLLO + SIX + TAXC, detalles(o)])).id;
-    await lineas(id);
+      [num, CIU, o.negocio ?? B, ana, o.stage ?? 'on_the_way', o.modo ?? 'delivery', crypto.randomUUID(), o.driver === undefined ? dDario : o.driver, POLLO + SIX, TAXC, POLLO + SIX + TAXC, detalles(o)])).id;
+    await lineas(id, o.conAlcohol !== false);
     return { op: id, num };
   };
   // Comida con tarjeta, como la deja pedir.ts: retenida y cobrada al aceptar, a nombre del negocio (lleva alcohol).
@@ -126,14 +139,14 @@ async function main() {
   };
   // Mercado con envío, pesado y retenido (se cobra al entregar): lo estimado = lo real con las dos líneas.
   const EST = POLLO + SIX + TAXC + ENV + SVC;
-  const mercado = async () => {
+  const mercado = async (det = 'camino') => {
     const num = `M-${crypto.randomInt(1e8, 2e9)}`;
     const ret = await cobros.retenerPedido({ negocio: B, cuenta: acct, clave: crypto.randomUUID(), total: EST, subtotal: POLLO + SIX, pm: PM, userId: ana, numero: num, tipo: 'merc', regla, cargos: SVC, alcohol: true }, db);
     if (!ret.ok) throw new Error('retener mercado: ' + ret.codigo);
     const op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, stage, mode, pay_mode, client_key, is_test, alcohol, driver_id, subtotal_cents, tax_cents, total_cents,
          delivery_cents, tip_cents, discount_cents, service_fee_cents, small_order_fee_cents, margin_rule_id, details, confirmed_at)
-       values ($1, 'market_order', $2, $3, $4::uuid, 'confirmed', 'camino', 'on_the_way', 'delivery', 'app', $5::uuid, true, true, $6::bigint, $7, $8, $9, $10, 0, 0, $11, 0, $12::bigint, $13::jsonb, now()) returning id::text`,
-      [num, CIU, B, ana, crypto.randomUUID(), dDario, POLLO + SIX, TAXC, EST, ENV, SVC, regla, JSON.stringify({ ...JSON.parse(detalles()), sub: 'call', est_cents: EST, hold_est_cents: EST, weighed_at: new Date().toISOString() })])).id;
+       values ($1, 'market_order', $2, $3, $4::uuid, 'confirmed', $14, 'on_the_way', 'delivery', 'app', $5::uuid, true, true, $6::bigint, $7, $8, $9, $10, 0, 0, $11, 0, $12::bigint, $13::jsonb, now()) returning id::text`,
+      [num, CIU, B, ana, crypto.randomUUID(), dDario, POLLO + SIX, TAXC, EST, ENV, SVC, regla, JSON.stringify({ ...JSON.parse(detalles()), sub: 'call', est_cents: EST, hold_est_cents: EST, weighed_at: new Date().toISOString() }), det])).id;
     await lineas(op);
     await cobros.registrarRetencion(db, { opId: op, userId: ana, negocio: B, city: CIU, total: EST, comision: ret.comision, servicio: ret.servicio, r: ret, pm: PM });
     return { op, num };
@@ -156,12 +169,52 @@ async function main() {
   ok(/permission denied|42501|solo con sus funciones/.test(await errApp(`negocio:${B}`, `insert into driver_alcohol_certs (user_id, driver_id, business_id, city_id, object_key, expires_on, status, created_by, reviewed_by, reviewed_at) values ($1::uuid, $2::bigint, $3, $4, $5, $6::date, 'approved', $7::uuid, $7::uuid, now())`, [dario, dDario, B, CIU, llave(), dia(365), duena]) ?? ''),
     'el negocio no escribe la constancia directo (aprobada, sin el equipo): la app no tiene insert');
   ok(/permission denied|42501/.test(await errApp(`negocio:${B}`, `update driver_alcohol_certs set status = 'approved' where id = $1::bigint`, [s1.id]) ?? ''), 'ni la aprueba con un update');
+  ok((await dbApp.query('select current_user as u, acceso_es_dueno() as d')).rows[0].u === 'tolatino_app' && (await dbApp.query('select acceso_es_dueno() as d')).rows[0].d === false,
+    'lo de la app corre con una sesión real de tolatino_app (no es la dueña)');
+  const hal = await persona('Hal');
+  await q(`insert into staff_members (user_id, role, cities) values ($1::uuid, 'admin', '{rdg}') on conflict (user_id) do update set status = 'active', role = 'admin', cities = '{rdg}'`, [hal]);
+  const rh = await AE.revisarRamp(hal, s1.id, true, null);
+  ok(!rh.ok && /otra ciudad/.test(rh.msg.es) && (await q1(`select status from driver_alcohol_certs where id = $1::bigint`, [s1.id])).status === 'review', `el equipo de otra ciudad no la aprueba (${rh.ok ? 'aprobó' : rh.msg.es})`);
   const rd = await AE.revisarRamp(duena, s1.id, true, null);
   ok(!rd.ok && (await q1(`select status from driver_alcohol_certs where id = $1::bigint`, [s1.id])).status === 'review', 'la dueña (que no es del equipo) no la aprueba');
   const rv = await AE.revisarRamp(eva, s1.id, true, null);
   ok(rv.ok && (await AE.puedeLlevarAlcohol(dario, B)) && !(await AE.puedeLlevarAlcohol(eli, B)), 'la aprueba el equipo: Dario lleva; Eli (sin constancia) no');
   const lista = await AE.rampDeNegocio(B, { negocio: B });
   ok(lista.length === 1 && lista[0].vigente === true, `el negocio ve su constancia vigente (${lista.length})`);
+  // Quien es del equipo y también repartidor (de otro negocio) no aprueba la suya.
+  const ota = await persona('Ota');
+  const B2 = `a9al6b-${RUN}`;
+  await q(`insert into businesses (id, city_id, category_id, name, status, modules_on, phone, address, owner_user_id) values ($1, $2, 'NEG-FOOD', $3, 'active', '{pedidos}', '+15705550143', '14 N Wyoming St, Hazleton PA 18201', $4::uuid)`, [B2, CIU, `Prueba al6b ${RUN}`, ota]);
+  await q(`insert into business_members (business_id, user_id, kind, display_name, status) values ($1, $2::uuid, 'owner', 'Ota Al6', 'active')`, [B2, ota]);
+  const dEva = (await q1(`insert into delivery_drivers (business_id, user_id, display_name, phone, status, online) values ($1, $2::uuid, 'Eva Al6', $3, 'active', false) returning id::text`, [B2, eva, await telNuevo()])).id;
+  const se = await AE.subirRamp(ota, dEva, llave(), dia(200));
+  const ap = se.ok ? await AE.revisarRamp(eva, se.id, true, null) : se;
+  ok(se.ok && !ap.ok && /tu propia constancia/.test(ap.msg.es) && (await q1(`select status from driver_alcohol_certs where id = $1::bigint`, [se.id])).status === 'review', `del equipo y repartidor: no aprueba su propia constancia (${ap.ok ? 'aprobó' : ap.msg.es})`);
+  // Rechazada no pasa a aprobada (ni por la función ni a mano).
+  const rj = await AE.revisarRamp(eva, se.id, false, 'ilegible');
+  const ra = await AE.revisarRamp(hal, se.id, true, null);
+  ok(rj.ok === false && /tu propia/.test(rj.msg.es), 'ni la rechaza (es la suya)');
+  const sx = await AE.subirRamp(ota, dEva, llave(), dia(200));
+  const fx = await q1(`select status, ended_by::text as by from driver_alcohol_certs where id = $1::bigint`, [se.id]);
+  ok(sx.ok && fx.status === 'withdrawn' && fx.by === ota, 'subir otra reemplaza la que estaba en revisión (queda retirada, con quién)');
+  await q(`update staff_members set cities = '{}' where user_id = $1::uuid`, [hal]);
+  const rj2 = await AE.revisarRamp(hal, sx.id, false, 'ilegible');
+  const ra2 = await AE.revisarRamp(hal, sx.id, true, null);
+  ok(!ra.ok && rj2.ok && !ra2.ok && (await q1(`select status from driver_alcohol_certs where id = $1::bigint`, [sx.id])).status === 'rejected'
+    && /solo cambia de estado/.test(await err(`update driver_alcohol_certs set status = 'approved', reviewed_by = $2::uuid, reviewed_at = now(), reject_code = null where id = $1::bigint`, [sx.id, hal]) ?? ''),
+    'rechazada no pasa a aprobada (la función dice «ya»; la base no deja el cambio)');
+  // El equipo revoca una aprobada; el negocio retira la suya: queda quién.
+  const sE = await AE.subirRamp(duena, dEli, llave(), dia(100));
+  await AE.revisarRamp(eva, sE.id, true, null);
+  ok(await AE.puedeLlevarAlcohol(eli, B), 'Eli, aprobada, lleva…');
+  const rv2 = await AE.revocarRamp(eva, sE.id);
+  const rvx = await AE.revocarRamp(hal, sE.id);
+  const fE = await q1(`select status, ended_by::text as by, ended_at is not null as fin from driver_alcohol_certs where id = $1::bigint`, [sE.id]);
+  ok(rv2.ok && !rvx.ok && fE.status === 'withdrawn' && fE.by === eva && fE.fin && !(await AE.puedeLlevarAlcohol(eli, B)), '…el equipo se la revoca: retirada, con quién y cuándo; ya no lleva');
+  const sE2 = await AE.subirRamp(duena, dEli, llave(), dia(100));
+  const rt = await AE.retirarRamp(duena, sE2.id);
+  ok(rt.ok && (await q1(`select ended_by::text as by from driver_alcohol_certs where id = $1::bigint`, [sE2.id])).by === duena, 'la que retira el negocio dice quién la retiró');
+  ok(/dice quién/.test(await err(`update driver_alcohol_certs set status = 'withdrawn' where id = $1::bigint`, [s1.id]) ?? ''), 'retirarla sin decir quién, no');
 
   console.log('1b · Quién lo lleva para la venta (alcohol_quien_lleva de 0442, misma firma)');
   ok((await AE.quienLlevaAlcohol(B, null, ['cerveza'])) === null, 'sin licencia de licor vigente: nadie');
@@ -258,21 +311,68 @@ async function main() {
     const v = await RP.problemaRepartidor(dario, O.num, res, '');
     const v2 = await RP.problemaRepartidor(dario, O.num, res, '');
     const ent = await RP.pasoRepartidor(dario, O.num, 'entregado');
+    avisados.length = 0;
     const t = await AE.volvioALaTienda(B, O.num, duena);
     const t2 = await AE.volvioALaTienda(B, O.num, duena);
     const e = await estado(O.op);
-    const ln = await q1(`select count(*) filter (where returned_at is not null)::int as vueltas, count(*) filter (where alcohol_class is null and returned_at is null)::int as comida from operation_lines where operation_id = $1::bigint`, [O.op]);
+    const ln = await q1(`select count(*) filter (where l.returned_at is not null and i.alcohol_class is not null)::int as vueltas, count(*) filter (where i.alcohol_class is null and l.returned_at is null)::int as comida,
+        count(*) filter (where l.status = 'ok')::int as ok from operation_lines l join items i on i.id = l.item_id where l.operation_id = $1::bigint`, [O.op]);
     ok(r.ok && r.resultado === res && !otro.ok && v.ok && v.tpl === 'biz_alc_vuelve' && v.aviso?.vars?.motivo?.es && v.aviso.vars.motivo.en && v2.ok && !v2.aviso && !ent.ok
-      && t.ok && t.devuelto === ALC && t2.ok && e.status === 'done' && e.det === 'devuelto' && e.stage !== 'delivered' && ln.vueltas === 1 && ln.comida === 1
+      && t.ok && t.devuelto === 0 && avisados.some((a) => a.t === 'alc_devuelto_sin_cobro') && !avisados.some((a) => a.t === 'alc_devuelto') && t2.ok && ln.ok === 2 && e.status === 'done' && e.det === 'devuelto' && e.stage !== 'delivered' && ln.vueltas === 1 && ln.comida === 1
       && (await q1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = 'alc_devuelto'`, [O.op])).n === 1,
-      `«${res}»: avisa que vuelve (con lo que anotó; el segundo toque no repite), no se entrega, «Volvió a la tienda» lo cierra una vez (devuelto ${t.devuelto ?? t.msg?.es})`);
+      `«${res}»: avisa que vuelve (con lo que anotó; el segundo toque no repite), no se entrega, «Volvió a la tienda» lo cierra una vez; en efectivo vuelve $0 y el aviso no promete devolución; las líneas no cambian de estado (devuelto ${t.devuelto ?? t.msg?.es})`);
   }
   const Z = await pedido();
   const zt = await AE.volvioALaTienda(B, Z.num, duena);
   ok(!zt.ok && /no tiene una revisión/.test(zt.msg.es) && (await estado(Z.op)).status === 'confirmed', 'sin una revisión que no pasó, no vuelve a la tienda');
   ok(/vuelve a la tienda solo con la revisión/.test(await err(`update operations set status = 'done', status_detail = 'devuelto' where id = $1::bigint`, [Z.op]) ?? ''), 'ni la base lo deja cerrar como devuelto');
 
+  console.log('5b · Quién confirma la vuelta, y lo que la base no deja');
+  const W = await pedido();
+  await ID.revisarId(dario, 'repartidor', W.op, { vista: false, motivo: 'sin_id' }, CERCA);
+  const w0 = await AE.volvioALaTienda(B, W.num, duena);
+  ok(!w0.ok && /no ha avisado/.test(w0.msg.es) && (await estado(W.op)).status === 'confirmed', `a domicilio, el negocio no cierra la vuelta antes de que el repartidor avise (${w0.ok ? 'cerró' : w0.msg.es})`);
+  await RP.problemaRepartidor(dario, W.num, 'sin_id', '');
+  const w1 = await AE.volvioALaTienda(B, W.num, ana);
+  const w2 = await AE.volvioALaTienda(B, W.num, fede);
+  const w3 = await AE.volvioALaTienda(B2, W.num, ota);
+  const w4 = await AE.volvioALaTienda(B, W.num, ota);
+  ok(!w1.ok && !w2.ok && /equipo del negocio/.test(w2.msg.es) && !w3.ok && /no existe/.test(w3.msg.es) && !w4.ok && (await estado(W.op)).status === 'confirmed',
+    'la cliente no la confirma; Fede (del equipo, sin «Hoy y pedidos») tampoco; otro negocio no la ve; su dueña no la confirma en este');
+  await q(`update business_members set panel_access = '{ord}' where business_id = $1 and user_id = $2::uuid`, [B, fede]);
+  const w5 = await AE.volvioALaTienda(B, W.num, fede);
+  ok(w5.ok && (await estado(W.op)).det === 'devuelto', `con «Hoy y pedidos», Fede la confirma (${w5.ok ? 'ok' : w5.msg.es})`);
+  ok(/ya no cambia/.test(await err(`update operations set stage = 'delivered' where id = $1::bigint`, [W.op]) ?? '') && /ya no cambia/.test(await err(`update operations set status = 'confirmed', status_detail = null where id = $1::bigint`, [W.op]) ?? ''),
+    'devuelto es final: ni pasa a entregado ni se reabre (base)');
+  const NA = await pedido({ conAlcohol: false });
+  await ID.revisarId(dario, 'repartidor', NA.op, { vista: false, motivo: 'sin_id' }, CERCA);
+  await RP.problemaRepartidor(dario, NA.num, 'sin_id', '');
+  const na = await AE.volvioALaTienda(B, NA.num, duena);
+  ok(!na.ok && /no tiene alcohol que devolver/.test(na.msg.es) && (await estado(NA.op)).status === 'confirmed', `sin líneas de alcohol, no cierra como devuelto (${na.ok ? 'cerró' : na.msg.es})`);
+  const CX = await pedido();
+  await ID.revisarId(dario, 'repartidor', CX.op, { vista: false, motivo: 'sin_id' }, CERCA);
+  await q(`update operations set status = 'cancelled' where id = $1::bigint`, [CX.op]);
+  ok(/solo un pedido activo/.test(await err(`update operations set status = 'done', status_detail = 'devuelto' where id = $1::bigint`, [CX.op]) ?? ''), 'un pedido que no está activo no se cierra como devuelto (base)');
+  const OK2 = await pedido();
+  await ID.revisarId(dario, 'repartidor', OK2.op, { vista: false, motivo: 'sin_id' }, CERCA);
+  await ID.revisarId(dario, 'repartidor', OK2.op, vista(), CERCA);
+  ok((await q1(`select count(*)::int as n from alcohol_vuelta_de($1::bigint, null)`, [OK2.op])).n === 0
+    && /solo con la revisión/.test(await err(`update operations set status = 'done', status_detail = 'devuelto' where id = $1::bigint`, [OK2.op]) ?? ''), 'un «no» seguido de un «ok»: ya no vuelve a la tienda');
+  const NOAL = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, pay_mode, client_key, is_test, alcohol, driver_id, details, confirmed_at)
+     values ($1, 'order', $2, $3, $4::uuid, 'confirmed', 'on_the_way', 'delivery', 'entrega', $5::uuid, true, false, $6::bigint, $7::jsonb, now()) returning id::text`, [num12(), CIU, B, ana, crypto.randomUUID(), dEli, detalles()])).id;
+  ok(/no puede llevar alcohol/.test(await err(`update operations set alcohol = true where id = $1::bigint`, [NOAL]) ?? ''), 'ponerle alcohol a un pedido que ya lleva un repartidor sin RAMP, no (base)');
+  const vO = await pedido();
+  await ID.revisarId(dario, 'repartidor', vO.op, { vista: false, motivo: 'sin_id' }, CERCA);
+  const vEli = await AE.volverConAlcohol(eli, vO.num);
+  ok(!vEli.ok && !(await q1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = 'alc_vuelta'`, [vO.op])).n, 'otro repartidor no declara la vuelta de un pedido que no lleva');
+
   console.log('6 · La vuelta con dinero (al centavo)');
+  // La cuenta, como pedir.ts: con un cupón de $2.60 sobre $26.00, el six-pack vuelve en la proporción que deja (1200 × 0.9 = 1080) y su impuesto prorrateado
+  // (72 × 0.9 = 64.8 → 65): 1145; la reposición de $3 lo baja a 845; el impuesto de varias líneas se suma y se redondea una vez (7.5 + 7.5 = 15, no 16).
+  ok(AE.cuentaDeLaVuelta([{ total: 1200, tax: 6 }], 2600, 0, 0) === 1272 && AE.cuentaDeLaVuelta([{ total: 1200, tax: 6 }], 2600, 260, 0) === 1145
+    && AE.cuentaDeLaVuelta([{ total: 1200, tax: 6 }], 2600, 260, 300) === 845 && AE.cuentaDeLaVuelta([{ total: 125, tax: 6 }, { total: 125, tax: 6 }], 1000, 0, 0) === 265
+    && AE.cuentaDeLaVuelta([{ total: 100, tax: 6 }], 1000, 0, 500) === 0 && AE.cuentaDeLaVuelta([], 1000, 0, 0) === 0,
+    'la cuenta de lo que vuelve, al centavo (descuento prorrateado, impuesto como el pedido, reposición, nunca negativa)');
   const V = await comida();
   await ID.revisarId(dario, 'repartidor', V.op, { vista: false, motivo: 'sin_id' }, CERCA);
   await RP.problemaRepartidor(dario, V.num, 'sin_id', '');
@@ -284,24 +384,51 @@ async function main() {
   ok(avisados.some((a) => a.t === 'alc_devuelto' && a.v.monto === '$12.72') && avisados.some((a) => a.t === 'biz_alc_devuelto'), 'el cliente recibe «No se pudo entregar el alcohol» con $12.72; el negocio, el suyo');
   await AE.volvioALaTienda(B, V.num, duena);
   ok((await pagos(V.op)).devuelto === 1272 && (await q1(`select count(*)::int as n from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint`, [V.op])).n === 1, 'tocar otra vez no devuelve dos veces (llave alc-vuelta)');
+  const NET = POLLO + 84 + ENV + SVC; // 2191
   const M = await mercado();
   await ID.revisarId(dario, 'repartidor', M.op, vista({ nacimiento: dia(-365 * 19) }), CERCA);
   await RP.problemaRepartidor(dario, M.num, 'menor', '');
   const mt = await AE.volvioALaTienda(B, M.num, duena);
   const pm = await pagos(M.op);
-  ok(mt.ok && pm.cobrado === POLLO + 84 + ENV + SVC && pm.cobrado === 2191 && pm.liberado === 1272 && pm.retenidos === 0,
-    `mercado: se cobra lo real sin el alcohol (${pm.cobrado} = 1400 + 84 + 499 + 208) y se libera lo demás (${pm.liberado})`);
-  ok((await q1(`select count(*)::int as n from operation_lines where operation_id = $1::bigint and status = 'removed' and returned_at is not null`, [M.op])).n === 1, 'la línea del six-pack queda quitada y devuelta');
+  ok(mt.ok && mt.devuelto === ALC && pm.cobrado === EST && pm.devuelto === ALC && pm.cobrado - pm.devuelto === NET && NET === 2191 && pm.retenidos === 0,
+    `mercado retenido: se cobra lo real (${pm.cobrado}) y vuelve el six-pack (${pm.devuelto}): neto ${pm.cobrado - pm.devuelto} = 1400 + 84 + 499 + 208`);
+  ok((await q1(`select count(*)::int as n from operation_lines where operation_id = $1::bigint and status = 'ok' and returned_at is not null`, [M.op])).n === 1, 'la línea del six-pack queda devuelta (returned_at) y en su estado');
+  // El cliente aprobó el peso antes de salir: el mercado ya cobró todo. La vuelta devuelve igual el alcohol.
+  const MA = await mercado('pesado');
+  const apr = await MER.aprobarPeso(ana, MA.num);
+  await q(`update operations set status_detail = 'camino' where id = $1::bigint`, [MA.op]);
+  const pa0 = await pagos(MA.op);
+  await ID.revisarId(dario, 'repartidor', MA.op, { vista: false, motivo: 'se_nego' }, CERCA);
+  await RP.problemaRepartidor(dario, MA.num, 'se_nego', '');
+  avisados.length = 0;
+  const ma = await AE.volvioALaTienda(B, MA.num, duena);
+  const pa = await pagos(MA.op);
+  ok(apr.ok && pa0.cobrado === EST && pa0.retenidos === 0 && ma.ok && ma.devuelto === ALC && pa.devuelto === ALC && pa.cobrado - pa.devuelto === NET && avisados.some((a) => a.t === 'alc_devuelto' && a.v.monto === '$12.72'),
+    `mercado ya cobrado (aprobó antes de salir: ${pa0.cobrado}): vuelve el six-pack (${pa.devuelto}) y lo que el aviso dice es lo que vuelve`);
   const M2 = await mercado();
   await ID.revisarId(dario, 'repartidor', M2.op, { vista: false, motivo: 'se_nego' }, CERCA);
+  await RP.problemaRepartidor(dario, M2.num, 'se_nego', '');
   caer = true;
   const ct = await AE.volvioALaTienda(B, M2.num, duena);
   ok(ct.ok && (await estado(M2.op)).det === 'devuelto' && (await pagos(M2.op)).retenidos === 1, 'el proceso cae después de cerrar: el pedido queda devuelto y el cobro, retenido');
   const b1 = await AE.barrerVueltasAlcohol();
   const pm2 = await pagos(M2.op);
   const b2 = await AE.barrerVueltasAlcohol();
-  ok(b1 >= 1 && pm2.cobrado === 2191 && pm2.liberado === 1272 && pm2.retenidos === 0 && (await pagos(M2.op)).cobrado === 2191,
-    `el barrido lo termina (${pm2.cobrado} cobrado, ${pm2.liberado} liberado) y la vuelta siguiente no lo toca otra vez (${b1} y luego ${b2} del negocio y de otros)`);
+  ok(b1 >= 1 && pm2.cobrado === EST && pm2.devuelto === ALC && pm2.retenidos === 0 && (await pagos(M2.op)).devuelto === ALC
+    && (await q1(`select count(*)::int as n from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint`, [M2.op])).n === 1
+    && (await q1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = 'alc_dinero'`, [M2.op])).n === 1,
+    `el barrido lo termina (${pm2.cobrado} cobrado, ${pm2.devuelto} devuelto) y la vuelta siguiente no lo toca otra vez (${b1} y luego ${b2} del negocio y de otros)`);
+  ok((await RP.liquidarVueltaMercado(M.op)) === true && (await RP.liquidarVueltaMercado((await mercado()).op)) === false, 'liquidarVueltaMercado no liquida un pedido que no volvió (solo el devuelto con alcohol)');
+  // A los 7 días sin terminar: su alerta de dinero, una sola.
+  const M3 = await mercado();
+  await ID.revisarId(dario, 'repartidor', M3.op, { vista: false, motivo: 'no_esta' }, CERCA);
+  await RP.problemaRepartidor(dario, M3.num, 'no_esta', '');
+  caer = true;
+  await AE.volvioALaTienda(B, M3.num, duena);
+  await atrasar(`update operations set done_at = now() - interval '8 days' where id = $1::bigint`, [M3.op]);
+  await AE.barrerVueltasAlcohol(); await AE.barrerVueltasAlcohol();
+  ok((await q1(`select count(*)::int as n from money_alerts where kind = 'refund_stuck' and subject_id = $1`, [`alc-vuelta:${M3.op}`])).n === 1 && (await pagos(M3.op)).retenidos === 1,
+    'a los 7 días sin terminar no se suelta en silencio: abre su alerta de dinero (una) y la sigue el equipo');
 
   console.log('7 · El mostrador: «Lo recogió»');
   const K1 = await pedido({ modo: 'pickup', stage: 'preparing', driver: null });
@@ -315,6 +442,14 @@ async function main() {
   const k3 = await PE.cambiarPaso(B, K1.num, 'entregado', duena);
   const ek = await estado(K1.op);
   ok(rk.ok && k3.ok && ek.status === 'done' && ek.stage === 'picked_up', `con la revisión del equipo en el mostrador: lo recogió (${k3.ok ? 'ok' : k3.msg.es})`);
+  const K2 = await pedido({ modo: 'pickup', stage: 'ready', driver: null });
+  const rk2 = await ID.revisarId(fede, 'equipo', K2.op, { vista: false, motivo: 'sin_id' });
+  const kp = await PE.cambiarPaso(B, K2.num, 'entregado', duena);
+  avisados.length = 0;
+  const kd = await AE.volvioALaTienda(B, K2.num, duena);
+  const ek2 = await estado(K2.op);
+  ok(rk2.ok && !kp.ok && kd.ok && kd.devuelto === 0 && ek2.status === 'done' && ek2.det === 'devuelto' && ek2.stage !== 'picked_up' && avisados.some((x) => x.t === 'alc_devuelto_sin_cobro'),
+    `sin ID en el mostrador: no lo recoge; se cierra como devuelto (el alcohol se queda en la tienda) (${kd.ok ? 'ok' : kd.msg.es})`);
 
   console.log('8 · Drive (9al-12): planCierre con las líneas devueltas');
   const base = { total: 3763, fee: 600, restante: 3163, costo: 975, propina: 300, tarifa: 975, devuelto: 0, vuelta: true, cobroDoorDash: 0, cancelaPedido: false, vueltaAbsorbe: false };
@@ -327,4 +462,4 @@ async function main() {
   console.log(`   · ${checks} comprobaciones en ${Math.round((Date.now() - t0) / 1000)} s`);
 }
 main().catch((e) => { fallas++; console.log(`  ✗ la prueba se cayó: ${String(e?.stack ?? e).slice(0, 800)}`); })
-  .finally(async () => { await db.end().catch(() => undefined); console.log(fallas ? `✗ alc9al6: ${fallas} de ${checks} fallaron` : `✓ alc9al6: ${checks} comprobaciones`); process.exit(fallas ? 1 : 0); });
+  .finally(async () => { await db.end().catch(() => undefined); await dbApp.end().catch(() => undefined); console.log(fallas ? `✗ alc9al6: ${fallas} de ${checks} fallaron` : `✓ alc9al6: ${checks} comprobaciones`); process.exit(fallas ? 1 : 0); });

@@ -22,13 +22,17 @@
 -- (5) operations_alcohol_entregado: un pedido con alcohol no pasa a entregado ni a recogido sin la revisión «ok» que le toca (alcohol_entrega_motivo):
 --     a domicilio, la del repartidor ASIGNADO, de los últimos alcohol_id_vigencia_min minutos, con su ubicación y a alcohol_id_radio_m o menos de la
 --     dirección del pedido (sin ubicación de la revisión o de la dirección: no; falla cerrada); para recoger, la del equipo en el mostrador, igual de
---     reciente. Sin repartidor asignado (Drive, Uber): no, hasta que exista su revisión (9al-12, BR). Cerrar como «devuelto» exige un «no» de la revisión sin
---     «ok» después (o la vuelta del proveedor) y nunca la etapa de entregado. operations_prueba (0177) se reemplaza igual salvo una línea: ese «devuelto»
+--     reciente. Sin repartidor asignado (Drive, Uber): no, hasta que exista su revisión (9al-12, BR). Cerrar como «devuelto» exige un pedido activo, un «no»
+--     de la revisión sin «ok» después (alcohol_vuelta_de) o la entrega del proveedor que volvió (returned), y nunca la etapa de entregado; «devuelto» es
+--     final (no se reabre ni pasa a entregado). Mira también status_detail. El índice del barrido de la vuelta, aparte (0443b, concurrente). operations_prueba (0177) se reemplaza igual salvo una línea: ese «devuelto»
 --     con alcohol no pide la foto o el código de ENTREGA (no se entregó; su constancia es la revisión que no pasó). Sin alcohol, idéntica.
 -- (6) Nunca «dejar en la puerta»: operations_alcohol_en_mano (un pedido con alcohol no lleva drop = 'puerta').
 -- (7) operation_lines.returned_at: la línea de alcohol que volvió cerrada a la tienda (la pone lib/alcohol-entrega.ts › devueltoSinId); alcohol_class, por si
 --     el pedido es anterior a la copia de la clase al insertar (9al-5): se lee coalesce(l.alcohol_class, i.alcohol_class).
--- (8) Avisos: alc_devuelto (cliente), biz_alc_vuelve (el repartidor vuelve con el alcohol) y biz_alc_devuelto (cerrado como devuelto).
+-- (8) Avisos: alc_devuelto (cliente, con tarjeta: lo que vuelve), alc_devuelto_sin_cobro (cliente, en efectivo: sin prometer devolución), biz_alc_vuelve (el
+--     repartidor vuelve con el alcohol) y biz_alc_devuelto (cerrado como devuelto).
+-- (9) La constancia guarda quién la retiró (ended_by: el negocio, el equipo o quien subió otra); el equipo revoca una aprobada (alcohol_ramp_revocar) y nadie
+--     revisa ni revoca la suya ni la de su propio negocio.
 --
 -- compatible: tablas, columnas (con valor de fábrica nulo), funciones, disparadores y claves nuevas. Los disparadores solo actúan con operations.alcohol =
 -- true, que nadie pone todavía (la venta, 9al-5, está detrás de alcohol.venta, apagada: F1). La app anterior no las usa. Volver atrás: nada se borra; un
@@ -67,6 +71,7 @@ create table if not exists driver_alcohol_certs (
   reviewed_by  uuid references users (id),
   reviewed_at  timestamptz,
   ended_at     timestamptz,
+  ended_by     uuid references users (id),
   created_at   timestamptz not null default now(),
   constraint driver_alcohol_certs_revisada check (status not in ('approved', 'rejected') or (reviewed_by is not null and reviewed_at is not null)),
   constraint driver_alcohol_certs_rechazo check ((status = 'rejected') = (reject_code is not null))
@@ -97,11 +102,15 @@ begin
     end if;
     return new;
   end if;
-  if (to_jsonb(new) - array['status', 'reject_code', 'reviewed_by', 'reviewed_at', 'ended_at']) <> (to_jsonb(old) - array['status', 'reject_code', 'reviewed_by', 'reviewed_at', 'ended_at'])
+  if (to_jsonb(new) - array['status', 'reject_code', 'reviewed_by', 'reviewed_at', 'ended_at', 'ended_by']) <> (to_jsonb(old) - array['status', 'reject_code', 'reviewed_by', 'reviewed_at', 'ended_at', 'ended_by'])
      or not ((old.status = 'review' and new.status in ('approved', 'rejected', 'withdrawn')) or (old.status = 'approved' and new.status in ('withdrawn', 'expired'))) then
     raise exception 'alcohol: la constancia RAMP solo cambia de estado (% → %) / only its status changes', old.status, new.status using errcode = 'check_violation';
   end if;
-  if new.status in ('withdrawn', 'expired') then new.ended_at := now(); end if;
+  -- Quién la retiró queda escrito (el negocio o el equipo); la que vence sola, sin persona.
+  if new.status = 'withdrawn' and new.ended_by is null then
+    raise exception 'alcohol: la constancia retirada dice quién la retiró / a withdrawn certificate records who' using errcode = 'check_violation';
+  end if;
+  if new.status in ('withdrawn', 'expired') then new.ended_at := now(); else new.ended_by := null; end if;
   return new;
 end $$;
 drop trigger if exists driver_alcohol_certs_antes on driver_alcohol_certs;
@@ -138,7 +147,7 @@ begin
   end if;
   if p_expires < fecha_en_ciudad(d.city_id, now()) then return jsonb_build_object('ok', false, 'motivo', 'vencida'); end if;
   perform set_config('tl.alc_ramp', '1', true);
-  update driver_alcohol_certs set status = 'withdrawn' where user_id = d.user_id and business_id = d.business_id and kind = 'ramp_servidor' and status = 'review';
+  update driver_alcohol_certs set status = 'withdrawn', ended_by = p_by where user_id = d.user_id and business_id = d.business_id and kind = 'ramp_servidor' and status = 'review';
   insert into driver_alcohol_certs (user_id, driver_id, business_id, city_id, object_key, expires_on, created_by)
     values (d.user_id, d.id, d.business_id, d.city_id, p_key, p_expires, p_by) returning id into nid;
   perform set_config('tl.alc_ramp', '0', true);
@@ -158,11 +167,12 @@ begin
     raise exception 'alcohol_ramp: la revisa el equipo de la ciudad del negocio' using errcode = '42501';
   end if;
   if es_su_negocio(p_staff, array[r.business_id]) then raise exception 'alcohol_ramp: nadie revisa la constancia de su propio negocio' using errcode = '42501'; end if;
+  if r.user_id = p_staff then raise exception 'alcohol_ramp: nadie aprueba su propia constancia' using errcode = '42501'; end if;
   if r.status <> 'review' then return jsonb_build_object('ok', false, 'motivo', 'ya'); end if;
   perform set_config('tl.alc_ramp', '1', true);
   if p_ok then
     if r.expires_on < fecha_en_ciudad(r.city_id, now()) then perform set_config('tl.alc_ramp', '0', true); return jsonb_build_object('ok', false, 'motivo', 'vencida'); end if;
-    update driver_alcohol_certs set status = 'withdrawn' where user_id = r.user_id and business_id = r.business_id and kind = r.kind and status = 'approved';
+    update driver_alcohol_certs set status = 'withdrawn', ended_by = p_staff where user_id = r.user_id and business_id = r.business_id and kind = r.kind and status = 'approved';
     update driver_alcohol_certs set status = 'approved', reviewed_by = p_staff, reviewed_at = now() where id = r.id;
   else
     if p_code is null or p_code not in ('ilegible', 'vencida', 'no_coincide', 'incompleta', 'otro_documento') then raise exception 'alcohol_ramp: falta el motivo del rechazo'; end if;
@@ -189,7 +199,29 @@ begin
   end if;
   if r.status not in ('review', 'approved') then return jsonb_build_object('ok', false, 'motivo', 'ya'); end if;
   perform set_config('tl.alc_ramp', '1', true);
-  update driver_alcohol_certs set status = 'withdrawn' where id = r.id;
+  update driver_alcohol_certs set status = 'withdrawn', ended_by = p_by where id = r.id;
+  perform set_config('tl.alc_ramp', '0', true);
+  return jsonb_build_object('ok', true, 'id', r.id);
+end $$;
+
+-- El equipo de To'Latino revoca una aprobada (la constancia resultó falsa, el estado la anuló): la misma regla que aprobarla (equipo activo de la ciudad
+-- del negocio, que no sea del negocio ni el repartidor). Queda escrito quién y cuándo; desde ese momento ese repartidor no lleva alcohol de ese negocio.
+create or replace function alcohol_ramp_revocar(p_staff uuid, p_cert bigint) returns jsonb
+  language plpgsql security definer set search_path = public, pg_temp as $$
+declare r driver_alcohol_certs;
+begin
+  perform acceso_exigir_equipo(p_staff, 'alcohol_ramp_revocar');
+  select * into r from driver_alcohol_certs where id = p_cert for update;
+  if r.id is null then raise exception 'alcohol_ramp: la constancia no existe'; end if;
+  if not exists (select 1 from staff_members s where s.user_id = p_staff and s.status = 'active' and (cardinality(s.cities) = 0 or r.city_id = any(s.cities))) then
+    raise exception 'alcohol_ramp: la revoca el equipo de la ciudad del negocio' using errcode = '42501';
+  end if;
+  if es_su_negocio(p_staff, array[r.business_id]) or r.user_id = p_staff then
+    raise exception 'alcohol_ramp: nadie revoca la constancia de su propio negocio ni la suya' using errcode = '42501';
+  end if;
+  if r.status <> 'approved' then return jsonb_build_object('ok', false, 'motivo', 'ya'); end if;
+  perform set_config('tl.alc_ramp', '1', true);
+  update driver_alcohol_certs set status = 'withdrawn', ended_by = p_staff where id = r.id;
   perform set_config('tl.alc_ramp', '0', true);
   return jsonb_build_object('ok', true, 'id', r.id);
 end $$;
@@ -244,7 +276,7 @@ end $$;
 create or replace function operations_alcohol_repartidor() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare uid uuid;
 begin
-  if new.alcohol and new.driver_id is not null and (tg_op = 'INSERT' or new.driver_id is distinct from old.driver_id) then
+  if new.alcohol and new.driver_id is not null and (tg_op = 'INSERT' or new.driver_id is distinct from old.driver_id or new.alcohol is distinct from old.alcohol) then
     select d.user_id into uid from delivery_drivers d where d.id = new.driver_id and d.business_id = new.business_id and d.kind = 'fixed';
     if uid is null or not repartidor_puede_alcohol(uid, new.business_id) then
       raise exception 'alcohol: este repartidor no puede llevar alcohol (sin constancia RAMP vigente) / this driver cannot carry alcohol' using errcode = 'check_violation', hint = 'alcohol_ramp';
@@ -288,18 +320,28 @@ create or replace function operations_alcohol_entregado() returns trigger langua
 declare m text;
 begin
   if not new.alcohol then return new; end if;
+  -- «Devuelto» es final: ni se reabre, ni pasa a entregado, ni cambia de estado.
+  if old.status = 'done' and old.status_detail is not distinct from 'devuelto' then
+    if new.status is distinct from old.status or new.status_detail is distinct from old.status_detail or new.stage is distinct from old.stage then
+      raise exception 'alcohol: un pedido devuelto a la tienda ya no cambia / a returned order is final' using errcode = 'check_violation', hint = 'alcohol_devuelto';
+    end if;
+    return new;
+  end if;
   if coalesce(new.stage, '') in ('delivered', 'picked_up') and new.stage is distinct from old.stage then
     m := alcohol_entrega_motivo(new.id, new.mode, new.driver_id, new.details);
-  elsif new.status = 'done' and old.status is distinct from 'done' then
-    if new.status_detail is not distinct from 'devuelto' then
-      -- Cerrado como devuelto: un «no» de la revisión sin «ok» después, o la vuelta del proveedor. Nunca con la etapa de entregado.
-      if not ((alcohol_revision_ok(new.id, null) is null and exists (select 1 from alcohol_id_checks x where x.operation_id = new.id and x.result <> 'ok'))
-              or exists (select 1 from drive_deliveries d where d.operation_id = new.id and d.status = 'returned')) then
-        raise exception 'alcohol: un pedido con alcohol vuelve a la tienda solo con la revisión de la identificación que no pasó / returns only after a failed ID check'
-          using errcode = 'check_violation', hint = 'alcohol_vuelta';
-      end if;
-      return new;
+  elsif new.status_detail is not distinct from 'devuelto' and (new.status_detail is distinct from old.status_detail or new.status is distinct from old.status) then
+    -- Cerrar como devuelto: solo un pedido activo, cerrado (done) y nunca con la etapa de entregado; con un «no» de la revisión sin «ok» después
+    -- (alcohol_vuelta_de) o con la entrega del proveedor que de verdad volvió (returned).
+    if old.status <> 'confirmed' or new.status <> 'done' or coalesce(new.stage, '') in ('delivered', 'picked_up') then
+      raise exception 'alcohol: solo un pedido activo se cierra como devuelto / only an active order closes as returned' using errcode = 'check_violation', hint = 'alcohol_vuelta';
     end if;
+    if not (exists (select 1 from alcohol_vuelta_de(new.id, null))
+            or exists (select 1 from drive_deliveries d where d.operation_id = new.id and d.status = 'returned')) then
+      raise exception 'alcohol: un pedido con alcohol vuelve a la tienda solo con la revisión de la identificación que no pasó / returns only after a failed ID check'
+        using errcode = 'check_violation', hint = 'alcohol_vuelta';
+    end if;
+    return new;
+  elsif new.status = 'done' and old.status is distinct from 'done' then
     m := alcohol_entrega_motivo(new.id, new.mode, new.driver_id, new.details);
   else
     return new;
@@ -310,8 +352,11 @@ begin
   return new;
 end $$;
 drop trigger if exists operations_alcohol_entregado on operations;
-create trigger operations_alcohol_entregado before update of status, stage on operations for each row
-  when (new.alcohol and (new.status is distinct from old.status or new.stage is distinct from old.stage)) execute function operations_alcohol_entregado();
+create trigger operations_alcohol_entregado before update of status, stage, status_detail on operations for each row
+  when (new.alcohol and (new.status is distinct from old.status or new.stage is distinct from old.stage or new.status_detail is distinct from old.status_detail))
+  execute function operations_alcohol_entregado();
+
+-- El índice del barrido de la vuelta (operations_alcohol_devueltos) va aparte, concurrente: 0443b_alcohol_devueltos_idx.sql.
 
 -- La prueba de entrega (0144, 0177): la vuelta sin ID de un pedido con alcohol NO es una entrega y no tiene foto ni código del cliente; su constancia es la
 -- revisión de la identificación que no pasó (con su ubicación), que operations_alcohol_entregado exige para cerrar como «devuelto». Lo demás, igual que 0177.
@@ -351,19 +396,21 @@ alter table operations validate constraint operations_alcohol_en_mano;
 -- ── (8) Avisos ──
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, biz_pref, title, body) values
   ('alc_devuelto', 'tx', null, true, 'sin_push', true, false, null, '{"es":"No se pudo entregar el alcohol","en":"The alcohol could not be delivered"}',
-    '{"es":"No se pudo revisar la identificación al entregar tu pedido {num} de {negocio}: el pedido volvió a la tienda. Te devolvemos el alcohol ({monto}); lo demás se cobra. Si algo no estuvo bien, escríbenos en Ayuda.","en":"The ID could not be checked when delivering your order {num} from {negocio}: the order went back to the store. We refund the alcohol ({monto}); the rest is charged. If something was wrong, write to us in Help."}'),
+    '{"es":"No se pudo revisar la identificación al entregar tu pedido {num} de {negocio}, así que el alcohol se quedó en la tienda. Te devolvemos el alcohol ({monto}); lo demás se cobra. Si algo no estuvo bien, escríbenos en Ayuda.","en":"The ID could not be checked when handing over your order {num} from {negocio}, so the alcohol stayed at the store. We refund the alcohol ({monto}); the rest is charged. If something was wrong, write to us in Help."}'),
+  ('alc_devuelto_sin_cobro', 'tx', null, true, 'sin_push', true, false, null, '{"es":"No se pudo entregar el alcohol","en":"The alcohol could not be delivered"}',
+    '{"es":"No se pudo revisar la identificación al entregar tu pedido {num} de {negocio}, así que el alcohol se quedó en la tienda y no se te cobra. Si algo no estuvo bien, escríbenos en Ayuda.","en":"The ID could not be checked when handing over your order {num} from {negocio}, so the alcohol stayed at the store and you are not charged for it. If something was wrong, write to us in Help."}'),
   ('biz_alc_vuelve', 'biz', null, true, 'sin_push', true, false, 'pedidos', '{"es":"Un pedido con alcohol vuelve a tu tienda","en":"An order with alcohol is coming back"}',
     '{"es":"{repartidor} no pudo entregar el pedido {num} ({motivo}) y lo trae de vuelta. Cuando llegue, confirma en el pedido que volvió a la tienda.","en":"{repartidor} could not deliver order {num} ({motivo}) and is bringing it back. When it arrives, confirm on the order that it is back at the store."}'),
   ('biz_alc_devuelto', 'biz', null, true, 'sin_push', true, false, 'pedidos', '{"es":"Pedido con alcohol devuelto","en":"Order with alcohol returned"}',
-    '{"es":"El pedido {num} de {cliente} quedó cerrado como devuelto: el alcohol volvió a tu tienda y se le devuelve al cliente; lo demás se cobra. Lo que te toca está en Cobros.","en":"Order {num} for {cliente} is closed as returned: the alcohol is back at your store and is refunded to the customer; the rest is charged. Your share is in Payouts."}')
+    '{"es":"El pedido {num} de {cliente} quedó cerrado como devuelto: el alcohol volvió a tu tienda y no se le cobra al cliente; lo demás se cobra. Lo que te toca está en Cobros.","en":"Order {num} for {cliente} is closed as returned: the alcohol is back at your store and the customer is not charged for it; the rest is charged. Your share is in Payouts."}')
 on conflict (key) do nothing;
 
 -- Los disparadores no los ejecuta nadie a mano; lo que llama la app, solo la app (y el dueño).
 revoke execute on function driver_alcohol_certs_antes(), operations_alcohol_repartidor(), operations_alcohol_entregado() from public;
 revoke execute on function repartidor_puede_alcohol(uuid, text), alcohol_ramp_subir(uuid, bigint, text, date), alcohol_ramp_revisar(uuid, bigint, boolean, text),
-  alcohol_ramp_retirar(uuid, bigint), alcohol_ramp_de(text), alcohol_quien_lleva_op(text, bigint), alcohol_entrega_motivo(bigint, text, bigint, jsonb), alcohol_vuelta_de(bigint, uuid) from public;
+  alcohol_ramp_retirar(uuid, bigint), alcohol_ramp_revocar(uuid, bigint), alcohol_ramp_de(text), alcohol_quien_lleva_op(text, bigint), alcohol_entrega_motivo(bigint, text, bigint, jsonb), alcohol_vuelta_de(bigint, uuid) from public;
 grant execute on function repartidor_puede_alcohol(uuid, text), alcohol_ramp_subir(uuid, bigint, text, date), alcohol_ramp_revisar(uuid, bigint, boolean, text),
-  alcohol_ramp_retirar(uuid, bigint), alcohol_ramp_de(text), alcohol_quien_lleva_op(text, bigint), alcohol_entrega_motivo(bigint, text, bigint, jsonb), alcohol_vuelta_de(bigint, uuid) to tolatino_app;
+  alcohol_ramp_retirar(uuid, bigint), alcohol_ramp_revocar(uuid, bigint), alcohol_ramp_de(text), alcohol_quien_lleva_op(text, bigint), alcohol_entrega_motivo(bigint, text, bigint, jsonb), alcohol_vuelta_de(bigint, uuid) to tolatino_app;
 -- La constancia se escribe solo por sus funciones (corren como el dueño): la app no inserta, ni cambia, ni borra.
 revoke insert, update, delete on driver_alcohol_certs from tolatino_app;
 
