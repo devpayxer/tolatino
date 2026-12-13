@@ -66,6 +66,9 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
       : v.st === "confirmed" && D === "listo" && del ? ["truck", "var(--tl-open-text)", E2("LISTO · SALE PRONTO", "READY · LEAVING SOON"), rep ? E2(`${rep} va por tu pedido`, `${rep} is picking up your order`) : E2("Tu pedido está listo para salir", "Your order is ready to go out"), v.win ? E2(`Llega antes de las ${v.win}.`, `Arrives before ${v.win}.`) : ""]
       : v.st === "confirmed" && D === "listo" ? ["check", "var(--tl-open-text)", E2("LISTO PARA RECOGER", "READY FOR PICKUP"), E2(`En el mostrador de ${v.negocio.nombre}`, `At the ${v.negocio.nombre} counter`), v.negocio.dir]
       : v.st === "confirmed" ? ["check", "var(--tl-open-text)", E2("COBRADO", "CHARGED"), `${E2("Pagaste ", "You paid ")}${money(t.cobrado)}`, E2("Te avisan cuando esté listo.", "They let you know when it is ready.")]
+      // 9dd-10 · DoorDash no pudo entregarlo y lo devolvió a la tienda (culpa del cliente, plan §4.8): se dice tal cual, nunca «Entregado».
+      : v.st === "done" && D === "devuelto" ? ["warning", "var(--tl-danger)", E2("DEVUELTO A LA TIENDA", "RETURNED TO THE STORE"), E2("DoorDash no pudo entregarlo", "DoorDash could not deliver it"), t.cobrado > 0 && !t.pendiente ? E2(`Se cobraron ${money(t.cobrado)}. Si algo no estuvo bien, escríbenos en Ayuda.`, `${money(t.cobrado)} was charged. If something was wrong, write to us in Help.`)
+        : E2(`Se cobrará lo que se preparó para ti (${money(Math.min(t.real, t.ret || t.real))}). Si algo no estuvo bien, escríbenos en Ayuda.`, `What was prepared for you will be charged (${money(Math.min(t.real, t.ret || t.real))}). If something was wrong, write to us in Help.`)]
       : v.st === "done" ? ["check", "var(--tl-open-text)", del ? E2("ENTREGADO", "DELIVERED") : E2("RECOGIDO", "PICKED UP"), v.local ? `${E2("Total ", "Total ")}${money(t.real)}` : `${E2("Pagaste ", "You paid ")}${money(t.cobrado)}`, !v.local && t.liberado ? E2(`Se liberaron ${money(t.liberado)} · 3–5 días hábiles.`, `${money(t.liberado)} released · 3–5 business days.`) : ""]
       : v.st === "declined" ? ["close", "var(--tl-danger)", E2("NO ACEPTARON", "NOT ACCEPTED"), E2("El mercado no puede hoy", "The market cannot today"), noSeDio]
       : v.st === "expired" ? ["clock", "var(--tl-danger)", E2("SIN RESPUESTA", "NO ANSWER"), E2("No aceptaron en 10 min", "Not accepted within 10 min"), noSeDio]
@@ -73,7 +76,7 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
   const pasos = [{ label: E2("Enviado", "Sent"), state: "done" }, { label: E2("Preparando", "Preparing"), state: v.st === "pending" ? "next" : D === "preparando" ? "current" : "done" },
     { label: E2("Pesado", "Weighed"), state: v.st === "pending" || D === "preparando" ? "next" : D === "pesado" ? "current" : "done" },
     { label: del ? E2("En camino", "On the way") : E2("Listo", "Ready"), state: D === "listo" || D === "camino" ? "current" : v.st === "done" ? "done" : "next" },
-    { label: del ? E2("Entregado", "Delivered") : E2("Recogido", "Picked up"), state: v.st === "done" ? "done" : "next" }];
+    { label: D === "devuelto" ? E2("Devuelto", "Returned") : del ? E2("Entregado", "Delivered") : E2("Recogido", "Picked up"), state: v.st === "done" ? "done" : "next" }];
   const vivo = !["declined", "expired", "cancelled"].includes(v.st);
   // 9n · El repartidor del mercado: tu código para recibir (solo tú lo ves), lo que te escribió y la foto de la entrega.
   const reparto = del && R && (R.codigo || R.mensajes.length > 0 || R.foto) && (

@@ -11,6 +11,7 @@ _Pantallas: Sistema › Flags («reparto.drive» y «reparto.drive_sin_cocinas_c
 - **El dinero se cierra solo:** al aceptar, se anota lo que cobra DoorDash y la propina; al entregar, se cierra la entrega y se cobra al negocio lo que le toca, por un solo camino. Si DoorDash cancela antes de recoger, se vuelve a pedir (hasta 3 intentos) o el pedido vuelve al panel.
 - **Cancelar:** se puede solo antes de que DoorDash asigne un repartidor. Después, DoorDash no deja; la entrega queda marcada «a soporte» y sigue su curso.
 - **Comida que no se puede entregar** se desecha (no se devuelve al negocio).
+- **El mercado que DoorDash no puede entregar** vuelve a la tienda: el pedido queda «Devuelto a la tienda», se cobra lo pesado (culpa del cliente, sin devolución automática; Ayuda puede devolver), se avisa al cliente y al negocio, y la vuelta (60 % del viaje) la absorbe To'Latino los primeros 60 días desde que se encendió DoorDash en la ciudad; después va en el recobro del negocio. Si el proceso se cae a la mitad, el barrido lo termina. **Un programado** va a DoorDash 20 minutos antes de su hora (el mercado, del inicio de su franja), por cualquiera de los caminos (barrido, «Ofrecer solo», «Está listo»), con esa hora como hora de recogida.
 - **El barrido** rescata lo que quedó a medias: entregas que no se aceptaron, avisos que no llegaron (vuelve a leer cada 5 minutos), cierres que faltan y altas del negocio en DoorDash.
 
 ## Cómo se usa
@@ -63,6 +64,7 @@ _Pantallas: Sistema › Flags («reparto.drive» y «reparto.drive_sin_cocinas_c
 - **The money closes on its own:** on accept, what DoorDash charges and the tip are recorded; on delivery, the delivery is closed and the business is charged its share, through one single path. If DoorDash cancels before pickup, it is requested again (up to 3 tries) or the order goes back to the dashboard.
 - **Cancel:** only before DoorDash assigns a driver. After that, DoorDash does not allow it; the delivery is marked «to support» and carries on.
 - **Food that cannot be delivered** is disposed of (not returned to the business).
+- **A market order DoorDash cannot deliver** goes back to the store: the order shows "Returned to store", what was weighed is charged (customer's fault, no automatic refund; Help can refund), the customer and the business get a notice, and To'Latino absorbs the return trip (60% of the trip) for the first 60 days after DoorDash was turned on in the city; after that it goes in the business's recovery. If the process fails halfway, the sweep finishes it. **A scheduled order** goes to DoorDash 20 minutes before its time (market: the start of its window), by any path (sweep, "Offer automatically", "Ready"), with that time as the pickup time.
 - **The sweep** rescues what was left halfway: deliveries not accepted, notices that never arrived (it reads again every 5 minutes), missing closings and the business's DoorDash sign-up.
 
 ### How to use it

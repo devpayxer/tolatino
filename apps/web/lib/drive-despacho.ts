@@ -36,6 +36,17 @@ export type Razon = "nadie_en_linea" | "nadie_acepta" | "siempre" | "a_mano";
 // Intentos por pedido: el primero, uno más si la cotización vence o DoorDash cancela antes de recoger, y uno de reserva. Nunca más.
 export const MAX_INTENTOS = 3;
 const VIVO = `status not in ('delivered', 'returned', 'cancelled', 'quote_rejected')`;
+/* 9dd-10 · A SU HORA: un pedido programado (comida: ready_at, la hora de estar listo; mercado: scheduled_at, el inicio de la franja que eligió el cliente,
+   aunque lo pesaran temprano y su ready_at sea el de «Está listo») va a DoorDash cuando le faltan A_SU_HORA_MIN, nunca antes. La MISMA condición en los
+   TRES caminos: el barrido (paso 4) y respaldoDrive (el «nadie» de la oferta sola de repartidor-auto y «Está listo» del mercado), con driveASuHora.
+   DoorDash recibe esa hora como pickup_time (pedidoDe, RECOGER: la misma hora) cuando falta más de 10 min. Guardián driveProgramadoASuHora; al revés
+   alrevesDriveProgramado; e2e dlv9dd10. */
+export const A_SU_HORA_MIN = 20;
+const RECOGER = `(case when o.kind = 'market_order' and o.scheduled_at is not null then o.scheduled_at else o.ready_at end)`;
+const A_SU_HORA = `(o.scheduled_at is null or ${RECOGER} <= now() + make_interval(mins => ${A_SU_HORA_MIN}))`;
+export async function driveASuHora(c: Q, opId: string): Promise<boolean> {
+  return !!(await c.query(`select 1 from operations o where o.id = $1::bigint and ${A_SU_HORA}`, [opId])).rowCount;
+}
 
 /* ── Quién lleva (pura) ── */
 export type Lleva = "equipo" | "drive" | "panel";
@@ -130,7 +141,7 @@ async function pedidoDe(c: Q, entrega: string): Promise<PedidoDrive | null> {
   const r = (await c.query<{ ext: string; numero: string; kind: string; ready: string | null; sub: number; tip: number; n: number; bnombre: string; btel: string | null; bdir: string | null;
     ciudad: string; estado: string; czip: string | null; nombre: string | null; tel: string | null; calle: string | null; apto: string | null; zip: string | null; lugar: string | null; uest: string | null;
     drop: { drop?: string; note?: string } | null; tn: string | null; ts: string | null }>(
-    `select d.external_delivery_id as ext, o.number as numero, o.kind, case when o.ready_at > now() + interval '10 minutes' then to_char(o.ready_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end as ready,
+    `select d.external_delivery_id as ext, o.number as numero, o.kind, case when ${RECOGER} > now() + interval '10 minutes' then to_char(${RECOGER} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end as ready,
             o.subtotal_cents as sub, s.tip_cents as tip, coalesce((select sum(case when l.weight_est is not null then 1 else l.qty end) from operation_lines l where l.operation_id = o.id), 1)::int as n,
             b.name as bnombre, b.phone as btel, b.address as bdir, ci.name as ciudad, ci.state as estado, ci.zips[1] as czip,
             u.first_name as nombre, u.phone as tel, o.details->'to'->>'street' as calle, nullif(o.details->'to'->>'apt', '') as apto, o.details->'to'->>'zip' as zip,
@@ -545,7 +556,13 @@ async function efectos(entrega: string, opId: string, antes: string, ahora: stri
     await cerrarSiFalta(entrega);
     return;
   }
-  if (ahora === "returned") { await cerrarSiFalta(entrega); return; }
+  if (ahora === "returned") {
+    // 9dd-10 · Solo el mercado vuelve a la tienda (return_to_pickup; la comida se desecha). El pedido se cierra como DEVUELTO (nunca «Entregado») y se cobra
+    // lo real, como en la culpa del cliente (§4.8, BO #4): sin ese cobro el cierre del dinero no puede hacerse (cerrarDrive pide el cobro capturado).
+    // El cierre del pedido del mercado y su cobro van DENTRO de cerrarSiFalta (antes de cerrarDrive): un solo camino, también para el barrido.
+    await cerrarSiFalta(entrega);
+    return;
+  }
   if (ahora === "cancelled") {
     if (recogido) {
       // Después de recoger, sin entrega: lo resuelve el equipo («perdido» o «culpa del cliente»), nunca solo.
@@ -569,11 +586,20 @@ async function avisarCamino(numero: string, merc: boolean) {
 
 /* El cierre del dinero de una entrega terminada, si falta (cerrarDrive no hace nada dos veces). Entregada: «entregado»; devuelta: «culpa_cliente»;
    cancelada por DoorDash antes de recoger: «cancela_doordash». Las demás (cancelada por el negocio o To'Latino) las cierra quien cancela; las de soporte,
-   el equipo. Sin cobro capturado todavía (el mercado se cobra al entregar), queda para el barrido. */
+   el equipo. Sin cobro capturado todavía (el mercado se cobra al entregar), queda para el barrido.
+   9dd-10 (revisión) · ANTES del cierre, el pedido del MERCADO se cierra y se cobra si falta (entregadoPorDoorDash / devueltoPorDoorDash, idempotentes): el
+   efecto de «delivered»/«returned» corre una vez, al cambiar el estado; si el proceso cae entre anotar el estado y cerrar el pedido, el barrido (paso 3)
+   lo termina aquí. Sin esto el pedido quedaba «en camino», cerrarDrive decía «sin cobro» 7 días y la retención se soltaba sin cobrar. */
 async function cerrarSiFalta(entrega: string): Promise<void> {
-  const d = (await db().query<{ status: string; cancelled_by: string | null; aceptada: boolean; soporte: boolean; cerrada: boolean }>(
-    `select d.status, d.cancelled_by, d.accepted_at is not null as aceptada, d.support_at is not null as soporte, exists (select 1 from drive_closures k where k.delivery_id = d.id) as cerrada
-       from drive_deliveries d where d.id = $1::bigint`, [entrega])).rows[0];
+  const d = (await db().query<{ status: string; cancelled_by: string | null; aceptada: boolean; soporte: boolean; cerrada: boolean; op: string; kind: string }>(
+    `select d.status, d.cancelled_by, d.accepted_at is not null as aceptada, d.support_at is not null as soporte, exists (select 1 from drive_closures k where k.delivery_id = d.id) as cerrada,
+            d.operation_id::text as op, o.kind
+       from drive_deliveries d join operations o on o.id = d.operation_id where d.id = $1::bigint`, [entrega])).rows[0];
+  if (d && d.kind === "market_order" && (d.status === "delivered" || d.status === "returned")) {
+    const M = await import("./mercado");
+    if (d.status === "returned") await M.devueltoPorDoorDash(d.op).catch(() => undefined);
+    else if (await M.entregadoPorDoorDash(d.op).catch(() => false)) await (await import("./avisos")).avisarEntregado(d.op).catch(() => undefined);
+  }
   if (!d || d.cerrada || !d.aceptada || d.soporte) return;
   const cierre: Cierre | null = d.status === "delivered" ? "entregado" : d.status === "returned" ? "culpa_cliente" : d.status === "cancelled" && d.cancelled_by === "doordash" ? "cancela_doordash" : null;
   if (!cierre) return;
@@ -656,6 +682,9 @@ export async function respaldoDrive(negocio: string, numero: string, razon: "nad
   if (!op) return false;
   const p = await driveSePuede(db(), op.id);
   if (!p.ok) return false;
+  // 9dd-10 (revisión) · A SU HORA también aquí (el tercer camino: la oferta sola de repartidor-auto ofrece a rep_programado_min y su «nadie» llega antes
+  // de los 20 min): true = DoorDash lo llevará (no se avisa «nadie»); la oferta sola vuelve a pasar cada minuto y a su hora lo manda (o el barrido, paso 4).
+  if (!(await driveASuHora(db(), op.id))) return true;
   const m = await mandarDrive(op.id, razon);
   return m.ok || !m.panel;
 }
@@ -699,7 +728,7 @@ export async function barridoDrive(): Promise<number> {
         and ((drive_regla_negocio(o.business_id)).drive_mode = 'always'
              or ((drive_regla_negocio(o.business_id)).drive_mode = 'fallback' and not coalesce(ds.auto_offer, false)
                  and coalesce(o.confirmed_at, o.sent_at) < now() - make_interval(mins => (select l.espera_min from drive_limites(o.city_id) l))))
-        and (o.scheduled_at is null or o.ready_at <= now() + interval '20 minutes')
+        and ${A_SU_HORA}
       order by o.id limit 50`)).rows;
   for (const x of D) { const m = await mandarDrive(x.id, x.modo === "always" ? "siempre" : "nadie_acepta").catch(() => null); if (m && !m.ok && m.panel) await alPanel(x.id); n++; }
   // 5 · Altas de negocio pendientes (cada 10 min como mucho, 20 intentos). 9dd-8 · Decidido: también las de un negocio pausado por el equipo (0430). Dar de

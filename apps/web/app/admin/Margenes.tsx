@@ -1,6 +1,7 @@
 "use client";
 /* BO (11 dic) · Super Admin › Planes › Márgenes: por ciudad, la comisión al negocio (pedidos de comida y del mercado), el cargo de servicio al cliente
-   (%, mínimo, máximo), el pedido pequeño (umbral y monto) y el tope de DoorDash que cubre el negocio (preparado para el bloque de Drive).
+   (%, mínimo, máximo) y el pedido pequeño (umbral y monto). El tope de DoorDash que cubre el negocio NO va aquí (9dd-10, regla 8): lo controla
+   Repartidores › DoorDash (el máximo de la ciudad) y cada negocio en su panel; margin_rules.drive_cap_cents queda sin uso (lib/margenes.ts).
    Versionado: cada cambio es una regla nueva con motivo y auditoría; aplica a los pedidos nuevos y se ve desde cuándo rige; la comisión cambia a 30 días.
    La pantalla NO calcula dinero: el ejemplo de un pedido de $21.19 lo calcula el servidor (margenSimular) y los valores se escriben como texto que el
    servidor lee con la regla estricta (dos decimales como mucho). Compuesta con PanelBloques (chips, kv, field, rows, note, acts) y ConfirmarMotivo. */
@@ -18,7 +19,7 @@ import { usd } from "@/lib/dinero-comun";
 const dos = (c: number) => (c / 100).toFixed(2).replace(/\.00$/, "");
 const pct = (bp: number) => `${dos(bp)} %`;
 const aTexto = (v: ValoresMargen): MargenTexto => ({ comisionBp: dos(v.comisionBp), servicioBp: dos(v.servicioBp), servicioMin: (v.servicioMin / 100).toFixed(2), servicioMax: (v.servicioMax / 100).toFixed(2),
-  pequenoBajo: (v.pequenoBajo / 100).toFixed(2), pequenoCargo: (v.pequenoCargo / 100).toFixed(2), driveTope: (v.driveTope / 100).toFixed(2) });
+  pequenoBajo: (v.pequenoBajo / 100).toFixed(2), pequenoCargo: (v.pequenoCargo / 100).toFixed(2) });
 
 export function Margenes({ v, desk, aprobarDinero }: { v: VistaMargenes; desk: boolean; aprobarDinero: boolean }) {
   const router = useRouter(), { E2 } = useE2();
@@ -45,7 +46,6 @@ export function Margenes({ v, desk, aprobarDinero }: { v: VistaMargenes; desk: b
       { k: E2("COMISIÓN AL NEGOCIO", "BUSINESS COMMISSION"), v: pct(V.comisionBp) },
       { k: E2("CARGO DE SERVICIO", "SERVICE FEE"), v: `${pct(V.servicioBp)} · ${usd(V.servicioMin)}–${usd(V.servicioMax)}` },
       { k: E2("PEDIDO PEQUEÑO", "SMALL ORDER"), v: E2(`${usd(V.pequenoCargo)} bajo ${usd(V.pequenoBajo)}`, `${usd(V.pequenoCargo)} under ${usd(V.pequenoBajo)}`) },
-      { k: E2("TOPE DE DOORDASH (NEGOCIO)", "DOORDASH CAP (BUSINESS)"), v: E2(`${usd(V.driveTope)} · se conecta con Drive`, `${usd(V.driveTope)} · connects with Drive`) },
       { k: E2("DESDE", "SINCE"), v: V.desde ?? E2("De fábrica (decisión BO)", "Default (decision BO)") },
     ] },
     ...(P ? [{ type: "rows" as const, k: E2("CAMBIO PROGRAMADO", "SCHEDULED CHANGE"), items: [{ key: `p-${P.id}`, icon: "calendar", t: E2(`Rige desde el ${P.desde}`, `Takes effect on ${P.desde}`), s: `${linea(P)} · ${P.motivo} · ${P.quien}`,
@@ -71,7 +71,6 @@ export function Margenes({ v, desk, aprobarDinero }: { v: VistaMargenes; desk: b
     campo("servicioMax", E2("MÁXIMO DEL CARGO DE SERVICIO", "SERVICE FEE MAXIMUM"), "$"),
     campo("pequenoBajo", E2("PEDIDO PEQUEÑO: SUBTOTAL MENOR DE", "SMALL ORDER: SUBTOTAL UNDER"), "$"),
     campo("pequenoCargo", E2("CARGO DE PEDIDO PEQUEÑO", "SMALL ORDER FEE"), "$"),
-    campo("driveTope", E2("TOPE DE DOORDASH QUE CUBRE EL NEGOCIO (HASTA $15)", "DOORDASH CAP THE BUSINESS COVERS (UP TO $15)"), "$", E2("Preparado: se usa cuando se conecte DoorDash Drive.", "Prepared: used once DoorDash Drive is connected.")),
     ...(err ? [{ type: "note" as const, tone: "warn" as const, icon: "warning", t: err }] : []),
     { type: "acts", items: [
       { l: E2("Calcular el ejemplo", "Calculate the example"), v: "secondary", onClick: () => { void calcular(); } },

@@ -7,7 +7,7 @@ _Pantallas: Super Admin › Planes › **Márgenes** (`/admin/planes?tab=mar`) y
   - **Comisión al negocio** (de fábrica 10 %; de 0 a 30 %).
   - **Cargo de servicio al cliente**: porcentaje (8 %; de 0 a 15 %), **mínimo** ($0.99) y **máximo** ($4.99). El mínimo no puede pasar del máximo.
   - **Pedido pequeño**: el **umbral** ($12: se cobra si el subtotal es menor) y el **monto** ($2).
-  - **Tope de DoorDash que cubre el negocio** ($8; hasta $15): queda guardado y se conecta con el reparto por DoorDash.
+  - El **tope de DoorDash que cubre el negocio** no está aquí: el máximo por ciudad se cambia en Repartidores › DoorDash y cada negocio elige el suyo (de fábrica $8) en su panel, en Entrega › DoorDash.
 - El cargo de servicio y el pedido pequeño se cobran **solo con tarjeta** y van enteros a To'Latino. Todo se escribe con dos decimales como mucho; «-5», «5.001» o letras se rechazan.
 
 ## Cómo se usa
@@ -37,7 +37,7 @@ _Pantallas: Super Admin › Planes › **Márgenes** (`/admin/planes?tab=mar`) y
   - **Business commission** (default 10%; 0 to 30%).
   - **Customer service fee**: percentage (8%; 0 to 15%), **minimum** ($0.99) and **maximum** ($4.99). The minimum can't be over the maximum.
   - **Small order**: the **threshold** ($12: charged if the subtotal is below it) and the **amount** ($2).
-  - **DoorDash cap the business covers** ($8; up to $15): stored and connected to DoorDash delivery.
+  - The **DoorDash cap the business covers** is not here: the per-city maximum is changed in Drivers › DoorDash and each business picks its own (default $8) in its dashboard, under Delivery › DoorDash.
 - The service fee and the small order fee are charged **only by card** and go entirely to To'Latino. Everything takes at most two decimals; "-5", "5.001" or letters are rejected.
 
 ### How to use it

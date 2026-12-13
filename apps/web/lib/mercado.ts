@@ -261,6 +261,25 @@ export async function entregadoPorDoorDash(opId: string): Promise<boolean> {
   return true;
 }
 
+/* 9dd-10 · DoorDash DEVOLVIÓ a la tienda un envío del mercado (return_to_pickup; lib/drive-despacho.ts, al leer «returned» de la API): el pedido se cierra
+   como devuelto (status_detail 'devuelto', nunca «Entregado») y se cobra lo real como en la culpa del cliente (plan §4.8, BO #4: no se le devuelve el pedido
+   ni la entrega; Ayuda puede devolver después). Idempotente (un pedido ya cerrado no se vuelve a cerrar ni a cobrar; si la pasarela falla, repararMercado
+   lo reintenta). Así el cierre del dinero de DoorDash (cerrarDrive «culpa_cliente») encuentra su cobro. true = lo cerró esta llamada. */
+export async function devueltoPorDoorDash(opId: string): Promise<boolean> {
+  const u = await db().query(`update operations set status = 'done', status_detail = 'devuelto', done_at = now(), updated_at = now()
+                               where id = $1::bigint and kind = 'market_order' and mode = 'delivery' and status = 'confirmed' and driver_id is null
+                                 and exists (select 1 from drive_deliveries d where d.operation_id = $1::bigint and d.status = 'returned')`, [opId]);
+  if (!u.rowCount) return false;
+  await db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'drive_returned', 'system', $2::jsonb)`,
+    [opId, JSON.stringify({ es: "DoorDash no pudo entregarlo y lo devolvió a la tienda", en: "DoorDash could not deliver it and returned it to the store" })]);
+  // Los avisos (0437, como DoorDash e Instacart «no pudimos entregar»): al cliente, qué pasó y que se cobra lo preparado (el monto llega en merc_cobrado, al
+  // cobrar); al negocio, que vuelve a su tienda. Una vez: solo quien cerró el pedido (el update de arriba) llega aquí.
+  const n = (await db().query<{ num: string }>(`select number as num from operations where id = $1::bigint`, [opId])).rows[0]?.num;
+  if (n) { await avisar(n, "merc_devuelto", {}).catch(() => undefined); await avisar(n, "biz_merc_devuelto", {}).catch(() => undefined); }
+  await liquidarMercado(opId).catch(() => undefined);
+  return true;
+}
+
 /* ── Totales (siempre de la base) ── */
 /* 9n-4 · mas: lo que el peso real pasa lo retenido (sin el OK del cliente no se cobra ni se marca listo); extra: lo que se retuvo con ese OK. */
 export type Totales = { est: number; real: number; sub: number; tax: number; envio: number; ret: number;
@@ -632,7 +651,10 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
       await c.query(`update operations set status_detail = $2, stage = $3, ready_at = now(), updated_at = now() where id = $1::bigint`, [o.id, d, d === "camino" ? "on_the_way" : "ready"]);
       await ev(c, o.id, d === "camino" ? "on_the_way" : "ready", "member", actorId, d === "camino" ? { es: "Va en camino", en: "On the way" } : rep ? { es: "Listo · sale con el repartidor", en: "Ready · goes out with the driver" } : { es: "Listo para recoger", en: "Ready for pickup" });
       despues = rep ? async () => { await (await import("./repartidor-auto")).asignarSolos({ negocio, numero }).catch(() => 0); }
-        : drv ? async () => { if (!(await (await import("./drive-despacho")).respaldoDrive(negocio, numero, "nadie_en_linea").catch(() => false))) await avisar(numero, "merc_listo", {}); }
+        : drv ? async () => {
+          // 9dd-10 · Pesado temprano: DoorDash espera a la franja que eligió el cliente (respaldoDrive mira A SU HORA y dice «lo llevará»); a su hora lo manda el barrido.
+          if (!(await (await import("./drive-despacho")).respaldoDrive(negocio, numero, "nadie_en_linea").catch(() => false))) await avisar(numero, "merc_listo", {});
+        }
         : () => avisar(numero, d === "camino" ? "merc_camino" : "merc_listo", {});
       return { ok: true };
     }
@@ -653,6 +675,8 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
     if (o.mode === "delivery" && o.driver) return no("Lo lleva el repartidor: él marca «Entregado» con la prueba. Si no puede terminarlo, quítale el pedido y márcalo tú.", "The driver has it: they mark it “Delivered” with proof. If they cannot finish it, remove them from the order and mark it yourself.");
     // 9dd-3 · Lo lleva DoorDash: «Entregado» lo dice DoorDash (y ahí se cobra lo real: entregadoPorDoorDash).
     if (o.mode === "delivery" && (await (await import("./drive-despacho")).driveVivo(c, o.id))) return no("Lo lleva DoorDash: se marca entregado solo cuando DoorDash lo entrega.", "DoorDash has it: it is marked delivered only when DoorDash delivers it.");
+    // 9dd-10 (revisión) · DoorDash lo DEVOLVIÓ a la tienda: no se entregó; se cierra como devuelto (devueltoPorDoorDash, también desde el barrido), nunca «Entregado».
+    if (o.mode === "delivery" && (await c.query(`select 1 from drive_deliveries where operation_id = $1::bigint and status = 'returned'`, [o.id])).rowCount) return no("DoorDash lo devolvió a la tienda: no se entregó. El pedido se cierra como devuelto.", "DoorDash returned it to the store: it was not delivered. The order closes as returned.");
     if (o.mode === "delivery" && o.detail === "listo") return no("Primero «Va en camino» (o dáselo a un repartidor).", "First “On the way” (or give it to a driver).");
     await c.query(`update operations set status = 'done', status_detail = 'done', stage = $2, done_at = now(), updated_at = now() where id = $1::bigint`, [o.id, o.mode === "delivery" ? "delivered" : "picked_up"]);
     await ev(c, o.id, o.mode === "delivery" ? "delivered" : "picked_up", "member", actorId, o.mode === "delivery" ? { es: "Entregado", en: "Delivered" } : { es: "Lo recogió", en: "Picked up" });

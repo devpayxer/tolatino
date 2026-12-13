@@ -340,7 +340,8 @@
    "altfin-visitas",
    "etapa1",
    "fic008",
-   "nov1"
+   "nov1",
+   "dlv9dd10"
   ],
   [
    "cuenta2h",
@@ -796,6 +797,7 @@
   "vid001": 14,
   "din9dd9": 75,
   "din9dd10": 90,
-  "col9dd10": 60
+  "col9dd10": 60,
+  "dlv9dd10": 5
  }
 }

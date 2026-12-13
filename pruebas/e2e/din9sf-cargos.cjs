@@ -81,7 +81,7 @@ async function parteA() {
     ok(E.subtotal === 2119 && E.servicio === 170 && E.pequeno === 0 && E.total === 2289 && E.comision === Math.floor((2119 * com + 5000) / 10000) && E.stripe === Math.round(2289 * 0.029) + 30 && E.queda === E.comision + E.servicio - E.stripe,
       `el ejemplo del servidor: $21.19 → comisión ${E.comision}¢ + cargo 170¢ − Stripe ${E.stripe}¢ = ${E.queda}¢`);
     const v = { ...V0.vigente }, R0 = V0.vigente.id;
-    const conS = (x) => ({ comisionBp: x.comisionBp, servicioBp: x.servicioBp, servicioMin: x.servicioMin, servicioMax: x.servicioMax, pequenoBajo: x.pequenoBajo, pequenoCargo: x.pequenoCargo, driveTope: x.driveTope });
+    const conS = (x) => ({ comisionBp: x.comisionBp, servicioBp: x.servicioBp, servicioMin: x.servicioMin, servicioMax: x.servicioMax, pequenoBajo: x.pequenoBajo, pequenoCargo: x.pequenoCargo });
     const nuevo = (o, motivo = 'Cambio de prueba', s = S1, vista = R0) => M.nuevoMargen(s, CIU, { ...conS(v), ...o }, motivo, vista);
     let r = await nuevo({ servicioBp: 1000 }, 'Cambio', { ...S1, puede: (a) => a === 'plan' });
     ok(!r.ok && /permiso de dinero/.test(r.msg.es) && /money permission/.test(r.msg.en), 'sin el permiso de dinero (Transacciones › aprobar) no se cambia (ES/EN)');
@@ -89,7 +89,7 @@ async function parteA() {
     ok(!r.ok && /no es de tu rol/.test(r.msg.es), 'una ciudad que no es del rol no se cambia');
     r = await nuevo({ servicioBp: 1000 }, '  ​ ');
     ok(!r.ok && /por qué/.test(r.msg.es), 'sin motivo (o con solo espacios e invisibles) no se guarda');
-    for (const [o, m] of [[{ servicioBp: 1501 }, 'cargo de más de 15 %'], [{ comisionBp: 3001 }, 'comisión de más de 30 %'], [{ servicioMin: 600 }, 'mínimo mayor que el máximo'], [{ servicioBp: 8.5 }, 'más de dos decimales'], [{ driveTope: 1501 }, 'tope de DoorDash de más de $15'], [{ pequenoCargo: -1 }, 'un monto negativo']]) {
+    for (const [o, m] of [[{ servicioBp: 1501 }, 'cargo de más de 15 %'], [{ comisionBp: 3001 }, 'comisión de más de 30 %'], [{ servicioMin: 600 }, 'mínimo mayor que el máximo'], [{ servicioBp: 8.5 }, 'más de dos decimales'], [{ pequenoCargo: -1 }, 'un monto negativo']]) {
       r = await nuevo(o);
       ok(!r.ok, `límite duro: ${m} → no se guarda`);
     }
@@ -124,6 +124,8 @@ async function parteA() {
     r = await nuevo({ servicioBp: 1000 }, 'Ajuste por costos de Stripe.');
     ok(r.ok && !r.programada, 'cambiar el cargo de servicio a 10 % rige desde ahora');
     const R1 = r.id;
+    // 9dd-10 (regla 8) · El tope de DoorDash no es de Márgenes: lo que mande la pantalla se ignora y la regla nueva copia la columna sin uso de la anterior.
+    ok((await C.query(`select (select drive_cap_cents from margin_rules where id = $1) = (select drive_cap_cents from margin_rules where id = $2) as c`, [R1, R0])).rows[0].c, 'la regla nueva copia drive_cap_cents de la anterior (sin uso: el tope de DoorDash es de Repartidores › DoorDash)');
     ok(auditados.some((a) => a.action === 'margen.nuevo' && a.reason === 'Ajuste por costos de Stripe.' && a.city === CIU && a.actor === adm && a.after.servicioBp === 1000 && a.before.servicioBp === 800), 'auditado: quién, la ciudad, antes, después y el motivo');
     const RC = await M.reglaCargos(C, CIU);
     ok(RC.regla === R1 && RC.bp === 1000 && K.cargosDe(RC, 2119, true).servicio === 212, 'la regla que se congela en los pedidos nuevos: 10 % ($21.19 → $2.12)');

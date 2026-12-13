@@ -137,7 +137,7 @@ export type MargenTexto = Record<keyof ValoresMargen, string>;
 const PORC: (keyof ValoresMargen)[] = ["comisionBp", "servicioBp"];
 function leerMargen(t: MargenTexto): ValoresMargen | (keyof ValoresMargen) {
   const v = {} as ValoresMargen;
-  for (const k of ["comisionBp", "servicioBp", "servicioMin", "servicioMax", "pequenoBajo", "pequenoCargo", "driveTope"] as (keyof ValoresMargen)[]) {
+  for (const k of ["comisionBp", "servicioBp", "servicioMin", "servicioMax", "pequenoBajo", "pequenoCargo"] as (keyof ValoresMargen)[]) {
     const n = centesimasDeTexto(t?.[k], { dinero: !PORC.includes(k) });
     if (n === null) return k;
     v[k] = n;
@@ -146,7 +146,7 @@ function leerMargen(t: MargenTexto): ValoresMargen | (keyof ValoresMargen) {
 }
 const malCampo = (E2: (a: string, b: string) => string, k: keyof ValoresMargen) => {
   const N: Record<keyof ValoresMargen, [string, string]> = { comisionBp: ["la comisión", "the commission"], servicioBp: ["el cargo de servicio", "the service fee"], servicioMin: ["el mínimo", "the minimum"],
-    servicioMax: ["el máximo", "the maximum"], pequenoBajo: ["el umbral del pedido pequeño", "the small order threshold"], pequenoCargo: ["el cargo de pedido pequeño", "the small order fee"], driveTope: ["el tope de DoorDash", "the DoorDash cap"] };
+    servicioMax: ["el máximo", "the maximum"], pequenoBajo: ["el umbral del pedido pequeño", "the small order threshold"], pequenoCargo: ["el cargo de pedido pequeño", "the small order fee"] };
   return E2(`Revisa ${N[k][0]}: un número de 0 en adelante con dos decimales como mucho (por ejemplo 8 o 0.99), sin signos ni letras.`, `Check ${N[k][1]}: a number from 0 up with at most two decimals (for example 8 or 0.99), no signs or letters.`);
 };
 export async function margenGuardar(ciudad: string, valores: MargenTexto, motivo: string, vista: string | null): Promise<ResAdm> {

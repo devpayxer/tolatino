@@ -14,12 +14,12 @@ const FOTO = `(select m.url from media m where m.owner_kind = 'business' and m.o
 
 /* ── Pedidos ── */
 export type FiltroPed = "todo" | "curso" | "hechos" | "cx";
-export type EstPed = "curso" | "camino" | "hecho" | "cx" | "no" | "exp";
+export type EstPed = "curso" | "camino" | "hecho" | "dev" | "cx" | "no" | "exp";
 export type MiPedido = { num: string; biz: string; bname: string; foto: string | null; mode: "pickup" | "delivery"; st: EstPed; total: number; at: string; tz: string; mes: string; items: string[]; nItems: number; rev: boolean; merc: boolean };
 const EST_PED = `case when o.status in ('pending', 'confirmed') and coalesce(o.stage, '') not in ('delivered', 'picked_up') then (case when o.stage = 'on_the_way' then 'camino' else 'curso' end)
-  when o.status = 'done' or o.stage in ('delivered', 'picked_up') then 'hecho' when o.status = 'declined' then 'no' when o.status = 'expired' then 'exp' else 'cx' end`;
+  when o.status = 'done' and o.status_detail = 'devuelto' then 'dev' when o.status = 'done' or o.stage in ('delivered', 'picked_up') then 'hecho' when o.status = 'declined' then 'no' when o.status = 'expired' then 'exp' else 'cx' end`;
 const F_PED: Record<FiltroPed, string> = {
-  todo: "true", curso: `(${EST_PED}) in ('curso', 'camino')`, hechos: `(${EST_PED}) = 'hecho'`, cx: `(${EST_PED}) in ('cx', 'no', 'exp')`,
+  todo: "true", curso: `(${EST_PED}) in ('curso', 'camino')`, hechos: `(${EST_PED}) in ('hecho', 'dev')`, cx: `(${EST_PED}) in ('cx', 'no', 'exp')`,
 };
 export async function misPedidos(userId: string, f: FiltroPed, antes: string | null, lang: "es" | "en") {
   await vencer({ userId });
