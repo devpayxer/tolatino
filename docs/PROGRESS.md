@@ -1,11 +1,22 @@
 # To'Latino v2 — Dónde estamos / cómo retomar
 
-_Actualizado: 11 dic 2026 (noche; ver «Ahora»). Antes: 6 dic 2026. Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
+_Actualizado: 13 dic 2026 (noche; ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 dic 2026. Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
 _5 dic 2026 (noche). La sesión que orquesta sigue viva y se compacta (BD); esto es por si hay que retomar._
 
-**13 dic · estado real (manda sobre lo de abajo):**
+**13 dic (noche) · estado real (manda sobre lo de abajo):**
+- `main` = `pruebas` = 48983f21, servido. DoorDash de respaldo: 9dd-0 a 9dd-9 hechos; 9dd-9 conciliación diaria (0425, 4 rondas de Fable).
+  De 9dd-10: cargo de servicio (precio visto, clave 3DS con su monto, totales fijos, aviso de comisión: 0434 + 0435 índice), cola «Por firmar»
+  de la liberación a dos firmas (0436), herencia de listas probada, «una cabecera por vista» (~50 hojas del admin nombran su objeto), pruebas
+  que dependían de la hora arregladas (guardián liquidacionDelMartesSinReloj ampliado), msg9t, apps 1.0.3 + Android cerrados.
+- 9dd-11 no BLOQUEA (va tras abrir); el `validate` de 0424 no necesita migración aparte (producción corre con `items` vacía).
+- Falta de 9dd-10: demo de la propina contra el sandbox real de DoorDash (necesita la cuenta de desarrollador del fundador: llaves en Super
+  Admin › Sistema › Integraciones › DoorDash Drive), columnas reales del CSV (archivo real), repaso del triángulo y la ayuda, y la
+  confirmación completa del hito. Luego alcohol (BQ), Uber Direct (BR) y carteras.
+- LAUNCH 9dd-10 abierto: menores de las revisiones (conciliación, cargo de servicio, cola), la clase de esperas sin comprobar, reparto por medir.
+
+**13 dic · estado anterior:**
 - `main` = `pruebas` = 84fe1835, servido. DoorDash de respaldo: 9dd-0 a 9dd-8 hechos (9dd-4 prohibidos, migración 0424, el 13 dic).
   Además: BX (el negocio cancela un pedido aceptado con motivo, 0433), BY (stripe-mock con respaldo de Docker Hub), BZ (tasa de
   cancelaciones: rojo desde 3 %, solo aviso), tope de 15 min al paso «entorno-pruebas» del CI (guardián ciEntornoSinTope), deMain de
