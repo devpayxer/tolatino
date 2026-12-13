@@ -276,7 +276,7 @@ async function parteB() {
         const entro = await espera(async () => Number(sql(`select count(*) from driver_ledger where user_id = '${uIndep}' and idempotency_key like 'aprobado:%' and amount_cents = 2500`)) === 1);
         const p = sql(`select status || '|' || coalesce(decision_note, '') || '|' || (decided_by <> requested_by)::text from driver_adjust_requests where idempotency_key = 'equipo:seg9w12i3-ui'`);
         ok(modal && entro && p === 'approved|Revisé el motivo y está bien|true', `aprobar con nota desde el 360°: entra al libro y el pedido queda aprobado por otra persona (${p})`);
-        await espera(async () => !/AJUSTES POR APROBAR/.test(await txt(pg)), 8000);
+        ok(await espera(async () => !/AJUSTES POR APROBAR/.test(await txt(pg)), 8000), 'esperaba que dejara de verse «AJUSTES POR APROBAR»');
         await pg.screenshot({ path: path.join(OUT, `ajuste-aprobado-${corto}-es.png`), fullPage: true });
       }
       await ctx.close();

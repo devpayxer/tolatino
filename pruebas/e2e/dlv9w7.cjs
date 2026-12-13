@@ -270,7 +270,7 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     await alLugar(pI, d1.id, 'pickup');
     await boton(pI, 'Llegué al lugar').click(); ok(await espera(() => leg(d1.id), 'at_pickup') === 'at_pickup', 'llegó a recoger');
     await pI.getByRole('checkbox').first().click(); await foto(pI);
-    await espera(() => sql(`select count(*) from delivery_leg_proofs where leg_id = ${d1.id} and kind = 'recogida'`), '1');
+    ok(await espera(() => sql(`select count(*) from delivery_leg_proofs where leg_id = ${d1.id} and kind = 'recogida'`), '1') === '1', 'esperaba en la base «1»');
     await boton(pI, 'Recogí').click();
     // Revisión de 9w-12i1 · Con el viaje en curso la desconectan (otra sesión, o se le vencieron ofertas): la base borra su punto y solo guarda el de quien
     // está en línea, y esta pantalla no tiene «Conectarme». Antes de «Llegué» la app se conecta sola y manda su punto: el paso pasa, no se queda atascada.

@@ -210,7 +210,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
       ok(await pg.locator(en ? 'input[placeholder*="Business (part"]' : 'input[placeholder*="Negocio (parte"]').count() === 1, 'y el filtro de negocio (su campo de búsqueda)');
       await sinScroll('la lista');
       await pg.getByText(en ? /^No one took it · \d+$/ : /^Nadie lo tomó · \d+$/).first().click();
-      await espera(async () => /estado=nadie/.test(pg.url()));
+      ok(await espera(async () => /estado=nadie/.test(pg.url())), 'esperaba ver «estado=nadie»');
       await dormir(1200);
       const tn = await txt();
       await pg.screenshot({ path: `${OUT}lista-nadie-${corto}.png`, fullPage: true });

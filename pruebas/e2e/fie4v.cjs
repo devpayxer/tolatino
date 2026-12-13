@@ -81,7 +81,7 @@ const esperaV = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f();
   // ── 4. Cancelar a 30 días o más: devolución completa ──
   const F3 = await pedir(sab8, '6:00 PM', false);
   await h.goto(B + `/panel/${F}/hoy?det=fiesta:${F3}`); await clic(detalle(h).getByRole('button', { name: 'Confirmar', exact: true })); await h.getByText(/Confirmada/).first().waitFor();
-  await esperaV(() => sql(`select p.status from payments p join operations o on o.id = p.operation_id where o.number = '${F3}'`), 'captured');
+  ok(await esperaV(() => sql(`select p.status from payments p join operations o on o.id = p.operation_id where o.number = '${F3}'`), 'captured') === 'captured', 'esperaba en la base «captured»');
   await m.goto(B + `/fiesta/${F3}`); await clic(m.getByRole('button', { name: 'Cancelar la fecha' })); await m.getByText(/es gratis\. Pedimos la devolución de \$500 a tu tarjeta/).first().waitFor();
   await clic(m.getByRole('button', { name: 'Sí, cancelar' })); await m.getByText('CANCELADA').first().waitFor();
   ok(await esperaV(() => sql(`select p.refunded_cents from payments p join operations o on o.id = p.operation_id where o.number = '${F3}'`), '50000') === '50000', 'cancelar a ≥30 días: devolución completa de $500');
@@ -131,7 +131,7 @@ const esperaV = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f();
   await ad.screenshot({ path: OUT + 'v10-admin-tx-d.png', fullPage: true });
   // ── 10. Escritorio del Booking ──
   const d = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); await entrar(d, '5705550122');
-  await d.goto(B + `/n/${F}/fiesta?s=${PACK}&d=${sab8}`); await espera(d.getByText('Pedir la fecha'));
+  await d.goto(B + `/n/${F}/fiesta?s=${PACK}&d=${sab8}`); ok(await espera(d.getByText('Pedir la fecha')), 'esperaba: d.getByText(Pedir la fecha)');
   await d.screenshot({ path: OUT + 'v9-booking-d.png', fullPage: true });
   sql(`update party_days set removed_at = now() where business_id = '${F}' and source = 'booking' and removed_at is null and day in ('${sab3}', '${sab6}', '${sab7}', '${sab8}')`);
   ok(err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));

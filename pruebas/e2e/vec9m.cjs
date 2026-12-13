@@ -63,7 +63,7 @@ const desk = (b, extra = {}) => b.newContext({ viewport: { width: 1360, height: 
     await pn.locator('textarea').last().fill(`Sí, hasta las 3 PM · resp ${RUN}`);
     t0 = Date.now();
     await pn.getByText('Enviar', { exact: true }).last().click();
-    await espera(() => sql(`select count(*) from chat_messages where thread_id = ${HILO} and sender = 'business' and body like '%resp ${RUN}'`) === '1', 5000, 30);
+    ok(await espera(() => sql(`select count(*) from chat_messages where thread_id = ${HILO} and sender = 'business' and body like '%resp ${RUN}'`) === '1', 5000, 30), 'esperaba: sql(… from chat_messages where thread_id = … and sender = business and body like %resp …) …');
     const guardado = Date.now();
     ok(await espera(async () => (await pc.getByText(`resp ${RUN}`).count()) > 0, 3000, 30), 'la respuesta del negocio aparece en el teléfono de la clienta sin recargar');
     const dt = Date.now() - guardado;

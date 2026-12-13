@@ -136,7 +136,7 @@ const pay = (n) => sql(`select o.status || '|' || coalesce(p.status, '-') || '|'
 
   // ── Escritorio ──
   const d = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); await entrar(d, '5705550122');
-  await d.goto(B + `/n/${E}/viaje?s=${CAJA}`); await espera(d.getByText('DESTINATARIO')); await d.screenshot({ path: OUT + 'z9-caja-d.png', fullPage: true });
+  await d.goto(B + `/n/${E}/viaje?s=${CAJA}`); ok(await espera(d.getByText('DESTINATARIO')), 'esperaba: d.getByText(DESTINATARIO)'); await d.screenshot({ path: OUT + 'z9-caja-d.png', fullPage: true });
   ok(err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));
   await b.close(); console.log('OK tra4y2');
 })().catch((e) => { console.error(e); process.exit(1); });

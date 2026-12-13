@@ -116,10 +116,10 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
     const e1 = aviso(E1.num, 'evp_cancelado'), e2 = aviso(E2.num, 'evp_cancelado');
     ok(e1.includes('Cancelaste tu evento privado') && e1.includes('Te devolvimos $100 a tu tarjeta') && !/Te devolvemos|\{d/.test(e1), `evp_cancelado de quien recibió su depósito (${e1})`);
     ok(e2.includes('La devolución de $100 no salió: el equipo de To\'Latino ya tiene el aviso') && !/Te devolv|\{d/.test(e2), `evp_cancelado de quien no lo recibió (${e2})`);
-    await espera(async () => /Te devolvimos/.test(await texto(E1.m)));
+    ok(await espera(async () => /Te devolvimos/.test(await texto(E1.m))), 'esperaba ver «Te devolvimos»');
     const s1 = await texto(E1.m);
     ok(/Te devolvimos \$100(\.00)? a tu Visa/.test(s1) && !/Te devolvemos/.test(s1), 'la pantalla de quien recibió su depósito: «Te devolvimos $100 a tu Visa ·· 4242»');
-    await espera(async () => /no salió/.test(await texto(E2.m)));
+    ok(await espera(async () => /no salió/.test(await texto(E2.m))), 'esperaba ver «no salió»');
     const s2 = await texto(E2.m);
     ok(/La devolución de \$100(\.00)? no salió/.test(s2) && s2.includes('Escríbenos en Soporte y lo resolvemos') && !/Te devolv/.test(s2), 'la pantalla de quien no lo recibió: «La devolución de $100 no salió», nunca «Te devolvemos»');
     await E2.m.screenshot({ path: OUT + 'd9v4-privado-no-salio-m.png', fullPage: true });

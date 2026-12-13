@@ -301,9 +301,9 @@ async function parteB() {
       ok((await pg.getByRole('button', { name: 'Cancelar el envío' }).count()) === 0 && await sinScroll(), 'y no ofrece «Cancelar el envío»; sin scroll horizontal');
       if (corto === 'esc') {
         await pg.goto(ENT.B + `/admin/transacciones/envio/${num(b)}`);
-        await espera(async () => /Volver a buscar/.test(await txt()));
+        ok(await espera(async () => /Volver a buscar/.test(await txt())), 'esperaba ver «Volver a buscar»');
         await (await hidratado(pg.getByRole('button', { name: 'Volver a buscar' }).first())).click();
-        await espera(async () => /Ahora hay más repartidores en línea/.test(await txt()));
+        ok(await espera(async () => /Ahora hay más repartidores en línea/.test(await txt())), 'esperaba ver «Ahora hay más repartidores en línea»');
         await pg.screenshot({ path: `${OUT}rebuscar-motivo-${corto}.png`, fullPage: true });
         const ir = pg.getByRole('button', { name: /^Volver a buscar$/ }).last();
         ok(await ir.isDisabled(), 'volver a buscar: sin motivo, el botón está apagado');
@@ -317,7 +317,7 @@ async function parteB() {
       ok(await ver(`/admin/transacciones/envio/${num(d)}`, (t) => /Cancelar el envío/.test(t), 'envio-cancelar'), 'el Mandao que busca repartidor: «Cancelar el envío»');
       if (corto === 'esc') {
         await (await hidratado(pg.getByRole('button', { name: 'Cancelar el envío' }).first())).click();
-        await espera(async () => /Quien lo pidió nos pidió cancelarlo/.test(await txt()));
+        ok(await espera(async () => /Quien lo pidió nos pidió cancelarlo/.test(await txt())), 'esperaba ver «Quien lo pidió nos pidió cancelarlo»');
         await pg.screenshot({ path: `${OUT}cancelar-motivo-${corto}.png`, fullPage: true });
         const ca = pg.getByRole('button', { name: /^Cancelar el envío$/ }).last();
         ok(await ca.isDisabled() && /No se le cobra nada a nadie/.test(await txt()), 'cancelar: sin motivo, el botón está apagado y dice que no se cobra nada');

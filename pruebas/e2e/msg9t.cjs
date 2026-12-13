@@ -51,7 +51,7 @@ const servicioImg = (on) => {
   if (!fs.existsSync(ENT.rec('imgvenv/bin/python'))) return;
   spawn(ENT.rec('imgvenv/bin/python'), ['-I', ENT.RAIZ + '/services/moderacion-img/app.py'], { env: { ...process.env, PUERTO: String(ENT.P.moderacion) }, detached: true, stdio: 'ignore' }).unref();
 };
-const stubArriba = async () => { stub = spawn('node', [ENT.RAIZ + '/pruebas/lib/stub-traductor.cjs', String(PORT)], { stdio: 'ignore' }); await espera(async () => { try { await stubN(); return true; } catch { return false; } }, 5000); };
+const stubArriba = async () => { stub = spawn('node', [ENT.RAIZ + '/pruebas/lib/stub-traductor.cjs', String(PORT)], { stdio: 'ignore' }); ok(await espera(async () => { try { await stubN(); return true; } catch { return false; } }, 5000), 'esperaba: el servidor de prueba (stub) contesta'); };
 const stubAbajo = async () => { if (stub) { stub.kill(); stub = null; } };
 const servidor = (url) => console.log('  ·', sh(`SOLO=servir TRADUCTOR_URL=${url ?? ''} bash ${ENT.RAIZ}/pruebas/servir/servir.sh`));
 const limpiar = () => {

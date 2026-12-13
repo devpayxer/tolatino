@@ -158,7 +158,7 @@ const A = '5705550299', BB = '5705550288', Y = '5705550433', ADM = '5705550199';
   ok(await espera(() => sql(`select up_n || ':' || score from com_posts where id = ${Q}`) === '1:1'), 'voto + de otra persona: contador y score derivados');
   await clic(bp.getByRole('button', { name: 'Votar a favor' }));
   ok(await espera(() => sql(`select up_n from com_posts where id = ${Q}`) === '0'), 'el mismo toque quita el voto');
-  await clic(bp.getByRole('button', { name: 'Votar a favor' })); await espera(() => sql(`select up_n from com_posts where id = ${Q}`) === '1');
+  await clic(bp.getByRole('button', { name: 'Votar a favor' })); ok(await espera(() => sql(`select up_n from com_posts where id = ${Q}`) === '1'), 'esperaba: sql(… from com_posts where id = …) === 1');
   await a.goto(B + '/comunidad/p/' + Q); await clic(a.getByRole('button', { name: 'Votar a favor' }));
   ok(await contiene(a, 'Lo tuyo lo votan los demás.'), 'lo propio no se vota');
   await bp.goto(B + '/comunidad/p/' + E); await clic(bp.getByRole('button', { name: 'A las 7 de la mañana' }));

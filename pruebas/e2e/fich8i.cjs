@@ -180,7 +180,7 @@ const env = ENT.env; // los secretos de la corrida (pruebas/servir/servir.sh)
       if (await sw.count() && (await sw.getAttribute('aria-checked')) !== String(guardar)) await sw.click();
       const falta = await pr.getByText(/^Falta: /).filter({ visible: true }).first().innerText().catch(() => ''); if (falta) console.log('    (formulario)', falta);
       await boton(pr, /^Usar esta tarjeta$/).filter({ visible: true }).first().click();
-      if (!guardar) { await espera(async () => await boton(pr, /^Pagar \$/).count() > 0); await boton(pr, /^Pagar \$/).filter({ visible: true }).first().click(); }
+      if (!guardar) { ok(await espera(async () => await boton(pr, /^Pagar \$/).count() > 0), 'esperaba: await boton(pr, /^Pagar $/).count() > 0'); await boton(pr, /^Pagar \$/).filter({ visible: true }).first().click(); }
       return espera(async () => /cuenta de revisión/.test(await texto(pr)), 20000);
     };
     // 9b-3 · Lo de ESTA prueba, desde ahora: barajada, la anterior pudo cobrar con la Visa del simulador en los últimos 2 minutos o anotar otro pago bloqueado.

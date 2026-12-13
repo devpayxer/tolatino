@@ -223,7 +223,7 @@ async function entrega(P0, estado, o = {}) {
     // Guardar: de «si mi equipo no puede» a «siempre»
     await clic(m.getByText('Siempre', { exact: true }));
     await clic(m.getByRole('button', { name: /^Guardar$/ }));
-    await espera(() => /^always\|/.test(sql(`select r.drive_mode || '|' || r.customer_mode from drive_regla_negocio('${BIZ}') r`)));
+    ok(await espera(() => /^always\|/.test(sql(`select r.drive_mode || '|' || r.customer_mode from drive_regla_negocio('${BIZ}') r`))), 'esperaba ver «^always|»');
     const rg = sql(`select r.drive_mode || '|' || r.customer_mode from drive_regla_negocio('${BIZ}') r`);
     ok(/^always\|/.test(rg), 'Guardar deja la regla del negocio en «siempre» (' + rg + ')');
     ok(await espera(() => sql(`select count(*) from audit_entries where action = 'drive.regla' and target_id = '${BIZ}' and at > now() - interval '5 minutes'`) !== '0'), 'queda en la auditoría («drive.regla»)');
@@ -251,7 +251,7 @@ async function entrega(P0, estado, o = {}) {
     // (l=doordash) deja solo los de DoorDash y cada fila dice «Lo lleva DoorDash».
     await m.goto(B + P + '/hoy?h=cocina&l=doordash'); await m.waitForLoadState('networkidle').catch(() => {});
     await hay(m, /Lo lleva DoorDash/);
-    await espera(async () => ((await cuerpo(m)).match(/Lo lleva DoorDash/g) || []).length >= 5, 10000);
+    ok(await espera(async () => ((await cuerpo(m)).match(/Lo lleva DoorDash/g) || []).length >= 5, 10000), 'esperaba: ((await cuerpo(m)).match(/Lo lleva DoorDash/g) || []).length >= 5');
     t = await cuerpo(m);
     ok((t.match(/Lo lleva DoorDash/g) || []).length >= 5, 'la lista marca con «Lo lleva DoorDash» los pedidos que lleva DoorDash (' + (t.match(/Lo lleva DoorDash/g) || []).length + ')');
     await sinScroll(m, 'lista de pedidos en el teléfono');
@@ -299,7 +299,7 @@ async function entrega(P0, estado, o = {}) {
     m.removeAllListeners('dialog'); m.on('dialog', (x) => x.accept());
     await detalle(m, Pc.num, /Seguir en el mapa/);
     await clic(m.getByRole('button', { name: /Cancelar DoorDash/ }));
-    await espera(() => /^confirmed\|true\|/.test(sql(`select o.status || '|' || (d.support_at is not null)::text || '|' || d.status from operations o join drive_deliveries d on d.operation_id = o.id where o.number = '${Pc.num}'`)));
+    ok(await espera(() => /^confirmed\|true\|/.test(sql(`select o.status || '|' || (d.support_at is not null)::text || '|' || d.status from operations o join drive_deliveries d on d.operation_id = o.id where o.number = '${Pc.num}'`))), 'esperaba ver «^confirmed|true|»');
     const stC = sql(`select o.status || '|' || (d.support_at is not null)::text || '|' || d.status from operations o join drive_deliveries d on d.operation_id = o.id where o.number = '${Pc.num}'`);
     ok(/^confirmed\|true\|/.test(stC), 'con Dasher asignado: DoorDash no deja, queda en soporte y el pedido sigue (' + stC + ')');
     // 3c · antes del Dasher: se cancela SOLO la entrega; el pedido sigue con el equipo y el cliente no recibe devolución (BV)
@@ -378,7 +378,7 @@ async function entrega(P0, estado, o = {}) {
     ok(!g || (await g.isDisabled()), 'sin aceptar la línea, Guardar no deja guardar');
     await capEn(m, '20-entrega-cocina-casa-leyes-telefono', /Cumplo las leyes de comida de mi estado/);
     await m.getByText('Cumplo las leyes de comida de mi estado').first().locator('xpath=ancestor::*[.//*[@role="switch"]][1]').getByRole('switch').click();
-    await espera(async () => { const x = await vis(guardar); return x && !(await x.isDisabled()); });
+    ok(await espera(async () => { const x = await vis(guardar); return x && !(await x.isDisabled()); }), 'esperaba: el botón Guardar se enciende');
     await clic(guardar);
     await espera(() => sql(`select r.drive_mode from drive_regla_negocio('${CASA}') r`) === 'always');
     ok(sql(`select r.drive_mode from drive_regla_negocio('${CASA}') r`) === 'always', 'aceptada la línea, Guardar enciende DoorDash');
@@ -390,7 +390,7 @@ async function entrega(P0, estado, o = {}) {
     try {
       sql(`update feature_flags set enabled = true, scope = 'city', cities = array(select distinct unnest(coalesce(cities, '{}') || array['${CIU}']::text[])) where key = 'reparto.drive_sin_cocinas_casa'`); await configLista();
       await m.goto(B + PC2 + '/entrega'); await m.waitForLoadState('networkidle').catch(() => {});
-      await espera(async () => !/Si mi equipo no puede/.test(await cuerpo(m)) && /cocinas? (de|en) casa/i.test(await cuerpo(m)), 10000);
+      ok(await espera(async () => !/Si mi equipo no puede/.test(await cuerpo(m)) && /cocinas? (de|en) casa/i.test(await cuerpo(m)), 10000), 'esperaba que dejara de verse «Si mi equipo no puede»');
       t = await cuerpo(m);
       ok(/DOORDASH DE RESPALDO/.test(t) && /cocinas? (de|en) casa/i.test(t) && !/Si mi equipo no puede/.test(t), 'con «reparto.drive_sin_cocinas_casa» el bloque dice que no está disponible para cocinas de casa');
       await capEn(m, '22-entrega-cocina-casa-no-disponible-telefono', /DoorDash no lleva por ahora/);

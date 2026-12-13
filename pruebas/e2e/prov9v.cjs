@@ -114,11 +114,11 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
   const espera = () => new Promise((r) => setTimeout(r, 12000)); // ESPERA-FIJA: las cifras de pg_stat de otro proceso llegan hasta ~10 s después
   await espera(); const c0 = lecturasTabla();
   for (let i = 0; i < 15; i++) await pa.evaluate(async () => (await fetch('/admin/sistema/integraciones?tab=proveedores', { headers: { rsc: '1' } })).text());
-  await espera(); const c1 = lecturasTabla();
+  /* espera-sin-comprobar: pausa fija, no espera una condición (ESPERA-FIJA) */ await espera(); const c1 = lecturasTabla();
   ok(c1 - c0 >= 15, `control: 15 veces la pantalla del llavero = ${c1 - c0} lecturas de store_secrets (la medida cuenta)`);
   const l0 = c1;
   for (let i = 0; i < 15; i++) await pkEnPago();
-  await espera(); const l1 = lecturasTabla();
+  /* espera-sin-comprobar: pausa fija, no espera una condición (ESPERA-FIJA) */ await espera(); const l1 = lecturasTabla();
   ok(l1 - l0 === 0, `15 pagos seguidos: ${l1 - l0} lecturas de store_secrets (la llave vive en la memoria del proceso)`);
   ok(sql(`select count(*) from store_secret_reads r join store_secrets s on s.id = r.secret_id where s.kind = 'stripe_publishable_key' and r.purpose like 'proveedores:%'`) === '1', 'el proceso anotó UNA lectura al abrir esa versión (no una por petición)');
 

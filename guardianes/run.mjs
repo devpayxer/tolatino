@@ -11746,7 +11746,8 @@ const guardianes = {
 
   /* 9b-3 · Esperar lo que el clic HACE, no un texto que ya estaba: cit3c tocaba «Llegó · en atención» y esperaba /en atención/, que el botón
      mismo cumplía; recargaba antes de que el servidor guardara y «Terminada · cobrar» no salía (todas las fases, una vez). Un clic en un botón
-     seguido de esperar un texto que su propio nombre cumple falla: espera la base (o otro texto). Al revés: alreves9b3. */
+     seguido de esperar un texto que su propio nombre cumple falla: espera la base (o otro texto). Al revés: alreves9b3. Y (13 dic) una `await espera(`
+     suelta, cuyo resultado se descarta, falla (ver abajo). Al revés de esa: alrevesEsperaSuelta. */
   esperaQueEspera() {
     const G = "esperaQueEspera";
     for (const f of readdirSync("pruebas/e2e").filter((y) => y.endsWith(".cjs")).map((y) => `pruebas/e2e/${y}`)) {
@@ -11754,6 +11755,32 @@ const guardianes = {
       for (const m of t.matchAll(/getByRole\('button', \{ name: '([^']+)'[^}]*\}\)\)?(?:\.click\(\))?\)?;\s*await \w+\.getByText\(\/((?:[^\/\\]|\\.)+)\/(i?)\)/g)) {
         let re; try { re = new RegExp(m[2], m[3]); } catch { continue; }
         if (re.test(m[1])) falla(G, f, t.slice(0, m.index).split("\n").length, `toca «${m[1]}» y espera /${m[2]}/, que el botón mismo ya cumple: no espera nada; espera lo que guarda el servidor`);
+      }
+    }
+    // 13 dic · Y la espera cuyo resultado se descarta (msg9t INESTABLE en 49098891895; 169 «await espera(...)» sueltos en pruebas/e2e): si la espera
+    // vence devuelve false/otro valor y la prueba sigue a ciegas; la roja sale más abajo con otro nombre. Una «await espera(» o «await esperaV(» EN
+    // POSICIÓN DE SENTENCIA (después de «;», «{», «}», «)» o al inicio) tiene que (1) ir con «// espera-sin-comprobar: <motivo>» (o en comentario de
+    // bloque) en su línea o en la anterior, o (2) tener como siguiente sentencia un ok( / assert / if ( / throw, o (3) ser de un archivo cuya «espera» ya
+    // anota el ok ella misma (su definición lleva ok( dentro). Lo demás: ok(await espera(...), 'qué esperaba'), asignarla o devolverla. Al revés: alrevesEsperaSuelta.
+    for (const f of ["pruebas/e2e", "pruebas/lib"].flatMap((d) => readdirSync(d).filter((y) => /\.(cjs|mjs)$/.test(y)).map((y) => `${d}/${y}`))) {
+      const t = readFileSync(f, "utf8"), ls = t.split("\n");
+      for (const m of t.matchAll(/\bawait\s+(espera|esperaV)\s*\(/g)) {
+        const l = t.slice(0, m.index).split("\n").length;
+        if (/^\s*(\/\/|\*)/.test(ls[l - 1])) continue; // dentro de un comentario
+        let i = m.index - 1; while (i >= 0 && /\s/.test(t[i])) i--;
+        // un comentario /* … */ justo antes de la sentencia no cuenta como su sentencia anterior
+        while (i >= 1 && t[i] === "/" && t[i - 1] === "*") { const a = t.lastIndexOf("/*", i - 2); if (a < 0) break; i = a - 1; while (i >= 0 && /\s/.test(t[i])) i--; }
+        if (i >= 0 && !";{})".includes(t[i]) && !/\belse$/.test(t.slice(Math.max(0, i - 4), i + 1))) continue; // no es sentencia suelta: se asigna, se pasa, se devuelve o va dentro de ok(
+        // su definición vigente (la más cercana por arriba): si ella misma anota ok(, está comprobada por dentro
+        let def = ""; for (let k = l - 1; k >= 0; k--) if (new RegExp(`^\\s*(?:const|let|async function|function)\\s+${m[1]}\\b`).test(ls[k])) { def = ls[k]; break; }
+        if (/\bok\(/.test(def)) continue;
+        // (1) la excepción con su motivo, en su línea o la anterior
+        if (/espera-sin-comprobar:\s*(?!\*\/)\S[^\n]{3,}/.test(`${ls[l - 2] ?? ""}\n${ls[l - 1]}`)) continue;
+        // (2) el cierre de su llamada y la sentencia siguiente
+        let j = m.index + m[0].length, dep = 1, q = null;
+        for (; j < t.length && dep > 0; j++) { const c = t[j]; if (q) { if (c === "\\") j++; else if (c === q) q = null; continue; } if (c === "'" || c === '"' || c === "`") q = c; else if (c === "(") dep++; else if (c === ")") dep--; }
+        if (/^[;\s]*(ok\(|assert\b|if\s*\(|throw\b)/.test(t.slice(j, j + 40))) continue;
+        falla(G, f, l, `\`await ${m[1]}(…)\` suelto: si la espera vence nadie lo ve y la prueba sigue a ciegas (la roja sale más abajo con otro nombre, como msg9t). Usa ok(await ${m[1]}(…)${m[1] === "esperaV" ? " === v" : ""}, '<qué esperaba>'), asígnala, o márcala con «// espera-sin-comprobar: <motivo>» si de verdad es «espera hasta X o sigue»`);
       }
     }
   },

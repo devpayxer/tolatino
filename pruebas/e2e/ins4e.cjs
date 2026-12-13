@@ -134,7 +134,7 @@ async function inscribir(p, neg, svc, o = {}) {
   sql(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, status, simulated) select u.id, 'pm_sim_visa_4242_e4e00002', 'visa', '4242', '12/30', true, 'active', true from users u where u.phone = '+15705550299' and not exists (select 1 from payment_methods pm where pm.user_id = u.id and pm.status = 'active')`);
   const tieneTarjeta = sql(`select count(*) from payment_methods pm join users u on u.id = pm.user_id where u.phone = '+15705550299' and pm.status = 'active'`) !== '0';
   const Bn = tieneTarjeta ? await inscribir(p2, EDU, CIU, { grupo: 'Prueba Sáb 9 AM' }) : null;
-  for (const n of [A, Bn].filter(Boolean)) { await edu.goto(`${B}/panel/${EDU}/hoy?det=insc:${n}`); await clic(detalleOPagina(edu).getByRole('button', { name: 'Confirmar', exact: true })); await espera(() => pay(n).startsWith('captured')); }
+  for (const n of [A, Bn].filter(Boolean)) { await edu.goto(`${B}/panel/${EDU}/hoy?det=insc:${n}`); await clic(detalleOPagina(edu).getByRole('button', { name: 'Confirmar', exact: true })); ok(await espera(() => pay(n).startsWith('captured')), 'esperaba: pay(n).startsWith(captured)'); }
   await edu.goto(`${B}/panel/${EDU}/vendes/inscripciones`); await edu.getByText('GRUPOS').first().waitFor();
   await edu.screenshot({ path: OUT + 'e4e-panel-insc-m.png', fullPage: true });
   await clic(edu.getByText(/Preparación para ciudadanía · Prueba Sáb 9 AM/));
@@ -174,9 +174,9 @@ async function inscribir(p, neg, svc, o = {}) {
   ok(await espera(() => st(M1) === 'cancelled' && sql(`select count(*) from notifications where ref_id = '${M1}' and tpl = 'insc_cancelada'`) === '1'), 'el gimnasio confirma → CANCELADA y le llega la constancia');
   // A las 72 h sin confirmar, queda sola.
   const M2 = await inscribir(cli, GYM, MEMB);
-  await gym.goto(`${B}/panel/${GYM}/hoy?det=insc:${M2}`); await clic(detalleOPagina(gym).getByRole('button', { name: 'Confirmar', exact: true })); await espera(() => st(M2).startsWith('confirmed'));
+  await gym.goto(`${B}/panel/${GYM}/hoy?det=insc:${M2}`); await clic(detalleOPagina(gym).getByRole('button', { name: 'Confirmar', exact: true })); ok(await espera(() => st(M2).startsWith('confirmed')), 'esperaba: st(M2).startsWith(confirmed)');
   await cli.goto(`${B}/insc/${M2}`); await clic(cli.getByRole('button', { name: 'Cancelar mi membresía' })); await clic(cli.getByRole('button', { name: 'Sí, cancelar' }));
-  await espera(() => st(M2) === 'confirmed:cancel_req');
+  ok(await espera(() => st(M2) === 'confirmed:cancel_req'), 'esperaba: st(M2) === confirmed:cancel_req');
   sql(`update operations set details = details || jsonb_build_object('cancel_req_at', (now() - interval '73 hours')::text) where number = '${M2}'`); barrer();
   ok(await espera(() => st(M2) === 'cancelled'), 'a las 72 h sin confirmar, la baja queda sola');
 
@@ -185,10 +185,10 @@ async function inscribir(p, neg, svc, o = {}) {
   const yaUsada = sql(`select count(*) from operation_events e join operations o on o.id = e.operation_id join users u on u.id = o.user_id where u.phone = '+15705550122' and o.business_id = '${EDU}' and e.kind = 'insc_g1' and e.at > now() - interval '90 days'`) !== '0';
   const C1 = await inscribir(cli, EDU, CONV);
   ok(sql(`select details->>'g1' from operations where number = '${C1}'`) === (yaUsada ? 'false' : 'true'), yaUsada ? 'primera clase gratis: ya usada en otra corrida → no' : 'primera clase gratis: la primera vez sí');
-  await cli.goto(`${B}/insc/${C1}`); await clic(cli.getByRole('button', { name: 'Cancelar la inscripción' })); await clic(cli.getByRole('button', { name: 'Sí, cancelar' })); await espera(() => st(C1) === 'cancelled');
+  await cli.goto(`${B}/insc/${C1}`); await clic(cli.getByRole('button', { name: 'Cancelar la inscripción' })); await clic(cli.getByRole('button', { name: 'Sí, cancelar' })); ok(await espera(() => st(C1) === 'cancelled'), 'esperaba: st(C1) === cancelled');
   const C2 = await inscribir(cli, EDU, CONV);
   ok(sql(`select details->>'g1' from operations where number = '${C2}'`) === 'false', 'primera clase gratis dos veces → la segunda no');
-  await cli.goto(`${B}/insc/${C2}`); await clic(cli.getByRole('button', { name: 'Cancelar la inscripción' })); await clic(cli.getByRole('button', { name: 'Sí, cancelar' })); await espera(() => st(C2) === 'cancelled');
+  await cli.goto(`${B}/insc/${C2}`); await clic(cli.getByRole('button', { name: 'Cancelar la inscripción' })); await clic(cli.getByRole('button', { name: 'Sí, cancelar' })); ok(await espera(() => st(C2) === 'cancelled'), 'esperaba: st(C2) === cancelled');
 
   // 10 · Tres familias por el último cupo (clase sin matrícula): pasa una.
   sql(`update class_groups set seats_total = seats_outside + seats_booked + 1 where id = ${GC}`);

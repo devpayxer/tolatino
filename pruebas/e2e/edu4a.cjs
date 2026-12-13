@@ -83,7 +83,7 @@ const AUD = () => Number(sql(`select count(*) from audit_entries where target_id
   // El total nunca baja de lo ocupado: con 3 inscritos fuera y 0 libres, el total queda en 3.
   sql(`update class_groups set seats_outside = 3, seats_total = 7 where id = ${gL}`);
   await p.reload(); await p.getByText('GRUPOS ABIERTOS', { exact: true }).first().waitFor();
-  for (let i = 0; i < 4; i++) { await clic(p.getByRole('button', { name: /^Cupos · Lun y Mié 7 PM .+ −$/ })); await espera(() => Number(sql(`select seats_total from class_groups where id = ${gL}`)) === 7 - i - 1, 3000);
+  for (let i = 0; i < 4; i++) { await clic(p.getByRole('button', { name: /^Cupos · Lun y Mié 7 PM .+ −$/ })); /* espera-sin-comprobar: dentro de un bucle: la pantalla se recarga y el ok de abajo comprueba el cupo final */ await espera(() => Number(sql(`select seats_total from class_groups where id = ${gL}`)) === 7 - i - 1, 3000);
     // la pantalla vuelve a leer el cupo antes del toque siguiente: si no, el toque parte del número viejo y no baja (con el servidor rápido pasaba)
     await p.reload(); await p.getByText('GRUPOS ABIERTOS', { exact: true }).first().waitFor(); }
   ok(await espera(() => sql(`select seats_total || ':' || seats_outside from class_groups where id = ${gL}`) === '3:3'), 'con 3 inscritos fuera y 0 libres el total queda en 3 (nunca baja de lo ocupado)');

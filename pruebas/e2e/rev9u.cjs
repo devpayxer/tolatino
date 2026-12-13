@@ -76,7 +76,7 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
     // ── El modelo propio de mentira en :8790 (el de verdad se apaga mientras dura) y las reglas como de fábrica ──
     try { execSync(`pkill -f '${ENT.RAIZ}/services/moderacion-img/app.py'`); } catch { /* no estaba */ }
     try { execSync(`pkill -f '${ENT.RAIZ}/pruebas/lib/sim-moderacion-img.cjs'`); } catch { /* no estaba */ }
-    await espera(async () => !saludImg(), 8000);
+    ok(await espera(async () => !saludImg(), 8000), 'esperaba: !saludImg()');
     sim = spawn('node', [ENT.RAIZ + '/pruebas/lib/sim-moderacion-img.cjs', String(ENT.P.moderacion)], { stdio: 'ignore' });
     ok(await espera(async () => /simulador/.test(saludImg()?.modelo ?? '')), 'el modelo propio de mentira responde en :8790');
     corteAbajo();

@@ -267,7 +267,7 @@ const PARR = 'parroquia-santa-maria', CASA = 'taquiza-don-chuy';
     const pd = await nueva(1360, 900); await entrar(pd, PADRE);
     await pd.goto(B + `/panel/${PARR}/eventos?det=evt:new:comunidad`);
     const [fc] = await Promise.all([pd.waitForEvent('filechooser'), clic(pd.getByRole('button', { name: 'Subir cartel' }))]); await fc.setFiles(FOTO);
-    await espera(async () => (await pd.locator('text=CARTEL').count()) > 1, 15000);
+    ok(await espera(async () => (await pd.locator('text=CARTEL').count()) > 1, 15000), 'esperaba: (await pd.locator(text=CARTEL).count()) > 1');
     await (await vis(pd.getByLabel('NOMBRE', { exact: true }))).fill(`Kermés en el salón ${TAG}`);
     await clic(pd.getByText('En otro lugar', { exact: true }));
     await (await vis(pd.getByLabel('LUGAR', { exact: true }))).fill('Salón San José');

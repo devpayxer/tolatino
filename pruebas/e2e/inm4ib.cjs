@@ -158,7 +158,7 @@ const cuota = (precio, pct) => { const pr = precio * (1 - pct / 100), r = 0.0675
   ok(await espera(() => sql(`select price_cents || ':' || est_payment_cents from property_listings where business_id = '${VEN}'`) === `16000000:${cuota(16000000, 10)}`), `precio +$1,000 → la cuota estimada la recalcula el servidor (${cuota(16000000, 10) / 100})`);
   await clic(p.getByRole('switch', { name: 'Comprador sin comisión' }));
   ok(await espera(() => !/nocom/.test(fv(VEN))), 'sin «comprador sin comisión» → sale el filtro nocom');
-  await clic(p.getByRole('switch', { name: 'Comprador sin comisión' })); await espera(() => /nocom/.test(fv(VEN)));
+  await clic(p.getByRole('switch', { name: 'Comprador sin comisión' })); ok(await espera(() => /nocom/.test(fv(VEN))), 'esperaba ver «nocom»');
   ok(await ve(p.getByText('La cuota dice «estimada»')), 'regla «La cuota dice «estimada»»');
   await p.screenshot({ path: OUT + 'i4ib-venta-m.png', fullPage: true });
 

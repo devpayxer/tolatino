@@ -36,7 +36,7 @@ async function inscribir(p, neg, svc, o = {}) {
 // En el iPad la lista y la hoja del detalle tienen «Confirmar» visibles a la vez y la hoja tapa la de la lista: se toca la de la hoja (la última). Anchos, 18 nov.
 // Se toca el que de verdad recibe el toque (prueba sin tocar, trial): en el iPad la hoja puede ir antes o después de la lista en el DOM (CI 44329015780).
 const ultimaVisible = async (l) => { for (let i = 0; i < 24; i++) { const n = await l.count(); for (let k = n - 1; k >= 0; k--) { const x = l.nth(k); if (!(await x.isVisible())) continue; if (await x.click({ trial: true, timeout: 1500 }).then(() => true, () => false)) return x; } await new Promise((r) => setTimeout(r, 250)); } throw new Error('ningún «Confirmar» recibe el toque: ' + l); };
-async function confirmar(p, neg, num) { await p.goto(`${B}/panel/${neg}/hoy?det=insc:${num}`); await (await ultimaVisible(detalle(p).getByRole('button', { name: 'Confirmar', exact: true }))).click(); await espera(() => sql(`select status from operations where number = '${num}'`), 'confirmed'); }
+async function confirmar(p, neg, num) { await p.goto(`${B}/panel/${neg}/hoy?det=insc:${num}`); await (await ultimaVisible(detalle(p).getByRole('button', { name: 'Confirmar', exact: true }))).click(); ok(await espera(() => sql(`select status from operations where number = '${num}'`), 'confirmed') === 'confirmed', 'esperaba en la base «confirmed»'); }
 (async () => {
   // Precondición propia (tarjetaPropia): la matrícula se retiene en la tarjeta de Marisol; en una base nueva no tiene ninguna (anchos, 18 nov).
   require('../lib/negocio-nuevo.cjs').tarjeta('5705550122');
@@ -101,7 +101,7 @@ async function confirmar(p, neg, num) { await p.goto(`${B}/panel/${neg}/hoy?det=
   // ── Deporte: «No me dejan cancelar» con foto y «Cancelar mi membresía» ──
   const M1 = await inscribir(m, GYM, MEMB); await confirmar(gym, GYM, M1);
   await m.goto(`${B}/insc/${M1}`); await clic(m.getByRole('button', { name: 'Cancelar mi membresía' })); await clic(m.getByRole('button', { name: 'Sí, cancelar' }));
-  await espera(() => sql(`select status_detail from operations where number = '${M1}'`), 'cancel_req');
+  ok(await espera(() => sql(`select status_detail from operations where number = '${M1}'`), 'cancel_req') === 'cancel_req', 'esperaba en la base «cancel_req»');
   await m.goto(`${B}/insc/${M1}/ayuda?de=compa`); const h = m.locator('[data-pantalla="APP-NEG-CITA-AYUDA"]'); await h.getByText('¿Qué pasó?').first().waitFor();
   await clic(h.getByRole('button', { name: 'No me dejan cancelar', exact: true })); ok(!!(await vis(h.getByText('Fotos · obligatorias'))), '«No me dejan cancelar»: foto obligatoria');
   await (await vis(h.getByLabel('Qué pasó'))).fill('Pedí la baja en la app y en la recepción me dicen que tengo que pagar tres meses más.');

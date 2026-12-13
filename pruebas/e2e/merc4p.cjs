@@ -83,7 +83,7 @@ const pedir = async (m, lines) => {
   // 4 dic · El aviso sale DESPUÉS del cobro (lib/mercado.ts avisa cuando el cobro ya quedó): se espera, no se mira en el mismo instante (CI 47199074230, iPad).
   ok(await espera(() => sql(`select count(*) from notifications where tpl = 'merc_cobrado' and ref_id = '${N1}'`), '1') === '1', 'aviso: «Se cobraron $34.00 · se liberan $5.32»');
   await h.goto(B + `/panel/${M}/hoy?det=merc:${N1}`); await clic(D.getByRole('button', { name: 'Está listo' }));
-  await espera(() => sql(`select status_detail from operations where id = ${O1}`), 'listo');
+  ok(await espera(() => sql(`select status_detail from operations where id = ${O1}`), 'listo') === 'listo', 'esperaba en la base «listo»');
   await clic(D.getByRole('button', { name: 'Lo recogió' }));
   ok(await espera(() => sql(`select status || '|' || (select count(*) from payments where operation_id = ${O1} and status = 'captured') from operations where id = ${O1}`), 'done|1') === 'done|1', 'lo recogió · terminado (no se cobra dos veces)');
   // ── Cancelar antes de aceptar; vencer a los 10 min ──

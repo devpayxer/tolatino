@@ -84,7 +84,7 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
   sql(`update property_listings set senior_status = 'review' where item_id = ${PM}`);
   await yes.goto(`${B}/panel/${MAY}/vendes/propiedades?det=inm:${PM}`); await yes.getByText('ASÍ SE VE EN TU PÁGINA').first().waitFor();
   const dsc = await vis(yes.getByLabel('DESCRIPCIÓN · OPCIONAL', { exact: true })); await dsc.fill((await dsc.inputValue()) + ' '); await guardar(yes); // el servidor recorta: guarda lo mismo
-  const QM = await (async () => { let q = ''; await espera(() => /^\d+$/.test(q = sql(`select id from queue_items where queue = 'vivienda' and subject_kind = 'listing' and subject_id = '${PM}' and status = 'open'`))); return q; })();
+  const QM = await (async () => { let q = ''; ok(await espera(() => /^\d+$/.test(q = sql(`select id from queue_items where queue = 'vivienda' and subject_kind = 'listing' and subject_id = '${PM}' and status = 'open'`))), 'esperaba ver «^d+$»'); return q; })();
   ok(/^\d+$/.test(QM), `guardar una propiedad «para mayores» por revisar abre su caso (${QM})`);
   await ad.goto(B + `/admin/colas?cola=vivienda&caso=${QM}`); await ad.getByText('DECLARACIÓN').first().waitFor();
   ok(await ve(ad.getByText('Vivienda para mayores de 62').first()) && await ve(ad.getByText('Por revisar').first()), 'el caso: tipo y declaración por revisar');

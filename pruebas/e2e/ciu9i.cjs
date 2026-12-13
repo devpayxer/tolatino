@@ -198,7 +198,7 @@ const vePronto = async (p) => { await p.goto(B + '/'); await p.locator('[data-sc
     await clic(pa.getByRole('button', { name: 'Pedir cierre' }));
     await clic(pa.getByText('en beta (solo invitados)', { exact: true }));
     await confirmar(pa, 'Pedir el cierre', 'Volver a la beta');
-    const X = await (async () => { await espera(() => sql(`select count(*) from city_close_requests where city_id = 'rdg' and status = 'pendiente'`) === '1'); return sql(`select id from city_close_requests where city_id = 'rdg' and status = 'pendiente'`); })();
+    const X = await (async () => { ok(await espera(() => sql(`select count(*) from city_close_requests where city_id = 'rdg' and status = 'pendiente'`) === '1'), 'esperaba: sql(… from city_close_requests where city_id = rdg and status = pendiente) === 1'); return sql(`select id from city_close_requests where city_id = 'rdg' and status = 'pendiente'`); })();
     ok(!!X && estado() === 'on', 'el pedido queda pendiente y Reading sigue abierta');
     await pa.reload(); await pa.locator('[data-ciudad="rdg"]').waitFor(); t = await texto(pa);
     ok(/CIERRE POR APROBAR/.test(t) && !(await pa.getByRole('button', { name: 'Aprobar el cierre' }).count()) && (await pa.getByRole('button', { name: 'Retirar mi pedido' }).count()) === 1, 'quien lo pidió no lo puede aprobar (solo retirarlo)');

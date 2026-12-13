@@ -95,7 +95,7 @@ async function mandar(d, num, fee, gov, extra) {
   // ── Versión nueva y no contratar ──
   const N2 = await pedir(m), O2 = sql(`select id from operations where number = '${N2}'`);
   await mandar(d, N2, 900, 0, null);
-  await espera(() => sql(`select count(*) from written_totals where operation_id = ${O2}`), '1');
+  ok(await espera(() => sql(`select count(*) from written_totals where operation_id = ${O2}`), '1') === '1', 'esperaba en la base «1»');
   await m.goto(B + `/cita/${N2}`); await verV(m.getByText(/Te mandaron el total: \$825/));
   await mandar(d, N2, 800, 0, null);
   ok(await espera(() => sql(`select string_agg(version || ':' || status, ',' order by version) from written_totals where operation_id = ${O2}`), '1:superseded,2:sent') === '1:superseded,2:sent', 'versión 2 reemplaza a la 1');

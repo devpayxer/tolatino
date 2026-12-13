@@ -53,7 +53,7 @@ const wt = () => sql(`select string_agg(dow || ':' || start_min, ',' order by do
   ok(await ve(p.getByText('Guardado · tu página ya lo dice.')), 'dice «Guardado»');
   ok(await espera(() => tj().eta?.es === 'Misa en español: domingo 8 AM, domingo 12 PM y sábado 6 PM'), `la tarjeta lo dice: ${tj().eta?.es}`);
   // Al menos una misa.
-  await clic(p.getByRole('button', { name: 'Dom 8 AM', exact: true })); await espera(() => wt() === '0:720,6:1080');
+  await clic(p.getByRole('button', { name: 'Dom 8 AM', exact: true })); ok(await espera(() => wt() === '0:720,6:1080'), 'esperaba: wt() === 0:720,6:1080');
   await clic(p.getByRole('button', { name: 'Sáb 6 PM', exact: true })); ok(await espera(() => wt() === '0:720'), 'apagar Dom 8 AM y Sáb 6 PM');
   await clic(p.getByRole('button', { name: 'Dom 12 PM', exact: true }));
   ok(await ve(p.getByText('Deja al menos una misa.')) && wt() === '0:720', 'la última misa no se apaga');
@@ -123,7 +123,7 @@ const wt = () => sql(`select string_agg(dow || ':' || start_min, ',' order by do
   await clic(p.getByRole('switch', { name: 'Las 24 horas' }));
   ok(await espera(() => !/24h/.test(fv(FUN))), 'sin 24 horas → sin el filtro');
   await p.screenshot({ path: OUT + 'f4ia-funeraria-m.png', fullPage: true });
-  await clic(p.getByRole('switch', { name: 'Las 24 horas' })); await espera(() => /24h/.test(fv(FUN)));
+  await clic(p.getByRole('switch', { name: 'Las 24 horas' })); ok(await espera(() => /24h/.test(fv(FUN))), 'esperaba ver «24h»');
 
   // Super Admin 360 (solo lectura).
   const ad = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); mira(ad);

@@ -63,7 +63,7 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
   // ── Preparación ──
   const T0 = sql('select now()');
   estabaImg = saludImg();
-  if (!estabaImg) { servicioImg(true); await espera(async () => saludImg(), 20000); }
+  if (!estabaImg) { servicioImg(true); ok(await espera(async () => saludImg(), 20000), 'esperaba: saludImg()'); }
   ok(saludImg(), 'el servicio propio de fotos responde (NudeNet ONNX)');
   sql(`update mod_rules set enabled = true`);
   sql(`update mod_rules set params = '{"n": 3, "horas": 24, "parecido": 0.8}' where key = 'spam'`);
@@ -254,7 +254,7 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
   ok(sql(`select count(*) from queue_items where queue = 'repUsr' and subject_kind = 'user' and subject_id = '${RV}' and status = 'open'`) === '1', 'caso en «Reportes de usuario»');
 
   // ── 11 · Votos desde un mismo dispositivo (tres cuentas) → no cuentan y el barrido lo marca en Fraude ──
-  for (let i = 0; i < W.length; i++) { await entrar(wp, W[i]); await wp.goto(B + '/comunidad/p/' + PB); await clic(wp.getByRole('button', { name: 'Votar a favor' }).first()); await espera(async () => sql(`select count(*) from com_votes where target_kind = 'post' and target_id = ${PB} and user_id = '${WID[i]}'`) === '1'); }
+  for (let i = 0; i < W.length; i++) { await entrar(wp, W[i]); await wp.goto(B + '/comunidad/p/' + PB); await clic(wp.getByRole('button', { name: 'Votar a favor' }).first()); ok(await espera(async () => sql(`select count(*) from com_votes where target_kind = 'post' and target_id = ${PB} and user_id = '${WID[i]}'`) === '1'), 'esperaba: sql(… from com_votes where target_kind = post and target_id = … and user_id = …) === 1'); }
   ok(sql(`select up_n from com_posts where id = ${PB}`) === '1', 'tres votos de un mismo dispositivo cuentan como uno');
   // 4 dic · El barrido pone una marca «red» por persona y minuto (moderacion.ts). Si la corrida repite la prueba (--reintentar), la marca del intento
   // anterior tiene segundos y el barrido no marca de nuevo (CI 47199074230, iPhone SE: la segunda vuelta cayó aquí). Se espera a que salga de ese
@@ -321,7 +321,7 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
   const r2 = rp[1].p;
   const conFoto = async (p, t) => {
     await p.goto(B + '/comunidad/nuevo?k=publicacion'); await p.locator('textarea').first().fill(`${t} ${TAG}`);
-    await p.locator('input[type=file]').first().setInputFiles(await fotoUnica()); await espera(async () => (await p.locator('[aria-label^="Quitar foto 1"]').count()) > 0, 20000);
+    await p.locator('input[type=file]').first().setInputFiles(await fotoUnica()); ok(await espera(async () => (await p.locator('[aria-label^="Quitar foto 1"]').count()) > 0, 20000), 'esperaba: (await p.locator([aria-label^="Quitar foto 1"]).count()) > 0');
     await clic(p.getByRole('button', { name: 'Publicar', exact: true })); await p.waitForURL(/\/comunidad\/p\/\d+/); return p.url().match(/\/p\/(\d+)/)[1];
   };
   const F1 = await conFoto(r2, 'Así quedó el parque después de la limpieza');
@@ -329,7 +329,7 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
   // AJ (20 nov) · Desde la revisión automática de las fotos públicas (lib/fotos-revision.ts), la foto de la Comunidad se revisa AL SUBIRLA: con el
   // modelo propio caído decide la segunda opinión (el simulador en pruebas) y la publicación no la vuelve a revisar (el veredicto guardado manda);
   // con la segunda opinión apagada la foto queda retenida al subirla y no se puede adjuntar (el compositor dice que está en revisión). Nunca sin revisar.
-  servicioImg(false); await espera(async () => !saludImg(), 8000);
+  servicioImg(false); ok(await espera(async () => !saludImg(), 8000), 'esperaba: !saludImg()');
   const F2 = await conFoto(r2, 'Otra del parque, la fuente nueva');
   const MF = sql(`select id from media where owner_kind = 'com_post' and owner_id = '${F2}'`);
   ok(sql(`select string_agg(status, ',') from media where owner_kind = 'com_post' and owner_id = '${F2}'`) === 'visible' && sql(`select string_agg(capa || ':' || decision, ',' order by id) from photo_reviews where media_id = '${MF}'`) === 'c2:publicar',

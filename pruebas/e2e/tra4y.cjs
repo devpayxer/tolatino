@@ -105,7 +105,7 @@ const run = (id) => sql(`select seats_booked || '|' || status from trip_runs whe
   // ── 5. Cancelar con menos de 24 h: se cobra la mitad ──
   await reservar(m, d2, '7:00 PM', 1, false); const V2 = await enviar(m);
   await w.goto(B + `/panel/${V}/hoy?det=viaje:${V2}`); await clic(detalle(w).getByRole('button', { name: 'Confirmar', exact: true })); await w.getByText(/Confirmado/).first().waitFor();
-  await esperaV(() => pay(V2), 'confirmed|captured|4500|0');
+  ok(await esperaV(() => pay(V2), 'confirmed|captured|4500|0') === 'confirmed|captured|4500|0', 'esperaba en la base «confirmed|captured|4500|0»');
   sql(`update operations set scheduled_at = now() + interval '5 hours' where number = '${V2}'`);
   await m.goto(B + `/viaje/${V2}`); await clic(m.getByRole('button', { name: 'Cancelar el viaje' }));
   await m.getByText(/se cobra la mitad \(\$22\.50\)/).first().waitFor();
@@ -127,7 +127,7 @@ const run = (id) => sql(`select seats_booked || '|' || status from trip_runs whe
   const avisoCx = (num) => sql(`select body from notifications where tpl = 'viaje_cx' and ref_id = '${num}' order by id desc limit 1`);
   await reservar(m, d2, '7:00 PM', 1, false); const V2b = await enviar(m);
   await w.goto(B + `/panel/${V}/hoy?det=viaje:${V2b}`); await clic(detalle(w).getByRole('button', { name: 'Confirmar', exact: true })); await w.getByText(/Confirmado/).first().waitFor();
-  await esperaV(() => pay(V2b), 'confirmed|captured|4500|0');
+  ok(await esperaV(() => pay(V2b), 'confirmed|captured|4500|0') === 'confirmed|captured|4500|0', 'esperaba en la base «confirmed|captured|4500|0»');
   previa(V2b, 3000); sql(`update operations set scheduled_at = now() + interval '5 hours' where number = '${V2b}'`);
   await m.goto(B + `/viaje/${V2b}`); await clic(m.getByRole('button', { name: 'Cancelar el viaje' }));
   ok(await espera(m.getByText(/se cobra lo que queda \(\$15(\.00)?\)/)) && !(await vis(m.getByText(/se cobra la mitad/))), 'tarde con $30 ya devueltos: la hoja dice «se cobra lo que queda ($15)», nunca «la mitad»');
@@ -142,7 +142,7 @@ const run = (id) => sql(`select seats_booked || '|' || status from trip_runs whe
   // ── 5c · Tarde con el cobro ya devuelto entero: no se cobra nada ──
   await reservar(m, d2, '7:00 PM', 1, false); const V2c = await enviar(m);
   await w.goto(B + `/panel/${V}/hoy?det=viaje:${V2c}`); await clic(detalle(w).getByRole('button', { name: 'Confirmar', exact: true })); await w.getByText(/Confirmado/).first().waitFor();
-  await esperaV(() => pay(V2c), 'confirmed|captured|4500|0');
+  ok(await esperaV(() => pay(V2c), 'confirmed|captured|4500|0') === 'confirmed|captured|4500|0', 'esperaba en la base «confirmed|captured|4500|0»');
   previa(V2c, 4500); sql(`update operations set scheduled_at = now() + interval '5 hours' where number = '${V2c}'`);
   await m.goto(B + `/viaje/${V2c}`); await clic(m.getByRole('button', { name: 'Cancelar el viaje' }));
   ok(await espera(m.getByText(/Faltan menos de 24 horas\. No se cobra nada\./)) && !(await vis(m.getByText(/se cobra la mitad|se cobra lo que queda/))), 'tarde con todo devuelto: la hoja dice «No se cobra nada.»');
@@ -202,7 +202,7 @@ const run = (id) => sql(`select seats_booked || '|' || status from trip_runs whe
   sql(`update trip_runs set seats_outside = 0, status = 'scheduled', late_until = null where id = ${RM}`);
   await reservar(m, dM, '7:00 PM', 1, false); const V6 = await enviar(m);
   await w.goto(B + `/panel/${V}/hoy?det=viaje:${V6}`); await clic(detalle(w).getByRole('button', { name: 'Confirmar', exact: true })); await w.getByText(/Confirmado/).first().waitFor();
-  await esperaV(() => pay(V6).split('|')[1], 'captured');
+  ok(await esperaV(() => pay(V6).split('|')[1], 'captured') === 'captured', 'esperaba en la base «captured»');
   await reservar(y, dM, '7:00 PM', 1, false); const V7 = await enviar(y);
   await w.goto(B + `/panel/${V}/hoy?det=salida:${RM}`); await clic(detalle(w).getByRole('button', { name: 'Cancelar la salida' }));
   await (await vis(w.getByPlaceholder(/la van se dañó/))).fill('Se dañó la van');
@@ -229,8 +229,8 @@ const run = (id) => sql(`select seats_booked || '|' || status from trip_runs whe
   await m.goto(B + `/cuenta/citas?f=past`); ok(await espera(m.getByText(/Hazleton → Washington Heights/i).first()), 'Mi cuenta › Citas y reservas: los viajes');
   // ── Escritorio ──
   const d = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); await entrar(d, '5705550122');
-  await d.goto(B + `/n/${V}/viaje?s=${SVC}`); await espera(d.getByText('Antes de reservar')); await d.screenshot({ path: OUT + 'y11-reserva-d.png', fullPage: true });
-  await d.goto(B + `/viaje/${V4}`); await espera(d.getByText('LLEGASTE')); await d.screenshot({ path: OUT + 'y12-estado-d.png', fullPage: true });
+  await d.goto(B + `/n/${V}/viaje?s=${SVC}`); ok(await espera(d.getByText('Antes de reservar')), 'esperaba: d.getByText(Antes de reservar)'); await d.screenshot({ path: OUT + 'y11-reserva-d.png', fullPage: true });
+  await d.goto(B + `/viaje/${V4}`); ok(await espera(d.getByText('LLEGASTE')), 'esperaba: d.getByText(LLEGASTE)'); await d.screenshot({ path: OUT + 'y12-estado-d.png', fullPage: true });
   // Limpieza de la carrera
   sql(`update trip_runs set seats_outside = 0 where id = ${R1}`);
   ok(VG && err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));

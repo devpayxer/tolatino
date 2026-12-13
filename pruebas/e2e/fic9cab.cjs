@@ -289,7 +289,7 @@ const ESTADO_LARGO = "Cerrado · abre el lunes a las 11 AM";
     const c8 = await ctx(390, 844, { hasTouch: true }, true), q = await c8.newPage(); mirar(q); await entrarComo(q, tel);
     const rect = (p, sel) => p.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height, width: r.width }; });
     // Quieto = la página ya no se mueve (dos lecturas seguidas iguales); espera por condición, nunca un tiempo fijo.
-    const quieto = async (p) => { let a = -1; await espera(async () => { const y = await p.evaluate(() => window.scrollY); const igual = y === a; a = y; return igual; }, 8000); };
+    const quieto = async (p) => { let a = -1; /* espera-sin-comprobar: espera a que la página quede quieta (dos lecturas iguales); si no se aquieta en 8 s sigue y la medición de abajo lo dice */ await espera(async () => { const y = await p.evaluate(() => window.scrollY); const igual = y === a; a = y; return igual; }, 8000); };
     const irA = async (p, y, suave = false) => { await p.evaluate(([y, s]) => window.scrollTo({ top: y, behavior: s ? 'smooth' : 'instant' }), [y, suave]); await quieto(p); };
     const arriba = (p) => irA(p, 0);
     // Baja hasta que las pestañas quedan pegadas (101) y `mas` píxeles más.
@@ -345,7 +345,7 @@ const ESTADO_LARGO = "Cerrado · abre el lunes a las 11 AM";
     ok(await espera(async () => await vista(q) === 'no' && await opaca(q) === '0'), 'soltado, arriba del todo el nombre pegado vuelve a no verse');
 
     // 8.3 · La tira de pestañas solo se desplaza de lado: un arrastre vertical no la mueve de arriba abajo; uno horizontal sí la desliza.
-    await pestana(q, /^Men/).click(); await espera(async () => await fijado(q) === 'si');
+    await pestana(q, /^Men/).click(); ok(await espera(async () => await fijado(q) === 'si'), 'esperaba: await fijado(q) === si');
     await bajar(q, 300);
     const ov = await q.locator(SEL_TIRA).evaluate((e) => { const s = getComputedStyle(e); return { y: s.overflowY, x: s.overflowX, o: s.overscrollBehaviorX }; });
     ok(ov.y === 'hidden' && ov.x === 'auto' && ov.o === 'contain', `la tira de pestañas: overflow-y ${ov.y}, overflow-x ${ov.x}, overscroll-behavior-x ${ov.o}`);
@@ -363,7 +363,7 @@ const ESTADO_LARGO = "Cerrado · abre el lunes a las 11 AM";
     await arrastrar([330, ty], [60, ty]);
     ok(await espera(async () => (await left()) > x0 + 20), `un arrastre horizontal sí desliza la tira de lado (de ${x0} a ${await left()} de ${await q.locator(SEL_TIRA).evaluate((e) => e.scrollWidth - e.clientWidth)})`);
     ok(await top() === 0, 'y la tira no se mueve de arriba abajo (scrollTop 0)');
-    let ult = -1; await espera(async () => { const v = await left(), igual = v === ult; ult = v; return igual; }, 6000); // que la tira termine de deslizarse (inercia)
+    let ult = -1; /* espera-sin-comprobar: espera a que la tira termine de deslizarse (inercia); si no, la lectura de abajo lo dice */ await espera(async () => { const v = await left(), igual = v === ult; ult = v; return igual; }, 6000); // que la tira termine de deslizarse (inercia)
     const x1 = await left(), y1 = await q.evaluate(() => window.scrollY);
     await arrastrar([200, ty], [200, ty - 120]);
     ok(await espera(async () => (await q.evaluate(() => window.scrollY)) > y1 + 20), 'un arrastre vertical sobre la tira mueve la página, no la tira');
@@ -405,7 +405,7 @@ const ESTADO_LARGO = "Cerrado · abre el lunes a las 11 AM";
 
     // 8.6 · Un nombre larguísimo: la franja lo corta con puntos suspensivos y el sello se ve entero dentro de la pantalla.
     cambiar(MENU, `name = ${lit(LARGO)}`);
-    await abrirTel(q, MENU); await pestana(q, /^Men/).click(); await espera(async () => await fijado(q) === 'si');
+    await abrirTel(q, MENU); await pestana(q, /^Men/).click(); ok(await espera(async () => await fijado(q) === 'si'), 'esperaba: await fijado(q) === si');
     const larga = await q.locator(SEL_NOMBRE).evaluate((e) => ({ puntos: getComputedStyle(e).textOverflow === 'ellipsis', corta: e.scrollWidth > e.clientWidth, w: Number(getComputedStyle(e).fontWeight) }));
     ok(larga.puntos && larga.corta && larga.w >= 700, 'nombre largo: en negrita y cortado con puntos suspensivos (text-overflow: ellipsis, no cabe entero)');
     const rs = await rect(q, `${SEL_FILA} [role="img"]`), rfl2 = await rect(q, SEL_FILA), rn2 = await rect(q, SEL_NOMBRE);
@@ -416,7 +416,7 @@ const ESTADO_LARGO = "Cerrado · abre el lunes a las 11 AM";
     cambiar(MENU, `name = ${lit(orig[MENU].nombre)}`);
 
     // 8.7 · La banda del carrito cabe en la pantalla, a 390, a 320 y con el negocio cerrado (su texto más largo).
-    await abrirTel(q, MENU); await pestana(q, /^Men/).click(); await espera(async () => await fijado(q) === 'si');
+    await abrirTel(q, MENU); await pestana(q, /^Men/).click(); ok(await espera(async () => await fijado(q) === 'si'), 'esperaba: await fijado(q) === si');
     // Un plato SIN opciones que dice la base, tocado en su categoría. Antes se probaban los 10 primeros «Agregar» y los primeros son «Populares», que
     // cambian con los pedidos de las pruebas de antes: en la parte 1/8 del CI 45431535443 (tras pagos2d y pedidos2c) los diez tenían opciones y
     // ninguno llevaba al carrito (precondición propia: la prueba no depende de lo que dejaron otras).

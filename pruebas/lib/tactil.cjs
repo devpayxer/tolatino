@@ -41,7 +41,7 @@ const pisan = (p) => p.evaluate(async (SEL) => {
   const malos = new Set(), H = innerHeight, W = innerWidth;
   const espera = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   for (let i = 0, y = 0; i < 40; i++, y += Math.round(H * 0.75)) {
-    scrollTo(0, y); await espera();
+    scrollTo(0, y); /* espera-sin-comprobar: pausa de dos cuadros de animación, no espera una condición */ await espera();
     for (const b of document.querySelectorAll(SEL)) {
       if (!b.getClientRects().length || b.closest('[aria-hidden=true],[inert]')) continue;
       const r = b.getBoundingClientRect();

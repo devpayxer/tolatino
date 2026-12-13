@@ -73,9 +73,9 @@ const esDe = async (p, tel) => (await yo(p))?.telefono === '+1' + tel;
     await p.getByLabel('Código').fill(await p.locator('[data-modo-pruebas] b').innerText());
     await boton(p, 'Verificar').first().click();
     if (hoja === 'ver') return;
-    await espera(async () => !p.url().includes('/entrar') || (await p.getByText(/Entra la próxima vez con/).count()) > 0);
+    ok(await espera(async () => !p.url().includes('/entrar') || (await p.getByText(/Entra la próxima vez con/).count()) > 0), 'esperaba: entra a la cuenta u ofrece la llave');
     if (!p.url().includes('/entrar')) return;
-    if (await p.getByText(/Entra la próxima vez con/).count()) { await boton(p, 'Ahora no').first().click(); await espera(() => !p.url().includes('/entrar')); }
+    if (await p.getByText(/Entra la próxima vez con/).count()) { await boton(p, 'Ahora no').first().click(); ok(await espera(() => !p.url().includes('/entrar')), 'esperaba: sale de /entrar'); }
   };
   try {
     console.log('1 · Teléfono 390 (iPhone): Entrar ofrece la llave solo donde se puede; código → la hoja «Entra la próxima vez con Face ID» (una vez) → registrar');
@@ -179,7 +179,7 @@ const esDe = async (p, tel) => (await yo(p))?.telefono === '+1' + tel;
       const c = await navigator.credentials.create({ publicKey: { ...o, challenge: b(o.challenge), user: { ...o.user, id: b(o.user.id) }, excludeCredentials: [] } });
       return { id: c.id, rawId: t(c.rawId), type: c.type, clientExtensionResults: {}, response: { clientDataJSON: t(c.response.clientDataJSON), attestationObject: t(c.response.attestationObject), transports: ['internal'] } };
     }, r2.opciones);
-    await salir(p); await porSms(p, MARI); await espera(() => p.url().endsWith('/cuenta'));
+    await salir(p); await porSms(p, MARI); ok(await espera(() => p.url().endsWith('/cuenta')), 'esperaba: llega a /cuenta');
     ok((await api(p, '/api/cuenta/llave/registro', { respuesta: regY })).error === 'reto_vencido', 'el reto de registro de otra cuenta (y otro dispositivo) → no');
     // Un intento ajeno no le gasta el reto a nadie (no coincide ni la cuenta ni el dispositivo); a ella sí le sirve, UNA vez.
     ok((await api(q, '/api/cuenta/llave/registro', { respuesta: regY })).ok === true, 'a Yaritza su reto le sigue sirviendo (el intento ajeno no lo gastó)');
@@ -292,7 +292,7 @@ const esDe = async (p, tel) => (await yo(p))?.telefono === '+1' + tel;
     ok(st.slice(0, -1).every((x) => x === 200) && st[st.length - 1] === 429, `al pasar passkey_retos_hora retos por dirección por hora (${topeR} en la prueba) → 429`);
     altos(); await configLista();
     // Tope: Yaritza agrega una llave (la del clon se quitó); con passkey_max = 1, una segunda → no (la app y la base).
-    await porSms(q, YARI); await espera(() => q.url().endsWith('/cuenta'));
+    await porSms(q, YARI); ok(await espera(() => q.url().endsWith('/cuenta')), 'esperaba: llega a /cuenta');
     await Bq.cdp.send('WebAuthn.clearCredentials', { authenticatorId: Bq.aid });
     await q.goto(B + '/cuenta/ajustes/privacidad'); await q.getByText(/Agregar .* en este dispositivo/).first().click();
     ok(await espera(() => sql(`select count(*) from passkeys where user_id = '${IDS.Y}' and revoked_at is null`) === '1'), 'Yaritza agrega otra llave');
@@ -327,7 +327,7 @@ const esDe = async (p, tel) => (await yo(p))?.telefono === '+1' + tel;
 
     console.log('12 · Super Admin: Usuarios 360° › Seguridad (revocar con motivo, aviso y auditoría), el permiso, Sistema › Equipo');
     const G = await nuevo(1360), a = G.p;
-    await porSms(a, ADM); await espera(() => !a.url().includes('/entrar'));
+    await porSms(a, ADM); ok(await espera(() => !a.url().includes('/entrar')), 'esperaba: sale de /entrar');
     await a.goto(B + `/admin/usuarios/${IDS.Y}?tab=seguridad`); await a.getByText(/LLAVES DE ACCESO · 1 VIVA/).first().waitFor();
     const ta = await texto(a);
     ok(ta.includes('Agregada') && /última vez|sin usar todavía/.test(ta) && ta.includes('QUITADA') && ta.includes('la quitó el sistema') && !ta.includes(kY[1]), 'el 360°: cada llave con su dispositivo, cuándo se agregó, la última vez y las quitadas (sin el id de la credencial)');
@@ -346,7 +346,7 @@ const esDe = async (p, tel) => (await yo(p))?.telefono === '+1' + tel;
     const kY2c = sql(`select credential_id from passkeys where id = ${kY2[0]}`);
     ok((await conLlave(q, kY2c)).error === 'llave_desconocida' && (await yo(q)) === null, 'esa llave ya no entra');
     // Permiso: un rol sin usr:editar no ve «Revocar» (y la acción lo revisa en el servidor: guardián accionesConAcceso).
-    await porSms(e, DAYA); await espera(() => !e.url().includes('/entrar'));
+    await porSms(e, DAYA); ok(await espera(() => !e.url().includes('/entrar')), 'esperaba: sale de /entrar');
     await e.setViewportSize({ width: 1360, height: 900 });
     sql(`update staff_members set role = 'lectura' where user_id = '${IDS.D}'`);
     await e.goto(B + `/admin/usuarios/${IDS.M}?tab=seguridad`); await e.getByText(/LLAVES DE ACCESO/).first().waitFor();

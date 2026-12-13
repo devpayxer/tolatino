@@ -213,7 +213,7 @@ const reset = () => {
     return h.url().match(/I-\d+/)[0];
   })();
   await luis.goto(`${B}/panel/${FE}/hoy?det=insc:${I1}`); await clic(detalle(luis).getByRole('button', { name: 'Confirmar', exact: true }));
-  await espera(() => sql(`select status from operations where number = '${I1}'`), 'confirmed');
+  ok(await espera(() => sql(`select status from operations where number = '${I1}'`), 'confirmed') === 'confirmed', 'esperaba en la base «confirmed»');
   sql(`update operations set status = 'done', done_at = now() where number = '${I1}'`); // la charla ya pasó
   await h.goto(`${B}/insc/${I1}`); await clic(h.getByRole('button', { name: 'Ayuda con la iglesia' })); await h.waitForURL(/\/insc\/I-\d+\/ayuda(\?|$)/); await pasarHoja(h);
   const k = h.locator('[data-pantalla="APP-NEG-CITA-AYUDA"]'); await k.getByText('¿Qué pasó?').first().waitFor();

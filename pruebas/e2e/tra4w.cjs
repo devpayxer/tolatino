@@ -24,7 +24,7 @@ const esperaV = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f();
   // ── 1. Lo que vendes y la herramienta ──
   await h.goto(B + `/panel/${F}/vendes`);
   ok(await espera(h.getByText('Salidas y asientos')) && await espera(h.getByText(/asientos libres (hoy|mañana)/)), 'Lo que vendes: «Salidas y asientos» con su resumen');
-  await h.goto(B + `/panel/${F}/vendes/herramienta`); await espera(h.getByText(/SALIDAS DE (HOY|MAÑANA)|PRÓXIMAS SALIDAS/));
+  await h.goto(B + `/panel/${F}/vendes/herramienta`); ok(await espera(h.getByText(/SALIDAS DE (HOY|MAÑANA)|PRÓXIMAS SALIDAS/)), 'esperaba: h.getByText(/SALIDAS DE (HOY|MAÑANA)|PRÓXIMAS SALIDAS/)');
   await h.screenshot({ path: OUT + 't1-herramienta-d.png', fullPage: true });
   // 9b-3 · La salida es la PRIMERA que la herramienta muestra (lib/transporte.ts salidasDe): de un servicio por asiento vivo y a una hora que el servicio
   // todavía tiene. Una salida que quedó de una hora quitada (la vuelta anterior) no sale en la página y la prueba esperaba que bajara (dos veces seguidas).

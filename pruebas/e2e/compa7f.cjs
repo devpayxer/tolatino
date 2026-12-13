@@ -80,7 +80,7 @@ const FIJA = 'Gracias por escribir a Sabor Dominicano. Ahora estamos cerrados; t
     ok(await espera(() => { const th = TH(); return !!th && filas(th).length > antes; }), `el cliente escribió «${q.slice(0, 40)}»`);
     if (compa) ok(await espera(() => /^auto\*\|/.test(ultima())), '  … y contestó El Compa');
     else await dormir(3500);
-    await espera(async () => !(await p.getByText(/El Compa está escribiendo…/).count()), 8000);
+    /* espera-sin-comprobar: espera a que El Compa deje de escribir; la respuesta ya se comprobó arriba y el llamador la comprueba */ await espera(async () => !(await p.getByText(/El Compa está escribiendo…/).count()), 8000);
     return ultima();
   };
 
@@ -318,7 +318,7 @@ const FIJA = 'Gracias por escribir a Sabor Dominicano. Ahora estamos cerrados; t
   const foto = async () => {
     resetHilo(); await pmD.goto(B + `/cuenta/mensajes/${NEG}`); await caja(pmD).waitFor();
     await hidratado(caja(pmD)); await caja(pmD).fill(Q); await (await hidratado(pmD.getByRole('button', { name: 'Enviar' }))).click();
-    await espera(() => !!TH() && filas().length >= 1); await dormir(4000);
+    ok(await espera(() => !!TH() && filas().length >= 1), 'esperaba: !!TH() && filas().length >= 1'); await dormir(4000);
     await pmD.goto(B + `/cuenta/mensajes/${NEG}`); await caja(pmD).waitFor(); await pmD.waitForTimeout(500);
     const cliente = norm(await pmD.innerText('[data-screen-label="Mi cuenta · chat con el negocio"]')), db = filas().join('¦');
     await pd.goto(B + `/panel/${NEG}/mensajes`); await pd.waitForLoadState('networkidle'); const lista = limpioC(await pd.innerText('main'));

@@ -59,7 +59,7 @@ const limpiar = () => {
     await pa.locator('button, [role=button]').filter({ hasText: /^Guardar$/ }).last().click();
     ok(await espera(async () => /Lenguaje interno/.test(await texto(pa))), 'con lenguaje interno («bloque 4j») no se guarda y lo dice');
     ok(+sql(`select count(*) from help_edits where slug = '${S}'`) === E0, 'y nada quedó en la base');
-    await pa.goto(B + '/admin/textos?ed=' + S); await espera(async () => (await texto(pa)).includes('Preguntas frecuentes'));
+    await pa.goto(B + '/admin/textos?ed=' + S); ok(await espera(async () => (await texto(pa)).includes('Preguntas frecuentes')), 'esperaba: (await texto(pa)).includes(Preguntas frecuentes)');
     await pa.locator('button, [role=button]').filter({ hasText: /^Editar$/ }).nth(secsEs.indexOf(SEC)).click();
     await pa.locator('textarea').first().fill(NUEVO);
     await pa.screenshot({ path: OUT + 'e9f5-campo-1360.png', fullPage: true });
@@ -90,7 +90,7 @@ const limpiar = () => {
     ok(!/570555|Faltaba un caso/.test(JSON.stringify(j)), 'ni quién ni el motivo');
 
     console.log('3 · Deshacer vuelve al texto de antes');
-    await pa.goto(B + '/admin/textos?ed=' + S); await espera(async () => (await texto(pa)).includes('EDITADA'));
+    await pa.goto(B + '/admin/textos?ed=' + S); ok(await espera(async () => (await texto(pa)).includes('EDITADA')), 'esperaba: (await texto(pa)).includes(EDITADA)');
     await pa.locator('button, [role=button]').filter({ hasText: /^Deshacer$/ }).first().click();
     await pa.getByText('Se publicó por error.').first().click();
     await pa.locator('button, [role=button]').filter({ hasText: /^Deshacer$/ }).last().click();
@@ -114,7 +114,7 @@ const limpiar = () => {
     ok(await espera(async () => (await texto(pa)).includes('COPY AND PAGES · HELP · EDIT') && (await texto(pa)).includes('EDITS OF THIS ARTICLE')), 'en inglés: «COPY AND PAGES · HELP · EDIT», «EDITS OF THIS ARTICLE»');
     await ca.addCookies([{ name: 'tl_lang', value: 'es', url: B }]);
     const ct = await ctxTel(b), pt = await ct.newPage(); abiertas.push(ct); await entrarComo(pt, ADM);
-    await pt.goto(B + '/admin/textos?ed=' + S); await espera(async () => (await texto(pt)).includes('Preguntas frecuentes'));
+    await pt.goto(B + '/admin/textos?ed=' + S); ok(await espera(async () => (await texto(pt)).includes('Preguntas frecuentes')), 'esperaba: (await texto(pt)).includes(Preguntas frecuentes)');
     ok(await sinDesborde(pt, 'editor'), 'el editor en el teléfono, sin desborde (390)');
     await pt.screenshot({ path: OUT + 'e9f5-editor-390.png', fullPage: true });
     console.log(`\n${n} ✓ · ayu9f5`);
