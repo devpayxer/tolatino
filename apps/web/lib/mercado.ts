@@ -2,7 +2,7 @@ import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
 import { comisionDeRegla, registrarRetencion, retenerPedido, soltarRetencion, soltarSuelta, SWEEP, tarjetaDe, vendedorDeOperacion, type Retenida } from "./cobros";
-import { decidirAlcohol, decisionDeOperacion, edadAlPedir } from "./alcohol-venta";
+import { alcoholOkSql, decidirAlcohol, decisionDeOperacion, edadAlPedir, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
 import type { MotivoAlcohol } from "./alcohol-comun";
 import { sinSoltarCliente, soltadaO, vistaSoltada, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
@@ -84,7 +84,7 @@ export type OpcionesMerc = {
   negocio: { id: string; nombre: string; dir: string; foto: string | null; tel: string | null };
   pk: boolean; env: boolean; fee: number; free: number; min: number; zona: number; sub: "call" | "similar" | "no"; ebt: boolean; tarjeta: boolean;
   cargos: ReglaCargos; // BO · la regla del cargo de servicio y del pedido pequeño de la ciudad (solo con tarjeta; la pantalla solo la muestra)
-  // 9al-5 · edad: 21 = de 21+ (la pantalla pinta «21+»); puede: lo de 21+ solo si es alcohol que la base deja vender (alcohol_vendible, 0442).
+  // 9al-5 · edad: 21 = de 21+ (la pantalla pinta «21+»); puede: lo que es alcohol (esAlcoholSql) solo si la base lo deja vender (alcoholOkSql, 0442).
   dias: DiaMerc[]; prods: { id: string; name: Bi; cents: number; k: string; tax: number; foto: string | null; opc: { t: Bi; o: Bi[] } | null; puede: boolean; edad: number }[];
   dir: { id: string; label: string; street: string; mi: number | null; dentro: boolean } | null;
 };
@@ -96,9 +96,9 @@ export async function opcionesMercado(negocio: string, userId: string | null): P
   const r = (await c.query<{ sub_default: OpcionesMerc["sub"]; slot_cap: number; ebt: boolean }>(`select sub_default, slot_cap, ebt from retail_settings where business_id = $1`, [negocio])).rows[0];
   const P = (await c.query<{ id: string; name: Bi; cents: number; k: string; tax: number; foto: string | null; puede: boolean; edad: number; g: { name: Bi; options: { es: string; en: string; on: boolean }[] } | null }>(
     `select i.id::text, i.name, coalesce(oferta_precio(i.id, $3::uuid), i.price_cents) as cents, coalesce(i.shop_kind, 'unid') as k, i.tax_pct::float as tax, i.photos[1] as foto, i.age_min as edad,
-            (i.sell and not i.in_store_only and (i.age_min = 0 or alcohol_vendible(i.id)) and i.status = 'live' and not ${AGOTADO_SQL("i", "$2")}) as puede,
+            (i.sell and not i.in_store_only and ${alcoholOkSql("i")} and i.status = 'live' and not ${AGOTADO_SQL("i", "$2")}) as puede,
             (select jsonb_build_object('name', g.name, 'options', g.options) from option_groups g where g.id = any(i.group_ids) and g.required and g.removed_at is null order by g.id limit 1) as g
-       from items i where i.business_id = $1 and i.module = 'shop' and i.removed_at is null order by i.sort, i.id limit 200`, [negocio, b.tz, userId])).rows;
+       from items i ${VENTA_NEGOCIO_SQL("$1")} where i.business_id = $1 and i.module = 'shop' and i.removed_at is null order by i.sort, i.id limit 200`, [negocio, b.tz, userId])).rows;
   const T = await tarjetaDe(negocio);
   const d = userId ? await dirEntrega(c, userId, negocio, b.zone_mi, null) : null;
   return {
@@ -162,9 +162,9 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     const ids = [...new Set(lineas.map((l) => String(l?.item ?? "")).filter((x) => ID.test(x)))];
     const I = (await c.query<{ id: string; name: Bi; cents: number; k: string; tax: number; puede: boolean; g: { name: Bi; options: { es: string; en: string; on: boolean }[] } | null; stk: string; left: number }>(
       `select i.id::text, i.name, coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) as cents, coalesce(i.shop_kind, 'unid') as k, i.tax_pct::float as tax, i.stock_mode as stk, i.stock_left as left,
-              (i.sell and not i.in_store_only and (i.age_min = 0 or alcohol_vendible(i.id)) and i.status = 'live' and not ${AGOTADO_SQL("i", "$3")}) as puede,
+              (i.sell and not i.in_store_only and ${alcoholOkSql("i")} and i.status = 'live' and not ${AGOTADO_SQL("i", "$3")}) as puede,
               (select jsonb_build_object('name', g.name, 'options', g.options) from option_groups g where g.id = any(i.group_ids) and g.required and g.removed_at is null order by g.id limit 1) as g
-         from items i where i.business_id = $1 and i.module = 'shop' and i.removed_at is null and i.id = any($2::bigint[]) for update of i`, [b.id, ids, b.tz, userId])).rows;
+         from items i ${VENTA_NEGOCIO_SQL("$1")} where i.business_id = $1 and i.module = 'shop' and i.removed_at is null and i.id = any($2::bigint[]) for update of i`, [b.id, ids, b.tz, userId])).rows;
     const L: { it: (typeof I)[number]; q: number; peso: boolean; tot: number; ops: { g: Bi; o: Bi }[] }[] = [];
     for (const l of lineas) {
       const it = I.find((x) => x.id === String(l?.item ?? ""));
@@ -266,6 +266,9 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
   } catch (e) {
     await c.query("rollback").catch(() => undefined);
     if (retenido) await soltarSuelta(retenido.pi, retenido);
+    // 9al-5 · Lo que la base vuelve a exigir al confirmar (alc_venta, alc_edad, alc_licencia…) es un «no» con su texto ES/EN, no un error 500.
+    const A = errorAlcohol(e);
+    if (A) return { ...no(A.es, A.en), alcohol: { motivo: A.motivo, items: [] } };
     throw e;
   } finally { c.release(); }
 }
@@ -509,11 +512,19 @@ export async function decidirSustituto(userId: string, numero: string, prop: str
     // 9n-4 · Un sustituto por libra entra como línea por peso (lb pedidas = las de la línea que no había): se pesa con su foto como las demás.
     if (si) await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, sub_of, weight_est) values ($1::bigint, $2, $3::jsonb, $4, $5, $6, $7, $8::bigint, $9)`,
       [o.id, cp.p.item, JSON.stringify(cp.p.name), cp.p.lb ? 1 : cp.p.q, cp.p.cents, Math.round(cp.p.cents * (cp.p.lb ?? cp.p.q)), cp.p.tax, cp.line, cp.p.lb ?? null]);
-    // 9al-5 · Con el sustituto dentro, el pedido entero vuelve a pasar por LA decisión del alcohol (límite, hora, edad…): si no, no se acepta y no queda nada.
-    if (si) { const A = await decisionDeOperacion(c, o.id); if (!A.ok) throw new SinAlcohol(A.msg); }
+    // 9al-5 · Si el sustituto es alcohol, el pedido entero vuelve a pasar por LA decisión (límite, hora, edad…): si no, no se acepta y no queda nada.
+    if (si && (await c.query<{ a: boolean }>(`select ${esAlcoholSql("i")} as a from items i where i.id = $1::bigint`, [cp.p.item])).rows[0]?.a) {
+      const A = await decisionDeOperacion(c, o.id);
+      if (!A.ok) throw new SinAlcohol(A.msg);
+    }
     await ev(c, o.id, si ? "sub_ok" : "sub_no", "user", userId, si ? { es: `Aceptó el cambio: ${cp.p.name.es}`, en: `Accepted the swap: ${cp.p.name.en || cp.p.name.es}` } : { es: "No quiso el cambio: se quita y no se cobra", en: "Declined the swap: removed and not charged" });
     return { ok: true };
-  }); } catch (e) { if (e instanceof SinAlcohol) return no(e.msg.es, e.msg.en); throw e; }
+  }); } catch (e) {
+    if (e instanceof SinAlcohol) return no(e.msg.es, e.msg.en);
+    const A = errorAlcohol(e); // lo que la base vuelve a exigir al confirmar: su texto, no un 500
+    if (A) return no(A.es, A.en);
+    throw e;
+  }
   if (r.ok) await avisar(numero, "biz_merc_sust", { respuesta: si ? { es: "aceptó", en: "accepted" } : { es: "no quiso", en: "declined" } });
   return r;
 }
@@ -751,8 +762,9 @@ export async function noHay(negocio: string, numero: string, linea: string, sust
     await c.query(`update operation_lines set status = 'out', weight_final = null, weigh_photo_id = null where id = $1::bigint`, [linea]);
     if (sustituto) {
       const s = (await c.query<{ name: Bi; cents: number; tax: number; k: string }>(
-        `select name, coalesce(oferta_precio(id, $3::uuid), price_cents) as cents, tax_pct::float as tax, coalesce(shop_kind, 'unid') as k from items where id = $1::bigint and business_id = $2 and module = 'shop' and removed_at is null and status = 'live' and sell and not in_store_only
-            and (age_min = 0 or (alcohol_vendible(id) and exists (select 1 from operations x where x.id = $4::bigint and x.alcohol)))`, [sustituto, negocio, o.uid, o.id])).rows[0];
+        `select name, coalesce(oferta_precio(id, $3::uuid), price_cents) as cents, tax_pct::float as tax, coalesce(shop_kind, 'unid') as k from items ${VENTA_NEGOCIO_SQL("$2")}
+          where id = $1::bigint and business_id = $2 and module = 'shop' and removed_at is null and status = 'live' and sell and not in_store_only
+            and (not ${esAlcoholSql("items")} or (exists (select 1 from operations x where x.id = $4::bigint and x.alcohol) and ${alcoholOkSql("items")}))`, [sustituto, negocio, o.uid, o.id])).rows[0];
       // 9al-5 · De 21+ solo un alcohol que la base deja vender y en un pedido que ya lleva alcohol (el cliente lo acepta y, al aceptarlo, el pedido entero
       // vuelve a pasar por LA decisión: decidirSustituto). Nunca alcohol en un pedido sin alcohol (su cobro no salió a nombre del negocio).
       if (!s || sustituto === l.item) return no("Ese producto no se puede ofrecer.", "That product cannot be offered.");

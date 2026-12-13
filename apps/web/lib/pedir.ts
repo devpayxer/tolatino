@@ -17,7 +17,7 @@ import { precioVistoVale, reglaVistaVale, type PrecioVisto } from "./margenes-ca
 import { cargosDe, type ReglaCargos } from "./margenes-calculo";
 import { congelarDrive, reglaDriveDe } from "./drive-dinero";
 import { cargoDrive, claveDrive, pedidoParaDrive, reglaDriveVistaVale } from "./drive-dinero-calculo";
-import { decidirAlcohol, edadAlPedir, EN_LA_MANO } from "./alcohol-venta";
+import { alcoholOkSql, decidirAlcohol, edadAlPedir, EN_LA_MANO, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
 import type { MotivoAlcohol } from "./alcohol-comun";
 
 /* El menú que ve el cliente (pestaña Menú de la ficha, Resumen · menú y checkout) y las reglas del pedido de Comida
@@ -51,7 +51,7 @@ export type PItem = {
   ago: boolean; left: number | null; maxQ: number; extra: number; nosell: boolean; hrsOff: boolean; hrsL: string | null; hasta: number | null;
   pick: boolean; dlv: boolean; // se pide para pickup / para delivery (Panel · Menú › Se piden)
   was: number | null; // C-008 · el precio del menú cuando una oferta en vivo (Novedades) lo baja: sale tachado. Nunca un número escrito a mano.
-  edad: number; // 9al-5 · 21 = de 21+ (la pantalla pinta «21+»); si se puede pedir lo dice nosell (solo alcohol con licencia y todo encendido: alcohol_vendible)
+  edad: number; // 9al-5 · 21 = de 21+ (la pantalla pinta «21+»); si se puede pedir lo dice nosell (lo que es alcohol, solo si la base lo vende: alcoholOkSql)
 };
 export type PGrp = { id: string; name: string; req: boolean; max: number; o: { l: string; k: string; cents: number; off: boolean }[] };
 export type PSec = { id: string; name: string; note: string; items: string[] };
@@ -186,8 +186,9 @@ type FilaItem = {
   id: string; sec: string; name: Bi; desc: Bi; cents: number; base: number; tax: number; photos: string[]; sell: boolean; ch: string[]; agotado: boolean; stk: string; quedan: number;
   maxQ: number; tags: string[]; extra: number; feat: boolean; avail: string; av: Av | null; grp: string[]; sec_avail: string; sec_av: Av | null;
   /* 9al-5 · 21+ y «solo en la tienda»: antes el menú de Comida no los miraba (un plato marcado solo en la tienda o de 21+ se podía pedir). Ahora no se
-     pide nada que sea solo en la tienda, y lo de 21+ solo si es alcohol que la base deja vender (alcohol_vendible, 0442). alc = su clase (o null). */
-  edad: number; tienda: boolean; alc: string | null; alc_ok: boolean;
+     pide nada que sea solo en la tienda, y lo que es alcohol (es_alc: el predicado de la base, lib/alcohol-venta.ts › esAlcoholSql) solo si la base lo
+     deja vender (alc_ok: alcohol_negocio_venta una vez por consulta y alcohol_articulo_ok por fila, 0442). alc = su clase (o null). */
+  edad: number; tienda: boolean; alc: string | null; es_alc: boolean; alc_ok: boolean;
 };
 /* Precio: el de la oferta en vivo (Novedades) si la hay para esta persona; si no, el del menú. Lo mismo al mostrar y al cobrar. */
 async function filas(c: Q, negocio: string, tz: string, lock = false, userId: string | null = null) {
@@ -198,8 +199,8 @@ async function filas(c: Q, negocio: string, tz: string, lock = false, userId: st
       `select i.id::text, i.section_id::text as sec, i.name, i.descr as "desc", coalesce(oferta_precio(i.id, $2::uuid), i.price_cents) as cents, i.price_cents as base, i.tax_pct::float as tax, i.photos, i.sell, i.channels as ch,
               ${AGOTADO_SQL("i", tzq)} as agotado, i.stock_mode as stk, ${QUEDAN_SQL("i", tzq)} as quedan, i.max_qty as "maxQ", i.tags, i.extra_min as extra,
               i.featured as feat, i.avail, i.av, array(select x::text from unnest(i.group_ids) x) as grp, s.avail as sec_avail, s.av as sec_av,
-              i.age_min as edad, i.in_store_only as tienda, i.alcohol_class as alc, (i.age_min > 0 and alcohol_vendible(i.id)) as alc_ok
-         from items i join item_sections s on s.id = i.section_id and s.removed_at is null and s.visible
+              i.age_min as edad, i.in_store_only as tienda, i.alcohol_class as alc, ${esAlcoholSql("i")} as es_alc, ${alcoholOkSql("i")} as alc_ok
+         from items i join item_sections s on s.id = i.section_id and s.removed_at is null and s.visible ${VENTA_NEGOCIO_SQL("$1")}
         where i.business_id = $1 and ${PLATO_VIVO("i")}
         order by s.sort, s.id, i.sort, i.id${lock ? " for update of i" : ""}`, [negocio, userId]);
   const qG = () => c.query<{ id: string; name: Bi; required: boolean; max_pick: number; options: { es: string; en: string; cents: number; on: boolean }[] }>(
@@ -236,7 +237,7 @@ function armar(b: Base, F: Awaited<ReturnType<typeof filas>>, est: PEstado, es: 
     items[i.id] = {
       id: i.id, sec: i.sec, name: tx(i.name, es), desc: tx(i.desc, es), cents: i.cents, tax: i.tax, img: i.photos[0] ?? null, tags: i.tags, grp,
       ago: i.agotado || (i.stk !== "none" && i.quedan <= 0) || reqAgotado, left: i.stk !== "none" ? Math.max(0, i.quedan) : null, maxQ: i.maxQ, extra: i.extra,
-      nosell: !i.sell || i.tienda || (i.edad > 0 && !i.alc_ok), edad: i.edad, hrsOff: !!own?.off, hrsL: i.avail === "own" ? own?.l ?? null : null, hasta: own?.hasta ?? null, pick: i.ch.includes("pick"), dlv: i.ch.includes("dlv"),
+      nosell: !i.sell || i.tienda || !i.alc_ok, edad: i.edad, hrsOff: !!own?.off, hrsL: i.avail === "own" ? own?.l ?? null : null, hasta: own?.hasta ?? null, pick: i.ch.includes("pick"), dlv: i.ch.includes("dlv"),
       was: i.base > i.cents ? i.base : null,
     };
     sec.items.push(i.id);
@@ -401,16 +402,18 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     const sub = L.reduce((a, x) => a + x.unit * x.q, 0);
     // 9n-21 · Cupón para seguidores: lo decide el servidor (lib/cupon-seguidores.ts) con el candado del negocio puesto; el descuento lo pone el
     // negocio y el impuesto va sobre lo que queda.
+    // 9al-5 (plan alcohol §4.5) · El cupón nunca toca el alcohol: su base (y su compra mínima) es solo lo que no es alcohol (es_alc, el predicado de la base),
+    // y el descuento no rebaja el impuesto del alcohol.
+    const baseCupon = L.filter((x) => !x.it.es_alc).reduce((a, x) => a + x.unit * x.q, 0);
     let desc = 0, cup: Extract<Awaited<ReturnType<typeof cuponDe>>, { ok: true }> | null = null;
     if (typeof p.cupon === "string" && p.cupon.trim()) {
-      // 9al-5 (plan alcohol §4.5) · El cupón nunca toca el alcohol: su base (y su compra mínima) es solo lo que no es alcohol ni 21+.
-      // Dentro de este bloque `sub` es esa base (sombrea al subtotal de fuera, que sigue siendo el de todo el pedido).
-      const sub = L.filter((x) => !x.it.alc && !(x.it.edad > 0)).reduce((a, x) => a + x.unit * x.q, 0);
-      const r = await cuponDe(c, b.id, p.cupon, userId, sub);
+      const r = await cuponDe(c, b.id, p.cupon, userId, baseCupon);
       if (!r.ok) { await c.query("rollback"); return no(r.msg.es, r.msg.en, { cupon: true }); }
       cup = r; desc = r.off;
     }
-    const tax = impuestoConDescuento(Math.round(L.reduce((a, x) => a + (x.unit * x.q * x.tax) / 100, 0)), sub, desc);
+    const impNoAlcohol = Math.round(L.filter((x) => !x.it.es_alc).reduce((a, x) => a + (x.unit * x.q * x.tax) / 100, 0));
+    const impAlcohol = Math.round(L.filter((x) => x.it.es_alc).reduce((a, x) => a + (x.unit * x.q * x.tax) / 100, 0));
+    const tax = impuestoConDescuento(impNoAlcohol, baseCupon, desc) + impAlcohol;
     // Delivery: la dirección de la persona dentro de la zona, el mínimo, el envío (gratis desde) y la propina.
     let envio = 0, propina = 0, dir: DirEntrega | null = null;
     const D = est.dlv;
@@ -545,6 +548,9 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
   } catch (e) {
     await c.query("rollback").catch(() => undefined);
     if (retenido) await soltarSuelta(retenido.pi, retenido); // se retuvo y el pedido no se guardó: se suelta completo (y alerta si Stripe no la suelta)
+    // 9al-5 · Lo que la base vuelve a exigir al confirmar (alc_venta, alc_edad, alc_licencia…) es un «no» con su texto ES/EN, no un error 500.
+    const A = errorAlcohol(e);
+    if (A) return no(A.es, A.en, { alcohol: { motivo: A.motivo, items: [] } });
     throw e;
   } finally {
     c.release();

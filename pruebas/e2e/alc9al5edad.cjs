@@ -5,8 +5,9 @@
 //   2. LA decisión: sin declaración vigente → «edad»; menor → «edad»; con 21+ → vende (licencia, regla, ml); sin alcohol → no decide; lo de solo en la
 //      tienda (tabaco) nunca.
 //   3. La base, como la app: una operación con alcohol sin 21+ no nace (alc_edad); con 21+ nace con su declaración y la ata al pedido (sin que la app
-//      toque age_attestations); con otra licencia no (alc_licencia); no se le pone alcohol después (alc_congelado); una línea de alcohol solo en una
-//      operación con alcohol (alc_linea); al confirmar se vuelve a decidir (alc_venta: un segundo pedido con alcohol activo).
+//      toque age_attestations); con otra licencia no (alc_licencia); no se le pone alcohol después ni cambia su licencia, regla, ml o declaración
+//      (alc_congelado); una línea de alcohol solo en una operación con alcohol y nunca un 21+ sin clase (alc_linea); al confirmar se vuelve a decidir, también
+//      al cambiar la cantidad (alc_venta: el límite, un segundo pedido con alcohol activo).
 // Uso: DATABASE_URL=… node pruebas/e2e/alc9al5edad.cjs
 const { base } = require('../lib/alcohol-venta-base.cjs');
 let checks = 0, fallas = 0;
@@ -68,6 +69,25 @@ const { q1, AV, pista, comoApp, persona, hace, negocio, mundo, decidir, motivo, 
       ok(l1 === null, 'la línea de alcohol en su pedido: al confirmar la base vuelve a decidir y vende', l1);
       const cl = await c.query(`select alcohol_class, alcohol_ml from operation_lines where operation_id = $1::bigint`, [op]).then((r) => r.rows[0]);
       ok(cl?.alcohol_class === 'cerveza' && cl.alcohol_ml === 355, 'la línea copia la clase y el tamaño del artículo', cl);
+      ok((await pista(c, () => comoApp(c, () => linea(c, op, N.I.tabaco)))) === 'alc_linea', 'un artículo de 21+ sin clase (tabaco), aun en un pedido con alcohol: no (alc_linea)');
+      // Lo que se fijó al nacer no cambia (ni como la app ni como la dueña de la base).
+      ok((await pista(c, () => comoApp(c, () => c.query(`update operations set alcohol_license_id = null where id = $1::bigint`, [op])))) === 'alc_congelado', 'la licencia del pedido no cambia (alc_congelado)');
+      ok((await pista(c, () => comoApp(c, () => c.query(`update operations set alcohol_ml = '{}'::jsonb where id = $1::bigint`, [op])))) === 'alc_congelado', 'los ml del pedido no cambian (alc_congelado)');
+      ok((await pista(c, () => c.query(`update operations set alcohol_rule_id = null, alcohol_attestation_id = null where id = $1::bigint`, [op]))) === 'alc_congelado', 'ni la dueña de la base cambia la regla o la declaración (alc_congelado)');
+      // Al cambiar la cantidad la base vuelve a decidir: 17 × 355 ml = 6035 ml pasan el límite (5678 ml).
+      const l3 = await pista(c, () => comoApp(c, async () => { await c.query(`update operation_lines set qty = 17, line_total_cents = 17 * unit_price_cents where operation_id = $1::bigint`, [op]); await c.query('set constraints operation_lines_alcohol_venta immediate'); }));
+      ok(l3 === 'alc_venta', 'subir la cantidad por encima del límite: la base no lo deja al confirmar (alc_venta)', l3);
+      const l4 = await pista(c, () => comoApp(c, async () => { await c.query(`update operation_lines set qty = 3, line_total_cents = 3 * unit_price_cents where operation_id = $1::bigint`, [op]); await c.query('set constraints operation_lines_alcohol_venta immediate'); }));
+      ok(l4 === null, '…dentro del límite sí', l4);
+      // Una línea que SALE (devuelta sin ID, 9al-6) no vuelve a decidir: con la venta ya apagada, el pedido igual se cierra; cambiarle la cantidad, no.
+      await c.query('savepoint apagada');
+      await c.query(`update feature_flags set enabled = false where key = 'alcohol.venta'`);
+      await c.query('savepoint antes_de_cambiar');
+      const cambia = await pista(c, () => comoApp(c, async () => { await c.query(`update operation_lines set qty = 2, line_total_cents = 2 * unit_price_cents where operation_id = $1::bigint`, [op]); await c.query('set constraints operation_lines_alcohol_venta immediate'); }));
+      await c.query('rollback to savepoint antes_de_cambiar');
+      const sale = await pista(c, () => comoApp(c, async () => { await c.query(`update operation_lines set status = 'removed' where operation_id = $1::bigint`, [op]); await c.query('set constraints operation_lines_alcohol_venta immediate'); }));
+      await c.query('rollback to savepoint apagada');
+      ok(sale === null && cambia === 'alc_venta', `con la venta apagada: la línea de alcohol que sale (removed) deja cerrar el pedido (${sale ?? 'ok'}); cambiarle la cantidad vuelve a decidir (${cambia})`);
       // Un segundo pedido con alcohol mientras el primero sigue activo: la regla de un pedido activo a la vez lo frena al confirmar.
       const l2 = await pista(c, () => comoApp(c, async () => {
         const op2 = await operacion(c, N, ANA, { lic: si.licencia, regla: si.regla });

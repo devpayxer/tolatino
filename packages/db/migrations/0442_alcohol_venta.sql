@@ -58,12 +58,13 @@ create or replace function alcohol_candado_produccion() returns boolean language
   select legal_entorno() <> 'pruebas' and not exists (select 1 from platform_config c where c.key = 'alcohol.abogado_ok')
 $$;
 
--- La llave del candado la escribe solo quien es dueño de la tabla (una migración fechada); la app (Configuración, Super Admin) nunca.
+-- Las dos llaves del candado (alcohol.abogado_ok y «entorno», que decide legal_entorno) las escribe solo quien es dueño de la tabla (una migración fechada,
+-- la semilla del sandbox); la app (Configuración, Super Admin) nunca: ni crearlas, ni cambiarlas, ni borrarlas, ni renombrar otra clave a una de ellas.
 create or replace function platform_config_alcohol_abogado() returns trigger language plpgsql as $$
 begin
-  if (coalesce(case when tg_op = 'DELETE' then old.key else new.key end, '') = 'alcohol.abogado_ok' or (tg_op = 'UPDATE' and old.key = 'alcohol.abogado_ok'))
+  if (coalesce(case when tg_op = 'DELETE' then old.key else new.key end, '') in ('alcohol.abogado_ok', 'entorno') or (tg_op = 'UPDATE' and old.key in ('alcohol.abogado_ok', 'entorno')))
      and not pg_has_role(current_user, (select c.relowner from pg_class c where c.oid = 'platform_config'::regclass), 'member') then
-    raise exception 'platform_config: alcohol.abogado_ok solo lo pone una migración / alcohol.abogado_ok can only be set by a migration'
+    raise exception 'platform_config: alcohol.abogado_ok y entorno solo los pone una migración / alcohol.abogado_ok and entorno can only be set by a migration'
       using errcode = 'insufficient_privilege', hint = 'alc_candado';
   end if;
   return case when tg_op = 'DELETE' then old else new end;
@@ -200,14 +201,15 @@ declare
   lin jsonb; items jsonb; malos jsonb; ml jsonb := '{}'::jsonb; clases text[]; prohibida jsonb; ahora timestamptz := now();
   prog timestamptz := case when p_cuando > now() then p_cuando end;
 begin
-  -- Las líneas que deciden: las de un artículo con alcohol, de 21+ o marcado alcohol (lo demás no se decide aquí), sumadas por artículo.
+  -- Las líneas que deciden: las de un artículo de alcohol (EL predicado: de 21+, con clase o marcado alcohol; lib/alcohol-venta.ts › esAlcoholSql es el
+  -- mismo), sumadas por artículo. Lo demás no se decide aquí.
   select coalesce(jsonb_agg(jsonb_build_object('item', a.item, 'q', a.q) order by a.item), '[]'::jsonb) into lin
-    from (select (e->>'item')::bigint as item, sum(case when (e->>'q') ~ '^[0-9]{1,4}$' then (e->>'q')::integer else 0 end)::integer as q
+    from (select (e->>'item')::bigint as item, sum(case when (e->>'q') ~ '^[0-9]{1,4}(\.[0-9]{1,3})?$' then (e->>'q')::numeric else 0 end) as q
             from jsonb_array_elements(case when jsonb_typeof(p_lineas) = 'array' then p_lineas else '[]'::jsonb end) e
            where (e->>'item') ~ '^[0-9]{1,18}$' group by 1) a
     join items i on i.id = a.item
-   where i.alcohol_class is not null or i.age_min > 0 or i.restricted = 'alcohol';
-  select coalesce(jsonb_agg(a.item::text order by a.item), '[]'::jsonb) into items from jsonb_to_recordset(lin) as a(item bigint, q integer);
+   where (i.age_min > 0 or i.alcohol_class is not null or i.restricted = 'alcohol');
+  select coalesce(jsonb_agg(a.item::text order by a.item), '[]'::jsonb) into items from jsonb_to_recordset(lin) as a(item bigint, q numeric);
   if jsonb_array_length(items) = 0 then return jsonb_build_object('ok', true, 'alcohol', false); end if;
 
   -- 1 · produccion
@@ -236,13 +238,13 @@ begin
     return jsonb_build_object('ok', false, 'motivo', 'negocio', 'dato', null, 'items', items);
   end if;
   -- 5 · articulo
-  select coalesce(jsonb_agg(a.item::text order by a.item), '[]'::jsonb) into malos from jsonb_to_recordset(lin) as a(item bigint, q integer)
-   where a.q < 1 or not alcohol_articulo_ok(a.item, b.id, r.id, al.permiso_vino, al.permiso_rtd);
+  select coalesce(jsonb_agg(a.item::text order by a.item), '[]'::jsonb) into malos from jsonb_to_recordset(lin) as a(item bigint, q numeric)
+   where a.q < 1 or a.q <> trunc(a.q) or not alcohol_articulo_ok(a.item, b.id, r.id, al.permiso_vino, al.permiso_rtd);
   if jsonb_array_length(malos) > 0 then
     return jsonb_build_object('ok', false, 'motivo', 'articulo', 'dato', jsonb_build_object('items', malos), 'items', items);
   end if;
   -- 6 · limite (por clase: unidades × ml de una unidad)
-  for x in select i.alcohol_class as clase, sum(a.q * i.alcohol_ml)::integer as total from jsonb_to_recordset(lin) as a(item bigint, q integer) join items i on i.id = a.item group by i.alcohol_class order by 1 loop
+  for x in select i.alcohol_class as clase, sum(a.q * i.alcohol_ml)::integer as total from jsonb_to_recordset(lin) as a(item bigint, q numeric) join items i on i.id = a.item group by i.alcohol_class order by 1 loop
     if x.total > alcohol_limite_ml(r.id, x.clase, al.permiso_vino, al.permiso_rtd) then
       return jsonb_build_object('ok', false, 'motivo', 'limite', 'dato', jsonb_build_object('clase', x.clase, 'ml', x.total, 'max', alcohol_limite_ml(r.id, x.clase, al.permiso_vino, al.permiso_rtd)), 'items', items);
     end if;
@@ -264,7 +266,7 @@ begin
     return jsonb_build_object('ok', false, 'motivo', 'edad', 'dato', null, 'items', items);
   end if;
   -- 10 · modo
-  select coalesce(array_agg(distinct i.alcohol_class), '{}') into clases from jsonb_to_recordset(lin) as a(item bigint, q integer) join items i on i.id = a.item;
+  select coalesce(array_agg(distinct i.alcohol_class), '{}') into clases from jsonb_to_recordset(lin) as a(item bigint, q numeric) join items i on i.id = a.item;
   if p_modo = 'pickup' then
     if not nr.pickup then return jsonb_build_object('ok', false, 'motivo', 'modo', 'dato', jsonb_build_object('modo', 'pickup'), 'items', items); end if;
   elsif p_modo = 'delivery' then
@@ -276,10 +278,12 @@ begin
   end if;
   -- 11 · direccion (a domicilio: la dirección DE ESA PERSONA; su ciudad dice el estado)
   if p_modo = 'delivery' then
-    select a.geo, a.zip, a.geo_quality, ci.state into d from user_addresses a left join cities ci on ci.id = a.city_id
+    select a.geo, a.zip, a.geo_quality, a.state, ci.state as estado_ciudad into d from user_addresses a left join cities ci on ci.id = a.city_id
      where a.id = p_direccion and a.user_id = p_user and a.removed_at is null;
-    prohibida := case when not found then jsonb_build_object('motivo', 'ubicacion', 'zona', null, 'nombre', null)
+    prohibida := case when not found or d.state is null then jsonb_build_object('motivo', 'ubicacion', 'zona', null, 'nombre', null)
                       else alcohol_direccion_prohibida(d.geo, d.zip, d.state, d.geo_quality) end;
+    -- El estado guardado manda (fuera de PA: fuera_de_pa); si no coincide con el de su ciudad, la dirección no se sabe: ubicacion.
+    if prohibida is null and d.state is distinct from d.estado_ciudad then prohibida := jsonb_build_object('motivo', 'ubicacion', 'zona', null, 'nombre', null); end if;
     if prohibida is not null then
       return jsonb_build_object('ok', false, 'motivo', 'direccion', 'dato', prohibida, 'items', items);
     end if;
@@ -297,32 +301,41 @@ end $$;
 create or replace function alcohol_puede_vender_op(p_op bigint) returns jsonb language sql stable as $$
   select alcohol_puede_vender(o.business_id, o.user_id,
            (select coalesce(jsonb_agg(jsonb_build_object('item', l.item_id::text, 'q', l.qty)), '[]'::jsonb)
-              from operation_lines l where l.operation_id = o.id and l.item_id is not null and l.status <> 'out'),
+              from operation_lines l where l.operation_id = o.id and l.item_id is not null and l.status = 'ok'),
            o.mode, case when o.pay_mode = 'app' then 'tarjeta' else 'efectivo' end,
            case when (o.details #>> '{to,addressId}') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then (o.details #>> '{to,addressId}')::uuid end,
            case when o.scheduled_at > now() then o.scheduled_at end, o.id)
     from operations o where o.id = p_op
 $$;
 
--- Para pintar y filtrar el catálogo (los tres filtros de lib/mercado.ts, el menú, la ficha): los motivos 1 a 5 de UN artículo con las mismas funciones que
--- alcohol_puede_vender, y que el negocio tenga encendida al menos una forma (para recoger o a domicilio). El carrito, la hora, la edad y la dirección los
--- decide alcohol_puede_vender al pedir.
-create or replace function alcohol_vendible(p_item bigint) returns boolean language plpgsql stable cost 1000 as $$
-declare it record; lic bigint; al alcohol_licenses; r alcohol_rules; nr business_alcohol_rules;
+-- Para pintar y filtrar el catálogo (el menú, el mercado, la ficha, los sustitutos): los motivos 1 a 4 de UN negocio con las mismas funciones que
+-- alcohol_puede_vender, y que tenga encendida al menos una forma (recoger o a domicilio). Una fila (regla y permisos) si vende; ninguna si no. Se evalúa UNA
+-- vez por consulta (left join lateral alcohol_negocio_venta($negocio)); por fila solo alcohol_articulo_ok con esos datos (sin N+1). El carrito, la hora,
+-- la edad y la dirección los decide alcohol_puede_vender al pedir.
+create or replace function alcohol_negocio_venta(p_business text) returns table (regla bigint, vino boolean, rtd boolean)
+  language plpgsql stable as $$
+declare bz record; lic bigint; al alcohol_licenses; r alcohol_rules; nr business_alcohol_rules;
 begin
-  select i.business_id, bz.city_id, bz.category_id into it from items i join businesses bz on bz.id = i.business_id and bz.status = 'active' where i.id = p_item;
-  if it.business_id is null then return false; end if;
-  if alcohol_candado_produccion() then return false; end if;
-  if not flag_en_ciudad('alcohol.venta', it.city_id) then return false; end if;
-  lic := alcohol_licencia_vigente(it.business_id, now());
-  if lic is null then return false; end if;
+  select b.id, b.city_id, b.category_id into bz from businesses b where b.id = p_business and b.status = 'active';
+  if bz.id is null then return; end if;
+  if alcohol_candado_produccion() then return; end if;
+  if not flag_en_ciudad('alcohol.venta', bz.city_id) then return; end if;
+  lic := alcohol_licencia_vigente(bz.id, now());
+  if lic is null then return; end if;
   select * into al from alcohol_licenses a where a.license_id = lic;
   r := alcohol_regla(al.state, al.type_key);
-  if r.id is null then return false; end if;
-  nr := alcohol_negocio_regla(it.business_id);
-  if it.category_id not in ('NEG-FOOD', 'NEG-MERC', 'NEG-NOCHE') or not coalesce(nr.vende, false) or not (nr.pickup or nr.entrega_equipo) then return false; end if;
-  return alcohol_articulo_ok(p_item, it.business_id, r.id, al.permiso_vino, al.permiso_rtd);
+  if r.id is null then return; end if;
+  nr := alcohol_negocio_regla(bz.id);
+  if bz.category_id not in ('NEG-FOOD', 'NEG-MERC', 'NEG-NOCHE') or not coalesce(nr.vende, false) or not (nr.pickup or nr.entrega_equipo) then return; end if;
+  regla := r.id; vino := al.permiso_vino; rtd := al.permiso_rtd;
+  return next;
 end $$;
+
+-- Un artículo suelto (la ficha, aceptar un sustituto): lo mismo, con su negocio.
+create or replace function alcohol_vendible(p_item bigint) returns boolean language sql stable as $$
+  select coalesce((select alcohol_articulo_ok(i.id, i.business_id, v.regla, v.vino, v.rtd) from items i cross join lateral alcohol_negocio_venta(i.business_id) v
+                    where i.id = p_item), false)
+$$;
 
 -- ════════════════════ (6) La base lo vuelve a exigir ════════════════════
 -- Una operación nace con alcohol solo si es un pedido (comida o mercado) de alguien con 21+ vigente, con la licencia y la regla vigentes de su negocio; la
@@ -369,8 +382,24 @@ end $$;
 drop trigger if exists operations_alcohol_atar on operations;
 create trigger operations_alcohol_atar after insert on operations for each row when (new.alcohol_attestation_id is not null) execute function operations_alcohol_atar();
 
--- Cada línea copia la clase y el contenido del artículo; una línea de un artículo con alcohol, de 21+ o marcado alcohol solo entra en una operación con
--- alcohol (y ahí la revisa entera operation_lines_alcohol_venta al confirmar).
+-- Lo que se congeló con el pedido (la licencia y la regla con que se vendió, los ml y la declaración de 21+) no cambia una vez puesto: ni la app ni nadie.
+create or replace function operations_alcohol_congelar() returns trigger language plpgsql as $$
+begin
+  if (old.alcohol_license_id is not null and new.alcohol_license_id is distinct from old.alcohol_license_id)
+     or (old.alcohol_rule_id is not null and new.alcohol_rule_id is distinct from old.alcohol_rule_id)
+     or (old.alcohol_ml is not null and new.alcohol_ml is distinct from old.alcohol_ml)
+     or (old.alcohol_attestation_id is not null and new.alcohol_attestation_id is distinct from old.alcohol_attestation_id) then
+    raise exception 'alcohol: la licencia, la regla, los ml y la declaración del pedido no cambian / an order''s alcohol license, rule, ml and statement do not change'
+      using errcode = '23514', hint = 'alc_congelado';
+  end if;
+  return new;
+end $$;
+drop trigger if exists operations_alcohol_congelar on operations;
+create trigger operations_alcohol_congelar before update of alcohol_license_id, alcohol_rule_id, alcohol_ml, alcohol_attestation_id on operations
+  for each row execute function operations_alcohol_congelar();
+
+-- Cada línea copia la clase y el contenido del artículo. Un artículo de alcohol (de 21+, con clase o marcado alcohol: el mismo predicado que
+-- alcohol_puede_vender) entra solo si está clasificado y solo en una operación con alcohol (ahí la revisa entera operation_lines_alcohol_venta).
 create or replace function operation_lines_alcohol() returns trigger language plpgsql as $$
 declare i record;
 begin
@@ -378,7 +407,10 @@ begin
   select it.alcohol_class, it.alcohol_ml, it.age_min, it.restricted into i from items it where it.id = new.item_id;
   new.alcohol_class := i.alcohol_class; new.alcohol_ml := i.alcohol_ml;
   if acceso_es_dueno() then return new; end if;
-  if (i.alcohol_class is not null or coalesce(i.age_min, 0) > 0 or i.restricted = 'alcohol')
+  if (coalesce(i.age_min, 0) > 0 or i.alcohol_class is not null or i.restricted = 'alcohol') and i.alcohol_class is null then
+    raise exception 'alcohol: un artículo de 21+ sin clasificar no se vende por la app / an unclassified 21+ item is not sold in the app' using errcode = '23514', hint = 'alc_linea';
+  end if;
+  if (coalesce(i.age_min, 0) > 0 or i.alcohol_class is not null or i.restricted = 'alcohol')
      and not coalesce((select o.alcohol from operations o where o.id = new.operation_id), false) then
     raise exception 'alcohol: un artículo de 21+ solo va en un pedido con alcohol / a 21+ item only goes in an order with alcohol' using errcode = '23514', hint = 'alc_linea';
   end if;
@@ -387,22 +419,23 @@ end $$;
 drop trigger if exists operation_lines_alcohol on operation_lines;
 create trigger operation_lines_alcohol before insert or update of item_id on operation_lines for each row execute function operation_lines_alcohol();
 
--- Al confirmar, la operación entera vuelve a pasar por LA decisión (una vez por operación y transacción). Un «no» deshace todo.
+-- Al confirmar, la operación entera vuelve a pasar por LA decisión: al insertar una línea de alcohol y al cambiarle la cantidad, el artículo o el estado
+-- (un sustituto, una línea que vuelve). Sin atajos ni marcas que la app pueda escribir: cada línea pregunta. Un «no» deshace todo. Una línea que SALE
+-- (out: no había; removed: devuelta, también la vuelta sin ID de 9al-6) no vuelve a decidir: quitar alcohol nunca hace ilegal un pedido, y con la venta ya
+-- apagada el pedido igual tiene que poder cerrarse.
 create or replace function operation_lines_alcohol_venta() returns trigger language plpgsql as $$
-declare d jsonb; hechas text := coalesce(nullif(current_setting('tl.alc_venta', true), ''), ',');
+declare d jsonb;
 begin
   if acceso_es_dueno() then return null; end if;
-  if position(',' || new.operation_id::text || ',' in hechas) > 0 then return null; end if;
   d := alcohol_puede_vender_op(new.operation_id);
   if not coalesce((d->>'ok')::boolean, false) then
     raise exception 'alcohol: el pedido % no se puede vender (%)', new.operation_id, coalesce(d->>'motivo', '?') using errcode = '23514', hint = 'alc_venta';
   end if;
-  perform set_config('tl.alc_venta', hechas || new.operation_id::text || ',', true);
   return null;
 end $$;
 drop trigger if exists operation_lines_alcohol_venta on operation_lines;
-create constraint trigger operation_lines_alcohol_venta after insert on operation_lines deferrable initially deferred
-  for each row when (new.alcohol_class is not null) execute function operation_lines_alcohol_venta();
+create constraint trigger operation_lines_alcohol_venta after insert or update of qty, item_id, status on operation_lines deferrable initially deferred
+  for each row when (new.alcohol_class is not null and new.status = 'ok') execute function operation_lines_alcohol_venta();
 
 -- Los disparadores no los llama nadie suelto.
 revoke execute on function operations_alcohol_edad(), operations_alcohol_atar() from public;

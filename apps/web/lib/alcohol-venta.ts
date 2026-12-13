@@ -23,6 +23,16 @@ export type DecisionAlcohol =
   | { ok: false; motivo: MotivoAlcohol; dato: unknown; items: string[]; msg: Bi };
 
 const ID = /^\d{1,18}$/;
+
+/* EL predicado de «es alcohol», el mismo de la base (0442 › alcohol_puede_vender, las líneas que deciden): de 21+, con clase de alcohol o marcado alcohol.
+   Lo que lo cumple solo se puede pedir si la base dice que se vende (alcoholOkSql). Lo usan el menú (lib/pedir.ts), el mercado (lib/mercado.ts, también los
+   sustitutos) y la tienda pública (lib/merc-publico.ts). Siempre true o false, nunca null: restricted null daba null y «not null» escondía todo lo que no
+   es alcohol (el pan, la leche) del menú y del mercado. */
+export const esAlcoholSql = (a: string) => `coalesce(${a}.age_min > 0 or ${a}.alcohol_class is not null or ${a}.restricted = 'alcohol', false)`;
+/* La venta del negocio (motivos 1–4 de la decisión y que el negocio tenga recoger o domicilio), UNA vez por consulta: una fila (regla, vino, rtd) si vende. */
+export const VENTA_NEGOCIO_SQL = (negocio: string) => `left join lateral alcohol_negocio_venta(${negocio}) av on true`;
+/* Por fila, solo alcohol_articulo_ok con esos datos (sin N+1): lo que no es alcohol pasa; lo que es alcohol, solo si el negocio vende y el artículo cumple. */
+export const alcoholOkSql = (a: string) => `(not ${esAlcoholSql(a)} or (av.regla is not null and alcohol_articulo_ok(${a}.id, ${a}.business_id, av.regla, av.vino, av.rtd)))`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -49,7 +59,11 @@ function leer(r: unknown): DecisionAlcohol {
 
 /* Antes de retener: ¿se puede vender este pedido? Una sola llamada por carrito (no por línea). Sin alcohol ni 21+: { ok, alcohol: false }. */
 export async function decidirAlcohol(c: Q, p: PedidoAlcohol): Promise<DecisionAlcohol> {
-  const lineas = p.lineas.filter((l) => ID.test(l.item) && Number.isInteger(l.q) && l.q > 0).map((l) => ({ item: l.item, q: l.q }));
+  // Las cantidades van tal cual (también las no enteras: la base dice «articulo», el alcohol va por unidades); solo se descarta lo que no es un número.
+  const lineas = p.lineas.filter((l) => ID.test(l.item) && typeof l.q === "number" && Number.isFinite(l.q)).map((l) => ({ item: l.item, q: Math.round(l.q * 1000) / 1000 }));
+  // «Un pedido con alcohol activo a la vez»: dos pedidos de la misma persona al mismo tiempo no pasan los dos (el candado vive hasta el commit; el segundo
+  // espera y ya ve al primero).
+  if (UUID.test(p.userId)) await c.query(`select pg_advisory_xact_lock(hashtext('alcohol-activo:' || $1))`, [p.userId]);
   const cuando = p.cuando && FECHA.test(p.cuando.fecha) && Number.isInteger(p.cuando.min) ? p.cuando : null;
   const r = await c.query<{ d: unknown }>(
     `select alcohol_puede_vender($1, $2::uuid, $3::jsonb, $4, $5, $6::uuid,
@@ -74,7 +88,7 @@ export async function edadAlPedir(userId: string, fecha: unknown, negocio: strin
   const ids = [...new Set(items.filter((x) => ID.test(x)))];
   const r = (await db().query<{ ciudad: string | null; alc: string[] | null }>(
     `select b.city_id as ciudad, (select array_agg(i.id::text order by i.id) from items i where i.business_id = b.id and i.id = any($2::bigint[])
-                                    and (i.alcohol_class is not null or i.age_min > 0 or i.restricted = 'alcohol')) as alc
+                                    and ${esAlcoholSql("i")}) as alc
        from businesses b where b.id = $1`, [negocio, ids])).rows[0];
   const alcohol = r?.alc ?? [];
   if (!r?.ciudad || !alcohol.length) return null;
@@ -85,3 +99,16 @@ export async function edadAlPedir(userId: string, fecha: unknown, negocio: strin
 
 /* «Dejar en la puerta» no existe con alcohol (plan §4.3): se entrega en la mano, con la identificación. */
 export const EN_LA_MANO: Bi = { es: "Un pedido con alcohol se entrega en la mano, con tu identificación. Elige «En la mano».", en: "An order with alcohol is handed over in person, with your ID. Choose “Hand it to me”." };
+
+/* Lo que la base vuelve a exigir al guardar o al confirmar (0442: operations_alcohol_edad, operation_lines_alcohol, operation_lines_alcohol_venta) llega como
+   un error con su pista: aquí se traduce a su texto ES/EN (un «no» para la persona, nunca un error 500). null = no es un error del alcohol. */
+export function errorAlcohol(e: unknown): (Bi & { motivo: MotivoAlcohol }) | null {
+  const x = (e && typeof e === "object" ? e : {}) as { hint?: unknown; message?: unknown };
+  const h = typeof x.hint === "string" ? x.hint : "";
+  if (!h.startsWith("alc_")) return null;
+  let motivo: MotivoAlcohol = "articulo";
+  if (h === "alc_venta") { const m = /\(([a-z_]+)\)$/.exec(String(x.message ?? "")); motivo = m && esMotivoAlcohol(m[1]) ? m[1] : "produccion"; }
+  else if (h === "alc_edad") motivo = "edad";
+  else if (h === "alc_licencia" || h === "alc_regla") motivo = "licencia";
+  return { ...MOTIVO_ALCOHOL[motivo], motivo };
+}

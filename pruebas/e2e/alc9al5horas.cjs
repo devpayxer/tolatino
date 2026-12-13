@@ -71,7 +71,9 @@ const CERRADO = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((d) => [String(d), 
       const lim = await decidir(c, N, { u: ANA, lineas: [{ item: N.I.cerveza, q: 10 }, { item: N.I.cerveza, q: 6 }] });
       ok(motivo(lim) === 'limite' && lim.dato?.clase === 'cerveza' && lim.dato?.ml === 5680 && lim.dato?.max === 5678, 'la misma cerveza en dos líneas se suma: 16 × 355 = 5680 ml pasa el límite', lim);
       ok(/oz/.test(lim.msg.es) && /oz/.test(lim.msg.en), `con su texto en onzas (${lim.msg.es})`);
-      ok(motivo(await decidir(c, N, { u: ANA, lineas: [{ item: N.I.cerveza, q: 0 }] })) === 'sin_alcohol', 'cantidad 0: no es una línea');
+      // Las cantidades raras van tal cual a la base (no se filtran en el cliente) y la base dice que no: el alcohol va por unidades enteras.
+      ok(motivo(await decidir(c, N, { u: ANA, lineas: [{ item: N.I.cerveza, q: 0 }] })) === 'articulo', 'cantidad 0 de cerveza: «articulo» (no se vende, no se ignora)');
+      ok(motivo(await decidir(c, N, { u: ANA, lineas: [{ item: N.I.cerveza, q: 1.5 }] })) === 'articulo', 'cantidad 1.5 de cerveza: «articulo» (el alcohol va por unidades)');
     });
 
     console.log('4 · Horas');

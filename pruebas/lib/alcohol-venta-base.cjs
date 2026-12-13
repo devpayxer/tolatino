@@ -40,38 +40,43 @@ function base(nombre, cuenta) {
   const hace = (anios) => { const d = new Date(); return `${d.getUTCFullYear() - anios}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(d.getUTCDate(), 28)).padStart(2, '0')}`; };
 
   // ── Lo propio de la corrida (confirmado) ──
-  async function negocio() {
+  // o.comida: un restaurante (copia de sabor-dominicano, con una sección del menú y sus platos) en vez del mercado.
+  async function negocio(o = {}) {
     const ADMIN = (await q1(`select u.id::text from users u join staff_members s on s.user_id = u.id and s.status = 'active' where u.phone = '+15705550199'`))?.id;
     if (!ADMIN) throw new Error('la semilla no trae al admin (+15705550199)');
-    const id = `alc5-${RUN}`;
-    await q(`insert into businesses (id, city_id, category_id, subcategory_ids, name, status, origin, address, geo, phone, founded_year, about, filter_values, category_attrs, service_radius_mi, works_from_home, is_demo)
-             select $1, city_id, category_id, subcategory_ids, $2, 'active', 'self', address, geo, null, founded_year, about, filter_values, category_attrs, service_radius_mi, works_from_home, false
-               from businesses where id = 'bodega-don-pepe'`, [id, `Alcohol ${RUN}`]);
+    const id = `alc5${o.comida ? 'f' : ''}-${RUN}`;
+    await q(`insert into businesses (id, city_id, category_id, subcategory_ids, name, status, origin, address, geo, phone, founded_year, about, filter_values, category_attrs, service_radius_mi, works_from_home, is_demo, modules_on)
+             select $1, city_id, category_id, subcategory_ids, $2, 'active', 'self', address, geo, null, founded_year, about, filter_values, category_attrs, service_radius_mi, works_from_home, false, modules_on
+               from businesses where id = $3`, [id, `Alcohol ${RUN}`, o.comida ? 'sabor-dominicano' : 'bodega-don-pepe']);
     await q(`insert into business_stats_cache (business_id) values ($1) on conflict do nothing`, [id]);
     const DUENA = await persona('Duena');
     await q(`insert into business_members (business_id, kind, display_name, user_id, status) values ($1, 'owner', 'Dueña', $2::uuid, 'active')`, [id, DUENA]);
     const vence = (await q1(`select (fecha_en_ciudad('hzl', now()) + 365)::text as d`)).d;
-    const env = await enTx((c) => LIC.enviarLicenciaAlcohol(c, { negocio: id, usuario: DUENA, tipo: 'R', numero: `R-${RUN}`, vence }));
+    const env = await enTx((c) => LIC.enviarLicenciaAlcohol(c, { negocio: id, usuario: DUENA, tipo: 'R', numero: `R-${RUN}${o.comida ? 'F' : ''}`, vence }));
     if (!env.ok) throw new Error(`no se envió la licencia: ${JSON.stringify(env)}`);
     const ver = await enTx(async (c) => { await c.query('set local session authorization tolatino_app'); return LIC.verificarLicenciaAlcohol(c, { licencia: env.licencia, staff: ADMIN, tipo: 'R', vence, permisos: { vino: true, rtd: false, domingo: true, transportista: false } }); });
     if (!ver.ok) throw new Error(`no se verificó la licencia: ${JSON.stringify(ver)}`);
-    const item = async (nombre, x) => (await q1(`insert into items (business_id, module, name, price_cents, shop_kind, unit, sell, status, restricted, age_min, alcohol_class, alcohol_ml, in_store_only)
-        values ($1, 'shop', $2::jsonb, $3, 'unid', 'u', true, 'live', $4, $5, $6, $7, $8) returning id::text`,
-      [id, JSON.stringify({ es: nombre, en: nombre }), x.cents ?? 999, x.restricted ?? null, x.edad ?? 0, x.clase ?? null, x.ml ?? null, x.tienda ?? false])).id;
+    const sec = o.comida ? (await q1(`insert into item_sections (business_id, module, name) values ($1, 'menu', '{"es":"Bebidas","en":"Drinks"}'::jsonb) returning id::text`, [id])).id : null;
+    const item = async (nombre, x) => (await q1(`insert into items (business_id, module, section_id, channels, name, price_cents, tax_pct, shop_kind, unit, sell, status, restricted, age_min, alcohol_class, alcohol_ml, in_store_only)
+        values ($1, $9, $10::bigint, '{dlv,pick}', $2::jsonb, $3, $11, $12, $13, true, 'live', $4, $5, $6, $7, $8) returning id::text`,
+      [id, JSON.stringify({ es: nombre, en: nombre }), x.cents ?? 999, x.restricted ?? null, x.edad ?? 0, x.clase ?? null, x.ml ?? null, x.tienda ?? false, o.comida ? 'menu' : 'shop', sec,
+        x.tax ?? 6, o.comida ? null : x.peso ? 'peso' : 'unid', x.peso ? 'lb' : 'u'])).id;
     const I = {
       cerveza: await item('Cerveza 12 oz', { restricted: 'alcohol', edad: 21, clase: 'cerveza', ml: 355 }),
       vino: await item('Vino 750 ml', { restricted: 'alcohol', edad: 21, clase: 'vino', ml: 750 }),
       licor: await item('Ron 750 ml', { restricted: 'alcohol', edad: 21, clase: 'licor', ml: 750 }),
       tabaco: await item('Cigarros', { restricted: 'tabaco', edad: 21, tienda: true }),
       pan: await item('Pan', {}),
+      ...(o.comida ? { postre: await item('Flan', { cents: 450 }) } : { leche: await item('Leche', { cents: 399 }), carne: await item('Carne', { cents: 500, peso: true }) }),
     };
     const REP = await persona('Repartidor');
     await q(`insert into delivery_drivers (business_id, display_name, user_id, status) values ($1, 'Repartidor', $2::uuid, 'active')`, [id, REP]);
     return { ADMIN, B: id, DUENA, LIC: env.licencia, I, REP };
   }
   // Una dirección de esa persona (en hzl, con número: buena para entregar), con su zip.
-  const direccion = async (u, zip, calidad = 'numero') => (await q1(`insert into user_addresses (user_id, label, street, zip, city_id, geo, geo_quality, state)
-      values ($1::uuid, 'casa', '10 N Wyoming St', $2, 'hzl', st_setsrid(st_makepoint(-75.9746, 40.9584), 4326)::geography, $3, 'PA') returning id::text`, [u, zip, calidad])).id;
+  // estado: el que la persona guardó (PA por defecto; otro o null para los casos de fuera de PA y sin estado).
+  const direccion = async (u, zip, calidad = 'numero', estado = 'PA') => (await q1(`insert into user_addresses (user_id, label, street, zip, city_id, geo, geo_quality, state)
+      values ($1::uuid, 'casa', '10 N Wyoming St', $2, 'hzl', st_setsrid(st_makepoint(-75.9746, 40.9584), 4326)::geography, $3, $4) returning id::text`, [u, zip, calidad, estado])).id;
 
   // ── Lo global, siempre deshecho ──
   // o: { venta, entrega, horas (jsonb del día 1..7), domingo, exige_ramp, entrega_clases, solo_tarjeta, un_pedido_activo, cerveza } · negocio: { vende, pickup, entrega }

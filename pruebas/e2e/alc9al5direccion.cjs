@@ -3,7 +3,8 @@
 //   1. Para recoger: sin dirección vende; el negocio que no lo dejó recoger → modo.
 //   2. A domicilio con el repartidor del negocio: vende con su dirección; sin entrega del negocio, sin la bandera alcohol.entrega, con la regla que exige
 //      RAMP (la de fábrica), con una clase que la regla no entrega o sin repartidor fijo activo → modo. Otro modo → modo.
-//   3. La dirección: la de otra persona o ninguna → direccion (ubicacion); sin número exacto → ubicacion; en una zona sin entrega → zona, con su texto.
+//   3. La dirección: la de otra persona o ninguna → direccion (ubicacion); sin número exacto → ubicacion; el estado guardado fuera de PA (aunque el zip sea
+//      de PA) → fuera_de_pa; sin estado guardado → ubicacion; en una zona sin entrega → zona, con su texto.
 //   4. El orden: el modo va antes que la dirección; la dirección antes que el pedido activo.
 // Uso: DATABASE_URL=… node pruebas/e2e/alc9al5direccion.cjs
 const { base } = require('../lib/alcohol-venta-base.cjs');
@@ -19,6 +20,7 @@ const { AV, comun, persona, hace, negocio, direccion, mundo, decidir, motivo, op
     for (const u of [ANA, DAN]) { const d = await AV.edadAlPedir(u, hace(35), N.B, [N.I.cerveza]); if (!d?.ok) throw new Error('no se declaró la edad'); }
     const ZIP = String(10000 + (parseInt(T.RUN, 16) % 89999)).padStart(5, '0');
     const CASA = await direccion(ANA, '18201'), CAMPUS = await direccion(ANA, ZIP), CALLE = await direccion(ANA, '18201', 'calle'), DE_DAN = await direccion(DAN, '18201');
+    const EN_NJ = await direccion(ANA, '18201', 'numero', 'NJ'), SIN_ESTADO = await direccion(ANA, '18201', 'numero', null);
     const una = [{ item: N.I.cerveza, q: 1 }];
     const dom = (x = {}) => ({ u: ANA, lineas: una, modo: 'delivery', dir: CASA, ...x });
 
@@ -66,6 +68,11 @@ const { AV, comun, persona, hace, negocio, direccion, mundo, decidir, motivo, op
       ok(motivo(await decidir(c, N, dom({ dir: null }))) === 'direccion', 'sin dirección: «direccion»');
       const calle = await decidir(c, N, dom({ dir: CALLE }));
       ok(motivo(calle) === 'direccion' && calle.dato?.motivo === 'ubicacion' && calle.msg.es === comun.MOTIVO_DIRECCION.ubicacion.es, 'sin el número exacto (solo la calle): «ubicacion», con su texto', calle);
+      const nj = await decidir(c, N, dom({ dir: EN_NJ }));
+      ok(motivo(nj) === 'direccion' && nj.dato?.motivo === 'fuera_de_pa' && nj.msg.es === comun.MOTIVO_DIRECCION.fuera_de_pa.es && nj.msg.en === comun.MOTIVO_DIRECCION.fuera_de_pa.en,
+        'un zip de PA con el estado guardado NJ: «fuera_de_pa» (manda el estado, no el zip), con su texto ES/EN', nj);
+      const sin = await decidir(c, N, dom({ dir: SIN_ESTADO }));
+      ok(motivo(sin) === 'direccion' && sin.dato?.motivo === 'ubicacion', 'sin estado guardado: «ubicacion»', sin);
       ok(motivo(await decidir(c, N, dom({ dir: CAMPUS }))) === 'ok', '(precondición) el zip de la zona todavía no está cerrado');
       const z = (await c.query(`insert into alcohol_zonas_sin_entrega (city_id, kind, name, zips, reason, created_by) values ('hzl', 'campus', 'Campus de prueba', array[$1], 'Prueba 9al-5', $2::uuid) returning id::text`, [ZIP, N.ADMIN])).rows[0].id;
       const zona = await decidir(c, N, dom({ dir: CAMPUS }));
