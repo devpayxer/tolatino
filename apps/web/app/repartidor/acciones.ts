@@ -17,6 +17,9 @@ import { anotarFueraDeZona, enPalabrasTramo, escribirTramo, esPorDistancia, nadi
 import { pedirLlamada, pedirLlamadaPedido } from "@/lib/llamada";
 import { ETAPA1_MSG, segundaEtapaAbierta } from "@/lib/reparto-etapa";
 import { dentroDelTope } from "@/lib/topes";
+import { revisarId, type EntradaRevision, type ResultadoId } from "@/lib/alcohol-id";
+import { errorDeBaseAlcohol } from "@/lib/alcohol-pantallas";
+import { NUM_REPARTO } from "@/lib/reparto-comun";
 
 /* App To'Latino Repartidor: cada acción la hace el repartidor con su cuenta, sobre lo que el negocio le asignó. */
 type Bi = { es: string; en: string };
@@ -43,7 +46,9 @@ export async function repPaso(numero: string, paso: PasoRep, efectivo?: number, 
   if (!u) return NO;
   if (!["empezar", "recogi", "llegue", "entregado"].includes(paso)) return { ok: false, msg: { es: "Ese paso no existe.", en: "That step does not exist." } };
   const pr = prueba && typeof prueba === "object" ? { codigo: typeof prueba.codigo === "string" ? prueba.codigo : undefined, foto: typeof prueba.foto === "string" ? prueba.foto : undefined } : {};
-  const r = await pasoRepartidor(u.id, String(numero ?? ""), paso, efectivo, pr);
+  // 9al-8 · Un error crudo de la base (alcohol_entrega, sin_revision…) nunca llega a la pantalla: se dice en palabras (y no se confunde con «sin señal»).
+  let r: Awaited<ReturnType<typeof pasoRepartidor>>;
+  try { r = await pasoRepartidor(u.id, String(numero ?? ""), paso, efectivo, pr); } catch (e) { const m = errorDeBaseAlcohol(e); if (m) return { ok: false, msg: m }; throw e; }
   // 9n · El envío del mercado avisa con los suyos (merc_camino, merc_here) y lleva a /mercado/M-…; el de comida, como siempre.
   if (r.ok && "aviso" in r && r.aviso) {
     const { avisarPedido, avisar } = await import("@/lib/avisos");
@@ -66,9 +71,24 @@ export async function repRutaReanudar(numero: string): Promise<RutaToken | null>
 export async function repProblema(numero: string, motivo: string, nota: string): Promise<R> {
   const u = await quien();
   if (!u) return NO;
-  const r = await problemaRepartidor(u.id, String(numero ?? ""), String(motivo ?? ""), String(nota ?? ""));
-  if (r.ok && r.aviso) await (await import("@/lib/avisos")).avisarNegocio(r.aviso.negocio, "biz_dlv_issue", r.aviso.vars, { href: `/panel/${r.aviso.negocio}/hoy?det=${detPanel(String(numero))}`, ref: ["order", String(numero)] });
+  let r: Awaited<ReturnType<typeof problemaRepartidor>>;
+  try { r = await problemaRepartidor(u.id, String(numero ?? ""), String(motivo ?? ""), String(nota ?? "")); } catch (e) { const m = errorDeBaseAlcohol(e); if (m) return { ok: false, msg: m }; throw e; }
+  // 9al-8 · El aviso es el que dice la lógica: «biz_alc_vuelve» cuando el alcohol vuelve a la tienda (antes siempre «biz_dlv_issue»).
+  if (r.ok && r.aviso) await (await import("@/lib/avisos")).avisarNegocio(r.aviso.negocio, r.tpl ?? "biz_dlv_issue", r.aviso.vars, { href: `/panel/${r.aviso.negocio}/hoy?det=${detPanel(String(numero))}`, ref: ["order", String(numero)] });
   return r.ok ? { ok: true } : r;
+}
+/* 9al-8 · La revisión de la identificación en la puerta (pedido con alcohol): el repartidor la registra con su ubicación y solo con «ok» se puede entregar.
+   El servidor decide (lib/alcohol-id.ts); aquí solo se resuelve el pedido DE ESTE repartidor y se dice el error en palabras. */
+export async function repRevisarId(numero: string, entrada: EntradaRevision, punto: { lat: number; lng: number } | null): Promise<R & { resultado?: ResultadoId; entregar?: boolean; mensaje?: Bi }> {
+  const u = await quien();
+  if (!u) return NO;
+  const num = String(numero ?? "");
+  if (!NUM_REPARTO.test(num)) return { ok: false, msg: { es: "Ese pedido no existe.", en: "That order does not exist." } };
+  const { db } = await import("@/lib/db");
+  const o = (await db().query<{ id: string }>(`select o.id::text from operations o join delivery_drivers d on d.id = o.driver_id where o.number = $2 and d.user_id = $1 and d.status = 'active'`, [u.id, num])).rows[0];
+  if (!o) return { ok: false, msg: { es: "Este pedido ya no es tuyo.", en: "This order is no longer yours." } };
+  const r = await revisarId(u.id, "repartidor", o.id, entrada, punto);
+  return r.ok ? { ok: true, resultado: r.resultado, entregar: r.entregar, mensaje: r.msg } : r;
 }
 /* 9n · La oferta con cuenta regresiva: «Aceptar» inicia la entrega (trae el token de la ruta, como «Voy por el pedido»). */
 export async function repOfertaAceptar(id: string): Promise<R> {

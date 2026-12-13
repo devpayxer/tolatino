@@ -3,6 +3,7 @@
    un sustituto), mandar el peso al cliente, listo / en camino y lo recogió / entregado. Mismo sitio, miembro activo con
    acceso a «Hoy y pedidos» (parte ord); el servidor decide todo y cada paso queda en la línea de tiempo del pedido. */
 import { mismoOrigen } from "@/lib/cuenta";
+import { errorDeBaseAlcohol } from "@/lib/alcohol-pantallas";
 import { noHay, pasoMercado, pesarLinea, type PasoMerc } from "@/lib/mercado";
 import { accesoPanel } from "@/lib/panel";
 import type { Res } from "./acciones";
@@ -17,7 +18,8 @@ const r2 = (r: { ok: true; soltada?: SoltadaVista } | { ok: false; msg: { es: st
 export async function mercPaso(id: string, numero: string, paso: PasoMerc): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN;
   if (!["aceptar", "rechazar", "mandar", "mas", "listo", "camino", "entregado"].includes(paso)) return { ok: false, mensaje: { es: "Ese paso no existe.", en: "That step does not exist." } };
-  return r2(await pasoMercado(a.negocio.id, String(numero ?? ""), paso, a.yo.id));
+  // 9al-8 · Un error crudo de la base (alcohol_entrega, sin_revision, alcohol_ramp…) se dice en palabras, nunca tal cual.
+  try { return r2(await pasoMercado(a.negocio.id, String(numero ?? ""), paso, a.yo.id)); } catch (e) { const m = errorDeBaseAlcohol(e); if (m) return { ok: false, mensaje: m }; throw e; }
 }
 export async function mercPesar(id: string, numero: string, linea: string, lb: string, foto: string): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN;
