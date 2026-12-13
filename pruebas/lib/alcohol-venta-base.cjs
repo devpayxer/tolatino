@@ -70,7 +70,11 @@ function base(nombre, cuenta) {
       ...(o.comida ? { postre: await item('Flan', { cents: 450 }) } : { leche: await item('Leche', { cents: 399 }), carne: await item('Carne', { cents: 500, peso: true }) }),
     };
     const REP = await persona('Repartidor');
-    await q(`insert into delivery_drivers (business_id, display_name, user_id, status) values ($1, 'Repartidor', $2::uuid, 'active')`, [id, REP]);
+    const DRV = (await q1(`insert into delivery_drivers (business_id, display_name, user_id, status) values ($1, 'Repartidor', $2::uuid, 'active') returning id::text`, [id, REP])).id;
+    // 9al-6: el repartidor del negocio solo lleva alcohol con su certificado RAMP vigente y aprobado.
+    const cert = (await q1(`insert into driver_alcohol_certs (user_id, driver_id, business_id, city_id, object_key, expires_on, created_by)
+        values ($1::uuid, $2::bigint, $3, 'hzl', 'privado/ramp/' || gen_random_uuid() || '.jpg', current_date + 365, $1::uuid) returning id::text`, [REP, DRV, id])).id;
+    await q(`update driver_alcohol_certs set status = 'approved', reviewed_by = $2::uuid, reviewed_at = now() where id = $1::bigint`, [cert, ADMIN]);
     return { ADMIN, B: id, DUENA, LIC: env.licencia, I, REP };
   }
   // Una dirección de esa persona (en hzl, con número: buena para entregar), con su zip.

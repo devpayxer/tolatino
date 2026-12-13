@@ -54,7 +54,10 @@ const { AV, comun, persona, hace, negocio, direccion, mundo, decidir, motivo, op
       ok(motivo(await decidir(c, N, { u: ANA, lineas: una, modo: 'pickup' })) === 'ok', '…para recoger sí');
     });
     await mundo(N, { exige_ramp: true }, async (c) => {
-      ok(motivo(await decidir(c, N, dom())) === 'modo', 'la regla exige RAMP (la de fábrica) y todavía no hay constancia: nadie lo lleva');
+      ok(motivo(await decidir(c, N, dom())) === 'ok', 'con la RAMP vigente del repartidor del negocio: lo lleva');
+      // 9al-6: la RAMP se exige siempre; vencida (se deshace con el mundo), nadie lo lleva.
+      await c.query(`update driver_alcohol_certs set status = 'expired' where business_id = $1`, [N.B]);
+      ok(motivo(await decidir(c, N, dom())) === 'modo', 'la RAMP del repartidor vencida: nadie lo lleva');
     });
     await mundo(N, { entrega_clases: ['cerveza'] }, async (c) => {
       ok(motivo(await decidir(c, N, dom({ lineas: [{ item: N.I.vino, q: 1 }] }))) === 'modo', 'una clase que la regla no entrega (vino): «modo»');
