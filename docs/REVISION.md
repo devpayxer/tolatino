@@ -7522,4 +7522,11 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 ### 9al · alcohol (13 dic; plan `docs/diseno/plan/alcohol.md`; decisiones BQ y CA)
 - Ola 1 en marcha: licencia PLCB verificada que vence sola (9al-1), 21+ al pagar e ID en la mano (9al-2), cobro a nombre del negocio con `on_behalf_of` (9al-3), pantallas compuestas sin conectar (9al-4). Todo con la bandera apagada.
 - Para mirar al final: las capturas de 9al-4 y el campo de fecha de nacimiento (pieza que falta en el sistema de diseño).
+- 9al-5 integrado (venta decidida en un sitio, 0442, apagada): Opus lo escribió en tres rondas, Fable lo revisó dos veces (NO LISTO → LISTO). Para mirar:
+  (1) **guardián `legalRevisado` cambiado** (AM): la función de 0442 que PROTEGE la llave «entorno» es la única excepción, y solo si de verdad protege
+  (empieza por la condición, exige ser dueño de la tabla, lanza y no escribe); además el guardián pasa a EXIGIR que esa protección exista y que nada
+  la quite; los fragmentos de `guardianes/` quedan fuera como ya lo estaba `run.mjs` (nombran la llave para vigilarla). Al revés `alreves9e` 24/24 con
+  seis casos nuevos. Juicio de Fable: más estricto, no afloja. (2) `cuponDelServidor` más estricto: el cupón se calcula sin el alcohol y no rebaja su
+  impuesto. (3) `ARTICULO_TIENDA_VIVO` lleva el predicado de alcohol escrito igual que `esAlcoholSql` (con la llamada, el extractor de consultas no
+  llega a `platos-guardados.ts`); el guardián exige que sea idéntico.
 - Pendiente del fundador: F6 adenda de alcohol de DoorDash Drive (paso en persona); F7 el ajuste de `driveNoLlevaProhibidos` en 9al-12 necesita su OK (AM).

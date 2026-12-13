@@ -66,7 +66,7 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
   const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': PX, './vista-equipo': { soloLectura: () => false }, './dinero-alertas': alertasM });
   const PAT = cargar('apps/web/lib/patrocinio.ts', { './config': {}, './db': D, './cobros': cobros, './cobro-fuera': {}, './pagos/pasarela': PX, './categoria': {}, './punto': {}, './tarjeta': {} });
   const VER = cargar('apps/web/lib/pagos/verificacion.ts', { '../db': D, './pasarela': PX, '../cobros': cobros });
-  const MER = cargar('apps/web/lib/mercado.ts', { './dias-especiales': {}, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': {},
+  const MER = cargar('apps/web/lib/mercado.ts', { './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': {}, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': {},
     './pagos/pasarela': PX, './pagos/verificacion': VER, './pedir': {}, './avisos': avisos, './dinero-alertas': alertasM,
     './margenes': cargar('apps/web/lib/margenes.ts', { './db': D, './admin': { auditar: async () => undefined }, './pagos/pasarela': PS }) });
   const TOPE = cobros.SUELTA_INTENTOS;

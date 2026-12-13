@@ -17,6 +17,8 @@ import { precioVistoVale, reglaVistaVale, type PrecioVisto } from "./margenes-ca
 import { cargosDe, type ReglaCargos } from "./margenes-calculo";
 import { congelarDrive, reglaDriveDe } from "./drive-dinero";
 import { cargoDrive, claveDrive, pedidoParaDrive, reglaDriveVistaVale } from "./drive-dinero-calculo";
+import { alcoholOkSql, decidirAlcohol, edadAlPedir, EN_LA_MANO, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
+import type { MotivoAlcohol } from "./alcohol-comun";
 
 /* El menú que ve el cliente (pestaña Menú de la ficha, Resumen · menú y checkout) y las reglas del pedido de Comida
    con pago en el local (Fase 2 · bloque 2b). El servidor decide todo: qué se ve, qué se puede pedir, a qué precio,
@@ -49,6 +51,7 @@ export type PItem = {
   ago: boolean; left: number | null; maxQ: number; extra: number; nosell: boolean; hrsOff: boolean; hrsL: string | null; hasta: number | null;
   pick: boolean; dlv: boolean; // se pide para pickup / para delivery (Panel · Menú › Se piden)
   was: number | null; // C-008 · el precio del menú cuando una oferta en vivo (Novedades) lo baja: sale tachado. Nunca un número escrito a mano.
+  edad: number; // 9al-5 · 21 = de 21+ (la pantalla pinta «21+»); si se puede pedir lo dice nosell (lo que es alcohol, solo si la base lo vende: alcoholOkSql)
 };
 export type PGrp = { id: string; name: string; req: boolean; max: number; o: { l: string; k: string; cents: number; off: boolean }[] };
 export type PSec = { id: string; name: string; note: string; items: string[] };
@@ -182,6 +185,10 @@ export async function topeFree(c: Q, negocio: string, mes: string) {
 type FilaItem = {
   id: string; sec: string; name: Bi; desc: Bi; cents: number; base: number; tax: number; photos: string[]; sell: boolean; ch: string[]; agotado: boolean; stk: string; quedan: number;
   maxQ: number; tags: string[]; extra: number; feat: boolean; avail: string; av: Av | null; grp: string[]; sec_avail: string; sec_av: Av | null;
+  /* 9al-5 · 21+ y «solo en la tienda»: antes el menú de Comida no los miraba (un plato marcado solo en la tienda o de 21+ se podía pedir). Ahora no se
+     pide nada que sea solo en la tienda, y lo que es alcohol (es_alc: el predicado de la base, lib/alcohol-venta.ts › esAlcoholSql) solo si la base lo
+     deja vender (alc_ok: alcohol_negocio_venta una vez por consulta y alcohol_articulo_ok por fila, 0442). alc = su clase (o null). */
+  edad: number; tienda: boolean; alc: string | null; es_alc: boolean; alc_ok: boolean;
 };
 /* Precio: el de la oferta en vivo (Novedades) si la hay para esta persona; si no, el del menú. Lo mismo al mostrar y al cobrar. */
 async function filas(c: Q, negocio: string, tz: string, lock = false, userId: string | null = null) {
@@ -191,8 +198,9 @@ async function filas(c: Q, negocio: string, tz: string, lock = false, userId: st
   const qI = () => c.query<FilaItem>(
       `select i.id::text, i.section_id::text as sec, i.name, i.descr as "desc", coalesce(oferta_precio(i.id, $2::uuid), i.price_cents) as cents, i.price_cents as base, i.tax_pct::float as tax, i.photos, i.sell, i.channels as ch,
               ${AGOTADO_SQL("i", tzq)} as agotado, i.stock_mode as stk, ${QUEDAN_SQL("i", tzq)} as quedan, i.max_qty as "maxQ", i.tags, i.extra_min as extra,
-              i.featured as feat, i.avail, i.av, array(select x::text from unnest(i.group_ids) x) as grp, s.avail as sec_avail, s.av as sec_av
-         from items i join item_sections s on s.id = i.section_id and s.removed_at is null and s.visible
+              i.featured as feat, i.avail, i.av, array(select x::text from unnest(i.group_ids) x) as grp, s.avail as sec_avail, s.av as sec_av,
+              i.age_min as edad, i.in_store_only as tienda, i.alcohol_class as alc, ${esAlcoholSql("i")} as es_alc, ${alcoholOkSql("i")} as alc_ok
+         from items i join item_sections s on s.id = i.section_id and s.removed_at is null and s.visible ${VENTA_NEGOCIO_SQL("$1")}
         where i.business_id = $1 and ${PLATO_VIVO("i")}
         order by s.sort, s.id, i.sort, i.id${lock ? " for update of i" : ""}`, [negocio, userId]);
   const qG = () => c.query<{ id: string; name: Bi; required: boolean; max_pick: number; options: { es: string; en: string; cents: number; on: boolean }[] }>(
@@ -229,7 +237,7 @@ function armar(b: Base, F: Awaited<ReturnType<typeof filas>>, est: PEstado, es: 
     items[i.id] = {
       id: i.id, sec: i.sec, name: tx(i.name, es), desc: tx(i.desc, es), cents: i.cents, tax: i.tax, img: i.photos[0] ?? null, tags: i.tags, grp,
       ago: i.agotado || (i.stk !== "none" && i.quedan <= 0) || reqAgotado, left: i.stk !== "none" ? Math.max(0, i.quedan) : null, maxQ: i.maxQ, extra: i.extra,
-      nosell: !i.sell, hrsOff: !!own?.off, hrsL: i.avail === "own" ? own?.l ?? null : null, hasta: own?.hasta ?? null, pick: i.ch.includes("pick"), dlv: i.ch.includes("dlv"),
+      nosell: !i.sell || i.tienda || !i.alc_ok, edad: i.edad, hrsOff: !!own?.off, hrsL: i.avail === "own" ? own?.l ?? null : null, hasta: own?.hasta ?? null, pick: i.ch.includes("pick"), dlv: i.ch.includes("dlv"),
       was: i.base > i.cents ? i.base : null,
     };
     sec.items.push(i.id);
@@ -289,8 +297,11 @@ export type PedidoIn = {
   reglaEntrega?: string | null;                             // 9dd-2 · qué regla de DoorDash vio (claveDrive: regla del negocio y límites de la ciudad; null o sin ella = el envío del negocio). Ningún monto: si no es la que rige, no se envía
   visto: PrecioVisto;                                       // 9dd-10 · el envío, la propina y el total que la pantalla mostró. Solo se COMPARA (precioVistoVale): lo que se cobra lo calcula el servidor
   anterior?: string;                                        // 9dd-10 · la clave del intento anterior cuando el monto cambió (la pantalla manda otra clave): su verificación del banco se suelta
+  edad?: string;                                            // 9al-5 · la fecha de nacimiento, SOLO «AAAA-MM-DD», cuando la respuesta pidió la edad (edad: true). No se guarda (F3)
 };
-export type PedidoOut = { ok: true; numero: string } | { ok: false; msg: Bi; entrar?: true; perfil?: true; menu?: true; tarjeta?: true; cupon?: true; cargos?: true; avisosDrive?: true; verificar?: import("./pagos/pasarela").Verificar; precio?: PrecioVisto };
+/* 9al-5 · alcohol: por qué no se puede vender el alcohol de este pedido y cuáles artículos son (la pantalla los quita o pide la edad: edad = true). */
+export type PedidoOut = { ok: true; numero: string } | { ok: false; msg: Bi; entrar?: true; perfil?: true; menu?: true; tarjeta?: true; cupon?: true; cargos?: true; avisosDrive?: true; verificar?: import("./pagos/pasarela").Verificar; precio?: PrecioVisto;
+  edad?: true; alcohol?: { motivo: MotivoAlcohol; items: string[] } };
 
 const ID = /^\d{1,18}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -311,6 +322,11 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
   if (conTarjeta && !pm) return no("Elige con qué tarjeta pagas.", "Choose the card you pay with.", { tarjeta: true });
   const T = conTarjeta ? await tarjetaDe(p.negocio) : null;
   if (conTarjeta && !T?.on) return no("Este negocio no está cobrando con tarjeta ahora. Paga en el local.", "This business is not taking cards right now. Pay at the store.", { tarjeta: true });
+  // 9al-5 (plan alcohol §4.2) · La edad, si la pantalla la manda: se declara ANTES del pedido (la declaración tiene su transacción y la fecha se olvida); con
+  // «menor», el alcohol sale del carrito y lo demás se puede pedir. La decisión de abajo exige la declaración vigente.
+  const edad = await edadAlPedir(userId, p.edad, p.negocio, lineas.map((l) => String(l?.item ?? "")));
+  if (edad && !edad.ok) return no(edad.msg.es, edad.msg.en, { edad: true });
+  if (edad?.resultado === "menor") return no(edad.msg?.es ?? "", edad.msg?.en ?? "", { alcohol: { motivo: "edad", items: edad.alcohol } });
   // 26 nov · La retención recién creada y de quién es: si el pedido no se guarda, se suelta por cobros › soltarSuelta (alerta si Stripe no la suelta).
   let retenido: Retenida | null = null;
 
@@ -386,13 +402,18 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     const sub = L.reduce((a, x) => a + x.unit * x.q, 0);
     // 9n-21 · Cupón para seguidores: lo decide el servidor (lib/cupon-seguidores.ts) con el candado del negocio puesto; el descuento lo pone el
     // negocio y el impuesto va sobre lo que queda.
+    // 9al-5 (plan alcohol §4.5) · El cupón nunca toca el alcohol: su base (y su compra mínima) es solo lo que no es alcohol (es_alc, el predicado de la base),
+    // y el descuento no rebaja el impuesto del alcohol.
+    const baseCupon = L.filter((x) => !x.it.es_alc).reduce((a, x) => a + x.unit * x.q, 0);
     let desc = 0, cup: Extract<Awaited<ReturnType<typeof cuponDe>>, { ok: true }> | null = null;
     if (typeof p.cupon === "string" && p.cupon.trim()) {
-      const r = await cuponDe(c, b.id, p.cupon, userId, sub);
+      const r = await cuponDe(c, b.id, p.cupon, userId, baseCupon);
       if (!r.ok) { await c.query("rollback"); return no(r.msg.es, r.msg.en, { cupon: true }); }
       cup = r; desc = r.off;
     }
-    const tax = impuestoConDescuento(Math.round(L.reduce((a, x) => a + (x.unit * x.q * x.tax) / 100, 0)), sub, desc);
+    const impNoAlcohol = Math.round(L.filter((x) => !x.it.es_alc).reduce((a, x) => a + (x.unit * x.q * x.tax) / 100, 0));
+    const impAlcohol = Math.round(L.filter((x) => x.it.es_alc).reduce((a, x) => a + (x.unit * x.q * x.tax) / 100, 0));
+    const tax = impuestoConDescuento(impNoAlcohol, baseCupon, desc) + impAlcohol;
     // Delivery: la dirección de la persona dentro de la zona, el mínimo, el envío (gratis desde) y la propina.
     let envio = 0, propina = 0, dir: DirEntrega | null = null;
     const D = est.dlv;
@@ -422,6 +443,14 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
         propina = k === "otro" ? Math.max(0, Math.min(10000, Math.round(Number(p.propina.monto) || 0))) : ["p15", "p18", "p20"].includes(k) ? Math.round((sub * Number(k.slice(1))) / 100) : 0;
       }
     }
+    // 9al-5 (BQ, plan alcohol §4.5) · LA decisión del alcohol, ANTES de retener: licencia, negocio, artículo, límite, hora, pago, edad, modo, dirección y
+    // pedido activo, en ese orden (la base: alcohol_puede_vender). Sin alcohol, nada cambia. La base lo vuelve a exigir al confirmar.
+    const AL = await decidirAlcohol(c, { negocio: b.id, userId, lineas: L.map((x) => ({ item: x.it.id, q: x.q })), modo, pago: conTarjeta ? "tarjeta" : "efectivo",
+      direccion: dir?.id ?? null, cuando: programado != null ? { fecha: b.hoy, min: programado, tz: b.tz } : null });
+    if (!AL.ok) { await c.query("rollback"); return no(AL.msg.es, AL.msg.en, { alcohol: { motivo: AL.motivo, items: AL.items }, ...(AL.motivo === "edad" ? { edad: true as const } : {}) }); }
+    const conAlcohol = AL.alcohol;
+    // Con alcohol no se deja en la puerta: se entrega en la mano, con la identificación (plan §4.3).
+    if (conAlcohol && modo === "delivery" && p.entrega && typeof p.entrega === "object" && p.entrega.drop === "puerta") { await c.query("rollback"); return no(EN_LA_MANO.es, EN_LA_MANO.en); }
     // BO · Cargo de servicio y pedido pequeño: solo con tarjeta, con la regla que rige en la ciudad, sobre lo que paga por la comida (subtotal − cupón).
     // Lo calcula y congela el servidor (la base lo vuelve a comprobar al insertar: operations_cargos_antes). Va entero a To'Latino (en el application_fee).
     const RC = await reglaCargos(c, b.city);
@@ -441,7 +470,8 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     // Tarjeta: se retiene el total antes de guardar el pedido (si el banco la rechaza, no hay pedido).
     let ret: Awaited<ReturnType<typeof retenerPedido>> | null = null;
     if (conTarjeta && T?.cuenta && pm) {
-      ret = await retenerPedido({ negocio: b.id, cuenta: T.cuenta, clave: p.clave, total, subtotal: sub - desc, pm, userId, numero: num, regla: RC.regla, cargos: K.servicio + K.pequeno }, c);
+      // 9al-3/9al-5 · Con alcohol, el cobro sale a nombre del negocio (retenerPedido lee su cuenta; la base lo exige: 0441).
+      ret = await retenerPedido({ negocio: b.id, cuenta: T.cuenta, clave: p.clave, total, subtotal: sub - desc, pm, userId, numero: num, alcohol: conAlcohol, regla: RC.regla, cargos: K.servicio + K.pequeno }, c);
       if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Pedido #${num} (se retuvo y no se guardó)`, en: `Order #${num} (held and not saved)` }, monto: total, persona: userId, negocio: b.id };
       if (ret.estado === "accion") {
@@ -459,10 +489,11 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     const listoMin = programado != null ? programado - (modo === "delivery" && D ? D.travel : 0) : est.now + est.readyMin + extra;
     const auto = b.auto_accept && b.open && !b.pause_until && programado == null;
     const op = await c.query<{ id: string }>(
-      `insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, customer_note, subtotal_cents, tax_cents, total_cents,
+      `insert into operations (alcohol, alcohol_license_id, alcohol_rule_id, alcohol_ml,
+                               number, kind, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, customer_note, subtotal_cents, tax_cents, total_cents,
                                pay_mode, respond_by, confirmed_at, answered_at, free_quota_month, client_key, is_test, details, delivery_cents, tip_cents, discount_cents, coupon_post_id,
                                service_fee_cents, small_order_fee_cents, margin_rule_id)
-       values ($1, 'order', $2, $3, $4, $5, $6, $19,
+       values ($28, $29::bigint, $30::bigint, $31::jsonb, $1, 'order', $2, $3, $4, $5, $6, $19,
                case when $7::int is null then null else ($8::date + make_interval(mins => $7::int)) at time zone $9 end,
                ($8::date + make_interval(mins => $10::int)) at time zone $9, nullif($11, ''), $12, $13, $14, $20,
                now() + interval '10 minutes', case when $5 = 'confirmed' then now() end, case when $5 = 'confirmed' then now() end, $15, $16, $17, $18::jsonb, $21, $22, $23, $24::bigint,
@@ -477,7 +508,10 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
           eta: { d1: (programado ?? est.now + extra) + (programado != null ? 0 : D.d1), d2: (programado ?? est.now + extra) + (programado != null ? 10 : D.d2) },
         } : { pickupNote: b.pickup_note ?? null, address: b.address }),
         modo, ret?.ok ? "app" : modo === "delivery" ? "entrega" : "local", envio, propina, desc, cup?.post ?? null,
-        ret?.ok ? K.servicio : 0, ret?.ok ? K.pequeno : 0, ret?.ok ? RC.regla : null],
+        ret?.ok ? K.servicio : 0, ret?.ok ? K.pequeno : 0, ret?.ok ? RC.regla : null,
+        // 9al-5 · alcohol EN EL INSERT (un update después choca con operations_alcohol_vendedor y operations_alcohol_edad), con la licencia y la regla con
+        // que se vende y lo que suma por clase (congelado: no retroactivo).
+        conAlcohol, AL.ok && AL.alcohol ? AL.licencia : null, AL.ok && AL.alcohol ? AL.regla : null, AL.ok && AL.alcohol ? JSON.stringify(AL.ml) : null],
     );
     const opId = op.rows[0]!.id;
     // 9n-21 · El uso del cupón (una vez por persona: el índice único lo cierra aunque lleguen dos a la vez; vuelve solo si el pedido no sigue).
@@ -514,6 +548,9 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
   } catch (e) {
     await c.query("rollback").catch(() => undefined);
     if (retenido) await soltarSuelta(retenido.pi, retenido); // se retuvo y el pedido no se guardó: se suelta completo (y alerta si Stripe no la suelta)
+    // 9al-5 · Lo que la base vuelve a exigir al confirmar (alc_venta, alc_edad, alc_licencia…) es un «no» con su texto ES/EN, no un error 500.
+    const A = errorAlcohol(e);
+    if (A) return no(A.es, A.en, { alcohol: { motivo: A.motivo, items: [] } });
     throw e;
   } finally {
     c.release();

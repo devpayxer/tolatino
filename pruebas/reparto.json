@@ -167,7 +167,9 @@
    "adm9dd8",
    "altfin-fiestas",
    "sqlsq2-repartidor",
-   "vid001"
+   "vid001",
+   "alc9al5edad",
+   "alc9al5recorrido"
   ],
   [
    "cat1m",
@@ -199,7 +201,8 @@
    "altfin-insc",
    "publica",
    "qa4-mandao",
-   "tarAK"
+   "tarAK",
+   "alc9al5direccion"
   ],
   [
    "menu2a-f",
@@ -344,7 +347,8 @@
    "dlv9dd10",
    "alc9al2",
    "alc9al1licencia",
-   "sqlalcohol-dinero"
+   "sqlalcohol-dinero",
+   "alc9al5horas"
   ],
   [
    "cuenta2h",
@@ -804,6 +808,10 @@
   "dlv9dd10": 5,
   "alc9al2": 5,
   "alc9al1licencia": 5,
-  "sqlalcohol-dinero": 3
+  "sqlalcohol-dinero": 3,
+  "alc9al5edad": 3,
+  "alc9al5horas": 3,
+  "alc9al5direccion": 3,
+  "alc9al5recorrido": 5
  }
 }

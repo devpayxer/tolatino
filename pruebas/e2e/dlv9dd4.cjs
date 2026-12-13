@@ -78,10 +78,10 @@ function cargarPedidos() {
   const MENU = cargar('apps/web/lib/menu.ts', { './db': D, './menu-ventas': MV });
   const MARG = cargar('apps/web/lib/margenes.ts', { './db': D, './admin': { auditar: async () => undefined }, './pagos/pasarela': { pasarela: PAS } });
   const VER = { bancoPide: () => null, pideVerificar: () => null };
-  const PEDIR = cargar('apps/web/lib/pedir.ts', { './dias-especiales': DE, './menu-ventas': MV, './visible-publico': VP, './platos-guardados': {}, './config': config, './db': D, './menu': MENU,
+  const PEDIR = cargar('apps/web/lib/pedir.ts', { './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': DE, './menu-ventas': MV, './visible-publico': VP, './platos-guardados': {}, './config': config, './db': D, './menu': MENU,
     './pedidos': { vencer: async () => undefined }, './cobros': cobros, './cupon-seguidores': cargar('apps/web/lib/cupon-seguidores.ts', { './db': D }), '@/lib/dos-idiomas': cargar('apps/web/lib/dos-idiomas.ts'), './margenes': MARG,
     './pedido-cancelar-comun': cargar('apps/web/lib/pedido-cancelar-comun.ts'), './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': DD, './pagos/verificacion': VER, './avisos': avisos });
-  const MER = cargar('apps/web/lib/mercado.ts', { './dias-especiales': DE, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': MENU,
+  const MER = cargar('apps/web/lib/mercado.ts', { './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': DE, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': MENU,
     './pagos/pasarela': { pasarela: PAS }, './pagos/verificacion': VER, './pedir': PEDIR, './avisos': avisos, './dinero-alertas': alertas, './margenes': MARG,
     './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': DD });
   return { PEDIR, MER };
@@ -142,7 +142,7 @@ const proh = async (biz, sub, mi, items) => (await q1(`select drive_prohibido($1
   const FLAN = sql(`select id from items where business_id = '${BIZ}' and name->>'es' = 'Flan de leche' and removed_at is null limit 1`);
   const CERV = copiar(TRES, BIZ, `Cerveza Presidente ${RUN}`, `Presidente beer ${RUN}`);
   sql(`update items set price_cents = 400, sold_out = false, stock_mode = 'none', stock_left = greatest(stock_left, stock_par), stock_day = null, channels = '{dlv,pick}', status = 'live' where id = ${CERV}`);
-  const VEC = telLibre(); let U = null;
+  const VEC = telLibre(); let U = null, REG = null;
   const b = await chromium.launch(); const ctxs = [], errs = [];
   let listaPuesta = null;
   SIM = await SIMPROV.iniciar({ doordash: PUERTO });
@@ -277,6 +277,11 @@ const proh = async (biz, sub, mi, items) => (await q1(`select drive_prohibido($1
 
     // ── 4 · Checkout: con equipo, sin equipo; y el panel dice por qué ──
     console.log('4 · Checkout del cliente: «solo para recoger» sin equipo propio');
+    // 9al-5 (BQ) · La cerveza marcada «Alcohol» ya no se puede pedir por la app (la venta de alcohol va por la decisión de la base, apagada aquí): el pago
+    // se prueba con otro artículo que DoorDash no lleva y no es alcohol, una tarjeta de regalo de alto valor. El motivo «alcohol» de DoorDash se prueba en
+    // la función (drive_prohibido en §1–§2 y ofertaDriveCliente con la cerveza, abajo).
+    REG = copiar(TRES, BIZ, `Tarjeta de regalo ${RUN}`, `Gift card ${RUN}`);
+    sql(`update items set price_cents = 400, sold_out = false, stock_mode = 'none', stock_left = greatest(stock_left, stock_par), stock_day = null, channels = '{dlv,pick}', status = 'live', restricted = 'tarjetas_regalo' where id = ${REG}`);
     sql(`update delivery_settings set delivery = true, pay_card = true, auto_accept = false, who = 'team', fee_cents = 300, free_over_cents = 0, min_order_cents = 0 where business_id = '${BIZ}'`);
     sql(`insert into business_drive_rules (business_id, city_id, drive_mode, customer_mode, customer_fee_cents, business_cap_cents, created_by) values ('${BIZ}', 'hzl', 'fallback', 'fixed', 450, 800, '${U}')`);
     const alPago = async (pg, lineas) => {
@@ -284,37 +289,39 @@ const proh = async (biz, sub, mi, items) => (await q1(`select drive_prohibido($1
       await pg.evaluate(([b, l]) => { localStorage.setItem('tl-carrito-v1', JSON.stringify({ [b]: { at: Date.now(), lines: l.map((id) => ({ id, ch: {}, q: 1, nt: '' })) } })); localStorage.setItem('tl-modo-v1', JSON.stringify({ [b]: 'delivery' })); }, [BIZ, lineas]);
       await pg.goto(B + '/n/' + BIZ + '/pagar'); await pg.locator('text=/Retenemos|Se cobran|Solo para recoger|We hold|Pickup only/ >> visible=true').first().waitFor({ timeout: 20000 }); await dormir(1500);
     };
-    await alPago(vec, [FLAN, CERV]);
+    await alPago(vec, [FLAN, REG]);
     let t = await cuerpo(vec);
     ok(!/solo para recoger/i.test(t) && !/Si lo lleva DoorDash/.test(t) && /Envío \$3(?!\.)/.test(t), 'con equipo propio: sin aviso y sin DoorDash; el envío es el del negocio ($3)');
     await q(`update delivery_drivers set status = 'removed', removed_at = now() where id = any($1::bigint[])`, [equipo0]);
-    await alPago(vec, [FLAN, CERV]);
+    await alPago(vec, [FLAN, REG]);
     t = await cuerpo(vec);
     ok(!/solo para recoger/i.test(t) && !/Si lo lleva DoorDash/.test(t) && /Envío \$3(?!\.)/.test(t), '«Si mi equipo no puede» sin repartidores registrados: reparte él mismo, sin aviso y con su envío ($3)');
     const reglaB = (modo) => sql(`insert into business_drive_rules (business_id, city_id, drive_mode, customer_mode, customer_fee_cents, business_cap_cents, created_by) values ('${BIZ}', 'hzl', '${modo}', 'fixed', 450, 800, '${U}')`);
     reglaB('always');
-    await alPago(vec, [FLAN, CERV]);
+    await alPago(vec, [FLAN, REG]);
     const aviso = vec.locator('[data-screen-label="Checkout · solo para recoger"]');
     ok(await aviso.isVisible().catch(() => false), '«Siempre» con DoorDash y sin ningún repartidor (ninguna forma propia de entregar): el aviso «solo para recoger»');
     t = (await aviso.innerText()).replace(/\s+/g, ' ');
-    ok(new RegExp(`Este pedido lleva Cerveza Presidente ${RUN} \\(alcohol\\): solo para recoger\\.`).test(t) && /solo entrega con DoorDash/.test(t), `dice qué lleva y por qué («${t.slice(0, 120)}»)`);
+    ok(new RegExp(`Este pedido lleva Tarjeta de regalo ${RUN} \\(tarjetas de regalo de alto valor\\): solo para recoger\\.`).test(t) && /solo entrega con DoorDash/.test(t), `dice qué lleva y por qué («${t.slice(0, 120)}»)`);
     ok(await vis(vec.getByText('Solo para recoger', { exact: true })) !== null, 'el botón de enviar dice «Solo para recoger» (no se puede pedir con entrega)');
     await shot(vec, '04-checkout-solo-recoger-telefono');
-    const ve = await nuevo(ESC); await entrarComo(ve, VEC); await alPago(ve, [FLAN, CERV]);
+    const ve = await nuevo(ESC); await entrarComo(ve, VEC); await alPago(ve, [FLAN, REG]);
     ok(await ve.locator('[data-screen-label="Checkout · solo para recoger"]').isVisible().catch(() => false), 'en la computadora, el mismo aviso');
     await shot(ve, '05-checkout-solo-recoger-computadora');
     await clic(vec.getByRole('button', { name: 'Cambiar a pickup' }));
     ok(await (async () => { for (let i = 0; i < 40; i++) { if (!(await aviso.isVisible().catch(() => false))) return true; await dormir(250); } return false; })(), '«Cambiar a pickup»: el aviso se va y el pedido sigue como pickup');
-    const ven = await nuevo(TEL, 'en'); await entrarComo(ven, VEC); await alPago(ven, [FLAN, CERV]);
-    ok(new RegExp(`This order has Presidente beer ${RUN} \\(alcohol\\): pickup only\\.`).test(await cuerpo(ven)), 'en inglés: «This order has … (alcohol): pickup only.»');
+    const ven = await nuevo(TEL, 'en'); await entrarComo(ven, VEC); await alPago(ven, [FLAN, REG]);
+    ok(new RegExp(`This order has Gift card ${RUN} \\(high-value gift cards\\): pickup only\\.`).test(await cuerpo(ven)), 'en inglés: «This order has … (high-value gift cards): pickup only.»');
     // La oferta del servidor (la acción del checkout), con el archivo real.
     const DC = cargar('apps/web/lib/drive-cliente.ts', { './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './pedir': { dirEntrega: async () => ({ mi: 1.5 }) }, './drive-despacho': DD });
     const of = await DC.ofertaDriveCliente(U, BIZ, null, 850, true, [String(FLAN), String(CERV)]);
-    ok(of && of.soloPickup && /solo para recoger/.test(of.soloPickup.es), 'ofertaDriveCliente (servidor): { soloPickup } con el motivo');
+    ok(of && of.soloPickup && new RegExp(`Cerveza Presidente ${RUN} \\(alcohol\\): solo para recoger`).test(of.soloPickup.es), 'ofertaDriveCliente (servidor) con la cerveza: { soloPickup } con el motivo «alcohol»');
+    const ofR = await DC.ofertaDriveCliente(U, BIZ, null, 850, true, [String(FLAN), String(REG)]);
+    ok(ofR && ofR.soloPickup && /tarjetas de regalo de alto valor/.test(ofR.soloPickup.es), 'y con la tarjeta de regalo, el suyo');
     reglaB('fallback');
     await alPago(vec, [FLAN]);
     t = await cuerpo(vec);
-    ok(!/solo para recoger/i.test(t) && /Si lo lleva DoorDash/.test(t), 'sin la cerveza, el mismo carrito sí va con DoorDash');
+    ok(!/solo para recoger/i.test(t) && /Si lo lleva DoorDash/.test(t), 'sin la tarjeta de regalo, el mismo carrito sí va con DoorDash');
     const of2 = await DC.ofertaDriveCliente(U, BIZ, null, 450, true, [String(FLAN)]);
     ok(of2 && of2.clave && of2.cargo === 450, 'y sin el artículo, la oferta de siempre ($4.50 de la regla)');
     // Panel › Pedidos: por qué este pedido no va con DoorDash.
@@ -335,15 +342,20 @@ const proh = async (biz, sub, mi, items) => (await q1(`select drive_prohibido($1
     const lineasB = [{ item: String(POS), ch: {}, q: 1 }, { item: String(CERV), ch: {}, q: 1 }];
     // 9dd-10 · El servidor exige el precio que vio la pantalla (visto): sin pantalla, el primer intento con un precio imposible devuelve el del servidor
     // («el precio cambió», precio) y se envía con ese, como la pantalla después de refrescar.
-    const crear = async (clave) => { const a = { negocio: BIZ, lineas: lineasB, cuando: 'asap', clave, modo: 'delivery', pago: { tipo: 'tarjeta', pm: pmU }, regla: reglaC, reglaEntrega: null, avisosDrive: true, visto: { envio: -1, propina: -1, total: -1 } };
+    const crear = async (clave, lineas = lineasB) => { const a = { negocio: BIZ, lineas, cuando: 'asap', clave, modo: 'delivery', pago: { tipo: 'tarjeta', pm: pmU }, regla: reglaC, reglaEntrega: null, avisosDrive: true, visto: { envio: -1, propina: -1, total: -1 } };
       const r0 = await PEDIR.crearPedido(U, a, 'pruebas'); return r0.ok || !r0.precio ? r0 : PEDIR.crearPedido(U, { ...a, visto: r0.precio }, 'pruebas'); };
     const delPedido = (clave) => q1(`select o.id::text, o.number, o.mode, o.delivery_cents as envio, exists (select 1 from operation_drive_splits s where s.operation_id = o.id) as drive from operations o where o.user_id = $1 and o.client_key = $2`, [U, clave]);
+    // 9al-5 (BQ) · La cerveza marcada «Alcohol» no se pide por la app: crearPedido la rechaza (el menú no la deja pedir) y no queda pedido.
     let k = crypto.randomUUID(), r = await crear(k), o = await delPedido(k);
-    ok(r.ok && o && o.mode === 'delivery' && !o.drive && o.envio === 300, `crearPedido: con la cerveza y «Si mi equipo no puede» sin repartidores, el pedido sale SIN DoorDash y con el envío del negocio ($3) (${r.ok ? o?.number : r.msg.es})`);
+    ok(!r.ok && /no está disponible/.test(r.msg.es) && !o, `crearPedido: con la cerveza marcada «Alcohol», no se crea el pedido («${r.ok ? o?.number : r.msg.es}»)`);
+    // Lo que DoorDash no lleva y no es alcohol (la tarjeta de regalo de alto valor): el negocio que reparte conserva su envío.
+    const lineasR = [{ item: String(POS), ch: {}, q: 1 }, { item: String(REG), ch: {}, q: 1 }];
+    k = crypto.randomUUID(); r = await crear(k, lineasR); o = await delPedido(k);
+    ok(r.ok && o && o.mode === 'delivery' && !o.drive && o.envio === 300, `crearPedido: con una tarjeta de regalo y «Si mi equipo no puede» sin repartidores, el pedido sale SIN DoorDash y con el envío del negocio ($3) (${r.ok ? o?.number : r.msg.es})`);
     if (o) await q(`update operations set status = 'cancelled' where id = $1::bigint and status in ('pending', 'confirmed')`, [o.id]);
     reglaB('always');
-    k = crypto.randomUUID(); r = await crear(k);
-    ok(!r.ok && new RegExp(`Este pedido lleva Cerveza Presidente ${RUN} \\(alcohol\\): solo para recoger\\.`).test(r.msg.es) && /pickup only\./.test(r.msg.en) && !(await delPedido(k)),
+    k = crypto.randomUUID(); r = await crear(k, lineasR);
+    ok(!r.ok && new RegExp(`Este pedido lleva Tarjeta de regalo ${RUN} \\(tarjetas de regalo de alto valor\\): solo para recoger\\.`).test(r.msg.es) && /pickup only\./.test(r.msg.en) && !(await delPedido(k)),
       `crearPedido: con «Siempre» y sin ninguna forma propia de entregar, se rechaza «solo para recoger» y no queda pedido («${r.msg?.es}»)`);
     reglaB('fallback');
     // El mercado: uno nuevo en Hazleton, con envío, tarjeta, horario y la ubicación de Sabor Dominicano; un producto marcado «receta».
@@ -430,6 +442,7 @@ const proh = async (biz, sub, mi, items) => (await q1(`select drive_prohibido($1
     sql(`insert into business_drive_rules (business_id, city_id, drive_mode, customer_mode, customer_fee_cents, business_cap_cents, created_by) select business_id, city_id, 'off', 'fixed', 300, 0, created_by from business_drive_rules where id = (select max(id) from business_drive_rules where business_id = '${BIZ}') and drive_mode <> 'off'`);
     await q(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'reparto.drive'`, [flag0.enabled, flag0.scope, flag0.cities]);
     sql(`update items set removed_at = now(), status = 'hidden' where id = ${CERV}`);
+    if (REG) sql(`update items set removed_at = now(), status = 'hidden' where id = ${REG}`);
     sql(`update items set removed_at = now(), status = 'hidden' where business_id = '${BIZ}' and name->>'es' = 'Postre ${RUN}'`);
     if (U) sql(`update operations set status = 'cancelled' where user_id = '${U}' and status in ('pending', 'confirmed')`);
     volverHoras();

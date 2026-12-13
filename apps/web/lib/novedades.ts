@@ -1,5 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { esAlcoholSql } from "./alcohol-comun";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { detectarIdioma } from "./traductor";
 import { quedanEnHoy } from "./hoy";
@@ -301,8 +302,9 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
     if (link === "item") {
       // 9n · Un plato del menú (Comida) o un producto del catálogo (Mercado, Tienda); nunca un producto de 21+ (se compra en la tienda con ID; la base
       // tampoco lo deja: business_posts_oferta_item, 0178).
+      // 9al-5 · Ni alcohol (EL predicado, esAlcoholSql), tampoco en el menú: el cupón de la tienda no descuenta alcohol y la oferta tampoco.
       item = /^\d{1,18}$/.test(String(p.item ?? "")) ? (await c.query<{ id: string; cents: number }>(
-        `select id::text, price_cents as cents from items where id = $1::bigint and business_id = $2 and removed_at is null and (module = 'menu' or (module = 'shop' and age_min = 0))`, [p.item, negocio])).rows[0] ?? null : null;
+        `select id::text, price_cents as cents from items where id = $1::bigint and business_id = $2 and not ${esAlcoholSql("items")} and removed_at is null and (module = 'menu' or (module = 'shop' and age_min = 0))`, [p.item, negocio])).rows[0] ?? null : null;
       if (!item) return { ok: false as const, msg: { es: "Elige qué está en oferta.", en: "Pick what is on sale." } };
     }
     // 6b · «Ver evento»: un evento de este negocio que no esté cancelado, no aprobado ni terminado.
@@ -459,7 +461,7 @@ export async function itemsNovedad(negocio: string) {
   return (await db().query<ItemNov>(
     `select i.id::text, i.name->>'es' as name, i.price_cents as cents, i.photos[1] as ph, i.sell and not (i.module = 'shop' and i.in_store_only) as sell,
             i.module = 'shop' as shop, coalesce(i.module = 'shop' and i.shop_kind = 'peso', false) as peso from items i
-      where i.business_id = $1 and (i.module = 'menu' or (i.module = 'shop' and i.age_min = 0)) and i.removed_at is null and i.status = 'live'
+      where i.business_id = $1 and not ${esAlcoholSql("i")} and (i.module = 'menu' or (i.module = 'shop' and i.age_min = 0)) and i.removed_at is null and i.status = 'live'
       order by i.featured desc, i.module, i.sort, i.id limit 200`, [negocio])).rows;
 }
 
