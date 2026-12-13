@@ -56,7 +56,6 @@ export function Crecimiento({ d, l }: { d: DatosCrec; l: L }) {
 
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <PanelBloques bloques={[{ type: "head", eye: E2("DINERO Y CRECIMIENTO · CRECIMIENTO", "MONEY & GROWTH · GROWTH"), t: E2("Crecimiento", "Growth"), onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
       <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
       <Toast t={toast} desk={desk} />
     </div>);

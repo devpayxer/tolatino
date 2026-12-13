@@ -57,9 +57,8 @@ export function AutoModeracion({ d, edita, arriba }: { d: AutoMod; edita: boolea
   const lim = (k: keyof typeof LIMITES) => (en ? LIMITES[k].en : LIMITES[k].es);
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <PanelBloques bloques={[{ type: "head", eye: E2("CONTENIDO · AUTO-MODERACIÓN", "CONTENT · AUTO-MODERATION"), t: conf.titulo, onBack: () => { setConf(null); setVals(null); }, h1: desk ? 26 : 22 }]} />
       {vals && <PanelBloques bloques={(PARAMS[vals.k] ?? []).map(([key, label, min, max]) => ({ type: "field" as const, k: `${(paramsT[vals.k]?.[key] ?? label).toUpperCase()} · ${min}–${max}`, val: vals.v[key] ?? "", im: "decimal", onChange: (v: string) => setVals((x) => (x ? { ...x, v: { ...x.v, [key]: v.replace(/[^\d.,]/g, "").slice(0, 6) } } : x)) }))} />}
-      <ConfirmarMotivo c={{ ...conf, titulo: E2("¿Por qué?", "Why?") }} desk={desk} onBack={() => { setConf(null); setVals(null); }} onDone={hecho} />
+      <ConfirmarMotivo c={conf} desk={desk} onBack={() => { setConf(null); setVals(null); }} onDone={hecho} />
       <Toast t={toast} desk={desk} />
     </div>);
 

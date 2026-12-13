@@ -40,7 +40,6 @@ export function Gamificacion({ d, tab, edita, admin }: { d: Gam; tab: Tab; edita
 
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <PanelBloques bloques={[{ type: "head", eye: "GAMIFICATION", t: conf.titulo, onBack: cerrarConf, h1: desk ? 26 : 22 }]} />
       {nombre && <PanelBloques bloques={[
         { type: "field", k: E2("NOMBRE EN ESPAÑOL", "NAME IN SPANISH"), val: nombre.es, max: 30, count: `${nombre.es.length}/30`, onChange: (v: string) => setNombre((x) => (x ? { ...x, es: v.slice(0, 30) } : x)) },
         { type: "field", k: E2("NOMBRE EN INGLÉS", "NAME IN ENGLISH"), val: nombre.en, max: 30, count: `${nombre.en.length}/30`, onChange: (v: string) => setNombre((x) => (x ? { ...x, en: v.slice(0, 30) } : x)) },
@@ -65,7 +64,7 @@ export function Gamificacion({ d, tab, edita, admin }: { d: Gam; tab: Tab; edita
           { type: "note", tone: "info", icon: "info", t: E2("Cuenta desde ahora. El rango solo sube: quien ya lo tiene lo conserva aunque pidas más.", "It counts from now on. Rank only goes up: anyone who already has it keeps it even if you ask for more.") },
         ]} />;
       })()}
-      <ConfirmarMotivo c={{ ...conf, titulo: E2("¿Por qué?", "Why?") }} desk={desk} onBack={cerrarConf} onDone={hecho} />
+      <ConfirmarMotivo c={conf} desk={desk} onBack={cerrarConf} onDone={hecho} />
       <Toast t={toast} desk={desk} />
     </div>);
 

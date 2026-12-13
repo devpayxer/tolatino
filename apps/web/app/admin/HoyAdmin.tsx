@@ -26,8 +26,7 @@ function Marco({ conf, setConf, toast, setToast, desk, children }: { conf: Confi
   const router = useRouter(), { E2 } = useE2();
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <PanelBloques bloques={[{ type: "head", eye: E2("CONTENIDO", "CONTENT"), t: conf.titulo, onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
-      <ConfirmarMotivo c={{ ...conf, titulo: E2("¿Por qué?", "Why?") }} desk={desk} onBack={() => setConf(null)} onDone={(r) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); refrescar(router); }} />
+      <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); refrescar(router); }} />
       <Toast t={toast} desk={desk} />
     </div>);
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>{children}<Toast t={toast} desk={desk} /></div>;

@@ -26,8 +26,7 @@ export function TextosRotulos({ filas, l, editar }: { filas: RotuloAdm[]; l: L; 
 
   if (conf) { const m = MAX[conf.campo]; return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }} data-rotulo-confirmar>
-      <PanelBloques bloques={[{ type: "head", eye: E2("TEXTOS Y PÁGINAS · RÓTULOS", "COPY AND PAGES · LABELS"), t: E2("Textos y páginas", "Copy and pages"), s: `${conf.cat.id} · ${conf.campo}`, onBack: () => setConf(null), h1: desk ? 26 : 22 },
-        { type: "field", k: E2("ESPAÑOL", "SPANISH"), val: es, onChange: setEs, max: m, count: `${es.length}/${m}`, lock: conf.campo === "short", help: conf.campo === "short" ? E2("Es la dirección de la categoría (/c/…): no se cambia aquí.", "It is the category address (/c/…): it is not changed here.") : undefined },
+      <PanelBloques bloques={[{ type: "field", k: E2("ESPAÑOL", "SPANISH"), val: es, onChange: setEs, max: m, count: `${es.length}/${m}`, lock: conf.campo === "short", help: conf.campo === "short" ? E2("Es la dirección de la categoría (/c/…): no se cambia aquí.", "It is the category address (/c/…): it is not changed here.") : undefined },
         { type: "field", k: E2("INGLÉS", "ENGLISH"), val: en, onChange: setEn, max: m, count: `${en.length}/${m}` }]} />
       <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
       <Toast t={toast} desk={desk} />

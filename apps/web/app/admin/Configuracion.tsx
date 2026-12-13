@@ -80,7 +80,6 @@ export function Configuracion({ filas, admin, autoOcultar, modelos = null, horar
   const tabs: Bloque = { type: "tabs", items: PESTANAS_SISTEMA.map((p) => ({ l: EN ? p.en : p.l, on: p.k === "cfg", onClick: () => (p.k === "cfg" ? undefined : router.push(p.href)) })) };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <PanelBloques bloques={[{ type: "head", eye: E2("SISTEMA", "SYSTEM"), t: E2("Configuración", "Settings"), onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
       <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
       <Toast t={toast} desk={desk} />
     </div>);

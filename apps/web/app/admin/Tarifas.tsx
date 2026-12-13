@@ -120,7 +120,6 @@ export function Tarifas({ ciudades, vista, limites, paga }: { ciudades: CiudadTa
       onClick: () => (c.abierta ? router.push(`/admin/repartidores/tarifas?ciudad=${c.id}`) : setToast(E2(`${c.nombre} todavía no está abierta`, `${c.nombre} isn't open yet`))) })) },
   ];
   const pagina = (...b: (Bloque | null | false)[]) => <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={[...cab, ...b]} h1={desk ? 26 : 22} /><Toast t={toast} desk={desk} /></div>;
-  const cm = <PanelBloques bloques={[{ type: "head", eye: E2("TARIFAS", "RATES"), t: vista.ciudad.nombre, onBack: () => { setConf(null); setRevisar(false); }, h1: desk ? 26 : 22 }]} />;
 
   if (!R || !guardada || !rr || !gg) return pagina({ type: "empty", icon: "truck", t: E2("Esta ciudad todavía no tiene tarifa", "This city has no rate yet"), s: E2("La tarifa de una ciudad la pone la semilla o su alta; aquí solo se cambia una que ya existe.", "A city's rate comes from the seed or its setup; here you only change one that exists.") });
 
@@ -236,10 +235,9 @@ export function Tarifas({ ciudades, vista, limites, paga }: { ciudades: CiudadTa
         <Toast t={toast} desk={desk} />
       </div>);
   }
-  if (conf) return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>{cm}<ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} /><Toast t={toast} desk={desk} /></div>;
+  if (conf) return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}><ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} /><Toast t={toast} desk={desk} /></div>;
   if (revisar) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      {cm}
       <PanelBloques bloques={[{ type: "rows", k: E2("LO QUE CAMBIA", "WHAT CHANGES"), items: cambios.map((c) => ({ key: c.k, t: c.t, compact: true })) }, { type: "note", tone: "info", icon: "info", t: aviso },
         ...(vista.programada ? [] : [{ type: "chips" as const, k: E2("CUÁNDO EMPIEZA", "WHEN IT STARTS"), items: [{ l: E2("Desde ahora", "From now"), v: !programar ? "selected" : "filter", onClick: () => setProgramar(false) }, { l: E2("Programarla", "Schedule it"), v: programar ? "selected" : "filter", onClick: () => setProgramar(true) }] },
           ...(programar ? [{ type: "field" as const, k: E2("FECHA Y HORA DE LA CIUDAD (AAAA-MM-DD HH:MM)", "CITY DATE AND TIME (YYYY-MM-DD HH:MM)"), val: desdeTxt, onChange: (v: string) => setDesdeTxt(v.slice(0, 16)), im: "numeric", max: 16, ph: "2026-12-20 14:30", help: E2("Hasta 90 días adelante. La hora es la de la ciudad.", "Up to 90 days ahead. The time is the city's.") }] : [])])]} />

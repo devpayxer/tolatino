@@ -24,7 +24,6 @@ export function SistemaSalud({ d, l, editar }: { d: DatosSalud; l: L; editar: bo
   const res = (r: { ok: boolean; msg: { es: string; en: string } }) => (r.ok ? { ok: true as const, mensaje: E2(r.msg.es, r.msg.en) } : { ok: false as const, mensaje: E2(r.msg.es, r.msg.en) });
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <PanelBloques bloques={[{ type: "head", eye: E2("SISTEMA · SALUD", "SYSTEM · HEALTH"), t: E2("Salud", "Health"), onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
       <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />
       <Toast t={toast} desk={desk} />
     </div>);

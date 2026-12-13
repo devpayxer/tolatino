@@ -47,7 +47,6 @@ export function Planes({ d, ing, imp = null, conc = null, mar = null, tab, est, 
   const ir = (t: string, e?: string) => router.push(t === "res" && !e ? "/admin/planes" : `/admin/planes?tab=${t}${e ? `&est=${e}` : ""}`);
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <PanelBloques bloques={[{ type: "head", eye: E2("PLANES Y SUSCRIPCIONES", "PLANS AND SUBSCRIPTIONS"), t: E2("Planes y suscripciones", "Plans and subscriptions"), onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
       <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
       <Toast t={toast} desk={desk} />
     </div>

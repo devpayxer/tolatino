@@ -90,12 +90,11 @@ export function DriveCiudad({ ciudades, v }: { ciudades: CiudadDrive[]; v: Vista
       { l: "DoorDash", on: true, onClick: () => router.push("/admin/repartidores/doordash") }] },
     { type: "chips", items: ciudades.map((c) => ({ l: c.abierta ? c.nombre : E2(`${c.nombre} · pronto`, `${c.nombre} · soon`), v: c.id === v.ciudad.id ? "selected" : "filter", onClick: () => router.push(`/admin/repartidores/doordash?ciudad=${c.id}`) })) },
   ];
-  const cm = <PanelBloques bloques={[{ type: "head", eye: "DOORDASH", t: v.ciudad.nombre, onBack: () => { setConf(null); setRevisar(false); }, h1: desk ? 26 : 22 }]} />;
   const hecho = (m: string) => { setToast(m); setConf(null); setRevisar(false); refrescar(router); };
   const caja = (...x: React.ReactNode[]) => <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>{x}<Toast t={toast} desk={desk} /></div>;
 
-  if (conf) return caja(cm, <ConfirmarMotivo key="c" c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />);
-  if (revisar) return caja(cm,
+  if (conf) return caja(<ConfirmarMotivo key="c" c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />);
+  if (revisar) return caja(
     <PanelBloques key="r" bloques={[{ type: "rows", k: E2("LO QUE CAMBIA", "WHAT CHANGES"), items: [...campos.filter((c) => R[c.k] !== L[c.k]).map((c): Fila => ({ key: c.k, t: `${E2(c.es, c.en)} ${fmt(c, L[c.k])} → ${fmt(c, R[c.k])}`, compact: true })),
       ...(cambioCat ? [{ key: "cat", t: `${E2("Pueden usar DoorDash", "Can use DoorDash")}: ${lista(v.categorias.categorias)} → ${lista(K.categorias)}`, compact: true }] : []),
       ...(cambioSub ? [{ key: "sub", t: `${E2("Nunca con DoorDash", "Never with DoorDash")}: ${lista(v.categorias.bloqueadas)} → ${lista(K.bloqueadas)}`, compact: true }] : [])] }]} />,
@@ -249,8 +248,7 @@ export function DriveVivo({ ciudades, ciudad, estado, d }: { ciudades: CiudadDri
   const cab = construirCab({ tab: "vivo", ciudades, ciudad, soporte: d.soporte, desk, E2, ir });
   const caja = (...n: React.ReactNode[]) => <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>{n}<Toast t={toast} desk={desk} /></div>;
   const detalle = x ? construirDetalle({ x, en, E2, desk, setConf, onBack: () => setSel(null), ir: (r) => router.push(r) }) : null;
-  if (conf) return caja(<PanelBloques key="h" bloques={[{ type: "head", eye: "DOORDASH", t: x ? `#${x.numero}` : "DoorDash", onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />,
-    <ConfirmarMotivo key="c" c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />);
+  if (conf) return caja(<ConfirmarMotivo key="c" c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />);
   if (detalle) return caja(<PanelBloques key="d" bloques={detalle} />);
   const n = (...k: string[]) => k.reduce((a, s) => a + (d.cuentas[s] ?? 0), 0);
   const filtros: [EstadoVivo, string][] = [["activas", E2("Activas", "Active")], ["soporte", E2("En soporte", "In support")], ["terminadas", E2("Terminadas", "Finished")], ["todas", E2("Todas", "All")]];
@@ -277,8 +275,7 @@ export function DriveLibro({ ciudades, ciudad, tab, d, puedeDinero }: { ciudades
   const cab = construirCab({ tab, ciudades, ciudad, soporte: d.soporte, desk, E2, ir });
   const caja = (...n: React.ReactNode[]) => <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>{n}<Toast t={toast} desk={desk} /></div>;
   const x = d.soporteFilas.find((f) => f.id === sel) ?? null;
-  if (conf) return caja(<PanelBloques key="h" bloques={[{ type: "head", eye: "DOORDASH", t: x ? `#${x.numero}` : "DoorDash", onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />,
-    <ConfirmarMotivo key="c" c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />);
+  if (conf) return caja(<ConfirmarMotivo key="c" c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />);
   if (x) return caja(<PanelBloques key="d" bloques={construirDetalle({ x, en, E2, desk, setConf, onBack: () => setSel(null), ir: (r) => router.push(r) })} />);
   const B: Bloque[] = [
     { type: "kpis", cols: desk ? "repeat(4,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [

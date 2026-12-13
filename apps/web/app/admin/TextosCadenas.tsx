@@ -41,7 +41,6 @@ export function TextosCadenas({ d, l, q, pantalla, estado, desde, historia, edit
 
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }} data-cms-confirmar>
-      <PanelBloques bloques={[{ type: "head", eye: E2("TEXTOS Y PÁGINAS · CADENAS", "COPY AND PAGES · STRINGS"), t: E2("Textos y páginas", "Copy and pages"), s: conf.cad?.id, onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
       {conf.cad && conf.editando ? <PanelBloques bloques={[
         { type: "field", k: E2("ESPAÑOL", "SPANISH"), val: es, onChange: setEs, area: true, rows: 3, max: conf.cad.max_len, count: `${es.length}/${conf.cad.max_len}` },
         { type: "field", k: E2("INGLÉS", "ENGLISH"), val: en, onChange: setEn, area: true, rows: 3, max: conf.cad.max_len, count: `${en.length}/${conf.cad.max_len}` },

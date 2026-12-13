@@ -24,7 +24,7 @@ export function CatalogoEventos({ d, puede }: { d: CatalogoEvt; puede: boolean }
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast(), [ed, setEd] = useState<Ed | null>(null);
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Guardado. Quedó en la auditoría.", "Saved. It’s in the audit log.")); setConf(null); setEd(null); refrescar(router); };
   const head: Bloque = { type: "head", eye: E2("EVENTOS Y BOLETOS", "EVENTS AND TICKETS"), t: E2("Catálogo de eventos", "Events catalog"), s: E2("Los tipos de evento que publica cada categoría de negocio y los géneros de música. Apagar no borra: lo que ya existe sigue igual.", "The event types each business category publishes and the music genres. Turning off doesn’t delete: what already exists stays the same."), onBack: () => (ed ? setEd(null) : router.push("/admin/eventos")), h1: desk ? 26 : 22 };
-  if (conf) return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 760 }}><PanelBloques bloques={[head]} h1={22} /><ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} /><Toast t={toast} desk={desk} /></div>;
+  if (conf) return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 760 }}><ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} /><Toast t={toast} desk={desk} /></div>;
   const catL = (id: string) => d.categorias.find((c) => c.id === id)?.name ?? id;
 
   if (ed?.kind === "fmt") {

@@ -656,7 +656,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
     const drv = cuerpoDrive(k, { setConf, abrir: (h) => router.push(h), E2 });
     if (drv) { cuerpoB.push(...drv.bloques); acts = drv.acts; extra = null; }
     const arriba = k.queue === "medios" || ("cambio" in k && !!k.cambio) || ("cambioNeg" in k && !!k.cambioNeg);
-    if (conf) return <><PanelBloques bloques={[out[0]!]} h1={22} /><ConfirmarMotivo c={conf} desk={false} onBack={() => setConf(null)} onDone={hecho} /></>;
+    if (conf) return <><ConfirmarMotivo c={conf} desk={false} onBack={() => setConf(null)} onDone={hecho} /></>;
     // 30 nov (0260) · Lo suyo: sin decidir (cada acción lo exige); «Asignar a…» sí, a otra persona (equipoDeCola no ofrece a quien es el caso).
     if (suyo) acts = [];
     // 9n · Asignar este caso a alguien del equipo (quien reparte) y lo que hacen los atajos A/R.
@@ -695,7 +695,6 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
   );
   if (conf && !caso) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <PanelBloques bloques={[{ type: "head", eye: E2("COLAS", "QUEUES"), t: E2("Colas", "Queues"), onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
       <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
       <Toast t={toast} desk={desk} />
     </div>);
