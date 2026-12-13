@@ -7518,3 +7518,8 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - Re-revisión (R1–R4): la devolución del cierre de DoorDash que Stripe rechaza deja la alerta refund_stuck; si la devolución no se pudo anotar al cancelar, también; la nota del panel solo dice «va en camino» con una devolución pendiente real (si no, «no salió todavía: el equipo la revisa»); terminar el cierre de DoorDash nunca lo crea.
 - Decidido en BZ (abajo): el umbral de la tasa que se marca en rojo en Super Admin (hoy 3 %, referencia del sector 1.5–3 %) y si una tasa alta pausa al negocio (Grubhub lo hace; aquí no se hizo nada automático).
 - BZ (12 dic) · El fundador decidió: rojo desde 3 % en el Super Admin (lista «Cancelaciones» y 360° › Operación, ahora también la cifra TASA en rojo) y AVISO en el panel del negocio (Hoy, nota amarilla «Cancelaste N de M pedidos aceptados…», solo con «Hoy y pedidos», con tasa ≥ 3 % y al menos 2 cancelados); no se pausa nada. Qué mirar: teléfono y computadora, ES/EN; con un solo cancelado o bajo 3 % no sale. Ayuda actualizada (ES/EN); e2e pcx9bx (sección 7).
+
+### 9al · alcohol (13 dic; plan `docs/diseno/plan/alcohol.md`; decisiones BQ y CA)
+- Ola 1 en marcha: licencia PLCB verificada que vence sola (9al-1), 21+ al pagar e ID en la mano (9al-2), cobro a nombre del negocio con `on_behalf_of` (9al-3), pantallas compuestas sin conectar (9al-4). Todo con la bandera apagada.
+- Para mirar al final: las capturas de 9al-4 y el campo de fecha de nacimiento (pieza que falta en el sistema de diseño).
+- Pendiente del fundador: F6 adenda de alcohol de DoorDash Drive (paso en persona); F7 el ajuste de `driveNoLlevaProhibidos` en 9al-12 necesita su OK (AM).
