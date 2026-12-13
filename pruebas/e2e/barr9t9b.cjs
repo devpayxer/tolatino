@@ -84,7 +84,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
                            and exists (select 1 from ticket_types tt where tt.event_id = e.id and not tt.off) and exists (select 1 from tickets t where t.event_id = e.id and t.holder_user_id is not null) order by e.id limit 1`);
     if (!ev) throw new Error('la base no tiene un evento vivo de boletos con dueños (falta la semilla de pruebas)');
     let kd = 0;
-    const fecha = (inicio, puertas, dia = null) => replica(async () => (await q1(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date, day_index, status)
+    const fecha = (inicio, puertas, dia = null) => replica(async () => (await q1(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date, day_index, status) -- GUARDIAN-OK: ventanas de venta relativas a ahora a propósito; ninguna liquidación sale de ellas (las de 9t9b se siembran pagadas hace 400+ días con su pay_on)
         values ($1::bigint, $2, now() + $3::interval, now() + $3::interval + interval '3 hours', now() + $4::interval, coalesce($5::date, ((now() + $3::interval) at time zone 'America/New_York')::date), $6, 'scheduled') returning id::text`,
       [ev.id, ev.city, inicio, puertas, dia, 20 + (kd++ % 9)])).id);
 

@@ -167,7 +167,7 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
   const EV = await crudo(async (k) => {
     const e = (await k.query(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at)
       values ($1, 'hzl', $2, 'noche', '{"es":"Prueba eq9b2","en":"Test eq9b2"}'::jsonb, current_date - 10, 1200, 1320, 'tickets', 'done', now()) returning id::text`, [`eq9b2-${RUN}`, NH])).rows[0].id;
-    const f = (await k.query(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date) values ($1::bigint, 'hzl', now() - interval '10 days', now() - interval '10 days' + interval '2 hours', now() - interval '10 days', current_date - 10) returning id::text`, [e])).rows[0].id;
+    const f = (await k.query(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date) values ($1::bigint, 'hzl', ((now() at time zone 'America/New_York')::date - 10 + time '20:00') at time zone 'America/New_York', ((now() at time zone 'America/New_York')::date - 10 + time '22:00') at time zone 'America/New_York', ((now() at time zone 'America/New_York')::date - 10 + time '20:00') at time zone 'America/New_York', (now() at time zone 'America/New_York')::date - 10) returning id::text`, [e])).rows[0].id;
     const s = (await k.query(`insert into event_settlements (event_date_id, event_id, business_id, city_id, pay_on, status, hold_kind, hold_note, held_at, idem_key, gross_cents, base_cents, net_cents)
       values ($1::bigint, $2::bigint, $3, 'hzl', current_date + 3, 'held', 'admin', 'Prueba eq9b2', now(), 'evt-liq-' || $1, 5000, 4500, 4500) returning id::text`, [f, e, NH])).rows[0].id;
     return { e, f, s };

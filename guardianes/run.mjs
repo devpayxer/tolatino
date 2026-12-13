@@ -11560,14 +11560,48 @@ const guardianes = {
   /* 23 nov (auditoría del calendario, evt6e) · La liquidación del organizador es «el martes estrictamente después del día LOCAL en que termina la fecha»
      (evt_pago_dia). Una prueba que mira pay_on o evt_liq_antes y termina la fecha con `ends_at = now() - interval '1 hour'` a secas falla sola en la hora
      que sigue a la medianoche de cada martes (la fecha terminó el lunes y su martes es hoy). La fecha que «terminó hace poco» no pasa de la medianoche de
-     hoy (greatest(now() - …, date_trunc('day', now() at time zone …))), o termina hace días. Al revés: alrevescalendario23. */
+     hoy (greatest(now() - …, date_trunc('day', now() at time zone …))), o termina a una hora local fija de su día (13 dic, abajo). Al revés:
+     alrevescalendario23 y alrevesHoraDeCorrida. */
   liquidacionDelMartesSinReloj() {
     const G = "liquidacionDelMartesSinReloj";
     for (const f of readdirSync("pruebas/e2e").filter((y) => y.endsWith(".cjs")).map((y) => `pruebas/e2e/${y}`)) {
       const t = readFileSync(f, "utf8");
-      if (!/pay_on|evt_liq_antes/.test(t)) continue;
+      if (!/pay_on|evt_pago_dia|evt_noche_de|evt_liq_antes/.test(t)) continue;
+      const vistas = new Set();
       for (const m of t.matchAll(/update event_dates set[^`]*?\bends_at = now\(\) - interval '\d+ (?:seconds?|minutes?|hours?)'[^`]*/g))
-        if (!/date_trunc\('day'/.test(m[0])) falla(G, f, t.slice(0, m.index).split("\n").length, "termina una fecha de evento «hace unas horas» sin acotarla a la medianoche de hoy y la prueba mira pay_on / evt_liq_antes: en la hora después de la medianoche del martes la fecha terminó ayer y su martes es hoy (usa greatest(now() - interval '1 hour', date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York'))");
+        if (!/date_trunc\('day'/.test(m[0])) { const ln = t.slice(0, m.index).split("\n").length; vistas.add(ln); falla(G, f, ln, "termina una fecha de evento «hace unas horas» sin acotarla a la medianoche de hoy y la prueba mira pay_on / evt_liq_antes: en la hora después de la medianoche del martes la fecha terminó ayer y su martes es hoy (usa greatest(now() - interval '1 hour', date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York'))"); }
+      // 13 dic (main 49065017261: stripe9q roja un sábado a las 23:30 de Nueva York; arreglada en bb6ea857) · Lo mismo para CUALQUIER fin de una fecha
+      // de evento que sale del reloj, en un update o en un insert (values o select), en una prueba que lee pay_on, evt_pago_dia, evt_noche_de o
+      // evt_liq_antes: «now() + make_interval(days => 1) + interval '2 hours'» cae un lunes de madrugada si la prueba corre el sábado de noche, y la
+      // regla de la noche (0396) y la del día (0322) dan lunes distintos; «now() - interval '10 days' + interval '2 hours'» igual, diez días antes. El fin
+      // va a una hora LOCAL fija de su día (lejos de la medianoche y de las 6 a. m.): ((now() at time zone 'America/New_York')::date + N + time '22:00')
+      // at time zone 'America/New_York', o un instante que la prueba fijó ella (timestamptz '…'), o acotado a la medianoche (date_trunc('day', …)).
+      // Excepción con GUARDIAN-OK y su motivo en la línea del fin o en la de antes.
+      const lineas = t.split("\n");
+      // Corta en el primer separador de nivel 0 (coma, «)» que cierra, o «where»/«from»/«returning»): la expresión de un valor.
+      const corta = (x) => { let d = 0, q = false; for (let i = 0; i < x.length; i++) { const c = x[i];
+        if (c === "'") q = !q; else if (q) continue; else if (c === "(") d++; else if (c === ")") { if (d === 0) return x.slice(0, i); d--; }
+        else if (d === 0 && (c === "," || /^\s(?:where|from|returning|on conflict)\b/i.test(x.slice(i, i + 13)))) return x.slice(0, i); } return x; };
+      const partes = (x) => { const out = []; let r = x; for (let k = 0; k < 40 && r.length; k++) { const e = corta(r); out.push(e); if (r[e.length] !== ",") break; r = r.slice(e.length + 1); } return out; };
+      const delReloj = (e) => /\bnow\(\)|\bcurrent_timestamp\b|\b(?:clock|statement|transaction)_timestamp\(\)/i.test(e) && !/date_trunc\('day'/.test(e) && !/\btime '\d\d:\d\d(?::\d\d)?'/.test(e);
+      const revisar = (idx, e) => {
+        if (!delReloj(e)) return;
+        const ln = t.slice(0, idx).split("\n").length;
+        if (vistas.has(ln) || /GUARDIAN-OK/.test(lineas[ln - 1] ?? "") || /GUARDIAN-OK/.test(lineas[ln - 2] ?? "")) return;
+        vistas.add(ln);
+        falla(G, f, ln, `fija el fin de una fecha de evento desde el reloj (${e.trim().replace(/\s+/g, " ").slice(0, 90)}) y la prueba lee pay_on / evt_pago_dia / evt_noche_de: según la hora o el día en que corra cae un lunes de madrugada o pasa la medianoche, y la regla de la noche y la del día dan días distintos (stripe9q, 13 dic); pon el fin a una hora local fija de su día: ((now() at time zone 'America/New_York')::date + N + time '22:00') at time zone 'America/New_York'`);
+      };
+      for (const tpl of t.matchAll(/`[^`]*`/g)) {
+        // Los comentarios de SQL (-- …) se tapan con espacios (mismas posiciones): uno entre las columnas y «values» no esconde el insert.
+        const x = tpl[0].replace(/--[^\n]*/g, (c) => " ".repeat(c.length)), base = tpl.index;
+        for (const m of x.matchAll(/update event_dates\b[^`]*?(?<![\w.])ends_at\s*=\s*/gi)) revisar(base + m.index + m[0].length, corta(x.slice(m.index + m[0].length)));
+        for (const m of x.matchAll(/insert into event_dates\s*\(([^)]*)\)\s*(values\s*\(|select\s)/gi)) {
+          const cols = m[1].split(",").map((c) => c.trim()), i = cols.indexOf("ends_at");
+          if (i < 0) continue;
+          const desde = m.index + m[0].length, vals = partes(x.slice(desde));
+          if (vals[i] !== undefined) revisar(base + desde + vals.slice(0, i).reduce((n, v) => n + v.length + 1, 0), vals[i]);
+        }
+      }
     }
   },
 

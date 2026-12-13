@@ -62,8 +62,10 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
     sql(`select evt_sincronizar_fechas(${id})`);
     return { id, F: sql(`select id from event_dates where event_id = ${id} order by starts_at limit 1`), SLUG: sql(`select slug from events where id = ${id}`), T: sql(`select id from ticket_types where event_id = ${id}`) };
   };
-  // Una fecha que ya terminó hace 8 días (su martes ya pasó) — el reloj movido.
-  const terminar = (fid, dias = 8) => sql(`update event_dates set starts_at = now() - interval '${dias} days', doors_at = now() - interval '${dias} days' - interval '30 minutes', ends_at = now() - interval '${dias} days' + interval '3 hours', local_date = ((now() - interval '${dias} days') at time zone 'America/New_York')::date where id = ${fid}`);
+  // Una fecha que ya terminó hace 8 días (su martes ya pasó) — el reloj movido. 13 dic (LAUNCH «pruebas que dependen de la hora en que corren») · A una
+  // hora LOCAL fija de su día (8 p. m. a 11 p. m. de Nueva York, «hoy» preguntado a la base), nunca «ahora − N días + 3 h»: así su noche y su lunes no
+  // dependen de la hora en que corre la prueba (guardián liquidacionDelMartesSinReloj).
+  const terminar = (fid, dias = 8) => sql(`update event_dates e set starts_at = (d.x + time '20:00') at time zone 'America/New_York', doors_at = (d.x + time '19:30') at time zone 'America/New_York', ends_at = (d.x + time '23:00') at time zone 'America/New_York', local_date = d.x from (select (now() at time zone 'America/New_York')::date - ${dias} as x) d where e.id = ${fid}`);
   const pago = (num) => sql(`select p.status || '|' || p.amount_cents || '|' || p.refunded_cents from payments p join operations o on o.id = p.operation_id where o.number = '${num}'`);
   const pi = (num) => sql(`select p.stripe_payment_intent from payments p join operations o on o.id = p.operation_id where o.number = '${num}'`);
   // 9v · El dinero como lo escribe la app (lib/evt-comun dinero: $15 · $13.25) y el último aviso de una plantilla a una persona.
@@ -182,15 +184,26 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
     // si ya pasaron (hace ≥ 1 h: su noche es hoy y su lunes es el que viene) y, antes de las 6, a hace 1 minuto (su noche es ayer: su lunes es después
     // de hoy, salvo un lunes de madrugada). Un lunes antes de las 6 a. m. no existe una fecha ya terminada que espere: la de la noche del domingo se paga
     // HOY (es la regla); ahí se mira eso, y la espera y evt_liq_antes se prueban en cualquier otra hora de la semana.
+    // 13 dic (LAUNCH «pruebas que dependen de la hora en que corren») · Tres huecos de esa cuenta, cerrados sin quitar ninguna comprobación: (1) el lunes
+    // de 6:00 a 6:01 «least(ahora − 1 min, 6:00)» daba 5:59 (noche del domingo: se paga HOY) con MADRUGADA_LUNES ya falso (rojo una vez por semana);
+    // (2) FIN, MADRUGADA_LUNES y «hoy» salían de tres órdenes distintas (tres now()); (3) cruzar la medianoche o las 6 a. m. entre el barrido y la
+    // comprobación cambiaba «hoy» o la noche. Ahora: si faltan menos de 5 min para la medianoche o para las 6 a. m. de Nueva York, se espera a que pasen;
+    // FIN (desde las 6:00 en punto: max(ahora − 1 h, 6:00 de hoy); antes, ahora − 1 min), la madrugada del lunes y «hoy» salen de UNA consulta a la base.
     const NY = `'America/New_York'`;
-    const FIN = `greatest(now() - interval '1 hour', least(now() - interval '1 minute', (date_trunc('day', now() at time zone ${NY}) + interval '6 hours') at time zone ${NY}))`;
-    const MADRUGADA_LUNES = sql(`select extract(isodow from now() at time zone ${NY}) = 1 and (now() at time zone ${NY})::time < '06:00'`) === 't';
-    sql(`update event_dates set starts_at = ${FIN} - interval '3 hours', doors_at = ${FIN} - interval '4 hours', ends_at = ${FIN} where id = ${A.F}`);
+    const borde = Number(sql(`select least(extract(epoch from (date_trunc('day', now() at time zone ${NY}) + interval '1 day') - (now() at time zone ${NY})),
+      extract(epoch from (date_trunc('day', (now() at time zone ${NY}) - interval '6 hours') + interval '30 hours') - (now() at time zone ${NY})))::int`));
+    if (borde < 300) { console.log(`  (faltan ${borde} s para la medianoche o las 6 a. m. de Nueva York: se espera)`); await new Promise((r) => setTimeout(r, (borde + 5) * 1000)); }
+    const [FIN, MAD, HOY5] = sql(`select x.fin::text, (extract(isodow from x.l) = 1 and x.l::time < '06:00')::text, x.l::date::text from (select l,
+      case when l::time >= '06:00' then greatest(now() - interval '1 hour', (date_trunc('day', l) + interval '6 hours') at time zone ${NY}) else now() - interval '1 minute' end as fin
+      from (select now() at time zone ${NY} as l) y) x`).split('|');
+    const MADRUGADA_LUNES = MAD === 'true';
+    sql(`update event_dates set starts_at = timestamptz '${FIN}' - interval '3 hours', doors_at = timestamptz '${FIN}' - interval '4 hours', ends_at = timestamptz '${FIN}' where id = ${A.F}`);
     barrido();
+    ok(sql(`select (now() at time zone ${NY})::date::text`) === HOY5, `el barrido y las comprobaciones corren el mismo día de Nueva York que FIN (${HOY5})`);
     if (MADRUGADA_LUNES) {
-      ok(sql(`select pay_on = (now() at time zone ${NY})::date from event_settlements where event_date_id = ${A.F}`) === 't', 'lunes antes de las 6 a. m.: la fecha es de la noche del domingo y su día de pago es hoy (regla de la noche, 0396)');
+      ok(sql(`select pay_on = date '${HOY5}' from event_settlements where event_date_id = ${A.F}`) === 't', 'lunes antes de las 6 a. m.: la fecha es de la noche del domingo y su día de pago es hoy (regla de la noche, 0396)');
     } else {
-      ok(liq(A.F).startsWith('pending|') && sql(`select pay_on > (now() at time zone ${NY})::date from event_settlements where event_date_id = ${A.F}`) === 't', 'la fecha terminó hace poco: su liquidación espera a su lunes (pendiente, nada transferido)');
+      ok(liq(A.F).startsWith('pending|') && sql(`select pay_on > date '${HOY5}' from event_settlements where event_date_id = ${A.F}`) === 't', 'la fecha terminó hace poco: su liquidación espera a su lunes (pendiente, nada transferido)');
       ok(/evt_liq_antes/.test(sqlErr(`update event_settlements set status = 'paying' where event_date_id = ${A.F}`)), 'la base no deja pagar antes de su día (evt_liq_antes), aunque alguien lo intente a mano');
     }
     terminar(A.F, 8);

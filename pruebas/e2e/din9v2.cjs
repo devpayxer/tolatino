@@ -62,7 +62,7 @@ const REPLICA = 'set session_replication_role = replica; ';
   const liquidacion = (net, o = {}) => {
     const e = uno(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at)
                    values ('d9v2-${RUN}-${++EV}', 'rdg', '${BIZ}', 'noche', '{"es":"Liquidación 9v ${RUN} ${EV}","en":"Payout 9v ${RUN} ${EV}"}'::jsonb, current_date - 10, 1200, 1320, 'tickets', 'done', now()) returning id`);
-    const f = uno(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date) values (${e}, 'rdg', now() - interval '10 days', now() - interval '10 days' + interval '2 hours', now() - interval '10 days', current_date - 10) returning id`);
+    const f = uno(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date) values (${e}, 'rdg', ((now() at time zone 'America/New_York')::date - 10 + time '20:00') at time zone 'America/New_York', ((now() at time zone 'America/New_York')::date - 10 + time '22:00') at time zone 'America/New_York', ((now() at time zone 'America/New_York')::date - 10 + time '20:00') at time zone 'America/New_York', (now() at time zone 'America/New_York')::date - 10) returning id`);
     const st = o.st ?? 'paying';
     const id = uno(`${REPLICA}insert into event_settlements (event_date_id, event_id, business_id, city_id, pay_on, status, idem_key, gross_cents, base_cents, net_cents, destination, paying_at, sent_at, gateway_ref)
                     values (${f}, ${e}, '${BIZ}', 'rdg', current_date ${st === 'pending' ? '+ 3' : '- 3'}, '${st}', 'evt-liq-${f}', ${net}, ${net}, ${net}, '${DEST}', ${st === 'paying' ? `now() - interval '${o.min ?? 2} minutes'` : 'null'},

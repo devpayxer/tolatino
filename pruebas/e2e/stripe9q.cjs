@@ -161,6 +161,14 @@ const srv = http.createServer((req, res) => {
     ok(!k3.real && k3.centavos === 146 && k4.centavos === 0, 'sin el real: el estimado de lo devuelto (146) y dice que es estimado; nada devuelto, nada');
 
     console.log('4 · El saldo negativo de una cuenta conectada (966)');
+    // 13 dic (LAUNCH «pruebas que dependen de la hora en que corren») · La alerta es una por episodio con el sujeto saldo:<cuenta>:<día de Nueva York>
+    // (lib/saldo-conectadas.ts): «reabre el mismo día» (4) y «alerta nueva el mismo día, …-2» (4b) dan por hecho que 4 y 4b corren en UN día. Si
+    // faltan menos de 5 min para la medianoche de Nueva York (las dos partes tardan segundos), se espera a que pase; al final de 4b se comprueba que
+    // el día no cambió (si cambió, la roja dice por qué y no se confunde con un fallo del dinero). La lógica del dinero no se toca.
+    const diaNY = async () => (await q1(`select to_char((now() at time zone 'America/New_York')::date, 'YYYYMMDD') as d`)).d;
+    const aMedianoche = async () => Number((await q1(`select extract(epoch from (date_trunc('day', now() at time zone 'America/New_York') + interval '1 day') - (now() at time zone 'America/New_York'))::int as s`)).s);
+    { const s = await aMedianoche(); if (s < 300) { console.log(`  (faltan ${s} s para la medianoche de Nueva York: se espera)`); await new Promise((r) => setTimeout(r, (s + 5) * 1000)); } }
+    const DIA4 = await diaNY();
     const AC = `acct_e1qneg${RUN}`, AC2 = `acct_e1qsin${RUN}`;
     await q(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ($1, $2, 'enabled', true, true, false), ($3, $4, 'enabled', true, true, false)`, [B1, AC, B2, AC2]);
     ST.saldos.set(AC, [-1250, 300]); ST.saldos.set(AC2, [-5000, 0]);
@@ -238,6 +246,7 @@ const srv = http.createServer((req, res) => {
     ST.saldos.set(AC3, [50, 0]); await SC.vigilarSaldos({ solo: [AC3] });
     ST.saldos.set(AC3, [-100, 0]); const w7 = await SC.vigilarSaldos({ solo: [AC3] });
     ok(w7.negativas === 1 && (await alertas3()).length === 4, 'resuelta, volvió a cero o más y cayó otra vez: episodio nuevo, alerta aunque sea menos');
+    ok(A3.every((x) => x.s.startsWith(`saldo:${AC3}:${DIA4}`)) && (await diaNY()) === DIA4, `4 y 4b corrieron en un solo día de Nueva York (${DIA4}): el sujeto de cada alerta es saldo:<cuenta>:${DIA4}`);
     // El tope de la vuelta: con el tope gastado, solo el primer lote; el resto queda para la próxima.
     const muchas = [];
     for (let i = 0; i < SC.LOTE + 2; i++) {

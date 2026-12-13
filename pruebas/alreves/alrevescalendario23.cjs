@@ -20,7 +20,7 @@ const casos = [
   ['hoyEnLaBaseConZona', 'apps/web/lib/licencias.ts', "l.next_review < (now() at time zone 'America/New_York')::date then 'alta'", "l.next_review < current_date then 'alta'"],
   ['hoyEnLaBaseConZona', 'apps/web/lib/jobs.ts', "greatest(0, ((now() at time zone 'America/New_York')::date -", "greatest(0, (now()::date -"],
   // liquidacionDelMartesSinReloj: evt6e vuelve a terminar la fecha «hace 1 h» a secas
-  ['liquidacionDelMartesSinReloj', 'pruebas/e2e/evt6e.cjs', "ends_at = ${FIN} where id = ${A.F}`);", "ends_at = now() - interval '1 hour' where id = ${A.F}`);"],
+  ['liquidacionDelMartesSinReloj', 'pruebas/e2e/evt6e.cjs', "ends_at = timestamptz '${FIN}' where id = ${A.F}`);", "ends_at = now() - interval '1 hour' where id = ${A.F}`);"],
 ];
 const crear = [
   // hoyEnLaBaseConZona: un archivo nuevo de la app con current_date
