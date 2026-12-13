@@ -85,7 +85,7 @@ export async function repRevisarId(numero: string, entrada: EntradaRevision, pun
   const num = String(numero ?? "");
   if (!NUM_REPARTO.test(num)) return { ok: false, msg: { es: "Ese pedido no existe.", en: "That order does not exist." } };
   const { db } = await import("@/lib/db");
-  const o = (await db().query<{ id: string }>(`select o.id::text from operations o join delivery_drivers d on d.id = o.driver_id where o.number = $2 and d.user_id = $1 and d.status = 'active'`, [u.id, num])).rows[0];
+  const o = (await db().query<{ id: string }>(`select o.id::text from operations o join delivery_drivers d on d.id = o.driver_id where o.number = $2 and d.user_id = $1 and d.status = 'active' and d.kind = 'fixed'`, [u.id, num])).rows[0];
   if (!o) return { ok: false, msg: { es: "Este pedido ya no es tuyo.", en: "This order is no longer yours." } };
   const r = await revisarId(u.id, "repartidor", o.id, entrada, punto);
   return r.ok ? { ok: true, resultado: r.resultado, entregar: r.entregar, mensaje: r.msg } : r;

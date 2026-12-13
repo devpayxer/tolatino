@@ -4,7 +4,7 @@
 import { RESULTADO_PUERTA, TIPO_ID, estadoFecha, fechaParaEnviar, fechaTecleada } from "@/lib/alcohol-pantallas";
 import type { EntradaRevision } from "@/lib/alcohol-id";
 
-type E2 = (a: string, b: string) => string;
+type Dos = (a: string, b: string) => string;
 export type RevForm = {
   vista: boolean | null; motivo: "sin_id" | "se_nego" | "no_esta" | ""; tipo: string; estado: string; nac: string; vence: string;
   foto: boolean; nombre: boolean; sobrio: boolean; res: string;
@@ -21,7 +21,7 @@ export function entradaDeRevision(f: RevForm): EntradaRevision | null {
 }
 
 type P = {
-  E2: E2; es: boolean; x: { alcohol: boolean; revisionOk: boolean; vuelta: boolean }; f: RevForm; set: (p: Partial<RevForm>) => void; pend: boolean;
+  E2: Dos; es: boolean; x: { alcohol: boolean; revisionOk: boolean; vuelta: boolean }; f: RevForm; set: (p: Partial<RevForm>) => void; pend: boolean;
   guardar: () => void; volver: () => void;
 };
 export function bloquesRevisionId({ E2, es, x, f, set, pend, guardar, volver }: P): Record<string, unknown>[] {
