@@ -12,10 +12,13 @@ import { platosGuardadosDe } from "./platos-guardados";
    o solo en la tienda (no se pide) y si toma pedidos (Pro + pickup o envío + módulo encendido y sin pausa del Super Admin).
    El carrito vive en el teléfono; el servidor lo vuelve a revisar todo al pedir (4p).
    9n · Ofertas de Novedades: `cents` es el precio de la oferta en vivo para esta persona (oferta_precio, el mismo que cobra el pedido: lib/mercado.ts) y
-   `was` el del catálogo (items.price_cents) solo cuando la oferta lo baja: sale tachado, como en Comida. Nunca un «antes» escrito a mano. */
+   `was` el del catálogo (items.price_cents) solo cuando la oferta lo baja: sale tachado, como en Comida. Nunca un «antes» escrito a mano.
+   9al-5 (BQ, plan alcohol §4.5) · Lo de 21+ ya no es siempre «solo en la tienda»: un alcohol que la base deja vender (alcohol_vendible, 0442: candado,
+   interruptor de la ciudad, licencia verificada y vigente, el negocio lo encendió, artículo clasificado) se puede pedir (`alcohol`); el carrito, la hora, la
+   edad y la dirección los decide alcohol_puede_vender al pedir (lib/mercado.ts). Tabaco, vape y el alcohol que no se puede vender siguen «en la tienda». */
 type Bi = { es: string; en: string };
 export type ProdMerc = { id: string; sec: string | null; name: Bi; desc: Bi; foto: string | null; cents: number; was: number | null; k: "peso" | "unid" | "plato"; ebt: boolean; edad: number;
-  tienda: boolean; ago: boolean; opc: { t: Bi; o: Bi[] } | null };
+  tienda: boolean; ago: boolean; opc: { t: Bi; o: Bi[] } | null; alcohol: boolean };
 export type MercPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; telefono: string | null; foto: string | null };
   pro: boolean; ord: boolean; secciones: { id: string; name: Bi }[]; prods: ProdMerc[]; h: HerrMerc; edad21: boolean;
@@ -37,9 +40,11 @@ export async function mercPublico(negocio: string, userId: string | null = null)
     db().query<ProdMerc & { base: number; g: { name: Bi; options: { es: string; en: string; on: boolean }[] } | null }>(
       `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.photos[1] as foto,
               coalesce(oferta_precio(i.id, $3::uuid), i.price_cents) as cents, i.price_cents as base,
-              coalesce(i.shop_kind, 'unid') as k, i.ebt, i.age_min as edad, i.in_store_only or not i.sell as tienda, ${AGOTADO_SQL("i", "$2")} as ago,
+              coalesce(i.shop_kind, 'unid') as k, i.ebt, i.age_min as edad, coalesce(av.v, false) as alcohol,
+              i.in_store_only or not i.sell or (i.age_min > 0 and not coalesce(av.v, false)) as tienda, ${AGOTADO_SQL("i", "$2")} as ago,
               (select jsonb_build_object('name', g.name, 'options', g.options) from option_groups g where g.id = any(i.group_ids) and g.required and g.removed_at is null order by g.id limit 1) as g
-         from items i where i.business_id = $1 and ${PRODUCTO_MERCADO_VIVO("i")} order by i.sort, i.id limit 200`, [negocio, b.tz, userId]),
+         from items i left join lateral (select alcohol_vendible(i.id) as v where i.alcohol_class is not null) av on true
+        where i.business_id = $1 and ${PRODUCTO_MERCADO_VIVO("i")} order by i.sort, i.id limit 200`, [negocio, b.tz, userId]),
     db().query<{ id: string; pedidos: number; uds: number; cents: number }>(ventasSqlDe("market_order"), [negocio]),
     db().query<{ id: string }>(`select id::text from items where business_id = $1 and module = 'shop' and featured and removed_at is null and status = 'live' order by items.sort, items.id`, [negocio]),
     platosGuardadosDe(userId, negocio), // 9t · lo que la persona guardó de este mercado (el corazón de la hoja; una consulta)

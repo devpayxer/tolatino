@@ -78,10 +78,10 @@ function cargarPedidos() {
   const MENU = cargar('apps/web/lib/menu.ts', { './db': D, './menu-ventas': MV });
   const MARG = cargar('apps/web/lib/margenes.ts', { './db': D, './admin': { auditar: async () => undefined }, './pagos/pasarela': { pasarela: PAS } });
   const VER = { bancoPide: () => null, pideVerificar: () => null };
-  const PEDIR = cargar('apps/web/lib/pedir.ts', { './dias-especiales': DE, './menu-ventas': MV, './visible-publico': VP, './platos-guardados': {}, './config': config, './db': D, './menu': MENU,
+  const PEDIR = cargar('apps/web/lib/pedir.ts', { './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': DE, './menu-ventas': MV, './visible-publico': VP, './platos-guardados': {}, './config': config, './db': D, './menu': MENU,
     './pedidos': { vencer: async () => undefined }, './cobros': cobros, './cupon-seguidores': cargar('apps/web/lib/cupon-seguidores.ts', { './db': D }), '@/lib/dos-idiomas': cargar('apps/web/lib/dos-idiomas.ts'), './margenes': MARG,
     './pedido-cancelar-comun': cargar('apps/web/lib/pedido-cancelar-comun.ts'), './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': DD, './pagos/verificacion': VER, './avisos': avisos });
-  const MER = cargar('apps/web/lib/mercado.ts', { './dias-especiales': DE, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': MENU,
+  const MER = cargar('apps/web/lib/mercado.ts', { './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': DE, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': MENU,
     './pagos/pasarela': { pasarela: PAS }, './pagos/verificacion': VER, './pedir': PEDIR, './avisos': avisos, './dinero-alertas': alertas, './margenes': MARG,
     './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': DD });
   return { PEDIR, MER };
@@ -335,11 +335,18 @@ const proh = async (biz, sub, mi, items) => (await q1(`select drive_prohibido($1
     const lineasB = [{ item: String(POS), ch: {}, q: 1 }, { item: String(CERV), ch: {}, q: 1 }];
     // 9dd-10 · El servidor exige el precio que vio la pantalla (visto): sin pantalla, el primer intento con un precio imposible devuelve el del servidor
     // («el precio cambió», precio) y se envía con ese, como la pantalla después de refrescar.
-    const crear = async (clave) => { const a = { negocio: BIZ, lineas: lineasB, cuando: 'asap', clave, modo: 'delivery', pago: { tipo: 'tarjeta', pm: pmU }, regla: reglaC, reglaEntrega: null, avisosDrive: true, visto: { envio: -1, propina: -1, total: -1 } };
+    const crear = async (clave, lineas = lineasB) => { const a = { negocio: BIZ, lineas, cuando: 'asap', clave, modo: 'delivery', pago: { tipo: 'tarjeta', pm: pmU }, regla: reglaC, reglaEntrega: null, avisosDrive: true, visto: { envio: -1, propina: -1, total: -1 } };
       const r0 = await PEDIR.crearPedido(U, a, 'pruebas'); return r0.ok || !r0.precio ? r0 : PEDIR.crearPedido(U, { ...a, visto: r0.precio }, 'pruebas'); };
     const delPedido = (clave) => q1(`select o.id::text, o.number, o.mode, o.delivery_cents as envio, exists (select 1 from operation_drive_splits s where s.operation_id = o.id) as drive from operations o where o.user_id = $1 and o.client_key = $2`, [U, clave]);
+    // 9al-5 (BQ, F1) · La cerveza es alcohol: con la venta de alcohol apagada en la ciudad, crearPedido ya no la vende (alcohol_puede_vender: apagado).
     let k = crypto.randomUUID(), r = await crear(k), o = await delPedido(k);
-    ok(r.ok && o && o.mode === 'delivery' && !o.drive && o.envio === 300, `crearPedido: con la cerveza y «Si mi equipo no puede» sin repartidores, el pedido sale SIN DoorDash y con el envío del negocio ($3) (${r.ok ? o?.number : r.msg.es})`);
+    ok(!r.ok && r.alcohol?.motivo === 'apagado' && !o, `crearPedido: con la cerveza y la venta de alcohol apagada en la ciudad, no se crea el pedido (${r.ok ? o?.number : r.alcohol?.motivo})`);
+    // Lo que DoorDash no lleva y no es alcohol (una tarjeta de regalo de alto valor): el negocio que reparte conserva su envío.
+    const TAR = copiar(TRES, BIZ, `Tarjeta de regalo ${RUN}`, `Gift card ${RUN}`);
+    sql(`update items set price_cents = 400, sold_out = false, stock_mode = 'none', stock_left = greatest(stock_left, stock_par), stock_day = null, channels = '{dlv,pick}', status = 'live', restricted = 'tarjetas_regalo' where id = ${TAR}`);
+    k = crypto.randomUUID(); r = await crear(k, [{ item: String(POS), ch: {}, q: 1 }, { item: String(TAR), ch: {}, q: 1 }]); o = await delPedido(k);
+    ok(r.ok && o && o.mode === 'delivery' && !o.drive && o.envio === 300, `crearPedido: con una tarjeta de regalo y «Si mi equipo no puede» sin repartidores, el pedido sale SIN DoorDash y con el envío del negocio ($3) (${r.ok ? o?.number : r.msg.es})`);
+    sql(`update items set removed_at = now(), status = 'hidden' where id = ${TAR}`);
     if (o) await q(`update operations set status = 'cancelled' where id = $1::bigint and status in ('pending', 'confirmed')`, [o.id]);
     reglaB('always');
     k = crypto.randomUUID(); r = await crear(k);

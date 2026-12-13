@@ -1,0 +1,87 @@
+import "server-only";
+import type { QueryResult, QueryResultRow } from "pg";
+import { MOTIVO_ALCOHOL, MOTIVO_DIRECCION, esMotivoAlcohol, mlAOz, type MotivoAlcohol } from "./alcohol-comun";
+import { declararEdad, type ResEdad } from "./alcohol-edad";
+import { db } from "./db";
+
+/* 9al-5 (decisión BQ; CA del 13 dic; plan docs/diseno/plan/alcohol.md §4.5) · LA decisión de venta de alcohol, del lado del servidor de la app. Aquí no se
+   decide nada: se le PREGUNTA a la base (alcohol_puede_vender, 0442) con lo que el servidor va a guardar y se traduce el primer motivo a ES/EN
+   (lib/alcohol-comun.ts). La base lo vuelve a exigir al confirmar (operation_lines_alcohol_venta), así que un camino que se salte esta pregunta no guarda.
+   Como DoorDash, Uber Eats e Instacart: el alcohol se decide al pagar con el carrito entero (límites, horas, edad, dirección), y el catálogo solo pinta si
+   un artículo se puede pedir (alcohol_vendible). */
+type Bi = { es: string; en: string };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Q = { query: <R extends QueryResultRow = any>(text: string, values?: unknown[]) => Promise<QueryResult<R>> };
+
+export type LineaAlcohol = { item: string; q: number };
+/* cuando: la hora programada del pedido (fecha de la ciudad + minuto del día, en su zona); null = ahora. */
+export type PedidoAlcohol = { negocio: string; userId: string; lineas: LineaAlcohol[]; modo: "pickup" | "delivery"; pago: "tarjeta" | "efectivo" | "local";
+  direccion: string | null; cuando: { fecha: string; min: number; tz: string } | null };
+export type DecisionAlcohol =
+  | { ok: true; alcohol: false }
+  | { ok: true; alcohol: true; licencia: string; regla: string; ml: Record<string, number>; items: string[] }
+  | { ok: false; motivo: MotivoAlcohol; dato: unknown; items: string[]; msg: Bi };
+
+const ID = /^\d{1,18}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+
+/* El texto del motivo (con el dato cuando ayuda: cuánto pasa el límite, por qué la dirección). Sobrio, sin consejo legal. */
+export function textoMotivo(motivo: MotivoAlcohol, dato: unknown): Bi {
+  const d = (dato && typeof dato === "object" ? dato : {}) as Record<string, unknown>;
+  if (motivo === "direccion" && typeof d.motivo === "string" && d.motivo in MOTIVO_DIRECCION) return MOTIVO_DIRECCION[d.motivo as keyof typeof MOTIVO_DIRECCION];
+  if (motivo === "limite" && typeof d.max === "number") {
+    const max = mlAOz(d.max);
+    return { es: `${MOTIVO_ALCOHOL.limite.es} Máximo ${max} oz por pedido.`, en: `${MOTIVO_ALCOHOL.limite.en} Up to ${max} oz per order.` };
+  }
+  return MOTIVO_ALCOHOL[motivo];
+}
+
+function leer(r: unknown): DecisionAlcohol {
+  const x = (r && typeof r === "object" ? r : {}) as Record<string, unknown>;
+  const items = Array.isArray(x.items) ? x.items.map(String).filter((s) => ID.test(s)) : [];
+  if (x.ok === true && x.alcohol !== true) return { ok: true, alcohol: false };
+  if (x.ok === true) return { ok: true, alcohol: true, licencia: String(x.licencia), regla: String(x.regla), ml: (x.ml ?? {}) as Record<string, number>, items };
+  // Lo que no se entiende no vende (falla cerrada): el primer motivo, el candado.
+  const motivo: MotivoAlcohol = esMotivoAlcohol(x.motivo) ? x.motivo : "produccion";
+  return { ok: false, motivo, dato: x.dato ?? null, items, msg: textoMotivo(motivo, x.dato) };
+}
+
+/* Antes de retener: ¿se puede vender este pedido? Una sola llamada por carrito (no por línea). Sin alcohol ni 21+: { ok, alcohol: false }. */
+export async function decidirAlcohol(c: Q, p: PedidoAlcohol): Promise<DecisionAlcohol> {
+  const lineas = p.lineas.filter((l) => ID.test(l.item) && Number.isInteger(l.q) && l.q > 0).map((l) => ({ item: l.item, q: l.q }));
+  const cuando = p.cuando && FECHA.test(p.cuando.fecha) && Number.isInteger(p.cuando.min) ? p.cuando : null;
+  const r = await c.query<{ d: unknown }>(
+    `select alcohol_puede_vender($1, $2::uuid, $3::jsonb, $4, $5, $6::uuid,
+            case when $7::date is null then null else ($7::date + make_interval(mins => $8::int)) at time zone $9 end, null) as d`,
+    [p.negocio, UUID.test(p.userId) ? p.userId : null, JSON.stringify(lineas), p.modo, p.pago, p.direccion && UUID.test(p.direccion) ? p.direccion : null,
+      cuando?.fecha ?? null, cuando?.min ?? 0, cuando?.tz ?? "America/New_York"]);
+  return leer(r.rows[0]?.d);
+}
+
+/* La misma pregunta con lo guardado de una operación (aceptar un sustituto, despachar). */
+export async function decisionDeOperacion(c: Q, opId: string): Promise<DecisionAlcohol> {
+  if (!ID.test(opId)) return leer(null);
+  const r = await c.query<{ d: unknown }>(`select alcohol_puede_vender_op($1::bigint) as d`, [opId]);
+  return leer(r.rows[0]?.d);
+}
+
+/* La edad al pedir (plan §4.2): la pantalla manda la fecha de nacimiento SOLO como «AAAA-MM-DD» cuando la base dijo «edad». Se declara antes de abrir la
+   transacción del pedido (la declaración tiene la suya: lib/alcohol-edad.ts › declararEdad, que la olvida y guarda solo «ok» o «menor»), con la ciudad DEL
+   NEGOCIO (la del pedido) y solo si el carrito lleva alcohol. null = no había nada que declarar. alcohol = los artículos que salen del carrito con «menor». */
+export async function edadAlPedir(userId: string, fecha: unknown, negocio: string, items: string[]): Promise<(ResEdad & { alcohol: string[] }) | null> {
+  if (fecha === undefined || fecha === null || fecha === "") return null;
+  const ids = [...new Set(items.filter((x) => ID.test(x)))];
+  const r = (await db().query<{ ciudad: string | null; alc: string[] | null }>(
+    `select b.city_id as ciudad, (select array_agg(i.id::text order by i.id) from items i where i.business_id = b.id and i.id = any($2::bigint[])
+                                    and (i.alcohol_class is not null or i.age_min > 0 or i.restricted = 'alcohol')) as alc
+       from businesses b where b.id = $1`, [negocio, ids])).rows[0];
+  const alcohol = r?.alc ?? [];
+  if (!r?.ciudad || !alcohol.length) return null;
+  // Solo AAAA-MM-DD (la pantalla convierte lo que se teclea): otra forma no se adivina.
+  if (typeof fecha !== "string" || !FECHA.test(fecha)) return { ok: false, motivo: "fecha", msg: { es: "Revisa la fecha de nacimiento.", en: "Check the date of birth." }, alcohol };
+  return { ...(await declararEdad(userId, fecha, "checkout", { ciudad: r.ciudad })), alcohol };
+}
+
+/* «Dejar en la puerta» no existe con alcohol (plan §4.3): se entrega en la mano, con la identificación. */
+export const EN_LA_MANO: Bi = { es: "Un pedido con alcohol se entrega en la mano, con tu identificación. Elige «En la mano».", en: "An order with alcohol is handed over in person, with your ID. Choose “Hand it to me”." };
