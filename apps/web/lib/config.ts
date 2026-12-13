@@ -153,6 +153,8 @@ export type ClaveConfig =
   | "reparto_devolucion_firma_cents"
   // 9al-2 · alcohol: cuánto vale la declaración de 21+, la espera tras un «menor», las declaraciones al día y las revisiones de ID por pedido (0440; las usa la base)
   | "alcohol_edad_recordar_dias" | "alcohol_edad_espera_horas" | "alcohol_edad_intentos_dia" | "alcohol_id_intentos"
+  // 9al-6 · alcohol: minutos que vale la revisión «ok», metros de la revisión a la dirección, reposición de lo devuelto (0443; las usa la base)
+  | "alcohol_id_vigencia_min" | "alcohol_id_radio_m" | "alcohol_reposicion_cents"
   // 9w-12k1 · el tope de «Confirmar» por link al día (0297; lo cuenta la base: link_confirmar_pasa)
   | "link_confirmar_dia";
 

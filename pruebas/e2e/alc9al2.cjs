@@ -108,6 +108,12 @@ const formas = (x) => [iso(x), us(x), `${x.y}/${p2(x.m)}/${p2(x.d)}`, `${x.y}${p
     const dueno = (await v1(`select owner_user_id::text as u from businesses where id = $1`, [NEG])).u;
     const drv = async (u) => (await v1(`insert into delivery_drivers (business_id, user_id, display_name, phone, status) values ($1, $2::uuid, 'Prueba Rep', $3, 'active') returning id::text`, [NEG, u, '+1570555' + String(Math.floor(Math.random() * 1e4)).padStart(4, '0')])).id;
     const dDario = await drv(dario), dEli = await drv(eli);
+    // 13 dic (9al-6, 0443) · Un pedido con alcohol solo se asigna a un repartidor con su constancia RAMP aprobada y vigente (operations_alcohol_repartidor):
+    // los dos la tienen (como la deja el equipo con alcohol_ramp_revisar; aquí el dueño, en la misma transacción que se deshace).
+    for (const [u, d] of [[dario, dDario], [eli, dEli]]) {
+      const cert = (await v1(`insert into driver_alcohol_certs (user_id, driver_id, business_id, city_id, object_key, expires_on, created_by) values ($1::uuid, $2::bigint, $3, 'hzl', 'privado/ramp/' || gen_random_uuid() || '.jpg', current_date + 365, $1::uuid) returning id::text`, [u, d, NEG])).id;
+      await q(`update driver_alcohol_certs set status = 'approved', reviewed_by = $2::uuid, reviewed_at = now() where id = $1::bigint`, [cert, u]);
+    }
     await q(`insert into business_members (business_id, user_id, kind, display_name, status) values ($1, $2::uuid, 'staff', 'Fede Prueba', 'active')`, [NEG, fede]);
     let nOp = 0;
     const pedido = async ({ cliente = ana, modo = 'delivery', etapa = 'on_the_way', alcohol = true, driver = dDario, estado = 'confirmed' } = {}) => (await v1(
