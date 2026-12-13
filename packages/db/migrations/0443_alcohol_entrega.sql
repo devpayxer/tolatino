@@ -24,7 +24,7 @@
 --     dirección del pedido (sin ubicación de la revisión o de la dirección: no; falla cerrada); para recoger, la del equipo en el mostrador, igual de
 --     reciente. Sin repartidor asignado (Drive, Uber): no, hasta que exista su revisión (9al-12, BR). Cerrar como «devuelto» exige un pedido activo, un «no»
 --     de la revisión sin «ok» después (alcohol_vuelta_de) o la entrega del proveedor que volvió (returned), y nunca la etapa de entregado; «devuelto» es
---     final (no se reabre ni pasa a entregado). Mira también status_detail. El índice del barrido de la vuelta, aparte (0443b, concurrente). operations_prueba (0177) se reemplaza igual salvo una línea: ese «devuelto»
+--     final (no se reabre ni pasa a entregado). Mira también status_detail. El índice del barrido de la vuelta, aparte (0446, concurrente). operations_prueba (0177) se reemplaza igual salvo una línea: ese «devuelto»
 --     con alcohol no pide la foto o el código de ENTREGA (no se entregó; su constancia es la revisión que no pasó). Sin alcohol, idéntica.
 -- (6) Nunca «dejar en la puerta»: operations_alcohol_en_mano (un pedido con alcohol no lleva drop = 'puerta').
 -- (7) operation_lines.returned_at: la línea de alcohol que volvió cerrada a la tienda (la pone lib/alcohol-entrega.ts › devueltoSinId); alcohol_class, por si
@@ -48,7 +48,9 @@ insert into config_keys (key, min, max, def, unit, section, label, help, editabl
   ('alcohol_id_radio_m', 50, 1000, 200, '{"es":"metros","en":"meters"}', 'repartidor', '{"es":"Alcohol · distancia máxima de la revisión a la dirección","en":"Alcohol · max distance from the check to the address"}',
     '{"es":"La revisión de la identificación cuenta solo si se hizo a esta distancia o menos de la dirección del pedido.","en":"The ID check counts only if it was done this close to the order address or closer."}', true, null, null, 2406),
   ('alcohol_reposicion_cents', 0, 2000, 0, '{"es":"centavos","en":"cents"}', 'negocios', '{"es":"Alcohol · cargo por reponer lo devuelto","en":"Alcohol · restocking charge on returns"}',
-    '{"es":"Lo que se descuenta del alcohol que volvió cerrado a la tienda cuando no se pudo entregar. De fábrica, nada.","en":"What is kept from alcohol returned sealed to the store when it could not be delivered. By default, nothing."}', true, null, null, 2407)
+    '{"es":"Lo que se descuenta del alcohol que volvió cerrado a la tienda cuando no se pudo entregar. De fábrica, nada.","en":"What is kept from alcohol returned sealed to the store when it could not be delivered. By default, nothing."}', true, null, null, 2407),
+  ('alcohol_vuelta_espera_min', 15, 240, 45, '{"es":"minutos","en":"minutes"}', 'repartidor', '{"es":"Alcohol · minutos para cerrar la vuelta sin el aviso del repartidor","en":"Alcohol · minutes to close the return without notice from the driver"}',
+    '{"es":"Pasado este tiempo desde la revisión que no pasó, el negocio puede confirmar que el alcohol volvió aunque el repartidor no lo haya avisado.","en":"After this long since the failed check, the business can confirm the alcohol came back even if the driver did not say so."}', true, null, null, 2408)
 on conflict (key) do nothing;
 
 -- ── (7) Las líneas ──
@@ -356,7 +358,7 @@ create trigger operations_alcohol_entregado before update of status, stage, stat
   when (new.alcohol and (new.status is distinct from old.status or new.stage is distinct from old.stage or new.status_detail is distinct from old.status_detail))
   execute function operations_alcohol_entregado();
 
--- El índice del barrido de la vuelta (operations_alcohol_devueltos) va aparte, concurrente: 0443b_alcohol_devueltos_idx.sql.
+-- El índice del barrido de la vuelta (operations_alcohol_devueltos) va aparte, concurrente: 0446_alcohol_devueltos_idx.sql.
 
 -- La prueba de entrega (0144, 0177): la vuelta sin ID de un pedido con alcohol NO es una entrega y no tiene foto ni código del cliente; su constancia es la
 -- revisión de la identificación que no pasó (con su ubicación), que operations_alcohol_entregado exige para cerrar como «devuelto». Lo demás, igual que 0177.
@@ -380,9 +382,9 @@ end $$;
 
 -- La revisión que NO pasó y deja al pedido volver a la tienda: la última sin «ok», si no hay una «ok» vigente después (de esa persona, si se dice). La lee
 -- el servidor (lib/alcohol-entrega.ts) tras comprobar quién pide: alcohol_id_checks tiene RLS «sistema» y no se lee directo.
-create or replace function alcohol_vuelta_de(p_op bigint, p_by uuid default null) returns table (id bigint, result text)
+create or replace function alcohol_vuelta_de(p_op bigint, p_by uuid default null) returns table (id bigint, result text, checked_at timestamptz)
   language sql stable security definer set search_path = public, pg_temp as $$
-  select x.id, x.result from alcohol_id_checks x
+  select x.id, x.result, x.checked_at from alcohol_id_checks x
    where x.operation_id = p_op and x.result <> 'ok' and (p_by is null or x.by_user_id = p_by)
      and alcohol_revision_ok(p_op, null) is null
    order by x.id desc limit 1
@@ -396,9 +398,9 @@ alter table operations validate constraint operations_alcohol_en_mano;
 -- ── (8) Avisos ──
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, biz_pref, title, body) values
   ('alc_devuelto', 'tx', null, true, 'sin_push', true, false, null, '{"es":"No se pudo entregar el alcohol","en":"The alcohol could not be delivered"}',
-    '{"es":"No se pudo revisar la identificación al entregar tu pedido {num} de {negocio}, así que el alcohol se quedó en la tienda. Te devolvemos el alcohol ({monto}); lo demás se cobra. Si algo no estuvo bien, escríbenos en Ayuda.","en":"The ID could not be checked when handing over your order {num} from {negocio}, so the alcohol stayed at the store. We refund the alcohol ({monto}); the rest is charged. If something was wrong, write to us in Help."}'),
+    '{"es":"No se pudo revisar la identificación al entregar tu pedido {num} de {negocio}, así que {donde}. Te devolvemos el alcohol ({monto}); lo demás se cobra. Si algo no estuvo bien, escríbenos en Ayuda.","en":"The ID could not be checked when handing over your order {num} from {negocio}, so {donde}. We refund the alcohol ({monto}); the rest is charged. If something was wrong, write to us in Help."}'),
   ('alc_devuelto_sin_cobro', 'tx', null, true, 'sin_push', true, false, null, '{"es":"No se pudo entregar el alcohol","en":"The alcohol could not be delivered"}',
-    '{"es":"No se pudo revisar la identificación al entregar tu pedido {num} de {negocio}, así que el alcohol se quedó en la tienda y no se te cobra. Si algo no estuvo bien, escríbenos en Ayuda.","en":"The ID could not be checked when handing over your order {num} from {negocio}, so the alcohol stayed at the store and you are not charged for it. If something was wrong, write to us in Help."}'),
+    '{"es":"No se pudo revisar la identificación al entregar tu pedido {num} de {negocio}, así que {donde} y ese alcohol no se te cobra. Si algo no estuvo bien, escríbenos en Ayuda.","en":"The ID could not be checked when handing over your order {num} from {negocio}, so {donde} and that alcohol is not charged to you. If something was wrong, write to us in Help."}'),
   ('biz_alc_vuelve', 'biz', null, true, 'sin_push', true, false, 'pedidos', '{"es":"Un pedido con alcohol vuelve a tu tienda","en":"An order with alcohol is coming back"}',
     '{"es":"{repartidor} no pudo entregar el pedido {num} ({motivo}) y lo trae de vuelta. Cuando llegue, confirma en el pedido que volvió a la tienda.","en":"{repartidor} could not deliver order {num} ({motivo}) and is bringing it back. When it arrives, confirm on the order that it is back at the store."}'),
   ('biz_alc_devuelto', 'biz', null, true, 'sin_push', true, false, 'pedidos', '{"es":"Pedido con alcohol devuelto","en":"Order with alcohol returned"}',

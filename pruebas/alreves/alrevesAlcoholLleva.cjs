@@ -11,7 +11,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'alcoholLleva';
-const MIG = 'packages/db/migrations/0443_alcohol_entrega.sql', IDX = 'packages/db/migrations/0445_alcohol_devueltos_idx.sql', RP = 'apps/web/lib/repartidor.ts', OF = 'apps/web/lib/repartidor-ofertas.ts';
+const MIG = 'packages/db/migrations/0443_alcohol_entrega.sql', IDX = 'packages/db/migrations/0446_alcohol_devueltos_idx.sql', RP = 'apps/web/lib/repartidor.ts', OF = 'apps/web/lib/repartidor-ofertas.ts';
 const PE = 'apps/web/lib/pedidos.ts', AE = 'apps/web/lib/alcohol-entrega.ts', BA = 'apps/web/lib/barrido.ts';
 const integrado = new RegExp(`\\n  ${G}\\(\\) \\{`).test(fs.readFileSync(path.join(R, 'guardianes/run.mjs'), 'utf8'));
 const ORDEN = integrado ? `node guardianes/run.mjs --solo ${G}` : 'node guardianes/fragmentos/alcohol-entrega.mjs';
@@ -91,13 +91,24 @@ const casos = [
   [AE, 'from operations o where o.business_id = $1 and o.number = $2 and o.alcohol', 'from operations o where o.number = $2 and o.alcohol', '«Volvió» de otro negocio', 'volvioALaTienda: la confirma solo el equipo de ESE negocio'],
   [AE, "(m.kind = 'owner' or m.panel_access && array['all', 'ord']::text[])", "(true)", '«Volvió» sin «Hoy y pedidos»', 'volvioALaTienda: la confirma solo el equipo de ESE negocio'],
   [AE, '  if (!o.puede || o.cli === actorId) return no(', '  if (o.cli === actorId && false) return no(', 'el cliente confirma la vuelta', 'volvioALaTienda: la confirma solo el equipo de ESE negocio'],
-  [AE, '  if (o.mode === "delivery" && !(o.drv && o.vuelta)) return no(', '  if (false) return no(', 'el negocio cierra sin el aviso del repartidor', 'a domicilio, solo después del aviso de SU repartidor'],
+  [AE, '  if (o.mode === "delivery" && o.drv && !o.vuelta && !o.vieja) return no(', '  if (false) return no(', 'el negocio cierra sin el aviso del repartidor', 'a domicilio, después del aviso de SU repartidor'],
+  [AE, "v.checked_at < now() - make_interval(mins => cfg_int('alcohol_vuelta_espera_min'))", 'true', 'cerrar sin aviso sin esperar (atajo)', 'a domicilio, después del aviso de SU repartidor'],
+  [AE, "d.business_id = o.business_id and d.status = 'active' and d.kind = 'fixed') as drv,", "d.business_id = o.business_id) as drv,", 'el repartidor dado de baja sigue «asignado»', 'a domicilio, después del aviso de SU repartidor'],
+  [MIG, "  ('alcohol_vuelta_espera_min', 15, 240, 45,", "  ('alcohol_vuelta_espera_min', 0, 240, 0,", 'espera de fábrica absurda (0 min)', 'config_keys alcohol_vuelta_espera_min'],
   [AE, 'kinds: ["full", "extra"], por: "policy", actorId: null,', 'kinds: ["full", "extra"], conservar: true, por: "policy", actorId: null,', 'conservar la comisión (conservar: true)', 'nunca conserva la comisión'],
   [AE, '  if (!o?.ok || o.pay !== "app") return 0;', '  if (!o?.ok) return 0;', 'devolver en efectivo lo que no se cobró', 'dineroDeLaVuelta: solo el pedido con alcohol cerrado como devuelto'],
   [AE, '    const m = Math.min(n, t.neto);', '    const m = n;', 'devolver más de lo cobrado', 'después vuelve el alcohol de lo cobrado'],
   [AE, ' - Math.max(0, reposicion));', '));', 'ignorar la reposición', 'cuentaDeLaVuelta: el impuesto como pedir.ts'],
   [AE, 'const imp = impuestoConDescuento(Math.round(L.reduce((a, x) => a + (x.total * x.tax) / 100, 0)), sub, desc);', 'const imp = L.reduce((a, x) => a + Math.round((x.total * x.tax) / 100), 0);', 'el impuesto distinto del pedido (sin descuento, por línea)', 'cuentaDeLaVuelta: el impuesto como pedir.ts'],
-  [AE, '        ? avisar(x.uid, "alc_devuelto",', '        ? avisar(x.uid, "alc_devuelto_sin_cobro",', 'el aviso promete lo que no vuelve', 'el aviso promete devolución solo si'],
+  [AE, 'const toca = hecho ?? (x.pay === "app" ? await alcoholDevuelto(opId) : 0);', 'const toca = hecho ?? 0;', 'el aviso dice «no se te cobra» a quien pagó con tarjeta', 'el aviso al cliente sale por la forma de pago'],
+  [AE, '      await avisarVuelta(opId, null);', '      await avisarVuelta(opId, devuelto);', 'el aviso por lo que salió de la pasarela', 'el aviso al cliente sale por la forma de pago'],
+  [AE, "      if (!d.ok && !(await yaDevuelto(opId, m))) throw", "      if (!d.ok && false) throw", 'N8 · alc_dinero aunque la devolución falló', 'alc_dinero solo después de devolver bien'],
+  [AE, "      if (!d.ok && !(await yaDevuelto(opId, m))) throw", "      if (!d.ok) throw", 'carrera: quien pierde da error sin releer las llaves', 'alc_dinero solo después de devolver bien'],
+  [AE, "'-p%' and r.status in ('pending', 'done')`, [opId])).rows[0]!.n;", "'-p%'`, [opId])).rows[0]!.n;", 'releer contando las devoluciones fallidas', 'alc_dinero solo después de devolver bien'],
+  [AE, "o.done_at limit 100`)).rows;", "o.done_at`)).rows;", 'N19 · barrido sin tope', 'tope de 100 con las ya alertadas al final'],
+  [AE, "order by exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'alc-vuelta:' || o.id), o.done_at", "order by o.done_at", 'las ya alertadas tapan a las nuevas', 'tope de 100 con las ya alertadas al final'],
+  [AE, '      if (m > 0) await avisarVuelta(p.id, m);\n', '', 'el barrido devuelve y no avisa', 'tope de 100 con las ya alertadas al final'],
+  [MIG, "          or exists (select 1 from business_members m where m.business_id = r.business_id and m.user_id = p_by and m.status = 'active')) then", "          or true) then", 'N21 · retira la constancia quien no es del negocio', 'alcohol_ramp_retirar: la retira la persona declarada'],
   [AE, "o.done_at <= now() - interval '7 days' as viejo", "o.done_at <= now() - interval '7000 days' as viejo", 'ventana del barrido absurda', 'reintenta 7 días lo que no terminó'],
   [AE, 'alertar("refund_stuck", `alc-vuelta:${p.id}`', 'alertar("refund_stuck", `alc-vuelta:${p.id}:${Date.now()}`', 'el barrido abre una alerta por vuelta (sin sujeto fijo)', 'reintenta 7 días lo que no terminó'],
   [RP, "`select (kind = 'market_order' and alcohol and status = 'done' and status_detail = 'devuelto') as ok from operations where id = $1::bigint`", "`select true as ok from operations where id = $1::bigint`", 'liquidarVueltaMercado: puerta trasera de mercadoConRepartidor', 'liquidarVueltaMercado: solo liquida el pedido del mercado con alcohol'],

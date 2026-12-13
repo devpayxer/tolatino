@@ -344,6 +344,18 @@ async function main() {
   ok(w5.ok && (await estado(W.op)).det === 'devuelto', `con «Hoy y pedidos», Fede la confirma (${w5.ok ? 'ok' : w5.msg.es})`);
   ok(/ya no cambia/.test(await err(`update operations set stage = 'delivered' where id = $1::bigint`, [W.op]) ?? '') && /ya no cambia/.test(await err(`update operations set status = 'confirmed', status_detail = null where id = $1::bigint`, [W.op]) ?? ''),
     'devuelto es final: ni pasa a entregado ni se reabre (base)');
+  // Sin quien avise, el pedido no se queda atascado: el repartidor ya no está asignado, o la revisión que no pasó tiene más de alcohol_vuelta_espera_min.
+  const S1 = await pedido();
+  await ID.revisarId(dario, 'repartidor', S1.op, { vista: false, motivo: 'sin_id' }, CERCA);
+  await q(`update operations set driver_id = null where id = $1::bigint`, [S1.op]);
+  const s1v = await AE.volvioALaTienda(B, S1.num, duena);
+  const S2 = await pedido();
+  const rS2 = await ID.revisarId(dario, 'repartidor', S2.op, { vista: false, motivo: 'no_esta' }, CERCA);
+  const s2a = await AE.volvioALaTienda(B, S2.num, duena);
+  await atrasar(`update alcohol_id_checks set checked_at = now() - interval '50 minutes' where id = $1::bigint`, [rS2.id]);
+  const s2b = await AE.volvioALaTienda(B, S2.num, duena);
+  ok(s1v.ok && (await estado(S1.op)).det === 'devuelto' && !s2a.ok && s2b.ok && (await estado(S2.op)).det === 'devuelto',
+    `sin el aviso del repartidor: sin repartidor asignado se cierra (${s1v.ok ? 'ok' : s1v.msg.es}); con él, a los 45 min de la revisión (antes no: ${s2a.ok ? 'cerró' : s2a.msg.es})`);
   const NA = await pedido({ conAlcohol: false });
   await ID.revisarId(dario, 'repartidor', NA.op, { vista: false, motivo: 'sin_id' }, CERCA);
   await RP.problemaRepartidor(dario, NA.num, 'sin_id', '');
@@ -409,15 +421,29 @@ async function main() {
   await ID.revisarId(dario, 'repartidor', M2.op, { vista: false, motivo: 'se_nego' }, CERCA);
   await RP.problemaRepartidor(dario, M2.num, 'se_nego', '');
   caer = true;
+  avisados.length = 0;
   const ct = await AE.volvioALaTienda(B, M2.num, duena);
-  ok(ct.ok && (await estado(M2.op)).det === 'devuelto' && (await pagos(M2.op)).retenidos === 1, 'el proceso cae después de cerrar: el pedido queda devuelto y el cobro, retenido');
+  ok(ct.ok && (await estado(M2.op)).det === 'devuelto' && (await pagos(M2.op)).retenidos === 1 && avisados.some((a) => a.t === 'alc_devuelto' && a.v.monto === '$12.72' && /volvió/.test(a.v.donde?.es))
+    && !avisados.some((a) => a.t === 'alc_devuelto_sin_cobro'),
+    'el proceso cae después de cerrar: el pedido queda devuelto y el cobro, retenido; con tarjeta el aviso igual dice lo que toca devolver (nunca «no se te cobra»)');
+  avisados.length = 0;
   const b1 = await AE.barrerVueltasAlcohol();
+  ok(avisados.some((a) => a.t === 'alc_devuelto' && a.v.monto === '$12.72'), 'cuando el barrido devuelve, el cliente recibe su aviso');
   const pm2 = await pagos(M2.op);
   const b2 = await AE.barrerVueltasAlcohol();
   ok(b1 >= 1 && pm2.cobrado === EST && pm2.devuelto === ALC && pm2.retenidos === 0 && (await pagos(M2.op)).devuelto === ALC
     && (await q1(`select count(*)::int as n from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint`, [M2.op])).n === 1
     && (await q1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = 'alc_dinero'`, [M2.op])).n === 1,
     `el barrido lo termina (${pm2.cobrado} cobrado, ${pm2.devuelto} devuelto) y la vuelta siguiente no lo toca otra vez (${b1} y luego ${b2} del negocio y de otros)`);
+  // Carrera: el segundo toque, otro toque y el barrido a la vez: una sola devolución y nadie da error. Ojo: aquí la pasarela simulada contesta tan rápido
+  // que el perdedor casi nunca choca con la llave (pasa también sin la relectura); la relectura de las llaves la cuida el guardián alcoholLleva (N8).
+  const RC2 = await comida();
+  await ID.revisarId(dario, 'repartidor', RC2.op, { vista: false, motivo: 'sin_id' }, CERCA);
+  await RP.problemaRepartidor(dario, RC2.num, 'sin_id', '');
+  const car = await Promise.allSettled([AE.volvioALaTienda(B, RC2.num, duena), AE.volvioALaTienda(B, RC2.num, duena), AE.barrerVueltasAlcohol(), AE.barrerVueltasAlcohol()]);
+  ok(car.every((x) => x.status === 'fulfilled' && (typeof x.value === 'number' || x.value.ok)) && (await pagos(RC2.op)).devuelto === ALC
+    && (await q1(`select count(*)::int as n from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint`, [RC2.op])).n === 1,
+    `carrera (dos toques y dos barridos a la vez): una sola devolución y nadie falla (${car.map((x) => x.status === 'rejected' ? String(x.reason).slice(0, 80) : 'ok').join(' · ')})`);
   ok((await RP.liquidarVueltaMercado(M.op)) === true && (await RP.liquidarVueltaMercado((await mercado()).op)) === false, 'liquidarVueltaMercado no liquida un pedido que no volvió (solo el devuelto con alcohol)');
   // A los 7 días sin terminar: su alerta de dinero, una sola.
   const M3 = await mercado();
@@ -448,7 +474,7 @@ async function main() {
   avisados.length = 0;
   const kd = await AE.volvioALaTienda(B, K2.num, duena);
   const ek2 = await estado(K2.op);
-  ok(rk2.ok && !kp.ok && kd.ok && kd.devuelto === 0 && ek2.status === 'done' && ek2.det === 'devuelto' && ek2.stage !== 'picked_up' && avisados.some((x) => x.t === 'alc_devuelto_sin_cobro'),
+  ok(rk2.ok && !kp.ok && kd.ok && kd.devuelto === 0 && ek2.status === 'done' && ek2.det === 'devuelto' && ek2.stage !== 'picked_up' && avisados.some((x) => x.t === 'alc_devuelto_sin_cobro' && /se quedó/.test(x.v.donde?.es) && /stayed/.test(x.v.donde?.en)),
     `sin ID en el mostrador: no lo recoge; se cierra como devuelto (el alcohol se queda en la tienda) (${kd.ok ? 'ok' : kd.msg.es})`);
 
   console.log('8 · Drive (9al-12): planCierre con las líneas devueltas');

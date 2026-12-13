@@ -73,7 +73,12 @@ export function alcoholEntrega({ readFileSync, readdirSync, existsSync, falla, u
     falla(G, M, 0, "(lleva) driver_alcohol_certs: RLS forzada con la política «persona» (lo suyo, o el equipo y el sistema); nunca abierta");
   const m443 = readFileSync(M, "utf8");
   if (/\bgrant [^;]*\bto public\b/i.test(m443)) falla(G, M, 0, "(lleva) 0443 no da nada a public: las funciones, solo a tolatino_app");
-  const TOPES = { alcohol_id_vigencia_min: [2, 60, 15], alcohol_id_radio_m: [50, 1000, 200], alcohol_reposicion_cents: [0, 2000, 0] };
+  const TOPES = { alcohol_id_vigencia_min: [2, 60, 15], alcohol_id_radio_m: [50, 1000, 200], alcohol_reposicion_cents: [0, 2000, 0], alcohol_vuelta_espera_min: [15, 240, 45] };
+  // N21 · Retirar la constancia: solo la persona declarada y que es del negocio de la constancia (dueña o miembro activo).
+  const ret = ultimaFn("alcohol_ramp_retirar");
+  if (!/if not \(exists \(select 1 from businesses b where b\.id = r\.business_id and b\.owner_user_id = p_by\)\s+or exists \(select 1 from business_members m where m\.business_id = r\.business_id and m\.user_id = p_by and m\.status = 'active'\)\) then\s+raise exception/.test(ret)
+      || !/perform acceso_exigir_persona\(p_by, 'alcohol_ramp_retirar'\);/.test(ret))
+    falla(G, M, 0, "(lleva) alcohol_ramp_retirar: la retira la persona declarada y que es del negocio de la constancia");
   for (const [k, [mn, mx, df]] of Object.entries(TOPES)) {
     const f = m443.match(new RegExp(`\\('${k}', (\\d+), (\\d+), (\\d+),`));
     if (!f || +f[1] < mn || +f[2] > mx || +f[3] < mn || +f[3] > mx || +f[3] !== df) falla(G, M, 0, `(lleva) config_keys ${k}: los topes (${mn}–${mx}) y la fábrica (${df}) no se aflojan`);
@@ -175,7 +180,10 @@ export function alcoholEntrega({ readFileSync, readdirSync, existsSync, falla, u
       || !/exists \(select 1 from business_members m where m\.business_id = o\.business_id and m\.user_id = \$3::uuid and m\.status = 'active' and m\.panel_off_at is null\s+and \(m\.kind = 'owner' or m\.panel_access && array\['all', 'ord'\]::text\[\]\)\) as puede/.test(vt)
       || !/if \(!o\.puede \|\| o\.cli === actorId\) return no\(/.test(vt))
     falla(G, AE, 0, "(lleva) volvioALaTienda: la confirma solo el equipo de ESE negocio con «Hoy y pedidos» (dueña o 'ord'), nunca el cliente");
-  if (!/if \(o\.mode === "delivery" && !\(o\.drv && o\.vuelta\)\) return no\(/.test(vt)) falla(G, AE, 0, "(lleva) volvioALaTienda: a domicilio, solo después del aviso de SU repartidor (alc_vuelta)");
+  if (!/if \(o\.mode === "delivery" && o\.drv && !o\.vuelta && !o\.vieja\) return no\(/.test(vt)
+      || !/exists \(select 1 from delivery_drivers d where d\.id = o\.driver_id and d\.business_id = o\.business_id and d\.status = 'active' and d\.kind = 'fixed'\) as drv,/.test(vt)
+      || !/coalesce\(\(select v\.checked_at < now\(\) - make_interval\(mins => cfg_int\('alcohol_vuelta_espera_min'\)\) from alcohol_vuelta_de\(o\.id, null\) v\), false\) as vieja/.test(vt))
+    falla(G, AE, 0, "(lleva) volvioALaTienda: a domicilio, después del aviso de SU repartidor (alc_vuelta), o si ya no hay repartidor activo asignado o pasó alcohol_vuelta_espera_min desde la revisión");
   const ae = existsSync(AE) ? sinComent(AE) : "";
   if (!/idem: `alc-vuelta-\$\{opId\}`/.test(ae)) falla(G, AE, 0, "(lleva) la devolución del alcohol va con su llave (alc-vuelta-<pedido>): un reintento no la repite");
   if (/\bconservar\b/.test(ae)) falla(G, AE, 0, "(lleva) la devolución del alcohol nunca conserva la comisión (conservar): vuelve entero");
@@ -192,7 +200,14 @@ export function alcoholEntrega({ readFileSync, readdirSync, existsSync, falla, u
   if (!/const imp = impuestoConDescuento\(Math\.round\(L\.reduce\(\(a, x\) => a \+ \(x\.total \* x\.tax\) \/ 100, 0\)\), sub, desc\);/.test(cu) || !/return Math\.max\(0, neto \+ imp - Math\.max\(0, reposicion\)\);/.test(cu)
       || !/const neto = sub > 0 && desc > 0 \? Math\.round\(\(base \* \(sub - desc\)\) \/ sub\) : base;/.test(cu))
     falla(G, AE, 0, "(lleva) cuentaDeLaVuelta: el impuesto como pedir.ts (suma redondeada, prorrateada con el descuento), el descuento prorrateado y menos la reposición");
-  if (!/devuelto > 0\s+\? avisar\(x\.uid, "alc_devuelto"/.test(dv) || !/: avisar\(x\.uid, "alc_devuelto_sin_cobro"/.test(dv)) falla(G, AE, 0, "(lleva) devueltoSinId: el aviso promete devolución solo si de verdad vuelve dinero");
+  const av = cuerpo(AE, "async function avisarVuelta(");
+  if (!/const toca = hecho \?\? \(x\.pay === "app" \? await alcoholDevuelto\(opId\) : 0\);/.test(av) || !/toca > 0\s+\? avisar\(x\.uid, "alc_devuelto", \{[^}]*monto: money\(toca\) \}/.test(av)
+      || !/: avisar\(x\.uid, "alc_devuelto_sin_cobro"/.test(av) || !/await avisarVuelta\(opId, null\);/.test(dv) || /devuelto > 0/.test(dv))
+    falla(G, AE, 0, "(lleva) el aviso al cliente sale por la forma de pago y lo que TOCA devolver (alcoholDevuelto), no por lo que salió de la pasarela");
+  // N8 · alc_dinero (el barrido ya no lo busca) solo después de devolver bien; ante un fallo, se releen las llaves antes de lanzar (la carrera no falla).
+  const iThr = dd.indexOf("if (!d.ok && !(await yaDevuelto(opId, m))) throw"), iAd = dd.indexOf("'alc_dinero', 'system'");
+  if (iThr < 0 || iAd < 0 || iThr > iAd || !/r\.idem_key like 'alc-vuelta-' \|\| \$1 \|\| '-p%' and r\.status in \('pending', 'done'\)`, \[opId\]\)\)\.rows\[0\]!\.n;\s+return n >= m;/.test(dd))
+    falla(G, AE, 0, "(lleva) dineroDeLaVuelta: alc_dinero solo después de devolver bien (o de ver con las llaves que otro ya lo hizo)");
   const lv = cuerpo(RP, "export async function liquidarVueltaMercado(");
   const iChk = lv.indexOf("(kind = 'market_order' and alcohol and status = 'done' and status_detail = 'devuelto') as ok"), iLiq = lv.indexOf("liquidarMercado(opId)");
   if (iChk < 0 || iLiq < 0 || iChk > iLiq || !/if \(!o\?\.ok\) return false;/.test(lv)) falla(G, RP, 0, "(lleva) liquidarVueltaMercado: solo liquida el pedido del mercado con alcohol cerrado como devuelto (no es una puerta trasera de mercadoConRepartidor)");
@@ -202,6 +217,9 @@ export function alcoholEntrega({ readFileSync, readdirSync, existsSync, falla, u
   if (!/o\.done_at <= now\(\) - interval '7 days' as viejo/.test(br) || !/and o\.done_at > now\(\) - interval '60 days'/.test(br) || !/alertar\("refund_stuck", `alc-vuelta:\$\{p\.id\}`/.test(br)
       || !/and not exists \(select 1 from operation_events e where e\.operation_id = o\.id and e\.kind = 'alc_dinero'\)/.test(br))
     falla(G, AE, 0, "(lleva) barrerVueltasAlcohol: reintenta 7 días lo que no terminó (sin alc_dinero) y después abre su alerta de dinero; no lo suelta en silencio");
+  // N19 · Con tope, y las ya alertadas al final (las nuevas siempre entran); si la devolución sale en el barrido, el cliente recibe su aviso.
+  if (!/order by exists \(select 1 from money_alerts a where a\.kind = 'refund_stuck' and a\.subject_id = 'alc-vuelta:' \|\| o\.id\), o\.done_at limit 100`/.test(br) || !/if \(m > 0\) await avisarVuelta\(p\.id, m\);/.test(br))
+    falla(G, AE, 0, "(lleva) barrerVueltasAlcohol: tope de 100 con las ya alertadas al final, y avisa al cliente lo que devuelve");
   const BA = "apps/web/lib/barrido.ts";
   if (!existsSync(BA) || !/\["alcoholVueltas", async \(\) => \(await import\("\.\/alcohol-entrega"\)\)\.barrerVueltasAlcohol\(\)\]/.test(sinComent(BA))) falla(G, BA, 0, "(lleva) el barrido central termina la vuelta sin ID (alcoholVueltas)");
 }

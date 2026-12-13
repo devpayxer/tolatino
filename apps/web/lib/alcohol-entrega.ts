@@ -192,20 +192,24 @@ const corto = (s: string) => s.split(/\.\s/)[0]!.replace(/\.$/, "");
 /* ── «Volvió a la tienda» / «Se queda en la tienda» (panel del negocio) → cerrado como devuelto ──
    Lo confirma una persona del EQUIPO DEL NEGOCIO con «Hoy y pedidos» (dueña, o miembro activo con la parte 'ord'); nadie más (ni el cliente, ni otro
    negocio). A domicilio, solo después de que SU repartidor avisó que vuelve (alc_vuelta: la más estricta; el negocio no cierra una vuelta que el repartidor
-   no declaró). En el mostrador (pickup), con el «no» de la revisión del equipo: el alcohol se queda en la tienda y lo demás se entrega y se cobra. */
+   no declaró), salvo que ya no tenga quien lo avise: el repartidor ya no está asignado o activo, o la revisión que no pasó tiene más de
+   alcohol_vuelta_espera_min minutos (un pedido no se queda atascado). En el mostrador (pickup), con el «no» de la revisión del equipo: el alcohol se queda
+   en la tienda y lo demás se entrega y se cobra. */
 export async function volvioALaTienda(negocio: string, numero: string, actorId: string, alGuardar?: AlGuardar): Promise<ResE & { devuelto?: number }> {
   if (typeof negocio !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(negocio) || !NUM_REPARTO.test(numero) || !UUID.test(actorId)) return no("Ese pedido no existe.", "That order does not exist.");
-  const o = (await db().query<{ id: string; mode: string | null; drv: string | null; cli: string; puede: boolean; vuelta: boolean; k: string | null }>(
-    `select o.id::text, o.mode, o.driver_id::text as drv, o.user_id::text as cli,
+  const o = (await db().query<{ id: string; mode: string | null; drv: boolean; cli: string; puede: boolean; vuelta: boolean; k: string | null; vieja: boolean }>(
+    `select o.id::text, o.mode, o.user_id::text as cli,
+            exists (select 1 from delivery_drivers d where d.id = o.driver_id and d.business_id = o.business_id and d.status = 'active' and d.kind = 'fixed') as drv,
             exists (select 1 from business_members m where m.business_id = o.business_id and m.user_id = $3::uuid and m.status = 'active' and m.panel_off_at is null
                      and (m.kind = 'owner' or m.panel_access && array['all', 'ord']::text[])) as puede,
             exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'alc_vuelta') as vuelta,
-            (select v.id::text from alcohol_vuelta_de(o.id, null) v) as k
+            (select v.id::text from alcohol_vuelta_de(o.id, null) v) as k,
+            coalesce((select v.checked_at < now() - make_interval(mins => cfg_int('alcohol_vuelta_espera_min')) from alcohol_vuelta_de(o.id, null) v), false) as vieja
        from operations o where o.business_id = $1 and o.number = $2 and o.alcohol and o.kind in ('order', 'market_order')`, [negocio, numero, actorId])).rows[0];
   if (!o) return no("Ese pedido no existe.", "That order does not exist.");
   if (!o.puede || o.cli === actorId) return no("Solo el equipo del negocio con acceso a los pedidos confirma la vuelta.", "Only the business team with access to orders confirms the return.");
   if (!o.k) return no("Este pedido no tiene una revisión de identificación que no pasó: no vuelve a la tienda.", "This order has no failed ID check: it does not go back to the store.");
-  if (o.mode === "delivery" && !(o.drv && o.vuelta)) return no("Todavía no vuelve: el repartidor no ha avisado que lo trae de vuelta.", "Not back yet: the driver has not said they are bringing it back.");
+  if (o.mode === "delivery" && o.drv && !o.vuelta && !o.vieja) return no("Todavía no vuelve: el repartidor no ha avisado que lo trae de vuelta.", "Not back yet: the driver has not said they are bringing it back.");
   const r = await devueltoSinId(o.id, o.k, actorId, alGuardar);
   return r.ok ? { ok: true, devuelto: r.devuelto } : r;
 }
@@ -239,18 +243,31 @@ export async function devueltoSinId(opId: string, checkId: string, actorId: stri
   if (!r.ok) return { ...r, devuelto: 0, cerro: false };
   const devuelto = await dineroDeLaVuelta(opId);
   if (r.cerro) {
-    const { avisar, avisarNegocio } = await import("./avisos");
-    const x = (await db().query<{ uid: string; biz: string; negocio: string; cliente: string | null }>(
-      `select o.user_id::text as uid, b.id as biz, b.name as negocio, u.first_name as cliente from operations o join businesses b on b.id = o.business_id join users u on u.id = o.user_id where o.id = $1::bigint`, [opId])).rows[0];
+    const { avisarNegocio } = await import("./avisos");
+    const x = (await db().query<{ biz: string; cliente: string | null }>(
+      `select b.id as biz, u.first_name as cliente from operations o join businesses b on b.id = o.business_id join users u on u.id = o.user_id where o.id = $1::bigint`, [opId])).rows[0];
     if (x) {
-      // Con tarjeta, lo que de verdad vuelve; en efectivo (o si no hay nada que devolver), sin prometer una devolución.
-      await (devuelto > 0
-        ? avisar(x.uid, "alc_devuelto", { negocio: x.negocio, num: r.num, monto: money(devuelto) }, { href: hrefCliente(r.num), ref: ["order", r.num] })
-        : avisar(x.uid, "alc_devuelto_sin_cobro", { negocio: x.negocio, num: r.num }, { href: hrefCliente(r.num), ref: ["order", r.num] })).catch(() => undefined);
+      // El aviso al cliente sale por la forma de pago y lo que TOCA devolver (alcoholDevuelto), no por lo que salió de la pasarela en este momento.
+      await avisarVuelta(opId, null);
       await avisarNegocio(x.biz, "biz_alc_devuelto", { cliente: x.cliente ?? "", num: r.num }, { href: `/panel/${x.biz}/hoy?det=${detPanel(r.num)}`, ref: ["order", r.num] }).catch(() => undefined);
     }
   }
   return { ok: true, devuelto, cerro: r.cerro };
+}
+
+/* El aviso al cliente de la vuelta. Con tarjeta y algo que devolver: «te devolvemos el alcohol (monto)», con lo que toca devolver; en efectivo o sin nada
+   que devolver: «ese alcohol no se te cobra». A domicilio «volvió a la tienda»; en el mostrador «se quedó en la tienda». El barrido, cuando termina una
+   devolución que no salió al cerrar, avisa otra vez con lo que de verdad volvió (hecho). */
+async function avisarVuelta(opId: string, hecho: number | null): Promise<void> {
+  const x = (await db().query<{ uid: string; num: string; negocio: string; pay: string | null; mode: string | null }>(
+    `select o.user_id::text as uid, o.number as num, b.name as negocio, o.pay_mode as pay, o.mode from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint`, [opId])).rows[0];
+  if (!x) return;
+  const { avisar } = await import("./avisos");
+  const donde: Bi = x.mode === "delivery" ? { es: "el alcohol volvió a la tienda", en: "the alcohol went back to the store" } : { es: "el alcohol se quedó en la tienda", en: "the alcohol stayed at the store" };
+  const toca = hecho ?? (x.pay === "app" ? await alcoholDevuelto(opId) : 0);
+  await (toca > 0
+    ? avisar(x.uid, "alc_devuelto", { negocio: x.negocio, num: x.num, donde, monto: money(toca) }, { href: hrefCliente(x.num), ref: ["order", x.num] })
+    : avisar(x.uid, "alc_devuelto_sin_cobro", { negocio: x.negocio, num: x.num, donde }, { href: hrefCliente(x.num), ref: ["order", x.num] })).catch(() => undefined);
 }
 
 /* La cuenta de lo que vuelve por el alcohol, al centavo, como pedir.ts arma el pedido: lo de las líneas en la proporción que deja el descuento, y su
@@ -296,8 +313,10 @@ async function dineroDeLaVuelta(opId: string, tragar = true): Promise<number> {
     if (t.held > 0) throw new Error("la vuelta del alcohol: el cobro sigue retenido");
     const m = Math.min(n, t.neto);
     if (m > 0) {
-      const d = await cb.devolverOperacion({ opId, centavos: m, kinds: ["full", "extra"], por: "policy", actorId: null, motivo: "Alcohol devuelto a la tienda: no se pudo revisar la identificación", idem: `alc-vuelta-${opId}` });
-      if (!d.ok) throw new Error(`la devolución del alcohol no salió: ${d.msg.es}`);
+      const d = await cb.devolverOperacion({ opId, centavos: m, kinds: ["full", "extra"], por: "policy", actorId: null, motivo: "Alcohol devuelto a la tienda: no se pudo revisar la identificación", idem: `alc-vuelta-${opId}` })
+        .catch((e: unknown) => ({ ok: false as const, msg: { es: String((e as Error)?.message ?? e), en: String((e as Error)?.message ?? e) } }));
+      // Carrera (el segundo toque y el barrido a la vez): antes de dar error se releen las llaves; si el otro ya la hizo entera, quien perdió no falla.
+      if (!d.ok && !(await yaDevuelto(opId, m))) throw new Error(`la devolución del alcohol no salió: ${d.msg.es}`);
     }
     await db().query(`insert into operation_events (operation_id, kind, actor, note) select $1::bigint, 'alc_dinero', 'system', $2::jsonb
                        where not exists (select 1 from operation_events e where e.operation_id = $1::bigint and e.kind = 'alc_dinero')`,
@@ -306,9 +325,18 @@ async function dineroDeLaVuelta(opId: string, tragar = true): Promise<number> {
   })());
 }
 
+/* Lo que ya salió (o va en camino) con la llave de la vuelta cubre lo que toca: otro proceso la hizo. */
+async function yaDevuelto(opId: string, m: number): Promise<boolean> {
+  const n = (await db().query<{ n: number }>(
+    `select coalesce(sum(r.amount_cents), 0)::int as n from refunds r join payments p on p.id = r.payment_id
+      where p.operation_id = $1::bigint and r.idem_key like 'alc-vuelta-' || $1 || '-p%' and r.status in ('pending', 'done')`, [opId])).rows[0]!.n;
+  return n >= m;
+}
+
 /* Barrido: la vuelta cerrada (con tarjeta) cuyo dinero no terminó (el proceso cayó después de cerrar, o la pasarela falló): la que no tiene alc_dinero.
    Se reintenta 7 días; la que sigue sin terminar después no se suelta en silencio: abre su alerta de dinero (refund_stuck, sujeto alc-vuelta:<pedido>,
-   una por pedido) y la sigue el equipo. Las llaves y liquidarMercado no repiten nada. */
+   una por pedido) y la sigue el equipo; las ya alertadas van al final (las nuevas siempre entran en el tope de 100). Las llaves y liquidarMercado no
+   repiten nada. Si la devolución sale ahora (no salió al cerrar), el cliente recibe su aviso con lo que volvió. */
 export async function barrerVueltasAlcohol(): Promise<number> {
   const P = (await db().query<{ id: string; num: string; biz: string; city: string; viejo: boolean; n: number }>(
     `select o.id::text, o.number as num, o.business_id as biz, o.city_id as city, o.done_at <= now() - interval '7 days' as viejo, o.total_cents as n from operations o
@@ -316,10 +344,14 @@ export async function barrerVueltasAlcohol(): Promise<number> {
         and o.done_at > now() - interval '60 days'
         and exists (select 1 from operation_lines l where l.operation_id = o.id and l.returned_at is not null)
         and not exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'alc_dinero')
-      order by o.done_at limit 100`)).rows;
+      order by exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'alc-vuelta:' || o.id), o.done_at limit 100`)).rows;
   const B = new (await import("./barrido-uno")).Fallos("alcoholVueltas");
   await B.cada(P, (p) => p.id, async (p) => {
-    if (!p.viejo) return void (await dineroDeLaVuelta(p.id, false));
+    if (!p.viejo) {
+      const m = await dineroDeLaVuelta(p.id, false);
+      if (m > 0) await avisarVuelta(p.id, m);
+      return;
+    }
     await (await import("./dinero-alertas")).alertar("refund_stuck", `alc-vuelta:${p.id}`, { monto: p.n, negocio: p.biz, ciudad: p.city,
       detalle: { es: `El alcohol del pedido ${p.num} volvió a la tienda hace más de 7 días y su dinero no terminó (cobro o devolución): revísalo a mano.`,
                  en: `The alcohol of order ${p.num} went back to the store over 7 days ago and its money did not finish (charge or refund): check it by hand.` } });
