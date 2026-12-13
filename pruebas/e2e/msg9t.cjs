@@ -42,7 +42,7 @@ const subirCrudo = (p, tipo, n) => p.evaluate(async ([tipo, n]) => { const fd = 
 const MARI = "(select id from users where phone='+15705550122')", PEDRO = "(select id from users where phone='+15705550133')";
 const TH = `(select id from chat_threads where user_id = ${MARI} and business_id = '${BIZ}')`;
 const stubN = async () => (await fetch(`${STUB}/__n`)).json();
-let stub = null, COMPA0 = null, IMG0 = null, horario = null, trad = false, SVC0 = false;
+let T0 = null, stub = null, COMPA0 = null, IMG0 = null, horario = null, trad = false, SVC0 = false;
 // El servicio propio de imágenes (services/moderacion-img, :8790): com5d lo enciende y lo deja encendido. Esta prueba necesita «sin servicio»
 // (la foto queda en revisión, nunca abierta): lo apaga mientras dura y, si estaba encendido, lo vuelve a encender igual que com5d.
 const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhost:${ENT.P.moderacion}/salud`).toString()).ok === true; } catch { return false; } };
@@ -63,11 +63,16 @@ const limpiar = () => {
     sql(`update queue_items set status = 'decided', decision = 'prueba', decided_at = now() where status = 'open' and queue = 'medios' and subject_kind = 'media' and subject_id in (select media_id::text from chat_messages where thread_id = ${TH} and media_id is not null)`);
     sql(`delete from ugc_translations where target_kind = 'chat_message' and target_id in (select id from chat_messages where thread_id = ${TH})`);
     sql(`delete from ugc_translation_uses where who in ('u:' || ${MARI}::text, 'u:' || ${PEDRO}::text)`);
+    // 13 dic · El tope de fotos (30 por hora por persona, rutas/mensajes/foto) cuenta las filas de media de la hora: repetir la prueba (o repasarla tras una
+    // roja) las acumulaba hasta dar 429 en «Agregar una foto». Las fotos que subió ESTA corrida se envejecen 3 h al terminar (la fila queda; es solo el
+    // arreglo de la prueba en la base local, como lo de arriba).
+    if (T0) sql(`update media set created_at = created_at - interval '3 hours' where owner_kind = 'chat' and uploaded_by in (${MARI}, ${PEDRO}) and created_at >= '${T0}'`);
     if (horario) { horario(); horario = null; }
     if (SVC0 && !saludImg()) servicioImg(true);
   } catch { /* lo que se pudo */ }
 };
 (async () => {
+  T0 = sql(`select clock_timestamp()`);
   COMPA0 = sql(`select coalesce((select enabled::text from compa_business_settings where business_id = '${BIZ}'), '')`);
   IMG0 = sql(`select coalesce((select enabled::text from mod_rules where key = 'img'), 'true')`);
   if (COMPA0 === 'true') sql(`update compa_business_settings set enabled = false where business_id = '${BIZ}'`);
@@ -241,12 +246,16 @@ const limpiar = () => {
     await p.screenshot({ path: OUT + 'm9t-6-panel-traduccion-d.png', fullPage: true });
     // El Super Admin ve el original: la vecina reporta y el equipo abre la conversación (con la foto, auditada).
     await m.getByText('Reportar', { exact: true }).first().click(); await clic(m.getByRole('button', { name: 'Otra cosa' }));
-    const QC = await (async () => { let q = ''; await espera(() => (q = sql(`select id from queue_items where queue = 'chat' and status = 'open' and subject_id = (${TH})::text`)) !== ''); return q; })();
+    // 13 dic (CI 49098891895, INESTABLE) · Esperar lo que el clic GUARDA, los dos renglones del mismo reporte (el reporte abierto y su caso en la cola), y
+    // afirmarlo: antes el resultado de espera() se tiraba y bastaba el caso; la ruta de la foto pide además el reporte abierto (si el clic aún no
+    // había confirmado, o el caso era uno viejo, el equipo recibía 404 en «control»).
+    const QC = await (async () => { let q = ''; ok(await espera(() => (q = sql(`select id from queue_items where queue = 'chat' and status = 'open' and subject_id = (${TH})::text`)) !== '' && sql(`select count(*) from content_reports where target_kind = 'chat' and target_id = (${TH})::text and status = 'open'`) !== '0'), 'el reporte de la conversación queda abierto con su caso en la cola'); return q; })();
     await ad.goto(B + '/admin/colas?caso=' + QC); await ad.getByText(EN).first().waitFor();
     ok(!(await texto(ad)).includes('[stub→') && await ad.locator('[data-tr]').count() === 0, 'Super Admin: el original, sin traducción ni botón');
     { // 22 nov · El equipo con la conversación reportada: la foto sin archivo da 404 y NO deja renglón; la que sí está, 200 y su renglón (control).
       const au = (msg) => Number(sql(`select count(*) from audit_entries where action = 'mensajes.foto.ver' and target_id = '${msg}'`)), MSG1 = sql(`select id from chat_messages where media_id = '${F1}'`);
       const c0 = au(MSG1), ver1 = await traerFoto(ad, `/api/mensajes/foto/${F1}`);
+      if (ver1.st !== 200) console.log('  DIAG', sql(`select 'reporte=' || coalesce((select string_agg(status, ',') from content_reports where target_kind = 'chat' and target_id = (${TH})::text), '-') || ' caso=' || coalesce((select string_agg(id || ':' || status, ',') from queue_items where queue = 'chat' and subject_id = (${TH})::text), '-') || ' foto=' || coalesce((select status || '/' || (purged_at is not null)::text || '/' || url from media where id = '${F1}'), '-')`));
       ok(ver1.st === 200 && au(MSG1) > c0, `control: con el archivo, el equipo la ve (${ver1.st}) y queda su renglón en la auditoría`);
       const equipo3 = [await traerFoto(ad, U3), await traerFoto(ad, U3 + '?w=320')];
       ok(equipo3.every((x) => x.st === 404 && x.cc === sin3.cc && x.ct === sin3.ct) && au(MSG3) === 0, `archivo ausente: el equipo con el caso abierto da 404 (${equipo3.map((x) => x.st).join('/')}) y no deja renglón de «vio la foto»`);
