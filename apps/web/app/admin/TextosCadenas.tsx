@@ -45,7 +45,7 @@ export function TextosCadenas({ d, l, q, pantalla, estado, desde, historia, edit
         { type: "field", k: E2("ESPAÑOL", "SPANISH"), val: es, onChange: setEs, area: true, rows: 3, max: conf.cad.max_len, count: `${es.length}/${conf.cad.max_len}` },
         { type: "field", k: E2("INGLÉS", "ENGLISH"), val: en, onChange: setEn, area: true, rows: 3, max: conf.cad.max_len, count: `${en.length}/${conf.cad.max_len}` },
       ]} /> : null}
-      <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
+      <ConfirmarMotivo objeto={conf.cad?.id} c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
       <Toast t={toast} desk={desk} />
     </div>);
 

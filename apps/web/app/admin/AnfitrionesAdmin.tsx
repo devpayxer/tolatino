@@ -71,7 +71,7 @@ export function AnfitrionesAdmin({ d, edita, arriba }: { d: AnfAdm & { noticias:
           { type: "field", k: E2("IDIOMA (ES O EN)", "LANGUAGE (ES OR EN)"), val: forma.lang, onChange: campo("lang"), ph: "es", max: 2 },
           { type: "field", k: E2("PALABRAS QUE DESCARTAN UNA NOTA", "WORDS THAT DISCARD A NEWS ITEM"), val: forma.veto, onChange: campo("veto"), area: true, rows: 2, max: 1200, ph: E2("separadas por comas", "separated by commas"),
             help: E2("Además de lo que nunca se publica: política partidista, sucesos violentos, menores y temas delicados.", "On top of what is never posted: partisan politics, violent incidents, minors and sensitive topics.") }]} />
-        <ConfirmarMotivo c={cf} desk={desk} onBack={() => setForma(null)} onDone={hecho} />
+        <ConfirmarMotivo objeto={forma.nombre || undefined} c={cf} desk={desk} onBack={() => setForma(null)} onDone={hecho} />
         <Toast t={toast} desk={desk} />
       </div>);
   }

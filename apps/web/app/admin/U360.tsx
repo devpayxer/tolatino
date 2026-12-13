@@ -477,7 +477,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
 
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
+      <ConfirmarMotivo objeto={nombre} c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
       <Toast t={toast} desk={desk} />
     </div>);
   return (

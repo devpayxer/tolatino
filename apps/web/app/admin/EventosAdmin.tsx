@@ -132,7 +132,7 @@ export function EventoAdmin({ e, puede, rsvp = [], publico = null, ventas = null
   const [tag] = estadoEvt(e.st, !!e.hidden, e.pendiente ? "review" : null, E2);
   const x = { E2, setConf, abrir: (h: string) => window.open(h, "_blank", "noopener"), negocio: (id: string) => router.push(`/admin/negocios/${id}?tab=cont`), puede };
   const head: Bloque = { type: "head", eye: `${tag} · ${txt(e.fmtL, en).toUpperCase()}`, t: txt(e.t, en), s: `${e.org.name} · ${e.ciudad}${e.caso ? E2(` · en la cola desde hace ${e.esperaH ?? 0} h (plazo ${e.sla} h)`, ` · in the queue for ${e.esperaH ?? 0} h (${e.sla} h deadline)`) : ""}`, onBack: () => router.push("/admin/eventos"), h1: desk ? 26 : 22 };
-  if (conf) return <><ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} /><Toast t={toast} desk={desk} /></>;
+  if (conf) return <><ConfirmarMotivo objeto={txt(e.t, en)} c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} /><Toast t={toast} desk={desk} /></>;
   const acts = accionesEvt(e, x), org = accionesOrg({ id: e.org.id, name: e.org.name, verificado: e.org.verificado, bloqueado: e.org.bloqueado }, x);
   return (
     <div style={{ maxWidth: 760, display: "flex", flexDirection: "column", gap: 14 }}>

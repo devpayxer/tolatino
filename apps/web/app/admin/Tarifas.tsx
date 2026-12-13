@@ -235,13 +235,13 @@ export function Tarifas({ ciudades, vista, limites, paga }: { ciudades: CiudadTa
         <Toast t={toast} desk={desk} />
       </div>);
   }
-  if (conf) return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}><ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} /><Toast t={toast} desk={desk} /></div>;
+  if (conf) return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}><ConfirmarMotivo objeto={vista.ciudad.nombre} c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} /><Toast t={toast} desk={desk} /></div>;
   if (revisar) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
       <PanelBloques bloques={[{ type: "rows", k: E2("LO QUE CAMBIA", "WHAT CHANGES"), items: cambios.map((c) => ({ key: c.k, t: c.t, compact: true })) }, { type: "note", tone: "info", icon: "info", t: aviso },
         ...(vista.programada ? [] : [{ type: "chips" as const, k: E2("CUÁNDO EMPIEZA", "WHEN IT STARTS"), items: [{ l: E2("Desde ahora", "From now"), v: !programar ? "selected" : "filter", onClick: () => setProgramar(false) }, { l: E2("Programarla", "Schedule it"), v: programar ? "selected" : "filter", onClick: () => setProgramar(true) }] },
           ...(programar ? [{ type: "field" as const, k: E2("FECHA Y HORA DE LA CIUDAD (AAAA-MM-DD HH:MM)", "CITY DATE AND TIME (YYYY-MM-DD HH:MM)"), val: desdeTxt, onChange: (v: string) => setDesdeTxt(v.slice(0, 16)), im: "numeric", max: 16, ph: "2026-12-20 14:30", help: E2("Hasta 90 días adelante. La hora es la de la ciudad.", "Up to 90 days ahead. The time is the city's.") }] : [])])]} />
-      <ConfirmarMotivo c={guardar()} desk={desk} onBack={() => setRevisar(false)} onDone={(r) => hecho(r.mensaje ?? E2("Tarifa guardada · ya la ven los repartidores", "Rate saved · drivers see it now"))} />
+      <ConfirmarMotivo objeto={vista.ciudad.nombre} c={guardar()} desk={desk} onBack={() => setRevisar(false)} onDone={(r) => hecho(r.mensaje ?? E2("Tarifa guardada · ya la ven los repartidores", "Rate saved · drivers see it now"))} />
       <Toast t={toast} desk={desk} />
     </div>);
 

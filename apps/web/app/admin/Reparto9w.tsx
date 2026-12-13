@@ -93,7 +93,7 @@ const PAGO = (E2: EF): Record<string, string> => ({ pending: E2("PENDIENTE", "PE
 function Marco({ conf, setConf, eyebrow, titulo, onDone, children, toast, desk }: { conf: Confirmar | null; setConf: (c: Confirmar | null) => void; eyebrow: string; titulo: string; onDone: (r: ResAdm) => void; children: React.ReactNode; toast: string | null; desk: boolean }) {
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={onDone} />
+      <ConfirmarMotivo objeto={titulo} c={conf} desk={desk} onBack={() => setConf(null)} onDone={onDone} />
       <Toast t={toast} desk={desk} />
     </div>);
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>{children}<Toast t={toast} desk={desk} /></div>;

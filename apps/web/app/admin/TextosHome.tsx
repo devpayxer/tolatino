@@ -33,7 +33,7 @@ export function TextosHome({ d, ciudad, l, editar }: { d: DatosHome; ciudad: Ciu
 
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
+      <ConfirmarMotivo objeto={`${ciudad.name}, ${ciudad.state}`} c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
       <Toast t={toast} desk={desk} />
     </div>);
 

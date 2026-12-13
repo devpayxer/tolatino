@@ -93,12 +93,12 @@ export function DriveCiudad({ ciudades, v }: { ciudades: CiudadDrive[]; v: Vista
   const hecho = (m: string) => { setToast(m); setConf(null); setRevisar(false); refrescar(router); };
   const caja = (...x: React.ReactNode[]) => <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>{x}<Toast t={toast} desk={desk} /></div>;
 
-  if (conf) return caja(<ConfirmarMotivo key="c" c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />);
+  if (conf) return caja(<ConfirmarMotivo objeto={v.ciudad.nombre} key="c" c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />);
   if (revisar) return caja(
     <PanelBloques key="r" bloques={[{ type: "rows", k: E2("LO QUE CAMBIA", "WHAT CHANGES"), items: [...campos.filter((c) => R[c.k] !== L[c.k]).map((c): Fila => ({ key: c.k, t: `${E2(c.es, c.en)} ${fmt(c, L[c.k])} → ${fmt(c, R[c.k])}`, compact: true })),
       ...(cambioCat ? [{ key: "cat", t: `${E2("Pueden usar DoorDash", "Can use DoorDash")}: ${lista(v.categorias.categorias)} → ${lista(K.categorias)}`, compact: true }] : []),
       ...(cambioSub ? [{ key: "sub", t: `${E2("Nunca con DoorDash", "Never with DoorDash")}: ${lista(v.categorias.bloqueadas)} → ${lista(K.bloqueadas)}`, compact: true }] : [])] }]} />,
-    <ConfirmarMotivo key="g" desk={desk} onBack={() => setRevisar(false)} onDone={(r) => hecho(r.mensaje ?? E2("Límites guardados", "Limits saved"))} c={{
+    <ConfirmarMotivo objeto={v.ciudad.nombre} key="g" desk={desk} onBack={() => setRevisar(false)} onDone={(r) => hecho(r.mensaje ?? E2("Límites guardados", "Limits saved"))} c={{
       titulo: E2(`Guardar los límites de ${v.ciudad.nombre}`, `Save ${v.ciudad.nombre}'s limits`), cta: E2("Guardar", "Save"),
       sub: E2("Es una versión nueva: la anterior se queda en el historial. Rige para los pedidos nuevos; lo que ya se pidió se queda como se vio. Lo que un negocio ya eligió se recorta al usarse si pasa de lo nuevo.",
         "It is a new version: the previous one stays in the history. It applies to new orders; what was already ordered stays as seen. What a business already chose is trimmed on use if it goes over the new limit."),
@@ -248,7 +248,7 @@ export function DriveVivo({ ciudades, ciudad, estado, d }: { ciudades: CiudadDri
   const cab = construirCab({ tab: "vivo", ciudades, ciudad, soporte: d.soporte, desk, E2, ir });
   const caja = (...n: React.ReactNode[]) => <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>{n}<Toast t={toast} desk={desk} /></div>;
   const detalle = x ? construirDetalle({ x, en, E2, desk, setConf, onBack: () => setSel(null), ir: (r) => router.push(r) }) : null;
-  if (conf) return caja(<ConfirmarMotivo key="c" c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />);
+  if (conf) return caja(<ConfirmarMotivo objeto={x ? `#${x.numero}` : undefined} key="c" c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />);
   if (detalle) return caja(<PanelBloques key="d" bloques={detalle} />);
   const n = (...k: string[]) => k.reduce((a, s) => a + (d.cuentas[s] ?? 0), 0);
   const filtros: [EstadoVivo, string][] = [["activas", E2("Activas", "Active")], ["soporte", E2("En soporte", "In support")], ["terminadas", E2("Terminadas", "Finished")], ["todas", E2("Todas", "All")]];
@@ -275,7 +275,7 @@ export function DriveLibro({ ciudades, ciudad, tab, d, puedeDinero }: { ciudades
   const cab = construirCab({ tab, ciudades, ciudad, soporte: d.soporte, desk, E2, ir });
   const caja = (...n: React.ReactNode[]) => <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>{n}<Toast t={toast} desk={desk} /></div>;
   const x = d.soporteFilas.find((f) => f.id === sel) ?? null;
-  if (conf) return caja(<ConfirmarMotivo key="c" c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />);
+  if (conf) return caja(<ConfirmarMotivo objeto={x ? `#${x.numero}` : undefined} key="c" c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />);
   if (x) return caja(<PanelBloques key="d" bloques={construirDetalle({ x, en, E2, desk, setConf, onBack: () => setSel(null), ir: (r) => router.push(r) })} />);
   const B: Bloque[] = [
     { type: "kpis", cols: desk ? "repeat(4,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [
@@ -352,7 +352,7 @@ export function DriveConciliacion({ ciudades, ciudad, v, dia }: { ciudades: Ciud
   };
   const subir = <input key="f" ref={archivo} type="file" accept=".csv,text/csv" hidden aria-label={E2("Elegir el CSV del reporte de DoorDash", "Choose the DoorDash report CSV")} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void elegido(f); }} />;
   // Una hoja de confirmar abierta muestra SOLO su encabezado (el de ReasonConfirm, con su flecha): mismo patrón que Margenes y Devoluciones; sin el del detalle encima.
-  if (conf) return caja(<ConfirmarMotivo key="c" c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />);
+  if (conf) return caja(<ConfirmarMotivo objeto={x ? CLASE_DIF[x.clase][en ? "en" : "es"] : dia ? diaLargo(dia.dia, en) : undefined} key="c" c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />);
 
   // ── Una diferencia ──
   if (dia && x) {

@@ -128,7 +128,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
 
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
+      <ConfirmarMotivo objeto={(en ? d.cat?.en || d.cat?.es : d.cat?.es) ?? d.filt?.es ?? (en ? d.mod?.en : d.mod?.es)} c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
       <Toast t={toast} desk={desk} />
     </div>);
 

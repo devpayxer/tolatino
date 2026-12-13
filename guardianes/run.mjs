@@ -36036,6 +36036,16 @@ const guardianes = {
       });
     }
     if (usos < 40) falla(G, "apps/web/app/admin", 0, `solo encuentro ${usos} hojas de confirmar (deberían ser ~60): el guardián ya no mira lo que debe`);
+    // Sin el encabezado del detalle, la hoja de una vista DE UN DETALLE nombra sobre qué actúa: `objeto={…}` → «CONFIRMAR · <objeto>» (ConfirmarMotivo). Lista de las pantallas de
+    // detalle y cuántas de sus hojas lo pasan; una pantalla de detalle nueva con hoja se agrega aquí (no hay forma fiable de saber por texto qué pantalla es «de un detalle»).
+    const CM = "apps/web/app/admin/Colas.tsx", cm = sinComent(CM);
+    if (!/objeto\?: string/.test(cm) || !/eyebrow=\{objeto \? `\$\{hojaEt\(E2\)\.eyebrow\} · \$\{objeto\}` : hojaEt\(E2\)\.eyebrow\}/.test(cm)) falla(G, CM, 0, "ConfirmarMotivo no pone el objeto en el rótulo de la hoja («CONFIRMAR · <objeto>»): se confirmaría sin ver a quién afecta");
+    const DET = { "N360.tsx": 1, "U360.tsx": 1, "Repartidor360.tsx": 1, "Ciudades.tsx": 1, "Catalogo.tsx": 1, "BoletoAdmin.tsx": 1, "EventosAdmin.tsx": 1, "Reparto9w.tsx": 1, "SoporteAdmin.tsx": 1, "Tarifas.tsx": 2,
+      "TextosAyudaEditar.tsx": 1, "TextosCadenas.tsx": 1, "TextosHome.tsx": 1, "TextosRotulos.tsx": 1, "ElCompaAdmin.tsx": 1, "DriveAdmin.tsx": 5, "AnfitrionesAdmin.tsx": 1, "Colas.tsx": 1 };
+    for (const [f, n] of Object.entries(DET)) {
+      const k = (sinComent(`apps/web/app/admin/${f}`).match(/<ConfirmarMotivo objeto=\{/g) ?? []).length;
+      if (k < n) falla(G, `apps/web/app/admin/${f}`, 0, `la hoja de confirmar de una vista de detalle no nombra su objeto: ${k} de ${n} llevan \`objeto={…}\` (sin el encabezado del detalle, nadie vería a quién afecta)`);
+    }
   },
 
   /* 7 dic (9w-12r2; LAUNCH «Lista de Envíos: filtro por repartidor», 9w-12q2) · enviosPorRepartidor: la lista de Envíos y Mandao filtra por la PERSONA del repartidor

@@ -25,7 +25,7 @@ export function TextosAyudaEditar({ a, l, editar }: { a: ArticuloEd; l: L; edita
   const head: Bloque = { type: "head", eye: E2("TEXTOS Y PÁGINAS · AYUDA · EDITAR", "COPY AND PAGES · HELP · EDIT"), t: a.title[l], s: `${a.slug}${a.status === "paused" ? ` · ${E2("pausado", "paused")}` : ""}`, onBack: abierta ? () => setAbierta(null) : volver };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
+      <ConfirmarMotivo objeto={a.title[l]} c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} />
       <Toast t={toast} desk={desk} />
     </div>
   );
