@@ -25,6 +25,7 @@ import { paginasLegales } from "../scripts/legal/indexar.mjs";
 import { alcoholLicencia } from "./fragmentos/alcohol-licencia.mjs";
 import { alcoholDinero } from "./fragmentos/alcohol-dinero.mjs";
 import { alcoholVenta } from "./fragmentos/alcohol-venta.mjs";
+import { alcoholEntrega } from "./fragmentos/alcohol-entrega.mjs";
 import { BORRADOR as BORRADOR_LEGAL, CLAVES as CLAVES_LEGALES } from "../scripts/legal/forma.mjs";
 // 23 nov · Los terceros que reciben datos: la lista cerrada (docs/legal/terceros.json) contra el código y los textos.
 import { revisarTerceros } from "../scripts/legal/terceros.mjs";
@@ -3218,6 +3219,12 @@ const guardianes = {
   },
   alcoholSoloConLicencia() {
     alcoholLicencia({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent });
+  },
+  /* 9al-6 (BQ, CA F2; plan alcohol.md §4.3–4.7, §9.1) · Quién LLEVA el alcohol (repartidor fijo con RAMP vigente), cuándo se entrega (revisión «ok»
+     reciente, cerca, en mano) y la vuelta sin ID (dinero, quién la confirma, barrido). La lógica vive en guardianes/fragmentos/alcohol-entrega.mjs.
+     Al revés: pruebas/alreves/alrevesAlcoholLleva.cjs. De punta a punta: pruebas/e2e/alc9al6.cjs. */
+  alcoholLleva() {
+    alcoholEntrega({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent });
   },
   alcoholEdadId() {
     const G = "alcoholEdadId", MD = "packages/db/migrations", M = `${MD}/0440_alcohol_edad_id.sql`, E = "apps/web/lib/alcohol-edad.ts", I = "apps/web/lib/alcohol-id.ts";

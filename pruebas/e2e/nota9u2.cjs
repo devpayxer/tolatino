@@ -178,6 +178,11 @@ const ADM = '5705550199';
     // «replaced» y no «pending»: solo puede haber un pendiente por persona y tipo, y la prueba corre más de una vez sobre la misma cuenta.
     R(`insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on, status, replaced_at)
       values ('${UA}', 'hzl', 'license', 'privado/docs/${require('crypto').randomUUID()}.jpg', 'image/jpeg', 1000, current_date + 365, 'replaced', now())`);
+    // 13 dic (9al-6) · Una constancia RAMP de la persona (retirada: no choca con la que esté en revisión o aprobada) con su llave interna (object_key),
+    // en la fila de repartidor que la cuenta A tiene en OTRO (la de arriba): constancias_ramp trae su fila y «internas» tiene dónde buscar.
+    R(`insert into driver_alcohol_certs (user_id, driver_id, business_id, city_id, object_key, expires_on, status, created_by, ended_at)
+      select '${UA}', d.id, d.business_id, d.city_id, 'privado/ramp/${require('crypto').randomUUID()}.jpg', current_date + 365, 'withdrawn', '${UA}', now()
+      from delivery_drivers d where d.user_id = '${UA}' and d.business_id = '${OTRO}' order by d.id desc limit 1`);
     // 10 dic (W1) · Una verificación de antecedentes (cancelada: solo puede haber una viva por persona) con su marca interna del aviso de renovación (aviso_dias):
     // verificacion_de_antecedentes.json trae su fila y «internas» tiene dónde buscar.
     R(`insert into driver_background_checks (user_id, city_id, consent_id, provider, package, status, aviso_dias, invitation_ref)

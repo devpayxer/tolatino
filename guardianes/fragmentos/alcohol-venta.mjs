@@ -181,7 +181,8 @@ export function alcoholVenta({ readFileSync, readdirSync, existsSync, falla, ult
   const ql = sp(ultimaFn("alcohol_quien_lleva"));
   if (!/delivery_drivers d where d\.business_id = p_business and d\.kind = 'fixed' and d\.status = 'active'/.test(ql))
     falla(G, M442, 0, "(venta) alcohol_quien_lleva solo cuenta repartidores fijos y activos del negocio (un independiente no lleva alcohol por esta vía)");
-  if (!/where p_clases <@ r\.entrega_clases and not r\.exige_ramp and/.test(ql)) falla(G, M442, 0, "(venta) alcohol_quien_lleva: con la regla que exige RAMP nadie lo lleva todavía (0443 lo cambia con la constancia)");
+  // 0443 (9al-6) la reemplaza con la misma firma: la RAMP vigente del repartidor fijo se exige siempre (alcoholLleva cuida el resto).
+  if (!/where p_clases <@ r\.entrega_clases[\s\S]*delivery_drivers d where d\.business_id = p_business [^;]*?\s+and repartidor_puede_alcohol\(d\.user_id, p_business\)\)\s+then 'repartidor' end/.test(ql)) falla(G, M442, 0, "(venta) alcohol_quien_lleva: solo un repartidor del negocio con la RAMP vigente (repartidor_puede_alcohol) lo lleva");
 
   // ── (6) La app ──
   const leer = (f) => (existsSync(f) ? sinComent(f) : "");

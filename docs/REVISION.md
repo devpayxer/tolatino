@@ -7529,4 +7529,9 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   seis casos nuevos. Juicio de Fable: más estricto, no afloja. (2) `cuponDelServidor` más estricto: el cupón se calcula sin el alcohol y no rebaja su
   impuesto. (3) `ARTICULO_TIENDA_VIVO` lleva el predicado de alcohol escrito igual que `esAlcoholSql` (con la llamada, el extractor de consultas no
   llega a `platos-guardados.ts`); el guardián exige que sea idéntico.
+- 9al-6 integrado (entrega propia con RAMP y la vuelta sin ID, 0443 y 0446, apagada): Opus lo escribió en tres rondas, Fable lo revisó dos veces (NO LISTO
+  → LISTO) y la última ronda la revisó el orquestador. Para mirar: (1) **textos nuevos** `alc_devuelto_sin_cobro` («…y ese alcohol no se te cobra») y
+  `alc_devuelto`, con «volvió a la tienda» (domicilio) o «se quedó en la tienda» (mostrador); (2) la RAMP se exige SIEMPRE (también si la regla no la
+  pide): `exige_ramp` queda sin uso; (3) a domicilio el negocio cierra la vuelta cuando el repartidor avisa, o si ya no está asignado, o pasados
+  `alcohol_vuelta_espera_min` (45, de 15 a 240) desde la revisión fallida.
 - Pendiente del fundador: F6 adenda de alcohol de DoorDash Drive (paso en persona); F7 el ajuste de `driveNoLlevaProhibidos` en 9al-12 necesita su OK (AM).

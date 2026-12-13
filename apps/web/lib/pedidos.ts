@@ -317,8 +317,8 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
   if (!/^\d{1,12}$/.test(numero) || !DESDE[paso]) return { ok: false, msg: { es: "Ese pedido no existe.", en: "That order does not exist." } };
   await vencer({ negocio, numero });
   return txAuditada(alGuardar, async (c) => {
-    const o = (await c.query<{ id: string; status: string; stage: string | null; vivo: boolean; mode: string }>(
-      `select id::text, status, stage, (status <> 'pending' or respond_by > now()) as vivo, coalesce(mode, 'pickup') as mode from operations where business_id = $1 and number = $2 and kind = 'order' for update`, [negocio, numero])).rows[0];
+    const o = (await c.query<{ id: string; status: string; stage: string | null; vivo: boolean; mode: string; alcohol: boolean }>(
+      `select id::text, status, stage, (status <> 'pending' or respond_by > now()) as vivo, coalesce(mode, 'pickup') as mode, alcohol from operations where business_id = $1 and number = $2 and kind = 'order' for update`, [negocio, numero])).rows[0];
     if (!o) return { ok: false, msg: { es: "Ese pedido no existe.", en: "That order does not exist." } };
     const d = DESDE[paso];
     if (!d.status.includes(o.status) || (d.stage && !d.stage.includes(o.stage)) || (d.mode && d.mode !== o.mode) || !o.vivo) {
@@ -326,6 +326,13 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
         : o.status === "expired" ? { es: "Pasaron los 10 minutos: el pedido se liberó.", en: "The 10 minutes passed: the order was released." }
           : { es: "Este pedido ya cambió. Actualiza la pantalla.", en: "This order already changed. Refresh the screen." };
       return { ok: false, msg: ya };
+    }
+    // 9al-6 · «Lo recogió» / «Entregado» de un pedido con alcohol: con la identificación revisada «ok» (en el mostrador, con el pedido listo; a domicilio, la
+    // del repartidor asignado, en la puerta), en esta misma transacción (alcohol_entrega_motivo). El disparador operations_alcohol_entregado lo repite.
+    if (paso === "entregado" && o.alcohol) {
+      if (o.mode === "pickup" && o.stage !== "ready") return { ok: false, msg: { es: "Este pedido lleva alcohol: márcalo listo y revisa la identificación antes de entregarlo.", en: "This order has alcohol: mark it ready and check the ID before handing it over." } };
+      const m = await (await import("./alcohol-entrega")).motivoEntrega(c, o.id);
+      if (m) return { ok: false, msg: m };
     }
     const set = {
       aceptar: `status = 'confirmed', stage = 'preparing', answered_at = now(), confirmed_at = now()`,

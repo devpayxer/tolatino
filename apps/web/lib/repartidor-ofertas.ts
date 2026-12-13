@@ -29,9 +29,9 @@ export async function ofrecer(negocio: string, numero: string, actorId: string |
   if (!NUM_REPARTO.test(numero) || (driverId !== null && !ID.test(driverId))) return no("Ese pedido no existe.", "That order does not exist.");
   const seg = await valor("oferta_seg");
   return txAuditada(alGuardar, async (c) => {
-    const o = (await c.query<{ id: string; status: string; mode: string; stage: string | null; driver: string | null; who: string; city: string; calle: string | null; negocio: string; listo: boolean }>(
+    const o = (await c.query<{ id: string; status: string; mode: string; stage: string | null; driver: string | null; who: string; city: string; calle: string | null; negocio: string; listo: boolean; alcohol: boolean }>(
       `select o.id::text, o.status, coalesce(o.mode, 'pickup') as mode, o.stage, o.driver_id::text as driver, coalesce(d.who, 'team') as who, o.city_id as city,
-              o.details->'to'->>'street' as calle, b.name as negocio, ${listoParaRepartoSql("o")} as listo
+              o.details->'to'->>'street' as calle, b.name as negocio, ${listoParaRepartoSql("o")} as listo, o.alcohol
          from operations o join businesses b on b.id = o.business_id left join delivery_settings d on d.business_id = o.business_id
         where o.business_id = $1 and o.number = $2 and o.kind in ${KIND_REPARTO} for update of o`, [negocio, numero])).rows[0];
     if (!o || o.mode !== "delivery" || o.status !== "confirmed" || o.stage === "delivered") return no("Solo se ofrece un delivery aceptado que no se ha entregado.", "Only an accepted, undelivered delivery can be offered.");
@@ -43,9 +43,13 @@ export async function ofrecer(negocio: string, numero: string, actorId: string |
     if ((await c.query(`select 1 from delivery_offers where operation_id = $1::bigint and leg_id is null and status = 'open' and expires_at > now()`, [o.id])).rowCount) return no("Ya hay una oferta abierta para ese pedido.", "There is already an open offer for that order.");
     // Una oferta vencida que el barrido todavía no cerró se cierra aquí (una abierta por pedido).
     await c.query(`update delivery_offers set status = 'expired' where operation_id = $1::bigint and leg_id is null and status = 'open'`, [o.id]);
+    // 9al-6 · Un pedido con alcohol solo se ofrece a quien tiene su constancia RAMP aprobada y vigente hoy (repartidor_puede_alcohol; la base no deja
+    // asignarlo a nadie más: operations_alcohol_repartidor).
     const D = (await c.query<{ id: string; uid: string }>(
       `select id::text, user_id::text as uid from delivery_drivers where business_id = $1 and status = 'active' and user_id is not null and repartidor_sancionado(user_id) is null
-          and ($2::bigint is null and online or id = $2::bigint)`, [negocio, driverId])).rows;
+          and ($2::bigint is null and online or id = $2::bigint) and (not $3::boolean or repartidor_puede_alcohol(user_id, $1))`, [negocio, driverId, o.alcohol])).rows;
+    if (!D.length && o.alcohol) return driverId ? no("Este pedido lleva alcohol y ese repartidor no tiene su constancia RAMP vigente.", "This order has alcohol and that driver has no current RAMP certificate.")
+      : no("Este pedido lleva alcohol y ningún repartidor en línea tiene su constancia RAMP vigente.", "This order has alcohol and no online driver has a current RAMP certificate.");
     if (!D.length) return driverId ? no("Ese repartidor no está activo.", "That driver is not active.") : no("Ningún repartidor está en línea ahora. Asígnalo a alguien o márcalo tú.", "No driver is online now. Assign someone or mark it yourself.");
     await c.query(`insert into delivery_offers (operation_id, business_id, city_id, driver_id, expires_at, created_by) values ($1::bigint, $2, $3, $4::bigint, now() + make_interval(secs => $5), $6)`,
       [o.id, negocio, o.city, driverId, seg, actorId]);
@@ -88,6 +92,7 @@ export async function misOfertas(userId: string): Promise<OfertaRep[]> {
       where f.leg_id is null and f.status = 'open' and f.expires_at > now() and o.driver_id is null and repartidor_sancionado($1::uuid) is null and ${listoParaRepartoSql("o")}
         and (f.driver_id = d.id or (f.driver_id is null and d.online))
         and not exists (select 1 from delivery_offer_replies x where x.offer_id = f.id and x.driver_id = d.id)
+        and (not o.alcohol or repartidor_puede_alcohol($1::uuid, f.business_id))
       order by f.expires_at limit 10`, [userId]);
   return r.rows.map((x) => ({ id: x.id, numero: x.numero, negocio: { nombre: x.bname, direccion: x.baddr }, acordado: x.acordado ?? null, calle: x.det?.to?.street ?? null, mi: x.det?.to?.mi ?? null, seg: Math.max(0, x.seg),
     total: x.total, propina: x.tip, efectivo: x.pay === "entrega" ? x.total : null, items: x.items, paraTi: x.para, mercado: x.merc }));
@@ -116,8 +121,8 @@ export async function aceptarOferta(userId: string, ofertaId: string): Promise<R
     await c.query(`select pg_advisory_xact_lock(hashtextextended('despacho:' || $1::uuid::text, 0))`, [userId]);
     const op = (await c.query<{ op: string }>(`select operation_id::text as op from delivery_offers where id = $1::bigint and leg_id is null`, [ofertaId])).rows[0]?.op;
     if (!op) return no("Esa oferta no existe.", "That offer does not exist.");
-    const o = (await c.query<{ numero: string; driver: string | null; status: string; stage: string | null; listo: boolean }>(
-      `select number as numero, driver_id::text as driver, status, stage, ${listoParaRepartoSql("operations")} as listo from operations where id = $1::bigint for update`, [op])).rows[0];
+    const o = (await c.query<{ numero: string; driver: string | null; status: string; stage: string | null; listo: boolean; alcohol: boolean }>(
+      `select number as numero, driver_id::text as driver, status, stage, ${listoParaRepartoSql("operations")} as listo, alcohol from operations where id = $1::bigint for update`, [op])).rows[0];
     const f = (await c.query<{ id: string; op: string; negocio: string; driver: string | null; vivo: boolean; status: string }>(
       `select id::text, operation_id::text as op, business_id as negocio, driver_id::text as driver, expires_at > now() as vivo, status from delivery_offers where id = $1::bigint and leg_id is null for update`, [ofertaId])).rows[0];
     if (!f) return no("Esa oferta no existe.", "That offer does not exist.");
@@ -130,6 +135,9 @@ export async function aceptarOferta(userId: string, ofertaId: string): Promise<R
     if (f.driver ? f.driver !== d.id : !d.online) return no("Esa oferta no es para ti.", "That offer is not for you.");
     if ((await c.query(`select 1 from delivery_offer_replies where offer_id = $1::bigint and driver_id = $2::bigint`, [f.id, d.id])).rowCount) return no("Ya la rechazaste.", "You already declined it.");
     if ((await c.query<{ x: boolean }>(`select repartidor_ocupado($1::uuid) as x`, [userId])).rows[0]?.x) return no("Ya llevas un viaje. Termínalo primero.", "You already have a trip. Finish it first.");
+    // 9al-6 · Con alcohol, solo quien tiene su constancia RAMP vigente HOY (pudo vencer desde que se ofreció). Antes de escribir nada.
+    if (o?.alcohol && !(await c.query<{ x: boolean }>(`select repartidor_puede_alcohol($1::uuid, $2) as x`, [userId, f.negocio])).rows[0]?.x)
+      return no("Este pedido lleva alcohol y tu constancia RAMP no está vigente.", "This order has alcohol and your RAMP certificate is not current.");
     if (!o || o.status !== "confirmed" || o.stage === "delivered" || !o.listo) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return no("Ese pedido ya no está activo.", "That order is no longer active."); }
     if (o.driver) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return no("Ya la tomó otro repartidor.", "Another driver already took it."); }
     await c.query(`update delivery_offers set status = 'accepted', accepted_driver = $2::bigint where id = $1::bigint`, [f.id, d.id]);
