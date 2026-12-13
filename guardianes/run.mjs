@@ -32696,6 +32696,106 @@ const guardianes = {
     }
   },
 
+  /* 13 dic (9dd-10, LAUNCH «Cargo de servicio (SF, 11 dic)») · precioVistoEnElPedido: el pedido de comida solo comprobaba la REGLA de cargos que vio la persona;
+     el envío, la propina y un precio del menú que cambiaran entre la pantalla y el envío se cobraban sin que los viera. Ahora la pantalla manda lo que mostró
+     (visto: envío, propina y total) y el servidor, con lo que él calcula, lo COMPARA (precioVistoVale: los tres, enteros y exactos; ausente o de otro tipo, no
+     vale): si no coincide, «el precio cambió» con el nuevo (cargos: true, precio), antes de retener y de guardar nada. Del cliente nunca se toma un monto.
+     Al revés: alrevesPrecioVisto; de punta a punta: din9dd10. */
+  precioVistoEnElPedido() {
+    const G = "precioVistoEnElPedido", K = "apps/web/lib/margenes-calculo.ts", P = "apps/web/lib/pedir.ts", T = "apps/web/app/(app)/n/[id]/pagar/Pagar.tsx", AY = "docs/ayuda/cliente-cargo-de-servicio.md";
+    for (const f of [K, P, T, AY]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del precio visto");
+    const pv = cuerpoFn(sinComent(K), "precioVistoVale");
+    if (!/if \(!visto \|\| typeof visto !== "object"\) return false;/.test(pv) || !/for \(const k of \["envio", "propina", "total"\] as const\) if \(!Number\.isSafeInteger\(v\[k\]\) \|\| v\[k\] !== cobra\[k\]\) return false;/.test(pv))
+      falla(G, K, 0, "precioVistoVale: el envío, la propina y el total tienen que venir, ser enteros y ser exactamente los del servidor (nunca «si viene, compara»)");
+    const p = sinComent(P), cp = cuerpoFn(p, "crearPedido");
+    if (!/\bvisto: PrecioVisto;/.test(p) || /\bvisto\?:/.test(p)) falla(G, P, 0, "PedidoIn.visto no es opcional (una pantalla vieja que no lo manda no se cobra)");
+    const iT = cp.indexOf("const total = sub - desc + tax + envio + propina + K.servicio + K.pequeno;"), iP = cp.indexOf("const precio: PrecioVisto = { envio, propina, total };"),
+      iC = cp.search(/if \(!precioVistoVale\(p\.visto, precio\)\) \{ await c\.query\("rollback"\); return no\(`El precio cambió: ahora son \$\{money\(total\)\}\. Revisa el total antes de enviar\.`, `The price changed: it is now \$\{money\(total\)\}\. Check the total before you place the order\.`, \{ cargos: true, precio \}\); \}/),
+      iR = cp.indexOf("retenerPedido("), iN = cp.indexOf("nextval('operations_order_seq')");
+    if (iT < 0 || iP < iT || iC < iP || iR < iC || iN < iC) falla(G, P, 0, "crearPedido: con el total calculado, compara el precio visto (envío, propina y total) ANTES de numerar, retener y guardar; si no coincide, «el precio cambió» con el nuevo y cargos: true");
+    if (/\bp\.visto\.|\bp\.visto\)?\s*\?\?|=\s*p\.visto\b/.test(cp)) falla(G, P, 0, "del precio visto nada se usa como monto: solo se compara (precioVistoVale)");
+    const t = sinComent(T);
+    if (!/visto: \{ envio: dl \? envioC : 0, propina: tipC, total \}/.test(t)) falla(G, T, 0, "la pantalla manda el envío, la propina y el total que mostró (visto)");
+    if (!/if \(r\.cargos\) \{ refrescar\(router\);/.test(t)) falla(G, T, 0, "con «el precio cambió» la pantalla trae el precio nuevo antes de enviar otra vez");
+    const ay = readFileSync(AY, "utf8");
+    for (const w of ["El precio cambió", "The price changed"]) if (!ay.includes(w)) falla(G, AY, 0, `la ayuda explica «${w}»`);
+  },
+
+  /* 13 dic (9dd-10) · claveNuevaConOtroMonto: la clave del pedido no cambiaba al cambiar el total (Pagar.tsx, tras «el precio cambió»): el reintento después de
+     la hoja del banco iba con la MISMA clave y OTRO monto (Stripe: idempotency_error) y la verificación vieja quedaba retenida hasta caducar. La clase: una
+     retención por clave que se reusa con otro monto. (1) La pantalla: la clave va con el monto mandado; otro total = clave nueva y la anterior al servidor.
+     (2) El pedido suelta la verificación del intento anterior (soltarVerificacionVieja) con el candado del negocio puesto, después de mirar que no es un
+     pedido. (3) retenerPedido no reusa una verificación de la misma clave con otro monto: la suelta antes de la pasarela (si no la suelta, no sigue).
+     (4) Suelta = por soltarSuelta y anotada 'soltada' (0434: de pendiente o verificada, no vuelve). Al revés: alrevesPrecioVisto; de punta a punta: din9dd10. */
+  claveNuevaConOtroMonto() {
+    const G = "claveNuevaConOtroMonto", T = "apps/web/app/(app)/n/[id]/pagar/Pagar.tsx", P = "apps/web/lib/pedir.ts", C = "apps/web/lib/cobros.ts", MIG = "packages/db/migrations";
+    for (const f of [T, P, C]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const t = sinComent(T);
+    if (/const clave = useMemo\(/.test(t) || !/if \(intento\.current\.total !== null && intento\.current\.total !== total\) \{ anterior = intento\.current\.clave; intento\.current = \{ clave: uuid\(\), total \}; \}\s*else intento\.current\.total = total;\s*const clave = intento\.current\.clave;/.test(t)
+        || !/clave, modo, \.\.\.\(anterior \? \{ anterior \} : \{\}\)/.test(t))
+      falla(G, T, 0, "(1) la clave va con el monto mandado: otro total = clave nueva y la anterior al servidor; el mismo (la hoja del banco) = la misma clave");
+    const cp = cuerpoFn(sinComent(P), "crearPedido"), iL = cp.indexOf("pg_advisory_xact_lock(hashtext('pedido:' || $1))"), iY = cp.indexOf("if (ya.rows[0]) { await c.query(\"rollback\"); return { ok: true, numero: ya.rows[0].number }; }"),
+      iS = cp.indexOf("if (typeof p.anterior === \"string\" && UUID.test(p.anterior) && p.anterior !== p.clave) await soltarVerificacionVieja(c, userId, p.anterior);");
+    if (iL < 0 || iY < iL || iS < iY) falla(G, P, 0, "(2) el pedido suelta la verificación del intento anterior con el candado del negocio puesto, después de ver que la clave nueva no es ya un pedido");
+    const c = sinComent(C), sv = cuerpoFn(c, "soltarVerificacion"), vv = cuerpoFn(c, "soltarVerificacionVieja"), rp = cuerpoFn(c, "retenerPedido");
+    if (!/const r = await soltarSuelta\(pi, x\);\s*if \(r\.e === "liberada"\) await db\(\)\.query\(`update payment_actions set status = 'soltada' where pi = \$1::text and status in \('pendiente', 'verificada'\)`, \[pi\]\);/.test(sv))
+      falla(G, C, 0, "(4) soltarVerificacion: por soltarSuelta y, solo si se soltó, anotada 'soltada'");
+    if (!/if \(\(await c\.query\(`select 1 from operations where user_id = \$1::uuid and client_key = \$2`, \[userId, clave\]\)\)\.rowCount\) return 0;/.test(vv)
+        || !/a\.kind = 'en_sesion' and a\.status in \('pendiente', 'verificada'\) and left\(a\.base_idem, 41\) = \$2::text\s+and not exists \(select 1 from payments p where p\.stripe_payment_intent = a\.pi\)/.test(vv) || !/await soltarVerificacion\(a\.pi,/.test(vv))
+      falla(G, C, 0, "(2) soltarVerificacionVieja: solo si ese intento no es un pedido; solo verificaciones vivas de quien pide, de esa clave y sin cobro en el libro; por soltarVerificacion");
+    const iV = rp.indexOf("and a.amount_cents <> $3::int and not exists (select 1 from payments p where p.stripe_payment_intent = a.pi)"), iX = rp.search(/if \(vieja && \(await soltarVerificacion\(vieja\.pi, /), iRet = rp.indexOf("pasarela.retener(");
+    if (iV < 0 || iX < iV || iRet < iX || !/\)\)\.e !== "liberada"\)\s*return \{ ok: false, codigo: "red",/.test(rp) || !/where a\.base_idem = \$1::text and a\.user_id = \$2::uuid/.test(rp))
+      falla(G, C, 0, "(3) retenerPedido: la verificación de la misma clave con OTRO monto se suelta antes de la pasarela; si no se suelta, no sigue");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n"), sp = (x) => x.replace(/\s+/g, " ");
+    const ck = [...todo.matchAll(/add constraint payment_actions_status_check check \(status in \(([^)]*)\)\)/g)].at(-1)?.[1] ?? "";
+    if (!/'soltada'/.test(ck)) falla(G, MIG, 0, "(4) payment_actions acepta el estado 'soltada'");
+    const pa = sp(ultimaFn("payment_actions_antes"));
+    if (!pa.includes("(old.status = 'pendiente' and new.status in ('verificada', 'fallo', 'vencida', 'soltada')) or (old.status = 'verificada' and new.status in ('vencida', 'soltada'))")) falla(G, MIG, 0, "(4) a 'soltada' solo desde pendiente o verificada, y de ahí a nada");
+  },
+
+  /* 13 dic (9dd-10) · pedidoTotalesFijos: en un pedido de comida o del mercado solo estaban congelados los cargos (operations_cargos_fijos) y, con Drive, el envío y
+     la propina; total_cents, tip_cents y discount_cents se podían cambiar con un UPDATE después de pedir (un total distinto del que vio y del que se
+     retuvo). Ahora la base congela el precio entero (subtotal, impuesto, envío, propina, descuento y total) de 'order' y 'market_order'
+     (operations_totales_fijos, 0434), y el código de los pedidos no los actualiza. Al revés: alrevesPrecioVisto; de punta a punta: din9dd10. */
+  pedidoTotalesFijos() {
+    const G = "pedidoTotalesFijos", MIG = "packages/db/migrations";
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n"), sp = (x) => x.replace(/\s+/g, " ");
+    const COLS = "subtotal_cents, tax_cents, delivery_cents, tip_cents, discount_cents, total_cents";
+    const fn = sp(ultimaFn("operations_totales_fijos"));
+    if (!fn.includes(`if (new.${COLS.split(", ").join(", new.")}) is distinct from (old.${COLS.split(", ").join(", old.")}) then raise exception`)) falla(G, MIG, 0, "operations_totales_fijos: el precio entero (subtotal, impuesto, envío, propina, descuento y total) no cambia");
+    const ul = todo.lastIndexOf("create trigger operations_totales_fijos "), tr = ul < 0 ? "" : sp(todo.slice(ul, todo.indexOf(";", ul) + 1));
+    if (tr !== `create trigger operations_totales_fijos before update of ${COLS} on operations for each row when (old.kind in ('order', 'market_order')) execute function operations_totales_fijos();`)
+      falla(G, MIG, 0, "operations: el disparador que congela el precio de los pedidos de comida y del mercado (operations_totales_fijos)");
+    if (/drop trigger (?:if exists )?operations_totales_fijos on operations;(?![\s\S]*create trigger operations_totales_fijos )/.test(todo) || /alter table operations disable trigger (?:operations_totales_fijos|all|user)\b/.test(todo.slice(Math.max(0, ul))))
+      falla(G, MIG, 0, "alguien le quita a operations el precio congelado de los pedidos");
+    for (const f of ["apps/web/lib/pedir.ts", "apps/web/lib/mercado.ts", "apps/web/lib/pedidos.ts"]) {
+      if (!existsSync(f)) continue;
+      if (/\bupdate operations set[^`]*\b(?:subtotal_cents|tax_cents|delivery_cents|tip_cents|discount_cents|total_cents)\s*=/.test(sinComent(f))) falla(G, f, 0, "el precio del pedido no se cambia después de pedir (lo congela la base)");
+    }
+  },
+
+  /* 13 dic (9dd-10) · avisoCambioComision: Super Admin › Planes › Comisiones decía «los negocios reciben el aviso» y no salía ninguno. Ahora cada cambio programado
+     de una comisión (fee_rules) o de la comisión de Márgenes de una ciudad (margin_rules, sin anular) avisa a los negocios a los que les toca (activos, con
+     tarjeta, de ese tipo), una vez por negocio y cambio (la marca en notif_once solo cuando quedó con todos sus dueños; cada dueño con su unaVez), en el
+     acto (after) y, lo que falte, por el barrido. Plantilla biz_comision_cambio (0434), ES/EN. Al revés: alrevesPrecioVisto; de punta a punta: din9dd10. */
+  avisoCambioComision() {
+    const G = "avisoCambioComision", L = "apps/web/lib/comision-aviso.ts", A = "apps/web/app/admin/acciones-planes.ts", BA = "apps/web/lib/barrido.ts", AY = "docs/ayuda/panel-cargo-de-servicio.md";
+    for (const f of [L, A, BA, AY]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del aviso del cambio de comisión");
+    const l = sinComent(L), av = cuerpoFn(l, "avisarCambiosDeComision"), fa = cuerpoFn(l, "faltan"), pr = cuerpoFn(l, "programados");
+    if (!/if \(await avisarNegocio\(b\.id, "biz_comision_cambio", v, \{ href: `\/panel\/\$\{b\.id\}\/cobros`, ref: \["fee_rule", `\$\{x\.fuente\}:\$\{x\.id\}`\], unaVez: `\$\{k\}\$\{b\.id\}` \}\)\) \{\s*await db\(\)\.query\(`insert into notif_once \(key\) values \(\$1\) on conflict do nothing`, \[`\$\{k\}\$\{b\.id\}`\]\);/.test(av))
+      falla(G, L, 0, "el aviso va a cada dueño una vez (unaVez) y el negocio queda marcado solo cuando quedó con todos");
+    if (!/join stripe_accounts a on a\.business_id = b\.id and a\.charges_enabled/.test(fa) || !/where b\.status = 'active'/.test(fa) || !/and not exists \(select 1 from notif_once n where n\.key = \$5::text \|\| b\.id\)/.test(fa))
+      falla(G, L, 0, "a quién: los negocios activos que cobran con tarjeta y todavía no tienen el aviso de ese cambio");
+    if (!/where r\.effective_from > now\(\)/.test(pr) || !/not exists \(select 1 from margin_rule_voids v where v\.rule_id = r\.id\)/.test(pr) || !/if \(r\.bp !== r\.antes/.test(pr))
+      falla(G, L, 0, "solo los cambios de comisión programados (que todavía no rigen), sin anular y que de verdad cambian la comisión");
+    const a = sinComent(A);
+    if (!/after\(\(\) => avisarCambiosDeComision\(\{ fuente: "fee", id \}\)/.test(cuerpoFn(a, "comisionProgramar"))) falla(G, A, 0, "Comisiones: al programar, el aviso a los negocios sale en el acto");
+    if (!/if \(r\.programada\) after\(\(\) => avisarCambiosDeComision\(\{ fuente: "margen", id: r\.id \}\)/.test(cuerpoFn(a, "margenGuardar"))) falla(G, A, 0, "Márgenes: si cambia la comisión (programada), el aviso a los negocios de la ciudad sale en el acto");
+    if (!/\["avisoComision", async \(\) => \(await import\("\.\/comision-aviso"\)\)\.avisarCambiosDeComision\(\)\]/.test(sinComent(BA))) falla(G, BA, 0, "lo que no salió lo termina el barrido (avisoComision)");
+    const ay = readFileSync(AY, "utf8");
+    for (const w of ["30 días", "Cambia la comisión", "## English", "fee is changing"]) if (!ay.includes(w)) falla(G, AY, 0, `la ayuda explica «${w}»`);
+  },
+
   /* 5 dic (9w-12) · consultaDineroRepartidor: el dinero del repartidor que pasa la llave (HORAS_LLAVE_STRIPE) no se vuelve a mandar con ella: se le pregunta a
      Stripe por su dato (tl_intencion) y se cierra con lo que diga (la devolución de un tramo, la reversión de un pago fallido, el pago y la retención de un
      tramo sin respuesta). «No llegó» → otra llave (key_n + 1), nunca la misma. La retención de un tramo pendiente de hace más de la llave no se manda. */
