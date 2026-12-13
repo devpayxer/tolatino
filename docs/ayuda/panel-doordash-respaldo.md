@@ -1,6 +1,6 @@
 # Panel: DoorDash de respaldo · Dashboard: DoorDash as backup
 
-_Pantallas: Panel › Entrega (bloque **DoorDash de respaldo**), Panel › Pedidos (la etiqueta **DoorDash**, el detalle **Lo lleva DoorDash** y **Cancelar DoorDash**), Panel › Cobros (**Entregas DoorDash · esta semana**) y el alta del negocio (**Cocino en mi casa** y **Cumplo las leyes de comida de mi estado**). Teléfono y escritorio. Solo se ve en las ciudades donde To'Latino encendió DoorDash. Permisos: configurar, quien tenga Entrega; cancelar una entrega de DoorDash, solo el dueño. Versión: 12 dic 2026. Audiencia: negocio. Tema: panel._
+_Pantallas: Panel › Entrega (bloque **DoorDash de respaldo**), Panel › Pedidos (la etiqueta **DoorDash**, el detalle **Lo lleva DoorDash** y **Cancelar DoorDash**), Panel › Cobros (**Entregas DoorDash · esta semana**) y el alta del negocio (**Cocino en mi casa** y **Cumplo las leyes de comida de mi estado**). Teléfono y escritorio. Solo se ve en las ciudades donde To'Latino encendió DoorDash. Permisos: configurar, quien tenga Entrega; cancelar una entrega de DoorDash, solo el dueño. Versión: 13 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **DoorDash es el respaldo de tu repartidor, no lo reemplaza.** Tú decides cuándo entra:
@@ -29,7 +29,7 @@ Solo el dueño ve **Cancelar DoorDash**. Debajo dice lo que cuesta según el est
 | Buscando Dasher (todavía sin Dasher) | Se cancela sin costo para ti. |
 | Con Dasher asignado | DoorDash no deja cancelar por su sistema: la cancelación pasa a soporte y DoorDash puede cobrar el viaje completo, que pagas tú. |
 | Ya recogió el pedido | No se puede cancelar. |
-Cancelar DoorDash cancela **solo el viaje, no el pedido**: el pedido sigue aceptado en tu panel y lo lleva tu equipo (o lo cambias a recoger). Al cliente no se le devuelve nada porque su pedido sigue en pie. Ese pedido ya no se vuelve a mandar solo a DoorDash. Si quieres cancelar el pedido entero, usa la cancelación de siempre del pedido.
+Cancelar DoorDash cancela **solo el viaje, no el pedido**: el pedido sigue aceptado en tu panel y lo lleva tu equipo (o lo cambias a recoger). Al cliente no se le devuelve nada porque su pedido sigue en pie. Ese pedido ya no se vuelve a mandar solo a DoorDash. Si quieres cancelar el pedido entero, usa **Cancelar pedido** (con su motivo, ver `panel-cancelar-pedido-aceptado`): con DoorDash sin Dasher cancela el viaje y el pedido, y el cliente recibe una sola devolución completa; con Dasher asignado queda en soporte y el pedido sigue en pie. Cancelar pedidos ya aceptados cuenta en tu tasa de cancelaciones y, si pasa del 3 % con dos o más cancelados, **Hoy** te muestra un aviso (no se pausa nada).
 
 ## Cocina en casa y las leyes de comida
 - En el alta, si eliges **Comida** y **Cocino en mi casa**, tienes que marcar **Cumplo las leyes de comida de mi estado** para publicar.
@@ -57,6 +57,9 @@ Cancelar DoorDash cancela **solo el viaje, no el pedido**: el pedido sigue acept
 | Cancelas el viaje (DoorDash cobró algo) y después se cancela o se devuelve el pedido | El cliente recibe lo suyo en **una sola devolución**, que paga To'Latino (no se parte en dos ni depende de lo que te quede a ti). Tu parte de esa devolución (lo que te había llegado por lo devuelto, sin la comisión) se te descuenta aparte y aparece en Cobros, dentro de la línea «Viajes DoorDash»: «incluye $X de tu parte de devoluciones a clientes que pagó To'Latino». Nunca se te descuenta más de lo que te quedaba de ese pedido. Da igual quién la haga: tú, el equipo de To'Latino o una cancelación. |
 | Esa devolución y Stripe la rechaza | Es una devolución como cualquier otra: la pantalla dice que no salió, el equipo de To'Latino tiene el aviso y el mismo botón la reintenta. A ti no se te descuenta nada mientras el cliente no tenga su dinero. |
 | El cliente ya tiene su dinero y tu parte no se pudo descontar | Al cliente no le cambia nada. El equipo de dinero de To'Latino recibe un aviso y lo arregla contigo; en Cobros esa parte no aparece restada mientras no se haya descontado de verdad. |
+| To'Latino pausó DoorDash para tu negocio | En **Entrega** sale «DoorDash pausado por To’Latino» (sin el motivo, que es interno). Tus pedidos nuevos no se mandan a DoorDash y no puedes volver a encenderlo hasta que el equipo lo reanude; al reanudar, vuelve tu regla de antes. |
+| La entrega queda **En soporte** (DoorDash no contestó o no dejó cancelar) | En el pedido ves el estado «En soporte»; el pedido sigue en pie y el equipo de To'Latino lo resuelve con DoorDash. Si el equipo confirma que DoorDash no la tiene, el pedido vuelve a tu panel con el aviso «Nadie tomó el pedido». |
+| El pedido pasa del valor o de la distancia de la ciudad, o lleva un artículo marcado | No va por DoorDash; en **Pedidos** una nota dice por qué. |
 | Otra persona del equipo (no el dueño) abre el pedido | Ve el estado, pero no el botón; una nota dice que solo el dueño cancela. |
 
 ## Preguntas frecuentes
@@ -86,7 +89,7 @@ Cancelar DoorDash cancela **solo el viaje, no el pedido**: el pedido sigue acept
 6. In **Payouts**, **DoorDash deliveries · this week** counts trips, what you covered, what we returned and what is still pending.
 
 ### Cancel DoorDash
-Only the owner sees **Cancel DoorDash**, with its cost by state: **searching for a Dasher** is free; **Dasher assigned**, DoorDash does not allow cancelling through its system, the request goes to support and DoorDash may charge the full trip, paid by you; **already picked up**, it cannot be cancelled. Cancel DoorDash cancels **only the trip, not the order**: the order stays accepted on your dashboard and your team delivers it (or you switch it to pickup). The customer is not refunded because their order still stands. That order is not sent to DoorDash again on its own. To cancel the whole order, use the usual order cancellation.
+Only the owner sees **Cancel DoorDash**, with its cost by state: **searching for a Dasher** is free; **Dasher assigned**, DoorDash does not allow cancelling through its system, the request goes to support and DoorDash may charge the full trip, paid by you; **already picked up**, it cannot be cancelled. Cancel DoorDash cancels **only the trip, not the order**: the order stays accepted on your dashboard and your team delivers it (or you switch it to pickup). The customer is not refunded because their order still stands. That order is not sent to DoorDash again on its own. To cancel the whole order, use **Cancel order** (with its reason, see `panel-cancelar-pedido-aceptado`): with DoorDash and no Dasher yet it cancels the trip and the order, and the customer gets one single full refund; with a Dasher assigned it goes to support and the order stays. Cancelling already accepted orders counts in your cancellation rate and, if it passes 3% with two or more cancelled, **Today** shows a notice (nothing is paused).
 
 ### Home kitchens and food laws
 - In sign-up, choosing **Food** and **I cook at home** requires ticking **I comply with my state's food laws** to publish.
@@ -114,6 +117,9 @@ Only the owner sees **Cancel DoorDash**, with its cost by state: **searching for
 | You cancel the trip (DoorDash charged something) and later the order is cancelled or refunded | The customer gets their money in **one single refund**, paid by To'Latino (it is not split in two and does not depend on what you have left). Your share of that refund (what had reached you for the refunded amount, without the commission) is taken separately and shows in Payouts, inside the "DoorDash trips" line: "includes $X of your share of customer refunds To'Latino paid". You are never charged more than what you had left from that order. It is the same whoever makes it: you, the To'Latino team or a cancellation. |
 | That refund and Stripe rejects it | It is a refund like any other: the screen says it did not go out, the To'Latino team has the notice and the same button retries it. Nothing is taken from you while the customer does not have their money. |
 | The customer already has their money and your share could not be taken | Nothing changes for the customer. To'Latino's money team gets a notice and sorts it out with you; in Payouts that share is not shown as subtracted until it has really been taken. |
+| To'Latino paused DoorDash for your business | **Delivery** shows "DoorDash paused by To’Latino" (without the reason, which is internal). Your new orders are not sent to DoorDash and you cannot turn it back on until the team resumes it; on resume, your earlier rule comes back. |
+| The delivery is **In support** (DoorDash did not answer or did not allow cancelling) | The order shows the "In support" state; the order stays and To'Latino's team resolves it with DoorDash. If the team confirms DoorDash does not have it, the order returns to your dashboard with the notice "Nobody took the order". |
+| The order is over the city's value or distance, or has a flagged item | It does not go through DoorDash; in **Orders** a note says why. |
 | A team member (not the owner) opens the order | They see the status but not the button; a note says only the owner cancels. |
 
 ### FAQ

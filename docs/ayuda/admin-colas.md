@@ -1,7 +1,7 @@
 # Super Admin: Colas · Super Admin: Queues
 
 _Pantallas: ADM-COLAS (`/admin/colas`, `/admin/colas?ajustes=1`), Sistema › Configuración › Colas. Teléfono y escritorio. Para el equipo de
-To'Latino. Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
+To'Latino. Versión: 13 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - Todo lo que espera una decisión de una persona, la más vieja contra su plazo primero. Cada cola tiene su **plazo** (Configuración › Colas) y
@@ -25,6 +25,7 @@ To'Latino. Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| **Por firmar** (DoorDash): alguien firmó para liberar una entrega que DoorDash ya no tiene y falta la segunda firma | El caso dice quién firmó, a quién se pidió la segunda firma, el motivo y hasta cuándo vale (24 h). **Firmar y liberar** solo lo ve la persona nombrada, con su propia sesión; quien pidió la firma y las demás personas ven el caso sin botón. A las 24 h caduca solo. Ver «Super Admin › DoorDash de respaldo». |
 | Tenías asignado un caso que es tuyo o de un negocio tuyo | El caso lo dice y trae «Soltar»: lo sueltas para que lo tome otra persona del equipo, aunque tu rol no reparta casos (solo lo tuyo asignado a ti). |
 | Un caso de un tipo que el sistema todavía no sabe de quién es | Nadie lo decide, lo toma ni lo asigna desde Colas: «Este tipo de caso todavía no dice de quién es: nadie lo decide desde aquí hasta que lo tenga. Avisa al equipo técnico.» Al asignarlo («Asignar a…» o «Tomar» varios), el mismo mensaje. |
 | La apelación de algo de un negocio tuyo (su evento, tu negocio como organizador, la sanción a tu negocio, su foto) | La decide otra persona del equipo: «Esta apelación es de un negocio tuyo (…): la decide otra persona del equipo.» |
@@ -77,6 +78,7 @@ To'Latino. Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| **To sign** (DoorDash): someone signed to release a delivery DoorDash no longer has and the second signature is missing | The case says who signed, who was asked for the second signature, the reason and until when it is valid (24 h). **Sign and release** is shown only to the person named, from their own session; whoever asked for the signature and everyone else see the case without a button. After 24 h it expires on its own. See «Super Admin › DoorDash as backup». |
 | A case that's yours or about a business of yours was assigned to you | The case says so and shows «Release»: you release it so another team member takes it, even if your role doesn't hand out cases (only yours, assigned to you). |
 | A kind of case the system doesn't know yet whose it is | No one decides, takes or assigns it from Queues: «This kind of case doesn't say yet whose it is: no one decides it from here until it does. Tell the tech team.» When assigning it («Assign to…» or «Take» several), the same message. |
 | An appeal about something of a business of yours (its event, your business as organizer, the sanction on your business, its photo) | Another team member decides it: «This appeal is about a business of yours (…): another team member decides it.» |

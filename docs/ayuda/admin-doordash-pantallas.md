@@ -1,6 +1,6 @@
 # Super Admin › DoorDash: límites, operación en vivo y dinero · Super Admin › DoorDash: limits, live operation and money
 
-_Pantallas: Repartidores › DoorDash (conexión con «Probar», límites de la ciudad con su historial, «DoorDash para cocinas de casa», negocios en pausa); Transacciones › DoorDash (pedidos con DoorDash por estado, «Cancelar en DoorDash», «Volver a pedir Dasher») y sus pestañas Libro, Recobros, Créditos, En soporte y Conciliación; Negocios › su 360° › Dinero (costo de DoorDash por pedido, cubierto, recobrado, pendiente, «Pausar DoorDash»). Teléfono y escritorio. Permisos: ver, el que ya tienes en Repartidores y Transacciones; cambiar, el permiso de dinero (y el de planes para los límites) con la ciudad dentro de las de tu rol; el interruptor de cocinas de casa, «editar Sistema». Todo esto aparece solo con «reparto.drive» encendido en la ciudad. Versión: 12 dic 2026. Audiencia: equipo. Tema: equipo._
+_Pantallas: Repartidores › DoorDash (conexión con «Probar», límites de la ciudad con su historial, «DoorDash para cocinas de casa», negocios en pausa); Transacciones › DoorDash (pedidos con DoorDash por estado, «Cancelar en DoorDash», «Volver a pedir Dasher») y sus pestañas Libro, Recobros, Créditos, En soporte y Conciliación; Negocios › su 360° › Dinero (costo de DoorDash por pedido, cubierto, recobrado, pendiente, «Pausar DoorDash»). Teléfono y escritorio. Permisos: ver, el que ya tienes en Repartidores y Transacciones; cambiar, el permiso de dinero (y el de planes para los límites) con la ciudad dentro de las de tu rol; el interruptor de cocinas de casa, «editar Sistema». Todo esto aparece solo con «reparto.drive» encendido en la ciudad. Versión: 13 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - **Límites de la ciudad (Repartidores › DoorDash).** Seis topes dentro de los que cada negocio elige en su panel: el mínimo que paga el cliente por la entrega, lo máximo que puede cubrir el negocio, el pedido mínimo y máximo, las millas y la espera del equipo. Cada cambio es una **versión nueva con su motivo (de 3 a 200 letras)**: la anterior queda en el historial y nada se borra. Rige para los pedidos nuevos; lo que ya se pidió se queda como se vio. Lo que un negocio ya eligió se recorta al usarse si pasa de lo nuevo.
@@ -30,9 +30,9 @@ _Pantallas: Repartidores › DoorDash (conexión con «Probar», límites de la 
 - **Pausar:** los pedidos nuevos de ese negocio ya no van a DoorDash (siguen con su repartidor o van al panel); lo que se estaba pidiendo a DoorDash y DoorDash todavía no aceptó se corta (vuelve al panel del negocio); lo que DoorDash ya aceptó se termina. Queda en la auditoría con el motivo. La pausa es un **candado** del equipo: el negocio la ve en su panel › Entrega («DoorDash pausado por To’Latino», sin el motivo, que es interno) y no puede volver a encender DoorDash hasta que alguien del equipo la reanude. Su configuración de DoorDash no se toca: al reanudar vuelve a regir la que tenía. Se puede pausar aunque hoy tenga DoorDash apagado. Si dos personas pausan a la vez, queda una sola pausa.
 - **Cancelar con Dasher ya asignado:** DoorDash no deja; la entrega queda «En soporte» y viva allá.
 - **«Volver a pedir Dasher»:** solo si la última entrega terminó sin Dasher (cancelada o rechazada) y el pedido sigue abierto en el panel.
-- **Una entrega en soporte por «sin respuesta», «de otra cuenta» o huérfana:** cada una dice su motivo con palabras («DoorDash no contesta sobre esta entrega…», «Se aceptó con otra cuenta o llave de DoorDash…», «Se intentó cancelar antes de que la aceptara…»). Se resuelve con el soporte de DoorDash; **el botón «DoorDash confirmó que no la tiene» llega con otro encargo** y todavía no está.
+- **Una entrega en soporte por «sin respuesta», «de otra cuenta» o huérfana:** cada una dice su motivo con palabras («DoorDash no contesta sobre esta entrega…», «Se aceptó con otra cuenta o llave de DoorDash…», «Se intentó cancelar antes de que la aceptara…»). Se resuelve con el soporte de DoorDash. Si DoorDash confirma que no la tiene y nunca la suelta, en la fila de **En soporte** está **DoorDash confirmó que no la tiene**: se libera con **dos firmas** de dos personas distintas (cada una con su motivo). Tras la primera, el caso sale en **Colas › Por firmar** y la segunda persona (la que se nombró) lo cierra con **Firmar y liberar**; ver «Super Admin › DoorDash de respaldo» y «Super Admin: Colas».
 - **«reparto.drive» apagado en la ciudad:** la pantalla de límites lo dice y manda a Flags; Negocio 360° › Dinero queda como siempre, sin sección de DoorDash (salvo que el negocio ya haya tenido pedidos con DoorDash: su historial se conserva).
-- **La conciliación diaria con DoorDash** (13 dic) está en la pestaña **Conciliación**: ver «Super Admin › DoorDash › Conciliación». La factura semanal llega con su encargo.
+- **La conciliación diaria con DoorDash** (13 dic) está en la pestaña **Conciliación**: ver «Super Admin › DoorDash › Conciliación». La factura de DoorDash se carga como CSV en esa misma pestaña.
 
 ## Preguntas frecuentes
 **¿Cambiar un límite cambia lo que ya pidieron los clientes?** No. Rige para pedidos nuevos; lo ya pedido conserva el precio que vio el cliente.
@@ -40,6 +40,8 @@ _Pantallas: Repartidores › DoorDash (conexión con «Probar», límites de la 
 **¿Dónde veo quién cambió un límite y por qué?** En «Historial de límites», en la misma pantalla, y en la auditoría.
 
 **¿Puedo borrar una versión vieja de los límites?** No: solo se agregan versiones nuevas.
+
+**¿Dónde veo si DoorDash está caído?** En Sistema › Salud (proveedores): si DoorDash falla seguido, el servidor deja de llamarlo por un minuto y los pedidos vuelven al panel del negocio.
 
 **¿Por qué no veo «Cancelar en DoorDash»?** Tu rol necesita el permiso de dinero en esa ciudad, la entrega no puede estar ya terminada y el negocio no puede ser uno tuyo.
 
@@ -73,9 +75,9 @@ _Pantallas: Repartidores › DoorDash (conexión con «Probar», límites de la 
 - **Pausing:** that business's new orders no longer go to DoorDash (they stay with its driver or go to the dashboard); what was being requested from DoorDash and DoorDash has not accepted yet is cut off (it goes back to the business's dashboard); what DoorDash already accepted finishes. It is in the audit log with the reason. The pause is a team **lock**: the business sees it in its dashboard › Delivery («DoorDash paused by To’Latino», without the reason, which is internal) and cannot turn DoorDash back on until someone on the team resumes it. Its DoorDash settings are not touched: when resumed, the ones it had apply again. You can pause it even if DoorDash is off today. If two people pause at the same time, only one pause is kept.
 - **Cancel with a Dasher already assigned:** DoorDash does not allow it; the delivery stays «In support» and alive there.
 - **«Request a Dasher again»:** only if the last delivery ended without a Dasher (canceled or rejected) and the order is still open in the dashboard.
-- **A delivery in support for «no answer», «other account» or orphan:** each one states its reason in words. It is resolved with DoorDash's support; **the «DoorDash confirmed it does not have it» button arrives with another task** and is not there yet.
+- **A delivery in support for «no answer», «other account» or orphan:** each one states its reason in words. It is resolved with DoorDash's support. If DoorDash confirms it does not have it and never releases it, the **In support** row has **DoorDash confirmed it does not have it**: it is released with **two signatures** from two different people (each with their reason). After the first, the case appears in **Queues › To sign** and the second person (the one named) closes it with **Sign and release**; see «Super Admin › DoorDash as backup» and «Super Admin: Queues».
 - **«reparto.drive» off in the city:** the limits screen says so and points to Flags; Business 360° › Money stays as always, with no DoorDash section (unless the business already had DoorDash orders: its history is kept).
-- **The daily reconciliation with DoorDash** (Dec 13) is in the **Reconciliation** tab: see «Super Admin › DoorDash › Reconciliation». The weekly invoice arrives with its own task.
+- **The daily reconciliation with DoorDash** (Dec 13) is in the **Reconciliation** tab: see «Super Admin › DoorDash › Reconciliation». DoorDash's invoice is loaded as a CSV in that same tab.
 
 ### FAQ
 **Does changing a limit change what customers already ordered?** No. It applies to new orders; what was already ordered keeps the price the customer saw.
@@ -83,5 +85,7 @@ _Pantallas: Repartidores › DoorDash (conexión con «Probar», límites de la 
 **Where do I see who changed a limit and why?** In «Limits history», on the same screen, and in the audit log.
 
 **Can I delete an old version of the limits?** No: only new versions are added.
+
+**Where do I see whether DoorDash is down?** In System › Health (providers): if DoorDash fails repeatedly, the server stops calling it for a minute and orders go back to the business's dashboard.
 
 **Why don't I see «Cancel at DoorDash»?** Your role needs the money permission in that city, the delivery cannot already be finished and the business cannot be one of yours.

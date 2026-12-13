@@ -1,7 +1,7 @@
 # Panel: Entrega · Dashboard: Delivery
 
 _Pantallas: `/panel/{negocio}/entrega` (Entrega; en el teléfono, desde **Más**). Teléfono y escritorio. Comida y Bebidas con Pedidos en línea.
-Versión: 11 dic 2026. Audiencia: negocio. Tema: panel._
+Versión: 13 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Cómo entregas:** Delivery (lo llevas a la casa) y Pickup (lo recogen en tu local). Al menos una encendida.
@@ -13,7 +13,8 @@ Versión: 11 dic 2026. Audiencia: negocio. Tema: panel._
 - **Quién entrega:** Mi equipo, o una app externa (DoorDash, Uber Eats u otra): tomas el pedido aquí, lo mandas por la
   app y pegas el enlace de seguimiento en el pedido. Con una app externa no se cobra efectivo al entregar.
 - **DoorDash de respaldo** (solo si tu ciudad lo tiene encendido y entregas con Mi equipo): Apagado, Si mi equipo no puede o Siempre, lo
-  que paga el cliente, el tope que cubres y una línea de **ejemplo** que calcula el servidor. Ver `panel-doordash-respaldo`.
+  que paga el cliente, el tope que cubres y una línea de **ejemplo** que calcula el servidor. En **Pedidos** ves cuáles lleva DoorDash y puedes **Cancelar DoorDash** (solo el dueño). Ver `panel-doordash-respaldo`.
+- **Artículos que DoorDash no lleva:** en **Lo que vendes** marcas cada plato o producto en **¿DoorDash lo puede llevar?**. Un pedido con alcohol (o con algo marcado) no va por DoorDash: lo llevas tú o tu equipo. Solo si elegiste **Siempre** y no tienes repartidor ni app externa, el cliente ve «solo para recoger» y puede cambiar a pickup.
 - **Así lo ve el cliente** y **Guardar**. Cada cambio queda en la auditoría.
 - En **Pedidos en línea** están **Efectivo al entregar** (cobra tu repartidor) y **Pedir propina en delivery** (15, 18 o 20 % u
   otra cantidad; va completa a quien entrega).
@@ -34,6 +35,7 @@ reclamo y después se borran.
 | Eliges una app externa | El efectivo al entregar se apaga solo. |
 | La dirección del cliente queda más lejos que tu zona | No se puede pedir delivery: «No llega a tu dirección · pide pickup». |
 | To’Latino pausó tu delivery | Aviso con el motivo; tu página ofrece solo pickup. |
+| Elegiste **Siempre** y el pedido lleva algo que DoorDash no lleva, sin repartidor propio | Al cliente le sale «solo para recoger» con **Cambiar a pickup**; no se manda nada a DoorDash. |
 | To’Latino pausó DoorDash para tu negocio | Aviso «DoorDash pausado por To’Latino»: tus pedidos no se mandan a DoorDash (los entrega tu equipo o los recogen en tu local) y no lo puedes volver a encender hasta que el equipo lo reanude. Tu configuración de DoorDash no se pierde. Si tienes dudas, escríbenos en Ayuda. |
 | Tu repartidor no compartió su ubicación (dijo que no al permiso o no tiene señal) | El pedido no muestra mapa, o muestra la última posición con su hora. |
 | Lo lleva una app externa | No hay mapa de To'Latino: el cliente sigue el enlace de esa app. |
@@ -83,6 +85,8 @@ cliente. Con una app externa, el mercado marca «Va en camino» y «Entregado» 
   min or 1 h before closing).
 - **Who delivers:** My team, or an external app (DoorDash, Uber Eats or another): you take the order here, send it through the app and paste the
   tracking link in the order. With an external app, cash is not collected on delivery.
+- **DoorDash as backup** (only if your city has it on and you deliver with My team): Off, If my team can't or Always, what the customer pays, the cap you cover and an **example** line the server calculates. In **Orders** you see which ones DoorDash carries and you can **Cancel DoorDash** (owner only). See `panel-doordash-respaldo`.
+- **Items DoorDash does not carry:** in **What you sell** you mark each dish or product in **CAN DOORDASH CARRY IT?**. An order with alcohol (or anything flagged) does not go through DoorDash: you or your team deliver it. Only if you chose **Always** and have no driver or external app, the customer sees "pickup only" and can switch to pickup.
 - **How the customer sees it** and **Save**. Every change is recorded in the audit.
 - In **Online orders** are **Cash on delivery** (your driver collects) and **Ask for a tip on delivery** (15, 18 or 20 % or another amount; it
   goes in full to whoever delivers).
@@ -103,6 +107,7 @@ Positions are kept for 14 days to clear up a claim and are then deleted.
 | You choose an external app | Cash on delivery turns off by itself. |
 | The customer's address is farther than your area | Delivery can't be ordered: «Doesn't reach your address · order pickup». |
 | To'Latino paused your delivery | Notice with the reason; your page offers only pickup. |
+| You chose **Always** and the order has something DoorDash does not carry, with no driver of your own | The customer sees "pickup only" with **Switch to pickup**; nothing is sent to DoorDash. |
 | To'Latino paused DoorDash for your business | Notice «DoorDash paused by To’Latino»: your orders are not sent to DoorDash (your team delivers them or clients pick them up) and you can't turn it back on until the team resumes it. Your DoorDash settings are not lost. If you have questions, write to us in Help. |
 | Your driver didn't share their location (said no to the permission or has no signal) | The order shows no map, or shows the last position with its time. |
 | An external app carries it | There is no To'Latino map: the customer follows that app's link. |
