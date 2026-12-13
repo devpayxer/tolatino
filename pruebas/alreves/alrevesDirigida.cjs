@@ -60,9 +60,12 @@ for (const [f, a, b, msg] of casos) {
 {
   const ruta = path.join(R, A), orig = fs.readFileSync(ruta, 'utf8');
   try {
-    const d = JSON.parse(orig); d.seg.alreves9bfusionbase = 1000;
+    // 13 dic · El tamaño sale de lo que hay (una cifra fija se quedó corta cuando el carril creció: con 1000 s ya no pasaba de 5/4 de la media): la mitad
+    // del carril entero siempre pasa de 5/4 de su media en 12 partes.
+    const d = JSON.parse(orig), mucho = Math.ceil(Object.values(d.seg).reduce((a, x) => a + x, 0) / 2);
+    d.seg.alreves9bfusionbase = mucho;
     fs.writeFileSync(ruta, JSON.stringify(d, null, 1) + '\n');
-    informe('una suite de 1000 s en reparto-alreves.json', correr(G), 'alreves9bfusionbase (1000 s) pasa de 5/4 de la media de una parte');
+    informe(`una suite de ${mucho} s en reparto-alreves.json`, correr(G), `alreves9bfusionbase (${mucho} s) pasa de 5/4 de la media de una parte`);
   } finally { fs.writeFileSync(ruta, orig); }
 }
 // 24 nov · Once suites al revés nuevas sin medir (más de 10): rojo hasta volver a medir pruebas/reparto-alreves.json.
