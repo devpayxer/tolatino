@@ -16935,9 +16935,9 @@ const guardianes = {
       falla(G, MIG, 0, "drive_prohibido_op: un pedido que ya pagó el cargo de Drive se mide con los límites congelados de su reparto, no con un cambio posterior de la ciudad");
     // Las listas de la ciudad: sin valor de fábrica en la columna; la inserción sin listas HEREDA las vigentes (nunca vuelve a fábrica en silencio).
     if (/alter table drive_city_rules add column (?:if not exists )?(?:categories|blocked_subcategories) text\[\][^;]*\bdefault\b/i.test(todo) || /alter table drive_city_rules alter column (?:categories|blocked_subcategories) set default/i.test(todo)
-      || !/if new\.categories is null or new\.blocked_subcategories is null then select \* into v from drive_categorias\(new\.city_id\); new\.categories := coalesce\(new\.categories, v\.categorias\); new\.blocked_subcategories := coalesce\(new\.blocked_subcategories, v\.bloqueadas\);/.test(sp(ultimaFn("drive_city_rules_listas")))
+      || !/if new\.categories is null or new\.blocked_subcategories is null then perform pg_advisory_xact_lock\(hashtext\('drive-limites:' \|\| new\.city_id\)\); select \* into v from drive_categorias\(new\.city_id\); new\.categories := coalesce\(new\.categories, v\.categorias\); new\.blocked_subcategories := coalesce\(new\.blocked_subcategories, v\.bloqueadas\);/.test(sp(ultimaFn("drive_city_rules_listas")))
       || !/from drive_city_rules r where r\.city_id = p_city and r\.categories is not null order by r\.id desc limit 1;/.test(sp(ultimaFn("drive_categorias"))))
-      falla(G, MIG, 0, "drive_city_rules: una versión sin listas hereda las vigentes de su ciudad (sin valor de fábrica en la columna; drive_categorias, la última con listas)");
+      falla(G, MIG, 0, "drive_city_rules: una versión sin listas hereda las vigentes de su ciudad bajo el candado drive-limites de la ciudad (sin valor de fábrica en la columna; drive_categorias, la última con listas)");
     if (!/p := drive_prohibido_op\(new\.operation_id\); if p is not null then raise exception/.test(sp(ultimaFn("drive_deliveries_prohibidos"))))
       falla(G, MIG, 0, "drive_deliveries_prohibidos: la base no deja crear la entrega de un pedido prohibido");
     for (const [tg, tb] of [["drive_deliveries_prohibidos", "drive_deliveries"], ["business_drive_rules_categoria", "business_drive_rules"]]) {

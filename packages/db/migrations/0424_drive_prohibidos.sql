@@ -59,8 +59,8 @@ end $$;
 create or replace function drive_city_rules_listas() returns trigger language plpgsql as $$
 declare v record;
 begin
+  -- Sin listas: el mismo candado que toma nuevosLimitesDrive (lib/drive-dinero.ts), para no heredar una lista que otro está cambiando a la vez.
   if new.categories is null or new.blocked_subcategories is null then
-    -- El mismo candado que toma nuevosLimitesDrive (lib/drive-dinero.ts): una inserción sin listas no hereda una lista que otro está cambiando a la vez.
     perform pg_advisory_xact_lock(hashtext('drive-limites:' || new.city_id));
     select * into v from drive_categorias(new.city_id);
     new.categories := coalesce(new.categories, v.categorias);
