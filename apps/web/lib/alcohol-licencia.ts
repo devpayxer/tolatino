@@ -1,5 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { ponerAcceso } from "./acceso-db";
 import { db } from "./db";
 import { CLAVE_LICENCIA_ALCOHOL, esTipoLicenciaAlcohol, type EstadoLicenciaAlcohol, type EventoLicenciaAlcohol, type TipoLicenciaAlcohol } from "./alcohol-comun";
 
@@ -90,6 +91,7 @@ function errorDeLaBase(e: unknown): ResLic | null {
   const h = String((e as { hint?: string })?.hint ?? "");
   if (h === "alc_verifica_suyo") return no("Este negocio es tuyo: la licencia la verifica otra persona del equipo.", "This business is yours: another team member verifies the license.");
   if (h === "alc_verifica_equipo") return no("La licencia la verifica una persona del equipo de To'Latino.", "A To'Latino team member verifies the license.");
+  if (h === "alc_verifica_ciudad") return no("La licencia la verifica el equipo de la ciudad del negocio.", "The team for the business's city verifies the license.");
   if (h === "alc_vencida") return no("Esa licencia ya venció.", "That license has already expired.");
   if (h === "alc_licencia_persona") return no("La licencia de licor es del negocio, no de una persona del equipo.", "The liquor license belongs to the business, not to a team member.");
   if (h === "alc_verificado") return no("Lo verificado no cambia sin verificarlo otra vez.", "What was verified does not change without verifying it again.");
@@ -164,6 +166,8 @@ export async function renovarLicenciaAlcohol(c: PoolClient, x: { negocio: string
     if (!l.verificada) {
       // Todavía en revisión (o anulada): se corrige la misma, sin renovación aparte.
       await c.query(`update alcohol_licenses set expires_on = $2::date, doc_key = coalesce($3, doc_key) where license_id = $1::bigint`, [l.id, x.vence, doc]);
+      // Una que el equipo dejó revocada, vencida o «no aparece» vuelve a revisión con lo nuevo (es un envío nuevo; nada se verifica solo).
+      await c.query(`update licenses set status = 'review', updated_at = now() where id = $1::bigint and status in ('not_found', 'expired', 'revoked')`, [l.id]);
     } else {
       await c.query(`update alcohol_licenses set renew_expires_on = $2::date, renew_doc_key = $3, renew_sent_at = now() where license_id = $1::bigint`, [l.id, x.vence, doc]);
     }
@@ -188,12 +192,14 @@ export async function verificarLicenciaAlcohol(c: PoolClient, x: {
   if (typeof p.vino !== "boolean" || typeof p.rtd !== "boolean" || typeof p.domingo !== "boolean" || typeof p.transportista !== "boolean") return no("Marca los permisos como salen en el registro.", "Mark the permits as shown in the registry.");
   if (p.transportista && !fechaValida(tv)) return no("Escribe el vencimiento de la licencia de transportista.", "Enter the transporter license expiration.");
   return conError(c, async () => {
-    const l = (await c.query<{ negocio: string; ciudad: string; status: string; antes: string; renov: string | null; verificada: boolean; tipo: string }>(
+    const l = (await c.query<{ negocio: string; ciudad: string; status: string; antes: string; renov: string | null; verificada: boolean; tipo: string; tipo_ok: boolean }>(
       `select l.business_id as negocio, l.city_id as ciudad, l.status, al.expires_on::text as antes, al.renew_expires_on::text as renov,
-              al.verified_at is not null as verificada, al.type_key as tipo
+              al.verified_at is not null as verificada, al.type_key as tipo,
+              exists (select 1 from alcohol_license_types t where t.key = $2 and t.status = 'active') as tipo_ok
          from licenses l join license_kinds k on k.key = l.kind and k.alcohol join alcohol_licenses al on al.license_id = l.id
-        where l.id = $1::bigint and l.member_id is null for update of l, al`, [x.licencia])).rows[0];
+        where l.id = $1::bigint and l.member_id is null for update of l, al`, [x.licencia, x.tipo])).rows[0];
     if (!l || l.status === "withdrawn") return no("El negocio retiró esa licencia.", "The business withdrew that license.");
+    if (!l.tipo_ok) return no("Elige el tipo de licencia como sale en el registro.", "Choose the license type as shown in the registry.");
     if ((await c.query<{ s: boolean }>(`select es_su_negocio($1::uuid, array[$2]) as s`, [x.staff, l.negocio])).rows[0]?.s)
       return no("Este negocio es tuyo: la licencia la verifica otra persona del equipo.", "This business is yours: another team member verifies the license.");
     const renovacion = l.verificada && l.renov !== null;
@@ -201,6 +207,12 @@ export async function verificarLicenciaAlcohol(c: PoolClient, x: {
       // Ya verificada y sin renovación: lo verificado no se re-escribe (un cambio de permisos es otra verificación: primero se anula).
       return no("Esa licencia ya está verificada.", "That license is already verified.");
     }
+    // Solo lo que espera al equipo: la enviada (en revisión; o «valid» en Licencias sin la verificación de alcohol, p. ej. tras cambiar el número) o una
+    // renovación. Una revocada, vencida o «no aparece» no revive sin que el negocio la envíe otra vez (Renovar la devuelve a revisión).
+    if (!renovacion && l.status !== "review" && l.status !== "valid")
+      return no("Esa licencia no está esperando verificación: el negocio tiene que enviarla otra vez.", "That license is not waiting for verification: the business has to send it again.");
+    // La misma persona que ya pasó puede() queda declarada para la base (alcohol_licenses_antes exige que quien verifica sea quien declaró).
+    await ponerAcceso(c, { equipo: x.staff });
     await c.query(`update licenses set status = 'valid', status_reason = 'Coincide con el registro del PLCB', checked_at = now(), checked_by = $2::uuid,
                           verified_at = now(), verified_by = $2::uuid, next_review = $3::date, updated_at = now() where id = $1::bigint`, [x.licencia, x.staff, x.vence]);
     // Primero se quita la verificación anterior (si la había) y después se pone la nueva: la base exige que una verificación NUEVA traiga equipo y registro.
@@ -228,6 +240,7 @@ export async function rechazarLicenciaAlcohol(c: PoolClient, x: { licencia: stri
   if (!ID.test(x.licencia) || !UUID.test(x.staff)) return no("Esa licencia no existe.", "That license does not exist.");
   if (!m) return no("Escribe el motivo.", "Write the reason.");
   return conError(c, async () => {
+    await ponerAcceso(c, { equipo: x.staff });
     const l = (await c.query<{ negocio: string; ciudad: string; status: string; renov: string | null; verificada: boolean }>(
       `select l.business_id as negocio, l.city_id as ciudad, l.status, al.renew_expires_on::text as renov, al.verified_at is not null as verificada
          from licenses l join alcohol_licenses al on al.license_id = l.id where l.id = $1::bigint for update of l, al`, [x.licencia])).rows[0];
@@ -256,6 +269,7 @@ export async function revocarLicenciaAlcohol(c: PoolClient, x: { licencia: strin
   if (!ID.test(x.licencia) || !UUID.test(x.staff)) return no("Esa licencia no existe.", "That license does not exist.");
   if (!m) return no("Escribe el motivo.", "Write the reason.");
   return conError(c, async () => {
+    await ponerAcceso(c, { equipo: x.staff });
     const l = (await c.query<{ negocio: string; ciudad: string; status: string }>(
       `select l.business_id as negocio, l.city_id as ciudad, l.status from licenses l join license_kinds k on k.key = l.kind and k.alcohol
         where l.id = $1::bigint for update of l`, [x.licencia])).rows[0];

@@ -100,6 +100,13 @@ begin
   if not new.fabrica and not exists (select 1 from staff_members s where s.user_id = new.created_by and s.status = 'active') then
     raise exception 'alcohol: las reglas las cambia una persona del equipo de To''Latino' using errcode = '42501', hint = 'alc_regla_equipo';
   end if;
+  if not new.fabrica then
+    -- La regla vale para todo el estado: la cambia una persona del equipo de todas las ciudades, la misma que la app declaró (lib/acceso-db.ts).
+    if not exists (select 1 from staff_members s where s.user_id = new.created_by and s.status = 'active' and cardinality(s.cities) = 0) then
+      raise exception 'alcohol: las reglas las cambia el equipo de todas las ciudades' using errcode = '42501', hint = 'alc_regla_ciudad';
+    end if;
+    perform acceso_exigir_equipo(new.created_by, 'alcohol_rules.version');
+  end if;
   return new;
 end $$;
 drop trigger if exists alcohol_rules_antes on alcohol_rules;
@@ -178,6 +185,11 @@ begin
     if not exists (select 1 from staff_members s where s.user_id = new.created_by and s.status = 'active') then
       raise exception 'alcohol: las zonas las pone una persona del equipo de To''Latino' using errcode = '42501', hint = 'alc_zona_equipo';
     end if;
+    -- De la ciudad de la zona (una zona de todo el estado, city_id null, solo el equipo de todas), la misma persona que la app declaró.
+    if not exists (select 1 from staff_members s where s.user_id = new.created_by and s.status = 'active' and (cardinality(s.cities) = 0 or new.city_id = any(s.cities))) then
+      raise exception 'alcohol: las zonas las pone el equipo de su ciudad' using errcode = '42501', hint = 'alc_zona_ciudad';
+    end if;
+    perform acceso_exigir_equipo(new.created_by, 'alcohol_zonas.agregar');
     new.status := 'active'; new.retired_by := null; new.retired_at := null; new.retired_reason := null; new.created_at := now();
     select coalesce(array_agg(distinct z order by z), '{}') into new.zips from unnest(new.zips) z;
     return new;
@@ -190,6 +202,10 @@ begin
   if not exists (select 1 from staff_members s where s.user_id = new.retired_by and s.status = 'active') then
     raise exception 'alcohol: las zonas las retira una persona del equipo de To''Latino' using errcode = '42501', hint = 'alc_zona_equipo';
   end if;
+  if not exists (select 1 from staff_members s where s.user_id = new.retired_by and s.status = 'active' and (cardinality(s.cities) = 0 or new.city_id = any(s.cities))) then
+    raise exception 'alcohol: las zonas las retira el equipo de su ciudad' using errcode = '42501', hint = 'alc_zona_ciudad';
+  end if;
+  perform acceso_exigir_equipo(new.retired_by, 'alcohol_zonas.retirar');
   new.retired_at := now();
   return new;
 end $$;

@@ -116,6 +116,11 @@ begin
     if not exists (select 1 from staff_members s where s.user_id = new.verified_by and s.status = 'active') then
       raise exception 'alcohol: la licencia la verifica una persona del equipo de To''Latino' using errcode = '42501', hint = 'alc_verifica_equipo';
     end if;
+    -- De la ciudad del negocio (o de todas), y la misma persona que la app declaró en esta transacción (lib/acceso-db.ts; el dueño de la base pasa).
+    if not exists (select 1 from staff_members s where s.user_id = new.verified_by and s.status = 'active' and (cardinality(s.cities) = 0 or new.city_id = any(s.cities))) then
+      raise exception 'alcohol: la licencia la verifica el equipo de la ciudad del negocio' using errcode = '42501', hint = 'alc_verifica_ciudad';
+    end if;
+    perform acceso_exigir_equipo(new.verified_by, 'alcohol_licenses.verificar');
     if es_su_negocio(new.verified_by, array[new.business_id]) then
       raise exception 'alcohol: este negocio es tuyo; la licencia la verifica otra persona del equipo' using errcode = '42501', hint = 'alc_verifica_suyo';
     end if;
@@ -195,7 +200,9 @@ begin
   insert into alcohol_license_events (license_id, business_id, city_id, kind, actor, actor_id, reason, snapshot, expires_on)
   values (new.id, new.business_id, new.city_id, k, case when new.checked_by is not null and new.checked_at is distinct from old.checked_at then 'equipo' else 'sistema' end,
           case when new.checked_by is not null and new.checked_at is distinct from old.checked_at then new.checked_by end,
-          left(nullif(btrim(coalesce(new.status_reason, '')), ''), 300),
+          -- El motivo solo si lo escribió el equipo en ESTE cambio y cabe en el evento (3 a 300); si no (vacío, «ok», el de un cambio anterior), sin motivo.
+          case when new.checked_at is distinct from old.checked_at and char_length(btrim(coalesce(new.status_reason, ''))) >= 3
+               then left(btrim(new.status_reason), 300) end,
           jsonb_build_object('antes', old.status, 'despues', new.status, 'numero_cambio', new.number is distinct from old.number), a.expires_on)
   on conflict do nothing;
   return null;

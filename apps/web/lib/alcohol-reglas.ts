@@ -1,5 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { ponerAcceso } from "./acceso-db";
 import { CLASES_ALCOHOL, esClaseAlcohol, esTipoLicenciaAlcohol, esZonaAlcohol, horasValidas, tramoValido, type ClaseAlcohol, type HorasSemana, type MotivoDireccion, type Tramo } from "./alcohol-comun";
 
 /* 9al-1 (decisión BQ; plan docs/diseno/plan/alcohol.md §3.2 y §4.5) · Las REGLAS del alcohol por tipo de licencia (horas, límites por clase, qué se
@@ -23,7 +24,9 @@ async function auditar(c: Q, staff: string, action: string, targetKind: string, 
 }
 
 /* Antes de escribir (la base lo vuelve a exigir en su disparador: si cambia entre medio, lanza y quien llama deshace). */
-const esEquipoActivo = async (c: Q, staff: string) => !!(await c.query(`select 1 from staff_members where user_id = $1::uuid and status = 'active'`, [staff])).rowCount;
+// Persona del equipo activa y de esa ciudad (ciudad null = todo el estado: solo el equipo de todas las ciudades). La base lo vuelve a exigir.
+const esEquipoDe = async (c: Q, staff: string, ciudad: string | null) => !!(await c.query(
+  `select 1 from staff_members where user_id = $1::uuid and status = 'active' and (cardinality(cities) = 0 or ($2::text is not null and $2::text = any(cities)))`, [staff, ciudad])).rowCount;
 /* Un polígono GeoJSON (Polygon o MultiPolygon, válido) antes de escribir. Con su propio punto de guardado: un GeoJSON roto hace fallar la consulta y
    sin él la transacción de quien llama quedaría abortada. */
 async function poligonoValido(c: PoolClient, geo: string): Promise<boolean> {
@@ -93,7 +96,8 @@ export async function nuevaVersionRegla(c: PoolClient, x: NuevaRegla): Promise<R
   const entrega = Array.isArray(x.entrega) ? [...new Set(x.entrega)] : null;
   if (!entrega || !entrega.every(esClaseAlcohol)) return no("Revisa qué clases se entregan.", "Check which classes are delivered.");
   for (const b of [x.transportista, x.ramp, x.soloTarjeta, x.unPedidoActivo, x.abogado]) if (typeof b !== "boolean") return no("Revisa las opciones de la regla.", "Check the rule options.");
-  if (!(await esEquipoActivo(c, x.staff))) return no("Las reglas las cambia una persona del equipo de To'Latino.", "A To'Latino team member changes the rules.");
+  if (!(await esEquipoDe(c, x.staff, null))) return no("Las reglas las cambia el equipo de To'Latino de todas las ciudades.", "The To'Latino team for all cities changes the rules.");
+  await ponerAcceso(c, { equipo: x.staff });
   const antes = await reglaAlcohol(c, "PA", x.tipo);
   const id = (await c.query<{ id: string }>(
       `insert into alcohol_rules (state, type_key, hours, hours_domingo, cerveza_ml_max, vino_ml_max, rtd_ml_max, licor_ml_max, entrega_clases,
@@ -130,8 +134,9 @@ export async function agregarZona(c: PoolClient, x: { staff: string; ciudad: str
   if (geo !== null && geo.length > 500_000) return no("El polígono es demasiado grande.", "The polygon is too large.");
   if (!zips.length && !geo) return no("Pon al menos un código postal o un polígono.", "Add at least one ZIP code or a polygon.");
   if (x.ciudad !== null && !(await c.query(`select 1 from cities where id = $1`, [x.ciudad])).rowCount) return no("Esa ciudad no existe.", "That city does not exist.");
-  if (!(await esEquipoActivo(c, x.staff))) return no("Las zonas las pone una persona del equipo de To'Latino.", "A To'Latino team member adds the areas.");
+  if (!(await esEquipoDe(c, x.staff, x.ciudad))) return no("Las zonas las pone el equipo de To'Latino de esa ciudad.", "The To'Latino team for that city adds the areas.");
   if (geo !== null && !(await poligonoValido(c, geo))) return no("El polígono no es válido.", "The polygon is not valid.");
+  await ponerAcceso(c, { equipo: x.staff });
   const id = (await c.query<{ id: string }>(
       `insert into alcohol_zonas_sin_entrega (city_id, kind, name, geom, zips, reason, created_by)
        values ($1, $2, $3, case when $4::text is null then null else st_multi(st_setsrid(st_geomfromgeojson($4::text), 4326))::geography end, $5::text[], $6, $7::uuid)
@@ -147,6 +152,8 @@ export async function retirarZona(c: PoolClient, x: { staff: string; id: string;
   const z = (await c.query<{ nombre: string; ciudad: string | null; activa: boolean }>(`select name as nombre, city_id as ciudad, status = 'active' as activa from alcohol_zonas_sin_entrega where id = $1::bigint for update`, [x.id])).rows[0];
   if (!z) return no("Esa zona no existe.", "That area does not exist.");
   if (!z.activa) return no("Esa zona ya está retirada.", "That area is already retired.");
+  if (!(await esEquipoDe(c, x.staff, z.ciudad))) return no("Las zonas las retira el equipo de To'Latino de esa ciudad.", "The To'Latino team for that city retires the areas.");
+  await ponerAcceso(c, { equipo: x.staff });
   await c.query(`update alcohol_zonas_sin_entrega set status = 'retired', retired_by = $2::uuid, retired_reason = $3 where id = $1::bigint`, [x.id, x.staff, m]);
   await auditar(c, x.staff, "alcohol.zona_retirar", "alcohol_area", x.id, z.ciudad, { zona: z.nombre, estado: "activa" }, { zona: z.nombre, estado: "retirada" }, m);
   return { ok: true };

@@ -61,8 +61,7 @@ export async function barrerLicencias() {
        from licenses l join businesses b on b.id = l.business_id
       where l.status = 'valid' and l.next_review is not null and l.next_review <= (now() at time zone 'America/New_York')::date + ${cfgSql("lic_aviso_dias")} and b.status = 'active'
      on conflict do nothing`);
-  const alcohol = await barrerLicenciasAlcohol();
-  return { abiertas: r.rowCount ?? 0, alcohol };
+  return { abiertas: r.rowCount ?? 0 };
 }
 
 /* 9al-1 (BQ; plan alcohol.md §4.1 punto 3) · La licencia de LICOR: el barrido solo hace lo VISIBLE. Que deje de vender al pasar su fecha no depende de
@@ -72,27 +71,29 @@ export async function barrerLicencias() {
    (2) La que venció: evento «vencida» (una vez por vencimiento), aviso biz_alc_licencia_vencida, vuelta a la cola «Licencias» con prioridad alta y
        el derivado alcohol_ok al día. NO cambia licenses.status: el sello lo decide una persona (nadie la marca vencida sin mirar), y para vender ya no vale.
    (3) El derivado (business_stats_cache.alcohol_ok, solo para pintar) que dice «sí» de un negocio que ya no tiene licencia vigente, a «no».
-   Ventana de 60 días hacia atrás para la vencida: lo que el barrido no vio en dos meses ya no se avisa (la venta se apagó igual). */
+   Ventana de 60 días hacia atrás para la vencida: lo que el barrido no vio en dos meses ya no se avisa (la venta se apagó igual).
+   (4) Los avisos salen DESPUÉS, de los eventos «aviso»/«vencida» de los últimos 7 días que todavía no tienen su marca de entregado (notif_once
+       alc_lic:<licencia>:<vence>:<umbral>:<dueño>, que avisar() escribe con el aviso): si uno no quedó (la base, el envío), la siguiente corrida lo vuelve a
+       intentar, y lo que ya quedó no se repite (la marca). Cada aviso por su cuenta (lib/barrido-uno.ts): uno que falla no detiene a los demás, queda en el
+       registro y la tarea sale fallida con cuántos (nunca se traga). Tiene su propia entrada en lib/barrido.ts («licenciasAlcohol»). */
 const fechaLarga = (d: string): Bi => {
   const t = new Date(`${d}T12:00:00Z`);
   return { es: t.toLocaleDateString("es-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }), en: t.toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) };
 };
-async function barrerLicenciasAlcohol(): Promise<{ avisos: number; vencidas: number; derivado: number }> {
-  const avisos = (await db().query<{ lic: string; negocio: string; nombre: string; vence: string; dias: number }>(
+export async function barrerLicenciasAlcohol(): Promise<{ avisos: number; vencidas: number; derivado: number; avisados: number }> {
+  const avisos = (await db().query(
     `with c as (
        select l.id, l.business_id, l.city_id, al.expires_on, al.expires_on - fecha_en_ciudad(al.city_id, now()) as quedan
          from alcohol_licenses al join licenses l on l.id = al.license_id join license_kinds k on k.key = l.kind and k.alcohol
          join businesses b on b.id = l.business_id and b.status = 'active'
         where al.verified_at is not null and al.renew_expires_on is null and l.status = 'valid' and l.member_id is null
           and al.expires_on between (now() at time zone 'America/New_York')::date - 1 and (now() at time zone 'America/New_York')::date + 31
-     ), i as (
-       insert into alcohol_license_events (license_id, business_id, city_id, kind, actor, expires_on, dias, snapshot)
-       select id, business_id, city_id, 'aviso', 'sistema', expires_on, case when quedan <= 1 then 1 when quedan <= 7 then 7 else 30 end, jsonb_build_object('quedan', quedan)
-         from c where quedan between 0 and 30
-       on conflict do nothing
-       returning license_id, business_id, expires_on, dias)
-     select i.license_id::text as lic, i.business_id as negocio, b.name as nombre, i.expires_on::text as vence, i.dias from i join businesses b on b.id = i.business_id`)).rows;
-  const vencidas = (await db().query<{ lic: string; negocio: string; nombre: string; vence: string }>(
+     )
+     insert into alcohol_license_events (license_id, business_id, city_id, kind, actor, expires_on, dias, snapshot)
+     select id, business_id, city_id, 'aviso', 'sistema', expires_on, case when quedan <= 1 then 1 when quedan <= 7 then 7 else 30 end, jsonb_build_object('quedan', quedan)
+       from c where quedan between 0 and 30
+     on conflict do nothing`)).rowCount ?? 0;
+  const vencidas = (await db().query<{ lic: string }>(
     `with i as (
        insert into alcohol_license_events (license_id, business_id, city_id, kind, actor, expires_on, snapshot)
        select l.id, l.business_id, l.city_id, 'vencida', 'sistema', al.expires_on, jsonb_build_object('renovacion', al.renew_expires_on is not null)
@@ -101,8 +102,8 @@ async function barrerLicenciasAlcohol(): Promise<{ avisos: number; vencidas: num
           and al.expires_on between (now() at time zone 'America/New_York')::date - 60 and (now() at time zone 'America/New_York')::date
           and al.expires_on < fecha_en_ciudad(al.city_id, now())
        on conflict do nothing
-       returning license_id, business_id, city_id, expires_on)
-     select i.license_id::text as lic, i.business_id as negocio, b.name as nombre, i.expires_on::text as vence from i join businesses b on b.id = i.business_id`)).rows;
+       returning license_id)
+     select i.license_id::text as lic from i`)).rows;
   if (vencidas.length) {
     // Vuelve a la cola «Licencias» con prioridad alta (un caso abierto por licencia: queue_items_abierto_idx).
     await db().query(
@@ -112,13 +113,24 @@ async function barrerLicenciasAlcohol(): Promise<{ avisos: number; vencidas: num
   }
   const derivado = (await db().query(
     `update business_stats_cache s set alcohol_ok = false, updated_at = now() where s.alcohol_ok and alcohol_licencia_vigente(s.business_id) is null`)).rowCount ?? 0;
+  // Los avisos que faltan (recién puestos o de una corrida en que no quedaron), lo más viejo primero.
+  const pendientes = (await db().query<{ ev: string; lic: string; negocio: string; nombre: string; vence: string; marca: string }>(
+    `select e.id::text as ev, e.license_id::text as lic, e.business_id as negocio, b.name as nombre, e.expires_on::text as vence,
+            case when e.kind = 'vencida' then 'vencida' else e.dias::text end as marca
+       from alcohol_license_events e join businesses b on b.id = e.business_id and b.status = 'active'
+      where e.kind in ('aviso', 'vencida') and e.at > now() - interval '7 days'
+        and not exists (select 1 from notif_once n
+                         where n.key like 'alc_lic:' || e.license_id || ':' || e.expires_on || ':' || case when e.kind = 'vencida' then 'vencida' else e.dias::text end || ':%')
+      order by e.id limit 300`)).rows;
   const { avisarNegocio } = await import("./avisos");
-  for (const a of avisos) {
-    const tpl = a.dias === 1 ? "biz_alc_licencia_1" : a.dias === 7 ? "biz_alc_licencia_7" : "biz_alc_licencia_30";
-    await avisarNegocio(a.negocio, tpl, { negocio: a.nombre, fecha: fechaLarga(a.vence) }, { unaVez: `alc_lic:${a.lic}:${a.vence}:${a.dias}`, ref: ["license", a.lic] }).catch(() => false);
-  }
-  for (const v of vencidas) {
-    await avisarNegocio(v.negocio, "biz_alc_licencia_vencida", { negocio: v.nombre, fecha: fechaLarga(v.vence) }, { unaVez: `alc_lic:${v.lic}:${v.vence}:vencida`, ref: ["license", v.lic] }).catch(() => false);
-  }
-  return { avisos: avisos.length, vencidas: vencidas.length, derivado };
+  const B = new (await import("./barrido-uno")).Fallos("licenciasAlcohol");
+  let avisados = 0;
+  await B.cada(pendientes, (a) => `aviso ${a.ev}`, async (a) => {
+    const tpl = a.marca === "vencida" ? "biz_alc_licencia_vencida" : a.marca === "1" ? "biz_alc_licencia_1" : a.marca === "7" ? "biz_alc_licencia_7" : "biz_alc_licencia_30";
+    const quedo = await avisarNegocio(a.negocio, tpl, { negocio: a.nombre, fecha: fechaLarga(a.vence) }, { unaVez: `alc_lic:${a.lic}:${a.vence}:${a.marca}`, ref: ["license", a.lic] });
+    if (quedo === false) throw new Error(`el aviso ${tpl} no quedó (se reintenta en la siguiente corrida)`);
+    avisados++;
+  });
+  B.fin();
+  return { avisos, vencidas: vencidas.length, derivado, avisados };
 }

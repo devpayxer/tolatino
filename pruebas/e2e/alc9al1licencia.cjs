@@ -24,7 +24,8 @@ if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/ba
 let fallas = 0, checks = 0;
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
 const RUN = crypto.randomBytes(4).toString('hex');
-const ADMIN = 'dda7e89b-203f-42d8-a406-260675eda98d', SOPORTE = 'e8c9e957-ae74-4b44-8f42-f0850f58428d';
+// El equipo de la semilla por su teléfono (sus uuid cambian con cada semilla): el admin verifica, soporte es dueña de NOCHE, «ciudad» es de otra ciudad.
+let ADMIN, SOPORTE, CIUDAD;
 
 const D = cargar('apps/web/lib/db.ts');
 const db = D.db();
@@ -33,11 +34,24 @@ const q1 = async (s, v = []) => (await q(s, v))[0];
 const pista = async (f) => { try { await f(); return null; } catch (e) { return e.hint || e.code || String(e.message).slice(0, 80); } };
 const enTx = async (f) => { const c = await db.connect(); try { await c.query('begin'); const r = await f(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback').catch(() => {}); throw e; } finally { c.release(); } };
 
+// Como la app (rol tolatino_app, sin ser el dueño de la base): lo que la base exige a quien verifica se ejerce de verdad. En una transacción.
+const comoApp = (c) => c.query('set local session authorization tolatino_app');
 const comun = cargar('apps/web/lib/alcohol-comun.ts');
-const LIC = cargar('apps/web/lib/alcohol-licencia.ts', { './db': D, './alcohol-comun': comun });
-const REG = cargar('apps/web/lib/alcohol-reglas.ts', { './db': D, './alcohol-comun': comun });
+const ACC = cargar('apps/web/lib/acceso-db.ts', { './db': D });
+const LIC = cargar('apps/web/lib/alcohol-licencia.ts', { './db': D, './alcohol-comun': comun, './acceso-db': ACC });
+const REG = cargar('apps/web/lib/alcohol-reglas.ts', { './db': D, './alcohol-comun': comun, './acceso-db': ACC });
+// El aviso REAL (lib/avisos.ts; sin push ni SMS): escribe la campana y la marca notif_once que dice «entregado». Por encima, el registro de lo que se
+// pidió y un interruptor para que el aviso de los negocios de esta corrida falle (el reintento).
+const avisosReal = cargar('apps/web/lib/avisos.ts', { './db': D, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
+  './push/cola': { canales: async () => [], destino: (u, app, can) => `t.user_id = ${u} and t.app = ${app} and t.provider = any(${can})`, encolar: async () => 0, estadoPushSql: (_u, _tp, _tz, can) => `(case when ${can} is null then 'no' else 'no' end)` },
+  './cifrado': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t }, './devolucion-cancelar': {} });
 const avisados = [];
-const avisos = { avisarNegocio: async (negocio, tpl, vars, o) => { avisados.push({ negocio, tpl, vars, unaVez: o?.unaVez }); return true; } };
+let fallarAvisos = null;
+const avisos = { avisarNegocio: async (negocio, tpl, vars, o) => {
+  if (fallarAvisos && fallarAvisos.includes(negocio)) { avisados.push({ negocio, tpl, fallo: true }); throw new Error('el envío no salió (prueba)'); }
+  avisados.push({ negocio, tpl, vars, unaVez: o?.unaVez });
+  return avisosReal.avisarNegocio(negocio, tpl, vars, o);
+} };
 const BARRIDO = cargar('apps/web/lib/licencias.ts', { './db': D, './config': { cfgSql: (k) => `cfg_int('${k}')` }, './avisos': avisos });
 
 const vigente = async (b, en) => (await q1(`select alcohol_licencia_vigente($1, coalesce($2::timestamptz, now()))::text as id`, [b, en ?? null])).id;
@@ -59,11 +73,17 @@ async function negocio(base, suf) {
 
 (async () => {
   const t0 = Date.now();
+  const del = async (tel) => (await q1(`select u.id::text from users u join staff_members s on s.user_id = u.id and s.status = 'active' where u.phone = $1`, [tel]))?.id;
+  ADMIN = await del('+15705550199'); SOPORTE = await del('+15705550677');
+  CIUDAD = (await q1(`select user_id::text as id from staff_members where status = 'active' and cardinality(cities) > 0 and not ('hzl' = any(cities)) order by user_id limit 1`))?.id;
+  if (!ADMIN || !SOPORTE || !CIUDAD) throw new Error('la semilla no trae al admin, a soporte o a una persona del equipo de otra ciudad');
   const FOOD = await negocio('antojitos-la-guera', 'f'), MERC = await negocio('bodega-don-pepe', 'm'), NOCHE = await negocio('la-terraza-night', 'n');
   const DUENO = (await q1(`insert into users (phone, first_name, last_name, home_city_id, lang, is_test) values ($1, 'Dueña', 'Alcohol', 'hzl', 'es', true) returning id::text`, ['+1' + telLibre()])).id;
   const OTRO = (await q1(`insert into users (phone, first_name, last_name, home_city_id, lang, is_test) values ($1, 'Vecino', 'Alcohol', 'hzl', 'es', true) returning id::text`, ['+1' + telLibre()])).id;
   // La persona de soporte es dueña de NOCHE (su negocio: no la puede verificar ella).
   await q(`insert into business_members (business_id, kind, display_name, user_id, status) values ($1, 'owner', 'Soporte dueña', $2::uuid, 'active')`, [NOCHE, SOPORTE]);
+  // La dueña de FOOD y MERC recibe los avisos del barrido (con la marca de entregado).
+  for (const b of [FOOD, MERC]) await q(`insert into business_members (business_id, kind, display_name, user_id, status) values ($1, 'owner', 'Dueña', $2::uuid, 'active')`, [b, DUENO]);
   const BARMAN = (await q1(`insert into business_members (business_id, kind, display_name, status) values ($1, 'staff', 'Barman', 'active') returning id::text`, [NOCHE])).id;
 
   console.log('1. El catálogo y las reglas de fábrica');
@@ -74,8 +94,10 @@ async function negocio(base, suf) {
   ok(tipos === 'E,H,R', `los tipos sembrados son R, H y E (${tipos})`);
   const fab = await q(`select type_key, verificado_por_abogado, licor_ml_max, cerveza_ml_max from alcohol_rules where fabrica order by type_key`);
   ok(fab.length === 3 && fab.every((r) => r.verificado_por_abogado === false && r.licor_ml_max === 0 && r.cerveza_ml_max === 5678), 'las reglas de fábrica R, H y E: sin confirmar por el abogado, licor 0, cerveza 5678 ml');
-  ok(await pista(() => q(`insert into alcohol_rules (state, type_key, hours, cerveza_ml_max, vino_ml_max, rtd_ml_max, licor_ml_max, entrega_clases, reason) values ('PA', 'R', '{}'::jsonb, 1, 1, 1, 1, '{cerveza}', 'prueba')`)) !== null,
-    'una regla «de fábrica» no se mete por fuera de una migración');
+  // Bien formada (fabrica y sin autor: el check la deja), pero desde la app: el disparador la rechaza.
+  ok((await pista(() => enTx(async (c) => { await comoApp(c); await c.query(`insert into alcohol_rules (state, type_key, hours, cerveza_ml_max, vino_ml_max, rtd_ml_max, licor_ml_max, entrega_clases, fabrica, created_by, reason)
+      values ('PA', 'R', '{"1":[540,1380]}'::jsonb, 1, 1, 1, 1, '{cerveza}', true, null, 'prueba de fábrica')`); }))) === 'alc_regla_fabrica',
+    'una regla «de fábrica» no se mete por fuera de una migración (el disparador: alc_regla_fabrica)');
 
   console.log('2. Sin licencia, y enviada');
   ok((await vigente(FOOD)) === null, 'sin licencia: no vende');
@@ -112,8 +134,22 @@ async function negocio(base, suf) {
     await c.query(`update licenses set status = 'valid' where id = $1::bigint`, [envN.licencia]);
     await c.query(`update alcohol_licenses set verified_at = now(), verified_by = $2::uuid, verified_how = 'registro_plcb' where license_id = $1::bigint`, [envN.licencia, SOPORTE]);
   }))) === 'alc_verifica_suyo', 'ni por fuera de la app: la base lo rechaza (alc_verifica_suyo)');
-  const ver = await enTx((c) => LIC.verificarLicenciaAlcohol(c, { licencia: LF, staff: ADMIN, tipo: 'R', vence: venceF, permisos: perm }));
-  ok(ver.ok, 'el equipo la verifica');
+  const ciu = await enTx((c) => LIC.verificarLicenciaAlcohol(c, { licencia: LF, staff: CIUDAD, tipo: 'R', vence: venceF, permisos: perm }));
+  ok(!ciu.ok && /ciudad/.test(ciu.msg.es) && /city/.test(ciu.msg.en), 'el equipo de otra ciudad no la verifica (alc_verifica_ciudad)');
+  ok(!(await enTx((c) => LIC.verificarLicenciaAlcohol(c, { licencia: LF, staff: ADMIN, tipo: 'D', vence: venceF, permisos: perm }))).ok, 'con un tipo que no está activo (D): no');
+  // Por fuera de la lib, como la app: sin declarar quién pide, o declarando a otra persona, la base no deja poner la verificación.
+  const aMano = (declara) => pista(() => enTx(async (c) => {
+    await comoApp(c);
+    if (declara) await ACC.ponerAcceso(c, { equipo: declara });
+    await c.query(`update licenses set status = 'valid' where id = $1::bigint`, [LF]);
+    await c.query(`update alcohol_licenses set verified_at = now(), verified_by = $2::uuid, verified_how = 'registro_plcb' where license_id = $1::bigint`, [LF, ADMIN]);
+  }));
+  ok((await aMano(null)) === '42501', 'un update directo con verified_by sin acceso declarado: la base no deja (42501)');
+  ok((await aMano(SOPORTE)) === '42501', '…ni declarando a otra persona del equipo');
+  ok((await vigente(FOOD)) === null && (await q1(`select status from licenses where id = $1::bigint`, [LF])).status === 'review', '(nada quedó: sigue en revisión)');
+  // La verificación de verdad, como la app (tolatino_app): la lib declara a quien verifica y la base lo deja.
+  const ver = await enTx(async (c) => { await comoApp(c); return LIC.verificarLicenciaAlcohol(c, { licencia: LF, staff: ADMIN, tipo: 'R', vence: venceF, permisos: perm }); });
+  ok(ver.ok, 'el equipo la verifica (con el rol de la app y su acceso declarado)');
   ok((await vigente(FOOD)) === LF, 'verificada: vende');
   ok((await LIC.estadoLicenciaAlcohol(FOOD)).estado === 'verificada', 'estado «verificada»');
   ok((await okDe(FOOD)) === true, 'alcohol_ok (el derivado) en verdadero');
@@ -169,12 +205,23 @@ async function negocio(base, suf) {
   });
   ok((await vigente(FOOD)) === null, 'vencida ayer: ya no vende, ANTES del barrido (la fecha se compara en cada consulta)');
   ok((await okDe(FOOD)) === true, '(el derivado todavía no lo sabe: lo pone el barrido)');
-  const r1 = await BARRIDO.barrerLicencias();
-  ok(r1.alcohol.vencidas >= 1 && r1.alcohol.avisos >= 1, `el barrido cuenta lo suyo (${JSON.stringify(r1.alcohol)})`);
+  ok(!('alcohol' in (await BARRIDO.barrerLicencias())), 'el barrido de Licencias ya no lleva el de licor (tiene su propia entrada en lib/barrido.ts)');
+  // Primera pasada con el envío de los avisos de esta corrida fallando: los eventos quedan, la tarea sale fallida (no se traga) y nada se marca entregado.
+  fallarAvisos = [FOOD, MERC];
+  let err0 = null; try { await BARRIDO.barrerLicenciasAlcohol(); } catch (e) { err0 = String(e.message); }
+  fallarAvisos = null;
+  ok(!!err0 && /licenciasAlcohol: 2 de \d+ fallaron/.test(err0), `el aviso que no salió hace fallar la tarea, con cuántos (${err0})`);
+  const marcas = async () => Number((await q1(`select count(*) as n from notif_once where key like $1 or key like $2`, [`alc_lic:${LF}:%`, `alc_lic:${LM}:%`])).n);
+  ok((await marcas()) === 0, '…y no queda marcado como entregado');
+  const fallidos = avisados.filter((a) => a.fallo).length;
+  const r1 = await BARRIDO.barrerLicenciasAlcohol();
+  ok(r1.vencidas === 0 && r1.avisos === 0 && r1.avisados >= 2, `la siguiente corrida no repite eventos y reintenta los dos avisos (${JSON.stringify(r1)})`);
+  ok((await marcas()) === 2, '…que ahora quedan marcados (uno por aviso y dueña)');
   ok(JSON.stringify((await eventos(LF)).slice(-1)) === JSON.stringify(['vencida:sistema']), 'la vencida: evento «vencida» del sistema');
   ok(!!(await q1(`select 1 as x from queue_items where queue = 'lic' and subject_id = $1 and status = 'open' and priority = 'alta'`, [LF])), '…vuelve a la cola con prioridad alta');
   ok((await okDe(FOOD)) === false, '…y alcohol_ok en falso');
-  const aF = avisados.filter((a) => a.negocio === FOOD), aM = avisados.filter((a) => a.negocio === MERC);
+  ok(fallidos === 2, 'los dos avisos fallaron la primera vez');
+  const aF = avisados.filter((a) => a.negocio === FOOD && !a.fallo), aM = avisados.filter((a) => a.negocio === MERC && !a.fallo);
   ok(aF.length === 1 && aF[0].tpl === 'biz_alc_licencia_vencida' && aF[0].unaVez === `alc_lic:${LF}:${ayer}:vencida`, 'el aviso de vencida, una vez');
   ok(aM.length === 1 && aM[0].tpl === 'biz_alc_licencia_7' && aM[0].unaVez === `alc_lic:${LM}:${en5}:7` && /\d{4}/.test(aM[0].vars.fecha.es) && /\d{4}/.test(aM[0].vars.fecha.en), 'la que vence en 5 días: el aviso de 7, con la fecha escrita');
   ok(!!(await q1(`select 1 as x from alcohol_license_events where license_id = $1::bigint and kind = 'aviso' and dias = 7 and expires_on = $2::date`, [LM, en5])), '…y su evento «aviso» (7 días)');
@@ -182,8 +229,8 @@ async function negocio(base, suf) {
   const plantillas = (await q(`select key from notif_templates where key like 'biz_alc_licencia_%' order by key`)).map((t) => t.key).join(',');
   ok(plantillas === 'biz_alc_licencia_1,biz_alc_licencia_30,biz_alc_licencia_7,biz_alc_licencia_vencida', `las cuatro plantillas existen (${plantillas})`);
   const antes = avisados.length, evAntes = (await q1(`select count(*)::int as n from alcohol_license_events where license_id = any ($1::bigint[])`, [[LF, LM]])).n;
-  await BARRIDO.barrerLicencias();
-  ok(avisados.filter((a) => a.negocio === FOOD || a.negocio === MERC).length === aF.length + aM.length && avisados.length >= antes, 'una segunda pasada no avisa otra vez');
+  await BARRIDO.barrerLicenciasAlcohol();
+  ok(avisados.filter((a) => (a.negocio === FOOD || a.negocio === MERC) && !a.fallo).length === aF.length + aM.length && avisados.length >= antes, 'una segunda pasada no avisa otra vez');
   ok((await q1(`select count(*)::int as n from alcohol_license_events where license_id = any ($1::bigint[])`, [[LF, LM]])).n === evAntes, '…ni repite eventos');
 
   console.log('8. Revocar y retirar');
@@ -191,9 +238,23 @@ async function negocio(base, suf) {
   ok(rev.ok && (await vigente(MERC)) === null && (await okDe(MERC)) === false, 'revocada: deja de vender al instante y el derivado lo sabe');
   ok((await eventos(LM)).filter((e) => e === 'revocada:equipo').length === 1, 'un solo evento «revocada» (del equipo)');
   ok(!(await enTx((c) => LIC.revocarLicenciaAlcohol(c, { licencia: LM, staff: ADMIN, motivo: 'otra vez' }))).ok, 'revocarla dos veces: no');
+  ok((await q1(`select reason from alcohol_license_events where license_id = $1::bigint and kind = 'revocada'`, [LM])).reason === 'El PLCB la suspendió', '…con el motivo que escribió el equipo');
   ok((await vigente(NOCHE)) === envN.licencia, '(Noche todavía vende)');
+  // Lo que hacen la cola general (decidirLicencia) y la ficha del negocio en el Super Admin: el motivo puede ser corto («ok»). No aborta y la venta se apaga.
+  const corto = await pista(() => q(`update licenses set status = 'expired', status_reason = 'ok', checked_at = now(), checked_by = $2::uuid where id = $1::bigint`, [envN.licencia, ADMIN]));
+  ok(corto === null && (await vigente(NOCHE)) === null, 'marcarla vencida con motivo «ok» no aborta y deja de vender');
+  const evN = await q1(`select kind, actor, reason from alcohol_license_events where license_id = $1::bigint order by id desc limit 1`, [envN.licencia]);
+  ok(evN.kind === 'vencida' && evN.actor === 'equipo' && evN.reason === null, `…evento «vencida» del equipo, sin el motivo corto (${JSON.stringify(evN)})`);
+  // No revive sin un envío nuevo: verificar una vencida, no; el negocio la manda otra vez (vuelve a revisión) y entonces sí.
+  ok(!(await enTx((c) => LIC.verificarLicenciaAlcohol(c, { licencia: envN.licencia, staff: ADMIN, tipo: 'R', vence: '2027-08-01', permisos: perm }))).ok, 'una vencida no se verifica sin que el negocio la envíe otra vez');
+  ok((await enTx((c) => LIC.renovarLicenciaAlcohol(c, { negocio: NOCHE, usuario: SOPORTE, vence: '2027-09-01' }))).ok && (await q1(`select status from licenses where id = $1::bigint`, [envN.licencia])).status === 'review',
+    'el negocio la envía otra vez: vuelve a revisión');
+  ok((await enTx((c) => LIC.verificarLicenciaAlcohol(c, { licencia: envN.licencia, staff: ADMIN, tipo: 'R', vence: '2027-09-01', permisos: perm }))).ok && (await vigente(NOCHE)) === envN.licencia, 'verificada otra vez: vende');
+  // Un motivo rancio (el de una decisión anterior) no pasa a un evento del sistema.
+  await q(`update licenses set status_reason = 'Un motivo de antes que no es de este cambio' where id = $1::bigint`, [envN.licencia]);
   await q(`update licenses set status = 'withdrawn', updated_at = now() where id = $1::bigint`, [envN.licencia]);
-  ok((await vigente(NOCHE)) === null && (await eventos(envN.licencia)).slice(-1)[0] === 'retirada:sistema', 'el negocio la retira: deja de vender, evento «retirada»');
+  const evR = await q1(`select kind, actor, reason from alcohol_license_events where license_id = $1::bigint order by id desc limit 1`, [envN.licencia]);
+  ok((await vigente(NOCHE)) === null && evR.kind === 'retirada' && evR.actor === 'sistema' && evR.reason === null, 'el negocio la retira: deja de vender, evento «retirada» sin el motivo de antes');
   ok((await pista(() => q(`update alcohol_license_events set reason = 'x' where license_id = $1::bigint`, [LF]))) !== null, 'el historial no se edita (solo inserción)');
 
   console.log('9. Las reglas');
@@ -207,8 +268,11 @@ async function negocio(base, suf) {
   ok((await h('2027-03-14T11:30:00-04:00', true)) && !(await h('2027-03-14T10:30:00-04:00', true)), 'el domingo del cambio de horario: la hora local manda');
   const base = { tipo: 'R', horas: R.horas, horasDomingo: R.horasDomingo, entrega: R.entrega, transportista: R.transportista, ramp: R.ramp, soloTarjeta: R.soloTarjeta, unPedidoActivo: R.unPedidoActivo, abogado: false };
   ok(!(await enTx((c) => REG.nuevaVersionRegla(c, { ...base, staff: OTRO, ml: { ...R.ml, cerveza: 3000 }, motivo: 'prueba 9al-1' }))).ok, 'una versión nueva de quien no es del equipo: no');
+  ok(!(await enTx((c) => REG.nuevaVersionRegla(c, { ...base, staff: CIUDAD, ml: { ...R.ml, cerveza: 3000 }, motivo: 'prueba 9al-1' }))).ok, '…ni del equipo de una sola ciudad (la regla es de todo el estado)');
+  ok((await pista(() => enTx(async (c) => { await comoApp(c); await c.query(`insert into alcohol_rules (state, type_key, hours, cerveza_ml_max, vino_ml_max, rtd_ml_max, licor_ml_max, entrega_clases, created_by, reason)
+      values ('PA', 'R', '{"1":[540,1380]}'::jsonb, 1, 1, 1, 1, '{cerveza}', $1::uuid, 'prueba sin acceso')`, [ADMIN]); }))) === '42501', 'por fuera de la lib, sin acceso declarado: la base no deja (42501)');
   ok(!(await enTx((c) => REG.nuevaVersionRegla(c, { ...base, staff: ADMIN, horas: { 1: [600, 500] }, ml: R.ml, motivo: 'prueba 9al-1' }))).ok, 'horas al revés: no');
-  const v1 = await enTx((c) => REG.nuevaVersionRegla(c, { ...base, staff: ADMIN, ml: { ...R.ml, cerveza: 3000 }, motivo: `prueba 9al-1 ${RUN}` }));
+  const v1 = await enTx(async (c) => { await comoApp(c); return REG.nuevaVersionRegla(c, { ...base, staff: ADMIN, ml: { ...R.ml, cerveza: 3000 }, motivo: `prueba 9al-1 ${RUN}` }); });
   ok(v1.ok && (await REG.reglaAlcohol(db, 'PA', 'R')).id === v1.id && (await REG.limiteMl(db, v1.id, 'cerveza', { vino: false, rtd: false })) === 3000, 'la versión nueva rige desde ya');
   const v2 = await enTx((c) => REG.nuevaVersionRegla(c, { ...base, staff: ADMIN, ml: R.ml, motivo: `prueba 9al-1 ${RUN}: como estaba` }));
   ok(v2.ok && (await REG.reglaAlcohol(db, 'PA', 'R')).ml.cerveza === R.ml.cerveza, 'y otra la deja como estaba (las versiones no se editan)');
@@ -221,7 +285,11 @@ async function negocio(base, suf) {
   const poli = JSON.stringify({ type: 'Polygon', coordinates: [[[lng - d, lat - d], [lng + d, lat - d], [lng + d, lat + d], [lng - d, lat + d], [lng - d, lat - d]]] });
   ok(!(await enTx((c) => REG.agregarZona(c, { staff: OTRO, ciudad: 'hzl', tipo: 'campus', nombre: 'Campus', zips: [zip], motivo: 'prueba 9al-1' }))).ok, 'una zona de quien no es del equipo: no');
   ok(!(await enTx((c) => REG.agregarZona(c, { staff: ADMIN, ciudad: 'hzl', tipo: 'campus', nombre: 'Campus', zips: [], geojson: '{"type":"Polygon","coordinates":[[[0,0],[1,1]]]}', motivo: 'prueba 9al-1' }))).ok, 'un polígono roto: no');
-  const z1 = await enTx((c) => REG.agregarZona(c, { staff: ADMIN, ciudad: 'hzl', tipo: 'municipio_seco', nombre: `Seco ${RUN}`, zips: [zip], motivo: 'prueba 9al-1' }));
+  ok(!(await enTx((c) => REG.agregarZona(c, { staff: CIUDAD, ciudad: 'hzl', tipo: 'campus', nombre: 'Campus', zips: [zip], motivo: 'prueba 9al-1' }))).ok, 'el equipo de otra ciudad no pone una zona en Hazleton');
+  ok(!(await enTx((c) => REG.agregarZona(c, { staff: CIUDAD, ciudad: null, tipo: 'campus', nombre: 'Campus', zips: [zip], motivo: 'prueba 9al-1' }))).ok, '…ni una de todo el estado');
+  ok((await pista(() => enTx(async (c) => { await comoApp(c); await c.query(`insert into alcohol_zonas_sin_entrega (city_id, kind, name, zips, reason, created_by) values ('hzl', 'campus', 'Campus', array[$2], 'prueba sin acceso', $1::uuid)`, [ADMIN, zip]); }))) === '42501',
+    'una zona por fuera de la lib, sin acceso declarado: la base no deja (42501)');
+  const z1 = await enTx(async (c) => { await comoApp(c); return REG.agregarZona(c, { staff: ADMIN, ciudad: 'hzl', tipo: 'municipio_seco', nombre: `Seco ${RUN}`, zips: [zip], motivo: 'prueba 9al-1' }); });
   const z2 = await enTx((c) => REG.agregarZona(c, { staff: ADMIN, ciudad: null, tipo: 'campus', nombre: `Campus ${RUN}`, zips: [], geojson: poli, motivo: 'prueba 9al-1' }));
   ok(z1.ok && z2.ok, 'el equipo pone una por código postal y otra por polígono');
   const dir = (o) => REG.direccionProhibida(db, { lat: 41.0, lng: -75.9, zip: '18201', estado: 'PA', calidad: 'numero', ...o });
@@ -232,6 +300,7 @@ async function negocio(base, suf) {
   ok((await dir({ calidad: 'calle' })).motivo === 'ubicacion' && (await dir({ lat: null, lng: null })).motivo === 'ubicacion', 'sin ubicación exacta: no');
   ok(!!(await q1(`select 1 as x from audit_entries where action = 'alcohol.zona_agregar' and target_id = $1`, [z1.id])), 'la zona, auditada');
   ok((await enTx((c) => REG.retirarZona(c, { staff: ADMIN, id: z1.id, motivo: 'prueba 9al-1' }))).ok && (await dir({ zip })) === null, 'retirada: ya no prohíbe');
+  ok(!(await enTx((c) => REG.retirarZona(c, { staff: CIUDAD, id: z2.id, motivo: 'prueba 9al-1' }))).ok, 'el equipo de otra ciudad no la retira');
   ok(!(await enTx((c) => REG.retirarZona(c, { staff: ADMIN, id: z1.id, motivo: 'otra vez' }))).ok, 'retirarla dos veces: no');
   ok((await pista(() => q(`update alcohol_zonas_sin_entrega set name = 'otro' where id = $1::bigint`, [z2.id]))) !== null, 'una zona no se edita (solo se retira)');
   await enTx((c) => REG.retirarZona(c, { staff: ADMIN, id: z2.id, motivo: 'fin de la prueba 9al-1' }));
