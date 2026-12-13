@@ -14,6 +14,7 @@ import { telefonoBonito } from "./panel";
 import { TEMAS, type Tema } from "./soporte-comun";
 import { enteroONulo, uuidONulo } from "./llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "./su-persona";
+import { ALC_CASO } from "./admin-alcohol-comun";
 
 /* ADM-COLAS: lo que espera una decisión. El servidor decide qué ve cada persona: las colas de su rol (lib/colas.ts),
    la matriz (colas:ver) y sus ciudades (staff_members.cities; vacío = todas). La más vieja contra su plazo va primero. */
@@ -65,7 +66,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
     subject_kind: string; sctype: string | null; sname: string | null; rpreason: string | null; rpn: number; rpbiz: boolean; chreason: string | null; chn: number; chbiz: boolean; dpnum: string | null; sopk: string | null; sopr: string | null; dpamt: number | null; dpreason: string | null; dpdue: string | null;
     lst: string | null; lnext: string | null; vjn: number; vjf: string | null; vji: string | null;
     ctext: string | null; cn: number; creason: string | null; cflag: string | null; uname: string | null; tuname: string | null; apel: string | null; mkind: string | null; vseg: number | null; evt: string | null; sla_h: number;
-    tk: string | null; dinc: string | null; fsig: string | null;
+    tk: string | null; dinc: string | null; fsig: string | null; alck: string | null;
   }>(
     `select q.id::text, q.queue, q.opened_at, q.priority, q.assigned_to, u.first_name as assignee, q.subject_kind, sc.type as sctype,
             coalesce(nullif(trim(coalesce(su.first_name, '') || ' ' || coalesce(su.last_name, '')), ''), su.phone) as sname,
@@ -110,7 +111,8 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
             (select i.kind || '|' || coalesce(o.number, '') || '|' || (i.note->>'es') from delivery_incidents i left join operations o on o.id = i.operation_id where q.queue = 'entrega' and i.id = entero_o_nulo(q.subject_id)) as dinc,
             (select o.number || '|' || coalesce((select nullif(trim(coalesce(ua.first_name, '') || ' ' || coalesce(ua.last_name, '')), '') from audit_entries e join users ua on ua.id = uuid_o_nulo(e.actor_id)
                                                   where e.action = 'drive.soltar_soporte_firma' and e.target_kind = 'drive_delivery' and e.target_id = q.subject_id and e.actor_kind = 'staff' order by e.at desc, e.id desc limit 1), '')
-               from drive_deliveries dd join operations o on o.id = dd.operation_id where q.queue = 'firmar' and dd.id = entero_o_nulo(q.subject_id)) as fsig
+               from drive_deliveries dd join operations o on o.id = dd.operation_id where q.queue = 'firmar' and dd.id = entero_o_nulo(q.subject_id)) as fsig,
+            case when q.queue = 'alc' then alcohol_caso_resumen(q.id) end as alck
        from unnest(array(
               select q.id from queue_items q ${UNE_TICKET}
                where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))
@@ -133,6 +135,8 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
     const di = (x.dinc ?? "||").split("|"), DK: Record<string, string> = { accidente: "Accidente", codigo: "Código del cliente", reclamo: "Reclamo", otro: "Incidencia" };
     const fs = (x.fsig ?? "|").split("|");
     const t = x.queue === "entrega" ? { title: `${DK[di[0] ?? ""] ?? "Incidencia"}${di[1] ? ` · #${di[1]}` : ""}${b ? ` · ${b}` : ""}`, sub: di.slice(2).join("|") || "Incidencia de entrega" }
+      // 9al-7 · Alcohol: lo que marcó el sistema (0444 › alcohol_casos), el más nuevo y cuántos motivos lleva el caso.
+      : x.queue === "alc" ? { title: `Alcohol · ${x.uname ?? "Vecino"}`, sub: `${ALC_CASO[(x.alck ?? "|").split("|")[0] ?? ""] ?? "Lo marcó el sistema"}${Number((x.alck ?? "|").split("|")[1]) > 1 ? ` · ${(x.alck ?? "|").split("|")[1]} motivos` : ""}` }
       : x.queue === "firmar" ? { title: `Por firmar · #${fs[0] || "—"}${b ? ` · ${b}` : ""}`, sub: `${fs[1] ? `${fs[1]} firmó` : "Hay una firma"} para liberar la entrega de DoorDash · falta la segunda, de otra persona` }
       : x.queue === "ticket" ? { title: `${tk[0]} · ${TEMAS[tk[1] as Tema]?.corto.es ?? "Soporte"}${b ? ` · ${b}` : ""}`, sub: tk.slice(2).join("|") || "Caso de Soporte" }
       : x.queue === "sello" ? { title: `Sello · ${b}`, sub: "Pidió el sello de verificación" }
@@ -297,7 +301,14 @@ export async function caso(s: Staff, id: string) {
       `select l.id::text, l.status, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as title, k.can->>'es' as can, l.number, k.number_label as label,
               l.checked_at as checked, k.registry_url as url, k.registry_site as site, l.next_review::text as next
          from licenses l join license_kinds k on k.key = l.kind where l.id = $1::bigint`, [q.subject_id])).rows[0];
-    return { ...base, negocio, licencia: l ?? null };
+    // 9al-7 · Una licencia de LICOR se verifica con dos personas contra el registro del PLCB (app/admin/ColasAlcohol.tsx): su detalle propio.
+    const alcLic = l ? await (await import("./admin-alcohol")).licAlcDeLicencia(s, l.id) : null;
+    return { ...base, negocio, licencia: l ?? null, alcLic, puedeLicAlc: s.puede("colas", "aprobar") && colasVisibles(s).includes("lic") && !suyoN && !suyoP && !pk.desconocido };
+  }
+  // 9al-7 · Alcohol: el caso de una persona que marcó el sistema (0444): sus motivos, sus declaraciones y revisiones, y si ya no puede pedir alcohol.
+  if (q.queue === "alc") {
+    const alc = q.subject_kind === "user" ? await (await import("./admin-alcohol")).alcDeCaso(s, q.id, q.subject_id) : null;
+    return { ...base, negocio, alc, puedeQuitarAlc: s.puede("usr", "retirar") && !suyoP && !pk.desconocido };
   }
   // 5d · Comunidad: la foto que el modelo marcó o no pudo revisar (no se ve hasta decidir), la publicación o el comentario reportado o
   // marcado, la persona reportada y la apelación (lo apelado solo con la apelación abierta; un mensaje de vecino, solo ese mensaje).

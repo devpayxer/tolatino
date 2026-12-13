@@ -1,17 +1,18 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
+import { qAcceso } from "./acceso-db";
 
 /* ADM-TX · Transacciones (Super Admin.dc.html secTx / txRow): pedidos, reservaciones y citas (3e: el depósito con
    tarjeta y la comisión de citas sobre el depósito) de los últimos 90 días de tus ciudades. Hoy todo se paga en el local o al recibir: no hay retenido, cobro con tarjeta, devoluciones ni comisión
    (llegan con Stripe, bloque 2d). Estados: pendiente · en curso · terminado · cancelado · no se dio (no lo aceptaron / sin respuesta). */
-export type TabTx = "all" | "ped" | "merc" | "rsv" | "cita" | "sal" | "pro" | "plan" | "renta" | "apt" | "fiesta" | "viaje" | "noche" | "insc" | "vis" | "bol" | "evp";
+export type TabTx = "all" | "ped" | "merc" | "rsv" | "cita" | "sal" | "pro" | "plan" | "renta" | "apt" | "fiesta" | "viaje" | "noche" | "insc" | "vis" | "bol" | "evp" | "alc";
 export type EstTx = "pend" | "curso" | "done" | "cx" | "no";
 export type FiltrosTx = { tab: TabTx; q: string; st: EstTx[]; pag: number };
 export const POR_PAGINA_TX = 20;
 const ESTS = new Set<EstTx>(["pend", "curso", "done", "cx", "no"]);
 export function leerFiltrosTx(sp: Record<string, string | undefined>): FiltrosTx {
-  const tab = (["all", "ped", "merc", "rsv", "cita", "sal", "pro", "plan", "renta", "apt", "fiesta", "viaje", "noche", "insc", "vis", "bol", "evp"].includes(sp.tab ?? "") ? sp.tab : "all") as TabTx;
+  const tab = (["all", "ped", "merc", "rsv", "cita", "sal", "pro", "plan", "renta", "apt", "fiesta", "viaje", "noche", "insc", "vis", "bol", "evp", "alc"].includes(sp.tab ?? "") ? sp.tab : "all") as TabTx;
   const st = String(sp.st ?? "").split(",").filter((x): x is EstTx => ESTS.has(x as EstTx));
   return { tab, q: String(sp.q ?? "").trim().slice(0, 60), st, pag: Math.max(1, Math.min(500, Number(sp.pag) || 1)) };
 }
@@ -21,6 +22,7 @@ export const EST_TX = `case when o.status in ('pending', 'change_proposed') then
 export type FilaTx = { num: string; k: "order" | "table" | "appointment" | "plan" | "rental" | "hold" | "market_order" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets" | "private_event"; svc: string | null; dep: number; biz: string; bname: string; uid: string; suya?: boolean; suyoNeg?: boolean; quien: string; at: string; total: number; p: number | null; mode: string | null; st: EstTx; detalle: string | null;
   pago: string | null; devuelto: number; comision: number; tarjeta: string | null; pid: string | null; disputa: string | null;
   servicio: number; // BO · cargo de servicio + pedido pequeño del cliente (congelado al pedir; de To'Latino; no es comisión del negocio)
+  alc: boolean; alcId: string | null; // 9al-7 · lleva alcohol y el resultado de la última revisión de identificación (nunca la foto ni la fecha de nacimiento)
   cup: { code: string; c: number } | null; // 9n-21 · cupón para seguidores
   rep: string | null; // 9n · el repartidor que lleva (o llevó) el envío del mercado
   // 4d: estimado de Auto y Hogar (versiones, aprobado, cobrado en la app y retenciones que no se pudieron renovar).
@@ -59,6 +61,7 @@ function donde(s: Staff, f: FiltrosTx) {
     // 6d · Una cortesía (orden de boletos sin cobro) no es dinero: no sale en Transacciones (sí en la ficha del evento y en Buscar boleto).
     "not (o.kind = 'tickets' and o.pay_mode = 'none')"], v: unknown[] = [s.cities];
   if (f.tab === "sal" || f.tab === "pro") w.push(`o.kind = 'appointment' and o.details->>'rubro' = '${f.tab === "sal" ? "salud" : "pro"}'`);
+  else if (f.tab === "alc") w.push("o.alcohol"); // 9al-7 · Pedidos con alcohol (cualquier tipo), con la revisión de identificación
   else if (f.tab !== "all") w.push(`o.kind = '${({ ped: "order", merc: "market_order", cita: "appointment", rsv: "table", plan: "plan", renta: "rental", apt: "hold", fiesta: "party", viaje: "trip", noche: "night", insc: "enrollment", vis: "visit", bol: "tickets", evp: "private_event" } as const)[f.tab]}'`);
   if (f.st.length) { v.push(f.st); w.push(`(${EST_TX}) = any($${v.length}::text[])`); }
   if (f.q) { v.push(`%${f.q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`); w.push(`(o.number ilike $${v.length} or b.name ilike $${v.length} or o.business_id ilike $${v.length} or u.phone ilike $${v.length} or coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '') ilike $${v.length})`); }
@@ -71,10 +74,10 @@ const DESDE = `from operations o join businesses b on b.id = o.business_id and o
 export async function listaTx(s: Staff, f: FiltrosTx) {
   const { w, v } = donde(s, f);
   const [L, n, k] = await Promise.all([
-    db().query<FilaTx>(
+    qAcceso<FilaTx>({ equipo: s.id },
       // nosemgrep: tolatino-sql-con-texto-interpolado — donde() solo pone condiciones fijas con $n (la pestaña por mapa fijo); la página es un número
       `select o.number as num, o.kind as k, o.business_id as biz, b.name as bname, u.id::text as uid, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as quien,
-              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, o.total_cents as total, o.party_size as p, o.mode, ${EST_TX} as st, o.cancelled_by as detalle,
+              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, o.total_cents as total, o.party_size as p, o.mode, o.alcohol as alc, case when o.alcohol then (select c.result from alcohol_id_checks c where c.operation_id = o.id order by c.id desc limit 1) end as "alcId", ${EST_TX} as st, o.cancelled_by as detalle,
               py.status as pago, coalesce(py.refunded_cents, 0) as devuelto, coalesce(py.fee_cents, 0) - coalesce(py.service_cents, 0) as comision, o.service_fee_cents + o.small_order_fee_cents as servicio, case when py.card_last4 is null then null else upper(py.card_brand) || ' ·· ' || py.card_last4 end as tarjeta,
               py.id::text as pid, (select d.status from disputes d where d.payment_id = py.id order by d.id desc limit 1) as disputa,
               case when o.kind = 'market_order' then (select dd.display_name from delivery_drivers dd where dd.id = o.driver_id) end as rep,

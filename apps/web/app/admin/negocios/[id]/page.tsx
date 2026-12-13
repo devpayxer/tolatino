@@ -2,12 +2,14 @@ import { notFound } from "next/navigation";
 import { requerir } from "@/lib/admin";
 import { datosDinero } from "@/lib/admin-dinero";
 import { negocio360 } from "@/lib/admin-negocios";
+import { colasVisibles } from "@/lib/admin-colas";
+import { vendeAlcohol } from "@/lib/admin-alcohol-comun";
 import { N360 } from "../../N360";
 
 /* ADM-NEG · 360° de un negocio (pantalla completa, como el prototipo por defecto en Negocios). ?tab= la pestaña.
    Dinero solo sale a quien ve transacciones (tx:ver); sus datos se leen solo en esa pestaña. */
-const TABS = new Set(["resumen", "ficha", "vende", "oper", "din", "equipo", "cont", "confianza", "soporte", "compa"]);
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; k?: string; antes?: string }> }) {
+const TABS = new Set(["resumen", "ficha", "vende", "oper", "din", "alc", "equipo", "cont", "confianza", "soporte", "compa"]);
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; k?: string; antes?: string; art?: string }> }) {
   const s = await requerir("neg", "ver");
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const n = await negocio360(s, id);
@@ -30,5 +32,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // 9n-8 · Los cambios sensibles que esperan (para no pedirlos dos veces), las categorías (Cambiar categoría) y, en Confianza, sus posibles duplicados.
   const D = await import("@/lib/admin-negocios-dup");
   const [cambios, cats, dups] = await Promise.all([D.cambiosPendientes(n.id), D.categorias(), tab === "confianza" ? D.paresDup(s, { negocio: n.id }).then((r) => r.filas) : null]);
-  return <N360 n={n} tab={tab} din={din} oper={oper} operK={operK} evts={evts} sop={sop} cpa={cpa} cambios={cambios} cats={cats} dups={dups} />;
+  // 9al-7 · Alcohol: la licencia de licor, la pausa y los artículos (solo en las categorías que pueden vender alcohol); se lee solo en esa pestaña.
+  // Las mismas categorías que el panel (lib/admin-alcohol-comun.ts › vendeAlcohol: Comida y Mercados; Noche fuera, F5).
+  const alc = !vendeAlcohol(n.cat_id) ? undefined : tab === "alc" ? await (await import("@/lib/admin-alcohol")).alcoholDeNegocio(s, n.id, { art: typeof sp.art === "string" ? sp.art : null }) : null;
+  // Las mismas reglas que las acciones (app/admin/acciones-alcohol.ts › NEGOCIOS y LICENCIAS: la cola «Licencias» que su rol ve de verdad).
+  const alcPuede = { pausar: s.puede("neg", "editar"), revocar: s.puede("colas", "aprobar") && colasVisibles(s).includes("lic") };
+  return <N360 n={n} tab={tab} din={din} oper={oper} operK={operK} evts={evts} sop={sop} cpa={cpa} cambios={cambios} cats={cats} dups={dups} alc={alc} alcPuede={alcPuede} />;
 }

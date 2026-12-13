@@ -24,6 +24,9 @@ import type { Privacidad360 } from "@/lib/datos/admin";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { EST_USR, haceUsr } from "./Usuarios";
+import { U360Alcohol } from "./U360Alcohol";
+import type { AlcPersona } from "@/lib/admin-alcohol";
+import { VERBO_ALC } from "@/lib/admin-alcohol-comun";
 import { useE2 } from "./idioma-admin";
 import { SoporteDe360, type CasoSop } from "./SoporteDe360";
 import type { CompaUsuario } from "@/lib/compa/admin-compa";
@@ -73,12 +76,12 @@ const fechaL = (iso: string | null, en = false) => (iso ? new Date(iso).toLocale
 const val = (x: unknown) => (x && typeof x === "object" ? Object.values(x as Record<string, unknown>).filter((v) => typeof v === "string" || typeof v === "number").join(" · ") : String(x ?? "—"));
 const OK = "var(--tl-open-text)", WARN = "var(--tl-pro-ink)", BAD = "var(--tl-danger)";
 
-export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, topeMonedas = 500, act = null, sop, cpa, pri = null, cif = null, din }: { sop?: CasoSop[]; cpa?: CompaUsuario | null; u: Usuario360; tab: string; sub?: string; com?: Comunidad360 | null; pts?: Puntos360 | null; mon?: Monedas360 | null; topeAjuste?: number; topeMonedas?: number; act?: Actividad360 | null; pri?: Privacidad360 | null;
+export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, topeMonedas = 500, act = null, sop, cpa, pri = null, cif = null, din, alc, alcPuede = false }: { alc?: AlcPersona | null; alcPuede?: boolean; sop?: CasoSop[]; cpa?: CompaUsuario | null; u: Usuario360; tab: string; sub?: string; com?: Comunidad360 | null; pts?: Puntos360 | null; mon?: Monedas360 | null; topeAjuste?: number; topeMonedas?: number; act?: Actividad360 | null; pri?: Privacidad360 | null;
   cif?: Cifras360 | null; din?: Dinero360 | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const router = useRouter(), w = useAncho(), desk = w >= 1024;
   const { E2 } = useE2(), en = E2("", "x") === "x", fecha = (iso: string | null) => fechaL(iso, en), bi = (b: { es: string; en?: string }) => (en && b.en) || b.es;
-  const PA = PUSH_APP(E2), PP = PUSH_PROV(E2), LP = LLAVE_POR(E2), PM = PUSH_MOTIVO(E2), VB = VERBO(E2), EU = EST_USR(E2), PLU = PLANTILLAS_USR(E2);
+  const PA = PUSH_APP(E2), PP = PUSH_PROV(E2), LP = LLAVE_POR(E2), PM = PUSH_MOTIVO(E2), VB = { ...VERBO_ALC(E2), ...VERBO(E2) }, EU = EST_USR(E2), PLU = PLANTILLAS_USR(E2);
   const subS = (k: Sancion) => (en ? (SANCIONES[k].dias ? `${SANCIONES[k].dias} days · lifts on its own` : k === "ban" ? "Permanent · confirmed by an Admin" : "Until a person lifts it") : subSancion(k));
   const [toast, setToast] = useToast();
   const [conf, setConf] = useState<Confirmar | null>(null);
@@ -129,7 +132,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
     {E2(`Pedido de borrado en Cambios sensibles (#${pedido.id}): lo aplica otra persona del equipo.`, `Deletion request in Sensitive changes (#${pedido.id}): another team member applies it.`)}</A.AdminNote>);
 
   const alertas = u.compartidos.length + (u.phone_ok ? 0 : 1);
-  const tabs: Bloque = { type: "tabs", items: ([["resumen", E2("Resumen", "Summary")], ["act", E2("Actividad", "Activity")], ...(din !== undefined ? [["din", E2("Dinero", "Money")] as [string, string]] : []), ["seguridad", E2("Seguridad", "Security"), alertas], ["confianza", E2("Confianza", "Trust"), vigentes.length], ["privacidad", E2("Privacidad", "Privacy")], ["comunidad", E2("Comunidad", "Community")], ...(sop ? [["soporte", E2("Soporte", "Support")] as [string, string]] : []), ...(cpa !== undefined ? [["compa", "El Compa"] as [string, string]] : [])] as [string, string, number?][])
+  const tabs: Bloque = { type: "tabs", items: ([["resumen", E2("Resumen", "Summary")], ["act", E2("Actividad", "Activity")], ...(din !== undefined ? [["din", E2("Dinero", "Money")] as [string, string]] : []), ["seguridad", E2("Seguridad", "Security"), alertas], ["confianza", E2("Confianza", "Trust"), vigentes.length], ["privacidad", E2("Privacidad", "Privacy")], ...(alc !== undefined ? [["alc", E2("Alcohol", "Alcohol")] as [string, string]] : []), ["comunidad", E2("Comunidad", "Community")], ...(sop ? [["soporte", E2("Soporte", "Support")] as [string, string]] : []), ...(cpa !== undefined ? [["compa", "El Compa"] as [string, string]] : [])] as [string, string, number?][])
     .map(([k, l, n]) => ({ l, n: n ? String(n) : undefined, on: tab === k, onClick: () => ir(k) })) };
 
   const historial = (): ReactNode => u.historial.length
@@ -367,6 +370,9 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
         : { type: "empty", icon: "chat", t: E2("Esta persona no ha hablado con El Compa", "This person hasn’t talked to El Compa"), s: E2("Cuando use la hoja de ayuda, Soporte o el panel, sale aquí (sin el texto).", "When they use the help sheet, Support or the panel, it shows here (without the text).") } as Bloque,
       { type: "note", tone: "ink", icon: "shield", t: cpa.leer ? E2("La lista no muestra lo que se habló. Al abrir una conversación ves el hilo (tapado como se guardó) y tu lectura queda anotada.", "The list doesn’t show what was said. Opening a conversation shows the thread (masked as stored) and your reading is logged.") : E2("Tu rol ve las cifras. El hilo lo leen Admin y Soporte, y cada lectura queda anotada.", "Your role sees the numbers. Admin and Support read the thread, and every reading is logged.") },
     ]} />;
+  } else if (tab === "alc" && alc) {
+    // 9al-7 · Alcohol: declaraciones, revisiones de identificación y quitar o devolver el alcohol (./U360Alcohol.tsx).
+    cuerpo = <U360Alcohol a={alc} corto={corto} desk={desk} puede={alcPuede} setConf={setConf} />;
   } else if (tab === "privacidad") {
     // 9d · Privacidad (L186, L189): sus archivos, el borrado y su purga por tabla, «ver como» de solo lectura, lo que aceptó, sus avisos y Fusionar.
     const x = pri;

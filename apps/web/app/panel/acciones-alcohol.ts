@@ -1,0 +1,105 @@
+"use server";
+import type { PoolClient } from "pg";
+import { mismoOrigen } from "@/lib/cuenta";
+import { db, tx } from "@/lib/db";
+import { accesoPanel, type Acceso } from "@/lib/panel";
+import { enviarLicenciaAlcohol, renovarLicenciaAlcohol, licenciaAlcoholVigente } from "@/lib/alcohol-licencia";
+import { revisarId, type EntradaRevision } from "@/lib/alcohol-id";
+import { CLASES_ALCOHOL, CLASE_ALCOHOL_NOMBRE, CLAVE_LICENCIA_ALCOHOL, type ClaseAlcohol } from "@/lib/alcohol-comun";
+import { fechaIso, vendeAlcohol } from "@/lib/admin-alcohol-comun";
+import type { Res } from "./acciones";
+
+/* 9al-7 (plan docs/diseno/plan/alcohol.md §7.1) · El alcohol desde el panel del negocio: enviar y renovar la licencia de licor (Tu página › Licencias, parte
+   «page»), clasificar un artículo como alcohol (Lo que vendes, parte «cat») y revisar la identificación en el mostrador de un pedido para recoger (Hoy y
+   pedidos, parte «ord»). Cada una pide su acceso en el servidor (accesoPanel); lo que decide (licencia vigente, quién revisa, el «Lo recogió») lo vuelve a
+   decidir la base. Sin fechas de nacimiento ni datos de una identificación en ningún registro. */
+type Bi = { es: string; en: string };
+const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
+const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
+const conAlcohol = (cat: string) => vendeAlcohol(cat) && Object.hasOwn(CLAVE_LICENCIA_ALCOHOL, cat); // Comida y Mercados (admin-alcohol-comun); Noche queda fuera: F5
+
+async function entrar(id: unknown, parte: string): Promise<Acceso | null> {
+  if (!(await mismoOrigen())) return null;
+  return typeof id === "string" ? accesoPanel(id, parte) : null;
+}
+async function auditar(c: PoolClient, a: Acceso, action: string, before: unknown, after: unknown) {
+  await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, $2, 'business', $3, $4, $5::jsonb, $6::jsonb)`,
+    [a.yo.id, action, a.negocio.id, a.negocio.city_id, before == null ? null : JSON.stringify(before), after == null ? null : JSON.stringify(after)]);
+}
+const deLib = (r: { ok: true } | { ok: false; msg: Bi }): Res => (r.ok ? { ok: true } : { ok: false, mensaje: r.msg });
+
+/* ── Licencia de licor ── el número tal como sale, el tipo, el LID (opcional) y el vencimiento (MM/DD/AAAA). Entra en revisión; no vende hasta que dos
+   personas del equipo la verifican. */
+export async function alcLicEnviar(id: string, x: { tipo: string; numero: string; lid: string; vence: string }): Promise<Res> {
+  const a = await entrar(id, "page");
+  if (!a) return SIN_ACCESO;
+  if (a.soloVer) return SIN_ACCESO;
+  if (!conAlcohol(a.negocio.category_id)) return no("Tu categoría no vende alcohol por la app.", "Your category does not sell alcohol through the app.");
+  const vence = fechaIso(String(x?.vence ?? ""));
+  if (!vence) return no("Escribe la fecha en que vence la licencia (MM/DD/AAAA).", "Enter the license expiration date (MM/DD/YYYY).");
+  return deLib(await tx((c) => enviarLicenciaAlcohol(c, { negocio: a.negocio.id, usuario: a.yo.id, tipo: String(x?.tipo ?? ""), numero: String(x?.numero ?? ""), lid: String(x?.lid ?? ""), vence })));
+}
+export async function alcLicRenovar(id: string, venceTxt: string): Promise<Res> {
+  const a = await entrar(id, "page");
+  if (!a) return SIN_ACCESO;
+  if (a.soloVer) return SIN_ACCESO;
+  const vence = fechaIso(String(venceTxt ?? ""));
+  if (!vence) return no("Escribe la nueva fecha de vencimiento (MM/DD/AAAA).", "Enter the new expiration date (MM/DD/YYYY).");
+  return deLib(await tx((c) => renovarLicenciaAlcohol(c, { negocio: a.negocio.id, usuario: a.yo.id, vence })));
+}
+
+/* ── Un artículo con alcohol ── la clase (define su límite y sus horas), lo que trae cada unidad en ml, cuántas trae el paquete y el grado (informativo).
+   Se clasifica solo con la licencia vigente; queda 21+, «alcohol» y sin EBT (items_alcohol_forma). Mientras la venta por la app siga apagada, se compra en la
+   tienda (in_store_only): lo que se pide en línea lo decide alcohol_puede_vender (9al-5). null = deja de ser alcohol clasificado (vuelve a 21+ en la tienda). */
+export type ArtAlcIn = { clase: string; mlUnidad: string; unidades: string; abv: string } | null;
+export async function alcArticulo(id: string, item: string, x: ArtAlcIn): Promise<Res> {
+  const a = await entrar(id, "cat");
+  if (!a) return SIN_ACCESO;
+  if (a.soloVer) return SIN_ACCESO;
+  if (!conAlcohol(a.negocio.category_id)) return no("Tu categoría no vende alcohol por la app.", "Your category does not sell alcohol through the app.");
+  if (typeof item !== "string" || !/^\d{1,18}$/.test(item)) return no("Ese artículo ya no está.", "That item is gone.");
+  let v: { clase: ClaseAlcohol; ml: number; abv: number | null } | null = null;
+  if (x) {
+    const clase = String(x.clase) as ClaseAlcohol, mlU = Number(x.mlUnidad), uds = Number(x.unidades || "1"), abv = String(x.abv ?? "").trim() === "" ? null : Number(String(x.abv).replace(",", "."));
+    if (!(CLASES_ALCOHOL as readonly string[]).includes(clase)) return no("Elige la clase: cerveza, vino, licor o bebida lista para tomar.", "Choose the class: beer, wine, liquor or ready-to-drink.");
+    if (!Number.isInteger(mlU) || mlU < 30 || mlU > 5000) return no("Escribe lo que trae cada unidad en ml (de 30 a 5,000).", "Enter what each unit holds in ml (30 to 5,000).");
+    if (!Number.isInteger(uds) || uds < 1 || uds > 48) return no("Las unidades del paquete van de 1 a 48.", "Units in the pack go from 1 to 48.");
+    if (mlU * uds > 60000) return no("Ese paquete pasa de 60 litros: revisa los números.", "That pack is over 60 liters: check the numbers.");
+    if (abv !== null && !(Number.isFinite(abv) && abv >= 0.5 && abv <= 80)) return no("El grado alcohólico va de 0.5 a 80 %.", "Alcohol by volume goes from 0.5 to 80%.");
+    v = { clase, ml: mlU * uds, abv: abv === null ? null : Math.round(abv * 10) / 10 };
+  }
+  return tx(async (c) => {
+    const it = (await c.query<{ nombre: string; clase: ClaseAlcohol | null; ml: number | null }>(
+      `select name->>'es' as nombre, alcohol_class as clase, alcohol_ml as ml from items where id = $1::bigint and business_id = $2 and removed_at is null for update`, [item, a.negocio.id])).rows[0];
+    if (!it) return no("Ese artículo ya no está.", "That item is gone.");
+    if (v && !(await licenciaAlcoholVigente(c, a.negocio.id))) return no("Para marcar alcohol necesitas tu licencia de licor verificada y vigente (Entrega › Alcohol).", "To mark alcohol you need your liquor license verified and current (Delivery › Alcohol).");
+    if (v) await c.query(
+      `update items set alcohol_class = $3, alcohol_ml = $4, alcohol_abv = $5, restricted = 'alcohol', age_min = 21, ebt = false, in_store_only = true, updated_at = now()
+        where id = $1::bigint and business_id = $2`, [item, a.negocio.id, v.clase, v.ml, v.abv]);
+    else if (it.clase) await c.query(
+      `update items set alcohol_class = null, alcohol_ml = null, alcohol_abv = null, restricted = 'alcohol', age_min = 21, in_store_only = true, updated_at = now() where id = $1::bigint and business_id = $2`, [item, a.negocio.id]);
+    else return { ok: true } as Res;
+    const L = (k: ClaseAlcohol | null, ml: number | null) => (k ? `${CLASE_ALCOHOL_NOMBRE[k].es} · ${ml} ml` : "sin alcohol");
+    await auditar(c, a, "panel.alcohol_articulo", { articulo: it.nombre, alcohol: L(it.clase, it.ml) }, { articulo: it.nombre, alcohol: v ? L(v.clase, v.ml) : "sin alcohol", ref: { item } });
+    return { ok: true } as Res;
+  });
+}
+
+/* ── El mostrador ── revisar la identificación de quien recoge un pedido con alcohol (listo para recoger). Las fechas se usan y se olvidan en revisarId; la base
+   registra solo los sí/no y el resultado, y no deja marcar «Lo recogió» sin una revisión en regla (operations_alcohol_mostrador). */
+export async function alcRevisar(id: string, numero: string, e: EntradaRevision): Promise<Res & { entregar?: boolean; resultado?: string }> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  if (a.soloVer) return SIN_ACCESO;
+  if (typeof numero !== "string" || !/^(M-)?\d{1,12}$/.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
+  if (!e || typeof e !== "object") return no("Ese pedido no existe.", "That order does not exist.");
+  const op = (await db().query<{ id: string }>(`select id::text from operations where business_id = $1 and number = $2 and kind in ('order', 'market_order') and alcohol`, [a.negocio.id, numero])).rows[0]?.id;
+  if (!op) return no("Este pedido no lleva alcohol.", "This order has no alcohol.");
+  // La pantalla escribe las fechas como MM/DD/AAAA (lo que sale en la identificación); revisarId lee AAAA-MM-DD. Se pasan sin guardarse en ningún lado.
+  const dia = (v: unknown) => (typeof v === "string" ? fechaIso(v) ?? v : v);
+  const r = await revisarId(a.yo.id, "equipo", op, e.vista === true ? { ...e, nacimiento: dia(e.nacimiento), vence: dia(e.vence) } : e);
+  if (!r.ok) return { ok: false, mensaje: r.msg };
+  // Su renglón de auditoría: el pedido, quién y el resultado (nunca las fechas ni datos de la identificación).
+  await tx((c) => auditar(c, a, "panel.alcohol_revision", null, { pedido: numero, resultado: r.resultado, ref: { revision: r.id } }));
+  return { ok: true, mensaje: r.msg, entregar: r.entregar, resultado: r.resultado } as Res & { entregar: boolean; resultado: string };
+}

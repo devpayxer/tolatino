@@ -4,6 +4,7 @@
    los calcula el servidor (lib/menu.ts) y los cambios van por acciones-menu.ts. «Traducir con El Compa» llega con El
    Compa (Fase 7); las cifras de los últimos 30 días, con los pedidos. */
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
+import { alcoholArticulo } from "./AlcoholPanel";
 import type { MenuPanel, MGrp, MItem, MSec, Av } from "@/lib/menu";
 import { POPULAR_MIN } from "@/lib/menu-ventas";
 import { panelTraducir } from "./acciones-traducir";
@@ -356,6 +357,8 @@ function platoDet(c: Ctx, iid: string): Sec {
     if (!S0.edad && S0.k !== "serv") filas.push({ icon: "store", t: E2("Solo en la tienda", "In store only"), s: E2("Sale en tu página con su precio, pero no se pide ni se aparta.", "Shows on your page with its price, but is not ordered or held."), tgOn: S0.tienda, onTg: () => setS({ tienda: !S0.tienda }) });
     out.push({ type: "rows", items: filas });
   }
+  // 9al-7 · Alcohol: clase, contenido y grado de un artículo ya guardado (AlcoholPanel.tsx; se guarda aparte, con licencia vigente).
+  out.push(...alcoholArticulo(c, iid));
   if (!more) out.push({ type: "rows", items: [{ icon: "more", t: E2("Más ajustes", "More settings"), s: E2("En inglés, opciones, inventario, delivery o pickup, alergias y lo que DoorDash no lleva. Puedes hacerlo después.", "English, options, stock, delivery or pickup, allergens and what DoorDash does not carry. You can do it later."), onClick: () => c.setUi({ mMore: true }) }] });
   if (more) {
     const free = M.groups.filter((g) => !d.grp.includes(g.id));

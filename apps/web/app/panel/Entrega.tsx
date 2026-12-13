@@ -12,6 +12,7 @@ import { repInvitar, repAuto, repPruebas, repQuitar } from "./acciones-repartido
 import { driveEjemplo, driveGuardar } from "./acciones-drive";
 import type { ValoresDrive } from "@/lib/drive-dinero";
 import type { Ctx, Editor } from "./Panel";
+import { alcoholEntrega } from "./AlcoholPanel";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
@@ -86,6 +87,7 @@ export function entregaBloques(c: Ctx): Sec {
       if (r.ok && A?.puede && drv && JSON.stringify(drv) !== JSON.stringify(baseDrv)) return driveGuardar(d.id, drv, A.vista, leyes);
       return r;
     } };
+  out.push(...alcoholEntrega(c)); // 9al-7 · Entrega › Alcohol (AlcoholPanel.tsx)
   return { blocks: out, ed };
 }
 
@@ -100,6 +102,7 @@ export function entregaMercado(c: Ctx): Sec {
   if (!a.delivery) out.push({ type: "note", tone: "info", icon: "truck", t: E2("El envío está apagado: tus clientes solo piden pickup. Lo enciendes en Tu herramienta.", "Delivery is off: your clients only order pickup. Turn it on in Your tool."), cta: E2("Tu herramienta", "Your tool"), onCta: () => c.go("mod") });
   else if (a.who === "external") out.push({ type: "note", tone: "info", icon: "truck", t: E2("Entregas con una app externa: tú marcas «Va en camino» y «Entregado» en cada pedido.", "You deliver with an external app: you mark “On the way” and “Delivered” on each order.") });
   out.push(...repartidoresBloques(c, a, true));
+  out.push(...alcoholEntrega(c)); // 9al-7 · Entrega › Alcohol (AlcoholPanel.tsx)
   return { blocks: out, ed: null };
 }
 

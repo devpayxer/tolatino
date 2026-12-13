@@ -8,6 +8,7 @@
    asignar, el código de recogida, el mapa en vivo y la prueba). Desde que el repartidor lo tiene, aquí se ve SU estado: «Va en camino» y
    «Entregado» son suyos (y ahí se cobra lo real). Sin repartidor, el mercado lo lleva como antes. */
 import { ayudaCita } from "./Citas";
+import { alcoholPedido } from "./AlcoholPanel";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { FilaMerc, MercadoVista } from "@/lib/mercado";
 import type { AjustesPed } from "@/lib/pedidos";
@@ -128,8 +129,11 @@ export function mercadoDetalle(c: Ctx): Sec {
   if (x.st === "confirmed" && D === "pesado" && (x.local || (t.mas === 0 && !x.noMas))) out.push({ type: "acts", items: [{ l: x.modo === "delivery" ? (conRep ? E2("Está listo · para el repartidor", "Ready · for the driver") : E2("Va en camino", "On the way")) : E2("Está listo", "It’s ready"), v: "primary", icon: x.modo === "delivery" ? "truck" : "bag", off: c.pending,
     onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "listo"), conRep ? E2("Listo: ya se puede ofrecer a tus repartidores.", "Done: it can now be offered to your drivers.") : E2("Listo: el cliente lo sabe.", "Done: the client knows.")) }] });
   out.push(...repartoMerc(c, x));
+  // 9al-7 · Con alcohol: las revisiones de identificación y, para recoger, «Revisar identificación» antes de «Lo recogió» (AlcoholPanel.tsx; la base lo exige).
+  const alc = c.alc?.pedido && c.alc.pedido.numero === x.numero ? c.alc.pedido : null;
+  if (alc) out.push(...alcoholPedido(c, alc));
   const propio = x.modo !== "delivery" || (D === "camino" && !x.reparto?.rep);
-  if (x.st === "confirmed" && (D === "listo" || D === "camino") && propio) out.push({ type: "acts", items: [{ l: x.modo === "delivery" ? E2("Entregado", "Delivered") : E2("Lo recogió", "Picked up"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "entregado"), x.local ? E2("Listo.", "Done.") : E2("Listo: se cobró lo real y se liberó el resto.", "Done: the real total was charged and the rest released.")) }] });
+  if (x.st === "confirmed" && (D === "listo" || D === "camino") && propio) out.push({ type: "acts", items: [{ l: x.modo === "delivery" ? E2("Entregado", "Delivered") : E2("Lo recogió", "Picked up"), v: "primary", icon: "check", off: c.pending || (!!alc && alc.modo !== "delivery" && !alc.ok), onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "entregado"), x.local ? E2("Listo.", "Done.") : E2("Listo: se cobró lo real y se liberó el resto.", "Done: the real total was charged and the rest released.")) }] });
   if (t.cobrado) out.push({ type: "note", tone: "ok", icon: "check", t: E2(`Cobrado ${money(t.cobrado)}${t.liberado ? ` · liberado ${money(t.liberado)}` : ""}.`, `Charged ${money(t.cobrado)}${t.liberado ? ` · released ${money(t.liberado)}` : ""}.`) });
   out.push(...ayudaCita(c, x.numero, E2("el cliente", "the client")));
   out.push({ type: "rows", k: E2("LÍNEA DE TIEMPO", "TIMELINE"), items: x.eventos.filter((e) => e.t.es).map((e, i): Fila => ({ key: `e${i}`, icon: "clock", t: nm(e.t), s: new Date(e.at).toLocaleTimeString(es ? "es-US" : "en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }), compact: true, chev: false })) });

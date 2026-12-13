@@ -12,6 +12,9 @@ import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar, type NotaPara } from "./Colas";
 import { useAhora } from "@/lib/ahora";
 import { useE2 } from "./idioma-admin";
+import { CatalogoAlcohol } from "./CatalogoAlcohol";
+import type { AlcCatalogo } from "@/lib/admin-alcohol";
+import { VERBO_ALC } from "@/lib/admin-alcohol-comun";
 import { subirFoto } from "@/lib/subir-foto";
 
 import { tec } from "@/lib/tec";
@@ -40,6 +43,7 @@ export type DatosCatalogo = {
   limites?: { filas: Limite[]; admin: boolean }; histMod?: Hist;
   seg?: { filas: { key: string; kind: "pub" | "priv"; es: string; en: string; hidden: boolean; planes: number; consultorios: number; personas: number }[]; historial: Hist };
   dealer?: { tope: number; nota: string | null; dealers: number; enTope: number; carros: number; historial: Hist; admin: boolean };
+  alc?: AlcCatalogo & { historial: Hist };
   vj?: { filas: { id: string; phrase: string; lang: "es" | "en"; active: boolean; base: boolean; quien: string | null }[]; frenadas: number; historial: Hist; admin: boolean };
 };
 type EF = (es: string, en: string) => string;
@@ -66,7 +70,7 @@ const hace = (iso: string, ahora: number, E2: EF) => { const h = (ahora - new Da
 export function Catalogo({ d }: { d: DatosCatalogo }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024, { E2 } = useE2();
-  const en = E2("", "x") === "x", tx = TX(E2), verbo = VERBO(E2);
+  const en = E2("", "x") === "x", tx = TX(E2), verbo = { ...VERBO_ALC(E2), ...VERBO(E2) };
   const [toast, setToast] = useToast();
   const [conf, setConf] = useState<Confirmar | null>(null);
   const [pend, start] = useTransition();
@@ -289,7 +293,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
       </div>);
   }
 
-  const tabs: Bloque = { type: "tabs", items: ([["cats", E2("Categorías", "Categories"), String(d.cats?.length ?? 17)], ["syn", E2("Sinónimos", "Synonyms")], ["nosup", E2("Búsquedas sin oferta", "Searches with no listings")], ["filt", E2("Familias de filtros", "Filter families")], ["mod", E2("Módulos y Free/Pro", "Modules and Free/Pro")], ["seg", E2("Seguros", "Insurance")], ["vj", E2("Vivienda justa", "Fair housing")], ["dealer", E2("Cargo del dealer", "Dealer fee")]] as [string, string, string?][])
+  const tabs: Bloque = { type: "tabs", items: ([["cats", E2("Categorías", "Categories"), String(d.cats?.length ?? 17)], ["syn", E2("Sinónimos", "Synonyms")], ["nosup", E2("Búsquedas sin oferta", "Searches with no listings")], ["filt", E2("Familias de filtros", "Filter families")], ["mod", E2("Módulos y Free/Pro", "Modules and Free/Pro")], ["seg", E2("Seguros", "Insurance")], ["vj", E2("Vivienda justa", "Fair housing")], ["dealer", E2("Cargo del dealer", "Dealer fee")], ["alc", E2("Alcohol", "Alcohol")]] as [string, string, string?][])
     .map(([k, l, n]) => ({ l, n, on: d.tab === k, onClick: () => router.push(k === "cats" ? path : `${path}?tab=${k}`, { scroll: false }) })) };
   let cuerpo: ReactNode = null;
   if (d.tab === "cats" && d.cats) {
@@ -382,6 +386,9 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
           { type: "group", k: E2("HISTORIAL RECIENTE", "RECENT HISTORY") }]} />
         {historial(v.historial)}
       </>);
+  } else if (d.tab === "alc" && d.alc) {
+    // 9al-7 · Catálogo › Alcohol: reglas por tipo de licencia y direcciones sin alcohol, cada cambio con paso doble (CatalogoAlcohol.tsx).
+    cuerpo = <CatalogoAlcohol d={d.alc} puede={d.puede} desk={desk} setConf={setConf} run={run} historial={historial(d.alc.historial)} />;
   } else if (d.tab === "mod" && d.mods) {
     // 9n · Cada módulo abre su detalle (activo por ciudad); la matriz dice qué ve Free y qué ve Pro con las cifras de los límites del plan,
     // que un Admin cambia aquí mismo (son valores de Configuración: lib/config.ts).

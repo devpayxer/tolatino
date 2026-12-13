@@ -155,6 +155,8 @@ export type ClaveConfig =
   | "alcohol_edad_recordar_dias" | "alcohol_edad_espera_horas" | "alcohol_edad_intentos_dia" | "alcohol_id_intentos"
   // 9al-6 · alcohol: minutos que vale la revisión «ok», metros de la revisión a la dirección, reposición de lo devuelto (0443; las usa la base)
   | "alcohol_id_vigencia_min" | "alcohol_id_radio_m" | "alcohol_reposicion_cents" | "alcohol_vuelta_espera_min"
+  // 9al-7 · el plazo de la cola «alc» y la pregunta F4 (comisión y cargo de servicio sobre el alcohol; fijas en 100 = igual que hoy, 0444)
+  | "cola_sla_alc" | "alcohol_comision_pct" | "alcohol_servicio"
   // 9w-12k1 · el tope de «Confirmar» por link al día (0297; lo cuenta la base: link_confirmar_pasa)
   | "link_confirmar_dia";
 
@@ -181,7 +183,7 @@ export async function valores<K extends ClaveConfig>(...ks: K[]): Promise<Record
 export const cfgSql = (k: ClaveConfig) => `cfg_int('${k}')`;
 
 /* ── Configuración (Super Admin › Sistema › Configuración) ── */
-export type Seccion = "comunidad" | "gamificacion" | "salud_pro" | "hogar_auto" | "noche" | "edu" | "fe_inm_autos" | "eventos" | "compa" | "soporte" | "apps" | "retencion" | "crecimiento" | "dinero" | "ciudades" | "despliegues" | "avisos" | "repartidor" | "colas" | "negocios";
+export type Seccion = "comunidad" | "gamificacion" | "salud_pro" | "hogar_auto" | "noche" | "edu" | "fe_inm_autos" | "eventos" | "compa" | "soporte" | "apps" | "retencion" | "crecimiento" | "dinero" | "ciudades" | "despliegues" | "avisos" | "repartidor" | "colas" | "negocios" | "alcohol";
 
 export type FilaConfig = {
   key: ClaveConfig; seccion: Seccion; label: Bi; help: Bi | null; unidad: Bi; min: number; max: number; def: number; v: number; cambiado: boolean;

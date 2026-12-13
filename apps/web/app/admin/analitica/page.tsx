@@ -1,3 +1,4 @@
+import { cifrasAlcohol } from "@/lib/admin-alcohol";
 import { requerir } from "@/lib/admin";
 import { appsAnalitica, busquedasSinResultado, compaSoporteAnalitica, comunidadAnalitica, confianza, contactosYVistas, dinero, embudo, embudos, eventosAnalitica, feInmAutos, fiestasTransporte,
   gente, hogarAuto, inscripcionesAnalitica, mercadosTiendas, noche, PERIODOS, retencionCohortes, saludPro } from "@/lib/admin-analitica";
@@ -12,7 +13,7 @@ import { Analitica, type DatosAnalitica } from "../Analitica";
    9g · Dinero, Hogar y Auto y Reportes (programados y el reporte diario); Resumen con el embudo hasta «el negocio aceptó», contactos desde semillas y
    vistas sin repetidos; Gente con la retención por cohorte y los embudos del vecino y del negocio; Búsquedas sin oferta con las búsquedas sin resultado.
    Todo se lee por la base de análisis (lib/db-analisis.ts). */
-const TABS = new Set(["sum", "ppl", "dinero", "trust", "sp", "ha", "mt", "ft", "no", "en", "ia", "com", "evt", "cpa", "apps", "nosup", "rep", "exp"]);
+const TABS = new Set(["sum", "ppl", "dinero", "trust", "sp", "ha", "mt", "ft", "no", "alc", "en", "ia", "com", "evt", "cpa", "apps", "nosup", "rep", "exp"]);
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requerir("analit", "ver");
   const [sp, l] = await Promise.all([searchParams, idioma()]);
@@ -26,6 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (tab === "nosup") [d.nosup, d.sinRes] = await Promise.all([sinOferta(s), busquedasSinResultado(s, 30)]);
   if (tab === "sp") d.sp = await saludPro(s, dias);
   if (tab === "ha") d.ha = await hogarAuto(s, dias);
+  if (tab === "alc") d.alc = await cifrasAlcohol(s); // 9al-7
   if (tab === "mt") d.mt = await mercadosTiendas(s, dias);
   if (tab === "ft") d.ft = await fiestasTransporte(s, dias);
   if (tab === "no") d.no = await noche(s, dias);

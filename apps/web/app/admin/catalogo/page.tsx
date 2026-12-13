@@ -1,10 +1,11 @@
 import { notFound } from "next/navigation";
 import { requerir } from "@/lib/admin";
 import { categoriaAdmin, categoriasAdmin, filtrosAdmin, frasesViviendaJusta, cargoDealer, historial, historialModulos, limitesPlan, moduloAdmin, modulosAdmin, segurosAdmin, SIN_POR_PAGINA, sinOferta, sinonimos } from "@/lib/admin-catalogo";
+import { alcoholCatalogo } from "@/lib/admin-alcohol";
 import { Catalogo, type DatosCatalogo } from "../Catalogo";
 
-/* ADM-CAT · Catálogo. ?tab= cats | syn | nosup | filt | mod | seg | vj | dealer · ?c= detalle de una categoría · ?f= sus filtros · ?m= un módulo. */
-const TABS = new Set(["cats", "syn", "nosup", "filt", "mod", "seg", "vj", "dealer"]);
+/* ADM-CAT · Catálogo. ?tab= cats | syn | nosup | filt | mod | seg | vj | dealer | alc · ?c= detalle de una categoría · ?f= sus filtros · ?m= un módulo. */
+const TABS = new Set(["cats", "syn", "nosup", "filt", "mod", "seg", "vj", "dealer", "alc"]);
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requerir("cat", "ver");
   const sp = await searchParams;
@@ -43,6 +44,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (tab === "vj") d.vj = { ...(await frasesViviendaJusta()), admin: s.role === "admin" };
   // Cargo del dealer (4ic): el tope de PA lo ve quien ve el Catálogo; solo un Admin lo cambia.
   if (tab === "dealer") d.dealer = { ...(await cargoDealer()), admin: s.role === "admin" };
+  // 9al-7 · Alcohol: reglas por licencia y direcciones sin alcohol; cada cambio lo confirma otra persona del equipo.
+  if (tab === "alc") { const [a, h] = await Promise.all([alcoholCatalogo(s), historial(["alcohol_rule", "alcohol_area"], null)]); d.alc = { ...a, historial: h }; }
   if (tab === "seg") { const [seg, h] = await Promise.all([segurosAdmin(), historial(["insurer"], null)]); d.seg = { filas: seg, historial: h }; }
   return <Catalogo d={d} />;
 }

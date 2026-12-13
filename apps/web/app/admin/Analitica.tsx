@@ -37,6 +37,7 @@ export type DatosAnalitica = {
   evt?: Awaited<ReturnType<typeof import("@/lib/admin-analitica").eventosAnalitica>>;
   cpa?: Awaited<ReturnType<typeof import("@/lib/admin-analitica").compaSoporteAnalitica>>;
   apps?: Awaited<ReturnType<typeof import("@/lib/admin-analitica").appsAnalitica>>;
+  alc?: import("@/lib/admin-alcohol").AlcCifras; // 9al-7 · Alcohol
 };
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : "—");
 
@@ -48,7 +49,7 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
   const E2 = (a: string, b: string) => dosIdiomas(!(d.l === "en"), a, b);
   const tabs: Bloque = { type: "tabs", items: ([["sum", "Resumen", "Overview"], ["ppl", "Gente y negocios", "People and businesses"], ["dinero", "Dinero", "Money"], ["trust", "Soporte y confianza", "Support and trust"],
     ["sp", "Doctores y Profesionales", "Doctors and Professionals"], ["ha", "Hogar y Auto", "Home and Auto"], ["mt", "Mercados y Tiendas", "Markets and Stores"], ["ft", "Fiestas y Transporte", "Parties and Transport"],
-    ["no", "Noche", "Nightlife"], ["en", "Educación · Niños · Deporte", "Education · Kids · Sports"], ["ia", "Iglesias · Bienes Raíces · Autos", "Churches · Real Estate · Cars"], ["com", "Comunidad", "Community"],
+    ["no", "Noche", "Nightlife"], ["alc", "Alcohol", "Alcohol"], ["en", "Educación · Niños · Deporte", "Education · Kids · Sports"], ["ia", "Iglesias · Bienes Raíces · Autos", "Churches · Real Estate · Cars"], ["com", "Comunidad", "Community"],
     ["evt", "Eventos", "Events"], ["cpa", "El Compa y Soporte", "El Compa and Support"], ["apps", "Apps", "Apps"], ["nosup", "Búsquedas sin oferta", "Searches without supply"], ["rep", "Reportes", "Reports"],
     ["exp", "Exportar", "Export"]] as const).map(([k, es, en]) => ({ l: E2(es, en), on: d.tab === k, onClick: () => ir(k) })) };
   const periodo: Bloque = { type: "chips", items: [7, 30, 90].map((n) => ({ l: E2(`${n} días`, `${n} days`), v: d.dias === n ? "selected" : "filter", onClick: () => ir(d.tab, n) })) };
@@ -212,6 +213,24 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
         ])]} />
         {ayuda.length ? <A.HBars label={E2("AYUDA · MOTIVOS", "HELP · REASONS")} help={E2(`${d.dias} días · Noche`, `${d.dias} days · Nightlife`)} items={ayuda.map((x) => ({ label: motivoAyuda(E2, x.reason, "noche"), width: `${Math.round((x.n / mx) * 100)}%`, color: "var(--tl-ink)", value: String(x.n) }))} />
           : <A.AdminNote tone="ok" icon="check">{E2("Nadie pidió ayuda con la noche en el período.", "Nobody asked for help with nightlife in the period.")}</A.AdminNote>}
+      </>);
+  } else if (d.tab === "alc" && d.alc) {
+    // 9al-7 · Alcohol (plan §7.6): solo cifras, de las ciudades de quien mira. Ninguna fila dice quién compró: el detalle vive en Transacciones › Con alcohol.
+    const a = d.alc, mx = Math.max(1, ...a.porCiudad.map((x) => x.n));
+    cuerpo = (
+      <>
+        <PanelBloques bloques={[{ type: "group", k: E2("PEDIDOS CON ALCOHOL", "ALCOHOL ORDERS") }, kpis([
+          { k: E2("ÚLTIMOS 7 DÍAS", "LAST 7 DAYS"), v: String(a.pedidos7), s: E2("pedidos con al menos un artículo 21+", "orders with at least one 21+ item"), dark: true },
+          { k: E2("ÚLTIMOS 30 DÍAS", "LAST 30 DAYS"), v: String(a.pedidos30), s: E2("todas las ciudades que ves", "every city you can see") },
+          { k: E2("NO SE ENTREGARON POR LA IDENTIFICACIÓN", "NOT HANDED OVER FOR ID"), v: String(a.sinId30), s: E2("30 días · sin identificación, menor, no coincide o tomado", "30 days · no ID, under 21, mismatch or intoxicated") },
+          { k: E2("CASOS ABIERTOS EN ALCOHOL", "OPEN ALCOHOL CASES"), v: String(a.casosAbiertos), s: E2("Colas › Alcohol", "Queues › Alcohol"), onClick: () => router.push("/admin/colas?cola=alc") },
+        ]), { type: "group", k: E2("LICENCIAS DE LICOR", "LIQUOR LICENSES") }, kpis([
+          { k: E2("EN LA COLA", "IN THE QUEUE"), v: String(a.licEnCola), s: E2("esperan verificación (dos personas)", "waiting for verification (two people)"), onClick: () => router.push("/admin/colas?cola=lic") },
+          { k: E2("VENCEN EN 30 DÍAS", "EXPIRE WITHIN 30 DAYS"), v: String(a.licPorVencer), s: E2("el negocio recibe avisos a 30, 7 y 1 día", "the business gets notices at 30, 7 and 1 day"), onClick: () => router.push("/admin/colas/licencias-licor") },
+          { k: E2("VENCIDAS", "EXPIRED"), v: String(a.licVencidas), s: E2("no venden alcohol hasta renovar", "they sell no alcohol until renewed") },
+        ])]} />
+        {a.porCiudad.some((x) => x.n) ? <A.HBars label={E2("PEDIDOS CON ALCOHOL POR CIUDAD", "ALCOHOL ORDERS BY CITY")} help={E2("30 días", "30 days")} items={a.porCiudad.map((x) => ({ label: x.ciudad, width: `${Math.round((x.n / mx) * 100)}%`, color: "var(--tl-ink)", value: String(x.n) }))} />
+          : <A.AdminNote tone="info" icon="info">{E2("Todavía no hay pedidos con alcohol. La venta sigue apagada en producción hasta quitar el candado.", "There are no alcohol orders yet. Sales stay off in production until the lock is removed.")}</A.AdminNote>}
       </>);
   } else if (d.tab === "en" && d.en) {
     // Educación · Niños · Deporte (4eg): solo cifras; nunca datos de un niño ni de un inscrito.

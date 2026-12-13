@@ -123,7 +123,11 @@ export async function platoGuardar(negocio: string, itemId: string, p: PlatoIn):
         `update items set section_id = $2::bigint, name = $3::jsonb, descr = $4::jsonb, price_cents = $5, tax_pct = $6, photos = $7, sell = $8, channels = $9,
                 sold_out = $10, sold_out_until = $11, sold_out_at = case when $10 and not sold_out then now() when not $10 then null else sold_out_at end,
                 stock_mode = $12, stock_left = $13, stock_par = $14, stock_day = ${hoyLocal}, max_qty = $15, tags = $16, extra_min = $17, featured = $18, avail = $19, av = $20::jsonb,
-                group_ids = $21::bigint[], unit = $23, shop_kind = $24, ebt = $25, age_min = $26, in_store_only = $27, size_label = $28::jsonb, restricted = $29, updated_at = now()
+                group_ids = $21::bigint[], unit = $23, shop_kind = $24,
+                -- 9al-7 · Un artículo con alcohol clasificado (Alcohol, acciones-alcohol.ts) sigue 21+, «alcohol» y sin EBT: solo «Quitar el alcohol» lo cambia.
+                ebt = case when alcohol_class is null then $25 else false end, age_min = case when alcohol_class is null then $26 else 21 end,
+                in_store_only = case when alcohol_class is null then $27 else in_store_only end, size_label = $28::jsonb,
+                restricted = case when alcohol_class is null then $29 else 'alcohol' end, updated_at = now()
           where id = $30::bigint and business_id = $1 and module = $22`, [...vals, itemId]);
     }
     // Tallas: las nuevas entran en 0 (se suben en Tu herramienta); las que se quitan quedan con removed_at.
