@@ -7534,4 +7534,11 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   `alc_devuelto`, con «volvió a la tienda» (domicilio) o «se quedó en la tienda» (mostrador); (2) la RAMP se exige SIEMPRE (también si la regla no la
   pide): `exige_ramp` queda sin uso; (3) a domicilio el negocio cierra la vuelta cuando el repartidor avisa, o si ya no está asignado, o pasados
   `alcohol_vuelta_espera_min` (45, de 15 a 240) desde la revisión fallida.
+- 9al-7 integrado (panel y admin del alcohol: colas, pausas del equipo, segunda persona, mostrador; 0444 y 0447, apagado): Opus lo escribió en tres
+  rondas, Fable lo revisó (NO LISTO → LISTO) y el orquestador revisó el delta final (0444 redefine tres funciones de 0442 con el cuerpo idéntico más la
+  pausa). Para mirar: (1) **pausas**: un artículo, un negocio o una cuenta que el equipo pausa deja de vender alcohol en el momento (catálogo incluido);
+  la pausa de una cuenta sigue a la persona tras una fusión; (2) **dos frenos** para «Lo recogió» en un pedido con alcohol (el de 9al-6 pide una revisión
+  del mostrador de los últimos 15 min; el de 9al-7 una revisión en regla): se quedan los dos como doble defensa; (3) hoy una cuenta pausada ve el texto
+  de «confirma que tienes 21» y el panel puede decir «ya puedes entregarlo» con una revisión de más de 15 min: los dos textos van a 9al-8;
+  (4) falta la captura del bloque de identificación en el pedido de mercado (va con las capturas de 9al-8).
 - Pendiente del fundador: F6 adenda de alcohol de DoorDash Drive (paso en persona); F7 el ajuste de `driveNoLlevaProhibidos` en 9al-12 necesita su OK (AM).

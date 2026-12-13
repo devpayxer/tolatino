@@ -19466,6 +19466,19 @@ const guardianes = {
       [L + "reparto-admin-vivo.ts", "cancelarEnvioEquipo", N, String.raw`db\(\), s\.id, e\.negocio`, /tramo_mover\(/],
       [L + "reparto-admin-vivo.ts", "volverABuscarEquipo", P, String.raw`db\(\), s\.id, l\.pide, \.\.\.\(l\.usuarios \?\? \[\]\)`, /tramo_mover\(/],
       [L + "reparto-admin-vivo.ts", "volverABuscarEquipo", N, String.raw`db\(\), s\.id, l\.negocio`, /tramo_mover\(/],
+      // (9al-7) El alcohol en el Super Admin: la licencia de licor (paso 1, paso 2 de otra persona, rechazar, revocar), pausar el alcohol de un negocio o
+      // un artículo, quitar el alcohol a una cuenta y cerrar su caso: su negocio o su persona se rechazan antes de escribir.
+      [A + "acciones-alcohol.ts", "licAlcProponer", N, String.raw`c, s\.id, l\.negocio, \.\.\.k\.negocios`, /update alcohol_confirmaciones|insert into alcohol_confirmaciones/],
+      [A + "acciones-alcohol.ts", "licAlcConfirmar", P, String.raw`c, s\.id, p\.propuso`, /update alcohol_confirmaciones|verificarLicenciaAlcohol\(/],
+      [A + "acciones-alcohol.ts", "licAlcConfirmar", N, String.raw`c, s\.id, l\.negocio`, /update alcohol_confirmaciones|verificarLicenciaAlcohol\(/],
+      [A + "acciones-alcohol.ts", "licAlcRechazar", N, String.raw`c, s\.id, l\.negocio`, /update alcohol_confirmaciones|rechazarLicenciaAlcohol\(/],
+      [A + "acciones-alcohol.ts", "licAlcRevocar", N, String.raw`c, s\.id, l\.negocio`, /update alcohol_confirmaciones|revocarLicenciaAlcohol\(/],
+      [A + "acciones-alcohol.ts", "hacer", N, String.raw`c, s\.id, negocio`, /insert into alcohol_bloqueos/],
+      [A + "acciones-alcohol.ts", "cuentaSinAlcohol", P, String.raw`c, s\.id, uid`, /insert into alcohol_bloqueos/],
+      [A + "acciones-alcohol.ts", "alcCasoCerrar", P, String.raw`c, s\.id, \.\.\.k\.cuentas`, /cuentaSinAlcohol\(c,|update queue_items/],
+      // Cancelar el paso 1 de una licencia es sobre un negocio; confirmar una regla o una zona, sobre quien la propuso.
+      [A + "acciones-alcohol.ts", "alcPropuestaCancelar", N, String.raw`c, s\.id, neg`, /update alcohol_confirmaciones/],
+      [A + "acciones-alcohol.ts", "alcCatalogoConfirmar", P, String.raw`c, s\.id, p\.propuso`, /update alcohol_confirmaciones|nuevaVersionRegla\(|agregarZona\(|retirarZona\(/],
     ];
     for (const [f, fn, regla, args, escribe] of SITIOS) {
       const b = cuerpoFn(sinComent(f), fn), m = new RegExp(String.raw`\n\s*if \(await ${regla}\(${args}\)\) return [^\n]*`).exec(b);
@@ -19565,6 +19578,8 @@ const guardianes = {
       [PL]: Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])),
       [AD]: { pagosPausar: [] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
       [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], devolverOtraVezTx: ["devolverOtraVez"], devueltaPorFueraTx: ["devueltaPorFuera"] }, [ACG]: { catPortada: [], catMosaico: [] },
+      [A + "acciones-alcohol.ts"]: { licAlcProponer: [], licAlcConfirmar: [], licAlcRechazar: [], licAlcRevocar: [], alcNegocioPausa: ["hacer"], alcArticuloPausa: ["hacer"],
+        alcCuenta: ["cuentaSinAlcohol"], alcCasoCerrar: ["cuentaSinAlcohol"], alcPropuestaCancelar: [], alcCatalogoConfirmar: [] },
       [AGM]: Object.fromEntries(["gamCuponAprobar", "gamCuponRechazar", "gamCuponCosto", "gamCuponPausar", "gamCuponActivar"].map((x) => [x, []])),
       [A + "acciones-soporte.ts"]: { sopDevolver: ["resolverYDevolver"], sopTomar: ["tomar"], sopTomarSiguiente: ["tomarSiguienteSop"], sopResponder: ["responder"], sopNota: ["notaInterna"],
         sopResolver: ["resolver"], sopEscalar: ["pasarAFinanzas"], sopUnir: ["unir"], sopReabrir: ["reabrir"], sopLigar: ["ligar"], sopOcultar: ["ocultarMensaje"], sopSoltar: ["soltar"] },
@@ -19623,6 +19638,7 @@ const guardianes = {
       [A + "acciones-notif.ts", ["plantillaEditar", "plantillaProbar", "plantillaPush"], "plantillas de avisos"],
       [A + "acciones-sistema.ts", ["flagGuardar", "mantenimientoProgramar", "mantenimientoCancelar", "verFotosSalud", "incidenteCerrar"], "Sistema: interruptores, mantenimiento y salud"],
       [ADR, ["driveConciliarOtraVez", "driveReporteSubir", "driveCargaAnular"], "conciliar otra vez un día de una ciudad, cargar el reporte de DoorDash o anular un CSV con dos firmas (motivo, ciudades del rol y auditoría): comparan, no deciden sobre el dinero de un negocio; la nota de una diferencia pasa por notaDriveDif"],
+      [A + "acciones-alcohol.ts", ["reglaProponer", "zonaProponer", "zonaRetirarProponer"], "proponer una regla o una zona sin alcohol de todo el estado o de una ciudad (paso 1: no es de un negocio ni de una persona; confirmarla, alcCatalogoConfirmar, exige otra persona con esSuPersona y la base)"],
       [ADR, ["driveLimitesGuardar", "driveCocinasCasa"], "los límites de DoorDash de una ciudad y su interruptor de cocinas de casa: de toda la ciudad, no de un negocio ni de una persona (con motivo, ciudad del rol y auditoría)"],
       [A + "acciones-textos.ts", ["idiomaAdmin", "ayudaPausar", "ayudaVolver", "ayudaEditar", "ayudaDeshacer", "legalRevisada", "legalPublicar", "legalRetirar", "cadenaEditar", "cadenaVolver", "cadenaEstado", "cadenaIngles",
         "rotuloEditar", "homeGuardar", "anuncioCrear", "anuncioRetirar", "pieFijar"], "textos, ayuda y páginas legales"],

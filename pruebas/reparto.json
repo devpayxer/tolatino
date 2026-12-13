@@ -104,7 +104,9 @@
    "qa6-dinero-estricto",
    "rsvadmin",
    "sqlsq2-novedades",
-   "sub-formatos"
+   "sub-formatos",
+   "alc9al7recoger",
+   "alc9al7pausa"
   ],
   [
    "em4e",
@@ -202,7 +204,8 @@
    "publica",
    "qa4-mandao",
    "tarAK",
-   "alc9al5direccion"
+   "alc9al5direccion",
+   "alc9al7rls"
   ],
   [
    "menu2a-f",
@@ -814,6 +817,9 @@
   "alc9al5horas": 3,
   "alc9al5direccion": 3,
   "alc9al5recorrido": 5,
-  "alc9al6": 5
+  "alc9al6": 5,
+  "alc9al7recoger": 3,
+  "alc9al7rls": 3,
+  "alc9al7pausa": 3
  }
 }

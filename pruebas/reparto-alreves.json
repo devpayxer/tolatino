@@ -321,6 +321,7 @@
   "alrevesAlcoholLicencia": 149,
   "alrevesAlcoholDinero": 142,
   "alrevesAlcoholVenta": 265,
-  "alrevesAlcoholLleva": 280
+  "alrevesAlcoholLleva": 280,
+  "alrevesAlcoholAdmin": 150
  }
 }

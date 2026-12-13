@@ -6439,6 +6439,11 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9dd-10** · Notas menores de la revisión del mercado devuelto (13 dic, Fable, no bloquean): (a) si el proceso cae a mitad de `devueltoPorDoorDash` (mercado.ts ~269-279) el cobro y el cierre se recuperan pero el evento `drive_returned` y los dos avisos no salen: meter update + evento en una transacción y avisos con candado propio; (b) `drive_deliveries_mover` (0422) rechaza pasar a vuelta sin `picked_up`: si se pierde la recogida y la primera lectura ya es `returned`, la entrega queda activa; en el catch de `drive_estado` anotar `picked_up` y reintentar; (c) paso 4 del barrido (drive-despacho.ts ~721-727) no cuenta `returned` en comida: añadir `or d.status = 'returned'` (hoy no se da: la comida va con `dispose`).
 
 ## Alcohol (9al) — lo que bloquea ENCENDER la venta (13 dic)
+- [ ] **→ 9s** · (alcohol, antes de encender) **Listas del panel sin paginar** (9al-7): propuestas (50), motivos (20) y artículos (500) se cortan en
+  ese tope; con más, pasar a paginación por cursor.
+- [ ] **→ 9s** · (alcohol, antes de encender) **«Apelable» sin camino** (9al-7): la pausa de una cuenta se marca apelable pero no hay flujo para apelar.
+- [ ] **→ 9s** · (alcohol, antes de encender) **Textos de 9al-8**: la cuenta pausada ve «confirma que tienes 21» (motivo «edad», `dato.pausa = cuenta`) y el
+  panel del mercado dice «ya puedes entregarlo» aunque la revisión pase de `alcohol_id_vigencia_min` (la base frena igual).
 - [ ] **→ 9s** · (alcohol, antes de encender) **Destino congelado** (9al-5): el pedido guarda lat, lng y estado al crearse; hoy la decisión y la revisión de entrega (9al-6) leen la dirección viva
   (editarla después cambia «fuera de PA», «direccion prohibida» y el radio de 200 m). Alcance mediano: `details.to` inmutable, `alcohol_puede_vender`
   con destino, guardián y e2e.
