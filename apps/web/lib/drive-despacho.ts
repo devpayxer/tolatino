@@ -760,7 +760,7 @@ export async function avisarSoporteAtascado(soloEntrega: string | null = null): 
              or d.support_reason like 'huerfana:%'
              or (d.support_reason in ('sin_respuesta', 'otra_cuenta') and ${VIVO.replace("status", "d.status")}))
         and not exists (select 1 from notifications n where n.ref_kind = (case when d.support_reason like 'huerfana:%' then 'drive_huerfana' else 'drive_soporte' end) and n.ref_id = d.id::text)
-        and exists (select 1 from staff_members m where m.status = 'active' and m.role in ('admin', 'finanzas') and (cardinality(coalesce(m.cities, '{}'::text[])) = 0 or d.city_id = any(m.cities)))
+        and exists (select 1 from staff_members e where e.status = 'active' and e.role = any(array['admin', 'finanzas']) and (cardinality(coalesce(e.cities, '{}'::text[])) = 0 or d.city_id = any(e.cities)))
       order by d.support_at limit 50`, [SOPORTE_HORAS, soloEntrega])).rows;
   let n = 0;
   for (const x of L) {

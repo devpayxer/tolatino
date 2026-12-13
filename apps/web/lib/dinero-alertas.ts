@@ -561,7 +561,7 @@ export async function driveReconSolaEnTx(c: Pick<import("pg").PoolClient, "query
   const a = (await c.query<{ id: string }>(`select a.id::text from money_alerts a where a.kind = 'drive_recon' and a.subject_id = $1 for update`, [sujeto])).rows[0];
   if (!a) return false;
   const ult = (await c.query<{ ult: string | null }>(`select (select n.action from money_alert_notes n where n.alert_id = $1::bigint order by n.at desc, n.id desc limit 1) as ult`, [a.id])).rows[0]?.ult;
-  if (ult === "resuelta_sola" || ult === "resuelta" || ult === "resuelta_a_mano") return false;
+  if (ult && ["resuelta_sola", "resuelta", "resuelta_a_mano"].includes(ult)) return false;
   await c.query(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'resuelta_sola', null, $2)`, [a.id, `${nota.es} · ${nota.en}`.slice(0, 500)]);
   return true;
 }
