@@ -24,6 +24,7 @@ import { filas as filasMapa, leer as leerMapa, problemas as problemasMapa, semil
 import { paginasLegales } from "../scripts/legal/indexar.mjs";
 import { alcoholLicencia } from "./fragmentos/alcohol-licencia.mjs";
 import { alcoholDinero } from "./fragmentos/alcohol-dinero.mjs";
+import { alcoholVenta } from "./fragmentos/alcohol-venta.mjs";
 import { BORRADOR as BORRADOR_LEGAL, CLAVES as CLAVES_LEGALES } from "../scripts/legal/forma.mjs";
 // 23 nov · Los terceros que reciben datos: la lista cerrada (docs/legal/terceros.json) contra el código y los textos.
 import { revisarTerceros } from "../scripts/legal/terceros.mjs";
@@ -3208,6 +3209,13 @@ const guardianes = {
   alcoholDinero() {
     alcoholDinero({ readFileSync, falla, ultimaFn, readdirSync });
   },
+
+  /* 9al-5 (BQ, CA; plan alcohol.md §4.1–4.2, §4.7, §9.1) · La venta de alcohol se decide en UN sitio (alcohol_puede_vender, falla cerrada, candado de producción,
+     banderas apagadas por ciudad), antes de retener, y la base la repite al confirmar; EL predicado de «es alcohol» en todas partes; el cupón no toma el
+     alcohol. La lógica vive en guardianes/fragmentos/alcohol-venta.mjs. Al revés: pruebas/alreves/alrevesAlcoholVenta.cjs. */
+  alcoholVentaDecidida() {
+    alcoholVenta({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent });
+  },
   alcoholSoloConLicencia() {
     alcoholLicencia({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent });
   },
@@ -5480,7 +5488,11 @@ const guardianes = {
       [/if \(p\.usados >= p\.uses\)/, "quedan usos"], [/if \(sub < p\.min\)/, "la compra mínima"]])
       if (!re.test(q)) falla(G, L, 0, `cuponDe revisa ${que}`);
     const c = cuerpoFn(sinComent(P), "crearPedido");
-    if (!/const r = await cuponDe\(c, b\.id, p\.cupon, userId, sub\);/.test(c) || !/cup = r; desc = r\.off;/.test(c)) falla(G, P, 0, "crearPedido toma el descuento de cuponDe (con su transacción y el candado del negocio)");
+    // 9al-5 · El cupón se calcula sobre lo que NO es alcohol (baseCupon) y no rebaja el impuesto del alcohol; es_alc es EL predicado de la base.
+    if (!/const baseCupon = L\.filter\(\(x\) => !x\.it\.es_alc\)\.reduce\(\(a, x\) => a \+ x\.unit \* x\.q, 0\);/.test(c) || !/const r = await cuponDe\(c, b\.id, p\.cupon, userId, baseCupon\);/.test(c) || !/cup = r; desc = r\.off;/.test(c)) falla(G, P, 0, "crearPedido toma el descuento de cuponDe sobre lo que NO es alcohol (baseCupon), con su transacción y el candado del negocio");
+    if ((c.match(/\bcuponDe\(/g) ?? []).length !== 1 || (c.match(/\bbaseCupon\s*=[^=>]/g) ?? []).length !== 1 || (c.match(/\bdesc\s*[-+*]?=[^=>]/g) ?? []).length !== 2 || (c.match(/\btax\s*[-+*]?=[^=>]/g) ?? []).length !== 1) falla(G, P, 0, "una sola llamada a cuponDe y nadie vuelve a asignar baseCupon, desc ni tax");
+    if (!/const impNoAlcohol = Math\.round\(L\.filter\(\(x\) => !x\.it\.es_alc\)\.reduce\(\(a, x\) => a \+ \(x\.unit \* x\.q \* x\.tax\) \/ 100, 0\)\);/.test(c) || !/const impAlcohol = Math\.round\(L\.filter\(\(x\) => x\.it\.es_alc\)\.reduce\(\(a, x\) => a \+ \(x\.unit \* x\.q \* x\.tax\) \/ 100, 0\)\);/.test(c) || !/const tax = impuestoConDescuento\(impNoAlcohol, baseCupon, desc\) \+ impAlcohol;/.test(c)) falla(G, P, 0, "el cupón no rebaja el impuesto del alcohol");
+    if (!/\$\{esAlcoholSql\("i"\)\} as es_alc/.test(sinComent(P))) falla(G, P, 0, "es_alc es EL predicado de la base (esAlcoholSql)");
     if (!/const total = sub - desc \+ tax \+ envio \+ propina \+ K\.servicio \+ K\.pequeno;/.test(c)) falla(G, P, 0, "el total resta el descuento del cupón");
     if (!/subtotal: sub - desc,/.test(c)) falla(G, P, 0, "la comisión se calcula sobre lo que paga el cliente (subtotal menos el cupón)");
     if (!/if \(cup\) await c\.query\(`insert into follower_coupon_uses/.test(c)) falla(G, P, 0, "el uso del cupón queda en follower_coupon_uses en la misma transacción");
@@ -12864,11 +12876,24 @@ const guardianes = {
     const fn = ultimaFn("legal_pages_antes");
     if (!/if new\.reviewed_by_counsel is null and legal_entorno\(\) <> 'pruebas' then\s+raise exception 'legal_revisado/.test(fn)) falla(G, M, 0, "la base no deja publicar sin reviewed_by_counsel fuera del sandbox");
     if (!/select coalesce\(\(select value #>> '\{\}' from platform_config where key = 'entorno'\), 'produccion'\)/.test(ultimaFn("legal_entorno"))) falla(G, M, 0, "legal_entorno() falla cerrada: sin la fila del sandbox, es producción");
+    // 9al-5 · La ÚNICA mención de 'entorno' permitida fuera de la semilla: la función que PROHÍBE escribirla (0442 › platform_config_alcohol_abogado). Se aparta
+    // solo el cuerpo de ESA función y solo si empieza por la condición, pide ser dueño de la tabla, lanza y no escribe nada; el resto del archivo se revisa igual.
+    // Los guardianes (run.mjs y sus fragmentos) nombran la llave para vigilarla, no la escriben.
+    const PROT = /create or replace function platform_config_alcohol_abogado\(\) returns trigger language plpgsql as \$\$[\s\S]*?\$\$;/g;
+    const protege = (m) => /as \$\$\s*begin\s+if \(coalesce\(case when tg_op = 'DELETE' then old\.key else new\.key end, ''\) in \('alcohol\.abogado_ok', 'entorno'\) or \(tg_op = 'UPDATE' and old\.key in \('alcohol\.abogado_ok', 'entorno'\)\)\)\s+and not pg_has_role\(current_user, \(select c\.relowner from pg_class c where c\.oid = 'platform_config'::regclass\), 'member'\) then\s+raise exception '[^']*'\s+using errcode = 'insufficient_privilege'/.test(m)
+      && !/\b(insert|update|delete|truncate|execute|perform|set_config|alter)\b/i.test(m.replace(/tg_op = '(INSERT|UPDATE|DELETE)'/g, "").replace(/raise exception '[^']*'/g, ""));
     for (const f of archivos) {
-      if (!/\.(sql|tsx?|mjs|cjs|js|sh|ya?ml)$/.test(f) || f.startsWith("infra/pruebas/semilla/") || f.startsWith("docs/") || f.startsWith("pruebas/") || f === "guardianes/run.mjs") continue;
-      const t = readFileSync(f, "utf8");
+      if (!/\.(sql|tsx?|mjs|cjs|js|sh|ya?ml)$/.test(f) || f.startsWith("infra/pruebas/semilla/") || f.startsWith("docs/") || f.startsWith("pruebas/") || f === "guardianes/run.mjs" || f.startsWith("guardianes/fragmentos/")) continue;
+      const t = f.startsWith("packages/db/migrations/") ? readFileSync(f, "utf8").replace(PROT, (m) => (protege(m) ? "" : m)) : readFileSync(f, "utf8");
       if (/platform_config[\s\S]{0,200}'entorno'|'entorno'[\s\S]{0,40}platform_config/.test(t) && !/key = 'entorno'\), 'produccion'/.test(t)) falla(G, f, 0, "platform_config «entorno» lo escribe solo la semilla del sandbox (infra/pruebas/semilla)");
       if (/^\s*\('entorno',/m.test(t) && /insert into config_keys/.test(t)) falla(G, f, 0, "«entorno» no es una clave de Configuración");
+    }
+    { // 9al-5 · Y la base lo IMPIDE: la última definición protege «entorno» y su disparador existe sobre insert, update y delete sin que nada lo quite.
+      const migs = archivos.filter((f) => /^packages\/db\/migrations\/.*\.sql$/.test(f)).sort().map((f) => readFileSync(f, "utf8").replace(/--.*$/gm, "")).join("\n");
+      const cuerpos = migs.match(PROT) ?? [];
+      if (!cuerpos.length || !protege(cuerpos[cuerpos.length - 1])) falla(G, "packages/db/migrations", 0, "platform_config «entorno» tiene que estar protegida en la base: solo el dueño de la tabla la crea, cambia, borra o renombra (platform_config_alcohol_abogado)");
+      const iT = migs.lastIndexOf("create trigger platform_config_alcohol_abogado before insert or update or delete on platform_config for each row execute function platform_config_alcohol_abogado();");
+      if (iT < 0 || /drop trigger (if exists )?platform_config_alcohol_abogado on platform_config|alter table (if exists )?platform_config disable trigger/i.test(migs.slice(iT))) falla(G, "packages/db/migrations", 0, "el disparador que protege «entorno» existe sobre insert, update y delete, y ninguna migración posterior lo quita ni lo apaga");
     }
     if (!existsSync(L)) return falla(G, L, 0, "falta lib/legal.ts");
     if (!/if \(ENTORNO === "produccion" && !v\.reviewed_by_counsel\) return \{ ok: false/.test(cuerpoFn(sinComent(L), "publicarLegal"))) falla(G, L, 0, "publicarLegal no publica sin revisión en el entorno de producción");

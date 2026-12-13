@@ -5,13 +5,19 @@ const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos 
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const M = 'packages/db/migrations/0135_legal.sql', L = 'apps/web/lib/legal.ts', X = 'scripts/legal/indexar.mjs', SEM = 'infra/pruebas/semilla/0053_legal.sql',
-  TE = 'docs/legal/us/terminos.es.md', TN = 'docs/legal/us/terminos.en.md', RT = 'apps/web/app/(app)/cookies/page.tsx', PL = 'apps/web/app/(app)/_legal/PaginaLegal.tsx';
+  A = 'packages/db/migrations/0442_alcohol_venta.sql', TE = 'docs/legal/us/terminos.es.md', TN = 'docs/legal/us/terminos.en.md', RT = 'apps/web/app/(app)/cookies/page.tsx', PL = 'apps/web/app/(app)/_legal/PaginaLegal.tsx';
 const casos = [
   // legalRevisado: la base deja publicar sin revisión, la base es «pruebas» sin la semilla, la app publica sin revisión en producción, el indexador publica
   ['legalRevisado', M, "if new.reviewed_by_counsel is null and legal_entorno() <> 'pruebas' then", "if false and legal_entorno() <> 'pruebas' then"],
   ['legalRevisado', M, "where key = 'entorno'), 'produccion')", "where key = 'entorno'), 'pruebas')"],
   ['legalRevisado', L, 'if (ENTORNO === "produccion" && !v.reviewed_by_counsel) return { ok: false', 'if (false) return { ok: false'],
   ['legalRevisado', X, "out.push(\"commit;\");", "out.push(\"update legal_pages set status = 'publicado';\"); out.push(\"commit;\");"],
+  // legalRevisado (9al-5): la función que protege «entorno» es la única excepción, y solo si de verdad protege; junto a ella no se escribe la llave
+  ['legalRevisado', A, "drop trigger if exists platform_config_alcohol_abogado on platform_config;", "insert into platform_config (key, value) values ('entorno', '\"pruebas\"');\ndrop trigger if exists platform_config_alcohol_abogado on platform_config;"],
+  ['legalRevisado', A, "drop trigger if exists platform_config_alcohol_abogado on platform_config;", "delete from platform_config where key in ('alcohol.abogado_ok', 'entorno');\ndrop trigger if exists platform_config_alcohol_abogado on platform_config;"],
+  ['legalRevisado', A, "    raise exception 'platform_config: alcohol.abogado_ok y entorno", "    return new; raise notice 'platform_config: alcohol.abogado_ok y entorno"],
+  ['legalRevisado', A, "  return case when tg_op = 'DELETE' then old else new end;\nend $$;\ndrop trigger if exists platform_config_alcohol_abogado", "  update platform_config set value = '1' where key = 'x';\n  return case when tg_op = 'DELETE' then old else new end;\nend $$;\ndrop trigger if exists platform_config_alcohol_abogado"],
+  ['legalRevisado', A, "  if (coalesce(case when tg_op = 'DELETE' then old.key", "  if false and (coalesce(case when tg_op = 'DELETE' then old.key"],
   // legalUnaFuente: una página sin su inglés, una ruta que escribe el texto a mano, la página que no lee de lib/legal, un enlace de afuera
   ['legalUnaFuente', TN, '## Who we are', '## Who we are\n## Extra'],
   ['legalUnaFuente', RT, '  return <PaginaLegal clave="cookies" searchParams={searchParams} />;', '  return <main><h1>Cookies</h1><p>To\'Latino usa solo las cookies que necesita para funcionar y ninguna de publicidad ni de terceros en ninguna de sus páginas web ni apps.</p></main>;'],
@@ -27,6 +33,8 @@ const casos = [
 const crear = [
   // legalRevisado: el código escribe la fila «entorno» (solo la semilla del sandbox)
   ['legalRevisado', 'apps/web/lib/zz9e.ts', 'import "server-only";\nexport const q = `insert into platform_config (key, value) values (\'entorno\', \'"pruebas"\')`;\n'],
+  // legalRevisado (9al-5): una migración posterior quita el disparador que protege «entorno»
+  ['legalRevisado', 'packages/db/migrations/9999_zz9e.sql', 'drop trigger if exists platform_config_alcohol_abogado on platform_config;\n'],
   // legalUnaFuente: un componente que copia un párrafo de los Términos
   ['legalUnaFuente', 'apps/web/app/zz9e.tsx', 'export const T = "To\'Latino muestra los negocios y te ayuda a pedir, reservar o pagar. Cada negocio es quien vende, presta el servicio y responde por lo que ofrece";\n'],
   // libroSoloInsercion: otro archivo que anota aceptaciones o las borra
