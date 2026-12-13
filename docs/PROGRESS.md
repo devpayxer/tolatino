@@ -5,6 +5,16 @@ _Actualizado: 11 dic 2026 (noche; ver «Ahora»). Antes: 6 dic 2026. Antes: 4 di
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
 _5 dic 2026 (noche). La sesión que orquesta sigue viva y se compacta (BD); esto es por si hay que retomar._
 
+**13 dic · estado real (manda sobre lo de abajo):**
+- `main` = `pruebas` = 84fe1835, servido. DoorDash de respaldo: 9dd-0 a 9dd-8 hechos (9dd-4 prohibidos, migración 0424, el 13 dic).
+  Además: BX (el negocio cancela un pedido aceptado con motivo, 0433), BY (stripe-mock con respaldo de Docker Hub), BZ (tasa de
+  cancelaciones: rojo desde 3 %, solo aviso), tope de 15 min al paso «entorno-pruebas» del CI (guardián ciEntornoSinTope), deMain de
+  subir.mjs carga todos sus imports (la vía rápida de diseño vuelve a poder usarse) e inestables arregladas (pan9dd6, adm4m, com5g, qa3-eventos, vid001).
+- En curso: 9dd-9 conciliación diaria con DoorDash (Opus, migración 0425).
+- Sigue, en orden: 9dd-11 índices (0426, con el `validate` aparte de 0424), 9dd-10 cierre (triángulo, ayuda, demo de la propina);
+  luego alcohol (BQ), Uber Direct (BR) y el plan de carteras (docs/diseno/plan/carteras.md).
+- Una migración sube sola; un cambio del CI sube solo. Lo del fundador: `docs/REVISION.md` (bloques DoorDash y BX).
+
 **11 dic (noche) · estado real (manda sobre lo de abajo, que es historia del 5 al 9 dic):**
 - Subido a `main` (d44970a6), lotes 1 a 4: QA1 a QA6, PERM (permisos por parte del panel), REP (barridos), COD (código bloqueado), DISP, OP1,
   9dd-1 (conexión DoorDash y simulador), 9dd-5 (etapa: independiente y Mandao en 2ª etapa), BO cargo de servicio 8 % y 9dd-2 (dinero de DoorDash:
