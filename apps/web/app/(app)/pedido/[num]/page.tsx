@@ -9,6 +9,7 @@ import { clienteVeRuta } from "@/lib/ruta";
 import { llamadaDisponiblePedido } from "@/lib/llamada";
 import { hiloDelCliente } from "@/lib/chat-cliente";
 import { driveDelPedido } from "@/lib/drive-cliente";
+import { alcoholDelPedido } from "@/lib/alcohol-pedido";
 import { Pedido } from "./Pedido";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ export const metadata: Metadata = { title: "Tu pedido · To'Latino" };
 export default async function Page({ params }: { params: Promise<{ num: string }> }) {
   const [{ num }, lang, u] = await Promise.all([params, idioma(), yo()]);
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/pedido/${num}`)}`);
-  const [p, a] = await Promise.all([pedidoDe(u.id, num, lang), ayudaDePedido(u.id, num)]);
+  const [p, a, alc] = await Promise.all([pedidoDe(u.id, num, lang), ayudaDePedido(u.id, num), alcoholDelPedido(u.id, num).catch(() => null)]);
   if (!p) notFound();
   // 8e · El mapa en vivo del repartidor: solo el cliente de ESTE pedido, desde «Recogí» (el SSE lo vuelve a revisar en cada cambio).
   const ruta = p.delivery && p.status === "confirmed" ? await clienteVeRuta(u.id, num) : false;
@@ -29,5 +30,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   // 9dd-7 · Si lo lleva DoorDash Drive (la entrega de SU pedido; sin entregas de Drive, null y la pantalla es la de siempre).
   const drive = p.delivery ? await driveDelPedido(u.id, num).catch(() => null) : null;
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
-  return <><Pedido p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede } : null} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Pedido p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede } : null} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} /><MomentoAvisos es={lang === "es"} /></>;
 }

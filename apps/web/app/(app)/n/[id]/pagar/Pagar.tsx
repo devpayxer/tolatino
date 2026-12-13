@@ -10,11 +10,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { DropPref, MenuPublico } from "@/lib/pedir";
 import { calc, carritoGuardado, entrega, EnvioGratis, guardarCarrito, guardarModo, limpiar, modoDe, modoGuardado, Modos, type Linea, type Modo } from "../MenuCliente";
-import { cuponPago, enviarPedido } from "../acciones-pedido";
+import { cuponPago, edadAlcohol, enviarPedido } from "../acciones-pedido";
 import { ofertaDrive } from "./acciones-drive";
 import type { OfertaDrive } from "@/lib/drive-cliente";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { useVerificacion } from "../../../pago/Verificacion";
+import { AvisoAlcohol, EdadAlcohol, RechazoAlcohol } from "../../../pago/EdadAlcohol";
+import { estadoFecha, fechaParaEnviar, TEXTO_MENOR, TEXTO_MOTIVO, textoAlcohol, type Bi as BiA } from "@/lib/alcohol-pantallas";
 import { uuid } from "@/lib/uuid";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -55,6 +57,10 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
   const [avisosDD, setAvisosDD] = useState(false);              // 9dd-7 · aceptó los avisos de DoorDash (TCPA)
   const [vueltaDD, setVueltaDD] = useState(0);                  // 9dd-7 · el servidor dijo que el cargo cambió: se vuelve a preguntar (si no, la clave vieja se reenvía sin fin)
   const [tipAmt, setTipAmt] = useState("");
+  // 9al-8 · Alcohol (plan alcohol §4.2): la edad se pide aquí (la fecha vive solo mientras se escribe y se manda una vez), el rechazo de la base se dice con su
+  // motivo y lo que se puede hacer. Todo detrás de las banderas del servidor: sin alcohol vendible no hay artículos 21+ en el menú y esta parte no sale.
+  const [fechaN, setFechaN] = useState(""), [confirmaE, setConfirmaE] = useState(false), [vigenteE, setVigenteE] = useState<boolean | null>(null), [errEdad, setErrEdad] = useState<string | null>(null);
+  const [alcErr, setAlcErr] = useState<{ motivo: string; dato: unknown; msg: BiA | null; items: string[] } | null>(null);
   // Cómo pagas: tarjeta (si el negocio cobra con tarjeta) o efectivo / en el local. La tarjeta se retiene al enviar.
   const [payK, setPayK] = useState<"card" | "cash">(pago ? "card" : "cash");
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []);
@@ -84,6 +90,11 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
   useEffect(() => { setCuando(est.later ? slotsAll[0]?.v ?? "asap" : "asap"); setVerHoras(false); }, [dl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const lines = cart ?? [];
+  const alcIds = lines.filter((l) => (m.items[l.id]?.edad ?? 0) > 0).map((l) => l.id), conAlcohol = alcIds.length > 0;
+  useEffect(() => { if (!conAlcohol) return; let vivo = true; void edadAlcohol().then((v) => { if (vivo) setVigenteE(v); }).catch(() => undefined); return () => { vivo = false; }; }, [conAlcohol]);
+  // Con alcohol: se entrega en la mano (nunca en la puerta) y se paga con tarjeta; la edad pide la fecha (o ya está confirmada) y la casilla.
+  const dropE: DropPref["drop"] = conAlcohol ? "mano" : drop;
+  const quitarAlcohol = (ids: string[]) => { const fuera = ids.length ? ids : alcIds, n = lines.filter((l) => !fuera.includes(l.id)); setCart(n); guardarCarrito(biz, n); setAlcErr(null); setError(null); setConfirmaE(false); setFechaN(""); };
   const C = calc(m, lines), ENT = entrega(m, lines, modo, es);
   const tipOn = dl && !!D?.tip;
   const tipC = !tipOn ? 0 : tip === "otro" ? Math.max(0, Math.min(10000, Math.round((parseFloat(tipAmt) || 0) * 100))) : tip === "p0" ? 0 : Math.round((C.sub * Number(tip.slice(1))) / 100);
@@ -119,6 +130,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
   const taxL = C.taxPct != null ? E2(`Impuestos (${C.taxPct}%)`, `Taxes (${C.taxPct}%)`) : E2("Impuestos", "Taxes");
   // No se puede enviar: zona, plato de un solo modo o mínimo (se dice por qué); delivery sin dirección o sin ubicar.
   const sinDir = dl && !dir, sinMapa = dl && !!dir && dir.mi == null;
+  const faltaEdad = conAlcohol && (!confirmaE || (vigenteE !== true && estadoFecha(fechaN) !== "ok")), pagoAlc = conAlcohol && !conTarjeta;
   const bloqueo = ENT.blk || soloP || (sinMapa ? E2("No encontramos tu dirección en el mapa. Revisa la calle y el número, o pide pickup.", "We couldn't find your address on the map. Check the street and number, or order pickup.") : "");
   const cta = sinDir ? E2("Agrega tu dirección", "Add your address") : ENT.blk ? ENT.blkS : soloP ? E2("Solo para recoger", "Pickup only") : `${E2("Enviar pedido · ", "Place order · ")}${money(total)}`;
   const auto = !!m.estado.auto && cuando === "asap"; // programado: lo acepta el negocio
@@ -127,7 +139,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
     : dl ? E2(`Pagas ${money(total)} en efectivo al recibir. No se cobra nada en la app.`, `You pay ${money(total)} in cash on delivery. Nothing is charged in the app.`)
     : E2(`Pagas ${money(total)} en el local al recoger. No se cobra nada en la app.`, `You pay ${money(total)} at the store when you pick up. Nothing is charged in the app.`);
   const sinPedidos = !est.canOrd;
-  const dropL = drop === "mano" ? E2("En la mano", "Hand it to me") : E2("Dejar en la puerta", "Leave at door");
+  const dropL = dropE === "mano" ? E2("En la mano", "Hand it to me") : E2("Dejar en la puerta", "Leave at door");
   const atL = AT.filter((a) => at.includes(a[0])).map((a) => (es ? a[1] : a[2]));
   const dirT = dir ? `${es ? LB(es)[dir.label] ?? "" : LB(es)[dir.label] ?? ""} · ${dir.street}` : "";
   const togAt = (k: string) => {
@@ -158,9 +170,12 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
     if (sinDir) { router.push(`/cuenta/direcciones/nueva?volver=${aqui}`); return; }
     if (bloqueo) { setError({ msg: bloqueo, menu: !!ENT.blk && !ENT.blk.includes(" mi ") }); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     if (buscaDrive) return;
+    // 9al-8 · Alcohol: la tarjeta y la edad primero, con su motivo a la vista (el servidor lo vuelve a decidir con la base al enviar).
+    if (pagoAlc) { setAlcErr({ motivo: "pago", dato: null, msg: null, items: [] }); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if (faltaEdad) { setError({ msg: !confirmaE && (vigenteE === true || estadoFecha(fechaN) === "ok") ? E2("Marca la casilla para confirmar tu edad.", "Check the box to confirm your age.") : E2("Escribe tu fecha de nacimiento para confirmar tu edad.", "Enter your date of birth to confirm your age."), menu: false }); document.querySelector("[data-alcohol-edad]")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
     if (OD && !avisosDD) { setError({ msg: E2("Marca que aceptas los avisos de DoorDash para seguir.", "Check that you accept DoorDash's messages to continue."), menu: false }); document.querySelector("[data-avisos-drive]")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
     if (conTarjeta && !tarjeta) { setHoja(true); return; }
-    setEnviando(true); setError(null);
+    setEnviando(true); setError(null); setAlcErr(null); setErrEdad(null);
     let anterior: string | undefined;
     if (intento.current.total !== null && intento.current.total !== total) { anterior = intento.current.clave; intento.current = { clave: uuid(), total }; }
     else intento.current.total = total;
@@ -170,7 +185,8 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
         negocio: biz, cuando, clave, modo, ...(anterior ? { anterior } : {}), visto: { envio: dl ? envioC : 0, propina: tipC, total }, lineas: lines.map((l) => ({ item: l.id, ch: l.ch, k: l.k, q: l.q, nota: l.nt })),
         pago: conTarjeta && tarjeta ? { tipo: "tarjeta", pm: tarjeta.pm } : { tipo: "efectivo" }, ...(cup ? { cupon: cup.code } : {}), regla: m.cargos.regla,
         ...(dl ? { reglaEntrega: OD?.clave ?? null, ...(OD ? { avisosDrive: avisosDD } : {}) } : {}),
-        ...(dl ? { direccion: dir?.id, propina: tipOn ? { k: tip, monto: tipC } : undefined, entrega: { drop, at, note: nota.trim(), guardar } } : {}),
+        ...(dl ? { direccion: dir?.id, propina: tipOn ? { k: tip, monto: tipC } : undefined, entrega: { drop: dropE, at, note: nota.trim(), guardar } } : {}),
+        ...(conAlcohol && vigenteE !== true && fechaParaEnviar(fechaN) ? { edad: fechaParaEnviar(fechaN)! } : {}),
       });
       if (r.ok) { vibrar("hecho"); guardarCarrito(biz, []); router.push(`/pedido/${r.numero}`); return; }
       if (r.entrar || r.perfil) { router.push(`/entrar?volver=${aqui}`); return; }
@@ -178,6 +194,16 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
       if (r.tarjeta && tarjeta) setDeclinada(tarjeta.pm);
       if (r.cupon) { setCup(null); setCupErr(es ? r.msg.es : r.msg.en); }
       if (r.cargos) { refrescar(router); setVueltaDD((x) => x + 1); } // la regla de cargos cambió: la pantalla trae la nueva y la persona ve el total antes de enviar otra vez
+      // 9al-8 · Alcohol: «menor» saca el alcohol del carrito y deja pedir lo demás; la fecha que no se pudo leer o la espera se dicen junto a la edad; el resto de los
+      // motivos de la base, con su texto y lo que se puede hacer. La fecha se olvida: nunca vuelve a la pantalla.
+      if (r.alcohol) {
+        const a = r.alcohol as { motivo: string; items: string[]; dato?: unknown };
+        setFechaN("");
+        if (a.motivo === "edad" && !r.edad) { quitarAlcohol(a.items); setError({ msg: es ? TEXTO_MENOR.es : TEXTO_MENOR.en, menu: false }); window.scrollTo({ top: 0, behavior: "smooth" }); setEnviando(false); return; }
+        if (a.motivo === "edad") { const t = textoAlcohol("edad", a.dato, r.msg); setErrEdad(es ? t.es : t.en); setAlcErr(a.dato && typeof a.dato === "object" && (a.dato as { pausa?: string }).pausa ? { motivo: "edad", dato: a.dato, msg: r.msg, items: a.items } : null); window.scrollTo({ top: 0, behavior: "smooth" }); setEnviando(false); return; }
+        setAlcErr({ motivo: a.motivo, dato: a.dato ?? null, msg: r.msg, items: a.items }); setError(null); window.scrollTo({ top: 0, behavior: "smooth" }); setEnviando(false); return;
+      }
+      if (r.edad) { setFechaN(""); setErrEdad(es ? r.msg.es : r.msg.en); window.scrollTo({ top: 0, behavior: "smooth" }); setEnviando(false); return; }
       setError({ msg: es ? r.msg.es : r.msg.en, menu: !!r.menu }); window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       setError({ msg: E2("No se pudo enviar. Revisa tu conexión y prueba de nuevo.", "Could not send. Check your connection and try again."), menu: false });
@@ -267,6 +293,8 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
       {lines.length > 0 && (
         <div className="mx-auto max-w-[1380px] lg:mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_372px] lg:items-start lg:gap-x-12 lg:gap-y-8">
           <div className="flex min-w-0 flex-col gap-3 px-4 pt-4 lg:gap-3.5 lg:p-0">
+            {alcErr && <RechazoAlcohol es={es} motivo={alcErr.motivo} dato={alcErr.dato} msg={alcErr.msg} items={alcErr.items.length ? alcErr.items : alcIds} nombres={(alcErr.items.length ? alcErr.items : alcIds).map((id) => m.items[id]?.name ?? "").filter(Boolean)}
+              onQuitar={() => quitarAlcohol(alcErr.items)} onPickup={dl && est.modes.includes("pickup") ? () => { cambiaModo("pickup"); setAlcErr(null); } : null} onTarjeta={pago ? () => { setPayK("card"); setAlcErr(null); } : null} />}
             {(error || sinPedidos) && (
               <div data-screen-label="Checkout · no se pudo enviar" role="alert" className="rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5">
                 <div className="flex items-start gap-[11px]">
@@ -338,9 +366,9 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
             {dl && dir && (
               <div data-screen-label="Checkout · cómo entregar" className={caja}>
                 <div className={K}>{E2("CÓMO TE LO ENTREGAMOS", "HOW WE DELIVER")}</div>
-                <div className="mt-[11px] grid grid-cols-2 gap-2">
-                  {([["mano", "users", E2("En la mano", "Hand it to me"), E2("Te lo entregan en persona", "Handed to you in person")], ["puerta", "home", E2("Dejar en la puerta", "Leave at door"), E2("Sin contacto", "No contact")]] as const).map(([k, ic, l, sub]) => {
-                    const on = drop === k;
+                <div className={`mt-[11px] grid gap-2 ${conAlcohol ? "grid-cols-1" : "grid-cols-2"}`}>
+                  {([["mano", "users", E2("En la mano", "Hand it to me"), conAlcohol ? E2("A una persona de 21 años o más, con su identificación", "To a person aged 21 or older, with ID") : E2("Te lo entregan en persona", "Handed to you in person")], ["puerta", "home", E2("Dejar en la puerta", "Leave at door"), E2("Sin contacto", "No contact")]] as const).filter(([k]) => !conAlcohol || k === "mano").map(([k, ic, l, sub]) => {
+                    const on = dropE === k;
                     return (
                       <button key={k} type="button" role="radio" aria-checked={on} onClick={() => setDrop(k)} className={`flex flex-col gap-2.5 rounded-[14px] border-[1.5px] bg-white p-3 text-left ${on ? "border-ink" : "border-ink/10"}`}>
                         <div className="flex items-center justify-between">
@@ -352,6 +380,7 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
                     );
                   })}
                 </div>
+                {conAlcohol && <div data-alcohol-sin-puerta className="mt-2.5 flex items-start gap-2 text-pretty text-[12px] font-medium leading-[1.5] text-ink/70"><span className="grid flex-none pt-0.5"><Icon name="shield" size={13} color="var(--tl-ink)" /></span>{E2("Un pedido con alcohol nunca se deja en la puerta.", "An alcohol order is never left at the door.")}</div>}
                 <div className="mt-3.5 font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E2("AL LLEGAR", "ON ARRIVAL")}</div>
                 <div className="mt-2 flex flex-wrap gap-[7px]">{AT.map(([k, a, b]) => <Chip key={k} variant={at.includes(k) ? "selected" : "filter"} onClick={() => togAt(k)}>{es ? a : b}</Chip>)}</div>
                 <div className="mt-3.5 flex items-baseline justify-between gap-2.5"><span className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E2("INSTRUCCIONES PARA EL REPARTIDOR", "NOTES FOR THE DRIVER")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length}/200</span></div>
@@ -398,6 +427,8 @@ export function Pagar({ m, es, pago, acepta = false }: { m: MenuPublico; es: boo
                 <a href="/privacidad" target="_blank" rel="noopener" className="mt-2 inline-flex min-h-11 items-center text-[12px] font-bold text-action">{E2("Cómo usamos tus datos", "How we use your data")}</a>
               </div>
             )}
+            {conAlcohol && <EdadAlcohol es={es} vigente={vigenteE} fecha={fechaN} setFecha={(v) => { setFechaN(v); setErrEdad(null); }} confirma={confirmaE} setConfirma={(v) => { setConfirmaE(v); setError(null); }} entrega={dl ? "delivery" : "pickup"} errorEdad={errEdad} />}
+            {pagoAlc && <AvisoAlcohol tono="info" icon="card" id="pago-tarjeta" t={es ? TEXTO_MOTIVO.pago.es : TEXTO_MOTIVO.pago.en} />}
             <div className={caja}>
               <div className={K}>{E2("PAGO", "PAYMENT")}</div>
               <div role="tablist" onKeyDown={flechas} className="mt-[11px] flex gap-1.5 rounded-[14px] bg-ink/5 p-1">
