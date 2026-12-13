@@ -272,6 +272,10 @@ export async function devueltoPorDoorDash(opId: string): Promise<boolean> {
   if (!u.rowCount) return false;
   await db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'drive_returned', 'system', $2::jsonb)`,
     [opId, JSON.stringify({ es: "DoorDash no pudo entregarlo y lo devolvió a la tienda", en: "DoorDash could not deliver it and returned it to the store" })]);
+  // Los avisos (0437, como DoorDash e Instacart «no pudimos entregar»): al cliente, qué pasó y que se cobra lo preparado (el monto llega en merc_cobrado, al
+  // cobrar); al negocio, que vuelve a su tienda. Una vez: solo quien cerró el pedido (el update de arriba) llega aquí.
+  const n = (await db().query<{ num: string }>(`select number as num from operations where id = $1::bigint`, [opId])).rows[0]?.num;
+  if (n) { await avisar(n, "merc_devuelto", {}).catch(() => undefined); await avisar(n, "biz_merc_devuelto", {}).catch(() => undefined); }
   await liquidarMercado(opId).catch(() => undefined);
   return true;
 }
@@ -648,10 +652,8 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
       await ev(c, o.id, d === "camino" ? "on_the_way" : "ready", "member", actorId, d === "camino" ? { es: "Va en camino", en: "On the way" } : rep ? { es: "Listo · sale con el repartidor", en: "Ready · goes out with the driver" } : { es: "Listo para recoger", en: "Ready for pickup" });
       despues = rep ? async () => { await (await import("./repartidor-auto")).asignarSolos({ negocio, numero }).catch(() => 0); }
         : drv ? async () => {
-          // 9dd-10 · Pesado temprano: DoorDash espera a la franja que eligió el cliente (como el repartidor del mercado, repartidor-auto); a su hora lo manda el barrido.
-          const DD = await import("./drive-despacho");
-          if (!(await DD.driveASuHora(db(), o.id))) return;
-          if (!(await DD.respaldoDrive(negocio, numero, "nadie_en_linea").catch(() => false))) await avisar(numero, "merc_listo", {});
+          // 9dd-10 · Pesado temprano: DoorDash espera a la franja que eligió el cliente (respaldoDrive mira A SU HORA y dice «lo llevará»); a su hora lo manda el barrido.
+          if (!(await (await import("./drive-despacho")).respaldoDrive(negocio, numero, "nadie_en_linea").catch(() => false))) await avisar(numero, "merc_listo", {});
         }
         : () => avisar(numero, d === "camino" ? "merc_camino" : "merc_listo", {});
       return { ok: true };
@@ -673,6 +675,8 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
     if (o.mode === "delivery" && o.driver) return no("Lo lleva el repartidor: él marca «Entregado» con la prueba. Si no puede terminarlo, quítale el pedido y márcalo tú.", "The driver has it: they mark it “Delivered” with proof. If they cannot finish it, remove them from the order and mark it yourself.");
     // 9dd-3 · Lo lleva DoorDash: «Entregado» lo dice DoorDash (y ahí se cobra lo real: entregadoPorDoorDash).
     if (o.mode === "delivery" && (await (await import("./drive-despacho")).driveVivo(c, o.id))) return no("Lo lleva DoorDash: se marca entregado solo cuando DoorDash lo entrega.", "DoorDash has it: it is marked delivered only when DoorDash delivers it.");
+    // 9dd-10 (revisión) · DoorDash lo DEVOLVIÓ a la tienda: no se entregó; se cierra como devuelto (devueltoPorDoorDash, también desde el barrido), nunca «Entregado».
+    if (o.mode === "delivery" && (await c.query(`select 1 from drive_deliveries where operation_id = $1::bigint and status = 'returned'`, [o.id])).rowCount) return no("DoorDash lo devolvió a la tienda: no se entregó. El pedido se cierra como devuelto.", "DoorDash returned it to the store: it was not delivered. The order closes as returned.");
     if (o.mode === "delivery" && o.detail === "listo") return no("Primero «Va en camino» (o dáselo a un repartidor).", "First “On the way” (or give it to a driver).");
     await c.query(`update operations set status = 'done', status_detail = 'done', stage = $2, done_at = now(), updated_at = now() where id = $1::bigint`, [o.id, o.mode === "delivery" ? "delivered" : "picked_up"]);
     await ev(c, o.id, o.mode === "delivery" ? "delivered" : "picked_up", "member", actorId, o.mode === "delivery" ? { es: "Entregado", en: "Delivered" } : { es: "Lo recogió", en: "Picked up" });

@@ -10,6 +10,10 @@
 //   3. DoorDash lo DEVUELVE a la tienda (return_to_pickup → returned): el pedido se cierra (sin «Entregado»), se cobra lo real como en la culpa del
 //      cliente (§4.8, BO #4) y el dinero se cierra una vez: «customer_fault» con el recobro al negocio (fee + propina) y la vuelta (60 %) que pone
 //      To'Latino los primeros 60 días; leerlo otra vez no hace nada dos veces.
+//   4. (revisión) El proceso cae entre anotar «returned» y cerrar el pedido (devueltoPorDoorDash falla una vez): el pedido queda «en camino», la tienda NO
+//      puede marcarlo «Entregado» y el barrido (paso 3, cerrarSiFalta) lo cierra como devuelto, lo cobra y cierra el dinero.
+//   5. (revisión) El tercer camino: «Ofrecer solo» (auto_offer) con la regla «Si mi equipo no puede» ofrece el programado a rep_programado_min (30): sin
+//      nadie en línea, respaldoDrive NO lo manda antes de 20 min (ni avisa «nadie»); a 20, sí, con su pickup_time.
 // Precondiciones propias (corre dos veces seguidas): sus negocios, su cliente y sus pedidos; enciende «reparto.drive» en hzl solo mientras corre y lo deja
 // como estaba. Guardianes driveProgramadoASuHora y driveMercadoDevuelto; al revés: alrevesDriveProgramado.
 const ENT = require('../lib/entorno.cjs');
@@ -49,8 +53,9 @@ const TOP = cargar('apps/web/lib/topes.ts', { './db': D, './cifrado': { huella: 
 const DP = cargar('apps/web/lib/drive-proveedor.ts', { './db': D, './topes': TOP, './entorno': { ENTORNO: 'pruebas' } });
 const RC = cargar('apps/web/lib/reparto-comun.ts');
 // El despacho y el mercado se llaman el uno al otro (el despacho cierra el pedido del mercado; «Está listo» llama al despacho): el mercado entra por su nombre.
-let MER = null;
-const merc = { entregadoPorDoorDash: (...a) => MER.entregadoPorDoorDash(...a), devueltoPorDoorDash: (...a) => MER.devueltoPorDoorDash(...a) };
+let MER = null, caeUnaVez = false;
+const merc = { entregadoPorDoorDash: (...a) => MER.entregadoPorDoorDash(...a),
+  devueltoPorDoorDash: async (...a) => { if (caeUnaVez) { caeUnaVez = false; throw new Error('el proceso cayó'); } return MER.devueltoPorDoorDash(...a); } };
 const DD = cargar('apps/web/lib/drive-despacho.ts', { './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': RC, './avisos': avisos,
   './cobros': cobros, './mercado': merc, './correo/recibos': { reciboPedido: async () => undefined }, './drive-firmas': { barridoFirmasDrive: async () => 0, FIRMA_HORAS: 24 } });
 const MG = cargar('apps/web/lib/margenes.ts', { './db': D, './admin': { auditar: async () => undefined }, './pagos/pasarela': { pasarela: P } });
@@ -60,6 +65,11 @@ MER = cargar('apps/web/lib/mercado.ts', { './dias-especiales': {}, './cobros': c
 const STAFF = cargar('apps/web/lib/drive-staff.ts', { './admin': { auditar: async () => undefined }, './db': D, './drive-despacho': DD, './drive-dinero': DR });
 const CX = cargar('apps/web/lib/pedido-cancelar.ts', { './db': D, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './pedido-cancelar-comun': cargar('apps/web/lib/pedido-cancelar-comun.ts'),
   './drive-staff': STAFF, './pedidos': { devolver: async () => undefined }, './dinero-alertas': alertas, './avisos': avisos });
+
+// La oferta sola (repartidor-auto real) con rep_programado_min = 30 y nadie del equipo en línea (la respuesta de ofrecer sin repartidores en línea).
+const RA = cargar('apps/web/lib/repartidor-auto.ts', { './config': { valor: async (k) => (k === 'rep_programado_min' ? 30 : 2) }, './db': D, './reparto-comun': RC, './avisos': avisos,
+  './barrido-uno': cargar('apps/web/lib/barrido-uno.ts'), './drive-despacho': DD,
+  './repartidor-ofertas': { ofrecer: async () => ({ ok: false, msg: { es: 'Ningún repartidor está en línea ahora.', en: 'No driver is online now.' } }) } });
 
 const telNuevo = () => require('../lib/telefono-libre.cjs').telNuevo(q1);
 async function negocio(suf, o = {}) {
@@ -217,6 +227,8 @@ async function main() {
     await DD.barridoDrive();
     V = await entregas(M2.op);
     ok(V.length === 1 && V[0].status === 'created' && cotizaciones() === c3 + 1, `a 15 min de su franja, el barrido lo manda (${JSON.stringify(V.map((x) => x.status))})`);
+    const cuerpoM2 = V[0] ? SIM.entregasDd.get(V[0].ext)?.cuerpo ?? {} : {}, franjaM2 = new Date((await q1(`select scheduled_at from operations where id = $1::bigint`, [M2.op])).scheduled_at).getTime();
+    ok(!!cuerpoM2.pickup_time && Math.abs(new Date(cuerpoM2.pickup_time).getTime() - franjaM2) < 2000, `con la hora de su franja como pickup_time (no la de «Está listo»: ${cuerpoM2.pickup_time})`);
 
     console.log('3 · DoorDash lo devuelve a la tienda (return_to_pickup): el pedido y el dinero se cierran');
     const d1 = (await entregas(M1.op))[0];
@@ -243,6 +255,45 @@ async function main() {
       'leerlo otra vez (aviso, barrido, reparar el mercado) no cierra, no cobra ni recobra dos veces');
     const mk = await MER.pasoMercado(BM.id, M1.num, 'entregado', dueno);
     ok(!mk.ok, `y el mercado ya no lo puede marcar «Entregado» (${mk.ok ? 'ok' : mk.msg.es})`);
+    ok(avisados.filter((x) => x === `merc_devuelto:${M1.num}`).length === 1 && avisados.filter((x) => x === `biz_merc_devuelto:${M1.num}`).length === 1,
+      'avisos una vez: al cliente («no se pudo entregar», se cobra lo preparado) y al negocio («vuelve a tu tienda»)');
+
+    console.log('4 · El proceso cae entre «returned» y cerrar el pedido: el barrido lo termina');
+    const M3 = await mercado(BM, u, 10);
+    await MER.pasoMercado(BM.id, M3.num, 'listo', dueno);
+    const d3 = (await entregas(M3.op))[0];
+    caeUnaVez = true;
+    for (const e of ['confirmed', 'picked_up', 'enroute_to_dropoff', 'enroute_to_return', 'arrived_at_return', 'returned']) { SIM.avanzarDd(d3.ext, e); await DD.sincronizarDrive(d3.id, 'webhook').catch(() => undefined); }
+    const o3a = await q1(`select status, status_detail as det from operations where id = $1::bigint`, [M3.op]);
+    ok(!caeUnaVez && (await entregas(M3.op))[0].status === 'returned' && o3a.status === 'confirmed' && (await q1(`select count(*)::int as n from drive_closures where operation_id = $1::bigint`, [M3.op])).n === 0
+      && (await q1(`select status from payments where operation_id = $1::bigint and kind = 'full'`, [M3.op])).status === 'held',
+      `cayó: la entrega quedó «returned» y el pedido sin cerrar ni cobrar (${o3a.status}/${o3a.det})`);
+    const mk3 = await MER.pasoMercado(BM.id, M3.num, 'entregado', dueno);
+    ok(!mk3.ok && /devolvió/.test(mk3.msg?.es ?? ''), `mientras tanto la tienda no lo puede marcar «Entregado» (${mk3.ok ? 'ok' : mk3.msg.es})`);
+    await DD.barridoDrive();
+    const o3 = await q1(`select status, stage, status_detail as det from operations where id = $1::bigint`, [M3.op]);
+    const p3 = await q1(`select status, amount_cents as cobrado from payments where operation_id = $1::bigint and kind = 'full'`, [M3.op]);
+    const k3 = await q1(`select k.closing from drive_closures k where k.operation_id = $1::bigint`, [M3.op]);
+    ok(o3.status === 'done' && o3.det === 'devuelto' && o3.stage !== 'delivered' && p3.status === 'captured' && p3.cobrado === M3.est && k3?.closing === 'customer_fault',
+      `el barrido (paso 3) lo cierra como devuelto, lo cobra y cierra el dinero una vez (${o3.status}/${o3.det}, ${p3.status} ${p3.cobrado}, ${k3?.closing})`);
+    await DD.barridoDrive();
+    ok((await q1(`select count(*)::int as n from drive_closures where operation_id = $1::bigint`, [M3.op])).n === 1 && avisados.filter((x) => x === `merc_devuelto:${M3.num}`).length === 1, 'otra vuelta del barrido no hace nada dos veces');
+
+    console.log('5 · «Ofrecer solo» con «Si mi equipo no puede»: el programado no sale a DoorDash antes de su hora');
+    const B5 = await negocio('ao'); await regla(B5.id, dueno, { modo: 'fallback' });
+    await q(`update delivery_settings set auto_offer = true where business_id = $1`, [B5.id]);
+    const F5 = await comida(B5, u, { prog: 40, listo: 25 });
+    const c5 = cotizaciones();
+    await RA.asignarSolos({ negocio: B5.id, numero: F5.num });
+    await DD.barridoDrive();
+    ok((await entregas(F5.op)).length === 0 && cotizaciones() === c5 && !nadie(F5.num) && !(await q1(`select details ? 'rep_nadie' as x from operations where id = $1::bigint`, [F5.op])).x,
+      'a 25 min (dentro de los 30 de la oferta sola), nadie en línea: ni DoorDash ni «Nadie tomó el pedido»; espera su hora');
+    await aMinutos(F5.op, 20);
+    await RA.asignarSolos({ negocio: B5.id, numero: F5.num });
+    V = await entregas(F5.op);
+    const cuerpo5 = V[0] ? SIM.entregasDd.get(V[0].ext)?.cuerpo ?? {} : {}, listo5 = new Date((await q1(`select ready_at from operations where id = $1::bigint`, [F5.op])).ready_at).getTime();
+    ok(V.length === 1 && V[0].status === 'created' && V[0].razon === 'nadie_en_linea' && !nadie(F5.num) && Math.abs(new Date(cuerpo5.pickup_time ?? 0).getTime() - listo5) < 2000,
+      `a 20 min, la oferta sola lo manda a DoorDash (${JSON.stringify(V.map((x) => x.status + '/' + x.razon))}) con su pickup_time`);
 
     console.log(`   · ${checks} comprobaciones en ${Math.round((Date.now() - t0) / 1000)} s`);
   } finally {

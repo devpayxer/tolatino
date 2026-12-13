@@ -11,7 +11,8 @@ let bien = 0, total = 0;
 const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } else console.log(`  ✗ ${m}`); };
 
 const MA = 'apps/web/app/admin/Margenes.tsx', LM = 'apps/web/lib/margenes.ts', DS = 'apps/web/lib/drive-despacho.ts', ME = 'apps/web/lib/mercado.ts',
-  EST = 'apps/web/app/(app)/mercado/[num]/MercadoEstado.tsx', MC = 'apps/web/lib/mi-cuenta.ts', MP = 'apps/web/app/panel/MercadoPanel.tsx';
+  EST = 'apps/web/app/(app)/mercado/[num]/MercadoEstado.tsx', MC = 'apps/web/lib/mi-cuenta.ts', MP = 'apps/web/app/panel/MercadoPanel.tsx',
+  RA = 'apps/web/lib/repartidor-auto.ts', MG = 'packages/db/migrations/0437_mercado_devuelto_avisos.sql';
 const C = 'controlAdminConLector', P = 'driveProgramadoASuHora', D = 'driveMercadoDevuelto';
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, reemplazo, debe caer]
@@ -22,23 +23,34 @@ const casos = [
   [C, 'la regla nueva pone el tope en 0 en vez de copiar el de la anterior', LM, 'v.pequenoBajo, v.pequenoCargo, a.drive_tope, aTreinta', 'v.pequenoBajo, v.pequenoCargo, 0, aTreinta', true],
   [C, 'control: «Preparado» en un comentario no cuenta', MA, 'E2("LO QUE RIGE AHORA", "WHAT APPLIES NOW")', '/* Preparado: nada */ E2("LO QUE RIGE AHORA", "WHAT APPLIES NOW")', false],
   [C, 'control: otro texto del grupo', MA, 'E2("LO QUE RIGE AHORA", "WHAT APPLIES NOW")', 'E2("LO QUE APLICA HOY", "WHAT APPLIES TODAY")', false],
-  // 2 · El programado, a su hora.
+  // 2 · El programado, a su hora (los tres caminos: barrido, respaldoDrive, y por él la oferta sola y «Está listo»).
   [P, 'el barrido manda lo programado sin esperar su hora', DS, '        and ${A_SU_HORA}\n', '', true],
   [P, 'el barrido vuelve a mirar ready_at para el mercado (el pesado temprano se va horas antes)', DS, '        and ${A_SU_HORA}\n', "        and (o.scheduled_at is null or o.ready_at <= now() + interval '20 minutes')\n", true],
-  [P, 'A_SU_HORA usa ready_at también para el mercado', DS, "(case when o.kind = 'market_order' then o.scheduled_at else o.ready_at end)", 'o.ready_at', true],
+  [P, 'RECOGER usa ready_at también para el mercado (su ready_at es el de «Está listo»)', DS, "(case when o.kind = 'market_order' and o.scheduled_at is not null then o.scheduled_at else o.ready_at end)", 'o.ready_at', true],
   [P, 'A_SU_HORA a 60 minutos', DS, 'export const A_SU_HORA_MIN = 20;', 'export const A_SU_HORA_MIN = 60;', true],
   [P, 'driveASuHora no mira la hora (siempre sí)', DS, 'where o.id = $1::bigint and ${A_SU_HORA}`, [opId])).rowCount;', 'where o.id = $1::bigint`, [opId])).rowCount;', true],
-  [P, '«Está listo» del mercado no espera a su franja', ME, '          if (!(await DD.driveASuHora(db(), o.id))) return;\n', '', true],
-  [P, 'la hora de recogida no va a DoorDash', DS, "case when o.ready_at > now() + interval '10 minutes' then to_char(o.ready_at at time zone 'UTC'", "case when false then to_char(o.ready_at at time zone 'UTC'", true],
+  [P, 'respaldoDrive manda sin mirar la hora (la oferta sola a 30 min y «Está listo» lo mandan ya)', DS, '  if (!(await driveASuHora(db(), op.id))) return true;\n', '', true],
+  [P, 'respaldoDrive mira la hora después de mandar', DS, '  if (!(await driveASuHora(db(), op.id))) return true;\n  const m = await mandarDrive(op.id, razon);', '  const m = await mandarDrive(op.id, razon);\n  if (!(await driveASuHora(db(), op.id))) return true;', true],
+  [P, '«Está listo» del mercado manda a DoorDash por fuera de respaldoDrive', ME, '.respaldoDrive(negocio, numero, "nadie_en_linea")', '.mandarDrive(o.id, "nadie_en_linea").then((m) => m.ok)', true],
+  [P, 'la oferta sola manda a DoorDash por fuera de respaldoDrive', RA, '.respaldoDrive(biz, numero, razon)', '.mandarDrive(biz, razon).then((m) => m.ok)', true],
+  [P, 'la hora de recogida no va a DoorDash', DS, "case when ${RECOGER} > now() + interval '10 minutes' then to_char(${RECOGER} at time zone 'UTC'", "case when false then to_char(o.ready_at at time zone 'UTC'", true],
+  [P, 'el mercado manda a DoorDash la hora de «Está listo», no la de su franja', DS, "case when ${RECOGER} > now() + interval '10 minutes' then to_char(${RECOGER} at time zone 'UTC'", "case when o.ready_at > now() + interval '10 minutes' then to_char(o.ready_at at time zone 'UTC'", true],
   [P, 'control: otro aviso cuando no hay repartidor', ME, 'avisar(numero, "merc_listo", {})', 'avisar(numero, "merc_listo", { x: 1 })', false],
-  // 3 · El mercado devuelto.
-  [D, 'la devolución no cierra el pedido del mercado (queda «en camino», retenido)', DS, '    if (k === "market_order") await (await import("./mercado")).devueltoPorDoorDash(opId);\n', '', true],
-  [D, 'el cierre del dinero va antes del cobro (cerrarDrive no encuentra el cobro)', DS, '    if (k === "market_order") await (await import("./mercado")).devueltoPorDoorDash(opId);\n    await cerrarSiFalta(entrega);', '    await cerrarSiFalta(entrega);\n    if (k === "market_order") await (await import("./mercado")).devueltoPorDoorDash(opId);', true],
+  // 3 · El mercado devuelto (y entregado): se cierra y se cobra en cerrarSiFalta, también desde el barrido.
+  [D, 'efectos «returned» no cierra (ni el mercado ni el dinero)', DS, '    // El cierre del pedido del mercado y su cobro van DENTRO de cerrarSiFalta (antes de cerrarDrive): un solo camino, también para el barrido.\n    await cerrarSiFalta(entrega);\n', '', true],
+  [D, 'cerrarSiFalta no cierra el mercado devuelto (si el proceso cae, queda «en camino» y se suelta sin cobrar)', DS, '    if (d.status === "returned") await M.devueltoPorDoorDash(d.op).catch(() => undefined);\n    else if', '    if', true],
+  [D, 'cerrarSiFalta no cierra el mercado entregado', DS, '    else if (await M.entregadoPorDoorDash(d.op).catch(() => false)) await (await import("./avisos")).avisarEntregado(d.op).catch(() => undefined);\n', '', true],
+  [D, 'el cierre del mercado después de la salida temprana (con el cierre del dinero hecho o en soporte no se cobra)', DS, '  if (!d || d.cerrada || !d.aceptada || d.soporte) return;\n  const cierre', '  const cierre', true],
   [D, 'el devuelto se marca «Entregado»', ME, "set status = 'done', status_detail = 'devuelto', done_at = now()", "set status = 'done', status_detail = 'devuelto', stage = 'delivered', done_at = now()", true],
-  [D, 'el devuelto no cobra lo real', ME, 'returned it to the store" })]);\n  await liquidarMercado(opId).catch(() => undefined);\n', 'returned it to the store" })]);\n', true],
+  [D, 'el devuelto no cobra lo real', ME, 'avisar(n, "biz_merc_devuelto", {}).catch(() => undefined); }\n  await liquidarMercado(opId).catch(() => undefined);\n', 'avisar(n, "biz_merc_devuelto", {}).catch(() => undefined); }\n', true],
+  [D, 'el devuelto no avisa al cliente', ME, 'await avisar(n, "merc_devuelto", {}).catch(() => undefined); ', '', true],
+  [D, 'el devuelto no avisa al negocio', ME, ' await avisar(n, "biz_merc_devuelto", {}).catch(() => undefined);', '', true],
   [D, 'se cierra sin que DoorDash diga «returned»', ME, "and d.status = 'returned')`, [opId]);", ")`, [opId]);", true],
   [D, 'se cierra aunque tenga repartidor propio', ME, "status = 'confirmed' and driver_id is null\n                                 and exists (select 1 from drive_deliveries d where d.operation_id = $1::bigint and d.status = 'returned')", "status = 'confirmed'\n                                 and exists (select 1 from drive_deliveries d where d.operation_id = $1::bigint and d.status = 'returned')", true],
+  [D, 'la tienda marca «Entregado» un pedido que DoorDash devolvió', ME, "status = 'returned'`, [o.id])).rowCount) return no(", "status = 'returnedx'`, [o.id])).rowCount) return no(", true],
+  [D, 'la plantilla del aviso al negocio no está', MG, "('biz_merc_devuelto', 'biz'", "('biz_merc_devueltox', 'biz'", true],
   [D, 'la pantalla del cliente dice «Entregado» al devuelto', EST, 'v.st === "done" && D === "devuelto" ?', 'v.st === "done" && D === "devueltox" ?', true],
+  [D, 'la pantalla dice «Se cobraron $0.00» antes de cobrar', EST, 't.cobrado > 0 && !t.pendiente ? E2(`Se cobraron', 'true ? E2(`Se cobraron', true],
   [D, 'Mis pedidos dice «Entregado» al devuelto', MC, "when o.status = 'done' and o.status_detail = 'devuelto' then 'dev' ", '', true],
   [D, 'el panel del mercado dice «Entregado» al devuelto', MP, 'x.detalle === "devuelto" ? E2("DEVUELTO A LA TIENDA"', 'x.detalle === "devueltox" ? E2("DEVUELTO A LA TIENDA"', true],
   [D, 'control: otro texto del rastro', ME, 'DoorDash no pudo entregarlo y lo devolvió a la tienda', 'DoorDash lo devolvió a la tienda', false],

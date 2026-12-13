@@ -11993,7 +11993,6 @@
   {"id":"APP-MERCADO-ESTADO.e2-b8804b223d23","es":"ASÍ LO PESARON","en":"HERE IS THE WEIGHT","max_len":40,"locked":false,"n":1,"donde":["app/(app)/mercado/[num]/MercadoEstado.tsx"]},
   {"id":"APP-MERCADO-ESTADO.e2-ba03d50103fd","es":"El mercado no puede hoy","en":"The market cannot today","max_len":40,"locked":false,"n":1,"donde":["app/(app)/mercado/[num]/MercadoEstado.tsx"]},
   {"id":"APP-MERCADO-ESTADO.e2-bcf538afc87a","es":"PAGAS EN EL MERCADO","en":"YOU PAY AT THE MARKET","max_len":40,"locked":false,"n":2,"donde":["app/(app)/mercado/[num]/MercadoEstado.tsx","app/(app)/n/[id]/mercado/PedidoMercado.tsx"]},
-  {"id":"APP-MERCADO-ESTADO.e2-c2bfb95d5ae2","es":". Si algo no estuvo bien, escríbenos en Ayuda.","en":" was charged. If something was wrong, write to us in Help.","max_len":90,"locked":false,"n":1,"donde":["app/(app)/mercado/[num]/MercadoEstado.tsx"]},
   {"id":"APP-MERCADO-ESTADO.e2-c653ff614f7a","es":"Está bien, cobrar ","en":"Looks good, charge ","max_len":40,"locked":false,"n":2,"donde":["app/(app)/mercado/[num]/MercadoEstado.tsx"]},
   {"id":"APP-MERCADO-ESTADO.e2-c87b3e7afbbc","es":"Revísalo. Se cobra cuando digas que está bien.","en":"Check it. It is charged when you say it is OK.","max_len":70,"locked":false,"n":1,"donde":["app/(app)/mercado/[num]/MercadoEstado.tsx"]},
   {"id":"APP-MERCADO-ESTADO.e2-c9e33760028b","es":"Total real: ","en":"Real total: ","max_len":40,"locked":false,"n":1,"donde":["app/(app)/mercado/[num]/MercadoEstado.tsx"]},

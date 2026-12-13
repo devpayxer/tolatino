@@ -16625,41 +16625,60 @@ const guardianes = {
   },
 
   /* 9dd-10 · driveProgramadoASuHora: un pedido PROGRAMADO va a DoorDash a su hora y no antes (dinero: DoorDash cobra lo que se acepta). Una sola condición
-     (A_SU_HORA de lib/drive-despacho.ts: la comida por ready_at, el mercado por el inicio de su franja, scheduled_at, aunque lo pesaran temprano) en el
-     barrido y en «Está listo» del mercado (driveASuHora antes de respaldoDrive); la hora de recogida va a DoorDash (pickup_time); la prueba de punta a punta
-     dlv9dd10 existe. Al revés: alrevesDriveProgramado. */
+     (A_SU_HORA de lib/drive-despacho.ts sobre RECOGER: la comida por ready_at, el mercado por el inicio de su franja, scheduled_at, aunque lo pesaran
+     temprano) en los TRES caminos: el barrido (paso 4) y respaldoDrive (driveASuHora antes de mandarDrive), que es por donde llegan el «nadie» de la oferta
+     sola de repartidor-auto (ofrece a rep_programado_min: 30 min) y «Está listo» del mercado (ninguno llama a mandarDrive suelto). La hora de recogida
+     (RECOGER) va a DoorDash como pickup_time. La prueba de punta a punta dlv9dd10 existe. Al revés: alrevesDriveProgramado. */
   driveProgramadoASuHora() {
-    const G = "driveProgramadoASuHora", DS = "apps/web/lib/drive-despacho.ts", M = "apps/web/lib/mercado.ts", E = "pruebas/e2e/dlv9dd10.cjs";
-    for (const f of [DS, M, E]) if (!existsSync(f)) return falla(G, f, 0, "falta");
-    const d = sinComent(DS), m = sinComent(M);
-    if (!/export const A_SU_HORA_MIN = 20;/.test(d) || !d.includes("const A_SU_HORA = `(o.scheduled_at is null or (case when o.kind = 'market_order' then o.scheduled_at else o.ready_at end) <= now() + make_interval(mins => ${A_SU_HORA_MIN}))`;"))
-      falla(G, DS, 0, "A_SU_HORA: programado = a A_SU_HORA_MIN (20) de su hora; la comida por ready_at, el mercado por scheduled_at (su franja)");
+    const G = "driveProgramadoASuHora", DS = "apps/web/lib/drive-despacho.ts", M = "apps/web/lib/mercado.ts", RA = "apps/web/lib/repartidor-auto.ts", E = "pruebas/e2e/dlv9dd10.cjs";
+    for (const f of [DS, M, RA, E]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const d = sinComent(DS), m = sinComent(M), ra = sinComent(RA);
+    if (!/export const A_SU_HORA_MIN = 20;/.test(d) || !d.includes("const RECOGER = `(case when o.kind = 'market_order' and o.scheduled_at is not null then o.scheduled_at else o.ready_at end)`;")
+        || !d.includes("const A_SU_HORA = `(o.scheduled_at is null or ${RECOGER} <= now() + make_interval(mins => ${A_SU_HORA_MIN}))`;"))
+      falla(G, DS, 0, "A_SU_HORA: programado = a A_SU_HORA_MIN (20) de RECOGER; la comida por ready_at, el mercado por scheduled_at (su franja)");
     if (!/return !!\(await c\.query\(`select 1 from operations o where o\.id = \$1::bigint and \$\{A_SU_HORA\}`, \[opId\]\)\)\.rowCount;/.test(cuerpoFn(d, "driveASuHora")))
       falla(G, DS, 0, "driveASuHora: la misma condición A_SU_HORA");
     const b = cuerpoFn(d, "barridoDrive"), q4 = /const D = \(await db\(\)\.query[\s\S]*?order by o\.id limit 50`/.exec(b)?.[0] ?? "";
     if (!/\n\s*and \$\{A_SU_HORA\}\n/.test(q4) || /ready_at <= now\(\)/.test(q4)) falla(G, DS, 0, "barridoDrive (paso 4): lo que va a DoorDash pasa por A_SU_HORA (y por nada más laxo)");
-    if (!/case when o\.ready_at > now\(\) \+ interval '10 minutes' then to_char\(o\.ready_at at time zone 'UTC'/.test(d)) falla(G, DS, 0, "pedidoDe: la hora de recogida (pickup_time) del programado va a DoorDash");
-    const pm = cuerpoFn(m, "pasoMercado"), iH = pm.indexOf("if (!(await DD.driveASuHora(db(), o.id))) return;"), iR = pm.indexOf("DD.respaldoDrive(negocio, numero");
-    if (iH < 0 || iR < iH || (pm.match(/respaldoDrive\(/g) ?? []).length !== 1) falla(G, M, 0, "«Está listo» del mercado: driveASuHora antes de respaldoDrive (pesado temprano, DoorDash espera a su franja)");
+    const rd = cuerpoFn(d, "respaldoDrive"), iA = rd.indexOf("if (!(await driveASuHora(db(), op.id))) return true;"), iM = rd.indexOf("await mandarDrive(");
+    if (iA < 0 || iM < iA) falla(G, DS, 0, "respaldoDrive: driveASuHora antes de mandarDrive (la oferta sola ofrece a 30 min y «Está listo» del mercado llega horas antes)");
+    if (!cuerpoFn(d, "pedidoDe").includes("case when ${RECOGER} > now() + interval '10 minutes' then to_char(${RECOGER} at time zone 'UTC'"))
+      falla(G, DS, 0, "pedidoDe: la hora de recogida (RECOGER: la franja del mercado) va a DoorDash como pickup_time");
+    const pm = cuerpoFn(m, "pasoMercado");
+    if ((pm.match(/respaldoDrive\(/g) ?? []).length !== 1 || /mandarDrive\(|driveASuHora\(/.test(pm)) falla(G, M, 0, "«Está listo» del mercado: a DoorDash solo por respaldoDrive (que mira A SU HORA), nunca mandarDrive suelto");
+    if (/mandarDrive\(/.test(ra) || !/\.respaldoDrive\(biz, numero, razon\)/.test(ra)) falla(G, RA, 0, "la oferta sola llega a DoorDash solo por respaldoDrive (A SU HORA)");
   },
 
   /* 9dd-10 · driveMercadoDevuelto: DoorDash DEVUELVE a la tienda un pedido del mercado (return_to_pickup → returned). El pedido se cierra como devuelto
-     (status_detail 'devuelto', nunca stage 'delivered' ni «Entregado») y se cobra lo real (culpa del cliente, plan §4.8, BO #4) ANTES del cierre del dinero
-     (cerrarSiFalta → cerrarDrive «culpa_cliente» pide el cobro capturado); sin esto el pedido quedaba «en camino», retenido, sin cierre, y el mercado podía
-     marcarlo «Entregado». La pantalla del cliente, su lista y el panel lo dicen. Al revés: alrevesDriveProgramado; e2e dlv9dd10. */
+     (status_detail 'devuelto', nunca stage 'delivered' ni «Entregado»), se avisa al cliente y al negocio (0437) y se cobra lo real (culpa del cliente, plan
+     §4.8, BO #4) ANTES del cierre del dinero (cerrarDrive «culpa_cliente» pide el cobro capturado). Revisión: el cierre del pedido del mercado (devuelto o
+     entregado) va en cerrarSiFalta, antes de su salida temprana y de cerrarDrive, para que el barrido (paso 3) lo termine si el proceso cayó entre anotar el
+     estado y cerrar el pedido (antes: «en camino», 7 días «sin cobro» y la retención suelta sin cobrar). La tienda no puede marcar «Entregado» uno devuelto.
+     La pantalla del cliente, su lista y el panel lo dicen. Al revés: alrevesDriveProgramado; e2e dlv9dd10. */
   driveMercadoDevuelto() {
     const G = "driveMercadoDevuelto", DS = "apps/web/lib/drive-despacho.ts", M = "apps/web/lib/mercado.ts", ME = "apps/web/app/(app)/mercado/[num]/MercadoEstado.tsx",
-      MC = "apps/web/lib/mi-cuenta.ts", MP = "apps/web/app/panel/MercadoPanel.tsx";
-    for (const f of [DS, M, ME, MC, MP]) if (!existsSync(f)) return falla(G, f, 0, "falta");
-    const ef = cuerpoFn(sinComent(DS), "efectos"), r = /if \(ahora === "returned"\) \{([\s\S]*?)\n  \}/.exec(ef)?.[1] ?? "";
-    const iD = r.indexOf('if (k === "market_order") await (await import("./mercado")).devueltoPorDoorDash(opId);'), iC = r.indexOf("await cerrarSiFalta(entrega);");
-    if (iD < 0 || iC < iD) falla(G, DS, 0, "efectos «returned»: el mercado se cierra y se cobra (devueltoPorDoorDash) ANTES de cerrar el dinero (cerrarSiFalta)");
-    const dv = cuerpoFn(sinComent(M), "devueltoPorDoorDash");
+      MC = "apps/web/lib/mi-cuenta.ts", MP = "apps/web/app/panel/MercadoPanel.tsx", MG = "packages/db/migrations/0437_mercado_devuelto_avisos.sql";
+    for (const f of [DS, M, ME, MC, MP, MG]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const ds = sinComent(DS), m = sinComent(M);
+    const r = /if \(ahora === "returned"\) \{([\s\S]*?)\n  \}/.exec(cuerpoFn(ds, "efectos"))?.[1] ?? "";
+    if (!r.includes("await cerrarSiFalta(entrega);")) falla(G, DS, 0, "efectos «returned»: cerrarSiFalta (que cierra y cobra el mercado antes del dinero)");
+    const cs = cuerpoFn(ds, "cerrarSiFalta"), iDv = cs.indexOf('if (d.status === "returned") await M.devueltoPorDoorDash(d.op)'), iEn = cs.indexOf("else if (await M.entregadoPorDoorDash(d.op)"),
+      iSal = cs.indexOf("if (!d || d.cerrada || !d.aceptada || d.soporte) return;"), iCd = cs.indexOf("await cerrarDrive(");
+    if (iDv < 0 || iEn < 0 || iSal < iDv || iSal < iEn || iCd < iSal || !cs.includes('if (d && d.kind === "market_order" && (d.status === "delivered" || d.status === "returned")) {'))
+      falla(G, DS, 0, "cerrarSiFalta: el mercado entregado o devuelto se cierra y se cobra si falta ANTES de la salida temprana y de cerrarDrive (si el proceso cae, el barrido lo termina)");
+    if (!/d\.status in \('delivered', 'returned', 'cancelled'\) and d\.accepted_at is not null/.test(cuerpoFn(ds, "barridoDrive"))) falla(G, DS, 0, "barridoDrive (paso 3): las devueltas sin cierre pasan por cerrarSiFalta");
+    const dv = cuerpoFn(m, "devueltoPorDoorDash");
     if (!/set status = 'done', status_detail = 'devuelto'/.test(dv) || /stage = 'delivered'/.test(dv) || !/kind = 'market_order' and mode = 'delivery' and status = 'confirmed' and driver_id is null/.test(dv)
-        || !/d\.status = 'returned'/.test(dv) || !/await liquidarMercado\(opId\)/.test(dv) || !/'drive_returned'/.test(dv))
-      falla(G, M, 0, "devueltoPorDoorDash: solo el mercado confirmado sin repartidor con la entrega «returned»; 'devuelto' (nunca 'delivered'), su rastro y el cobro de lo real");
-    if (!/v\.st === "done" && D === "devuelto" \?/.test(sinComent(ME)) || sinComent(ME).indexOf('v.st === "done" && D === "devuelto"') > sinComent(ME).indexOf('v.st === "done" ? ["check"'))
+        || !/d\.status = 'returned'/.test(dv) || !/await liquidarMercado\(opId\)/.test(dv) || !/'drive_returned'/.test(dv)
+        || !dv.includes('await avisar(n, "merc_devuelto", {})') || !dv.includes('await avisar(n, "biz_merc_devuelto", {})'))
+      falla(G, M, 0, "devueltoPorDoorDash: solo el mercado confirmado sin repartidor con la entrega «returned»; 'devuelto' (nunca 'delivered'), su rastro, sus avisos (cliente y negocio) y el cobro de lo real");
+    if (!cuerpoFn(m, "pasoMercado").includes("drive_deliveries where operation_id = $1::bigint and status = 'returned'`, [o.id])).rowCount) return no(\"DoorDash lo devolvió a la tienda"))
+      falla(G, M, 0, "«Entregado» del mercado: nunca con una entrega de DoorDash «returned» (se cierra como devuelto)");
+    if (!/\('merc_devuelto', 'tx'[\s\S]*\('biz_merc_devuelto', 'biz'[\s\S]*'pedidos'/.test(sinComent(MG))) falla(G, MG, 0, "las plantillas merc_devuelto (cliente) y biz_merc_devuelto (negocio, Pedidos)");
+    const me = sinComent(ME);
+    if (!/v\.st === "done" && D === "devuelto" \?/.test(me) || me.indexOf('v.st === "done" && D === "devuelto"') > me.indexOf('v.st === "done" ? ["check"'))
       falla(G, ME, 0, "la pantalla del pedido dice «Devuelto a la tienda» antes que «Entregado»");
+    if (!/D === "devuelto" \? \["warning"[^\n]*t\.cobrado > 0 && !t\.pendiente \?/.test(me)) falla(G, ME, 0, "devuelto: «Se cobraron» solo con lo cobrado; si no, «Se cobrará…» (nunca «Se cobraron $0.00»)");
     if (!/when o\.status = 'done' and o\.status_detail = 'devuelto' then 'dev' when o\.status = 'done'/.test(sinComent(MC))) falla(G, MC, 0, "Mis pedidos: el devuelto no sale «Entregado»");
     if ((sinComent(MP).match(/"devuelto" \? E2\("DEVUELTO A LA TIENDA"/g) ?? []).length < 2) falla(G, MP, 0, "el panel del mercado: el devuelto no sale «Entregado»");
   },
