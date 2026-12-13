@@ -48,7 +48,10 @@ export type TipoAlerta = "refund_stuck" | "transfer_reversal_stuck" | "dispute_d
   /* E2 (0380, LAUNCH 9t «una disputa sin cobro no frena "Devuelta por fuera"») · dispute_unlinked: una disputa que pasados DISPUTA_SIN_COBRO_MIN sigue sin
      su cobro en el libro (llegó antes que él, o es de otra cuenta): «Devuelta por fuera», «Devolver otra vez» y el martes del organizador no la ven. Sujeto
      el id de la disputa; se cierra sola cuando la base la une a su cobro (payments_une_disputas). */
-  | "dispute_unlinked";
+  | "dispute_unlinked"
+  /* 9dd-9 (0425) · drive_recon: la conciliación diaria con DoorDash encontró una diferencia (sujeto drive:<clase>:<external_delivery_id>, una por clase y
+     entrega; lib/drive-conciliacion.ts). Se cierra sola cuando la corrida del día ya no la ve; si no, la explica o la cierra el equipo con su motivo. */
+  | "drive_recon";
 type Bi = { es: string; en: string };
 const QUE: Record<TipoAlerta, Bi> = {
   refund_stuck: { es: "una devolución atascada", en: "a stuck refund" }, transfer_reversal_stuck: { es: "una transferencia sin saldo para revertir", en: "a transfer that cannot be reversed" },
@@ -69,7 +72,10 @@ const QUE: Record<TipoAlerta, Bi> = {
   voz_cost: { es: "las llamadas con número oculto llegaron al 80 % del tope del mes", en: "masked calls reached 80% of the monthly cap" },
   connected_negative: { es: "una cuenta de cobro quedó con saldo negativo en Stripe", en: "a payout account has a negative Stripe balance" },
   dispute_unlinked: { es: "una disputa sin su cobro en el libro", en: "a dispute without its charge in the ledger" },
+  drive_recon: { es: "DoorDash no cuadra con el libro", en: "DoorDash does not match the ledger" },
 };
+/* 9dd-9 · Dónde se mira cada alerta (el aviso lleva ahí). Las que no están aquí, en Planes › Ingresos (su plantilla din_alerta lo dice). */
+const DONDE: Partial<Record<TipoAlerta, string>> = { drive_recon: "/admin/transacciones/doordash?tab=conciliacion" };
 /* E2 (0380) · Los minutos que una disputa puede esperar a su cobro antes de alertar (el cobro y la disputa llegan por webhooks distintos). */
 export const DISPUTA_SIN_COBRO_MIN = 15;
 /* E2 (revisión independiente, 3 y 4) · Solo las que guardaron su intento (las de antes de 0380 no lo tienen: no hay cómo unirlas) y de los últimos 30 días:
@@ -91,8 +97,9 @@ async function avisarEquipo(kind: TipoAlerta, x: { detalle: Bi; ciudad?: string 
   const equipo = (await db().query<{ id: string; lang: string | null }>(
     `select m.user_id::text as id, u.lang from staff_members m join users u on u.id = m.user_id where m.status = 'active' and m.role in ('admin', 'finanzas')
         and ($1::text is null or cardinality(coalesce(m.cities, '{}'::text[])) = 0 or $1::text = any(m.cities))`, [x.ciudad ?? null]).catch(() => ({ rows: [] as { id: string; lang: string | null }[] }))).rows;
-  if (equipo.length) await (await import("./avisos")).avisarMuchos(equipo.map((u) => u.id), "din_alerta",
-    { es: { que: QUE[kind].es, detalle: x.detalle.es }, en: { que: QUE[kind].en, detalle: x.detalle.en } }, { href: `/admin/planes?tab=ing` }).catch(() => undefined);
+  const donde = DONDE[kind];
+  if (equipo.length) await (await import("./avisos")).avisarMuchos(equipo.map((u) => u.id), donde ? "din_aviso" : "din_alerta",
+    { es: { que: QUE[kind].es, detalle: x.detalle.es }, en: { que: QUE[kind].en, detalle: x.detalle.en } }, { href: donde ?? `/admin/planes?tab=ing` }).catch(() => undefined);
 }
 /* 9w-12o2 · Como alertar, DENTRO de la transacción de quien cambia el dinero (la intención queda fallida y su alerta, juntas o ninguna). Si la alerta de ese
    sujeto ya existe (p. ej. la de «no sale» a los 5 intentos), se le deja la nota 'reabierta_sola' (sin persona) con el motivo nuevo bajo su candado: vuelve
@@ -525,6 +532,13 @@ export async function notaEnTx(c: Pick<import("pg").PoolClient, "query">, alerta
   await c.query(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'resuelta', $2::uuid, $3::text)`, [alerta, staff, nota.slice(0, 500)]);
 }
 
+/* 9dd-9 (0425) · La alerta de una diferencia de la conciliación de DoorDash sigue a la diferencia, en la transacción de quien la cierra o la reabre
+   (lib/drive-conciliacion.ts › notaDriveDif): cerrada → «resuelta», reabierta → «reabierta», con la persona y su motivo. Sin alerta (nunca se abrió), nada. */
+export async function notaDriveReconEnTx(c: Pick<import("pg").PoolClient, "query">, sujeto: string, accion: "resuelta" | "reabierta", staff: string, nota: string): Promise<void> {
+  const a = (await c.query<{ id: string }>(`select id::text from money_alerts where kind = 'drive_recon' and subject_id = $1 for update`, [sujeto])).rows[0];
+  if (a) await c.query(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, $2, $3::uuid, $4::text)`, [a.id, accion, staff, (nota.length >= 4 ? nota : `${nota} ·`).slice(0, 500)]);
+}
+
 /* ── 9t5 · Las alertas «sin respuesta» que se cierran solas (lib/consulta-pasarela.ts) ── */
 /* La alerta «sin respuesta» de una intención se cierra sola cuando deja de estar en camino: una nota 'resuelta_sola' (sin persona), una vez. */
 /* 9t7 · También refund_stuck y transfer_reversal_stuck (la consulta a la pasarela las cierra). */
@@ -533,7 +547,7 @@ export async function notaEnTx(c: Pick<import("pg").PoolClient, "query">, alerta
    la misma transacción que anotaría. Antes lo miraba quien llamaba, antes del candado: si el equipo la resolvía en esos milisegundos, quedaba una nota
    «resuelta_sola» detrás de la suya. */
 export type KindSola = "charge_stuck" | "offsession_stuck" | "transfer_stuck" | "hold_stuck" | "extra_refund_stuck" | "gateway_review" | "refund_stuck" | "transfer_reversal_stuck" | "refund_failed"
-  | "notice_stuck" | "account_missing" | "connected_negative" | "dispute_unlinked" | "webhook_stuck";
+  | "notice_stuck" | "account_missing" | "connected_negative" | "dispute_unlinked" | "drive_recon" | "webhook_stuck";
 export async function cerrarAlertaSola(kind: KindSola, sujeto: string, nota: Bi): Promise<boolean> {
   return tx(async (c) => {
     // El candado de la alerta primero; la última nota, después, en otra sentencia (ve lo que otro cerró mientras esperaba): una sola vez, y nunca detrás de

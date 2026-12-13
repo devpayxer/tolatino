@@ -1,6 +1,6 @@
 # Super Admin › DoorDash: límites, operación en vivo y dinero · Super Admin › DoorDash: limits, live operation and money
 
-_Pantallas: Repartidores › DoorDash (conexión con «Probar», límites de la ciudad con su historial, «DoorDash para cocinas de casa», negocios en pausa); Transacciones › DoorDash (pedidos con DoorDash por estado, «Cancelar en DoorDash», «Volver a pedir Dasher») y sus pestañas Libro, Recobros, Créditos y En soporte; Negocios › su 360° › Dinero (costo de DoorDash por pedido, cubierto, recobrado, pendiente, «Pausar DoorDash»). Teléfono y escritorio. Permisos: ver, el que ya tienes en Repartidores y Transacciones; cambiar, el permiso de dinero (y el de planes para los límites) con la ciudad dentro de las de tu rol; el interruptor de cocinas de casa, «editar Sistema». Todo esto aparece solo con «reparto.drive» encendido en la ciudad. Versión: 12 dic 2026. Audiencia: equipo. Tema: equipo._
+_Pantallas: Repartidores › DoorDash (conexión con «Probar», límites de la ciudad con su historial, «DoorDash para cocinas de casa», negocios en pausa); Transacciones › DoorDash (pedidos con DoorDash por estado, «Cancelar en DoorDash», «Volver a pedir Dasher») y sus pestañas Libro, Recobros, Créditos, En soporte y Conciliación; Negocios › su 360° › Dinero (costo de DoorDash por pedido, cubierto, recobrado, pendiente, «Pausar DoorDash»). Teléfono y escritorio. Permisos: ver, el que ya tienes en Repartidores y Transacciones; cambiar, el permiso de dinero (y el de planes para los límites) con la ciudad dentro de las de tu rol; el interruptor de cocinas de casa, «editar Sistema». Todo esto aparece solo con «reparto.drive» encendido en la ciudad. Versión: 12 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - **Límites de la ciudad (Repartidores › DoorDash).** Seis topes dentro de los que cada negocio elige en su panel: el mínimo que paga el cliente por la entrega, lo máximo que puede cubrir el negocio, el pedido mínimo y máximo, las millas y la espera del equipo. Cada cambio es una **versión nueva con su motivo (de 3 a 200 letras)**: la anterior queda en el historial y nada se borra. Rige para los pedidos nuevos; lo que ya se pidió se queda como se vio. Lo que un negocio ya eligió se recorta al usarse si pasa de lo nuevo.
@@ -32,7 +32,7 @@ _Pantallas: Repartidores › DoorDash (conexión con «Probar», límites de la 
 - **«Volver a pedir Dasher»:** solo si la última entrega terminó sin Dasher (cancelada o rechazada) y el pedido sigue abierto en el panel.
 - **Una entrega en soporte por «sin respuesta», «de otra cuenta» o huérfana:** cada una dice su motivo con palabras («DoorDash no contesta sobre esta entrega…», «Se aceptó con otra cuenta o llave de DoorDash…», «Se intentó cancelar antes de que la aceptara…»). Se resuelve con el soporte de DoorDash; **el botón «DoorDash confirmó que no la tiene» llega con otro encargo** y todavía no está.
 - **«reparto.drive» apagado en la ciudad:** la pantalla de límites lo dice y manda a Flags; Negocio 360° › Dinero queda como siempre, sin sección de DoorDash (salvo que el negocio ya haya tenido pedidos con DoorDash: su historial se conserva).
-- **Faltan:** la lista de categorías que no se mandan por ciudad y la factura semanal con la conciliación diaria de DoorDash llegan con sus encargos.
+- **La conciliación diaria con DoorDash** (13 dic) está en la pestaña **Conciliación**: ver «Super Admin › DoorDash › Conciliación». La factura semanal llega con su encargo.
 
 ## Preguntas frecuentes
 **¿Cambiar un límite cambia lo que ya pidieron los clientes?** No. Rige para pedidos nuevos; lo ya pedido conserva el precio que vio el cliente.
@@ -75,7 +75,7 @@ _Pantallas: Repartidores › DoorDash (conexión con «Probar», límites de la 
 - **«Request a Dasher again»:** only if the last delivery ended without a Dasher (canceled or rejected) and the order is still open in the dashboard.
 - **A delivery in support for «no answer», «other account» or orphan:** each one states its reason in words. It is resolved with DoorDash's support; **the «DoorDash confirmed it does not have it» button arrives with another task** and is not there yet.
 - **«reparto.drive» off in the city:** the limits screen says so and points to Flags; Business 360° › Money stays as always, with no DoorDash section (unless the business already had DoorDash orders: its history is kept).
-- **Still missing:** the per-city list of categories that are not sent and the weekly invoice with DoorDash's daily reconciliation arrive with their own tasks.
+- **The daily reconciliation with DoorDash** (Dec 13) is in the **Reconciliation** tab: see «Super Admin › DoorDash › Reconciliation». The weekly invoice arrives with its own task.
 
 ### FAQ
 **Does changing a limit change what customers already ordered?** No. It applies to new orders; what was already ordered keeps the price the customer saw.

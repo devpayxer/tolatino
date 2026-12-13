@@ -556,7 +556,7 @@ export async function avisarDevolucionPorAprobar(pidio: string, ciudad: string, 
     const ids = (await db().query<{ id: string }>(
       `select m.user_id::text as id from staff_members m where m.status = 'active' and m.role in ('admin', 'finanzas') and m.user_id <> $1::uuid
           and (cardinality(coalesce(m.cities, '{}'::text[])) = 0 or $2::text = any(m.cities))`, [pidio, ciudad])).rows.map((x) => x.id);
-    if (ids.length) await (await import("./avisos")).avisarMuchos(ids, "din_alerta",
+    if (ids.length) await (await import("./avisos")).avisarMuchos(ids, "din_aviso",
       { es: { que: "una devolución por aprobar", detalle: `Una devolución de ${usd(centavos)} de un envío pasa lo que se devuelve sin segunda firma: la aprueba otra persona del equipo.` },
         en: { que: "a refund to approve", detalle: `A ${usd(centavos)} delivery refund is over what can be refunded without a second signature: another team member approves it.` } },
       { href: "/admin/transacciones/devoluciones" });
@@ -753,7 +753,7 @@ async function avisarAjustePorAprobar(pidio: string, repartidor: string, ciudad:
     const ids = (await db().query<{ id: string }>(
       `select m.user_id::text as id from staff_members m where m.status = 'active' and m.role in ('admin', 'finanzas') and m.user_id <> $1::uuid
           and (cardinality(coalesce(m.cities, '{}'::text[])) = 0 or $2::text = any(m.cities))`, [pidio, ciudad])).rows.map((x) => x.id);
-    if (ids.length) await (await import("./avisos")).avisarMuchos(ids, "din_alerta",
+    if (ids.length) await (await import("./avisos")).avisarMuchos(ids, "din_aviso",
       { es: { que: "un ajuste al saldo por aprobar", detalle: `Un ajuste de ${usd(centavos)} pasa el tope del día de quien lo pidió: lo aprueba otra persona del equipo.` },
         en: { que: "a balance adjustment to approve", detalle: `A ${usd(centavos)} adjustment is over the daily cap of whoever requested it: another team member approves it.` } },
       { href: `/admin/transacciones/ajustes?r=${repartidor}` });

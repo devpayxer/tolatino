@@ -174,6 +174,32 @@ async function iniciar(puertos, host = '127.0.0.1') {
   //   · avisarDd(url, autorizacion, avisos, { repetir, desordenar }): manda los avisos con el «Authorization» que la prueba da (Basic Auth del portal: no
   //     hay firma del cuerpo), cada uno hasta `repetir` veces y, si se pide, en otro orden.
   //   · fallarDd(n, estado): los próximos n pedidos contestan ese estado (429 / 500) antes de mirar nada más.
+  // 9dd-9 · La Reporting API (plan §2.6: POST /dataexchange/v1/reports con DRIVE_INVOICE_TRANSACTIONS, acceso por ticket). Se imita lo que la app necesita:
+  //   · POST /dataexchange/v1/reports { report_type, start_date, end_date (AAAA-MM-DD, hasta 62 días) } → 200 { report_id, report_status: IN_PROGRESS };
+  //     sin acceso (accesoReportesDd(false)) → 403 forbidden; otro tipo o fechas malas → 400 validation_error.
+  //   · GET /dataexchange/v1/reports/{id} → { report_status: SUCCEEDED, report_link } (el enlace no pide JWT, como un enlace firmado).
+  //   · GET el enlace → el CSV: una fila «DELIVERY» por entrega entregada o devuelta (drive_fee = la tarifa, dasher_tip = la propina) del día de la entrega
+  //     (hora del Este), más las filas que la prueba agrega (filaDd: reembolsos, ajustes, entregas de otro lado) y con los cambios que pide (reporteDd: otra
+  //     tarifa). Las columnas son las del CSV de la factura del portal (doordash_id, external_delivery_id, drive_fee, drive_fee_tax, dasher_tip, adjustments…).
+  const ddReportes = new Map(), ddFilasExtra = [];
+  let ddAccesoReportes = true;
+  const diaEste = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+  const COLS_DD = ['transaction_id', 'delivery_uuid', 'external_delivery_id', 'external_store_id', 'transaction_type', 'delivery_date', 'currency', 'drive_fee', 'drive_fee_tax', 'dasher_tip', 'refund_amount', 'adjustments'];
+  const dolares = (c) => (Number(c || 0) / 100).toFixed(2);
+  const csvDd = (desde, hasta) => {
+    const filas = [];
+    for (const e of ddEntregas.values()) {
+      if (e.estado !== 'delivered' && e.estado !== 'returned') continue;
+      const dia = e.dia ?? diaEste(e.creada);
+      if (dia < desde || dia > hasta) continue;
+      const fee = e.reporteFee ?? e.fee;
+      filas.push({ transaction_id: `tx-${e.ref}`, delivery_uuid: e.ref, external_delivery_id: e.id, external_store_id: '', transaction_type: 'DELIVERY', delivery_date: dia, currency: 'USD',
+        drive_fee: dolares(fee), drive_fee_tax: dolares(e.tax ?? 0), dasher_tip: dolares(e.tip), refund_amount: '0.00', adjustments: '0.00' });
+    }
+    for (const f of ddFilasExtra) if (f.delivery_date >= desde && f.delivery_date <= hasta) filas.push(f);
+    const q = (v) => { const t = String(v ?? ''); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    return [COLS_DD.join(','), ...filas.map((f) => COLS_DD.map((k) => q(f[k])).join(','))].join('\n') + '\n';
+  };
   const ddCuentas = new Map(), ddEntregas = new Map(), ddZonas = new Map(), ddFallos = [];
   let ddReloj = 0;
   const ahoraDd = () => Date.now() + ddReloj;
@@ -197,6 +223,31 @@ async function iniciar(puertos, host = '127.0.0.1') {
   const yaNo = (e) => (e.estado === 'delivered' || e.estado === 'returned' ? 'delivery_completed' : e.estado === 'cancelled' ? 'delivery_cancelled' : DESPUES[e.estado] ? 'delivery_picked_up' : null);
   const doordash = async (req, res) => {
     const u = new URL(req.url, 'http://x'), cuerpo = await cuerpoDe(req), a = jwtDd(req.headers.authorization);
+    // 9dd-9 · El enlace del reporte (firmado: no pide JWT) y la Reporting API.
+    const archivo = /^\/dataexchange\/v1\/reports\/([a-f0-9]{16})\/file$/.exec(u.pathname);
+    if (archivo && req.method === 'GET') {
+      const rp = ddReportes.get(archivo[1]); anota('doordash', req, null, rp ? 200 : 404);
+      if (!rp) return fin(res, 404, ddErr('not_found', 'Not found'));
+      res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8' }); return res.end(csvDd(rp.desde, rp.hasta));
+    }
+    const rep = /^\/dataexchange\/v1\/reports(?:\/([a-f0-9]{16}))?$/.exec(u.pathname);
+    if (rep) {
+      let est, r, j = null; try { j = cuerpo.length ? JSON.parse(cuerpo.toString('utf8')) : null; } catch { j = undefined; }
+      const fecha = (x) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) && !Number.isNaN(Date.parse(x));
+      if (!a.ok) { est = 401; r = ddErr('authentication_error', 'The JWT is not valid'); }
+      else if (ddFallos.length) { est = ddFallos.shift(); r = est === 429 ? ddErr('too_many_requests', 'Too many requests') : ddErr('service_fault', 'Internal error'); }
+      else if (!ddAccesoReportes) { est = 403; r = ddErr('forbidden', 'This account does not have access to the Reporting API'); }
+      else if (!rep[1] && req.method === 'POST') {
+        if (!j || !['DRIVE_INVOICE_TRANSACTIONS', 'DRIVE_OPS_DELIVERIES', 'DRIVE_SALES'].includes(j.report_type) || !fecha(j.start_date) || !fecha(j.end_date) || j.end_date < j.start_date
+          || (Date.parse(j.end_date) - Date.parse(j.start_date)) / 864e5 > 62) { est = 400; r = ddErr('validation_error', 'Validation failed', { field_errors: [{ field: 'report_type', error: 'is not valid' }] }); }
+        else { const id = crypto.randomBytes(8).toString('hex'); ddReportes.set(id, { desde: j.start_date, hasta: j.end_date, tipo: j.report_type }); est = 200; r = { report_id: id, report_status: 'IN_PROGRESS' }; }
+      } else if (rep[1] && req.method === 'GET') {
+        const rp = ddReportes.get(rep[1]);
+        if (!rp) { est = 404; r = ddErr('not_found', 'Report not found'); }
+        else { est = 200; r = { report_id: rep[1], report_status: 'SUCCEEDED', report_link: `http://${req.headers.host}/dataexchange/v1/reports/${rep[1]}/file` }; }
+      } else { est = 404; r = ddErr('not_found', 'Not found'); }
+      anota('doordash', req, a.kid, est); return fin(res, est, r);
+    }
     const q = /^\/drive\/v2\/quotes(?:\/([^/]+)\/accept)?$/.exec(u.pathname), d = /^\/drive\/v2\/deliveries\/([^/]+?)(\/cancel)?$/.exec(u.pathname);
     let est, r;
     let j = null; if (cuerpo.length) { try { j = JSON.parse(cuerpo.toString('utf8')); } catch { j = undefined; } }
@@ -274,6 +325,16 @@ async function iniciar(puertos, host = '127.0.0.1') {
       e.estado = estado; if (estado !== 'created' && estado !== 'cancelled' && !e.dasher) e.dasher = extra.dasher ?? 'Ana R.'; if (estado === 'created') e.dasher = null;
       if (estado === 'cancelled') e.motivo = extra.motivo ?? 'cancelled_by_creator'; return vistaDd(e);
     },
+    /* 9dd-9 · La Reporting API: con o sin acceso (por ticket); una entrega que existe allá sin pasar por cotizar (la semana simulada: { fee, tip, estado, dia });
+       otra tarifa en el reporte para una entrega (reporteDd(id, { fee })); y filas sueltas (reembolsos, ajustes, entregas que aquí no están). */
+    accesoReportesDd(v) { ddAccesoReportes = !!v; },
+    entregaDd(id, x = {}) { const e = { id, estado: x.estado ?? 'delivered', fee: x.fee ?? 975, tax: x.tax ?? 0, tip: x.tip ?? 0, order_value: 0, creada: ahoraDd(), cotizada: ahoraDd(), dia: x.dia,
+      ref: crypto.randomBytes(8).toString('hex'), soporte: String(100000000 + ddEntregas.size), pickup_address: '', dropoff_address: '' }; ddEntregas.set(id, e); return e; },
+    reporteDd(id, x) { const e = ddEntregas.get(id); if (!e) throw new Error(`DoorDash: no hay ${id}`); if (x.fee !== undefined) e.reporteFee = x.fee; if (x.dia !== undefined) e.dia = x.dia; },
+    filaDd(f) { const id = crypto.randomBytes(8).toString('hex'); ddFilasExtra.push({ transaction_id: `tx-${id}`, delivery_uuid: f.delivery_uuid ?? id, external_delivery_id: f.external_delivery_id, external_store_id: '',
+      transaction_type: f.transaction_type ?? 'DELIVERY', delivery_date: f.delivery_date, currency: 'USD', drive_fee: dolares(f.fee), drive_fee_tax: dolares(f.tax), dasher_tip: dolares(f.tip),
+      refund_amount: dolares(f.refund), adjustments: dolares(f.adjustment) }); },
+    csvDd,
     entregasDd: ddEntregas, fallarDd(n, estado) { for (let i = 0; i < n; i++) ddFallos.push(estado); }, sinFallosDd() { ddFallos.length = 0; },
     async avisarDd(url, autorizacion, avisos, o = {}) {
       const envios = avisos.flatMap((x) => Array.from({ length: Math.max(1, o.repetir ?? 1) }, () => x));

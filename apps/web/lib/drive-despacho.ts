@@ -743,7 +743,7 @@ async function aSoporteSinRespuesta(soloEntrega: string | null): Promise<number>
 }
 
 /* Soporte atascado: una entrega en SOPORTE (DoorDash la tiene viva y no se dejó cancelar, o cancelada después de recoger sin su cierre) que pasa de
-   SOPORTE_HORAS sin resolverse. El aviso «din_alerta» al equipo de dinero de su ciudad (Admin y Finanzas; el mismo de dinero-alertas y repartidor-dinero),
+   SOPORTE_HORAS sin resolverse. El aviso «din_aviso» (9dd-9: sin el «Míralo en Planes › Ingresos» de din_alerta; su enlace lleva al pedido) al equipo de dinero de su ciudad (Admin y Finanzas; el mismo de dinero-alertas y repartidor-dinero),
    UNA vez por entrega: la marca es el propio aviso (ref drive_soporte:<entrega>, o drive_huerfana:<entrega> la huérfana —revisión 5: su propia marca, no
    la de las 24 h—; índice notifications_ref_idx). El barrido central corre con su candado
    (un solo trabajador). Las HUÉRFANAS (revisión 4: aquí terminadas, vivas allá) avisan sin esperar: huerfana() la llama con su id al momento y, si no
@@ -760,6 +760,7 @@ export async function avisarSoporteAtascado(soloEntrega: string | null = null): 
              or d.support_reason like 'huerfana:%'
              or (d.support_reason in ('sin_respuesta', 'otra_cuenta') and ${VIVO.replace("status", "d.status")}))
         and not exists (select 1 from notifications n where n.ref_kind = (case when d.support_reason like 'huerfana:%' then 'drive_huerfana' else 'drive_soporte' end) and n.ref_id = d.id::text)
+        and exists (select 1 from staff_members m where m.status = 'active' and m.role in ('admin', 'finanzas') and (cardinality(coalesce(m.cities, '{}'::text[])) = 0 or d.city_id = any(m.cities)))
       order by d.support_at limit 50`, [SOPORTE_HORAS, soloEntrega])).rows;
   let n = 0;
   for (const x of L) {
@@ -767,7 +768,13 @@ export async function avisarSoporteAtascado(soloEntrega: string | null = null): 
       `select m.user_id::text as id from staff_members m where m.status = 'active' and m.role in ('admin', 'finanzas')
           and (cardinality(coalesce(m.cities, '{}'::text[])) = 0 or $1::text = any(m.cities))`, [x.ciudad])).rows.map((r) => r.id);
     if (!ids.length) continue;
-    await (await import("./avisos")).avisarMuchos(ids, "din_alerta", x.razon === "sin_respuesta"
+    // 9dd-9 (LAUNCH «menores del aviso» y «aviso doble huerfana() + barrido») · UNA vez por entrega aunque huerfana() y el barrido lleguen a la vez: con el
+    // candado de esa entrega se vuelve a mirar la marca (el aviso ya escrito por el otro) y se avisa dentro; el otro espera y ya la ve.
+    const marca = x.huerfana ? "drive_huerfana" : "drive_soporte";
+    if (await tx(async (c) => {
+      await c.query(`select pg_advisory_xact_lock(hashtext($1))`, [`drive_aviso:${marca}:${x.id}`]);
+      if ((await c.query(`select 1 from notifications n where n.ref_kind = $1 and n.ref_id = $2 limit 1`, [marca, x.id])).rowCount) return true;
+      await (await import("./avisos")).avisarMuchos(ids, "din_aviso", x.razon === "sin_respuesta"
       ? { es: { que: "una entrega de DoorDash sin respuesta", detalle: `DoorDash no contesta sobre la entrega del pedido ${x.numero} desde hace más de ${SIN_RESPUESTA_MIN} min (desde ${x.desde}): puede tenerla o no, y el pedido no vuelve solo al panel. Revísala con DoorDash; si contesta que no la tiene, se suelta sola` },
           en: { que: "a DoorDash delivery with no answer", detalle: `DoorDash has not answered about the delivery for order ${x.numero} for more than ${SIN_RESPUESTA_MIN} min (since ${x.desde}): it may or may not have it, and the order does not go back to the dashboard by itself. Check it with DoorDash; if it answers that it does not have it, it is released by itself` } }
       : x.razon === "otra_cuenta"
@@ -779,6 +786,8 @@ export async function avisarSoporteAtascado(soloEntrega: string | null = null): 
       : { es: { que: "una entrega de DoorDash atascada en soporte", detalle: `La entrega del pedido ${x.numero} lleva más de ${SOPORTE_HORAS} h en soporte (desde ${x.desde}): DoorDash la tiene y no se resolvió sola. Revísala con DoorDash antes de mover el pedido` },
           en: { que: "a DoorDash delivery stuck in support", detalle: `The delivery for order ${x.numero} has been in support for more than ${SOPORTE_HORAS} h (since ${x.desde}): DoorDash has it and it did not resolve by itself. Check it with DoorDash before moving the order` } },
       { href: `/admin/transacciones?q=${encodeURIComponent(x.numero)}`, ref: [x.huerfana ? "drive_huerfana" : "drive_soporte", x.id] });
+      return false;
+    })) continue;
     n++;
   }
   return n;

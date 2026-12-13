@@ -5,16 +5,20 @@
                     cocinas de casa» y los negocios en pausa.
    · DriveVivo    · Transacciones › DoorDash: la operación en vivo (pedidos con Drive por estado; «Cancelar en DoorDash» y «Volver a pedir Dasher»).
    · DriveLibro   · Transacciones › DoorDash › Libro, Recobros, Créditos y Soporte.
+   · DriveConciliacion · Transacciones › DoorDash › Conciliación (9dd-9): el libro contra el reporte de DoorDash por día y ciudad, sus diferencias (explicar,
+                    cerrar con segunda firma si es grande, reabrir), «Conciliar otra vez» y subir el CSV del portal.
    · driveBloques · Negocio 360 › Dinero: lo de Drive de ese negocio y «Pausar DoorDash».
    La pantalla NO calcula dinero ni decide permisos: lo que muestra viene del servidor (lib/drive-admin.ts) y cada acción vuelve a pedir su permiso. */
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { DiaDrive, EstadoDia, FilaDifDrive, VistaConciliacion } from "@/lib/drive-conciliacion";
+import { CLASE as CLASE_DIF } from "@/lib/drive-conciliacion-calculo";
 import type { CiudadDrive, DriveNegocio, EstadoVivo, FilaVivo, LibroDrive, TabLibro, VistaDriveCiudad, VivoDrive } from "@/lib/drive-admin";
 import type { LimitesDrive } from "@/lib/drive-dinero";
 import { llaveProbar } from "./acciones-apps";
-import { driveCancelar, driveCocinasCasa, driveLimitesGuardar, drivePausar, driveRecobros, driveVolverAPedir, driveLiberar } from "./acciones-drive";
+import { driveCancelar, driveCocinasCasa, driveLimitesGuardar, drivePausar, driveRecobros, driveVolverAPedir, driveLiberar, driveConciliacionNota, driveConciliarOtraVez, driveReporteSubir } from "./acciones-drive";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
 import { usd } from "@/lib/dinero-comun";
@@ -166,7 +170,7 @@ export function DriveCiudad({ ciudades, v }: { ciudades: CiudadDrive[]; v: Vista
 /* ═════════════ Transacciones › DoorDash ═════════════ */
 const PESTANAS = (E2: EF, soporte: number): { k: string; l: string; n?: string }[] => [
   { k: "vivo", l: E2("En vivo", "Live") }, { k: "libro", l: E2("Libro", "Ledger") }, { k: "recobros", l: E2("Recobros", "Recoveries") }, { k: "creditos", l: E2("Créditos", "Credits") },
-  { k: "soporte", l: E2("En soporte", "In support"), n: soporte ? String(soporte) : undefined },
+  { k: "soporte", l: E2("En soporte", "In support"), n: soporte ? String(soporte) : undefined }, { k: "conciliacion", l: E2("Conciliación", "Reconciliation") },
 ];
 function useIr() {
   const router = useRouter(), path = usePathname(), sp = useSearchParams();
@@ -176,7 +180,7 @@ function construirCab({ tab, ciudades, ciudad, soporte, desk, E2, ir }: { tab: s
   return [
     { type: "head", eye: E2("SUPER ADMIN · TRANSACCIONES", "SUPER ADMIN · TRANSACTIONS"), t: "DoorDash", h1: desk ? 26 : 22,
       s: E2("Las entregas de respaldo en vivo, lo que se le debe a DoorDash, lo que se recupera de cada negocio y lo que está atorado en soporte.", "Live backup deliveries, what is owed to DoorDash, what is recovered from each business and what is stuck in support.") },
-    { type: "tabs", items: PESTANAS(E2, soporte).map((x) => ({ l: x.l, n: x.n, on: x.k === tab, onClick: () => ir({ tab: x.k === "vivo" ? null : x.k, despues: null, estado: null }) })) },
+    { type: "tabs", items: PESTANAS(E2, soporte).map((x) => ({ l: x.l, n: x.n, on: x.k === tab, onClick: () => ir({ tab: x.k === "vivo" ? null : x.k, despues: null, estado: null, dia: null, dc: null }) })) },
     ...(ciudades.length > 1 ? [{ type: "chips" as const, items: [{ l: E2("Todas", "All"), v: !ciudad ? "selected" : "filter", onClick: () => ir({ ciudad: null, despues: null }) },
       ...ciudades.map((c) => ({ l: c.nombre, v: c.id === ciudad ? "selected" : "filter", onClick: () => ir({ ciudad: c.id, despues: null }) }))] }] : []),
   ];
@@ -311,6 +315,130 @@ export function DriveLibro({ ciudades, ciudad, tab, d, puedeDinero }: { ciudades
 }
 const motivoSoporteCorto = (E2: EF, r: string | null) => !r ? "" : r === "sin_respuesta" ? E2("Sin respuesta de DoorDash", "No answer from DoorDash") : r === "otra_cuenta" ? E2("De otra cuenta de DoorDash", "From another DoorDash account")
   : r.startsWith("huerfana:") ? E2("Cancelada aquí, viva en DoorDash", "Canceled here, live at DoorDash") : r.startsWith("cancelar:") ? E2("DoorDash no soltó la cancelación", "DoorDash did not release the cancel") : E2("Con Dasher asignado: solo su soporte cancela", "Dasher assigned: only its support cancels");
+
+/* ═════════════ Transacciones › DoorDash › Conciliación (9dd-9) ═════════════ */
+const diaLargo = (d: string, en: boolean) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date(`${d}T12:00:00Z`)).replace(/\./g, "");
+const ESTADO_DIA = (E2: EF): Record<EstadoDia, [string, "action" | "signal" | "neutral" | "danger" | "warn"]> => ({
+  sin_correr: [E2("SIN CORRER", "NOT RUN"), "neutral"], sin_reporte: [E2("SIN REPORTE", "NO REPORT"), "warn"], cuadra: [E2("CUADRA", "MATCHES"), "signal"],
+  open: [E2("DIFERENCIAS ABIERTAS", "OPEN DIFFERENCES"), "danger"], explained: [E2("EXPLICADO", "EXPLAINED"), "action"], closed: [E2("CERRADO", "CLOSED"), "neutral"],
+});
+const ESTADO_DIF = (E2: EF, d: FilaDifDrive): [string, "action" | "signal" | "neutral" | "danger" | "warn"] => d.estado === "closed" ? [E2("CERRADA", "CLOSED"), "neutral"]
+  : d.pedidoCierre ? [E2("FALTA LA SEGUNDA FIRMA", "SECOND SIGNATURE MISSING"), "warn"] : d.estado === "explained" ? [E2("EXPLICADA", "EXPLAINED"), "action"] : [E2("ABIERTA", "OPEN"), "danger"];
+const interna = (d: FilaDifDrive) => d.clase === "libro_incompleto" || d.clase === "recobro";
+const textoNota = (E2: EF, a: string) => ({ explained: E2("Explicada", "Explained"), close_requested: E2("Pidió el cierre", "Asked to close"), closed: E2("Cerrada", "Closed"), reopened: E2("Reabierta", "Reopened") } as Record<string, string>)[a] ?? a;
+const fuenteTxt = (E2: EF, f: string) => (f === "api" ? E2("API de DoorDash", "DoorDash API") : f === "simulador" ? E2("Simulador (pruebas)", "Simulator (testing)") : E2("CSV subido por el equipo", "CSV uploaded by the team"));
+export const REPORTE_MAX_KB = 512;
+
+export function DriveConciliacion({ ciudades, ciudad, v, dia }: { ciudades: CiudadDrive[]; ciudad: string | null; v: VistaConciliacion; dia: DiaDrive | null }) {
+  const desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", ir = useIr(), router = useRouter();
+  const [sel, setSel] = useState<string | null>(null), [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
+  const archivo = useRef<HTMLInputElement>(null);
+  useEffect(() => { setSel(null); setConf(null); }, [dia?.dia, dia?.ciudad]);
+  const hecho = (m: string) => { setToast(m); setConf(null); refrescar(router); };
+  const cab = construirCab({ tab: "conciliacion", ciudades, ciudad, soporte: 0, desk, E2, ir });
+  const caja = (...n: React.ReactNode[]) => <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>{n}<Toast t={toast} desk={desk} /></div>;
+  const x = dia?.difs.find((d) => d.key === sel) ?? null;
+  const elegido = async (f: File | undefined) => {
+    if (!f) return;
+    if (f.size > REPORTE_MAX_KB * 1024) { setToast(E2(`El archivo pasa de ${REPORTE_MAX_KB} KB: bájalo por menos días.`, `The file is over ${REPORTE_MAX_KB} KB: download fewer days.`)); return; }
+    const texto = await f.text();
+    setConf({ titulo: E2("Cargar el reporte de DoorDash", "Load the DoorDash report"), cta: E2("Cargar y conciliar", "Load and reconcile"),
+      sub: E2(`${f.name} · ${(f.size / 1024).toFixed(1)} KB. El servidor revisa cada fila antes de cargar nada (columnas, ids, fechas y montos); lo que ya estaba no se duplica. Después concilia los días que trae.`,
+        `${f.name} · ${(f.size / 1024).toFixed(1)} KB. The server checks every row before loading anything (columns, ids, dates and amounts); what was already there is not duplicated. Then it reconciles the days it covers.`),
+      plantillas: [E2("Factura semanal del portal de DoorDash", "Weekly invoice from the DoorDash portal"), E2("Sin acceso a la API de reportes todavía", "No Reporting API access yet")], nota: "interna",
+      hacer: (m) => driveReporteSubir(texto, m) });
+  };
+  const subir = <input key="f" ref={archivo} type="file" accept=".csv,text/csv" hidden aria-label={E2("Elegir el CSV del reporte de DoorDash", "Choose the DoorDash report CSV")} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void elegido(f); }} />;
+  if (conf) return caja(<PanelBloques key="h" bloques={[{ type: "head", eye: E2("DOORDASH · CONCILIACIÓN", "DOORDASH · RECONCILIATION"), t: x ? CLASE_DIF[x.clase][en ? "en" : "es"] : dia ? diaLargo(dia.dia, en) : "DoorDash", onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />,
+    <ConfirmarMotivo key="c" c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} />);
+
+  // ── Una diferencia ──
+  if (dia && x) {
+    const [tag] = ESTADO_DIF(E2, x), puede = dia.puede && !x.suyo;
+    const nota = (accion: "explicar" | "cerrar" | "reabrir"): Confirmar => ({
+      titulo: accion === "explicar" ? E2("Explicar la diferencia", "Explain the difference") : accion === "reabrir" ? E2("Reabrir la diferencia", "Reopen the difference")
+        : x.grande && !x.pedidoCierre ? E2("Pedir el cierre", "Ask to close") : E2("Cerrar la diferencia", "Close the difference"),
+      cta: accion === "explicar" ? E2("Explicar", "Explain") : accion === "reabrir" ? E2("Reabrir", "Reopen") : x.grande && !x.pedidoCierre ? E2("Pedir el cierre", "Ask to close") : E2("Cerrar", "Close"),
+      peligro: accion === "cerrar",
+      sub: accion === "explicar" ? E2("Di qué pasó (un crédito que DoorDash aún no manda, un error de su reporte…). Sigue a la vista hasta que alguien la cierre.", "Say what happened (a credit DoorDash has not sent yet, a mistake in its report…). It stays visible until someone closes it.")
+        : accion === "reabrir" ? E2("Vuelve a quedar abierta y su alerta también.", "It is open again, and so is its alert.")
+        : x.grande && !x.pedidoCierre ? E2(`Pasa de ${dineroDrive(dia.tope)}: tú pides el cierre y lo cierra otra persona del equipo con su sesión.`, `It is over ${dineroDrive(dia.tope)}: you ask to close it and another team member closes it with their session.`)
+        : E2("Cerrarla no mueve dinero: si hace falta corregir el libro, es un asiento nuevo con su motivo. Su alerta se cierra también.", "Closing it does not move money: if the ledger needs a fix, it is a new entry with its reason. Its alert closes too."),
+      plantillas: accion === "explicar" ? [E2("DoorDash acreditó después", "DoorDash credited later"), E2("Error en el reporte de DoorDash", "Error in DoorDash's report"), E2("Se pidió el reembolso por soporte", "Refund requested through support")]
+        : accion === "cerrar" ? [E2("DoorDash lo corrigió en la factura", "DoorDash fixed it on the invoice"), E2("Se anotó el ajuste en el libro", "The adjustment was entered in the ledger")] : [E2("Volvió a aparecer", "It came back")],
+      nota: "interna", hacer: (m) => driveConciliacionNota(dia.dia, dia.ciudad, x.key, accion, m) });
+    const B: Bloque[] = [
+      { type: "head", eye: E2("DOORDASH · DIFERENCIA", "DOORDASH · DIFFERENCE"), t: CLASE_DIF[x.clase][en ? "en" : "es"], s: [x.numero ? `#${x.numero}` : x.externo, x.negocio, diaLargo(dia.dia, en)].filter(Boolean).join(" · "), onBack: () => setSel(null), h1: desk ? 26 : 22 },
+      { type: "kv", cols: desk ? 4 : 2, items: [
+        { k: E2("EL LIBRO", "THE LEDGER"), v: dineroDrive(x.libro) }, { k: interna(x) ? E2("DEBERÍA", "SHOULD BE") : "DOORDASH", v: dineroDrive(x.reporte) },
+        { k: E2("DIFERENCIA", "DIFFERENCE"), v: dineroDrive(x.dif), fg: x.dif ? "var(--tl-danger)" : undefined }, { k: E2("ESTADO", "STATE"), v: tag },
+      ] },
+      { type: "note", tone: "info", icon: "info", t: `${E2("Entrega", "Delivery")} ${x.externo}. ${x.grande ? E2(`Pasa de ${dineroDrive(dia.tope)}: la cierra otra persona del equipo después de que alguien pide el cierre.`, `It is over ${dineroDrive(dia.tope)}: another team member closes it after someone asks to close it.`) : E2("La puede cerrar una persona con su motivo.", "One person can close it with their reason.")}` },
+      ...(x.pedidoCierre ? [{ type: "note" as const, tone: "warn" as const, icon: "lock", t: x.pedidoCierre.mio ? E2("Pediste el cierre. Falta que la cierre otra persona del equipo con su sesión.", "You asked to close it. Another team member has to close it with their session.") : E2(`${x.pedidoCierre.quien} pidió el cierre. Si estás de acuerdo, ciérrala tú.`, `${x.pedidoCierre.quien} asked to close it. If you agree, close it yourself.`) }] : []),
+      ...(x.suyo ? [{ type: "note" as const, tone: "warn" as const, icon: "lock", t: E2("Es dinero de un negocio tuyo: lo decide otra persona del equipo.", "It is money from a business of yours: another team member decides it.") }] : []),
+      x.notas.length
+        ? { type: "rows", k: E2("HISTORIAL", "HISTORY"), items: x.notas.map((n, i): Fila => ({ key: String(i), icon: "clock", t: `${textoNota(E2, n.accion)} · ${n.quien}`, s: `${cuando(n.cuando, en)} · ${n.motivo}`, compact: true })) }
+        : { type: "note", tone: "info", icon: "info", t: E2("Nadie la ha tocado todavía.", "Nobody has touched it yet.") },
+      { type: "acts", items: [
+        ...(puede && x.estado === "open" ? [{ l: E2("Explicar", "Explain"), v: "secondary", icon: "edit", onClick: () => setConf(nota("explicar")) }] : []),
+        ...(puede && x.estado !== "closed" && !x.pedidoCierre?.mio ? [{ l: x.grande && !x.pedidoCierre ? E2("Pedir el cierre", "Ask to close") : E2("Cerrar", "Close"), v: "action", icon: "check", onClick: () => setConf(nota("cerrar")) }] : []),
+        ...(puede && x.estado !== "open" ? [{ l: E2("Reabrir", "Reopen"), v: "secondary", icon: "warning", onClick: () => setConf(nota("reabrir")) }] : []),
+        ...(x.numero ? [{ l: E2("Ver el pedido", "See the order"), v: "secondary", icon: "bag", onClick: () => router.push(`/admin/transacciones?q=${encodeURIComponent(x.numero!)}`) }] : []),
+      ] },
+      ...(!dia.puede ? [{ type: "note" as const, tone: "info" as const, icon: "lock", t: E2("Para explicar o cerrar hace falta el permiso de dinero en esta ciudad; el servidor lo vuelve a revisar.", "Explaining or closing needs the money permission in this city; the server checks it again.") }] : []),
+    ];
+    return caja(<PanelBloques key="x" bloques={B} />);
+  }
+
+  // ── Un día ──
+  if (dia) {
+    const [tag] = ESTADO_DIA(E2)[dia.estado];
+    const otraVez = (): Confirmar => ({ titulo: E2(`Conciliar otra vez el ${diaLargo(dia.dia, en)}`, `Reconcile ${diaLargo(dia.dia, en)} again`), cta: E2("Conciliar", "Reconcile"),
+      sub: E2("Vuelve a comparar el libro con el reporte de ese día. Lo que ya se explicó o se cerró conserva su estado.", "It compares the ledger with that day's report again. What was already explained or closed keeps its state."),
+      plantillas: [E2("Se cargó un reporte nuevo", "A new report was loaded"), E2("Se anotó un ajuste en el libro", "An adjustment was entered in the ledger")], nota: "interna", hacer: (m) => driveConciliarOtraVez(dia.dia, dia.ciudad, m) });
+    const B: Bloque[] = [
+      { type: "head", eye: E2("DOORDASH · CONCILIACIÓN", "DOORDASH · RECONCILIATION"), t: `${diaLargo(dia.dia, en)} · ${dia.nombre}`, s: tag, onBack: () => ir({ dia: null, dc: null }), h1: desk ? 26 : 22 },
+      { type: "kpis", cols: desk ? "repeat(4,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [
+        { k: E2("EL LIBRO", "THE LEDGER"), v: dineroDrive(dia.libroCents), s: E2(`${dia.libroN} ${dia.libroN === 1 ? "entrega" : "entregas"}`, `${dia.libroN} ${dia.libroN === 1 ? "delivery" : "deliveries"}`) },
+        { k: E2("EL REPORTE DE DOORDASH", "DOORDASH'S REPORT"), v: dineroDrive(dia.reporteCents), s: dia.cubierto ? E2(`${dia.reporteN} ${dia.reporteN === 1 ? "entrega" : "entregas"}`, `${dia.reporteN} ${dia.reporteN === 1 ? "delivery" : "deliveries"}`) : E2("sin reporte de este día", "no report for this day") },
+        { k: E2("DIFERENCIAS", "DIFFERENCES"), v: String(dia.difs.length), s: dia.difs.length ? E2(`${dia.difs.filter((d) => d.estado === "open").length} abiertas`, `${dia.difs.filter((d) => d.estado === "open").length} open`) : E2("cuadra a cero", "balances to zero"),
+          bg: dia.estado === "open" ? "var(--tl-ink)" : undefined, fg: dia.estado === "open" ? "var(--tl-white)" : undefined },
+        { k: E2("CORRIÓ", "RAN"), v: dia.corrio ? cuando(dia.corrio, en) : "—", s: dia.por === "equipo" ? (dia.quien ?? "—") : E2("el barrido", "the sweep") },
+      ] },
+      ...(!dia.cubierto ? [{ type: "note" as const, tone: "warn" as const, icon: "info", t: E2("No hay reporte de DoorDash de este día. Mientras DoorDash no dé acceso a su API de reportes, baja el CSV de la factura en su portal y súbelo aquí.", "There is no DoorDash report for this day. Until DoorDash grants access to its Reporting API, download the invoice CSV from its portal and upload it here.") }] : []),
+      dia.difs.length
+        ? { type: "rows", k: E2("DIFERENCIAS", "DIFFERENCES"), items: dia.difs.map((d): Fila => { const [t2, tn] = ESTADO_DIF(E2, d); return {
+          key: d.key, icon: d.estado === "closed" ? "check" : "warning", t: `${CLASE_DIF[d.clase][en ? "en" : "es"]} · ${d.numero ? `#${d.numero}` : d.externo}`,
+          s: [d.negocio, `${E2("libro", "ledger")} ${dineroDrive(d.libro)}`, `${interna(d) ? E2("debería", "should be") : "DoorDash"} ${dineroDrive(d.reporte)}`, `${E2("diferencia", "difference")} ${dineroDrive(d.dif)}`].filter(Boolean).join(" · "),
+          tag: t2, tone: tn, chev: true, onClick: () => setSel(d.key) }; }) }
+        : { type: "empty", icon: "check", t: dia.estado === "sin_reporte" ? E2("Sin reporte todavía", "No report yet") : E2("Cuadra a cero", "Balances to zero"), s: E2("Cada entrega del libro está en el reporte de DoorDash con el mismo costo, propina y créditos, y cada entregada tiene su recobro.", "Every ledger delivery is in DoorDash's report with the same cost, tip and credits, and every delivered one has its recovery.") },
+      ...(dia.puede ? [{ type: "acts" as const, items: [{ l: E2("Conciliar otra vez", "Reconcile again"), v: "secondary", icon: "scale", onClick: () => setConf(otraVez()) }] }] : []),
+    ];
+    return caja(<PanelBloques key="d" bloques={B} />);
+  }
+
+  // ── La lista de días ──
+  const ED = ESTADO_DIA(E2);
+  const B: Bloque[] = [
+    { type: "kpis", cols: desk ? "repeat(4,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [
+      { k: E2("DIFERENCIAS ABIERTAS", "OPEN DIFFERENCES"), v: String(v.abiertas), s: v.abiertas ? `${dineroDrive(v.abiertasCents)} · ${E2("60 días", "60 days")}` : E2("últimos 60 días: todo cuadra o está explicado", "last 60 days: all matches or is explained"), bg: v.abiertas ? "var(--tl-ink)" : undefined, fg: v.abiertas ? "var(--tl-white)" : undefined },
+      { k: E2("ÚLTIMO REPORTE", "LATEST REPORT"), v: v.carga ? cuando(v.carga.cuando, en) : E2("Ninguno", "None"), s: v.carga ? `${fuenteTxt(E2, v.carga.fuente)}${v.carga.quien ? ` · ${v.carga.quien}` : ""}` : E2("sube el CSV del portal", "upload the portal CSV") },
+      { k: E2("CUBRE", "COVERS"), v: v.carga ? `${v.carga.desde.slice(5)} → ${v.carga.hasta.slice(5)}` : "—", s: E2("días del último reporte", "days in the latest report") },
+      { k: E2("SEGUNDA FIRMA DESDE", "SECOND SIGNATURE FROM"), v: dineroDrive(v.tope), s: E2("de diferencia", "of difference") },
+    ] },
+    { type: "note", tone: "info", icon: "info", t: E2("Cada día se compara el libro con el reporte de DoorDash, entrega por entrega: costo, propina, reembolsos y créditos, y que cada entregada tenga su recobro al negocio. Una diferencia abre una alerta de dinero y queda aquí hasta que alguien la explica o la cierra con su motivo.",
+      "Every day the ledger is compared with DoorDash's report, delivery by delivery: cost, tip, refunds and credits, and that every delivered one has its recovery from the business. A difference opens a money alert and stays here until someone explains or closes it with its reason.") },
+    ...(v.puede ? [{ type: "acts" as const, items: [{ l: E2("Subir el reporte (CSV)", "Upload the report (CSV)"), v: "action", icon: "plus", onClick: () => archivo.current?.click() }] }] : []),
+    v.dias.length
+      ? { type: "rows", k: E2("DÍAS", "DAYS"), items: v.dias.map((d): Fila => { const [t2, tn] = ED[d.estado]; return {
+        key: `${d.dia}|${d.ciudad}`, icon: d.estado === "open" ? "warning" : d.estado === "cuadra" || d.estado === "closed" ? "check" : "clock", t: `${diaLargo(d.dia, en)} · ${d.nombre}`,
+        s: [E2(`${d.libroN} en el libro`, `${d.libroN} in the ledger`), E2(`${d.reporteN} en el reporte`, `${d.reporteN} in the report`), d.diferencias ? E2(`${d.diferencias} ${d.diferencias === 1 ? "diferencia" : "diferencias"} · ${dineroDrive(d.difCents)}`, `${d.diferencias} ${d.diferencias === 1 ? "difference" : "differences"} · ${dineroDrive(d.difCents)}`) : null].filter(Boolean).join(" · "),
+        tag: t2, tone: tn, chev: true, onClick: () => ir({ dia: d.dia, dc: d.ciudad }) }; }) }
+      : { type: "empty", icon: "dollar", t: E2("Todavía no hay conciliaciones", "No reconciliations yet"), s: E2("El barrido concilia cada día que tuvo entregas de DoorDash, a la hora de la conciliación de Stripe.", "The sweep reconciles every day with DoorDash deliveries, at the Stripe reconciliation hour.") },
+    ...(v.mas ? [{ type: "acts" as const, items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => ir({ despues: v.mas }) }] }] : []),
+  ];
+  return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>{hojas(desk, [...cab, ...B])}{subir}<Toast t={toast} desk={desk} /></div>;
+}
 
 /* ═════════════ Negocio 360 › Dinero ═════════════ */
 export function driveBloques(E2: EF, dr: DriveNegocio, id: string, nombre: string, setConf: (c: Confirmar) => void, en: boolean, desk: boolean): Bloque[] {

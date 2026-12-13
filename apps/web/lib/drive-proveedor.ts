@@ -126,6 +126,56 @@ async function pedir(metodo: "GET" | "POST" | "PATCH" | "PUT", ruta: string, cue
   }
   return ultimo;
 }
+/* 9dd-9 · El REPORTE de DoorDash (Reporting API, §2.6; acceso por ticket, paso 9 del paquete del fundador): DRIVE_INVOICE_TRANSACTIONS de unos días
+   (AAAA-MM-DD, hasta 62), como CSV. Se pide el reporte, se espera a que esté listo (hasta REPORTE_ESPERAS lecturas) y se baja su enlace firmado (https; en
+   pruebas, el origen del simulador), con su tope de tamaño. Sin acceso: el fallo de la API (403 «forbidden»); quien llama sigue con el CSV que sube el equipo.
+   Este archivo no lee el CSV (lib/drive-conciliacion-calculo.ts › leerReporteDrive, el mismo lector que la subida a mano). En el «simulador» del sandbox,
+   el reporte sale de sim_drive (lo entregado o devuelto de esos días, hora del Este). */
+export const REPORTE_MAX_BYTES = 5 * 1024 * 1024;
+export const REPORTE_ESPERAS = 5;
+const DIA = /^\d{4}-\d{2}-\d{2}$/;
+export type ReporteDrive = { ok: true; csv: string } | FalloDrive;
+export async function reporteDrive(desde: string, hasta: string): Promise<ReporteDrive> {
+  if (!DIA.test(desde) || !DIA.test(hasta) || hasta < desde || (Date.parse(hasta) - Date.parse(desde)) / 864e5 > 62) return { ok: false, estado: 0, codigo: "fechas", motivo: null };
+  if (simulador()) return { ok: true, csv: await reporteSim(desde, hasta) };
+  const p = await pedir("POST", "/dataexchange/v1/reports", { report_type: "DRIVE_INVOICE_TRANSACTIONS", start_date: desde, end_date: hasta });
+  if (!p.ok) return p;
+  const id = (p.cuerpo as { report_id?: unknown } | null)?.report_id;
+  if (typeof id !== "string" || !/^[A-Za-z0-9-]{1,80}$/.test(id)) return { ok: false, estado: p.estado, codigo: "respuesta", motivo: null };
+  for (let i = 0; i < REPORTE_ESPERAS; i++) {
+    const g = await pedir("GET", `/dataexchange/v1/reports/${id}`);
+    if (!g.ok) return g;
+    const o = (g.cuerpo ?? {}) as { report_status?: unknown; report_link?: unknown };
+    if (o.report_status === "FAILED") return { ok: false, estado: g.estado, codigo: "reporte_fallo", motivo: null };
+    if (o.report_status === "SUCCEEDED" && typeof o.report_link === "string") return bajarReporte(o.report_link);
+    await dormir(2_000);
+  }
+  return { ok: false, estado: 0, codigo: "reporte_tarda", motivo: null };
+}
+async function bajarReporte(link: string): Promise<ReporteDrive> {
+  let u: URL;
+  try { u = new URL(link); } catch { return { ok: false, estado: 0, codigo: "respuesta", motivo: null }; }
+  // El enlace solo vale si es de DoorDash (el mismo origen que la API: API_DD()) y sin usuario ni clave: el adaptador no habla con nadie más (guardián
+  // driveSimuladorAislado). Si DoorDash lo diera en otro dominio, no se baja («enlace») y el equipo sube el CSV del portal (docs/LAUNCH-CHECKLIST 9dd-9).
+  if (u.origin !== new URL(API_DD()).origin || u.username || u.password) return { ok: false, estado: 0, codigo: "enlace", motivo: null };
+  try {
+    const ruta = `${u.pathname}${u.search}`;
+    const r = await fetch(`${API_DD()}${ruta}`, { signal: AbortSignal.timeout(15_000), redirect: "error" });
+    if (!r.ok) return { ok: false, estado: r.status, codigo: `http_${r.status}`, motivo: null };
+    if (Number(r.headers.get("content-length") ?? 0) > REPORTE_MAX_BYTES) return { ok: false, estado: r.status, codigo: "muy_grande", motivo: null };
+    const t = await r.text();
+    return t.length > REPORTE_MAX_BYTES ? { ok: false, estado: r.status, codigo: "muy_grande", motivo: null } : { ok: true, csv: t };
+  } catch { return { ok: false, estado: 0, codigo: "sin_conexion", motivo: null }; }
+}
+async function reporteSim(desde: string, hasta: string): Promise<string> {
+  const L = (await db().query<{ id: string; fee: number; tax: number; tip: number; dia: string }>(
+    `select id, fee, tax, tip, to_char((updated_at at time zone 'America/New_York')::date, 'YYYY-MM-DD') as dia from sim_drive
+      where status in ('delivered', 'returned') and (updated_at at time zone 'America/New_York')::date between $1::date and $2::date order by id limit 50000`, [desde, hasta])).rows;
+  const d = (c: number) => (c / 100).toFixed(2), h = (x: string) => createHash("sha256").update(x).digest("hex").slice(0, 16);
+  return ["transaction_id,delivery_uuid,external_delivery_id,transaction_type,delivery_date,drive_fee,drive_fee_tax,dasher_tip,refund_amount,adjustments",
+    ...L.map((x) => `tx-${h(x.id)},${h(x.id)},${x.id},DELIVERY,${x.dia},${d(x.fee)},${d(x.tax)},${d(x.tip)},0.00,0.00`)].join("\n") + "\n";
+}
+
 /* Olvida el JWT de este proceso (rotar la llave en el llavero lo hace solo: la huella cambia; las pruebas lo llaman para empezar de cero). */
 export function reiniciarDrive(): void { E.firma = null; }
 
