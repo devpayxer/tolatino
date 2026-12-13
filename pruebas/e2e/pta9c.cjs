@@ -290,7 +290,7 @@ const OUT = S + '/cap/';
     await clic(pd.locator('xpath=//*[@role="button" and normalize-space()="Gus Portero"]'));
     ok(await espera(async () => { const t = await texto(pd); return t.includes('Z01 T.') && !t.includes('Z02 T.') && !t.includes('Z04 T.'); }), '6 · el chip del portero («Gus Portero»): solo lo que escaneó él');
     await clic(pd.locator('xpath=//*[@role="button" and normalize-space()="Todas las puertas"]'));
-    ok(await espera(async () => (await texto(pd)).includes('Z02 T.')), 'esperaba: (await texto(pd)).includes(Z02 T.)');
+    ok(await espera(async () => ((await texto(pd)).match(/Z\d\d T\./g)?.join(',') ?? '') === filas1), '6 · «Todas las puertas» quita el filtro del portero: vuelve la página 1 de todo (Z02 no está en ella: es más viejo)');
     await pd.screenshot({ path: OUT + 'pt7-historial-1360.png', fullPage: true });
     await pm.goto(URL_(EV, F, 'historial'));
     ok(await contiene(pm, 'ESCANEOS · DEL MÁS NUEVO', 25000) && await contiene(pm, 'Ver más'), '6 · en el teléfono: filas y «Ver más»');
