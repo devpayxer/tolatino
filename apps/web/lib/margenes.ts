@@ -7,7 +7,11 @@ import { costoSim } from "./pagos/pasarela";
 import { cargosDe, type ReglaCargos } from "./margenes-calculo";
 
 /* BO (11 dic) · Márgenes por ciudad (Super Admin › Planes › Márgenes; migración 0415): la comisión al negocio de los pedidos (comida y mercado), el cargo de
-   servicio al cliente (%, mínimo, máximo), el pedido pequeño (umbral y monto) y el tope de DoorDash que cubre el negocio (preparado para el bloque de Drive).
+   servicio al cliente (%, mínimo, máximo), el pedido pequeño (umbral y monto).
+   9dd-10 (regla 8, decisión BO) · El «tope de DoorDash que cubre el negocio» NO es de aquí: lo elige cada negocio (Panel › Entrega › DoorDash,
+   business_drive_rules.business_cap_cents) dentro del máximo de su ciudad (Super Admin › Repartidores › DoorDash, drive_city_rules), y eso es lo que lee
+   el despacho. margin_rules.drive_cap_cents (0415) queda en la base SIN USO (nada se borra): la pantalla no lo muestra ni lo cambia y cada regla nueva
+   copia el de la anterior (guardián controlAdminConLector).
    - Versionado y SOLO DE INSERCIÓN (margin_rules): cada cambio es una fila nueva con quién, motivo y desde cuándo rige; nada se edita. Lo que ya se pidió
      conserva lo suyo (operations.service_fee_cents / small_order_fee_cents / margin_rule_id, congelados al pedir y comprobados por la base).
    - Un cambio de la COMISIÓN rige a 30 días (como Planes › Comisiones; hoy nadie avisa a los negocios: ver el reporte); el resto rige desde ahora. Con un cambio programado,
@@ -24,8 +28,9 @@ const ID = /^\d{1,18}$/;
 const CONTROL = new RegExp("[\\u0000-\\u001F\\u007F-\\u009F\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u2069\\uFEFF]", "g");
 const limpiarMotivo = (t: unknown) => (typeof t === "string" ? t : "").replace(CONTROL, " ").replace(/\s+/g, " ").trim();
 
-export type ValoresMargen = { comisionBp: number; servicioBp: number; servicioMin: number; servicioMax: number; pequenoBajo: number; pequenoCargo: number; driveTope: number };
-export const LIMITES_MARGEN: Record<keyof ValoresMargen, { min: number; max: number }> = {
+export type ValoresMargen = { comisionBp: number; servicioBp: number; servicioMin: number; servicioMax: number; pequenoBajo: number; pequenoCargo: number };
+// driveTope: el límite de la columna sin uso (margin_rules.drive_cap_cents), que el guardián compara con la base; no es un valor que se edite.
+export const LIMITES_MARGEN: Record<keyof ValoresMargen | "driveTope", { min: number; max: number }> = {
   comisionBp: { min: 0, max: 3000 }, servicioBp: { min: 0, max: 1500 }, servicioMin: { min: 0, max: 2000 }, servicioMax: { min: 0, max: 5000 },
   pequenoBajo: { min: 0, max: 10000 }, pequenoCargo: { min: 0, max: 1000 }, driveTope: { min: 0, max: 1500 },
 };
@@ -57,7 +62,7 @@ export type VistaMargenes = {
   ejemplo: EjemploMargen; puedeCambiar: boolean; abierta: boolean;
 };
 const COLS = `r.id::text, r.commission_bp as "comisionBp", r.service_bp as "servicioBp", r.service_min_cents as "servicioMin", r.service_max_cents as "servicioMax",
-  r.small_under_cents as "pequenoBajo", r.small_fee_cents as "pequenoCargo", r.drive_cap_cents as "driveTope",
+  r.small_under_cents as "pequenoBajo", r.small_fee_cents as "pequenoCargo",
   to_char(r.effective_from at time zone ci.timezone, 'YYYY-MM-DD HH24:MI') as desde, to_char(r.created_at at time zone ci.timezone, 'YYYY-MM-DD HH24:MI') as cuando,
   coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, r.reason as motivo,
   exists (select 1 from margin_rule_voids v where v.rule_id = r.id) as anulada, r.effective_from > now() as programada`;
@@ -75,7 +80,7 @@ export async function margenesParaEditar(s: Staff, ciudadPedida: string | null):
   const h = (await db().query<FilaMargen>(
     `select ${COLS}, false as rige from margin_rules r join cities ci on ci.id = r.city_id left join users u on u.id = r.created_by
       where r.city_id = $1 order by r.effective_from desc, r.id desc limit 12`, [ciudad])).rows.map((f) => ({ ...f, rige: f.id === v.regla_id }));
-  const vig: ValoresMargen = { comisionBp: com, servicioBp: v.servicio_bp, servicioMin: v.servicio_min, servicioMax: v.servicio_max, pequenoBajo: v.pequeno_bajo, pequenoCargo: v.pequeno_cargo, driveTope: v.drive_tope };
+  const vig: ValoresMargen = { comisionBp: com, servicioBp: v.servicio_bp, servicioMin: v.servicio_min, servicioMax: v.servicio_max, pequenoBajo: v.pequeno_bajo, pequenoCargo: v.pequeno_cargo };
   return {
     ciudad, ciudades, vigente: { ...vig, id: v.regla_id, desde: h.find((f) => f.rige)?.desde ?? null }, programada: h.find((f) => f.programada && !f.anulada) ?? null, historial: h,
     ejemplo: ejemploMargen(vig), puedeCambiar: s.puede("plan", "aprobar") && s.puede("tx", "aprobar") && !!ab?.abierta, abierta: !!ab?.abierta,
@@ -90,7 +95,7 @@ export function simularMargen(s: Staff, v: ValoresMargen): { ok: true; ejemplo: 
 }
 
 function validar(v: ValoresMargen): { ok: false; msg: Bi } | null {
-  for (const k of Object.keys(LIMITES_MARGEN) as (keyof ValoresMargen)[]) {
+  for (const k of Object.keys(NOMBRE) as (keyof ValoresMargen)[]) {
     const x = v?.[k], L = LIMITES_MARGEN[k];
     if (typeof x !== "number" || !Number.isSafeInteger(x) || x < L.min || x > L.max) {
       const pct = k === "comisionBp" || k === "servicioBp";
@@ -105,7 +110,6 @@ export const NOMBRE: Record<keyof ValoresMargen, Bi> = {
   comisionBp: { es: "Comisión al negocio", en: "Business commission" }, servicioBp: { es: "Cargo de servicio", en: "Service fee" },
   servicioMin: { es: "Mínimo del cargo de servicio", en: "Service fee minimum" }, servicioMax: { es: "Máximo del cargo de servicio", en: "Service fee maximum" },
   pequenoBajo: { es: "Pedido pequeño: menos de", en: "Small order: under" }, pequenoCargo: { es: "Cargo de pedido pequeño", en: "Small order fee" },
-  driveTope: { es: "Tope de DoorDash que cubre el negocio", en: "DoorDash cap the business covers" },
 };
 
 /* Cambiar los márgenes de una ciudad: una regla NUEVA (nada se edita), con motivo y su AuditEntry en la misma transacción. `vista` = la regla que la pantalla
@@ -127,14 +131,14 @@ export async function nuevoMargen(s: Staff, ciudad: string, v: ValoresMargen, mo
       const a = await vigente(c, ciudad);
       if ((a.regla_id ?? null) !== (vista ?? null)) return no("Alguien cambió los márgenes mientras los editabas. Vuelve a abrirlos para ver lo nuevo.", "Someone changed the margins while you were editing them. Open them again to see the new ones.");
       const com = (await c.query<{ n: number }>(`select margen_comision_hoy($1) as n`, [ciudad])).rows[0]!.n;
-      const antes: ValoresMargen = { comisionBp: com, servicioBp: a.servicio_bp, servicioMin: a.servicio_min, servicioMax: a.servicio_max, pequenoBajo: a.pequeno_bajo, pequenoCargo: a.pequeno_cargo, driveTope: a.drive_tope };
+      const antes: ValoresMargen = { comisionBp: com, servicioBp: a.servicio_bp, servicioMin: a.servicio_min, servicioMax: a.servicio_max, pequenoBajo: a.pequeno_bajo, pequenoCargo: a.pequeno_cargo };
       if ((Object.keys(antes) as (keyof ValoresMargen)[]).every((k) => antes[k] === v[k])) return no("Eso es lo que ya vale: no cambia nada.", "That is what already applies: nothing changes.");
       const aTreinta = v.comisionBp !== com;
       const r = (await c.query<{ id: string; desde: string }>(
         `insert into margin_rules (city_id, commission_bp, service_bp, service_min_cents, service_max_cents, small_under_cents, small_fee_cents, drive_cap_cents, effective_from, created_by, reason)
          values ($1, $2, $3, $4, $5, $6, $7, $8, case when $9::boolean then now() + interval '30 days' else now() end, $10::uuid, $11)
          returning id::text, to_char(effective_from at time zone (select timezone from cities where id = $1), 'YYYY-MM-DD HH24:MI') as desde`,
-        [ciudad, v.comisionBp, v.servicioBp, v.servicioMin, v.servicioMax, v.pequenoBajo, v.pequenoCargo, v.driveTope, aTreinta, s.id, m])).rows[0]!;
+        [ciudad, v.comisionBp, v.servicioBp, v.servicioMin, v.servicioMax, v.pequenoBajo, v.pequenoCargo, a.drive_tope, aTreinta, s.id, m])).rows[0]!;
       await auditar(c, { actor: s.id, action: "margen.nuevo", targetKind: "margin_rule", targetId: r.id, city: ciudad, before: { regla: a.regla_id, ...antes }, after: { regla: r.id, ...v, desde: r.desde }, reason: m });
       return { ok: true as const, id: r.id, desde: r.desde, programada: aTreinta };
     });

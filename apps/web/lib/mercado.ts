@@ -261,6 +261,21 @@ export async function entregadoPorDoorDash(opId: string): Promise<boolean> {
   return true;
 }
 
+/* 9dd-10 · DoorDash DEVOLVIÓ a la tienda un envío del mercado (return_to_pickup; lib/drive-despacho.ts, al leer «returned» de la API): el pedido se cierra
+   como devuelto (status_detail 'devuelto', nunca «Entregado») y se cobra lo real como en la culpa del cliente (plan §4.8, BO #4: no se le devuelve el pedido
+   ni la entrega; Ayuda puede devolver después). Idempotente (un pedido ya cerrado no se vuelve a cerrar ni a cobrar; si la pasarela falla, repararMercado
+   lo reintenta). Así el cierre del dinero de DoorDash (cerrarDrive «culpa_cliente») encuentra su cobro. true = lo cerró esta llamada. */
+export async function devueltoPorDoorDash(opId: string): Promise<boolean> {
+  const u = await db().query(`update operations set status = 'done', status_detail = 'devuelto', done_at = now(), updated_at = now()
+                               where id = $1::bigint and kind = 'market_order' and mode = 'delivery' and status = 'confirmed' and driver_id is null
+                                 and exists (select 1 from drive_deliveries d where d.operation_id = $1::bigint and d.status = 'returned')`, [opId]);
+  if (!u.rowCount) return false;
+  await db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'drive_returned', 'system', $2::jsonb)`,
+    [opId, JSON.stringify({ es: "DoorDash no pudo entregarlo y lo devolvió a la tienda", en: "DoorDash could not deliver it and returned it to the store" })]);
+  await liquidarMercado(opId).catch(() => undefined);
+  return true;
+}
+
 /* ── Totales (siempre de la base) ── */
 /* 9n-4 · mas: lo que el peso real pasa lo retenido (sin el OK del cliente no se cobra ni se marca listo); extra: lo que se retuvo con ese OK. */
 export type Totales = { est: number; real: number; sub: number; tax: number; envio: number; ret: number;
@@ -632,7 +647,12 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
       await c.query(`update operations set status_detail = $2, stage = $3, ready_at = now(), updated_at = now() where id = $1::bigint`, [o.id, d, d === "camino" ? "on_the_way" : "ready"]);
       await ev(c, o.id, d === "camino" ? "on_the_way" : "ready", "member", actorId, d === "camino" ? { es: "Va en camino", en: "On the way" } : rep ? { es: "Listo · sale con el repartidor", en: "Ready · goes out with the driver" } : { es: "Listo para recoger", en: "Ready for pickup" });
       despues = rep ? async () => { await (await import("./repartidor-auto")).asignarSolos({ negocio, numero }).catch(() => 0); }
-        : drv ? async () => { if (!(await (await import("./drive-despacho")).respaldoDrive(negocio, numero, "nadie_en_linea").catch(() => false))) await avisar(numero, "merc_listo", {}); }
+        : drv ? async () => {
+          // 9dd-10 · Pesado temprano: DoorDash espera a la franja que eligió el cliente (como el repartidor del mercado, repartidor-auto); a su hora lo manda el barrido.
+          const DD = await import("./drive-despacho");
+          if (!(await DD.driveASuHora(db(), o.id))) return;
+          if (!(await DD.respaldoDrive(negocio, numero, "nadie_en_linea").catch(() => false))) await avisar(numero, "merc_listo", {});
+        }
         : () => avisar(numero, d === "camino" ? "merc_camino" : "merc_listo", {});
       return { ok: true };
     }

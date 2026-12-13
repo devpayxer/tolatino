@@ -36,6 +36,14 @@ export type Razon = "nadie_en_linea" | "nadie_acepta" | "siempre" | "a_mano";
 // Intentos por pedido: el primero, uno más si la cotización vence o DoorDash cancela antes de recoger, y uno de reserva. Nunca más.
 export const MAX_INTENTOS = 3;
 const VIVO = `status not in ('delivered', 'returned', 'cancelled', 'quote_rejected')`;
+/* 9dd-10 · A SU HORA: un pedido programado (comida: ready_at, la hora de estar listo; mercado: scheduled_at, el inicio de la franja que eligió el cliente,
+   aunque lo pesaran temprano) va a DoorDash cuando le faltan A_SU_HORA_MIN, nunca antes (DoorDash Drive también recibe pickup_time: pedidoDe). La MISMA
+   condición en el barrido y en «Está listo» del mercado (driveASuHora). Guardián driveProgramadoASuHora; al revés alrevesDriveProgramado; e2e dlv9dd10. */
+export const A_SU_HORA_MIN = 20;
+const A_SU_HORA = `(o.scheduled_at is null or (case when o.kind = 'market_order' then o.scheduled_at else o.ready_at end) <= now() + make_interval(mins => ${A_SU_HORA_MIN}))`;
+export async function driveASuHora(c: Q, opId: string): Promise<boolean> {
+  return !!(await c.query(`select 1 from operations o where o.id = $1::bigint and ${A_SU_HORA}`, [opId])).rowCount;
+}
 
 /* ── Quién lleva (pura) ── */
 export type Lleva = "equipo" | "drive" | "panel";
@@ -545,7 +553,14 @@ async function efectos(entrega: string, opId: string, antes: string, ahora: stri
     await cerrarSiFalta(entrega);
     return;
   }
-  if (ahora === "returned") { await cerrarSiFalta(entrega); return; }
+  if (ahora === "returned") {
+    // 9dd-10 · Solo el mercado vuelve a la tienda (return_to_pickup; la comida se desecha). El pedido se cierra como DEVUELTO (nunca «Entregado») y se cobra
+    // lo real, como en la culpa del cliente (§4.8, BO #4): sin ese cobro el cierre del dinero no puede hacerse (cerrarDrive pide el cobro capturado).
+    const k = (await db().query<{ kind: string }>(`select kind from operations where id = $1::bigint and kind in ('order', 'market_order')`, [opId])).rows[0]?.kind;
+    if (k === "market_order") await (await import("./mercado")).devueltoPorDoorDash(opId);
+    await cerrarSiFalta(entrega);
+    return;
+  }
   if (ahora === "cancelled") {
     if (recogido) {
       // Después de recoger, sin entrega: lo resuelve el equipo («perdido» o «culpa del cliente»), nunca solo.
@@ -699,7 +714,7 @@ export async function barridoDrive(): Promise<number> {
         and ((drive_regla_negocio(o.business_id)).drive_mode = 'always'
              or ((drive_regla_negocio(o.business_id)).drive_mode = 'fallback' and not coalesce(ds.auto_offer, false)
                  and coalesce(o.confirmed_at, o.sent_at) < now() - make_interval(mins => (select l.espera_min from drive_limites(o.city_id) l))))
-        and (o.scheduled_at is null or o.ready_at <= now() + interval '20 minutes')
+        and ${A_SU_HORA}
       order by o.id limit 50`)).rows;
   for (const x of D) { const m = await mandarDrive(x.id, x.modo === "always" ? "siempre" : "nadie_acepta").catch(() => null); if (m && !m.ok && m.panel) await alPanel(x.id); n++; }
   // 5 · Altas de negocio pendientes (cada 10 min como mucho, 20 intentos). 9dd-8 · Decidido: también las de un negocio pausado por el equipo (0430). Dar de

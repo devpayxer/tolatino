@@ -16606,6 +16606,64 @@ const guardianes = {
     }
   },
 
+  /* 9dd-10 (LAUNCH, revisión del triángulo 13 dic) · controlAdminConLector: regla 8 (espejo) — nada en el Super Admin que no controle algo. Un control del admin
+     que dice «Preparado: …», «se conecta con …» o «se usa cuando se conecte …» es un control sin lector (pasó con el tope de DoorDash de Márgenes: lo guardaba
+     margin_rules.drive_cap_cents y nada lo leía; el tope real es el de Repartidores › DoorDash). En el texto de las pantallas de app/admin (sin comentarios),
+     esas frases no van; lo que no se conecta todavía no se muestra. Y lib/margenes.ts no vuelve a poner el tope en lo que se edita: cada regla nueva copia la
+     columna sin uso de la anterior (a.drive_tope). Al revés: alrevesDriveProgramado. */
+  controlAdminConLector() {
+    const G = "controlAdminConLector", L = "apps/web/lib/margenes.ts";
+    const FRASE = /\b(?:Preparad[oa]\s*:|Prepared\s*:|se conecta(?:rá)? con\b|connects with\b|(?:se usa|se activa) cuando se conecte|once [^"'`]{0,40} is connected)/i;
+    for (const f of codigo.filter((x) => /^apps\/web\/app\/admin\/.*\.tsx?$/.test(x))) {
+      const t = sinComent(f).split("\n");
+      t.forEach((l, i) => { if (FRASE.test(l)) falla(G, f, i + 1, "un control del admin dice «Preparado» / «se conecta con…»: sin lector no se muestra (regla 8: nada en el admin que no controle algo)"); });
+    }
+    if (!existsSync(L)) return falla(G, L, 0, "falta");
+    const l = sinComent(L);
+    if (/driveTope/.test(/export type ValoresMargen = \{[^}]*\}/.exec(l)?.[0] ?? "driveTope") || !/v\.pequenoBajo, v\.pequenoCargo, a\.drive_tope, aTreinta/.test(cuerpoFn(l, "nuevoMargen")))
+      falla(G, L, 0, "el tope de DoorDash no es de Márgenes: fuera de ValoresMargen y cada regla nueva copia drive_cap_cents de la anterior (a.drive_tope)");
+  },
+
+  /* 9dd-10 · driveProgramadoASuHora: un pedido PROGRAMADO va a DoorDash a su hora y no antes (dinero: DoorDash cobra lo que se acepta). Una sola condición
+     (A_SU_HORA de lib/drive-despacho.ts: la comida por ready_at, el mercado por el inicio de su franja, scheduled_at, aunque lo pesaran temprano) en el
+     barrido y en «Está listo» del mercado (driveASuHora antes de respaldoDrive); la hora de recogida va a DoorDash (pickup_time); la prueba de punta a punta
+     dlv9dd10 existe. Al revés: alrevesDriveProgramado. */
+  driveProgramadoASuHora() {
+    const G = "driveProgramadoASuHora", DS = "apps/web/lib/drive-despacho.ts", M = "apps/web/lib/mercado.ts", E = "pruebas/e2e/dlv9dd10.cjs";
+    for (const f of [DS, M, E]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const d = sinComent(DS), m = sinComent(M);
+    if (!/export const A_SU_HORA_MIN = 20;/.test(d) || !d.includes("const A_SU_HORA = `(o.scheduled_at is null or (case when o.kind = 'market_order' then o.scheduled_at else o.ready_at end) <= now() + make_interval(mins => ${A_SU_HORA_MIN}))`;"))
+      falla(G, DS, 0, "A_SU_HORA: programado = a A_SU_HORA_MIN (20) de su hora; la comida por ready_at, el mercado por scheduled_at (su franja)");
+    if (!/return !!\(await c\.query\(`select 1 from operations o where o\.id = \$1::bigint and \$\{A_SU_HORA\}`, \[opId\]\)\)\.rowCount;/.test(cuerpoFn(d, "driveASuHora")))
+      falla(G, DS, 0, "driveASuHora: la misma condición A_SU_HORA");
+    const b = cuerpoFn(d, "barridoDrive"), q4 = /const D = \(await db\(\)\.query[\s\S]*?order by o\.id limit 50`/.exec(b)?.[0] ?? "";
+    if (!/\n\s*and \$\{A_SU_HORA\}\n/.test(q4) || /ready_at <= now\(\)/.test(q4)) falla(G, DS, 0, "barridoDrive (paso 4): lo que va a DoorDash pasa por A_SU_HORA (y por nada más laxo)");
+    if (!/case when o\.ready_at > now\(\) \+ interval '10 minutes' then to_char\(o\.ready_at at time zone 'UTC'/.test(d)) falla(G, DS, 0, "pedidoDe: la hora de recogida (pickup_time) del programado va a DoorDash");
+    const pm = cuerpoFn(m, "pasoMercado"), iH = pm.indexOf("if (!(await DD.driveASuHora(db(), o.id))) return;"), iR = pm.indexOf("DD.respaldoDrive(negocio, numero");
+    if (iH < 0 || iR < iH || (pm.match(/respaldoDrive\(/g) ?? []).length !== 1) falla(G, M, 0, "«Está listo» del mercado: driveASuHora antes de respaldoDrive (pesado temprano, DoorDash espera a su franja)");
+  },
+
+  /* 9dd-10 · driveMercadoDevuelto: DoorDash DEVUELVE a la tienda un pedido del mercado (return_to_pickup → returned). El pedido se cierra como devuelto
+     (status_detail 'devuelto', nunca stage 'delivered' ni «Entregado») y se cobra lo real (culpa del cliente, plan §4.8, BO #4) ANTES del cierre del dinero
+     (cerrarSiFalta → cerrarDrive «culpa_cliente» pide el cobro capturado); sin esto el pedido quedaba «en camino», retenido, sin cierre, y el mercado podía
+     marcarlo «Entregado». La pantalla del cliente, su lista y el panel lo dicen. Al revés: alrevesDriveProgramado; e2e dlv9dd10. */
+  driveMercadoDevuelto() {
+    const G = "driveMercadoDevuelto", DS = "apps/web/lib/drive-despacho.ts", M = "apps/web/lib/mercado.ts", ME = "apps/web/app/(app)/mercado/[num]/MercadoEstado.tsx",
+      MC = "apps/web/lib/mi-cuenta.ts", MP = "apps/web/app/panel/MercadoPanel.tsx";
+    for (const f of [DS, M, ME, MC, MP]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const ef = cuerpoFn(sinComent(DS), "efectos"), r = /if \(ahora === "returned"\) \{([\s\S]*?)\n  \}/.exec(ef)?.[1] ?? "";
+    const iD = r.indexOf('if (k === "market_order") await (await import("./mercado")).devueltoPorDoorDash(opId);'), iC = r.indexOf("await cerrarSiFalta(entrega);");
+    if (iD < 0 || iC < iD) falla(G, DS, 0, "efectos «returned»: el mercado se cierra y se cobra (devueltoPorDoorDash) ANTES de cerrar el dinero (cerrarSiFalta)");
+    const dv = cuerpoFn(sinComent(M), "devueltoPorDoorDash");
+    if (!/set status = 'done', status_detail = 'devuelto'/.test(dv) || /stage = 'delivered'/.test(dv) || !/kind = 'market_order' and mode = 'delivery' and status = 'confirmed' and driver_id is null/.test(dv)
+        || !/d\.status = 'returned'/.test(dv) || !/await liquidarMercado\(opId\)/.test(dv) || !/'drive_returned'/.test(dv))
+      falla(G, M, 0, "devueltoPorDoorDash: solo el mercado confirmado sin repartidor con la entrega «returned»; 'devuelto' (nunca 'delivered'), su rastro y el cobro de lo real");
+    if (!/v\.st === "done" && D === "devuelto" \?/.test(sinComent(ME)) || sinComent(ME).indexOf('v.st === "done" && D === "devuelto"') > sinComent(ME).indexOf('v.st === "done" ? ["check"'))
+      falla(G, ME, 0, "la pantalla del pedido dice «Devuelto a la tienda» antes que «Entregado»");
+    if (!/when o\.status = 'done' and o\.status_detail = 'devuelto' then 'dev' when o\.status = 'done'/.test(sinComent(MC))) falla(G, MC, 0, "Mis pedidos: el devuelto no sale «Entregado»");
+    if ((sinComent(MP).match(/"devuelto" \? E2\("DEVUELTO A LA TIENDA"/g) ?? []).length < 2) falla(G, MP, 0, "el panel del mercado: el devuelto no sale «Entregado»");
+  },
+
   /* 9dd-10 (LAUNCH «Liberación a dos firmas sin cola ni aviso», ref. 91c762ea) · driveFirmarCola: la liberación a dos firmas de una entrega de DoorDash
      (driveLiberarDosFirmas) tiene su cola «Por firmar» en Colas y su aviso al equipo de dinero (lib/drive-firmas.ts). Es dinero y permisos: (1) la cola solo la ven
      Admin, Finanzas y Lectura (nunca un rol sin el permiso del dinero que pueda ofrecer «firmar»), con plazo en Configuración; (2) la PRIMERA firma la abre en la

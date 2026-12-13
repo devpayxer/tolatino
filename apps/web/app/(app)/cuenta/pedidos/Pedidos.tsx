@@ -13,7 +13,7 @@ import { abrirComoLlegar } from "@/lib/como-llegar";
 import { usd as money } from "@/lib/dinero-comun";
 export const tagPed = (st: EstPed, mode: string, es: boolean): [string, string] => {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  return st === "curso" ? [E2("EN CURSO", "IN PROGRESS"), "action"] : st === "camino" ? [E2("EN CAMINO", "ON THE WAY"), "action"] : st === "hecho" ? (mode === "delivery" ? [E2("ENTREGADO", "DELIVERED"), "signal"] : [E2("RECOGIDO", "PICKED UP"), "signal"])
+  return st === "curso" ? [E2("EN CURSO", "IN PROGRESS"), "action"] : st === "camino" ? [E2("EN CAMINO", "ON THE WAY"), "action"] : st === "dev" ? [E2("DEVUELTO A LA TIENDA", "RETURNED TO STORE"), "neutral"] : st === "hecho" ? (mode === "delivery" ? [E2("ENTREGADO", "DELIVERED"), "signal"] : [E2("RECOGIDO", "PICKED UP"), "signal"])
     : st === "no" ? [E2("NO LO ACEPTARON", "NOT ACCEPTED"), "neutral"] : st === "exp" ? [E2("SIN RESPUESTA", "NO REPLY"), "neutral"] : [E2("CANCELADO", "CANCELED"), "neutral"];
 };
 
