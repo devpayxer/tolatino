@@ -16,7 +16,9 @@
 //      diferencia por componente (su suma es el neto); un reporte corregido no se descarta y el CSV no tapa a la API; un CSV que hace desaparecer una
 //      grande no la cierra (se arrastra, dos firmas) y se anula con dos firmas; cargar una fila vuelve a correr el día de aceptación de su entrega; el barrido
 //      vuelve a correr un día viejo con un asiento nuevo; el ajuste del libro cuenta; un CSV cubre solo sus ciudades; un día con 55 diferencias por páginas;
-//      la Reporting API un día por pedido, anotado aunque falle, con espera creciente, retomando su report_id y con su propio corte.
+//      la Reporting API un día por pedido, anotado aunque falle, con espera creciente, retomando su report_id y con su propio corte. Re-revisión: un CSV que
+//      ENCOGE una grande la arrastra con su monto anterior (y avisa); con la API cubriendo el día, lo solo-CSV no cuenta; otro día con los mismos montos no
+//      es una corrección; la API a ±1 día; el día listo se pide una vez más a las 48 h.
 //   5. Super Admin › Transacciones › DoorDash › Conciliación en teléfono (iPhone 13) y computadora (1440×900): la lista, el día, la diferencia y «Explicar»
 //      con su motivo desde la pantalla. Capturas en $PRUEBAS_CAPTURAS (o <salida>/cap).
 // Precondiciones propias (corre dos veces seguidas): su semana y su día al azar, sus negocios, su cliente y sus dos personas del equipo; enciende
@@ -315,7 +317,10 @@ let SIM = null;
     SIM.reporteDd(nI.ext, { fee: 650 }); SIM.entregasDd.get(nI.ext).tip = 250;
     const nJ = await entregaCompleta(B2, u, { fee: 725, tax: 0, tip: 0, dia: Y, minuto: 4 });        // DoorDash la reporta al día siguiente
     SIM.reporteDd(nJ.ext, { dia: Y1 });
-    const nK = await entregaCompleta(B1, u, { fee: 1000, tax: 0, tip: 0, dia: Y, minuto: 5, sim: false }); // grande (más del tope), en el libro y no en DoorDash
+    // La grande va en su propio día (YK), que solo cubren CSV del equipo: con la API cubriendo el día, un CSV ya no cuenta (N1).
+    const YK = diaMas(W0, 13);
+    const nK = await entregaCompleta(B1, u, { fee: 1000, tax: 0, tip: 0, dia: YK, minuto: 5, sim: false }); // grande (más del tope), en el libro y no en DoorDash
+    const nK2 = await entregaCompleta(B2, u, { fee: 500, tax: 0, tip: 0, dia: YK, minuto: 6, sim: false }); // la que trae el primer CSV de ese día
     // A3 · el CSV primero (con el mismo id de transacción que la API y otro monto); después la API: vale la API y el cambio es su diferencia.
     const s0 = await CC.subirReporteDrive(S1, csvDe([{ id: ref(nH.ext), ext: nH.ext, dia: Y, fee: 700 }]), `CSV de prueba ${RUN}`);
     ok(s0.ok, `un CSV con una fila (${s0.ok ? s0.msg.es.slice(0, 60) : s0.msg.es})`);
@@ -353,13 +358,15 @@ let SIM = null;
       'la nota sin persona es solo del sistema');
     // A1 · la segunda firma se mide contra el monto vigente: pedido el cierre de una grande y luego cambia, la otra persona ya no la cierra con ese pedido.
     const kK = `falta_en_reporte:${nK.ext}`;
-    ok(D2.find((x) => x.k === kK)?.l === 1000 && 1000 > tope, `la grande: $10.00 en el libro y nada en DoorDash (tope $${(tope / 100).toFixed(2)})`);
+    const s1a = await CC.subirReporteDrive(S1, csvDe([{ id: `tx-k2${RUN}`, ext: nK2.ext, dia: YK, fee: 500 }]), `Factura chica ${RUN}`);
+    const ykA = (await q1(`select r.id::text from drive_reconciliations r where r.day = $1::date and r.city_id = $2 order by r.id desc limit 1`, [YK, CIU])).id;
+    ok(s1a.ok && (await difsDe(ykA)).find((x) => x.k === kK)?.l === 1000 && 1000 > tope, `la grande: $10.00 en el libro y nada en DoorDash (tope $${(tope / 100).toFixed(2)})`);
     // A4 · un CSV la hace desaparecer: no se cierra sola, se arrastra y espera dos firmas; el aviso lo dice.
     const avK = avisados.length;
-    const s1 = await CC.subirReporteDrive(S1, csvDe([{ id: `tx-k${RUN}`, ext: nK.ext, dia: Y, fee: 1000 }]), `Factura del portal ${RUN}`);
-    const yk = (await q1(`select r.id::text from drive_reconciliations r where r.day = $1::date and r.city_id = $2 order by r.id desc limit 1`, [Y, CIU])).id;
+    const s1 = await CC.subirReporteDrive(S1, csvDe([{ id: `tx-k${RUN}`, ext: nK.ext, dia: YK, fee: 1000 }]), `Factura del portal ${RUN}`);
+    const yk = (await q1(`select r.id::text from drive_reconciliations r where r.day = $1::date and r.city_id = $2 order by r.id desc limit 1`, [YK, CIU])).id;
     const DK = (await difsDe(yk)).find((x) => x.k === kK);
-    ok(s1.ok && DK?.carried === true && DK.d === -1000 && await estadoDe(Y, kK) === 'open', 'un CSV del equipo la hace desaparecer: no se cierra sola (se arrastra, abierta, con su monto)');
+    ok(s1.ok && DK?.carried === true && DK.d === -1000 && await estadoDe(YK, kK) === 'open', 'un CSV del equipo la hace desaparecer: no se cierra sola (se arrastra, abierta, con su monto)');
     ok((await alerta(`drive:${kK}`)).ult !== 'resuelta_sola', 'su alerta sigue abierta');
     ok(avisados.slice(avK).some((x) => x.plantilla === 'din_aviso'), 'el equipo de dinero recibe el aviso');
     // Anular ese CSV: lo pide una persona, la misma no lo confirma, otra sí; lo que trajo deja de contar.
@@ -368,7 +375,7 @@ let SIM = null;
     const an1 = await CC.anularCargaDrive(S1, { carga: upK, accion: 'anular', motivo: 'Lo anulo yo' });
     ok(!an1.ok && /otra persona/.test(an1.msg.es), 'la misma persona no lo confirma (drive_firma)');
     const an2 = await CC.anularCargaDrive(S2, { carga: upK, accion: 'anular', motivo: 'Confirmo: otra cuenta' });
-    const yk2 = (await q1(`select r.id::text from drive_reconciliations r where r.day = $1::date and r.city_id = $2 order by r.id desc limit 1`, [Y, CIU])).id;
+    const yk2 = (await q1(`select r.id::text from drive_reconciliations r where r.day = $1::date and r.city_id = $2 order by r.id desc limit 1`, [YK, CIU])).id;
     const DK2 = (await difsDe(yk2)).find((x) => x.k === kK);
     ok(an2.ok && DK2 && DK2.carried === false && DK2.d === -1000, 'otra persona lo anula: el día se concilia otra vez y la diferencia vuelve, ya no arrastrada');
     ok(await pista(() => q(`insert into drive_report_upload_notes (upload_id, action, staff_id, reason) values ($1::bigint, 'kept', $2::uuid, 'Otra vez')`, [upK, a1])) === 'drive_carga', 'una carga anulada no se toca más');
@@ -415,6 +422,15 @@ let SIM = null;
     ok(rq3.status === 'lista' && rq3.upload_id && SIM.registro.filter((r) => r.prov === 'doordash' && r.metodo === 'POST' && r.ruta === '/dataexchange/v1/reports').length === posts
       && SIM.registro.some((r) => r.prov === 'doordash' && r.metodo === 'GET' && r.ruta === `/dataexchange/v1/reports/${rq2.report_id}`), `la vuelta siguiente retoma el mismo report_id (sin pedir otro) y lo carga («${z3}»)`);
     SIM.reportesTardanDd(0);
+    // N5 · un día ya listo se pide UNA vez más pasadas 48 h (filas que DoorDash anota tarde); después, no.
+    const nPost = () => SIM.registro.filter((r) => r.prov === 'doordash' && r.metodo === 'POST' && r.ruta === '/dataexchange/v1/reports').length;
+    const posts2 = nPost();
+    await q(`update drive_report_requests set updated_at = now() - interval '49 hours' where report_day = $1::date`, [Z]);
+    const z4 = await CC.reporteDelDiaDrive(Z);
+    const rq4 = await q1(`select status, rounds from drive_report_requests where report_day = $1::date`, [Z]);
+    ok(rq4.status === 'lista' && rq4.rounds === 2 && nPost() === posts2 + 1, `pasadas 48 h, el día listo se pide una vez más («${z4}»)`);
+    await q(`update drive_report_requests set updated_at = now() - interval '49 hours' where report_day = $1::date`, [Z]);
+    ok(await CC.reporteDelDiaDrive(Z) === 'no toca' && nPost() === posts2 + 1, 'y solo una vez');
     // A6 · su propio corte: tres 5xx de la Reporting API cortan los reportes, no el despacho.
     const corteDd = async () => (await q1(`select coalesce((select window_start::text from rate_counters where scope = 'corte' and key_hash = 'doordash'), '-') ||
                                                    coalesce((select n::text from rate_counters where scope = 'corte_fallas' and key_hash = 'doordash'), '-') as v`)).v;
@@ -424,6 +440,38 @@ let SIM = null;
     const cr = await q1(`select exists (select 1 from rate_counters where scope = 'corte' and key_hash = 'doordash_reportes' and window_start > clock_timestamp() - interval '60 seconds') as r`);
     ok(!zc.ok && cr.r && await corteDd() === dd0, 'tres fallos de la Reporting API abren SU corte; el del despacho no se mueve');
     await TOP.resultadoCorte('doordash_reportes', true, 3); SIM.sinFallosDd();
+
+    // ── Re-revisión de Fable: N1, N2 y N4 ──
+    const Y2 = diaMas(W0, 10), Y3 = diaMas(W0, 11);
+    const ultRun = async (dia) => (await q1(`select r.id::text from drive_reconciliations r where r.day = $1::date and r.city_id = $2 order by r.id desc limit 1`, [dia, CIU])).id;
+    // N1 · un CSV que ENCOGE una grande (otra fila, con otro id y monto negativo) no la achica sola: se arrastra con su monto anterior y avisa.
+    const nL = await entregaCompleta(B1, u, { fee: 1000, tax: 0, tip: 0, dia: Y2, minuto: 6, sim: false });
+    const kL = `fee:${nL.ext}`;
+    const sL1 = await CC.subirReporteDrive(S1, csvDe([{ id: `tx-l1${RUN}`, ext: nL.ext, dia: Y2, fee: 2200 }]), `Factura L1 ${RUN}`);
+    const L1 = (await difsDe(await ultRun(Y2))).find((x) => x.k === kL);
+    ok(sL1.ok && L1?.d === 1200 && L1.carried === false, `una grande: DoorDash cobra $22.00 y el libro $10.00 (${L1?.d})`);
+    const avL = avisados.length;
+    const sL2 = await CC.subirReporteDrive(S1, csvDe([{ id: `tx-l2${RUN}`, ext: nL.ext, dia: Y2, fee: -1100 }]), `Factura L2 ${RUN}`);
+    const L2 = (await difsDe(await ultRun(Y2))).filter((x) => x.k === kL);
+    ok(sL2.ok && L2.length === 1 && L2[0].carried === true && L2[0].d === 1200 && await estadoDe(Y2, kL) === 'open',
+      `un CSV la encoge a +$1.00: no se achica sola, se arrastra con sus +$12.00 hasta las dos firmas (${L2.map((x) => `${x.d}${x.carried ? ' arrastrada' : ''}`).join(', ')})`);
+    ok(avisados.slice(avL).some((x) => x.plantilla === 'din_aviso'), 'y el equipo de dinero recibe el aviso');
+    // N1 · con la API cubriendo el día, una fila que solo trajo un CSV no cuenta.
+    const nM = await entregaCompleta(B2, u, { fee: 600, tax: 0, tip: 0, dia: Y3, minuto: 7 });
+    const kM = `fee:${nM.ext}`;
+    const sM = await CC.subirReporteDrive(S1, csvDe([{ id: `tx-m${RUN}`, ext: nM.ext, dia: Y3, fee: 650 }]), `Factura M ${RUN}`);
+    ok(sM.ok && (await difsDe(await ultRun(Y3))).find((x) => x.k === kM)?.d === 50, 'solo con el CSV: DoorDash $6.50, el libro $6.00');
+    const kM2 = await CC.cargarReporteDrive((await DP.reporteDrive(Y3, Y3)).csv, { source: 'api', rango: { desde: Y3, hasta: Y3 } });
+    await CC.conciliarDriveDia(Y3, CIU);
+    const M2 = await difsDe(await ultRun(Y3));
+    ok(kM2.ok && !M2.some((x) => x.ext === nM.ext), `llega la API ($6.00) y cubre el día: la fila que solo trajo el CSV ya no cuenta (${M2.filter((x) => x.ext === nM.ext).map((x) => x.k).join(', ') || 'nada'})`);
+    // N2 · el mismo id con otro día y los mismos montos: se guarda, pero no es una corrección.
+    const sN = await CC.subirReporteDrive(S1, csvDe([{ id: ref(nM.ext), ext: nM.ext, dia: diaMas(Y3, 1), fee: 600 }]), `Factura N ${RUN}`);
+    ok(sN.ok && !/corrige/.test(sN.msg.es) && !(await difsDe(await ultRun(Y3))).some((x) => x.ext === nM.ext), 'el mismo id con otro día y los mismos montos: no es «DoorDash corrigió su reporte»');
+    // N4 · la API: una fila a un día de lo pedido entra (zona horaria de DoorDash); a dos días, no.
+    const filaQ = (d) => `transaction_id,external_delivery_id,transaction_type,delivery_date,drive_fee,drive_fee_tax,dasher_tip,refund_amount,adjustments\ntx-q${RUN},${nM.ext},DELIVERY,${d},6.00,0.00,0.00,0.00,0.00\n`;
+    ok(KC.leerReporteDrive(filaQ(diaMas(Y3, 1)), { rango: { desde: Y3, hasta: Y3 } }).ok && !KC.leerReporteDrive(filaQ(diaMas(Y3, 2)), { rango: { desde: Y3, hasta: Y3 } }).ok,
+      'la API: una fila a un día de lo pedido entra; a dos días, no');
 
     // ── 5 · Super Admin ──
     console.log('5 · Super Admin › Transacciones › DoorDash › Conciliación (teléfono y computadora)');

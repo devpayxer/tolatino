@@ -90,8 +90,11 @@ const TIPOS: Record<string, LineaReporte> = {
   adjustment: "adjustment", adjustments: "adjustment",
 };
 
+/* AAAA-MM-DD más n días (en UTC: solo calendario). */
+export const masDias = (dia: string, n: number) => new Date(Date.parse(`${dia}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 export type LecturaReporte = { ok: true; filas: FilaReporte[]; desde: string; hasta: string } | { ok: false; errores: { linea: number; es: string; en: string }[] };
-/* rango: lo que se PIDIÓ (la API, un día): el reporte cubre esos días aunque no traiga filas (un día sin entregas), y una fila fuera de ellos lo rechaza. */
+/* rango: lo que se PIDIÓ (la API, un día): el reporte cubre esos días aunque no traiga filas (un día sin entregas); una fila a ±1 día entra (zona horaria de
+   DoorDash) y una más lejos lo rechaza. */
 export function leerReporteDrive(texto: string, o: { maxBytes?: number; maxFilas?: number; maxDias?: number; rango?: { desde: string; hasta: string } } = {}): LecturaReporte {
   const mal = (linea: number, es: string, en: string): LecturaReporte => ({ ok: false, errores: [{ linea, es, en }] });
   if (typeof texto !== "string" || !texto.trim()) return mal(0, "El archivo está vacío.", "The file is empty.");
@@ -116,7 +119,8 @@ export function leerReporteDrive(texto: string, o: { maxBytes?: number; maxFilas
     if (!ID_DD.test(ddId)) { errores.push({ linea: n, es: "el id de DoorDash no es válido", en: "the DoorDash id is not valid" }); continue; }
     if (!ID_EXTERNO.test(externo)) { errores.push({ linea: n, es: `«${externo.slice(0, 40)}» no es una entrega de To'Latino`, en: `“${externo.slice(0, 40)}” is not a To'Latino delivery` }); continue; }
     if (!dia) { errores.push({ linea: n, es: "la fecha no es válida", en: "the date is not valid" }); continue; }
-    if (o.rango && (dia < o.rango.desde || dia > o.rango.hasta)) { errores.push({ linea: n, es: "la fecha está fuera de lo pedido", en: "the date is outside what was requested" }); continue; }
+    // ±1 día de lo pedido: DoorDash puede fechar en otra zona horaria (por confirmar, LAUNCH 9dd-10); más lejos, la fila no es de ese pedido.
+    if (o.rango && (dia < masDias(o.rango.desde, -1) || dia > masDias(o.rango.hasta, 1))) { errores.push({ linea: n, es: "la fecha está fuera de lo pedido", en: "the date is outside what was requested" }); continue; }
     if (!tipo) { errores.push({ linea: n, es: "el tipo de transacción no se conoce", en: "the transaction type is unknown" }); continue; }
     const fee = centavosDe(v("fee")), imp = centavosDe(v("impuesto")), tip = centavosDe(v("tip")), refund = centavosDe(v("refund")), ajuste = centavosDe(v("ajuste"));
     if ([fee, imp, tip, refund, ajuste].some((x) => x === null || Math.abs(x) > 100000)) { errores.push({ linea: n, es: "un monto no es válido", en: "an amount is not valid" }); continue; }

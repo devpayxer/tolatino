@@ -19,8 +19,9 @@
 --     después de explicada o cerrada, la reabre el sistema (reopened_auto, la única nota sin persona: drive_dif_reabrir_sola). SOLO INSERCIÓN; la base exige
 --     el orden. Una diferencia grande que desaparece porque llegó un CSV del equipo no se cierra sola: la corrida la arrastra (carried) hasta que la cierran
 --     dos personas.
--- (4b) drive_report_requests: el pedido de cada día a la Reporting API (su report_id para retomarlo, los intentos y cuándo se vuelve a intentar). Estado
---     operativo del barrido, no un registro de dinero.
+-- (4b) drive_report_requests: el pedido de cada día a la Reporting API (su report_id para retomarlo, los intentos y cuándo se vuelve a intentar; un día
+--     listo se pide una vez más a las 48 h: rounds). Estado operativo del barrido, no un registro de dinero. Las filas de la API pueden venir a ±1 día de lo
+--     pedido (zona horaria de DoorDash por confirmar).
 -- (5) drive_conciliacion_del_dia(día, ciudad): el estado del día (sin_correr · cuadra · open · explained · closed) y sus cuentas. Derivado, nunca una columna.
 -- (6) money_alerts: la clase nueva «drive_recon» (una por clase y entrega; se reabre si la diferencia vuelve o cambia). (7) El aviso «din_aviso» al equipo de dinero sin el «Míralo en Planes ›
 --     Ingresos» de din_alerta (LAUNCH 9dd-9: el enlace del aviso lleva a su pantalla). (8) La clave del tope de la segunda firma.
@@ -101,7 +102,9 @@ begin
   new.delivery_id := d.id; new.business_id := d.business_id;
   new.city_id := coalesce(d.city_id, drive_ciudad_de_externo(new.external_delivery_id));
   if new.city_id is null then raise exception 'drive: esa entrega no es de una ciudad de To''Latino (%)', new.external_delivery_id using errcode = '23514', hint = 'drive_reporte'; end if;
-  if not exists (select 1 from drive_report_uploads u where u.id = new.upload_id and new.report_day between u.day_from and u.day_to) then
+  -- La de la API se pide por día y DoorDash puede fecharla un día antes o después (su zona horaria, LAUNCH 9dd-10): ±1 día; un CSV, sus días exactos.
+  if not exists (select 1 from drive_report_uploads u where u.id = new.upload_id
+                   and new.report_day between u.day_from - (u.source <> 'csv')::int and u.day_to + (u.source <> 'csv')::int) then
     raise exception 'drive: la fila es de un día fuera de su carga' using errcode = '23514', hint = 'drive_reporte';
   end if;
   new.created_at := now();
@@ -122,9 +125,12 @@ create table if not exists drive_report_links (
   primary key (row_id, upload_id)
 );
 create index if not exists drive_report_links_carga on drive_report_links (upload_id);
+-- El barrido busca los enlaces de los últimos días (filas que llegaron después de la última corrida de su día).
+create index if not exists drive_report_links_creado on drive_report_links (created_at);
 create or replace function drive_report_links_antes() returns trigger language plpgsql as $$
 begin
-  if not exists (select 1 from drive_report_rows r join drive_report_uploads u on u.id = new.upload_id where r.id = new.row_id and r.report_day between u.day_from and u.day_to) then
+  if not exists (select 1 from drive_report_rows r join drive_report_uploads u on u.id = new.upload_id
+                  where r.id = new.row_id and r.report_day between u.day_from - (u.source <> 'csv')::int and u.day_to + (u.source <> 'csv')::int) then
     raise exception 'drive: la fila es de un día fuera de su carga' using errcode = '23514', hint = 'drive_reporte';
   end if;
   new.created_at := now();
@@ -191,6 +197,8 @@ create table if not exists drive_report_requests (
   next_at     timestamptz not null default now(),
   last_error  text check (last_error ~ '^[a-z0-9_]{1,60}$'),
   upload_id   bigint references drive_report_uploads (id),
+  -- Vuelta 1: el primer reporte del día; pasadas 48 h de listo se pide una vez más (vuelta 2) para recoger las filas que DoorDash anota tarde.
+  rounds      smallint not null default 1 check (rounds in (1, 2)),
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now(),
   check ((status = 'lista') = (upload_id is not null))

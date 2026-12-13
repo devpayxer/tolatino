@@ -32185,7 +32185,9 @@ const guardianes = {
      transacción de la corrida; M5: un aviso por corrida. (6) A3: las filas vigentes son las de cargas no anuladas, la API sobre el CSV; el id de la entrega
      no vale como id de la transacción. A4: un CSV se anula con dos firmas y una diferencia grande que desaparece por un CSV se arrastra. A5: una carga
      vuelve a correr el día de aceptación de cada fila nueva y el barrido los días con filas, anulaciones o asientos posteriores a su corrida. A6: la
-     Reporting API un día por pedido, con su propio corte, anotado aunque falle, espera creciente y su report_id retomado. (7) Solo lib/drive-conciliacion.ts
+     Reporting API un día por pedido, con su propio corte, anotado aunque falle, espera creciente y su report_id retomado. Re-revisión: N1 una grande que un
+     CSV encoge más que el tope también se arrastra, y con la API cubriendo el día lo solo-CSV no cuenta; N2 corregido = otros montos; N3 un día que falla no
+     detiene a los demás; N4 la API a ±1 día; N5 índice de enlaces y segunda vuelta del reporte a las 48 h. (7) Solo lib/drive-conciliacion.ts
      escribe esas tablas y solo el adaptador (drive-proveedor) habla con la Reporting API; el reporte se valida entero antes de cargar nada. (8) Explicar,
      cerrar, reabrir, conciliar otra vez, subir y anular el CSV piden «Transacciones › aprobar», la ciudad del rol y un motivo. Al revés:
      pruebas/alreves/alrevesDriveConciliacion.cjs; de punta a punta: pruebas/e2e/din9dd9.cjs. */
@@ -32235,8 +32237,13 @@ const guardianes = {
     if (/"delivery_uuid"|"doordash_delivery_id"/.test(/const COLUMNAS[^;]*;/.exec(k)?.[0] ?? "")) falla(G, K, 0, "el id de la ENTREGA no vale como id de la transacción (A3)");
     const dd = cuerpoFn(c, "datosDelDia");
     if (!/coalesce\(-sum\(l\.amount_cents\) filter \(where l\.kind = 'adjustment'\), 0\)::int as ajuste/.test(dd)) falla(G, C, 0, "el ajuste del libro cuenta en el neto (M2)");
-    if (!/not drive_carga_anulada\(u\.id\)/.test(dd) || !/order by v\.api desc, v\.ult desc, v\.id desc/.test(dd) || !/drive_dia_cubierto\(\$1::date, \$2\)/.test(dd))
+    if (!/not drive_carga_anulada\(u\.id\)/.test(dd) || !/order by v\.cuenta desc, v\.api desc, v\.ult desc, v\.id desc/.test(dd) || !/drive_dia_cubierto\(\$1::date, \$2\)/.test(dd))
       falla(G, C, 0, "datosDelDia: solo lo de cargas no anuladas, la versión de la API sobre la del CSV, y cubierto por ciudad (A3, A4, M1)");
+    if (!/x\.api or not exists \(select 1 from drive_report_uploads u where u\.source <> 'csv' and r\.report_day between u\.day_from and u\.day_to\) as cuenta/.test(dd) || !/from y where y\.n = 1 and y\.cuenta and y\.e = any/.test(dd))
+      falla(G, C, 0, "datosDelDia: con el día cubierto por la API, una fila que solo trajo un CSV no cuenta (N1)");
+    if (!/ids as \(select distinct w\.dd_id, w\.line_type from drive_report_rows w where w\.external_delivery_id = any\(\$1::text\[\]\)\)/.test(dd) || !/from y where y\.n = 1 and y\.cuenta and y\.e = any\(\$1::text\[\]\)/.test(dd))
+      falla(G, C, 0, "datosDelDia: la versión vigente se elige entre TODAS las filas de ese id de DoorDash, no solo las del día (A3)");
+    if (!/\(o\.f, o\.t, o\.rf, o\.a\) is distinct from \(o\.f1, o\.t1, o\.rf1, o\.a1\)/.test(dd)) falla(G, C, 0, "datosDelDia: es un reporte corregido solo si cambian los montos (N2)");
     // (5)
     const cdd = cuerpoFn(c, "conciliarDriveDia"), tx0 = cdd.indexOf("await tx(async (c) => {"), txf = cdd.indexOf("\n  });", tx0);
     const enTx = tx0 >= 0 && txf > tx0 ? cdd.slice(tx0, txf) : "";
@@ -32248,8 +32255,12 @@ const guardianes = {
     if (!/if \(ult !== "resuelta_sola" && ult !== "resuelta"\) return null;/.test(ra) || !/'reabierta_sola', null/.test(ra)) falla(G, DA, 0, "driveReconAbiertaEnTx: la alerta cerrada de una diferencia que vuelve o cambia se reabre (no basta on conflict do nothing)");
     if (!/if \(ult\.id is null or drive_dif_estado\(p_day, p_city, p_key\) = 'open' or ult\.diff_cents = dif then return false; end if;|if dif is null or ult\.id is null or drive_dif_estado\(p_day, p_city, p_key\) = 'open' or ult\.diff_cents = dif then return false; end if;/.test(sp(ultimaFn("drive_dif_reabrir_sola"))))
       falla(G, M, 0, "drive_dif_reabrir_sola: reabre solo la que no está abierta y cambió de monto respecto a lo firmado");
-    if (!/if \(ahora\.has\(p\.key\) \|\| Math\.abs\(p\.dif\) <= tope \|\| p\.estado === "closed"\) continue;/.test(enTx) || !/if \(p\.carried \|\| \(t && t > prev\.fin\)\) arr\.push\(/.test(enTx))
+    if (!/if \(Math\.abs\(p\.dif\) <= tope \|\| p\.estado === "closed"\) continue;/.test(enTx) || !/if \(p\.carried \|\| \(t && t > prev\.fin\)\) \{\n\s+arr\.push\(/.test(enTx))
       falla(G, C, 0, "una diferencia grande que desaparece por un CSV del equipo no se cierra sola: se arrastra hasta las dos firmas (A4)");
+    // N1 (re-revisión de Fable): la que sigue pero un CSV la ENCOGIÓ más que el tope también se arrastra, con su monto anterior (y sale la de ahora).
+    if (!/const cur = ahora\.get\(p\.key\);\n\s+if \(cur && Math\.abs\(p\.dif\) - Math\.abs\(cur\.dif\) <= tope\) continue;/.test(enTx) || !/if \(cur\) quitar\.add\(p\.key\);/.test(enTx)
+        || !/k\.difs\.filter\(\(x\) => !quitar\.has\(llaveDif\(x\)\)\)/.test(enTx))
+      falla(G, C, 0, "una diferencia grande que un CSV del equipo encoge más que el tope se arrastra con su monto anterior hasta las dos firmas (N1)");
     const an = sp(ultimaFn("drive_report_upload_notes_antes"));
     if (!/elsif new\.action = 'annulled' and cuenta_que_queda\(ult\.staff_id\) = cuenta_que_queda\(new\.staff_id\) then raise exception [^;]*hint = 'drive_firma';/.test(an)) falla(G, M, 0, "un CSV se anula con dos firmas (otra persona confirma: cuenta_que_queda)");
     // (6) A5 y A6
@@ -32262,10 +32273,20 @@ const guardianes = {
     const bz = cuerpoFn(c, "barrerConciliacionDrive");
     if (!/from drive_ledger l join drive_deliveries d on d\.id = l\.delivery_id/.test(bz) || !/from drive_report_links k join drive_report_rows r/.test(bz) || !/n\.action = 'annulled'/.test(bz) || !/g\.t > r\.finished_at/.test(bz))
       falla(G, C, 0, "el barrido vuelve a correr los días con filas, anulaciones o asientos del libro posteriores a su última corrida (A5)");
-    if (!/await reporteDelDiaDrive\(dia\)/.test(bz)) falla(G, C, 0, "el barrido pide el reporte un día por pedido (reporteDelDiaDrive)");
+    if (!/await B\.uno\(`reporte \$\{dia\}`, \(\) => reporteDelDiaDrive\(dia\)\)/.test(bz)) falla(G, C, 0, "el barrido pide el reporte un día por pedido (reporteDelDiaDrive), cada uno por su cuenta");
+    // N3: un día que falla no deja sin turno a los demás; la tarea sale fallida diciendo cuáles.
+    if (!/new Fallos\("driveConciliacion"\)/.test(bz) || !/await B\.cada\(tocan, /.test(bz) || !/B\.fin\(\);\n\s+return out\.join/.test(bz)) falla(G, C, 0, "el barrido concilia cada día por su cuenta (lib/barrido-uno.ts) y al final dice cuáles fallaron (N3)");
+    if (!/try \{ difs \+= \(await conciliarDriveDia\(x\.dia, x\.ciudad, quien\)\)\.diferencias; \} catch \(e\) \{\n\s+fallidos\.push\(/.test(cuerpoFn(c, "correrTocados"))) falla(G, C, 0, "correrTocados: un día que falla no deja sin turno a los demás y se dice cuál (N3)");
+    // N4: la API a ±1 día de lo pedido (zona horaria de DoorDash), en la lectura y en la base; N5: el día listo se pide una vez más a las 48 h.
+    if (!/dia < masDias\(o\.rango\.desde, -1\) \|\| dia > masDias\(o\.rango\.hasta, 1\)/.test(cuerpoFn(k, "leerReporteDrive"))
+        || (m.match(/between u\.day_from - \(u\.source <> 'csv'\)::int and u\.day_to \+ \(u\.source <> 'csv'\)::int/g) ?? []).length < 2)
+      falla(G, K, 0, "la carga de la API tolera ±1 día de lo pedido (N4): ni la lectura ni la base la rechazan entera");
+    if (!/create index if not exists drive_report_links_creado on drive_report_links \(created_at\);/.test(m)) falla(G, M, 0, "drive_report_links lleva su índice por created_at (lo que busca el barrido; N5)");
     const rd = cuerpoFn(c, "reporteDelDiaDrive");
     if (!/insert into drive_report_requests \(report_day\)/.test(rd) || !/power\(2, least\(attempts, 10\)\)/.test(rd) || !/let rid = p\.rid;\n\s+if \(!rid\) \{/.test(rd))
       falla(G, C, 0, "la Reporting API: el pedido del día queda anotado aunque falle, con espera creciente, y se retoma su report_id (A6)");
+    if (!/rounds = 2, next_at = now\(\), updated_at = now\(\)\n\s+where report_day = \$1::date and status = 'lista' and rounds = 1 and updated_at < now\(\) - interval '48 hours'/.test(rd))
+      falla(G, C, 0, "un día de la API ya listo se pide una vez más pasadas 48 h (filas tardías; N5)");
     for (const fn of ["crearReporteDrive", "estadoReporteDrive"]) if (!/\{ corte: "doordash_reportes" \}/.test(cuerpoFn(dp, fn))) falla(G, DP, 0, `${fn}: los reportes van por su propio corte (doordash_reportes), no por el del despacho (A6)`);
     if (!/report_type: "DRIVE_INVOICE_TRANSACTIONS"/.test(dp)) falla(G, DP, 0, "falta el reporte DRIVE_INVOICE_TRANSACTIONS del adaptador");
     if (!/if \(n > REPORTE_MAX_BYTES\) \{/.test(cuerpoFn(dp, "bajarReporte"))) falla(G, DP, 0, "el reporte se baja con tope de bytes aunque no diga su tamaño");

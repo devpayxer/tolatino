@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { auditar, type Staff } from "./admin";
+import { Fallos } from "./barrido-uno";
 import { db, tx } from "./db";
 import { CLASE, compararDrive, leerReporteDrive, llaveDif, REPORTE_API_MAX_FILAS, type ClaseDif, type Diferencia, type FilaReporte, type LibroEntrega, type ReporteEntrega } from "./drive-conciliacion-calculo";
 import { crearReporteDrive, estadoReporteDrive, modoDrive, REPORTE_MAX_BYTES } from "./drive-proveedor";
@@ -67,26 +68,30 @@ async function datosDelDia(c: Q, dia: string, ciudad: string): Promise<{ libro: 
             (select coalesce(sum(r.amount_cents), 0) from drive_recoveries r where r.delivery_id = d.id and r.kind in ('reverse', 'carry'))::int as recobro
        from drive_deliveries d left join drive_closures k on k.delivery_id = d.id left join drive_ledger l on l.delivery_id = d.id
       where d.external_delivery_id = any($1::text[]) group by d.id, k.closing`, [ext])).rows;
-  // Las filas VIGENTES de cada transacción de DoorDash: solo las que trajo una carga no anulada; de sus versiones vale la de la API sobre la del CSV y,
-  // entre ellas, la de la carga más nueva. Una transacción con más de una versión es un reporte corregido (antes = la versión anterior; ahora = la que vale).
+  // Las filas VIGENTES de cada transacción de DoorDash: solo las que trajo una carga no anulada, y del CSV solo si ninguna carga de la API cubre ese día (lo
+  // que trae la API manda: una fila que solo trajo un CSV no cuenta ni encoge lo de la API, N1; sí queda como versión anterior para «corregido»). De sus versiones (TODAS las de ese id de DoorDash, de
+  // cualquier día y entrega) vale la de la API sobre la del CSV y, entre ellas, la de la carga más nueva. Es un reporte corregido solo si cambian los MONTOS
+  // (antes = la versión más nueva con otros montos; ahora = la que vale); otro día u otra entrega con los mismos montos no lo es (N2).
   const reporte = (await c.query<ReporteEntrega & { csvAt: number | null }>(
-    `with v as (
+    `with ids as (select distinct w.dd_id, w.line_type from drive_report_rows w where w.external_delivery_id = any($1::text[])),
+     v as (
        select r.id, r.dd_id, r.line_type, r.external_delivery_id as e, r.fee_cents as f, r.tip_cents as t, r.refund_cents as rf, r.adjustment_cents as a,
-              r.fee_cents + r.tip_cents - r.refund_cents + r.adjustment_cents as neto, x.api, x.ult, x.csv_at
-         from drive_report_rows r
+              r.fee_cents + r.tip_cents - r.refund_cents + r.adjustment_cents as neto, x.api, x.ult, x.csv_at,
+              x.api or not exists (select 1 from drive_report_uploads u where u.source <> 'csv' and r.report_day between u.day_from and u.day_to) as cuenta
+         from ids join drive_report_rows r on r.dd_id = ids.dd_id and r.line_type = ids.line_type
          join lateral (select bool_or(u.source <> 'csv') as api, max(k.upload_id) as ult, max(u.created_at) filter (where u.source = 'csv') as csv_at
                          from drive_report_links k join drive_report_uploads u on u.id = k.upload_id
-                        where k.row_id = r.id and not drive_carga_anulada(u.id)) x on x.ult is not null
-        where r.external_delivery_id = any($1::text[])),
-     o as (select v.*, row_number() over (partition by v.dd_id, v.line_type order by v.api desc, v.ult desc, v.id desc) as n,
-                  count(*) over (partition by v.dd_id, v.line_type) as vs from v)
-     select e as externo, count(*) filter (where n = 1)::int as filas,
-            coalesce(sum(f) filter (where n = 1), 0)::int as fee, coalesce(sum(t) filter (where n = 1), 0)::int as tip,
-            coalesce(sum(rf) filter (where n = 1), 0)::int as refund, coalesce(sum(a) filter (where n = 1), 0)::int as ajuste,
-            count(*) filter (where n = 1 and vs > 1)::int as corregidas,
-            coalesce(sum(neto) filter (where n = 2), 0)::int as antes, coalesce(sum(neto) filter (where n = 1 and vs > 1), 0)::int as ahora,
-            extract(epoch from max(csv_at))::float8 as "csvAt"
-       from o group by e`, [ext])).rows;
+                        where k.row_id = r.id and not drive_carga_anulada(u.id)) x on x.ult is not null),
+     o as (select v.*, row_number() over w as n, first_value(v.f) over w as f1, first_value(v.t) over w as t1, first_value(v.rf) over w as rf1, first_value(v.a) over w as a1
+             from v window w as (partition by v.dd_id, v.line_type order by v.cuenta desc, v.api desc, v.ult desc, v.id desc)),
+     m as (select o.*, min(o.n) filter (where (o.f, o.t, o.rf, o.a) is distinct from (o.f1, o.t1, o.rf1, o.a1)) over (partition by o.dd_id, o.line_type) as na,
+                  max(o.csv_at) over (partition by o.dd_id, o.line_type) as cp from o),
+     y as (select m.*, max(m.neto) filter (where m.n = m.na) over (partition by m.dd_id, m.line_type) as an from m)
+     select y.e as externo, count(*)::int as filas, coalesce(sum(y.f), 0)::int as fee, coalesce(sum(y.t), 0)::int as tip, coalesce(sum(y.rf), 0)::int as refund,
+            coalesce(sum(y.a), 0)::int as ajuste, count(*) filter (where y.na is not null)::int as corregidas,
+            coalesce(sum(y.an) filter (where y.na is not null), 0)::int as antes, coalesce(sum(y.neto) filter (where y.na is not null), 0)::int as ahora,
+            extract(epoch from max(y.cp))::float8 as "csvAt"
+       from y where y.n = 1 and y.cuenta and y.e = any($1::text[]) group by y.e`, [ext])).rows;
   return { libro, reporte, cubierto };
 }
 
@@ -103,23 +108,30 @@ export async function conciliarDriveDia(dia: string, ciudad: string, quien: { po
     const D = await datosDelDia(c, dia, ciudad);
     const k = compararDrive(D.libro, D.reporte, { cubierto: D.cubierto });
     const tope = Number((await c.query<{ v: number }>(`select cfg_int('drive_conciliacion_firma_cents') as v`)).rows[0]!.v);
-    // La corrida anterior y sus diferencias: una GRANDE que ya no se ve porque llegó un CSV del equipo después de esa corrida (o que ya venía arrastrada) y
-    // que nadie cerró NO se cierra sola: se arrastra con su monto hasta que la cierran dos personas (A4).
+    // La corrida anterior y sus diferencias: una GRANDE que ya no se ve, o que bajó más que el tope (N1), porque llegó un CSV del equipo después de esa
+    // corrida (o que ya venía arrastrada) y que nadie cerró NO se cierra sola: se arrastra con su monto hasta que la cierran dos personas (A4).
     const prev = (await c.query<{ id: string; fin: number }>(`select r.id::text, extract(epoch from r.finished_at)::float8 as fin from drive_reconciliations r where r.city_id = $1 and r.day = $2::date order by r.id desc limit 1`, [ciudad, dia])).rows[0];
-    const ahora = new Set(k.difs.map(llaveDif)), csv = new Map(D.reporte.map((x) => [x.externo, x.csvAt]));
-    const arr: DifCorrida[] = [];
+    const ahora = new Map(k.difs.map((x) => [llaveDif(x), x])), csv = new Map(D.reporte.map((x) => [x.externo, x.csvAt]));
+    const arr: DifCorrida[] = [], quitar = new Set<string>();
     if (prev) {
       const P = (await c.query<{ key: string; clase: ClaseDif; externo: string; entrega: string | null; negocio: string | null; libro: number; reporte: number; dif: number; carried: boolean; estado: string }>(
         `select d.diff_key as key, d.clase, d.external_delivery_id as externo, d.delivery_id::text as entrega, d.business_id as negocio, d.ledger_cents::int as libro,
                 d.report_cents::int as reporte, d.diff_cents::int as dif, d.carried, drive_dif_estado(d.day, d.city_id, d.diff_key) as estado
            from drive_reconciliation_diffs d where d.run_id = $1::bigint`, [prev.id])).rows;
       for (const p of P) {
-        if (ahora.has(p.key) || Math.abs(p.dif) <= tope || p.estado === "closed") continue;
+        if (Math.abs(p.dif) <= tope || p.estado === "closed") continue;
+        // Sigue y no bajó más que el tope: vale lo de ahora. Si un CSV la ENCOGIÓ más que el tope (N1: otra fila, un ajuste negativo), es como si
+        // desapareciera: conserva el monto anterior hasta las dos firmas.
+        const cur = ahora.get(p.key);
+        if (cur && Math.abs(p.dif) - Math.abs(cur.dif) <= tope) continue;
         const t = csv.get(p.externo);
-        if (p.carried || (t && t > prev.fin)) arr.push({ clase: p.clase, externo: p.externo, entrega: p.entrega, negocio: p.negocio, libro: p.libro, reporte: p.reporte, dif: p.dif, arrastrada: true, recien: !p.carried });
+        if (p.carried || (t && t > prev.fin)) {
+          arr.push({ clase: p.clase, externo: p.externo, entrega: p.entrega, negocio: p.negocio, libro: p.libro, reporte: p.reporte, dif: p.dif, arrastrada: true, recien: !p.carried });
+          if (cur) quitar.add(p.key);
+        }
       }
     }
-    const difs: DifCorrida[] = [...k.difs.map((x) => ({ ...x, arrastrada: false })), ...arr];
+    const difs: DifCorrida[] = [...k.difs.filter((x) => !quitar.has(llaveDif(x))).map((x) => ({ ...x, arrastrada: false })), ...arr];
     const estado = difs.length ? "diferencias" : !D.cubierto && k.reporteN === 0 ? "sin_reporte" : "cuadra";
     const suma = difs.reduce((a, x) => a + x.dif, 0);
     const id = (await c.query<{ id: string }>(
@@ -207,11 +219,12 @@ export async function cargarReporteDrive(texto: string, quien: { source: "api" |
     const F: FilaReporte[] = L.filas;
     const cols = [F.map((f) => f.ddId), F.map((f) => f.tipo), F.map((f) => f.externo), F.map((f) => f.dia), F.map((f) => f.fee), F.map((f) => f.tip), F.map((f) => f.refund), F.map((f) => f.ajuste)];
     const X = (o: number) => `unnest($${o}::text[], $${o + 1}::text[], $${o + 2}::text[], $${o + 3}::text[], $${o + 4}::int[], $${o + 5}::int[], $${o + 6}::int[], $${o + 7}::int[]) as x(i, t, e, d, f, p, r, a)`;
-    // Corregidas: la misma transacción de DoorDash con OTRO contenido que lo ya guardado (no se descarta: es otra versión).
+    // Corregidas: la misma transacción de DoorDash con OTROS MONTOS que lo ya guardado (no se descarta: es otra versión; otro día o entrega con los mismos
+    // montos se guarda, pero no es una corrección: N2).
     const corregidas = Number((await c.query<{ n: number }>(
       `select count(*)::int as n from ${X(1)}
         where exists (select 1 from drive_report_rows w where w.dd_id = x.i and w.line_type = x.t)
-          and not exists (select 1 from drive_report_rows w where w.dd_id = x.i and w.line_type = x.t and w.external_delivery_id = x.e and w.report_day = x.d::date
+          and not exists (select 1 from drive_report_rows w where w.dd_id = x.i and w.line_type = x.t
                             and w.fee_cents = x.f and w.tip_cents = x.p and w.refund_cents = x.r and w.adjustment_cents = x.a)`, cols)).rows[0]!.n);
     const nuevas = (await c.query<{ id: string }>(
       `insert into drive_report_rows (upload_id, dd_id, line_type, external_delivery_id, city_id, report_day, fee_cents, tip_cents, refund_cents, adjustment_cents)
@@ -245,12 +258,19 @@ async function diasConDrive(desde: string, hasta: string, ciudades: string[] | n
       order by 1, 2`, [desde, hasta, ciudades])).rows;
 }
 /* Volver a correr los días que tocó una carga o una anulación (hasta CORRIDAS_POR_CARGA; el resto, el barrido). */
-async function correrTocados(L: Tocado[], quien: { por: "barrido" } | { por: "equipo"; staffId: string; motivo: string }): Promise<{ dias: number; difs: number; resto: number }> {
+/* Un día que falla no deja sin turno a los demás (N3): se anota cuál y se dice al final. */
+async function correrTocados(L: Tocado[], quien: { por: "barrido" } | { por: "equipo"; staffId: string; motivo: string }): Promise<{ dias: number; difs: number; resto: number; fallidos: string[] }> {
   const hoy = (await db().query<{ d: string }>(`select to_char((now() at time zone 'America/New_York')::date, 'YYYY-MM-DD') as d`)).rows[0]!.d;
   const U = [...new Map(L.filter((x) => x.dia < hoy).map((x) => [`${x.dia}|${x.ciudad}`, x])).values()].sort((a, b) => (a.dia + a.ciudad).localeCompare(b.dia + b.ciudad));
   let difs = 0;
-  for (const x of U.slice(0, CORRIDAS_POR_CARGA)) difs += (await conciliarDriveDia(x.dia, x.ciudad, quien)).diferencias;
-  return { dias: Math.min(U.length, CORRIDAS_POR_CARGA), difs, resto: Math.max(0, U.length - CORRIDAS_POR_CARGA) };
+  const fallidos: string[] = [];
+  for (const x of U.slice(0, CORRIDAS_POR_CARGA)) {
+    try { difs += (await conciliarDriveDia(x.dia, x.ciudad, quien)).diferencias; } catch (e) {
+      fallidos.push(`${x.ciudad} ${x.dia}`);
+      console.error(`[drive] conciliación ${x.ciudad} ${x.dia}: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
+    }
+  }
+  return { dias: Math.min(U.length, CORRIDAS_POR_CARGA) - fallidos.length, difs, resto: Math.max(0, U.length - CORRIDAS_POR_CARGA), fallidos };
 }
 
 /* ── El reporte de UN día por la Reporting API (A6): el pedido queda anotado aunque falle; se retoma su report_id; espera creciente ── */
@@ -259,6 +279,10 @@ export async function reporteDelDiaDrive(dia: string): Promise<string> {
   const modo = modoDrive();
   if (modo === "apagado") return "apagado";
   await db().query(`insert into drive_report_requests (report_day) values ($1::date) on conflict (report_day) do nothing`, [dia]);
+  // Un día ya cargado se pide UNA vez más pasadas 48 h (N5): DoorDash anota tarde algunas filas (ajustes, reembolsos). Lo repetido solo se enlaza.
+  await db().query(
+    `update drive_report_requests set status = 'pendiente', upload_id = null, report_id = null, attempts = 0, last_error = null, rounds = 2, next_at = now(), updated_at = now()
+      where report_day = $1::date and status = 'lista' and rounds = 1 and updated_at < now() - interval '48 hours'`, [dia]);
   // Tomarlo (un proceso a la vez): se corre su próxima vez 15 minutos, por si este proceso cae a la mitad.
   const p = (await db().query<{ rid: string | null }>(
     `update drive_report_requests set next_at = now() + interval '15 minutes', updated_at = now()
@@ -304,13 +328,13 @@ async function barrerConciliacionDrive(o: { reportes: boolean }): Promise<string
     `select to_char((now() at time zone 'America/New_York')::date, 'YYYY-MM-DD') as hoy,
             to_char((now() at time zone 'America/New_York')::date - ${DIAS_BARRIDO}, 'YYYY-MM-DD') as desde,
             to_char((now() at time zone 'America/New_York')::date - 1, 'YYYY-MM-DD') as hasta`)).rows[0]!;
-  const out: string[] = [];
+  const out: string[] = [], B = new Fallos("driveConciliacion");
   // (1) El reporte de la API, un día por pedido (los de la ventana que no están listos y cuya espera pasó; sin acceso o sin llaves, cada uno espera más).
   if (o.reportes && modoDrive() !== "apagado") {
     for (let i = DIAS_BARRIDO; i >= 1; i--) {
       const dia = (await db().query<{ d: string }>(`select to_char((now() at time zone 'America/New_York')::date - $1::int, 'YYYY-MM-DD') as d`, [i])).rows[0]!.d;
-      const x = await reporteDelDiaDrive(dia);
-      if (x !== "no toca") out.push(`reporte ${dia}: ${x}`);
+      const x = await B.uno(`reporte ${dia}`, () => reporteDelDiaDrive(dia));
+      if (x && x !== "no toca") out.push(`reporte ${dia}: ${x}`);
     }
   }
   // (2) Los días que tocan (A5): sin correr en la ventana; cubiertos por una carga más nueva que su corrida; o, de CUALQUIER fecha, con filas del reporte,
@@ -337,10 +361,11 @@ async function barrerConciliacionDrive(o: { reportes: boolean }): Promise<string
       where g.dia < $3::date and (r.finished_at is null or g.t > r.finished_at
          or exists (select 1 from drive_report_uploads u where g.dia between u.day_from and u.day_to and (u.cities is null or g.ciudad = any(u.cities)) and u.created_at > r.finished_at))
       order by g.dia, g.ciudad limit ${CORRIDAS_POR_BARRIDO}`, [h.desde, h.hasta, h.hoy])).rows;
-  for (const x of tocan) {
+  // Cada día por su cuenta (N3): uno que falla no deja sin turno a los demás; al final la tarea sale fallida diciendo cuáles (lib/barrido-uno.ts).
+  await B.cada(tocan, (x) => `${x.ciudad} ${x.dia}`, async (x) => {
     const r = await conciliarDriveDia(x.dia, x.ciudad);
     out.push(`${x.ciudad} ${x.dia}: ${r.estado}${r.diferencias ? ` (${r.diferencias})` : ""}`);
-  }
+  });
   // (3) Un día sin reporte a los DIAS_SIN_REPORTE días: el equipo sube el CSV del portal (una alerta por día y ciudad).
   const viejos = (await db().query<{ dia: string; ciudad: string }>(
     `select to_char(r.day, 'YYYY-MM-DD') as dia, r.city_id as ciudad from drive_reconciliations r
@@ -350,6 +375,7 @@ async function barrerConciliacionDrive(o: { reportes: boolean }): Promise<string
   for (const v of viejos) await al.alertar("drive_recon", `drive:sin_reporte:${v.ciudad}:${v.dia}`, { monto: 0, ciudad: v.ciudad, detalle: {
     es: `No hay reporte de DoorDash del ${v.dia} y ya pasaron ${DIAS_SIN_REPORTE} días: baja el CSV de la factura en el portal de DoorDash y súbelo en Transacciones › DoorDash › Conciliación`,
     en: `There is no DoorDash report for ${v.dia} and ${DIAS_SIN_REPORTE} days have passed: download the invoice CSV from the DoorDash portal and upload it in Transactions › DoorDash › Reconciliation` } });
+  B.fin();
   return out.join(" · ") || "nada que conciliar";
 }
 
@@ -525,7 +551,7 @@ export async function subirReporteDrive(s: Staff, texto: string, motivo: string)
   const m = motivoDe(motivo)!;
   const r = await correrTocados([...(await diasConDrive(k.desde, k.hasta, k.ciudades)), ...k.tocados], { por: "equipo", staffId: s.id, motivo: m });
   const corr = k.corregidas ? { es: ` ${k.corregidas} ${k.corregidas === 1 ? "corrige" : "corrigen"} lo que ya estaba (queda como diferencia).`, en: ` ${k.corregidas} ${k.corregidas === 1 ? "corrects" : "correct"} what was there (it shows as a difference).` } : { es: "", en: "" };
-  const resto = r.resto ? { es: ` El barrido sigue con ${r.resto} más.`, en: ` The sweep goes on with ${r.resto} more.` } : { es: "", en: "" };
+  const resto = { es: (r.resto ? ` El barrido sigue con ${r.resto} más.` : "") + fallaron(r.fallidos).es, en: (r.resto ? ` The sweep goes on with ${r.resto} more.` : "") + fallaron(r.fallidos).en };
   return { ok: true, msg: {
     es: `Reporte cargado: ${k.nuevas} filas nuevas${k.repetidas ? ` y ${k.repetidas} que ya estaban` : ""}, del ${k.desde} al ${k.hasta}.${corr.es} ${r.dias} ${r.dias === 1 ? "día conciliado" : "días conciliados"}: ${r.difs} ${r.difs === 1 ? "diferencia" : "diferencias"}.${resto.es}`,
     en: `Report loaded: ${k.nuevas} new rows${k.repetidas ? ` and ${k.repetidas} already there` : ""}, from ${k.desde} to ${k.hasta}.${corr.en} ${r.dias} ${r.dias === 1 ? "day" : "days"} reconciled: ${r.difs} ${r.difs === 1 ? "difference" : "differences"}.${resto.en}` } };
@@ -563,6 +589,12 @@ export async function anularCargaDrive(s: Staff, x: { carga: string; accion: Acc
        left join drive_deliveries d on d.id = r.delivery_id where k.upload_id = $1::bigint`, [x.carga])).rows;
   const r = await correrTocados([...(await diasConDrive(u.desde, u.hasta, u.cities)), ...tocados], { por: "equipo", staffId: s.id, motivo: m });
   return { ok: true, msg: {
-    es: `Carga anulada: lo que trajo ya no cuenta. ${r.dias} ${r.dias === 1 ? "día conciliado" : "días conciliados"} otra vez: ${r.difs} ${r.difs === 1 ? "diferencia" : "diferencias"}.${r.resto ? ` El barrido sigue con ${r.resto} más.` : ""}`,
-    en: `Upload voided: what it brought no longer counts. ${r.dias} ${r.dias === 1 ? "day" : "days"} reconciled again: ${r.difs} ${r.difs === 1 ? "difference" : "differences"}.${r.resto ? ` The sweep goes on with ${r.resto} more.` : ""}` } };
+    es: `Carga anulada: lo que trajo ya no cuenta. ${r.dias} ${r.dias === 1 ? "día conciliado" : "días conciliados"} otra vez: ${r.difs} ${r.difs === 1 ? "diferencia" : "diferencias"}.${r.resto ? ` El barrido sigue con ${r.resto} más.` : ""}${fallaron(r.fallidos).es}`,
+    en: `Upload voided: what it brought no longer counts. ${r.dias} ${r.dias === 1 ? "day" : "days"} reconciled again: ${r.difs} ${r.difs === 1 ? "difference" : "differences"}.${r.resto ? ` The sweep goes on with ${r.resto} more.` : ""}${fallaron(r.fallidos).en}` } };
+}
+/* Los días que no se pudieron conciliar en una subida o anulación: se dicen; el barrido los vuelve a intentar. */
+function fallaron(f: string[]): Bi {
+  if (!f.length) return { es: "", en: "" };
+  const l = f.slice(0, 5).join(", ") + (f.length > 5 ? "…" : "");
+  return { es: ` No se pudo conciliar ${l}: el barrido lo vuelve a intentar.`, en: ` Could not reconcile ${l}: the sweep retries it.` };
 }

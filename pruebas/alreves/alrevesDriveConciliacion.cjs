@@ -8,6 +8,8 @@
 //   · (Revisión de Fable) LO QUE CAMBIA SE PIERDE: la cerrada que cambia de monto no se reabre (ni su alerta), la firma no mira el monto vigente, una sola
 //     clase por entrega, el ajuste del libro no cuenta, el reporte corregido se descarta, el CSV tapa a la API, lo anulado cuenta, un CSV cierra lo grande,
 //     una carga no vuelve a correr el día de aceptación, el barrido no mira los asientos nuevos, la Reporting API sin su corte, sin retomar ni esperar.
+//   · (Re-revisión) UN CSV ENCOGE LO GRANDE, lo solo-CSV pesa sobre la API, la versión vigente mira solo el día, otro día cuenta como corrección, un día
+//     que falla detiene a los demás, la API rechaza a un día de lo pedido, sin índice ni segunda vuelta del reporte.
 //   · ALGUIEN MÁS ESCRIBE O HABLA: otro archivo escribe las diferencias, otro habla con la Reporting API, el reporte se carga sin validar, sin permiso,
 //     fuera de su rol o sin motivo.
 // Lo que pasa de punta a punta (con la base y el simulador de verdad): pruebas/e2e/din9dd9.cjs.
@@ -56,11 +58,11 @@ const casos = [
   // A3 · el reporte corregido se pierde.
   ['una fila corregida se descarta en silencio', M, '  -- La entrega la pone la base (nunca quien carga)', '  if exists (select 1 from drive_report_rows x where x.dd_id = new.dd_id and x.line_type = new.line_type) then return null; end if;\n  -- La entrega la pone la base (nunca quien carga)', true],
   ['sin la diferencia del reporte corregido', K, 'if (r && r.corregidas > 0) d("reporte_corregido", r.antes, r.ahora);', '', true],
-  ['el CSV tapa a la API', C, 'order by v.api desc, v.ult desc, v.id desc', 'order by v.ult desc, v.id desc', true],
+  ['el CSV tapa a la API', C, 'order by v.cuenta desc, v.api desc, v.ult desc, v.id desc', 'order by v.cuenta desc, v.ult desc, v.id desc', true],
   ['lo de una carga anulada sigue contando', C, 'where k.row_id = r.id and not drive_carga_anulada(u.id)) x', 'where k.row_id = r.id) x', true],
   ['el id de la entrega como id de la transacción', K, 'id: ["transaction_id", "transaction_uuid"],', 'id: ["transaction_id", "delivery_uuid"],', true],
   // A4 · un CSV cierra lo grande con una firma.
-  ['un CSV hace desaparecer una grande sin arrastrarla', C, 'if (p.carried || (t && t > prev.fin)) arr.push(', 'if (false) arr.push(', true],
+  ['un CSV hace desaparecer una grande sin arrastrarla', C, 'if (p.carried || (t && t > prev.fin)) {', 'if (false) {', true],
   ['la misma persona anula el CSV', M, "elsif new.action = 'annulled' and cuenta_que_queda(ult.staff_id) = cuenta_que_queda(new.staff_id) then", "elsif new.action = 'annulled' and false then", true],
   // A5 · la ventana.
   ['la carga no vuelve a correr el día de aceptación', C, '...(await diasConDrive(k.desde, k.hasta, k.ciudades)), ...k.tocados]', '...(await diasConDrive(k.desde, k.hasta, k.ciudades))]', true],
@@ -70,6 +72,19 @@ const casos = [
   ['un pedido nuevo cada vuelta (sin retomar su report_id)', C, 'let rid = p.rid;', 'let rid: string | null = null;', true],
   ['sin espera creciente', C, 'power(2, least(attempts, 10))', '1', true],
   ['el reporte se baja sin tope', DP, 'if (n > REPORTE_MAX_BYTES) {', 'if (n < 0) {', true],
+  // Re-revisión de Fable (N1-N5 y el borde de A3).
+  ['N1 · un CSV encoge una grande y no se arrastra (basta con que siga)', C, '        if (cur && Math.abs(p.dif) - Math.abs(cur.dif) <= tope) continue;', '        if (cur) continue;', true],
+  ['N1 · la encogida se arrastra pero queda también la de ahora', C, '          if (cur) quitar.add(p.key);', '', true],
+  ['N1 · con la API cubriendo el día, lo solo-CSV cuenta igual', C, '     from y where y.n = 1 and y.cuenta and y.e = any($1::text[]) group by y.e', '     from y where y.n = 1 and y.e = any($1::text[]) group by y.e', true],
+  ['A3 · la versión vigente solo entre las filas del día', C, 'from drive_report_rows w where w.external_delivery_id = any($1::text[])),', 'from drive_report_rows w where w.external_delivery_id = any($1::text[]) and w.report_day = $2::date),', true],
+  ['N2 · otro día con los mismos montos cuenta como corregido', C, 'min(o.n) filter (where (o.f, o.t, o.rf, o.a) is distinct from (o.f1, o.t1, o.rf1, o.a1))', 'min(o.n) filter (where o.n > 1)', true],
+  ['N3 · un día que falla detiene el barrido', C, '  await B.cada(tocan, (x) => `${x.ciudad} ${x.dia}`, async (x) => {', '  await (async (_l: Tocado[], _k: unknown, f: (x: Tocado) => Promise<void>) => { for (const x of tocan) await f(x); })(tocan, 0, async (x) => {', true],
+  ['N3 · el barrido no dice cuáles fallaron', C, '  B.fin();\n  return out.join', '  return out.join', true],
+  ['N3 · un día que falla detiene la subida', C, '    try { difs += (await conciliarDriveDia(x.dia, x.ciudad, quien)).diferencias; } catch (e) {\n      fallidos.push(`${x.ciudad} ${x.dia}`);', '    try { difs += (await conciliarDriveDia(x.dia, x.ciudad, quien)).diferencias; } catch (e) {\n      throw e;', true],
+  ['N4 · la API rechaza una fila a un día de lo pedido', K, 'dia < masDias(o.rango.desde, -1) || dia > masDias(o.rango.hasta, 1)', 'dia < o.rango.desde || dia > o.rango.hasta', true],
+  ['N4 · la base rechaza la fila de la API a un día de lo pedido', M, "  if not exists (select 1 from drive_report_uploads u where u.id = new.upload_id\n                   and new.report_day between u.day_from - (u.source <> 'csv')::int and u.day_to + (u.source <> 'csv')::int) then", "  if not exists (select 1 from drive_report_uploads u where u.id = new.upload_id\n                   and new.report_day between u.day_from and u.day_to) then", true],
+  ['N5 · los enlaces sin índice por fecha', M, 'create index if not exists drive_report_links_creado on drive_report_links (created_at);', '', true],
+  ['N5 · un día listo nunca se vuelve a pedir', C, "where report_day = $1::date and status = 'lista' and rounds = 1 and updated_at < now() - interval '48 hours'", "where report_day = $1::date and status = 'lista' and rounds = 1 and false", true],
   ['la conciliación fuera del barrido', B, '["driveConciliacion", async () => (await import("./drive-conciliacion")).conciliarDriveAyer()],', '', true],
   // Alguien más escribe o habla.
   ['otro archivo escribe las diferencias', DA, 'export async function ciudadesDrive(', "export const marcar = (id: string) => db().query(`update drive_reconciliation_diffs set diff_cents = 0 where id = $1`, [id]);\nexport async function ciudadesDrive(", true],
