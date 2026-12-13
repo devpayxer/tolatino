@@ -56,7 +56,7 @@ const DUENO_L = 'Eso lo ve el dueño del negocio: tu parte del panel no lo inclu
     const antes = nCompa(u);
     await p.getByRole('textbox', { name: 'TU PREGUNTA' }).fill(q); await p.getByText('Preguntar', { exact: true }).click();
     ok(await espera(() => nCompa(u) > antes), `respondió a «${q.slice(0, 50)}»`);
-    await espera(async () => !(await p.getByText('El Compa está escribiendo…').count()) && (await p.innerText('main')).includes(ultima(u)[0].slice(0, 30)), 8000);
+    /* espera-sin-comprobar: espera a que El Compa deje de escribir; la respuesta ya se comprobó arriba y el llamador la comprueba */ await espera(async () => !(await p.getByText('El Compa está escribiendo…').count()) && (await p.innerText('main')).includes(ultima(u)[0].slice(0, 30)), 8000);
     await p.waitForTimeout(400);
     return ultima(u);
   };
@@ -161,7 +161,7 @@ const DUENO_L = 'Eso lo ve el dueño del negocio: tu parte del panel no lo inclu
   ok(!(await ir(pm).count()), 'y el botón ya no sale');
   // «Con una persona»: caso de Soporte del negocio (tema técnico), suyo y del dueño.
   const nM = nCompa(MU);
-  await pm.getByText('Con una persona', { exact: true }).click(); await espera(() => nCompa(MU) > nM);
+  await pm.getByText('Con una persona', { exact: true }).click(); ok(await espera(() => nCompa(MU) > nM), 'esperaba: nCompa(MU) > nM');
   await pm.getByText(/Tu caso pasó a Soporte · TK-/).waitFor({ timeout: 15000 });
   const TKM = /TK-\d+/.exec(await texto(pm))[0];
   ok(sql(`select business_id || '|' || origin || '|' || topic || '|' || (compa_conversation_id is not null) from support_cases where number = '${TKM}'`) === `${NEG}|compa|tecnico|true`, `«Con una persona» → ${TKM}: del negocio, origen El Compa, tema técnico, ligado a la conversación`);

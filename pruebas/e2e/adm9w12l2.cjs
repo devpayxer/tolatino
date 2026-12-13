@@ -156,7 +156,7 @@ async function parteB() {
       ok(/Pausar/.test(t0) && /Terminar/.test(t0) && /Todos/.test(t0) && /Pausados/.test(t0) && await sinScroll() && await sinTelefonos() && !/Calle Falsa|Llegó tarde/.test(t0), 'con Pausar y Terminar, los filtros, sin scroll horizontal ni teléfonos ni la nota');
       if (corto === 'esc') {
         await (await hidratado(pg.getByRole('button', { name: 'Pausar' }).first())).click();
-        await espera(async () => /Quien lo pidió nos pidió pausarlo/.test(await txt()));
+        ok(await espera(async () => /Quien lo pidió nos pidió pausarlo/.test(await txt())), 'esperaba ver «Quien lo pidió nos pidió pausarlo»');
         await pg.screenshot({ path: `${OUT}cada-semana-motivo-${corto}.png`, fullPage: true });
         const bt = pg.getByRole('button', { name: /^Pausar$/ }).last();
         ok(await bt.isDisabled(), 'pausar: sin motivo, el botón está apagado');

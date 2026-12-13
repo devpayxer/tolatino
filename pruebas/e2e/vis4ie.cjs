@@ -117,7 +117,7 @@ async function inscFe(p, neg, svc, o = {}) {
   const gR = grupo(`g.item_id = ${P2} and g.purpose = 'visita'`);
   await Promise.all([p2, p3].map((p) => pedir(p, INM, P2, { g: gR, sinEnviar: true })));
   await Promise.all([p2, p3].map(async (p) => { const x = await vis(p.getByRole('button', { name: 'Enviar solicitud' })); await x.click(); }));
-  await espera(() => Number(sql(`select count(*) from operations where kind = 'visit' and details->>'group_id' = '${gR.id}' and status = 'pending'`)) >= 1, 8000);
+  ok(await espera(() => Number(sql(`select count(*) from operations where kind = 'visit' and details->>'group_id' = '${gR.id}' and status = 'pending'`)) >= 1, 8000), 'esperaba: Number(sql(… from operations where kind = visit and details->>group_id = … and status = pe…');
   await new Promise((r) => setTimeout(r, 2500));
   const vivasR = Number(sql(`select count(*) from operations where kind = 'visit' and details->>'group_id' = '${gR.id}' and status = 'pending'`));
   ok(vivasR === 1 && booked(gR.id) === 1, `dos por la última hora → ${vivasR} pasa y la hora no se pasa (seats_booked = ${booked(gR.id)})`);
@@ -203,7 +203,7 @@ async function inscFe(p, neg, svc, o = {}) {
   // 3 «No vino» en 30 días → cola «Plantones».
   for (const p of [p2, p3]) { const n = await pedir(p, DL, CARRO, { g: grupo(`g.business_id = '${DL}' and g.purpose = 'prueba' and g.item_id is null`), licencia: true }); sql(`update operations set status = 'done', status_detail = 'noshow', done_at = now() where number = '${n}'`); }
   const VN = await pedir(cli, DL, CARRO, { g: grupo(`g.business_id = '${DL}' and g.purpose = 'prueba' and g.item_id is null`), licencia: true });
-  await juan.goto(`${B}/panel/${DL}/hoy?det=vis:${VN}`); await clic(detalleOPagina(juan).getByRole('button', { name: 'Confirmar', exact: true })); await espera(() => st(VN) === 'confirmed');
+  await juan.goto(`${B}/panel/${DL}/hoy?det=vis:${VN}`); await clic(detalleOPagina(juan).getByRole('button', { name: 'Confirmar', exact: true })); ok(await espera(() => st(VN) === 'confirmed'), 'esperaba: st(VN) === confirmed');
   sql(`update operations set scheduled_at = now() - interval '30 minutes' where number = '${VN}'`);
   await juan.goto(`${B}/panel/${DL}/hoy?det=vis:${VN}`); await clic(detalleOPagina(juan).getByRole('button', { name: 'No vino' }));
   ok(await espera(() => st(VN) === 'done:noshow'), '«No vino» (sin multa)');

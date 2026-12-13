@@ -631,9 +631,9 @@ async function parteC() {
       if (corto === 'esc') {
         // Los dos caminos de la acción: sin motivo no se hace; con motivo, queda hecho y auditado.
         await pg.goto(`${ENT.B}/admin/transacciones/envio/${a3x.numero.replace(/^#/, '')}`);
-        await espera(async () => /Devolver al cliente/.test(await txt()));
+        ok(await espera(async () => /Devolver al cliente/.test(await txt())), 'esperaba ver «Devolver al cliente»');
         await pg.getByRole('button', { name: /Devolver al cliente/ }).first().click();
-        await espera(async () => /MONTO EN DÓLARES/i.test(await txt()));
+        ok(await espera(async () => /MONTO EN DÓLARES/i.test(await txt())), 'esperaba ver «MONTO EN DÓLARES»');
         const cta = pg.getByRole('button', { name: /^Devolver$/ }).last();
         ok(await espera(async () => await cta.isDisabled()), 'devolver: sin motivo, el botón está apagado');
         await pg.screenshot({ path: `${OUT}devolver-motivo-${corto}.png`, fullPage: true });
@@ -643,9 +643,9 @@ async function parteC() {
         ok(await espera(async () => Number(sql(`select refunded_cents from leg_charges where id = ${ret.cobro}`)) > antes, 25000), 'devolver con motivo: sale por la pasarela y queda en el cobro');
         ok(sql(`select count(*) from audit_entries where action = 'repartidor.devolver_tramo' and target_id = '${ret.cobro}' and reason = 'Cobro duplicado'`) === '1', 'y en la auditoría, con su motivo');
         await pg.goto(`${ENT.B}/admin/transacciones/envio/${a1.numero.replace(/^#/, '')}`);
-        await espera(async () => /Quitar y reasignar/.test(await txt()));
+        ok(await espera(async () => /Quitar y reasignar/.test(await txt())), 'esperaba ver «Quitar y reasignar»');
         await pg.getByRole('button', { name: /Quitar y reasignar/ }).first().click();
-        await espera(async () => /Quitar y buscar otro/.test(await txt()));
+        ok(await espera(async () => /Quitar y buscar otro/.test(await txt())), 'esperaba ver «Quitar y buscar otro»');
         await pg.screenshot({ path: `${OUT}quitar-motivo-${corto}.png`, fullPage: true });
         const q = pg.getByRole('button', { name: /^Quitar y buscar otro$/ }).last();
         ok(await q.isDisabled(), 'quitar: sin motivo, el botón está apagado');

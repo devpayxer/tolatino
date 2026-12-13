@@ -57,7 +57,7 @@ const espera = async (l) => { for (let i = 0; i < 40; i++) { if (await vis(l)) r
   await d.goto(B + `/n/envios-quisqueya-cargo`);
   ok(await espera(d.getByText('SALE')) && await espera(d.getByText('Sábado')) && await espera(d.getByText(/3 a 4 semanas/)), 'escritorio (caja): riel PRECIO · SALE Sábado · LLEGA EN 3 a 4 semanas');
   await d.screenshot({ path: OUT + 'x3-caja-d.png', fullPage: true });
-  await d.goto(B + `/n/van-express-nyc?tab=svc`); await espera(d.getByText(/POR PERSONA/));
+  await d.goto(B + `/n/van-express-nyc?tab=svc`); ok(await espera(d.getByText(/POR PERSONA/)), 'esperaba: d.getByText(/POR PERSONA/)');
   await d.screenshot({ path: OUT + 'x4-van-servicios-d.png', fullPage: true });
   ok(err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));
   await b.close(); console.log('OK tra4x');

@@ -68,7 +68,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAQ0lEQVR
   await p.fill('textarea[name=mensaje]', 'Me cobraron dos veces el pedido. Mi tarjeta es 4242 4242 4242 4242 y el cvv 123, por si lo necesitan.');
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByText('Agregar una foto').click()]);
   await fc.setFiles({ name: 'recibo.png', mimeType: 'image/png', buffer: PNG });
-  await espera(async () => (await texto(p)).includes('Cambiar foto'));
+  ok(await espera(async () => (await texto(p)).includes('Cambiar foto')), 'esperaba: (await texto(p)).includes(Cambiar foto)');
   await p.screenshot({ path: OUT + 'e7b-nuevo-390.png', fullPage: true });
   await p.getByRole('button', { name: 'Enviar' }).click();
   await p.waitForSelector('[data-screen-label="Soporte · caso"]');
@@ -186,7 +186,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAQ0lEQVR
   await p.goto(B + '/panel/rentas-hazleton-latino/mas');
   ok((await texto(p)).includes('Ayuda y Soporte'), 'Panel › Más › «Ayuda y Soporte»');
   await p.getByText('Ayuda y Soporte', { exact: true }).click();
-  await espera(async () => p.url().includes('/soporte?negocio=rentas-hazleton-latino'));
+  ok(await espera(async () => p.url().includes('/soporte?negocio=rentas-hazleton-latino')), 'esperaba: p.url().includes(/soporte?negocio=rentas-hazleton-latino)');
   t = await texto(p);
   ok(t.includes('LOS CASOS DE TU NEGOCIO') && t.includes('RENTAS HAZLETON LATINO'), 'el Soporte del negocio, con sus casos');
   await p.getByRole('button', { name: 'Escríbenos' }).first().click();

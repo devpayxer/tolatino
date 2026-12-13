@@ -88,7 +88,7 @@ const S = ['https://tolatino.com', 'https://www.tolatino.com'];
     sinLlave();
     const llamadas0 = SIM.llamadas('cloudflare').length;
     await PG.fotosFuera(fotos.map((f) => ({ ...f })));
-    await espera(900);
+    /* espera-sin-comprobar: pausa fija, no espera una condición (espera = dormir) */ await espera(900);
     let F = await filas(esperadas);
     ok(F.length === 6 && esperadas.every((p) => F.some((f) => f.path === p)), `la maestra y TODAS sus variantes (320, 640, 1080, 1200 —el ancho de la maestra— y 1600) quedan anotadas: ${F.length} direcciones`);
     const pub = orden.filter((x) => x.k.includes(A));
@@ -119,7 +119,7 @@ const S = ['https://tolatino.com', 'https://www.tolatino.com'];
     const pedAntes = SIM.purgasCf.length;
     // Cada borrado que termina pide lo suyo: los 130 del primero y los 3 del segundo (esas 3 tenían dos borrados abiertos).
     B.purgarBordeYa(ids.slice(0, 70)); B.purgarBordeYa(ids.slice(70)); B.purgarBordeYa(ids2);
-    await espera(1500); await fila;
+    /* espera-sin-comprobar: pausa fija, no espera una condición (espera = dormir) */ await espera(1500); await fila;
     const lotes = SIM.purgasCf.slice(pedAntes);
     F = await filas(B.rutasDelBorde(claves));
     ok(lotes.length === 3 && lotes.every((x) => x.files.length <= 100) && lotes.map((x) => x.files.length).join(',') === '100,100,60',

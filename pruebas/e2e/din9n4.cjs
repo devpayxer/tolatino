@@ -289,7 +289,8 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
         const f = await vis(D.getByLabel(`PESO REAL · LB · ${nombre.toUpperCase()}`)); await f.fill(String(lb));
         const [fc] = await Promise.all([h.waitForEvent('filechooser'), clic(D.getByText(`Foto de ${nombre}`, { exact: true }))]); await fc.setFiles(FOTO);
         await h.waitForTimeout(1500); await clic(D.getByRole('button', { name: `Guardar peso de ${nombre}` }));
-        await espera(() => sql(`select weight_final::text from operation_lines where operation_id = ${O} and name->>'es' = '${nombre}' and status = 'ok'`), String(lb));
+        // 13 dic · weight_final es numeric(·,2): sale «8.50», nunca «8.5»; esta espera comparaba el texto y vencía siempre (20 s) sin que nadie lo viera. Se compara el número.
+        ok(await espera(() => Number(sql(`select weight_final from operation_lines where operation_id = ${O} and name->>'es' = '${nombre}' and status = 'ok'`)), lb) === lb, `el peso de ${nombre} queda guardado: ${lb} lb`);
       };
       await pesar('Pierna de cerdo', 8.5);
       await panel(); await clic(D.getByRole('button', { name: 'No hay Arroz 10 lb' }));
@@ -303,7 +304,7 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       await pesar('Bistec de res', 1.4);
       // Mandar: pasa lo retenido → no sale sin pedir el OK.
       await panel(); await clic(D.getByRole('button', { name: /^Pedir OK por \$/ }).or(D.getByRole('button', { name: 'Mandar al cliente' })).first());
-      await espera(st, 'confirmed|pesado');
+      ok(await espera(st, 'confirmed|pesado') === 'confirmed|pesado', 'esperaba en la base «confirmed|pesado»');
       let mas = Number(sql(`select (details->>'ok_mas')::int from operations where id = ${O}`));
       ok(st() === 'confirmed|pesado' && mas > 0, `el peso pasa lo retenido: «Pedir OK por $${(mas / 100).toFixed(2)} más» (lo calcula la base)`);
       ok(sql(`select count(*) from notifications where tpl = 'merc_mas' and ref_id = '${N}'`) === '1', 'aviso al cliente: «Tu pedido pesó más»');
@@ -337,7 +338,7 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       ok(await espera(() => sql(`select coalesce(sum(amount_cents) filter (where status = 'captured'), 0)::text from payments where operation_id = ${O}`), String(real)) === String(real), `cobrado lo real una vez: $${(real / 100).toFixed(2)}`);
       ok(sql(`select string_agg(kind || ':' || status || ':' || (amount_cents <= held_cents)::text, ',' order by kind) from payments where operation_id = ${O}`) === 'extra:captured:true,full:captured:true', 'la primera retención y la del OK, cada una cobrada sin pasar de lo suyo');
       ok(Number(sql(`select held_cents from payments where operation_id = ${O} and kind = 'extra'`)) === mas, 'lo del OK retenido = lo que la base calculó');
-      await panel(); await clic(D.getByRole('button', { name: 'Está listo' })); await espera(st, 'confirmed|listo');
+      await panel(); await clic(D.getByRole('button', { name: 'Está listo' })); ok(await espera(st, 'confirmed|listo') === 'confirmed|listo', 'esperaba en la base «confirmed|listo»');
       await panel(); await clic(D.getByRole('button', { name: 'Lo recogió' }));
       ok(await espera(st, 'done|done') === 'done|done' && sql(`select coalesce(sum(amount_cents) filter (where status = 'captured'), 0)::text from payments where operation_id = ${O}`) === String(real), 'lo recogió: no se cobra otra vez');
       await shot(m, 'd-mercado-cobrado-390-en');

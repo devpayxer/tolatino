@@ -94,7 +94,7 @@ const PAYS = (n) => sql(`select string_agg(p.kind || case when p.kind = 'balance
   await tomarPlan(false); const A2 = await mandarPlan(false);
   await det(A2); await clic(detalle(h).getByRole('button', { name: 'Lo tengo · guárdalo' })); await h.waitForTimeout(800);
   await m.goto(B + `/apartado/${A2}`);
-  for (let i = 1; i <= 4; i++) { await clic(m.getByRole('button', { name: 'Pagar $64' })); await m.waitForTimeout(400); await espera(m.getByText(/Listo: pagaste|Terminaste de pagar/)); await m.goto(B + `/apartado/${A2}`); }
+  for (let i = 1; i <= 4; i++) { await clic(m.getByRole('button', { name: 'Pagar $64' })); await m.waitForTimeout(400); ok(await espera(m.getByText(/Listo: pagaste|Terminaste de pagar/)), 'esperaba: m.getByText(/Listo: pagaste|Terminaste de pagar/)'); await m.goto(B + `/apartado/${A2}`); }
   ok(PLAN(A2, 'lp.status') === 'paid' && await espera(m.getByText('LISTO PARA RECOGER')), 'pagó todo: listo para recoger');
   ok(sql(`select sum(amount_cents) from payments p join operations o on o.id = p.operation_id where o.number = '${A2}' and p.status = 'captured'`) === '32000', 'Σ pagos = total ($320), nunca más');
   ok(sql(`select count(*) from notifications where tpl = 'lay_listo' and ref_id = '${A2}'`) === '1', 'aviso: terminaste de pagar');

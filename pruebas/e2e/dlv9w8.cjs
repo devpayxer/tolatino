@@ -212,17 +212,17 @@ const HOY = `(now() at time zone 'America/New_York')::date`, LUNES = `date_trunc
     // 9w-12i1 · La geocerca (0290): la app manda su punto justo antes de «Llegué al lugar» y «Llegué»; el teléfono está en el lugar de ESE paso.
     const alLugar = async (cual) => { const [la, ln] = sql(`select st_y(${cual}::geometry) || ',' || st_x(${cual}::geometry) from delivery_legs where id = ${m1.id}`).split(',').map(Number); await pI.context().setGeolocation({ latitude: la, longitude: ln }); };
     await alLugar('pickup');
-    await boton(pI, 'Llegué al lugar').click(); await espera(() => sql(`select status from delivery_legs where id = ${m1.id}`), 'at_pickup');
+    await boton(pI, 'Llegué al lugar').click(); ok(await espera(() => sql(`select status from delivery_legs where id = ${m1.id}`), 'at_pickup') === 'at_pickup', 'esperaba en la base «at_pickup»');
     await pI.getByRole('checkbox').first().click(); await pI.locator('input[type=file]').first().setInputFiles({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer: jpg });
-    await espera(() => sql(`select count(*) from delivery_leg_proofs where leg_id = ${m1.id} and kind = 'recogida'`), '1');
+    ok(await espera(() => sql(`select count(*) from delivery_leg_proofs where leg_id = ${m1.id} and kind = 'recogida'`), '1') === '1', 'esperaba en la base «1»');
     const antes = libro(uIndep);
-    await boton(pI, 'Recogí').click(); await espera(() => sql(`select status from delivery_legs where id = ${m1.id}`), 'picked_up');
+    await boton(pI, 'Recogí').click(); ok(await espera(() => sql(`select status from delivery_legs where id = ${m1.id}`), 'picked_up') === 'picked_up', 'esperaba en la base «picked_up»');
     // 9w-12c · Lo capturado: el cobro al «Recogí» (capturarAlRecoger), al repartidor que lo lleva, en el simulador de la pasarela.
     ok(await espera(() => sql(`select c.status || ' ' || c.driver_user || ' ' || i.status || ' ' || (i.captured_cents = c.amount_cents) from leg_charges c join sim_intents i on i.id = c.pi
       where c.leg_id = ${m1.id} and c.kind = 'leg' order by c.id desc limit 1`), `captured ${uIndep} succeeded true`) === `captured ${uIndep} succeeded true`,
       'al «Recogí» el viaje queda cobrado, a Inés, y el simulador lo capturó entero');
     await alLugar('dropoff');
-    await boton(pI, 'Llegué').click(); await espera(() => sql(`select status from delivery_legs where id = ${m1.id}`), 'at_dropoff');
+    await boton(pI, 'Llegué').click(); ok(await espera(() => sql(`select status from delivery_legs where id = ${m1.id}`), 'at_dropoff') === 'at_dropoff', 'esperaba en la base «at_dropoff»');
     ok(libro(uIndep) === antes, 'antes de entregar el libro no tiene nada de este viaje (capturado no es asentado)');
     const k = sql(`select code from delivery_leg_codes where leg_id = ${m1.id}`);
     await pI.locator('input:not([type=file])').last().fill(k); await boton(pI, 'Entregado').click();

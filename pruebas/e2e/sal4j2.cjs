@@ -63,7 +63,7 @@ async function pedir(m, nota) {
   // ── Sin elegir a las 2 h: se libera ──
   const N2 = await pedir(m, 'Control de presión');
   await d.goto(B + `/panel/${S}/hoy?det=cita:${N2}`); await clic(detalle(d).getByRole('button', { name: 'No aceptamos su seguro' }));
-  await espera(() => sql(`select status_detail from operations where number = '${N2}'`), 'seg');
+  ok(await espera(() => sql(`select status_detail from operations where number = '${N2}'`), 'seg') === 'seg', 'esperaba en la base «seg»');
   sql(`update operations set respond_by = now() - interval '1 minute' where number = '${N2}'`);
   await m.goto(B + `/cita/${N2}`); await verV(m.getByText(/CANCELADA/));
   ok(sql(`select status || '|' || cancel_reason from operations where number = '${N2}'`) === 'cancelled|seg_vencida', '2 h sin elegir → cancelada por el sistema (la hora se libera)');

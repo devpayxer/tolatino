@@ -156,7 +156,7 @@ const nombres = (r) => (r.filas || []).filter((x) => x.kind === 'item').map((x) 
     await d.goto(B + '/negocios'); await d.waitForLoadState('networkidle').catch(() => {});
     await d.getByText('Buscar negocios', { exact: false }).first().click();
     await d.keyboard.type('mofongo');
-    await espera(async () => (await d.locator('[data-fila="item"]').count()) > 0);
+    ok(await espera(async () => (await d.locator('[data-fila="item"]').count()) > 0), 'esperaba: (await d.locator([data-fila="item"]).count()) > 0');
     // ↓ la primera vez marca «Buscar …»; cada ↓ más baja una fila; Enter en la del plato abre la ficha
     const filasAntes = await d.locator('[data-fila]').evaluateAll((xs) => xs.map((x) => x.getAttribute('data-fila')));
     for (let i = 0; i <= filasAntes.indexOf('item') + 1; i++) await d.keyboard.press('ArrowDown');
@@ -304,7 +304,7 @@ const nombres = (r) => (r.filas || []).filter((x) => x.kind === 'item').map((x) 
     await d.goto(B + '/negocios'); await d.waitForLoadState('networkidle').catch(() => {});
     await d.getByText('Buscar negocios', { exact: false }).first().click();
     await d.keyboard.type('mofongo');
-    await espera(async () => (await d.locator('[data-fila="item"]').count()) > 0);
+    ok(await espera(async () => (await d.locator('[data-fila="item"]').count()) > 0), 'esperaba: (await d.locator([data-fila="item"]).count()) > 0');
     const filas6 = await d.locator('[data-fila]').evaluateAll((xs) => xs.map((x) => x.getAttribute('data-fila')));
     for (let i = 0; i <= filas6.indexOf('item') + 1; i++) await d.keyboard.press('ArrowDown');
     await d.keyboard.press('Enter');

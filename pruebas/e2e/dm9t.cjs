@@ -49,7 +49,7 @@ const ADM = '5705550199';
 const uid = (tel) => sql(`select id from users where phone = '+1${tel}'`);
 const stubN = async () => (await fetch(`${STUB}/__n`)).json();
 let stub = null, trad = false;
-const stubArriba = async () => { stub = spawn('node', [ENT.RAIZ + '/pruebas/lib/stub-traductor.cjs', String(PORT)], { stdio: 'ignore' }); await espera(async () => { try { await stubN(); return true; } catch { return false; } }, 5000); };
+const stubArriba = async () => { stub = spawn('node', [ENT.RAIZ + '/pruebas/lib/stub-traductor.cjs', String(PORT)], { stdio: 'ignore' }); ok(await espera(async () => { try { await stubN(); return true; } catch { return false; } }, 5000), 'esperaba: el servidor de prueba (stub) contesta'); };
 const stubAbajo = async () => { if (stub) { stub.kill(); stub = null; } };
 const servidor = (url) => console.log('  ·', process.env.PRUEBAS_REINICIAR ? sh(`TRADUCTOR_URL=${url ?? ''} ${process.env.PRUEBAS_REINICIAR}`) : sh(`SOLO=servir TRADUCTOR_URL=${url ?? ''} bash ${ENT.RAIZ}/pruebas/servir/servir.sh`));
 let RA, RB, RX, T, LANG_B0 = null, SIGUE0 = null, WELCOME_X0 = null;
@@ -237,7 +237,7 @@ const limpiar = () => {
     // A reporta la conversación: el equipo la lee con la foto (auditado) y el original, sin traducción.
     await clic(a.getByRole('button', { name: 'Opciones' })); await clic(a.getByText('Reportar conversación', { exact: true }));
     await clic(a.getByText('Otra cosa', { exact: true })); await clic(a.getByRole('button', { name: 'Seguir' })); await clic(a.getByRole('button', { name: 'Enviar reporte' }));
-    const QC = await (async () => { let q = ''; await espera(() => (q = sql(`select id from queue_items where queue = 'chat' and subject_kind = 'dm_thread' and subject_id = '${T}' and status = 'open'`)) !== ''); return q; })();
+    const QC = await (async () => { let q = ''; ok(await espera(() => (q = sql(`select id from queue_items where queue = 'chat' and subject_kind = 'dm_thread' and subject_id = '${T}' and status = 'open'`)) !== ''), 'esperaba: (q = sql(… from queue_items where queue = chat and subject_kind = dm_thread and subject_id…'); return q; })();
     ok(!!QC, 'caso en Colas › Mensajes reportados');
     const a1 = Number(sql(`select count(*) from audit_entries where action = 'mensajes.foto.ver' and after->>'foto' = '${F1}' and after->>'por' = 'conversación reportada'`));
     await ad.goto(B + '/admin/colas?caso=' + QC); await ad.getByText('CONVERSACIÓN').first().waitFor(); await ad.getByText(EN).first().waitFor();

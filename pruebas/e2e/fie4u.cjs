@@ -101,7 +101,7 @@ const dia = (ymd) => { const d = new Date(ymd + 'T12:00:00Z'); return `${DS[d.ge
   await d.goto(B + `/n/${F}`); await espera(d.getByText('TU FECHA'));
   ok(await espera(d.getByText('DEPÓSITO')) && await espera(d.getByText(/Libre · /)), 'escritorio: riel con TU FECHA · DEPÓSITO');
   await d.screenshot({ path: OUT + 'u6-resumen-d.png', fullPage: true });
-  await d.goto(B + `/n/${F}?tab=svc`); await espera(d.getByText('TU FECHA'));
+  await d.goto(B + `/n/${F}?tab=svc`); ok(await espera(d.getByText('TU FECHA')), 'esperaba: d.getByText(TU FECHA)');
   await d.screenshot({ path: OUT + 'u7-servicios-d.png', fullPage: true });
   sql(`update party_days set removed_at = now() where business_id = '${F}' and day = '${sab}'::date and source = 'manual' and removed_at is null`);
   ok(err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));

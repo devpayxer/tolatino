@@ -94,7 +94,7 @@ const limpiar = () => {
     // Anchos: el arrastre es con coordenadas de la ventana; en un teléfono bajo (SE, 667) el mapa queda abajo y el ratón no lo tocaba.
     const mapa = p.locator('[data-pieza="mapa-pin"]:visible [role="application"]'); await mapa.scrollIntoViewIfNeeded(); const bb = await mapa.boundingBox();
     await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.down(); await p.mouse.move(bb.x + bb.width / 2 + 25, bb.y + bb.height / 2 + 20, { steps: 6 }); await p.mouse.up();
-    await espera(async () => /\d/.test((await p.locator('[data-pieza="mapa-pin"]:visible').getAttribute('data-pin')) ?? '')); // el mapa termina de moverse después
+    /* espera-sin-comprobar: espera a que el mapa termine de moverse; el ok de abajo comprueba el pin */ await espera(async () => /\d/.test((await p.locator('[data-pieza="mapa-pin"]:visible').getAttribute('data-pin')) ?? '')); // el mapa termina de moverse después
     const pin = await p.locator('[data-pieza="mapa-pin"]:visible').getAttribute('data-pin');
     ok(/^-?\d+\.\d{6},-?\d+\.\d{6}$/.test(pin ?? '') && (await p.locator('[data-pieza="mapa-pin"]:visible').getAttribute('data-lejos')) === '0', `el pin se movió (${pin}) y queda cerca de la dirección`);
     await shot(p, 'pin-390');
@@ -108,7 +108,7 @@ const limpiar = () => {
     const id1 = sql(`select id from user_addresses where user_id = '${UID}' and removed_at is null`);
     await p.goto(B + `/cuenta/direcciones/${id1}`); await p.locator('[data-pieza="direccion"]').waitFor();
     await p.getByRole('combobox').fill(''); await p.getByRole('combobox').pressSequentially('450 N Wyo', { delay: 30 });
-    await espera(async () => (await opc.count()) > 0); await opc.first().click();
+    ok(await espera(async () => (await opc.count()) > 0), 'esperaba: (await opc.count()) > 0'); await opc.first().click();
     await p.locator('[data-pieza="mapa-pin"]:visible [role="application"]').waitFor();
     await p.locator('[data-pieza="mapa-pin"]:visible [role="application"]').scrollIntoViewIfNeeded(); const m2 = await p.locator('[data-pieza="mapa-pin"]:visible [role="application"]').boundingBox();
     // Se arrastra hasta que el mapa diga «muy lejos» (tope 12): cuánto lleva cada arrastre depende del ancho y del zoom de cada aparato (iPad: más).
@@ -161,7 +161,7 @@ const limpiar = () => {
     await pd.goto(B + `/panel/${BIZ}/pagina/dir`); await pd.locator('[data-pantalla="PANEL-DIRECCION"]').waitFor();
     const cal2 = pd.getByRole('combobox');
     await cal2.fill(''); await cal2.pressSequentially('412 N Wyo', { delay: 30 });
-    await espera(async () => (await pd.locator('[data-pieza="sugerencias"] [role="option"]').count()) > 0);
+    ok(await espera(async () => (await pd.locator('[data-pieza="sugerencias"] [role="option"]').count()) > 0), 'esperaba: (await pd.locator([data-pieza="sugerencias"] [role="option"]).count()) > 0');
     await pd.locator('[data-pieza="sugerencias"] [role="option"]').first().click();
     await pd.getByRole('button', { name: 'Guardar dirección' }).click();
     ok(await espera(() => sql(`select address from businesses where id = '${BIZ}'`) === '412 N Wyoming St, 18201'), 'el panel guarda la dirección del negocio («412 N Wyoming St, 18201») con su punto');

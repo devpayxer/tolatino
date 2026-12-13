@@ -94,7 +94,7 @@ const vencerYa = (where) => sql(`alter table coupon_redemptions disable trigger 
   ok((await texto(ro)).includes('Cuántos al mes') && !(await texto(ro)).match(/COSTO EN MONEDAS/), 'el negocio elige cuántos al mes y los días; no pone el costo');
   await ro.screenshot({ path: OUT + 'c5g-panel-crear-m.png', fullPage: true });
   await clic(ro.getByRole('button', { name: 'Enviar a aprobar' }));
-  const CID = await (async () => { let id = ''; await espera(() => (id = sql(`select id from coupons where business_id = 'barberia-el-primo' and title->>'es' like '%${TAG}%' and status = 'pending' order by id desc limit 1`)) !== ''); return id; })();
+  const CID = await (async () => { let id = ''; ok(await espera(() => (id = sql(`select id from coupons where business_id = 'barberia-el-primo' and title->>'es' like '%${TAG}%' and status = 'pending' order by id desc limit 1`)) !== ''), 'esperaba: (id = sql(… from coupons where business_id = barberia-el-primo and title->>es like %…% and…'); return id; })();
   ok(!!CID && sql(`select coalesce(cost_coins::text, 'null') || ':' || monthly_stock || ':' || valid_days from coupons where id = ${CID}`) === 'null:2:30', 'cupón «Por aprobar» sin costo, 2 al mes, 30 días');
   ok(sql(`select count(*) from audit_entries where action = 'cupon.crear' and target_id = 'barberia-el-primo' and after->>'cupon' = '${CID}'`) === '1', 'queda en la auditoría del negocio');
   await ro.goto(B + '/panel/barberia-el-primo/pagina/cup'); ok(await contiene(ro, 'POR APROBAR'), 'el panel lo muestra «POR APROBAR»');
@@ -158,7 +158,7 @@ const vencerYa = (where) => sql(`alter table coupon_redemptions disable trigger 
   const visto = async (p) => (await p.evaluate(() => (window.__tlVisto || []).join(' '))).replace(/\s+/g, ' ');
   await grabar(n2); await grabar(n3);
   await Promise.all([n2.getByRole('button', { name: 'Canjear por 80 monedas' }).click(), n3.getByRole('button', { name: 'Canjear por 80 monedas' }).click()]);
-  await espera(async () => /TU CÓDIGO|Se acabaron/.test(await visto(n2)) && /TU CÓDIGO|Se acabaron/.test(await visto(n3)), 20000);
+  ok(await espera(async () => /TU CÓDIGO|Se acabaron/.test(await visto(n2)) && /TU CÓDIGO|Se acabaron/.test(await visto(n3)), 20000), 'esperaba ver «TU CÓDIGO|Se acabaron»');
   const gana2 = (await visto(n2)).includes('TU CÓDIGO'), gana3 = (await visto(n3)).includes('TU CÓDIGO');
   ok(gana2 !== gana3, 'la última unidad: pasa uno solo');
   const [W, L, wp, lp] = gana2 ? [R2, R3, n2, n3] : [R3, R2, n3, n2];

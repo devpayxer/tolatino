@@ -91,7 +91,7 @@ const guardado = (p, s) => p.evaluate((ses) => new Promise((ok2) => {
     if (await vis(btn(p, /^Siguiente$/))) await clic(btn(p, /^Siguiente$/));
     await p.evaluate((q) => { window.__qr = q; }, qr);
     let t = '';
-    await espera(async () => { const s = p.locator('[role="status"][aria-live="assertive"]'); if (!(await s.count())) return false; t = (await s.first().innerText()).replace(/\s+/g, ' '); return RESULTADOS.test(t); }, 15000);
+    /* espera-sin-comprobar: devuelve el texto leído (t); el llamador comprueba lo que dice */ await espera(async () => { const s = p.locator('[role="status"][aria-live="assertive"]'); if (!(await s.count())) return false; t = (await s.first().innerText()).replace(/\s+/g, ' '); return RESULTADOS.test(t); }, 15000);
     return t;
   };
   // Teléfono (390) y computadora (1280) de la misma pantalla, sin recargar.

@@ -98,7 +98,7 @@ const crudo = (p) => p.evaluate(() => new Promise((ok) => {
     if (await (await vis(btn(p, /^Siguiente$/))) ) await clic(btn(p, /^Siguiente$/));
     await p.evaluate((q) => { window.__qr = q; }, qr);
     let t = '';
-    await espera(async () => { const s = p.locator('[role="status"][aria-live="assertive"]'); if (!(await s.count())) return false; t = (await s.first().innerText()).replace(/\s+/g, ' '); return RESULTADOS.test(t); }, 15000);
+    /* espera-sin-comprobar: devuelve el texto leído (t); el llamador comprueba lo que dice */ await espera(async () => { const s = p.locator('[role="status"][aria-live="assertive"]'); if (!(await s.count())) return false; t = (await s.first().innerText()).replace(/\s+/g, ' '); return RESULTADOS.test(t); }, 15000);
     return t;
   };
   try {
@@ -324,7 +324,7 @@ const crudo = (p) => p.evaluate(() => new Promise((ok) => {
 
     // ── 11 · El paquete vence: el teléfono lo borra; el barrido lo deja revocado ──
     const SC = await abrir(a1, 'Terraza');
-    await contiene(a1, 'EN LÍNEA', 20000); await espera(async () => (await crudo(a1)).paquetes.some((x) => x.s === SC));
+    await contiene(a1, 'EN LÍNEA', 20000); ok(await espera(async () => (await crudo(a1)).paquetes.some((x) => x.s === SC)), 'esperaba: (await crudo(a1)).paquetes.some((x) => x.s === SC)');
     await ca1.setOffline(true); await contiene(a1, 'SIN CONEXIÓN', 15000);
     await a1.evaluate(() => { const N = Date.now.bind(Date); Date.now = () => N() + 40 * 3600 * 1000; });
     await a1.goto(B + '/puerta/sin-conexion').catch(() => undefined);
@@ -342,8 +342,8 @@ const crudo = (p) => p.evaluate(() => new Promise((ok) => {
     const CODEA = sql(`select code from tickets where id = ${T.e}`), QRA = qrDe(T.e);
     await c1.goto(B + `/cuenta/boletos/${CODEA}`);
     ok(await contiene(c1, 'Guardado en este teléfono: se abre sin señal', 20000), 'C1 abre su boleto con señal: «Guardado en este teléfono: se abre sin señal»');
-    await espera(async () => (await c1.evaluate(() => navigator.serviceWorker.getRegistration('/cuenta/boletos').then((r) => !!(r && r.active)))), 20000);
-    await espera(async () => (await c1.evaluate(() => caches.open('tl-boletos-v1').then((c) => c.match('/cuenta/boletos/sin-conexion')).then((r) => !!r))), 20000);
+    ok(await espera(async () => (await c1.evaluate(() => navigator.serviceWorker.getRegistration('/cuenta/boletos').then((r) => !!(r && r.active)))), 20000), 'esperaba: el service worker de /cuenta/boletos queda registrado');
+    ok(await espera(async () => (await c1.evaluate(() => caches.open('tl-boletos-v1').then((c) => c.match('/cuenta/boletos/sin-conexion')).then((r) => !!r))), 20000), 'esperaba: la caché tl-boletos-v1 guarda la pantalla sin señal');
     const guardado = await c1.evaluate(() => new Promise((ok) => { const r = indexedDB.open('tl-boletos'); r.onsuccess = () => { const q = r.result.transaction('b').objectStore('b').getAll(); q.onsuccess = () => ok(q.result.map((x) => ({ code: x.code, c: Array.from(new Uint8Array(x.c)).slice(0, 3000) }))); }; }));
     ok(guardado.length === 1 && guardado[0].code === CODEA && !Buffer.from(guardado[0].c).toString('latin1').includes('Noche'), 'en el teléfono queda ese boleto, cifrado');
     await cc1.setOffline(true);
@@ -375,7 +375,7 @@ const crudo = (p) => p.evaluate(() => new Promise((ok) => {
     // Pantallas de escritorio (Mi cuenta y la cáscara de la puerta también se ven en 1360).
     const cd = await ctx(1360, 900), pd = await cd.newPage(); await entrar(pd, C1); await pd.goto(B + `/cuenta/boletos/${CODEA}`); await contiene(pd, 'Guardado en este teléfono', 20000);
     await pd.screenshot({ path: OUT + 'e6h-boleto-guardado-1360.png', fullPage: true });
-    await espera(async () => (await pd.evaluate(() => caches.open('tl-boletos-v1').then((c) => c.match('/cuenta/boletos/sin-conexion')).then((r) => !!r))), 20000);
+    ok(await espera(async () => (await pd.evaluate(() => caches.open('tl-boletos-v1').then((c) => c.match('/cuenta/boletos/sin-conexion')).then((r) => !!r))), 20000), 'esperaba: la caché tl-boletos-v1 guarda la pantalla sin señal');
     await cd.setOffline(true); await pd.goto(B + `/cuenta/boletos/${CODEA}`).catch(() => undefined);
     ok(await contiene(pd, 'SIN CONEXIÓN', 20000) && await contiene(pd, CODEA), 'en escritorio, lo mismo: el boleto sin señal desde la cáscara');
     await pd.screenshot({ path: OUT + 'e6h-boleto-sinconexion-1360.png', fullPage: true }); await cd.close();

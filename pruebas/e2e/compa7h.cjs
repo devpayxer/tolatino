@@ -424,7 +424,7 @@ const HOY = sql(`select extract(dow from now() at time zone 'America/New_York'):
   ok(!/Conectar un número|SIMULADOR DEL SANDBOX|Retirar/.test(tdy) && /REGISTRO DE ENTRADA/.test(tdy), 'Soporte (Dayana) ve el registro, sin conectar, retirar ni el simulador');
   // Retirar un número: deja de recibir.
   const nTmp = '5705559003'; await conectar('SMS · de prueba', nTmp);
-  const idTmp = await (async () => { await espera(() => sql(`select count(*) from compa_channel_numbers where address = '+1${nTmp}' and status = 'active'`) === '1'); return sql(`select id from compa_channel_numbers where address = '+1${nTmp}' and status = 'active'`); })();
+  const idTmp = await (async () => { ok(await espera(() => sql(`select count(*) from compa_channel_numbers where address = '+1${nTmp}' and status = 'active'`) === '1'), 'esperaba: sql(… from compa_channel_numbers where address = +1… and status = active) === 1'); return sql(`select id from compa_channel_numbers where address = '+1${nTmp}' and status = 'active'`); })();
   await pa.goto(B + '/admin/compa?tab=can'); await pa.waitForSelector('text=NÚMEROS QUE RECIBEN');
   // Las filas: primero los de To'Latino por orden (SMS, WhatsApp, el de prueba), después los de negocios: el tercero es el de prueba.
   ok((await texto(pa)).indexOf(`+1${nTmp}`) < (await texto(pa)).indexOf('Sabor Dominicano (respuestas automáticas)'), 'el número de prueba sale antes que el del negocio');

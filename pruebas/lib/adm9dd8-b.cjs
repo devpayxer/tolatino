@@ -67,7 +67,7 @@ exports.parteB = async function parteB({ ok, q, q1, ENT, RUN, CIU, OTRA, A }) {
 
       // Cambiar un límite: tocar «+», revisar, escribir el motivo, guardar; la historia crece.
       const hist0 = Number(sql(`select count(*) from drive_city_rules where city_id = '${CIU}'`));
-      await pg.goto(ENT.B + '/admin/repartidores/doordash'); await espera(async () => /LÍMITES DE LA CIUDAD/.test(await txt()));
+      await pg.goto(ENT.B + '/admin/repartidores/doordash'); ok(await espera(async () => /LÍMITES DE LA CIUDAD/.test(await txt())), 'esperaba ver «LÍMITES DE LA CIUDAD»');
       const paso = pg.locator('button[aria-label$=" +"]').first();
       let cambio = false;
       if (await paso.count()) { await (await hidratado(paso)).click(); cambio = true; }
@@ -82,13 +82,13 @@ exports.parteB = async function parteB({ ok, q, q1, ENT, RUN, CIU, OTRA, A }) {
       await guardar.click();
       ok(await espera(async () => Number(sql(`select count(*) from drive_city_rules where city_id = '${CIU}'`)) === hist0 + 1, 25000), 'guardar con motivo: una versión nueva de los límites en la base');
       ok(sql(`select count(*) from audit_entries where action = 'drive.limites' and reason = 'DoorDash cambió su tarifa'`) !== '0', 'y en la auditoría con su motivo');
-      await pg.goto(ENT.B + '/admin/repartidores/doordash'); await espera(async () => /HISTORIAL DE LÍMITES/.test(await txt()));
+      await pg.goto(ENT.B + '/admin/repartidores/doordash'); ok(await espera(async () => /HISTORIAL DE LÍMITES/.test(await txt())), 'esperaba ver «HISTORIAL DE LÍMITES»');
       await foto('doordash-ciudad-historial');
       // Se devuelven los límites de fábrica (otra versión) para no dejar la base cambiada.
       sql(`insert into drive_city_rules(city_id,customer_min_cents,business_cap_max_cents,order_min_cents,order_max_cents,max_miles,team_wait_min,created_by,reason) select city_id,customer_min_cents,business_cap_max_cents,order_min_cents,order_max_cents,max_miles,team_wait_min,created_by,'Se vuelven a los de antes' from (select * from drive_city_rules where city_id='${CIU}' order by id desc offset 1 limit 1) x`);
 
       // «DoorDash para cocinas de casa»: el interruptor abre su motivo
-      await pg.goto(ENT.B + '/admin/repartidores/doordash'); await espera(async () => /COCINAS DE CASA/.test(await txt()));
+      await pg.goto(ENT.B + '/admin/repartidores/doordash'); ok(await espera(async () => /COCINAS DE CASA/.test(await txt())), 'esperaba ver «COCINAS DE CASA»');
       await (await hidratado(pg.getByRole('switch', { name: 'DoorDash para cocinas de casa' }))).click();
       ok(await espera(async () => /Las cocinas de casa dejan de usar DoorDash aquí/.test(await txt())), 'el interruptor de cocinas de casa pide su motivo y dice qué cambia');
       await foto('doordash-cocinas-motivo');
@@ -101,10 +101,10 @@ exports.parteB = async function parteB({ ok, q, q1, ENT, RUN, CIU, OTRA, A }) {
       t = await txt();
       ok(/BUSCANDO|DASHER ASIGNADO|EN CAMINO|ENTREGADA|CANCELADA/.test(t) && await sinScroll() && await sinIngles(t), 'con sus estados, sin scroll horizontal ni textos rotos');
       for (const [est, nom2] of [['activas', 'activas'], ['soporte', 'en-soporte']]) {
-        await pg.goto(ENT.B + `/admin/transacciones/doordash?estado=${est}`); await espera(async () => /DoorDash/.test(await txt())); await foto(`doordash-vivo-${nom2}`);
+        await pg.goto(ENT.B + `/admin/transacciones/doordash?estado=${est}`); ok(await espera(async () => /DoorDash/.test(await txt())), 'esperaba ver «DoorDash»'); await foto(`doordash-vivo-${nom2}`);
       }
       // Detalle con «Cancelar en DoorDash» y «Volver a pedir Dasher»
-      await pg.goto(ENT.B + '/admin/transacciones/doordash'); await espera(async () => t.length > 0 && /DoorDash/.test(await txt()));
+      await pg.goto(ENT.B + '/admin/transacciones/doordash'); ok(await espera(async () => t.length > 0 && /DoorDash/.test(await txt())), 'esperaba: t.length > 0 && /DoorDash/.test(await txt())');
       const fila = pg.getByText(/^#\d+/).first();
       if (await fila.count()) { await (await hidratado(fila)).click(); await dormir(600); }
       await foto('doordash-vivo-detalle');
@@ -130,7 +130,7 @@ exports.parteB = async function parteB({ ok, q, q1, ENT, RUN, CIU, OTRA, A }) {
       // ── «DoorDash confirmó que no la tiene»: las dos firmas (una persona abre y firma; la otra, con su sesión, la nombra y libera) ──
       {
         const SXi = A.SX[corto === 'tel' ? 0 : 1], num = SXi.num ?? SXi.numero;
-        const abrirSop = async (p2) => { await p2.goto(ENT.B + '/admin/transacciones/doordash?tab=soporte'); await espera(async () => (await p2.locator('body').innerText()).includes(`#${num}`)); await (await hidratado(p2.getByText(new RegExp(`^#${num}`)).first())).click(); await dormir(500); };
+        const abrirSop = async (p2) => { await p2.goto(ENT.B + '/admin/transacciones/doordash?tab=soporte'); ok(await espera(async () => (await p2.locator('body').innerText()).includes(`#${num}`)), 'esperaba: (await p2.locator(body).innerText()).includes(#…)'); await (await hidratado(p2.getByText(new RegExp(`^#${num}`)).first())).click(); await dormir(500); };
         const t2 = async (p2) => (await p2.locator('body').innerText()).replace(/\s+/g, ' ');
         const shot = (p2, n) => p2.screenshot({ path: `${OUT}${n}-${corto}.png`, fullPage: true });
         await abrirSop(pg);
@@ -164,7 +164,7 @@ exports.parteB = async function parteB({ ok, q, q1, ENT, RUN, CIU, OTRA, A }) {
         ok(await espera(async () => /te nombró/.test(await t2(pb))), 'firma 2: la otra persona ve que la nombraron');
         await shot(pb, 'firma-2-detalle');
         await (await hidratado(pb.getByRole('button', { name: /DoorDash confirmó que no la tiene/ }))).click();
-        await espera(async () => /Firmar y liberar/.test(await t2(pb)));
+        ok(await espera(async () => /Firmar y liberar/.test(await t2(pb))), 'esperaba ver «Firmar y liberar»');
         await shot(pb, 'firma-2-motivo');
         await pb.getByRole('button', { name: 'El soporte de DoorDash confirmó que no existe' }).click();
         await pb.getByRole('button', { name: /^Firmar y liberar$/ }).last().click();

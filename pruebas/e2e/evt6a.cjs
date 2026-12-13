@@ -217,7 +217,7 @@ const TERRAZA = '5705550366', SABOR = '5705550133', PADRE = '5705550422', ADM = 
     await pd.goto(B + '/panel/parroquia-santa-maria/eventos?det=evt:new:fe');
     const [fc2] = await Promise.all([pd.waitForEvent('filechooser'), clic(pd.getByRole('button', { name: 'Subir cartel' }))]);
     await fc2.setFiles(FOTO);
-    await espera(async () => (await pd.locator('text=CARTEL').count()) > 1, 15000);
+    ok(await espera(async () => (await pd.locator('text=CARTEL').count()) > 1, 15000), 'esperaba: (await pd.locator(text=CARTEL).count()) > 1');
     await (await vis(pd.getByLabel('NOMBRE', { exact: true }))).fill(`Hora santa ${TAG}`);
     ok(await contiene(pd, 'Hay cuidado de niños'), 'el formato «fe» trae cuidado de niños');
     await pd.screenshot({ path: OUT + 'e6a-editor-fe-d.png' });

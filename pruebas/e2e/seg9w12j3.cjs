@@ -279,7 +279,7 @@ async function parteB() {
         await pg.screenshot({ path: path.join(OUT, `cola-vencidos-${corto}-es.png`), fullPage: true });
         ok(venc && !/Bono por la semana de nieve/.test(await txt(pg)) && (await pg.getByRole('button', { name: 'Aprobar', exact: true }).count()) === 0, 'filtro «Vencidos»: el vencido, sin «Aprobar»');
         await pg.getByRole('button', { name: 'Por aprobar', exact: true }).first().click();
-        await espera(async () => /Bono por la semana de nieve/.test(await txt(pg)));
+        ok(await espera(async () => /Bono por la semana de nieve/.test(await txt(pg))), 'esperaba ver «Bono por la semana de nieve»');
         await pg.getByRole('button', { name: 'Aprobar', exact: true }).first().click();
         const modal = await espera(async () => /Aprobar el ajuste/.test(await txt(pg)));
         await pg.getByText('Revisé el motivo y está bien', { exact: true }).first().click();
@@ -291,7 +291,7 @@ async function parteB() {
         const entro = await espera(async () => Number(sql(`select count(*) from driver_ledger where user_id = '${uIndep}' and idempotency_key like 'aprobado:%' and amount_cents = 2500`)) === 1);
         const p = sql(`select status || '|' || coalesce(decision_note, '') || '|' || (decided_by = '${yo}')::text from driver_adjust_requests where idempotency_key = 'equipo:seg9w12j3-a'`);
         ok(entro && p === 'approved|Revisé el motivo y está bien|true', `aprobar con nota desde la cola: entra al libro, a nombre de quien aprobó (${p})`);
-        await espera(async () => !/Bono por la semana de nieve/.test(await txt(pg)), 8000);
+        ok(await espera(async () => !/Bono por la semana de nieve/.test(await txt(pg)), 8000), 'esperaba que dejara de verse «Bono por la semana de nieve»');
         await pg.screenshot({ path: path.join(OUT, `cola-aprobado-${corto}-es.png`), fullPage: true });
         ok(Number(sql(`select count(*) from driver_ledger where user_id = '${uOtroRep}' and idempotency_key like 'aprobado:%'`)) === 0, 'el que pidió quien mira sigue sin aprobar');
       }

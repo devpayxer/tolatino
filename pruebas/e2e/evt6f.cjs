@@ -166,7 +166,7 @@ const diaCorto = (iso) => { const [, m, d] = iso.split('-').map(Number); return 
     await p1.screenshot({ path: OUT + 'e6f-ficha-serie-m.png', fullPage: true });
     const cd = await ctx(1360, 900), pd = await cd.newPage(); await entrar(pd, C1);
     await pd.goto(B + `/eventos/${SWSLUG}?fecha=${F2}`); await contiene(pd, 'FECHAS · CADA'); await pd.screenshot({ path: OUT + 'e6f-ficha-serie-d.png', fullPage: true });
-    await pd.goto(B + `/eventos?dia=${DSW}`); await espera(async () => (await pd.locator(`[data-evento="${SW}"]`).count()) >= 1); await pd.screenshot({ path: OUT + 'e6f-lista-d.png', fullPage: false });
+    await pd.goto(B + `/eventos?dia=${DSW}`); ok(await espera(async () => (await pd.locator(`[data-evento="${SW}"]`).count()) >= 1), 'esperaba: (await pd.locator([data-evento="…"]).count()) >= 1'); await pd.screenshot({ path: OUT + 'e6f-lista-d.png', fullPage: false });
     ok(await pd.locator(`[data-evento="${SW}"]`).count() >= 1, 'escritorio: la serie en la lista');
 
     // ── 6 · Panel: FECHA QUE ESTÁS VIENDO, FECHAS (Saltar sin gente; con ventas no), QUIÉN SE PRESENTA, VENDIDOS POR DÍA ──

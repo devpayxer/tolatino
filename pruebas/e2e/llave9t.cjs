@@ -114,7 +114,7 @@ const msg = (r) => (r && r.msg ? r.msg.es : JSON.stringify(r));
     ok(sql(`select count(*) from webauthn_challenges where user_id = '${IDS.M}' and purpose = 'data_export' and used_at is not null`) === '1', 'el reto era de «data_export», de esta cuenta, y quedó usado');
     await p.getByText(/Estamos armando tu archivo|Tu archivo está listo/).first().waitFor();
     await p.screenshot({ path: OUT + 'l9t-datos-pedido-390.png', fullPage: true });
-    await espera(async () => (await acc.listas()).length >= 2, 5000); const accL = await acc.listas();
+    ok(await espera(async () => (await acc.listas()).length >= 2, 5000), 'esperaba: (await acc.listas()).length >= 2'); const accL = await acc.listas();
     ok(accL.length === 2, 'las dos acciones (el reto y la firma) pasaron por el servidor');
     const [RETO_ARCH, PEDIR_ARCH] = accL;
 
@@ -211,7 +211,7 @@ const msg = (r) => (r && r.msg ? r.msg.es : JSON.stringify(r));
     ok(await espera(() => sql(`select delete_at between now() + interval '29 days' and now() + interval '31 days' from users where id = '${IDS.Y}'`) === 't'), 'el borrado queda programado a 30 días');
     ok(sql(`select count(*) from otp_codes where phone = '+1${YARI}'`) === '0', 'sin ningún código por SMS');
     ok(sql(`select count(*) from passkey_log where user_id = '${IDS.Y}' and action = 'confirmo' and detail = 'account_delete'`) === '1' && sql(`select count(*) from account_changes where user_id = '${IDS.Y}' and kind = 'delete'`) === '1', '«confirmo» (account_delete) en el libro y el borrado en Cambios de cuenta');
-    await espera(async () => (await accB.listas()).length >= 2, 5000); const accBL = await accB.listas();
+    ok(await espera(async () => (await accB.listas()).length >= 2, 5000), 'esperaba: (await accB.listas()).length >= 2'); const accBL = await accB.listas();
     ok(accBL.length === 2, `las dos acciones del borrado (el reto y la firma) pasaron por el servidor (${accBL.length})`);
     const [RETO_BOR, BORRAR] = accBL;
     await q.goto(B + '/cuenta/ajustes/borrar'); await boton(q, 'Cancelar el borrado').first().click();

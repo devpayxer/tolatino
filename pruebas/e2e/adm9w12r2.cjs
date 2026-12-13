@@ -141,7 +141,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
       ok(await espera(async () => /transacciones\/envios\?repartidor=/.test(pg.url())) && pg.url().includes(uIndep) && await espera(async () => (await txt()).includes(visible(m1.numero))), '«Ver sus envíos» lleva a la lista con su filtro puesto');
       // La hoja «Confirmar»
       await pg.goto(`${ENT.B}/admin/repartidores/${uIndep}`);
-      await espera(async () => new RegExp(enIng ? 'Open incident' : 'Abrir incidencia').test(await txt()));
+      ok(await espera(async () => new RegExp(enIng ? 'Open incident' : 'Abrir incidencia').test(await txt())), 'esperaba: new RegExp(enIng ? Open incident : Abrir incidencia).test(await txt())');
       await pg.getByText(enIng ? /^Open incident$/ : /^Abrir incidencia$/).first().click();
       const hoja = await espera(async () => /CONFIRM|CONFIRMAR/.test(await txt()));
       await dormir(600);

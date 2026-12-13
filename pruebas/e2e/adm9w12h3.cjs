@@ -235,7 +235,7 @@ async function parteB() {
         ok(pop.url().includes(`/api/entrega/foto/${f1}`), `«Ver foto» abre la ruta privada de la foto (${pop.url().replace(ENT.B, '')})`);
         await pop.close();
         await pg.getByRole('button', { name: 'Revocar link' }).first().click();
-        await espera(async () => /Se compartió por error/.test(await txt()));
+        ok(await espera(async () => /Se compartió por error/.test(await txt())), 'esperaba ver «Se compartió por error»');
         await pg.screenshot({ path: `${OUT}revocar-motivo-${corto}.png`, fullPage: true });
         const rv = pg.getByRole('button', { name: /^Revocar$/ }).last();
         ok(await rv.isDisabled(), 'revocar: sin motivo, el botón está apagado');

@@ -43,7 +43,7 @@ const tg = (p, t) => clic(p.getByRole('switch', { name: t, exact: true }));
   await d.screenshot({ path: OUT + 'h5-salud-herr-d.png', fullPage: true });
   // Dejar sin seguro y sin ningún seguro: no se puede.
   sql(`update health_settings set insurers = '{medicaid}' where business_id = '${S}'`); await d.reload(); await d.getByText('IDIOMAS EN LA CONSULTA').first().waitFor();
-  await tg(d, 'Atiendes sin seguro'); await espera(() => sql(`select uninsured from health_settings where business_id = '${S}'`), 'f');
+  await tg(d, 'Atiendes sin seguro'); ok(await espera(() => sql(`select uninsured from health_settings where business_id = '${S}'`), 'f') === 'f', 'esperaba en la base «f»');
   await tg(d, 'Medicaid'); await d.getByText('Deja al menos un seguro o marca «Sin seguro».').first().waitFor();
   ok(sql(`select array_to_string(insurers, ',') from health_settings where business_id = '${S}'`) === 'medicaid', 'sin seguro apagado + quitar el último seguro → «Deja al menos un seguro…» y no se guarda');
   sql(`update health_settings set insurers = '{medicaid,medicare,chip,highmark,geisinger,upmc,aetna}', uninsured = true, cash_cents = 8500, langs = '{es,en}', interp = false where business_id = '${S}'`);
@@ -61,10 +61,10 @@ const tg = (p, t) => clic(p.getByRole('switch', { name: t, exact: true }));
   ok(await espera(() => sql(`select svc_attrs->>'gov' from items where business_id = '${L}' and name->>'es' = 'Renovar la green card (I-90)'`), '47000') === '47000', 'gob. +$5 → $470 (el total de la página cambia: $820)');
   await d.getByText('Honorario $350 + gobierno $470 = total $820').first().waitFor(); ok(true, 'se ve «… = total $820»');
   await (await vis(d.getByRole('button', { name: 'Renovar la green card (I-90) −', exact: true }))).click();
-  await espera(() => sql(`select svc_attrs->>'gov' from items where business_id = '${L}' and name->>'es' = 'Renovar la green card (I-90)'`), '46500');
+  ok(await espera(() => sql(`select svc_attrs->>'gov' from items where business_id = '${L}' and name->>'es' = 'Renovar la green card (I-90)'`), '46500') === '46500', 'esperaba en la base «46500»');
   await tg(d, 'Plan de pagos');
   ok(await espera(() => sql(`select payment_plan::text || '|' || ('plan' = any(filter_values))::text from pro_settings p join businesses b on b.id = p.business_id where b.id = '${L}'`), 'true|true') === 'true|true', 'Plan de pagos → guardado y filtro «plan»');
-  await tg(d, 'Plan de pagos'); await espera(() => sql(`select payment_plan from pro_settings where business_id = '${L}'`), 'f');
+  await tg(d, 'Plan de pagos'); ok(await espera(() => sql(`select payment_plan from pro_settings where business_id = '${L}'`), 'f') === 'f', 'esperaba en la base «f»');
   ok(!!(await vis(d.getByText('Nadie te garantiza un resultado. En EE. UU. un notario no es abogado: tu página lo dice.'))), 'nota: nadie garantiza · notario no es abogado');
   await d.screenshot({ path: OUT + 'h6-pro-legal-d.png', fullPage: true });
   // ── Profesional no legal (TecnoFix) ──

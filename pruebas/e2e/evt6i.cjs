@@ -195,7 +195,7 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
       await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${E}`); await clic(btn(detalle(hp), 'Mandar propuesta'));
       await llenar(hp.getByLabel('QUÉ INCLUYE · EL CLIENTE LO VE'), 'Buffet, refrescos y el salón.'); await clic(btn(detalle(hp), 'Mandar al cliente')); await contiene(hp, 'ya tiene tu propuesta');
       tarjeta(u, '4242'); await pg.goto(B + `/privado/${E}`); await clic(btn(pg, /Aceptar y pagar/)); await contiene(pg, 'CONFIRMADO', 20000);
-      await esperaV(() => pago(E).split('|')[0], 'captured'); return E;
+      ok(await esperaV(() => pago(E).split('|')[0], 'captured') === 'captured', 'esperaba en la base «captured»'); return E;
     };
     const E2 = await confirmada(m, C1, U1, '');
     const dep2 = Number(pago(E2).split('|')[1]);

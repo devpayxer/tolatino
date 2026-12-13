@@ -152,7 +152,7 @@ function videoQR(t, file) {
     await clic(btn(p1, /^Pagar \$/)); await p1.waitForURL(/\/eventos\/orden\/B-/, { timeout: 20000 });
     const O1 = p1.url().split('/').pop(), T1 = sql(`select t.id from tickets t join operations o on o.id = t.operation_id where o.number = '${O1}'`), CODE1 = sql(`select code from tickets where id = ${T1}`);
     await p1.goto(B + `/cuenta/boletos/${CODE1}`);
-    await espera(async () => !!(await p1.locator('[data-pantalla="USR-BOLETO"] svg[role="img"] path').count()));
+    ok(await espera(async () => !!(await p1.locator('[data-pantalla="USR-BOLETO"] svg[role="img"] path').count())), 'esperaba: !!(await p1.locator([data-pantalla="USR-BOLETO"] svg[role="img"] path).count())');
     const QR1 = await leerQR(p1, '[data-pantalla="USR-BOLETO"]');
     ok(QR1 && QR1 === qrDe(T1), `C1 compró (orden ${O1}) y el QR de Mi cuenta (leído con jsQR) es el que firma el servidor`);
 
@@ -335,7 +335,7 @@ function videoQR(t, file) {
     const SR = a2.url().split('/').pop().split('?')[0];
     ok(await contiene(a2, 'LISTA') && await contiene(a2, 'RSVP') && !(await texto(a2)).includes('ESCANEAR'), 'un evento con RSVP abre en la LISTA (sin cámara: los RSVP no tienen QR)');
     await clic(btn(a2, 'Llegó 1'));
-    await espera(async () => sql(`select arrived_n from rsvps where id = ${RV}`) === '1');
+    ok(await espera(async () => sql(`select arrived_n from rsvps where id = ${RV}`) === '1'), 'esperaba: sql(… from rsvps where id = …) === 1');
     await a2.reload(); await clic(btn(a2, 'Llegaron 2'));
     ok(await espera(async () => sql(`select arrived_n || '|' || status from rsvps where id = ${RV}`) === '3|attended'), 'el RSVP de 3: «Llegó 1» y luego «Llegaron 2» → llegó (3 de 3)');
     ok(sql(`select rsvp_n from event_dates where id = ${F3}`) === rsvpN0 && sql(`select inside_n from event_dates where id = ${F3}`) === '3', 'llegar NO libera el lugar (rsvp_n igual) y ADENTRO = 3');

@@ -386,7 +386,7 @@ async function parteB() {
       await p.screenshot({ path: `${OUT}tar9w9-${nom === 'teléfono' ? 'tel' : 'esc'}-motivo.png` });
       await p.getByRole('button', { name: /Volver|Atrás/ }).first().click().catch(() => {});
       await p.goto(B + '/admin/repartidores/tarifas');
-      await espera(async () => /Límites/.test(await txt()));
+      ok(await espera(async () => /Límites/.test(await txt())), 'esperaba ver «Límites»');
       await p.getByRole('button', { name: 'Allentown · pronto' }).click();
       ok(await espera(async () => /Allentown todavía no está abierta/.test(await txt())), 'una ciudad sin abrir no se elige («Allentown todavía no está abierta»)');
       if (nom === 'teléfono') ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'en el teléfono no hay scroll horizontal');

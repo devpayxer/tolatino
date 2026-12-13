@@ -236,7 +236,7 @@ const traerVar = (p, u, accept = 'image/avif,image/webp,image/apng,image/*,*/*;q
     // Una oferta solo para Rolando (en el sandbox hay otros repartidores de Sabor Dominicano en línea): la rechaza y se cierra.
     const N5 = pedido(5); await d.goto(B + P + `/hoy?det=ped:${N5}`); await det.getByText(/¿QUIÉN LO LLEVA\?/).first().waitFor();
     await clic(det.locator('div', { hasText: new RegExp(`^Rolando Neg${ID}`) }).getByRole('button', { name: 'Ofrecer', exact: true }));
-    await espera(() => sql(`select count(*) from delivery_offers f join operations o on o.id = f.operation_id where o.number = '${N5}'`), '1');
+    ok(await espera(() => sql(`select count(*) from delivery_offers f join operations o on o.id = f.operation_id where o.number = '${N5}'`), '1') === '1', 'esperaba en la base «1»');
     // 9w-7 · «Rechazar» pide el motivo (opcional) y se confirma con el segundo «Rechazar».
     await r.goto(B + '/repartidor'); await clic(r.getByRole('button', { name: 'Rechazar', exact: true })); await r.getByText('¿POR QUÉ LA RECHAZAS? · OPCIONAL', { exact: true }).first().waitFor();
     await clic(r.getByText('Ahora no puedo', { exact: true })); await clic(r.getByRole('button', { name: 'Rechazar', exact: true }));

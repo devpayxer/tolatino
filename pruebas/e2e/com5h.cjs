@@ -23,8 +23,8 @@ const uid = (tel) => sql(`select id from users where phone = '+1${tel}'`);
 const sh = (c) => execSync(c, { stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
 const stubN = async () => (await fetch(`${STUB}/__n`)).json();
 let stub = null;
-const stubArriba = async () => { stub = spawn('node', [ENT.RAIZ + '/pruebas/lib/stub-traductor.cjs', String(PORT)], { stdio: 'ignore' }); await espera(async () => { try { await stubN(); return true; } catch { return false; } }, 5000); };
-const stubAbajo = async () => { if (stub) { stub.kill(); stub = null; } await espera(async () => { try { await stubN(); return false; } catch { return true; } }, 5000); };
+const stubArriba = async () => { stub = spawn('node', [ENT.RAIZ + '/pruebas/lib/stub-traductor.cjs', String(PORT)], { stdio: 'ignore' }); ok(await espera(async () => { try { await stubN(); return true; } catch { return false; } }, 5000), 'esperaba: el servidor de prueba (stub) contesta'); };
+const stubAbajo = async () => { if (stub) { stub.kill(); stub = null; } ok(await espera(async () => { try { await stubN(); return false; } catch { return true; } }, 5000), 'esperaba: el servidor de prueba (stub) queda abajo'); };
 const servidor = (url) => console.log('  ·', sh(`SOLO=servir TRADUCTOR_URL=${url ?? ''} bash ${ENT.RAIZ}/pruebas/servir/servir.sh`));
 const TAG = '[c5h]';
 const A = '5705550299', BB = '5705550288', C = '5705550122', Y = '5705550433', ADM = '5705550199', BIZ = 'sabor-dominicano';
@@ -162,7 +162,7 @@ const verTr = (l) => l.locator('[data-tr="ver"]');
     const sc0 = sql(`select up_n from com_posts where id = ${Q}`);
     await clic(bp.getByRole('button', { name: 'Votar a favor' }));
     ok(await espera(() => sql(`select up_n from com_posts where id = ${Q}`) === String(Number(sc0) + 1)), 'la pantalla sigue: votar funciona con el traductor caído');
-    await clic(bp.getByRole('button', { name: 'Votar a favor' })); await espera(() => sql(`select up_n from com_posts where id = ${Q}`) === sc0);
+    await clic(bp.getByRole('button', { name: 'Votar a favor' })); ok(await espera(() => sql(`select up_n from com_posts where id = ${Q}`) === sc0), 'esperaba: sql(… from com_posts where id = …) === sc0');
     await comentario(bp, 'tire place').scrollIntoViewIfNeeded();
     await bp.evaluate(() => window.scrollBy(0, 160));
     await bp.screenshot({ path: OUT + 'c5h-caido-m.png' });
@@ -173,7 +173,7 @@ const verTr = (l) => l.locator('[data-tr="ver"]');
     await clic(ap.getByRole('button', { name: 'Comentar', exact: true }));
     ok(await espera(() => sql(`select lang from com_comments where post_id = ${Q} and body like 'Thanks everyone%'`) === 'es') && Date.now() - tc < 8000, 'publicar con el traductor caído: guarda con el idioma de la app, sin trabarse');
     // Fallas seguidas: 1 (detectar) + 1 (traducir) + 3 «Reintentar» = 5 → corta-circuito abierto. Con el stub de vuelta, sigue sin llamarlo.
-    for (let i = 0; i < 3; i++) { await clic(comentario(bp, 'tire place').getByRole('button', { name: 'Reintentar' })); await espera(async () => (await comentario(bp, 'tire place').locator('[data-tr="error"]').count()) === 1); await bp.waitForTimeout(300); }
+    for (let i = 0; i < 3; i++) { await clic(comentario(bp, 'tire place').getByRole('button', { name: 'Reintentar' })); ok(await espera(async () => (await comentario(bp, 'tire place').locator('[data-tr="error"]').count()) === 1), 'esperaba: (await comentario(bp, tire place).locator([data-tr="error"]).count()) === 1'); await bp.waitForTimeout(300); }
     await stubArriba();
     await clic(comentario(bp, 'tire place').getByRole('button', { name: 'Reintentar' }));
     await bp.waitForTimeout(800);

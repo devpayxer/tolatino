@@ -436,7 +436,7 @@ const PUENTE = `if (window === window.top) {
   await pbo.goto(B + `/cuenta/boletos/${cod8}`); await pbo.waitForLoadState('networkidle');
   // La copia se lee al hidratar (en un equipo cargado puede tardar): se espera a la llamada, no un tiempo fijo.
   const leerPuente = () => pbo.evaluate(() => (window.__puente ?? []).filter((x) => x.p === 'TLLocal').map((x) => ({ m: x.m, d: `${x.o.ns}/${x.o.tienda}`, v: x.o.valor ?? null })));
-  await espera(async () => (await leerPuente()).some((x) => x.m === 'leer' && x.d === 'tl-boletos/meta'), 10000);
+  ok(await espera(async () => (await leerPuente()).some((x) => x.m === 'leer' && x.d === 'tl-boletos/meta'), 10000), 'esperaba: (await leerPuente()).some((x) => x.m === leer && x.d === tl-boletos/meta)');
   const llamadas = await leerPuente();
   ok(llamadas.some((x) => x.m === 'leer' && x.d === 'tl-boletos/meta'), `en la app, Mis boletos lee la copia de su llave de sesión del almacén nativo (${[...new Set(llamadas.map((x) => x.m + ':' + x.d))].join(', ')} · ${ruta(pbo)})`);
   const bk = await pbo.evaluate(() => /(?:^|;\s*)tl_bk=([A-Za-z0-9_-]{40,60})/.exec(document.cookie)?.[1] ?? null);

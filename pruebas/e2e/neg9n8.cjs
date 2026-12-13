@@ -40,7 +40,7 @@ const irAlPar = async (p, t) => {
   for (let i = 0; i < 40; i++) {
     if ((await texto(p)).includes(t)) return true;
     const sig = await vis(p.getByText('→', { exact: true })); if (!sig) return false;
-    const antes = await texto(p); await sig.click(); await espera(async () => (await texto(p)) !== antes, 8000);
+    const antes = await texto(p); await sig.click(); /* espera-sin-comprobar: dentro de un bucle: espera que cambie el texto tras el clic y, si no cambia, el bucle sigue o devuelve false */ await espera(async () => (await texto(p)) !== antes, 8000);
   }
   return false;
 };
