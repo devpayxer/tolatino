@@ -2628,7 +2628,9 @@ const guardianes = {
     const CC = "apps/web/app/admin/ColasComunidad.tsx", CE = "apps/web/app/admin/ColasEventos.tsx";
     // 6a: los eventos a revisar se pintan en ColasEventos.tsx.
     // Sin comentarios: un comentario que nombra la cola no es su vista (6a: lo cazó la prueba al revés).
-    const tl = sinComent(L), tu = sinComent(U) + (existsSync(CC) ? sinComent(CC) : "") + (existsSync(CE) ? sinComent(CE) : "");
+    // 9dd-10: «Por firmar» (la liberación a dos firmas de DoorDash) se pinta en ColasDrive.tsx.
+    const CD = "apps/web/app/admin/ColasDrive.tsx";
+    const tl = sinComent(L), tu = sinComent(U) + (existsSync(CC) ? sinComent(CC) : "") + (existsSync(CE) ? sinComent(CE) : "") + (existsSync(CD) ? sinComent(CD) : "");
     for (const k of [...m[1].matchAll(/"(\w+)"/g)].map((x) => x[1])) {
       if (!tl.includes(`x.queue === "${k}"`)) falla("colaConVista", L, 0, `la cola «${k}» no tiene su título en la lista (sale como otra cola)`);
       if (!tu.includes(`k.queue === "${k}"`)) falla("colaConVista", U, 0, `la cola «${k}» no tiene su detalle en Colas`);
@@ -16570,6 +16572,70 @@ const guardianes = {
     }
   },
 
+  /* 9dd-10 (LAUNCH «Liberación a dos firmas sin cola ni aviso», ref. 91c762ea) · driveFirmarCola: la liberación a dos firmas de una entrega de DoorDash
+     (driveLiberarDosFirmas) tiene su cola «Por firmar» en Colas y su aviso al equipo de dinero (lib/drive-firmas.ts). Es dinero y permisos: (1) la cola solo la ven
+     Admin, Finanzas y Lectura (nunca un rol sin el permiso del dinero que pueda ofrecer «firmar»), con plazo en Configuración; (2) la PRIMERA firma la abre en la
+     MISMA transacción que la anota (abrirColaFirma, dentro de «if (!otra)», sin mover nada) y la SEGUNDA la decide en la misma transacción que libera
+     (cerrarColaFirma antes de la marca del panel); el aviso, después del commit; (3) el aviso es din_aviso, UNA vez por caso (la marca drive_firma, con el candado
+     del caso y la marca vuelta a mirar dentro), solo a Admin y Finanzas de la ciudad, NUNCA a quien la pidió ni a la clienta o el negocio del pedido (puedeRecibir con
+     esSuPersona/esSuNegocio antes de avisar); (4) el barrido (barridoDrive, también con Drive apagado) cierra sin persona lo que no se puede firmar (la firma que pasó
+     de FIRMA_HORAS o la entrega que ya no está en soporte, nunca borra) y avisa lo que quedó sin aviso; (5) la pantalla ofrece «Firmar y liberar» solo a la persona
+     nombrada, que no es quien firmó, con el permiso del dinero, la ciudad del rol y sin ser lo suyo, y firma con SU sesión (driveLiberar → liberarSoporteDrive,
+     que lo vuelve a exigir todo) nombrando a quien firmó primero; (6) la base: la cola y el tipo de sujeto, y caso_partes con su rama. Al revés: alrevesDriveFirmarCola. */
+  driveFirmarCola() {
+    const G = "driveFirmarCola", LI = "apps/web/lib/drive-liberar.ts", FI = "apps/web/lib/drive-firmas.ts", CO = "apps/web/lib/colas.ts", DS = "apps/web/lib/drive-despacho.ts", AC = "apps/web/lib/admin-colas.ts",
+      UI = "apps/web/app/admin/ColasDrive.tsx", M = "packages/db/migrations/0436_drive_por_firmar.sql";
+    for (const f of [LI, FI, CO, DS, AC, UI, M]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de la cola «Por firmar» (9dd-10)");
+    // (1) Quién la ve y su plazo.
+    const co = readFileSync(CO, "utf8"), cf = /\n  firmar: \{([^\n]*)/.exec(co)?.[1] ?? "";
+    const roles = [...(/roles: \[([^\]]*)\]/.exec(cf)?.[1] ?? "").matchAll(/"(\w+)"/g)].map((x) => x[1]);
+    if (!cf || !roles.length || roles.some((r) => !["admin", "finanzas", "lectura"].includes(r)) || !roles.includes("admin") || !roles.includes("finanzas") || !/slaCfg: "cola_sla_firmar"/.test(cf))
+      falla(G, CO, 0, "la cola «firmar» la ven solo Admin, Finanzas y Lectura (el dinero), con su plazo de Configuración (cola_sla_firmar)");
+    const mg = readFileSync(M, "utf8").replace(/--.*$/gm, "");
+    if (!/with def\(queue, roles\) as \(values \('firmar', '\{admin,finanzas,lectura\}'::text\[\]\)\)/.test(mg) || !/ampliar_check\('queue_items', 'queue_items_subject_kind_check', array\['drive_delivery'\]\)/.test(mg))
+      falla(G, M, 0, "la migración: queue_roles de «firmar» solo para admin, finanzas y lectura, y el tipo de sujeto «drive_delivery» en queue_items");
+    if (!/begin;\s+set local lock_timeout = '5s';\s+set local statement_timeout = '1min';/.test(mg) || !/if d is null then raise exception/.test(mg))
+      falla(G, M, 0, "la migración: quita y vuelve a poner checks de queue_items bajo bloqueo exclusivo → lock_timeout y statement_timeout tras «begin», y ampliar_check FALLA (raise exception) si no encuentra el check");
+    // (2) Dentro de las dos transacciones de la liberación.
+    const t = sinComent(LI), f = cuerpoFn(t, "liberarSoporteDrive"), pos = (re) => f.search(re);
+    const tx0 = pos(/await tx\(async \(c\)/), abre = pos(/await abrirColaFirma\(c, \{ entrega: x\.entrega, ciudad: d\.ciudad, negocio: d\.negocio \}\);\n\s+return \{ r: "espera"/), otra = pos(/if \(!otra\) \{/),
+      cierra = pos(/await cerrarColaFirma\(c, \{ entrega: x\.entrega, actorId: x\.actorId, motivo \}\);/), ev = pos(/insert into operation_events \(operation_id, kind, actor, note\) values \(\$1::bigint, 'drive_liberada'/),
+      pan = pos(/update operations set details = details \|\| jsonb_build_object\('rep_nadie', now\(\)\)/), fin = pos(/return \{ r: "liberada"/), commit = pos(/if \(r\.r === "no"\) return \{ ok: false, msg: r\.msg \};/),
+      av = pos(/await avisarFirmaPendiente\(FIRMA_HORAS, x\.entrega\)\.catch\(\(\) => undefined\);/);
+    if ([tx0, abre, otra, cierra, ev, pan, fin, commit, av].some((i) => i < 0) || !(tx0 < otra && otra < abre && abre < commit && ev < cierra && cierra < pan && pan < fin && fin < commit && commit < av))
+      falla(G, LI, 0, "la primera firma abre su caso en «Por firmar» en la MISMA transacción (dentro de «if (!otra)»), la segunda lo decide en la misma transacción que libera (antes de la marca del panel) y el aviso sale DESPUÉS del commit");
+    if (/avisarFirmaPendiente\(/.test(f.slice(tx0, commit))) falla(G, LI, 0, "el aviso de «Por firmar» no sale dentro de la transacción (se avisaría de una firma que puede deshacerse)");
+    // (3) Lo que hace lib/drive-firmas.ts.
+    const fi = sinComent(FI), ab = cuerpoFn(fi, "abrirColaFirma"), ce = cuerpoFn(fi, "cerrarColaFirma"), cv = cuerpoFn(fi, "cerrarFirmasVencidas"), av2 = cuerpoFn(fi, "avisarFirmaPendiente"), pr = cuerpoFn(fi, "puedeRecibir"), bd = cuerpoFn(fi, "barridoFirmasDrive");
+    if (!/insert into queue_items \(queue, subject_kind, subject_id, business_id, city_id\) values \('firmar', 'drive_delivery', \$1, \$2, \$3\)\s+on conflict \(queue, subject_kind, subject_id\) where status = 'open' do nothing/.test(ab))
+      falla(G, FI, 0, "abrirColaFirma: un caso «firmar» abierto por entrega (idempotente: on conflict … where status = 'open' do nothing)");
+    if (!/update queue_items set status = 'decided', decision = 'liberada', reason = \$3, decided_by = \$2::uuid, decided_at = now\(\)\s+where queue = 'firmar' and subject_kind = 'drive_delivery' and subject_id = \$1 and status = 'open'/.test(ce) || /\bdelete\b/i.test(ab + ce + cv))
+      falla(G, FI, 0, "cerrarColaFirma: decide («liberada», con quien firmó y su motivo) solo el caso abierto de esa entrega; nada se borra");
+    if (!/return tx\(async \(c\) => \{\s+await c\.query\(`select d\.id from drive_deliveries d where [^\n]*\s+order by d\.id for update of d`\);\s+return \(await c\.query\(/.test(cv))
+      falla(G, FI, 0, "cerrarFirmasVencidas: toma el MISMO candado que la liberación (la entrega, for update, en orden) antes de cerrar: una segunda firma que llega a la vez no se cierra «caducada»");
+    if (!/decision = case when [^\n]*'sin_soporte' else 'caducada' end/.test(cv) || !/decided_by = null/.test(cv) || !/d\.support_at is null or d\.status in \$\{FINAL\} or d\.picked_up_at is not null/.test(cv) || !/e\.at >= d\.support_at and e\.at > now\(\) - make_interval\(hours => \$1::int\)/.test(cv))
+      falla(G, FI, 0, "cerrarFirmasVencidas: sin persona, «sin_soporte» (ya no está en soporte, terminó o la recogieron) o «caducada» (ninguna firma posterior al soporte y de menos de FIRMA_HORAS)");
+    if (!/role in \('admin', 'finanzas'\)/.test(av2) || !/not exists \(select 1 from notifications n where n\.ref_kind = 'drive_firma' and n\.ref_id = q\.id::text \|\| ':' \|\| f\.fid\)/.test(av2) || !/const marca = `\$\{x\.qid\}:\$\{x\.fid\}`;/.test(av2) || !/pg_advisory_xact_lock\(hashtext\(\$1\)\)`, \[`drive_aviso:drive_firma:\$\{marca\}`\]/.test(av2)
+      || !/if \(\(await c\.query\(`select 1 from notifications n where n\.ref_kind = 'drive_firma' and n\.ref_id = \$1 limit 1`, \[marca\]\)\)\.rowCount\) return true;\n\s+await \(await import\("\.\/avisos"\)\)\.avisarMuchos\(ids, "din_aviso", v, \{ href: `\/admin\/colas\?caso=\$\{x\.qid\}`, ref: \["drive_firma", marca\] \}\);/.test(av2))
+      falla(G, FI, 0, "avisarFirmaPendiente: din_aviso a Admin y Finanzas, UNA vez por FIRMA (la marca drive_firma es caso:firma, con el candado de esa firma y la marca vuelta a mirar dentro: una nueva primera firma vuelve a avisar una vez) y con el enlace al caso");
+    if (!/for \(const u of cand\) if \(await puedeRecibir\(u, x\)\) ids\.push\(u\);/.test(av2) || !/if \(await esSuPersona\(db\(\), u, x\.quien\)\) return false;\n\s+if \(await esSuPersona\(db\(\), u, x\.cliente\)\) return false;\n\s+if \(await esSuNegocio\(db\(\), u, x\.negocio\)\) return false;/.test(pr)
+      || /avisarMuchos\(cand\b/.test(av2)) falla(G, FI, 0, "el aviso NUNCA llega a quien pidió la firma (ni a otra cuenta de su persona) ni a la clienta o el negocio del pedido: se filtra con puedeRecibir antes de avisar");
+    if (!/const c = await cerrarFirmasVencidas\(horas\);\n\s+return c \+ \(await avisarFirmaPendiente\(horas\)\);/.test(bd)) falla(G, FI, 0, "barridoFirmasDrive: cierra lo vencido y avisa lo que quedó sin aviso");
+    // (4) El barrido de Drive lo corre, también con Drive apagado (antes de su salida temprana).
+    const d = sinComent(DS), bar = cuerpoFn(d, "barridoDrive"), fb = cuerpoFn(d, "firmasDelBarrido");
+    if (!/const nf = await firmasDelBarrido\(\);\n[\s\S]*?if \(modoDrive\(\) === "apagado"\) return/.test(bar) || !/barridoFirmasDrive\(FIRMA_HORAS\)/.test(fb) || !/catch \(e\)/.test(fb))
+      falla(G, DS, 0, "barridoDrive corre «Por firmar» (firmasDelBarrido) ANTES de la salida de «Drive apagado», sin que un fallo rompa el barrido");
+    // (5) El detalle: solo la persona nombrada, con todo lo que el servidor exige; firma con SU sesión nombrando a quien firmó primero.
+    const ac = sinComent(AC), ca = ac.slice(ac.indexOf('if (q.queue === "firmar") {'));
+    if (!/const puedeFirmar = !!f && f\.mia && !f\.suya && s\.puede\("tx", "aprobar"\) && \(!s\.ciudadesRol\.length \|\| s\.ciudadesRol\.includes\(f\.ciudad\)\) && !suyoP && !suyoN && !pk\.desconocido;/.test(ca.slice(0, 900)))
+      falla(G, AC, 0, "caso() de «firmar»: puedeFirmar solo si te nombró quien firmó, no eres quien firmó, tienes tx:aprobar, la ciudad está en tu rol y no es lo tuyo (ni su persona ni su negocio ni «desconocido»)");
+    if (!/hacer: \(m\) => driveLiberar\(f\.entrega, m, f\.quienId\)/.test(sinComent(UI)) || !/const puede = "puedeFirmar" in k && !!k\.puedeFirmar;/.test(sinComent(UI)) || !/\.\.\.\(puede \? \[/.test(sinComent(UI)))
+      falla(G, UI, 0, "ColasDrive: «Firmar y liberar» solo con puedeFirmar del servidor y firma con driveLiberar(entrega, motivo, quien firmó primero): la sesión es la de la persona (acciones-drive.ts pone actorId: s.id)");
+    if (!/order by \(e\.after->>'segunda' = \$2::text\) desc, e\.at desc, e\.id desc limit 1\) f on true/.test(cuerpoFn(fi, "firmaDeCola")))
+      falla(G, FI, 0, "firmaDeCola: entre las firmas vivas elige primero la que nombra a quien mira (la regla del servidor en liberarSoporteDrive), no solo la más reciente");
+    if (!/cuenta_que_queda\(\$2::uuid\) = cuenta_que_queda\(uuid_o_nulo\(f\.quien\)\) as suya/.test(fi)) falla(G, FI, 0, "firmaDeCola: «suya» compara la PERSONA (cuenta_que_queda), no solo la misma cuenta");
+  },
+
   /* BX (fundador, 12 dic) · cancelarAceptadoUnaVez: «el negocio cancela un pedido YA aceptado» devuelve COMPLETO, UNA sola vez y solo con permiso.
      (1) La acción del panel (pedidoCancelar) entra con «ord», exige el dueño / «todo el panel» o «Cobros» («pay») antes de llamar, el actor es la persona
      de la sesión (a.yo.id) y DoorDash vivo solo con el dueño (puedeDrive: dueno). (2) lib/pedido-cancelar.ts: el turno del pedido (unaCancelacion), el
@@ -16938,6 +17004,13 @@ const guardianes = {
       || !/if new\.categories is null or new\.blocked_subcategories is null then perform pg_advisory_xact_lock\(hashtext\('drive-limites:' \|\| new\.city_id\)\); select \* into v from drive_categorias\(new\.city_id\); new\.categories := coalesce\(new\.categories, v\.categorias\); new\.blocked_subcategories := coalesce\(new\.blocked_subcategories, v\.bloqueadas\);/.test(sp(ultimaFn("drive_city_rules_listas")))
       || !/from drive_city_rules r where r\.city_id = p_city and r\.categories is not null order by r\.id desc limit 1;/.test(sp(ultimaFn("drive_categorias"))))
       falla(G, MIG, 0, "drive_city_rules: una versión sin listas hereda las vigentes de su ciudad bajo el candado drive-limites de la ciudad (sin valor de fábrica en la columna; drive_categorias, la última con listas)");
+    // 9dd-10 (LAUNCH «9dd-4 · la herencia de listas sin prueba de comportamiento»): esa herencia no se vigila solo por su texto. dlv9dd4 abre Tiendas, inserta una versión
+    // nueva de drive_city_rules SIN listas y comprueba que las hereda (las dos, tal cual) y que Tiendas sigue permitida (drive_categoria_ok y drive_prohibido).
+    const E4 = "pruebas/e2e/dlv9dd4.cjs", e4 = existsSync(E4) ? readFileSync(E4, "utf8") : "";
+    if (!/insert into drive_city_rules \(city_id, customer_min_cents, business_cap_max_cents, order_min_cents, order_max_cents, max_miles, team_wait_min, created_by, reason\)\s+select city_id, [^`]*from drive_city_rules where id = \$1::bigint/.test(e4)
+      || !/JSON\.stringify\(sinListas\.categories\) === JSON\.stringify\(C1\.categorias\) && JSON\.stringify\(sinListas\.blocked_subcategories\) === JSON\.stringify\(C1\.bloqueadas\)/.test(e4)
+      || !/CH\.categorias\.includes\('NEG-TIENDA'\) && \(await q1\(`select drive_categoria_ok\(\$1\) as a`, \[NT\.id\]\)\)\.a === true && \(await proh\(NT\.id, SUB, 2, \[\]\)\) === null/.test(e4))
+      falla(G, E4, 0, "dlv9dd4 prueba el COMPORTAMIENTO de la herencia: con Tiendas abierta, una versión de drive_city_rules sin listas hereda las vigentes y Tiendas sigue permitida (drive_categoria_ok y drive_prohibido)");
     if (!/p := drive_prohibido_op\(new\.operation_id\); if p is not null then raise exception/.test(sp(ultimaFn("drive_deliveries_prohibidos"))))
       falla(G, MIG, 0, "drive_deliveries_prohibidos: la base no deja crear la entrega de un pedido prohibido");
     for (const [tg, tb] of [["drive_deliveries_prohibidos", "drive_deliveries"], ["business_drive_rules_categoria", "business_drive_rules"]]) {

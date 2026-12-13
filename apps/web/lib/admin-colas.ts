@@ -65,7 +65,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
     subject_kind: string; sctype: string | null; sname: string | null; rpreason: string | null; rpn: number; rpbiz: boolean; chreason: string | null; chn: number; chbiz: boolean; dpnum: string | null; sopk: string | null; sopr: string | null; dpamt: number | null; dpreason: string | null; dpdue: string | null;
     lst: string | null; lnext: string | null; vjn: number; vjf: string | null; vji: string | null;
     ctext: string | null; cn: number; creason: string | null; cflag: string | null; uname: string | null; tuname: string | null; apel: string | null; mkind: string | null; vseg: number | null; evt: string | null; sla_h: number;
-    tk: string | null; dinc: string | null;
+    tk: string | null; dinc: string | null; fsig: string | null;
   }>(
     `select q.id::text, q.queue, q.opened_at, q.priority, q.assigned_to, u.first_name as assignee, q.subject_kind, sc.type as sctype,
             coalesce(nullif(trim(coalesce(su.first_name, '') || ' ' || coalesce(su.last_name, '')), ''), su.phone) as sname,
@@ -107,7 +107,10 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
             (select sc.number || '|' || sc.topic || '|' || coalesce((select left(m.body, 80) from support_messages m where m.case_id = sc.id and m.sender = 'user' and m.hidden_at is null order by m.at, m.id limit 1), '')
                from support_cases sc where q.queue = 'ticket' and sc.id = entero_o_nulo(q.subject_id)) as tk,
             ${SLA_UNIDO} as sla_h,
-            (select i.kind || '|' || coalesce(o.number, '') || '|' || (i.note->>'es') from delivery_incidents i left join operations o on o.id = i.operation_id where q.queue = 'entrega' and i.id = entero_o_nulo(q.subject_id)) as dinc
+            (select i.kind || '|' || coalesce(o.number, '') || '|' || (i.note->>'es') from delivery_incidents i left join operations o on o.id = i.operation_id where q.queue = 'entrega' and i.id = entero_o_nulo(q.subject_id)) as dinc,
+            (select o.number || '|' || coalesce((select nullif(trim(coalesce(ua.first_name, '') || ' ' || coalesce(ua.last_name, '')), '') from audit_entries e join users ua on ua.id = uuid_o_nulo(e.actor_id)
+                                                  where e.action = 'drive.soltar_soporte_firma' and e.target_kind = 'drive_delivery' and e.target_id = q.subject_id and e.actor_kind = 'staff' order by e.at desc, e.id desc limit 1), '')
+               from drive_deliveries dd join operations o on o.id = dd.operation_id where q.queue = 'firmar' and dd.id = entero_o_nulo(q.subject_id)) as fsig
        from unnest(array(
               select q.id from queue_items q ${UNE_TICKET}
                where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))
@@ -128,7 +131,9 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
     const b = x.bname ?? "";
     const tk = (x.tk ?? "||").split("|");
     const di = (x.dinc ?? "||").split("|"), DK: Record<string, string> = { accidente: "Accidente", codigo: "Código del cliente", reclamo: "Reclamo", otro: "Incidencia" };
+    const fs = (x.fsig ?? "|").split("|");
     const t = x.queue === "entrega" ? { title: `${DK[di[0] ?? ""] ?? "Incidencia"}${di[1] ? ` · #${di[1]}` : ""}${b ? ` · ${b}` : ""}`, sub: di.slice(2).join("|") || "Incidencia de entrega" }
+      : x.queue === "firmar" ? { title: `Por firmar · #${fs[0] || "—"}${b ? ` · ${b}` : ""}`, sub: `${fs[1] ? `${fs[1]} firmó` : "Hay una firma"} para liberar la entrega de DoorDash · falta la segunda, de otra persona` }
       : x.queue === "ticket" ? { title: `${tk[0]} · ${TEMAS[tk[1] as Tema]?.corto.es ?? "Soporte"}${b ? ` · ${b}` : ""}`, sub: tk.slice(2).join("|") || "Caso de Soporte" }
       : x.queue === "sello" ? { title: `Sello · ${b}`, sub: "Pidió el sello de verificación" }
       : x.queue === "nuevo" ? { title: b, sub: "Publicado desde la app · revisión ligera" }
@@ -226,6 +231,14 @@ export async function caso(s: Staff, id: string) {
   if (q.queue === "ticket") {
     const tk = (await db().query<{ num: string }>(`select number as num from support_cases where id = $1::bigint`, [enteroONulo(q.subject_id)])).rows[0]?.num ?? null;
     return { ...base, negocio, tk };
+  }
+  // 9dd-10 · Por firmar: la liberación a dos firmas de una entrega de DoorDash que espera la segunda. Firma solo quien nombró la primera persona (lib/drive-liberar.ts
+  // lo vuelve a exigir todo); aquí solo se muestra y se ofrece lo que el servidor aceptaría.
+  if (q.queue === "firmar") {
+    const { FIRMA_HORAS, firmaDeCola } = await import("./drive-firmas");
+    const f = q.status === "open" ? await firmaDeCola(s.id, q.subject_id, FIRMA_HORAS) : null;
+    const puedeFirmar = !!f && f.mia && !f.suya && s.puede("tx", "aprobar") && (!s.ciudadesRol.length || s.ciudadesRol.includes(f.ciudad)) && !suyoP && !suyoN && !pk.desconocido;
+    return { ...base, negocio, firmar: f, puedeFirmar };
   }
   // 9n · Incidencia de entrega: lo que pasó, la prueba (foto o código) y el repartidor; se resuelve aquí o en Repartidores.
   if (q.queue === "entrega") {

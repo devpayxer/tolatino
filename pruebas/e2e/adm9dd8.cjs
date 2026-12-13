@@ -55,7 +55,8 @@ const ST = cargar('apps/web/lib/drive-staff.ts', { './admin': { auditar }, './db
 const ETAPA = cargar('apps/web/lib/reparto-etapa.ts', { './db': D });
 const FL = cargar('apps/web/lib/sistema/flags.ts', { '../admin': { auditar }, '../db': D, '../reparto-etapa': ETAPA });
 const ADM = cargar('apps/web/lib/drive-admin.ts', { './admin': { auditar }, './db': D, './drive-dinero': DR, './drive-proveedor': DP, './sistema/flags': FL });
-const LIB = cargar('apps/web/lib/drive-liberar.ts', { './db': D, './admin': { auditar }, './drive-despacho': DD, './drive-dinero': DR, './drive-proveedor': DP });
+const FIR = cargar('apps/web/lib/drive-firmas.ts', { './db': D, './avisos': avisos });
+const LIB = cargar('apps/web/lib/drive-liberar.ts', { './db': D, './admin': { auditar }, './drive-firmas': FIR, './drive-despacho': DD, './drive-dinero': DR, './drive-proveedor': DP });
 const SES = { staff: null, lang: 'es' };
 const ACC = cargarApp('apps/web/app/admin/acciones-drive.ts', { 'next/cache': { revalidatePath() {} }, 'apps/web/lib/admin.ts': { staff: async () => SES.staff }, 'apps/web/lib/idioma.ts': { idioma: async () => SES.lang },
   'apps/web/lib/drive-admin.ts': ADM, 'apps/web/lib/drive-dinero.ts': DR, 'apps/web/lib/drive-staff.ts': ST, 'apps/web/lib/drive-liberar.ts': LIB });

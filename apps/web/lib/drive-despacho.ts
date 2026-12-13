@@ -662,9 +662,12 @@ export async function respaldoDrive(negocio: string, numero: string, razon: "nad
 
 /* ── El barrido (cada minuto; lib/barrido.ts «drive») ── */
 export async function barridoDrive(): Promise<number> {
+  // 0 · «Por firmar» (9dd-10): lo que ya no se puede firmar sale de la cola y lo que quedó sin aviso lo recibe. Antes de lo demás y también con Drive apagado:
+  //     liberar una entrega en soporte no necesita las llaves de DoorDash (lib/drive-firmas.ts).
+  const nf = await firmasDelBarrido();
   // Revisión 6 · Sin llaves (apagado) no se puede preguntar a DoorDash: las atascadas pidiendo pasan igual a soporte con aviso (aSoporteSinRespuesta).
   if (modoDrive() === "apagado") return (await aSoporteSinRespuesta(null).catch(() => 0)) + (await reintentarRecobrosDrive());
-  let n = 0;
+  let n = nf;
   // 1 · Atascadas pidiendo: menos de 10 min, se reintenta; más, se pregunta a DoorDash y, solo si allá no la tienen, al panel (soltarAtascada). Las de
   // SOPORTE no (DoorDash la tiene viva y no se dejó cancelar): van en 2; salvo las de «sin_respuesta», que se siguen preguntando aquí.
   const P = (await db().query<{ id: string; op: string; ext: string; viejo: boolean }>(
@@ -710,6 +713,13 @@ export async function barridoDrive(): Promise<number> {
   // 8 · Las que llevan más de SOPORTE_HORAS en soporte sin resolverse (y las huérfanas sin aviso): un aviso al equipo, una vez por entrega.
   await avisarSoporteAtascado().catch(() => undefined);
   return n;
+}
+/* 9dd-10 · El paso de «Por firmar» del barrido. Nunca rompe el barrido. */
+async function firmasDelBarrido(): Promise<number> {
+  try {
+    const { barridoFirmasDrive, FIRMA_HORAS } = await import("./drive-firmas");
+    return await barridoFirmasDrive(FIRMA_HORAS);
+  } catch (e) { console.error(`[drive] «Por firmar»: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return 0; }
 }
 
 /* Revisión 5 (capa 3) · Una entrega atascada pidiendo más de 10 min. Antes de soltarla aquí y mandar el pedido al panel se LEE en DoorDash (un «aceptar» cuya

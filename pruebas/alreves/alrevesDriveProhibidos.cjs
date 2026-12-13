@@ -42,6 +42,10 @@ const casos = [
   [DD, "(drive_regla_negocio(b.id)).drive_mode = 'always' and ", '', 'soloPickupDrive: «solo para recoger» solo cuando el negocio no tiene ninguna forma propia'],
   [DD, "coalesce(s.who, 'team') = 'team'\n", "true\n", 'soloPickupDrive: «solo para recoger» solo cuando el negocio no tiene ninguna forma propia'],
   ['apps/web/app/panel/acciones-menu.ts', '    const rest = restLlega === undefined ? (prev?.restricted ?? null) : restLlega;', '    const rest = restLlega ?? null;', 'conserva su marca'],
+  // 9dd-10 · La herencia de listas, probada de verdad (dlv9dd4): la versión sin listas, que las herede tal cual y que Tiendas siga permitida.
+  ['pruebas/e2e/dlv9dd4.cjs', "insert into drive_city_rules (city_id, customer_min_cents, business_cap_max_cents, order_min_cents, order_max_cents, max_miles, team_wait_min, created_by, reason)\n      select city_id,", "insert into drive_city_rules_x (city_id, customer_min_cents, business_cap_max_cents, order_min_cents, order_max_cents, max_miles, team_wait_min, created_by, reason)\n      select city_id,", 'dlv9dd4 prueba el COMPORTAMIENTO de la herencia'],
+  ['pruebas/e2e/dlv9dd4.cjs', 'JSON.stringify(sinListas.categories) === JSON.stringify(C1.categorias) &&', 'sinListas.categories != null &&', 'dlv9dd4 prueba el COMPORTAMIENTO de la herencia'],
+  ['pruebas/e2e/dlv9dd4.cjs', "CH.categorias.includes('NEG-TIENDA') && (await q1(`select drive_categoria_ok($1) as a`, [NT.id])).a === true &&", "(await q1(`select drive_categoria_ok($1) as a`, [NT.id])).a === true &&", 'dlv9dd4 prueba el COMPORTAMIENTO de la herencia'],
   [DC, 'const pd = await DD.driveSePuede(q as never, car)', 'const pd = { ok: true } as never as Awaited<ReturnType<typeof DD.driveSePuede>>; void car', 'ofertaDriveCliente'],
 ].map((x) => (x.length === 5 ? [x[0], x[1], x[2], x[4]] : x));
 const correr = () => {
