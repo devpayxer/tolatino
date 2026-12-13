@@ -16594,6 +16594,8 @@ const guardianes = {
     const mg = readFileSync(M, "utf8").replace(/--.*$/gm, "");
     if (!/with def\(queue, roles\) as \(values \('firmar', '\{admin,finanzas,lectura\}'::text\[\]\)\)/.test(mg) || !/ampliar_check\('queue_items', 'queue_items_subject_kind_check', array\['drive_delivery'\]\)/.test(mg))
       falla(G, M, 0, "la migración: queue_roles de «firmar» solo para admin, finanzas y lectura, y el tipo de sujeto «drive_delivery» en queue_items");
+    if (!/begin;\s+set local lock_timeout = '5s';\s+set local statement_timeout = '1min';/.test(mg) || !/if d is null then raise exception/.test(mg))
+      falla(G, M, 0, "la migración: quita y vuelve a poner checks de queue_items bajo bloqueo exclusivo → lock_timeout y statement_timeout tras «begin», y ampliar_check FALLA (raise exception) si no encuentra el check");
     // (2) Dentro de las dos transacciones de la liberación.
     const t = sinComent(LI), f = cuerpoFn(t, "liberarSoporteDrive"), pos = (re) => f.search(re);
     const tx0 = pos(/await tx\(async \(c\)/), abre = pos(/await abrirColaFirma\(c, \{ entrega: x\.entrega, ciudad: d\.ciudad, negocio: d\.negocio \}\);\n\s+return \{ r: "espera"/), otra = pos(/if \(!otra\) \{/),
@@ -16609,11 +16611,13 @@ const guardianes = {
       falla(G, FI, 0, "abrirColaFirma: un caso «firmar» abierto por entrega (idempotente: on conflict … where status = 'open' do nothing)");
     if (!/update queue_items set status = 'decided', decision = 'liberada', reason = \$3, decided_by = \$2::uuid, decided_at = now\(\)\s+where queue = 'firmar' and subject_kind = 'drive_delivery' and subject_id = \$1 and status = 'open'/.test(ce) || /\bdelete\b/i.test(ab + ce + cv))
       falla(G, FI, 0, "cerrarColaFirma: decide («liberada», con quien firmó y su motivo) solo el caso abierto de esa entrega; nada se borra");
+    if (!/return tx\(async \(c\) => \{\s+await c\.query\(`select d\.id from drive_deliveries d where [^\n]*\s+order by d\.id for update of d`\);\s+return \(await c\.query\(/.test(cv))
+      falla(G, FI, 0, "cerrarFirmasVencidas: toma el MISMO candado que la liberación (la entrega, for update, en orden) antes de cerrar: una segunda firma que llega a la vez no se cierra «caducada»");
     if (!/decision = case when [^\n]*'sin_soporte' else 'caducada' end/.test(cv) || !/decided_by = null/.test(cv) || !/d\.support_at is null or d\.status in \$\{FINAL\} or d\.picked_up_at is not null/.test(cv) || !/e\.at >= d\.support_at and e\.at > now\(\) - make_interval\(hours => \$1::int\)/.test(cv))
       falla(G, FI, 0, "cerrarFirmasVencidas: sin persona, «sin_soporte» (ya no está en soporte, terminó o la recogieron) o «caducada» (ninguna firma posterior al soporte y de menos de FIRMA_HORAS)");
-    if (!/role in \('admin', 'finanzas'\)/.test(av2) || !/not exists \(select 1 from notifications n where n\.ref_kind = 'drive_firma' and n\.ref_id = q\.id::text\)/.test(av2) || !/pg_advisory_xact_lock\(hashtext\(\$1\)\)`, \[`drive_aviso:drive_firma:\$\{x\.qid\}`\]/.test(av2)
-      || !/if \(\(await c\.query\(`select 1 from notifications n where n\.ref_kind = 'drive_firma' and n\.ref_id = \$1 limit 1`, \[x\.qid\]\)\)\.rowCount\) return true;\n\s+await \(await import\("\.\/avisos"\)\)\.avisarMuchos\(ids, "din_aviso", v, \{ href: `\/admin\/colas\?caso=\$\{x\.qid\}`, ref: \["drive_firma", x\.qid\] \}\);/.test(av2))
-      falla(G, FI, 0, "avisarFirmaPendiente: din_aviso a Admin y Finanzas, UNA vez por caso (la marca drive_firma, con el candado del caso y la marca vuelta a mirar dentro) y con el enlace al caso");
+    if (!/role in \('admin', 'finanzas'\)/.test(av2) || !/not exists \(select 1 from notifications n where n\.ref_kind = 'drive_firma' and n\.ref_id = q\.id::text \|\| ':' \|\| f\.fid\)/.test(av2) || !/const marca = `\$\{x\.qid\}:\$\{x\.fid\}`;/.test(av2) || !/pg_advisory_xact_lock\(hashtext\(\$1\)\)`, \[`drive_aviso:drive_firma:\$\{marca\}`\]/.test(av2)
+      || !/if \(\(await c\.query\(`select 1 from notifications n where n\.ref_kind = 'drive_firma' and n\.ref_id = \$1 limit 1`, \[marca\]\)\)\.rowCount\) return true;\n\s+await \(await import\("\.\/avisos"\)\)\.avisarMuchos\(ids, "din_aviso", v, \{ href: `\/admin\/colas\?caso=\$\{x\.qid\}`, ref: \["drive_firma", marca\] \}\);/.test(av2))
+      falla(G, FI, 0, "avisarFirmaPendiente: din_aviso a Admin y Finanzas, UNA vez por FIRMA (la marca drive_firma es caso:firma, con el candado de esa firma y la marca vuelta a mirar dentro: una nueva primera firma vuelve a avisar una vez) y con el enlace al caso");
     if (!/for \(const u of cand\) if \(await puedeRecibir\(u, x\)\) ids\.push\(u\);/.test(av2) || !/if \(await esSuPersona\(db\(\), u, x\.quien\)\) return false;\n\s+if \(await esSuPersona\(db\(\), u, x\.cliente\)\) return false;\n\s+if \(await esSuNegocio\(db\(\), u, x\.negocio\)\) return false;/.test(pr)
       || /avisarMuchos\(cand\b/.test(av2)) falla(G, FI, 0, "el aviso NUNCA llega a quien pidió la firma (ni a otra cuenta de su persona) ni a la clienta o el negocio del pedido: se filtra con puedeRecibir antes de avisar");
     if (!/const c = await cerrarFirmasVencidas\(horas\);\n\s+return c \+ \(await avisarFirmaPendiente\(horas\)\);/.test(bd)) falla(G, FI, 0, "barridoFirmasDrive: cierra lo vencido y avisa lo que quedó sin aviso");
@@ -16627,6 +16631,8 @@ const guardianes = {
       falla(G, AC, 0, "caso() de «firmar»: puedeFirmar solo si te nombró quien firmó, no eres quien firmó, tienes tx:aprobar, la ciudad está en tu rol y no es lo tuyo (ni su persona ni su negocio ni «desconocido»)");
     if (!/hacer: \(m\) => driveLiberar\(f\.entrega, m, f\.quienId\)/.test(sinComent(UI)) || !/const puede = "puedeFirmar" in k && !!k\.puedeFirmar;/.test(sinComent(UI)) || !/\.\.\.\(puede \? \[/.test(sinComent(UI)))
       falla(G, UI, 0, "ColasDrive: «Firmar y liberar» solo con puedeFirmar del servidor y firma con driveLiberar(entrega, motivo, quien firmó primero): la sesión es la de la persona (acciones-drive.ts pone actorId: s.id)");
+    if (!/order by \(e\.after->>'segunda' = \$2::text\) desc, e\.at desc, e\.id desc limit 1\) f on true/.test(cuerpoFn(fi, "firmaDeCola")))
+      falla(G, FI, 0, "firmaDeCola: entre las firmas vivas elige primero la que nombra a quien mira (la regla del servidor en liberarSoporteDrive), no solo la más reciente");
     if (!/cuenta_que_queda\(\$2::uuid\) = cuenta_que_queda\(uuid_o_nulo\(f\.quien\)\) as suya/.test(fi)) falla(G, FI, 0, "firmaDeCola: «suya» compara la PERSONA (cuenta_que_queda), no solo la misma cuenta");
   },
 

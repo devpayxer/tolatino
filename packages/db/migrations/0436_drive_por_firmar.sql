@@ -10,12 +10,15 @@
 -- (4) caso_partes, con la rama de «drive_delivery» (la clienta del pedido y el negocio de la entrega): quien es esa persona o ese negocio no firma.
 -- compatible: la cola, el tipo de sujeto, la clave y los roles son nuevos (la app anterior no los usa; los checks de queue_items solo SUMAN valores); caso_partes conserva su firma y todas sus ramas y solo suma la de «drive_delivery», que antes caía en «desconocido» (cerrado). Volver atrás: la app anterior no inserta esa cola.
 begin;
+-- Los checks de queue_items se quitan y se vuelven a poner bajo bloqueo exclusivo: sin esperar más de 5 s por el candado ni correr más de 1 min (como 0425).
+set local lock_timeout = '5s';
+set local statement_timeout = '1min';
 
 create or replace function pg_temp.ampliar_check(t regclass, nombre text, valores text[]) returns void language plpgsql as $$
 declare d text; v text; nuevo text := '';
 begin
   select pg_get_constraintdef(oid) into d from pg_constraint where conname = nombre and conrelid = t;
-  if d is null then return; end if;
+  if d is null then raise exception 'ampliar_check: no existe el check % de %', nombre, t; end if;
   foreach v in array valores loop
     if position(quote_literal(v) in d) = 0 then nuevo := nuevo || quote_literal(v) || '::text, '; end if;
   end loop;

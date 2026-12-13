@@ -36,15 +36,21 @@ export async function cerrarColaFirma(c: Q, x: { entrega: string; actorId: strin
 
 /* El barrido cierra, sin persona, lo que ya no se puede firmar: la firma venció o la entrega ya no está en soporte. Devuelve cuántos cerró. */
 export async function cerrarFirmasVencidas(horas: number): Promise<number> {
-  return (await db().query(
-    `update queue_items q set status = 'decided', decided_by = null, decided_at = now(),
-            decision = case when d.support_at is null or d.status in ${FINAL} or d.picked_up_at is not null then 'sin_soporte' else 'caducada' end,
-            reason = case when d.support_at is null or d.status in ${FINAL} or d.picked_up_at is not null then 'La entrega ya no está en soporte' else 'La firma pasó de ' || $1::int || ' horas sin la segunda' end
-       from drive_deliveries d
-      where q.queue = 'firmar' and q.subject_kind = 'drive_delivery' and q.status = 'open' and d.id = entero_o_nulo(q.subject_id)
-        and (d.support_at is null or d.status in ${FINAL} or d.picked_up_at is not null
-             or not exists (select 1 from audit_entries e where e.action = 'drive.soltar_soporte_firma' and e.target_kind = 'drive_delivery' and e.target_id = q.subject_id
-                              and e.actor_kind = 'staff' and e.at >= d.support_at and e.at > now() - make_interval(hours => $1::int)))`, [horas])).rowCount ?? 0;
+  return tx(async (c) => {
+    // El mismo candado que toma liberarSoporteDrive (la fila de la entrega, for update, en orden): una segunda firma que llega a la vez termina primero y el caso
+    // ya no está abierto cuando se vuelve a mirar; nunca se cierra «caducada» una liberación que se está completando.
+    await c.query(`select d.id from drive_deliveries d where d.id in (select entero_o_nulo(q.subject_id) from queue_items q where q.queue = 'firmar' and q.subject_kind = 'drive_delivery' and q.status = 'open')
+                    order by d.id for update of d`);
+    return (await c.query(
+      `update queue_items q set status = 'decided', decided_by = null, decided_at = now(),
+              decision = case when d.support_at is null or d.status in ${FINAL} or d.picked_up_at is not null then 'sin_soporte' else 'caducada' end,
+              reason = case when d.support_at is null or d.status in ${FINAL} or d.picked_up_at is not null then 'La entrega ya no está en soporte' else 'La firma pasó de ' || $1::int || ' horas sin la segunda' end
+         from drive_deliveries d
+        where q.queue = 'firmar' and q.subject_kind = 'drive_delivery' and q.status = 'open' and d.id = entero_o_nulo(q.subject_id)
+          and (d.support_at is null or d.status in ${FINAL} or d.picked_up_at is not null
+               or not exists (select 1 from audit_entries e where e.action = 'drive.soltar_soporte_firma' and e.target_kind = 'drive_delivery' and e.target_id = q.subject_id
+                                and e.actor_kind = 'staff' and e.at >= d.support_at and e.at > now() - make_interval(hours => $1::int)))`, [horas])).rowCount ?? 0;
+  });
 }
 
 async function puedeRecibir(u: string, x: { quien: string; cliente: string | null; negocio: string | null }): Promise<boolean> {
@@ -58,16 +64,16 @@ const NOMBRE = (u: string) => `coalesce(nullif(trim(coalesce(${u}.first_name, ''
 /* El aviso, una vez por caso, al equipo de dinero de la ciudad sin quien pidió la firma. `soloEntrega`: la de esa entrega (al terminar la primera firma);
    sin ella, todos los casos abiertos sin aviso (el barrido). Devuelve cuántos casos avisó. */
 export async function avisarFirmaPendiente(horas: number, soloEntrega: string | null = null): Promise<number> {
-  const L = (await db().query<{ qid: string; entrega: string; ciudad: string; negocio: string | null; numero: string; cliente: string | null; quien: string; quienN: string; para: string | null; paraN: string | null }>(
+  const L = (await db().query<{ qid: string; entrega: string; ciudad: string; negocio: string | null; numero: string; cliente: string | null; fid: string; quien: string; quienN: string; para: string | null; paraN: string | null }>(
     `select q.id::text as qid, q.subject_id as entrega, q.city_id as ciudad, q.business_id as negocio, o.number as numero, o.user_id::text as cliente,
-            f.quien, f.quien_n as "quienN", f.para, f.para_n as "paraN"
+            f.fid, f.quien, f.quien_n as "quienN", f.para, f.para_n as "paraN"
        from queue_items q join drive_deliveries d on d.id = entero_o_nulo(q.subject_id) join operations o on o.id = d.operation_id
-       join lateral (select e.actor_id::text as quien, ${NOMBRE("ua")} as quien_n, e.after->>'segunda' as para, ${NOMBRE("ub")} as para_n
+       join lateral (select e.id::text as fid, e.actor_id::text as quien, ${NOMBRE("ua")} as quien_n, e.after->>'segunda' as para, ${NOMBRE("ub")} as para_n
                        from audit_entries e left join users ua on ua.id = uuid_o_nulo(e.actor_id) left join users ub on ub.id = uuid_o_nulo(e.after->>'segunda')
                       where e.action = 'drive.soltar_soporte_firma' and e.target_kind = 'drive_delivery' and e.target_id = q.subject_id and e.actor_kind = 'staff'
                         and e.at >= d.support_at and e.at > now() - make_interval(hours => $1::int) order by e.at desc, e.id desc limit 1) f on true
       where q.queue = 'firmar' and q.subject_kind = 'drive_delivery' and q.status = 'open' and ($2::text is null or q.subject_id = $2)
-        and not exists (select 1 from notifications n where n.ref_kind = 'drive_firma' and n.ref_id = q.id::text)
+        and not exists (select 1 from notifications n where n.ref_kind = 'drive_firma' and n.ref_id = q.id::text || ':' || f.fid)
       order by q.opened_at limit 50`, [horas, soloEntrega])).rows;
   let n = 0;
   for (const x of L) {
@@ -82,11 +88,13 @@ export async function avisarFirmaPendiente(horas: number, soloEntrega: string | 
     const v: { es: Record<string, string>; en: Record<string, string> } = {
       es: { que: "una liberación de DoorDash espera una segunda firma", detalle: `${x.quienN} firmó para liberar la entrega de DoorDash del pedido ${x.numero} (DoorDash confirmó que no la tiene) y nombró a ${para}. Falta la firma de ${para}, con su sesión: está en Colas › Por firmar. La firma vale ${horas} horas` },
       en: { que: "a DoorDash release is waiting for a second signature", detalle: `${x.quienN} signed to release the DoorDash delivery for order ${x.numero} (DoorDash confirmed it does not have it) and named ${para}. ${para}'s signature is missing, with their own session: it is in Queues › To sign. The signature is valid for ${horas} hours` } };
-    // Una vez por caso aunque dos corridas lleguen a la vez: con el candado del caso se vuelve a mirar la marca y se avisa dentro.
+    // Una vez por FIRMA (la marca es caso:firma: una nueva primera firma, de otra persona o renovada tras vencer, vuelve a avisar una vez) aunque dos corridas
+    // lleguen a la vez: con el candado de esa firma se vuelve a mirar la marca y se avisa dentro.
+    const marca = `${x.qid}:${x.fid}`;
     const ya = await tx(async (c) => {
-      await c.query(`select pg_advisory_xact_lock(hashtext($1))`, [`drive_aviso:drive_firma:${x.qid}`]);
-      if ((await c.query(`select 1 from notifications n where n.ref_kind = 'drive_firma' and n.ref_id = $1 limit 1`, [x.qid])).rowCount) return true;
-      await (await import("./avisos")).avisarMuchos(ids, "din_aviso", v, { href: `/admin/colas?caso=${x.qid}`, ref: ["drive_firma", x.qid] });
+      await c.query(`select pg_advisory_xact_lock(hashtext($1))`, [`drive_aviso:drive_firma:${marca}`]);
+      if ((await c.query(`select 1 from notifications n where n.ref_kind = 'drive_firma' and n.ref_id = $1 limit 1`, [marca])).rowCount) return true;
+      await (await import("./avisos")).avisarMuchos(ids, "din_aviso", v, { href: `/admin/colas?caso=${x.qid}`, ref: ["drive_firma", marca] });
       return false;
     });
     if (!ya) n++;
@@ -116,7 +124,8 @@ export async function firmaDeCola(staffId: string, entrega: string, horas: numbe
        join lateral (select e.actor_id::text as quien, ${NOMBRE("ua")} as quien_n, e.after->>'segunda' as para, ${NOMBRE("ub")} as para_n, e.at, e.reason as motivo
                        from audit_entries e left join users ua on ua.id = uuid_o_nulo(e.actor_id) left join users ub on ub.id = uuid_o_nulo(e.after->>'segunda')
                       where e.action = 'drive.soltar_soporte_firma' and e.target_kind = 'drive_delivery' and e.target_id = d.id::text and e.actor_kind = 'staff'
-                        and e.at >= d.support_at and e.at > now() - make_interval(hours => $3::int) order by e.at desc, e.id desc limit 1) f on true
+                        and e.at >= d.support_at and e.at > now() - make_interval(hours => $3::int)
+                      order by (e.after->>'segunda' = $2::text) desc, e.at desc, e.id desc limit 1) f on true
       where d.id = $1::bigint`, [entrega, staffId, horas])).rows[0];
   return r ?? null;
 }

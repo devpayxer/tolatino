@@ -33,10 +33,10 @@ const casos = [
   [G, 'el aviso llega a la clienta del pedido', FI, '  if (await esSuPersona(db(), u, x.cliente)) return false;\n', '', true],
   [G, 'el aviso llega a alguien del negocio del pedido', FI, '  if (await esSuNegocio(db(), u, x.negocio)) return false;\n', '', true],
   [G, 'el aviso va a todos los candidatos sin filtrar', FI, 'for (const u of cand) if (await puedeRecibir(u, x)) ids.push(u);', 'ids.push(...cand);', true],
-  [G, 'el aviso sin su marca de «una vez» (se repite cada minuto)', FI, "        and not exists (select 1 from notifications n where n.ref_kind = 'drive_firma' and n.ref_id = q.id::text)\n", '', true],
-  [G, 'el aviso sin el candado del caso (dos corridas a la vez lo mandan dos veces)', FI, "      await c.query(`select pg_advisory_xact_lock(hashtext($1))`, [`drive_aviso:drive_firma:${x.qid}`]);\n", '', true],
+  [G, 'el aviso sin su marca de «una vez» (se repite cada minuto)', FI, "        and not exists (select 1 from notifications n where n.ref_kind = 'drive_firma' and n.ref_id = q.id::text || ':' || f.fid)\n", '', true],
+  [G, 'el aviso sin el candado del caso (dos corridas a la vez lo mandan dos veces)', FI, "      await c.query(`select pg_advisory_xact_lock(hashtext($1))`, [`drive_aviso:drive_firma:${marca}`]);\n", '', true],
   [G, 'el aviso llega también a Soporte', FI, "m.role in ('admin', 'finanzas')", "m.role in ('admin', 'finanzas', 'soporte')", true],
-  [G, 'el aviso sin el enlace al caso', FI, 'href: `/admin/colas?caso=${x.qid}`, ref: ["drive_firma", x.qid]', 'ref: ["drive_firma", x.qid]', true],
+  [G, 'el aviso sin el enlace al caso', FI, 'href: `/admin/colas?caso=${x.qid}`, ref: ["drive_firma", marca]', 'ref: ["drive_firma", marca]', true],
   [P, 'el aviso con una plantilla que no existe', FI, 'avisarMuchos(ids, "din_aviso", v,', 'avisarMuchos(ids, "din_firma", v,', true],
   // 4 · La segunda firma, el barrido.
   [G, 'decidir el caso de una entrega toca también los ya decididos', FI, "and subject_id = $1 and status = 'open'`, [x.entrega, x.actorId, x.motivo]", 'and subject_id = $1`, [x.entrega, x.actorId, x.motivo]', true],
@@ -54,6 +54,12 @@ const casos = [
   [G, '«suya» compara la misma cuenta, no la persona', FI, 'cuenta_que_queda($2::uuid) = cuenta_que_queda(uuid_o_nulo(f.quien)) as suya', 'f.quien = $2::text as suya', true],
   [V, 'la cola «firmar» sin título en la lista', AC, '      : x.queue === "firmar" ? { title:', '      : x.queue === "firmarx" ? { title:', true],
   [V, 'la cola «firmar» sin detalle en Colas', UI, 'if (k.queue === "firmar") return E2(`Por firmar', 'if ((k.queue as string) === "firmarx") return E2(`Por firmar', true],
+  // 6 · Revisión de Fable (13 dic): bloqueo de la migración, ampliar_check que falla, aviso por firma, el barrido con el candado de la entrega, la vista con la regla del servidor.
+  [G, 'la migración sin lock_timeout (los checks se quitan y se ponen bajo bloqueo exclusivo)', M, "set local lock_timeout = '5s';\n", '', true],
+  [G, 'ampliar_check vuelve en silencio si no encuentra el check', M, "raise exception 'ampliar_check: no existe el check % de %', nombre, t;", 'return;', true],
+  [G, 'el aviso se marca por caso, no por firma (una nueva primera firma no avisa a la persona nombrada)', FI, 'const marca = `${x.qid}:${x.fid}`;', 'const marca = `${x.qid}`;', true],
+  [G, 'el barrido cierra sin el candado de la entrega (una segunda firma a la vez queda «caducada»)', FI, 'order by d.id for update of d`', 'order by d.id`', true],
+  [G, 'el detalle muestra solo la firma más reciente (quien fue nombrado antes pierde el botón)', FI, "(e.after->>'segunda' = $2::text) desc, e.at desc, e.id desc", 'e.at desc, e.id desc', true],
   // Controles: no deben caer.
   [G, 'control: otro texto en el aviso', FI, 'una liberación de DoorDash espera una segunda firma', 'una liberación de DoorDash espera la otra firma', false],
   [G, 'control: otro texto en el motivo del cierre sin persona', FI, 'La entrega ya no está en soporte', 'La entrega salió de soporte', false],

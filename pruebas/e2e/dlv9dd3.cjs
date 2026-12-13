@@ -649,7 +649,7 @@ async function main() {
     const cierres = async (id) => (await q(`select closing from drive_closures where delivery_id = $1::bigint`, [id])).map((x) => x.closing);
     // 9dd-10 · «Por firmar»: la primera firma abre UN caso en Colas (queue_items «firmar») y avisa al equipo de dinero una vez (din_aviso, ref drive_firma), nunca a quien la pidió.
     const casosFirmar = (id, st = 'open') => q(`select id::text as id, city_id, business_id, status, decision, decided_by::text as por, reason from queue_items where queue = 'firmar' and subject_kind = 'drive_delivery' and subject_id = $1 and status = $2`, [id, st]);
-    const avisadosA = async (qid) => (await q(`select user_id::text as u from notifications where ref_kind = 'drive_firma' and ref_id = $1 and tpl = 'din_aviso'`, [qid])).map((x) => x.u);
+    const avisadosA = async (qid) => (await q(`select user_id::text as u from notifications where ref_kind = 'drive_firma' and ref_id like $1 || ':%' and tpl = 'din_aviso'`, [qid])).map((x) => x.u);
     // Aceptada (el 409 de cancelar con Dasher la dejó en soporte) y DoorDash ya no la tiene: su lectura da 404.
     const L1 = await enSoporte('v7a', true, 'cancel_not_allowed');
     SIM.entregasDd.delete(L1.d.ext);
@@ -670,7 +670,7 @@ async function main() {
     ok(cF.length === 1 && cF[0].city_id === CIU && cF[0].business_id === L1.B.id, `9dd-10 · la primera firma (dos veces) abre UN caso «firmar» de la entrega, en su ciudad y su negocio (${JSON.stringify(cF)})`);
     ok(aF.length > 0 && new Set(aF).size === aF.length && aF.includes(adm2) && !aF.includes(adm), `9dd-10 · el aviso llega UNA vez a cada quien del equipo de dinero, a la persona nombrada y NUNCA a quien pidió la firma (${aF.length} avisados)`);
     ok((await FIR.avisarFirmaPendiente(24, L1.d.id)) === 0 && (await avisadosA(cF[0].id)).length === aF.length, '9dd-10 · volver a pedir el aviso (el barrido) no avisa otra vez: una vez por caso');
-    const tpl = await q1(`select n.title, n.body, n.href from notifications n where n.ref_kind = 'drive_firma' and n.ref_id = $1 and n.user_id = $2::uuid`, [cF[0].id, adm2]);
+    const tpl = await q1(`select n.title, n.body, n.href from notifications n where n.ref_kind = 'drive_firma' and n.ref_id like $1 || ':%' and n.user_id = $2::uuid`, [cF[0].id, adm2]);
     ok(tpl && /Dinero/.test(tpl.title) && /Por firmar/.test(tpl.body) && tpl.href === `/admin/colas?caso=${cF[0].id}`, `9dd-10 · el aviso (din_aviso) dice qué falta y lleva al caso en Colas (${tpl && tpl.title})`);
     const p2 = await lib(L1.d, adm2, adm);
     const fL = await q1(`select status, cancelled_by, cancel_reason, support_at is not null as soporte from drive_deliveries where id = $1::bigint`, [L1.d.id]);
@@ -728,6 +728,40 @@ async function main() {
       `9dd-10 · el barrido cierra sin persona la que salió de soporte («sin_soporte») y la firma vencida («caducada») (${JSON.stringify([cF8, cF7])})`);
     const rL7b = await lib(L7.d, adm2, adm);
     ok(rL7b.ok && rL7b.estado === 'espera_firma' && (await casosFirmar(L7.d.id)).length === 1, '9dd-10 · vencida la firma, una firma nueva abre otro caso (el anterior quedó decidido)');
+    // 9dd-10 · Revisión (13 dic) m2/m3: dos primeras firmas vivas en el mismo caso. adm2 pidió la firma a adm; luego admC (otra persona) la pide a adm2 con el caso ya abierto.
+    // El aviso es por FIRMA (adm2, nombrada por la nueva, lo recibe aunque el caso ya tenía marca) y la vista de adm usa la regla del servidor: la firma viva que lo nombra, no solo la más reciente.
+    const admC = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Tercera', 'Dd3') returning id::text`, [await telNuevo()])).id;
+    await q(`insert into staff_members (user_id, role, cities) values ($1::uuid, 'finanzas', array[$2]::text[]) on conflict (user_id) do update set status = 'active', role = 'finanzas', cities = excluded.cities`, [admC, CIU]);
+    const qL7 = (await casosFirmar(L7.d.id))[0], marcasAntes = (await q(`select distinct ref_id from notifications where ref_kind = 'drive_firma' and ref_id like $1 || ':%'`, [qL7.id])).length;
+    const pC = await lib(L7.d, admC, adm2), qL7b = await casosFirmar(L7.d.id);
+    const marcasDespues = (await q(`select distinct ref_id from notifications where ref_kind = 'drive_firma' and ref_id like $1 || ':%'`, [qL7.id])).length;
+    const aAdm2 = (await q(`select count(*)::int as n from notifications where ref_kind = 'drive_firma' and ref_id like $1 || ':%' and user_id = $2::uuid`, [qL7.id, adm2])).map((x) => x.n)[0];
+    const aC = (await q(`select count(*)::int as n from notifications where ref_kind = 'drive_firma' and ref_id like $1 || ':%' and user_id = $2::uuid`, [qL7.id, admC])).map((x) => x.n)[0];
+    ok(pC.ok && pC.estado === 'espera_firma' && qL7b.length === 1 && qL7b[0].id === qL7.id && marcasAntes === 1 && marcasDespues === 2 && aAdm2 === 1 && aC === 0,
+      `9dd-10 · una NUEVA primera firma sobre el caso abierto reusa el caso y avisa otra vez, una vez: la persona nombrada (adm2) lo recibe y quien la pidió (admC) no (marcas ${marcasAntes} → ${marcasDespues}, adm2 ${aAdm2}, admC ${aC})`);
+    ok((await FIR.avisarFirmaPendiente(24, L7.d.id)) === 0 && (await q(`select distinct ref_id from notifications where ref_kind = 'drive_firma' and ref_id like $1 || ':%'`, [qL7.id])).length === 2, '9dd-10 · y pedirlo otra vez no avisa de nuevo');
+    const vAdm = await FIR.firmaDeCola(adm, L7.d.id, 24), vAdm2 = await FIR.firmaDeCola(adm2, L7.d.id, 24), vC = await FIR.firmaDeCola(admC, L7.d.id, 24);
+    ok(vAdm && vAdm.mia && !vAdm.suya && vAdm.quienId === adm2 && vAdm2 && vAdm2.mia && vAdm2.quienId === admC && vC && !vC.mia && vC.suya,
+      `9dd-10 · la vista usa la regla del servidor: adm (nombrado por la firma ANTERIOR) conserva el botón y firma nombrando a adm2; adm2 nombrada por la nueva; admC no (${JSON.stringify([vAdm && [vAdm.mia, vAdm.quienId === adm2], vAdm2 && [vAdm2.mia, vAdm2.quienId === admC], vC && [vC.mia, vC.suya]])})`);
+    const rL7c = await lib(L7.d, adm, adm2);
+    ok(rL7c.ok && rL7c.estado === 'liberada' && (await casosFirmar(L7.d.id)).length === 0 && (await casosFirmar(L7.d.id, 'decided')).some((x) => x.decision === 'liberada' && x.por === adm),
+      '9dd-10 · el servidor acepta esa firma anterior: adm completa y libera, y el caso queda «liberada» por adm');
+    // m1 · El barrido toma el candado de la entrega: una segunda firma que está terminando de liberar (fila de la entrega tomada) se espera, y el caso no se cierra «caducada».
+    const LW = await enSoporte('v7z', false, 'sin_respuesta');
+    await lib(LW.d, adm, adm2);
+    const qLW = (await casosFirmar(LW.d.id))[0];
+    await enTx(async (c) => { await c.query(`set local session_replication_role = replica`); await c.query(`update audit_entries set at = now() - interval '25 hours' where target_kind = 'drive_delivery' and target_id = $1 and action = 'drive.soltar_soporte_firma'`, [LW.d.id]); });
+    const cx = await db.connect(); let corrio = false, barr;
+    try {
+      await cx.query('begin'); await cx.query(`select id from drive_deliveries where id = $1::bigint for update`, [LW.d.id]);
+      barr = FIR.cerrarFirmasVencidas(24).then((n) => { corrio = true; return n; });
+      await new Promise((r) => setTimeout(r, 800));
+      const espero = !corrio;
+      await cx.query(`update queue_items set status = 'decided', decision = 'liberada', decided_by = $2::uuid, decided_at = now(), reason = 'x' where id = $1::bigint`, [qLW.id, adm2]);
+      await cx.query('commit'); await barr;
+      const fin = await q1(`select decision from queue_items where id = $1::bigint`, [qLW.id]);
+      ok(espero && corrio && fin.decision === 'liberada', `9dd-10 · el barrido espera el candado de la entrega y, al volver a mirar, no cierra «caducada» el caso que la segunda firma ya decidió (${fin.decision})`);
+    } finally { await cx.query('rollback').catch(() => undefined); cx.release(); }
     const L9 = await enSoporte('v7i', true, 'cancel_not_allowed', { u: adm2 });
     const rL9 = await lib(L9.d, adm, adm2);
     ok(!rL9.ok && /cuenta de quien firma/.test(rL9.msg.es) && (await fila(L9.d.id)).soporte, 'quien firma es el cliente del pedido → no');
