@@ -151,6 +151,8 @@ export type ClaveConfig =
   | "mandao_otra_vez_pedido" | "mandao_otra_vez_persona_dia"
   // 9w-12r1 · lo que el equipo devuelve de un mismo envío sin segunda firma (0310; lo impone la base: leg_charge_refunds_antes)
   | "reparto_devolucion_firma_cents"
+  // 9al-2 · alcohol: cuánto vale la declaración de 21+, la espera tras un «menor», las declaraciones al día y las revisiones de ID por pedido (0440; las usa la base)
+  | "alcohol_edad_recordar_dias" | "alcohol_edad_espera_horas" | "alcohol_edad_intentos_dia" | "alcohol_id_intentos"
   // 9w-12k1 · el tope de «Confirmar» por link al día (0297; lo cuenta la base: link_confirmar_pasa)
   | "link_confirmar_dia";
 
